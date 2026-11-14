@@ -127,7 +127,10 @@ saturation, stop/retry, missing input, decoder failure and a reduced live budget
 
 The final Windows stock and Awakening runs use `audio_dialogue.py --compressed
 --decode-memory 16`, enter the same maps as the earlier dialogue tests, and pass
-all 24 checks. They exercise mute, pause, time scale 0.5, restart and save/load;
+all 24 checks. They exercise mute, pause, time scale 0.5, restart and save/load
+(correction, 24 October 2026: the Awakening run kept its opening cinematic, which
+refused the save, so only the stock run loaded a saved game; see
+[real saves](#real-saves-in-the-subtitle-and-dialogue-harnesses));
 actual rendered 440/880 Hz tone amplitudes exceed 0.05 in each output. The stock
 save-game stall also exercises underrun recovery at a nonzero dialogue offset.
 
@@ -527,6 +530,10 @@ input is used. The following reports pass all 16 checks, including selected-text
 English fallback, mute, pause, half speed, restart, overlap, interruption,
 save/restore, installed transcript selection, archived controls and real Audio
 page scrolling. Reports retain executable, module, content and harness hashes.
+(Correction, 24 October 2026: both maps open in a cinematic, which refuses a save, so
+these runs' save/restore phase showed captions kept through a refused save, not a
+save and load. The harness now saves and loads for real; see
+[real saves](#real-saves-in-the-subtitle-and-dialogue-harnesses).)
 
 - `.tmp/audio/final3-subtitles-wide/result.json`: stock, English, 1280×720.
 - `.tmp/audio/final3-subtitles-portrait/result.json`: Awakening
@@ -835,10 +842,10 @@ check passes in each:
 | Probes catching a transcribed line: cue shown; cue missing with a free slot | 24; 0 | 34; 0 |
 | Maps with streams playing after the opening | 27 | 12 |
 | Reserved audio after an opening: smallest, median, largest | 65.0, 124.6, 193.8 MiB | 71.7, 151.1, 242.1 MiB |
-| Process peak (admission budget 256 MiB); refusals | 255.4 MiB; 0 | 255.7 MiB; 0 |
+| Managed-payload peak (admission budget 256 MiB); refusals | 255.4 MiB; 0 | 255.7 MiB; 0 |
 
 The largest openings are `mcc_landing`, `building_b` and `mcc_1`, and Awakening's
-`m09_valkaryne`. The process peak includes level changes, where the admission
+`m09_valkaryne`. The managed-payload peak includes level changes, where the admission
 reclaims the previous level's samples as it approaches the budget. The only
 radio-channel starts that are not speech are two stock effect shaders. The
 voice-over-flagged starts that are not speech are radio static and interface
@@ -909,12 +916,892 @@ unqualified.
 `dispersal`, `storage1` and `core1` three times each in one client, 18 openings in
 671 s. All 11 checks pass. Reserved audio after each opening is flat across the
 passes: at most 83 KiB more on the second pass than the first, and identical on the
-third. Voices in use and stream reservations do not grow. The process peak is
-205.7 MiB. A first attempt labelled the passes with `#`, which the console's `echo`
+third. Voices in use and stream reservations do not grow. The managed-payload peak
+is 205.7 MiB. A first attempt labelled the passes with `#`, which the console's `echo`
 splits into separate words, so no opening could be told apart. The labels are now
 `passN/<map>`.
 
+## Scripted scenes, process memory and the largest captions, 24 October 2026
+
+Windows x64, MSVC debugoptimized, built from `87444682f` plus this round's changes;
+client SHA-256 `1cc1399e446bd25449f4101e609185ed2b918520fe19402d6f6084d496045daf`.
+Implementation: [audio modernization](audio-modernization.md#scripted-scenes-process-memory-and-the-largest-captions-october-24).
+
+### Scripted scenes
+
+`audio_scene_audit.py --walk` played every campaign map's first 9 s and then fired
+its scripted speech scenes in authored order, 4 s apart, with a probe after each and
+15 s of probes at the end: the 29 stock maps in three chains (19, 23 and 12 minutes)
+and the 13 Awakening maps in one. Every check passes in each chain, including the
+three new ones: every planned trigger ran, no scene changed the level, and the scenes
+started speech the openings did not.
+
+| Measure | Stock (29 maps) | Awakening (13 maps) |
+| --- | ---: | ---: |
+| Scene triggers fired (absent when fired) | 541 (37) | 148 (1) |
+| Dialogue starts, of them after the opening | 900, 855 | 426, 408 |
+| Distinct dialogue lines started | 711 | 364 |
+| Of them with a transcript | 373 | 355 |
+| Lines not started in any opening | 681 | 348 |
+| Probes at full and muted Dialogue Volume | 715 | 226 |
+| Dialogue heard while muted; declared speech off the control | 0; 0 | 0; 0 |
+| Cues without a transcript; transcribed lines missing a cue with a free slot | 0; 0 | 0; 0 |
+
+The stock map scripts and map files name 1,470 distinct `vo_` lines, and the walk
+started 695 of them, 47%. The rest belong to scenes whose speakers had not spawned,
+had already gone or were never reached in this order, or to branches a trigger does
+not take. Sixteen further lines came from AI barks and definitions. Awakening's scripts
+and maps name 1,808 `vo_` strings, retired scripts left in its folder included, and the
+walk started 312 of them, 17%; its other 52 lines are AI barks. An absent trigger
+is one the map declares but the level no longer held when the walk reached it:
+`storage1` accounts for 29, entities an earlier scene had already removed. The
+opening sweep of 23 October counted 148 dialogue starts in all 42 openings; the walk
+starts 1,326 and reaches 1,050 distinct lines.
+
+The scenes run out of their gameplay order, so this is coverage of the authored
+dialogue routing and captions, not a playthrough: lines a scene plays only after the
+player moves, fights or waits, and the speech of cinematics played by entities this
+selection does not reach, stay unchecked. Few warnings follow from the order; an
+`airdefense1` smoke run logged five non-precached lipSync loads and one scripted move
+that could not start.
+
+### Process memory
+
+`audio_scene_audit.py --silent-baseline` played the first 20 s of six stock maps with
+sound and then again with `s_noSound 1`, where no sample loads, in one client each.
+`listSounds` reports the process's private memory (the Windows commit charge) after
+each opening. The difference between the runs is what audio adds; what remains after
+the managed payloads is the provider's mixer, effects and device buffers, sample
+metadata and the sound system's own structures. The pair ran twice, the second time
+on the build with the restore fix, and all 11 checks pass in both.
+
+| Map | Audio adds (first; second) | Managed payloads | Beyond the payloads (first; second) |
+| --- | ---: | ---: | ---: |
+| `airdefense1` | 185.4; 145.8 MiB | 138.6 MiB | 46.8; 7.2 MiB |
+| `hangar2` | 161.1; 121.7 MiB | 107.7 MiB | 53.3; 14.0 MiB |
+| `medlabs` | 183.0; 165.4 MiB | 138.5 MiB | 44.5; 27.0 MiB |
+| `dispersal` | 165.0; 116.2 MiB | 119.3 MiB | 45.7; −3.1 MiB |
+| `storage1` | 207.0; 170.6 MiB | 147.0 MiB | 59.9; 23.6 MiB |
+| `core1` | 182.4; 130.6 MiB | 124.4 MiB | 58.0; 6.3 MiB |
+
+The runs with sound repeated within 27 MiB, but the silent runs came out 11–76 MiB
+higher the second time, so the difference carries the variation of the rest of a
+3.3–4.0 GiB process. What the table supports is a bound: the managed payloads account
+for most of what audio costs the process, and the remainder outside the 256 MiB budget
+is at most about 60 MiB in these openings. This method does not resolve it more
+finely. The working set (resident) difference was only 7–30 MiB, because Windows trims
+a hidden window's working set; the commit charge is the measure. Earlier evidence
+called the admission's payload peak a "process peak"; those passages now name it the
+managed-payload peak.
+
+On Linux the same comparison is less clean. The private figure there is anonymous
+resident memory plus swap (`/proc/self/status`). For `airdefense1` and `hangar2` it
+rose by 95.0 and 156.2 MiB with sound, against managed payloads of 138.6 and
+107.7 MiB. The first is below its own payloads, so memory outside audio varied
+between those two runs by more than audio's overhead; the GL driver's mappings under
+WSL are one likely source. The second leaves 48.5 MiB beyond the payloads, within the
+Windows bound. All 11 checks pass. Device and mobile figures remain open.
+
+### The largest captions
+
+`audio_subtitles_runtime.py` now also captures a lone caption at the largest text,
+subtitle and interface text scales both at 2 (`largest_text_caption`). At 720×1280 in
+Awakening's `m01_stranarus_trench1` intro, only one line of that size fits below the
+cinematic artwork. Before this change the caption returned into the picture, over the
+"Planet Stroggos" title; it now pages one line at a time below the artwork, clear of
+the title (captures inspected). The same capture showed the radio label "Telsiz:"
+running under the first word, because a speaker name's indent stopped at 30% of the
+line; the words now start after the whole name, and a name wider than half the line
+is left out, as it is at this size. Enlarged two-line captions at 1.6 are unchanged.
+The native placement test now covers one-line fits at 9:16, 10:16, 3:4 and 0.9, the
+largest text at 9:16 and 3:4, and the speaker indent's bounds.
+
+### Real saves in the subtitle and dialogue harnesses
+
+Until this round the subtitle runs saved inside the opening cinematic of
+`airdefense1` and `m01_stranarus_trench1`, and a cinematic refuses a save ("Can't save
+during a cinematic"). Their restore phase therefore showed captions kept through a
+refused save, not a save and load. The Awakening dialogue run did the same; the stock
+one skipped cinematics and did load. The subtitle harness now takes its cinematic
+captures first, loads the map again with cinematics skipped, starts both speakers,
+saves and loads. The dialogue harness skips cinematics on both campaigns. Both check
+`saved_and_loaded`: the save's `Saved` line followed by a level load.
+
+Real saves showed a defect. A line restored from a save resumed as far into itself as
+the rest of the load had taken: a caption saved 267 ms in read 3,842 ms after a
+3,309 ms load and a 500 ms wait, and in the portrait run 333 ms read 2,180 ms after a
+1,309 ms load. Pausing the world as the saved sound state is read changed nothing on
+its own (316 ms read 1,722 ms after a 1,334 ms load), because the sound clock advances
+once per mixed frame and no frame is mixed during a load. With the pause and unpause
+bringing the clock up to date, the stock, portrait and Classic runs read 318, 370 and
+317 ms before the save and 1,281, 810 and 1,199 ms after loads of 1,306, 1,673 and
+1,091 ms. That is 0.4–1.0 s of play after the harness's 500 ms wait, not the load
+time. `restore_resumes_in_place` first allowed at most 1.1 s, which the fastest load seen,
+1.3 s, would exceed; on a busier machine on 25 October a correct restore took 1.3 s to
+settle after a 3.5 s load, and a bound on the caption alone cannot tell a fast load from a
+slow settle; it now checks the game sound world's clock instead (see
+[saves on Linux](#saves-on-linux)). Each subtitle run passes all 19 checks; both dialogue runs pass
+all 27, with Dialogue Volume's 0.6 holding across a real restore. These runs use the
+client with the restore fix, SHA-256
+`d488e79abaf95606ea764766fa90a62a019ea4181273392092c0c4b2d42d12d2`; the scene walks
+and the first memory pair ran on the build before it, which differs only in that fix
+and in how a sound world pauses.
+
+### Linux voice chat
+
+Ubuntu 24.04 under WSL2 (kernel 6.6.87.2) ran the client, dedicated server and both
+game modules, built there from the same tree with the multiplayer module (debugoptimized,
+without native tests, Vulkan, OpenXR or GLES, and with a minimal `pak1`). The clients
+ran hidden under Xvfb with SDL's dummy audio driver, and OpenAL Soft 1.23.1 rendered
+through its wave writer. Client SHA-256
+`8a0176edef7ffd52a5ca7e7939c780aa6e4893c97b3fa1b399ecc2625d589d92`, dedicated server
+`f9773b574faf760fd4af416f34161e7cb316715f3f986ee1d4996ccbb0c54d2f`.
+
+`voice_chat_runtime.py --size 480x270` passes all 20 checks against a listen server
+with three client processes, and all 20 against the dedicated server with three
+clients. They cover both directions of rendered voice, mute and unmute, receive off,
+volume, real-time pitch, server moderation, restart, loss and reorder through the
+impairment proxy, late frames, congestion (voice dropped, snapshots kept, recovery
+after it), reconnect identity, no spectator leak, bounded playback and a clean exit;
+no microphone is opened. In the two-way phase each sender captured 83–85 frames, and
+the recipients played 60–76 of them.
+
+The first two attempts rendered with Mesa's software rasterizer (llvmpipe) and failed
+5 and then 7 checks. The clients reached about 3 and then 9 frames a second. The
+synthetic voice source makes one frame per client frame once frames are more than
+60 ms apart, and the 80 ms voice rings need a client faster than that, so those runs
+measured the rasterizer. The passing runs use WSL's GPU paravirtualization through
+Mesa's D3D12 driver (OpenGL on the Intel Iris Xe). Physical capture and playback
+devices, other distributions and separate machines remain open.
+
+### Native and source checks
+
+The `openq4-arena-sound`, `openq4-sound-reverb-core`, `openq4-sound-dialogue`,
+`openq4-sound-output-recovery`, `openq4-sound-memory-trim`, `openq4-voice-packet`,
+`openq4-ui-sound-recovery` and `openq4-ui-subtitles` native tests pass on the final
+build. `arena_sound_pause.py` compiles the real pause and unpause, now with the
+clock refresh, and passes 1,000 pause/resume cycles with a frozen clock.
+`audio_subtitles.py` (both native subtitle tests), `demo_playback.py`,
+`savegame_corruption_contract.py` and the other sources these changes touch pass.
+
+## Two speakers at the largest text, the OS low-memory notice and voice clock drift, 25 October 2026
+
+Windows x64, MSVC debugoptimized, built from `4d12fb9c8` plus this round's changes. The
+final Windows runs used client SHA-256
+`2dce2ce7511d743a4cdce947212f01fc007d3f214bb5fef69c4f0809ea66e614`; the stock and Classic
+subtitle runs used the build before the Linux start fix (`bc8cb67f…`), and the landed
+build differs only in a restore error message. Linux x64 ran under WSL2 as before, on
+Mesa's D3D12 driver; final client `de87df33…`, dedicated server `23dfcbc4…`.
+Implementation: [audio modernization](audio-modernization.md#two-speakers-at-the-largest-text-the-os-low-memory-notice-and-voice-clock-drift-october-25).
+
+### Two speakers at the largest text
+
+`audio_subtitles_runtime.py` now also captures two speakers at the largest text in
+Awakening's portrait intro (`largest_text_two_speakers`). The newer caption sits on its
+own line above the cinematic artwork and the older one below it, both clear of the
+picture and its "Planet Stroggos" title (captures inspected); before, the pair returned
+into the picture. The run passes all 20 checks on the final build, as do the stock and
+Classic runs (20 each). The native subtitle document test adds the split layout at
+720×1280 (5,959 checks), and the placement test checks that the room above matches the
+room below.
+
+### The operating system's low-memory notice
+
+`audio_output_recovery_runtime.py` now trims through `testLowMemoryNotice`, which pushes
+`SDL_EVENT_LOW_MEMORY` through SDL's queue and event watchers, and checks that the event
+reached the engine and trimmed exactly once (`trim_follows_os_low_memory_event`). On
+Windows the notice freed 1,127 idle samples (96.7 MB) and kept the 96 in use; on Linux
+1,128 and 95. Wiring it up showed that each notice had trimmed twice: the lifecycle
+watcher's pending pass answered it at the top of the event pump and the queued event
+trimmed again. Stereo passes all 20 checks and surround all 12 on both systems. On Windows
+two of four runs each missed one check while other work loaded the machine: one paused
+line restarted 670 ms late with a build running, and one HRTF re-route was still pending
+at its 1.6 s probe with three Linux clients running. Both passed in the other runs and in a
+final rerun on the quiet machine.
+
+### Voice clock drift between real peers
+
+`voice_chat_runtime.py` runs the peer's voice clock 0.1% slow and then 0.1% fast
+(`s_voiceTestClockRate`), through 10 s of speech each, against the host. On Linux, with
+a listen server, all 22 checks pass: the host admitted all 388 frames from the slow sender
+while its baseline rose 8 ms, and all 407 from the fast one while it fell 9 ms. Through the
+dedicated server, all 22 pass on the final Linux build: 436 frames each way with the
+baseline rising 9 ms and falling 7 ms, and nothing rejected; the listen server repeats at
++9 and −10 ms over 410 and 411 frames. The added delay above the baseline peaked at
+47–104 ms, under the 120 ms limit, which is scheduling jitter on this host rather than
+drift.
+The checks require at least 200 frames, so a slow client's lower frame rate does not
+count as a drift failure; the first dedicated run delivered 285 against an earlier limit
+of 300. This is drift simulated on one machine; independent machines remain open.
+
+### Saves on Linux
+
+Linux saves load. A first conclusion that they did not, recorded on 25 October in
+`137bd8d4b`, was wrong: the failures came from the test tree's build number. The build
+number is the Git commit count, and the exported tree first had one commit, so it built
+as build 1, below the savegame floor of 640, and refused even its own saves. Padded to
+701 commits, it wrote saves whose joint modifiers it then read with the shorter layout
+of builds before 1582, misreading the player's animator ("`'player1' saved joint count
+0 does not match model 'model_player_marine' joint count 65`", or a garbage count). Given
+main's own count, 1,831, the same Linux build saves and loads `airdefense1` 3 s and 15 s
+after the map is live. Stable builds already refuse to build without full history. The
+restore error now names the entity and model, which is how the player was found.
+
+With that build, the Linux dialogue run passes all 24 checks, its real save and load
+included, with Dialogue Volume's 0.6 holding across it. The Linux subtitle run passes all
+20 once `restore_resumes_in_place` compares clocks: it now reads `s_soundWorlds` beside
+the cues and requires the game sound world's clock to have been held through the load
+(245 ms while the wall clock ran on), with the caption advancing no further than the
+world clock. A bound on the caption alone could not tell a fast load from a slow settle:
+the earlier check failed this correct restore by 77 ms. The unfixed build was not rerun
+with the new check; with nothing holding its clock, the gap is one or two stale frames.
+A failed load reloads the level, which the dialogue harness had counted as a load; both
+harnesses now also reject the load's own failure warnings.
+
+### Arena pause on Linux
+
+`arena_sound_runtime.py` passes on Linux for a won and a lost Arena match, with OpenAL
+Soft's null output and engine commands only: the game sound world's clock held at
+64,785 ms through a 3.6 s pause while the menu's world ran on, resumed from there, did
+the same through a second pause, and the result ledgers were recorded. Resume took
+31–42 ms. Whether the pause is audible on Linux remains a listening check.
+
+### A longer tail in the scene walk
+
+The walk now keeps probing for 90 s after each map's last scene instead of 15 s, so a
+conversation whose lines wait on one another can finish. Every check passes in all four
+chains (89 minutes stock, 34 Awakening):
+
+| Measure | Stock, 15 s → 90 s | Awakening, 15 s → 90 s |
+| --- | ---: | ---: |
+| Distinct dialogue lines started | 711 → 750 | 364 → 455 |
+| Of them with a transcript | 373 → 399 | 355 → 444 |
+| Dialogue starts | 900 → 1,209 | 426 → 557 |
+| Probes at full and muted Dialogue Volume | 715 → 1,411 | 226 → 538 |
+| Dialogue heard while muted; declared speech off the control; cues without a transcript | 0; 0; 0 | 0; 0; 0 |
+
+Across both campaigns the walk now starts 1,179 distinct lines, 842 of them transcribed.
+The longer tail helped where conversations are long (`airdefense1` 25 → 37 lines,
+Awakening overall +25%) and little elsewhere: most lines still unstarted wait on the player
+moving, fighting or reaching a place, which only a playthrough can provide.
+
+### A Linux start crash on main
+
+The Linux client and dedicated server built from main crashed before `main`. The global
+multiview demo, built with `AsyncNetwork.cpp`'s statics, cleared itself through
+`mvd_seeking.SetBool`, a cvar from another file that GCC's link order had not yet
+constructed. Windows hid it. The constructor now resets its members without the cvar,
+`Clear()` still publishes it, and `mvd_seek_debris_contract.py` rejects a constructor path
+that touches it (six controls).
+
+### Native and source checks, 25 October
+
+The subtitle document test (5,959 checks, now with the split layout), the paging test,
+`openq4-arena-sound` and the other sound native tests pass. `arena_sound_pause.py`,
+`voice_capture_lifecycle.py` (with stubs for the test cvar), `mvd_seek_debris_contract.py`
+(six controls) and all 34 source tests that read the SDL backend pass.
+
+## Progression-audit recovery, 26 October 2026
+
+The unfinished `--progress` experiment from the previous session completed its
+four chains, but three failed. Only stock chain B passed every check. Chain A
+changed from `recomp` to `putra`; chain C changed maps inside `tram1b`, `process2`
+and `putra`. The audit had excluded exit trigger chains but a teleport could
+still touch an overlapping exit or start an indirect exit sequence. Its raw
+2,625 dialogue starts are therefore not accepted as complete campaign coverage.
+The original reports and engine logs are retained under
+`.tmp/audio-voice-continuation/initial/`, including their failed checks and
+runtime hashes; they have not been rewritten as passes.
+
+The other failures labelled `grunt/rush1`, `grunt/rush2` and
+`network_guardian/alert` as dialogue whenever any channel had used that sample
+as dialogue earlier in the map. A sample is not a routing identity. The new
+`s_dialogueVoices` diagnostic reports each channel's current sample,
+production dialogue classification and OpenAL source. Probes join the audible
+sources to those current channels; missing attribution fails the check rather
+than silently counting an unknown voice as an effect. The diagnostic prints
+identifiers and transcript status, never transcript text. It retains allocated
+voices through the final frame before the mixer retires them.
+
+The progression planner now rejects malformed/nonfinite origins and triggers
+that cannot react to the player, and removes `target_endlevel` entities only in
+the disposable test session. This also blocks overlapping exit volumes.
+Attempted teleports and missing entities remain separate counts: this does not
+establish that every trigger activated or reproduce normal gameplay order.
+
+Eleven harness regression tests cover shared samples, reused source IDs, real mute
+leaks, missing attribution, probe boundaries, route ordering, exit suppression
+streams that stop before the final residency snapshot, and entity names beginning
+with a digit (which must be quoted for the engine console).
+The native subtitle harness also executes the production diagnostic, covering
+music exclusion, leadin/loop changes, sample reuse, transcript privacy and
+hardware-voice retirement. Client/dedicated builds and staging pass on Windows.
+
+An initial diagnostic probe timed out before finishing; it remains failed
+evidence. A complete two-map rerun (`mcc_landing`, `network2`) then passed the
+dialogue checks: 110 full/muted probe pairs, no unattributed source and no mute
+leak. Both `grunt_rush` variants were effects, and `network_guardian_alert`
+appeared with both dialogue and effect routing on different channels. That
+rerun still failed its streaming gate because `network2` had stopped its last
+stream before the final snapshot. Stream observations are now taken throughout
+each scene, still requiring a playing stream on a later map's recycled voices.
+The failed report is retained rather than reinterpreted as a complete pass.
+
+The next six-map stock run passed every audio and map-transition check, including
+streams observed on later maps, but missed one planned step: the console split
+`2wavfinal_berserker_trig` into `2` and `wavfinal_berserker_trig` in both `echo` and
+`teleport`. Entity arguments and log markers are now quoted. The six-map report
+remains failed on traversal completeness; the focused `recomp` rerun records the
+correction independently.
+
+The corrected `recomp` run passes all 14 checks (53 planned steps, 58 full/muted
+probe pairs). Both Awakening cases, `m02_trianfac` and `m08_cryofac`, pass all 14
+checks together (133 steps, 143 probe pairs). Taking the five complete stock maps
+from the six-map run, replacing only `recomp` with its corrected rerun, and adding
+those two Awakening maps gives this explicitly limited follow-up:
+
+| Measure | Eight affected maps |
+| --- | ---: |
+| Attempted teleports | 466 |
+| Targets absent when visited | 23 |
+| Dialogue starts | 761 |
+| Distinct dialogue shaders / with transcripts | 168 / 114 |
+| Full/muted probe pairs | 506 |
+| Mute leaks / unattributed sources / unexpected map changes | 0 / 0 / 0 |
+
+These per-map results do not turn the failed six-map report into a pass. Reports,
+configs, engine logs, build/stage logs, hashes and the per-map selection are kept
+under `.tmp/audio-voice-continuation/`; `summary.json` states the selection and
+`evidence-manifest.json` identifies the retained copies. The runtime is the prior
+session's `009f5815e` checkout with this diagnostic added (Windows x64,
+debugoptimized, OpenAL Soft wave output, hidden windowed SP). The final executable
+SHA-256 is `41f31c039570eac10f8070b074e96a6a3edf5df254109a2bb9ddacca43f52b7e`.
+
+The planner inventories 1,362 stock and 605 Awakening candidate triggers and 46
+level-end targets across all 42 maps; only the eight affected maps were rerun.
+Teleportation can telefrag nearby actors or doors and provoke script null-entity
+warnings, so these are routing probes, not clean gameplay or an ordered
+playthrough. Awakening also retains its existing duplicate material declarations.
+No host input or microphone was used. Physical-device, mobile, macOS,
+independent-machine voice and VR subtitle gates remain open, as does missing
+transcript and full campaign coverage.
+
+## Decode cancellation and loading measurements, 3 November 2026
+
+AUD-03 still contained an implementation gap: `CancelDecode` cancelled the job
+list and waited, but a running PCM or stream-envelope decode never checked its
+token. The wait therefore scaled with the whole track. Production workers now
+check before codec setup and between blocks. An interrupted job retains its
+cursor, input and reservation until joined; finalizing a retained sample resumes
+it, while freeing it discards the partial data. Codec setup and one block remain
+indivisible, so this is not a hard real-time cancellation guarantee.
+
+The low-memory traversal previously finalized every decode, including OpenAL
+uploads, before deciding which samples to free. It now cancels disposable samples
+without uploading them and leaves active, looping, never-purge and loading
+samples protected. Admission reclamation and level finalization also discard
+stale jobs before joining retained work.
+
+`audio_decode_budget.py` now compiles the production worker, join, cancel, trim,
+reclaim and level-finalization functions. A real portable job worker pauses at a
+counted codec boundary; the test cancels it and checks that it stops after one
+block, keeps reservations until join and either frees everything once or resumes
+to the exact expected PCM/envelope. Pre-start cancellation and header corruption
+are separate cases. These checks pass with Windows Clang and Linux GCC under
+WSL, including `-Werror`. Separate platform scratch directories prevent a WSL
+test from replacing a Windows test executable. An initial Linux harness build
+overlapped a test-source edit and failed; that log remains separate from the
+completed rerun.
+
+`audio_scene_audit.py` now records complete, consistent map-load and media-phase
+reports before each scene. `--decode-mode worker|inline`, `--decode-memory-mb`
+and `--audio-memory-mb` pin the configuration. Its sound-disabled baseline also
+reports signed load-time differences. A negative difference is retained as
+cache/scheduling noise, not converted into a speedup. Sound finalization is the
+main-thread join/upload/reverb phase, not all audio work, which can overlap game
+initialization. Fourteen harness checks pass, including missing/inconsistent
+timers, map boundaries and mismatched baseline maps.
+
+Other completed checks in this round: actual Vorbis PCM/seek/loop/lengthless-stream
+tests; aggregate memory, stream budget and payload restore; voice capture consent
+and lifecycle, transport and protocol gates; subtitle selection/layout; Arena
+pause ownership; retail reverb and screen-shake contracts; 35,807 counted settings
+checks, 42,348 cumulative recovery checks and eight distance-harness checks.
+OpenAL loopback centre routing and mod room rolloff pass using the main checkout's
+existing provider (`c5b7aa0c5237c4d202f798fe7825f59af5bb4b9a1ac1e654e7011908843fbb83`).
+No physical microphone or host input was used.
+
+The Windows x64 debugoptimized client, dedicated server, SP/MP modules and OpenGL
+renderer build and stage successfully; all nine selected Meson sound, voice,
+subtitle, Arena and job-system tests pass. In stock gameplay,
+`audio_output_recovery_runtime.py` passes all 32 checks: output interruption,
+paused resume, both lengthless-stream fixtures, live stereo/surround/HRTF
+transitions, the SDL low-memory notice and replay of a purged sample. The trim
+reduces managed residency from 154,939 to 55,497 KiB while keeping 93 referenced
+samples. `audio_memory_runtime.py` passes all 13 checks, including continued
+active playback under deliberate exhaustion, retry after budget recovery and
+two restarts with identical 214,246 KiB reservations and no fallback beeps.
+The stock reference inventory again finds all 3,672 speech shaders and all
+3,495 scanned references covered, with no routing gaps; this is static coverage,
+not an ordered campaign playthrough.
+
+Two passes through `game/airdefense1`, `game/mcc_landing` and `game/network2`
+also pass in each decode mode with a 16 MiB pending-decode budget and a 256 MiB
+aggregate payload budget: 15 checks with workers and a sound-disabled comparison,
+13 with inline decoding. Each mode starts eight dialogue lines, preserves mute
+and transcript checks, plays streams on recycled voices and refuses no audio
+allocation. Per-map residency grows by at most 8 KiB between passes; stream
+reservations stay at 2,448, 2,448 and 9,792 KiB respectively. The managed-payload
+peak is 252,703 KiB with workers and 240,025 KiB inline.
+
+| Map | Worker load, passes 1 / 2 (ms) | Inline load, passes 1 / 2 (ms) | Sound disabled, passes 1 / 2 (ms) |
+| --- | ---: | ---: | ---: |
+| `game/airdefense1` | 7,803 / 5,076 | 8,798 / 5,915 | 4,749 / 4,071 |
+| `game/mcc_landing` | 8,959 / 4,652 | 5,776 / 5,576 | 4,137 / 3,535 |
+| `game/network2` | 3,512 / 3,168 | 4,578 / 3,006 | 3,332 / 2,499 |
+
+Sound finalization takes 3–37 ms across these runs. Other builds were active on
+the host, so these are successful measurements, not a controlled speed comparison
+or a device loading budget. The worker sound-on/off private-memory differences
+span 142,012–352,844 KiB, with up to 158,373 KiB beyond tracked payloads; silent
+process memory itself varies substantially. This run does not establish a new
+provider-memory bound. Opening probes do not qualify dialogue reached later
+through combat or player movement.
+
+The tested build is `908b2c012` plus this round's two sound-source changes, Windows
+x64 `debugoptimized`, with the OpenGL renderer and native tests enabled. Local
+evidence is retained under `.tmp/aud-roadmap/`: `evidence-manifest.json` records
+source, runtime and report hashes; `output-recovery/result.json`,
+`memory-pressure/result.json`, `scenes-worker/result.json` and
+`scenes-inline/result.json` retain configurations and results. Their engine logs,
+rendered WAV output and captures remain alongside them. Generated test binaries,
+fixtures and image caches are disposable and are removed after verification.
+
+This does not close the AUD checkboxes. AUD-01 still requires retail listening;
+AUD-02 physical endpoint/lifecycle and target-OS listening; AUD-03 mobile provider
+memory, device loading budgets and real low-memory notices; AUD-04 physical
+surround; AUD-05 physical capture/hotplug and independent-machine clocks;
+AUD-06 full gameplay-order dialogue/device coverage; and AUD-07 missing licensed
+transcripts, full gameplay-order coverage and physical stereo-HUD placement.
+
+## Local-test isolation and partial capture age, 4 November 2026
+
+AUD-05 had two further implementation gaps in the production capture path:
+
+- Leaving the local microphone test while push-to-talk was already held reused
+  the capture stream. The test drains at most three frames per update from a
+  four-frame ring; its last frame and partially assembled frame could therefore
+  be sent over the network after the mode change. Switching modes now closes
+  the old stream, joins its callback, discards SDL resampler/input state and the
+  engine ring/partial frame, and stops the local playback channel before opening
+  a fresh stream. A failed reopen cannot release old test data either.
+- Incomplete frames had no age check. A later callback could finish a stale
+  fragment and stamp it with the current time. The partial frame now records its
+  first callback's time and expires after the same 120 ms limit as queued capture.
+  Repeated shorter gaps cannot refresh its age; a completed frame retains the
+  existing completion timestamp.
+
+Both failures were reproduced before their fixes in `voice_capture_lifecycle.py`.
+The expanded production-code harness passes with Windows Clang and Linux GCC,
+including queued and partial test audio, both transition directions, failure to
+reopen, long and accumulated short callback gaps, unsigned clock wrap and the
+exact 120 ms boundary. Distinct PCM values prove the returned frame contains only
+fresh audio after a discard. These tests use deterministic SDL interfaces and
+never open a microphone.
+
+The Windows x64 debugoptimized client/dedicated build and staging pass. The
+transport and protocol-gating harnesses pass, as do the three selected Meson
+voice-packet, output-recovery and sound-settings recovery tests.
+
+`voice_chat_runtime.py --dummy-capture` now checks consent, local playback,
+closure, reopening, revocation and peer isolation in real multiplayer gameplay.
+It explicitly selects SDL's dummy input for every child process; that input
+provides silence and cannot fall back to a physical microphone. No keyboard or
+mouse input is injected. The native PCM regression proves the mode boundary;
+dummy capture qualifies callback, playback-submission and peer-isolation
+integration, not microphone quality or physical hotplug.
+
+The first peer run passed the new capture checks but hit the previously recorded
+Windows control-script replacement race during reconnect. Its host's polling
+chain ended at a failed `exec`; it also missed the bidirectional cadence and
+fast-clock thresholds at 960×540 on the shared host. The voice harness now keeps
+its polling driver immutable and appends each phase and the next driver call in
+order. A failed phase-file read returns to that driver and retries; selecting the
+next phase before its commands prevents replay. A deliberate missing-file probe
+checks recovery in the actual engine. The first driver attempt exposed filename
+tokenization in console variables; generated control filenames now use
+underscores, and `vstr`'s append semantics are explicit. That failed startup is
+retained too. A subsequent driver attempt exposed reconnect replay; the peer
+now selects its idle step before disconnecting and avoids starting a second
+driver on the next map. Every phase is checked for exactly one execution.
+Subsequent peer runs use 480×270 windows to reduce render contention.
+
+The first complete dedicated run passed 30 of 31 checks. Its fast-clock phase
+delivered 475 frames, rejected none and added at most 22 ms latency, but the
+receiver baseline shifted only −3 ms against a −5 ms threshold. That baseline
+also contains network jitter; its sign alone cannot prove a 10 ms sender drift.
+`listVoiceChat` now reports the last encoded frame's source clock and packet
+timestamp. The audit checks their elapsed-time difference against the injected
+±0.1% rate, allowing 2 ms rounding, and still requires over 200 delivered frames,
+at most 2% rejection and at most 120 ms added latency. Receiver baseline movement
+remains visible. Native tests verify that both clock observations match actual
+packet headers for slow/fast clocks, including 32-bit wrap. Admission and the
+wire format are unchanged.
+
+The final listen and dedicated runs each pass all 31 checks, including the
+missing-control-file recovery probe, exactly one execution of every phase,
+capture consent/local playback/revocation, no test audio sent to peers,
+bidirectional voice, mute/moderation, loss/reorder, congestion recovery,
+reconnect identity, bounded playback and clean exit. Both sender-clock probes
+measure −11 ms slow and +11 ms fast, consistent with their source-clock
+intervals within the 2 ms tolerance. Neither drift phase rejects a frame;
+maximum added latency is 21 ms on listen and 28 ms on dedicated. Rendered 400 Hz
+voice amplitudes range from 0.0349 to 0.0887, above the 0.02 threshold.
+
+The tested build is `39aa329a9` plus this round's `VoiceChat.cpp` changes;
+client SHA-256 is `923d7faa5292fae249baee815cc31caab0ad78e749eb7bda10ab263e2df172a0`.
+Final reports are `voice-listen-retry/result.json` and
+`voice-dedicated/result.json` under the evidence directory, with harness
+SHA-256 `06e1c34ba105ec348c39a05cb3fda71d66f35b9d1590509504a6a72a4db16cf9`.
+`evidence-manifest.json` records source, runtime and retained report/audio hashes.
+
+Evidence is retained under `.tmp/aud-followup/`, including the two failing
+pre-fix capture logs, the passing Windows/Linux logs, build/staging output and
+runtime reports. An early staging attempt overlapped the final link and failed
+to copy the locked executable; staging was rerun after compilation completed,
+before launching any game. Physical capture/hotplug, independent-machine clocks
+and OS/device breadth remain open under AUD-05. The other AUD gates retain their
+existing limits; neither issue changes the subtitle or dialogue-coverage claims.
+
+## Fights in the progression audit, 6 November 2026
+
+The 26 October progression audit moved the player through every trigger volume
+but never fought, so a conversation that a script holds until enemies die never
+started. Only eight maps had been rerun after its recovery. This round adds
+combat and runs the corrected planner over all 42 campaign maps.
+
+`openq4_killHostiles [all]` (cheat, game library) kills every living, visible
+AI on another team than the player that has an enemy. The damage comes from the
+player through the ordinary damage path (`damage_suicide`), so death animations,
+death targets and the scripts waiting on those deaths run as they do in play.
+AI that cannot take damage or are scripted not to die are left alone and counted
+as protected; an AI still alive after the hit is counted as a survivor. Friendly
+marines share the player's team (0) and are never touched. `audio_scene_audit.py
+--walk --progress --fight` runs it halfway through each teleport step and once
+before the tail, and reports each map's kills, survivors and protected classes.
+
+### A level could end when the client entity table filled
+
+The first `airdefense2` run ended its level at the 24th step with `ERROR:
+rvClientMoveable '-1': cannot load collision model`. Activating the second
+trench there starts about 4,000 short-lived tracer effects at once; a census
+after each later kill pass found 4,079 `rvClientEffect` entries in the 4,096-slot
+client entity table, falling back to about 100 two steps later. A client entity
+the full table refuses is queued for removal, but the refusal also skips handing
+it its spawn arguments. A refused debris piece therefore spawned with no model,
+and `rvClientMoveable::Spawn` raised a fatal error that ended the map. The
+Quake 4 1.4.2 SDK has the same code, so retail is exposed to it too.
+
+A refused moveable now returns before reading its spawn arguments, and
+`SpawnClientEntityDef` reports the refusal to its caller instead of handing back
+the half-spawned object; every caller already handles a failed spawn by dropping
+the piece. Both game libraries carry the change. `client_entity_registration.py`
+checks the guard in both trees and fails when it is removed. On the fixed build,
+`airdefense2` fills the table again (100 and 89 refusals in two runs) and
+completes all 40 steps with no error.
+
+### Harness corrections found by the sweep
+
+- `process2` prints `colour swap left` without a newline, so the next probe
+  marker began mid-line and two probes merged; its routing check failed although
+  every source was attributed. The harness's own markers are now matched
+  anywhere on a line.
+- The player died in `walker` (step 11) and `m07_race` (step 10), and the game
+  then ended the level. A dead player's refused commands are now reported per
+  map (`player_dead_at_step`, check `player_survives`), and a map that shuts down
+  inside its own scene counts as an unexpected level change. In `m07_race` the
+  player was riding a speeder: the `teleport` cheat moved only the driver, who
+  died apart from the vehicle. It now moves the vehicle with its driver, and
+  `m07_race` then completes all 55 steps. That change does not help everywhere:
+  in `m07_race1`, which had completed, the speeder teleported into a pipe was
+  destroyed at step 6 and the player died. In `walker` the player was on foot
+  (no vehicle teleport ran) and still dies at step 11; the cause is not
+  identified. `walker`'s later steps remain uncovered.
+- Awakening's race maps fail an objective when a lockdown gate closes before the
+  player reaches it. A teleport route cannot keep that pace, and the failed
+  mission ended `m07_race1` and `m07_race2` partway. Like level exits,
+  `item_objectivefailed` entities are now removed in the disposable session;
+  both maps then complete all of their steps.
+
+### Results
+
+Every group's report keeps its own failed checks. Four of the nine groups passed
+as run (`stock-02`, `stock-03`, `stock-05`, `awakening-00`); every rerun report
+still fails on the one map in it that lost the player. The totals below take
+each map from its latest run that completed every step (no dead player, no
+early map end, a kill pass per step), and otherwise from its latest run, in the
+order sweep groups, then `stock-rerun` and `awakening-race`, then the
+vehicle-teleport reruns `vehicle-stock` and `vehicle-awakening`. That takes
+`process2`, `m07_race1` and `m07_race2` from the first reruns, `airdefense2`,
+`walker` and `m07_race` from the vehicle-teleport reruns, and every other map
+from its group.
+
+| Measure | Stock (29 maps) | Awakening (13 maps) |
+| --- | ---: | ---: |
+| Planned teleport steps | 1,362 | 605 |
+| Targets absent when visited | 110 | 35 |
+| Hostiles killed / survived / protected | 680 / 24 / 75 | 372 / 11 / 16 |
+| Dialogue starts | 973 | 445 |
+| Distinct dialogue shaders / with transcripts | 637 / 359 | 356 / 320 |
+| Not reached by any earlier retained walk or progression report | 55 (35 transcribed) | 33 (30 transcribed) |
+| Distinct dialogue shaders, all retained reports | 954 | 592 |
+| Full/muted probe pairs | 1,855 | 826 |
+| Mute leaks / cues without a transcript | 0 / 0 | 0 / 0 |
+| Maps that lost the player | 1 (`walker`, step 11) | 0 |
+
+The newly reached lines cluster where fights gate the script: `mcc_2` (20),
+`tram1` (12), `storage2` (10), `core2` (7), and Awakening's `m04_prison` and
+`m08_cryofac` (13 each) and `m05_bio` (6).
+The earlier corpus comes from `--walk` runs and eight progression maps, so these
+counts combine the effect of the fights with that of running progression on
+every map; this round did not run a fightless control. Protected AI are the
+scripted-invulnerable harvesters, the gladiator, iron maidens and Makron
+phases; survivors are convoy ground vehicles (23 in Convoy, 4 in the Awakening
+races), Awakening's pain lord (7 passes) and one Makron phase.
+
+Declared or flagged speech always followed Dialogue Volume, muting it silenced
+every dialogue voice while effects continued, and every cue shown had a
+transcript. No mute leak, misrouted line or untranscribed cue appeared anywhere.
+The overlay showed 330 transcribed lines while they played. Two transcribed lines
+were heard with a subtitle slot free and no cue, both in their last moments:
+`hub1`'s `vo_1_2_14_52_1` voice had already stopped and was being retired, and
+`m04_prison`'s `vo_tak_dekletmstrg` was 4.06 s into its 4.32 s sample. Cues
+follow the channel's logical clock, not OpenAL's offset, so a cue ends with the
+logical sample while the voice's last fraction of a second still plays; the
+probe did not record the logical clock, so that reading of the second case is
+inferred from the code, not measured. The audible list counts a voice until the
+mixer retires it, so the check reports both; neither is a line left uncaptioned
+for its duration.
+
+Reports, console output, engine logs, the census, `final-compare.json` (the
+per-map selection and comparison) and `evidence-manifest.json` (executable,
+game-library and harness hashes per run) are under `.tmp/aud-fight/` in the
+AUD worktree. The stock groups and `awakening-00` ran build `53adceae3f9511de…`,
+the later groups and the first reruns the client-entity fix `1eed5d0d49e2ba59…`,
+and the vehicle-teleport reruns `5203ee4494a142eb…` (Windows x64,
+debugoptimized, OpenAL Soft wave output, hidden windowed SP). A report's
+harness hash is read when it is written, so `awakening-00`'s names a harness
+edited while it ran. `stock-rerun` predates the shutdown check, which is why
+its own report does not list `walker`'s early end; the selected `walker` run has it.
+
+These are still routing probes, not a playthrough: nothing is aimed, dodged or
+driven, teleports can telefrag actors and script null-entity warnings remain.
+Ordered human play, physical listening and devices stay open.
+
+## Real playback endpoints, 13 November 2026
+
+Every earlier AUD-04 measurement came from OpenAL Soft's wave writer or an
+OpenAL loopback context, so the real system backend, its device reopen and the
+operating system's mixer were never in the measured path.
+`tools/tests/audio_surround_endpoint.py` now plays stock gameplay through the
+real backend (WASAPI shared mode on Windows, PulseAudio/PipeWire on Linux) onto
+output devices the operator names. `tools/tests/endpoint_loopback.py` records
+each device's own loopback in its own channel layout (WASAPI loopback through
+ctypes, or the sink's monitor through `parec`). No wave writer, microphone or
+host input is used. Each phase is cut from the recordings at the moment its
+probe appeared in the engine log, and the tones are measured per channel.
+
+In `game/airdefense1` the run plays a 440 Hz radio dialogue fixture (the mono
+global path that is centre-routed on a centre-capable output) and an 880 Hz
+`speaker` entity 64 units to the player's right, then to the left. It then
+forces the other layout (`s_numberOfSpeakers` 6 on a device without a centre
+speaker, 2 on one with), returns to the device's own, and moves the output to a
+second device with `s_deviceName` during the line and back. On a centre-capable
+device it also checks exclusive centre dialogue, a silent LFE and that the
+positional sound is not centred. `--self-test` checks the placement analysis on
+synthetic stereo and 5.1 recordings; the 5.1 case reproduces the 2.27 centre
+ratio of `s_centerFractionVO` 0.75.
+
+Windows x64, debugoptimized client SHA-256
+`4bdb60c18fd88e987ab7f1b7c3d185edde73dd96a53c11ddfb2db44775a67e85`, run from a
+fixed copy in `.tmp/runtime/audio-endpoint` because peers re-staged `.install`
+during the session (a stage closes running clients). The sound code in that
+client is unchanged since `b211275ce`. The endpoints were the two active
+virtual devices, Speakers (Steam Streaming Speakers) and Speakers (Steam
+Streaming Microphone): real WASAPI endpoints, 48 kHz stereo, not routed to a
+speaker. All 19 checks pass:
+
+- OpenAL opened the named device and settled on its own layout (basic stereo,
+  centre not routed).
+- The dialogue was balanced, right/left 0.98–1.07 in every playing phase. The
+  speaker read 1.98 to the right and 0.53 (1/1.88) to the left.
+- Forcing 5.1 reset the device in place, but this real stereo device refused
+  5.1 and OpenAL Soft kept rendering basic stereo. The engine followed the
+  observed layout, left the line un-routed and balanced (1.00), and played it at
+  the same level. Returning to the device layout reset in place again. The line
+  moved 28 ms off its scene clock across both resets.
+- The switch reopened the device in place onto the second endpoint. The line
+  played there at the same level (0.089) and balance (0.98), and the first
+  endpoint fell to silence (0.0000). The return reversed both, 40 ms off the
+  scene clock across the two reopens. No sound restart or sample reload
+  occurred after the map loaded.
+
+An earlier run on the same endpoints failed only its lateral check, with
+2.0 as the threshold. OpenAL's stereo pan of a source at 90 degrees measured
+1.9–2.1, so the threshold is now 1.5 (3.5 dB), well clear of the dialogue's own
+balance.
+
+Limits: no centre-capable endpoint was active on this machine, so the 5.1/7.1
+branch ran only on synthetic data. This measures each device's operating-system
+mix, not speakers or ears. Endpoint loss, hotplug and system-default changes were
+not triggered. The Linux capture path is untested (WSL has no PulseAudio tools).
+The report, both recordings and the engine log are in
+`.tmp/aud04/endpoint-stereo/`.
+
+## Caption packs, untranscribed speech and held captions, 13 November 2026
+
+This round finishes AUD-07's implementation. What remains is qualification:
+ordered human play and physical stereo-HUD placement.
+
+### No installed text left to map
+
+The inventory was rerun on the Steam install's `q4base` and on Awakening's
+`q4xbase` (`tools/tests/audio_asset_inventory.py`, identifiers and counts only).
+Every one of the 2,268 stock lipSync declarations is already the same-name
+transcript of a speech shader; none is unused, and no declaration matches an
+unmapped shader's sample by path or file name. Awakening declares 2,622: 1,514
+are same-name transcripts of its own speech shaders (37 of those names have no
+text in `q4base`), 1,063 restate stock declarations, and the 45 left over
+(`vo_8_*`) belong to `sound/vo_english/m08_race` samples that no shader plays.
+Awakening's 72 untranscribed speech shaders are multiplayer announcers, five
+`vo_7_6_*` lines and one scream. A mapping table built from installed
+identifiers alone would therefore caption nothing new; the gaps need text the
+installed game does not contain.
+
+### Authored caption declarations
+
+The licensed authored mapping is a caption-pack declaration: a lipSync named
+`subtitle/<sample path without extension>` or, for a single-sample shader's
+leadin, `subtitle/<shader>`. `SoundTranscriptText` checks these first, by
+sample path and then by shader name, and falls back to the installed policy
+when a pack entry has no text, an unresolved `#str_` key or is the game's
+implicit default. A pack's text therefore also replaces an installed line's,
+for corrections or translations. Its `#str_` keys come from the pack's own
+language tables, with the normal English fallback. The `subtitle/` names are
+never looked up for lip sync, so a pack cannot change mouth animation. The
+repository ships no pack and no transcript. `--pack-template` writes an empty
+declaration for each line without text, by shader for single-sample shaders
+and by sample path for each file of a random-variant shader: 1,419 stock
+entries (1,404 shaders) and 72 Awakening entries. `listSubtitles` reports each
+cue's source as `installed`, `authored` or `none`, and the `s_logSpeech`/
+`s_dialogueVoices` transcript status gains `authored`.
+
+### Untranscribed speech
+
+Missing coverage is now explicit to players, not only in reports. With
+`ui_subtitleUntranscribed` 1 (the default; Settings > Audio > Untranscribed
+Speech in both UI modes, labelled in all twelve menu languages) a dialogue line
+with no transcript gives a cue with no text, which the overlay draws as the
+localized marker `[untranscribed speech]` after any speaker label. A marker
+never pages with the line's duration: one that does not fit its rows takes the
+short localized form (`[speech]`) and keeps the speaker label, then gives the
+label up. The first Awakening portrait run in Turkish showed why: at Subtitle
+Size 1.6 in a 720-wide window the long form wrapped and paged across a 60 s
+line, showing only its first half. Markers use
+the same audibility, privacy, fade and distance rules as captions, and only
+fill slots the two newest transcribed lines leave, so a marker never displaces
+a transcript. `audio_scene_audit.py` runs with markers off and counts authored
+text as transcribed, keeping its corpus comparable with earlier reports.
+
+### Held captions
+
+The 6 November sweep found transcribed lines heard in their last moments with
+no cue: cues followed the channel's logical clock, which reaches the end while
+the voice's last buffers still play. A non-looping line past its end now shows
+its last page until the mixer frees the channel, and a line that ends on its
+own (`idSoundEmitterLocal::CheckForCompletion`) leaves a held caption for
+0.5 s, or until it has been up 1.5 s in all for a short line. Stops,
+replacements on the same channel and freeing an emitter immediately go through
+other paths and still clear at once; a held caption also yields to the same
+speaker's next line, is dropped by `StopSound` on its channel and by world
+clears, `StopAllSounds` and restores, and at most four are kept.
+
+### Results
+
+`audio_subtitles.py` (native selection and pagination, clang++) passes with new
+cases for authored text and its fallback, shader versus sample-path keys, the
+implicit default, marker slotting, held tails and their expiry, replacement,
+channel and world stops, privacy and the four-tail bound. The native AUDIO page
+test (3,777,456 checks) and subtitle overlay test (5,959 checks) pass with the
+new row. `settings_menu_coverage.py`, `choice_gui_value_contract.py`,
+`gui_clipping_contract.py`, `menu_controller_navigation.py` and
+`lang_table_encoding.py` pass.
+
+`audio_subtitles_runtime.py` gained phases for the marker on an untranscribed
+line that keeps playing after the fixtures stop (and its removal when turned
+off), a pack line by sample path, a pack entry on an installed line with
+no transcript (`vo_1_1_1_140_1` in stock, `vo_7_6_2` in Awakening) and a 0.4 s
+line held after it ends and gone 2 s after it started; the Classic Audio page
+now scrolls to step 7 to show the new last row. Fixture text is the harness's
+own words, not a transcript. The marker check also accepts the marker yielding
+when two transcribed lines hold both slots, because the first Awakening run
+showed the map's own dialogue (`vo_darn_welandmss`) doing exactly that; each
+report records whether the marker was shown. All 24 checks pass in each run:
+
+- `.tmp/aud07/subtitles-wide/result.json`: stock `game/airdefense1`, English, 1280×720.
+- `.tmp/aud07/subtitles-portrait/result.json`: Awakening `game/m01_stranarus_trench1`,
+  Turkish, 720×1280; the marker took its short form (`[konuşma]`) beside the map's
+  own line.
+- `.tmp/aud07/subtitles-classic/result.json`: stock, Classic UI, 1024×768.
+
+All three show the marker and use harness SHA-256
+`6832b524b2d93512593c2aeae168942ff9b03f0bad550acdfb81ebe71394c6a1`.
+
+The runs used a separate stage, `.tmp/runtime/subtitles`, because another
+session was running from `.install`. Its client SHA-256 is
+`33008add4be3bd44eff5798d07936226eed5dc774a352309e94e9c728defadd1` (Windows
+x64, debugoptimized, built in the shared tree with other sessions' uncommitted
+work). Engine captures were inspected: the stock marker reads
+`[untranscribed speech]` on its own line (an earlier run showed it with the
+radio label beside a transcribed line), the portrait marker's short form fits
+above the map's paged line, and the Classic page shows Untranscribed Speech as
+its last row.
+
+Not covered: a published third-party caption pack, ordered human play and
+physical stereo-HUD placement. Untranscribed lines in the campaigns still have
+no text unless a pack supplies it.
+
 ## Other verification and limitations
+
+### PR #212 merge qualification, 4 November 2026
+
+The audio head's first Commit Validation run failed in unrelated validation
+paths. The MVD mutation harness gave its Unix executable the same path as its
+header overlay; the Vulkan resize mutation still expected the code before the
+render-thread synchronization call. Both harnesses now exercise their intended
+mutations. The save-codec fixture reports an unexpected exception as a failed
+test instead of leaving Windows CI at an unhandled-exception dialog. The two
+largest retained page matrices get 300 seconds under sanitizers, retaining their
+120-second ordinary limit and every assertion after both hit the sanitizer limit.
+
+The retained Demos document also varied by eight last-bit scale values between
+Python 3.11 and 3.12+, whose floating-point sums differ. Its total tag width now
+uses the same tenth-unit precision as each tag before computing the scale.
+The canonical generator produces matching output on Windows Python 3.11 and
+Linux Python 3.12. MVD's 15 mutation controls and the save codec's eight controls
+pass on both platforms; the renderer metadata baseline and all mutations pass
+on Windows. Meson reconfiguration passes and preserves the ordinary timeouts.
+Local evidence is under `.tmp/aud-merge/`; these focused passes do not substitute
+for the fresh GitHub validation run required before merging.
+
+The next Windows x64 run passed its Python validation and 309 native tests,
+but the same `pages` and `mp-pages` matrices also reached their 120-second limit
+without sanitizers. The 300-second allowance therefore applies to those two
+groups on Windows as well. Both complete locally without assertion failures:
+45,230,007 checks in 49.1 seconds for `pages`, and 48,003,884 checks in 23.8 seconds
+for `mp-pages`. Meson introspection verifies 300 seconds for those groups and
+120 seconds for an unaffected group. CI failure excerpts and the measured
+commands, executable identity and results are retained with the merge evidence.
 
 - `sound_settings.py --no-mutations`: 35,807 checks pass.
 - `sound_recovery.py --no-mutations`: 42,348 cumulative checks pass. These are

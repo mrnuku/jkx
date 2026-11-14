@@ -29,6 +29,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "SavePreviewCapture.h"
 #if !defined( OPENQ4_RENDERER_GLES_MODULE )
 #include "draw_pbr.h"
 #endif
@@ -769,6 +770,39 @@ void RB_SetGL2D( void ) {
 
 /*
 =============
+RB_FrameClearColor
+
+The color each frame starts from (r_clear), or false when a frame keeps what
+was there. The window starts from it in RB_SetBuffer, and the renderer's own
+scene target starts from it too (draw_common.cpp): a 3D view clears only depth
+and stencil.
+=============
+*/
+bool RB_FrameClearColor( float color[4] ) {
+	// clear screen for debugging
+	// automatically enable this with several other debug tools
+	// that might leave unrendered portions of the screen
+	if ( !( r_clear.GetFloat() || idStr::Length( r_clear.GetString() ) != 1 || r_lockSurfaces.GetBool() || r_singleArea.GetBool() || r_showOverDraw.GetBool() ) ) {
+		return false;
+	}
+	color[3] = 1.0f;
+	if ( sscanf( r_clear.GetString(), "%f %f %f", &color[0], &color[1], &color[2] ) == 3 ) {
+		return true;
+	}
+	if ( r_clear.GetInteger() == 2 ) {
+		color[0] = color[1] = color[2] = 0.0f;
+	} else if ( r_showOverDraw.GetBool() ) {
+		color[0] = color[1] = color[2] = 1.0f;
+	} else {
+		color[0] = 0.4f;
+		color[1] = 0.0f;
+		color[2] = 0.25f;
+	}
+	return true;
+}
+
+/*
+=============
 RB_SetBuffer
 
 =============
@@ -784,20 +818,9 @@ static void	RB_SetBuffer( const void *data ) {
 
 	glDrawBuffer( cmd->buffer );
 
-	// clear screen for debugging
-	// automatically enable this with several other debug tools
-	// that might leave unrendered portions of the screen
-	if ( r_clear.GetFloat() || idStr::Length( r_clear.GetString() ) != 1 || r_lockSurfaces.GetBool() || r_singleArea.GetBool() || r_showOverDraw.GetBool() ) {
-		float c[3];
-		if ( sscanf( r_clear.GetString(), "%f %f %f", &c[0], &c[1], &c[2] ) == 3 ) {
-			glClearColor( c[0], c[1], c[2], 1 );
-		} else if ( r_clear.GetInteger() == 2 ) {
-			glClearColor( 0.0f, 0.0f,  0.0f, 1.0f );
-		} else if ( r_showOverDraw.GetBool() ) {
-			glClearColor( 1.0f, 1.0f, 1.0f, 1.0f );
-		} else {
-			glClearColor( 0.4f, 0.0f, 0.25f, 1.0f );
-		}
+	float c[4];
+	if ( RB_FrameClearColor( c ) ) {
+		glClearColor( c[0], c[1], c[2], c[3] );
 		glClear( GL_COLOR_BUFFER_BIT );
 	}
 }
@@ -940,9 +963,10 @@ const void	RB_SwapBuffers( const void *data ) {
 	// presenting an EGL window surface may discard its contents immediately.
 	// All ordinary frames retain the existing presentation path.
 	RB_ForceOpaquePresentAlpha();
+	RB_QueueSavePreview();
 
 	if ( !r_frontBuffer.GetBool() && !tr.takingScreenshot ) {
-	    GLimp_SwapBuffers();
+	    R_SwapBuffersWithInputTiming();
 	}
 }
 
@@ -968,9 +992,22 @@ const void	RB_CopyRender( const void *data ) {
 		if ( cmd->copyDepth ) {
 			cmd->image->CopyDepthbuffer( cmd->x, cmd->y, cmd->imageWidth,
 				cmd->imageHeight, cmd->cubeFace );
-		} else {
-			cmd->image->CopyFramebuffer( cmd->x, cmd->y, cmd->imageWidth,
-				cmd->imageHeight, cmd->cubeFace );
+		} else if ( cmd->image->CopyFramebuffer( cmd->x, cmd->y, cmd->imageWidth,
+				cmd->imageHeight, cmd->cubeFace )
+				&& cmd->image->GetOpts().textureType == TT_2D
+				&& ( cmd->image->GetRepeat() == TR_REPEAT
+					|| cmd->image->GetRepeat() == TR_MIRRORED_REPEAT ) ) {
+			// The copy clamps a texture it resizes; a capture keeps the wrap
+			// its material declared. A mirrorRenderMap's screen texgen runs
+			// past [0,1] and relies on TR_REPEAT, as on Vulkan; clamped, it
+			// drew the edge texels out as horizontal streaks. Only the wrap:
+			// the copy has one level, so a mipmapped filter would leave it
+			// incomplete.
+			const GLint wrap = cmd->image->GetRepeat() == TR_MIRRORED_REPEAT
+				? GL_MIRRORED_REPEAT : GL_REPEAT;
+			cmd->image->Bind();
+			glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap );
+			glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap );
 		}
 	}
 }
@@ -1207,6 +1244,14 @@ static const classicSubviewDomainView_t *RB_ClassicSubview_Preflight(
 		// the remaining parent edge into a mixed shared/classic ownership case.
 		return NULL;
 	}
+	if ( ( r_rendererSharedFaultInject.GetInteger() & SHARED_FAULT_INJECT_SUBVIEW ) != 0 ) {
+		// Qualification rollback: decline before any child-view or capture work.
+		R_ClassicSubviewDomain_RecordBackendFallback( viewDef,
+			CLASSIC_SUBVIEW_DOMAIN_BACKEND_GL,
+			CLASSIC_SUBVIEW_DOMAIN_FAILURE_BACKEND_REJECTED,
+			SHARED_FAULT_INJECT_DETAIL );
+		return NULL;
+	}
 	const bool nestedDynamicReady =
 		R_ClassicCinematicPostDomain_SubviewTransactionReady( viewDef,
 			CLASSIC_CINEMATIC_POST_BACKEND_GL );
@@ -1291,6 +1336,7 @@ public:
 };
 
 void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
+	RB_BeginCommandFrame( cmds );
 	// r_debugRenderToTexture
 	int	c_draw3d = 0, c_draw2d = 0, c_setBuffers = 0, c_swapBuffers = 0, c_copyRenders = 0, c_specialEffects = 0, c_renderTargetOps = 0;
 
@@ -1514,13 +1560,13 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 			R_RendererMetrics_BeginGpuTimer( RENDERER_GPU_TIMER_SPECIAL_EFFECTS );
 			if ( r_rendererSharedSpecialFrame.GetBool()
 					&& R_ClassicSpecialFrameDomain_FindRavenEffectsView(
-						reinterpret_cast<const drawSurfsCommand_t *>( cmds )->viewDef ) != NULL
+						reinterpret_cast<const drawSpecialEffectsCommand_t *>( cmds )->viewDef ) != NULL
 					&& !R_ClassicSpecialFrameDomain_ReadyForBackend(
-						reinterpret_cast<const drawSurfsCommand_t *>( cmds )->viewDef,
+						reinterpret_cast<const drawSpecialEffectsCommand_t *>( cmds )->viewDef,
 						CLASSIC_SPECIAL_FRAME_SCOPE_RAVEN_EFFECTS,
 						CLASSIC_SPECIAL_FRAME_BACKEND_GL ) ) {
 				R_ClassicSpecialFrameDomain_RecordBackendFallback(
-					reinterpret_cast<const drawSurfsCommand_t *>( cmds )->viewDef,
+					reinterpret_cast<const drawSpecialEffectsCommand_t *>( cmds )->viewDef,
 					CLASSIC_SPECIAL_FRAME_SCOPE_RAVEN_EFFECTS,
 					CLASSIC_SPECIAL_FRAME_BACKEND_GL,
 					CLASSIC_SPECIAL_FRAME_FAILURE_BACKEND_NOT_READY, 0 );

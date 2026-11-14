@@ -1,5 +1,6 @@
 // Copyright (C) 2026 DarkMatter Productions
 #include "../../../src/renderer/materialprogram/GLSLCompiler.h"
+#include "../../../src/renderer/BuiltinModelPreviewShader.h"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -72,11 +73,16 @@ static void Reject(const char *label, const material::CompileRequest &request, c
 
 int main(int argc, char **argv) {
     if (argc == 2) { output = std::filesystem::absolute(argv[1]); std::filesystem::create_directories(output); }
+    material::CompileRequest model;
+    model.vertexName="builtin:retained/modelResolve.vp"; model.fragmentName="builtin:retained/modelResolve.fp";
+    model.vertexSource=RetainedModelVertexSource; model.fragmentSource=RetainedModelFragmentSource;
+    model.textures={{"Colour",0},{"Depth",1}};
+    Require(Accept("retained_model",model).textureMask==3,"model resolve binds colour and depth in actual Vulkan compiler");
     if (argc == 3 && std::string(argv[1]) == "--retained") {
         // Compile the shipped source pairs and their material interfaces
         // through the actual Vulkan
         // compatibility compiler rather than a duplicate test shader.
-        for (const char *name : {"retained_blur", "retained_linear_mask"}) {
+        for (const char *name : {"retained_blur", "retained_linear_mask", "retained_streak", "retained_glitch"}) {
             material::CompileRequest retained;
             const auto base = std::filesystem::path(argv[2]) / name;
             const auto read = [&](const char *extension, std::string &path) {
@@ -87,7 +93,9 @@ int main(int argc, char **argv) {
             };
             retained.vertexSource = read(".glslvp", retained.vertexName);
             retained.fragmentSource = read(".glslfp", retained.fragmentName);
-            retained.parameters = {{std::string(name) == "retained_blur" ? "blur" : "maskConfig", 0, 4}};
+            const std::string program = name;
+            retained.parameters = {{program == "retained_blur" ? "blur" : program == "retained_streak" ? "streak" :
+                program == "retained_glitch" ? "fault" : "maskConfig", 0, 4}};
             retained.textures = {{"Source", 0}};
             Require(Accept(name, retained).textureMask == 1, "retained source texture binding");
         }

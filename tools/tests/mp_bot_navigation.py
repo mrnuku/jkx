@@ -119,6 +119,14 @@ def validate_game_wiring() -> None:
     )
     run_frame = game_local[game_local.index("gameReturn_t idGameLocal::RunFrame") :][:6000]
     require_order(run_frame, "botManager.Think();", "SetupPlayerPVS();", "idGameLocal::RunFrame")
+    player = read(mp / "Player.cpp")
+    player_think = player[player.index("void idPlayer::Think( void )"):player.index("void idPlayer::ThinkMatchPaused(")]
+    require_order(player_think, "usercmd = gameLocal.usercmds[", "botManager.RefreshKnockbackMove( this, usercmd );",
+                  "player refreshes hits after copying the bot command")
+    require_order(player_think, "botManager.RefreshKnockbackMove( this, usercmd );", "Move();",
+                  "same-frame knock recovery precedes physics")
+    require_order(game_local, "CaptureMPLagCompensationFrame();", "botManager.FinishFrameProfile();",
+                  "bot profile includes movement refreshes after player physics")
 
     # The slot is claimed before the player entity is created, because
     # idPlayer::Spawn reads the user info.
@@ -181,6 +189,7 @@ def validate_game_wiring() -> None:
     )
 
     bot = read(mp / "bots" / "Bot.cpp")
+    require(bot, "profileFrameTicks += idLib::sys->GetClockTicks() - start;", "same-frame recovery CPU is measured")
 
     # Without ui_autoJoin a spawning idPlayer parks itself in the join menu.
     for key in ('"ui_autoJoin"', '"ui_spectate"', '"ui_ready"', '"ui_name"'):
@@ -265,7 +274,7 @@ def validate_game_wiring() -> None:
     require(movement, "BotMoveDirectionSafe", "rvBot::UpdateMovement safe combat steering")
     require_order(movement, "AlignJumpDropApproach( self, cmd )", "bool routing = AdvancePath( self );",
                   "jump/drop approach brakes before consuming the takeoff")
-    require_order(movement, "HandleJumpTakeoff( self, cmd )", "corner.travelType == NAVTRAVEL_JUMP || climbHop",
+    require_order(movement, "HandleJumpTakeoff( self, cmd )", "corner.travelType == NAVTRAVEL_JUMP || ( climbHop && steeringIntoVolume )",
                   "the exact-state jump gate owns grounded launch before generic press handling")
     require_order(movement, "GuardLandingContinuation( self, cmd )", "bool routing = AdvancePath( self );",
                   "actual landing continuation is checked before the flight releases control")
@@ -286,10 +295,12 @@ def validate_game_wiring() -> None:
     # A pad or teleporter entry steers into the volume itself.
     require(movement, "bounds.GetCenter() - origin", "rvBot::UpdateMovement volume entry steering")
     # Grounded movement never walks off into the void or a kill volume.
-    require(movement, "BotBrakeAtEdge( self, moveDir )", "rvBot::UpdateMovement void-edge guard")
+    require(movement, "BotBrakeAtEdge( self, edgeMove )", "rvBot::UpdateMovement void-edge guard")
+    require(movement, "corner.travelType != NAVTRAVEL_DROP || knockSliding", "only a settled planned drop can override the edge brake")
+    require(movement, "!navMesh.DropTakeoffClear(", "live drop proof before overriding the edge brake")
     require_order(movement, "BotBrakeAtEdge( self, brakeDir )", "bool waitingForItem = false;",
                   "rvBot::UpdateMovement brakes unrouted momentum before idle/item holds")
-    require_order(movement, "BotBrakeAtEdge( self, moveDir )", "ApplyMove( moveDir, cmd );",
+    require_order(movement, "BotBrakeAtEdge( self, edgeMove )", "ApplyMove( moveDir, cmd );",
                   "rvBot::UpdateMovement guards before it moves")
     # A knock's slide toward an edge is braked even on an action's approach.
     require(movement, "( !leavesOnPurpose || knockSliding )", "rvBot::UpdateMovement knocked edge guard")
@@ -297,7 +308,7 @@ def validate_game_wiring() -> None:
     require(movement, "if ( holdForPad && self->pfl.onGround ) {", "rvBot::UpdateMovement held approach edge guard")
     require(movement, "( hasMoveDir || transportBrake || heldEdgeBrake )", "rvBot::UpdateMovement applies the held edge brake")
     # A shotgun's pellets are one throw: a frame's kicks are summed.
-    require(bot, "bot.knockbackFrameKick += kick;", "rvBotManager::OnPlayerKnockback pellet sum")
+    require(bot, "knockbackFrameKick += kick;", "rvBot::OnKnockback pellet sum")
     # Momentum never carries a grounded bot into a pad or teleporter its route
     # did not choose, on a route or off one (q4ctf5's unplanned pad entries).
     require(movement, "BotBrakeForTransport( self, moveDir, BotPlannedTransport( path, pathCorner ) )",
@@ -325,8 +336,10 @@ def validate_game_wiring() -> None:
             "rvBot::UpdateMovement climb hop rise or volume entry")
     require(movement, "climbHop = gameLocal.time - climbCheckTime >= BOT_CLIMB_HOP_MSEC",
             "rvBot::UpdateMovement climb hop window")
-    require(movement, "if ( corner.travelType == NAVTRAVEL_JUMP || climbHop )",
-            "rvBot::UpdateMovement climb hop ignores committed travel")
+    require(movement, "if ( corner.travelType == NAVTRAVEL_JUMP || ( climbHop && steeringIntoVolume ) )",
+            "rvBot::UpdateMovement preserves the planned volume-entry hop")
+    require(movement, "else if ( climbHop || ( !committedTravel && ( gameLocal.time < unstickUntil || wantDodgeJump ) ) )",
+            "rvBot::UpdateMovement proves ordinary climbs even on a committed approach")
     off_route = bot[bot.index("bool rvBot::OffRoute") :]
     off_route = off_route[: off_route.index("\n}\n") + 3]
     require(off_route, "self->pfl.onGround", "rvBot::OffRoute grounded only")

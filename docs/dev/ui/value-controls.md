@@ -60,6 +60,13 @@ such as the displays, display modes and refresh rates the SYSTEM page offers.
 - **Changes under an open list.** A change to the labels or the count closes an
   open popup, because its rows moved under the pointer and the highlight. A
   change to availability alone keeps today's behaviour.
+- **Catalog identity.** An optional string `context` expression identifies the
+  subjects behind the rows, independently of the selected value. Changing it
+  closes the popup, cancels held selection and invalidates queued proposals,
+  including a change back to the original text. This protects replacements
+  with identical labels. Applications must also freeze the catalog or subject
+  in their action operands and recheck it at the receiving boundary. The Vote
+  page uses the ordered client slots and spawn identities for this purpose.
 
 The readback carries the published labels and the count beside the option
 availability, and they are evaluated atomically with it. An invalid count
@@ -98,7 +105,7 @@ reasserted after layout and restore. A small
 updates stacking geometry and transforms after layout and before popup
 placement, without an additional rendering pass. This makes placement use the
 same animated transform as the frame being rendered. RmlUi remains pinned to
-6.3 under its [MIT notice](../../licenses/RmlUi.txt).
+6.3 under its [MIT notice](../../../LICENSES/RmlUi.txt).
 
 Keyboard focus reveals controls inside scrollable bodies without resetting
 unrelated scroll positions. Pointer-wheel events scroll the nearest actual
@@ -129,7 +136,7 @@ SYSTEM tab submits `openRetainedSystem` and the multiplayer menu's SYSTEM route
 page when the retained one cannot open. The narrow
 `openq4_system open/report/back` diagnostics call the Session open, return and
 report operations directly, without that fallback.
-The packaged resource is `guis/menu/settings/system.q4ui`, with canonical ID
+The packaged resource is `guis/menu/settings/system.rui`, with canonical ID
 `openq4.system`. The source and settings contract must validate before the
 parent is deactivated.
 

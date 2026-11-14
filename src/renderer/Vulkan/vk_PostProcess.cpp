@@ -49,11 +49,13 @@
 #pragma hdrstop
 
 #include "../tr_local.h"
+#include "VulkanGpuFrameTiming.h"
 #include "../CelShading.h"
 #include "../ScenePackets.h"
 #include "../HDRExposureCore.h"
 #include "../ModernGLExecutor.h"
 #include "../TemporalPresentation.h"
+#include "../MotionBlurCore.h"
 
 #undef snprintf
 #undef vsnprintf
@@ -109,8 +111,12 @@ extern idCVar r_hdrMinExposure;
 extern idCVar r_hdrMaxExposure;
 extern idCVar r_hdrAdaptUpSpeed;
 extern idCVar r_hdrAdaptDownSpeed;
+static idCVar r_vkSSAODeferredNormal( "r_vkSSAODeferredNormal", "0", CVAR_RENDERER | CVAR_BOOL,
+	"defer SSAO normal reconstruction until after its distance fade rejects untouched pixels" );
 static idCVar r_vkHDRPrepareFailure( "r_vkHDRPrepareFailure", "0", CVAR_RENDERER | CVAR_INTEGER,
 	"diagnostic linear HDR preparation failure: 0=off, 1=exposure, 2=bloom, 3=output", 0, 3 );
+static idCVar r_vkPostDepthTransitionReference( "r_vkPostDepthTransitionReference", "0", CVAR_RENDERER | CVAR_BOOL,
+	"transition unused scene depth for post-processing intermediates as a validation reference" );
 extern idCVar r_motionBlur;
 extern idCVar r_motionBlurStrength;
 extern idCVar r_motionBlurMaxPixels;
@@ -146,7 +152,8 @@ enum vkPostPassKind_t {
 	VK_POST_DEBUG_VIEW,
 	VK_POST_HDR_LUMINANCE,
 	VK_POST_MOTION_VECTORS_PREVIOUS,
-	VK_POST_MOTION_VECTORS_REACTIVE
+	VK_POST_MOTION_VECTORS_REACTIVE,
+	VK_POST_SKY_MASK
 };
 
 // scene shader modules, created the first time a pass needs one
@@ -166,6 +173,7 @@ enum vkPostSceneModule_t {
 	VK_POST_MODULE_MOTION_VECTORS_PREVIOUS_VERT,
 	VK_POST_MODULE_MOTION_VECTORS_REACTIVE_VERT,
 	VK_POST_MODULE_MOTION_VECTORS_REACTIVE_FRAG,
+	VK_POST_MODULE_SKY_MASK,
 	VK_POST_SCENE_MODULE_COUNT
 };
 
@@ -190,7 +198,8 @@ static const vkPostModuleSource_t vkPostSceneModuleSources[ VK_POST_SCENE_MODULE
 	{ vk_post_hdr_luminance_frag_spv, vk_post_hdr_luminance_frag_spv_size, "HDR luminance reduction fragment" },
 	{ vk_post_motionvectors_previous_vert_spv, vk_post_motionvectors_previous_vert_spv_size, "post posed motion vector vertex" },
 	{ vk_post_motionvectors_reactive_vert_spv, vk_post_motionvectors_reactive_vert_spv_size, "post reactive coverage vertex" },
-	{ vk_post_motionvectors_reactive_frag_spv, vk_post_motionvectors_reactive_frag_spv_size, "post reactive coverage fragment" }
+	{ vk_post_motionvectors_reactive_frag_spv, vk_post_motionvectors_reactive_frag_spv_size, "post reactive coverage fragment" },
+	{ vk_post_skymask_frag_spv, vk_post_skymask_frag_spv_size, "post portal-sky mask fragment" }
 };
 
 // RB_BLOOM_MAX_LEVELS and RB_BLOOM_BASE_WEIGHTS (draw_common.cpp)
@@ -216,6 +225,8 @@ typedef struct vkPostMotionViewState_s {
 	float						depthProjection[ 2 ];
 	float						projectionMatrix[ 16 ];
 	float						worldModelViewMatrix[ 16 ];
+	float						neutralProjectOffset[ 2 ];	// projectInfo[2]/[3] without TAA jitter
+	bool						forceUpdate;
 } vkPostMotionViewState_t;
 
 typedef struct vkPostMotionEntityHistory_s {
@@ -261,6 +272,18 @@ typedef struct vkPostSceneState_s {
 	const viewDef_t *	ssaoFieldView;
 	int					ssaoFieldFrame;
 	bool				ssaoFieldFlip;		// its rows run opposite to the view's target
+
+	// Half-resolution classic AO (VK_Post_DrawSSAOHalf): r AO, g view depth
+	idImage *			ssaoHalf;
+	idRenderTexture *	ssaoHalfTarget;
+
+	// The main view's world depth drawn single-sample before its portal-sky
+	// backdrop (VK_PostProcess_PortalSkyMask); its capture is ssaoWorldDepth.
+	idImage *			earlyWorldColor;
+	idImage *			earlyWorldDepth;
+	idRenderTexture *	earlyWorldTarget;
+	const viewDef_t *	earlyWorldView;
+	int					earlyWorldFrame;
 
 	idImage *			bloomImages[ VK_POST_BLOOM_MAX_LEVELS ][ 2 ];
 	idRenderTexture *	bloomTargets[ VK_POST_BLOOM_MAX_LEVELS ][ 2 ];
@@ -377,6 +400,57 @@ static int vkTemporalMotionDrawn = 0;
 static bool vkTemporalMotionComplete = false;
 static unsigned long long vkTemporalMotionCompletedViews = 0;
 
+/*
+====================
+Temporal motion history slots (VR-05)
+
+Each VR eye reprojects from its own previous frame: the camera and
+rigid-object timelines above belong to the active history slot
+(viewDef_t::temporalHistorySlot), and the other slot's wait here, trading
+places when a view of the other eye resolves. The vector image itself is
+rebuilt for each resolve and needs no slot.
+====================
+*/
+typedef struct vkTemporalMotionSlot_s {
+	vkPostMotionViewState_t viewHistory;
+	idList<vkPostMotionEntityHistory_t> entityHistory;
+	unsigned int		generation;
+	unsigned long long	viewIdentity;
+	int					frame;
+} vkTemporalMotionSlot_t;
+static vkTemporalMotionSlot_t vkTemporalMotionStoredSlot;
+static int vkTemporalMotionActiveSlot = 0;
+static bool vkTemporalMotionStoredSlotInitialized = false;
+
+static void VK_PostProcess_SelectTemporalMotionSlot( int slot ) {
+	slot = slot == 1 ? 1 : 0;
+	vkTemporalMotionSlot_t &other = vkTemporalMotionStoredSlot;
+	if ( !vkTemporalMotionStoredSlotInitialized ) {
+		memset( &other.viewHistory, 0, sizeof( other.viewHistory ) );
+		other.generation = 0;
+		other.viewIdentity = 0;
+		other.frame = -1;
+		vkTemporalMotionStoredSlotInitialized = true;
+	}
+	if ( slot == vkTemporalMotionActiveSlot ) {
+		return;
+	}
+	const vkPostMotionViewState_t savedView = vkTemporalMotionViewHistory;
+	vkTemporalMotionViewHistory = other.viewHistory;
+	other.viewHistory = savedView;
+	vkTemporalMotionEntityHistory.Swap( other.entityHistory );
+	const unsigned int savedGeneration = vkTemporalMotionGeneration;
+	vkTemporalMotionGeneration = other.generation;
+	other.generation = savedGeneration;
+	const unsigned long long savedIdentity = vkTemporalMotionViewIdentity;
+	vkTemporalMotionViewIdentity = other.viewIdentity;
+	other.viewIdentity = savedIdentity;
+	const int savedFrame = vkTemporalMotionFrame;
+	vkTemporalMotionFrame = other.frame;
+	other.frame = savedFrame;
+	vkTemporalMotionActiveSlot = slot;
+}
+
 void VK_PostProcess_PrintTemporalMotion( void ) {
 	common->Printf( "Vulkan temporal motion: frame=%d generation=%u eligible=%d drawn=%d complete=%d completedViews=%llu\n",
 		vkTemporalMotionFrame, vkTemporalMotionGeneration, vkTemporalMotionEligible,
@@ -461,11 +535,20 @@ static void VK_Post_DestroyModule( VkShaderModule &module ) {
 void VK_SceneEffects_Shutdown( void );
 void VK_DebugTools_Shutdown( void );
 
+static motionBlurShutterState_t vkPostMotionShutter = { false, 0.0f };
+
 static void VK_Post_ResetMotionBlurHistory( void ) {
 	vkPostScene.motionHistoryValid = false;
 	vkPostScene.motionVectorValid = false;
 	vkPostMotionEntityHistory.Clear();
 	vkPostMotionNextEntityHistory.Clear();
+	MotionBlurCore_ResetShutter( vkPostMotionShutter );
+}
+
+static void VK_Post_MotionBlurRecordDisabled( const char *reason ) {
+	motionBlurStats_t &stats = R_TemporalPresentation_MotionBlurStats();
+	stats.disabledViews++;
+	stats.lastDisabledReason = reason;
 }
 
 void VK_PostProcess_ResetTemporalMotion( void ) {
@@ -514,10 +597,16 @@ void VK_PostProcess_Shutdown( void ) {
 	}
 	delete vkPostScene.motionVectorTarget;
 	delete vkPostScene.ssaoFieldTarget;
+	delete vkPostScene.ssaoHalfTarget;
+	delete vkPostScene.earlyWorldTarget;
 	delete vkTemporalMotionTarget;
 	vkTemporalMotionTarget = NULL;
 	vkTemporalMotionImage = NULL;
+	// both eyes' timelines
 	VK_PostProcess_ResetTemporalMotion();
+	VK_PostProcess_SelectTemporalMotionSlot( vkTemporalMotionActiveSlot ^ 1 );
+	VK_PostProcess_ResetTemporalMotion();
+	VK_PostProcess_SelectTemporalMotionSlot( 0 );
 	vkTemporalMotionCompletedViews = 0;
 	memset( &vkPostScene, 0, sizeof( vkPostScene ) );
 	vkPostScene.finalDepthFrame = -1;
@@ -525,6 +614,7 @@ void VK_PostProcess_Shutdown( void ) {
 	vkPostScene.celWorldDepthFrame = -1;
 	vkPostScene.ssaoClassicDepthFrame = -1;
 	vkPostScene.ssaoFieldFrame = -1;
+	vkPostScene.earlyWorldFrame = -1;
 	VK_Post_ResetMotionBlurHistory();
 }
 
@@ -759,7 +849,7 @@ static int VK_Post_ViewHeight( const viewDef_t *viewDef ) {
 }
 
 static void VK_Post_SynchronizeHDRExposure( const viewDef_t *viewDef, bool sceneLinear = false ) {
-	if ( !VK_Post_IsMainSceneView( viewDef ) || tr.takingScreenshot || viewDef->temporalCaptureFrame ) {
+	if ( !VK_Post_IsMainSceneView( viewDef ) || R_SubmittedTakingScreenshot() || viewDef->temporalCaptureFrame ) {
 		return;
 	}
 	const bool requested = !r_skipPostProcess.GetBool() && r_hdrToneMap.GetBool() && r_hdrAutoExposure.GetBool();
@@ -803,6 +893,11 @@ static void VK_Post_SynchronizeHDRExposure( const viewDef_t *viewDef, bool scene
 	vkHDR.sceneFloat = sceneFloat;
 	vkHDR.sceneLinear = sceneLinear;
 	vkHDR.sceneSamples = sceneSamples;
+	{
+		// FPS-05: the count the scene draws with, for the settings page.
+		extern void R_PublishMainSceneSamples( int samples );
+		R_PublishMainSceneSamples( sceneSamples );
+	}
 	vkHDR.width = width;
 	vkHDR.height = height;
 	vkHDR.renderWorld = viewDef->renderWorld;
@@ -951,6 +1046,7 @@ static idImage *VK_Post_CaptureLinearScene( const viewDef_t *viewDef ) {
 }
 
 bool VK_PostProcess_LinearScreenshot( const char *fileName ) {
+	R_RenderThread_Sync( "readback" );
 	idStr path( fileName );
 	if ( path.Icmpn( "screenshots/", 12 ) != 0 || path.Find( ".." ) >= 0
 			|| path.Find( ':' ) >= 0 || path.Find( '\\' ) >= 0 || !path.CheckExtension( ".pfm" ) ) {
@@ -1145,6 +1241,12 @@ ones, the world copy (draw_common.cpp RB_CaptureSSAOWorldDepthImage).
 ====================
 */
 int VK_PostProcess_WorldDepthCaptures( const viewDef_t *viewDef ) {
+	// The world depth this view's portal-sky mask already drew and captured
+	// into ssaoWorldDepth (VK_PostProcess_PortalSkyMask) stands in for the
+	// SSAO snapshot. Only main views capture into that image, so the portal
+	// view's own prepass, which resets the frame stamp below, leaves it intact.
+	const bool earlyWorld = vkPostScene.earlyWorldView == viewDef
+		&& vkPostScene.earlyWorldFrame == backEnd.frameCount;
 	vkPostScene.ssaoWorldDepthFrame = -1;
 	vkPostScene.celWorldDepthFrame = -1;
 	vkPostScene.ssaoClassicDepthFrame = -1;
@@ -1166,6 +1268,17 @@ int VK_PostProcess_WorldDepthCaptures( const viewDef_t *viewDef ) {
 				}
 			}
 		}
+	}
+	// Only the plain SSAO snapshot has an early equivalent; cel ink and the
+	// native PBR split keep their in-prepass captures.
+	if ( captures == VK_POST_CAPTURE_SSAO_WORLD && earlyWorld ) {
+		static bool logged = false;
+		if ( !logged ) {
+			logged = true;
+			common->Printf( "Vulkan: SSAO uses the portal-sky mask's world depth (no prepass snapshot)\n" );
+		}
+		vkPostScene.ssaoWorldDepthFrame = backEnd.frameCount;
+		return 0;
 	}
 	return captures;
 }
@@ -1208,12 +1321,211 @@ void VK_PostProcess_CaptureWorldDepth( const viewDef_t *viewDef, int fillPhase, 
 	if ( fillPhase == ( split ? 2 : 1 ) && ( captures & VK_POST_CAPTURE_SSAO_WORLD ) != 0
 			&& phaseDrawn[ 0 ] + phaseDrawn[ 1 ] + ( split ? phaseDrawn[ 2 ] : 0 ) > 0 ) {
 		idImage *image = VK_Post_EnsureImage( vkPostScene.ssaoWorldDepth, "_vkSSAOWorldDepth", VK_Post_DepthImage );
+		vkGpuPhaseScope timing( VK_Exec_ActiveCmd(), VK_GPU_PHASE_SSAO_SNAPSHOT );
 		if ( VK_Post_CaptureDepth( image, viewDef ) ) {
 			vkPostScene.ssaoWorldDepthFrame = backEnd.frameCount;
 			vkPostScene.ssaoWorldDepthWidth = width;
 			vkPostScene.ssaoWorldDepthHeight = height;
 		}
 	}
+}
+
+/*
+====================
+Portal-sky mask
+
+A portal-sky backdrop is a whole second view drawn into the scene target
+before its main view, and it shows only where the main view draws nothing:
+the compiled map has no sky faces, and the main prepass writes black over
+every opaque or perforated pixel it covers. Before a command list runs, each
+backdrop view is paired with the next main view of the same world, viewport
+and target. At the backdrop's depth clear, the main view's world surfaces (the
+SSAO world filter) are drawn depth-only into a single-sample target and
+captured. A full-screen pass then sets the backdrop's depth to 1 wherever that
+world depth, or any of its eight neighbours, is still far, and to 0 elsewhere.
+Every depth-tested pass of the backdrop rejects the 0 pixels before shading.
+The neighbourhood covers multisampled silhouette pixels whose centre the world
+covers but some samples do not. Translucent surfaces, alpha-tested holes and
+models leave far depth, so the backdrop still draws behind them. The capture
+is the SSAO world depth for the main view, which then takes no snapshot in its
+prepass. r_vkPortalSkyMask 0 restores the full backdrop and the snapshot.
+====================
+*/
+static idCVar r_vkPortalSkyMask( "r_vkPortalSkyMask", "1", CVAR_RENDERER | CVAR_BOOL,
+	"draw the portal-sky backdrop only where its main view's world leaves far depth" );
+
+static const int VK_PORTAL_SKY_MASK_MAX = 8;
+typedef struct vkPortalSkyPair_s {
+	const viewDef_t *	portal;
+	const viewDef_t *	mainView;
+} vkPortalSkyPair_t;
+static vkPortalSkyPair_t vkPortalSkyPairs[ VK_PORTAL_SKY_MASK_MAX ];
+static int vkPortalSkyPairCount = 0;
+static bool vkPortalSkyMaskPlanned = false;
+
+// The pairs also name each backdrop's main view for the temporal scene owner
+// (VK_PostProcess_PortalSkyMainView): a VR frame has a main view per eye, so
+// the frame's one primary view cannot stand for both, and they are planned
+// with the mask switched off too.
+void VK_PostProcess_PlanPortalSkyMask( const emptyCommand_t *cmds ) {
+	vkPortalSkyPairCount = 0;
+	vkPortalSkyMaskPlanned = r_vkPortalSkyMask.GetBool() && !r_skipPostProcess.GetBool();
+	const idRenderTexture *target = NULL;
+	for ( const emptyCommand_t *cmd = cmds; cmd != NULL; cmd = (const emptyCommand_t *)cmd->next ) {
+		if ( cmd->commandId == RC_SET_RENDERTEXTURE ) {
+			target = ( (const setRenderTargetCommand_t *)cmd )->renderTexture;
+			continue;
+		}
+		if ( cmd->commandId != RC_DRAW_VIEW ) {
+			continue;
+		}
+		const viewDef_t *portal = ( (const drawSurfsCommand_t *)cmd )->viewDef;
+		if ( portal == NULL || ( portal->renderFlags & RF_PORTAL_SKY ) == 0
+				|| vkPortalSkyPairCount >= VK_PORTAL_SKY_MASK_MAX ) {
+			continue;
+		}
+		// The owner is the next main view; another target in between, or a
+		// main view that does not match, leaves this backdrop whole.
+		const idRenderTexture *laterTarget = target;
+		for ( const emptyCommand_t *next = (const emptyCommand_t *)cmd->next; next != NULL;
+				next = (const emptyCommand_t *)next->next ) {
+			if ( next->commandId == RC_SET_RENDERTEXTURE ) {
+				laterTarget = ( (const setRenderTargetCommand_t *)next )->renderTexture;
+				continue;
+			}
+			if ( next->commandId != RC_DRAW_VIEW ) {
+				continue;
+			}
+			const viewDef_t *mainView = ( (const drawSurfsCommand_t *)next )->viewDef;
+			if ( mainView == NULL || !VK_Post_IsMainSceneView( mainView ) ) {
+				continue;
+			}
+			if ( laterTarget == target && mainView->renderWorld == portal->renderWorld
+					&& mainView->viewport.Equals( portal->viewport ) ) {
+				vkPortalSkyPairs[ vkPortalSkyPairCount ].portal = portal;
+				vkPortalSkyPairs[ vkPortalSkyPairCount ].mainView = mainView;
+				vkPortalSkyPairCount++;
+			}
+			break;
+		}
+	}
+}
+
+// Single-sample colour + depth target the size of the active framebuffer;
+// the colour is only the prepass's black, which nothing reads.
+static bool VK_Post_EnsureEarlyWorldTarget( int width, int height ) {
+	idRenderTexture *&target = vkPostScene.earlyWorldTarget;
+	if ( target != NULL ) {
+		int currentWidth = 0, currentHeight = 0;
+		tr.GetRenderTextureSize( target, currentWidth, currentHeight );
+		if ( currentWidth != width || currentHeight != height ) {
+			tr.ResizeRenderTexture( target, width, height );
+		}
+		return target != NULL && target->EnsureDeviceHandle();
+	}
+	idImageOpts opts;
+	opts.format = FMT_RGBA8;
+	opts.colorFormat = CFM_DEFAULT;
+	opts.numLevels = 1;
+	opts.textureType = TT_2D;
+	opts.isPersistant = true;
+	opts.width = width;
+	opts.height = height;
+	opts.numMSAASamples = 0;
+	if ( vkPostScene.earlyWorldColor == NULL ) {
+		vkPostScene.earlyWorldColor = globalImages->ScratchImage( "_vkEarlyWorldColor", &opts, TF_NEAREST, TR_CLAMP, TD_DEFAULT );
+	}
+	opts.format = FMT_DEPTH_STENCIL;
+	if ( vkPostScene.earlyWorldDepth == NULL ) {
+		vkPostScene.earlyWorldDepth = globalImages->ScratchImage( "_vkEarlyWorldDepth", &opts, TF_NEAREST, TR_CLAMP, TD_DEPTH );
+	}
+	if ( vkPostScene.earlyWorldColor == NULL || vkPostScene.earlyWorldDepth == NULL ) {
+		return false;
+	}
+	target = tr.CreateRenderTexture( vkPostScene.earlyWorldColor, vkPostScene.earlyWorldDepth );
+	if ( target != NULL ) {
+		target->SetDebugLabel( "Vulkan early world depth" );
+	}
+	return target != NULL && target->EnsureDeviceHandle();
+}
+
+// Depth 1 where the captured world depth or a neighbour is far, else 0;
+// colour is untouched (blend ZERO, ONE).
+static bool VK_Post_DrawSkyMask( const viewDef_t *portal, idImage *worldDepth ) {
+	const VkShaderModule fragModule = VK_Post_SceneModule( VK_POST_MODULE_SKY_MASK );
+	VkCommandBuffer cmd = VK_Exec_ActiveCmd();
+	if ( fragModule == VK_NULL_HANDLE || cmd == VK_NULL_HANDLE ) {
+		return false;
+	}
+	const float block[ 4 ] = { 1.0f / (float)VK_Post_ViewWidth( portal ), 1.0f / (float)VK_Post_ViewHeight( portal ), 0.0f, 0.0f };
+	const VkDescriptorSet sets[ 1 ] = { VK_Post_Descriptor( worldDepth ) };
+	const int uniformOffset = VK_Exec_InteractionUniformAlloc( block, sizeof( block ) );
+	const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_SKY_MASK, vkPost.fullscreenVert, fragModule,
+			GLS_SRCBLEND_ZERO | GLS_DSTBLEND_ONE );
+	if ( !VK_Post_SetsReady( pipeline, sets, 1, uniformOffset ) ) {
+		return false;
+	}
+	const int fbHeight = VK_Exec_ActiveFramebufferHeight();
+	VkViewport viewport;
+	memset( &viewport, 0, sizeof( viewport ) );
+	viewport.x = (float)portal->viewport.x1;
+	viewport.y = (float)( VK_Exec_ActiveLowerOrigin() ? portal->viewport.y1 : fbHeight - portal->viewport.y1 );
+	viewport.width = (float)VK_Post_ViewWidth( portal );
+	viewport.height = ( VK_Exec_ActiveLowerOrigin() ? 1.0f : -1.0f ) * VK_Post_ViewHeight( portal );
+	viewport.maxDepth = 1.0f;
+	vkCmdSetViewport( cmd, 0, 1, &viewport );
+	VK_Exec_SetViewScissor( cmd, portal, fbHeight );
+	VK_Post_ResetDrawState( cmd );
+	vkCmdSetDepthTestEnable( cmd, VK_TRUE );
+	vkCmdSetDepthCompareOp( cmd, VK_COMPARE_OP_ALWAYS );
+	vkCmdSetDepthWriteEnable( cmd, VK_TRUE );
+	VK_Post_BindAndDraw( cmd, pipeline, sets, 1, uniformOffset );
+	VK_Post_ResetDrawState( cmd );
+	return true;
+}
+
+const viewDef_t *VK_PostProcess_PortalSkyMainView( const viewDef_t *portal ) {
+	for ( int i = 0; i < vkPortalSkyPairCount; i++ ) {
+		if ( vkPortalSkyPairs[ i ].portal == portal ) {
+			return vkPortalSkyPairs[ i ].mainView;
+		}
+	}
+	return NULL;
+}
+
+bool VK_PostProcess_PortalSkyMask( const viewDef_t *portal ) {
+	const viewDef_t *mainView = vkPortalSkyMaskPlanned ? VK_PostProcess_PortalSkyMainView( portal ) : NULL;
+	if ( mainView == NULL || !mainView->viewport.Equals( portal->viewport ) || !VK_Post_EnsureModules() ) {
+		return false;
+	}
+	idRenderTexture *sceneTarget = VK_Exec_ActiveRenderTexture();
+	const int sceneFace = VK_Exec_ActiveCubeFace();
+	const int fbWidth = VK_Exec_ActiveFramebufferWidth();
+	const int fbHeight = VK_Exec_ActiveFramebufferHeight();
+	if ( sceneTarget == NULL || sceneFace != 0 || !VK_Post_EnsureEarlyWorldTarget( fbWidth, fbHeight ) ) {
+		return false;
+	}
+	idImage *capture = VK_Post_EnsureImage( vkPostScene.ssaoWorldDepth, "_vkSSAOWorldDepth", VK_Post_DepthImage );
+	bool captured = false;
+	if ( capture != NULL && VK_Exec_SetRenderTarget( vkPostScene.earlyWorldTarget, 0,
+			r_vkPostDepthTransitionReference.GetBool() ) ) {
+		captured = VK_Exec_DrawWorldDepth( mainView, VK_Post_SSAOWorldDepthSurf )
+			&& VK_Post_CaptureDepth( capture, mainView );
+	}
+	if ( !VK_Exec_SetRenderTarget( sceneTarget, sceneFace ) || !captured ) {
+		return false;
+	}
+	vkPostScene.earlyWorldView = mainView;
+	vkPostScene.earlyWorldFrame = backEnd.frameCount;
+	vkPostScene.ssaoWorldDepthWidth = VK_Post_ViewWidth( mainView );
+	vkPostScene.ssaoWorldDepthHeight = VK_Post_ViewHeight( mainView );
+	const bool masked = VK_Post_DrawSkyMask( portal, capture );
+	static bool logged = false;
+	if ( !logged ) {
+		logged = true;
+		common->Printf( "Vulkan: portal-sky mask %s\n", masked ? "drew" : "pass failed (backdrop unmasked)" );
+	}
+	return masked;
 }
 
 // ---- SSAO (RB_STD_SSAO) ----
@@ -1225,7 +1537,8 @@ typedef struct vkPostSSAOBlock_s {
 	float	depthInfo[ 4 ];
 	float	params[ 4 ];
 	float	params2[ 4 ];
-	float	modeInfo[ 4 ];		// x mode (0 classic, 1 field, 2 apply), y field rows flipped
+	float	modeInfo[ 4 ];		// x mode (0 classic, 1 field, 2 apply, 3 half, 4 upsample), y field rows flipped
+	float	halfInfo[ 4 ];		// xy half-resolution target size, zw view size
 } vkPostSSAOBlock_t;
 
 static void VK_Post_FillSSAOBlock( vkPostSSAOBlock_t &block, const viewDef_t *viewDef,
@@ -1246,6 +1559,7 @@ static void VK_Post_FillSSAOBlock( vkPostSSAOBlock_t &block, const viewDef_t *vi
 	block.params2[ 1 ] = (float)idMath::ClampInt( 4, 32, r_ssaoSamples.GetInteger() );
 	block.modeInfo[ 0 ] = mode;
 	block.modeInfo[ 1 ] = flip ? 1.0f : 0.0f;
+	block.modeInfo[ 3 ] = r_vkSSAODeferredNormal.GetBool() ? 1.0f : 0.0f;
 }
 
 static bool VK_Post_SSAOFieldValid( const viewDef_t *viewDef ) {
@@ -1262,6 +1576,72 @@ bool VK_PostProcess_SSAOField( const viewDef_t *viewDef, idImage **image, bool *
 	return true;
 }
 
+static idCVar r_vkSSAOReferenceComposition( "r_vkSSAOReferenceComposition", "0", CVAR_RENDERER | CVAR_BOOL,
+	"use the resolved-color SSAO composition reference for validation" );
+
+static bool VK_Post_EnsureColorTarget( idImage *&image, idRenderTexture *&target, const char *name,
+		int width, int height, textureFilter_t filter, const char *label );
+
+/*
+====================
+VK_Post_DrawSSAOHalf
+
+The classic multiply pass at half resolution (R_SSAOHalfResolution). The AO
+of the even pixel of each 2x2 block goes into a half-size target, computed as
+the full-resolution pass computes it there; a full-resolution pass then
+multiplies the scene by a depth-aware upsample of it. Sky and foreground
+pixels stay untouched exactly as before. With debug set (r_ssaoDebug) the
+upsample writes the AO itself instead, white where no AO applies. The
+reference composition and native PBR's occlusion field keep the
+full-resolution pass.
+====================
+*/
+static bool VK_Post_DrawSSAOHalf( const viewDef_t *viewDef, VkShaderModule fragModule, idImage *worldDepth,
+		idImage *finalDepth, int width, int height, bool debug ) {
+	idRenderTexture *sceneTarget = VK_Exec_ActiveRenderTexture();
+	const int sceneFace = VK_Exec_ActiveCubeFace();
+	const int halfWidth = ( width + 1 ) / 2;
+	const int halfHeight = ( height + 1 ) / 2;
+	if ( !VK_Post_EnsureColorTarget( vkPostScene.ssaoHalf, vkPostScene.ssaoHalfTarget, "_vkSSAOHalf",
+			halfWidth, halfHeight, TF_NEAREST, "SSAO half resolution" ) ) {
+		vkPostFailReason = "the half-resolution target could not be created";
+		return false;
+	}
+	vkPostSSAOBlock_t block;
+	VK_Post_FillSSAOBlock( block, viewDef, width, height, 3.0f, false );
+	block.halfInfo[ 0 ] = (float)halfWidth;
+	block.halfInfo[ 1 ] = (float)halfHeight;
+	block.halfInfo[ 2 ] = (float)width;
+	block.halfInfo[ 3 ] = (float)height;
+	bool drawn = false;
+	if ( VK_Exec_SetRenderTarget( vkPostScene.ssaoHalfTarget, 0, r_vkPostDepthTransitionReference.GetBool() ) ) {
+		const VkDescriptorSet sets[ 5 ] = {
+			VK_Post_Descriptor( globalImages->whiteImage ), VK_Post_Descriptor( worldDepth ),
+			VK_Post_Descriptor( finalDepth ), VK_Post_Descriptor( finalDepth ),
+			VK_Post_Descriptor( globalImages->whiteImage )
+		};
+		const int uniformOffset = VK_Exec_InteractionUniformAlloc( &block, sizeof( block ) );
+		const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_SSAO, vkPost.fullscreenVert, fragModule,
+				GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO );
+		drawn = VK_Post_DrawTarget( pipeline, sets, 5, uniformOffset );
+	}
+	if ( !VK_Exec_SetRenderTarget( sceneTarget, sceneFace ) || !drawn ) {
+		vkPostFailReason = "the half-resolution pass failed";
+		return false;
+	}
+	block.modeInfo[ 0 ] = 4.0f;
+	block.modeInfo[ 2 ] = 1.0f;
+	const VkDescriptorSet sets[ 5 ] = {
+		VK_Post_Descriptor( globalImages->whiteImage ), VK_Post_Descriptor( worldDepth ),
+		VK_Post_Descriptor( finalDepth ), VK_Post_Descriptor( finalDepth ),
+		VK_Post_Descriptor( vkPostScene.ssaoHalf )
+	};
+	const int uniformOffset = VK_Exec_InteractionUniformAlloc( &block, sizeof( block ) );
+	const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_SSAO, vkPost.fullscreenVert, fragModule,
+			( debug ? GLS_SRCBLEND_ONE : GLS_SRCBLEND_DST_COLOR ) | GLS_DSTBLEND_ZERO );
+	return VK_Post_DrawSceneRect( viewDef, pipeline, sets, 5, uniformOffset );
+}
+
 static bool VK_Post_DrawSSAO( const viewDef_t *viewDef ) {
 	const VkShaderModule fragModule = VK_Post_SceneModule( VK_POST_MODULE_SSAO );
 	if ( fragModule == VK_NULL_HANDLE || !VK_Post_ProjectionUsable( viewDef ) ) {
@@ -1270,16 +1650,25 @@ static bool VK_Post_DrawSSAO( const viewDef_t *viewDef ) {
 	}
 	const int width = VK_Post_ViewWidth( viewDef );
 	const int height = VK_Post_ViewHeight( viewDef );
-	idImage *finalDepth = VK_Post_FinalDepth( viewDef );
+	idImage *finalDepth;
+	{
+		vkGpuPhaseScope timing(VK_Exec_ActiveCmd(),VK_GPU_PHASE_SSAO_DEPTH);
+		finalDepth = VK_Post_FinalDepth( viewDef );
+	}
 	if ( finalDepth == NULL ) {
 		vkPostFailReason = "the depth copy failed";
 		return false;
 	}
-	idImage *scene = VK_Post_CaptureScene( viewDef );
-	if ( scene == NULL ) {
-		vkPostFailReason = "the scene copy failed";
-		return false;
-	}
+	// AO is a scalar multiplier. Blend it into each existing scene sample,
+	// preserving alpha, instead of resolving/copying the whole scene only to
+	// multiply that copy in the shader. Keep the reference for debug views and
+	// targets whose color domain is not explicitly known here.
+	const idRenderTexture *target = VK_Exec_ActiveRenderTexture();
+	const idImage *color = target != NULL && target->GetNumColorImages() == 1 ? target->GetColorImage( 0 ) : NULL;
+	const bool field = VK_Post_SSAOFieldValid( viewDef );
+	const bool composable = !field && !r_vkSSAOReferenceComposition.GetBool() && color != NULL
+		&& ( color->GetOpts().format == FMT_RGBA8 || color->GetOpts().format == FMT_RGBA16F );
+	const bool multiply = composable && !r_ssaoDebug.GetBool();
 	// the world-only snapshot when the prepass took one at this size,
 	// otherwise the finished depth, like OpenGL's _currentDepth fallback
 	idImage *worldDepth = finalDepth;
@@ -1287,11 +1676,26 @@ static bool VK_Post_DrawSSAO( const viewDef_t *viewDef ) {
 			&& vkPostScene.ssaoWorldDepthWidth == width && vkPostScene.ssaoWorldDepthHeight == height ) {
 		worldDepth = vkPostScene.ssaoWorldDepth;
 	}
-
+	if ( composable && R_SSAOHalfResolution() ) {
+		// The debug view shows the half-resolution AO the scene would receive.
+		vkGpuPhaseScope drawTiming(VK_Exec_ActiveCmd(),VK_GPU_PHASE_SSAO_DRAW);
+		return VK_Post_DrawSSAOHalf( viewDef, fragModule, worldDepth, finalDepth, width, height, !multiply );
+	}
+	idImage *scene = globalImages->whiteImage;
+	if ( !multiply )
+	{
+		vkGpuPhaseScope timing(VK_Exec_ActiveCmd(),VK_GPU_PHASE_SSAO_COLOR);
+		scene = VK_Post_CaptureScene( viewDef );
+	}
+	if ( scene == NULL ) {
+		vkPostFailReason = "the scene copy failed";
+		return false;
+	}
 	// A view with an occlusion field only applies its classic factor.
-	const bool field = VK_Post_SSAOFieldValid( viewDef );
+	vkGpuPhaseScope drawTiming(VK_Exec_ActiveCmd(),VK_GPU_PHASE_SSAO_DRAW);
 	vkPostSSAOBlock_t block;
 	VK_Post_FillSSAOBlock( block, viewDef, width, height, field ? 2.0f : 0.0f, field && vkPostScene.ssaoFieldFlip );
+	block.modeInfo[ 2 ] = multiply ? 1.0f : 0.0f;
 
 	const VkDescriptorSet sets[ 5 ] = {
 		VK_Post_Descriptor( scene ), VK_Post_Descriptor( worldDepth ), VK_Post_Descriptor( finalDepth ),
@@ -1299,7 +1703,7 @@ static bool VK_Post_DrawSSAO( const viewDef_t *viewDef ) {
 	};
 	const int uniformOffset = VK_Exec_InteractionUniformAlloc( &block, sizeof( block ) );
 	const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_SSAO, vkPost.fullscreenVert, fragModule,
-			GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO );
+			( multiply ? GLS_SRCBLEND_DST_COLOR : GLS_SRCBLEND_ONE ) | GLS_DSTBLEND_ZERO );
 	return VK_Post_DrawSceneRect( viewDef, pipeline, sets, 5, uniformOffset );
 }
 
@@ -1341,7 +1745,7 @@ bool VK_PostProcess_PrepareSSAOField( const viewDef_t *viewDef ) {
 		return false;
 	}
 	bool drawn = false, fieldLowerOrigin = false;
-	if ( VK_Exec_SetRenderTarget( vkPostScene.ssaoFieldTarget ) ) {
+	if ( VK_Exec_SetRenderTarget( vkPostScene.ssaoFieldTarget, 0, r_vkPostDepthTransitionReference.GetBool() ) ) {
 		fieldLowerOrigin = VK_Exec_ActiveLowerOrigin();
 		vkPostSSAOBlock_t block;
 		VK_Post_FillSSAOBlock( block, viewDef, width, height, 1.0f, false );
@@ -1407,112 +1811,86 @@ static bool VK_Post_BuildMotionViewState( const viewDef_t *viewDef, vkPostMotion
 	state.depthProjection[ 1 ] = viewDef->projectionMatrix[ 14 ];
 	memcpy( state.projectionMatrix, viewDef->projectionMatrix, sizeof( state.projectionMatrix ) );
 	memcpy( state.worldModelViewMatrix, viewDef->worldSpace.modelViewMatrix, sizeof( state.worldModelViewMatrix ) );
+	if ( viewDef->temporalNeutralProjectionValid ) {
+		state.neutralProjectOffset[ 0 ] = viewDef->temporalNeutralProjectionOffset.x;
+		state.neutralProjectOffset[ 1 ] = viewDef->temporalNeutralProjectionOffset.y;
+	} else {
+		state.neutralProjectOffset[ 0 ] = state.projectInfo[ 2 ];
+		state.neutralProjectOffset[ 1 ] = state.projectInfo[ 3 ];
+	}
+	// Screenshots set forceUpdate to refresh dynamic models; only an authored
+	// camera cut (Camera.cpp) is a discontinuity.
+	state.forceUpdate = viewDef->renderView.forceUpdate && !viewDef->temporalCaptureFrame;
 	return true;
 }
 
-// RB_MotionBlurProjectionChanged
-static bool VK_Post_MotionProjectionChanged( const vkPostMotionViewState_t &current,
-		const vkPostMotionViewState_t &previous ) {
-	if ( idMath::Fabs( current.fovX - previous.fovX ) > 0.01f || idMath::Fabs( current.fovY - previous.fovY ) > 0.01f ) {
-		return true;
-	}
-	for ( int i = 0; i < 4; i++ ) {
-		if ( idMath::Fabs( current.projectInfo[ i ] - previous.projectInfo[ i ] ) > 0.0001f ) {
-			return true;
+static void VK_Post_MotionCameraSample( const vkPostMotionViewState_t &state, motionBlurCameraSample_t &sample ) {
+	sample.timeMsec = state.renderTime;
+	for ( int i = 0; i < 3; i++ ) {
+		sample.origin[ i ] = state.viewOrigin[ i ];
+		for ( int j = 0; j < 3; j++ ) {
+			sample.axis[ i ][ j ] = state.viewAxis[ i ][ j ];
 		}
 	}
-	for ( int i = 0; i < 2; i++ ) {
-		if ( idMath::Fabs( current.depthProjection[ i ] - previous.depthProjection[ i ] ) > 0.0001f ) {
-			return true;
-		}
-	}
-	return false;
+	sample.fov[ 0 ] = state.fovX;
+	sample.fov[ 1 ] = state.fovY;
+	sample.projectionNeutral[ 0 ] = state.projectInfo[ 0 ];
+	sample.projectionNeutral[ 1 ] = state.projectInfo[ 1 ];
+	sample.projectionNeutral[ 2 ] = state.neutralProjectOffset[ 0 ];
+	sample.projectionNeutral[ 3 ] = state.neutralProjectOffset[ 1 ];
+	sample.depthProjection[ 0 ] = state.depthProjection[ 0 ];
+	sample.depthProjection[ 1 ] = state.depthProjection[ 1 ];
 }
 
 // RB_MotionBlurCameraMovedEnough
 static bool VK_Post_MotionCameraMovedEnough( const vkPostMotionViewState_t &current,
 		const vkPostMotionViewState_t &previous ) {
-	if ( ( current.viewOrigin - previous.viewOrigin ).LengthSqr() >= Square( 0.10f ) ) {
-		return true;
-	}
-	const float axisEpsilonSqr = Square( 0.00075f );
-	for ( int i = 0; i < 3; i++ ) {
-		if ( ( current.viewAxis[ i ] - previous.viewAxis[ i ] ).LengthSqr() >= axisEpsilonSqr ) {
-			return true;
-		}
-	}
-	return false;
+	motionBlurCameraSample_t currentSample;
+	motionBlurCameraSample_t previousSample;
+	VK_Post_MotionCameraSample( current, currentSample );
+	VK_Post_MotionCameraSample( previous, previousSample );
+	return MotionBlurCore_CameraMovedEnough( currentSample, previousSample );
 }
 
-// RB_MotionBlurHistoryUsable
-static bool VK_Post_MotionHistoryUsable( const vkPostMotionViewState_t &current,
+// RB_MotionBlurValidateHistory
+static motionBlurHistoryResult_t VK_Post_MotionValidateHistory( const vkPostMotionViewState_t &current,
 		const vkPostMotionViewState_t &previous, bool allowStillCameraObjectVectors ) {
-	if ( !vkPostScene.motionHistoryValid || r_jitter.GetBool() ) {
-		return false;
-	}
-	if ( current.videoRestartCount != previous.videoRestartCount ) {
-		return false;
-	}
-	if ( current.renderWorld != previous.renderWorld || current.mapName.Icmp( previous.mapName ) != 0 ) {
-		return false;
-	}
-	if ( current.viewportWidth != previous.viewportWidth || current.viewportHeight != previous.viewportHeight ) {
-		return false;
-	}
-	if ( current.renderTime <= previous.renderTime || current.renderTime - previous.renderTime > 100 ) {
-		return false;
-	}
-	if ( !allowStillCameraObjectVectors && !VK_Post_MotionCameraMovedEnough( current, previous ) ) {
-		return false;
-	}
-	if ( ( current.viewOrigin - previous.viewOrigin ).LengthSqr() > Square( 512.0f ) ) {
-		return false;
-	}
-	return !VK_Post_MotionProjectionChanged( current, previous );
+	motionBlurHistoryContext_t context;
+	context.historyValid = vkPostScene.motionHistoryValid;
+	context.videoRestarted = current.videoRestartCount != previous.videoRestartCount;
+	context.worldChanged = current.renderWorld != previous.renderWorld
+		|| current.mapName.Icmp( previous.mapName ) != 0;
+	context.viewportChanged = MotionBlurCore_ViewportChanged( current.viewportWidth, current.viewportHeight,
+		previous.viewportWidth, previous.viewportHeight );
+	context.explicitCut = current.forceUpdate;
+	context.allowStillCamera = allowStillCameraObjectVectors;
+	motionBlurCameraSample_t currentSample;
+	motionBlurCameraSample_t previousSample;
+	VK_Post_MotionCameraSample( current, currentSample );
+	VK_Post_MotionCameraSample( previous, previousSample );
+	return MotionBlurCore_ValidateHistory( context, currentSample, previousSample );
 }
 
-static bool VK_Post_FindMotionEntityHistory( const idList<vkPostMotionEntityHistory_t> &history,
-		const idRenderEntityLocal *entity, float previousModelMatrix[ 16 ] ) {
-	for ( int i = 0; i < history.Num(); i++ ) {
-		if ( history[ i ].entityIndex == entity->index && history[ i ].model == entity->parms.hModel ) {
-			memcpy( previousModelMatrix, history[ i ].modelMatrix, sizeof( float ) * 16 );
-			return true;
-		}
-	}
-	return false;
+// RB_MotionBlurAlignPreviousState: the previous camera with this frame's jitter
+static bool VK_Post_MotionAlignPreviousState( const vkPostMotionViewState_t &current,
+		const vkPostMotionViewState_t &previous, vkPostMotionViewState_t &aligned ) {
+	aligned = previous;
+	const float currentApplied[ 2 ] = { current.projectInfo[ 2 ], current.projectInfo[ 3 ] };
+	float offsets[ 2 ];
+	MotionBlurCore_AlignPreviousOffsets( currentApplied, current.neutralProjectOffset,
+		previous.neutralProjectOffset, offsets );
+	aligned.projectInfo[ 2 ] = aligned.projectionMatrix[ 8 ] = offsets[ 0 ];
+	aligned.projectInfo[ 3 ] = aligned.projectionMatrix[ 9 ] = offsets[ 1 ];
+	return currentApplied[ 0 ] != current.neutralProjectOffset[ 0 ]
+		|| currentApplied[ 1 ] != current.neutralProjectOffset[ 1 ];
 }
 
-// RB_UpdateMotionBlurEntityHistory: the first eligible surface of each entity
-static void VK_Post_UpdateMotionEntityHistory( const viewDef_t *viewDef,
-		idList<vkPostMotionEntityHistory_t> &history, idList<vkPostMotionEntityHistory_t> &nextHistory ) {
-	nextHistory.Clear();
-	for ( int i = 0; i < viewDef->numDrawSurfs; i++ ) {
-		const drawSurf_t *surf = viewDef->drawSurfs[ i ];
-		if ( !R_ScenePackets_TemporalRigidMotionEligible( surf ) ) {
-			continue;
-		}
-		const int entityIndex = surf->space->entityDef->index;
-		bool known = false;
-		for ( int j = 0; j < nextHistory.Num(); j++ ) {
-			if ( nextHistory[ j ].entityIndex == entityIndex ) {
-				known = true;
-				break;
-			}
-		}
-		if ( known ) {
-			continue;
-		}
-		vkPostMotionEntityHistory_t &entry = nextHistory.Alloc();
-		entry.entityIndex = entityIndex;
-		entry.model = surf->space->entityDef->parms.hModel;
-		memcpy( entry.modelMatrix, surf->space->modelMatrix, sizeof( entry.modelMatrix ) );
-	}
-	history.Swap( nextHistory );
-	nextHistory.Clear();
-}
+static void VK_Post_UpdateTemporalMotionEntityHistory( const viewDef_t *viewDef,
+		idList<vkPostMotionEntityHistory_t> &history, idList<vkPostMotionEntityHistory_t> &nextHistory );
 
+// RB_UpdateMotionBlurEntityHistory: every moving entity, as temporal AA keeps
 static void VK_Post_UpdateMotionEntityHistory( const viewDef_t *viewDef ) {
-	VK_Post_UpdateMotionEntityHistory( viewDef, vkPostMotionEntityHistory, vkPostMotionNextEntityHistory );
+	VK_Post_UpdateTemporalMotionEntityHistory( viewDef, vkPostMotionEntityHistory, vkPostMotionNextEntityHistory );
 }
 
 static int VK_Post_CompareMotionEntityHistory( const void *a, const void *b ) {
@@ -1524,7 +1902,8 @@ static int VK_Post_CompareMotionEntityHistory( const void *a, const void *b ) {
 // exactly (rigid or posed, the view weapon included), sorted for lookups.
 static void VK_Post_UpdateTemporalMotionEntityHistory( const viewDef_t *viewDef,
 		idList<vkPostMotionEntityHistory_t> &history, idList<vkPostMotionEntityHistory_t> &nextHistory ) {
-	nextHistory.Clear();
+	// openQ4: keep the storage; Clear() made every frame regrow both lists
+	nextHistory.SetNum( 0, false );
 	for ( int i = 0; i < viewDef->numDrawSurfs; i++ ) {
 		const drawSurf_t *surf = viewDef->drawSurfs[ i ];
 		if ( surf == NULL || surf->space == NULL || surf->space->entityDef == NULL
@@ -1550,7 +1929,7 @@ static void VK_Post_UpdateTemporalMotionEntityHistory( const viewDef_t *viewDef,
 		nextHistory.SetNum( unique, false );
 	}
 	history.Swap( nextHistory );
-	nextHistory.Clear();
+	nextHistory.SetNum( 0, false );
 }
 
 static bool VK_Post_FindTemporalMotionEntityHistory( const idList<vkPostMotionEntityHistory_t> &history,
@@ -1639,6 +2018,11 @@ static bool VK_Post_RenderMotionVectors( const viewDef_t *viewDef, const vkPostM
 		idImage *&vectorImage, idRenderTexture *&vectorTarget,
 		int width, int height, bool temporal, bool &complete ) {
 	complete = false;
+	// Motion blur (temporal == false) draws the same exact vectors as temporal
+	// AA - rigid, posed and view-weapon surfaces - and leaves every other pixel
+	// to camera reprojection; a view weapon without one is written as zero
+	// motion, since camera reprojection would smear it whenever the view turns.
+	motionBlurStats_t *blurStats = temporal ? NULL : &R_TemporalPresentation_MotionBlurStats();
 	const int sceneCubeFace = VK_Exec_ActiveCubeFace();
 	const VkShaderModule vertModule = VK_Post_SceneModule( VK_POST_MODULE_MOTION_VECTORS_VERT );
 	const VkShaderModule fragModule = VK_Post_SceneModule( VK_POST_MODULE_MOTION_VECTORS_FRAG );
@@ -1649,7 +2033,13 @@ static bool VK_Post_RenderMotionVectors( const viewDef_t *viewDef, const vkPostM
 				width, height, TF_NEAREST, "Vulkan motion vectors" ) ) {
 		return false;
 	}
-	if ( !VK_Exec_SetRenderTarget( vectorTarget ) ) {
+	// Motion blur reads a separate final-depth capture. Temporal consumers may
+	// instead pass the scene attachment itself; retain its sampled transition.
+	idImage *sceneDepth = sceneTarget != NULL ? sceneTarget->GetDepthImage() : NULL;
+	const bool samplesSceneDepth = sceneDepth != NULL
+		&& sceneDepth->GetDeviceHandle() == depthImage->GetDeviceHandle();
+	if ( !VK_Exec_SetRenderTarget( vectorTarget, 0,
+			samplesSceneDepth || r_vkPostDepthTransitionReference.GetBool() ) ) {
 		VK_Exec_SetRenderTarget( sceneTarget, sceneCubeFace );
 		return false;
 	}
@@ -1661,17 +2051,17 @@ static bool VK_Post_RenderMotionVectors( const viewDef_t *viewDef, const vkPostM
 			GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO, VK_EXTRA_VERTEX_POSITION, 0 );
 	// Temporal AA owns every moving surface per pixel: posed surfaces add a
 	// previous-position stream, everything without exact motion marks the blue
-	// reactive channel only. Motion blur keeps the rigid-only pass.
+	// reactive channel only. Motion blur shares the exact pipelines only.
 	VkPipeline previousPipeline = VK_NULL_HANDLE;
 	VkPipeline reactivePipeline = VK_NULL_HANDLE;
+	const VkShaderModule previousVertModule = VK_Post_SceneModule( VK_POST_MODULE_MOTION_VECTORS_PREVIOUS_VERT );
+	if ( previousVertModule != VK_NULL_HANDLE ) {
+		previousPipeline = VK_Exec_ExtraPipeline( VK_POST_MOTION_VECTORS_PREVIOUS, previousVertModule, fragModule,
+			GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO, VK_EXTRA_VERTEX_POSITION_PREVIOUS, 0 );
+	}
 	if ( temporal ) {
-		const VkShaderModule previousVertModule = VK_Post_SceneModule( VK_POST_MODULE_MOTION_VECTORS_PREVIOUS_VERT );
 		const VkShaderModule reactiveVertModule = VK_Post_SceneModule( VK_POST_MODULE_MOTION_VECTORS_REACTIVE_VERT );
 		const VkShaderModule reactiveFragModule = VK_Post_SceneModule( VK_POST_MODULE_MOTION_VECTORS_REACTIVE_FRAG );
-		if ( previousVertModule != VK_NULL_HANDLE ) {
-			previousPipeline = VK_Exec_ExtraPipeline( VK_POST_MOTION_VECTORS_PREVIOUS, previousVertModule, fragModule,
-				GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO, VK_EXTRA_VERTEX_POSITION_PREVIOUS, 0 );
-		}
 		if ( reactiveVertModule != VK_NULL_HANDLE && reactiveFragModule != VK_NULL_HANDLE ) {
 			reactivePipeline = VK_Exec_ExtraPipeline( VK_POST_MOTION_VECTORS_REACTIVE, reactiveVertModule, reactiveFragModule,
 				GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO | GLS_REDMASK | GLS_GREENMASK | GLS_ALPHAMASK,
@@ -1712,42 +2102,55 @@ static bool VK_Post_RenderMotionVectors( const viewDef_t *viewDef, const vkPostM
 		ownership.frameNumber = backEnd.frameCount;
 		for ( int i = 0; i < viewDef->numDrawSurfs; i++ ) {
 			const drawSurf_t *surf = viewDef->drawSurfs[ i ];
-			temporalSurfaceMotion_t motion = TEMPORAL_SURFACE_MOTION_NONE;
-			if ( temporal ) {
-				motion = R_ScenePackets_TemporalSurfaceMotion( surf );
-			} else if ( R_ScenePackets_TemporalRigidMotionEligible( surf ) ) {
-				motion = TEMPORAL_SURFACE_MOTION_RIGID;
-			}
+			temporalSurfaceMotion_t motion = R_ScenePackets_TemporalSurfaceMotion( surf );
 			if ( motion == TEMPORAL_SURFACE_MOTION_NONE ) {
 				continue;
 			}
 			if ( temporal && motion != TEMPORAL_SURFACE_MOTION_REACTIVE ) { ++vkTemporalMotionEligible; }
 			// a surface that should move exactly but cannot owns no history at all
 			bool noHistory = false;
+			bool weaponStill = false;
 			float previousModelMatrix[ 16 ];
-			if ( motion != TEMPORAL_SURFACE_MOTION_REACTIVE && !( temporal
-					? VK_Post_FindTemporalMotionEntityHistory( entityHistory, surf->space->entityDef, previousModelMatrix )
-					: VK_Post_FindMotionEntityHistory( entityHistory, surf->space->entityDef, previousModelMatrix ) ) ) {
-				if ( !temporal ) {
-					complete = false;
-					continue;
-				}
+			if ( motion != TEMPORAL_SURFACE_MOTION_REACTIVE
+					&& !VK_Post_FindTemporalMotionEntityHistory( entityHistory, surf->space->entityDef, previousModelMatrix ) ) {
 				// newly visible: no previous transform, so it owns no history yet
 				motion = TEMPORAL_SURFACE_MOTION_REACTIVE;
 				noHistory = true;
 			}
 			const srfTriangles_t *tri = surf->geo;
+			if ( blurStats != NULL && motion == TEMPORAL_SURFACE_MOTION_REACTIVE ) {
+				if ( !surf->space->weaponDepthHack ) {
+					// camera reprojection covers this surface's pixels
+					blurStats->cameraFallback++;
+					continue;
+				}
+				weaponStill = true;
+				motion = TEMPORAL_SURFACE_MOTION_RIGID;
+			}
 			if ( tri->ambientCache == NULL || tri->indexes == NULL
 					|| !VK_Exec_BindTriGeometry( cmd, slot, tri ) ) {
 				complete = false;
-				ownership.missed++;
+				if ( blurStats != NULL ) {
+					blurStats->cameraFallback++;
+				} else {
+					ownership.missed++;
+				}
 				continue;
 			}
 			if ( motion == TEMPORAL_SURFACE_MOTION_PREVIOUS_POSITIONS
 					&& ( previousPipeline == VK_NULL_HANDLE
 						|| !VK_Exec_BindPreviousPositions( cmd, slot, surf ) ) ) {
-				motion = TEMPORAL_SURFACE_MOTION_REACTIVE;
-				noHistory = true;
+				if ( blurStats != NULL ) {
+					if ( !surf->space->weaponDepthHack ) {
+						blurStats->cameraFallback++;
+						continue;
+					}
+					weaponStill = true;
+					motion = TEMPORAL_SURFACE_MOTION_RIGID;
+				} else {
+					motion = TEMPORAL_SURFACE_MOTION_REACTIVE;
+					noHistory = true;
+				}
 			}
 			const VkPipeline wantedPipeline = motion == TEMPORAL_SURFACE_MOTION_REACTIVE ? reactivePipeline
 				: ( motion == TEMPORAL_SURFACE_MOTION_PREVIOUS_POSITIONS ? previousPipeline : pipeline );
@@ -1756,7 +2159,18 @@ static bool VK_Post_RenderMotionVectors( const viewDef_t *viewDef, const vkPostM
 				ownership.missed++;
 				continue;
 			}
-			if ( motion == TEMPORAL_SURFACE_MOTION_REACTIVE ) {
+			if ( blurStats != NULL ) {
+				if ( weaponStill ) {
+					blurStats->weaponStill++;
+				} else if ( motion == TEMPORAL_SURFACE_MOTION_PREVIOUS_POSITIONS ) {
+					blurStats->posed++;
+				} else {
+					blurStats->rigid++;
+				}
+				if ( surf->space->weaponDepthHack && !weaponStill ) {
+					blurStats->weapon++;
+				}
+			} else if ( motion == TEMPORAL_SURFACE_MOTION_REACTIVE ) {
 				ownership.reactive++;
 			} else {
 				if ( motion == TEMPORAL_SURFACE_MOTION_PREVIOUS_POSITIONS ) {
@@ -1775,7 +2189,7 @@ static bool VK_Post_RenderMotionVectors( const viewDef_t *viewDef, const vkPostM
 				boundPipeline = wantedPipeline;
 			}
 			// the view weapon is drawn into depth range 0..0.5
-			const bool wantWeaponRange = temporal && surf->space->weaponDepthHack;
+			const bool wantWeaponRange = surf->space->weaponDepthHack;
 			if ( wantWeaponRange != weaponDepthRange ) {
 				weaponDepthRange = wantWeaponRange;
 				viewport.maxDepth = wantWeaponRange ? 0.5f : 1.0f;
@@ -1801,7 +2215,7 @@ static bool VK_Post_RenderMotionVectors( const viewDef_t *viewDef, const vkPostM
 				scissor.extent.width = (uint32_t)( x2 - x1 );
 				scissor.extent.height = (uint32_t)( y2 - y1 );
 			}
-			vkCmdSetScissor( cmd, 0, 1, &scissor );
+			vkCmdSetScissorClamped( cmd, 0, 1, &scissor );
 
 			switch ( surf->material->GetCullType() ) {
 				case CT_TWO_SIDED:
@@ -1830,9 +2244,14 @@ static bool VK_Post_RenderMotionVectors( const viewDef_t *viewDef, const vkPostM
 			// ignores, so last frame's plain projection still matches.
 			vkPostMotionVectorPush_t push;
 			VK_BuildSurfMVP( viewDef, surf, push.currentMvp );
-			float previousModelView[ 16 ];
-			myGlMultMatrix( previousModelMatrix, previous.worldModelViewMatrix, previousModelView );
-			myGlMultMatrix( previousModelView, previous.projectionMatrix, push.previousMvp );
+			if ( weaponStill ) {
+				// this frame's own transform: an exact, zero vector
+				memcpy( push.previousMvp, push.currentMvp, sizeof( push.previousMvp ) );
+			} else {
+				float previousModelView[ 16 ];
+				myGlMultMatrix( previousModelMatrix, previous.worldModelViewMatrix, previousModelView );
+				myGlMultMatrix( previousModelView, previous.projectionMatrix, push.previousMvp );
+			}
 			vkCmdPushConstants( cmd, layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
 					0, sizeof( push ), &push );
 			vkCmdDrawIndexed( cmd, (uint32_t)tri->numIndexes, 1, 0, 0, 0 );
@@ -1858,9 +2277,10 @@ idImage *VK_PostProcess_TemporalMotionVectors( const viewDef_t *viewDef,
 		idImage *depthImage, int width, int height, unsigned int generation,
 		bool useHistory, bool &complete ) {
 	complete = false;
+	VK_PostProcess_SelectTemporalMotionSlot( viewDef != NULL ? viewDef->temporalHistorySlot : 0 );
 	vkTemporalMotionEligible = vkTemporalMotionDrawn = 0;
 	vkTemporalMotionComplete = false;
-	if ( !useHistory || viewDef == NULL || depthImage == NULL || tr.takingScreenshot
+	if ( !useHistory || viewDef == NULL || depthImage == NULL || R_SubmittedTakingScreenshot()
 			|| viewDef->temporalCaptureFrame || !viewDef->temporalPreviousProjectionValid
 			|| generation != vkTemporalMotionGeneration
 			|| generation != R_TemporalPresentation_HistoryGeneration()
@@ -1871,7 +2291,15 @@ idImage *VK_PostProcess_TemporalMotionVectors( const viewDef_t *viewDef,
 		VK_PostProcess_ResetTemporalMotion();
 		return NULL;
 	}
-	const bool drawn = VK_Post_RenderMotionVectors( viewDef, vkTemporalMotionViewHistory,
+	// The history is on the unjittered output grid: give the previous camera
+	// its jitter-free offsets plus this frame's applied jitter, so the vectors
+	// carry motion only (TemporalHistoryCore_AlignPreviousProjectionOffsets).
+	vkPostMotionViewState_t currentState;
+	vkPostMotionViewState_t alignedPrevious = vkTemporalMotionViewHistory;
+	if ( VK_Post_BuildMotionViewState( viewDef, currentState, width, height ) ) {
+		VK_Post_MotionAlignPreviousState( currentState, vkTemporalMotionViewHistory, alignedPrevious );
+	}
+	const bool drawn = VK_Post_RenderMotionVectors( viewDef, alignedPrevious,
 		depthImage, VK_Exec_ActiveRenderTexture(), vkTemporalMotionEntityHistory,
 		vkTemporalMotionImage, vkTemporalMotionTarget, width, height, true, complete );
 	vkTemporalMotionComplete = complete;
@@ -1883,7 +2311,8 @@ idImage *VK_PostProcess_TemporalMotionVectors( const viewDef_t *viewDef,
 
 void VK_PostProcess_CommitTemporalMotion( const viewDef_t *viewDef,
 		int width, int height, unsigned int generation ) {
-	if ( viewDef == NULL || tr.takingScreenshot || viewDef->temporalCaptureFrame
+	VK_PostProcess_SelectTemporalMotionSlot( viewDef != NULL ? viewDef->temporalHistorySlot : 0 );
+	if ( viewDef == NULL || R_SubmittedTakingScreenshot() || viewDef->temporalCaptureFrame
 			|| generation != R_TemporalPresentation_HistoryGeneration()
 			|| !VK_Post_BuildMotionViewState( viewDef, vkTemporalMotionViewHistory, width, height ) ) {
 		VK_PostProcess_ResetTemporalMotion();
@@ -1918,25 +2347,39 @@ static void VK_Post_CopyVec3( float out[ 4 ], const idVec3 &value ) {
 
 // Returns true when it drew into the scene.
 static bool VK_Post_MotionBlur( const viewDef_t *viewDef, idRenderTexture *sceneTarget ) {
-	if ( r_skipPostProcess.GetBool() || !r_motionBlur.GetBool() ) {
+	if ( !r_motionBlur.GetBool() ) {
 		VK_Post_ResetMotionBlurHistory();
 		return false;
 	}
+	if ( r_skipPostProcess.GetBool() ) {
+		if ( VK_Post_IsMainMotionBlurView( viewDef ) ) {
+			VK_Post_MotionBlurRecordDisabled( "r_skipPostProcess" );
+		}
+		VK_Post_ResetMotionBlurHistory();
+		return false;
+	}
+	motionBlurStats_t &stats = R_TemporalPresentation_MotionBlurStats();
 	if ( !VK_Post_IsMainMotionBlurView( viewDef ) ) {
-		// like OpenGL, any other 3D view (portal sky, mirror, remote camera)
-		// drawn this frame costs the main view its history
-		if ( viewDef->viewEntitys != NULL ) {
-			VK_Post_ResetMotionBlurHistory();
+		// Subviews have independent cameras and must not invalidate the main
+		// camera's timeline. Its world, time, projection and restart checks
+		// below reject discontinuities when the next main view arrives.
+		if ( viewDef != NULL && viewDef->viewEntitys != NULL ) {
+			stats.subviewSkips++;
 		}
 		return false;
 	}
+	stats.mainViews++;
+	stats.lastFrame = backEnd.frameCount;
+	vkGpuPhaseScope timing( VK_Exec_ActiveCmd(), VK_GPU_PHASE_MOTION );
 	if ( !r_motionBlurDebug.GetBool() && ( r_motionBlurStrength.GetFloat() <= 0.0f
 			|| r_motionBlurMaxPixels.GetFloat() <= 0.0f || r_motionBlurSamples.GetInteger() <= 0 ) ) {
+		VK_Post_MotionBlurRecordDisabled( "zero strength, radius or samples" );
 		VK_Post_ResetMotionBlurHistory();
 		return false;
 	}
 	const VkShaderModule fragModule = VK_Post_SceneModule( VK_POST_MODULE_MOTION_BLUR );
 	if ( r_jitter.GetBool() || fragModule == VK_NULL_HANDLE ) {
+		VK_Post_MotionBlurRecordDisabled( r_jitter.GetBool() ? "r_jitter" : "motion blur program unavailable" );
 		VK_Post_ResetMotionBlurHistory();
 		return false;
 	}
@@ -1944,6 +2387,7 @@ static bool VK_Post_MotionBlur( const viewDef_t *viewDef, idRenderTexture *scene
 	const int height = VK_Post_ViewHeight( viewDef );
 	vkPostMotionViewState_t currentState;
 	if ( width <= 0 || height <= 0 || !VK_Post_BuildMotionViewState( viewDef, currentState, width, height ) ) {
+		VK_Post_MotionBlurRecordDisabled( width <= 0 || height <= 0 ? "empty viewport" : "degenerate projection" );
 		VK_Post_ResetMotionBlurHistory();
 		return false;
 	}
@@ -1952,7 +2396,16 @@ static bool VK_Post_MotionBlur( const viewDef_t *viewDef, idRenderTexture *scene
 	const bool objectVectorsRequested = r_motionBlurObjectVectors.GetBool();
 	const bool cameraMovedEnough = vkPostScene.motionHistoryValid
 		&& VK_Post_MotionCameraMovedEnough( currentState, previousState );
-	const bool historyUsable = VK_Post_MotionHistoryUsable( currentState, previousState, objectVectorsRequested );
+	const motionBlurHistoryResult_t historyResult =
+		VK_Post_MotionValidateHistory( currentState, previousState, objectVectorsRequested );
+	stats.history[ historyResult ]++;
+	const bool historyUsable = historyResult == MOTION_BLUR_HISTORY_USABLE;
+	if ( historyUsable ) {
+		MotionBlurCore_UpdateShutter( vkPostMotionShutter, currentState.renderTime - previousState.renderTime );
+	} else if ( historyResult != MOTION_BLUR_HISTORY_CAMERA_STILL ) {
+		// a still camera keeps the frame interval; a discontinuity does not
+		MotionBlurCore_ResetShutter( vkPostMotionShutter );
+	}
 	vkPostMotionHistory = currentState;
 	vkPostScene.motionHistoryValid = true;
 	if ( !historyUsable ) {
@@ -1964,13 +2417,18 @@ static bool VK_Post_MotionBlur( const viewDef_t *viewDef, idRenderTexture *scene
 	idImage *depthImage = VK_Post_FinalDepth( viewDef );
 	idImage *scene = VK_Post_CaptureScene( viewDef );
 	if ( depthImage == NULL || scene == NULL ) {
+		VK_Post_MotionBlurRecordDisabled( "scene or depth capture unavailable" );
 		VK_Post_ResetMotionBlurHistory();
 		return false;
 	}
+	// Temporal AA jitters this frame's projection; cancel it out of the
+	// previous camera so neither the history test nor the vectors see it.
+	vkPostMotionViewState_t alignedPreviousState;
+	const bool jitterAligned = VK_Post_MotionAlignPreviousState( currentState, previousState, alignedPreviousState );
 	vkPostScene.motionVectorValid = false;
 	if ( objectVectorsRequested ) {
 		bool complete = false;
-		vkPostScene.motionVectorValid = VK_Post_RenderMotionVectors( viewDef, previousState, depthImage, sceneTarget,
+		vkPostScene.motionVectorValid = VK_Post_RenderMotionVectors( viewDef, alignedPreviousState, depthImage, sceneTarget,
 			vkPostMotionEntityHistory, vkPostScene.motionVectorImage, vkPostScene.motionVectorTarget,
 			width, height, false, complete );
 	}
@@ -1978,6 +2436,8 @@ static bool VK_Post_MotionBlur( const viewDef_t *viewDef, idRenderTexture *scene
 	if ( VK_Exec_ActiveRenderTexture() != sceneTarget ) {
 		return false;
 	}
+	const float shutterScale = MotionBlurCore_ShutterScale( vkPostMotionShutter,
+		R_TemporalPresentation_MotionBlurShutterMsec() );
 
 	vkPostMotionBlurBlock_t block;
 	memset( &block, 0, sizeof( block ) );
@@ -1986,7 +2446,7 @@ static bool VK_Post_MotionBlur( const viewDef_t *viewDef, idRenderTexture *scene
 	block.texInfo[ 2 ] = (float)width;
 	block.texInfo[ 3 ] = (float)height;
 	memcpy( block.currentReconstructInfo, currentState.reconstructInfo, sizeof( block.currentReconstructInfo ) );
-	memcpy( block.previousProjectInfo, previousState.projectInfo, sizeof( block.previousProjectInfo ) );
+	memcpy( block.previousProjectInfo, alignedPreviousState.projectInfo, sizeof( block.previousProjectInfo ) );
 	block.depthInfo[ 0 ] = currentState.depthProjection[ 0 ];
 	block.depthInfo[ 1 ] = currentState.depthProjection[ 1 ];
 	VK_Post_CopyVec3( block.currentViewOrigin, currentState.viewOrigin );
@@ -2001,6 +2461,7 @@ static bool VK_Post_MotionBlur( const viewDef_t *viewDef, idRenderTexture *scene
 	block.motionBlurParams[ 3 ] = r_motionBlurDebug.GetBool() ? 1.0f : 0.0f;
 	block.motionBlurObjectParams[ 0 ] = vkPostScene.motionVectorValid ? 1.0f : 0.0f;
 	block.motionBlurObjectParams[ 1 ] = cameraMovedEnough ? 1.0f : 0.0f;
+	block.motionBlurObjectParams[ 2 ] = shutterScale;
 
 	idImage *velocity = vkPostScene.motionVectorValid ? vkPostScene.motionVectorImage : globalImages->blackImage;
 	const VkDescriptorSet sets[ 3 ] = {
@@ -2009,7 +2470,31 @@ static bool VK_Post_MotionBlur( const viewDef_t *viewDef, idRenderTexture *scene
 	const int uniformOffset = VK_Exec_InteractionUniformAlloc( &block, sizeof( block ) );
 	const VkPipeline pipeline = VK_Exec_PostPipeline( VK_POST_MOTION_BLUR, vkPost.fullscreenVert, fragModule,
 			GLS_SRCBLEND_ONE | GLS_DSTBLEND_ZERO );
-	return VK_Post_DrawSceneRect( viewDef, pipeline, sets, 3, uniformOffset );
+	const bool drew = VK_Post_DrawSceneRect( viewDef, pipeline, sets, 3, uniformOffset );
+	if ( drew ) {
+		stats.drawnViews++;
+		if ( vkPostScene.motionVectorValid ) {
+			stats.objectVectorViews++;
+		}
+		if ( jitterAligned ) {
+			stats.jitterAlignedViews++;
+		}
+		motionBlurCameraSample_t currentSample;
+		motionBlurCameraSample_t previousSample;
+		VK_Post_MotionCameraSample( currentState, currentSample );
+		VK_Post_MotionCameraSample( previousState, previousSample );
+		const float centerPixels = MotionBlurCore_CenterRotationPixels( currentSample, previousSample,
+			(float)width, (float)height );
+		stats.centerSamples++;
+		stats.centerPixelsSum += centerPixels;
+		stats.scaledCenterPixelsSum += centerPixels * shutterScale;
+		stats.lastShutterScale = shutterScale;
+		stats.lastFrameMsec = vkPostMotionShutter.valid ? vkPostMotionShutter.smoothedFrameMsec : 0.0f;
+		stats.lastStrength = block.motionBlurParams[ 0 ];
+		stats.lastMaxPixels = block.motionBlurParams[ 1 ];
+		stats.lastSamples = (int)block.motionBlurParams[ 2 ];
+	}
+	return drew;
 }
 
 // ---- bloom, tone map and grade (RB_STD_Bloom) ----
@@ -2053,7 +2538,7 @@ struct vkPostPreparedSteps_t {
 static bool VK_Post_ExecuteSteps( const vkPostPreparedSteps_t &plan ) {
 	for ( int i = 0; i < plan.count; ++i ) {
 		const vkPostPreparedStep_t &step = plan.steps[i];
-		if ( !VK_Exec_SetRenderTarget( step.target )
+		if ( !VK_Exec_SetRenderTarget( step.target, 0, r_vkPostDepthTransitionReference.GetBool() )
 				|| !VK_Post_DrawTarget( step.pipeline, &step.sourceSet, 1, step.uniformOffset ) ) { return false; }
 	}
 	return true;
@@ -2065,7 +2550,7 @@ static bool VK_Post_ExecuteSteps( const vkPostPreparedSteps_t &plan ) {
 static bool VK_Post_DrawBloomStep( idRenderTexture *target, int kind, int module, idImage *source,
 		const void *block, int blockBytes, vkPostPreparedSteps_t *plan = NULL ) {
 	const VkShaderModule fragModule = VK_Post_SceneModule( module );
-	if ( fragModule == VK_NULL_HANDLE || !VK_Exec_SetRenderTarget( target ) ) {
+	if ( fragModule == VK_NULL_HANDLE || !VK_Exec_SetRenderTarget( target, 0, r_vkPostDepthTransitionReference.GetBool() ) ) {
 		return false;
 	}
 	const VkDescriptorSet sourceSet = VK_Post_Descriptor( source );
@@ -2091,8 +2576,11 @@ static idImage *VK_Post_BuildHDRPyramid( const viewDef_t *viewDef, idImage *scen
 	for ( int level = 0; level < VK_HDR_MAX_LEVELS; ++level ) {
 		const int nextWidth = Max( 1, ( width + 1 ) / 2 ), nextHeight = Max( 1, ( height + 1 ) / 2 );
 		const float block[4] = { 1.0f / width, 1.0f / height, level == 0 ? 1.0f : 0.0f, 0.0f };
+		// Not va(): its shared ring is not thread safe and this can run on the render thread.
+		char targetName[32];
+		idStr::snPrintf( targetName, sizeof( targetName ), "_vkHDRLuminance%d", level );
 		if ( !VK_Post_EnsureColorTarget( vkHDR.images[level], vkHDR.targets[level],
-				va( "_vkHDRLuminance%d", level ), nextWidth, nextHeight, TF_LINEAR, "Vulkan HDR luminance" )
+				targetName, nextWidth, nextHeight, TF_LINEAR, "Vulkan HDR luminance" )
 				|| !VK_Post_DrawBloomStep( vkHDR.targets[level], VK_POST_HDR_LUMINANCE,
 					VK_POST_MODULE_HDR_LUMINANCE, source, block, sizeof( block ), plan ) ) { return NULL; }
 		source = vkHDR.images[level];
@@ -2117,7 +2605,7 @@ static float VK_Post_UpdateHDRAutoExposure( const viewDef_t *viewDef, idImage *s
 		return 1.0f;
 	}
 	// Captures use the already adapted exposure and never advance its history.
-	if ( tr.takingScreenshot || viewDef->temporalCaptureFrame || vkHDR.queuedFrame == backEnd.frameCount ) {
+	if ( R_SubmittedTakingScreenshot() || viewDef->temporalCaptureFrame || vkHDR.queuedFrame == backEnd.frameCount ) {
 		return vkHDR.adaptation.exposure;
 	}
 	const bool synchronous = !r_hdrAutoExposureAsync.GetBool();
@@ -2300,9 +2788,12 @@ static bool VK_Post_BuildBloomPyramid( const viewDef_t *viewDef, idImage *scene,
 		int width, height;
 		VK_Post_BloomLevelSize( level, viewWidth, viewHeight, width, height );
 		for ( int pingPong = 0; pingPong < 2; pingPong++ ) {
+			// Not va(): its shared ring is not thread safe and this can run on the render thread.
+			char targetName[32];
+			idStr::snPrintf( targetName, sizeof( targetName ), "_vkBloomL%dP%d", level, pingPong );
 			if ( !VK_Post_EnsureColorTarget( vkPostScene.bloomImages[ level ][ pingPong ],
 					vkPostScene.bloomTargets[ level ][ pingPong ],
-					va( "_vkBloomL%dP%d", level, pingPong ), width, height, TF_LINEAR, "Vulkan bloom level" ) ) {
+					targetName, width, height, TF_LINEAR, "Vulkan bloom level" ) ) {
 				return false;
 			}
 		}
@@ -2484,6 +2975,7 @@ static bool VK_Post_DrawPreparedLinearOutput( const viewDef_t *view, idRenderTex
 
 static bool VK_Post_DrawBloom( const viewDef_t *viewDef, idRenderTexture *sceneTarget,
 		bool linearScene ) {
+	vkGpuPhaseScope timing(VK_Exec_ActiveCmd(),VK_GPU_PHASE_BLOOM);
 	if ( linearScene && VK_HDRScene_LinearActive() ) {
 		return VK_Post_DrawPreparedLinearOutput( viewDef, sceneTarget );
 	}
@@ -3139,7 +3631,7 @@ static bool VK_Post_DrawSceneEffectsInView( const viewDef_t *viewDef ) {
 			VK_Post_WarnOnce( ssaoWarned, "r_ssao" );
 		}
 	}
-	// the motion blur runs its history bookkeeping on every 3D view
+	// Only the main camera advances the motion-blur history.
 	if ( VK_Post_MotionBlur( viewDef, sceneTarget ) ) {
 		drew = true;
 		VK_Post_LogFirstDraw( motionBlurLogged, "motion blur",

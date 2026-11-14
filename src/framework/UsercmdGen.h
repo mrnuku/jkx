@@ -63,6 +63,14 @@ const int BUTTON_VRCROUCH = BIT(10);
 // openQ4: the multiplayer quick-chat wheel is held open (_quickChat). Like the
 // weapon wheel it freezes the view and the weapon on both ends of the wire.
 const int BUTTON_QUICKCHAT = BIT(11);
+// openQ4 VR: the command's angles are a tracked aim's (the weapon hand's, or
+// the head's). Its pitch is absolute, so the game keeps no pitch offset on it:
+// on both ends of the wire the shot then leaves along the controller's ray.
+const int BUTTON_VRAIM = BIT(12);
+// openQ4: the Classic multiplayer ruleset's grappling hook is held out (_hook).
+// The game fires it on the press and the player physics pulls only while it is
+// held, so a release is predicted on the client the frame it happens.
+const int BUTTON_HOOK = BIT(13);
 const int BUTTON_USE	   = BIT( 12 );
 const int BUTTON_FORCE			 = BIT( 13 );
 const int BUTTON_FORCE_GRIP = BIT( 14 );

@@ -1,6 +1,6 @@
 # Savegame Reliability
 
-> **Development status:** This document describes the current source tree and its evidence, not the contents of the latest available 0.13.2 package. The 0.14.0 release was withdrawn. See [release status](../user/release-status.md).
+> **Development status:** This document describes the current source tree and its evidence, not the contents of the latest available 0.14.1 package. The 0.14.0 release was withdrawn. See [release status](../user/release-status.md).
 
 This document describes the current openQ4 save/load reliability model. Format
 eligibility is defined separately in the
@@ -104,12 +104,13 @@ The old slot is not replaced while a new payload is still being constructed.
 Saving uses same-directory `.tmp` staging paths and `.prev` backups:
 
 1. Recover or roll back any interrupted earlier transaction for the slot.
-2. Write and sync the description, then validate its bounded fields and slot
-   identity.
-3. Write and sync the `.save` header and GameLib payload.
-4. Calculate and append the v3 integrity trailer, sync it, reopen the staged
+2. Write and sync the `.save` header and GameLib payload. The description is
+   prepared in memory beforehand; checkpoint previews are captured first.
+3. Calculate and append the v3 integrity trailer, sync it, reopen the staged
    `.save`, and validate the complete header, compatibility block, CRC, and
    footer.
+4. Write and sync the description, then validate its bounded fields and slot
+   identity.
 5. Validate and sync the preview. If the slot must have no preview, stage a
    synced `OQ4D` preview-deletion marker instead of leaving the old preview
    ambiguous.
@@ -126,12 +127,13 @@ attempt, and clears temporary files. The preview-deletion marker lets recovery
 distinguish “the new slot intentionally has no preview” from “preview capture did
 not finish,” preventing a stale image from being resurrected.
 
-This is a practical same-filesystem recovery protocol. File contents are synced
-with `fflush` plus `_commit` on Windows or `fsync` on POSIX before promotion.
-Rename/removal directory metadata and the parent directory are not separately
-synced, and rollback after a rename failure is best effort. The code therefore
-does not claim database-style ACID behavior or a fully power-loss-atomic/durable
-three-file commit across every filesystem.
+A commit begins only once all three components are staged, and it backs up
+every existing final before publishing anything. Recovery uses that to tell a
+crash while staging from one during the commit: with no backups, a payload
+final beside its own temporary proves no commit began, so nothing in the
+previous slot is touched. Before 2 November 2026 recovery treated a sidecar
+temporary that had not yet been written as already published, so a crash while
+the payload was being staged deleted the previous save's description.
 
 The GameLib serializer closes successful writes explicitly. Its destructor does
 not attempt to finish serialization: a gameplay error may unwind the save only
@@ -139,6 +141,63 @@ after map shutdown has begun, when the registered object pointers are no longer
 safe to visit. This keeps the original diagnostic intact and prevents a second
 access violation from masking it. `Close()` is also harmless when called again
 after a completed write.
+
+### Durability guarantee
+
+Defined 2 November 2026 (Q4-08). File contents are synced with `fflush` plus
+`_commit` on Windows or `fsync` on POSIX before promotion. Every slot rename
+then goes through `DurableMoveExact`, which never replaces an occupied name and
+returns only once the rename is on disk: Windows uses `MoveFileExW` with
+`MOVEFILE_WRITE_THROUGH`; Linux renames with `RENAME_NOREPLACE` where the
+filesystem supports it and macOS with `RENAME_EXCL`, falling back to a checked
+rename, and both then sync the parent directory (macOS also issues
+`F_FULLFSYNC`). The guarantee is:
+
+- At any interruption, the slot is either the previous save or the new one
+  after recovery, never a mixture, and the previous save survives every failure
+  before the commit point.
+- Once a save reports success, its payload commit is on disk as far as the
+  operating system and storage device acknowledge write-through or directory
+  sync. Hardware that acknowledges writes it has not stored can still lose it.
+- Each step is ordered on disk, so backups precede publication and the payload
+  rename comes last even on filesystems that do not order metadata updates.
+
+Backup removal after the commit is not synced; recovery finishes it if a crash
+interrupts it. If a filesystem renames the file but cannot confirm the barrier,
+the save continues with the weaker guarantee and logs one warning per session
+rather than rolling back a completed move. Rollback after a failed rename is
+best effort and leaves recovery evidence when it cannot finish. This is not
+database-style ACID, and no power-cut test has been performed.
+
+`tools/tests/savegame_durability.py` compiles the production commit, recovery
+and CRC-32 against real files. It kills a child process after every namespace
+step of a commit, for each combination of existing slot components, and at five
+staging points including half-written payloads, then requires recovery to leave
+one whole save. On Windows it also holds the old payload open without delete
+sharing so the backup rename fails and the commit rolls back. 56 interrupted
+processes recover correctly on NTFS (Windows 11, NVMe), Linux ext4 and the WSL
+9p mount (WSL2 kernel 6.6). The same run against the previous recovery rule
+fails at a crash midway through the payload, deleting the old description.
+`durable_file.py` exercises `DurableMoveExact` with fault injection on each
+platform and rejects three move mutations: replacing an occupied name, skipping
+the namespace sync, and hiding a completed rename.
+
+`savegame_durability.py --benchmark` times each phase (median of three runs,
+2 November 2026, Windows 11 with Defender active, Linux in WSL2):
+
+| Payload | Filesystem | Write | Sync | Each CRC scan | Durable commit | Previous plain-rename commit |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 16 MiB | NTFS, Samsung 990 EVO | 4.2 ms | 15.4 ms | 15-25 ms | 1.5 ms | 0.6 ms |
+| 512 MiB | NTFS, Samsung 990 EVO | 873 ms | 15.2 ms | 765-783 ms | 6.7 ms | 4.1 ms |
+| 16 MiB | ext4 (WSL2) | 5.7 ms | 6.1 ms | 4.4-4.9 ms | 6.6 ms | 0.1 ms |
+| 512 MiB | ext4 (WSL2) | 189 ms | 175 ms | 149-156 ms | 7.8 ms | 0.1 ms |
+
+The largest local single-player saves are about 14 MB, so a typical save pays
+about 1 ms (NTFS) to 7 ms (ext4) for the durable commit. A synchronous save
+scans the payload twice and a load once; at the 512 MiB cap those scans cost
+about 1.5 s on Windows. An earlier run on the Micron 3400 system drive gave
+similar figures. Removable FAT/exFAT media, network shares, macOS APFS and
+physical Linux disks have not been measured.
 
 ## Load Preflight Before Map Teardown
 
@@ -576,6 +635,22 @@ The source/runtime/native/asset binding against `3bd58aa0` is
 `.tmp/stage-two/save-spawn-refs-evidence.json`, SHA-256
 `dd77220c06c40e7a183e4c0faa8d4999bb51c50bdb660ecdcfac1eede39cb110`.
 
+**Radio chatter across level changes (2 November 2026).** A hidden campaign
+chain (Q4-02) saved on `game/hangar1` after reaching it through
+`game/airdefense2`, then could not load that save:
+`idEntityPtr::Restore: entity 1090 has type 'idSound', expected
+'idFuncRadioChatter'`. `idFuncRadioChatter::lastRadioChatter` is static, so it
+kept the previous level's chatter. Spawn ids restart with each map and follow
+spawn order, so that stale id usually names a live entity of the same number on
+the next map. The typed check above turned the alias into a refused save; before
+it, the alias loaded and "repeat last radio message" would have run chatter code
+on an unrelated entity. Each radio chatter now clears the static when it is
+destroyed, so it never crosses a level change, and its restore keeps the saved
+reference only when it names a radio chatter, without changing the saved bytes.
+The refused save then loads into gameplay. Both libraries are fixed and
+`savegame_corruption_contract.py` pins both parts. Saves written before the fix
+that carry such a reference load again.
+
 ### Mover activation chains during restore
 
 Door/platform activation chains are separate from entity physics teams. Their
@@ -784,15 +859,450 @@ and missing test-mod manifest as harness failures. The corrected APK has not yet
 been installed or tested physically because ADB is disconnected. Broader
 owning-graph, historical-corpus and Android gates remain open.
 
+### Owner lists and physics links during failed-load teardown
+
+A 2 November 2026 audit of failed-load teardown (Q4-05) followed what runs after
+a restore throws: `~idRestoreGame` calls `MapShutdown`, which detaches bind,
+team, mover and owned-thread links, deletes client entities and entities in
+index order, then deletes orphaned restore objects. Destructors still delete
+every pointer in their owning lists and still raise `SIG_REMOVED`. The restore
+paths below could hand them, or later frames, unset or unsafe state. All are
+fixed in both game libraries, with no change to save bytes:
+
+- **Entity signal lists.** Restore accepted up to `MAX_SAVEGAME_ENTITY_REFS`
+  entries per signal, but `SetSignal` never holds more than
+  `MAX_SIGNAL_THREADS` (16) and `Signal()` copies a list into 16 stack slots,
+  so a larger saved count overflowed the stack on any later signal. A function
+  name that failed to resolve also left a NULL entry, followed by unset ones,
+  for teardown's `SIG_REMOVED` to call. The bound is now 16, and an entry joins
+  the list only after its function resolves.
+- **Vehicle position parts and weapons, animator joint modifiers and
+  brittle-fracture decals.** Each list was sized to the saved count before its
+  entries were read, so a failed read (for example a part class the running
+  build does not know) left unset pointers for the destructor to delete. Each
+  entry is now appended once it exists.
+- **Physics owners.** A physics object's owning entity came from the save, so a
+  damaged pointer let a physics destructor call into another entity, possibly
+  already deleted. `idEntity::RestorePhysics` now attaches the physics object to
+  the entity restoring it, as `idItem` and the default physics already did.
+  Valid saves always record that entity, so they restore unchanged.
+- **Client-entity list owners.** This one affects valid saves. Restore builds
+  client entities without `Spawn()`, and only `Spawn()` set their list-node
+  owners. `rvClientEffect` calls `Spawn()` from its constructor, but restored
+  `rvClientModel` and `rvClientMoveable` objects kept NULL owners. The lists
+  are walked through those owners, so after such a load the per-frame
+  client-entity `Think` loop stopped at the first of them, and saving again
+  wrote an entity's bound client-entity count without the objects. The base
+  constructor now sets the owners.
+
+`savegame_corruption_contract.py` pins the signal bound, the append-only lists
+in both trees, the physics re-attachment and the client-entity node owners.
+
+A second pass on 3 November 2026 closed the audit's remaining hazards, again in
+both libraries and without changing save bytes. They need a CRC-valid save
+whose contents are wrong, from tampering or a writer defect, so valid saves
+restore as before:
+
+- **A second error during teardown.** A refused load used to terminate the
+  process if teardown raised another error. Three teardown paths could:
+  - `~idEntity` raises `SIG_REMOVED` and runs the waiting script threads.
+  - `~rvVehicle` ejects drivers through their exit code.
+  - `~idActor` posts removal events. A saved event queue near `MAX_EVENTS`
+    could fail once at restore, when every object posts `EV_PostRestore`, and
+    again here.
+
+  Now `PrepareFailedRestoreShutdown` clears each restored entity's signal
+  lists and marks restored vehicles, so no partly restored script or exit code
+  runs. During map shutdown a full event queue drops new events instead of
+  raising an error. `ClearEventList` discards the whole queue later in the same
+  shutdown, so an ordinary level change behaves as before.
+- **Articulated-figure and animator owners.** `idAF::Restore` used the saved
+  owner, which could give it a NULL animator or another entity's physics. It
+  now restores the figure, and its physics object, for the entity restoring it.
+  `idAnimator::Restore` keeps the owner that its entity assigned at
+  construction. A saved pointer to another entity would otherwise have let
+  `FreeData` deactivate that entity, even after it was deleted.
+- **Articulated constraint box indexes.** Only per-frame contact friction sets
+  a box constraint, so a saved constraint never has one. A saved box index
+  other than -1 used to reach through that NULL pointer in the solver; it is
+  now refused.
+- **Vehicle occupants.** An actor's saved vehicle position must be within the
+  vehicle's position list, which vehicle code indexes directly. A position
+  that names a different driver, or a mismatched driver count, only affects
+  logic, not memory safety, and is not checked.
+- **Client-entity bindings.** After all objects are read, a bound client entity
+  must be in its master's list, an unbound one in none, and a joint binding
+  needs an animated master, because `UpdateBind` casts the master to
+  `idAnimatedEntity`.
+- **Raw numbers and counts.** `idTarget_SetInfluence` entity numbers must index
+  the entity table, and Awakening's `FireDOTEntity` burning-joint count is
+  bounded like the animator's joint count.
+- **Unregistered objects.** An entity or client entity missing from its master
+  table now has to carry the unregistered number. Previously it took any saved
+  number, which could alias references to the object registered there.
+
+`savegame_corruption_contract.py` pins each check.
+`savegame_restore_bindings.py` checks that teardown clears restored signal
+lists and leaves other entities alone. `savegame_restore_identity.py` refuses a
+saved number for an unregistered object. The allocation and embedded-object
+fixup paths below were completed later on 3 November.
+
+Valid saves are unaffected. On 3 November the staged build restored all 11
+release fixtures (v2 and v3, 0.9 to 0.13) and the three stamped 0.12.0 user
+saves through `savegame_restore_matrix.py`, with the inputs unchanged. The
+three unstamped legacy saves in that folder are refused by preflight, as
+before. The hidden 31-stage campaign chain (see
+[retail baseline ledger](retail-baseline-ledger.md#campaign-transition-chain-2-november-2026))
+also saved and restored every stage on OpenGL with no errors, in 714 seconds.
+`savegame_restore_recovery_runtime.py` used a fresh `game/storage1` save.
+Its binding cases (5) and thread cases (6) each refused the damaged save,
+opened the retained Load Game recovery page and loaded again.
+
+### Physics and vehicle ownership at interrupted field boundaries
+
+The 4 November Q4-05 audit found a gap in the earlier physics re-attachment:
+`RestorePhysics` ran only after the embedded reader returned. A failure inside
+that reader still left its saved `self` pointer published. When map shutdown
+deleted that referenced entity first, the physics destructor could consult a
+dead entity before the load-failure screen appeared.
+
+Both libraries now enter every embedded physics read through
+`ReadPhysicsObject`, which supplies the actual containing entity before any
+field is read. Client moveables use the shared client-physics entity, as their
+normal spawn path does. The three physics base readers consume the historical
+owner field without adopting it. This also covers articulated figures and
+brittle-fracture shards; the serialized layout and historical readers are
+unchanged.
+
+The same audit found two further interrupted-read hazards:
+
+- Physics contact lists were sized before their fields were read. Destruction
+  walks every contact and indexes the entity table, including unset entries
+  after an early failure. Restore now appends only complete contacts and refuses
+  entity numbers outside that table before publishing them.
+- Vehicle parts and weapons were allocated before restore, but only joined
+  their owning lists afterward. A failed read leaked the partial part. Scoped
+  ownership now spans factory creation, restoration and list insertion. A null
+  factory result, missing vehicle parent or out-of-range seat index is refused
+  before dereferencing it.
+
+`savegame_restore_physics.py` compiles the production owner helper, all three
+readers, their destructors and contact cleanup. It interrupts every field read,
+then marks a foreign saved owner dead before destruction. NULL and valid saved
+owners, missing containing owners and contact-index boundaries are also tested.
+The existing resource fixture now exercises both vehicle lists, null/throwing
+factories and the complete part reader's parent/seat checks. Windows and Linux
+pass for both game libraries; all 24 deliberate ownership, list and bounds
+regressions fail. The Windows save/restore Meson suite passes **52/52**.
+
+The CRC-valid `physics` cases in `savegame_restore_recovery_runtime.py` replace
+a late entity's saved physics owner, then interrupt its class-end read before
+the old re-attachment could run. OpenGL and Vulkan return to the retained Load
+Game page for both foreign and NULL owner cases and reloads its healthy
+Storage1 save afterward, with every input save unchanged. Evidence is retained
+under `.tmp/q4-qualification/`. The final staged package also restores all 11
+existing 0.9–0.13 release fixtures and runs thirty gameplay tics on OpenGL, with
+the original files unchanged. These remain the previously identified fixtures;
+this is regression coverage, not a new original-writer corpus for Q4-07.
+This qualifies these specific interruption
+paths; it does not close the wider owning-graph or platform gate.
+
+The portable codec mutation runner also exposed an unattended-test defect:
+the Windows debug CRT could wait for a modal abort dialog. The native fixture
+now directs assertions to stderr and disables that dialog. A timed-out
+mutation is a test failure, not evidence that the golden-byte checks caught it.
+All eight codec mutations terminate and fail as expected on Windows.
+
+### Actor animation ownership and interrupted state calls
+
+The 4 November Q4-05 continuation fixes three more restore paths in both game
+libraries, without changing saved bytes or the compatibility readers:
+
+- Embedded head, torso and leg animation states receive their containing actor
+  explicitly. Their two saved owner references must agree with that actor; they
+  cannot select another object's animator or redirect its state callbacks.
+- IK consumes its saved owner as a temporary reference. A foreign owner is
+  refused, and initialized or active IK must have an owner, model and animation.
+  Previously, a missing animator produced a warning followed by a NULL
+  dereference. Failed reads now leave the component inactive. Legitimately
+  uninitialized IK, including a failed or never-attempted `Init`, still loads.
+- Active and interrupted state calls keep scoped ownership until their complete
+  record joins the thread's list. An unknown state function or an interrupted
+  field read no longer leaks the partially restored call.
+
+`savegame_restore_animation.py` compiles the production animation/IK readers,
+state-thread readers, state-call readers and list cleanup from both libraries.
+It tests every field-read failure, NULL/foreign owners, missing resources,
+channel bounds, inactive IK and unknown callbacks in each list position. Both
+the old raw flags and typed flags are exercised. Windows and Linux pass all
+cases; all **18 deliberate regressions** are detected on each platform. The
+focused Windows Meson save/restore suite passes **54/54**.
+
+The runtime harness's `animation` fixtures decode a complete Storage1 grunt
+actor record before changing references, activation flags or a state function.
+They retain valid outer checksums, so rejection occurs inside object restore.
+The eight cases on each of OpenGL and Vulkan return to the retained Load Game
+page, then the healthy save reloads into gameplay in the same process. Every
+input save stays unchanged.
+Engine captures confirm the refusal screen and restored scene. Reports, package
+identities and native logs are retained under `.tmp/q4-animation/`.
+The final staged package also restores all **11 existing 0.9–0.13 fixtures** and
+runs thirty gameplay tics on OpenGL, preserving every original input. This is
+regression coverage of the existing corpus, not new Q4-07 original-writer evidence.
+These checks cover the identified actor and state-call paths; broader owning
+graphs and platform qualification remain open under Q4-05.
+
+### Articulated-figure reconstruction and saved structure
+
+The next 4 November Q4-05 change validates articulated figures in both game
+libraries before applying saved body and joint data:
+
+- A non-NULL saved figure owner must be its containing entity. Loaded, active
+  or bound figures require that owner; active/bound figures must also be loaded.
+- Reconstructing a figure saved as loaded must succeed. A missing/defaulted AF
+  declaration, model, animator or `af_pose` now enters save recovery at that boundary instead
+  of continuing with an incomplete structure. Inactive entities whose optional
+  AF setup failed before saving are still accepted.
+- A saved constraint type must match the reconstructed joint. This is a runtime
+  check in release builds, replacing an assertion. Body and constraint names
+  must also match before pose/solver fields are read; comparing counts alone
+  cannot detect reordered or substituted parts. Name comparison ignores case,
+  like AF declaration lookup, and retains the reconstructed name.
+
+Saved bytes and the historical readers are unchanged. A mod that changes the
+saved body's or joint's identity is refused rather than applying its state to
+a different part. This does not repair an already-damaged save.
+
+`savegame_restore_af.py` compiles the production figure, body and constraint
+readers. It exercises every field-read interruption, foreign/NULL owners,
+loaded/active/bind inconsistencies, failed required reconstruction, optional
+inactive failure, valid loaded inactive/active figures, names, types and box indexes.
+Both libraries pass on Windows and Linux, with **16 deliberate regressions**
+rejected on each platform. The Windows focused suite passes **58/58**.
+
+The runtime harness adds `--cases af`. It decodes an active attached-head
+ragdoll's class/static-object frames, contacts and body table before editing
+owner, activation, AF definition, body name, constraint name or type. All seven
+fixtures retain valid file CRCs. The shared checksum helper now accepts any
+bounded `game/` SP map name and records it, instead of requiring Storage1.
+The initial fixture parser's empty-contact restriction was unsuitable for a
+resting ragdoll; its preparation failure was fixed by decoding the contacts.
+No failed parser attempt is counted as product qualification.
+
+The first engine runs returned safely to recovery for all seven cases, but the
+missing-definition case failed the intended boundary: normal declaration lookup
+invented a one-body placeholder, and the later body-count check refused it.
+Required definitions now use a non-creating lookup and reject defaulted parses
+before `Load` runs. Those earlier reports remain as failed qualification runs.
+
+The final Windows x64 candidate passes all **seven cases on each of OpenGL and
+Vulkan**: the expected restore error, retained Load Game page and subsequent
+healthy reload all occur in the same process, with every input file unchanged.
+Engine captures confirm both the recovery page and restored Air Defense scene.
+The selected active `marine3` ragdoll has ten bodies and nine constraints. Its
+ten body poses survive a frozen healthy restore byte-for-byte; simulation then
+continues for 180 tics, a resave succeeds, and that resave reloads on Vulkan.
+Both frozen resaves retain their input object table and contain no unresolved
+references. The final candidate also restores all **11 existing 0.9–0.13 release
+fixtures** on OpenGL and runs gameplay, with the original files unchanged.
+
+Concurrent OpenGL runs paused during renderer startup, then completed within
+their harness limits (the recovery sequence took 202 seconds; the healthy
+restore/resave 236 seconds). The subsequent Vulkan resave reload took 32 seconds.
+These are functional results, not performance measurements or a resolution of
+the observed startup delay. No test process needed to be killed manually.
+
+Evidence is retained under `.tmp/q4-af/`, indexed by `evidence.json`. These
+checks cover the identified AF restore boundaries, not every owning graph,
+ragdoll behavior or target platform; Q4-05 remains open.
+
+### Event queues and interrupted legacy arguments
+
+The next 4 November Q4-05 change checks queued events in both game libraries
+before accepting their arguments. The restored target must support the saved
+callback, matching `PostEventArgs` admission. Event times must remain in
+ascending order, matching `Schedule`; equal times and negative signed times
+remain valid. Without ordering, `ServiceEvents` could stop at a future event
+and leave earlier due events behind it. These failures use the existing
+semantic-restore recovery flow.
+
+The temporary buffer used to convert legacy raw arguments now has a scoped
+owner. Previously, an exception during its raw read leaked that allocation.
+The aligned destination remains owned by the event pool, including partially
+restored events. The allocation tag, argument layouts, writer and historical
+readers are unchanged; no save migration is needed.
+
+`savegame_restore_events.py` compiles the production queue restore, legacy
+layout/conversion, event release and queue cleanup functions with the real
+linked-list implementation. A tracked allocator and reader inject failures at
+every queue-field read and allocation in typed and legacy multi-event queues.
+It checks count limits, names, classes, NULL/wrong/unsupported targets, argument
+sizes, descending times, equal-time stability, empty/full queues and a healthy
+retry after each rejection. The typed integer codec is a fixture boundary;
+codec correctness remains covered by the separate save-codec tests. Windows
+and Linux pass both game modules and reject **eight deliberate regressions per
+platform**. The focused Windows save/restore and vehicle suite passes **60/60**.
+
+The runtime harness's `--cases events` creates seven CRC-valid damaged copies
+of a healthy Storage1 save. It decodes the global fields and first two typed
+events before changing counts, ordering, callback/class names, NULL targets or
+argument format. Every edit preserves field lengths and the embedded footer
+offset. An initial fixture implementation changed string lengths and failed
+qualification at preflight instead of reaching event restore; its report is
+retained. That failed run is not counted as event-boundary coverage.
+
+The corrected Windows x64 candidate passes **all seven cases on each of
+OpenGL and Vulkan**: each expected restore error is followed by the retained
+Load Game page, then the healthy save reloads in the same process. Every input
+file remains unchanged. Engine captures confirm the recovery page and matching
+restored Storage1 scene; hidden windowed runs disable device input.
+
+All **11 existing 0.9–0.13 historical fixtures** also restore and run gameplay
+on OpenGL, with their original files unchanged. This is regression coverage of
+the existing corpus, not new original-writer evidence. Existing UI/asset
+precache warnings remain in the runtime logs.
+
+Evidence is retained under `.tmp/q4-events/`, indexed by `evidence.json` with
+runtime/source hashes, native and runtime results, the initial failed fixture
+run and the inspected engine capture sheet. These checks cover the identified
+event-queue boundaries; Q4-05's broader owning-graph and platform qualification
+remains open.
+
+### Legacy event strings and trace resources
+
+A further 4 November Q4-05 audit found that raw event arguments could reach
+callbacks with unterminated strings. Their trace material names were also
+unbounded, and raw trace material/type pointers still referred to the writer's
+process. Dispatch repaired the material pointer only when the event ran; an
+immediate resave could dereference it first, and the material-type pointer
+was never repaired.
+
+Both game libraries now require a terminator within each used legacy string
+field and a trace-presence byte of zero or one. Present trace materials resolve
+by their bounded saved name during restore. The raw format contains no
+material-type name or hit-map coordinates, so its material type is rebuilt
+from the resolved material's base type, or cleared when there is no material.
+Current typed traces keep their separately saved material type. Empty strings,
+terminators in the last byte, absent traces and unused material-name bytes
+remain valid. The save writer and layouts are unchanged.
+
+The existing native event fixture now extracts the production contact/trace
+structures as well as the queue reader and conversion code. It checks empty,
+maximum-length and unterminated strings; absent/present/invalid trace flags;
+unused name bytes; stale material and type addresses; mixed arguments;
+interrupted reads and a throwing material lookup. Valid traces contain live
+resources before any event dispatch or immediate typed resave. Both libraries
+pass on Windows and Linux and reject **18 deliberate regressions per platform**.
+
+The runtime fixture generator adds `--cases legacy-events`. It decodes a
+healthy queue and appends a future legacy record, preserving the original
+world and event ordering. It updates the embedded footer offset, protected
+length and CRC. Three malformed records exercise string termination, trace
+flags and material-name termination. These are synthetic host-ABI legacy
+arguments in a current container, not new historical-writer evidence.
+
+The staged Windows x64 candidate passes **60/60 focused native tests** and all
+**three damaged-record cases on each of OpenGL and Vulkan**. Each case reaches
+the expected legacy decoder guard, returns to the retained Load Game page and
+permits a healthy reload in the same process. All input files remain unchanged.
+Engine captures show both recovery and restored Storage1 gameplay.
+
+A separate healthy synthetic trace retains obsolete material addresses but a
+valid saved name. It restores on OpenGL, immediately resaves while game time is
+frozen, then runs 180 game tics and saves again with no unresolved references.
+The frozen resave loads on Vulkan and repeats that sequence. Both frozen saves
+retain the input object table. Decoding their queued trace confirms the current
+typed argument encoding, fraction `0.25`, material `_default` and an empty
+serialized material-type name. The old pointer
+values cannot reach the typed writer. Whole-save byte equality is not claimed.
+
+All **11 existing 0.9–0.13 release fixtures** still restore and run gameplay on
+OpenGL, with their original files unchanged. This is regression coverage of
+the existing corpus, not new historical-writer evidence.
+
+The initial full build compiled successfully but its post-build stage lacked
+the OpenAL runtime in this worktree. An independent copy of the existing
+project DLL supplied that dependency; the subsequent build and staging passed.
+Existing Meson include-directory and runtime asset-precache warnings remain.
+Evidence is indexed by `.tmp/q4-legacy-events/evidence.json` in the validation
+worktree and archived under the same relative path in the main checkout.
+The index records runtime/source hashes, native controls, both recovery runs,
+the two healthy resave legs, decoded trace fields and the historical report.
+Broader owning-graph and target-platform qualification remains open under Q4-05.
+
+### Saving before the first frame after a load
+
+Fixed 3 November (Q4-05), in both game libraries. `ReadStaticObject` queued
+`<postRestore>` events for embedded physics and force objects. Those objects
+have no object-table index, so saving before the first game frame wrote NULL
+event targets. A subsequent load refused the save with `idEvent::Restore:
+event '<postRestore>' has a NULL target object`. This also affected a checkpoint
+queued behind a load. The earlier 2080 unresolved-reference diagnostic on
+`game/airdefense1` was a symptom of this queue, not a missing master-table entry.
+
+The restore transaction now collects these fixups separately and executes them
+after the footer, forward references and owning graphs have passed validation,
+before visual refresh and before returning to gameplay. It does not service
+unrelated timed events or advance game time. Destroyed objects are removed from
+the pending fixups. The spline-physics fixup still runs after its referenced
+spline entity has restored. The saved format and historical readers are unchanged.
+
+`savegame_restore_resources.py` executes the production methods in both game
+trees, checks callback ordering, and requires failed reads or validation to run
+no callbacks. A mutation that returns embedded targets to the event queue fails.
+`savegame_cross_load.py` now rejects unresolved references in **every** save,
+including its frozen immediate resave, which was previously exempt. Its frozen
+save can also be supplied as the next load leg's input.
+
+Windowed, hidden Windows x64 probes on `game/airdefense1`, using the installed
+retail assets, reproduce the old refusal and pass immediate resave, reload and
+30 tics of gameplay on both OpenGL and Vulkan. Each fixed frozen save retains
+all 1896 input objects and logs zero unresolved references. Evidence is under
+`.tmp/q4-roadmap/` (before-write, before-load, before-frozen, after-gl, frozen-gl,
+after-vk and frozen-vk). These checks do not repair already-invalid saves.
+
+### Allocations during interrupted restores
+
+Completed 3 November (Q4-05), without changing save bytes:
+
+- Inventory dictionaries and trace-cache records remain scoped allocations until
+  their complete read succeeds and their owning list accepts them.
+- `ReadClipModel` holds a replacement locally until its restore succeeds, then
+  releases the old owned model. Interrupted reads destroy the partial model and
+  release any acquired trace-cache reference. Reading an absent model also
+  releases a previous model.
+- Static multi-body physics appends initialized clip-model slots as it reads
+  them. An interrupted list no longer leaves unset pointers for teardown.
+- Particle physics consumes the historical bounds fields without constructing
+  a redundant clip model that the subsequent complete-model read would overwrite.
+
+The native resource fixture injects failure at every read through these owning
+transactions, including later list entries, old and empty clip-model slots,
+present and absent models, and both portable and historical trace records.
+Deliberate ownership regressions for dictionaries, clip models and trace-cache
+records all fail. Windows Clang and Linux Clang runs pass for both game libraries;
+the fixture is also a Meson native test built with MSVC on Windows. The focused
+Windows save/restore suite passes all 50 tests, including durability and portable
+codec mutation checks. This evidence covers these allocation paths, not every
+possible allocation failure in the engine.
+
+The 11 existing release fixtures from 0.9 through 0.13 also restore and run
+30 gameplay tics on Windows/OpenGL with their input hashes unchanged
+(`.tmp/q4-roadmap/historical/run-20261103-222814-53856-0/report.json`). The
+matrix's v2 metadata parser was separately corrected: v2 has no ABI-string
+field, and its object count must not be treated as a string length. This changes
+the report only; the engine's historical readers are unchanged.
+
 ## Remaining Raw Serialization (`raw1`)
 
 Many high-risk scalars, flags, vectors, references, and arrays now use explicit
 typed fields, including v3 branches that retain raw v2 readers where required.
-The payload is not yet architecture-neutral. Its ABI stamp ends in `raw1` because
-native-layout blocks remain.
+Payloads up to version 4 are not architecture-neutral: their ABI stamp ends in
+`raw1` because they hold native-layout blocks. Version 5 writes the last of
+those blocks as explicit fields and carries the portable stamp `le64-portable1`
+([Q4-06 stage 3](#payload-version-5-q4-06-stage-3)).
 
-The GameLib corruption contract locks the following direct raw-write inventory in
-each of the SP and MP source trees (22 calls per tree):
+Before Q4-06, each of the SP and MP source trees wrote 23 direct raw blocks:
 
 | Relative source | Raw writes |
 | --- | ---: |
@@ -809,19 +1319,270 @@ each of the SP and MP source trees (22 calls per tree):
 | `vehicle/VehicleParts.cpp` | 1 |
 | `vehicle/VehiclePosition.cpp` | 5 |
 
-Engine-owned GUI/window and interpolation aggregates also retain fixed native
-layout in parts of the positional payload. The table above is the exact locked
-GameLib *direct-call* inventory, not a claim that these are the only native-layout
-bytes reachable through all helper functions.
+This inventory was described as locked by the GameLib corruption contract, which
+also gave its total as 22; the rows add up to 23. A 3 November 2026 check found
+that no in-tree test counted these writes, apparently since the game sources
+were consolidated, so nothing stopped a new raw write.
+`savegame_raw_inventory.py` (Q4-06 stage 1) restores the gate. It finds every
+raw save call in both game trees and the GUI save code: memory `Write`/`Read`,
+the GUI byte and field helpers, and the script globals' byte loop. It requires
+each call to be listed with its class (bitfield, aggregate, LE scalars, script
+storage, bytes, legacy reader or helper) and fails on any unlisted, missing or
+recounted call. The two game trees must match.
+
+At first each tree had 14 bitfield calls, 10 aggregate, 18 LE-scalar and 8
+script-storage calls, plus 40 legacy-reader reads. Those reads serve only the
+v2 and v3 historical decoders; the current writer saves those fields typed.
+
+Stage 2's second slice converted every bitfield and LE-scalar block with
+unchanged bytes. That leaves 7 direct raw writes per tree: 10 aggregate and 8
+script-storage calls, the stack among them now written from a copy with its
+address temporaries zeroed. On the GUI side, the window layout fields and the
+PDA minigame fields now go through typed encoders. That leaves 3 calls for the
+transition interpolator (an aggregate), 12 byte payloads, 8 helper definitions
+and 6 legacy reads for the minigames' unversioned format. The test also pins
+the script type widths that the script storage depends on.
+
+Stage 3 (payload version 5) converted the remaining aggregates. Each tree now
+writes 2 direct raw blocks, both script storage, and keeps 45 legacy-reader
+reads for versions 2 to 4. On the GUI side, the interpolator's two raw reads
+remain for those versions, beside the 12 byte payloads, 6 helper definitions
+and the minigames' 6 legacy reads. A new raw write in either game tree fails
+the test.
+
+Saved primitives are already portable: `WriteInt`, `WriteFloat`, the vector
+and matrix writers and `WriteShort` swap to little-endian, `WriteBool` writes
+one byte, and strings are 8-bit bytes. Portability fails only on the blocks
+below, classified for [Q4-06](roadmap.md):
+
+| Block | Where | Why it is not portable | Codec | State |
+| --- | --- | --- | --- | --- |
+| Flag bitfields (`fl`, `vfl`, `myfl`) | Entity flags (saved by `BrittleFracture`), `Physics_AF` (constraint and body), `Vehicle`, `VehicleParts`, `VehiclePosition`, `Monster_ConvoyHover` | Bit allocation is up to the compiler | One bit per flag in declaration order, packed as before | Converted, same bytes |
+| `idTraceModel` | `physics/Clip.cpp`, `SecurityCamera.cpp` | Aggregate with an enum, a bool and padding | Field by field | Converted in payload v5 |
+| `jointMod_t` | `anim/Anim_Blend.cpp` | Holds an `idInterpolateAccelDecelLinear` template whose layout already changed once (build 1582) | Field by field | Converted in payload v5 |
+| `PathTargetInfo`, current and last | `vehicle/VehicleDriver.cpp` | Entity pointer saved as a raw spawn id, a bool and padding; bypasses typed reference restore | Fields, typed entity reference | Converted in payload v5 |
+| Joints, AF pose joints, pose modifiers and pose frame | `anim/Anim_Blend.cpp` | `idJointMat`, `int`, `idAFPoseJointMod` and `idJointQuat` arrays: floats and int32 with no padding, so portable by accident | Explicit floats and ints | Converted, same bytes |
+| Eye and driver joint axis and direction maps | `vehicle/VehiclePosition.cpp` | int32 arrays, portable on little-endian | `WriteInt` per element | Converted, same bytes |
+| Hover dampening samples | `ai/Monster_ConvoyHover.cpp` | `idAngles` array, portable on little-endian | Angles per sample | Converted, same bytes |
+| Interpreter stack, global variables and script object data | `script/Script_Interpreter.cpp`, `script/Script_Program.cpp` (globals go through `WriteByte`, one byte at a time, so they are outside the direct-call count) | Script values in host byte order. Function, pointer, namespace and script-event slots are `intptr_t` wide: 8 bytes on every family member, but their bytes are compile-time or expression temporaries | Scalar block with the address temporaries zeroed (`idProgram::ZeroPointerLocals`) | Converted; dead slots now zero |
+| GUI window fields | `src/ui/Window.cpp` (27), `src/ui/SimpleWindow.cpp` (15) | Floats, ints, rectangles and vectors, portable on little-endian | Typed `OpenQ4_*SaveGameField` overloads | Converted, same bytes |
+| GUI transition interpolator | `src/ui/Window.cpp` | Template aggregate | `SaveCodec_WriteInterpolate` | Converted in payload v5 |
+| PDA minigame fields | `src/ui/GameBearShootWindow.cpp`, `GameBustOutWindow.cpp`, `GameSSDWindow.cpp` | bool, float and vector fields written by `sizeof` | Typed `OpenQ4_*SaveGameField` overloads | Converted, same bytes |
+
+The script stack is the one place whose bytes changed. Address temporaries
+held stale raw pointers that nothing reads after a load, and they are now
+written as zero. `idProgram::ZeroPointerLocals` finds every pointer-typed stack
+local from the program's definitions, caching them until the definitions
+change. The interpreter clears those slots for the current frame and each
+saved caller frame in a copy of the stack. Readers are unchanged. A restored
+store through such a slot is skipped, because `OP_STOREP_*` checks for NULL,
+where a stale pointer from an older save would have written through another
+process's address.
+
+The converted blocks write exactly the bytes their raw copies wrote, so they
+need no version change, and existing saves restore through the new readers.
+The flag bitfields are all one-bit `bool` fields. MSVC, GCC and Clang lay
+those out the same way on little-endian targets: field *i* is bit *i % 8* of
+byte *i / 8*, in *(n + 7) / 8* bytes. `SaveCodec_WriteFlagBytes` writes exactly
+that layout from a list in declaration order, clearing the unused bits that
+raw copies left as they were. Readers ignore those bits. Each struct's size is
+asserted in its save function. `savegame_raw_inventory.py` checks every list
+against its declaration, and `SaveCodecTest.cpp` compares the codec with this
+compiler's raw bytes for 5- and 17-flag structs.
+
+Runtime evidence for the converted blocks, 3 November 2026:
+- **Old saves.** The staged build restored all 11 release fixtures and the
+  three stamped 0.12.0 saves (`savegame_restore_matrix.py`), with the inputs
+  unchanged.
+- **New saves.** Fresh saves round-trip on `game/airdefense1`,
+  `game/convoy1`, `game/walker`, `game/hangar1` and `game/process1` (save,
+  load, save again, load), with no errors. Their saves hold vehicles and
+  articulated figures. `game/convoy1` also passes with a spawned convoy hover.
+- **Not exercised.** No stock map places breakable glass, the only entity
+  that saves the entity flags, so that path rests on the native layout test
+  and the order check.
+
+Up to version 4, padding inside the aggregate blocks was written uninitialized,
+so two saves of the same state could differ byte for byte. Version 5 writes no
+aggregate as the compiler laid it out, so no padding reaches the save.
+
+**Portable codecs (Q4-06 stages 2 and 3).** `src/idlib/SaveCodec.h` holds
+header-only templates that write each aggregate through a writer's typed
+`WriteInt`, `WriteFloat` and `WriteBool`. Those primitives are already
+little-endian in `idSaveGame`, `idRestoreGame` and `idFile`. Readers check
+every count and enum value before using it. The header covers:
+- trace models (used elements only, edge 0 skipped);
+- joint modifiers;
+- articulated-figure pose modifiers;
+- joint quaternions and matrices;
+- `idInterpolateAccelDecelLinear`, by its defining values and rebuilt through
+  `Init`, so the extrapolation cache that changed at build 1582 is never saved;
+- vehicle path targets, with the entity reference written by the caller's
+  typed reference code;
+- flag bitfields as packed bits (above);
+- int and float arrays.
+
+The save code in both game trees calls every codec with the production types,
+so a renamed or retyped field breaks the build. `tools/tests/save_codec.py` builds
+`tools/tests/native/SaveCodecTest.cpp` with the platform compiler and compares
+each codec's bytes with fixed hex. It then requires eight source mutations of
+the header to fail: field order, flag bit order in writer and reader, bool
+width and removed bounds checks. The flag, array and pose codecs write every
+save with its old bytes. The trace model, joint modifier, path target and
+interpolator codecs change bytes, so they write from payload version 5 on, and
+the raw readers stay for versions 2 to 4.
+
+**Pointer-sized script slots across save points (3 November 2026).** A thread
+can only be saved while it is suspended inside a call. A raw pointer can
+therefore reach a save only if a call falls between an `OP_ADDRESS`, which
+stores a pointer into a temporary, and the `OP_STOREP_*` that writes through
+it. `disasmScript` dumps of the compiled stock program (84,494 statements,
+including every stock map script) and of The Awakening's (108,760) were
+checked:
+
+- Both contain the same 21 address temporaries, all matched to their stores.
+- Seven have a call before the store: `getFloatKey`, `getKey` or
+  `sys.getEntity`, which return at once and never suspend a thread.
+- No runtime slot of the function, namespace or script-event types occurs.
+  Every pointer slot is an interpreter-stack temporary, `pointer stack[n]`.
+
+So no pointer-sized slot carries a live value across a save point in shipped
+content, and a portable writer can zero those slots. A mod script that assigns
+an object field from a function that waits would hold such a pointer. That
+already breaks loading on the same platform, because the address differs on
+the next run, and portable saves do not make it worse.
+
+### Payload version 5 (Q4-06 stage 3)
+
+Version 5 writes the four remaining aggregates through the codecs above:
+- trace models, in the clip-model cache and on security cameras
+  (`WriteTraceModel`/`ReadTraceModel`, every count bounded);
+- joint modifiers, with both transform modes range-checked;
+- vehicle path targets, whose entity now restores through
+  `idEntityPtr::Restore` and its class check instead of a raw spawn id;
+- GUI transition interpolators, through the typed GUI float encoder, which saves
+  a non-finite value as zero.
+
+The writer stamps `le64-portable1`, taken from the shared
+`OpenQ4_SaveGamePortableWireABI` in `SaveGameReleases.h`. A build with pointers
+other than 64 bits, or a big-endian one, stamps its own wire ABI instead. The
+engine preflight and both game libraries accept version 5 only with the
+portable stamp, and versions 2 to 4 only with the exact `raw1` stamp, so a
+foreign stamp is refused before map teardown. The preflight then reports it as
+`LOADGAME_FAILURE_PLATFORM`, and the Load Game page shows `#str_231192`,
+translated in all twelve language tables. Each changed reader keeps its raw
+branch for versions 2 to 4. The GUI branch follows the payload version, which
+the session publishes beside the layout build for the duration of the restore.
+
+Runtime evidence, 3 November 2026 (Windows x64, staged build 2015):
+- **Old saves.** `savegame_restore_matrix.py` restores the 11 release fixtures
+  and the three stamped 0.12.0 saves and refuses the three unstamped ones, as
+  before. It also restores six v4 saves from builds 1769 to 1958 on
+  `hangar1`, `recomp`, `airdefense2`, `airdefense1` and `medlabs`, which
+  exercises the retained raw readers. A seventh v4 save, from a UI test, lists
+  a script compiled at the console (`console`) among its program files, and no
+  build can recompile that.
+- **New saves.** Fresh v5 saves, each checked for version 5 and
+  `le64-portable1`, round-trip on `game/airdefense1`, `game/convoy1`,
+  `game/walker`, `game/hangar1`, `game/process1` and `game/storage1`, and on
+  `game/convoy1` with a spawned convoy hover. They come out 4 to 5 percent
+  smaller than v4 saves of the same maps, mostly because a trace model now
+  carries only its used elements.
+- **Refusals.** A v5 save restamped `be64-portable1`, the same save marked
+  version 4, and a v4 save restamped `windows-msvcabi-x86-le-raw1`, each with
+  a valid CRC, are refused with the wire-ABI warning. No load starts, and the
+  running map then saves normally. The unaltered copy loads.
+- **Recovery.** `savegame_restore_cleanup_runtime.py` and
+  `savegame_restore_recovery_runtime.py` (registrations, GUIs, classes) pass
+  on a v5 `storage1` save.
+
+The changed sources compile with MSVC, and with GCC and Clang on Linux. Linux
+and macOS runtime round trips belong to stage 4.
+
+### Cross-platform qualification (Q4-06 stage 4)
+
+`tools/tests/savegame_cross_load.py` runs one leg on the local platform:
+- a **write** leg starts a map fresh, plays 240 tics and saves;
+- a **load** leg restores an input save with game time stopped and saves it
+  before any time passes (the *frozen* save). It then plays 180 tics and saves
+  again; that resave travels back.
+
+Legs run with `com_fixedTic 1`, so frame counts are game time on any platform. A
+leg fails on any error, an unfinished after-load config, a save that is not v5
+`le64-portable1`, or an unresolved reference in a save that travels. A load
+leg also fails when its frozen save lists a different object table from its
+input. The frozen save runs before the first game frame after a load, so it
+records the restore but is never loaded (see
+[Saving before the first frame](#saving-before-the-first-frame-after-a-load)).
+`compare` reports whether two saves have the same object table and how many
+state bytes differ. `--self-test` runs in CI.
+
+Each direction runs four legs:
+1. write on the source;
+2. load on the source, which gives the baseline frozen save;
+3. load on the target;
+4. load the target's resave back on the source.
+
+It then compares the two frozen saves. The first runs, between Windows x64 and
+a WSL Ubuntu Linux x64 build of the same commit, found three platform
+dependences that the raw inventory could not see:
+
+- **Script checksum.** The program checksum covered each statement's source
+  line. After a block comment, `idLexer` steps one character past `*/`. In a
+  CRLF file that character is `\r`; in an LF file it is the newline, so the
+  file's later lines number one lower. openQ4's script overrides in
+  `content/baseoq4/pak1/scripts` are checked out CRLF on Windows and LF
+  elsewhere. Every map's program compiles every map script, so each
+  platform's build had its own checksum, and every cross-platform load quietly
+  restarted the level. Builds from checkouts with different `core.autocrlf`
+  settings disagree the same way. The local Windows copy of `convoy2b.script`
+  even mixes 1312 CRLF and 20 LF endings. From version 5 the checksum covers
+  only operations and operands, which are identical across checkouts. Older
+  payloads keep the old checksum, so they still restore where they were made.
+- **GUI transition targets.** A transition saved its target variable as a
+  byte offset in `idWindow` or `idSimpleWindow`, which follows the compiler's
+  class layout. On Linux, `airdefense1`'s HUD offset 376 named no variable,
+  and the restore failed after map teardown. Version 5 saves the index of the
+  variable in a fixed list (`idWindow::TransitionFieldOffset`).
+- **Retained GUI snapshots.** A retained document's saved state names the
+  document by its full source text, which carries the checkout's line endings.
+  A Windows save's `machinegun_scope.rui` (870 CRLF) did not match the Linux
+  copy, and the restore failed after teardown. The identity now compares
+  sources with CRLF and LF treated alike, for every payload version.
+
+Evidence with the fixes, 3 November 2026:
+- **Maps.** Every direction passes on seven stock maps (`airdefense1`,
+  `convoy1`, `convoy2b`, `hangar1`, `process1`, `storage1` and `walker`).
+  It also passes on four Awakening maps (`m01_stranarus_trench1`,
+  `m03_airassault`, `m05_bio` and `m08_cryofac`, `fs_game q4xbase`).
+- **Each map.** Each restore enters gameplay without errors, and each resave
+  restores on its source platform. The two platforms' frozen saves of the same
+  input list identical object tables, of 568 to 3114 objects.
+- **Created by the restore.** `m01_stranarus_trench1` restarts ten looping
+  client effects during every restore, on both platforms, after its saved
+  objects. The frozen-save check therefore requires the input's table as a
+  prefix and reports what follows it.
+- **State bytes.** The frozen saves' state bytes differ. A restore rebuilds
+  some values from the loading process's clock; pending `idSound` timers, for
+  example, become 7531 on one load and 9143 on another. Two loads on the same
+  platform differ the same way.
+- **Old saves.** The historical matrix still restores every release fixture and
+  six v4 saves from builds 1769 to 1958. `RetainedUiTest` restores a snapshot
+  into the same document with its line endings flipped.
+
+Not yet covered: macOS arm64 (no Apple host is available) and an ARM64 Linux or
+Android device.
 
 Consequences:
 
-- v3 currently requires an exact OS ABI, compiler ABI, architecture, endian, and
-  raw-layout revision match;
-- a Windows/MSVC x64 little-endian save is not eligible on Linux x64, macOS
-  arm64, Windows arm64, or another stamp;
-- fixed-width typed migrations improve safety but do not make the whole payload
-  portable until the remaining inventory is removed and the ABI policy changes.
+- versions 3 and 4 require an exact OS ABI, compiler ABI, architecture, endian,
+  and raw-layout revision match;
+- a Windows/MSVC x64 little-endian v3 or v4 save is not eligible on Linux x64,
+  macOS arm64, Windows arm64, or another stamp;
+- version 5 is format-eligible on every 64-bit little-endian build, but moving
+  saves between platforms is supported only once the Q4-06 stage 4
+  qualification passes and the [platform policy](savegame-compatibility-policy.md#platform-and-architecture-policy)
+  is revised.
 
 ## Schema-Bump Rules
 
@@ -870,8 +1631,21 @@ CRC work remains linear below that ceiling: a maximum-size successful v3 save ma
 still scan almost 512 MiB twice, and load preflight may scan it once.
 
 The extra sequential scans, file syncs, and renames are deliberate reliability
-costs. They should be measured on representative large SP saves before changing
-the transaction or integrity model.
+costs. Their measured cost, up to the 512 MiB cap, is in the
+[durability guarantee](#durability-guarantee); re-measure there before changing
+the transaction or integrity model. Checkpoint saves of 16 MiB or less persist
+and read back their payload on a job worker; the experimental
+`com_saveGameCommitOnWorker 1` also moves their three-file commit there.
+
+## Developer console scripts
+
+A save made after the developer `script` console command cannot be restored.
+The command compiles its text under the source name "console", which joins the
+script program's file list; the save records that list and restore recompiles
+each name, failing with `Couldn't load console`. Retail's `idProgram::Restore`
+recompiles saved file names the same way. Players cannot reach this without
+cheats, but test harnesses must enter states through map triggers, spawn
+arguments or test commands instead of `script` before saving.
 
 ## Issue #84
 
@@ -942,6 +1716,22 @@ its unmodified save is
 Attachment URLs, map/model identities, runtime hashes and the reporter's
 clarification are retained beside the logs.
 
+A source and asset review on 2 November 2026 found no engine path that omits
+the leaf. Retail `guis/monitors/marine/mon4.gui` is in `pak001.pk4` only. It
+has no `#include`, `#define` or `#if`, and `squares` is a plain leaf, the last
+child of `template`. The 0.10.0 parser adds every `windowDef` as a child, its
+writer saves every child, and the current parser is the same. No openQ4
+content in any release overrides the file. The reporter's posted 0.12.0 log
+searches a loose `hidef2kbc72` folder, a third-party pk4 and loose
+`baseoq4`/`q4base` folders before the retail paks, and reads other files from
+the HiDef folder. A saved graph that is retail minus one leaf therefore points to
+a different `mon4.gui` in that installation, not to an engine defect. Closing
+the fixture needs the reporter to look for `mon4.gui` in those locations, or a
+window-by-window comparison of the attachment's record with a fresh retail
+save. A reader that skips windows absent from a save stays rejected. The
+`.tmp/stage-two/` evidence directories cited in this section are no longer in
+the checkout; their recorded SHA-256 identities remain the reference.
+
 An independent current-source Windows x64 run created a fresh save on
 `game/airdefense2`, reloaded it through `Game Map Init SaveGame`, captured an
 engine-render-target screenshot in active gameplay, and exited normally. This
@@ -1006,7 +1796,23 @@ comes from an incompatible version.", and loaded the 0.12.0 checkpoint into
 Air Defense Bunker with the HUD restored through its earlier definition.
 
 The harness and fixtures live under `.tmp/savecompat/` (`load_saves.py`,
-`menu_check.py`, `restamp_save.py`, `make_save.py`). At that review, no save written by the
+`menu_check.py`, `restamp_save.py`, `make_save.py`). The in-repo
+`tools/tests/savegame_restore_matrix.py` restores a set of saves with a staged
+client, optionally restamped to other build numbers, never deletes anything and
+refuses inputs inside its output directory; `--self-test` runs in CI.
+`tools/tests/savegame_gui_layout_contract.py` pins every serialized openQ4 GUI and
+the `guis/savecompat/` revisions, so editing one fails until it is classified.
+
+GUI-revision window state, Linux x64, 2026-10-18. A v3 save from build 1109 on
+`game/mcc_1`, whose map script sends `hideHud` (`set "p_health::visible" "0"` and
+likewise for armor, overriding their expressions), was restored, armor was then
+changed and 300 frames run, with `hudGet` reading the live HUD before and after
+(`savegame_restore_matrix.py --after-load ... --expect-log ...`). Copying values
+alone left both panels visible (`= 1`) from the first update, because their
+evaluation flags stayed set and `p_armor`'s saved `0` equals its definition's.
+Carrying the flags keeps both at `0` throughout. The same build keeps
+`Bossbar::visible = 1` after 300 frames on the `game/waste` boss-fight save, and
+restores the 0.14.000 build-1574 and v0.13.2 build-878 saves. At the earlier review, no save written by the
 0.6.95, 0.8.0, 0.10.0, 0.11.0 or 0.13.0 binaries themselves was available, and
 Linux and macOS old-save restores are untested.
 

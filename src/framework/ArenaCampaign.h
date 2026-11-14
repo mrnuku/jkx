@@ -38,6 +38,9 @@ public:
 	void					CloseMenu();
 	bool					HandleGuiCommand( const char *menuCommand );
 	void					UpdateMainMenuGui( idUserInterface *gui );
+	// The levelshot of the match the browser would open on; empty with no
+	// campaign loaded.
+	idStr					SelectedLevelshot();
 
 	// Called by SpawnServer on both sides of a game-module reload. Returns
 	// false only when an Arena launch was active but can no longer be prepared.
@@ -55,8 +58,10 @@ public:
 	// a "match abandoned" report that names the match and offers it again,
 	// instead of dropping them on the title screen with nothing said.
 	void					ReportAbandoned( int token );
-	// The pause menu's Restart match: leaves the live match, recording
-	// nothing, and starts the same token again from its entrance.
+	// The pause menu's Restart match: the live match again, recording nothing.
+	// It restarts in place on the running server when the authored roster is
+	// intact; otherwise it leaves the match and starts the same token again
+	// from its entrance.
 	void					RestartMatch();
 
 	// Queues the narrow, strictly parsed game_mp -> framework result handoff.
@@ -64,8 +69,18 @@ public:
 	// opponents left or the match was forfeited; nothing is recorded).
 	bool					QueueCompletion( const idCmdArgs &args );
 	void					AbortMatch();
+	// A match left during its end-of-match ceremony keeps the result game_mp
+	// already decided. FinishDecidedResult records it and reports it in the
+	// browser (false when there is none, so the caller abandons the match as
+	// before); RecordDecidedResult only records it, for a quit or an error drop
+	// that tears the session down next. Both run before AbortMatch.
+	bool					FinishDecidedResult();
+	void					RecordDecidedResult();
 
 private:
+	void					AcceptCompletion( int token, int outcome, int playerScore, int opponentScore, int awards );
+	bool					TakeDecidedResult();
+	bool					RecordPendingCompletion();
 	void					FinishPendingCompletion();
 	bool					LoadCampaign();
 	void					UpdateGui();
@@ -75,6 +90,7 @@ private:
 	void					CommitPendingMatch();
 	void					QueueFailedCompletionCleanup();
 	void					RetryResult();
+	bool					RestartMatchInPlace( int token );
 	void					RequestResetProgress();
 	void					CancelResetProgress();
 	void					ResetProgress();

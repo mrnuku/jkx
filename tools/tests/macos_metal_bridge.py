@@ -368,8 +368,10 @@ def make_macos_archive_entries(
             0o644,
         ),
         f"{prefix}openQ4.app/Contents/Resources/{package.GAME_DIR_NAME}/mod.json": (b'{"version":"0.2.000"}\n', 0o644),
-        f"{prefix}openQ4.app/Contents/Resources/{package.GAME_DIR_NAME}/pak0.pk4": (b"pk4\n", 0o644),
-        f"{prefix}openQ4.app/Contents/Resources/{package.GAME_DIR_NAME}/pak1.pk4": (b"pk4\n", 0o644),
+        **{
+            f"{prefix}openQ4.app/Contents/Resources/{package.GAME_DIR_NAME}/{pak_name}": (b"pk4\n", 0o644)
+            for pak_name in package.OPENQ4_PACK_NAMES
+        },
         f"{prefix}openQ4.app/Contents/Resources/assets/splash/quake4_rt_bitmap_4001.bmp": (b"bmp\n", 0o644),
         f"{prefix}openQ4.app/Contents/Info.plist": (plist_bytes, 0o644),
         f"{prefix}openQ4.app/Contents/PkgInfo": (package.MACOS_PKGINFO_BYTES, 0o644),
@@ -631,8 +633,8 @@ def validate_macos_app_bundle_validator_runtime() -> None:
         write_test_file(app_contents / "Resources" / "openQ4.icns", b"icns\n")
         write_test_file(app_contents / "Resources" / "VERSION.txt", b"openQ4\n")
         write_test_file(app_contents / "Resources" / package.GAME_DIR_NAME / "mod.json", b"{}\n")
-        write_test_file(app_contents / "Resources" / package.GAME_DIR_NAME / "pak0.pk4", b"pk4\n")
-        write_test_file(app_contents / "Resources" / package.GAME_DIR_NAME / "pak1.pk4", b"pk4\n")
+        for pak_name in package.OPENQ4_PACK_NAMES:
+            write_test_file(app_contents / "Resources" / package.GAME_DIR_NAME / pak_name, b"pk4\n")
         write_test_file(
             app_contents / "Resources" / "assets" / "splash" / "quake4_rt_bitmap_4001.bmp",
             b"bmp\n",
@@ -740,8 +742,8 @@ def validate_macos_app_bundle_validator_runtime() -> None:
         missing_icon_install = work / "missing-icon-install"
         write_test_file(missing_icon_package / f"openQ4-client_{arch}", client_bytes, 0o755)
         write_test_file(missing_icon_package / package.GAME_DIR_NAME / "mod.json", b"{}\n")
-        write_test_file(missing_icon_package / package.GAME_DIR_NAME / "pak0.pk4", b"pk4\n")
-        write_test_file(missing_icon_package / package.GAME_DIR_NAME / "pak1.pk4", b"pk4\n")
+        for pak_name in package.OPENQ4_PACK_NAMES:
+            write_test_file(missing_icon_package / package.GAME_DIR_NAME / pak_name, b"pk4\n")
         write_test_file(
             missing_icon_package / package.GAME_DIR_NAME / f"game-sp_{arch}.dylib",
             b"sp-module\n",
@@ -809,8 +811,8 @@ def validate_macos_self_contained_app_creation_runtime() -> None:
     try:
         write_test_file(package_root / f"openQ4-client_{arch}", b"client\n", 0o755)
         write_test_file(package_root / package.GAME_DIR_NAME / "mod.json", b"{}\n")
-        write_test_file(package_root / package.GAME_DIR_NAME / "pak0.pk4", b"pak0\n")
-        write_test_file(package_root / package.GAME_DIR_NAME / "pak1.pk4", b"pak1\n")
+        for pak_name in package.OPENQ4_PACK_NAMES:
+            write_test_file(package_root / package.GAME_DIR_NAME / pak_name, pak_name.removesuffix(".pk4").encode() + b"\n")
         write_test_file(
             package_root / package.GAME_DIR_NAME / f"game-sp_{arch}.dylib",
             b"sp\n",
@@ -858,8 +860,7 @@ def validate_macos_self_contained_app_creation_runtime() -> None:
             raise AssertionError("macOS package must not retain the renderer module beside the app")
         for relative_path in (
             package.MACOS_APP_GAME_DATA_DIR / "mod.json",
-            package.MACOS_APP_GAME_DATA_DIR / "pak0.pk4",
-            package.MACOS_APP_GAME_DATA_DIR / "pak1.pk4",
+            *(package.MACOS_APP_GAME_DATA_DIR / pak_name for pak_name in package.OPENQ4_PACK_NAMES),
             package.MACOS_APP_SPLASH_DIR / "quake4_rt_bitmap_4001.bmp",
             package.MACOS_APP_FRAMEWORKS_DIR / f"game-sp_{arch}.dylib",
             package.MACOS_APP_FRAMEWORKS_DIR / f"game-mp_{arch}.dylib",
@@ -2497,8 +2498,8 @@ def validate_macos_pk4_symlink_guard_runtime() -> None:
 
 def validate_legacy_macos_plist_runtime() -> None:
     package = load_package_module()
-    info_plist_path = ROOT / "src" / "sys" / "osx" / "Info.plist"
-    version_plist_path = ROOT / "src" / "sys" / "osx" / "version.plist"
+    info_plist_path = ROOT / "src" / "sys" / "macos" / "Info.plist"
+    version_plist_path = ROOT / "src" / "sys" / "macos" / "version.plist"
 
     with info_plist_path.open("rb") as handle:
         info_plist = plistlib.load(handle)
@@ -2923,10 +2924,10 @@ def validate_sdl3_runtime_contract() -> None:
 def validate_packaging_and_release_contract() -> None:
     package = read("tools/build/package_nightly.py")
     pak_helper = read("tools/build/openq4_pak.py")
-    plist = read("src/sys/osx/Info.plist")
+    plist = read("src/sys/macos/Info.plist")
     release = read(".github/workflows/manual-release.yml")
-    compat = read("src/sys/osx/macosx_compat.mm")
-    main = read("src/sys/osx/macosx_sdl3_main.cpp")
+    compat = read("src/sys/macos/macos_compat.mm")
+    main = read("src/sys/macos/macos_sdl3_main.cpp")
     posix = read("src/sys/posix/posix_main.cpp")
     validator = read("tools/validation/openq4_validate.py")
     commit = read(".github/workflows/commit-validation.yml")
@@ -3131,7 +3132,18 @@ def validate_packaging_and_release_contract() -> None:
     require(package, "code signature verification", "macOS code-sign validation")
     require(package, "game-sp_{arch}.dylib", "macOS archive game module validation")
     require(package, "game-mp_{arch}.dylib", "macOS archive game module validation")
-    require(package, "pak1.pk4", "macOS archive level pack validation")
+    # Since PKG-02 the archive check expects every pack content_packs.json lists
+    # (core pak0, light-grid pak1, loadscreen pak2) rather than naming each one.
+    require(
+        python_function_body(package, "def validate_macos_archive_contents("),
+        "for pak_name in OPENQ4_PACK_NAMES",
+        "macOS archive content pack validation",
+    )
+    require(
+        pak_helper,
+        "OPENQ4_PACK_NAMES = tuple(spec.name for spec in OPENQ4_CONTENT_PACKS)",
+        "macOS archive content pack list",
+    )
     require(package, "macOS archive contains non-runtime metadata/debug entries", "macOS archive metadata validation")
     require(package, "MACOS_FORBIDDEN_ARCHIVE_PREFIXES", "macOS archive metadata validation")
     require(package, "MACOS_FORBIDDEN_ARCHIVE_SUFFIXES", "macOS archive metadata validation")
@@ -3248,12 +3260,9 @@ def validate_packaging_and_release_contract() -> None:
     require(commit, "runs-on: macos-15", "commit validation macOS job")
     require(commit, "bash tools/validation/validate_pr.sh \\", "commit validation macOS job")
     require(commit, "--fail-on-dirty \\", "commit validation macOS job")
-    arm64_commit_job = commit[
-        commit.index("\n  macos-arm64:") : commit.index("\n  macos-x64:")
-    ]
-    x64_commit_job = commit[
-        commit.index("\n  macos-x64:") : commit.index("\n  macos-universal2:")
-    ]
+    arm64_commit_job = commit[commit.index("\n  macos-arm64:") :]
+    if "\n  macos-x64:" in commit or "\n  macos-universal2:" in commit:
+        raise AssertionError("commit validation must keep Intel and universal2 assembly out of pull requests")
     thin_normalize = "python tools/build/assemble_macos_universal2.py prepare"
     moltenvk_stage = "bash tools/build/prepare_macos_moltenvk.sh --output-dir .install"
     moltenvk_verify = "bash tools/build/prepare_macos_moltenvk.sh --verify-only --output-dir .install"
@@ -3264,13 +3273,6 @@ def validate_packaging_and_release_contract() -> None:
             "--arch arm64",
             "name: Record macOS ARM64 thin-build provenance",
             "ARM64 thin payload",
-        ),
-        (
-            x64_commit_job,
-            "- name: Normalize Intel thin payload",
-            "--arch x64",
-            "name: Record macOS Intel thin-build provenance",
-            "Intel thin payload",
         ),
     ):
         if job.count(normalize_step_name) != 1:
@@ -3377,6 +3379,8 @@ def validate_packaging_and_release_contract() -> None:
     require(release, "Smoke test macOS app-bundle path resolution", "manual release macOS app runtime smoke")
     require(release, "finder-style-cwd", "manual release Finder-style working-directory smoke")
     require(release, "+rendererDefaultSafetySelfTest", "manual release app renderer self-test")
+    # The self-test and the shutdown line below are OpenGL's; Automatic picks Vulkan.
+    require(release, "+set r_renderApi gl \\\n              +rendererDefaultSafetySelfTest", "manual release app smoke pins OpenGL")
     require(release, "smoke_exit_status", "manual release app exit-status capture")
     require(release, "smoke_console", "manual release app console-output capture")
     require(release, "require_smoke_output", "manual release app console-output validation")
@@ -3957,7 +3961,7 @@ def validate_docs_and_ci_hooks() -> None:
     require(release_notes, "Experimental macOS SDL3 release builds now avoid linking the legacy Carbon framework", "release completion Carbon isolation note")
     require(release_notes, "Large single-player levels on macOS no longer return to the menu", "release completion OpenAL Soft fix note")
     require(platform_support, "Linux and macOS now use the shared SDL3 runtime path", "platform support roadmap")
-    require(platform_support, "macOS SDL3 builds select `src/sys/osx/macosx_sdl3.cpp`", "platform support roadmap")
+    require(platform_support, "macOS SDL3 builds select `src/sys/macos/macos_sdl3.cpp`", "platform support roadmap")
     require(platform_support, "Credentialed release runs publish signed/notarized DMGs", "platform support macOS credential policy")
     require(platform_support, "`-unsigned.tar.gz` archives", "platform support macOS credential fallback")
     require(platform_support, "Preview manual macOS release artifacts are Apple Silicon/arm64 only", "platform support macOS architecture policy")
@@ -4052,8 +4056,8 @@ def validate_macos_game_layer_bundle_runtime() -> None:
         shutil.rmtree(package_root, ignore_errors=True)
         write_test_file(package_root / f"openQ4-client_{arch}", b"client\n", 0o755)
         write_test_file(package_root / package.GAME_DIR_NAME / "mod.json", b"{}\n")
-        write_test_file(package_root / package.GAME_DIR_NAME / "pak0.pk4", b"pak0\n")
-        write_test_file(package_root / package.GAME_DIR_NAME / "pak1.pk4", b"pak1\n")
+        for pak_name in package.OPENQ4_PACK_NAMES:
+            write_test_file(package_root / package.GAME_DIR_NAME / pak_name, pak_name.removesuffix(".pk4").encode() + b"\n")
         write_test_file(package_root / package.GAME_DIR_NAME / f"game-sp_{arch}.dylib", b"sp\n", 0o755)
         write_test_file(package_root / package.GAME_DIR_NAME / f"game-mp_{arch}.dylib", b"mp\n", 0o755)
         write_test_file(package_root / f"renderer-vk_{arch}.dylib", b"renderer-vk\n", 0o755)

@@ -41,10 +41,18 @@ ENGINE = r'''
 #include "src/ui/UserInterfaceClipboard.h"
 #include "src/ui/UserInterfaceNativeText.h"
 #include "src/ui/retained/TextEditCommand.h"
+#include "src/ui/retained/PlayerSetupRequest.h"
 #include "src/sys/KeyEventMetadata.h"
 #include "src/ui/RetainedUI.h"
 #include "src/ui/SettingsService.h"
 #include "src/ui/application/SettingsTransaction.h"
+// Player Setup's codec is qualified by UiPlayerSetupRequestTest. These
+// unrelated adapter/clipboard cases must never enter that operation.
+namespace openq4::ui {
+bool ValidPlayerSetupAction(const Action&) { std::abort(); }
+bool ResolvePlayerSetupRequest(const StateValues&,PlayerSetupRequest&,std::string&) { std::abort(); }
+bool EncodePlayerSetupRequest(const StateValues&,std::string&,std::string&) { std::abort(); }
+}
 struct idCmdArgs {
     std::vector<std::string> values;
     int Argc() const {return static_cast<int>(values.size());}
@@ -54,12 +62,56 @@ template<class T> T Min(T a,T b) { return (std::min)(a,b); }
 struct idVec2 { idVec2(float=0,float=0) {} } vec2_origin;
 enum { SE_KEY=1,SE_MOUSE,SE_CHAR,K_TAB=10,K_SHIFT,K_UPARROW,K_DOWNARROW,K_LEFTARROW,K_RIGHTARROW,
        K_ENTER,K_KP_ENTER,K_SPACE,K_ESCAPE,K_MOUSE1,K_MOUSE2,K_MOUSE3,K_MOUSE4,K_MOUSE5,K_MOUSE6,K_MOUSE7,K_MOUSE8,
-       K_JOY1,K_JOY2,K_JOY3,K_JOY4,K_JOY5,K_JOY6,K_JOY7,K_JOY8,K_JOY9,K_JOY10,K_JOY11,K_JOY12,K_JOY15,K_JOY16,
+       K_JOY1,K_JOY2,K_JOY3,K_JOY4,K_JOY5,K_JOY6,K_JOY7,K_JOY8,K_JOY9,K_JOY10,K_JOY11,K_JOY12,K_JOY13,K_JOY14,K_JOY15,K_JOY16,
        K_HOME,K_END,K_PGUP,K_PGDN,K_MWHEELUP,K_MWHEELDOWN,K_CTRL,K_ALT,K_RIGHT_ALT,K_BACKSPACE,K_DEL,K_INS,K_LAST_KEY=512 };
+// The text layer's decoding (src/idlib/LangDict.cpp), reduced to what the
+// adapter asks of it: strict UTF-8, and a byte that starts no sequence read as
+// Latin-1.
+const int UTF8_MAX_BYTES=4; const unsigned int UNICODE_REPLACEMENT=0xFFFD;
+static int LangDict_DecodeUtf8(const char* p,int available,unsigned int& codePoint) {
+    const auto byte=[&](int i) { return static_cast<unsigned char>(p[i]); };
+    if (available<=0) return 0;
+    if (byte(0)<0x80) { codePoint=byte(0); return 1; }
+    const int length=byte(0)>=0xf0 && byte(0)<=0xf4 ? 4 : byte(0)>=0xe0 ? 3 : byte(0)>=0xc2 && byte(0)<=0xdf ? 2 : 0;
+    if (!length || byte(0)>0xf4 || length>available) return 0;
+    unsigned int value=byte(0) & (0xff >> (length+1));
+    for (int i=1;i<length;++i) { if ((byte(i) & 0xc0)!=0x80) return 0; value=(value<<6) | (byte(i) & 0x3f); }
+    const unsigned int minimum=length==2 ? 0x80 : length==3 ? 0x800 : 0x10000;
+    if (value<minimum || value>0x10ffff || (value>=0xd800 && value<=0xdfff)) return 0;
+    codePoint=value; return length;
+}
+static int LangDict_NextCodePoint(const char* p,int available,unsigned int& codePoint) {
+    if (!p || available<=0) { codePoint=0; return 0; }
+    const int used=LangDict_DecodeUtf8(p,available,codePoint);
+    if (used>0) return used;
+    codePoint=static_cast<unsigned char>(p[0]); return 1;
+}
+static bool LangDict_IsUtf8(const char* buffer,int length) {
+    for (int i=0;i<length;) { unsigned int codePoint=0; const int used=LangDict_DecodeUtf8(buffer+i,length-i,codePoint); if (!used) return false; i+=used; }
+    return true;
+}
+static int LangDict_EncodeUtf8(unsigned int codePoint,char out[UTF8_MAX_BYTES]) {
+    if (codePoint<0x80) { out[0]=static_cast<char>(codePoint); return 1; }
+    if (codePoint<0x800) { out[0]=static_cast<char>(0xc0 | (codePoint>>6)); out[1]=static_cast<char>(0x80 | (codePoint & 0x3f)); return 2; }
+    if (codePoint>=0xd800 && codePoint<=0xdfff) return 0;
+    if (codePoint<0x10000) { out[0]=static_cast<char>(0xe0 | (codePoint>>12)); out[1]=static_cast<char>(0x80 | ((codePoint>>6) & 0x3f)); out[2]=static_cast<char>(0x80 | (codePoint & 0x3f)); return 3; }
+    if (codePoint>0x10ffff) return 0;
+    out[0]=static_cast<char>(0xf0 | (codePoint>>18)); out[1]=static_cast<char>(0x80 | ((codePoint>>12) & 0x3f));
+    out[2]=static_cast<char>(0x80 | ((codePoint>>6) & 0x3f)); out[3]=static_cast<char>(0x80 | (codePoint & 0x3f)); return 4;
+}
 struct idKeyInput {
+    static inline std::map<int,std::string> bindings;
+    static bool KeyIsBoundTo(int key,const char* binding) { return bindings.contains(key) && bindings.at(key)==binding; }
+    static bool IsControllerKey(int key) { return key>=K_JOY1 && key<=K_JOY16; }
     static inline bool shift=false,swapped=false;
     static bool IsDown(int key) { return key==K_SHIFT && shift; }
     static int MenuControllerKey(int key) { return swapped && (key==K_JOY3 || key==K_JOY4) ? (key==K_JOY3 ? K_JOY4 : K_JOY3) : key; }
+    // The menu cursor hides while a controller drives the menus.
+    static inline bool controller=false;
+    static bool LastInputWasController() { return controller; }
+    // Nor does it show where a finger lifted.
+    static inline bool touch=false;
+    static bool LastPointerWasTouch() { return touch; }
     static inline int nameReads=0;
     // Prompt glyphs name keys (UserInterfaceRetained.cpp's KeyEscapeNames).
     static const char* KeyNumToString(int key,bool) { ++nameReads; static std::string name; name=key==K_JOY3 ? "JOY3" : "KEY"+std::to_string(key); return name.c_str(); }
@@ -119,6 +171,8 @@ struct Files {
     void FreeFile(void* data) { std::free(data); }
 } files,*fileSystem=&files;
 struct Common {
+    const Common* GetLanguageDict() const { return this; }
+    const char* GetString(const char* key) const { return std::strcmp(key,"#str_231533")==0 ? "%s / %s" : "None"; }
     int warnings=0;
     std::vector<std::string> prints;
     void Warning(const char*,...) { ++warnings; }
@@ -126,8 +180,10 @@ struct Common {
         char text[4096]; va_list args; va_start(args,format); std::vsnprintf(text,sizeof(text),format,args); va_end(args);
         prints.emplace_back(text);
     }
+    void DPrintf(const char*,...) {}
     int GetPresentationTime() const {return 0;}
 } commonObject,*common=&commonObject;
+static int Sys_Milliseconds() { return 0; }
 struct CVars {
     bool aspect=true,shadows=true;
     float brightness=1;
@@ -156,9 +212,23 @@ struct Renderer {
     bool GetUseUIViewportFor2D() const { return viewport; }
     void SetUseUIViewportFor2D(bool value) { viewport=value; }
     void SetColor4(float,float,float,float) {}
-    void DrawStretchTri(idVec2,idVec2,idVec2,idVec2,idVec2,idVec2,const void*) {}
     void FlushGui() {}
 } renderer,*renderSystem=&renderer;
+// The menu sounds the adapter starts, in order, in the world the session has
+// playing (UserInterfaceRetained PlayCues); none while that world is absent.
+struct idSoundWorld {
+    std::vector<std::pair<std::string,int>> played;
+    int PlayShaderDirectly(const char* name,int channel=-1) { played.emplace_back(name,channel); return 0; }
+};
+#define SOUNDWORLD_GAME 1
+#define SOUNDWORLD_MENU 2
+struct SoundSystem {
+    idSoundWorld world; bool playing=true;
+    idSoundWorld* GetPlayingSoundWorld() { return playing?&world:nullptr; }
+    idSoundWorld* GetSoundWorldFromId(int id) { return id==SOUNDWORLD_MENU?&world:nullptr; }
+} soundObject,*soundSystem=&soundObject;
+enum pointerCursor_t { POINTER_ARROW, POINTER_TEXT };
+void UI_DrawPointerCursor(pointerCursor_t,float,float,float,float,float) {}
 struct Decls { const void* FindMaterial(const char*) { return nullptr; } } decls,*declManager=&decls;
 '''
 
@@ -175,6 +245,7 @@ struct Interaction::NativeSettlement::Impl {};
 Interaction::NativeSettlement::~NativeSettlement() { std::abort(); }
 const NativeTextEditorReceipt& Interaction::NativeSettlement::Receipt() const { std::abort(); }
 struct Bounds { float x=0,y=0,width=0,height=0; };
+struct TextFit { bool overflow=false; int maxIndex=-1,lastWhitespace=-1; };
 struct Viewport {
     int width=1920,height=1080;
     float displayScale=1,userScale=1,pixelDensityX=2,pixelDensityY=2,originX=80,originY=40;
@@ -428,11 +499,14 @@ public:
     bool ScrollChoicePopup(const std::string& id,std::uint64_t token,ScrollStep step,double seconds) {
         choiceCalls.push_back({"scroll",id,token,step,seconds});return choiceResult;
     }
+    bool ScrollDetail(float,double) { return false; }
     std::vector<std::string> timelines;
     std::vector<std::pair<std::string,double>> eligibilityQueries;
     std::set<std::string> disabledControls;
     int validations=0;
     std::string FocusedControl() const {return selected;}
+    std::string hovered;
+    std::string HoveredControl() const {return hovered;}
     std::string acceptVerb;
     std::vector<std::pair<std::string,double>> acceptQueries;
     std::string AcceptPrompt(const std::string& fallback,double seconds) {
@@ -449,6 +523,12 @@ public:
     mutable std::vector<std::string> boundReads;
     bool GetBounds(const std::string& name,Bounds& result) const {
         boundReads.push_back(name); if(!boundsAvailable)return false; result=bounds; return true;
+    }
+    bool textFitAvailable=true;
+    TextFit textFit{true,7,3};
+    mutable std::pair<std::string,std::string> textFitQuery;
+    bool QueryTextFit(const std::string& name,std::string_view text,TextFit& result) const {
+        textFitQuery={name,std::string(text)}; if(!textFitAvailable)return false; result=textFit; return true;
     }
     bool FocusControl(const std::string& name,double) {selected=name; return true;}
     static constexpr size_t MaxSnapshotBytes=128u*1024u*1024u;
@@ -585,6 +665,15 @@ public:
     }
     void PointerMove(float x,float y,double) { pointerX=x; pointerY=y; pointerMoves.emplace_back(x,y); pointerTransport.push_back("move"); }
     void PointerWheel(int rows,double) { wheels.push_back(rows); pointerTransport.push_back(rows>0?"wheel-down":"wheel-up"); }
+    // Touch gestures (section 13.6): the pointer's source, and the document
+    // events a swipe asks for, which the adapter runs as Q and E.
+    std::vector<bool> touchPointers;
+    std::vector<std::string> gestureEvents;
+    // The sound cues the fixture stages for the next input event.
+    std::vector<ControlCue> cues;
+    std::vector<ControlCue> TakeCues() { std::vector<ControlCue> result; result.swap(cues); return result; }
+    void SetTouchPointer(bool touch) { touchPointers.push_back(touch); }
+    std::vector<std::string> TakeGestureEvents() { std::vector<std::string> result; result.swap(gestureEvents); return result; }
     bool PlayTimeline(const std::string& name,double) { timelines.push_back(name); return name=="slide"; }
     bool PopModal(double) { if(!modals)return false; --modals; return true; }
     bool CanDispatchModalBack(const ControlAction& action,double) {
@@ -826,12 +915,63 @@ static std::vector<std::pair<std::string,std::string>> Dictionary(const idUserIn
     }
     return result;
 }
+static void CheckPublicTextQueries() {
+    const auto original=modelTemplate;
+    modelTemplate.state["binding.forward"]={std::string{},"","","_forward"};
+    modelTemplate.state["binding.save"]={std::string{},"","","savegame quick"};
+    // A page that draws its keys as glyphs declares a slot per key beside the
+    // binding state: keyboard and mouse keys, the controller's buttons, how
+    // many of each, and a count of those past the slots.
+    for (const char* slot : {"key0","key1","pad0","more"}) modelTemplate.state[std::string("binding.forward.")+slot]={std::string{},"","",""};
+    for (const char* count : {"keyCount","padCount"}) modelTemplate.state[std::string("binding.forward.")+count]={0.0,"","",""};
+    {
+        idUserInterfaceRetained gui;
+        assert(gui.InitFromFile("test.rui",true,true));
+        const auto text=[](const char* name) { return std::get<std::string>(Live().state.at(std::string("binding.forward.")+name)); };
+        const auto number=[](const char* name) { return std::get<double>(Live().state.at(std::string("binding.forward.")+name)); };
+        idKeyInput::bindings={{101,"_forward"},{102,"_forward"},{103,"_forward"},{K_JOY3,"_forward"}};
+        gui.SetKeyBindingNames(); gui.StateChanged(0);
+        assert(text("key0")=="KEY101" && text("key1")=="KEY102" && text("pad0")=="JOY3" && text("more")=="+1");
+        assert(number("keyCount")==3 && number("padCount")==1);
+        idKeyInput::bindings={{101,"_forward"},{102,"_forward"}};
+        gui.SetStateString("text","untouched");
+        gui.SetKeyBindingNames(); gui.StateChanged(0);
+        assert(text("key0")=="KEY101" && text("key1")=="KEY102" && text("pad0").empty() && text("more").empty());
+        assert(number("keyCount")==2 && number("padCount")==0);
+        assert(std::get<std::string>(Live().state.at("binding.forward"))=="KEY101 / KEY102");
+        assert(std::get<std::string>(Live().state.at("binding.save"))=="None");
+        assert(std::string(gui.GetStateString("text"))=="untouched");
+        gui.SetStateString("binding.forward","capture"); gui.StateChanged(0);
+        assert(std::get<std::string>(Live().state.at("binding.forward"))=="capture");
+        // Text typed into a stock field is one byte a character. A lone high
+        // byte reaches the document as UTF-8 and does not fail the batch it
+        // arrives in; text that already is UTF-8 passes through untouched.
+        gui.SetStateString("binding.forward","caf\xe9 ol\xe9"); gui.SetStateString("binding.save","with it"); gui.StateChanged(0);
+        assert(std::get<std::string>(Live().state.at("binding.forward"))=="caf\xc3\xa9 ol\xc3\xa9");
+        assert(std::get<std::string>(Live().state.at("binding.save"))=="with it");
+        gui.SetStateString("binding.forward","na\xc3\xafve"); gui.StateChanged(0);
+        assert(std::get<std::string>(Live().state.at("binding.forward"))=="na\xc3\xafve");
+        idKeyInput::bindings={{103,"savegame quick"}};
+        gui.SetKeyBindingNames(); gui.StateChanged(0);
+        assert(std::get<std::string>(Live().state.at("binding.forward"))=="None");
+        assert(std::get<std::string>(Live().state.at("binding.save"))=="KEY103");
+        wrapInfo_t fit;
+        assert(gui.GetMaxTextIndex("label","A\xc3\xa9",fit) && fit.maxIndex==7 && fit.lastWhitespace==3);
+        assert(Live().textFitQuery==std::make_pair(std::string("label"),std::string("A\xc3\xa9")));
+        Live().textFit={false,-1,1};
+        assert(!gui.GetMaxTextIndex("label","a b",fit) && fit.maxIndex==-1 && fit.lastWhitespace==1);
+        Live().textFitAvailable=false; fit.maxIndex=99;
+        assert(!gui.GetMaxTextIndex("missing","a",fit) && fit.maxIndex==99 && fit.lastWhitespace==1);
+        assert(!gui.GetMaxTextIndex(nullptr,"a",fit) && !gui.GetMaxTextIndex("label",nullptr,fit) && fit.maxIndex==99);
+    }
+    idKeyInput::bindings.clear(); modelTemplate=original;
+}
 static void CheckPromptUpdates() {
     const auto original=modelTemplate;
     modelTemplate.state["prompt"]={std::string(""),""};
     modelTemplate.state["prompt.glyph"]={0.0,""};
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui"));
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui"));
         gui.SetStateString("prompt",va("^ik%02X",K_JOY3)); gui.StateChanged(0);
         assert(std::get<double>(Live().state.at("prompt.glyph"))==6);
         const int reads=idKeyInput::nameReads;
@@ -871,7 +1011,7 @@ static void CheckPresentationBridge() {
     gui.SetStateString("curr","dictionary page");
     gui.SetStateString("desktop::curr","dictionary qualified page");
     gui.SetStateString("dictionaryOnly","not an exported presentation variable");
-    assert(gui.InitFromFile("test.q4ui"));
+    assert(gui.InitFromFile("test.rui"));
     auto& runtime=Live();
     runtime.aliases={{"CuRR","22"},{"desktop::curr","23"},{"number","24"},{"metadata",""}};
     Value numeric; numeric.type=ValueType::Number; numeric.text="0.35";
@@ -1002,7 +1142,7 @@ static void CheckCompletionWrites() {
     assert(views.empty()); cvars=CVars{}; consoleObject.open=false; windowFocused=true;
     eventPlans={}; eventHistory.clear();
     idUserInterfaceRetained gui;
-    assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+    assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
     gui.SetStateString("unrelated","unmodified");
     Live().completionWrites={{"flag",true},{"text",std::string("finished")}};
     const unsigned takes=Live().completionTakes;
@@ -1028,7 +1168,7 @@ static void CheckCompletionWrites() {
 static void CheckApplicationDeltas() {
     assert(views.empty());
     idUserInterfaceRetained gui;
-    assert(gui.InitFromFile("test.q4ui")); gui.StateChanged(0);
+    assert(gui.InitFromFile("test.rui")); gui.StateChanged(0);
     auto& runtime=Live();
     gui.SetStateFloat("NuMbEr",2); gui.SetStateString("text","changed"); gui.StateChanged(0);
     assert(runtime.state.at("number")==StateValue(2.0) && runtime.state.at("text")==StateValue(std::string("changed")));
@@ -1061,7 +1201,7 @@ static void CheckLevelLoadKeep() {
     modelTemplate.root.children.push_back(picture);
     {
         idUserInterfaceRetained gui;
-        assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0); gui.Redraw(0);
+        assert(gui.InitFromFile("test.rui")); gui.Activate(true,0); gui.Redraw(0);
         const auto* view=views.front();
         gui.SetStateFloat("number",1.5f); gui.StateChanged(0);
         gui.HandleNamedEvent("queue"); assert(*gui.PendingApplicationCommand());
@@ -1071,10 +1211,10 @@ static void CheckLevelLoadKeep() {
         assert(!*gui.PendingApplicationCommand() && cvars.writes==0);
         assert(std::get<double>(Live().state.at("number"))==1.5);
         assert(precachedImages==std::vector<std::string>{"gfx/guis/kept"});
-        assert(commonObject.prints.back()=="RETAINED_GUI_KEPT test.q4ui\n");
-        files.sources["test.q4ui"]="edited";
+        assert(commonObject.prints.back()=="RETAINED_GUI_KEPT test.rui\n");
+        files.sources["test.rui"]="edited";
         assert(!gui.KeepForLevelLoad() && views.front()==view && precachedImages.size()==1);
-        files.sources["test.q4ui"]="valid";
+        files.sources["test.rui"]="valid";
         Live().loaded=false; assert(!gui.KeepForLevelLoad()); Live().loaded=true;
         assert(gui.KeepForLevelLoad() && precachedImages.size()==2);
     }
@@ -1087,7 +1227,7 @@ static void CheckEventBridge() {
     eventHistory.clear();
     {
         idUserInterfaceRetained gui;
-        assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         gui.SetStateString("number","1.7500"); gui.SetStateString("text","pending ; data");
         gui.SetStateString("unrelated","unmodified"); gui.SetStateString("host","caller cannot own this");
         assert(std::get<double>(Live().state.at("number"))==1);
@@ -1141,8 +1281,8 @@ static void CheckEventBridge() {
         gui.HandleNamedEvent("tail"); idFile_Memory saved; assert(gui.WriteToSaveGame(&saved));
         idFile_Memory restore("programs",saved.GetDataPtr(),saved.Length());
         assert(gui.ReadFromSaveGame(&restore)); Drain(gui,{});
-        gui.HandleNamedEvent("tail"); assert(gui.InitFromFile("test.q4ui")); Drain(gui,{});
-        gui.HandleNamedEvent("tail"); assert(gui.InitFromFile("next.q4ui")); Drain(gui,{});
+        gui.HandleNamedEvent("tail"); assert(gui.InitFromFile("test.rui")); Drain(gui,{});
+        gui.HandleNamedEvent("tail"); assert(gui.InitFromFile("next.rui")); Drain(gui,{});
 
         // Validation is real adapter code; late rejection leaves runtime, public
         // dictionary and FIFO unchanged. No partial CVar write can escape.
@@ -1177,7 +1317,7 @@ static void CheckEventBridge() {
         auto saved=modelTemplate.actions.at("brightness");
         auto& expression=modelTemplate.actions["brightness"].arguments["value"];
         expression.state.clear(); expression.presentation="setting";
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         Live().aliases["setting"]="1.3"; Key(gui,K_ENTER,true); Key(gui,K_ENTER,false);
         assert(Live().resolvedActions==std::vector<std::string>{"brightness"}); Drain(gui,{{"r_brightness",1.3}});
         modelTemplate.actions["brightness"]=std::move(saved);
@@ -1186,20 +1326,20 @@ static void CheckEventBridge() {
         eventPlans={{"oninit",{{{"number",1.125}},{Brightness(1.125)}}},
                     {"onactivate",{{},{Shadows(false)}}}, {"ondeactivate",{{},{Brightness(.9)}}},
                     {"ontrigger",{{},{Brightness(1.7)}}}};
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui") && eventHistory.empty());
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui") && eventHistory.empty());
         assert(*gui.Activate(true,0)); gui.Redraw(0); gui.Redraw(0);
         assert(eventHistory==std::vector<std::string>({"onactivate","oninit"}));
         assert(gui.GetStateFloat("number")==1.125f); Drain(gui,{{"r_shadows",0},{"r_brightness",1.125}});
         gui.Trigger(0); assert(*gui.Activate(false,0)); Drain(gui,{{"r_brightness",1.7},{"r_brightness",.9}});
         const auto beforeReload=eventHistory.size();
-        assert(gui.InitFromFile("test.q4ui")); gui.Redraw(0); assert(eventHistory.size()==beforeReload);
+        assert(gui.InitFromFile("test.rui")); gui.Redraw(0); assert(eventHistory.size()==beforeReload);
         idFile_Memory save; assert(gui.WriteToSaveGame(&save));
         idFile_Memory restored("lifecycle",save.GetDataPtr(),save.Length());
         assert(gui.ReadFromSaveGame(&restored)); gui.Redraw(0); assert(eventHistory.size()==beforeReload);
         views.front()->callback(views.front()->owner,retainedUIViewEvent_t::BeforeResourceReset);
         views.front()->callback(views.front()->owner,retainedUIViewEvent_t::Restored);
         gui.Redraw(0); assert(eventHistory.size()==beforeReload);
-        assert(gui.InitFromFile("next.q4ui")); eventPlans["oninit"].fail=true;
+        assert(gui.InitFromFile("next.rui")); eventPlans["oninit"].fail=true;
         gui.Redraw(0); assert(eventHistory.size()==beforeReload+1 && !*gui.PendingApplicationCommand());
         eventPlans["oninit"].fail=false; gui.Redraw(0); gui.Redraw(0);
         assert(eventHistory.size()==beforeReload+2); Drain(gui,{{"r_brightness",1.125}});
@@ -1207,7 +1347,7 @@ static void CheckEventBridge() {
     eventHistory.clear();
     {
         // Restoring a GUI that has never drawn must still suppress automatic init.
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui"));
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui"));
         idFile_Memory save; assert(gui.WriteToSaveGame(&save));
         idFile_Memory restored("before-init",save.GetDataPtr(),save.Length());
         assert(gui.ReadFromSaveGame(&restored)); gui.Redraw(0);
@@ -1242,7 +1382,7 @@ static void CheckEventBridge() {
         action.arguments.erase("generation"); assert(!ValidOperation(action));
     }
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         eventPlans["savecatalog"]={{},{save("loadSelect",65.0,7.0),save("loadDelete",12.0,7.0)}};
         gui.HandleNamedEvent("savecatalog");
         gui.SetStateInt("load.pick",3); gui.SetStateInt("browser.generation",8);
@@ -1255,7 +1395,7 @@ static void CheckEventBridge() {
     const auto player=[](const char* command,StateValue client,StateValue identity) {
         return ActionInvocation{"player","session.menu",{{"command",std::string(command)},{"client",client},{"identity",identity}}};
     };
-    for (const auto* command : {"mpSelectPlayer","mpMute","mpFriend"}) {
+    for (const auto* command : {"mpSelectPlayer","mpMute","mpFriend","mpAdminSelect","mpAdminKick","mpAdminBan","mpAdminSwitch"}) {
         assert(ValidInvocation(player(command,0.0,std::string("8192")),error));
         assert(ValidInvocation(player(command,31.0,std::string("4294967295")),error));
         for (StateValue client : {StateValue(-1.0),StateValue(32.0),StateValue(2.5),StateValue(true),
@@ -1267,14 +1407,20 @@ static void CheckEventBridge() {
         assert(!ValidInvocation({"player","session.menu",{{"command",std::string(command)}}},error));
     }
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         eventPlans["players"]={{},{player("mpSelectPlayer",4.0,std::string("8196")),
                                   player("mpMute",31.0,std::string("4294967295")),
-                                  player("mpFriend",7.0,std::string("16391"))}};
+                                    player("mpFriend",7.0,std::string("16391")),
+                                    player("mpAdminSelect",4.0,std::string("8196")),
+                                    player("mpAdminKick",31.0,std::string("4294967295")),
+                                    player("mpAdminBan",7.0,std::string("16391")),
+                                    player("mpAdminSwitch",9.0,std::string("16393"))}};
         gui.HandleNamedEvent("players");
         gui.SetStateInt("card.client",19); gui.SetStateString("card.identity","99999");
+          gui.SetStateInt("mp.admin.client",19); gui.SetStateString("mp.admin.identity","99999");
         bool close=false; assert(gui.DispatchApplicationActions(gui.PendingApplicationCommand(),close) && !close);
-        for (const auto* expected : {"mpSelectPlayer 4 8196","mpMute 31 4294967295","mpFriend 7 16391"}) {
+        for (const auto* expected : {"mpSelectPlayer 4 8196","mpMute 31 4294967295","mpFriend 7 16391",
+                "mpAdminSelect 4 8196","mpAdminKick 31 4294967295","mpAdminBan 7 16391","mpAdminSwitch 9 16393"}) {
             idStr request; assert(gui.TakeSessionRequest(ActionMarker,request) && request==expected);
         }
         idStr none; assert(!gui.TakeSessionRequest(ActionMarker,none));
@@ -1285,7 +1431,12 @@ static void CheckEventBridge() {
     const auto valued=[](const char* command,StateValue value) {
         return ActionInvocation{"x","session.menuValue",{{"command",std::string(command)},{"value",value}}};
     };
-    assert(ValidInvocation(valued("mpVoteMap",3.0),error) && ValidInvocation(valued("mpVoteKick",-1.0),error));
+    assert(ValidInvocation(valued("mpVoteMap",3.0),error) && !ValidInvocation(valued("mpVoteKick",-1.0),error));
+    auto kickChoice=valued("mpVoteKick",-1.0);kickChoice.arguments["catalog"]=std::string("0,31:8191");
+    assert(ValidInvocation(kickChoice,error));
+    for(const auto& bad:{std::string(""),std::string("0;quit"),std::string("0\nquit"),std::string(513,'0')}) {
+        kickChoice.arguments["catalog"]=bad;assert(!ValidInvocation(kickChoice,error));
+    }
     assert(ValidInvocation(valued("mpVoteControlTime",999.0),error) && ValidInvocation(valued("mpVoteBalance",true),error));
     // A Match Control rule's value is a whole number from 0 to 10000, the
     // largest value a rule takes; the other verbs keep -1 to 999.
@@ -1383,7 +1534,7 @@ static void CheckEventBridge() {
     modelTemplate=scrollModel;
     {
         idUserInterfaceRetained gui;
-        assert(gui.InitFromFile("test.q4ui") && gui.IsInteractive());
+        assert(gui.InitFromFile("test.rui") && gui.IsInteractive());
         assert(!*gui.PendingApplicationCommand());
     }
     modelTemplate=applicationModel;
@@ -1399,7 +1550,7 @@ static void CheckEventEligibility() {
     eventPlans["invalidate"].disableControl="later";
     sysEvent_t tick{};
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         gui.HandleNamedEvent("tail"); Live().modals=1;
         Live().actions={{ControlAction::Kind::Activate,"stale-document","button","brightness",""},
                         {ControlAction::Kind::Back,"stale-document","button","",""},
@@ -1416,7 +1567,7 @@ static void CheckEventEligibility() {
         Drain(gui,{{"r_brightness",.9},{"r_shadows",0}});
     }
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         Key(gui,K_ENTER,true); Key(gui,K_ENTER,false); // Pending physical invocation.
         gui.SetStateString("noninteractive","true");
         assert(gui.IsInteractive() && !std::get<bool>(Live().state.at("noninteractive")));
@@ -1431,13 +1582,13 @@ static void CheckEventEligibility() {
     }
     {
         idUserInterfaceRetained gui; gui.SetStateString("noninteractive","true");
-        assert(gui.InitFromFile("test.q4ui") && !gui.IsInteractive());
+        assert(gui.InitFromFile("test.rui") && !gui.IsInteractive());
         gui.SetStateString("noninteractive","false"); gui.StateChanged(0); assert(gui.IsInteractive());
         gui.SetStateString("noninteractive","1"); gui.StateChanged(0); assert(!gui.IsInteractive());
         gui.SetStateString("noninteractive","0"); gui.StateChanged(0); assert(gui.IsInteractive());
     }
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         Key(gui,K_ENTER,true); Key(gui,K_ENTER,false);
         gui.HandleNamedEvent("tail"); Live().modals=1;
         const auto checked=Live().eligibilityQueries.size();
@@ -1453,7 +1604,7 @@ static void CheckEventEligibility() {
         Drain(gui,{{"r_brightness",.9},{"r_brightness",1.25}});
     }
     for(bool interactive:{false,true}) {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         gui.SetInteractive(interactive); gui.SetStateBool("noninteractive",true);
         gui.HandleNamedEvent("disable");
         assert(gui.HasInteractiveOverride() && gui.IsInteractive()==interactive && gui.GetStateBool("noninteractive"));
@@ -1467,7 +1618,7 @@ static void CheckEventEligibility() {
     // Undeclared legacy numeric flags retain the dictionary's nonzero behavior.
     for(const char* value:{"2","-1"}) {
         idUserInterfaceRetained gui; gui.SetStateString("noninteractive",value);
-        assert(gui.InitFromFile("test.q4ui") && !gui.IsInteractive());
+        assert(gui.InitFromFile("test.rui") && !gui.IsInteractive());
         gui.SetStateString("noninteractive","0"); gui.StateChanged(0); assert(gui.IsInteractive());
     }
     assert(views.empty());
@@ -1532,7 +1683,7 @@ static void CheckSettingsBoundary() {
         idUserInterfaceRetained gui;
         gui.SetStateFloat("number",1.25f);
         gui.SetStateString("settings.draft.r_brightness","caller cannot initialize service values");
-        assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0); gui.Redraw(0);
+        assert(gui.InitFromFile("test.rui")); gui.Activate(true,0); gui.Redraw(0);
         assert(gui.GetStateBool("settings.open")==false);
         SettingsEvent(gui,{SettingsAction("begin")}); Drain(gui,{});
         oldOwner=service.active;
@@ -1564,34 +1715,34 @@ static void CheckSettingsBoundary() {
         // Same source replacement and renderer callbacks retain the service
         // owner even though the adapter's Runtime resource may be recreated.
         const auto creates=service.created.size(),releases=service.released.size();
-        assert(gui.InitFromFile("test.q4ui")); gui.Redraw(0);
+        assert(gui.InitFromFile("test.rui")); gui.Redraw(0);
         assert(service.created.size()==creates && service.released.size()==releases && service.reads.back()==oldOwner && service.active==oldOwner);
         views.front()->callback(views.front()->owner,retainedUIViewEvent_t::BeforeResourceReset);
         views.front()->callback(views.front()->owner,retainedUIViewEvent_t::Restored); gui.Redraw(0);
         assert(service.reads.back()==oldOwner && service.released.size()==releases);
-        rejectLoad=true; assert(!gui.InitFromFile("next.q4ui")); rejectLoad=false;
+        rejectLoad=true; assert(!gui.InitFromFile("next.rui")); rejectLoad=false;
         assert(service.active==oldOwner && service.released.size()==releases);
         SettingsEvent(gui,{SettingsAction("edit",{{"r_brightness",1.9}})});
         const auto delivered=service.dispatches.size();
-        assert(gui.InitFromFile("next.q4ui")); gui.Redraw(0); Drain(gui,{});
+        assert(gui.InitFromFile("next.rui")); gui.Redraw(0); Drain(gui,{});
         assert(service.dispatches.size()==delivered && service.released.back()==oldOwner && !service.owners.contains(oldOwner));
         assert(service.reads.back()!=oldOwner && service.active==0 && !gui.GetStateBool("settings.open"));
         SettingsEvent(gui,{SettingsAction("begin")}); Drain(gui,{});
         oldOwner=service.active;
         const auto previous=oldOwner;
-        const auto oldSource=files.sources.at("next.q4ui"); files.sources["next.q4ui"]="edited body at the same path";
-        assert(gui.InitFromFile("next.q4ui")); gui.Redraw(0);
+        const auto oldSource=files.sources.at("next.rui"); files.sources["next.rui"]="edited body at the same path";
+        assert(gui.InitFromFile("next.rui")); gui.Redraw(0);
         assert(service.released.back()==previous && !service.owners.contains(previous) && service.active==0);
         SettingsEvent(gui,{SettingsAction("begin")}); Drain(gui,{});
         oldOwner=service.active; assert(oldOwner!=previous);
-        files.sources["next.q4ui"]=oldSource;
+        files.sources["next.rui"]=oldSource;
     }
     assert(views.empty() && service.owners.empty() && service.active==0 && service.released.back()==oldOwner);
     // Two adapters forward distinct stable owners; a busy response is scoped
     // to the requester and cannot change the first adapter's draft.
     {
         idUserInterfaceRetained first,second;
-        assert(first.InitFromFile("test.q4ui") && second.InitFromFile("test.q4ui"));
+        assert(first.InitFromFile("test.rui") && second.InitFromFile("test.rui"));
         first.Activate(true,0); second.Activate(true,0);
         SettingsEvent(first,{SettingsAction("begin"),SettingsAction("edit",{{"r_brightness",1.4}})}); Drain(first,{});
         const auto firstOwner=service.active;
@@ -1610,7 +1761,7 @@ static void CheckSettingsBoundary() {
     // A cached outgoing GUI must finish committed lifecycle actions before it
     // closes settings. The token remains available for a later activation.
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         SettingsEvent(gui,{SettingsAction("begin")}); Drain(gui,{});
         const auto owner=service.active;
         SettingsEvent(gui,{SettingsAction("edit",{{"r_brightness",1.6}})});
@@ -1651,7 +1802,7 @@ static void CheckSettingsBoundary() {
     }
     assert(views.empty() && service.owners.empty());
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui"));
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui"));
         idFile_Memory inactive; assert(gui.WriteToSaveGame(&inactive));
         gui.Activate(true,0);
         SettingsEvent(gui,{SettingsAction("begin"),SettingsAction("edit",{{"r_brightness",1.4}})}); Drain(gui,{});
@@ -1687,13 +1838,13 @@ static void CheckSettingsBoundary() {
         gui.Activate(true,0); SettingsEvent(gui,{SettingsAction("begin")}); Drain(gui,{});
         assert(service.active==owner && *gui.Activate(false,0));
         const auto released=service.released.size();
-        rejectLoad=true; assert(!gui.InitFromFile("test.q4ui")); rejectLoad=false;
+        rejectLoad=true; assert(!gui.InitFromFile("test.rui")); rejectLoad=false;
         assert(service.active==owner && *gui.PendingApplicationCommand() && service.released.size()==released);
-        assert(gui.InitFromFile("test.q4ui"));
+        assert(gui.InitFromFile("test.rui"));
         assert(!*gui.PendingApplicationCommand() && service.active==0 && service.owners.contains(owner) && service.released.size()==released);
         gui.Activate(true,0); SettingsEvent(gui,{SettingsAction("begin")}); Drain(gui,{});
         assert(*gui.Activate(false,0));
-        assert(gui.InitFromFile("next.q4ui") && !*gui.PendingApplicationCommand());
+        assert(gui.InitFromFile("next.rui") && !*gui.PendingApplicationCommand());
         assert(!service.owners.contains(owner) && service.active==0);
         SettingsEvent(gui,{SettingsAction("begin")}); Drain(gui,{});
         assert(service.active!=0 && service.active!=owner);
@@ -1704,7 +1855,7 @@ static void CheckSettingsBoundary() {
 }
 static void CheckNodeInspection() {
     assert(views.empty());
-    idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui"));
+    idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui"));
     auto inspect=[&](const std::string& id) {return UI_RetainedDiagnostic(&gui,idCmdArgs{{"openq4_retainedGui","inspect",id}});};
     auto& runtime=Live();
     runtime.bounds={32,32,864,462}; runtime.stats={1,13,4,4,9,300,450};
@@ -1744,10 +1895,10 @@ static void CheckSettingsDrawBoundary() {
     {
         idUserInterfaceRetained gui;
         const auto registrations=service.registrations.size();
-        assert(!gui.InitFromFile("bad.q4ui") && service.registrations.size()==registrations);
-        rejectLoad=true; assert(!gui.InitFromFile("test.q4ui")); rejectLoad=false;
+        assert(!gui.InitFromFile("bad.rui") && service.registrations.size()==registrations);
+        rejectLoad=true; assert(!gui.InitFromFile("test.rui")); rejectLoad=false;
         assert(service.registrations.size()==registrations);
-        assert(gui.InitFromFile("test.q4ui"));
+        assert(gui.InitFromFile("test.rui"));
         const auto owner=service.created.back();
         assert(service.registrations.size()==registrations+1 && service.registrations.back().first==owner);
         const auto& registered=service.registrations.back().second;
@@ -1790,12 +1941,12 @@ static void CheckSettingsDrawBoundary() {
         gui.Redraw(0);
         assert(service.registrations.size()==count && service.draws.back().owner==owner);
         assert(service.dispatches.size()==dispatched+1);
-        assert(gui.InitFromFile("test.q4ui"));
+        assert(gui.InitFromFile("test.rui"));
         assert(service.registrations.size()==count+1 && service.registrations.back().first==owner);
-        rejectLoad=true; assert(!gui.InitFromFile("next.q4ui")); rejectLoad=false;
+        rejectLoad=true; assert(!gui.InitFromFile("next.rui")); rejectLoad=false;
         assert(service.registrations.size()==count+1 && service.owners.contains(owner));
         modelTemplate.id="replacement-document";
-        assert(gui.InitFromFile("next.q4ui"));
+        assert(gui.InitFromFile("next.rui"));
         const auto replacement=service.created.back();
         assert(replacement!=owner && !service.owners.contains(owner));
         assert(service.registrations.size()==count+2 && service.registrations.back().first==replacement &&
@@ -1809,7 +1960,7 @@ static void CheckSettingsDrawBoundary() {
     modelTemplate=originalModel; eventPlans.clear();
     const auto draws=service.draws.size();
     {
-        idUserInterfaceRetained plain; assert(plain.InitFromFile("test.q4ui")); plain.Activate(true,0); plain.Redraw(0);
+        idUserInterfaceRetained plain; assert(plain.InitFromFile("test.rui")); plain.Activate(true,0); plain.Redraw(0);
         assert(service.draws.size()==draws); // Unrelated retained pages make no settings draw claim.
     }
     assert(views.empty() && service.owners.empty());
@@ -1834,7 +1985,7 @@ static void CheckValueProposalBoundary() {
     for(const auto& [key,type]:UI_SettingsStateSchema())
         modelTemplate.state[key]={type==0?StateValue(0.0):type==1?StateValue(false):StateValue(std::string()),""};
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0); gui.Redraw(0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0); gui.Redraw(0);
         auto& runtime=Live();
         const auto proposal=[&](std::uint64_t token,double value,const char* action="value.brightness",const char* document=nullptr) {
             runtime.latestProposal["root"]=token;
@@ -1920,7 +2071,7 @@ static void CheckStationaryWheelHandoff() {
     consoleObject.open=false; windowFocused=true;
     const auto savedViewport=viewport;
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0); gui.Redraw(0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0); gui.Redraw(0);
         auto& runtime=Live(); runtime.pointerTransport.clear();
         const auto wheel=[&] {Key(gui,K_MWHEELDOWN,true); Key(gui,K_MWHEELDOWN,false);};
         gui.SetCursor(100,100);
@@ -1965,7 +2116,7 @@ static void CheckSettingsExitReceiptBoundary() {
     for(unsigned scenario=0;scenario<5;++scenario) {
         service=SettingsBoundary::Service{}; eventPlans.clear(); eventHistory.clear();
         {
-            idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+            idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
             const auto owner=service.created.back();
             // This boundary supplies a finished service receipt. The separate
             // production service tests prove which Apply/Keep outcomes create it.
@@ -2016,7 +2167,7 @@ static void CheckSettingsExitBatchBoundary() {
         service=SettingsBoundary::Service{}; eventPlans.clear(); eventHistory.clear();
         consoleObject.open=false; windowFocused=true;
         {
-            idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+            idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
             const auto owner=service.created.back();
             SettingsEvent(gui,{SettingsAction("begin"),SettingsAction("edit",{{"r_brightness",1.6}})}); Drain(gui,{});
             assert(service.active==owner && service.exitReceipts.empty());
@@ -2057,7 +2208,7 @@ static void CheckAuthoredModalBackBoundary() {
     eventPlans.clear(); eventHistory.clear();
     for(int scenario=0;scenario<9;++scenario) {
         eventPlans["modalback"]={{{"text",std::string("modal back accepted")}}, {Brightness(1.3)}};
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         const std::string priorText=gui.GetStateString("text");
         auto& runtime=Live(); runtime.modals=1; runtime.authoredModal=true;
         runtime.modalIdentity=71;
@@ -2096,7 +2247,7 @@ static void CheckQueuedControlScopeBoundary() {
     eventPlans["replace"]={{}, {Brightness(1.2)}, false, false, "", true};
     eventPlans["stale"]={{}, {Brightness(1.8)}};
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         auto& runtime=Live(); runtime.modalIdentity=81;
         ControlAction replace{ControlAction::Kind::Activate,modelTemplate.id,"button","","replace"};
         ControlAction staleEvent{ControlAction::Kind::Activate,modelTemplate.id,"same-control","","stale"};
@@ -2123,7 +2274,7 @@ static void CheckPendingControlScopeBoundary() {
     assert(views.empty()); eventPlans.clear(); eventHistory.clear();
     eventPlans["committed"]={{}, {Brightness(1.6)}};
     for(int scenario=0;scenario<3;++scenario) {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0);
         auto& runtime=Live(); runtime.modalIdentity=91; runtime.latestProposal["button"]=902;
         runtime.expectedControlDescriptors["button"]={"brightness",""};
         ControlAction physical{ControlAction::Kind::Activate,modelTemplate.id,"button","brightness","",1.4,902};
@@ -2162,7 +2313,7 @@ static void CheckSettingsReturnBoundary() {
     const auto qualified=modelTemplate;
     assert(!UI_RetainedSettingsDocument(nullptr) && !UI_RetainedSettingsCanReturn(nullptr));
     {
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui")); gui.Activate(true,0); gui.Redraw(0);
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui")); gui.Activate(true,0); gui.Redraw(0);
         assert(UI_RetainedSettingsDocument(&gui) && UI_RetainedSettingsCanReturn(&gui));
         SettingsEvent(gui,{SettingsAction("begin")}); Drain(gui,{});
         assert(UI_RetainedSettingsCanReturn(&gui));
@@ -2204,7 +2355,7 @@ static void CheckSettingsReturnBoundary() {
             case 3: modelTemplate.state.erase("settings.canRetry"); break;
             case 4: modelTemplate.actions.erase("apply"); break;
         }
-        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.q4ui"));
+        idUserInterfaceRetained gui; assert(gui.InitFromFile("test.rui"));
         assert(!UI_RetainedSettingsDocument(&gui));
     }
     assert(views.empty() && service.owners.empty()); modelTemplate=original; eventPlans.clear();
@@ -2230,7 +2381,7 @@ static void CheckNumberDraftBoundary() {
         assert(!ValidateApplication(bad,error));
     }
     {
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);gui.Redraw(0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
         SettingsEvent(gui,{SettingsAction("begin")});Drain(gui,{});
         auto& runtime=Live();runtime.InstallNumber("root","number.settings");runtime.selected="root";
         assert(runtime.BeginNumberEdit("root",error,0));
@@ -2290,7 +2441,7 @@ static void CheckNumberDraftBoundary() {
     {
         // A completed Apply-and-exit callback can introduce a new local draft.
         // Consume the service receipt once, then refuse the stale close result.
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);gui.Redraw(0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
         SettingsEvent(gui,{SettingsAction("begin")});Drain(gui,{});
         auto& runtime=Live();runtime.InstallNumber("root","number.settings");runtime.selected="root";
         service.afterDispatch=[&] {
@@ -2307,7 +2458,7 @@ static void CheckNumberDraftBoundary() {
 }
 static void CheckChoiceDiagnosticBoundary() {
     assert(views.empty());
-    idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);gui.Redraw(0);
+    idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
     auto& runtime=Live();WidgetViewState widget;widget.role=ControlRole::Choice;widget.accepted=2.0;
     widget.popupOpen=true;widget.popupToken=731;widget.popupRevision=734;widget.popupOffsetDp=42;
     ScrollReadback scroll;scroll.geometryToken=901;scroll.available=true;scroll.dpRatio=1.25;
@@ -2346,7 +2497,7 @@ static void CheckNumberDiagnosticBoundary() {
     for(const auto& [key,type]:UI_SettingsStateSchema())
         modelTemplate.state[key]={type==0?StateValue(0.0):type==1?StateValue(false):StateValue(std::string()),""};
     {
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);gui.Redraw(0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
         SettingsEvent(gui,{SettingsAction("begin")});Drain(gui,{});
         auto& runtime=Live();runtime.InstallNumber("root","number.settings");
         assert(UI_RetainedDiagnostic(&gui,idCmdArgs{{"retained","focus","root"}}));
@@ -2445,7 +2596,8 @@ static void CheckNumberDiagnosticBoundary() {
 // Q and E, and the shoulders, run the document's onTabPrevious and onTabNext
 // where it declares them, the triggers its onSectionPrevious and
 // onSectionNext, and the west and north face buttons its onSecondary and
-// onTertiary: once per press, never on a repeat, never with Ctrl or Alt,
+// onTertiary, and a press of the left or right stick its onLeftStick or
+// onRightStick: once per press, never on a repeat, never with Ctrl or Alt,
 // and never while a Number field is being edited. Without section events
 // the triggers are PageUp and PageDown, which page a list; on a focused
 // slider the right trigger raises the value (PageUp). The Menu button runs
@@ -2454,7 +2606,7 @@ static void CheckNumberDiagnosticBoundary() {
 static void CheckTabKeys() {
     assert(views.empty());cvars=CVars{};consoleObject.open=false;windowFocused=true;
     eventPlans={};eventHistory.clear();
-    idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);gui.Redraw(0);
+    idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
     auto& runtime=Live();
     const auto tabs=[&]{std::vector<std::string> found;for(const auto& name:eventHistory)if(name=="ontabprevious" || name=="ontabnext")found.push_back(name);return found;};
     const auto pulse=[&](int key){Key(gui,key,true);Key(gui,key,false);};
@@ -2506,6 +2658,21 @@ static void CheckTabKeys() {
     pulse(K_JOY6);
     runtime.widgets.at("root").number->active=false;
     assert(faces().size()==3 && runtime.menu.empty());
+    // The stick presses do nothing where the document declares no event,
+    // and run its onLeftStick and onRightStick where it does.
+    const auto sticks=[&]{std::vector<std::string> found;for(const auto& name:eventHistory)
+        if(name=="onleftstick" || name=="onrightstick")found.push_back(name);return found;};
+    pulse(K_JOY13);pulse(K_JOY14);
+    assert(sticks().empty() && runtime.menu.empty());
+    eventPlans["onleftstick"]={};eventPlans["onrightstick"]={};
+    pulse(K_JOY13);pulse(K_JOY14);
+    assert(sticks()==std::vector<std::string>({"onleftstick","onrightstick"}) && faces().size()==3);
+    Key(gui,K_JOY13,true);Key(gui,K_JOY13,true);Key(gui,K_JOY13,false);
+    Key(gui,K_ALT,true);pulse(K_JOY14);Key(gui,K_ALT,false);
+    runtime.widgets.at("root").number->active=true;
+    pulse(K_JOY13);
+    runtime.widgets.at("root").number->active=false;
+    assert(sticks().size()==3 && runtime.menu.empty());
     // The Menu button is Back unless the document declares onMenuButton,
     // which it then runs once per press.
     pulse(K_JOY7);
@@ -2518,6 +2685,78 @@ static void CheckTabKeys() {
     runtime.widgets.at("root").popupOpen=true;pulse(K_JOY7);runtime.widgets.at("root").popupOpen=false;
     assert((runtime.menu==Pulses{{MenuInput::Back,true},{MenuInput::Back,false},{MenuInput::Back,true},{MenuInput::Back,false}}));
     assert(std::count(eventHistory.begin(),eventHistory.end(),std::string("onmenubutton"))==2);
+    // The View button likewise: Back unless the document declares
+    // onViewButton, once per press, and Back while a dialog holds the input.
+    runtime.menu.clear();
+    pulse(K_JOY8);
+    assert((runtime.menu==Pulses{{MenuInput::Back,true},{MenuInput::Back,false}}));
+    eventPlans["onviewbutton"]={};runtime.menu.clear();
+    pulse(K_JOY8);Key(gui,K_JOY8,true);Key(gui,K_JOY8,true);Key(gui,K_JOY8,false);
+    assert(runtime.menu.empty() && std::count(eventHistory.begin(),eventHistory.end(),std::string("onviewbutton"))==2);
+    runtime.modalOpen=true;pulse(K_JOY8);runtime.modalOpen=false;
+    assert((runtime.menu==Pulses{{MenuInput::Back,true},{MenuInput::Back,false}}));
+}
+// A finger in the menus (section 13.6): the adapter names each pointer
+// input's source to the runtime, a lifted finger leaves no pointer behind,
+// and the events a swipe asks for run as Q and E do where the document
+// declares them; a mouse keeps the desktop rules.
+static void CheckTouch() {
+    assert(views.empty());cvars=CVars{};consoleObject.open=false;windowFocused=true;
+    eventPlans={};eventHistory.clear();
+    {
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
+        auto& runtime=Live();gui.SetCursor(100,100);
+        const auto left=[&]{return !runtime.pointerMoves.empty() && std::isnan(runtime.pointerMoves.back().first);};
+        sysEvent_t motion{SE_MOUSE,0,0};
+        idKeyInput::touch=false;
+        gui.HandleEvent(&motion,0,nullptr);Key(gui,K_MOUSE1,true);Key(gui,K_MOUSE1,false);
+        assert((runtime.touchPointers==std::vector<bool>{false,false,false}) && !left());
+        Key(gui,'q',true);Key(gui,'q',false);
+        assert(runtime.touchPointers.size()==3);
+        idKeyInput::touch=true;
+        gui.HandleEvent(&motion,0,nullptr);Key(gui,K_MOUSE1,true);
+        assert(runtime.touchPointers.back() && !left());
+        Key(gui,K_MOUSE1,false);
+        assert(runtime.touchPointers.back() && left());
+        runtime.gestureEvents={"onTabNext","onTabPrevious"};gui.HandleEvent(&motion,0,nullptr);
+        assert(eventHistory.empty() && runtime.gestureEvents.empty());
+        eventPlans["ontabprevious"]={};eventPlans["ontabnext"]={};
+        runtime.gestureEvents={"onTabNext","onTabPrevious"};gui.HandleEvent(&motion,0,nullptr);
+        assert((eventHistory==std::vector<std::string>{"ontabnext","ontabprevious"}));
+        idKeyInput::touch=false;
+    }
+    assert(views.empty());
+}
+// Menu sounds (visual section 8): at most one per input event, the press
+// outranking a hover tick, on the session's local channel in whichever world
+// the session has playing; shortcuts and swipes the adapter runs sound too.
+static void CheckSounds() {
+    assert(views.empty());cvars=CVars{};consoleObject.open=false;windowFocused=true;
+    eventPlans={};eventHistory.clear();soundObject=SoundSystem{};
+    {
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
+        auto& runtime=Live();auto& played=soundObject.world.played;
+        using Played=std::vector<std::pair<std::string,int>>;
+        sysEvent_t motion{SE_MOUSE,0,0};
+        gui.HandleEvent(&motion,0,nullptr);assert(played.empty());
+        runtime.cues={{ControlCue::Kind::Focus,"a"}};gui.HandleEvent(&motion,0,nullptr);
+        assert((played==Played{{"main_menu_mouseover",1}}));
+        runtime.cues={{ControlCue::Kind::Focus,"a"},{ControlCue::Kind::Activate,"b"},{ControlCue::Kind::Focus,"c"}};gui.HandleEvent(&motion,0,nullptr);
+        assert(played.size()==2 && (played.back()==std::pair<std::string,int>{"main_menu_selection",1}));
+        gui.HandleEvent(&motion,0,nullptr);assert(played.size()==2);
+        soundObject.playing=false;runtime.cues={{ControlCue::Kind::Activate,"b"}};gui.HandleEvent(&motion,0,nullptr);
+        assert(played.size()==2 && runtime.cues.empty());
+        soundObject.playing=true;
+        eventPlans["ontabnext"]={};eventPlans["onsectionprevious"]={};
+        Key(gui,'e',true);Key(gui,'e',false);
+        assert(played.size()==3 && played.back().first=="main_menu_selection");
+        Key(gui,K_JOY16,true);Key(gui,K_JOY16,false);
+        assert(played.size()==4 && played.back().first=="main_menu_mouseover");
+        Key(gui,'q',true);Key(gui,'q',false);assert(played.size()==4);
+        runtime.gestureEvents={"onTabNext"};gui.HandleEvent(&motion,0,nullptr);
+        assert(played.size()==5 && played.back().first=="main_menu_selection");
+    }
+    assert(views.empty());soundObject=SoundSystem{};
 }
 // A document that declares prompt.glyphs gets RetainedUI_PromptGlyphs as
 // each frame draws, once per change, and the session's state pushes carry
@@ -2526,14 +2765,14 @@ static void CheckPromptGlyphs() {
     assert(views.empty());const auto original=modelTemplate;
     consoleObject.open=false;windowFocused=true;promptGlyphsValue=3;
     {
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);
         auto& runtime=Live();gui.Redraw(0);gui.Redraw(0);
         assert(!runtime.state.contains("prompt.glyphs"));
         for(const auto& call:runtime.stateCalls)assert(!call.contains("prompt.glyphs"));
     }
     modelTemplate.state["prompt.glyphs"]={0.0,""};promptGlyphsValue=0;
     {
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);
         auto& runtime=Live();
         const auto published=[&]{size_t n=0;for(const auto& call:runtime.stateCalls)if(call.size()==1 && call.contains("prompt.glyphs"))++n;return n;};
         const auto glyphs=[&]{return std::get<double>(runtime.state.at("prompt.glyphs"));};
@@ -2554,12 +2793,12 @@ static void CheckPromptSwapped() {
     assert(views.empty());const auto original=modelTemplate;
     consoleObject.open=false;windowFocused=true;promptSwappedValue=true;
     {
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);gui.Redraw(0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
         assert(!Live().state.contains("prompt.swapped"));
     }
     modelTemplate.state["prompt.swapped"]={false,""};promptSwappedValue=false;
     {
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);
         auto& runtime=Live();
         const auto published=[&]{size_t n=0;for(const auto& call:runtime.stateCalls)if(call.size()==1 && call.contains("prompt.swapped"))++n;return n;};
         gui.Redraw(0);
@@ -2579,12 +2818,12 @@ static void CheckPromptAccept() {
     assert(views.empty());const auto original=modelTemplate;
     consoleObject.open=false;windowFocused=true;
     {
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);gui.Redraw(0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
         assert(!Live().state.contains("prompt.accept") && Live().acceptQueries.empty());
     }
     modelTemplate.state["prompt.accept"]={std::string("#str_231042"),""};
     {
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);
         auto& runtime=Live();
         const auto published=[&]{size_t n=0;for(const auto& call:runtime.stateCalls)if(call.size()==1 && call.contains("prompt.accept"))++n;return n;};
         const auto verb=[&]{return std::get<std::string>(runtime.state.at("prompt.accept"));};
@@ -2606,7 +2845,7 @@ static void CheckPromptAccept() {
 // ends what its press began even when the swap changes in between.
 static void CheckConfirmSwap() {
     assert(views.empty());cvars=CVars{};consoleObject.open=false;windowFocused=true;eventPlans={};
-    idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);gui.Redraw(0);
+    idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
     auto& runtime=Live();
     const auto pulse=[&](int key){const auto before=runtime.menu.size();Key(gui,key,true);Key(gui,key,false);
         assert(runtime.menu.size()==before+2 && runtime.menu[before].second && !runtime.menu.back().second &&
@@ -2630,7 +2869,7 @@ static void CheckTypedCharacters() {
     modelTemplate.actions["number.set"]={"settings.brightness.set",{{"value",operand}},std::size_t(0)};
     consoleObject.open=false;windowFocused=true;
     {
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);gui.Redraw(0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
         auto& runtime=Live();runtime.InstallNumber("root","number.set");runtime.selected="root";
         const auto type=[&](int character){sysEvent_t event{SE_CHAR,character,0};gui.HandleEvent(&event,0,nullptr);};
         const auto text=[&]{return runtime.numberBuffers.at("root").State().text;};
@@ -2664,7 +2903,7 @@ static void CheckNumberKeys() {
     modelTemplate.actions["number.set"]={"settings.brightness.set",{{"value",operand}},std::size_t(0)};
     consoleObject.open=false;windowFocused=true;
     {
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);gui.Redraw(0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
         auto& runtime=Live();runtime.InstallNumber("root","number.set");runtime.InstallNumber("other","number.set");runtime.selected="root";
         std::string error;assert(runtime.BeginNumberEdit("root",error,0));
         const auto identity=[&]{return runtime.widgets.at(runtime.selected).number->identity;};
@@ -2754,22 +2993,23 @@ int main() {
                            {"shadows",{"settings.shadows.set",{{"value",flag}}}}, {"dismiss",{"ui.dismiss",{}}}};
     modelTemplate.root.id="root";
     modelTemplate.root.control=Control{}; modelTemplate.root.control->action="brightness";
-    files.sources={{"test.q4ui","valid"},{"bad.q4ui","invalid"},{"next.q4ui","next"},{"menuXq4ui","valid"}};
+    files.sources={{"test.rui","valid"},{"bad.rui","invalid"},{"next.rui","next"},{"menuXrui","valid"}};
     CheckPresentationBridge();
+    CheckPublicTextQueries();
     CheckPromptUpdates();
     {
         idUserInterfaceRetained gui;
         gui.SetStateFloat("number",1.25f); gui.SetStateBool("flag",true);
         gui.SetStateString("text","literal ; quit"); gui.SetStateString("host","not a number");
-        assert(gui.InitFromFile("test.q4ui") && std::get<double>(Live().state.at("number"))==1.25);
+        assert(gui.InitFromFile("test.rui") && std::get<double>(Live().state.at("number"))==1.25);
         assert(gui.IsInteractive() && !gui.Active() && !gui.HasInteractiveOverride());
         gui.SetStateBool("noninteractive",true); gui.StateChanged(0); assert(!gui.IsInteractive());
         gui.SetStateBool("noninteractive",false); gui.StateChanged(0); assert(gui.IsInteractive());
         assert(!Live().state.contains("host") && gui.GetTimeStamp()==91);
         const auto* first=views.front();
-        assert(!gui.InitFromFile("bad.q4ui") && views.front()==first);
-        assert(!gui.InitFromFile("menuXq4ui") && views.front()==first);
-        rejectLoad=true; assert(!gui.InitFromFile("next.q4ui") && views.front()==first); rejectLoad=false;
+        assert(!gui.InitFromFile("bad.rui") && views.front()==first);
+        assert(!gui.InitFromFile("menuXrui") && views.front()==first);
+        rejectLoad=true; assert(!gui.InitFromFile("next.rui") && views.front()==first); rejectLoad=false;
         gui.SetStateString("number","nan"); gui.StateChanged(0);
         assert(std::get<double>(Live().state.at("number"))==1.25);
         gui.SetStateFloat("number",1.5f); gui.StateChanged(0);
@@ -2917,6 +3157,8 @@ int main() {
     CheckNumberKeys();
     CheckTypedCharacters();
     CheckTabKeys();
+    CheckTouch();
+    CheckSounds();
     CheckPromptGlyphs();
     CheckPromptSwapped();
     CheckPromptAccept();

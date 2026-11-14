@@ -1021,6 +1021,8 @@ public:
 
 private:
 	bool				state;
+	bool				IsAwakeningSquadGate( void ) const;
+	void				Event_PostRestore( void );
 
 	void				Event_Activate( idEntity *activator );
 };
@@ -1039,6 +1041,7 @@ public:
 	CLASS_PROTOTYPE( idFuncRadioChatter );
 
 						idFuncRadioChatter();
+						~idFuncRadioChatter();
 
 	void				Spawn( void );
 

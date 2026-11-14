@@ -102,7 +102,6 @@ const int MAX_SAVEGAME_LEVEL_TRIGGERS					= 256;
 const int MAX_SAVEGAME_PICKUP_ITEMS						= 512;
 const int MAX_SAVEGAME_OBJECTIVES						= 256;
 const int MAX_SAVEGAME_AAS_LOCATIONS					= 128;
-const int MAX_SAVEGAME_GUI_EVENTS						= 256;
 const int MAX_SAVEGAME_SPAWNER_ACTIVE					= 512;
 const int MAX_SAVEGAME_SPAWNER_POINTS					= 512;
 const int MAX_SAVEGAME_SPAWNER_CALLBACKS				= 256;
@@ -259,6 +258,7 @@ extern idRepeaterReliableMessageSender repeaterReliableSender;
 
 #include "Lagometer.h"
 #include "HitMarker.h"
+#include "../game/gamesys/AnimatedCrosshair.h"
 
 #include "ClassicLights.h"
 
@@ -399,6 +399,8 @@ typedef enum {
 	// not a send throttle - this one paces the "your events are being dropped"
 	// log line so a flooding client cannot drive the server's disk writes
 	RELIABLE_FLOOD_EVENT,
+	// emotes are forwarded to every client in the sender's instance
+	RELIABLE_FLOOD_EMOTE,
 
 	RELIABLE_FLOOD_NUM
 } reliableFloodClass_t;
@@ -409,6 +411,7 @@ const int RELIABLE_FLOOD_CHAT_DELAY		= 500;
 const int RELIABLE_FLOOD_VCHAT_DELAY	= 500;
 const int RELIABLE_FLOOD_VOTEMAPS_DELAY	= 2000;
 const int RELIABLE_FLOOD_EVENT_DELAY	= 5000;
+const int RELIABLE_FLOOD_EMOTE_DELAY	= 500;
 
 // "has never sent one of these".  It cannot be 0: gameLocal.time starts at 0 on
 // every map load, so a zero stamp reads as "sent just now" and swallows each
@@ -528,6 +531,7 @@ class rvGravityArea;
 
 //============================================================================
 // ddynerman: moved MultiplayerGame.h down here, so it can use more stuff in Game_local (idEntityPtr)
+#include "mp/DemoAutoTrack.h"
 #include "MultiplayerGame.h"
 // openQ4: gametype descriptor table; drives the IsTeamGame/IsFlagGameType family below
 #include "mp/GameTypes.h"
@@ -635,6 +639,7 @@ public:
 
 	gameType_t				gameType;
 	bool					isMultiplayer;			// set if the game is run in multiplayer mode
+	bool					classicRuleset;			// openQ4: si_ruleset 1, latched at map load (mp/ClassicRules.h)
 	bool					isServer;				// set if the game is run for a dedicated or listen server
 	bool					isClient;				// set if the game is run for a client
 													// discriminates between the RunFrame path and the ClientPrediction path
@@ -708,6 +713,7 @@ public:
 // RAVEN BEGIN
 // mekberg: added saveTypes
 	virtual void			SaveGame( idFile *saveGameFile, saveType_t saveType = ST_REGULAR );
+	virtual void NotifySaveGameComplete();
 // RAVEN END
 	virtual void			MapShutdown( void );
 	virtual void			CacheDictionaryMedia( const idDict *dict );
@@ -824,6 +830,8 @@ public:
 
 	virtual void			ServerWriteServerDemoSnapshot( int sequence, idBitMsg &msg, int lastSnapshotFrame, bool fullWorldInstances );
 	virtual bool			ClientReadServerDemoSnapshot( int sequence, const int gameFrame, const int gameTime, const idBitMsg &msg, bool fullWorldInstances );
+	virtual bool			ServerWriteServerDemoBaseline( int sequence, idFile *file );
+	virtual bool			ClientReadServerDemoBaseline( int sequence, idFile *file );
 
 	virtual void			RepeaterWriteSnapshot( int clientNum, int sequence, idBitMsg &msg, dword *clientInPVS, int numPVSClients, const userOrigin_t &pvs_origin, int lastSnapshotFrame );
 	virtual void			RepeaterEndSnapshots( void );
@@ -1054,7 +1062,26 @@ public:
 	void					CheckPlayerWhizzBy	( idVec3 start, idVec3 end, idEntity* hitEnt, idEntity *attacker );
 // bdube: added hitscan
 // twhitaker: added additionalIgnore parameter
-	idEntity*				HitScan				( const idDict& hitscanDef, const idVec3& origin, const idVec3& dir, const idVec3& fxOrigin, idEntity* owner = NULL, bool noFX = false, float damageScale = 1.0f, idEntity * additionalIgnore = NULL, int *areas = NULL );
+// openQ4: effects - which of the shot's visuals this call draws.  A client draws its own
+// shot as it predicts it, without the impacts on actors (HITSCAN_EFFECTS_PREDICTED); the
+// server's copy of that shot then draws only those (HITSCAN_EFFECTS_CONFIRMED).
+	enum hitscanEffects_t {
+		HITSCAN_EFFECTS_ALL,
+		HITSCAN_EFFECTS_PREDICTED,
+		HITSCAN_EFFECTS_CONFIRMED
+	};
+	idEntity*				HitScan				( const idDict& hitscanDef, const idVec3& origin, const idVec3& dir, const idVec3& fxOrigin, idEntity* owner = NULL, bool noFX = false, float damageScale = 1.0f, idEntity * additionalIgnore = NULL, int *areas = NULL, hitscanEffects_t effects = HITSCAN_EFFECTS_ALL );
+// openQ4 BEGIN
+	// A multiplayer client's own predicted hit-scan shots, waiting for the server's copy.
+	// Each predicted shot is noted once; a copy that finds a note drew its path and wall
+	// impacts already.  Notes expire on the wall clock, so a shot the server never fired
+	// cannot swallow a later one, and a map change needs no reset.
+	void					NotePredictedHitscan( int hitscanDefIndex );
+	bool					ConsumePredictedHitscan( int hitscanDefIndex );
+	// Spread for one multiplayer hit-scan shot.  The server and the shooting client run the
+	// shot on the same game frame, so both derive the same pellets from these two values.
+	static int				HitscanSpreadSeed	( int shooterEntityNumber, int shotTime );
+// openQ4 END
 // bdube: added effect calls
 	virtual rvClientEffect*	PlayEffect			( const idDecl *effect, const idVec3& origin, const idMat3& axis, bool loop = false, const idVec3& endOrigin = vec3_origin, bool broadcast = false, bool predictedBit = false, effectCategory_t category = EC_IGNORE, const idVec4& effectTint = vec4_one );
 	rvClientEffect*			PlayEffect			( const idDict& args, const char* effectName, const idVec3& origin, const idMat3& axis, bool loop = false, const idVec3& endOrigin = vec3_origin, bool broadcast = false, bool predictedBit = false, effectCategory_t category = EC_IGNORE, const idVec4& effectTint = vec4_one );
@@ -1130,6 +1157,7 @@ public:
 	// openQ4: these were three overlapping hard-coded lists that disagreed with
 	// each other (One Flag CTF counted as a team game in one and not the other).
 	// They now read the single gametype descriptor table.
+	bool					IsClassicRuleset( void ) const { return isMultiplayer && classicRuleset; }
 	bool					IsFlagGameType( void ) { return MPGameTypeHasAny( gameType, GTF_FLAG ); }
 	bool					IsTeamGameType( void ) { return MPGameTypeHasAny( gameType, GTF_TEAM ); }
 	bool					IsRoundGameType( void ) { return MPGameTypeHasAny( gameType, GTF_ROUND ); }
@@ -1169,6 +1197,9 @@ public:
 
 	demoState_t				GetDemoState( void ) const { return demoState; }
 	bool					IsServerDemoPlaying( void ) const { return (demoState == DEMO_PLAYING && serverDemo) || serverIsRepeater; }
+	// openQ4: an MVD seek is replaying records without running frames (the
+	// engine's read-only mvd_seeking).
+	bool					IsServerDemoSeeking( void ) const { return IsServerDemoPlaying() && cvarSystem->GetCVarBool( "mvd_seeking" ); }
 	bool					IsServerDemoRecording( void ) const { return demoState == DEMO_RECORDING && serverDemo; }
 	bool					IsRepeaterDemoPlaying( void ) const { return (demoState == DEMO_PLAYING && !serverDemo) && serverIsRepeater; }
 	bool					IsTimeDemo( void ) const { return timeDemo; }
@@ -1315,6 +1346,9 @@ private:
 	// demo interaction usercmds
 	usercmd_t				usercmd, oldUsercmd;
 	int						followPlayer;	// free fly or spectate follow through local interaction during server demo replays
+	bool					serverDemoInstances;	// the last server demo snapshot carried entity instances
+	mpDemoAutoTrack			demoAutoTrack;			// openQ4: playback camera auto-tracking
+	void					UpdateDemoAutoTrack( idPlayer *viewer, const usercmd_t &cmd );
 
 	int						demo_protocol;	// keep track of the protocol of the demo we're replaying
 
@@ -1353,7 +1387,10 @@ private:
 	void					NetworkEventWarning( const entityNetEvent_t *event, const char *fmt, ... ) id_attribute((format(printf,3,4)));
 // openQ4: client->server reliable message abuse guards
 	int						CountQueuedClientEvents( int clientNum );
+public:
+	// also asked by idPlayer for the client events it forwards
 	bool					CheckClientReliableFlood( int clientNum, int floodClass, int delayMS );
+private:
 	void					ResetClientReliableFlood( int clientNum );
 	void					ServerProcessEntityNetworkEventQueue( void );
 	void					ClientProcessEntityNetworkEventQueue( void );
@@ -1396,6 +1433,15 @@ public:
 	// player tree where it was unreachable (only game-mp loads in multiplayer).
 	// Public because the weapons that run their own traces - the lightning gun
 	// and the gauntlet - have to bracket them with Begin/End themselves.
+	enum { MP_PREDICTED_HITSCANS = 16 };
+
+	struct mpPredictedHitscan_t {
+		int					hitscanDefIndex;
+		int					noteMsec;			// Sys_Milliseconds when predicted, 0 = free
+	};
+
+	mpPredictedHitscan_t	mpPredictedHitscans[MP_PREDICTED_HITSCANS];
+
 	enum { MP_LAGCOMP_HISTORY = 64 };
 
 	struct mpLagCompFrame_t {
@@ -1439,6 +1485,7 @@ public:
 	bool					BeginMPLagCompensation( const idPlayer *shooter, mpLagCompRestore_t restoreState[MAX_CLIENTS], int &restoreCount );
 	void					EndMPLagCompensation( mpLagCompRestore_t restoreState[MAX_CLIENTS], int restoreCount );
 	bool					ResolveMPLagCompensationHit( const idEntity *hit, mpLagCompRestore_t restoreState[MAX_CLIENTS], int &restoreCount, trace_t &tr, idVec3 *extraPoint );
+	idVec3					MPLagCompensationOffset( const idEntity *hit, const mpLagCompRestore_t restoreState[MAX_CLIENTS], int restoreCount ) const;
 	int						AdvertisedRemoteExtrapolationTics( int clientNum ) const;
 	int						RemoteExtrapolationMS( int clientNum, int leadMS ) const;
 	void					UpdateAdvertisedRemoteExtrapolation( void );
@@ -1640,6 +1687,7 @@ const int	CINEMATIC_SKIP_DELAY	= SEC2MS( 2.0f );
 // RAVEN BEGIN
 // nmckenzie: Reduce dependencies.
 #include "mp/CTF.h"
+#include "mp/ClassicRules.h"
 #include "mp/stats/StatManager.h"
 #include "mp/Tourney.h"
 #include "bots/NavMesh.h"
@@ -1762,7 +1810,7 @@ ID_INLINE bool idEntityPtr<type>::IsValid( void ) const {
 template< class type >
 ID_INLINE type *idEntityPtr<type>::GetEntity( void ) const {
 	int entityNum = spawnId & ( ( 1 << GENTITYNUM_BITS ) - 1 );
-	if ( ( gameLocal.spawnIds[ entityNum ] == ( spawnId >> GENTITYNUM_BITS ) ) ) {
+	if ( gameLocal.spawnIds[ entityNum ] == ( spawnId >> GENTITYNUM_BITS ) ) {
 		return static_cast<type *>( gameLocal.entities[ entityNum ] );
 	}
 	return NULL;

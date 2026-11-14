@@ -36,6 +36,7 @@ struct idVec3 {
     idVec3(float a,float b,float c):x(a),y(b),z(c) {}
     void Set(float a,float b,float c) { x=a; y=b; z=c; }
     idVec3 operator+(const idVec3& b) const { return {x+b.x,y+b.y,z+b.z}; }
+    idVec3& operator+=(const idVec3& b) { x+=b.x; y+=b.y; z+=b.z; return *this; }
     idVec3 operator-(const idVec3& b) const { return {x-b.x,y-b.y,z-b.z}; }
     idVec3 operator-() const { return {-x,-y,-z}; }
     idVec3 operator*(float f) const { return {x*f,y*f,z*f}; }
@@ -49,6 +50,7 @@ struct idVec3 {
     const char* ToString(int) const { return "fixture"; }
 };
 const idVec3 vec3_zero;
+const idVec3 vec3_origin;
 struct idAngles {
     float pitch=0,yaw=0,roll=0;
     idAngles(float p=0,float y=0,float r=0):pitch(p),yaw(y),roll(r) {}
@@ -61,6 +63,9 @@ struct idAngles {
 struct idBounds {
     idVec3 center;
     float radius=1;
+    idBounds() = default;
+    idBounds(idVec3 c,float r):center(c),radius(r) {}
+    idBounds(idVec3 lo,idVec3 hi):center((lo+hi)*.5f),radius((hi-lo).Length()*.5f) {}
     idVec3 operator[](int i) const { const float r=i?radius:-radius; return center+idVec3(r,r,r); }
     idVec3 GetCenter() const { return center; }
     float GetRadius() const { return radius; }
@@ -102,6 +107,8 @@ struct Physics {
     idVec3 origin,velocity,gravity;
     idClipModel clip;
     float radius=1;
+    int knockback=0;
+    int GetKnockBack() const { return knockback; }
     const idVec3& GetOrigin() const { return origin; }
     const idVec3& GetLinearVelocity() const { return velocity; }
     const idVec3& GetGravity() const { return gravity; }
@@ -111,10 +118,15 @@ struct Physics {
     int ClipContents(const idClipModel*) const { return 1; }
     idMat3 GetAxis() const { return {}; }
 };
+struct usercmd_t;
+struct idPhysics_Player : Physics {
+    bool walking=true; float playerSpeed=320;
+    float CmdScale(const usercmd_t&,bool) const;
+};
 struct idEntity;
 struct Link { idEntity* next=nullptr; idEntity* Next() const { return next; } };
 struct idEntity {
-    Physics physics;
+    idPhysics_Player physics;
     Args spawnArgs;
     Link spawnNode;
     int kind=0,instance=0,entityNumber=0;
@@ -127,6 +139,7 @@ struct idEntity {
 };
 enum { NAVTRAVEL_WALK,NAVTRAVEL_JUMP,NAVTRAVEL_JUMPPAD,NAVTRAVEL_DROP,POWERUP_INVISIBILITY,POWERUP_QUADDAMAGE,POWERUP_DOUBLER,BUTTON_ATTACK,BOTCHAT_ITEM_DENIED,BUTTON_RUN,PMOD_SPEED,NAVTRAVEL_TELEPORT };
 struct idPlayer : idEntity {
+    Physics* GetPlayerPhysics() { return &physics; }
     float deltaViewAngles[3]={};
     const float* GetDeltaViewAngles() const { return deltaViewAngles; }
     float speedModifier=1;
@@ -224,13 +237,27 @@ struct rvNavPath {
 // distances; x positions in `blocked` refuse routes, in `unreachable` refuse
 // the field too.  A field given targets records how many it was asked for.
 struct Nav {
-    bool IsValid() const { return true; }
+    bool slideCoastSafe=false;
+    bool slideInputSafe=false;
+    mutable idVec3 lastSlideOrigin,lastSlideVelocity;
+    mutable int slideChecks=0,lastSlideKnock=0;
+    bool valid=true;
+    bool KnockSlideLandingSafe(const idVec3& origin,const idVec3& velocity,int knock,float,const idVec3& wish=vec3_origin) const {
+        ++slideChecks; lastSlideOrigin=origin; lastSlideVelocity=velocity; lastSlideKnock=knock;
+        return slideCoastSafe || (slideInputSafe && wish.x>0.70f && wish.x<0.71f && wish.y>0.70f);
+    }
+    bool IsValid() const { return valid; }
     int probes=0,searches=0,fields=0,snaps=0,lastTargets=-1;
     bool roam=false,fieldLive=false;
     int transport=-1;
     bool naturalPad=false;
     idVec3 padLanding;
     bool dodgeClear=false;
+    bool dodgeFlightSafe=true;
+    int dodgeFlightChecks=0;
+    bool AirInputLandingSafe(const idVec3&,const idVec3&,const idVec3&,float) {
+        ++dodgeFlightChecks; return dodgeFlightSafe;
+    }
     int dodgeChecks=0;
     idVec3 lastDodgeDirection;
     float lastDodgeSpeed=0;
@@ -246,7 +273,7 @@ struct Nav {
         auto it=impactAtX.find(corner.origin.x);
         return (it==impactAtX.end() ? landingImpact : it->second)<=limit;
     }
-    bool continuationClear=true;
+    bool continuationClear=true,directionalContinuation=false;
     bool jumpTakeoffClear=false;
     int jumpTakeoffChecks=0;
     idVec3 lastJumpOrigin,lastJumpVelocity,lastJumpLanding,lastJumpFirstWish;
@@ -258,8 +285,12 @@ struct Nav {
     }
     bool recoveryStepClear=false;
     int recoveryStepChecks=0;
-    bool RecoveryStepClear(const idVec3&,const idVec3&) { ++recoveryStepChecks; return recoveryStepClear; }
-    bool LandingContinuationClear(const idVec3&,const idVec3&) { return continuationClear; }
+    bool RecoveryStepClear(const idVec3&,const idVec3& target,idVec3* supported=nullptr) {
+        ++recoveryStepChecks; if(supported) *supported=target; return recoveryStepClear;
+    }
+    bool LandingContinuationClear(const idVec3&,const idVec3& next) {
+        return continuationClear && (!directionalContinuation || next.x<=0);
+    }
     int TransportAt(const idBounds&) const { return transport; }
     std::vector<std::pair<int,float>> volumesAhead;
     mutable int transportMoves=0;
@@ -315,21 +346,26 @@ struct Nav {
 struct Command { int buttons=0; };
 struct SpeedCVar { float GetFloat() const { return 320; } } pm_speed;
 struct usercmd_t { int upmove=0,forwardmove=0,rightmove=0,buttons=0; int angles[3]={}; };
-struct idPhysics_Player {
-    bool walking=true; float playerSpeed=320;
-    float CmdScale(const usercmd_t&,bool) const;
-};
 struct rvGameState { bool IsType(int) const { return false; } };
 struct rvFreezeTagGameState : rvGameState {
     static int GetClassType() { return 1; }
     bool CanReachToThaw(idPlayer*,idPlayer*,int) { return true; }
 };
+struct trace_t { float fraction=1; idVec3 endpos; struct { idVec3 normal{0,0,1}; } c; };
+const int MASK_PLAYERSOLID=1;
+idVec3 lastEdgeProbe;
 struct idGameLocal {
     int time=1000,numClients=0,framenum=0;
     int GetMSec() const { return 16; }
     Args serverInfo;
     struct { rvGameState* GetGameState() { return nullptr; } } mpGame;
     idVec3 GetCurrentGravity(const idPlayer*) const { return {0,0,-800}; }
+    float edgeFloor=0;
+    void TraceBounds(idPlayer*,trace_t& trace,const idVec3& start,const idVec3&,const idBounds&,int,idPlayer*) {
+        lastEdgeProbe=start-idVec3(0,0,8);
+        trace.fraction=start.x>0 ? 1.0f : .5f;
+        trace.endpos={start.x,start.y,edgeFloor};
+    }
     idEntity* entities[64]={};
     idEntity* world=nullptr;
     std::map<std::string,idDict> damageDefs;
@@ -396,6 +432,11 @@ struct rvBotManager {
 struct botItemCandidate_t { idItem* item; float utility,score; };
 struct botItemOption_t { idItem* item; float utility; int pendingMsec; int node; };
 struct rvBot {
+    bool probeAirActive=false;
+    idVec3 probeAirDirection;
+    void ProbeAirControl(idPlayer*,usercmd_t&);
+    void OnKnockback(const idVec3&);
+    void RefreshKnockbackMove(usercmd_t&);
     idPlayer* GetPlayer() const { return gameLocal.GetClientByNum(clientNum); }
     idStr name="bot";
     int clientNum=0,pathCorner=0,pathTime=0,goalType=BOTGOAL_ROAM,goalGiveUpTime=0;
@@ -404,6 +445,7 @@ struct rvBot {
     int traversalCorner=-1,stuckPathCorner=0,goalSelectedTime=0;
     int padHoldSince=0,stuckTime=0,stuckChecks=0,unstickUntil=0,traversalStartTime=0;
     int padApproachEntity=-1,padApproachSince=0,padApproachTime=0,airRecoverReported=0,airRecoverLanded=0;
+    bool airRecoverSliding=false;
     bool airRecovering=false;
     int knockbackTime=0,airborneSince=0,airRecoverPlanTime=0,knockbackFrameTime=-1;
     idVec3 knockbackFrameKick;
@@ -417,7 +459,7 @@ struct rvBot {
     int landingCheckPathTime=-1,landingCheckCorner=-1;
     float landingCheckLimit=idMath::INFINITY;
     bool dodgeHopActive=false,dodgeHopAirborne=false;
-    int dodgeHopStartTime=0;
+    int dodgeHopStartTime=0,dodgeHopCheckTime=0;
     idVec3 dodgeHopDirection;
     float dodgeHopWishSpeed=0;
     int recoverSearchTime=0,recoverWanderUntil=0;
@@ -513,8 +555,6 @@ bool BotCombatSplashThreatensPlayer(idPlayer* p,idEntity*,idVec3 impact,float ra
 // A deterministic cliff at x=0. Actual hull/support geometry is exercised by
 // MpBotJumpTrajectoriesFixture; here we verify every recovery command asks the
 // production edge guard, including the nearest-node and wander branches.
-idVec3 lastEdgeProbe;
-bool BotDeadlyDropAt(idPlayer*,const idVec3& point) { lastEdgeProbe=point; return point.x>0; }
 // The floor/trace half of a step's safety is MpBotJumpTrajectoriesFixture's;
 // here a sidestep is safe unless the test says otherwise.
 bool moveDirectionSafe=true;
@@ -523,11 +563,17 @@ bool airLandingUnsafe=false;
 bool BotAirLandingUnsafe(idPlayer*,idVec3& touchdown) { touchdown={}; return airLandingUnsafe; }
 // The fall simulation is the navmesh's; here a chosen input may be imposed.
 bool airChoiceSet=false; idVec3 airChoice; int airChoices=0;
-void BotChooseAirInput(idPlayer* self,idVec3& wish) {
-    ++airChoices; if(airChoiceSet) { wish=airChoice; return; }
-    wish=idVec3(-self->physics.velocity.x,-self->physics.velocity.y,0); wish.Normalize();
+bool BotChooseAirInput(idPlayer* self,idVec3& wish) {
+    ++airChoices; if(airChoiceSet) { wish=airChoice; return true; }
+    wish=idVec3(-self->physics.velocity.x,-self->physics.velocity.y,0); wish.Normalize(); return true;
 }
 bool BotMoveDirectionSafe(idPlayer*,const idVec3&) { return moveDirectionSafe; }
+struct botCombatShotModel_t {
+    float splashRadius=128,selfKnockback=80,power=1,attackerScale=0.5f,selfPushScale=2;
+};
+struct { float GetFloat() const { return 1000; } } g_knockback;
+bool selfBlastExposed=true;
+bool BotCombatPredictedBoundsExposed(idPlayer*,idEntity*,const idVec3&,float) { return selfBlastExposed; }
 // PRODUCTION_FUNCTIONS
 // The manager publishes only an approach confirmed within the stale window.
 bool rvBotManager::PadApproachOf(int i,int& pad,int& since,idVec3& launch,idVec3& landing) const {
@@ -584,6 +630,32 @@ void TestGoals() {
         gameLocal.time=t; fighter.combatSteeringTime=t; fighter.path.Clear(); fighter.UpdateGoal(&self);
     }
     CHECK(!fighter.IsAvoided(&flag) && fighter.abandoned==0);
+    // A moving carrier can make every new route longer than the best distance
+    // on an earlier route. Count movement on each route without crediting the
+    // refresh itself; a stationary pursuer still has to abandon the target.
+    for (int advance : {32, 8, 0}) {
+        Reset(); idPlayer pursuer, carrier; carrier.physics.origin={500,0,0};
+        rvBot chase; GoalRoute(chase,&carrier,BOTGOAL_OBJECTIVE);
+        chase.objectiveKind=BOTOBJ_INTERCEPT;
+        chase.goalBestDistance=100; chase.goalProgressTime=100; chase.goalGiveUpTime=6000;
+        fixtureObjective={BOTOBJ_INTERCEPT,{},carrier.physics.origin,100,false};
+        fixtureObjective.entity=&carrier;
+        for (int t=1500;t<=7500 && !chase.abandoned;t+=300) {
+            gameLocal.time=t;
+            carrier.physics.origin.x+=80;
+            fixtureObjective.origin=carrier.physics.origin;
+            const int progressBefore=chase.goalProgressTime, deadlineBefore=chase.goalGiveUpTime;
+            CHECK(chase.Repath(&pursuer,carrier.physics.origin,true));
+            CHECK(chase.goalProgressTime==progressBefore && chase.goalGiveUpTime==deadlineBefore);
+            pursuer.physics.origin.x+=advance;
+            chase.nextGoalSelectTime=t+100;
+            gameLocal.time=t+16;
+            chase.UpdateGoal(&pursuer);
+            if (advance==32) CHECK(chase.goalProgressTime==gameLocal.time);
+            if (advance==8 && t>=2400) CHECK(gameLocal.time-chase.goalProgressTime<=900);
+        }
+        CHECK(advance ? !chase.IsAvoided(&carrier) : chase.IsAvoided(&carrier));
+    }
     // Invalid pickups cannot leave an old route live when all searches fail.
     Reset(); rvBot invalid; GoalRoute(invalid,&old,BOTGOAL_ITEM); old.hidden=true;
     invalid.UpdateGoal(&self); CHECK(invalid.path.IsEmpty() && invalid.repathFailures==1);
@@ -890,6 +962,11 @@ void TestPadReservation() {
     // Whoever came within reach first keeps the corridor.
     botA.padApproachSince=gameLocal.time; botB.padApproachSince=gameLocal.time-500;
     CHECK(botA.HoldForPad(&a,moveA) && !botB.HoldForPad(&b,moveB));
+    // A slow climb hop has not launched yet. Its fresh approach still owns
+    // the corridor even though the velocity-based flyer check cannot see it.
+    b.pfl.onGround=false; b.physics.velocity={0,-40,180};
+    CHECK(botA.HoldForPad(&a,moveA) && !botB.HoldForPad(&b,moveB));
+    b.pfl.onGround=true; b.physics.velocity={};
     // An approach the owner stopped confirming lapses; it cannot hold the
     // corridor after its bot died or changed route.
     botB.padApproachTime=gameLocal.time-BOT_PAD_APPROACH_STALE_MSEC-1;
@@ -956,13 +1033,53 @@ void TestTransportGuard() {
     std::puts("Transport guard: momentum short of an unplanned pad brakes, a wish slides square or stops, never reverses inward; planned pad and flights untouched: PASS");
 }
 void TestAirRecovery() {
+    // The real hit handler must admit weak impulses. Waiting until the nail
+    // thrown WALK is descending loses CTF3's last reachable ledge.
+    Reset(); idPlayer weak; gameLocal.entities[0]=&weak;
+    weak.pfl.onGround=false; weak.physics.velocity={122,367,105};
+    rvBot tapped; tapped.path.Append({2971,3232,-256}); tapped.path.Append({3108,3108,-256});
+    tapped.OnKnockback({}); CHECK(tapped.knockbackTime==0);
+    tapped.OnKnockback({-49.744f,57.825f,105.27f});
+    CHECK(tapped.knockbackTime==gameLocal.time);
+    usercmd_t stale; stale.forwardmove=127; stale.upmove=127; stale.buttons=BUTTON_ATTACK;
+    tapped.RefreshKnockbackMove(stale);
+    CHECK(tapped.airRecovering && stale.forwardmove<0 && stale.upmove==0);
+    CHECK((stale.buttons & BUTTON_ATTACK)!=0); // refresh does not regenerate weapon/view input
+    // A small hit leaves only two health during DM8's committed jump. Its
+    // coast is affordable, but the old lower landing is not. Own that coast.
+    rvBot jumper; jumper.path.Append({-76,891,617}); jumper.path.Append({-44,868,328},NAVTRAVEL_JUMP);
+    jumper.pathCorner=1; jumper.traversalStarted=true;
+    weak.health=2; weak.physics.velocity={25,31,251};
+    jumper.OnKnockback({1.514f,34.961f,-0.643f});
+    airChoiceSet=true; airChoice={}; airLandingUnsafe=false;
+    stale.forwardmove=127; jumper.RefreshKnockbackMove(stale);
+    CHECK(jumper.airRecovering && jumper.path.IsEmpty() && stale.forwardmove==0 && stale.rightmove==0);
+    // CTF5's pad command was generated before an entity applied the rail.
+    // Refresh replaces that obsolete input before the player's physics step;
+    // a still-safe pad coast keeps its command and route.
+    rvBot pad; pad.path.Append({569,-143,-184}); pad.path.Append({580,884,-184},NAVTRAVEL_JUMPPAD);
+    pad.pathCorner=1; pad.traversalStarted=true; pad.traversalStartTime=gameLocal.time-336;
+    weak.health=10; weak.physics.velocity={19.531f,146.841f,299.182f};
+    pad.OnKnockback({19.531f,-499.058f,-23.655f});
+    stale.forwardmove=71; pad.RefreshKnockbackMove(stale);
+    CHECK(!pad.airRecovering && stale.forwardmove==71 && pad.path.Num()==2);
+    airLandingUnsafe=true; airChoice={0,-1,0}; pad.RefreshKnockbackMove(stale);
+    CHECK(pad.airRecovering && stale.forwardmove==0 && stale.rightmove>0 && pad.path.IsEmpty());
+    airChoice={1,0,0}; pad.airRecoverPlanTime=gameLocal.time; pad.OnKnockback({1,0,0});
+    pad.RefreshKnockbackMove(stale);
+    CHECK(stale.forwardmove>0 && stale.rightmove==0); // a second hit replans without the periodic delay
+    // The hook is for a hit after this frame's bot command generation only.
+    rvBot quiet; stale.forwardmove=127; quiet.RefreshKnockbackMove(stale);
+    CHECK(stale.forwardmove==127 && !quiet.airRecovering);
+    quiet.OnKnockback({1,0,0}); gameLocal.time+=16; quiet.RefreshKnockbackMove(stale);
+    CHECK(stale.forwardmove==127 && !quiet.airRecovering);
     // q4ctf5: a rocket's splash threw a walking bot off the south walkway;
     // its replay lands again with full air input against the throw.
     Reset(); idPlayer self; self.pfl.onGround=false; self.physics.velocity={300,0,180};
     rvBot bot; bot.path.Append({0,0,0}); bot.path.Append({200,0,0});
-    usercmd_t cmd; airLandingUnsafe=true;
-    // Only a fall a knock caused: none, a stale one, or one before the bot's
-    // own takeoff - it landed and jumped since - starts nothing.
+    usercmd_t cmd; airLandingUnsafe=false;
+    // A safe coast needs no recovery for an absent/stale knock or one before
+    // the bot's own takeoff. A recent knock protects it from route steering.
     bot.airborneSince=gameLocal.time-84;
     CHECK(!bot.RecoverInAir(&self,cmd) && !bot.airRecovering && cmd.forwardmove==0);
     bot.knockbackTime=gameLocal.time-BOT_AIR_RECOVER_KNOCK_MSEC-1; bot.airborneSince=bot.knockbackTime;
@@ -979,8 +1096,25 @@ void TestAirRecovery() {
     bot.knockbackTime=gameLocal.time-100; bot.airborneSince=gameLocal.time-84;
     CHECK(bot.RecoverInAir(&self,cmd) && cmd.forwardmove<0 && cmd.rightmove==0 && cmd.upmove==0);
     CHECK(bot.path.Num()==2); // a walking route resumes after the throw
-    // An arc that comes down on the floor is left to the route.
-    bot.airRecovering=false; airLandingUnsafe=false; cmd={}; CHECK(!bot.RecoverInAir(&self,cmd) && cmd.forwardmove==0);
+    // A safe knocked coast takes ownership before route steering can spoil it.
+    // Zero input clears any prior route command, and no old flight wish leaks in.
+    bot.airRecovering=false; airLandingUnsafe=false; airChoiceSet=true; airChoice={};
+    bot.airRecoverWish={1,0,0}; cmd.forwardmove=127; cmd.rightmove=127;
+    CHECK(bot.RecoverInAir(&self,cmd) && bot.airRecovering && cmd.forwardmove==0 && cmd.rightmove==0);
+    CHECK(bot.airRecoverWish.LengthSqr()==0 && bot.path.Num()==2);
+    airChoiceSet=false; bot.airRecovering=false;
+    self.pfl.onGround=true; self.physics.velocity={700,-300,0}; self.physics.knockback=200;
+    navMesh.slideCoastSafe=true;
+    cmd.forwardmove=127;
+    CHECK(bot.RecoverInAir(&self,cmd) && bot.airRecovering && bot.airRecoverSliding && cmd.forwardmove==0);
+    bot.airRecovering=bot.airRecoverSliding=false;
+    navMesh.slideCoastSafe=false;
+    CHECK(!bot.RecoverInAir(&self,cmd));
+    navMesh.slideInputSafe=true; cmd={};
+    CHECK(bot.RecoverInAir(&self,cmd) && bot.airRecoverSliding && cmd.forwardmove>0 && cmd.rightmove<0);
+    navMesh.slideInputSafe=false; bot.airRecovering=bot.airRecoverSliding=false;
+    self.physics.knockback=0;
+    CHECK(!bot.RecoverInAir(&self,cmd));
     airLandingUnsafe=true;
     // The ground, and a fall straight down, have nothing to brake.
     self.pfl.onGround=true; CHECK(!bot.RecoverInAir(&self,cmd)); self.pfl.onGround=false;
@@ -997,7 +1131,15 @@ void TestAirRecovery() {
     gameLocal.time+=BOT_AIR_RECOVER_RUNOUT_MSEC+1; cmd={};
     CHECK(!bot.RecoverInAir(&self,cmd) && !bot.airRecovering && cmd.rightmove==0);
     rvBot slow; slow.airRecovering=true; self.physics.velocity={0,-40,0};
-    CHECK(!slow.RecoverInAir(&self,cmd) && !slow.airRecovering);
+    cmd={}; CHECK(slow.RecoverInAir(&self,cmd) && slow.airRecovering && cmd.rightmove<0);
+    self.physics.velocity={0,-10,0}; cmd={};
+    CHECK(!slow.RecoverInAir(&self,cmd) && !slow.airRecovering && cmd.rightmove==0);
+    rvBot rim; rim.airRecovering=true; self.physics.velocity={200,-400,0};
+    navMesh.continuationClear=false; navMesh.recoveryStepClear=true; cmd={};
+    CHECK(rim.RecoverInAir(&self,cmd) && cmd.forwardmove>0 && cmd.rightmove>0);
+    navMesh.recoveryStepClear=false; cmd={};
+    CHECK(rim.RecoverInAir(&self,cmd) && cmd.forwardmove<0 && cmd.rightmove<0);
+    navMesh.continuationClear=true;
     // A knock that turns the walk into the route's drop (q4ctf5): the drop's
     // landing is out of reach, so the route gives way to the brake.
     self.pfl.onGround=false; self.physics.velocity={397,-433,38}; airLandingUnsafe=true; cmd={};
@@ -1043,7 +1185,46 @@ void TestAirRecovery() {
     CHECK(chooser.RecoverInAir(&self,cmd) && cmd.rightmove<0 && airChoices==2);
     airChoice={}; gameLocal.time+=BOT_AIR_RECOVER_REPLAN_MSEC; cmd={};
     CHECK(chooser.RecoverInAir(&self,cmd) && cmd.rightmove==0 && cmd.forwardmove==0 && airChoices==3);
-    std::puts("Air recovery: a knock-caused fall over nothing is braked, through drops and pad flights it hijacks; own jumps, pad volumes and safe arcs untouched: PASS");
+    // A grounded brake may lose support on a sloping WALK rim before it
+    // stops. Unsafe involuntary flights recover without an enemy hit.
+    Reset(); self.pfl.onGround=false; self.physics.velocity={110,52,-60};
+    auto walker=[&]() { rvBot b; b.path.Append({0,0,0}); b.path.Append({100,0,0});
+        b.pathCorner=1; b.airborneSince=gameLocal.time-16; return b; };
+    airLandingUnsafe=true;
+    rvBot slipped=walker(); cmd={};
+    CHECK(slipped.RecoverInAir(&self,cmd) && slipped.airRecovering && cmd.forwardmove<0);
+    CHECK(slipped.path.Num()==2); // retained walking goal resumes after landing
+    // A jump ahead of WALK does not own a fall before the bot presses it.
+    slipped=walker(); slipped.path.Append({200,0,0},NAVTRAVEL_JUMP); cmd={};
+    CHECK(slipped.RecoverInAir(&self,cmd));
+    slipped=walker(); slipped.airborneVoluntary=true; cmd={};
+    CHECK(!slipped.RecoverInAir(&self,cmd));
+    for(int action : {NAVTRAVEL_DROP,NAVTRAVEL_TELEPORT}) {
+        slipped=walker(); slipped.path.Append({200,0,0},action); cmd={};
+        CHECK(!slipped.RecoverInAir(&self,cmd));
+        slipped.pathCorner=2; CHECK(!slipped.RecoverInAir(&self,cmd));
+    }
+    // A ramp can launch it before the final corner is consumed; waiting for
+    // descent loses CTF3's reachable floor. An empty route must not disable
+    // recovery on the following frame either.
+    slipped=walker(); self.physics.velocity.z=112; cmd={};
+    CHECK(slipped.RecoverInAir(&self,cmd) && slipped.airRecovering);
+    slipped=walker(); slipped.path.Clear(); cmd={};
+    CHECK(slipped.RecoverInAir(&self,cmd) && slipped.airRecovering);
+    // An unlaunched pad ahead is only an intention, not ownership of a flight
+    // that is already missing its trigger. Real pad volumes/flights above
+    // still reject recovery, and safe approaches keep their input.
+    slipped=walker(); slipped.path.Append({200,0,0},NAVTRAVEL_JUMPPAD); cmd={};
+    CHECK(slipped.RecoverInAir(&self,cmd) && slipped.airRecovering);
+    for(bool empty : {false,true}) {
+        slipped=walker();
+        if(empty) slipped.path.Clear();
+        else slipped.path.Append({200,0,0},NAVTRAVEL_JUMPPAD);
+        airLandingUnsafe=false; cmd={}; CHECK(!slipped.RecoverInAir(&self,cmd));
+        airLandingUnsafe=true; slipped.airborneVoluntary=true;
+        CHECK(!slipped.RecoverInAir(&self,cmd));
+    }
+    std::puts("Air recovery: unsafe unpressed flights protected through ascent, route completion and unlaunched pad approaches; safe arcs and flight owners retained: PASS");
 }
 void TestUnexpectedPad() {
     Reset(); idPlayer self; rvJumpPad pad; idItem goal;
@@ -1125,8 +1306,29 @@ void TestMoveProjection() {
         bot.path.Clear(); bot.pathCorner=0; bot.aimAngles.yaw=0;
         usercmd_t ordinary; bot.ApplyMove({1,0,0},ordinary);
         CHECK(std::fabs(ordinary.forwardmove*physics.CmdScale(ordinary,false)-320*modifier)<0.01f);
+        bot.airRecovering=true; usercmd_t recovery; bot.ApplyMove({1,0,0},recovery);
+        const float recoverySpeed=recovery.forwardmove*physics.CmdScale(recovery,false);
+        CHECK(recoverySpeed<=320.01f && recoverySpeed>316); bot.airRecovering=false;
     }
     std::puts("Movement projection: production ApplyMove/CmdScale preserves full and partial world speed at yaw0/45/90: PASS");
+}
+void TestActualFloorHealth() {
+    Reset(); idPlayer self;
+    self.spawnArgs.Set("soft_fall_delta","40"); self.spawnArgs.Set("hard_fall_delta","60");
+    self.spawnArgs.Set("fatal_fall_delta","0");
+    gameLocal.damageDefs["damage_softfall"].Set("damage","5");
+    gameLocal.damageDefs["damage_hardfall"].Set("damage","10");
+    self.physics.origin={-206,-819,256.25f}; self.inventory.armor=100; self.health=3;
+    gameLocal.edgeFloor=-127.75f; navMesh.landingImpact=61.44f;
+    CHECK(BotDeadlyDropAt(&self,{-280,-740,256.25f}));
+    CHECK(navMesh.lastLandingFrom.Compare(self.physics.origin));
+    self.health=4; CHECK(!BotDeadlyDropAt(&self,{-280,-740,256.25f}));
+    self.health=3; navMesh.landingImpact=58.88f; gameLocal.edgeFloor=-111.75f;
+    CHECK(!BotDeadlyDropAt(&self,{-280,-740,256.25f}));
+    self.inventory.armor=0; CHECK(BotDeadlyDropAt(&self,{-280,-740,256.25f}));
+    self.pfl.noFallingDamage=true; CHECK(!BotDeadlyDropAt(&self,{-280,-740,256.25f}));
+    CHECK(BotDeadlyDropAt(&self,{1,0,256.25f})); // disabling damage does not waive voids
+    std::puts("Actual floor: armour and current health distinguish a raised landing from its lower neighbour: PASS");
 }
 void TestLandingHealth() {
     Reset(); idPlayer self; idItem goal;
@@ -1304,6 +1506,43 @@ void TestJumpEntry() {
     std::puts("Jump entry: exact live position/momentum, same launch steering, settled recenter, fresh-press cost bound and timeout: PASS");
 }
 
+void TestGroundBraking() {
+    for(bool probe:{true,false}) for(float yaw:{0.0f,45.0f,90.0f})
+    for(float initial:{14.0f,35.6f,72.4f,160.0f,320.0f,600.0f}) {
+        Reset(); idPlayer self; gameLocal.entities[0]=&self;
+        self.pfl.onGround=true; self.physics.velocity={initial,0,0};
+        rvBot bot; bot.aimAngles.yaw=yaw; bot.airRecovering=true;
+        navMesh.continuationClear=true;
+        for(int frame=0;frame<120;frame++) {
+            usercmd_t cmd{};
+            if(probe) bot.ProbeAirControl(&self,cmd); else bot.RecoverInAir(&self,cmd);
+            idVec3 forward,right; bot.aimAngles.ToVectors(&forward,&right,nullptr);
+            idVec3 wish=forward*float(cmd.forwardmove)+right*float(cmd.rightmove);
+            const float wishSpeed=wish.Normalize()*self.physics.CmdScale(cmd,false);
+            // Flat MP ground: independent friction/acceleration integration
+            // exposes reversal and cumulative drift, rather than just checking
+            // that the command points against the current velocity.
+            const idVec3 before=self.physics.velocity;
+            const float speed=before.Length();
+            if(speed>0) self.physics.velocity*=Max(0.0f,speed-Max(speed,100.0f)*6.0f*0.016f)/speed;
+            const float add=wishSpeed-self.physics.velocity*wish;
+            if(add>0) self.physics.velocity+=wish*Min(add,15.0f*0.016f*wishSpeed);
+            CHECK(self.physics.velocity*before>=-0.01f);
+            CHECK(self.physics.velocity.Length()<=speed+0.01f);
+            self.physics.origin+=self.physics.velocity*0.016f;
+            gameLocal.time+=16;
+        }
+        CHECK(self.physics.velocity.Length()<0.01f);
+        CHECK(self.physics.origin.Length()<100.0f);
+    }
+    Reset(); idPlayer self; gameLocal.entities[0]=&self;
+    rvBot bot; self.pfl.onGround=false; bot.probeAirDirection={1,0,0};
+    usercmd_t cmd{}; bot.ProbeAirControl(&self,cmd); CHECK(cmd.forwardmove==127);
+    self.pfl.onGround=true; self.physics.velocity={35,0,0}; self.physics.knockback=50;
+    cmd={}; bot.ProbeAirControl(&self,cmd); CHECK(cmd.forwardmove==-127);
+    std::puts("Ground braking: probe and recovery settle without reversal or drift; air/knock input retained: PASS");
+}
+
 void TestDodgeOwnership() {
     Reset(); idPlayer self; gameLocal.entities[0]=&self;
     rvBot bot; bot.path.Append({500,0,0}); usercmd_t cmd;
@@ -1323,6 +1562,15 @@ void TestDodgeOwnership() {
         CHECK(knocked.HoldDodgeJump(&self,held) && knocked.dodgeHopActive);
     }
     CHECK(navMesh.lastDodgeDirection.Compare({1,0,0}) && navMesh.lastDodgeSpeed==320);
+    {
+        rvBot diverted=bot; usercmd_t held;
+        self.pfl.onGround=false; self.physics.velocity={320,0,0}; navMesh.dodgeFlightSafe=false;
+        CHECK(!diverted.HoldDodgeJump(&self,held));
+        CHECK(!diverted.dodgeHopActive && diverted.airRecovering && diverted.path.IsEmpty());
+        CHECK(diverted.airRecoverWish.LengthSqr()==0 && held.forwardmove==0);
+        CHECK(diverted.RecoverInAir(&self,held));
+        self.pfl.onGround=true; navMesh.dodgeFlightSafe=true;
+    }
     const int searches=navMesh.searches;
     self.pfl.onGround=false; gameLocal.time+=16;
     // Route/combat decisions and view changes may disagree with the hop.
@@ -1358,6 +1606,7 @@ void TestDodgeOwnership() {
 
 void TestRecoveryEdge() {
     Reset(); idPlayer self; gameLocal.entities[0]=&self;
+    moveDirectionSafe=false; // no clear sidestep in these stopping controls
     rvBot bot; bot.recoverSearchTime=gameLocal.time; bot.recoverValid=true;
     bot.recoverTarget={100,0,0}; self.physics.origin={-8,0,0}; self.physics.velocity={100,0,0};
     usercmd_t cmd; CHECK(bot.RecoverToNavMesh(&self,cmd));
@@ -1394,6 +1643,10 @@ void TestRecoveryEdge() {
     self.physics.origin={-8,0,0}; cmd={}; CHECK(!bot.RecoverToNavMesh(&self,cmd));
     CHECK(cmd.forwardmove==0);
     idVec3 ordinaryMove(1,0,0); CHECK(BotBrakeAtEdge(&self,ordinaryMove) && ordinaryMove.LengthSqr()==0);
+    // A slow outward drift must decelerate without a full-speed reversal.
+    self.physics.velocity={40,0,0}; ordinaryMove={1,0,0};
+    CHECK(BotBrakeAtEdge(&self,ordinaryMove) && ordinaryMove.x<0 && ordinaryMove.x>=-0.126f);
+    self.physics.velocity={};
     self.physics.origin={-200,0,0}; cmd={}; CHECK(!bot.RecoverToNavMesh(&self,cmd));
     CHECK(cmd.forwardmove>0);
     bot.recoverWanderYaw=60; self.deltaViewAngles[1]=-37;
@@ -1411,7 +1664,98 @@ void TestRecoveryEdge() {
     CHECK(cmd.forwardmove>0); // ground guard cannot take over an airborne recovery
     std::puts("Recovery edge: nearest-node and wander commands brake before void; rescue toward support and broad floor remain usable: PASS");
 }
+void TestRecoveryTransport() {
+    Reset(); idPlayer self; gameLocal.entities[0]=&self;
+    moveDirectionSafe=false;
+    rvBot bot; bot.recoverSearchTime=gameLocal.time; bot.recoverValid=true;
+    bot.recoverTarget={100,0,0}; self.physics.origin={-200,0,0};
+    navMesh.volumesAhead={{9,-190}};
+    usercmd_t cmd; CHECK(bot.RecoverToNavMesh(&self,cmd));
+    CHECK(cmd.forwardmove==0 && cmd.rightmove==0 && cmd.upmove==0);
+    // The same guard must cover a wandering bot without a nearest node.
+    bot.recoverValid=false; bot.recoverWanderUntil=gameLocal.time+1000; bot.recoverWanderYaw=0;
+    cmd={}; CHECK(!bot.RecoverToNavMesh(&self,cmd));
+    CHECK(cmd.forwardmove==0 && cmd.rightmove==0 && cmd.upmove==0);
+    navMesh.volumesAhead.clear(); cmd={}; bot.RecoverToNavMesh(&self,cmd);
+    CHECK(cmd.forwardmove>0); // ordinary supported wandering still moves
+    // Nor may the supported-rim override reintroduce an unplanned volume.
+    bot.recoverValid=true; bot.recoverTarget={-28,63,0}; self.physics.origin={16,0,0};
+    navMesh.recoveryStepClear=true; navMesh.volumesAhead={{9,-100}};
+    cmd={}; CHECK(bot.RecoverToNavMesh(&self,cmd));
+    CHECK(cmd.forwardmove==0 && cmd.rightmove==0 && cmd.upmove==0);
+    std::puts("Off-route recovery: nearest-node, wander and supported-rim commands stop before unplanned transport: PASS");
+}
+void TestRimSteering() {
+    Reset(); idPlayer self; self.physics.origin={-8,0,0};
+    navMesh.directionalContinuation=true;
+    idVec3 wish(1,0,0);
+    CHECK(BotBrakeAtEdge(&self,wish));
+    CHECK(std::fabs(wish.x)<0.001f && wish.y>0 && wish.Length()*pm_speed.GetFloat()<=BOT_RECOVER_EDGE_SPEED+0.01f);
+    // Neither a gap, a wall nor an unplanned transport can supply the detour.
+    navMesh.continuationClear=false; wish={1,0,0};
+    CHECK(BotBrakeAtEdge(&self,wish) && wish.LengthSqr()==0);
+    navMesh.continuationClear=true; moveDirectionSafe=false; wish={1,0,0};
+    CHECK(BotBrakeAtEdge(&self,wish) && wish.LengthSqr()==0);
+    moveDirectionSafe=true; navMesh.volumesAhead={{3,-100}}; wish={1,0,0};
+    CHECK(BotBrakeAtEdge(&self,wish) && wish.LengthSqr()==0);
+    navMesh.volumesAhead.clear(); self.physics.knockback=50; wish={1,0,0};
+    CHECK(BotBrakeAtEdge(&self,wish) && wish.LengthSqr()==0);
+    self.physics.knockback=0; self.physics.velocity={0,100,0}; wish={1,0,0};
+    CHECK(BotBrakeAtEdge(&self,wish) && wish.y<0 && std::fabs(wish.x)<0.001f);
+    self.physics.velocity={}; navMesh.valid=false; wish={1,0,0};
+    CHECK(BotBrakeAtEdge(&self,wish) && wish.LengthSqr()==0);
+    navMesh.valid=true; self.pfl.onGround=false; wish={1,0,0};
+    CHECK(!BotBrakeAtEdge(&self,wish) && wish.x==1);
+    std::puts("Rim steering: slow supported sidestep, gaps/walls/transports/knocks refused: PASS");
+}
+void TestSelfKnockback() {
+    idPlayer self; self.physics.origin={}; self.physics.velocity={10,0,0};
+    botCombatShotModel_t model; navMesh={}; selfBlastExposed=true;
+    CHECK(BotCombatSplashThrowsShooter(&self,nullptr,{},model,0));
+    CHECK(navMesh.lastSlideKnock==80 && navMesh.lastSlideVelocity.Compare({10,0,400}));
+    navMesh.slideCoastSafe=true;
+    CHECK(!BotCombatSplashThrowsShooter(&self,nullptr,{},model,0));
+    self.pfl.onGround=false;
+    CHECK(BotCombatSplashThrowsShooter(&self,nullptr,{},model,0));
+    // Linear projection may move the predicted hull out of the blast even
+    // though a touchdown will stop it there. The current hull still matters.
+    self.physics.velocity={1000,0,-100};
+    CHECK(BotCombatSplashThrowsShooter(&self,nullptr,{},model,0.5f));
+    CHECK(BotCombatSplashThrowsShooter(&self,nullptr,{500,0,-50},model,0.5f));
+    // The far shot remains available in flight; this is a self-blast guard.
+    CHECK(!BotCombatSplashThrowsShooter(&self,nullptr,{-500,0,0},model,0.5f));
+    model.selfKnockback=0.1f;
+    CHECK(!BotCombatSplashThrowsShooter(&self,nullptr,{},model,0));
+    model={};
+    self.physics.velocity={10,0,0}; self.pfl.onGround=true;
+    navMesh.slideCoastSafe=false; model.attackerScale=0.25f; model.selfPushScale=3;
+    CHECK(BotCombatSplashThrowsShooter(&self,nullptr,{},model,0));
+    CHECK(navMesh.lastSlideKnock==50 && navMesh.lastSlideVelocity.Compare({10,0,300}));
+    model={}; self.physics.velocity={100,0,0};
+    CHECK(BotCombatSplashThrowsShooter(&self,nullptr,{50,0,0},model,0.5f));
+    CHECK(navMesh.lastSlideOrigin.Compare({50,0,0}) && navMesh.lastSlideVelocity.Compare({100,0,400}));
+    model.selfPushScale=0;
+    CHECK(BotCombatSplashThrowsShooter(&self,nullptr,{50,0,0},model,0.5f));
+    CHECK(navMesh.lastSlideKnock==80 && navMesh.lastSlideVelocity.Compare({100,0,0}));
+    navMesh.slideCoastSafe=true;
+    CHECK(!BotCombatSplashThrowsShooter(&self,nullptr,{50,0,0},model,0.5f));
+    navMesh.slideCoastSafe=false; model={}; self.physics.velocity={};
+    CHECK(BotCombatSplashThrowsShooter(&self,nullptr,{0,0,55.875f},model,0));
+    CHECK(navMesh.lastSlideVelocity.Compare({}) && navMesh.lastSlideKnock>0);
+    const int calls=navMesh.slideChecks;
+    CHECK(!BotCombatSplashThrowsShooter(&self,nullptr,{500,0,0},model,0));
+    selfBlastExposed=false; CHECK(!BotCombatSplashThrowsShooter(&self,nullptr,{},model,0));
+    selfBlastExposed=true;
+    model={}; model.attackerScale=0; CHECK(!BotCombatSplashThrowsShooter(&self,nullptr,{},model,0));
+    model={}; model.selfKnockback=0.1f; CHECK(!BotCombatSplashThrowsShooter(&self,nullptr,{},model,0));
+    model={}; navMesh.valid=false; CHECK(!BotCombatSplashThrowsShooter(&self,nullptr,{},model,0));
+    CHECK(navMesh.slideChecks==calls);
+    navMesh={};
+    std::puts("Self splash: supported slide, exposure, future pose, exact push scaling and timer: PASS");
+}
 int main(int argc,char** argv) {
+    if(argc==1 || !std::strcmp(argv[1],"movement")) TestRimSteering();
+    if(argc==1 || !std::strcmp(argv[1],"selfknock")) TestSelfKnockback();
     if(argc==1 || !std::strcmp(argv[1],"goals")) TestGoals();
     if(argc==1 || !std::strcmp(argv[1],"perception")) TestPerception();
     if(argc==1 || !std::strcmp(argv[1],"hearing")) TestHearing();
@@ -1424,9 +1768,12 @@ int main(int argc,char** argv) {
     if(argc==1 || !std::strcmp(argv[1],"pads")) TestUnexpectedPad();
     if(argc==1 || !std::strcmp(argv[1],"landings")) TestAirRecovery();
     if(argc==1 || !std::strcmp(argv[1],"landings")) TestLandingHealth();
+    if(argc==1 || !std::strcmp(argv[1],"landings")) TestActualFloorHealth();
     if(argc==1 || !std::strcmp(argv[1],"landings")) TestDropHandoff();
     if(argc==1 || !std::strcmp(argv[1],"landings")) TestJumpEntry();
     if(argc==1 || !std::strcmp(argv[1],"movement")) TestMoveProjection();
     if(argc==1 || !std::strcmp(argv[1],"movement")) TestDodgeOwnership();
+    if(argc==1 || !std::strcmp(argv[1],"movement")) TestGroundBraking();
     if(argc==1 || !std::strcmp(argv[1],"movement")) TestRecoveryEdge();
+    if(argc==1 || !std::strcmp(argv[1],"movement")) TestRecoveryTransport();
 }

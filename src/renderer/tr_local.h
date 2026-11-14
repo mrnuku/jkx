@@ -48,6 +48,8 @@ void					R_SetDefaultLightGridBakeOptions( lightGridBakeOptions_t &options );
 bool					R_BakeCurrentLightGrids( const lightGridBakeOptions_t &options, const char *jobName = NULL );
 bool R_IsLightGridProbeCapture( const idRenderWorld *world );
 bool					R_LightGridFileMatchesBakeOptions( const char *name, const lightGridBakeOptions_t &options, const idRenderWorldLocal *world );
+void					R_LightGridPackTest_f( const idCmdArgs &args );
+void					R_LightGridPackLoose_f( const idCmdArgs &args );
 bool					R_LightGridPackFileMatchesBakeOptions( const char *name, const lightGridBakeOptions_t &options, const idRenderWorldLocal *world );
 
 // everything that is needed by the backend needs
@@ -110,7 +112,10 @@ typedef enum {
 	DC_GUI_MODEL,
 	DC_UPDATE_EFFECTDEF,
 	DC_STOP_EFFECTDEF,
-	DC_DELETE_EFFECTDEF
+	DC_DELETE_EFFECTDEF,
+	// render demo v11: an entity's in-world GUI as it drew, whenever it
+	// changes, so playback shows the screens the player saw
+	DC_GUI_SURFACE
 } demoCommand_t;
 
 /*
@@ -178,7 +183,7 @@ typedef struct drawSurf_s {
 // interfaces, and the idRenderLightLocal/idRenderEntityLocal definitions live
 // in the shared render-geometry library so dmap can construct them without
 // renderer internals
-#include "../render_geo/RenderGeometry.h"
+#include "../rendergeo/RenderGeometry.h"
 
 typedef enum {
 	SHADOWMAP_CASTER_REJECT_UNKNOWN = 0,
@@ -288,6 +293,12 @@ typedef struct viewLight_s {
 	// usable volume.
 	int						shadowMapIncompleteMapMask;
 	int						shadowMapIncompleteStencilMask;
+	// Receiver ownerships a stencil volume would have shadowed in this view
+	// and does not, because the light is going to render shadow maps: the
+	// volume exists and was not linked, or was never built. A back end that
+	// finds nothing to cast in a pass reads it to tell a map that failed
+	// from a light with nothing to shadow.
+	int						shadowMapElidedStencilMask;
 	// A hybrid receiver samples the partial map while stencil supplies the
 	// casters absent from it. This mask is narrower than either completeness
 	// mask: it records only ownership for which at least one required caster
@@ -297,6 +308,15 @@ typedef struct viewLight_s {
 	int						shadowMapPrelightStencilRequiredMask;
 	int						shadowMapPrelightStencilReadyMask;
 	const struct drawSurf_s	*translucentInteractions;	// get shadows from everything
+	// Front end only (Vulkan): the receiver scan of R_ShadowMapLightWillUseShadowMaps
+	// for this view, kept until one of the light's interactions changes state.
+	bool					shadowMapReceiverScanValid;
+	bool					shadowMapReceiverScanAllowsMaps;
+	// The edge of this light's projected atlas tile in this view, set once the
+	// view's lights are final (R_ShadowMapAssignAtlasTiles) so every atlas light
+	// of the view fits. 0 for a point cube light or one that was not assigned;
+	// back ends read it through R_ShadowMapProjectedTileSize.
+	int						shadowMapTileSize;
 } viewLight_t;
 
 
@@ -349,6 +369,8 @@ const int	MAX_CLIP_PLANES	= 1;				// we may expand this to six for some subview 
 
 // viewDefs are allocated on the frame temporary stack memory
 typedef struct viewDef_s {
+	bool frameSnapshot;
+	bool lightGridAvailable;
 	// specified in the call to DrawScene()
 	renderView_t		renderView;
 
@@ -360,12 +382,21 @@ typedef struct viewDef_s {
 	// same jitter, cut, generation, and per-view history identity.
 	unsigned long long	temporalViewIdentity;
 	unsigned int		temporalHistoryGeneration;
+	// which history a backend keeps for this view: 0, or 1 for a VR frame's
+	// right eye, so each eye reprojects from its own previous frame (VR-05)
+	int				temporalHistorySlot;
 	int				temporalJitterIndex;
 	idVec2				temporalJitterPixels;
 	idVec3				temporalPreviousViewOrigin;
 	idMat3				temporalPreviousViewAxis;
+	// previous camera: xy = projection scale, zw = its jitter-free offsets
+	// aligned to this frame's applied jitter (FinalizeViewProjection)
 	idVec4				temporalPreviousProjectInfo;
+	idVec2				temporalPreviousNeutralProjectionOffset;
 	idVec2				temporalPreviousJitterPixels;
+	// projectionMatrix[8]/[9] before any jitter (R_SetupProjection)
+	idVec2				temporalNeutralProjectionOffset;
+	bool				temporalNeutralProjectionValid;
 	temporalHistoryResetReason_t temporalHistoryResetReason;
 	bool				temporalPrepared;
 	bool				temporalJitterEnabled;
@@ -393,6 +424,10 @@ typedef struct viewDef_s {
 	bool				isXraySubview;
 
 	bool				isEditor;
+
+	// rendered into idRenderSystemLocal::PushSceneResolutionScale's crop; the
+	// ES resolve lifts only these views back out to the full display
+	bool				sceneResolutionScaled;
 
 	bool				skipDrawSurfAreaResolve;
 	// drawSurf->area is only consumed by the light-grid indirect pass and
@@ -523,12 +558,27 @@ typedef struct {
 	viewDef_t	*viewDef;
 } drawSurfsCommand_t;
 
+// Controller values belong to the submitted view, not the next game tic.
+typedef struct {
+	int enabled;
+	float parms[ SPECIAL_EFFECT_MAX ][ MAX_ENTITY_SHADER_PARMS ];
+} specialEffectsState_t;
+
+typedef struct {
+	renderCommand_t commandId, *next;
+	viewDef_t *viewDef;
+	specialEffectsState_t effects;
+} drawSpecialEffectsCommand_t;
+
 // openQ4 VR: from here on the frame's default target ("the back buffer") is
 // eye 0/1, or the virtual screen for -1, at width x height.
 typedef struct {
 	renderCommand_t		commandId, *next;
 	int		target;
 	int		width, height;
+	// the target's temporal frame state, restored when the backend reaches it:
+	// the front end rewrites the frame's one state for every target (VR-05)
+	bool	temporalAA;
 } vrTargetCommand_t;
 
 typedef struct {
@@ -632,7 +682,7 @@ static_assert( offsetof( frameMemoryBlock_t, base ) % 16 == 0, "frame allocator 
 // all of the information needed by the back end must be
 // contained in a frameData_t.  This entire structure is
 // duplicated so the front and back end can run in parallel
-// on an SMP machine (OBSOLETE: this capability has been removed)
+// on an SMP machine. A slot is recycled only after its consumer retires.
 typedef struct {
 	// one or more blocks of memory for all frame
 	// temporary allocations
@@ -650,9 +700,19 @@ typedef struct {
 	// commands can be inserted at the front if needed, as for required
 	// dynamically generated textures
 	emptyCommand_t	*cmdHead, *cmdTail;		// may be of other command type based on commandId
+	int slot;
+	struct frameLightReceipt_s *lightReceipts;
+	int backendAllocCount, backendFreeCount, backendTangentIndexes, backendShadowVolumes;
+	size_t backendStaticAllocBytes;
 } frameData_t;
 
 extern	frameData_t	*frameData;
+frameData_t *R_BackEndFrameData( void );
+void R_SetBackEndFrameData( frameData_t *frame );
+void R_SnapshotRenderView( viewDef_t *view );
+void R_PrepareRenderFrameResources( const emptyCommand_t *commands );
+void R_RetireRenderSnapshots( frameData_t *frame );
+
 
 //=======================================================================
 
@@ -666,11 +726,47 @@ void R_ListGuis_f( const idCmdArgs &args );
 
 void *R_GetCommandBuffer( int bytes );
 
+/*
+	Render thread (Vulkan module, r_vkRenderThread; REN-07 in the roadmap).
+	EndFrame hands it a finished frame. Mode 1 joins at the next BeginFrame;
+	mode 2 builds the next front end before joining at EndFrame. Resource
+	mutations always call R_RenderThread_Sync first. Other modules run the backend on the calling
+	thread, so these are no-ops there.
+*/
+#if defined( OPENQ4_RENDERER_VK_MODULE )
+// Backend failures retire on the main thread before common error/teardown.
+void	R_RenderThread_Error( const char *message, bool fatal = false );
+void	R_RenderThread_Init( void );
+bool	R_RenderThread_Begin( const emptyCommand_t *cmds );
+void	R_RenderThread_Sync( const char *reason );
+bool	R_RenderThread_InFlight( void );
+bool R_RenderThread_OverlapRequested( void );
+bool R_RenderThread_FrontEndMayOverlap( void );
+void R_RenderThread_SyncFrontEnd( const char *reason );
+bool	R_RenderThread_OnRenderThread( void );
+void	R_RenderThread_Shutdown( void );
+#else
+ID_INLINE void	R_RenderThread_Init( void ) {}
+ID_INLINE bool	R_RenderThread_Begin( const emptyCommand_t * ) { return false; }
+ID_INLINE void	R_RenderThread_Sync( const char * ) {}
+ID_INLINE bool	R_RenderThread_InFlight( void ) { return false; }
+ID_INLINE bool R_RenderThread_OverlapRequested( void ) { return false; }
+ID_INLINE bool R_RenderThread_FrontEndMayOverlap( void ) { return false; }
+ID_INLINE void R_RenderThread_SyncFrontEnd( const char * ) {}
+ID_INLINE bool	R_RenderThread_OnRenderThread( void ) { return false; }
+ID_INLINE void	R_RenderThread_Shutdown( void ) {}
+#endif
+bool	R_RenderThread_FrameQualifies( void );
+void R_AdvanceFrameData( void );
+void R_FreeDeferredFrameSurfaces( void );
+viewDef_t *R_SubmittedPrimaryView( void );
+bool R_SubmittedTakingScreenshot( void );
+
 // this allows a global override of all materials
 bool R_GlobalShaderOverride( const idMaterial **shader );
 bool R_ValidateGLSLProgram( newShaderStage_t *stage );
 bool R_FindGLSLSourcePair( const char *programName, idStr &vertexPath, idStr &fragmentPath,
-    char **vertexBuffer, char **fragmentBuffer, int *vertexBytes = NULL, int *fragmentBytes = NULL,
+    std::string &vertexSource, std::string &fragmentSource, int *vertexBytes = NULL, int *fragmentBytes = NULL,
     bool *foundAnySource = NULL );
 void R_ReloadGLSLPrograms_f( const idCmdArgs &args );
 bool RB_BindGLSLShaderParm( glslShaderParmBinding_t binding, int location, const shaderStage_t *stage, const drawInteraction_t *din );
@@ -708,6 +804,9 @@ typedef struct {
 	int		c_entitySnapshotsReused;	// transform-only entity updates that kept the dynamic snapshot
 	int		c_entityUpdatesElided;		// bytewise-identical entity updates that also kept refs and interactions
 	int		c_guiSurfs;
+	int		c_guiSurfsShared;	// world GUIs the second eye drew from the first eye's quads (VR-04)
+	int		c_eyeSubviews;		// eye-dependent texture subviews rendered (mirror/reflection/refraction/x-ray maps)
+	int		c_remoteSubviews;	// remote-camera views rendered (once per frame, shared by both eyes)
 	int		frontEndMsec;		// sum of time in all RE_RenderScene's in a frame
 } performanceCounters_t;
 
@@ -858,9 +957,9 @@ public:
 #endif
 #endif
 	virtual bool			RegisterFont( const char *fontName, fontInfoEx_t &font );
-	bool GetRetainedFontMetrics(const char* face, int pixels, renderFontMetrics_t& out) override;
-	bool GetRetainedFontGlyph(const char* face, int pixels, unsigned int scalar, renderFontGlyph_t& out) override;
-	void ResetRetainedFontCache() override;
+	bool GetRetainedFontMetrics(const char* face, int pixels, renderFontMetrics_t& out);
+	bool GetRetainedFontGlyph(const char* face, int pixels, unsigned int scalar, renderFontGlyph_t& out);
+	void ResetRetainedFontCache();
 	virtual void			SetColor( const idVec4 &rgba );
 	virtual void			SetColor4( float r, float g, float b, float a );
 	virtual void			DrawStretchPic ( const idDrawVert *verts, const glIndex_t *indexes, int vertCount, int indexCount, const idMaterial *material,
@@ -889,6 +988,7 @@ public:
 	virtual void			DrawBigChar( int x, int y, int ch, const idMaterial *material );
 	virtual void			DrawBigStringExt( int x, int y, const char *string, const idVec4 &setColor, bool forceColor, const idMaterial *material );
 	virtual void			WriteDemoPics();
+	virtual void			WriteDemoEndFrame();
 	virtual void			DrawDemoPics();
 	virtual void			SetFrameShaderTime( int timeMsec );
 	virtual void			BeginFrame( int windowWidth, int windowHeight );
@@ -901,6 +1001,10 @@ public:
 	virtual void			CaptureRenderToImage( const char *imageName );
 	virtual void			CaptureRenderToFile( const char *fileName, bool fixAlpha );
 	virtual void			CaptureRenderToFile( const char *fileName, bool fixAlpha, int outputWidth, int outputHeight );
+	virtual bool BeginSavePreview();
+	virtual int PollSavePreview( const char *fileName );
+	virtual void CancelSavePreview();
+	virtual bool ReloadGeneratedCacheImages();
 	virtual void			SetPortalSkyCaptureViewCallback( renderPortalSkyCaptureViewCallback_t callback );
 	virtual void SetLightGridBakeFilter( renderLightGridBakeFilter_t filter );
 	void GetDebugHudStats( renderDebugHudStats_t &stats ) const override;
@@ -954,6 +1058,7 @@ public:
 	void					ResetSpecialEffects( void );
 	void					SetBackEndRenderer();			// sets tr.backEndRenderer based on cvars
 	void					ProcessPendingRenderTextureDeletes( void );
+	void					CompleteBackEndFrame( void );
 	void					RenderViewToViewport( const renderView_t *renderView, idScreenRect *viewport );
 	void					CaptureDepthRenderToImage( const char *imageName );
 	void					EmitFullscreenSpecialEffects( const renderView_t *renderView );
@@ -984,6 +1089,7 @@ public:
 
 	int						viewportOffset[2];	// for doing larger-than-window tiled renderings
 	int						tiledViewport[2];
+	int						tiledWindow[2];		// the window's size while a capture sets tiledViewport (BeginFrame)
 
 	// determines which back end to use, and if vertex programs are in use
 	backEndName_t			backEndRenderer;
@@ -1024,6 +1130,15 @@ public:
 	viewDef_t *				viewDef;
 
 	performanceCounters_t	pc;					// performance counters
+	// the counters of a frame handed to the render thread; the next game tic
+	// counts into pc while that frame is still in flight
+	performanceCounters_t	renderThreadFrameCounters;
+	bool					renderThreadFrameCountersValid;
+	// Captured at EndFrame, stamped by the backend, consumed at retirement.
+	// These share the command chain's ownership (including inline captures).
+	double					frameLookSampleClock;
+	double					frameFlashPressClock;
+	double					frameSwapClock;
 
 	drawSurfsCommand_t		lockSurfacesCmd;	// use this when r_lockSurfaces = 1
 
@@ -1035,18 +1150,18 @@ public:
 	renderCrop_t			renderCrops[MAX_RENDER_CROPS];
 	int						currentRenderCrop;
 
-	// r_screenFraction below native, on a back end that can upscale the finished
-	// frame. BeginFrame pushes a crop the whole frame renders into, and the back
-	// end blits that corner out to the full back buffer before the swap.
-	// Zero means no scaling crop is live this frame.
+	// r_screenFraction below native, scoped to the world render: RenderScene
+	// pushes a crop around a full-display view and pops it before any 2D. On ES
+	// the back end blits that corner back out to the view's extents; the legacy
+	// mode 0 crop is never resolved. resolutionScaleWidth/Height are the crop an
+	// ES back end resolves this frame, zero when there is none.
 	bool					resolutionScaleCropActive;
 	int						resolutionScaleWidth;
 	int						resolutionScaleHeight;
-	// latched once the game routes a frame through an offscreen scene target,
-	// where a whole-frame crop cannot be resolved back to full screen
+	// set once the ES back end finds it cannot resolve the crop on this context
 	bool					resolutionScaleSuppressed;
 
-	bool					PushSceneResolutionScale( void );
+	bool					PushSceneResolutionScale( const renderView_t &renderView );
 	void					PopSceneResolutionScale( void );
 
 	// GUI drawing variables for surface creation
@@ -1054,6 +1169,18 @@ public:
 	int						inWorldGuiEmissionDepth;	// provenance scope for R_RenderGuiSurf output
 	class idGuiModel *		guiModel;
 	class idGuiModel *		demoGuiModel;
+	// While a render demo records: every full-screen 2D batch the frame
+	// flushed to the main target, so WriteDemoPics records the whole HUD and
+	// not only the batch still pending at the end of the frame.
+	class idGuiModel *		demoFrameGuiModel;
+	// The frame model written last, whose unchanged surfaces the next frame
+	// repeats; invalid at a segment start, which must stand alone.
+	class idGuiModel *		demoLastGuiModel;
+	bool					demoLastGuiModelValid;
+	// While recording: what each retained UI composition layer
+	// (_retainedLayerImageN, index N) holds, so a composite of it records as
+	// that content at the composite's opacity instead of unreplayable pixels.
+	idList<class idGuiModel *>	demoLayerGuiModels;
 	idList<idRenderTexture*> pendingRenderTextureDeletes;
 	bool					useUIViewportFor2D;
 
@@ -1090,15 +1217,35 @@ public:
 };
 
 // OpenXR presentation backend. OpenGL/gl_VRPresentation.cpp implements it for
-// the desktop GL module; every other build reports that it cannot present.
+// the desktop GL module and Vulkan/vk_VRPresentation.cpp for the Vulkan
+// module; every other build reports that it cannot present.
 bool	R_VR_BackendCanPresent( void );
 bool	R_VR_QueryGraphicsBinding( renderVRGraphicsBinding_t &binding );
+// Vulkan keeps its own eye and virtual-screen targets instead of the front
+// end's render textures (tr.vrTargets): it prepares them for each frame,
+// clearing frame.stereo when the eyes cannot be presented, and false skips
+// the frame's VR presentation
+bool	R_VR_BackendOwnsTargets( void );
+bool	R_VR_BackendPrepareTargets( renderVRFrame_t &frame );
+// the swapchains are about to be destroyed: wait until the GPU is done with their images
+void	R_VR_BackendReleaseImages( void );
 void	RB_VR_BeginBackEnd( void );
 void	RB_VR_SetTarget( const void *data );
 bool	RB_VR_PresentFrame( void );
 void	R_VR_ShutdownTargets( void );
 // front end (RenderSystem_vr.cpp): destroys the VR targets before an image purge
 void	R_VR_DestroyTargets( void );
+// A backend learned the window's live size or UI viewport while a VR frame
+// holds its own extent in glConfig: FinishVRFrame restores these.
+void	R_VR_PublishWindowSize( int width, int height );
+void	R_VR_PublishUIViewport( int x, int y, int width, int height );
+// The eye the front end is rendering a stereo VR frame for, -1 otherwise.
+int	R_VR_FrontEndEye( void );
+// A frame key for a subview that depends on the eye it is seen from (mirror,
+// reflection, refraction and x-ray render maps): unique per frame and eye.
+int	R_VR_EyeSubviewFrameKey( void );
+// Frees the world-GUI quads the eyes of one stereo frame share (tr_guisurf.cpp).
+void	R_ShutdownStereoGuiShare( void );
 // RenderSystem_init.cpp: VR frames present the window without waiting for vsync
 void	R_SetVRSwapIntervalBypass( bool active );
 
@@ -1108,7 +1255,24 @@ extern backEndState_t		backEnd;
 bool RB_ClassicFogBlend_PreflightLinearView( const viewDef_t *viewDef );
 bool RB_ClassicFogBlend_DrawLinearView( const viewDef_t *viewDef, GLuint vertexProgram, GLint mvpLocation, GLint fogLocation );
 extern idRenderSystemLocal	tr;
+
+/*
+RB_TileOffsetX / RB_TileOffsetY
+
+A larger-than-window capture (R_ReadTiledPixels) draws the frame once per
+window-sized tile with tr.viewportOffset moved to that tile. Only drawing to
+the window moves: a view drawn into a render texture (an engine scene target
+or a game-owned post target, both sized to the whole capture) is drawn at the
+texture's own origin, and whatever later composites that texture to the
+window takes the offset. Ordinary frames have a zero offset.
+*/
+ID_INLINE int RB_TileOffsetX( void ) { return backEnd.renderTexture == NULL ? tr.viewportOffset[0] : 0; }
+ID_INLINE int RB_TileOffsetY( void ) { return backEnd.renderTexture == NULL ? tr.viewportOffset[1] : 0; }
+#ifdef OPENQ4_RENDERER_VK_MODULE
+extern thread_local glconfig_t glConfig;
+#else
 extern glconfig_t			glConfig;		// outside of TR since it shouldn't be cleared during ref re-init
+#endif
 extern bool					tr_levelshotProjectionShiftActive;
 // true when renderView's off-axis (VR eye) tangents describe a usable frustum
 bool R_ViewFovTangentsValid( const renderView_t &renderView );
@@ -1165,6 +1329,10 @@ extern idCVar r_pbrLinearScene;		// laboratory linear PBR scene instead of displ
 extern idCVar r_pbrGeneratedLegacyFallback;	// allow development-only generated classic fallbacks
 extern idCVar r_pbrDebug;				// PBR attachment/fallback debug view
 extern idCVar r_pbrIBL;				// PBR-only environment light from authored probes
+extern idCVar r_pbrProbeAsyncPrefilter;	// background prefilter for newly resident probes (REN-06)
+void R_PBRProbes_RequestSettle( void );	// pbrProbeSettle: finish pending probe filters
+bool R_PBRProbes_SettleRequested( void );
+void R_PBRProbes_SettleDone( void );
 extern idCVar r_pbrIBLIntensity;		// PBR analytic environment intensity
 extern idCVar r_pbrAnalyticEnvironment;	// laboratory: analytic studio environment under authored probes
 extern idCVar r_pbrInferFromLegacyMaterials;	// research-only classic-material inference
@@ -1182,12 +1350,15 @@ extern idCVar r_ssaoPower;				// SSAO response curve
 extern idCVar r_ssaoMaxDistance;		// SSAO far-distance fade
 extern idCVar r_ssaoSamples;			// SSAO spiral sample count
 extern idCVar r_ssaoDebug;				// visualize SSAO only
+extern idCVar r_ssaoResolution;			// 0 automatic, 1 full, 2 half resolution
+bool R_SSAOHalfResolution();			// r_ssaoResolution resolved against r_ssaoSamples
 extern idCVar r_motionBlur;				// enable camera motion blur post-process
 extern idCVar r_motionBlurStrength;		// motion blur strength multiplier
 extern idCVar r_motionBlurMaxPixels;	// maximum motion blur radius in pixels
 extern idCVar r_motionBlurSamples;		// motion blur gather sample count
 extern idCVar r_motionBlurDebug;		// visualize motion blur vectors
-extern idCVar r_motionBlurObjectVectors;	// include rigid-object motion vectors
+extern idCVar r_motionBlurObjectVectors;	// include exact object motion vectors (rigid, skinned, view weapon)
+extern idCVar r_motionBlurShutterMsec;	// blur length as motion over this many ms; 0 = per frame
 extern idCVar r_forceSpecialEffects;	// force legacy special-effect bitmask for debugging
 extern idCVar r_hdrSceneTarget;			// render the main scene into an HDR scene target before post-processing
 extern idCVar r_hdrToneMap;				// enable filmic tone mapping and color correction
@@ -1286,6 +1457,7 @@ extern idCVar r_rendererPerfThresholdP95;	// custom P95 benchmark threshold in m
 extern idCVar r_rendererPerfThresholdP99;	// custom P99 benchmark threshold in milliseconds
 extern idCVar r_rendererAdaptiveClusterGrid;	// use preset-driven cluster-grid dimensions
 void R_SetLoadingScreenSwapIntervalBypass( bool active );
+bool R_LoadingScreenActive( void );	// the session is inside a map change
 int R_GetEffectiveSwapInterval( void );
 extern idCVar r_rendererDynamicResolution;	// automatic 3D scale from delayed GPU time
 extern idCVar r_rendererUploadMegs;		// dynamic upload stream size in megabytes per frame buffer
@@ -1313,6 +1485,11 @@ extern idCVar r_rendererSharedWorldInteraction;	// opt-in backend-neutral whole-
 extern idCVar r_rendererSharedWorldFogBlend;	// opt-in backend-neutral whole-view fog/blend ownership
 extern idCVar r_rendererSharedSubview;	// opt-in backend-neutral direct/capture special-subview ownership
 extern idCVar r_rendererSharedDeform;	// opt-in backend-neutral material-deform ownership
+extern idCVar r_rendererSharedFaultInject;	// diagnostic: selected shared domains decline at their backend boundary
+const int SHARED_FAULT_INJECT_SUBVIEW = 1;
+const int SHARED_FAULT_INJECT_SPECIAL_FRAME = 2;
+const int SHARED_FAULT_INJECT_CINEMATIC_POST = 4;
+const int SHARED_FAULT_INJECT_DETAIL = 9000;	// failure detail recorded for an injected decline
 extern idCVar r_vkShadowFallbackTest;	// diagnostic-only forced Vulkan unshadowed receiver fallback
 extern idCVar r_rendererModernLightingParity;	// diagnostic override forcing lighting-ownership parity contracts proven
 extern idCVar r_rendererModernAutoPromote;	// allow gated default modern-visible promotion
@@ -1392,31 +1569,43 @@ extern idCVar r_shadowMapDistantFilterScale;	// filter-radius scale for parallel
 extern idCVar r_shadowMapPCSSLightRadius;	// projected PCSS-lite blocker search radius
 extern idCVar r_shadowMapPCSSMaxRadius;	// projected PCSS-lite maximum filter radius
 extern idCVar r_shadowMapNormalOffsetScale;	// normal-offset receiver bias in shadow texels
-extern idCVar r_shadowMapCasterCulling;	// caster face culling: 0 = two-sided, 1 = near shell, 2 = topology-aware automatic
+extern idCVar r_shadowMapCasterCulling;	// caster face culling: 0 = two-sided, 1 = near shell, 2 = automatic (sealed hulls near shell, open geometry the stencil facing rule), 3 = the stencil facing rule everywhere, 4 = the earlier automatic
 extern idCVar r_shadowMapPointHighPrecision;	// 1 = store point shadow depth as high-precision float color
 extern idCVar r_shadowMapPointLights;	// 1 = shadow-map point lights (the dominant Q4 light class); 0 = stencil fallback for point lights
 extern idCVar r_shadowMapPointSize;	// point-light cube face resolution, separate from r_shadowMapSize
 extern idCVar r_shadowMapAtlasSize;	// shared projected-light shadow atlas edge size
 extern idCVar r_shadowMapPointDepthCompare;	// 1 = use samplerCubeShadow depth compare for point maps when supported
+extern idCVar r_shadowMapPointDepthOnly;	// 1 = OpenGL point cubes drop the colour cube while nothing samples it
 extern idCVar r_shadowMapStableAlphaHash;	// 1 = seed hashed alpha from stable world coordinates
 extern idCVar r_shadowMapMaxUpdatesPerView;	// shadow-map pass budget per backend view, 0 = unlimited
 extern idCVar r_shadowMapSkipStencilShadows;	// 1 = skip stencil volume generation/linking for lights that will render shadow maps
 
-// mirrors the backend shadow-map admission policy for front-end stencil-volume elision (tr_light.cpp)
-bool R_ShadowMapLightWillUseShadowMaps( const idRenderLightLocal *lightDef );
+// mirrors the backend shadow-map admission policy for front-end stencil-volume elision (tr_light.cpp);
+// applySubviewPolicy false leaves out the one clause that differs between the views of a frame
+bool R_ShadowMapLightWillUseShadowMaps( const idRenderLightLocal *lightDef, const bool applySubviewPolicy = true );
+// remembers, for the Vulkan receiver scan, whether the model an entity's interactions are built from has a surface only stencil can shadow
+void R_ShadowMapNoteEntityModel( idRenderEntityLocal *def, const idRenderModel *model );
+// sizes the projected atlas tiles of a finished view so its lights all fit (tr_light.cpp)
+void R_ShadowMapAssignAtlasTiles( viewDef_t *viewDef );
 // backend-published: shadow-map resources were successfully prepared this video generation (draw_arb2.cpp)
 bool RB_ShadowMapResourcesKnownGood( bool pointLight );
 extern idCVar r_shadowMapStaticCache;		// 1 = reuse resident static-only shadow-map passes
 extern idCVar r_shadowMapStaticHysteresisFrames;	// frames after dynamic casters before static reuse
 extern idCVar r_shadowMapResidentFrames;	// frames a resident static shadow map may remain unused
-extern idCVar r_shadowMapProjectedCacheSize;	// projected shadow-map static cache slots
+extern idCVar r_shadowMapProjectedCacheSize;	// projected static cache size, in full-size maps
 extern idCVar r_shadowMapPointCacheSize;	// point shadow-map static cache slots
+extern idCVar r_shadowMapCacheMovingLights;	// 1 = moving lights go through the static cache too (comparison)
+extern idCVar r_shadowMapStencilFallbackViews;	// views without a failure before a light leaves the stencil fallback
+extern idCVar r_shadowMapPointCacheMegs;	// memory bound on those slots, MiB
+extern idCVar r_shadowMapPointCompose;	// 1 = compose live casters over a cached static cube
+extern idCVar r_shadowMapStaticCutouts;	// 1 = cutout casters with unchanging coverage are cached as static
 extern idCVar r_shadowMapCacheCSM;		// 1 = allow CSM/static cache reuse
 extern idCVar r_shadowMapTranslucentFilterRadius;	// translucent moment filter radius, -1 = inherit opaque radius
 extern idCVar r_shadowMapTranslucentMinVariance;	// minimum variance for translucent moment resolve
 extern idCVar r_shadowMapTranslucentBleedReduction;	// moment light-bleed reduction
 extern idCVar r_shadowMapGpuSyncTimings;	// 1 = glFinish-bracket shadow-map passes for GPU-synchronized diagnostics
 extern idCVar r_shadowMapGpuTimerQueries;	// 1 = use GL timer queries for shadow-map GPU diagnostics when available
+extern idCVar r_heatHazeDepthReject;	// 1 = heat haze does not refract the view weapon or other geometry in front of it
 extern idCVar r_softParticles;			// 1 = depth-fade eligible BSE particle surfaces against the opaque scene depth
 extern idCVar r_softParticleFadeDistance;	// world-unit fade distance for r_softParticles
 extern idCVar r_enhancedMaterials;		// 1 = use enhanced GLSL interaction shading for stock materials when supported
@@ -1448,7 +1637,7 @@ extern idCVar r_stencilTranslucentShadows;	// 1 = let translucent materials cast
 extern idCVar r_useInfiniteFarZ;		// 1 = use the no-far-clip-plane trick
 extern idCVar r_useScissor;				// 1 = scissor clip as portals and lights are processed
 extern idCVar r_usePortals;				// 1 = use portals to perform area culling, otherwise draw everything
-extern idCVar r_portalsDistanceCull;	// 1 = enable distance-cull checks from portal fade data
+extern idCVar r_portalsDistanceCull;	// 1 = retail distance cull/fade from portal fade data (default 0)
 extern idCVar r_useStateCaching;		// avoid redundant state changes in GL_*() calls
 extern idCVar r_useRedundantStateFiltering;	// skip redundant legacy-backend env params, attrib toggles, and buffer rebinds
 extern idCVar r_useCombinerDisplayLists;// if 1, put all nvidia register combiner programming in display lists
@@ -1482,6 +1671,7 @@ extern idCVar r_lightGridDepthBiasFactor;	// polygon offset factor for light-gri
 extern idCVar r_lightGridDepthBiasUnits;	// polygon offset units for light-grid overlay
 extern idCVar r_lightGridDepthTolerance;	// depth texture tolerance for light-grid receiver clipping
 extern idCVar r_lightGridPortalBlend;	// world-unit blend radius for light-grid sampling across visible portal boundaries
+extern idCVar r_lightGridSoftwareDecode;	// decode DXT light-grid pack atlases on the CPU, as renderers without S3TC must
 extern idCVar r_lightGridPreload;		// preload all light-grid atlases during map load instead of streaming visible areas
 extern idCVar r_lightGridResidencyFrames;	// keep light-grid atlases resident after visible/neighbor use; 0 disables runtime purging
 extern idCVar r_lightGridBakeWorkers;	// worker thread count for CPU probe integration (-1 = disabled, 0 = auto)
@@ -1717,6 +1907,9 @@ struct renderWindowRequest_s;
 bool R_TryFullVidRestartForImagePolicy(const renderWindowRequest_s* request, char* error, int errorSize);
 bool R_TryFullVidRestart( const renderWindowRequest_s *request, char *error, int errorSize );
 bool R_TryInitializeDisplay( const renderWindowRequest_s *request, char *error, int errorSize );
+// The request on the running device, without a teardown. False before any
+// change when the request needs a new device; see the definition.
+bool R_TryDisplayTransition( const renderWindowRequest_s *request, char *error, int errorSize );
 bool R_IsRecoverableRendererRestart( void );
 bool R_ForceWindowForRendererRestart( void );
 const renderWindowRequest_s *R_GetRecoverableWindowRequest( void );
@@ -1750,7 +1943,7 @@ void R_SetColorMappings( void );
 void R_ScreenShot_f( const idCmdArgs &args );
 void R_StencilShot( void );
 
-bool R_CheckExtension( char *name );
+bool R_CheckExtension( const char *name );
 
 // raw glBindTexture that keeps the per-TMU redundant-bind tracker coherent;
 // REQUIRED for any direct bind outside idImage::Bind() (framebuffer copies,
@@ -1854,6 +2047,7 @@ void		GLimp_PreserveWindowOnShutdown( bool preserve );
 // same-process renderer restart.
 
 void		GLimp_SwapBuffers( void );
+void		R_SwapBuffersWithInputTiming( void );
 // Calls the system specific swapbuffers routine, and may also perform
 // other system specific cvar checks that happen every frame.
 // This will not be called if 'r_drawBuffer GL_FRONT'
@@ -2076,6 +2270,11 @@ void RB_ApplyFlatDiffuseStage( const drawSurf_t *surf, idImage **diffuseImage, f
 const shaderStage_t *RB_SetLightTexture( const idRenderLightLocal *light );
 
 void RB_DrawView( const void *data );
+// True when the active GL target is one a shared classic domain may draw into:
+// the window, or the renderer's own scene target that the classic walker is
+// drawing the same view into. Game-owned feedback targets and every other
+// render texture keep the complete classic path (REN-01).
+bool RB_SharedDomainTargetAllowed( void );
 bool RB_DrawSharedGuiView( const viewDef_t *viewDef );
 bool RB_DrawSharedInWorldGuiView( const viewDef_t *viewDef );
 bool RB_DrawSharedCinematicRootView( const viewDef_t *viewDef );
@@ -2091,6 +2290,7 @@ bool RB_UnderwaterViewAvailable( void );
 void RB_DetermineLightScale( void );
 void RB_STD_LightScale( void );
 void RB_HDRPrintGfxInfo( void );
+bool RB_FrameClearColor( float color[4] );
 void RB_BeginDrawingView (void);
 
 /*
@@ -2171,6 +2371,8 @@ int		R_FindARBProgram( unsigned int target, const char *program );
 bool	R_IsARBProgramValid( unsigned int target, unsigned int ident );
 vkMaterialProgramFamily_t R_GetARBProgramFamily( unsigned int target, unsigned int ident );
 bool	R_BindARBProgram( unsigned int target, unsigned int ident, const char *usage, bool required );
+// a stock heat-haze fragment program rewritten to test its refracted read against the scene depth
+bool	R_ARBProgramUsesSceneDepthReject( int ident );
 
 // Stable identities for every GLSL family named by the shipped Quake 4
 // materials. Native replacements require an approved source-pair identity,
@@ -2299,7 +2501,7 @@ TR_STENCILSHADOWS
 
 void R_MakeShadowFrustums( idRenderLightLocal *def );
 
-// shadowGen_t is defined by ../render_geo/RenderGeometry.h
+// shadowGen_t is defined by ../rendergeo/RenderGeometry.h
 
 srfTriangles_t *R_CreateShadowVolume( const idRenderEntityLocal *ent,
 									 const srfTriangles_t *tri, const idRenderLightLocal *light,
@@ -2346,7 +2548,7 @@ dmap time optimization of shadow volumes, called from R_CreateShadowVolume
 
 
 // optimizedShadow_t and the dmap shadow-optimizer entry points are declared
-// by ../render_geo/RenderGeometry.h
+// by ../rendergeo/RenderGeometry.h
 
 /*
 ============================================================
@@ -2356,7 +2558,7 @@ TRISURF
 ============================================================
 */
 
-// triangle-surface entry points are declared by ../render_geo/RenderGeometry.h;
+// triangle-surface entry points are declared by ../rendergeo/RenderGeometry.h;
 // the frame-memory-coupled maintenance below stays renderer-side
 void				R_PurgeTriSurfData( frameData_t *frame );
 void				R_FreeDeferredTriSurfs( frameData_t *frame );
@@ -2474,6 +2676,7 @@ void RB_InvalidateTemporalDepthStamp( idRenderTexture *target );
 void RB_StampTemporalDepthResolved( idRenderTexture *target,
 	int frameNumber, unsigned int historyGeneration );
 
+void RB_BeginCommandFrame( const emptyCommand_t *cmds );
 enum rbPipelineScope_t {
 	RB_PIPELINE_FRAME,
 	RB_PIPELINE_RECEIVER,
@@ -2505,7 +2708,9 @@ TR_GUISURF
 */
 
 void R_SurfaceToTextureAxis( const srfTriangles_t *tri, idVec3 &origin, idVec3 axis[3] );
-void R_RenderGuiSurf( idUserInterface *gui, drawSurf_t *drawSurf );
+// entityGui is the renderEntity_t::gui slot the GUI came from, or -1 for a
+// material's global GUI; render demos record and replay entity slots only.
+void R_RenderGuiSurf( idUserInterface *gui, drawSurf_t *drawSurf, int entityGui = -1 );
 void R_GuiTraceProbe_f( const idCmdArgs &args );
 
 /*

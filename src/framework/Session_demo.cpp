@@ -8,6 +8,7 @@ openQ4 demo library and format-neutral playback controls.
 
 #include "Session_local.h"
 #include "DemoFile.h"
+#include "NativeInputPublications.h"
 #include "async/AsyncNetwork.h"
 #include "../ui/ListGUILocal.h"
 
@@ -19,9 +20,10 @@ static const char *DEMO_FILTER_RENDER = "render";
 static const char *DEMO_FILTER_LEGACY = "legacy";
 static const char *DEMO_FILTER_INCOMPLETE = "incomplete";
 
+// Not a cheat: MVD playback restores a cheat-free server's cvars.
 static idCVar demo_uiSeek(
 	"demo_uiSeek", "0",
-	CVAR_SYSTEM | CVAR_GUI | CVAR_FLOAT,
+	CVAR_SYSTEM | CVAR_GUI | CVAR_FLOAT | CVAR_NOCHEAT,
 	"normalized preview position used by the demo playback timeline",
 	0.0f, 1.0f );
 
@@ -162,10 +164,140 @@ static idStr DemoFormatTime( int milliseconds, bool unknownAllowed = true ) {
 }
 
 static int DemoCurrentRenderTimeMS( const idSessionLocal &session ) {
-	if ( session.readDemo == NULL ) {
-		return 0;
+	return session.RenderDemoCurrentTimeMS();
+}
+
+// A campaign render demo (v11) as the library and the content check see it,
+// read from its first records and its summary trailer without decoding frames.
+struct demoRenderSessionInfo_t {
+	int				streamVersion = 0;
+	bool			session = false;	// a v11+ stream with its header
+	idDict			header;
+	idStr			firstMap;
+	idStr			firstEntityFilter;
+	bool			summarized = false;	// a clean stop wrote the trailer
+	idDict			summary;
+};
+
+static bool DemoReadRenderSessionInfo( const char *path, demoRenderSessionInfo_t &info ) {
+	idDemoFile probe;
+	if ( !probe.OpenForReading( path, false, true ) ) {
+		return false;
 	}
-	return Max( 0, session.currentDemoRenderView.time - session.renderDemoStartViewTime );
+	int token = DS_FINISHED;
+	if ( probe.ReadInt( token ) != sizeof( token ) || token != DS_VERSION ||
+		 probe.ReadInt( info.streamVersion ) != sizeof( info.streamVersion ) ) {
+		probe.Close();
+		return true;
+	}
+	int record = 0;
+	if ( info.streamVersion >= OPENQ4_RENDERDEMO_SESSION_VERSION &&
+		 probe.ReadInt( token ) == sizeof( token ) && token == DS_SESSION &&
+		 probe.ReadInt( record ) == sizeof( record ) && record == DSC_HEADER ) {
+		probe.ReadDict( info.header );
+		info.session = probe.IsOpen();
+		// The first segment follows at once: nothing is written while armed.
+		idDict segment;
+		if ( info.session &&
+			 probe.ReadInt( token ) == sizeof( token ) && token == DS_SESSION &&
+			 probe.ReadInt( record ) == sizeof( record ) && record == DSC_SEGMENT ) {
+			probe.ReadDict( segment );
+			if ( probe.IsOpen() ) {
+				info.firstMap = segment.GetString( "map" );
+				info.firstEntityFilter = segment.GetString( "entityFilter" );
+			}
+		}
+	}
+	probe.Close();
+	if ( info.session ) {
+		info.summarized = idDemoFile::ReadTrailer( path, info.summary ) &&
+			info.summary.GetInt( "version" ) >= OPENQ4_RENDERDEMO_SESSION_VERSION;
+	}
+	return true;
+}
+
+// The campaign a game directory holds, as players know it.
+static idStr DemoCampaignName( const char *gameDir ) {
+	if ( !idStr::Icmp( gameDir, "q4xbase" ) ) {
+		return DemoLocalized( "#str_41585" );
+	}
+	if ( gameDir[0] == '\0' || !idStr::Icmp( gameDir, OPENQ4_GAMEDIR ) ) {
+		return DemoLocalized( "#str_41584" );
+	}
+	return DemoSanitizeText( gameDir, 32 );
+}
+
+// Whether a recording's levels and assets are the ones mounted now: its game
+// directory and, since a mod can play over either campaign from one directory,
+// its campaign. Streams that name neither make no claim.
+static bool DemoRecordedContentMatches( const idDict &header ) {
+	const char *recordedGame = header.GetString( "game", "" );
+	if ( recordedGame[0] != '\0' && idStr::Icmp( recordedGame, fileSystem->GetActiveGameDir() ) ) {
+		return false;
+	}
+	const char *recordedCampaign = header.GetString( "campaign", "" );
+	return recordedCampaign[0] == '\0' || !idStr::Icmp( recordedCampaign, FS_AwakeningActive() ? "awakening" : "quake4" );
+}
+
+// The campaign a recording holds, as players know it: its game directory's,
+// or, when that is the mod running now, the campaign the mod played over.
+static idStr DemoRecordedCampaignName( const idDict &header ) {
+	const char *recordedGame = header.GetString( "game", "" );
+	if ( recordedGame[0] != '\0' && !idStr::Icmp( recordedGame, fileSystem->GetActiveGameDir() ) ) {
+		return DemoCampaignName( !idStr::Icmp( header.GetString( "campaign", "" ), "awakening" ) ? "q4xbase" : OPENQ4_GAMEDIR );
+	}
+	return DemoCampaignName( recordedGame );
+}
+
+// "startFrame reason map entityFilter [startMS]", as StopRecordingRenderDemo
+// writes it; v13 adds the start time, -1 when absent.
+static bool DemoParseSegmentSummary( const char *text, idSessionLocal::renderDemoSegment_t &segment ) {
+	idStrList fields;
+	idStr field;
+	for ( const char *c = text; ; c++ ) {
+		if ( *c == ' ' || *c == '\0' ) {
+			if ( !field.IsEmpty() ) {
+				fields.Append( field );
+				field.Clear();
+			}
+			if ( *c == '\0' ) {
+				break;
+			}
+		} else {
+			field.Append( *c );
+		}
+	}
+	if ( fields.Num() < 3 || !fields[0].IsNumeric() ) {
+		return false;
+	}
+	segment.startFrame = atoi( fields[0].c_str() );
+	segment.reason = fields[1];
+	segment.map = fields[2];
+	segment.entityFilter.Clear();
+	if ( fields.Num() > 3 && fields[3] != "-" ) {
+		segment.entityFilter = fields[3];
+	}
+	segment.startMS = fields.Num() > 4 && fields[4].IsNumeric() ? atoi( fields[4].c_str() ) : -1;
+	return segment.startFrame >= 0;
+}
+
+// A render demo's length, from its summary trailer: v13 records it, earlier
+// recordings are two tics a frame.
+static int DemoSummaryDurationMS( const idDict &summary ) {
+	const int frames = summary.GetInt( "frames" );
+	if ( frames <= 0 ) {
+		return -1;
+	}
+	if ( summary.GetInt( "version" ) >= OPENQ4_RENDERDEMO_FRAME_TIME_VERSION ) {
+		return summary.GetInt( "durationMS", "-1" );
+	}
+	return Session_RenderDemoFramesToMS( frames - 1, summary.GetInt( "userCmdHz" ) );
+}
+
+// The high-resolution clock in microseconds: the recording stamps its frames
+// with it and playback runs its clock from it.
+static double DemoClockUS() {
+	return Sys_GetClockTicks() * 1000000.0 / Sys_ClockTicksPerSecond();
 }
 
 static bool DemoEntryMatchesFilter( const demoLibraryEntry_t &entry, const idStr &filter ) {
@@ -322,11 +454,6 @@ static void DemoProbeEntry( demoLibraryEntry_t &entry ) {
 						decodedOpenQ4Stream &&
 						streamVersion >= 1 &&
 						streamVersion <= OPENQ4_RENDERDEMO_CURRENT_VERSION;
-					if ( supportedOpenQ4Stream && streamVersion >= OPENQ4_RENDERDEMO_FRAME_RATE_VERSION ) {
-						int framesPerSecond;
-						supportedOpenQ4Stream = probe.ReadInt( framesPerSecond ) == sizeof( framesPerSecond ) &&
-												Session_ValidRenderDemoFrameRate( framesPerSecond );
-					}
 				} else if ( firstToken == DS_RENDER || firstToken == DS_SOUND ) {
 					// Pre-version render demos use the original v1 command stream.
 					decodedOpenQ4Stream = true;
@@ -353,6 +480,49 @@ static void DemoProbeEntry( demoLibraryEntry_t &entry ) {
 			entry.capabilities =
 				DEMO_CAP_PLAY | DEMO_CAP_PAUSE | DEMO_CAP_RATE |
 				DEMO_CAP_SEEK | DEMO_CAP_STEP;
+
+			demoRenderSessionInfo_t info;
+			if ( streamVersion >= OPENQ4_RENDERDEMO_SESSION_VERSION &&
+				 DemoReadRenderSessionInfo( entry.path.c_str(), info ) && info.session ) {
+				const idStr campaign = DemoRecordedCampaignName( info.header );
+				if ( !idStr::Icmp( info.header.GetString( "mode" ), "singleplayer" ) ) {
+					entry.format = DemoLocalized( "#str_41576" );
+				}
+				entry.gameType = info.header.GetString( "mode" );
+				if ( !info.firstMap.IsEmpty() ) {
+					entry.mapName = DemoSanitizeText( Session_LevelDisplayName( info.firstMap, info.firstEntityFilter ) );
+				}
+				const int levels = info.summarized ? info.summary.GetInt( "segments" ) : 0;
+				if ( info.summarized ) {
+					entry.durationMS = DemoSummaryDurationMS( info.summary );
+					entry.cleanEnd = true;
+				}
+				idStr recordingPath = sessLocal.renderDemoRecordPath;
+				recordingPath.BackSlashesToSlashes();
+				if ( sessLocal.IsRenderDemoRecording() && !recordingPath.Icmp( entry.path ) ) {
+					// The file being written now: never offer it half-written.
+					entry.playable = false;
+					entry.compatible = false;
+					entry.capabilities = 0;
+					entry.status = DemoLocalized( "#str_41581" );
+					entry.details = entry.status;
+				} else if ( !DemoRecordedContentMatches( info.header ) ) {
+					// Its levels and assets belong to another campaign.
+					entry.playable = false;
+					entry.compatible = false;
+					entry.capabilities = 0;
+					entry.status = DemoLocalized( "#str_41577" );
+					entry.details = va( DemoLocalized( "#str_41578" ), campaign.c_str() );
+				} else if ( !info.summarized ) {
+					// Interrupted: every complete frame before the cut still plays.
+					entry.status = DemoLocalized( "#str_41579" );
+					entry.details = DemoLocalized( "#str_41580" );
+				} else {
+					entry.details = levels > 0
+						? va( "%s / %s", campaign.c_str(), va( DemoLocalized( "#str_41582" ), levels ) )
+						: campaign;
+				}
+			}
 		} else {
 			entry.type = DEMO_LIBRARY_RENDER;
 			entry.format =
@@ -399,12 +569,32 @@ static void DemoProbeEntry( demoLibraryEntry_t &entry ) {
 		}
 	}
 
+	// Never offer to delete the file a recording is writing.
+	idStr activeRecording = sessLocal.renderDemoRecordPath;
+	activeRecording.BackSlashesToSlashes();
+	const bool beingRecorded = sessLocal.IsRenderDemoRecording() && !activeRecording.IsEmpty() &&
+		!activeRecording.Icmp( entry.path );
 	if ( DemoEntryCanDelete( entry.path ) ) {
-		entry.capabilities |= DEMO_CAP_DELETE;
+		if ( !beingRecorded ) {
+			entry.capabilities |= DEMO_CAP_DELETE;
+		}
 	} else if ( !entry.details.IsEmpty() ) {
 		entry.details += "\n";
 		entry.details += DemoLocalized( "#str_41554" );
 	}
+}
+
+// With no argument, cycle off, killer, action; the playback deck does the same.
+static void Session_CycleDemoAutoTrack() {
+	idCVar *autoTrack = cvarSystem->Find( "demo_autoTrack" );
+	if ( !idAsyncNetwork::multiViewDemo.IsPlaying() || autoTrack == NULL ) {
+		return;
+	}
+	idCmdArgs args;
+	args.AppendArg( "mvdAutoTrack" );
+	static const char * const modes[] = { "off", "killer", "action" };
+	args.AppendArg( modes[ ( idMath::ClampInt( 0, 2, autoTrack->GetInteger() ) + 1 ) % 3 ] );
+	idMultiViewDemo::AutoTrack_f( args );
 }
 
 #ifndef ID_DEDICATED
@@ -459,6 +649,34 @@ static void Session_DemoFollow_f( const idCmdArgs &args ) {
 static void Session_DemoFreeRoam_f( const idCmdArgs &args ) {
 	if ( idAsyncNetwork::multiViewDemo.IsPlaying() ) {
 		idAsyncNetwork::multiViewDemo.FreeRoam();
+	}
+}
+
+static void Session_DemoMarker_f( const idCmdArgs &args ) {
+	if ( idAsyncNetwork::multiViewDemo.IsPlaying() ) {
+		idMultiViewDemo::Marker_f( args );
+	} else if ( sessLocal.readDemo != NULL ) {
+		// A campaign demo's markers are the starts of its levels.
+		const char *direction = args.Argc() > 1 ? args.Argv( 1 ) : "next";
+		if ( idStr::Icmp( direction, "next" ) && idStr::Icmp( direction, "prev" ) ) {
+			common->Printf( "usage: demoMarker next|prev\n" );
+			return;
+		}
+		if ( !sessLocal.SeekRenderDemoSegment( !idStr::Icmp( direction, "next" ) ? 1 : -1 ) ) {
+			common->Printf( "demoMarker: no %s level in this demo\n", direction );
+		}
+	}
+}
+
+static void Session_DemoRecordStatus_f( const idCmdArgs &args ) {
+	sessLocal.PrintRenderDemoRecordStatus();
+}
+
+static void Session_DemoAutoTrack_f( const idCmdArgs &args ) {
+	if ( args.Argc() > 1 ) {
+		idMultiViewDemo::AutoTrack_f( args );
+	} else {
+		Session_CycleDemoAutoTrack();
 	}
 }
 
@@ -560,7 +778,10 @@ void idSessionLocal::InitDemoSystem() {
 	cmdSystem->AddCommand( "demoStep", Session_DemoStep_f, CMD_FL_SYSTEM, "steps a paused demo by one frame" );
 	cmdSystem->AddCommand( "demoFollow", Session_DemoFollow_f, CMD_FL_SYSTEM, "follows an MVD player: demoFollow [next|prev|free|<slot>|<name>]" );
 	cmdSystem->AddCommand( "demoFreeRoam", Session_DemoFreeRoam_f, CMD_FL_SYSTEM, "enters MVD free-roam mode" );
+	cmdSystem->AddCommand( "demoMarker", Session_DemoMarker_f, CMD_FL_SYSTEM, "seeks to an MVD marker: demoMarker next|prev [kind]" );
+	cmdSystem->AddCommand( "demoAutoTrack", Session_DemoAutoTrack_f, CMD_FL_SYSTEM, "sets or cycles MVD auto-tracking: demoAutoTrack [off|killer|action] [any|marine|strogg]" );
 	cmdSystem->AddCommand( "demoStop", Session_DemoStop_f, CMD_FL_SYSTEM, "stops unified demo playback" );
+	cmdSystem->AddCommand( "demoRecordStatus", Session_DemoRecordStatus_f, CMD_FL_SYSTEM, "reports the render-demo recording: its state, file, frames and levels" );
 #endif
 }
 
@@ -755,7 +976,9 @@ void idSessionLocal::UpdateDemoMenuGui() {
 		seeking = renderDemoSeeking;
 		title = activeRenderDemoName;
 		title.StripPath();
-		view = DemoLocalized( "#str_41551" );
+		// A campaign demo names the level playing; others keep the camera note.
+		view = renderDemoFrameClock && renderDemoPlaySegment >= 0
+			? RenderDemoSegmentLabel() : idStr( DemoLocalized( "#str_41551" ) );
 	} else if ( commandPlaying ) {
 		demoActiveType = DEMO_LIBRARY_COMMAND;
 		capabilities = DEMO_CAP_PLAY;
@@ -773,6 +996,7 @@ void idSessionLocal::UpdateDemoMenuGui() {
 		guiDemoMenu->SetStateBool( "demo_canStep", false );
 		guiDemoMenu->SetStateBool( "demo_canFreeRoam", false );
 		guiDemoMenu->SetStateBool( "demo_canFollow", false );
+		guiDemoMenu->SetStateBool( "demo_canMarker", false );
 	}
 
 	if ( seeking ) {
@@ -802,6 +1026,15 @@ void idSessionLocal::UpdateDemoMenuGui() {
 		guiDemoMenu->SetStateBool( "demo_canStep", ( capabilities & DEMO_CAP_STEP ) != 0 );
 		guiDemoMenu->SetStateBool( "demo_canFreeRoam", ( capabilities & DEMO_CAP_FREE_ROAM ) != 0 );
 		guiDemoMenu->SetStateBool( "demo_canFollow", ( capabilities & DEMO_CAP_FOLLOW ) != 0 );
+		// A campaign demo's markers are its level starts.
+		guiDemoMenu->SetStateBool( "demo_canMarker",
+			( mvdPlaying && idAsyncNetwork::multiViewDemo.GetMarkerCount() > 0 ) ||
+			( renderPlaying && renderDemoFrameClock && renderDemoPlaySegments.Num() > 1 &&
+			  ( capabilities & DEMO_CAP_SEEK ) != 0 ) );
+		const idCVar *autoTrack = cvarSystem->Find( "demo_autoTrack" );
+		static const char * const autoTrackLabels[] = { "#str_41573", "#str_41574", "#str_41575" };
+		guiDemoMenu->SetStateString( "demo_autoTrackLabel", DemoLocalized( autoTrackLabels[
+			autoTrack != NULL ? idMath::ClampInt( 0, 2, autoTrack->GetInteger() ) : 0 ] ) );
 	}
 
 	if ( demoBrowserMode && guiDemoList != NULL ) {
@@ -855,6 +1088,19 @@ void idSessionLocal::UpdateDemoMenuGui() {
 	guiDemoMenu->SetStateBool( "demo_browserMode", demoBrowserMode );
 	guiDemoMenu->SetStateBool( "demo_interactive", guiActive == guiDemoMenu );
 	guiDemoMenu->SetStateString( "demo_filter", demoLibraryFilter.c_str() );
+	// A GUI expression compares numbers only: against a string every filter
+	// read as the chosen one. The tags' rails follow this index.
+	int filterIndex = 0;
+	if ( !demoLibraryFilter.Icmp( DEMO_FILTER_MVD ) ) {
+		filterIndex = 1;
+	} else if ( !demoLibraryFilter.Icmp( DEMO_FILTER_RENDER ) ) {
+		filterIndex = 2;
+	} else if ( !demoLibraryFilter.Icmp( DEMO_FILTER_LEGACY ) ) {
+		filterIndex = 3;
+	} else if ( !demoLibraryFilter.Icmp( DEMO_FILTER_INCOMPLETE ) ) {
+		filterIndex = 4;
+	}
+	guiDemoMenu->SetStateInt( "demo_filterIndex", filterIndex );
 	guiDemoMenu->StateChanged( common->GetPresentationTime() );
 }
 
@@ -949,7 +1195,8 @@ void idSessionLocal::SetDemoPaused( bool paused ) {
 		idAsyncNetwork::multiViewDemo.SetPaused( paused );
 	} else if ( readDemo != NULL && !timeDemo && !aviCaptureMode ) {
 		renderDemoPaused = paused;
-		renderDemoFrameAccumulator = 0.0;
+		// the clock resumes where it stopped, not where real time went meanwhile
+		renderDemoPlayRealClockUS = -1.0;
 		if ( sw != NULL ) {
 			if ( paused ) {
 				sw->Pause();
@@ -976,7 +1223,6 @@ void idSessionLocal::SetDemoSpeed( float speed ) {
 		idAsyncNetwork::multiViewDemo.SetPlaybackScale( clamped );
 	} else if ( readDemo != NULL && !timeDemo && !aviCaptureMode ) {
 		renderDemoPlaybackRate = clamped;
-		renderDemoFrameAccumulator = 0.0;
 		if ( sw != NULL ) {
 			sw->SetSlowmoSpeed( clamped );
 		}
@@ -1000,6 +1246,8 @@ void idSessionLocal::FinishRenderDemoSeek() {
 	renderDemoSeekWorkDeferred = false;
 	renderDemoSeekTargetMS = 0;
 	renderDemoSeekDeadlineMS = 0;
+	// playback goes on from the frame the seek reached
+	SyncRenderDemoPlayClock();
 }
 
 /*
@@ -1050,7 +1298,6 @@ void idSessionLocal::ProcessRenderDemoSeekBudget() {
 		}
 
 		renderDemoPlaybackRate = oldRate;
-		renderDemoFrameAccumulator = 0.0;
 		renderDemoPaused = wasPaused;
 		renderDemoStepPending = false;
 		if ( sw != NULL ) {
@@ -1436,10 +1683,609 @@ bool idSessionLocal::HandleDemoMenuCommand( const char *menuCommand ) {
 		}
 		return true;
 	}
+	if ( !idStr::Icmp( cmd, "demoMarkerNext" ) || !idStr::Icmp( cmd, "demoMarkerPrev" ) ) {
+		if ( idAsyncNetwork::multiViewDemo.IsPlaying() ) {
+			idAsyncNetwork::multiViewDemo.SeekToMarker( !idStr::Icmp( cmd, "demoMarkerNext" ) ? 1 : -1, 0 );
+			UpdateDemoMenuGui();
+		} else if ( readDemo != NULL ) {
+			SeekRenderDemoSegment( !idStr::Icmp( cmd, "demoMarkerNext" ) ? 1 : -1 );
+			UpdateDemoMenuGui();
+		}
+		return true;
+	}
+	if ( !idStr::Icmp( cmd, "demoAutoTrack" ) ) {
+		Session_CycleDemoAutoTrack();
+		UpdateDemoMenuGui();
+		return true;
+	}
 	if ( !idStr::Icmp( cmd, "demoStop" ) ) {
 		StopDemoPlayback();
 		return true;
 	}
 	}
 	return handled;
+}
+
+/*
+===============================================================================
+
+	Campaign render demos (render demo v11)
+
+	One recording spans a whole campaign session. Each level it reaches is a
+	self-contained segment: a DSC_SEGMENT record, a fresh hash-string table,
+	the complete sound state, the level's world and portal state, and every
+	visible definition again on its first frame. A map change, save load,
+	death reload or restart suspends the recording while the level loads; the
+	next level starts the next segment. Only gameplay draws end frames, so the
+	recording holds no menus, pauses or loading screens, and its timeline counts
+	frames rather than the game clock each level restarts.
+
+===============================================================================
+*/
+
+int Session_RenderDemoFramesToMS( int frames, int userCmdHz ) {
+	if ( frames <= 0 || userCmdHz <= 0 ) {
+		return 0;
+	}
+	const int64 msec = static_cast<int64>( frames ) * USERCMD_PER_DEMO_FRAME * 1000 / userCmdHz;
+	return msec > idMath::INT_MAX ? idMath::INT_MAX : static_cast<int>( msec );
+}
+
+bool Session_RenderDemoContentMatches( const char *path, idStr &reason ) {
+	reason.Clear();
+	demoRenderSessionInfo_t info;
+	if ( path == NULL || !DemoReadRenderSessionInfo( path, info ) || !info.session ) {
+		// Older streams make no claim; their own decoder checks remain.
+		return true;
+	}
+	if ( DemoRecordedContentMatches( info.header ) ) {
+		return true;
+	}
+	reason = va( DemoLocalized( "#str_41578" ), DemoRecordedCampaignName( info.header ).c_str() );
+	return false;
+}
+
+/*
+================
+idSessionLocal::RenderDemoFramesToMS
+
+The time of a frame of a recording made before v13, two tics a frame.
+================
+*/
+int idSessionLocal::RenderDemoFramesToMS( int frames ) const {
+	return Session_RenderDemoFramesToMS( frames, renderDemoUserCmdHz > 0 ? renderDemoUserCmdHz : common->GetUserCmdHz() );
+}
+
+/*
+================
+idSessionLocal::RenderDemoCurrentTimeMS
+
+Where the frame on screen is on the demo's timeline.
+================
+*/
+int idSessionLocal::RenderDemoCurrentTimeMS() const {
+	if ( readDemo == NULL ) {
+		return 0;
+	}
+	if ( renderDemoFrameClock ) {
+		// A campaign demo's levels restart their game clocks; its frames do not.
+		return static_cast<int>( Min( Max( renderDemoFrameTimeUS, static_cast<int64>( 0 ) ) / 1000,
+			static_cast<int64>( idMath::INT_MAX ) ) );
+	}
+	return Max( 0, currentDemoRenderView.time - renderDemoStartViewTime );
+}
+
+/*
+================
+idSessionLocal::CompleteRenderDemoFrame
+
+A frame's DC_END_FRAME was read: count it and place it on the timeline. A v13
+frame is its DSC_FRAME_TIME after the frame before it; an earlier one is two
+tics at the recording's tic rate. False when a v13 frame came without its time.
+================
+*/
+bool idSessionLocal::CompleteRenderDemoFrame() {
+	const int deltaUS = renderDemoPendingFrameDeltaUS;
+	renderDemoPendingFrameDeltaUS = -1;
+	if ( renderDemoTimedFrames && deltaUS < 0 ) {
+		return false;
+	}
+	numDemoFrames++;
+	renderDemoPrevFrameTimeUS = renderDemoFrameTimeUS;
+	if ( numDemoFrames == 1 ) {
+		renderDemoPrevFrameTimeUS = 0;
+		renderDemoFrameTimeUS = 0;
+	} else if ( renderDemoTimedFrames ) {
+		renderDemoFrameTimeUS += deltaUS;
+	} else {
+		const int userCmdHz = Max( 1, renderDemoUserCmdHz > 0 ? renderDemoUserCmdHz : common->GetUserCmdHz() );
+		renderDemoFrameTimeUS = static_cast<int64>( numDemoFrames - 1 ) * USERCMD_PER_DEMO_FRAME * 1000000 / userCmdHz;
+	}
+	// The levels met before this frame whose starts the trailer did not give,
+	// one that drew nothing included, start at this frame.
+	for ( int i = 0; i < renderDemoPlaySegments.Num(); i++ ) {
+		renderDemoSegment_t &segment = renderDemoPlaySegments[i];
+		if ( segment.startMS < 0 && segment.startFrame == numDemoFrames - 1 ) {
+			segment.startMS = RenderDemoCurrentTimeMS();
+		}
+	}
+	return true;
+}
+
+/*
+================
+idSessionLocal::SyncRenderDemoPlayClock
+
+Puts the playback clock in the middle of the frame on screen, which runs from
+the previous frame's time to its own, so the next frame is due after half
+this one's duration. Halfway, not at the start: a clock on a frame boundary
+would make each later update a coin flip between two frames whenever the
+display runs at the recording's rate, or capture steps by its frame time.
+================
+*/
+void idSessionLocal::SyncRenderDemoPlayClock() {
+	if ( aviCaptureMode ) {
+		// Capture steps a fixed interval: half of one before the frame on
+		// screen ends, every step samples the middle of an interval.
+		renderDemoPlayClockUS = static_cast<double>( renderDemoFrameTimeUS ) - 0.5 * RenderDemoCaptureStepUS();
+	} else {
+		renderDemoPlayClockUS = 0.5 * ( static_cast<double>( renderDemoPrevFrameTimeUS ) +
+			static_cast<double>( renderDemoFrameTimeUS ) );
+	}
+	renderDemoPlayRealClockUS = -1.0;
+}
+
+/*
+================
+idSessionLocal::RenderDemoCaptureStepUS
+
+The recording time one captured frame covers: com_aviDemoTics tics.
+================
+*/
+double idSessionLocal::RenderDemoCaptureStepUS() const {
+	const int userCmdHz = Max( 1, renderDemoUserCmdHz > 0 ? renderDemoUserCmdHz : common->GetUserCmdHz() );
+	return com_aviDemoTics.GetInteger() * 1000000.0 / userCmdHz;
+}
+
+/*
+================
+idSessionLocal::RenderDemoPlaybackElapsedUS
+
+Real time since the last playback update, for the playback clock. A long
+stall (a level load, a hitch) counts as a quarter of a second at most, so
+playback never races to catch up with it. Capture steps a fixed
+com_aviDemoTics tics a frame instead.
+================
+*/
+double idSessionLocal::RenderDemoPlaybackElapsedUS() {
+	if ( aviCaptureMode ) {
+		return RenderDemoCaptureStepUS();
+	}
+	static const double MAX_PLAYBACK_STEP_US = 250000.0;
+	const double now = DemoClockUS();
+	if ( renderDemoPlayRealClockUS < 0.0 ) {
+		renderDemoPlayRealClockUS = now;
+		return 0.0;
+	}
+	const double elapsed = Min( Max( now - renderDemoPlayRealClockUS, 0.0 ), MAX_PLAYBACK_STEP_US );
+	renderDemoPlayRealClockUS = now;
+	return elapsed;
+}
+
+/*
+================
+idSessionLocal::EndRenderDemoRecordFrame
+
+Ends the gameplay frame just drawn as a recorded frame: its 2D, its time and
+DC_END_FRAME. Every gameplay draw is a frame, so the recording keeps the frame
+rate the game was played at. A frame's time is the real time since the
+previous recorded frame when that was the draw before this one; after a menu,
+a pause or a level load, which leave no frames, it is one tic. A hitch counts
+as a quarter of a second at most, more than the game itself catches up on.
+================
+*/
+void idSessionLocal::EndRenderDemoRecordFrame() {
+	if ( writeDemo == NULL ) {
+		return;
+	}
+	static const double MAX_RECORDED_FRAME_US = 250000.0;
+	renderSystem->WriteDemoPics();
+
+	const double now = DemoClockUS();
+	int deltaUS = 0;
+	if ( renderDemoRecordFrames > 0 ) {
+		if ( renderDemoRecordLastFrameDraw == renderDemoDrawSerial - 1 ) {
+			deltaUS = static_cast<int>( Min( Max( now - renderDemoRecordLastFrameClockUS, 0.0 ), MAX_RECORDED_FRAME_US ) );
+		} else {
+			deltaUS = 1000000 / Max( 1, common->GetUserCmdHz() );
+		}
+	}
+	writeDemo->WriteInt( DS_SESSION );
+	writeDemo->WriteInt( DSC_FRAME_TIME );
+	writeDemo->WriteInt( deltaUS );
+	renderSystem->WriteDemoEndFrame();
+
+	renderDemoRecordTimeUS += deltaUS;
+	renderDemoRecordFrames++;
+	renderDemoRecordLastFrameClockUS = now;
+	renderDemoRecordLastFrameDraw = renderDemoDrawSerial;
+	// The levels begun since the last frame start with this one, including a
+	// level that was left again before it drew anything.
+	const int startMS = static_cast<int>( Min( renderDemoRecordTimeUS / 1000, static_cast<int64>( idMath::INT_MAX ) ) );
+	for ( int i = renderDemoRecordSegments.Num() - 1; i >= 0 && renderDemoRecordSegments[i].startMS < 0; i-- ) {
+		renderDemoRecordSegments[i].startMS = startMS;
+	}
+}
+
+/*
+================
+idSessionLocal::BeginRenderDemoSegment
+
+Starts the level that is now spawned as the recording's next segment.
+================
+*/
+void idSessionLocal::BeginRenderDemoSegment( const char *reason ) {
+	if ( rw == NULL || sw == NULL ) {
+		return;
+	}
+	// An armed recording's file opens with its first level.
+	if ( renderDemoRecordFile == NULL && !OpenRenderDemoRecordFile() ) {
+		renderDemoRecordState = RENDER_DEMO_RECORD_IDLE;
+		renderDemoRecordPath.Clear();
+		renderDemoNextSegmentReason.Clear();
+		return;
+	}
+	renderDemoSegment_t segment;
+	segment.startFrame = renderDemoRecordFrames;
+	segment.startMS = -1;		// its first frame's time, once drawn
+	// the level load in between is no time on the timeline
+	renderDemoRecordLastFrameDraw = idMath::INT_MIN;
+	segment.map = mapSpawnData.serverInfo.GetString( "si_map", currentMapName.c_str() );
+	segment.entityFilter = mapSpawnData.serverInfo.GetString( "si_entityFilter", "" );
+	segment.reason = reason != NULL && reason[0] != '\0' ? reason : "level";
+
+	idDict record;
+	record.SetInt( "index", renderDemoRecordSegments.Num() );
+	record.SetInt( "frame", segment.startFrame );
+	record.Set( "map", segment.map );
+	record.Set( "entityFilter", segment.entityFilter );
+	record.Set( "reason", segment.reason );
+	record.SetInt( "skill", cvarSystem->GetCVarInteger( "g_skill" ) );
+	renderDemoRecordFile->WriteInt( DS_SESSION );
+	renderDemoRecordFile->WriteInt( DSC_SEGMENT );
+	renderDemoRecordFile->WriteDict( record );
+	// Nothing in the segment refers to a string written before it, so its
+	// table stays bounded across a long campaign and playback can begin a
+	// segment from scratch.
+	renderDemoRecordFile->ResetHashStrings();
+
+	writeDemo = renderDemoRecordFile;
+	renderDemoRecordState = RENDER_DEMO_RECORD_RECORDING;
+	// the level's complete sound and world state, then every visible
+	// definition again as it is drawn
+	sw->StartWritingDemo( writeDemo );
+	rw->StartWritingDemo( writeDemo );
+	renderDemoRecordFile->WriteInt( DS_SESSION );
+	renderDemoRecordFile->WriteInt( DSC_SEGMENT_READY );
+	renderDemoRecordFile->WriteDict( idDict() );
+
+	renderDemoRecordSegments.Append( segment );
+	renderDemoNextSegmentReason.Clear();
+	common->Printf( "RENDER_DEMO_SEGMENT record index=%d frame=%d reason=%s map=%s filter=%s\n",
+		renderDemoRecordSegments.Num() - 1, segment.startFrame, segment.reason.c_str(),
+		segment.map.c_str(), segment.entityFilter.c_str() );
+}
+
+/*
+================
+idSessionLocal::SuspendRenderDemoRecording
+
+A single-player level is going away; nothing is written until the next one.
+================
+*/
+void idSessionLocal::SuspendRenderDemoRecording() {
+	if ( renderDemoRecordState != RENDER_DEMO_RECORD_RECORDING ) {
+		return;
+	}
+	if ( sw != NULL ) {
+		sw->StopWritingDemo();
+	}
+	if ( rw != NULL ) {
+		rw->StopWritingDemo();
+	}
+	writeDemo = NULL;
+	renderDemoRecordState = RENDER_DEMO_RECORD_SUSPENDED;
+	common->DPrintf( "render demo %s suspended after %d frames\n", renderDemoRecordPath.c_str(), renderDemoRecordFrames );
+}
+
+/*
+================
+idSessionLocal::ContinueRenderDemoAfterMapChange
+
+ExecuteMapChange has spawned a level. A campaign recording that is armed or
+between levels records it as its next segment; anything but single-player
+play ends the recording instead.
+================
+*/
+void idSessionLocal::ContinueRenderDemoAfterMapChange() {
+	if ( renderDemoRecordState != RENDER_DEMO_RECORD_ARMED &&
+		 renderDemoRecordState != RENDER_DEMO_RECORD_SUSPENDED ) {
+		return;
+	}
+	if ( IsMultiplayer() || idAsyncNetwork::multiViewDemo.IsPlaying() || readDemo != NULL || !mapSpawned ) {
+		common->Printf( "Campaign recording ends: %s is not a single-player level.\n",
+			mapSpawnData.serverInfo.GetString( "si_map", "the new map" ) );
+		StopRecordingRenderDemo();
+		return;
+	}
+	BeginRenderDemoSegment( renderDemoNextSegmentReason.c_str() );
+}
+
+/*
+================
+idSessionLocal::PrintRenderDemoRecordStatus
+================
+*/
+void idSessionLocal::PrintRenderDemoRecordStatus() {
+	static const char *const states[] = { "idle", "armed", "recording", "suspended" };
+	const int state = idMath::ClampInt( 0, 3, static_cast<int>( renderDemoRecordState ) );
+	const renderDemoSegment_t *segment = renderDemoRecordSegments.Num() > 0
+		? &renderDemoRecordSegments[renderDemoRecordSegments.Num() - 1] : NULL;
+	common->Printf( "RENDER_DEMO_RECORDING state=%s path=%s frames=%d seconds=%d segments=%d map=%s elapsed=%d\n",
+		states[state], renderDemoRecordPath.IsEmpty() ? "-" : renderDemoRecordPath.c_str(),
+		renderDemoRecordFrames, static_cast<int>( renderDemoRecordTimeUS / 1000000 ),
+		renderDemoRecordSegments.Num(), segment != NULL ? segment->map.c_str() : "-",
+		IsRenderDemoRecording() ? ( Sys_Milliseconds() - renderDemoRecordStartMsec ) / 1000 : 0 );
+}
+
+/*
+================
+idSessionLocal::ResetRenderDemoPlaybackSession
+
+Called as playback opens activeRenderDemoName. A clean campaign demo's
+trailer supplies its duration and level starts before any are reached.
+================
+*/
+void idSessionLocal::ResetRenderDemoPlaybackSession() {
+	CloseRenderDemoLevelLoad();
+	renderDemoFrameClock = false;
+	renderDemoUserCmdHz = 0;
+	renderDemoPlayHeader.Clear();
+	renderDemoPlaySegments.Clear();
+	renderDemoPlaySegment = -1;
+	renderDemoPlayMap.Clear();
+
+	idDict summary;
+	if ( !idDemoFile::ReadTrailer( activeRenderDemoName.c_str(), summary ) ||
+		 summary.GetInt( "version" ) < OPENQ4_RENDERDEMO_SESSION_VERSION ) {
+		return;
+	}
+	renderDemoUserCmdHz = idMath::ClampInt( 0, 1000, summary.GetInt( "userCmdHz" ) );
+	renderDemoPlayHeader.SetInt( "frames", Max( 0, summary.GetInt( "frames" ) ) );
+	renderDemoPlayHeader.SetInt( "durationMS", DemoSummaryDurationMS( summary ) );
+	const bool timedFrames = summary.GetInt( "version" ) >= OPENQ4_RENDERDEMO_FRAME_TIME_VERSION;
+	const int count = idMath::ClampInt( 0, 4096, summary.GetInt( "segments" ) );
+	for ( int i = 0; i < count; i++ ) {
+		renderDemoSegment_t segment;
+		if ( !DemoParseSegmentSummary( summary.GetString( va( "segment%d", i ) ), segment ) ) {
+			// A malformed list is only a convenience lost; segments are still met.
+			renderDemoPlaySegments.Clear();
+			break;
+		}
+		if ( !timedFrames ) {
+			segment.startMS = RenderDemoFramesToMS( segment.startFrame );
+		}
+		if ( renderDemoPlaySegments.Num() > 0 &&
+			 segment.startFrame < renderDemoPlaySegments[renderDemoPlaySegments.Num() - 1].startFrame ) {
+			renderDemoPlaySegments.Clear();
+			break;
+		}
+		renderDemoPlaySegments.Append( segment );
+	}
+}
+
+/*
+================
+idSessionLocal::CloseRenderDemoLevelLoad
+
+Ends the media load a segment's first records opened, purging what the
+previous level used and this one does not.
+================
+*/
+void idSessionLocal::CloseRenderDemoLevelLoad() {
+	if ( !renderDemoLevelLoadOpen ) {
+		return;
+	}
+	renderDemoLevelLoadOpen = false;
+	renderSystem->EndLevelLoad();
+	soundSystem->EndLevelLoad( va( "maps/%s", renderDemoPlayMap.c_str() ) );
+	declManager->EndLevelLoad();
+	if ( bse ) {
+		bse->EndLevelLoad();
+	}
+}
+
+/*
+================
+idSessionLocal::ProcessRenderDemoSessionRecord
+
+Reads the DS_SESSION record that follows its token. False when malformed;
+finished is set at a clean end, after which nothing is read.
+================
+*/
+bool idSessionLocal::ProcessRenderDemoSessionRecord( bool &finished ) {
+	finished = false;
+	int record = 0;
+	if ( readDemo->ReadInt( record ) != sizeof( record ) ) {
+		return false;
+	}
+	if ( record == DSC_FRAME_TIME ) {
+		// v13: the frame being read lasts this long after the one before it.
+		// One per frame, before its DC_END_FRAME; its single int is no dictionary.
+		static const int MAX_FRAME_TIME_US = 60 * 1000000;
+		int deltaUS = -1;
+		if ( !renderDemoTimedFrames || readDemo->ReadInt( deltaUS ) != sizeof( deltaUS ) ||
+			 deltaUS < 0 || deltaUS > MAX_FRAME_TIME_US || renderDemoPendingFrameDeltaUS >= 0 ) {
+			return false;
+		}
+		renderDemoPendingFrameDeltaUS = deltaUS;
+		return true;
+	}
+	idDict dict;
+	readDemo->ReadDict( dict );
+	if ( !readDemo->IsOpen() ) {
+		return false;
+	}
+
+	switch ( record ) {
+	case DSC_HEADER: {
+		// Trailer values already read stay; the header adds the rest.
+		renderDemoPlayHeader.Copy( dict );
+		const int userCmdHz = dict.GetInt( "userCmdHz" );
+		if ( userCmdHz < 10 || userCmdHz > 1000 ) {
+			return false;
+		}
+		renderDemoUserCmdHz = userCmdHz;
+		renderDemoFrameClock = true;
+		return true;
+	}
+	case DSC_SEGMENT: {
+		readDemo->ResetHashStrings();
+		renderDemoSegment_t segment;
+		segment.startFrame = numDemoFrames;
+		// a v13 level starts at its first frame's time (CompleteRenderDemoFrame)
+		segment.startMS = renderDemoTimedFrames ? -1 : RenderDemoFramesToMS( numDemoFrames );
+		segment.map = dict.GetString( "map" );
+		segment.entityFilter = dict.GetString( "entityFilter" );
+		segment.reason = dict.GetString( "reason", "level" );
+		if ( segment.map.IsEmpty() || dict.GetInt( "frame", "-1" ) != numDemoFrames ) {
+			// Its frame count must agree with the frames played: a segment
+			// out of step means the stream lost or gained frames.
+			return false;
+		}
+		int index = -1;
+		for ( int i = 0; i < renderDemoPlaySegments.Num(); i++ ) {
+			if ( renderDemoPlaySegments[i].startFrame == segment.startFrame ) {
+				index = i;
+				break;
+			}
+		}
+		if ( index < 0 ) {
+			index = 0;
+			while ( index < renderDemoPlaySegments.Num() &&
+					renderDemoPlaySegments[index].startFrame < segment.startFrame ) {
+				index++;
+			}
+			renderDemoPlaySegments.Insert( segment, index );
+		}
+		renderDemoPlaySegment = index;
+
+		// A previous segment that never reached its ready record still ends its load.
+		CloseRenderDemoLevelLoad();
+		const bool newLevel = segment.map.Icmp( renderDemoPlayMap ) != 0;
+		renderDemoPlayMap = segment.map;
+		if ( newLevel ) {
+			if ( numDemoFrames > 0 && !renderDemoSeeking && !timeDemo && !aviCaptureMode && guiLoading != NULL ) {
+				// The level loads in one indivisible step: say which one first.
+				guiLoading->SetStateString( "demo", Session_LevelDisplayName( segment.map, segment.entityFilter ).c_str() );
+				guiLoading->StateChanged( common->GetPresentationTime() );
+				openq4::NativeInputBeforeSessionChange();
+				insideExecuteMapChange = true;
+				UpdateScreen();
+				openq4::NativeInputBeforeSessionChange();
+				insideExecuteMapChange = false;
+				guiLoading->SetStateString( "demo", "" );
+			}
+			// The outgoing level's sounds stop before their shaders can be purged;
+			// the segment's sound state restarts this level's.
+			sw->StopAllSounds();
+			declManager->BeginLevelLoad();
+			renderSystem->BeginLevelLoad();
+			soundSystem->BeginLevelLoad();
+			if ( bse ) {
+				bse->BeginLevelLoad();
+			}
+			renderDemoLevelLoadOpen = true;
+		}
+		common->Printf( "RENDER_DEMO_SEGMENT play index=%d frame=%d reason=%s map=%s\n",
+			index, segment.startFrame, segment.reason.c_str(), segment.map.c_str() );
+		return true;
+	}
+	case DSC_SEGMENT_READY:
+		CloseRenderDemoLevelLoad();
+		// the level load took real time the recording never had
+		renderDemoPlayRealClockUS = -1.0;
+		return true;
+	case DSC_END:
+		CloseRenderDemoLevelLoad();
+		finished = true;
+		return true;
+	default:
+		// A later minor revision's record: its dictionary was read, so skip it.
+		common->DPrintf( "Render demo '%s': skipped session record %d\n", activeRenderDemoName.c_str(), record );
+		return true;
+	}
+}
+
+/*
+================
+idSessionLocal::SeekRenderDemoSegment
+
+Moves to the start of the next level, or back to the start of this one (the
+previous one when already near its start), as a media player's chapters do.
+================
+*/
+bool idSessionLocal::SeekRenderDemoSegment( int direction ) {
+	if ( readDemo == NULL || !renderDemoFrameClock || renderDemoPlaySegments.Num() == 0 ||
+		 timeDemo || aviCaptureMode ) {
+		return false;
+	}
+	const int reference = renderDemoSeeking ? renderDemoSeekTargetMS : DemoCurrentRenderTimeMS( *this );
+	int target = -1;
+	if ( direction > 0 ) {
+		for ( int i = 0; i < renderDemoPlaySegments.Num(); i++ ) {
+			const int start = renderDemoPlaySegments[i].startMS;
+			if ( start > reference ) {
+				target = start;
+				break;
+			}
+		}
+	} else {
+		static const int RESTART_LEVEL_WINDOW_MS = 2000;
+		for ( int i = renderDemoPlaySegments.Num() - 1; i >= 0; i-- ) {
+			// a level whose start is not known yet (-1) is never before this one
+			const int start = renderDemoPlaySegments[i].startMS;
+			if ( start >= 0 && start < reference - RESTART_LEVEL_WINDOW_MS ) {
+				target = start;
+				break;
+			}
+		}
+		if ( target < 0 ) {
+			target = 0;
+		}
+	}
+	if ( target < 0 ) {
+		return false;
+	}
+	return SeekDemoMS( target );
+}
+
+/*
+================
+idSessionLocal::RenderDemoSegmentLabel
+
+"Level 2/5: Hangar Defense" for the playback overlay.
+================
+*/
+idStr idSessionLocal::RenderDemoSegmentLabel() const {
+	if ( renderDemoPlaySegment < 0 || renderDemoPlaySegment >= renderDemoPlaySegments.Num() ) {
+		return DemoLocalized( "#str_41551" );
+	}
+	const renderDemoSegment_t &segment = renderDemoPlaySegments[renderDemoPlaySegment];
+	const idStr level = Session_LevelDisplayName( segment.map, segment.entityFilter );
+	const int known = renderDemoPlayHeader.GetInt( "frames" ) > 0 ? renderDemoPlaySegments.Num() : 0;
+	if ( known > 0 ) {
+		return va( "%s %d/%d: %s", DemoLocalized( "#str_41583" ), renderDemoPlaySegment + 1, known, level.c_str() );
+	}
+	return va( "%s %d: %s", DemoLocalized( "#str_41583" ), renderDemoPlaySegment + 1, level.c_str() );
 }

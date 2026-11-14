@@ -74,6 +74,26 @@ static const char *R_FindMissingQ4StockImageFallback( const char *imageName ) {
 	idStr canonicalName = imageName;
 	canonicalName.BackSlashesToSlashes();
 	canonicalName.StripFileExtension();
+	// The recovered tactical trooper material misspells its own texture folder.
+	// Keep the authored source first and salt the generated cache exactly as for
+	// the retail fallbacks below, so an installed correction takes precedence.
+	if ( FS_AwakeningActive() ) {
+		if ( canonicalName.Icmp( "textures/common/white" ) == 0 ) {
+			return "gfx/guis/white.tga";
+		}
+		if ( canonicalName.Icmp( "gfx/effects/fluids_drips/drop_additive" ) == 0 ) {
+			return "makeIntensity( gfx/effects/fluids_drips/drop_blue.tga )";
+		}
+		if ( canonicalName.Icmp( "gfx/effects/fire/p_fire2a" ) == 0 ) {
+			return "gfx/effects/fire/fire2a.tga";
+		}
+		if ( canonicalName.Icmp( "downsize( models/monsters/a4x_tactical/q4x_tt_body_s, 1)" ) == 0 ) {
+			return "downsize( models/monsters/q4x_tactical/q4x_tt_body_s, 1)";
+		}
+		if ( canonicalName.Icmp( "models/monsters/a4x_tactical/q4x_tt_body_s" ) == 0 ) {
+			return "models/monsters/q4x_tactical/q4x_tt_body_s.tga";
+		}
+	}
 
 	struct q4StockImageFallback_t {
 		const char *missingName;
@@ -688,6 +708,7 @@ idImageUploadErrorScope::~idImageUploadErrorScope() {
 
 void idImage::ActuallyLoadImage( bool fromBackEnd ) {
 	if ( !R_ImagePolicyOperationAllowed() ) return;
+	R_RenderThread_Sync( "image content" );
 	if ( !R_ImagePolicyContentMutation() ) return;
 
 
@@ -702,11 +723,13 @@ void idImage::ActuallyLoadImage( bool fromBackEnd ) {
 	if ( scratchImage ) {
 		DeriveOpts();
 		AllocImage();
+		generatedCacheContent = false;
 		return;
 	}
 
 	if ( generatorFunction ) {
 		generatorFunction( this );
+		generatedCacheContent = false;
 		return;
 	}
 
@@ -733,6 +756,7 @@ void idImage::ActuallyLoadImage( bool fromBackEnd ) {
                     SubImageUpload(part.level,0,0,part.destZ,part.width,part.height,prepared->GetImageData(i));}
             }
             loadedSourceName=descriptor.file.qpath;
+            generatedCacheContent = source == ICS_GENERATED;
             consumedLoad.Loaded(source);
             return;
         }
@@ -1014,6 +1038,7 @@ void idImage::ActuallyLoadImage( bool fromBackEnd ) {
 				}
 
 				defaulted = true;
+				generatedCacheContent = false;
 				return;
 			}
 
@@ -1111,6 +1136,7 @@ void idImage::ActuallyLoadImage( bool fromBackEnd ) {
 					}
 
 					defaulted = true;
+					generatedCacheContent = false;
 					return;
 				}
 
@@ -1149,6 +1175,7 @@ void idImage::ActuallyLoadImage( bool fromBackEnd ) {
 		}
 	}
 	loadedSourceName = selectedSourceName;
+	generatedCacheContent = consumedSource == ICS_GENERATED;
     consumedLoad.Reduction(consumedReduction);
 	consumedLoad.Loaded(consumedSource);
 }
@@ -1502,7 +1529,22 @@ bool idImage::CopyFramebuffer( int x, int y, int imageWidth, int imageHeight,
 	const GLenum copyTarget = isCube
 		? GL_TEXTURE_CUBE_MAP_POSITIVE_X_EXT + cubeFace : GL_TEXTURE_2D;
 
+	// A file texture (a stock remote-camera screen) is immutable, often
+	// block-compressed storage: a blit into it leaves the framebuffer
+	// incomplete. Give it a fresh single-level RGBA8 texture of this size.
+	if ( NeedsColorCopyRespecification( imageWidth, imageHeight ) ) {
+		RespecifyColorCopyTarget( imageWidth, imageHeight );
+		if ( !IsLoaded() || opts.width != imageWidth || opts.height != imageHeight ) {
+			return false;
+		}
+	}
+
 	const bool readingFromRenderTexture = ( backEnd.renderTexture != NULL ) && ( backEnd.renderTexture->GetNumColorImages() > 0 );
+	// A window view's multisampled stand-in (draw_common.cpp) is read like a
+	// multisampled render texture: glCopyTexSubImage2D cannot read it, a blit
+	// resolves it.
+	const bool readingFromMultisampledStandIn = !readingFromRenderTexture
+		&& R_DefaultFramebufferHandle() != 0 && R_DefaultFramebufferSamples() > 1;
 	const GLenum readAttachment = GL_COLOR_ATTACHMENT0;
 	bool needsStorageResize = ( opts.width != imageWidth ) || ( opts.height != imageHeight );
 
@@ -1537,7 +1579,8 @@ bool idImage::CopyFramebuffer( int x, int y, int imageWidth, int imageHeight,
 	opts.width = imageWidth;
 	opts.height = imageHeight;
 
-	if ( readingFromRenderTexture && ( GLEW_EXT_framebuffer_blit || GLEW_ARB_framebuffer_object || GLEW_VERSION_3_0 ) ) {
+	if ( ( readingFromRenderTexture || readingFromMultisampledStandIn )
+			&& ( GLEW_EXT_framebuffer_blit || GLEW_ARB_framebuffer_object || GLEW_VERSION_3_0 ) ) {
 		GLint previousReadFbo = 0;
 		GLint previousDrawFbo = 0;
 		GLint previousReadBuffer = GL_BACK;
@@ -1564,7 +1607,8 @@ bool idImage::CopyFramebuffer( int x, int y, int imageWidth, int imageHeight,
 			glTexParameterf( textureTarget, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
 		}
 
-		glBindFramebuffer( GL_READ_FRAMEBUFFER, backEnd.renderTexture->GetDeviceHandle() );
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, readingFromRenderTexture
+			? backEnd.renderTexture->GetDeviceHandle() : R_DefaultFramebufferHandle() );
 		glReadBuffer( readAttachment );
 
 		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, copyFbo );
@@ -1580,6 +1624,16 @@ bool idImage::CopyFramebuffer( int x, int y, int imageWidth, int imageHeight,
 		}
 
 		glBlitFramebuffer( x, y, x + imageWidth, y + imageHeight, 0, 0, imageWidth, imageHeight, GL_COLOR_BUFFER_BIT, GL_NEAREST );
+		{
+			// FPS-05: a blit out of a multisampled target is a resolve.
+			extern void R_CountMSAAResolve( bool depth );
+			const int sourceSamples = readingFromRenderTexture
+				? backEnd.renderTexture->GetColorImage( 0 )->GetOpts().numMSAASamples
+				: readingFromMultisampledStandIn ? 2 : 0;
+			if ( sourceSamples > 1 ) {
+				R_CountMSAAResolve( false );
+			}
+		}
 		if ( scissorWasEnabled ) {
 			glScissor( previousScissorBox[0], previousScissorBox[1], previousScissorBox[2], previousScissorBox[3] );
 			glEnable( GL_SCISSOR_TEST );
@@ -1762,6 +1816,10 @@ bool idImage::CopyDepthbuffer( int x, int y, int imageWidth, int imageHeight,
 		}
 
 		glBlitFramebuffer( x, y, x + imageWidth, y + imageHeight, 0, 0, imageWidth, imageHeight, GL_DEPTH_BUFFER_BIT, GL_NEAREST );
+		if ( sourceDepthIsMSAA ) {
+			extern void R_CountMSAAResolve( bool depth );
+			R_CountMSAAResolve( true );	// FPS-05
+		}
 
 		if ( scissorWasEnabled ) {
 			glScissor( previousScissorBox[0], previousScissorBox[1], previousScissorBox[2], previousScissorBox[3] );
@@ -2144,6 +2202,7 @@ idImage::SetSamplerState
 ========================
 */
 void idImage::SetSamplerState( textureFilter_t tf, textureRepeat_t tr ) {
+	R_RenderThread_Sync( "image content" );
 	if ( tf == filter && tr == repeat ) {
 		return;
 	}

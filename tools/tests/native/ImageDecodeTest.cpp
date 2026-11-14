@@ -2,7 +2,7 @@
 #include "src/idlib/containers/List.h"
 #include <stdarg.h>
 extern "C" {
-#include "src/imagetools/jpeg-6/jpeglib.h"
+#include "src/external/jpeg-6/jpeglib.h"
 }
 
 int ImageTgaFixtures( );

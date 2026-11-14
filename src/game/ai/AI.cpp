@@ -468,7 +468,7 @@ void idAI::Restore( idRestoreGame *savefile ) {
 	move.Restore( savefile );
 	savedMove.Restore( savefile );
 
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	savefile->ReadBool( restorePhysics );
 	if ( restorePhysics ) {
 		RestorePhysics( &physicsObj );
@@ -3905,7 +3905,6 @@ bool idAI::AttackMelee ( const char *attackName, const idDict* meleeDict ) {
 	float damageScale = spawnArgs.GetFloat( "damageScale", "1" ) * enemyEnt->spawnArgs.GetFloat ( "selfMeleeDamageScale", "1" );
 
 	//if attacker is a melee superhero, damageScale is way increased
-	idAI* enemyAI = static_cast<idAI*>(enemyEnt);
 	if( aifl.meleeSuperhero)	{
 		if( damageScale >=1 )	{
 			damageScale *= 6;
@@ -3915,7 +3914,7 @@ bool idAI::AttackMelee ( const char *attackName, const idDict* meleeDict ) {
 	}
 	
 	//if the defender is a melee superhero, damageScale is way decreased
-	if( enemyAI->aifl.meleeSuperhero)	{
+	if ( enemyEnt->IsType( idAI::Type ) && static_cast<idAI*>( enemyEnt )->aifl.meleeSuperhero )	{
 		damageScale = 0.5f;
 	}
 
@@ -4604,6 +4603,29 @@ bool idAI::UpdateAnimationControllers( void ) {
 		}
 	}
 	
+	return true;
+}
+
+// A medic leading an escort can be boxed in by an idle follower. Use the
+// normal move-aside tactic, with its AAS search and completion handling, rather
+// than changing collision or interrupting a scripted/combat move.
+bool idAI::RequestMoveAside( idActor *requester ) {
+	if ( DebugFilter( ai_debugMove ) ) {
+		gameLocal.Printf( "aiMoveAside: name=%s requester=%s leader=%s scripted=%d action=%d done=%d disabled=%d tether=%d enemy=%d tactic=%d mask=%x\n",
+			GetName(), requester ? requester->GetName() : "none", leader ? leader->GetName() : "none",
+			aifl.scripted, aifl.action, move.fl.done, move.fl.disabled, IsTethered(), enemy.ent != NULL,
+			combat.tacticalCurrent, combat.tacticalMaskAvailable );
+	}
+	if ( !requester || requester != leader || requester->team != team ||
+		requester->health <= 0 || IsHidden() || aifl.dead || aifl.scripted ||
+		aifl.action || !move.fl.done || move.fl.disabled || IsTethered() || enemy.ent ||
+		combat.tacticalCurrent == AITACTICAL_MOVE_PLAYERPUSH ||
+		!( combat.tacticalMaskAvailable & AITACTICAL_MOVE_PLAYERPUSH_BIT ) ) {
+		return false;
+	}
+	pusher = requester;
+	aifl.pushed = true;
+	ForceTacticalUpdate();
 	return true;
 }
 
@@ -6134,6 +6156,9 @@ void idAI::SetScript( const char* scriptName, const char* funcName ) {
 	} else if ( !idStr::Icmp ( scriptName, "postWeaponDestroyed" ) ) {
 		// hax: this is a Gladiator/Light Tank only script and I don't want to store it on every AI type..
 		//	I also don't want it generating the warning below in this case.
+	} else if ( !idStr::Icmp ( scriptName, "recharge" ) || !idStr::Icmp ( scriptName, "teleport" ) ) {
+		// openQ4: Makron-only scripts, read by rvMonsterBossMakron::Spawn from
+		//	its own spawnArgs. Retail warned about them on every Makron spawn.
 	} else {
 		gameLocal.Warning ( "unknown script '%s' specified on entity '%s'", scriptName, name.c_str() );
 	}

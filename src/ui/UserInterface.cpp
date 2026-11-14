@@ -52,6 +52,8 @@ If you have questions concerning this license or the applicable additional terms
 #include <limits>
 #include <cstring>
 #include <unordered_set>
+#include <functional>
+#include <typeinfo>
 #include "../idlib/ParserSourceObserver.h"
 #include "../framework/DeclReferenceObserver.h"
 
@@ -173,7 +175,7 @@ void idUserInterfaceManaged::RefreshThinking() {
 bool UI_IsRetainedPath( const char *qpath ) {
 	if ( qpath == NULL ) { return false; }
 	const int length = idStr::Length( qpath );
-	return length >= 5 && idStr::Icmp( qpath + length - 5, ".q4ui" ) == 0;
+	return length >= 4 && idStr::Icmp( qpath + length - 4, ".rui" ) == 0;
 }
 
 idUserInterfaceManaged *UI_CreateForPath( const char *qpath, bool managed ) {
@@ -798,6 +800,73 @@ bool UI_RunLegacyWindowAction( idUserInterface *gui, const char *windowName, boo
 	return legacy->RunWindowAction( windowName, back, command );
 }
 
+bool idUserInterfaceLocal::StepFocus( int direction, idStr &report ) {
+	report.Clear();
+	if ( desktop == NULL ) {
+		return false;
+	}
+	if ( direction != 0 ) {
+		// The same event a menu's arrow key delivers, raised here rather than by a device.
+		sysEvent_t event;
+		memset( &event, 0, sizeof( event ) );
+		event.evType = SE_KEY;
+		event.evValue = direction > 0 ? K_DOWNARROW : K_UPARROW;
+		event.evValue2 = 1;
+		HandleEvent( &event, time, NULL );
+		event.evValue2 = 0;
+		HandleEvent( &event, time, NULL );
+	}
+	idWindow *focus = desktop->GetFocusedChild();
+	if ( focus == NULL ) {
+		report = "focus=- ";
+		return true;
+	}
+	bool shown = true;
+	for ( idWindow *reach = focus; reach != NULL; reach = reach->GetParent() ) {
+		shown = shown && reach->visible && !reach->noEvents;
+	}
+	const idRectangle &rect = focus->drawRect;
+	report = va( "focus=%s rect=%.0f,%.0f,%.0f,%.0f shown=%d", focus->GetName(), rect.x, rect.y, rect.w, rect.h, shown ? 1 : 0 );
+	return true;
+}
+
+bool idUserInterfaceLocal::FocusWithin( const char *ancestorName, idStr &focusName, idRectangle &rect, float &viewHeight ) {
+	if ( desktop == NULL || ancestorName == NULL || ancestorName[ 0 ] == '\0' ) {
+		return false;
+	}
+	idWindow *focus = desktop->GetFocusedChild();
+	drawWin_t *found = desktop->FindChildByName( ancestorName );
+	idWindow *ancestor = found != NULL ? found->win : NULL;
+	if ( focus == NULL || ancestor == NULL || ancestor->GetParent() == NULL ) {
+		return false;
+	}
+	rect = focus->drawRect;
+	for ( idWindow *reach = focus->GetParent(); reach != ancestor; reach = reach->GetParent() ) {
+		if ( reach == NULL ) {
+			return false;
+		}
+		rect.x += reach->drawRect.x;
+		rect.y += reach->drawRect.y;
+	}
+	focusName = focus->GetName();
+	viewHeight = ancestor->GetParent()->drawRect.h;
+	return true;
+}
+
+bool UI_LegacyFocusWithin( idUserInterface *gui, const char *ancestorName, idStr &focusName, idRectangle &rect, float &viewHeight ) {
+	idUserInterfaceLocal *legacy = dynamic_cast<idUserInterfaceLocal *>( gui );
+	return legacy != NULL && legacy->FocusWithin( ancestorName, focusName, rect, viewHeight );
+}
+
+bool UI_StepLegacyFocus( idUserInterface *gui, int direction, idStr &report ) {
+	idUserInterfaceLocal *legacy = dynamic_cast<idUserInterfaceLocal *>( gui );
+	if ( legacy == NULL ) {
+		report.Clear();
+		return false;
+	}
+	return legacy->StepFocus( direction, report );
+}
+
 bool idUserInterfaceLocal::HasWindow( const char *windowName ) const {
 	return desktop != NULL && windowName != NULL && windowName[ 0 ] != '\0' && desktop->FindChildByName( windowName ) != NULL;
 }
@@ -899,6 +968,7 @@ void idUserInterfaceManagerLocal::SetAspectCorrection( bool enabled ) {
 }
 
 void idUserInterfaceManagerLocal::BeginLevelLoad() {
+	RetainedUI_PrecacheModelWorlds();
 	ClearHudPrimitives();
 	idRetainedHud::Precache();
 	int c = guis.Num();
@@ -1186,6 +1256,7 @@ idUserInterfaceLocal::idUserInterfaceLocal( bool managed ) : idUserInterfaceMana
 idUserInterfaceLocal::~idUserInterfaceLocal() {
 	delete retainedHud;
 	delete remastered;
+	delete essentialHud; essentialHud = nullptr;
 	delete desktop;
 	desktop = NULL;
 }
@@ -1210,11 +1281,27 @@ void idUserInterfaceLocal::SetInteractive(bool interactive) {
 	this->interactive = interactive;
 }
 
-bool idUserInterfaceLocal::InitFromFile( const char *qpath, bool rebuild, bool cache ) { 
+// Everything the HUD presentations derive from the dictionary (what was last
+// written to it, the evaluated-state cache, the pickup lines) and, when the
+// source changes, from the source (its routes).
+void idUserInterfaceLocal::ResetHudPresentation( bool sourceChanged ) {
 	evaluatedHudValid = false;
+	legacyPublishedValid = false;
+	publishedFrameValid = false;
+	legacyPickups[0] = LegacyPickupLine();
+	legacyPickups[1] = LegacyPickupLine();
+	legacyPickupNewest = 0;
+	if ( sourceChanged ) {
+		hudRoute = HudRoute();
+	}
+}
+
+bool idUserInterfaceLocal::InitFromFile( const char *qpath, bool rebuild, bool cache ) { 
+	ResetHudPresentation( true );
 	evaluatedHudState.Clear();
 	delete retainedHud; retainedHud = NULL;
-	delete remastered; remastered = NULL;
+	delete remastered;
+	delete essentialHud; essentialHud = nullptr; remastered = NULL;
 
 	if ( !( qpath && *qpath ) ) { 
 		return false;
@@ -1233,6 +1320,9 @@ bool idUserInterfaceLocal::InitFromFile( const char *qpath, bool rebuild, bool c
 	}
 
 	source = qpath;
+	// openQ4: The Awakening's HUDs are parsed from openQ4's laid-out
+	// definitions of them; a GUI keeps the name the game and its saves know.
+	definition = literalDefinition ? qpath : idLegacyHudLayout::DefinitionFor( qpath );
 	state.Set( "text", "Test Text!" );
 
 	bool parseOk = true;
@@ -1243,7 +1333,7 @@ bool idUserInterfaceLocal::InitFromFile( const char *qpath, bool rebuild, bool c
 	//Load the timestamp so reload guis will work correctly
 	fileSystem->ReadFile(qpath, NULL, &timeStamp);
 
-	if (!UI_LegacyObservationLoad(this,src,qpath)) src.LoadFile( qpath );
+	if (!UI_LegacyObservationLoad(this,src,qpath)) src.LoadFile( definition );
 
 	if ( src.IsLoaded() ) {
 		idToken token;
@@ -1308,6 +1398,11 @@ bool idUserInterfaceLocal::InitFromFile( const char *qpath, bool rebuild, bool c
 		remastered = new idRemasteredHud( document );
 		remastered->Preload( source.c_str() );
 	}
+	if ( const char *document = idRemasteredHud::AirDocumentFor( source.c_str() );
+            document && !idRemasteredHud::Enabled() && src.IsLoaded() && parseOk ) {
+        essentialHud = new idRemasteredHud( document );
+        essentialHud->Preload( source.c_str() );
+    }
 	UI_LegacyObservationLoaded(this,src.IsLoaded());
 	levelLoadCache->Finish( src.IsLoaded() && parseOk && rebuild );
 	if (levelLoadCache->valid && desktop->CanKeepForLevelLoad()) {
@@ -1340,6 +1435,13 @@ bool idUserInterfaceLocal::KeepForLevelLoad() {
         static_cast<int>(levelLoadCache->windowDefaults.size()));
     desktop->ReadFromSaveGame(&defaults);
     desktop->RefreshForLevelLoad();
+    // The windows are back at their authored defaults, as a reload leaves
+    // them. The Remastered peers were joined to the previous map's windows:
+    // they join again at their next draw, and the pickup lines start empty.
+    ResetHudPresentation( false );
+    evaluatedHudState.Clear();
+    if ( remastered ) { remastered->Rejoin(); }
+    if ( essentialHud ) { essentialHud->Rejoin(); }
     // Preserve the parsed tree, but repeat the backend initialization and
     // activation work that a map-change reload performed.
     initialized = false;
@@ -1383,11 +1485,15 @@ const char *idUserInterfaceLocal::HandleEvent( const sysEvent_t *event, int _tim
 
 void idUserInterfaceLocal::HandleNamedEvent ( const char* eventName ) {
 	evaluatedHudValid = false;
+	// The stock interface's Remastered pickup lines read their slots in the event.
+	if ( !idStr::Icmp( eventName, "itemPickup" ) ) {
+		PublishLegacyPickup();
+	}
 	desktop->RunNamedEvent( eventName );
 	// The Remastered layout answers the same events as the stock windows,
 	// including those sent before its first frame, which it replays.
 	if ( !remastered ) {
-		const char *document = idRemasteredHud::DocumentFor( source.c_str() );
+		const char *document = ResolveHudRoute().document;
 		if ( document && idRemasteredHud::Enabled() ) {
 			remastered = new idRemasteredHud( document );
 		}
@@ -1395,6 +1501,7 @@ void idUserInterfaceLocal::HandleNamedEvent ( const char* eventName ) {
 	if ( remastered ) {
 		remastered->ForwardEvent( eventName );
 	}
+	if ( essentialHud ) { essentialHud->ForwardEvent( eventName ); }
 }
 
 void idUserInterfaceLocal::Redraw( int _time, bool useAspectCorrection ) {
@@ -1436,14 +1543,8 @@ void idUserInterfaceLocal::Redraw( int _time, bool useAspectCorrection ) {
 		float xExpand = 0.0f;
 		float yExpand = 0.0f;
 		uiManagerLocal.dc.GetVirtualScreenExpansion( desktop->forceAspectWidth, desktop->forceAspectHeight, xExpand, yExpand );
-		SetStateFloat( "virtual_screen_x_expand", xExpand );
-		SetStateFloat( "virtual_screen_y_expand", yExpand );
-		// Physical aspect of the region the authored canvas covers.  The expanded
-		// logical area always maps onto the whole 2D viewport, so this is the only
-		// value a gui needs to size cinematic framing that has to look the same on
-		// every display, and it stays correct when aspect correction is disabled
-		// and the canvas is stretched instead of expanded.
-		SetStateFloat( "virtual_screen_aspect", uiManagerLocal.dc.GetCanvasAspect() );
+		// A HUD's layout setting, which its stock windows follow (idLegacyHudLayout).
+		PublishLegacyHud( xExpand, yExpand );
 		// openQ4: the match summary's way back names the active device's key
 		// (ui-visual-design.md 14.14): Escape, or a controller's east button,
 		// which menus take as Escape.
@@ -1462,11 +1563,36 @@ void idUserInterfaceLocal::Redraw( int _time, bool useAspectCorrection ) {
 		idRectangle cinematicRightBar;
 		idRectangle cinematicVisibleArea;
 		uiManagerLocal.dc.GetCinematic16x9Bars( desktop->forceAspectWidth, desktop->forceAspectHeight, cinematicTopBar, cinematicBottomBar, cinematicLeftBar, cinematicRightBar, cinematicVisibleArea );
-		SetStateRectangleComponents( this, { "cinematic_bar_top_x", "cinematic_bar_top_y", "cinematic_bar_top_w", "cinematic_bar_top_h" }, cinematicTopBar );
-		SetStateRectangleComponents( this, { "cinematic_bar_bottom_x", "cinematic_bar_bottom_y", "cinematic_bar_bottom_w", "cinematic_bar_bottom_h" }, cinematicBottomBar );
-		SetStateRectangleComponents( this, { "cinematic_bar_left_x", "cinematic_bar_left_y", "cinematic_bar_left_w", "cinematic_bar_left_h" }, cinematicLeftBar );
-		SetStateRectangleComponents( this, { "cinematic_bar_right_x", "cinematic_bar_right_y", "cinematic_bar_right_w", "cinematic_bar_right_h" }, cinematicRightBar );
-		SetStateRectangleComponents( this, { "cinematic_visible_area_x", "cinematic_visible_area_y", "cinematic_visible_area_w", "cinematic_visible_area_h" }, cinematicVisibleArea );
+		// Physical aspect of the region the authored canvas covers.  The expanded
+		// logical area always maps onto the whole 2D viewport, so this is the only
+		// value a gui needs to size cinematic framing that has to look the same on
+		// every display, and it stays correct when aspect correction is disabled
+		// and the canvas is stretched instead of expanded.
+		const float canvasAspect = uiManagerLocal.dc.GetCanvasAspect();
+		// These follow the view's shape, which changes with a resize, not with a
+		// frame: every GUI drawn wrote all 23 of them to its dictionary every
+		// frame. They are written when one changes, or when the dictionary was
+		// replaced (ResetHudPresentation).
+		const idRectangle *const frameRects[5] = { &cinematicTopBar, &cinematicBottomBar, &cinematicLeftBar, &cinematicRightBar, &cinematicVisibleArea };
+		float frame[23] = { xExpand, yExpand, canvasAspect };
+		for ( int i = 0; i < 5; i++ ) {
+			frame[3 + 4 * i] = frameRects[i]->x;
+			frame[4 + 4 * i] = frameRects[i]->y;
+			frame[5 + 4 * i] = frameRects[i]->w;
+			frame[6 + 4 * i] = frameRects[i]->h;
+		}
+		if ( !publishedFrameValid || memcmp( frame, publishedFrame, sizeof( frame ) ) != 0 ) {
+			publishedFrameValid = true;
+			memcpy( publishedFrame, frame, sizeof( frame ) );
+			SetStateFloat( "virtual_screen_x_expand", xExpand );
+			SetStateFloat( "virtual_screen_y_expand", yExpand );
+			SetStateFloat( "virtual_screen_aspect", uiManagerLocal.dc.GetCanvasAspect() );
+			SetStateRectangleComponents( this, { "cinematic_bar_top_x", "cinematic_bar_top_y", "cinematic_bar_top_w", "cinematic_bar_top_h" }, cinematicTopBar );
+			SetStateRectangleComponents( this, { "cinematic_bar_bottom_x", "cinematic_bar_bottom_y", "cinematic_bar_bottom_w", "cinematic_bar_bottom_h" }, cinematicBottomBar );
+			SetStateRectangleComponents( this, { "cinematic_bar_left_x", "cinematic_bar_left_y", "cinematic_bar_left_w", "cinematic_bar_left_h" }, cinematicLeftBar );
+			SetStateRectangleComponents( this, { "cinematic_bar_right_x", "cinematic_bar_right_y", "cinematic_bar_right_w", "cinematic_bar_right_h" }, cinematicRightBar );
+			SetStateRectangleComponents( this, { "cinematic_visible_area_x", "cinematic_visible_area_y", "cinematic_visible_area_w", "cinematic_visible_area_h" }, cinematicVisibleArea );
+		}
 
 		if ( gui_debugScript.GetInteger() > 4 ) {
 			static int lastDebugRedrawTime = -10000;
@@ -1484,15 +1610,27 @@ void idUserInterfaceLocal::Redraw( int _time, bool useAspectCorrection ) {
 		}
 		if ( useAspectCorrection && DrawRemasteredHud( _time ) ) return;
 		evaluatedHudValid = false;
-		if ( useAspectCorrection && DrawRetainedHud() ) return;
-		uiManagerLocal.dc.PushClipRect( uiManagerLocal.screenRect );
-		desktop->Redraw( 0, 0 );
-		uiManagerLocal.dc.PopClipRect();
+		if ( !useAspectCorrection || !DrawRetainedHud() ) {
+			// The stock interface's HUD opacity and scale (idLegacyHudLayout):
+			// the windows start their scale groups from the centre.
+			uiManagerLocal.dc.SetDrawOpacity( useAspectCorrection ? legacyOpacity : 1.0f );
+			legacyGroupX = legacyGroupY = 0;
+			uiManagerLocal.dc.PushClipRect( uiManagerLocal.screenRect );
+			desktop->Redraw( 0, 0 );
+			uiManagerLocal.dc.PopClipRect();
+			uiManagerLocal.dc.SetDrawOpacity( 1.0f );
+			uiManagerLocal.dc.SetGroupScale( 0.0f, 0.0f, 1.0f );
+		}
+		if ( useAspectCorrection ) DrawEssentialHud( _time );
 	}
 }
 
 void idUserInterfaceLocal::DrawCursor() {
 	if ( controllerNavigation ) {
+		return;
+	}
+	// A finger points for itself: touch draws no cursor (section 13.6).
+	if ( idKeyInput::LastPointerWasTouch() ) {
 		return;
 	}
 	if ( !desktop || desktop->GetFlags() & WIN_MENUGUI ) {
@@ -1511,6 +1649,7 @@ void idUserInterfaceLocal::DeleteStateVar( const char *varName ) {
 	if ( remastered ) {
 		remastered->ForwardDelete( varName );
 	}
+	if ( essentialHud ) { essentialHud->ForwardDelete( varName ); }
 }
 
 // Game HUDs republish many unchanged fields between simulation tics. Preserve
@@ -1539,6 +1678,7 @@ void idUserInterfaceLocal::SetStateString( const char *varName, const char *valu
 	if ( remastered ) {
 		remastered->ForwardState( varName, stored );
 	}
+	if ( essentialHud ) { essentialHud->ForwardState( varName, stored ); }
 }
 
 void idUserInterfaceLocal::SetStateBool( const char *varName, const bool value ) {
@@ -1553,6 +1693,7 @@ void idUserInterfaceLocal::SetStateBool( const char *varName, const bool value )
 	if ( remastered ) {
 		remastered->ForwardState( varName, stored );
 	}
+	if ( essentialHud ) { essentialHud->ForwardState( varName, stored ); }
 }
 
 void idUserInterfaceLocal::SetStateInt( const char *varName, const int value ) {
@@ -1568,6 +1709,7 @@ void idUserInterfaceLocal::SetStateInt( const char *varName, const int value ) {
 	if ( remastered ) {
 		remastered->ForwardState( varName, stored );
 	}
+	if ( essentialHud ) { essentialHud->ForwardState( varName, stored ); }
 }
 
 void idUserInterfaceLocal::SetStateFloat( const char *varName, const float value ) {
@@ -1584,6 +1726,7 @@ void idUserInterfaceLocal::SetStateFloat( const char *varName, const float value
 	if ( remastered ) {
 		remastered->ForwardState( varName, stored );
 	}
+	if ( essentialHud ) { essentialHud->ForwardState( varName, stored ); }
 }
 
 void idUserInterfaceLocal::SetStateVec4( const char *varName, const idVec4 &vector ) {
@@ -1675,7 +1818,7 @@ void idUserInterfaceLocal::Trigger(int _time) {
 }
 
 void idUserInterfaceLocal::ReadFromDemoFile( class idDemoFile *f ) {
-	evaluatedHudValid = false;
+	ResetHudPresentation( true );
 	evaluatedHudState.Clear();
 	// Restore may add legacy compatibility events beyond the parsed tree.
 	levelLoadCache.reset();
@@ -1898,7 +2041,7 @@ static bool UI_ReadSaveGameString( idFile *savefile, idStr &string, const char *
 }
 
 bool idUserInterfaceLocal::ReadFromSaveGame( idFile *savefile ) {
-	evaluatedHudValid = false;
+	ResetHudPresentation( false );
 	evaluatedHudState.Clear();
 	// Restore may add legacy compatibility events beyond the parsed tree.
 	levelLoadCache.reset();
@@ -1909,6 +2052,7 @@ bool idUserInterfaceLocal::ReadFromSaveGame( idFile *savefile ) {
 	}
 	// The Remastered peer rejoins the restored dictionary at its next draw.
 	delete remastered;
+	delete essentialHud; essentialHud = nullptr;
 	remastered = NULL;
 
 	int num = 0;
@@ -1976,6 +2120,9 @@ bool idUserInterfaceLocal::ReadFromSaveGame( idFile *savefile ) {
 	}
 
 	state = restoredState;
+	// The pickup line a save holds as the newest stays the newest: the next
+	// pickup takes the other slot instead of overwriting the line still shown.
+	legacyPickupNewest = idMath::ClampInt( 0, 1, state.GetInt( "oq4_pick_newest" ) );
 	active = restoredActive;
 	interactive = restoredInteractive;
 	uniqued = restoredUniqued;
@@ -1986,6 +2133,169 @@ bool idUserInterfaceLocal::ReadFromSaveGame( idFile *savefile ) {
 	desktop->ReadFromSaveGame( savefile );
 	SetCursor( restoredCursorX, restoredCursorY );
 
+	return true;
+}
+
+namespace {
+
+struct uiSavedWindowVar_t {
+	const char *	name;
+	idWinVar *		var;
+};
+
+}
+
+bool idUserInterfaceLocal::ReadFromSaveGameWithLayout( idFile *savefile, const char *layoutPath, int &restoredWindowValues ) {
+	restoredWindowValues = 0;
+	if ( savefile == NULL || desktop == NULL || layoutPath == NULL || layoutPath[ 0 ] == '\0' ) {
+		common->Warning( "idUserInterfaceLocal::ReadFromSaveGameWithLayout: gui '%s' has no valid input file, parsed desktop or layout",
+			source.c_str() );
+		return false;
+	}
+
+	// Two private parses of the saved definition: one consumes the save with every
+	// normal check, the other shows what that definition starts with. A window
+	// value that differs between them was changed while the game ran -- a boss bar
+	// a script made visible, for example -- and is what this GUI must keep.
+	// openQ4: a GUI that is still parsed from the saved definition (a mod's own
+	// q4xhud.gui, which no openQ4 definition replaces) reads its record directly.
+	if ( definition.Icmp( layoutPath ) == 0 ) {
+		return ReadFromSaveGame( savefile );
+	}
+	idUserInterfaceLocal saved( false );
+	idUserInterfaceLocal initial( false );
+	saved.literalDefinition = initial.literalDefinition = true;
+	if ( !saved.InitFromFile( layoutPath, true, false ) || !initial.InitFromFile( layoutPath, true, false ) ||
+		 saved.desktop == NULL || initial.desktop == NULL ) {
+		common->Warning( "idUserInterfaceLocal::ReadFromSaveGameWithLayout: gui '%s' could not parse its saved layout '%s'",
+			source.c_str(), layoutPath );
+		return false;
+	}
+	if ( !saved.ReadFromSaveGame( savefile ) ) {
+		return false;
+	}
+
+	// The same window variables the window save code writes, by script name.
+	const auto windowVars = []( const drawWin_t &window, idList<uiSavedWindowVar_t> &vars ) {
+		vars.Clear();
+		if ( window.win != NULL ) {
+			idWindow *w = window.win;
+			const uiSavedWindowVar_t fixed[] = {
+				{ "notime", &w->noTime }, { "visible", &w->visible }, { "rect", &w->rect },
+				{ "backcolor", &w->backColor }, { "matcolor", &w->matColor }, { "forecolor", &w->foreColor },
+				{ "hovercolor", &w->hoverColor }, { "bordercolor", &w->borderColor }, { "textscale", &w->textScale },
+				{ "noevents", &w->noEvents }, { "rotate", &w->rotate }, { "text", &w->text },
+				{ "background", &w->backGroundName }, { "nocursor", &w->hideCursor },
+			};
+			for ( int i = 0; i < static_cast<int>( sizeof( fixed ) / sizeof( fixed[ 0 ] ) ); i++ ) {
+				vars.Append( fixed[ i ] );
+			}
+			for ( int i = 0; i < w->definedVars.Num(); i++ ) {
+				if ( w->definedVars[ i ] != NULL && w->definedVars[ i ]->GetName()[ 0 ] != '\0' ) {
+					const uiSavedWindowVar_t defined = { w->definedVars[ i ]->GetName(), w->definedVars[ i ] };
+					vars.Append( defined );
+				}
+			}
+		} else if ( window.simp != NULL ) {
+			idSimpleWindow *s = window.simp;
+			const uiSavedWindowVar_t fixed[] = {
+				{ "text", &s->text }, { "visible", &s->visible }, { "rect", &s->rect },
+				{ "backcolor", &s->backColor }, { "matcolor", &s->matColor }, { "forecolor", &s->foreColor },
+				{ "bordercolor", &s->borderColor }, { "textscale", &s->textScale }, { "rotate", &s->rotate },
+				{ "shear", &s->shear }, { "background", &s->backGroundName }, { "nocursor", &s->hideCursor },
+			};
+			for ( int i = 0; i < static_cast<int>( sizeof( fixed ) / sizeof( fixed[ 0 ] ) ); i++ ) {
+				vars.Append( fixed[ i ] );
+			}
+		}
+	};
+	const auto findVar = []( const idList<uiSavedWindowVar_t> &vars, const char *name ) -> idWinVar * {
+		for ( int i = 0; i < vars.Num(); i++ ) {
+			if ( idStr::Icmp( vars[ i ].name, name ) == 0 ) {
+				return vars[ i ].var;
+			}
+		}
+		return NULL;
+	};
+	const auto findWindow = []( idWindow *root, const char *name, drawWin_t &found ) {
+		drawWin_t *match = root->FindChildByName( name );
+		if ( match == NULL ) {
+			return false;
+		}
+		found = *match;	// FindChildByName returns a shared static for the root itself
+		return true;
+	};
+
+	int changedValues = 0;
+	idList<uiSavedWindowVar_t> savedVars, initialVars, liveVars;
+	std::function<void( const drawWin_t & )> transfer = [&]( const drawWin_t &savedWindow ) {
+		const char *windowName = savedWindow.win != NULL ? savedWindow.win->name.c_str() : savedWindow.simp->name.c_str();
+		drawWin_t initialWindow;
+		drawWin_t liveWindow;
+		if ( windowName[ 0 ] != '\0' && findWindow( initial.desktop, windowName, initialWindow ) &&
+			 findWindow( desktop, windowName, liveWindow ) &&
+			 ( initialWindow.win != NULL ) == ( savedWindow.win != NULL ) ) {
+			windowVars( savedWindow, savedVars );
+			windowVars( initialWindow, initialVars );
+			windowVars( liveWindow, liveVars );
+			for ( int i = 0; i < savedVars.Num(); i++ ) {
+				idWinVar *savedVar = savedVars[ i ].var;
+				idWinVar *initialVar = findVar( initialVars, savedVars[ i ].name );
+				idWinVar *liveVar = findVar( liveVars, savedVars[ i ].name );
+				// GUI-state-bound variables already arrived with the state dictionary.
+				if ( initialVar == NULL || liveVar == NULL || liveVar->GetDict() != NULL ||
+					 typeid( *savedVar ) != typeid( *initialVar ) || typeid( *savedVar ) != typeid( *liveVar ) ) {
+					continue;
+				}
+				// A script `set` stores its value and clears eval, so the variable no
+				// longer follows its expression (idRegister::GetFromRegs skips it). That
+				// override matters even when the value equals the definition's: carry
+				// the saved eval with the value, or the next evaluation rewrites it.
+				// A variable still following its expression keeps eval and stays live.
+				const bool valueChanged = idStr::Cmp( savedVar->c_str(), initialVar->c_str() ) != 0;
+				const bool evalChanged = savedVar->GetEval() != initialVar->GetEval();
+				if ( !valueChanged && !evalChanged ) {
+					continue;
+				}
+				common->DPrintf( "gui '%s': restored saved %s::%s '%s' eval %d (layout '%s' starts with '%s' eval %d)\n",
+					source.c_str(), windowName, savedVars[ i ].name, savedVar->c_str(), savedVar->GetEval() ? 1 : 0,
+					layoutPath, initialVar->c_str(), initialVar->GetEval() ? 1 : 0 );
+				liveVar->Set( savedVar->c_str() );
+				liveVar->SetEval( savedVar->GetEval() );
+				changedValues++;
+			}
+		}
+		if ( savedWindow.win != NULL ) {
+			for ( int i = 0; i < savedWindow.win->drawWindows.Num(); i++ ) {
+				transfer( savedWindow.win->drawWindows[ i ] );
+			}
+		}
+	};
+
+	// The Remastered peer rejoins the restored state at its next draw, as after
+	// an ordinary restore.
+	delete remastered;
+	remastered = NULL;
+	delete essentialHud;
+	essentialHud = nullptr;
+	ResetHudPresentation( false );
+	state = saved.state;
+	legacyPickupNewest = idMath::ClampInt( 0, 1, state.GetInt( "oq4_pick_newest" ) );
+	active = saved.active;
+	interactive = saved.interactive;
+	uniqued = saved.uniqued;
+	time = saved.time;
+	activateStr = saved.activateStr;
+	pendingCmd = saved.pendingCmd;
+	returnCmd = saved.returnCmd;
+
+	drawWin_t savedDesktop;
+	savedDesktop.simp = NULL;
+	savedDesktop.win = saved.desktop;
+	transfer( savedDesktop );
+	SetCursor( saved.cursorX, saved.cursorY );
+
+	restoredWindowValues = changedValues;
 	return true;
 }
 

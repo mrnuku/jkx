@@ -370,6 +370,13 @@ public:
 	// Read a snapshot from a server demo stream.
 	virtual bool				ClientReadServerDemoSnapshot( int sequence, const int gameFrame, const int gameTime, const idBitMsg &msg, bool fullWorldInstances ) = 0;
 
+	// MVD keyframes. Right after server demo snapshot `sequence` is written,
+	// write the delta baseline the next snapshot will be encoded against. During
+	// playback, after ReadNetworkInfo has restored a keyframe's players, install
+	// that baseline so the next recorded snapshot decodes as in continuous play.
+	virtual bool				ServerWriteServerDemoBaseline( int sequence, idFile *file ) = 0;
+	virtual bool				ClientReadServerDemoBaseline( int sequence, idFile *file ) = 0;
+
 	// Write a snapshot for repeater clients.
 	virtual void				RepeaterWriteSnapshot( int clientNum, int sequence, idBitMsg &msg, dword *clientInPVS, int numPVSClients, const userOrigin_t &pvs_origin, int lastSnapshotFrame ) = 0;
 
@@ -399,6 +406,8 @@ public:
 	// voice recipients. The engine only delivers these through unreliable media.
 	virtual void				ServerReceiveVoice( int clientNum, const idBitMsg &msg ) {}
 	virtual void				ClientReceiveVoice( const idBitMsg &msg ) {}
+	// Engine calls this only after the save payload and sidecars are committed.
+	virtual void NotifySaveGameComplete() {}
 };
 
 extern idGame *					game;
@@ -723,8 +732,13 @@ extern rvGameLog *				gameLog;
 // 53: bounded unreliable voice and engine-owned capture/playback interfaces.
 // 54: gameImport_t carries the engine's idUsercmdGen so the draw pass can
 //     sample late-look input (in_presentationView).
-// 55: idRenderSystem appends a semantic light-grid bake filter registration slot.
-const int GAME_API_VERSION = 55;
+// 55: idUserInterfaceManager appends localized HUD text shaping for objective markers.
+// 56: checkpoint completion notification follows the durable commit.
+// 57: idDict carries a mutation observer; rebuild all modules sharing dictionaries.
+// 58: idGame server-demo baselines for MVD keyframes; idNetworkSystem appends
+//     structured MVD markers.
+// 59: JKX renderer bake filter and debug HUD statistics.
+const int GAME_API_VERSION		= 59;
 
 struct gameImport_t {
 

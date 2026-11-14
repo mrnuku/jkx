@@ -167,6 +167,19 @@ bool State::Evaluate(const StateValues& candidate, PropertyValues& props, std::m
 }
 bool State::EvaluateDerived(const StateValues& base, const StateValues* overlay, StatePresentationSnapshot& output,
 	std::map<std::string,ControlReadback>& readbacks, std::string& error) const {
+	if (!modelDeclarations->empty()) {
+		StateValues combined;
+		const StateValues* values=&base;
+		if (overlay) {
+			combined=base;
+			for (const auto& [id,value]:*overlay) combined[id]=value;
+			values=&combined;
+		}
+		for (const auto* spec:*modelDeclarations) {
+			ModelScene resolved;
+			if (!ResolveModelScene(*spec,*values,resolved,error)) return false;
+		}
+	}
 	for (const auto& [id,declaration] : *presentationDeclarations) {
 		auto& cell = output.variables.at(id);
 		if (cell.expressionDisabled || declaration.expressions.empty()) continue;
@@ -222,6 +235,11 @@ bool State::EvaluateDerived(const StateValues& base, const StateValues* overlay,
 				error = "Invalid number readback type"; return reject();
 			}
 		} else if (control.role == ControlRole::Choice) {
+			if (control.context) {
+				StateValue context;
+				if (!EvaluateTyped(*control.context,base,overlay,context,error) || !std::holds_alternative<std::string>(context)) return reject();
+				value.context = std::get<std::string>(context);
+			}
 			const auto* spec = std::get_if<ChoiceSpec>(&control.widget);
 			if (!spec) { error = "Invalid choice readback descriptor"; return reject(); }
 			if (spec->optionCount) {
@@ -264,13 +282,16 @@ bool State::Reset(std::shared_ptr<const DocumentModel> shared, std::string& erro
 	candidate.bindings = std::shared_ptr<const std::vector<Binding>>(shared,&model.bindings);
 	candidate.presentationDeclarations = std::shared_ptr<const std::map<std::string,PresentationVariable>>(shared,&model.presentationVariables);
 	auto controls = std::make_shared<std::map<std::string,const Control*>>();
+	auto scenes = std::make_shared<std::vector<const ModelSceneSpec*>>();
 	const auto collect = [&](const auto& self, const Node& node) -> void {
+		if (node.model) scenes->push_back(&*node.model);
 		if (node.control && node.control->role != ControlRole::Scrollbar &&
 			(node.control->role != ControlRole::Button || node.control->context)) controls->emplace(node.id,&*node.control);
 		for (const auto& child : node.children) self(self,child);
 	};
 	collect(collect,model.root);
 	candidate.controlDeclarations = std::move(controls);
+	candidate.modelDeclarations = std::move(scenes);
 	candidate.model = std::move(shared);
 	// openQ4: index the bindings by the state they read, so a change
 	// re-evaluates only its dependents.
@@ -299,7 +320,7 @@ bool State::WouldChange(const StateValues& changes, bool hostSources) const {
 	if (presentationDirty) return true;
 	for (const auto& [id,value] : changes) {
 		const auto declaration = declarations->find(id);
-		if (declaration == declarations->end() || declaration->second.cvar.empty() == hostSources ||
+		if (declaration == declarations->end() || !declaration->second.HostSourced() == hostSources ||
 			value.index() != declaration->second.initial.index() || !ValidStateValue(value)) return true;
 		const auto current = variables.find(id);
 		if (current == variables.end() || current->second != value) return true;
@@ -313,7 +334,7 @@ bool State::SetCombined(const StateValues& application, const StateValues& hostS
 		for (const auto& [id,value] : batch) {
 			auto declaration = declarations->find(id);
 			if (declaration == declarations->end()) { error = "Unknown state variable '"+id+"'"; return false; }
-			if (declaration->second.cvar.empty() == host) { error = "State source ownership mismatch for '"+id+"'"; return false; }
+			if (!declaration->second.HostSourced() == host) { error = "State source ownership mismatch for '"+id+"'"; return false; }
 			if (value.index() != declaration->second.initial.index() || !ValidStateValue(value)) {
 				error = "Invalid state type/value for '"+id+"'"; return false;
 			}
@@ -378,7 +399,7 @@ bool State::SetIncremental(const StateValues& overlay, std::string& error) {
 			error = "Binding '"+binding.id+"' ("+binding.node+"."+binding.property+"): "+problem.what(); return false;
 		}
 	}
-	const bool derived = !presentationDeclarations->empty() || !controlDeclarations->empty();
+	const bool derived = !presentationDeclarations->empty() || !controlDeclarations->empty() || !modelDeclarations->empty();
 	StatePresentationSnapshot nextPresentation;
 	std::map<std::string,ControlReadback> readbacks;
 	if (derived) {
@@ -409,7 +430,7 @@ bool State::Restore(const StateValues& application, const StateValues& hostSourc
 	error.clear();
 	StateValues candidate;
 	for (const auto& [id,declaration] : *declarations) {
-		const auto& source = declaration.cvar.empty() ? application : hostSources;
+		const auto& source = declaration.HostSourced() ? hostSources : application;
 		const auto found = source.find(id);
 		if (found == source.end() || found->second.index() != declaration.initial.index() || !ValidStateValue(found->second)) {
 			error = "Missing or invalid restored state '"+id+"'"; return false;

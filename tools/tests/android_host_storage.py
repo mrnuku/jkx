@@ -23,7 +23,7 @@ def main() -> None:
     java_home = os.environ.get("JAVA_HOME", "")
     parser.add_argument("--javac", default=shutil.which("javac") or
                         (str(Path(java_home) / "bin/javac") if java_home else None))
-    parser.add_argument("--package-source", type=Path, help="also verify and repair actual staged pak0/pak1/mod data")
+    parser.add_argument("--package-source", type=Path, help="also verify and repair actual staged pak0/pak1/pak2/mod data")
     args = parser.parse_args()
     if not args.javac:
         parser.error("a JDK is required (--javac or JAVA_HOME)")
@@ -199,7 +199,20 @@ public class SDLActivity {
     }
     public static final android.content.res.Resources resources = new android.content.res.Resources();
     public android.content.res.Resources getResources() { return resources; }
+    // SDL's window-derived orientation request and the Activity's own.
+    public int requestedOrientation = -1, orientationRequests;
+    public void setOrientationBis(int w, int h, boolean resizable, String hint) { requestedOrientation = 13; }
+    public int getRequestedOrientation() { return requestedOrientation; }
+    public void setRequestedOrientation(int value) { requestedOrientation = value; ++orientationRequests; }
+    public void runOnUiThread(Runnable action) { action.run(); }
+    public static void setOrientationOverride(SDLActivity activity, int w, int h) { activity.setOrientationBis(w, h, true, ""); }
 }''',
+            "android/content/pm/ActivityInfo.java": r'''
+package android.content.pm;
+public final class ActivityInfo {
+    public static final int SCREEN_ORIENTATION_SENSOR_LANDSCAPE = 6, SCREEN_ORIENTATION_FULL_USER = 13;
+}
+''',
             "android/content/Intent.java": r'''
 package android.content;
 public class Intent {
@@ -209,6 +222,8 @@ public class Intent {
     public Intent(Object context, Class<?> target) { this.context = context; this.target = target; }
     public boolean getBooleanExtra(String key, boolean value) { return value; }
     public String getStringExtra(String key) { return org.libsdl.app.SDLActivity.language; }
+    public final java.util.Map<String, String> extras = new java.util.HashMap<>();
+    public Intent putExtra(String key, String value) { extras.put(key, value); return this; }
 }''',
             "android/content/ActivityNotFoundException.java": r'''
 package android.content;
@@ -258,6 +273,7 @@ final class R { static final class string { static final int setup_open_failed =
             "com/darkmatter/openq4/LauncherActivity.java": r'''
 package com.darkmatter.openq4;
 public final class LauncherActivity {
+    static final String EXTRA_PAGE = "setup_page", PAGE_TOUCH_LAYOUT = "touch_layout";
     static String applied;
     static void languageApplied(String tag) { applied = tag; }
 }
@@ -318,6 +334,7 @@ public final class StorageTest {
         Path assets = SDLActivity.assets.root.toPath();
         write(assets.resolve("baseoq4/pak0.pk4"), "first pack");
         write(assets.resolve("baseoq4/pak1.pk4"), "second pack");
+        write(assets.resolve("baseoq4/pak2.pk4"), "third pack");
         write(assets.resolve("baseoq4/mod.json"), "{\"version\":1}");
         write(assets.resolve("baseoq4/nested/data.txt"), "nested content");
         String first = manifest(assets);
@@ -419,6 +436,30 @@ public final class StorageTest {
             "applied interface setup not resolved for this tablet");
         SDLActivity.preferences.values.put(InterfaceSettings.SAVED, "1:damaged");
         require(activity.getInterfaceSetup() == null, "damaged interface record reached the engine");
+        // The player's orientation choice, never SDL's: openQ4's resizable
+        // window would make SDL request FULL_USER (13) at window creation.
+        SDLActivity.preferences.values.clear();
+        activity.onCreate(null);
+        require(activity.getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            "unconfigured game did not request landscape");
+        org.libsdl.app.SDLActivity.setOrientationOverride(activity, 1920, 1080);
+        require(activity.getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            "SDL window creation unlocked portrait");
+        int requests = activity.orientationRequests;
+        activity.onResume();
+        require(activity.orientationRequests == requests, "unchanged orientation requested again");
+        SDLActivity.preferences.values.put(InterfaceSettings.SAVED, "2:0123456789abcdef0123456789abcdef:0:0:0:1");
+        activity.onResume();
+        require(activity.getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER,
+            "applied Landscape and portrait did not reach the returning game");
+        SDLActivity.preferences.values.put(InterfaceSettings.SAVED, "1:0123456789abcdef0123456789abcdef:0:0:0");
+        org.libsdl.app.SDLActivity.setOrientationOverride(activity, 1080, 1920);
+        require(activity.getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            "version 1 setup record or a portrait window left portrait unlocked");
+        SDLActivity.preferences.values.put(InterfaceSettings.SAVED, "2:damaged");
+        activity.onResume();
+        require(activity.getRequestedOrientation() == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            "damaged setup record unlocked portrait");
         SDLActivity.preferences.values.clear();
         File old = extract(activity);
         List<String> launch = Arrays.asList(activity.getArguments());
@@ -670,7 +711,7 @@ public final class StoragePackageProbe {
         # and retail-import Android APIs have separate executable fixtures.
         source_paths.extend(str(root / "mobile/android/app/src/main/java/com/darkmatter/openq4" / name)
                             for name in ("OpenQ4Activity.java", "PackageStorage.java", "StorageSession.java", "SetupLanguage.java",
-                                         "TouchSettings.java", "InterfaceSettings.java"))
+                                         "TouchSettings.java", "InterfaceSettings.java", "TouchLayout.java"))
         classes = scratch / "classes"
         classes.mkdir()
         javac = Path(args.javac).resolve()
@@ -683,7 +724,7 @@ public final class StoragePackageProbe {
             assets = scratch / "full-package/assets"
             base = assets / "baseoq4"
             base.mkdir(parents=True)
-            for name in ("pak0.pk4", "pak1.pk4", "mod.json"):
+            for name in ("pak0.pk4", "pak1.pk4", "pak2.pk4", "mod.json"):
                 shutil.copyfile(args.package_source.resolve() / name, base / name)
             manifest = package_manifest(base)
             (assets / "openq4-package-manifest.txt").write_bytes(manifest)

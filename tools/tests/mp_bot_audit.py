@@ -7,8 +7,9 @@ implementation: how often bots died to the map rather than to a player,
 how often navigation failed (no route, stuck, abandoned goals, timed-out
 traversals), how much fighting happened, and what the server frame cost.
 `bot_profile` adds the bots' own CPU time and navigation-query counts when
-the build has it; `com_speeds` supplies the game-frame time either way, so
-two builds can be compared on the same map.
+the build has it; `com_speeds` supplies main-loop wall time. Its legacy gfr
+counter measures the session loop, not the asynchronous multiplayer server,
+so it cannot establish MP game-frame CPU time.
 
 The local client is an untargetable, invulnerable observer: public matches
 need one active human, and this one never fights or blocks anything.
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import statistics
@@ -25,7 +27,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from mp_round_remote_smoke import verify_runtime_is_current
+from mp_round_remote_smoke import verify_runtime_is_current, write_script
 
 try:
     import psutil
@@ -56,11 +58,67 @@ NAV_EVENTS = {
     # Rate-limited to one a second between them, so floors, not counts.
     "snap_report": re.compile(r"^rvNavMesh: no node near route", re.M),
     "leg_report": re.compile(r"^rvNavMesh: final leg .* refused", re.M),
+    # The Classic ruleset's grappling hook (si_ruleset 1): plans, pulls that
+    # came down where planned, and throws or pulls that did not.
+    "hook_planned": re.compile(r"^bot [^:]+: hook (?:shortcut|rescue|unstick) from", re.M),
+    "hook_rescue": re.compile(r"^bot [^:]+: hook rescue from", re.M),
+    "hook_pulled": re.compile(r"^bot [^:]+: hook let go at .*\((?:over the landing|hanging),", re.M),
+    "hook_failed": re.compile(r"^bot [^:]+: hook (?:missed at|let go at .*\((?:stalled|timeout),)", re.M),
 }
 
 
 def strip_colours(text: str) -> str:
     return re.sub(r"\^[0-9a-zA-Z]", "", text)
+
+
+class SimulationProgress:
+    """Read only complete server-clock lines inside one audit window."""
+
+    def __init__(self):
+        self.pending = ""
+        self.started = False
+        self.valid = True
+        self.first = None
+        self.last = None
+        self.offset = 0
+
+    def feed(self, text: str):
+        lines = (self.pending + text).split("\n")
+        self.pending = lines.pop()
+        for line in lines:
+            if "MP_" not in line:
+                continue
+            line = strip_colours(line).strip()
+            if line == "MP_BOT_AUDIT_BEGIN":
+                if self.started:
+                    self.valid = False  # never borrow time from a restarted audit
+                self.started = True
+            elif self.started and (match := re.match(r"MP_STATE time=(\d+) ", line)):
+                current = int(match[1])
+                if self.last is not None and current < self.last:
+                    self.valid = False
+                if self.first is None:
+                    self.first = current
+                self.last = current
+
+    def poll(self, path: Path):
+        try:
+            with path.open("rb") as source:
+                source.seek(0, os.SEEK_END)
+                if source.tell() < self.offset:
+                    self.valid = False
+                    return
+                source.seek(self.offset)
+                text = source.read()
+                self.offset = source.tell()
+        except OSError:
+            return
+        self.feed(text.decode("utf-8", errors="replace"))
+
+    @property
+    def seconds(self):
+        return ((self.last - self.first) / 1000.0
+                if self.valid and self.first is not None and self.last is not None else None)
 
 
 def world_deaths(text: str, bot_names: set[str]) -> list[str]:
@@ -116,12 +174,25 @@ def main() -> int:
     parser.add_argument("--seconds", type=int, default=120)
     parser.add_argument("--min-sim-seconds", type=int, default=None,
                         help="require this much observed server time, independent of wall-clock waits")
+    parser.add_argument("--extend-to-min-sim", action="store_true",
+                        help="after --seconds, keep observing until the logged minimum server time or timeout")
     parser.add_argument("--port", type=int, default=28972)
     parser.add_argument("--timeout", type=int, default=0, help="defaults to seconds + 150")
     parser.add_argument("--profile-period", type=int, default=10)
+    parser.add_argument("--max-think-mean-ms", type=float,
+                        help="maximum weighted mean bot think time per server frame")
+    parser.add_argument("--max-think-p95-ms", type=float,
+                        help="maximum conservative p95 in any complete profiling window")
+    parser.add_argument("--max-nav-build-ms", type=int,
+                        help="maximum one-time navigation generation cost")
+    parser.add_argument("--require-uncontended", action="store_true",
+                        help="fail timing qualification if another openQ4 runtime or compiler is observed")
     parser.add_argument("--speeds", action="store_true", help="log com_speeds frame timings")
     parser.add_argument("--set", action="append", default=[], metavar="CVAR=VALUE",
                         help="extra server cvar, e.g. si_warmup=1 for Tourney's bracket; repeatable")
+    parser.add_argument("--min-hook-pulls", type=int, default=None,
+                        help="fail unless bots finish at least this many grappling hook pulls in the sample "
+                             "(needs --set si_ruleset=1 and a server that allows the hook)")
     parser.add_argument("--team-order", default="",
                         help="team chat the observer says once the window opens, e.g. 'everyone follow me'; "
                              "the report then tracks how far its bot team-mates keep from it")
@@ -130,8 +201,18 @@ def main() -> int:
         parser.error(f"use 2 to {len(NAMES)} bots")
     if args.min_sim_seconds is not None and args.min_sim_seconds < 1:
         parser.error("--min-sim-seconds must be positive")
+    if args.extend_to_min_sim and args.min_sim_seconds is None:
+        parser.error("--extend-to-min-sim requires --min-sim-seconds")
     if args.classify_impulses and (args.debug < 2 or args.max_world_deaths is None):
         parser.error("--classify-impulses needs --debug 2 (BOT_IMPULSE traces) and --max-world-deaths")
+    if args.require_uncontended and psutil is None:
+        parser.error("--require-uncontended requires psutil")
+    if args.debug > 2 and any(value is not None for value in
+                              (args.max_think_mean_ms, args.max_think_p95_ms)):
+        parser.error("use --debug 1 or 2 for timing qualification; frame-by-frame traces measure logging overhead")
+    for value in (args.max_think_mean_ms, args.max_think_p95_ms, args.max_nav_build_ms):
+        if value is not None and (not math.isfinite(value) or value <= 0):
+            parser.error("timing budgets must be positive")
     timeout = args.timeout or args.seconds + 150
     runtime, output = args.runtime_dir.resolve(), args.output_dir.resolve()
     exe = runtime / args.executable_name
@@ -160,9 +241,16 @@ def main() -> int:
         script.append("set com_speeds 1")
     for _ in range(args.seconds // 5):
         script += ["waitMsec 5000", "openq4_reportMPState"]
-    if args.speeds:
-        script.append("set com_speeds 0")
-    script += ["echo MP_BOT_AUDIT_END", "quit"]
+    finish = (["set com_speeds 0"] if args.speeds else []) + ["echo MP_BOT_AUDIT_END", "quit"]
+    finish_path = game / "bot_audit_finish.cfg"
+    if args.extend_to_min_sim:
+        # The launcher publishes completion only after reading sufficient
+        # server time. Missing logs or a stalled clock reach the normal hard
+        # timeout and fail; neither can shorten or waive the duration gate.
+        write_script(finish_path, ["waitMsec 5000", "openq4_reportMPState", "exec bot_audit_finish.cfg"])
+        script.append("exec bot_audit_finish.cfg")
+    else:
+        script += finish
     (game / "bot_audit.cfg").write_text("\n".join(script) + "\n", encoding="utf-8")
 
     cvars = {
@@ -201,6 +289,12 @@ def main() -> int:
     # (wall seconds, process CPU seconds) samples, so the audit window's CPU
     # cost can be separated from loading and navmesh generation.
     cpu_samples: list[tuple[float, float]] = []
+    competing_workloads: set[tuple[int, str]] = set()
+    competing_details: dict[tuple[int, float], dict] = {}
+    progress = SimulationProgress()
+    finish_published = False
+    extension_error = None
+    next_progress_poll = 0.0
     with (output / "console.log").open("w", encoding="utf-8") as console:
         process = subprocess.Popen(command, cwd=runtime, stdout=console, stderr=subprocess.STDOUT,
                                    creationflags=creationflags)
@@ -208,9 +302,41 @@ def main() -> int:
         code = None
         deadline = started + timeout
         while code is None:
+            if args.require_uncontended:
+                for other in psutil.process_iter(["pid", "name"]):
+                    name = (other.info["name"] or "").lower().removesuffix(".exe")
+                    if other.info["pid"] != process.pid and (
+                            name.startswith("openq4-client") or name.startswith("openq4-ded") or
+                            name in ("cl", "clang", "clang++", "cc1", "cc1plus", "ninja", "link", "ld", "ld.lld")):
+                        competing_workloads.add((other.info["pid"], other.info["name"]))
+                        try:
+                            # Preserve process identity and overlap times. Do
+                            # not retain arbitrary arguments, which may contain
+                            # credentials unrelated to this qualification.
+                            created = other.create_time()
+                            detail = competing_details.setdefault((other.pid, created), {
+                                "pid": other.pid, "name": other.info["name"], "created": created,
+                                "executable": other.exe(), "parent_pid": other.ppid(),
+                                "first_seen_seconds": round(time.time() - started, 3),
+                            })
+                            detail["last_seen_seconds"] = round(time.time() - started, 3)
+                        except psutil.Error:
+                            pass  # The observed overlap still counts if it exits.
             try:
                 code = process.wait(timeout=0.5)
             except subprocess.TimeoutExpired:
+                if args.extend_to_min_sim and not finish_published and time.monotonic() >= next_progress_poll:
+                    next_progress_poll = time.monotonic() + 5.0
+                    progress.poll(log_path)
+                    if progress.seconds is not None and progress.seconds >= args.min_sim_seconds:
+                        try:
+                            write_script(finish_path, finish)
+                        except OSError as error:
+                            extension_error = str(error)
+                            process.kill()
+                            code = process.wait()
+                            break
+                        finish_published = True
                 # The fatal-error UI can keep a hidden process alive forever.
                 # Its own engine log is sufficient evidence; stop only this
                 # audit's child instead of waiting out the startup timeout.
@@ -236,6 +362,8 @@ def main() -> int:
     sample = measured.partition("\nMP_BOT_AUDIT_END")[0]
 
     failures = []
+    if extension_error:
+        failures.append("could not publish audit completion: " + extension_error)
     if code != 0 or "\nMP_BOT_AUDIT_END" not in clean:
         failures.append(f"server failed to complete (exit {code})")
     errors = re.findall(r"^.*(?:ERROR:|FATAL:|Assertion failed).*$", clean, re.M)
@@ -258,8 +386,14 @@ def main() -> int:
         # Only deaths after a logged enemy impulse whose isolated replay falls
         # with every fixed air input are excluded; everything else counts.
         from mp_bot_impulse_replay import classify_log
-        classification = classify_log(clean, bot_names, args.gametype, args.map_name, runtime, args.executable_name,
-                                      args.basepath.resolve(), output / "impulse-replays", args.port + 1)
+        try:
+            classification = classify_log(clean, bot_names, args.gametype, args.map_name, runtime, args.executable_name,
+                                          args.basepath.resolve(), output / "impulse-replays", args.port + 1)
+        except (Exception, SystemExit) as error:
+            # Keep the match report even if the replay service fails; an
+            # interrupted proof must never exclude a world death.
+            classification = {"navigation_world_deaths": len(all_died), "excluded_impulse_deaths": 0, "deaths": []}
+            failures.append("impulse classification failed: " + str(error))
         counted = classification["navigation_world_deaths"]
         if counted > args.max_world_deaths:
             failures.append(f"{counted} complete-run navigation/control world deaths "
@@ -274,6 +408,9 @@ def main() -> int:
     kills = [(victim, killer) for victim, killer in obituaries if killer not in ("world", victim)]
 
     nav = {name: len(pattern.findall(sample)) for name, pattern in NAV_EVENTS.items()}
+    if args.min_hook_pulls is not None and nav["hook_pulled"] < args.min_hook_pulls:
+        failures.append(f"bots finished {nav['hook_pulled']} grappling hook pulls, "
+                        f"fewer than the {args.min_hook_pulls} required")
 
     frames = [float(v) for v in re.findall(r"^frame:\s*\d+\s+all:\s*\d+\s+gfr:\s*(\d+)", sample, re.M)]
     profile = re.findall(
@@ -286,6 +423,23 @@ def main() -> int:
                               "settle_per_field", "nav_ms_per_frame", "field_ms_per_frame", "fail_snap",
                               "fail_search", "fail_leg"), (float(v) if v else 0.0 for v in row)))
                     for row in profile]
+    percentile_rows = [dict(zip(("frames", "p50_upper_ms", "p95_upper_ms", "p99_upper_ms"), map(float, row)))
+                       for row in re.findall(
+                           r"^botprofile-percentiles: (\d+) frames p50_upper ([\d.]+) ms "
+                           r"p95_upper ([\d.]+) ms p99_upper ([\d.]+) ms", sample, re.M)]
+    total_profile_frames = sum(row["frames"] for row in profile_rows)
+    mean_think_ms = (sum(row["frames"] * row["think_avg_ms"] for row in profile_rows) /
+                     total_profile_frames if total_profile_frames else None)
+    max_window_p95_ms = max((row["p95_upper_ms"] for row in percentile_rows), default=None)
+    navmesh = re.search(r"^rvNavMesh: (\d+) nodes, (\d+) links[^\n]*in (\d+) ms", clean, re.M)
+    if args.require_uncontended and competing_workloads:
+        failures.append("timing run overlapped other runtimes or compilers: " + str(sorted(competing_workloads)))
+    if args.max_think_mean_ms is not None and (mean_think_ms is None or mean_think_ms > args.max_think_mean_ms):
+        failures.append(f"mean bot think {mean_think_ms} ms exceeds {args.max_think_mean_ms} ms budget")
+    if args.max_think_p95_ms is not None and (max_window_p95_ms is None or max_window_p95_ms > args.max_think_p95_ms):
+        failures.append(f"worst window bot think p95 {max_window_p95_ms} ms exceeds {args.max_think_p95_ms} ms budget")
+    if args.max_nav_build_ms is not None and (not navmesh or int(navmesh.group(3)) > args.max_nav_build_ms):
+        failures.append(f"navigation generation exceeds {args.max_nav_build_ms} ms budget or is missing")
 
     poses: dict[str, list[tuple[float, ...]]] = {}
     for slot, coordinates in re.findall(r"MP_POSE slot=(\d+) entity=\S+ origin=([^\r\n]+?) hidden=", sample):
@@ -313,8 +467,6 @@ def main() -> int:
         if mates:
             observer_distance.append(round(statistics.fmean(
                 sum((a - b) ** 2 for a, b in zip(where[slot], where[me])) ** 0.5 for slot in mates), 1))
-
-    navmesh = re.search(r"^rvNavMesh: (\d+) nodes, (\d+) links[^\n]*in (\d+) ms", clean, re.M)
 
     # Objectives and combat: the last report's team scores (CTF captures,
     # DeadZone/One Flag points) and the bots' own scores.
@@ -344,12 +496,22 @@ def main() -> int:
             window_cpu = round((end_cpu - start[1]) / (end_wall - start[0]), 3)
 
     loop_frames = [float(v) for v in re.findall(r"^frame:\s*\d+\s+all:\s*(\d+)", sample, re.M)][1:]
-    minutes = max(args.seconds / 60.0, 1e-6)
+    try:
+        runtime_unchanged = all(Path(path).is_file() and file_sha256(Path(path)) == digest
+                                for path, digest in runtime_identity.items())
+    except OSError:
+        runtime_unchanged = False
+    if not runtime_unchanged:
+        failures.append("staged runtime changed during the match or its causal replays")
+    rate_window_seconds = 5.0 * len(game_times) if args.extend_to_min_sim else args.seconds
+    minutes = max(rate_window_seconds / 60.0, 1e-6)
     bot_minutes = minutes * args.bots
     report = {
         "map": args.map_name, "gametype": args.gametype, "bots": args.bots, "skill": args.skill,
         "seconds": args.seconds, "exit_code": code, "elapsed_seconds": round(time.time() - started, 1),
+        "extend_to_min_sim": args.extend_to_min_sim, "rate_window_seconds": rate_window_seconds,
         "runtime_identity": runtime_identity,
+        "runtime_unchanged": runtime_unchanged,
         "navmesh": {"nodes": int(navmesh.group(1)), "links": int(navmesh.group(2)),
                     "build_ms": int(navmesh.group(3))} if navmesh else None,
         "navmesh_line": next(iter(re.findall(r"^rvNavMesh: [^\n]*nodes[^\n]*$", clean, re.M)), ""),
@@ -378,10 +540,21 @@ def main() -> int:
         "main_loop_frame_ms": {"frames": len(loop_frames),
                                "mean": round(statistics.fmean(loop_frames), 2) if loop_frames else None,
                                "p95": percentile(loop_frames, 0.95), "max": max(loop_frames, default=0)},
-        "game_frame_ms": {"frames": len(frames),
-                          "mean": round(statistics.fmean(frames), 3) if frames else None,
-                          "p95": percentile(frames, 0.95), "max": max(frames, default=0)},
+        "game_frame_ms": {"available": False, "frames": 0, "mean": None, "p95": None, "max": None,
+                          "reason": "com_speeds gfr measures the session loop, not async MP server game frames"},
+        "session_game_frame_counter_ms": {"frames": len(frames),
+                                           "mean": round(statistics.fmean(frames), 3) if frames else None,
+                                           "p95": percentile(frames, 0.95), "max": max(frames, default=0)},
         "bot_profile": profile_rows,
+        "bot_profile_percentiles": percentile_rows,
+        "timing_qualification": {"weighted_mean_think_ms": mean_think_ms,
+                                 "worst_window_p95_upper_ms": max_window_p95_ms,
+                                 "max_think_mean_ms": args.max_think_mean_ms,
+                                 "max_think_p95_ms": args.max_think_p95_ms,
+                                 "max_nav_build_ms": args.max_nav_build_ms,
+                                 "uncontended_required": args.require_uncontended,
+                                 "competing_workloads": sorted(competing_workloads),
+                                 "competing_workload_details": list(competing_details.values())},
         "bot_path_length": path_length,
         "team_order": args.team_order,
         "teammate_distance_to_observer": observer_distance,

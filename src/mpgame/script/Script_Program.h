@@ -544,6 +544,18 @@ single idProgram.
 
 class idProgram {
 private:
+	friend class idCompiler;
+	// Only compiled code and operand identities contribute to this checksum.
+	mutable bool saveChecksumValid;
+	mutable int saveChecksum;
+	int GetSaveChecksum( void ) const;
+	// Pointer-typed stack locals by function index and offset, rebuilt
+	// whenever the definitions change (ZeroPointerLocals).
+	mutable bool pointerLocalsValid;
+	mutable idList<int> pointerLocalFunctions;
+	mutable idList<int> pointerLocalOffsets;
+	statement_t &GetMutableStatement( int index );
+
 	idStrList									fileList;
 	idStr 										filename;
 	int											filenum;
@@ -580,8 +592,12 @@ public:
 	// save games
 	void										Save( idSaveGame *savefile ) const;
 	bool										Restore( idRestoreGame *savefile );
-	int											CalculateChecksum( void ) const;		// Used to insure program code has not
-																						//    changed between savegames
+	// Used to insure program code has not changed between savegames. Saves from
+	// payload version 5 leave out each statement's source line and file
+	// (sourcePositions false): they are debug data only, and idLexer numbers
+	// the lines after a block comment differently in LF and CRLF copies of a
+	// script, which made each platform's checkout compile its own checksum.
+	int											CalculateChecksum( bool sourcePositions ) const;
 
 	void										Startup( const char *defaultScript );
 	void										Restart( void );
@@ -616,12 +632,13 @@ public:
 	function_t									&AllocFunction( idVarDef *def );
 	function_t									*GetFunction( int index );
 	int											GetFunctionIndex( const function_t *func );
+	void										ZeroPointerLocals( byte *stack, int stackUsed, const function_t *func, int stackBase ) const;
 	int											NumFunctions( void ) { return functions.Num(); }
 
 	void										SetEntity( const char *name, idEntity *ent );
 
 	statement_t									*AllocStatement( void );
-	statement_t									&GetStatement( int index );
+	const statement_t									&GetStatement( int index ) const;
 	int											NumStatements( void ) { return statements.Num(); }
 
 	int 										GetReturnedInteger( void );
@@ -662,7 +679,13 @@ public:
 idProgram::GetStatement
 ================
 */
-ID_INLINE statement_t &idProgram::GetStatement( int index ) {
+ID_INLINE const statement_t &idProgram::GetStatement( int index ) const {
+	return statements[ index ];
+}
+
+// Compiler edits invalidate the save cache; interpreter reads stay const.
+ID_INLINE statement_t &idProgram::GetMutableStatement( int index ) {
+	saveChecksumValid = false;
 	return statements[ index ];
 }
 

@@ -143,6 +143,7 @@ extern idCVar	ai_debugHelpers;
 extern idCVar	ai_useRVMasterMove;
 //jshepard: allow old AAS files
 extern idCVar	ai_scriptedMoveTimeout;
+extern idCVar	ai_medicApproachTimeout;
 extern idCVar	ai_allowOldAAS;
 // twhitaker: debugging support for eye focus
 extern idCVar	ai_debugEyeFocus;
@@ -187,6 +188,7 @@ extern idCVar	hud_damageNumberScale;
 extern idCVar	hud_hitMarker;
 extern idCVar	hud_hitMarkerScale;
 extern idCVar	hud_crosshairHitFlash;
+extern idCVar	hud_crosshairAnimated;
 // openQ4 END
 
 extern idCVar	ik_enable;
@@ -302,6 +304,12 @@ extern idCVar	pm_vehicleCameraMinDist;
 extern idCVar	g_showPlayerShadow;
 extern idCVar	g_showPresentationPose;
 extern idCVar	g_presentationClockCapture;
+extern idCVar	g_dynamicLightShadows;
+
+// projectile light shadow gate (SysCvar.cpp)
+bool G_DynamicLightShadowsEnabled( void );
+// gun flashlight shadow gate (SysCvar.cpp)
+bool G_FlashlightShadowsEnabled( void );
 
 extern idCVar	g_skipPlayerShadowsMP;
 extern idCVar	g_skipItemShadowsMP;
@@ -411,6 +419,7 @@ extern idCVar	si_autobalance;
 // squirrel: Mode-agnostic buymenus
 extern idCVar	si_isBuyingEnabled;
 extern idCVar	si_dropWeaponsInBuyingModes;
+extern idCVar	si_buyingRules;
 extern idCVar	si_controlTime;
 // RITUAL END
 
@@ -454,6 +463,7 @@ extern idCVar	si_warmupReadyPercentage;
 extern idCVar	si_teamSizeMin;
 extern idCVar	si_teamForcePresent;
 extern idCVar	si_warmupWeapons;
+extern idCVar	si_instagib;
 extern idCVar	si_warmupScoring;
 extern idCVar	si_autoShuffle;
 extern idCVar	si_shuffleDelay;
@@ -468,6 +478,8 @@ extern idCVar	si_obeliskRespawn;
 extern idCVar	si_skullTimeout;
 extern idCVar	si_domCaptureTime;
 extern idCVar	si_domScoreRate;
+extern idCVar	si_ruleset;
+extern idCVar	si_classicGrapple;
 extern idCVar	g_hitFeedback;
 // openQ4 END
 
@@ -507,6 +519,8 @@ extern idCVar g_playerLean;
 
 extern idCVar net_clientPredictWeaponSwitch;
 
+extern idCVar demo_autoTrack;
+extern idCVar demo_autoTrackTeam;
 extern idCVar net_mpPredictMode;
 extern idCVar net_mpPredictMaxFrames;
 extern idCVar net_mpPredictDebug;
@@ -516,6 +530,8 @@ extern idCVar net_mpLagCompMaxMS;
 extern idCVar net_mpLagCompBiasMS;
 extern idCVar net_mpLagCompSlackMS;
 extern idCVar net_mpLagCompDebug;
+extern idCVar net_mpPredictHitscan;
+extern idCVar net_mpHitscanDebug;
 
 extern idCVar bot_enable;
 extern idCVar bot_minPlayers;
@@ -524,6 +540,7 @@ extern idCVar bot_debug;
 extern idCVar bot_debugNav;
 extern idCVar bot_navCellSize;
 extern idCVar bot_pause;
+extern idCVar bot_grapple;
 extern idCVar bot_characters;
 extern idCVar bot_forceCharacter;
 extern idCVar bot_skillVariance;

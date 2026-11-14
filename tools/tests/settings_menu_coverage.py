@@ -223,11 +223,11 @@ def registry_setting(registry: dict, setting_id: str) -> dict:
 
 
 def performance_doc_preset_order(display_docs: str) -> list[str]:
-    try:
-        section = display_docs.split("## Performance Presets", 1)[1].split("## Core Display Settings", 1)[0]
-    except IndexError as exc:
-        raise AssertionError("Display settings guide is missing the Performance Presets section") from exc
-    return re.findall(r"^\| `([^`]+)` \|", section, re.MULTILINE)
+    # The section runs from its heading to the next level-2 heading.
+    match = re.search(r"^## Performance presets[ \t]*\r?\n(.*?)(?=^## |\Z)", display_docs, re.MULTILINE | re.DOTALL | re.IGNORECASE)
+    if match is None:
+        raise AssertionError("Display settings guide is missing the Performance presets section")
+    return re.findall(r"^\| `([^`]+)` \|", match.group(1), re.MULTILINE)
 
 
 def validate_performance_preset_wiring(
@@ -893,7 +893,7 @@ def validate_dedicated_conversion() -> None:
         [
             "if ( dedicatedSpawnDeferred ) {\n\t\tdedicatedSpawnDeferred = false;\n\t\tserverDedicated.SetInteger( 1 );",
             "serverDedicated.GetInteger() == 1 && renderSystem->IsOpenGLRunning()",
-            '"q4xbase"',
+            "Net_LeaveAwakening()",
             "dedicatedSpawnDeferred = true;\n            serverDedicated.SetInteger( 0 );",
             "cmdSystem->SetupReloadEngineMenu( args );",
             hold,
@@ -946,6 +946,24 @@ def validate_dedicated_conversion() -> None:
         ],
         "dedicated console across an engine reload",
     )
+    # A reload the menus ask for (the Awakening campaign, a mod) keeps the game
+    # window, as a game-module swap does: a replacement window may come up
+    # without the focus, and an unfocused window's menus ignore the mouse. A
+    # rendering API or device change still gets a new window.
+    require_order(
+        reload,
+        [
+            "const bool preserveWindow = menu && idAsyncNetwork::serverDedicated.GetInteger() != 1 &&",
+            "!R_RendererModule_SelectionReloadPending();",
+            "preserveWindowScope_t preserveWindowScope( preserveWindow );",
+            "commonLocal.ShutdownGame( true );",
+            "R_RendererModule_FinishSelectionReload()",
+            "commonLocal.InitGame();",
+        ],
+        "menu engine reload keeps the game window",
+    )
+    require(reload, "~preserveWindowScope_t() { GLimp_PreserveWindowOnShutdown( false ); }",
+            "menu engine reload window preservation scope")
     # A launch with net_serverDedicated 1 shows its console quitting on close, and
     # hidden with the game window. r_hiddenWindow is NOCHEAT, so a spawn's reset of
     # cheat CVars cannot show the window or the console afterwards.
@@ -1060,8 +1078,43 @@ def validate_dedicated_conversion() -> None:
     require(create, "!sys_consoleWindow.GetBool() && !s_consoleWindow.quitOnClose", "POSIX dedicated console window")
 
 
+def check_retained_tab_strips_take_the_pointer() -> None:
+    """A retained group placed after a control takes the pointer's hits over it
+    (RmlUi returns the topmost box), and each settings tab page is a full-size
+    group. The tab strip must therefore follow every page of its sub-page, or
+    its tabs are dead to the mouse and the VR pointer. Next and Previous walk
+    the tree as a ring, so the strip also follows Back: a tab's last row leads
+    on to Back, and Back to the strip, the order the page reads in."""
+    for page, name in (("game", "game"), ("controls", "controls"), ("system", "settings")):
+        text = read(ROOT / f"content/baseoq4/pak0/guis/menu/settings/{page}.rui")
+        document = json.loads("\n".join(line for line in text.split("\n") if not line.startswith("//")))
+        found = {}
+
+        def walk(node, path=()):
+            if isinstance(node, dict):
+                ident = node.get("id", "")
+                if ident in (f"{name}-strip", f"{name}_back") or ident.startswith(f"{name}-page-"):
+                    found[ident] = path
+                for position, child in enumerate(node.get("children", [])):
+                    walk(child, path + (position,))
+
+        walk(document["root"])
+        strip = found.get(f"{name}-strip")
+        back = found.get(f"{name}_back")
+        pages = [path for ident, path in found.items() if ident.startswith(f"{name}-page-")]
+        if strip is None or back is None or not pages:
+            raise AssertionError(f"{page}.rui: no tab strip, Back or tab pages found")
+        # later in tree order, and not inside a page: drawn above every page
+        for path in pages:
+            if strip[:len(path)] == path or strip < path:
+                raise AssertionError(f"{page}.rui: the tab strip must follow every tab page in the tree")
+        if strip < back:
+            raise AssertionError(f"{page}.rui: the tab strip must follow Back, or Next leaves a tab's last row for the strip")
+
+
 def main() -> None:
     validate_settings_registry()
+    check_retained_tab_strips_take_the_pointer()
 
     mainmenu = read(ROOT / "content/baseoq4/pak0/guis/mainmenu.gui")
     controls_gui = read(ROOT / "content/baseoq4/pak0/guis/menu/settings/controls.gui")
@@ -1105,6 +1158,7 @@ def main() -> None:
         "ui_subtitleScale",
         "ui_subtitleBackground",
         "ui_subtitleSpeakers",
+        "ui_subtitleUntranscribed",
     ]
     for cvar in audio_cvars:
         require(audio_gui, cvar, "Audio settings include")
@@ -1118,7 +1172,7 @@ def main() -> None:
         "#str_229962",
         "#str_229963",
         "rect\t0,104,640,250",
-        "rect\t-24,-84,640,474",
+        "rect\t-24,-84,640,498",
         "rect\t245,142,361,20",
         "rect\t245,318,361,20",
     ):
@@ -1198,6 +1252,7 @@ def main() -> None:
         "vr_twoHanded",
         "vr_comfortVignette",
         "vr_physicalCrouch",
+        "vr_playSpace",
     ]
     for cvar in game_cvars:
         require(game_gui, cvar, "Game Options settings")
@@ -1227,6 +1282,7 @@ def main() -> None:
         "set_game_vr_twohanded",
         "set_game_vr_vignette",
         "set_game_vr_physicalcrouch",
+        "set_game_vr_playspace",
     ]
     for row in game_rows:
         require(game_gui, f"windowDef {row}", "Game Options definitions")
@@ -1258,11 +1314,11 @@ def main() -> None:
     for token in (
         "rect\t204,104,377,16",
         "rect\t0,128,640,256",
-        "rect\t-24,-41,640,2114",
+        "rect\t-24,-41,640,2186",
         "rect\t613,128,16,256",
-        "high\t75",
+        "high\t78",
         "cvar\tgui_set_game_scroll",
-        "640,2114",
+        "640,2186",
     ):
         require(game_gui + mainmenu, token, "Game Options scroll coverage")
     for token in (
@@ -1276,9 +1332,9 @@ def main() -> None:
         'set "gui::gui_set_game_scroll" "21"',
         'set "gui::gui_set_game_scroll" "41"',
         'set "gui::gui_set_game_scroll" "48"',
-        'set "gui::gui_set_game_scroll" "59"',
-        'set "gui::gui_set_game_scroll" "64"',
-        'set "gui::gui_set_game_scroll" "71"',
+        'set "gui::gui_set_game_scroll" "60"',
+        'set "gui::gui_set_game_scroll" "66"',
+        'set "gui::gui_set_game_scroll" "73"',
         'set "cmd" "applySettingsScroll game"',
         "set_game_section_choice::noevents",
     ):
@@ -1291,7 +1347,7 @@ def main() -> None:
     reject(audio_gui + mainmenu, "set gui_set_audio_scroll", "Audio scroll cvar command")
     for token in (
         'gui_set_sys_scroll( "gui_set_sys_scroll", "0", CVAR_GUI | CVAR_INTEGER, "display menu scroll step", 0, 28 )',
-        'gui_set_game_scroll( "gui_set_game_scroll", "0", CVAR_GUI | CVAR_INTEGER, "game menu scroll step", 0, 75 )',
+        'gui_set_game_scroll( "gui_set_game_scroll", "0", CVAR_GUI | CVAR_INTEGER, "game menu scroll step", 0, 78 )',
         "HandleMainMenuSettingsScrollInput( guiActive, event->evValue )",
         'MainMenuWindowStateEqualsInt( gui, "desktop::curr", page.expectedPage )',
         "MainMenuSettingsPopupIsVisible( gui )",

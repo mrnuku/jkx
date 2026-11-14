@@ -66,11 +66,37 @@ static const int	BOT_PAD_HOLD_MSEC		= 2000;		// reconsider the route if its pad 
 static const int	BOT_PAD_APPROACH_STALE_MSEC = 100;	// a pad approach not confirmed this recently has lapsed
 static const float	BOT_PAD_APPROACH_REACH	= 320.0f;	// a bot this close to its pad publishes the approach
 static const float	BOT_EDGE_LOOKAHEAD		= 0.15f;	// seconds of velocity the void-edge guard looks ahead
+// openQ4: Classic ruleset grappling hook shortcuts (rvBot::UpdateHook)
+static const int	BOT_HOOK_SCAN_MSEC		= 300;		// how often a bot on foot looks for a hook shortcut
+static const int	BOT_HOOK_RETRY_MSEC		= 1500;		// after a shortcut fell through, before the next look
+static const int	BOT_HOOK_AIM_MSEC		= 1000;		// longest a bot turns toward a bite before giving up on it
+static const int	BOT_HOOK_STALL_MSEC		= 300;		// pulled this long without closing in: caught on something
+static const int	BOT_HOOK_REEL_MSEC		= 3000;		// no stock-map shortcut takes this long
+static const int	BOT_HOOK_LOOKAHEAD		= 16;		// route corners considered ahead of the current one
+static const int	BOT_HOOK_MAX_CANDIDATES	= 4;		// corners traced per look, farthest first
+static const float	BOT_HOOK_MIN_DISTANCE	= 320.0f;	// a corner nearer than this is not worth a throw
+static const float	BOT_HOOK_MIN_SAVING		= 192.0f;	// route length a shortcut saves to be worth it on the level
+static const float	BOT_HOOK_CLIMB			= 64.0f;	// or a rise, which the hook climbs far faster than stairs
+static const float	BOT_HOOK_LONG_RUN		= 640.0f;	// or a long run, which the pull covers at twice running speed
+static const float	BOT_HOOK_MAX_DROP		= 64.0f;	// going down is a drop, not a hook
+static const float	BOT_HOOK_BITE_BEYOND	= 384.0f;	// how far past the aim point a wall may take the hook
+static const float	BOT_HOOK_BITE_RADIUS	= 192.0f;	// horizontal reach from the bite to the landing corner
+static const float	BOT_HOOK_THROW_TOLERANCE = 48.0f;	// the view must put the hook this close to the planned bite
+static const float	BOT_HOOK_LAND_RADIUS	= 48.0f;	// over the landing corner this closely, the bot lets go
+static const float	BOT_HOOK_CHEST_HEIGHT	= 48.0f;	// idPhysics_Player::ClassicGrappleMove pulls from here
+static const float	BOT_HOOK_CEILING_REACH	= 512.0f;	// how high over a landing a ceiling bite is looked for
+static const int	BOT_HOOK_CHAIN_MSEC		= 300;		// after a pull that arrived, before the next look
+static const float	BOT_HOOK_CARRIER_USE	= 0.9f;		// a flag carrier takes nearly every shortcut, at any skill
+static const float	BOT_HOOK_RESCUE_FALL_SPEED = -150.0f;	// falling at least this fast before a rescue is weighed
+static const int	BOT_HOOK_RESCUE_SCAN_MSEC = 100;	// how often a fall's landing is proved for a rescue
+static const int	BOT_HOOK_RESCUE_AIM_MSEC = 700;		// a fall leaves little time to turn
+static const float	BOT_HOOK_RESCUE_MIN_DROP = 128.0f;	// an unsafe landing nearer than this is left to the air steering
+static const float	BOT_HOOK_UNSTICK_DISTANCE = 96.0f;	// a stalled bot hooks to a corner at least this far
+static const int	BOT_HOOK_UNSTICK_WINDOW_MSEC = 1000;	// a stall's request lapses after this
 static const float	BOT_SAFE_FALL			= 512.0f;	// floor this far down is a fall, not the void (NAV_MAX_DROP)
-static const float	BOT_AIR_RECOVER_STOP_SPEED = 60.0f;	// a recovered fall's touchdown brake ends below this speed
+static const float	BOT_AIR_RECOVER_STOP_SPEED = 10.0f;	// match RecoveryBrakeClear's final friction-only coast
 static const int	BOT_AIR_RECOVER_RUNOUT_MSEC = 600;	// and at most this long after touchdown
 static const int	BOT_AIR_RECOVER_KNOCK_MSEC = 1000;	// a fall this soon after a knockback may be braked
-static const float	BOT_AIR_RECOVER_MIN_KICK = 150.0f;	// and only a knockback at least this strong
 static const int	BOT_AIR_RECOVER_TAKEOFF_MSEC = 50;	// that came at most this long before the bot left the ground
 static const int	BOT_AIR_RECOVER_REPLAN_MSEC = 250;	// how often a held fall re-chooses its air input
 static const int	BOT_AIR_RECOVER_SLIDE_MSEC = 400;	// a walk-off this soon after a knock is the knock's slide
@@ -106,6 +132,7 @@ static const float	BOT_SCAN_PERIOD_SEC		= 7.0f;		// one sweep out and back
 static const float	BOT_COMBAT_STEER_DOT	= 0.85f;	// combat owns the feet once it bends the route past ~30 degrees
 
 static bool BotBrakeAtEdge( idPlayer *self, idVec3 &moveDir );
+static bool BotBrakeForTransport( idPlayer *self, idVec3 &moveDir, int plannedEntityNum );
 
 // The aim point is biased up the target's own bounding box rather than by a
 // fixed number of units, so it lands in the same place on any player model.  A
@@ -156,6 +183,15 @@ static float BotWeaponSplashRadius( idPlayer *self );
 // frames.  Unfiltered it would chatter with every step the target takes and
 // the tracking error would read as noise rather than as lag.
 static const float	BOT_ANGVEL_FILTER		= 0.25f;
+
+// How long, as a share of the reaction time, a target's change of velocity
+// takes to register in the aim.  The aim carries the registered velocity
+// forward, so a reversal is trailed for about this long at every skill.
+static const float	BOT_AIM_PERCEIVE_FRACTION	= 0.55f;
+
+// The aim point crossing the view faster than this in one frame has jumped -
+// a new target, a new route corner - rather than moved, and is not pursued.
+static const float	BOT_AIM_RATE_JUMP		= 720.0f;
 
 // The turn is integrated explicitly, and content can ask for a high turnAccel
 // with a low turnSpeed, which makes the natural frequency arbitrarily large.
@@ -620,6 +656,7 @@ rvBot::rvBot( void ) {
 	probeStartTime		= 0;
 	probeAirborneSeen	= false;
 	airRecoverReported	= 0;
+	airRecoverSliding	= false;
 	airRecovering		= false;
 	knockbackTime		= 0;
 	knockbackFrameTime	= -1;
@@ -637,10 +674,12 @@ rvBot::rvBot( void ) {
 	aimRate.Zero();
 	aimBelief.Zero();
 	aimBeliefValid		= false;
+	aimPerceivedVelocity.Zero();
 	aimPoint.Zero();
 	aimPointValid		= false;
 	aimTrackAngles.Zero();
 	aimTrackValid		= false;
+	aimTargetRate.Zero();
 	aimAngVel			= 0.0f;
 	aimLeadRoll			= 1.0f;
 	idleScan			= false;
@@ -666,6 +705,18 @@ rvBot::rvBot( void ) {
 	dodgeStartTime		= 0;
 	dodgeEndTime			= 0;
 	nextThreatScanTime	= 0;
+	hookPhase			= BOTHOOK_NONE;
+	hookPhaseTime		= 0;
+	nextHookScanTime	= 0;
+	hookBite.Zero();
+	hookLanding.Zero();
+	hookBestDistance	= 0.0f;
+	hookProgressTime	= 0;
+	hookReason			= BOTHOOK_SHORTCUT;
+	hookUnstickRequest	= 0;
+	nextHookRescueTime	= 0;
+	hookLastGround.Zero();
+	hookLastGroundValid	= false;
 	strafeSide			= 1.0f;
 	strafeFlipTime		= 0;
 	dodgeJump			= false;
@@ -935,6 +986,7 @@ void rvBot::OnSpawn( void ) {
 	probeAirActive		= false;
 	probeAirborneSeen	= false;
 	airRecoverReported	= 0;
+	airRecoverSliding	= false;
 	airRecovering		= false;
 	knockbackTime		= 0;
 	knockbackFrameTime	= -1;
@@ -972,8 +1024,10 @@ void rvBot::OnSpawn( void ) {
 
 	aimRate.Zero();
 	aimBeliefValid		= false;
+	aimPerceivedVelocity.Zero();
 	aimPointValid		= false;
 	aimTrackValid		= false;
+	aimTargetRate.Zero();
 	aimAngVel			= 0.0f;
 	aimLeadRoll			= 1.0f;
 	idleScan			= false;
@@ -987,6 +1041,18 @@ void rvBot::OnSpawn( void ) {
 	dodgeStartTime		= 0;
 	dodgeEndTime			= 0;
 	nextThreatScanTime	= 0;
+	hookPhase			= BOTHOOK_NONE;
+	hookPhaseTime		= 0;
+	nextHookScanTime	= 0;
+	hookBite.Zero();
+	hookLanding.Zero();
+	hookBestDistance	= 0.0f;
+	hookProgressTime	= 0;
+	hookReason			= BOTHOOK_SHORTCUT;
+	hookUnstickRequest	= 0;
+	nextHookRescueTime	= 0;
+	hookLastGround.Zero();
+	hookLastGroundValid	= false;
 	strafeFlipTime		= 0;
 	dodgeJump			= false;
 
@@ -2036,7 +2102,10 @@ static bool BotPadCorridorBusy( idPlayer *self, const idVec3 &launch, const idVe
 		}
 		int otherPad, otherSince;
 		idVec3 otherLaunch, otherLanding;
-		if ( other->pfl.onGround && botManager.PadApproachOf( i, otherPad, otherSince, otherLaunch, otherLanding ) &&
+		// A climb hop toward the trigger is still an approach, and may be
+		// too slow for the flyer check below. Keep its fresh reservation
+		// until the route releases it or the normal stale timeout expires.
+		if ( botManager.PadApproachOf( i, otherPad, otherSince, otherLaunch, otherLanding ) &&
 			 ( otherSince < approachSince || ( otherSince == approachSince && i < self->entityNumber ) ) &&
 			 BotPadFlightsShareCorridor( launch, landing, otherLaunch, otherLanding ) ) {
 			return true;	// it reserved the shared corridor first
@@ -2213,6 +2282,14 @@ flight; once grounded, brake as hard as the feet allow.  No route, goal or
 pad adoption runs, so the outcome is the player physics' answer alone.
 ================
 */
+// The strongest ordinary MP ground brake that will not accelerate backwards.
+// Match friction before acceleration and leave half a command byte for rounding.
+static float BotGroundBrakeStrength( float speed ) {
+	const float dt = Max( 1, gameLocal.GetMSec() ) * 0.001f;
+	const float afterFriction = Max( 0.0f, speed - Max( speed, 100.0f ) * 6.0f * dt );
+	return Min( 1.0f, Max( 0.0f, afterFriction / ( 15.0f * dt * Max( 1.0f, pm_speed.GetFloat() ) ) - 0.5f / 127.0f ) );
+}
+
 void rvBot::ProbeAirControl( idPlayer *self, usercmd_t &cmd ) {
 	if ( !self->pfl.onGround ) {
 		if ( probeAirDirection.LengthSqr() > 0.0f ) {
@@ -2222,7 +2299,14 @@ void rvBot::ProbeAirControl( idPlayer *self, usercmd_t &cmd ) {
 	}
 	const idVec3 &velocity = self->GetPhysics()->GetLinearVelocity();
 	idVec3 brake( -velocity.x, -velocity.y, 0.0f );
-	if ( brake.Normalize() > 10.0f ) {
+	const float speed = brake.Normalize();
+	if ( speed > 10.0f ) {
+		// Full reverse ground acceleration can cross zero every frame and
+		// walk a settled replay off its ledge. Reduce the requested speed as
+		// it stops; the friction-free knock interval still needs full input.
+		if ( static_cast<idPhysics_Player *>( self->GetPlayerPhysics() )->GetKnockBack() <= 0 ) {
+			brake *= BotGroundBrakeStrength( speed );
+		}
 		ApplyMove( brake, cmd );
 	}
 }
@@ -2421,6 +2505,8 @@ bool rvBot::Repath( idPlayer *self, const idVec3 &goal, bool preserveProgress ) 
 		return false;
 	}
 
+	const float pendingProgress = preserveProgress && routeSurvives ?
+		Max( 0.0f, goalBestDistance - PathDistanceRemaining( self->GetPhysics()->GetOrigin() ) ) : 0.0f;
 	path		= found;
 	pathCorner	= 0;
 	stuckPathCorner = 0;
@@ -2430,10 +2516,10 @@ bool rvBot::Repath( idPlayer *self, const idVec3 &goal, bool preserveProgress ) 
 	repathFailures = 0;
 	noRouteSince = 0;
 	// Refreshing a moving target's route is not evidence that the bot moved.
-	// Keep the original progress clock so a reachable-but-stalled chase can
-	// still mature into the normal give-up/avoid path.
+	// Rebase distance onto the replacement route, which may be longer when a
+	// carrier moves. Keep the clock: a new path alone is not physical progress.
+	goalBestDistance = PathDistanceRemaining( self->GetPhysics()->GetOrigin() ) + pendingProgress;
 	if ( !preserveProgress ) {
-		goalBestDistance = PathDistanceRemaining( self->GetPhysics()->GetOrigin() );
 		goalProgressTime = gameLocal.time;
 	}
 
@@ -2597,12 +2683,16 @@ bool rvBot::RecoverToNavMesh( idPlayer *self, usercmd_t &cmd ) {
 					unstickUntil = 0;
 				}
 			}
+			// The initial no-route guard saw only momentum, before recovery
+			// chose this command (or replaced its edge brake with a crawl).
+			// No transport is planned while returning to the mesh.
+			const bool transportBraking = BotBrakeForTransport( self, moveDir, -1 );
 			ApplyMove( moveDir, cmd );
 			// The hop over whatever stands between the bot and its node is
 			// proved by a whole simulated flight, up to a hundred box sweeps.
 			// A stranded bot asked for it on every other grounded frame; four
 			// times a second is as often as the obstacle changes.
-			if ( !braking && ( ( gameLocal.framenum + clientNum ) % 16 ) == 0 ) {
+			if ( !braking && !transportBraking && ( ( gameLocal.framenum + clientNum ) % 16 ) == 0 ) {
 				TryDodgeJump( self, moveDir, cmd );
 			}
 			return true;
@@ -2638,6 +2728,7 @@ bool rvBot::RecoverToNavMesh( idPlayer *self, usercmd_t &cmd ) {
 
 	if ( moveDir.Normalize() > 0.0f ) {
 		BotBrakeAtEdge( self, moveDir );
+		BotBrakeForTransport( self, moveDir, -1 );
 		ApplyMove( moveDir, cmd );
 	}
 
@@ -3565,6 +3656,7 @@ void rvBot::UpdateGoal( idPlayer *self ) {
 		objectiveHoldPosition = desiredType == BOTGOAL_OBJECTIVE && objective.holdPosition;
 		goalUtility = desiredPriority;
 		goalCommitUntil = gameLocal.time + BOT_GOAL_COMMIT_MSEC;
+		goalBestDistance = PathDistanceRemaining( origin );
 
 		// Only a genuinely different goal gets a fresh deadline.  Identity is
 		// the entity and the kind, never goalOrigin, which legitimately moves
@@ -3573,7 +3665,6 @@ void rvBot::UpdateGoal( idPlayer *self ) {
 		if ( goalType != previousGoalType ||
 			 goalEntity.GetEntity() != previousGoalEntity ||
 			 objectiveKind != previousObjective ) {
-			goalBestDistance = PathDistanceRemaining( origin );
 			goalProgressTime = gameLocal.time;
 			goalSelectedTime = gameLocal.time;
 			const int expectedTravel = (int)( goalBestDistance * ( 1000.0f / 180.0f ) );
@@ -4128,6 +4219,7 @@ void rvBot::ResetDodgeJump( void ) {
 	dodgeHopActive = false;
 	dodgeHopAirborne = false;
 	dodgeHopStartTime = 0;
+	dodgeHopCheckTime = 0;
 	dodgeHopDirection.Zero();
 	dodgeHopWishSpeed = 0.0f;
 }
@@ -4154,6 +4246,30 @@ bool rvBot::HoldDodgeJump( idPlayer *self, usercmd_t &cmd ) {
 		return false;
 	}
 	dodgeHopAirborne |= !self->pfl.onGround;
+	if ( dodgeHopAirborne && gameLocal.time >= dodgeHopCheckTime ) {
+		dodgeHopCheckTime = gameLocal.time + 96;
+		// The takeoff proof covers static geometry, not a later player/body
+		// collision. Do not hold its obsolete input all the way into the void.
+		if ( !navMesh.AirInputLandingSafe( self->GetPhysics()->GetOrigin(),
+			 self->GetPhysics()->GetLinearVelocity(), dodgeHopDirection, BotMaxSafeFallDelta( self ) ) ) {
+			if ( bot_debug.GetInteger() >= 2 ) {
+				gameLocal.Printf( "BOT_DODGE_RECOVER client=%d time=%d origin=%s velocity=%s\n",
+					clientNum, gameLocal.time, self->GetPhysics()->GetOrigin().ToString( 3 ),
+					self->GetPhysics()->GetLinearVelocity().ToString( 3 ) );
+			}
+			ResetDodgeJump();
+			airRecovering = true;
+			airRecoverLanded = 0;
+			airRecoverPlanTime = gameLocal.time - BOT_AIR_RECOVER_REPLAN_MSEC;
+			airRecoverWish.Zero();
+			path.Clear();
+			pathCorner = 0;
+			pathTime = 0;
+			ResetTraversal();
+			nextGoalSelectTime = Min( nextGoalSelectTime, gameLocal.time );
+			return false;
+		}
+	}
 	ApplyMove( dodgeHopDirection, cmd );
 	cmd.upmove = 0;		// a flight never holds or repeats the jump press
 	stuckTime = gameLocal.time;
@@ -4185,8 +4301,8 @@ void rvBot::TryDodgeJump( idPlayer *self, const idVec3 &direction, usercmd_t &cm
 		ApplyMove( wish, cmd );	// the takeoff command must match the proved input too
 		if ( bot_debug.GetInteger() >= 2 ) {
 			gameLocal.Printf( "bot %s: dodge jump at %s direction %s velocity %s wish %.0f (time %d)\n", name.c_str(),
-				self->GetPhysics()->GetOrigin().ToString( 0 ), wish.ToString( 0 ),
-				self->GetPhysics()->GetLinearVelocity().ToString( 0 ), wishSpeed, gameLocal.time );
+				self->GetPhysics()->GetOrigin().ToString( 3 ), wish.ToString( 3 ),
+				self->GetPhysics()->GetLinearVelocity().ToString( 3 ), wishSpeed, gameLocal.time );
 		}
 	}
 }
@@ -4367,7 +4483,7 @@ void rvBot::ApplyMove( const idVec3 &moveDir, usercmd_t &cmd ) const {
 	const bool action = pathCorner >= 0 && pathCorner < path.Num() &&
 		( path[pathCorner].travelType != NAVTRAVEL_WALK ||
 		  ( pathCorner + 1 < path.Num() && path[pathCorner + 1].travelType != NAVTRAVEL_WALK ) );
-	idPlayer *self = ( action || dodgeHopActive ) ? GetPlayer() : NULL;
+	idPlayer *self = ( action || dodgeHopActive || airRecovering ) ? GetPlayer() : NULL;
 	if ( self ) {
 		// Haste/Scout may boost ordinary running, but the trajectory proofs
 		// use base pm_speed for both ground and air wish acceleration.
@@ -4631,8 +4747,16 @@ static bool BotDeadlyDropAt( idPlayer *self, const idVec3 &point ) {
 		}
 		return true;
 	}
+	// The graph's landing may be a raised lip beside the floor momentum
+	// actually reaches (CTF7). A broad floor within BOT_SAFE_FALL can still
+	// kill a hurt bot. Let the live drop proof earn that departure instead.
+	navCorner_t landing;
+	landing.origin = trace.endpos;
+	landing.travelType = NAVTRAVEL_DROP;
+	landing.actionEntityNum = -1;
 	const bool unsafe = navMesh.IsValid() && ( navMesh.IsHazardous( trace.endpos, true ) ||
-		!navMesh.LandingContinuationClear( trace.endpos, trace.endpos ) );
+		!navMesh.LandingContinuationClear( trace.endpos, trace.endpos ) ||
+		!navMesh.LandingSurvivable( self->GetPhysics()->GetOrigin(), landing, BotMaxSafeFallDelta( self ) ) );
 	if ( unsafe && bot_debug.GetInteger() >= 3 ) {
 		gameLocal.Printf( "BOT_EDGE client=%d time=%d origin=%s ahead=%s velocity=%s floor=%s fraction=%.4f normal=%.3f %.3f %.3f reason=support\n",
 			self->entityNumber, gameLocal.time, self->GetPhysics()->GetOrigin().ToString( 2 ), point.ToString( 2 ),
@@ -4653,9 +4777,39 @@ static bool BotBrakeAtEdge( idPlayer *self, idVec3 &moveDir ) {
 	if ( !BotDeadlyDropAt( self, ahead ) ) {
 		return false;
 	}
+	// A rim node can be walkable but lack the broad support this guard needs.
+	// Once stopped, braking forever cannot move the bot onto the safer parallel
+	// line (CTF6's base walkways). Creep sideways only along continuously
+	// supported ground; fast drift and friction-free knocks still brake first.
+	const idVec3 flat( velocity.x, velocity.y, 0.0f );
+	if ( flat.LengthSqr() <= Square( BOT_RECOVER_EDGE_SPEED ) && navMesh.IsValid() &&
+		static_cast<idPhysics_Player *>( self->GetPlayerPhysics() )->GetKnockBack() <= 0 ) {
+		idVec3 wish = moveDir;
+		wish.z = 0.0f;
+		const float magnitude = wish.Normalize();
+		const float turns[4] = { 45.0f, -45.0f, 90.0f, -90.0f };
+		for ( int i = 0; magnitude > 0.0f && i < 4; i++ ) {
+			const float c = idMath::Cos( DEG2RAD( turns[i] ) );
+			const float s = idMath::Sin( DEG2RAD( turns[i] ) );
+			const idVec3 inward( wish.x * c - wish.y * s, wish.x * s + wish.y * c, 0.0f );
+			const idVec3 origin = self->GetPhysics()->GetOrigin();
+			const idVec3 next = origin + flat * BOT_EDGE_LOOKAHEAD + inward * 16.0f;
+			if ( navMesh.LandingContinuationClear( origin, next ) &&
+				navMesh.TransportOnMove( origin, next, -1 ) < 0 && BotMoveDirectionSafe( self, inward ) ) {
+				moveDir = inward * Min( magnitude, BOT_RECOVER_EDGE_SPEED / Max( 1.0f, pm_speed.GetFloat() ) );
+				return true;
+			}
+		}
+	}
 	moveDir.Set( -velocity.x, -velocity.y, 0.0f );
-	if ( moveDir.Normalize() <= 1.0f ) {
+	const float speed = moveDir.Normalize();
+	if ( speed <= 1.0f ) {
 		moveDir.Zero();
+	} else {
+		// Full reverse at walking speed can cross zero in one physics frame,
+		// then reverse again forever on a rim. Fade the wish as momentum falls
+		// so ground friction can finish the stop and supported recovery can start.
+		moveDir *= Min( 1.0f, speed / Max( 1.0f, pm_speed.GetFloat() ) );
 	}
 	return true;
 }
@@ -4783,19 +4937,22 @@ BotChooseAirInput
 
 Keep a proven air input, otherwise try the eight braking-relative headings,
 the sixteen world headings used by the recovery audit, then none. Prefer an
-affordable landing with stopping room, then affordable supported ground. If
-none exists, aim for supported floor, favouring a live health pickup, before
-falling back to braking. This never approves a voluntary traversal.
+affordable landing with stopping room, then a proven hull-contact brake,
+then affordable supported ground. If none exists, retain an affordable physical touchdown as a last resort, then
+a supported floor with a live health pickup, before falling back to braking.
+This never approves a voluntary traversal.
 ================
 */
-static void BotChooseAirInput( idPlayer *self, idVec3 &wish ) {
+static bool BotChooseAirInput( idPlayer *self, idVec3 &wish ) {
 	const idVec3 origin = self->GetPhysics()->GetOrigin();
 	const idVec3 &velocity = self->GetPhysics()->GetLinearVelocity();
 	const float limit = BotMaxSafeFallDelta( self );
+	const int knockMsec = static_cast<idPhysics_Player *>( self->GetPlayerPhysics() )->GetKnockBack();
+	bool heldTouch = false, heldBrake = false;
 	// Replanning must not replace a still-safe heading with a different one
 	// whose prediction starts from a slightly different point every 200 ms.
-	if ( wish.LengthSqr() > 0.0f && navMesh.AirInputLandingSafe( origin, velocity, wish, limit ) ) {
-		return;
+	if ( navMesh.AirInputLandingSafe( origin, velocity, wish, limit, NULL, NULL, &heldTouch, &heldBrake, knockMsec, self ) || heldBrake ) {
+		return true;
 	}
 	idVec3 brake( -velocity.x, -velocity.y, 0.0f );
 	if ( brake.Normalize() <= 1.0f ) {
@@ -4804,13 +4961,17 @@ static void BotChooseAirInput( idPlayer *self, idVec3 &wish ) {
 	static const float turns[8] = { 0.0f, 45.0f, -45.0f, 90.0f, -90.0f, 135.0f, -135.0f, 180.0f };
 	bool haveSupported = false;
 	idVec3 supported = brake;
+	bool haveBrake = false;
+	idVec3 brakeInput = brake;
 	idVec3 lastTouchdown;
 	bool haveLastResort = false;
 	if ( limit < idMath::INFINITY && wish.LengthSqr() > 0.0f ) {
-		navMesh.AirInputLandingSafe( origin, velocity, wish, idMath::INFINITY, &lastTouchdown, &haveLastResort );
+		navMesh.AirInputLandingSafe( origin, velocity, wish, idMath::INFINITY, &lastTouchdown, &haveLastResort, NULL, NULL, knockMsec, self );
 	}
 	idVec3 lastResort = wish;
 	int lastResortHealth = haveLastResort ? BotRecoveryHealthAt( self, lastTouchdown ) : 0;
+	bool haveTouch = heldTouch;
+	idVec3 touchInput = wish;
 	for ( int i = 0; i < 25; i++ ) {
 		idVec3 candidate = vec3_origin;
 		if ( i < 8 ) {
@@ -4821,10 +4982,18 @@ static void BotChooseAirInput( idPlayer *self, idVec3 &wish ) {
 			const float angle = DEG2RAD( ( i - 8 ) * 22.5f );
 			candidate.Set( idMath::Cos( angle ), idMath::Sin( angle ), 0.0f );
 		}
-		bool landed = false;
-		if ( navMesh.AirInputLandingSafe( origin, velocity, candidate, limit, NULL, &landed ) ) {
+		bool landed = false, touched = false, braked = false;
+		if ( navMesh.AirInputLandingSafe( origin, velocity, candidate, limit, NULL, &landed, &touched, &braked, knockMsec, self ) ) {
 			wish = candidate;
-			return;
+			return true;
+		}
+		if ( braked && !haveBrake ) {
+			haveBrake = true;
+			brakeInput = candidate;
+		}
+		if ( touched && !haveTouch ) {
+			haveTouch = true;
+			touchInput = candidate;
 		}
 		if ( landed && !haveSupported ) {
 			// Supported floor without the stopping reserve still beats the
@@ -4836,7 +5005,7 @@ static void BotChooseAirInput( idPlayer *self, idVec3 &wish ) {
 		idVec3 candidateTouchdown = vec3_origin;
 		bool candidateSupported = false;
 		if ( limit < idMath::INFINITY && !haveSupported ) {
-			navMesh.AirInputLandingSafe( origin, velocity, candidate, idMath::INFINITY, &candidateTouchdown, &candidateSupported );
+			navMesh.AirInputLandingSafe( origin, velocity, candidate, idMath::INFINITY, &candidateTouchdown, &candidateSupported, NULL, NULL, knockMsec, self );
 		}
 		if ( candidateSupported ) {
 			// If every affordable landing is out of reach, supported floor
@@ -4856,7 +5025,11 @@ static void BotChooseAirInput( idPlayer *self, idVec3 &wish ) {
 				candidateSupported, candidateSupported ? BotRecoveryHealthAt( self, candidateTouchdown ) : 0 );
 		}
 	}
-	wish = haveSupported ? supported : ( haveLastResort ? lastResort : brake );
+	// An involuntary fall with no supported solution still benefits from an
+	// affordable physical touchdown (a wall can catch a narrow hull ledge).
+	// This is a last resort, never proof for a voluntary route or an exclusion.
+	wish = haveBrake ? brakeInput : ( haveSupported ? supported : ( haveTouch ? touchInput : ( haveLastResort ? lastResort : brake ) ) );
+	return haveBrake || haveSupported || haveTouch || haveLastResort;
 }
 
 /*
@@ -4873,7 +5046,13 @@ simulation finds the far side within reach and not the near, toward that
 let the throw carry a bot over a lower ledge's edge - and through a short
 runout after touchdown.
 
-Only a fall a strong knock caused starts it: one the knock threw off the
+An unsafe unpressed WALK flight also starts it: a sloping rim can throw the
+bot upward just as it consumes its final corner. Neither that rise nor an
+empty route makes the coast safe. An intended pad has not launched the bot
+until it actually touches the volume; planned drops, teleport entries and
+observed pad flights retain their own controller.
+
+A fall a strong knock caused starts it too: one the knock threw off the
 ground, one that slid off a ledge in the knockback's friction-free time -
 q4ctf5's rail kicks slid grounded bots off the walkway at 550 units a
 second - or one hit in the air.  A pad's launch reads as a fall over the void
@@ -4896,13 +5075,72 @@ bool rvBot::RecoverInAir( idPlayer *self, usercmd_t &cmd ) {
 	if ( airRecovering && ( transported || self->health <= 0 ) ) {
 		airRecovering = false;
 	}
+	if ( !airRecovering || !self->pfl.onGround ) {
+		airRecoverSliding = false;
+	}
+	const int knockMsec = static_cast<idPhysics_Player *>( self->GetPlayerPhysics() )->GetKnockBack();
+	if ( self->pfl.onGround && !transported && !traversalStarted &&
+		knockbackTime && gameLocal.time - knockbackTime <= BOT_AIR_RECOVER_SLIDE_MSEC &&
+		( airRecoverSliding || ( knockMsec > 0 && speed > pm_speed.GetFloat() ) ) &&
+		!LiquidAtFeet() && navMesh.IsValid() ) {
+		const idVec3 origin = self->GetPhysics()->GetOrigin();
+		const idVec3 flat( velocity.x, velocity.y, 0.0f );
+		const idVec3 stop = origin + flat * ( MS2SEC( gameLocal.GetMSec() ) +
+			speed / ( 20.0f * Max( 1.0f, pm_speed.GetFloat() ) ) );
+		if ( airRecoverSliding && knockMsec <= 0 && velocity.z <= 0.0f &&
+			navMesh.LandingContinuationClear( origin, stop ) ) {
+			airRecoverSliding = false;	// ordinary touchdown braking now has room
+		} else {
+			idVec3 wish = airRecoverSliding ? airRecoverWish : vec3_origin;
+			bool proven = velocity.z > 0.0f ? BotChooseAirInput( self, wish ) :
+				navMesh.KnockSlideLandingSafe( origin, velocity, knockMsec, BotMaxSafeFallDelta( self ), wish );
+			for ( int i = 0; !proven && i < 16; i++ ) {
+				const float angle = DEG2RAD( i * 22.5f );
+				wish.Set( idMath::Cos( angle ), idMath::Sin( angle ), 0.0f );
+				proven = navMesh.KnockSlideLandingSafe( origin, velocity, knockMsec, BotMaxSafeFallDelta( self ), wish );
+			}
+			if ( proven ) {
+				airRecoverWish = wish;
+				airRecovering = airRecoverSliding = true;
+				airRecoverPlanTime = gameLocal.time;
+				airRecoverLanded = 0;
+				ApplyMove( wish, cmd );
+				cmd.upmove = 0;
+				stuckTime = gameLocal.time;
+				return true;
+			}
+		}
+	}
+
 	if ( airRecovering && self->pfl.onGround ) {
 		if ( !airRecoverLanded ) {
 			airRecoverLanded = gameLocal.time;
 		}
+		const idVec3 origin = self->GetPhysics()->GetOrigin();
+		const idVec3 flat( velocity.x, velocity.y, 0.0f );
+		const idVec3 stop = origin + flat * ( MS2SEC( gameLocal.GetMSec() ) +
+			speed / ( 20.0f * Max( 1.0f, pm_speed.GetFloat() ) ) );
+		idVec3 supported;
+		if ( !navMesh.LandingContinuationClear( origin, origin ) &&
+			navMesh.RecoveryStepClear( origin, stop, &supported ) ) {
+			// The air proof may admit a rim only because forward momentum
+			// reaches full support. Braking before that point cancels the very
+			// continuation it proved and can drop the hull off the corner.
+			idVec3 inward = supported - origin;
+			inward.z = 0.0f;
+			inward.Normalize();
+			ApplyMove( inward, cmd );
+			cmd.upmove = 0;
+			stuckTime = gameLocal.time;
+			return true;
+		}
+
 		if ( speed <= BOT_AIR_RECOVER_STOP_SPEED || gameLocal.time - airRecoverLanded > BOT_AIR_RECOVER_RUNOUT_MSEC ) {
 			airRecovering = false;
 			return false;
+		}
+		if ( knockMsec <= 0 ) {
+			brake *= BotGroundBrakeStrength( speed );
 		}
 		ApplyMove( brake, cmd );
 		cmd.upmove = 0;
@@ -4918,9 +5156,28 @@ bool rvBot::RecoverInAir( idPlayer *self, usercmd_t &cmd ) {
 	const bool knocked = knockbackTime && gameLocal.time - knockbackTime <= BOT_AIR_RECOVER_KNOCK_MSEC &&
 		airborneSince && knockbackTime >= airborneSince -
 		( airborneVoluntary ? BOT_AIR_RECOVER_TAKEOFF_MSEC : BOT_AIR_RECOVER_SLIDE_MSEC );
-	idVec3 touchdown;
-	if ( !airRecovering && ( !knocked || !BotAirLandingUnsafe( self, touchdown ) ) ) {
+	const bool walking = path.IsEmpty() || ( pathCorner >= 0 && pathCorner < path.Num() &&
+		path[pathCorner].travelType == NAVTRAVEL_WALK );
+	const bool walkingDeparture = walking && pathCorner >= 0 && pathCorner + 1 < path.Num() &&
+		( path[pathCorner + 1].travelType == NAVTRAVEL_DROP ||
+		  path[pathCorner + 1].travelType == NAVTRAVEL_TELEPORT );
+	const bool walkingFall = walking && !walkingDeparture && airborneSince &&
+		!airborneVoluntary;
+	// Route steering can spoil a survivable coast before the next prediction
+	// notices the lost landing. A hit during a jump/drop also invalidates its
+	// takeoff proof (including its health budget): a safe coast is not proof
+	// that continuing toward the old landing is still safe. Pad flights retain
+	// their controller while their coast remains safe.
+	const bool ballistic = pathCorner >= 0 && pathCorner < path.Num() &&
+		( path[pathCorner].travelType == NAVTRAVEL_JUMP || path[pathCorner].travelType == NAVTRAVEL_DROP );
+	const bool protectCoast = knocked && ( ballistic || ( !traversalStarted && ( path.IsEmpty() || walking ) ) );
+	idVec3 touchdown = self->GetPhysics()->GetOrigin();
+	if ( !airRecovering && ( ( !knocked && !walkingFall ) ||
+		( !protectCoast && !BotAirLandingUnsafe( self, touchdown ) ) ) ) {
 		return false;
+	}
+	if ( !airRecovering ) {
+		airRecoverWish.Zero();
 	}
 	if ( !airRecovering || gameLocal.time - airRecoverPlanTime >= BOT_AIR_RECOVER_REPLAN_MSEC ) {
 		BotChooseAirInput( self, airRecoverWish );
@@ -4947,6 +5204,8 @@ bool rvBot::RecoverInAir( idPlayer *self, usercmd_t &cmd ) {
 			self->entityNumber, gameLocal.time, self->GetPhysics()->GetOrigin().ToString( 1 ),
 			velocity.ToString( 1 ), touchdown.ToString( 1 ), airRecoverWish.ToString( 2 ) );
 	}
+	cmd.forwardmove = 0;
+	cmd.rightmove = 0;
 	if ( airRecoverWish.LengthSqr() > 0.0f ) {
 		ApplyMove( airRecoverWish, cmd );
 	}
@@ -5100,6 +5359,442 @@ bool rvBot::GuardLandingContinuation( idPlayer *self, usercmd_t &cmd ) {
 }
 
 /*
+===============================================================================
+
+	openQ4: the Classic ruleset's grappling hook (mp/ClassicRules.h).
+
+	The navmesh has no hook links, so every use of the hook is planned against
+	a point the bot already trusts to stand on - a corner of its route, the last
+	floor it stood on, the floor its recovery is heading for - and a bite in the
+	world that pulls it there: a ceiling over the point, or a wall just beyond
+	or above it.  The bot turns to that bite, throws when its own view would put
+	the hook there, rides the pull with no other movement input, and lets go
+	over the point.  The route is then rebuilt from wherever it came down.
+
+	Three things make a bot reach for it:
+	- a shortcut: a corner further along the route in sight, well short of the
+	  route in a straight line, or above the bot, or at the end of a long run;
+	- a rescue: a fall that will not come down anywhere safe, which is pulled
+	  back over the floor the bot left or a corner near it;
+	- a stall: route progress that stopped, which tries the next corners
+	  directly instead of waiting for the route to be thrown away.
+
+===============================================================================
+*/
+
+/*
+================
+BotHookBiteOk
+
+The server's rule for what holds a hook (idPlayer::UpdateClassicHook), less the
+movers: a bot only plans on the world, which cannot carry its bite away.
+================
+*/
+static bool BotHookBiteOk( const trace_t &tr ) {
+	if ( tr.fraction >= 1.0f || tr.c.entityNum != ENTITYNUM_WORLD ) {
+		return false;
+	}
+	return tr.c.material == NULL || ( tr.c.material->GetSurfaceFlags() & SURF_NOIMPACT ) == 0;
+}
+
+/*
+================
+BotHookReasonName
+================
+*/
+static const char *BotHookReasonName( int reason ) {
+	switch ( reason ) {
+		case BOTHOOK_RESCUE:	return "rescue";
+		case BOTHOOK_UNSTICK:	return "unstick";
+		default:				return "shortcut";
+	}
+}
+
+/*
+================
+rvBot::EndHook
+================
+*/
+void rvBot::EndHook( int cooldownMsec ) {
+	hookPhase			= BOTHOOK_NONE;
+	hookPhaseTime		= 0;
+	hookBestDistance	= 0.0f;
+	hookProgressTime	= 0;
+	nextHookScanTime	= Max( nextHookScanTime, gameLocal.time + cooldownMsec );
+}
+
+/*
+================
+rvBot::FindHookBite
+
+A bite in the world that pulls the bot to come down over landing.  The aim
+points, in order: the ceiling straight over the landing, points above it,
+and points just past it along the way the bot is going (along may be zero).
+A bite has to sit over the landing - within BOT_HOOK_BITE_RADIUS across and
+above its floor - or the pull ends somewhere else, and the body has to fit
+along the pull's straight line as far as the hang.
+================
+*/
+bool rvBot::FindHookBite( idPlayer *self, const idVec3 &landing, const idVec3 &along, idVec3 &bite ) const {
+	const idVec3 origin = self->GetPhysics()->GetOrigin();
+	const idVec3 eye = self->GetEyePosition();
+	const idBounds &bounds = self->GetPhysics()->GetBounds();
+	const idVec3 up( 0.0f, 0.0f, 1.0f );
+
+	idVec3 targets[ 10 ];
+	float beyond[ 10 ];
+	int numTargets = 0;
+
+	// a ceiling over the landing gives the cleanest drop onto it
+	trace_t ceiling;
+	gameLocal.TracePoint( self, ceiling, landing + up * 48.0f, landing + up * BOT_HOOK_CEILING_REACH, MASK_SHOT_RENDERMODEL, self );
+	if ( BotHookBiteOk( ceiling ) && ceiling.endpos.z > landing.z + 96.0f ) {
+		targets[ numTargets ] = ceiling.endpos - up * 2.0f;
+		beyond[ numTargets++ ] = 24.0f;
+	}
+	static const float heights[] = { 112.0f, 64.0f, 176.0f, 256.0f };
+	for ( int h = 0; h < 4; h++ ) {
+		targets[ numTargets ] = landing + up * heights[ h ];
+		beyond[ numTargets++ ] = BOT_HOOK_BITE_BEYOND;
+	}
+	if ( along.LengthSqr() > 0.5f ) {
+		static const float pastHeights[] = { 96.0f, 160.0f };
+		for ( int h = 0; h < 2; h++ ) {
+			targets[ numTargets ] = landing + along * 96.0f + up * pastHeights[ h ];
+			beyond[ numTargets++ ] = BOT_HOOK_BITE_BEYOND;
+		}
+	}
+
+	for ( int t = 0; t < numTargets; t++ ) {
+		idVec3 dir = targets[ t ] - eye;
+		const float toTarget = dir.Normalize();
+		if ( toTarget <= 0.0f || toTarget > CLASSIC_HOOK_REACH * 0.9f ) {
+			continue;
+		}
+		const float reach = Min( CLASSIC_HOOK_REACH * 0.9f, toTarget + beyond[ t ] );
+		trace_t tr;
+		gameLocal.TracePoint( self, tr, eye, eye + dir * reach, MASK_SHOT_RENDERMODEL, self );
+		if ( !BotHookBiteOk( tr ) ) {
+			continue;
+		}
+		// Wherever it bites - a ceiling over, a wall beyond, a pillar beside -
+		// it has to be over the landing.
+		idVec3 flat = tr.endpos - landing;
+		flat.z = 0.0f;
+		if ( flat.LengthSqr() > Square( BOT_HOOK_BITE_RADIUS ) || tr.endpos.z < landing.z + 32.0f ) {
+			continue;
+		}
+
+		// The pull carries the chest straight at the bite: the body must fit
+		// along that line as far as the hang.
+		idVec3 pull = tr.endpos - ( origin + idVec3( 0.0f, 0.0f, BOT_HOOK_CHEST_HEIGHT ) );
+		const float pullLength = pull.Normalize();
+		const float carried = pullLength - CLASSIC_HOOK_HANG_DISTANCE;
+		if ( carried <= 0.0f ) {
+			continue;
+		}
+		const idVec3 lift = origin + idVec3( 0.0f, 0.0f, 4.0f );
+		trace_t body;
+		gameLocal.TraceBounds( self, body, lift, lift + pull * carried, bounds, MASK_PLAYERSOLID, self );
+		if ( body.fraction < 0.95f ) {
+			continue;
+		}
+
+		bite = tr.endpos;
+		return true;
+	}
+	return false;
+}
+
+/*
+================
+rvBot::FindHookShortcut
+
+relaxed is the stall's search: the nearest few corners, however little they
+save, instead of the farthest that save a lot.
+================
+*/
+bool rvBot::FindHookShortcut( idPlayer *self, bool relaxed, idVec3 &bite, idVec3 &landing ) const {
+	if ( path.IsEmpty() || pathCorner < 0 || pathCorner >= path.Num() ) {
+		return false;
+	}
+
+	const idVec3 origin = self->GetPhysics()->GetOrigin();
+
+	// Route distance to each corner ahead.  Nothing past a teleporter or a pad
+	// counts: the route's length there says nothing about the straight line.
+	float routed[ BOT_HOOK_LOOKAHEAD ];
+	int last = pathCorner;
+	float sum = ( path[pathCorner].origin - origin ).Length();
+	for ( int i = pathCorner; i < path.Num() && i < pathCorner + BOT_HOOK_LOOKAHEAD; i++ ) {
+		if ( i > pathCorner ) {
+			sum += ( path[i].origin - path[i - 1].origin ).Length();
+		}
+		if ( path[i].travelType == NAVTRAVEL_TELEPORT || path[i].travelType == NAVTRAVEL_JUMPPAD ) {
+			break;
+		}
+		routed[ i - pathCorner ] = sum;
+		last = i;
+	}
+
+	const int first = relaxed ? pathCorner : pathCorner + 1;
+	const int count = last - first + 1;
+	int traced = 0;
+	for ( int n = 0; n < count && traced < BOT_HOOK_MAX_CANDIDATES; n++ ) {
+		// a shortcut takes the farthest corner first, a stall the nearest
+		const int i = relaxed ? first + n : last - n;
+		const idVec3 &corner = path[i].origin;
+		const float straight = ( corner - origin ).Length();
+		const float climb = corner.z - origin.z;
+		const float saves = routed[ i - pathCorner ] - straight;
+		if ( straight > CLASSIC_HOOK_REACH * 0.8f || climb < -BOT_HOOK_MAX_DROP ) {
+			continue;
+		}
+		if ( relaxed ) {
+			if ( straight < BOT_HOOK_UNSTICK_DISTANCE ) {
+				continue;
+			}
+		} else if ( straight < BOT_HOOK_MIN_DISTANCE ||
+					( saves < BOT_HOOK_MIN_SAVING && climb < BOT_HOOK_CLIMB && straight < BOT_HOOK_LONG_RUN ) ) {
+			continue;
+		}
+		traced++;
+
+		idVec3 along = vec3_origin;
+		if ( i + 1 < path.Num() ) {
+			along = path[i + 1].origin - corner;
+			along.z = 0.0f;
+			along.Normalize();
+		}
+		if ( FindHookBite( self, corner, along, bite ) ) {
+			landing = corner;
+			return true;
+		}
+	}
+	return false;
+}
+
+/*
+================
+rvBot::FindHookRescue
+
+A fall with nowhere safe to come down: back over the floor the bot last stood
+on, or a route corner near the fall, whichever the hook can reach first.
+================
+*/
+bool rvBot::FindHookRescue( idPlayer *self, idVec3 &bite, idVec3 &landing ) const {
+	idVec3 candidates[ 4 ];
+	int numCandidates = 0;
+	if ( hookLastGroundValid ) {
+		candidates[ numCandidates++ ] = hookLastGround;
+	}
+	for ( int i = pathCorner; i >= 0 && i < path.Num() && i <= pathCorner + 2 && numCandidates < 4; i++ ) {
+		if ( path[i].travelType == NAVTRAVEL_WALK || path[i].travelType == NAVTRAVEL_JUMP ) {
+			candidates[ numCandidates++ ] = path[i].origin;
+		}
+	}
+	const idVec3 origin = self->GetPhysics()->GetOrigin();
+	for ( int i = 0; i < numCandidates; i++ ) {
+		if ( ( candidates[ i ] - origin ).LengthSqr() > Square( CLASSIC_HOOK_REACH * 0.8f ) ) {
+			continue;
+		}
+		if ( FindHookBite( self, candidates[ i ], vec3_origin, bite ) ) {
+			landing = candidates[ i ];
+			return true;
+		}
+	}
+	return false;
+}
+
+/*
+================
+rvBot::StartHook
+================
+*/
+void rvBot::StartHook( idPlayer *self, int reason ) {
+	hookPhase = BOTHOOK_AIM;
+	hookReason = reason;
+	hookPhaseTime = gameLocal.time;
+	if ( bot_debug.GetBool() ) {
+		gameLocal.Printf( "bot %s: hook %s from %s, bite %s, landing %s\n", name.c_str(), BotHookReasonName( reason ),
+						  self->GetPhysics()->GetOrigin().ToString( 0 ), hookBite.ToString( 0 ), hookLanding.ToString( 0 ) );
+	}
+}
+
+/*
+================
+rvBot::UpdateHook
+
+Returns true while the hook owns the bot's movement this frame.
+================
+*/
+bool rvBot::UpdateHook( idPlayer *self, usercmd_t &cmd ) {
+	const idPhysics_Player *physics = static_cast<const idPhysics_Player *>( self->GetPlayerPhysics() );
+	if ( !bot_grapple.GetBool() || !rvClassicRules::GrappleAllowed() || self->IsInVehicle() || physics == NULL ) {
+		if ( hookPhase != BOTHOOK_NONE ) {
+			EndHook( 0 );
+		}
+		hookUnstickRequest = 0;
+		return false;
+	}
+
+	if ( self->pfl.onGround && !LiquidAtFeet() ) {
+		hookLastGround = physics->GetOrigin();
+		hookLastGroundValid = true;
+	}
+
+	// A flag carrier running home, or a bot breaking off to heal, turns away from
+	// a fight to throw; anyone else waits for a quiet moment.
+	const bool carrier = BotCarriesScoringObjective( self );
+	const bool urgent = carrier || Withdrawing( self );
+	const bool foeInView = enemy.GetEntity() != NULL && gameLocal.time == enemyLastSeenTime;
+
+	if ( bot_debugNav.GetInteger() >= 2 && hookPhase != BOTHOOK_NONE && gameRenderWorld != NULL ) {
+		gameRenderWorld->DebugArrow( colorCyan, self->GetEyePosition(), hookBite, 4, 0 );
+		gameRenderWorld->DebugLine( colorCyan, hookBite, hookLanding, 0 );
+	}
+
+	switch ( hookPhase ) {
+		case BOTHOOK_NONE: {
+			// A fall that will not come down anywhere safe.  The proof is a
+			// simulation, so it is sampled rather than run every frame.
+			if ( !self->pfl.onGround && gameLocal.time >= nextHookRescueTime &&
+				 physics->GetLinearVelocity().z < BOT_HOOK_RESCUE_FALL_SPEED && !traversalStarted &&
+				 self->GetClassicHookState() == CLASSIC_HOOK_NONE && !LiquidAtFeet() ) {
+				nextHookRescueTime = gameLocal.time + BOT_HOOK_RESCUE_SCAN_MSEC;
+				// Only a real fall: nothing to land on at all (the proof leaves the
+				// touchdown where the bot is), or a landing well below.  A short
+				// unsafe drop lands before the bot could turn and throw, and the
+				// air steering handles it.
+				idVec3 touchdown;
+				const idVec3 here = physics->GetOrigin();
+				if ( BotAirLandingUnsafe( self, touchdown ) &&
+					 ( ( touchdown - here ).LengthSqr() < 1.0f || here.z - touchdown.z >= BOT_HOOK_RESCUE_MIN_DROP ) &&
+					 FindHookRescue( self, hookBite, hookLanding ) ) {
+					StartHook( self, BOTHOOK_RESCUE );
+					return false;
+				}
+			}
+
+			// A stalled route tries its next corners directly.
+			if ( hookUnstickRequest && gameLocal.time - hookUnstickRequest < BOT_HOOK_UNSTICK_WINDOW_MSEC &&
+				 self->pfl.onGround && !traversalStarted ) {
+				hookUnstickRequest = 0;
+				if ( FindHookShortcut( self, true, hookBite, hookLanding ) ) {
+					StartHook( self, BOTHOOK_UNSTICK );
+					return false;
+				}
+			}
+
+			if ( gameLocal.time < nextHookScanTime ) {
+				return false;
+			}
+			nextHookScanTime = gameLocal.time + BOT_HOOK_SCAN_MSEC;
+			// never in the middle of a jump, a pad or a dodge
+			const float use = carrier ? Max( traits.hookUse, BOT_HOOK_CARRIER_USE ) : traits.hookUse;
+			if ( ( foeInView && !urgent ) || !self->pfl.onGround || traversalStarted || IsDodging( self ) ||
+				 gameLocal.random.RandomFloat() > use ) {
+				return false;
+			}
+			if ( FindHookShortcut( self, false, hookBite, hookLanding ) ) {
+				StartHook( self, BOTHOOK_SHORTCUT );
+			}
+			return false;
+		}
+
+		case BOTHOOK_AIM: {
+			const bool rescue = ( hookReason == BOTHOOK_RESCUE );
+			const int aimMsec = rescue ? BOT_HOOK_RESCUE_AIM_MSEC : BOT_HOOK_AIM_MSEC;
+			if ( gameLocal.time - hookPhaseTime > aimMsec ||
+				 ( foeInView && !urgent && hookReason == BOTHOOK_SHORTCUT ) ||
+				 ( rescue ? self->pfl.onGround : !self->pfl.onGround ) ) {
+				EndHook( BOT_HOOK_RETRY_MSEC );
+				return false;
+			}
+			// Throw when this frame's view would put the hook on the bite: the
+			// server throws along exactly these angles.
+			const idVec3 eye = self->GetEyePosition();
+			const idVec3 forward = aimAngles.ToForward();
+			trace_t tr;
+			gameLocal.TracePoint( self, tr, eye, eye + forward * CLASSIC_HOOK_REACH * 0.9f, MASK_SHOT_RENDERMODEL, self );
+			if ( BotHookBiteOk( tr ) && ( tr.endpos - hookBite ).LengthSqr() < Square( BOT_HOOK_THROW_TOLERANCE ) &&
+				 self->GetClassicHookState() == CLASSIC_HOOK_NONE ) {
+				hookBite = tr.endpos;
+				hookPhase = BOTHOOK_THROWN;
+				hookPhaseTime = gameLocal.time;
+				cmd.buttons |= BUTTON_HOOK;
+			}
+			return false;
+		}
+
+		case BOTHOOK_THROWN: {
+			cmd.buttons |= BUTTON_HOOK;
+			if ( physics->HasClassicGrapple() ) {
+				hookPhase = BOTHOOK_REEL;
+				hookPhaseTime = gameLocal.time;
+				hookBestDistance = idMath::INFINITY;
+				hookProgressTime = gameLocal.time;
+				return true;
+			}
+			if ( ( self->GetClassicHookState() == CLASSIC_HOOK_NONE && gameLocal.time - hookPhaseTime > 2 * gameLocal.GetMSec() ) ||
+				 gameLocal.time - hookPhaseTime > CLASSIC_HOOK_MAX_FLY_TIME ) {
+				// missed: it hit something it could not hold, or nothing
+				if ( bot_debug.GetBool() ) {
+					gameLocal.Printf( "bot %s: hook missed at %s (%s)\n", name.c_str(),
+									  physics->GetOrigin().ToString( 0 ), BotHookReasonName( hookReason ) );
+				}
+				EndHook( BOT_HOOK_RETRY_MSEC );
+				cmd.buttons &= ~BUTTON_HOOK;
+			}
+			// the bot keeps walking its route, or steering its fall, while the hook flies
+			return false;
+		}
+
+		case BOTHOOK_REEL: {
+			if ( !physics->HasClassicGrapple() ) {
+				// the server let go: the bite was lost, or the bot was hurt or moved
+				EndHook( BOT_HOOK_RETRY_MSEC );
+				Repath( self, goalOrigin, false );
+				return false;
+			}
+
+			const idVec3 origin = physics->GetOrigin();
+			const float toBite = ( hookBite - ( origin + idVec3( 0.0f, 0.0f, BOT_HOOK_CHEST_HEIGHT ) ) ).Length();
+			idVec3 flat = hookLanding - origin;
+			flat.z = 0.0f;
+			const bool overLanding = flat.LengthSqr() < Square( BOT_HOOK_LAND_RADIUS ) && origin.z > hookLanding.z - 8.0f;
+			const bool hanging = toBite < CLASSIC_HOOK_HANG_DISTANCE + 16.0f;
+			if ( toBite < hookBestDistance - 8.0f ) {
+				hookBestDistance = toBite;
+				hookProgressTime = gameLocal.time;
+			}
+			const bool stalled = gameLocal.time - hookProgressTime > BOT_HOOK_STALL_MSEC;
+			if ( overLanding || hanging || stalled || gameLocal.time - hookPhaseTime > BOT_HOOK_REEL_MSEC ) {
+				const bool arrived = overLanding || hanging;
+				if ( bot_debug.GetBool() ) {
+					gameLocal.Printf( "bot %s: hook let go at %s (%s, %s)\n", name.c_str(), origin.ToString( 0 ),
+									  overLanding ? "over the landing" : hanging ? "hanging" : stalled ? "stalled" : "timeout",
+									  BotHookReasonName( hookReason ) );
+				}
+				// no hook button this frame, which is the release
+				cmd.buttons &= ~BUTTON_HOOK;
+				// a pull that arrived may be followed by the next one at once
+				EndHook( arrived ? BOT_HOOK_CHAIN_MSEC : BOT_HOOK_RETRY_MSEC );
+				ResetTraversal();
+				Repath( self, goalOrigin, false );
+				stuckTime = gameLocal.time;
+				return true;
+			}
+			cmd.buttons |= BUTTON_HOOK;
+			// the stuck watch says nothing about a bot on the end of a cable
+			stuckTime = gameLocal.time;
+			return true;
+		}
+	}
+	return false;
+}
+
+/*
 ================
 rvBot::UpdateMovement
 ================
@@ -5112,6 +5807,10 @@ void rvBot::UpdateMovement( idPlayer *self, usercmd_t &cmd ) {
 	idleScan = false;
 
 	TrackDamage( self );
+	// openQ4: thrown and pulling, the Classic grappling hook owns the bot's movement
+	if ( UpdateHook( self, cmd ) ) {
+		return;
+	}
 	if ( HoldDodgeJump( self, cmd ) ) {
 		return;
 	}
@@ -5673,7 +6372,23 @@ void rvBot::UpdateMovement( idPlayer *self, usercmd_t &cmd ) {
 	// slid a bot approaching its pad off the platform's far edge unbraked.
 	const bool knockSliding = knockbackTime && gameLocal.time - knockbackTime <= BOT_AIR_RECOVER_SLIDE_MSEC;
 	if ( hasMoveDir && self->pfl.onGround && ( !leavesOnPurpose || knockSliding ) ) {
-		BotBrakeAtEdge( self, moveDir );
+		// A deliberate drop crosses a partly supported lip. Do not let the
+		// walking guard cancel it when the live drop trajectory is still safe;
+		// the graph's old takeoff is insufficient after a sideways displacement.
+		idVec3 edgeMove = moveDir;
+		if ( BotBrakeAtEdge( self, edgeMove ) ) {
+			if ( corner.travelType != NAVTRAVEL_DROP || knockSliding ) {
+				moveDir = edgeMove;
+			} else if ( !navMesh.DropTakeoffClear( origin, self->GetPhysics()->GetLinearVelocity(),
+				corner.origin, moveDir, BotMaxSafeFallDelta( self ) ) ) {
+				// A full-speed walk-off may overshoot onto a neighbouring pad.
+				// Prove a slower departure instead of alternating run and brake
+				// forever. Air steering still uses its normal full input.
+				const idVec3 careful = moveDir * 0.25f;
+				moveDir = navMesh.DropTakeoffClear( origin, self->GetPhysics()->GetLinearVelocity(),
+					corner.origin, careful, BotMaxSafeFallDelta( self ) ) ? careful : edgeMove;
+			}
+		}
 	}
 	// Nor is a held approach: waiting for q4ctf3's func_jumppad_20 corridor,
 	// which overhangs a kill pit, a bot's braking and separation carried it
@@ -5705,8 +6420,8 @@ void rvBot::UpdateMovement( idPlayer *self, usercmd_t &cmd ) {
 	// feet, or into the volume, without closing in is what a player hops out
 	// of, at once.  The generic unstick hop waits for the stuck detector and
 	// stays off on the approach to an action, and q4dm1's pad ramps held bots
-	// there until the route was thrown away.  The hop goes where the route
-	// already goes, so it does not perturb that approach.
+	// there until the route was thrown away. A planned volume entry retains
+	// its transport controller; ordinary climbs must prove their own flight.
 	bool climbHop = false;
 	if ( hasMoveDir && !holdForPad && self->pfl.onGround && corner.travelType == NAVTRAVEL_WALK &&
 		 ( steeringIntoVolume || corner.origin.z - origin.z > BOT_CLIMB_RISE ) &&
@@ -5730,9 +6445,13 @@ void rvBot::UpdateMovement( idPlayer *self, usercmd_t &cmd ) {
 	// A special link owns its input until its exit.  Ordinary walking may still
 	// use the generic obstruction and combat-dodge jumps, but those must not
 	// perturb drops, jump pads, or teleport entries.
-	if ( corner.travelType == NAVTRAVEL_JUMP || climbHop ) {
+	if ( corner.travelType == NAVTRAVEL_JUMP || ( climbHop && steeringIntoVolume ) ) {
 		PressJump( cmd );
-	} else if ( !committedTravel && ( gameLocal.time < unstickUntil || wantDodgeJump ) ) {
+	} else if ( climbHop || ( !committedTravel && ( gameLocal.time < unstickUntil || wantDodgeJump ) ) ) {
+		// The climb window survives a short fall and can still be pending on
+		// touchdown. Its old target says nothing about the current momentum:
+		// CTF5 hopped west while sliding east off the walkway. Use the same
+		// exact-velocity proof and held input as other discretionary hops.
 		TryDodgeJump( self, moveDir, cmd );
 	}
 
@@ -5778,6 +6497,8 @@ void rvBot::UpdateMovement( idPlayer *self, usercmd_t &cmd ) {
 			stuckChecks = 0;
 		} else if ( !routeProgress ) {
 			stuckChecks++;
+			// openQ4: where the Classic hook is allowed, a stall first tries it on the next corners
+			hookUnstickRequest = gameLocal.time;
 			unstickUntil	= gameLocal.time + BOT_UNSTICK_MSEC;
 			unstickSide		= ( gameLocal.random.RandomFloat() < 0.5f ) ? -1.0f : 1.0f;
 
@@ -6001,11 +6722,15 @@ void rvBot::UpdateAim( idPlayer *self, usercmd_t &cmd ) {
 
 	// A frame hitch must not teleport the view: everything below integrates.
 	const float	dt	= idMath::ClampFloat( 0.001f, 0.1f, MS2SEC( gameLocal.GetMSec() ) );
-	idPlayer *	foe	= enemy.GetEntity();
+	// openQ4: turning to throw the Classic grappling hook looks at the bite, not at a fight
+	const bool	hookAim	= ( hookPhase == BOTHOOK_AIM );
+	idPlayer *	foe	= hookAim ? NULL : enemy.GetEntity();
 
 	aimPointValid = false;
 
-	if ( foe ) {
+	if ( hookAim ) {
+		aimPoint = hookBite;
+	} else if ( foe ) {
 		const idBounds &bounds = foe->GetPhysics()->GetAbsBounds();
 
 		idVec3 truePos = bounds.GetCenter();
@@ -6050,8 +6775,24 @@ void rvBot::UpdateAim( idPlayer *self, usercmd_t &cmd ) {
 				aimBelief = enemyLastSeenOrigin;
 				aimBelief.z += ( bounds[1].z - bounds[0].z ) * BOT_AIM_CHEST_FRACTION;
 			}
+			// Where someone is registers on sight; how they are moving takes a
+			// moment longer to read.
+			aimPerceivedVelocity.Zero();
 			aimBeliefValid	= true;
 		} else if ( foeVisible && !MistakeActive( BOTMISTAKE_LOSETRACK ) ) {
+			// A lag on its own trails a steady runner by speed times the time
+			// constant for as long as the run lasts - which put even skill 5
+			// off the hull of anyone moving.  The motion the bot has registered
+			// carries the belief forward first, by aimAnticipation, and the lag
+			// then corrects whatever that got wrong.  The registered velocity
+			// catches up with a change of direction in about half a reaction,
+			// so a target that reverses is trailed for a moment at every skill:
+			// that is the miss a juking player earns.
+			const float perceive = Max( MS2SEC( traits.reactionMsec ) * BOT_AIM_PERCEIVE_FRACTION, 0.01f );
+			aimPerceivedVelocity += ( foe->GetPhysics()->GetLinearVelocity() - aimPerceivedVelocity ) *
+									( 1.0f - idMath::Exp( -dt / perceive ) );
+			aimBelief += aimPerceivedVelocity * ( traits.aimAnticipation * dt );
+
 			const float alpha = 1.0f - idMath::Exp( -dt / Max( traits.aimTrackTimeConst, 0.01f ) );
 
 			aimBelief += ( truePos - aimBelief ) * alpha;
@@ -6071,7 +6812,9 @@ void rvBot::UpdateAim( idPlayer *self, usercmd_t &cmd ) {
 		const float speed = ProjectileSpeed( self );
 
 		if ( speed > 0.0f ) {
-			const idVec3 foeVel = foeVisible ? foe->GetPhysics()->GetLinearVelocity() : enemyLastSeenVelocity;
+			// Led with the motion the bot has registered, not the live one, so a
+			// rocket fired just after a reversal goes where the target was going.
+			const idVec3 foeVel = foeVisible ? aimPerceivedVelocity : enemyLastSeenVelocity;
 			const idVec3 ownVel = self->GetPhysics()->GetLinearVelocity();
 			const idVec3 gravity = ProjectileGravity( self );
 
@@ -6127,12 +6870,23 @@ void rvBot::UpdateAim( idPlayer *self, usercmd_t &cmd ) {
 
 		aimAngVel += ( mag / dt - aimAngVel ) * BOT_ANGVEL_FILTER;
 
+		// What the slew pursues.  A swing past BOT_AIM_RATE_JUMP in one frame is
+		// a new aim point, not motion, and pursuing it would fling the view.
+		if ( mag / dt > BOT_AIM_RATE_JUMP ) {
+			aimTargetRate.Zero();
+		} else {
+			aimTargetRate.pitch	+= ( dp / dt - aimTargetRate.pitch ) * BOT_ANGVEL_FILTER;
+			aimTargetRate.yaw	+= ( dy / dt - aimTargetRate.yaw ) * BOT_ANGVEL_FILTER;
+		}
+
 		if ( foe && mag > idMath::FLOAT_EPSILON ) {
 			const float lag = traits.aimTrackError * aimAngVel * 0.01f;
 
 			errPitch	= -( dp / mag ) * lag;
 			errYaw		= -( dy / mag ) * lag;
 		}
+	} else {
+		aimTargetRate.Zero();
 	}
 
 	aimTrackAngles	= pointAngles;
@@ -6162,9 +6916,18 @@ void rvBot::UpdateAim( idPlayer *self, usercmd_t &cmd ) {
 	// integrator cannot represent, and the failure mode is a spinning view.
 	wn = Min( wn, BOT_TURN_STABLE_WN / dt );
 
+	// In a fight the damping acts on the view's speed relative to the aim
+	// point's, not on its speed at all.  Damped against standing still, the
+	// slew trailed anything crossing the view by 2 x damping / wn seconds of
+	// its motion - a fifth of a second at skill 5, two body widths on a
+	// strafer at 600 units - and the cone gate refused every shot it would
+	// have missed.  Following the point is smooth pursuit; skill is in how well
+	// the point itself is placed, and in the overshoot of the corrections.
+	const idAngles pursuitRate = foe ? aimTargetRate : ang_zero;
+
 	for ( int i = 0; i < 2; i++ ) {
 		const float err		= idMath::AngleDelta( desired[i], aimAngles[i] );
-		const float accel	= wn * wn * err - 2.0f * traits.turnDamping * wn * aimRate[i];
+		const float accel	= wn * wn * err - 2.0f * traits.turnDamping * wn * ( aimRate[i] - pursuitRate[i] );
 
 		aimRate[i]		= idMath::ClampFloat( -traits.turnSpeed, traits.turnSpeed, aimRate[i] + accel * dt );
 		aimAngles[i]	= idMath::AngleNormalize180( aimAngles[i] + aimRate[i] * dt );
@@ -6269,6 +7032,21 @@ void rvBot::UpdateBuying( idPlayer *self ) {
 	if ( bestWeapon && cash - (float)bestWeaponCost >= 900.0f ) {
 		self->AttemptToBuyItem( bestWeapon );
 		return;
+	}
+
+	// Then the mod for the gun in hand, where the server's rules sell mods
+	// (The Awakening's), with the same reserve.
+	for ( int i = 0; i < buyCatalogCount; i++ ) {
+		const buyCatalogItem_t &entry = buyCatalog[ i ];
+		if ( entry.category != BUY_CATEGORY_MODS || self->ItemBuyStatus( entry.item ) != IBS_CAN_BUY ||
+			 cash - (float)self->GetItemCost( entry.item ) < 900.0f ) {
+			continue;
+		}
+		const idDict *modDict = gameLocal.FindEntityDefDict( entry.item, false );
+		if ( modDict != NULL && self->SlotForWeapon( modDict->GetString( "weapon" ) ) == self->GetCurrentWeapon() ) {
+			self->AttemptToBuyItem( entry.item );
+			return;
+		}
 	}
 
 	// In a team game a rich bot buys for everyone, as a good team mate does.
@@ -6559,7 +7337,13 @@ void rvBot::UpdateFire( idPlayer *self, usercmd_t &cmd ) {
 	}
 
 	const float angle			= RAD2DEG( idMath::ACos( idMath::ClampFloat( -1.0f, 1.0f, dir * aimAngles.ToForward() ) ) );
-	const float turnRate		= idMath::Sqrt( aimRate.pitch * aimRate.pitch + aimRate.yaw * aimRate.yaw );
+	// The slew that matters is the view's speed relative to the aim point's.
+	// A view tracking a strafer at close range turns faster than the hold rate
+	// while sitting on it - 230 degrees a second at 80 units - and an absolute
+	// gate refused exactly the shots a tracking player takes.
+	const float slewPitch		= aimRate.pitch - aimTargetRate.pitch;
+	const float slewYaw			= aimRate.yaw - aimTargetRate.yaw;
+	const float turnRate		= idMath::Sqrt( slewPitch * slewPitch + slewYaw * slewYaw );
 	const float fireCone		= traits.fireConeDeg * ( 0.5f + traits.initiative );
 	const float holdTurnRate	= traits.holdFireTurnRate * ( 0.5f + traits.initiative );
 	// The settle shrinks with initiative but never to nothing: at 1.0 the old
@@ -7088,6 +7872,7 @@ void rvBot::ShiftMatchTime( int deltaMsec ) {
 	SHIFT_BOT_TIME( noRouteSince );
 	SHIFT_BOT_TIME( traversalStartTime );
 	SHIFT_BOT_TIME( dodgeHopStartTime );
+	SHIFT_BOT_TIME( dodgeHopCheckTime );
 	SHIFT_BOT_TIME( recoverSearchTime );
 	SHIFT_BOT_TIME( recoverWanderUntil );
 
@@ -7138,6 +7923,11 @@ void rvBot::ShiftMatchTime( int deltaMsec ) {
 	SHIFT_BOT_TIME( dodgeStartTime );
 	SHIFT_BOT_TIME( dodgeEndTime );
 	SHIFT_BOT_TIME( nextThreatScanTime );
+	SHIFT_BOT_TIME( hookPhaseTime );
+	SHIFT_BOT_TIME( nextHookScanTime );
+	SHIFT_BOT_TIME( hookProgressTime );
+	SHIFT_BOT_TIME( hookUnstickRequest );
+	SHIFT_BOT_TIME( nextHookRescueTime );
 	SHIFT_BOT_TIME( strafeFlipTime );
 
 	// -- weapon, chat and throttles --
@@ -7255,6 +8045,21 @@ void rvBot::Think( usercmd_t &cmd ) {
 	UpdateBuying( self );
 	UpdateWeapon( self );
 	UpdateFire( self, cmd );
+	// Level four also records quiet grounded approaches, so an unintended
+	// transport entry can be reconstructed before its first airborne frame.
+	if ( bot_debug.GetInteger() >= 3 && ( bot_debug.GetInteger() >= 4 || !self->pfl.onGround || airRecovering ||
+		( knockbackFrameTime >= 0 && gameLocal.time - knockbackFrameTime <= 500 ) ) ) {
+		const idPhysics_Player *physics = static_cast<const idPhysics_Player *>( self->GetPlayerPhysics() );
+		gameLocal.Printf( "BOT_CONTROL client=%d time=%d origin=%s velocity=%s health=%d grounded=%d crouched=%d speed=%.3f modifier=%.3f knock=%d strong=%d airborne=%d voluntary=%d recover=%d sliding=%d landed=%d wish=%s cmd=%d,%d,%d buttons=%d yaw=%.3f commandYaw=%.3f corner=%d/%d type=%d started=%d target=%s\n",
+			clientNum, gameLocal.time, physics->GetOrigin().ToString( 3 ), physics->GetLinearVelocity().ToString( 3 ),
+			self->health, self->pfl.onGround ? 1 : 0, physics->IsCrouching() ? 1 : 0, physics->GetMoveSpeed(),
+			self->PowerUpModifier( PMOD_SPEED ), physics->GetKnockBack(), knockbackTime, airborneSince, airborneVoluntary ? 1 : 0,
+			airRecovering ? 1 : 0, airRecoverSliding ? 1 : 0, airRecoverLanded, airRecoverWish.ToString( 3 ),
+			cmd.forwardmove, cmd.rightmove, cmd.upmove, cmd.buttons, aimAngles.yaw,
+			SHORT2ANGLE( cmd.angles[1] ) + self->GetDeltaViewAngles()[1], pathCorner, path.Num(),
+			pathCorner >= 0 && pathCorner < path.Num() ? path[pathCorner].travelType : -1,
+			traversalStarted ? 1 : 0, pathCorner >= 0 && pathCorner < path.Num() ? path[pathCorner].origin.ToString( 3 ) : "-" );
+	}
 	if ( self->pfl.onGround && cmd.upmove > 0 ) {
 		jumpPressTime = gameLocal.time;
 	}
@@ -7323,10 +8128,14 @@ rvBotManager::rvBotManager
 rvBotManager::rvBotManager( void ) {
 	probeHealth		= 0;
 	probeKnockback	= 0;
+	probeArmor		= -1;
+	probeKick.Zero();
 	navBuilt			= false;
 	navFailed			= false;
 	nextMinPlayerCheck	= 0;
 	profileThinkTicks	= 0.0;
+	profileFrameTicks	= 0.0;
+	profileFrameNumber	= -1;
 	profileMaxTicks		= 0.0;
 	profileFrames		= 0;
 	nextProfileTime		= 0;
@@ -7369,10 +8178,13 @@ void rvBotManager::Init( void ) {
 	nextLeaderCheck		= 0;
 	items.Clear();
 	profileThinkTicks	= 0.0;
+	profileFrameTicks	= 0.0;
+	profileFrameNumber	= -1;
 	profileMaxTicks		= 0.0;
 	profileFrames		= 0;
 	nextProfileTime		= 0;
 	ResetAwareness();
+	profileDistribution.Clear();
 	BotResetWeaponInfo();
 	ResetReplyCooldowns();
 	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
@@ -8452,19 +9264,25 @@ rvBotManager::ProbeTraversal
 */
 bool rvBotManager::ProbeTraversal( int clientNum, const idVec3 &origin, const idVec3 &velocity,
 								 const idVec3 &landing, navTravelType_t travel, idEntity *pad, bool dodge,
-								 const idVec3 *airDirection ) {
-	if ( ( travel != NAVTRAVEL_WALK && travel != NAVTRAVEL_JUMP && travel != NAVTRAVEL_JUMPPAD ) ||
+								 const idVec3 *airDirection, const idVec3 *entryOrigin,
+								 const idVec3 *nextJump, bool naturalWalk, bool padTraffic, bool recover, bool climb ) {
+	if ( ( travel != NAVTRAVEL_WALK && travel != NAVTRAVEL_DROP && travel != NAVTRAVEL_JUMP && travel != NAVTRAVEL_JUMPPAD ) ||
 		( ( travel == NAVTRAVEL_JUMPPAD ) != ( pad != NULL ) ) || ( dodge && travel != NAVTRAVEL_WALK ) ||
-		( airDirection && ( travel != NAVTRAVEL_WALK || dodge ) ) ) {
+		( airDirection && ( travel != NAVTRAVEL_WALK || dodge ) ) ||
+		( entryOrigin && travel != NAVTRAVEL_DROP && travel != NAVTRAVEL_JUMPPAD ) || ( padTraffic && !pad ) ||
+		( naturalWalk && ( travel != NAVTRAVEL_WALK || dodge || airDirection ) ) || ( nextJump && !naturalWalk ) ||
+		( recover && ( !naturalWalk || nextJump || padTraffic ) ) ||
+		( climb && ( !naturalWalk || recover || nextJump || padTraffic ) ) ) {
 		return false;
 	}
 	if ( !gameLocal.isServer || gameLocal.isClient || !gameLocal.GetLocalPlayer() ||
-		gameLocal.numClients != 2 || NumBots() != 1 || !IsBot( clientNum ) ||
+		gameLocal.numClients != ( padTraffic ? 3 : 2 ) || NumBots() != ( padTraffic ? 2 : 1 ) || !IsBot( clientNum ) ||
 		gameLocal.mpGame.IsManagedMatch() || !gameLocal.CheatsOk( false ) || !navMesh.IsValid() ) {
 		return false;
 	}
 	idPlayer *self = bots[clientNum].GetPlayer();
-	if ( !self || self == gameLocal.GetLocalPlayer() || self->health <= 0 || self->spectating ) {
+	if ( !self || self == gameLocal.GetLocalPlayer() || self->health <= 0 || self->spectating ||
+		 self->GetInstance() != gameLocal.GetLocalPlayer()->GetInstance() ) {
 		return false;
 	}
 	idVec3 naturalLanding;
@@ -8483,23 +9301,40 @@ bool rvBotManager::ProbeTraversal( int clientNum, const idVec3 &origin, const id
 	const idAngles facing( 0.0f, ( landing - origin ).ToYaw(), 0.0f );
 	self->Teleport( origin - idVec3( 0.0f, 0.0f, CM_CLIP_EPSILON ), facing, NULL );
 	self->GetPhysics()->SetLinearVelocity( velocity );
+	if ( padTraffic ) {
+		self->fl.notarget = true;	// isolate physical traffic from weapon impulses
+	}
 	bot.aimAngles = facing;
 	bot.goalType = BOTGOAL_ROAM;
-	bot.goalOrigin = landing;
-	if ( travel == NAVTRAVEL_WALK ) {
+	bot.goalOrigin = nextJump ? *nextJump : landing;
+	if ( travel == NAVTRAVEL_WALK || ( pad && entryOrigin ) ) {
 		// A walking probe has no committed jump action to defer goal selection.
 		// Keep its supplied leg long enough to observe the impulse response.
 		bot.nextGoalSelectTime = gameLocal.time + BOT_TRAVEL_TIMEOUT_MSEC;
 	}
 	bot.path.Clear();
-	bot.path.Append( origin, NAVTRAVEL_WALK );
+	bot.path.Append( entryOrigin ? *entryOrigin : origin, NAVTRAVEL_WALK );
 	bot.path.Append( landing, travel, pad ? pad->entityNumber : -1 );
+	if ( nextJump ) {
+		bot.path.Append( *nextJump, NAVTRAVEL_JUMP );
+	}
 	bot.pathCorner = 1;
 	bot.pathTime = gameLocal.time;
 	bot.traversalCorner = 1;
+	if ( climb ) {
+		// Restore a pending ordinary climb attempt, without forcing a jump or
+		// bypassing movement admission. Landing can retain an old climb window.
+		bot.climbCheckTarget = landing;
+		bot.climbCheckDistance = idVec3( landing.x - origin.x, landing.y - origin.y, 0.0f ).Length();
+		bot.climbCheckTime = gameLocal.time - BOT_CLIMB_HOP_MSEC;
+	}
 	bot.traversalStartOrigin = origin;
 	bot.traversalStartTime = gameLocal.time;
 	bot.traversalEntered = bot.traversalStarted = ( pad != NULL );
+	if ( pad && entryOrigin ) {
+		bot.pathCorner = 0;
+		bot.ResetTraversal();
+	}
 	if ( dodge ) {
 		// Use normal no-route dodge admission and HoldDodgeJump, including
 		// the fresh-press pulse and player physics. This never bypasses proof.
@@ -8522,7 +9357,22 @@ bool rvBotManager::ProbeTraversal( int clientNum, const idVec3 &origin, const id
 		bot.probeAirDirection.Set( airDirection->x, airDirection->y, 0.0f );
 		bot.probeAirDirection.Normalize();
 	}
-	if ( travel == NAVTRAVEL_WALK && !dodge && !airDirection ) {
+	if ( recover ) {
+		// Exercise normal off-route movement with the supplied nearest-node
+		// answer. Keep it only for this bounded diagnostic; physics and all
+		// movement guards still run, and later goal selection resumes normally.
+		bot.path.Clear();
+		bot.pathCorner = 0;
+		bot.ResetTraversal();
+		bot.repathFailures = 2;
+		bot.recoverValid = true;
+		bot.recoverTarget = landing;
+		// The replay observes up to thirty seconds. Do not replace its
+		// supplied recovery goal with unrelated roaming after ten seconds.
+		bot.nextGoalSelectTime = gameLocal.time + 3 * BOT_TRAVEL_TIMEOUT_MSEC;
+		bot.recoverSearchTime = bot.nextGoalSelectTime;
+	}
+	if ( travel == NAVTRAVEL_WALK && !dodge && !airDirection && !naturalWalk ) {
 		// A walking probe replays a post-impulse state: the thrown bot's own
 		// recovery is what it measures.
 		bot.knockbackTime = gameLocal.time;
@@ -8533,17 +9383,21 @@ bool rvBotManager::ProbeTraversal( int clientNum, const idVec3 &origin, const id
 		// under the knockback time it started: no ground friction, and only
 		// air acceleration even on the ground, as idPhysics_Player applies.
 		self->health = probeHealth;
-		probeHealth = 0;
-		if ( probeKnockback > 0 ) {
-			static_cast<idPhysics_Player *>( self->GetPlayerPhysics() )->SetKnockBack( probeKnockback );
-			probeKnockback = 0;
+		if ( probeArmor >= 0 ) {
+			self->inventory.armor = probeArmor;
 		}
+		probeArmor = -1;
+		probeHealth = 0;
+		static_cast<idPhysics_Player *>( self->GetPlayerPhysics() )->RestoreKnockBack( probeKnockback );
+		probeKnockback = 0;
+		OnPlayerKnockback( self, probeKick );
+		probeKick.Zero();
 	}
 	bot.probeWatch = true;
 	bot.probeStartTime = gameLocal.time;
 	bot.probeAirborneSeen = false;
 	gameLocal.Printf( "BOT_%s_PROBE client=%d time=%d origin=%s velocity=%s landing=%s gravity=%.3f\n",
-		airDirection ? "AIR" : ( dodge ? "DODGE" : ( pad ? "PAD" : ( travel == NAVTRAVEL_WALK ? "MOVE" : "JUMP" ) ) ),
+		airDirection ? "AIR" : ( dodge ? "DODGE" : ( pad ? "PAD" : ( travel == NAVTRAVEL_WALK ? "MOVE" : ( travel == NAVTRAVEL_DROP ? "DROP" : "JUMP" ) ) ) ),
 		clientNum, gameLocal.time, origin.ToString( 3 ), velocity.ToString( 3 ), landing.ToString( 3 ),
 		gameLocal.GetCurrentGravity( self ).Length() );
 	return true;
@@ -8554,14 +9408,17 @@ bool rvBotManager::ProbeTraversal( int clientNum, const idVec3 &origin, const id
 rvBotManager::SetProbeHealth
 ================
 */
-bool rvBotManager::SetProbeHealth( int clientNum, int health, int knockbackMsec ) {
+bool rvBotManager::SetProbeHealth( int clientNum, int health, int knockbackMsec, const idVec3 &kick, int armor ) {
 	if ( !gameLocal.isServer || gameLocal.isClient || !gameLocal.GetLocalPlayer() || gameLocal.numClients != 2 ||
 		 NumBots() != 1 || !IsBot( clientNum ) || gameLocal.mpGame.IsManagedMatch() || !gameLocal.CheatsOk( false ) ||
-		 health < 1 || health > 1000 || knockbackMsec < 0 || knockbackMsec > 1000 ) {
+		 health < 1 || health > 1000 || knockbackMsec < 0 || knockbackMsec > 1000 || armor < -1 || armor > 1000 ||
+		 !( kick.LengthSqr() <= Square( 10000.0f ) ) ) {
 		return false;
 	}
 	probeHealth = health;
 	probeKnockback = knockbackMsec;
+	probeArmor = armor;
+	probeKick = kick;
 	return true;
 }
 
@@ -8570,10 +9427,13 @@ bool rvBotManager::SetProbeHealth( int clientNum, int health, int knockbackMsec 
 rvBotManager::ListBots
 ================
 */
-void rvBotManager::ListBots( void ) const {
+void rvBotManager::ListBots( bool weaponDetail ) const {
 	int count = 0;
 
-	gameLocal.Printf( "  cl  name             character        style        skill\n" );
+	// The match's own statistics, the ones the end-of-game screen shows, so
+	// how well each bot fights can be read off a running server: every round
+	// it fired, every one that hit, and the damage that did.
+	gameLocal.Printf( "  cl  name             character        style        skill  kills deaths   hits/shots  acc  damage\n" );
 
 	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
 		if ( !bots[i].IsActive() ) {
@@ -8581,13 +9441,43 @@ void rvBotManager::ListBots( void ) const {
 		}
 
 		const rvBotCharacter *character = bots[i].GetCharacter();
+		const rvPlayerStat *stat = statManager ? statManager->GetPlayerStat( i ) : NULL;
+		int shots = 0;
+		int hits = 0;
+		if ( stat ) {
+			for ( int w = 0; w < MAX_WEAPONS; w++ ) {
+				shots += stat->weaponShots[w];
+				hits += stat->weaponHits[w];
+			}
+		}
 
-		gameLocal.Printf( "  %2d  %-16s %-16s %-12s %.1f\n",
+		gameLocal.Printf( "  %2d  %-16s %-16s %-12s %.1f  %5d %6d %6d/%-6d %3d%% %7d\n",
 						  i,
 						  bots[i].GetName(),
 						  character ? character->GetName() : "-",
 						  character ? character->GetStyleName() : "-",
-						  bots[i].GetEffectiveSkill() );
+						  bots[i].GetEffectiveSkill(),
+						  stat ? stat->kills : 0,
+						  stat ? stat->deaths : 0,
+						  hits, shots,
+						  shots > 0 ? ( hits * 100 ) / shots : 0,
+						  stat ? stat->damageGiven : 0 );
+
+		// Which guns the skill went into: a shotgun counts every pellet and a
+		// lightning gun every tick, so the totals above mix very different rates.
+		const idEntity *ent = gameLocal.entities[i];
+		if ( weaponDetail && stat && ent && ent->IsType( idPlayer::GetClassType() ) ) {
+			for ( int w = 0; w < MAX_WEAPONS; w++ ) {
+				if ( stat->weaponShots[w] <= 0 && stat->weaponKills[w] <= 0 ) {
+					continue;
+				}
+				gameLocal.Printf( "      weapon %-24s %6d/%-6d %3d%% %5d kills\n",
+								  ent->spawnArgs.GetString( va( "def_weapon%d", w ), "?" ),
+								  stat->weaponHits[w], stat->weaponShots[w],
+								  stat->weaponShots[w] > 0 ? ( stat->weaponHits[w] * 100 ) / stat->weaponShots[w] : 0,
+								  stat->weaponKills[w] );
+			}
+		}
 		count++;
 	}
 
@@ -8650,6 +9540,15 @@ void rvBotManager::OnClientDisconnect( int clientNum ) {
 	}
 	nextReplySourceTime[clientNum] = 0;
 	ClearOrder( clientNum );
+
+	// openQ4: a grudge is kept as a client slot. Left alone, it passed to
+	// whoever joined into the slot next, who was hunted and taunted for a
+	// kill they never made.
+	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
+		if ( bots[i].revengeTarget == clientNum ) {
+			bots[i].revengeTarget = -1;
+		}
+	}
 
 	bots[clientNum].Shutdown();
 }
@@ -8877,17 +9776,53 @@ void rvBotManager::OnPlayerKnockback( idPlayer *victim, const idVec3 &kick ) {
 	if ( !gameLocal.isMultiplayer || gameLocal.isClient || !victim || !IsBot( victim->entityNumber ) ) {
 		return;
 	}
-	// A machine gun's 25-unit nudges are not a throw, but a shotgun's pellets
-	// land as separate hits in one frame: four of 49 threw a q4dm8 bot off
-	// its ledge. Sum one frame's kicks before judging the throw.
-	rvBot &bot = bots[victim->entityNumber];
-	if ( bot.knockbackFrameTime != gameLocal.time ) {
-		bot.knockbackFrameTime = gameLocal.time;
-		bot.knockbackFrameKick.Zero();
+	bots[victim->entityNumber].OnKnockback( kick );
+}
+
+void rvBot::OnKnockback( const idVec3 &kick ) {
+	if ( kick.LengthSqr() <= 0.0f ) {
+		return;
 	}
-	bot.knockbackFrameKick += kick;
-	if ( bot.knockbackFrameKick.LengthSqr() >= Square( BOT_AIR_RECOVER_MIN_KICK ) ) {
-		bot.knockbackTime = gameLocal.time;
+	// Even a small nail or machine-gun impulse can spoil a ledge approach or
+	// leave a committed jump unaffordable. Let the live landing proof decide
+	// whether recovery is needed; kick magnitude alone cannot decide safety.
+	if ( knockbackFrameTime != gameLocal.time ) {
+		knockbackFrameTime = gameLocal.time;
+		knockbackFrameKick.Zero();
+	}
+	knockbackFrameKick += kick;
+	knockbackTime = gameLocal.time;
+	airRecoverPlanTime = gameLocal.time - BOT_AIR_RECOVER_REPLAN_MSEC;
+	airRecoverLanded = 0;
+}
+
+void rvBot::RefreshKnockbackMove( usercmd_t &cmd ) {
+	idPlayer *self = GetPlayer();
+	if ( !self || self->health <= 0 || self->spectating || probeAirActive ||
+		 knockbackFrameTime != gameLocal.time || knockbackTime != gameLocal.time ) {
+		return;
+	}
+	// Bot Think precedes entity Think. A weapon can hit this player between
+	// command generation and its physics step. Recheck the changed flight
+	// before consuming the old command, with the hit's final health/timer.
+	// Keep the existing view, weapons and buttons; only recovery movement owns
+	// this refresh. In particular, a safe pad flight retains its controller.
+	if ( dodgeHopActive && knockbackTime >= dodgeHopStartTime ) {
+		ResetDodgeJump();
+	}
+	if ( !self->pfl.onGround && !airborneSince ) {
+		airborneSince = gameLocal.time;
+		airborneVoluntary = false;
+	}
+	RecoverInAir( self, cmd );
+}
+
+void rvBotManager::RefreshKnockbackMove( idPlayer *player, usercmd_t &cmd ) {
+	if ( gameLocal.isMultiplayer && !gameLocal.isClient && player && IsBot( player->entityNumber ) &&
+		 !bot_pause.GetBool() && bots[player->entityNumber].knockbackFrameTime == gameLocal.time ) {
+		const double start = idLib::sys->GetClockTicks();
+		bots[player->entityNumber].RefreshKnockbackMove( cmd );
+		profileFrameTicks += idLib::sys->GetClockTicks() - start;
 	}
 }
 
@@ -9299,9 +10234,12 @@ void rvBotManager::UpdateProfile( double thinkTicks ) {
 		profileMaxTicks = 0.0;
 		profileFrames = 0;
 		nextProfileTime = 0;
+		profileDistribution.Clear();
 		navMesh.ResetStats();
 		return;
 	}
+	const double msecPerTick = 1000.0 / idLib::sys->ClockTicksPerSecond();
+	profileDistribution.Add( thinkTicks * msecPerTick );
 	if ( !nextProfileTime ) {
 		nextProfileTime = gameLocal.time + SEC2MS( period );
 		return;
@@ -9310,7 +10248,6 @@ void rvBotManager::UpdateProfile( double thinkTicks ) {
 		return;
 	}
 
-	const double msecPerTick = 1000.0 / idLib::sys->ClockTicksPerSecond();
 	const navStats_t &nav = navMesh.GetStats();
 	const int frames = Max( 1, profileFrames );
 
@@ -9326,10 +10263,14 @@ void rvBotManager::UpdateProfile( double thinkTicks ) {
 					  (double)nav.fieldNodes / Max( 1, nav.fieldSearches ),
 					  nav.searchTicks * msecPerTick / frames, nav.fieldTicks * msecPerTick / frames,
 					  nav.snapFailures, nav.searchFailures, nav.legFailures );
+	gameLocal.Printf( "botprofile-percentiles: %u frames p50_upper %.3f ms p95_upper %.3f ms p99_upper %.3f ms\n",
+		profileDistribution.Samples(), profileDistribution.PercentileUpperMS( 50 ),
+		profileDistribution.PercentileUpperMS( 95 ), profileDistribution.PercentileUpperMS( 99 ) );
 
 	profileThinkTicks = 0.0;
 	profileMaxTicks = 0.0;
 	profileFrames = 0;
+	profileDistribution.Clear();
 	nextProfileTime = gameLocal.time + SEC2MS( period );
 	navMesh.ResetStats();
 }
@@ -9340,6 +10281,8 @@ rvBotManager::Think
 ================
 */
 void rvBotManager::Think( void ) {
+	profileFrameNumber = -1;
+	profileFrameTicks = 0.0;
 	if ( !gameLocal.isMultiplayer || gameLocal.isClient || !gameLocal.isServer ) {
 		return;
 	}
@@ -9362,7 +10305,12 @@ void rvBotManager::Think( void ) {
 
 	const double thinkStart = idLib::sys->GetClockTicks();
 
-	RefreshWorldCache();
+	// openQ4: only bots read this cache, and it was rebuilt every frame on
+	// servers that have none: a walk over every spawned entity, and a weapon
+	// definition lookup for each player firing.
+	if ( NumBots() > 0 ) {
+		RefreshWorldCache();
+	}
 
 	// The engine hands the game a const view of its own user command array for
 	// this frame; a bot's slot is ours to fill in, exactly where a remote
@@ -9375,12 +10323,22 @@ void rvBotManager::Think( void ) {
 		}
 	}
 
-	UpdateProfile( idLib::sys->GetClockTicks() - thinkStart );
+	profileFrameTicks += idLib::sys->GetClockTicks() - thinkStart;
+	profileFrameNumber = gameLocal.framenum;
 
 	if ( bot_debugNav.GetInteger() >= 1 && navMesh.IsValid() ) {
 		idPlayer *viewer = gameLocal.GetLocalPlayer();
 		if ( viewer ) {
 			navMesh.DebugDraw( viewer->GetPhysics()->GetOrigin(), 1024.0f );
 		}
+	}
+}
+
+void rvBotManager::FinishFrameProfile( void ) {
+	// Include movement refreshed between entity thinks in this same frame's
+	// mean, maximum and distribution. Paused/skipped bot frames add no sample.
+	if ( profileFrameNumber == gameLocal.framenum ) {
+		UpdateProfile( profileFrameTicks );
+		profileFrameNumber = -1;
 	}
 }

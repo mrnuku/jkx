@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import uuid
 from pathlib import Path
 from types import ModuleType
@@ -586,7 +587,7 @@ def validate_python_test_failure_aggregation() -> None:
     try:
         expect_validation_error(
             lambda: VALIDATOR.run_python_tests(
-                argparse.Namespace(dry_run=False),
+                argparse.Namespace(dry_run=False, python_jobs=1),
                 ROOT,
                 {},
             ),
@@ -595,6 +596,43 @@ def validate_python_test_failure_aggregation() -> None:
         )
     finally:
         VALIDATOR.run_command = original_run_command
+
+    # The parallel runner must aggregate the same failures from both ends.
+    original_captured = VALIDATOR.run_python_check_captured
+    parallel_observed: list[str] = []
+
+    def fake_captured(test_script, test_args, root, env):
+        parallel_observed.append(Path(test_script).name)
+        failed = Path(test_script).name in simulated_failures
+        return (1 if failed else 0), f"simulated {'failure' if failed else 'pass'}\n", 0.0
+
+    VALIDATOR.run_python_check_captured = fake_captured
+    try:
+        expect_validation_error(
+            lambda: VALIDATOR.run_python_tests(
+                argparse.Namespace(dry_run=False, python_jobs=4),
+                ROOT,
+                {},
+            ),
+            "2 Python validation check(s) failed",
+            "aggregated parallel Python validation failures",
+        )
+    finally:
+        VALIDATOR.run_python_check_captured = original_captured
+    # Checks create their temporary directories under .tmp without making it, so
+    # the parallel runner must create it before any check can start.
+    with tempfile.TemporaryDirectory(prefix="validation-hardening-tmp-", dir=ROOT / ".tmp") as fresh:
+        fresh_root = Path(fresh)
+        VALIDATOR.run_python_check_captured = lambda *args: (0, "", 0.0)
+        try:
+            VALIDATOR.run_python_checks_parallel([(fresh_root / "probe.py", [])], fresh_root, {}, 2)
+        finally:
+            VALIDATOR.run_python_check_captured = original_captured
+        if not (fresh_root / ".tmp").is_dir():
+            raise AssertionError("the parallel Python runner must create .tmp before starting checks")
+
+    if sorted(parallel_observed) != sorted(observed):
+        raise AssertionError("the parallel Python runner did not run the same checks as the sequential one")
 
     if not simulated_failures.issubset(observed):
         raise AssertionError(
@@ -648,12 +686,37 @@ def validate_validation_wiring() -> None:
     # exercised by their native harnesses or runtime callers. Keep both out of
     # the argument-free lightweight suite; CI still checks their syntax.
     smoke_wiring_allowlist = {
+        # Runtime probes require staged binaries/assets; generators feed Meson native tests.
+        "airdefense_performance.py",
+        "checkpoint_performance.py",
+        "generate_capture_resample_test.py",
+        "generate_checkpoint_commit_test.py",
+        "generate_checkpoint_preview_test.py",
+        "generate_checkpoint_storage_test.py",
+        "generate_dict_identity_test.py",
+        "generate_save_dict_test.py",
+        "mp_bot_walk_replay.py",
+        "mp_liquid_air_smoke.py",
+        "mp_mvd_quota_smoke.py",
+        "mp_mvd_seek_smoke.py",
+        "performance_presets_smoke.py",
+        "rendering_selection_smoke.py",
         # Stage 2 drivers: each launches a staged client, dedicated server,
         # WSL peer or OpenXR runtime on retail assets; the workflows py_compile
         # them and their production-extraction siblings are wired.
         "arena_sound_runtime.py",
         "presentation_look_runtime.py",
+        # Runs presentation_look_runtime.py's reference cases for the operator at
+        # the reference desktop; --dry-run prints the plan without launching.
+        "presentation_reference_suite.py",
         "mp_wsl_peer_smoke.py",
+        # LAN discovery, successive reconnects and retail 2.85 refusal launch a
+        # staged dedicated server and client (and the retail Quake4Ded.exe).
+        "mp_lan_reconnect_smoke.py",
+        # A 12-player match over a simulated small path MTU.
+        "mp_path_mtu_soak.py",
+        "mp_mod_admission_smoke.py",
+        "mp_retail_protocol_smoke.py",
         "openxr_lifecycle_runtime.py",
         "savegame_restore_cleanup_runtime.py",
         "savegame_restore_recovery_runtime.py",
@@ -666,6 +729,9 @@ def validate_validation_wiring() -> None:
         "audio_dialogue_coverage.py",
         "audio_memory_runtime.py",
         "audio_output_recovery_runtime.py",
+        # Plays on, and records the loopback of, real output devices the operator names.
+        "audio_surround_endpoint.py",
+        "endpoint_loopback.py",
         "audio_mod_reverb.py",
         "audio_scene_audit.py",
         "audio_streaming.py",
@@ -676,7 +742,7 @@ def validate_validation_wiring() -> None:
         "german_localization_smoke.py",
         "localization_smoke.py",
         "level_editor_runtime.py",
-        "level_editor_workspace.py",
+        "level_editor_authoring.py",
         "mp_bot_gameplay_smoke.py",
         "renderer_classic_colors.py",
         "renderer_font_reload.py",
@@ -735,6 +801,12 @@ def validate_validation_wiring() -> None:
         "mp_control_smoke.py",
         "mp_duel_queue_smoke.py",
         "mp_match_control_team_join_smoke.py",
+        "mp_match_edges_smoke.py",
+        "mp_match_side_ballot_smoke.py",
+        "mp_liquid_effects_capture.py",
+        "mp_liquid_swim_probe.py",
+        "mp_remote_weapon_capture.py",
+        "mp_firing_view_capture.py",
         "mp_match_flow_smoke.py",
         "mp_mvd_smoke.py",
         "mp_pause_lifecycle_smoke.py",
@@ -754,6 +826,7 @@ def validate_validation_wiring() -> None:
         # Generated production excerpts are compiled by the Meson native tests.
         "generate_aas_tactical_test.py",
         "generate_bitmsg_test.py",
+        "generate_compressor_test.py",
         "mp_view_decoder.py",
         "linux_dedicated_server_smoke.py",
         "linux_dedicated_stock_map_smoke.py",
@@ -761,6 +834,9 @@ def validate_validation_wiring() -> None:
         "macos_dedicated_server_smoke.py",
         "windows_dedicated_server_smoke.py",
         "renderer_gameplay_benchmark.py",
+        # Mode comparisons need a staged Vulkan client and retail assets;
+        # renderer_overlap_benchmark_test.py checks the evidence parser in CI.
+        "renderer_overlap_benchmark.py",
         # Vulkan support evidence runs need a staged client, a GPU and retail
         # assets.
         "renderer_vulkan_qualification.py",
@@ -771,17 +847,31 @@ def validate_validation_wiring() -> None:
         "awakening_status_runtime.py",
         "monster_hit_materials.py",
         "mp_bot_audit.py",
+        # Skill-ladder matches launch a staged MP server on retail assets;
+        # the workflows py_compile it.
+        "mp_bot_skill_ladder.py",
         # Isolated bot jump replays launch a staged MP server and client.
         "mp_bot_jump_replay.py",
         # Impulse-death replays launch a staged MP server and client; their
         # policy is exercised without assets by mp_bot_death_policy.py.
         "mp_bot_impulse_replay.py",
+        # Replay recorded CTF5 drop and rim states through a staged client on
+        # retail assets; the workflows py_compile them.
+        "mp_bot_drop_replay.py",
+        "mp_bot_rim_replay.py",
         # Stock sound distance measurements launch a staged client on retail assets.
         "sound_distance_runtime.py",
+        # The retail comparison also launches retail Quake4.exe on Windows;
+        # sound_distance_retail.py exercises its analysis without assets.
+        "sound_distance_retail_compare.py",
         # Drives a rooted x86_64 Android emulator; the workflows py_compile it.
         "android_emulator_smoke.py",
+        # Drives a USB-connected debug phone; the workflows py_compile it.
+        "android_device_qualification.py",
         "renderer_milestone_d_acceptance.py",
         "renderer_milestone_d_fixture.py",
+        # Requires a staged Vulkan client and installed retail assets.
+        "renderer_vulkan_material_capacity.py",
         # Radio graph evidence plays decoded audio through a staged client on
         # retail assets.
         "audio_graphs.py",
@@ -789,12 +879,61 @@ def validate_validation_wiring() -> None:
         "openxr_vr_smoke.py",
         "openxr_vr_menu_smoke.py",
         "openxr_vr_mp_smoke.py",
+        "openxr_objective_markers.py",
         # Imported by the UI harnesses that compile wrap sources; the workflows
         # py_compile it, and it is exercised through those harnesses.
         "wrap_sources.py",
         # The NumPy reference the PBR laboratory oracles import; its fitted
         # kernels are tested natively in PBRMathTest.
         "pbr_reference.py",
+        # Awakening campaign drivers launch the staged SP client on the
+        # user-supplied expansion assets; awakening_chapter_behavior.py and the
+        # *_behavior.py extractions cover their production paths in CI.
+        "awakening_alarm_runtime.py",
+        "awakening_chapter_followup.py",
+        "awakening_finale_runtime.py",
+        "awakening_m03_m04_runtime.py",
+        "awakening_m05_m06_runtime.py",
+        "awakening_m07_runtime.py",
+        "awakening_missions_runtime.py",
+        "awakening_prison_runtime.py",
+        "awakening_route_runtime.py",
+        # Content-pack drivers host or join staged binaries with chosen packs.
+        "content_pack_split_smoke.py",
+        "content_pack_status_smoke.py",
+        "lightgrid_pack_load_test.py",
+        "loadscreen_format_audit.py",
+        # Recorded bot recovery replays launch a staged MP server and client.
+        "mp_bot_air_recovery_replay.py",
+        "mp_bot_hit_recovery_replay.py",
+        "mp_bot_pad_traffic_replay.py",
+        # Need a staged OpenXR client, the built test runtime and retail assets.
+        "openxr_vr_playspace_smoke.py",
+        "openxr_vr_stereo_cost.py",
+        "openxr_vr_stereo_share_smoke.py",
+        "openxr_vr_temporal_smoke.py",
+        # Benchmark and engine-capture drivers need a staged client, a GPU and
+        # retail assets.
+        "performance_suite.py",
+        "ui_scope_performance.py",
+        "renderer_debug_capture.py",
+        "renderer_stencil_debug_capture.py",
+        "renderer_tiled_capture.py",
+        "renderer_view_capture.py",
+        "renderer_hdr_stock_fallback.py",
+        "renderer_motion_blur_qualification.py",
+        "renderer_screen_space_effects_qualification.py",
+        "renderer_shared_domain_qualification.py",
+        "renderer_shadow_motion_qualification.py",
+        "renderer_temporal_qualification.py",
+        "renderer_temporal_stability.py",
+        "renderer_vulkan_descriptor_pressure.py",
+        "renderer_vulkan_pipeline_pressure.py",
+        "renderer_vulkan_uniform_pressure.py",
+        # Optional Windows evidence helpers imported by
+        # renderer_vulkan_presentation.py, whose --self-test is wired.
+        "renderer_foreground_observer.py",
+        "renderer_presentmon.py",
     }
     discovered_tests = sorted(path.name for path in (ROOT / "tools" / "tests").glob("*.py"))
     if not discovered_tests:
@@ -894,6 +1033,62 @@ def validate_workflow_wrap_paths() -> None:
                 )
 
 
+def workflow_jobs(text: str) -> dict[str, str]:
+    jobs = text[text.index("\njobs:\n"):]
+    starts = list(re.finditer(r"^  ([A-Za-z0-9_-]+):\n", jobs, re.MULTILINE))
+    return {
+        match.group(1): jobs[match.start():starts[index + 1].start() if index + 1 < len(starts) else len(jobs)]
+        for index, match in enumerate(starts)
+    }
+
+
+def validate_ci_job_scope() -> None:
+    # script-smoke runs the validator's Python checks once. Build jobs repeat
+    # them only on Windows x64 and arm64 macOS OpenGL, and none waits for the
+    # smoke job. Pull requests run Commit Validation, so Push Verification
+    # runs on pushes to main only.
+    push = (ROOT / ".github" / "workflows" / "push-verification.yml").read_text(encoding="utf-8")
+    commit = (ROOT / ".github" / "workflows" / "commit-validation.yml").read_text(encoding="utf-8")
+    if "\non:\n  push:\n    branches:\n      - main\n  workflow_dispatch:\n" not in push:
+        raise AssertionError("Push Verification must run on pushes to main and manual dispatch only")
+    if "\non:\n  pull_request:\n  workflow_dispatch:\n" not in commit:
+        raise AssertionError("Commit Validation must run on pull requests and manual dispatch")
+
+    push_jobs = workflow_jobs(push)
+    commit_jobs = workflow_jobs(commit)
+    for workflow, jobs in (("push", push_jobs), ("commit", commit_jobs)):
+        for name, body in jobs.items():
+            if "needs: script-smoke" in body:
+                raise AssertionError(f"{workflow} job {name} waits for script-smoke")
+
+    skip = "--skip-python-tests"
+    full_suite = {("push", "windows-build"), ("commit", "windows-x64")}
+    skipped = {("push", "windows-arm64-build"), ("commit", "linux-arm64"), ("commit", "windows-arm64"),
+               ("commit", "linux-sanitizer"), ("commit", "linux-wayland")}
+    for workflow, name in full_suite | skipped:
+        body = (push_jobs if workflow == "push" else commit_jobs)[name]
+        if ((workflow, name) in skipped) != (skip in body):
+            raise AssertionError(f"{workflow} job {name} has the wrong Python check scope")
+    for workflow, name, entry in (("push", "posix-builds", "name: macOS OpenGL Push Verification"),
+                                  ("commit", "macos-arm64", "bridge_label: OpenGL")):
+        body = (push_jobs if workflow == "push" else commit_jobs)[name]
+        if body.count("python_tests: true") != 1:
+            raise AssertionError(f"{workflow} job {name} must run the Python checks in exactly one entry")
+        entry_start = body.index(entry)
+        entry_end = body.find("\n          - ", entry_start)
+        if "python_tests: true" not in body[entry_start:entry_end if entry_end != -1 else len(body)]:
+            raise AssertionError(f"{workflow} job {name} runs the Python checks outside its {entry!r} entry")
+        if 'if [[ "${{ matrix.python_tests }}" != "true" ]]; then' not in body or skip not in body:
+            raise AssertionError(f"{workflow} job {name} does not skip Python checks for the other entries")
+
+    for workflow, jobs in (("push", push_jobs), ("commit", commit_jobs)):
+        smoke = jobs["script-smoke"]
+        commands = [line.strip() for line in smoke.splitlines() if line.strip().startswith("python tools/")]
+        repeated = sorted({command for command in commands if commands.count(command) > 1})
+        if repeated:
+            raise AssertionError(f"{workflow} script-smoke repeats {repeated}")
+
+
 def main() -> None:
     shutil.rmtree(WORK, ignore_errors=True)
     try:
@@ -912,6 +1107,7 @@ def main() -> None:
         validate_python_test_failure_aggregation()
         validate_validation_wiring()
         validate_workflow_wrap_paths()
+        validate_ci_job_scope()
     finally:
         shutil.rmtree(WORK, ignore_errors=True)
     print("validation_hardening: ok")

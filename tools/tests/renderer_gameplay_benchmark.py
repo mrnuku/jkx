@@ -172,6 +172,10 @@ REQUIRED_SCENES: dict[str, dict[str, Any]] = {
         "entityFilter": "second",
         "viewPolicy": "static-endpoints",
         "minimumSettleFrames": 720,
+        # Frames alone under-settle a fast build: the lift rises in game time,
+        # and 720 frames at a 240 fps cap is only 3 s. Real time follows the
+        # frame wait so the camera has docked before sampling on any build.
+        "minimumSettleMsec": 6000,
     },
     "sp-airdefense1": {
         "mode": "SP",
@@ -915,8 +919,8 @@ WARNING_PATTERNS = {
         r"WARNING:\s*(?:\^[0-9]\s*)*idBinaryImage:\s+Could not open (?:file|generated cache)\b",
         re.IGNORECASE,
     ),
-    "expandedLoadscreenPublish": re.compile(
-        r"WARNING:\s*(?:\^[0-9]\s*)*Could not publish expanded loading background\b",
+    "expandedLoadscreenUpload": re.compile(
+        r"WARNING:\s*(?:\^[0-9]\s*)*Could not (?:upload|restore) expanded loading background\b",
         re.IGNORECASE,
     ),
     "shaderCompile": re.compile(r"(shader compile|program link).*(failed|error)|failed to compile", re.IGNORECASE),
@@ -1022,12 +1026,13 @@ def scene_view_contract(case_id: str) -> dict[str, Any] | None:
     if not scene.get("entityFilter"):
         return None
     return {
-        "contractId": "stock-entry-view-v1",
+        "contractId": "stock-entry-view-v2",
         "map": scene["map"],
         "entityFilter": scene["entityFilter"],
         "path": scene["path"],
         "viewPolicy": scene["viewPolicy"],
         "minimumSettleFrames": scene.get("minimumSettleFrames", 0),
+        "minimumSettleMsec": scene.get("minimumSettleMsec", 0),
         # viewpos rounds each coordinate/angle to one decimal place. Allow
         # small view bob, but reject an unsettled lift or scripted flight.
         "maxPositionDelta": 1.0 if scene["viewPolicy"] == "static-endpoints" else None,
@@ -1411,6 +1416,7 @@ class BenchmarkConfigEvidence:
     commands: tuple[str, ...]
     capture_mode: str
     settle_frames: int
+    settle_msec: int
     sample_kind: str
     sample_value: int
     role: str
@@ -1489,6 +1495,11 @@ def parse_benchmark_config(text: str) -> BenchmarkConfigEvidence:
         raise ValueError("generated benchmark config has an invalid settle command")
     settle_frames = int(settle_match.group(1))
     cursor += 1
+    settle_msec = 0
+    settle_msec_match = re.fullmatch(r"waitMsec ([1-9][0-9]*)", lines[cursor] if cursor < len(lines) else "")
+    if settle_msec_match is not None:
+        settle_msec = int(settle_msec_match.group(1))
+        cursor += 1
     fixed_before_exec = ["god", "notarget", EXEC_COMMANDS_BEGIN]
     if lines[cursor : cursor + len(fixed_before_exec)] != fixed_before_exec:
         raise ValueError("generated benchmark config pre-exec scaffold differs")
@@ -1510,7 +1521,8 @@ def parse_benchmark_config(text: str) -> BenchmarkConfigEvidence:
         scene_map, entity_filter = assertion.groups()
         start_commands = scene_snapshot_commands(VIEW_BEGIN, scene_map, entity_filter)
     else:
-        start_commands = ["viewpos"]
+        # MP registers getviewpos; retain viewpos for existing SP evidence.
+        start_commands = ["getviewpos"] if lines[cursor : cursor + 1] == ["getviewpos"] else ["viewpos"]
     if lines[cursor : cursor + len(start_commands)] != start_commands:
         raise ValueError("generated benchmark config is missing the post-command viewpos")
     cursor += len(start_commands)
@@ -1574,6 +1586,7 @@ def parse_benchmark_config(text: str) -> BenchmarkConfigEvidence:
         commands=commands,
         capture_mode=capture_mode,
         settle_frames=settle_frames,
+        settle_msec=settle_msec,
         sample_kind=sample_kind,
         sample_value=sample_value,
         role=role,
@@ -1762,9 +1775,10 @@ def build_scripted_capture_lines(
     ]
     for name, value in extra_cvars:
         lines.append(f"set {name} {value}")
+    lines += [POST_MAP_CVARS_END, f"wait {max(1, settle_frames)}"]
+    if scene_contract and scene_contract.get("minimumSettleMsec", 0) > 0:
+        lines.append(f"waitMsec {scene_contract['minimumSettleMsec']}")
     lines += [
-        POST_MAP_CVARS_END,
-        f"wait {max(1, settle_frames)}",
         "god",
         "notarget",
         EXEC_COMMANDS_BEGIN,
@@ -1776,7 +1790,7 @@ def build_scripted_capture_lines(
     # before those commands described the wrong camera and omitted pitch/roll.
     lines.extend(
         scene_snapshot_commands(VIEW_BEGIN, scene_contract["map"], scene_contract["entityFilter"])
-        if scene_contract else ["viewpos"]
+        if scene_contract else ["getviewpos" if spec.mode == "MP" else "viewpos"]
     )
     if renderer_metrics:
         # A client can reload the game module while connecting and re-exec an
@@ -2001,7 +2015,10 @@ def parse_frame_window(line: str) -> dict[str, str]:
     if not match:
         return {}
     samples, span_ms, mean_ms = match.groups()
-    return {"pacingWindowSamples": samples, "pacingWindowSpanMs": span_ms, "pacingWindowMeanMs": mean_ms}
+    result = {"pacingWindowSamples": samples, "pacingWindowSpanMs": span_ms, "pacingWindowMeanMs": mean_ms}
+    if float(mean_ms) > 0 and int(samples) > 0:
+        result["pacingWindowHz"] = f"{1000.0 / float(mean_ms):.6f}"
+    return result
 
 
 def extract_summary(text: str) -> dict[str, str]:
@@ -2087,6 +2104,12 @@ def extract_summary(text: str) -> dict[str, str]:
                 break
     summary.update(parse_frame_pacing(summary["framePacing"]))
     summary.update(parse_frame_window(summary["framePacingWindow"]))
+    if "pacingWindowHz" in summary:
+        # Match the average to the same complete sample window as p95/max.
+        # The live HUD's last 120-frame moving average can hide a slow turn.
+        summary["pacingRecentHz"] = summary.get("pacingHz", "")
+        summary["pacingHz"] = summary["pacingWindowHz"]
+        summary["pacingPresentMs"] = summary["pacingWindowMeanMs"]
     return summary
 
 
@@ -3707,13 +3730,14 @@ def evaluate_display_evidence(
     screenshot: Path | None,
     expected_width: int = BUDGET_WIDTH,
     expected_height: int = BUDGET_HEIGHT,
+    expected_presentation: str = "windowed",
 ) -> tuple[dict[str, Any], list[str]]:
-    """Bind budget evidence to the renderer's actual mode and TGA dimensions."""
+    """Bind the requested display to the renderer's actual mode and TGA dimensions."""
     expected = {
         "modeSelector": "-1",
         "width": expected_width,
         "height": expected_height,
-        "presentation": "windowed",
+        "presentation": expected_presentation,
     }
     evidence: dict[str, Any] = {
         "expected": expected,
@@ -3743,7 +3767,7 @@ def evaluate_display_evidence(
             failures.append(
                 "runtime MODE is "
                 f"{selector}, {width}x{height} {presentation}; expected -1, "
-                f"{expected_width}x{expected_height} windowed"
+                f"{expected_width}x{expected_height} {expected_presentation}"
             )
 
     if screenshot is None:
@@ -3967,6 +3991,9 @@ def evaluate_role_result(
     difference_min_channels: int = 1000,
     pbr_fixture_acceptance_required: bool = False,
     autoexec_path: Path | None = None,
+    display_width: int = BUDGET_WIDTH,
+    display_height: int = BUDGET_HEIGHT,
+    max_frame_ms: float = 0.0,
 ) -> dict[str, Any]:
     log_path = find_log(savepath, log_name)
     diagnostic_sources = (
@@ -4069,6 +4096,12 @@ def evaluate_role_result(
             missing.append("frame pacing p99")
         elif p99_ms > max_p99_ms:
             missing.append(f"pacingP99={p99_ms:.1f}>{max_p99_ms:.1f}")
+    if max_frame_ms > 0.0:
+        maximum = summary_float(summary, "pacingMaxMs")
+        if maximum is None:
+            missing.append("frame pacing maximum")
+        elif maximum > max_frame_ms:
+            missing.append(f"pacingMax={maximum:.2f}>{max_frame_ms:.2f}")
     missing.extend(evaluate_shared_interaction_evidence(spec, summary))
     missing.extend(evaluate_shared_fog_blend_evidence(spec, summary))
     missing.extend(pbr_fixture_failures)
@@ -4118,7 +4151,10 @@ def evaluate_role_result(
             f"{image_difference.get('differingChannels', 'missing')}"
         )
     display_evidence, display_failures = evaluate_display_evidence(
-        (item[1] for item in diagnostic_sources), screenshot
+        (item[1] for item in diagnostic_sources), screenshot,
+        BUDGET_WIDTH if require_benchmark else display_width,
+        BUDGET_HEIGHT if require_benchmark else display_height,
+        "windowed" if require_benchmark else spec.display_mode,
     )
     missing.extend(f"display evidence: {failure}" for failure in display_failures)
     if require_benchmark and budget_contract is not None:
@@ -4297,6 +4333,8 @@ def run_sp_spec(
         difference_min_channels=args.image_difference_min_channels,
         pbr_fixture_acceptance_required=pbr_fixture_acceptance_required,
         autoexec_path=savepath / "baseoq4" / Path(autoexec_cfg),
+        display_width=args.width, display_height=args.height,
+        max_frame_ms=args.max_frame_ms,
     )
     return {
         "id": spec.id,
@@ -4539,6 +4577,8 @@ def run_mp_spec(
         difference_min_channels=args.image_difference_min_channels,
         pbr_fixture_acceptance_required=pbr_fixture_acceptance_required,
         autoexec_path=server_savepath / "baseoq4" / Path(server_autoexec_cfg),
+        display_width=args.width, display_height=args.height,
+        max_frame_ms=args.max_frame_ms,
     )
     client_result = evaluate_role_result(
         spec,
@@ -4566,6 +4606,8 @@ def run_mp_spec(
         difference_min_channels=args.image_difference_min_channels,
         pbr_fixture_acceptance_required=pbr_fixture_acceptance_required,
         autoexec_path=client_savepath / "baseoq4" / Path(client_autoexec_cfg),
+        display_width=args.width, display_height=args.height,
+        max_frame_ms=args.max_frame_ms,
     )
     postinit_connect_responses: dict[str, int] = {}
     postinit_ttf_rebuilds: dict[str, int] = {}
@@ -5543,7 +5585,13 @@ def verify_benchmark_report(
                             expected_settle_frames = max(
                                 expected_settle_frames, scene_contract["minimumSettleFrames"]
                             )
-                        if config_evidence.settle_frames != expected_settle_frames:
+                        expected_settle_msec = (
+                            scene_contract.get("minimumSettleMsec", 0) if scene_contract else 0
+                        )
+                        if (
+                            config_evidence.settle_frames != expected_settle_frames
+                            or config_evidence.settle_msec != expected_settle_msec
+                        ):
                             failures.append(
                                 f"{case_id}/{role_name}: benchmark config settle interval differs"
                             )
@@ -5683,6 +5731,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--min-pacing-hz", type=float, default=0.0, help="Fail when the parsed frame-pacing snapshot falls below this average presentation rate.")
     parser.add_argument("--max-p95-ms", type=float, default=0.0, help="Fail when the parsed frame-pacing P95 exceeds this millisecond budget. Use 0 to disable.")
     parser.add_argument("--max-p99-ms", type=float, default=0.0, help="Fail when the parsed frame-pacing P99 exceeds this millisecond budget. Use 0 to disable.")
+    parser.add_argument("--max-frame-ms", type=float, default=0.0, help="Fail when any sampled frame exceeds this millisecond budget. Use 0 to disable; the engine reports maxima to 0.01 ms.")
     parser.add_argument("--set-cvar", action="append", default=[], metavar="NAME=VALUE", help="Extra post-map cvar written into the generated benchmark cfg. Repeat for A/B diagnostics without extending the launch command line.")
     parser.add_argument("--set-launch-cvar", action="append", default=[], metavar="NAME=VALUE", help="Extra cvar applied on the openQ4 launch command line before the map loads. Use for load-time renderer knobs such as vertex/index buffer caching.")
     parser.add_argument("--exec-command", action="append", default=[], metavar="COMMAND", help="Extra post-map console command written into the generated benchmark cfg. Repeat for targeted diagnostics such as flashlight impulses.")
@@ -5710,6 +5759,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--dry-run", action="store_true", help="Write the planned command lines without launching openQ4.")
     parser.add_argument("--list", action="store_true", help="List profiles, cases, and shadow presets without running.")
     parsed = parser.parse_args(argv)
+    if not math.isfinite(parsed.max_frame_ms) or parsed.max_frame_ms < 0:
+        parser.error("--max-frame-ms must be finite and non-negative")
     if not parsed.pacing_only and not parsed.gpu_timers:
         parser.error("--no-gpu-timers is only valid with --pacing-only; budget evidence requires GPU timing")
     if not (320 <= parsed.width <= 16384) or not (240 <= parsed.height <= 16384):
@@ -5948,6 +5999,7 @@ def main(argv: list[str]) -> int:
         "minPacingHz": args.min_pacing_hz,
         "maxP95Ms": args.max_p95_ms,
         "maxP99Ms": args.max_p99_ms,
+        "maxFrameMs": args.max_frame_ms,
         "profileCvars": dict(PROFILE_DEFAULTS[args.profile].get("cvars", ())),
         "effectivePostMapCvars": effective_post_map_cvars(args.extra_cvars),
         "pbrFixtureAcceptanceRequired": args.pbr_fixture_acceptance_required,

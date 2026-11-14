@@ -5,6 +5,8 @@ package com.darkmatter.openq4;
 import android.annotation.TargetApi;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.res.AssetManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -20,6 +22,7 @@ import android.widget.Toast;
 import org.libsdl.app.SDLActivity;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -34,12 +37,46 @@ public final class OpenQ4Activity extends SDLActivity {
         return saved == null ? null : TouchSettings.decode(saved).engineValues();
     }
 
+    /** The layout editor's applied record (TouchLayout), read with getTouchSetup; null before the first Apply. */
+    public String getTouchLayout() {
+        TouchLayout.Record saved = TouchLayout.Record.decode(
+                getSharedPreferences("setup", MODE_PRIVATE).getString(TouchLayout.SAVED, null));
+        return saved == null ? null : saved.encode();
+    }
+
+    /** SDL user message arguments: which setup page the game asked for. */
+    static final int SETUP_PAGE_HOME = 0, SETUP_PAGE_TOUCH_LAYOUT = 1;
+
     /** An unchanged applied revision never overwrites later in-game scale choices. */
     public String getInterfaceSetup() {
         InterfaceSettings saved = InterfaceSettings.decodeOrNull(
                 getSharedPreferences("setup", MODE_PRIVATE).getString(InterfaceSettings.SAVED, null));
         Configuration config = getResources().getConfiguration();
         return saved == null ? null : saved.engineValues(config.smallestScreenWidthDp >= 600, config.fontScale);
+    }
+
+    /** Landscape either way up, or with the player's Interface choice also portrait (rotation lock respected). */
+    static int screenOrientation(InterfaceSettings saved) {
+        return saved != null && saved.orientation == InterfaceSettings.ORIENTATION_AUTOMATIC
+                ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+    }
+
+    private void applyScreenOrientation() {
+        // A headset presents through OpenXR; its window keeps the manifest's landscape.
+        int requested = isHeadsetBuild() ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : screenOrientation(InterfaceSettings.decodeOrNull(
+                        getSharedPreferences("setup", MODE_PRIVATE).getString(InterfaceSettings.SAVED, null)));
+        if (getRequestedOrientation() != requested) setRequestedOrientation(requested);
+    }
+
+    /**
+     * SDL calls this from its thread whenever it creates the window. For a
+     * resizable window without SDL_HINT_ORIENTATIONS it would request FULL_USER,
+     * unlocking portrait regardless of the manifest; the player's choice decides.
+     */
+    @Override
+    public void setOrientationBis(int w, int h, boolean resizable, String hint) {
+        runOnUiThread(this::applyScreenOrientation);
     }
 
     @Override
@@ -50,7 +87,11 @@ public final class OpenQ4Activity extends SDLActivity {
         if (setupOpening || isFinishing() || mBrokenLibraries || !mActivityCreated) return true;
         setupOpening = true;
         try {
-            startActivity(new Intent(this, LauncherActivity.class));
+            Intent setup = new Intent(this, LauncherActivity.class);
+            // The game's Settings > Controls > Touch layout opens the editor itself.
+            if (param instanceof Integer && (Integer) param == SETUP_PAGE_TOUCH_LAYOUT)
+                setup.putExtra(LauncherActivity.EXTRA_PAGE, LauncherActivity.PAGE_TOUCH_LAYOUT);
+            startActivity(setup);
             Log.i("openQ4", "Opened Android setup from the game");
         } catch (ActivityNotFoundException unavailable) {
             setupOpening = false;
@@ -64,12 +105,15 @@ public final class OpenQ4Activity extends SDLActivity {
     protected void onResume() {
         super.onResume();
         setupOpening = false;
+        // A new Apply in setup reaches the running game on its return.
+        applyScreenOrientation();
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         StorageSession.INSTANCE.activityCreated(this);
         super.onCreate(savedInstanceState);
+        applyScreenOrientation();
         if (!mBrokenLibraries && mLayout != null && Build.VERSION.SDK_INT >= 30) {
             keepOutOfDisplayCutout(mLayout);
         }
@@ -127,6 +171,22 @@ public final class OpenQ4Activity extends SDLActivity {
         SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
     }
 
+    /** The Meta Quest flavor (Gradle -Popenq4Quest=true) carries the openq4-headset asset. */
+    static boolean headsetBuild(AssetManager assets) {
+        try (InputStream marker = assets.open("openq4-headset")) {
+            return true;
+        } catch (IOException absent) {
+            return false;
+        }
+    }
+
+    private volatile Boolean headsetBuild;
+
+    boolean isHeadsetBuild() {
+        if (headsetBuild == null) headsetBuild = headsetBuild(getAssets());
+        return headsetBuild;
+    }
+
     @Override
     protected String[] getLibraries() {
         return new String[] { "SDL3", "quake4" };
@@ -164,6 +224,14 @@ public final class OpenQ4Activity extends SDLActivity {
                 "+set", "logFile", "2",
                 "+set", "logFileName", "logs/openq4.log"
             ));
+            if (isHeadsetBuild()) {
+                // An immersive headset app: without VR nothing reaches the display,
+                // the controllers replace touch input, and no one sees the window.
+                arguments.addAll(Arrays.asList(
+                    "+set", "vr_enable", "1",
+                    "+set", "in_touchControls", "0",
+                    "+set", "vr_mirror", "0"));
+            }
             String language = SetupLanguage.engine(getIntent().getStringExtra("setup_language"));
             if (language != null) {
                 arguments.addAll(Arrays.asList("+set", "sys_lang", language));

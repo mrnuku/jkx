@@ -5,14 +5,15 @@ stages and for authored ARB assembly material stages, which are translated to
 GLSL. Unknown program names now load and compile their actual source
 pair. Stock-name overrides also use their actual source; an embedded stock
 implementation requires a reviewed source fingerprint or a canonical name with
-no source files. Vulkan remains experimental; the remaining work below covers
-broader language and state coverage.
+no source files. Windows x64 NVIDIA/Intel support is qualified; the remaining
+work below covers broader language and state coverage, including authored mod
+content. Other hardware/platform qualification remains under VK-01.
 
 ## Compiler contract
 
 `src/renderer/materialprogram/GLSLCompiler.cpp` accepts a vertex/fragment source
 pair and explicit, case-sensitive material parameter and texture bindings. It
-uses the pinned glslang 15.1.0 compiler in process, through a static library built
+uses the pinned glslang 16.6.0 compiler in process, through a static library built
 by the project's native Meson subproject. It does not invoke an installed SDK
 executable, perform file access, or create GPU resources. Source inputs are
 limited to one MiB each; empty and embedded-NUL inputs are rejected. Compilation
@@ -79,8 +80,9 @@ values and image selection remain per draw. `reloadGLSLprograms` invalidates the
 authored source lookup on both backends; `reloadARBprograms` also performs this
 GLSL reload. Vulkan reuses unchanged valid or invalid source pairs before
 checking its version limit. Changed
-versions stay alive until device shutdown so recorded draws cannot reference a
-destroyed module or a reused pipeline identity.
+versions stay alive while current or referenced by a frame in flight. A stale,
+retired version may be evicted at either the version or compiler-storage limit;
+its shader modules and pipelines are released before the slot is reused.
 
 Native stock selection uses `material_program_sources.json` and the generated
 `vk_MaterialSourceSignatures.h`. Both source files must match one reviewed pair;
@@ -108,8 +110,8 @@ with the device, after the executor destroys its pipelines. GL handle fields
 are never used to store Vulkan handles.
 
 Limits are explicit: 256 retained program versions, 32 MiB of retained compiler
-source/module data, 2,048 authored draws per frame slot, and the executor's
-shared 128-entry material pipeline cache. Allocation, type and unsupported
+source/module data, 8,192 authored draws per frame slot, and the executor's
+shared 512-entry material pipeline cache. Allocation, type and unsupported
 binding failures diagnose and skip the affected stage. Exhaustion/recovery
 drills are still required; these bounds are not a performance claim.
 
@@ -307,6 +309,16 @@ levels of the unchanged GL reference. Three point-stencil background pixels
 still fail, so the full lighting comparison remains failed overall. This
 follow-up does not extend authored-shader admission or weaken the image gate.
 
+The 3 November rerun on the integrated `29e237378` build and NVIDIA 591.74
+again passes all 26 independent controls on each backend, including exact
+reload/restart recovery and mapped-to-stencil equivalence on the authored
+receiver. The unchanged full-frame two-level gate fails three stencil pixels
+(maximum 30), one point-map pixel (maximum three), and one projected-map pixel
+(maximum four). These small background/shadow-boundary differences remain
+failures; the older mapped-shadow pass is not promoted to this driver/build.
+Reports, source/runtime hashes and engine captures are retained in
+`.tmp/vk-roadmap/lighting-gl/`, `lighting-vk/` and `lighting-comparison/`.
+
 Remaining work includes:
 
 - Extend source-selection qualification to additional retail/mod source pairs,
@@ -409,14 +421,210 @@ these suites do not reach; the authored-lighting laboratory
 (`renderer_vulkan_material_lighting.py`), whose strict full-frame gate still
 fails on three point-stencil background pixels; and a mod-content corpus.
 
+## Compiler-storage recovery (3 November 2026, VK-04)
+
+Repeated edits to a large shader could exhaust retained compiler storage before
+reaching 256 versions. The old allocator reclaimed versions only at the version
+limit, so further edits were rejected even though obsolete, retired sources
+occupied most of the byte budget. Both GLSL and translated ARB now reclaim those
+versions before compilation and before retaining its result. Current versions
+and versions still referenced by frames in flight remain protected. Empty slots
+are reused, and the report counts live versions rather than empty slots.
+
+`reportShaderPrograms summary` prints the bounded totals without listing every
+version. The original detailed report remains the default. The production-policy
+test `renderer_vulkan_material_cache.py` exercises both budgets, exact-fit and
+oversize requests, current/in-flight protection and reuse of reclaimed slots.
+`renderer_vulkan_material_capacity.py` drives actual source edits, reloads and
+draws under validation, using engine captures to require unchanged output and
+restart recovery. Its small-source run reaches 256 versions; its padded-source
+run reaches the byte budget first. These are separate from descriptor, uniform
+and pipeline exhaustion qualification.
+
+The RTX 4060 Laptop GPU passed both runs with validation enabled:
+
+| Source-edit workload | Drawn versions | Peak live versions | Evictions | Peak retained bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Small sources, 270 edits | 271 | 256 | 15 | 3,825,067 |
+| 192 KiB padding, 180 edits | 181 | 158 | 23 | 33,424,823 |
+
+All five captures in each run (initial, stressed, reloaded, partial restart,
+full restart) match exactly; no version is invalid and no validation message
+is logged. The old-renderer control reached 158 valid versions, then rejected
+92 edits for storage exhaustion without evicting anything. That control timed
+out after 250 edits, so it is a defect reproduction, not a completed suite.
+The tested binaries, commands, source-edit ledger, harness snapshots, captures
+and reports are retained in `.tmp/vk-roadmap/capacity-candidate-versions/`,
+`capacity-candidate-storage/` and `capacity-storage/`. These development builds
+carry a dirty `g908b2c01` version; the reports bind the exact runtime hashes.
+
+## Draw-resource failure and capacity controls (4 November 2026)
+
+A native driver-refusal reproduction found that failed descriptor allocation
+consumed the uniform reservation made immediately before it. After 3,000 refused
+bind attempts, no draw was recorded but the four-MiB ring cursor had advanced
+from 256 to 4,193,328 bytes; later attempts failed for uniform exhaustion. The
+reservation is now returned when descriptor allocation fails, before any
+descriptor update or command records a reference to it. The same 3,000 refusals
+leave the cursor at 256, preserve earlier bytes, and allow the next successful
+draw to use the remaining budget.
+
+`renderer_vulkan_material_resources.py` executes the production binding,
+allocation, pool reset and pipeline-cache functions against counted Vulkan
+driver doubles. Windows and Linux (WSL) controls pass:
+
+| Resource | Exercised boundary and recovery |
+| --- | --- |
+| Uniform ring | The production four-MiB limit accepts 2,730 blocks with 256-byte alignment, then refuses without crossing guards; the next frame recovers. |
+| Authored descriptors | Four pools of 2,048 draws reach 8,192; overflow leaves existing allocations intact. A larger host-side test ring isolates this quota; it is not a production setting change. |
+| Program pipelines | 512 entries remain usable at capacity. Releasing one identity frees exactly its two variants; retained keys remain unchanged and the freed entries can be reused. |
+| Failure paths | Pool creation/reset, shader/pipeline creation, texture residency and descriptor allocation refuse safely and recover; frame slots remain independent. |
+
+The cache controls also distinguish target format, MSAA, orientation, alpha
+coverage and vertex-stream variants. Reports and generated source remain in
+`.tmp/vk-roadmap/material-resource-{baseline,candidate,windows,linux}/`; the
+baseline is an intentional failed reproduction. These native controls do not
+replace the remaining GPU pressure, authored-lighting or mod-content image
+qualification. The ordinary source-version eviction evidence above retains its
+separate scope.
+
+`renderer_vulkan_uniform_pressure.py` now qualifies the real four-MiB ring on
+the clean `323b44dab` build. It draws 128 identical authored stages on 16
+coincident specimens (2,048 requested draws), then 32 specimens (4,096), and
+returns to one stage. Both RTX 4060 Laptop and Intel Iris Xe reach the real
+capacity warning and skip excess stages without changing the image. Draw/skip
+counters prove that reducing the workload resumes drawing without further
+skips; shader reload and full video restart also recover exactly. OpenGL and
+both Vulkan adapters pass all eight independent controls, with all sixteen
+paired full-frame comparisons within one display level. Validation reports no
+messages. These deliberately redundant stages make safe rejection observable;
+arbitrary omitted stages can still change a material's appearance.
+
+Reports, fixtures, raw logs and engine images are retained under
+`.tmp/vk-roadmap/uniform-fixed-{gl,nvidia,intel}/` and
+`uniform-comparison-{nvidia,intel}/`. The earlier `uniform-probe-nvidia/` remains
+failed evidence: its warning matcher omitted idTech log color codes. The
+corrected checker accepts only the exact authored-program and four-MiB capacity
+warnings, requires them inside the pressure interval, and rejects any other
+diagnostic. The rebuilt ordinary authored GLSL suite also passes all 20 paired
+controls with exact recovery in `material-normal-323-{gl,vk,comparison}/`.
+
+Pipeline pressure then reproduced another recovery defect on the same build:
+65 program identities with eight color-mask variants fill the shared 512-entry
+cache. Existing keys and an unchanged reload remain usable, but a new program
+after reload stays absent (29,943 changed pixels, maximum error 174) until a
+video restart. `pipeline-new-program-nvidia/` retains that failed control;
+`pipeline-probe-nvidia/` retains the narrower unchanged-program pass.
+
+Binding now retries after reclaiming retired stale versions when the pipeline
+cache is full, using the same current/in-flight protection as version and byte
+pressure. It does not evict on an ordinary driver allocation failure with free
+cache capacity, nor evict just to service an existing cache hit. The finite
+scan skips pipeline-free versions and stops if no safe victim remains. Native
+policy and binding-retry controls pass on Windows and Linux (WSL).
+
+The clean `dc81503ee` build passes `renderer_vulkan_pipeline_pressure.py` on
+RTX 4060 Laptop and Intel Iris Xe with validation enabled. Each run exercises
+63 programs below capacity, 65 at pressure, reuse of an existing key, a new
+66th program after reload, settled recovery and full restart. Both adapters
+reclaim exactly one retired version, draw the new program without skips, and
+preserve every image exactly. OpenGL and both Vulkan adapters pass all eight
+independent controls; all sixteen paired captures differ by at most one display
+level. No validation or unexpected diagnostic is logged. The original pressure
+warning remains required, and no warning is allowed after recovery.
+
+Reports and engine images are retained in
+`.tmp/vk-roadmap/pipeline-fixed-{gl,nvidia,intel}/` and
+`pipeline-comparison-{nvidia,intel}/`. The exact package is
+`runtime-dc81503e.zip`, SHA-256
+`2c161eb5103891d3e8704d1d54d1e84b22c1fbfb1e523b5bb0dde7f03d0a1c38`.
+Run either pressure harness with `--runtime-root`, `--basepath`, `--output-dir`
+and `--backend gl|vk`; `--device` selects the Vulkan adapter. Each has a separate
+`--compare GL_REPORT VK_REPORT --output-dir ...` mode. They require the existing
+compiled original PBR laboratory runtime and keep writable fixtures in the
+isolated test profile. Descriptor-driver refusal was then a native test only;
+the GPU drill below now covers it. Broader authored-lighting/mod content and
+the existing strict five-pixel lighting mismatch remain open.
+
+## Descriptor refusal on real drivers (6 November 2026)
+
+`r_vkMaterialDescriptorPoolTest N` (developer drill, default 0) gives each
+frame slot one real descriptor pool sized for N authored draws and never
+chains a second one. Later authored draws in that frame therefore reach the
+driver's own `vkAllocateDescriptorSets` refusal rather than the renderer's
+four-pool quota. Changing the value replaces a slot's pools at its next frame
+start, after its fence; clearing it restores the production pools.
+
+`renderer_vulkan_descriptor_pressure.py` stacks 128 identical authored stages
+on one specimen and sets the drill to 32 draws. Its cases are: below the limit,
+drill, drill cleared, shader reload, video restart with the drill still set,
+and video restart with it cleared. Skipped stages must leave the image
+unchanged. The refusal diagnostic may appear only inside the two drill
+intervals. Skips must stop once both frame slots have switched back, and draws
+must resume. Reload and restart must recover exactly.
+
+The clean `1243eb6a` build passes on the RTX 4060 Laptop (591.74) and the Iris
+Xe (101.5590), with validation enabled and no validation messages. Both drivers
+refused the over-quota allocations: 3,264 skips during the drill and 3,360
+after the drill restart. Another 224 skips landed during the one-to-two-frame
+slot changeover, after which the count stayed fixed while draws resumed. Each
+adapter's eight images match its own base exactly. All sixteen GL/Vulkan pairs
+differ by at most one display level. The native resource test also executes
+the drill's pool replacement and driver-refused path against its doubles.
+Reports and engine images are in `.tmp/vk-roadmap/nov6/descriptor-{gl,nvidia,intel}/`
+and `descriptor-comparison-{nvidia,intel}/`. This closes the descriptor-driver
+failure subpoint only. It does not cover broader authored lighting, mod
+content or the strict lighting image gate.
+
+## Clip-space depth control (6 November 2026, VK-04)
+
+OpenGL clips depth to [-w, w] and stores z/2w + 1/2 in the depth buffer.
+Vulkan's default clip range is [0, w], so the backend remapped every matrix it
+submitted on the CPU (`VK_FixupClipSpaceZ`), and an authored vertex shader
+that moves the position remapped it in the generated shader. Those products
+round differently from OpenGL's. In the strict lighting comparison that left
+three point-stencil background pixels failing by up to 30 levels.
+
+When the device offers `VK_EXT_depth_clip_control`, every graphics pipeline
+now clips in OpenGL's range (`negativeOneToOne`), matrices pass through
+unchanged and depth rounds as on OpenGL. The CPU-built point-shadow depth row
+follows the same convention. A displaced authored position keeps its OpenGL
+depth: the generated vertex shader skips its own remap while the uniform
+block's `textureOrientation.y` is 1. `r_vkDepthClipControl 0` (read when the
+device is created) keeps the remap for comparison. The log prints
+`Vulkan: clip-space depth [-1, 1] (VK_EXT_depth_clip_control)`, or
+`[0, 1] (remapped projections)` without it. Both qualification adapters (RTX
+4060 Laptop, NVIDIA 591.74; Iris Xe, Intel 101.5590) expose the extension.
+
+Results on `e5ad574d4` with this change, validation enabled and no
+validation messages:
+
+- Lighting: all 26 independent controls pass on each backend. On NVIDIA the
+  three stencil pixels are gone; one point-map pixel (maximum three levels)
+  and one projected-map pixel (maximum four) remain. They are single
+  shadow-filter taps at near-edge receivers and are identical with
+  `r_vkDepthClipControl 0`, so they do not come from the depth convention.
+  Intel differs from the NVIDIA GL reference in one stencil pixel (30) and
+  nine point-map and eight projected-map pixels (at most four). The strict
+  full-frame gate stays failed.
+- The first run of the authored laboratories exposed the double remap above:
+  `authored-glsl-offset` differed in 14,185 pixels by up to 174 levels and
+  `authored-reload-vertex_edit` failed too. With the shader fix, authored
+  GLSL (20 controls), live reload and repair (16) and translated ARB (15) all
+  pass within one display level.
+- The view, tiled and image capture sequences are unchanged by it.
+- The 29-map stock single-player sweep (OpenGL, NVIDIA and Intel Vulkan, Balanced preset with 2x MSAA, validation on) passes 84 of 87 runs and all 58 warning comparisons. The two failures are `mcc_2` captures on Vulkan taken 120 frames in, which land on the map's scripted fade to black. At 240 and 600 frames both renderers pass, and an older build failed the same capture on OpenGL instead.
+
+Reports and engine images: `.tmp/vk-roadmap/nov6/depthclip/`.
+
 ## Dependency provenance
 
-[glslang 15.1.0](https://github.com/KhronosGroup/glslang/tree/15.1.0) is pinned by
+[glslang 16.6.0](https://github.com/KhronosGroup/glslang/tree/16.6.0) is pinned by
 archive SHA-256 in `subprojects/glslang.wrap`. Its BSD, MIT, Apache-2.0, GPLv3 with
 Bison exception and permissive preprocessor notices were reviewed for this
 GPLv3 repository before incorporation. The native Meson overlay selects the
 upstream compiler/SPIR-V/resource-limit sources, without changing their source
-or notices. Optional HLSL, SPIRV-Tools, remapper and upstream test dependencies
+or notices. Optional HLSL, SPIRV-Tools and upstream test dependencies
 are excluded. The complete upstream license is retained in
-`docs/licenses/glslang-LICENSE.txt` and included in the staging manifest under
+`LICENSES/glslang.txt` and included in the staging manifest under
 `licenses/`; the README credits the original project.

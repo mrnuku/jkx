@@ -22,6 +22,9 @@ static_assert( MP_MATCH_VIEW_MAX_MESSAGE_BYTES + 1 <= MAX_GAME_MESSAGE_SIZE,
 	"match view plus reliable message tag must fit the game transport buffer" );
 
 idCVar g_spectatorChat( "g_spectatorChat", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "let spectators talk to everyone during game" );
+// Target-bearing requests are safe only when both ends understand the
+// connection identity. Older servers still use slots; never send them one.
+idCVar si_uiTargetProtocol( "si_uiTargetProtocol", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ROM | CVAR_SERVERINFO, "identity-bound UI player requests" );
 
 static const int ARENA_RESULT_REVIEW_MSEC = 6000;
 // The ordered ceremony that follows the exit condition: a frozen tableau the
@@ -322,6 +325,11 @@ static bool IsValidVotePlayerSlot( int clientNum ) {
 
 	idEntity *entity = gameLocal.entities[ clientNum ];
 	return entity != NULL && entity->IsType( idPlayer::GetClassType() );
+}
+
+static bool IsCurrentPlayerTarget( int clientNum, int identity ) {
+	return IsValidVotePlayerSlot( clientNum ) && identity != 0 &&
+		gameLocal.GetSpawnId( gameLocal.entities[ clientNum ] ) == identity;
 }
 
 /*
@@ -1164,6 +1172,9 @@ idMultiplayerGame::idMultiplayerGame
 ================
 */
 idMultiplayerGame::idMultiplayerGame() {
+	mapRestartCount = 0;
+	instagib = false;
+	instagibRestartPending = false;
 	nextMatchSessionId = 0;
 	matchSeriesId = 0;
 	matchSeriesLinkedSessionId = 0;
@@ -1270,10 +1281,13 @@ idMultiplayerGame::idMultiplayerGame() {
 	retainedStatIdentity.Clear();
 	memset( retainedVoteDraft, 0, sizeof( retainedVoteDraft ) );
 	retainedVoteDraft[ RVF_KICK ] = -1;
+	retainedVoteKickIdentity = 0;
+	retainedVoteKickStale = false;
 	retainedVoteMapsRequested = false;
 	retainedAdminValid = false;
 	retainedAdminState = RAS_NONE;
 	retainedAdminClient = -1;
+	retainedAdminIdentity.Clear();
 	retainedAdminBan = -1;
 	memset( retainedAdminDraft, 0, sizeof( retainedAdminDraft ) );
 	retainedAdminDraft[ RVF_KICK ] = -1;
@@ -4218,6 +4232,69 @@ bool idMultiplayerGame::PersistCompetitionSeriesCandidate(
 	return true;
 }
 
+/*
+================
+idMultiplayerGame::AbortUnstartedCompetitionSeriesMap
+
+openQ4: a series map is checkpointed MAP_ACTIVE before its handoff.  When that
+map never starts a session - its load failed after the preflight, or the server
+came back on a different map - no result can ever be sealed for it.  Record the
+selection as an aborted attempt instead, with no artifacts, so the ordinary
+recovered-review Advance replays the same map.  Aborted attempts keep their
+selection and count toward the series attempt limit, which bounds retries.
+Mutates only the candidates; the caller persists and adopts them.
+================
+*/
+bool idMultiplayerGame::AbortUnstartedCompetitionSeriesMap(
+		mpCompetitionSeries &series, mpCompetitionSeriesReport &report,
+		uint64_t seriesId, uint64_t linkedSessionId ) const {
+	if ( seriesId == 0 || linkedSessionId == 0 ||
+		series.GetState() != MP_SERIES_MAP_ACTIVE || !report.IsInitialized() ) {
+		return false;
+	}
+	const uint64_t rulesDigest = report.GetIdentity().rulesDigest;
+	const mpSeriesMutationResult aborted = series.CommitMapResult(
+		MP_SERIES_MAP_ABORTED, MP_SERIES_SIDE_NONE, 0, 0, linkedSessionId,
+		rulesDigest, series.GetRevision() );
+	if ( aborted.WasRejected() || !series.ValidateInvariants() ) {
+		gameLocal.Warning( "competition series could not record its unstarted map "
+			"(reason %d)", aborted.reason );
+		return false;
+	}
+	const int attemptIndex = series.GetAttemptCount() - 1;
+	const mpSeriesMapAttempt *attempt = series.GetAttempt( attemptIndex );
+	const mpSeriesSelectedMap *selection = attempt != NULL ?
+		series.GetSelectedMap( attempt->selectionIndex ) : NULL;
+	const mpSeriesConfiguration &configuration = series.GetConfiguration();
+	if ( attempt == NULL || selection == NULL || selection->poolIndex < 0 ||
+		selection->poolIndex >= configuration.mapPoolCount ) {
+		return false;
+	}
+	mpSeriesReportMapResultInput mapInput;
+	memset( &mapInput, 0, sizeof( mapInput ) );
+	mapInput.attempt = static_cast<uint32_t>( attemptIndex + 1 );
+	mapInput.sessionId = attempt->matchSessionId;
+	mapInput.mapToken = configuration.mapPool[ selection->poolIndex ];
+	mapInput.rulesDigest = attempt->rulesDigest;
+	mapInput.outcome = MP_SERIES_REPORT_MAP_ABORTED;
+	mapInput.reason = static_cast<uint16_t>( MP_MATCH_TRANSITION_MAP_SHUTDOWN );
+	mapInput.winnerContestant = MP_SERIES_SIDE_NONE;
+	for ( int kind = 0; kind < MP_SERIES_REPORT_ARTIFACT_KIND_COUNT; ++kind ) {
+		mapInput.artifacts[ kind ].status = MP_SERIES_REPORT_ARTIFACT_NOT_REQUESTED;
+		mapInput.artifacts[ kind ].qpath = "";
+	}
+	const mpSeriesReportWriteResult appended = report.AppendMapResult( mapInput );
+	if ( appended.code != MP_SERIES_REPORT_WRITE_ACCEPTED ) {
+		gameLocal.Warning( "competition report could not record its unstarted map "
+			"(reason %d)", appended.reason );
+		return false;
+	}
+	gameLocal.Warning( "competition series map '%s' never started a session; "
+		"recorded attempt %d as aborted so Advance replays it",
+		mapInput.mapToken, attemptIndex + 1 );
+	return true;
+}
+
 bool idMultiplayerGame::PersistCompetitionSeries( void ) {
 	const uint64_t linkedSession = matchSeriesLinkedSessionId != 0 ?
 		matchSeriesLinkedSessionId : matchSession.GetSessionId();
@@ -4368,8 +4445,14 @@ bool idMultiplayerGame::RestoreCompetitionSeriesIfRequested( void ) {
 			static_cast<unsigned long long>( requestedId ) );
 		return false;
 	}
-	if ( ( candidate.GetState() == MP_SERIES_MAP_ACTIVE ||
-		candidate.GetState() == MP_SERIES_MAP_COMPLETE ) &&
+	// openQ4: a MAP_ACTIVE checkpoint restored on a different map never sealed a
+	// result: its map failed to load or the process stopped before it could.
+	// It is released below as an aborted attempt; a completed map's review still
+	// has to be restored on its own map.
+	const bool unstartedActiveMap = candidate.GetState() == MP_SERIES_MAP_ACTIVE &&
+		!CompetitionSeriesMapMatchesRuntime( candidate, gameLocal.gameType,
+			gameLocal.GetMapName() );
+	if ( candidate.GetState() == MP_SERIES_MAP_COMPLETE &&
 		!CompetitionSeriesMapMatchesRuntime( candidate, gameLocal.gameType,
 			gameLocal.GetMapName() ) ) {
 		gameLocal.Warning( "competition series %llu does not belong to loaded map '%s'",
@@ -4381,6 +4464,15 @@ bool idMultiplayerGame::RestoreCompetitionSeriesIfRequested( void ) {
 		gameLocal.Warning( "competition series %llu rules identity does not match "
 			"the active competitive profile",
 			static_cast<unsigned long long>( requestedId ) );
+		return false;
+	}
+	if ( unstartedActiveMap && ( candidate.GetConfiguration().gameType != gameLocal.gameType ||
+		!AbortUnstartedCompetitionSeriesMap( candidate, reportCandidate,
+			record.seriesId, record.linkedSessionId ) ||
+		!PersistCompetitionSeriesCandidate( candidate, reportCandidate,
+			record.seriesId, record.linkedSessionId ) ) ) {
+		gameLocal.Warning( "competition series %llu does not belong to loaded map '%s'",
+			static_cast<unsigned long long>( requestedId ), gameLocal.GetMapName() );
 		return false;
 	}
 	matchSeries = candidate;
@@ -8874,6 +8966,23 @@ bool idMultiplayerGame::BeginMatchSession( void ) {
 	}
 	matchViewObservedItemTimingRevision = matchItemTiming.GetRevision();
 	matchEvidenceMode = idMath::ClampInt( 0, 2, g_matchEvidence.GetInteger() );
+	if ( matchSeries.GetState() == MP_SERIES_MAP_ACTIVE && matchSeriesAwaitingMapSession &&
+		!CompetitionSeriesMapMatchesRuntime( matchSeries, gameLocal.gameType,
+			gameLocal.GetMapName() ) ) {
+		// The committed map's handoff never reached a session: its load failed
+		// after the preflight, or another map was started.  Release the series
+		// back to review instead of leaving every later session inoperable.
+		mpCompetitionSeries seriesCandidate = matchSeries;
+		mpCompetitionSeriesReport reportCandidate = matchSeriesReport;
+		if ( AbortUnstartedCompetitionSeriesMap( seriesCandidate, reportCandidate,
+				matchSeriesId, matchSeriesLinkedSessionId ) &&
+			PersistCompetitionSeriesCandidate( seriesCandidate, reportCandidate,
+				matchSeriesId, matchSeriesLinkedSessionId ) ) {
+			matchSeries = seriesCandidate;
+			matchSeriesReport = reportCandidate;
+			matchSeriesAwaitingMapSession = false;
+		}
+	}
 	if ( matchSeries.GetState() == MP_SERIES_MAP_ACTIVE ) {
 		if ( !CompetitionSeriesMapMatchesRuntime( matchSeries,
 			gameLocal.gameType, gameLocal.GetMapName() ) ||
@@ -9893,6 +10002,7 @@ void idMultiplayerGame::Clear() {
 	retainedAdminValid = false;
 	retainedAdminState = RAS_NONE;
 	retainedAdminClient = -1;
+	retainedAdminIdentity.Clear();
 	retainedAdminBan = -1;
 		
 	pingUpdateTime = 0;
@@ -9969,6 +10079,7 @@ void idMultiplayerGame::Clear() {
 	bCurrentMenuMsg = false;
 	nextMenu = 0;
 	pureReady = false;
+	mvdMarkersPrimed = false;
 	scoreBoard = NULL;
 	buyMenu = NULL;
 	isBuyingAllowedRightNow = false;
@@ -9983,6 +10094,7 @@ void idMultiplayerGame::Clear() {
 	memset( &switchThrottle, 0, sizeof( switchThrottle ) );
 	voiceChatThrottle = 0;
 	damageNumbers.Clear();
+	objectiveMarkers.Clear();
 	rvHitMarker::Clear();
 
 	voteValue.Clear();
@@ -10044,6 +10156,7 @@ idMultiplayerGame::ClearMap
 void idMultiplayerGame::ClearMap( void ) {
 	// MapClear runs after client entities may already have been deleted, so only
 	// touch renderer-owned presentation state here; GUI cleanup is not safe.
+	objectiveMarkers.Clear();
 	ResetVoiceState();
 	UpdateArenaSoundPause( false );
 	SetArenaCampaignDepthOfField( false );
@@ -10301,7 +10414,10 @@ bool idMultiplayerGame::CanCapture( int team ) {
 void idMultiplayerGame::FlagCaptured( idPlayer *player ) {
 	if( !gameLocal.isClient ) {
 		AddTeamScore( player->team, 1 );
-		AddPlayerTeamScore( player, 5 );
+		// openQ4: the Classic ruleset pays Threewave CTF's capture, team and assist bonuses
+		if ( !rvClassicRules::AwardCapture( player ) ) {
+			AddPlayerTeamScore( player, 5 );
+		}
 		
 // RITUAL BEGIN
 // squirrel: Mode-agnostic buymenus
@@ -10381,7 +10497,10 @@ void idMultiplayerGame::ReceiveDeathMessage( idPlayer *attacker, int attackerSco
 	//}
 // RITUAL END
 
-	const char* icon = "";
+	// openQ4: an idStr, not a va() buffer. The kill feed's fields below cycle
+	// through all eight va() buffers, which left the console echo's lookup
+	// key reading a number and every obituary on the generic text.
+	idStr iconName;
 
 	// if methodOfDeath is in range [0, MAX_WEAPONS - 1] it refers to a specific weapon. MAX_WEAPONS refers to
 	// a generic or unknown death (i.e. "Killer killed victim") and values above MAX_WEAPONS + 1 refer
@@ -10389,10 +10508,11 @@ void idMultiplayerGame::ReceiveDeathMessage( idPlayer *attacker, int attackerSco
 
 	// setup to either use weapon icons for a weapon death, or generic death icons
 	if ( methodOfDeath < MAX_WEAPONS ) {
-		icon = va( "w%02d", methodOfDeath );
+		iconName = va( "w%02d", methodOfDeath );
 	} else {
-		icon = va( "dm%d", methodOfDeath - MAX_WEAPONS );
+		iconName = va( "dm%d", methodOfDeath - MAX_WEAPONS );
 	}
+	const char* icon = iconName.c_str();
 
 	char* message = NULL;
 
@@ -10443,7 +10563,12 @@ void idMultiplayerGame::ReceiveDeathMessage( idPlayer *attacker, int attackerSco
 		line.SetBool( "youVictim", localPlayer && victim == localPlayer );
 		line.SetBool( "teamkill", gameLocal.IsTeamGame() && attacker && victim && attacker != victim && attacker->team == victim->team );
 		remasteredKills.Add( line, gameLocal.realClientTime, gameLocal.gameType == GAME_TOURNEY ? 2 : 4 );
-		hud->HandleNamedEvent ( "addDeathLine" );
+		// The stock interface's Remastered layout draws the kill feed in
+		// mphud.gui from these fields, so the player HUD's own lines (hud.gui,
+		// whose window tree saves keep) stay empty until Classic returns.
+		if ( !hud->GetStateBool( "oq4_hudRemastered" ) ) {
+			hud->HandleNamedEvent ( "addDeathLine" );
+		}
 	}
 
 	// echo to console. Liquid methods live in a shared def rather than every player def.
@@ -10913,7 +11038,7 @@ void idMultiplayerGame::UpdateDMScoreboard( idUserInterface *scoreBoard ) {
 	scoreBoard->SetStateString( "servermap", ResolveScoreboardMapName( gameLocal.serverInfo.GetString( "si_map" ), mapName ) );
 	scoreBoard->SetStateString( "serverip",	arenaBoard ? "" : serverAddress.c_str() );
 	scoreBoard->SetStateString( "servergametype", arenaBoard ? ArenaCampaignPresentedGameType() :
-		GetLongGametypeName( gameLocal.serverInfo.GetString( "si_gameType" ) ) );
+		LocalizeGametype() );
 	scoreBoard->SetStateString( "servertimelimit", va( "%s: %d", common->GetLocalizedString( "#str_107659" ), gameLocal.serverInfo.GetInt( "si_timeLimit" ) ) );
 	scoreBoard->SetStateString( "serverlimit", va( "%s: %d", common->GetLocalizedString( "#str_107660" ), gameLocal.serverInfo.GetInt( "si_fragLimit" ) ) );
 
@@ -11123,7 +11248,7 @@ void idMultiplayerGame::UpdateTeamScoreboard( idUserInterface *scoreBoard ) {
 // RAVEN END
 	scoreBoard->SetStateString( "serverip",	arenaBoard ? "" : serverAddress.c_str() );
 	scoreBoard->SetStateString( "servergametype", arenaBoard ? ArenaCampaignPresentedGameType() :
-		GetLongGametypeName( gameLocal.serverInfo.GetString( "si_gameType" ) ) );
+		LocalizeGametype() );
 	scoreBoard->SetStateString( "servertimelimit", va( "%s: %d", common->GetLocalizedString( "#str_107659" ), gameLocal.serverInfo.GetInt( "si_timeLimit" ) ) );
 	if ( gameLocal.IsFlagGameType() ) {
 		scoreBoard->SetStateString( "serverlimit", va( "%s: %d", common->GetLocalizedString( "#str_107661" ), gameLocal.serverInfo.GetInt( "si_captureLimit" ) ) );
@@ -12174,9 +12299,91 @@ idPlayer* idMultiplayerGame::FragLeader( void ) {
 idMultiplayerGame::PlayerDeath
 ================
 */
+/*
+================
+idMultiplayerGame::PublishMVDMarkers
+
+openQ4: structured markers for an MVD being recorded. Changes made during the
+previous frame are published at the start of this one, from a state the first
+recorded frame primes without reporting it.
+================
+*/
+static_assert( MP_MVD_MARKER_PHASE == SERVER_MVD_MARKER_PHASE && MP_MVD_MARKER_ROUND == SERVER_MVD_MARKER_ROUND &&
+	MP_MVD_MARKER_PAUSE == SERVER_MVD_MARKER_PAUSE && MP_MVD_MARKER_SCORE == SERVER_MVD_MARKER_SCORE &&
+	MP_MVD_MARKER_KILL == SERVER_MVD_MARKER_KILL && MP_MVD_MARKER_FLAG == SERVER_MVD_MARKER_FLAG &&
+	MP_MVD_MARKER_POWERUP == SERVER_MVD_MARKER_POWERUP, "MVD marker kinds must match the engine ABI" );
+static_assert( MP_MVD_MARKER_CLIENTS == MAX_CLIENTS && MP_MVD_MARKER_FLAGS == MAX_CTF_FLAGS &&
+	TEAM_MARINE == 0 && TEAM_STROGG == 1 && POWERUP_MAX <= 32, "MVD marker state sizes" );
+
+void idMultiplayerGame::PublishMVDMarkers( void ) {
+	if ( !networkSystem->ServerIsMVDRecording() ) {
+		mvdMarkersPrimed = false;
+		return;
+	}
+
+	mpMVDMarkerState current;
+	current.phase = gameState->GetMPGameState();
+	current.round = matchSession.GetRoundState();
+	const mpMatchPauseView &pause = matchSession.GetPause();
+	current.pauseState = pause.state;
+	current.pauseKind = pause.kind;
+	current.pauseOwnerSide = pause.ownerSide;
+	current.teamScore[ TEAM_MARINE ] = teamScore[ TEAM_MARINE ];
+	current.teamScore[ TEAM_STROGG ] = teamScore[ TEAM_STROGG ];
+	current.flags = gameLocal.IsFlagGameType() && gameState->IsType( rvCTFGameState::GetClassType() );
+	if ( current.flags ) {
+		rvCTFGameState *ctf = static_cast< rvCTFGameState * >( gameState );
+		for ( int flag = 0; flag < MAX_CTF_FLAGS; flag++ ) {
+			current.flagState[ flag ] = ctf->GetFlagState( flag );
+			current.flagCarrier[ flag ] = ctf->GetFlagCarrier( flag );
+		}
+	}
+	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( entity != NULL && entity->IsType( idPlayer::GetClassType() ) ) {
+			current.present[ i ] = true;
+			current.powerups[ i ] = static_cast< std::uint32_t >( static_cast< idPlayer * >( entity )->inventory.powerups );
+		}
+	}
+
+	if ( mvdMarkersPrimed ) {
+		// Item powerups only; flag powerups are reported as flag events.
+		const std::uint32_t tracked =
+			( 1u << POWERUP_QUADDAMAGE ) | ( 1u << POWERUP_HASTE ) | ( 1u << POWERUP_REGENERATION ) |
+			( 1u << POWERUP_INVISIBILITY ) | ( 1u << POWERUP_AMMOREGEN ) | ( 1u << POWERUP_GUARD ) |
+			( 1u << POWERUP_DOUBLER ) | ( 1u << POWERUP_SCOUT ) | ( 1u << POWERUP_ADRENALINE ) |
+			( 1u << POWERUP_FC_ARMOR_REGEN );
+		mpMVDMarkerEvent events[ 64 ];
+		const int count = MPMVDMarkerDiff( mvdMarkerState, current, gameLocal.IsTeamGame(), tracked, events, 64 );
+		for ( int i = 0; i < count; i++ ) {
+			serverMVDMarker_t marker;
+			memset( &marker, 0, sizeof( marker ) );
+			marker.kind = events[ i ].kind;
+			marker.client = events[ i ].client;
+			marker.instance = -1;
+			marker.value0 = events[ i ].value0;
+			marker.value1 = events[ i ].value1;
+			networkSystem->ServerRecordMVDMarker( marker );
+		}
+	}
+	mvdMarkerState = current;
+	mvdMarkersPrimed = true;
+}
+
 void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int methodOfDeath ) {
 	// don't do PrintMessageEvent
 	assert( !gameLocal.isClient );
+
+	if ( dead != NULL && networkSystem->ServerIsMVDRecording() ) {
+		serverMVDMarker_t marker;
+		memset( &marker, 0, sizeof( marker ) );
+		marker.kind = SERVER_MVD_MARKER_KILL;
+		marker.client = killer != NULL && killer != dead ? killer->entityNumber : -1;
+		marker.instance = dead->GetInstance();
+		marker.value0 = dead->entityNumber;
+		marker.value1 = methodOfDeath;
+		networkSystem->ServerRecordMVDMarker( marker );
+	}
 
 	if ( killer ) {
 		if ( gameLocal.IsTeamGame() ) {
@@ -12196,8 +12403,8 @@ void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int metho
 				AddPlayerScore( killer, 1 );
 			}
 			
-			// additional CTF points
-			if( gameLocal.IsFlagGameType() ) {
+			// additional CTF points (openQ4: the Classic ruleset pays Threewave CTF's frag bonuses instead)
+			if( gameLocal.IsFlagGameType() && !rvClassicRules::AwardFragBonuses( dead, killer ) ) {
 				if( dead->PowerUpActive( killer->team ? POWERUP_CTF_STROGGFLAG : POWERUP_CTF_MARINEFLAG ) ) {
 					AddPlayerTeamScore( killer, 2 );
 				}
@@ -12313,6 +12520,9 @@ we assume that they are still legit when reaching here
 ================
 */
 void idMultiplayerGame::ExecuteVote( void ) {
+	if ( !VoteKickTargetCurrent() ) {
+		return;
+	}
 	bool needRestart;
 	ClearVote();
 	switch ( vote ) {
@@ -12353,7 +12563,7 @@ void idMultiplayerGame::ExecuteVote( void ) {
 			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n");
 			break;
 		case VOTE_BUYING:
-			cvarSystem->SetCVarString( "si_isBuyingEnabled", voteValue );
+			MP_SetBuyingModeCVars( atoi( voteValue ) );
 			//cmdSystem->BufferCommandText( CMD_EXEC_NOW, "rescanSI" " " __FILE__ " " __LINESTR__ );
 			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n");
 			break;
@@ -12436,12 +12646,30 @@ bool idMultiplayerGame::AbortInheritedVoteForManagedMatch( void ) {
 idMultiplayerGame::CheckVote
 ================
 */
+bool idMultiplayerGame::VoteKickTargetCurrent( void ) const {
+	int client = -1;
+	if ( vote == VOTE_KICK ) {
+		return ParseVotePlayerSlot( voteValue.c_str(), client ) && IsCurrentPlayerTarget( client, voteKickIdentity );
+	}
+	return vote != VOTE_MULTIFIELD || !( currentVoteData.m_fieldFlags & VOTEFLAG_KICK ) ||
+		IsCurrentPlayerTarget( currentVoteData.m_kick, voteKickIdentity );
+}
+
 void idMultiplayerGame::CheckVote( void ) {
 	if ( AbortInheritedVoteForManagedMatch() ) {
 		return;
 	}
 
 	if ( vote == VOTE_NONE ) {
+		return;
+	}
+	// This also runs during the passed-vote delay. A mixed vote remains
+	// atomic: losing its target cancels it, including its non-player fields.
+	if ( !VoteKickTargetCurrent() ) {
+		ClientUpdateVote( VOTE_ABORTED, yesVotes, noVotes, currentVoteData );
+		vote = VOTE_NONE;
+		voteExecTime = 0;
+		voteKickIdentity = 0;
 		return;
 	}
 
@@ -12478,6 +12706,19 @@ void idMultiplayerGame::CheckVote( void ) {
 // RAVEN BEGIN
 // shouchard:  multifield voting here
 
+// Kick requests carry an identity in addition to the slot. Ordinary console
+// calls capture now; retained/classic menu drafts pass their captured subject.
+static bool PrepareVoteKickTarget( int client, int &identity ) {
+	if ( gameLocal.isClient && gameLocal.serverInfo.GetInt( "si_uiTargetProtocol" ) < 2 ) return false;
+	if ( !IsValidVotePlayerSlot( client ) ) return false;
+	if ( identity == 0 ) identity = gameLocal.GetSpawnId( gameLocal.entities[ client ] );
+	return IsCurrentPlayerTarget( client, identity );
+}
+
+static bool ReadVoteKickTarget( const idBitMsg &msg, int client ) {
+	return msg.GetRemainingReadBits() == 32 && IsCurrentPlayerTarget( client, msg.ReadLong() );
+}
+
 /*
 ================
 idMultiplayerGame::ClientCallPackedVote
@@ -12485,11 +12726,14 @@ idMultiplayerGame::ClientCallPackedVote
 The assumption is that the zero changes case has been handled above.
 ================
 */
-void idMultiplayerGame::ClientCallPackedVote( const voteStruct_t &voteData ) {
+void idMultiplayerGame::ClientCallPackedVote( const voteStruct_t &voteData, int kickIdentity ) {
 	idBitMsg	outMsg;
 	byte		msgBuf[ MAX_GAME_MESSAGE_SIZE ];
 
 	assert( 0 != voteData.m_fieldFlags );
+	if ( voteData.m_fieldFlags & VOTEFLAG_KICK ) {
+		if ( !PrepareVoteKickTarget( voteData.m_kick, kickIdentity ) ) return;
+	}
 
 	// send 
 	outMsg.Init( msgBuf, sizeof( msgBuf ) );
@@ -12517,7 +12761,7 @@ void idMultiplayerGame::ClientCallPackedVote( const voteStruct_t &voteData ) {
 		outMsg.WriteShort( idMath::ClampShort( voteData.m_fragLimit ) );
 	}
 	if ( 0 != ( voteData.m_fieldFlags & VOTEFLAG_BUYING ) ) {
-		outMsg.WriteByte( voteData.m_buying ? 1 : 0 );
+		outMsg.WriteByte( idMath::ClampInt( BUYING_MODE_OFF, BUYING_MODE_COUNT - 1, voteData.m_buying ) );
 	}
 	if ( 0 != ( voteData.m_fieldFlags & VOTEFLAG_TEAMBALANCE ) ) {
 		outMsg.WriteByte( idMath::ClampChar( voteData.m_teamBalance ) );
@@ -12525,6 +12769,7 @@ void idMultiplayerGame::ClientCallPackedVote( const voteStruct_t &voteData ) {
 	if ( 0 != ( voteData.m_fieldFlags & VOTEFLAG_CONTROLTIME ) ) {
 		outMsg.WriteShort( idMath::ClampShort( voteData.m_controlTime ) );
 	}
+	if ( voteData.m_fieldFlags & VOTEFLAG_KICK ) outMsg.WriteLong( kickIdentity );
 	networkSystem->ClientSendReliableMessage( outMsg );
 }
 
@@ -12740,12 +12985,12 @@ void idMultiplayerGame::ServerCallPackedVote( int clientNum, const idBitMsg &msg
 	// buying
 	if ( 0 != ( voteData.m_fieldFlags & VOTEFLAG_BUYING ) ) {
 		voteData.m_buying = msg.ReadByte();
-		if ( voteData.m_buying != 0 && voteData.m_buying != 1 ) {
+		if ( voteData.m_buying < BUYING_MODE_OFF || voteData.m_buying >= BUYING_MODE_COUNT ) {
 			common->DPrintf( "client %d: invalid buying vote value %d\n", clientNum, voteData.m_buying );
 			validVote = false;
 			voteData.m_fieldFlags &= ( ~VOTEFLAG_BUYING );
 		}
-		if ( voteData.m_buying == si_isBuyingEnabled.GetInteger() ) {
+		if ( voteData.m_buying == MP_BuyingModeFromCVars() ) {
 			gameLocal.ServerSendChatMessage( clientNum, "server", "#str_122013" );
 			validVote = false;
 			voteData.m_fieldFlags &= ( ~VOTEFLAG_BUYING );
@@ -12782,6 +13027,9 @@ void idMultiplayerGame::ServerCallPackedVote( int clientNum, const idBitMsg &msg
 		}
 	}
 
+	if ( wireFieldFlags & VOTEFLAG_KICK ) {
+		if ( !ReadVoteKickTarget( msg, voteData.m_kick ) ) return;
+	}
 	if ( msg.GetRemainingReadBits() != 0 ) {
 		common->Warning( "Ignoring packed vote from client %d with %d trailing bits", clientNum, msg.GetRemainingReadBits() );
 		return;
@@ -12908,11 +13156,10 @@ void idMultiplayerGame::ClientStartPackedVote( int clientNum, const voteStruct_t
 			}
 		}
 		if ( 0 != ( currentVoteData.m_fieldFlags & VOTEFLAG_BUYING ) ) {
-			mpHud->SetStateString( va( "voteInfo_%d", voteLineCount ), 
-				va( common->GetLocalizedString( "#str_122011" ), currentVoteData.m_buying ? common->GetLocalizedString( "#str_104341" ) : common->GetLocalizedString( "#str_104342" ) ) );
+			const idStr buyingLine = MP_BuyingVoteLine( currentVoteData.m_buying );
+			mpHud->SetStateString( va( "voteInfo_%d", voteLineCount ), buyingLine.c_str() );
 
-			mainGui->SetStateString( va( "voteData_item_%d", menuVoteLineCount ), 
-				va( common->GetLocalizedString( "#str_122011" ), currentVoteData.m_buying  ? common->GetLocalizedString( "#str_104341" ) : common->GetLocalizedString( "#str_104342" ) ) );
+			mainGui->SetStateString( va( "voteData_item_%d", menuVoteLineCount ), buyingLine.c_str() );
 
 			voteLineCount++;
 			menuVoteLineCount++;
@@ -13089,6 +13336,10 @@ void idMultiplayerGame::ServerStartPackedVote( int clientNum, const voteStruct_t
 		return;
 	}
 
+	if ( ( voteData.m_fieldFlags & VOTEFLAG_KICK ) && !IsValidVotePlayerSlot( voteData.m_kick ) ) {
+		return;
+	}
+	voteKickIdentity = ( voteData.m_fieldFlags & VOTEFLAG_KICK ) ? gameLocal.GetSpawnId( gameLocal.entities[ voteData.m_kick ] ) : 0;
 	// setup
 	yesVotes = 1;
 	noVotes = 0;
@@ -13134,7 +13385,7 @@ void idMultiplayerGame::ServerStartPackedVote( int clientNum, const voteStruct_t
 		outMsg.WriteShort( idMath::ClampShort( voteData.m_captureLimit ) );
 	}
 	if ( 0 != ( voteData.m_fieldFlags & VOTEFLAG_BUYING ) ) {
-		outMsg.WriteByte( voteData.m_buying ? 1 : 0 );
+		outMsg.WriteByte( idMath::ClampInt( BUYING_MODE_OFF, BUYING_MODE_COUNT - 1, voteData.m_buying ) );
 	}
 	if ( 0 != ( voteData.m_fieldFlags & VOTEFLAG_TEAMBALANCE ) ) {
 		outMsg.WriteByte( idMath::ClampChar( voteData.m_teamBalance ) );
@@ -13152,6 +13403,9 @@ idMultiplayerGame::ExecutePackedVote
 */
 void idMultiplayerGame::ExecutePackedVote( void ) {
 	assert( VOTE_MULTIFIELD == vote );
+	if ( !VoteKickTargetCurrent() ) {
+		return;
+	}
 
 	if ( 0 == currentVoteData.m_fieldFlags ) {
 		return;
@@ -13165,7 +13419,7 @@ void idMultiplayerGame::ExecutePackedVote( void ) {
 		needRestart = true;
 	}
 	if ( 0 != ( currentVoteData.m_fieldFlags & VOTEFLAG_BUYING ) ) {
-		si_isBuyingEnabled.SetInteger( currentVoteData.m_buying );
+		MP_SetBuyingModeCVars( currentVoteData.m_buying );
 		needRescanSI = true;
 		needRestart = true;
 	}
@@ -16073,6 +16327,37 @@ void idMultiplayerGame::UpdateArenaCampaignResult( void ) {
 
 /*
 ================
+idMultiplayerGame::PublishArenaCampaignDecidedResult
+
+The result is decided when the match ends, but the handoff waits for the
+ceremony. Leaving the match or quitting the game during the ceremony used to
+lose a decided win. The same arguments the handoff will carry are published
+here every frame while it waits (the awards settle on the review edge), and
+cleared once it is reported or discarded; the campaign records them if the
+match is torn down first. An aborted match has nothing to record.
+================
+*/
+void idMultiplayerGame::PublishArenaCampaignDecidedResult( void ) {
+	if ( !IsArenaCampaignMatch() ) {
+		return;
+	}
+	idStr decided;
+	if ( arenaResultPending && !arenaResultReported && arenaResultOutcome != ARENA_RESULT_ABORTED ) {
+		idPlayer *resultHost = gameLocal.GetLocalPlayer();
+		decided = va( "%d %d %d %d %d",
+			arenaResultToken,
+			arenaResultOutcome,
+			arenaResultPlayerScore,
+			arenaResultOpponentScore,
+			ArenaCampaignAwardMask( resultHost != NULL ? resultHost->entityNumber : -1 ) );
+	}
+	if ( decided.Cmp( cvarSystem->GetCVarString( "ui_arenaDecidedResult" ) ) != 0 ) {
+		cvarSystem->SetCVarString( "ui_arenaDecidedResult", decided.c_str() );
+	}
+}
+
+/*
+================
 idMultiplayerGame::Run
 ================
 */
@@ -16082,7 +16367,15 @@ void idMultiplayerGame::Run( void ) {
 	assert( gameLocal.isMultiplayer && gameLocal.isServer && gameState );
 
 	CommonRun();
-	if ( matchSession.GetPhase() == WARMUP || matchSession.GetPhase() == COUNTDOWN ) {
+	PublishMVDMarkers();
+	// openQ4: a casual session has no roster transactions, so it mirrors every
+	// join, spectate and leave in every phase.  Syncing only in warmup and
+	// countdown left anyone who entered or changed sides during live play with
+	// stale participation until the next warmup: bots added mid-match were
+	// never followable and a player who switched to spectating kept a player's
+	// view rights.  Managed matches still freeze participation outside warmup.
+	if ( matchSession.GetPhase() == WARMUP || matchSession.GetPhase() == COUNTDOWN ||
+		!IsManagedMatch() ) {
 		SynchronizeAllMatchParticipants();
 	}
 	// Participant mutations can cancel the authoritative countdown. Apply that
@@ -16090,6 +16383,7 @@ void idMultiplayerGame::Run( void ) {
 	ReconcileGameplayPhaseAfterMatchMutation();
 
 	CheckVote();
+	CheckInstagibChange();
 
 	// The Arena ceremony deliberately freezes the world around its final tableau,
 	// so the result handoff has to run ahead of the frozen-frame return.  Left
@@ -16105,6 +16399,7 @@ void idMultiplayerGame::Run( void ) {
 	AdvanceArenaCampaignCeremony();
 
 	UpdateArenaCampaignResult();
+	PublishArenaCampaignDecidedResult();
 
 	// The single-player Arena holds still while its menu is open. RunFrame has
 	// already rebased every deadline for this frame and frozen the entities;
@@ -16535,7 +16830,7 @@ join panel's blur while it covers the connect-time join offer, and
 uncovering gives the panel its soft focus back while the offer stands.
 ================
 */
-static const int RETAINED_MENU_PROTOCOL = 2;
+static const int RETAINED_MENU_PROTOCOL = 4;
 
 void idMultiplayerGame::SetRetainedMenuCover( bool covered, idUserInterface *card ) {
 	if ( card == NULL ) {
@@ -16548,9 +16843,10 @@ void idMultiplayerGame::SetRetainedMenuCover( bool covered, idUserInterface *car
 		}
 		return;
 	}
-	// The menu, or the summary at the end of a match (section 14.14).
-	const bool allowed = ( ( currentMenu == 1 && mainGui != NULL ) || ( currentMenu == 3 && statSummary != NULL ) ) &&
-		!IsArenaCampaignMatch();
+	// The menu, the summary at the end of a match (section 14.14) or the buy
+	// menu.
+	const bool allowed = ( ( currentMenu == 1 && mainGui != NULL ) || ( currentMenu == 3 && statSummary != NULL ) ||
+		( currentMenu == 4 && buyMenu != NULL ) ) && !IsArenaCampaignMatch();
 	// An Arena match keeps neither: its own pause menu takes its own card.
 	const bool arenaPause = IsArenaPauseMenuOpen() && arenaPauseGui != NULL && IsArenaCampaignMatch();
 	card->SetStateInt( "mp.protocol", RETAINED_MENU_PROTOCOL );
@@ -16980,8 +17276,30 @@ void idMultiplayerGame::PublishRetainedPlayers( idUserInterface *card, bool &cha
 			publish( va( "%s.deaths", key.c_str() ), player != NULL && list != 2 ? va( "%d", rowStat != NULL ? rowStat->deaths : 0 ) : "" );
 			publish( va( "%s.time", key.c_str() ), player != NULL ? va( "%d", GetPlayerTime( player ) ) : "" );
 			publish( va( "%s.bot", key.c_str() ), player != NULL && botManager.IsBot( client ) ? "1" : "0" );
+			// The held scoreboard's dead mark (section 14.14): a skull and the
+			// row at 0.50 while a playing player is dead or out of the Tourney.
+			const bool dead = player != NULL && list != 2 && !player->spectating && ( player->health <= 0 ||
+				( gameLocal.gameType == GAME_TOURNEY && player->GetTourneyStatus() == PTS_ELIMINATED ) );
+			publish( va( "%s.dead", key.c_str() ), dead ? "1" : "0" );
 			// The network-quality bars read the ping as a number.
 			publish( va( "%s.ping_ms", key.c_str() ), player != NULL ? va( "%d", playerState[ client ].ping ) : "0" );
+			// The Players lists' network-quality bars take their step and color
+			// from the game, with the held scoreboard's thresholds and colors
+			// (tools/ui/remastered_hud_scoreboard.py ping_bars): 4 to 60 ms and
+			// 3 to 120 in #B5C784, 2 to 200 in #E3AD36, then 1 in #E46D56; 0
+			// shows none. Choosing the color here keeps each of the card's 96
+			// rows to one short binding a bar (tools/ui/retained_mp_menus.py).
+			static const float barTints[ 3 ][ 3 ] = { { 0xB5, 0xC7, 0x84 }, { 0xE3, 0xAD, 0x36 }, { 0xE4, 0x6D, 0x56 } };
+			int bars = 0;
+			if ( player != NULL && !botManager.IsBot( client ) ) {
+				const int ping = playerState[ client ].ping;
+				bars = ping <= 60 ? 4 : ping <= 120 ? 3 : ping <= 200 ? 2 : 1;
+			}
+			const float *barTint = barTints[ bars >= 3 || bars == 0 ? 0 : bars == 2 ? 1 : 2 ];
+			publish( va( "%s.bars", key.c_str() ), va( "%d", bars ) );
+			publish( va( "%s.bars_r", key.c_str() ), va( "%.4f", barTint[ 0 ] / 255.0f ) );
+			publish( va( "%s.bars_g", key.c_str() ), va( "%.4f", barTint[ 1 ] / 255.0f ) );
+			publish( va( "%s.bars_b", key.c_str() ), va( "%.4f", barTint[ 2 ] / 255.0f ) );
 		}
 	}
 	// KILLS shows in the flag modes, as on the held scoreboard.
@@ -17440,8 +17758,10 @@ void idMultiplayerGame::ResetRetainedVoteDraft( void ) {
 	retainedVoteDraft[ RVF_BALANCE ] = si.GetBool( "si_autobalance" ) ? 1 : 0;
 	retainedVoteDraft[ RVF_SHUFFLE ] = 0;
 	retainedVoteDraft[ RVF_RESTART ] = 0;
-	retainedVoteDraft[ RVF_BUYING ] = si.GetBool( "si_isBuyingEnabled" ) ? 1 : 0;
+	retainedVoteDraft[ RVF_BUYING ] = MP_BuyingModeFromServerInfo( si );
 	retainedVoteDraft[ RVF_KICK ] = -1;
+	retainedVoteKickIdentity = 0;
+	retainedVoteKickStale = false;
 	retainedVoteMapsRequested = false;
 }
 
@@ -17478,14 +17798,30 @@ void idMultiplayerGame::RetainedVoteChoices( void ) {
 		NormalizeMapDeclPath( fileSystem->GetMapDecl( retainedVoteMaps[ 0 ] )->GetString( "path" ), retainedVoteMap );
 	}
 	retainedVoteKick.Clear();
+	retainedVoteKickCatalog = "0";
 	for ( int i = 0; i < gameLocal.numClients && i < MAX_CLIENTS && retainedVoteKick.Num() < RETAINED_PLAYER_ROWS; i++ ) {
 		if ( IsValidVotePlayerSlot( i ) && i != gameLocal.localClientNum ) {
 			retainedVoteKick.Append( i );
+			retainedVoteKickCatalog += va( ",%d:%u", i, (unsigned int)gameLocal.GetSpawnId( gameLocal.entities[ i ] ) );
 		}
 	}
-	if ( retainedVoteKick.FindIndex( retainedVoteDraft[ RVF_KICK ] ) < 0 ) {
+	if ( retainedVoteDraft[ RVF_KICK ] >= 0 && ( retainedVoteKick.FindIndex( retainedVoteDraft[ RVF_KICK ] ) < 0 ||
+		!IsCurrentPlayerTarget( retainedVoteDraft[ RVF_KICK ], retainedVoteKickIdentity ) ) ) {
 		retainedVoteDraft[ RVF_KICK ] = -1;
+		retainedVoteKickIdentity = 0;
+		retainedVoteKickStale = true;
 	}
+}
+
+bool idMultiplayerGame::SetRetainedVoteKick( int row, const char *catalog ) {
+	RetainedVoteChoices();
+	if ( !RetainedVoteFieldShown( RVF_KICK ) || !RetainedVoteFieldAllowed( RVF_KICK ) ||
+		catalog == NULL || retainedVoteKickCatalog != catalog || row < -1 || row >= retainedVoteKick.Num() ) return false;
+	const int client = row < 0 ? -1 : retainedVoteKick[ row ];
+	retainedVoteDraft[ RVF_KICK ] = client;
+	retainedVoteKickIdentity = client < 0 ? 0 : gameLocal.GetSpawnId( gameLocal.entities[ client ] );
+	retainedVoteKickStale = false;
+	return true;
 }
 
 // The vote flag each drafted field changes, in retainedVoteField_t order.
@@ -17542,6 +17878,7 @@ int idMultiplayerGame::RetainedVoteChanges( voteStruct_t &data ) {
 	data.m_captureLimit = data.m_buying = data.m_teamBalance = data.m_controlTime = 0;
 	data.m_map.Clear();
 	RetainedVoteChoices();
+	if ( retainedVoteKickStale ) return 0;
 	const idDict &si = gameLocal.serverInfo;
 	const auto changes = [&]( int field ) { return RetainedVoteFieldShown( field ) && RetainedVoteFieldAllowed( field ); };
 	idStr current;
@@ -17566,13 +17903,16 @@ int idMultiplayerGame::RetainedVoteChanges( voteStruct_t &data ) {
 		{ RVF_TOURNEYLIMIT, "si_tourneyLimit", VOTEFLAG_TOURNEYLIMIT, &voteStruct_t::m_tourneyLimit },
 		{ RVF_CONTROLTIME, "si_controlTime", VOTEFLAG_CONTROLTIME, &voteStruct_t::m_controlTime },
 		{ RVF_BALANCE, "si_autobalance", VOTEFLAG_TEAMBALANCE, &voteStruct_t::m_teamBalance },
-		{ RVF_BUYING, "si_isBuyingEnabled", VOTEFLAG_BUYING, &voteStruct_t::m_buying },
 	};
 	for ( const limit_t &limit : limits ) {
 		if ( changes( limit.field ) && retainedVoteDraft[ limit.field ] != si.GetInt( limit.key ) ) {
 			data.*limit.member = retainedVoteDraft[ limit.field ];
 			data.m_fieldFlags |= limit.flag;
 		}
+	}
+	if ( changes( RVF_BUYING ) && retainedVoteDraft[ RVF_BUYING ] != MP_BuyingModeFromServerInfo( si ) ) {
+		data.m_buying = retainedVoteDraft[ RVF_BUYING ];
+		data.m_fieldFlags |= VOTEFLAG_BUYING;
 	}
 	if ( changes( RVF_SHUFFLE ) && retainedVoteDraft[ RVF_SHUFFLE ] ) {
 		data.m_fieldFlags |= VOTEFLAG_SHUFFLE;
@@ -17598,6 +17938,9 @@ something.
 ================
 */
 const char *idMultiplayerGame::RetainedVoteRefusal( void ) {
+	RetainedVoteChoices();
+	if ( retainedVoteKickStale ) return "#str_231578";
+	if ( retainedVoteDraft[ RVF_KICK ] >= 0 && gameLocal.isClient && gameLocal.serverInfo.GetInt( "si_uiTargetProtocol" ) < 2 ) return "#str_231577";
 	if ( IsManagedMatch() ) {
 		return "#str_231050";
 	}
@@ -17673,21 +18016,23 @@ bool idMultiplayerGame::SetRetainedVoteField( int field, int value ) {
 			}
 			retainedVoteDraft[ field ] = value;
 			return true;
+		case RVF_BUYING:
+			if ( value < BUYING_MODE_OFF || value >= BUYING_MODE_COUNT ) {
+				return false;
+			}
+			retainedVoteDraft[ field ] = value;
+			return true;
 		case RVF_BALANCE:
 		case RVF_SHUFFLE:
 		case RVF_RESTART:
-		case RVF_BUYING:
 			if ( value != 0 && value != 1 ) {
 				return false;
 			}
 			retainedVoteDraft[ field ] = value;
 			return true;
 		case RVF_KICK:
-			if ( value < -1 || value >= retainedVoteKick.Num() ) {
-				return false;
-			}
-			retainedVoteDraft[ field ] = value < 0 ? -1 : retainedVoteKick[ value ];
-			return true;
+			// A row alone cannot identify a player after a catalog refresh.
+			return false;
 		default:
 			return false;
 	}
@@ -17711,7 +18056,7 @@ void idMultiplayerGame::RetainedVoteLines( const voteStruct_t &data, idStrList &
 		lines.Append( common->GetLocalizedString( "#str_104423" ) );
 	}
 	if ( data.m_fieldFlags & VOTEFLAG_BUYING ) {
-		lines.Append( va( common->GetLocalizedString( "#str_122011" ), data.m_buying ? yes : no ) );
+		lines.Append( MP_BuyingVoteLine( data.m_buying ) );
 	}
 	if ( data.m_fieldFlags & VOTEFLAG_TEAMBALANCE ) {
 		lines.Append( va( common->GetLocalizedString( "#str_104427" ), data.m_teamBalance ? yes : no ) );
@@ -17837,12 +18182,18 @@ void idMultiplayerGame::PublishRetainedVote( idUserInterface *card, bool &change
 	}
 	publish( "mp.vote.gametype_count", va( "%d", Min( MPVoteGameTypeCount(), 16 ) ) );
 	publish( "mp.vote.gametype", va( "%d", retainedVoteDraft[ RVF_GAMETYPE ] ) );
+	// The buying choice: off, Quake 4's rules or The Awakening's (mp/Buying.h).
+	for ( int i = 0; i < BUYING_MODE_COUNT; i++ ) {
+		publish( va( "mp.vote.buying%d", i ), common->GetLocalizedString( MP_BuyingModeName( i ) ) );
+	}
+	publish( "mp.vote.buying_count", va( "%d", BUYING_MODE_COUNT ) );
 	// The kick choice: no one, then the other players by client number.
 	for ( int i = 0; i < RETAINED_PLAYER_ROWS; i++ ) {
 		const idStr name = i < retainedVoteKick.Num() ?
 			MPRetainedPlainText( gameLocal.userInfo[ retainedVoteKick[ i ] ].GetString( "ui_name" ), 64, 1 ) : idStr();
 		publish( va( "mp.vote.kick%d", i ), name.c_str() );
 	}
+	publish( "mp.vote.kick_catalog", retainedVoteKickCatalog.c_str() );
 	publish( "mp.vote.kick_count", va( "%d", 1 + retainedVoteKick.Num() ) );
 	publish( "mp.vote.kick", va( "%d", retainedVoteKick.FindIndex( retainedVoteDraft[ RVF_KICK ] ) ) );
 }
@@ -17882,9 +18233,10 @@ void idMultiplayerGame::ResetRetainedAdminDraft( void ) {
 	retainedAdminDraft[ RVF_BALANCE ] = si.GetBool( "si_autobalance" ) ? 1 : 0;
 	retainedAdminDraft[ RVF_SHUFFLE ] = 0;
 	retainedAdminDraft[ RVF_RESTART ] = 0;
-	retainedAdminDraft[ RVF_BUYING ] = si.GetBool( "si_isBuyingEnabled" ) ? 1 : 0;
+	retainedAdminDraft[ RVF_BUYING ] = MP_BuyingModeFromServerInfo( si );
 	retainedAdminDraft[ RVF_KICK ] = -1;
 	retainedAdminClient = -1;
+	retainedAdminIdentity.Clear();
 	retainedAdminBan = -1;
 	if ( retainedAdminState == RAS_REFUSED ) {
 		retainedAdminState = RAS_NONE;
@@ -17967,10 +18319,15 @@ bool idMultiplayerGame::SetRetainedAdminField( int field, int value ) {
 			}
 			retainedAdminDraft[ field ] = value;
 			return true;
+		case RVF_BUYING:
+			if ( value < BUYING_MODE_OFF || value >= BUYING_MODE_COUNT ) {
+				return false;
+			}
+			retainedAdminDraft[ field ] = value;
+			return true;
 		case RVF_BALANCE:
 		case RVF_SHUFFLE:
 		case RVF_RESTART:
-		case RVF_BUYING:
 			if ( value != 0 && value != 1 ) {
 				return false;
 			}
@@ -18006,7 +18363,7 @@ bool idMultiplayerGame::RetainedAdminChanges( serverAdminData_t &data ) {
 	data.tourneyLimit = drafted( RVF_TOURNEYLIMIT, "si_tourneyLimit" );
 	data.controlTime = drafted( RVF_CONTROLTIME, "si_controlTime" );
 	data.autoBalance = drafted( RVF_BALANCE, "si_autobalance" ) != 0;
-	data.buying = drafted( RVF_BUYING, "si_isBuyingEnabled" ) != 0;
+	data.buying = RetainedAdminFieldShown( RVF_BUYING ) ? retainedAdminDraft[ RVF_BUYING ] : MP_BuyingModeFromServerInfo( si );
 	data.shuffleTeams = RetainedAdminFieldShown( RVF_SHUFFLE ) && retainedAdminDraft[ RVF_SHUFFLE ] != 0;
 	idStr current;
 	NormalizeMapDeclPath( si.GetString( "si_map" ), current );
@@ -18015,7 +18372,7 @@ bool idMultiplayerGame::RetainedAdminChanges( serverAdminData_t &data ) {
 		data.timeLimit != si.GetInt( "si_timeLimit" ) || data.fragLimit != si.GetInt( "si_fragLimit" ) ||
 		data.captureLimit != si.GetInt( "si_captureLimit" ) || data.tourneyLimit != si.GetInt( "si_tourneyLimit" ) ||
 		data.controlTime != si.GetInt( "si_controlTime" ) || data.autoBalance != si.GetBool( "si_autobalance" ) ||
-		data.buying != si.GetBool( "si_isBuyingEnabled" );
+		data.buying != MP_BuyingModeFromServerInfo( si );
 }
 
 /*
@@ -18039,7 +18396,11 @@ const char *idMultiplayerGame::RetainedAdminRefusal( int action ) {
 		serverAdminData_t data;
 		return RetainedAdminChanges( data ) ? NULL : "#str_231295";
 	}
-	if ( !IsValidVotePlayerSlot( retainedAdminClient ) ) {
+	if ( gameLocal.isClient && gameLocal.serverInfo.GetInt( "si_uiTargetProtocol" ) < 1 ) {
+		return "#str_231577";
+	}
+	if ( !IsValidVotePlayerSlot( retainedAdminClient ) || retainedAdminIdentity.IsEmpty() ||
+		retainedAdminIdentity != RetainedPlayerIdentity( retainedAdminClient ) ) {
 		return "#str_231291";
 	}
 	if ( retainedAdminClient == gameLocal.localClientNum && action != RAA_SWITCH ) {
@@ -18083,8 +18444,10 @@ void idMultiplayerGame::PublishRetainedAdmin( idUserInterface *card, bool &chang
 	// The players, by client number; a chosen player who left is no longer chosen.
 	static const char *const teamNames[ TEAM_MAX ] = { "#str_200197", "#str_200199" };
 	int rows = 0, chosen = -1;
-	if ( !IsValidVotePlayerSlot( retainedAdminClient ) ) {
+	if ( !IsValidVotePlayerSlot( retainedAdminClient ) || retainedAdminIdentity.IsEmpty() ||
+		retainedAdminIdentity != RetainedPlayerIdentity( retainedAdminClient ) ) {
 		retainedAdminClient = -1;
+		retainedAdminIdentity.Clear();
 	}
 	for ( int i = 0; i < gameLocal.numClients && i < MAX_CLIENTS && rows < RETAINED_ADMIN_PLAYERS; i++ ) {
 		if ( !IsValidVotePlayerSlot( i ) ) {
@@ -18096,6 +18459,7 @@ void idMultiplayerGame::PublishRetainedAdmin( idUserInterface *card, bool &chang
 		publish( va( "mp.admin.player%d.c0", rows ), MPRetainedPlainText( gameLocal.userInfo[ i ].GetString( "ui_name" ), 64, 1 ).c_str() );
 		publish( va( "mp.admin.player%d.c1", rows ), team );
 		publish( va( "mp.admin.player%d.client", rows ), va( "%d", i ) );
+		publish( va( "mp.admin.player%d.identity", rows ), RetainedPlayerIdentity( i ).c_str() );
 		if ( i == retainedAdminClient ) {
 			chosen = rows;
 		}
@@ -18105,9 +18469,12 @@ void idMultiplayerGame::PublishRetainedAdmin( idUserInterface *card, bool &chang
 		publish( va( "mp.admin.player%d.c0", row ), "" );
 		publish( va( "mp.admin.player%d.c1", row ), "" );
 		publish( va( "mp.admin.player%d.client", row ), "-1" );
+		publish( va( "mp.admin.player%d.identity", row ), "" );
 	}
 	publish( "mp.admin.player.count", va( "%d", rows ) );
 	publish( "mp.admin.player.selected", va( "%d", chosen ) );
+	publish( "mp.admin.client", va( "%d", retainedAdminClient ) );
+	publish( "mp.admin.identity", retainedAdminIdentity.c_str() );
 	static const char *const actions[ RAA_COUNT ][ 2 ] = {
 		{ "kick", "#str_200230" }, { "ban", "#str_200231" }, { "switch", "#str_200232" }, { "apply", "#str_200241" } };
 	const idStr chosenName = retainedAdminClient >= 0 ?
@@ -18163,6 +18530,10 @@ void idMultiplayerGame::PublishRetainedAdmin( idUserInterface *card, bool &chang
 	}
 	publish( "mp.admin.gametype_count", va( "%d", Min( MPVoteGameTypeCount(), 16 ) ) );
 	publish( "mp.admin.gametype", va( "%d", retainedAdminDraft[ RVF_GAMETYPE ] ) );
+	for ( int i = 0; i < BUYING_MODE_COUNT; i++ ) {
+		publish( va( "mp.admin.buying%d", i ), common->GetLocalizedString( MP_BuyingModeName( i ) ) );
+	}
+	publish( "mp.admin.buying_count", va( "%d", BUYING_MODE_COUNT ) );
 	// The console's newest lines, oldest first.
 	idStrList lines;
 	for ( int start = 0; start < rconHistory.Length(); ) {
@@ -18232,8 +18603,9 @@ idMultiplayerGame::HandleRetainedAdminCommand
 The Admin page's commands ("retained admin..."). "adminPass" asks the server
 to check the remote console password the session has just set, as the stock
 page's Accept did. Every other command needs the player to be an admin:
-"adminSelect <client>" chooses a player; "adminKick", "adminBan" and
-"adminSwitch" act on the chosen one where RetainedAdminRefusal allows it;
+"adminSelect <client> <identity>" chooses a connection; "adminKick",
+"adminBan" and "adminSwitch" take that same pair and act only while it
+still matches the selection and RetainedAdminRefusal allows it;
 "adminBans" asks a client's server for its ban list; "adminBanSelect <row>"
 chooses a ban and "adminUnban" lifts the chosen one; "adminSet <field>
 <value>" changes the Server section's draft; "adminApply" sends it as the
@@ -18271,17 +18643,23 @@ bool idMultiplayerGame::HandleRetainedAdminCommand( const idStr &sub, const idCm
 	}
 	if ( !sub.Icmp( "adminSelect" ) ) {
 		int client = -1;
-		if ( smallNumber( client ) && IsValidVotePlayerSlot( client ) ) {
+		if ( smallNumber( client ) && args.Argc() - icmd >= 1 && IsValidVotePlayerSlot( client ) ) {
+			const idStr identity = args.Argv( icmd++ );
+			if ( identity.IsEmpty() || identity != RetainedPlayerIdentity( client ) ) return false;
+			retainedAdminIdentity = identity;
 			retainedAdminClient = client;
 		}
 		return false;
 	}
 	if ( !sub.Icmp( "adminKick" ) || !sub.Icmp( "adminBan" ) || !sub.Icmp( "adminSwitch" ) ) {
 		const int action = !sub.Icmp( "adminKick" ) ? RAA_KICK : !sub.Icmp( "adminBan" ) ? RAA_BAN : RAA_SWITCH;
-		if ( RetainedAdminRefusal( action ) != NULL ) {
+		int client = -1;
+		if ( !smallNumber( client ) || args.Argc() - icmd < 1 ) return false;
+		const idStr identity = args.Argv( icmd++ );
+		if ( client != retainedAdminClient || identity.IsEmpty() || identity != retainedAdminIdentity ||
+			identity != RetainedPlayerIdentity( client ) || RetainedAdminRefusal( action ) != NULL ) {
 			return false;
 		}
-		const int client = retainedAdminClient;
 		if ( action == RAA_KICK ) {
 			HandleServerAdminKickPlayer( client );
 		} else if ( action == RAA_BAN ) {
@@ -18291,6 +18669,7 @@ bool idMultiplayerGame::HandleRetainedAdminCommand( const idStr &sub, const idCm
 		}
 		if ( action != RAA_SWITCH ) {
 			retainedAdminClient = -1;
+			retainedAdminIdentity.Clear();
 		}
 		return false;
 	}
@@ -18556,6 +18935,21 @@ view has moved since it last did.
 ================
 */
 void idMultiplayerGame::PublishRetainedMatch( idUserInterface *card, bool &changed ) {
+	// The card holds every row Match Control can hold, apart from the team
+	// rows and series history past a full server's (see the header).
+	static_assert( RETAINED_MATCH_TEAM_ROWS >= 2 + MAX_CLIENTS && RETAINED_MATCH_TEAM_ROWS <= MP_MATCH_CONTROL_MAX_TEAM_ROWS,
+		"the card's team rows hold both sides and every client" );
+	static_assert( RETAINED_MATCH_REPLACEMENT_ROWS == MP_MATCH_CONTROL_MAX_REPLACEMENT_ROWS,
+		"the card's replacement rows follow Match Control's" );
+	static_assert( RETAINED_MATCH_PROPOSAL_ROWS == MP_MATCH_CONTROL_MAX_PROPOSAL_TEMPLATE_ROWS,
+		"the card's proposal rows follow Match Control's templates" );
+	static_assert( RETAINED_MATCH_PROFILE_ROWS == MP_MATCH_CONTROL_MAX_PROFILE_ROWS, "the card's profile rows follow Match Control's" );
+	static_assert( RETAINED_MATCH_RULE_ROWS == MP_RULE_FIELD_COUNT, "the card holds a row for every rule field" );
+	static_assert( RETAINED_MATCH_SERIES_MAP_ROWS == MP_MATCH_CONTROL_MAX_SERIES_MAP_ROWS,
+		"the card's map pool rows follow Match Control's" );
+	static_assert( RETAINED_MATCH_HISTORY_ROWS <= MP_MATCH_CONTROL_MAX_SERIES_HISTORY_ROWS,
+		"the card's series history rows fit Match Control's" );
+	static_assert( RETAINED_MATCH_EVIDENCE_ROWS == MP_MATCH_CONTROL_MAX_EVIDENCE_ROWS, "the card's evidence rows follow Match Control's" );
 	if ( mainGui == NULL ) {
 		return;
 	}
@@ -18784,9 +19178,10 @@ idMultiplayerGame::HandleArenaPauseCommand
 The Arena pause menu's actions. Resume closes it. Settings closes it for the
 main menu's settings page, which the campaign hands back to this menu when
 the player backs out of it. Restart match and Leave match go to the
-framework, which owns the campaign: arenaCampaignRestart starts the same
-match again from its entrance, and disconnect reports it abandoned. The menu
-stays up until the framework tears the match down, so the world stays paused.
+framework, which owns the campaign: arenaCampaignRestart resets the match in
+place and closes this menu (or, when it cannot, starts the match again from
+its entrance), and disconnect reports it abandoned. The menu stays up until
+the framework acts, so the world stays paused.
 ================
 */
 const char *idMultiplayerGame::HandleArenaPauseCommand( const char *action ) {
@@ -18804,6 +19199,70 @@ const char *idMultiplayerGame::HandleArenaPauseCommand( const char *action ) {
 	}
 	DisableMenu();
 	return NULL;
+}
+
+/*
+================
+idMultiplayerGame::ArenaCampaignRestartAuthorized
+================
+*/
+bool idMultiplayerGame::ArenaCampaignRestartAuthorized( void ) const {
+	if ( !IsArenaCampaignMatch() ) {
+		return false;
+	}
+	const int token = gameLocal.serverInfo.GetInt( "si_arenaCampaign" );
+	return token > 0 && cvarSystem->GetCVarInteger( "ui_arenaRestartMatch" ) == token;
+}
+
+/*
+================
+idMultiplayerGame::RestartArenaCampaignMatch
+
+Restart match in place. serverMapRestart respawns every combatant, resets
+the map and returns the match to warmup, which replays the introductions and
+the countdown. The bots keep their client slots through it, as they do
+through the map restart that starts every match and every round, so the
+roster is never removed and added again. Only a live match restarts: once a
+result is due the ceremony owns the match, and the campaign relaunches its
+server instead.
+================
+*/
+void idMultiplayerGame::RestartArenaCampaignMatch( void ) {
+	const mpGameState_t state = gameState->GetMPGameState();
+	if ( ( state != WARMUP && state != COUNTDOWN && state != GAMEON && state != SUDDENDEATH ) ||
+		 arenaResultPending || arenaResultReported ) {
+		gameLocal.Printf( "arena campaign: no live match to restart in place\n" );
+		return;
+	}
+
+	const int restarts = mapRestartCount;
+	const idStr sessionCommand = gameLocal.sessionCommand;
+	gameLocal.MapRestart( -1 );
+	if ( mapRestartCount == restarts ) {
+		// MapRestart refused the map, or asked the session to reload it for a
+		// changed si_map, si_pure, si_gameType or si_fps. The campaign
+		// relaunches its own server rather than change maps under the match.
+		gameLocal.sessionCommand = sessionCommand;
+		gameLocal.Printf( "arena campaign: the map did not restart in place\n" );
+		return;
+	}
+
+	// Warmup keeps the scores and the clock until the match goes live; the
+	// restarted match shows nothing scored and its full length, as a fresh
+	// warmup does.
+	matchStartedTime = gameLocal.time;
+	for ( int i = 0; i < gameLocal.numClients; i++ ) {
+		idEntity *ent = gameLocal.entities[ i ];
+		if ( ent == NULL || !ent->IsType( idPlayer::GetClassType() ) ) {
+			continue;
+		}
+		idPlayer *player = static_cast<idPlayer *>( ent );
+		SetPlayerScore( player, 0 );
+		SetPlayerTeamScore( player, 0 );
+	}
+
+	cvarSystem->SetCVarInteger( "ui_arenaRestartMatch", 0 );
+	gameLocal.Printf( "arena campaign: match restarted in place\n" );
 }
 
 /*
@@ -18831,6 +19290,13 @@ void idMultiplayerGame::PublishRetainedMenu( idUserInterface *card ) {
 	}
 	bool changed = false;
 	const auto publish = [&]( const char *key, const char *value ) { changed |= PublishRetainedValue( card, key, value ); };
+	if ( currentMenu == 4 ) {
+		// The buy card holds the catalog and nothing else.
+		if ( PublishRetainedBuy( card ) ) {
+			card->SetStateInt( "mp.revision", ++retainedMenuRevision );
+		}
+		return;
+	}
 	idStr mapName;
 	publish( "mp.title", ResolveScoreboardMapName( gameLocal.serverInfo.GetString( "si_map" ), mapName ) );
 	publish( "mp.mode", LocalizeGametype() );
@@ -18971,6 +19437,86 @@ void idMultiplayerGame::PublishRetainedMenu( idUserInterface *card ) {
 
 /*
 ================
+idMultiplayerGame::RetainedBuyReason
+
+Why the player cannot buy a catalog item now, for the buy card's plate: the
+reason the stock buy menu only showed as a greyed price.
+================
+*/
+static const char *RetainedBuyReason( const buyCatalogItem_t &entry, idPlayer *player, itemBuyStatus_t status ) {
+	if ( player == NULL || !player->CanBuy() ) {
+		return "#str_231919";
+	}
+	switch ( status ) {
+		case IBS_CANNOT_AFFORD:
+			return "#str_231915";
+		case IBS_ALREADY_HAVE:
+			// Armour at its ceiling is full; what was bought while dead waits.
+			return entry.category == BUY_CATEGORY_GEAR && player->health > 0 ? "#str_231918" : "#str_231914";
+		case IBS_NOT_ALLOWED:
+			if ( entry.category == BUY_CATEGORY_MODS ) {
+				return "#str_231917";
+			}
+			if ( entry.category == BUY_CATEGORY_TEAM ) {
+				return "#str_231916";
+			}
+			if ( !idStr::Icmp( entry.item, "ammorefill" ) ) {
+				return "#str_231918";
+			}
+			return "#str_231919";
+		default:
+			return "";
+	}
+}
+
+/*
+================
+idMultiplayerGame::PublishRetainedBuy
+
+The buy card (section 14.18): its title, the rules the server sells by, the
+player's credits and, for each catalog item in buyCatalog's order
+(mp.buy<i>.*), whether the rules sell it here, its name, price and what it
+does, whether the player can buy it now and, where not, why. How many items
+each page holds lets an empty page say why. True when anything changed.
+================
+*/
+bool idMultiplayerGame::PublishRetainedBuy( idUserInterface *card ) {
+	bool changed = false;
+	const auto publish = [&]( const char *key, const char *value ) { changed |= PublishRetainedValue( card, key, value ); };
+	idPlayer *player = gameLocal.GetLocalPlayer();
+	const int rules = mpBuyingManager.GetRules();
+	publish( "mp.buy.title", common->GetLocalizedString( "#str_222006" ) );
+	publish( "mp.buy.rules", common->GetLocalizedString( rules == BUYING_RULES_AWAKENING ? "#str_230040" : "#str_230039" ) );
+	publish( "mp.buy.credits", va( "%s %d", common->GetLocalizedString( "#str_222002" ), player != NULL ? (int)player->buyMenuCash : 0 ) );
+	int sold[ BUY_CATEGORY_COUNT ] = { 0 };
+	for ( int i = 0; i < buyCatalogCount; i++ ) {
+		const buyCatalogItem_t &entry = buyCatalog[ i ];
+		const bool forSale = mpBuyingManager.IsItemSold( entry.item );
+		const itemBuyStatus_t status = ( player != NULL && forSale ) ? player->ItemBuyStatus( entry.item ) : IBS_NOT_ALLOWED;
+		const bool available = forSale && player != NULL && player->CanBuy() && status == IBS_CAN_BUY;
+		if ( forSale ) {
+			sold[ entry.category ]++;
+		}
+		publish( va( "mp.buy%d.shown", i ), forSale ? "1" : "0" );
+		publish( va( "mp.buy%d.available", i ), available ? "1" : "0" );
+		publish( va( "mp.buy%d.owned", i ), forSale && status == IBS_ALREADY_HAVE ? "1" : "0" );
+		publish( va( "mp.buy%d.dear", i ), forSale && status == IBS_CANNOT_AFFORD ? "1" : "0" );
+		publish( va( "mp.buy%d.label", i ), common->GetLocalizedString( entry.name ) );
+		publish( va( "mp.buy%d.price", i ), va( "%d", mpBuyingManager.GetItemPrice( entry.item ) ) );
+		publish( va( "mp.buy%d.detail", i ), entry.detail != NULL ? common->GetLocalizedString( entry.detail ) : "" );
+		publish( va( "mp.buy%d.reason", i ), ( forSale && !available ) ?
+			common->GetLocalizedString( RetainedBuyReason( entry, player, status ) ) : "" );
+	}
+	static const char *const pageCounts[ BUY_CATEGORY_COUNT ] = {
+		"mp.buy.weapons_count", "mp.buy.mods_count", "mp.buy.gear_count", "mp.buy.team_count" };
+	for ( int category = 0; category < BUY_CATEGORY_COUNT; category++ ) {
+		publish( pageCounts[ category ], va( "%d", sold[ category ] ) );
+	}
+	return changed;
+}
+
+/*
+================
 idMultiplayerGame::HandleRetainedMenuCommand
 
 The card's commands. "retained team <slot>" chooses one of the Team page's
@@ -19070,6 +19616,24 @@ bool idMultiplayerGame::HandleRetainedMenuCommand( const idCmdArgs &args, int &i
 		}
 		return false;
 	}
+	if ( !sub.Icmp( "buy" ) && args.Argc() - icmd >= 1 ) {
+		// "retained buy <index>" buys buyCatalog's item through the buy
+		// impulse, as the stock menu's buttons do, and keeps the menu open.
+		const idStr indexText = args.Argv( icmd++ );
+		if ( indexText.Length() < 1 || indexText.Length() > 2 || !indexText.IsNumeric() || indexText[ 0 ] == '-' ) {
+			return false;
+		}
+		const int index = atoi( indexText.c_str() );
+		idPlayer *player = gameLocal.GetLocalPlayer();
+		if ( currentMenu != 4 || index < 0 || index >= buyCatalogCount || player == NULL ) {
+			return false;
+		}
+		const char *item = buyCatalog[ index ].item;
+		if ( mpBuyingManager.IsItemSold( item ) && player->CanBuy() && player->ItemBuyStatus( item ) == IBS_CAN_BUY ) {
+			player->GenerateImpulseForBuyAttempt( item );
+		}
+		return false;
+	}
 	if ( !sub.Icmp( "vote" ) && args.Argc() - icmd >= 1 ) {
 		const idStr ballot = args.Argv( icmd++ );
 		const bool yes = !ballot.Icmp( "yes" );
@@ -19094,12 +19658,20 @@ bool idMultiplayerGame::HandleRetainedMenuCommand( const idCmdArgs &args, int &i
 		}
 		return false;
 	}
+	if ( !sub.Icmp( "voteKick" ) && args.Argc() - icmd >= 2 && retainedMenuCovered ) {
+		const idStr row = args.Argv( icmd++ );
+		const idStr catalog = args.Argv( icmd++ );
+		bool valid = row == "-1" || ( row.Length() >= 1 && row.Length() <= 2 );
+		for ( int i = 0; valid && row != "-1" && i < row.Length(); ++i ) valid = row[i] >= '0' && row[i] <= '9';
+		if ( valid ) SetRetainedVoteKick( atoi( row.c_str() ), catalog.c_str() );
+		return false;
+	}
 	if ( !sub.Icmp( "callVote" ) && retainedMenuCovered ) {
 		voteStruct_t data;
 		if ( RetainedVoteRefusal() != NULL || RetainedVoteChanges( data ) == 0 ) {
 			return false;
 		}
-		ClientCallPackedVote( data );
+		ClientCallPackedVote( data, retainedVoteKickIdentity );
 		ResetRetainedVoteDraft();
 		DisableMenu();
 		return true;
@@ -19237,6 +19809,7 @@ idUserInterface* idMultiplayerGame::StartMenu( void ) {
 				}
 				kickList += va( "\"%d - %s\"", i, gameLocal.userInfo[ i ].GetString( "ui_name" ) );
 				kickVoteMap[ j ] = i;
+				kickVoteMapIdentities[ j ] = gameLocal.GetSpawnId( gameLocal.entities[ i ] );
 // RAVEN BEGIN
 // shouchard:  names for kick vote map
 				kickVoteMapNames[ j ] = gameLocal.userInfo[ i ].GetString( "ui_name" );
@@ -19758,7 +20331,11 @@ const char* idMultiplayerGame::HandleGuiCommands( const char *_menuCommand ) {
 			
 			// kick
 			int uiKickSelection = mainGui->State().GetInt( "playerList_sel_0" );
-			if ( uiKickSelection >= 0 && uiKickSelection < MAX_CLIENTS && IsValidVotePlayerSlot( kickVoteMap[ uiKickSelection ] ) ) {
+			if ( uiKickSelection >= 0 ) {
+				if ( uiKickSelection >= MAX_CLIENTS || !IsCurrentPlayerTarget( kickVoteMap[ uiKickSelection ], kickVoteMapIdentities[ uiKickSelection ] ) ) {
+					common->Printf( "%s\n", common->GetLocalizedString( "#str_231578" ) );
+					return NULL;
+				}
 				voteData.m_kick = kickVoteMap[ uiKickSelection ];
 				voteData.m_fieldFlags |= VOTEFLAG_KICK;
 			}
@@ -19816,8 +20393,9 @@ const char* idMultiplayerGame::HandleGuiCommands( const char *_menuCommand ) {
 				voteData.m_fieldFlags |= VOTEFLAG_SPECTATORS;
 			} */
 			// minimum players 
-			int uiBuying = mainGui->GetStateInt( "buying" );
-			if ( uiBuying != gameLocal.serverInfo.GetInt( "si_isBuyingEnabled" ) ) {
+			const int currentBuying = MP_BuyingModeFromServerInfo( gameLocal.serverInfo );
+			const int uiBuying = MP_BuyingModeFromOnOff( mainGui->GetStateInt( "buying" ), currentBuying );
+			if ( uiBuying != currentBuying ) {
 				voteData.m_buying = uiBuying;
 				voteData.m_fieldFlags |= VOTEFLAG_BUYING;
 			} 
@@ -19859,7 +20437,7 @@ const char* idMultiplayerGame::HandleGuiCommands( const char *_menuCommand ) {
 			if ( 0 == voteData.m_fieldFlags ) {
 				//AddChatLine( common->GetLocalizedString( "#str_104400" ) );
 			} else {
-				ClientCallPackedVote( voteData );
+				ClientCallPackedVote( voteData, ( voteData.m_fieldFlags & VOTEFLAG_KICK ) ? kickVoteMapIdentities[ uiKickSelection ] : 0 );
 			}
 			/*
 			// sjh:  original doom code here
@@ -19894,7 +20472,7 @@ const char* idMultiplayerGame::HandleGuiCommands( const char *_menuCommand ) {
 		} else if ( !idStr::Icmp( cmd, "click_playerList" ) ) {
 			// push data into the name field
 			int sel = mainGui->GetStateInt( "playerList_sel_0" );
-			if ( sel < 0 || sel >= MAX_CLIENTS || !IsValidVotePlayerSlot( kickVoteMap[ sel ] ) ) {
+			if ( sel < 0 || sel >= MAX_CLIENTS || !IsCurrentPlayerTarget( kickVoteMap[ sel ], kickVoteMapIdentities[ sel ] ) ) {
 				mainGui->SetStateString( "playerKick", "" );
 			} else { 
 				mainGui->SetStateString( "playerKick", kickVoteMapNames[ sel ] );
@@ -20100,9 +20678,8 @@ const char* idMultiplayerGame::HandleGuiCommands( const char *_menuCommand ) {
 			data.fragLimit = mainGui->GetStateInt( "sa_fragLimit" );
 			data.tourneyLimit = mainGui->GetStateInt( "sa_tourneylimit" );
 			data.timeLimit = mainGui->GetStateInt( "sa_timeLimit" );
-			data.buying = mainGui->GetStateInt( "sa_buying" );
 			data.autoBalance = 0 != mainGui->GetStateInt( "sa_autobalance" );
-			data.buying = 0 != mainGui->GetStateInt( "sa_buying" );
+			data.buying = MP_BuyingModeFromOnOff( mainGui->GetStateInt( "sa_buying" ), MP_BuyingModeFromServerInfo( gameLocal.serverInfo ) );
 			data.controlTime = mainGui->GetStateInt( "sa_controlTime" );
 			data.shuffleTeams = 0 != mainGui->GetStateInt( "sa_shuffleteams" );
 
@@ -20115,7 +20692,7 @@ const char* idMultiplayerGame::HandleGuiCommands( const char *_menuCommand ) {
 		// handler for the kick button on the player tab of the server admin gui
 		} else if ( !idStr::Icmp( cmd, "handleServerAdminKick" ) ) {
 			int uiKickSelection = mainGui->State().GetInt( "sa_playerList_sel_0" );
-			if ( uiKickSelection >= 0 && uiKickSelection < MAX_CLIENTS && IsValidVotePlayerSlot( kickVoteMap[ uiKickSelection ] ) ) {
+			if ( uiKickSelection >= 0 && uiKickSelection < MAX_CLIENTS && IsCurrentPlayerTarget( kickVoteMap[ uiKickSelection ], kickVoteMapIdentities[ uiKickSelection ] ) ) {
 				HandleServerAdminKickPlayer( kickVoteMap[ uiKickSelection ] );
 				DisableMenu();
 				return NULL;
@@ -20126,7 +20703,7 @@ const char* idMultiplayerGame::HandleGuiCommands( const char *_menuCommand ) {
 		} else if ( !idStr::Icmp( cmd, "handleServerAdminBan" ) ) {
 			//common->Printf( "HANDLE SERVER ADMIN BAN!\n" );
 			int uiBanSelection = mainGui->State().GetInt( "sa_playerList_sel_0" );
-			if ( uiBanSelection >= 0 && uiBanSelection < MAX_CLIENTS && IsValidVotePlayerSlot( kickVoteMap[ uiBanSelection ] ) ) {
+			if ( uiBanSelection >= 0 && uiBanSelection < MAX_CLIENTS && IsCurrentPlayerTarget( kickVoteMap[ uiBanSelection ], kickVoteMapIdentities[ uiBanSelection ] ) ) {
 				HandleServerAdminBanPlayer( kickVoteMap[ uiBanSelection ] );
 				DisableMenu();
 				mainGui->DeleteStateVar( va( "sa_banList_item_%d", 0 ) );
@@ -20151,7 +20728,7 @@ const char* idMultiplayerGame::HandleGuiCommands( const char *_menuCommand ) {
 		} else if ( !idStr::Icmp( cmd, "handleServerAdminSwitchTeams" ) ) {
 			if ( gameLocal.IsTeamGame() ) {
 				int uiSwitchSelection = mainGui->State().GetInt( "sa_playerList_sel_0" );
-				if ( uiSwitchSelection >= 0 && uiSwitchSelection < MAX_CLIENTS && IsValidVotePlayerSlot( kickVoteMap[ uiSwitchSelection ] ) ) {
+				if ( uiSwitchSelection >= 0 && uiSwitchSelection < MAX_CLIENTS && IsCurrentPlayerTarget( kickVoteMap[ uiSwitchSelection ], kickVoteMapIdentities[ uiSwitchSelection ] ) ) {
 					HandleServerAdminForceTeamSwitch( kickVoteMap[ uiSwitchSelection ] );
 					DisableMenu();
 					return NULL;
@@ -20553,7 +21130,10 @@ bool idMultiplayerGame::Draw( int clientNum ) {
 			buyMenu->HandleNamedEvent( "redraw" );
 			idPlayer* player = gameLocal.GetLocalPlayer();
 			buyMenu->SetStateString( "field_credits", va("%i", (int)player->buyMenuCash) );
-			buyMenu->Redraw(gameLocal.time);
+			// openQ4: the buy card draws in its place while it covers it
+			if ( !retainedMenuCovered ) {
+				buyMenu->Redraw(gameLocal.time);
+			}
 // RITUAL END
 		}
 	} else {
@@ -20776,52 +21356,45 @@ void idMultiplayerGame::UpdateHud( idUserInterface* _mphud ) {
 	// squirrel: added DeadZone multiplayer mode
 	if( gameLocal.gameType == GAME_DEADZONE ) {
 
-		static int lastMarineScore = teamScore[ TEAM_MARINE ];
-		static int lastStroggScore = teamScore[ TEAM_STROGG ];
-		int marineScore = teamScore[ TEAM_MARINE ];
-		int stroggScore = teamScore[ TEAM_STROGG ];
-		const float asymptoticAverageWeight = 0.95f;
+		const int zoneScores[ 2 ] = { teamScore[ TEAM_MARINE ], teamScore[ TEAM_STROGG ] };
+		float *pulses[ 2 ] = { &marineScoreBarPulseAmount, &stroggScoreBarPulseAmount };
+		static const char *const pulseEvents[ 2 ] = { "oq4_zonePulse0", "oq4_zonePulse1" };
+		static const int pulseTeams[ 2 ] = { TEAM_MARINE, TEAM_STROGG };
 
-		/// Check if Marines have scored since last frame
-		if( marineScore != lastMarineScore )
-		{
-			/// Pulse the bar's color
-			marineScoreBarPulseAmount = 1.0f;
-			// openQ4: the Remastered score's reduced-motion hold
-			_mphud->HandleNamedEvent( "oq4_zonePulse0" );
-
-			// Play the pulse sound
-			idStr pulseSnd = "snd_dzpulse_happy";
-			if ( localPlayer->team != TEAM_MARINE )
-				pulseSnd = "snd_dzpulse_unhappy";
-
-			localPlayer->StartSound( pulseSnd, SND_CHANNEL_ANY, 0, false, NULL );
+		// openQ4: the pulse belongs to this client's HUD. It starts from the
+		// scores of the map in play (function statics kept the last Dead Zone
+		// map's, which pulsed and sounded on the next one's first frame), and it
+		// fades by time: the stock 0.95 a frame is a 60 Hz rate, which at 240 Hz
+		// ended the flash four times sooner.
+		if ( !hudZoneScoresValid ) {
+			hudZoneScoresValid = true;
+			hudZoneScores[ 0 ] = zoneScores[ 0 ];
+			hudZoneScores[ 1 ] = zoneScores[ 1 ];
+			hudZonePulseTime = gameLocal.time;
 		}
-		else
-		{
-			/// Asymptotic-average back to the normal color
-			marineScoreBarPulseAmount *= asymptoticAverageWeight;
-		}
+		const int elapsed = idMath::ClampInt( 0, 250, gameLocal.time - hudZonePulseTime );
+		hudZonePulseTime = gameLocal.time;
+		const float decay = idMath::Pow( 0.95f, elapsed * ( 60.0f / 1000.0f ) );
 
-		/// Check if Strogg have scored since last frame
-		if( stroggScore != lastStroggScore )
-		{
-			/// Pulse the bar's color
-			stroggScoreBarPulseAmount = 1.0f;
-			// openQ4: the Remastered score's reduced-motion hold
-			_mphud->HandleNamedEvent( "oq4_zonePulse1" );
+		for ( int side = 0; side < 2; side++ ) {
+			if ( zoneScores[ side ] != hudZoneScores[ side ] ) {
+				hudZoneScores[ side ] = zoneScores[ side ];
+				/// Pulse the bar's color
+				*pulses[ side ] = 1.0f;
+				// openQ4: the Remastered score's reduced-motion hold
+				_mphud->HandleNamedEvent( pulseEvents[ side ] );
 
-			// Play the pulse sound
-			idStr pulseSnd = "snd_dzpulse_happy";
-			if ( localPlayer->team != TEAM_STROGG )
-				pulseSnd = "snd_dzpulse_unhappy";
-
-			localPlayer->StartSound( pulseSnd, SND_CHANNEL_ANY, 0, false, NULL );
-		}
-		else
-		{
-			/// Asymptotic-average back to the normal color
-			stroggScoreBarPulseAmount *= asymptoticAverageWeight;
+				// Play the pulse sound
+				localPlayer->StartSound( localPlayer->team == pulseTeams[ side ] ? "snd_dzpulse_happy" : "snd_dzpulse_unhappy",
+					SND_CHANNEL_ANY, 0, false, NULL );
+			} else {
+				/// Asymptotic-average back to the normal color
+				*pulses[ side ] *= decay;
+				if ( *pulses[ side ] < 0.004f ) {
+					// below one step of an 8-bit channel: rest, so the HUD state settles
+					*pulses[ side ] = 0.0f;
+				}
+			}
 		}
 
 		/// Set "gameStatus" gui element
@@ -20829,9 +21402,6 @@ void idMultiplayerGame::UpdateHud( idUserInterface* _mphud ) {
 
 		_mphud->SetStateFloat( "marine_pulse_amount", marineScoreBarPulseAmount );
 		_mphud->SetStateFloat( "strogg_pulse_amount", stroggScoreBarPulseAmount );
-
-		lastMarineScore = teamScore[ TEAM_MARINE ];
-		lastStroggScore = teamScore[ TEAM_STROGG ];
 	}
 	// RITUAL END
 
@@ -21028,6 +21598,12 @@ void idMultiplayerGame::ResetRemasteredHudAnnouncements( void ) {
 	hudClockWarn = -1;
 	hudMatchState = -1;
 	hudRespawn = -1;
+	hudZoneScoresValid = false;
+	hudPublishGui = NULL;
+	hudPublishRealTime = 0;
+	hudPublishTime = 0;
+	hudZoneScores[ 0 ] = hudZoneScores[ 1 ] = 0;
+	hudZonePulseTime = 0;
 	remasteredScoreboardScroll = 0;
 	remasteredScoreboardScrollMax = 0;
 	remasteredScoreboardScrolls = false;
@@ -21256,6 +21832,31 @@ void idMultiplayerGame::PublishRemasteredChat( idUserInterface *_mphud, int now 
 
 void idMultiplayerGame::PublishRemasteredHud( idUserInterface *_mphud, idPlayer *localPlayer ) {
 	const int now = gameLocal.realClientTime;
+	// openQ4: Classic reads none of these keys, in either interface. When the
+	// layout returns, the edge-triggered announcements start over.
+	if ( !_mphud->GetStateBool( "oq4_hudRemastered", "1" ) ) {
+		if ( hudPublishGui != NULL ) {
+			hudPublishGui = NULL;
+			for ( int flag = 0; flag < 3; flag++ ) {
+				hudFlagStates[ flag ] = -1;
+			}
+			hudClockWarn = -1;
+			hudMatchState = -1;
+			hudRespawn = -1;
+		}
+		return;
+	}
+	// Everything below follows the game's clocks. A frame drawn between two
+	// tics found nothing new, and wrote some three hundred unchanged keys to
+	// say so: at 240 Hz that was three frames in four. The open chat input
+	// follows the keyboard, so it still publishes every frame.
+	const bool chatting = currentMenu == 2 && msgmodeGui != NULL;
+	if ( _mphud == hudPublishGui && now == hudPublishRealTime && gameLocal.time == hudPublishTime && !chatting ) {
+		return;
+	}
+	hudPublishGui = _mphud;
+	hudPublishRealTime = now;
+	hudPublishTime = gameLocal.time;
 	const bool tourney = gameLocal.gameType == GAME_TOURNEY;
 	const bool teamGame = gameLocal.IsTeamGame();
 	const mpGameState_t state = gameState->GetMPGameState();
@@ -21342,8 +21943,10 @@ void idMultiplayerGame::PublishRemasteredHud( idUserInterface *_mphud, idPlayer 
 	const bool timed = GetMatchLengthMsec() > 0;
 	_mphud->SetStateBool( "oq4_countdown", countdown );
 	_mphud->SetStateBool( "oq4_timed", timed );
-	// 1 in the last minute, 2 in the last ten seconds of a timed match
-	const int clockWarn = ( countdown || !timed || suddenDeath ) ? 0 : clockMs < 10000 ? 2 : clockMs < 60000 ? 1 : 0;
+	// 1 in the last minute, 2 in the last ten seconds of a timed match. Only a
+	// running match counts down: warm-up measures the limit from the map's start
+	// and the review holds the clock at zero, and neither is a last minute.
+	const int clockWarn = ( countdown || !timed || suddenDeath || state != GAMEON ) ? 0 : clockMs < 10000 ? 2 : clockMs < 60000 ? 1 : 0;
 	_mphud->SetStateInt( "oq4_clock_warn", clockWarn );
 	_mphud->SetStateString( "oq4_clock", va( "%d:%02d", clockSeconds / 60, clockSeconds % 60 ) );
 	_mphud->SetStateInt( "oq4_ping", playerState[ localPlayer->entityNumber ].ping );
@@ -21866,8 +22469,11 @@ void idMultiplayerGame::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 
 	isBuyingAllowedRightNow = decodedBuyingAllowed;
 	powerupCount = decodedPowerupCount;
-	marineScoreBarPulseAmount = decodedMarinePulse;
-	stroggScoreBarPulseAmount = decodedStroggPulse;
+	// openQ4: the score pulse is each client's own presentation (UpdateHud).
+	// A dedicated server never draws a HUD, so its snapshot value is always 0
+	// and applying it ended every client's flash at the next snapshot.
+	(void)decodedMarinePulse;
+	(void)decodedStroggPulse;
 	memcpy( teamScore, decodedTeamScore, sizeof( teamScore ) );
 	memcpy( teamDeadZoneScore, decodedTeamDeadZoneScore, sizeof( teamDeadZoneScore ) );
 	for ( i = 0; i < MAX_CLIENTS; i++ ) {
@@ -22174,7 +22780,33 @@ void idMultiplayerGame::ReceiveCenterPrint( const idBitMsg &msg ) {
 }
 // openQ4 END
 
+// openQ4: a client receives these parameters as signed bytes from the server
+// (GAME_RELIABLE_MESSAGE_DB), and the player-name events index userInfo and
+// entities with them; the asserts below are gone in release builds.
+static bool MP_MessageEventParmsValid( msg_evt_t evt, int parm1, int parm2 ) {
+	const bool client1 = parm1 >= 0 && parm1 < MAX_CLIENTS;
+	const bool client2 = parm2 >= 0 && parm2 < MAX_CLIENTS;
+	switch ( evt ) {
+		case MSG_KILLED:
+		case MSG_KILLEDTEAM:
+		case MSG_TELEFRAGGED:
+			return client1 && client2;
+		case MSG_SUICIDE:
+		case MSG_DIED:
+		case MSG_FORCEREADY:
+		case MSG_JOINEDSPEC:
+		case MSG_FRAGLIMIT:	// a team number (0/1) in team games, a client otherwise
+			return client1;
+		default:
+			return true;
+	}
+}
+
 void idMultiplayerGame::PrintMessageEvent( int to, msg_evt_t evt, int parm1, int parm2 ) {
+	if ( !MP_MessageEventParmsValid( evt, parm1, parm2 ) ) {
+		gameLocal.Warning( "Ignoring message event %d with invalid parameters %d %d", (int)evt, parm1, parm2 );
+		return;
+	}
 	idPlayer *p = gameLocal.GetLocalPlayer();
 	if ( to == -1 || ( p && to == p->entityNumber ) ) {
 		switch ( evt ) {
@@ -23007,8 +23639,8 @@ void idMultiplayerGame::CallVote_f( const idCmdArgs &args ) {
 		voteData.m_fieldFlags |= VOTEFLAG_MAP;
 		voteData.m_map = szArg2;
 	} else if ( 0 == idStr::Icmp( szArg1, "buying" ) ) {
-		if ( !ParseVoteIntegerRange( szArg2, 0, 1, parsedValue ) ) {
-			common->Printf( "%s", common->GetLocalizedString( "#str_122012" ) );
+		if ( !ParseVoteIntegerRange( szArg2, BUYING_MODE_OFF, BUYING_MODE_COUNT - 1, parsedValue ) ) {
+			common->Printf( "%s", common->GetLocalizedString( "#str_231921" ) );
 			return;
 		}
 		voteData.m_fieldFlags |= VOTEFLAG_BUYING;
@@ -23253,6 +23885,11 @@ void idMultiplayerGame::ServerStartVote( int clientNum, vote_flags_t voteIndex, 
 		return;
 	}
 
+	int kickClient = -1;
+	if ( voteIndex == VOTE_KICK && !ParseVotePlayerSlot( value, kickClient ) ) {
+		return;
+	}
+	voteKickIdentity = voteIndex == VOTE_KICK ? gameLocal.GetSpawnId( gameLocal.entities[ kickClient ] ) : 0;
 	// setup
 	yesVotes = 1;
 	noVotes = 0;
@@ -23356,7 +23993,7 @@ void idMultiplayerGame::ClientUpdateVote( vote_result_t status, int yesCount, in
 			outMsg.WriteShort( idMath::ClampShort( voteData.m_fragLimit ) );
 			outMsg.WriteShort( idMath::ClampShort( voteData.m_tourneyLimit ) );
 			outMsg.WriteShort( idMath::ClampShort( voteData.m_captureLimit ) );
-			outMsg.WriteByte( voteData.m_buying ? 1 : 0 );
+			outMsg.WriteByte( idMath::ClampInt( BUYING_MODE_OFF, BUYING_MODE_COUNT - 1, voteData.m_buying ) );
 			outMsg.WriteByte( idMath::ClampChar( voteData.m_teamBalance ) );
 			outMsg.WriteShort( idMath::ClampShort( voteData.m_controlTime ) );
 		}
@@ -23440,15 +24077,21 @@ void idMultiplayerGame::ClientUpdateVote( vote_result_t status, int yesCount, in
 idMultiplayerGame::ClientCallVote
 ================
 */
-void idMultiplayerGame::ClientCallVote( vote_flags_t voteIndex, const char *voteValue ) {
+void idMultiplayerGame::ClientCallVote( vote_flags_t voteIndex, const char *voteValue, int kickIdentity ) {
 	idBitMsg	outMsg;
 	byte		msgBuf[ MAX_GAME_MESSAGE_SIZE ];
+
+	if ( voteIndex == VOTE_KICK ) {
+		int client = -1;
+		if ( !ParseVotePlayerSlot( voteValue, client ) || !PrepareVoteKickTarget( client, kickIdentity ) ) return;
+	}
 
 	// send 
 	outMsg.Init( msgBuf, sizeof( msgBuf ) );
 	outMsg.WriteByte( GAME_RELIABLE_MESSAGE_CALLVOTE );
 	outMsg.WriteByte( voteIndex );
 	outMsg.WriteString( voteValue );
+	if ( voteIndex == VOTE_KICK ) outMsg.WriteLong( kickIdentity );
 	networkSystem->ClientSendReliableMessage( outMsg );
 }
 
@@ -23553,6 +24196,10 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 		return;
 	}
 	msg.ReadString( value, sizeof( value ) );
+	if ( voteIndex == VOTE_KICK ) {
+		int client = -1;
+		if ( !ParseVotePlayerSlot( value, client ) || !ReadVoteKickTarget( msg, client ) ) return;
+	}
 	if ( msg.GetRemainingReadBits() != 0 ) {
 		common->Warning( "Ignoring legacy vote from client %d with %d trailing bits", clientNum, msg.GetRemainingReadBits() );
 		return;
@@ -23699,12 +24346,12 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 			break;
 		}
 		case VOTE_BUYING: {
-			if ( !ParseVoteIntegerRange( value, 0, 1, vote_buying ) ) {
-				gameLocal.ServerSendChatMessage( clientNum, "server", "#str_122012" );
+			if ( !ParseVoteIntegerRange( value, BUYING_MODE_OFF, BUYING_MODE_COUNT - 1, vote_buying ) ) {
+				gameLocal.ServerSendChatMessage( clientNum, "server", "#str_231921" );
 				common->DPrintf( "client %d: invalid buying vote value: '%s'\n", clientNum, value );
 				return;
 			}
-			if ( vote_buying == gameLocal.serverInfo.GetInt( "si_isBuyingEnabled" ) ) {
+			if ( vote_buying == MP_BuyingModeFromServerInfo( gameLocal.serverInfo ) ) {
 				gameLocal.ServerSendChatMessage( clientNum, "server", "#str_122013" );
 				common->DPrintf( "client %d: already at the voted buying mode\n", clientNum );
 				return;					
@@ -24129,7 +24776,14 @@ void idMultiplayerGame::MapRestart( void ) {
 			/*cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "updateUI %d\n", clientNum ) );*/
 		}
 	}
+
+	mapRestartCount++;
 }
+
+// openQ4: set while ShuffleTeams moves players, which it does one at a time.
+// A side can be empty between two of those moves; checked then, a running
+// match ended as a forfeit by the side that was about to be refilled.
+static bool mpShufflingTeams = false;
 
 /*
 ================
@@ -24180,7 +24834,9 @@ void idMultiplayerGame::SwitchToTeam( int clientNum, int oldteam, int newteam ) 
 			gameState->PlayerWithdrew( p );
 		}
 		p->Kill( true, true );
-		CheckAbortGame();
+		if ( !mpShufflingTeams ) {
+			CheckAbortGame();
+		}
 	}
 }
 
@@ -24443,6 +25099,8 @@ void idMultiplayerGame::Precache( void ) {
 		return;
 	}
 	gameLocal.FindEntityDef( "player_marine", false );
+	// openQ4: players spawn after the load, so cache what their spawn needs now.
+	idPlayer::PrecacheMultiplayerSpawn();
 	
 	// MP game sounds
 	for ( i = 0; i < AS_NUM_SOUNDS; i++ ) {
@@ -24452,7 +25110,8 @@ void idMultiplayerGame::Precache( void ) {
 	// MP guis. just make sure we hit all of them
 	i = 0;
 	while ( MPGuis[ i ] ) {
-		uiManager->FindGui( MPGuis[ i ], true );
+		// Precache a shared template; no caller owns a new interactive instance.
+		uiManager->FindGui( MPGuis[ i ], true, false, true );
 		i++;
 	}
 }
@@ -24794,7 +25453,7 @@ void idMultiplayerGame::ClientVoiceMute( int muteClient, bool mute ) {
 		return;
 	}
 
-	if ( muteClient < 0 || muteClient >= MAX_CLIENTS || !gameLocal.mpGame.IsInGame( muteClient ) ) {
+	if ( !IsValidVotePlayerSlot( muteClient ) || !gameLocal.mpGame.IsInGame( muteClient ) ) {
 		gameLocal.Warning( "idMultiplayerGame::ClientVoiceMute() - Invalid client '%d' specified", muteClient );
 		return;
 	}
@@ -24803,13 +25462,14 @@ void idMultiplayerGame::ClientVoiceMute( int muteClient, bool mute ) {
 	gameLocal.GetLocalPlayer()->MutePlayer( muteClient, mute );
 
 	// tell the server
-	if( gameLocal.isClient ) {
+	if( gameLocal.isClient && gameLocal.serverInfo.GetInt( "si_uiTargetProtocol" ) >= 1 ) {
 		idBitMsg outMsg;
 		byte msgBuf[128];
 		outMsg.Init( msgBuf, sizeof( msgBuf ) );
 		outMsg.WriteByte( GAME_RELIABLE_MESSAGE_VOICECHAT_MUTING );
 		outMsg.WriteByte( muteClient );
 		outMsg.WriteByte( mute ? 1 : 0 ); // 1 for mute, 0 for unmute
+		outMsg.WriteLong( gameLocal.GetSpawnId( gameLocal.entities[ muteClient ] ) );
 		networkSystem->ClientSendReliableMessage( outMsg );
 	}
 
@@ -24850,8 +25510,11 @@ int idMultiplayerGame::GetClientNumFromPlayerName( const char *playerName ) {
 idMultiplayerGame::ServerHandleVoiceMuting
 ================
 */
-void idMultiplayerGame::ServerHandleVoiceMuting( int clientSrc, int clientDest, bool mute ) {
+void idMultiplayerGame::ServerHandleVoiceMuting( int clientSrc, int clientDest, int identity, bool mute ) {
 	assert( !gameLocal.isClient );
+	if ( !IsValidVotePlayerSlot( clientSrc ) || !IsCurrentPlayerTarget( clientDest, identity ) ) {
+		return;
+	}
 
 	idPlayer *playerSrc = gameLocal.GetClientByNum( clientSrc );
 	idPlayer *playerDest = gameLocal.GetClientByNum( clientDest );
@@ -24907,25 +25570,33 @@ void idMultiplayerGame::ClearAnnouncerSounds( void ) {
 idMultiplayerGame::HandleServerAdminBanPlayer
 ================
 */	
-void idMultiplayerGame::HandleServerAdminBanPlayer( int clientNum ) {
-	if ( clientNum < 0 || clientNum >= gameLocal.numClients ) {
-		common->DPrintf( "idMultiplayerGame::HandleServerAdminBanPlayer:  bad client num %d\n", clientNum );
-		return;
-	}
-
-	if ( gameLocal.isServer	|| gameLocal.isListenServer ) {
-		if ( gameLocal.isListenServer && clientNum == gameLocal.localClientNum ) {
-			common->DPrintf( "idMultiplayerGame::HandleServerAdminBanPlayer: Cannot ban the host!\n" );
-			return;
-		}
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "kick %i ban", clientNum ) );
+// Rcon still authenticates the request. Its command binds the selected
+// connection as well, because delivery can follow a disconnect/reconnect.
+static bool SendRemoteAdminPlayerTarget( const char *operation, int client ) {
+	if ( gameLocal.isServer || gameLocal.isListenServer ) return false;
+	if ( gameLocal.serverInfo.GetInt( "si_uiTargetProtocol" ) >= 1 ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "rcon serverAdminTarget %s %d %u", operation, client,
+			static_cast<unsigned>( gameLocal.GetSpawnId( gameLocal.entities[ client ] ) ) ) );
 	} else {
-		if ( clientNum == gameLocal.localClientNum ) {
-			common->DPrintf( "idMultiplayerGame::HandleServerAdminBanPlayer: Cannot ban yourserlf!\n" );
-			return;
-		}
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "rcon kick %i ban", clientNum ) );		
+		common->Warning( "The server does not support identity-bound player administration" );
 	}
+	return true;
+}
+
+void idMultiplayerGame::ServerAdminTarget_f( const idCmdArgs &args ) {
+	int client = -1;
+	if ( !gameLocal.isServer || args.Argc() != 4 || !ParseVotePlayerSlot( args.Argv( 2 ), client ) ||
+		gameLocal.mpGame.RetainedPlayerIdentity( client ) != args.Argv( 3 ) ||
+		gameLocal.mpGame.RejectManagedLegacyMutation( "server admin player action" ) ) return;
+	if ( !idStr::Cmp( args.Argv( 1 ), "kick" ) ) gameLocal.mpGame.HandleServerAdminKickPlayer( client );
+	else if ( !idStr::Cmp( args.Argv( 1 ), "ban" ) ) gameLocal.mpGame.HandleServerAdminBanPlayer( client );
+	else if ( !idStr::Cmp( args.Argv( 1 ), "switch" ) ) gameLocal.mpGame.HandleServerAdminForceTeamSwitch( client );
+}
+
+void idMultiplayerGame::HandleServerAdminBanPlayer( int clientNum ) {
+	if ( RejectManagedLegacyMutation( "server admin ban" ) || !IsValidVotePlayerSlot( clientNum ) ||
+		clientNum == gameLocal.localClientNum || SendRemoteAdminPlayerTarget( "ban", clientNum ) ) return;
+	cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "kick %i ban", clientNum ) );
 }
 
 /*
@@ -24953,20 +25624,9 @@ idMultiplayerGame::HandleServerAdminKickPlayer
 ================
 */
 void idMultiplayerGame::HandleServerAdminKickPlayer( int clientNum ) {
-	if ( RejectManagedLegacyMutation( "server admin kick" ) ) {
-		return;
-	}
-
-	if ( clientNum < 0 || clientNum >= gameLocal.numClients ) {
-		common->DPrintf( "idMultiplayerGame::HandleServerAdminKickPlayer:  bad client num %d\n", clientNum );
-		return;
-	}
-
-	if ( gameLocal.isServer || gameLocal.isListenServer ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "kick %i", clientNum ) );
-	} else { 
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "rcon kick %i", clientNum ) );
-	}
+	if ( RejectManagedLegacyMutation( "server admin kick" ) || !IsValidVotePlayerSlot( clientNum ) ||
+		clientNum == gameLocal.localClientNum || SendRemoteAdminPlayerTarget( "kick", clientNum ) ) return;
+	cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "kick %i", clientNum ) );
 }
 
 /*
@@ -24975,41 +25635,9 @@ idMultiplayerGame::HandleServerAdminForceTeamSwitch
 ================
 */
 void idMultiplayerGame::HandleServerAdminForceTeamSwitch( int clientNum ) {
-	if ( RejectManagedLegacyMutation( "server admin team switch" ) ) {
-		return;
-	}
-
-	if ( !gameLocal.IsTeamGame() ) {
-		return;
-	}
-
-	if ( clientNum < 0 || clientNum >= gameLocal.numClients ) {
-		common->DPrintf( "idMultiplayerGame::HandleServerAdminForceTeamSwitch:  bad client num %d\n", clientNum );
-		return;
-	}
-
-	if ( gameLocal.isServer || gameLocal.isListenServer ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "forceTeamChange %d\n", clientNum));
-
-/*		if ( gameLocal.entities[ clientNum ] && gameLocal.entities[ clientNum ]->IsType( idPlayer::GetClassType() ) )
-		{
-			idPlayer *player = static_cast< idPlayer *>( gameLocal.entities[ clientNum ] );
-			player->GetUserInfo()->Set( "ui_team", player->team ? "Marine" : "Strogg" );
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "updateUI %d\n", clientNum ) );
-		}*/
-	} else {
-/*		idBitMsg outMsg;
-		byte msgBuf[ MAX_GAME_MESSAGE_SIZE ];
-		outMsg.Init( msgBuf, sizeof( msgBuf ) );
-		outMsg.WriteByte( GAME_RELIABLE_MESSAGE_SERVER_ADMIN );
-		outMsg.WriteByte( SERVER_ADMIN_FORCE_SWITCH );
-		outMsg.WriteByte( clientNum );
-		networkSystem->ClientSendReliableMessage( outMsg ); */
-
-		//jshepard: need to be able to do this via rcon
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "rcon forceTeamChange %d\n", clientNum));
-
-	}
+	if ( RejectManagedLegacyMutation( "server admin team switch" ) || !gameLocal.IsTeamGame() ||
+		!IsValidVotePlayerSlot( clientNum ) || SendRemoteAdminPlayerTarget( "switch", clientNum ) ) return;
+	cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "forceTeamChange %d\n", clientNum ) );
 }
 
 /*
@@ -25058,7 +25686,7 @@ bool idMultiplayerGame::HandleServerAdminCommands( serverAdminData_t &data ) {
 		anyChanges = true;
 	} 
 
-	if ( gameLocal.serverInfo.GetBool( "si_isBuyingEnabled" ) != data.buying )
+	if ( MP_BuyingModeFromServerInfo( gameLocal.serverInfo ) != data.buying )
 		restartNeeded = true;
 
 	// The exact registry row and map declaration were validated before this
@@ -25066,7 +25694,10 @@ bool idMultiplayerGame::HandleServerAdminCommands( serverAdminData_t &data ) {
 	// One Flag/Arena alias or a mismatched map-mode pair.
 	if ( !gameLocal.isServer ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "rcon si_autoBalance %d",	data.autoBalance ) );
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "rcon si_isBuyingEnabled %d", data.buying ) );
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "rcon si_isBuyingEnabled %d", data.buying != BUYING_MODE_OFF ? 1 : 0 ) );
+		if ( data.buying != BUYING_MODE_OFF ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "rcon si_buyingRules %d", data.buying == BUYING_MODE_AWAKENING ? BUYING_RULES_AWAKENING : BUYING_RULES_QUAKE4 ) );
+		}
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "rcon si_captureLimit %d",	data.captureLimit ) );
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "rcon si_controlTime %d",	data.controlTime ) );
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "rcon si_fragLimit %d",		data.fragLimit ) );
@@ -25135,8 +25766,8 @@ bool idMultiplayerGame::HandleServerAdminCommands( serverAdminData_t &data ) {
 		si_timeLimit.SetInteger( data.timeLimit );
 		anyChanges = true;
 	}
-	if ( data.buying != gameLocal.serverInfo.GetBool( "si_isBuyingEnabled" ) ) {
-		si_isBuyingEnabled.SetInteger( data.buying );
+	if ( data.buying != MP_BuyingModeFromServerInfo( gameLocal.serverInfo ) ) {
+		MP_SetBuyingModeCVars( data.buying );
 		anyChanges = true;
 		restartNeeded = true;
 	}
@@ -25448,6 +26079,8 @@ void idMultiplayerGame::RemoveAnnouncerSoundRange( int startType, int endType ) 
 			if ( snd->soundShader == i ) {
 				snd->announcerSoundNode.Remove( );
 				delete snd;
+				// openQ4: the rest of the range would read the freed node
+				break;
 			}
 		}
 	}
@@ -25924,6 +26557,7 @@ void idMultiplayerGame::ShuffleTeams( void ) {
 	int loosingTeam = teamScore[ TEAM_MARINE ] < teamScore[ TEAM_STROGG ] ? TEAM_MARINE : TEAM_STROGG;
 	int winningTeam = loosingTeam == TEAM_MARINE ? TEAM_STROGG : TEAM_MARINE;
 
+	mpShufflingTeams = true;
 	for( int i = 0; i < rankedPlayers.Num(); i++ ) {
 		if( !(i % 2) ) {
 			// switch even players to losing team
@@ -25938,6 +26572,9 @@ void idMultiplayerGame::ShuffleTeams( void ) {
 			}
 		}
 	}
+	mpShufflingTeams = false;
+	// once, with both sides as the shuffle leaves them
+	CheckAbortGame();
 
 	if( autoBalance ) {
 		gameLocal.serverInfo.SetBool( "si_autoBalance", true );
@@ -26011,6 +26648,48 @@ void idMultiplayerGame::SetGameType( void ) {
 		// also set as a CVar for when serverinfo is rescanned
 		cvarSystem->SetCVarString( "si_entityFilter", info->entityFilter );
 	}
+
+	// openQ4: Instagib is latched with the game type. SetGameType runs on the
+	// server and on every client before MapPopulate, both on a map load and on
+	// a map restart, so the pickups each peer leaves out agree and entity
+	// numbering stays in step.
+	instagib = InstagibWanted();
+	instagibRestartPending = false;
+}
+
+/*
+================
+idMultiplayerGame::InstagibWanted
+
+What si_instagib asks for. The single-player Arena campaign hosts its matches
+here too, and a player's archived multiplayer preference must not rewrite them.
+================
+*/
+bool idMultiplayerGame::InstagibWanted( void ) const {
+	return gameLocal.isMultiplayer && gameLocal.serverInfo.GetBool( "si_instagib" ) && !IsArenaCampaignMatch();
+}
+
+/*
+================
+idMultiplayerGame::CheckInstagibChange
+
+A new si_instagib reaches the server info through rescanSI or a menu, mid
+match. Applying it in place would hand some players the new loadout and leave
+the old map pickups standing, and a client joining now would populate the map
+for the new rules while everyone else plays the old ones. Restart the match
+instead, as a passed game-type vote does: the restart latches the new rules on
+every peer at once.
+================
+*/
+void idMultiplayerGame::CheckInstagibChange( void ) {
+	if ( instagibRestartPending || InstagibWanted() == instagib ) {
+		return;
+	}
+	instagibRestartPending = true;
+	common->Printf( "si_instagib changed to %d: restarting the match\n", InstagibWanted() ? 1 : 0 );
+	// Ahead of anything already queued (an exec'd script, say), so nothing
+	// runs under rules the server info no longer advertises.
+	cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "serverMapRestart\n" );
 }
 
 //asalmon: need to access total frags for a team and total score for a team
@@ -26106,6 +26785,7 @@ bool idMultiplayerGame::PickMap( idStr gameType, bool checkOnly ) {
 		fixedExtension.SetFileExtension("map");
 		fileList.AddUnique( va( "mp/%s", fixedExtension.c_str() ) );
 	}
+	fileSystem->FreeFileList( files );
 
 	fileList.Sort();
 
@@ -26122,27 +26802,27 @@ bool idMultiplayerGame::PickMap( idStr gameType, bool checkOnly ) {
 	}
 	maps.Sort();
 
+	// openQ4: look at every map once, from a random place. This drew a hundred
+	// maps at random and raised an error when none of the draws supported the
+	// game type - with few such maps among many, or none, a passed game type
+	// vote ended the server's session. The callers handle "no map".
 	if(maps.Num() > 0)
 	{
-		while(miss < 100)
+		index = gameLocal.random.RandomInt( maps.Num() );
+		for ( miss = 0; miss < maps.Num(); miss++ )
 		{
-			index = gameLocal.random.RandomInt( maps.Num() );
-			mapName = maps[index].c_str();
-			
+			mapName = maps[ ( index + miss ) % maps.Num() ].c_str();
+
 			mapDict = MultiplayerResolveMapDecl( mapName );
 			if ( MPMapSupportsGameTypeName( mapDict, gameType ) ) {
 				cvarSystem->SetCVarString("si_map",mapName);
 				si_map.SetString( mapName );
 				return true;
 			}
-			miss++;
-		
 		}
-	
 	}
 
-	//something is wrong and there are no maps for this game type.  This should never happen.
-	gameLocal.Error( "No maps found for game type: %s.\n", gameType.c_str() );
+	gameLocal.Warning( "No maps found for game type: %s.", gameType.c_str() );
 	return false;
 }
 
@@ -26151,7 +26831,7 @@ bool idMultiplayerGame::PickMap( idStr gameType, bool checkOnly ) {
 idMultiplayerGame::GetPlayerRankText
 ===============
 */
-char* idMultiplayerGame::GetPlayerRankText( int rank, bool tied, int score ) {
+const char* idMultiplayerGame::GetPlayerRankText( int rank, bool tied, int score ) {
 	if ( rank < 0 ) {
 		return "";
 	}
@@ -26184,7 +26864,7 @@ char* idMultiplayerGame::GetPlayerRankText( int rank, bool tied, int score ) {
 idMultiplayerGame::GetPlayerRankText
 ===============
 */
-char* idMultiplayerGame::GetPlayerRankText( idPlayer* player ) {
+const char* idMultiplayerGame::GetPlayerRankText( idPlayer* player ) {
 	if( player == NULL ) {
 		return "";
 	}
@@ -26368,6 +27048,12 @@ const char *idMultiplayerGame::LocalizeGametype( void ) {
 	info = MPGameTypeByName( gameType );
 	if ( info != NULL ) {
 		localisedGametype = common->GetLocalizedString( info->localizedName );
+	}
+
+	// openQ4: Instagib is a modifier, so it qualifies the game type's name
+	// ("Instagib Deathmatch") wherever the match is named.
+	if ( IsInstagib() ) {
+		localisedGametype = va( common->GetLocalizedString( "#str_231961" ), localisedGametype.c_str() );
 	}
 
 	return( localisedGametype.c_str() );
@@ -26566,6 +27252,11 @@ bool idMultiplayerGame::IsBuyingAllowedInTheCurrentGameMode( void ) {
 	// Freeze Tag thaw defeats the point of both.  Every mode that allowed buying
 	// in retail Quake 4 carries GTF_BUYING, so this is not a change for them.
 	if ( !MPGameTypeHasAny( gameLocal.gameType, GTF_BUYING ) ) {
+		return false;
+	}
+
+	// Instagib's loadout is the whole point of it; there is nothing to buy.
+	if ( IsInstagib() ) {
 		return false;
 	}
 

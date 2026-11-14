@@ -209,6 +209,28 @@ static void TestPhysicalCrouch( void ) {
 	Check( !VR_PhysicalCrouch( 0.25f, true ), "rising past 30 cm stands again" );
 }
 
+static void TestPlaySpace( void ) {
+	vrPlaySpaceChoice_t c = VR_ChoosePlaySpace( VR_PLAY_SPACE_AUTO, true, true );
+	Check( c.space == VR_BASE_SPACE_STAGE && c.standing && !c.fallback, "auto stands on the stage when the runtime has one" );
+	c = VR_ChoosePlaySpace( VR_PLAY_SPACE_AUTO, false, true );
+	Check( c.space == VR_BASE_SPACE_LOCAL_FLOOR && c.standing, "auto stands on LOCAL_FLOOR without a stage" );
+	c = VR_ChoosePlaySpace( VR_PLAY_SPACE_AUTO, false, false );
+	Check( c.space == VR_BASE_SPACE_LOCAL && !c.standing && !c.fallback, "auto sits when no floor is known, and that is no fallback" );
+	c = VR_ChoosePlaySpace( VR_PLAY_SPACE_STANDING, false, false );
+	Check( c.space == VR_BASE_SPACE_LOCAL && !c.standing && c.fallback, "standing without a floor falls back to head-relative play" );
+	c = VR_ChoosePlaySpace( VR_PLAY_SPACE_SEATED, true, true );
+	Check( c.space == VR_BASE_SPACE_LOCAL && !c.standing && !c.fallback, "seated stays head-relative on LOCAL even with a stage" );
+	c = VR_ChoosePlaySpace( 7, true, false );
+	Check( c.space == VR_BASE_SPACE_STAGE && c.standing, "an unknown mode behaves as auto" );
+
+	bool learned = true;
+	Check( VR_StandingReference( false, 1.15f, 1.7f, learned ) == 1.15f && !learned, "seated play takes the head at the recentre" );
+	Check( VR_StandingReference( true, 1.15f, 1.7f, learned ) == 1.7f && !learned, "a calibrated standing height outlives a seated recentre" );
+	Check( VR_StandingReference( true, 1.62f, 0.0f, learned ) == 1.62f && learned, "an uncalibrated standing height is learned from the head" );
+	Check( VR_StandingReference( true, 0.3f, 0.0f, learned ) == VR_STANDING_HEIGHT_MIN && learned, "a head on the floor learns no implausible height" );
+	Check( VR_StandingReference( true, 2.9f, 5.0f, learned ) == VR_STANDING_HEIGHT_MAX && learned, "an implausible calibration is learned again, clamped" );
+}
+
 static void TestTwoHandedAim( void ) {
 	const float upm = 40.0f;	// units per metre
 	const vrVec3_t palm = VR_Vec3( 10.0f, -8.0f, -14.0f );
@@ -294,6 +316,27 @@ static void TestQuad( void ) {
 	Check( hit.hit && Near( hit.u, 0.5f ) && Near( hit.v, 0.5f ) && Near( hit.distance, 3.0f ), "rotated quad centre hit" );
 }
 
+static void TestHeadsetServices( void ) {
+	const float quest3[] = { 120.0f, 72.0f, 80.0f, 90.0f };	// a runtime may list them in any order
+	Check( VR_ChooseRefreshRate( 0.0f, quest3, 4 ) == 0.0f, "0 keeps the headset's own rate" );
+	Check( VR_ChooseRefreshRate( 90.0f, quest3, 4 ) == 90.0f, "an offered rate is taken exactly" );
+	Check( VR_ChooseRefreshRate( 100.0f, quest3, 4 ) == 90.0f, "between rates, the fastest one below the choice" );
+	Check( VR_ChooseRefreshRate( 144.0f, quest3, 4 ) == 120.0f, "above every rate, the fastest" );
+	Check( VR_ChooseRefreshRate( 60.0f, quest3, 4 ) == 72.0f, "below every rate, the slowest" );
+	const float drift[] = { 72.0f, 90.0004f };
+	Check( VR_ChooseRefreshRate( 90.0f, drift, 2 ) == 90.0004f, "a runtime's 90.0004 is the 90 the player asked for" );
+	const float broken[] = { -1.0f, std::nanf( "" ), 0.0f };
+	Check( VR_ChooseRefreshRate( 90.0f, broken, 3 ) == 0.0f, "no usable rate asks for nothing" );
+	Check( VR_ChooseRefreshRate( std::nanf( "" ), quest3, 4 ) == 0.0f, "a broken choice asks for nothing" );
+	Check( VR_ChooseRefreshRate( 90.0f, quest3, 0 ) == 0.0f, "no offered rates ask for nothing" );
+
+	Check( VR_PerformanceSettingsLevel( 0 ) == -1, "0 leaves the clocks to the runtime" );
+	Check( VR_PerformanceSettingsLevel( 1 ) == 0, "1 is power savings" );
+	Check( VR_PerformanceSettingsLevel( 2 ) == 25, "2 is sustained low" );
+	Check( VR_PerformanceSettingsLevel( 3 ) == 50, "3 is sustained high" );
+	Check( VR_PerformanceSettingsLevel( 4 ) == -1 && VR_PerformanceSettingsLevel( -2 ) == -1, "boost or nonsense is never held" );
+}
+
 int main() {
 	TestBasis();
 	TestOrientation();
@@ -302,12 +345,14 @@ int main() {
 	TestRotationBetween();
 	TestTwoHandedAim();
 	TestPhysicalCrouch();
+	TestPlaySpace();
 	TestRoomScaleWalkInput();
 	TestComfortVignette();
 	TestZoomScale();
 	TestTurning();
 	TestOffsets();
 	TestQuad();
+	TestHeadsetServices();
 	std::printf( "VR math core: all checks passed\n" );
 	return 0;
 }

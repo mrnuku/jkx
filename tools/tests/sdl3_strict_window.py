@@ -6,7 +6,7 @@ atomicity and explicit restore placement. This does not create a real window,
 drive input, qualify a compositor/monitor or prove renderer resource/present
 success. Legacy windowing source guards run separately.
 Video pin tests verify counted references, not SDL's real display-ID lifetime.
-Native Wayland's per-window mode emulation is modelled from SDL 3.4.16; no
+Native Wayland's per-window mode emulation is modelled from SDL 3.4.18; no
 compositor is qualified.
 The POD observes maximized geometry; it does not expose the compositor's hidden
 normal restore rectangle, so complete restore-rectangle fidelity is unqualified.
@@ -47,6 +47,7 @@ struct SDL_Window {
     SDL_WindowFlags flags=SDL_WINDOW_INPUT_FOCUS;
     unsigned display=101;
     int x=50,y=60,w=1280,h=720;
+    int safeLeft=0,safeTop=0,safeRight=0,safeBottom=0; // window-coordinate safe-area insets
     float densityX=1,densityY=1,scale=1;
     bool haveFullscreenMode=false;
     SDL_DisplayMode fullscreenMode;
@@ -56,7 +57,7 @@ static float s_windowAspectSnapRatio=0;
 static unsigned viewportDisplay=101;
 static int allocations=0,mutations=0,queries=0;
 static bool noModes=false,noCurrentMode=false,noDesktopMode=false,silentSize=false,silentFullscreen=false,
-    silentBorder=false,silentMove=false,failQueryAfterMutation=false;
+    silentBorder=false,silentMove=false,failQueryAfterMutation=false,noBorders=false;
 static std::string failure,lastError;
 static std::vector<unsigned> displayIds={101,202};
 static std::map<unsigned,SDL_Rect> displayBounds={{101,{0,0,1920,1080}},{202,{1920,0,1920,1080}}};
@@ -92,6 +93,21 @@ static SDL_DisplayID* SDL_GetDisplays(int* count) {
 static unsigned SDL_GetDisplayForWindow(SDL_Window* value) { ++queries;return value->display; }
 static unsigned SDL_GetPrimaryDisplay() { ++queries;return 101; }
 static SDL_WindowFlags SDL_GetWindowFlags(SDL_Window* value) { ++queries;return value->flags; }
+static bool raiseGrantsFocus=false;
+static bool SDL_RaiseWindow(SDL_Window* value) {
+    if(!Mutate("raise"))return false;
+    if(raiseGrantsFocus)value->flags|=SDL_WINDOW_INPUT_FOCUS;
+    return true;
+}
+struct idCmdArgs { int count=1;const char* argument="invalid";int Argc()const{return count;}const char* Argv(int)const{return argument;} };
+static std::string diagnostic;
+struct FocusConsole {
+    void Printf(const char* format,...) {
+        char text[1024];va_list args;va_start(args,format);std::vsnprintf(text,sizeof(text),format,args);va_end(args);
+        diagnostic+=text;
+    }
+} focusConsole;
+static FocusConsole* common=&focusConsole;
 static bool SDL_GetWindowPosition(SDL_Window* value,int* x,int* y) {
     ++queries;if(failure=="position-query")return false;*x=value->x;*y=value->y;return true;
 }
@@ -102,6 +118,10 @@ static bool SDL_GetWindowSize(SDL_Window* value,int* width,int* height) {
 static bool SDL_GetWindowSizeInPixels(SDL_Window* value,int* width,int* height) {
     ++queries;if(failure=="pixel-query")return false;
     *width=static_cast<int>(value->w*value->densityX+.5f);*height=static_cast<int>(value->h*value->densityY+.5f);return true;
+}
+static bool SDL_GetWindowSafeArea(SDL_Window* value,SDL_Rect* rect) {
+    ++queries;if(failure=="safe-query")return false;
+    *rect={value->safeLeft,value->safeTop,value->w-value->safeLeft-value->safeRight,value->h-value->safeTop-value->safeBottom};return true;
 }
 static float SDL_GetWindowDisplayScale(SDL_Window* value) { ++queries;return value->scale; }
 static const SDL_DisplayMode* SDL_GetWindowFullscreenMode(SDL_Window* value) { ++queries;return value->haveFullscreenMode?&value->fullscreenMode:nullptr; }
@@ -144,6 +164,7 @@ static bool SDL_MaximizeWindow(SDL_Window* value) {
     if(!Mutate("maximize"))return false;value->flags|=SDL_WINDOW_MAXIMIZED;return true;
 }
 static bool SDL_SetWindowBordered(SDL_Window* value,bool enabled) {
+    if(noBorders)return SDL_SetError("That operation is not supported"); // SDL 3.4.18 drivers without border control
     if(!Mutate("border"))return false;
     if(!silentBorder) { if(enabled)value->flags&=~SDL_WINDOW_BORDERLESS;else value->flags|=SDL_WINDOW_BORDERLESS; }return true;
 }
@@ -181,8 +202,9 @@ static int SDL3_SaturateWindowCoordinate(int64_t value) {
 struct EngineState {
     int vidWidth=7,vidHeight=8,uiViewportX=9,uiViewportY=10,uiViewportWidth=11,uiViewportHeight=12;
     bool isFullscreen=false;float displayScale=3,pixelDensityX=4,pixelDensityY=5;
+    int safeAreaLeft=13,safeAreaTop=14,safeAreaRight=15,safeAreaBottom=16;
 } engineWindowState;
-struct Win32 { bool cdsFullscreen=false; } win32;
+struct Win32 { bool cdsFullscreen=false;void* hWnd=reinterpret_cast<void*>(0x1234); } win32;
 struct Placement { bool valid=false;int x=0,y=0,width=640,height=480; } s_windowedPlacement;
 static void SDL3_ClientOriginToFrameOrigin(int x,int y,int& frameX,int& frameY) { frameX=x-8;frameY=y-30; }
 '''
@@ -194,7 +216,7 @@ static void Reset() {
     desktopModes={{101,{101,1920,1080,1,60}},{202,{202,1920,1080,1,144}}};currentModes=desktopModes;
     modes={{101,1280,720,1,60},{101,1920,1080,1,60},{101,1920,1080,2,59.94f},{101,1920,1080,2,144},{202,1920,1080,1,144}};
     mutations=queries=0;failure.clear();lastError.clear();viewportDisplay=101;
-    wayland=emulatedModes=noModes=noCurrentMode=noDesktopMode=silentSize=silentFullscreen=silentBorder=silentMove=failQueryAfterMutation=false;
+    wayland=emulatedModes=noModes=noCurrentMode=noDesktopMode=silentSize=silentFullscreen=silentBorder=silentMove=failQueryAfterMutation=noBorders=false;
     s_screenParmTransitionActive=s_windowAspectSnapActive=false;s_windowAspectSnapRatio=0;
 }
 static renderWindowRequest_t Request() {
@@ -231,6 +253,14 @@ static void Query() {
     assert(result.uiViewportX==150 && result.uiViewportWidth==1770 && result.uiViewportHeight==1440);
     assert(result.uiViewportX==engineWindowState.uiViewportX && result.uiViewportY==engineWindowState.uiViewportY &&
            result.uiViewportWidth==engineWindowState.uiViewportWidth && result.uiViewportHeight==engineWindowState.uiViewportHeight);
+    // A desktop window reports no inset; a phone's insets become framebuffer
+    // pixels rounded outward (16.5 -> 17), and a failed query reports none.
+    assert(!engineWindowState.safeAreaLeft && !engineWindowState.safeAreaTop && !engineWindowState.safeAreaRight && !engineWindowState.safeAreaBottom);
+    window.safeLeft=33;window.safeTop=47;window.safeRight=11;window.safeBottom=21;
+    SDL3_UpdateDisplayViewport(viewportDisplay,result.windowX,result.windowY,result.logicalWidth,result.logicalHeight,result.pixelWidth,result.pixelHeight);
+    assert(engineWindowState.safeAreaLeft==50 && engineWindowState.safeAreaTop==94 && engineWindowState.safeAreaRight==17 && engineWindowState.safeAreaBottom==42);
+    failure="safe-query";SDL3_UpdateDisplayViewport(viewportDisplay,result.windowX,result.windowY,result.logicalWidth,result.logicalHeight,result.pixelWidth,result.pixelHeight);
+    assert(!engineWindowState.safeAreaLeft && !engineWindowState.safeAreaTop && !engineWindowState.safeAreaRight && !engineWindowState.safeAreaBottom);
     Reset();window.flags|=SDL_WINDOW_FULLSCREEN;
     assert(SDL3_WindowServices_QueryWindowState(&result) && result.fullscreen && result.fullscreenDesktop);
     window.haveFullscreenMode=true;assert(SDL3_WindowServices_QueryWindowState(&result) && !result.fullscreenDesktop);
@@ -316,6 +346,7 @@ static void Failures() {
         if(failure=="aspect")s_windowAspectSnapActive=true;
         if(failure=="leave")window.flags|=SDL_WINDOW_FULLSCREEN;
         if(failure=="restore")window.flags|=SDL_WINDOW_MINIMIZED;
+        if(failure=="border")window.flags|=SDL_WINDOW_BORDERLESS;
         if(failure=="hide")request.parms.hiddenWindow=true;
         if(failure=="enter") { request.parms.fullScreen=true;request.parms.width=1280;request.parms.height=720; }
         if(failure=="maximize")request.maximized=true;
@@ -323,6 +354,8 @@ static void Failures() {
     }
     Reset();silentSize=true;Failed(Request());
     Reset();silentBorder=true;auto request=Request();request.parms.borderless=true;Failed(request);
+    Reset();noBorders=true;Applied(Request());
+    Reset();noBorders=true;request=Request();request.parms.borderless=true;Failed(request);
     Reset();silentFullscreen=true;request=Request();request.parms.fullScreen=request.fullscreenDesktop=true;Failed(request);
     Reset();silentMove=true;request=Request();request.displayId=202;Failed(request);
     Reset();silentMove=true;request=Request();request.restorePlacement=true;request.windowX=250;request.windowY=180;Failed(request);
@@ -369,7 +402,26 @@ static void WaylandEmulation() {
     wayland=false;window.flags|=SDL_WINDOW_FULLSCREEN;assert(SDL3_WindowServices_QueryWindowState(&r) && r.modePixelWidth==1920);
     std::puts("strict SDL Wayland emulation: the exclusive window's mode is observed on native Wayland only, desktop and other drivers unchanged passed");
 }
-int main() { Query();Preflight();Success();Failures();WaylandEmulation();VideoLifetime();assert(allocations==0); }
+static void FocusRequest() {
+    idCmdArgs command;
+    Reset();s_sdlWindow=nullptr;SDL3_WindowFocusTest_f(command);assert(mutations==0);s_sdlWindow=&window;
+    for(auto flag:{SDL_WINDOW_HIDDEN,SDL_WINDOW_MINIMIZED,SDL_WINDOW_FULLSCREEN}) {
+        Reset();window.flags=flag;SDL3_WindowFocusTest_f(command);assert(mutations==0);
+    }
+    Reset();command.count=2;SDL3_WindowFocusTest_f(command);assert(mutations==0);command.count=1;
+    Reset();diagnostic.clear();command.count=2;command.argument="report";
+    SDL3_WindowFocusTest_f(command);assert(mutations==0 && diagnostic.find("nativeWindow=")!=std::string::npos);
+    assert(diagnostic.find("requestAccepted=")==std::string::npos);command.count=1;
+    Reset();window.flags=0;diagnostic.clear();raiseGrantsFocus=false;
+    SDL3_WindowFocusTest_f(command);assert(mutations==1 && diagnostic.find("requestAccepted=1 focused=0")!=std::string::npos);
+    Reset();window.flags=0;diagnostic.clear();failure="raise";
+    SDL3_WindowFocusTest_f(command);assert(mutations==1 && diagnostic.find("requestAccepted=0 focused=0")!=std::string::npos);
+    Reset();window.flags=0;diagnostic.clear();raiseGrantsFocus=true;
+    SDL3_WindowFocusTest_f(command);assert(mutations==1 && diagnostic.find("requestAccepted=1 focused=1")!=std::string::npos);
+    raiseGrantsFocus=false;
+    std::puts("explicit window focus: unsafe states refused, one-shot request and independently observed focus passed");
+}
+int main() { Query();Preflight();Success();Failures();WaylandEmulation();VideoLifetime();FocusRequest();assert(allocations==0); }
 '''
 
 
@@ -386,10 +438,13 @@ def main():
     table = source.split('static const renderWindowServices_t s_sdl3WindowServices = {', 1)[1].split('};', 1)[0]
     assert table.rstrip().endswith('SDL3_WindowServices_QueryWindowState,\n\tSDL3_WindowServices_ApplyScreenParmsStrict,\n\tSDL3_WindowServices_RetainVideoSystem,\n\tSDL3_WindowServices_ReleaseVideoSystem,')
     dependencies = '\n'.join(function_body(source, signature) for signature in (
-        'static int SDL3_ClampViewportPixel(', 'static void SDL3_SetUIViewport(',
+        'static void SDL3_WindowFocusTest_f(',
+        'static int SDL3_ClampViewportPixel(', 'static void SDL3_RefreshSafeArea(', 'static void SDL3_SetUIViewport(',
         'static void SDL3_SetVidSize(', 'static void SDL3_SetFullscreenState(',
         'static void SDL3_UpdateDisplayViewport(', 'static void SDL3_RecordWindowedPlacement(',
+        'static bool SDL3_SetWindowBorderedCompat(',
     ))
+    assert '"windowFocusTest", SDL3_WindowFocusTest_f, CMD_FL_SYSTEM | CMD_FL_CHEAT,' in source
     compiler = next((path for name in ('clang++', 'g++', 'c++') if (path := shutil.which(name))), None)
     if not compiler:
         raise RuntimeError('C++ compiler required')

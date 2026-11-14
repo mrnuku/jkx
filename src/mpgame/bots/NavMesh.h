@@ -22,6 +22,7 @@
 #define __GAME_MP_NAVMESH_H__
 
 class idEntity;
+class idPlayer;
 
 //----------------------------------------------------------------
 // How a link between two nodes has to be travelled.  The bot's movement code
@@ -319,14 +320,28 @@ public:
 	bool					NaturalPadLanding( int padEntityNum, idVec3 &landing ) const;
 	bool					LandingSurvivable( const idVec3 &from, const navCorner_t &corner, float maxImpactDelta ) const;
 	bool					LandingContinuationClear( const idVec3 &origin, const idVec3 &next ) const;
+	// A planned drop must cross its source rim. Recheck the live pose, momentum
+	// and ground input before overriding the ordinary walking edge brake.
+	bool					DropTakeoffClear( const idVec3 &origin, const idVec3 &velocity, const idVec3 &landing,
+										 const idVec3 &wish, float maxImpactDelta ) const {
+		return RunningDropClear( origin, landing, &velocity, &wish, maxImpactDelta );
+	}
 	// Whether a fall from this state under one fixed horizontal air input (zero
 	// for none) comes down on supported, non-lethal ground with room to stop,
 	// within maxImpactDelta of landing damage.
 	// landedSupported, when given, reports a supported, affordable landing
-	// even when it leaves no room to stop.
+	// even when it leaves no room to stop. touchedAffordable reports only a
+	// physical, affordable non-transport touchdown; it does not certify support.
+	// brakedAffordable is recovery-only: the hull retains floor contact through
+	// the landing frame and braking, even where broad route support is absent.
 	bool					AirInputLandingSafe( const idVec3 &origin, const idVec3 &velocity, const idVec3 &wish,
 											 float maxImpactDelta, idVec3 *touchdown = NULL,
-											 bool *landedSupported = NULL ) const;
+											 bool *landedSupported = NULL, bool *touchedAffordable = NULL,
+											 bool *brakedAffordable = NULL, int knockMsec = 0, const idPlayer *self = NULL ) const;
+	bool					RecoveryBrakeClear( const trace_t &impact, const idVec3 &velocity,
+											 float remainingSeconds, int knockMsec ) const;
+	bool					KnockSlideLandingSafe( const idVec3 &origin, const idVec3 &velocity,
+											 int knockMsec, float maxImpactDelta, const idVec3 &wish = vec3_origin ) const;
 	// Diagnostics: would a route leg between these points be accepted as a
 	// walk now, and if not, which test refuses it.
 	bool					WalkLegAccepted( const idVec3 &from, const idVec3 &to, const char **failure ) const {
@@ -334,7 +349,7 @@ public:
 							}
 	// A grounded hull can overhang a rim even though its center is unsupported.
 	// Only recovery uses this short, continuously supported path back inland.
-	bool					RecoveryStepClear( const idVec3 &origin, const idVec3 &target ) const;
+	bool					RecoveryStepClear( const idVec3 &origin, const idVec3 &target , idVec3 *supportedOrigin = NULL) const;
 	// Recheck a routed jump at its actual takeoff, including lateral momentum
 	// and the corner acceptance offset that the graph's central proof omits.
 	bool					JumpTakeoffClear( const idVec3 &origin, const idVec3 &velocity,
@@ -419,7 +434,9 @@ private:
 	bool					SampleFloor( const idVec3 &start, float maxDrop, idVec3 &floorOut ) const;
 	bool					GroundUnder( const idVec3 &point, idVec3 &ground ) const;
 	bool					TryStep( const idVec3 &fromFloor, const idVec3 &toCentre, idVec3 &toFloor, int &travelType ) const;
-	bool					RunningDropClear( const idVec3 &from, const idVec3 &to ) const;
+	bool					RunningDropClear( const idVec3 &from, const idVec3 &to,
+										 const idVec3 *initialVelocity = NULL, const idVec3 *groundWish = NULL,
+										 float maxImpactDelta = idMath::INFINITY ) const;
 
 	int						AddNode( int gx, int gy, const idVec3 &origin );
 	int						FindNode( int gx, int gy, float z ) const;

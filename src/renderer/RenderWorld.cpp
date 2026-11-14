@@ -286,6 +286,7 @@ idRenderWorldLocal::idRenderWorldLocal
 idRenderWorldLocal::idRenderWorldLocal() {
 	mapName.Clear();
 	mapTimeStamp = FILE_NOT_FOUND_TIMESTAMP;
+	worldFromGeneratedCache = false;
 	mapFileCRC = 0u;
 
 	generateAllInteractionsCalled = false;
@@ -316,6 +317,7 @@ idRenderWorldLocal::~idRenderWorldLocal
 ===================
 */
 idRenderWorldLocal::~idRenderWorldLocal() {
+	R_RenderThread_Sync( "world" );
 	R_CancelLightSweep( this );
 	// free all the entityDefs, lightDefs, portals, etc
 	FreeWorld();
@@ -341,6 +343,123 @@ void idRenderWorldLocal::FreeDeferredLightDefs() {
 		delete light;
 	}
 	deferredFreeLightDefs.Clear();
+
+	for ( int i = 0; i < deferredFreeEntityDefs.Num(); i++ ) {
+		delete deferredFreeEntityDefs[i];
+	}
+	deferredFreeEntityDefs.Clear();
+
+	for ( int i = 0; i < pendingModelDeletes.Num(); i++ ) {
+		delete pendingModelDeletes[i];
+	}
+	pendingModelDeletes.Clear();
+}
+
+/*
+===================
+idRenderWorldLocal::QueueDefOp
+
+Returns NULL when no frame is in flight on the render thread, and the caller
+applies its change immediately.
+===================
+*/
+idRenderWorldLocal::pendingDefOp_t *idRenderWorldLocal::QueueDefOp( pendingDefOpType_t type, qhandle_t handle ) {
+	if ( !R_RenderThread_InFlight() || R_RenderThread_OnRenderThread() || R_RenderThread_FrontEndMayOverlap() ) {
+		return NULL;
+	}
+	pendingDefOp_t &op = pendingDefOps.Alloc();
+	op.type = type;
+	op.handle = handle;
+	op.winding = NULL;
+	return &op;
+}
+
+/*
+===================
+idRenderWorldLocal::FindPendingDefOp
+
+The latest queued update or free of a def, so the game reads back what it
+last wrote.
+===================
+*/
+const idRenderWorldLocal::pendingDefOp_t *idRenderWorldLocal::FindPendingDefOp( qhandle_t handle, bool light ) const {
+	for ( int i = pendingDefOps.Num() - 1; i >= 0; i-- ) {
+		const pendingDefOp_t &op = pendingDefOps[i];
+		if ( op.handle != handle ) {
+			continue;
+		}
+		if ( light ? ( op.type == PENDING_UPDATE_LIGHT || op.type == PENDING_FREE_LIGHT )
+				: ( op.type == PENDING_UPDATE_ENTITY || op.type == PENDING_FREE_ENTITY ) ) {
+			return &op;
+		}
+	}
+	return NULL;
+}
+
+/*
+===================
+idRenderWorldLocal::ApplyPendingDefOps
+
+Main thread, from R_RenderThread_Sync once the frame on the render thread has
+finished. Nothing is in flight, so each call takes its immediate path.
+===================
+*/
+void idRenderWorldLocal::ApplyPendingDefOps( void ) {
+	for ( int i = 0; i < pendingDefOps.Num(); i++ ) {
+		// nothing is in flight, so an applied call queues nothing more
+		pendingDefOp_t &op = pendingDefOps[i];
+		switch ( op.type ) {
+			case PENDING_UPDATE_ENTITY:
+				UpdateEntityDef( op.handle, &op.entity );
+				break;
+			case PENDING_FREE_ENTITY:
+				FreeEntityDef( op.handle );
+				break;
+			case PENDING_UPDATE_LIGHT:
+				UpdateLightDef( op.handle, &op.light );
+				break;
+			case PENDING_FREE_LIGHT:
+				FreeLightDef( op.handle );
+				break;
+			case PENDING_DECAL_ONTO_WORLD:
+				ProjectDecalOntoWorld( *op.winding, op.projectionOrigin, op.parallel, op.fadeDepth, op.material, op.startTime );
+				break;
+			case PENDING_DECAL:
+				ProjectDecal( op.handle, *op.winding, op.projectionOrigin, op.parallel, op.fadeDepth, op.material, op.startTime );
+				break;
+			case PENDING_OVERLAY:
+				ProjectOverlay( op.handle, op.localTextureAxis, op.material );
+				break;
+			case PENDING_REMOVE_DECALS:
+				RemoveDecals( op.handle );
+				break;
+		}
+		delete op.winding;
+		op.winding = NULL;
+	}
+	// keep the storage; the next tic queues about as many
+	pendingDefOps.SetNum( 0, false );
+}
+
+/*
+===================
+idRenderWorldLocal::DeleteEffectModel
+
+Effect snapshots are rebuilt every view and freed as effects end, often
+during the game tic. Their surfaces are draw surfaces of the frame in
+flight, and deleting them reaches the vertex cache, so a frame on the render
+thread defers the delete to R_ToggleSmpFrame.
+===================
+*/
+void idRenderWorldLocal::DeleteEffectModel( idRenderModel *model ) {
+	if ( model == NULL ) {
+		return;
+	}
+	if ( R_RenderThread_InFlight() && !R_RenderThread_OnRenderThread() ) {
+		pendingModelDeletes.Append( model );
+		return;
+	}
+	delete model;
 }
 
 /*
@@ -441,7 +560,7 @@ bool idRenderWorldLocal::UpdateEffectDef(qhandle_t effectHandle, const renderEff
 	def->updateFramenum = tr.frameCount;
 	if ( bse->ServiceEffect( def, effectTimeSeconds, effectTimeSeconds ) ) {
 		if ( def->dynamicModel ) {
-			delete def->dynamicModel;
+			DeleteEffectModel( def->dynamicModel );
 			def->dynamicModel = NULL;
 			def->dynamicModelFrameCount = 0;
 		}
@@ -465,7 +584,7 @@ void idRenderWorldLocal::FreeEffectDef(qhandle_t effectHandle) {
 	}
 
 	if (effectsDef[effectHandle]->dynamicModel) {
-		delete effectsDef[effectHandle]->dynamicModel;
+		DeleteEffectModel( effectsDef[effectHandle]->dynamicModel );
 		effectsDef[effectHandle]->dynamicModel = NULL;
 		effectsDef[effectHandle]->dynamicModelFrameCount = 0;
 	}
@@ -535,6 +654,13 @@ visible entities
 int c_callbackUpdate;
 
 void idRenderWorldLocal::UpdateEntityDef( qhandle_t entityHandle, const renderEntity_t *re ) {
+	if ( entityHandle >= 0 && entityHandle < entityDefs.Num() && entityDefs[entityHandle] != NULL ) {
+		// the frame on the render thread may still draw this def
+		if ( pendingDefOp_t *op = QueueDefOp( PENDING_UPDATE_ENTITY, entityHandle ) ) {
+			op->entity = *re;
+			return;
+		}
+	}
 	if ( r_skipUpdates.GetBool() ) {
 		return;
 	}
@@ -702,6 +828,9 @@ void idRenderWorldLocal::FreeEntityDef( qhandle_t entityHandle ) {
 		common->Printf( "idRenderWorld::FreeEntityDef: handle %i is NULL\n", entityHandle );
 		return;
 	}
+	if ( QueueDefOp( PENDING_FREE_ENTITY, entityHandle ) != NULL ) {
+		return;
+	}
 
 	// Drop the handle before the slot can be reused, or the next entity to take it
 	// inherits a ring it never asked for.
@@ -711,6 +840,13 @@ void idRenderWorldLocal::FreeEntityDef( qhandle_t entityHandle ) {
 
 	if ( session->writeDemo && def->archived ) {
 		WriteFreeEntity( entityHandle );
+	}
+	// a later entity in this slot draws its own in-world GUI, if any
+	FreeDemoGuiSurfaces( entityHandle );
+	// and a recording writes its first joints in full; playback keeps the
+	// handle's history, since a demo's DC_DELETE_ENTITYDEF is not always a free
+	if ( session->writeDemo != NULL && this == session->rw ) {
+		ResetDemoJointHistory( entityHandle );
 	}
 
 	// if we are playing a demo, these will have been freed
@@ -729,8 +865,14 @@ void idRenderWorldLocal::FreeEntityDef( qhandle_t entityHandle ) {
 	// revive this def's memoized draw-surf areas
 	R_InvalidateDrawSurfAreaMemoForEntity( def );
 
-	delete def;
 	entityDefs[ entityHandle ] = NULL;
+	if ( R_RenderThread_InFlight() ) {
+		// the frame on the render thread may still read def->parms through
+		// its viewEntitys; R_ToggleSmpFrame deletes it once that frame is done
+		deferredFreeEntityDefs.Append( def );
+		return;
+	}
+	delete def;
 }
 
 /*
@@ -752,6 +894,13 @@ const renderEntity_t *idRenderWorldLocal::GetRenderEntity( qhandle_t entityHandl
 		return NULL;
 	}
 
+	if ( const pendingDefOp_t *op = FindPendingDefOp( entityHandle, false ) ) {
+		if ( op->type == PENDING_FREE_ENTITY ) {
+			common->Printf( "idRenderWorld::GetRenderEntity: handle %i is NULL\n", entityHandle );
+			return NULL;
+		}
+		return &op->entity;
+	}
 	return &def->parms;
 }
 
@@ -786,6 +935,13 @@ Does not write to the demo file, which will only be done for visible lights
 =================
 */
 void idRenderWorldLocal::UpdateLightDef( qhandle_t lightHandle, const renderLight_t *rlight ) {
+	if ( lightHandle >= 0 && lightHandle < lightDefs.Num() && lightDefs[lightHandle] != NULL ) {
+		// the frame on the render thread may still read this light's parms
+		if ( pendingDefOp_t *op = QueueDefOp( PENDING_UPDATE_LIGHT, lightHandle ) ) {
+			op->light = *rlight;
+			return;
+		}
+	}
 	if ( r_skipUpdates.GetBool() ) {
 		static bool s_warned = false;
 		if ( !s_warned ) {
@@ -831,6 +987,20 @@ void idRenderWorldLocal::UpdateLightDef( qhandle_t lightHandle, const renderLigh
 		} else {
 			// if we are updating shadows, the prelight model is no longer valid
 			light->lightHasMoved = true;
+			// Whether the light is moving is asked of its geometry alone. The
+			// test above also fails for another shader or prelight model, and
+			// a light that has moved once has its prelight model dropped, so
+			// it fails on every later update of a light that now holds still.
+			if ( !( rlight->origin == light->parms.origin && rlight->axis == light->parms.axis
+					&& rlight->lightRadius == light->parms.lightRadius
+					&& rlight->lightCenter == light->parms.lightCenter
+					&& rlight->target == light->parms.target && rlight->up == light->parms.up
+					&& rlight->right == light->parms.right && rlight->start == light->parms.start
+					&& rlight->end == light->parms.end
+					&& rlight->pointLight == light->parms.pointLight
+					&& rlight->parallel == light->parms.parallel ) ) {
+				light->lastMovedFrameNum = tr.frameCount;
+			}
 			R_FreeLightDefDerivedData( light );
 		}
 	} else {
@@ -881,13 +1051,16 @@ void idRenderWorldLocal::FreeLightDef( qhandle_t lightHandle ) {
 		common->Printf( "idRenderWorld::FreeLightDef: handle %i is NULL\n", lightHandle );
 		return;
 	}
+	if ( QueueDefOp( PENDING_FREE_LIGHT, lightHandle ) != NULL ) {
+		return;
+	}
 
 	if ( session->writeDemo && light->archived ) {
 		WriteFreeLight( lightHandle );
 		light->archived = false;
 	}
 
-	if ( light->referencedFrameNum == tr.frameCount ) {
+	if ( light->referencedFrameNum == tr.frameCount || R_RenderThread_InFlight() ) {
 		deferredFreeLightDefs.Append( light );
 		lightDefs[lightHandle] = NULL;
 		return;
@@ -917,6 +1090,13 @@ const renderLight_t *idRenderWorldLocal::GetRenderLight( qhandle_t lightHandle )
 		return NULL;
 	}
 
+	if ( const pendingDefOp_t *op = FindPendingDefOp( lightHandle, true ) ) {
+		if ( op->type == PENDING_FREE_LIGHT ) {
+			common->Printf( "idRenderWorld::GetRenderLight: handle %i is NULL\n", lightHandle );
+			return NULL;
+		}
+		return &op->light;
+	}
 	return &def->parms;
 }
 
@@ -926,6 +1106,16 @@ idRenderWorldLocal::ProjectDecalOntoWorld
 ================
 */
 void idRenderWorldLocal::ProjectDecalOntoWorld( const idFixedWinding &winding, const idVec3 &projectionOrigin, const bool parallel, const float fadeDepth, const idMaterial *material, const int startTime ) {
+	// decal draw surfaces of the frame in flight index the decal arrays
+	if ( pendingDefOp_t *op = QueueDefOp( PENDING_DECAL_ONTO_WORLD, -1 ) ) {
+		op->winding = new idFixedWinding( winding );
+		op->projectionOrigin = projectionOrigin;
+		op->parallel = parallel;
+		op->fadeDepth = fadeDepth;
+		op->material = material;
+		op->startTime = startTime;
+		return;
+	}
 	int i, areas[10], numAreas;
 	const areaReference_t *ref;
 	const portalArea_t *area;
@@ -996,6 +1186,15 @@ void idRenderWorldLocal::ProjectDecal( qhandle_t entityHandle, const idFixedWind
 	if ( !def ) {
 		return;
 	}
+	if ( pendingDefOp_t *op = QueueDefOp( PENDING_DECAL, entityHandle ) ) {
+		op->winding = new idFixedWinding( winding );
+		op->projectionOrigin = projectionOrigin;
+		op->parallel = parallel;
+		op->fadeDepth = fadeDepth;
+		op->material = material;
+		op->startTime = startTime;
+		return;
+	}
 
 	const idRenderModel *model = def->parms.hModel;
 
@@ -1041,6 +1240,12 @@ void idRenderWorldLocal::ProjectOverlay( qhandle_t entityHandle, const idPlane l
 	if ( !def ) {
 		return;
 	}
+	if ( pendingDefOp_t *op = QueueDefOp( PENDING_OVERLAY, entityHandle ) ) {
+		op->localTextureAxis[0] = localTextureAxis[0];
+		op->localTextureAxis[1] = localTextureAxis[1];
+		op->material = material;
+		return;
+	}
 
 	const renderEntity_t *refEnt = &def->parms;
 
@@ -1079,6 +1284,9 @@ void idRenderWorldLocal::RemoveDecals( qhandle_t entityHandle ) {
 	if ( !def ) {
 		return;
 	}
+	if ( QueueDefOp( PENDING_REMOVE_DECALS, entityHandle ) != NULL ) {
+		return;
+	}
 
 	R_FreeEntityDefDecals( def );
 	R_FreeEntityDefOverlay( def );
@@ -1107,6 +1315,7 @@ to handle mirrors,
 ====================
 */
 void idRenderWorldLocal::RenderScene( const renderView_t *renderView, int renderFlags ) {
+	R_RenderThread_SyncFrontEnd( "render scene" );
 #ifndef	ID_DEDICATED
 	renderView_t	copy;
 
@@ -1131,13 +1340,14 @@ void idRenderWorldLocal::RenderScene( const renderView_t *renderView, int render
 	tr.guiModel->Clear();
 
 	int startTime = Sys_Milliseconds();
-	if ( tr.lastRenderTimeMsec > 0 ) {
+	const bool independent = (renderFlags & RF_INDEPENDENT_VIEW) != 0;
+	if ( !independent && tr.lastRenderTimeMsec > 0 ) {
 		const int elapsedMsec = startTime - tr.lastRenderTimeMsec;
 		tr.deltaTime = ( elapsedMsec > 0 ? elapsedMsec : 0 ) * 0.001f;
-	} else {
+	} else if ( !independent ) {
 		tr.deltaTime = 0.0f;
 	}
-	tr.lastRenderTimeMsec = startTime;
+	if (!independent) tr.lastRenderTimeMsec = startTime;
 
 	// setup view parms for the initial view
 	//
@@ -1155,13 +1365,15 @@ void idRenderWorldLocal::RenderScene( const renderView_t *renderView, int render
 		parms->renderView.forceUpdate = true;
 	}
 
-	// r_screenFraction below native on ES: render the world into a smaller rect
-	// and let the back end blit it back out to the view's native extents before
-	// any 2D is drawn, so the HUD and menus keep their own resolution. Everything
-	// derived from the viewport below -- this view's scissor, and the viewports of
-	// any mirror or portal subviews R_RenderView spawns from it -- picks the
-	// smaller space up from the crop automatically.
-	const bool sceneResolutionScaled = tr.PushSceneResolutionScale();
+	// r_screenFraction below native on ES, or the legacy mode 0 crop anywhere:
+	// render the world into a smaller rect before any 2D is drawn, so the HUD and
+	// menus keep their own resolution. On ES the back end blits it back out to the
+	// view's native extents. Everything derived from the viewport below -- this
+	// view's scissor, and the viewports of any mirror or portal subviews
+	// R_RenderView spawns from it -- picks the smaller space up from the crop
+	// automatically.
+	const bool sceneResolutionScaled = !independent && tr.PushSceneResolutionScale( parms->renderView );
+	parms->sceneResolutionScaled = sceneResolutionScaled;
 
 	// set up viewport, adjusted for resolution and OpenGL style 0 at the bottom
 	tr.RenderViewToViewport( &parms->renderView, &parms->viewport );
@@ -1182,7 +1394,7 @@ void idRenderWorldLocal::RenderScene( const renderView_t *renderView, int render
 
 	// use this time for any subsequent 2D rendering, so damage blobs/etc 
 	// can use level time
-	tr.SetFrameShaderTime( parms->renderView.time );
+	if (!independent) tr.SetFrameShaderTime( parms->renderView.time );
 
 	// see if the view needs to reverse the culling sense in mirrors
 	// or environment cube sides
@@ -1203,9 +1415,11 @@ void idRenderWorldLocal::RenderScene( const renderView_t *renderView, int render
 	}
 
 	// save this world for use by some console commands
-	tr.primaryWorld = this;
-	tr.primaryRenderView = *renderView;
-	tr.primaryView = parms;
+	if (!independent) {
+		tr.primaryWorld = this;
+		tr.primaryRenderView = *renderView;
+		tr.primaryView = parms;
+	}
 
 	// rendering this view may cause other views to be rendered
 	// for mirrors / portals / shadows / environment maps
@@ -1220,8 +1434,10 @@ void idRenderWorldLocal::RenderScene( const renderView_t *renderView, int render
 	}
 
 	// now write delete commands for any modified-but-not-visible entities, and
-	// add the renderView command to the demo
-	if ( session->writeDemo ) {
+	// add the renderView command to the demo. A demo recorded in VR plays the
+	// left eye, as the desktop mirror shows it: playback renders a frame's last
+	// view, which would otherwise be the right eye's
+	if ( session->writeDemo && !independent && R_VR_FrontEndEye() != 1 ) {
 		WriteRenderView( renderView );
 	}
 
@@ -1447,6 +1663,9 @@ static idRenderModel *R_GuiTraceModelForEntity( idRenderEntityLocal *def ) {
 }
 
 guiPoint_t	idRenderWorldLocal::GuiTrace( qhandle_t entityHandle, const idVec3 start, const idVec3 end ) const {
+	if ( FindPendingDefOp( entityHandle, false ) != NULL ) {
+		R_RenderThread_SyncFrontEnd( "trace" );
+	}
 	localTrace_t	local;
 	localTrace_t	bestLocal;
 	idVec3			localStart, localEnd;
@@ -1694,6 +1913,10 @@ static const rvDeclMatType *R_GetMaterialTypeForTrace( const idMaterial *shader,
 }
 
 bool idRenderWorldLocal::ModelTrace( modelTrace_t &trace, qhandle_t entityHandle, const idVec3 &start, const idVec3 &end, const float radius ) const {
+	if ( FindPendingDefOp( entityHandle, false ) != NULL ) {
+		// trace what the game last wrote: apply the queued update first
+		R_RenderThread_SyncFrontEnd( "trace" );
+	}
 	int i;
 	bool collisionSurface;
 	const modelSurface_t *surf;
@@ -1815,6 +2038,9 @@ const char* playerMaterialExcludeList[] = {
 };
 
 bool idRenderWorldLocal::Trace( modelTrace_t &trace, const idVec3 &start, const idVec3 &end, const float radius, bool skipDynamic, bool skipPlayer /*_D3XP*/ ) const {
+	if ( pendingDefOps.Num() > 0 ) {
+		R_RenderThread_SyncFrontEnd( "trace" );
+	}
 	areaReference_t * ref;
 	idRenderEntityLocal *def;
 	portalArea_t * area;
@@ -2130,6 +2356,7 @@ use it as an oportunity to size the interactionTable
 ===================
 */
 void idRenderWorldLocal::GenerateAllInteractions() {
+	R_RenderThread_Sync( "world" );
 	if ( !glConfig.isInitialized ) {
 		return;
 	}
@@ -2196,6 +2423,7 @@ idRenderWorldLocal::FreeInteractions
 ===================
 */
 void idRenderWorldLocal::FreeInteractions() {
+	R_RenderThread_Sync( "world" );
 	int			i;
 	idRenderEntityLocal	*def;
 
@@ -2671,7 +2899,7 @@ void idRenderWorldLocal::DebugSphere( const idVec4 &color, const idSphere &spher
 idRenderWorldLocal::DebugBounds
 ====================
 */
-void idRenderWorldLocal::DebugBounds( const idVec4 &color, const idBounds &bounds, const idVec3 &org, const int lifetime ) {
+void idRenderWorldLocal::DebugBounds( const idVec4 &color, const idBounds &bounds, const idVec3 &org, const int lifetime, bool depthTest ) {
 	int i;
 	idVec3 v[8];
 
@@ -2685,9 +2913,9 @@ void idRenderWorldLocal::DebugBounds( const idVec4 &color, const idBounds &bound
 		v[i][2] = org[2] + bounds[(i>>2)&1][2];
 	}
 	for ( i = 0; i < 4; i++ ) {
-		DebugLine( color, v[i], v[(i+1)&3], lifetime );
-		DebugLine( color, v[4+i], v[4+((i+1)&3)], lifetime );
-		DebugLine( color, v[i], v[4+i], lifetime );
+		DebugLine( color, v[i], v[(i+1)&3], lifetime, depthTest );
+		DebugLine( color, v[4+i], v[4+((i+1)&3)], lifetime, depthTest );
+		DebugLine( color, v[i], v[4+i], lifetime, depthTest );
 	}
 }
 
@@ -2883,6 +3111,7 @@ idRenderWorldLocal::RegenerateWorld
 ===============
 */
 void idRenderWorldLocal::RegenerateWorld() {
+	R_RenderThread_Sync( "world" );
 	R_RegenerateWorld_f( idCmdArgs() );
 }
 

@@ -1,5 +1,102 @@
 # UI product requirement register
 
+28 October 2026: the [model-scene foundation](document-format.md#model-scenes)
+adds bounded implementation evidence to `INV-013`: typed body/head/weapon
+scenes, separate skins, native colour/depth targets and an internal coverage
+resolve. Seven selected native UI suites and 36 actual Vulkan compiler cases
+pass; GL/Vulkan gameplay pose captures pass, including Vulkan language/video
+recreation. Failed fixture views, late precache warnings and unsupported/
+unqualified native cases remain explicit. Player Setup and both production
+previews remain outstanding; no requirement status, resource acceptance or
+final gate changes.
+
+25 October 2026: [tall views](retained-screens.md#tall-views-grow-the-lists-25-october-2026)
+add bounded UI-02 evidence to `LAY-021`. Load and Save Game, Demos and Join Game
+give a tall view's extra height to their list. The increment is audited against `137bd8d4bf2c08fabf5dc1e2ddd7ab44e36160fb`. No requirement status,
+migration acceptance or final gate changes.
+
+25 October 2026: [shared notices](retained-screens.md#shared-notices-and-a-lost-controller-25-october-2026)
+add bounded UI-03 evidence to `WID-026`. The notices follow the player across the
+retained menus, and a lost controller shows one until it returns. The increment is audited against `e28992e8ffbccde281e04b7f25722de47b903d79`. No requirement status,
+migration acceptance or final gate changes.
+
+25 October 2026: [full server names](retained-screens.md#full-server-names-25-october-2026)
+add bounded UI-03 evidence to `WID-020`. Join Game's details card names its
+server in full over the address. The increment is audited against `4d12fb9c86dcdced701b7ac2b60bac7d7f38220e`. No requirement status,
+migration acceptance or final gate changes.
+
+24 October 2026: [notices](retained-screens.md#notices-24-october-2026)
+add bounded UI-03 evidence to `WID-026` and `MOT-009`. Retained pages show
+section 13.13's notices; Join Game's favorites use them and a removal offers
+Undo. The increment is audited against `563dec70115155ec478a37859b39718b5e3ed3aa`. No requirement status,
+migration acceptance or final gate changes.
+
+24 October 2026: [loading rows](retained-screens.md#loading-rows-24-october-2026)
+add bounded UI-03 evidence to `WID-030` and `MOT-009`. Join Game shows its rows at
+rest while a scan has found nothing, and the first servers replace them with
+`row.reveal`. The increment is audited against `d8649f29d839060f27c27cc8f4ecd224bf006204`. No requirement status,
+migration acceptance or final gate changes.
+
+24 October 2026: [empty states](retained-screens.md#empty-states-24-october-2026)
+add bounded UI-03 evidence to `WID-030`. Load and Save Game, Demos and Join Game
+offer CLEAR FILTERS while a filter hides everything, and Join Game GET NEW LIST
+when it found no server, under a heading. The increment is audited against `e8a56dd5663cf7f85e7f48ea4e3262150fdfe750`. No requirement status,
+migration acceptance or final gate changes.
+
+24 October 2026: [View glyphs](input-routing.md#view-glyphs-24-october-2026)
+add bounded UI-02 evidence to `INP-011`. Each controller family draws the View
+button, which Join Game's details card shows at its corner for a controller. The increment is audited against `87444682f370b0db50b18f943cd40e2299a67fe9`. No requirement status,
+migration acceptance or final gate changes.
+
+24 October 2026: the [menu pages](retained-screens.md#narrow-views-24-october-2026)
+add bounded UI-02 evidence to `LAY-021`. Load and Save Game, Restart Level, Demos,
+Credits, Create Server, Join Game and the Arena fit views narrower than 4:3 with
+their prompt bars on the bottom band. The increment is audited against `e22da3be9914c88c36f7c18829f0cb96c1427f47`. No requirement status,
+migration acceptance or final gate changes.
+
+24 October 2026: [narrow views](retained-screens.md#narrow-views-24-october-2026)
+add bounded UI-02 evidence to `LAY-021`. The home screens, the Multiplayer page,
+the death screen and the multiplayer cards fit views narrower than 4:3 instead of
+clipping. The increment is audited against `f8d3b30a153d12939457dd2ba07c101eec446535`. No requirement status,
+migration acceptance or final gate changes.
+
+24 October 2026: [map catalogs](multiplayer-menus.md#map-catalogs-24-october-2026)
+add bounded UI-03 evidence to `FLOW-046` and `WID-005`. The Vote and Admin pages'
+map choices hold 128 maps a game type, the game's cap read by the generators. The
+increment is audited against `3132fa3be309a5c6f8af71207caedee0fc027366`. No requirement status, migration
+acceptance or final gate changes.
+
+24 October 2026: [the View button](input-routing.md#view-button-24-october-2026)
+adds bounded UI-02 evidence to `INP-011`. View runs a document's `onViewButton`
+(Back elsewhere and in dialogs or open lists), hides or shows Join Game's server
+details, and by default shows the scores while held in play. The increment is
+audited against `116b00bfd21a8c0ed101da46b3c84e94448ffa7d`. No requirement status, migration acceptance or final
+gate changes.
+
+24 October 2026: [Medical Labs implant captures](remastered-hud.md#medical-labs-implant-captures-24-october-2026)
+add bounded UI-04 evidence to `FLOW-062`. The retained overlay is driven through the
+level's own script and a real save at five aspects and in German. The increment is
+audited against `53e31d1e90b2284dc6fe6b16472caf81bad16714`. No requirement status, migration acceptance or final
+gate changes.
+
+24 October 2026: [list focus memory](input-routing.md#wrapping-menus-24-october-2026)
+adds bounded UI-02 evidence to `INP-010`. Scrolling lists remember their last
+focused control, and a directional move back into one returns there. The
+increment is audited against `623165435f858b70cfc2a0053fa8d240cc6696c9`. No requirement status, migration
+acceptance or final gate changes.
+
+24 October 2026: [dialog and Restart Level wraps](input-routing.md#wrapping-menus-24-october-2026)
+add bounded UI-02 evidence to `INP-010`. Every retained confirmation's two actions
+wrap Left and Right, and Restart Level's difficulties loop through RESTART LEVEL.
+The increment is audited against `fb6547f03d0f2c8b70fa4c120cad8943253be23a`. No requirement status, migration
+acceptance or final gate changes.
+
+24 October 2026: [wrapping menus](input-routing.md#wrapping-menus-24-october-2026)
+add bounded UI-02 evidence to `INP-010`. The home screens and menu pages wrap Up
+and Down through their menus and plinth links, and authored navigation passes a
+move through a target that cannot take focus. The increment is audited against
+`d376ec693290957f26728185cdf287e81d3c5147`. No requirement status, migration acceptance or final gate changes.
+
 24 October 2026: [Menu glyphs](input-routing.md#menu-glyphs-24-october-2026)
 add bounded UI-02 evidence to `INP-011`. Each controller family's Menu button
 glyph ends the Escape card's Admin Apply changes plate, which the button presses,
@@ -104,9 +201,9 @@ remain the detailed acceptance records: consolidation does not change any
 requirement ID, dependency, status, evidence or migration acceptance. The
 [visual specification](../ui-visual-design.md) remains normative.
 
-9 September 2026, revised through 21 October 2026. The
-[machine-readable register](product-requirements.json) contains **349
-requirements** for the complete UI product: 310 that define acceptance and 39
+9 September 2026, revised through 28 October 2026. The
+[machine-readable register](product-requirements.json) contains **350
+requirements** for the complete UI product: 311 that define acceptance and 39
 superseded rows kept for history. It expands
 the [archived completion scope](../archive/2026-10-18/plans/ui-product-completion.md), the
 [archived original delivery scope](../archive/2026-10-18/plans/idtech5-ui.md) and the normative
@@ -717,8 +814,71 @@ held in play, its toggle, the notices, single-player loading tips and the
 multiplayer Escape card. Each row keeps its unbuilt parts and qualification
 matrices as remaining.
 
-There are **120 partial, 229 pending and 0 verified requirements**, counting the
-39 superseded rows at their recorded states. `BEH-002`
+The [AUDIO page](retained-screens.md#the-audio-page-25-october-2026) moves `FLOW-003`
+from pending to partial: the stock AUDIO page's every row is reconstructed,
+applied through the session and read back. GAME, CONTROLS, Load Defaults,
+Player Setup, dependency explanations, bindings and the cancellation and
+failure scenarios remain.
+
+The [GAME OPTIONS page](retained-screens.md#the-game-options-page-25-october-2026) adds
+`FLOW-003` evidence: the stock page's every row is reconstructed, its CVar rows
+set through the adapter's allowlist and its computed rows through the stock
+choices. CONTROLS, Load Defaults, Player Setup and the rest of `FLOW-003`
+remain.
+
+The [CONTROLS page](retained-screens.md#the-controls-page-25-october-2026) adds
+`FLOW-003` evidence for the bindings: every stock binding, its key capture
+and clear. The settings screen itself, Load Defaults, Player Setup and the
+rest of `FLOW-003` remain.
+
+The [SETTINGS page](retained-screens.md#the-settings-page-26-october-2026)
+adds `FLOW-003` evidence for the settings screen's level: its buttons, the
+return onto each, Load Defaults' question and the stock hand-off. Player
+Setup and the rest of `FLOW-003` remain.
+
+On 28 October the SETTINGS hub was recovered into the main checkout, including
+the correction that keeps its Strogg-pause route out of the Load Game slot.
+The [acceptance-tool review](acceptance-transition.md) also adds tooling
+evidence to `QUAL-006`: committed records, actual image evidence and earlier
+binary/capture bindings are enforced. The checkpoint preserves all requirement
+statuses, every migration record and every gate. Earlier Vulkan front-end runs
+with unexpected early exits remain failed evidence; both cases subsequently
+pass in a coordinated runtime window without establishing the earlier cause.
+
+[Touch in the menus](retained-screens.md#touch-in-the-menus-1-november-2026)
+moves `INP-014` from pending to partial: a touch that moves past 8 dp is no
+longer a tap, one moved up or down in a scrolling container drags its
+content, and a finger leaves no cursor or hover behind. `WID-010` gains the
+touch drag. The rest of section 13.6's menu rules then narrow `INP-014`
+further: the pressed treatment shows at touch-down, a released drag keeps
+going as inertia, a list's rim light brightens at either end instead of the
+content stretching, a swipe across a tab strip changes tab and a 500 ms
+long-press opens a button's detail; the real menus' adapter now receives the
+finger as it moves. `WID-010` gains the inertia and the rim light. Haptics
+and device acceptance remain.
+
+[The window's safe area](retained-screens.md#the-windows-safe-area-1-november-2026)
+moves `LAY-016` from pending to partial: the retained menus keep their text
+and controls inside the platform window's safe area (a view-height canvas
+fits it, four read-only view sources give its insets, the generated menus
+make their root the safe area and reach their backdrops back out to the
+view's edges, and detail cards and opened lists stay inside it), with
+native tests at phone shapes. The HUD, the stock GUIs, swipe controls' 24 dp
+edge margin, fold and multi-window resizes and device acceptance remain.
+
+[The HUD's safe area](remastered-hud.md#the-windows-safe-area-2-november-2026)
+narrows `LAY-016`: each Remastered HUD edge anchor takes the larger of the
+player's Safe Area Inset and the window's inset, measured on the canvas
+ratio the HUD documents' runtime uses, and the center-left and center-right
+anchors center on the safe area's height, while the root and the layers that
+fill it stay full-bleed and a window without insets lays out as before.
+Native tests check the anchors and every Remastered document at portrait and
+landscape phone shapes, binding no evidence record. The stock GUIs (Classic
+included), multiplayer objective markers, swipe controls' 24 dp edge margin,
+fold and multi-window resizes and device acceptance remain.
+
+There are **123 partial, 232 pending and 0 verified requirements**, counting the
+42 superseded rows at their recorded states. `BEH-002`
 remains partial for the implemented settings transaction/service boundary.
 `BEH-005` remains partial for committed action delivery and cancellation; stock
 sounds and the complete device/modal/widget behavior still require implementation
@@ -806,7 +966,7 @@ complete source-bound mappings and evidence.
 | `RES-001`–`005` | Full material/movie/model operations, generated images and actual renderer resource accounting | M3, M4 |
 | `ART-001`–`037` | Measured component/icon libraries, exact visual tokens, panel/plate anatomy, all eight distinct families, complex-image exceptions, device glyphs, modern refinements, detailing, HUD gauge constructions, the crosshair and item icon catalogues, the traced HUD instruments, the title screen's emblem, the initializing screen's layers, the squad patches and The Awakening's icons and crosshairs | M2–M5 |
 | `MOT-001`–`016` | Continuous clocks, normative timing/easing, reversal/ownership, page/modal orchestration, stock choreography, sound, ambient loops/alarms, reduced motion, band motion with the sub-page step, HUD alarms and the translation and transmission effects | M1–M6 |
-| `FLOW-001`–`065` | Every menu/MP flow, HUD, communications, scope/vehicle, cinematic and scripted/world GUI; lifecycle, first-run setup, touch controls and editor, terminal input, modern screen patterns, HUD presets and layouts; the HUD's composition, gauges, strip, crosshair, messages and multiplayer HUD; objectives, boss, vehicle, scope and weapon displays; the scoreboard; the Remastered multiplayer top and chat; the multiplayer menus, loading, title and pause, initialization, four menu levels, Competitive HUD, spectator follow camera, expansion vehicle displays, Medical Labs implant activation, scope focus, recovery and death continuity | M2, M4, M5 |
+| `FLOW-001`–`067` | Every menu/MP flow, HUD, communications, scope/vehicle, cinematic and scripted/world GUI; lifecycle, first-run setup, touch controls and editor, terminal input, modern screen patterns, HUD presets and layouts; the HUD's composition, gauges, strip, crosshair, messages and multiplayer HUD; objectives, boss, vehicle, scope and weapon displays; the scoreboard; the Remastered multiplayer top and chat; the multiplayer menus, loading, title and pause, initialization, four menu levels, Competitive HUD, spectator follow camera, expansion vehicle displays, Medical Labs implant activation, scope focus, recovery and death continuity, the Awakening single-player HUD and multiplayer objective points of interest | M2, M4, M5 |
 | `ED-001`–`030` | Native workspace, canvas/constraints, components, vectors, motion/behavior, persistence/recovery, diagnostics and complete SP/MP delivery | M2, M3 |
 | `PERF-001`–`009` | Named optimized baselines, separate CPU/GPU telemetry, warm/cold runs, budgets, long-run plateau, measured optimization and mobile power limits | M3, M6 |
 | `QUAL-001`–`011` | Display/text/input/refresh/language/world extremes, independent visual review, stock parity, input/profile/device matrix, actual platforms and evidence provenance | M6 |
@@ -1047,3 +1207,82 @@ specification and the audio evidence document. The
 record the implementation, not acceptance. The increment audit
 (`validate_product_requirements.py`) passes against baseline `c12d36cda`; its report
 is `.tmp/audio/round2/register-increment.json` in the audio worktree.
+
+## Revision 20: objective points of interest
+
+Visual specification 1.28 adds objective points of interest to the multiplayer
+HUD's Remastered additions: flag bases, assault points and Dead Zone zones marked
+in the world with distance as their only text, their status carried by the
+symbols, off-screen bearings inside the safe frame, and the stereo VR HUD-plane
+projection. No active row admitted them: `FLOW-035` lists the Remastered
+multiplayer additions one by one and `FLOW-056` covers only the Remastered top.
+`FLOW-067` appends the scope and depends on both. It is pending; the
+implementation (`src/mpgame/mp/ObjectiveMarkers.cpp`) is recorded in
+[the HUD notes](remastered-hud.md), and its captures are not yet bound as
+evidence. No existing requirement, evidence record or supersession changes; the
+revision re-binds the visual specification and the three evidence records that
+bind `remastered-hud.md`. There are 350 rows, 311 active requirements and 39
+historical superseded rows; the 358 migration variants and seven final gates
+remain unaccepted.
+
+## Revision 22: the initializing screen's entrance and cadence
+
+Visual specification 1.37 gives the Remastered initializing screen an entrance
+and a smoother cadence. Startup repainted it only about eight times a second,
+with pauses of up to a second, so its turning rings stepped and stalled. It now
+repaints up to 60 times a second whenever loading offers a moment, its repaints
+taking at most half of the time while the entrance plays and a fifth after it.
+The 1.3 s entrance drops the mechanism from 1.8 times its size to its seat as
+its gears wind in and the clamps close, and each step's line rises into place
+while a marker glides along a cascading rule. `FLOW-057` quoted the 30 Hz
+ceiling and the step flicker, so `FLOW-069` supersedes it, carrying every other
+initializing rule. It is pending; engine traces and captures of the entrance
+bind no evidence record yet. The revision re-binds the visual specification.
+There are 352 rows, 312 active requirements and 40 historical superseded rows;
+the 358 migration variants and seven final gates remain unaccepted.
+
+## Revision 23: the title's signal
+
+Visual specification 1.43 shows the Remastered title's backdrop as a display
+signal, at the product owner's request: the levelshots dimmed by black at
+0.30, an ordered dither over them and their light, and brief signal faults
+when a picture changes and as the menu opens, leaves for a page and comes
+home. Reduced motion and reduced flashing drop the faults and keep the
+dither. `MOT-011` quoted the stock levelshot cross-fade, which the title no
+longer plays, so `MOT-017` supersedes it. `MOT-017` carries every other loop
+and alarm and sends the Remastered title's picture changes to the signal,
+while the stock menus keep the cross-fade. `MOT-018` is the signal itself.
+Both are pending. The implementation behind ui_retained is described in
+[the retained screens notes](retained-screens.md#13-november-2026-the-titles-signal),
+and its tests and captures bind no evidence record yet.
+
+The revision re-binds the visual specification and the records whose
+documents had changed since they were bound. The visual specification changed
+with 1.40 to 1.42. The `.rui` rename (`822de6800`) changed `bindings.md`,
+`multiplayer-menus.md`, `runtime-performance.md` and `value-controls.md`.
+The kick-vote change (`4a5c2a295`) changed `player-identity.md`, and the
+fight audit (`4f3bd6641`) changed `audio-voice-evidence.md`. No evidence scope
+or result changes. There are 354 rows, 313 active requirements and 41
+historical superseded rows; the 358 migration variants and seven final gates
+remain unaccepted.
+
+## Revision 24: the weapon strip's motion
+
+Visual specification 1.44 gives the Remastered weapon strip motion, at the
+product owner's request: it opens and closes over brief transitions instead
+of cutting, one ring travels from the weapon left to the one chosen, a refused
+choice (a weapon not carried or out of ammunition, or a next or previous that
+changes nothing) shakes the ring red and throbs an empty weapon's sign, and a
+tick marks the weapon a quick switch returns to. The Strogg strip, after
+stroggification, tunes in about its row, stretches its ring as it travels,
+sends an impulse when it lands and refuses in hard steps. Reduced motion keeps
+the ring, the red, the sign and the tick and drops the movement. `FLOW-032`
+closed the strip at once on firing, so `FLOW-070` supersedes it, carrying
+every construction, color and classic timing rule. It is pending; the
+generator's native checks and the game's new refusal event bind no evidence
+record yet. The revision re-binds the visual specification and the records
+on `retained-screens.md` and `audio-voice-evidence.md`, whose documents the
+audio and caption work changed after they were bound; no evidence scope or
+result changes. There are 355 rows, 313 active requirements and 42
+historical superseded rows; the 358 migration variants and seven final gates
+remain unaccepted.

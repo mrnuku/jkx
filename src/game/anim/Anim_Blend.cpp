@@ -382,8 +382,10 @@ const char *idAnim::AddFrameCommand( const idDeclModelDef *modelDef, const idLis
 		token.Split( *fc.parmList, ' ' );
 		fc.event = idEventDef::FindEvent( (*fc.parmList)[0] );
 		if( !fc.event ) {
+			// openQ4: format before the delete, which nulls the list
+			const char *errorText = va( "Event '%s' not found", (*fc.parmList)[0].c_str() );
 			SAFE_DELETE_PTR( fc.parmList );
-			return va( "Event '%s' not found", (*fc.parmList)[0].c_str() );
+			return errorText;
 		}
 		
 		fc.parmList->RemoveIndex( 0 );
@@ -689,27 +691,33 @@ const char *idAnim::AddFrameCommand( const idDeclModelDef *modelDef, const idLis
 		{
 			fc.string = new idStr( token );
 		}
+	// openQ4: these four took their argument as optional and then played the
+	// command through a NULL string. Refuse the line as the others do.
 	} else if ( token == "speak" )  {
 		fc.type = FC_AI_SPEAK;
-		if( src.ReadTokenOnLine( &token ) ) {
-			fc.string = new idStr( token );
+		if( !src.ReadTokenOnLine( &token ) ) {
+			return "Unexpected end of line";
 		}
+		fc.string = new idStr( token );
 	} else if ( token == "speak_random" )  {
 		fc.type = FC_AI_SPEAK_RANDOM;
-		if( src.ReadTokenOnLine( &token ) ) {
-			fc.string = new idStr( token );
+		if( !src.ReadTokenOnLine( &token ) ) {
+			return "Unexpected end of line";
 		}
+		fc.string = new idStr( token );
 //MCG - added attachment frame commands
 	} else if ( token == "attachment_hide" )  {
 		fc.type = FC_ACT_ATTACH_HIDE;
-		if( src.ReadTokenOnLine( &token ) ) {
-			fc.string = new idStr( token );
+		if( !src.ReadTokenOnLine( &token ) ) {
+			return "Unexpected end of line";
 		}
+		fc.string = new idStr( token );
 	} else if ( token == "attachment_show" )  {
 		fc.type = FC_ACT_ATTACH_SHOW;
-		if( src.ReadTokenOnLine( &token ) ) {
-			fc.string = new idStr( token );
+		if( !src.ReadTokenOnLine( &token ) ) {
+			return "Unexpected end of line";
 		}
+		fc.string = new idStr( token );
 // RAVEN END
 	} else {
 		return va( "Unknown command '%s'", token.c_str() );
@@ -3618,6 +3626,11 @@ size_t idAnimator::Allocated( void ) const {
 	return size;
 }
 
+// Older saves copied these arrays raw; the explicit fields keep that layout.
+static_assert( sizeof( idJointMat ) == 12 * sizeof( float ), "idJointMat save layout changed" );
+static_assert( sizeof( idJointQuat ) == 8 * sizeof( float ), "idJointQuat save layout changed" );
+static_assert( sizeof( idAFPoseJointMod ) == sizeof( int ) + 12 * sizeof( float ), "idAFPoseJointMod save layout changed" );
+
 /*
 =====================
 idAnimator::Save
@@ -3634,11 +3647,13 @@ void idAnimator::Save( idSaveGame *savefile ) const {
 
 	savefile->WriteInt( jointMods.Num() );
 	for( i = 0; i < jointMods.Num(); i++ ) {
-		savefile->Write( jointMods[ i ], sizeof( *jointMods[ i ] ) );
+		SaveCodec_WriteJointMod( *savefile, *jointMods[ i ] );
 	}
 	
 	savefile->WriteInt( numJoints );
-	savefile->Write( joints, numJoints * sizeof( joints[0] ) );
+	for( i = 0; i < numJoints; i++ ) {
+		SaveCodec_WriteJointMat( *savefile, joints[ i ] );
+	}
 
 	savefile->WriteInt( lastTransformTime );
 	savefile->WriteBool( stoppedAnimatingUpdate );
@@ -3648,13 +3663,17 @@ void idAnimator::Save( idSaveGame *savefile ) const {
 	savefile->WriteFloat( AFPoseBlendWeight );
 
 	savefile->WriteInt( AFPoseJoints.Num() );
-	savefile->Write( AFPoseJoints.Ptr(), idLib::SizeToInt( AFPoseJoints.MemoryUsed(), "idAnimator::Save" ) );
+	SaveCodec_WriteInts( *savefile, AFPoseJoints.Ptr(), AFPoseJoints.Num() );
 
 	savefile->WriteInt( AFPoseJointMods.Num() );
-	savefile->Write( AFPoseJointMods.Ptr(), idLib::SizeToInt( AFPoseJointMods.MemoryUsed(), "idAnimator::Save" ) );
+	for( i = 0; i < AFPoseJointMods.Num(); i++ ) {
+		SaveCodec_WritePoseJointMod( *savefile, AFPoseJointMods[ i ] );
+	}
 
 	savefile->WriteInt( AFPoseJointFrameSize );
-	savefile->Write( AFPoseJointFrame, AFPoseJointFrameSize * sizeof( AFPoseJointFrame[0] ) );
+	for( i = 0; i < AFPoseJointFrameSize; i++ ) {
+		SaveCodec_WriteJointQuat( *savefile, AFPoseJointFrame[ i ] );
+	}
 
 	savefile->WriteBounds( AFPoseBounds );
 	savefile->WriteInt( AFPoseTime );
@@ -3674,8 +3693,9 @@ void idAnimator::Save( idSaveGame *savefile ) const {
 =====================
 Anim_ReadSavedJointMod
 
-Joint modifiers are saved as raw jointMod_t records. One written before build
-1582 holds the shorter interpolator described in SaveGameReleases.h.
+Joint modifiers are saved field by field from payload version 5. Earlier
+payloads hold raw jointMod_t records, and one written before build 1582 holds
+the shorter interpolator described in SaveGameReleases.h.
 =====================
 */
 typedef struct {
@@ -3690,6 +3710,10 @@ typedef struct {
 } legacyJointMod_t;
 
 static void Anim_ReadSavedJointMod( idRestoreGame *savefile, jointMod_t &jointMod ) {
+	if ( savefile->GetOpenQ4SaveGameCompatibilityVersion() >= OPENQ4_SAVEGAME_PORTABLE_COMPATIBILITY_VERSION ) {
+		SaveCodec_ReadJointMod( *savefile, jointMod, JOINTMOD_COLLAPSE + 1 );
+		return;
+	}
 	if ( savefile->HasOpenQ4InterpolatorCacheSaveLayout() ) {
 		savefile->Read( &jointMod, sizeof( jointMod ) );
 		return;
@@ -3721,15 +3745,23 @@ void idAnimator::Restore( idRestoreGame *savefile ) {
 	const int maxSaveGameAnimatorItems = 4096;
 
 	savefile->ReadModelDef( modelDef );
-	savefile->ReadObject( entity );
+	// The owning entity assigned itself at construction. A saved pointer to
+	// another entity would let FreeData deactivate that one, even once deleted.
+	idEntity *savedEntity = NULL;
+	savefile->ReadObject( savedEntity );
+	if ( entity == NULL ) {
+		entity = savedEntity;
+	}
 
 	savefile->ReadInt( num );
 	if ( num < 0 || num > maxSaveGameAnimatorItems ) {
 		savefile->Error( "idAnimator::Restore: invalid joint modification count %d", num );
 	}
-	jointMods.SetNum( num );
+	// FreeData deletes every listed modifier, so list each record as soon as
+	// it is allocated rather than sizing the list over unset pointers.
+	jointMods.Clear();
 	for( i = 0; i < num; i++ ) {
-		jointMods[ i ] = new jointMod_t;
+		jointMods.Append( new jointMod_t );
 		Anim_ReadSavedJointMod( savefile, *jointMods[ i ] );
 	}
 	
@@ -3739,13 +3771,17 @@ void idAnimator::Restore( idRestoreGame *savefile ) {
 		savefile->Error( "idAnimator::Restore: invalid joint count %d", numJoints );
 	}
 	if ( numJoints != expectedJoints ) {
-		savefile->Error( "idAnimator::Restore: saved joint count %d does not match model joint count %d", numJoints, expectedJoints );
+		// Name the entity and model: the count alone cannot be traced to the content.
+		savefile->Error( "idAnimator::Restore: '%s' saved joint count %d does not match model '%s' joint count %d",
+			entity ? entity->GetName() : "<no entity>", numJoints, modelDef ? modelDef->GetName() : "<none>", expectedJoints );
 	}
 //RAVEN BEGIN
 //amccarthy: Added allocation tag
 	joints = numJoints ? (idJointMat *) Mem_Alloc16( numJoints * sizeof( joints[0] ), MA_ANIM ) : NULL;
 //RAVEN END
-	savefile->Read( joints, numJoints * sizeof( joints[0] ) );
+	for( i = 0; i < numJoints; i++ ) {
+		SaveCodec_ReadJointMat( *savefile, joints[ i ] );
+	}
 
 	savefile->ReadInt( lastTransformTime );
 	savefile->ReadBool( stoppedAnimatingUpdate );
@@ -3760,7 +3796,7 @@ void idAnimator::Restore( idRestoreGame *savefile ) {
 	}
 	AFPoseJoints.SetGranularity( 1 );
 	AFPoseJoints.SetNum( num );
-	savefile->Read( AFPoseJoints.Ptr(), idLib::SizeToInt( AFPoseJoints.MemoryUsed(), "idAnimator::Restore" ) );
+	SaveCodec_ReadInts( *savefile, AFPoseJoints.Ptr(), AFPoseJoints.Num() );
 
 	savefile->ReadInt( num );
 	if ( num < 0 || num > maxSaveGameAnimatorItems ) {
@@ -3768,14 +3804,18 @@ void idAnimator::Restore( idRestoreGame *savefile ) {
 	}
 	AFPoseJointMods.SetGranularity( 1 );
 	AFPoseJointMods.SetNum( num );
-	savefile->Read( AFPoseJointMods.Ptr(), idLib::SizeToInt( AFPoseJointMods.MemoryUsed(), "idAnimator::Restore" ) );
+	for( i = 0; i < AFPoseJointMods.Num(); i++ ) {
+		SaveCodec_ReadPoseJointMod( *savefile, AFPoseJointMods[ i ], AF_JOINTMOD_BOTH + 1 );
+	}
 
 	savefile->ReadInt( AFPoseJointFrameSize );
 	if ( AFPoseJointFrameSize < 0 || AFPoseJointFrameSize > maxSaveGameAnimatorItems ) {
 		savefile->Error( "idAnimator::Restore: invalid AF pose joint frame size %d", AFPoseJointFrameSize );
 	}
 	AFPoseJointFrame = AFPoseJointFrameSize ? (idJointQuat *)Mem_Alloc16( AFPoseJointFrameSize * sizeof( AFPoseJointFrame[0] ), MA_ANIM ) : NULL;
-	savefile->Read( AFPoseJointFrame, AFPoseJointFrameSize * sizeof( AFPoseJointFrame[0] ) );
+	for( i = 0; i < AFPoseJointFrameSize; i++ ) {
+		SaveCodec_ReadJointQuat( *savefile, AFPoseJointFrame[ i ] );
+	}
 
 	savefile->ReadBounds( AFPoseBounds );
 	savefile->ReadInt( AFPoseTime );
@@ -4470,6 +4510,14 @@ idAnimator::AimJointAt
 void idAnimator::AimJointAt ( jointHandle_t jointnum, const idVec3& pos, const int currentTime ) {
 	jointMod_t *jointMod;
 
+	// openQ4: SetJointPos and SetJointAxis refuse a joint the model does not
+	// have; these four did not, and a mod made for INVALID_JOINT has CreateFrame
+	// read and write joint -1. Weapons pass handles looked up by name on the
+	// world model (the gauntlet's blade, the nailgun's drum) without checking.
+	if ( !modelDef || !modelDef->ModelHandle() || ( jointnum < 0 ) || ( jointnum >= numJoints ) ) {
+		return;
+	}
+
 	jointMod = FindJointMod ( jointnum );	
 
 	idVec3	offset;
@@ -4501,6 +4549,10 @@ idAnimator::SetJointAngularVelocity
 void idAnimator::SetJointAngularVelocity ( jointHandle_t jointnum, const idAngles& vel, const int currentTime, const int blendTime ) {
 	jointMod_t *jointMod;
 
+	if ( !modelDef || !modelDef->ModelHandle() || ( jointnum < 0 ) || ( jointnum >= numJoints ) ) {
+		return;
+	}
+
 	jointMod = FindJointMod ( jointnum );
 
 	if ( !jointMod->lastTime ) {
@@ -4526,6 +4578,10 @@ idAnimator::GetJointAngularVelocity
 =====================
 */
 idAngles idAnimator::GetJointAngularVelocity ( jointHandle_t jointnum, const int currentTime ) {
+	if ( !modelDef || !modelDef->ModelHandle() || ( jointnum < 0 ) || ( jointnum >= numJoints ) ) {
+		return ang_zero;
+	}
+
 	jointMod_t *jointMod = FindJointMod ( jointnum );
 
 	return jointMod->angularVelocity.GetCurrentValue( currentTime );
@@ -4537,6 +4593,10 @@ idAnimator::GetJointAngularVelocity
 =====================
 */
 void idAnimator::ClearJointAngularVelocity ( jointHandle_t jointnum ) {
+	if ( !modelDef || !modelDef->ModelHandle() || ( jointnum < 0 ) || ( jointnum >= numJoints ) ) {
+		return;
+	}
+
 	jointMod_t *jointMod = FindJointMod ( jointnum );
 
 	jointMod->angularVelocity.Init( 0, 0, 0, 0, jointMod->angularVelocity.GetStartValue() - jointMod->angularVelocity.GetStartValue(), jointMod->angularVelocity.GetStartValue() - jointMod->angularVelocity.GetStartValue() );

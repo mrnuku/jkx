@@ -80,6 +80,7 @@ public:
 	bool					IsLinked( void ) const;				// returns true if the clip model is linked
 	bool					IsEnabled( void ) const;			// returns true if enabled for collision detection
 	bool					IsEqual( const idTraceModel &trm ) const;
+	bool					HasCollisionModel( void ) const;	// true if this clip model can be tested by collisionModelManager
 	idCollisionModel *		GetCollisionModel( void ) const;	// returns handle used to collide vs this model
 	const idTraceModel *	GetTraceModel( void ) const;
 	void					GetMassProperties( const float density, float &mass, idVec3 &centerOfMass, idMat3 &inertiaTensor ) const;
@@ -97,6 +98,7 @@ private:
 	idEntity *				entity;					// entity using this clip model
 	int						id;						// id for entities that use multiple clip models
 	idEntity *				owner;					// owner of the entity that owns this clip model
+	unsigned int			ownerSpawnId;			// runtime generation; existing saves store the owner object
 	idVec3					origin;					// origin of clip model
 	idMat3					axis;					// orientation of clip model
 	idBounds				bounds;					// bounds
@@ -171,14 +173,6 @@ ID_INLINE int idClipModel::GetId( void ) const {
 	return id;
 }
 
-ID_INLINE void idClipModel::SetOwner( idEntity *newOwner ) {
-	owner = newOwner;
-}
-
-ID_INLINE idEntity *idClipModel::GetOwner( void ) const {
-	return owner;
-}
-
 ID_INLINE const idBounds &idClipModel::GetBounds( void ) const {
 	return bounds;
 }
@@ -213,6 +207,10 @@ ID_INLINE bool idClipModel::IsEnabled( void ) const {
 
 ID_INLINE bool idClipModel::IsEqual( const idTraceModel &trm ) const {
 	return ( traceModelIndex != -1 && *GetCachedTraceModel( traceModelIndex ) == trm );
+}
+
+ID_INLINE bool idClipModel::HasCollisionModel( void ) const {
+	return ( collisionModel != NULL || traceModelIndex != -1 );
 }
 
 ID_INLINE const idTraceModel *idClipModel::GetTraceModel( void ) const {

@@ -63,6 +63,7 @@ void VectorElement::CopyArtworkFrom(const VectorElement& source) {
 	coordinatesImage=source.coordinatesImage; additiveImage=source.additiveImage; imageSource=source.imageSource;
 	imageCoordinates=std::make_shared<ImageCoordinates>(*source.imageCoordinates); imageSampling=source.imageSampling;
 	replayOpacity=source.replayOpacity ? std::make_shared<float>(*source.replayOpacity) : nullptr;
+	backdropFault=source.backdropFault ? std::make_shared<std::array<float,3>>(*source.backdropFault) : nullptr;
 	replayText=source.replayText;
 	imageTexture={}; imageGeometry={};
 }
@@ -185,7 +186,17 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 		const auto output = options.transform;
 		// Round upwards with headroom: sub-pixel float noise during rotation must
 		// not invalidate a mesh, and curve error stays below tolerance at this DPI.
-		const double scale = (std::round(output.MaximumScale()*64)+1)/64;
+		const double needed = output.MaximumScale();
+		double scale = (std::round(needed*64)+1)/64;
+		// A scale in motion (a zoom) would compile every frame. Keep a compilation
+		// while it is finer than needed by at most a sqrt(2) step; a growing scale
+		// compiles one step ahead. A scale at rest compiles exactly again.
+		if (cachedLocalMesh && !cache.empty() && std::abs(needed-localScale) > needed*1e-4) {
+			const double compiled = cache.front().signature[2], step = std::sqrt(2.0);
+			if (compiled >= scale && compiled <= scale*step) scale = compiled;
+			else if (needed > localScale) scale = (std::round(needed*step*64)+1)/64;
+		}
+		localScale = needed;
 		localTransform.SetColumns({float(output.a/scale),float(output.b/scale),0,0},
 			{float(output.c/scale),float(output.d/scale),0,0}, {0,0,1,0},
 			{float(output.tx),float(output.ty),0,1});
@@ -248,17 +259,22 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	if (sliding && !state.scissor_region.Valid()) {
 		// The view's region slides across a moving element, and each new block
 		// would recompile it (a scrolling data layer several views tall). Its
-		// own box does not move in this space: cover that instead, while it is
-		// no larger than a few views, and keep the phases' compilations.
+		// own box does not move in this space: cover that as well, while the
+		// two are no larger than a few views, and keep the phases' compilations.
+		// The view's region stays covered: a path may draw outside its box (a
+		// framing band reaches far past the view so a dock slide never shows
+		// its end), and the box alone cut the band where it had slid from.
 		const auto& t = options.transform;
 		const double xs[4] = {t.tx,t.tx+t.a*options.widthDp,t.tx+t.c*options.heightDp,t.tx+t.a*options.widthDp+t.c*options.heightDp};
 		const double ys[4] = {t.ty,t.ty+t.b*options.widthDp,t.ty+t.d*options.heightDp,t.ty+t.b*options.widthDp+t.d*options.heightDp};
 		const VectorPixelBounds own{lower(*std::min_element(xs,xs+4)),lower(*std::min_element(ys,ys+4)),
 			upper(*std::max_element(xs,xs+4)),upper(*std::max_element(ys,ys+4))};
-		const double ownArea = double(own.right-own.left)*double(own.bottom-own.top);
 		const bool outgrows = own.left < cachedBounds.left || own.top < cachedBounds.top || own.right > cachedBounds.right ||
 			own.bottom > cachedBounds.bottom;
-		if (outgrows && ownArea <= 4.0*std::max(1.0,double(viewport.x)*double(viewport.y))) cachedBounds = own;
+		const VectorPixelBounds both{std::min(own.left,cachedBounds.left),std::min(own.top,cachedBounds.top),
+			std::max(own.right,cachedBounds.right),std::max(own.bottom,cachedBounds.bottom)};
+		const double bothArea = double(both.right-both.left)*double(both.bottom-both.top);
+		if (outgrows && bothArea <= 4.0*std::max(1.0,double(viewport.x)*double(viewport.y))) cachedBounds = both;
 	}
 	if (localMesh) cachedBounds = {}; // Final clipping belongs to the render manager.
 	else options.pixelBounds = cachedBounds;
@@ -581,8 +597,15 @@ void VectorElement::Configure(const Node& node, Host& owner, RuntimeStatistics& 
 	additiveImage=node.properties.contains("image-blend") && node.properties.at("image-blend").text=="additive";
 	imageSource=node.properties.contains("image") ? node.properties.at("image").text : "";
 	imageCoordinates=std::make_shared<ImageCoordinates>(ImageCoordinates{0,0,1,1}); imageTexture={}; imageGeometry={};
+	if (node.model) (*imageCoordinates)[3]=-1; // Engine targets have their origin at the lower edge.
 	for (const auto* property : {"image-offset-x","image-offset-y","image-scale-x","image-scale-y"})
 		if (const auto found=node.properties.find(property);found!=node.properties.end()) SetImageCoordinate(property,found->second.data[0]);
+	backdropFault.reset();
+	for (const auto* property : {"backdrop-dither","backdrop-glitch","backdrop-glitch-phase"})
+		if (const auto found=node.properties.find(property);found!=node.properties.end()) {
+			if (!backdropFault) backdropFault=std::make_shared<std::array<float,3>>(std::array<float,3>{0,0,0});
+			SetBackdropFault(BackdropFaultIndex(property),float(found->second.data[0]));
+		}
 }
 namespace {
 class VectorMask final : public Rml::Decorator {

@@ -55,8 +55,13 @@ struct Cvar {
     bool IsModified(){return modified;} void ClearModified(){modified=false;}
     int GetInteger()const{return value;} bool GetBool()const{return value!=0;}
 } r_swapInterval,r_rendererMetrics,r_hiddenWindow;
+static Cvar r_vkResourceProfile{false,0};
+static struct { unsigned long long frames=0, barriers=0, submissions=0; } vkResourceProfile;
 enum {RENDERER_WAIT_FRAME_FENCE,RENDERER_WAIT_SWAPCHAIN_IMAGE,RENDERER_PRESENT_WINDOW_STATE,RENDERER_PRESENT_CONTEXT,RENDERER_PRESENT_SWAP};
 static unsigned long long R_RendererMetrics_CpuClock(){return 0;}
+static void R_RenderThread_Sync(const char*){} // no render thread in this harness
+static bool onRenderThread=false,vkThreadedRecreatePending=false;
+static bool R_RenderThread_OnRenderThread(){return onRenderThread;}
 static void R_RendererMetrics_EndWaitPhase(int,unsigned long long){}
 static void R_RendererMetrics_EndUploadRetirement(unsigned long long){}
 static void R_RendererMetrics_EndPresentPhase(int,unsigned long long){}
@@ -70,12 +75,17 @@ static int recreateCalls=0,submitCalls=0,presentCalls=0,acquireCalls=0,waitCalls
 static bool withheldOkay=true;
 static uint32_t submittedWaits=0,submittedSignals=0;
 struct Common { template<class... T> void Warning(const char*,T...){} template<class... T> void Printf(const char*,T...){} } commonObject,*common=&commonObject;
-struct { int frameCount=1; } tr;
+struct { int frameCount=1; bool takingScreenshot=false; } tr;
+struct { int frameCount=1; } backEnd;
+struct viewDef_t { struct { int x1=0,y1=0,x2=255,y2=255; } viewport; };
+static bool hdrSceneRequested=false;
+static bool VK_PostProcess_HDRSceneRequested(){return hdrSceneRequested;}
 constexpr int VK_FRAMES_IN_FLIGHT=2;
 struct Context {
     bool initialized=true,presentationBlocked=false,uploadBatchOpen=false,uploadBatchInFlight=false;
     bool surfaceLost=false,surfaceExtentZero=false;
     VkDevice device=handle<VkDevice>(1); VkQueue graphicsQueue=handle<VkQueue>(2);
+    VkInstance instance=handle<VkInstance>(40); uint32_t graphicsQueueFamily=0;
     VkPhysicalDevice physicalDevice=handle<VkPhysicalDevice>(30); VkSurfaceKHR surface=handle<VkSurfaceKHR>(31);
     VmaAllocator allocator=(void*)1;
     VkSwapchainKHR swapchain=handle<VkSwapchainKHR>(3);
@@ -105,12 +115,14 @@ struct vkRing_t { void* mapped=nullptr; int cursor=0; VmaAllocation allocation=n
 struct Pipeline { VkPipeline pipeline{}; };
 struct Executor {
     bool frameOpen=false,acquireWaitPending=false,displayColorMapped=false;
+    bool acquireTimedOut=false; int acquireTimeoutFrame=0;
     int frameSlot=0; uint32_t swapImageIndex=0; VkCommandBuffer cmd=handle<VkCommandBuffer>(4);
-    VkImage frameImage{}; VkImageView frameImageView{}; bool framePresentable=false;
+    VkImage frameImage{}; VkImageView frameImageView{}; bool framePresentable=false,windowless=false;
     vkRing_t vertexRings[2],indexRings[2],uniformRings[2];
     int temporalNativeWidth=0,temporalNativeHeight=0,temporalHistoryGenerationSeen=0;
     VkFormat temporalSwapchainFormat=VK_FORMAT_UNDEFINED,pipelineTargetFormat=VK_FORMAT_R8G8B8A8_UNORM;
-    VkPipeline casterPipeline{},pointCasterPipeline{},displayColorPipeline{};
+    VkPipeline casterPipeline[2]{},pointCasterPipeline[2]{},displayColorPipeline{},displayColorVRPipelines[2]{};
+    VkFormat displayColorVRFormat=VK_FORMAT_UNDEFINED; unsigned displayColorVRMapped=0;
     VkDescriptorPool descriptorPool{}; VkDescriptorSet retiredSets[2][4]{}; int numRetiredSets[2]{};
     void *activeRenderTexture=nullptr,*activeColorEntry=nullptr,*activeDepthEntry=nullptr;
     void *activeColorEntries[4]{};VkImageView activeColorAttachmentViews[4]{};int activeCubeFace=0;
@@ -118,10 +130,24 @@ struct Executor {
     int vertMemo[2]{},idxMemo[2]{},gpuSkinningMemo[2]{};
 PIPELINE_FIELDS
 } vkExec;
+// an eye or the VR virtual screen as the default output; every frame opens on
+// the window, and without a VR frame never without it
+static bool vkExecVROutputActive=false;
+static VkExtent2D VK_Exec_DefaultExtent(){return vkCtx.swapchainExtent;}
+static bool VK_VR_FrameMayOpenWithoutWindow(bool* forced){if(forced)*forced=false;return false;}
+static bool VK_VR_BindWindowStandIn(){assert(!"no VR frame opens without its window here");return false;}
 static bool VK_GuiExecutor_FrameIsOpen(){return vkExec.frameOpen;}
-// Surface recovery rebuilds the surface and swapchain (VulkanDevice.cpp); the
-// double records the request and clears the loss when the window cooperates.
-static bool VK_Device_RecoverSurface(){calls.emplace_back("recover-surface");++recoverCalls;if(recoverOkay)vkCtx.surfaceLost=false;return recoverOkay;}
+// Save-preview ownership is covered by the checkpoint capture fixtures.
+static void VK_ConsumeSavePreview(int){}
+static void RB_QueueSavePreview(){}
+bool VK_Device_RecoverSurface();
+static bool CreateVulkanSurface(void*,unsigned long long* surface){
+    assert(!onRenderThread);calls.emplace_back("recover-surface");++recoverCalls;*surface=31;return recoverOkay;
+}
+struct WindowServices { bool (*CreateVulkanSurface)(void*,unsigned long long*)=::CreateVulkanSurface; } windowServices,*vkWindowServices=&windowServices;
+static void VK_Device_DestroySwapchainObjects(){assert(!onRenderThread);calls.emplace_back("destroy-swapchain");}
+static void vkDestroySurfaceKHR(VkInstance,VkSurfaceKHR,const void*){assert(!onRenderThread);}
+static VkResult vkGetPhysicalDeviceSurfaceSupportKHR(VkPhysicalDevice,uint32_t,VkSurfaceKHR,VkBool32* result){*result=VK_TRUE;return VK_SUCCESS;}
 static bool VK_Device_SurfaceExtentChanged(){return surfaceExtentChanged;}
 // The withheld-image drill (r_vkPresentationFailureTest 3) runs before each
 // acquisition; the double records that and can report a failed release.
@@ -174,12 +200,16 @@ static VkResult vkQueueSubmit2(VkQueue,uint32_t,const VkSubmitInfo2* info,VkFenc
     submittedWaits=info->waitSemaphoreInfoCount;submittedSignals=info->signalSemaphoreInfoCount;return queueResult;
 }
 static VkResult vkQueuePresentKHR(VkQueue,const VkPresentInfoKHR*){calls.emplace_back("present");++presentCalls;return presentResult;}
+// presented-frame timing is off in these doubles (r_vkPresentTiming 0): no id is chained
+static uint64_t VK_PresentTiming_NextId(){return 0;}
+static void VK_PresentTiming_Presented(uint64_t){}
 '''
 
 SWAPCHAIN_SUPPORT = r'''
 // Only swapchain allocation is doubled: the production interval policy,
 // present-mode selection and recreation scope execute around this boundary.
 static bool VK_Device_CreateSwapchain(){
+    assert(!onRenderThread);
     ++recreateCalls;
     if(!recreateOkay)return false;
     const int interval=VK_Device_RequestedSwapInterval();
@@ -226,6 +256,7 @@ static bool SDL3_ApplySwapInterval(){return glSetOkay;}
 CASES = r'''
 static renderDisplayPresentation_t snapshot(){renderDisplayPresentation_t s{};R_GetDisplayPresentation(&s);return s;}
 static void reset(){
+    onRenderThread=vkThreadedRecreatePending=false;
     queueResult=presentResult=endResult=flushResult=waitResult=resetResult=beginResult=resetFenceResult=idleResult=acquireResult=uploadResult=VK_SUCCESS;
     recreateOkay=executorOkay=recoverOkay=true;surfaceExtentChanged=false;surfaceExtent={1280,720};
     calls.clear();recreateCalls=submitCalls=presentCalls=acquireCalls=waitCalls=timingFailures=recoverCalls=withheldCalls=0;
@@ -242,6 +273,28 @@ static void stopped(){
     const auto after=snapshot();assert(after.presentedSequence==before.presentedSequence && !after.available);
 }
 int main(){
+    viewDef_t capture;
+    assert(!VK_TemporalPresentation_HDRCaptureInFrame(&capture));
+    tr.takingScreenshot=true;
+    assert(!VK_TemporalPresentation_HDRCaptureInFrame(&capture));
+    hdrSceneRequested=true;
+    assert(VK_TemporalPresentation_HDRCaptureInFrame(&capture));
+    assert(!VK_TemporalPresentation_HDRCaptureInFrame(nullptr));
+    capture.viewport={0,0,1279,719};
+    assert(VK_TemporalPresentation_HDRCaptureInFrame(&capture));
+    capture.viewport.x2=1280;
+    assert(!VK_TemporalPresentation_HDRCaptureInFrame(&capture));
+    capture.viewport={0,0,255,720};
+    assert(!VK_TemporalPresentation_HDRCaptureInFrame(&capture));
+    capture.viewport={-1,0,255,255};
+    assert(!VK_TemporalPresentation_HDRCaptureInFrame(&capture));
+    capture.viewport={0,-1,255,255};
+    assert(!VK_TemporalPresentation_HDRCaptureInFrame(&capture));
+    capture.viewport={5,0,4,255};
+    assert(!VK_TemporalPresentation_HDRCaptureInFrame(&capture));
+    capture.viewport={0,5,255,4};
+    assert(!VK_TemporalPresentation_HDRCaptureInFrame(&capture));
+    tr.takingScreenshot=hdrSceneRequested=false;
     static_assert(std::is_standard_layout_v<renderDisplayPresentation_t> && std::is_trivially_copyable_v<renderDisplayPresentation_t>);
     auto s=snapshot();assert(!s.available && s.generation==0);
     R_GetDisplayPresentation(nullptr);
@@ -296,13 +349,33 @@ int main(){
     assert(!VK_GuiExecutor_BeginFrame() && recoverCalls==1 && !vkCtx.presentationBlocked && !vkExec.frameOpen);
     acquireResult=VK_SUCCESS;open();assert(VK_GuiExecutor_SubmitFrame(true));
     reset();vkCtx.surfaceLost=true;open();assert(recoverCalls==1 && !vkCtx.surfaceLost);assert(VK_GuiExecutor_SubmitFrame(true));
+    // The worker queues recovery; no window/surface/device teardown runs there.
+    reset();onRenderThread=true;
+    assert(!VK_Device_RecreateSwapchain() && vkThreadedRecreatePending && recreateCalls==0);
+    assert(calls.empty());onRenderThread=false;VK_Device_CompleteThreadedRecovery();
+    assert(recreateCalls==1 && !vkThreadedRecreatePending);
+    VK_Device_CompleteThreadedRecovery();assert(recreateCalls==1);
+    reset();onRenderThread=true;
+    assert(!VK_Device_RecoverSurface() && vkThreadedRecreatePending && vkCtx.surfaceLost);
+    assert(calls.empty() && recoverCalls==0);
+    onRenderThread=false;VK_Device_CompleteThreadedRecovery();
+    assert(recoverCalls==1 && !vkCtx.surfaceLost && !vkThreadedRecreatePending);
+    reset();onRenderThread=true;open();presentResult=VK_ERROR_OUT_OF_DATE_KHR;
+    assert(VK_GuiExecutor_SubmitFrame(true) && vkThreadedRecreatePending && recreateCalls==0);
+    onRenderThread=false;VK_Device_CompleteThreadedRecovery();assert(recreateCalls==1);
+    reset();onRenderThread=true;acquireResult=VK_ERROR_SURFACE_LOST_KHR;
+    assert(!VK_GuiExecutor_BeginFrame() && vkThreadedRecreatePending && recoverCalls==0);
+    onRenderThread=false;VK_Device_CompleteThreadedRecovery();assert(recoverCalls==1);
     // An acquisition timeout acquired and signaled nothing: skip the frame,
-    // never latch, and acquire normally on the next one.
+    // never latch presentation, and acquire normally on the next one. The
+    // frame's later commands do not wait out the timeout again (REN-04).
     for(VkResult skipped:{VK_TIMEOUT,VK_NOT_READY}){
-        reset();acquireResult=skipped;baseline=snapshot();
+        reset();vkExec.acquireTimedOut=false;acquireResult=skipped;baseline=snapshot();
         assert(!VK_GuiExecutor_BeginFrame() && !vkCtx.presentationBlocked && !vkExec.frameOpen && submitCalls==0);
         assert(snapshot().outcome==RDP_ACQUIRE_FAILED);
-        acquireResult=VK_SUCCESS;open();assert(VK_GuiExecutor_SubmitFrame(true));
+        const int attempts=acquireCalls;acquireResult=VK_SUCCESS;
+        assert(!VK_GuiExecutor_BeginFrame() && acquireCalls==attempts && !vkExec.frameOpen);
+        ++backEnd.frameCount;open();assert(VK_GuiExecutor_SubmitFrame(true));
     }
     // A hidden window renders offscreen. However the presentation engine would
     // answer, nothing is acquired, withheld, waited on, signaled or presented,
@@ -421,10 +494,13 @@ def main():
     source += SWAPCHAIN_SUPPORT
     source += method(device, "void VK_Device_BlockPresentation( renderDisplayOutcome_t outcome, VkResult error, const char *operation )")
     source += method(device, "bool VK_Device_RecreateSwapchain( void )")
+    source += method(device, "bool VK_Device_RecoverSurface( void )")
+    source += method(device, "void VK_Device_CompleteThreadedRecovery( void )")
     source += method(device, "void VK_Device_WaitUploadBatch( void )")
     source += method(device, "void VK_Device_FlushUploadBatch( void )")
     source += method(gui, "bool VK_GuiExecutor_BeginFrame( void )")
     source += method(gui, "static bool VK_GuiExecutor_SubmitFrame( bool present )")
+    source += method(gui, "static bool VK_TemporalPresentation_HDRCaptureInFrame( const viewDef_t *view )")
     source += GL_SUPPORT
     for signature in ("static int SDL3_RequestedSwapInterval()", "static void SDL3_RecordDisplayParameters()", "static bool SDL3_ApplyRequestedScreenParms(const renderWindowParms_t& parms)", "static bool SDL3_ApplyStrictSwapInterval()", "void GLimp_SwapBuffers(void)"):
         source += method(gl, signature)

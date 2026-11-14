@@ -44,6 +44,8 @@ If you have questions concerning this license or the applicable additional terms
 #include "ModernGLShaderLibrary.h"
 #include "RendererMetrics.h"
 #include "ScenePackets.h"
+#include "MotionBlurCore.h"
+#include "ARBHeatHazeDepthReject.h"
 
 #ifndef GL_FRAMEBUFFER_SRGB
 #define GL_FRAMEBUFFER_SRGB 0x8DB9
@@ -745,11 +747,10 @@ bool R_ValidateGLSLProgram( newShaderStage_t *stage ) {
 	stage->glslProgramLoaded = true;
 	stage->glslProgramGeneration = tr.glContextGeneration;
 
-	char *vertexBuffer = NULL;
-	char *fragmentBuffer = NULL;
+	std::string vertexBuffer, fragmentBuffer;
 	idStr vertexPath;
 	idStr fragmentPath;
-	if ( !R_FindGLSLSourcePair( stage->glslProgramName, vertexPath, fragmentPath, &vertexBuffer, &fragmentBuffer ) ) {
+	if ( !R_FindGLSLSourcePair( stage->glslProgramName, vertexPath, fragmentPath, vertexBuffer, fragmentBuffer ) ) {
 		stage->glslProgramLoaded = true;
 		stage->glslProgramValid = false;
 		common->Warning( "Couldn't find GLSL sources for program '%s'", stage->glslProgramName );
@@ -759,15 +760,12 @@ bool R_ValidateGLSLProgram( newShaderStage_t *stage ) {
 	GLhandleARB vertexShader = glCreateShaderObjectARB( GL_VERTEX_SHADER_ARB );
 	GLhandleARB fragmentShader = glCreateShaderObjectARB( GL_FRAGMENT_SHADER_ARB );
 
-	const GLcharARB *vertexSource = (const GLcharARB *)vertexBuffer;
-	const GLcharARB *fragmentSource = (const GLcharARB *)fragmentBuffer;
+	const GLcharARB *vertexSource = (const GLcharARB *)vertexBuffer.c_str();
+	const GLcharARB *fragmentSource = (const GLcharARB *)fragmentBuffer.c_str();
 	glShaderSourceARB( vertexShader, 1, &vertexSource, NULL );
 	glShaderSourceARB( fragmentShader, 1, &fragmentSource, NULL );
 	glCompileShaderARB( vertexShader );
 	glCompileShaderARB( fragmentShader );
-
-	fileSystem->FreeFile( vertexBuffer );
-	fileSystem->FreeFile( fragmentBuffer );
 
 	GLint status = GL_FALSE;
 	glGetObjectParameterivARB( vertexShader, GL_OBJECT_COMPILE_STATUS_ARB, &status );
@@ -899,16 +897,74 @@ static idImage *rbSceneColorImage = NULL;
 static idImage *rbSceneDepthStencilImage = NULL;
 static idRenderTexture *rbSceneRenderTexture = NULL;
 static int rbSceneRenderTextureSamples = -1;
+// the frame whose first view cleared the scene target (RB_BeginSceneRenderTargetFrame)
+static int rbSceneRenderTargetClearedFrame = -1;
+// window-view multisampling (see RB_WindowView_Begin)
+static idImage *rbWindowViewColorImage = NULL;
+static idImage *rbWindowViewDepthImage = NULL;
+static idRenderTexture *rbWindowViewRenderTexture = NULL;
+static idImage *rbWindowViewResolveImage = NULL;
+static idRenderTexture *rbWindowViewResolveRenderTexture = NULL;
+static int rbWindowViewWidth = 0;
+static int rbWindowViewHeight = 0;
+static int rbWindowViewSamples = 0;
+static bool rbWindowViewWarned = false;
+static unsigned int rbWindowViewMirroredFramebuffer = 0;
 static int rbSceneRenderTargetPreserveFarDepthFrame = -1;
 static const viewDef_t *rbSceneRenderTargetPreserveFarDepthView = NULL;
 static int rbSceneRenderTargetPortalSkyFrame = -1;
 static idScreenRect rbSceneRenderTargetPortalSkyViewport;
 static int rbSceneRenderTargetPortalSkyWidth = 0;
 static int rbSceneRenderTargetPortalSkyHeight = 0;
+// the root view whose scene target already holds the window's portal-sky backdrop
+static int rbSceneRenderTargetBackdropImportedFrame = -1;
+static const viewDef_t *rbSceneRenderTargetBackdropImportedView = NULL;
+// the window's portal-sky backdrop, copied as the portal-sky view finishes
+static int rbPortalSkyBackdropFrame = -1;
+static idScreenRect rbPortalSkyBackdropViewport;
+static idImage *rbPortalSkyBackdropImage = NULL;
 static idImage *rbSceneRenderTargetPreserveDepthImage = NULL;
 static int rbSceneRenderTargetPreserveDepthFrame = -1;
 static int rbSceneRenderTargetPreserveDepthWidth = 0;
 static int rbSceneRenderTargetPreserveDepthHeight = 0;
+
+/*
+The finished depth of the view being drawn, copied once after its last depth
+write. The far-depth preservation copy, SSAO and the cel world ink all read
+that same buffer: the first of them to copy it hands the copy to the others,
+as Vulkan's VK_Post_FinalDepth does. RB_STD_DrawView forgets the copy before
+the first of them and after the last.
+*/
+static idImage *rbFinishedDepthImage = NULL;
+static const viewDef_t *rbFinishedDepthView = NULL;
+static int rbFinishedDepthFrame = -1;
+static int rbFinishedDepthWidth = 0;
+static int rbFinishedDepthHeight = 0;
+
+static void RB_ForgetFinishedDepthCopy( void ) {
+	rbFinishedDepthImage = NULL;
+	rbFinishedDepthView = NULL;
+	rbFinishedDepthFrame = -1;
+	rbFinishedDepthWidth = 0;
+	rbFinishedDepthHeight = 0;
+}
+
+static void RB_NoteFinishedDepthCopy( idImage *image, int viewportWidth, int viewportHeight ) {
+	rbFinishedDepthImage = image;
+	rbFinishedDepthView = backEnd.viewDef;
+	rbFinishedDepthFrame = backEnd.frameCount;
+	rbFinishedDepthWidth = viewportWidth;
+	rbFinishedDepthHeight = viewportHeight;
+}
+
+static idImage *RB_FinishedDepthCopy( int viewportWidth, int viewportHeight ) {
+	if ( rbFinishedDepthImage == NULL || rbFinishedDepthFrame != backEnd.frameCount
+			|| rbFinishedDepthView != backEnd.viewDef
+			|| rbFinishedDepthWidth != viewportWidth || rbFinishedDepthHeight != viewportHeight ) {
+		return NULL;
+	}
+	return rbFinishedDepthImage;
+}
 static GLhandleARB rbSceneDepthAwarePresentProgram = 0;
 static GLhandleARB rbSceneDepthAwarePresentVertexShader = 0;
 static GLhandleARB rbSceneDepthAwarePresentFragmentShader = 0;
@@ -1101,8 +1157,12 @@ static void RB_ClearSceneScaleState( rbSceneScaleState_t &state ) {
 	// Capacity-preserving reset: SetNum(0,false) keeps the list storage and the
 	// no-arg Clear() memsets the hash in place, so a per-view state that is now
 	// retained (see RB_STD_DrawView) no longer frees and reallocates every view.
+	// SetGranularity resizes an allocated list to its rounded-up count, which is
+	// zero here, so it may only run while the granularity still needs setting.
+	if ( state.rectRestores.GetGranularity() != 256 ) {
+		state.rectRestores.SetGranularity( 256 );
+	}
 	state.rectRestores.SetNum( 0, false );
-	state.rectRestores.SetGranularity( 256 );
 	state.rectRestoreHash.Clear();
 }
 
@@ -1770,6 +1830,11 @@ static bool RB_ShouldPreserveSceneRenderTargetFarDepth( const viewDef_t *viewDef
 	if ( viewDef == NULL ) {
 		return false;
 	}
+	// the backdrop is already under the scene: nothing to let through
+	if ( rbSceneRenderTargetBackdropImportedFrame == backEnd.frameCount
+		&& rbSceneRenderTargetBackdropImportedView == viewDef ) {
+		return false;
+	}
 	if ( rbSceneRenderTargetPreserveFarDepthFrame == backEnd.frameCount
 		&& rbSceneRenderTargetPreserveFarDepthView == viewDef ) {
 		return true;
@@ -1784,6 +1849,23 @@ static bool RB_IsSceneRenderTexture( const idRenderTexture *renderTexture ) {
 
 static bool RB_IsFeedbackSceneRenderTexture( const idRenderTexture *renderTexture ) {
 	return renderTexture != NULL && renderTexture == backEnd.feedbackRenderTexture;
+}
+
+bool RB_SharedDomainTargetAllowed( void ) {
+	// The classic walker draws a 3D view with the very commands it would send
+	// to the window into either the renderer's own scene target (HDR/post
+	// chain, temporal presentation) or the game's forward scene target, which
+	// the game binds as its own _currentRender feedback source. A scaled scene
+	// rewrites the view's viewport and scissor in place, which each adapter's
+	// sealed-record comparison already rejects. Any other pairing (a post pass
+	// target, a capture, a VR eye) keeps the classic path.
+	if ( backEnd.renderTexture == NULL ) {
+		return backEnd.feedbackRenderTexture == NULL;
+	}
+	if ( RB_IsSceneRenderTexture( backEnd.renderTexture ) ) {
+		return backEnd.feedbackRenderTexture == NULL;
+	}
+	return backEnd.renderTexture == backEnd.feedbackRenderTexture;
 }
 
 static bool RB_AutomaticCurrentRenderCaptureAllowed( void ) {
@@ -1898,6 +1980,7 @@ static void RB_CaptureSceneRenderTargetPreserveDepthImage( void ) {
 	rbSceneRenderTargetPreserveDepthFrame = backEnd.frameCount;
 	rbSceneRenderTargetPreserveDepthWidth = viewportWidth;
 	rbSceneRenderTargetPreserveDepthHeight = viewportHeight;
+	RB_NoteFinishedDepthCopy( depthImage, viewportWidth, viewportHeight );
 }
 
 static bool RB_EnsureSceneRenderTexture( const viewDef_t *sceneTargetView ) {
@@ -1911,10 +1994,11 @@ static bool RB_EnsureSceneRenderTexture( const viewDef_t *sceneTargetView ) {
 		scaledWidth, scaledHeight );
 	const int targetWidth = scaledScene ? scaledWidth : Max( glConfig.vidWidth, sceneTargetView->viewport.x2 + 1 );
 	const int targetHeight = scaledScene ? scaledHeight : Max( glConfig.vidHeight, sceneTargetView->viewport.y2 + 1 );
-	// Follow the created context, which can differ from the archived preference
-	// after a strict device request or driver fallback. Unknown samples do not
-	// authorize allocating a multisampled target.
-	const int requestedSamples = Max( 0, R_DefaultFramebufferSamples() );
+	// Follow the created context where the window carries MSAA: it can differ
+	// from the archived preference after a strict device request or driver
+	// fallback, and unknown samples do not authorize allocating a multisampled
+	// target. A single-sample window leaves the count to the setting.
+	const int requestedSamples = Max( 0, R_ViewFramebufferSamples() );
 	// Any non-native scene target already requires a resolve. Keep it
 	// single-sample instead of stacking an MSAA FP16 FBO on top of the scale
 	// transition; temporal AA owns antialiasing when enabled.
@@ -1966,9 +2050,41 @@ static bool RB_EnsureSceneRenderTexture( const viewDef_t *sceneTargetView ) {
 		}
 		rbSceneRenderTexture = tr.CreateRenderTexture( rbSceneColorImage, rbSceneDepthStencilImage );
 		rbSceneRenderTextureSamples = sceneSamples;
+		rbSceneRenderTargetClearedFrame = -1;
 	}
 
 	return rbSceneRenderTexture != NULL;
+}
+
+/*
+The window starts every frame from r_clear's color (RB_SetBuffer), but a 3D
+view clears only depth and stencil. Drawn into the scene target, the pixels no
+surface covers (the void beyond a map's geometry, a sky that render-demo
+playback does not draw) used to keep the previous frame's composite, which
+bloom and tone mapping then took in again: a frozen view brightened frame by
+frame, and demo playback, which first draws through this target, never held
+still. The first view to draw into the target in a frame clears it as the
+window is cleared, so an inline portal sky drawn before its root view stays.
+Called with the target current.
+*/
+static void RB_BeginSceneRenderTargetFrame( void ) {
+	if ( rbSceneRenderTargetClearedFrame == backEnd.frameCount ) {
+		return;
+	}
+	rbSceneRenderTargetClearedFrame = backEnd.frameCount;
+	float color[4];
+	if ( !RB_FrameClearColor( color ) ) {
+		return;
+	}
+	// color writes on, and the whole target rather than the view's scissor
+	GL_State( GLS_DEFAULT );
+	const bool scissorTest = glIsEnabled( GL_SCISSOR_TEST ) == GL_TRUE;
+	glDisable( GL_SCISSOR_TEST );
+	glClearColor( color[0], color[1], color[2], color[3] );
+	glClear( GL_COLOR_BUFFER_BIT );
+	if ( scissorTest ) {
+		glEnable( GL_SCISSOR_TEST );
+	}
 }
 
 static bool RB_SceneRenderTargetRequested( void ) {
@@ -2365,6 +2481,8 @@ enum rbSSAOUniformIndex_t {
 	RB_SSAO_UNIFORM_DEBUG_VIEW,
 	RB_SSAO_UNIFORM_MODE,
 	RB_SSAO_UNIFORM_FIELD_INV_SIZE,
+	RB_SSAO_UNIFORM_MULTIPLY,
+	RB_SSAO_UNIFORM_HALF_INFO,
 	RB_SSAO_UNIFORM_COUNT
 };
 
@@ -2372,6 +2490,14 @@ static newShaderStage_t rbSSAOStage;
 static bool rbSSAOStageInitialized = false;
 static idImage *rbSSAOWorldDepthImage = NULL;
 static idImage *rbSSAOFinalDepthImage = NULL;
+// The world snapshot's own multisampled depth target (RB_EnsureSSAOWorldDepthTarget),
+// resolved into _ssaoWorldDepth by the snapshot's first reader.
+static idImage *rbSSAOWorldDepthTargetImage = NULL;
+static idRenderTexture *rbSSAOWorldDepthRenderTexture = NULL;
+static idImage *rbSSAOWorldDepthPending = NULL;
+static const viewDef_t *rbSSAOWorldDepthPendingView = NULL;
+static int rbSSAOWorldDepthPendingFrame = -1;
+static int rbSSAOWorldDepthPendingRect[4];
 static int rbSSAOWorldDepthFrame = -1;
 static int rbSSAOWorldDepthWidth = 0;
 static int rbSSAOWorldDepthHeight = 0;
@@ -2394,6 +2520,25 @@ static const viewDef_t *rbSSAOFieldView = NULL;
 static int rbSSAOFieldFrame = -1;
 static int rbSSAOFieldWidth = 0;
 static int rbSSAOFieldHeight = 0;
+
+/*
+The half-resolution classic pass (R_SSAOHalfResolution, FPS-04): the AO of
+the even pixel of each 2x2 block of the view and that pixel's view depth, as
+Vulkan's VK_Post_DrawSSAOHalf draws it.
+*/
+static idImage *rbSSAOHalfImage = NULL;
+static idRenderTexture *rbSSAOHalfRenderTexture = NULL;
+
+static idCVar r_glSSAOReferenceComposition( "r_glSSAOReferenceComposition", "0", CVAR_RENDERER | CVAR_BOOL,
+	"OpenGL SSAO validation reference: draw the full-resolution pass over a resolved copy of the scene instead of multiplying the occlusion into the scene target" );
+static idCVar r_glSSAOReferenceSnapshot( "r_glSSAOReferenceSnapshot", "0", CVAR_RENDERER | CVAR_BOOL,
+	"OpenGL SSAO validation reference: draw the world-depth snapshot into the scene's own depth and resolve it at once instead of into a depth target of its own resolved where SSAO reads it" );
+
+static void RB_ResolveSSAOWorldDepth( void );
+// The last 3D view drawn into a render texture, recorded by RB_STD_DrawView.
+static const idRenderTexture *rbSceneTargetDepthViewTarget = NULL;
+static const viewDef_t *rbSceneTargetDepthView = NULL;
+static int rbSceneTargetDepthViewFrame = -1;
 
 static bool RB_SSAOFieldValid( void ) {
 	return rbSSAOFieldFrame == backEnd.frameCount && rbSSAOFieldView == backEnd.viewDef
@@ -2470,7 +2615,9 @@ static void RB_InitSSAOStage( void ) {
 		{ "ssaoSampleCount", 1 },
 		{ "ssaoDebugView", 1 },
 		{ "ssaoMode", 1 },
-		{ "fieldInvSize", 2 }
+		{ "fieldInvSize", 2 },
+		{ "ssaoMultiply", 1 },
+		{ "halfInfo", 4 }
 	};
 
 	rbSSAOStage.numShaderParms = RB_SSAO_UNIFORM_COUNT;
@@ -2502,27 +2649,40 @@ RB_DrawSSAOPass
 
 One SSAO draw over the view's scissor into the bound target: mode 0 darkens
 the lit scene, 1 writes the occlusion field before lighting, 2 applies the
-field's classic factor to the lit scene. Unused inputs bind the white image.
+field's classic factor to the lit scene, 3 writes the half-resolution AO
+into the bound half-size target (halfTarget set) and 4 darkens the lit scene
+with it. Unused inputs bind the white image. A multiply blend has the pass
+write the factor alone into every sample of the scene target instead of
+reading a resolved copy of the scene.
 ==================
 */
 static void RB_DrawSSAOPass( float mode, idImage *sceneImage, idImage *depthImage, idImage *finalDepthImage,
 		idImage *classicDepthImage, idImage *fieldImage, int viewportWidth, int viewportHeight,
-		int textureWidth, int textureHeight ) {
+		int textureWidth, int textureHeight, bool multiply = false, const GLfloat *halfInfo = NULL,
+		bool halfTarget = false ) {
 	const GLfloat projX = backEnd.viewDef->projectionMatrix[0];
 	const GLfloat projY = backEnd.viewDef->projectionMatrix[5];
 	const int depthTextureWidth = depthImage->GetOpts().width;
 	const int depthTextureHeight = depthImage->GetOpts().height;
 
-	backEnd.currentScissor = backEnd.viewDef->scissor;
+	if ( halfTarget ) {
+		RB_BeginFullscreenPostProcessPass( 0, 0, viewportWidth, viewportHeight );
+	} else {
+		backEnd.currentScissor = backEnd.viewDef->scissor;
 
-	RB_BeginFullscreenPostProcessPass(
-		backEnd.viewDef->viewport.x1 + backEnd.viewDef->scissor.x1,
-		backEnd.viewDef->viewport.y1 + backEnd.viewDef->scissor.y1,
-		backEnd.viewDef->scissor.x2 - backEnd.viewDef->scissor.x1 + 1,
-		backEnd.viewDef->scissor.y2 - backEnd.viewDef->scissor.y1 + 1 );
+		RB_BeginFullscreenPostProcessPass(
+			backEnd.viewDef->viewport.x1 + backEnd.viewDef->scissor.x1,
+			backEnd.viewDef->viewport.y1 + backEnd.viewDef->scissor.y1,
+			backEnd.viewDef->scissor.x2 - backEnd.viewDef->scissor.x1 + 1,
+			backEnd.viewDef->scissor.y2 - backEnd.viewDef->scissor.y1 + 1 );
+	}
+	if ( multiply ) {
+		GL_State( GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ZERO | GLS_DEPTHMASK | GLS_DEPTHFUNC_ALWAYS );
+	}
 
 	GL_SelectTexture( 0 );
-	( sceneImage != NULL ? sceneImage : globalImages->whiteImage )->Bind();
+	// A multiplied pass never reads the scene; keep the target's image unbound.
+	( sceneImage != NULL && !multiply ? sceneImage : globalImages->whiteImage )->Bind();
 	RB_BindSSAODepthImage( 1, depthImage );
 	RB_BindSSAODepthImage( 2, finalDepthImage );
 	RB_BindSSAODepthImage( 3, classicDepthImage != NULL ? classicDepthImage : finalDepthImage );
@@ -2604,6 +2764,13 @@ static void RB_DrawSSAOPass( float mode, idImage *sceneImage, idImage *depthImag
 	if ( rbSSAOStage.shaderParmLocations[RB_SSAO_UNIFORM_FIELD_INV_SIZE] >= 0 ) {
 		glUniform2fvARB( rbSSAOStage.shaderParmLocations[RB_SSAO_UNIFORM_FIELD_INV_SIZE], 1, fieldInvSize );
 	}
+	if ( rbSSAOStage.shaderParmLocations[RB_SSAO_UNIFORM_MULTIPLY] >= 0 ) {
+		glUniform1fARB( rbSSAOStage.shaderParmLocations[RB_SSAO_UNIFORM_MULTIPLY], multiply ? 1.0f : 0.0f );
+	}
+	if ( rbSSAOStage.shaderParmLocations[RB_SSAO_UNIFORM_HALF_INFO] >= 0 ) {
+		static const GLfloat noHalfInfo[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+		glUniform4fvARB( rbSSAOStage.shaderParmLocations[RB_SSAO_UNIFORM_HALF_INFO], 1, halfInfo != NULL ? halfInfo : noHalfInfo );
+	}
 
 	RB_DrawFullscreenPostProcessQuad( viewportWidth, viewportHeight, textureWidth, textureHeight );
 
@@ -2669,6 +2836,8 @@ static void RB_PrepareSSAOIndirectField( void ) {
 			|| idMath::Fabs( backEnd.viewDef->projectionMatrix[5] ) <= 0.00001f ) {
 		return;
 	}
+	RB_ResolveSSAOWorldDepth();
+
 	idImage *finalDepthImage = RB_EnsureSSAODepthScratchImage( rbSSAOFinalDepthImage, "_ssaoFinalDepth", viewportWidth, viewportHeight );
 	if ( finalDepthImage == NULL ) {
 		return;
@@ -2723,6 +2892,87 @@ static void RB_PrepareSSAOIndirectField( void ) {
 	rbSSAOFieldView = backEnd.viewDef;
 }
 
+static bool RB_EnsureSSAOHalfTarget( int width, int height ) {
+	if ( globalImages == NULL || width <= 0 || height <= 0 ) {
+		return false;
+	}
+	idImageOpts opts;
+	opts.textureType = TT_2D;
+	// r: AO, g: view depth (negative where no AO applies), as on Vulkan.
+	opts.format = FMT_RGBA16F;
+	opts.width = width;
+	opts.height = height;
+	opts.numLevels = 1;
+	opts.numMSAASamples = 0;
+	opts.isPersistant = true;
+	rbSSAOHalfImage = globalImages->ScratchImage( "_ssaoHalf", &opts, TF_NEAREST, TR_CLAMP, TD_DEFAULT );
+	if ( rbSSAOHalfImage == NULL ) {
+		return false;
+	}
+	if ( rbSSAOHalfRenderTexture == NULL ) {
+		rbSSAOHalfRenderTexture = tr.CreateRenderTexture( rbSSAOHalfImage, NULL );
+	} else if ( rbSSAOHalfRenderTexture->GetWidth() != width || rbSSAOHalfRenderTexture->GetHeight() != height ) {
+		tr.ResizeRenderTexture( rbSSAOHalfRenderTexture, width, height );
+	}
+	return rbSSAOHalfRenderTexture != NULL;
+}
+
+/*
+==================
+RB_DrawSSAOHalf
+
+The classic pass at half resolution (R_SSAOHalfResolution): the AO of the even
+pixel of each 2x2 block goes into a half-size target, computed as the
+full-resolution pass computes it there; a full-resolution pass then
+multiplies the scene by a depth-aware upsample of it, or with the debug view
+writes the AO itself, white where no AO applies. Sky and foreground pixels
+stay untouched as before. The same two draws as Vulkan's VK_Post_DrawSSAOHalf.
+==================
+*/
+static bool RB_DrawSSAOHalf( idImage *depthImage, idImage *finalDepthImage, int viewportWidth, int viewportHeight, bool debug ) {
+	const int halfWidth = ( viewportWidth + 1 ) / 2;
+	const int halfHeight = ( viewportHeight + 1 ) / 2;
+	if ( !RB_EnsureSSAOHalfTarget( halfWidth, halfHeight ) ) {
+		return false;
+	}
+	const GLfloat halfInfo[4] = {
+		static_cast<GLfloat>( halfWidth ), static_cast<GLfloat>( halfHeight ),
+		static_cast<GLfloat>( viewportWidth ), static_cast<GLfloat>( viewportHeight )
+	};
+
+	GLint viewport[4], scissor[4];
+	glGetIntegerv( GL_VIEWPORT, viewport );
+	glGetIntegerv( GL_SCISSOR_BOX, scissor );
+	const GLboolean scissorTest = glIsEnabled( GL_SCISSOR_TEST );
+	idRenderTexture *sceneTarget = backEnd.renderTexture;
+
+	backEnd.renderTexture = rbSSAOHalfRenderTexture;
+	rbSSAOHalfRenderTexture->MakeCurrent();
+	glViewport( 0, 0, halfWidth, halfHeight );
+	RB_DrawSSAOPass( 3.0f, NULL, depthImage, finalDepthImage, NULL, NULL,
+		halfWidth, halfHeight, halfWidth, halfHeight, false, halfInfo, true );
+
+	backEnd.renderTexture = sceneTarget;
+	if ( sceneTarget != NULL ) {
+		sceneTarget->MakeCurrent();
+	} else {
+		idRenderTexture::BindNull();
+		R_SetDefaultDrawAndReadBuffers();
+	}
+	glViewport( viewport[0], viewport[1], viewport[2], viewport[3] );
+	glScissor( scissor[0], scissor[1], scissor[2], scissor[3] );
+	if ( scissorTest ) {
+		glEnable( GL_SCISSOR_TEST );
+	} else {
+		glDisable( GL_SCISSOR_TEST );
+	}
+
+	RB_DrawSSAOPass( 4.0f, NULL, depthImage, finalDepthImage, NULL, rbSSAOHalfImage,
+		viewportWidth, viewportHeight, depthImage->GetOpts().width, depthImage->GetOpts().height,
+		!debug, halfInfo );
+	return true;
+}
+
 static void RB_STD_SSAO( void ) {
 	if ( !RB_SSAORequestedForCurrentView() ) {
 		return;
@@ -2753,51 +3003,101 @@ static void RB_STD_SSAO( void ) {
 
 	RB_LogComment( "---------- RB_STD_SSAO ----------\n" );
 
-	sceneImage->CopyFramebuffer(
-		backEnd.viewDef->viewport.x1,
-		backEnd.viewDef->viewport.y1,
-		viewportWidth,
-		viewportHeight );
-
+	// AO is a scalar factor. Blend it into every sample of the scene target
+	// instead of resolving the whole scene into _currentRender only for the
+	// shader to multiply that copy, as Vulkan's composition does (FPS-04). A
+	// view with native PBR's occlusion field, the full-resolution debug view
+	// and the validation reference keep the copy.
 	const bool field = RB_SSAOFieldValid();
+	const bool debug = r_ssaoDebug.GetBool();
+	const bool composable = !field && !r_glSSAOReferenceComposition.GetBool();
+	const bool half = composable && R_SSAOHalfResolution();
+	const bool multiply = composable && !debug;
+	if ( !half && !multiply ) {
+		sceneImage->CopyFramebuffer(
+			backEnd.viewDef->viewport.x1,
+			backEnd.viewDef->viewport.y1,
+			viewportWidth,
+			viewportHeight );
+	}
+
+	// The finished depth is copied once (RB_FinishedDepthCopy). Without a
+	// world snapshot the world depth is the finished depth.
 	idImage *depthImage = NULL;
+	idImage *liveDepthImage = NULL;
 	if ( rbSSAOWorldDepthFrame == backEnd.frameCount
 		&& rbSSAOWorldDepthWidth == viewportWidth
 		&& rbSSAOWorldDepthHeight == viewportHeight
 		&& rbSSAOWorldDepthImage != NULL ) {
+		RB_ResolveSSAOWorldDepth();
 		depthImage = rbSSAOWorldDepthImage;
 	} else {
 		if ( !backEnd.currentDepthCopied ) {
 			RB_CaptureCurrentDepthImage( viewportWidth, viewportHeight );
+			liveDepthImage = fallbackDepthImage;
 		}
 		depthImage = fallbackDepthImage;
 	}
 	if ( depthImage == NULL ) {
 		return;
 	}
+	if ( liveDepthImage == NULL ) {
+		liveDepthImage = RB_FinishedDepthCopy( viewportWidth, viewportHeight );
+	}
 
 	idImage *finalDepthImage = field ? rbSSAOFinalDepthImage
+		: liveDepthImage != NULL ? liveDepthImage
 		: RB_EnsureSSAODepthScratchImage( rbSSAOFinalDepthImage, "_ssaoFinalDepth", viewportWidth, viewportHeight );
 	if ( field ) {
 		// The field was drawn before lighting; the apply pass reads only it.
+	} else if ( liveDepthImage != NULL ) {
+		// Already a copy of the finished depth.
 	} else if ( finalDepthImage != NULL ) {
 		finalDepthImage->CopyDepthbuffer(
 			backEnd.viewDef->viewport.x1,
 			backEnd.viewDef->viewport.y1,
 			viewportWidth,
 			viewportHeight );
+		RB_NoteFinishedDepthCopy( finalDepthImage, viewportWidth, viewportHeight );
 	} else {
 		finalDepthImage = depthImage;
 	}
 
-	const int textureWidth = sceneImage->GetOpts().width;
-	const int textureHeight = sceneImage->GetOpts().height;
-	if ( textureWidth <= 0 || textureHeight <= 0 || depthImage->GetOpts().width <= 0 || depthImage->GetOpts().height <= 0 ) {
+	if ( depthImage->GetOpts().width <= 0 || depthImage->GetOpts().height <= 0 ) {
+		return;
+	}
+	if ( half && RB_DrawSSAOHalf( depthImage, finalDepthImage, viewportWidth, viewportHeight, debug ) ) {
+		static bool loggedHalf = false;
+		if ( !loggedHalf ) {
+			loggedHalf = true;
+			common->Printf( "OpenGL: first SSAO pass drew (half resolution)\n" );
+		}
+		return;
+	}
+	if ( half && !multiply ) {
+		// The half-size target failed and the debug view needs the scene copy
+		// the half-resolution path skipped.
+		sceneImage->CopyFramebuffer(
+			backEnd.viewDef->viewport.x1,
+			backEnd.viewDef->viewport.y1,
+			viewportWidth,
+			viewportHeight );
+	}
+
+	// A multiplied pass samples only the view-sized depth images.
+	const int textureWidth = multiply ? depthImage->GetOpts().width : sceneImage->GetOpts().width;
+	const int textureHeight = multiply ? depthImage->GetOpts().height : sceneImage->GetOpts().height;
+	if ( textureWidth <= 0 || textureHeight <= 0 ) {
 		return;
 	}
 
 	RB_DrawSSAOPass( field ? 2.0f : 0.0f, sceneImage, depthImage, finalDepthImage, NULL,
-		field ? rbSSAOFieldImage : NULL, viewportWidth, viewportHeight, textureWidth, textureHeight );
+		field ? rbSSAOFieldImage : NULL, viewportWidth, viewportHeight, textureWidth, textureHeight, multiply );
+	static bool logged = false;
+	if ( !logged ) {
+		logged = true;
+		common->Printf( "OpenGL: first SSAO pass drew\n" );
+	}
 }
 
 /*
@@ -2968,8 +3268,10 @@ static void RB_STD_CelWorldOutline( void ) {
 	// The depth buffer still holds the finished opaque scene at this point: the
 	// passes since the prepass have all been full-screen and depth-preserving.
 	// That is what tells the shader which world edges are still visible.
-	idImage *sceneDepthImage = RB_EnsureSSAODepthScratchImage( rbCelSceneDepthImage, "_celSceneDepth", viewportWidth, viewportHeight );
+	idImage *sceneDepthImage = RB_FinishedDepthCopy( viewportWidth, viewportHeight );
 	if ( sceneDepthImage != NULL ) {
+		// SSAO or the far-depth preservation copy already holds it.
+	} else if ( ( sceneDepthImage = RB_EnsureSSAODepthScratchImage( rbCelSceneDepthImage, "_celSceneDepth", viewportWidth, viewportHeight ) ) != NULL ) {
 		sceneDepthImage->CopyDepthbuffer(
 			backEnd.viewDef->viewport.x1,
 			backEnd.viewDef->viewport.y1,
@@ -3110,6 +3412,9 @@ struct rbMotionBlurViewState_t {
 	float depthProjection[2];
 	float projectionMatrix[16];
 	float worldModelViewMatrix[16];
+	// projectInfo[2]/[3] without temporal AA jitter (MotionBlurCore.h)
+	float neutralProjectOffset[2];
+	bool forceUpdate;
 };
 
 enum rbMotionVectorUniformIndex_t {
@@ -3144,11 +3449,92 @@ static idImage *rbMotionVectorImage = NULL;
 static idRenderTexture *rbMotionVectorRenderTexture = NULL;
 static bool rbMotionVectorImageValid = false;
 
+/*
+====================
+Temporal history slots (VR-05)
+
+A VR frame resolves temporal AA once per eye. Each eye keeps its own history
+in its slot (viewDef_t::temporalHistorySlot): the backend-owned history images
+and their continuity, the rigid-object transform timeline the velocity pass
+reprojects from, and the write guards of the last resolve. The globals hold
+the active slot; the other slot waits here and trades places with them when
+a resolve for it arrives. Flat rendering only ever uses slot 0.
+====================
+*/
+typedef struct rbTemporalSlotState_s {
+	idImage *			backendImages[2];
+	idRenderTexture *	backendTargets[2];
+	int					backendWidth;
+	int					backendHeight;
+	int					backendReadIndex;
+	int					backendFrame;
+	int					backendContextGeneration;
+	unsigned int		backendGeneration;
+	unsigned long long	backendViewIdentity;
+	bool				backendValid;
+	idList<rbMotionBlurEntityHistory_t> entityHistory;
+	unsigned int		entityGeneration;
+	unsigned long long	entityViewIdentity;
+	int					entityFrame;
+	int					writeFrame;
+	idRenderTexture *	writeTarget;
+	bool				needsReprime;
+	unsigned int		rejectedGeneration;
+} rbTemporalSlotState_t;
+
+static rbTemporalSlotState_t rbTemporalStoredSlot = { { NULL, NULL }, { NULL, NULL }, 0, 0, 0, -1, -1, 0, 0, false,
+	idList<rbMotionBlurEntityHistory_t>(), 0, 0, -1, -1, NULL, false, 0 };
+static int rbTemporalActiveSlot = 0;
+
+template<typename T> static void RB_SwapTemporalValue( T &a, T &b ) {
+	const T saved = a;
+	a = b;
+	b = saved;
+}
+
+static void RB_SelectTemporalHistorySlot( int slot ) {
+	slot = slot == 1 ? 1 : 0;
+	if ( slot == rbTemporalActiveSlot ) {
+		return;
+	}
+	rbTemporalSlotState_t &other = rbTemporalStoredSlot;
+	for ( int i = 0; i < 2; i++ ) {
+		RB_SwapTemporalValue( rbBackendTemporalHistoryImages[i], other.backendImages[i] );
+		RB_SwapTemporalValue( rbBackendTemporalHistoryTargets[i], other.backendTargets[i] );
+	}
+	RB_SwapTemporalValue( rbBackendTemporalHistoryWidth, other.backendWidth );
+	RB_SwapTemporalValue( rbBackendTemporalHistoryHeight, other.backendHeight );
+	RB_SwapTemporalValue( rbBackendTemporalHistoryReadIndex, other.backendReadIndex );
+	RB_SwapTemporalValue( rbBackendTemporalHistoryFrame, other.backendFrame );
+	RB_SwapTemporalValue( rbBackendTemporalHistoryContextGeneration, other.backendContextGeneration );
+	RB_SwapTemporalValue( rbBackendTemporalHistoryGeneration, other.backendGeneration );
+	RB_SwapTemporalValue( rbBackendTemporalHistoryViewIdentity, other.backendViewIdentity );
+	RB_SwapTemporalValue( rbBackendTemporalHistoryValid, other.backendValid );
+	rbTemporalEntityHistory.Swap( other.entityHistory );
+	RB_SwapTemporalValue( rbTemporalEntityHistoryGeneration, other.entityGeneration );
+	RB_SwapTemporalValue( rbTemporalEntityHistoryViewIdentity, other.entityViewIdentity );
+	RB_SwapTemporalValue( rbTemporalEntityHistoryFrame, other.entityFrame );
+	RB_SwapTemporalValue( rbTemporalResolveHistoryWriteFrame, other.writeFrame );
+	RB_SwapTemporalValue( rbTemporalResolveHistoryWriteTarget, other.writeTarget );
+	RB_SwapTemporalValue( rbTemporalResolveNeedsReprime, other.needsReprime );
+	RB_SwapTemporalValue( rbTemporalResolveRejectedGeneration, other.rejectedGeneration );
+	rbTemporalActiveSlot = slot;
+}
+
+static motionBlurShutterState_t rbMotionBlurShutter = { false, 0.0f };
+
 static void RB_ResetMotionBlurHistory( void ) {
 	rbMotionBlurHistoryValid = false;
 	rbMotionVectorImageValid = false;
 	rbMotionBlurEntityHistory.Clear();
 	rbMotionBlurNextEntityHistory.Clear();
+	MotionBlurCore_ResetShutter( rbMotionBlurShutter );
+}
+
+static void RB_MotionBlurRecordDisabled( const char *reason ) {
+	motionBlurStats_t &stats = R_TemporalPresentation_MotionBlurStats();
+	stats.disabledViews++;
+	stats.lastDisabledReason = reason;
 }
 
 static void RB_InitMotionBlurStage( void ) {
@@ -3253,24 +3639,50 @@ static bool RB_BuildMotionBlurViewState( rbMotionBlurViewState_t &state, int vie
 	state.depthProjection[1] = backEnd.viewDef->projectionMatrix[14];
 	memcpy( state.projectionMatrix, backEnd.viewDef->projectionMatrix, sizeof( state.projectionMatrix ) );
 	memcpy( state.worldModelViewMatrix, backEnd.viewDef->worldSpace.modelViewMatrix, sizeof( state.worldModelViewMatrix ) );
+	if ( backEnd.viewDef->temporalNeutralProjectionValid ) {
+		state.neutralProjectOffset[0] = backEnd.viewDef->temporalNeutralProjectionOffset.x;
+		state.neutralProjectOffset[1] = backEnd.viewDef->temporalNeutralProjectionOffset.y;
+	} else {
+		state.neutralProjectOffset[0] = state.projectInfo[2];
+		state.neutralProjectOffset[1] = state.projectInfo[3];
+	}
+	// Screenshots set forceUpdate to refresh dynamic models; only an authored
+	// camera cut (Camera.cpp) is a discontinuity.
+	state.forceUpdate = backEnd.viewDef->renderView.forceUpdate && !backEnd.viewDef->temporalCaptureFrame;
 	return true;
 }
 
-static bool RB_MotionBlurProjectionChanged( const rbMotionBlurViewState_t &current, const rbMotionBlurViewState_t &previous ) {
-	if ( idMath::Fabs( current.fovX - previous.fovX ) > 0.01f || idMath::Fabs( current.fovY - previous.fovY ) > 0.01f ) {
-		return true;
-	}
-	for ( int i = 0; i < 4; i++ ) {
-		if ( idMath::Fabs( current.projectInfo[i] - previous.projectInfo[i] ) > 0.0001f ) {
-			return true;
+static void RB_MotionBlurCameraSample( const rbMotionBlurViewState_t &state, motionBlurCameraSample_t &sample ) {
+	sample.timeMsec = state.renderTime;
+	for ( int i = 0; i < 3; i++ ) {
+		sample.origin[i] = state.viewOrigin[i];
+		for ( int j = 0; j < 3; j++ ) {
+			sample.axis[i][j] = state.viewAxis[i][j];
 		}
 	}
-	for ( int i = 0; i < 2; i++ ) {
-		if ( idMath::Fabs( current.depthProjection[i] - previous.depthProjection[i] ) > 0.0001f ) {
-			return true;
-		}
-	}
-	return false;
+	sample.fov[0] = state.fovX;
+	sample.fov[1] = state.fovY;
+	sample.projectionNeutral[0] = state.projectInfo[0];
+	sample.projectionNeutral[1] = state.projectInfo[1];
+	sample.projectionNeutral[2] = state.neutralProjectOffset[0];
+	sample.projectionNeutral[3] = state.neutralProjectOffset[1];
+	sample.depthProjection[0] = state.depthProjection[0];
+	sample.depthProjection[1] = state.depthProjection[1];
+}
+
+// The previous camera as the blur shaders consume it: its jitter-free offsets
+// plus this frame's applied jitter (MotionBlurCore_AlignPreviousOffsets).
+static bool RB_MotionBlurAlignPreviousState( const rbMotionBlurViewState_t &current,
+		const rbMotionBlurViewState_t &previous, rbMotionBlurViewState_t &aligned ) {
+	aligned = previous;
+	const float currentApplied[2] = { current.projectInfo[2], current.projectInfo[3] };
+	float offsets[2];
+	MotionBlurCore_AlignPreviousOffsets( currentApplied, current.neutralProjectOffset,
+		previous.neutralProjectOffset, offsets );
+	aligned.projectInfo[2] = aligned.projectionMatrix[8] = offsets[0];
+	aligned.projectInfo[3] = aligned.projectionMatrix[9] = offsets[1];
+	return currentApplied[0] != current.neutralProjectOffset[0]
+		|| currentApplied[1] != current.neutralProjectOffset[1];
 }
 
 static bool RB_MotionBlurObjectVectorsRequested( void ) {
@@ -3279,53 +3691,30 @@ static bool RB_MotionBlurObjectVectorsRequested( void ) {
 		&& glConfig.GLSLProgramAvailable;
 }
 
-static bool RB_MotionBlurCameraMovedEnough( const rbMotionBlurViewState_t &current, const rbMotionBlurViewState_t &previous ) {
-	if ( ( current.viewOrigin - previous.viewOrigin ).LengthSqr() >= Square( 0.10f ) ) {
-		return true;
-	}
-
-	const float axisEpsilonSqr = Square( 0.00075f );
-	for ( int i = 0; i < 3; i++ ) {
-		if ( ( current.viewAxis[i] - previous.viewAxis[i] ).LengthSqr() >= axisEpsilonSqr ) {
-			return true;
-		}
-	}
-
-	return false;
+static motionBlurHistoryResult_t RB_MotionBlurValidateHistory( const rbMotionBlurViewState_t &current,
+		const rbMotionBlurViewState_t &previous, bool allowStillCameraObjectVectors ) {
+	motionBlurHistoryContext_t context;
+	context.historyValid = rbMotionBlurHistoryValid;
+	context.videoRestarted = current.videoRestartCount != previous.videoRestartCount;
+	context.worldChanged = current.renderWorld != previous.renderWorld
+		|| current.mapName.Icmp( previous.mapName ) != 0;
+	context.viewportChanged = MotionBlurCore_ViewportChanged( current.viewportWidth, current.viewportHeight,
+		previous.viewportWidth, previous.viewportHeight );
+	context.explicitCut = current.forceUpdate;
+	context.allowStillCamera = allowStillCameraObjectVectors;
+	motionBlurCameraSample_t currentSample;
+	motionBlurCameraSample_t previousSample;
+	RB_MotionBlurCameraSample( current, currentSample );
+	RB_MotionBlurCameraSample( previous, previousSample );
+	return MotionBlurCore_ValidateHistory( context, currentSample, previousSample );
 }
 
-static bool RB_MotionBlurHistoryUsable( const rbMotionBlurViewState_t &current, const rbMotionBlurViewState_t &previous, bool allowStillCameraObjectVectors ) {
-	if ( !rbMotionBlurHistoryValid ) {
-		return false;
-	}
-	if ( r_jitter.GetBool() ) {
-		return false;
-	}
-	if ( current.videoRestartCount != previous.videoRestartCount ) {
-		return false;
-	}
-	if ( current.renderWorld != previous.renderWorld || current.mapName.Icmp( previous.mapName ) != 0 ) {
-		return false;
-	}
-	if ( current.viewportWidth != previous.viewportWidth || current.viewportHeight != previous.viewportHeight ) {
-		return false;
-	}
-	if ( current.renderTime <= previous.renderTime ) {
-		return false;
-	}
-	if ( current.renderTime - previous.renderTime > 100 ) {
-		return false;
-	}
-	if ( !allowStillCameraObjectVectors && !RB_MotionBlurCameraMovedEnough( current, previous ) ) {
-		return false;
-	}
-	if ( ( current.viewOrigin - previous.viewOrigin ).LengthSqr() > Square( 512.0f ) ) {
-		return false;
-	}
-	if ( RB_MotionBlurProjectionChanged( current, previous ) ) {
-		return false;
-	}
-	return true;
+static bool RB_MotionBlurCameraMovedEnough( const rbMotionBlurViewState_t &current, const rbMotionBlurViewState_t &previous ) {
+	motionBlurCameraSample_t currentSample;
+	motionBlurCameraSample_t previousSample;
+	RB_MotionBlurCameraSample( current, currentSample );
+	RB_MotionBlurCameraSample( previous, previousSample );
+	return MotionBlurCore_CameraMovedEnough( currentSample, previousSample );
 }
 
 static void RB_UploadMotionBlurVec4( rbMotionBlurUniformIndex_t index, const idVec3 &value ) {
@@ -3340,20 +3729,16 @@ static bool RB_EnsurePackedClassicDrawCaches( const drawSurf_t *surf, bool needs
 static void RB_BindPostProcessRenderTexture( idRenderTexture *renderTexture, int width, int height );
 static void RB_RestorePostProcessTarget( idRenderTexture *renderTexture, int viewportWidth, int viewportHeight );
 
-static bool RB_MotionVectorSurfaceEligible( const drawSurf_t *surf ) {
-	return R_ScenePackets_TemporalRigidMotionEligible( surf );
-}
-
-static bool RB_FindMotionBlurEntityHistory( const idList<rbMotionBlurEntityHistory_t> &history,
-		int entityIndex, float previousModelMatrix[16] ) {
-	for ( int i = 0; i < history.Num(); i++ ) {
-		if ( history[i].entityIndex == entityIndex ) {
-			memcpy( previousModelMatrix, history[i].modelMatrix, sizeof( history[i].modelMatrix ) );
-			return true;
-		}
-	}
-	return false;
-}
+// Which surfaces the velocity pass owns. Temporal AA owns every moving surface
+// per pixel (exact vectors or reactive coverage). Motion blur owns exact
+// vectors only - rigid entities, posed (skinned) surfaces and the view weapon -
+// and leaves every other pixel to camera reprojection, except that a view
+// weapon without an exact vector is written as "no motion": it moves with the
+// camera, so camera reprojection would smear it whenever the view turns.
+enum rbMotionVectorMode_t {
+	RB_MOTION_VECTORS_BLUR = 0,
+	RB_MOTION_VECTORS_TEMPORAL
+};
 
 // The temporal history is sorted by entity index (RB_UpdateTemporalEntityHistory).
 static bool RB_FindTemporalEntityHistory( const idList<rbMotionBlurEntityHistory_t> &history,
@@ -3376,32 +3761,48 @@ static bool RB_FindTemporalEntityHistory( const idList<rbMotionBlurEntityHistory
 	return false;
 }
 
-static void RB_StoreMotionBlurEntityHistory( idList<rbMotionBlurEntityHistory_t> &history, int entityIndex, const float modelMatrix[16] ) {
-	for ( int i = 0; i < history.Num(); i++ ) {
-		if ( history[i].entityIndex == entityIndex ) {
-			return;
-		}
-	}
+static int RB_CompareMovingEntityHistory( const void *a, const void *b ) {
+	return static_cast<const rbMotionBlurEntityHistory_t *>( a )->entityIndex
+		- static_cast<const rbMotionBlurEntityHistory_t *>( b )->entityIndex;
+}
 
-	rbMotionBlurEntityHistory_t &entry = history.Alloc();
-	entry.entityIndex = entityIndex;
-	memcpy( entry.modelMatrix, modelMatrix, sizeof( entry.modelMatrix ) );
+// Every moving entity the next frame may draw exactly (rigid or posed, the
+// view weapon included), one entry per entity, sorted for the lookups above.
+static void RB_CollectMovingEntityHistory( drawSurf_t **drawSurfs, int numDrawSurfs,
+		idList<rbMotionBlurEntityHistory_t> &history ) {
+	// openQ4: empty the list but keep its storage. Clear() freed it, so each
+	// frame regrew the list 16 entries at a time from nothing, and the Clear()
+	// after each Swap below then freed the previous frame's buffer as well.
+	history.SetNum( 0, false );
+	for ( int i = 0; i < numDrawSurfs; i++ ) {
+		const drawSurf_t *surf = drawSurfs[i];
+		if ( surf == NULL || surf->space == NULL || surf->space->entityDef == NULL
+				|| surf->space->entityDef->index < 0
+				|| ( surf->space->entityDef->parms.hModel != NULL
+					&& surf->space->entityDef->parms.hModel->IsStaticWorldModel() ) ) {
+			continue;
+		}
+		rbMotionBlurEntityHistory_t &entry = history.Alloc();
+		entry.entityIndex = surf->space->entityDef->index;
+		memcpy( entry.modelMatrix, surf->space->modelMatrix, sizeof( entry.modelMatrix ) );
+	}
+	if ( history.Num() > 1 ) {
+		qsort( history.Ptr(), history.Num(), sizeof( rbMotionBlurEntityHistory_t ),
+			RB_CompareMovingEntityHistory );
+		int unique = 1;
+		for ( int i = 1; i < history.Num(); i++ ) {
+			if ( history[i].entityIndex != history[unique - 1].entityIndex ) {
+				history[unique++] = history[i];
+			}
+		}
+		history.SetNum( unique, false );
+	}
 }
 
 static void RB_UpdateMotionBlurEntityHistory( drawSurf_t **drawSurfs, int numDrawSurfs ) {
-	rbMotionBlurNextEntityHistory.Clear();
-	for ( int i = 0; i < numDrawSurfs; i++ ) {
-		const drawSurf_t *surf = drawSurfs[i];
-		if ( !RB_MotionVectorSurfaceEligible( surf ) ) {
-			continue;
-		}
-		RB_StoreMotionBlurEntityHistory(
-			rbMotionBlurNextEntityHistory,
-			surf->space->entityDef->index,
-			surf->space->modelMatrix );
-	}
+	RB_CollectMovingEntityHistory( drawSurfs, numDrawSurfs, rbMotionBlurNextEntityHistory );
 	rbMotionBlurEntityHistory.Swap( rbMotionBlurNextEntityHistory );
-	rbMotionBlurNextEntityHistory.Clear();
+	rbMotionBlurNextEntityHistory.SetNum( 0, false );
 }
 
 static bool RB_EnsureMotionVectorRenderTexture( int viewportWidth, int viewportHeight ) {
@@ -3438,7 +3839,8 @@ static bool rbMotionVectorDrewSurface = false;
 static bool rbMotionVectorMissedSurface = false;
 // Temporal AA asks the pass to own every moving surface per pixel: exact
 // vectors for rigid and posed surfaces (the view weapon included), reactive
-// coverage for everything else. Motion blur keeps its rigid-only pass.
+// coverage for everything else. Motion blur uses the same exact vectors and
+// leaves the rest to camera reprojection (rbMotionVectorMode_t).
 static bool rbMotionVectorPerPixelOwnership = false;
 static int rbMotionVectorWeaponState = -1;
 static temporalOwnershipStats_t rbMotionVectorOwnership;
@@ -3489,55 +3891,70 @@ static void RB_T_RenderMotionVectorSurface( const drawSurf_t *surf ) {
 	if ( rbMotionVectorPreviousState == NULL ) {
 		return;
 	}
-	temporalSurfaceMotion_t motion = TEMPORAL_SURFACE_MOTION_NONE;
-	if ( rbMotionVectorPerPixelOwnership ) {
-		motion = R_ScenePackets_TemporalSurfaceMotion( surf );
-	} else if ( RB_MotionVectorSurfaceEligible( surf ) ) {
-		motion = TEMPORAL_SURFACE_MOTION_RIGID;
-	}
+	temporalSurfaceMotion_t motion = R_ScenePackets_TemporalSurfaceMotion( surf );
 	if ( motion == TEMPORAL_SURFACE_MOTION_NONE ) {
 		return;
 	}
+	const bool weaponDepthHack = surf->space->weaponDepthHack;
+	motionBlurStats_t *blurStats = rbMotionVectorPerPixelOwnership
+		? NULL : &R_TemporalPresentation_MotionBlurStats();
 
 	float previousModelMatrix[16];
 	// a surface that should move exactly but cannot owns no history at all
 	bool noHistory = false;
+	// motion blur: a view weapon without an exact vector does not move on screen
+	bool weaponStill = false;
 	if ( motion != TEMPORAL_SURFACE_MOTION_REACTIVE
-			&& ( rbMotionVectorEntityHistory == NULL || !( rbMotionVectorPerPixelOwnership
-				? RB_FindTemporalEntityHistory( *rbMotionVectorEntityHistory,
-					surf->space->entityDef->index, previousModelMatrix )
-				: RB_FindMotionBlurEntityHistory( *rbMotionVectorEntityHistory,
-					surf->space->entityDef->index, previousModelMatrix ) ) ) ) {
-		if ( !rbMotionVectorPerPixelOwnership ) {
-			rbMotionVectorMissedSurface = true;
-			return;
-		}
+			&& ( rbMotionVectorEntityHistory == NULL
+				|| !RB_FindTemporalEntityHistory( *rbMotionVectorEntityHistory,
+					surf->space->entityDef->index, previousModelMatrix ) ) ) {
 		// newly visible: no previous transform, so it owns no history yet
 		motion = TEMPORAL_SURFACE_MOTION_REACTIVE;
 		noHistory = true;
+	}
+	if ( blurStats != NULL && motion == TEMPORAL_SURFACE_MOTION_REACTIVE ) {
+		if ( !weaponDepthHack ) {
+			// camera reprojection covers this surface's pixels
+			blurStats->cameraFallback++;
+			return;
+		}
+		weaponStill = true;
+		motion = TEMPORAL_SURFACE_MOTION_RIGID;
 	}
 
 	const srfTriangles_t *tri = surf->geo;
 	if ( !RB_EnsurePackedClassicDrawCaches( surf, false, true ) || tri->ambientCache == NULL ) {
 		rbMotionVectorMissedSurface = true;
-		rbMotionVectorOwnership.missed++;
+		if ( blurStats != NULL ) {
+			blurStats->cameraFallback++;
+		} else {
+			rbMotionVectorOwnership.missed++;
+		}
 		return;
 	}
 
-	const bool weaponDepthHack = surf->space->weaponDepthHack;
-	if ( rbMotionVectorPerPixelOwnership ) {
-		RB_MotionVectorWeaponProjection( weaponDepthHack );
-		if ( motion == TEMPORAL_SURFACE_MOTION_REACTIVE ) {
-			rbMotionVectorOwnership.reactive++;
+	RB_MotionVectorWeaponProjection( weaponDepthHack );
+	if ( blurStats != NULL ) {
+		if ( weaponStill ) {
+			blurStats->weaponStill++;
+		} else if ( motion == TEMPORAL_SURFACE_MOTION_PREVIOUS_POSITIONS ) {
+			blurStats->posed++;
 		} else {
-			if ( motion == TEMPORAL_SURFACE_MOTION_PREVIOUS_POSITIONS ) {
-				rbMotionVectorOwnership.posed++;
-			} else {
-				rbMotionVectorOwnership.rigid++;
-			}
-			if ( weaponDepthHack ) {
-				rbMotionVectorOwnership.weapon++;
-			}
+			blurStats->rigid++;
+		}
+		if ( weaponDepthHack && !weaponStill ) {
+			blurStats->weapon++;
+		}
+	} else if ( motion == TEMPORAL_SURFACE_MOTION_REACTIVE ) {
+		rbMotionVectorOwnership.reactive++;
+	} else {
+		if ( motion == TEMPORAL_SURFACE_MOTION_PREVIOUS_POSITIONS ) {
+			rbMotionVectorOwnership.posed++;
+		} else {
+			rbMotionVectorOwnership.rigid++;
+		}
+		if ( weaponDepthHack ) {
+			rbMotionVectorOwnership.weapon++;
 		}
 	}
 	const bool previousPositions = motion == TEMPORAL_SURFACE_MOTION_PREVIOUS_POSITIONS;
@@ -3545,13 +3962,20 @@ static void RB_T_RenderMotionVectorSurface( const drawSurf_t *surf ) {
 		RB_SetMotionVectorMode( 2.0f, noHistory ? 1.0f : R_ScenePackets_TemporalSurfaceReactiveStrength( surf ) );
 		glColorMask( GL_FALSE, GL_FALSE, GL_TRUE, GL_FALSE );
 	} else {
-		float previousProjection[16];
-		float previousModelView[16];
 		float previousModelViewProjection[16];
-		RB_MotionVectorPreviousProjection( rbMotionVectorPreviousState->projectionMatrix,
-			weaponDepthHack && rbMotionVectorPerPixelOwnership, previousProjection );
-		myGlMultMatrix( previousModelMatrix, rbMotionVectorPreviousState->worldModelViewMatrix, previousModelView );
-		myGlMultMatrix( previousModelView, previousProjection, previousModelViewProjection );
+		if ( weaponStill ) {
+			// this frame's own transform: an exact, zero vector
+			float projection[16];
+			R_GetDepthHackProjectionMatrix( backEnd.viewDef, true, 0.0f, projection );
+			myGlMultMatrix( surf->space->modelViewMatrix, projection, previousModelViewProjection );
+		} else {
+			float previousProjection[16];
+			float previousModelView[16];
+			RB_MotionVectorPreviousProjection( rbMotionVectorPreviousState->projectionMatrix,
+				weaponDepthHack, previousProjection );
+			myGlMultMatrix( previousModelMatrix, rbMotionVectorPreviousState->worldModelViewMatrix, previousModelView );
+			myGlMultMatrix( previousModelView, previousProjection, previousModelViewProjection );
+		}
 
 		const int previousMatrixLocation = rbMotionVectorStage.shaderParmLocations[RB_MOTION_VECTOR_UNIFORM_PREVIOUS_MODEL_VIEW_PROJECTION];
 		if ( previousMatrixLocation >= 0 ) {
@@ -3584,10 +4008,11 @@ static void RB_T_RenderMotionVectorSurface( const drawSurf_t *surf ) {
 static bool RB_RenderMotionVectorBuffer( drawSurf_t **drawSurfs, int numDrawSurfs,
 		const rbMotionBlurViewState_t &previousState, int viewportWidth, int viewportHeight,
 		idImage *depthImage, const idList<rbMotionBlurEntityHistory_t> &entityHistory,
-		bool temporalRequested, bool *allEligibleSurfacesDrawn = NULL ) {
+		rbMotionVectorMode_t mode, bool *allEligibleSurfacesDrawn = NULL ) {
 	if ( allEligibleSurfacesDrawn != NULL ) {
 		*allEligibleSurfacesDrawn = false;
 	}
+	const bool temporalRequested = mode == RB_MOTION_VECTORS_TEMPORAL;
 	if ( !temporalRequested && !RB_MotionBlurObjectVectorsRequested() ) {
 		return false;
 	}
@@ -3654,9 +4079,7 @@ static bool RB_RenderMotionVectorBuffer( drawSurf_t **drawSurfs, int numDrawSurf
 	backEnd.currentScissor.Clear();
 	for ( int i = 0; i < numDrawSurfs; i++ ) {
 		const drawSurf_t *surf = drawSurfs[i];
-		if ( rbMotionVectorPerPixelOwnership
-				? R_ScenePackets_TemporalSurfaceMotion( surf ) == TEMPORAL_SURFACE_MOTION_NONE
-				: !RB_MotionVectorSurfaceEligible( surf ) ) {
+		if ( R_ScenePackets_TemporalSurfaceMotion( surf ) == TEMPORAL_SURFACE_MOTION_NONE ) {
 			continue;
 		}
 		if ( surf->space != backEnd.currentSpace ) {
@@ -3715,31 +4138,47 @@ static bool RB_RenderMotionVectorBuffer( drawSurf_t **drawSurfs, int numDrawSurf
 }
 
 static void RB_STD_MotionBlur( void ) {
-	if ( r_skipPostProcess.GetBool() || !r_motionBlur.GetBool() || !glConfig.GLSLProgramAvailable ) {
+	if ( !r_motionBlur.GetBool() ) {
+		RB_ResetMotionBlurHistory();
+		return;
+	}
+	if ( r_skipPostProcess.GetBool() || !glConfig.GLSLProgramAvailable ) {
+		if ( RB_IsMainMotionBlurView() ) {
+			RB_MotionBlurRecordDisabled( r_skipPostProcess.GetBool() ? "r_skipPostProcess" : "no GLSL programs" );
+		}
 		RB_ResetMotionBlurHistory();
 		return;
 	}
 
+	motionBlurStats_t &stats = R_TemporalPresentation_MotionBlurStats();
 	if ( !RB_IsMainMotionBlurView() ) {
+		// A portal sky, mirror or remote camera does not advance or invalidate
+		// the main camera's timeline. History validation handles discontinuities
+		// when the next main view arrives.
 		if ( backEnd.viewDef != NULL && backEnd.viewDef->viewEntitys != NULL ) {
-			RB_ResetMotionBlurHistory();
+			stats.subviewSkips++;
 		}
 		return;
 	}
+	stats.mainViews++;
+	stats.lastFrame = backEnd.frameCount;
 
 	if ( !r_motionBlurDebug.GetBool() &&
 		( r_motionBlurStrength.GetFloat() <= 0.0f || r_motionBlurMaxPixels.GetFloat() <= 0.0f || r_motionBlurSamples.GetInteger() <= 0 ) ) {
+		RB_MotionBlurRecordDisabled( "zero strength, radius or samples" );
 		RB_ResetMotionBlurHistory();
 		return;
 	}
 
 	if ( r_jitter.GetBool() ) {
+		RB_MotionBlurRecordDisabled( "r_jitter" );
 		RB_ResetMotionBlurHistory();
 		return;
 	}
 
 	RB_InitMotionBlurStage();
 	if ( !R_ValidateGLSLProgram( &rbMotionBlurStage ) ) {
+		RB_MotionBlurRecordDisabled( "motion blur program unavailable" );
 		RB_ResetMotionBlurHistory();
 		return;
 	}
@@ -3747,12 +4186,14 @@ static void RB_STD_MotionBlur( void ) {
 	const int viewportWidth = backEnd.viewDef->viewport.x2 - backEnd.viewDef->viewport.x1 + 1;
 	const int viewportHeight = backEnd.viewDef->viewport.y2 - backEnd.viewDef->viewport.y1 + 1;
 	if ( viewportWidth <= 0 || viewportHeight <= 0 ) {
+		RB_MotionBlurRecordDisabled( "empty viewport" );
 		RB_ResetMotionBlurHistory();
 		return;
 	}
 
 	rbMotionBlurViewState_t currentState;
 	if ( !RB_BuildMotionBlurViewState( currentState, viewportWidth, viewportHeight ) ) {
+		RB_MotionBlurRecordDisabled( "degenerate projection" );
 		RB_ResetMotionBlurHistory();
 		return;
 	}
@@ -3760,7 +4201,17 @@ static void RB_STD_MotionBlur( void ) {
 	const rbMotionBlurViewState_t previousState = rbMotionBlurHistory;
 	const bool objectVectorsRequested = RB_MotionBlurObjectVectorsRequested();
 	const bool cameraMovedEnough = rbMotionBlurHistoryValid && RB_MotionBlurCameraMovedEnough( currentState, previousState );
-	const bool historyUsable = RB_MotionBlurHistoryUsable( currentState, previousState, objectVectorsRequested );
+	const motionBlurHistoryResult_t historyResult =
+		RB_MotionBlurValidateHistory( currentState, previousState, objectVectorsRequested );
+	stats.history[historyResult]++;
+	const bool historyUsable = historyResult == MOTION_BLUR_HISTORY_USABLE;
+	if ( historyUsable ) {
+		MotionBlurCore_UpdateShutter( rbMotionBlurShutter,
+			currentState.renderTime - previousState.renderTime );
+	} else if ( historyResult != MOTION_BLUR_HISTORY_CAMERA_STILL ) {
+		// a still camera keeps the frame interval; a discontinuity does not
+		MotionBlurCore_ResetShutter( rbMotionBlurShutter );
+	}
 	rbMotionBlurHistory = currentState;
 	rbMotionBlurHistoryValid = true;
 
@@ -3775,11 +4226,17 @@ static void RB_STD_MotionBlur( void ) {
 	idImage *sceneImage = globalImages->currentRenderImage;
 	idImage *depthImage = globalImages->currentDepthImage;
 	if ( sceneImage == NULL || depthImage == NULL ) {
+		RB_MotionBlurRecordDisabled( "scene or depth capture unavailable" );
 		RB_ResetMotionBlurHistory();
 		return;
 	}
 
 	RB_LogComment( "---------- RB_STD_MotionBlur ----------\n" );
+
+	// Temporal AA jitters this frame's projection; cancel it out of the
+	// previous camera so neither the history test nor the vectors see it.
+	rbMotionBlurViewState_t alignedPreviousState;
+	const bool jitterAligned = RB_MotionBlurAlignPreviousState( currentState, previousState, alignedPreviousState );
 
 	RB_CaptureCurrentRenderImage( viewportWidth, viewportHeight );
 	if ( !backEnd.currentDepthCopied ) {
@@ -3787,10 +4244,12 @@ static void RB_STD_MotionBlur( void ) {
 	}
 	rbMotionVectorImageValid = false;
 	if ( objectVectorsRequested ) {
-		RB_RenderMotionVectorBuffer( drawSurfs, numDrawSurfs, previousState,
-			viewportWidth, viewportHeight, depthImage, rbMotionBlurEntityHistory, false );
+		RB_RenderMotionVectorBuffer( drawSurfs, numDrawSurfs, alignedPreviousState,
+			viewportWidth, viewportHeight, depthImage, rbMotionBlurEntityHistory, RB_MOTION_VECTORS_BLUR );
 	}
 	RB_UpdateMotionBlurEntityHistory( drawSurfs, numDrawSurfs );
+	const float shutterScale = MotionBlurCore_ShutterScale( rbMotionBlurShutter,
+		R_TemporalPresentation_MotionBlurShutterMsec() );
 
 	const int textureWidth = sceneImage->GetOpts().width;
 	const int textureHeight = sceneImage->GetOpts().height;
@@ -3853,7 +4312,7 @@ static void RB_STD_MotionBlur( void ) {
 		glUniform4fvARB( rbMotionBlurStage.shaderParmLocations[RB_MOTION_BLUR_UNIFORM_CURRENT_RECONSTRUCT_INFO], 1, currentState.reconstructInfo );
 	}
 	if ( rbMotionBlurStage.shaderParmLocations[RB_MOTION_BLUR_UNIFORM_PREVIOUS_PROJECT_INFO] >= 0 ) {
-		glUniform4fvARB( rbMotionBlurStage.shaderParmLocations[RB_MOTION_BLUR_UNIFORM_PREVIOUS_PROJECT_INFO], 1, previousState.projectInfo );
+		glUniform4fvARB( rbMotionBlurStage.shaderParmLocations[RB_MOTION_BLUR_UNIFORM_PREVIOUS_PROJECT_INFO], 1, alignedPreviousState.projectInfo );
 	}
 	if ( rbMotionBlurStage.shaderParmLocations[RB_MOTION_BLUR_UNIFORM_DEPTH_PROJECTION] >= 0 ) {
 		glUniform2fvARB( rbMotionBlurStage.shaderParmLocations[RB_MOTION_BLUR_UNIFORM_DEPTH_PROJECTION], 1, currentState.depthProjection );
@@ -3875,7 +4334,7 @@ static void RB_STD_MotionBlur( void ) {
 		const GLfloat objectParams[4] = {
 			rbMotionVectorImageValid ? 1.0f : 0.0f,
 			cameraMovedEnough ? 1.0f : 0.0f,
-			0.0f,
+			shutterScale,
 			0.0f
 		};
 		glUniform4fvARB( rbMotionBlurStage.shaderParmLocations[RB_MOTION_BLUR_UNIFORM_OBJECT_PARAMS], 1, objectParams );
@@ -3895,6 +4354,35 @@ static void RB_STD_MotionBlur( void ) {
 	// The destination changed after the pre-blur capture. Let any later pass that
 	// samples the current scene take a fresh copy of the blurred image.
 	backEnd.currentRenderCopied = false;
+	stats.drawnViews++;
+	if ( rbMotionVectorImageValid ) {
+		stats.objectVectorViews++;
+	}
+	if ( jitterAligned ) {
+		stats.jitterAlignedViews++;
+	}
+	{
+		motionBlurCameraSample_t currentSample;
+		motionBlurCameraSample_t previousSample;
+		RB_MotionBlurCameraSample( currentState, currentSample );
+		RB_MotionBlurCameraSample( previousState, previousSample );
+		const float centerPixels = MotionBlurCore_CenterRotationPixels( currentSample, previousSample,
+			static_cast<float>( viewportWidth ), static_cast<float>( viewportHeight ) );
+		stats.centerSamples++;
+		stats.centerPixelsSum += centerPixels;
+		stats.scaledCenterPixelsSum += centerPixels * shutterScale;
+	}
+	stats.lastShutterScale = shutterScale;
+	stats.lastFrameMsec = rbMotionBlurShutter.valid ? rbMotionBlurShutter.smoothedFrameMsec : 0.0f;
+	stats.lastStrength = params[0];
+	stats.lastMaxPixels = params[1];
+	stats.lastSamples = static_cast<int>( params[2] );
+	static bool logged = false;
+	if ( !logged ) {
+		logged = true;
+		common->Printf( "OpenGL: first motion blur pass drew%s\n",
+			rbMotionVectorImageValid ? " (with object vectors)" : " (camera only)" );
+	}
 }
 
 enum rbBloomExtractUniformIndex_t {
@@ -4135,13 +4623,13 @@ static void RB_RestorePostProcessTarget( idRenderTexture *renderTexture, int vie
 	}
 
 	glViewport(
-		tr.viewportOffset[0] + backEnd.viewDef->viewport.x1,
-		tr.viewportOffset[1] + backEnd.viewDef->viewport.y1,
+		RB_TileOffsetX() + backEnd.viewDef->viewport.x1,
+		RB_TileOffsetY() + backEnd.viewDef->viewport.y1,
 		viewportWidth,
 		viewportHeight );
 	glScissor(
-		tr.viewportOffset[0] + backEnd.viewDef->viewport.x1 + backEnd.viewDef->scissor.x1,
-		tr.viewportOffset[1] + backEnd.viewDef->viewport.y1 + backEnd.viewDef->scissor.y1,
+		RB_TileOffsetX() + backEnd.viewDef->viewport.x1 + backEnd.viewDef->scissor.x1,
+		RB_TileOffsetY() + backEnd.viewDef->viewport.y1 + backEnd.viewDef->scissor.y1,
 		backEnd.viewDef->scissor.x2 - backEnd.viewDef->scissor.x1 + 1,
 		backEnd.viewDef->scissor.y2 - backEnd.viewDef->scissor.y1 + 1 );
 	backEnd.currentScissor = backEnd.viewDef->scissor;
@@ -4640,8 +5128,18 @@ static void RB_STD_Bloom( void ) {
 	GL_SelectTexture( 0 );
 	RB_EndFullscreenPostProcessPass();
 
-	if ( originalRenderTexture != NULL ) {
-		RB_CaptureCurrentRenderImage( viewportWidth, viewportHeight );
+	// _currentRender now holds the scene from before the composite. It used to
+	// be resolved again here, a second full-screen resolve of the multisampled
+	// scene every frame (FPS-04), but every later reader in this view takes its
+	// own copy: authored post-process surfaces at the start of their list, the
+	// cel ink and the underwater pass when they draw, a material that needs the
+	// current render when this flag says it is stale, and presentation. Mark it
+	// stale so they resolve the finished scene once, when it is needed.
+	backEnd.currentRenderCopied = false;
+	static bool logged = false;
+	if ( !logged ) {
+		logged = true;
+		common->Printf( "OpenGL: first bloom/tone map pass drew\n" );
 	}
 }
 
@@ -4746,8 +5244,11 @@ static bool RB_EnsureTemporalResolveProgram( void ) {
 		"\tfloat viewZ = ViewZFromDepth( depth );\n"
 		"\tvec3 viewPosition = vec3( -viewZ * ( ndc.x + CurrentReconstructInfo.z ) * CurrentReconstructInfo.x,\n"
 		"\t\t-viewZ * ( ndc.y + CurrentReconstructInfo.w ) * CurrentReconstructInfo.y, viewZ );\n"
-		"\tvec3 worldPosition = CurrentViewOrigin.xyz + CurrentViewToWorldDirection( viewPosition );\n"
-		"\tvec3 delta = worldPosition - PreviousViewOrigin.xyz;\n"
+		// Relative to the previous origin without passing through absolute
+		// world coordinates: their rounding is a constant sub-pixel history
+		// offset per pixel, which a still camera would integrate into blur.
+		"\tvec3 delta = CurrentViewToWorldDirection( viewPosition )\n"
+		"\t\t+ ( CurrentViewOrigin.xyz - PreviousViewOrigin.xyz );\n"
 		"\treturn ProjectPreviousView( vec3( -dot( delta, PreviousViewAxis1.xyz ),\n"
 		"\t\tdot( delta, PreviousViewAxis2.xyz ), -dot( delta, PreviousViewAxis0.xyz ) ) );\n"
 		"}\n"
@@ -4918,8 +5419,18 @@ static bool RB_EnsureTemporalResolveProgram( void ) {
 		"void main() {\n"
 		"\tvec2 outputUV = gl_TexCoord[0].st;\n"
 		"\tvec2 sceneUV = clamp( outputUV - CurrentJitter * MotionParams.w, vec2( 0.0 ), vec2( 1.0 ) );\n"
-		"\tvec4 current = texture2D( Scene, sceneUV );\n"
 		"\tfloat centerDepth = texture2D( DepthBuffer, sceneUV ).r;\n"
+		// What lies behind the jittered view (a portal sky) was drawn without
+		// jitter. Where nothing of this view covers the pixel - cleared depth
+		// at both positions and no reactive surface over it - the recentered
+		// position would move that backdrop by the jitter, so sample it in place.
+		// Without a depth image nothing is known to be backdrop.
+		"\tif ( MotionParams.w > 0.5 && MotionParams.z > 0.5 && centerDepth >= 0.99999\n"
+		"\t\t\t&& texture2D( DepthBuffer, outputUV ).r >= 0.99999\n"
+		"\t\t\t&& ( MotionParams.x < 0.5 || texture2D( VelocityBuffer, sceneUV ).b <= 0.0 ) ) {\n"
+		"\t\tsceneUV = outputUV;\n"
+		"\t}\n"
+		"\tvec4 current = texture2D( Scene, sceneUV );\n"
 		"\tif ( ScreenEffects0.x > 0.5 ) {\n"
 		"\t\tvec3 centerPosition = centerDepth < 0.99999 ? CurrentViewPosition( sceneUV, centerDepth ) : vec3( 0.0, 0.0, -ScreenEffects0.z );\n"
 		"\t\tvec3 centerNormal = centerDepth < 0.99999 ? DepthNormal( sceneUV, centerPosition ) : vec3( 0.0, 0.0, 1.0 );\n"
@@ -4954,8 +5465,13 @@ static bool RB_EnsureTemporalResolveProgram( void ) {
 		"\t}\n"
 		"\tvec3 mean = moment1 / 9.0;\n"
 		"\tvec3 sigma = sqrt( max( moment2 / 9.0 - mean * mean, vec3( 0.0 ) ) );\n"
-		"\tvec3 neighborhoodMin = max( mean - sigma * 1.25, sampleMin );\n"
-		"\tvec3 neighborhoodMax = min( mean + sigma * 1.25, sampleMax );\n"
+		// One low-resolution frame under-samples what the history has built up
+		// per output pixel, so the box widens with the upscale factor (it stays
+		// inside the sample range): a tight box pulled every accumulated edge
+		// toward wherever this frame's aliased edge happened to fall.
+		"\tfloat clipSigma = 1.25 * clamp( OutputSize.x * InvSceneSize.x, 1.0, 3.0 );\n"
+		"\tvec3 neighborhoodMin = max( mean - sigma * clipSigma, sampleMin );\n"
+		"\tvec3 neighborhoodMax = min( mean + sigma * clipSigma, sampleMax );\n"
 		// Dilate only toward a moving object: a still occluder's edge must not
 		// pin the moving background beside it.
 		"\tvec4 closestVelocity = MotionParams.x > 0.5 ? texture2D( VelocityBuffer, closestUV ) : vec4( 0.0 );\n"
@@ -4964,7 +5480,10 @@ static bool RB_EnsureTemporalResolveProgram( void ) {
 		"\tfloat reactiveMask = max( closestVelocity.b, centerVelocity.b );\n"
 		"\tbool objectValid = objectVelocity.a > 0.5;\n"
 		"\tbool cameraValid = MotionParams.y > 0.5 && MotionParams.z > 0.5;\n"
-		"\tvec2 previousUV = cameraValid ? CameraPreviousUV( sceneUV, depthMin ) : outputUV;\n"
+		// PreviousProjectInfo carries the previous camera aligned to this
+		// frame's jitter, so the reprojection of a scene texel is that texel
+		// plus its motion; the history itself lives on the unjittered output.
+		"\tvec2 previousUV = cameraValid ? outputUV + ( CameraPreviousUV( sceneUV, depthMin ) - sceneUV ) : outputUV;\n"
 		"\tif ( objectValid ) previousUV = outputUV - objectVelocity.xy * InvSceneSize;\n"
 		"\tbool inside = previousUV.x >= 0.0 && previousUV.y >= 0.0 && previousUV.x <= 1.0 && previousUV.y <= 1.0;\n"
 		"\tbool historyUsable = TemporalParams.z > 0.5 && inside && ( objectValid || cameraValid );\n"
@@ -4982,9 +5501,23 @@ static bool RB_EnsureTemporalResolveProgram( void ) {
 		// A full mask (no previous clip position, a newly visible surface, a
 		// subview) owns no history at all, whatever the reactive scale.
 		"\tif ( !historyUsable || reactiveMask >= 0.999 ) reactive = 1.0;\n"
+		// Where history is rejected the current frame shows through. Its raw
+		// samples sit at this frame's jittered positions, which reads as the
+		// surface shaking; take the recentered frame for that share instead.
+		"\tif ( MotionParams.w < 0.5 && reactive > 0.0 && ScreenEffects0.x < 0.5 ) {\n"
+		"\t\tvec3 steady = texture2D( Scene, clamp( outputUV - CurrentJitter, vec2( 0.0 ), vec2( 1.0 ) ) ).rgb;\n"
+		"\t\tcurrent.rgb = mix( current.rgb, steady, reactive );\n"
+		"\t}\n"
 		// Fast motion keeps less history: it cannot be anti-aliased anyway,
 		// and every reprojection resamples it.
 		"\tfloat feedback = TemporalParams.x * ( 1.0 - 0.3 * smoothstep( 16.0, 96.0, speed ) );\n"
+		// A pixel at rest keeps integrating: it takes half the usual share of
+		// each new frame, and less again when upscaling, where one frame holds
+		// only a fraction of the output samples. That shrinks the ripple each
+		// jittered sample leaves on a still edge; nothing at rest can ghost,
+		// and any motion returns to the base feedback.
+		"\tfloat sceneShare = min( 1.0, 1.0 / ( OutputSize.x * InvSceneSize.x ) );\n"
+		"\tfeedback += ( 1.0 - feedback ) * feedback * ( 1.0 - 0.5 * sceneShare ) * ( 1.0 - smoothstep( 0.05, 0.5, speed ) );\n"
 		"\tfloat historyWeight = historyUsable ? feedback * ( 1.0 - reactive ) : 0.0;\n"
 		// Luminance-weighted blend: one bright jittered sample cannot flicker.
 		"\tfloat currentWeight = ( 1.0 - historyWeight ) / ( 1.0 + Luma( current.rgb ) );\n"
@@ -5783,44 +6316,16 @@ static void RB_RejectTemporalHistoryWrite(
 	rbTemporalResolveRejectedGeneration = command.historyGeneration;
 }
 
-static int RB_CompareTemporalEntityHistory( const void *a, const void *b ) {
-	return static_cast<const rbMotionBlurEntityHistory_t *>( a )->entityIndex
-		- static_cast<const rbMotionBlurEntityHistory_t *>( b )->entityIndex;
-}
-
 static void RB_UpdateTemporalEntityHistory( const viewDef_t *viewDef,
 		unsigned int generation ) {
-	rbTemporalNextEntityHistory.Clear();
 	if ( viewDef != NULL ) {
-		// Every moving entity the next frame may draw exactly (rigid or posed,
-		// the view weapon included). Kept sorted for the per-surface lookups.
-		for ( int i = 0; i < viewDef->numDrawSurfs; i++ ) {
-			const drawSurf_t *surf = viewDef->drawSurfs[i];
-			if ( surf == NULL || surf->space == NULL || surf->space->entityDef == NULL
-					|| surf->space->entityDef->index < 0
-					|| ( surf->space->entityDef->parms.hModel != NULL
-						&& surf->space->entityDef->parms.hModel->IsStaticWorldModel() ) ) {
-				continue;
-			}
-			rbMotionBlurEntityHistory_t &entry = rbTemporalNextEntityHistory.Alloc();
-			entry.entityIndex = surf->space->entityDef->index;
-			memcpy( entry.modelMatrix, surf->space->modelMatrix, sizeof( entry.modelMatrix ) );
-		}
-		if ( rbTemporalNextEntityHistory.Num() > 1 ) {
-			qsort( rbTemporalNextEntityHistory.Ptr(), rbTemporalNextEntityHistory.Num(),
-				sizeof( rbMotionBlurEntityHistory_t ), RB_CompareTemporalEntityHistory );
-			int unique = 1;
-			for ( int i = 1; i < rbTemporalNextEntityHistory.Num(); i++ ) {
-				if ( rbTemporalNextEntityHistory[i].entityIndex
-						!= rbTemporalNextEntityHistory[unique - 1].entityIndex ) {
-					rbTemporalNextEntityHistory[unique++] = rbTemporalNextEntityHistory[i];
-				}
-			}
-			rbTemporalNextEntityHistory.SetNum( unique, false );
-		}
+		RB_CollectMovingEntityHistory( viewDef->drawSurfs, viewDef->numDrawSurfs,
+			rbTemporalNextEntityHistory );
+	} else {
+		rbTemporalNextEntityHistory.SetNum( 0, false );
 	}
 	rbTemporalEntityHistory.Swap( rbTemporalNextEntityHistory );
-	rbTemporalNextEntityHistory.Clear();
+	rbTemporalNextEntityHistory.SetNum( 0, false );
 	rbTemporalEntityHistoryGeneration = generation;
 	rbTemporalEntityHistoryViewIdentity = viewDef != NULL
 		? viewDef->temporalViewIdentity : 0;
@@ -5881,10 +6386,8 @@ static bool RB_DrawTemporalResolvePass( const resolveTemporalPresentationCommand
 	const GLfloat depthProjection[2] = {
 		viewDef->projectionMatrix[10], viewDef->projectionMatrix[14]
 	};
-	const GLfloat jitter[2] = {
-		viewDef->temporalJitterPixels.x / static_cast<GLfloat>( Max( 1, outputWidth ) ),
-		viewDef->temporalJitterPixels.y / static_cast<GLfloat>( Max( 1, outputHeight ) )
-	};
+	GLfloat jitter[2];
+	R_TemporalPresentation_AppliedJitterUV( viewDef, jitter );
 	const GLfloat temporalParams[4] = {
 		idMath::ClampFloat( 0.0f, 0.98f, command.feedback ),
 		idMath::ClampFloat( 0.0f, 2.0f, command.reactiveScale ),
@@ -5950,7 +6453,15 @@ static bool RB_DrawTemporalResolvePass( const resolveTemporalPresentationCommand
 	return true;
 }
 
-bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t &command ) {
+// How one resolve ended, for rendererTemporalPresentationStatus.
+struct rbTemporalResolveRecord_t {
+	temporalResolveOutcome_t	outcome;
+	const char *				reason;
+	int							velocity;
+};
+
+static bool RB_ResolveTemporalPresentationRecorded( const resolveTemporalPresentationCommand_t &command,
+		rbTemporalResolveRecord_t &record ) {
 	rbTemporalResolveHistoryWriteFrame = -1;
 	rbTemporalResolveHistoryWriteTarget = NULL;
 	const int sceneWidth = command.presentation.sceneWidth;
@@ -5959,9 +6470,16 @@ bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t 
 	const int outputHeight = command.presentation.outputHeight;
 	idImage *sceneImage = RB_TemporalColorImage( command.sceneColorTarget );
 	const bool captureFrame = command.captureFrame || tr.takingScreenshot;
+	// Output pixels the jittered scene sits away from its unjittered place,
+	// taken from the projection itself: temporalJitterPixels is in units of
+	// the view's own viewport, which is the scene extent when the game renders
+	// a scaled scene.
 	idVec2 spatialJitter( 0.0f, 0.0f );
 	if ( command.viewDef != NULL ) {
-		spatialJitter = command.viewDef->temporalJitterPixels;
+		float appliedJitter[2];
+		R_TemporalPresentation_AppliedJitterUV( command.viewDef, appliedJitter );
+		spatialJitter.Set( appliedJitter[0] * static_cast<float>( Max( 1, outputWidth ) ),
+			appliedJitter[1] * static_cast<float>( Max( 1, outputHeight ) ) );
 	}
 	if ( command.viewDef == NULL || sceneWidth <= 0 || sceneHeight <= 0
 			|| outputWidth <= 0 || outputHeight <= 0
@@ -5969,6 +6487,8 @@ bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t 
 			|| outputWidth != glConfig.vidWidth || outputHeight != glConfig.vidHeight
 			|| !RB_TemporalColorTargetMatches( command.sceneColorTarget, sceneWidth, sceneHeight ) ) {
 		RB_RejectTemporalHistoryWrite( command );
+		record.outcome = TEMPORAL_RESOLVE_FALLBACK;
+		record.reason = "invalid command or scene target";
 		return sceneImage != NULL
 			? RB_PresentTemporalSpatialFallback( sceneImage, outputWidth, outputHeight, spatialJitter )
 			: false;
@@ -5990,6 +6510,8 @@ bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t 
 	// history. Recenter the already-jittered scene during the spatial present.
 	if ( captureFrame ) {
 		RB_ClearTemporalEntityHistory();
+		record.outcome = TEMPORAL_RESOLVE_CAPTURE;
+		record.reason = NULL;
 		if ( RB_DrawTemporalResolvePass( command, sceneImage, depthImage, NULL, NULL,
 				NULL, NULL, false, false, true, preserveFarDepth, 0 ) ) {
 			return true;
@@ -6005,11 +6527,15 @@ bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t 
 			command.sceneDepthTarget, command.presentation.frameNumber,
 			command.historyGeneration ) ) {
 		RB_RejectTemporalHistoryWrite( command );
+		record.outcome = TEMPORAL_RESOLVE_FALLBACK;
+		record.reason = "scene depth not current";
 		return RB_PresentTemporalSpatialFallback( sceneImage,
 			outputWidth, outputHeight, spatialJitter, depthImage, preserveFarDepth );
 	}
 	if ( !command.presentation.temporalAARequested ) {
 		RB_ClearTemporalEntityHistory();
+		record.outcome = TEMPORAL_RESOLVE_SPATIAL;
+		record.reason = NULL;
 		if ( RB_DrawTemporalResolvePass( command, sceneImage, depthImage,
 				NULL, NULL, NULL, NULL, false, false, false,
 				preserveFarDepth, 0 ) ) {
@@ -6055,6 +6581,8 @@ bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t 
 
 	if ( !canWriteHistory || !RB_EnsureTemporalResolveProgram() ) {
 		RB_RejectTemporalHistoryWrite( command );
+		record.outcome = TEMPORAL_RESOLVE_FALLBACK;
+		record.reason = canWriteHistory ? "resolve program unavailable" : "history target unavailable";
 		if ( AdvancedScreenSpaceCore_Requested( command.advancedScreenSpace )
 				&& RB_DrawTemporalResolvePass( command, sceneImage, depthImage,
 					NULL, NULL, NULL, NULL, false, false, true,
@@ -6076,7 +6604,8 @@ bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t 
 
 	bool velocityValid = false;
 	bool velocityComplete = false;
-	if ( useHistory && depthImage != NULL && transformHistoryMatches ) {
+	const bool velocityAttempted = useHistory && depthImage != NULL && transformHistoryMatches;
+	if ( velocityAttempted ) {
 		rbMotionBlurViewState_t previousState;
 		if ( RB_BuildTemporalPreviousMotionState( command.viewDef,
 				sceneWidth, sceneHeight, previousState ) ) {
@@ -6085,7 +6614,7 @@ bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t 
 			velocityValid = RB_RenderMotionVectorBuffer(
 				command.viewDef->drawSurfs, command.viewDef->numDrawSurfs,
 				previousState, sceneWidth, sceneHeight, depthImage,
-				rbTemporalEntityHistory, true, &velocityComplete );
+				rbTemporalEntityHistory, RB_MOTION_VECTORS_TEMPORAL, &velocityComplete );
 			backEnd.viewDef = const_cast<viewDef_t *>( savedViewDef );
 		}
 	}
@@ -6110,11 +6639,18 @@ bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t 
 			0.0f, 0.0f, 1.0f, 1.0f );
 	}
 
+	// An upscaled scene is sampled where each output pixel lies in the
+	// jittered frame, so successive frames register on the output grid and
+	// accumulate detail. At native resolution the raw jittered samples are the
+	// sub-pixel samples the history integrates.
+	const bool registerScene = sceneWidth != outputWidth || sceneHeight != outputHeight;
 	if ( !RB_DrawTemporalResolvePass( command, sceneImage, depthImage,
 			historyReadImage, velocityValid ? rbMotionVectorImage : NULL,
 			command.historyWriteTarget, &motionPolicy,
-			useHistory, velocityValid, false, false, 0 ) ) {
+			useHistory, velocityValid, registerScene, false, 0 ) ) {
 		RB_RejectTemporalHistoryWrite( command );
+		record.outcome = TEMPORAL_RESOLVE_FALLBACK;
+		record.reason = "resolve pass failed";
 		return RB_PresentTemporalSpatialFallback( sceneImage,
 			outputWidth, outputHeight, spatialJitter,
 			depthImage, preserveFarDepth );
@@ -6123,12 +6659,15 @@ bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t 
 	rbTemporalResolveHistoryWriteTarget = command.historyWriteTarget;
 	rbTemporalResolveNeedsReprime = false;
 	rbTemporalResolveRejectedGeneration = 0;
+	record.outcome = useHistory ? TEMPORAL_RESOLVE_HISTORY : TEMPORAL_RESOLVE_SEEDED;
+	record.reason = NULL;
+	record.velocity = !velocityAttempted ? -1 : ( !velocityValid ? 0 : ( velocityComplete ? 2 : 1 ) );
 
 	const int debugMode = idMath::ClampInt( 0, 3, command.debugMode );
 	if ( debugMode > 0 && RB_DrawTemporalResolvePass( command, sceneImage, depthImage,
 			historyReadImage, velocityValid ? rbMotionVectorImage : NULL,
 			NULL, &motionPolicy,
-			useHistory, velocityValid, false, preserveFarDepth, debugMode ) ) {
+			useHistory, velocityValid, registerScene, preserveFarDepth, debugMode ) ) {
 		return true;
 	}
 	return RB_PresentTemporalSpatialFallback( historyWriteImage,
@@ -6136,7 +6675,47 @@ bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t 
 		depthImage, preserveFarDepth, R_TemporalPresentation_PresentSharpness() );
 }
 
+bool RB_ResolveTemporalPresentation( const resolveTemporalPresentationCommand_t &command ) {
+	RB_SelectTemporalHistorySlot( command.viewDef != NULL ? command.viewDef->temporalHistorySlot : 0 );
+	rbTemporalResolveRecord_t record = { TEMPORAL_RESOLVE_FALLBACK, "unrecorded", -1 };
+	const bool presented = RB_ResolveTemporalPresentationRecorded( command, record );
+	if ( presented ) {
+		R_TemporalPresentation_RecordResolve( record.outcome, record.reason, record.velocity );
+	} else {
+		R_TemporalPresentation_RecordResolve( TEMPORAL_RESOLVE_FALLBACK,
+			record.outcome == TEMPORAL_RESOLVE_FALLBACK && record.reason != NULL
+				? record.reason : "present failed", record.velocity );
+	}
+	return presented;
+}
+
 static void RB_ResetBackendTemporalHistory( bool destroyResources ) {
+	if ( destroyResources ) {
+		// the waiting eye's history goes too
+		rbTemporalSlotState_t &other = rbTemporalStoredSlot;
+		for ( int i = 0; i < 2; i++ ) {
+			if ( other.backendTargets[i] != NULL ) {
+				tr.DestroyRenderTexture( other.backendTargets[i] );
+				other.backendTargets[i] = NULL;
+			}
+			other.backendImages[i] = NULL;
+		}
+		other.backendWidth = other.backendHeight = 0;
+		other.backendReadIndex = 0;
+		other.backendFrame = -1;
+		other.backendContextGeneration = -1;
+		other.backendGeneration = 0;
+		other.backendViewIdentity = 0;
+		other.backendValid = false;
+		other.entityHistory.Clear();
+		other.entityGeneration = 0;
+		other.entityViewIdentity = 0;
+		other.entityFrame = -1;
+		other.writeFrame = -1;
+		other.writeTarget = NULL;
+		other.needsReprime = false;
+		other.rejectedGeneration = 0;
+	}
 	rbBackendTemporalHistoryReadIndex = 0;
 	rbBackendTemporalHistoryFrame = -1;
 	rbBackendTemporalHistoryGeneration = 0;
@@ -6188,8 +6767,9 @@ static bool RB_EnsureBackendTemporalHistory( int width, int height,
 				|| rbBackendTemporalHistoryWidth != width
 				|| rbBackendTemporalHistoryHeight != height
 				|| rbBackendTemporalHistoryContextGeneration != tr.glContextGeneration ) {
+			// slot 1 (a VR frame's right eye) keeps images of its own
 			rbBackendTemporalHistoryImages[i] = globalImages->ScratchImage(
-				i == 0 ? "_backendTemporalHistory0" : "_backendTemporalHistory1",
+				va( "_backendTemporalHistory%d", rbTemporalActiveSlot * 2 + i ),
 				&opts, TF_LINEAR, TR_CLAMP, TD_DEFAULT );
 		}
 		if ( rbBackendTemporalHistoryImages[i] == NULL ) {
@@ -6201,7 +6781,7 @@ static bool RB_EnsureBackendTemporalHistory( int width, int height,
 				rbBackendTemporalHistoryImages[i], NULL );
 			if ( rbBackendTemporalHistoryTargets[i] != NULL ) {
 				rbBackendTemporalHistoryTargets[i]->SetDebugLabel(
-					i == 0 ? "backend temporal history 0" : "backend temporal history 1" );
+					va( "backend temporal history %d", rbTemporalActiveSlot * 2 + i ) );
 			}
 		} else if ( rbBackendTemporalHistoryTargets[i]->GetWidth() != width
 				|| rbBackendTemporalHistoryTargets[i]->GetHeight() != height ) {
@@ -6248,6 +6828,7 @@ static bool RB_PresentBackendTemporalScene( void ) {
 			|| backEnd.viewDef == NULL || backEnd.viewDef->viewEntitys == NULL ) {
 		return false;
 	}
+	RB_SelectTemporalHistorySlot( backEnd.viewDef->temporalHistorySlot );
 
 	const temporalPresentationFrameState_t &frame =
 		R_TemporalPresentation_GetFrameState();
@@ -7487,6 +8068,54 @@ static void RB_EnsureCurrentDepthSampledPlain( idImage *depthImage ) {
 	lastGeneration = generation;
 }
 
+/*
+==================
+RB_PrepareHeatHazeSceneDepth
+
+The rewritten heat-haze programs (ARBHeatHazeDepthReject.h) read the scene
+depth on texture[oq4arbhaze::TEXTURE_UNIT]. Capture it if this view has not
+yet, while no stage state is bound; RB_BindHeatHazeSceneDepth binds it.
+==================
+*/
+static void RB_PrepareHeatHazeSceneDepth( void ) {
+	if ( !r_heatHazeDepthReject.GetBool() || backEnd.currentDepthCopied
+		|| globalImages == NULL || globalImages->currentDepthImage == NULL || backEnd.viewDef == NULL ) {
+		return;
+	}
+	const int viewportWidth = backEnd.viewDef->viewport.x2 - backEnd.viewDef->viewport.x1 + 1;
+	const int viewportHeight = backEnd.viewDef->viewport.y2 - backEnd.viewDef->viewport.y1 + 1;
+	RB_CaptureCurrentDepthImage( viewportWidth, viewportHeight );
+}
+
+/*
+==================
+RB_BindHeatHazeSceneDepth
+
+A white texture in place of the depth turns the test off: a depth of 1.0 is
+never nearer than the haze, so every refracted read keeps its offset.
+==================
+*/
+static void RB_BindHeatHazeSceneDepth( void ) {
+	const int viewportWidth = backEnd.viewDef->viewport.x2 - backEnd.viewDef->viewport.x1 + 1;
+	const int viewportHeight = backEnd.viewDef->viewport.y2 - backEnd.viewDef->viewport.y1 + 1;
+	idImage *depthImage = globalImages->currentDepthImage;
+	const bool useDepth = r_heatHazeDepthReject.GetBool() && backEnd.currentDepthCopied
+		&& depthImage != NULL && depthImage->GetOpts().width > 0 && depthImage->GetOpts().height > 0
+		&& viewportWidth > 0 && viewportHeight > 0;
+
+	float parm[4] = { 1.0f, 1.0f, 0.0f, 0.0f };
+	GL_SelectTexture( oq4arbhaze::TEXTURE_UNIT );
+	if ( useDepth ) {
+		depthImage->Bind();
+		RB_EnsureCurrentDepthSampledPlain( depthImage );
+		parm[0] = static_cast<float>( viewportWidth ) / static_cast<float>( depthImage->GetOpts().width );
+		parm[1] = static_cast<float>( viewportHeight ) / static_cast<float>( depthImage->GetOpts().height );
+	} else {
+		globalImages->whiteImage->Bind();
+	}
+	glProgramLocalParameter4fvARB( GL_FRAGMENT_PROGRAM_ARB, oq4arbhaze::LOCAL_INDEX, parm );
+}
+
 static bool RB_TryDrawSoftParticleStage( const drawSurf_t *surf, const shaderStage_t *pStage, const float *regs, const srfTriangles_t *tri, idDrawVert *ac, int stage, const float color[4] ) {
 	if ( !RB_SoftParticleStageEligible( surf, pStage ) ) {
 		return false;
@@ -7652,6 +8281,7 @@ static bool rbRVSpecialBlurPrepared = false;
 static bool rbRVSpecialALPrepared = false;
 static bool rbRVSpecialCaptureUsesDiffuseImage = false;
 static int rbRVSpecialActiveMask = 0;
+static specialEffectsState_t rbRVSpecialEffects;
 static const viewDef_t *rbRVSpecialCommandView = NULL;
 static int rbRVSpecialCommandFrame = -1;
 
@@ -7802,13 +8432,13 @@ static void RB_RVSpecialRestoreDrawingView( void ) {
 	backEnd.currentSpace = NULL;
 
 	glViewport(
-		tr.viewportOffset[0] + backEnd.viewDef->viewport.x1,
-		tr.viewportOffset[1] + backEnd.viewDef->viewport.y1,
+		RB_TileOffsetX() + backEnd.viewDef->viewport.x1,
+		RB_TileOffsetY() + backEnd.viewDef->viewport.y1,
 		viewportWidth,
 		viewportHeight );
 	glScissor(
-		tr.viewportOffset[0] + backEnd.viewDef->viewport.x1 + backEnd.viewDef->scissor.x1,
-		tr.viewportOffset[1] + backEnd.viewDef->viewport.y1 + backEnd.viewDef->scissor.y1,
+		RB_TileOffsetX() + backEnd.viewDef->viewport.x1 + backEnd.viewDef->scissor.x1,
+		RB_TileOffsetY() + backEnd.viewDef->viewport.y1 + backEnd.viewDef->scissor.y1,
 		backEnd.viewDef->scissor.x2 - backEnd.viewDef->scissor.x1 + 1,
 		backEnd.viewDef->scissor.y2 - backEnd.viewDef->scissor.y1 + 1 );
 	backEnd.currentScissor = backEnd.viewDef->scissor;
@@ -7879,11 +8509,24 @@ void RB_ShutdownScenePostProcess( void ) {
 
 	RB_DestroyPostProcessRenderTexture( rbSceneRenderTexture );
 	rbSceneRenderTextureSamples = -1;
+	RB_DestroyPostProcessRenderTexture( rbWindowViewRenderTexture );
+	RB_DestroyPostProcessRenderTexture( rbWindowViewResolveRenderTexture );
+	rbWindowViewResolveImage = NULL;
+	rbWindowViewColorImage = NULL;
+	rbWindowViewDepthImage = NULL;
+	rbWindowViewWidth = rbWindowViewHeight = rbWindowViewSamples = 0;
+	rbWindowViewWarned = false;
+	rbWindowViewMirroredFramebuffer = 0;
 	rbSceneColorImage = NULL;
 	rbSceneDepthStencilImage = NULL;
+	rbSceneRenderTargetClearedFrame = -1;
 	rbSceneRenderTargetPreserveDepthImage = NULL;
 	rbSceneRenderTargetPreserveFarDepthFrame = -1;
 	rbSceneRenderTargetPreserveFarDepthView = NULL;
+	rbSceneRenderTargetBackdropImportedFrame = -1;
+	rbSceneRenderTargetBackdropImportedView = NULL;
+	rbPortalSkyBackdropFrame = -1;
+	rbPortalSkyBackdropImage = NULL;
 	rbSceneRenderTargetPortalSkyFrame = -1;
 	rbSceneRenderTargetPortalSkyViewport.Clear();
 	rbSceneRenderTargetPortalSkyWidth = 0;
@@ -7891,12 +8534,15 @@ void RB_ShutdownScenePostProcess( void ) {
 	rbSceneRenderTargetPreserveDepthFrame = -1;
 	rbSceneRenderTargetPreserveDepthWidth = 0;
 	rbSceneRenderTargetPreserveDepthHeight = 0;
+	RB_ForgetFinishedDepthCopy();
 
 	RB_ResetMotionBlurHistory();
 	RB_ClearTemporalEntityHistory();
 	RB_DestroyPostProcessRenderTexture( rbMotionVectorRenderTexture );
 	RB_DestroyPostProcessRenderTexture( rbSSAOFieldRenderTexture );
 	rbSSAOFieldFrame = -1;
+	RB_DestroyPostProcessRenderTexture( rbSSAOHalfRenderTexture );
+	rbSSAOHalfImage = NULL;
 	rbMotionVectorImage = NULL;
 	rbMotionVectorPreviousState = NULL;
 	rbMotionVectorDrewSurface = false;
@@ -8277,15 +8923,15 @@ static bool RB_CompositeRVSpecialBlur( void ) {
 		return false;
 	}
 
-	const GLfloat effectRange = Max( tr.specialEffectParms[ SPECIAL_EFFECT_BLUR ][4], 0.01f );
-	const GLfloat focus = idMath::ClampFloat( 0.0f, 1.0f, tr.specialEffectParms[ SPECIAL_EFFECT_BLUR ][5] );
+	const GLfloat effectRange = Max( rbRVSpecialEffects.parms[ SPECIAL_EFFECT_BLUR ][4], 0.01f );
+	const GLfloat focus = idMath::ClampFloat( 0.0f, 1.0f, rbRVSpecialEffects.parms[ SPECIAL_EFFECT_BLUR ][5] );
 	const GLfloat scroll = static_cast<GLfloat>( backEnd.viewDef->renderView.time ) * 0.001f * 0.25f;
-	const GLfloat approachPercent = idMath::ClampFloat( 0.0f, 1.0f, tr.specialEffectParms[ SPECIAL_EFFECT_BLUR ][6] );
+	const GLfloat approachPercent = idMath::ClampFloat( 0.0f, 1.0f, rbRVSpecialEffects.parms[ SPECIAL_EFFECT_BLUR ][6] );
 	const GLfloat approachColor[4] = {
-		tr.specialEffectParms[ SPECIAL_EFFECT_BLUR ][0],
-		tr.specialEffectParms[ SPECIAL_EFFECT_BLUR ][1],
-		tr.specialEffectParms[ SPECIAL_EFFECT_BLUR ][2],
-		tr.specialEffectParms[ SPECIAL_EFFECT_BLUR ][3]
+		rbRVSpecialEffects.parms[ SPECIAL_EFFECT_BLUR ][0],
+		rbRVSpecialEffects.parms[ SPECIAL_EFFECT_BLUR ][1],
+		rbRVSpecialEffects.parms[ SPECIAL_EFFECT_BLUR ][2],
+		rbRVSpecialEffects.parms[ SPECIAL_EFFECT_BLUR ][3]
 	};
 
 	backEnd.currentScissor = backEnd.viewDef->scissor;
@@ -8349,13 +8995,13 @@ static bool RB_SetRVSpecialOrthoForView( void ) {
 	}
 
 	glViewport(
-		tr.viewportOffset[0] + backEnd.viewDef->viewport.x1,
-		tr.viewportOffset[1] + backEnd.viewDef->viewport.y1,
+		RB_TileOffsetX() + backEnd.viewDef->viewport.x1,
+		RB_TileOffsetY() + backEnd.viewDef->viewport.y1,
 		viewportWidth,
 		viewportHeight );
 	glScissor(
-		tr.viewportOffset[0] + backEnd.viewDef->viewport.x1 + backEnd.viewDef->scissor.x1,
-		tr.viewportOffset[1] + backEnd.viewDef->viewport.y1 + backEnd.viewDef->scissor.y1,
+		RB_TileOffsetX() + backEnd.viewDef->viewport.x1 + backEnd.viewDef->scissor.x1,
+		RB_TileOffsetY() + backEnd.viewDef->viewport.y1 + backEnd.viewDef->scissor.y1,
 		backEnd.viewDef->scissor.x2 - backEnd.viewDef->scissor.x1 + 1,
 		backEnd.viewDef->scissor.y2 - backEnd.viewDef->scissor.y1 + 1 );
 	backEnd.currentScissor = backEnd.viewDef->scissor;
@@ -8467,17 +9113,15 @@ static bool RB_DrawRVSpecialALLight( const idVec3 &origin, float size, const idV
 }
 
 void RB_DrawSpecialEffects( const void *data ) {
-	const drawSurfsCommand_t *cmd = (const drawSurfsCommand_t *)data;
+	const drawSpecialEffectsCommand_t *cmd = (const drawSpecialEffectsCommand_t *)data;
 
 	backEnd.viewDef = cmd->viewDef;
 	rbRVSpecialCommandView = cmd->viewDef;
 	rbRVSpecialCommandFrame = backEnd.frameCount;
 	rbRVSpecialBlurPrepared = false;
 	rbRVSpecialALPrepared = false;
-	rbRVSpecialActiveMask = tr.specialEffectsEnabled;
-	if ( r_forceSpecialEffects.GetInteger() > 0 ) {
-		rbRVSpecialActiveMask = r_forceSpecialEffects.GetInteger();
-	}
+	rbRVSpecialEffects = cmd->effects;
+	rbRVSpecialActiveMask = rbRVSpecialEffects.enabled;
 
 	if ( backEnd.viewDef == NULL || backEnd.viewDef->renderWorld == NULL || backEnd.viewDef->numDrawSurfs <= 0 ) {
 		return;
@@ -8492,7 +9136,7 @@ void RB_DrawSpecialEffects( const void *data ) {
 			tr.specialBlurDepthRenderTexture->GetWidth(),
 			tr.specialBlurDepthRenderTexture->GetHeight(),
 			false,
-			Max( tr.specialEffectParms[ SPECIAL_EFFECT_BLUR ][7], 1.0f ) );
+			Max( rbRVSpecialEffects.parms[ SPECIAL_EFFECT_BLUR ][7], 1.0f ) );
 	}
 
 	if ( ( rbRVSpecialActiveMask & SPECIAL_EFFECT_AL ) != 0 && RB_EnsureRVSpecialALResources() ) {
@@ -8524,9 +9168,15 @@ static void RB_DisplaySpecialEffects( const viewEntity_t *viewEnts, bool prePass
 			bool restoredView = false;
 			if ( RB_PrepareRVSpecialBlurImage() ) {
 				restoredView |= RB_CompositeRVSpecialBlur();
+				// A command that already took its classic fallback is never
+				// reported owned afterwards (REN-01).
 				if ( restoredView && r_rendererSharedSpecialFrame.GetBool()
 						&& R_ClassicSpecialFrameDomain_FindRavenEffectsView(
-							rbRVSpecialCommandView ) != NULL ) {
+							rbRVSpecialCommandView ) != NULL
+						&& R_ClassicSpecialFrameDomain_ReadyForBackend(
+							rbRVSpecialCommandView,
+							CLASSIC_SPECIAL_FRAME_SCOPE_RAVEN_EFFECTS,
+							CLASSIC_SPECIAL_FRAME_BACKEND_GL ) ) {
 					(void)R_ClassicSpecialFrameDomain_RecordOwned(
 						rbRVSpecialCommandView,
 						CLASSIC_SPECIAL_FRAME_SCOPE_RAVEN_EFFECTS,
@@ -8592,7 +9242,11 @@ static void RB_DisplaySpecialEffects( const viewEntity_t *viewEnts, bool prePass
 	}
 	if ( drawnALLights > 0 && r_rendererSharedSpecialFrame.GetBool()
 			&& R_ClassicSpecialFrameDomain_FindRavenEffectsView(
-				rbRVSpecialCommandView ) != NULL ) {
+				rbRVSpecialCommandView ) != NULL
+			&& R_ClassicSpecialFrameDomain_ReadyForBackend(
+				rbRVSpecialCommandView,
+				CLASSIC_SPECIAL_FRAME_SCOPE_RAVEN_EFFECTS,
+				CLASSIC_SPECIAL_FRAME_BACKEND_GL ) ) {
 		(void)R_ClassicSpecialFrameDomain_RecordOwned(
 			rbRVSpecialCommandView,
 			CLASSIC_SPECIAL_FRAME_SCOPE_RAVEN_EFFECTS,
@@ -9048,13 +9702,102 @@ static bool RB_SSAOIndirectViewRequested( drawSurf_t **drawSurfs, int numDrawSur
 	return false;
 }
 
-static void RB_CaptureSSAOWorldDepthImage( drawSurf_t **drawSurfs, int numDrawSurfs ) {
+static void RB_ResetSSAOWorldDepthSnapshot( void ) {
+	rbSSAOWorldDepthPending = NULL;
 	rbSSAOWorldDepthFrame = -1;
 	rbSSAOWorldDepthWidth = 0;
 	rbSSAOWorldDepthHeight = 0;
 	rbSSAOIndirectView = NULL;
 	rbSSAOFieldFrame = -1;
 	rbSSAOFieldView = NULL;
+}
+
+/*
+==================
+RB_EnsureSSAOWorldDepthTarget
+
+The world-depth snapshot's own depth target, of the scene depth's format,
+size and sample count, with the scene's colour image attached (never
+written) so that alpha-to-coverage covers the same samples. Drawing the world
+into the scene's own depth and resolving it there before the prepass costs
+hub2 and storage2 0.6-1.05 ms more GPU time per frame than drawing it here
+and leaving the resolve to the snapshot's first reader
+(RB_ResolveSSAOWorldDepth). The samples, and so the resolve, are the ones the
+scene's own depth held. It costs one more depth buffer, about 29 MB at 1440p
+with 2x MSAA and 59 MB with 4x. Single-sample scene targets, views drawn
+after another 3D view into the same target, and r_glSSAOReferenceSnapshot 1
+keep the snapshot in the scene's own depth.
+==================
+*/
+static idRenderTexture *RB_EnsureSSAOWorldDepthTarget( void ) {
+	idRenderTexture *sceneTarget = backEnd.renderTexture;
+	idImage *sceneDepth = sceneTarget != NULL ? sceneTarget->GetDepthImage() : NULL;
+	if ( r_glSSAOReferenceSnapshot.GetBool() || sceneDepth == NULL
+			|| sceneDepth->GetOpts().numMSAASamples <= 1 || globalImages == NULL ) {
+		return NULL;
+	}
+	// After an earlier 3D view of the frame (a portal-sky backdrop) has drawn
+	// into the scene's depth, the snapshot in the scene's own depth costs
+	// almost nothing and a second depth target costs more (Air Defense 1, the
+	// arena and convoy1: 0.2-0.3 ms), so such views keep it there.
+	if ( rbSceneTargetDepthViewFrame == backEnd.frameCount && rbSceneTargetDepthViewTarget == sceneTarget
+			&& rbSceneTargetDepthView != backEnd.viewDef ) {
+		return NULL;
+	}
+
+	const idImageOpts &sceneOpts = sceneDepth->GetOpts();
+	idImageOpts opts;
+	opts.textureType = TT_2D;
+	opts.format = sceneOpts.format;
+	opts.width = sceneOpts.width;
+	opts.height = sceneOpts.height;
+	opts.numLevels = 1;
+	opts.numMSAASamples = sceneOpts.numMSAASamples;
+	opts.isPersistant = true;
+	rbSSAOWorldDepthTargetImage = globalImages->ScratchImage( "_ssaoWorldDepthTarget", &opts, TF_NEAREST, TR_CLAMP, TD_DEPTH );
+	if ( rbSSAOWorldDepthTargetImage == NULL ) {
+		return NULL;
+	}
+	// The scene's colour image is attached as well, never written (the fill
+	// masks colour): alpha-to-coverage needs a multisampled colour target
+	// (RB_UseAlphaToCoverage), and perforated surfaces must cover the same
+	// samples as in the scene's own depth. Never resized through the render
+	// texture, which would resize the scene's colour image with it.
+	idImage *sceneColor = sceneTarget->GetNumColorImages() > 0 ? sceneTarget->GetColorImage( 0 ) : NULL;
+	idRenderTexture *&worldTarget = rbSSAOWorldDepthRenderTexture;
+	if ( worldTarget != NULL
+			&& ( worldTarget->GetDepthImage() != rbSSAOWorldDepthTargetImage
+				|| ( worldTarget->GetNumColorImages() > 0 ? worldTarget->GetColorImage( 0 ) : NULL ) != sceneColor
+				|| worldTarget->GetWidth() != opts.width || worldTarget->GetHeight() != opts.height ) ) {
+		tr.DestroyRenderTexture( worldTarget );
+		worldTarget = NULL;
+	}
+	if ( worldTarget == NULL ) {
+		worldTarget = tr.CreateRenderTexture( sceneColor, rbSSAOWorldDepthTargetImage );
+	}
+	if ( rbSSAOWorldDepthRenderTexture == NULL || rbSSAOWorldDepthRenderTexture->GetDeviceHandle() == 0 ) {
+		return NULL;
+	}
+	return rbSSAOWorldDepthRenderTexture;
+}
+
+static void RB_ResolveSSAOWorldDepth( void ) {
+	idImage *target = rbSSAOWorldDepthPending;
+	rbSSAOWorldDepthPending = NULL;
+	if ( target == NULL || rbSSAOWorldDepthRenderTexture == NULL
+			|| rbSSAOWorldDepthPendingView != backEnd.viewDef || rbSSAOWorldDepthPendingFrame != backEnd.frameCount ) {
+		return;
+	}
+	// CopyDepthbuffer resolves from backEnd.renderTexture.
+	idRenderTexture *sceneTarget = backEnd.renderTexture;
+	backEnd.renderTexture = rbSSAOWorldDepthRenderTexture;
+	target->CopyDepthbuffer( rbSSAOWorldDepthPendingRect[0], rbSSAOWorldDepthPendingRect[1],
+		rbSSAOWorldDepthPendingRect[2], rbSSAOWorldDepthPendingRect[3] );
+	backEnd.renderTexture = sceneTarget;
+}
+
+static void RB_CaptureSSAOWorldDepthImage( drawSurf_t **drawSurfs, int numDrawSurfs ) {
+	RB_ResetSSAOWorldDepthSnapshot();
 
 	if ( !RB_SSAORequestedForCurrentView() || globalImages == NULL || backEnd.viewDef == NULL ) {
 		return;
@@ -9068,6 +9811,14 @@ static void RB_CaptureSSAOWorldDepthImage( drawSurf_t **drawSurfs, int numDrawSu
 	}
 
 	RB_LogComment( "---------- RB_CaptureSSAOWorldDepthImage ----------\n" );
+
+	idRenderTexture *sceneTarget = backEnd.renderTexture;
+	idRenderTexture *worldTarget = RB_EnsureSSAOWorldDepthTarget();
+	if ( worldTarget != NULL ) {
+		backEnd.renderTexture = worldTarget;
+		worldTarget->MakeCurrent();
+		RB_BeginDrawingView();
+	}
 
 	glColorMask( GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE );
 	int rendered = 0;
@@ -9089,14 +9840,30 @@ static void RB_CaptureSSAOWorldDepthImage( drawSurf_t **drawSurfs, int numDrawSu
 
 	if ( rendered > 0 ) {
 		rbSSAOIndirectView = classicDepthImage != NULL ? backEnd.viewDef : NULL;
-		worldDepthImage->CopyDepthbuffer(
-			backEnd.viewDef->viewport.x1,
-			backEnd.viewDef->viewport.y1,
-			viewportWidth,
-			viewportHeight );
+		if ( worldTarget != NULL ) {
+			// resolved by the snapshot's first reader
+			rbSSAOWorldDepthPending = worldDepthImage;
+			rbSSAOWorldDepthPendingView = backEnd.viewDef;
+			rbSSAOWorldDepthPendingFrame = backEnd.frameCount;
+			rbSSAOWorldDepthPendingRect[0] = backEnd.viewDef->viewport.x1;
+			rbSSAOWorldDepthPendingRect[1] = backEnd.viewDef->viewport.y1;
+			rbSSAOWorldDepthPendingRect[2] = viewportWidth;
+			rbSSAOWorldDepthPendingRect[3] = viewportHeight;
+		} else {
+			worldDepthImage->CopyDepthbuffer(
+				backEnd.viewDef->viewport.x1,
+				backEnd.viewDef->viewport.y1,
+				viewportWidth,
+				viewportHeight );
+		}
 		rbSSAOWorldDepthFrame = backEnd.frameCount;
 		rbSSAOWorldDepthWidth = viewportWidth;
 		rbSSAOWorldDepthHeight = viewportHeight;
+	}
+
+	if ( worldTarget != NULL ) {
+		backEnd.renderTexture = sceneTarget;
+		sceneTarget->MakeCurrent();
 	}
 
 	RB_RestoreAfterSSAOWorldDepthCapture();
@@ -9712,8 +10479,7 @@ static bool RB_SharedGuiGLPreflight( const viewDef_t *viewDef,
 			|| viewDef->subviewSurface != NULL || viewDef->numClipPlanes != 0
 			|| ( !inWorld && ( viewDef->renderWorld != NULL
 				|| viewDef->viewLights != NULL ) )
-			|| viewDef->numOutlineDrawSurfs != 0 || backEnd.renderTexture != NULL
-			|| backEnd.feedbackRenderTexture != NULL
+			|| viewDef->numOutlineDrawSurfs != 0 || !RB_SharedDomainTargetAllowed()
 			|| r_showOverDraw.GetInteger() != 0 || r_singleTriangle.GetBool() ) {
 		failureDetail = RB_SharedGuiGLFailureDetail(
 			RB_SHARED_GUI_GL_REJECT_MUTATED_VIEW );
@@ -10515,7 +11281,7 @@ static bool RB_SharedWorldAmbientGLPreflight( const viewDef_t *viewDef,
 	if ( viewDef->isSubview || viewDef->isMirror || viewDef->isXraySubview
 			|| viewDef->isEditor || viewDef->superView != NULL
 			|| viewDef->subviewSurface != NULL || viewDef->numClipPlanes != 0
-			|| viewDef->renderWorld == NULL || viewDef->viewLights != NULL
+			|| viewDef->renderWorld == NULL
 			|| viewDef->renderView.viewID < 0
 			|| ( viewDef->renderFlags & ~allowedRenderFlags ) != 0
 			|| viewDef->numOutlineDrawSurfs != 0
@@ -10540,7 +11306,7 @@ static bool RB_SharedWorldAmbientGLPreflight( const viewDef_t *viewDef,
 			RB_SHARED_WORLD_AMBIENT_GL_REJECT_SPECIAL_EFFECTS );
 		return false;
 	}
-	if ( backEnd.renderTexture != NULL || backEnd.feedbackRenderTexture != NULL ) {
+	if ( !RB_SharedDomainTargetAllowed() ) {
 		failureDetail = RB_SharedWorldAmbientGLFailureDetail(
 			RB_SHARED_WORLD_AMBIENT_GL_REJECT_TARGET );
 		return false;
@@ -11400,6 +12166,12 @@ void RB_STD_T_RenderShaderPasses( const drawSurf_t *surf ) {
 				}
 			}
 
+			const bool hazeDepthReject = fragmentProgramEnabled
+				&& R_ARBProgramUsesSceneDepthReject( newStage->fragmentProgram );
+			if ( hazeDepthReject ) {
+				RB_PrepareHeatHazeSceneDepth();
+			}
+
 			if ( fragmentProgramEnabled ) {
 				for ( int i = 0 ; i < newStage->numFragmentProgramImages ; i++ ) {
 					if ( newStage->fragmentProgramImages[i] ) {
@@ -11408,9 +12180,17 @@ void RB_STD_T_RenderShaderPasses( const drawSurf_t *surf ) {
 					}
 				}
 			}
+			if ( hazeDepthReject ) {
+				RB_BindHeatHazeSceneDepth();
+			}
 
 			// draw it
 			RB_DrawElementsWithCounters( tri );
+
+			if ( hazeDepthReject ) {
+				GL_SelectTexture( oq4arbhaze::TEXTURE_UNIT );
+				globalImages->BindNull();
+			}
 
 			if ( fragmentProgramEnabled ) {
 				for ( int i = 1 ; i < newStage->numFragmentProgramImages ; i++ ) {
@@ -11782,7 +12562,7 @@ static bool RB_SharedCinematicPostGLReady( const viewDef_t *viewDef,
 	}
 	if ( viewDef == NULL || viewDef != domainView->viewDef
 			|| domainView->sourceSurfaceCount <= 0 || viewDef->drawSurfs == NULL
-			|| backEnd.renderTexture != NULL || backEnd.feedbackRenderTexture != NULL
+			|| !RB_SharedDomainTargetAllowed()
 			|| r_skipRender.GetBool() || r_skipRenderContext.GetBool()
 			|| r_showOverDraw.GetInteger() != 0 || r_singleTriangle.GetBool() ) {
 		R_ClassicCinematicPostDomain_RecordBackendFallback( viewDef, scope,
@@ -12826,8 +13606,7 @@ static bool RB_ClassicFogBlend_GLPreflight(
 			|| viewDef->renderView.viewID < 0
 			|| ( viewDef->renderFlags & ~allowedRenderFlags ) != 0
 			|| viewDef->renderView.globalMaterial != NULL
-			|| ( !linearScene && backEnd.renderTexture != NULL )
-			|| ( !linearScene && backEnd.feedbackRenderTexture != NULL )
+			|| ( !linearScene && !RB_SharedDomainTargetAllowed() )
 			|| r_skipFogLights.GetBool() || r_showOverDraw.GetInteger() != 0
 			|| r_singleTriangle.GetBool() || r_skipRender.GetBool()
 			|| r_skipRenderContext.GetBool()
@@ -14528,8 +15307,8 @@ static bool RB_STD_DrawLightGridSurface( const drawSurf_t *surf, const LightGrid
 		useDepthTextureCompare ? 1.0f : 0.0f
 	};
 	const float depthViewport[4] = {
-		backEnd.viewDef != NULL ? static_cast<float>( tr.viewportOffset[0] + backEnd.viewDef->viewport.x1 ) : 0.0f,
-		backEnd.viewDef != NULL ? static_cast<float>( tr.viewportOffset[1] + backEnd.viewDef->viewport.y1 ) : 0.0f,
+		backEnd.viewDef != NULL ? static_cast<float>( RB_TileOffsetX() + backEnd.viewDef->viewport.x1 ) : 0.0f,
+		backEnd.viewDef != NULL ? static_cast<float>( RB_TileOffsetY() + backEnd.viewDef->viewport.y1 ) : 0.0f,
 		0.0f,
 		0.0f
 	};
@@ -14911,8 +15690,8 @@ static bool RB_STD_DrawLightGridInlineSurface( const drawSurf_t *surf ) {
 	if ( r_useScissor.GetBool() && !backEnd.currentScissor.Equals( surf->scissorRect ) ) {
 		backEnd.currentScissor = surf->scissorRect;
 		glScissor(
-			tr.viewportOffset[0] + backEnd.viewDef->viewport.x1 + backEnd.currentScissor.x1,
-			tr.viewportOffset[1] + backEnd.viewDef->viewport.y1 + backEnd.currentScissor.y1,
+			RB_TileOffsetX() + backEnd.viewDef->viewport.x1 + backEnd.currentScissor.x1,
+			RB_TileOffsetY() + backEnd.viewDef->viewport.y1 + backEnd.currentScissor.y1,
 			backEnd.currentScissor.x2 + 1 - backEnd.currentScissor.x1,
 			backEnd.currentScissor.y2 + 1 - backEnd.currentScissor.y1 );
 	}
@@ -14963,14 +15742,14 @@ static void RB_STD_LightGridIndirect( void ) {
 	// Restore whole-view scissor after per-light/decal passes so the overlay
 	// is clipped only by the current view, not by the last submitted light.
 	glViewport(
-		tr.viewportOffset[0] + backEnd.viewDef->viewport.x1,
-		tr.viewportOffset[1] + backEnd.viewDef->viewport.y1,
+		RB_TileOffsetX() + backEnd.viewDef->viewport.x1,
+		RB_TileOffsetY() + backEnd.viewDef->viewport.y1,
 		backEnd.viewDef->viewport.x2 + 1 - backEnd.viewDef->viewport.x1,
 		backEnd.viewDef->viewport.y2 + 1 - backEnd.viewDef->viewport.y1 );
 	if ( r_useScissor.GetBool() ) {
 		glScissor(
-			tr.viewportOffset[0] + backEnd.viewDef->viewport.x1 + backEnd.viewDef->scissor.x1,
-			tr.viewportOffset[1] + backEnd.viewDef->viewport.y1 + backEnd.viewDef->scissor.y1,
+			RB_TileOffsetX() + backEnd.viewDef->viewport.x1 + backEnd.viewDef->scissor.x1,
+			RB_TileOffsetY() + backEnd.viewDef->viewport.y1 + backEnd.viewDef->scissor.y1,
 			backEnd.viewDef->scissor.x2 - backEnd.viewDef->scissor.x1 + 1,
 			backEnd.viewDef->scissor.y2 - backEnd.viewDef->scissor.y1 + 1 );
 		backEnd.currentScissor = backEnd.viewDef->scissor;
@@ -16017,6 +16796,400 @@ static void RB_RecordARB2InteractionBypassFramePhase( rendererStartupPhase_t pha
 
 /*
 =============
+RB_CopyPortalSkyBackdrop / RB_DrawPortalSkyBackdrop
+
+A portal sky draws straight into the window and the root view then renders
+into the scene target. The present used to discard every far-depth pixel of
+the scene so the sky underneath showed through, which also discarded
+everything that writes no depth in front of the sky: world GUIs, particles and
+glass. Most visible in VR eye views, where more sky sits behind a GUI.
+Instead the window's backdrop goes under the scene before the root draws, as
+it does when the root renders straight into the window, and the present
+copies the scene whole.
+
+The portal-sky view itself takes the copy as it finishes: the root's
+render-map subviews (a mirror, a remote camera) draw into the window's
+lower-left corner after it and would otherwise land in the sky. A root that
+finds no such copy takes one from the window as it starts, while the window is
+still the bound target. The draw follows once the scene target and its scaled
+viewport are current.
+=============
+*/
+static bool RB_PortalSkyBackdropAllowed( void ) {
+	// a linear scene would take the display-encoded window as linear colour
+	return globalImages != NULL && backEnd.renderTexture == NULL && tr.tiledViewport[0] == 0
+		&& !R_ModernGLExecutor_PBRLinearSceneActive();
+}
+
+static idImage *RB_CopyWindowToPortalSkyBackdrop( const idScreenRect &viewport ) {
+	const int width = viewport.x2 - viewport.x1 + 1;
+	const int height = viewport.y2 - viewport.y1 + 1;
+	if ( width <= 0 || height <= 0 ) {
+		return NULL;
+	}
+
+	idImageOpts opts;
+	opts.textureType = TT_2D;
+	opts.format = FMT_RGBA8;
+	opts.width = width;
+	opts.height = height;
+	opts.numLevels = 1;
+	opts.numMSAASamples = 0;
+	opts.isPersistant = true;
+	idImage *backdrop = globalImages->ScratchImage( "_scenePortalSkyBackdrop", &opts, TF_LINEAR, TR_CLAMP, TD_DEFAULT );
+	if ( backdrop == NULL || !backdrop->CopyFramebuffer(
+			tr.viewportOffset[0] + viewport.x1, tr.viewportOffset[1] + viewport.y1, width, height ) ) {
+		return NULL;
+	}
+	return backdrop;
+}
+
+static void RB_CapturePortalSkyBackdrop( const viewDef_t *viewDef ) {
+	if ( !RB_IsPortalSkyView( viewDef ) || !RB_PortalSkyBackdropAllowed()
+			|| tr.primaryView == NULL || !RB_ViewRequestsSceneRenderTarget( tr.primaryView ) ) {
+		return;
+	}
+	rbPortalSkyBackdropImage = RB_CopyWindowToPortalSkyBackdrop( viewDef->viewport );
+	if ( rbPortalSkyBackdropImage != NULL ) {
+		rbPortalSkyBackdropFrame = backEnd.frameCount;
+		rbPortalSkyBackdropViewport = viewDef->viewport;
+	}
+}
+
+static idImage *RB_CopyPortalSkyBackdrop( const viewDef_t *viewDef ) {
+	if ( viewDef == NULL || !RB_PortalSkyBackdropAllowed()
+			|| !RB_ShouldPreserveSceneRenderTargetFarDepth( viewDef ) ) {
+		return NULL;
+	}
+	if ( rbPortalSkyBackdropFrame == backEnd.frameCount && rbPortalSkyBackdropImage != NULL
+			&& rbPortalSkyBackdropViewport.Equals( viewDef->viewport ) ) {
+		// each eye draws its own portal sky, so a copy serves one root
+		rbPortalSkyBackdropFrame = -1;
+		return rbPortalSkyBackdropImage;
+	}
+	return RB_CopyWindowToPortalSkyBackdrop( viewDef->viewport );
+}
+
+static void RB_DrawPortalSkyBackdrop( idImage *backdrop ) {
+	if ( backdrop == NULL || !RB_IsSceneRenderTexture( backEnd.renderTexture ) ) {
+		return;
+	}
+	const idScreenRect &viewport = backEnd.viewDef->viewport;
+	RB_VR_DrawImageRect( backdrop, viewport.x1, viewport.y1,
+		viewport.x2 - viewport.x1 + 1, viewport.y2 - viewport.y1 + 1,
+		0.0f, 0.0f, 1.0f, 1.0f );
+	rbSceneRenderTargetBackdropImportedFrame = backEnd.frameCount;
+	rbSceneRenderTargetBackdropImportedView = backEnd.viewDef;
+}
+
+/*
+====================
+Window-view multisampling
+
+Where the window carries MSAA (r_glWindowMultisample 1, OpenGL ES), every 3D
+view drawn straight to it is antialiased: GUI renderDef windows, and remote
+cameras, mirrors and other capture-backed subviews before they are copied into
+their textures. A single-sample window gives those views nothing, and an
+r_multiSamples change would otherwise need a new window.
+
+Such a view therefore draws into a window-sized multisampled target that
+stands in for the window (R_SetDefaultRenderTarget, as a VR eye does), so the
+back end keeps drawing "to the window" and none of its target logic changes.
+The view's rectangle is first seeded with the window's pixels, because a 3D
+view clears only depth and draws over what the GUI put there. Afterwards the
+rectangle is resolved back into the window. Any refusal leaves the view
+single-sample.
+
+Views that already draw into a render texture (the game's scene target, the
+renderer's own, a capture's) are not touched: they carry their own samples.
+====================
+*/
+static idCVar r_glWindowViewMultisample( "r_glWindowViewMultisample", "1", CVAR_RENDERER | CVAR_INTEGER,
+	"multisample 3D views drawn straight to a single-sample OpenGL window (GUI renderDef windows, remote cameras, mirrors) at r_multiSamples, as a multisampled window does; 2 = also print each such view",
+	0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
+
+struct rbWindowViewState_t {
+	bool	active;
+	bool	captured;	// a subview: copied into a texture after it is drawn
+	int		x, y, width, height;
+	GLint	windowBuffer;
+};
+
+static bool RB_WindowView_Refuse( const char *reason ) {
+	if ( !rbWindowViewWarned ) {
+		rbWindowViewWarned = true;
+		common->Warning( "OpenGL: window view multisampling unavailable (%s); drawing the view single-sample", reason );
+	}
+	return false;
+}
+
+static bool RB_WindowView_EnsureTarget( int width, int height, int samples ) {
+	if ( rbWindowViewRenderTexture != NULL && rbWindowViewWidth == width
+			&& rbWindowViewHeight == height && rbWindowViewSamples == samples ) {
+		return true;
+	}
+	rbWindowViewWidth = 0;
+	rbWindowViewHeight = 0;
+	rbWindowViewSamples = 0;
+
+	idImageOpts colorOpts;
+	colorOpts.textureType = TT_2D;
+	colorOpts.format = FMT_RGBA8;
+	colorOpts.width = width;
+	colorOpts.height = height;
+	colorOpts.numLevels = 1;
+	colorOpts.numMSAASamples = samples;
+	colorOpts.isPersistant = true;
+	rbWindowViewColorImage = globalImages->ScratchImage( "_glWindowViewColor", &colorOpts, TF_LINEAR, TR_CLAMP, TD_DEFAULT );
+
+	idImageOpts depthOpts;
+	depthOpts.textureType = TT_2D;
+	depthOpts.format = FMT_DEPTH_STENCIL;
+	depthOpts.width = width;
+	depthOpts.height = height;
+	depthOpts.numLevels = 1;
+	depthOpts.numMSAASamples = samples;
+	depthOpts.isPersistant = true;
+	rbWindowViewDepthImage = globalImages->ScratchImage( "_glWindowViewDepth", &depthOpts, TF_NEAREST, TR_CLAMP, TD_DEPTH );
+
+	if ( rbWindowViewColorImage == NULL || rbWindowViewDepthImage == NULL ) {
+		return RB_WindowView_Refuse( "allocation failed" );
+	}
+	if ( rbWindowViewColorImage->GetOpts().numMSAASamples <= 1 ) {
+		return RB_WindowView_Refuse( "no multisampled colour target" );
+	}
+	if ( rbWindowViewRenderTexture != NULL ) {
+		tr.DestroyRenderTexture( rbWindowViewRenderTexture );
+		rbWindowViewRenderTexture = NULL;
+	}
+	rbWindowViewRenderTexture = tr.CreateRenderTexture( rbWindowViewColorImage, rbWindowViewDepthImage );
+	rbWindowViewMirroredFramebuffer = 0;
+	if ( rbWindowViewRenderTexture == NULL || !rbWindowViewRenderTexture->EnsureDeviceHandle()
+			|| rbWindowViewRenderTexture->IsKnownIncomplete() ) {
+		return RB_WindowView_Refuse( "incomplete framebuffer" );
+	}
+	rbWindowViewRenderTexture->SetDebugLabel( "OpenGL window view (multisampled)" );
+
+	// A subview is resolved through a single-sample target of the same format
+	// (see RB_WindowView_End).
+	idImageOpts resolveOpts;
+	resolveOpts.textureType = TT_2D;
+	resolveOpts.format = FMT_RGBA8;
+	resolveOpts.width = width;
+	resolveOpts.height = height;
+	resolveOpts.numLevels = 1;
+	resolveOpts.numMSAASamples = 0;
+	resolveOpts.isPersistant = true;
+	rbWindowViewResolveImage = globalImages->ScratchImage( "_glWindowViewResolve", &resolveOpts, TF_LINEAR, TR_CLAMP, TD_DEFAULT );
+	if ( rbWindowViewResolveRenderTexture != NULL ) {
+		tr.DestroyRenderTexture( rbWindowViewResolveRenderTexture );
+		rbWindowViewResolveRenderTexture = NULL;
+	}
+	if ( rbWindowViewResolveImage != NULL ) {
+		rbWindowViewResolveRenderTexture = tr.CreateRenderTexture( rbWindowViewResolveImage, NULL );
+	}
+	if ( rbWindowViewResolveRenderTexture == NULL || !rbWindowViewResolveRenderTexture->EnsureDeviceHandle()
+			|| rbWindowViewResolveRenderTexture->IsKnownIncomplete() ) {
+		return RB_WindowView_Refuse( "incomplete resolve framebuffer" );
+	}
+	rbWindowViewResolveRenderTexture->SetDebugLabel( "OpenGL window view resolve" );
+	rbWindowViewWidth = width;
+	rbWindowViewHeight = height;
+	rbWindowViewSamples = samples;
+	return true;
+}
+
+static void RB_WindowView_PrintSamplePositions( const char *label, int samples, bool programmable );
+
+/*
+====================
+RB_WindowView_MirrorSamplePositions
+
+A window's rows are stored top-down, so its multisample pattern sits mirrored
+relative to a framebuffer object's, and edge coverage differs by a few levels
+on edge pixels. Where sample positions are programmable the stand-in takes the
+window's pattern: its own, mirrored. The bound draw framebuffer must be the
+stand-in. Without the extension the view keeps the object's pattern.
+====================
+*/
+static void RB_WindowView_MirrorSamplePositions( unsigned int framebuffer, int samples ) {
+	if ( rbWindowViewMirroredFramebuffer == framebuffer ) {
+		return;
+	}
+	rbWindowViewMirroredFramebuffer = framebuffer;
+	if ( !GLEW_ARB_sample_locations || glFramebufferSampleLocationsfvARB == NULL
+			|| glGetMultisamplefv == NULL || glFramebufferParameteri == NULL
+			|| samples <= 1 || samples > 16 ) {
+		return;
+	}
+	if ( r_glWindowViewMultisample.GetInteger() == 2 ) {
+		RB_WindowView_PrintSamplePositions( "the target's own", samples, false );
+	}
+	GLfloat positions[32];
+	for ( int i = 0; i < samples; i++ ) {
+		glGetMultisamplefv( GL_SAMPLE_POSITION, i, &positions[i * 2] );
+		positions[i * 2 + 1] = 1.0f - positions[i * 2 + 1];
+	}
+	glFramebufferParameteri( GL_DRAW_FRAMEBUFFER, GL_FRAMEBUFFER_PROGRAMMABLE_SAMPLE_LOCATIONS_ARB, GL_TRUE );
+	glFramebufferSampleLocationsfvARB( GL_DRAW_FRAMEBUFFER, 0, samples, positions );
+	if ( glGetError() != GL_NO_ERROR ) {
+		// leave the object's own pattern rather than a half-set one
+		glFramebufferParameteri( GL_DRAW_FRAMEBUFFER, GL_FRAMEBUFFER_PROGRAMMABLE_SAMPLE_LOCATIONS_ARB, GL_FALSE );
+		while ( glGetError() != GL_NO_ERROR ) {
+		}
+	}
+}
+
+// r_glWindowViewMultisample 2: the sample positions of the bound draw framebuffer, once per label.
+static void RB_WindowView_PrintSamplePositions( const char *label, int samples, bool programmable ) {
+	if ( glGetMultisamplefv == NULL || samples <= 1 || samples > 16 ) {
+		return;
+	}
+	idStr text;
+	for ( int i = 0; i < samples; i++ ) {
+		GLfloat position[2] = { 0.0f, 0.0f };
+		glGetMultisamplefv( programmable ? GL_PROGRAMMABLE_SAMPLE_LOCATION_ARB : GL_SAMPLE_POSITION, i, position );
+		text += va( " (%.4f %.4f)", position[0], position[1] );
+	}
+	common->Printf( "GL window view: %s sample positions:%s\n", label, text.c_str() );
+}
+
+static void RB_WindowView_Blit( const rbWindowViewState_t &state ) {
+	// glBlitFramebuffer obeys the scissor, which a prior light may have left set
+	const GLboolean scissorWasEnabled = glIsEnabled( GL_SCISSOR_TEST );
+	if ( scissorWasEnabled ) {
+		glDisable( GL_SCISSOR_TEST );
+	}
+	glBlitFramebuffer( state.x, state.y, state.x + state.width, state.y + state.height,
+		state.x, state.y, state.x + state.width, state.y + state.height, GL_COLOR_BUFFER_BIT, GL_NEAREST );
+	if ( scissorWasEnabled ) {
+		glEnable( GL_SCISSOR_TEST );
+	}
+}
+
+static void RB_WindowView_Begin( const viewDef_t *viewDef, rbWindowViewState_t &state ) {
+	state.active = false;
+	const int samples = r_multiSamples.GetInteger();
+	// A window that carries MSAA needs nothing, a VR eye or virtual screen
+	// standing in for the window keeps one sample, and a render texture
+	// carries its own.
+	if ( !r_glWindowViewMultisample.GetBool() || samples <= 1 || viewDef == NULL || viewDef->viewEntitys == NULL
+			|| backEnd.renderTexture != NULL || R_DefaultFramebufferHandle() != 0
+			|| R_WindowCarriesMultisampling() || R_DefaultFramebufferSamples() != 0
+			|| glBlitFramebuffer == NULL || glBindFramebuffer == NULL ) {
+		static int printedWindowSamples = 0;
+		if ( r_glWindowViewMultisample.GetInteger() == 2 && backEnd.renderTexture == NULL
+				&& R_DefaultFramebufferHandle() == 0 && R_DefaultFramebufferSamples() > 1
+				&& printedWindowSamples != R_DefaultFramebufferSamples() ) {
+			printedWindowSamples = R_DefaultFramebufferSamples();
+			glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+			RB_WindowView_PrintSamplePositions( "the window's", printedWindowSamples, false );
+		}
+		if ( r_glWindowViewMultisample.GetInteger() == 2 && viewDef != NULL && viewDef->viewEntitys != NULL ) {
+			common->Printf( "GL window view: skipped %dx%d (samples %d, render texture %d, stand-in %d, window carries %d, window samples %d)\n",
+				viewDef->viewport.x2 - viewDef->viewport.x1 + 1, viewDef->viewport.y2 - viewDef->viewport.y1 + 1, samples,
+				backEnd.renderTexture != NULL ? 1 : 0, R_DefaultFramebufferHandle() != 0 ? 1 : 0,
+				R_WindowCarriesMultisampling() ? 1 : 0, R_DefaultFramebufferSamples() );
+		}
+		return;
+	}
+
+	// the part of the view that lands in the window (a capture tile can hang over its edge)
+	const int x0 = Max( 0, tr.viewportOffset[0] + viewDef->viewport.x1 );
+	const int y0 = Max( 0, tr.viewportOffset[1] + viewDef->viewport.y1 );
+	const int x1 = Min( glConfig.vidWidth, tr.viewportOffset[0] + viewDef->viewport.x2 + 1 );
+	const int y1 = Min( glConfig.vidHeight, tr.viewportOffset[1] + viewDef->viewport.y2 + 1 );
+	if ( x1 <= x0 || y1 <= y0 ) {
+		return;
+	}
+	if ( !RB_WindowView_EnsureTarget( glConfig.vidWidth, glConfig.vidHeight, samples ) ) {
+		return;
+	}
+
+	state.x = x0;
+	state.y = y0;
+	state.width = x1 - x0;
+	state.height = y1 - y0;
+	GL_CheckErrors();
+	glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+	state.windowBuffer = GL_BACK;
+	glGetIntegerv( GL_DRAW_BUFFER, &state.windowBuffer );
+	glReadBuffer( state.windowBuffer );
+	glBindFramebuffer( GL_DRAW_FRAMEBUFFER, rbWindowViewRenderTexture->GetDeviceHandle() );
+	glDrawBuffer( GL_COLOR_ATTACHMENT0 );
+	RB_WindowView_MirrorSamplePositions( rbWindowViewRenderTexture->GetDeviceHandle(), samples );
+	RB_WindowView_Blit( state );
+	const bool seeded = glGetError() == GL_NO_ERROR;
+	if ( seeded ) {
+		R_SetDefaultRenderTarget( rbWindowViewRenderTexture );
+	}
+	const bool standing = seeded && R_GetDefaultRenderTarget() == rbWindowViewRenderTexture;
+	if ( !standing ) {
+		R_SetDefaultRenderTarget( NULL );
+	}
+	idRenderTexture::BindNull();
+	if ( standing ) {
+		R_SetDefaultDrawAndReadBuffers();
+	} else {
+		glDrawBuffer( state.windowBuffer );
+		glReadBuffer( state.windowBuffer );
+		RB_WindowView_Refuse( "the window could not be copied into the target" );
+		return;
+	}
+	state.active = true;
+	state.captured = viewDef->isSubview;
+	if ( r_glWindowViewMultisample.GetInteger() == 2 ) {
+		common->Printf( "GL window view: %dx%d at %d,%d with %d samples (subview %d)\n",
+			state.width, state.height, state.x, state.y, samples, viewDef->isSubview ? 1 : 0 );
+	}
+}
+
+/*
+====================
+RB_WindowView_End
+
+Resolves the view's rectangle back into the window, the way a multisampled
+window's samples reached their reader:
+
+- A subview is copied into a texture next (a remote camera, a mirror). That
+  copy read a multisampled window with glCopyTexSubImage2D, a plain average of
+  the samples. So the samples are averaged into a single-sample target of the
+  same format first, as every other multisampled target here is resolved, and
+  that is copied to the window.
+- Any other view stays in the window (a GUI renderDef window) and was
+  downsampled by the window system when the frame was read or presented. A
+  blit straight from the multisampled target into the window is that same
+  downsample, with whatever weighting the driver gives it (NVIDIA's
+  gamma-correct antialiasing).
+====================
+*/
+static void RB_WindowView_End( rbWindowViewState_t &state ) {
+	if ( !state.active ) {
+		return;
+	}
+	state.active = false;
+	R_SetDefaultRenderTarget( NULL );
+	if ( rbWindowViewRenderTexture != NULL && rbWindowViewResolveRenderTexture != NULL ) {
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, rbWindowViewRenderTexture->GetDeviceHandle() );
+		glReadBuffer( GL_COLOR_ATTACHMENT0 );
+		if ( state.captured ) {
+			glBindFramebuffer( GL_DRAW_FRAMEBUFFER, rbWindowViewResolveRenderTexture->GetDeviceHandle() );
+			glDrawBuffer( GL_COLOR_ATTACHMENT0 );
+			RB_WindowView_Blit( state );
+			glBindFramebuffer( GL_READ_FRAMEBUFFER, rbWindowViewResolveRenderTexture->GetDeviceHandle() );
+			glReadBuffer( GL_COLOR_ATTACHMENT0 );
+		}
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, 0 );
+		glDrawBuffer( state.windowBuffer );
+		RB_WindowView_Blit( state );
+	}
+	idRenderTexture::BindNull();
+	glDrawBuffer( state.windowBuffer );
+	glReadBuffer( state.windowBuffer );
+}
+
+/*
+=============
 RB_STD_DrawView
 
 =============
@@ -16070,6 +17243,8 @@ void	RB_STD_DrawView( void ) {
 	const bool sceneRenderTargetReady =
 		( rootSceneRenderTargetRequested || inlineSubviewSceneRenderTargetRequested )
 		&& RB_EnsureSceneRenderTexture( sceneTargetView );
+	idImage *portalSkyBackdrop = sceneRenderTargetReady && rootSceneRenderTargetRequested
+		? RB_CopyPortalSkyBackdrop( backEnd.viewDef ) : NULL;
 	if ( sceneRenderTargetReady ) {
 		backEnd.renderTexture = rbSceneRenderTexture;
 		RB_BeginSceneScaling( sceneScaleState, sceneTargetView );
@@ -16088,11 +17263,27 @@ void	RB_STD_DrawView( void ) {
 		RB_RecenterDirectTemporalProjection( sceneScaleState, backEnd.viewDef );
 	}
 
+	// A 3D view left to draw straight to a single-sample window gets a
+	// multisampled stand-in for it.
+	rbWindowViewState_t windowView;
+	windowView.active = false;
+	if ( !sceneRenderTargetReady ) {
+		RB_WindowView_Begin( backEnd.viewDef, windowView );
+	} else if ( r_glWindowViewMultisample.GetInteger() == 2 && backEnd.viewDef->viewEntitys != NULL ) {
+		common->Printf( "GL window view: %dx%d drawn in the renderer's scene target (%d samples, inline subview %d)\n",
+			backEnd.viewDef->viewport.x2 - backEnd.viewDef->viewport.x1 + 1, backEnd.viewDef->viewport.y2 - backEnd.viewDef->viewport.y1 + 1,
+			rbSceneRenderTextureSamples, inlineSubviewSceneRenderTargetRequested ? 1 : 0 );
+	}
+
 	// If we have a backend rendertexture, assign it here.
 	if (backEnd.renderTexture)
 	{
 		backEnd.renderTexture->MakeCurrent();
 	}
+	if ( sceneRenderTargetReady ) {
+		RB_BeginSceneRenderTargetFrame();
+	}
+	RB_DrawPortalSkyBackdrop( portalSkyBackdrop );
 
 	// gfxInfo reports the MSAA this scene got: the color samples of the render
 	// texture it drew into (the game's forward target, the renderer's own scene
@@ -16111,11 +17302,22 @@ void	RB_STD_DrawView( void ) {
 		backEnd.mainSceneTargetIsWindow = ( sceneTarget == NULL );
 		backEnd.mainSceneTargetSamples = sceneColor != NULL ? Max( 0, sceneColor->GetOpts().numMSAASamples ) : 0;
 	}
+	// FPS-05: the count the main scene draws with, for the settings page; it
+	// changes only when the record above does.
+	if ( backEnd.mainSceneTargetContext == tr.glContextGeneration ) {
+		extern void R_PublishMainSceneSamples( int samples );
+		const int drawnSamples = backEnd.mainSceneTargetIsWindow ? R_DefaultFramebufferSamples()
+			: backEnd.mainSceneTargetSamples;
+		if ( drawnSamples >= 0 ) {
+			R_PublishMainSceneSamples( drawnSamples );
+		}
+	}
 
 	RB_DisplaySpecialEffects( backEnd.viewDef->viewEntitys, true );
 
 	// clear the z buffer, set the projection matrix, etc
 	RB_BeginDrawingView();
+	const idRenderTexture *viewDepthTarget = backEnd.renderTexture;
 	RB_CaptureSSAOWorldDepthImage( drawSurfs, numDrawSurfs );
 	RB_CaptureCelWorldDepthImage( drawSurfs, numDrawSurfs );
 
@@ -16273,6 +17475,7 @@ void	RB_STD_DrawView( void ) {
 		RB_STD_DrawShaderPasses( drawSurfs, processed, RB_DrawSurfIsPostFogMaterialPass );
 	}
 
+	RB_ForgetFinishedDepthCopy();
 	RB_CaptureSceneRenderTargetPreserveDepthImage();
 
 	// Apply SSAO before bloom and tonemapping so indirect shadowing modulates the lit scene.
@@ -16287,6 +17490,7 @@ void	RB_STD_DrawView( void ) {
 	// World cel edges land after bloom so the ink stays crisp instead of being
 	// smeared by the blur of whatever it borders.
 	RB_STD_CelWorldOutline();
+	RB_ForgetFinishedDepthCopy();
 
 	// now draw any post-processing effects using _currentRender
 	if ( processed < numDrawSurfs ) {
@@ -16332,6 +17536,16 @@ void	RB_STD_DrawView( void ) {
 		&& RB_IsSceneRenderTexture( backEnd.renderTexture ) ) {
 		backEnd.renderTexture = NULL;
 		idRenderTexture::BindNull();
+	}
+
+	// resolve a window view's rectangle back into the window
+	RB_WindowView_End( windowView );
+
+	RB_CapturePortalSkyBackdrop( backEnd.viewDef );
+	if ( backEnd.viewDef->viewEntitys != NULL && viewDepthTarget != NULL ) {
+		rbSceneTargetDepthViewTarget = viewDepthTarget;
+		rbSceneTargetDepthView = backEnd.viewDef;
+		rbSceneTargetDepthViewFrame = backEnd.frameCount;
 	}
 
 // jmarshall - stupid OpenGL

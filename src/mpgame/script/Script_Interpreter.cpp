@@ -40,7 +40,14 @@ void idInterpreter::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( maxStackDepth );
 
 	savefile->WriteInt( localstackUsed );
-	savefile->Write( &localstack, localstackUsed );
+	// Address temporaries are written as zero (idProgram::ZeroPointerLocals).
+	byte savedStack[ LOCALSTACK_SIZE ];
+	memcpy( savedStack, localstack, localstackUsed );
+	gameLocal.program.ZeroPointerLocals( savedStack, localstackUsed, currentFunction, localstackBase );
+	for( i = 0; i < callStackDepth; i++ ) {
+		gameLocal.program.ZeroPointerLocals( savedStack, localstackUsed, callStack[i].f, callStack[i].stackbase );
+	}
+	savefile->Write( savedStack, localstackUsed );
 
 	savefile->WriteInt( localstackBase );
 	savefile->WriteInt( maxLocalstackUsed );
@@ -508,7 +515,7 @@ void idInterpreter::Error( const char *fmt, ... ) const {
 	StackTrace();
 
 	if ( ( instructionPointer >= 0 ) && ( instructionPointer < gameLocal.program.NumStatements() ) ) {
-		statement_t &line = gameLocal.program.GetStatement( instructionPointer );
+		const statement_t &line = gameLocal.program.GetStatement( instructionPointer );
 		common->Error( "%s(%d): Thread '%s': %s\n", gameLocal.program.GetFilename( line.file ), line.linenumber, thread->GetThreadName(), text );
 	} else {
 		common->Error( "Thread '%s': %s\n", thread->GetThreadName(), text );
@@ -531,7 +538,7 @@ void idInterpreter::Warning( const char *fmt, ... ) const {
 	va_end( argptr );
 
 	if ( ( instructionPointer >= 0 ) && ( instructionPointer < gameLocal.program.NumStatements() ) ) {
-		statement_t &line = gameLocal.program.GetStatement( instructionPointer );
+		const statement_t &line = gameLocal.program.GetStatement( instructionPointer );
 		common->Warning( "%s(%d): Thread '%s': %s", gameLocal.program.GetFilename( line.file ), line.linenumber, thread->GetThreadName(), text );
 	} else {
 		common->Warning( "Thread '%s' : %s", thread->GetThreadName(), text );
@@ -726,7 +733,7 @@ void idInterpreter::LeaveFunction( idVarDef *returnDef ) {
 	assert( localstackUsed == localstackBase );
 
 	if ( debug ) {
-		statement_t &line = gameLocal.program.GetStatement( instructionPointer );
+		const statement_t &line = gameLocal.program.GetStatement( instructionPointer );
 		gameLocal.Printf( "%d: %s(%d): exit %s", gameLocal.time, gameLocal.program.GetFilename( line.file ), line.linenumber, currentFunction->Name() );
 		if ( callStackDepth > 1 ) {
 			gameLocal.Printf( " return to %s(line %d)\n", callStack[ callStackDepth - 1 ].f->Name(), gameLocal.program.GetStatement( callStack[ callStackDepth - 1 ].s ).linenumber );
@@ -1025,7 +1032,7 @@ bool idInterpreter::Execute( void ) {
 	varEval_t	var_b;
 	varEval_t	var_c;
 	varEval_t	var;
-	statement_t	*st;
+	const statement_t	*st;
 	int 		runaway;
 	idThread	*newThread;
 	float		floatVal;
@@ -1253,11 +1260,20 @@ bool idInterpreter::Execute( void ) {
 			var_b = GetVariable( st->b );
 			var_c = GetVariable ( st->c );
 
-			if ( *var_b.floatPtr == 0.0f ) {
-				Warning( "Divide by zero" );
-				*var_c.floatPtr = *var_a.floatPtr;
-			} else {
-				*var_c.floatPtr = static_cast<int>( *var_a.floatPtr ) % static_cast<int>( *var_b.floatPtr );
+			// openQ4: test the integer that divides. The float was tested, so a
+			// divisor between -1 and 1 passed as non-zero, truncated to 0 and
+			// raised an integer divide fault that took the game down. -1 is
+			// answered here too: INT_MIN % -1 faults the same way.
+			{
+				const int divisor = static_cast<int>( *var_b.floatPtr );
+				if ( divisor == 0 ) {
+					Warning( "Divide by zero" );
+					*var_c.floatPtr = *var_a.floatPtr;
+				} else if ( divisor == -1 ) {
+					*var_c.floatPtr = 0.0f;
+				} else {
+					*var_c.floatPtr = static_cast<int>( *var_a.floatPtr ) % divisor;
+				}
 			}
 			break;
 
@@ -1530,11 +1546,16 @@ bool idInterpreter::Execute( void ) {
 			var_a = GetVariable( st->a );
 			var_b = GetVariable( st->b );
 
-			if ( *var_a.floatPtr == 0.0f ) {
-				Warning( "Divide by zero" );
-				*var_b.floatPtr = *var_a.floatPtr;
-			} else {
-				*var_b.floatPtr = static_cast<int>( *var_b.floatPtr ) % static_cast<int>( *var_a.floatPtr );
+			{
+				const int divisor = static_cast<int>( *var_a.floatPtr );
+				if ( divisor == 0 ) {
+					Warning( "Divide by zero" );
+					*var_b.floatPtr = *var_a.floatPtr;
+				} else if ( divisor == -1 ) {
+					*var_b.floatPtr = 0.0f;
+				} else {
+					*var_b.floatPtr = static_cast<int>( *var_b.floatPtr ) % divisor;
+				}
 			}
 			break;
 

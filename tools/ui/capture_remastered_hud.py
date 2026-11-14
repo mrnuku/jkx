@@ -62,6 +62,25 @@ def on_foot(gui):
     ]
 
 
+def strip_motion(tag):
+    """The weapon strip's Remastered motion (14.5) through real weapon keys:
+    openq4_testInput sends each impulse through the player's own usercmd, so
+    PerformImpulse refuses an unowned weapon exactly as a key press would.
+    Shots land inside the 90-240 ms transitions at a 60 Hz cap."""
+    def key(n):
+        return f'openq4_testInput 30 impulse {n}'
+    return [
+        'set g_autoExecAfterMapLoad ""', 'notarget', 'god', 'give weapon_shotgun', 'give weapon_hyperblaster',
+        'give weapon_nailgun', 'waitMsec 2500', key(1), 'waitMsec 1600',
+        key(2), 'waitMsec 40', shot(f'{tag}-opening'), 'waitMsec 400', shot(f'{tag}-open'),
+        key(5), 'waitMsec 40', shot(f'{tag}-travel'), 'waitMsec 400', shot(f'{tag}-landed'),
+        key(8), 'waitMsec 40', shot(f'{tag}-refused'), 'waitMsec 400', shot(f'{tag}-refused-after'),
+        'waitMsec 640', shot(f'{tag}-closing'), 'waitMsec 400', shot(f'{tag}-closed'),
+        key(1), 'waitMsec 900', 'openq4_testInput 150 attack', 'waitMsec 40', shot(f'{tag}-firing'),
+        'waitMsec 400', shot(f'{tag}-fired'),
+    ]
+
+
 def in_vehicle(vehicle):
     """A vehicle HUD (guis/vehicles/hud.gui): the player boards through the
     actor's enterVehicle script event, then the stock events drive the rest."""
@@ -139,6 +158,26 @@ def mcc_cannon():
     ]
 
 
+def chaingun_turret():
+    """openQ4's HUD for the Awakening's chaingun turret (guis/vehicles/turret_hud.gui):
+    the player boards m01's trench turret through enterVehicle and the gun's own
+    fire heats it, past the warning level and then its limit; the script's
+    setHealth gives the gunner low health, which god mode then keeps."""
+    gui = 'guis/vehicles/turret_hud.gui'
+    return [
+        'set g_autoExecAfterMapLoad ""', 'notarget', 'god', 'waitMsec 2500',
+        'script "$player1.enterVehicle($vehicle_q4x_turret_chaingun_1)"', 'waitMsec 2000', shot('chaingun'),
+        'openq4_testInput 7000 attack', 'waitMsec 2500', shot('chaingun-warm'),
+        'waitMsec 1800', shot('chaingun-hot'), 'waitMsec 1400', shot('chaingun-overheat'), 'waitMsec 3000',
+        'script "$player1.setHealth( 20 );"', *hud(gui, 'state rhinochatter 1', 'event radioChatterUp'), 'waitMsec 700',
+        shot('chaingun-low'),
+        *hud(gui, 'event radioChatterDown'),
+        'openq4_testInput 4500 attack', 'waitMsec 4300',
+        'set ui_hudLayout 0', 'waitMsec 300', shot('chaingun-classic'), 'set ui_hudLayout 1', 'waitMsec 400', shot('chaingun-restored'),
+        'set ui_hudLayout 2', 'waitMsec 400', shot('chaingun-minimal'), 'set ui_hudLayout 1',
+    ]
+
+
 def speeder():
     """The Awakening's speeder bike (guis/vehicles/speederplayerhud.gui): m07's
     race seats the player on the bike and runs the timer itself; the race's
@@ -206,6 +245,29 @@ def medchange():
     ]
 
 
+def medchange_script():
+    """The implant activation through the Medical Labs script itself: the
+    level starts with Kane on the medbed; `script` marks it the player's
+    turn (the level's own threads clear the flag as its sequence moves on,
+    so each call sets it first) and runs nanocyteFade(), whose white flash
+    and sendNamedEvent activate the overlay as the stroggification does,
+    determineScream() its hurt pulse with the player's scream, and a real
+    save the game's saveMessage. A second activation mid-sequence restarts
+    the clocks; then reduced motion."""
+    turn = 'script map_medlabs::playersTurn = 1'
+    fade = [turn, 'script map_medlabs::nanocyteFade()']
+    return [
+        'set g_autoExecAfterMapLoad ""', 'waitMsec 5000', shot('implant-rest'),
+        *fade, 'waitMsec 550', shot('implant-0550'),
+        'waitMsec 1050', shot('implant-1600'), 'waitMsec 2650', shot('implant-4250'), 'waitMsec 600', shot('implant-hidden'),
+        turn, 'script map_medlabs::determineScream()', 'waitMsec 300', shot('implant-hurt'),
+        'saveGame "implant"', 'waitMsec 600', shot('implant-saved'), 'waitMsec 2500',
+        *fade, 'waitMsec 2000', *fade, 'waitMsec 550', shot('implant-restart-0550'),
+        'waitMsec 4300', shot('implant-restart-hidden'),
+        'set ui_retainedReducedMotion 1', *fade, 'waitMsec 1500', shot('implant-reduced'), 'waitMsec 3500',
+        'set ui_retainedReducedMotion 0',
+    ]
+
 def objectives(gui):
     """The objectives display through the held scores button (the game
     publishes the list), then the notices and a failure through the stock
@@ -238,7 +300,7 @@ def objectives_toggle():
 
 
 def quick_chat_stages(team):
-    """The quick-chat wheel (guis/hud/quick_chat.q4ui): opened and a phrase
+    """The quick-chat wheel (guis/hud/quick_chat.rui): opened and a phrase
     picked through testQuickChat; in Team DM it opens on TEAM and switches to
     ALL. Releasing sends the phrase, which the chat lines then show; reduced
     motion and Minimal keep the wheel."""
@@ -334,10 +396,14 @@ SCENARIOS = {
     'airdef': ('game/mcc_landing', cannon()),
     'turret': ('game/m03_airassault', space_cannon()),
     'mcc': ('game/m06_mcc_invasion', mcc_cannon()),
+    'chaingun': ('game/m01_stranarus_trench1', chaingun_turret()),
     'speeder': ('game/m07_race1', speeder()),
     'gev': ('game/m09_valkaryne', gev()),
     'medchange': ('game/medlabs', medchange()),
+    'medchange-script': ('game/medlabs', medchange_script()),
     'strogg': ('game/recomp', on_foot('guis/hud_strogg.gui')),
+    'strip-marine': ('game/airdefense1', strip_motion('strip-marine')),
+    'strip-strogg': ('game/recomp', strip_motion('strip-strogg')),
     'mp': ('mp:mp/q4dm1', [
         'set g_autoExecAfterMapLoad ""', 'waitMsec 2500', shot('mp-base'),
         'addbot', 'addbot', 'waitMsec 2500', shot('mp-bots'),
@@ -457,7 +523,7 @@ SCENARIOS = {
 }
 
 
-AWAKENING = {'turret', 'mcc', 'speeder', 'gev'}
+AWAKENING = {'turret', 'mcc', 'chaingun', 'speeder', 'gev'}
 COMPETITIVE = {'mp-competitive', 'mp-competitive-ctf', 'mp-competitive-spec', 'mp-competitive-matrix'}
 
 
@@ -472,11 +538,11 @@ def main() -> int:
     parser.add_argument('--timeout', type=int, default=240)
     parser.add_argument('--awakening', type=Path, help="content root holding The Awakening's q4xbase (expansion scenarios)")
     parser.add_argument('--gate', choices=('0', '1'), default='1', help='ui_retained (0 draws the stock GUIs, for comparison)')
+    parser.add_argument('--language', default='english', help='sys_lang for every run (the notices come from its tables)')
     args = parser.parse_args()
     args.output = args.output.resolve()
     if args.output.exists() or not args.output.is_relative_to((ROOT / '.tmp').resolve()):
         parser.error('use a fresh output directory below .tmp')
-    args.language = 'english'
     results = []
     for scenario in args.scenario or ['marine']:
         capture.SCENARIOS[scenario] = SCENARIOS[scenario]

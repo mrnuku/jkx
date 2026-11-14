@@ -71,6 +71,7 @@ private:
 	RuntimeStatistics* statistics = nullptr;
 	std::array<double,12> previous{}; // The exact signature of the last render.
 	double previousX = 0, previousY = 0; // Its whole output translation.
+	double localScale = 0; // A local mesh's output scale at its last render.
 	bool valid = false;
 	std::array<float,6> renderInputs{};
 	Rml::Matrix4f renderTransform=Rml::Matrix4f::Identity(), cachedTransform=Rml::Matrix4f::Identity();
@@ -88,6 +89,11 @@ public:
 	void SetCanonicalText(const std::string& text);
 	bool SetImageSource(const std::string& source);
 	void SetImageCoordinate(const std::string& property, double value);
+	// A signal fault's live values (dither, strength, phase), which its
+	// compiled backdrop filter and any recorded frame read as they draw:
+	// animating one changes paint only, never style. Null on other nodes.
+	void SetBackdropFault(int index, float value) { if (backdropFault && index>=0 && index<3) (*backdropFault)[size_t(index)]=value; }
+	std::shared_ptr<const std::array<float,3>> BackdropFault() const { return backdropFault; }
 	// Isolated opacity changes paint only. Canonical presentation callers can
 	// resolve this element's non-inherited filter without updating the tree.
 	bool SetPresentationOpacity(const std::string& filter, float density, Rml::Vector2f dimensions);
@@ -126,6 +132,7 @@ private:
 	std::shared_ptr<ImageCoordinates> imageCoordinates=std::make_shared<ImageCoordinates>(ImageCoordinates{0,0,1,1});
 	ImageSamplingInterface* imageSampling=nullptr;
 	std::shared_ptr<float> replayOpacity;
+	std::shared_ptr<std::array<float,3>> backdropFault;
 	bool replayText=false;
 	std::array<double,11> imageSignature{};
 	Rml::Texture imageTexture;

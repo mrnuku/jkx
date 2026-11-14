@@ -344,7 +344,10 @@ Any mod selected with fs_game runs on top of the openQ4 runtime directory
 (baseoq4), which carries the engine's own runtime content and the fallback
 game modules, so it is searched below the mod without being named. fs_game_base
 remains free for an intermediate base, for instance a mod built on the
-Awakening expansion: fs_game mymod, fs_game_base q4xbase
+Awakening expansion: fs_game mymod, fs_game_base q4xbase. That base is mounted
+only for single player; a mod's mod.json "campaign" key can ask for it
+("awakening") or refuse it ("quake4"), and fs_awakeningActive reports whether
+the expansion is in the search path (see idFileSystemLocal::Startup).
 
 =============================================================================
 */
@@ -1463,6 +1466,33 @@ typedef struct verifiedOpenQ4Pak_s {
 	char				md5[ 33 ];
 } verifiedOpenQ4Pak_t;
 
+// One openQ4 runtime pack from tools/build/content_packs.json, as the build
+// recorded it in openq4_paks_generated.h.
+typedef struct openQ4PackTableEntry_s {
+	const char *		name;
+	const char *		md5;
+	long long			sizeBytes;
+	int					fileCount;
+	bool				clientOnly;		// presentation data a server never reads
+	bool				bulk;			// carried by full packages, not update archives
+	const char *		contentsString;	// localized description, for example "light grids"
+	const char *		contents;		// English description, for logs
+} openQ4PackTableEntry_t;
+
+static const openQ4PackTableEntry_t openQ4PackTable[] = {
+	OPENQ4_PACK_TABLE_ENTRIES
+};
+static const int openQ4PackTableCount = sizeof( openQ4PackTable ) / sizeof( openQ4PackTable[ 0 ] );
+
+static const openQ4PackTableEntry_t *FS_FindOpenQ4PackTableEntry( const char *fileName ) {
+	for ( int i = 0; i < openQ4PackTableCount; i++ ) {
+		if ( !idStr::Icmp( openQ4PackTable[ i ].name, fileName ) ) {
+			return &openQ4PackTable[ i ];
+		}
+	}
+	return NULL;
+}
+
 class idLevelLoadCacheManager;
 
 class idFileSystemLocal : public idFileSystem {
@@ -1536,6 +1566,7 @@ public:
 								const char *settingsKey );
 	virtual bool			GeneratedCacheReadsEnabled( generatedCacheKind_t kind ) const;
 	virtual bool			GeneratedCacheWritesEnabled( generatedCacheKind_t kind ) const;
+	virtual bool			TakePureImageCacheEviction( void );
 	virtual idFile *		GetNewFileMemory( void );
 	virtual idFile *		GetNewFilePermanent( void );
 	virtual idFile *		OpenFileReadFlags( const char *relativePath, int searchFlags, pack_t **foundInPak = NULL, bool allowCopyFiles = true, const char* gamedir = NULL );
@@ -1597,6 +1628,7 @@ private:
 	static idCVar			fs_homepath;
 	static idCVar			fs_savepath;
 	static idCVar			fs_awakeningpath;
+	static idCVar			fs_awakeningActive;
 	static idCVar			fs_cachepath;
 	static idCVar			fs_cdpath;
 	static idCVar			fs_game;
@@ -1613,6 +1645,8 @@ private:
 
 	idList<pack_t *>		serverPaks;
 	bool					loadedFileFromDir;		// set to true once a file was loaded from a directory - can't switch to pure anymore
+	bool					loadedImageCacheFromDir;	// a generated image cache entry or expanded loading background was read: a pure lock must evict those images
+	bool					pureImageCacheEvictionPending;	// the pure lock was taken over such reads; TakePureImageCacheEviction hands it on
 	idList<int>				restartChecksums;		// used during a restart to set things in right order
 	idList<int>				addonChecksums;			// list of checksums that should go to the search list directly ( for restarts )
 	int						restartGamePakChecksum;
@@ -1653,6 +1687,7 @@ private:
 	void					CopyFile( idFile *src, const char *toOSPath );
 	void					AddAssetLogEntry( const char *relativePath );
 	void					BuildLevelLoadContentKey( idStr &key ) const;
+	bool					GeneratedCacheReadsRefused( void ) const;
 	void					RecordOpenedLevelLoadSource( const char *relativePath, idFile *file );
 	idFile *				UsePreloadedLevelLoadSource( const char *relativePath, idFile *file );
 	idFile *				OpenFileReadSearch( const char *relativePath, int searchFlags, pack_t **foundInPak, bool allowCopyFiles, const char* gamedir, packMemberProbe_t *probe );
@@ -1670,11 +1705,13 @@ private:
 	bool					IsGameDirPack( const pack_t *pak, const char *gameDir ) const;
 	bool					IsBaseGamePack( const pack_t *pak ) const;
 	bool					IsOpenQ4PurePack( const pack_t *pak ) const;
+	bool					IsOpenQ4ClientOnlyPack( const pack_t *pak ) const;
+	const openQ4PackTableEntry_t *FindOpenQ4PackTableEntry( const pack_t *pak ) const;
 	pack_t *				FindGamePackByName( const char *name, const char *gameDir ) const;
 	pack_t *				FindBaseGamePackByName( const char *name ) const;
 	void					PrintContentSearchDiagnostics( void );
 	bool					FindMisplacedOfficialPaks( idStr &errors ) const;
-	bool					ValidateOpenQ4Paks( idStr &errors );
+	bool					ValidateOpenQ4Paks( idStr &errors, bool &onlyClientPacks );
 	void					ReadVerifiedOpenQ4Paks( std::vector<verifiedOpenQ4Pak_t> &records );
 	bool					WriteVerifiedOpenQ4Paks( const std::vector<verifiedOpenQ4Pak_t> &records );
 	bool					ValidateRequiredOfficialPaks( idStr &errors ) const;
@@ -1719,6 +1756,7 @@ idCVar	idFileSystemLocal::fs_savepath( "fs_savepath", "", CVAR_SYSTEM | CVAR_INI
 // purged savepath costs the player their config and saves.
 idCVar	idFileSystemLocal::fs_cachepath( "fs_cachepath", "", CVAR_SYSTEM | CVAR_INIT, "regenerable cache directory for the generated/ tree; empty uses fs_savepath" );
 idCVar idFileSystemLocal::fs_awakeningpath( "fs_awakeningpath", "", CVAR_SYSTEM | CVAR_ARCHIVE, "optional Awakening content root (containing q4xbase), mounted only for its single-player campaign" );
+idCVar idFileSystemLocal::fs_awakeningActive( "fs_awakeningActive", "0", CVAR_SYSTEM | CVAR_ROM | CVAR_BOOL, "1 while The Awakening's content is mounted, as the game (fs_game q4xbase) or as the base under a mod (fs_game_base q4xbase)" );
 idCVar	idFileSystemLocal::fs_cdpath( "fs_cdpath", "", CVAR_SYSTEM | CVAR_INIT, "" );
 idCVar	idFileSystemLocal::fs_game( "fs_game", OPENQ4_GAMEDIR, CVAR_SYSTEM | CVAR_INIT | CVAR_SERVERINFO, "mod path" );
 idCVar  idFileSystemLocal::fs_game_base( "fs_game_base", "", CVAR_SYSTEM | CVAR_INIT | CVAR_SERVERINFO, "alternate mod path, searched after the main fs_game path, before the basedir" );
@@ -1729,7 +1767,7 @@ idCVar	idFileSystemLocal::fs_caseSensitiveOS( "fs_caseSensitiveOS", "1", CVAR_SY
 #endif
 idCVar	idFileSystemLocal::fs_searchAddons( "fs_searchAddons", "0", CVAR_SYSTEM | CVAR_BOOL, "search all addon pk4s ( disables addon functionality )" );
 idCVar	idFileSystemLocal::fs_validateOfficialPaks( "fs_validateOfficialPaks", "1", CVAR_SYSTEM | CVAR_INIT | CVAR_BOOL, "verify required official q4base media pk4 checksums on startup" );
-idCVar	idFileSystemLocal::fs_cacheVerifiedPaks( "fs_cacheVerifiedPaks", "1", CVAR_SYSTEM | CVAR_INIT | CVAR_BOOL, "skip re-hashing an openQ4 runtime pack whose size, times, file id and zip directory are unchanged since it passed its checksum check; 0 hashes both packs at every startup" );
+idCVar	idFileSystemLocal::fs_cacheVerifiedPaks( "fs_cacheVerifiedPaks", "1", CVAR_SYSTEM | CVAR_INIT | CVAR_BOOL, "skip re-hashing an openQ4 runtime pack whose size, times, file id and zip directory are unchanged since it passed its checksum check; 0 hashes every pack at every startup" );
 idCVar	idFileSystemLocal::fs_cacheLooseDirectories( "fs_cacheLooseDirectories", "1", CVAR_SYSTEM | CVAR_BOOL, "during a level load, remember which loose search-path directories do not exist, so a lookup skips them instead of failing an open in each (case-insensitive filesystems only)" );
 
 idFileSystemLocal	fileSystemLocal;
@@ -1751,6 +1789,8 @@ idFileSystemLocal::idFileSystemLocal( void ) {
 	dir_cache_count = 0;
 	d3xp = 0;
 	loadedFileFromDir = false;
+	loadedImageCacheFromDir = false;
+	pureImageCacheEvictionPending = false;
 	restartGamePakChecksum = 0;
 	gameDLLChecksum = 0;
 	gamePakChecksum = 0;
@@ -2028,11 +2068,46 @@ void idFileSystemLocal::DiscardGeneratedCache( const generatedCacheKind_t kind,
 		settingsKey, contentKey.c_str() );
 }
 
+/*
+================
+idFileSystemLocal::GeneratedCacheReadsRefused
+
+The level-load caches (render models, worlds, collision, and the game's
+animation cache) are openQ4's own derived data. Their owners read them from
+fs_savepath with OpenExplicitFileRead, outside the search paths, so the pure
+directory gate in OpenFileReadSearch never sees them. Like a generated image
+cache entry, an entry names its source by public pak metadata and binds its
+payload to nothing, so a forged entry would pass every check. None is read
+while a pure lock or fs_restrict holds. A resident decoded from one before
+the lock is re-derived from its source at the next level load, once its owner
+sees reads refused: idRenderModelManagerLocal::BeginLevelLoad,
+idRenderWorldLocal::InitFromMap, idCollisionModelManagerLocal::LoadMap and the
+game's idGameLocal::LoadMap. The lock is only taken when every pak the session
+has read from is in the server's list, so each source can be read again.
+
+The learned manifests stay readable: they only schedule reads, and each entry
+is opened again through the pure search paths and must match its recorded
+identity before a byte of it is used.
+================
+*/
+bool idFileSystemLocal::GeneratedCacheReadsRefused( void ) const {
+	return fs_restrict.GetBool() || serverPaks.Num() > 0;
+}
+
 bool idFileSystemLocal::GeneratedCacheReadsEnabled( const generatedCacheKind_t kind ) const {
+	if ( GeneratedCacheReadsRefused() ) {
+		return false;
+	}
 	return levelLoadCache != NULL && levelLoadCache->GeneratedCacheReadsEnabled( kind );
 }
 
 bool idFileSystemLocal::GeneratedCacheWritesEnabled( const generatedCacheKind_t kind ) const {
+	// An entry written under a pure lock carries the lock in its content key
+	// (BuildLevelLoadContentKey), and nothing is read while a lock holds, so
+	// no session could ever read it back: skip the serialization.
+	if ( serverPaks.Num() > 0 ) {
+		return false;
+	}
 	return levelLoadCache != NULL && levelLoadCache->GeneratedCacheWritesEnabled( kind );
 }
 
@@ -2074,8 +2149,14 @@ void idFileSystemLocal::AddToReadCount( const int count ) {
 		}
 	}
 
-	if ( offerPacifier && std::this_thread::get_id() == fileSystemMainThread && session != NULL ) {
-		session->PacifierUpdate();
+	if ( std::this_thread::get_id() == fileSystemMainThread ) {
+		if ( offerPacifier && session != NULL ) {
+			session->PacifierUpdate();
+		} else {
+			// Startup reads are mostly small script/decl/GUI files. The animated
+			// initialization screen paces itself by time, so offer it every read.
+			openQ4_UpdateInitialization();
+		}
 	}
 }
 
@@ -3692,7 +3773,10 @@ int idFileSystemLocal::GetFileList( const char *relativePath, const idStrList &e
 				}
  
 				// ensure we have a path, and not just a filename containing the path
-				if ( name[ pathLength ] == '\0' || name[pathLength - 1] != '/' ) {
+				// openQ4: only when there is a path. For the root, name[-1] was
+				// read from before the string and every file in a pak was
+				// skipped, so completing "exec" never offered a pak's configs.
+				if ( pathLength && ( name[ pathLength ] == '\0' || name[pathLength - 1] != '/' ) ) {
 					continue;
 				}
  
@@ -4339,7 +4423,8 @@ static bool FS_ModManifestKeyIsKnown( const idStr &key ) {
 		   !key.Icmp( "releaseDate" ) ||
 		   !key.Icmp( "website" ) ||
 		   !key.Icmp( "author" ) ||
-		   !key.Icmp( "requiredopenQ4Version" );
+		   !key.Icmp( "requiredopenQ4Version" ) ||
+		   !key.Icmp( "campaign" );
 }
 
 /*
@@ -4388,7 +4473,11 @@ static bool FS_ParseopenQ4BaseVersion( const char *version, openQ4BaseVersion_t 
 		return false;
 	}
 
+	// hand-edited manifests often carry a stray space inside the quotes
 	const char *cursor = version;
+	while ( *cursor == ' ' || *cursor == '\t' ) {
+		++cursor;
+	}
 	for ( int part = 0; part < 3; ++part ) {
 		if ( *cursor < '0' || *cursor > '9' ) {
 			return false;
@@ -4410,6 +4499,9 @@ static bool FS_ParseopenQ4BaseVersion( const char *version, openQ4BaseVersion_t 
 		}
 	}
 
+	while ( *cursor == ' ' || *cursor == '\t' ) {
+		++cursor;
+	}
 	if ( *cursor != '\0' ) {
 		return false;
 	}
@@ -4451,6 +4543,7 @@ static bool FS_ParseModManifest( const char *jsonText, idModInfo &modInfo, idStr
 	modInfo.website.Clear();
 	modInfo.author.Clear();
 	modInfo.requiredopenQ4Version.Clear();
+	modInfo.campaign.Clear();
 	modInfo.listLabel.Clear();
 
 	if ( jsonText == NULL ) {
@@ -4513,6 +4606,14 @@ static bool FS_ParseModManifest( const char *jsonText, idModInfo &modInfo, idStr
 				modInfo.author = value;
 			} else if ( !key.Icmp( "requiredopenQ4Version" ) ) {
 				modInfo.requiredopenQ4Version = value;
+			} else if ( !key.Icmp( "campaign" ) ) {
+				// Optional: the single-player campaign the mod plays over.
+				if ( value.Icmp( "awakening" ) && value.Icmp( "quake4" ) ) {
+					errorOut = va( "field 'campaign' must be \"awakening\" or \"quake4\", not \"%s\"", value.c_str() );
+					return false;
+				}
+				modInfo.campaign = value;
+				modInfo.campaign.ToLower();
 			}
 		} else if ( !FS_SkipJsonValue( cursor, errorOut ) ) {
 			errorOut = va( "invalid value for '%s': %s", key.c_str(), errorOut.c_str() );
@@ -5310,6 +5411,17 @@ void idFileSystemLocal::AddGameDirectory( const char *path, const char *dir ) {
 			common->Printf( "Ignoring unneeded game binary pk4 %s\n", BuildOSPath( path, dir, pakfiles[ i ] ) );
 			continue;
 		}
+		// pak0.pk4 to pak9.pk4 in baseoq4 are openQ4's own packs. One this build's
+		// pack table does not list was retired or left by another release (an
+		// update archive cannot delete files), and mounting it would override
+		// current content, so it is skipped.
+		numberedPakName_t numberedPak;
+		if ( !idStr::Icmp( dir, OPENQ4_GAMEDIR ) && FS_ParseNumberedPakName( pakfiles[ i ].c_str(), numberedPak ) &&
+			 numberedPak.digitCount == 1 && FS_FindOpenQ4PackTableEntry( pakfiles[ i ].c_str() ) == NULL ) {
+			common->Warning( "Ignoring %s: this version of openQ4 does not use it. It was left by another release and can be deleted.",
+				BuildOSPath( path, dir, pakfiles[ i ] ) );
+			continue;
+		}
 
 		pakfile = BuildOSPath( path, dir, pakfiles[i] );
 		pak = LoadZipFile( pakfile );
@@ -5619,14 +5731,38 @@ idFileSystemLocal::IsOpenQ4PurePack
 ================
 */
 bool idFileSystemLocal::IsOpenQ4PurePack( const pack_t *pak ) const {
+	const openQ4PackTableEntry_t *entry = FindOpenQ4PackTableEntry( pak );
+	return entry != NULL && !entry->clientOnly;
+}
+
+/*
+================
+idFileSystemLocal::IsOpenQ4ClientOnlyPack
+
+Client-only packs (light grids, loadscreens) are presentation data: a server
+does not need them, so they stay out of every pure list and a client keeps
+reading its own copy on a pure server that has none.
+================
+*/
+bool idFileSystemLocal::IsOpenQ4ClientOnlyPack( const pack_t *pak ) const {
+	const openQ4PackTableEntry_t *entry = FindOpenQ4PackTableEntry( pak );
+	return entry != NULL && entry->clientOnly;
+}
+
+/*
+================
+idFileSystemLocal::FindOpenQ4PackTableEntry
+================
+*/
+const openQ4PackTableEntry_t *idFileSystemLocal::FindOpenQ4PackTableEntry( const pack_t *pak ) const {
 	idStr name;
 
-	if ( !IsGameDirPack( pak, OPENQ4_GAMEDIR ) ) {
-		return false;
+	if ( pak == NULL || !IsGameDirPack( pak, OPENQ4_GAMEDIR ) ) {
+		return NULL;
 	}
 
 	pak->pakFilename.ExtractFileName( name );
-	return !name.Icmp( "pak0.pk4" ) || !name.Icmp( "pak1.pk4" );
+	return FS_FindOpenQ4PackTableEntry( name.c_str() );
 }
 
 /*
@@ -5701,7 +5837,7 @@ bool idFileSystemLocal::FindMisplacedOfficialPaks( idStr &errors ) const {
 ================
 openQ4 runtime pack verification record
 
-ValidateOpenQ4Paks proves pak0.pk4 and pak1.pk4 against the MD5 digests built
+ValidateOpenQ4Paks proves every pack in the generated table against the digests built
 into this executable. pak1 is about 800 MB, and hashing it cost about 1.3 s of
 every warm launch, more from a cold disk cache, and the same again at every
 filesystem restart.
@@ -5720,7 +5856,7 @@ doubt falls back to hashing: no record, an unreadable or malformed one, another
 build's digest, a pack that could not be stamped or that changed while it was
 hashed. Only a hash ever rejects a pack. The record is a cache with the trust
 model of make and git, not a signature: whoever can rewrite it can equally
-rewrite the executable. fs_cacheVerifiedPaks 0 hashes both packs at every
+rewrite the executable. fs_cacheVerifiedPaks 0 hashes every pack at every
 startup.
 ================
 */
@@ -5996,21 +6132,103 @@ bool idFileSystemLocal::WriteVerifiedOpenQ4Paks( const std::vector<verifiedOpenQ
 
 /*
 ================
-idFileSystemLocal::ValidateOpenQ4Paks
+openQ4 content pack failures
+
+A missing or mismatched core pack (pak0) stops startup at once, in English:
+pak0 carries the string tables, so nothing localized can be trusted without it.
+A missing or mismatched client-only pack is reported once the string tables
+have loaded, so the player reads which pack is wrong, what it holds and where
+to get it in their own language. Nothing between filesystem startup and the
+language load needs those packs.
 ================
 */
-bool idFileSystemLocal::ValidateOpenQ4Paks( idStr &errors ) {
-	struct expectedOpenQ4Pak_t {
-		const char *name;
-		const char *md5;
-	};
-	static const expectedOpenQ4Pak_t expectedPaks[] = {
-		{ "pak0.pk4", OPENQ4_PAK0_MD5 },
-		{ "pak1.pk4", OPENQ4_PAK1_MD5 },
-		{ NULL, NULL }
-	};
+typedef struct openQ4PackProblem_s {
+	const openQ4PackTableEntry_t *	pack;
+	bool							missing;
+} openQ4PackProblem_t;
 
+static idList<openQ4PackProblem_t>	fs_openQ4PackProblems;
+static idStr						fs_openQ4PackProblemDetails;
+static bool							fs_openQ4PackProblemsMayRaise = false;
+
+static const char *FS_LocalizedOr( const char *key, const char *fallback ) {
+	const idLangDict *dict = common != NULL ? common->GetLanguageDict() : NULL;
+	if ( dict == NULL || dict->GetNumKeyVals() == 0 ) {
+		return fallback;
+	}
+	const char *value = dict->GetString( key );
+	return ( value == NULL || value[ 0 ] == '\0' || !idStr::Cmp( value, key ) ) ? fallback : value;
+}
+
+/*
+================
+FS_FormatOpenQ4PackProblems
+
+The player-facing report: one line per pack naming it and what it holds,
+then where to get it. The English checksum details follow for support.
+================
+*/
+static idStr FS_FormatOpenQ4PackProblems( void ) {
+	idStr message = FS_LocalizedOr( "#str_231700",
+		"openQ4 cannot start because a content pack is missing or does not match this version." );
+	message += "\n\n";
+	for ( int i = 0; i < fs_openQ4PackProblems.Num(); i++ ) {
+		const openQ4PackProblem_t &problem = fs_openQ4PackProblems[ i ];
+		const char *contents = FS_LocalizedOr( problem.pack->contentsString, problem.pack->contents );
+		if ( problem.missing ) {
+			message += va( FS_LocalizedOr( "#str_231704", "%s (%s) is missing from the %s folder." ),
+				problem.pack->name, contents, OPENQ4_GAMEDIR );
+		} else {
+			message += va( FS_LocalizedOr( "#str_231705", "%s (%s) in the %s folder does not match this version of openQ4." ),
+				problem.pack->name, contents, OPENQ4_GAMEDIR );
+		}
+		message += "\n";
+	}
+	message += "\n";
+	message += va( FS_LocalizedOr( "#str_231706",
+		"Install the full openQ4 %s package, or download each listed pack for that version from %s and save it in the %s folder under the same name." ),
+		PROJECT_VERSION, PROJECT_RELEASES_URL, OPENQ4_GAMEDIR );
+	if ( fs_openQ4PackProblemDetails.Length() ) {
+		message += "\n\n";
+		message += FS_LocalizedOr( "#str_231707", "Details:" );
+		message += "\n";
+		message += fs_openQ4PackProblemDetails;
+	}
+	return message;
+}
+
+/*
+================
+FS_RaiseDeferredContentPackFailure
+
+Called once the string tables have loaded at startup. Reports a client-only
+pack failure found by filesystem startup; from here on, a filesystem restart
+reports one at once.
+================
+*/
+void FS_RaiseDeferredContentPackFailure( void ) {
+	fs_openQ4PackProblemsMayRaise = true;
+	if ( fs_openQ4PackProblems.Num() == 0 ) {
+		return;
+	}
+	const idStr message = FS_FormatOpenQ4PackProblems();
+	common->FatalError( "%s", message.c_str() );
+}
+
+/*
+================
+idFileSystemLocal::ValidateOpenQ4Paks
+
+Checks every pack in the generated pack table against this executable's
+digest. onlyClientPacks reports whether every failure is a client-only pack,
+which can wait for the localized report.
+================
+*/
+bool idFileSystemLocal::ValidateOpenQ4Paks( idStr &errors, bool &onlyClientPacks ) {
 	errors.Clear();
+	onlyClientPacks = true;
+	fs_openQ4PackProblems.Clear();
+	fs_openQ4PackProblemDetails.Clear();
 
 	if ( idStr::Icmp( fs_game.GetString(), OPENQ4_GAMEDIR ) &&
 		 idStr::Icmp( fs_game_base.GetString(), OPENQ4_GAMEDIR ) &&
@@ -6025,13 +6243,28 @@ bool idFileSystemLocal::ValidateOpenQ4Paks( idStr &errors ) {
 		ReadVerifiedOpenQ4Paks( records );
 	}
 
-	for ( int i = 0; expectedPaks[ i ].name != NULL; i++ ) {
-		const expectedOpenQ4Pak_t &expected = expectedPaks[ i ];
+	for ( int i = 0; i < openQ4PackTableCount; i++ ) {
+		const openQ4PackTableEntry_t &expected = openQ4PackTable[ i ];
 		pack_t *pack = FindGamePackByName( expected.name, OPENQ4_GAMEDIR );
 		char actualMD5[33];
+#ifdef ID_DEDICATED
+		// A server never reads presentation packs; it runs without them and
+		// leaves any copy it has out of the pure list.
+		const bool optional = expected.clientOnly;
+#else
+		const bool optional = false;
+#endif
 
 		if ( !pack ) {
-			errors += va( "missing %s/%s (expected checksum %s)\n", OPENQ4_GAMEDIR, expected.name, expected.md5 );
+			if ( optional ) {
+				common->Printf( "Client-only pk4 %s/%s (%s) is not installed; this server does not need it\n",
+					OPENQ4_GAMEDIR, expected.name, expected.contents );
+				continue;
+			}
+			errors += va( "missing %s/%s, %s (expected checksum %s)\n", OPENQ4_GAMEDIR, expected.name, expected.contents, expected.md5 );
+			openQ4PackProblem_t problem = { &expected, true };
+			fs_openQ4PackProblems.Append( problem );
+			onlyClientPacks = onlyClientPacks && expected.clientOnly;
 			continue;
 		}
 
@@ -6046,14 +6279,23 @@ bool idFileSystemLocal::ValidateOpenQ4Paks( idStr &errors ) {
 		}
 
 		const int hashStart = Sys_Milliseconds();
-		if ( !MD5_FileChecksum( pack->pakFilename.c_str(), actualMD5 ) ) {
-			errors += va( "could not read %s for checksum validation\n", pack->pakFilename.c_str() );
-			continue;
-		}
-
-		if ( idStr::Icmp( actualMD5, expected.md5 ) ) {
-			errors += va( "checksum mismatch for %s/%s (expected %s, got %s from %s)\n",
-				OPENQ4_GAMEDIR, expected.name, expected.md5, actualMD5, pack->pakFilename.c_str() );
+		const bool hashed = MD5_FileChecksum( pack->pakFilename.c_str(), actualMD5 );
+		if ( !hashed || idStr::Icmp( actualMD5, expected.md5 ) ) {
+			idStr detail;
+			if ( hashed ) {
+				detail = va( "checksum mismatch for %s/%s, %s (expected %s, got %s from %s)\n",
+					OPENQ4_GAMEDIR, expected.name, expected.contents, expected.md5, actualMD5, pack->pakFilename.c_str() );
+			} else {
+				detail = va( "could not read %s for checksum validation\n", pack->pakFilename.c_str() );
+			}
+			if ( optional ) {
+				common->Warning( "Ignoring client-only pk4 that does not match this server: %s", detail.c_str() );
+				continue;
+			}
+			errors += detail;
+			openQ4PackProblem_t problem = { &expected, false };
+			fs_openQ4PackProblems.Append( problem );
+			onlyClientPacks = onlyClientPacks && expected.clientOnly;
 			continue;
 		}
 		common->Printf( "Verified pk4 %s: hashed in %d ms\n", pack->pakFilename.c_str(), Sys_Milliseconds() - hashStart );
@@ -6066,6 +6308,7 @@ bool idFileSystemLocal::ValidateOpenQ4Paks( idStr &errors ) {
 		}
 	}
 
+	fs_openQ4PackProblemDetails = errors;
 	if ( errors.Length() != 0 ) {
 		return false;
 	}
@@ -6244,22 +6487,20 @@ void idFileSystemLocal::Startup( void ) {
 		common->Printf( "restarting filesystem with %d addon pak file(s) to include\n", addonChecksums.Num() );
 	}
 
-	// Awakening is a single-player campaign, never a multiplayer/base overlay.
-    if ( !idStr::Icmp( fs_game_base.GetString(), "q4xbase" ) ) fs_game_base.SetString( "" );
+	// The Awakening is a single-player campaign. It mounts as the game itself
+	// (fs_game q4xbase) or as the base beneath a mod (fs_game <mod>,
+	// fs_game_base q4xbase), never for multiplayer or a dedicated server.
 #ifdef ID_DEDICATED
     const bool awakeningAllowed = false;
 #else
     const bool awakeningAllowed = !idStr::Icmp( cvarSystem->GetCVarString( "si_gameType" ), "singleplayer" ) &&
         idStr::Icmp( cvarSystem->GetCVarString( "com_nextGameModule" ), "game_mp" );
 #endif
-    if ( !awakeningAllowed && !idStr::Icmp( fs_game.GetString(), "q4xbase" ) ) fs_game.SetString( OPENQ4_GAMEDIR );
+    if ( !awakeningAllowed ) {
+        if ( !idStr::Icmp( fs_game_base.GetString(), "q4xbase" ) ) fs_game_base.SetString( "" );
+        if ( !idStr::Icmp( fs_game.GetString(), "q4xbase" ) ) fs_game.SetString( OPENQ4_GAMEDIR );
+    }
     idStr invalidReason;
-	if ( fs_game_base.GetString()[ 0 ] &&
-		 idStr::Icmp( fs_game_base.GetString(), BASE_GAMEDIR ) &&
-		 !ValidateConfiguredGameDir( fs_game_base.GetString(), &invalidReason ) ) {
-		common->Warning( "Ignoring fs_game_base '%s': %s", fs_game_base.GetString(), invalidReason.c_str() );
-		fs_game_base.SetString( "" );
-	}
 
 	if ( fs_game.GetString()[ 0 ] &&
 		 idStr::Icmp( fs_game.GetString(), BASE_GAMEDIR ) &&
@@ -6273,7 +6514,51 @@ void idFileSystemLocal::Startup( void ) {
 		}
 
 		common->Warning( "Ignoring fs_game '%s': %s", fs_game.GetString(), invalidReason.c_str() );
-		fs_game.SetString( "" );
+		// Fall back to the default openQ4 game, not to retail-only content: an
+		// empty fs_game also drops the openQ4 runtime underlay (strings, GUIs,
+		// staged overrides), leaving a half-working game and serverinfo.
+		fs_game.SetString( OPENQ4_GAMEDIR );
+	}
+
+	// The mod.json of a mod may name the campaign it plays over: "awakening" mounts
+	// the expansion beneath it, "quake4" keeps it off. Without the key the mod
+	// plays over whichever campaign the player chose (fs_game_base).
+	// The note is reported once the search path, and with it the log, exists.
+	idStr campaignNote;
+	bool campaignNoteIsWarning = false;
+	const char *modGame = fs_game.GetString();
+	const bool gameIsMod = modGame[ 0 ] && idStr::Icmp( modGame, BASE_GAMEDIR ) &&
+		idStr::Icmp( modGame, OPENQ4_GAMEDIR ) && idStr::Icmp( modGame, "q4xbase" );
+	if ( gameIsMod ) {
+		idModInfo modInfo;
+		if ( GetModInfo( modGame, modInfo ) ) {
+			if ( !modInfo.campaign.Icmp( "awakening" ) && awakeningAllowed && !fs_game_base.GetString()[ 0 ] ) {
+				campaignNote = va( "Mod '%s' plays over The Awakening (mod.json campaign); mounting q4xbase beneath it", modGame );
+				fs_game_base.SetString( "q4xbase" );
+			} else if ( !modInfo.campaign.Icmp( "awakening" ) && awakeningAllowed && idStr::Icmp( fs_game_base.GetString(), "q4xbase" ) ) {
+				campaignNote = va( "Mod '%s' asks for The Awakening, but fs_game_base '%s' was set; keeping it", modGame, fs_game_base.GetString() );
+				campaignNoteIsWarning = true;
+			} else if ( !modInfo.campaign.Icmp( "quake4" ) && !idStr::Icmp( fs_game_base.GetString(), "q4xbase" ) ) {
+				campaignNote = va( "Mod '%s' plays over Quake 4 only (mod.json campaign); not mounting q4xbase", modGame );
+				fs_game_base.SetString( "" );
+			}
+		}
+	} else if ( !idStr::Icmp( fs_game_base.GetString(), "q4xbase" ) ) {
+		// The expansion beneath no mod is the game itself: the openQ4 runtime
+		// must stay below it, not above.
+		fs_game.SetString( "q4xbase" );
+		fs_game_base.SetString( "" );
+		if ( !ValidateConfiguredGameDir( "q4xbase", &invalidReason ) ) {
+			common->Warning( "Ignoring fs_game_base 'q4xbase': %s", invalidReason.c_str() );
+			fs_game.SetString( OPENQ4_GAMEDIR );
+		}
+	}
+
+	if ( fs_game_base.GetString()[ 0 ] &&
+		 idStr::Icmp( fs_game_base.GetString(), BASE_GAMEDIR ) &&
+		 !ValidateConfiguredGameDir( fs_game_base.GetString(), &invalidReason ) ) {
+		common->Warning( "Ignoring fs_game_base '%s': %s", fs_game_base.GetString(), invalidReason.c_str() );
+		fs_game_base.SetString( "" );
 	}
 
 	// File writes should use the selected game directory even while search paths
@@ -6298,6 +6583,11 @@ void idFileSystemLocal::Startup( void ) {
 	if ( fs_game_base.GetString()[0] &&
 		 idStr::Icmp( fs_game_base.GetString(), BASE_GAMEDIR ) ) {
 		SetupGameDirectories( fs_game_base.GetString() );
+		// fs_awakeningpath content sits at the layer of the expansion, under the mod
+		if ( !idStr::Icmp( fs_game_base.GetString(), "q4xbase" ) ) {
+			const idStr externalRoot = FS_AwakeningRoot();
+			if ( externalRoot.Length() ) AddGameDirectory( externalRoot, "q4xbase" );
+		}
 	}
 
 	// fs_game override
@@ -6311,14 +6601,34 @@ void idFileSystemLocal::Startup( void ) {
         const idStr externalRoot = FS_AwakeningRoot();
         if ( externalRoot.Length() ) AddGameDirectory( externalRoot, "q4xbase" );
     }
+	fs_awakeningActive.SetBool( !idStr::Icmp( fs_game.GetString(), "q4xbase" ) || !idStr::Icmp( fs_game_base.GetString(), "q4xbase" ) );
+	if ( fs_awakeningActive.GetBool() ) {
+		common->Printf( "The Awakening mounted: fs_game '%s', fs_game_base '%s'\n", fs_game.GetString(), fs_game_base.GetString() );
+	}
+	if ( campaignNoteIsWarning ) {
+		common->Warning( "%s", campaignNote.c_str() );
+	} else if ( campaignNote.Length() ) {
+		common->Printf( "%s\n", campaignNote.c_str() );
+	}
 
 	idStr openQ4PakErrors;
-	if ( !ValidateOpenQ4Paks( openQ4PakErrors ) ) {
+	bool onlyClientPacks = false;
+	if ( !ValidateOpenQ4Paks( openQ4PakErrors, onlyClientPacks ) ) {
 		PrintContentSearchDiagnostics();
-		common->FatalError(
-			"openQ4 runtime content packs in '%s' are missing or modified.\n\n%s\n"
-			"Rebuild or reinstall openQ4 so '<openQ4 package root>/%s/pak0.pk4' and '<openQ4 package root>/%s/pak1.pk4' match this engine. Retail Quake 4 PK4s belong in '%s', not '%s'.",
-			OPENQ4_GAMEDIR, openQ4PakErrors.c_str(), OPENQ4_GAMEDIR, OPENQ4_GAMEDIR, BASE_GAMEDIR, OPENQ4_GAMEDIR );
+		if ( !onlyClientPacks ) {
+			idStr expectedPacks;
+			for ( int i = 0; i < openQ4PackTableCount; i++ ) {
+				expectedPacks += va( "%s'<openQ4 package root>/%s/%s'", i ? ", " : "", OPENQ4_GAMEDIR, openQ4PackTable[ i ].name );
+			}
+			common->FatalError(
+				"openQ4 runtime content packs in '%s' are missing or modified.\n\n%s\n"
+				"Rebuild or reinstall openQ4 %s so %s match this engine; packages are at %s. Retail Quake 4 PK4s belong in '%s', not '%s'.",
+				OPENQ4_GAMEDIR, openQ4PakErrors.c_str(), PROJECT_VERSION, expectedPacks.c_str(), PROJECT_RELEASES_URL, BASE_GAMEDIR, OPENQ4_GAMEDIR );
+		}
+		common->Printf( "openQ4 client content packs are missing or modified:\n%s", openQ4PakErrors.c_str() );
+		if ( fs_openQ4PackProblemsMayRaise ) {
+			FS_RaiseDeferredContentPackFailure();
+		}
 	}
 
 	if ( fs_validateOfficialPaks.GetBool() ) {
@@ -6693,6 +7003,7 @@ idFileSystemLocal::ClearPureChecksums
 void idFileSystemLocal::ClearPureChecksums( void ) {
 	common->DPrintf( "Cleared pure server lock\n" );
 	serverPaks.Clear();
+	pureImageCacheEvictionPending = false;
 	memset( gamePakForOS, 0, sizeof( gamePakForOS ) );
 }
 
@@ -6820,7 +7131,33 @@ fsPureReply_t idFileSystemLocal::SetPureServerChecksums( const int pureChecksums
 			common->Printf( "SetPureServerChecksums: there are files loaded from dir\n" );
 		}
 	}
+	// Generated image cache entries and expanded loading backgrounds alone do
+	// not need a restart: the lock now refuses both, and the caller evicts the
+	// images they supplied (see FS_IsGeneratedImageCachePath,
+	// FS_IsGeneratedLoadscreenPath and TakePureImageCacheEviction).
+	if ( success && loadedImageCacheFromDir && serverPaks.Num() ) {
+		pureImageCacheEvictionPending = true;
+		if ( fs_debug.GetBool() ) {
+			common->Printf( "SetPureServerChecksums: generated images were loaded from a directory; they must be evicted\n" );
+		}
+	}
 	return ( success ? PURE_OK : PURE_RESTART );
+}
+
+/*
+=====================
+idFileSystemLocal::TakePureImageCacheEviction
+=====================
+*/
+bool idFileSystemLocal::TakePureImageCacheEviction( void ) {
+	if ( !pureImageCacheEvictionPending ) {
+		return false;
+	}
+	pureImageCacheEvictionPending = false;
+	// No cache entry or loading background can be read again until the lock
+	// is cleared.
+	loadedImageCacheFromDir = false;
+	return true;
 }
 
 /*
@@ -7061,6 +7398,8 @@ void idFileSystemLocal::Shutdown( bool reloading ) {
 		addonChecksums.Clear();
 	}
 	loadedFileFromDir = false;
+	loadedImageCacheFromDir = false;
+	pureImageCacheEvictionPending = false;
 	gameDLLChecksum = 0;
 	gamePakChecksum = 0;
 	gameModuleOrigin = GAME_MODULE_ORIGIN_NONE;
@@ -7150,7 +7489,7 @@ bool idFileSystemLocal::FileAllowedFromDir( const char *path ) {
 		return true;
 	}
 	// screen shots
-	if ( strstr( path, "screenshots" ) == path && l >= 4 && !strcmp( path + l - 4, ".tga" ) ) {
+	if ( strstr( path, "screenshots" ) == path && l >= 4 && ( !strcmp( path + l - 4, ".tga" ) || !strcmp( path + l - 4, ".png" ) ) ) {
 		return true;
 	}
 	// objective tgas
@@ -7165,6 +7504,94 @@ bool idFileSystemLocal::FileAllowedFromDir( const char *path ) {
 	}
 
 	return false;
+}
+
+/*
+===========
+FS_IsGeneratedImageCachePath
+
+A binary image cache entry that idBinaryImage writes under generated/images/.
+It is derived data, and its payload is bound to nothing a client could check
+short of deriving it again: the header's source stamp is the pak member's
+CRC-32 and length, which anyone can copy. So such an entry is never read while
+pure (the directory gate in OpenFileReadSearch still refuses it), and one read
+before the pure lock does not force a restart: SetPureServerChecksums leaves a
+pending eviction instead, and the client reloads every image that came from the
+cache once the lock is in place (idRenderSystem::ReloadGeneratedCacheImages),
+or restarts if that fails. Any other directory read still requires a restart.
+===========
+*/
+static bool FS_IsGeneratedImageCachePath( const char *path ) {
+	static const char prefix[] = "generated/images/";
+	static const char extension[] = ".bimage";
+	const size_t prefixLength = sizeof( prefix ) - 1;
+	const size_t extensionLength = sizeof( extension ) - 1;
+	if ( path == NULL ) {
+		return false;
+	}
+	const size_t length = strlen( path );
+	return length > prefixLength + extensionLength &&
+		idStr::Icmpn( path, prefix, static_cast<int>( prefixLength ) ) == 0 &&
+		idStr::Icmp( path + length - extensionLength, extension ) == 0;
+}
+
+/*
+===========
+FS_IsGeneratedLoadscreenPath
+
+An expanded loading background left by an older build. Builds until
+9 November 2026 composed the wide loading screen of a window that is not 4:3,
+published it under fs_savepath as
+guis/assets/generated/loadscreens/<map>_<w>x<h>.tga and loaded it back through
+the search paths. The session now composes it in memory and never names these
+files (Session_PrepareExpandedLoadingBackground), but they stay in players' save
+folders, and a stray reference can still open one: an older build's learned
+level-load manifest, for example. Like a generated image cache entry such a file
+is openQ4's own derived data, so it is never read while pure: the directory gate
+refuses it. A read before the pure lock leaves the same pending eviction as a
+cache entry instead of a restart, and the client then purges every resident
+image from that folder (idImageManager::ReloadGeneratedCacheImages). Only the
+names those builds wrote qualify: a single segment ending in
+_<width>x<height>.tga.
+===========
+*/
+static bool FS_IsGeneratedLoadscreenPath( const char *path ) {
+	static const char prefix[] = "guis/assets/generated/loadscreens/";
+	static const char extension[] = ".tga";
+	const size_t prefixLength = sizeof( prefix ) - 1;
+	const size_t extensionLength = sizeof( extension ) - 1;
+	if ( path == NULL ) {
+		return false;
+	}
+	const size_t length = strlen( path );
+	if ( length <= prefixLength + extensionLength ||
+		idStr::Icmpn( path, prefix, static_cast<int>( prefixLength ) ) != 0 ||
+		idStr::Icmp( path + length - extensionLength, extension ) != 0 ) {
+		return false;
+	}
+	const char *name = path + prefixLength;
+	const char *cursor = path + length - extensionLength;
+	for ( const char *c = name; c < cursor; c++ ) {
+		if ( *c == '/' || *c == '\\' ) {
+			return false;
+		}
+	}
+	// walk back over <height>, 'x', <width> and '_'; a map name must remain
+	const char *digits = cursor;
+	while ( cursor > name && cursor[ -1 ] >= '0' && cursor[ -1 ] <= '9' ) {
+		cursor--;
+	}
+	if ( cursor == digits || cursor == name || ( cursor[ -1 ] != 'x' && cursor[ -1 ] != 'X' ) ) {
+		return false;
+	}
+	digits = --cursor;
+	while ( cursor > name && cursor[ -1 ] >= '0' && cursor[ -1 ] <= '9' ) {
+		cursor--;
+	}
+	if ( cursor == digits || cursor == name || cursor[ -1 ] != '_' ) {
+		return false;
+	}
+	return cursor - 1 > name;
 }
 
 /*
@@ -7188,6 +7615,11 @@ pureStatus_t idFileSystemLocal::GetPackStatus( pack_t *pak ) {
 	if ( IsOpenQ4PurePack( pak ) ) {
 		pak->pureStatus = PURE_ALWAYS;
 		return PURE_ALWAYS;
+	}
+	// Client-only packs never enter a pure list, and stay readable on a pure server.
+	if ( IsOpenQ4ClientOnlyPack( pak ) ) {
+		pak->pureStatus = PURE_NEVER;
+		return PURE_NEVER;
 	}
 
 	// Keep the stock Quake 4 base media in the pure list no matter their contents.
@@ -7358,7 +7790,9 @@ idFile *idFileSystemLocal::OpenFileReadSearch( const char *relativePath, int sea
 
 	hash = HashFileName( relativePath );
 
-    const bool protectCampaignNavigation = !gameFolder.Icmp( "q4xbase" ) &&
+    // The expansion's own menus never replace openQ4's navigation, whether it is
+    // the game or the base beneath a mod (a mod's own menus still apply).
+    const bool protectCampaignNavigation = fs_awakeningActive.GetBool() &&
         ( !idStr::Icmp( relativePath, "default.cfg" ) || !idStr::Icmp( relativePath, "guis/mainmenu.gui" ) ||
           !idStr::Icmp( relativePath, "guis/arena_menu.gui" ) || !idStr::Icmp( relativePath, "guis/campaign_menu.gui" ) ||
           !idStr::Icmpn( relativePath, "guis/menu/", 10 ) );
@@ -7405,7 +7839,18 @@ idFile *idFileSystemLocal::OpenFileReadSearch( const char *relativePath, int sea
 				common->Printf( "idFileSystem::OpenFileRead: %s (found in '%s/%s')\n", relativePath, dir->path.c_str(), dir->gamedir.c_str() );
 			}
 
-			if ( !loadedFileFromDir && !FileAllowedFromDir( relativePath ) ) {
+			if ( FS_IsGeneratedImageCachePath( relativePath ) || FS_IsGeneratedLoadscreenPath( relativePath ) ) {
+				// openQ4's own derived images: a pure lock evicts them instead
+				// of restarting the engine. See FS_IsGeneratedImageCachePath
+				// and FS_IsGeneratedLoadscreenPath.
+				if ( !loadedImageCacheFromDir ) {
+					if ( restartChecksums.Num() ) {
+						common->FatalError( "'%s' loaded from directory: Failed to restart with pure mode restrictions for server connect", relativePath );
+					}
+					common->DPrintf( "filesystem: switching to pure mode will evict generated images. '%s' is a generated image.\n", relativePath );
+					loadedImageCacheFromDir = true;
+				}
+			} else if ( !loadedFileFromDir && !FileAllowedFromDir( relativePath ) ) {
 				if ( restartChecksums.Num() ) {
 					common->FatalError( "'%s' loaded from directory: Failed to restart with pure mode restrictions for server connect", relativePath );
 				}
@@ -7682,7 +8127,8 @@ idFile *idFileSystemLocal::OpenExplicitFileRead( const char *OSPath ) {
 		common->Printf( "idFileSystem::OpenExplicitFileRead: %s\n", OSPath );
 	}
 
-	common->DPrintf( "idFileSystem::OpenExplicitFileRead - reading from: %s\n", OSPath );
+	// The fs_debug trace above is sufficient. Checkpoint recovery probes this
+	// path repeatedly; developer logging must not flush each existence check.
 
 	f = new idFile_Permanent();
 	f->o = OpenOSFile( OSPath, "rb" );

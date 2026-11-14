@@ -34,6 +34,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "ImageTools.h"
 #include "LegacyScopeMask.h"
 #include "DXT/DXTCodec.h"
+#include "PNG/PNGCodec.h"
 
 idCVar image_usePrecompressedTextures(
 	"image_usePrecompressedTextures",
@@ -42,6 +43,14 @@ idCVar image_usePrecompressedTextures(
 	"automatic DDS texture replacements: 0 = off, 1 = stock progimg plus supported DDS formats, 2 = BC7/BPTC DDS only; custom dhewm3-compatible replacements belong under dds/",
 	0,
 	2 );
+
+idCVar image_pngCompressionLevel(
+	"image_pngCompressionLevel",
+	"4",
+	CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER,
+	"compression for PNG screenshots and other PNG files the engine writes: 0 = store, 1 = fastest, 9 = smallest; 4 balances speed and size",
+	0,
+	9 );
 
 idCVar image_showPrecompressedTextures(
 	"image_showPrecompressedTextures",
@@ -66,7 +75,7 @@ void R_LoadImage( const char *name, byte **pic, int *width, int *height, bool ma
  */
 
 extern "C" {
-#include "jpeg-6/jpeglib.h"
+#include "../external/jpeg-6/jpeglib.h"
 
 
 // hooks from jpeg lib to our system
@@ -129,8 +138,51 @@ bool R_WriteTGA( const char *filename, const byte *data, int width, int height, 
 	return fileSystem->WriteFile( filename, buffer, bufferSize, basePath ) == bufferSize;
 }
 
+/*
+================
+R_WritePNG
+
+data holds width x height pixels of channels (3 or 4) bytes, top row first
+unless flipVertical is set. The encoder keeps the smallest lossless colour
+type, so opaque RGBA data is written without an alpha channel.
+================
+*/
+bool R_WritePNG( const char *filename, const byte *data, int width, int height, int channels, bool flipVertical, const char *basePath ) {
+	pngEncodeOptions_t options;
+	options.compressionLevel = image_pngCompressionLevel.GetInteger();
+	options.format = PNG_WRITE_AUTO;
+	options.flipVertical = flipVertical;
+
+	uint8_t *file = NULL;
+	size_t fileSize = 0;
+	const pngResult_t result = PNG_Encode( data, width, height, channels, 0, &options, &file, &fileSize );
+	if ( result != PNG_OK ) {
+		common->Warning( "R_WritePNG( %s ): %s", filename, PNG_ResultString( result ) );
+		return false;
+	}
+	const bool written = fileSize <= 0x7FFFFFFF && fileSystem->WriteFile( filename, file, (int)fileSize, basePath ) == (int)fileSize;
+	PNG_FreeEncoded( file );
+	return written;
+}
+
+/*
+================
+R_WriteImageFile
+
+Writes RGBA data as PNG when filename ends in .png, otherwise as TGA.
+================
+*/
+bool R_WriteImageFile( const char *filename, const byte *data, int width, int height, bool flipVertical, const char *basePath ) {
+	idStr name( filename );
+	if ( name.CheckExtension( ".png" ) ) {
+		return R_WritePNG( filename, data, width, height, 4, flipVertical, basePath );
+	}
+	return R_WriteTGA( filename, data, width, height, flipVertical, basePath );
+}
+
 static void LoadTGA( const char *name, byte **pic, int *width, int *height, ID_TIME_T *timestamp );
 static void LoadJPG( const char *name, byte **pic, int *width, int *height, ID_TIME_T *timestamp );
+static void LoadPNG( const char *name, byte **pic, int *width, int *height, ID_TIME_T *timestamp );
 static void LoadDDS( const char *name, byte **pic, int *width, int *height, ID_TIME_T *timestamp, bool decodeRXGBNormalMap );
 
 /*
@@ -452,48 +504,258 @@ LoadJPG
 =============
 */
 static void LoadJPG( const char *filename, unsigned char **pic, int *width, int *height, ID_TIME_T *timestamp ) {
-	if ( pic != NULL ) {
-		*pic = NULL;
+  /* This struct contains the JPEG decompression parameters and pointers to
+   * working space (which is allocated as needed by the JPEG library).
+   */
+  struct jpeg_decompress_struct cinfo;
+  /* We use our private extension JPEG error handler.
+   * Note that this struct must live as long as the main JPEG parameter
+   * struct, to avoid dangling-pointer problems.
+   */
+  /* This struct represents a JPEG error handler.  It is declared separately
+   * because applications often want to supply a specialized error handler
+   * (see the second half of this file for an example).  But here we just
+   * take the easy way out and use the standard error handler, which will
+   * print a message on stderr and call exit() if compression fails.
+   * Note that this struct must live as long as the main JPEG parameter
+   * struct, to avoid dangling-pointer problems.
+   */
+  struct jpeg_error_mgr jerr;
+  /* More stuff */
+  JSAMPARRAY buffer;		/* Output row buffer */
+  int row_stride;		/* physical row width in output buffer */
+  unsigned char *out;
+  byte	*fbuffer;
+  int	fbufferLength = 0;	// openQ4: the file's bytes in fbuffer, without its padding
+  byte  *bbuf;
+
+  /* In this example we want to open the input file before doing anything else,
+   * so that the setjmp() error recovery below can assume the file is open.
+   * VERY IMPORTANT: use "b" option to fopen() if you are on a machine that
+   * requires it in order to read binary files.
+   */
+
+	// JDC: because fill_input_buffer() blindly copies INPUT_BUF_SIZE bytes,
+	// we need to make sure the file buffer is padded or it may crash
+  if ( pic ) {
+	*pic = NULL;		// until proven otherwise
+  }
+  {
+		int		len;
+		idFile *f;
+
+		f = fileSystem->OpenFileRead( filename );
+		if ( !f ) {
+			return;
+		}
+		len = f->Length();
+		if ( timestamp ) {
+			*timestamp = f->ContentStamp();
+		}
+		if ( !pic ) {
+			fileSystem->CloseFile( f );
+			return;	// just getting timestamp
+		}
+		// Only the 4096-byte tail needs zeroing (fill_input_buffer over-reads
+		// past the payload); the body is fully overwritten by the read. Zeroing
+		// just the pad avoids a full-buffer clear on multi-MB JPEGs. The
+		// short-read check is load-bearing, not cosmetic: with an uncleared
+		// body a truncated file would otherwise leave uninitialized heap for
+		// libjpeg to parse.
+		fbuffer = (byte *)Mem_Alloc( len + 4096 );
+		fbufferLength = len;
+		memset( fbuffer + len, 0, 4096 );
+		if ( f->Read( fbuffer, len ) != len ) {
+			Mem_Free( fbuffer );
+			fileSystem->CloseFile( f );
+			common->Warning( "LoadJPG( %s ): truncated file\n", filename );
+			return;
+		}
+		fileSystem->CloseFile( f );
+  }
+
+
+  /* Step 1: allocate and initialize JPEG decompression object */
+
+  /* We have to set up the error handler first, in case the initialization
+   * step fails.  (Unlikely, but it could happen if you are out of memory.)
+   * This routine fills in the contents of struct jerr, and returns jerr's
+   * address which we place into the link field in cinfo.
+   */
+  cinfo.err = jpeg_std_error(&jerr);
+
+  /* Now we can initialize the JPEG decompression object. */
+  jpeg_create_decompress(&cinfo);
+
+  /* Step 2: specify data source (eg, a file) */
+
+  jpeg_stdio_src(&cinfo, fbuffer, fbufferLength);
+
+  /* Step 3: read file parameters with jpeg_read_header() */
+
+  (void) jpeg_read_header(&cinfo, true );
+  /* We can ignore the return value from jpeg_read_header since
+   *   (a) suspension is not possible with the stdio data source, and
+   *   (b) we passed TRUE to reject a tables-only JPEG file as an error.
+   * See libjpeg.doc for more info.
+   */
+
+  /* Step 4: set parameters for decompression */
+
+  /* In this example, we don't need to change any of the defaults set by
+   * jpeg_read_header(), so we do nothing here.
+   */
+
+  /* Step 5: Start decompressor */
+
+  (void) jpeg_start_decompress(&cinfo);
+  /* We can ignore the return value since suspension is not possible
+   * with the stdio data source.
+   */
+
+  /* We may need to do some setup of our own at this point before reading
+   * the data.  After jpeg_start_decompress() we have the correct scaled
+   * output image dimensions available, as well as the output colormap
+   * if we asked for color quantization.
+   * In this example, we need to make an output work buffer of the right size.
+   */ 
+  /* JSAMPLEs per row in output buffer */
+  row_stride = cinfo.output_width * cinfo.output_components;
+
+  if (cinfo.output_components!=4) {
+		common->DWarning( "JPG %s is unsupported color depth (%d)",
+			filename, cinfo.output_components);
+  }
+  // output_width/height are JDIMENSION (unsigned); the product * 4 wraps a
+  // 32-bit computation before widening to the allocation size, so the scanline
+  // loop below would then write far past a tiny buffer. Reject oversize
+  // dimensions up front, mirroring the TGA loader (libjpeg permits dimensions
+  // well beyond 2^31/4 pixels, so this is reachable on crafted files).
+  if ( (int64)cinfo.output_width * cinfo.output_height * 4 > 0x7FFFFFFF ) {
+		jpeg_destroy_decompress( &cinfo );
+		Mem_Free( fbuffer );
+		common->Error( "LoadJPG( %s ): dimensions too large (%i x %i)\n", filename, cinfo.output_width, cinfo.output_height );
+  }
+  out = (byte *)R_StaticAlloc(cinfo.output_width*cinfo.output_height*4);
+
+  *pic = out;
+  *width = cinfo.output_width;
+  *height = cinfo.output_height;
+
+  /* Step 6: while (scan lines remain to be read) */
+  /*           jpeg_read_scanlines(...); */
+
+  /* Here we use the library's state variable cinfo.output_scanline as the
+   * loop counter, so that we don't have to keep track ourselves.
+   */
+  while (cinfo.output_scanline < cinfo.output_height) {
+    /* jpeg_read_scanlines expects an array of pointers to scanlines.
+     * Here the array is only one element long, but you could ask for
+     * more than one scanline at a time if that's more convenient.
+     */
+	bbuf = ((out+(row_stride*cinfo.output_scanline)));
+	buffer = &bbuf;
+    (void) jpeg_read_scanlines(&cinfo, buffer, 1);
+  }
+
+  // clear all the alphas to 255
+  {
+	  int	i, j;
+		byte	*buf;
+
+		buf = *pic;
+
+	  j = cinfo.output_width * cinfo.output_height * 4;
+	  for ( i = 3 ; i < j ; i+=4 ) {
+		  buf[i] = 255;
+	  }
+  }
+
+  /* Step 7: Finish decompression */
+
+  (void) jpeg_finish_decompress(&cinfo);
+  /* We can ignore the return value since suspension is not possible
+   * with the stdio data source.
+   */
+
+  /* Step 8: Release JPEG decompression object */
+
+  /* This is an important step since it will release a good deal of memory. */
+  jpeg_destroy_decompress(&cinfo);
+
+  /* After finish_decompress, we can close the input file.
+   * Here we postpone it until after no more JPEG errors are possible,
+   * so as to simplify the setjmp error logic above.  (Actually, I don't
+   * think that jpeg_destroy can do an error exit, but why assume anything...)
+   */
+  Mem_Free( fbuffer );
+
+  /* At this point you may want to check to see whether any corrupt-data
+   * warnings occurred (test whether jerr.pub.num_warnings is nonzero).
+   */
+
+  /* And we're done! */
+}
+
+/*
+=========================================================
+
+PNG LOADING
+
+=========================================================
+*/
+
+/*
+=============
+LoadPNG
+
+Every PNG colour type, bit depth and interlace mode decodes to RGBA8. A
+damaged file warns and loads nothing, so the caller falls back to the next
+source or the default image.
+=============
+*/
+static void LoadPNG( const char *name, byte **pic, int *width, int *height, ID_TIME_T *timestamp ) {
+	if ( !pic ) {
+		fileSystem->ReadFileContentStamp( name, NULL, timestamp );
+		return;	// just getting timestamp
 	}
-	idList<byte> encoded;
-	{
-		idFileLocal file( fileSystem->OpenFileRead( filename ) );
-		if ( static_cast<idFile *>( file ) == NULL ) {
-			return;
-		}
-		if ( timestamp != NULL ) {
-			*timestamp = file->ContentStamp( );
-		}
-		if ( pic == NULL ) {
-			return;
-		}
-		const int length = file->Length( );
-		if ( length < 2 || length > 64 * 1024 * 1024 ) {
-			common->Warning( "LoadJPG( %s ): invalid or oversized input", filename );
-			return;
-		}
-		encoded.SetNum( length );
-		if ( file->Read( encoded.Ptr( ), length ) != length ) {
-			common->Warning( "LoadJPG( %s ): truncated file", filename );
-			return;
-		}
-	}
-	idList<byte>			rgba;
-	imageDecodeDiagnostic_t diagnostic;
-	int						decodedWidth;
-	int						decodedHeight;
-	if ( !R_DecodeJpegMemory( encoded.Ptr( ), size_t( encoded.Num( ) ), rgba, decodedWidth, decodedHeight,
-							  imageDecodeSettings_t( ), diagnostic ) ) {
-		common->Warning( "LoadJPG( %s ): decode failed (error %d, codec message %d)", filename, int( diagnostic.error ),
-						 diagnostic.codecMessage );
+	*pic = NULL;
+
+	byte *buffer = NULL;
+	const int fileSize = fileSystem->ReadFileContentStamp( name, (void **)&buffer, timestamp );
+	if ( !buffer ) {
 		return;
 	}
-	encoded.Clear( );
-	byte *pixels = static_cast<byte *>( R_StaticAlloc( size_t( rgba.Num( ) ) ) );
-	memcpy( pixels, rgba.Ptr( ), size_t( rgba.Num( ) ) );
-	*pic	= pixels;
-	*width	= decodedWidth;
-	*height = decodedHeight;
+
+	pngInfo_t info;
+	pngResult_t result = PNG_ReadInfo( buffer, (size_t)( fileSize > 0 ? fileSize : 0 ), info );
+	// the same 2 GiB RGBA ceiling as the TGA and JPG loaders
+	if ( result == PNG_OK && (uint64)info.width * info.height * 4 > 0x7FFFFFFF ) {
+		result = PNG_ERR_TOO_LARGE;
+	}
+	if ( result != PNG_OK ) {
+		common->Warning( "LoadPNG( %s ): %s", name, PNG_ResultString( result ) );
+		fileSystem->FreeFile( buffer );
+		return;
+	}
+
+	const size_t rgbaBytes = (size_t)info.width * info.height * 4;
+	byte *rgba = (byte *)R_StaticAlloc( rgbaBytes );
+	result = PNG_DecodeRGBA8( buffer, (size_t)fileSize, rgba, rgbaBytes, NULL );
+	fileSystem->FreeFile( buffer );
+	if ( result != PNG_OK ) {
+		common->Warning( "LoadPNG( %s ): %s", name, PNG_ResultString( result ) );
+		R_StaticFree( rgba );
+		return;
+	}
+
+	*pic = rgba;
+	if ( width ) {
+		*width = (int)info.width;
+	}
+	if ( height ) {
+		*height = (int)info.height;
+	}
 }
 
 //===================================================================
@@ -1065,7 +1327,7 @@ static void R_BuildDDSCandidates( const char *cname, idStrList &candidates, idSt
 
 		idStr ext;
 		sourceName.ExtractFileExtension( ext );
-		if ( ext == "tga" || ext == "jpg" ) {
+		if ( ext == "tga" || ext == "jpg" || ext == "png" ) {
 			if ( !R_ImageNameHasDDSShadowPrefix( sourceName ) ) {
 				idStr shadowDDSName = "dds/";
 				shadowDDSName += sourceName;
@@ -1604,7 +1866,8 @@ R_LoadImage
 Loads any of the supported image types into a cannonical
 32 bit format.
 
-Automatically attempts to load .jpg / .dds files if .tga files fail to load.
+Automatically attempts to load .jpg / .png / .dds files if .tga files fail to
+load, and the other source formats when a named .jpg or .png is missing.
 
 *pic will be NULL if the load failed.
 
@@ -1697,6 +1960,11 @@ static void R_LoadImageInternal( const char *cname, byte **pic, int *width, int 
 		}
 		if ( ( pic && *pic == 0 ) || ( timestamp && *timestamp == -1 ) ) { //-V595
 			name.StripFileExtension();
+			name.DefaultFileExtension( ".png" );
+			LoadPNG( name.c_str(), pic, width, height, timestamp );
+		}
+		if ( ( pic && *pic == 0 ) || ( timestamp && *timestamp == -1 ) ) { //-V595
+			name.StripFileExtension();
 			name.DefaultFileExtension( ".dds" );
 			LoadDDS( name.c_str(), pic, width, height, timestamp, decodeRXGBNormalMap );
 		}
@@ -1708,6 +1976,23 @@ static void R_LoadImageInternal( const char *cname, byte **pic, int *width, int 
 			name.StripFileExtension();
 			name.DefaultFileExtension( ".tga" );
 			LoadTGA( name.c_str(), pic, width, height, timestamp );
+		}
+		if ( ( pic && *pic == 0 ) || ( timestamp && *timestamp == -1 ) ) { //-V595
+			name.StripFileExtension();
+			name.DefaultFileExtension( ".dds" );
+			LoadDDS( name.c_str(), pic, width, height, timestamp, decodeRXGBNormalMap );
+		}
+	} else if ( ext == "png" ) {
+		LoadPNG( name.c_str(), pic, width, height, timestamp );
+		if ( ( pic && *pic == 0 ) || ( timestamp && *timestamp == -1 ) ) { //-V595
+			name.StripFileExtension();
+			name.DefaultFileExtension( ".tga" );
+			LoadTGA( name.c_str(), pic, width, height, timestamp );
+		}
+		if ( ( pic && *pic == 0 ) || ( timestamp && *timestamp == -1 ) ) { //-V595
+			name.StripFileExtension();
+			name.DefaultFileExtension( ".jpg" );
+			LoadJPG( name.c_str(), pic, width, height, timestamp );
 		}
 		if ( ( pic && *pic == 0 ) || ( timestamp && *timestamp == -1 ) ) { //-V595
 			name.StripFileExtension();
@@ -1771,11 +2056,11 @@ Loads six files with proper extensions
 */
 bool R_LoadCubeImages( const char *imgName, cubeFiles_t extensions, byte *pics[6], int *outSize, ID_TIME_T *timestamp ) {
 	int		i, j;
-	char	*cameraSides[6] =  { "_forward.tga", "_back.tga", "_left.tga", "_right.tga", 
+	const char	*cameraSides[6] =  { "_forward.tga", "_back.tga", "_left.tga", "_right.tga", 
 		"_up.tga", "_down.tga" };
-	char	*axisSides[6] =  { "_px.tga", "_nx.tga", "_py.tga", "_ny.tga", 
+	const char	*axisSides[6] =  { "_px.tga", "_nx.tga", "_py.tga", "_ny.tga", 
 		"_pz.tga", "_nz.tga" };
-	char	**sides;
+	const char	**sides;
 	char	fullName[MAX_IMAGE_NAME];
 	int		width, height, size = 0;
 

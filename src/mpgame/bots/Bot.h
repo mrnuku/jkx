@@ -22,6 +22,8 @@
 #ifndef __GAME_MP_BOT_H__
 #define __GAME_MP_BOT_H__
 
+#include "BotFrameProfile.h"
+
 // rvBot holds a botTraits_t by value and a character pointer, so the contract
 // header has to be complete here rather than forward declared.  Game_local.h
 // includes it immediately before this file too; the include guard makes saying
@@ -65,6 +67,21 @@ typedef enum {
 //----------------------------------------------------------------
 // rvBot
 //----------------------------------------------------------------
+// openQ4: rvBot::UpdateHook
+typedef enum {
+	BOTHOOK_NONE,
+	BOTHOOK_AIM,				// turning to the bite
+	BOTHOOK_THROWN,				// the hook is in flight
+	BOTHOOK_REEL				// held and pulling
+} botHookPhase_t;
+
+// why the hook is out
+typedef enum {
+	BOTHOOK_SHORTCUT,			// a corner further along the route
+	BOTHOOK_RESCUE,				// a fall with nowhere safe to land
+	BOTHOOK_UNSTICK				// route progress that stopped
+} botHookReason_t;
+
 class rvBot {
 public:
 							rvBot( void );
@@ -100,6 +117,8 @@ public:
 
 	// One server frame.  Writes the client's user command in place.
 	void					Think( usercmd_t &cmd );
+	void					OnKnockback( const idVec3 &kick );
+	void					RefreshKnockbackMove( usercmd_t &cmd );
 
 	// Called when the player entity behind this bot respawns.
 	void					OnSpawn( void );
@@ -239,6 +258,15 @@ private:
 	bool					GuardLandingContinuation( idPlayer *self, usercmd_t &cmd );
 	bool					RecoverInAir( idPlayer *self, usercmd_t &cmd );
 
+	// openQ4: the Classic ruleset's grappling hook as a route shortcut.  True
+	// while the hook owns movement: thrown and pulling, the bot gives no input.
+	bool					UpdateHook( idPlayer *self, usercmd_t &cmd );
+	bool					FindHookBite( idPlayer *self, const idVec3 &landing, const idVec3 &along, idVec3 &bite ) const;
+	bool					FindHookShortcut( idPlayer *self, bool relaxed, idVec3 &bite, idVec3 &landing ) const;
+	bool					FindHookRescue( idPlayer *self, idVec3 &bite, idVec3 &landing ) const;
+	void					StartHook( idPlayer *self, int reason );
+	void					EndHook( int cooldownMsec );
+
 	void					ApplyMove( const idVec3 &moveDir, usercmd_t &cmd ) const;
 	void					PressJump( usercmd_t &cmd ) const;
 
@@ -302,6 +330,7 @@ private:
 	bool					dodgeHopActive;
 	bool					dodgeHopAirborne;
 	int						dodgeHopStartTime;
+	int						dodgeHopCheckTime;
 	idVec3					dodgeHopDirection;
 	float					dodgeHopWishSpeed;
 
@@ -360,6 +389,7 @@ private:
 	int						probeStartTime;
 	bool					probeAirborneSeen;	// the probed bot has left the ground since the probe
 	int						airRecoverReported;	// last airborne-recovery start logged, so one line per fall
+	bool					airRecoverSliding;	// proven input before the knock leaves the floor
 	bool					airRecovering;		// braking a knocked fall until it has stopped on the ground
 	int						knockbackTime;		// last applied knockback, which alone can start that brake
 	int						knockbackFrameTime;	// the frame knockbackFrameKick sums
@@ -399,7 +429,8 @@ private:
 
 	// -- aim --
 	// The bot aims at where it BELIEVES the target is, which trails where the
-	// target actually is by aimTrackTimeConst.  aimPoint is that belief plus
+	// target actually is by aimTrackTimeConst, less the share of its perceived
+	// motion aimAnticipation carries forward.  aimPoint is that belief plus
 	// the projectile lead, and it is what both the view and the fire cone are
 	// measured against - if the two disagreed the bot would aim at the lead
 	// point and then refuse to shoot because the centre was outside the cone.
@@ -407,10 +438,12 @@ private:
 	idAngles				aimRate;			// degrees/second, the slew's own velocity
 	idVec3					aimBelief;
 	bool					aimBeliefValid;
+	idVec3					aimPerceivedVelocity;	// the target's velocity as the bot has registered it
 	idVec3					aimPoint;
 	bool					aimPointValid;
 	idAngles				aimTrackAngles;		// last frame's angles to the aim point
 	bool					aimTrackValid;
+	idAngles				aimTargetRate;		// degrees/second, low passed: how fast the aim point crosses the view
 	float					aimAngVel;			// degrees/second, low passed
 	float					aimLeadRoll;		// this burst's lead error multiplier
 	float					tremorPhase[4];		// seeded from clientNum so no two bots shake in step
@@ -440,6 +473,20 @@ private:
 	int						dodgeStartTime;
 	int						dodgeEndTime;
 	int						nextThreatScanTime;
+
+	// -- grappling hook (Classic ruleset) --
+	int						hookPhase;			// botHookPhase_t
+	int						hookPhaseTime;
+	int						nextHookScanTime;
+	idVec3					hookBite;			// where the hook is meant to hold
+	idVec3					hookLanding;		// the route corner the shortcut ends over
+	float					hookBestDistance;	// closest the pull has brought the chest to the bite
+	int						hookProgressTime;
+	int						hookReason;			// botHookReason_t
+	int						hookUnstickRequest;	// when the stuck watch last saw no progress, 0 for none
+	int						nextHookRescueTime;
+	idVec3					hookLastGround;		// the last floor the bot stood on, for a rescue
+	bool					hookLastGroundValid;
 	float					strafeSide;
 	int						strafeFlipTime;
 	bool					dodgeJump;
@@ -499,6 +546,7 @@ public:
 	// Called once per server frame from idGameLocal::RunFrame, before any
 	// entity thinks, so the bots' commands are in place when players read them.
 	void					Think( void );
+	void					FinishFrameProfile( void );
 
 	// Console entry points.  skillLevel is the optional per-bot override from
 	// "addbot <name> <skill>"; -1 means follow bot_skill.
@@ -506,14 +554,18 @@ public:
 								bool requireExactCharacter = false );
 	bool					RemoveBot( const char *name );
 	void					RemoveAll( void );
-	void					ListBots( void ) const;
-	// Local cheat diagnostic, restricted to one bot and the local observer.
+	void					ListBots( bool weaponDetail = false ) const;
+	// Local cheat diagnostic: one bot, or two untargetable pad-traffic bots,
+	// plus the local observer. An optional pad entry replays its walking approach;
+	// climb restores a pending ordinary hop window without forcing its input.
 	bool					ProbeTraversal( int clientNum, const idVec3 &origin, const idVec3 &velocity,
 											const idVec3 &landing, navTravelType_t travel, idEntity *pad = NULL, bool dodge = false,
-											const idVec3 *airDirection = NULL );
+									const idVec3 *airDirection = NULL, const idVec3 *entryOrigin = NULL,
+									const idVec3 *nextJump = NULL, bool naturalWalk = false, bool padTraffic = false,
+									bool recover = false, bool climb = false );
 	// The health, and knockback time, the next traversal probe gives its bot;
 	// 0 for unchanged.
-	bool					SetProbeHealth( int clientNum, int health, int knockbackMsec = 0 );
+	bool					SetProbeHealth( int clientNum, int health, int knockbackMsec = 0, const idVec3 &kick = vec3_origin, int armor = -1 );
 
 	// Re-bind every live bot after the character roster has been reparsed.
 	// botreload must call this before the next frame runs, or every bot is
@@ -547,6 +599,7 @@ public:
 	// Called from idPlayer::Damage whenever knockback is applied to a bot,
 	// including impulses that friendly fire or armour leave without damage.
 	void					OnPlayerKnockback( idPlayer *victim, const idVec3 &kick );
+	void					RefreshKnockbackMove( idPlayer *player, usercmd_t &cmd );
 
 	// Called once for an accepted typed-chat line on the server.  It chooses at
 	// most one visible bot to answer and lets that bot's character content,
@@ -639,6 +692,8 @@ private:
 
 	int						probeHealth;			// pending bot_probeHealth value
 	int						probeKnockback;		// and its knockback milliseconds
+	int						probeArmor;			// optional exact armour; -1 preserves spawn inventory
+	idVec3					probeKick;			// already included in the probe velocity; reaction only
 	int						decisionFrame;			// gameLocal.framenum the count belongs to
 	int						decisionsThisFrame;
 
@@ -656,8 +711,11 @@ private:
 	// bot_profile accumulators.  Wall-clock measurement only; nothing here
 	// feeds a decision.
 	double					profileThinkTicks;
+	double					profileFrameTicks;
+	int						profileFrameNumber;
 	double					profileMaxTicks;
 	int						profileFrames;
+	rvBotFrameProfile		profileDistribution;
 	int						nextProfileTime;
 
 	// AddBot allocates the client slot and the engine calls straight back into

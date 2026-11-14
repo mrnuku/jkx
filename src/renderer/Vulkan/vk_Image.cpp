@@ -45,14 +45,28 @@
 #include "vk_Image.h"
 #include "vk_ExecutorHooks.h"
 
+// RGBA16F images (the backend-owned temporal history) read back clamped to
+// [0,1], as OpenGL's unsigned-byte readback does.
 bool idImage::ReadPixelsRGBA8( idList<byte> &pixels ) {
 	pixels.Clear();
-	if ( !IsLoaded() || opts.textureType != TT_2D || opts.format != FMT_RGBA8
+	if ( !IsLoaded() || opts.textureType != TT_2D
+			|| ( opts.format != FMT_RGBA8 && opts.format != FMT_RGBA16F )
 			|| opts.numMSAASamples != 0 || opts.width < 1 || opts.height < 1
 			|| opts.width > 8192 || opts.height > 8192 ) {
 		return false;
 	}
-	return VK_Exec_ReadImageScreenshot( this, pixels );
+	if ( opts.format == FMT_RGBA8 ) {
+		return VK_Exec_ReadImageScreenshot( this, pixels );
+	}
+	idList<float> values;
+	if ( !VK_Exec_ReadLinearScreenshot( this, values ) || values.Num() != opts.width * opts.height * 4 ) {
+		return false;
+	}
+	pixels.SetNum( values.Num() );
+	for ( int i = 0; i < values.Num(); i++ ) {
+		pixels[i] = static_cast<byte>( idMath::ClampFloat( 0.0f, 1.0f, values[i] ) * 255.0f + 0.5f );
+	}
+	return true;
 }
 
 extern idCVar image_anisotropy;
@@ -64,6 +78,15 @@ Image table
 */
 static vkImageEntry_t vkImages[ VK_MAX_IMAGES ];
 static unsigned int vkImageGenerationCounter = 1;
+static bool vkImageTableWarned = false;
+
+int VK_Image_GetResidentCount( void ) {
+	int count = 0;
+	for ( int i = 0; i < VK_MAX_IMAGES; ++i ) {
+		if ( vkImages[ i ].inUse ) { ++count; }
+	}
+	return count;
+}
 
 vkImageEntry_t *VK_Image_GetEntry( unsigned int texnum ) {
 	if ( texnum == 0xFFFFFFFFu /* TEXTURE_NOT_LOADED */ || texnum >= VK_MAX_IMAGES || !vkImages[ texnum ].inUse ) {
@@ -75,10 +98,14 @@ vkImageEntry_t *VK_Image_GetEntry( unsigned int texnum ) {
 static int VK_Image_AllocSlot( void ) {
 	for ( int i = 0; i < VK_MAX_IMAGES; i++ ) {
 		if ( !vkImages[ i ].inUse ) {
+			vkImageTableWarned = false;
 			return i;
 		}
 	}
-	common->Warning( "Vulkan: image table exhausted (%d)", VK_MAX_IMAGES );
+	if ( !vkImageTableWarned ) {
+		vkImageTableWarned = true;
+		common->Warning( "Vulkan: image table exhausted (%d)", VK_MAX_IMAGES );
+	}
 	return -1;
 }
 
@@ -683,6 +710,7 @@ bool VK_Image_GetRenderTargetAttachments( const idRenderTexture *target, int cub
 }
 
 void VK_Image_ShutdownAll( void ) {
+	R_RenderThread_Sync( "image" );
 	for ( int i = 0; i < VK_MAX_IMAGES; i++ ) {
 		if ( !vkImages[ i ].inUse ) {
 			continue;
@@ -715,6 +743,7 @@ idImage::PurgeImage
 */
 void idImage::PurgeImage( void ) {
 	if ( !R_ImagePolicyContentMutation() ) return;
+	R_RenderThread_Sync( "image" );
 	vkImageEntry_t *entry = VK_Image_GetEntry( texnum );
 	if ( entry != NULL ) {
 		// the image may still be referenced by an in-flight frame
@@ -803,6 +832,7 @@ exactly like the GL half without a context; the InitOpenGL seam reloads.
 void idImage::AllocImage( void ) {
 	renderImageOperation_t imageOperation( this );
 	if ( !imageOperation.Allowed() ) return;
+	R_RenderThread_Sync( "image" );
 
 	PurgeImage();
 	storageGeneration++;
@@ -1139,6 +1169,7 @@ static void VK_Image_RecordUpload( VkCommandBuffer cmd, void *user ) {
 void idImage::SubImageUpload( int mipLevel, int x, int y, int z, int width, int height, const void *pic, int pixelPitch ) const {
 	renderImageOperation_t imageOperation( this, true, mipLevel, z, x == 0 && y == 0 ? width : 0, height );
 	if ( !imageOperation.Allowed() ) return;
+	R_RenderThread_Sync( "image" );
 
 	vkImageEntry_t *entry = VK_Image_GetEntry( texnum );
 	if ( entry != NULL ) {
@@ -1306,6 +1337,7 @@ executor's descriptor cache re-bind.
 ====================
 */
 void idImage::SetTexParameters( void ) {
+	R_RenderThread_Sync( "image" );
 	vkImageEntry_t *entry = VK_Image_GetEntry( texnum );
 	if ( entry == NULL ) {
 		return;
@@ -1352,6 +1384,17 @@ void idImage::Resize( int width, int height ) {
 		return;
 	}
 	if ( !R_ImagePolicyContentMutation() ) return;
+	R_RenderThread_Sync( "image" );
+	opts.width = width;
+	opts.height = height;
+	AllocImage();
+}
+
+void idImage::RespecifyColorCopyTarget( int width, int height ) {
+	if ( width <= 0 || height <= 0 || !R_ImagePolicyContentMutation() ) return;
+	R_RenderThread_Sync( "image" );
+	opts.format = FMT_RGBA8;
+	opts.numLevels = 1;
 	opts.width = width;
 	opts.height = height;
 	AllocImage();

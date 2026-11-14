@@ -83,6 +83,10 @@ def validate_wrapper() -> None:
     # against 315.7 Hz for the same source on game/airdefense1.
     require(wrapper, "'debugoptimized'", "VS Code build must configure an optimized buildtype")
     reject(wrapper, "'debug',", "VS Code build must not configure an unoptimized buildtype")
+    # Release packages also set b_ndebug=true; keep the launch tree on the same
+    # options, and reconfigure an existing build directory that predates them.
+    require(wrapper, "'b_ndebug' = 'true'", "VS Code build must compile out C asserts like the release packages")
+    require(wrapper, "Get-StaleBuildOptions $buildDir", "VS Code compile reconfigures stale build options")
     require(wrapper, "check_staged_content_edits.py", "VS Code fast build staged content guard")
     require(wrapper, "'compile',", "VS Code fast build compiles through Meson")
     require(wrapper, "'--install-dir',", "VS Code fast build stages .install incrementally")
@@ -102,8 +106,7 @@ def validate_wrapper() -> None:
     require(stager, '"renderer-gl_*.dll"', "fast install renderer staging")
     require(stager, '"--temporary-runtime"', "isolated compatibility runtime staging")
     require(stager, 'source_root / ".tmp" / "stock-runtime"', "temporary runtime containment")
-    require(stager, '"pak0.pk4"', "fast install stages pak0")
-    require(stager, '"pak1.pk4"', "fast install stages pak1")
+    require(stager, "*OPENQ4_PACK_NAMES,", "fast install stages every table pack")
     reject(stager, '"*.lib",\n    "pak0.pk4"', "fast install must not copy linker artifacts as runtime content")
 
     windows_runtime = read("tools/build/windows_runtime.py")

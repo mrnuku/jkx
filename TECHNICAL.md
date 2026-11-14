@@ -4,7 +4,7 @@
 
 </div>
 
-> **Development reference:** This page follows current source. For the available 0.13.2 package and version-matched documentation, see [release status](docs/user/release-status.md).
+> **Development reference:** This page follows current source. For the available 0.14.1 package and version-matched documentation, see [release status](docs/user/release-status.md).
 
 This reference is for advanced players, server operators and modders. It covers the install layout, asset checks, useful console settings, file paths, mod packaging and version numbers.
 
@@ -54,8 +54,9 @@ openQ4/
 ├── renderer-gl_<arch>       # OpenGL renderer (.dll / .so)
 ├── renderer-vk_<arch>       # Vulkan renderer (.dll / .so / .dylib): stable on Windows, experimental elsewhere
 └── baseoq4/                 # The single openQ4 game directory
-    ├── pak0.pk4             # openQ4 runtime content
-    ├── pak1.pk4             # openQ4 level content
+    ├── pak0.pk4             # openQ4 core runtime content
+    ├── pak1.pk4             # openQ4 light grids (clients only)
+    ├── pak2.pk4             # openQ4 loadscreens (clients only)
     ├── mod.json             # Game-directory manifest
     ├── game-sp_<arch>       # Single-player module (.dll / .so / .dylib)
     └── game-mp_<arch>       # Multiplayer module (.dll / .so / .dylib)
@@ -63,7 +64,7 @@ openQ4/
 
 - Single-player loads `game-sp_<arch>` and multiplayer loads `game-mp_<arch>`. Quake 4 and The Awakening both use the same single-player module.
 - Your retail game data stays in the Quake 4 install's `q4base` directory; openQ4 reads it from there. Optional Awakening content goes in its own `q4xbase` directory, described in the [campaign guide](docs/user/campaigns.md).
-- Windows packages also include `OpenAL32.dll` and `.pdb` debug symbols. Linux debug symbols are a separate download.
+- Windows packages also include `OpenAL32.dll`. Debug symbols are a separate download on every platform: `openq4-<version>-windows-<arch>-symbols.zip` for Windows `.pdb` files, a debug-symbols archive for Linux and a symbols archive for macOS.
 - When upgrading, replace the whole package. The engine, renderer modules and game modules must come from the same release.
 
 ---
@@ -80,7 +81,7 @@ openQ4 checks that your Quake 4 installation has legitimate, unmodified game dat
 
 `fs_validateOfficialPaks 1` (the default, set at startup) enables these checks. The [official PK4 checksum reference](docs/dev/official-pk4-checksums.md) lists the expected files.
 
-openQ4 also checks its own `baseoq4/pak0.pk4` and `pak1.pk4` against checksums built into the executable, and refuses to start if either is missing or modified. A pack that passed is remembered in `generated/packs/verified.txt` under the save path and read again only after the file changes, so later launches skip reading the 800 MB `pak1.pk4`. `+set fs_cacheVerifiedPaks 0` checks both packs at every launch. See [Runtime Pack Verification](docs/dev/runtime-pack-verification.md).
+openQ4 also checks its own `baseoq4/pak0.pk4`, `pak1.pk4` and `pak2.pk4` against checksums built into the executable, and refuses to start if one is missing or modified; for the light-grid and loadscreen packs the message is in the player's language and says where to get the pack. A dedicated server needs only `pak0.pk4`. A pack that passed is remembered in `generated/packs/verified.txt` under the save path and read again only after the file changes, so later launches skip reading the 800 MB of light grids and loadscreens. `+set fs_cacheVerifiedPaks 0` checks every pack at every launch. See [Runtime Pack Verification](docs/dev/runtime-pack-verification.md).
 
 ---
 
@@ -106,7 +107,7 @@ See [Display Settings](docs/user/display-settings.md).
 
 ### Renderer
 
-- `r_renderApi best|gl|vulkan|gl-module|gles` — `gl` (OpenGL) is the default on desktop. `vulkan` selects the Vulkan renderer (stable on Windows, experimental on Linux and macOS) and falls back to OpenGL if it cannot start. `gles` is the OpenGL ES 3.0 renderer used on Android. Changes apply after restarting the game. See [Renderer Backend](docs/user/display-settings.md#renderer-backend-opengl-default-vulkan-stable-on-windows).
+- `r_renderApi best|gl|vulkan|gl-module|gles` selects the renderer. Fresh desktop `best` prefers compatible high-performance Vulkan hardware with OpenGL fallback; existing explicit backend choices persist. Vulkan is stable on Windows and experimental on Linux/macOS. Android defaults to GLES3. `r_renderDevice auto|<UUID>` selects the GPU; `rendererDevices` lists stable IDs. Use the retained System menu to Apply and Restart Renderer, or restart the process after console changes. See [Rendering Backend and Device](docs/user/display-settings.md#rendering-backend-and-device).
 - `g_presentationInterpolation 0|1` — draw the camera, weapons and moving objects smoothly between the game's 60 Hz ticks on high-refresh displays (default `1`). `0` returns everything to the simulation clock.
 
 ### Post-Processing and Materials

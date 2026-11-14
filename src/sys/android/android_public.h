@@ -50,5 +50,14 @@ void AndroidTouchControls_Draw();
 // Lower edge of the visible top controls in SDL window coordinates; zero
 // when inactive. HUD placement converts this into its own viewport.
 float AndroidTouchControls_HudTop();
+// Portrait: the thumb deck's top edge in SDL window coordinates, which the
+// bottom readouts stay above; zero when inactive or in landscape.
+float AndroidTouchControls_HudBottomEdge();
+
+// sys/android/android_sdl3.cpp, for OpenXR (sys/openxr): the Java VM and the
+// activity, which the Android OpenXR loader and instance need. The activity is
+// a global reference kept for the life of the process, as the loader keeps
+// the context it is given. False until SDL has its activity.
+bool Sys_AndroidJavaHandles( void **javaVM, void **activity );
 
 #endif

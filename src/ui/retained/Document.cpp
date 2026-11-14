@@ -52,6 +52,8 @@ bool ValidProperty(const std::string& name, const Value& value) {
 		} else if (colours.contains(name)) valid = value.type == ValueType::Colour;
 		else if (auto entry = keywords.find(name); entry != keywords.end()) valid = value.type == ValueType::Keyword && entry->second.contains(value.text);
 		else if (name == "opacity" || name == "backdrop-saturate" || name == "backdrop-streak") valid = value.type == ValueType::Number && value.data[0] >= 0 && value.data[0] <= 1;
+		else if (name == "backdrop-dither" || name == "backdrop-glitch") valid = value.type == ValueType::Number && value.data[0] >= 0 && value.data[0] <= 1;
+		else if (name == "backdrop-glitch-phase") valid = value.type == ValueType::Number && value.data[0] >= 0 && value.data[0] <= 65536;
 		else if (name == "flex-grow" || name == "flex-shrink") valid = value.type == ValueType::Number && value.data[0] >= 0;
 		else if (name == "image-offset-x" || name == "image-offset-y") valid = value.type == ValueType::Number;
 		else if (name == "image-scale-x" || name == "image-scale-y") valid = value.type == ValueType::Number && value.data[0] > 0;
@@ -68,6 +70,34 @@ std::string BackdropFilterCss(const Value* blur, const Value* saturate, const Va
 	std::string css = blurs ? "blur("+blur->Css()+")" : "";
 	if (desaturates) css += std::string(css.empty() ? "" : " ")+"saturate("+saturate->Css()+")";
 	if (streaks) css += std::string(css.empty() ? "" : " ")+"streak("+streak->Css()+")";
+	return css;
+}
+int BackdropFaultIndex(const std::string& name) {
+	if (name.size() < 15 || name[0] != 'b' || !name.starts_with("backdrop-")) return -1;
+	return name == "backdrop-dither" ? 0 : name == "backdrop-glitch" ? 1 : name == "backdrop-glitch-phase" ? 2 : -1;
+}
+std::string BackdropFaultCss(const Node& node) {
+	const Value* values[3] = {};
+	bool any = false;
+	for (const auto* name : {"backdrop-dither","backdrop-glitch","backdrop-glitch-phase"})
+		if (const auto found = node.properties.find(name); found != node.properties.end()) {
+			values[BackdropFaultIndex(name)] = &found->second; any = true;
+		}
+	if (!any) return {};
+	std::string css = "glitch(";
+	for (int i = 0; i < 3; ++i) { if (i) css += ' '; css += values[i] ? values[i]->Css() : "0"; }
+	return css+")";
+}
+std::string NodeBackdropFilterCss(const Node& node) {
+	const auto blur = node.properties.find("backdrop-blur"), saturate = node.properties.find("backdrop-saturate");
+	const auto streak = node.properties.find("backdrop-streak");
+	std::string css;
+	if (blur != node.properties.end() || saturate != node.properties.end() || streak != node.properties.end()) {
+		css = BackdropFilterCss(blur != node.properties.end() ? &blur->second : nullptr,
+			saturate != node.properties.end() ? &saturate->second : nullptr, streak != node.properties.end() ? &streak->second : nullptr);
+		if (css == "none") css.clear();
+	}
+	if (const auto fault = BackdropFaultCss(node); !fault.empty()) { if (!css.empty()) css += ' '; css += fault; }
 	return css;
 }
 bool ValidImageSource(const std::string& source) {
@@ -129,8 +159,9 @@ bool Utf8(std::string_view text, size_t& bad) {
 	}
 	return true;
 }
-// JsonCpp 1.9.6 is permissive about numeric spellings, raw string controls
-// and surrogate pairs. Enforce JSON's lexical forms before its DOM parser.
+// JsonCpp is permissive about numeric spellings and surrogate pairs (and,
+// before 1.9.8, raw string controls). Enforce JSON's lexical forms before its
+// DOM parser.
 // `treeCheck` is set when a token could parse to a value the parsed tree
 // must still be checked for: a number whose magnitude may overflow a double
 // (its integer digits and exponent reach 309) or a NUL escape. Every other
@@ -269,8 +300,9 @@ public:
 	// Returns the validated initial state, which the document keeps.
 	State Read(const Json::Value& root, bool treeCheck) {
 		if (treeCheck) FiniteTree(root);
-		Fields(root,"",{"format","version","id","canvas","tokens","root","timelines","state","bindings","actions","presentationVariables","aliases","events","detail","editor","extensions"});
-		Require(root["format"] == "openq4-ui",root,"/format","Expected format 'openq4-ui'");
+		Fields(root,"",{"format","version","id","canvas","tokens","symbols","root","timelines","state","bindings","actions","presentationVariables","aliases","events","detail","editor","extensions"});
+		// "openq4-ui" is the name the format had before the id Tech 4 ports shared it.
+		Require(root["format"] == "retained-ui" || root["format"] == "openq4-ui",root,"/format","Expected format 'retained-ui'");
 		Require(root["version"].isUInt() && root["version"].asUInt() == 1,root["version"],"/version","Unsupported document version; expected 1");
 		model.id = Id(root["id"],"/id");
 		if (root.isMember("extensions")) {
@@ -293,6 +325,27 @@ public:
 		}
 		ReadState(root);
 		ReadPresentationVariables(root);
+		if (root.isMember("symbols")) {
+			// Vector art that many nodes draw, such as a key glyph a page repeats
+			// in every row: a vector node that names a symbol draws its paths, so
+			// a document carries the art once.
+			const auto& shared = root["symbols"];
+			Require(shared.isObject(),shared,"/symbols","Expected a symbol object");
+			for (const auto& name : shared.getMemberNames()) {
+				const auto at = "/symbols/"+PointerPart(name);
+				Require(Identifier(name),shared[name],at,"Invalid symbol ID");
+				Require(shared[name].isArray(),shared[name],at,"A symbol is a path array");
+				std::set<std::string> ids;
+				auto& paths = symbols[name];
+				paths.reserve(shared[name].size());
+				for (Json::ArrayIndex i = 0; i < shared[name].size(); ++i) {
+					const auto p = at+"/"+std::to_string(i);
+					auto shape = ReadPath(shared[name][i],p);
+					Require(ids.insert(shape.id).second,shared[name][i]["id"],p+"/id","Duplicate path ID within symbol");
+					paths.push_back(std::move(shape));
+				}
+			}
+		}
 		model.root = ReadNode(root["root"],"/root",0);
 		model.IndexNodes(); // The tree is complete; validation resolves its references.
 		if (root.isMember("timelines")) {
@@ -325,7 +378,8 @@ public:
 private:
 	// The detail card: a declared numeric state, a card node holding no
 	// controls whose left and top the runtime owns, and a definition whenever a
-	// control names a detail.
+	// control names a detail. Without a card the state alone follows the
+	// subject, for content the page keeps in place.
 	void ReadDetail(const Json::Value& root) {
 		if (!root.isMember("detail")) {
 			Require(detailControls.empty(),root,detailControls.empty() ? "" : detailControls.front().second,
@@ -336,11 +390,15 @@ private:
 		Fields(detail,"/detail",{"state","card","none","extensions"});
 		DetailSpec spec;
 		spec.state = Id(detail["state"],"/detail/state");
-		spec.card = Id(detail["card"],"/detail/card");
 		if (detail.isMember("none")) spec.none = Numeric(detail["none"],"/detail/none",-1e9,1e9);
 		const auto declared = model.state.find(spec.state);
 		Require(declared != model.state.end() && std::holds_alternative<double>(declared->second.initial),detail["state"],"/detail/state",
 			"The detail state must be a declared number");
+		if (!detail.isMember("card")) {
+			model.detail = std::move(spec);
+			return;
+		}
+		spec.card = Id(detail["card"],"/detail/card");
 		const auto* card = model.FindNode(spec.card);
 		Require(card != nullptr && card->id != model.root.id,detail["card"],"/detail/card","The detail card must be a node below the root");
 		Require(!HasControl(*card),detail["card"],"/detail/card","The detail card cannot hold controls");
@@ -379,7 +437,7 @@ private:
 		for (const auto& name : values.getMemberNames()) {
 			const auto p = "/state/"+PointerPart(name); const auto& v = values[name];
 			Require(Identifier(name),v,p,"Invalid state ID");
-			Fields(v,p,{"type","initial","cvar","extensions"});
+			Fields(v,p,{"type","initial","cvar","view","keyBinding","extensions"});
 			Require(v["type"].isString(),v,p+"/type","Expected a state type");
 			const auto type = v["type"].asString(); StateDeclaration declaration;
 			if (type == "number") declaration.initial = Numeric(v["initial"],p+"/initial",-1000000000000.0,1000000000000.0);
@@ -392,12 +450,33 @@ private:
 			} else Require(false,v["type"],p+"/type","Expected number, boolean or string state");
 			Require(ValidStateValue(declaration.initial),v["initial"],p+"/initial","Invalid state value");
 			if (v.isMember("cvar")) declaration.cvar = Id(v["cvar"],p+"/cvar");
+			if (v.isMember("view")) {
+				static const std::set<std::string> views{"aspect","text","safeLeft","safeTop","safeRight","safeBottom"};
+				Require(v["view"].isString() && views.contains(v["view"].asString()),v["view"],p+"/view",
+					"Expected the view source 'aspect', 'text', 'safeLeft', 'safeTop', 'safeRight' or 'safeBottom'");
+				Require(type == "number" && !v.isMember("cvar"),v,p,"A view source is a number state without a CVar source");
+				declaration.view = v["view"].asString();
+			}
+			if (v.isMember("keyBinding")) {
+				const auto& binding = v["keyBinding"];
+				Require(type == "string" && !v.isMember("cvar") && !v.isMember("view"),v,p,
+					"A key binding requires an application string state");
+				Require(binding.isString(),binding,p+"/keyBinding","Expected a key binding lookup string");
+				declaration.keyBinding = binding.asString();
+				Require(!declaration.keyBinding.empty() && declaration.keyBinding.size() <= 1024 &&
+					ValidStateValue(declaration.keyBinding) &&
+					declaration.keyBinding.find('\0') == std::string::npos &&
+					declaration.keyBinding.find_first_of("\r\n") == std::string::npos,binding,p+"/keyBinding",
+					"Expected a nonempty single-line key binding of at most 1024 bytes");
+			}
 			model.state.emplace(name,std::move(declaration));
 		}
 	}
 	Expression ReadExpression(const Json::Value& value, const std::string& path, unsigned depth = 0, bool allowPresentation = false,
 		std::optional<size_t> inputType = std::nullopt) {
-		Require(depth <= 32 && ++expressionCount <= 65536,value,path,"Expression node/depth budget exceeded");
+		// 131072 nodes: Join Game's rows, whose cells each bind for the text
+		// size, a tall view and the list's tiles, hold about 75,000.
+		Require(depth <= 32 && ++expressionCount <= 131072,value,path,"Expression node/depth budget exceeded");
 		Expression result;
 		if (value.isNumeric()) result.literal = Numeric(value,path,-1000000000000.0,1000000000000.0);
 		else if (value.isBool()) result.literal = value.asBool();
@@ -611,7 +690,7 @@ private:
 				Require(batch.isObject() && batch.size() <= 4096,batch,at+"/values","Expected at most 4096 application state values");
 				for (const auto& id : batch.getMemberNames()) {
 					const auto p = at+"/values/"+PointerPart(id); const auto found = model.state.find(id);
-					Require(found != model.state.end() && found->second.cvar.empty(),batch[id],p,"Event writes require declared application-owned state");
+					Require(found != model.state.end() && !found->second.HostSourced(),batch[id],p,"Event writes require declared application-owned state");
 					auto expression = ReadExpression(batch[id],p,0,true);
 					Require(expression.type == found->second.initial.index(),batch[id],p,"Event state expression has the wrong type");
 					step.values.emplace(id,std::move(expression));
@@ -1096,15 +1175,77 @@ private:
 		Require(ValidProperty(name,value),at,parent+leaf,"Unsupported property or invalid value for '"+name+"'");
 	}
 
+	template<std::size_t N>
+	void ReadModelVector(const Json::Value& value, const std::string& path, std::array<Expression,N>& out) {
+		Require(value.isArray() && value.size()==N,value,path,"Incorrect model vector component count");
+		for (Json::ArrayIndex i=0;i<N;++i) {
+			out[i]=ReadExpression(value[i],path+"/"+std::to_string(i));
+			Require(out[i].type==0,value[i],path,"Model vectors require numeric expressions");
+		}
+	}
+	ModelSceneSpec ReadModelScene(const Json::Value& value, const std::string& path) {
+		Require(++modelCount<=32,value,path,"A document supports at most 32 model scenes");
+		Fields(value,path,{"parts","lights","origin","rotation","camera","fov","outline","outlineWidth","rimlight","brightSkin","extensions"});
+		ModelSceneSpec result;
+		const auto& parts=value["parts"];
+		Require(parts.isArray() && !parts.empty() && parts.size()<=3,parts,path+"/parts","A model scene needs one root and at most two attachments");
+		for (Json::ArrayIndex i=0;i<parts.size();++i) {
+			const auto& part=parts[i]; const auto p=path+"/parts/"+std::to_string(i);
+			Fields(part,p,{"model","skin","anim","animClass","joint","extensions"});
+			Require(part.isMember("model"),part,p,"A model part requires its model expression");
+			ModelPartSpec parsed;
+			for (const auto& [key,target] : std::array<std::pair<const char*,Expression*>,4>{{
+				{"model",&parsed.model},{"skin",&parsed.skin},{"anim",&parsed.animation},{"animClass",&parsed.animationClass}}}) {
+				if (part.isMember(key)) *target=ReadExpression(part[key],p+"/"+key);
+				Require(target->type==2,part,p,"Model assets require string expressions");
+			}
+			if (part.isMember("joint")) {
+				Require(part["joint"].isString(),part,p+"/joint","An attachment joint must be a string");
+				parsed.joint=part["joint"].asString();
+			}
+			result.parts.push_back(std::move(parsed));
+		}
+		if (value.isMember("lights")) {
+			const auto& lights=value["lights"];
+			Require(lights.isArray() && lights.size()<=5,lights,path+"/lights","A model scene supports at most five lights");
+			for (Json::ArrayIndex i=0;i<lights.size();++i) {
+				const auto& light=lights[i]; const auto p=path+"/lights/"+std::to_string(i);
+				Fields(light,p,{"origin","colour","extensions"});
+				ModelLightSpec parsed;
+				if (light.isMember("origin")) ReadModelVector(light["origin"],p+"/origin",parsed.origin);
+				if (light.isMember("colour")) ReadModelVector(light["colour"],p+"/colour",parsed.colour);
+				result.lights.push_back(std::move(parsed));
+			}
+		} else result.lights.emplace_back();
+		for (const auto& [key,target] : std::array<std::pair<const char*,std::array<Expression,3>*>,3>{{
+			{"origin",&result.origin},{"rotation",&result.rotation},{"camera",&result.camera}}})
+			if (value.isMember(key)) ReadModelVector(value[key],path+"/"+key,*target);
+		for (const auto& [key,target] : std::array<std::pair<const char*,std::array<Expression,4>*>,3>{{
+			{"outline",&result.outline},{"rimlight",&result.rimlight},{"brightSkin",&result.brightSkin}}})
+			if (value.isMember(key)) ReadModelVector(value[key],path+"/"+key,*target);
+		for (const auto& [key,target] : std::array<std::pair<const char*,Expression*>,2>{{
+			{"fov",&result.fov},{"outlineWidth",&result.outlineWidth}}}) {
+			if (value.isMember(key)) *target=ReadExpression(value[key],path+"/"+key);
+			Require(target->type==0,value,path,"Model camera and effect widths require numeric expressions");
+		}
+		StateValues initial;
+		for (const auto& [id,state]:model.state) initial.emplace(id,state.initial);
+		ModelScene resolved; std::string error;
+		Require(ResolveModelScene(result,initial,resolved,error),value,path,error);
+		return result;
+	}
+	std::map<std::string,std::vector<VectorPath>> symbols; // The document's shared vector art, by ID.
 	Node ReadNode(const Json::Value& value, const std::string& path, unsigned depth) {
 		Require(depth <= 48 && ++nodeCount <= 65536,value,path,"Document hierarchy exceeds the node/depth limit");
-		Fields(value,path,{"id","type","properties","children","paths","mask","control","modal","legacyText","extensions"});
+		Fields(value,path,{"id","type","properties","children","paths","symbol","mask","control","modal","legacyText","scene","extensions"});
 		Node result;
 		result.id = Id(value["id"],path,"/id");
 		Require(nodeIds.insert(result.id).second,value["id"],path+"/id","Duplicate node ID '"+result.id+"'");
 		const auto& typeValue = value["type"];
-		Require(typeValue == "group" || typeValue == "text" || typeValue == "vector" || typeValue == "image",typeValue,path+"/type","Supported node types are group, text, vector and image; unsupported nodes cannot be silently rendered");
+		Require(typeValue == "group" || typeValue == "text" || typeValue == "vector" || typeValue == "image" || typeValue == "model",typeValue,path+"/type","Supported node types are group, text, vector, image and model; unsupported nodes cannot be silently rendered");
 		result.type = typeValue.asString();
+		if (result.type=="model") result.model=ReadModelScene(value["scene"],path+"/scene");
+		else Require(!value.isMember("scene"),value,path+"/scene","A model scene requires a model node");
 		if (value.isMember("legacyText")) {
 			Require(value["legacyText"].isString() && result.type == "text" &&
 				(value["legacyText"].asString()=="window" || value["legacyText"].asString()=="simple"),
@@ -1126,8 +1267,8 @@ private:
 			if (role == "button") Fields(control,p,{"role","action","event","label","enabled","states","navigation","detail","context","prompt","extensions"});
 			else if (role == "toggle") Fields(control,p,{"role","action","label","enabled","states","navigation","value","mixed","parts","extensions"});
 			else if (role == "slider") Fields(control,p,{"role","action","label","enabled","states","navigation","value","minimum","maximum","step","decimals","orientation","parts","extensions"});
-			else if (role == "choice") Fields(control,p,{"role","action","label","enabled","states","navigation","value","parts","visibleRows","options","optionCount","scrollbar","placementBounds","extensions"});
-			else if (role == "number") Fields(control,p,{"role","action","label","enabled","states","navigation","value","minimum","maximum","exponent","integer","maxBytes","parts","extensions"});
+			else if (role == "choice") Fields(control,p,{"role","action","label","enabled","states","navigation","value","context","parts","visibleRows","options","optionCount","scrollbar","placementBounds","extensions"});
+			else if (role == "number") Fields(control,p,{"role","action","label","enabled","states","navigation","value","minimum","maximum","exponent","integer","decimals","maxBytes","parts","extensions"});
 			else if (role == "text") Fields(control,p,{"role","action","label","enabled","states","navigation","value","maxBytes","allowEmpty","masked","parts","extensions"});
 			else if (role == "scrollbar") Fields(control,p,{"role","label","enabled","states","navigation","viewport","orientation","lineStep","minimumThumb","parts","extensions"});
             else Require(false,control["role"],p+"/role","Supported roles are button, toggle, slider, choice, number, text and scrollbar");
@@ -1138,7 +1279,7 @@ private:
 			parsed.label = ControlLabel(control["label"],p+"/label");
 			if (control.isMember("context")) {
 				parsed.context = ReadExpression(control["context"],p+"/context");
-				Require(parsed.context->type == 2,control["context"],p+"/context","Button context must be a string");
+				Require(parsed.context->type == 2,control["context"],p+"/context","Control context must be a string");
 			}
 			if (control.isMember("prompt")) {
 				parsed.prompt = ReadExpression(control["prompt"],p+"/prompt");
@@ -1224,6 +1365,12 @@ private:
 						spec.integer = control["integer"].asBool();
 					}
 					Require(!spec.integer || std::ceil(spec.minimum) <= std::floor(spec.maximum),control,p,"Integer number bounds must include an integer");
+					if (control.isMember("decimals")) {
+						Require(control["decimals"].isUInt() && control["decimals"].asUInt() >= 1 && control["decimals"].asUInt() <= 6 &&
+							!spec.integer && !spec.exponent,control["decimals"],p+"/decimals",
+							"Number decimal places must be 1..6, on a field without integer or exponent policy");
+						spec.decimals = static_cast<int>(control["decimals"].asUInt());
+					}
 					if (control.isMember("maxBytes")) {
 						Require(control["maxBytes"].isUInt() && control["maxBytes"].asUInt() >= 1 && control["maxBytes"].asUInt() <= 65536,
 							control["maxBytes"],p+"/maxBytes","Number edit size must be 1..65536 bytes");
@@ -1315,7 +1462,13 @@ private:
 					parsed.navigation[name] = Id(control["navigation"][name],p+"/navigation/"+name);
 			}
 		}
-		if (result.type == "vector") {
+		if (result.type == "vector" && value.isMember("symbol")) {
+			Require(!value.isMember("paths"),value["paths"],path+"/paths","A vector node draws its own paths or a symbol's, not both");
+			Require(value["symbol"].isString(),value["symbol"],path+"/symbol","Expected a symbol ID");
+			const auto found = symbols.find(value["symbol"].asString());
+			Require(found != symbols.end(),value["symbol"],path+"/symbol","Unknown symbol '"+value["symbol"].asString()+"'");
+			result.paths = found->second;
+		} else if (result.type == "vector") {
 			const auto& paths = value["paths"];
 			Require(paths.isArray(),paths,path+"/paths","Vector node requires a path array");
 			std::set<std::string> pathIds;
@@ -1326,7 +1479,7 @@ private:
 				Require(pathIds.insert(shape.id).second,paths[i]["id"],p+"/id","Duplicate path ID within vector node");
 				result.paths.push_back(std::move(shape));
 			}
-		} else Require(!value.isMember("paths"),value["paths"],path+"/paths","Paths require a vector node");
+		} else Require(!value.isMember("paths") && !value.isMember("symbol"),value,path,"Paths and symbols require a vector node");
 		if (value.isMember("mask")) {
 			const auto& mask = value["mask"]; const auto p = path+"/mask";
 			Fields(mask,p,{"paths","extensions"});
@@ -1749,7 +1902,7 @@ private:
 	size_t expressionCount = 0;
 	size_t eventStepCount = 0;
 	std::set<std::string> nodeIds;
-	unsigned nodeCount = 0;
+	unsigned nodeCount = 0, modelCount = 0;
 	std::vector<std::pair<std::string,std::string>> detailControls; // Controls naming a detail, with their JSON pointers.
 	// The (node, property) pairs that timeline tracks and bindings own, so
 	// ownership checks look a pair up instead of scanning every track.
@@ -1809,16 +1962,10 @@ void MarkupNode(const Node& node, std::string& output) {
 	// when the button itself participates in normal document flow.
 	if (node.control) output += "position:relative;";
 	if (node.mask) output += "mask-image:q4-mask(alpha);";
-	const auto blur = node.properties.find("backdrop-blur"), saturate = node.properties.find("backdrop-saturate");
-	const auto streak = node.properties.find("backdrop-streak");
-	if (blur != node.properties.end() || saturate != node.properties.end() || streak != node.properties.end()) {
-		const auto css = BackdropFilterCss(blur != node.properties.end() ? &blur->second : nullptr,
-			saturate != node.properties.end() ? &saturate->second : nullptr, streak != node.properties.end() ? &streak->second : nullptr);
-		if (css != "none") { output += "backdrop-filter:"; output += css; output += ';'; }
-	}
+	if (const auto css = NodeBackdropFilterCss(node); !css.empty()) { output += "backdrop-filter:"; output += css; output += ';'; }
 	for (const auto& [name,value] : node.properties) if (name != "text") {
 		if (name == "opacity") { if (value.data[0] < 1) { output += "filter:opacity("; output += value.Css(); output += ");"; } }
-		else if (name == "backdrop-blur" || name == "backdrop-saturate" || name == "backdrop-streak") continue; // Folded into backdrop-filter.
+		else if (name == "backdrop-blur" || name == "backdrop-saturate" || name == "backdrop-streak" || BackdropFaultIndex(name) >= 0) continue; // Folded into backdrop-filter.
 		else if (name == "image") { if (!HasImageCoordinates(node)) { output += "decorator:"; output += ImageDecorator(node,value.text); output += ';'; } }
 		else if (name == "image-offset-x" || name == "image-offset-y" || name == "image-scale-x" || name == "image-scale-y") continue;
 		else if (name == "image-fit" || name == "image-align-x" || name == "image-align-y" || name == "image-blend") continue; // Folded into the decorator.
@@ -1840,7 +1987,9 @@ Value Value::Interpolate(const Value& other, double fraction) const {
 	for (size_t i = 0; i < data.size(); ++i) result.data[i] = data[i] + (other.data[i]-data[i])*t;
 	if (type == ValueType::Colour) for (size_t i = 0; i < 3; ++i) {
 		const double premultiplied = data[i]*data[3]*(1-t)+other.data[i]*other.data[3]*t;
-		result.data[i] = result.data[3] > 0 ? premultiplied/result.data[3] : 0;
+		// Unpremultiplying can land a rounding step past 1, which a saved
+		// presentation (a language or renderer reload mid-fade) refuses.
+		result.data[i] = result.data[3] > 0 ? std::clamp(premultiplied/result.data[3],0.0,1.0) : 0;
 	}
 	return result;
 }
@@ -1906,7 +2055,7 @@ void DocumentModel::IndexNodes() {
 	}
 }
 bool HasImageCoordinates(const Node& node) {
-	return node.properties.contains("image-offset-x") || node.properties.contains("image-offset-y") ||
+	return node.type=="model" || node.properties.contains("image-offset-x") || node.properties.contains("image-offset-y") ||
 		node.properties.contains("image-scale-x") || node.properties.contains("image-scale-y");
 }
 std::string ImageDecorator(const Node& node, const std::string& source) {

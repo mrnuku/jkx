@@ -29,7 +29,8 @@ lists the pages that still do in `RETAINED_MP_ESCAPE_MISSING_PAGES` and
 hand-off pages (its `stock_<page>` programs). Both cards therefore present
 with `ui_retained` alone; `ui_retained 0` keeps the classic join panel and
 the stock in-match menu. A page that is built may still hand off what it
-cannot show (`classic_<page>`: the Match page's lists' rows past the card's)
+cannot show (`classic_<page>`: the Match page's team rows or series history
+past a full server's)
 without counting as missing. Players never see a mix of card and stock pages
 unless they opt in.
 
@@ -144,11 +145,14 @@ spectates or readies and closes the menu, as the stock buttons do.
 The team lists stand beside the selected player's statistics. Each list opens
 with a band in its team's color (#6AA42B Marine, #FF7B04 Strogg, #999999 for
 spectators, #8B964B for everyone outside team modes) holding the title and the
-team's score, then lists its players in the scoreboard's rows (section 14.14):
+team's score (the Marine and Strogg bands lead with their faction marks), then
+lists its players in the scoreboard's rows (section 14.14):
 a band at 0.08, or 0.29 with the orange marker for the player's own row; the speaker,
 crossed in red when the player is muted; the friend silhouette, 0.125 when the
-player is not a friend; the name, the score and the ping. The name, score and
-ping headings run once above the lists. The player's own team comes first
+player is not a friend; a skull while the player is dead or out of the
+Tourney, with the whole row at 0.50; the name, followed for a bot by the BOT
+tag on its olive plate; the score; the network-quality bars (four steps by
+ping, as on the held scoreboard, empty for a bot); and the ping. The name, score and ping headings run once above the lists. The player's own team comes first
 (Marines while spectating), then the other team, then the spectators, whose
 band shows only while there are any. Each row keeps its readable 24 dp pitch.
 The rows and team bands scroll below fixed column headings, with the existing
@@ -258,9 +262,10 @@ Teams is built:
   in the columns Match Control writes; the row chosen is lit in olive. Below
   them, the participants a substitution can bring in, and the latest result,
   so an action's outcome shows where it was taken. Choosing a row tells the
-  game, which checks every action against it. The card holds 32 team rows
-  and 16 participants; past them a list ends with the way to the stock page,
-  which shows them all.
+  game, which checks every action against it. The card holds 64 team rows,
+  a full 32-player server's sides, participants and 30 seats, invitations or
+  queue places, and all 32 participants a substitution can bring in; past
+  the team rows the list ends with the way to the stock page.
 - **The role.** The role an invitation or an assignment gives (Player,
   Captain, Coach or Substitute), a list that keeps its value on the game's
   menu as the stock choice does. Where a Duel side can be bound, the two
@@ -326,7 +331,10 @@ and for a list's row by the list's index in `RETAINED_MP_MATCH_LISTS` and
 the row's: the session sets the stock list's own selection on the game's
 menu and sends its token, as the stock list does. The card never sends text
 of its own, and the game checks every action again against its accepted
-view. A list's rows past the card's open the stock page (`classic_match`).
+view. The lists hold a full server's rows
+([Match list capacities](#match-list-capacities-5-november-2026)); past the
+team rows or the series history's a list's link opens the stock page
+(`classic_match`).
 
 ### The Settings page
 
@@ -380,7 +388,7 @@ which asks first in the stock confirmation.
 - **Join.** The mode and map, then the match state, the time left in the value
   color, the limit and the player count. Team modes show the two team cards,
   each the plate that joins its team: the header band in the team's color with
-  its name and score, its player count and, in CTF, its flag's state (at
+  its faction mark (the HUD's Marine or Strogg emblem), name and score, its player count and, in CTF, its flag's state (at
   base, taken or dropped). A team the stock balance rule refuses dims with its
   lock and reason and shakes when chosen. Auto join follows, focused, naming
   the team it picks, then Spectate. Deathmatch shows the three leaders with
@@ -407,7 +415,7 @@ again when one is chosen.
 
 At the end of a match the summary card covers the game's match summary
 (`guis/summary.gui`, section 14.14) as the Escape card covers its menu
-(`guis/menu/mp_summary.q4ui`, built by `tools/ui/retained_mp_summary.py`). It
+(`guis/menu/mp_summary.rui`, built by `tools/ui/retained_mp_summary.py`). It
 presents with `ui_retained` alone, since all its pages are built, and the
 stock summary stays for `ui_retained 0`, a mod's own `summary.gui` and an
 Arena Campaign match. It takes the Escape card's size, so the Players page it
@@ -495,11 +503,20 @@ then offered Players, Server and Console. The card's page
   its password, until the map changes.
 - **Players.** The players by client number, each row the scoreboard's with
   the player's team, the chosen one lit; a row's Accept names its client to
-  the game (`retained adminSelect <client>`). Kick, Ban and Force team switch
+  the game (`retained adminSelect <client>`). Opening the page on Players
+  focuses the chosen player's row, which scrolls a long list to it, as the
+  Players page reveals its selected row. Kick, Ban and Force team switch
   are the card's action plates, each with the chosen player beside it or,
   unavailable, why: no player chosen, the player's own row, a mode without
   teams, a managed match. They run the stock page's own actions, and the menu
-  stays open. View ban list asks a client's server for its list and opens
+  stays open. Kick and Ban ask first in the stock confirmation, which the
+  stock page did not (section 14.18: destructive actions use the stock
+  modal): titled as the plate, the question (`#str_231590`, `#str_231591`)
+  and under it the player's name in the value color. The dialog captures the
+  chosen player's client, connection identity and name as it opens, so YES
+  acts on exactly the player it names even if the selection changes beneath
+  it, and the game refuses the request if that player has left or their slot
+  was taken. NO and Back send nothing. View ban list asks a client's server for its list and opens
   PLAYER BAN LIST, the Create Server page's dialog over the game's list,
   where a row's Accept chooses a ban and REMOVE BAN lifts it.
 - **Server.** The stock page's settings drafted as the Vote page drafts a
@@ -844,9 +861,145 @@ optimized performance evidence.
 
 This is bounded menu coverage. The server's current `si_maxPlayers` CVar still
 caps configured matches at 16; the 32-slot fixtures do not qualify a 32-client
-network session. Full slot-identity safety, map catalogs beyond 48, physical
+network session. Full slot-identity safety, map catalogs beyond 128, physical
 devices, portrait/long-language layouts and optimized performance remain with
 UI-03/UI-02/UI-07. No requirement, resource or final gate is accepted here.
+
+## Faction marks, 5 November 2026
+
+The Welcome card's team cards and the Players lists' Marine and Strogg bands
+now carry their faction marks, as section 6 and the scoreboard's panels do:
+the HUD's `marinelogo` and `strogglogo` vectors in white, 20 dp on a team
+card before its name and 14 dp on a band before its title. Spectator and
+deathmatch bands carry none; every band's title starts after the mark's
+room, so the titles align. The Escape card grows by about 35 KB.
+
+Native checks place each team card's mark in its band before the name and
+show only the band's own team's mark. A Vulkan Team DM listen server with
+four bots, in German with `ui_autoJoin 0`, shows both marks on the Join page's
+cards and on the Players page's bands (`.tmp/ui-roadmap/faction-vk/`).
+
+## Players list marks and team refusals, 5 November 2026
+
+The Players lists (Escape, Welcome and the summary's Statistics page) now
+carry the held scoreboard's marks. The game publishes more states per row
+beside its existing `bot` (`PublishRetainedPlayers`): `dead`, for a playing
+player at no health or a Tourney player eliminated (spectators never count
+as dead); `bars`, the network-quality step with the held scoreboard's
+thresholds (4 to 60 ms, 3 to 120, 2 to 200, then 1; 0 for a bot or an empty
+row); and `bars_r`, `bars_g` and `bars_b`, that step's color (#B5C784 for
+three or four, #E3AD36 for two, #E46D56 for one).
+
+- A dead row shows the skull in its own 18 dp slot after the friend symbol
+  and stands at 0.50.
+- A bot's name is followed by the BOT tag (`#str_231231`), dark Lowpixel on
+  an olive plate at 0.85. Here the plate is the label's own background, so
+  it lacks the held scoreboard's 4 dp cut corner: a vector plate would cost
+  each row another node.
+- Every other row shows the four bars between the score and the ping, lit to
+  its step, unlit bars at 0.20 of the same color.
+- The name keeps at least 150 dp (155.7 dp on the Escape card), which the
+  generator enforces in every language.
+
+Each card declares 96 rows (32 for each list), so the marks are built for
+size. Each bar is one rectangle whose color binds to the game's published
+color: the held scoreboard's four drawn variants cost about 8 KB a row, and
+choosing the color in the document about 3 KB more. The marks still add about
+11 KB of source and seven nodes a row: Escape grows from 12.55 to 13.85 MB
+(6,932 to 7,604 nodes), the summary from 7.52 to 8.69 MB (4,142 to 4,814) and
+Welcome from 2.45 to 3.50 MB (1,555 to 2,227). Document loads
+(`openq4-retained-ui-benchmark --load`) grow with them. On this machine
+Welcome went from about 85 to 125-150 ms of document time in debugoptimized
+builds. The measurements ran beside other sessions' builds and spread
+widely, so an idle-machine figure remains part of UI-07.
+
+The stock team-refusal messages (`#str_202039` to `#str_202042`: a team with
+too many players, or the one the player is already on) were missing from the
+French and Italian tables, so those players read them in English on the
+Welcome card's team cards. The openQ4 tables now supply them.
+
+The native card test publishes a dead player, a bot and the bars' four steps
+with their colors. It checks the skull and dimming, the tag in place of the
+bars, each step's lit count and color, and the columns' order under their
+headings.
+
+In the engine, `tools/ui/capture_multiplayer_rosters.py` on OpenGL at 1280x720
+(staged at local `94b9daad5` with the working tree) passed all its checks
+in 15 captures. Its live deathmatch on `mp/q4dm1` shows both bots with BOT
+tags and no bars, and the local player, just killed, with the skull, the
+dimmed row and four lit bars. The 32-slot fixture views publish no step and
+show no bars. Evidence: `.tmp/ui-roadmap/rosters-gl/result.json`, SHA-256
+`db2201fbc8c93e614410a1f9e962fbb10fad3ffa0a2e60f7473fabe738941673`.
+
+## Kick and Ban confirmations, 5 November 2026
+
+Kick and Ban on the Admin page asked nothing first, as on the stock page, so
+one press removed or banned a player. They now open the stock confirmation
+described under [the Admin page](#the-admin-page), naming the player the
+dialog captured. The new questions are in all twelve shipped languages and fit
+two lines at 100 % text in each; the generator refuses one that would not. Above
+100 % the question and the name grow and the dialog with them.
+Force team switch still acts at once.
+
+The native Admin test opens each dialog, checks the name it shows, answers
+NO (nothing is sent), opens it again, changes the selection beneath it and
+answers YES: the request carries the player the dialog named. A fresh press
+on either plate opens its dialog rather than sending, alongside the existing
+held-press identity checks.
+
+The Admin page's player list did not bring the chosen player into view when it
+opened, so with a long list the selection could sit below the fold. Opening the
+page on Players now focuses that row (focus reveal scrolls it into view). A
+native check reopens the page with 30 players and the 29th chosen; the same
+check fails against the earlier card.
+
+The `mpadmin` engine capture now stops at the dialog and then presses YES:
+on Vulkan and OpenGL at 1280x720, on a listen server with bots, the dialog
+names the chosen bot, YES sends `mpAdminKick` and the server kicks it. The
+logs carry no retained-UI warnings. Evidence: `.tmp/ui-roadmap/admin-vk/` and
+`.tmp/ui-roadmap/match-gl/mpadmin/`.
+
+## Match list capacities, 5 November 2026
+
+The Match page's lists held fewer rows than Match Control can publish: 32
+team rows, though a full server's two sides and 32 participants alone need
+34; 16 replacements of 32; 6 proposal templates, so the 7th (the side-scoped
+Forfeit ballot of `94b9daad5`) handed off; and 16 of a map pool's 32 maps.
+The card now holds 64 team rows, 32 replacements, every proposal template
+(7), 32 pool maps and, as before, 24 steps of series history. The generator
+reads the counts from `MultiplayerGame.h`, and `PublishRetainedMatch`
+asserts each against Match Control's model at compile time: equal for the
+replacements, proposals, profiles, rule fields, pool and evidence; at least
+both sides and every client for the team rows; and no more than the model
+for the history.
+
+The model's own bounds are larger (128 team rows and 128 history steps), but
+the Escape card cannot hold them. At those counts it measured 16.4 MB, past
+the runtime's 16 MiB document source limit, and it no longer loaded. The card
+is now 14.9 MB (13.5 MB before). Team rows past a full server's, or a longer
+series history, still end their list with the way to the stock page.
+
+The native Match checks confirm each list's last declared row and that none
+follows it.
+The 14.9 MB card loads and presents in the engine: the `mpcard-triggers`
+capture opens the Match page on an OpenGL listen server
+(`.tmp/ui-roadmap/match-gl/mpcard-triggers/`).
+
+## Map catalogs, 24 October 2026
+
+The Vote and Admin pages' map choices held 48 maps a game type, so a server
+with a larger rotation offered only its first 48. The game's cap
+(`idMultiplayerGame::RETAINED_VOTE_MAPS`) is now 128, and the generators read
+it from the header for both choices' option slots, so the document and the
+game cannot drift. The choice's popup still shows eight rows and scrolls
+through the rest. The cap only bounds the host's local lists and their
+publication; nothing on the wire depends on it. The Escape card grows by
+about 0.8 MB (11.1 to 11.9 MB of source). A native check confirms both
+choices hold 128 options; stock content has fewer maps than the old cap, so
+no capture shows a list past it.
+
+Evidence: `.tmp/ui/map-catalogs/validation-evidence.json`, SHA-256
+`0739e6a2c678b065b424e8653d28ba5265f4f726807452b5fa5c7865ef31fe45`.
 
 ## Validation
 
@@ -1161,30 +1314,23 @@ The card's acceptance continues under `FLOW-046`.
 
 ## Known limitations
 
-- A Match Control list's rows past the card's hand off to the stock page,
-  and the stock menu then keeps the menu until it closes; the card does not
-  come back over it.
+- The Match page's team rows past 64 and series history past 24 steps hand
+  off to the stock page, and the stock menu then keeps the menu until it
+  closes. The Escape card is near the runtime's 16 MiB document limit.
 - The Admin page's console completes nothing with Tab, as the stock console
-  did, and its player list never scrolls the chosen row into view by itself.
-  Kick and Ban ask nothing first, as on the stock page.
+  did.
 - Choosing an unavailable action does not announce its reason to the
   accessibility text backing yet, and a controller gives no rumble.
 - The Team page has no Tourney queue or arena controls; Tourney offers what
   deathmatch does.
-- The stock team-refusal messages are English in French and Italian, whose
-  tables lack them.
 - [Player identity guards](player-identity.md) now protect local friend/mute
   marks, selections and retained player requests across slot reuse. Delayed
   remote voice-mute packets still name only a slot; their server-side race and
   identity protection for kick/admin targets remain under UI-03.
-- The Players lists still lack the BOT tag, dead-player mark and network-quality
-  bars used by the remastered scoreboard; their capacity and scrolling are
-  covered by the bounded increment above.
 - Left and right move focus between the lists and the statistics; they do not
   switch tabs as section 14.18 asks (decision D2 is open).
 - The Welcome card's Join page has no Watch for Tourney's arenas and no
-  place in the queue (neither has a model yet), and its team cards carry no
-  faction mark.
+  place in the queue (neither has a model yet).
 - The Settings pages have no model preview (retained documents have no 3D
   view).
 - Voice capture/playback, the meter and local test have since been implemented;
@@ -1197,8 +1343,9 @@ The card's acceptance continues under `FLOW-046`.
 - The kick list names its rows, and the game reads the row at the moment of
   the choice: a player leaving in that instant can shift the rows. The row
   then shows whom the call would kick before Call Vote sends it.
-- The map list holds 48 maps; a server with more for one game type lists the
-  first 48.
+- The Vote and Admin pages' map lists hold 128 maps a game type
+  ([map catalogs](#map-catalogs-24-october-2026)); a server with more lists
+  the first 128.
 - Check boxes take Left and Right as focus moves and change only on accept;
   sliders and closed lists step with them, as section 13.5 asks of cycling
   values. A list's value shows one frame after the game accepts it.
@@ -1206,8 +1353,9 @@ The card's acceptance continues under `FLOW-046`.
 - The Vote page's Vote Yes and Vote No keys and the Voice page's push-to-talk
   key show the keyboard bindings the session publishes, not a controller's
   (`INP-011`).
-- Narrower views than 4:3 (5:4, portrait) do not scale the card down yet
-  (`LAY-021`).
+- In views narrower than the card (5:4, portrait) the card now shrinks to
+  fit with its side margins ([narrow views](retained-screens.md#narrow-views-24-october-2026));
+  the portrait layouts of `LAY-021` beyond that remain.
 - The multiplayer smokes join with `ui_autoJoin 1`, so they never see the
   Welcome card, and the ones that drive and capture the stock in-match menu
   pin `ui_retained 0`, since the Escape card now covers it by default.

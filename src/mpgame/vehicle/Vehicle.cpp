@@ -45,6 +45,7 @@ rvVehicle::rvVehicle
 =====================
 */
 rvVehicle::rvVehicle ( void ) {
+	failedRestoreShutdown = false;
 	autoRight			= false;
 	hud					= NULL;
 	fovOffset			= 0.0f;
@@ -67,8 +68,9 @@ rvVehicle::rvVehicle ( void ) {
 rvVehicle::~rvVehicle ( void ) {
 	int i;
 	
-	// Force all the drivers out
-	for ( i = 0; i < positions.Num(); i ++ ) {
+	// Force all the drivers out, unless a refused load is deleting the map:
+	// their exit code would then run on partly restored state.
+	for ( i = 0; i < positions.Num() && !failedRestoreShutdown; i ++ ) {
 		idActor* driver = positions[i].GetDriver ( );
 		if ( !driver ) {
 			continue;
@@ -82,6 +84,16 @@ rvVehicle::~rvVehicle ( void ) {
 	}
 
 	positions.Clear ( );
+}
+
+/*
+================
+rvVehicle::PrepareFailedRestoreShutdown
+================
+*/
+void rvVehicle::PrepareFailedRestoreShutdown( void ) {
+	failedRestoreShutdown = true;
+	idActor::PrepareFailedRestoreShutdown();
 }
 
 /*
@@ -179,7 +191,14 @@ void rvVehicle::Save ( idSaveGame *savefile ) const {
 	
 	savefile->WriteInt( autoCorrectionBegin );
 
-	savefile->Write( &vfl, sizeof( vfl ) );
+	// One bit per flag in declaration order: the bytes a raw copy of the struct wrote.
+	static_assert( sizeof( vfl ) == ( 17 + 7 ) / 8, "flag struct layout changed" );
+	const bool vflBits[] = {
+		vfl.forward, vfl.backward, vfl.left, vfl.right, vfl.driver, vfl.locked, vfl.godmode,
+		vfl.frozen, vfl.disableWeapons, vfl.disableMovement, vfl.scripted, vfl.endWithIdle,
+		vfl.flipEject, vfl.dead, vfl.strafe, vfl.missileWarningOn, vfl.stalled
+	};
+	SaveCodec_WriteFlagBytes( *savefile, vflBits );
 
 	savefile->WriteFloat ( damageStaticChance );
 	
@@ -249,7 +268,25 @@ void rvVehicle::Restore ( idRestoreGame *savefile ) {
 	
 	savefile->ReadInt( (int&)autoCorrectionBegin );
 
-	savefile->Read( &vfl, sizeof( vfl ) );
+	bool vflBits[ 17 ];
+	SaveCodec_ReadFlagBytes( *savefile, vflBits );
+	vfl.forward = vflBits[ 0 ];
+	vfl.backward = vflBits[ 1 ];
+	vfl.left = vflBits[ 2 ];
+	vfl.right = vflBits[ 3 ];
+	vfl.driver = vflBits[ 4 ];
+	vfl.locked = vflBits[ 5 ];
+	vfl.godmode = vflBits[ 6 ];
+	vfl.frozen = vflBits[ 7 ];
+	vfl.disableWeapons = vflBits[ 8 ];
+	vfl.disableMovement = vflBits[ 9 ];
+	vfl.scripted = vflBits[ 10 ];
+	vfl.endWithIdle = vflBits[ 11 ];
+	vfl.flipEject = vflBits[ 12 ];
+	vfl.dead = vflBits[ 13 ];
+	vfl.strafe = vflBits[ 14 ];
+	vfl.missileWarningOn = vflBits[ 15 ];
+	vfl.stalled = vflBits[ 16 ];
 
 	savefile->ReadFloat ( damageStaticChance );
 	
@@ -891,11 +928,15 @@ void rvVehicle::Damage ( idEntity *inflictor, idEntity *attacker, const idVec3 &
 			idPlayer & driver = static_cast< idPlayer & >( *pos.mDriver.GetEntity() );
 
 			if ( driver.GetHud() ) {
+				// openQ4: the stock vehicle HUD caps its hit glow under reduced flashing
+				driver.GetHud()->SetStateBool( "reducedFlashing", cvarSystem->GetCVarBool( "ui_reducedFlashing" ) );
 				driver.GetHud()->HandleNamedEvent( "vehicleHit" );
 			}
 
 			if ( !stricmp( damageDef->GetString( "filter" ), "electrical" ) ) {
-				driver.GetHud()->HandleNamedEvent( "electricWarningOn" );
+				if ( driver.GetHud() ) {
+					driver.GetHud()->HandleNamedEvent( "electricWarningOn" );
+				}
 				PostEventMS( &EV_HUDShockWarningOff, spawnArgs.GetInt( "hud_shock_warning_time", "2500" ) );
 
 				if ( damage >= spawnArgs.GetInt( "electric_stall_damage", "20" ) ) {
@@ -1293,10 +1334,13 @@ void rvVehicle::UpdateHUD ( int position, idUserInterface* gui ) {
 		gui->State()->SetInt ( "vehicle_god", 0 );
 	}
 */
-	gui->SetStateFloat( "vehicle_health", health / spawnArgs.GetFloat( "health", "1" ) );
+	// Zero-health vehicles are invulnerable (including Awakening turrets).
+	// A missing shield is empty. Neither may feed 0/0 into GUI expressions.
+	const float maxHealth = spawnArgs.GetFloat( "health", "1" );
+	gui->SetStateFloat( "vehicle_health", maxHealth > 0.0f ? idMath::ClampFloat( 0.0f, 1.0f, health / maxHealth ) : 1.0f );
 	gui->SetStateInt ( "vehicle_armor",  0 );
 	gui->SetStateInt ( "vehicle_position", position );
-	gui->SetStateFloat ( "vehicle_shield", (float)shieldHealth.GetCurrentValue(gameLocal.time) / (float)shieldMaxHealth );
+	gui->SetStateFloat ( "vehicle_shield", shieldMaxHealth > 0 ? idMath::ClampFloat( 0.0f, 1.0f, (float)shieldHealth.GetCurrentValue(gameLocal.time) / (float)shieldMaxHealth ) : 0.0f );
 	gui->SetStateInt ( "vehicle_haz", hazardWarningTime != 0 );
 	gui->SetStateInt ( "vehicle_locked", IsLocked ( ) );
 	
@@ -1448,7 +1492,9 @@ void rvVehicle::UpdateIncomingProjectiles( void ) {
 		int length;
 
 		GetPosition( 0 )->mEyeAxis.ProjectVector( proj->GetPhysics()->GetOrigin() - GetOrigin(), localDir );
-		GetHud()->SetStateFloat ( "missiledir", localDir.ToAngles()[YAW] );
+		if ( GetHud() ) {
+			GetHud()->SetStateFloat ( "missiledir", localDir.ToAngles()[YAW] );
+		}
 
 		idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, refSound.referenceSoundHandle );
 

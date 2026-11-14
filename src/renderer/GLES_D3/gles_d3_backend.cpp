@@ -174,8 +174,9 @@ static void RB_GLESD3_PresentSceneTarget( void ) {
 	const int width = glConfig.vidWidth;
 	const int height = glConfig.vidHeight;
 
+	// the default target: the window, or a VR eye or virtual screen (OpenXR on Android)
 	glBindFramebuffer( GL_READ_FRAMEBUFFER, sourceFbo );
-	glBindFramebuffer( GL_DRAW_FRAMEBUFFER, 0 );
+	glBindFramebuffer( GL_DRAW_FRAMEBUFFER, (GLuint)R_DefaultFramebufferHandle() );
 	glReadBuffer( GL_COLOR_ATTACHMENT0 );
 
 	const bool scissorWasEnabled = glIsEnabled( GL_SCISSOR_TEST ) == GL_TRUE;
@@ -190,7 +191,7 @@ static void RB_GLESD3_PresentSceneTarget( void ) {
 
 	// leave the target framebuffer bound the way the frame loop expects, and
 	// re-bind the render texture so later commands still address it
-	glBindFramebuffer( GL_READ_FRAMEBUFFER, 0 );
+	glBindFramebuffer( GL_READ_FRAMEBUFFER, (GLuint)R_DefaultFramebufferHandle() );
 	glBindFramebuffer( GL_FRAMEBUFFER, sourceFbo );
 }
 
@@ -222,14 +223,14 @@ view clears neither depth nor stencil and disables both tests.
 static void RB_GLESD3_BeginDrawingView( void ) {
 	const viewDef_t *viewDef = backEnd.viewDef;
 
-	glViewport( tr.viewportOffset[0] + viewDef->viewport.x1,
-		tr.viewportOffset[1] + viewDef->viewport.y1,
+	glViewport( RB_TileOffsetX() + viewDef->viewport.x1,
+		RB_TileOffsetY() + viewDef->viewport.y1,
 		viewDef->viewport.x2 + 1 - viewDef->viewport.x1,
 		viewDef->viewport.y2 + 1 - viewDef->viewport.y1 );
 
 	// the scissor may be smaller than the viewport for subviews
-	glScissor( tr.viewportOffset[0] + viewDef->viewport.x1 + viewDef->scissor.x1,
-		tr.viewportOffset[1] + viewDef->viewport.y1 + viewDef->scissor.y1,
+	glScissor( RB_TileOffsetX() + viewDef->viewport.x1 + viewDef->scissor.x1,
+		RB_TileOffsetY() + viewDef->viewport.y1 + viewDef->scissor.y1,
 		viewDef->scissor.x2 + 1 - viewDef->scissor.x1,
 		viewDef->scissor.y2 + 1 - viewDef->scissor.y1 );
 	backEnd.currentScissor = viewDef->scissor;

@@ -17,6 +17,8 @@
 #include "mp/GameTypeIds.h"
 #include "mp/Buying.h"
 #include "mp/HitFeedback.h"
+#include "mp/ObjectiveMarkers.h"
+#include "mp/MvdMarkers.h"
 #include "../game/gamesys/HudLines.h"
 #include "mp/match/MatchRules.h"
 #include "mp/match/MatchSeries.h"
@@ -367,6 +369,7 @@ public:
 	void			ReceiveAndPlayVoiceData( const idBitMsg &inMsg );
 	void			ResetVoiceState( int client = -1 );
 	static void		ServerVoiceMute_f( const idCmdArgs& args );
+	static void		ServerAdminTarget_f( const idCmdArgs& args );
 	static void		ServerVoiceStats_f( const idCmdArgs& args );
 
 // jshepard: selects a map at random that will run with the current game type
@@ -597,7 +600,7 @@ public:
 
 	static void		Vote_f( const idCmdArgs &args );
 	static void		CallVote_f( const idCmdArgs &args );
-	void			ClientCallVote( vote_flags_t voteIndex, const char *voteValue );
+	void			ClientCallVote( vote_flags_t voteIndex, const char *voteValue, int kickIdentity = 0 );
 	void			ServerCallVote( int clientNum, const idBitMsg &msg );
 	void			ClientStartVote( int clientNum, const char *voteString );
 	void			ServerStartVote( int clientNum, vote_flags_t voteIndex, const char *voteValue );
@@ -609,7 +612,7 @@ public:
 	void			ExecuteVote( void );
 // RAVEN BEGIN
 // shouchard:  multiline vote handlers
-	void			ClientCallPackedVote( const voteStruct_t &voteData );
+	void			ClientCallPackedVote( const voteStruct_t &voteData, int kickIdentity = 0 );
 	void			ServerCallPackedVote( int clientNum, const idBitMsg &msg );
 	void			ClientStartPackedVote( int clientNum, const voteStruct_t &voteData );
 	void			ServerStartPackedVote( int clientNum, const voteStruct_t &voteData );
@@ -633,7 +636,7 @@ public:
 // shouchard:  added commands to mute/unmute voice chat
 	void			ClientVoiceMute( int clientNum, bool mute );
 	int				GetClientNumFromPlayerName( const char *playerName );
-	void			ServerHandleVoiceMuting( int clientSrc, int clientDest, bool mute );
+	void			ServerHandleVoiceMuting( int clientSrc, int clientDest, int identity, bool mute );
 // shouchard:  fixing a bug in multiplayer where round timer sounds (5 minute
 //             warning, etc.) don't go away at the end of the round.
 	void			ClearAnnouncerSounds( void );
@@ -648,7 +651,7 @@ public:
 		int			tourneyLimit;
 		int			timeLimit;
 		int			controlTime;
-		bool		buying;
+		int			buying;			// buyingMode_t
 		bool		autoBalance;
 		bool		shuffleTeams;
 	} serverAdminData_t;
@@ -798,6 +801,12 @@ public:
 	// game.  Keep its staging and review presentation behind the campaign token
 	// so ordinary multiplayer retains the stock ready, spectate and camera flow.
 	bool			IsArenaCampaignMatch( void ) const;
+	// Instagib (si_instagib): a modifier over any game type, not a game type of
+	// its own. Everyone carries an unlimited railgun and the gauntlet, a hit
+	// from another player kills, falls do no harm, and the map's pickups are
+	// not spawned. It is latched with the game type when a map loads or
+	// restarts, on every peer, so a match never changes rules half way.
+	bool			IsInstagib( void ) const { return instagib; }
 	bool			ArenaCampaignLocksPlayers( void ) const;
 	bool			ArenaCampaignAllowsFreeLook( void ) const;
 	// The local view is an Arena presentation shot rather than gameplay: the
@@ -816,6 +825,12 @@ public:
 	// menu during a live Arena match: Resume, Restart match, Settings and
 	// Leave match. The retained card covers it like the menu's own card.
 	bool			IsArenaPauseMenuOpen( void ) const { return currentMenu == MP_MENU_ARENA_PAUSE; }
+	// Restart match resets the live match in place. The campaign authorizes
+	// one restart by setting ui_arenaRestartMatch to the match's token and
+	// running serverMapRestart, which then comes here instead of the
+	// administration guard; clearing the CVar tells the campaign it happened.
+	bool			ArenaCampaignRestartAuthorized( void ) const;
+	void			RestartArenaCampaignMatch( void );
 	// openq4_arenaCeremony: drives a local Arena match without device input.
 	void			DebugArenaCampaignCeremony( const idCmdArgs &args );
 	void			AdvanceArenaCampaignCeremony( void );
@@ -902,6 +917,11 @@ public:
 	static const char*	teamNames[ TEAM_MAX ];
 
 private:
+	bool			instagib;				// si_instagib as latched by SetGameType
+	bool			instagibRestartPending;	// a restart is queued to apply a new si_instagib
+	bool			InstagibWanted( void ) const;
+	void			CheckInstagibChange( void );
+
 	static const char	*MPGuis[];
 	static const char	*ThrottleVars[];
 	static const char	*ThrottleVarsInEnglish[];
@@ -1049,6 +1069,10 @@ private:
 						const mpCompetitionSeries &series,
 						const mpCompetitionSeriesReport &report,
 						uint64_t seriesId, uint64_t linkedSessionId );
+	bool			AbortUnstartedCompetitionSeriesMap(
+						mpCompetitionSeries &series,
+						mpCompetitionSeriesReport &report,
+						uint64_t seriesId, uint64_t linkedSessionId ) const;
 	bool			InitializeCompetitionSeriesReport(
 						const mpCompetitionSeries &series, uint64_t seriesId,
 						const int contestantSlots[ MP_SERIES_SIDE_COUNT ],
@@ -1156,6 +1180,10 @@ private:
 						roundState_t to ) const;
 	void			BeginArenaCampaignResult( void );
 	void			UpdateArenaCampaignResult( void );
+	// Publishes a decided, contested result (ui_arenaDecidedResult) for as long
+	// as the ceremony holds it back, so the campaign keeps it if the player
+	// leaves or quits before the handoff.
+	void			PublishArenaCampaignDecidedResult( void );
 	// Resets every ceremony, camera and introduction field. No HUD events and
 	// no renderer calls, so the constructor and ClearMap can share it.
 	void			ResetArenaCampaignCeremonyState( void );
@@ -1215,6 +1243,9 @@ private:
 	int				arenaPresentationVictor;
 	int				arenaPresentationFocus;
 	bool			arenaPresentationBlurEnabled;
+	// Completed serverMapRestart resets, so the Arena's Restart match can tell
+	// a restart from one MapRestart refused or turned into a map reload.
+	int				mapRestartCount;
 	// The connect-time join screen is a compact panel drawn over a live view of
 	// the map, so it borrows the same Raven special-effect blur the arena
 	// presentation uses and holds it for as long as that panel is up.
@@ -1274,6 +1305,7 @@ private:
 	static const int RETAINED_SUMMARY_CHAT = 10;
 	static const int RETAINED_SUMMARY_AWARDS = 3;
 	void			PublishRetainedSummary( idUserInterface *card, bool &changed );
+	bool			PublishRetainedBuy( idUserInterface *card );
 	// Marks or unmarks a friend: the platform's friends service where there is
 	// one, and the player's own mark, which the lists and scoreboard show.
 	void			ToggleFriend( int client );
@@ -1288,12 +1320,16 @@ private:
 		RVF_MAP, RVF_GAMETYPE, RVF_TIMELIMIT, RVF_FRAGLIMIT, RVF_CAPTURELIMIT, RVF_TOURNEYLIMIT, RVF_CONTROLTIME,
 		RVF_BALANCE, RVF_SHUFFLE, RVF_RESTART, RVF_BUYING, RVF_KICK, RVF_COUNT
 	};
-	static const int RETAINED_VOTE_MAPS = 48;
+	static const int RETAINED_VOTE_MAPS = 128;
 	static const int RETAINED_VOTE_LINES = 6;
 	int				retainedVoteDraft[ RVF_COUNT ];
 	idStr			retainedVoteMap;
 	idList<int>		retainedVoteMaps;
 	idList<int>		retainedVoteKick;
+	idStr			retainedVoteKickCatalog;
+	int				retainedVoteKickIdentity = 0;
+	bool			retainedVoteKickStale = false;
+	bool			SetRetainedVoteKick( int row, const char *catalog );
 	bool			retainedVoteMapsRequested;
 	void			ResetRetainedVoteDraft( void );
 	void			RetainedVoteChoices( void );
@@ -1323,6 +1359,7 @@ private:
 	bool			retainedAdminValid;
 	int				retainedAdminState;
 	int				retainedAdminClient;		// the player chosen, by client number (-1: none)
+	idStr			retainedAdminIdentity;
 	int				retainedAdminBan;			// the ban chosen, by row (-1: none)
 	int				retainedAdminDraft[ RVF_COUNT ];
 	idStr			retainedAdminMap;
@@ -1352,15 +1389,21 @@ private:
 	void			PublishRetainedSettings( idUserInterface *card, bool &changed );
 	// The Escape card's Match page (section 14.18): Match Control, mirrored
 	// from the game's own projection of it on the menu (the match_* states),
-	// the status lines one key each and the lists' rows up to the card's
-	// rows for each (past them the page offers the stock page).
+	// the status lines one key each and each list's rows. The replacements,
+	// proposals, profiles, rule fields, map pool and evidence hold every row
+	// Match Control can (MatchControlModel.h); the team rows hold a full
+	// 32-player server's sides, participants and 30 seats, invitations or
+	// queue places, and the series history 24 steps. Past those two (the
+	// Escape card is near the runtime's 16 MiB document limit) a list ends
+	// with the way to the stock page. tools/ui/retained_mp_menus.py reads
+	// these numbers; PublishRetainedMatch asserts them against the model.
 	static const int RETAINED_MATCH_STATUS_LINES = 6;
-	static const int RETAINED_MATCH_TEAM_ROWS = 32;
-	static const int RETAINED_MATCH_REPLACEMENT_ROWS = 16;
-	static const int RETAINED_MATCH_PROPOSAL_ROWS = 6;
+	static const int RETAINED_MATCH_TEAM_ROWS = 64;
+	static const int RETAINED_MATCH_REPLACEMENT_ROWS = 32;
+	static const int RETAINED_MATCH_PROPOSAL_ROWS = 7;
 	static const int RETAINED_MATCH_PROFILE_ROWS = 16;
 	static const int RETAINED_MATCH_RULE_ROWS = 34;
-	static const int RETAINED_MATCH_SERIES_MAP_ROWS = 16;
+	static const int RETAINED_MATCH_SERIES_MAP_ROWS = 32;
 	static const int RETAINED_MATCH_HISTORY_ROWS = 24;
 	static const int RETAINED_MATCH_EVIDENCE_ROWS = 5;
 	void			PublishRetainedMatch( idUserInterface *card, bool &changed );
@@ -1403,6 +1446,8 @@ private:
 	vote_flags_t	vote;					// active vote or VOTE_NONE
 	int				voteTimeOut;			// when the current vote expires
 	int				voteExecTime;			// delay between vote passed msg and execute
+	int				voteKickIdentity = 0;	// connection captured when the server starts a kick vote
+	bool			VoteKickTargetCurrent( void ) const;
 	int				yesVotes;				// counter for yes votes
 	int				noVotes;				// and for no votes
 	int				voteEligibleCount;		// frozen electorate size for the active inherited vote
@@ -1410,6 +1455,7 @@ private:
 	idStr			voteString;				// the vote string ( client )
 	bool			voted;					// hide vote box ( client )
 	int				kickVoteMap[ MAX_CLIENTS ];
+	int				kickVoteMapIdentities[ MAX_CLIENTS ] = {};
 // RAVEN BEGIN
 // shouchard:  names for kickVoteMap
 	idStr			kickVoteMapNames[ MAX_CLIENTS ];
@@ -1490,6 +1536,16 @@ private:
 	int				hudMatchState;
 	// the respawn prompt last published (oq4_respawn fades it in as it appears)
 	int				hudRespawn;
+	// Dead Zone's score pulse: the scores last seen on this map and when the
+	// pulse last faded, so it starts clean on each map and fades by time
+	// the HUD and game clocks PublishRemasteredHud last published for: a frame
+	// drawn again inside one tic publishes nothing
+	idUserInterface *hudPublishGui;
+	int				hudPublishRealTime;
+	int				hudPublishTime;
+	bool			hudZoneScoresValid;
+	int				hudZoneScores[ 2 ];
+	int				hudZonePulseTime;
 	// the held Remastered scoreboard's scroll in rows, the most it scrolls, and
 	// whether ui_scoreboardScrolls last said it does
 	int				remasteredScoreboardScroll;
@@ -1524,6 +1580,7 @@ public:
 	// openQ4: live damage numbers for the local view.  Client side only, but
 	// a listen server host stages into the same slab.
 	rvDamageNumbers			damageNumbers;
+	rvObjectiveMarkers		objectiveMarkers;
 
 private:
 
@@ -1531,6 +1588,10 @@ private:
 
 	int				lastReadyToggleTime;
 	bool			pureReady;				// defaults to false, set to true once server game is running with pure checksums
+	// openQ4: match state last compared for MVD markers; primed while recording
+	mpMVDMarkerState mvdMarkerState;
+	bool			mvdMarkersPrimed;
+	void			PublishMVDMarkers( void );
 	bool			currentSoundOverride;
 	int				switchThrottle[ 3 ];
 	static void		SendReady( bool isReady );
@@ -1566,8 +1627,8 @@ private:
 
 	int				GetPlayerRank( idPlayer* player, bool& isTied );
 	idPlayer*		GetRankLeader( void );
-	char*			GetPlayerRankText( idPlayer* player );
-	char*			GetPlayerRankText( int rank, bool tied, int score );
+	const char*		GetPlayerRankText( idPlayer* player );
+	const char*		GetPlayerRankText( int rank, bool tied, int score );
 
 	const char*		BuildSummaryListString( idPlayer* player, int rankedScore );
 

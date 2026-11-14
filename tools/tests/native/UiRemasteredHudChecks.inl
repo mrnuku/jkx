@@ -9,17 +9,17 @@ static Viewport RemasteredViewport(int width, int height) {
 	return viewport;
 }
 
-// The engine peer's layout values for a viewport (RetainedHud.cpp).
+// The engine peer's layout values for a viewport and the window's safe-area
+// insets it carries (RetainedHud.cpp, through the shared HudLayoutFor).
+static StateValues RemasteredLayout(const Viewport& viewport, float scale = 1, float insetPercent = 0, int hudWidth = 1) {
+	const auto layout = HudLayoutFor(float(viewport.width),float(viewport.height),viewport.DpRatio(),
+		{viewport.safeLeft,viewport.safeTop,viewport.safeRight,viewport.safeBottom},hudWidth,insetPercent,scale);
+	return {{"hud.width",double(layout.width)},{"hud.height",double(layout.height)},{"hud.left",double(layout.left)},
+		{"hud.right",double(layout.right)},{"hud.top",double(layout.top)},{"hud.bottom",double(layout.bottom)},
+		{"hud.scale",double(layout.scale)},{"hud.centerScale",double(layout.centerScale)}};
+}
 static StateValues RemasteredLayout(int width, int height, float scale = 1, float insetPercent = 0, int hudWidth = 1) {
-	const float ratio = std::min(height/720.f,width/960.f);
-	const float w = width/ratio, h = height/ratio;
-	const float cap = hudWidth == 0 ? 1280.f : hudWidth == 1 ? 720.f*64.f/27.f : w;
-	const float side = std::max(0.f,(w-std::min(w,cap))*.5f);
-	const float inset = insetPercent*.01f;
-	const float span = w-2*(side+inset*w);
-	return {{"hud.width",double(w)},{"hud.height",double(h)},{"hud.left",double(side+inset*w)},{"hud.right",double(side+inset*w)},
-		{"hud.top",double(inset*h)},{"hud.bottom",double(inset*h)},{"hud.scale",double(scale)},
-		{"hud.centerScale",double(std::min(scale,std::max(.25f,span/690.f)))}};
+	return RemasteredLayout(RemasteredViewport(width,height),scale,insetPercent,hudWidth);
 }
 
 // The HUD layout preference the documents read (ui_hudLayout: 1 Remastered, 2 Minimal).
@@ -28,6 +28,230 @@ static void RemasteredLayoutPreference(ScreenHost& host, double layout) { host.c
 static bool Shown(const Runtime& runtime, const std::string& id) {
 	const auto value = runtime.PresentedValue(id,"display");
 	return value && value->text != "none";
+}
+
+// Section 13.3 and LAY-016 on the HUD, with the window's safe-area insets of
+// a phone in portrait and in landscape. Every node placed on an edge anchor
+// (its box follows hud.left, hud.top, hud.right or hud.bottom) keeps those
+// edges inside the safe area, an edge midpoint (its margin follows them)
+// centres on the safe area's height, and everything a readout on one draws
+// (each text, vector and picture under it that shows) stays inside it. A
+// draw belongs to the readout whose box holds all of it, since boxes run
+// wider than their words and art. What a twin without insets draws past an
+// edge of the view (the objectives bar, art past the stock canvas) may run
+// under that edge's inset; what it keeps on the screen must stay in the safe
+// area. The root, and every full-screen effect filling it, still fills the
+// view, and a view that loses its insets lays out as the twin.
+static void CheckRemasteredHudSafeArea(ScreenHost& host, const char* path) {
+	const auto source = Read(path);
+	Document document; std::vector<Diagnostic> diagnostics;
+	Check(document.Load(source,diagnostics),"a Remastered HUD loads for the safe-area probe");
+	const auto& model = document.Model();
+	std::string name = path;
+	std::replace(name.begin(),name.end(),'\\','/');
+	name = name.substr(name.rfind("guis/"));
+	const std::function<bool(const Expression&)> edge = [&](const Expression& expression) {
+		return expression.state == "hud.left" || expression.state == "hud.top" || expression.state == "hud.right" ||
+			expression.state == "hud.bottom" || std::any_of(expression.args.begin(),expression.args.end(),edge);
+	};
+	std::map<std::string,std::set<std::string>> placed;   // each edge-placed node's anchored edges
+	for (const auto& binding : model.bindings)
+		if ((binding.property == "left" || binding.property == "top" || binding.property == "right" || binding.property == "bottom" ||
+			binding.property == "margin-top") && std::any_of(binding.values.begin(),binding.values.end(),edge))
+			placed[binding.node].insert(binding.property);
+	struct Readout { std::string id; std::vector<std::string> ancestors, clips; };
+	std::vector<Readout> readouts, fills;
+	std::vector<std::string> ancestors, clips;
+	const auto full = [](const Node& node) {
+		const auto length = [&](const char* key, double value, const char* unit) {
+			const auto found = node.properties.find(key);
+			return found != node.properties.end() && found->second.data[0] == value && found->second.unit == unit;
+		};
+		return length("left",0,"dp") && length("top",0,"dp") && length("width",100,"%") && length("height",100,"%");
+	};
+	const std::function<void(const Node&,bool,bool)> collect = [&](const Node& node, bool on, bool filling) {
+		on = on || placed.contains(node.id);
+		filling = filling && (node.id == model.root.id || full(node));
+		if (on && node.type != "group") readouts.push_back({node.id,ancestors,clips});
+		if (filling && node.id != model.root.id) fills.push_back({node.id,ancestors,clips});
+		// A clipping group or a mask bounds what shows of its subtree.
+		const auto overflow = node.properties.find("overflow");
+		const bool clipping = node.mask.has_value() || (overflow != node.properties.end() && overflow->second.text != "visible");
+		ancestors.push_back(node.id);
+		if (clipping) clips.push_back(node.id);
+		for (const auto& child : node.children) collect(child,on,filling);
+		if (clipping) clips.pop_back();
+		ancestors.pop_back();
+	};
+	collect(model.root,false,true);
+	const auto savedCVars = host.cvars;
+	RemasteredLayoutPreference(host,1);
+	// `runtime` takes the insets; `twin` is driven alike and never has them.
+	Runtime runtime(host), twin(host); std::string error; Runtime::EventEffects effects;
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/hud/safe-area.rui",diagnostics) && twin.Initialize() &&
+		twin.LoadDocument(source,"guis/hud/safe-area.rui",diagnostics),"the HUD loads into a runtime and its twin for the safe-area probe");
+	StateValues values;
+	for (const auto& [key,value] : StateValues{{"player_health",100.0},{"player_healthpct",1.0},{"player_armor",57.0},{"player_armorpct",.57},
+		{"player_ammo",36.0},{"player_totalammo",50.0},{"player_clip_size",50.0},{"player_ammopct",.72},{"player_weapon",5.0},
+		{"ammoIcon",std::string("item_nailgun")},{"weapicon",std::string("gun_nailgun")},{"weapon0",true},{"weapon5",true},
+		{"weapon5_index",1.0},{"weapon5_ammo",86.0},{"weaponcount",2.0},{"player_idealweapon",5.0},{"weaponname",std::string("NAILGUN")},
+		{"itemtext",std::string("Armor Shard")},{"itemicon",std::string("item_armorshard")},{"vehicle_health",1.0}})
+		if (model.state.contains(key)) values[key] = value;
+	const auto both = [&](const StateValues& state, double now) {
+		return runtime.SetState(state,error,now) && twin.SetState(state,error,now);
+	};
+	const auto run = [&](const std::string& event, double now) {
+		return runtime.RunEvent(event,now,effects,error) && twin.RunEvent(event,now,effects,error);
+	};
+	double now = 0;
+	Check(both(values,now) && run("hudJoin",now),"the HUD joins for the safe-area probe");
+	// Everything that comes up, at once, for each shape: notices, pickups, the
+	// strip, the transmission display, boss bars, warnings and messages. The
+	// interactive brackets follow their target in the world: no readout.
+	const auto raises = [](const std::string& event) {
+		if (event.find("Brackets") != std::string::npos) return false;
+		for (const char* prefix : {"hide","fade","clear","oq4_close","leave","hudJoin","onInit"}) if (event.starts_with(prefix)) return false;
+		for (const char* suffix : {"Done","done","Down","_off","Off","Out","Hide","Clear"}) if (event.ends_with(suffix)) return false;
+		return true;
+	};
+	std::vector<std::string> raised;
+	for (const auto& [event,program] : model.events) if (raises(event)) raised.push_back(event);
+	const auto hidden = [](Runtime& view, const std::string& id) {
+		const auto display = view.PresentedValue(id,"display");
+		const auto opacity = view.PresentedValue(id,"opacity");
+		return (display && display->text == "none") || (opacity && opacity->type == ValueType::Number && opacity->data[0] <= 0);
+	};
+	const auto concealed = [&](Runtime& view, const Readout& readout) {
+		return hidden(view,readout.id) || std::any_of(readout.ancestors.begin(),readout.ancestors.end(),[&](const auto& id) { return hidden(view,id); });
+	};
+	// What shows of a readout: its box inside every clipping group over it.
+	const auto shown = [&](Runtime& view, const Readout& readout, Bounds& box) {
+		if (concealed(view,readout) || !view.GetBounds(readout.id,box)) return false;
+		float left = box.x, top = box.y, right = box.x+box.width, bottom = box.y+box.height;
+		for (const auto& clip : readout.clips) {
+			Bounds frame;
+			if (!view.GetBounds(clip,frame)) return false;
+			left = std::max(left,frame.x); top = std::max(top,frame.y);
+			right = std::min(right,frame.x+frame.width); bottom = std::min(bottom,frame.y+frame.height);
+		}
+		box = {left,top,right-left,bottom-top};
+		return box.width >= 1 && box.height >= 1;
+	};
+	const auto snapshot = [&](Runtime& view) {
+		std::map<std::string,Bounds> boxes;
+		for (const auto& readout : readouts) {
+			Bounds box;
+			if (shown(view,readout,box)) boxes[readout.id] = box;
+		}
+		return boxes;
+	};
+	// Each readout's drawing: the lit extent of every draw its box holds whole
+	// (the smallest box holding it wins).
+	struct Extent { float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f; };
+	const auto drawings = [&](Runtime& view) {
+		std::vector<std::pair<const Readout*,Bounds>> regions;
+		for (const auto& readout : readouts) {
+			Bounds box;
+			if (!concealed(view,readout) && view.GetBounds(readout.id,box) && box.width > 0 && box.height > 0) regions.push_back({&readout,box});
+		}
+		std::map<std::string,std::vector<Extent>> result;
+		for (const auto& draw : host.draws) {
+			Extent lit;
+			for (const auto& vertex : draw.vertices) if (vertex.a > 0) {
+				lit.x0 = std::min(lit.x0,vertex.x); lit.y0 = std::min(lit.y0,vertex.y); lit.x1 = std::max(lit.x1,vertex.x); lit.y1 = std::max(lit.y1,vertex.y);
+			}
+			if (lit.x1 < lit.x0) continue;
+			const Readout* owner = nullptr; float area = 0;
+			for (const auto& [readout,box] : regions)
+				if (lit.x0 >= box.x-1 && lit.y0 >= box.y-1 && lit.x1 <= box.x+box.width+1 && lit.y1 <= box.y+box.height+1 &&
+					(!owner || box.width*box.height < area)) owner = readout, area = box.width*box.height;
+			if (owner) result[owner->id].push_back(lit);
+		}
+		return result;
+	};
+	for (const auto& shape : {SafeShape{1080,2400,0,96,0,48},SafeShape{2400,1080,96,0,24,40}}) {
+		const Viewport plain = RemasteredViewport(shape.width,shape.height);
+		Check(both(RemasteredLayout(plain),now += .1),"the HUD takes a view without insets");
+		for (const auto& event : raised) Check(run(event,now += .001),"a HUD event runs for the safe-area probe");
+		runtime.Frame(plain,now += .5); twin.Frame(plain,now);
+		Viewport viewport = plain;
+		viewport.safeLeft = shape.left; viewport.safeTop = shape.top; viewport.safeRight = shape.right; viewport.safeBottom = shape.bottom;
+		const auto inset = RemasteredLayout(viewport);
+		Check(runtime.SetState(inset,error,now += .1),error.c_str());
+		host.draws.clear();
+		runtime.Frame(viewport,now += .5);
+		const auto drawn = drawings(runtime);
+		host.draws.clear();
+		twin.Frame(plain,now);
+		const auto unset = drawings(twin);
+		const float w = float(shape.width), h = float(shape.height), dp = viewport.DpRatio();
+		Check(Near(dp,std::min((h-shape.top-shape.bottom)/720,(w-shape.left-shape.right)/960),.0001f),"the HUD canvas fits the safe area");
+		Check(Near(float(std::get<double>(inset.at("hud.top"))*dp),shape.top,.01f) &&
+			Near(float(std::get<double>(inset.at("hud.bottom"))*dp),shape.bottom,.01f) &&
+			float(std::get<double>(inset.at("hud.left"))*dp) >= shape.left-.01f && float(std::get<double>(inset.at("hud.right"))*dp) >= shape.right-.01f,
+			"each edge anchor keeps at least the window's inset");
+		const auto fillsView = [&](const std::string& id) {
+			Bounds box;
+			const bool filled = runtime.GetBounds(id,box) && Near(box.x,0,1) && Near(box.y,0,1) && Near(box.width,w,1) && Near(box.height,h,1);
+			if (!filled) std::fprintf(stderr,"%s %gx%g: %s at %.1f,%.1f %.1fx%.1f does not fill the view\n",name.c_str(),w,h,id.c_str(),
+				box.x,box.y,box.width,box.height);
+			return filled;
+		};
+		Check(fillsView(model.root.id) && std::all_of(fills.begin(),fills.end(),[&](const auto& fill) { return concealed(runtime,fill) || fillsView(fill.id); }),
+			"the HUD root and the full-screen effects filling it stay full-bleed");
+		const float left = shape.left-1, top = shape.top-1, right = w-shape.right+1, bottom = h-shape.bottom+1;
+		size_t outside = 0, middles = 0;
+		const float middle = shape.top+(h-shape.top-shape.bottom)/2;
+		for (const auto& [id,edges] : placed) {
+			Bounds box;
+			if (!runtime.GetBounds(id,box) || (box.width <= 0 && box.height <= 0)) continue;
+			middles += edges.contains("margin-top");
+			if ((!edges.contains("left") || box.x >= left) && (!edges.contains("top") || box.y >= top) &&
+				(!edges.contains("right") || box.x+box.width <= right) && (!edges.contains("bottom") || box.y+box.height <= bottom) &&
+				(!edges.contains("margin-top") || Near(box.y+box.height/2,middle,1))) continue;
+			std::fprintf(stderr,"%s %dx%d: %s at %.1f,%.1f %.1fx%.1f leaves the safe area %.0f,%.0f-%.0f,%.0f or its middle %.1f\n",
+				name.c_str(),shape.width,shape.height,id.c_str(),box.x,box.y,box.width,box.height,left+1,top+1,right-1,bottom-1,middle);
+			++outside;
+		}
+		const bool sides = model.state.contains("hud.top") && std::any_of(placed.begin(),placed.end(),[](const auto& entry) {
+			return entry.first == "anchor-cl" || entry.first == "anchor-cr";
+		});
+		Check(!sides || middles > 0,"the edge midpoints centre on the safe area");
+		size_t owned = 0;
+		for (const auto& [id,extents] : drawn) {
+			// The edges past which the twin draws this readout off the screen.
+			bool offLeft = false, offTop = false, offRight = false, offBottom = false;
+			if (const auto found = unset.find(id); found != unset.end()) for (const auto& lit : found->second) {
+				offLeft = offLeft || lit.x0 < -1; offTop = offTop || lit.y0 < -1; offRight = offRight || lit.x1 > w+1; offBottom = offBottom || lit.y1 > h+1;
+			}
+			for (const auto& lit : extents) {
+				++owned;
+				if ((offLeft || lit.x0 >= left) && (offTop || lit.y0 >= top) && (offRight || lit.x1 <= right) && (offBottom || lit.y1 <= bottom)) continue;
+				std::fprintf(stderr,"%s %dx%d: %s draws at %.1f,%.1f-%.1f,%.1f, outside the safe area %.0f,%.0f-%.0f,%.0f\n",name.c_str(),shape.width,
+					shape.height,id.c_str(),lit.x0,lit.y0,lit.x1,lit.y1,left+1,top+1,right-1,bottom-1);
+				++outside;
+			}
+		}
+		Check(placed.empty() || owned > 0,"the safe-area probe sees readouts drawn on the edge anchors");
+		Check(outside == 0,"every edge anchor and every readout on one stands in the safe area");
+		// The insets go: every readout returns to where the twin has it.
+		Check(runtime.SetState(RemasteredLayout(plain),error,now += .1),error.c_str());
+		runtime.Frame(plain,now += .5); twin.Frame(plain,now);
+		const auto after = snapshot(runtime), still = snapshot(twin);
+		Check(after.size() == still.size() && std::all_of(still.begin(),still.end(),[&](const auto& entry) {
+			const auto found = after.find(entry.first);
+			const Bounds box = found != after.end() ? found->second : Bounds{-1,-1,-1,-1};
+			const bool same = Near(box.x,entry.second.x,.01f) && Near(box.y,entry.second.y,.01f) && Near(box.width,entry.second.width,.01f) &&
+				Near(box.height,entry.second.height,.01f);
+			if (!same) std::fprintf(stderr,"%s %dx%d: %s stands at %.1f,%.1f %.1fx%.1f, not at %.1f,%.1f %.1fx%.1f\n",name.c_str(),shape.width,
+				shape.height,entry.first.c_str(),box.x,box.y,box.width,box.height,entry.second.x,entry.second.y,entry.second.width,entry.second.height);
+			return same;
+		}),"a HUD that loses its insets lays every readout out as one that never had them");
+	}
+	std::printf("%s: %zu edge-placed nodes, %zu readouts, %zu full-screen layers, %zu events raised\n",name.c_str(),placed.size(),readouts.size(),
+		fills.size(),raised.size());
+	Check(host.errors == 0,"no HUD safe-area diagnostics");
+	host.cvars = savedCVars;
 }
 
 // Grain must cover the full swept area, including the instant either side
@@ -40,7 +264,7 @@ static void CheckStroggGaugeGrain(ScreenHost& host, const std::string& source) {
 	std::vector<Diagnostic> diagnostics;
 	std::string error;
 	Runtime::EventEffects effects;
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/hud/strogg-grain.q4ui",diagnostics),"Strogg grain document loads");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/hud/strogg-grain.rui",diagnostics),"Strogg grain document loads");
 	StateValues values=RemasteredLayout(1280,720);
 	values.insert({{"player_health",100.0},{"player_healthpct",1.0},{"player_armor",100.0},{"player_armorpct",1.0},
 		{"player_ammo",50.0},{"player_totalammo",100.0},{"player_clip_size",50.0},{"player_ammopct",1.0}});
@@ -98,7 +322,7 @@ static void CheckStroggGaugeGrain(ScreenHost& host, const std::string& source) {
 
 static void CheckHudInstruments(ScreenHost& host, const std::string& source, bool strogg) {
 	Runtime runtime(host); std::vector<Diagnostic> diagnostics; std::string error; Runtime::EventEffects effects;
-	Check(runtime.LoadDocument(source,"instruments.q4ui",diagnostics),"HUD instruments load");
+	Check(runtime.LoadDocument(source,"instruments.rui",diagnostics),"HUD instruments load");
 	auto state=RemasteredLayout(1280,720);
 	state.insert({{"player_health",100.0},{"player_healthpct",1.0}});
 	Check(runtime.SetState(state,error,0) && runtime.RunEvent("hudJoin",0,effects,error),"instruments start");
@@ -160,6 +384,103 @@ static void CheckHudInstruments(ScreenHost& host, const std::string& source, boo
 	Check(host.errors==0,"HUD instruments have no runtime diagnostics");
 }
 
+// Section 14.5's Remastered motion (version 1.44): the strip opens and
+// closes instead of cutting, one ring travels from the slot it left, a
+// refusal shakes it red and throbs an empty weapon's sign, a tick marks the
+// weapon a quick switch returns to, and reduced motion keeps every cue but
+// none of the travel. The Strogg strip tunes in about its row.
+static void CheckWeaponStripMotion(ScreenHost& host, const std::string& source, bool strogg) {
+	const bool previousReducedMotion = host.reducedMotion;
+	host.reducedMotion = false;
+	Runtime runtime(host);
+	Check(runtime.Initialize(),"retained runtime for the strip's motion");
+	std::vector<Diagnostic> diagnostics; std::string error; Runtime::EventEffects effects;
+	Check(runtime.LoadDocument(source,"guis/hud/remastered.rui",diagnostics),"the strip's HUD loads");
+	const auto view = RemasteredViewport(1280,720);
+	StateValues values = RemasteredLayout(1280,720);
+	values.insert({{"weapon0",true},{"weapon0_index",0.0},{"weapon0_ammo",-1.0},{"weapon2",true},{"weapon2_index",1.0},
+		{"weapon2_ammo",0.0},{"weapon5",true},{"weapon5_index",2.0},{"weapon5_ammo",86.0},{"weaponcount",3.0},
+		{"player_weapon",5.0},{"player_idealweapon",5.0},{"player_lastweapon",0.0},{"weaponname",std::string("NAILGUN")},{"mp",false}});
+	Check(runtime.SetState(values,error,0),error.c_str());
+	Check(runtime.RunEvent("hudJoin",0,effects,error),"the strip's join program runs");
+	runtime.Frame(view,.1);
+	const auto value = [&](const char* id, const char* property, int i) {
+		const auto presented = runtime.PresentedValue(id,property);
+		return presented ? float(presented->data[i]) : -1000.f;
+	};
+
+	// Opening: from the closed values to rest within 140 ms.
+	Check(runtime.RunEvent("weaponChange",1.0,effects,error),"a change opens the strip");
+	runtime.Frame(view,1.03);
+	Check(Shown(runtime,"strip") && value("strip","opacity",0) > 0 && value("strip","opacity",0) < 1,"the strip fades in as it opens");
+	if (strogg) Check(value("strip","transform",3) < 1,"the Strogg strip tunes in about its row");
+	else Check(value("strip","transform",1) > 0,"the Marine strip rises into place");
+	runtime.Frame(view,1.2);
+	Check(Near(value("strip","opacity",0),1,.001f) && Near(value("strip","transform",1),0,.01f) &&
+		Near(value("strip","transform",3),1,.001f),"the open strip rests at full strength");
+	Bounds ring, slot;
+	Check(runtime.GetBounds("strip-cursor",ring) && runtime.GetBounds("slot5",slot) && Near(ring.x,slot.x),
+		"the ring sits on the pending weapon");
+	Check(Shown(runtime,"slot0-last") && !Shown(runtime,"slot5-last") && !Shown(runtime,"slot2-last"),
+		"the tick marks the weapon a quick switch returns to");
+
+	// Changing: the ring's box moves at once and its glide starts on the slot it left.
+	Check(runtime.SetState({{"player_idealweapon",0.0}},error,1.25),error.c_str());
+	Check(runtime.RunEvent("weaponChange",1.25,effects,error),"a second change runs");
+	runtime.Frame(view,1.26);
+	Check(runtime.GetBounds("strip-cursor",ring) && runtime.GetBounds("slot0",slot) && Near(ring.x,slot.x),
+		"the ring's box follows the new choice");
+	const float travel = value("strip-glide","transform",0);
+	Check(travel > 0 && travel <= 60*1.5f+.01f,"the ring travels from the slot it left");
+	Check(Shown(runtime,"slot5-last") && !Shown(runtime,"slot0-last"),"the tick moves to the weapon in hand");
+	runtime.Frame(view,1.5);
+	Check(Near(value("strip-glide","transform",0),0,.01f) && Near(value("strip-glide","transform",2),1,.001f),
+		"the ring settles on the new choice");
+
+	// Refusing an empty weapon: the ring shakes and flashes red, the sign throbs.
+	Check(runtime.SetState({{"weapon_refused",2.0}},error,1.55),error.c_str());
+	Check(runtime.RunEvent("weaponRefused",1.55,effects,error),"a refusal runs");
+	runtime.Frame(view,1.58);
+	Check(Shown(runtime,"strip-refuse") && value("strip-refuse","opacity",0) > .3f,"a refusal flashes the ring red");
+	Check(std::abs(value("strip-shake","transform",0)) > .1f,"a refusal shakes the ring");
+	Check(value("slot2-noammo","transform",2) > 1.01f,"the empty weapon's sign throbs");
+	runtime.Frame(view,1.9);
+	Check(!Shown(runtime,"strip-refuse") && Near(value("strip-shake","transform",0),0,.01f) &&
+		Near(value("slot2-noammo","transform",2),1,.001f),"the refusal settles");
+
+	// Firing closes the strip quickly; its hold no longer closes it later.
+	Check(runtime.RunEvent("weaponFire",2.0,effects,error),"firing runs");
+	runtime.Frame(view,2.03);
+	Check(Shown(runtime,"strip") && value("strip","opacity",0) < 1,"firing fades the strip out");
+	runtime.Frame(view,2.2);
+	Check(!Shown(runtime,"strip"),"the strip is gone 90 ms after firing");
+
+	// A refusal while closed opens it with the ring at rest; the hold then closes it.
+	Check(runtime.SetState({{"weapon_refused",-1.0}},error,2.3),error.c_str());
+	Check(runtime.RunEvent("weaponRefused",2.3,effects,error),"a refusal while closed runs");
+	runtime.Frame(view,2.32);
+	Check(Shown(runtime,"strip") && Near(value("strip-glide","transform",0),0,.01f),"a refusal opens the strip without travel");
+	runtime.Frame(view,3.31);
+	Check(Shown(runtime,"strip"),"the strip closes after its hold rather than cutting");
+	runtime.Frame(view,3.5);
+	Check(!Shown(runtime,"strip"),"the strip is gone 150 ms after its hold");
+
+	// Reduced motion: the strip still opens, the ring lands without travel.
+	host.reducedMotion = true;
+	runtime.SetReducedMotion(true,4.0);
+	Check(runtime.RunEvent("weaponChange",4.0,effects,error),"a change under reduced motion");
+	runtime.Frame(view,4.01);
+	Check(Shown(runtime,"strip") && Near(value("strip","transform",1),0,.01f) && Near(value("strip","transform",3),1,.001f),
+		"reduced motion opens the strip in place");
+	Check(runtime.SetState({{"player_idealweapon",5.0}},error,4.2),error.c_str());
+	Check(runtime.RunEvent("weaponChange",4.2,effects,error),"a second change under reduced motion");
+	runtime.Frame(view,4.21);
+	Check(Near(value("strip-glide","transform",0),0,.01f),"reduced motion moves the ring without travel");
+	Check(host.errors == 0,"no runtime diagnostics across the strip's motion");
+	runtime.Shutdown();
+	host.reducedMotion = previousReducedMotion;
+}
+
 static void CheckRemasteredHud(ScreenHost& host, const char* path, const std::string& id, bool strogg) {
 	const auto source = Read(path);
 	Document document; std::vector<Diagnostic> diagnostics;
@@ -171,7 +492,7 @@ static void CheckRemasteredHud(ScreenHost& host, const char* path, const std::st
 	if (strogg) CheckStroggGaugeGrain(host,source);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered.q4ui",diagnostics),"Remastered HUD loads into a runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered.rui",diagnostics),"Remastered HUD loads into a runtime");
 	std::string error;
 	StateValues values = RemasteredLayout(1280,720);
 	values.insert({{"player_health",100.0},{"player_healthpct",1.0},{"player_armor",57.0},{"player_armorpct",.57},
@@ -288,8 +609,10 @@ static void CheckRemasteredHud(ScreenHost& host, const char* path, const std::st
 	Check(runtime.GetBounds("slot0",slot0) && runtime.GetBounds("slot5",slot5) && slot0.width > 0,"strip slots appear on a change");
 	Check(Near(slot5.x-slot0.x,30*1.5f),"slots sit on a 30 u pitch");
 	Check(Near((slot0.x+slot5.x+26*1.5f)/2,640,1.5f),"the strip is centred");
-	runtime.Frame(RemasteredViewport(1280,720),2.4);
-	Check(!Shown(runtime,"strip"),"the strip hides 1000 ms after the change");
+	// It closes 1000 ms after the change, over 150 ms (section 14.5).
+	runtime.Frame(RemasteredViewport(1280,720),2.25);
+	runtime.Frame(RemasteredViewport(1280,720),2.45);
+	Check(!Shown(runtime,"strip"),"the strip closes 1000 ms after the change");
 
 	// Pickups: a repeat merges with a count; a different item adds a line.
 	Check(runtime.SetState({{"itemtext",std::string("Armor Shard")},{"itemicon",std::string("item_armorshard")}},error,2.5),error.c_str());
@@ -491,6 +814,7 @@ static void CheckRemasteredHud(ScreenHost& host, const char* path, const std::st
 		"boss, exit, save and missile notices occupy separate rows");
 	Check(host.errors == 0,"no runtime diagnostics across the HUD exercise");
 	runtime.Shutdown();
+	CheckWeaponStripMotion(host,source,strogg);
 }
 
 // The multiplayer peer (ui-visual-design.md 14.9): the stock mphud keys and
@@ -504,7 +828,7 @@ static void CheckRemasteredMpHud(ScreenHost& host, const char* path) {
 	RemasteredLayoutPreference(host,1);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered_mp.q4ui",diagnostics),"Remastered MP HUD loads into a runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_mp.rui",diagnostics),"Remastered MP HUD loads into a runtime");
 	std::string error;
 	Runtime::EventEffects effects;
 	StateValues values = RemasteredLayout(1280,720);
@@ -928,7 +1252,7 @@ static void CheckRemasteredCompetitiveHud(ScreenHost& host, const char* path) {
 	RemasteredLayoutPreference(host,3);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered_mp.q4ui",diagnostics),"Remastered MP HUD loads for Competitive");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_mp.rui",diagnostics),"Remastered MP HUD loads for Competitive");
 	std::string error;
 	Runtime::EventEffects effects;
 	StateValues values = RemasteredLayout(1280,720);
@@ -1180,7 +1504,7 @@ static void CheckRemasteredVehicleHud(ScreenHost& host, const char* path) {
 	RemasteredLayoutPreference(host,1);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered_vehicle.q4ui",diagnostics),"Remastered vehicle HUD loads into a runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_vehicle.rui",diagnostics),"Remastered vehicle HUD loads into a runtime");
 	std::string error;
 	Runtime::EventEffects effects;
 	StateValues values = RemasteredLayout(1280,720);
@@ -1349,7 +1673,7 @@ static void CheckRemasteredAirdefHud(ScreenHost& host, const char* path) {
 	RemasteredLayoutPreference(host,1);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered_airdef.q4ui",diagnostics),"Remastered air-defence HUD loads into a runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_airdef.rui",diagnostics),"Remastered air-defence HUD loads into a runtime");
 	std::string error;
 	Runtime::EventEffects effects;
 	host.softFocus = true;
@@ -1421,7 +1745,7 @@ static void CheckRemasteredTurretHud(ScreenHost& host, const char* path) {
 	RemasteredLayoutPreference(host,1);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered_turret.q4ui",diagnostics),"Remastered space cannon HUD loads into a runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_turret.rui",diagnostics),"Remastered space cannon HUD loads into a runtime");
 	std::string error;
 	Runtime::EventEffects effects;
 	StateValues values = RemasteredLayout(1280,720);
@@ -1484,7 +1808,7 @@ static void CheckRemasteredMccHud(ScreenHost& host, const char* path) {
 	RemasteredLayoutPreference(host,1);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered_mcc.q4ui",diagnostics),"Remastered MCC cannon HUD loads into a runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_mcc.rui",diagnostics),"Remastered MCC cannon HUD loads into a runtime");
 	std::string error;
 	Runtime::EventEffects effects;
 	StateValues values = RemasteredLayout(1280,720);
@@ -1539,6 +1863,70 @@ static void CheckRemasteredMccHud(ScreenHost& host, const char* path) {
 	runtime.Shutdown();
 }
 
+// openQ4's HUD for the Awakening's chaingun turret (turret_hud.gui, 14.12): the
+// gunner's health and armor gauges, the barrel heat on the gauge where ammunition
+// shows on foot and under the crosshair, warning from vehicle_heatwarn, OVERHEATED
+// while the gun vents, and the HUD prompt's Exit.
+static void CheckRemasteredChaingunTurretHud(ScreenHost& host, const char* path) {
+	const auto source = Read(path);
+	Document document; std::vector<Diagnostic> diagnostics;
+	if (!document.Load(source,diagnostics)) for (const auto& d : diagnostics) std::fprintf(stderr,"%s %u:%u %s\n",path,unsigned(d.line),unsigned(d.column),d.message.c_str());
+	Check(diagnostics.empty() && document.Model().id == "openq4.hud.remastered.chaingun_turret","Remastered chaingun turret HUD validates");
+	RemasteredLayoutPreference(host,1);
+	Runtime runtime(host);
+	Check(runtime.Initialize(),"retained runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_chaingun_turret.rui",diagnostics),"Remastered chaingun turret HUD loads into a runtime");
+	std::string error;
+	Runtime::EventEffects effects;
+	StateValues values = RemasteredLayout(1280,720);
+	values.insert({{"oq4_key_jump",std::string("SPACE")},{"player_health",100.0},{"player_healthpct",1.0},
+		{"player_armor",50.0},{"player_armorpct",.5},{"vehicle_heat",0.0},{"vehicle_overheat",0.0},{"vehicle_heatwarn",.75}});
+	Check(runtime.SetState(values,error,0),error.c_str());
+	Check(runtime.RunEvent("hudJoin",0,effects,error),"the join program runs");
+	runtime.Frame(RemasteredViewport(1280,720),.1);
+	Check(host.errors == 0,"the chaingun turret HUD frames without runtime errors");
+	// The three gauges sit where the on-foot status bar's do: heat where ammunition shows.
+	Bounds heat, health, armor;
+	Check(runtime.GetBounds("heat-gauge",heat) && runtime.GetBounds("health-gauge",health) && runtime.GetBounds("armor-gauge",armor) &&
+		Near(heat.y,health.y,.5f) && Near(health.x-heat.x,(278-101)*1.5f,1.f) && Near(armor.x-health.x,(414-278)*1.5f,1.f) &&
+		Near(heat.width,125*1.5f,1.f),"heat, health and armor take the on-foot gauges' places");
+	auto number = runtime.PresentedValue("heat-num-text","text");
+	auto life = runtime.PresentedValue("health-num-text","text");
+	Check(number && number->text == "0" && life && life->text == "100","a cold gun reads 0 beside the gunner's 100");
+	Check(!Shown(runtime,"xheat") && Shown(runtime,"heat-fill-cool") && !Shown(runtime,"heat-fill-hot") && Shown(runtime,"vpr") &&
+		Shown(runtime,"vpr-exit"),"a cold gun shows no crosshair bar, the cool track and Exit");
+	// Half the limit: the crosshair bar shows, scaled to half from its leading edge.
+	Check(runtime.SetState({{"vehicle_heat",.5}},error,.2),error.c_str());
+	runtime.Frame(RemasteredViewport(1280,720),.25);
+	number = runtime.PresentedValue("heat-num-text","text");
+	const auto scale = runtime.PresentedValue("xheat-cool","transform");
+	Check(number && number->text == "50" && Shown(runtime,"xheat") && Shown(runtime,"xheat-cool") && !Shown(runtime,"xheat-hot") &&
+		scale && Near(float(scale->data[2]),.5f,.01f) && Near(float(scale->data[0]),-20*1.5f*.5f,.1f),"half the limit fills half the bar");
+	// From the warning level the heat turns #FF3300.
+	Check(runtime.SetState({{"vehicle_heat",.8}},error,.3),error.c_str());
+	runtime.Frame(RemasteredViewport(1280,720),.35);
+	const auto colour = runtime.PresentedValue("heat-numerals","color");
+	Check(Shown(runtime,"heat-fill-hot") && Shown(runtime,"heat-track-hot") && !Shown(runtime,"heat-fill-cool") &&
+		Shown(runtime,"xheat-hot") && !Shown(runtime,"xheat-over") && colour && Near(float(colour->data[0]),1) &&
+		Near(float(colour->data[1]),.2f,.01f),"a hot gun warns in #FF3300");
+	// Overheated: OVERHEATED under the crosshair while it vents, whatever the heat.
+	Check(runtime.SetState({{"vehicle_heat",.6},{"vehicle_overheat",1.0}},error,.4),error.c_str());
+	runtime.Frame(RemasteredViewport(1280,720),.45);
+	Check(Shown(runtime,"xheat-over") && Shown(runtime,"xheat-hot") && Shown(runtime,"heat-fill-hot"),"a venting gun says OVERHEATED");
+	// The gunner's armor gauge goes with the last of the armor, as on foot.
+	Check(runtime.SetState({{"player_armor",0.0},{"player_armorpct",0.0}},error,.5),error.c_str());
+	runtime.Frame(RemasteredViewport(1280,720),.55);
+	Check(!Shown(runtime,"armor-gauge") && Shown(runtime,"heat-gauge"),"no armor, no armor gauge");
+	// Minimal keeps the gauges, the crosshair's heat and the prompt.
+	RemasteredLayoutPreference(host,2);
+	runtime.Frame(RemasteredViewport(1280,720),.6);
+	Check(!Shown(runtime,"tr-full") && Shown(runtime,"xheat") && Shown(runtime,"heat-gauge") && Shown(runtime,"vpr"),
+		"Minimal keeps the gauges, the crosshair's heat and the prompt");
+	RemasteredLayoutPreference(host,1);
+	Check(host.errors == 0,"no runtime diagnostics across the chaingun turret exercise");
+	runtime.Shutdown();
+}
+
 // The Awakening's speeder bike (speederplayerhud.gui, 14.12): the vehicle status
 // bar with the bike's own glyphs, the race display 18 u lower with its padded
 // timer and last-10-seconds red, the boost in the HUD prompt and the streak.
@@ -1550,7 +1938,7 @@ static void CheckRemasteredSpeederHud(ScreenHost& host, const char* path) {
 	RemasteredLayoutPreference(host,1);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered_speeder.q4ui",diagnostics),"Remastered speeder HUD loads into a runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_speeder.rui",diagnostics),"Remastered speeder HUD loads into a runtime");
 	std::string error;
 	Runtime::EventEffects effects;
 	host.softFocus = true;
@@ -1683,7 +2071,7 @@ static void CheckRemasteredGevHud(ScreenHost& host, const char* path) {
 	RemasteredLayoutPreference(host,1);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered_gev.q4ui",diagnostics),"Remastered GEV HUD loads into a runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_gev.rui",diagnostics),"Remastered GEV HUD loads into a runtime");
 	std::string error;
 	Runtime::EventEffects effects;
 	StateValues values = RemasteredLayout(1280,720);
@@ -1820,7 +2208,7 @@ static void CheckRemasteredMedchangeHud(ScreenHost& host, const char* path) {
 	RemasteredLayoutPreference(host,1);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered_medchange.q4ui",diagnostics),"Remastered implant overlay loads into a runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_medchange.rui",diagnostics),"Remastered implant overlay loads into a runtime");
 	std::string error;
 	Runtime::EventEffects effects;
 	Check(runtime.SetState(RemasteredLayout(1280,720),error,0),error.c_str());
@@ -1904,7 +2292,7 @@ static void CheckRemasteredObjectivesHud(ScreenHost& host, const char* path, boo
 	RemasteredLayoutPreference(host,1);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered_objectives.q4ui",diagnostics),"Remastered objectives load into a runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_objectives.rui",diagnostics),"Remastered objectives load into a runtime");
 	std::string error;
 	Runtime::EventEffects effects;
 	Check(runtime.SetState(RemasteredLayout(1280,720),error,0),error.c_str());
@@ -2005,7 +2393,7 @@ static void CheckRemasteredScoreboardHud(ScreenHost& host, const char* path) {
 	RemasteredLayoutPreference(host,1);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	Check(runtime.LoadDocument(source,"guis/hud/remastered_scoreboard.q4ui",diagnostics),"Remastered scoreboard loads into a runtime");
+	Check(runtime.LoadDocument(source,"guis/hud/remastered_scoreboard.rui",diagnostics),"Remastered scoreboard loads into a runtime");
 	std::string error;
 	Runtime::EventEffects effects;
 	StateValues values = RemasteredLayout(1280,720);
@@ -2123,7 +2511,7 @@ static void BenchRemasteredHud(const char* path) {
 	RemasteredLayoutPreference(host,1);
 	Runtime runtime(host);
 	Check(runtime.Initialize(),"retained runtime");
-	const bool loaded=runtime.LoadDocument(source,"guis/hud/bench.q4ui",diagnostics);
+	const bool loaded=runtime.LoadDocument(source,"guis/hud/bench.rui",diagnostics);
 	for (const auto& diagnostic:diagnostics) std::fprintf(stderr,"HUD_BENCH %s: %s\n",diagnostic.pointer.c_str(),diagnostic.message.c_str());
 	Check(loaded,"bench document loads");
 	std::string error;
@@ -2176,7 +2564,7 @@ static void BenchRemasteredHud(const char* path) {
 static void BenchHudAudio(const char* path) {
 	ScreenHost host; RemasteredLayoutPreference(host,1);
 	Runtime runtime(host); std::vector<Diagnostic> diagnostics; std::string error; Runtime::EventEffects effects;
-	Check(runtime.LoadDocument(Read(path),"audio-bench.q4ui",diagnostics),"audio benchmark document loads");
+	Check(runtime.LoadDocument(Read(path),"audio-bench.rui",diagnostics),"audio benchmark document loads");
 	const bool radio=runtime.HasEvent("radioChatterUp");
 	const bool live=runtime.GetState().contains(radio ? "radio.peak.0" : "voice.self.peak.0");
 	Check(runtime.SetState(RemasteredLayout(1280,720),error,0) && runtime.RunEvent("hudJoin",0,effects,error),"audio benchmark starts");

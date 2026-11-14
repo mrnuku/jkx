@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 
@@ -195,6 +196,81 @@ def validate_oob_budgets() -> None:
         "serverPort.SendPacket",
         "unknown sequenced-client disconnect budget",
     )
+
+
+def _validate_retail_protocol_refusal(server: str, client: str) -> None:
+    challenge = function_body(server, "void idAsyncServer::ProcessChallengeMessage(", "challenge handler")
+    require(server, "const int RETAIL_CHALLENGE_REQUEST_BYTES = 5;", "Quake 4 1.4.x challenge layout")
+    retail = challenge[challenge.index("msg.GetRemainingData() == RETAIL_CHALLENGE_REQUEST_BYTES"):] \
+        if "msg.GetRemainingData() == RETAIL_CHALLENGE_REQUEST_BYTES" in challenge else ""
+    require(retail, "return;", "retail challenge refusal")
+    retail = retail[:retail.index("return;")]
+    require_before(retail, "AllowConnectionlessResponse( from, false )", "PrintOOB( from, SERVER_PRINT_BADPROTOCOL,",
+                   "budgeted retail challenge refusal")
+    require_before(challenge, "msg.GetRemainingData() == RETAIL_CHALLENGE_REQUEST_BYTES", "msg.GetRemainingData() != 4",
+                   "retail challenge refused before the openQ4 layout is enforced")
+
+    setup = function_body(client, "void idAsyncClient::SetupConnection( void )", "connection setup")
+    require_before(setup, 'msg.WriteString( "getInfo" );', 'msg.WriteString( "challenge" );', "protocol query before challenge")
+    query = setup[setup.index("if ( !connectProtocolKnown ) {"):] if "if ( !connectProtocolKnown ) {" in setup else ""
+    require_before(query, 'msg.WriteString( "getInfo" );', "connectInfoRequests++;", "counted protocol query")
+    require(query, "msg.WriteLong( clientId );", "protocol query marked by the connection id")
+
+    info = function_body(client, "void idAsyncClient::ProcessInfoResponseMessage(", "info response handler")
+    require_before(info, "CheckConnectServerProtocol( from, serverInfo.challenge, protocol )",
+                   "if ( protocol != ASYNC_PROTOCOL_VERSION ) {", "connection protocol check before browser filtering")
+    check = function_body(client, "bool idAsyncClient::CheckConnectServerProtocol(", "connection protocol check")
+    for token in ("challenge != clientId", "AsyncClient_SameEndpoint( from, serverAddress )",
+                  "clientState != CS_CHALLENGING && clientState != CS_CONNECTING", '"#str_231570"', '"#str_41561"'):
+        require(check, token, "connection protocol check")
+    require_before(check, "protocol == ASYNC_PROTOCOL_VERSION", 'BufferCommandText( CMD_EXEC_NOW, "disconnect" )',
+                   "only a different protocol is refused")
+
+    response = function_body(client, "void idAsyncClient::ProcessChallengeResponseMessage(", "challenge response handler")
+    require_before(response,
+                   "otherGameDirectory && !connectProtocolKnown && connectInfoRequests < CONNECT_PROTOCOL_INFO_REQUESTS",
+                   "GetModInfo( serverGame, modInfo, &modReason )",
+                   "protocol known before a server's game directory is followed")
+
+
+def validate_retail_protocol_refusal() -> None:
+    """Quake 4 1.4.x peers are refused for their protocol, in both directions."""
+    server = read("src/framework/async/AsyncServer.cpp")
+    client = read("src/framework/async/AsyncClient.cpp")
+    _validate_retail_protocol_refusal(server, client)
+
+    for path in sorted((ROOT / "content/baseoq4/pak0/strings").glob("*_openq4.lang")):
+        text = path.read_text(encoding="utf-8")
+        line = next((entry for entry in text.splitlines() if '"#str_231570"' in entry), "")
+        value = line.split('"#str_231570"', 1)[1] if line else ""
+        if value.count("%s") != 1 or value.count("%d") != 4:
+            raise AssertionError(f"{path.name}: #str_231570 must take the address and both protocol versions")
+
+    for mutation, context in (
+        (server.replace("msg.GetRemainingData() == RETAIL_CHALLENGE_REQUEST_BYTES", "false", 1),
+         "a retail challenge is dropped without an answer"),
+        (server.replace("PrintOOB( from, SERVER_PRINT_BADPROTOCOL, va( \"server uses protocol %d.%d\\n\"", "( ( void )0, va( \"\"", 1),
+         "a retail challenge is answered without the protocol print"),
+    ):
+        try:
+            _validate_retail_protocol_refusal(mutation, client)
+        except AssertionError:
+            continue
+        raise AssertionError(f"retail refusal contract accepted mutation: {context}")
+    for mutation, context in (
+        (client.replace("CheckConnectServerProtocol( from, serverInfo.challenge, protocol )", "false", 1),
+         "the connection never checks the server's protocol"),
+        (client.replace("otherGameDirectory && !connectProtocolKnown && connectInfoRequests < CONNECT_PROTOCOL_INFO_REQUESTS",
+                        "false", 1),
+         "a server's game directory is followed before its protocol is known"),
+        (client.replace("if ( !connectProtocolKnown ) {", "if ( false ) {", 1),
+         "no protocol query goes with the challenge"),
+    ):
+        try:
+            _validate_retail_protocol_refusal(server, mutation)
+        except AssertionError:
+            continue
+        raise AssertionError(f"retail refusal contract accepted mutation: {context}")
 
 
 def validate_usercmd_packet_bounds() -> None:
@@ -822,8 +898,11 @@ def validate_remote_dictionary_authority() -> None:
     require(client, "SetCVarsFromDictByFlags( info, CVAR_USERINFO )", "client userinfo authority")
     require(client, "SetCVarsFromDictByFlags( info, CVAR_NETWORKSYNC )", "client sync authority")
     require(server, "SetCVarsFromDictByFlags( *gameInfo, CVAR_USERINFO )", "listen-server userinfo authority")
-    if demo.count("SetCVarsFromDictByFlags( sessLocal.mapSpawnData.syncedCVars, CVAR_NETWORKSYNC )") != 2:
-        raise AssertionError("MVD start/reset must both apply only NETWORKSYNC CVars")
+    # Playback start, replay reset and a keyframe jump each restore recorded map state.
+    if demo.count("SetCVarsFromDictByFlags( sessLocal.mapSpawnData.syncedCVars, CVAR_NETWORKSYNC )") != 3:
+        raise AssertionError("MVD start/reset/keyframe must each apply only NETWORKSYNC CVars")
+    if demo.count("SetCVarsFromDictByFlags(") != 3:
+        raise AssertionError("MVD playback applies recorded CVars outside the NETWORKSYNC paths")
 
     for source, label in (
         (engine_bitmsg, "engine delta dictionary"),
@@ -864,6 +943,132 @@ def validate_remote_dictionary_authority() -> None:
     require(pure, "outMsg.WriteByte( SERVER_RELIABLE_MESSAGE_RELOAD )", "reliable reload opcode")
     require(pure, "SendReliableMessage( clientNum, outMsg )", "reliable reload buffer identity")
     reject(pure, "SendReliableMessage( clientNum, msg )", "client-controlled reliable echo")
+
+
+def validate_channel_and_message_abuse_bounds() -> None:
+    """What one peer can make the other spend, store or index (audit of 9 November 2026)."""
+    server = read("src/framework/async/AsyncServer.cpp")
+    channel = read("src/framework/async/MsgChannel.cpp")
+    compressor = (ROOT / "src/framework/Compressor.cpp").read_text(encoding="latin-1")
+    meson = read("meson.build")
+    native = read("tools/tests/native/CompressorTest.cpp")
+
+    # A dropped client's remaining reliable messages are not processed.
+    reliable_server = function_body(server, "void idAsyncServer::ProcessReliableClientMessages(", "server reliable dispatcher")
+    require(
+        reliable_server,
+        "while ( client.clientState > SCS_ZOMBIE && client.channel.GetReliableMessage( msg ) )",
+        "reliable dispatch stops at a dropped client",
+    )
+
+    # User info is bounded before it is stored and rebroadcast.
+    server_clientinfo = reliable_server[
+        reliable_server.index("case CLIENT_RELIABLE_MESSAGE_CLIENTINFO") :
+        reliable_server.index("case CLIENT_RELIABLE_MESSAGE_PRINT")
+    ]
+    require_before(
+        server_clientinfo,
+        "!AsyncServer_UserInfoWithinLimits( info )",
+        "SendUserInfoBroadcast",
+        "client userinfo size bound before broadcast",
+    )
+    limits = function_body(server, "static bool AsyncServer_UserInfoWithinLimits(", "userinfo limits")
+    require(limits, "numKeyVals > CLIENT_USERINFO_MAX_KEYS", "userinfo key bound")
+    require(limits, "bytes <= CLIENT_USERINFO_MAX_BYTES", "userinfo byte bound")
+    limit_bytes = int(re.search(r"const int CLIENT_USERINFO_MAX_BYTES\s*=\s*(\d+);", server).group(1))
+    assert 1024 <= limit_bytes <= 8192, "a whole userinfo must fit one reliable message with room to spare"
+
+    # The zero-run coder can grow a message, so it packs into its own buffer and
+    # an oversized result fails the send instead of the process.
+    write = function_body(channel, "bool idMsgChannel::WriteMessageData(", "channel message packing")
+    require(write, "byte packedBuf[MAX_MESSAGE_SIZE * 2 + 64];", "packing buffer covers worst-case growth")
+    require(write, "idFile_BitMsg file( packed );", "compressor writes the private buffer")
+    reject(write, "idFile_BitMsg file( out );", "compressor writing the caller's packet")
+    require_before(write, "> out.GetMaxSize() - out.GetSize()", "out.WriteData( packed.GetData(), packed.GetSize() )", "fit check before copy")
+    send = function_body(channel, "int idMsgChannel::SendMessage(", "channel send")
+    require_before(send, "if ( !WriteMessageData( unsentMsg, msg ) )", "unsentFragments = true;", "failed packing leaves no fragments pending")
+
+    # Reopening a channel keeps its compressor.
+    init = function_body(channel, "void idMsgChannel::Init(", "channel init")
+    require(init, "if ( this->compressor == NULL )", "channel init reuses its compressor")
+    require(function_body(channel, "idMsgChannel::idMsgChannel()", "channel constructor"), "compressor = NULL;", "channel constructor")
+
+    # A source that has run dry is not asked for a whole buffer per byte, and the
+    # LZW decoder refuses codes its dictionary cannot hold.
+    read_bits = function_body(compressor, "int idCompressor_BitStream::ReadBits(", "bit-stream refill")
+    require(read_bits, "file->Read( buffer, readDry ? 1 : (int)sizeof( buffer ) )", "dry refill size")
+    require(read_bits, "readDry = ( readLength <= 0 );", "dry refill state")
+    block = function_body(compressor, "void idCompressor_LZW::DecompressBlock(", "LZW block decode")
+    require_before(
+        block,
+        "code > nextCode || ( oldCode == -1 && code >= LZW_FIRST_CODE )",
+        "WriteChain(",
+        "LZW code validation before the chain walk",
+    )
+    require(meson, "test('openq4-compressor', openq4_compressor_test, timeout: 30)", "native compressor test registration")
+    for token in ("TestZeroRunDrySource", "TestLZWCorrupt", "zero-run output stays within twice its input"):
+        require(native, token, "native compressor coverage")
+
+    # A reliable message that ends the connection ends the packet: nothing
+    # queued behind it, and not the packet's unreliable part, is processed.
+    client = read("src/framework/async/AsyncClient.cpp")
+    require(
+        function_body(client, "void idAsyncClient::ProcessReliableServerMessages(", "client reliable dispatcher"),
+        "while ( clientState >= CS_CONNECTED && channel.GetReliableMessage( msg ) )",
+        "client reliable dispatch stops at a disconnect",
+    )
+    process = function_body(client, "void idAsyncClient::ProcessMessage(", "client packet entry")
+    tail = process[process.index("ProcessReliableServerMessages();") :]
+    require_before(tail, "if ( clientState < CS_CONNECTED ) {", "ProcessUnreliableServerMessage( msg );",
+                   "client drops the unreliable part after a disconnect")
+
+    # A pure list naming one pak twice is refused, not carried into a restart
+    # that cannot satisfy it; and the lock taken while connecting is released
+    # when the attempt ends before a full connection.
+    pure_list = function_body(client, "bool idAsyncClient::ValidatePureServerChecksums(", "client pure list")
+    require_before(pure_list, "if ( inChecksums[ j ] == i ) {", "fileSystem->SetPureServerChecksums(",
+                   "duplicate pure checksum refused before the list is applied")
+    disconnect = function_body(client, "void idAsyncClient::DisconnectFromServer(", "client disconnect")
+    require(
+        disconnect,
+        "if ( clientState == CS_CHALLENGING || clientState == CS_CONNECTING ) {\n\t\tfileSystem->ClearPureChecksums();",
+        "pure lock released when a connection attempt ends",
+    )
+
+    # Client-side handlers bound what a server or a demo indexes with.
+    for tree in ("src/game", "src/mpgame"):
+        network = (ROOT / tree / "Game_network.cpp").read_text(encoding="latin-1")
+        death = network[network.index("case GAME_RELIABLE_MESSAGE_DEATH") :]
+        death = death[: death.index("mpGame.ReceiveDeathMessage(")]
+        reject(death, "static_cast<idPlayer*>(gameLocal.entities[ attackerEntityNumber ])", f"{tree} unchecked death attacker cast")
+        require(death, "attackerEntityNumber < MAX_CLIENTS", f"{tree} death attacker bound")
+        require(death, "victimEntityNumber < MAX_CLIENTS", f"{tree} death victim bound")
+        assert death.count("->IsType( idPlayer::GetClassType() )") == 2, f"{tree} death message type checks"
+
+        stats = (ROOT / tree / "mp/stats/StatManager.cpp").read_text(encoding="latin-1")
+        award = function_body(stats, "void rvStatManager::ReceiveInGameAward(", f"{tree} in-game award")
+        require_before(
+            award,
+            "award >= IGA_NUM_AWARDS || client < 0 || client >= MAX_CLIENTS",
+            "localInGameAwards[ award ]",
+            f"{tree} award bounds before use",
+        )
+
+        state = (ROOT / tree / "mp/GameState.cpp").read_text(encoding="latin-1")
+        history = state[state.rindex("case MSG_TOURNEY_HISTORY") :]
+        history = history[: history.index("case MSG_TOURNEY_TOURNEYCOUNT")]
+        require_before(history, "maxr > MAX_ROUNDS", "tourneyHistory[ i ][ j ]", f"{tree} tourney history rounds bound")
+        reject(history, "> MAX_ARENAS", f"{tree} tourney history bounded by the arena count")
+
+    # Emotes are validated, throttled and rebuilt before they are forwarded.
+    player = (ROOT / "src/mpgame/Player.cpp").read_text(encoding="latin-1")
+    receive = function_body(player, "bool idPlayer::ServerReceiveEvent(", "player server events")
+    emote = receive[receive.index("case EVENT_EMOTE") :]
+    emote = emote[: emote.index("default:")]
+    require_before(emote, "newEmote > PE_TAUNT", "ServerSendInstanceEvent(", "emote validation before forwarding")
+    require_before(emote, "RELIABLE_FLOOD_EMOTE", "ServerSendInstanceEvent(", "emote throttle before forwarding")
+    require(emote, "ServerSendInstanceEvent( EVENT_EMOTE, &forwardMsg, false, entityNumber )", "emote forwards a rebuilt message")
+    reject(emote, "ServerSendInstanceEvent( EVENT_EMOTE, &msg,", "emote forwarding the sender's bytes")
 
 
 def validate_documentation_and_registration() -> None:
@@ -927,6 +1132,7 @@ def main() -> None:
     validate_crypto_and_native_vectors()
     validate_secure_random_and_connection_challenges()
     validate_oob_budgets()
+    validate_retail_protocol_refusal()
     validate_usercmd_packet_bounds()
     validate_snapshot_decode_bounds()
     validate_rcon2_flow()
@@ -934,6 +1140,7 @@ def main() -> None:
     validate_private_cvar_handling()
     validate_remote_dictionary_authority()
     validate_network_rate_budget()
+    validate_channel_and_message_abuse_bounds()
     validate_documentation_and_registration()
     print("network_security: ok")
 

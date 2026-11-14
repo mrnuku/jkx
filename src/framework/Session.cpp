@@ -35,6 +35,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "ArenaCampaign.h"
 #include "BuildVersion.h"
 #include "SaveGameReleases.h"
+#include "VRSystemLocal.h"
 #include "../sys/NetworkEndpoint.h"
 #if defined( __has_include )
 #if __has_include( "openq4_savegame_compat_generated.h" )
@@ -58,6 +59,29 @@ If you have questions concerning this license or the applicable additional terms
 #include "../ui/UserInterface.h"
 #include "../ui/UserInterfaceManaged.h"
 #include "../ui/UserInterfaceRetained.h"
+#include <functional>
+#include <memory>
+#include <chrono>
+#include "DurableFile.h"
+#include "SaveGameTransaction.h"
+#include <filesystem>
+#if defined( USE_SDL3 )
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_error.h>
+#endif
+#include "ParallelJobSystem.h"
+
+struct sessionSaveStorageJob_t;
+struct sessionSavePreviewJob_t;
+struct sessionSaveCommitJob_t;
+static std::function<bool()> sessionPendingCheckpoint;
+static std::shared_ptr<sessionSaveStorageJob_t> sessionPendingCheckpointStorage;
+static std::shared_ptr<sessionSavePreviewJob_t> sessionPendingCheckpointPreviewStorage;
+static std::shared_ptr<sessionSaveCommitJob_t> sessionPendingCheckpointCommit;
+static bool sessionFinishingPendingSave = false;
+static idStr sessionPendingCheckpointPreview;
+static int sessionPendingCheckpointSince = 0;
+static bool sessionPendingCheckpointPreviewReady = false;
 
 idCVar	idSessionLocal::com_showAngles( "com_showAngles", "0", CVAR_SYSTEM | CVAR_BOOL, "" );
 idCVar	idSessionLocal::com_minTics( "com_minTics", "1", CVAR_SYSTEM, "" );
@@ -68,18 +92,19 @@ idCVar	idSessionLocal::com_skipGameDraw( "com_skipGameDraw", "0", CVAR_SYSTEM | 
 idCVar	idSessionLocal::com_aviDemoSamples( "com_aviDemoSamples", "16", CVAR_SYSTEM, "" );
 idCVar	idSessionLocal::com_aviDemoWidth( "com_aviDemoWidth", "256", CVAR_SYSTEM, "" );
 idCVar	idSessionLocal::com_aviDemoHeight( "com_aviDemoHeight", "256", CVAR_SYSTEM, "" );
-static idCVar com_demoRecordFPS( "com_demoRecordFPS", "30", CVAR_SYSTEM | CVAR_INTEGER | CVAR_ARCHIVE,
-								 "render demo recording rate in FPS, a divisor of 60 (for example 15, 20, 30 or 60)", 1,
-								 USERCMD_HZ );
 idCVar	idSessionLocal::com_aviDemoTics( "com_aviDemoTics", "2", CVAR_SYSTEM | CVAR_INTEGER, "", 1, 60 );
 idCVar	idSessionLocal::com_wipeSeconds( "com_wipeSeconds", "1", CVAR_SYSTEM, "" );
 idCVar	idSessionLocal::com_guid( "com_guid", "", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_ROM, "" );
 idCVar	idSessionLocal::com_lastQuicksave( "com_lastQuicksave", "Quicksave0", CVAR_SYSTEM | CVAR_ARCHIVE, "last quicksave slot" );
 idCVar	com_loadingContinueAutoAdvance( "com_loadingContinueAutoAdvance", "0", CVAR_SYSTEM | CVAR_INTEGER, "auto-accept the single-player loading-screen continue gate after N msec (testing), 0 = off", 0, 60000, idCmdSystem::ArgCompletion_Integer<0,60000> );
 idCVar	com_skipLoadingContinue( "com_skipLoadingContinue", "0", CVAR_SYSTEM | CVAR_BOOL, "skip the single-player loading-screen continue gate (testing)" );
+static idCVar com_captureLoadingScreen( "com_captureLoadingScreen", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_NOCHEAT, "diagnostic: capture each map's finished loading screen with the engine screenshot command, as screenshots/loading_<n>.tga" );
 static idCVar ui_testGuiInGame( "ui_testGuiInGame", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_CHEAT, "draw the loaded game behind testGUI for transparent overlay validation" );
 idCVar	com_minLoadingGuiMsec( "com_minLoadingGuiMsec", "250", CVAR_SYSTEM | CVAR_INTEGER, "minimum time to show the loading GUI before blocking map work starts", 0, 2000, idCmdSystem::ArgCompletion_Integer<0,2000> );
 idCVar	com_showLevelLoadTimes( "com_showLevelLoadTimes", "1", CVAR_SYSTEM | CVAR_BOOL, "print detailed phase timings for level loads" );
+static idCVar com_saveGameProfile( "com_saveGameProfile", "0", CVAR_SYSTEM | CVAR_INTEGER, "save profiling: 0 off, 1 phase timings, 2 per-class detail, 3 dictionary and commit detail", 0, 3 );
+static idCVar com_saveGameCommitOnWorker( "com_saveGameCommitOnWorker", "0", CVAR_SYSTEM | CVAR_BOOL, "experimental checkpoint file transaction on a worker; frame-time qualification pending" );
+static idCVar com_saveGameCopyOnWorker( "com_saveGameCopyOnWorker", "0", CVAR_SYSTEM | CVAR_BOOL, "experimental checkpoint copy on storage worker; overall frame-time qualification pending" );
 idCVar	com_skipLogoVideos( "com_skipLogoVideos", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "skip startup logo videos and go straight to the main menu" );
 static idCVar com_skipJKXVideos( "com_skipJKXVideos", "0", CVAR_SYSTEM | CVAR_BOOL,
 								 "skip JKX full-screen mission movies" );
@@ -88,6 +113,7 @@ idCVar	s_muteUnfocused( "s_muteUnfocused", "1", CVAR_ARCHIVE | CVAR_BOOL, "mute 
 
 #if defined( USE_SDL3 )
 bool Sys_SDL_IsGameWindowFocused( void );
+float Sys_SDL_GetWindowRefreshHz( void );
 #if defined( __ANDROID__ )
 #include "../sys/android/android_public.h"
 bool Sys_SDL_ConsumeAppSuspension( void );
@@ -167,32 +193,21 @@ static const char *Session_GetFramePacingBoundName( openq4FramePacingBound_t bou
 		case OPENQ4_FRAME_BOUND_PRESENTATION_CAP:
 			return "presentation-cap";
 		case OPENQ4_FRAME_BOUND_UNCAPPED:
-			return "uncapped";
+			return "frame-work";
 		default:
 			return "collecting";
 	}
 }
 
-static int Session_GetFramePacingPercentileMsec( const openq4FramePacingStats_t &stats, int percentile ) {
-	if ( stats.frameSampleCount <= 0 ) {
-		return 0;
-	}
-
-	const int target = Max( 1, ( stats.frameSampleCount * percentile + 99 ) / 100 );
-	int accumulated = 0;
-	for ( int i = 0; i < OPENQ4_FRAME_PACING_HISTOGRAM_BINS; ++i ) {
-		accumulated += stats.frameMsecHistogram[i];
-		if ( accumulated >= target ) {
-			return i == OPENQ4_FRAME_PACING_HISTOGRAM_OVERFLOW ? stats.maxFrameMsec : i;
-		}
-	}
-
-	return stats.maxFrameMsec;
+// Sub-millisecond: the 240 Hz budget (p95 4.6 ms, p99 6.3 ms) cannot be
+// judged from whole-millisecond bins (PresentationPacing.h).
+float Session_GetFramePacingPercentileMsec( const openq4FramePacingStats_t &stats, int percentile ) {
+	return openq4::FramePacingPercentileMsec( stats.frameIntervalBins, stats.frameSampleCount, percentile, stats.maxFrameMsec );
 }
 
 static void Session_PrintFramePacingSummary( const openq4FramePacingStats_t &stats, const char *reason ) {
 	common->Printf(
-		"Frame pacing%s (%s): bound=%s, samples=%d, present=%.2f ms (%.1f Hz), p50=%d ms, p95=%d ms, p99=%d ms, max=%d ms, async=%.2f ms (%.1f Hz), ticDelta/frame=%.2f, gameTics/frame=%.2f, wait overshoot=%.2f ms, wake jitter=%.2f ms\n",
+		"Frame pacing%s (%s): bound=%s, samples=%d, present=%.2f ms (%.1f Hz), p50=%.2f ms, p95=%.2f ms, p99=%.2f ms, max=%.2f ms, async=%.2f ms (%.1f Hz), ticDelta/frame=%.2f, gameTics/frame=%.2f, wait overshoot=%.2f ms, wake jitter=%.2f ms, swapInterval=%d, cap=%d, refresh=%.1f Hz\n",
 		reason != NULL ? reason : "",
 		stats.multiplayer ? "MP" : "SP",
 		Session_GetFramePacingBoundName( stats.boundMode ),
@@ -208,10 +223,18 @@ static void Session_PrintFramePacingSummary( const openq4FramePacingStats_t &sta
 		stats.avgTicsPerFrame,
 		stats.avgGameTicsPerFrame,
 		stats.avgWaitOvershootMsec,
-		stats.avgWakeJitterMsec );
+		stats.avgWakeJitterMsec,
+		stats.swapInterval,
+		stats.presentationCap,
+		stats.refreshHz );
 }
 
 #ifndef ID_DEDICATED
+void openQ4_PrintPresentationThrottleStats( const char *reason );
+void openQ4_ResetPresentationThrottleStats( void );
+void openQ4_PrintPresentationLatencyStats( const char *reason );
+void openQ4_ResetPresentationLatencyStats( void );
+
 static void Session_FramePacingSnapshot_f( const idCmdArgs &args ) {
 	const char *reason = NULL;
 	idStr reasonText;
@@ -221,11 +244,57 @@ static void Session_FramePacingSnapshot_f( const idCmdArgs &args ) {
 	}
 
 	sessLocal.PrintFramePacingSnapshot( reason );
+	openQ4_PrintPresentationThrottleStats( reasonText.Length() ? va( " snapshot %s", reasonText.c_str() ) : " snapshot" );
+	openQ4_PrintPresentationLatencyStats( reasonText.Length() ? va( " snapshot %s", reasonText.c_str() ) : " snapshot" );
 }
 
 static void Session_FramePacingReset_f( const idCmdArgs &args ) {
 	sessLocal.ResetFramePacingStats();
+	openQ4_ResetPresentationThrottleStats();
+	openQ4_ResetPresentationLatencyStats();
 	common->Printf( "Frame pacing stats reset\n" );
+}
+
+/*
+================
+Session_TestControllerLoss_f
+
+openQ4: testControllerLoss 1|0 stands in for a controller's loss or return
+for the menus' notices (section 13.7), touching no device.
+================
+*/
+static void Session_TestControllerLoss_f( const idCmdArgs &args ) {
+	if ( args.Argc() > 1 && atoi( args.Argv( 1 ) ) == 0 ) {
+		sessLocal.ResolveRetainedNotices( RETAINED_NOTICE_CONTROLLER );
+	} else {
+		sessLocal.PushRetainedNotice( "#str_231541", RETAINED_NOTICE_CONTROLLER, "", "", RETAINED_NOTICE_UNDO_NONE, true );
+	}
+}
+
+/*
+================
+Session_TestControlsKey_f
+
+openQ4: testControlsKey <key> stands in for a key pressed and released on
+the retained CONTROLS page (a wait for a key, or Delete on a row), touching
+no device.
+================
+*/
+static void Session_TestControlsKey_f( const idCmdArgs &args ) {
+	const int key = args.Argc() == 2 ? idKeyInput::StringToKeyNum( args.Argv( 1 ) ) : -1;
+	if ( key < 0 ) {
+		common->Printf( "usage: testControlsKey <key>\n" );
+		return;
+	}
+	sysEvent_t event;
+	memset( &event, 0, sizeof( event ) );
+	event.evType = SE_KEY;
+	event.evValue = key;
+	event.evValue2 = 1;
+	const bool taken = sessLocal.RetainedControlsKey( &event );
+	event.evValue2 = 0;
+	sessLocal.RetainedControlsKey( &event );
+	common->Printf( "testControlsKey %s taken=%d\n", args.Argv( 1 ), taken ? 1 : 0 );
 }
 
 static void Session_TestWaitBox_f( const idCmdArgs &args ) {
@@ -269,28 +338,34 @@ static void Session_TestMessageBox_f( const idCmdArgs &args ) {
 }
 #endif
 
+// What holds the frame rate (PresentationPacing.h): a cap that is met at any
+// rate, the display's refresh under vsync, game tics, or the frame's own work.
 static openq4FramePacingBound_t Session_ClassifyFramePacing( const openq4FramePacingStats_t &stats ) {
-	if ( !stats.valid || stats.avgFrameMsec <= 0.0f ) {
+	if ( !stats.valid ) {
 		return OPENQ4_FRAME_BOUND_UNKNOWN;
 	}
 
-	const float ticMsec = 1000.0f / static_cast<float>( USERCMD_HZ );
-	if ( stats.presentationCap > 0 ) {
-		const float capMsec = 1000.0f / static_cast<float>( stats.presentationCap );
-		if ( capMsec > ticMsec * 1.10f && stats.avgFrameMsec >= capMsec * 0.95f ) {
+	openq4::FramePacingBoundInput input;
+	input.avgFrameMsec = stats.avgFrameMsec;
+	input.presentationCap = stats.presentationCap;
+	input.swapInterval = stats.swapInterval;
+	input.refreshHz = stats.refreshHz;
+	input.ticMsec = 1000.0f / static_cast<float>( USERCMD_HZ );
+	input.avgTicsPerFrame = stats.avgTicsPerFrame;
+	input.avgGameTicsPerFrame = stats.avgGameTicsPerFrame;
+	input.waitedForTic = stats.lastRequestedWaitMsec > 0;
+	switch ( openq4::ClassifyFramePacing( input ) ) {
+		case openq4::FramePacingBound::Simulation:
+			return OPENQ4_FRAME_BOUND_SIMULATION;
+		case openq4::FramePacingBound::Vsync:
+			return OPENQ4_FRAME_BOUND_VSYNC;
+		case openq4::FramePacingBound::PresentationCap:
 			return OPENQ4_FRAME_BOUND_PRESENTATION_CAP;
-		}
+		case openq4::FramePacingBound::FrameWork:
+			return OPENQ4_FRAME_BOUND_UNCAPPED;
+		default:
+			return OPENQ4_FRAME_BOUND_UNKNOWN;
 	}
-
-	if ( stats.swapInterval > 0 && stats.avgFrameMsec > ticMsec * 1.10f ) {
-		return OPENQ4_FRAME_BOUND_VSYNC;
-	}
-
-	if ( stats.avgTicsPerFrame >= 0.90f || stats.avgGameTicsPerFrame >= 0.90f || stats.lastRequestedWaitMsec > 0 ) {
-		return OPENQ4_FRAME_BOUND_SIMULATION;
-	}
-
-	return OPENQ4_FRAME_BOUND_UNCAPPED;
 }
 
 // these must be kept up to date with window Levelshot in guis/mainmenu.gui
@@ -329,8 +404,11 @@ static const int SESSION_SAVE_PREVIEW_DELETE_MAGIC = 'O' | ( 'Q' << 8 ) | ( '4' 
 static const int SESSION_SAVE_PREVIEW_DELETE_VERSION = 1;
 static const char *SESSION_SAVEGAME_NO_OVERWRITE_TOKEN = "nooverwrite";
 static const int SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_MAGIC = 'O' | ( 'Q' << 8 ) | ( '4' << 16 ) | ( 'S' << 24 );
-static const int SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_VERSION = 4;
-static const int SESSION_OPENQ4_SAVEGAME_PREVIOUS_COMPATIBILITY_VERSION = 3;
+static const int SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_VERSION = 5;
+// Wire-ABI stamps and integrity trailers were introduced in v3.
+static const int SESSION_OPENQ4_SAVEGAME_TYPED_COMPATIBILITY_VERSION = 3;
+static_assert( SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_VERSION == OPENQ4_SAVEGAME_PORTABLE_VERSION,
+	"the current payload is the portable one" );
 // Oldest v3 layout this build has a verified decoder for: the build that
 // introduced v3. A payload's layout build is the build it carries, or for a
 // release that stamped build 1, its release's build (SaveGameReleases.h); the
@@ -391,6 +469,30 @@ static const char *Session_GetSaveGameWireABI( void ) {
 #undef SESSION_SAVEGAME_ABI_OS
 }
 #endif
+
+// Every slot rename is a write-through/directory-synced step, so the commit
+// order survives a power loss: backups before publication, payload last. A
+// filesystem that cannot confirm the barrier still gets the rename; the caller
+// is told the weaker guarantee instead of rolling back a completed move. Runs
+// on the checkpoint worker too: no console, VFS, game or CVar access. Inline:
+// dedicated builds compile the commit operations but never call them.
+static inline bool Session_MoveSaveFileDurably( const std::string &from, const std::string &to,
+	std::string &durabilityUnconfirmed, std::string &error ) {
+	// fs_savepath may be relative to the working directory.
+	const auto native = []( const std::string &path ) {
+		std::error_code code;
+		const auto absolute = std::filesystem::absolute( std::filesystem::u8path( path ), code );
+		if ( code ) return path;
+		const auto bytes = absolute.lexically_normal().u8string();
+		return std::string( reinterpret_cast<const char *>( bytes.data() ), bytes.size() );
+	};
+	bool moved = false;
+	if ( openq4::DurableMoveExact( native( from ), native( to ), moved, error ) ) return true;
+	if ( !moved ) return false;
+	durabilityUnconfirmed = error;
+	error.clear();
+	return true;
+}
 
 #ifndef ID_DEDICATED
 static bool Session_IsSafeSaveMaterialPath( const idStr &path ) {
@@ -823,9 +925,28 @@ static bool Session_CalculateSaveGameChecksum( idFile *file, int protectedLength
 }
 
 // layoutBuild, when given, receives the build the payload's layout is read as.
-static bool Session_ValidateSaveGamePayload( idFile *file, const idStr &savePath, bool allowLegacyPayload, int *layoutBuildOut = NULL ) {
-	if ( layoutBuildOut != NULL ) {
-		*layoutBuildOut = BUILD_NUMBER;
+// A joined checkpoint worker supplies this only for the immutable memory view
+// of the exact bytes it wrote and read back. Bind the checksum to that view and
+// length; loads, recovery and synchronous saves always calculate their own CRC.
+struct sessionVerifiedSaveChecksum_t {
+	const idFile *file;
+	int protectedLength;
+	unsigned int checksum;
+};
+
+// What payload preflight read, for the restore and the Load Game page.
+struct sessionSaveGamePayload_t {
+	int		version;		// payload version; 0 for an unstamped payload
+	int		layoutBuild;
+	bool	otherPlatform;	// refused because another platform's build wrote it
+};
+
+static bool Session_ValidateSaveGamePayload( idFile *file, const idStr &savePath, bool allowLegacyPayload, sessionSaveGamePayload_t *payloadOut = NULL,
+		const sessionVerifiedSaveChecksum_t *verifiedChecksum = NULL ) {
+	if ( payloadOut != NULL ) {
+		payloadOut->version = 0;
+		payloadOut->layoutBuild = BUILD_NUMBER;
+		payloadOut->otherPlatform = false;
 	}
 	int fileLength = -1;
 	if ( !Session_GetBoundedSaveGameLength( file, savePath, "payload preflight", fileLength ) ) {
@@ -878,16 +999,15 @@ static bool Session_ValidateSaveGamePayload( idFile *file, const idStr &savePath
 		Session_ReadSaveGameString( file, payloadSourceStamp, SESSION_OPENQ4_SAVEGAME_SOURCE_STAMP_MAX_BYTES, "payload source stamp", savePath.c_str() ) &&
 		Session_ReadSaveGameInt( file, payloadSourceFileCount, "payload source file count", savePath.c_str() );
 
-	if ( valid && payloadVersion != SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_VERSION &&
-		 payloadVersion != SESSION_OPENQ4_SAVEGAME_PREVIOUS_COMPATIBILITY_VERSION &&
-		 payloadVersion != OPENQ4_SAVEGAME_V2_VERSION ) {
+	if ( valid && ( payloadVersion < OPENQ4_SAVEGAME_V2_VERSION ||
+		 payloadVersion > SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_VERSION ) ) {
 		common->Warning( "Savegame '%s' has unsupported payload version %d (supported %d to %d)",
 			savePath.c_str(), payloadVersion,
 			OPENQ4_SAVEGAME_V2_VERSION,
 			SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_VERSION );
 		valid = false;
 	}
-	if ( valid && payloadVersion >= SESSION_OPENQ4_SAVEGAME_PREVIOUS_COMPATIBILITY_VERSION ) {
+	if ( valid && payloadVersion >= SESSION_OPENQ4_SAVEGAME_TYPED_COMPATIBILITY_VERSION ) {
 		valid = Session_ReadSaveGameString( file, payloadWireABI, SESSION_OPENQ4_SAVEGAME_ABI_STAMP_MAX_BYTES,
 			"payload wire ABI", savePath.c_str() );
 	} else if ( valid ) {
@@ -905,12 +1025,20 @@ static bool Session_ValidateSaveGamePayload( idFile *file, const idStr &savePath
 		const int layoutBuild = OpenQ4_SaveGameLayoutBuild( payloadVersion, payloadBuild, payloadSourceStamp.c_str(), payloadSourceFileCount );
 		const int minimumBuild = payloadVersion == OPENQ4_SAVEGAME_V2_VERSION ?
 			OPENQ4_SAVEGAME_V2_FIRST_RELEASE_BUILD : SESSION_OPENQ4_SAVEGAME_MINIMUM_SUPPORTED_BUILD;
-		if ( layoutBuildOut != NULL ) {
-			*layoutBuildOut = layoutBuild;
+		// Version 5 loads on every build in the portable family; earlier
+		// versions only on the wire ABI that wrote them.
+		const char *wireABI = payloadVersion >= OPENQ4_SAVEGAME_PORTABLE_VERSION ?
+			OpenQ4_SaveGamePortableWireABI( Session_GetSaveGameWireABI() ) : Session_GetSaveGameWireABI();
+		if ( payloadOut != NULL ) {
+			payloadOut->version = payloadVersion;
+			payloadOut->layoutBuild = layoutBuild;
 		}
-		if ( payloadWireABI.Icmp( Session_GetSaveGameWireABI() ) != 0 ) {
+		if ( payloadWireABI.Icmp( wireABI ) != 0 ) {
 			common->Warning( "Savegame '%s' wire ABI '%s' is incompatible with this '%s' build",
-				savePath.c_str(), payloadWireABI.c_str(), Session_GetSaveGameWireABI() );
+				savePath.c_str(), payloadWireABI.c_str(), wireABI );
+			if ( payloadOut != NULL ) {
+				payloadOut->otherPlatform = true;
+			}
 			valid = false;
 		} else if ( layoutBuild < minimumBuild ) {
 			common->Warning( "Savegame '%s' was written by an older openQ4 (build %d, below build %d, the oldest this build can restore)",
@@ -931,7 +1059,7 @@ static bool Session_ValidateSaveGamePayload( idFile *file, const idStr &savePath
 
 	const int compatibilityHeaderEnd = file->Tell();
 	int protectedLength = fileLength;
-	if ( valid && payloadVersion >= SESSION_OPENQ4_SAVEGAME_PREVIOUS_COMPATIBILITY_VERSION ) {
+	if ( valid && payloadVersion >= SESSION_OPENQ4_SAVEGAME_TYPED_COMPATIBILITY_VERSION ) {
 		const int integrityOffset = fileLength - SESSION_OPENQ4_SAVEGAME_INTEGRITY_BYTES;
 		if ( integrityOffset <= compatibilityHeaderEnd + SESSION_OPENQ4_SAVEGAME_FOOTER_BYTES ||
 			 file->Seek( integrityOffset, FS_SEEK_SET ) != 0 ) {
@@ -965,8 +1093,13 @@ static bool Session_ValidateSaveGamePayload( idFile *file, const idStr &savePath
 		}
 
 		unsigned int calculatedChecksum = 0;
-		if ( valid && !Session_CalculateSaveGameChecksum( file, savedProtectedLength, calculatedChecksum, savePath ) ) {
-			valid = false;
+		if ( valid ) {
+			if ( verifiedChecksum != NULL && verifiedChecksum->file == file &&
+					verifiedChecksum->protectedLength == savedProtectedLength ) {
+				calculatedChecksum = verifiedChecksum->checksum;
+			} else if ( !Session_CalculateSaveGameChecksum( file, savedProtectedLength, calculatedChecksum, savePath ) ) {
+				valid = false;
+			}
 		}
 		if ( valid && calculatedChecksum != savedChecksum ) {
 			common->Warning( "Savegame '%s' failed its integrity check (stored 0x%08x, calculated 0x%08x)",
@@ -1115,10 +1248,24 @@ static void Session_RemoveRelativeSaveFile( const idStr &relativePath ) {
 	fileSystem->RemoveExplicitFile( osPath.c_str() );
 }
 
+static void Session_WarnSaveDurabilityUnconfirmed( const std::string &reason ) {
+	static bool warned = false;
+	if ( !warned ) {
+		warned = true;
+		common->Warning( "Saved files were renamed, but this filesystem did not confirm the change is on disk: %s", reason.c_str() );
+	}
+}
+
 static bool Session_RenameRelativeSaveFile( const idStr &from, const idStr &to ) {
 	idStr fromOSPath = fileSystem->RelativePathToOSPath( from.c_str(), "fs_savepath" );
 	idStr toOSPath = fileSystem->RelativePathToOSPath( to.c_str(), "fs_savepath" );
-	return rename( fromOSPath.c_str(), toOSPath.c_str() ) == 0;
+	std::string unconfirmed, error;
+	if ( !Session_MoveSaveFileDurably( fromOSPath.c_str(), toOSPath.c_str(), unconfirmed, error ) ) {
+		common->DPrintf( "Save rename '%s' -> '%s' failed: %s\n", from.c_str(), to.c_str(), error.c_str() );
+		return false;
+	}
+	if ( !unconfirmed.empty() ) Session_WarnSaveDurabilityUnconfirmed( unconfirmed );
+	return true;
 }
 
 static bool Session_AppendSaveGameIntegrityTrailer( const idStr &relativePath ) {
@@ -1255,21 +1402,15 @@ static bool Session_CommitStagedSaveFiles( sessionStagedSaveFile_t *files, int n
 	return true;
 }
 
-static bool Session_ValidateStagedSaveGameHeader( const idStr &savePath ) {
+static bool Session_ValidateSaveGameHeader( idFile *file, const idStr &savePath,
+		const sessionVerifiedSaveChecksum_t *verifiedChecksum = NULL ) {
 	idStr gamename;
 	idStr saveMap;
 	idStr entityFilter;
 	int version = 0;
 
-	idStr gameDir = cvarSystem->GetCVarString( "fs_game" );
-	idFile *file = fileSystem->OpenFileRead( savePath.c_str(), true, gameDir.Length() ? gameDir.c_str() : NULL );
-	if ( file == NULL ) {
-		common->Warning( "Failed to reopen staged savegame '%s' for validation", savePath.c_str() );
-		return false;
-	}
 	int stagedFileLength = -1;
 	if ( !Session_GetBoundedSaveGameLength( file, savePath, "staged validation", stagedFileLength ) ) {
-		fileSystem->CloseFile( file );
 		return false;
 	}
 
@@ -1291,9 +1432,20 @@ static bool Session_ValidateStagedSaveGameHeader( const idStr &savePath ) {
 		valid = false;
 	}
 	if ( valid ) {
-		valid = Session_ValidateSaveGamePayload( file, savePath, false );
+		valid = Session_ValidateSaveGamePayload( file, savePath, false, NULL, verifiedChecksum );
 	}
 
+	return valid;
+}
+
+static bool Session_ValidateStagedSaveGameHeader( const idStr &savePath ) {
+	idStr gameDir = cvarSystem->GetCVarString( "fs_game" );
+	idFile *file = fileSystem->OpenFileRead( savePath.c_str(), true, gameDir.Length() ? gameDir.c_str() : NULL );
+	if ( file == NULL ) {
+		common->Warning( "Failed to reopen staged savegame '%s' for validation", savePath.c_str() );
+		return false;
+	}
+	const bool valid = Session_ValidateSaveGameHeader( file, savePath );
 	fileSystem->CloseFile( file );
 	return valid;
 }
@@ -1354,6 +1506,12 @@ static bool Session_RecoverInterruptedSaveFiles( const idStr &gameFile, const id
 		return true;
 	}
 
+	// A commit starts only once every component is staged, and it backs up each
+	// existing final before publishing any temporary. With no backups, a payload
+	// final beside its own temporary therefore proves no commit began: the save
+	// was interrupted while staging, and a sidecar temporary that was never
+	// written must not be mistaken for one already published.
+	const bool commitMayHavePublished = anyBackupExists || !Session_RelativeSaveFileExists( gameFile );
 	bool recovered = true;
 	for ( int i = 0; i < 3; i++ ) {
 		const bool tempExists = Session_RelativeSaveFileExists( files[i].tempName );
@@ -1365,7 +1523,7 @@ static bool Session_RecoverInterruptedSaveFiles( const idStr &gameFile, const id
 					files[i].backupName.c_str(), files[i].finalName.c_str() );
 				recovered = false;
 			}
-		} else if ( ( tempGameExists && !tempExists ) || ( !tempGameExists && anyBackupExists ) ) {
+		} else if ( ( tempGameExists && !tempExists && commitMayHavePublished ) || ( !tempGameExists && anyBackupExists ) ) {
 			// This component was committed without replacing an older file.
 			Session_RemoveRelativeSaveFile( files[i].finalName );
 		}
@@ -1400,13 +1558,13 @@ static void Session_RestoreGeneratedSaveState( idSessionLocal &session, bool gen
 
 class sessionSaveOperationGuard_t {
 public:
-	sessionSaveOperationGuard_t( idSessionLocal &session, idFile *&openFile,
+	sessionSaveOperationGuard_t( idSessionLocal &session, const std::shared_ptr<idFile *> &openFileOwner,
 		const idStr &tempGameFile, const idStr &tempDescriptionFile, const idStr &tempPreviewFile,
 		bool generatedSaveName, saveType_t saveType, const idStr &previousLastQuicksave, int previousLastCheckPoint ) :
-		session( session ), openFile( openFile ), tempGameFile( tempGameFile ),
+		session( session ), openFileOwner( openFileOwner ), openFile( *openFileOwner ), tempGameFile( tempGameFile ),
 		tempDescriptionFile( tempDescriptionFile ), tempPreviewFile( tempPreviewFile ),
 		generatedSaveName( generatedSaveName ), saveType( saveType ),
-		previousLastQuicksave( previousLastQuicksave ), previousLastCheckPoint( previousLastCheckPoint ), complete( false ) {
+		previousLastQuicksave( previousLastQuicksave ), previousLastCheckPoint( previousLastCheckPoint ), complete( false ), preserveRecovery( false ) {
 	}
 
 	~sessionSaveOperationGuard_t() {
@@ -1415,7 +1573,8 @@ public:
 			openFile = NULL;
 		}
 		if ( !complete ) {
-			Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
+			if ( renderSystem != NULL ) renderSystem->CancelSavePreview();
+			if ( !preserveRecovery ) Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
 			Session_RestoreGeneratedSaveState( session, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
 			session.syncNextGameFrame = true;
 			if ( soundSystem != NULL ) {
@@ -1428,8 +1587,11 @@ public:
 		complete = true;
 	}
 
+	void PreserveRecovery() { preserveRecovery = true; }
+
 private:
 	idSessionLocal &session;
+	std::shared_ptr<idFile *> openFileOwner;
 	idFile *&openFile;
 	idStr tempGameFile;
 	idStr tempDescriptionFile;
@@ -1439,6 +1601,7 @@ private:
 	idStr previousLastQuicksave;
 	int previousLastCheckPoint;
 	bool complete;
+	bool preserveRecovery;
 };
 
 class sessionRenderCropGuard_t {
@@ -1463,9 +1626,9 @@ private:
 
 void idSessionLocal::ResetFramePacingStats( void ) {
 	memset( &framePacingStats, 0, sizeof( framePacingStats ) );
-	framePacingWindowMsec = 0;
+	framePacingWindowMsec = 0.0;
 	framePacingStats.boundMode = OPENQ4_FRAME_BOUND_UNKNOWN;
-	framePacingLastFrameMsec = 0;
+	framePacingLastFrameClock = 0.0;
 	framePacingLastLatchedTic = -1;
 	framePacingLastLoggedBound = OPENQ4_FRAME_BOUND_UNKNOWN;
 	framePacingLastLoggedSampleCount = 0;
@@ -1490,43 +1653,49 @@ void idSessionLocal::PrintFramePacingSnapshot( const char *reason ) const {
 	if ( framePacingStats.frameSampleCount > 0 ) {
 		common->Printf( "Frame timing window (%s): samples=%d, span_ms=%llu, mean_ms=%.6f\n",
 			framePacingStats.multiplayer ? "MP" : "SP", framePacingStats.frameSampleCount,
-			framePacingWindowMsec, double( framePacingWindowMsec ) / framePacingStats.frameSampleCount );
+			static_cast<unsigned long long>( framePacingWindowMsec + 0.5 ), framePacingWindowMsec / framePacingStats.frameSampleCount );
 	}
 }
 
-void idSessionLocal::SampleMultiplayerFramePacing( int frameStartMsec ) {
+void idSessionLocal::SampleMultiplayerFramePacing( void ) {
 	latchedTicNumber = com_ticNumber;
-	UpdateFramePacingStats( frameStartMsec, 0, 0, 0 );
+	UpdateFramePacingStats( 0, 0, 0 );
 }
 
 void openQ4_PrintFramePacingSnapshot( const char *reason ) {
 	sessLocal.PrintFramePacingSnapshot( reason );
 }
 
-void openQ4_RecordMultiplayerFramePacing( int frameStartMsec ) {
-	sessLocal.SampleMultiplayerFramePacing( frameStartMsec );
+void openQ4_RecordMultiplayerFramePacing( void ) {
+	sessLocal.SampleMultiplayerFramePacing();
 }
 
-void idSessionLocal::UpdateFramePacingStats( int frameStartMsec, int requestedWaitMsec, int actualWaitMsec, int gameTicsToRun ) {
+void idSessionLocal::UpdateFramePacingStats( int requestedWaitMsec, int actualWaitMsec, int gameTicsToRun ) {
 	openq4AsyncTimingStats_t asyncStats;
 	openQ4_GetAsyncTimingStats( asyncStats, 120 );
 
 	const int sampleCount = Max( framePacingStats.frameSampleCount, 1 );
 
-	if ( framePacingLastFrameMsec > 0 ) {
-		const int frameDeltaMsec = Max( 0, frameStartMsec - framePacingLastFrameMsec );
-		framePacingStats.lastFrameMsec = frameDeltaMsec;
+	// One interval per presentation frame, from the high-resolution stamp the
+	// frame limiter takes as it releases the frame.
+	const double frameStartMsec = openQ4_GetPresentationFrameStartMsec();
+	if ( framePacingLastFrameClock > 0.0 && frameStartMsec > framePacingLastFrameClock ) {
+		const double frameDeltaMsec = frameStartMsec - framePacingLastFrameClock;
+		const float frameDelta = static_cast<float>( frameDeltaMsec );
+		framePacingStats.lastFrameMsec = frameDelta;
 		++framePacingStats.frameSampleCount;
-		framePacingWindowMsec += static_cast<unsigned int>( frameDeltaMsec );
-		framePacingStats.avgFrameMsec = Session_UpdateMetricAverage( framePacingStats.avgFrameMsec, static_cast<float>( frameDeltaMsec ), framePacingStats.frameSampleCount );
+		framePacingWindowMsec += frameDeltaMsec;
+		framePacingStats.avgFrameMsec = Session_UpdateMetricAverage( framePacingStats.avgFrameMsec, frameDelta, framePacingStats.frameSampleCount );
 		framePacingStats.avgFrameHz = framePacingStats.avgFrameMsec > 0.0f ? 1000.0f / framePacingStats.avgFrameMsec : 0.0f;
-		if ( framePacingStats.frameSampleCount == 1 || frameDeltaMsec < framePacingStats.minFrameMsec ) {
-			framePacingStats.minFrameMsec = frameDeltaMsec;
+		if ( framePacingStats.frameSampleCount == 1 || frameDelta < framePacingStats.minFrameMsec ) {
+			framePacingStats.minFrameMsec = frameDelta;
 		}
-		framePacingStats.maxFrameMsec = Max( framePacingStats.maxFrameMsec, frameDeltaMsec );
-		++framePacingStats.frameMsecHistogram[Min( frameDeltaMsec, static_cast<int>( OPENQ4_FRAME_PACING_HISTOGRAM_OVERFLOW ) )];
+		framePacingStats.maxFrameMsec = Max( framePacingStats.maxFrameMsec, frameDelta );
+		++framePacingStats.frameIntervalBins[ openq4::FramePacingBin( frameDeltaMsec ) ];
 	}
-	framePacingLastFrameMsec = frameStartMsec;
+	if ( frameStartMsec > 0.0 ) {
+		framePacingLastFrameClock = frameStartMsec;
+	}
 
 	if ( framePacingLastLatchedTic >= 0 ) {
 		const int ticDelta = Max( 0, latchedTicNumber - framePacingLastLatchedTic );
@@ -1548,6 +1717,11 @@ void idSessionLocal::UpdateFramePacingStats( int frameStartMsec, int requestedWa
 
 	framePacingStats.swapInterval = cvarSystem != NULL ? cvarSystem->GetCVarInteger( "r_swapInterval" ) : 0;
 	framePacingStats.presentationCap = Session_FindPresentationCap();
+#if defined( USE_SDL3 )
+	framePacingStats.refreshHz = Sys_SDL_GetWindowRefreshHz();
+#else
+	framePacingStats.refreshHz = 0.0f;
+#endif
 	framePacingStats.asyncStats = asyncStats;
 	framePacingStats.valid = ( framePacingStats.frameSampleCount > 0 ) || asyncStats.valid;
 	framePacingStats.boundMode = Session_ClassifyFramePacing( framePacingStats );
@@ -1882,6 +2056,32 @@ static bool Session_GetMapDeclDict( const char *mapPath, const char *entityFilte
 	return false;
 }
 
+/*
+===============
+Session_LevelDisplayName
+===============
+*/
+idStr Session_LevelDisplayName( const char *map, const char *entityFilter ) {
+	idStr mapPath = map != NULL ? map : "";
+	if ( idStr::Icmpn( mapPath.c_str(), "maps/", 5 ) == 0 ) {
+		mapPath = mapPath.c_str() + 5;
+	}
+	mapPath.StripFileExtension();
+	if ( mapPath.IsEmpty() ) {
+		return "";
+	}
+	idDict mapDecl;
+	if ( Session_GetMapDeclDict( mapPath.c_str(), entityFilter != NULL ? entityFilter : "", mapDecl ) ) {
+		const char *name = mapDecl.GetString( "name", "" );
+		if ( name[0] != '\0' ) {
+			return common->GetLanguageDict()->GetString( name );
+		}
+	}
+	idStr shortName = mapPath;
+	shortName.StripPath();
+	return shortName;
+}
+
 #ifndef ID_DEDICATED
 static bool Session_SaveGameMapExists( const idStr &normalizedPath, const idStr &normalizedEntityFilter ) {
 	if ( !Session_IsSafeNormalizedMapPath( normalizedPath ) ) {
@@ -2213,10 +2413,13 @@ static void Session_ReplicateRowIntoRect( byte *dest, int destWidth, int destHei
 	}
 }
 
-static bool Session_GetLoadingCanvasExpansion( float &windowAspect, bool &expandHorizontally, bool &expandVertically ) {
+static bool Session_GetLoadingCanvasExpansion( float &windowAspect, bool &expandHorizontally, bool &expandVertically,
+	int &viewportPixelWidth, int &viewportPixelHeight ) {
 	windowAspect = static_cast<float>( SCREEN_WIDTH ) / static_cast<float>( SCREEN_HEIGHT );
 	expandHorizontally = false;
 	expandVertically = false;
+	viewportPixelWidth = 0;
+	viewportPixelHeight = 0;
 
 	if ( !cvarSystem->GetCVarBool( "ui_aspectCorrection" ) ) {
 		return false;
@@ -2236,6 +2439,8 @@ static bool Session_GetLoadingCanvasExpansion( float &windowAspect, bool &expand
 	const float targetAspect = static_cast<float>( SCREEN_WIDTH ) / static_cast<float>( SCREEN_HEIGHT );
 	const float aspectEpsilon = 0.0001f;
 
+	viewportPixelWidth = idMath::Ftoi( viewportWidth );
+	viewportPixelHeight = idMath::Ftoi( viewportHeight );
 	windowAspect = viewportWidth / viewportHeight;
 	if ( windowAspect > targetAspect + aspectEpsilon ) {
 		expandHorizontally = true;
@@ -2246,33 +2451,114 @@ static bool Session_GetLoadingCanvasExpansion( float &windowAspect, bool &expand
 	return expandHorizontally || expandVertically;
 }
 
-static idStr Session_MakeExpandedLoadingBackgroundPath( const char *mapName, int width, int height ) {
-	idStr safeName = mapName;
-	safeName.BackSlashesToSlashes();
-	safeName.StripPath();
-	safeName.StripFileExtension();
-	if ( safeName.Length() <= 0 ) {
-		safeName = "generated";
-	}
+/*
+================
+Expanded loading background
 
-	return va( "guis/assets/generated/loadscreens/%s_%dx%d.tga", safeName.c_str(), width, height );
+In a window that is not 4:3 the session widens the loading screen: it composes
+the map's levelshot, and any _left/_right/_top/_bottom art beside it, into one
+picture of the window's shape. The picture exists only in memory. The renderer
+holds it as a scratch image whose name starts with '_', so the stock GUI's
+implicit material and the retained screen's _retained/ material both find it by
+name whatever their image options. The session keeps the pixels too, because a
+video restart reallocates scratch images without their contents.
+
+Nothing is written under fs_savepath or read back through the search paths, so
+a pure lock has nothing to refuse and a pure server's clients see the wide
+background as well: its sources are VFS reads that the lock already admits (the
+loadscreen pack is client-only and allowed). Builds until 9 November 2026
+published the picture as guis/assets/generated/loadscreens/<map>_<w>x<h>.tga;
+this build never names those files (see FS_IsGeneratedLoadscreenPath).
+================
+*/
+#define SESSION_LOADING_BACKGROUND_IMAGE	"_expandedLoadingBackground"
+
+struct sessionLoadingBackground_t {
+	// SESSION_LOADING_BACKGROUND_IMAGE_<w>x<h>, empty while none is held. The
+	// size is part of the name because the retained interface keeps an image's
+	// dimensions by its name, and a picture of another shape must not reuse them.
+	idStr			imageName;
+	idList<byte>	pixels;				// RGBA, top row first, exactly as uploaded
+	int				width = 0;
+	int				height = 0;
+	int				restartCount = 0;	// renderSystem->GetVideoRestartCount() at the upload
+};
+static sessionLoadingBackground_t sessionLoadingBackground;
+
+// Allocates the held image at the pixels' size and uploads them.
+static bool Session_UploadLoadingBackground( void ) {
+	sessionLoadingBackground_t &background = sessionLoadingBackground;
+	idImageOpts options;
+	options.width = background.width;
+	options.height = background.height;
+	options.format = FMT_RGBA8;
+	options.numLevels = 1;
+	options.isPersistant = true;
+	idImage *image = renderSystem->CreateImage( background.imageName.c_str(), &options, TF_LINEAR );
+	if ( image == NULL ) {
+		return false;
+	}
+	int width = 0;
+	int height = 0;
+	renderSystem->GetImageSize( image, width, height );
+	if ( width != background.width || height != background.height ||
+		!renderSystem->UploadImage( background.imageName.c_str(), background.pixels.Ptr(), background.width, background.height ) ) {
+		return false;
+	}
+	background.restartCount = renderSystem->GetVideoRestartCount();
+	return true;
 }
 
-static bool Session_PrepareExpandedLoadingBackground( const idStr &backgroundPath, const char *mapName, idStr &generatedPath ) {
+// A load that shows the stock levelshot keeps no picture. The held image shrinks
+// to one black pixel, so a GUI that still names it draws nothing stale. During
+// shutdown the renderer's own teardown owns the image; only the pixels go.
+static void Session_ReleaseLoadingBackground( bool shrinkImage ) {
+	sessionLoadingBackground_t &background = sessionLoadingBackground;
+	if ( shrinkImage && background.imageName.Length() > 0 && renderSystem != NULL ) {
+		static const byte black[4] = { 0, 0, 0, 255 };
+		idImageOpts options;
+		options.width = 1;
+		options.height = 1;
+		options.format = FMT_RGBA8;
+		options.numLevels = 1;
+		options.isPersistant = true;
+		if ( renderSystem->CreateImage( background.imageName.c_str(), &options, TF_LINEAR ) != NULL ) {
+			renderSystem->UploadImage( background.imageName.c_str(), black, 1, 1 );
+		}
+	}
+	background.imageName.Clear();
+	background.pixels.Clear();
+	background.width = 0;
+	background.height = 0;
+	background.restartCount = 0;
+}
+
+// Each session frame, before any GUI draws: a video restart reallocated the held
+// image empty, so put its pixels back. A loading screen can outlive one, as the
+// retained screen held over a multiplayer join does.
+static void Session_RestoreLoadingBackground( void ) {
+	sessionLoadingBackground_t &background = sessionLoadingBackground;
+	if ( background.pixels.Num() == 0 || renderSystem == NULL ||
+		renderSystem->GetVideoRestartCount() == background.restartCount ) {
+		return;
+	}
+	if ( !Session_UploadLoadingBackground() ) {
+		common->Warning( "Could not restore expanded loading background '%s' after a video restart",
+			background.imageName.c_str() );
+		Session_ReleaseLoadingBackground( true );
+		return;
+	}
+	common->DPrintf( "Expanded loading background '%s' restored after a video restart\n", background.imageName.c_str() );
+}
+
+static bool Session_PrepareExpandedLoadingBackground( const idStr &backgroundPath, idStr &imageName ) {
 	float windowAspect = 0.0f;
 	bool expandHorizontally = false;
 	bool expandVertically = false;
-	if ( !Session_GetLoadingCanvasExpansion( windowAspect, expandHorizontally, expandVertically ) ) {
-		return false;
-	}
-
-	// Never use a shared, predictable staging name. If the platform cannot
-	// provide a secure nonce, keep the stock source levelshot instead of risking
-	// another client truncating this client's in-progress publication.
-	uint64 stagingNonce[2] = { 0, 0 };
-	if ( !Sys_GetSecureRandomBytes( stagingNonce, sizeof( stagingNonce ) ) ) {
-		common->Warning( "Could not create a secure expanded-loadscreen staging path for '%s'; using the source levelshot",
-			backgroundPath.c_str() );
+	int viewportWidth = 0;
+	int viewportHeight = 0;
+	if ( !Session_GetLoadingCanvasExpansion( windowAspect, expandHorizontally, expandVertically, viewportWidth, viewportHeight ) ||
+		renderSystem == NULL || !renderSystem->IsOpenGLRunning() ) {
 		return false;
 	}
 
@@ -2435,49 +2721,6 @@ static bool Session_PrepareExpandedLoadingBackground( const idStr &backgroundPat
 		}
 	}
 
-	generatedPath = Session_MakeExpandedLoadingBackgroundPath( mapName, outputWidth, outputHeight );
-	// Multiple isolated clients may generate the same resolution at once. Give
-	// every publication a CSPRNG-backed staging qpath so one client cannot
-	// truncate another client's in-progress TGA before either atomic rename.
-	// Stage below a short root-level namespace rather than beside the final
-	// loadscreen. The source and destination still share fs_savepath (and thus a
-	// filesystem), preserving atomic cross-directory rename while leaving enough
-	// path budget for legacy Windows stdio under deeply nested save roots. The
-	// 128-bit nonce is the complete collision identity; no predictable shared
-	// staging name or process-local sequence is needed.
-	const idStr stagingPath = va( "_oq4/%016llx%016llx.tmp",
-		static_cast<unsigned long long>( stagingNonce[0] ),
-		static_cast<unsigned long long>( stagingNonce[1] ) );
-	bool published = R_WriteTGA( stagingPath.c_str(), composite.Ptr(), outputWidth, outputHeight, false, "fs_savepath" );
-	if ( published ) {
-		published = fileSystem->PromoteFile( stagingPath.c_str(), generatedPath.c_str(), "fs_savepath" );
-	}
-	if ( !published ) {
-		// A short or interrupted direct write used to leave a truncated final TGA.
-		// Loading that generated file raises a fatal "incomplete file" error on
-		// the next material lookup. Keep the old final intact and fall back to the
-		// source levelshot whenever publication cannot complete (GitHub issue #102).
-		fileSystem->RemoveFileChecked( stagingPath.c_str(), "fs_savepath" );
-		common->Warning( "Could not publish expanded loading background '%s'; using the source levelshot",
-			generatedPath.c_str() );
-	} else if ( !Session_FileExistsInSearchPaths( generatedPath.c_str() ) ) {
-		// A pure server deliberately excludes loose image files even when this
-		// client just authored them under fs_savepath.  Publication alone is not
-		// permission to consume the file: require the active VFS policy to expose
-		// it before handing its name to the loading GUI/material system.  Keeping
-		// published=false leaves the caller's stock levelshot selected.
-		common->DPrintf( "Expanded loading background '%s' is unavailable through the active VFS; using the source levelshot\n",
-			generatedPath.c_str() );
-		published = false;
-	} else {
-		const idMaterial *generatedMaterial = declManager->FindMaterial( generatedPath.c_str() );
-		if ( generatedMaterial == NULL || generatedMaterial->TestMaterialFlag( MF_DEFAULTED ) ) {
-			common->DPrintf( "Expanded loading background '%s' has no usable material; using the source levelshot\n",
-				generatedPath.c_str() );
-			published = false;
-		}
-	}
-
 	R_StaticFree( centerPic );
 	if ( leftPic ) {
 		R_StaticFree( leftPic );
@@ -2492,7 +2735,64 @@ static bool Session_PrepareExpandedLoadingBackground( const idStr &backgroundPat
 		R_StaticFree( bottomPic );
 	}
 
-	return published;
+	idList<byte> pixels;
+	pixels.SetNum( outputWidth * outputHeight * 4 );
+	memcpy( pixels.Ptr(), composite.Ptr(), pixels.Num() );
+
+	// The picture is composed at the levelshot's resolution and held without
+	// mipmaps. Halve it, as a mip chain would, while it is at least twice the
+	// window, so drawing it minifies by less than two and stays smooth, and
+	// while it exceeds the device's texture size.
+	const int maxTextureSize = renderSystem->GetGLConfig().maxTextureSize;
+	while ( outputWidth >= 2 && outputHeight >= 2 &&
+		( ( outputWidth >= 2 * viewportWidth && outputHeight >= 2 * viewportHeight ) ||
+			( maxTextureSize > 0 && ( outputWidth > maxTextureSize || outputHeight > maxTextureSize ) ) ) ) {
+		const int halfWidth = outputWidth / 2;
+		const int halfHeight = outputHeight / 2;
+		byte *halved = R_ResampleTexture( pixels.Ptr(), outputWidth, outputHeight, halfWidth, halfHeight );
+		if ( halved == NULL ) {
+			break;
+		}
+		pixels.SetNum( halfWidth * halfHeight * 4 );
+		memcpy( pixels.Ptr(), halved, pixels.Num() );
+		R_StaticFree( halved );
+		outputWidth = halfWidth;
+		outputHeight = halfHeight;
+	}
+	if ( maxTextureSize > 0 && ( outputWidth > maxTextureSize || outputHeight > maxTextureSize ) ) {
+		common->DPrintf( "Expanded loading background for '%s' exceeds the texture size; using the source levelshot\n",
+			backgroundPath.c_str() );
+		return false;
+	}
+
+	sessionLoadingBackground_t &background = sessionLoadingBackground;
+	const idStr name = va( SESSION_LOADING_BACKGROUND_IMAGE "_%dx%d", outputWidth, outputHeight );
+	if ( background.imageName.Icmp( name ) != 0 ) {
+		Session_ReleaseLoadingBackground( true );
+	}
+	background.imageName = name;
+	background.pixels.Swap( pixels );
+	background.width = outputWidth;
+	background.height = outputHeight;
+
+	bool uploaded = Session_UploadLoadingBackground();
+	if ( !uploaded ) {
+		common->Warning( "Could not upload expanded loading background '%s'; using the source levelshot", name.c_str() );
+	} else {
+		const idMaterial *material = declManager->FindMaterial( name.c_str() );
+		if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ) {
+			common->DPrintf( "Expanded loading background '%s' has no usable material; using the source levelshot\n",
+				name.c_str() );
+			uploaded = false;
+		}
+	}
+	if ( !uploaded ) {
+		Session_ReleaseLoadingBackground( true );
+		return false;
+	}
+	common->DPrintf( "Expanded loading background '%s' composed in memory from '%s'\n", name.c_str(), resolvedCenterPath.c_str() );
+	imageName = name;
+	return true;
 }
 
 void idSessionLocal::SetMainMenuBackgroundMontageGuiVars( void ) {
@@ -2776,6 +3076,38 @@ static bool Session_IsLoadingContinueKey( int key ) {
 
 static bool Session_IsLoadingContinueChar( int ch ) {
 	return ch >= K_SPACE;
+}
+
+/*
+The stock single-player loading screens sound the end of the load and the
+press that closes them: FinishedLoading plays load_screen_ready, and the
+continue button's onAction plays load_screen_click, each as a "play" menu
+command. The continue gate holds inside the map change and hands its events
+to no GUI, so neither command ever runs, and the retained screen that stands
+in for the stock ones has no scripts. The session plays both, for the two
+stock screens that author them and for the retained screen. A map's own
+loading GUI is left alone: what it authored is its own.
+*/
+static bool Session_LoadingScreenPlaysStockSounds( const idUserInterface *gui, bool retained ) {
+	if ( gui == NULL ) {
+		return false;
+	}
+	return retained || idStr::Icmp( gui->Name(), "guis/loading/generic.gui" ) == 0 ||
+		idStr::Icmp( gui->Name(), "guis/loading/intro.gui" ) == 0;
+}
+
+// Plays in the world the session has playing, on the channel its play command
+// and the retained menus use. Nothing plays while no world is (s_muteUnfocused).
+static void Session_PlayLoadingScreenSound( const char *shader, bool log ) {
+	idSoundWorld *world = soundSystem->GetPlayingSoundWorld();
+	if ( world != NULL ) {
+		world->PlayShaderDirectly( shader, 1 );
+	}
+	if ( log ) {
+		const char *playing = world == NULL ? "none" : world == soundSystem->GetSoundWorldFromId( SOUNDWORLD_MENU ) ? "menu" :
+			world == soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME ) ? "game" : "other";
+		common->Printf( "Loading screen sound %s world=%s muted=%d\n", shader, playing, soundSystem->IsMuted() ? 1 : 0 );
+	}
 }
 
 static bool Session_ShouldSilenceAudioWhenUnfocused() {
@@ -3480,10 +3812,12 @@ Restart the server on a different map
 ==================
 */
 static void Session_CampaignSelect_f( const idCmdArgs &args ) {
-    if ( args.Argc() < 2 || args.Argc() > 3 || ( args.Argc() == 3 && idStr::Icmp( args.Argv( 2 ), "start" ) ) ) {
-        common->Printf( "usage: campaignSelect quake4|awakening|arena [start]\n" ); return;
+    const bool start = args.Argc() == 3 && !idStr::Icmp( args.Argv( 2 ), "start" );
+    const bool chapters = args.Argc() == 3 && !idStr::Icmp( args.Argv( 2 ), "chapters" );
+    if ( args.Argc() < 2 || args.Argc() > 3 || ( args.Argc() == 3 && !start && !chapters ) ) {
+        common->Printf( "usage: campaignSelect quake4|awakening|arena [start|chapters]\n" ); return;
     }
-    sessLocal.SelectCampaign( args.Argv( 1 ), args.Argc() == 3 );
+    sessLocal.SelectCampaign( args.Argv( 1 ), start, chapters );
 }
 
 static void Session_CampaignMenu_f( const idCmdArgs &args ) {
@@ -3843,7 +4177,6 @@ void idSessionLocal::Clear() {
 	readDemo = NULL;
 	writeDemo = NULL;
 	renderdemoVersion = 0;
-	renderDemoTicsPerFrame = USERCMD_HZ / RENDER_DEMO_DEFAULT_FPS;
 	cmdDemoFile = NULL;
 	activeRenderDemoName.Clear();
 	renderDemoDurationName.Clear();
@@ -3857,11 +4190,34 @@ void idSessionLocal::Clear() {
 	renderDemoSeekMuteOwned = false;
 	renderDemoSeekRestoreMute = false;
 	renderDemoPlaybackRate = 1.0f;
-	renderDemoFrameAccumulator = 0.0;
 	renderDemoStartViewTime = 0;
 	renderDemoKnownDurationMS = -1;
 	renderDemoSeekTargetMS = 0;
 	renderDemoSeekDeadlineMS = 0;
+	renderDemoRecordState = RENDER_DEMO_RECORD_IDLE;
+	renderDemoRecordFile = NULL;
+	renderDemoRecordPath.Clear();
+	renderDemoRecordFrames = 0;
+	renderDemoRecordStartMsec = 0;
+	renderDemoRecordSegments.Clear();
+	renderDemoNextSegmentReason.Clear();
+	renderDemoRecordTimeUS = 0;
+	renderDemoRecordLastFrameClockUS = 0.0;
+	renderDemoRecordLastFrameDraw = 0;
+	renderDemoDrawSerial = 0;
+	renderDemoFrameClock = false;
+	renderDemoUserCmdHz = 0;
+	renderDemoTimedFrames = false;
+	renderDemoFrameTimeUS = 0;
+	renderDemoPrevFrameTimeUS = 0;
+	renderDemoPendingFrameDeltaUS = -1;
+	renderDemoPlayClockUS = 0.0;
+	renderDemoPlayRealClockUS = -1.0;
+	renderDemoPlayHeader.Clear();
+	renderDemoPlaySegments.Clear();
+	renderDemoPlaySegment = -1;
+	renderDemoPlayMap.Clear();
+	renderDemoLevelLoadOpen = false;
 
 	syncNextGameFrame = false;
 	syncNextGameFrameAwaitingAsyncTicLog = false;
@@ -3873,6 +4229,7 @@ void idSessionLocal::Clear() {
 	// uiManager owns and frees these, and an engine reload frees them with it.
 	// Init finds them again; a dedicated server's session leaves them NULL.
 	guiMainMenu = guiRestartMenu = guiGameOver = guiMsg = guiTakeNotes = guiIntro = NULL;
+	guiMsgStock = guiMsgRetained = NULL;
 	guiInGame = guiLoading = guiTest = NULL;
 	guiSystem = guiSystemParent = NULL;
 	guiSystemParentHandle = NULL;
@@ -3919,6 +4276,13 @@ void idSessionLocal::Clear() {
 	retainedMpPageDest = 0;
 	retainedMpPageLeft = 0;
 	retainedMpPageAt = 0;
+	retainedSetupModels.Clear(); retainedSetupNames.Clear();
+	retainedSetupCvar.Clear(); retainedSetupValue.Clear(); retainedSetupLanguage.Clear();
+	retainedSetupCatalog = 0; retainedSetupFirst = 0; retainedSetupDeclCount = -1; retainedSetupRotation = 200;
+	guiRetainedSettingsPage = NULL;
+	retainedSettingsDest = 0;
+	retainedSettingsLeft = 0;
+	retainedSettingsAt = 0;
 	guiRetainedCreate = NULL;
 	retainedLevelshots.Clear();
 	retainedLevelshotsFrom = 0;
@@ -3935,6 +4299,21 @@ void idSessionLocal::Clear() {
 	retainedJoinShotMap.Clear();
 	retainedJoinShot.Clear();
 	retainedJoinDetailRow = -1;
+	guiRetainedAudio = NULL;
+	retainedAudioParent = NULL;
+	retainedAudioParentHandle = NULL;
+	guiRetainedGame = NULL;
+	retainedGameParent = NULL;
+	retainedGameParentHandle = NULL;
+	guiRetainedControls = NULL;
+	retainedControlsParent = NULL;
+	retainedControlsParentHandle = NULL;
+	retainedControlsCapture = -1;
+	retainedControlsCaptured = -1;
+	retainedNotices.Clear();
+	retainedNoticesDirty = false;
+	retainedNoticesGui = NULL;
+	retainedNoticeGamepad.Clear();
 	retainedDemoRows.Clear();
 	retainedDemoFirst = 0;
 	retainedDemoSelected = -1;
@@ -3942,7 +4321,9 @@ void idSessionLocal::Clear() {
 	loadGameFailure = LOADGAME_FAILURE_NONE;
 	guiRetainedEscape = guiRetainedWelcome = guiRetainedMultiplayer = NULL;
 	guiRetainedSummary = guiRetainedArenaPause = retainedMultiplayerTarget = NULL;
+	guiRetainedBuy = NULL;
 	retainedMultiplayerSummary = false;
+	retainedMultiplayerBuy = false;
 	retainedSummaryTyping = false;
 	retainedSummaryCaret = 0;
 	retainedMultiplayerWelcome = false;
@@ -4021,6 +4402,7 @@ idSessionLocal::idSessionLocal() {
 	guiInGame = guiMainMenu = guiIntro \
 		= guiRestartMenu = guiLoading = guiGameOver = guiActive \
 		= guiTest = guiMsg = guiMsgRestore = guiTakeNotes = guiDemoMenu = NULL;
+	guiMsgStock = guiMsgRetained = NULL;
 	guiDemoList = NULL;
 	
 	menuSoundWorld = NULL;
@@ -4096,6 +4478,12 @@ void idSessionLocal::StopInternal( bool preserveWipe ) {
 		// clear mapSpawned and demo playing flags
 		UnloadMap();
 
+		// Leaving the game ends a campaign recording. One still waiting for its
+		// first level survives, as the title's new game may reload the game module.
+		if ( renderDemoRecordState == RENDER_DEMO_RECORD_SUSPENDED ) {
+			StopRecordingRenderDemo();
+		}
+
 		// disconnect async client
 		idAsyncNetwork::client.DisconnectFromServer();
 
@@ -4130,6 +4518,7 @@ idSessionLocal::Shutdown
 ===============
 */
 void idSessionLocal::Shutdown() {
+	FinishPendingSave( true );
 	int i;
 
 	if ( aviCaptureMode ) {
@@ -4137,6 +4526,9 @@ void idSessionLocal::Shutdown() {
 	}
 
 	Stop();
+	if ( IsRenderDemoRecording() ) {
+		StopRecordingRenderDemo();
+	}
 
 	// Sound worlds must be released through soundSystem so the internal
 	// soundWorlds registry is updated before soundSystem shutdown walks it.
@@ -4173,6 +4565,7 @@ void idSessionLocal::Shutdown() {
 	arenaCampaign.Shutdown();
 #endif
 	ShutdownDemoSystem();
+	Session_ReleaseLoadingBackground( false );
 
 	Clear();
 }
@@ -4660,6 +5053,26 @@ static void Session_OpenQ4GuiAction_f( const idCmdArgs &args ) {
 	}
 }
 
+/*
+================
+Session_OpenQ4GuiFocus_f
+
+openQ4: openq4_guiFocus [next|previous] steps the active classic GUI's focus
+as a menu's Down or Up arrow does and reports where it stands, touching no
+device; without an argument it only reports.
+================
+*/
+static void Session_OpenQ4GuiFocus_f( const idCmdArgs &args ) {
+	idUserInterface *gui = session->GetActiveGUI();
+	const int direction = args.Argc() != 2 ? 0 : !idStr::Icmp( args.Argv( 1 ), "next" ) ? 1 : !idStr::Icmp( args.Argv( 1 ), "previous" ) ? -1 : 0;
+	idStr report;
+	if ( gui == NULL || args.Argc() > 2 || ( args.Argc() == 2 && direction == 0 ) || !UI_StepLegacyFocus( gui, direction, report ) ) {
+		common->Printf( "usage: openq4_guiFocus [next|previous] with an active classic GUI\n" );
+		return;
+	}
+	common->Printf( "GUI_FOCUS %s\n", report.c_str() );
+}
+
 static void Session_RetainedGui_f( const idCmdArgs &args ) {
 #ifndef ID_DEDICATED
 	// While a retained home screen covers the legacy menu, or the multiplayer
@@ -4671,12 +5084,18 @@ static void Session_RetainedGui_f( const idCmdArgs &args ) {
 	} else if ( sessLocal.RetainedMultiplayerCovers() ) {
 		gui = sessLocal.guiRetainedMultiplayer;
 	}
+	// The right stick held at x,y for the given milliseconds: the session turns
+	// Player Setup's preview here, and the view scrolls its detail area below.
+	if ( args.Argc() == 5 && !idStr::Cmp( args.Argv( 1 ), "stick" ) ) {
+		const bool turned = sessLocal.TurnRetainedPlayerSetup( gui, atof( args.Argv( 2 ) ), atof( args.Argv( 4 ) ) * 0.001f );
+		common->Printf( "RETAINED_GUI_STICK turned=%d rotation=%.2f\n", turned ? 1 : 0, sessLocal.retainedSetupRotation );
+	}
 	if ( UI_RetainedDiagnostic( gui, args ) ) {
 		sessLocal.DispatchCommand( gui, "openq4-retained-actions" );
 		return;
 	}
 #endif
-	common->Printf( "openq4_retainedGui: requires a retained test/active GUI and report | inspect <id> | widget <id> | focus <id> | menu <action> <0|1> | number <begin|replace|select|preedit|input|undo|redo|commit|keep|reload|cancel> <id> [text or offsets] | state <id> <value> | pending <key> <value> | lines <key> <line> [line ...] | presentation <alias> <value> <override:0|1> | event <name> | trigger | update | save | restore\n" );
+	common->Printf( "openq4_retainedGui: requires a retained test/active GUI and report | inspect <id> | textfit <id> <text> | widget <id> | focus <id> | menu <action> <0|1> | stick <x> <y> <msec> | number <begin|replace|select|preedit|input|undo|redo|commit|keep|reload|cancel> <id> [text or offsets] | state <id> <value> | pending <key> <value> | lines <key> <line> [line ...] | presentation <alias> <value> <override:0|1> | event <name> | trigger | update | save | restore\n" );
 }
 
 // The summary card's chat field without device input: "<text>" types it with
@@ -4729,7 +5148,7 @@ static void Session_SystemSettings_f( const idCmdArgs &args ) {
 			return;
 		}
 	}
-	common->Printf( "usage: openq4_system open | report | back (requires ui_retainedSystem 1, or ui_retained 1 once every stock setting works on the retained page, and the normal main menu)\n" );
+	common->Printf( "usage: openq4_system open | report | back (requires ui_retained 1 or ui_retainedSystem 1, and the normal main menu)\n" );
 }
 
 // Reports the ui_retained gate, the retained screen presenting now and the
@@ -4984,6 +5403,11 @@ Session_Disconnect_f
 ================
 */
 static void Session_Disconnect_f( const idCmdArgs &args ) {
+	// An Arena match left during its end-of-match ceremony was already decided:
+	// record and report that result, as skipping the ceremony would.
+	if ( arenaCampaign.FinishDecidedResult() ) {
+		return;
+	}
 	// An Arena match left part way through returns to its own browser with a
 	// report, not to the title screen. Read the token before AbortMatch clears it.
 	const int arenaToken = arenaCampaign.ActiveMatchToken();
@@ -5039,7 +5463,7 @@ idSessionLocal::StartRecordingRenderDemo
 ================
 */
 void idSessionLocal::StartRecordingRenderDemo( const char *demoName ) {
-	if ( writeDemo ) {
+	if ( IsRenderDemoRecording() ) {
 		// allow it to act like a toggle
 		StopRecordingRenderDemo();
 		return;
@@ -5049,52 +5473,152 @@ void idSessionLocal::StartRecordingRenderDemo( const char *demoName ) {
 		common->Printf( "idSessionLocal::StartRecordingRenderDemo: no name specified\n" );
 		return;
 	}
-
-	const int framesPerSecond = com_demoRecordFPS.GetInteger( );
-	if ( !Session_ValidRenderDemoFrameRate( framesPerSecond ) ) {
-		common->Printf( "com_demoRecordFPS must divide %d evenly (for example 15, 20, 30 or 60).\n", USERCMD_HZ );
+	if ( IsDedicatedServer() ) {
+		common->Printf( "Dedicated servers cannot record render demos.\n" );
+		return;
+	}
+	if ( readDemo != NULL || cmdDemoFile != NULL ) {
+		common->Printf( "Stop demo playback before recording a demo.\n" );
 		return;
 	}
 
 	console->Close();
 
-	writeDemo = new idDemoFile;
-	if ( !writeDemo->OpenForWriting( demoName ) ) {
-		common->Printf( "error opening %s\n", demoName );
-		delete writeDemo;
-		writeDemo = NULL;
-		return;
+	renderDemoRecordPath = demoName;
+	renderDemoRecordFrames = 0;
+	renderDemoRecordTimeUS = 0;
+	renderDemoRecordStartMsec = Sys_Milliseconds();
+	renderDemoRecordSegments.Clear();
+	renderDemoNextSegmentReason.Clear();
+
+	if ( mapSpawned && !insideExecuteMapChange ) {
+		// if we are in a map already, dump the current state
+		BeginRenderDemoSegment( "start" );
+	} else {
+		// From the title or between levels: the next single-player level starts
+		// the recording, so a campaign can be recorded from its first frame. The
+		// file opens with that level, so nothing is left behind if none comes.
+		renderDemoRecordState = RENDER_DEMO_RECORD_ARMED;
+		renderDemoNextSegmentReason = "start";
+		common->Printf( "will record to %s once the next level loads\n", renderDemoRecordPath.c_str() );
+	}
+}
+
+/*
+================
+idSessionLocal::OpenRenderDemoRecordFile
+
+Opens the recording's file with its first level: the stream version and the
+header that tells playback which content to load and how long a frame is.
+================
+*/
+bool idSessionLocal::OpenRenderDemoRecordFile() {
+	renderDemoRecordFile = new idDemoFile;
+	if ( !renderDemoRecordFile->OpenForWriting( renderDemoRecordPath.c_str() ) ) {
+		common->Printf( "error opening %s\n", renderDemoRecordPath.c_str() );
+		delete renderDemoRecordFile;
+		renderDemoRecordFile = NULL;
+		return false;
 	}
 
-	renderDemoTicsPerFrame = USERCMD_HZ / framesPerSecond;
-	common->Printf( "recording to %s at %d fps\n", writeDemo->GetName( ), framesPerSecond );
+	renderDemoRecordFile->WriteInt( DS_VERSION );
+	renderDemoRecordFile->WriteInt( OPENQ4_RENDERDEMO_CURRENT_VERSION );
 
-	writeDemo->WriteInt( DS_VERSION );
-	writeDemo->WriteInt( OPENQ4_RENDERDEMO_CURRENT_VERSION );
-	writeDemo->WriteInt( framesPerSecond );
+	// What playback needs to find the right content and keep time across levels.
+	idDict header;
+	header.Set( "game", fileSystem->GetActiveGameDir() );
+	header.Set( "campaign", FS_AwakeningActive() ? "awakening" : "quake4" );
+	header.Set( "mode", idAsyncNetwork::IsActive() ? "multiplayer" : "singleplayer" );
+	header.SetInt( "userCmdHz", common->GetUserCmdHz() );
+	header.SetInt( "skill", cvarSystem->GetCVarInteger( "g_skill" ) );
+	header.Set( "build", ENGINE_VERSION );
+	renderDemoRecordFile->WriteInt( DS_SESSION );
+	renderDemoRecordFile->WriteInt( DSC_HEADER );
+	renderDemoRecordFile->WriteDict( header );
 
-	// if we are in a map already, dump the current state
-	sw->StartWritingDemo( writeDemo );
-	rw->StartWritingDemo( writeDemo );
+	common->Printf( "recording to %s\n", renderDemoRecordFile->GetName() );
+	return true;
 }
 
 /*
 ================
 idSessionLocal::StopRecordingRenderDemo
+
+Ends a recording cleanly: the stream's DSC_END record, then the raw summary
+the demo library reads. A recording that never reached a level holds no
+frames, so its file is removed instead of left unplayable.
 ================
 */
 void idSessionLocal::StopRecordingRenderDemo() {
-	if ( !writeDemo ) {
+	if ( !IsRenderDemoRecording() ) {
 		common->Printf( "idSessionLocal::StopRecordingRenderDemo: not recording\n" );
 		return;
 	}
-	sw->StopWritingDemo();
-	rw->StopWritingDemo();
-
-	writeDemo->Close();
-	common->Printf( "stopped recording %s.\n", writeDemo->GetName() );
-	delete writeDemo;
+	if ( renderDemoRecordFile == NULL ) {
+		// still armed: no level began, so no file was ever opened
+		common->Printf( "cancelled recording %s before any level loaded.\n", renderDemoRecordPath.c_str() );
+		renderDemoRecordState = RENDER_DEMO_RECORD_IDLE;
+		renderDemoRecordPath.Clear();
+		renderDemoNextSegmentReason.Clear();
+		renderDemoRecordSegments.Clear();
+		renderDemoRecordFrames = 0;
+		return;
+	}
+	if ( renderDemoRecordState == RENDER_DEMO_RECORD_RECORDING ) {
+		sw->StopWritingDemo();
+		rw->StopWritingDemo();
+	}
 	writeDemo = NULL;
+	renderDemoRecordState = RENDER_DEMO_RECORD_IDLE;
+
+	idDemoFile *file = renderDemoRecordFile;
+	renderDemoRecordFile = NULL;
+	const idStr path = renderDemoRecordPath;
+	renderDemoRecordPath.Clear();
+	renderDemoNextSegmentReason.Clear();
+
+	if ( renderDemoRecordSegments.Num() == 0 || renderDemoRecordFrames <= 0 ) {
+		file->Close();
+		delete file;
+		fileSystem->RemoveFile( path.c_str() );
+		renderDemoRecordSegments.Clear();
+		common->Printf( "stopped recording %s: no level was recorded, so the file was removed.\n", path.c_str() );
+		return;
+	}
+
+	// the last frame's time, where the timeline ends
+	const int durationMS = static_cast<int>( Min( renderDemoRecordTimeUS / 1000, static_cast<int64>( idMath::INT_MAX ) ) );
+	idDict end;
+	end.SetInt( "frames", renderDemoRecordFrames );
+	end.SetInt( "segments", renderDemoRecordSegments.Num() );
+	end.SetInt( "durationMS", durationMS );
+	file->WriteInt( DS_SESSION );
+	file->WriteInt( DSC_END );
+	file->WriteDict( end );
+
+	idDict summary;
+	summary.SetInt( "version", OPENQ4_RENDERDEMO_CURRENT_VERSION );
+	summary.SetInt( "frames", renderDemoRecordFrames );
+	summary.SetInt( "durationMS", durationMS );
+	summary.SetInt( "userCmdHz", common->GetUserCmdHz() );
+	summary.SetInt( "segments", renderDemoRecordSegments.Num() );
+	summary.Set( "game", fileSystem->GetActiveGameDir() );
+	for ( int i = 0; i < renderDemoRecordSegments.Num(); i++ ) {
+		const renderDemoSegment_t &segment = renderDemoRecordSegments[i];
+		// v13 appends the start time, which earlier readers never look for
+		summary.Set( va( "segment%d", i ), va( "%d %s %s %s %d", segment.startFrame, segment.reason.c_str(),
+			segment.map.c_str(), segment.entityFilter.IsEmpty() ? "-" : segment.entityFilter.c_str(),
+			segment.startMS >= 0 ? segment.startMS : durationMS ) );
+	}
+	const bool summarized = file->CloseWithTrailer( summary );
+	delete file;
+	common->Printf( "stopped recording %s: %d frames, %d s over %d segment%s%s.\n", path.c_str(),
+		renderDemoRecordFrames, durationMS / 1000,
+		renderDemoRecordSegments.Num(), renderDemoRecordSegments.Num() == 1 ? "" : "s",
+		summarized ? "" : "; its summary could not be written" );
+	renderDemoRecordSegments.Clear();
+	renderDemoRecordFrames = 0;
+	renderDemoRecordTimeUS = 0;
 }
 
 /*
@@ -5121,16 +5645,23 @@ void idSessionLocal::StopPlayingRenderDemo() {
 	sw->StopAllSounds();
 	SetPlayingSoundWorld( menuSoundWorld );
 
-	common->Printf( "stopped playing %s.\n", readDemo->GetName() );
+	// the file is already closed, so name it from the session
+	common->Printf( "stopped playing %s.\n", activeRenderDemoName.c_str() );
 	delete readDemo;
 	readDemo = NULL;
+	CloseRenderDemoLevelLoad();
+	renderDemoFrameClock = false;
+	renderDemoPlaySegments.Clear();
+	renderDemoPlaySegment = -1;
 	activeRenderDemoName.Clear();
 	renderDemoPaused = false;
 	renderDemoSeeking = false;
 	renderDemoStepPending = false;
 	renderDemoFramePayloadPending = false;
 	renderDemoPlaybackRate = 1.0f;
-	renderDemoFrameAccumulator = 0.0;
+	renderDemoTimedFrames = false;
+	renderDemoPendingFrameDeltaUS = -1;
+	renderDemoPlayRealClockUS = -1.0;
 	if ( sw != NULL ) {
 		sw->SetSlowmoSpeed( 1.0f );
 		if ( sw->IsPaused() ) {
@@ -5188,7 +5719,20 @@ void idSessionLocal::StartPlayingRenderDemo( idStr demoName ) {
 		return;
 	}
 	demoName.DefaultFileExtension( ".demo" );
-	const int cachedDuration =
+
+	// A campaign demo needs the content of the campaign it was recorded in;
+	// refuse before tearing down whatever is running.
+	idStr refusal;
+	if ( !Session_RenderDemoContentMatches( demoName.c_str(), refusal ) ) {
+		common->Warning( "Render demo '%s' cannot play here: %s", demoName.c_str(), refusal.c_str() );
+		return;
+	}
+	if ( IsRenderDemoRecording() ) {
+		// One file cannot be recorded while another plays into the same worlds.
+		StopRecordingRenderDemo();
+	}
+
+	int cachedDuration =
 		!renderDemoDurationName.IsEmpty() && !renderDemoDurationName.Icmp( demoName )
 			? renderDemoKnownDurationMS : -1;
 	const bool restoreDemoMenu = guiDemoMenu != NULL && guiActive == guiDemoMenu;
@@ -5223,6 +5767,12 @@ void idSessionLocal::StartPlayingRenderDemo( idStr demoName ) {
 		return;
 	}
 	activeRenderDemoName = demoName;
+	// A campaign demo's summary gives its duration and level starts up front.
+	ResetRenderDemoPlaybackSession();
+	if ( renderDemoPlayHeader.GetInt( "durationMS", "-1" ) >= 0 ) {
+		cachedDuration = renderDemoPlayHeader.GetInt( "durationMS" );
+		renderDemoDurationName = demoName;
+	}
 	renderDemoPaused = false;
 	renderDemoSeekRestartPending = false;
 	renderDemoSeekRestartPresentationPending = false;
@@ -5230,7 +5780,12 @@ void idSessionLocal::StartPlayingRenderDemo( idStr demoName ) {
 	renderDemoStepPending = false;
 	renderDemoFramePayloadPending = false;
 	renderDemoPlaybackRate = 1.0f;
-	renderDemoFrameAccumulator = 0.0;
+	renderDemoTimedFrames = false;
+	renderDemoFrameTimeUS = 0;
+	renderDemoPrevFrameTimeUS = 0;
+	renderDemoPendingFrameDeltaUS = -1;
+	renderDemoPlayClockUS = 0.0;
+	renderDemoPlayRealClockUS = -1.0;
 	renderDemoStartViewTime = 0;
 	renderDemoKnownDurationMS = cachedDuration;
 	renderDemoSeekDeadlineMS = 0;
@@ -5252,7 +5807,6 @@ void idSessionLocal::StartPlayingRenderDemo( idStr demoName ) {
 	// setup default render demo settings
 	// that's default for <= legacy engine v1.1
 	renderdemoVersion = 1;
-	renderDemoTicsPerFrame = USERCMD_HZ / RENDER_DEMO_DEFAULT_FPS;
 	savegameVersion = 16;
 
 	numDemoFrames = 0;
@@ -5274,7 +5828,8 @@ void idSessionLocal::StartPlayingRenderDemo( idStr demoName ) {
 	}
 	renderDemoStartViewTime = currentDemoRenderView.time;
 
-	lastDemoTic = -1;
+	// the first frame is on screen; the next one is due after its own duration
+	SyncRenderDemoPlayClock();
 	timeDemoStartTime = Sys_Milliseconds();
 	if ( restoreDemoMenu && guiDemoMenu != NULL ) {
 		// The menu chooses its visual mode in onActivate, so publish the current
@@ -5335,7 +5890,7 @@ void idSessionLocal::BeginAVICapture( const char *demoName ) {
 	name.ExtractFileBase( aviDemoShortName );
 	aviCaptureMode = true;
 	aviDemoFrameCount = 0;
-	aviTicStart = USERCMD_HZ / Max( 1, readDemo != NULL ? renderDemoTicsPerFrame : com_aviDemoTics.GetInteger( ) );
+	aviTicStart = 0;
 	sw->AVIOpen( va( "demos/%s/", aviDemoShortName.c_str() ), aviDemoShortName.c_str() );
 }
 
@@ -5354,15 +5909,13 @@ void idSessionLocal::EndAVICapture() {
 	// write a .roqParam file so the demo can be converted to a roq file
 	idFile *f = fileSystem->OpenFileWrite( va( "demos/%s/%s.roqParam", 
 		aviDemoShortName.c_str(), aviDemoShortName.c_str() ) );
-	if ( f != NULL ) {
-		f->Printf( "INPUT_DIR demos/%s\n", aviDemoShortName.c_str( ) );
-		f->Printf( "FILENAME demos/%s/%s.RoQ\n", aviDemoShortName.c_str( ), aviDemoShortName.c_str( ) );
-		f->Printf( "FRAME_RATE %d\n", aviTicStart );
-		f->Printf( "\nINPUT\n" );
-		f->Printf( "%s_*.tga [00000-%05i]\n", aviDemoShortName.c_str( ), ( int )( aviDemoFrameCount - 1 ) );
-		f->Printf( "END_INPUT\n" );
-		delete f;
-	}
+	f->Printf( "INPUT_DIR demos/%s\n", aviDemoShortName.c_str() );
+	f->Printf( "FILENAME demos/%s/%s.RoQ\n", aviDemoShortName.c_str(), aviDemoShortName.c_str() );
+	f->Printf( "FRAME_RATE %d\n", common->GetUserCmdHz() / Max( 1, com_aviDemoTics.GetInteger() ) );
+	f->Printf( "\nINPUT\n" );
+	f->Printf( "%s_*.tga [00000-%05i]\n", aviDemoShortName.c_str(), (int)( aviDemoFrameCount-1 ) );
+	f->Printf( "END_INPUT\n" );
+	delete f;
 
 	common->Printf( "captured %i frames for %s.\n", ( int )aviDemoFrameCount, aviDemoShortName.c_str() );
 
@@ -5384,6 +5937,8 @@ void idSessionLocal::AVIRenderDemo( const char *_demoName ) {
 	}
 
 	BeginAVICapture( demoName.c_str() ) ;
+	// capture from here on steps a fixed interval, from the middle of one
+	SyncRenderDemoPlayClock();
 
 	// I don't understand why I need to do this twice, something
 	// strange with the nvidia swapbuffers?
@@ -5471,7 +6026,14 @@ void idSessionLocal::CompressDemoFile( const char *scheme, const char *demoName 
 	}
 
 	demoread.Close();
-	demowrite.Close();
+	// A campaign demo's summary sits outside its compressed stream; carry it
+	// over so the library still describes the recompressed copy.
+	idDict summary;
+	if ( idDemoFile::ReadTrailer( fullDemoName.c_str(), summary ) ) {
+		demowrite.CloseWithTrailer( summary );
+	} else {
+		demowrite.Close();
+	}
 
 	cvarSystem->SetCVarBool( "com_preloadDemos", savedPreload );
 	cvarSystem->SetCVarInteger("com_compressDemos", savedCompression);
@@ -5658,6 +6220,9 @@ bool idSessionLocal::RestartLevelAtSkill( int skill ) {
 	// before now holds the old difficulty. Dying should reload the fresh start
 	// autosave instead.
 	lastCheckPoint = -1;
+	if ( renderDemoRecordState == RENDER_DEMO_RECORD_RECORDING ) {
+		renderDemoNextSegmentReason = "restart";
+	}
 	MoveToNewMap( mapName.c_str() );
 	return true;
 #endif
@@ -6031,6 +6596,7 @@ Exits with mapSpawned = false
 */
 void idSessionLocal::UnloadMap() {
 	StopJKXMovie( "map unload", false );
+	FinishPendingSave( true );
 	RetainedUI_Close();
 	// Parses a level's loads never took.
 	UI_RetainedPrefetchClear();
@@ -6044,6 +6610,19 @@ void idSessionLocal::UnloadMap() {
 		renderSystem->ResetGpuFrameTiming( "session unload" );
 	}
 	StopPlayingRenderDemo();
+
+	// Before teardown, so the outgoing level's deletions are not recorded.
+	if ( renderDemoRecordState == RENDER_DEMO_RECORD_RECORDING ) {
+		if ( idAsyncNetwork::IsActive() ) {
+			// A multiplayer recording keeps its historical one-map scope.
+			StopRecordingRenderDemo();
+		} else {
+			// A single-player recording runs on through level transitions,
+			// save loads, death reloads and restarts; the next level starts a
+			// new segment, and Stop() ends it at the menu.
+			SuspendRenderDemoRecording();
+		}
+	}
 
 	if ( com_showFramePacing.GetInteger() >= 2 && framePacingStats.valid ) {
 		Session_PrintFramePacingSummary( framePacingStats, " final" );
@@ -6067,10 +6646,6 @@ void idSessionLocal::UnloadMap() {
 	if ( cmdDemoFile ) {
 		fileSystem->CloseFile( cmdDemoFile );
 		cmdDemoFile = NULL;
-	}
-
-	if ( writeDemo ) {
-		StopRecordingRenderDemo();
 	}
 
 	// drop every render entity/light the outgoing session registered, matching
@@ -6384,7 +6959,7 @@ void idSessionLocal::NoteRetainedLoadingConnecting( int count ) {
 // the players known as the load starts and the server's message.
 void idSessionLocal::PublishRetainedLoadingServer( const idDict &serverInfo ) {
 	static const char *const queried[] = { "si_gameType", "si_fragLimit", "si_captureLimit", "si_controlTime", "si_roundLimit",
-		"si_scoreLimit", "si_timeLimit" };
+		"si_scoreLimit", "si_timeLimit", "si_instagib" };
 	for ( int i = 0; i < static_cast<int>( sizeof( queried ) / sizeof( queried[0] ) ); i++ ) {
 		guiLoading->SetStateString( va( "query_%s", queried[ i ] ), serverInfo.GetString( queried[ i ] ) );
 	}
@@ -6510,9 +7085,11 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 	}
 
 	idStr expandedLoadingBackground;
-	if ( Session_PrepareExpandedLoadingBackground( loadingBackground, stripped.c_str(), expandedLoadingBackground ) ) {
+	if ( Session_PrepareExpandedLoadingBackground( loadingBackground, expandedLoadingBackground ) ) {
 		loadingBackground = expandedLoadingBackground;
 		loadingBackgroundCanvasFill = true;
+	} else {
+		Session_ReleaseLoadingBackground( true );
 	}
 
 	char guiMap[ MAX_STRING_CHARS ];
@@ -6840,10 +7417,12 @@ static const char *const SESSION_CHAPTER_STATUS_FRESH = "#str_231284";
 static const char *const SESSION_CHAPTER_STATUS_LOCKED = "#str_231285";
 static const char *const SESSION_CHAPTER_DETAIL_SAVED = "#str_231286";
 static const char *const SESSION_CHAPTER_DETAIL_FRESH = "#str_231287";
+// A fresh start from a page with no difficulty of its own (the retained CHAPTERS page).
+static const char *const SESSION_CHAPTER_DETAIL_FRESH_CURRENT = "#str_231551";
 static const char *const SESSION_CHAPTER_DETAIL_LOCKED = "#str_231288";
 
 static bool Session_AwakeningCampaignActive() {
-	return !idStr::Icmp( fileSystem->GetActiveGameDir(), "q4xbase" );
+	return FS_AwakeningActive();
 }
 
 static const sessionChapter_t *Session_CampaignChapters( int &count ) {
@@ -6875,6 +7454,27 @@ static int Session_CampaignChapterIndex( const char *map, const char *entityFilt
 		}
 	}
 	return -1;
+}
+
+// A mod that plays over either campaign keeps both campaigns' saves in its
+// one save folder. A save made on a level of the campaign not running stays
+// out of this campaign's save lists; saves of any other map (a mod's own
+// levels) list under both.
+bool Session_SaveMapFromOtherCampaign( const char *map ) {
+	const bool awakening = Session_AwakeningCampaignActive();
+	const sessionChapter_t *other = awakening ? SESSION_QUAKE4_CHAPTERS : SESSION_AWAKENING_CHAPTERS;
+	const int count = awakening ?
+		static_cast<int>( sizeof( SESSION_QUAKE4_CHAPTERS ) / sizeof( SESSION_QUAKE4_CHAPTERS[0] ) ) :
+		static_cast<int>( sizeof( SESSION_AWAKENING_CHAPTERS ) / sizeof( SESSION_AWAKENING_CHAPTERS[0] ) );
+	idStr normalizedMap;
+	idStr normalizedFilter;
+	Session_NormalizeMapPathAndEntityFilter( map, "", normalizedMap, normalizedFilter );
+	for ( int i = 0; i < count; i++ ) {
+		if ( !normalizedMap.Icmp( other[i].map ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 // The chapters reached, with each one's start autosave as the save list names
@@ -6955,7 +7555,7 @@ void idSessionLocal::PublishCampaignChapters( idUserInterface *gui, int select )
 	if ( gui == NULL ) {
 		return;
 	}
-	const bool retained = idStr::CheckExtension( gui->Name(), ".q4ui" );
+	const bool retained = idStr::CheckExtension( gui->Name(), ".rui" );
 	int count = 0;
 	const sessionChapter_t *chapters = Session_CampaignChapters( count );
 	idStrList saves;
@@ -6979,6 +7579,8 @@ void idSessionLocal::PublishCampaignChapters( idUserInterface *gui, int select )
 			gui->SetStateString( va( "chapter.row%d.name", i ), names[i].c_str() );
 			gui->SetStateString( va( "chapter.row%d.location", i ), language->GetString( status ) );
 			gui->SetStateBool( va( "chapter.row%d.open", i ), open );
+			// The row's save mark: a level reached that has its start autosave.
+			gui->SetStateBool( va( "chapter.row%d.saved", i ), open && saves[i].Length() > 0 );
 		} else {
 			// A locked row reads gray: the stock list cannot disable one.
 			gui->SetStateString( va( "chapters_item_%d", i ), va( open ? "%s\t%s" : S_COLOR_GRAY "%s\t" S_COLOR_GRAY "%s",
@@ -6999,7 +7601,8 @@ void idSessionLocal::PublishCampaignChapters( idUserInterface *gui, int select )
 	const bool open = ( reached & ( 1 << chosen ) ) != 0;
 	const bool saved = open && saves[chosen].Length() > 0;
 	const idStr shot = open ? RetainedPauseShot( chapters[chosen].map, chapters[chosen].entityFilter ) : idStr( "gfx/guis/loadscreens/generic" );
-	const char *detail = language->GetString( !open ? SESSION_CHAPTER_DETAIL_LOCKED : saved ? SESSION_CHAPTER_DETAIL_SAVED : SESSION_CHAPTER_DETAIL_FRESH );
+	const char *fresh = gui->State().FindKey( "skill" ) != NULL ? SESSION_CHAPTER_DETAIL_FRESH : SESSION_CHAPTER_DETAIL_FRESH_CURRENT;
+	const char *detail = language->GetString( !open ? SESSION_CHAPTER_DETAIL_LOCKED : saved ? SESSION_CHAPTER_DETAIL_SAVED : fresh );
 	if ( retained ) {
 		gui->SetStateInt( "chapter.count", count );
 		gui->SetStateInt( "chapter.first", 0 );
@@ -7019,6 +7622,32 @@ void idSessionLocal::PublishCampaignChapters( idUserInterface *gui, int select )
 		gui->SetStateString( "chapter_detail", detail );
 	}
 	gui->StateChanged( common->GetPresentationTime() );
+#endif
+}
+
+/*
+===============
+idSessionLocal::CampaignSummaryShots
+
+The active campaign's levelshots for the retained Campaign page's summaries
+(section 13.7): its first level's, for NEW GAME, and the furthest reached
+one's, for CHAPTERS.
+===============
+*/
+void idSessionLocal::CampaignSummaryShots( idStr &first, idStr &furthest ) {
+#ifndef ID_DEDICATED
+	int count = 0;
+	const sessionChapter_t *chapters = Session_CampaignChapters( count );
+	idStrList saves;
+	const int reached = Session_CampaignChaptersReached( *this, saves );
+	int last = 0;
+	for ( int i = 0; i < count; i++ ) {
+		if ( reached & ( 1 << i ) ) {
+			last = i;
+		}
+	}
+	first = RetainedPauseShot( chapters[0].map, chapters[0].entityFilter );
+	furthest = RetainedPauseShot( chapters[last].map, chapters[last].entityFilter );
 #endif
 }
 
@@ -7166,6 +7795,18 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	int		i;
 	bool	reloadingSameMap;
 
+	// Why the next segment of a campaign recording begins: the first level of
+	// an armed recording, a save load, a restart (RestartLevelAtSkill) or a level.
+	if ( IsRenderDemoRecording() ) {
+		if ( renderDemoRecordState == RENDER_DEMO_RECORD_ARMED ) {
+			renderDemoNextSegmentReason = "start";
+		} else if ( loadingSaveGame && savegameFile != NULL ) {
+			renderDemoNextSegmentReason = "load";
+		} else if ( renderDemoNextSegmentReason.IsEmpty() ) {
+			renderDemoNextSegmentReason = "level";
+		}
+	}
+
 	loadingAssetQueueActive = false;
 	loadingAssetQueueTotal = 0;
 	loadingAssetQueueLoaded = 0;
@@ -7245,6 +7886,7 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	fileSystem->BeginLevelLoadCache( fullMapName.c_str(), levelLoadGameMode,
 		filterString.c_str(), levelLoadCacheSettings.c_str() );
 
+	RetainedUI_ClearModelWorlds();
 	if ( !reloadingSameMap && com_SingleDeclFile.GetBool() ) {
 		declManager->FlushDecls();
 		declManager->StartLoadingDecls();
@@ -7419,6 +8061,12 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	}
 	settleMsec = Sys_Milliseconds() - phaseStart;
 
+	// hand back what the load allocated and freed (on glibc it sits in the job
+	// workers' malloc arenas) before play starts
+	phaseStart = Sys_Milliseconds();
+	Sys_ReleaseFreeHeapMemory();
+	const int heapReleaseMsec = Sys_Milliseconds() - phaseStart;
+
 	common->Printf ("-----------------------------------\n");
 
 	int	msec = Sys_Milliseconds() - start;
@@ -7456,6 +8104,7 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 				settleFrameMsec[8],
 				settleFrameMsec[9] );
 		}
+		common->Printf( "Map heap release: %d msec\n", heapReleaseMsec );
 	}
 
 	// let the game trigger interaction generation after the first game frame
@@ -7483,6 +8132,13 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 			Sys_GenerateEvents();
 			UpdateScreen();
 		}
+		// Diagnostic: the finished loading screen, as the screenshot command
+		// draws it while the load still owns the screen. Console commands do
+		// not run inside a load, so nothing else can capture it.
+		if ( com_captureLoadingScreen.GetBool() ) {
+			static int loadingScreenCaptures = 0;
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "screenshot \"screenshots/loading_%d.tga\"", ++loadingScreenCaptures ) );
+		}
 	}
 
 	const int loadingContinueAutoAdvanceMsec = idMath::ClampInt( 0, 60000, com_loadingContinueAutoAdvance.GetInteger() );
@@ -7501,10 +8157,24 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 			loadingSaveGame ? 1 : 0,
 			com_skipLoadingContinue.GetBool() ? 1 : 0 );
 	}
+	bool loadingScreenContinued = false;
 	if ( waitForSPContinue ) {
 		Session_BeginBlockingLoadPresentationFrame();
 		guiLoading->HandleNamedEvent( "FinishedLoading" );
 		guiLoading->StateChanged( common->GetPresentationTime() );
+		// The completion sound plays in the menu world, the world the session
+		// plays under a loading screen (SetPlayingSoundWorld). The load emptied
+		// it, and the level's own sounds stay out of the mix until the press.
+		// The load muted sound and stopped the sound clock, and the gate holds
+		// inside the map change, where Frame never mixes, so the gate mixes for
+		// itself. A sound started at the stale clock would count as played out.
+		const bool loadingScreenSounds = Session_LoadingScreenPlaysStockSounds( guiLoading, retainedLoadingActive );
+		if ( loadingScreenSounds ) {
+			SetPlayingSoundWorld( menuSoundWorld );
+			soundSystem->SetMute( false );
+			soundSystem->Render();
+			Session_PlayLoadingScreenSound( "load_screen_ready", logLoadingContinueGate );
+		}
 		UpdateScreen();
 
 		if ( logLoadingContinueGate ) {
@@ -7563,6 +8233,10 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 				// Touching a controller, or the mouse, switches the prompt: the
 				// retained screen's adapter publishes prompt.glyphs as it redraws.
 				UpdateScreen();
+				if ( loadingScreenSounds ) {
+					UpdateSoundWorldFocus();
+					soundSystem->Render();
+				}
 				if ( Session_FindPresentationCap() <= 0 ) {
 					Sys_Sleep( static_cast<int>( idMath::Ceil( common->GetUserCmdMsecFloat() ) ) );
 					com_frameRealTime = Sys_Milliseconds();
@@ -7571,6 +8245,8 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 			}
 		}
 		openQ4_SetLoadingContinueInputActive( false );
+		// The auto-accept stands in for the player's press, and sounds as one.
+		loadingScreenContinued = loadingScreenSounds;
 
 		if ( logLoadingContinueGate ) {
 			const int loadingContinueElapsedMsec = Max( 0, common->GetPresentationTime() - loadingContinueStartTime );
@@ -7623,6 +8299,12 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	// restart entity sound playback
 	soundSystem->SetMute( false );
 
+	// The press sounds in the game world that takes over from the loading
+	// screen, as the stock screen's "close ; play load_screen_click" did.
+	if ( loadingScreenContinued ) {
+		Session_PlayLoadingScreenSound( "load_screen_click", logLoadingContinueGate );
+	}
+
 	// we are valid for game draws now
 	mapSpawned = true;
 	if ( IsDedicatedServer() ) {
@@ -7630,6 +8312,9 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	}
 	ResetFramePacingStats();
 	Sys_ClearEvents();
+
+	// A campaign recording resumes with this level as its next segment.
+	ContinueRenderDemoAfterMapChange();
 }
 
 /*
@@ -7672,6 +8357,19 @@ SaveGame_f
 void SaveGame_f( const idCmdArgs &args ) {
 	sessLocal.SaveGame( Session_CommandSaveGameName( args ), Session_CommandSaveGameType( args ) );
 }
+
+// Exercise the existing autosave serializer at a suspended cinematic beat.
+// Normal player saves still obey the cinematic restriction in SaveGame().
+#ifndef ID_DEDICATED
+static void TestAutoSave_f( const idCmdArgs &args ) {
+	if ( args.Argc() != 2 || !cvarSystem->GetCVarBool( "developer" ) ) {
+		common->Printf( "testAutoSave <slot> requires developer 1\n" );
+		return;
+	}
+	const bool saved = sessLocal.SaveGame( args.Argv( 1 ), ST_AUTO );
+	common->Printf( "TEST_AUTOSAVE slot=%s saved=%d\n", args.Argv( 1 ), saved ? 1 : 0 );
+}
+#endif
 
 /*
 ===============
@@ -7821,6 +8519,362 @@ void idSessionLocal::ScrubSaveGameFileName( idStr &saveFileName ) const {
 	}
 }
 
+struct sessionSaveStorageJob_t {
+	std::string path, payload, descriptionPath, description, error;
+	// Destroy/join jobs before releasing the immutable source. The worker only
+	// reads snapshotData; it never calls idFile, VFS or game interfaces.
+	std::unique_ptr<idFile> snapshot;
+	const char *snapshotData = nullptr;
+	bool success = false;
+	unsigned int protectedLength = 0;
+	unsigned int checksum = 0;
+	double msec = 0.0;
+	std::unique_ptr<idJobList> jobs;
+};
+
+// No game, VFS, console or CVar calls are made by commit workers. Renames are
+// durable (see Session_MoveSaveFileDurably) and SDL's exact remove is
+// thread-safe; metadata inspection also rejects nonregular leaf paths and
+// distinguishes a missing file from an access error.
+struct sessionSaveCommitFileOps_t {
+	// Set when a rename happened but its durability barrier was not confirmed.
+	std::string durabilityUnconfirmed;
+	bool Exists( const std::string& path, bool& exists, std::string& error ) {
+		std::error_code code;
+		const auto status = std::filesystem::symlink_status( std::filesystem::u8path( path ), code );
+		if ( status.type() == std::filesystem::file_type::not_found ) { exists = false; return true; }
+		if ( code || !std::filesystem::is_regular_file( status ) ) {
+			error = "cannot inspect regular save file: " + path;
+			return false;
+		}
+		exists = true;
+		return true;
+	}
+	bool Move( const std::string& from, const std::string& to, std::string& error ) {
+		return Session_MoveSaveFileDurably( from, to, durabilityUnconfirmed, error );
+	}
+	bool Remove( const std::string& path, std::string& error ) {
+		bool exists = false;
+		if ( !Exists( path, exists, error ) ) return false;
+		if ( !exists ) return true;
+#if defined( USE_SDL3 )
+		if ( SDL_RemovePath( path.c_str() ) ) return true;
+		error = SDL_GetError();
+#else
+		std::error_code code;
+		std::filesystem::remove( std::filesystem::u8path( path ), code );
+		if ( !code ) return true;
+		error = code.message();
+#endif
+		return false;
+	}
+};
+
+struct sessionSaveCommitJob_t {
+	std::array<openq4::SaveGameTransactionFile, 3> files;
+	openq4::SaveGameTransactionResult result;
+	std::string durabilityUnconfirmed;
+	bool removePreview = false;
+	double msec = 0.0;
+	// Join before releasing any strings/state read by the worker.
+	std::unique_ptr<idJobList> jobs;
+};
+
+#ifndef ID_DEDICATED
+static void Session_CommitCheckpointFiles( const idJobContext& context ) {
+	auto& commit = *static_cast<sessionSaveCommitJob_t*>( context.data );
+	const auto begin = std::chrono::steady_clock::now();
+	try {
+		sessionSaveCommitFileOps_t ops;
+		commit.result = openq4::CommitSaveGame( commit.files, ops, commit.removePreview );
+		commit.durabilityUnconfirmed = ops.durabilityUnconfirmed;
+	} catch ( const std::exception& error ) {
+		// The exact paths and recovery sentinels must survive an interrupted job.
+		commit.result.recoveryNeeded = true;
+		commit.result.error = error.what();
+	}
+	commit.msec = std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - begin ).count();
+}
+
+static bool Session_QueueCheckpointCommit( sessionSaveCommitJob_t& commit ) {
+	commit.jobs = jobSystem.CreateJobList( "checkpoint-commit", 1, 0, idJobPriority::LOW );
+	if ( commit.jobs && commit.jobs->AddJob( Session_CommitCheckpointFiles, &commit ) ) {
+		const auto submitted = commit.jobs->Submit();
+		if ( submitted == idJobSubmitResult::ACCEPTED || submitted == idJobSubmitResult::EXECUTED_SYNCHRONOUSLY ) return true;
+	}
+	commit.jobs.reset();
+	return false;
+}
+#endif
+
+struct sessionSavePreviewJob_t {
+	std::string path, error;
+	std::unique_ptr<idJobList> jobs;
+	bool success = false;
+	double msec = 0.0;
+};
+
+// PollSavePreview has closed the renderer's small TGA before this job starts.
+// Persist and verify that exact image off the game thread; ordinary saves and
+// unavailable/disabled workers retain the existing checked synchronous path.
+static void Session_PersistCheckpointPreview( const idJobContext &context ) {
+	sessionSavePreviewJob_t &preview = *static_cast<sessionSavePreviewJob_t *>( context.data );
+	const auto begin = std::chrono::steady_clock::now();
+	constexpr size_t thumbnailBytes = 18 + 320 * 240 * 4;
+	std::string bytes;
+	if ( openq4::DurableReadExact( preview.path, thumbnailBytes, bytes, preview.error ) == openq4::DurableReadResult::Present &&
+		bytes.size() == thumbnailBytes ) {
+		const unsigned char *header = reinterpret_cast<const unsigned char *>( bytes.data() );
+		// This proof is deliberately limited to the renderer's uncompressed,
+		// bottom-up 320x240 BGRA output, not arbitrary save-menu images.
+		const bool valid = header[0] == 0 && header[1] == 0 && header[2] == 2 &&
+			( header[12] | ( header[13] << 8 ) ) == 320 &&
+			( header[14] | ( header[15] << 8 ) ) == 240 && header[16] == 32 && header[17] == 0;
+		if ( valid && openq4::DurableReplaceExact( preview.path, bytes, preview.error ) ) {
+			std::string verified;
+			preview.success = openq4::DurableReadExact( preview.path, thumbnailBytes, verified, preview.error ) == openq4::DurableReadResult::Present &&
+				verified == bytes;
+		}
+	}
+	if ( !preview.success && preview.error.empty() ) preview.error = "checkpoint preview validation or readback failed";
+	preview.msec = std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - begin ).count();
+}
+
+static void Session_QueueCheckpointPreview( sessionSavePreviewJob_t &preview ) {
+	if ( !jobSystem.IsInitialized() || jobSystem.IsSynchronous() ) return;
+	preview.jobs = jobSystem.CreateJobList( "checkpoint-preview", 1, 0, idJobPriority::LOW );
+	if ( preview.jobs && preview.jobs->AddJob( Session_PersistCheckpointPreview, &preview ) ) {
+		const idJobSubmitResult submitted = preview.jobs->Submit();
+		if ( submitted == idJobSubmitResult::ACCEPTED || submitted == idJobSubmitResult::EXECUTED_SYNCHRONOUSLY ) return;
+	}
+	preview.jobs.reset();
+}
+
+// No VFS, console, game, renderer or CVar access on this worker. Its exact path
+// and immutable bytes are owned until the job is joined. DurableFile supplies
+// checked writes, sync and native Unicode paths on each supported platform.
+#ifndef ID_DEDICATED
+static void Session_WriteCheckpointPayload( const idJobContext &context ) {
+	sessionSaveStorageJob_t &storage = *static_cast<sessionSaveStorageJob_t *>( context.data );
+	const auto begin = std::chrono::steady_clock::now();
+	if ( storage.snapshotData != nullptr ) {
+		storage.payload.assign( storage.snapshotData, storage.protectedLength );
+	}
+	const unsigned int size = static_cast<unsigned int>( storage.payload.size() );
+	const unsigned int checksum = CRC32_BlockChecksum( storage.payload.data(), static_cast<int>( size ) );
+	storage.protectedLength = size;
+	storage.checksum = checksum;
+	const unsigned int trailer[] = { SESSION_OPENQ4_SAVEGAME_INTEGRITY_MAGIC,
+		SESSION_OPENQ4_SAVEGAME_INTEGRITY_VERSION, size, checksum };
+	for ( unsigned int value : trailer ) {
+		for ( int shift = 0; shift < 32; shift += 8 ) storage.payload.push_back( static_cast<char>( value >> shift ) );
+	}
+	if ( openq4::DurableReplaceExact( storage.path, storage.payload, storage.error ) ) {
+		std::string verified;
+		if ( openq4::DurableReadExact( storage.path, storage.payload.size(), verified, storage.error ) == openq4::DurableReadResult::Present ) {
+			storage.success = verified == storage.payload;
+			if ( !storage.success ) storage.error = "checkpoint payload readback differs from its snapshot";
+		}
+	}
+	if ( storage.success ) {
+		storage.success = openq4::DurableReplaceExact( storage.descriptionPath, storage.description, storage.error );
+		if ( storage.success ) {
+			std::string verified;
+			storage.success = openq4::DurableReadExact( storage.descriptionPath, storage.description.size(), verified, storage.error ) == openq4::DurableReadResult::Present &&
+				verified == storage.description;
+			if ( !storage.success && storage.error.empty() ) storage.error = "checkpoint description readback differs from its snapshot";
+		}
+	}
+	storage.msec = std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - begin ).count();
+}
+
+static bool Session_QueueCheckpointStorage( sessionSaveStorageJob_t &storage, idFile *&fileOut, bool copyOnWorker ) {
+	storage.jobs = jobSystem.CreateJobList( "checkpoint-storage", 1, 0, idJobPriority::LOW );
+	if ( copyOnWorker ) {
+		storage.protectedLength = static_cast<unsigned int>( fileOut->Length() );
+		storage.snapshotData = fileOut->GetDataPtr();
+		storage.snapshot.reset( fileOut );
+		fileOut = NULL;
+	} else {
+		storage.payload.assign( fileOut->GetDataPtr(), fileOut->Length() );
+	}
+	if ( storage.jobs && storage.jobs->AddJob( Session_WriteCheckpointPayload, &storage ) ) {
+		const idJobSubmitResult submitted = storage.jobs->Submit();
+		if ( submitted == idJobSubmitResult::ACCEPTED || submitted == idJobSubmitResult::EXECUTED_SYNCHRONOUSLY ) return true;
+	}
+	// No job was accepted. Return ownership to the checked synchronous
+	// fallback without losing or copying the completed snapshot.
+	if ( storage.snapshot ) fileOut = storage.snapshot.release();
+	storage.snapshotData = nullptr;
+	return false;
+}
+#endif
+
+// Game serializers issue many small writes and query the offset for each field.
+// Keep those operations in memory; stdio ftell can query the OS even while its
+// write buffer is populated. The committed bytes and transaction stay identical.
+class sessionSaveSnapshot_t : public idFile_Memory {
+public:
+	explicit sessionSaveSnapshot_t( const char *name ) : idFile_Memory( name ) {
+		// Most checkpoints fit the bounded background-storage payload. Allocate
+		// that much on the first write instead of repeatedly copying live-state
+		// bytes while the game thread builds its snapshot.
+		SetGranularity( static_cast<int>( openq4::DurableFileMaxBytes ) );
+	}
+	virtual int Write( const void *buffer, int length ) {
+		const int limit = SESSION_MAX_SAVEGAME_BYTES - SESSION_OPENQ4_SAVEGAME_INTEGRITY_BYTES;
+		if ( length > 0 && length > limit - Tell() ) {
+			common->Error( "Savegame snapshot exceeds maximum size %d", limit );
+			return 0;
+		}
+		return idFile_Memory::Write( buffer, length );
+	}
+};
+
+class sessionSaveProfile_t {
+public:
+	sessionSaveProfile_t() : enabled( com_saveGameProfile.GetBool() ), count( 0 ), last( enabled ? Sys_GetClockTicks() : 0.0 ) {}
+	void Mark( const char *name ) {
+		if ( enabled && count < 24 ) {
+			const double now = Sys_GetClockTicks();
+			names[count] = name;
+			msec[count++] = ( now - last ) * 1000.0 / Sys_ClockTicksPerSecond();
+			last = now;
+		}
+	}
+	void Report( const char *slot ) const {
+		if ( !enabled ) return;
+		double total = 0.0;
+		for ( int i = 0; i < count; ++i ) {
+			common->Printf( "Save profile: slot=%s phase=%s ms=%.3f\n", slot, names[i], msec[i] );
+			total += msec[i];
+		}
+		common->Printf( "Save profile: slot=%s phase=total ms=%.3f\n", slot, total );
+	}
+	void Resume() { if ( enabled ) last = Sys_GetClockTicks(); }
+private:
+	bool enabled;
+	int count;
+	double last;
+	const char *names[24];
+	double msec[24];
+};
+
+/*
+===============
+idSessionLocal::SaveForSuspension
+
+Android may end a backgrounded app at any time without another call, so
+single player is saved as it leaves the foreground (ui-visual-design.md
+13.6: saves survive process death). The save is the "Suspended" autosave:
+it needs no screenshot, which a backgrounded window cannot draw, it rolls
+over each time and CONTINUE, which resumes the newest save, finds it after a
+restart. Nothing is saved, and no message is shown, where a save would be
+refused or would not resume cleanly: multiplayer, menus over a level that is
+not running, loading, demos, cinematics, death or a failed objective.
+===============
+*/
+static idCVar com_suspendSave( "com_suspendSave", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL,
+	"Android: save single player as 'Suspended' whenever the app goes to the background, so the system ending it there loses no progress" );
+
+bool idSessionLocal::SaveForSuspension( void ) {
+#if defined( __ANDROID__ ) && !defined( ID_DEDICATED )
+	if ( !com_suspendSave.GetBool() || !mapSpawned || insideExecuteMapChange || IsMultiplayer() || readDemo
+			|| IsDemoPlaybackActive() || com_editorActive || game == NULL || idAsyncNetwork::IsActive() ) {
+		return false;
+	}
+	if ( game->InCinematic() || objectiveFailed || game->GetPersistentPlayerInfo( 0 ).GetInt( "health" ) <= 0
+			|| Sys_GetDriveFreeSpace( cvarSystem->GetCVarString( "fs_savepath" ) ) < 25 ) {
+		common->Printf( "Not saving for the background: the game cannot be saved now\n" );
+		return false;
+	}
+	common->Printf( "Saving 'Suspended' as the app goes to the background\n" );
+	return SaveGame( "Suspended", ST_AUTO );
+#else
+	return false;
+#endif
+}
+
+void Session_SuspendSave( void ) {
+	sessLocal.SaveForSuspension();
+}
+
+/*
+===============
+idSessionLocal::SaveForRendererRestart
+
+Another rendering API or GPU is taken up by an engine reload, and a reload ends
+the running game. Single player is carried across it in the "RendererRestart"
+autosave, like the "Suspended" save above: it needs no screenshot, shows no HUD
+message and rolls over each time. The reload's post command loads it again.
+
+Nothing is offered where a save would be refused or would not resume cleanly:
+multiplayer, loading, demos, the editor, cinematics, death or a failed
+objective. The Rendering page then asks for the main menu, as it always did.
+===============
+*/
+static const char *const SESSION_RENDERER_RESTART_SAVE = "RendererRestart";
+
+bool idSessionLocal::CanSaveForRendererRestart( void ) const {
+#ifdef ID_DEDICATED
+	return false;
+#else
+	if ( !mapSpawned || insideExecuteMapChange || loadingSaveGame || readDemo || IsDemoPlaybackActive()
+			|| com_editorActive || game == NULL || idAsyncNetwork::IsActive() ) {
+		return false;
+	}
+	return !game->InCinematic() && !objectiveFailed && game->GetPersistentPlayerInfo( 0 ).GetInt( "health" ) > 0;
+#endif
+}
+
+bool idSessionLocal::SaveForRendererRestart( void ) {
+#ifdef ID_DEDICATED
+	return false;
+#else
+	if ( !CanSaveForRendererRestart() || IsMultiplayer()
+			|| Sys_GetDriveFreeSpace( cvarSystem->GetCVarString( "fs_savepath" ) ) < 25 ) {
+		common->Printf( "Not restarting the renderer: the game cannot be saved now\n" );
+		return false;
+	}
+	common->Printf( "Saving '%s' to carry the game across the renderer restart\n", SESSION_RENDERER_RESTART_SAVE );
+	return SaveGame( SESSION_RENDERER_RESTART_SAVE, ST_AUTO ) && FinishPendingSave( true );
+#endif
+}
+
+void idSessionLocal::QueueRendererRestart( void ) {
+	idCmdArgs resume;
+	resume.AppendArg( "resumeAfterRendererRestart" );
+	cmdSystem->SetupReloadEngineMenu( resume );
+}
+
+#ifndef ID_DEDICATED
+// The reload's post command. A save that will not load leaves the player at the
+// main menu, where the reload would have put them, rather than at a blank screen.
+static void Session_ResumeAfterRendererRestart_f( const idCmdArgs &args ) {
+	if ( !sessLocal.LoadGame( SESSION_RENDERER_RESTART_SAVE ) ) {
+		common->Warning( "The game saved before the renderer restart could not be loaded" );
+		sessLocal.StartMenu();
+	}
+}
+#endif
+
+/*
+===============
+Session_AppForeground
+
+The SDL pump's return from the Android background. A multiplayer client
+reconnects when the server has dropped it while the app was away, instead of
+waiting out the time-out (ui-visual-design.md 13.6). This runs before the
+frame's network processing: a disconnect the server queued meanwhile must not
+reach the client first, which would end the match behind a message box.
+===============
+*/
+void Session_AppForeground( int suspendedMs ) {
+	if ( idAsyncNetwork::client.IsActive() ) {
+		idAsyncNetwork::client.ApplicationResumed( suspendedMs );
+	}
+}
+
 /*
 ===============
 idSessionLocal::SaveGame
@@ -7835,9 +8889,12 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 	common->Printf( "Dedicated servers cannot save games.\n" );
 	return false;
 #else
+	FinishPendingSave( true );
+	sessionSaveProfile_t profile;
 	int i;
 	idStr gameFile, previewFile, descriptionFile, tempGameFile, tempPreviewFile, tempDescriptionFile, mapName, saveSlotName, saveSlotFileName;
-	idFile *fileOut = NULL;
+	const std::shared_ptr<idFile *> fileState( new idFile *( NULL ) );
+	idFile *&fileOut = *fileState;
 	const idStr previousLastQuicksave = com_lastQuicksave.GetString();
 	const int previousLastCheckPoint = lastCheckPoint;
 	bool generatedSaveName = false;
@@ -7858,11 +8915,15 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 		return false;
 	}
 
+	if ( com_saveGameProfile.GetInteger() >= 3 ) profile.Mark( "setup-health" );
+
 	if ( Sys_GetDriveFreeSpace( cvarSystem->GetCVarString( "fs_savepath" ) ) < 25 ) {
 		MessageBox( MSG_OK, common->GetLanguageDict()->GetString ( "#str_104313" ), common->GetLanguageDict()->GetString ( "#str_104314" ), true );
 		common->Printf( "Not enough drive space to save the game\n" );
 		return false;
 	}
+
+	if ( com_saveGameProfile.GetInteger() >= 3 ) profile.Mark( "setup-space" );
 
 	if ( objectiveFailed ) {
 		MessageBox( MSG_OK, common->GetLanguageDict()->GetString( "#str_107654" ), common->GetLanguageDict()->GetString( "#str_104312" ), true );
@@ -7910,9 +8971,11 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 	tempPreviewFile += ".tmp";
 	tempDescriptionFile = descriptionFile;
 	tempDescriptionFile += ".tmp";
-	sessionSaveOperationGuard_t operationGuard( *this, fileOut,
+	const std::shared_ptr<sessionSaveOperationGuard_t> operationGuard( new sessionSaveOperationGuard_t( *this, fileState,
 		tempGameFile, tempDescriptionFile, tempPreviewFile,
-		generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
+		generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint ) );
+
+	if ( com_saveGameProfile.GetInteger() >= 3 ) profile.Mark( "setup-paths" );
 
 	if ( !Session_RecoverInterruptedSaveFiles( gameFile, descriptionFile, previewFile ) ) {
 		common->Warning( "Could not recover interrupted save files for '%s'", gameFile.c_str() );
@@ -7921,10 +8984,13 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 		soundSystem->SetMute( insideExecuteMapChange );
 		return false;
 	}
+	if ( com_saveGameProfile.GetInteger() >= 3 ) profile.Mark( "setup-recovery" );
 	Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
+	if ( com_saveGameProfile.GetInteger() >= 3 ) profile.Mark( "setup-cleanup" );
 
-	// Open savegame file
-	fileOut = fileSystem->OpenFileWrite( tempGameFile );
+	// Snapshot live game state on the game thread before touching the payload
+	// file. Only the completed, bounded snapshot is written to staged storage.
+	fileOut = new sessionSaveSnapshot_t( tempGameFile.c_str() );
 	if ( fileOut == NULL ) {
 		common->Warning( "Failed to open save file '%s'\n", tempGameFile.c_str() );
 		Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
@@ -7933,8 +8999,12 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 		return false;
 	}
 
+	profile.Mark( "setup" );
 	// Write screenshot
-	if ( saveType != ST_AUTO ) {
+	const bool deferredPreview = saveType == ST_CHECKPOINT && renderSystem->BeginSavePreview();
+	const auto previewStorage = deferredPreview ? std::make_shared<sessionSavePreviewJob_t>() : nullptr;
+	if ( previewStorage ) previewStorage->path = fileSystem->RelativePathToOSPath( tempPreviewFile.c_str(), "fs_savepath" );
+	if ( saveType != ST_AUTO && !deferredPreview ) {
 		if ( rw ) {
 			rw->PushMarkedDefs();
 		}
@@ -7950,21 +9020,13 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 		renderSystem->CaptureRenderToFile( tempPreviewFile, true, 320, 240 );
 	}
 
+	profile.Mark( "preview" );
 	mapName = mapSpawnData.serverInfo.GetString( "si_map" );
 
 	// Write the retail-style description sidecar:
 	// slot name, menu display label, preview material, optional no-overwrite marker.
-	idFile *fileDesc = fileSystem->OpenFileWrite( tempDescriptionFile );
-	if ( fileDesc == NULL ) {
-		common->Warning( "Failed to open description file '%s'\n", tempDescriptionFile.c_str() );
-		fileSystem->CloseFile( fileOut );
-		fileOut = NULL;
-		Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
-		Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
-		syncNextGameFrame = true;
-		soundSystem->SetMute( insideExecuteMapChange );
-		return false;
-	}
+	const auto descriptionSnapshot = std::make_shared<idFile_Memory>( tempDescriptionFile.c_str() );
+	idFile *fileDesc = descriptionSnapshot.get();
 
 	idStr escapedSlotName = saveSlotName;
 	Session_EscapeSaveDescription( escapedSlotName );
@@ -7985,6 +9047,9 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 	idStr menuDescription = "^:";
 	if ( explicitSaveName && saveType == ST_REGULAR ) {
 		menuDescription += saveSlotName;
+	} else if ( explicitSaveName && saveType == ST_AUTO && !saveSlotName.Icmp( SESSION_RENDERER_RESTART_SAVE ) ) {
+		// It is not a map start: name it after the action that wrote it.
+		menuDescription += common->GetLanguageDict()->GetString( "#str_230153" );
 	} else {
 		menuDescription += common->GetLanguageDict()->GetString( Session_GetGeneratedSaveLabel( saveType ) );
 	}
@@ -8005,12 +9070,7 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 	if ( saveType == ST_AUTO || saveType == ST_CHECKPOINT ) {
 		descriptionWritten = descriptionWritten && Session_WriteSaveTextLine( fileDesc, SESSION_SAVEGAME_NO_OVERWRITE_TOKEN, false, "description no-overwrite marker", tempDescriptionFile.c_str() );
 	}
-	if ( descriptionWritten && !fileDesc->Sync() ) {
-		common->Warning( "Failed to persist description file '%s'", tempDescriptionFile.c_str() );
-		descriptionWritten = false;
-	}
 
-	fileSystem->CloseFile( fileDesc );
 	if ( !descriptionWritten ) {
 		common->Warning( "Failed to write description file '%s'\n", tempDescriptionFile.c_str() );
 		fileSystem->CloseFile( fileOut );
@@ -8021,17 +9081,8 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 		soundSystem->SetMute( insideExecuteMapChange );
 		return false;
 	}
-	if ( !Session_ValidateStagedSaveDescription( tempDescriptionFile, saveSlotFileName, saveType ) ) {
-		common->Warning( "Staged save description '%s' failed validation", tempDescriptionFile.c_str() );
-		fileSystem->CloseFile( fileOut );
-		fileOut = NULL;
-		Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
-		Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
-		syncNextGameFrame = true;
-		soundSystem->SetMute( insideExecuteMapChange );
-		return false;
-	}
 
+	profile.Mark( "description" );
 	// Write SaveGame Header:
 	// Game Name / Version / Map Name / Entity Filter / Persistent Player Info
 	bool headerWritten = true;
@@ -8058,97 +9109,282 @@ bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
 	}
 
 	game->SaveGame( fileOut, saveType );
-	int stagedProtectedLength = -1;
-	const bool stagedSizeValid = Session_GetBoundedSaveGameLength( fileOut, tempGameFile, "staged write", stagedProtectedLength ) &&
-		stagedProtectedLength <= SESSION_MAX_SAVEGAME_BYTES - SESSION_OPENQ4_SAVEGAME_INTEGRITY_BYTES;
-	if ( !stagedSizeValid ) {
-		if ( stagedProtectedLength > SESSION_MAX_SAVEGAME_BYTES - SESSION_OPENQ4_SAVEGAME_INTEGRITY_BYTES &&
-			 stagedProtectedLength <= SESSION_MAX_SAVEGAME_BYTES ) {
-			common->Warning( "Staged savegame '%s' is %d bytes before its %d-byte integrity trailer (maximum total .save size %d bytes)",
-				tempGameFile.c_str(), stagedProtectedLength, SESSION_OPENQ4_SAVEGAME_INTEGRITY_BYTES, SESSION_MAX_SAVEGAME_BYTES );
+	profile.Mark( "serialize" );
+	std::shared_ptr<sessionSaveStorageJob_t> storage;
+	if ( deferredPreview && jobSystem.IsInitialized() && !jobSystem.IsSynchronous() &&
+		fileOut->Length() > 0 && static_cast<size_t>( fileOut->Length() ) <=
+		openq4::DurableFileMaxBytes - SESSION_OPENQ4_SAVEGAME_INTEGRITY_BYTES ) {
+		storage = std::make_shared<sessionSaveStorageJob_t>();
+		storage->path = fileSystem->RelativePathToOSPath( tempGameFile.c_str(), "fs_savepath" );
+		// The former synchronous sidecar open created this directory. A fresh
+		// profile must have its save path before the worker attempts a replace.
+		fileSystem->CreateOSPath( storage->path.c_str() );
+		storage->descriptionPath = fileSystem->RelativePathToOSPath( tempDescriptionFile.c_str(), "fs_savepath" );
+		storage->description.assign( descriptionSnapshot->GetDataPtr(), descriptionSnapshot->Length() );
+		if ( !Session_QueueCheckpointStorage( *storage, fileOut, com_saveGameCopyOnWorker.GetBool() ) ) {
+			storage.reset();
 		}
-		fileSystem->CloseFile( fileOut );
-		fileOut = NULL;
-		Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
-		Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
-		syncNextGameFrame = true;
-		soundSystem->SetMute( insideExecuteMapChange );
-		return false;
 	}
+	profile.Mark( "queue-storage" );
 
-	// close the save game file
-	const bool payloadSynced = fileOut->Sync();
-	fileSystem->CloseFile( fileOut );
-	fileOut = NULL;
-	if ( !payloadSynced ) {
-		common->Warning( "Failed to persist staged savegame '%s'", tempGameFile.c_str() );
-		Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
-		Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
-		syncNextGameFrame = true;
-		soundSystem->SetMute( insideExecuteMapChange );
-		return false;
-	}
-
-	if ( !Session_AppendSaveGameIntegrityTrailer( tempGameFile ) ) {
-		common->Warning( "Failed to protect staged savegame '%s' with an integrity trailer", tempGameFile.c_str() );
-		Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
-		Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
-		syncNextGameFrame = true;
-		soundSystem->SetMute( insideExecuteMapChange );
-		return false;
-	}
-
-	if ( !Session_ValidateStagedSaveGameHeader( tempGameFile ) ) {
-		common->Warning( "Staged savegame '%s' failed validation", tempGameFile.c_str() );
-		Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
-		Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
-		syncNextGameFrame = true;
-		soundSystem->SetMute( insideExecuteMapChange );
-		return false;
-	}
-
-	const bool previewReady = ( saveType != ST_AUTO && Session_ValidateStagedSavePreview( tempPreviewFile ) &&
-		Session_SyncRelativeSaveFile( tempPreviewFile ) );
-	if ( !previewReady ) {
-		Session_RemoveRelativeSaveFile( tempPreviewFile );
-		if ( !Session_CreateSavePreviewDeletionMarker( tempPreviewFile ) ) {
-			common->Warning( "Failed to stage preview deletion marker '%s'", tempPreviewFile.c_str() );
+	// The game thread owns the immutable snapshot and transaction guard across
+	// frames. A checkpoint preview comes from normal presentation; finalization
+	// runs only after readback completes, or after a bounded failure fallback.
+	auto finish = [=]() mutable -> bool {
+		idFile *&fileOut = *fileState;
+		profile.Resume();
+		int stagedProtectedLength = -1;
+		idFile *stagedSnapshot = storage && storage->snapshot ? storage->snapshot.get() : fileOut;
+		const bool stagedSizeValid = Session_GetBoundedSaveGameLength( stagedSnapshot, tempGameFile, "staged write", stagedProtectedLength ) &&
+			stagedProtectedLength <= SESSION_MAX_SAVEGAME_BYTES - SESSION_OPENQ4_SAVEGAME_INTEGRITY_BYTES;
+		if ( !stagedSizeValid ) {
+			if ( stagedProtectedLength > SESSION_MAX_SAVEGAME_BYTES - SESSION_OPENQ4_SAVEGAME_INTEGRITY_BYTES &&
+				 stagedProtectedLength <= SESSION_MAX_SAVEGAME_BYTES ) {
+				common->Warning( "Staged savegame '%s' is %d bytes before its %d-byte integrity trailer (maximum total .save size %d bytes)",
+					tempGameFile.c_str(), stagedProtectedLength, SESSION_OPENQ4_SAVEGAME_INTEGRITY_BYTES, SESSION_MAX_SAVEGAME_BYTES );
+			}
+			fileSystem->CloseFile( fileOut );
+			fileOut = NULL;
 			Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
 			Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
 			syncNextGameFrame = true;
 			soundSystem->SetMute( insideExecuteMapChange );
 			return false;
 		}
-	}
-	sessionStagedSaveFile_t stagedFiles[3];
-	int numStagedFiles = 0;
-	Session_InitStagedSaveFile( stagedFiles[numStagedFiles++], tempDescriptionFile, descriptionFile, true );
-	Session_InitStagedSaveFile( stagedFiles[numStagedFiles++], tempPreviewFile, previewFile, true );
-	// The payload is the commit point. Sidecars must be in place before its
-	// final rename so interrupted saves can be recovered deterministically.
-	Session_InitStagedSaveFile( stagedFiles[numStagedFiles++], tempGameFile, gameFile, true );
 
-	if ( !Session_CommitStagedSaveFiles( stagedFiles, numStagedFiles ) ) {
-		Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
-		Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
-		syncNextGameFrame = true;
+		if ( storage ) {
+			fileSystem->CloseFile( fileOut );
+			fileOut = NULL;
+			storage->snapshot.reset();
+			storage->snapshotData = nullptr;
+			if ( !storage->success ) {
+				common->Warning( "Failed to persist checkpoint '%s': %s", gameFile.c_str(), storage->error.c_str() );
+				return false;
+			}
+			if ( com_saveGameProfile.GetBool() ) common->Printf( "Checkpoint storage worker: %.3f ms\n", storage->msec );
+		} else {
+			// Persist the complete snapshot in one bulk write. The existing validation
+			// and payload-last transaction below still gate publication of the slot.
+			idFile *payloadFile = fileSystem->OpenFileWrite( tempGameFile );
+			const bool payloadWritten = payloadFile != NULL &&
+				payloadFile->Write( fileOut->GetDataPtr(), stagedProtectedLength ) == stagedProtectedLength;
+			const bool payloadSynced = payloadWritten && payloadFile->Sync();
+			if ( payloadFile != NULL ) {
+				fileSystem->CloseFile( payloadFile );
+			}
+			fileSystem->CloseFile( fileOut );
+			fileOut = NULL;
+			if ( !payloadSynced ) {
+				common->Warning( "Failed to persist staged savegame '%s'", tempGameFile.c_str() );
+				Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
+				Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
+				syncNextGameFrame = true;
+				soundSystem->SetMute( insideExecuteMapChange );
+				return false;
+			}
+
+			profile.Mark( "payload-sync" );
+			if ( !Session_AppendSaveGameIntegrityTrailer( tempGameFile ) ) {
+				common->Warning( "Failed to protect staged savegame '%s' with an integrity trailer", tempGameFile.c_str() );
+				Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
+				Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
+				syncNextGameFrame = true;
+				soundSystem->SetMute( insideExecuteMapChange );
+				return false;
+			}
+
+		}
+		if ( !storage ) {
+			idFile *descriptionFile = fileSystem->OpenFileWrite( tempDescriptionFile );
+			const bool persisted = descriptionFile != NULL &&
+				descriptionFile->Write( descriptionSnapshot->GetDataPtr(), descriptionSnapshot->Length() ) == descriptionSnapshot->Length() && descriptionFile->Sync();
+			if ( descriptionFile != NULL ) fileSystem->CloseFile( descriptionFile );
+			if ( !persisted ) {
+				common->Warning( "Failed to persist description file '%s'", tempDescriptionFile.c_str() );
+				return false;
+			}
+		}
+		profile.Mark( "integrity" );
+		if ( !Session_ValidateStagedSaveDescription( tempDescriptionFile, saveSlotFileName, saveType ) ) {
+			common->Warning( "Staged save description '%s' failed validation", tempDescriptionFile.c_str() );
+			return false;
+		}
+		bool payloadValid;
+		if ( storage ) {
+			// The joined worker read the persisted file back and compared every
+			// byte with this immutable payload, including its integrity trailer.
+			// Validate the header/footer/trailer against those same bytes and the
+			// worker's calculated CRC, without hashing the full snapshot again on
+			// the game thread. No load or recovery path receives this proof.
+			idFile_Memory verifiedPayload( tempGameFile.c_str(),
+				static_cast<const char *>( storage->payload.data() ),
+				static_cast<int>( storage->payload.size() ) );
+			const sessionVerifiedSaveChecksum_t verifiedChecksum = { &verifiedPayload,
+				static_cast<int>( storage->protectedLength ), storage->checksum };
+			payloadValid = Session_ValidateSaveGameHeader( &verifiedPayload, tempGameFile, &verifiedChecksum );
+		} else {
+			payloadValid = Session_ValidateStagedSaveGameHeader( tempGameFile );
+		}
+		if ( !payloadValid ) {
+			common->Warning( "Staged savegame '%s' failed validation", tempGameFile.c_str() );
+			Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
+			Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
+			syncNextGameFrame = true;
+			soundSystem->SetMute( insideExecuteMapChange );
+			return false;
+		}
+
+		profile.Mark( "validation" );
+		// A joined preview worker has already synchronized and read back these
+		// exact staged bytes. Keep the normal header check, without a second
+		// disk barrier on the game thread. Failed/unsubmitted jobs use the old path.
+		const bool previewPersisted = previewStorage && previewStorage->jobs && previewStorage->success;
+		if ( previewStorage && previewStorage->jobs && com_saveGameProfile.GetBool() ) {
+			common->Printf( "Checkpoint preview worker: %.3f ms verified=%d\n", previewStorage->msec, previewPersisted ? 1 : 0 );
+		}
+		const bool previewReady = ( saveType != ST_AUTO && Session_ValidateStagedSavePreview( tempPreviewFile ) &&
+			( previewPersisted || Session_SyncRelativeSaveFile( tempPreviewFile ) ) );
+		if ( !previewReady ) {
+			Session_RemoveRelativeSaveFile( tempPreviewFile );
+			if ( !Session_CreateSavePreviewDeletionMarker( tempPreviewFile ) ) {
+				common->Warning( "Failed to stage preview deletion marker '%s'", tempPreviewFile.c_str() );
+				Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
+				Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
+				syncNextGameFrame = true;
+				soundSystem->SetMute( insideExecuteMapChange );
+				return false;
+			}
+		}
+		sessionStagedSaveFile_t stagedFiles[3];
+		int numStagedFiles = 0;
+		Session_InitStagedSaveFile( stagedFiles[numStagedFiles++], tempDescriptionFile, descriptionFile, true );
+		Session_InitStagedSaveFile( stagedFiles[numStagedFiles++], tempPreviewFile, previewFile, true );
+		// The payload is the commit point. Sidecars must be in place before its
+		// final rename so interrupted saves can be recovered deterministically.
+		Session_InitStagedSaveFile( stagedFiles[numStagedFiles++], tempGameFile, gameFile, true );
+
+		profile.Mark( "preview-sync" );
+		std::shared_ptr<sessionSaveCommitJob_t> commit;
+		if ( deferredPreview && com_saveGameCommitOnWorker.GetBool() && jobSystem.IsInitialized() && !jobSystem.IsSynchronous() ) {
+			commit = std::make_shared<sessionSaveCommitJob_t>();
+			commit->removePreview = !previewReady;
+			for ( int n = 0; n < 3; ++n ) {
+				commit->files[n].temporary = fileSystem->RelativePathToOSPath( stagedFiles[n].tempName.c_str(), "fs_savepath" );
+				commit->files[n].final = fileSystem->RelativePathToOSPath( stagedFiles[n].finalName.c_str(), "fs_savepath" );
+				commit->files[n].backup = fileSystem->RelativePathToOSPath( stagedFiles[n].backupName.c_str(), "fs_savepath" );
+			}
+			if ( !Session_QueueCheckpointCommit( *commit ) ) commit.reset();
+		}
+		if ( commit ) {
+			profile.Mark( "queue-commit" );
+		} else if ( !Session_CommitStagedSaveFiles( stagedFiles, numStagedFiles ) ) {
+			Session_RemoveStagedSaveFiles( tempGameFile, tempDescriptionFile, tempPreviewFile );
+			Session_RestoreGeneratedSaveState( *this, generatedSaveName, saveType, previousLastQuicksave, previousLastCheckPoint );
+			syncNextGameFrame = true;
+			soundSystem->SetMute( insideExecuteMapChange );
+			return false;
+		} else if ( com_saveGameProfile.GetInteger() >= 3 ) {
+			profile.Mark( "commit-files" );
+		}
+
+		auto complete = [=]() mutable -> bool {
+			if ( commit ) {
+				profile.Resume();
+				if ( com_saveGameProfile.GetBool() ) common->Printf( "Checkpoint commit worker: %.3f ms committed=%d cleanup=%d recovery=%d\n",
+					commit->msec, commit->result.committed, commit->result.cleanupComplete, commit->result.recoveryNeeded );
+				if ( !commit->result.committed ) {
+					if ( commit->result.recoveryNeeded ) operationGuard->PreserveRecovery();
+					common->Warning( "Failed to commit checkpoint '%s': %s", gameFile.c_str(), commit->result.error.c_str() );
+					return false;
+				}
+				if ( !commit->result.cleanupComplete ) common->Warning( "Checkpoint cleanup deferred: %s", commit->result.error.c_str() );
+				if ( !commit->durabilityUnconfirmed.empty() ) Session_WarnSaveDurabilityUnconfirmed( commit->durabilityUnconfirmed );
+			}
+			if ( !previewReady && !commit ) Session_RemoveRelativeSaveFile( previewFile );
+			if ( com_saveGameProfile.GetInteger() >= 3 ) profile.Mark( "commit-preview" );
+
+			if ( !deferredPreview ) syncNextGameFrame = true;
+			soundSystem->SetMute( insideExecuteMapChange );
+			if ( com_saveGameProfile.GetInteger() >= 3 ) profile.Mark( "commit-sound" );
+
+			if ( saveType != ST_AUTO ) game->NotifySaveGameComplete();
+			if ( com_saveGameProfile.GetInteger() >= 3 ) profile.Mark( "commit-ui" );
+			common->Printf( "Saved '%s'\n", saveSlotName.c_str() );
+			operationGuard->Complete();
+			retainedNewestSave = time( NULL );
+			profile.Mark( "commit" );
+			profile.Report( saveSlotName.c_str() );
+			return true;
+		};
+		if ( commit ) {
+			// Build the continuation before publishing its job owner. Allocation
+			// failure then joins the local job before the guard cleans staged paths.
+			sessionPendingCheckpoint = std::move( complete );
+			sessionPendingCheckpointCommit = commit;
+			return true;
+		}
+		return complete();
+	};
+	if ( deferredPreview ) {
+		sessionPendingCheckpointPreview = tempPreviewFile;
+		sessionPendingCheckpointSince = Sys_Milliseconds();
+		sessionPendingCheckpointPreviewReady = false;
+		sessionPendingCheckpointStorage = storage;
+		sessionPendingCheckpointPreviewStorage = previewStorage;
+		sessionPendingCheckpoint = finish;
 		soundSystem->SetMute( insideExecuteMapChange );
-		return false;
+		return true;
 	}
-
-	if ( !previewReady ) {
-		Session_RemoveRelativeSaveFile( previewFile );
-	}
-
-	syncNextGameFrame = true;
-	soundSystem->SetMute( insideExecuteMapChange );
-
-	common->Printf( "Saved '%s'\n", saveSlotName.c_str() );
-	operationGuard.Complete();
-	retainedNewestSave = time( NULL );
-
-	return true;
+	return finish();
 #endif
+}
+
+bool idSessionLocal::FinishPendingSave( bool wait ) {
+	// UpdateScreen while waiting can refresh a save menu. Defer those reads
+	// instead of recursively entering the same transaction or exposing it.
+	if ( sessionFinishingPendingSave ) return false;
+	struct finishingGuard_t {
+		finishingGuard_t() { sessionFinishingPendingSave = true; }
+		~finishingGuard_t() { sessionFinishingPendingSave = false; }
+	} finishingGuard;
+	while ( sessionPendingCheckpoint ) {
+		if ( !sessionPendingCheckpointPreviewReady ) {
+			const int result = renderSystem->PollSavePreview( sessionPendingCheckpointPreview.c_str() );
+			if ( result != 0 || Sys_Milliseconds() - sessionPendingCheckpointSince >= 2000 ) {
+				sessionPendingCheckpointPreviewReady = true;
+				if ( result == 1 && sessionPendingCheckpointPreviewStorage ) {
+					Session_QueueCheckpointPreview( *sessionPendingCheckpointPreviewStorage );
+				} else if ( result != 1 ) {
+					renderSystem->CancelSavePreview();
+					common->Warning( "Checkpoint preview unavailable; preserving the game snapshot" );
+				}
+			}
+		}
+		const bool storageReady = !sessionPendingCheckpointStorage || sessionPendingCheckpointStorage->jobs->TryWait();
+		const bool previewStorageReady = !sessionPendingCheckpointPreviewStorage || !sessionPendingCheckpointPreviewStorage->jobs ||
+			sessionPendingCheckpointPreviewStorage->jobs->TryWait();
+		const bool commitReady = !sessionPendingCheckpointCommit || sessionPendingCheckpointCommit->jobs->TryWait();
+		if ( !sessionPendingCheckpointPreviewReady || !storageReady || !previewStorageReady || !commitReady ) {
+			if ( !wait ) return false;
+			UpdateScreen( false );
+			Sys_Sleep( 1 );
+			continue;
+		}
+		std::function<bool()> finish = std::move( sessionPendingCheckpoint );
+		sessionPendingCheckpoint = nullptr;
+		sessionPendingCheckpointStorage.reset();
+		sessionPendingCheckpointPreviewStorage.reset();
+		sessionPendingCheckpointCommit.reset();
+		if ( !finish() ) return false;
+		// Validation can enqueue a file transaction. Loading/quitting must wait
+		// through that second stage too; gameplay polling yields until next frame.
+		if ( sessionPendingCheckpoint && !wait ) return false;
+	}
+	return true;
+}
+
+void Session_FinishPendingSave() {
+	sessLocal.FinishPendingSave( true );
 }
 
 /*
@@ -8164,6 +9400,7 @@ bool idSessionLocal::ExecuteSaveGameMapChange( const char *saveName ) {
 		// normal error policy again, close its file and present a fresh menu.
 		openQ4_saveGameRestore.file = NULL;
 		openQ4_saveGameRestore.layoutBuild = 0;
+		openQ4_saveGameRestore.version = 0;
 		common->Warning( "LoadGame '%s': could not restore saved state: %s", saveName, error.error );
 		Stop();
 		loadGameFailure = LOADGAME_FAILURE_RESTORE;
@@ -8179,6 +9416,7 @@ idSessionLocal::LoadGame
 ===============
 */
 bool idSessionLocal::LoadGame( const char *saveName ) {
+	FinishPendingSave( true );
 #ifdef	ID_DEDICATED
 	common->Printf( "Dedicated servers cannot load games.\n" );
 	return false;
@@ -8291,11 +9529,14 @@ bool idSessionLocal::LoadGame( const char *saveName ) {
 	for ( i = 0; headerValid && i < MAX_ASYNC_CLIENTS; i++ ) {
 		headerValid = Session_ReadSaveGameDict( loadGameFile, loadedPersistentPlayerInfo[i], va( "persistent player info %d", i ), in.c_str() );
 	}
-	int payloadLayoutBuild = BUILD_NUMBER;
+	sessionSaveGamePayload_t payload = { 0, BUILD_NUMBER, false };
 	if ( headerValid ) {
 		// Reject truncated, stale, or source-incompatible payloads before
 		// ExecuteMapChange tears down the currently running map.
-		headerValid = Session_ValidateSaveGamePayload( loadGameFile, in, true, &payloadLayoutBuild );
+		headerValid = Session_ValidateSaveGamePayload( loadGameFile, in, true, &payload );
+		if ( payload.otherPlatform ) {
+			loadGameFailure = LOADGAME_FAILURE_PLATFORM;
+		}
 	}
 	if ( headerValid && saveMap.IsEmpty() ) {
 		common->Warning( "Savegame '%s' has an empty map name", in.c_str() );
@@ -8331,17 +9572,20 @@ bool idSessionLocal::LoadGame( const char *saveName ) {
 	common->DPrintf( "loading a v%d savegame\n", savegameVersion );
 
 	// The game reads the payload's GUI records through the engine, which reads
-	// them in the layout of the build that wrote it until the restore ends.
+	// them in the format and layout of the build that wrote it until the
+	// restore ends.
 	struct sessionSaveGameRestoreScope_t {
-		sessionSaveGameRestoreScope_t( const idFile *file, int layoutBuild ) {
+		sessionSaveGameRestoreScope_t( const idFile *file, const sessionSaveGamePayload_t &payload ) {
 			openQ4_saveGameRestore.file = file;
-			openQ4_saveGameRestore.layoutBuild = layoutBuild;
+			openQ4_saveGameRestore.layoutBuild = payload.layoutBuild;
+			openQ4_saveGameRestore.version = payload.version;
 		}
 		~sessionSaveGameRestoreScope_t() {
 			openQ4_saveGameRestore.file = NULL;
 			openQ4_saveGameRestore.layoutBuild = 0;
+			openQ4_saveGameRestore.version = 0;
 		}
-	} saveGameRestoreScope( savegameFile, payloadLayoutBuild );
+	} saveGameRestoreScope( savegameFile, payload );
 
 	if ( saveMap.Length() > 0 ) {
 		// Start loading map
@@ -8384,6 +9628,7 @@ idSessionLocal::DeleteGame
 ===============
 */
 bool idSessionLocal::DeleteGame( const char *saveName ) {
+	FinishPendingSave( true );
 	if ( saveName == NULL || saveName[0] == '\0' ) {
 		return false;
 	}
@@ -8654,8 +9899,10 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 	}
 	if ( event->evType == SE_RETAINED_UI ) return RetainedUI_ProcessEvent( event );
 	// hitting escape anywhere brings up the menu
+	// openQ4: except with the console down, where Escape first puts away the
+	// console (idConsoleLocal::KeyDownEvent); a second press brings up the menu
 	if ( !guiActive && !guiTest && !RetainedUI_IsOpen() && event->evType == SE_KEY && event->evValue2 == 1 &&
-		( event->evValue == K_ESCAPE || event->evValue == K_JOY7 || event->evValue == K_JOY8 ) ) {
+		( ( event->evValue == K_ESCAPE && !console->Active() ) || event->evValue == K_JOY7 || event->evValue == K_JOY8 ) ) {
 		console->Close();
 		if (!NativeInput_SessionCurrent()) return true;
 		if ( IsDemoPlaybackActive() ) {
@@ -8775,45 +10022,37 @@ void idSessionLocal::AdvanceRenderDemo( bool singleFrameOnly ) {
 		ProcessRenderDemoSeekBudget();
 		return;
 	}
-	if ( lastDemoTic == -1 ) {
-		lastDemoTic = latchedTicNumber - 1;
-	}
-
-	int skipFrames = 0;
-
-	if ( !aviCaptureMode && !timeDemo && !singleFrameOnly ) {
-		const int scheduledDemoTic = latchedTicNumber - latchedTicNumber % renderDemoTicsPerFrame;
-		if ( renderDemoPaused && !renderDemoStepPending ) {
-			lastDemoTic = scheduledDemoTic;
-			return;
-		}
+	// One frame for a step, a seek or a timedemo. Otherwise every frame whose
+	// time the playback clock has passed: the clock runs at the playback rate
+	// in real time (fixed steps while capturing), and the frame on screen is
+	// the first one whose time is still ahead of it. A recording keeps its own
+	// frame rate this way, whatever the rate of the display playing it.
+	static const int RENDER_DEMO_MAX_FRAMES_PER_UPDATE = 64;
+	int framesLeft = 1;
+	bool paced = false;
+	bool stepped = false;
+	if ( !timeDemo && !singleFrameOnly && !aviCaptureMode ) {
 		if ( renderDemoStepPending ) {
 			renderDemoStepPending = false;
-			skipFrames = 0;
+			stepped = true;
 		} else {
-			const int elapsedDemoFrames = Max( 0, ( scheduledDemoTic - lastDemoTic ) / renderDemoTicsPerFrame );
-			lastDemoTic = scheduledDemoTic;
-			if ( elapsedDemoFrames <= 0 ) {
+			const double elapsedUS = RenderDemoPlaybackElapsedUS();
+			if ( renderDemoPaused ) {
 				return;
 			}
-			renderDemoFrameAccumulator +=
-				elapsedDemoFrames *
-				idMath::ClampFloat( 0.05f, 16.0f, renderDemoPlaybackRate );
-			int framesToAdvance = static_cast<int>( renderDemoFrameAccumulator );
-			if ( framesToAdvance <= 0 ) {
+			renderDemoPlayClockUS += aviCaptureMode
+				? elapsedUS
+				: elapsedUS * idMath::ClampFloat( 0.05f, 16.0f, renderDemoPlaybackRate );
+			if ( static_cast<double>( renderDemoFrameTimeUS ) > renderDemoPlayClockUS ) {
+				// the frame on screen is not over yet
 				return;
 			}
-			framesToAdvance = Min( framesToAdvance, 64 );
-			renderDemoFrameAccumulator -= framesToAdvance;
-			skipFrames = framesToAdvance - 1;
+			framesLeft = RENDER_DEMO_MAX_FRAMES_PER_UPDATE;
+			paced = true;
 		}
-		lastDemoTic = scheduledDemoTic;
-	} else {
-		// always advance a single frame with avidemo and timedemo
-		lastDemoTic = latchedTicNumber; 
 	}
 
-	while( skipFrames > -1 ) {
+	while( framesLeft > 0 ) {
 		if ( renderDemoSeeking && singleFrameOnly &&
 			 renderDemoSeekDeadlineMS > 0 &&
 			 Sys_Milliseconds() > renderDemoSeekDeadlineMS ) {
@@ -8860,8 +10099,7 @@ void idSessionLocal::AdvanceRenderDemo( bool singleFrameOnly ) {
 				StartMenu( false );
 				break;
 			}
-			renderDemoKnownDurationMS = Max( 0,
-				currentDemoRenderView.time - renderDemoStartViewTime );
+			renderDemoKnownDurationMS = RenderDemoCurrentTimeMS();
 			renderDemoDurationName = activeRenderDemoName;
 			if ( numDemoFrames != 1 ) {
 				// if the demo has a single frame (a demoShot), continuously replay
@@ -8876,8 +10114,18 @@ void idSessionLocal::AdvanceRenderDemo( bool singleFrameOnly ) {
 			if ( rw->ProcessDemoCommand( readDemo, &currentDemoRenderView, &demoTimeOffset ) ) {
 				// The render world returns true once the full frame payload has been consumed.
 				renderDemoFramePayloadPending = false;
-				skipFrames--;
-				numDemoFrames++;
+				if ( !CompleteRenderDemoFrame() ) {
+					common->Warning( "Render demo '%s' has a frame without its time; playback stopped safely",
+						activeRenderDemoName.c_str() );
+					Stop();
+					StartMenu( false );
+					break;
+				}
+				framesLeft--;
+				if ( paced && static_cast<double>( renderDemoFrameTimeUS ) > renderDemoPlayClockUS ) {
+					// this frame is still ahead of the clock: it is the one to show
+					framesLeft = 0;
+				}
 			}
 			continue;
 		}
@@ -8888,6 +10136,46 @@ void idSessionLocal::AdvanceRenderDemo( bool singleFrameOnly ) {
 					activeRenderDemoName.c_str() );
 				Stop();
 				StartMenu( false );
+				break;
+			}
+			continue;
+		}
+		if ( ds == DS_SESSION && renderdemoVersion >= OPENQ4_RENDERDEMO_SESSION_VERSION ) {
+			// A campaign recording's header, a level's segment or its clean end.
+			bool finished = false;
+			if ( !ProcessRenderDemoSessionRecord( finished ) ) {
+				common->Warning( "Render demo '%s' contains a malformed session record; playback stopped safely",
+					activeRenderDemoName.c_str() );
+				Stop();
+				StartMenu( false );
+				break;
+			}
+			if ( readDemo == NULL ) {
+				break;
+			}
+			if ( finished ) {
+				// DSC_END: the summary trailer follows, so stop reading here
+				// exactly as the stream's end would. Commands the last game tic
+				// wrote after the last drawn frame are complete; they just have
+				// no frame left to show.
+				renderDemoFramePayloadPending = false;
+				if ( numDemoFrames <= 0 ) {
+					common->Warning( "Render demo '%s' ended without a complete frame; playback stopped safely",
+						activeRenderDemoName.c_str() );
+					Stop();
+					StartMenu( false );
+					break;
+				}
+				renderDemoKnownDurationMS = RenderDemoCurrentTimeMS();
+				renderDemoDurationName = activeRenderDemoName;
+				if ( numDemoFrames != 1 ) {
+					Stop();
+					StartMenu();
+				} else {
+					// A one-frame recording (demoShot) keeps showing its frame,
+					// and never reads past its end again.
+					readDemo->Close();
+				}
 				break;
 			}
 			continue;
@@ -8911,19 +10199,9 @@ void idSessionLocal::AdvanceRenderDemo( bool singleFrameOnly ) {
 				StartMenu( false );
 				break;
 			}
-			int framesPerSecond = RENDER_DEMO_DEFAULT_FPS;
-			if ( streamVersion >= OPENQ4_RENDERDEMO_FRAME_RATE_VERSION &&
-				 ( readDemo->ReadInt( framesPerSecond ) != sizeof( framesPerSecond ) ||
-				   !Session_ValidRenderDemoFrameRate( framesPerSecond ) ) ) {
-				common->Warning( "Render demo '%s' has an invalid frame rate; playback stopped safely",
-								 activeRenderDemoName.c_str( ) );
-				Stop( );
-				StartMenu( false );
-				break;
-			}
 			renderdemoVersion = streamVersion;
-			renderDemoTicsPerFrame = USERCMD_HZ / framesPerSecond;
-			common->Printf( "reading a v%d render demo at %d fps\n", renderdemoVersion, framesPerSecond );
+			renderDemoTimedFrames = renderdemoVersion >= OPENQ4_RENDERDEMO_FRAME_TIME_VERSION;
+			common->Printf( "reading a v%d render demo\n", renderdemoVersion );
 			// set the savegameVersion to current for render demo paths that share the savegame paths
 			savegameVersion = SAVEGAME_VERSION;
 			continue;
@@ -8935,8 +10213,18 @@ void idSessionLocal::AdvanceRenderDemo( bool singleFrameOnly ) {
 		break;
 	}
 
+	if ( readDemo != NULL &&
+		 ( stepped || ( paced && static_cast<double>( renderDemoFrameTimeUS ) <= renderDemoPlayClockUS ) ) ) {
+		// A step shows its frame for the frame's own duration, and playback too
+		// far behind to catch up in one update drops what it owes rather than
+		// racing through it on the following ones.
+		SyncRenderDemoPlayClock();
+	}
+
 	if ( com_showDemo.GetBool() ) {
-		common->Printf( "frame:%i DemoTic:%i latched:%i skip:%i\n", numDemoFrames, lastDemoTic, latchedTicNumber, skipFrames );
+		// the recorded view's own time shows how fast the recorded action plays
+		common->Printf( "frame:%i timeUS:%lld clockUS:%.0f view:%i\n", numDemoFrames,
+			static_cast<long long>( renderDemoFrameTimeUS ), renderDemoPlayClockUS, currentDemoRenderView.time );
 	}
 
 }
@@ -9149,11 +10437,14 @@ idSessionLocal::Draw
 ===============
 */
 void idSessionLocal::Draw() {
+	// a recording tells consecutive gameplay frames from ones a menu or a load came between
+	renderDemoDrawSerial++;
 	if ( jkxMovieCount != 0 ) {
 		DrawJKXMovie( );
 		return;
 	}
 	if ( guiActive != NULL || mapSpawned ) RetainedUI_EndInitialization();
+	Session_RestoreLoadingBackground();
 	static const int fallbackMenuDelayMs = 3000;
 	const int presentationTime = common->GetPresentationTime();
 	if ( guiDemoMenu != NULL && ( IsDemoPlaybackActive() || guiActive == guiDemoMenu ) ) {
@@ -9280,9 +10571,11 @@ void idSessionLocal::Draw() {
 			renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
 		}
 
-		// save off the 2D drawing from the game
+		// save off the 2D drawing from the game, and end the recorded frame:
+		// only gameplay draws make frames, so a recording skips menus,
+		// pauses and loading screens, and every one of them is recorded
 		if ( writeDemo ) {
-			renderSystem->WriteDemoPics();
+			EndRenderDemoRecordFrame();
 		}
 		// A pause screen that just closed releases the softened view.
 		if ( guiRetainedReleasing != NULL ) {
@@ -9292,11 +10585,11 @@ void idSessionLocal::Draw() {
 #if ID_CONSOLE_LOCK
 		if ( con_allowConsole.GetBool() ) {
 			drawingFallbackLoadingScreen = true;
-			if ( fallbackMenuStartTime < 0 ) {
-				fallbackMenuStartTime = Sys_Milliseconds();
-			}
+			const bool firstFallback = fallbackMenuStartTime < 0;
 			Session_DrawFallbackLoadingScreen();
-			if ( guiMainMenu != NULL && ( Sys_Milliseconds() - fallbackMenuStartTime ) >= fallbackMenuDelayMs ) {
+			if ( firstFallback ) {
+				fallbackMenuStartTime = Sys_Milliseconds();
+			} else if ( guiMainMenu != NULL && ( Sys_Milliseconds() - fallbackMenuStartTime ) >= fallbackMenuDelayMs ) {
 				StartMenu();
 			}
 		} else {
@@ -9314,11 +10607,15 @@ void idSessionLocal::Draw() {
 #else
 		// when this fallback branch is hit, show loading instead of a full-screen console
 		drawingFallbackLoadingScreen = true;
-		if ( fallbackMenuStartTime < 0 ) {
-			fallbackMenuStartTime = Sys_Milliseconds();
-		}
+		// The watchdog counts from the end of the first fallback frame. That
+		// frame can take seconds (after a renderer change it restores the
+		// menus' resources), and startup commands still waiting, such as a
+		// +devmap, must get a frame to run before the main menu opens.
+		const bool firstFallback = fallbackMenuStartTime < 0;
 		Session_DrawFallbackLoadingScreen();
-		if ( guiMainMenu != NULL && ( Sys_Milliseconds() - fallbackMenuStartTime ) >= fallbackMenuDelayMs ) {
+		if ( firstFallback ) {
+			fallbackMenuStartTime = Sys_Milliseconds();
+		} else if ( guiMainMenu != NULL && ( Sys_Milliseconds() - fallbackMenuStartTime ) >= fallbackMenuDelayMs ) {
 			StartMenu();
 		}
 #endif
@@ -9463,8 +10760,29 @@ void idSessionLocal::HandleAppResume( bool afterMapLoad ) {
 #endif
 }
 
+/*
+===============
+idSessionLocal::HandleVRFocusLoss
+
+A player whose headset came off, or whose runtime opened its own menu over
+the game, can neither see nor steer: single player pauses on the menu, as
+Escape would, and waits there for them. Multiplayer cannot pause.
+===============
+*/
+void idSessionLocal::HandleVRFocusLoss() {
+	if ( !VR_ConsumeFocusLoss() || !vr_pauseOnFocusLoss.GetBool() ) {
+		return;
+	}
+	if ( mapSpawned && !insideExecuteMapChange && !IsGUIActive() && !readDemo && !com_editorActive && !idAsyncNetwork::IsActive() ) {
+		common->Printf( "VR: the headset lost input focus; single player is paused on the menu\n" );
+		StartMenu();
+	}
+}
+
 void idSessionLocal::Frame() {
+	FinishPendingSave( false );
 	HandleAppResume( false );
+	HandleVRFocusLoss();
 	// Re-derive the playing sound world from the current focus state before the
 	// mix runs, so s_muteUnfocused can never leave audio switched off once the
 	// window is back.
@@ -9488,8 +10806,6 @@ void idSessionLocal::Frame() {
 		return;
 	}
 
-	const int frameStartMsec = Sys_Milliseconds();
-
 	// if the console is down, we don't need to hold
 	// the mouse cursor
 	if ( console->Active() || com_editorActive ) {
@@ -9498,13 +10814,12 @@ void idSessionLocal::Frame() {
 		Sys_GrabMouseCursor( true );
 	}
 
-	// The last draw is the current demo frame. Capture it before advancing.
+	// Export the presented frame before advancing the recorded stream.
 	if ( aviCaptureMode ) {
 		console->ClearNotifyLines();
-		const int	frame = static_cast<int>( aviDemoFrameCount );
-		const idStr path  = va( "demos/%s/%s_%05d.tga", aviDemoShortName.c_str( ), aviDemoShortName.c_str( ), frame );
-		renderSystem->CaptureRenderToFile( path, true, com_aviDemoWidth.GetInteger( ),
-										   com_aviDemoHeight.GetInteger( ) );
+		const int frame = static_cast<int>( aviDemoFrameCount );
+		const idStr path = va( "demos/%s/%s_%05d.tga", aviDemoShortName.c_str(), aviDemoShortName.c_str(), frame );
+		renderSystem->CaptureRenderToFile( path, true, com_aviDemoWidth.GetInteger(), com_aviDemoHeight.GetInteger() );
 		++aviDemoFrameCount;
 	}
 
@@ -9514,28 +10829,17 @@ void idSessionLocal::Frame() {
 	}
 	const int previousLatchedTicNumber = latchedTicNumber;
 
-	// Phase 2 decouples presentation from simulation: only demos / fixed-rate capture
-	// still wait for exact async tics before the foreground frame proceeds.
+	// Phase 2 decouples presentation from simulation: only fixed-rate capture
+	// still waits for exact async tics before the foreground frame proceeds.
+	// Render demos no longer do: a recording (v13) stamps every gameplay frame
+	// with its own time instead of holding the game to two tics a frame, which
+	// ran it at 30 Hz, and playback paces frames on those times
+	// (AdvanceRenderDemo).
 	int	minTic = previousLatchedTicNumber + 1;
 	if ( com_minTics.GetInteger() > 1 ) {
 		minTic = lastGameTic + com_minTics.GetInteger();
 	}
-	
-	if ( readDemo ) {
-		if ( renderDemoSeeking ) {
-			// Replay-seek work is main-thread budgeted and does not represent
-			// real-time presentation, so let it run independently of the demo cadence.
-			minTic = previousLatchedTicNumber;
-		} else if ( !timeDemo && numDemoFrames != 1 ) {
-			minTic = lastDemoTic + renderDemoTicsPerFrame;
-		} else {
-			// Timedemos and single-frame demos run as fast as they can.
-			minTic = latchedTicNumber;
-		}
-	} else if ( writeDemo ) {
-		minTic = lastGameTic + renderDemoTicsPerFrame;
-	}
-	
+
 	// fixedTic lets us run a forced number of usercmd each frame without timing
 	if ( com_fixedTic.GetInteger() ) {
 		minTic = previousLatchedTicNumber;
@@ -9548,7 +10852,7 @@ void idSessionLocal::Frame() {
 
 	int requestedWaitMsec = 0;
 	int actualWaitMsec = 0;
-	const bool shouldWaitForGameTic = readDemo || writeDemo || aviCaptureMode;
+	const bool shouldWaitForGameTic = aviCaptureMode;
 	const int latchedTicBeforeWait = previousLatchedTicNumber;
 
 	if ( shouldWaitForGameTic && minTic > latchedTicBeforeWait ) {
@@ -9585,7 +10889,7 @@ void idSessionLocal::Frame() {
 
 	// advance demos
 	if ( readDemo ) {
-		UpdateFramePacingStats( frameStartMsec, requestedWaitMsec, actualWaitMsec, 0 );
+		UpdateFramePacingStats( requestedWaitMsec, actualWaitMsec, 0 );
 		AdvanceRenderDemo( false );
 		return;
 	}
@@ -9600,20 +10904,20 @@ void idSessionLocal::Frame() {
 	}
 
 	if ( !mapSpawned ) {
-		UpdateFramePacingStats( frameStartMsec, requestedWaitMsec, actualWaitMsec, 0 );
+		UpdateFramePacingStats( requestedWaitMsec, actualWaitMsec, 0 );
 		return;
 	}
 
 	if ( IsGUIActive() ) {
 		lastGameTic = latchedTicNumber;
-		UpdateFramePacingStats( frameStartMsec, requestedWaitMsec, actualWaitMsec, 0 );
+		UpdateFramePacingStats( requestedWaitMsec, actualWaitMsec, 0 );
 		return;
 	}
 
 	// in message box / GUIFrame, idSessionLocal::Frame is used for GUI interactivity
 	// but we early exit to avoid running game frames
 	if ( idAsyncNetwork::IsActive() ) {
-		UpdateFramePacingStats( frameStartMsec, requestedWaitMsec, actualWaitMsec, 0 );
+		UpdateFramePacingStats( requestedWaitMsec, actualWaitMsec, 0 );
 		return;
 	}
 
@@ -9643,16 +10947,7 @@ void idSessionLocal::Frame() {
 		lastGameTic = latchedTicNumber - 10;
 	}
 
-	// Advance by a fixed number of simulation tics per recorded frame.
-	if ( writeDemo ) {
-		const int fixedTic = renderDemoTicsPerFrame;
-		// we should have waited long enough
-		if ( numCmdsToRun < fixedTic ) {
-			common->Error( "idSessionLocal::Frame: numCmdsToRun < fixedTic" );
-		}
-		// we may need to dump older commands
-		lastGameTic = latchedTicNumber - fixedTic;
-	} else if ( com_fixedTic.GetInteger() > 0 ) {
+	if ( com_fixedTic.GetInteger() > 0 ) {
 		// this may cause commands run in a previous frame to
 		// be run again if we are going at above the real time rate
 		lastGameTic = latchedTicNumber - com_fixedTic.GetInteger();
@@ -9705,7 +11000,7 @@ void idSessionLocal::Frame() {
 		}
 	}
 
-	UpdateFramePacingStats( frameStartMsec, requestedWaitMsec, actualWaitMsec, i );
+	UpdateFramePacingStats( requestedWaitMsec, actualWaitMsec, i );
 }
 
 /*
@@ -9928,6 +11223,8 @@ void idSessionLocal::Init() {
 	cmdSystem->AddCommand( "framePacingSnapshot", Session_FramePacingSnapshot_f, CMD_FL_SYSTEM, "prints the current frame-pacing diagnostics summary" );
 	cmdSystem->AddCommand( "framePacingReset", Session_FramePacingReset_f, CMD_FL_SYSTEM, "resets frame-pacing diagnostics before a measured window" );
 	cmdSystem->AddCommand( "testWaitBox", Session_TestWaitBox_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "opens a timed wait box and prints frame-pacing stats: testWaitBox <msec> [network 0/1] [reason]" );
+	cmdSystem->AddCommand( "testControllerLoss", Session_TestControllerLoss_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "stands in for a controller's loss (1) or return (0) for the menus' notices" );
+	cmdSystem->AddCommand( "testControlsKey", Session_TestControlsKey_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "stands in for a key pressed on the retained CONTROLS page: testControlsKey <key>" );
 	cmdSystem->AddCommand( "testMessageBox", Session_TestMessageBox_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "opens a timed message box and prints frame-pacing stats: testMessageBox <msec> [network 0/1] [reason]" );
 
 	cmdSystem->AddCommand( "writeCmdDemo", Session_WriteCmdDemo_f, CMD_FL_SYSTEM, "writes a command demo" );
@@ -9965,9 +11262,12 @@ void idSessionLocal::Init() {
 	cmdSystem->AddCommand( "openq4_guiSet", Session_OpenQ4GuiSet_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "sets an existing active GUI variable for engine-scripted layout validation" );
 	cmdSystem->AddCommand( "openq4_guiGet", Session_OpenQ4GuiGet_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "reports an existing active GUI variable for engine-scripted layout validation" );
 	cmdSystem->AddCommand( "openq4_guiAction", Session_OpenQ4GuiAction_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "runs a classic GUI window's onAction, or onBackAction with back, as a click would, for engine-scripted validation" );
+	cmdSystem->AddCommand( "openq4_guiFocus", Session_OpenQ4GuiFocus_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "steps a classic GUI's focus as a menu's arrow key does (next, previous) and reports the focused window, for engine-scripted validation" );
 	cmdSystem->AddCommand( "openq4_browser", Session_OpenQ4Browser_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "reports and exercises main-menu server-browser operations for engine-scripted validation" );
 	cmdSystem->AddCommand( "saveGame", SaveGame_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "saves a game" );
+	cmdSystem->AddCommand( "testAutoSave", TestAutoSave_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "writes a named autosave for developer lifecycle validation" );
 	cmdSystem->AddCommand( "loadGame", LoadGame_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "loads a game", idCmdSystem::ArgCompletion_SaveGame );
+	cmdSystem->AddCommand( "resumeAfterRendererRestart", Session_ResumeAfterRendererRestart_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "loads the game that a renderer restart saved" );
 #endif
 
 	cmdSystem->AddCommand( "takeViewNotes", TakeViewNotes_f, CMD_FL_SYSTEM, "take notes about the current map from the current view" );
@@ -10034,7 +11334,10 @@ void idSessionLocal::Init() {
 		idAsyncNetwork::client.serverList.GUIConfig( guiMainMenu, "serverList" );
 		guiRestartMenu = uiManager->FindGui( "guis/restart.gui", true, false, true );
 		guiGameOver = uiManager->FindGui( "guis/gameover.gui", true, false, true );
-		guiMsg = uiManager->FindGui( "guis/msg.gui", true, false, true );
+		// The stock box; a box that the retained pop-up can present finds that
+		// when it is first needed (SelectMessageBox).
+		guiMsgStock = guiMsg = uiManager->FindGui( "guis/msg.gui", true, false, true );
+		guiMsgRetained = NULL;
 		guiTakeNotes = uiManager->FindGui( "guis/takeNotes.gui", true, false, true );
 		guiIntro = uiManager->FindGui( "guis/intro.gui", true, false, true );
 		InitDemoSystem();
@@ -10136,9 +11439,12 @@ void idSessionLocal::SetPlayingSoundWorld() {
 		idStr::Icmp( guiActive->Name(), "guis/arena_pause.gui" ) == 0;
 	// A retained page stands in for a main-menu page, and so does every
 	// retained front-end screen presented without a level: Single Player and
-	// its sub-pages, the Multiplayer page and its sub-pages.
+	// its sub-pages, the Multiplayer page and its sub-pages. In a level the
+	// pages those lead to, such as the settings sub-pages, stand in for
+	// main-menu pages too: their sounds and the menu music must not fall
+	// silent behind the paused game.
 	if ( guiActive && ( guiActive == guiMainMenu || systemMenuActive || arenaPauseMenuActive || guiActive == guiIntro || guiActive == guiLoading ||
-			RetainedPageActive() || ( guiActive == guiMsg && !mapSpawned ) ||
+			RetainedPageActive() || RetainedChildPageActive() || ( guiActive == guiMsg && !mapSpawned ) ||
 			( !mapSpawned && UI_IsRetainedPath( guiActive->Name() ) ) ) ) {
 		SetPlayingSoundWorld( menuSoundWorld );
 	} else {

@@ -26,9 +26,18 @@ struct ControlAction {
 	// a stale step instead of silently replacing the newly observed value.
 	std::optional<StateValue> proposalBaseline;
 	bool proposalBaselineMixed = false;
-	std::uint64_t contextToken = 0; // Button subject lifetime; transient, never restored.
+	std::uint64_t contextToken = 0; // Button/choice subject lifetime; transient, never restored.
 };
 struct ControlFeedback { std::string node, timeline; ControlState state = ControlState::Default; };
+// A menu's sound vocabulary (visual section 8), one cue per semantic event and
+// never one per device source, animation frame or refresh. Focus: the lit
+// control or option changed (main_menu_mouseover). Activate: an activation
+// completed, a value cycled, or a list, edit or dialog opened or closed
+// (main_menu_selection). The host decides what each sounds like.
+struct ControlCue {
+	enum class Kind { Focus, Activate } kind = Kind::Activate;
+	std::string node;
+};
 struct InteractionSnapshot {
 	struct Modal { std::string root, restore; bool authored = false; };
 	std::string focus;
@@ -230,6 +239,15 @@ public:
 	std::optional<ControlState> State(const std::string& id) const;
 	std::vector<ControlFeedback> TakeFeedback();
 	std::vector<ControlAction> TakeActions();
+	// The cues of the input routed since the last call, in order. Activate
+	// cues come from here; a value slider's step is silent, as a stock
+	// sliderDef ran no action while its value moved, and programmatic focus,
+	// popups and edits are silent too. Only the runtime knows which pointer
+	// moves are a device's, so it records the Focus cues (Runtime::TakeCues).
+	// A host that never takes them (a developer preview) keeps the first 64.
+	std::vector<ControlCue> TakeCues();
+	void CueFocus(const std::string& node) { if (cues.size() < 64) cues.push_back({ControlCue::Kind::Focus,node}); }
+	bool PointerHeld() const { return pointerHeld; }
 	bool CanActivate(const std::string& id) const { return !focusPending && Eligible(id); }
 	bool Overflowed() const { return overflowed; }
 	// Capture persistent semantics only. Restore cancels queued actions/arms and
@@ -367,6 +385,16 @@ private:
 	// The eligible control after `from` in tab order (Next or Previous), and
 	// the nearest one from `bounds` in a direction; empty when there is none.
 	std::string Following(const std::string& from, MenuInput input) const;
+	// The authored target of a move from `from`; one that cannot take focus
+	// passes the move on along its own authored target, so a wrapping menu
+	// skips an entry that is hidden or disabled. Empty when the chain ends.
+	std::string Authored(const std::string& from, const char* name) const;
+	// The scrolling list (a scrollbar's viewport) that holds `id`, or empty.
+	std::string Container(const std::string& id) const;
+	// Section 13.4: a directional move that enters a scrolling list from
+	// outside it returns to the control last focused there, while that one
+	// can still take focus; otherwise `next`.
+	std::string Remembered(const std::string& next) const;
 	std::string Toward(const ControlBounds& bounds, const std::string& from, MenuInput input) const;
 	void Activate(const std::string& id);
 	bool Propose(const std::string& id, const StateValue& value);
@@ -415,6 +443,7 @@ private:
 	double SliderValue(const SliderSpec& spec, double fraction) const;
 	void Refresh();
 	void Queue(ControlAction action);
+	void Cue(const std::string& node) { if (cues.size() < 64) cues.push_back({ControlCue::Kind::Activate,node}); }
 	std::string document, focused, hovered, armed;
 	bool pointerHeld = false, acceptHeld = false, backHeld = false, pointerArm = false, overflowed = false;
 	std::map<std::string,Item> items;
@@ -431,9 +460,13 @@ private:
 	// first control, since focus never stays on such a control (section 13.4).
 	std::string lostFocus;
 	ControlBounds focusBounds;
+	// Each scrolling list's viewport, and the control last focused in it.
+	std::set<std::string> scrollViewports;
+	std::map<std::string,std::string> containerFocus;
 	std::set<MenuInput> heldNavigation, blockedNavigation;
 	std::vector<ControlFeedback> feedback;
 	std::vector<ControlAction> actions;
+	std::vector<ControlCue> cues;
 	std::string dragging, popup, highlight, pointerOption, armedOption;
 	std::optional<double> pointerFraction, dragPreview;
 	bool popupAcceptArm = false;

@@ -24,6 +24,7 @@ void UI_SettingsRenderFrame::Presented() {}
 #else
 #include "application/SystemSettingsHost.h"
 #include "SettingsDisplayService.h"
+#include "RenderingSettings.h"
 #include <charconv>
 #include <chrono>
 #include <limits>
@@ -54,6 +55,8 @@ struct DisplayCatalogCache {
     SystemDisplayDescriptor pickedDescriptor;
 };
 struct Service {
+	RenderingSettings rendering;
+    bool rendererRestartQueued = false;
     SystemSettingsHost host;
     SettingsTransaction transaction{host};
     EngineSettingsDisplayHost device{host};
@@ -98,7 +101,7 @@ bool FrameOwner(const Service& service) {
         service.display.Owner() == renderFrame.owner && service.display.Request() == renderFrame.request;
 }
 bool NoArguments(const std::string& operation) {
-    return operation == "settings.system.begin" || operation == "settings.system.defaults" || operation == "settings.system.autodetect" ||
+    return operation == "settings.system.restartRenderer" || operation == "settings.system.begin" || operation == "settings.system.defaults" || operation == "settings.system.autodetect" ||
         operation == "settings.system.cancel" || operation == "settings.system.apply" ||
         operation == "settings.system.applyExit" ||
         operation == "settings.system.confirm" || operation == "settings.system.revert";
@@ -183,9 +186,8 @@ void DisplayCatalogStatus(Service& service, std::uint64_t owner, StateValues& va
 bool DisplayOperation(const std::string& operation) {
     return operation == "settings.system.display" || operation == "settings.system.displayMode" || operation == "settings.system.displayRefresh";
 }
-bool Supported(Service& service,std::uint64_t owner,bool* invalidDraft = nullptr,bool* mixed = nullptr) {
+bool Supported(Service& service,std::uint64_t owner,bool* invalidDraft = nullptr) {
     if (invalidDraft) *invalidDraft = false;
-    if (mixed) *mixed = false;
     const auto kind=SystemSettingsHost::ApplyClassOf(service.transaction.Baseline(),service.transaction.Draft());
     const auto samples=service.transaction.Draft().find("r_multiSamples");
     if (samples!=service.transaction.Draft().end() && std::get<double>(samples->second)!=0 &&
@@ -204,8 +206,12 @@ bool Supported(Service& service,std::uint64_t owner,bool* invalidDraft = nullptr
     case SystemApplyClass::Renderer:
         if (!service.confirmationOwners.contains(owner) || !service.device.SupportsRendererSelection()) return false;
         break;
-    case SystemApplyClass::Mixed: if (mixed) *mixed = true; return false;
-    case SystemApplyClass::Unsupported: return false;
+    // A preset, or any batch that mixes classes: one journaled attempt that
+    // restarts the renderer device and the sound device as its changes need.
+    case SystemApplyClass::Combined:
+        if (!service.confirmationOwners.contains(owner) ||
+            !service.device.SupportsCombined(service.transaction.Baseline(),service.transaction.Draft())) return false;
+        break;
     }
     if (service.transaction.Owner() == owner && !PickedDisplayCurrent(service,owner)) {
         if (invalidDraft) *invalidDraft = true;
@@ -296,6 +302,23 @@ void RendererStatus(Service& service, StateValues& values) {
         (selection.fallback == RENDER_SELECTION_UNAVAILABLE || selection.fallback == RENDER_SELECTION_LEGACY);
     values["settings.renderer.available"] = service.device.SupportsRendererSelection();
     values["settings.renderer.fallback"] = fallback;
+}
+// FPS-05: the count the scene draws with, named under MSAA while it is below
+// the applied request. The Vulkan renderer draws at most 8 samples, OpenGL at
+// most its device's limit; r_multiSamplesEffective is -1 before a scene draws.
+void MultisampleStatus(Service& service, StateValues& values) {
+    const auto& draft = service.transaction.Draft(); const auto& baseline = service.transaction.Baseline();
+    const auto drafted = draft.find("r_multiSamples"), applied = baseline.find("r_multiSamples");
+    const bool unchanged = drafted != draft.end() && applied != baseline.end() &&
+        SettingsValueEqual(drafted->second,applied->second);
+    // Empty while no renderer module has registered it.
+    const char* effectiveText = cvarSystem->GetCVarString("r_multiSamplesEffective");
+    const int requested = cvarSystem->GetCVarInteger("r_multiSamples");
+    const int effective = effectiveText != NULL && effectiveText[0] != 0 ? atoi(effectiveText) : -1;
+    values["settings.msaa.clamped"] = unchanged && service.device.SupportsMultisampling() && requested > 1 &&
+        effective >= 0 && effective < requested;
+    values["settings.msaa.status"] = std::string(effective >= 8 ? "#str_231772" : effective >= 4 ? "#str_231771" :
+        effective >= 2 ? "#str_231770" : "#str_231769");
 }
 const char* Message(SettingsCode code, SettingsPhase phase, bool dirty) {
     switch (code) {
@@ -451,7 +474,7 @@ void UI_SettingsConfirmationDocument(std::uint64_t owner, const DocumentModel& d
     const auto& schema=UI_SettingsStateSchema();
     for (const char* key:{"settings.request","settings.confirmationVisible","settings.canConfirm","settings.canRevert","settings.canRetry","settings.remaining"}) {
         const auto declaration=document.state.find(key);
-        if (declaration==document.state.end() || declaration->second.initial.index()!=schema.at(key) || !declaration->second.cvar.empty()) return;
+        if (declaration==document.state.end() || declaration->second.initial.index()!=schema.at(key) || declaration->second.HostSourced()) return;
     }
     for (const auto& [id,operation]:std::map<std::string,std::string>{{"settings_keep","settings.system.confirm"},{"settings_revert","settings.system.revert"},{"settings_retry","settings.system.retry"}}) {
         const auto* node=document.FindNode(id);
@@ -536,6 +559,11 @@ bool UI_SettingsOperation(const Action& action, std::string& error) {
         action.arguments.size()==1 && action.arguments.contains("request") && action.arguments.at("request").type==2) return true;
     if (action.operation=="settings.system.preset" && action.arguments.size()==1 &&
         action.arguments.contains("name") && action.arguments.at("name").type==2) return true;
+    if (action.operation=="settings.system.backend" && action.arguments.size()==1 &&
+        action.arguments.contains("api") && action.arguments.at("api").type==2) return true;
+    if (action.operation=="settings.system.renderDevice" && action.arguments.size()==2 &&
+        action.arguments.contains("index") && action.arguments.at("index").type==0 &&
+        action.arguments.contains("catalog") && action.arguments.at("catalog").type==2) return true;
     // A display list pick: its slot index and the list token it saw.
     if (DisplayOperation(action.operation) && action.arguments.size()==2 &&
         action.arguments.contains("index") && action.arguments.at("index").type==0 &&
@@ -574,6 +602,9 @@ bool UI_SettingsDispatch(std::uint64_t owner, const ActionInvocation& action, st
     if (action.operation != "settings.system.confirm") CancelExitIdentity(service.exitIntent,owner);
     auto& transaction = service.transaction;
     SettingsResult result;
+    if (service.rendererRestartQueued) {
+        error="Renderer restart is already queued"; service.results[owner]={SettingsCode::Busy,error}; return false;
+    }
     if (service.device.StartupActive() || (!service.display.Active() && service.device.RecoveryActive())) {
         CancelExit(service,owner);
         error="Settings startup recovery is unresolved"; service.results[owner]={SettingsCode::Busy,error}; return false;
@@ -600,7 +631,7 @@ bool UI_SettingsDispatch(std::uint64_t owner, const ActionInvocation& action, st
             result = transaction.Begin(owner);
             if (result.code == SettingsCode::Ok) {
                 service.abandon = false;
-                if (opening) service.catalog.picked = false;
+                if (opening) { service.catalog.picked = false; service.rendering.Reset(); }
                 CancelExitIdentity(service.exitReceipt,service.exitReceipt.owner);
             }
         }
@@ -621,6 +652,8 @@ bool UI_SettingsDispatch(std::uint64_t owner, const ActionInvocation& action, st
         result={SettingsCode::Busy,"The display action belongs to a completed or stale request"};
     else if (action.operation=="settings.system.preset" || action.operation=="settings.system.autodetect") {
         if(service.closing || service.abandon) result={SettingsCode::Busy,"Settings owner is closing"};
+        else if(action.operation=="settings.system.autodetect" && RenderingSettings::Pending(transaction.Draft()))
+            result={SettingsCode::Busy,"Restart with the selected backend and GPU before detecting quality"};
         else result=transaction.EditGenerated(owner,[&](StateValues& patch,std::string& diagnostic){
             const bool expanded=action.operation=="settings.system.preset" ?
                 service.host.BuildPreset(std::get<std::string>(action.arguments.at("name")),patch,diagnostic) :
@@ -631,6 +664,28 @@ bool UI_SettingsDispatch(std::uint64_t owner, const ActionInvocation& action, st
             }
             return true;
         });
+    }
+    else if (action.operation=="settings.system.backend" || action.operation=="settings.system.renderDevice") {
+        if(service.closing || service.abandon) result={SettingsCode::Busy,"Settings owner is closing"};
+        else result=transaction.EditGenerated(owner,[&](StateValues& patch,std::string& diagnostic) {
+            const bool expanded=action.operation=="settings.system.backend" ?
+                service.rendering.Backend(std::get<std::string>(action.arguments.at("api")),patch,diagnostic) :
+                service.rendering.Select(std::get<double>(action.arguments.at("index")),
+                    std::get<std::string>(action.arguments.at("catalog")),patch,diagnostic);
+            if(!expanded)return false;
+            if(!service.owners.contains(owner) || service.closing || service.abandon){
+                diagnostic="Settings owner changed during GPU observation";return false;
+            }
+            return true;
+        });
+    }
+    else if (action.operation=="settings.system.restartRenderer") {
+        std::string diagnostic;
+        if(service.closing || service.abandon || transaction.Owner()!=owner || transaction.Phase()!=SettingsPhase::Editing || transaction.Dirty())
+            result={SettingsCode::Busy,"Apply or discard changes before restarting"};
+        else if(!RenderingSettings::Pending(transaction.Draft())) result={SettingsCode::Invalid,"No renderer restart is pending"};
+        else if(!RenderingSettings::Restart(diagnostic)) result={SettingsCode::ApplyFailed,diagnostic};
+        else service.rendererRestartQueued=true;
     }
     else if (DisplayOperation(action.operation)) {
         const auto list = action.operation=="settings.system.display" ? SystemDisplayList::Device :
@@ -688,6 +743,10 @@ bool UI_SettingsDispatch(std::uint64_t owner, const ActionInvocation& action, st
             // effect and a later frame are proved.
             else if (kind == SystemApplyClass::Deferred || kind == SystemApplyClass::Renderer)
                 result = service.display.Apply(owner,Now(),SettingsCompletion::Automatic);
+            // A combined batch asks for confirmation only when it changes the display.
+            else if (kind == SystemApplyClass::Combined)
+                result = service.display.Apply(owner,Now(),service.host.NeedsConfirmation(transaction.Baseline(),transaction.Draft()) ?
+                    SettingsCompletion::UserConfirmation : SettingsCompletion::Automatic);
             else result = transaction.Apply(owner,Now());
         }
     }
@@ -714,6 +773,7 @@ const std::map<std::string,std::size_t>& UI_SettingsStateSchema() {
             {"settings.lightGrid.committed",1},{"settings.lightGrid.mapLoaded",1},{"settings.lightGrid.consumed",1},
             {"settings.lightGrid.effective",1},{"settings.lightGrid.pending",1},
             {"settings.renderer.available",1},{"settings.renderer.fallback",1},
+            {"settings.msaa.clamped",1},{"settings.msaa.status",2},
             {"settings.display.available",1},{"settings.display.spanAvailable",1},{"settings.display.catalog",2},
             {"settings.display.count",0},{"settings.display.optionCount",0},
             {"settings.display.mode.optionCount",0},{"settings.display.mode.selected",0},
@@ -725,6 +785,7 @@ const std::map<std::string,std::size_t>& UI_SettingsStateSchema() {
             result.emplace("settings.draft."+key,type);
             result.emplace("settings.baseline."+key,type);
         }
+        for (const auto& [key,type] : RenderingSettings::Schema()) result.emplace(key,type);
         return result;
     }();
     return schema;
@@ -747,9 +808,9 @@ bool UI_SettingsRead(std::uint64_t owner, StateValues& values) {
     const auto result = service.results.find(owner);
     const auto code = refresh.code != SettingsCode::Ok ? refresh.code :
         result == service.results.end() ? SettingsCode::Ok : result->second.code;
-    bool invalidDraft = false, mixed = false;
+    bool invalidDraft = false;
     const bool canApply = own && phase == SettingsPhase::Editing && dirty && refresh.code == SettingsCode::Ok && !service.display.Active() &&
-        Supported(service,owner,&invalidDraft,&mixed);
+        Supported(service,owner,&invalidDraft);
     StateValues candidate{{"settings.open",own},{"settings.dirty",dirty},
         {"settings.busy",(transaction.Owner() != 0 && !own) || (own && service.display.Active()) || service.device.StartupActive()},
         {"settings.canApply",canApply},
@@ -763,8 +824,11 @@ bool UI_SettingsRead(std::uint64_t owner, StateValues& values) {
         {"settings.phase",static_cast<double>(phase)},
         {"settings.message",std::string(Message(code,phase,dirty))}};
     if (invalidDraft && code == SettingsCode::Ok) candidate["settings.message"] = std::string("#str_230023");
-    // Display, renderer and light-grid changes apply one class at a time.
-    if (mixed && dirty && code == SettingsCode::Ok && !service.display.Active()) candidate["settings.message"] = std::string("#str_230076");
+    // Apply writes these two, but declarations already parsed keep the old
+    // value: the draft says so while it holds such a change.
+    else if (own && dirty && code == SettingsCode::Ok && !service.display.Active() &&
+        SystemSettingsHost::ChangedNeedsNextStart(transaction.Baseline(),transaction.Draft()))
+        candidate["settings.message"] = std::string("#str_230076");
     // An automatic attempt changes no display, so its status names settings.
     const bool automatic = service.display.Completion() == SettingsCompletion::Automatic;
     if (own) switch (service.display.Stage()) {
@@ -781,6 +845,9 @@ bool UI_SettingsRead(std::uint64_t owner, StateValues& values) {
     if (own) {
         LightGridStatus(service,candidate);
         RendererStatus(service,candidate);
+        MultisampleStatus(service,candidate);
+        service.rendering.Read(transaction.Draft(),!dirty && phase==SettingsPhase::Editing &&
+            !service.display.Active() && !service.closing && !service.abandon && !service.rendererRestartQueued,candidate);
         DisplayCatalogStatus(service,owner,candidate);
         for (const auto& [key,value] : transaction.Draft()) candidate.emplace("settings.draft."+key,value);
         for (const auto& [key,value] : transaction.Baseline()) candidate.emplace("settings.baseline."+key,value);

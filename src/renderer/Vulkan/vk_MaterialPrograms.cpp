@@ -10,10 +10,18 @@
 #include "vk_MaterialPrograms.h"
 #include "vk_MaterialSourceSignatures.h"
 #include <map>
+#include <mutex>
 #include <memory>
 #include <set>
 #include <string>
 #include <vector>
+
+// Developer drill for the descriptor-refusal path on a real driver: frame
+// slots create one real pool sized for this many authored draws and never
+// chain another, so later draws in the frame reach the driver's own
+// VK_ERROR_OUT_OF_POOL_MEMORY. 0 keeps the production chained pools.
+static idCVar r_vkMaterialDescriptorPoolTest( "r_vkMaterialDescriptorPoolTest", "0", CVAR_RENDERER | CVAR_INTEGER,
+	"authored-material descriptor drill: one unchained pool of this many draws per frame slot (0 = production pools)", 0, 2048 );
 
 namespace {
 constexpr int MaxPrograms = 256;
@@ -51,8 +59,13 @@ std::vector<std::unique_ptr<Program>> programs;
 // re-read on every draw.
 std::map<std::string, int> currentPrograms;
 std::map<std::string, uint64_t> rejectedKeys;
+std::mutex nativeFamilyMutex;
 std::map<std::string, vkGLSLProgramFamily_t> nativeFamilies;
+// Advances whenever nativeFamilies is cleared, so verdicts cached from
+// VK_MaterialPrograms_NeedsStencil are recomputed against the new sources.
+int nativeFamilyGeneration = 0;
 std::map<std::string, bool> arbTranslatable;
+std::mutex diagnosticMutex;
 std::set<std::string> diagnostics;
 int suppressedDiagnostics = 0;
 int capacityRejections = 0;
@@ -67,6 +80,9 @@ struct FramePools {
     int created = 0;
     int draws = 0;
     bool ready = false;
+    // Draws each pool was created for. Below MaxDrawsPerPool the slot is in
+    // the r_vkMaterialDescriptorPoolTest drill: one pool, never chained.
+    int poolDraws = MaxDrawsPerPool;
 };
 FramePools framePools[VK_FRAMES_IN_FLIGHT];
 int peakDraws = 0;
@@ -91,6 +107,7 @@ const char *Kind( const Program &program ) { return program.arb ? "ARB" : "GLSL"
 
 // One line per distinct subject/reason pair until the next reload.
 bool Report( const std::string &subject, const std::string &reason ) {
+    std::lock_guard<std::mutex> lock( diagnosticMutex );
     const std::string key = subject + "\n" + reason;
     if ( diagnostics.count( key ) != 0 ) { return false; }
     if ( diagnostics.size() >= MaxDiagnostics ) {
@@ -130,23 +147,58 @@ void Release( Program &program ) {
     program.bytes = 0;
 }
 
-// The version index a new program takes: appended below capacity, otherwise
-// the least recently bound version that no current key names and that no
-// frame still in flight can reference (its slot's fence has been waited since
-// it was last bound). -1 when every version is current or in flight.
-int AcquireSlot() {
-    if ( programs.size() < MaxPrograms ) { return static_cast<int>( programs.size() ); }
+// Both the version and storage budgets must reclaim only stale, retired
+// versions. Reloading a large source can hit the byte budget well before the
+// version limit; keeping those stale sources used to poison every later edit.
+int EvictionCandidate() {
     int best = -1;
     for ( size_t i = 0; i < programs.size(); ++i ) {
+        if ( programs[i] == nullptr ) { continue; }
         const Program &candidate = *programs[i];
         if ( candidate.lastUseFrame + VK_FRAMES_IN_FLIGHT > frameSerial || IsCurrent( static_cast<int>( i ) ) ) { continue; }
         if ( best < 0 || candidate.lastUseFrame < programs[best]->lastUseFrame ) { best = static_cast<int>( i ); }
     }
-    if ( best >= 0 ) {
-        Release( *programs[best] );
-        ++evictions;
-    }
     return best;
+}
+
+void Evict( int slot ) {
+    Release( *programs[slot] );
+    programs[slot].reset();
+    ++evictions;
+}
+
+// Pipeline pressure can precede the source-version and byte limits. Reuse the
+// same retirement policy: current and in-flight programs must keep their GPU
+// resources. A stale version may own no pipelines, so keep searching until a
+// slot is freed or the finite version table has no eligible victim left.
+bool ReclaimPipelineCapacity() {
+    if ( !VK_Exec_ProgramPipelineCapacityExhausted() ) { return false; }
+    do {
+        const int slot = EvictionCandidate();
+        if ( slot < 0 ) { return false; }
+        Evict( slot );
+    } while ( VK_Exec_ProgramPipelineCapacityExhausted() );
+    return true;
+}
+
+int AcquireSlot() {
+    for ( size_t i = 0; i < programs.size(); ++i ) {
+        if ( programs[i] == nullptr ) { return static_cast<int>( i ); }
+    }
+    if ( programs.size() < MaxPrograms ) { return static_cast<int>( programs.size() ); }
+    const int slot = EvictionCandidate();
+    if ( slot >= 0 ) { Evict( slot ); }
+    return slot;
+}
+
+bool ReserveCompilerStorage( size_t bytes ) {
+    if ( bytes > MaxCompilerBytes ) { return false; }
+    while ( compilerBytes > MaxCompilerBytes - bytes ) {
+        const int slot = EvictionCandidate();
+        if ( slot < 0 ) { return false; }
+        Evict( slot );
+    }
+    return true;
 }
 
 // A key the full table refused. Retried once the versions in flight have
@@ -171,12 +223,12 @@ void Reject( const std::string &key, const char *kind, const std::string &name )
 // Places a new version at slot and accounts its storage.
 Program *Install( std::unique_ptr<Program> program, int slot ) {
     program->identity = slot;
-    if ( program->bytes > MaxCompilerBytes - Min( compilerBytes, MaxCompilerBytes ) ) {
+    if ( !ReserveCompilerStorage( program->bytes ) ) {
         program->compiled = {};
         // clear() retains string capacity and would defeat the storage bound.
         std::string().swap( program->vertexSource );
         std::string().swap( program->fragmentSource );
-        program->arbParameters.clear();
+        std::vector<oq4material::ARBParameter>().swap( program->arbParameters );
         program->compiled.diagnostic = "material compiler storage exhausted";
         program->valid = false;
         program->bytes = 0;
@@ -223,24 +275,24 @@ Program *Find( const newShaderStage_t *stage ) {
     if ( found != currentPrograms.end() ) { return programs[found->second].get(); }
     if ( RecentlyRejected( key ) ) { return NULL; }
     oq4material::CompileRequest request;
-    char *vertex = NULL, *fragment = NULL;
+    std::string vertex, fragment;
     int vertexBytes = 0, fragmentBytes = 0;
     idStr vertexPath, fragmentPath;
     const bool sourcePairFound = R_FindGLSLSourcePair( stage->glslProgramName, vertexPath, fragmentPath,
-        &vertex, &fragment, &vertexBytes, &fragmentBytes );
+        vertex, fragment, &vertexBytes, &fragmentBytes );
     if ( sourcePairFound ) {
         request.vertexName = vertexPath.c_str(); request.fragmentName = fragmentPath.c_str();
         if ( vertexBytes > 0 && fragmentBytes > 0
             && static_cast<size_t>( vertexBytes ) <= oq4material::MaxSourceBytes
             && static_cast<size_t>( fragmentBytes ) <= oq4material::MaxSourceBytes ) {
-            request.vertexSource.assign( vertex, vertexBytes );
-            request.fragmentSource.assign( fragment, fragmentBytes );
+            request.vertexSource = vertex;
+            request.fragmentSource = fragment;
         }
-        fileSystem->FreeFile( vertex ); fileSystem->FreeFile( fragment );
     }
     // Reuse precedes the capacity check: an unchanged reload must still work
     // when all version slots are occupied. Failed versions are reusable too.
     for ( size_t i = 0; i < programs.size(); ++i ) {
+        if ( programs[i] == nullptr ) { continue; }
         Program &old = *programs[i];
         if ( old.key == key && old.sourcePairFound == sourcePairFound
             && old.vertexSource == request.vertexSource && old.fragmentSource == request.fragmentSource ) {
@@ -262,7 +314,7 @@ Program *Find( const newShaderStage_t *stage ) {
             request.parameters.push_back( {stage->shaderParmNames[i], i, ParameterComponents( stage, i )} );
         }
         for ( int i = 0; i < stage->numShaderTextures; ++i ) { request.textures.push_back( {stage->shaderTextureNames[i], i} ); }
-        if ( compilerBytes + request.vertexSource.size() + request.fragmentSource.size() < MaxCompilerBytes ) {
+        if ( ReserveCompilerStorage( request.vertexSource.size() + request.fragmentSource.size() ) ) {
             program->valid = oq4material::CompileGLSL( request, program->compiled );
         } else { program->compiled.diagnostic = "material compiler storage exhausted"; }
     } else { program->compiled.diagnostic = "could not find a complete vertex/fragment source pair"; }
@@ -310,6 +362,7 @@ Program *FindARB( const char *vertexFile, const char *fragmentFile ) {
     const bool sourcesFound = vertexRead && fragmentRead;
     // Reuse precedes the capacity check, as for authored GLSL.
     for ( size_t i = 0; i < programs.size(); ++i ) {
+        if ( programs[i] == nullptr ) { continue; }
         Program &old = *programs[i];
         if ( old.key == key && old.sourcePairFound == sourcesFound
             && old.vertexSource == request.vertexSource && old.fragmentSource == request.fragmentSource ) {
@@ -332,7 +385,7 @@ Program *FindARB( const char *vertexFile, const char *fragmentFile ) {
     if ( !sourcesFound ) {
         program->compiled.diagnostic = !vertexRead ? "glprogs/" + vertexName + ": file not found"
             : "glprogs/" + fragmentName + ": file not found";
-    } else if ( compilerBytes + request.vertexSource.size() + request.fragmentSource.size() >= MaxCompilerBytes ) {
+    } else if ( !ReserveCompilerStorage( request.vertexSource.size() + request.fragmentSource.size() ) ) {
         program->compiled.diagnostic = "material compiler storage exhausted";
     } else {
         oq4material::ARBTranslation translation;
@@ -390,14 +443,18 @@ bool CreateModule( const std::vector<uint32_t> &code, VkShaderModule &module ) {
 // current pool is full; NULL past MaxPoolsPerSlot.
 VkDescriptorPool DrawPool( int slot ) {
     FramePools &frame = framePools[slot];
-    const int index = frame.draws / MaxDrawsPerPool;
+    const bool drill = frame.poolDraws < MaxDrawsPerPool;
+    // The drill keeps allocating from its single full pool, so the refusal
+    // comes from the driver rather than from this quota.
+    const int index = drill ? 0 : frame.draws / MaxDrawsPerPool;
     if ( index >= MaxPoolsPerSlot ) { return VK_NULL_HANDLE; }
     if ( index >= frame.created ) {
-        VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, MaxDrawsPerPool},
-            {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, MaxDrawsPerPool * oq4material::MaxTextures}};
+        const uint32_t draws = static_cast<uint32_t>( frame.poolDraws );
+        VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, draws},
+            {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, draws * oq4material::MaxTextures}};
         VkDescriptorPoolCreateInfo info = {};
         info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        info.maxSets = MaxDrawsPerPool * 2; info.poolSizeCount = 2; info.pPoolSizes = sizes;
+        info.maxSets = draws * 2; info.poolSizeCount = 2; info.pPoolSizes = sizes;
         if ( vkCreateDescriptorPool( vkCtx.device, &info, NULL, &frame.pools[index] ) != VK_SUCCESS ) { return VK_NULL_HANDLE; }
         frame.created = index + 1;
     }
@@ -406,6 +463,7 @@ VkDescriptorPool DrawPool( int slot ) {
 } // namespace
 
 vkGLSLProgramFamily_t VK_MaterialPrograms_NativeFamily( const char *program ) {
+    std::lock_guard<std::mutex> lock( nativeFamilyMutex );
     if ( program == NULL ) { return VK_GLSL_PROGRAM_FAMILY_UNKNOWN; }
     const auto cached = nativeFamilies.find( program );
     if ( cached != nativeFamilies.end() ) { return cached->second; }
@@ -423,17 +481,16 @@ vkGLSLProgramFamily_t VK_MaterialPrograms_NativeFamily( const char *program ) {
         }
         return VK_GLSL_PROGRAM_FAMILY_UNKNOWN;
     }
-    char *vertex = NULL, *fragment = NULL;
+    std::string vertex, fragment;
     int vertexBytes = 0, fragmentBytes = 0;
     bool anySource = false;
     idStr vertexPath, fragmentPath;
     const bool pair = R_FindGLSLSourcePair( program, vertexPath, fragmentPath,
-        &vertex, &fragment, &vertexBytes, &fragmentBytes, &anySource );
+        vertex, fragment, &vertexBytes, &fragmentBytes, &anySource );
     vkGLSLProgramFamily_t selected = VK_GLSL_PROGRAM_FAMILY_UNKNOWN;
     if ( pair ) {
-        const std::string vertexHash = SourceDigest( vertex, vertexBytes );
-        const std::string fragmentHash = SourceDigest( fragment, fragmentBytes );
-        fileSystem->FreeFile( vertex ); fileSystem->FreeFile( fragment );
+        const std::string vertexHash = SourceDigest( vertex.data(), vertexBytes );
+        const std::string fragmentHash = SourceDigest( fragment.data(), fragmentBytes );
         for ( const auto &signature : vkNativeMaterialSources ) {
             if ( canonical == signature.program && !vertexHash.empty() && !fragmentHash.empty()
                 && vertexHash == signature.vertexSHA256 && fragmentHash == signature.fragmentSHA256 ) {
@@ -470,36 +527,51 @@ bool VK_MaterialPrograms_NeedsStencil( const idMaterial *material, const float *
     return false;
 }
 
+int VK_MaterialPrograms_NeedsStencilGeneration() {
+    std::lock_guard<std::mutex> lock( nativeFamilyMutex );
+    return nativeFamilyGeneration;
+}
+
 bool VK_MaterialPrograms_ReportOnce( const char *subject, const char *reason ) {
     return Report( subject != NULL ? subject : "", reason != NULL ? reason : "" );
 }
 
 void VK_MaterialPrograms_Reload() {
+    R_RenderThread_Sync( "material program reload" );
     currentPrograms.clear();
     rejectedKeys.clear();
-    nativeFamilies.clear();
+    {
+        std::lock_guard<std::mutex> lock( nativeFamilyMutex );
+        nativeFamilies.clear();
+        ++nativeFamilyGeneration;
+    }
     arbTranslatable.clear();
     diagnostics.clear();
     suppressedDiagnostics = 0;
     capacityRejections = 0;
     for ( auto &program : programs ) {
+        if ( program == nullptr ) { continue; }
         program->drawn = program->skipped = 0;
         program->lastSkip.clear();
     }
     common->Printf( "Vulkan: authored GLSL sources will be reloaded on use\n" );
 }
 
-void VK_MaterialPrograms_Report() {
-    int current = 0, invalid = 0;
+void VK_MaterialPrograms_Report( bool detailed ) {
+    int live = 0, current = 0, invalid = 0;
     for ( size_t i = 0; i < programs.size(); ++i ) {
+        if ( programs[i] == nullptr ) { continue; }
+        ++live;
         current += IsCurrent( static_cast<int>( i ) ) ? 1 : 0;
         invalid += programs[i]->valid ? 0 : 1;
     }
     common->Printf( "Vulkan authored GLSL/ARB programs: %d of %d versions (%d current, %d invalid, %d evicted), %zu of %zu compiler bytes\n",
-        static_cast<int>( programs.size() ), MaxPrograms, current, invalid, evictions, compilerBytes, MaxCompilerBytes );
+        live, MaxPrograms, current, invalid, evictions, compilerBytes, MaxCompilerBytes );
     common->Printf( "  since reload: %d capacity rejections, %d suppressed diagnostics; peak %d of %d authored draws per frame\n",
         capacityRejections, suppressedDiagnostics, peakDraws, MaxDrawsPerPool * MaxPoolsPerSlot );
+    if ( !detailed ) { return; }
     for ( size_t i = 0; i < programs.size(); ++i ) {
+        if ( programs[i] == nullptr ) { continue; }
         const Program &program = *programs[i];
         common->Printf( "  %s %s %s%s drawn=%d skipped=%d%s%s\n", program.valid ? "compiled" : "invalid", Kind( program ),
             program.name.c_str(), IsCurrent( static_cast<int>( i ) ) ? "" : " (stale)", program.drawn, program.skipped,
@@ -518,6 +590,17 @@ void VK_MaterialPrograms_BeginFrame( int slot ) {
     peakDraws = Max( peakDraws, frame.draws );
     frame.draws = 0;
     frame.ready = true;
+    // Entering or leaving the descriptor drill replaces this slot's pools;
+    // nothing in flight references them once its fence has been waited.
+    const int test = r_vkMaterialDescriptorPoolTest.GetInteger();
+    const int poolDraws = test > 0 && test < MaxDrawsPerPool ? test : MaxDrawsPerPool;
+    if ( poolDraws != frame.poolDraws ) {
+        for ( int i = 0; i < frame.created; ++i ) { vkDestroyDescriptorPool( vkCtx.device, frame.pools[i], NULL ); frame.pools[i] = VK_NULL_HANDLE; }
+        frame.created = 0;
+        frame.poolDraws = poolDraws;
+        common->Printf( "Vulkan: authored descriptor pools for frame slot %d now hold %d draws%s\n", slot, poolDraws,
+            poolDraws < MaxDrawsPerPool ? " (r_vkMaterialDescriptorPoolTest, unchained)" : "" );
+    }
     for ( int i = 0; i < frame.created; ++i ) {
         if ( vkResetDescriptorPool( vkCtx.device, frame.pools[i], 0 ) != VK_SUCCESS ) { frame.ready = false; }
     }
@@ -555,17 +638,28 @@ bool BindProgram( Program *program, idImage *const images[oq4material::MaxTextur
     }
     oq4material::UniformBlock block = uniforms;
     block.textureOrientation[0] = static_cast<float>( flipMask );
+    block.textureOrientation[1] = vkCtx.depthClipNegativeOneToOne ? 1.0f : 0.0f;
     VkPipeline pipeline = VK_Exec_AuthoredMaterialPipeline( program->identity,
         program->vertex, program->fragment, pipelineLayout, stateBits, separateColor, program->compiled.vertexInputMask );
+    if ( pipeline == VK_NULL_HANDLE && ReclaimPipelineCapacity() ) {
+        pipeline = VK_Exec_AuthoredMaterialPipeline( program->identity,
+            program->vertex, program->fragment, pipelineLayout, stateBits, separateColor, program->compiled.vertexInputMask );
+    }
     if ( pipeline == VK_NULL_HANDLE ) { return Fail( *program, "material pipeline allocation failed" ); }
     VkDescriptorBufferInfo buffer = {};
+    const int uniformCheckpoint = VK_Exec_InteractionUniformCheckpoint();
     if ( !VK_Exec_AuthoredUniformAlloc( &block, sizeof( block ), buffer ) ) { return Fail( *program, "material uniform ring exhausted" ); }
     const VkDescriptorSetLayout layouts[] = {uniformLayout, textureLayout};
     VkDescriptorSet sets[2] = {};
     VkDescriptorSetAllocateInfo allocate = {};
     allocate.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     allocate.descriptorPool = pool; allocate.descriptorSetCount = 2; allocate.pSetLayouts = layouts;
-    if ( vkAllocateDescriptorSets( vkCtx.device, &allocate, sets ) != VK_SUCCESS ) { return Fail( *program, "material descriptor allocation failed" ); }
+    if ( vkAllocateDescriptorSets( vkCtx.device, &allocate, sets ) != VK_SUCCESS ) {
+        // No descriptor or command references this reservation. Repeated
+        // refusals must leave the remaining ring available to later draws.
+        VK_Exec_InteractionUniformRestore( uniformCheckpoint );
+        return Fail( *program, "material descriptor allocation failed" );
+    }
     ++framePools[slot].draws;
     VkWriteDescriptorSet writes[1 + oq4material::MaxTextures] = {};
     for ( int i = 0; i <= oq4material::MaxTextures; ++i ) {
@@ -655,6 +749,7 @@ bool VK_MaterialPrograms_ARBTranslatable( unsigned int target, const char *file 
 
 void VK_MaterialPrograms_Shutdown() {
     for ( auto &program : programs ) {
+        if ( program == nullptr ) { continue; }
         if ( program->vertex != VK_NULL_HANDLE ) { vkDestroyShaderModule( vkCtx.device, program->vertex, NULL ); }
         if ( program->fragment != VK_NULL_HANDLE ) { vkDestroyShaderModule( vkCtx.device, program->fragment, NULL ); }
     }
@@ -667,7 +762,12 @@ void VK_MaterialPrograms_Shutdown() {
     if ( uniformLayout != VK_NULL_HANDLE ) { vkDestroyDescriptorSetLayout( vkCtx.device, uniformLayout, NULL ); }
     if ( textureLayout != VK_NULL_HANDLE ) { vkDestroyDescriptorSetLayout( vkCtx.device, textureLayout, NULL ); }
     pipelineLayout = VK_NULL_HANDLE; uniformLayout = textureLayout = VK_NULL_HANDLE;
-    programs.clear(); currentPrograms.clear(); rejectedKeys.clear(); nativeFamilies.clear(); arbTranslatable.clear();
+    programs.clear(); currentPrograms.clear(); rejectedKeys.clear(); arbTranslatable.clear();
+    {
+        std::lock_guard<std::mutex> lock( nativeFamilyMutex );
+        nativeFamilies.clear();
+        ++nativeFamilyGeneration;
+    }
     diagnostics.clear(); suppressedDiagnostics = capacityRejections = evictions = peakDraws = 0;
     compilerBytes = 0; frameSerial = 1;
 }

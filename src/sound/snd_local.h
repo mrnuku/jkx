@@ -283,6 +283,20 @@ public:
 // This is probably excessive...
 const int MAX_CHANNELS_PER_EMITTER = 16;
 
+// A caption held after its line ended naturally (idSoundWorldLocal::subtitleTails).
+// The text is copied: the channel and its sample may be gone by the next frame.
+const int SOUND_SUBTITLE_TAILS = 4;
+const int SOUND_SUBTITLE_TAIL_MSEC = 500;			// after the line, always
+const int SOUND_SUBTITLE_MIN_DISPLAY_MSEC = 1500;	// a short line stays up this long in all
+struct soundSubtitleTail_t {
+	idStr				text;
+	const idSoundShader* shader;
+	int					emitterIndex, logicalChannel, speakerId, startTime, durationMsec, until;
+	bool				radio, transcribed, authored;
+};
+
+extern idCVar ui_subtitleUntranscribed;
+
 /*
 ===================================================================================
 
@@ -312,6 +326,8 @@ public:
 
 	// for load games
 	virtual idSoundEmitter* EmitterForIndex( int index );
+	// a render demo's emitter index, where 0 is localSound
+	idSoundEmitter*		DemoEmitterForIndex( int index );
 
 	// query data from all emitters in the world
 	virtual float			CurrentShakeAmplitude();
@@ -395,6 +411,14 @@ public:
 
 	listener_t			listener;
 	idList<idSoundEmitterLocal*>	emitters;
+
+	// Lines that finished on their own keep their last words up for a moment:
+	// the channel's logical clock reaches the end before the voice's last
+	// buffers play, and a short line needs time to be read. Stops never add one.
+	soundSubtitleTail_t	subtitleTails[SOUND_SUBTITLE_TAILS];
+	int					numSubtitleTails;
+	void				RememberSubtitleTail( idSoundEmitterLocal* emitter, idSoundChannel* channel, int now );
+	void				ForgetSubtitleTails( int emitterIndex, int logicalChannel = SCHANNEL_ANY );	// emitter -1: every one
 
 	idSoundEmitter* 	localSound;			// for PlayShaderDirectly()
 
@@ -506,7 +530,7 @@ public:
 ================================================
 idSoundReverb
 
-Retail Quake 4 environmental reverb (Quake4.exe 1.4.2): the efxs/*.efx preset
+Retail Quake 4 environmental reverb (Quake4.exe 1.4.2): the efxs/<name>.efx preset
 file, the map's maps/<map>.reverb area table, and the four reverb slots that
 follow the listener's area and the three areas nearest it through its portals.
 Slot planning and the EAX to EFX arithmetic live in SoundReverbCore.h.
@@ -671,6 +695,10 @@ public:
 	}
 
 	int						SoundTime() const;
+	// Brings the sound clock, otherwise advanced once per mixed frame, up to now: a
+	// pause and an unpause inside one long blocking step such as a level load would
+	// both read the frame before it and hold the clock for none of that time.
+	int						RefreshSoundTime();
 
 	// may return NULL if there are no more voices left
 	idSoundVoice* 			AllocateVoice( const idSoundSample* leadinSample, const idSoundSample* loopingSample );

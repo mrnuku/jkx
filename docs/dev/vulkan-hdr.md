@@ -1,7 +1,9 @@
 # Vulkan HDR scene and exposure
 
 Status: implemented with local Windows stock-map and GPU correctness evidence;
-visual/platform qualification remains open. Vulkan remains experimental. This describes internal scene range
+visual/platform qualification remains open. Vulkan is supported on qualified
+Windows x64 NVIDIA/Intel configurations; Linux and macOS remain experimental.
+This describes internal scene range
 and tone mapping, not HDR10/scRGB display output or full stock-material
 linearization.
 
@@ -15,7 +17,7 @@ linearization.
 | `r_hdrAutoExposureAsync` | `1` | Uses completed frame-slot readbacks. `0` deliberately submits and waits without presenting the partial frame, then resumes recording. |
 | `r_hdrExposure` | `1` | Multiplies the automatic exposure; remains the exposure control when automatic exposure is disabled. |
 
-Canonical game code in `openQ4-game` selects RGBA16F for the forward scene and
+Canonical in-tree game code selects RGBA16F for the forward scene and
 its MSAA resolve. Game post-AA targets remain LDR, because engine tone mapping
 runs before authored post effects, SMAA and HUD composition. The Vulkan-owned
 direct/scaled scene target follows the same HDR request. A live HDR request
@@ -770,10 +772,97 @@ than replace or add would scale the PBR attachment too: a classic modulate decal
 over a PBR pixel writes zero into it under the same blend state. Admitting the
 cel world ink needs a linear-scene fixture first. Both stay declined.
 
+## HDR cubemap capture (3 November 2026, VK-05/VK-07)
+
+An engine cubemap face smaller than the window used to bypass Vulkan's scene
+target. Complete-view admission therefore rejected it as `scene-target` and
+used the display-referred fallback. In the linear laboratory with bloom, the
+specimen's centre was 172 instead of GL's 224; 2,406 pixels on the +Y face
+exceeded the unchanged two-level limit (maximum difference 81).
+
+Direct HDR captures whose view rectangle fits inside the frame now reuse the
+existing window-sized floating-point scene attachment. Their viewport and
+scissors keep the capture's original size; the existing spatial presenter
+copies the finished attachment one-to-one for readback. No additional scene
+cache or temporal history is created. Complete-view material/post admission
+still runs, and game-owned targets keep their existing ownership. Out-of-frame
+or tiled rectangles retain the previous path and remain outside this result.
+
+The extended `renderer_vulkan_hdr_post.py` passes 41 Vulkan and 36 OpenGL
+controls, including failure injection, exposure, bloom, reloads, resizing,
+restarts and exact main-view recovery after the cube capture. Its strict
+comparison passes all 42 pairs (36 views and six faces), with a maximum
+one-level difference at 0x MSAA on the RTX 4060 Laptop GPU. Vulkan validation
+reports no messages. The focused manual/bloom/automatic-exposure cube probe
+also produces the expected centre values, 207/224/224. Native capture-admission
+checks reject missing, empty, negative and out-of-frame rectangles.
+
+Retained evidence: `.tmp/vk-roadmap/hdr-post-{gl,vk}-fixed/` and
+`hdr-post-comparison-fixed.json`; the original failed reports and captures
+remain in `hdr-post-{gl,vk}/` and `hdr-post-comparison.json`. Reports include
+the exact development-binary and harness hashes. This qualifies in-frame HDR
+engine cube captures; it does not admit arbitrary portal/nested/material graphs
+or change production PBR's display-referred contract.
+
+After integration with the MP/save changes, the clean `29e237378` runtime also
+passes all 41 Vulkan post/capture controls at 4x MSAA with validation enabled.
+The report and engine captures are retained in
+`.tmp/vk-roadmap/hdr-post-vk4-integrated/`. This is an independent Vulkan
+lifecycle repeat; the 42 paired comparisons above use the recorded 0x set.
+
+The staged stock-gameplay lifecycle runner also passes SP Air Defense 1 and
+MP Q4DM1 at 0x and 4x MSAA: all four runs exit cleanly, keep the runtime
+unchanged and retain eight valid engine captures each. They exercise HDR
+toggles, exposure readback modes, temporal scaling, resize and both restart
+paths. Evidence is in `.tmp/vk-roadmap/hdr-gameplay-fixed/`. The earlier run
+in `hdr-gameplay/` exposed a fixture assumption: the first-run enhanced preset
+enabled bloom, so disabling tone mapping still ran the bloom/sky-preservation
+pass. The runner now explicitly pins bloom off for its disabled-HDR control.
+
+## Stock content stays display-referred (6 November 2026, VK-05)
+
+**Decision (project owner, 6 November 2026).** Classic stock material stages
+are not re-blended in linear light. That covers blends other than replace
+or add, dynamic, texgen and cinematic stages, materials sorted at or after
+`SS_MEDIUM`, and the subviews that draw them. They keep Quake 4's
+display-referred path, which matches OpenGL and the retail game. Complete-view
+admission therefore declines any view that contains them, and the whole view
+falls back to that path. This closes VK-05's classic-stage admission scope as
+declined by design. Linear-light compositing of classic blends inside an HDR
+scene, either directly or as a display-referred pass after tone mapping, is
+not planned.
+
+**Fallback qualification.** `renderer_hdr_stock_fallback.py` freezes the
+stock single-player maps `airdefense1` and `process1` with PBR materials on and
+toggles the laboratory linear scene (`r_pbrLinearScene`). It does this twice:
+with tone mapping on, and with the HDR-off PBR preview. The view weapon and
+HUD are hidden, because they animate on real time, and the frame settles for
+300 frames before the first capture. On Vulkan each request, and its removal,
+must leave the engine capture byte-identical to the display-referred frame,
+and `rendererVulkanHDRInfo` must report the request with no linear view and no
+admitted outcome. OpenGL, the reference, is held to one display level: its
+tone-mapped `airdefense1` frame wanders by one level even between two
+captures with identical settings.
+
+On `8844bad24` (RTX 4060 Laptop, NVIDIA 591.74, validation enabled and no
+validation messages), Vulkan passes on both maps in two separate runs. Every
+main view declines (`ambient-stage` or `ambient-blend`, depending on which
+classic stage is met first), subviews decline as `subview`, and all three
+captures of each group are byte-identical. On OpenGL, `process1` and both
+HDR-off groups are byte-identical. The tone-mapped `airdefense1` captures
+differ by at most one level, including the pair with identical settings, so
+that variation is OpenGL's own and not the request. The last run predates the
+gate's final wording; its recorded captures meet it (Vulkan 0 levels,
+OpenGL at most 1).
+
+Reports and engine images: `.tmp/vk-roadmap/nov6/hdr-fallback/`.
+
 ## Remaining acceptance
 
-- Extend the bounded HDR scene path to the explicitly declined material,
-  baked-lighting, portal/capture and post-effect combinations listed above.
+- Classic stages stay declined by design (see
+  [stock content stays display-referred](#stock-content-stays-display-referred-6-november-2026-vk-05)).
+  For admitted PBR views, tiled and out-of-frame captures and authored
+  post-effect combinations still need HDR-scene coverage.
 - Extend the single-root scene-extent contract to separately owned multi-view,
   portal and authored capture graphs. The v30d result above closes the three
   retained scaled HDR comparisons for eligible single-root scenes; it does not

@@ -1,6 +1,6 @@
 # Arena Campaign refinements — pending release notes
 
-> **Unreleased development notes.** 0.13.2 is the latest available release; 0.14.0 was withdrawn. These changes are not a new download. See [release status](../../user/release-status.md).
+> **Detailed change record.** Everything recorded here up to 11 November 2026 shipped in [0.14.1](v0.14.1.md), whose notes are the player-facing summary. Later additions are unreleased development notes. See [release status](../../user/release-status.md).
 
 ## Highlights
 
@@ -18,9 +18,10 @@
   **Leave match**, beside the match, its tier, game type, map, clock and score,
   instead of the multiplayer menu's team, server and admin pages. The match
   pauses while it is open: bots, the match clock, projectiles and respawns all
-  stop, including while you change settings. Restart match plays the same
-  match again from its introductions; both it and Leave match ask first, and
-  neither records anything. The classic and modern interfaces both have it.
+  stop, including while you change settings. Restart match resets the same
+  match on the spot, without reloading the map, and plays its introductions
+  again; both it and Leave match ask first, and neither records anything. The
+  classic and modern interfaces both have it.
 - **Leaving returns you to the Arena.** Quitting a match part way through
   brings you back to the Arena browser with a "Match abandoned" report and a
   Retry button, instead of the title screen. Nothing is recorded and your
@@ -28,7 +29,8 @@
 - **Skip the ceremony.** Press Escape — or fire, once the beat has had a moment
   on screen — to skip the remaining introductions or the end-of-match tableau,
   scoreboard and stats. Your result is already decided and is recorded as
-  normal.
+  normal, and now it is also kept if you leave the match or quit the game
+  during the ceremony.
 - **Clearer cinematic framing.** The crosshair and status bar no longer sit on
   top of the introductions, countdown, spawn-in and victory shots. The match
   card now shows the tier and the match's place in it ("BOOT CAMP / QUALIFIER 1"),

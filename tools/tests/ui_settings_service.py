@@ -58,6 +58,7 @@ static struct HostData {
     bool failRead=false,failDefaults=false,refuseWrite=false,partialWrite=false,confirm=false;
     bool allowNearZero=false; // Comparison-only fixture: continuous zero-capable numeric setting.
     bool unsupportedTuple=false,throwPreflight=false;
+    bool nextStart=false; // The draft holds a change that finishes at the next start.
 } host;
 namespace openq4::ui {
 // The display builders compiled in below link the catalog; the service never reads it.
@@ -145,7 +146,8 @@ unsigned SystemSettingsHost::ChangedEffects(const StateValues& before,const Stat
 }
 // Production's apply class over this catalog: r_mode and r_multiSamples restart
 // the display, r_renderer reloads renderer resources, r_lightGridPreload waits
-// for the next map, s_numberOfSpeakers has no executor, and the rest apply
+// for the next map, s_numberOfSpeakers restarts the sound device through the
+// combined executor, as any two classes together do, and the rest apply
 // immediately.
 SystemApplyClass SystemSettingsHost::ApplyClassOf(const StateValues& before,const StateValues& target) {
     bool changed=false;
@@ -155,15 +157,17 @@ SystemApplyClass SystemSettingsHost::ApplyClassOf(const StateValues& before,cons
     }
     if(!changed)return SystemApplyClass::None;
     const unsigned effects=ChangedEffects(before,target);
-    if(effects&SystemSettingAudioRestart)return SystemApplyClass::Unsupported;
     const bool display=(effects&SystemSettingDisplayRestart)!=0,renderer=(effects&SystemSettingRendererResources)!=0,
         deferred=(effects&SystemSettingNextMap)!=0;
-    if(int(display)+int(renderer)+int(deferred)>1)return SystemApplyClass::Mixed;
+    if((effects&SystemSettingAudioRestart) || int(display)+int(renderer)+int(deferred)>1)return SystemApplyClass::Combined;
     return display?SystemApplyClass::Display:renderer?SystemApplyClass::Renderer:
         deferred?SystemApplyClass::Deferred:SystemApplyClass::Immediate;
 }
 bool SystemSettingsHost::ChangedRequiresDisplayRestart(const StateValues& before,const StateValues& target) {
     return (ChangedEffects(before,target)&SystemSettingDisplayRestart)!=0;
+}
+bool SystemSettingsHost::ChangedNeedsNextStart(const StateValues& before,const StateValues& target) {
+    return host.nextStart && before!=target;
 }
 bool SystemSettingsHost::NeedsConfirmation(const StateValues&,const StateValues&) const {
     return host.confirm; // Fault-injected service state, never a device result.
@@ -190,6 +194,10 @@ struct Cvars {
     int flags=CVAR_ARCHIVE,clears=0,serializations=0;
     bool trace=false;
     bool GetCVarBool(const char* key) const { Check(std::string(key)=="ui_retainedTrace","trace lookup only");return trace; }
+    // FPS-05: the MSAA row's clamp status reads the request and the drawn count.
+    int samples=4;const char* drawn="";
+    int GetCVarInteger(const char* key) const { Check(std::string(key)=="r_multiSamples","sample request lookup only");return samples; }
+    const char* GetCVarString(const char* key) const { Check(std::string(key)=="r_multiSamplesEffective","drawn sample lookup only");return drawn; }
     int GetModifiedFlags() const { return flags; }
     void ClearModifiedFlags(int value) { flags&=~value;++clears; }
     void WriteFlaggedVariables(int value,const char*,idFile* output) {
@@ -271,6 +279,9 @@ public:
     bool SupportsMultisampling()const{return deviceData.msaaSupported;}
     bool ReadyForAutomatic()const{return deviceData.automaticReady;}
     bool SupportsRendererSelection()const{return deviceData.rendererSelection;}
+    bool SupportsCombined(const StateValues& before,const StateValues& target)const{
+        return deviceData.automaticReady && (before.at("r_renderer")==target.at("r_renderer") || deviceData.rendererSelection);
+    }
     void CatalogStamp(SystemDisplayCatalogStamp& stamp)const{stamp={deviceData.topologyGeneration,deviceData.currentDisplay,deviceData.text};}
     bool CaptureCatalogInput(const SystemDisplayCatalogStamp& stamp,SystemDisplayCatalogInput& input,std::string& error)const{
         ++deviceData.captures;if(deviceData.captureFails){error="topology capture failed";return false;}
@@ -283,6 +294,23 @@ public:
         if(!deviceData.receiptValid)return false;receipt=deviceData.receipt;serial=deviceData.receiptSerial;return true;
     }
 };
+// The hardware adapter has its own production-body fault tests. Keep existing
+// service/transaction scenarios independent of GPU drivers and engine restarts.
+namespace openq4::ui {
+static bool renderingPending=false,renderingRestartOkay=true;
+static int renderingPicks=0,renderingRestarts=0;
+static std::function<void()> renderingHook;
+class RenderingSettings {
+public:
+ void Reset() {}
+ void Read(const StateValues&,bool,StateValues&) {}
+ bool Select(double,const std::string&,StateValues& patch,std::string&) { ++renderingPicks;if(renderingHook)renderingHook();patch={{"r_brightness",1.5}};return true; }
+ bool Backend(const std::string&,StateValues& patch,std::string& error) { return Select(0,"",patch,error); }
+ static bool Pending(const StateValues&) { return renderingPending; }
+ static bool Restart(std::string& error) { ++renderingRestarts;if(!renderingRestartOkay)error="persistence failed";return renderingRestartOkay; }
+ static const std::map<std::string,size_t>& Schema() { static const std::map<std::string,size_t> s; return s; }
+};
+}
 // Execute the production Session::UpdateScreen frame boundary with a counted
 // synchronous renderer. No window, GPU or input APIs are used by these doubles.
 static std::function<void()> beginHook, drawHook, endHook;
@@ -353,9 +381,10 @@ static void Validation() {
           schema.at("settings.display.7.label")==2 && !schema.contains("settings.display.8.label") && schema.at("settings.display.mode.39.label")==2 &&
           !schema.contains("settings.display.mode.40.label") && schema.at("settings.display.refresh.selected")==0 &&
           schema.at("settings.display.refresh.15.label")==2 && !schema.contains("settings.display.refresh.16.label"),"display list schema types");
-    // 20 status keys, 73 display list keys and the draft and baseline of 11 fixture settings.
-    Check(schema.size()==115 && schema.at("settings.lightGrid.pending")==1 && schema.at("settings.lightGrid.mapLoaded")==1 && schema.at("settings.msaaAvailable")==1 && schema.at("settings.message")==2 && schema.at("settings.open")==1 &&
+    // 22 status keys, 73 display list keys and the draft and baseline of 11 fixture settings.
+    Check(schema.size()==117 && schema.at("settings.lightGrid.pending")==1 && schema.at("settings.lightGrid.mapLoaded")==1 && schema.at("settings.msaaAvailable")==1 && schema.at("settings.message")==2 && schema.at("settings.open")==1 &&
           schema.at("settings.renderer.available")==1 && schema.at("settings.renderer.fallback")==1 &&
+          schema.at("settings.msaa.clamped")==1 && schema.at("settings.msaa.status")==2 &&
           schema.at("settings.phase")==0,"service status schema types");
     for(const auto& [key,type]:SystemSettingsHost::Schema())
         Check(schema.at("settings.draft."+key)==type && schema.at("settings.baseline."+key)==type,"typed snapshot schema");
@@ -653,11 +682,31 @@ static void ConfirmationCapability() {
         }
     }
     UI_SettingsConfirmationDocument(owner,valid);Expect(owner,"canApply",true);
-    Check(Dispatch(owner,"edit",{{"s_numberOfSpeakers",6.0},{"r_brightness",1.5}}),"mixed unsupported resource batch can be drafted");
-    Expect(owner,"canApply",false);
-    Check(!Dispatch(owner,"apply") && host.writes.empty() && deviceData.prepares==0,"capability cannot authorize unsupported effects in a mixed batch");
-    UI_SettingsConfirmationDocument(owner,DocumentModel{});Check(Dispatch(owner,"revert"),"clear mixed draft");
+    Check(Dispatch(owner,"edit",{{"s_numberOfSpeakers",6.0},{"r_brightness",1.5}}),"a combined batch can be drafted");
+    Expect(owner,"canApply",true);
+    UI_SettingsConfirmationDocument(owner,DocumentModel{});Expect(owner,"canApply",false);
+    Check(!Dispatch(owner,"apply") && host.writes.empty() && deviceData.prepares==0,"a combined batch needs an owning view as a display change does");
+    Check(Dispatch(owner,"revert"),"clear combined draft");
     Check(Dispatch(owner,"edit",{{"r_mode",1.0}}),"display redraft");Expect(owner,"canApply",false);
+}
+// FPS-05: the MSAA row names the count the scene draws with while it is below
+// the applied request, and only then.
+static void MultisamplingStatus() {
+    const auto owner=Begin();
+    cvars.samples=16;cvars.drawn="";
+    Expect(owner,"msaa.clamped",false);	// no renderer has reported a count
+    cvars.drawn="-1";Expect(owner,"msaa.clamped",false);	// no scene has drawn
+    cvars.drawn="8";Expect(owner,"msaa.clamped",true);Expect(owner,"msaa.status",std::string("#str_231772"));
+    cvars.drawn="16";Expect(owner,"msaa.clamped",false);	// honoured
+    cvars.samples=4;cvars.drawn="0";Expect(owner,"msaa.clamped",true);Expect(owner,"msaa.status",std::string("#str_231769"));
+    cvars.drawn="2";Expect(owner,"msaa.status",std::string("#str_231770"));
+    Check(Dispatch(owner,"edit",{{"r_multiSamples",2.0}}),"stage another count");
+    Expect(owner,"msaa.clamped",false);	// the drawn count belongs to the applied request
+    Check(Dispatch(owner,"cancel"),"discard the staged count");
+    deviceData.msaaSupported=false;Check(Dispatch(owner,"begin"),"reopen on a renderer without MSAA");
+    Expect(owner,"msaa.clamped",false);
+    deviceData.msaaSupported=true;cvars.samples=4;cvars.drawn="";
+    Check(Dispatch(owner,"cancel"),"close");
 }
 static void MultisamplingCapability() {
     const auto owner=Begin();UI_SettingsConfirmationDocument(owner,ConfirmationDocument());
@@ -867,13 +916,31 @@ static void DeferredApply() {
     Expect(owner,"baseline.r_brightness",1.5);
     Check(UI_SettingsLevelLoadPolicy(preload,token) && preload,"a load after the commit uses the new choice");
 }
+// A display change with the preload: one combined attempt that shows the
+// confirmation, as a display change alone does, and restores both on close.
 static void DeferredMixed() {
-    const auto owner=Begin();UI_SettingsConfirmationDocument(owner,ConfirmationDocument());
+    const auto owner=Begin();
     Check(Dispatch(owner,"edit",{{"r_lightGridPreload",true},{"r_mode",1.0}}),"draft a display and a deferred change");
-    Expect(owner,"canApply",false);Expect(owner,"message",std::string("#str_230076"));
-    Check(!Dispatch(owner,"apply") && deviceData.prepares==0 && host.writes.empty(),"a mixed batch refuses before any preparation or write");
-    Check(Dispatch(owner,"edit",{{"r_mode",0.0}}),"take the display change back");
+    Expect(owner,"canApply",false);
+    UI_SettingsConfirmationDocument(owner,ConfirmationDocument());
     Expect(owner,"canApply",true);Expect(owner,"message",std::string("#str_230014"));
+    UI_SettingsConfirmationDocument(owner,DocumentModel{});
+    Check(!Dispatch(owner,"apply") && deviceData.prepares==0 && host.writes.empty(),"no owning view refuses the combined apply");
+    UI_SettingsConfirmationDocument(owner,ConfirmationDocument());deviceData.automaticReady=false;Expect(owner,"canApply",false);
+    Check(!Dispatch(owner,"apply") && deviceData.prepares==0 && host.writes.empty(),"no presenting renderer refuses the combined apply");
+    deviceData.automaticReady=true;Expect(owner,"canApply",true);
+    host.confirm=true; // The real host asks for confirmation whenever the display changes.
+    Check(Dispatch(owner,"apply"),"a combined batch with a display change applies");
+    Expect(owner,"phase",static_cast<double>(SettingsPhase::Applying));Expect(owner,"message",std::string("#str_229990"));
+    UI_SettingsFrame(false);Check(host.writes.empty() && deviceData.prepares==0,"a loading frame starts no combined work");
+    UI_SettingsFrame();
+    Check(host.writes.size()==1 && deviceData.prepares==1 && deviceData.restarts==1 && UI_SettingsBlocksConfigWrite(),"a full frame journals, writes and restarts once");
+    Expect(owner,"confirmationVisible",true);
+    bool preload=true;std::uint64_t token=0;
+    Check(UI_SettingsLevelLoadPolicy(preload,token) && !preload,"a load during the combined attempt keeps the committed preload");
+    UI_SettingsCloseOwner(owner);UI_SettingsFrame();PresentFrame();UI_SettingsFrame();
+    Check(deviceData.restores==1 && deviceData.persists==0 && deviceData.finishes==1 && host.live==Initial(),
+          "closing the owner restores the whole combined batch without persisting it");
 }
 static void DeferredNotReady() {
     const auto owner=Begin();
@@ -935,16 +1002,38 @@ static void DeferredApplyExitRestore() {
     Expect(owner,"phase",static_cast<double>(SettingsPhase::Editing));Expect(owner,"baseline.r_lightGridPreload",false);
     Check(host.live.at("r_lightGridPreload")==StateValue(false) && host.live.at("r_brightness")==StateValue(1.0),"the restore returns both keys");
 }
+// An audio restart, alone or with the preload: the combined executor applies
+// it without a confirmation and waits for its effects before committing.
 static void UnsupportedEffects() {
-    const auto owner=Begin();UI_SettingsConfirmationDocument(owner,ConfirmationDocument());
+    const auto owner=Begin();
     Check(Dispatch(owner,"edit",{{"s_numberOfSpeakers",6.0}}),"draft an audio restart");
-    Expect(owner,"canApply",false);Expect(owner,"message",std::string("#str_230014"));
-    Check(!Dispatch(owner,"apply") && deviceData.prepares==0 && host.writes.empty(),"an effect without an executor refuses before any preparation or write");
-    Check(Dispatch(owner,"edit",{{"r_lightGridPreload",true}}),"add the preload to the audio restart");
-    Expect(owner,"canApply",false);Expect(owner,"message",std::string("#str_230014"));
-    Check(Dispatch(owner,"edit",{{"s_numberOfSpeakers",2.0},{"r_lightGridPreload",false},{"r_renderer",std::string("arb2")}}),"draft only the renderer fallback");
     Expect(owner,"canApply",false);
-    Check(!Dispatch(owner,"apply") && deviceData.prepares==0 && host.writes.empty(),"the renderer fallback needs a renderer that reports its selection");
+    UI_SettingsConfirmationDocument(owner,ConfirmationDocument());
+    Expect(owner,"canApply",true);Expect(owner,"message",std::string("#str_230014"));
+    // The notice names what Apply cannot finish in this session; it does not block Apply.
+    host.nextStart=true;Expect(owner,"canApply",true);Expect(owner,"message",std::string("#str_230076"));
+    host.nextStart=false;Expect(owner,"message",std::string("#str_230014"));
+    Check(Dispatch(owner,"edit",{{"r_lightGridPreload",true},{"r_renderer",std::string("arb2")}}),"add the preload and the renderer fallback");
+    Expect(owner,"canApply",false);
+    Check(!Dispatch(owner,"apply") && deviceData.prepares==0 && host.writes.empty(),"a combined renderer change needs a renderer that reports its selection");
+    Check(Dispatch(owner,"edit",{{"r_renderer",std::string("best")}}),"take the renderer change back");
+    Expect(owner,"canApply",true);
+    Check(Dispatch(owner,"apply"),"the audio restart and the preload apply together");
+    Expect(owner,"phase",static_cast<double>(SettingsPhase::Applying));Expect(owner,"confirmationVisible",false);
+    Expect(owner,"message",std::string("#str_230073"));
+    UI_SettingsFrame();
+    Check(host.writes.size()==1 && deviceData.prepares==1 && deviceData.restarts==1 && UI_SettingsBlocksConfigWrite(),"a full frame journals, writes and restarts");
+    // The sound device is still reopening: presented frames alone do not commit.
+    deviceData.observation.effectsReady=false;PresentFrame();UI_SettingsFrame();
+    Check(deviceData.persists==0 && UI_SettingsBlocksConfigWrite(),"the attempt waits for its effects");
+    Expect(owner,"message",std::string("#str_230073"));
+    deviceData.observation.effectsReady=true;PresentFrame();UI_SettingsFrame();UI_SettingsFrame();
+    Check(deviceData.persists==1 && deviceData.finishes==1 && !deviceData.held && !UI_SettingsBlocksConfigWrite(),"ready effects and a presented frame commit");
+    Expect(owner,"phase",static_cast<double>(SettingsPhase::Editing));Expect(owner,"baseline.s_numberOfSpeakers",6.0);
+    Expect(owner,"baseline.r_lightGridPreload",true);Expect(owner,"dirty",false);
+    Check(Dispatch(owner,"edit",{{"r_renderer",std::string("arb2")}}),"draft only the renderer fallback");
+    Expect(owner,"canApply",false);
+    Check(!Dispatch(owner,"apply") && deviceData.prepares==1 && host.writes.size()==1,"the renderer fallback needs a renderer that reports its selection");
 }
 // The light-grid row's status: what the loaded map did with its light grids
 // and whether a saved choice waits for the next load.
@@ -1137,10 +1226,12 @@ static void RendererStatus() {
 // the renderer's selection agrees; it never mixes with another executor.
 static void RendererRoute() {
     const auto owner=Begin();UI_SettingsConfirmationDocument(owner,ConfirmationDocument());deviceData.rendererSelection=true;
+    // With another class the renderer joins the combined executor.
     Check(Dispatch(owner,"edit",{{"r_renderer",std::string("arb2")},{"r_lightGridPreload",true}}),"draft the renderer with the preload");
-    Expect(owner,"canApply",false);Expect(owner,"message",std::string("#str_230076"));
+    Expect(owner,"canApply",true);Expect(owner,"message",std::string("#str_230014"));
     Check(Dispatch(owner,"edit",{{"r_lightGridPreload",false},{"r_mode",1.0}}),"draft the renderer with a display change");
-    Expect(owner,"canApply",false);Expect(owner,"message",std::string("#str_230076"));
+    Expect(owner,"canApply",true);Expect(owner,"message",std::string("#str_230014"));
+    deviceData.rendererSelection=false;Expect(owner,"canApply",false);deviceData.rendererSelection=true;
     Check(Dispatch(owner,"edit",{{"r_mode",0.0},{"r_brightness",1.5}}),"draft the renderer with an immediate edit");
     deviceData.rendererSelection=false;Expect(owner,"canApply",false);
     Check(!Dispatch(owner,"apply") && deviceData.prepares==0 && host.writes.empty(),"without a selection report the renderer cannot apply");
@@ -1265,7 +1356,7 @@ static void ExitInvalidate(const std::string& operation) {
 static void ExitFailure(const std::string& failure) {
     const auto owner=Begin();
     Check(Dispatch(owner,"edit",{{"r_brightness",1.5},{"r_shadows",false}}),"draft before failed apply-exit");
-    if(failure=="unsupported")Check(Dispatch(owner,"edit",{{"s_numberOfSpeakers",6.0}}),"unsupported effect remains a valid draft");
+    if(failure=="unsupported")Check(Dispatch(owner,"edit",{{"s_numberOfSpeakers",6.0}}),"a combined effect without an owning view remains a valid draft");
     else if(failure=="no_view")Check(Dispatch(owner,"edit",{{"r_mode",1.0}}),"display draft without owner confirmation view");
     else if(failure=="write")host.refuseWrite=true;
     else if(failure=="partial")host.partialWrite=true;
@@ -1421,9 +1512,45 @@ static void Presets(const std::string& scenario) {
         Check(Dispatch(owner,scenario=="auto"?"autodetect":"preset",scenario=="auto"?StateValues{}:StateValues{{"name",std::string("performance")}}),"profile staged");
         Expect(owner,"draft.r_brightness",1.5);Expect(owner,"draft.r_shadows",false);
         Expect(owner,"baseline.r_brightness",1.0);Expect(owner,"canApply",false);
-        Check(!Dispatch(owner,"apply")&&!Dispatch(owner,"applyExit"),"unsupported profile effects remain refused");
+        Check(!Dispatch(owner,"apply")&&!Dispatch(owner,"applyExit"),"a profile without an owning view and a reporting renderer stays a draft");
     }
     Check(host.live==original&&host.writes.empty(),"all generated service paths have zero live writes");
+}
+static void HardwareSelection(const std::string& scenario) {
+    const auto owner=Begin();const auto original=host.live;
+    const StateValues pick{{"index",0.0},{"catalog",std::string("1")}};
+    if(scenario=="shapes") {
+        Check(!Dispatch(owner,"backend",{{"api",0.0}}),"backend requires a name");
+        Check(!Dispatch(owner,"renderDevice",{{"index",0.0}}),"GPU requires catalog identity");
+        Check(!Dispatch(owner,"renderDevice",{{"index",0.0},{"catalog",1.0}}),"GPU identity is a string");
+        Check(!Dispatch(owner,"restartRenderer",{{"extra",true}}),"restart has no arguments");
+        Check(!renderingPicks&&!renderingRestarts,"malformed hardware actions have no effects");
+    } else if(scenario=="owner"||scenario=="release"||scenario=="close"||scenario=="reentry") {
+        if(scenario=="owner") {
+            const auto other=UI_SettingsCreateOwner();
+            Check(!Dispatch(other,"renderDevice",pick)&&!renderingPicks,"foreign owner cannot enumerate GPU");
+            renderingPending=true;Check(!Dispatch(other,"restartRenderer")&&!renderingRestarts,"foreign owner cannot restart");
+        } else {
+            renderingHook=[&]{if(scenario=="release")UI_SettingsReleaseOwner(owner);
+                else if(scenario=="close")UI_SettingsCloseOwner(owner);
+                else Check(!Dispatch(owner,"edit",{{"r_brightness",1.9}}),"nested GPU edit refused");};
+            Check(!Dispatch(owner,"renderDevice",pick),"interrupted GPU edit refused");renderingHook={};
+        }
+    } else if(scenario=="restart") {
+        Check(!Dispatch(owner,"restartRenderer")&&!renderingRestarts,"unchanged hardware cannot restart");
+        renderingPending=true;Check(!Dispatch(owner,"autodetect")&&!host.presetReads,"pending hardware blocks detection");
+        Check(Dispatch(owner,"renderDevice",pick),"GPU stages draft");
+        Check(!Dispatch(owner,"restartRenderer")&&!renderingRestarts,"dirty draft cannot restart");
+        Check(Dispatch(owner,"revert"),"discard draft before restart");
+        renderingRestartOkay=false;Check(!Dispatch(owner,"restartRenderer")&&renderingRestarts==1,"persistence failure cannot queue restart");
+        renderingRestartOkay=true;Check(Dispatch(owner,"restartRenderer")&&renderingRestarts==2,"clean applied preference may restart");
+        Check(!Dispatch(owner,"restartRenderer")&&renderingRestarts==2,"duplicate restart rejected");
+        Check(!Dispatch(owner,"backend",{{"api",std::string("gl")}}),"queued restart freezes settings");
+    } else {
+        Check(Dispatch(owner,"backend",{{"api",std::string("vulkan")}}),"backend stages draft");
+        Expect(owner,"draft.r_brightness",1.5);Expect(owner,"baseline.r_brightness",1.0);
+    }
+    Check(host.live==original&&host.writes.empty(),"hardware actions never alter live settings before Apply");
 }
 static void DisplayDraftPreflight() {
     const auto owner=Begin();UI_SettingsConfirmationDocument(owner,ConfirmationDocument());
@@ -1441,7 +1568,7 @@ static void DisplayDraftPreflight() {
 }
 int main(int argc,char** argv) {
     Check(argc==2,"scenario required");const std::string name=argv[1];
-    if(name.starts_with("preset_"))Presets(name.substr(7));else if(name.starts_with("exact_"))ExactValues(name.substr(6));else if(name=="validation")Validation();else if(name=="ownership")Ownership();
+    if(name.starts_with("hardware_"))HardwareSelection(name.substr(9));else if(name.starts_with("preset_"))Presets(name.substr(7));else if(name.starts_with("exact_"))ExactValues(name.substr(6));else if(name=="validation")Validation();else if(name=="ownership")Ownership();
     else if(name=="drafts")Drafts();else if(name=="devices")Devices();
     else if(name=="conflict")Conflict();else if(name=="apply_failure")ApplyFailure();
     else if(name=="confirmation")Confirmation();else if(name=="abandon_editing")AbandonEditing();
@@ -1450,6 +1577,7 @@ int main(int argc,char** argv) {
     else if(name=="waiting_release")Waiting(true);else if(name=="persistence")Persistence();
     else if(name=="timeout_frame")TimeoutFrame();else if(name=="capability")ConfirmationCapability();
     else if(name=="msaa_capability")MultisamplingCapability();
+    else if(name=="msaa_status")MultisamplingStatus();
     else if(name=="display_draft_preflight")DisplayDraftPreflight();
     else if(name=="display_keep")DisplayDelivery(false);else if(name=="display_persist_failure")DisplayDelivery(true);
     else if(name=="display_close_queued")DisplayClose(false);else if(name=="display_close_written")DisplayClose(true);
@@ -1481,12 +1609,13 @@ int main(int argc,char** argv) {
 '''
 
 SCENARIOS = (
+    'hardware_shapes','hardware_owner','hardware_release','hardware_close','hardware_reentry','hardware_restart','hardware_backend',
     'preset_named','preset_auto','preset_shapes','preset_owner','preset_release','preset_close','preset_reentry','preset_failure',
     'exact_dirty_apply','exact_exit_guard','exact_conflict',
     'validation', 'ownership', 'drafts', 'devices', 'conflict', 'apply_failure',
     'confirmation', 'abandon_editing', 'abandon_pending', 'orphan_refusal',
     'orphan_divergence', 'waiting_close', 'waiting_release', 'persistence',
-    'timeout_frame', 'capability', 'msaa_capability', 'display_draft_preflight', 'display_keep', 'display_persist_failure',
+    'timeout_frame', 'capability', 'msaa_capability', 'msaa_status', 'display_draft_preflight', 'display_keep', 'display_persist_failure',
     'display_close_queued', 'display_close_written', 'startup_shutdown', 'stale_display_actions', 'level_load_policy', 'level_load_unreadable',
     'deferred_apply', 'deferred_mixed', 'deferred_not_ready', 'deferred_persist_failure', 'deferred_close', 'deferred_apply_exit',
     'deferred_apply_exit_restore', 'unsupported_effects', 'deferred_retry_renews', 'light_grid_status', 'renderer_route', 'renderer_status',

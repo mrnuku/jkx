@@ -5,6 +5,8 @@
 #include "../Game_local.h"
 #include "../JK2CombatPolicy.h"
 #include "../Target.h"
+
+extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 // RAVEN BEGIN
 #include "../ai/AI.h"
 #if !defined(__GAME_PROJECTILE_H__)
@@ -19,6 +21,7 @@
 #if !defined(__GAME_VEHICLE_H__)
 	#include "../Vehicle/Vehicle.h"
 #endif
+#include "../vehicle/VehicleParts.h"
 #if !defined(__AI_MANAGER_H__)
 	#include "../ai/AI_Manager.h"
 #endif
@@ -107,22 +110,24 @@ void Cmd_ClientEntityList_f( const idCmdArgs &args ) {
 
 	count = 0;
 
-	gameLocal.Printf( "%-4s  %-20s\n", " Num", "Classname" );
+	gameLocal.Printf( "%-4s  %-24s %s\n", " Num", "Classname", "Origin" );
 	gameLocal.Printf( "--------------------------------------------------------------------\n" );
 	for( e = 0; e < MAX_CENTITIES; e++ ) {
 		check = gameLocal.clientEntities[ e ];
 
-		idStr name( check->GetClassType().classname );
-
+		// openQ4: an empty slot was dereferenced before this check, and the static
+		// GetClassType named every entry rvClientEntity whatever its real class.
 		if ( !check ) {
 			continue;
 		}
 
+		idStr name( check->GetType()->classname );
+
 		if ( !name.Filter( match ) ) {
 			continue;
 		}
-				
-		gameLocal.Printf( "%4i: %-20s\n", e, name.c_str() );
+
+		gameLocal.Printf( "%4i: %-24s %s\n", e, name.c_str(), check->GetOrigin().ToString( 0 ) );
 
 		count++;
 	}
@@ -1235,7 +1240,7 @@ argv(0) god
 ==================
 */
 void Cmd_God_f( const idCmdArgs &args ) {
-	char		*msg;
+	const char	*msg;
 	idPlayer	*player;
 
 	player = gameLocal.GetLocalPlayer();
@@ -1273,7 +1278,7 @@ argv(0) undying
 ==================
 */
 void Cmd_Undying_f( const idCmdArgs &args ) {
-	char		*msg;
+	const char	*msg;
 	idPlayer	*player;
 
 	player = gameLocal.GetLocalPlayer();
@@ -1302,7 +1307,7 @@ argv(0) notarget
 ==================
 */
 void Cmd_Notarget_f( const idCmdArgs &args ) {
-	char		*msg;
+	const char	*msg;
 	idPlayer	*player;
 
 	player = gameLocal.GetLocalPlayer();
@@ -1329,7 +1334,7 @@ argv(0) noclip
 ==================
 */
 void Cmd_Noclip_f( const idCmdArgs &args ) {
-	char		*msg;
+	const char	*msg;
 	idPlayer	*player;
 
 	player = gameLocal.GetLocalPlayer();
@@ -1680,6 +1685,28 @@ void Cmd_GetViewpos_f( const idCmdArgs &args ) {
 	}
 
 	gameLocal.Printf( "(%s) %.1f\n", origin.ToString(), angles.yaw );
+}
+
+/*
+==================
+Cmd_HudGet_f
+
+Prints a window variable of the local player's own HUD, such as
+p_armor::visible, after any expression evaluation it is subject to.
+==================
+*/
+static void Cmd_HudGet_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer();
+	if ( args.Argc() != 2 || player == NULL || player->hud == NULL ) {
+		gameLocal.Printf( "usage: hudGet <window::variable> with a local player HUD\n" );
+		return;
+	}
+	idStr value;
+	if ( !player->hud->GetPresentationValue( args.Argv( 1 ), value ) ) {
+		gameLocal.Printf( "hudGet: unknown HUD variable '%s'\n", args.Argv( 1 ) );
+		return;
+	}
+	gameLocal.Printf( "hudGet %s = %s\n", args.Argv( 1 ), value.c_str() );
 }
 
 /*
@@ -2131,6 +2158,16 @@ void Cmd_Teleport_f( const idCmdArgs &args ) {
 	angles.yaw = ent->GetPhysics()->GetAxis()[ 0 ].ToYaw();
 	origin = ent->GetPhysics()->GetOrigin();
 
+	// openQ4: a driver's position follows its vehicle, so teleporting only the
+	// player left the vehicle behind and the separated driver died (walker,
+	// The Awakening's speeder races). Move the vehicle with its driver instead.
+	if ( player->IsInVehicle() && player->GetVehicleController().GetVehicle() ) {
+		rvVehicle *vehicle = player->GetVehicleController().GetVehicle();
+		vehicle->Teleport( origin, angles, ent );
+		gameLocal.Printf( "teleport: moved vehicle '%s' with its driver\n", vehicle->GetName() );
+		return;
+	}
+
 	player->Teleport( origin, angles, ent );
 }
 
@@ -2323,6 +2360,81 @@ void Cmd_OpenQ4LaunchTestProjectile_f( const idCmdArgs &args ) {
 
 /*
 ==================
+Cmd_OpenQ4KillHostiles_f
+
+openq4_killHostiles [all]
+
+Kills every living, visible AI on another team than the player that is
+fighting (has an enemy), as if the player had won the fight: the damage comes
+from the player through the ordinary damage path, so death animations, death
+targets and the scripts that wait on those deaths run as they do in play.
+"all" also takes hostiles that have not engaged yet. AI that cannot take damage
+or are scripted not to die are left alone and counted. For headless campaign
+progression tests; prints one line per AI and a summary.
+==================
+*/
+void Cmd_OpenQ4KillHostiles_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer();
+	if ( !player || !gameLocal.CheatsOk( false ) ) {
+		return;
+	}
+	const bool all = args.Argc() > 1 && !idStr::Icmp( args.Argv( 1 ), "all" );
+	const char *damageDefName = "damage_suicide";
+	if ( !gameLocal.FindEntityDefDict( damageDefName, false ) ) {
+		gameLocal.Printf( "openq4_killHostiles: damage def '%s' not found\n", damageDefName );
+		return;
+	}
+
+	// Collect first: deaths spawn and remove entities (gibs, drops, effects).
+	idList< idEntityPtr<idEntity> > targets;
+	int protectedCount = 0;
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next(); ent != NULL; ent = ent->spawnNode.Next() ) {
+		if ( !ent->IsType( idAI::GetClassType() ) ) {
+			continue;
+		}
+		idAI *ai = static_cast<idAI *>( ent );
+		if ( ai->health <= 0 || ai->aifl.dead || ai->IsHidden() || ai->team == player->team ) {
+			continue;
+		}
+		if ( !all && ai->GetEnemy() == NULL ) {
+			continue;
+		}
+		if ( !ai->fl.takedamage || ai->aifl.undying ) {
+			gameLocal.Printf( "KILL_HOSTILE name=%s class=%s result=protected\n", ai->GetName(), ai->spawnArgs.GetString( "classname" ) );
+			protectedCount++;
+			continue;
+		}
+		idEntityPtr<idEntity> &target = targets.Alloc();
+		target = ai;
+	}
+
+	int killed = 0;
+	int survived = 0;
+	for ( int i = 0; i < targets.Num(); i++ ) {
+		idEntity *ent = targets[ i ].GetEntity();
+		if ( ent == NULL ) {
+			continue;
+		}
+		idAI *ai = static_cast<idAI *>( ent );
+		idVec3 dir = ai->GetPhysics()->GetOrigin() - player->GetPhysics()->GetOrigin();
+		if ( dir.Normalize() == 0.0f ) {
+			dir.Set( 0.0f, 0.0f, 1.0f );
+		}
+		ai->Damage( player, player, dir, damageDefName, 1.0f, INVALID_JOINT );
+		const bool dead = targets[ i ].GetEntity() == NULL || ai->health <= 0 || ai->aifl.dead;
+		gameLocal.Printf( "KILL_HOSTILE name=%s class=%s result=%s\n", ai->GetName(), ai->spawnArgs.GetString( "classname" ),
+			dead ? "killed" : "survived" );
+		if ( dead ) {
+			killed++;
+		} else {
+			survived++;
+		}
+	}
+	gameLocal.Printf( "KILL_HOSTILES killed=%d survived=%d protected=%d\n", killed, survived, protectedCount );
+}
+
+/*
+==================
 Cmd_Damage_f
 
 Damages the specified entity, with damage_moverCrush (1 point) unless a
@@ -2376,12 +2488,323 @@ static void Cmd_TestFlashlight_f( const idCmdArgs &args ) {
 	if ( gameLocal.IsMultiplayer() || player == NULL || !gameLocal.CheatsOk( false ) ) {
 		return;
 	}
+
 	if ( args.Argc() != 2 || ( idStr::Cmp( args.Argv( 1 ), "0" ) != 0 && idStr::Cmp( args.Argv( 1 ), "1" ) != 0 ) ) {
 		gameLocal.Printf( "usage: testFlashlight <0 = off, 1 = on> (current weapon)\n" );
 		return;
 	}
 	// Exercise the real weapon light without queuing a player input impulse.
 	player->Flashlight( atoi( args.Argv( 1 ) ) != 0 );
+}
+
+// Read mission state and start existing map functions without compiling a
+// console script into the save's program. This makes scripted encounter and
+// fresh-process restore tests possible without injecting player input.
+static void Cmd_TestMission_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer();
+	if ( gameLocal.IsMultiplayer() || player == NULL || !gameLocal.CheatsOk( false ) ) {
+		return;
+	}
+	if ( args.Argc() == 3 && !idStr::Icmp( args.Argv( 1 ), "stopThread" ) ) {
+		// Isolated scene setup, without appending console bytecode to saves.
+		idThread::KillThread( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc() == 3 && !idStr::Icmp( args.Argv( 1 ), "activateGui" ) ) {
+		idEntity *panel = gameLocal.FindEntity( args.Argv( 2 ) );
+		if ( panel && panel->GetRenderEntity()->gui[0] && panel->GetRenderEntity()->gui[0]->IsInteractive() ) {
+			// Exercise the same command emitted by a world GUI. No player or
+			// host mouse/keyboard input is synthesized by this diagnostic.
+			panel->HandleGuiCommands( panel, "activate" );
+			gameLocal.Printf( "testMissionGuiActivated: %s\n", panel->name.c_str() );
+		}
+		return;
+	}
+	if ( args.Argc() == 4 && !idStr::Icmp( args.Argv( 1 ), "dispatch" ) ) {
+		// A file-driven controller can observe an acknowledgement after the
+		// next poll has already queued the same file. Consume the sequence
+		// before inserting commands, including across in-process save loads.
+		static int lastSequence = 0;
+		const int sequence = atoi( args.Argv( 2 ) );
+		if ( sequence > lastSequence ) {
+			lastSequence = sequence;
+			idCmdArgs command;
+			command.AppendArg( "exec" );
+			command.AppendArg( args.Argv( 3 ) );
+			cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, command );
+		}
+		return;
+	}
+	if ( args.Argc() == 2 && !idStr::Icmp( args.Argv( 1 ), "enemies" ) ) {
+		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+			idEntity *ent = gameLocal.entities[i];
+			if ( !ent || !ent->IsType( idAI::Type ) || ent->IsHidden() || ent->health <= 0 ||
+				static_cast<idAI *>( ent )->team == player->team ) { continue; }
+			const idVec3 center = ent->GetPhysics()->GetAbsBounds().GetCenter();
+			const float distance = ( center - player->GetEyePosition() ).Length();
+			if ( distance > 2000.0f ) { continue; }
+			trace_t trace;
+			gameLocal.TracePoint( player, trace, player->GetEyePosition(), center, MASK_SHOT_RENDERMODEL, player );
+			const bool bodyVisible = trace.fraction == 1.0f || trace.c.entityNum == ent->entityNumber;
+			gameLocal.TracePoint( player, trace, player->GetEyePosition(), static_cast<idAI *>( ent )->GetEyePosition(), MASK_SHOT_RENDERMODEL, player );
+			const bool eyeVisible = trace.fraction == 1.0f || trace.c.entityNum == ent->entityNumber;
+			gameLocal.Printf( "testMissionEnemy: name=%s health=%d distance=%.1f visible=%d origin=(%s) def=%s aimEye=%d\n",
+				ent->name.c_str(), ent->health, distance, bodyVisible || eyeVisible,
+				ent->GetPhysics()->GetOrigin().ToString(), ent->GetEntityDefName(), !bodyVisible && eyeVisible );
+		}
+		return;
+	}
+	if ( args.Argc() == 3 && !idStr::Icmp( args.Argv( 1 ), "trace" ) ) {
+		idEntity *goal = gameLocal.FindEntity( args.Argv( 2 ) );
+		if ( !goal ) { gameLocal.Printf( "testMissionTrace: missing goal\n" ); return; }
+		for ( int probe = 0; probe < 3; ++probe ) {
+			idVec3 start = player->GetPhysics()->GetOrigin() + idVec3( 0, 0, 1 );
+			idVec3 end = goal->GetPhysics()->GetOrigin();
+			end.z = start.z;
+			trace_t trace;
+			if ( probe == 1 ) {
+				start = player->GetEyePosition();
+				end.z = start.z;
+				gameLocal.TracePoint( player, trace, start, end, MASK_PLAYERSOLID, player );
+			} else {
+				if ( probe == 2 ) { end = start + idVec3( 0, 0, 64 ); }
+				gameLocal.Translation( player, trace, start, end, player->GetPhysics()->GetClipModel(),
+					player->GetPhysics()->GetAxis(), player->GetPhysics()->GetClipMask(), player );
+			}
+			idEntity *hit = trace.fraction < 1.0f ? gameLocal.entities[trace.c.entityNum] : NULL;
+			gameLocal.Printf( "testMissionTrace: probe=%s hit=%s fraction=%.3f point=(%s) material=%s\n",
+				probe == 0 ? "hull" : probe == 1 ? "eye" : "ceiling", hit ? hit->name.c_str() : "none",
+				trace.fraction, trace.endpos.ToString(), hit && trace.c.material ? trace.c.material->GetName() : "none" );
+		}
+		return;
+	}
+	if ( ( args.Argc() == 3 || args.Argc() == 4 ) && idStr::Icmp( args.Argv( 1 ), "path" ) == 0 ) {
+		idEntity *traveller = args.Argc() == 4 ? gameLocal.FindEntity( args.Argv( 2 ) ) : player;
+		idEntity *goalEntity = gameLocal.FindEntity( args.Argv( args.Argc() - 1 ) );
+		idAAS *aas = traveller != NULL && traveller->IsType( idAI::Type ) ? static_cast<idAI *>( traveller )->aas : gameLocal.GetAAS( "aas32" );
+		if ( traveller == NULL || goalEntity == NULL || aas == NULL || aas->GetSettings() == NULL ) {
+			gameLocal.Printf( "testMissionPath: unavailable\n" );
+			return;
+		}
+		const idVec3 origin = traveller->GetPhysics()->GetOrigin();
+		idVec3 goal = goalEntity->GetPhysics()->GetOrigin();
+		const idBounds search( idVec3( -32, -32, -128 ), idVec3( 32, 32, 64 ) );
+		const int from = aas->PointReachableAreaNum( origin, search, AREA_REACHABLE_WALK );
+		const int to = aas->PointReachableAreaNum( goal, search, AREA_REACHABLE_WALK );
+		aasPath_t path;
+		if ( from == 0 || to == 0 ) {
+			gameLocal.Printf( "testMissionPath: unreachable from=%d to=%d\n", from, to );
+			return;
+		}
+		aas->PushPointIntoAreaNum( to, goal );
+		if ( !aas->WalkPathToGoal( path, from, origin, to, goal, TFL_WALK | TFL_AIR | TFL_WALKOFFLEDGE ) ) {
+			gameLocal.Printf( "testMissionPath: blocked from=%d to=%d\n", from, to );
+			return;
+		}
+		// Reporting only: the external test driver decides whether to apply
+		// authorized game input. Never teleport or move actors to pass a route.
+		gameLocal.Printf( "testMissionPath: goal=%s next=(%s) distance=%.2f\n",
+			goalEntity->name.c_str(), path.moveGoal.ToString(), ( goal - origin ).Length() );
+		trace_t trace;
+		gameLocal.Translation( traveller, trace, origin, path.moveGoal, traveller->GetPhysics()->GetClipModel(),
+			traveller->GetPhysics()->GetAxis(), traveller->GetPhysics()->GetClipMask(), traveller );
+		if ( trace.fraction < 1.0f ) {
+			idEntity *obstacle = gameLocal.entities[trace.c.entityNum];
+			gameLocal.Printf( "testMissionObstacle: name=%s fraction=%.3f point=(%s)\n",
+				obstacle ? obstacle->name.c_str() : "none", trace.fraction, trace.endpos.ToString() );
+		}
+		return;
+	}
+	if ( args.Argc() == 3 && idStr::Icmp( args.Argv( 1 ), "call" ) == 0 ) {
+		const function_t *func = gameLocal.program.FindFunction( args.Argv( 2 ) );
+		if ( func == NULL || func->eventdef != NULL || func->type->NumParameters() != 0 ) {
+			gameLocal.Printf( "testMission: expected an existing zero-argument script function\n" );
+			return;
+		}
+		idThread *thread = new idThread( func );
+		thread->DelayedStart( 0 );
+		gameLocal.Printf( "testMission: call=%s\n", func->Name() );
+		return;
+	}
+	if ( args.Argc() != 2 ) {
+		gameLocal.Printf( "usage: testMission <entity> | call <function> | path [actor] <entity> | trace <entity> | enemies | dispatch <sequence> <cfg>\n" );
+		return;
+	}
+	idEntity *ent = gameLocal.FindEntity( args.Argv( 1 ) );
+	if ( ent == NULL ) {
+		gameLocal.Printf( "testMission: missing=%s\n", args.Argv( 1 ) );
+		return;
+	}
+	gameLocal.Printf( "testMission: name=%s health=%d hidden=%d contents=%d origin=(%s) bind=%s\n",
+		ent->name.c_str(), ent->health, ent->IsHidden(), ent->GetPhysics()->GetContents(),
+		ent->GetPhysics()->GetOrigin().ToString(), ent->GetBindMaster() ? ent->GetBindMaster()->name.c_str() : "none" );
+	const idMat3 &axis = ent->IsType( rvVehicle::Type ) ? static_cast<rvVehicle *>( ent )->GetAxis() : ent->GetPhysics()->GetAxis();
+	gameLocal.Printf( "testMissionAxis: name=%s angles=(%s)\n", ent->name.c_str(), axis.ToAngles().ToString() );
+	if ( ent->IsType( idAI::Type ) ) {
+		idAI *ai = static_cast<idAI *>( ent );
+		gameLocal.Printf( "testMissionAI: name=%s status=%d blocked=%d unreachable=%d goal=%s obstacle=%s slide=%s step=%.1f\n",
+			ent->name.c_str(), ai->move.moveStatus, ai->move.fl.blocked, ai->move.fl.goalUnreachable,
+			ai->move.goalEntity.IsValid() ? ai->move.goalEntity.GetEntity()->name.c_str() : "none",
+			ai->move.obstacle.IsValid() ? ai->move.obstacle.GetEntity()->name.c_str() : "none",
+			ai->physicsObj.GetSlideMoveEntity() ? ai->physicsObj.GetSlideMoveEntity()->name.c_str() : "none",
+			ai->physicsObj.GetMaxStepHeight() );
+	}
+	for ( rvClientEntity *cent = ent->clientEntities.Next(); cent != NULL; cent = cent->bindNode.Next() ) {
+		if ( cent->IsType( rvClientEffect::Type ) ) {
+			rvClientEffect *fx = static_cast<rvClientEffect *>( cent );
+			gameLocal.Printf( "testMissionEffect: name=%s effect=%s loop=%d modelSuppressed=%d\n",
+				ent->name.c_str(), fx->GetEffectName(), fx->GetRenderEffect()->loop,
+				ent->GetRenderEntity()->hModel != NULL && ent->GetModelDefHandle() == -1 );
+		}
+	}
+	if ( ent->GetRenderEntity()->gui[0] ) {
+		gameLocal.Printf( "testMissionGui: name=%s interactive=%d target=%s source=%s\n", ent->name.c_str(),
+			ent->GetRenderEntity()->gui[0]->IsInteractive(), ent->spawnArgs.GetString( "target", "none" ),
+			ent->GetRenderEntity()->gui[0]->Name() );
+	}
+	if ( ent == player ) {
+		gameLocal.Printf( "testMissionPlayer: name=%s armor=%d time=%d weapon=%d weapons=%d\n", player->name.c_str(),
+			player->inventory.armor, gameLocal.time, player->GetCurrentWeapon(), player->inventory.weapons );
+		if ( player->weapon ) {
+			const rvWeapon *weapon = player->weapon;
+			gameLocal.Printf( "testMissionWeapon: clip=%d capacity=%d available=%d ammoType=%d required=%d ready=%d reloading=%d disabled=%d attack=%d reload=%d\n",
+				weapon->AmmoInClip(), weapon->ClipSize(), weapon->AmmoAvailable(), weapon->GetAmmoType(), weapon->AmmoRequired(),
+				weapon->IsReady(), weapon->IsReloading(), weapon->wfl.disabled, weapon->wsfl.attack, weapon->wsfl.reload );
+		}
+		for ( int i = 0; i < MAX_AMMO; ++i ) {
+			const char *ammoName = rvWeapon::GetAmmoNameForIndex( i );
+			if ( ammoName ) { gameLocal.Printf( "testMissionAmmo: type=%s amount=%d\n", ammoName, player->inventory.ammo[i] ); }
+		}
+	}
+	if ( ent->GetAnimator() ) {
+		const idAnimBlend *torso = ent->GetAnimator()->CurrentAnim( ANIMCHANNEL_TORSO );
+		gameLocal.Printf( "testMissionAnim: name=%s anim=%s torso=%s time=%d start=%d end=%d\n", ent->name.c_str(),
+			ent->GetAnimator()->CurrentAnim( ANIMCHANNEL_ALL )->AnimName(),
+			torso->AnimName(), gameLocal.time, torso->GetStartTime(), torso->GetEndTime() );
+	}
+	if ( ent->IsType( idLight::GetClassType() ) ) {
+		idVec3 color;
+		ent->GetColor( color );
+		gameLocal.Printf( "testMissionLight: name=%s radius=(%s) color=(%s) material=%s\n", ent->name.c_str(),
+			static_cast<idLight *>( ent )->GetRadius().ToString(), color.ToString(), ent->spawnArgs.GetString( "texture" ) );
+	}
+	for ( int i = 0; i < player->inventory.objectiveNames.Num(); ++i ) {
+		gameLocal.Printf( "testMissionObjective: %s\n", player->inventory.objectiveNames[i].title.c_str() );
+	}
+}
+
+// Inspect and exercise vehicle state without input or temporary script code.
+static void Cmd_TestVehicle_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer();
+	if ( gameLocal.IsMultiplayer() || player == NULL || !gameLocal.CheatsOk( false ) ) {
+		return;
+	}
+	const bool selecting = args.Argc() == 4 && !idStr::Icmp( args.Argv( 2 ), "select" ) && idStr::IsNumeric( args.Argv( 3 ) );
+	if ( !selecting && ( args.Argc() < 2 || args.Argc() > 3 || ( args.Argc() == 3
+			&& idStr::Icmp( args.Argv( 2 ), "fire" ) != 0
+			&& idStr::Icmp( args.Argv( 2 ), "exit" ) != 0
+			&& idStr::Icmp( args.Argv( 2 ), "enter" ) != 0 ) ) ) {
+		gameLocal.Printf( "usage: testVehicle <entity name> [enter|fire|exit|select <index>] (omit action for status)\n" );
+		return;
+	}
+	idEntity *entity = gameLocal.FindEntity( args.Argv( 1 ) );
+	if ( entity == NULL || !entity->IsType( rvVehicle::Type ) ) {
+		gameLocal.Printf( "testVehicle: entity not found or not a vehicle\n" );
+		return;
+	}
+	rvVehicle *vehicle = static_cast<rvVehicle *>( entity );
+	int seat = player->GetVehicleController().GetVehicle() == vehicle ? player->GetVehicleController().GetPosition() : -1;
+	if ( args.Argc() == 3 && idStr::Icmp( args.Argv( 2 ), "enter" ) == 0 ) {
+		// boards as a map script would, without compiling a console script:
+		// that leaves a thread behind which a save then cannot load
+		const bool entered = !player->IsInVehicle() && player->EnterVehicle( vehicle );
+		gameLocal.Printf( "testVehicle: action=enter name=%s success=%d\n", vehicle->name.c_str(), entered );
+	} else if ( args.Argc() >= 3 ) {
+		if ( seat < 0 || seat >= vehicle->GetNumPositions() || vehicle->GetPosition( seat )->GetDriver() != player ) {
+			gameLocal.Printf( "testVehicle: action requires the local player in this vehicle\n" );
+			return;
+		}
+		if ( selecting ) {
+			const int index = atoi( args.Argv( 3 ) );
+			const bool valid = vehicle->GetPosition( seat )->GetWeapon( index ) != NULL;
+			if ( valid ) {
+				vehicle->GetPosition( seat )->SelectWeapon( index );
+			}
+			gameLocal.Printf( "testVehicle: action=select name=%s index=%d success=%d\n", vehicle->name.c_str(), index, valid );
+		} else if ( idStr::Icmp( args.Argv( 2 ), "fire" ) == 0 ) {
+			rvVehicleWeapon *weapon = vehicle->GetPosition( seat )->GetActiveWeapon();
+			// One diagnostic shot through the real weapon/effect path, without
+			// synthesizing input or compiling an unsaveable console script.
+			const bool fired = vehicle->IsShootingEnabled() && weapon != NULL
+				&& weapon->GetCurrentAmmo() != 0 && weapon->GetCurrentCharge() >= 1.0f && weapon->Fire();
+			gameLocal.Printf( "testVehicle: action=fire name=%s success=%d\n", vehicle->name.c_str(), fired );
+		} else {
+			const bool exited = player->ExitVehicle( false );
+			gameLocal.Printf( "testVehicle: action=exit name=%s success=%d\n", vehicle->name.c_str(), exited );
+		}
+	}
+	seat = player->GetVehicleController().GetVehicle() == vehicle ? player->GetVehicleController().GetPosition() : -1;
+	gameLocal.Printf( "testVehicle: name=%s class=%s time=%d origin=(%s) positions=%d drivers=%d playerSeat=%d locked=%d hidden=%d movement=%d shooting=%d health=%d\n",
+		vehicle->name.c_str(), vehicle->GetClassname(), gameLocal.time, vehicle->GetPhysics()->GetOrigin().ToString( 3 ),
+		vehicle->GetNumPositions(), vehicle->GetNumDrivers(), seat, vehicle->IsLocked(), vehicle->IsHidden(),
+		vehicle->IsMovementEnabled(), vehicle->IsShootingEnabled(), vehicle->health );
+	if ( seat >= 0 && seat < vehicle->GetNumPositions() ) {
+		// where the seat's eye looks, which a VR seat faces when boarded or loaded
+		idVec3 eyeOrigin;
+		idMat3 eyeAxis;
+		vehicle->GetPosition( seat )->GetEyePosition( eyeOrigin, eyeAxis );
+		gameLocal.Printf( "testVehicleSeat: name=%s seat=%d eye=(%s) eyeYaw=%.1f vehicleYaw=%.1f\n", vehicle->name.c_str(), seat,
+			eyeOrigin.ToString( 1 ), eyeAxis[ 0 ].ToYaw(), vehicle->GetAxis()[ 0 ].ToYaw() );
+	}
+	if ( vehicle->GetHud() != NULL ) {
+		gameLocal.Printf( "testVehicleHud: name=%s health=%g shield=%g\n", vehicle->name.c_str(),
+			vehicle->GetHud()->State().GetFloat( "vehicle_health" ), vehicle->GetHud()->State().GetFloat( "vehicle_shield" ) );
+		const idDict &hudState = vehicle->GetHud()->State();
+		idStr timer = "-1", timer2 = "-1";
+		vehicle->GetHud()->GetPresentationValue( "speedertimer::visible", timer );
+		vehicle->GetHud()->GetPresentationValue( "speedertimer2::visible", timer2 );
+		int progress = 0;
+		for ( int pip = 10; pip <= 100; pip += 10 ) {
+			idStr visible;
+			if ( vehicle->GetHud()->GetPresentationValue( va( "progress_%d_on::visible", pip ), visible ) && atoi( visible ) ) {
+				++progress;
+			}
+		}
+		gameLocal.Printf( "testVehicleRace: seconds=%g hundredths=%g timer=%d timer2=%d progress=%g boost=%d envelope=%g failed=%d\n",
+			hudState.GetFloat( "currenttime" ), hudState.GetFloat( "currenttime2" ),
+			atoi( timer ), atoi( timer2 ), static_cast<float>( progress ),
+			hudState.GetInt( "oq4_boost" ), hudState.GetFloat( "oq4_boost_envelope" ), player->pfl.objectiveFailed );
+	}
+	for ( int i = 0; i < MAX_RENDERENTITY_GUI; ++i ) {
+		idUserInterface *gui = vehicle->GetRenderEntity()->gui[i];
+		if ( gui ) {
+			idStr locked, guns, rockets, acquiring, loaded;
+			gui->GetPresentationValue( "LockStatusLT::visible", locked );
+			gui->GetPresentationValue( "active_guns::visible", guns );
+			gui->GetPresentationValue( "active_rockets::visible", rockets );
+			gui->GetPresentationValue( "LockStatusAT::visible", acquiring );
+			for ( const char *slot : { "first", "second", "third", "fourth", "fifth" } ) {
+				idStr visible;
+				if ( gui->GetPresentationValue( va( "%s_rocket_loaded::visible", slot ), visible ) ) {
+					loaded += visible;
+				}
+			}
+			gameLocal.Printf( "testVehicleScreen: name=%s index=%d unique=%d heat=%g locked=%s guns=%s rockets=%s acquiring=%s loaded=%s\n",
+				vehicle->name.c_str(), i, gui->IsUniqued(), gui->State().GetFloat( "HeatPercentage" ),
+				locked.c_str(), guns.c_str(), rockets.c_str(), acquiring.c_str(), loaded.c_str() );
+		}
+	}
+	for ( int i = 0; i < vehicle->GetNumPositions(); i++ ) {
+		rvVehiclePosition *position = vehicle->GetPosition( i );
+		idActor *driver = position->GetDriver();
+		gameLocal.Printf( "testVehicleSeat: name=%s index=%d driver=%s parent=%s\n", vehicle->name.c_str(), i,
+			driver ? driver->name.c_str() : "none", position->GetParent() ? position->GetParent()->name.c_str() : "none" );
+		for ( int w = 0; position->GetWeapon( w ) != NULL; ++w ) {
+			rvVehicleWeapon *weapon = position->GetWeapon( w );
+			gameLocal.Printf( "testVehicleWeapon: seat=%d index=%d class=%s selected=%d\n", i, w,
+				weapon->GetClassname(), weapon == position->GetActiveWeapon() );
+		}
+	}
 }
 
 // Drive the real binary mover and portal lifecycle without player input or
@@ -3633,6 +4056,21 @@ static void Cmd_TestHitMarker_f( const idCmdArgs &args ) {
 
 /*
 ==================
+Cmd_TestCrosshair_f
+
+Holds the animated crosshair in a state - a design, a charge, a reload, a lock -
+so it can be looked at and captured without a weapon in that state.
+==================
+*/
+static void Cmd_TestCrosshair_f( const idCmdArgs &args ) {
+	if ( gameLocal.GetLocalPlayer() == NULL || !gameLocal.CheatsOk() ) {
+		return;
+	}
+	rvAnimatedCrosshair::Test( args );
+}
+
+/*
+==================
 Cmd_WeaponSplat_f
 ==================
 */
@@ -4727,6 +5165,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "game_memory",			idClass::DisplayInfo_f,		CMD_FL_GAME,				"displays game class info" );
 	cmdSystem->AddCommand( "listClasses",			idClass::ListClasses_f,		CMD_FL_GAME,				"lists game classes" );
 	cmdSystem->AddCommand( "listThreads",			idThread::ListThreads_f,	CMD_FL_GAME|CMD_FL_CHEAT,	"lists script threads" );
+	cmdSystem->AddCommand( "testM01Feedback", Awakening_TestM01Feedback_f, CMD_FL_GAME|CMD_FL_CHEAT,
+		"report M01 feedback ownership, or skip through the normal cinematic path" );
 	cmdSystem->AddCommand( "listEntities",			Cmd_EntityList_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"lists game entities" );
 	cmdSystem->AddCommand( "listClientEntities",	Cmd_ClientEntityList_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"lists client entities" );
 	cmdSystem->AddCommand( "listActiveEntities",	Cmd_ActiveEntityList_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"lists active game entities" );
@@ -4745,6 +5185,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "kill",					Cmd_Kill_f,					CMD_FL_GAME,				"kills the player" );
 	cmdSystem->AddCommand( "where",					Cmd_GetViewpos_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"prints the current view position" );
 	cmdSystem->AddCommand( "getviewpos",			Cmd_GetViewpos_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"prints the current view position" );
+	cmdSystem->AddCommand( "hudGet",				Cmd_HudGet_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"prints a window variable of the local player's HUD" );
 	cmdSystem->AddCommand( "viewpos",				Cmd_Viewpos_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"prints the current view origin and angles" );
 	cmdSystem->AddCommand( "setviewpos",			Cmd_SetViewpos_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"sets the current view position" );
 	cmdSystem->AddCommand( "benchmarkViewSweep",	Cmd_BenchmarkViewSweep_f,	CMD_FL_GAME|CMD_FL_CHEAT,	"pans the view a given number of degrees over a given number of milliseconds" );
@@ -4759,6 +5200,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "damage",				Cmd_Damage_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"apply damage to an entity", idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand( "openq4_launchTestProjectile", Cmd_OpenQ4LaunchTestProjectile_f, CMD_FL_GAME|CMD_FL_CHEAT, "launch a projectile from the player's eye at an entity, for headless tests" );
 	cmdSystem->AddCommand( "use_bacta", Cmd_UseBacta_f, CMD_FL_GAME, "use one carried Jedi Outcast bacta canister" );
+	cmdSystem->AddCommand( "openq4_killHostiles",	Cmd_OpenQ4KillHostiles_f,	CMD_FL_GAME|CMD_FL_CHEAT,	"kills the AI fighting the player through ordinary damage, for headless progression tests" );
 	cmdSystem->AddCommand( "openq4_testInput",	Cmd_OpenQ4TestInput_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"holds buttons and movement on the local player for headless tests" );
 	cmdSystem->AddCommand( "openq4_viewReport",	Cmd_OpenQ4ViewReport_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"prints the local player's view, field of view and god mode for headless tests" );
 	cmdSystem->AddCommand( "remove",				Cmd_Remove_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"removes an entity", idGameLocal::ArgCompletion_EntityName );
@@ -4777,6 +5219,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "actorFlashlight",		Cmd_Flashlight_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"toggle actor's flashlight", idGameLocal::ArgCompletion_AIName );
 	cmdSystem->AddCommand( "testFlashlight", Cmd_TestFlashlight_f, CMD_FL_GAME|CMD_FL_CHEAT, "set the current single-player weapon flashlight for rendering tests", idCmdSystem::ArgCompletion_Boolean );
 	cmdSystem->AddCommand( "testDoor", Cmd_TestDoor_f, CMD_FL_GAME|CMD_FL_CHEAT, "inspect or move a single-player door team for rendering tests", idGameLocal::ArgCompletion_EntityName );
+	cmdSystem->AddCommand( "testVehicle", Cmd_TestVehicle_f, CMD_FL_GAME|CMD_FL_CHEAT, "inspect an SP vehicle or fire/select/exit the local player's seat", idGameLocal::ArgCompletion_EntityName );
+	cmdSystem->AddCommand( "testMission", Cmd_TestMission_f, CMD_FL_GAME|CMD_FL_CHEAT, "inspect an SP entity or call an existing zero-argument map function" );
 	
 	cmdSystem->AddCommand( "shuffleTeams",			Cmd_ShuffleTeams_f,			CMD_FL_GAME,				"shuffle teams" );
 // RAVEN BEGIN
@@ -4794,6 +5238,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "testClassicLight",	Cmd_TestClassicLight_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"raises the classic dynamic lights in front of the player" );
 	cmdSystem->AddCommand( "testDeath",				Cmd_TestDeath_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"tests death" );
 	cmdSystem->AddCommand( "testHitMarker",		Cmd_TestHitMarker_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"tests the crosshair hit marker" );
+	cmdSystem->AddCommand( "testCrosshair",		Cmd_TestCrosshair_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"holds the animated crosshair in a state" );
 	cmdSystem->AddCommand( "testHitMaterials", Cmd_TestHitMaterials_f, CMD_FL_GAME|CMD_FL_CHEAT, "sample a posed entity's material types and hitscan effects", idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand( "testWeaponScope", Cmd_TestWeaponScope_f, CMD_FL_GAME|CMD_FL_CHEAT, "report the current scope and optionally set its zoom state", idCmdSystem::ArgCompletion_Boolean );
 	cmdSystem->AddCommand( "openq4_afBodyProbe", Cmd_OpenQ4AFBodyProbe_f, CMD_FL_GAME | CMD_FL_CHEAT,

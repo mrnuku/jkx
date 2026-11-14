@@ -1491,9 +1491,11 @@ void Sys_DLL_Unload(INT_PTR dllHandle) {
 	}
 	if (FreeLibrary((HMODULE)dllHandle) == 0) {
 		int lastError = GetLastError();
-		LPVOID lpMsgBuf;
+		// openQ4: without FROM_SYSTEM the call fails and writes nothing, and the
+		// error below then formatted an uninitialised pointer with %s
+		LPVOID lpMsgBuf = NULL;
 		FormatMessage(
-			FORMAT_MESSAGE_ALLOCATE_BUFFER,
+			FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
 			NULL,
 			lastError,
 			MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), // Default language
@@ -1501,7 +1503,7 @@ void Sys_DLL_Unload(INT_PTR dllHandle) {
 			0,
 			NULL
 		);
-		Sys_Error("Sys_DLL_Unload: FreeLibrary failed - %s (%d)", lpMsgBuf, lastError);
+		Sys_Error("Sys_DLL_Unload: FreeLibrary failed - %s (%d)", lpMsgBuf != NULL ? (const char *)lpMsgBuf : "unknown error", lastError);
 	}
 }
 
@@ -1759,6 +1761,15 @@ sysEvent_t Sys_GetEvent(void) {
 	return ev;
 }
 
+/*
+================
+Sys_HasQueuedEvents
+================
+*/
+bool Sys_HasQueuedEvents(void) {
+	return eventHead > eventTail;
+}
+
 //================================================================
 
 /*
@@ -1875,6 +1886,49 @@ void Sys_ReleaseInstanceLock(void) {
 
 /*
 ================
+Sys_KeepTimerResolutionWhenOccluded
+
+Windows 11 stops honouring timeBeginPeriod for a process whose windows are all
+occluded or minimized, unless the process opts out. The async thread's 1 ms
+tick timer and the frame cap would then fall back to the default 15.6 ms
+resolution, so a listen server behind another window ticks in bursts and a
+capped client wakes late. Resolved at run time: the opt-out exists on
+Windows 11 only, and older systems refuse it harmlessly.
+================
+*/
+static idCVar win_keepTimerResolution("win_keepTimerResolution", "0", CVAR_SYSTEM | CVAR_ROM | CVAR_BOOL,
+	"1 when Windows keeps this process's 1 ms timer resolution while its window is occluded or minimized (the Windows 11 opt-out)");
+
+static void Sys_KeepTimerResolutionWhenOccluded(void) {
+	typedef struct {
+		ULONG Version;
+		ULONG ControlMask;
+		ULONG StateMask;
+	} powerThrottlingState_t;	// PROCESS_POWER_THROTTLING_STATE
+	typedef BOOL (WINAPI *setProcessInformation_t)(HANDLE, int, LPVOID, DWORD);
+	const int processPowerThrottling = 4;			// ProcessPowerThrottling
+	const ULONG ignoreTimerResolution = 0x4;		// PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION
+
+	HMODULE kernel = GetModuleHandleA("kernel32.dll");
+	setProcessInformation_t setInformation = kernel != NULL
+		? reinterpret_cast<setProcessInformation_t>(GetProcAddress(kernel, "SetProcessInformation")) : NULL;
+	if (setInformation == NULL) {
+		return;
+	}
+
+	powerThrottlingState_t state;
+	state.Version = 1;							// PROCESS_POWER_THROTTLING_CURRENT_VERSION
+	state.ControlMask = ignoreTimerResolution;
+	state.StateMask = 0;						// never ignore this process's resolution
+	// Sys_Init runs before the log file opens; win_keepTimerResolution keeps the result
+	if (setInformation(GetCurrentProcess(), processPowerThrottling, &state, sizeof(state))) {
+		win_keepTimerResolution.SetBool(true);
+		common->Printf("Timer resolution: 1 ms kept while the window is occluded\n");
+	}
+}
+
+/*
+================
 Sys_Init
 
 The cvar system must already be setup
@@ -1887,6 +1941,7 @@ void Sys_Init(void) {
 	// make sure the timer is high precision, otherwise
 	// NT gets 18ms resolution
 	timeBeginPeriod(1);
+	Sys_KeepTimerResolutionWhenOccluded();
 
 	// get WM_TIMER messages pumped every millisecond
 //	SetTimer( NULL, 0, 100, NULL );
@@ -2125,14 +2180,14 @@ void EmailCrashReport(LPSTR messageText) {
 			{
 				0,										// ulReserved
 					MAPI_TO,							// ulRecipClass
-					"DOOM 3 Crash",						// lpszName
-					"SMTP:programmers@idsoftware.com",	// lpszAddress
+					(LPSTR)"DOOM 3 Crash",				// lpszName
+					(LPSTR)"SMTP:programmers@idsoftware.com",	// lpszAddress
 					0,									// ulEIDSize
 					0									// lpEntry
 			};
 
 			memset(&message, 0, sizeof(message));
-			message.lpszSubject = "DOOM 3 Fatal Error";
+			message.lpszSubject = (LPSTR)"DOOM 3 Fatal Error";
 			message.lpszNoteText = messageText;
 			message.nRecipCount = 1;
 			message.lpRecips = &toProgrammers;

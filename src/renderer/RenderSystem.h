@@ -35,6 +35,7 @@ enum lightGridBakeObject_t {
 typedef bool ( *renderLightGridBakeFilter_t )( const idRenderWorld *, lightGridBakeObject_t, int );
 #include "ImageOpts.h"
 #include "RendererCaps.h"
+#include "RendererHardware.h"
 #include "RetainedFontTypes.h"
 // jmarshall end
 
@@ -162,12 +163,18 @@ typedef struct glconfig_s {
 #endif
 // INTEL END
 
+	RendererGpuClass gpuClass;
+	int dedicatedVideoMemoryMB; // Active device only. 0 = unavailable or shared memory.
 } glconfig_t;
 
 // outside of TR since it shouldn't be cleared during ref re-init; the window
 // layer and GUI code read (and, until the renderer-module window seam lands,
 // write) the vid/viewport fields through this public declaration
+#ifdef OPENQ4_RENDERER_VK_MODULE
+extern thread_local glconfig_t glConfig;
+#else
 extern glconfig_t glConfig;
+#endif
 
 typedef bool (*renderPortalSkyCaptureViewCallback_t)( const struct renderView_s *sourceView, struct renderView_s *portalSkyView );
 
@@ -423,7 +430,9 @@ typedef struct renderPresentationState_s {
 	present into. While a VR frame is open the frame's output is the virtual
 	screen (menus, HUD, console, cinematics); the game moves its first-person
 	3D pass to an eye with SetVRRenderTarget. Swapchain images are only blit
-	destinations, so the runtime's formats never reach the render pipeline.
+	or copy destinations, so the runtime's formats never reach the render
+	pipeline. A Vulkan renderer's instance and device are created by the
+	runtime (XR_KHR_vulkan_enable2), through the module services.
 	See docs/dev/archive/2026-10-18/plans/2026-10-02-openxr-vr.md.
 
 ===============================================================================
@@ -432,7 +441,9 @@ typedef struct renderPresentationState_s {
 typedef enum {
 	RENDER_VR_BINDING_NONE = 0,
 	RENDER_VR_BINDING_WGL,			// wglDC/wglContext
-	RENDER_VR_BINDING_GLX			// glx* (Xlib)
+	RENDER_VR_BINDING_GLX,			// glx* (Xlib)
+	RENDER_VR_BINDING_VULKAN,		// vk* (XR_KHR_vulkan_enable2; render API 32)
+	RENDER_VR_BINDING_EGL			// egl* (XR_MNDX_egl_enable; render API 32)
 } renderVRBindingKind_t;
 
 typedef struct renderVRGraphicsBinding_s {
@@ -445,6 +456,23 @@ typedef struct renderVRGraphicsBinding_s {
 	void *					glxContext;			// GLXContext
 	void *					glxFBConfig;		// GLXFBConfig
 	unsigned int			glxVisualId;
+	// Vulkan (render API 32): the device the runtime created for the renderer
+	// (renderModuleServices_t::CreateVulkanDeviceForVR) and the queue it
+	// submits on
+	void *					vkInstance;			// VkInstance
+	void *					vkPhysicalDevice;	// VkPhysicalDevice
+	void *					vkDevice;			// VkDevice
+	unsigned int			vkQueueFamilyIndex;
+	unsigned int			vkQueueIndex;
+	// the VkFormat of the renderer's window: swapchains in the same channel
+	// order let the eyes share the window's pipelines
+	int						vkColorFormat;
+	// EGL (render API 32): an OpenGL context on EGL, as SDL makes on native
+	// Wayland, for runtimes with XR_MNDX_egl_enable
+	void *					eglDisplay;			// EGLDisplay
+	void *					eglConfig;			// EGLConfig
+	void *					eglContext;			// EGLContext
+	void *					eglGetProcAddress;	// eglGetProcAddress
 } renderVRGraphicsBinding_t;
 
 // Mirror shown in the desktop window while a VR frame presents.
@@ -462,6 +490,16 @@ typedef struct renderVRFrame_s {
 	int						screenWidth, screenHeight;
 	unsigned int			screenImage;		// GL name of this frame's virtual-screen swapchain image
 	int						mirror;				// renderVRMirror_t
+	// Vulkan (render API 32): VkImage handles of this frame's swapchain images,
+	// which wait in VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL and must be left
+	// there, and the VkFormat every one of them has
+	unsigned long long		vkEyeImages[2];
+	unsigned long long		vkScreenImage;
+	int						vkImageFormat;
+	// (render API 32) set on an inactive frame before swapchains are
+	// destroyed: OpenXR requires every submitted command that uses their
+	// images to have completed, so the renderer waits for its GPU work
+	bool					releaseImages;
 } renderVRFrame_t;
 
 typedef struct renderVRFrameResult_s {
@@ -631,6 +669,10 @@ public:
 
 	// dump all 2D drawing so far this frame to the demo file
 	virtual void			WriteDemoPics() = 0;
+
+	// ends the recorded frame; the session calls it only after a gameplay
+	// draw, so menus, pauses and loading screens leave no frames behind
+	virtual void			WriteDemoEndFrame() = 0;
 
 	// draw the 2D pics that were saved out with the current demo frame
 	virtual void			DrawDemoPics() = 0;
@@ -805,8 +847,8 @@ public:
 	// --- OpenXR presentation (appended slots; render API 21, game API 50) ---
 
 	// Native handles of the current rendering context for an XR graphics
-	// binding. False when the backend cannot present to OpenXR (Vulkan, GLES,
-	// or no context).
+	// binding. False when the backend cannot present to OpenXR (GLES, or no
+	// context or device).
 	virtual bool			GetVRGraphicsBinding( renderVRGraphicsBinding_t &binding ) = 0;
 
 	// Presentation targets for the next BeginFrame..EndFrame only; NULL or an
@@ -839,6 +881,21 @@ public:
 	// Appended slot, render API 24; existing game API slots are unchanged.
 	virtual void BeginGuiRoot() { BindRenderTexture(NULL,NULL); }
 
+	// One checkpoint thumbnail from the next ordinary frame, without an extra
+	// scene draw or GPU wait. Poll returns 0 pending, 1 written, -1 unavailable.
+	// A new request is rejected until the previous request is polled or cancelled.
+	virtual bool BeginSavePreview() = 0;
+	virtual int PollSavePreview( const char *fileName ) = 0;
+	virtual void CancelSavePreview() = 0;
+
+	// Appended slot, render API 33. Reloads from source every image whose
+	// resident pixels came from the generated image cache. The client calls it
+	// right after taking a pure lock that idFileSystem::TakePureImageCacheEviction
+	// reports, so the reload cannot read the cache again. It also purges every
+	// resident expanded loading background, which has no pure source. False
+	// when any such image still holds its pixels: the caller must then restart
+	// the engine instead.
+	virtual bool ReloadGeneratedCacheImages() = 0;
 	// Game-owned classification evaluated once per bake using exact render handles.
 	// Appended interface slot; it never changes ordinary entity presentation.
 	virtual void SetLightGridBakeFilter( renderLightGridBakeFilter_t filter ) = 0;

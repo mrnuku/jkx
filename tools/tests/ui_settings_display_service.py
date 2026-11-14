@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise production engine display-service methods with counted platform I/O.
 
-Uses the real 55-key SYSTEM host, display request/recovery helpers, journal codec
+Uses the real 76-key SYSTEM host, display request/recovery helpers, journal codec
 and strict JSON/value parser. Native persistence, renderer and placement lease
 are counted doubles: this tests ordering/ownership, not devices or power loss.
 """
@@ -26,6 +26,7 @@ BOUNDARIES = r'''
 #include "tools/tests/native/FloatFlushMode.h"
 #include "src/ui/SettingsDisplayService.h"
 #include "src/framework/SettingsPersistence.h"
+#include "src/sound/SoundRestart.h"
 using namespace openq4;
 static int checks=0;
 static void Check(bool condition,const char* message) {
@@ -160,9 +161,24 @@ static renderWindowRequest_t lastRequest{};
 static bool VulkanRefuses(const renderWindowRequest_t* r,char* error,int size){
     lastRequest=*r;return moduleStatus.activeApi==RENDER_MODULE_API_VULKAN && r->parms.multiSamples && !GeometryError(error,size,"Vulkan: strict framebuffer request is unsupported");
 }
+// The running device takes a request in place unless it needs another window
+// sample count, which it refuses before any change. A case can make it fail.
+static int transitions=0,fontRefreshes=0;static bool transitionOkay=true;
+// The classic GUI fonts rebuild for the display after a transition, which leaves the restart count alone.
+void UI_ClassicFontsDisplayChanged(){trace.push_back("classic-fonts");++fontRefreshes;}
+bool R_RendererModule_TryDisplayTransition(const renderWindowRequest_t* r,char* error,int size){
+    trace.push_back("transition");++transitions;
+    if(r->parms.multiSamples!=actual.presentation.samples)return GeometryError(error,size,"The requested window samples need a new device");
+    if(!transitionOkay)return GeometryError(error,size,"transition failed");
+    lastRequest=*r;ApplyActual(*r);return true;
+}
 bool R_RendererModule_TryDeviceRestart(const renderWindowRequest_t* r,char* error,int size){
     trace.push_back("restart");++restarts;if(!restartOkay)return GeometryError(error,size,"restart failed");if(VulkanRefuses(r,error,size))return false;ApplyActual(*r);PublishSelection();return true;
 }
+// The sound device: a restart request leaves it restarting until a case reopens or fails it.
+static soundOutputState_t soundState=SOUND_OUTPUT_READY;static int soundRestarts=0;
+soundOutputState_t Sound_OutputState(){return soundState;}
+bool Sound_RequestOutputRestart(){if(soundState!=SOUND_OUTPUT_READY)return false;trace.push_back("sound-restart");++soundRestarts;soundState=SOUND_OUTPUT_RESTARTING;return true;}
 bool R_RendererModule_TryInitializeDisplay(const renderWindowRequest_t* r,char* error,int size){
     trace.push_back("initialize");++initializations;if(!restartOkay)return GeometryError(error,size,"initialize failed");if(VulkanRefuses(r,error,size))return false;ApplyActual(*r);PublishSelection();return true;
 }
@@ -172,12 +188,13 @@ CASES = r'''
 static std::string error;
 static StateValues Live(SystemSettingsHost& host){StateValues values;Check(host.Read(values,error),"read live catalog");return values;}
 static void ResetFixture(){
-    files.clear();leases.clear();geometryToken=0;readFailure=replaceFailure=replacePublishes=removeFailure=configFailure=changedSaveRoot=traceEnabled=false;
+    files.clear();leases.clear();geometryToken=0;readFailure=replaceFailure=replacePublishes=removeFailure=configFailure=changedSaveRoot=traceEnabled=false;windowMultisample=true;
     geometryFailure=geometryPartial=false;queryOkay=restartOkay=true;displayOrder={1,2};displayCount=2;primaryDisplay=1;currentDisplay=2;configWrites=restarts=initializations=0;archived.clear();
     Seed();localCVarSystem.variables.at("r_swapInterval").value="1";actual=Actual();actual.window.hidden=false;actual.window.focused=true;
     geometry={actual.window.windowX,actual.window.windowY,1280,720,actual.window.windowX,actual.window.windowY,1280,720,true};
     trace.clear();writes=0;moduleStatus.activeApi=RENDER_MODULE_API_GL;lastRequest={};
     selectionFault=0;selectionReportValid=true;selectionReport={};selectionReportSerial=0;PublishSelection();
+    soundState=SOUND_OUTPUT_READY;soundRestarts=0;transitions=0;fontRefreshes=0;transitionOkay=true;
 }
 static void MultisamplingCapability(){
     ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);
@@ -186,6 +203,11 @@ static void MultisamplingCapability(){
         const bool window=api==RENDER_MODULE_API_GL || api==RENDER_MODULE_API_GL_MODULE || api==RENDER_MODULE_API_GLES;
         Check(host.SupportsMultisampling()==(window || api==RENDER_MODULE_API_VULKAN),"every known ready renderer applies MSAA");
         Check(host.WindowMultisampling()==window,"only the OpenGL family multisamples its window");
+        // A desktop OpenGL window is single-sample by default; an OpenGL ES window always carries the samples.
+        windowMultisample=false;
+        Check(host.SupportsMultisampling()==(window || api==RENDER_MODULE_API_VULKAN),"MSAA does not depend on where the samples live");
+        Check(host.WindowMultisampling()==(api==RENDER_MODULE_API_GLES),"a single-sample desktop OpenGL window carries no samples");
+        windowMultisample=true;
     }
     moduleStatus.activeApi=RENDER_MODULE_API_GL;
     queryOkay=false;Check(!host.SupportsMultisampling(),"missing observation disables MSAA");queryOkay=true;
@@ -245,7 +267,7 @@ static void StartupCases(){
     // Replay the real service, including byte ownership and final persistence.
     for(bool confirmed:{false,true}){ResetFixture();SystemSettingsHost settings;auto a=PendingForStartup(settings,confirmed);
       auto legacy=Journal();auto schema=SystemSettingsHost::Schema();
-      for(const auto* key:{"ui_retainedScale","ui_retainedTextScale"}){schema.erase(key);legacy.baseline.erase(key);legacy.target.erase(key);}
+      for(auto it=schema.begin();it!=schema.end();) {const auto key=it->first;if(!SettingsEffectCatalogV1().contains(key)){it=schema.erase(it);legacy.baseline.erase(key);legacy.target.erase(key);}else ++it;}
       std::string bytes;Check(schema.size()==53 && EncodeSettingsJournal(legacy,schema,bytes,error),"encode authentic old catalog journal");files[journalFile]=bytes;
       for(const auto& [key,value]:a.patch)localCVarSystem.variables.at(key).value=FormatPresentationValue(StatePresentation(confirmed?a.baseline.at(key):value));
       localCVarSystem.variables.at("ui_retainedScale").value="1.75";localCVarSystem.variables.at("ui_retainedTextScale").value="1.5";
@@ -292,7 +314,7 @@ static void VulkanMultisampling(){
      auto a=Attempt(settings,dimensions);Check(host.Prepare(a,error),"prepare a Vulkan MSAA change");
      Check(Journal().displayTarget.at("samples")==StateValue(0.0) && a.target.at("r_multiSamples")==StateValue(4.0),"the Vulkan target window is single-sample");
      Check(settings.Write(a.patch,error),"write the Vulkan MSAA change");SettingsDisplayObservation seen;
-     Check(host.Restart(false,seen,error) && lastRequest.parms.multiSamples==0 && actual.presentation.samples==0,"the Vulkan restart asks for no window samples");
+     Check(host.Restart(false,seen,error) && lastRequest.parms.multiSamples==0 && actual.presentation.samples==0,"the Vulkan change asks for no window samples");
      Present();Check(host.PersistConfirmation(a,error) && configWrites==1,"the Vulkan MSAA change keeps");
      Check(host.Finish(false,error) && !files.contains(journalFile) && Live(settings).at("r_multiSamples")==StateValue(4.0),"the kept Vulkan change leaves r_multiSamples at the request");}
     {ResetFixture();moduleStatus.activeApi=RENDER_MODULE_API_VULKAN;localCVarSystem.variables.at("r_multiSamples").value="8";
@@ -300,7 +322,7 @@ static void VulkanMultisampling(){
      SettingsAttempt a{17,71,Live(settings),{},{}};a.target=a.baseline;a.target["r_windowWidth"]=960.0;a.target["r_windowHeight"]=540.0;
      for(const auto& [key,value]:a.target)if(value!=a.baseline.at(key))a.patch[key]=value;
      Check(settings.Validate(a.baseline,a.target,error) && host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a window change under 8x on Vulkan");
-     SettingsDisplayObservation seen;Check(host.Restart(false,seen,error) && lastRequest.parms.multiSamples==0,"a window change under MSAA restarts Vulkan");
+     SettingsDisplayObservation seen;Check(host.Restart(false,seen,error) && lastRequest.parms.multiSamples==0,"a window change under MSAA keeps Vulkan's window single-sample");
      Present();Check(host.PersistConfirmation(a,error) && host.Finish(false,error),"the window change keeps under MSAA on Vulkan");
      Check(Live(settings).at("r_multiSamples")==StateValue(8.0),"the change leaves MSAA as it was");}
     {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=Attempt(settings);
@@ -706,6 +728,380 @@ static void RendererCases(){
      Check(!host.Startup(error) && writes==0 && files.contains(journalFile),"a renderer record contradicting its snapshots is refused before replay");host.Shutdown();}
 }
 
+// The combined executor: what a Performance Preset writes, and any batch that
+// mixes apply classes. A schema-2 record with every domain the batch changes,
+// one device restart, a sound restart for a layout or EFX change, and
+// confirmation only when the display itself changed.
+static SettingsAttempt CombinedAttempt(SystemSettingsHost& settings,bool display,bool renderer=false){
+    SettingsAttempt a{41,131,Live(settings),{},{}};a.target=a.baseline;
+    a.completion=display?SettingsCompletion::UserConfirmation:SettingsCompletion::Automatic;
+    a.target["image_downSize"]=true;a.target["image_picmip"]=1.0;a.target["image_ignoreHighQuality"]=true;
+    a.target["r_rendererUploadMegs"]=32.0;a.target["s_numberOfSpeakers"]=2.0;a.target["s_maxEmitterChannels"]=32.0;
+    a.target["s_maxSoundsPerShader"]=1.0;a.target["r_lightGridPreload"]=true;a.target["r_brightness"]=1.25;
+    a.target["com_performancePreset"]=std::string("low");
+    if(renderer)a.target["r_renderer"]=std::string("arb2");
+    if(display){a.target["r_multiSamples"]=4.0;a.target["r_windowWidth"]=960.0;a.target["r_windowHeight"]=540.0;}
+    for(const auto& [key,value]:a.target)if(value!=a.baseline.at(key))a.patch[key]=value;
+    Check(settings.Validate(a.baseline,a.target,error) && SystemSettingsHost::ApplyClassOf(a.baseline,a.target)==SystemApplyClass::Combined,
+          "validate combined attempt fixture");
+    return a;
+}
+static SettingsAttempt CombinedForStartup(SystemSettingsHost& settings,bool confirmed,bool display,bool renderer=false){
+    EngineSettingsDisplayHost preparing(settings);auto a=CombinedAttempt(settings,display,renderer);
+    Check(preparing.Prepare(a,error),"prepare combined startup fixture");
+    if(confirmed){Check(settings.Write(a.patch,error),"write confirmed combined fixture");SettingsDisplayObservation observed;
+        Check(preparing.Restart(false,observed,error),"restart confirmed combined fixture");soundState=SOUND_OUTPUT_READY;Present();
+        Check(preparing.PersistConfirmation(a,error),"persist confirmed combined fixture");}
+    preparing.Shutdown();Check(files.contains(journalFile) && leases.empty() && !geometryToken,"shutdown keeps the combined evidence and releases the leases");
+    configWrites=0;writes=0;restarts=0;soundRestarts=0;soundState=SOUND_OUTPUT_READY;trace.clear();return a;
+}
+static void CombinedCases(){
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);
+     auto a=CombinedAttempt(settings,false);auto withRenderer=CombinedAttempt(settings,false,true);
+     Check(host.SupportsCombined(a.baseline,a.target) && host.SupportsCombined(withRenderer.baseline,withRenderer.target),
+           "a presenting OpenGL renderer supports a combined attempt, with or without a renderer change");
+     moduleStatus.activeApi=RENDER_MODULE_API_VULKAN;
+     Check(host.SupportsCombined(a.baseline,a.target) && !host.SupportsCombined(withRenderer.baseline,withRenderer.target),
+           "Vulkan supports a combined attempt unless it changes the renderer fallback");
+     Check(!host.Prepare(withRenderer,error) && writes==0 && !files.contains(journalFile) && !geometryToken,"Prepare refuses a combined renderer change Vulkan cannot report");
+     Check(host.CancelPreparation(error) && leases.empty(),"the refused combined preparation releases its lease");
+     moduleStatus.activeApi=RENDER_MODULE_API_GL;
+     actual.presentation.available=false;Check(!host.SupportsCombined(a.baseline,a.target),"no presentation, no combined attempt");actual.presentation.available=true;
+     auto wrong=a;wrong.completion=SettingsCompletion::UserConfirmation;auto shown=CombinedAttempt(settings,true);shown.completion=SettingsCompletion::Automatic;
+     Check(!host.Prepare(wrong,error) && !host.Prepare(shown,error) && leases.empty() && files.empty() && !geometryToken && writes==0,
+           "a combined attempt asks for confirmation exactly when it changes the display");}
+    // Without a display change: the running device takes the batch, automatic.
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=CombinedAttempt(settings,false);
+     Check(host.Prepare(a,error),"prepare a combined attempt");
+     Check(writes==0 && restarts==0 && soundRestarts==0 && configWrites==0 && leases.contains(lockFile) && geometryToken,
+           "combined preparation journals under both leases without writes or restarts");
+     const auto j=EffectJournal();
+     Check(j.state==SettingsJournalState::Pending && j.baseline==a.baseline && j.target==a.target && j.patch==a.patch &&
+           j.plan.domainMask==(SystemSettingImageReload|SystemSettingAudioRestart|SystemSettingNextMap|SystemSettingRendererResources) &&
+           j.plan.completion==SettingsEffectCompletion::Automatic && j.plan.rendererStrategy==SettingsRendererStrategy::CoalescedDevice,
+           "the Pending record carries exact snapshots and every changed domain");
+     Check(j.displayRestore==j.displayTarget && j.placement.size()==18,"both directions keep the captured display and its placement");
+     std::size_t image=0,audio=0,deferred=0,resource=0;
+     for(const auto& item:SystemSettingsHost::Catalog()){
+         const StateValues* restore=nullptr;const StateValues* target=nullptr;
+         if(item.effects==SystemSettingImageReload){restore=&j.imageRestore;target=&j.imageTarget;++image;}
+         else if(item.effects==SystemSettingAudioRestart){restore=&j.audioRestore;target=&j.audioTarget;++audio;}
+         else if(item.effects==SystemSettingNextMap){restore=&j.deferredRestore;target=&j.deferredTarget;++deferred;}
+         else if(item.effects==SystemSettingRendererResources){restore=&j.resourceRestore;target=&j.resourceTarget;++resource;}
+         else continue;
+         Check(restore->at(item.key)==a.baseline.at(item.key) && target->at(item.key)==a.target.at(item.key),"each domain holds its settings in both directions");
+     }
+     Check(j.imageRestore.size()==image && j.audioTarget.size()==audio && j.deferredRestore.size()==deferred && j.resourceTarget.size()==resource &&
+           image==9 && audio==3 && deferred==3 && resource==4,"each domain holds exactly its catalog settings");
+     Check(settings.Write(a.patch,error),"write the combined patch");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && restarts==0 && soundRestarts==1 && seen.ready,"no device restart and one sound restart apply the batch");
+     Present();Check(host.Observe(false,seen,error) && !seen.effectsReady,"the attempt waits while the sound device restarts");
+     soundState=SOUND_OUTPUT_READY;Check(host.Observe(false,seen,error) && seen.effectsReady,"a reopened sound device completes the effects");
+     Check(host.PersistConfirmation(a,error) && EffectJournal().state==SettingsJournalState::Confirmed && configWrites==1,"Confirmed precedes the configuration");
+     const auto config=std::find(trace.begin(),trace.end(),"config"),replace=std::find(trace.rbegin(),trace.rend(),"replace-journal").base()-1;
+     Check(replace<config,"the durable Confirmed record precedes the configuration write");
+     Check(host.Finish(false,error) && !host.RecoveryActive() && !files.contains(journalFile) && !geometryToken && leases.empty(),"Finish retires the record and both leases");}
+    // A sound device that does not come back fails the attempt.
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=CombinedAttempt(settings,false);
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a combined attempt whose sound device fails");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && restarts==0,"the batch is taken in place");soundState=SOUND_OUTPUT_FAILED;
+     Check(!host.Observe(false,seen,error),"a sound device that did not reopen fails the attempt");
+     // The restore asks nothing of a device that is not open; the sound system retries on its own.
+     StateValues back;for(const auto& [key,value]:a.patch)back[key]=a.baseline.at(key);
+     Check(settings.Write(back,error) && host.Restart(true,seen,error) && restarts==0 && soundRestarts==1,"restore is taken in place on the baseline");
+     Present();Check(host.Observe(true,seen,error) && seen.effectsReady && host.Finish(true,error) && configWrites==0 && !files.contains(journalFile) && !geometryToken,
+           "a restored combined attempt never archives its candidate");}
+    // A restore while the forward sound restart is still pending waits for it too.
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=CombinedAttempt(settings,false);
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a combined attempt to restore early");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error),"apply the combined batch");
+     StateValues back;for(const auto& [key,value]:a.patch)back[key]=a.baseline.at(key);
+     Check(settings.Write(back,error) && host.Restart(true,seen,error) && soundRestarts==1,"the pending sound restart serves the restore");
+     Present();Check(host.Observe(true,seen,error) && !seen.effectsReady,"the restore waits for the sound device");
+     soundState=SOUND_OUTPUT_READY;Check(host.Observe(true,seen,error) && seen.effectsReady && host.Finish(true,error),"the restore completes once it reopened");}
+    // Sound and load policy only: no device restart, no geometry lease.
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);
+     SettingsAttempt a{43,137,Live(settings),{},{}};a.completion=SettingsCompletion::Automatic;a.target=a.baseline;
+     a.target["s_useEAXReverb"]=true;a.target["s_maxSoundsPerShader"]=2.0;
+     for(const auto& [key,value]:a.target)if(value!=a.baseline.at(key))a.patch[key]=value;
+     Check(host.Prepare(a,error) && !geometryToken,"a sound-only combined attempt leases no geometry");
+     const auto j=EffectJournal();
+     Check(j.plan.domainMask==(SystemSettingAudioRestart|SystemSettingNextMap) && j.plan.rendererStrategy==SettingsRendererStrategy::None &&
+           j.displayRestore.empty() && j.placement.empty() && j.imageRestore.empty() && j.resourceRestore.empty(),"its record holds only the sound and load-policy domains");
+     Check(settings.Write(a.patch,error),"write the sound patch");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && restarts==0 && soundRestarts==1,"only the sound device restarts");
+     soundState=SOUND_OUTPUT_READY;Present();
+     Check(host.Observe(false,seen,error) && seen.effectsReady && host.PersistConfirmation(a,error) && host.Finish(false,error) && configWrites==1 && leases.empty(),
+           "the sound-only attempt commits");}
+    // The emitter limit is read by every sound update; sound that is off waits for its next start.
+    for(bool off:{false,true}){ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);
+     SettingsAttempt a{47,139,Live(settings),{},{}};a.completion=SettingsCompletion::Automatic;a.target=a.baseline;
+     a.target["s_maxEmitterChannels"]=24.0;if(off){a.target["s_numberOfSpeakers"]=2.0;soundState=SOUND_OUTPUT_OFF;}
+     for(const auto& [key,value]:a.target)if(value!=a.baseline.at(key))a.patch[key]=value;
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare an attempt that restarts no sound device");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && restarts==0 && soundRestarts==0,"no device restarts");
+     Present();Check(host.Observe(false,seen,error) && seen.effectsReady && host.PersistConfirmation(a,error) && host.Finish(false,error),"the attempt commits at once");}
+    // With a display change: the target display, and the user's confirmation.
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=CombinedAttempt(settings,true);
+     Check(host.Prepare(a,error) && geometryToken,"prepare a combined attempt that changes the display");
+     auto j=EffectJournal();
+     Check((j.plan.domainMask & SystemSettingDisplayRestart) && j.plan.completion==SettingsEffectCompletion::DisplayConfirmed &&
+           !(j.displayRestore==j.displayTarget),"its record holds the display domain and both displays");
+     Check(settings.Write(a.patch,error),"write the combined display patch");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && restarts==1 && actual.presentation.samples==4 && actual.window.logicalWidth==960,"one restart applies the display and the resources");
+     soundState=SOUND_OUTPUT_READY;Present();
+     Check(host.Observe(false,seen,error) && seen.effectsReady && host.PersistConfirmation(a,error),"Keep persists the combined display attempt");
+     j=EffectJournal();Check(j.state==SettingsJournalState::Confirmed && configWrites==1 && j.placement.at("target.width")==StateValue(960.0),"the Confirmed record holds the committed placement");
+     Check(host.Finish(false,error) && !files.contains(journalFile) && !geometryToken && leases.empty(),"Finish retires the combined display attempt");}
+    // A renderer change inside a combined attempt still needs the renderer's report.
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=CombinedAttempt(settings,false,true);
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a combined attempt with a renderer change");
+     selectionFault=1;SettingsDisplayObservation seen;
+     Check(!host.Restart(false,seen,error) && host.RecoveryActive(),"a selection that ignores the combined request is refused");host.Shutdown();}
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=CombinedAttempt(settings,false,true);
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare an agreeing combined renderer change");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error),"the renderer reports the combined request");soundState=SOUND_OUTPUT_READY;Present();
+     ++selectionReportSerial;Check(!host.Observe(false,seen,error),"a later selection is refused");--selectionReportSerial;
+     Check(host.Observe(false,seen,error) && host.PersistConfirmation(a,error) && host.Finish(false,error),"the combined renderer change commits");}
+    // Cold start without a display change: replay before the devices start, commit on a full frame.
+    for(bool confirmed:{false,true})for(bool renderer:{false,true}){ResetFixture();SystemSettingsHost settings;auto a=CombinedForStartup(settings,confirmed,false,renderer);
+     for(const auto& [key,value]:a.patch)localCVarSystem.variables.at(key).value=FormatPresentationValue(StatePresentation(confirmed?a.baseline.at(key):value));
+     localCVarSystem.variables.at("r_bloom").value="1";
+     EngineSettingsDisplayHost host(settings);Check(host.Startup(error),"startup replays the combined record before the devices start");
+     const auto current=Live(settings);bool chosen=true;
+     for(const auto& [key,value]:a.patch)chosen=chosen && current.at(key)==(confirmed?a.target:a.baseline).at(key);
+     Check(chosen && current.at("r_bloom")==StateValue(true) && !host.StartupActive() && host.RecoveryActive() && configWrites==0,
+           "every owned setting takes the recovered side and unrelated settings stay");
+     Check(host.InitializeDisplay(error) && initializations==0 && !geometryToken && restarts==0 && soundRestarts==0,
+           "a combined record without a display change starts the devices the normal way");
+     PublishSelection();host.StartupFrame(1,false);Check(configWrites==0,"a loading frame never commits combined recovery");
+     traceEnabled=true;host.StartupFrame(1,true);
+     Check(configWrites==1 && !host.RecoveryActive() && !files.contains(journalFile),"a full frame commits and removes the combined record");
+     Check(Traced(std::string("UI_SETTINGS_STARTUP approved=")+(confirmed?"1":"0")+" combined=1"),"the completion trace names the combined executor");}
+    {ResetFixture();SystemSettingsHost settings;CombinedForStartup(settings,true,false,true);
+     EngineSettingsDisplayHost host(settings);Check(host.Startup(error),"startup replays a combined record whose renderer will disagree");
+     selectionFault=1;PublishSelection();host.StartupFrame(1,true);
+     Check(configWrites==0 && host.RecoveryActive() && files.contains(journalFile),"a disagreeing selection blocks the combined recovery");host.Shutdown();}
+    // Cold start with a display change: the recorded display, then a presented frame.
+    for(bool confirmed:{false,true}){ResetFixture();SystemSettingsHost settings;auto a=CombinedForStartup(settings,confirmed,true);
+     for(const auto& [key,value]:a.patch)localCVarSystem.variables.at(key).value=FormatPresentationValue(StatePresentation(confirmed?a.baseline.at(key):value));
+     EngineSettingsDisplayHost host(settings);Check(host.Startup(error),"startup replays the combined display record");
+     const auto current=Live(settings);bool chosen=true;
+     for(const auto& [key,value]:a.patch)chosen=chosen && current.at(key)==(confirmed?a.target:a.baseline).at(key);
+     Check(chosen && host.StartupActive() && configWrites==0,"the display route recovers every owned setting, not only the display's");
+     Check(host.InitializeDisplay(error) && initializations==1 && actual.presentation.samples==(confirmed?4:0),"it initializes the recovered display");
+     host.StartupFrame(1,true);Check(configWrites==0,"it waits for a new presented frame");
+     Present();host.StartupFrame(2,true);
+     Check(configWrites==1 && !host.RecoveryActive() && !files.contains(journalFile) && !geometryToken,"the presented recovery commits and retires the record");}
+    // A record whose domain policy contradicts its snapshots is refused before replay.
+    for(int domain=0;domain<4;++domain){ResetFixture();SystemSettingsHost settings;CombinedForStartup(settings,false,false);auto j=EffectJournal();
+     if(domain==0)j.imageTarget["image_picmip"]=7.0;
+     else if(domain==1)j.audioRestore["s_numberOfSpeakers"]=6.0;
+     else if(domain==2)j.deferredTarget.erase("s_maxSoundsPerShader");
+     else j.resourceTarget["r_rendererUploadMegs"]=64.0;
+     StoreEffect(j);EngineSettingsDisplayHost host(settings);
+     Check(!host.Startup(error) && writes==0 && files.contains(journalFile),"a combined record contradicting its snapshots is refused before replay");host.Shutdown();}
+    {ResetFixture();SystemSettingsHost settings;CombinedForStartup(settings,false,false);
+     localCVarSystem.variables.at("image_picmip").value="5";EngineSettingsDisplayHost host(settings);
+     Check(!host.Startup(error) && writes==0 && files.contains(journalFile),"a divergent owned key blocks combined replay");host.Shutdown();}
+    // A texture batch needs no new device: the running one reloads its images.
+    // The record and both leases stay as its domains require; nothing restarts
+    // and the leased placement never moves.
+    for(const auto api:{RENDER_MODULE_API_GL,RENDER_MODULE_API_VULKAN})for(bool restore:{false,true}){ResetFixture();moduleStatus.activeApi=api;
+     SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);
+     SettingsAttempt a{53,149,Live(settings),{},{}};a.completion=SettingsCompletion::Automatic;a.target=a.baseline;
+     a.target["image_downSize"]=true;a.target["image_picmip"]=1.0;
+     a.target["r_rendererBenchmarkPreset"]=std::string(std::get<std::string>(a.baseline.at("r_rendererBenchmarkPreset"))=="low"?"modern":"low");
+     for(const auto& [key,value]:a.target)if(value!=a.baseline.at(key))a.patch[key]=value;
+     Check(host.Prepare(a,error) && geometryToken,"a texture batch keeps the record and leases of its domains");
+     const auto j=EffectJournal();
+     Check(j.plan.domainMask==(SystemSettingImageReload|SystemSettingRendererResources) && j.plan.rendererStrategy==SettingsRendererStrategy::CoalescedDevice &&
+           j.displayRestore==j.displayTarget && j.placement.size()==18,"its record still holds the captured display and its placement");
+     const auto generation=actual.presentation.generation;const auto leased=geometry;
+     traceEnabled=true;Check(settings.Write(a.patch,error),"write the texture patch");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && restarts==0 && soundRestarts==0 && seen.ready && actual.presentation.generation==generation,
+           "the running device takes a texture batch in place");
+     const auto inPlace=[](const char* line){return std::any_of(trace.begin(),trace.end(),[&](const std::string& entry){return entry.rfind(std::string("print:")+line,0)==0;});};
+     Check(inPlace("UI_SETTINGS_INPLACE restore=0 ") && !inPlace("UI_SETTINGS_DEVICE") && !inPlace("UI_SETTINGS_DEFERRED"),"the trace names the in-place route");
+     Present();Check(host.Observe(false,seen,error) && seen.effectsReady,"a later presented frame completes it");
+     if(restore){StateValues back;for(const auto& [key,value]:a.patch)back[key]=a.baseline.at(key);
+      Check(settings.Write(back,error) && host.Restart(true,seen,error) && restarts==0 && inPlace("UI_SETTINGS_INPLACE restore=1 "),"its restore is taken in place too");
+      Present();Check(host.Observe(true,seen,error) && seen.effectsReady && host.Finish(true,error) && configWrites==0,"a restored texture batch never archives its candidate");}
+     else Check(host.PersistConfirmation(a,error) && EffectJournal().state==SettingsJournalState::Confirmed && host.Finish(false,error) && configWrites==1,
+                "the texture batch commits");
+     Check(!files.contains(journalFile) && !geometryToken && leases.empty() && Same(geometry,leased) && !host.RecoveryActive(),
+           "both leases retire and the placement never moved");}
+    // Vulkan reads neither upload setting and OpenGL resizes its stream at the
+    // next frame, so a preset needs no new device. The sound device still
+    // reopens.
+    {ResetFixture();moduleStatus.activeApi=RENDER_MODULE_API_VULKAN;SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);
+     auto a=CombinedAttempt(settings,false);Check(a.patch.contains("r_rendererUploadMegs"),"the preset fixture changes the upload stream");
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a preset batch on Vulkan");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && restarts==0 && soundRestarts==1,"Vulkan takes a preset without a new device");
+     Present();Check(host.Observe(false,seen,error) && !seen.effectsReady,"it still waits for the sound device");
+     soundState=SOUND_OUTPUT_READY;
+     Check(host.Observe(false,seen,error) && seen.effectsReady && host.PersistConfirmation(a,error) && host.Finish(false,error) &&
+           configWrites==1 && !geometryToken && leases.empty(),"the preset commits");}
+    // A swap interval is immediate and adds no domain. The running device
+    // applies it, so a batch taken in place does not hold the device to the
+    // interval it captured.
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);
+     SettingsAttempt a{59,151,Live(settings),{},{}};a.completion=SettingsCompletion::Automatic;a.target=a.baseline;
+     a.target["image_downSize"]=true;a.target["r_swapInterval"]=0.0;
+     for(const auto& [key,value]:a.target)if(value!=a.baseline.at(key))a.patch[key]=value;
+     Check(SystemSettingsHost::ApplyClassOf(a.baseline,a.target)==SystemApplyClass::Combined && host.Prepare(a,error) && settings.Write(a.patch,error),
+           "prepare a texture batch that also turns V-Sync off");
+     Check(EffectJournal().plan.domainMask==SystemSettingImageReload,"V-Sync adds no display domain");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && restarts==0,"nothing restarts");
+     actual.presentation.swapInterval=0;Present();
+     Check(host.Observe(false,seen,error) && seen.effectsReady && host.PersistConfirmation(a,error) && host.Finish(false,error) && configWrites==1,
+           "the interval the running device applied does not contradict the attempt");}
+    // A restart names an interval in its request and then owns it, so one that
+    // keeps the display carries the batch's own, in both directions.
+    for(bool renderer:{false,true}){ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);
+     // (A combined batch restarts only for the display or the renderer fallback, so this one names the fallback.)
+     auto a=renderer?RendererAttempt(settings):CombinedAttempt(settings,false,true);a.target["r_swapInterval"]=0.0;a.patch["r_swapInterval"]=0.0;
+     Check(SystemSettingsHost::ApplyClassOf(a.baseline,a.target)==(renderer?SystemApplyClass::Renderer:SystemApplyClass::Combined) && host.Prepare(a,error),
+           "prepare a restart that keeps the display and turns V-Sync off");
+     const auto j=EffectJournal();
+     Check(!(j.plan.domainMask & SystemSettingDisplayRestart) && j.plan.completion==SettingsEffectCompletion::Automatic,"V-Sync asks for no confirmation");
+     auto same=j.displayTarget;same["interval"]=1.0;
+     Check(j.displayRestore.at("interval")==StateValue(1.0) && j.displayTarget.at("interval")==StateValue(0.0) && same==j.displayRestore,
+           "the target record carries the new interval and nothing else differs");
+     Check(settings.Write(a.patch,error),"write the batch");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && restarts==1 && lastRequest.swapInterval==0 && actual.presentation.swapInterval==0,"the restart asks for the new interval");
+     soundState=SOUND_OUTPUT_READY;Present();Check(host.Observe(false,seen,error),"the restarted device matches it");
+     StateValues back;for(const auto& [key,value]:a.patch)back[key]=a.baseline.at(key);
+     Check(settings.Write(back,error) && host.Restart(true,seen,error) && restarts==2 && lastRequest.swapInterval==1,"the restore asks for the captured interval");
+     soundState=SOUND_OUTPUT_READY;Present();Check(host.Observe(true,seen,error) && host.Finish(true,error) && configWrites==0,"the restore completes");}
+    // Cold start: such a record is accepted, and a target interval the catalog
+    // did not change is refused.
+    {ResetFixture();SystemSettingsHost settings;
+     {EngineSettingsDisplayHost preparing(settings);auto a=CombinedAttempt(settings,false);a.target["r_swapInterval"]=0.0;a.patch["r_swapInterval"]=0.0;
+      Check(preparing.Prepare(a,error),"prepare a carried-interval startup fixture");preparing.Shutdown();}
+     {EngineSettingsDisplayHost host(settings);Check(host.Startup(error) && host.RecoveryActive(),"startup accepts a record whose target carries the interval");host.Shutdown();}}
+    {ResetFixture();SystemSettingsHost settings;CombinedForStartup(settings,false,false);auto j=EffectJournal();
+     j.displayTarget["interval"]=0.0;StoreEffect(j);EngineSettingsDisplayHost host(settings);
+     Check(!host.Startup(error) && writes==0 && files.contains(journalFile),"a target interval the catalog did not change is refused");host.Shutdown();}
+}
+
+// A display change that keeps the window's sample count is applied to the
+// running device's window: the device stays. Its journal, placement,
+// confirmation and restore are those of any display attempt, and a request the
+// device refuses or fails gets a new device on the same request.
+static bool TracedPrefix(const char* line){
+    return std::any_of(trace.begin(),trace.end(),[&](const std::string& entry){return entry.rfind(std::string("print:")+line,0)==0;});
+}
+static SettingsAttempt WindowAttempt(SystemSettingsHost& settings,bool textures=false,bool renderer=false,bool upload=false){
+    SettingsAttempt a{61,157,Live(settings),{},{}};a.target=a.baseline;a.target["r_windowWidth"]=960.0;a.target["r_windowHeight"]=540.0;
+    if(textures)a.target["image_downSize"]=true;
+    if(renderer)a.target["r_renderer"]=std::string("arb2");
+    if(upload)a.target["r_rendererUploadMegs"]=32.0;
+    for(const auto& [key,value]:a.target)if(value!=a.baseline.at(key))a.patch[key]=value;
+    const bool combined=textures||renderer||upload;
+    Check(settings.Validate(a.baseline,a.target,error) &&
+          SystemSettingsHost::ApplyClassOf(a.baseline,a.target)==(combined?SystemApplyClass::Combined:SystemApplyClass::Display),"validate window attempt fixture");
+    return a;
+}
+static void TransitionCases(){
+    for(const auto api:{RENDER_MODULE_API_GL,RENDER_MODULE_API_VULKAN})for(bool restore:{false,true}){ResetFixture();moduleStatus.activeApi=api;
+     SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=WindowAttempt(settings);
+     Check(host.Prepare(a,error) && geometryToken && settings.Write(a.patch,error),"prepare a window size change");
+     const auto generation=actual.presentation.generation;traceEnabled=true;SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && transitions==1 && restarts==0 && seen.ready && actual.window.logicalWidth==960 &&
+           actual.presentation.generation>generation,"the running device takes a window size change in place");
+     Check(TracedPrefix("UI_SETTINGS_TRANSITION restore=0 ") && !TracedPrefix("UI_SETTINGS_DEVICE"),"the trace names the transition");
+     Check(fontRefreshes==1,"a transition asks the classic fonts to rebuild for the display");
+     Present();Check(host.Observe(false,seen,error),"the transitioned display matches its plan");
+     if(restore){StateValues back;for(const auto& [key,value]:a.patch)back[key]=a.baseline.at(key);
+      Check(settings.Write(back,error) && host.Restart(true,seen,error) && transitions==2 && restarts==0 && actual.window.logicalWidth==1280,
+            "Revert transitions back to the captured display");
+      Present();Check(host.Observe(true,seen,error) && host.Finish(true,error) && configWrites==0 && !files.contains(journalFile) && !geometryToken,
+                      "a reverted transition never archives its candidate");}
+     else{Check(host.PersistConfirmation(a,error) && configWrites==1 && Journal().state==SettingsJournalState::Confirmed,"Keep persists a transitioned display");
+      Check(host.Finish(false,error) && !files.contains(journalFile) && !geometryToken && leases.empty(),"Finish retires the transitioned attempt");}}
+    // A transition that fails part-way gets a new device on the same request.
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=WindowAttempt(settings);
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a window change whose transition fails");
+     transitionOkay=false;traceEnabled=true;SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && transitions==1 && restarts==1 && actual.window.logicalWidth==960,"a failed transition falls back to a device restart");
+     Check(fontRefreshes==0,"a restarted device rebuilds the fonts itself");
+     Check(TracedPrefix("UI_SETTINGS_TRANSITION_REFUSED restore=0 detail=transition failed") && TracedPrefix("UI_SETTINGS_DEVICE restore=0 "),
+           "the trace names the refusal and the restart");
+     Present();Check(host.Observe(false,seen,error) && host.PersistConfirmation(a,error) && host.Finish(false,error),"the restarted attempt keeps");}
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=WindowAttempt(settings);
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a window change whose transition and restart fail");
+     transitionOkay=false;restartOkay=false;SettingsDisplayObservation seen;
+     Check(!host.Restart(false,seen,error) && transitions==1 && restarts==1 && host.RecoveryActive(),"a failed fallback fails the attempt");host.Shutdown();}
+    // A window's sample count is fixed when its device is created. Where an
+    // OpenGL window carries the samples (r_glWindowMultisample 1) an MSAA
+    // change is a change to that count and never tries a transition. Vulkan's
+    // window is single-sample and its scene targets follow r_multiSamples on
+    // the running device, so there the change is a transition that asks for
+    // the window it already has. A window whose actual count differs from the
+    // request restarts on either back end.
+    for(const auto api:{RENDER_MODULE_API_GL,RENDER_MODULE_API_VULKAN}){ResetFixture();moduleStatus.activeApi=api;
+     SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=Attempt(settings);
+     Check(a.patch.contains("r_multiSamples") && host.Prepare(a,error) && settings.Write(a.patch,error),"prepare an MSAA change");SettingsDisplayObservation seen;
+     const bool gl=api==RENDER_MODULE_API_GL;
+     Check(host.Restart(false,seen,error) && transitions==(gl?0:1) && restarts==(gl?1:0),"an MSAA change restarts an OpenGL device whose window carries the samples and transitions on Vulkan");
+     Check(gl || (lastRequest.parms.multiSamples==0 && actual.presentation.samples==0),"the Vulkan transition keeps the single-sample window");
+     Present();Check(host.Observe(false,seen,error) && host.PersistConfirmation(a,error) && host.Finish(false,error) && configWrites==1 &&
+                     Live(settings).at("r_multiSamples")==StateValue(4.0),"the MSAA change keeps");}
+    // Desktop OpenGL's default window is single-sample too (r_glWindowMultisample 0):
+    // its 3D views take their samples from render targets, so the change is a
+    // transition there as well, kept and restored, and the request names no samples.
+    for(bool restore:{false,true}){ResetFixture();moduleStatus.activeApi=RENDER_MODULE_API_GL;windowMultisample=false;
+     SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=Attempt(settings);
+     Check(a.patch.contains("r_multiSamples") && host.Prepare(a,error) && settings.Write(a.patch,error),"prepare an MSAA change on a single-sample OpenGL window");
+     SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && transitions==1 && restarts==0 && lastRequest.parms.multiSamples==0 && actual.presentation.samples==0,
+           "an MSAA change is a transition on a single-sample OpenGL window");
+     Present();Check(host.Observe(false,seen,error),"the transition is observed");
+     if(restore){StateValues back;for(const auto& [key,value]:a.patch)back[key]=a.baseline.at(key);
+      Check(settings.Write(back,error) && host.Restart(true,seen,error) && transitions==2 && restarts==0,"its restore is a transition too");
+      Present();Check(host.Observe(true,seen,error) && host.Finish(true,error) && configWrites==0,"the restored MSAA change never archives");}
+     else Check(host.PersistConfirmation(a,error) && host.Finish(false,error) && configWrites==1 &&
+                Live(settings).at("r_multiSamples")==StateValue(4.0),"the MSAA change keeps");}
+    // An OpenGL preset that changes MSAA restarts nothing on such a window.
+    {ResetFixture();moduleStatus.activeApi=RENDER_MODULE_API_GL;windowMultisample=false;SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);
+     auto a=CombinedAttempt(settings,true);Check(a.patch.contains("r_multiSamples") && a.patch.contains("r_rendererUploadMegs"),"the fixture changes MSAA and the upload stream");
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare an OpenGL preset that changes MSAA");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && transitions==1 && restarts==0 && soundRestarts==1,"it transitions and reopens the sound device");host.Shutdown();}
+    // A Vulkan preset that changes MSAA and the upload stream needs no new device either.
+    {ResetFixture();moduleStatus.activeApi=RENDER_MODULE_API_VULKAN;SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);
+     auto a=CombinedAttempt(settings,true);Check(a.patch.contains("r_multiSamples") && a.patch.contains("r_rendererUploadMegs"),"the fixture changes MSAA and the upload stream");
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a Vulkan preset that changes MSAA");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && transitions==1 && restarts==0 && soundRestarts==1,"it transitions and reopens the sound device");host.Shutdown();}
+    {ResetFixture();actual.presentation.samples=2;SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=WindowAttempt(settings);
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a window change on a window whose samples differ from the setting");
+     SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && transitions==0 && restarts==1 && actual.presentation.samples==0,"a request for another sample count restarts the device");
+     host.Shutdown();}
+    // Inside a combined batch: textures and the upload stream ride along; a
+    // renderer fallback still needs a new device.
+    for(const auto api:{RENDER_MODULE_API_GL,RENDER_MODULE_API_VULKAN}){ResetFixture();moduleStatus.activeApi=api;
+     SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=WindowAttempt(settings,true);
+     a.completion=SettingsCompletion::UserConfirmation;
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a window and texture batch");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && transitions==1 && restarts==0 && actual.window.logicalWidth==960,"a window and texture batch transitions");
+     Present();Check(host.Observe(false,seen,error) && host.PersistConfirmation(a,error) && host.Finish(false,error) && configWrites==1,"the batch keeps");}
+    {ResetFixture();SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=WindowAttempt(settings,false,true);
+     a.completion=SettingsCompletion::UserConfirmation;
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a window and renderer batch");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && transitions==0 && restarts==1,"a renderer fallback change restarts the device");host.Shutdown();}
+    for(const auto api:{RENDER_MODULE_API_GL,RENDER_MODULE_API_VULKAN}){ResetFixture();moduleStatus.activeApi=api;
+     SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);auto a=WindowAttempt(settings,false,false,true);
+     a.completion=SettingsCompletion::UserConfirmation;
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a window and upload stream batch");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && transitions==1 && restarts==0,"an upload stream change rides along: OpenGL resizes its stream on the running device");host.Shutdown();}
+    // A preset that leaves the display alone restarts nothing on OpenGL either.
+    {ResetFixture();moduleStatus.activeApi=RENDER_MODULE_API_GL;SystemSettingsHost settings;EngineSettingsDisplayHost host(settings);
+     auto a=CombinedAttempt(settings,false);Check(a.patch.contains("r_rendererUploadMegs"),"the preset fixture changes the upload stream");
+     Check(host.Prepare(a,error) && settings.Write(a.patch,error),"prepare a preset batch on OpenGL");SettingsDisplayObservation seen;
+     Check(host.Restart(false,seen,error) && restarts==0 && transitions==0 && soundRestarts==1,"OpenGL takes a preset that keeps the display without a new device");host.Shutdown();}
+}
+
 // The display lists' inputs: the stamp, the topology, the window's display
 // (the primary without one) and the labels, English where a string is missing.
 static void CatalogInputCases(){
@@ -768,7 +1164,7 @@ static void EmitDeferredJournals(const std::string& directory){
 
 int main(){
     if(const char* directory=std::getenv("OPENQ4_EMIT_DEFERRED_JOURNALS")){EmitDeferredJournals(directory);std::printf("Deferred recovery journals emitted: %d checks\n",checks);return 0;}
-    MultisamplingCapability();VulkanMultisampling();ExactCatalogCases();RuntimeJournal();StartupCases();GeometryAndStartupFailures();StartupClockCases();CommitOwnershipCases();ReindexedStartupRetry();UnusedTopologyCases();DeferredCases();DeferredExactCases();RendererCases();RendererExactCases();CatalogInputCases();std::printf("UI settings display service passed: %d checks\n",checks);}
+    MultisamplingCapability();VulkanMultisampling();ExactCatalogCases();RuntimeJournal();StartupCases();GeometryAndStartupFailures();StartupClockCases();CommitOwnershipCases();ReindexedStartupRetry();UnusedTopologyCases();DeferredCases();DeferredExactCases();RendererCases();RendererExactCases();TransitionCases();CombinedCases();CatalogInputCases();std::printf("UI settings display service passed: %d checks\n",checks);}
 
 '''
 
@@ -779,13 +1175,15 @@ def main(production_mutations=(), emit_directory=None):
     names = ("bool Identifier(", "std::string PointerPart(", "void Diagnose(", "bool Utf8(",
              "bool LexicalForms(", "bool Parse(", "bool ValidStateValue(", "bool ParseStateValues(")
     validation = '\n'.join(document[document.index(name):document.index('bool Parse(', document.index(name))] if name == 'bool LexicalForms(' else function_body(document, name) for name in names)
-    support = host_test.SUPPORT.replace("static int writes=0;", "static std::vector<std::string> trace;\nstatic bool traceEnabled=false;\nstatic int writes=0;")
+    support = host_test.SUPPORT.replace("static int writes=0;", "static std::vector<std::string> trace;\nstatic bool traceEnabled=false;\n"
+                                      "// r_glWindowMultisample: the OpenGL window carries the samples (the legacy policy most cases assume).\n"
+                                      "static bool windowMultisample=true;\nstatic int writes=0;")
     support = support.replace("struct idStr : std::string { using std::string::string; using std::string::operator=; };",
                               "#include <cstring>\n"
                               "struct idStr : std::string { using std::string::string; using std::string::operator=; "
                               "static int Cmp(const char* a,const char* b){return std::strcmp(a,b);} };")
     support = support.replace("++writes; if(key!=refuse)", '++writes;trace.push_back("cvar-write"); if(key!=refuse)')
-    support = support.replace('idCVar* Find(const char* name)', 'bool GetCVarBool(const char* name){return traceEnabled && std::string(name)=="ui_retainedTrace";}\n    int GetCVarInteger(const char* name){return std::atoi(FindInternal(name)->value.c_str());}\n    idCVar* Find(const char* name)')
+    support = support.replace('idCVar* Find(const char* name)', 'bool GetCVarBool(const char* name){const std::string key(name);return (traceEnabled && key=="ui_retainedTrace") || (windowMultisample && key=="r_glWindowMultisample");}\n    int GetCVarInteger(const char* name){return std::atoi(FindInternal(name)->value.c_str());}\n    idCVar* Find(const char* name)')
     support = support.replace("static int displayCount=2;", "static int displayCount=2;static std::vector<unsigned> displayOrder{1,2};")
     support = support.replace("result[i]=i+1;", "result[i]=displayOrder.at(i);")
     support = support.replace("services.RefreshNativeWindowHandles=", 'services.PrepareWindowSystem=+[]{return true;};\n    services.RefreshNativeWindowHandles=')
@@ -829,7 +1227,7 @@ def main(production_mutations=(), emit_directory=None):
         environment["OPENQ4_EMIT_DEFERRED_JOURNALS"] = str(Path(emit_directory).resolve()).replace("\\", "/")
     inputs = [Path(__file__), Path(host_test.__file__), Path(display_test.__file__),
               *(ROOT / name for name in (
-                  "src/ui/SettingsDisplayService.h", "src/ui/SettingsDisplayService.cpp",
+                  "src/ui/SettingsDisplayService.h", "src/ui/SettingsDisplayService.cpp", "src/sound/SoundRestart.h",
                   "src/ui/application/SystemDisplay.h", "src/ui/application/SystemDisplay.cpp",
                   "src/framework/PerformancePreset.h", "src/framework/PerformancePreset.cpp", "src/ui/application/SystemSettingsHost.h", "src/ui/application/SystemSettingsHost.cpp",
                   "src/ui/application/SettingsJournal.h", "src/ui/application/SettingsJournal.cpp",

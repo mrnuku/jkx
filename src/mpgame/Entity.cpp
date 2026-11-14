@@ -734,6 +734,57 @@ idEntity::~idEntity( void ) {
 
 /*
 ================
+idEntity::WriteFlagBytes
+
+The entity flags as the bytes a raw copy of the struct wrote: one bit per flag
+in declaration order (SaveCodec_WriteFlagBytes).
+================
+*/
+void idEntity::WriteFlagBytes( idSaveGame *savefile ) const {
+	// One bit per flag in declaration order: the bytes a raw copy of the struct wrote.
+	static_assert( sizeof( fl ) == ( 20 + 7 ) / 8, "flag struct layout changed" );
+	const bool flBits[] = {
+		fl.notarget, fl.noknockback, fl.takedamage, fl.hidden, fl.bindOrientated,
+		fl.solidForTeam, fl.forcePhysicsUpdate, fl.selected, fl.neverDormant, fl.isDormant,
+		fl.hasAwakened, fl.networkSync, fl.networkStale, fl.triggerAnim, fl.usable,
+		fl.isAIObstacle, fl.persistAcrossInstances, fl.exitedVehicle, fl.allowAutoBlink,
+		fl.quickBurn
+	};
+	SaveCodec_WriteFlagBytes( *savefile, flBits );
+}
+
+/*
+================
+idEntity::ReadFlagBytes
+================
+*/
+void idEntity::ReadFlagBytes( idRestoreGame *savefile ) {
+	bool flBits[ 20 ];
+	SaveCodec_ReadFlagBytes( *savefile, flBits );
+	fl.notarget = flBits[ 0 ];
+	fl.noknockback = flBits[ 1 ];
+	fl.takedamage = flBits[ 2 ];
+	fl.hidden = flBits[ 3 ];
+	fl.bindOrientated = flBits[ 4 ];
+	fl.solidForTeam = flBits[ 5 ];
+	fl.forcePhysicsUpdate = flBits[ 6 ];
+	fl.selected = flBits[ 7 ];
+	fl.neverDormant = flBits[ 8 ];
+	fl.isDormant = flBits[ 9 ];
+	fl.hasAwakened = flBits[ 10 ];
+	fl.networkSync = flBits[ 11 ];
+	fl.networkStale = flBits[ 12 ];
+	fl.triggerAnim = flBits[ 13 ];
+	fl.usable = flBits[ 14 ];
+	fl.isAIObstacle = flBits[ 15 ];
+	fl.persistAcrossInstances = flBits[ 16 ];
+	fl.exitedVehicle = flBits[ 17 ];
+	fl.allowAutoBlink = flBits[ 18 ];
+	fl.quickBurn = flBits[ 19 ];
+}
+
+/*
+================
 idEntity::Save
 ================
 */
@@ -865,6 +916,11 @@ void idEntity::Restore( idRestoreGame *savefile ) {
 	if ( entityNumber != ENTITYNUM_NONE && entityNumber != restoredEntityNumber ) {
 		savefile->Error( "idEntity::Restore: entity number %d does not match registered number %d", restoredEntityNumber, entityNumber );
 	}
+	// An entity missing from the master table has no number of its own. Taking
+	// the saved one would alias references to the entity registered there.
+	if ( entityNumber == ENTITYNUM_NONE && restoredEntityNumber != ENTITYNUM_NONE ) {
+		savefile->Error( "idEntity::Restore: entity number %d is not registered in the entity table", restoredEntityNumber );
+	}
 	entityNumber = restoredEntityNumber;
 	savefile->ReadInt( entityDefNumber );
 
@@ -954,7 +1010,7 @@ void idEntity::Restore( idRestoreGame *savefile ) {
 	forwardDamageEnt.Restore ( savefile );
 // RAVEN END
 
-	savefile->ReadStaticObject( defaultPhysicsObj );
+	savefile->ReadPhysicsObject( defaultPhysicsObj, this );
 	RestorePhysics( &defaultPhysicsObj );
 
 	RestoreBindingLinks( savefile );
@@ -973,17 +1029,22 @@ void idEntity::Restore( idRestoreGame *savefile ) {
 		signals = new signalList_t;
 		for( i = 0; i < NUM_SIGNALS; i++ ) {
 			savefile->ReadInt( num );
-			if ( num < 0 || num > MAX_SAVEGAME_ENTITY_REFS ) {
+			// SetSignal never holds more than MAX_SIGNAL_THREADS, and Signal()
+			// copies a list into that many slots.
+			if ( num < 0 || num > MAX_SIGNAL_THREADS ) {
 				savefile->Error( "idEntity::Restore: invalid signal count %d for signal %d on entity '%s'", num, i, name.c_str() );
 			}
-			signals->signal[ i ].SetNum( num );
+			// Failed-load teardown still raises SIG_REMOVED, so the list may hold
+			// only entries whose function resolved.
 			for( j = 0; j < num; j++ ) {
-				savefile->ReadInt( signals->signal[ i ][ j ].threadnum );
+				signal_t sig;
+				savefile->ReadInt( sig.threadnum );
 				savefile->ReadString( funcname );
-				signals->signal[ i ][ j ].function = gameLocal.program.FindFunction( funcname );
-				if ( !signals->signal[ i ][ j ].function ) {
+				sig.function = gameLocal.program.FindFunction( funcname );
+				if ( !sig.function ) {
 					savefile->Error( "Function '%s' not found", funcname.c_str() );
 				}
+				signals->signal[ i ].Append( sig );
 			}
 		}
 	}
@@ -1010,6 +1071,13 @@ void idEntity::PrepareFailedRestoreShutdown( void ) {
 	bindBody = -1;
 	teamMaster = NULL;
 	teamChain = NULL;
+
+	// SIG_REMOVED would run script threads that were only partly restored.
+	if ( signals ) {
+		for ( int i = 0; i < NUM_SIGNALS; i++ ) {
+			signals->signal[ i ].Clear();
+		}
+	}
 }
 
 void idEntity::RestoreBindingLinks( idRestoreGame *savefile ) {
@@ -3657,6 +3725,11 @@ idEntity::RestorePhysics
 */
 void idEntity::RestorePhysics( idPhysics *phys ) {
 	assert( phys != NULL );
+	// A restored physics object belongs to the entity restoring it. The saved
+	// owner pointer is never trusted: a damaged one would let teardown reach
+	// another, possibly deleted, entity. idItem and the default physics already
+	// re-attached themselves this way.
+	phys->SetSelf( this );
 	// restore physics pointer
 	physics = phys;
 }
@@ -3790,9 +3863,19 @@ bool idEntity::RunPhysics( void ) {
 
 		// if the master pusher has a "blocked" function, call it
 		Signal( SIG_BLOCKED );
+// openQ4 BEGIN
+		// The mover team-blocked handlers delete some blockers on the spot
+		// (ProcessEvent( &EV_Remove )), so look the blocker up again before
+		// the part handler damages or names it.
+		idEntityPtr<idEntity> blocker;
+		blocker = blockingEntity;
 		ProcessEvent( &EV_TeamBlocked, blockedPart, blockingEntity );
-		// call the blocked function on the blocked part
-		blockedPart->ProcessEvent( &EV_PartBlocked, blockingEntity );
+		blockingEntity = blocker.GetEntity();
+		if ( blockingEntity != NULL ) {
+			// call the blocked function on the blocked part
+			blockedPart->ProcessEvent( &EV_PartBlocked, blockingEntity );
+		}
+// openQ4 END
 		return false;
 	}
 

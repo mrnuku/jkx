@@ -115,7 +115,6 @@ const int MAX_SAVEGAME_LEVEL_TRIGGERS					= 256;
 const int MAX_SAVEGAME_PICKUP_ITEMS						= 512;
 const int MAX_SAVEGAME_OBJECTIVES						= 256;
 const int MAX_SAVEGAME_AAS_LOCATIONS					= 128;
-const int MAX_SAVEGAME_GUI_EVENTS						= 256;
 const int MAX_SAVEGAME_SPAWNER_ACTIVE					= 512;
 const int MAX_SAVEGAME_SPAWNER_POINTS					= 512;
 const int MAX_SAVEGAME_SPAWNER_CALLBACKS				= 256;
@@ -183,6 +182,7 @@ void gameDebugLogDamage( const char *source, idEntity *victim, idEntity *inflict
 #include "FreeView.h"
 
 #include "HitMarker.h"
+#include "gamesys/AnimatedCrosshair.h"
 
 #include "ClassicLights.h"
 
@@ -409,6 +409,9 @@ struct rvmGameRender_t {
 	bool postProcessAvailable;
 	bool smaaAvailable;
 	int forwardRenderSamples;
+	// r_multiSamples when the targets were built; forwardRenderSamples is what
+	// the device then gave. A changed request rebuilds the targets.
+	int forwardRenderRequestedSamples;
 	bool hdrSceneTarget;
 	int renderTargetWidth;
 	int renderTargetHeight;
@@ -419,6 +422,16 @@ struct rvmGameRender_t {
 	bool temporalHistoryValid;
 	int videoRestartCount;
 	int postAAWarningState;
+	// openQ4 VR-05: each VR eye keeps its own temporal history. The fields above
+	// belong to temporalHistorySlot (1 = the right eye); the other slot's wait
+	// here (idGameLocal::SelectTemporalHistorySlot).
+	int temporalHistorySlot;
+	idRenderTexture* storedTemporalHistoryRT[2];
+	int storedTemporalHistoryWidth;
+	int storedTemporalHistoryHeight;
+	int storedTemporalHistoryReadIndex;
+	unsigned int storedTemporalHistoryGeneration;
+	bool storedTemporalHistoryValid;
 };
 // jmarshall end
 
@@ -609,6 +622,7 @@ public:
 // RAVEN BEGIN
 // mekberg: added saveTypes
 	virtual void			SaveGame( idFile *saveGameFile, saveType_t saveType = ST_REGULAR );
+	virtual void NotifySaveGameComplete();
 // RAVEN END
 	virtual void			MapShutdown( void );
 	virtual void			CacheDictionaryMedia( const idDict *dict );
@@ -764,6 +778,9 @@ public:
 
 	virtual void			ServerWriteServerDemoSnapshot( int sequence, idBitMsg &msg, int lastSnapshotFrame, bool fullWorldInstances );
 	virtual bool			ClientReadServerDemoSnapshot( int sequence, const int gameFrame, const int gameTime, const idBitMsg &msg, bool fullWorldInstances );
+	// MVD keyframes are a multiplayer feature; this module records none.
+	virtual bool			ServerWriteServerDemoBaseline( int sequence, idFile *file ) { return false; }
+	virtual bool			ClientReadServerDemoBaseline( int sequence, idFile *file ) { return false; }
 
 	virtual void			RepeaterWriteSnapshot( int clientNum, int sequence, idBitMsg &msg, dword *clientInPVS, int numPVSClients, const userOrigin_t &pvs_origin, int lastSnapshotFrame ) {assert(false);};
 	virtual void			RepeaterEndSnapshots( void ) {};
@@ -1366,6 +1383,9 @@ public:
 	int						GetCurrentDemoProtocol( void ) { return demo_protocol; }
 // jmarshall
 	void					RenderScene(const renderView_t* view, idRenderWorld* renderWorld, idCamera* portalSky, int renderFlags = RF_NORMAL);
+	// openQ4 VR-05: the temporal history the next scene renders with: 0, or 1
+	// for a VR frame's right eye
+	void					SelectTemporalHistorySlot( int slot );
 	bool					BuildPortalSkyRenderView( const renderView_t *view, renderView_t *portalSkyView, idRenderWorld *renderWorld = NULL ) const;
 private:	
 	void					ResizeRenderTextures(int width, int height);
@@ -1686,7 +1706,7 @@ ID_INLINE bool idEntityPtr<type>::IsValid( void ) const {
 template< class type >
 ID_INLINE type *idEntityPtr<type>::GetEntity( void ) const {
 	int entityNum = spawnId & ( ( 1 << GENTITYNUM_BITS ) - 1 );
-	if ( ( gameLocal.spawnIds[ entityNum ] == ( spawnId >> GENTITYNUM_BITS ) ) ) {
+	if ( gameLocal.spawnIds[ entityNum ] == ( spawnId >> GENTITYNUM_BITS ) ) {
 		return static_cast<type *>( gameLocal.entities[ entityNum ] );
 	}
 	return NULL;

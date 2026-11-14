@@ -32,8 +32,8 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "tr_local.h"
 #include "RendererResourceSettings.h"
-#include "smaa/AreaTex.h"
-#include "smaa/SearchTex.h"
+#include "../external/smaa/AreaTex.h"
+#include "../external/smaa/SearchTex.h"
 
 #define	DEFAULT_SIZE	16
 
@@ -658,6 +658,7 @@ void idImageManager::CreateIntrinsicImages() {
 	accumImage = ImageFromFunction("_accum", R_RGBA8Image);
 	ImageFromFunction("_reflectionRender", R_RGBA8Image);
 	ImageFromFunction("_refractionRender", R_RGBA8Image);
+	ImageFromFunction("_mirrorRender", R_RGBA8Image);
 	//scratchCubeMapImage = ImageFromFunction("_scratchCubeMap", makeNormalizeVectorCubeMap);
 
 	currentRenderImage = ImageFromFunction("_currentRender", R_RGBA16FImage);

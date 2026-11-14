@@ -9,6 +9,7 @@ Worldspawn class.  Each map has one worldspawn which handles global spawnargs.
 
 
 #include "Game_local.h"
+#include "awakening/MissionScripts.h"
 
 /*
 ================
@@ -41,12 +42,13 @@ void idWorldspawn::Spawn( void ) {
 	if ( !gameLocal.isMultiplayer && idStr::Icmp( spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
 		PostEventMS( &EV_JKXStartMapScore, 0 );
 	}
+	Awakening_PrepareLateMission( spawnArgs );
 
 	// load script
 	scriptname = gameLocal.GetMapName();
 	scriptname.SetFileExtension( ".script" );
 	if ( fileSystem->ReadFile( scriptname, NULL, NULL ) > 0 ) {
-		gameLocal.program.CompileFile( scriptname );
+		gameLocal.program.CompileFile( Awakening_MissionScriptName( scriptname ) );
 
 		// call the main function by default
 		func = gameLocal.program.FindFunction( "main" );
@@ -55,6 +57,8 @@ void idWorldspawn::Spawn( void ) {
 			thread->DelayedStart( 0 );
 		}
 	}
+
+	Awakening_PrepareM05M06( spawnArgs );
 
 	// call any functions specified in worldspawn
 	kv = spawnArgs.MatchPrefix( "call" );

@@ -29,6 +29,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "snd_local.h"
 #include "SoundSettings.h"
+#include "SoundRestart.h"
 #include "SoundMemoryTrim.h"
 #include "VoiceChat.h"
 
@@ -43,6 +44,7 @@ idCVar ui_subtitles( "ui_subtitles", "0", CVAR_GUI | CVAR_ARCHIVE | CVAR_BOOL | 
 idCVar ui_subtitleScale( "ui_subtitleScale", "1", CVAR_GUI | CVAR_ARCHIVE | CVAR_FLOAT | CVAR_NOCHEAT, "subtitle text size", 1.0f, 2.0f );
 idCVar ui_subtitleBackground( "ui_subtitleBackground", "0.6", CVAR_GUI | CVAR_ARCHIVE | CVAR_FLOAT | CVAR_NOCHEAT, "subtitle backing opacity", 0.0f, 1.0f );
 idCVar ui_subtitleSpeakers( "ui_subtitleSpeakers", "1", CVAR_GUI | CVAR_ARCHIVE | CVAR_BOOL | CVAR_NOCHEAT, "show available subtitle speaker names" );
+idCVar ui_subtitleUntranscribed( "ui_subtitleUntranscribed", "1", CVAR_GUI | CVAR_ARCHIVE | CVAR_BOOL | CVAR_NOCHEAT, "mark spoken dialogue that has no transcript instead of leaving it blank" );
 idCVar s_speakerFraction( "s_speakerFraction", "0.65", CVAR_ARCHIVE | CVAR_FLOAT, "speaker attenuation fraction" );
 idCVar s_radioChatterFraction( "s_radioChatterFraction", "0.9", CVAR_ARCHIVE | CVAR_FLOAT, "radio chatter attenuation fraction" );
 idCVar s_frequencyShift( "s_frequencyShift", "1", CVAR_BOOL, "enable sound shader frequency shift playback" );
@@ -242,6 +244,14 @@ void ListSounds_f( const idCmdArgs& args )
 #if defined(USE_OPENAL)
 	idSoundSample_OpenAL::PrintDecodeMemoryInfo();
 #endif
+	// The whole process, which the payload figures above exclude: compared with a
+	// run under s_noSound 1, it measures what audio costs beyond those payloads,
+	// such as the provider's mixer, effects and device buffers.
+	unsigned long long processPrivate = 0, processResident = 0;
+	if( Sys_GetProcessMemoryUsage( processPrivate, processResident ) )
+	{
+		idLib::Printf( "Process memory: private=%llu KiB resident=%llu KiB\n", processPrivate / 1024, processResident / 1024 );
+	}
 }
 
 /*
@@ -330,6 +340,8 @@ ListPlayingSounds_f
 Lists OpenAL sources that are actually playing with non-zero effective gain.
 ========================
 */
+extern void SoundDialogueVoices_f( const idCmdArgs& args );
+
 void ListPlayingSounds_f( const idCmdArgs& args )
 {
 	(void)args;
@@ -344,9 +356,12 @@ static void ListSubtitles_f( const idCmdArgs& args ) {
 	const int count = world ? world->GetSubtitles(cues, 2) : 0;
 	idLib::Printf("Subtitles: %d\n", count);
 	for (int i = 0; i < count; ++i) {
-		idLib::Printf("Subtitle shader=%s emitter=%d speaker=%d time=%d duration=%d radio=%d textBytes=%d\n",
+		// source: installed lip-sync text, an authored subtitle/ declaration, or none
+		// (speech without a transcript, listed while ui_subtitleUntranscribed is set).
+		idLib::Printf("Subtitle shader=%s emitter=%d speaker=%d time=%d duration=%d radio=%d textBytes=%d source=%s\n",
 			cues[i].shader, cues[i].emitterIndex, cues[i].speakerId, cues[i].timeMsec,
-			cues[i].durationMsec, cues[i].radio ? 1 : 0, idStr::Length(cues[i].text));
+			cues[i].durationMsec, cues[i].radio ? 1 : 0, cues[i].text ? idStr::Length(cues[i].text) : 0,
+			!cues[i].transcribed ? "none" : cues[i].authored ? "authored" : "installed");
 	}
 }
 
@@ -505,6 +520,44 @@ void idSoundSystemLocal::Restart()
 
 /*
 ========================
+Sound_OutputState
+========================
+*/
+soundOutputState_t Sound_OutputState( void )
+{
+	// A failed open also sets s_noSound, so ask the device first.
+	if( soundSystemLocal.hardware.InitFailed() )
+	{
+		return SOUND_OUTPUT_FAILED;
+	}
+	if( s_noSound.GetBool() )
+	{
+		return SOUND_OUTPUT_OFF;
+	}
+	if( soundSystemLocal.needsRestart )
+	{
+		return SOUND_OUTPUT_RESTARTING;
+	}
+	return soundSystemLocal.hardware.GetOpenALDevice() != NULL ? SOUND_OUTPUT_READY : SOUND_OUTPUT_OFF;
+}
+
+/*
+========================
+Sound_RequestOutputRestart
+========================
+*/
+bool Sound_RequestOutputRestart( void )
+{
+	if( Sound_OutputState() != SOUND_OUTPUT_READY )
+	{
+		return false;
+	}
+	soundSystemLocal.SetNeedsRestart();
+	return true;
+}
+
+/*
+========================
 idSoundSystemLocal::Init
 
 Initialize the SoundSystem.
@@ -528,6 +581,7 @@ void idSoundSystemLocal::Init()
 	SoundVoiceChat_InitCommands();
 	cmdSystem->AddCommand( "listSounds", ListSounds_f, CMD_FL_SOUND, "lists all sounds" );
 	cmdSystem->AddCommand( "listPlayingSounds", ListPlayingSounds_f, CMD_FL_SOUND, "lists currently playing sounds" );
+	cmdSystem->AddCommand( "s_dialogueVoices", SoundDialogueVoices_f, CMD_FL_SOUND, "reports current game-channel dialogue routing and OpenAL gain without printing transcripts" );
 	cmdSystem->AddCommand( "listSubtitles", ListSubtitles_f, CMD_FL_SOUND, "lists active subtitle identifiers and sample times without printing transcripts" );
 	cmdSystem->AddCommand( "s_soundDistances", SoundDistances_f, CMD_FL_SOUND,
 		"reports authored ranges, mixed distances and OpenAL spatial state", idCmdSystem::ArgCompletion_SoundName );
@@ -923,6 +977,17 @@ int idSoundSystemLocal::SoundTime() const
 
 /*
 ========================
+idSoundSystemLocal::RefreshSoundTime
+========================
+*/
+int idSoundSystemLocal::RefreshSoundTime()
+{
+	soundTime = Sys_Milliseconds();
+	return soundTime;
+}
+
+/*
+========================
 idSoundSystemLocal::AllocateVoice
 ========================
 */
@@ -1089,8 +1154,10 @@ references is touched, and a freed sample reloads when a sound starts it again.
 */
 void idSoundSystemLocal::TrimMemory( const char* reason, int idleSeconds )
 {
-	// A decoding sample owns its buffers until it is joined.
-	FinishSampleDecodes( true );
+	// Decide what to keep before joining work. Finishing every pending decode here
+	// used to upload more PCM under memory pressure, even for samples about to be
+	// freed. FreeData cancels and joins its own worker; retained jobs keep ownership
+	// of their buffers and HasCpuCopy excludes unfinished decodes.
 	idList<const idSoundSample*> active;
 	for( int w = 0; w < soundWorlds.Num(); w++ )
 	{
@@ -1148,6 +1215,7 @@ void idSoundSystemLocal::TrimMemory( const char* reason, int idleSeconds )
 			case SoundTrimAction::Free:
 				freedBytes += sample->BufferSize();
 				sample->FreeData();
+				decodingSamples.Remove( sample );
 				freed++;
 				break;
 			case SoundTrimAction::ReleaseCopy:
@@ -1212,13 +1280,6 @@ void idSoundSystemLocal::EndLevelLoad( const char* mapName )
 	// game render world (and so its portal areas) exists.
 	reverb.LoadLevel( mapName, session != NULL ? session->rw : NULL );
 
-	// Upload what the job workers decoded during the load.
-	FinishSampleDecodes( true );
-	for( int i = 0; i < samples.Num(); i++ )
-	{
-		samples[i]->FinishDecode();
-	}
-
 	// Free the samples earlier levels loaded that this one did not reference.
 	int purged = 0;
 	int64 purgedBytes = 0;
@@ -1236,6 +1297,13 @@ void idSoundSystemLocal::EndLevelLoad( const char* mapName )
 	if( purged > 0 )
 	{
 		common->Printf( "%d sound samples from earlier levels freed (%.1f MB)\n", purged, purgedBytes / ( 1024.0 * 1024.0 ) );
+	}
+	// Finish only retained work. FreeData above cancels an old level's unfinished
+	// decode instead of decoding and uploading it just before throwing it away.
+	FinishSampleDecodes( true );
+	for( int i = 0; i < samples.Num(); i++ )
+	{
+		samples[i]->FinishDecode();
 	}
 /*
 	common->Printf( "----- idSoundSystemLocal::EndLevelLoad -----\n" );

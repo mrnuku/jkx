@@ -5,6 +5,7 @@
 #include <atomic>
 #include <charconv>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <stdexcept>
 #include <type_traits>
@@ -89,7 +90,7 @@ double SliderTickValue(const SliderSpec& spec,long double tick) {
 }
 TextNumberPolicy NumberPolicy(const Control& control) {
 	const auto& spec = std::get<NumberSpec>(control.widget);
-	return {spec.minimum,spec.maximum,spec.exponent,spec.integer};
+	return {spec.minimum,spec.maximum,spec.exponent,spec.integer,spec.decimals};
 }
 // A Number control's draft as its value: the parsed number, or for a text
 // field (role "text") the text itself, which must not be empty unless the
@@ -137,10 +138,10 @@ bool NativeUnsettled(const NativeTextEditorView& view) {
 #define OQ4_INTERACTION_FIELDS(X) \
 	X(document) X(focused) X(hovered) X(armed) X(pointerHeld) X(acceptHeld) X(backHeld) X(pointerArm) X(overflowed) \
 	X(items) X(order) X(parents) X(modals) X(authoredModals) X(modalToken) X(numberEpoch) X(modalBlocked) X(focusPending) X(pointerPresentation) \
-	X(pendingFocus) X(heldNavigation) X(blockedNavigation) X(feedback) X(actions) X(dragging) X(popup) X(highlight) \
+	X(pendingFocus) X(heldNavigation) X(blockedNavigation) X(feedback) X(actions) X(cues) X(dragging) X(popup) X(highlight) \
 	X(pointerOption) X(armedOption) X(pointerFraction) X(dragPreview) X(popupAcceptArm) X(nativeControl) \
     X(pointerScrollThumb) X(scrollGrabFraction) X(scrollSource) X(scrollCommands) X(pointerChoiceTrack) X(choiceScrollArm) X(popupToken) \
-    X(popupMeasured) X(lostFocus) X(focusBounds)
+    X(popupMeasured) X(lostFocus) X(focusBounds) X(scrollViewports) X(containerFocus)
 Interaction::Interaction() : authority(ProposalToken()) {}
 Interaction::~Interaction() = default;
 Interaction::Interaction(const Interaction& other) : authority(other.authority), candidate(true) {
@@ -208,14 +209,19 @@ void Interaction::Reset(const DocumentModel& model) {
 	nativeModel.reset(); nativeControl.clear();
 	document = model.id; focused.clear(); hovered.clear(); armed.clear();
 	CancelGesture(); pointerOption.clear(); pointerFraction.reset();
-	items.clear(); order.clear(); parents.clear(); modals.clear(); feedback.clear(); actions.clear(); overflowed = false;
+	items.clear(); order.clear(); parents.clear(); modals.clear(); feedback.clear(); actions.clear(); cues.clear(); overflowed = false;
 	authoredModals.clear(); modalBlocked = focusPending = pointerPresentation = false; pendingFocus.clear();
-	lostFocus.clear(); focusBounds = {};
+	lostFocus.clear(); focusBounds = {}; scrollViewports.clear(); containerFocus.clear();
 	modalToken = ProposalToken(); numberEpoch = ProposalToken(); blockedNavigation = heldNavigation;
 	std::vector<std::pair<const Node*,std::string>> pending{{&model.root,{}}};
 	while (!pending.empty()) {
 		const auto [node,parent] = pending.back(); pending.pop_back(); parents[node->id] = parent;
-		if (node->control) { items[node->id].control = *node->control; order.push_back(node->id); }
+		if (node->control) {
+			items[node->id].control = *node->control; order.push_back(node->id);
+			if (node->control->role == ControlRole::Scrollbar)
+				if (const auto* scroll = std::get_if<ScrollSpec>(&node->control->widget); scroll && !scroll->viewport.empty())
+					scrollViewports.insert(scroll->viewport);
+		}
 		if (node->modal) authoredModals.emplace(node->id,*node->modal);
 		for (auto it = node->children.rbegin(); it != node->children.rend(); ++it) pending.push_back({&*it,node->id});
 	}
@@ -235,12 +241,14 @@ bool Interaction::SetReadbacks(const std::map<std::string,ControlReadback>& read
 		if (!ValidStateValue(value.value) || !expression || value.value.index() != expression->type ||
 			(item.control.role != ControlRole::Toggle && value.mixed)) { error = "Invalid control readback type"; return false; }
 		if (item.control.role == ControlRole::Choice) {
+			if (value.context.has_value() != item.control.context.has_value() ||
+				(value.context && !ValidStateValue(*value.context))) { error = "Invalid choice context"; return false; }
 			const auto options = std::get<ChoiceSpec>(item.control.widget).options.size();
 			if (value.enabledOptions.size() != options || (!value.optionLabels.empty() && value.optionLabels.size() != options) ||
 				(value.optionCount && *value.optionCount > options)) {
 				error = "Invalid choice availability"; return false;
 			}
-		} else if (!value.enabledOptions.empty() || !value.optionLabels.empty() || value.optionCount) {
+		} else if (!value.enabledOptions.empty() || !value.optionLabels.empty() || value.optionCount || value.context) {
 			error = "Unexpected choice availability"; return false;
 		}
 	}
@@ -250,7 +258,9 @@ bool Interaction::SetReadbacks(const std::map<std::string,ControlReadback>& read
 	std::map<std::string,std::uint64_t> revisions;
 	for (const auto& [id,value] : readbacks) {
 		const auto& item = items.at(id);
-		if ((item.number || item.control.context) && (!item.readback || item.readback->value != value.value)) {
+		const bool contextChanged = item.control.context && (!item.readback || (item.control.role == ControlRole::Choice ?
+			item.readback->context != value.context : item.readback->value != value.value));
+		if (contextChanged || (item.number && (!item.readback || item.readback->value != value.value))) {
 			const auto revision = ProposalToken();
 			if (!revision) { error = "Control readback identity exhausted"; return false; }
 			revisions.emplace(id,revision);
@@ -259,15 +269,18 @@ bool Interaction::SetReadbacks(const std::map<std::string,ControlReadback>& read
 	for (const auto& [id,value] : readbacks) {
 		auto& item = items.at(id);
 		const bool changed = !item.readback || item.readback->value != value.value;
+		const bool contextChanged = item.control.context && (!item.readback || (item.control.role == ControlRole::Choice ?
+			item.readback->context != value.context : changed));
 		// An open list whose labels or length change closes: its rows moved
 		// under the pointer and the highlight.
 		if (popup == id && item.readback && (item.readback->optionLabels != value.optionLabels ||
-			item.readback->optionCount != value.optionCount)) CancelGesture();
+			item.readback->optionCount != value.optionCount || contextChanged)) CancelGesture();
         if(popup==id && HasChoiceBar(item.control) && (changed || item.readback->enabledOptions!=value.enabledOptions))CancelGesture();
 		item.readback = value;
-		if (changed && item.control.context) {
+		if (contextChanged) {
 			item.contextToken = revisions.at(id);
 			if (armed == id) { armed.clear(); armedOption.clear(); popupAcceptArm = false; }
+			item.pending.reset(); item.proposalToken = 0; item.rejected.reset();
 		}
 		if (changed && item.number) item.number->draftRevision = revisions.at(id);
 		if (changed && item.number && item.number->native) DropNumberNative(id,item);
@@ -469,10 +482,10 @@ void Interaction::Activate(const std::string& id) {
 	switch (item.control.role) {
 		case ControlRole::Button: Queue({ControlAction::Kind::Activate,document,id,item.control.action,item.control.event}); break;
 		case ControlRole::Toggle: Propose(id,item.readback->mixed && !item.pending ? true : !std::get<bool>(EditingValue(item))); break;
-		case ControlRole::Choice: OpenPopup(id); break;
+		case ControlRole::Choice: OpenPopup(id); if (popup == id) Cue(id); break;
 		case ControlRole::Scrollbar: break;
 		case ControlRole::Slider: break; // Value changes have their own semantics.
-		case ControlRole::Number: { std::string unused; BeginNumberEdit(id,unused); break; }
+		case ControlRole::Number: { std::string unused; if (BeginNumberEdit(id,unused)) Cue(id); break; }
 	}
 }
 bool Interaction::AcknowledgeProposal(const std::string& id, std::uint64_t token, bool accepted) {
@@ -1287,7 +1300,8 @@ void Interaction::Pointer(bool down) {
 		if (pointerHeld) return;
 		pointerHeld = true;
 		if (!popup.empty()) {
-			if (hovered != popup) { CancelGesture(); Refresh(); return; }
+			// A press away from an open list closes it, as Back does.
+			if (hovered != popup) { const auto closed = popup; CancelGesture(); Cue(closed); Refresh(); return; }
 			if (!armed.empty()) return; // The matching keyboard release owns this arm.
 			const auto& item = items.at(popup); const auto& options = std::get<ChoiceSpec>(item.control.widget).options;
             if(pointerChoiceTrack) {
@@ -1383,14 +1397,18 @@ void Interaction::Input(MenuInput input, bool down) {
 		}
 	} else if (input == MenuInput::Back) {
 		if (down && !backHeld) {
-			if (!popup.empty() || !dragging.empty() || (!armed.empty() && items.at(armed).control.role==ControlRole::Scrollbar)) CancelGesture();
+			// Back closing an open list or an edit answers as an activation;
+			// dropping a drag, a scroll grab or an unfinished composition does not.
+			if (!popup.empty() || !dragging.empty() || (!armed.empty() && items.at(armed).control.role==ControlRole::Scrollbar)) {
+				const auto closed = popup; CancelGesture(); if (!closed.empty()) Cue(closed);
+			}
 			// Back first cancels an edit; an editor left with nothing to cancel
 			// lets Back through rather than swallowing it.
 			else if (items.contains(focused) && items.at(focused).number && !IdleNumber(items.at(focused))) {
 				auto& item = items.at(focused);
 				if (item.number->buffer.Composition()) {
 					item.number->buffer.CancelComposition(); item.number->identity.revision = item.number->draftRevision = ProposalToken();
-				} else RetireNumber(focused,item);
+				} else { RetireNumber(focused,item); Cue(focused); }
 			}
 			else if (!modalBlocked) {
 				armed.clear();
@@ -1525,19 +1543,57 @@ void Interaction::Navigate(MenuInput input) {
 		if (const auto lost = items.find(lostFocus); lost != items.end()) {
 			// A copy: Focus forgets the lost control as it takes the focus.
 			if (Eligible(lostFocus)) { Focus(std::string(lostFocus)); return; }
-			const auto explicitTarget = lost->second.control.navigation.find(name);
-			auto next = explicitTarget != lost->second.control.navigation.end() && Eligible(explicitTarget->second) ? explicitTarget->second :
-				ordered ? Following(lostFocus,input) : focusBounds.visible ? Toward(focusBounds,lostFocus,input) : std::string{};
+			auto next = Authored(lostFocus,name);
+			if (next.empty()) next = ordered ? Following(lostFocus,input) : focusBounds.visible ? Toward(focusBounds,lostFocus,input) : std::string{};
 			if (!next.empty()) { Focus(next); return; }
 		}
 		if (input == MenuInput::Previous) { for (auto it = order.rbegin(); it != order.rend(); ++it) if (Eligible(*it)) { Focus(*it); return; } }
 		Focus(First()); return;
 	}
 	const auto& item = items.at(focused);
-	const auto explicitTarget = item.control.navigation.find(name);
-	if (explicitTarget != item.control.navigation.end() && Eligible(explicitTarget->second)) { Focus(explicitTarget->second); return; }
-	const auto next = ordered ? Following(focused,input) : Toward(item.bounds,focused,input);
+	if (const auto authored = Authored(focused,name); !authored.empty()) { Focus(authored); return; }
+	// A control that names itself in a direction is an authored edge: the
+	// focus stays rather than looking for the nearest control that way.
+	if (const auto edge = item.control.navigation.find(name); edge != item.control.navigation.end() && edge->second == focused) return;
+	const auto next = ordered ? Following(focused,input) : Remembered(Toward(item.bounds,focused,input));
 	if (!next.empty()) Focus(next);
+}
+std::string Interaction::Container(const std::string& id) const {
+	if (scrollViewports.empty()) return {};
+	for (auto parent = parents.find(id); parent != parents.end() && !parent->second.empty(); parent = parents.find(parent->second))
+		if (scrollViewports.contains(parent->second)) return parent->second;
+	return {};
+}
+std::string Interaction::Remembered(const std::string& next) const {
+	const auto container = next.empty() ? std::string{} : Container(next);
+	if (container.empty() || container == Container(focused)) return next;
+	const auto found = containerFocus.find(container);
+	return found != containerFocus.end() && found->second != next && Eligible(found->second) ? found->second : next;
+}
+std::string Interaction::Authored(const std::string& from, const char* name) const {
+	std::set<std::string> visited{from};
+	std::string hidden;
+	for (auto found = items.find(from); found != items.end();) {
+		const auto target = found->second.control.navigation.find(name);
+		if (target == found->second.control.navigation.end() || !visited.insert(target->second).second) break;
+		if (Eligible(target->second)) return target->second;
+		if (hidden.empty()) hidden = target->second;
+		found = items.find(target->second);
+	}
+	// A step across to a row that is hidden lands on the row that took its
+	// place: the next one its column shows below it, else above. Without
+	// this the step went looking for the nearest control that way, which
+	// from a settings column is a tab.
+	if (!hidden.empty() && (!std::strcmp(name,"left") || !std::strcmp(name,"right"))) for (const char* along : {"down","up"}) {
+		std::set<std::string> walked{from,hidden};
+		for (auto found = items.find(hidden); found != items.end();) {
+			const auto target = found->second.control.navigation.find(along);
+			if (target == found->second.control.navigation.end() || !walked.insert(target->second).second) break;
+			if (Eligible(target->second)) return target->second;
+			found = items.find(target->second);
+		}
+	}
+	return {};
 }
 std::string Interaction::Following(const std::string& from, MenuInput input) const {
 	const auto current = std::find(order.begin(),order.end(),from)-order.begin();
@@ -1569,7 +1625,10 @@ void Interaction::Refresh() {
 		// one a restore holds back for layout is not lost.
 		if (!focusPending && !focused.empty()) lostFocus = focused;
 		focused.clear();
-	} else { lostFocus.clear(); focusBounds = items.at(focused).bounds; }
+	} else {
+		lostFocus.clear(); focusBounds = items.at(focused).bounds;
+		if (const auto container = Container(focused); !container.empty()) containerFocus[container] = focused;
+	}
 	if (!Eligible(hovered)) hovered.clear();
 	if (!Eligible(armed)) armed.clear();
 	for (auto& [id,item] : items) {
@@ -1589,10 +1648,15 @@ void Interaction::Queue(ControlAction action) {
 		const auto found = items.find(action.node);
 		if (found != items.end() && found->second.control.context) action.contextToken = found->second.contextToken;
 	}
-	if (!modalToken || actions.size() >= 256) overflowed = true;
-	else actions.push_back(std::move(action));
+	if (!modalToken || actions.size() >= 256) { overflowed = true; return; }
+	// Every queued activation, Back and value change answers once, except a
+	// value slider's step: a stock sliderDef ran no action as its value moved.
+	const auto found = items.find(action.node);
+	if (action.kind == ControlAction::Kind::Back || found == items.end() || found->second.control.role != ControlRole::Slider) Cue(action.node);
+	actions.push_back(std::move(action));
 }
 std::vector<ControlFeedback> Interaction::TakeFeedback() { std::vector<ControlFeedback> result; result.swap(feedback); return result; }
+std::vector<ControlCue> Interaction::TakeCues() { std::vector<ControlCue> result; result.swap(cues); return result; }
 std::vector<ControlAction> Interaction::TakeActions() { std::vector<ControlAction> result; result.swap(actions); overflowed = false; return result; }
 InteractionSnapshot Interaction::Capture() const {
 	InteractionSnapshot result;
@@ -1647,7 +1711,7 @@ bool Interaction::Restore(const InteractionSnapshot& snapshot, std::string& erro
 	candidate.lostFocus.clear(); candidate.focusBounds = {};
 	candidate.pointerOption.clear(); candidate.pointerFraction.reset();
 	for (auto& [id,item] : candidate.items) { item.pending.reset(); item.rejected.reset(); item.proposalToken = 0; item.number.reset(); }
-	candidate.feedback.clear(); candidate.actions.clear(); candidate.overflowed = false;
+	candidate.feedback.clear(); candidate.actions.clear(); candidate.cues.clear(); candidate.overflowed = false;
 	for (auto& [id,item] : candidate.items) item.control.enabled = snapshot.enabled.at(id);
 	// A host-source update may disable the saved selection. Fresh projected
 	// bounds choose the fallback; stale pre-restore geometry is not consulted.

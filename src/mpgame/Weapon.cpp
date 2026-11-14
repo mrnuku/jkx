@@ -148,7 +148,12 @@ void rvViewWeapon::Restore( idRestoreGame *savefile ) {
 	int i;
 	int num;
 	savefile->ReadInt ( num );
-	if ( num < 0 || num > MAX_SAVEGAME_GUI_EVENTS ) {
+	// openQ4: bounded by the bytes left, each event being at least its length,
+	// not by a fixed cap. Saves from every build hold however many events the
+	// weapon queued, and before UpdateGUI dropped them a weapon without a view
+	// GUI queued one per shot or switch, so real saves carry hundreds (#192).
+	const int remaining = savefile->RemainingBytes();
+	if ( num < 0 || ( remaining >= 0 && num > remaining / (int)sizeof( int ) ) ) {
 		savefile->Error( "rvViewWeapon::Restore: invalid pending GUI event count %d", num );
 	}
 	pendingGUIEvents.SetNum ( num );
@@ -665,6 +670,7 @@ rvWeapon::rvWeapon ( void ) {
 	memset ( &animDoneTime, 0, sizeof(animDoneTime) );
 	memset ( &wsfl, 0, sizeof(wsfl) );
 	memset ( &wfl, 0, sizeof(wfl) );
+	netRaiseStartTime = -1;
 
 	hitscanAttackDef = -1;
 	
@@ -736,7 +742,15 @@ void rvWeapon::Init( idPlayer* _owner, const idDeclEntityDef* def, int _weaponIn
 		
 		spawnArgs.Copy ( *modDict );
    	}
-   	
+
+	// openQ4: multiplayer weapons that fire straight from the ammo pool stay
+	// that way. The weapon mods a buying mode sells were made for single
+	// player's clips (the nailgun's rate-of-fire mod brings a 100-nail one);
+	// their clip would only add a reload to a weapon that has none.
+	if ( mods && gameLocal.isMultiplayer && weaponDef->dict.GetInt( "clipSize" ) == 0 ) {
+		spawnArgs.SetInt( "clipSize", 0 );
+	}
+
    	// Associate the weapon with the view model
 	viewModel->weapon = this;
 }
@@ -1078,7 +1092,8 @@ void rvWeapon::InitLights ( void ) {
 // dluetscher: added detail levels to render lights
 		light->detailLevel = DEFAULT_LIGHT_DETAIL_LEVEL;
 // dluetscher: changed lights to no shadow for performance reasons
-		light->noShadows = cvarSystem->GetCVarInteger("com_machineSpec") < 3;
+// openQ4: the flashlight casts on every preset that draws shadows
+		light->noShadows = !G_FlashlightShadowsEnabled();
 // RAVEN END
 		light->pointLight = spawnArgs.GetBool( "flashlightPointLight", "1" );
 		if ( !light->pointLight ) {
@@ -2874,7 +2889,15 @@ void rvWeapon::UpdateGUI( void ) {
 	}
 	
 	gui = viewModel->GetRenderEntity()->gui[0];
-	if ( !gui || status == WP_HOLSTERED ) {
+	if ( !gui ) {
+		// openQ4: nothing can receive these. The blaster, gauntlet, grenade launcher,
+		// lightning gun and dark matter gun have no view GUI, and the next weapon that
+		// has one posts its own weapon_init. Retail kept them, so the queue grew with
+		// every shot and switch and was written into every save (#192).
+		viewModel->pendingGUIEvents.Clear();
+		return;
+	}
+	if ( status == WP_HOLSTERED ) {
 		return;
 	}
 	int g;
@@ -2947,10 +2970,35 @@ void rvWeapon::UpdateCrosshairGUI( idUserInterface* gui ) const {
 // Original Block
 	//gui->SetStateString ( "crossImage", spawnArgs.GetString ( "mtr_crosshair" ) );
 // RAVEN END
-	gui->SetStateString( "crossColor", g_crosshairColor.GetString() );
+	// openQ4: the animated crosshair draws the design itself, so the GUI's
+	// copy of it goes transparent while its windows keep choosing the cursor
+	gui->SetStateString( "crossColor", rvAnimatedCrosshair::CursorColor( g_crosshairCustom.GetBool() ? g_crosshairCustomFile.GetString() : spawnArgs.GetString( "mtr_crosshair" ) ) );
 	gui->SetStateInt( "crossOffsetX", spawnArgs.GetInt( "crosshairOffsetX", "0" ) );
 	gui->SetStateInt( "crossOffsetY", spawnArgs.GetInt( "crosshairOffsetY", "0" ) );
  	gui->StateChanged( gameLocal.time );
+}
+
+/*
+================
+rvWeapon::GetCrosshairSignals
+
+openQ4: presentation only.  Read on drawn frames by the animated crosshair;
+nothing here is saved, sent or fed back into the weapon.
+================
+*/
+void rvWeapon::GetCrosshairSignals( crosshairSignals_t &signals ) const {
+	signals.design = g_crosshairCustom.GetBool() ? g_crosshairCustomFile.GetString() : spawnArgs.GetString( "mtr_crosshair" );
+	signals.weaponKey = ( owner != NULL ) ? owner->GetCurrentWeapon() + 1 : 0;
+	signals.raised = !wfl.hide && ( status == WP_READY || status == WP_OUTOFAMMO || status == WP_RELOAD || status == WP_FLASHLIGHT );
+	signals.rising = !wfl.hide && status == WP_RISING;
+	signals.firing = wsfl.attack && status == WP_READY;
+	signals.reloading = ( status == WP_RELOAD );
+	signals.empty = ( status == WP_OUTOFAMMO );
+	signals.zoomed = ( owner != NULL ) && owner->IsZoomed();
+	signals.nextAttackTime = nextAttackTime;
+	signals.clip = ( clipSize > 0 ) ? ammoClip : -1;
+	signals.clipSize = clipSize;
+	GetCrosshairDetail( signals );
 }
 
 /*
@@ -3353,6 +3401,15 @@ void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuse
 		statManager->WeaponFired( owner, weaponIndex, num_attacks );
 		
 	}
+// openQ4 BEGIN
+	// A client used to wait for the server's copy of its own shot, so the tracer and impacts
+	// arrived a round trip after the muzzle flash, from where the server had the gun by then.
+	// Draw the shot now instead, from the gun drawn on this frame; Hitscan only traces and
+	// plays effects on a client.  Damage stays on the server.
+	else if ( ( altAttack ? wfl.attackAltHitscan : wfl.attackHitscan ) && PredictsOwnHitscan() ) {
+		Hitscan( altAttack ? attackAltDict : attackDict, muzzleOrigin, muzzleAxis, num_attacks, spread, power );
+	}
+// openQ4 END
 }
 
 /*
@@ -3531,6 +3588,20 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 
 	GetGlobalJointTransform( true, flashJointView, fxOrigin, fxAxis, dict.GetVector( "fxOriginOffset" ) );
 
+// openQ4 BEGIN
+	// The shooting client draws this shot itself as it predicts it (rvWeapon::Attack), so it
+	// and the server have to agree on every pellet.  Both run the shot on the same game frame,
+	// so in multiplayer the spread comes from a generator seeded by the shooter and that
+	// frame's time rather than from the shared game generator.  Single player is unchanged.
+	const int spreadSeed = idGameLocal::HitscanSpreadSeed( owner ? owner->entityNumber : 0, gameLocal.time );
+	idRandom shotRandom( spreadSeed );
+	idRandom &spreadRandom = gameLocal.isMultiplayer ? shotRandom : gameLocal.random;
+	const bool predicted = gameLocal.isClient;
+	if ( predicted ) {
+		gameLocal.NotePredictedHitscan( hitscanAttackDef );
+	}
+// openQ4 END
+
 	if ( gameLocal.isServer ) {
 
 		assert( hitscanAttackDef >= 0 );
@@ -3554,9 +3625,9 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 	idVec3 end;
 	for( i = 0; i < num_hitscans; i++ ) {
 		if( weaponDef->dict.GetBool( "machinegunSpreadStyle" ) ) {	
-			float r = gameLocal.random.RandomFloat() * idMath::PI * 2.0f;
-			float u = idMath::Sin( r ) * gameLocal.random.CRandomFloat() * spread * 16;
-			r = idMath::Cos( r ) * gameLocal.random.CRandomFloat() * spread * 16;
+			float r = spreadRandom.RandomFloat() * idMath::PI * 2.0f;
+			float u = idMath::Sin( r ) * spreadRandom.CRandomFloat() * spread * 16;
+			r = idMath::Cos( r ) * spreadRandom.CRandomFloat() * spread * 16;
 #ifdef _XBOX
 			end = muzzleOrigin + ( ( 8192 * 16 ) * muzzleAxis[ 0 ] );
 			end += ( r * muzzleAxis[ 1 ] );
@@ -3585,8 +3656,8 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 				angle = (i - circleHitscans) * (idMath::TWO_PI / num_hitscans) * 2;
 			}
 			
-			float r = radius * (idMath::Cos(angle) + (gameLocal.random.CRandomFloat() * 0.2f));
-			float u = radius * (idMath::Sin(angle) + (gameLocal.random.CRandomFloat() * 0.2f));
+			float r = radius * (idMath::Cos(angle) + (spreadRandom.CRandomFloat() * 0.2f));
+			float u = radius * (idMath::Sin(angle) + (spreadRandom.CRandomFloat() * 0.2f));
 			
 #ifdef _XBOX
 			end = muzzleOrigin + ( ( 8192 * 16 ) * muzzleAxis[ 0 ] );
@@ -3599,8 +3670,8 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 #endif
 			dir = end - muzzleOrigin;
 		} else {
-			ang = idMath::Sin( spreadRad * gameLocal.random.RandomFloat() );
-			spin = (float)DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat();
+			ang = idMath::Sin( spreadRad * spreadRandom.RandomFloat() );
+			spin = (float)DEG2RAD( 360.0f ) * spreadRandom.RandomFloat();
 			//RAVEN BEGIN
 			//asalmon: xbox must use the muzzleAxis so the aim can be adjusted for aim assistance
 #ifdef _XBOX
@@ -3612,7 +3683,20 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 		}
 		dir.Normalize();
 
-		gameLocal.HitScan( dict, muzzleOrigin, dir, fxOrigin, owner, false, 1.0f, NULL, areas );
+// openQ4 BEGIN
+		idEntity *hit;
+		if ( predicted ) {
+			hit = gameLocal.HitScan( dict, muzzleOrigin, dir, fxOrigin, owner, false, 1.0f, NULL, NULL, idGameLocal::HITSCAN_EFFECTS_PREDICTED );
+		} else {
+			hit = gameLocal.HitScan( dict, muzzleOrigin, dir, fxOrigin, owner, false, 1.0f, NULL, areas );
+		}
+		if ( i == 0 && net_mpHitscanDebug.GetBool() ) {
+			LogHitscanDebug( predicted ? "predicted" : "server", hitscanAttackDef, fxOrigin, dir, spreadSeed, hit );
+		}
+		if ( predicted ) {
+			continue;
+		}
+// openQ4 END
 
 		if ( gameLocal.isServer ) {
 			for ( int area = 0; area < 2; area++ ) {
@@ -3634,6 +3718,59 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 		}
 	}
 }
+
+// openQ4 BEGIN
+/*
+================
+rvWeapon::PredictsOwnHitscan
+
+Only the newest predicted frame: replays of frames already shown must not draw the shot
+again, and every other entity's shots still arrive from the server.  Demo playback replays
+the recorded server copies instead.
+================
+*/
+bool rvWeapon::PredictsOwnHitscan( void ) const {
+	return gameLocal.isClient && gameLocal.isMultiplayer && gameLocal.isNewFrame &&
+		gameLocal.GetDemoState() != DEMO_PLAYING &&
+		owner != NULL && owner->entityNumber == gameLocal.localClientNum &&
+		hitscanAttackDef >= 0 && net_mpPredictHitscan.GetBool();
+}
+
+/*
+================
+rvWeapon::LogHitscanDebug
+
+gunGap is how far the shot's visual starts from the flash joint of the gun this weapon
+holds now, aimGap the angle between the shot and the view this weapon aims along now.  For
+a shot drawn when it is predicted both are what the frame itself shows (aimGap is then the
+spread); for the server's copy they grow with the round trip times the turn rate.
+================
+*/
+void rvWeapon::LogHitscanDebug( const char *kind, int hitscanDefIndex, const idVec3 &fxOrigin, const idVec3 &dir, int seed, const idEntity *hit ) const {
+	const bool local = owner != NULL && owner->entityNumber == gameLocal.localClientNum;
+	float gunGap = -1.0f;
+	float aimGap = -1.0f;
+	if ( local && viewModel && flashJointView != INVALID_JOINT ) {
+		// The shot's visual starts at the flash joint moved by the hit-scan's own offset.
+		const idDeclEntityDef *def = static_cast<const idDeclEntityDef *>( declManager->DeclByIndex( DECL_ENTITYDEF, hitscanDefIndex, false ) );
+		idVec3 flashOrigin;
+		idMat3 flashAxis;
+		const_cast<rvWeapon *>( this )->GetGlobalJointTransform( true, flashJointView, flashOrigin, flashAxis,
+			def ? def->dict.GetVector( "fxOriginOffset" ) : vec3_origin );
+		gunGap = ( fxOrigin - flashOrigin ).Length();
+		// A received direction is quantized and not quite unit length, and acos of a dot
+		// product near 1 amplifies that; the cross and dot products keep it small.
+		idVec3 aim = dir;
+		aim.Normalize();
+		aimGap = RAD2DEG( idMath::ATan( aim.Cross( playerViewAxis[ 0 ] ).Length(), aim * playerViewAxis[ 0 ] ) );
+	}
+	// hit is the entity the trace stopped on, -1 for none; actor says whether that counts as a body.
+	gameLocal.Printf( "MP_HITSCAN kind=%s client=%d owner=%d local=%d def=%d time=%d newFrame=%d seed=%d fx=%.2f,%.2f,%.2f dir=%.5f,%.5f,%.5f gunGap=%.2f aimGap=%.3f hit=%d actor=%d\n",
+		kind, gameLocal.isClient ? 1 : 0, owner ? owner->entityNumber : -1, local ? 1 : 0, hitscanDefIndex, gameLocal.time,
+		gameLocal.isNewFrame ? 1 : 0, seed, fxOrigin.x, fxOrigin.y, fxOrigin.z, dir.x, dir.y, dir.z, gunGap, aimGap,
+		hit ? hit->entityNumber : -1, hit && hit->IsType( idActor::GetClassType() ) ? 1 : 0 );
+}
+// openQ4 END
 
 /*
 ================
@@ -3841,7 +3978,29 @@ rvWeapon::NetCatchup
 ================
 */
 void rvWeapon::NetCatchup( void ) {
+	netRaiseStartTime = -1;
+	if ( gameLocal.isMultiplayer && net_mpHitscanDebug.GetBool() ) {
+		gameLocal.Printf( "MP_WEAPON catchup client=%d owner=%d local=%d time=%d status=%d\n",
+			gameLocal.isClient ? 1 : 0, owner ? owner->entityNumber : -1,
+			owner != NULL && owner->entityNumber == gameLocal.localClientNum ? 1 : 0, gameLocal.time, (int)status );
+	}
 	ExecuteState ( "NetCatchup" );
+}
+
+/*
+================
+rvWeapon::SetNetRaiseStartTime
+
+openQ4: the server makes a player's weapon for a new life and raises it on its own frame,
+but a client learns of the respawn from a snapshot while it predicts ahead of that frame.
+Starting the client's raise when the snapshot arrives would make it ready late, and the
+catch-up it used to take instead made it ready at once, firing shots the server never
+fired.  The raise the weapon starts next is played from this game time instead, so its
+animation, and the ready frame AnimDone derives from it, match the server's.
+================
+*/
+void rvWeapon::SetNetRaiseStartTime( int time ) {
+	netRaiseStartTime = time;
 }
    
 /*
@@ -3864,16 +4023,34 @@ void rvWeapon::PlayAnim( int channel, const char *animname, int blendFrames ) {
 		viewAnimator->Clear( channel, gameLocal.time, FRAME2MS( blendFrames ) );
 		animDoneTime[channel] = 0;
 	} else {
+		// openQ4: every raise state sets WP_RISING and then plays its "raise", so this is
+		// the raise a weapon made for a new life starts; see SetNetRaiseStartTime.
+		int startTime = gameLocal.time;
+		const bool raise = status == WP_RISING;
+		if ( raise && netRaiseStartTime >= 0 ) {
+			startTime = Min( netRaiseStartTime, gameLocal.time );
+		}
+		if ( raise ) {
+			netRaiseStartTime = -1;
+		}
+
 		viewModel->Show();
-		viewAnimator->PlayAnim( channel, anim, gameLocal.time, FRAME2MS( blendFrames ) );
+		viewAnimator->PlayAnim( channel, anim, startTime, FRAME2MS( blendFrames ) );
 		animDoneTime[channel] = viewAnimator->CurrentAnim( channel )->GetEndTime();
 		
 		// Play the animation on the world model as well
 		if ( worldAnimator ) {
 			worldAnimator->GetAnim( animname );
 			if ( anim ) {
-				worldAnimator->PlayAnim( channel, anim, gameLocal.time, FRAME2MS( blendFrames ) );
+				worldAnimator->PlayAnim( channel, anim, startTime, FRAME2MS( blendFrames ) );
 			}
+		}
+
+		if ( raise && gameLocal.isMultiplayer && net_mpHitscanDebug.GetBool() ) {
+			gameLocal.Printf( "MP_WEAPON raise client=%d owner=%d local=%d time=%d start=%d done=%d\n",
+				gameLocal.isClient ? 1 : 0, owner ? owner->entityNumber : -1,
+				owner != NULL && owner->entityNumber == gameLocal.localClientNum ? 1 : 0,
+				gameLocal.time, startTime, animDoneTime[channel] );
 		}
 	}
 }

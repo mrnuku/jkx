@@ -12,6 +12,7 @@
 #include <vector>
 #include <variant>
 #include "Vector.h"
+#include "ModelScene.h"
 
 namespace openq4::ui {
 
@@ -32,6 +33,17 @@ using PresentationLookup = std::function<bool(const std::string&, int, StateValu
 struct StateDeclaration {
 	StateValue initial;
 	std::string cvar; // Optional read-only host source; empty means application-owned.
+	// Optional read-only view source: "aspect" is the window safe area's width
+	// over its height (the view's, without insets), "text" the text size it
+	// applies (1 to 2) and "safeLeft", "safeTop", "safeRight" and "safeBottom"
+	// the safe area's insets from the view's edges in dp, all refreshed as the
+	// runtime lays the document out.
+	std::string view;
+	// Application string refreshed by the public GUI SetKeyBindingNames call.
+	// This is a binding lookup, never a command to execute. Applications can
+	// temporarily replace it (for example, with the key-capture instruction).
+	std::string keyBinding;
+	bool HostSourced() const { return !cvar.empty() || !view.empty(); }
 };
 struct Expression {
 	std::string op, state;
@@ -43,6 +55,29 @@ struct Expression {
 	int component = -1; // Scalar aliases have no component; vectors require one.
 	bool inputValue = false; // Invocation-local operand; never application state.
 };
+inline Expression ModelNumber(double value) { Expression result; result.literal=value; return result; }
+inline Expression ModelText() { Expression result; result.literal=std::string(); result.type=2; return result; }
+template<std::size_t N>
+std::array<Expression,N> ModelNumbers(const std::array<double,N>& values) {
+    std::array<Expression,N> result;
+    for (std::size_t i=0;i<N;++i) result[i]=ModelNumber(values[i]);
+    return result;
+}
+struct ModelPartSpec {
+    Expression model=ModelText(), skin=ModelText(), animation=ModelText(), animationClass=ModelText();
+    std::string joint;
+};
+struct ModelLightSpec {
+    std::array<Expression,3> origin=ModelNumbers<3>({-128,0,0}), colour=ModelNumbers<3>({1,1,1});
+};
+struct ModelSceneSpec {
+    std::vector<ModelPartSpec> parts;
+    std::vector<ModelLightSpec> lights;
+    std::array<Expression,3> origin{}, rotation{}, camera=ModelNumbers<3>({-128,0,0});
+    std::array<Expression,4> outline{}, rimlight{}, brightSkin{};
+    Expression fov=ModelNumber(90), outlineWidth=ModelNumber(2);
+};
+bool ResolveModelScene(const ModelSceneSpec&, const StateValues&, ModelScene&, std::string& error);
 // Typed public presentation values are independent of CSS and application
 // State(). Boolean values occupy data[0] as 0/1; unused components stay zero.
 enum class PresentationType { Number, Boolean, String, Vector2, Vector3, Vector4 };
@@ -104,6 +139,20 @@ bool ValidImageSource(const std::string& source);
 // sigma) and `backdrop-saturate` (0..1), or its speed streak `backdrop-streak`
 // (0..1, The Awakening's speeder blur); "none" when none applies.
 std::string BackdropFilterCss(const Value* blur, const Value* saturate, const Value* streak = nullptr);
+struct Node;
+// A node's signal fault, RmlUi's `glitch(<dither> <strength> <phase>)` in the
+// same backdrop-filter: `backdrop-dither` (0..1, an ordered dither of the
+// view beneath), `backdrop-glitch` (0..1, a digital fault over it) and
+// `backdrop-glitch-phase` (the fault's arrangement, a new one at each whole
+// number). Empty unless the node declares one. The filter stands at any
+// values, none included: they animate as paint, never as style.
+std::string BackdropFaultCss(const Node& node);
+// A node's whole authored backdrop-filter: its soft focus or streak, then its
+// signal fault. Empty when it has none.
+std::string NodeBackdropFilterCss(const Node& node);
+// The index of a signal fault property in dither, strength, phase order; -1
+// for any other name.
+int BackdropFaultIndex(const std::string& name);
 enum class ControlState { Default, Hover, Focus, Pressed, Disabled };
 enum class ControlRole { Button, Toggle, Slider, Choice, Number, Scrollbar };
 struct ToggleSpec {
@@ -155,6 +204,7 @@ struct NumberSpec {
 	double minimum = 0, maximum = 1;
 	bool exponent = true;
 	bool integer = false; // New proposals must represent an exact decimal integer.
+	int decimals = -1;    // New proposals have at most this many decimal places; -1 has no limit.
 	// A text field (role "text"): the same editor, but its value is the
 	// draft's text itself, a non-empty single line within maxBytes, and it
 	// has no numeric bounds or syntax.
@@ -180,7 +230,7 @@ struct Control {
 	std::variant<std::monostate, ToggleSpec, SliderSpec, ChoiceSpec, NumberSpec, ScrollSpec> widget;
 	// Buttons only: the detail this control names (DocumentModel::detail).
 	std::optional<double> detail;
-	// Buttons may name the current subject of an activation. A changed context
+	// Buttons and choices may name the current subject/catalog of an activation. A changed context
 	// cancels a held press and invalidates queued work, even if it changes back.
 	std::optional<Expression> context;
 	// Buttons may name the verb the prompt bar shows for Accept while they hold
@@ -196,6 +246,8 @@ struct Control {
 // than 555 dp into the card's containing block; 6 dp under a focused control,
 // over it when the card would cross the view's edge; always 16 dp inside the
 // view. The card holds no controls and the runtime owns its left and top.
+// Without a card (empty) only the state follows the subject: the document's
+// bindings show what it names in place, as a page section's summary does.
 struct DetailSpec {
 	std::string state, card;
 	double none = -1;
@@ -209,6 +261,7 @@ struct ControlReadback {
 	// options. An absent count means every option.
 	std::vector<std::string> optionLabels;
 	std::optional<std::size_t> optionCount;
+	std::optional<std::string> context; // Choice catalog identity, independent of its selected value.
 	bool operator==(const ControlReadback&) const = default;
 };
 struct ModalSpec {
@@ -227,6 +280,7 @@ struct Node {
 	std::optional<std::vector<VectorPath>> mask;
 	std::optional<Control> control;
 	std::optional<ModalSpec> modal;
+	std::optional<ModelSceneSpec> model;
 };
 // UV translation and centre scaling use normalized texture coordinates.
 bool HasImageCoordinates(const Node& node);

@@ -49,10 +49,14 @@ const temporalPresentationFrameState_t &R_TemporalPresentation_GetFrameState( vo
 int R_TemporalPresentation_EffectiveScreenFraction( void );
 bool R_TemporalPresentation_DynamicResolutionRequested( void );
 bool R_TemporalPresentation_TemporalAARequested( void );
+// The history slot of the view being prepared: 1 for a VR frame's right eye, else 0 (VR-05).
+int R_TemporalPresentation_HistorySlot( void );
 bool R_TemporalPresentation_ScreenSpaceEffectsRequested( void );
 // openQ4 VR: the presentation extent follows the eye or virtual-screen target
 // the front end is rendering to (idRenderSystem::SetVRRenderTarget).
 void R_TemporalPresentation_SetVRExtent( int width, int height );
+// backend: a VR target command restores the state its target was built with
+void R_TemporalPresentation_SetVRTargetState( int width, int height, bool temporalAA );
 const char *R_TemporalPresentation_DecisionName( temporalResolutionDecision_t decision );
 
 // Temporal image histories use a generation separate from delayed GPU timing.
@@ -103,7 +107,27 @@ typedef struct temporalOwnershipStats_s {
 } temporalOwnershipStats_t;
 
 void R_TemporalPresentation_RecordOwnership( const temporalOwnershipStats_t &stats );
+
+// How each temporal-resolve command ended, counted cumulatively for the REN-04
+// qualification (rendererTemporalPresentationStatus; "reset" clears them).
+typedef enum {
+	TEMPORAL_RESOLVE_HISTORY = 0,	// blended with valid history and wrote the next one
+	TEMPORAL_RESOLVE_SEEDED,		// wrote fresh history without reading any
+	TEMPORAL_RESOLVE_CAPTURE,		// screenshot or save preview: spatial, history untouched
+	TEMPORAL_RESOLVE_SPATIAL,		// temporal AA off: scaling or screen-space present only
+	TEMPORAL_RESOLVE_FALLBACK,		// temporal AA on, presented spatially (reason recorded)
+	TEMPORAL_RESOLVE_OUTCOME_COUNT
+} temporalResolveOutcome_t;
+
+// velocity: -1 = no vector pass, 0 = none drawn, 1 = partial, 2 = complete
+void R_TemporalPresentation_RecordResolve( temporalResolveOutcome_t outcome,
+	const char *fallbackReason, int velocity );
 void R_TemporalPresentation_FinalizeViewProjection( struct viewDef_s *viewDef );
+// The sub-pixel offset the view's projection actually applies, as a fraction
+// of the scene extent: a point at unjittered position uv is drawn at
+// uv - jitterUV (bottom-left origin). Zero without temporal jitter.
+void R_TemporalPresentation_AppliedJitterUV( const struct viewDef_s *viewDef,
+	float jitterUV[2] );
 unsigned long long R_TemporalPresentation_ViewIdentity(
 	const struct viewDef_s *viewDef );
 const char *R_TemporalPresentation_HistoryResetReasonName(
@@ -111,4 +135,18 @@ const char *R_TemporalPresentation_HistoryResetReasonName(
 
 void R_TemporalPresentation_PrintStatus_f( const idCmdArgs &args );
 
+// Motion blur keeps its own camera history, independent of temporal AA, but
+// shares the posed-surface previous positions above. Capture them when either
+// consumer wants exact skinned motion.
+bool R_TemporalPresentation_PreviousPositionsRequested( void );
+// Cumulative per-view motion blur counters written by the active backend.
+struct motionBlurStats_t &R_TemporalPresentation_MotionBlurStats( void );
+void R_TemporalPresentation_ResetMotionBlurStats( void );
+// r_motionBlurShutterMsec, clamped; 0 keeps the original per-frame blur length.
+float R_TemporalPresentation_MotionBlurShutterMsec( void );
+void R_TemporalPresentation_PrintMotionBlurStatus_f( const idCmdArgs &args );
+
 #endif /* !__TEMPORAL_PRESENTATION_H__ */
+
+void R_TemporalPresentation_SubmitFrame( void );
+void R_TemporalPresentation_RetireFrame( void );

@@ -84,13 +84,14 @@ IMAGETOOLS_SOURCE_GLOBS = [
     "imagetools/Color/*.cpp",
     "imagetools/DXT/*.cpp",
     "imagetools/ETC/*.cpp",
-    "imagetools/jpeg-6/*.c",
+    "imagetools/PNG/*.cpp",
+    "external/jpeg-6/*.c",
 ]
 
 # CPU render-geometry shared between the engine (dmap) and the renderer;
 # built as the openq4_render_geo static library
 RENDER_GEO_SOURCE_GLOBS = [
-    "render_geo/*.cpp",
+    "rendergeo/*.cpp",
 ]
 
 # renderer sources for the renderer-gl dynamic module; the loader stays
@@ -237,10 +238,10 @@ SDL3_DARWIN_SOURCES = (
     "sys/posix/posix_signal.cpp",
     "sys/posix/posix_syscon.cpp",
     "sys/posix/posix_threads.cpp",
-    "sys/osx/macosx_compat.mm",
-    "sys/osx/macosx_misc.mm",
-    "sys/osx/macosx_sdl3.cpp",
-    "sys/osx/macosx_sdl3_main.cpp",
+    "sys/macos/macos_compat.mm",
+    "sys/macos/macos_misc.mm",
+    "sys/macos/macos_sdl3.cpp",
+    "sys/macos/macos_sdl3_main.cpp",
 )
 
 LINUX_PLATFORM_SOURCES = (
@@ -277,11 +278,11 @@ DARWIN_PLATFORM_SOURCES = (
     "sys/posix/posix_signal.cpp",
     "sys/posix/posix_syscon.cpp",
     "sys/posix/posix_threads.cpp",
-    "sys/osx/macosx_compat.mm",
-    "sys/osx/macosx_event.mm",
-    "sys/osx/macosx_glimp.mm",
-    "sys/osx/macosx_misc.mm",
-    "sys/osx/macosx_sys.mm",
+    "sys/macos/macos_compat.mm",
+    "sys/macos/macos_event.mm",
+    "sys/macos/macos_glimp.mm",
+    "sys/macos/macos_misc.mm",
+    "sys/macos/macos_sys.mm",
 )
 
 
@@ -431,7 +432,7 @@ def main(argv: list[str]) -> int:
         if args.emit == "imagetools":
             # First-party backend enforces per-decoder budgets without changing
             # the bundled codec or ordinary renderer image-load behavior.
-            remove_source(source_set, ordered_sources, "src/imagetools/jpeg-6/jmemnobs.c")
+            remove_source(source_set, ordered_sources, "src/external/jpeg-6/jmemnobs.c")
         if args.emit == "renderer_gl":
             for path in RENDERER_GL_EXCLUDED_SOURCES:
                 remove_source(source_set, ordered_sources, path)

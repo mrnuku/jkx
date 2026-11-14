@@ -369,6 +369,17 @@ int main() {
     assert(plan.request.displayId==2 && plan.request.parms.width==1280 && plan.request.parms.height==720);
     assert(plan.request.restorePlacement && plan.request.windowX==1960 && plan.request.windowY==50 && !plan.request.maximized);
     assert(MatchesDisplay(plan,Observed(plan),error));Portable(plan,topology);
+    // A window that leaves fullscreen or borderless is centred on its display:
+    // the captured window sits at the display's origin, where a bordered
+    // window's title bar would be off the screen. A bordered one keeps its place.
+    {auto covering=actual;auto& w=covering.window;w.windowX=1920;w.windowY=0;w.logicalWidth=w.pixelWidth=1920;w.logicalHeight=w.pixelHeight=1080;
+     SystemDisplayPlan left;w.fullscreen=w.fullscreenDesktop=true;
+     assert(BuildDisplayRequest(values,covering,topology,left,error) && left.request.windowX==1920+320 && left.request.windowY==180);
+     assert(left.request.restorePlacement && MatchesDisplay(left,Observed(left),error));
+     w.fullscreen=w.fullscreenDesktop=false;w.borderless=true;
+     assert(BuildDisplayRequest(values,covering,topology,left,error) && left.request.windowX==1920+320 && left.request.windowY==180);
+     w.borderless=false;
+     assert(BuildDisplayRequest(values,covering,topology,left,error) && left.request.windowX==1920 && left.request.windowY==0);}
     // Vulkan's window is single-sample; r_multiSamples reaches only its scene targets.
     auto sampled=values;sampled["r_multiSamples"]=4.0;
     assert(BuildDisplayRequest(sampled,actual,topology,plan,error,false) && plan.request.parms.multiSamples==0);
@@ -478,7 +489,7 @@ def check_catalog_declarations():
     slots = f'SystemDisplayDeviceSlots = {catalog.DEVICE_SLOTS}, SystemDisplayModeSlots = {catalog.MODE_SLOTS}, SystemDisplayRefreshSlots = {catalog.REFRESH_SLOTS};'
     assert slots in header, 'the page declares different display list slot counts from the builder'
     # The page declares exactly these keys, with these types and initial values.
-    page = (ROOT / 'content/baseoq4/pak0/guis/menu/settings/system.q4ui').read_text(encoding='utf-8')
+    page = (ROOT / 'content/baseoq4/pak0/guis/menu/settings/system.rui').read_text(encoding='utf-8')
     state = json.loads(page[page.index('{'):])['state']
     declared = {key: value for key, value in state.items() if key.startswith(catalog.PREFIX)}
     assert declared == catalog.keys(), 'the page declares different display list keys'

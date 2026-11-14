@@ -10,7 +10,7 @@ import struct
 from pathlib import Path
 
 from game_layer import PACKAGED_LAYER_GAME_DIRS
-from openq4_pak import copy_file_if_changed
+from openq4_pak import OPENQ4_PACK_NAMES, copy_file_if_changed
 
 
 PRODUCT_NAME = "openQ4"
@@ -66,6 +66,13 @@ RUNTIME_BINARY_PATTERNS = (
 WINDOWS_RUNTIME_ARCHES = frozenset(("x86", "x64", "arm64"))
 BUILD_GAME_GENERATED_IGNORE_PATTERNS = (
     "*.dll.p",
+    "*.a.p",
+    "*.lib.p",
+    "*.obj",
+    "*.o",
+    "*.a",
+    "*.lib",
+    "*.exp",
 )
 SOURCE_GAME_RUNTIME_IGNORE_PATTERNS = (
     "meson.build",
@@ -436,7 +443,7 @@ def stage_build_game_directory(source_root: Path, build_root: Path) -> dict[str,
     build_runtime_game_dir = validate_runtime_directory(
         build_root / GAME_DIR_NAME, "build runtime game directory", must_exist=False,
     )
-    build_game_pk4s = [build_root / name for name in ("pak0.pk4", "pak1.pk4")]
+    build_game_pk4s = [build_root / name for name in OPENQ4_PACK_NAMES]
     staged_file_count = 0
 
     for pack in build_game_pk4s:

@@ -6,8 +6,8 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Name: openQ4
 - Author: themuffinator
 - Company: DarkMatter Productions
-- Latest available release: 0.13.2
-- Withdrawn release: 0.14.0 (tag `v0.14.000`); retain historical evidence, but do not present it as an available release. Current source changes are unreleased; see `docs/user/release-status.md`.
+- Latest available release: 0.14.1
+- Withdrawn release: 0.14.0 (tag `v0.14.000`); retain historical evidence, but do not present it as an available release. Source changes after 0.14.1 are unreleased; see `docs/user/release-status.md`.
 - Website: `www.darkmatter-quake.com`
 - Repository: `https://github.com/themuffinator/openQ4`
 - Game Sources: `src/game/` and `src/mpgame/` (SDK EULA); Awakening SP additions in `src/game/awakening/`
@@ -31,6 +31,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Dedicated server builds keep the disabled BSE manager path unless a change proves they genuinely need the full effect runtime.
 - Keep `baseoq4/` as the single unified game directory; do not split SP/MP into separate mod folders.
 - Keep repo-authored runtime overrides under `content/baseoq4/`; treat `.install/baseoq4/` as staged output rather than an editing target.
+- Follow `docs/dev/source-layout.md` for directory placement and file naming: vendored code under `src/external/` or `subprojects/`, licence notices under `LICENSES/`, single lowercase words for first-level `src/` directories, and the naming family of the surrounding code. Do not rename inherited id/Raven files to a new style. `tools/tests/repository_path_portability.py` enforces the path rules.
 - Prefer changes that match Quake 4 SDK expectations and shipped content behavior.
 - Do not hardcode map-specific positions, camera poses, or waypoints in converter or gameplay logic. Read authored positions from source map data or explicit map-scoped definitions. Keep benchmark and test coordinates in fixture data or launch configuration.
 - Document significant changes in the documentation and keep `README.md` accurate.

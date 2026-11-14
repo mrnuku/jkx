@@ -6,7 +6,7 @@ reports, testing feedback, documentation improvements, and code contributions ar
 all welcome.
 
 If you just want to play, you do **not** need to build from source — download the
-latest available release, [0.13.2](https://github.com/themuffinator/openQ4/releases/tag/v0.13.2).
+latest available release, [0.14.1](https://github.com/themuffinator/openQ4/releases/tag/v0.14.1).
 The withdrawn 0.14.0 release is not a supported download; see
 [release status](../docs/user/release-status.md).
 
@@ -148,6 +148,9 @@ powershell -ExecutionPolicy Bypass -File tools/build/meson_setup.ps1 install -C 
   `.install/baseoq4/` directory is the staged output, not an editing target.
 - **Build output:** use `builddir/` for local development artifacts and
   `.install/` for staged runtime packages.
+- **Layout and naming:** [Source Layout and Naming](../docs/dev/source-layout.md)
+  describes every top-level directory, where vendored code and licence notices
+  go, and how new files are named.
 
 ### Before Submitting a Pull Request
 

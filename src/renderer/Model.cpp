@@ -389,6 +389,11 @@ bool R_TryReadGeneratedRenderModelCache( idRenderModel &model, const char *sourc
 	const bool decoded = cacheModel->ReadLevelLoadCachePayload( *cache );
 	const bool consumedPayload = decoded && cache->Tell() == cache->Length();
 	fileSystem->CloseFile( cache );
+	if ( decoded ) {
+		// the payload now lives in the model; a caller that re-derives it
+		// purges first, which clears this again
+		cacheModel->SetGeneratedCacheContent( true );
+	}
 	if ( !consumedPayload ) {
 		fileSystem->DiscardGeneratedCache( GENERATED_CACHE_RENDER_MODEL,
 			sourcePath, parserVersion, settingsKey != NULL ? settingsKey : "" );
@@ -428,7 +433,7 @@ void R_WriteGeneratedRenderModelCache( const idRenderModel &model, const char *s
 namespace {
 	static const unsigned int STATIC_MODEL_CACHE_MAGIC = 0x5334514fU; // "OQ4S"
 	static const int STATIC_MODEL_CACHE_VERSION = 2;
-	static const unsigned int STATIC_MODEL_GENERATED_CACHE_PARSER_VERSION = 0x00010003U;	// bump when R_BuildDeformInfo's derivation changes: cache hits no longer cross-check against a fresh rebuild; 3: back-side surface ids were uninitialised before
+	static const unsigned int STATIC_MODEL_GENERATED_CACHE_PARSER_VERSION = 0x00010004U;	// bump when R_BuildDeformInfo's derivation changes: cache hits no longer cross-check against a fresh rebuild; 3: back-side surface ids were uninitialised before; 4: silhouette edges stopped at 65536
 	static const int MODEL_CACHE_MAX_NAME = 4096;
 	static const int MODEL_CACHE_MAX_MATERIAL = 4096;
 	static const int MODEL_CACHE_MAX_SURFACES = 65536;
@@ -1243,6 +1248,7 @@ idRenderModelStatic::idRenderModelStatic() {
 	fastLoad = false;
 	reloadable = true;
 	procSky = false;
+	generatedCacheContent = false;
 	levelLoadReferenced = false;
 	timeStamp = 0;
 }
@@ -3570,6 +3576,7 @@ void idRenderModelStatic::PurgeModel() {
 
 	purged = true;
 	procSky = false;
+	generatedCacheContent = false;
 }
 
 /*

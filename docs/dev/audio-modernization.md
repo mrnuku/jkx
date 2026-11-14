@@ -45,7 +45,7 @@ a protected master bus, streaming), not with any one game's tuning, which is not
 | Device loss | n/a (console first) | Device handling | Static voices stayed stopped after a reopen | Stopped voices restart at their offset |
 | Shakes and rumble | Amplitude data | Meter / RTPC | Game query returned 0; amplitude stubbed at 1 | Authored camera envelope with retail strength/range; separate audible rumble envelope |
 | Sample residency | Purged per level | Streaming banks | Every map's PCM kept for the session | Doom 3 purge rules restored |
-| Sample decode | Offline-encoded, loaded per level | Asynchronous loading | Decoded on the main thread as each shader parsed | Decoded on job workers during the level load (`s_asyncSampleDecode`) |
+| Sample decode | Offline-encoded, loaded per level | Asynchronous loading | Decoded on the main thread as each shader parsed | Decoded on job workers during the level load (`s_asyncSampleDecode`); streamed blocks decode on job workers during play (`s_asyncStreamDecode`) |
 | Per-voice update cost | One matrix per voice | Batched | Filters and sends re-sent by every setter (5-6 times a frame) | Once a frame (`CommitMix`) |
 
 ## What changed
@@ -141,6 +141,83 @@ These are controlled dry-path measurements with portal occlusion, air filtering
 and reverb disabled in the isolated profile. They do not replace the existing
 reverb/HRTF evidence or qualify different endpoints. No attenuation, source-radius,
 HRTF, EFX or reverb defaults changed. The physical distance check is still pending.
+
+Correction, 13 November: the isolated profile did not keep reverb off. A fresh
+profile runs the one-time audio defaults migration, which turns
+`s_useEAXReverb` back on for the minimum, lowpower and performance presets, and
+these runs printed `s_useEAXReverb 0 -> 1`. The readings above are the dry
+channel and OpenAL gains, which reverb does not change, so they stand. The
+harness now sets `s_audioDefaultsMigrated 2` so the profile stays dry.
+
+### Rendered retail comparison, 13 November 2026
+
+The audit above checks openQ4's numbers against the curve it is meant to apply.
+`tools/tests/sound_distance_retail_compare.py` checks what each game actually
+renders instead: retail Quake 4 1.4.2 and openQ4 play the same three original
+looping shaders at the same nine distances, and each writes its mix to a WAV file
+through OpenAL Soft's wave writer, so nothing plays aloud. The harness measures
+the power of every placement and requires openQ4's level at each distance to
+follow retail's, and both to follow the authored linear curve.
+
+What makes the retail side comparable:
+
+- **Retail's OpenAL path carries the same curve as its default mixer.** At
+  `0x1016e6a9` retail 1.4.2 sets `AL_ROLLOFF_FACTOR` to 0, and it passes the
+  channel volume from its shared distance calculation as `AL_GAIN`. Its default
+  software mixer multiplies the same volume into its speaker gains. Retail only
+  takes the OpenAL path when EAX is present, so the 32-bit OpenAL Soft library
+  supplied with `--retail-openal` keeps its EAX extensions exposed; with EAX
+  hidden, retail opens DirectSound on the real device, and the harness stops it
+  as soon as the log says so.
+- **A quiet listener.** Hangar 1 has no playable spot beyond every speaker's
+  range, and retail mixes nothing while the listener is outside the map. The
+  listener sits in the map's portal-sky room, a real area thousands of units from
+  every positional speaker. Four map sounds still reach it: a speaker authored with
+  a 30,984-unit range and the script's global cannon. Both games remove them by
+  name, and each placement then plays over digital silence.
+- **Clean placements.** A speaker is stopped with `trigger` before it is
+  removed; removing it alone lets the sound fade over several seconds. Each
+  window covers one whole loop of the shader's sample, because
+  `ambient_light_hum01`'s level swings by several dB within its 4.09 s loop.
+  Every placement runs twice and the quieter pass is kept, since an unrelated
+  sound can only add power. Levels are the median of 50 ms block powers.
+- **Tolerances.** Beyond the authored minimum distance, openQ4 must follow
+  retail and the authored curve within 1 dB, relative to the level at the minimum
+  distance, and match retail's absolute level within 1.5 dB. Inside the minimum,
+  retail's OpenAL path renders a point source while openQ4 (`AL_SOURCE_RADIUS`)
+  and retail's default mixer spread the sound around the listener, so those
+  placements are allowed 2 dB. At the maximum and beyond, both must be silent.
+
+`sound_distance_retail.py` exercises the analysis without assets. It covers
+synthetic matching curves, a level offset, metre conversion in either direction,
+OpenAL distance attenuation added on top, the quadratic curve, sound beyond the
+maximum, a loud floor, a disturbed pass, and missing or misplaced markers.
+
+**openQ4 half, measured.** The unattended openQ4 run (`--skip-retail`) passes
+against client SHA-256 `6fc420765be3dc1569f4b916964af530876d1b0cf3c8f8d22c15fb6dc8f88d81`
+The recorded sound sources match commit `3321fe89c`. The binary was staged from
+the shared checkout and also carried other sessions' uncommitted, non-audio work.
+Relative to each shader's minimum distance, the rendered levels at a quarter, half
+and three quarters of the way to the maximum are within 0.6 dB of the authored
+−2.5, −6.0 and −12.0 dB. All six placements at and beyond the maximum are
+digitally silent. Inside the minimum, the level rises by 0.3–1.0 dB toward the
+listener as the source spreads. Evidence is in `.tmp/aud01/openq4-only-r6/`.
+
+**Retail half, pending.** Retail mutes itself and sleeps while it is not the
+active application: its session selects no sound world, and its view and
+listener stop updating. Faking focus would be synthetic input. The harness
+therefore waits, for up to ten minutes, until a person focuses the retail
+window. It starts the probe only after two seconds of focus and once retail's
+own printed view has moved to the sky room, which retail only does while it is
+drawing. If focus is lost during the probe, the harness stops retail at once.
+`--openq4-report` reuses the openQ4 levels from an earlier report, so a retail
+rerun does not repeat the openQ4 half. Unattended runs before this was understood rendered pure silence, and are
+kept as failed records in `.tmp/aud01/compare-r1/` and `compare-r3/`. The
+retail comparison has not passed yet.
+
+On a shared machine, peers' `meson_setup.ps1 install` closes clients running
+from `.install`. Qualify a fixed copy instead, such as `.tmp/runtime/audio/` with
+its large packs hard-linked, and pass it with `--runtime-dir`.
 
 ### Mixing and timing
 
@@ -248,6 +325,18 @@ since October 23 it runs on a job worker during level loads, and files without
 usable length metadata stream too (see [below](#output-changes-and-memory-pressure-october-23)).
 Whole-track `GetNonCacheData` access returns null for streamed samples instead of
 defeating the memory limit.
+
+Since 5 November each streamed block decodes on a job worker
+(`s_asyncStreamDecode`, default 1). The main thread admits the stream and opens
+its file, because the VFS open walks shared search paths and pak handles. The
+worker parses the Vorbis headers, checks them against the sample's load, seeks
+and decodes one queue buffer. The voice queues that buffer on a later update and
+requests the next one at once, so the decoder stays one block ahead. OpenAL
+calls stay on the main thread. A voice stopped while its block is decoding
+cancels the block and parks the stream until the worker lets go, without
+waiting. `s_restart` and shutdown join what is still parked. The first buffer
+arrives on the next frame instead of the same one. With no accepting worker the
+block decodes inline as before.
 
 The repository's MIT/public-domain stb_vorbis has a small read/seek/tell callback
 extension; both checked-in copies match, and Meson pins this bundled variant.
@@ -393,11 +482,174 @@ draws in it. When two lines fit under the 640x480 artwork, captions now hang fro
 below it; otherwise, and on wider screens, they keep their place
 (`OpenQ4Subtitles::CanvasBottom`).
 
+### Scripted scenes, process memory and the largest captions (October 24)
+
+**Scripted scenes.** `audio_scene_audit.py --walk` continues each map past its
+opening. It reads the map and every script from the installed paks, and Awakening's
+loose files, and picks the entities whose `call` key reaches a function that makes a
+character speak, directly or through the functions it calls: the actor `speak` event,
+which `aiSpeak` and its wrappers use, or a `lipsync_` or `vo_` shader name. Every
+`func_radiochatter` is picked too. Anything that reaches a `target_endlevel`, through
+entity targets, script calls or the entities a function names, is left out. The
+picked entities are fired in authored order with the console `trigger` command, with
+a probe after each, and a tail of probes lets the last conversations finish. The
+scenes start out of their gameplay order, so a line whose speaker has not spawned
+yet stays silent; the audit counts what plays. Each map's command file disarms
+`g_autoExecAfterMapLoad` as it starts, so a level change that no step should make
+cannot run it again; the audit reports any map load inside a scene.
+
+With `--walk --progress` the player is teleported to candidate contact triggers,
+nearest first from the player start. This exercises doors, spawns and conversations
+that wait for the player. Activation-only counters, non-player triggers, invalid
+origins and known exit chains are excluded. The audit also removes each map's
+`target_endlevel` entities in the disposable session: an otherwise safe destination
+can overlap an exit volume or start a delayed exit script. Installed assets stay
+unchanged. Steps count attempted teleports, not confirmed trigger activations;
+entities already removed or not yet spawned are reported separately. This is
+additional scene coverage, not an ordered playthrough: no route is walked and no
+enemy is fought. Teleports can telefrag nearby actors or doors and cause script
+warnings; the probe does not certify those scenes as normal gameplay.
+Entity names are quoted in commands and log markers so the console keeps names
+beginning with digits intact.
+
+Each full/muted probe now pairs `listPlayingSounds` with `s_dialogueVoices`, which
+reports current channel/sample classification and its OpenAL source without
+transcript text. Classification belongs to the current channel: an AI effect can
+reuse a sample that another channel played as dialogue. The audit joins by source
+and sample at the probe, fails on missing attribution, and still rejects an
+audible dialogue channel while muted. The diagnostic retains channels with an
+allocated hardware voice until the mixer releases them, including sounds whose
+logical duration just ended. This avoids losing their last audible frame.
+`listSoundVoices` runs at each full probe too, so the recycled-voice stream
+check does not depend on a track still playing at the map's final memory
+snapshot after a scene has deliberately stopped its music.
+
+**Process memory.** `listSounds` now ends with `Process memory: private=… KiB
+resident=… KiB` from `Sys_GetProcessMemoryUsage`. On Windows that is the commit
+charge and working set (`K32GetProcessMemoryInfo`, looked up at run time so no psapi
+import is needed). On Linux and Android it is the anonymous resident memory plus
+swap, and `VmRSS`, from `/proc/self/status`. On macOS it is the physical footprint
+and resident size (`TASK_VM_INFO`). `audio_scene_audit.py --silent-baseline` replays
+the openings with `s_noSound 1`, where no sample loads, and reports per map what audio
+adds to the process and how much of that lies beyond the managed payloads: the
+provider's mixer, effects and device buffers, and the sound system's own structures.
+The harness's earlier `process_peak_kib` was the admission's peak of managed
+payloads, not process memory; it is now `payload_peak_kib`.
+
+**Saved games resume sounds in place.** A loaded game restores each sound relative to
+the sound clock at the moment its state is read, which is partway through the level
+load. The session expects the game sound world to be paused while a saved game loads
+and unpauses it when the map change completes, but nothing paused it, so the clock
+ran on through the rest of the load. Every restored sound then resumed as far into
+itself as that took, 1.4–3.6 s in the subtitle runs, ahead of the lip sync the game
+clock drives. A pause could not have held it either: the sound clock advances once per
+mixed frame, no frame is mixed during a load, and a pause and an unpause inside one
+read the same stale time. Pausing and unpausing a sound world now bring the clock up to
+date (`RefreshSoundTime`), and reading a saved sound state pauses the world at that
+point (`ReadSoundState`; render demos are unchanged). Finding it took real saves: the
+subtitle harness, and the dialogue harness on Awakening, had saved inside an opening
+cinematic, which refuses to save, so their restore phases had measured the same
+session. Both now check `saved_and_loaded`: the subtitle harness saves on a second
+load with cinematics skipped, and the dialogue harness skips them on both campaigns.
+
+**The largest captions.** At the largest text (subtitle and interface text scales both
+at 2), only one line fits below a portrait cinematic's artwork at 9:16 or 3:4, so
+captions moved back into the picture, over the title text. Where one line fits
+(`OpenQ4Subtitles::LinesBelowArtwork`), a lone caption is now paged a line at a time
+and stays below the artwork; two overlapping captions still return to the picture.
+The same captures showed a speaker name running under the words: its indent was
+capped at 30% of the line whatever the name measured. The words now start after the
+whole name, which is left out where it would take more than half the line
+(`OpenQ4Subtitles::SpeakerIndent`).
+
+### Two speakers at the largest text, the OS low-memory notice and voice clock drift (October 25)
+
+**Two speakers at the largest text.** Where only one line of caption fits below a
+portrait cinematic's artwork, two overlapping captions had returned into the picture.
+The room above the artwork is the same as below it, so the subtitle document gains a
+one-line panel there (`abovePanel`, generated by `tools/ui/build_subtitles.py`): the
+newer caption takes it, the older stays below, and both keep clear of the picture
+(`OpenQ4Subtitles::CanvasAboveBottom`). The panel stays hidden in every other case.
+
+**The operating system's low-memory notice.** `testLowMemoryNotice` pushes
+`SDL_EVENT_LOW_MEMORY` through SDL's queue and event watchers, the way Android and iOS
+deliver it, so the response is testable on any platform; the output-recovery harness now
+trims through it instead of calling the trim directly. Doing so showed every notice
+trimmed twice: the lifecycle watcher flags the event as SDL queues it, the pending pass at
+the top of each event pump answers the flag, and the queued event then trimmed again. The
+queued event now trims only if the pending pass has not answered it
+(`SDL3_TakeLifecyclePendingFlag`), or if no watcher is installed.
+
+**Voice clock drift between real peers.** `s_voiceTestClockRate` (test only, cheat,
+0.98–1.02) makes a sender's voice timestamps advance at that rate against real time, as a
+machine with a fast or slow clock would send them, continuing from the last stamp with the
+fraction carried. `voice_chat_runtime.py` now runs the peer 0.1% slow and then 0.1% fast,
+ten times a typical crystal's drift, through 10 s of speech each, and checks that the
+host's admission baseline follows the sender up and down without rejecting frames.
+
 ### Presets
 
 Every performance preset keeps room reverb on (`s_useEAXReverb 1`); see
 `Common_MigrateLegacyAudioDefaults` in `src/framework/Common.cpp` for the one-time step that
 restores it on profiles still on the minimum, lowpower or performance preset.
+
+### Decode cancellation and loading measurements (November 3)
+
+PCM and stream-envelope jobs now poll their job cancellation token before setup
+and between codec blocks. The worker retains its decoder cursor, compressed input
+and partial output until the main thread joins it. `CancelDecode` then discards
+them; `FinishDecode` resumes a retained job at that cursor after a global job
+cancellation. Neither path releases a reservation while a worker still owns it.
+The codec's setup and an individual block remain indivisible; this is bounded
+cooperative cancellation, not a hard real-time deadline.
+
+`TrimMemory` determines which samples the scene needs before joining anything.
+It cancels disposable jobs through `FreeData`, leaves active/looping and loading
+samples alone, and drops already-uploaded CPU copies. It no longer uploads all
+pending PCM in response to a low-memory notice. Admission reclamation and
+`EndLevelLoad` likewise discard unused earlier-level jobs before finalizing
+retained samples.
+
+`audio_scene_audit.py` pins `--decode-mode worker|inline`, `--decode-memory-mb`
+and `--audio-memory-mb`, records the existing map-load and media-phase timers,
+and adds per-map load-time differences to `--silent-baseline`. Sound finalization
+includes the main-thread join/upload/reverb work; decoding also overlaps game
+initialization, so this timer is not the total audio cost. Sound-on/off wall-time
+differences retain negative values and must be interpreted alongside cache and
+host-load variation. Repeat the same map set for warm-load comparisons; do not
+promote these desktop timings into a mobile loading-time budget.
+
+### Local microphone test isolation and capture age (November 4)
+
+Changing between local testing and network capture destroys the old SDL stream
+before opening the new one. Destruction joins the callback, drops SDL's queued
+input/resampler state and clears the engine's capture ring and partial frame.
+The local playback channel stops at the same transition. This also holds when
+push-to-talk is already pressed on test exit or reopening fails: test audio never
+becomes an outgoing frame.
+
+While assembling a frame, `partial.time` records the first callback's time.
+If assembly takes more than the queue's 120 ms age limit, the partial frame is
+discarded before reading fresh samples. A completed frame retains the existing
+completion timestamp. Unsigned elapsed-time arithmetic handles clock wrap;
+several individually short callback gaps cannot keep an old partial frame alive.
+
+`voice_chat_runtime.py --dummy-capture` adds consent, local playback, closure,
+reopening, revocation and peer-isolation checks to the existing listen/dedicated
+voice run. SDL's explicitly selected dummy driver supplies silence, so this
+exercises real callbacks and OpenAL submission without opening a physical input.
+The production capture harness uses distinguishable PCM to prove that no old
+samples cross a mode transition or survive an expired partial frame. Neither
+test replaces physical microphone/hotplug or independent-clock qualification.
+
+`listVoiceChat` also reports `VOICE_CLOCK`: the source clock and packet timestamp
+of the most recently encoded frame. The peer audit checks the injected ±0.1%
+clock rate against those values, within 2 ms of integer rounding, while requiring
+continued delivery, at most 2% rejected frames and at most 120 ms added latency.
+Receiver baseline movement remains in the report, but its sign is not a clock
+test: varying network delay can exceed the 10 ms drift injected over ten seconds.
+This diagnostic observes the existing timestamp; it does not alter admission or
+the wire protocol.
 
 ## Deferred
 
@@ -411,8 +663,12 @@ restores it on profiles still on the minimum, lowpower or performance preset.
 - **Whole-process/mobile audio memory.** A 256 MiB managed-payload budget now
   jointly admits retained CPU/OpenAL data, WAV/ADPCM/RoQ loading, decoder arenas,
   envelopes and conservative queues, and an operating-system low-memory notice
-  trims what the scene can do without. Provider internals, metadata, all-map
-  residency, a notice delivered by a real Android/iOS device and device
+  trims what the scene can do without. Whole-process cost is measured on Windows
+  and Linux: in two pairs of runs over six stock openings on Windows, audio adds
+  116–207 MiB of private memory, and at most 60 MiB of it lies outside the managed
+  payloads. The rest of the process varied by up to 76 MiB between runs, so that
+  overhead is bounded, not resolved more finely. A notice delivered by a
+  real Android/iOS device, provider memory on those devices and device
   loading-time budgets remain under AUD-03/CORE-03. Lowering the limit preserves
   active allocations while stopping new admissions until usage fits.
 - **Surround device qualification.** Mono global/radio dialogue now honours
@@ -437,7 +693,9 @@ restores it on profiles still on the minimum, lowpower or performance preset.
   OpenAL loopback), `tools/tests/audio_subtitles.py` (transcript status and cinematic
   caption placement) and the gameplay sweep `tools/tests/audio_scene_audit.py` (authored
   speech routing, Dialogue Volume and subtitle cues in every campaign map's opening, and
-  its audio residency).
+  its audio residency). Its `--walk` option continues through each map's scripted speech
+  scenes, `--repeat N` replays the maps in one client, and `--silent-baseline` measures what
+  audio adds to the process against a run with `s_noSound 1`.
 - `tools/tests/sound_settings.py` and `tools/tests/sound_recovery.py` (the device-layout and
   limiter paths), `tools/tests/sound_retail_reverb_contract.py`,
   `tools/tests/sound_distance.py` (distance-harness failure controls),

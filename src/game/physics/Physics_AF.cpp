@@ -233,7 +233,13 @@ void idAFConstraint::Save( idSaveGame *saveFile ) const {
 	// TOSAVE: idVecX					lm;
 	saveFile->WriteInt ( firstIndex );  // cnicholson: Added unsaved var
 	
-	saveFile->Write( &fl, sizeof( fl ));// cnicholson: Added unsaved var
+	// One bit per flag in declaration order: the bytes a raw copy of the struct wrote.
+	static_assert( sizeof( fl ) == ( 6 + 7 ) / 8, "flag struct layout changed" );
+	const bool flBits[] = {
+		fl.allowPrimary, fl.frameConstraint, fl.noCollision, fl.isPrimary, fl.isZero,
+		fl.transient
+	};
+	SaveCodec_WriteFlagBytes( *saveFile, flBits );
 }
 
 /*
@@ -244,17 +250,35 @@ idAFConstraint::Restore
 void idAFConstraint::Restore( idRestoreGame *saveFile ) {
 	constraintType_t t;
 	saveFile->ReadInt( (int &)t );
-	assert( t == type );
+	if ( t != type ) {
+		saveFile->Error( "idAFConstraint::Restore: constraint '%s' type mismatch %d (expected %d)", name.c_str(), t, type );
+	}
 
-	saveFile->ReadString ( name );		// cnicholson: Added unrestored var
+	idStr savedName;
+	saveFile->ReadString( savedName );
+	if ( savedName.Icmp( name ) != 0 ) {
+		saveFile->Error( "idAFConstraint::Restore: constraint name mismatch '%s' (expected '%s')", savedName.c_str(), name.c_str() );
+	}
 
 	for (int i=0; i<6; ++i) {
         saveFile->ReadInt ( boxIndex[i] );
+		// Only per-frame contact friction sets a box constraint; a saved
+		// constraint has none, so another index would reach through NULL.
+		if ( boxIndex[i] != -1 ) {
+			saveFile->Error( "idAFConstraint::Restore: constraint '%s' has box index %d without a box constraint", name.c_str(), boxIndex[i] );
+		}
 	}
 
 	saveFile->ReadInt ( firstIndex );	// cnicholson: Added unsaved var
 
-	saveFile->Read( &fl, sizeof( fl )); // cnicholson: Added unsaved var
+	bool flBits[ 6 ];
+	SaveCodec_ReadFlagBytes( *saveFile, flBits );
+	fl.allowPrimary = flBits[ 0 ];
+	fl.frameConstraint = flBits[ 1 ];
+	fl.noCollision = flBits[ 2 ];
+	fl.isPrimary = flBits[ 3 ];
+	fl.isZero = flBits[ 4 ];
+	fl.transient = flBits[ 5 ];
 }
 
 
@@ -4364,7 +4388,13 @@ void idAFBody::Save( idSaveGame *saveFile ) {
 	saveFile->WriteInt( maxAuxiliaryIndex );		// cnicholson: Added unsaved var
 	saveFile->WriteInt( maxSubTreeAuxiliaryIndex );	// cnicholson: Added unsaved var
 
-	saveFile->Write( &fl, sizeof( fl ) );			// cnicholson: Added unsaved var
+	// One bit per flag in declaration order: the bytes a raw copy of the struct wrote.
+	static_assert( sizeof( fl ) == ( 6 + 7 ) / 8, "flag struct layout changed" );
+	const bool flBits[] = {
+		fl.clipMaskSet, fl.selfCollision, fl.spatialInertiaSparse, fl.useFrictionDir,
+		fl.useContactMotorDir, fl.isZero
+	};
+	SaveCodec_WriteFlagBytes( *saveFile, flBits );
 }
 
 /*
@@ -4374,7 +4404,11 @@ idAFBody::Restore
 */
 void idAFBody::Restore( idRestoreGame *saveFile ) {
 
-	saveFile->ReadString( name );		// cniciholson: Added Unrestored Var
+	idStr savedName;
+	saveFile->ReadString( savedName );
+	if ( savedName.Icmp( name ) != 0 ) {
+		saveFile->Error( "idAFBody::Restore: body name mismatch '%s' (expected '%s')", savedName.c_str(), name.c_str() );
+	}
 	// TORESTORE: idList<idAFBody *>		parent
 	// TORESTORE: idList<idAFBody *>		children
 	// TORESTORE: idClipModel *			clipModel
@@ -4439,7 +4473,14 @@ void idAFBody::Restore( idRestoreGame *saveFile ) {
 	saveFile->ReadInt( maxAuxiliaryIndex );			// cnicholson: Added unrestored var
 	saveFile->ReadInt( maxSubTreeAuxiliaryIndex );	// cnicholson: Added unrestored var
 
-	saveFile->Read( &fl, sizeof( fl ) );			// cnicholson: Added unrestored var
+	bool flBits[ 6 ];
+	SaveCodec_ReadFlagBytes( *saveFile, flBits );
+	fl.clipMaskSet = flBits[ 0 ];
+	fl.selfCollision = flBits[ 1 ];
+	fl.spatialInertiaSparse = flBits[ 2 ];
+	fl.useFrictionDir = flBits[ 3 ];
+	fl.useContactMotorDir = flBits[ 4 ];
+	fl.isZero = flBits[ 5 ];
 }
 
 

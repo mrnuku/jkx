@@ -5,6 +5,968 @@ authoring or compile step. Bots arrive with a name, a way of playing and
 something to say about it. This describes their behaviour, validation and
 current limits.
 
+## Exact armour and timer qualification, 4 November 2026
+
+The causal harness previously restored health and knockback but left armour at
+spawn defaults. Earlier impulse exclusions below are historical assessments,
+not final MP-02 qualification: missing armour could make a recoverable landing
+appear fatal. Policy version 2 requires logged post-hit armour and armour saved
+by the hit, restores both post-hit and counterfactual inventories, and fails
+closed for missing or out-of-range state. Same-frame shotgun grouping also
+requires armour continuity. Raw reports and earlier assessments remain intact.
+
+`bot_probeHealth client health [knockbackMsec [kickX kickY kickZ [armor]]]`
+restores an optional exact armour value. `BOT_IMPULSE` records `armor` after the
+hit and `armorSave`. It also records the actual knockback interval after
+`SetKnockBack` and `preKnock`: an existing movement timer can refuse a hit's
+requested interval. Counterfactuals preserve the earlier knock, and shotgun
+groups preserve the first pellet's prior timer. Probes replace inherited timers
+explicitly, including zero, so a neutral setup's landing cannot silently refuse
+the recorded interval. Older logs cannot qualify version-2 exclusions.
+
+The `a3172f89a` pad-catch correction passes both recorded DM8 hit poses and the
+CTF5 diagonal-pad hit replay, all alive and grounded at the strict terminal
+check. The DM8 rocket slide remains recoverable by fixed steering but its
+controller fails. Ground-slide traces reveal a one-frame timer mismatch:
+player physics drops knockback timers before movement, while prediction waited
+until the next frame to restore friction and ground acceleration. The predictor
+now uses the same expiration frame. Synthetic rim tests compare the expiring
+timer with an extra knockback frame. On `0d587c92a` the controller recovers to
+the upper platform and ends alive/grounded at 67 health; the fixed southwest
+control still survives at 62 health. Evidence is `rocket-armor-timer/`.
+
+The `c65041464` catalog completes all 33 variants (at least 47.376 observed
+seconds), with 448 combat kills, 618 traversals and four raw world deaths.
+Besides the corrected CTF5 pad catch, it exposes a low-health CTF7 drop after
+recovery from a rail hit. Both isolated drop poses reproduce the three-damage
+fatal fall at three health and 100 armour (`ctf7drop-armor-timer/`). The route
+targets the raised floor at -111.75, but momentum takes the bot onto the lower
+neighbour near -127.75. That 384-unit fall exceeds its hard-fall budget. The
+general edge guard previously accepted any supported floor within its fixed
+depth and therefore skipped the live drop proof. It now also prices the actual
+sampled floor with current health and armour. The existing full/careful drop
+proof may then earn a safe departure; otherwise the bot brakes. Native controls
+retain affordable floors, armour effects and disabled falling damage without
+waiving voids. On `dc89724d1`, both drop poses land on the raised floor with two
+health and finish alive/grounded (the later pose collects health afterwards).
+Evidence is `ctf7drop-floor/`; `hit-floor/` expands the positive suite to eight
+cases. Final qualification will use the corrected timer-replay implementation.
+Final-build long matches, catalog and controlled timing remain open.
+
+The `9a70f7b68` stage passes all eight hit/drop recovery cases and all ten
+established air-recovery outcomes (`hit-state/`, `air-state/`), with unchanged
+runtime hashes. Windows and Linux ASan/UBSan fixtures reject 45 restored bugs:
+22 decision, 19 geometry/timer and four hazard reversions. Policy and navigation/
+combat source checks pass. The renewed `long-state/` sweep completes all four
+maps. CTF3 finishes with 270.272 observed seconds, 33 kills and zero world deaths;
+DeadZone records 281.552 seconds, 65 kills and no world deaths. CTF5 retains
+seven world deaths in 280.048 seconds, with 79 kills; all seven pass the exact-state
+causal exclusion.
+DM8's raw report fails with eight world deaths and only 238.368 observed seconds
+against the required 270, with 80 kills. Seven deaths pass the causal exclusion;
+one remains recoverable. Duration remains an independent failure regardless
+of those outcomes. Shared-host timing is not
+qualified (DM8 mean think 2.747 ms; worst-window p95 28.75 ms).
+Together the matches record 505 completed traversals, four stuck events and no
+traversal timeouts, goal give-ups or no-route events. The `long-state/assessment.json`
+therefore remains failed: 15 raw deaths, 14 excluded impulses and one navigation
+death. It rechecks each stored exclusion against the current policy, including
+the requirement that the controller trial itself armed and died. A missing or
+unresolved controller now fails closed, even if all fixed-input trials died.
+
+The identical-stage `catalog-state/` sweep finishes all 33 variants, with 421
+kills, 619 completed traversals and two CTF5 world deaths. Both pass the exact-state
+causal exclusion; no navigation deaths remain in that sweep. Four runs miss the minimum
+40 simulated seconds: DM11 (37.296), DM10 (32.880), CTF8 (25.520) and Tourney1
+(22.768). Those raw duration failures are retained; shared-host contention does
+not waive the required exposure.
+
+The remaining DM8 death is Strauss's rocket hit at 115744, with 12 health and
+no armour. `strauss-state/` reproduces the controller's fatal slide after touching
+the raised ledge, while west-northwest input stops alive at 12 health.
+`strauss-floor/` confirms that this landing rests on the hull edge and lacks
+broad route support. Recovery now considers a separate flat-floor braking
+continuation: complete the collision frame, retain a shared floor patch and
+actual contacts through braking, and reject slippery floors, hazards, transport
+volumes and gaps. It prefers that surviving stop over an unproven first touch;
+voluntary traversal support remains unchanged. A native geometry case separates
+the two headings, and the positive hit suite includes the recorded state.
+Runtime qualification of this further correction remains open.
+
+On `189c4b4a9`, `strauss-runout/` records the controller stopping at
+68.50 -1037.88 352.25 with 12 health, then completing a drop, teleport and jump
+without dying. Its six-second strict terminal check remains unresolved because
+normal navigation has put it in the air again (59 health). The fixed heading
+still finishes alive and grounded at 12 health. The positive recovery case uses
+the existing 12-second/resumed-navigation check; the six-second causal gate and
+raw result are unchanged. The geometry suite rejects 23 reversions on Windows
+and Linux ASan/UBSan, four more than the earlier stage. `hit-runout/` passes all
+nine positive hit/drop cases and `air-runout/` passes all ten established outcomes,
+including the deliberate fatal-fall control. The Strauss positive case remains
+alive at 59 health and qualifies by completed navigation after recovery; its
+strict terminal-grounded result is still false. All tested runtime hashes remain
+unchanged. The renewed `long-runout/` sweep records 340.560–342.240 simulated
+seconds on each map, 337 combat kills and 633 completed traversals. DeadZone has
+zero world deaths; DM8 has five and CTF5 six under causal review. CTF3 has two
+navigation deaths: every tested input survives Kane's last recorded hit, while
+Cortez has no recent impulse. The original duration failure is resolved on this
+stage, but the navigation gate remains failed. Its complete initial causal
+assessment (`long-runout/assessment.json`) excludes eight of 13 deaths and
+retains five. An additional CTF5 counterfactual restores the recorded walking
+corner at the same pre-hit pose, health, armour and timer on the archived
+`189c4b4a9` runtime. It finishes alive and grounded at six seconds, while all
+17 fixed post-hit inputs and the controller died. The existing policy therefore
+excludes that rocket death (`ctf5-runout-route-counterfactual/`);
+`long-runout/assessment-route.json` retains four navigation deaths. The original
+assessment is preserved. This is an additional causal proof, not a bot change.
+
+All three `ctf3pad-runout/` isolated launch/coast controls land alive, including
+Cortez's rounded launch pose. The original match instead launches Strauss from
+the same pad 192 ms later. `bot_probePad` now accepts optional `entryX entryY entryZ`
+after `padName` to reproduce a walking approach. `bot_probePadTraffic` uses the
+same arguments but requires exactly two bots and a separate local observer;
+its bots become untargetable so weapon impulses cannot obscure physical traffic.
+Both retain local cheat-server, live-bot, instance and proven-pad restrictions.
+At debug level 3 or higher, `BOT_PLAYER_CONTACT` records player collision traces
+without changing their physics. These diagnostics support the next reproduction;
+they do not classify a death as unavoidable.
+
+The two-bot reconstruction on `893fe4f13` reproduces that fall at
+3248 3220 -461 (`pad-traffic-diagnostic/`). The older approach is making a slow
+climb hop when the follower's grounded-only reservation check stops seeing it.
+The follower launches first, collides twice with the hopping bot and loses
+horizontal velocity; the first bot launches 176 ms later and completes the pad.
+Fresh approaches now retain their reservation while airborne, using the existing
+stale timeout and route release. The native decision case fails before this
+change and passes afterwards; restoring the grounded-only check fails again.
+`mp_bot_pad_traffic_replay.py` preserves the two-bot reproduction as a positive
+runtime regression. On `04e637ae0`, both bots complete the pad in priority order,
+without colliding during its approach/flight, and remain alive throughout the
+12-second observation (`traffic-hop-staged/`). Ordinary contacts after both
+flights finish remain reported. The first draft of that harness wrongly rejected
+those later contacts; its failed `traffic-hop/` report is preserved. The unfixed
+`traffic-before/` still fails the corrected check with five pad contacts and a
+world death. All 23 decision reversal controls pass on Windows and Linux
+ASan/UBSan; the geometry and hazard functions are unchanged from `189c4b4a9`.
+Kane's other CTF3 departure remains unresolved; the initial isolated walking
+approach survives and is not evidence that the original match was safe.
+The later sampled grounded pose and an early-hop reconstruction also survive
+(`pad-kane-entry-entry/`, `pad-kane-hop-hop/`). Both remaining DM8 hit poses,
+including the rocket's first recovery frame, survive 12-second isolated checks
+on this stage (`departures-dm8-hop64/`). Their original full-match departures
+remain unisolated. A diagnostic script that exceeded the engine's 64 KiB command
+buffer is retained as failed evidence; the replay launcher now rejects oversized
+scripts before starting a game, without shortening their observation windows.
+
+The `04e637ae0` staged `long-hop/` repeat passes CTF3 directly: 386.640 observed
+seconds, 58 kills and 116 completed traversals, with zero world deaths. A separate
+CTF3 diagnostic run records 298.896 seconds, 47 kills and 91 traversals with zero
+deaths. DM8 records 369.744 seconds, 139 kills, 169 traversals and six deaths.
+All six pass the unchanged causal policy: Sledge's pre-hit controller needs an
+additional 12-second observation to finish grounded, at 100 health. Its earlier
+six-second terminal-air result remains unresolved and preserved. CTF5 has seven
+deaths in 192.752 seconds; DeadZone has no
+deaths in 253.216 seconds. Both miss the required 270 seconds and remain failed.
+The complete initial assessment excludes 11 of 13 deaths and retains two CTF5
+navigation failures (`long-hop/assessment.json`). One is a recoverable rocket
+hit whose chosen heading glances off a ramp and leaves the walkway; its
+controller also dies in the isolated `current-failures-hop/` reconstruction.
+The other follows an unplanned pad-chain entry at nine health. Two isolated
+walking approaches stop safely, so its full-match entry remains unresolved.
+
+The same stage passes all nine positive hit/drop cases and ten established
+air-recovery outcomes (`hit-hop/`, `air-hop/`). A stationary player hull near the
+recorded DM8 rocket trajectory reproduces its older fall (`body-hop-static/`):
+the diagonal body collision removes the safe coasting trajectory. The identical
+hit without that body survives. This establishes a physical-traffic failure
+mode, not an exact replay of the original moving player or a causal exclusion.
+The later machine-gun fall still survives the stationary-body reconstruction.
+
+The audit now optionally extends its observation until the logged server clock
+meets `--min-sim-seconds`, within the existing hard timeout. Missing logs, partial
+lines and clock resets cannot supply elapsed simulation time. The default fixed
+window and final duration/death criteria remain unchanged; Windows/Linux clock
+controls and a stock-map pilot pass. `long-hop-duration/` repeats CTF5 and
+DeadZone for 277.984 and 278.080 observed seconds, respectively. CTF5 records
+82 kills, 188 traversals and five deaths; four pass causal exclusion. Kane's
+remaining case fails closed because fixed input `air04` is still alive and
+airborne at six seconds, while the other post-hit inputs and controller die.
+DeadZone records 55 kills, 78 traversals and no world deaths. The combined
+same-runtime four-map assessment records 334 kills, 551 traversals, 11 raw
+deaths, ten exclusions and that unresolved case (`long-hop-combined/`). It does
+not erase the earlier short runs or the two CTF5 failures in `long-hop/`.
+
+The complete `catalog-hop/` sweep reaches all 33 variants with at least 97.216
+observed seconds each, 915 kills and 1,283 traversals. DM8's one death and CTF5's
+two pass strict causal exclusion. DM6's one death after a shotgun hit still
+needs replay, so `catalog-hop/assessment.json` remains failed. The sweep also
+retains 125 stuck events, five goal give-ups and one traversal timeout (DM6).
+Remaining failure fixes and controlled timing are still required. Shared-host
+frame-trace runs do not establish performance budgets.
+
+The CTF5 ramp reconstruction records a world collision at
+`539.182 777.780 -180.667`, normal `0 0.519 0.855`. Player physics redirects
+the descending bot upward; its hull then loses contact. The predictor had
+required end-of-step grounding only when the apparent impact exceeded the
+health budget. It now completes the clipped collision frame for affordable
+touches too, continuing the flight when actual ground contacts are absent.
+The new native case fails before this change and passes afterwards, with all
+24 geometry reversions rejected on Windows and Linux ASan/UBSan. The recorded
+hit joins the positive suite as `rocket_ramp_glance`. On the `5a2f78a3d` candidate,
+the controller survives twelve seconds and finishes grounded at 100 health
+(`current-failures-ground/`), where the prior stage died.
+
+The outstanding `04e637ae0` classifications are now complete. Extending Kane's
+identical `air04` input to twelve seconds records its world death; its apparent
+six-second survival was still a fall. The unchanged policy therefore excludes
+that impulse (`ctf5-hop-air04-extended/`). The derived four-map assessment
+`long-hop-combined-extended/` passes with 334 kills, 551 traversals and eleven
+strict exclusions. The DM6 shotgun death also passes exact-state replay,
+so `catalog-hop/assessment-dm6.json` passes all 33 death/duration gates with
+915 kills, 1,283 traversals and four exclusions. Earlier failed assessments,
+short runs and the two separate CTF5 failures remain preserved. These results
+qualify the archived stage, not the subsequent corrections or timing.
+
+### Live recovery around pads and players
+
+The remaining CTF5 unplanned entry was preceded by an exhausted route. Its
+initial no-route guard checked momentum before recovery chose a new command;
+nearest-node recovery and wandering then applied only the edge guard. The
+normal WALK probes therefore exercised the wrong movement path. The new local
+cheat `bot_probeRecover` supplies a bounded nearest-node answer while running
+normal off-route movement and physics. Two westward reconstructions at nine
+health enter the unplanned pad and die (`unplanned-pad-before/`). Applying the
+transport guard after recovery's final command, including a supported-rim
+crawl, keeps all four nearby approaches alive and grounded at nine health for
+twelve seconds (`unplanned-pad-guarded/`). The node targets are diagnostic
+reconstructions, not an exact snapshot of the original match. Native tests
+reject the old node and wander paths; all 25 decision reversions pass on
+Windows and Linux ASan/UBSan.
+
+The DM8 stationary-body envelope has three surviving headings among sixteen,
+while its controller and no-input trial die (`body-hop-envelope/`). Navmesh
+generation correctly excludes players from architecture, but live airborne
+recovery reused that exclusion and forecast a coast through another player.
+Recovery now additionally sweeps the current live hulls in the same instance,
+excluding itself, spectators, dead players and non-solid clips. World collision
+and the existing affordable-floor proof still apply. This is a current-position
+forecast refreshed by replanning, not a prediction of another player's future
+commands. The rocket collision now survives at 66 health, and the later falling
+body-contact probe at 31 health, both grounded after twelve seconds
+(`body-predicted/`); `body-ground/` preserves the prior controller failure.
+Both become positive regressions alongside the four off-route cases. The
+original moving-player departures and Kane's older CTF3 missed-pad departure
+are not claimed as exact reproductions. Final-build long matches, all 33 map
+variants and controlled timing remain required.
+
+### Wall-arrested landings and settled braking, 4 November 2026
+
+The `5bd8dff11` four-map repeat meets every duration gate (274.560–275.888
+simulated seconds), with 273 kills, 515 traversals and eleven raw world deaths.
+Exact-state replay leaves two unresolved deaths: Kane's CTF5 wall landing and
+a DM8 enemy-rocket/self-splash sequence. The 33-variant catalog retains 439
+kills, 602 traversals and three raw deaths, all classified as enemy impulses.
+The reports remain in `.tmp/mp02-falls/long-guard-standard/` and
+`catalog-guard/`; `assessment-ordered.json` preserves the derived assessments.
+These are historical stage results, not qualification of the following fix.
+
+Equal-strength machine-gun hits were ordered by rounding noise in their logged
+vectors, sometimes choosing an older surviving pose before the actual fatal
+hit. Earlier candidates now compare magnitude to two decimals and then recency.
+Stronger hits still come first; only a complete all-dead envelope advances the
+search, and any survivor or incomplete trial still stops it. The bounded search
+and policy-2 causal requirements are unchanged.
+
+The CTF5 controller rejected a coast whose landing runout was safely arrested
+by a wall, then braked in air and fell short of the walkway. Emergency recovery
+now admits one vertical wall collision with supported movement on both sides
+of the contact and a clear, grounded clipped remainder. A corner, lost support,
+hazard or unplanned transport still rejects it. This does not admit voluntary
+routes. The recorded pose now reaches the walkway alive at 45 health and stops
+before normal navigation resumes (`guard-failure-coast-wall-brake/`).
+
+The fixed-input replay also exposed a separate ground brake oscillation:
+full reverse acceleration alternated between 14 and -72.4 units/second and
+walked an initially safe landing off the ledge after ten seconds. Both replay
+and production recovery now scale the final brake to the remaining speed after
+friction. Production runout continues to ten units/second, matching the proof's
+final friction-only coast. Native controls integrate the actual generated
+commands at several speeds and view angles, rejecting reversal and cumulative
+drift; wall controls retain a slide-off-the-wall negative case.
+
+The positive hit suite adds the recorded controller and fixed-coast poses,
+both observed for twelve seconds. The controller must already be alive,
+grounded and stopped before its diagnostic input is released at two seconds,
+then remain alive and grounded. Causal replay never uses this release. Earlier
+fixed-input deaths may include the old brake artifact, so fresh long-match and
+complete-catalog runs on the corrected stage are required. The DM8 duel's
+original firing decision is not recorded; its self-splash is neither waived
+as an enemy impulse nor claimed fixed from the isolated post-hit failure.
+
+The corrected stop also changes subsequent roaming in the existing DM8 player
+deflection case. `hit-wall/` preserves its strict terminal-air result: it first
+lands alive, then completes a pad, jump and drop without dying. This positive
+case now uses the established requirement of at least two completed traversals
+after recovery when normal navigation has resumed. The original strict outcome
+remains in every report; death-exclusion criteria are unaffected.
+
+The committed `51517896f` build passes the 27 decision and 24 geometry reversal
+controls on Windows and Linux ASan/UBSan, plus navigation, combat, causal-policy,
+audit-clock and repository-path checks. All eighteen hit cases, ten recovery
+cases and the two-bot pad-traffic check pass on that same committed stage
+(`hit-wall-final/`, `air-wall-final/`, `traffic-wall-final/`). Both new wall cases finish grounded at
+45 health after twelve seconds, including rest before controller release.
+`guard-failure-selfblast-wall-envelope-sampled/` tests all sixteen fixed headings
+and no input for twelve seconds on the committed stage; all seventeen die.
+The same source's controller and brake also die in
+`guard-failure-selfblast-wall-settle/`. This establishes no surviving tested
+post-blast input, not a causal exclusion: the bot's already-fired projectile
+is not recreated in the enemy-hit counterfactual. The final runtime is preserved
+by `runtime-wall.json` and its hash-checked delta archive.
+
+The complete `catalog-wall/assessment.json` passes all 33 variants with 471
+kills, 616 traversals and two strict impulse exclusions. `long-wall/assessment.json`
+meets all four duration gates (276.720–284.560 simulated seconds), with 293
+kills, 469 traversals, four exclusions and one recoverable CTF5 death. Sledge's
+nine-health descent at 118512 ms has five surviving fixed headings, while its
+controller dies. `guard-failure-pad-descent-wall-diagnostic/` reproduces that
+failure and a surviving westward input. The forecast rejects every steered
+approach to the catch pad, then chooses a coast whose landing costs too much
+health. The next correction forecasts the adjustment before the catch followed
+by the normal coast that owns the bot's movement after launch. Its whole
+continuation must still be affordable and supported; disabled/unknown pads,
+teleporters, initial-pad poses and a second distinct pad remain unproven.
+Native controls require the approach and reject continuing that input after
+launch. All 26 geometry reversions pass on Windows and Linux ASan/UBSan.
+`guard-failure-pad-descent-pad-catch/` now lands its controller alive at four
+health, then completes a further pad and drop without dying. The terminal
+sample is airborne in another route, and remains a strict terminal failure;
+the new positive regression uses the existing two-completed-traversals
+criterion. The fixed westward control remains grounded at four health.
+Renewed full-runtime qualification of this further correction is required.
+
+The verified fixes through `51517896f` are merged into the main checkout by
+`79df4b6bc`; its integration build and staging pass. That merge does not close
+MP-02 or qualify the subsequent pad-approach correction.
+
+### Pending climbing hops after recovery, 4 November 2026
+
+The `26f2bcd64` stage passes all nineteen positive hit cases, ten recovery
+cases and the two-bot pad-traffic check (`hit-pad/`, `air-pad/`, `traffic-pad/`).
+`catalog-pad/assessment.json` qualifies all 33 variants with 463 kills, 627
+traversals and one strictly excluded enemy impulse. `long-pad/assessment.json`
+meets all four duration gates (276.048–279.088 simulated seconds), with 285
+kills, 520 traversals, seven strict exclusions and one CTF5 navigation death.
+Runtime hashes and policy-2 parentage are checked by both derived assessments;
+the raw failures remain unchanged. The stage is preserved by `runtime-pad.json`
+and its delta archive. The source is merged into the main checkout by
+`1417cda59`; its build, staging and ten CTF5 positive replays pass.
+
+Rhodes's CTF5 rail hit at 116448 ms is recoverable in four fixed directions.
+Its isolated controller survives but ends airborne after picking up health,
+so it cannot exclude the original death at 121072 ms. The original bot lands
+at 117184 ms, then resumes its route. At 118272 ms a pending climb attempt
+jumps toward the western corner while carrying roughly 350 units/second
+eastward; the ensuing fall kills it without another impulse. Ordinary climbing
+hops bypass the momentum-aware proof and held input used by dodge hops.
+`bot_probeClimb` restores that pending window on an isolated local cheat server
+without forcing its jump input. The recorded pre-touch pose at 118256 ms
+reproduces the fall when the fresh jump pulse arrives before grounded braking
+(`guard-failure-climb-baseline-edge/`). The opposite input phase first brakes,
+then survives; both outcomes and the diagnostic-only runtime are preserved.
+These are isolated reconstructions, not full match snapshots or exclusions.
+Ordinary climbing attempts now use the existing momentum-aware dodge proof
+and hold the admitted input through the flight. Planned volume-entry hops keep
+their transport controller. `guard-failure-climb-fixed/` refuses the unsafe
+launch, brakes on the walkway and finishes alive and grounded after twelve
+seconds, as does its ordinary-walk control. The 27 production decision
+reversions pass on Windows and Linux ASan/UBSan. Both input phases enter the
+positive hit suite; full runtime qualification and controlled timing remain
+open.
+
+The committed `f57364857` stage passes all 21 positive hit cases, ten recovery
+cases and pad traffic. `long-climb/assessment.json` passes all four long-match
+death/duration gates (275.056–286.144 simulated seconds), with 279 kills, 516
+completed traversals and six policy-2 enemy-impulse exclusions. The complete
+`catalog-climb/assessment.json` retains one CTF3 navigation death after two
+strict exclusions: 481 kills and 616 traversals across all 33 variants. The
+runtime is archived by `runtime-climb.json`. The source is merged into the main
+checkout at `4768b7d61`, whose build, staging and twelve CTF5 positive cases pass.
+
+### Unpressed ramp flights and consumed walking routes, 4 November 2026
+
+The CTF3 catalog's Cortez death at 35056 ms remains a navigation failure.
+Its earlier machine-gun hit has surviving counterfactual inputs. Later, the
+bot runs beside `func_jumppad_10`, rides its sloping rim upward and misses the
+launcher. The sampled airborne pose at 34240 ms is already too late for the
+tested recovery inputs (`guard-failure-missed-pad-baseline/`). Two reconstructed
+grounded approaches with an explicitly planned pad launch survive, while an
+ordinary walking leg from the same later ground state reproduces a fatal ramp
+departure (`guard-failure-missed-entry-baseline/`).
+
+In that walking reconstruction the first airborne frame still rises at 112
+units/second. The follower consumes its nearby final corner and clears the
+route. Recovery previously required a descending flight with a retained WALK
+corner, so both ascent and route completion prevented intervention. An unlaunched
+pad in the next corner also suppressed it. `guard-failure-ramp-launch-baseline/`
+replays the first airborne pose: ordinary walking and a fixed eastward input
+die, while forced recovery lands at 25 health and completes a pad and a jump.
+That control finishes alive but airborne in a later route; its strict terminal
+failure is retained, and it is not a causal exclusion.
+
+Recovery now admits an unsafe unpressed flight while rising, after its walking
+route is consumed, or while still missing an intended pad. A safe coast,
+voluntary jump, planned drop/teleport entry and actual pad volume or flight keep
+their previous ownership. Thirty production-decision reversal controls pass on
+Windows and Linux ASan/UBSan, including separate reversions of each admission
+change. Three positive CTF3 cases cover the grounded walking approach, its first
+airborne pose and an unlaunched pad approach. Runtime qualification continues.
+
+The initial pad replay was invalid: its health command had an extra argument,
+and settling the saved airborne pose on the ramp left an artificial grounded
+physics flag. Positive-only preparation now primes an airborne state before
+the measured trial, then restores the recorded pose and health. Preparing it
+inside the trial instead produced two probe markers and correctly failed
+arming. Both failed reports remain in `hit-ramp-candidate/` and
+`hit-ramp-airborne/`. The valid pad replay in `hit-ramp-primed/` survives;
+that run's ordinary airborne walk recovers but ends during its next route
+before a second traversal completes, so its failed twelve-second result is
+retained and the observation is extended to eighteen seconds. No death
+exclusion uses this positive-only preparation or resumed-navigation criterion.
+Replay assessment now rejects probe usage, precondition and unknown-command
+errors even when a later movement probe arms. Negative controls cover both
+causal survival and resumed-navigation assessment.
+
+`hit-ramp-extended/report.json` passes all four CTF3 cases on the candidate
+stage: each ramp case lands alive and completes two further traversals, with
+74–99 health at the end. Final Windows and Linux ASan/UBSan decision suites
+pass all thirty reversal controls. The committed build still requires the
+complete long-match, catalog and controlled-timing gates.
+
+The committed `f6aa481e6` runtime is preserved in `runtime-ramp.json` and
+`runtime-ramp.zip`. Its 24 hit cases pass `hit-ramp/assessment.json`, which
+records the hashes of both source reports. The original full run passed 23/24:
+the pad approach recovered, then ended airborne during its next jump after
+one completed traversal. `hit-ramp-ctf3-extended/` keeps identical setup and
+commands, extends that observation to eighteen seconds and passes all four
+CTF3 cases. The original failed report remains unchanged. The ten established
+air-recovery cases and two-bot pad traffic also pass on this exact stage.
+
+`catalog-ramp/assessment.json` passes every declared variant's death and
+duration gate: 33 maps, 424 kills and 605 completed traversals. Its single raw
+CTF5 rail-hit death passes policy-2 exclusion, leaving zero navigation deaths.
+The raw report remains a failure before that assessment. Three no-route
+reports, 49 stalls and one goal give-up remain recorded, with no traversal
+timeouts. This is safety/duration evidence, not controlled timing.
+
+The fix and observation update are landed in the main checkout at `26460c802`.
+Its build/stage and all four CTF3 recovery cases pass in
+`E:/Repositories/openQ4/.tmp/mp02-integration/hit-ramp-ctf3/`. An initial local
+build attempt was stopped during reconfiguration after detecting another
+task's active build in the same directory; the subsequent non-overlapping
+build and staging both succeeded. The main checkout contains additional
+integrations, so this package check supplements the archived exact-stage
+safety evidence rather than changing its recorded runtime identity.
+
+`long-ramp/assessment.json` also passes all four long-match death/duration
+gates on `f6aa481e6`, with 275.664–279.008 simulated seconds per map, 286 combat
+kills and 498 completed traversals. CTF3 and DeadZone have no raw world deaths.
+DM8's two and CTF5's five pass the unchanged exact-state policy-2 exclusion:
+every post-hit steering/no-input/controller trial dies, and a corresponding
+no-hit control survives. Three CTF5 bullet hits arrived after the fall was
+already lost; their complete failed counterfactuals required tracing back to
+the earlier rail hit before exclusion. All original reports and each attempted
+cause remain preserved. The four matches retain ten stalls, with zero no-route
+reports, goal give-ups or traversal timeouts. Controlled timing remains a
+separate gate; these shared-host functional runs do not qualify it.
+
+The subsequent five-minute CTF3 timing attempt (`timing-ramp/report.json`)
+meets the selected numerical limits: **0.791 ms** weighted mean think against
+4 ms, **4.25 ms** worst-window p95 against 8 ms, and **744 ms** navigation
+generation against 1,000 ms. Six skill-4 bots play 284.256 simulated seconds,
+with 41 kills, 103 traversals and a 3–2 capture score, with zero world deaths,
+stalls, no-route reports, goal give-ups or traversal timeouts. Runtime hashes
+remain unchanged. Host/build/limit metadata is in `timing-ramp-host.json`.
+
+**Controlled timing is still unqualified.** The mandatory workload monitor
+observes two separate SP processes from the `9514` checkout (PIDs 7192 and
+40324); one overlaps the entire run. Contention is the report's only failure.
+Those processes belong to another task and were left running. No uncontended
+repeat was completed. On 4 November 2026 the project owner accepted this
+timing-contention caveat and directed MP-02's roadmap closeout on the passing
+safety evidence above. The raw timing report retains its failure, and the
+contention monitor and numerical thresholds remain unchanged. Controlled
+timing qualification would still require a quiet-host repeat; the recorded
+measurements cover six skill-4 bots on CTF3, Windows x64/OpenGL and the
+`f6aa481e6` debugoptimized runtime on an i7-13700H. They do not qualify other
+maps/platforms. Earlier open-MP-02 statements in this investigation record
+describe historical stages, superseded by this accepted closeout.
+
+Evidence preservation, 4 November 2026: before removing the merged `04c0`
+worktree, its useful local evidence was archived in the main checkout at
+`.tmp/worktree-evidence/mp02-04c0-2026-11-04/evidence.zip`. The archive retains
+10,906 files, including original failed reports, replay/configuration data,
+build records and all 24 files of the qualified runtime. Every archived file
+was read back and matched against its source SHA-256; `manifest.json` records
+the paths and hashes, and `verification.json` records the successful check.
+The archive SHA-256 is
+`bd7202aa49516c1e306ecffeca730d182f905154188e265d27df73c9492f048f`.
+Generated runtime caches and disposable build/dependency outputs are excluded
+and inventoried separately. Extract the archive into a project-local evidence
+directory to restore its worktree-relative paths; absolute paths inside the
+original reports remain historical provenance.
+
+An unrelated Vulkan shadow-resource fallback warning was observed during
+earlier diagnostics. The final safety sweeps and this timing attempt use
+OpenGL and do not establish Vulkan rendering qualification.
+
+## Hit-to-movement handoff, 4 November 2026
+
+The three remaining long-match falls expose two timing gaps. DM8 Strauss's
+machine-gun hit leaves two health during a committed jump; the 35-unit kick
+was below the recovery threshold, and its old lower landing was now lethal.
+CTF3 Sledge's roughly 130-unit nail impulse also missed that threshold; by
+the first descending WALK recovery, the reachable ledge had been lost.
+CTF5 Strauss's rail hit lands after bot command generation but before player
+physics. One more frame of the pad command advances it beyond the recoverable
+hit pose. Replays from the next logged pose reproduce that failure; debug
+command traces show full movement speed and later oscillating fallback input,
+not a speed or view-angle mismatch.
+
+Every nonzero kick now invalidates the recovery plan. A hit during a jump or
+drop protects an affordable coast rather than continuing an obsolete takeoff
+proof. Player Think also refreshes recovery movement after copying its command,
+so an earlier entity's hit can change this frame's movement before physics.
+Safe pad flights retain their controller. The refresh leaves view and weapon
+input intact, and its CPU cost joins the same frame's bot profiling sample.
+
+`bot_probeHealth client health [knockbackMsec [kickX kickY kickZ]]` can now
+replay the real hit handler. The optional kick is already included in the
+following probe's velocity; it is never added twice. The isolated local cheat
+server restrictions remain. `mp_bot_hit_recovery_replay.py` exercises the three
+recorded states, including natural walking and the committed jump; these are
+positive recovery checks, not complete match snapshots or causal exclusions.
+Native decision tests reject restored weak-hit thresholds, delayed command
+refresh and continued jump ownership. Runtime qualification is in progress
+under `.tmp/mp02-falls/`; the prior failed reports remain unchanged.
+
+On `84dde9c6d`, all three hit replays and the ten existing recovery cases pass.
+The DM8 and CTF5 hit cases use a 12-second positive observation because normal
+navigation resumes after recovery; both finish alive/grounded and complete two
+subsequent traversals. Their original six-second reports remain failed terminal
+checks. Causal envelopes still use six seconds and their unchanged strict
+terminal-state rule. Windows and Linux ASan/UBSan decision, geometry and hazard
+fixtures reject 31 reversions.
+
+The four renewed long runs retain 283.872–284.912 seconds of simulation each,
+with 104/48/78/69 combat kills on DM8/CTF3/CTF5/DZ3. CTF3 and DZ3 have no world
+deaths. Both CTF5 deaths pass the strict enemy-impulse exclusion. DM8 has five
+world deaths, three excluded and two still recoverable: a self-rocket after a
+high ledge jump and a low-health pad descent. Reports and classifications are
+`long-final/`, `long-final-classification/` and `long-ctf5-classification/`.
+
+The next correction refuses exposed self-blasts during an airborne flight,
+while retaining distant splash shots. It also preserves descent in the splash
+landing predictor until actual floor contact. The low-health DM8 descent reveals
+a separate collision distinction: a bevel sweep clips downward velocity before
+the player registers ground contact. CrashLand therefore does not charge the
+first collision's impact. Recovery now follows the remaining single-plane step
+with the player's own velocity-clipping function and checks actual end-of-step
+contacts before deferring impact cost; ordinary grounded impacts retain their
+health limit. Targeted and broader runtime qualification of these corrections
+is still required.
+
+The subsequent `c65041464` stage passes the four hit replays (including the
+seven-health descent) and all ten established recovery cases. Each new hit case
+finishes alive and grounded. The contact proof and airborne self-blast controls
+bring the Windows/Linux native suite to 36 rejected reversions. The renewed
+long runs finish with 280.144–283.984 observed seconds: CTF3 and DZ3 have no
+world deaths, and all three CTF5 deaths pass the unchanged impulse exclusion.
+DM8 has four deaths: two strictly excluded impulses and two recoverable failures.
+One rocket-driven ground slide needs earlier steering. Its first machine-gun hit in
+Voss's last fall independently reproduces a controller failure: coasting from
+`(-444.388, 53.313, 982.004)` catches another pad and lands alive on the upper
+platform, whereas braking falls into the void. The new bounded coast proof
+follows one registered, active pad catch and its repeated velocity pushes all
+the way to an affordable supported landing with stopping room. Initial contact,
+steered catches, teleporters, unknown destinations and a second different pad
+remain unproven. Runtime qualification of this additional correction is pending.
+The later hit in that same pad flight also has surviving coast controls; the
+earlier pose isolates where the controller first spoils the reachable catch.
+`bot_debug 4` now records a refused ground-slide proof's exact position,
+velocity and collision normal to distinguish its ground and air phases.
+
+## Complete catalog and renewed long matches, 4 November 2026
+
+The `ee6207834` build completes all 33 declared map variants against the installed
+`pak019.pk4` catalog (`26d64afeaa9df4716310a36c50ffe47e09fcf3a024bf2be6184e1e410b511d41`).
+Each run has six skill-4 bots, a 60-second script and at least 52.960 observed
+simulation seconds. Together they record 447 combat kills, 728 traversals,
+156 stuck events, four goal give-ups, three no-route events and no traversal
+timeouts. Runtime hashes stay unchanged. DM5's single world death passes the
+strict terminal-state enemy-impulse proof; every post-hit input dies and all
+three no-hit controls survive. Thus all 33 pass the derived death/duration gate,
+while the original DM5 report remains a failure. The raw reports, catalog/hash
+manifest and derived assessment are `.tmp/mp-roadmap/catalog-current-staged/`;
+the causal proof is `catalog-dm5-classification/classification.json`.
+
+This is a functional sweep on a shared host, not controlled timing or a blanket
+bot-quality pass. CTF6 contributes 80 of the stalls and no combat kills. An
+isolated walking probe and a six-bot repeat on the subsequent `054fbeb7b` build
+confirm a stalled approach near `(-735, 2576, 0)`: the route uses a rim node
+whose broad landing support fails the edge guard. The earlier brake oscillated
+there; proportional braking settles without finding the supported parallel
+line. Both runtime probes and their surface verdicts are retained in
+`ctf6-probe/` and `ctf6-probe-baseline/`. The baseline lacks terminal-physics
+reporting, so its movement observation is not a survival or death-exclusion
+qualification.
+
+The targeted `80ff1d253` correction lets a slow, grounded bot creep onto a
+supported parallel line instead of braking indefinitely. Four sideways headings
+are tested against continuous landing support, collision/footing clearance and
+unplanned transport volumes; active knockback and faster drift retain braking.
+The original CTF6 probe now reduces its distance to the walking corner from
+27.998 to 13.236 units and finishes alive and grounded, with unchanged runtime
+hashes (`ctf6-probe-fixed/movement-assessment.json`). The production decision
+fixture passes on Windows and under Linux ASan/UBSan and rejects four additional
+reversions. Together the decision, geometry and hazard fixtures reject 28
+reversions. This isolated movement proof does not replace the broader death
+or timing gates. A 120-second six-bot CTF6 repeat records 110.768 observed
+seconds, 11 combat kills, 52 traversals and no world deaths, no-route events,
+goal give-ups or traversal timeouts; 26 stuck events remain. All ten DM8/CTF5
+positive recovery outcomes also pass their unchanged criteria. Reports are
+`ctf6-rim-fixed/report.json` and `air-rim-fixed/report.json`, with client
+`6c22b97c3151f7b3c6b65f8ab8e68060cdff70187f457bfbcee395d90c5e9b28`
+and MP module `6733e377f6509c1edcc8dd77ed896687bd077c050f29b9cf41e866459edf9d92`.
+The complete catalog and long-match evidence below predates this final targeted
+correction; it is not silently relabelled as a sweep of the newer build.
+
+The same `ee6207834` binaries also complete all four five-minute audits:
+
+| Map | Observed simulation | Combat kills | Traversals | Stuck | World deaths | Excluded impulses | Unexcluded deaths |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| q4dm8 | 284.288 s | 102 | 158 | 1 | 3 | 2 | 1 |
+| q4ctf3 | 285.200 s | 43 | 119 | 0 | 0 | 0 | 0 |
+| q4ctf5 | 284.304 s | 75 | 207 | 7 | 5 | 4 | 1 |
+| q4dz3 | 285.120 s | 57 | 90 | 2 | 0 | 0 | 0 |
+
+There are no warmup world deaths, traversal timeouts, goal give-ups or no-route
+events. The complete causal assessment is `current-classification/classification.json`;
+`long-match-current-assessment.json` binds it to the unchanged raw reports.
+DM8 Strauss's low-health machinegun pose has surviving fixed inputs; its
+controller later has 47 health but is airborne at the endpoint. CTF5 Strauss's
+rail-hit replay has both a surviving fixed input and a surviving controller.
+Neither isolated replay reproduces the full match's later death or supplies
+an exclusion. These two unexcluded deaths keep the long-match gate open.
+Positive recovery rules have not been substituted for the stricter causal
+policy. No prediction/rewind default changes accompany this work.
+
+The main checkout's `054fbeb7b` build passes three pure IPv4 joins/reconnects
+under seeded delay, jitter, loss and duplication, receiving 244 fragments with
+clean client/server exits (`.tmp/mp-roadmap/lan-landed/report.json`). Its stage
+and hashes are recorded separately from the catalog's pinned runtime.
+
+## Single-host timing reference, 4 November 2026
+
+The final main-checkout `3550f0dfb` stage runs a five-minute CTF3 audit alone
+on this Windows x64 host (Core i7-13700H, 14 cores/20 logical processors,
+`debugoptimized`, OpenGL). Its selected reference limits are 4 ms weighted
+mean bot think per game frame, 8 ms worst-window p95 and 1,000 ms navigation
+generation. All three pass: **0.986 ms**, **5.000 ms** and **784 ms**, respectively.
+The workload monitor records no competing game or compiler process. The
+29 profile windows retain a 38.579 ms single-frame maximum; the p95 budget is
+not a guarantee that every frame stays below 8 ms. These measurements qualify
+this map, bot count and host, not every map or target platform.
+
+Six skill-4 bots play 284.128 observed seconds, with 40 combat kills, 99
+traversals and a 1-2 capture score. There are no stuck, no-route, goal give-up
+or traversal-timeout events. One world death follows an enemy nail splash,
+so the original report fails the independent safety gate despite passing all
+timing limits. The report is `.tmp/mp-roadmap/timing-ctf3-landed/report.json`,
+with host/limit metadata in `timing-host.json`. The game exits cleanly and
+runtime hashes remain unchanged: client
+`b79fdc80e522765d7c8efddbc248b6cfdd264354bc496ac1afce99fbd56dd52a`,
+MP module `0ef21de90880f7fd492a03c32aca070be6bf8a55bcebb3e1a894fec2927db22a`.
+
+The completed `timing-ctf3-classification/classification.json` retains that
+death as navigation/control: three fixed inputs land with 108 health and the
+controller lands with 113. All three no-hit controls also survive. Thus the
+enemy impulse is not a valid exclusion, and the isolated controller does not
+reproduce the match's later departure. The derived `assessment.json` beside
+the timing report passes only the timing limits and fails the selected overall
+gate. Investigating that full departure remains part of MP-02.
+
+## Moving crusher and self-blast safety, 4 November 2026
+
+The renewed four-map audit on the earlier recovery build (`5efd1987e`) completes
+with unchanged runtime hashes. All runs use six skill-4 bots and a 300-second
+script, including warmup in the strict zero-world-death gate:
+
+| Map | Observed simulation | Combat kills | Traversals | Stuck | World deaths |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| q4dm8 | 284.528 s | 106 | 177 | 1 | 6 |
+| q4ctf3 | 284.512 s | 35 | 122 | 6 | 0 |
+| q4ctf5 | 284.480 s | 79 | 195 | 3 | 4 |
+| q4dz3 | 284.432 s | 66 | 104 | 4 | 0 |
+
+There are no traversal timeouts or goal give-ups. DM8 also has one no-route
+event. CTF3/DZ3 pass the selected death/duration gates; their stalls remain
+visible. DM8/CTF5 fail until a complete causal proof supports an exclusion.
+Reports are `.tmp/mp-roadmap/bots-*-recovery/report.json`. These shared-host
+runs do not qualify timing. Causal replays use independent, hash-verified copies
+of these exact binaries in `.tmp/runtime/candidate/`, with a recorded freshness
+override solely for the earlier match. New staged builds cannot replace that
+evidence.
+
+The complete assessment in `recovery-classification/classification.json`
+retains two navigation/control deaths and four excluded impulses on DM8, and
+two navigation/control deaths and two excluded impulses on CTF5. Besides the
+self-blast and crusher cases below, DM8 Voss has a recoverable earlier state
+followed by several later hits; its isolated controller remains alive but
+airborne at the endpoint. CTF5 Voss fails the no-hit counterfactual proof.
+Neither is a proven exclusion, and neither isolated result establishes the
+full match's later cause. The original reports remain failures.
+
+One CTF5 death occurs at `(834, 321, 604)` under `func_door_1`'s crusher.
+The stock map binds a 1000-damage trigger to this translating door, initially
+disabled and enabled when it moves. The graph priced only its initial bounds,
+so the future crush floor remained usable. A deadly trigger on an unbound
+binary mover now reserves its entire translation envelope, even if initially
+off. Endpoint bounds use the current world-space offset, so gathering during
+motion or after endpoint reversal produces the same result. Arbitrary moving
+parents, parent-bound movers and disabled static volumes keep their existing
+unmodelled/priced policy; this does not introduce general moving-platform AI.
+
+The production mover/gathering/floor fixture passes on Windows and under Clang
+ASan/UBSan on Linux x64, including four rejected reversions. In the actual CTF5
+map, both hull and support probes at `(834, 321, 544.25)` change from accepted
+to refused. The safe walkway at `(518, 670, -183.75)` remains accepted, and the
+fixed recovery control lands alive. Before/after reports are
+`.tmp/mp-roadmap/crusher-baseline/` and `crusher-fixed/`; the latter uses
+`1c07ac4a9`, client `9c40f14e95bc7ed123a2cf040c0b16621204a3f16bce58f82719ed60dd350750`
+and MP module `74ffb9af96da668ab21cec99ebe60b886ea2dec4ae5e19838b9ddd219f6ef73e`.
+
+DM8 Sledge's retained failure includes its own rocket splash after a survivable
+enemy machinegun hit. Such a death cannot receive an enemy-impulse exclusion.
+The firing guard checked the health trade but did not check the shooter's own
+post-blast trajectory. It now predicts self knockback, including multiplayer
+mode, falloff, damage-power/self-damage scaling, integer truncation, self push
+scale and the friction-free timer, then requires a supported slide/flight.
+Cover, an out-of-range blast and a proven landing still permit the shot.
+Even a zero push retains the ground-friction interval started by player physics.
+The decision fixture rejects removal of either self scale or the timer.
+This fixes a demonstrated policy gap; the recorded firing frame was not
+captured, so it does not prove that this guard alone would prevent that exact
+match's later self-blast. It also does not model future changes in player input
+or claim that every affordable landing has affordable fall damage.
+
+The integrated `ee6207834` build passes all ten recovery outcomes in
+`.tmp/mp-roadmap/air-current/report.json`, preserving the explicit settled-input
+and resumed-navigation criteria above. Both map processes exit cleanly and all
+runtime hashes remain unchanged: client
+`225b9fa9b01e21503e8982e05d20a5f90027fb2a3daa9719f3d6a1031847f3cf`,
+MP module `2ce84809568486fdddf93b21dd1a61bdd92c98a7652b0c7f8d1338b984a9be55`.
+The self-knockback decision controls pass on Windows and Linux with ASan/UBSan;
+the current decision, geometry and hazard suites reject 23 total reversions.
+The prior integrated crusher build also passes three pure IPv6 reconnects under
+seeded delay, jitter, loss and duplication (`lan-crusher-integrated/report.json`).
+This covers the merge with the latest save/restore changes, without qualifying
+remote weapon presentation or promoting prediction/rewind defaults.
+
+A subsequent zero-push regression retains the knockback friction interval even
+when the authored push scale or blast direction is zero. It adds one reversed
+control to the decision fixture; those exceptional branches need a trajectory
+proof too, because `idPlayer::Damage` still starts the timer.
+
+## Terminal-state long-match audit, 4 November 2026
+
+Fresh five-minute, six-bot, skill-4 matches on `6357fd37e` retain strict
+world-death failures. DM8 records 284.160 simulated seconds, 107 combat kills,
+162 completed traversals, two stuck events and four world deaths. CTF5 records
+284.144 seconds, 80 kills, 219 traversals, six stuck events and four world deaths.
+Neither records a goal give-up or traversal timeout. Runtime hashes remain
+unchanged; reports are in `.tmp/mp-roadmap/bots-dm8-final/` and
+`bots-ctf5-final/`. These shared-host runs do not qualify controlled timing.
+
+The completed terminal-state causal assessment is recorded separately in
+`.tmp/mp-roadmap/reconciled-classification.json`: DM8 has three excluded enemy
+impulses and one navigation/control death (Voss); CTF5 has two excluded enemy
+impulses and two navigation/control deaths (Sledge). Every exclusion retains
+its complete post-hit envelope and surviving no-hit counterfactual. The raw
+match failures and original interrupted causal reports remain unchanged.
+
+The checker now treats a contiguous shotgun burst as one impulse only when
+victim, time, attacker, origin, damage definition, knockback and every health/
+velocity transition agree. The counterfactual removes the entire burst and
+retains its component pellets. After a complete latest-hit replay proves that
+both the hit and every no-hit control were already lost, the bounded earlier-hit
+search tries stronger kicks first. Later machinegun taps can otherwise exhaust
+the search before its rocket cause. Missing trials or a surviving post-hit
+input still prohibit fallback; the exclusion proof is unchanged. The grouped
+Cortez and prioritized Sledge reruns retain exact-command/runtime checks for
+reused completed batches and fresh logs for changed trials. Their provenance
+is in `grouped-shot-classification/` and `prioritized-impulse-classification/`.
+
+Voss's DM8 hit has a surviving northeast input onto a raised lip. Sledge's
+first CTF5 rail has surviving fixed inputs onto the lower walkway, while the
+controller leaves a marginal touchdown. Sledge's second CTF5 death remains
+unisolated: its earlier rocket controller lands, then begins a later pad flight,
+so that isolated state does not reproduce the match's subsequent departure.
+Neither a live bot at an arbitrary airborne endpoint nor a brief touchdown
+closes the gate. Replays also count drowning, slime and lava obituaries, so a
+respawn cannot disguise a liquid death as survival.
+
+## Earlier knockback control and marginal landings, 4 November 2026
+
+The recorded Voss and Sledge poses expose two additional recovery gaps.
+Grounded knockback can need steering before the airborne flag changes. The
+bounded flat-floor proof now tries the held input, including coasting, then
+sixteen headings through the remaining knockback and ordinary ground control.
+It requires a safe stopping reserve or a proven flight, and refuses slopes,
+steps, walls, slick floors, liquids and custom friction. A new sliding state
+keeps that input until takeoff or safe braking. Recovery commands also respect
+the base speed used by prediction when Haste or Scout boosts movement.
+
+The DM8 ledge has an affordable physical hull touchdown even though it fails
+the broad support required for ordinary routes. When every supported landing
+fails, involuntary recovery now keeps such a touchdown as its last resort,
+then brakes on contact as the fixed-input replay does. This is a recovery
+heuristic, not a new safe-route admission or an impulse-death exclusion.
+Lethal, unaffordable and transport landings cannot supply that fallback.
+The held input survives replanning when it remains the best physical contact.
+The air predictor also models the player's descending step over a nearby lip;
+a continuously supported inward rim landing retains its proved movement.
+
+Several earlier hypotheses were insufficient in the real maps despite passing
+native controls. The original six cases, two new controller poses and two fixed
+input controls are retained in `mp_bot_air_recovery_replay.py`. Failed
+`air-integrated-final`, `early-slide-candidate` and `air-recovery-qualified`
+reports remain in `.tmp/mp-roadmap/`, alongside the focused diagnostic runs.
+The speculative wall-stop and ground-turn simulators were removed.
+
+The CTF5 controller can recover, stop, then select a new pad route before the
+six-second trial ends. Its isolated positive regression therefore reports its
+state at three seconds before releasing bot commands, then lets player/world
+physics run for three more seconds. It passes only if already alive, grounded
+and effectively motionless at release, with no death and a grounded live final
+state. Missing or duplicate release markers, speed, airborne state and deaths
+fail closed. Causal exclusion envelopes continue their original complete trials
+and do not use this release option.
+
+The final ten-case replay retains its original strict report in
+`.tmp/mp-roadmap/air-recovery-final/report.json`. Eight positive cases finish
+alive and grounded, and the deliberately lost pose still dies. The remaining
+DM8 controller lands alive, completes a drop and a teleport, then starts a new
+jump; it is alive but airborne at the six-second endpoint. The separate
+`recovery-assessment.json` records that as positive recovery followed by
+navigation, without changing the original failure or granting a causal
+exclusion. This opt-in assessment requires two completed traversals after
+touchdown, the bot's own markers, a live final state and no world death.
+Missing markers, a single completion, another bot's actions and death all fail.
+All ten expected recovery outcomes pass this assessment, with clean exits and
+unchanged hashes: client
+`2154c46339a1bc10cb92a3caf770544a4c25bb79a5b22bfb1a25ceeb1409f536`,
+MP module `049b97009335419d47b56bf8d82b56ca5e28af039e66669a91755aa0a58be57d`.
+These isolated probes do not qualify continued long-match navigation.
+
+The final native decision and geometry suites pass on Windows and Linux x64,
+with Linux Clang ASan/UBSan and sixteen failing reversal controls. Controls
+include early steering, slide friction/acceleration, affordable marginal contact,
+actual-origin prediction, descending steps, input retention and rim braking.
+Ordinary route support, hazards, transport refusal and boosted command speed
+remain checked. Logs are `.tmp/mp-roadmap/bot-*-touch-brake*.log`.
+
+## Long-match recovery audit, 3 November 2026
+
+The renewed five-minute, six-bot, skill-4 DM8 audit records 284.128 simulated
+seconds, 106 combat kills and 152 completed traversals, with no stuck events,
+goal give-ups or traversal timeouts. Six world deaths remain subject to the
+strict causal policy. The match's runtime hashes stayed unchanged (client
+`241211745bb14c70`, MP module `f35a22ba1c45d83f`); its report and log are in
+`.tmp/mp-roadmap/bots-dm8/`.
+
+The first causality run was interrupted by the freshness check after a newer
+build was compiled. That report remains a failure, with no exclusions. The
+complete rerun uses independent copies of the original, hash-verified match
+binaries in `.tmp/runtime/baseline/`. Its deliberate freshness override applies
+only to causality for that recorded match. Each victim group has its own save
+directory and port; all batches retain hashes and clean-exit checks. The
+combined report in `.tmp/mp-roadmap/impulse-rerun/classification.json` historically
+classified four deaths as enemy impulses and two as navigation/control failures.
+Those exclusions are **not current qualification**: the follow-up below found
+that the replay checker accepted an earlier touchdown even if the bot was
+falling again at the end. All six remain counted until the stronger check is
+rerun against the recorded runtime with terminal-state instrumentation.
+
+Rhodes's rocket hit leaves five health. The hit-position controller survives,
+but the later recorded recovery pose near `(528.1, 686, 328.2)` reproduces a
+fatal five-point landing with both the later route target and a return target.
+Those poses come from rounded diagnostics, not a full match snapshot. Voss's
+later machinegun hit occurs after the fall was already lost; tracing back to
+the preceding rocket finds two surviving fixed inputs while the controller
+falls. Original controls and the route probe are retained alongside the audit.
+
+CTF3 and DZ3 also pass five-minute audits on the integrated `62ee95276` build:
+CTF3 records 284.192 simulated seconds, 40 kills and 116 traversals; DZ3 records
+284.320 seconds, 59 kills and 91 traversals. Neither has a world death, stuck
+event, give-up or traversal timeout. DZ3 records one refused pickup. These are
+in `.tmp/mp-roadmap/bots-ctf3/` and `bots-dz3/`.
+
+CTF5 records 284.256 simulated seconds, 79 kills, 211 traversals and two stuck
+events, with no give-ups or traversal timeouts. The older checker classified
+one death as an enemy impulse and two as recoverable failures (Kane and Sledge).
+That exclusion also needs the terminal-state requalification described above.
+The isolated controller survives both latter hit states; their later match
+departures still need isolation. The strict audit fails, as recorded in
+`.tmp/mp-roadmap/bots-ctf5/report.json`.
+
+All runs share the host with other work. DM8's observed 0.714 ms weighted mean
+and 3.25 ms worst-window p95 ceiling meet the selected reference budgets, but
+the competing-runtime/compiler check rejects controlled timing qualification.
+The strict broader safety and timing gates remain open.
+
+## Knockback slide and replay corrections, 3 November 2026
+
+The follow-up isolates two failures in real DM8 physics. A five-health bot
+survives a rocket if it coasts, but steering toward its southwest walking
+goal changes the slide before airborne recovery begins. A second rocket
+lands on a rim; full reverse commands at low speed then alternate direction
+until the bot walks off again.
+
+Recovery now preserves a proven coast through a grounded knockback interval,
+using the physics object's remaining knockback time. The new bounded proof
+follows flat-floor movement without friction, then requires a survivable fall
+or stopping reserve. Slopes, walls, steps and transport intersections remain
+unproven by this narrow check. Unplanned knocked flights take control early,
+zero input remains a valid held plan, and edge braking fades as speed falls.
+Air prediction also starts at the actual origin rather than one unit above it.
+
+`mp_bot_air_recovery_replay.py` passes all six expected outcomes in
+`.tmp/mp-roadmap/air-slide-proof/report.json`: southwest, northwest and south
+route targets finish grounded at five health; the second rocket's controller
+and fixed north input survive; the already-lost later pose still dies. The
+client hash is `47322dfc491a57a38d10240df99aa5b475f15b95370c9daf0c36cea39272e990`
+and the MP module is
+`70830d96d87b540324a0bcaa157d55b7550a3aa66ea44980d4e2c2c61175f1c3`;
+all runtime hashes stay unchanged through the replay. Failed intermediate
+replays remain beside it, including the air-only and first-contact-only fixes.
+
+The native decision and geometry fixtures pass on Windows and Linux x64
+(Clang ASan/UBSan on Linux), including eleven deliberate reversions across
+the two suites. The geometry controls cover a ground slide that crosses a
+pit after its ordinary stopping reserve, affordable landing versus void,
+false clearance from the lifted origin, and preservation of zero input.
+
+The audit itself now reports `MP_PHYSICS` immediately before each trial ends
+and requires a positive-health, grounded final state as well as a touchdown
+and no world death. Missing terminal state fails closed. Trial markers must
+match the entire name exactly once: `south` must not read `southwest`.
+Negative controls cover airborne/dead/missing final state and duplicate or
+prefix markers. Preserved old reports are not rewritten; separate
+`terminal-exact-marker-reassessment.json` files correct the intermediate
+interpretations. In particular, the original south route survived too; the
+southwest route was the reproduced failure.
+
 ## Why not AAS
 
 Quake 4's SDK routes AI over AAS, an offline navigation compile stored as a
@@ -389,7 +1351,9 @@ run arrives about as it respawns: the remaining wait discounts it, up to half,
 and the bot stands on the spot for the return instead of wandering off. An
 unarmed bot puts a real weapon ahead of nearly everything, a pickup a few steps
 away is taken on the way even mid-chase, and a defender keeps its base stocked.
-In a buying mode a bot spends its credit on the weapon or armour it lacks.
+In a buying mode a bot spends its credit on the weapon or armour it lacks and,
+under The Awakening's buying rules, on the mod for the gun in hand once it can
+keep a reserve ([buying](mp-buying.md)).
 
 ### Perception and combat
 
@@ -606,7 +1570,9 @@ A drop's landing can lie under the lip of its own ledge, so near a drop or a jum
 the bot walks the link's own direction until it actually leaves the ground.
 A bot that has pressed along its route for a quarter second without closing in
 on a walk corner more than a few units above it, or on the pad or teleporter
-volume it is stepping into, hops, on any leg. The navmesh steps onto a rise in
+volume it is stepping into, attempts a hop, on any leg. Ordinary climbs use
+the same momentum-aware landing proof and held input as dodge hops; planned
+volume entries retain their transport controller. The navmesh steps onto a rise in
 one 24-unit stride and the player in five-unit frames, so a bevelled lip - the
 sides of q4dm1's pad ramps - can pass the generator and still stop the feet, and
 the ramp can stand between a pad's entry node and its trigger; the generic
@@ -682,6 +1648,50 @@ Jump input is pulsed on alternating grounded frames rather than held.
 `upmove` is released. Grounded pulses provide a fresh edge within one frame
 without spraying jump input through the flight.
 
+### The Classic grappling hook
+
+Under the Classic ruleset (`si_ruleset 1`), wherever the server allows the hook
+(`si_classicGrapple`), bots use it (`rvBot::UpdateHook`, `bot_grapple`). The
+navmesh has no hook links, so every pull is planned against a point the bot
+already trusts to stand on, and a bite in the world that pulls it there.
+
+- **The bite** (`FindHookBite`): a ceiling straight over the landing first,
+  then points above it, then points just past it in the direction the route
+  goes on. The hit must be world geometry the hook holds (not the sky, never a
+  mover, a player or a pickup), sit within 192 units across of the landing and
+  at least 32 above its floor, and the player's box must sweep clear along the
+  pull's straight line as far as the hang. That last check is what keeps a pull
+  from dragging a bot into a ledge lip.
+- **A shortcut**: on foot, every 300 ms, with no enemy in view, a bot rolls its
+  `hookUse` trait (0.10 at skill 1 up to 0.85 at skill 5; styles scale it, the
+  rusher and roamer up, the sniper and ambusher down). It then weighs up to four
+  route corners ahead, farthest first and never past a teleporter or pad. A
+  corner counts when the route to it is 192 units longer than the straight
+  line, or it is 64 units up, or the straight line is 640 units long. A flag
+  carrier rolls at least 0.9, and carriers and withdrawing bots may turn away
+  from a fight to throw.
+- **A rescue**: during a fall the navmesh proves will not land safely, with
+  no floor under it at all or one at least 128 units down, sampled
+  every 100 ms, the bot looks for a bite over the floor it last stood on or a
+  corner near the fall. It has 0.7 s to turn and throw, and the air steering
+  carries on while it does.
+- **A stall**: the first stuck sample asks for a relaxed search of the nearest
+  corners, so a bot hooks its way past an obstacle before the route is thrown
+  away.
+
+The bot turns to the bite (`UpdateAim` looks at it instead of the fight), throws
+only when its own view puts the hook within 48 units of the bite, rides the pull
+with no movement input, and lets go once it is over the landing or hanging at
+the bite. The route is then rebuilt from wherever it came down. A pull that
+stalls for 0.3 s, a miss or an aim that runs out of time backs off for 1.5 s; a
+pull that arrived can be followed by the next after 0.3 s. Combat carries on
+while the bot is on the cable.
+
+`bot_debug 1` logs `hook <shortcut|rescue|unstick> from`, `hook missed at` and
+`hook let go at ... (<why>, <reason>)`; `bot_debugNav 2` draws the cable plan.
+`mp_bot_audit.py` counts them under `nav_events`, and `--min-hook-pulls N`
+fails a run that finishes fewer pulls.
+
 ### Team orders
 
 A human player can order the bots on their own team in team chat, Quake III
@@ -724,7 +1734,7 @@ dead.
 `src/mpgame/bots/BotCharacter.{h,cpp}`. Difficulty used to be five numbers on a
 straight line, which made every bot at a given `bot_skill` identical and every
 match feel the same. It is now three layers of content that resolve, once per
-spawn, into one flat `botTraits_t` — 50 floats that are the only thing the
+spawn, into one flat `botTraits_t` — 51 floats that are the only thing the
 per-frame combat code reads:
 
 1. **Skill level, 1 to 5.** The baseline curve. Every trait has a value at every
@@ -772,37 +1782,50 @@ The point of the curve is that the levels differ in kind, not only in degree.
 - **1** is genuinely poor and should be beatable by someone who has never played
   the map. It notices you inside a 130 degree cone at 1200 units, takes about
   390 ± 150 ms to react (a raw 460 ± 180 shortened by its eagerness, below),
-  and pays all of that again every time you break line of sight. Its aim trails
-  the truth by 0.4 seconds, carries 4.2 degrees of wandering tremor, and swings
+  and pays all of that again every time you break line of sight. Its aim
+  carries only half of your motion forward and trails the rest by 0.4 seconds,
+  carries 4.2 degrees of wandering tremor, and swings
   at 170 deg/s on an underdamped slew that still overshoots and hunts. Its 0.80
   initiative turns the raw 14 degree / 240 ms trigger values into an effective
   18.2 degree cone and 96 ms settle instead of waiting so long for bad aim to
   settle that it barely fires; the extra attacks remain inaccurate. It barely
   leads a projectile and gets roughly one combat decision in two wrong.
-- **2** is a distracted human. It reacts in about 0.35 s, tracks better, still
-  overshoots, and still sprays.
+- **2** is a distracted human. It notices you at 1500 units inside a 139
+  degree cone, reacts in about 0.37 s, tracks better, still overshoots, and
+  still sprays. Its row sits 60 % of the way from skill 1's to where it used
+  to be: as authored, skill 2 stood a much bigger step above skill 1 than any
+  other level above the one below it (see the levelling evidence under
+  Testing).
 - **3** is the default and is meant to read as a competent regular: about 310 ms
   on a fresh sighting, 215 ms on a re-peek, 2.1 degrees of tremor, a 7 degree
   effective cone it settles into for about 140 ms before shooting, and
   projectiles led at about 60 % correctness.
 - **4** punishes standing still. It notices you at 2600 units across a 170
-  degree cone, reacts in 220 ms, holds a 4 degree cone, and leads well enough
-  that walking in a straight line at range is fatal.
+  degree cone, reacts in 220 ms, holds a 4 degree cone, tracks 92 % of your
+  motion, and leads well enough that running in a straight line at range is
+  fatal.
 - **5** is sharp but deliberately not an aimbot: 140 ± 45 ms reaction that it
-  still re-pays at 40 % on a re-peek, a 0.08 s tracking lag, half a degree of
+  still re-pays at 40 % on a re-peek, 97 % of your motion tracked with a
+  0.08 s lag on the rest, a reversal trailed for about 75 ms, half a degree of
   tremor it can never switch off, a 2 degree cone it refuses to shoot outside
-  of, and 97 % lead correctness with a 5 % random error — so a strafing target
-  at range still survives the occasional rocket.
+  of, and 97 % lead correctness with a 5 % random error. A steady strafe at
+  mid range is hit about half the time; unpredictable direction changes are
+  what still beat it.
 
 Awareness climbs with the same curve. `hearing` scales how far a bot hears
 fire, footsteps and pickups - 45% of the nominal range at skill 1, all of it at
 skill 5 - and `itemTiming` is how well it keeps a respawn timer it witnessed,
 from barely at all at skill 1 (0.05) to within a few percent at skill 5 (0.92).
 
-Note the trigger duty cycle runs the other way from intuition: skill 1 holds the
-trigger down about 81 % of an engagement and skill 5 about 73 %. Low skill
-*fires more* and hits far less. That is the intended read — spray and pray, not
-a nerfed rate of fire.
+The trigger duty cycle of an automatic weapon is long at both ends, for
+opposite reasons. Skill 1 holds the trigger down about 81 % of an engagement
+whether or not it is on target - spray and pray, not a nerfed rate of fire. The
+middle levels tap (skill 3 about 78 %). Skills 4 and 5 hold it for 86 % and
+93 % of the time they are on target, as a strong player does: the cone gate
+ends a burst the moment the aim leaves, and every pause costs the rest and a
+fresh settle before the next round. Before 1 November skill 5 tapped 140-300 ms
+bursts with 80 ms rests, about 60 % of its time on target once the settle is
+counted.
 
 `initiative` is taste, so it is allowed to bend competence only a little. It
 scales the reaction by a quarter at most (0.75 at 1.0, 1.25 at 0.0), widens the
@@ -825,10 +1848,21 @@ high-skill bots default to waiting for a visible, settled shot.
 Skill is legible in play because it is spent on the *shape* of the aim rather
 than on a hidden accuracy roll.
 
-- **Belief.** The bot aims at where it *thinks* you are, a first-order lag
-  behind where you actually are, with a time constant of 0.4 s at skill 1 and
-  0.08 s at skill 5. On a fresh acquisition the belief snaps to the truth, so
-  an engagement never opens with the bot aiming at the last fight. Out of
+- **Belief.** The bot aims at where it *thinks* you are. Each frame the belief
+  first moves on by `aimAnticipation` of the velocity the bot has registered
+  for you - 0.50 at skill 1, 0.97 at skill 5 - and a first-order lag then pulls
+  it toward where you actually are, with a time constant of 0.4 s at skill 1
+  and 0.08 s at skill 5. The registered velocity follows your real one with a
+  time constant of 55% of the bot's reaction time (about 75 ms at skill 5,
+  250 ms at skill 1), so a change of direction is trailed for a moment at every
+  skill: that is the miss a juking player earns, and against a steady runner
+  only the unanticipated share of the motion trails. A lag alone trails a
+  steady runner by speed times the time constant for as long as the run lasts:
+  26 units at skill 5 and 320 units a second, off a 32-unit hull, so before
+  1 November no bot could keep its aim on anyone running in a straight line,
+  and the better the bot the more surely it missed. On a fresh
+  acquisition the belief snaps to the truth with no registered motion, so an
+  engagement never opens with the bot aiming at the last fight. Out of
   sight, the belief coasts on the last seen velocity for a moment, at no more
   than the speed it saw: `pursuit` runs to 2 for how long a chase lasts, and as
   a gain on that extrapolation it stops at 1.
@@ -840,6 +1874,8 @@ than on a hidden accuracy roll.
   flight-time iterations combine target velocity, the bot's own velocity and
   gravity compensation, so rockets, nails, grenades and napalm receive the same
   physically consistent lead instead of treating ballistic weapons as linear.
+  The target velocity is the registered one, so a rocket fired just after a
+  reversal goes where the target was going.
 - **Tracking error.** A lag *across* the view rather than noise: the faster you
   cross the bot's screen, the further behind its aim sits.
 - **Tremor.** Two slow sine octaves, phase-seeded from the client number so no
@@ -847,7 +1883,15 @@ than on a hidden accuracy roll.
   rather than as white noise, which is what the old 400 ms step offset read as.
 - **Turn.** A damped second-order slew driven by `turnSpeed`, `turnAccel` and
   `turnDamping`. Under-damping at low skill is what produces the visible
-  overshoot-and-hunt; skill 5 settles cleanly.
+  overshoot-and-hunt; skill 5 settles cleanly. In a fight the damping acts on
+  the view's speed relative to the aim point's angular speed, which is smooth
+  pursuit: the view follows a point crossing it and corrects around that.
+  Damped against standing still, as it was before 1 November, the slew trailed
+  anything crossing the view by `2 x turnDamping / natural frequency` seconds
+  of its motion - 0.22 s at skill 5, two body widths on a strafer at 600 units.
+  A point that jumps by more than 720 degrees a second in one frame (a new
+  target, a new route corner) is not pursued. With nobody to shoot at, the
+  view slews as before.
 - **Reaction.** Computed once per acquisition, never per frame, and it now
   includes a peripheral penalty scaled by how far off centre you were when the
   bot first saw you. A re-acquisition inside `reacquireMsec` still pays
@@ -860,6 +1904,9 @@ than on a hidden accuracy roll.
   is released. The cone is measured against the same point the bot is aiming at,
   including the lead — a gate that tests the target centre while the aim sits on
   the lead point produces a bot that aims correctly and then refuses to shoot.
+  The slew is measured relative to the aim point's own angular speed: a view
+  tracking a strafer 80 units away turns at about 230 degrees a second while
+  sitting on it, and the absolute gate refused exactly those shots.
 - **Mistakes.** Rolled on acquisition and periodically while engaged. One of:
   lose tracking, mistime a shot, keep the wrong weapon, dodge late. A mistake is
   a bounded, readable failure rather than a silent accuracy penalty.
@@ -1242,7 +2289,7 @@ restricts delivery by the team field.
 | `addbot [name] [skill] [exact]` | Add one bot. Picks an unused name and character if none is given. The optional skill is a per-bot override that bypasses `bot_skill` and `bot_skillVariance`; `exact` requires the named character and is intended for authored matches. Builds the navmesh on first use. |
 | `removebot [name]` | Remove one bot, by name or the last one added. |
 | `kickbots` | Remove every bot. |
-| `botlist` | List the bots with their character, style and effective skill, and the state of the navmesh. |
+| `botlist [weapons]` | List the bots with their character, style and effective skill, the match statistics behind how well each one fights (kills, deaths, hits and shots over every weapon, accuracy and damage given since the map started), and the state of the navmesh. `weapons` adds a line per weapon each bot has used with its hits, shots and kills. |
 | `botcharacters` | List every loaded character with its style, skill band and which bot currently has it. |
 | `botreload` | Re-read style, character and chat files without a map change. Bots keep the character they are wearing where the name survives. |
 | `navmesh build` | Rebuild the navmesh, picking up a changed `bot_navCellSize`. |
@@ -1265,9 +2312,10 @@ restricts delivery by the team field.
 | `bot_debug` | `0` | `1` logs navigation events, `2` adds a periodic per-bot status line. |
 | `bot_debugNav` | `0` | `1` draws the navmesh near the local player, `2` adds each bot's current route. |
 | `bot_debugAim` | `0` | Log the reaction, settle and lead values behind every shot. |
-| `bot_profile` | `0` | Every N seconds print one `botprofile:` line: bot think time (average and worst frame), path searches and their failures by cause (snap, search, final leg), A* expansions per search, goal-pricing searches, and navigation milliseconds per frame with the goal-pricing share. |
+| `bot_profile` | `0` | Every N seconds print `botprofile:` costs (average/worst think, searches/failures, expansions and pricing/navigation time) plus `botprofile-percentiles:` conservative p50/p95/p99 think-time ceilings from a bounded quarter-millisecond histogram. |
 | `bot_navCellSize` | `24` | Sampling resolution in world units. Smaller finds more ground and costs more to build. |
 | `bot_pause` | `0` | Freeze all bot input. |
+| `bot_grapple` | `1` | Under the Classic ruleset, use the grappling hook wherever the server allows it (shortcuts, fall rescues, stalls). See "The Classic grappling hook". Archived. |
 
 Bots are server-side only. Everything a server operator is expected to set is
 archived - `bot_enable`, `bot_minPlayers`, `bot_skill`, `bot_skillVariance`,
@@ -1411,6 +2459,153 @@ result-flow pass for that mode.
 
 ## Testing
 
+### Skill levels, 1 November 2026
+
+Once the aim fix had given every level a real fight, the question was whether
+the five levels are evenly spaced. `mp_bot_skill_ladder.py --skills 1,2,3,4,5`
+put every level in each match on the plain curve: q4dm1, q4dm2, q4dm7 and
+q4dm8 for ten minutes each per round, two or three bots per level. One
+Bradley-Terry fit pooled all 22 matches (6,362 kills between levels). Each
+level kept a separate rating for every revision of its row, and the spreads
+come from resampling whole matches.
+
+As committed with the aim fix, the steps were 99, 56, 57 and 60 rating points:
+skills 2 to 5 were evenly spaced, and skill 2 stood far above skill 1. The
+rating does not follow a row's interpolation linearly. Moving skill 2 a
+quarter of the way toward skill 1 changed nothing measurable; nor did lifting
+skill 1 a third of the way toward skill 2. Moving skill 3 a quarter of the way
+toward skill 2 cost it 38 points, and moving skill 2 40 % of the way toward
+skill 1 cost it 16. So each candidate was measured rather than predicted. One
+round planned from a prediction was stopped and replanned, and a single round
+of 1,153 kills put the skill 3 to 4 step at 17 points against a pooled 57.
+
+Shipped: skill 2's row sits 60 % of the way from skill 1's to where it was;
+skills 1, 3, 4 and 5 are unchanged.
+
+| Step | As committed | Now |
+| --- | --- | --- |
+| 1 → 2 | 99 | 83 ± 11 |
+| 2 → 3 | 56 | 72 ± 14 |
+| 3 → 4 | 57 | 57 ± 9 |
+| 4 → 5 | 60 | 60 ± 10 |
+
+Every step is within 1.4 spreads of the 68-point mean, which is consistent
+with even spacing, and the largest step is now 1.45 times the smallest (it was
+1.77). Relative to skill 1 the levels rate 0, 83, 155, 212 and 272: skill 5
+takes 59 % of the kills between it and skill 4, and 83 % of those between it
+and skill 1. The confirming round on the shipped curve alone (1,857 kills, 15
+bots a match) gave steps of 89, 69, 65 and 60, with:
+
+| Skill | Kills : deaths | Accuracy | Median damage per bot-minute |
+| --- | --- | --- | --- |
+| 1 | 128 : 396 (0.32) | 21% | 227 |
+| 2 | 213 : 373 (0.57) | 23% | 307 |
+| 3 | 291 : 309 (0.94) | 39% | 376 |
+| 4 | 425 : 287 (1.48) | 54% | 528 |
+| 5 | 533 : 225 (2.37) | 68% | 659 |
+
+These are bot-against-bot ratings. How far apart the levels feel against a
+person is a separate qualification.
+
+### Combat strength, 1 November 2026
+
+The top skill level was easy, and the cause was structural rather than a
+tuning number. The aim had no anticipation at all. The belief trailed a target
+moving at a steady speed by speed times `aimTrackTimeConst` for as long as it
+kept moving: 26 units at skill 5 for a 320 unit/s runner, outside a 32-unit
+hull. On top of that, the slew was damped against standing still, so it trailed
+anything crossing the view by `2 x turnDamping / natural frequency` of its
+motion: 0.22 s at skill 5, two body widths on a strafer at 600 units. The
+tighter a level's fire cone, the more of those misses it refused. Skill 5
+therefore fired rarely and dealt about as much damage as skill 1, which
+sprayed. The fix is the anticipation, pursuit and relative-slew gate in
+[the aim model](#the-aim-model), plus long bursts for skills 4 and 5.
+
+An offline model of `UpdateAim` and the trigger gates, run against a
+320 unit/s target with multiplayer acceleration and friction, gives the share
+of frames on which a hitscan weapon's view ray is inside the hull and the
+trigger is open:
+
+| Skill | Steady runner, 600 u | Strafer, 250 u | Strafer, 600 u | Juker, 600 u |
+| --- | --- | --- | --- | --- |
+| 1 | 2.5% → 7.9% | 7.4% → 6.8% | 7.8% → 7.3% | 17.3% → 16.1% |
+| 3 | 0.7% → 33.3% | 3.3% → 12.4% | 8.0% → 16.7% | 19.2% → 13.6% |
+| 4 | 0.0% → 56.9% | 1.3% → 30.6% | 4.9% → 35.6% | 15.1% → 16.1% |
+| 5 | 0.0% → 86.3% | 1.0% → 49.4% | 2.6% → 56.4% | 7.7% → 31.5% |
+
+The strafer reverses every 400-1200 ms and the juker every 250-600 ms. Before
+the fix the lag met a reversing target only as it swung back through it, so
+the worst bots hit jukers most often.
+
+`mp_bot_skill_ladder.py` on q4dm1, three bots a side for 180 s, plain skill
+curve, with only the MP module swapped in one runtime (`.install` as staged at
+18:35, main `f62e521ea`):
+
+| Match | Module | Cross kills high:low | Damage per bot-minute, high / low | Accuracy, high / low |
+| --- | --- | --- | --- | --- |
+| 5 vs 1 | before | 7:3 | 216 / 199 | 51% / 12% |
+| 5 vs 1 | after | 17:5 | 446 / 224 | 68% / 19% |
+| 5 vs 5 | before | - | 169 (both groups) | 42% |
+| 5 vs 5 | after | - | 487 (both groups) | 63% |
+| 5 vs 3 | after | 20:9 | 439 / 362 | 71% / 31% |
+| 3 vs 1 | after | 17:5 | 368 / 250 | 32% / 17% |
+
+Before, skill 5 fired 278 rounds in the 5 vs 1 window against skill 1's
+1,037; after, 525 against 761. The skill 5 mirror went from 25 kills to 60.
+Each level now beats the one below it. These are single short matches, so the
+ratios are noisy; the damage and accuracy columns are the steadier figures.
+The asset-free bot contracts and the native bot fixtures
+(`mp_bot_regressions.py`, `mp_bot_jump_trajectories.py`) pass. Not measured:
+play against people, which is the qualification that matters for how hard
+skill 5 feels.
+
+### Unpressed WALK falls and timing evidence, 28 October 2026
+
+The five-minute six-bot DM8 audit in
+`.tmp/mp-completion-20261028/bots-dm8/` retains one navigation death and one
+stuck event in 284.928 simulated seconds, with 56 combat kills. Strauss fell
+near `(601, 685, 314)` without a logged enemy impulse. The 2.192 ms weighted
+mean and 12 ms worst-window p95 are diagnostic only: `bot_debug 3` adds
+per-frame trace work and compilers/other runtimes overlapped this match.
+
+`bot_probeWalk` installs an ordinary walking leg without the artificial
+knockback state that `bot_probeMove` intentionally uses for impulse recovery.
+It accepts the same origin/velocity/target arguments and an optional following
+jump target, under the existing isolated local cheat-server restrictions.
+The earlier and later retained grounded poses both survive walking toward
+`(628,700,328.25)`, with or without the following jump. Steering diagonally
+from the later pose toward `(652,660,328.25)` instead reproduces a world fall
+in both cases. Those artificial legs isolate a defect; they do not establish
+the original match's complete input sequence.
+
+The grounded edge brake can lose support on a sloping rim before it stops.
+Air recovery previously admitted only knock-caused falls, so the bot resumed
+steering for its WALK corner through the void. It now admits a descending,
+unpressed WALK fall whose coast is proven unsafe. Planned drop/transport
+departures, voluntary jumps, ascent, liquids and safe arcs keep their prior
+ownership. A jump following WALK cannot claim a takeoff that was never pressed.
+Native production-function cases cover these boundaries, and reverting to
+knock-only admission fails. All six actual-map probes survive with exit 0 and
+unchanged engine/module hashes in `walk-recovery/`; the two diagonal cases die
+with the prior module in `walk-diagonal/`. The reusable runner is
+`tools/tests/mp_bot_walk_replay.py` (`--expect-unsafe` checks the old control).
+
+The separate `bots-dm8-trace/` debug-4 match completed but its fourth causality
+replay refused an out-of-date stage after another build advanced. Its
+`diagnostic.json` retains all five world deaths as unqualified impulse
+candidates. It is neither a passing safety run nor timing evidence. Replays
+now retain their process exit, completion and runtime identity in `run.json`;
+a launch/staleness failure returns a counted death and diagnostic instead of
+discarding the enclosing audit report.
+
+For controlled budgets, use `mp_bot_audit.py --debug 1` or `2`, an explicit
+`--max-think-mean-ms`, `--max-think-p95-ms`, `--max-nav-build-ms` and
+`--require-uncontended`. The runner rejects timing budgets with frame-by-frame
+debug levels, records overlapping runtime/compiler processes, and rejects a
+changed runtime. Percentiles are conservative ceilings per complete profiling
+window, not an aggregate of percentile values. The full long-match/catalog
+qualification remains under MP-02/MP-03.
+
 Everything below runs in-tree and in CI with no game assets; the compiled
 fixtures need a C++17 compiler (`clang++` or `g++`, or `CXX`).
 
@@ -1517,6 +2712,30 @@ Timed rates retain their measurement window; warmup and complete-run world
 deaths are separate report fields and both contribute to the safety gate.
 The report also keeps the final team scores (CTF captures, DeadZone points)
 and every bot's score.
+
+**Skill ladder.** `tools/tests/mp_bot_skill_ladder.py --basepath <retail-install>`
+measures what each skill level is worth in a fight. A hidden listen server
+runs a free-for-all between groups of bots that differ only in skill, with
+`bot_characters 0` so no style or character separates them. `--skills` names
+one group per entry (default `5,1`; `1,2,3,4,5` puts the whole curve in one
+match, so every level fights every other under the same conditions) and
+`--per-group` sets its size (default two). Each `--map` is a separate match;
+they run at the same time and pool. From the kill matrix between groups the
+report fits a Bradley-Terry rating per group on the Elo scale - the chance a
+kill between two groups goes to the first is `r1 / (r1 + r2)`, and 400 points
+is ten to one - and prints the step between adjacent levels. It also reports
+each group's accuracy, per-weapon shots, hits and kills, and median damage per
+bot-minute, all differenced from `botlist weapons` at the start and end of the
+window (the median because the statistics count damage before it is clamped
+to the victim's health, so one telefrag adds about ten thousand).
+`--require-ordered` fails unless every level outrates every level below it and
+`--min-step <points>` unless every adjacent step reaches that size. Kills
+cluster within a match - who spawned where, which fights a map makes - so with
+three or more matches the report gives each step a spread from resampling
+whole matches, and `--pool <report.json>` adds an earlier run of the same
+`--skills` to the ratings. Counting noise alone understates it: two rounds of
+about 1,200 kills each disagreed on one step by 40 points. The levelling
+evidence below pooled 22 matches.
 
 **Impulse-exclusion policy (decided 21 October 2026).** The traversal gate
 counts navigation and control deaths. `--classify-impulses` (with
@@ -2429,6 +3648,78 @@ while the same moment without the push landed. The jump-down did not recur in
 in the drop, is still unestablished; no speculative guard was added. Reports
 are under `.tmp/mp-round2/runtime/dm8/`.
 
+### Rim landings, dodges, drops and pursuit progress, 26 October 2026
+
+A Codex round on 23 October fixed four navigation causes in its own uncommitted
+checkout; its bot changes landed here on 26 October, after main's own
+multiplayer round, which had covered other ground.
+
+**Inward rim landings.** Kane's CTF5 death followed an earlier rail hit at
+51,216 ms, not the later machine-gun hit the original classifier picked. Its
+fixed-input replay found a surviving heading: the air predictor rejected the
+first rim contact although inward momentum carried the hull continuously onto
+the walkway. Emergency air recovery (`AirInputLandingSafe`) now accepts such a
+touchdown when `RecoveryStepClear` finds support along the stopping path, then
+checks the rest of that path from the supported point. Lethal floors, transport
+volumes, gaps and unaffordable impacts are still rejected, and voluntary jump
+admission keeps its own support rules. The team-knock guard asks the same
+question of a pushed team-mate, so it now reads such a landing as safe too.
+
+**Interrupted dodges.** An active dodge rechecks its actual flight at most once
+every 96 ms. When its landing is no longer safe, it releases the takeoff input,
+clears the obsolete route and hands over to air recovery. DM8's original
+rounded dodge diagnostics could not reproduce the exact departure, so logging
+now keeps three decimal places. Native tests exercise the handoff and reject
+disabling it.
+
+**Knockback classification.** Sledge's CTF5 death followed an earlier rocket
+at 67,600 ms: all 18 post-hit steering and controller trials died, and all
+three counterfactuals landed. The classifier in `mp_bot_impulse_replay.py` now
+searches up to eight earlier enemy hits, but only once every trial for the
+later hit armed and died. Each earlier hit needs the same complete exclusion
+proof; a survivor, an unarmed trial or an incomplete run stops the search and
+keeps the death a navigation failure.
+
+**Planned drops.** Voss's CTF5 stall after the rail hit at 52,144 ms
+reproduces from the recorded pose and momentum. The walking edge guard kept
+cancelling the planned drop, because its near-term footprint straddled the
+source lip; a drop from rest at the aligned entry also stalled. The drop now
+overrides the brake only when a fresh trajectory from the bot's actual
+position, velocity and input proves an affordable, supported landing with room
+to stop (`rvNavMesh::DropTakeoffClear`). Unplanned transport volumes stay
+excluded, and an active knockback slide still brakes. When a full-speed
+departure would overshoot onto a pad, the controller also tries a quarter-speed
+ground approach. If both proofs fail, the brake stays.
+
+**Pursuit progress.** Strauss's interception give-up exposed a progress
+accounting gap: refreshing a moving target's route kept the shortest distance
+from older routes, so progress along a longer replacement went unrecognised.
+A successful replan now rebases that distance while keeping the progress clock
+and any movement still below the progress threshold. Replanning alone never
+extends the give-up deadline. Native controls cover ordinary and slow moving
+pursuers, a stationary pursuer that must still give up, and failed refreshes.
+
+`tools/tests/mp_bot_rim_replay.py` replays the low-health CTF5 rail hit with
+the controller and the fixed-input controls. `tools/tests/mp_bot_drop_replay.py`
+replays the recorded post-hit state, the rounded settled pose and the aligned
+entry through real player physics.
+`bot_probeDrop client x y z vx vy vz targetX targetY targetZ [entryX entryY entryZ]`
+uses the isolated local cheat-server restrictions of the other probes; the
+optional entry keeps the route's source while it replays a displaced bot.
+`mp_bot_audit.py` no longer reports `com_speeds`' `gfr` as multiplayer game
+time: the counter times the session loop, not the asynchronous server, and is
+kept as `session_game_frame_counter_ms`.
+
+On the landed build (six skill-4 bots, `bot_debug 3`, impulse classification,
+zero-world-death gate), a 120-second q4ctf5 CTF audit simulated 108 seconds with
+10 kills, no world deaths (warm-up included), and no stuck events, goal give-ups
+or traversal timeouts; a 120-second q4dm8 audit simulated 111 seconds with 21
+kills, no world deaths, no stuck events, give-ups or timeouts and one no-route
+report. `mp_bot_drop_replay.py` arms and completes all three drop trials with no
+stall or death, and `mp_bot_rim_replay.py`'s controller trials survive. One run
+of each on a shared machine; no A/B against the earlier module was taken, and the
+strict long-match gate remains open.
+
 For a live look, run a listen server with `bot_debug 2` and read the status
 lines: each carries the bot's position, health, armour, goal, path progress,
 current enemy and whether it is firing. Damage and voluntary-jump lines include
@@ -2436,7 +3727,9 @@ position, velocity and game time so a fall can be traced to the preceding
 input or hit. `bot_debug 3` adds edge-braking origins, lookahead positions, floor
 contacts and rejection reasons, plus exact accepted takeoffs and traversal-frame
 commands. `bot_debug 4` additionally logs each live predicted jump frame and
-ordinary walking frames and dodge landing decisions. `bot_probeMove` accepts the same coordinates as
+ordinary walking frames, dodge landing decisions and airborne proof rejection
+reasons. `bot_debug 5` adds each predicted airborne collision plane.
+`bot_probeMove` accepts the same coordinates as
 `bot_probeJump` but installs an ordinary walking leg for isolated impulse
 investigations, under the same local-server restrictions;
 `navmesh probe` reports the full-hull and support-

@@ -1,5 +1,132 @@
 # Remastered HUD layout
 
+## Multiplayer objective markers, 23 October 2026
+
+`rvObjectiveMarkers` supplies a bounded game-owned overlay through
+`native/objective-markers`. It discovers permanent CTF/One Flag bases, Arena CTF
+assault points and DeadZone triggers from the active map, caches spawn-safe
+references for one second, filters instances and disabled zones, and clears on
+map/module reset. At most eight objectives draw; bases have priority, followed
+by nearby points. Overlapping symbols collapse; distance placement considers
+every selected symbol before submitting any text.
+The camera-space projection follows the current rendered view and compensates
+the 640x480 submission space for the actual output aspect. No network messages,
+carrier tracking, new materials or proprietary artwork are introduced.
+
+CTF status comes from replicated `rvCTFGameState`; the marker remains at the
+permanent base when its flag travels. DeadZone uses the existing per-zone
+`entityAffect` visual state, with the replicated aggregate state as a fallback
+only for a single zone. A custom multi-zone map without that visual contract
+gets location/eligibility markers rather than a fabricated per-zone owner.
+The artifact requirement respects `requiresDeadZonePowerup` and the viewed
+player's actual inventory. Following spectators inherit that player's team;
+free-camera spectators, dead players, zoom, menus and scoreboards suppress it.
+Warm-up/countdown permit orientation; review does not.
+
+Stereo VR uses the same corrected tracked head pose as `PlayerView::VRView`,
+including lean limits and physical crouch, then intersects objective bearings
+with the OpenXR compositor's physical HUD quad. `vr_hudDistance`, `vr_hudWidth`,
+the actual virtual-screen aspect and the hand-aiming `vr_hudHeightOffset` all
+participate. Head aiming centres that plane. Eye FOV and controller aim do not
+drive marker placement. Symbols converge at HUD depth in both eyes; they are
+HUD bearings, not geometry placed at the distant objective. Forward-gaze fading
+stays relative to the head, even on a lowered HUD, and directly-behind arrows
+remain deterministic. The actual stereo view gates this path, so a disconnected
+runtime with `vr_enable 1` and flat spectator views retain ordinary projection.
+
+Symbols are first-party geometry with a stock fallback. Distance is the only
+text: pennant fill/position and directional cues show home/carried/dropped;
+zone cores show empty/controlled/contested and a padlock shows the artifact
+requirement. Faction colours remain consistent, with quiet outlines and no
+flashing or alert text. Localized distances use
+the UI's existing Lowpixel font, language decoding and glyph capture, exposed
+through the append-only `idUserInterfaceManager::BuildHudText` slot. Game API
+55 rejects older modules: stage the engine and both games together. All twelve
+language tables carry the distance format. Distances fit and centre by their
+shaped ink bounds and cannot wrap out of their clipping box.
+
+The native `openq4-objective-marker-layout` test exercises 12,705 aspect/bearing/
+pitch combinations, behind-camera and near-plane cases, invalid input,
+crosshair emphasis and collision bounds. Another 47,628 VR bearings cover HUD
+dimensions and offsets, including 7,044 in-frame intersections independently
+checked against `VR_RayQuadIntersect` from the head and both eyes.
+`tools/ui/capture_objective_markers.py`
+uses stock maps, staged binaries, isolated profiles, hidden windowed clients,
+disabled device input and engine `screenshot` captures. Its report records the
+source, dirty tree, binary hashes, launch arguments, images and logs. Gameplay
+state assertions distinguish taken/dropped flags and a controlled zone from
+warm-up. The death/respawn step uses the server's semantic `kill 0` command and
+automatic respawn, without injected device input.
+
+Windows validation on 23 October 2026 passed the complete debugoptimized
+build/stage and six focused suites: `openq4-objective-marker-layout`,
+`openq4-ui-hud`, `openq4-ui-remastered-hud`,
+`openq4-ui-remastered-hud-generated`, `openq4-ui-hud-coverage` and
+`openq4-ui-retained-screens-loading-hud`. The source language-table check also
+passes. Local evidence is retained under `.tmp/hud-poi/`:
+
+- `icons-gl/report.json`: OpenGL 1280×720, five passing live scenarios and
+  sixteen engine captures covering CTF, DeadZone, One Flag CTF, a dedicated
+  server's remote CTF client and DM with no markers. Includes stock fallback,
+  behind-camera directions, HUD size/safe inset, the opt-out and HUD suppression.
+- `icons-vulkan-verified/report.json`: Vulkan 1920×1080, two passing scenarios
+  and fifteen engine captures. Actual flag pickup/drop and DeadZone ownership
+  assertions pass; death, scoreboard and hidden-HUD captures suppress the POI.
+- `icons-ultrawide/report.json`: a passing Russian One Flag CTF run, including
+  all three bases and Cyrillic distance units. The requested 2560×1080 window
+  produced a 2538×1080 engine capture on this host; markers use that actual
+  viewport aspect.
+- `build-icons.log`, `stage-icons.log`, `tests-icons.log`: final build/stage and
+  focused checks. Reports record executable/module hashes and launch commands.
+
+The fresh worktree lacked an OpenAL runtime DLL; staging used an independent
+temporary copy of the existing development checkout's runtime. Stock AAS,
+missing-image and non-precache warnings remain unrelated to the overlay.
+The passing captures contain no retained-UI warnings or engine errors.
+
+VR validation uses `tools/tests/openxr_objective_markers.py` with the existing
+non-installed OpenXR test runtime. Set its process-local `XR_RUNTIME_JSON`;
+no system runtime registration or headset is needed. The harness keeps every
+controller action inactive (`OPENQ4_XR_TEST_NO_INPUT=1`), disables host mouse/
+joystick input, and uses scripted tracking poses with room scale and physical
+crouching off. Windowed CTF and DeadZone matches exercise head yaw/pitch/roll,
+lean, altered HUD width/distance/height, head aiming, behind-head bearings,
+flag pickup, artifact pickup/zone ownership, and runtime-requested exit with
+`vr_enable 1`. Eye and HUD images use the engine's `screenshot image` path;
+paired enabled/disabled HUD captures prove marker presence. Classic/retained
+right-edge footprints are compared independently of other HUD animation:
+strokes use clockwise canvas winding so the Classic renderer cannot cull them.
+
+The Windows build/stage, the six suites above plus `openq4-vr-math-core`, and
+`tools/tests/openxr_vr_contract.py` pass. The contract follows game API 55's
+appended HUD text slot. VR evidence is under `.tmp/hud-poi-vr/`:
+
+- `accepted/report.json`: two passing gameplay scenarios and 44 engine images,
+  with 1200×1320 eye targets and a 1920×1080 HUD. Runtime layer metadata verifies
+  stereo projection plus the HUD quad at each tested physical size/offset;
+  on/off pairs and Classic/retained stroke comparisons pass. The report records
+  source/dirty-tree identity, binary hashes, process environment and commands.
+- `desktop-vulkan/report.json`: two passing CTF/DeadZone scenarios and fifteen
+  engine captures at 1280×720, using the same executable/module hashes as the
+  VR run. Classic strokes, flag pickup/drop and zone ownership are preserved.
+- `build.log`, `stage.log`, `tests.log`, `vr-contract.log`: build and focused
+  verification evidence. Existing stock asset/AAS/precache warnings remain;
+  these VR runs have no engine errors, retained-UI warnings or XR layer errors.
+
+Reproduce without hardware after building/staging and building the test runtime:
+
+```powershell
+python tools/tests/openxr_objective_markers.py --assets "E:/SteamLibrary/steamapps/common/Quake 4" --output .tmp/hud-poi-vr/new-run
+```
+
+This checks geometry, layer submission and gameplay rendering. It does not
+qualify real-headset optics, readability, latency or comfort.
+
+This bounded addition extends UI-03/UI-04; it does not accept the complete HUD
+migration, performance or device matrix.
+
+## HUD layout and presentation
+
 With `ui_retained 1` and `ui_hudLayout 1` (the default), the stock HUD GUIs
 draw the Remastered layout of [visual specification section 14](../ui-visual-design.md)
 instead of their stock rectangles. Each covered GUI is paired with a retained
@@ -10,6 +137,50 @@ center screen, the side screens capped by `ui_hudWidth`, the safe inset
 stock layout, drawn through the [HUD presentation bridge](hud-coverage.md).
 Settings > Game Options > HUD sets all four (HUD Layout, HUD Size, HUD Width
 and Safe Area Inset); see the [settings structure](../settings-menu-structure.md).
+
+### The window's safe area (2 November 2026)
+
+On a phone, or any window that draws under a camera cutout, rounded corners,
+a status bar or a gesture bar, the Remastered and Minimal readouts keep clear
+of them (visual specification section 13.3, `LAY-016`). The platform reports
+the clear area as the window's safe area
+([retained screens](retained-screens.md#the-windows-safe-area-1-november-2026));
+each edge anchor takes the larger of its own distance (the side screen beyond
+the HUD Width cap plus the player's Safe Area Inset) and the window's inset on
+that edge. A cutout inside an empty side screen therefore moves nothing, and a
+deeper Safe Area Inset keeps its place. The HUD documents' 720 dp canvas fits
+the safe area, as the menus' does, and the engine peer measures its anchors
+with that same ratio (`HudLayoutFor` in `src/ui/retained/Hud.h`). The root
+still fills the window, so the crosshair and the other center-anchor groups
+stay on the true projection center and every layer that fills the root stays
+full-bleed. The view effects and weapon scopes are documents of their own that
+fill the window and take no inset. The status bar's narrow-view fit
+measures the span between the deeper side anchor and its mirror, so a
+one-sided cutout cannot push the centered bar under it.
+
+Desktop windows report no inset, so every layout presents as before.
+`ui_retainedSafeArea "left top right bottom"` (pixels, unarchived) sets test
+insets on a desktop. Classic keeps the stock layout and reads no inset, and
+multiplayer objective markers keep their own Safe Area Inset margin.
+The center-left and center-right anchors center on the safe area's height
+rather than the view's: unequal top and bottom anchors (a status bar without
+a gesture bar, or Android's touch controls lowering the top) move them by
+half the difference, so their canvas never reaches into the deeper inset. On
+desktop the two anchors are equal and nothing moves. The center anchor never
+moves.
+
+`openq4-ui-hud` checks the anchors at every view, scale, inset and width with
+and without window insets. `openq4-ui-remastered-hud` lays out every Remastered
+document at 1080x2400 (insets 0, 96, 0 and 48 px) and 2400x1080 (96, 0, 24
+and 40 px) with every event that raises something run at once. Each edge
+anchor's anchored edges stand inside the safe area and the edge midpoints
+center on its height. Everything each text, vector and picture on an edge
+anchor draws stands inside it too; a draw belongs to the readout
+whose box holds it whole, since text and vector boxes run wider than their
+words and art. Art that a twin without insets already draws off the screen
+(the objectives bar, the vehicles' electric warning below the stock canvas)
+may run under that edge's inset. The root and the layers filling it fill the
+view, and a view that loses its insets lays every readout out as the twin.
 
 Classic suppresses legacy edge expansion for the stock HUD families and keeps
 their centered 4:3 canvas. Its vector catalog has separate beveled Marine and
@@ -156,19 +327,20 @@ the timer (`oq4_mb_sub`, `oq4_mb_ready`), the team status rows
 
 | Stock GUI | Document | Contents |
 | --- | --- | --- |
-| `guis/hud.gui`, `guis/q4xhud.gui` | `remastered_marine.q4ui`, `remastered_marine_awakening.q4ui` | Status bar, weapon strip, pickups, transmission display, boss bar, notices, interactive brackets, damage direction, missile warning; in multiplayer the powerup slots and developer readouts |
-| `guis/hud_strogg.gui`, `guis/q4xhud_strogg.gui` | `remastered_strogg.q4ui`, `remastered_strogg_awakening.q4ui` | The Strogg family of the same groups |
-| `guis/mphud.gui` | `remastered_mp.q4ui` | Kill feed, standing, team panels with flags and zone, timer, center column notices, aim text, vote, voice, chat lines and, while message mode is open (`guis/mpmsgmode.gui`), the chat input, follow card (Next, Previous, Free camera), the free camera's name tags, respawn prompt, Tourney strip, statistics card, Arena ceremony, lag notice; in Competitive the match bar, network quality and team status |
+| `guis/hud.gui`, `guis/q4xhud.gui` | `remastered_marine.rui`, `remastered_marine_awakening.rui` | Status bar, weapon strip, pickups, transmission display, boss bar, notices, interactive brackets, damage direction, missile warning; in multiplayer the powerup slots and developer readouts |
+| `guis/hud_strogg.gui`, `guis/q4xhud_strogg.gui` | `remastered_strogg.rui`, `remastered_strogg_awakening.rui` | The Strogg family of the same groups |
+| `guis/mphud.gui` | `remastered_mp.rui` | Kill feed, standing, team panels with flags and zone, timer, center column notices, aim text, vote, voice, chat lines and, while message mode is open (`guis/mpmsgmode.gui`), the chat input, follow card (Next, Previous, Free camera), the free camera's name tags, respawn prompt, Tourney strip, statistics card, Arena ceremony, lag notice; in Competitive the match bar, network quality and team status |
 | `guis/hud.gui` while riding the flatbed, `guis/hud_strogg.gui` on the tram | (the on-foot documents) | The ride's silhouette gauge replaces the three gauges (`enterFlatbed`/`enterTram`), traced from the stock truck and tram art |
-| `guis/vehicles/airassault/turretplayerhud.gui` | `remastered_turret.q4ui` | The Awakening's space cannon (m03's dropship guns): the transmission display, boss bar, notices, damage direction, brackets and missile warning without gauges, strip or powerups; the ship-status panel under the transmission display (damage sections, spinning objective markers, attack darts, and the view cone relative to the ship's nose); the HUD prompt's Exit |
-| `guis/vehicles/mcc/cannonplayerhud.gui` | `remastered_mcc.q4ui` | The Awakening's MCC cannon (m06): the gun takes no damage, so the readout is the MCC's hull, U.S.S. Hannibal over the stock gauge plate with the hull number (the MCC's health divided by 10), stacked under the transmission display the side gun's HUD lacked, its track filled in proportion and warning at 25%; the HUD prompt's Exit |
-| `guis/vehicles/speederplayerhud.gui` | `remastered_speeder.q4ui` | The Awakening's speeder bike (m07's races): the vehicle status bar with the bike's own glyphs (its machinegun first, then the cannon with its recharge bar), the hull and shield warnings the expansion removed and the entry lines its HUD never played; the race display 18 u lower (the plate, ten checkpoint pips, the countdown with two-digit hundredths and its seconds #FF3333 in the last 10 s, shown only while the race runs it); the HUD prompt (Boost on the crouch control while a boost is ready, the hazard and Boosting while it pushes, then Exit or Vehicle locked); the speed streak while boosting; transmission display, boss bar, notices |
-| `guis/vehicles/gev_hud.gui` | `remastered_gev.q4ui` | The Awakening's GEV (`vehicle_speeder`, which no map places), whose HUD names art that never shipped: the atlas's status cluster centered on the bottom edge (two plates at black 0.60; the #FF9E1A health bar draining from the top, where the stock divided the normalized health by 1000 and read empty; the hull from above turning with the view under the fixed turret; three shield stages as arcs that fade out in turn and the inner arcs pulsing #FF591A to #80591A once the shields fail; the weapon's glyph turned 60 degrees with the infinity mark or the rocket count over the charge bar), the transmission display, notices and the HUD prompt's Exit or Vehicle locked |
-| `guis/vehicles/hud.gui` | `remastered_vehicle.q4ui` | The walker's and hover tank's status bar (ARMOR and SHIELDS gauges, weapon panel, rocket count, charge bar), entry lines, hit flash, electrical warning, HUD prompt (Exit or Vehicle locked), transmission display, boss bar, notices |
-| `guis/vehicles/airdef_cannon.gui` | `remastered_airdef.q4ui` | The air-defence cannon: the retained nailgun lens held still (Gaussian focus beyond the aperture) with its two crescent load bars and amber reticle, the transmission display the stock lacks, the HUD prompt (Exit or Vehicle locked) in place of the centered exit line, and the save notice |
-| `guis/vehicles/medchange.gui` | `remastered_medchange.q4ui` | The Medical Labs implant activation (section 14.19), hidden until `activate`: the gold hex field on the centered 640x480 u screen (the 38 stock cells, lit one every 50 ms from 500 ms in the stock order and fading over 500 ms, twice over), continued through the side, top and bottom bands with phases from the same sequence; the four corner pieces at the view's corners; the processor readouts, segmented bars and lower rune field at the leading screen's bottom, the X/Y/Z readouts and upper rune field at the trailing screen's top, cycling the stock data; the falling rune data, the pink and color static and the orange edge glow over the view. Corner pieces and readouts fade from 4150 ms and the overlay hides at 4650 ms; each `activate` restarts it. `hurt` pulses a red edge glow from 0.6 over 1 s and `saveMessage` shows the save notice, on their own. Under reduced motion the cells hold at 0.10, the readouts still, without the falling data. The hex and corner rims, the edge glow's falloff and the static streaks were measured from the stock textures |
-| `guis/wristcomm.gui`, `guis/wristcomm_strogg.gui` | `remastered_objectives.q4ui`, `remastered_objectives_strogg.q4ui` | Objectives display (every objective, three at a time, a COMPLETED section), new-objective and objective-complete notices, OBJECTIVE FAILED |
-| `guis/scoreboard.gui` | `remastered_scoreboard.q4ui` | The held scoreboard as the multiplayer menus' card (section 14.18), as tall as its lists: the header with the server's name, your place and the clock, the match line with the mode, map and limits, the headings once, your team's panel, the other team's and the spectators' in the Players page's bands and rows (your marker, the speaker, friends, the dead, flag carriers and the ready check, BOT tags, DEATHS, ping bars), and the address under them, scrolling by whole rows past the card's height over the count of the rows below; Tourney's wider card sets the bracket chart under its match line (with the tournament count), above the players and spectators lists: open-plate arenas converging on a wider final in the centre, round titles, links that light as arenas are decided, your arena in aqua, decided arenas in blue with the winner's score in the value color and the champion's marker, EMPTY arenas |
+| `guis/vehicles/airassault/turretplayerhud.gui` | `remastered_turret.rui` | The Awakening's space cannon (m03's dropship guns): the transmission display, boss bar, notices, damage direction, brackets and missile warning without gauges, strip or powerups; the ship-status panel under the transmission display (damage sections, spinning objective markers, attack darts, and the view cone relative to the ship's nose); the HUD prompt's Exit |
+| `guis/vehicles/mcc/cannonplayerhud.gui` | `remastered_mcc.rui` | The Awakening's MCC cannon (m06): the gun takes no damage, so the readout is the MCC's hull, U.S.S. Hannibal over the stock gauge plate with the hull number (the MCC's health divided by 10), stacked under the transmission display the side gun's HUD lacked, its track filled in proportion and warning at 25%; the HUD prompt's Exit |
+| `guis/vehicles/turret_hud.gui` | `remastered_chaingun_turret.rui` | openQ4's HUD for The Awakening's Strogg chaingun turret (m01's trench, m04's prison), which the expansion gave the on-foot HUD with an empty ammunition gauge: the gunner's Marine health and armor gauges in their on-foot places and the barrel heat (`vehicle_heat`, `vehicle_overheat`, `vehicle_heatwarn` from `idVehicleTurretGun`) on the gauge where ammunition shows, its figures and paint #FF3300 and pulsing from the warning level; a heat bar under the crosshair with OVERHEATED while the gun vents (Minimal keeps both); the transmission display, damage direction, notices and the HUD prompt's Exit. Classic is the GUI itself, built on the stock vehicle HUD |
+| `guis/vehicles/speederplayerhud.gui` | `remastered_speeder.rui` | The Awakening's speeder bike (m07's races): the vehicle status bar with the bike's own glyphs (its machinegun first, then the cannon with its recharge bar), the hull and shield warnings the expansion removed and the entry lines its HUD never played; the race display 18 u lower (the plate, ten checkpoint pips, the countdown with two-digit hundredths and its seconds #FF3333 in the last 10 s, shown only while the race runs it); the HUD prompt (Boost on the crouch control while a boost is ready, the hazard and Boosting while it pushes, then Exit or Vehicle locked); the speed streak while boosting; transmission display, boss bar, notices |
+| `guis/vehicles/gev_hud.gui` | `remastered_gev.rui` | The Awakening's GEV (`vehicle_speeder`, which no map places), whose HUD names art that never shipped: the atlas's status cluster centered on the bottom edge (two plates at black 0.60; the #FF9E1A health bar draining from the top, where the stock divided the normalized health by 1000 and read empty; the hull from above turning with the view under the fixed turret; three shield stages as arcs that fade out in turn and the inner arcs pulsing #FF591A to #80591A once the shields fail; the weapon's glyph turned 60 degrees with the infinity mark or the rocket count over the charge bar), the transmission display, notices and the HUD prompt's Exit or Vehicle locked |
+| `guis/vehicles/hud.gui` | `remastered_vehicle.rui` | The walker's and hover tank's status bar (ARMOR and SHIELDS gauges, weapon panel, rocket count, charge bar), entry lines, hit flash, electrical warning, HUD prompt (Exit or Vehicle locked), transmission display, boss bar, notices |
+| `guis/vehicles/airdef_cannon.gui` | `remastered_airdef.rui` | The air-defence cannon: the retained nailgun lens held still (Gaussian focus beyond the aperture) with its two crescent load bars and amber reticle, the transmission display the stock lacks, the HUD prompt (Exit or Vehicle locked) in place of the centered exit line, and the save notice |
+| `guis/vehicles/medchange.gui` | `remastered_medchange.rui` | The Medical Labs implant activation (section 14.19), hidden until `activate`: the gold hex field on the centered 640x480 u screen (the 38 stock cells, lit one every 50 ms from 500 ms in the stock order and fading over 500 ms, twice over), continued through the side, top and bottom bands with phases from the same sequence; the four corner pieces at the view's corners; the processor readouts, segmented bars and lower rune field at the leading screen's bottom, the X/Y/Z readouts and upper rune field at the trailing screen's top, cycling the stock data; the falling rune data, the pink and color static and the orange edge glow over the view. Corner pieces and readouts fade from 4150 ms and the overlay hides at 4650 ms; each `activate` restarts it. `hurt` pulses a red edge glow from 0.6 over 1 s and `saveMessage` shows the save notice, on their own. Under reduced motion the cells hold at 0.10, the readouts still, without the falling data. The hex and corner rims, the edge glow's falloff and the static streaks were measured from the stock textures |
+| `guis/wristcomm.gui`, `guis/wristcomm_strogg.gui` | `remastered_objectives.rui`, `remastered_objectives_strogg.rui` | Objectives display (every objective, three at a time, a COMPLETED section), new-objective and objective-complete notices, OBJECTIVE FAILED |
+| `guis/scoreboard.gui` | `remastered_scoreboard.rui` | The held scoreboard as the multiplayer menus' card (section 14.18), as tall as its lists: the header with the server's name, your place and the clock, the match line with the mode, map and limits, the headings once, your team's panel, the other team's and the spectators' in the Players page's bands and rows (your marker, the speaker, friends, the dead, flag carriers and the ready check, BOT tags, DEATHS, ping bars), and the address under them, scrolling by whole rows past the card's height over the count of the rows below; Tourney's wider card sets the bracket chart under its match line (with the tournament count), above the players and spectators lists: open-plate arenas converging on a wider final in the centre, round titles, links that light as arenas are decided, your arena in aqua, decided arenas in blue with the winner's score in the value color and the champion's marker, EMPTY arenas |
 
 All documents live in `content/baseoq4/pak0/guis/hud/` and are generated by
 `tools/ui/build_remastered_hud.py` from `tools/ui/remastered_hud_*.py`; never
@@ -334,7 +506,7 @@ With the retained menus the match summary is a multiplayer card, which covers
 0` the summary (`guis/summary.gui`, section 14.14) keeps the stock layout the
 specification adopts, drawn through the presentation bridge. The bridge
 draws the stock menu furniture as vector reconstructions authored in each
-texture's own texels (`artwork.q4ui`, from `tools/ui/build_retained_hud.py`),
+texture's own texels (`artwork.rui`, from `tools/ui/build_retained_hud.py`),
 so each stretches and flips as the stock art does: the soft backing, the three
 tab strips, the list bands (line, hover and greyed), the separators, the header
 band, the light plate, the chat box, the card frame, the backdrop gradient and
@@ -455,7 +627,9 @@ and the red death afterimage is dropped, as under reduced motion.
   `enterVehicle` script event), `airdef` (mcc_landing's cannon, boarded the
   same way), `turret` (m03's top gun, with `--awakening <content root holding
   q4xbase>`, after the level's own hand-off from its AI gunner), `mcc` (m06's
-  side gun, the same way), `objectives-toggle` (Toggle Objectives opening,
+  side gun, the same way), `chaingun` (m01's trench turret, boarded through
+  `enterVehicle`; the gun's own fire heats it past the warning level and its
+  limit, and `setHealth` gives the gunner low health), `objectives-toggle` (Toggle Objectives opening,
   keeping and closing the display with presses), `speeder` (m07_race1, whose
   script seats the player
   on the bike and runs the countdown; the race's checkpoint event, the
@@ -490,6 +664,33 @@ and the red death afterimage is dropped, as under reduced motion.
   under each controller family through `testPromptDevice` and
   `in_promptStyle`), and the `mp-pace`/`sp-pace` profiles. `--gate 0` runs a scenario with the stock GUIs
   for comparison.
+
+## Medical Labs implant captures, 24 October 2026
+
+`capture_remastered_hud.py --scenario medchange-script` drives the implant
+overlay (section 14.19) through the Medical Labs script itself rather than
+the HUD test command: with Kane on the medbed at the level's start,
+`script map_medlabs::playersTurn = 1` and `script map_medlabs::nanocyteFade()`
+run the level's own function, whose white flash and `sendNamedEvent`
+activate the overlay as the stroggification does; `determineScream()` sends
+`hurt` with the player's scream, and a real save sends the game's
+`saveMessage`. The level's own threads clear `playersTurn` as its sequence
+moves on, so each call sets it first. The scenario captures the flash at
+550 ms, the field at 1600 ms, the fade at 4250 ms, the hide by about
+4850 ms (hidden at 4650 ms), the hurt pulse while hidden, the save notice,
+a second activation 2 s into a first restarting from the beginning, and
+reduced motion's steady cells. Captured at 4:3 (1024x768), 16:9 (1280x720),
+21:9 (1260x540), 32:9 (1920x540) and 9:16 (540x960), and in German at 16:9:
+the lattice continues through the side, top and bottom bands, the corner
+pieces stand at the view's corners, the readouts keep their trailing-top and
+leading-bottom anchors, and the notice reads "Spiel gespeichert..." from the
+table. The harness gained `--language`, and `capture_retained_screens.run`
+no longer requires `--set` from the harnesses that reuse it (the HUD, scope,
+status bar, wheel, continuity and legacy harnesses had failed before
+starting).
+
+Evidence: `.tmp/ui/implant-overlay/validation-evidence.json`, SHA-256
+`1c1e411486a484bbee29a4fde2c2d27ee482cc6bd75aef5b0db8d5800a1a9980`.
 
 ## Hit-feedback defaults, 21 October 2026
 
@@ -528,8 +729,11 @@ under UI-05; this default correction does not accept `FLOW-043`.
   (`src/mpgame/HitMarker.cpp`) are tiered, red for a hit and white for a kill,
   over 180-420 ms. One of the two needs a decision.
 - Subtitles (section 14.8) do not exist yet.
-- The implant overlay (`FLOW-062`) awaits engine captures of the real
-  Medical Labs sequence at each aspect.
+- The implant overlay (`FLOW-062`) has engine captures through the level's
+  own script functions at each aspect
+  ([captures](#medical-labs-implant-captures-24-october-2026)); a run of the
+  whole stroggification from the level start, other renderers and platforms
+  and art review remain.
 - Competitive flag warnings, the connection-warning plate and the Dead
   Zone holding sub-label still need the reviewed visual treatment. The
   current chat and kill-feed fades advance in 50 ms steps.

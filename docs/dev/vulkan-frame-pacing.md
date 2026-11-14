@@ -1,6 +1,8 @@
 # Vulkan frame pacing investigation
 
-Status: unresolved. Vulkan remains experimental. This investigation separates
+Status: unresolved for the conditions described below. Windows x64 NVIDIA/Intel
+Vulkan support does not qualify every presentation/power configuration; Linux
+and macOS remain experimental. This investigation separates
 CPU work, GPU execution and synchronization waits; it does not establish a
 performance improvement or complete renderer qualification.
 
@@ -163,7 +165,11 @@ scripted-sequence test but cannot establish static indoor coverage.
 
 The stock `second` entry starts on a moving lift. A 360-frame settling probe
 still moves 68.7 world units during sampling; 720 settling frames reaches the
-stationary landing. The reference script and map were checked byte-for-byte
+stationary landing on a development build. The lift rises in game time, not
+frames: on the optimized 0.14.1 release package at a 240 fps cap, 720 frames
+cover only 3 s and both backends sampled the lift still rising at about 147
+units/s (6 November 2026). Contract `stock-entry-view-v2` therefore follows the
+frame wait with `waitMsec 6000`, and replay requires both. The reference script and map were checked byte-for-byte
 against the installed retail PK4 entries before defining this case.
 
 The harness preserves `sp-storage1` as an explicit first-entry case and adds
@@ -282,6 +288,165 @@ retained. The NVIDIA performance gate remains failed.
 Traces, decoded events, join audits, adapter mappings, engine captures, failed
 reports and exact runtime/source identities are retained under
 `.tmp/vulkan-gap-closure/fence-scheduling/`.
+
+## Visible-window diagnostics (3 November 2026)
+
+`renderer_vulkan_presentation.py` now retains actual presented-frame intervals,
+CPU/GPU timing identity, phase CSVs, camera endpoints, foreground observations,
+competing-client observations, power state and engine captures. It fails closed
+on missing presentation support, lost foreground ownership, contention or a
+missed 28 ms presented-p99 budget. Selecting a rendering GPU does not prove its
+display route; no new ETW route trace was taken.
+
+The clean `29e237378` build ran three windowed, 1280x720, 120 FPS capped Air
+Defense 1 intervals per adapter on AC, with mouse/controller input disabled.
+All six are **failed qualification**, retained in
+`.tmp/vk-roadmap/presentation-ac/`:
+
+| Rendering adapter | Presented p99, repeats 1 / 2 / 3 | Additional qualification failures |
+| --- | --- | --- |
+| NVIDIA RTX 4060 Laptop, 591.74 | 12.001 / 65.141 / 12.115 ms | No foreground ownership; another client overlapped repeat 3 |
+| Intel Iris Xe, 101.5590 | Unavailable in all three | Driver lacks `VK_KHR_present_wait`; no foreground ownership; another client overlapped repeat 1 |
+
+NVIDIA repeat 2 exceeds the unchanged budget without another observed openQ4
+client. Its last 256 CPU/GPU samples have p99 7.204/2.390 ms; these shorter
+windows are not a per-present causal trace. Foreground activation through the
+window-control helper failed, including its retry. The observer recorded zero
+focused samples. The earlier one-run diagnostic also records contention and
+lost focus in `.tmp/vk-roadmap/presentation-diagnostic/`.
+
+This first set additionally exposed a fixture issue: first-run hardware
+detection chose enhanced/modern on NVIDIA and balanced/baseline on Intel.
+The harness now pins balanced/baseline and retains the saved configuration;
+the old set is not a controlled cross-adapter comparison. Resource operation
+counts and deferred optimization decisions are recorded in
+[resource profiling](vulkan-resource-profiling.md).
+
+The corrected one-repeat-per-adapter set in
+`.tmp/vk-roadmap/presentation-balanced/` verifies balanced/baseline settings,
+unchanged runtime/harness hashes, camera endpoints, phase traces and valid
+engine captures. No competing openQ4 client was observed. NVIDIA presented p99
+is 11.983 ms (2,403 samples), with CPU/GPU p99 6.807/2.069 ms in the retained
+256-frame window. Intel CPU/GPU p99 is 9.445/8.394 ms, but presented timing is
+still unavailable. Both reports still fail foreground qualification (zero
+focused observations). These are corrected diagnostic fixtures, not a passing
+repeated foreground test.
+
+The 4 November visible retry in
+`.tmp/vk-roadmap/presentation-visible-nov4/` retains unchanged runtime/harness
+hashes and records 2,398 presented samples with p99 13.286 ms. Foreground
+ownership was observed in 116 of 188 polls, so the continuous-focus gate still
+fails. Two MP-worktree clients appeared after launch and were observed during
+sampling, independently failing the contention gate. The window-control helper
+reported the live test window under the installed `E:\Games\OpenQ4` application
+identity and refused activation because of an ownership mismatch, although the
+observed process was the worktree executable. Permission to show the test was
+already granted; this is not an authorization failure or passing qualification.
+
+No driver, power-state or support-scope exception is approved by these results.
+Current foreground repeats, verified direct/hybrid routing, alternate power
+states and suitable presentation tracing on Intel remain open under VK-02.
+
+### Foreground readiness and event observation (4 November 2026)
+
+The runner now waits for fifteen seconds without another openQ4 client,
+dedicated server or known compiler/build process before launch, then holds an
+engine command-file gate until the actual game window has owned foreground
+focus for three uninterrupted seconds. `windowFocusTest report`
+identifies that window without changing focus. An explicitly authorized run may
+use `--request-focus` to invoke `windowFocusTest` instead: this cheat-gated
+development command requests focus once through SDL for an existing visible,
+non-minimized, windowed game. It does not inject input, and a successful SDL
+request is not treated as proof that the compositor granted focus.
+
+Windows foreground events supplement the periodic polls. The observer checks the
+exact reported window and its process, so focusing the engine console cannot
+pass. A brief intervening focus loss resets readiness or fails an active sample,
+even if both adjacent polls were focused. Hook failures and event-buffer overflow
+fail closed. `foreground.json` retains readiness, event, focus and competing-client
+observations; no other application's title or input is recorded. Sampling starts
+only after the gate is released and ends before the engine closes its window.
+
+Native controls cover refused window states, accepted-but-unfocused requests,
+SDL refusal and report-only operation. Parser/observer controls cover brief
+interruptions, same-process wrong windows, missing observations and interrupted
+readiness. These controls improve the fixture; they are not presentation results.
+An idle interval also does not replace waiting for an active MP test suite to
+finish before beginning a qualification run.
+
+The optional `--presentmon <console-executable>` collects a separate ETW display
+trace through Intel's portable [PresentMon console](https://github.com/GameTechDev/PresentMon/blob/v2.6.0/README-ConsoleApplication.md).
+The runner uses its v2 metric schema, disables input tracking, and never installs
+a service, injects code, registers a hotkey or replaces an existing trace session.
+The executable hash, command and raw CSV/log are retained. The tester supplies the
+tool; it is not part of the engine or release package. The local 2.6.0 executable
+has a valid signature and matches its published release SHA-256
+`b2a706bc6ad475749e3b7e3409263aa1e6906d45bdcf993f6dbc0f660188f1af`.
+
+`--timing-source presentmon` permits a missing Vulkan present-wait report, but
+requires ETW display timing to meet the same 28 ms p99 budget. Available engine
+timing must still pass its existing gate. Displayed durations use nearest-rank
+percentiles and only complete intervals within the QPC-stamped foreground
+window. At least 120 displayed frames, a single PresentMon stream key, 95% interval coverage,
+continuous display intervals and zero reported event/buffer/present loss are
+required. Non-displayed presents are recorded separately from lost trace data.
+The raw hybrid-present indicator is retained; selected GPU identity alone still
+does not establish a direct display route. Permission/startup and synthetic
+parser controls do not qualify runtime presentation.
+
+### Coordinated foreground repeats (4 November 2026)
+
+The user-approved quiet window followed a completed MP test batch and held new
+game launches/builds in the active Awakening chats. It began at 13:17:40 UTC and
+was released at 13:27:12 UTC. The clean `3866569f` package ran the fixed
+airdefense1 camera at 1280×720, balanced/baseline, a 120 fps cap, swap interval 0
+and no MSAA or post AA. All six sampled intervals retained the exact game
+window's foreground ownership, with no intervening focus events, observer
+errors or competing game/build processes. AC power and the reported power state
+were unchanged. Mouse/controller input remained disabled.
+
+| Rendering adapter / repeat | ETW displayed p99 (ms) | Engine presented p99 (ms) | ETW maximum (ms) |
+| --- | ---: | ---: | ---: |
+| NVIDIA RTX 4060 Laptop, probe (reanalysed) | 11.7779 | 11.878 | 22.0940 |
+| NVIDIA, fresh repeat 1 | 11.8475 | 11.709 | 27.5162 |
+| NVIDIA, fresh repeat 2 | 11.2839 | 11.421 | 33.7555 |
+| Intel Iris Xe, repeat 1 | 20.8023 | unavailable | 50.0175 |
+| Intel, repeat 2 | 20.8484 | unavailable | 45.8209 |
+| Intel, repeat 3 | 20.8631 | unavailable | 45.7961 |
+
+Every p99 meets the unchanged 28 ms budget; the individual maximum intervals
+above are retained and are not claimed to meet a maximum-frame-time budget.
+Each trace has 54–55 loss-status observations with zero lost events, buffers or
+pending presents and more than 99.8% display-interval coverage. The three Intel
+runs contain 1,940/1,742/1,679 displayed frames and 476/651/702 non-displayed
+submissions in the CPU-time window; these compositor dispositions are distinct
+from trace loss. The engine's independent 256-frame CPU/GPU timing windows are
+retained, rather than substituting ETW's less precise CPU estimates for Vulkan.
+
+The first probe initially failed the status-log gate because PresentMon redirects
+wide output as BOM-marked UTF-16. Strict BOM-aware decoding fixes that harness
+error; UTF-8/UTF-16 zero-loss and loss controls pass. Its original failed report
+is unchanged. A separate, hash-checked reanalysis of its original CSV/log finds
+55 zero-loss observations and passes; it is not a new measurement. The other
+five runs passed directly with the corrected decoder.
+
+NVIDIA reports `Hardware Composed: Independent Flip`; Intel reports
+`Composed: Copy with GPU GDI`, with an implicit zero stream key rather than an
+available swapchain address. The [PresentMon consumer](https://github.com/GameTechDev/PresentMon/blob/v2.6.0/PresentData/PresentMonTraceConsumer.cpp)
+tracks that GDI copy through the target window and DWM. These are process-scoped
+display measurements, not verification of a Vulkan swapchain address or physical
+adapter-to-panel route. The raw hybrid flag is zero in both sets and does not
+establish either route. Verified direct/hybrid routing, alternate power states,
+the earlier failure conditions and the broader workload/platform matrix remain
+open; VK-02 is not closed by these results.
+
+Evidence is under `.tmp/vk-roadmap/presentation-foreground-nov4-{probe,nvidia,intel}/`;
+the immutable-input reanalysis and its source snapshot are in
+`presentation-foreground-nov4-analysis/`. Runtime, harness and tool hashes were
+unchanged during each run. `runtime-3866569f.zip` retains every file from the
+measured staged package, verified against the runtime manifest before later
+renderer builds (SHA-256
+`9dbe39c11394dab0af08b10194d37a66f5592e9fbaac3d60374c70de071da45e`).
 
 ## Next work
 

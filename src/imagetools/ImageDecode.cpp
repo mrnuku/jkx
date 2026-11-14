@@ -3,8 +3,8 @@
 #include "../idlib/containers/List.h"
 #include <setjmp.h>
 extern "C" {
-#include "jpeg-6/jpeglib.h"
-#include "jpeg-6/jerror.h"
+#include "../external/jpeg-6/jpeglib.h"
+#include "../external/jpeg-6/jerror.h"
 }
 
 namespace {

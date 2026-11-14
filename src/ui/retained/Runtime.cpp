@@ -314,6 +314,42 @@ private:
 	Rml::PropertyId value = Rml::PropertyId::Invalid;
 };
 
+// The signal fault's RmlUi filter, `glitch(<dither> <strength> <phase>)` in a
+// backdrop-filter. The numbers are the authored ones; the element's own live
+// values, which animate without a style change, are what is drawn.
+using FaultValues = std::array<float,3>;
+class GlitchFilter final : public Rml::Filter {
+public:
+	explicit GlitchFilter(const FaultValues& authored) : authored(authored) {}
+	Rml::CompiledFilter CompileFilter(Rml::Element* element) const override {
+		return element->GetRenderManager()->CompileFilter("glitch",Rml::Dictionary{
+			{"dither",Rml::Variant(authored[0])},{"strength",Rml::Variant(authored[1])},{"phase",Rml::Variant(authored[2])},
+			{"element",Rml::Variant(static_cast<void*>(element))}});
+	}
+private:
+	FaultValues authored;
+};
+class GlitchFilterInstancer final : public Rml::FilterInstancer {
+public:
+	GlitchFilterInstancer() {
+		ids[0] = RegisterProperty("dither","0").AddParser("number").GetId();
+		ids[1] = RegisterProperty("strength","0").AddParser("number").GetId();
+		ids[2] = RegisterProperty("phase","0").AddParser("number").GetId();
+		RegisterShorthand("filter","dither, strength, phase",Rml::ShorthandType::FallThrough);
+	}
+	Rml::SharedPtr<Rml::Filter> InstanceFilter(const Rml::String&, const Rml::PropertyDictionary& properties) override {
+		FaultValues authored{};
+		for (size_t i = 0; i < 3; ++i) {
+			const Rml::Property* property = properties.GetProperty(ids[i]);
+			if (!property) return nullptr;
+			authored[i] = property->Get<float>();
+		}
+		return Rml::MakeShared<GlitchFilter>(authored);
+	}
+private:
+	std::array<Rml::PropertyId,3> ids{Rml::PropertyId::Invalid,Rml::PropertyId::Invalid,Rml::PropertyId::Invalid};
+};
+
 // A canonical leaf keeps the same isolated opacity semantics as RmlUi's
 // opacity filter. The owner also supplies the live value for frame replay.
 class LeafOpacityFilter final : public Rml::Filter {
@@ -349,6 +385,8 @@ struct Filter {
 	// or the speed streak's strength.
 	float blur = 0, saturation = 1, streak = 0;
 	bool backdrop = false;
+	// The signal fault's dither, strength and phase, read as it draws.
+	std::shared_ptr<const FaultValues> fault;
 	std::shared_ptr<const std::vector<RecordedDraw>> recording;
 	std::shared_ptr<const float> opacitySource;
 	bool textOpacity=false;
@@ -386,6 +424,7 @@ public:
 		if (width != viewportWidth || height != viewportHeight) { ++viewportGeneration; InvalidateFrame(); ClearLayerCache(); }
 		viewportWidth = width; viewportHeight = height; failed = false;
 	}
+	void ExternalPixelsChanged() { InvalidateFrame(); ClearLayerCache(); }
 	void EndFrame() {
 		if (!stack.empty()) {
 			failed = true;
@@ -411,9 +450,12 @@ public:
 		std::vector<std::uint32_t> backdrops;
 		for (const auto& command:frameCommands) if (command.backdrop) {
 			const auto& clip=command.clip;
-			if (command.opacity==1 && command.streak==0 && clip.x<=0 && clip.y<=0 &&
-				clip.x+clip.width>=viewportWidth && clip.y+clip.height>=viewportHeight &&
-				host.CanSoftenBackdropDirect(command.blur,command.saturation,command.backdropRegion)) {
+			const bool whole=command.opacity==1 && command.streak==0 && clip.x<=0 && clip.y<=0 &&
+				clip.x+clip.width>=viewportWidth && clip.y+clip.height>=viewportHeight;
+			// A fault at rest draws nothing and needs no target.
+			if (command.fault && command.streak==0 ? FaultAtRest(*command.fault) ||
+					(whole && host.CanGlitchBackdropDirect(command.backdropRegion)) :
+				whole && host.CanSoftenBackdropDirect(command.blur,command.saturation,command.backdropRegion)) {
 				backdrops.push_back(0); continue;
 			}
 			const auto slot=AllocateSlot(true);
@@ -433,6 +475,17 @@ public:
 		for (auto& command:frameCommands) {
 			if (command.backdrop) {
 				const auto slot=backdrops[backdropIndex++];
+				if (command.fault && command.streak==0) {
+					const FaultValues fault=*command.fault;
+					if (!slot && FaultAtRest(fault)) { ++statistics.layerElisions; continue; }
+					const bool drawn=!slot ? host.GlitchBackdropDirect(fault[0],fault[1],fault[2],command.backdropRegion) :
+						!FaultAtRest(fault) && host.GlitchBackdrop(slot,fault[0],fault[1],fault[2],command.backdropRegion);
+					if (drawn) ++statistics.backdropComposites; else ++statistics.backdropFallbacks;
+					if (slot) { host.CompositeLayer(slot,0,command.opacity,command.clip); ++statistics.layerPushes; }
+					else ++statistics.layerElisions;
+					++statistics.layerComposites;
+					continue;
+				}
 				const bool drawn=!slot ? host.SoftenBackdropDirect(command.blur,command.saturation,command.backdropRegion) :
 					command.streak>0 ? host.StreakBackdrop(slot,command.streak,command.backdropRegion) :
 					host.SoftenBackdrop(slot,command.blur,command.saturation,command.backdropRegion);
@@ -814,6 +867,28 @@ public:
 				return reinterpret_cast<Rml::CompiledFilterHandle>(filter);
 			}
 		}
+		// The signal fault (backdrop-filter: glitch()): drawn by the host from
+		// its element's live values, or the authored ones where it keeps none.
+		if (name == "glitch") {
+			FaultValues authored{};
+			const char* names[3] = {"dither","strength","phase"};
+			bool finite = true;
+			for (size_t i = 0; i < 3; ++i) {
+				const auto found = parameters.find(names[i]);
+				authored[i] = found != parameters.end() ? found->second.Get<float>() : 0;
+				finite = finite && std::isfinite(authored[i]);
+			}
+			if (finite) {
+				auto* filter = new Filter; filter->backdrop = true;
+				const auto owner = parameters.find("element");
+				auto* element = owner != parameters.end() ? static_cast<Rml::Element*>(owner->second.Get<void*>()) : nullptr;
+				if (element && (element->GetTagName()=="q4-node" || element->GetTagName()=="q4-vector"))
+					filter->fault = static_cast<VectorElement*>(element)->BackdropFault();
+				if (!filter->fault) filter->fault = std::make_shared<const FaultValues>(FaultValues{
+					std::clamp(authored[0],0.f,1.f),std::clamp(authored[1],0.f,1.f),std::max(authored[2],0.f)});
+				return reinterpret_cast<Rml::CompiledFilterHandle>(filter);
+			}
+		}
 		// Soft focus (backdrop-filter: blur() saturate()): drawn by the host.
 		const auto sigma = parameters.find("sigma");
 		if ((name == "blur" && sigma != parameters.end()) || (name == "saturate" && value != parameters.end())) {
@@ -860,27 +935,39 @@ public:
 		// A host that cannot leaves the layer transparent: nothing changes, and
 		// the document's scrim fallback stands in.
 		float blur = 0, saturation = 1, streak = 0; bool backdrop = false;
+		std::shared_ptr<const FaultValues> fault;
 		for (auto handle : filters) {
 			const auto* filter = reinterpret_cast<const Filter*>(handle);
 			if (filter && filter->backdrop) {
 				backdrop = true; blur = std::max(blur,filter->blur); saturation = std::min(saturation,filter->saturation);
 				streak = std::max(streak,filter->streak);
+				if (filter->fault) fault = filter->fault;
 			}
 		}
 		if (backdrop) {
-			// A streak takes the backdrop; soft focus applies otherwise.
+			// A streak takes the backdrop, then a signal fault; soft focus
+			// applies otherwise.
 			const Bounds region = ClipBounds();
 			if (auto* target = Find(destination)) {
 				// An otherwise empty backdrop layer is one replayable operation.
 				// Its pixels are captured afresh each frame, never frozen. Any
 				// additional artwork or nested composition invalidates recording.
 				target->backdrop=recordFrame && !source && mode==Rml::BlendMode::Blend && target->pending && target->draws.empty();
-				target->blur=blur; target->saturation=saturation; target->streak=streak;
+				target->blur=blur; target->saturation=saturation; target->streak=streak; target->fault=fault;
 				target->backdropRegion=region;
 				Materialize(*target,target->backdrop);
 			}
-			if (!failed && !source && destination && ActiveLayer(destination) && mode == Rml::BlendMode::Blend && region.width > 0 && region.height > 0 &&
-				(streak > 0 ? host.StreakBackdrop(Slot(destination),streak,region) : host.SoftenBackdrop(Slot(destination),blur,saturation,region)))
+			const bool drawable = !failed && !source && destination && ActiveLayer(destination) && mode == Rml::BlendMode::Blend &&
+				region.width > 0 && region.height > 0;
+			if (fault && streak <= 0) {
+				// At rest the layer stays transparent: the view is unchanged.
+				const FaultValues values = *fault;
+				if (drawable && FaultAtRest(values)) return;
+				if (drawable && host.GlitchBackdrop(Slot(destination),values[0],values[1],values[2],region)) ++statistics.backdropComposites;
+				else ++statistics.backdropFallbacks;
+				return;
+			}
+			if (drawable && (streak > 0 ? host.StreakBackdrop(Slot(destination),streak,region) : host.SoftenBackdrop(Slot(destination),blur,saturation,region)))
 				++statistics.backdropComposites;
 			else ++statistics.backdropFallbacks;
 			return;
@@ -961,9 +1048,13 @@ public:
 		// mask copies and composites for a small stationary HUD gauge.
 		std::vector<std::pair<std::uint64_t,std::uint64_t>> cacheKey;
 		const bool cacheText=opacitySource && textOpacity && maskFilters.empty();
-		// A compound vector plate (fill plus rail) needs isolated alpha at the
-		// overlap. Retain its completed target; single meshes prefer the atlas.
-		const bool cachePlate=maskFilters.empty() && layer.draws.size()>1;
+		// A compound plate needs isolated alpha at the overlap. Large single
+		// gradient meshes (the nailgun acquisition glow) also benefit: the solid
+		// coverage atlas cannot represent their varying colour, and an opacity
+		// change must not resubmit tens of thousands of unchanged vertices.
+		// Small single meshes still prefer direct drawing/the coverage atlas.
+		const bool cachePlate=maskFilters.empty() && (layer.draws.size()>1 ||
+			(layer.draws.size()==1 && layer.draws.front().Vertices().size()>=1024));
 		bool cacheable=host.CanCacheLayers() && layer.pending && !destination && (!maskFilters.empty() || cacheText || cachePlate) && LayerCacheLimit()>0;
 		const auto appendKey=[&](const std::vector<RecordedDraw>& draws) {
 			cacheKey.emplace_back(0,draws.size());
@@ -1006,7 +1097,7 @@ public:
 		}
 		if (recordFrame && layer.backdrop && !destination && maskFilters.empty()) {
 			FrameCommand command; command.backdrop=true; command.opacity=opacity; command.clip=clip;
-			command.blur=layer.blur; command.saturation=layer.saturation; command.streak=layer.streak;
+			command.blur=layer.blur; command.saturation=layer.saturation; command.streak=layer.streak; command.fault=layer.fault;
 			command.backdropRegion=layer.backdropRegion;
 			frameCommands.push_back(std::move(command));
 		} else if (recordFrame && !layer.pending) InvalidateFrame();
@@ -1049,7 +1140,10 @@ public:
 private:
 	struct FrameCommand { RecordedDraw draw; std::vector<Rml::Vector2f> imageFractions; std::vector<std::array<float,4>> baseColours;
 		std::uint32_t slot=0; float opacity=1; Bounds clip;
-		bool backdrop=false, directOpacity=false; float blur=0, saturation=1, streak=0; Bounds backdropRegion; };
+		bool backdrop=false, directOpacity=false; float blur=0, saturation=1, streak=0; Bounds backdropRegion;
+		std::shared_ptr<const FaultValues> fault; };
+	// A fault with neither a dither nor a strength shows the view as it is.
+	static bool FaultAtRest(const FaultValues& fault) { return !(fault[0] > 0) && !(fault[1] > 0); }
 	std::shared_ptr<const ImageCoordinates> imageSampling;
 	std::vector<FrameCommand> frameCommands;
 	bool frameValid=false, recordFrame=false;
@@ -1169,6 +1263,7 @@ private:
 		std::vector<RecordedDraw> draws; // Recorded while pending, replayed into the target.
 		bool backdrop=false;
 		float blur=0, saturation=1, streak=0;
+		std::shared_ptr<const FaultValues> fault;
 		Bounds backdropRegion;
 	};
 	Layer* Find(Rml::LayerHandle handle) {
@@ -1709,6 +1804,7 @@ struct Services {
 	Rml::ElementInstancerGeneric<HudElement> hudInstancer;
 	std::unique_ptr<VectorMaskInstancer> maskInstancer;
 	std::unique_ptr<StreakFilterInstancer> streakInstancer;
+	std::unique_ptr<GlitchFilterInstancer> glitchInstancer;
 	std::unique_ptr<LeafOpacityFilterInstancer> leafOpacityInstancer;
 	InlineProperties inlineProperties; // The canonical load's parsed property templates.
 	bool initialized = false;
@@ -1741,12 +1837,14 @@ struct Services {
 		initialized = true;
 		maskInstancer = std::make_unique<VectorMaskInstancer>();
 		streakInstancer = std::make_unique<StreakFilterInstancer>();
+		glitchInstancer = std::make_unique<GlitchFilterInstancer>();
 		leafOpacityInstancer = std::make_unique<LeafOpacityFilterInstancer>();
 		Rml::Factory::RegisterElementInstancer("q4-vector",&vectorInstancer);
 		Rml::Factory::RegisterElementInstancer("q4-node",&vectorInstancer);
 		Rml::Factory::RegisterElementInstancer("q4-hud",&hudInstancer);
 		Rml::Factory::RegisterDecoratorInstancer("q4-mask",maskInstancer.get());
 		Rml::Factory::RegisterFilterInstancer("streak",streakInstancer.get());
+		Rml::Factory::RegisterFilterInstancer("glitch",glitchInstancer.get());
 		Rml::Factory::RegisterFilterInstancer("q4-opacity",leafOpacityInstancer.get());
 		return true;
 	}
@@ -1755,6 +1853,7 @@ struct Services {
 		if (initialized) Rml::Shutdown();
 		maskInstancer.reset();
 		streakInstancer.reset();
+		glitchInstancer.reset();
 		Rml::SetRenderInterface(nullptr);
 		Rml::SetFileInterface(nullptr);
 		Rml::SetSystemInterface(nullptr);
@@ -1781,13 +1880,22 @@ struct Host::Shared { LayerPool layers; };
 Host::Host() = default;
 Host::~Host() = default;
 
+// The safe area's size: the view less its insets, never less than a pixel,
+// so a malformed inset cannot collapse the canvas.
+static float SafeExtent(int extent, float lead, float trail) {
+	const auto inset = [](float value) { return std::isfinite(value) ? std::max(value,0.f) : 0.f; };
+	return extent > 0 ? std::max(static_cast<float>(extent)-inset(lead)-inset(trail),std::min(static_cast<float>(extent),1.f)) : 0.f;
+}
+float Viewport::SafeWidth() const { return SafeExtent(width,safeLeft,safeRight); }
+float Viewport::SafeHeight() const { return SafeExtent(height,safeTop,safeBottom); }
 float Viewport::DpRatio() const {
 	// A view-height canvas follows the view like the HUD's center screen; the
 	// 4:3 stock composition always fills the height and widens with the aspect.
+	// Like section 13.3's size classes, it measures the safe area.
 	if (canvasHeight > 0 && std::isfinite(canvasHeight) && height > 0) {
-		const float scale = static_cast<float>(height) / canvasHeight;
+		const float scale = SafeHeight() / canvasHeight;
 		return canvasMinWidth > 0 && std::isfinite(canvasMinWidth) && width > 0 ?
-			std::min(scale,static_cast<float>(width) / canvasMinWidth) : scale;
+			std::min(scale,SafeWidth() / canvasMinWidth) : scale;
 	}
 	return Positive(displayScale) * std::clamp(Positive(userScale), .75f, 2.f) * std::min(Positive(fitScale), 1.f);
 }
@@ -1825,9 +1933,18 @@ struct Runtime::Impl {
 	Rml::ElementDocument* document = nullptr;
 	HudElement* hud = nullptr;
 	std::unique_ptr<Document> canonical;
+	struct ModelProjection { const ModelSceneSpec* spec=nullptr; VectorElement* element=nullptr; std::uint64_t lease=0; };
+	std::vector<ModelProjection> models;
+	void ReleaseModelScenes() {
+		auto retired=std::move(models); models.clear();
+		for (const auto& scene:retired) if (scene.lease) host.ReleaseModelScene(scene.lease);
+	}
+	// Immutable, JSON-escaped identity, rebuilt with each document replacement.
+	// HUD source can be several MiB; checkpoints must not escape it every time.
+	std::string snapshotDocumentIdentity;
 	Motion motion;
 	State state;
-	struct StateSource { std::string id, cvar; size_t type; };
+	struct StateSource { std::string id, cvar, view; size_t type; };
 	std::vector<StateSource> stateSources;
 	std::string stateError;
 	std::uint64_t appliedStateRevision = 0;
@@ -1845,11 +1962,58 @@ struct Runtime::Impl {
 	float pointerX = 0, pointerY = 0;
 	float windowPointerX = 0, windowPointerY = 0;
 	bool pointerPresent = false;
+	// A touch press (section 13.6) and what it becomes: a tap while it stays
+	// within 8 dp; past that, a drag of the scrolling container it pressed in
+	// (moved more up or down than across) or a swipe across the tab strip it
+	// pressed on (more across); a long-press once it rests 500 ms on a button
+	// that names a detail. Where and when it pressed, the container's offset
+	// then, and the finger's recent heights for its release velocity.
+	bool touchPointer = false;
+	struct Touch {
+		bool pressed = false, moved = false, dragging = false, swiping = false, strip = false;
+		float x = 0, y = 0, offset = 0; double at = 0;
+		std::string container, detail;
+		std::vector<std::pair<double,float>> samples;
+	} touch;
+	// A released drag's inertia: its container, the offset it has reached and
+	// its velocity in pixels a second, when it last advanced, and the focus and
+	// modal it began under, either of which moving stops it.
+	struct Fling { std::string container, focus, modal; double offset = 0, velocity = 0, at = 0; } fling;
+	// The rim light at one end of a list (section 13.6): its container and
+	// end, and its brightness, held by a finger pulling past that end or else
+	// fading from `from` since `fadeAt`. The runtime draws it in its own
+	// element over the document, which closing the document destroys.
+	struct Rim { std::string container; bool end = false, fading = false; float strength = 0, from = 0; double fadeAt = 0; } rim;
+	Rml::Element* rimElement = nullptr;
+	bool rimElementEnd = false;
+	// A long-pressed button whose detail stays shown until the next press,
+	// navigation or mouse movement.
+	std::string detailPin;
+	std::vector<std::string> gestureEvents;
 	bool pointerNavigation = false;
 	// Which device leads (section 13.4): the pointer once it moves or
 	// presses, the keyboard or controller once a menu input or a program's
 	// focus arrives. The interaction shows focus only while they lead.
 	void SetPointerNavigation(bool pointer) { pointerNavigation = pointer; interaction.SetPointerPresentation(pointer); }
+	// The control the menu shows lit (section 13.4): the one under the pointer
+	// while the pointer leads, else the focus, and within an open list its
+	// highlighted option. Empty while nothing is lit.
+	std::string LitTarget() const {
+		const auto id = pointerNavigation ? interaction.Hovered() : interaction.Focused();
+		if (id.empty()) return {};
+		const auto widget = interaction.Widget(id);
+		return widget && widget->popupOpen ? id+'\n'+widget->highlight : id;
+	}
+	// A device event that moved the lit control from `before` sounds Focus
+	// once (visual section 8). A pointer entering a scrollbar does not: it
+	// is grabbed, not browsed.
+	void CueLit(const std::string& before, bool pointer) {
+		const auto after = LitTarget();
+		if (after.empty() || after == before) return;
+		const auto node = after.substr(0,after.find('\n'));
+		if (pointer && interaction.Role(node) == ControlRole::Scrollbar) return;
+		interaction.CueFocus(node);
+	}
 	// The detail card (DocumentModel::detail): its subject, whether the pointer
 	// chose it, and the card's last placement relative to its containing block.
 	std::string detailSubject;
@@ -2000,20 +2164,14 @@ struct Runtime::Impl {
 		// when the button itself participates in normal document flow.
 		if (node.control) templates.Declare(properties,"position",relative);
 		if (node.mask) templates.DeclareEffect(properties,"mask-image","q4-mask(alpha)");
-		const auto blur = node.properties.find("backdrop-blur"), saturate = node.properties.find("backdrop-saturate");
-		const auto streak = node.properties.find("backdrop-streak");
-		if (blur != node.properties.end() || saturate != node.properties.end() || streak != node.properties.end()) {
-			const auto css = BackdropFilterCss(blur != node.properties.end() ? &blur->second : nullptr,
-				saturate != node.properties.end() ? &saturate->second : nullptr, streak != node.properties.end() ? &streak->second : nullptr);
-			if (css != "none") templates.DeclareEffect(properties,"backdrop-filter",css);
-		}
+		if (const auto css = NodeBackdropFilterCss(node); !css.empty()) templates.DeclareEffect(properties,"backdrop-filter",css);
 		for (const auto& [name,value] : node.properties) {
 			// The same cases as the derived markup's, told apart by their
 			// first letter before any comparison.
 			const char first = name.empty() ? 0 : name[0];
 			if (first == 't' && name == "text") continue;
 			if (first == 'o' && name == "opacity") { if (value.data[0] < 1) templates.DeclareEffect(properties,"filter","opacity("+value.Css()+")"); }
-			else if (first == 'b' && name.starts_with("backdrop-") && (name == "backdrop-blur" || name == "backdrop-saturate" || name == "backdrop-streak")) continue; // Folded into backdrop-filter.
+			else if (first == 'b' && name.starts_with("backdrop-") && (name == "backdrop-blur" || name == "backdrop-saturate" || name == "backdrop-streak" || BackdropFaultIndex(name) >= 0)) continue; // Folded into backdrop-filter.
 			else if (first == 'i' && name == "image") { if (!HasImageCoordinates(node)) templates.DeclareEffect(properties,"decorator",ImageDecorator(node,value.text)); }
 			else if (first == 'i' && name.starts_with("image-") && (name == "image-offset-x" || name == "image-offset-y" || name == "image-scale-x" || name == "image-scale-y")) continue;
 			else if (first == 'i' && name.starts_with("image-") && (name == "image-fit" || name == "image-align-x" || name == "image-align-y" || name == "image-blend")) continue; // Folded into the decorator.
@@ -2065,7 +2223,7 @@ struct Runtime::Impl {
 	// Focus a program asked for: now, when the control can take it, else
 	// after the next frame's layout.
 	void RequestFocus(const std::string& id) {
-		SetPointerNavigation(false);
+		SetPointerNavigation(false); fling = {}; detailPin.clear();
 		if (interaction.Focus(id)) { pendingFocus.clear(); RevealFocus(); }
 		else pendingFocus = id;
 	}
@@ -2177,7 +2335,20 @@ struct Runtime::Impl {
 		StateValues changes; std::string error;
 		for (const auto& source : stateSources) {
 			StateValue value;
-			if (!host.ReadCVar(source.cvar,source.type,value)) {
+			if (!source.view.empty()) {
+				// The text size the runtime applies to font lengths, or the safe
+				// area's shape or an inset to it in dp, which a view not yet laid
+				// out keeps from the last.
+				if (source.view == "text") value = static_cast<double>(viewport.TextRatio());
+				else if (viewport.width <= 0 || viewport.height <= 0) continue;
+				else if (source.view == "aspect") value = static_cast<double>(viewport.SafeWidth())/static_cast<double>(viewport.SafeHeight());
+				else {
+					const float inset = source.view == "safeLeft" ? viewport.safeLeft : source.view == "safeTop" ? viewport.safeTop :
+						source.view == "safeRight" ? viewport.safeRight : viewport.safeBottom;
+					const float extent = static_cast<float>(source.view == "safeLeft" || source.view == "safeRight" ? viewport.width : viewport.height);
+					value = static_cast<double>(std::isfinite(inset) ? std::clamp(inset,0.f,extent) : 0.f)/viewport.DpRatio();
+				}
+			} else if (!host.ReadCVar(source.cvar,source.type,value)) {
 				error = "Unavailable or invalid CVar source '"+source.cvar+"' for state '"+source.id+"'"; break;
 			}
 			const auto previous=state.Variables().find(source.id);
@@ -2207,11 +2378,15 @@ struct Runtime::Impl {
 	bool UpdateDetailSubject() {
 		if (!canonical || !canonical->Model().detail) return false;
 		const auto& spec = *canonical->Model().detail;
-		std::string subject = pointerNavigation ? (pointerPresent ? interaction.Hovered() : std::string{}) : interaction.Focused();
+		// A long-pressed button keeps its detail, placed as for focus, while it
+		// can still take input.
+		if (!detailPin.empty() && !interaction.CanActivate(detailPin)) detailPin.clear();
+		const bool byPointer = pointerNavigation && detailPin.empty();
+		std::string subject = !detailPin.empty() ? detailPin : byPointer ? (pointerPresent ? interaction.Hovered() : std::string{}) : interaction.Focused();
 		const auto* node = subject.empty() ? nullptr : canonical->Model().FindNode(subject);
 		if (!node || !node->control || !node->control->detail) subject.clear();
-		if (subject != detailSubject || pointerNavigation != detailByPointer) detailPlaced = false;
-		detailSubject = subject; detailByPointer = pointerNavigation;
+		if (subject != detailSubject || byPointer != detailByPointer) detailPlaced = false;
+		detailSubject = subject; detailByPointer = byPointer;
 		const StateValues change{{spec.state, subject.empty() ? spec.none : *node->control->detail}};
 		if (!state.WouldChange(change)) return false;
 		State candidate = state; std::string error;
@@ -2219,9 +2394,9 @@ struct Runtime::Impl {
 		state = std::move(candidate); ApplyControlBindings(); ApplyMotion(); return true;
 	}
 	// Places the detail card beside its subject by the card's measured box
-	// (DetailSpec). A hidden card is not placed. True when it moved.
+	// (DetailSpec). A hidden card, or none, is not placed. True when it moved.
 	bool PlaceDetailCard() {
-		if (!canonical || !canonical->Model().detail || detailSubject.empty()) return false;
+		if (!canonical || !canonical->Model().detail || canonical->Model().detail->card.empty() || detailSubject.empty()) return false;
 		auto* card = CanonicalElement(canonical->Model().detail->card);
 		auto* subject = CanonicalElement(detailSubject);
 		if (!card || !subject) return false;
@@ -2230,20 +2405,23 @@ struct Runtime::Impl {
 		auto* parent = card->GetOffsetParent();
 		const auto origin = parent ? parent->GetAbsoluteOffset(Rml::BoxArea::Padding) : Rml::Vector2f{};
 		const float dp = viewport.DpRatio(), gap = 6*dp, edge = 16*dp;
-		const float viewWidth = static_cast<float>(viewport.width), viewHeight = static_cast<float>(viewport.height);
+		// The card keeps 16 dp inside the window's safe area.
+		const auto inset = [](float value) { return std::isfinite(value) ? std::max(value,0.f) : 0.f; };
+		const float leading = inset(viewport.safeLeft)+edge, top0 = inset(viewport.safeTop)+edge;
+		const float trailing = viewport.width-inset(viewport.safeRight)-edge, foot = viewport.height-inset(viewport.safeBottom)-edge;
 		float x = 0, y = 0;
 		if (detailByPointer) {
 			x = pointerX-origin.x > 555*dp ? pointerX+28*dp-size.x : pointerX+gap;
 			y = pointerY+gap;
-			if (y+size.y > viewHeight-edge) y = pointerY-gap-size.y;
+			if (y+size.y > foot) y = pointerY-gap-size.y;
 		} else {
 			const auto at = subject->GetAbsoluteOffset(Rml::BoxArea::Border);
 			const auto box = subject->GetBox().GetSize(Rml::BoxArea::Border);
 			x = at.x; y = at.y+box.y+gap;
-			if (y+size.y > viewHeight-edge) y = at.y-gap-size.y;
+			if (y+size.y > foot) y = at.y-gap-size.y;
 		}
-		x = std::clamp(x,edge,std::max(edge,viewWidth-edge-size.x));
-		y = std::clamp(y,edge,std::max(edge,viewHeight-edge-size.y));
+		x = std::clamp(x,leading,std::max(leading,trailing-size.x));
+		y = std::clamp(y,top0,std::max(top0,foot-size.y));
 		const float left = x-origin.x, top = y-origin.y;
 		if (detailPlaced && std::abs(left-detailLeft) < .25f && std::abs(top-detailTop) < .25f) return false;
 		detailLeft = left; detailTop = top; detailPlaced = true;
@@ -2334,6 +2512,36 @@ struct Runtime::Impl {
 		const Row* target = farthest ? farthest : nearest;
 		return target && interaction.Focus(target->id);
 	}
+	// The detail area the right stick scrolls (section 13.5): the first
+	// scrolling container, in document order, that shows, that input may reach,
+	// that has content past its edge and that holds no control, such as the
+	// pause's objectives. A list of controls scrolls with its focus instead.
+	Rml::Element* DetailArea() {
+		if (!document) return nullptr;
+		std::function<bool(Rml::Element*)> holdsControl = [&](Rml::Element* node) {
+			for (int i = 0; i < node->GetNumChildren(); ++i) {
+				auto* child = node->GetChild(i);
+				const auto& id = child->GetId();
+				if ((!id.empty() && std::find(controls.begin(),controls.end(),id) != controls.end()) || holdsControl(child)) return true;
+			}
+			return false;
+		};
+		Rml::Element* found = nullptr;
+		std::function<void(Rml::Element*)> visit = [&](Rml::Element* node) {
+			for (int i = 0; i < node->GetNumChildren() && !found; ++i) {
+				auto* child = node->GetChild(i);
+				if (!child->IsVisible()) continue;
+				const auto overflow = child->GetComputedValues().overflow_y();
+				if ((overflow == Rml::Style::Overflow::Auto || overflow == Rml::Style::Overflow::Scroll) && !child->GetId().empty() &&
+					interaction.AllowsNode(child->GetId()) && child->GetScrollHeight() > child->GetClientHeight()+.5f && !holdsControl(child)) {
+					found = child; return;
+				}
+				visit(child);
+			}
+		};
+		visit(document);
+		return found;
+	}
 	std::vector<Rml::Vector2f> FocusLayout() const {
 		std::vector<Rml::Vector2f> result;
 		if (!document || interaction.Focused().empty()) return result;
@@ -2416,6 +2624,210 @@ struct Runtime::Impl {
 		RememberFocusLayout();
 		return changed;
 	}
+	// Touch thresholds (section 13.6), in dp and seconds: the slop a tap
+	// keeps, the travel that makes a swipe, the rest that makes a long-press
+	// and the span the release velocity is measured over.
+	static constexpr float TouchSlop = 8, SwipeTravel = 48;
+	static constexpr double LongPressSeconds = .5, VelocityWindow = .1;
+	// Inertia: a drag released faster than 50 dp a second keeps going, at
+	// most 8000, slowing exponentially over 325 ms until under 20.
+	static constexpr double FlingMinimum = 50, FlingMaximum = 8000, FlingStop = 20, FlingDecay = .325;
+	// The rim light reaches 19 u (28.5 dp) in from the list's edge. A 64 dp
+	// pull past the end, or a fling arriving at 2000 dp a second, lights it
+	// fully; let go, it fades over 250 ms.
+	static constexpr float RimReach = 28.5f, RimPull = 64, RimSpeed = 2000;
+	static constexpr double RimFade = .25;
+	// A touch press (section 13.6): where and when it landed, the scrolling
+	// container whose content it may drag, whether it is on a tab strip and
+	// the button whose detail a long-press opens, unless the press captured a
+	// value control (a slider, a scrollbar) or a choice popup is open, whose
+	// own gestures own the finger.
+	void BeginTouch() {
+		touch = {};
+		if (!touchPointer || !interaction.CapturedPointerControl().empty()) return;
+		for (const auto& id : controls) if (const auto widget = interaction.Widget(id); widget && widget->popupOpen) return;
+		touch.pressed = true; touch.x = pointerX; touch.y = pointerY; touch.at = time;
+		touch.samples.emplace_back(time,pointerY);
+		const auto pressed = interaction.Hovered();
+		const auto* node = pressed.empty() || !canonical ? nullptr : canonical->Model().FindNode(pressed);
+		if (node && node->control && node->control->role == ControlRole::Button) {
+			const auto& control = *node->control;
+			if (control.detail && canonical->Model().detail) touch.detail = pressed;
+			// A tab strip's tabs run its `tab_` programs, and its ends the
+			// previous and next tab.
+			const auto& events = canonical->Model().events;
+			touch.strip = (control.event.starts_with("tab_") || control.event == "ontabprevious" || control.event == "ontabnext") &&
+				(events.contains("ontabprevious") || events.contains("ontabnext"));
+		}
+		auto* hit = HitElement();
+		auto* scroll = hit ? hit->GetClosestScrollableContainer() : nullptr;
+		if (!scroll || scroll->GetId().empty() || !interaction.AllowsNode(scroll->GetId()) ||
+			scroll->GetScrollHeight() <= scroll->GetClientHeight()) return;
+		touch.offset = scroll->GetScrollTop(); touch.container = scroll->GetId();
+	}
+	// The finger's heights over the velocity span (at least the latest), and
+	// its velocity over them in pixels a second.
+	void SampleTouch() {
+		auto& samples = touch.samples;
+		samples.emplace_back(time,pointerY);
+		while (samples.size() > 1 && samples.front().first < time-VelocityWindow) samples.erase(samples.begin());
+	}
+	double TouchVelocity() const {
+		const auto& samples = touch.samples;
+		const double span = samples.size() > 1 ? samples.back().first-samples.front().first : 0;
+		return span > 1e-3 ? (samples.back().second-samples.front().second)/span : 0;
+	}
+	// A touch that moves past 8 dp is no longer a tap (INP-002): the arm is
+	// cancelled, so the release activates nothing. Moved more up or down than
+	// across in a scrolling container, it drags the content with the finger;
+	// past either end the content stays and that end's rim light brightens
+	// with the pull. Moved more across on a tab strip, it is a swipe, which
+	// the release decides.
+	void MoveTouch() {
+		if (!touch.pressed) return;
+		if (!pointerPresent) { EndTouch(); return; }
+		SampleTouch();
+		const float dp = viewport.DpRatio(), dx = pointerX-touch.x, dy = pointerY-touch.y;
+		if (!touch.moved) {
+			if (LongPress()) return;
+			if (std::max(std::abs(dx),std::abs(dy)) <= TouchSlop*dp) return;
+			interaction.Cancel(); touch.moved = true;
+			touch.dragging = !touch.container.empty() && std::abs(dy) >= std::abs(dx);
+			touch.swiping = touch.strip && std::abs(dx) > std::abs(dy);
+			if (!touch.dragging && !touch.swiping) { touch = {}; return; }
+		}
+		if (!touch.dragging) return;
+		auto* scroll = CanonicalElement(touch.container);
+		if (!scroll || !interaction.AllowsNode(touch.container)) { EndTouch(); return; }
+		const float wanted = touch.offset-dy, range = std::max(0.f,scroll->GetScrollHeight()-scroll->GetClientHeight());
+		scroll->SetScrollTop(wanted);
+		const float pull = wanted < 0 ? -wanted : wanted > range ? wanted-range : 0;
+		if (pull > 0) rim = {touch.container,wanted > range,false,std::min(1.f,pull/(RimPull*dp)),0,0};
+		else if (rim.container == touch.container && !rim.fading) rim = {};
+		focusLayoutVisible = false; presentationDirty = true;
+	}
+	// A lifted finger: a resting one long-presses; a swipe 48 dp across a tab
+	// strip asks for the previous or next tab (a finger moving toward the
+	// leading edge brings the next one in); a drag keeps its release velocity
+	// unless it holds its content against that end.
+	void ReleaseTouch() {
+		if (!touch.pressed) return;
+		SampleTouch();
+		if (!touch.moved && LongPress()) return;
+		const float dp = viewport.DpRatio(), dx = pointerX-touch.x, dy = pointerY-touch.y;
+		if (touch.swiping && pointerPresent && std::abs(dx) >= SwipeTravel*dp && std::abs(dx) > std::abs(dy) && gestureEvents.size() < 16 &&
+			canonical->Model().events.contains(dx < 0 ? "ontabnext" : "ontabprevious")) gestureEvents.push_back(dx < 0 ? "onTabNext" : "onTabPrevious");
+		auto* scroll = touch.dragging ? CanonicalElement(touch.container) : nullptr;
+		if (scroll && interaction.AllowsNode(touch.container)) {
+			const double velocity = std::clamp(-TouchVelocity(),-FlingMaximum*dp,FlingMaximum*dp);
+			const double offset = scroll->GetScrollTop(), range = std::max(0.f,scroll->GetScrollHeight()-scroll->GetClientHeight());
+			if (std::abs(velocity) >= FlingMinimum*dp && (velocity > 0 ? offset < range : offset > 0))
+				fling = {touch.container,interaction.Focused(),interaction.Modal(),offset,velocity,time};
+		}
+		EndTouch();
+	}
+	void EndTouch() { touch = {}; FadeRim(); }
+	// A finger resting 500 ms on a button that names a detail opens that
+	// detail: the press is cancelled, so its release activates nothing, and
+	// the card stays beside the button after the finger lifts.
+	bool LongPress() {
+		if (touch.detail.empty() || time-touch.at < LongPressSeconds || !interaction.CanActivate(touch.detail)) return false;
+		detailPin = touch.detail; touch = {};
+		interaction.Cancel(); presentationDirty = true;
+		return true;
+	}
+	// Inertia, advanced each frame: the content keeps the release velocity
+	// as it decays. A new press, a focus move or a modal stops it; reaching
+	// an end stops it there and lights that end's rim by the speed it arrived
+	// with.
+	void AdvanceFling() {
+		if (fling.container.empty()) return;
+		auto* scroll = CanonicalElement(fling.container);
+		if (!scroll || interaction.Focused() != fling.focus || interaction.Modal() != fling.modal || !interaction.AllowsNode(fling.container)) { fling = {}; return; }
+		const double elapsed = time-fling.at;
+		if (elapsed <= 0) return;
+		const double decay = std::exp(-elapsed/FlingDecay), range = std::max(0.f,scroll->GetScrollHeight()-scroll->GetClientHeight());
+		const double offset = fling.offset+fling.velocity*FlingDecay*(1-decay);
+		fling.velocity *= decay; fling.at = time;
+		scroll->SetScrollTop(static_cast<float>(std::clamp(offset,0.0,range)));
+		focusLayoutVisible = false; presentationDirty = true;
+		const float dp = viewport.DpRatio();
+		if (offset < 0 || offset > range) {
+			const float strength = static_cast<float>(std::min(1.0,std::abs(fling.velocity)/(RimSpeed*dp)));
+			rim = {fling.container,offset > range,true,strength,strength,time};
+			fling = {};
+		} else if (std::abs(fling.velocity) < FlingStop*dp) fling = {};
+		else fling.offset = offset;
+	}
+	void FadeRim() {
+		if (!rim.container.empty() && !rim.fading) { rim.fading = true; rim.from = rim.strength; rim.fadeAt = time; }
+	}
+	// The rim light's artwork (marine.rim): #626934 falling linearly to
+	// nothing across its height from the list's edge, at twice the framing
+	// bands' 0.37 when fully lit.
+	static Node RimNode(bool end) {
+		Node node; node.id = "q4-touch-rim"; node.type = "vector";
+		const auto corner = [](double x, double y) { PathPoint point; point.x.fraction = x; point.y.fraction = y; return point; };
+		VectorPath path; path.id = "rim"; path.antialias = false;
+		for (const auto& point : {corner(0,0),corner(1,0),corner(1,1),corner(0,1)}) {
+			PathCommand command; command.op = path.commands.empty() ? PathOperation::Move : PathOperation::Line;
+			command.points[0] = point; path.commands.push_back(command);
+		}
+		PathCommand close; close.op = PathOperation::Close; path.commands.push_back(close);
+		const VectorColour lit{98/255.,105/255.,52/255.,.74}, dark{98/255.,105/255.,52/255.,0};
+		path.fill.type = PaintType::Linear; path.fill.from = corner(0,0); path.fill.to = corner(0,1);
+		path.fill.stops = {{0,end ? dark : lit},{1,end ? lit : dark}};
+		node.paths.push_back(std::move(path));
+		return node;
+	}
+	// Fades the rim light and lays its element over the list's end: the
+	// list's client width, 19 u deep (at most half the list), at the rim's
+	// strength. The element takes no input.
+	struct RimPlacement { float left = 0, top = 0, width = 0, height = 0, opacity = 0; bool operator==(const RimPlacement&) const = default; } rimPlaced;
+	void AdvanceRim() {
+		if (rim.fading) rim.strength = rim.from*static_cast<float>(std::max(0.0,1-(time-rim.fadeAt)/RimFade));
+		auto* scroll = rim.container.empty() ? nullptr : CanonicalElement(rim.container);
+		if (rim.strength <= 0 || !scroll || !scroll->IsVisible(true) || !interaction.AllowsNode(rim.container)) rim = {};
+		RimPlacement placement;
+		if (!rim.container.empty()) {
+			const auto origin = document->GetAbsoluteOffset(Rml::BoxArea::Padding), at = scroll->GetAbsoluteOffset(Rml::BoxArea::Padding);
+			const float height = std::min(RimReach*viewport.DpRatio(),scroll->GetClientHeight()*.5f);
+			placement = {at.x-origin.x,at.y-origin.y+(rim.end ? scroll->GetClientHeight()-height : 0),scroll->GetClientWidth(),height,rim.strength};
+		}
+		if (placement == rimPlaced && (rim.container.empty() || rimElementEnd == rim.end)) return;
+		if (!rimElement) {
+			auto element = Rml::Factory::InstanceElement(document,"q4-vector","q4-vector",Rml::XMLAttributes());
+			if (!element) return;
+			rimElement = document->AppendChild(std::move(element));
+			rimElement->SetId("q4-touch-rim");
+			rimElement->SetProperty("position","absolute"); rimElement->SetProperty("pointer-events","none");
+			auto* vector = static_cast<VectorElement*>(rimElement);
+			vector->Configure(RimNode(rim.end),host,Stats());
+			if (backend) { vector->SetImageSamplingInterface(&backend->renderer); vector->SetLinearMaskInterface(&backend->renderer); }
+			rimElementEnd = rim.end;
+		} else if (!rim.container.empty() && rimElementEnd != rim.end) {
+			static_cast<VectorElement*>(rimElement)->Configure(RimNode(rim.end),host,Stats());
+			rimElementEnd = rim.end;
+		}
+		rimPlaced = placement;
+		rimElement->SetProperty("display",placement.opacity > 0 ? "block" : "none");
+		rimElement->SetProperty(Rml::PropertyId::Left,Rml::Property(placement.left,Rml::Unit::PX));
+		rimElement->SetProperty(Rml::PropertyId::Top,Rml::Property(placement.top,Rml::Unit::PX));
+		rimElement->SetProperty(Rml::PropertyId::Width,Rml::Property(placement.width,Rml::Unit::PX));
+		rimElement->SetProperty(Rml::PropertyId::Height,Rml::Property(placement.height,Rml::Unit::PX));
+		rimElement->SetProperty(Rml::PropertyId::Opacity,Rml::Property(placement.opacity,Rml::Unit::NUMBER));
+		presentationDirty = true;
+	}
+	// Frame work of touch gestures: a resting finger's long-press, inertia
+	// and the rim light.
+	void AdvanceTouch() {
+		if (!document || !canonical) return;
+		if (touch.pressed && !touch.moved) LongPress();
+		AdvanceFling(); AdvanceRim();
+	}
+	// Stops every touch transient: the gesture, inertia, a long-pressed
+	// detail and the rim light, whose element the next frame hides.
+	void ResetTouch() { touch = {}; fling = {}; rim = {}; detailPin.clear(); gestureEvents.clear(); }
 	Rml::Element* HitElement() const {
 		if (!pointerPresent || !context || !document || pointerX < 0 || pointerY < 0 || pointerX >= viewport.width || pointerY >= viewport.height) return nullptr;
 		const Rml::Vector2f point(pointerX,pointerY);
@@ -2500,7 +2912,8 @@ struct Runtime::Impl {
 		}
 		interaction.SetBounds(bounds,freshLayout);
         valueView.ValidatePlacement(interaction,viewport.width,viewport.height,viewport.DpRatio(),refreshPopup && !freshLayout);
-		auto* element = pointerNavigation ? HitElement() : nullptr;
+		// A finger dragging content or swiping a tab strip hovers nothing.
+		auto* element = pointerNavigation && !touch.dragging && !touch.swiping ? HitElement() : nullptr;
 		const auto hit = HitControl(element);
 		const auto scrollbar=scrollView.PointerPart(element,pointerX,pointerY,interaction);
         if(!scrollbar.control.empty()) interaction.PointerPart(scrollbar.control,scrollbar.invalidProjection?std::nullopt:scrollbar.fraction,{},scrollbar.thumb);
@@ -2613,14 +3026,24 @@ struct Runtime::Impl {
 				static_cast<VectorElement*>(element)->SetImageCoordinate(key.second,value.data[0]);
 				input.Set(keyPointer,animated,owned,element); return current();
 			}
+			// A signal fault's values are its element's live paint inputs: the
+			// compiled filter and any recorded frame read them as they draw.
+			if (const int fault = key.second[0]=='b' ? BackdropFaultIndex(key.second) : -1; fault >= 0) {
+				auto* element=input.element ? input.element : CanonicalElement(key.first);
+				if (!element) { complete=false; return true; }
+				static_cast<VectorElement*>(element)->SetBackdropFault(fault,float(value.data[0]));
+				input.Set(keyPointer,animated,owned,element); return current();
+			}
 			const bool opacity = key.second == "opacity";
 			// A decorative leaf beside canonical buttons can replay its isolated
 			// fade. Owned widgets, interactive ancestry and compound groups keep
-			// their ordinary style/layout update and filter preparation.
+			// their ordinary style/layout update and filter preparation; widgets
+			// in a closed dialog are not shown, as frame replay also finds.
 			auto* opacityElement=opacity ? (input.element ? input.element : CanonicalElement(key.first)) : nullptr;
 			const bool paintOpacity=opacityElement && incremental && !presentationDirty &&
-				!scrollView.HasScrollbars() && ((controls.empty() && !interaction.HasAuthoredModals() && !pointerPresent) ||
-				(layoutWidgets.empty() && !interactionAncestors.count(opacityElement) && static_cast<VectorElement*>(opacityElement)->ReplayOpacity()));
+				!scrollView.Affects(opacityElement) && ((controls.empty() && !interaction.HasAuthoredModals() && !pointerPresent) ||
+				(!interactionAncestors.count(opacityElement) && static_cast<VectorElement*>(opacityElement)->ReplayOpacity() &&
+				 std::none_of(layoutWidgets.begin(),layoutWidgets.end(),[](const auto* widget){return widget->IsVisible(true);})));
 			if (opacity) {
 				auto* element=opacityElement;
 				if (!element) { complete=false; return true; }
@@ -2636,11 +3059,13 @@ struct Runtime::Impl {
 			}
 			// Decorative transforms affect projection, not box layout. Resolve
 			// the typed value directly; Render updates inherited matrices in
-			// parent order. Controls, modals and scrolling retain full layout.
+			// parent order. Controls, modals and scrolling areas retain full
+			// layout; a scrollbar elsewhere in the document (a closed dialog's)
+			// does not hold back decoration that cannot reach it.
 			if (incremental && !presentationDirty && key.second=="transform" &&
-				value.type==ValueType::Transform && !scrollView.HasScrollbars()) {
+				value.type==ValueType::Transform) {
 				auto* element=input.element ? input.element : CanonicalElement(key.first);
-				if (element && !interactionAncestors.count(element)) {
+				if (element && !interactionAncestors.count(element) && !scrollView.Affects(element)) {
 					if (!static_cast<VectorElement*>(element)->SetPresentationTransform(value,viewport.DpRatio(),
 						{float(viewport.width),float(viewport.height)})) {
 						host.Log(true,"Canonical transform rejected: "+key.first); paintDirty=true;
@@ -2671,6 +3096,14 @@ struct Runtime::Impl {
 				};
 				const auto blur = present("backdrop-blur"), saturate = present("backdrop-saturate"), streak = present("backdrop-streak");
 				string = BackdropFilterCss(blur ? &*blur : nullptr,saturate ? &*saturate : nullptr,streak ? &*streak : nullptr);
+				// The node's signal fault stands in the same filter at any values.
+				const auto dither = present("backdrop-dither"), glitch = present("backdrop-glitch"), phase = present("backdrop-glitch-phase");
+				if (dither || glitch || phase) {
+					std::string fault = "glitch(";
+					fault += dither ? dither->Css() : "0"; fault += ' '; fault += glitch ? glitch->Css() : "0"; fault += ' ';
+					fault += phase ? phase->Css() : "0"; fault += ')';
+					string = string == "none" ? fault : string+" "+fault;
+				}
 			} else {
 				// The load builds an authored value as the pass formats it here,
 				// an opacity below one as its filter; text and images it leaves to
@@ -2848,6 +3281,10 @@ std::unique_ptr<Runtime::PreparedDocument> Runtime::PrepareDocument(RuntimeCanva
             !std::isfinite(options.viewport.fitScale) || options.viewport.fitScale<=0 ||
             !std::isfinite(options.viewport.canvasHeight) || options.viewport.canvasHeight<0 ||
             !std::isfinite(options.viewport.canvasMinWidth) || options.viewport.canvasMinWidth<0 ||
+            !std::isfinite(options.viewport.safeLeft) || options.viewport.safeLeft<0 ||
+            !std::isfinite(options.viewport.safeTop) || options.viewport.safeTop<0 ||
+            !std::isfinite(options.viewport.safeRight) || options.viewport.safeRight<0 ||
+            !std::isfinite(options.viewport.safeBottom) || options.viewport.safeBottom<0 ||
             !std::isfinite(options.viewport.pixelDensityX) || options.viewport.pixelDensityX<=0 ||
             !std::isfinite(options.viewport.pixelDensityY) || options.viewport.pixelDensityY<=0 ||
             !std::isfinite(options.viewport.originX) || !std::isfinite(options.viewport.originY))return {};
@@ -2935,17 +3372,19 @@ void Runtime::Shutdown() {
 	}
 	impl->context = nullptr;
 	impl->document = nullptr;
+	impl->ReleaseModelScenes();
 	impl->canonicalElements.clear();
 	impl->boundsElements.clear();
 	impl->inputBranches={}; impl->modalBranches={}; impl->interactionAncestors.clear(); impl->elementIndex.clear(); impl->layoutWidgets.clear();
 	impl->hud = nullptr;
 	impl->paintDirty=true;
 	impl->changedProjections.clear();
-	impl->canonical.reset(); impl->documentFontCss.clear(); impl->inlineAuthored=false; impl->inlineOverridden.clear();
+	impl->canonical.reset(); impl->snapshotDocumentIdentity.clear(); impl->documentFontCss.clear(); impl->inlineAuthored=false; impl->inlineOverridden.clear();
 	impl->appliedInputs.clear(); impl->deferredInputs.clear(); impl->inputKeys.clear(); impl->indexedKeys = nullptr; impl->motion.Reset(DocumentModel{});
 	impl->state = {}; impl->stateSources.clear(); impl->appliedStateRevision = 0; impl->stateError.clear();
 	impl->interaction.Reset({}); impl->controls.clear(); impl->pointerPresent = impl->pointerNavigation = false;
 	impl->pendingFocus.clear();
+	impl->ResetTouch(); impl->rimElement = nullptr; impl->rimPlaced = {};
 	impl->initialized = false;
 	impl->time = 0;
 	impl->contextName.clear();
@@ -2967,15 +3406,18 @@ void Runtime::CloseDocument() {
 	if (impl->backend) impl->backend->renderer.InvalidateFrame();
 	impl->paintDirty=true;
 	impl->changedProjections.clear();
-	impl->canonical.reset(); impl->documentFontCss.clear(); impl->inlineAuthored=false; impl->inlineOverridden.clear();
+	impl->canonical.reset(); impl->snapshotDocumentIdentity.clear(); impl->documentFontCss.clear(); impl->inlineAuthored=false; impl->inlineOverridden.clear();
 	impl->appliedInputs.clear(); impl->deferredInputs.clear(); impl->inputKeys.clear(); impl->indexedKeys = nullptr; impl->motion.Reset(DocumentModel{});
 	impl->state = {}; impl->stateSources.clear(); impl->appliedStateRevision = 0; impl->stateError.clear();
 	impl->interaction.Reset({}); impl->controls.clear(); impl->pointerPresent = impl->pointerNavigation = false;
 	impl->pendingFocus.clear();
+	// Closing the document destroys the rim light's element with it.
+	impl->ResetTouch(); impl->rimElement = nullptr; impl->rimPlaced = {};
 	if (!impl->document) return;
 	ContextClock clock(*impl->services,impl->time,impl->strictPreparation?&impl->preparationFailed:nullptr);
 	impl->document->Close();
 	impl->document = nullptr;
+	impl->ReleaseModelScenes();
 	impl->canonicalElements.clear();
 	impl->context->Update();
 }
@@ -3007,6 +3449,11 @@ bool Runtime::LoadDocument(const Document& document, const std::string& sourcePa
 }
 bool Runtime::LoadCanonical(std::unique_ptr<Document> candidate, const std::string& sourcePath, std::vector<Diagnostic>& diagnostics) {
 	if (!Mutate() || !Initialize()) return false;
+	Json::Value identity(Json::objectValue);
+	identity["version"] = 1; identity["id"] = candidate->Model().id;
+	identity["path"] = sourcePath; identity["source"] = candidate->Source();
+	Json::StreamWriterBuilder identityWriter; identityWriter["indentation"] = ""; identityWriter["precision"] = 17;
+	std::string snapshotIdentity = Json::writeString(identityWriter,identity);
 	{
 		ContextClock clock(*impl->services,impl->time,impl->strictPreparation?&impl->preparationFailed:nullptr);
 		// The document is built from the model, each node's element with its
@@ -3027,10 +3474,11 @@ bool Runtime::LoadCanonical(std::unique_ptr<Document> candidate, const std::stri
 	impl->interaction.Reset(candidate->Model());
 	std::string stateError;
 	impl->state = candidate->InitialState(); // Evaluated and validated by Document::Load, from the shared model.
-	for (const auto& [id,declaration]:impl->state.Declarations()) if (!declaration.cvar.empty())
-		impl->stateSources.push_back({id,declaration.cvar,declaration.initial.index()});
+	for (const auto& [id,declaration]:impl->state.Declarations()) if (declaration.HostSourced())
+		impl->stateSources.push_back({id,declaration.cvar,declaration.view,declaration.initial.index()});
 	impl->canonical = std::move(candidate);
 	impl->sourcePath = sourcePath;
+	impl->snapshotDocumentIdentity = std::move(snapshotIdentity);
 	// The build mapped every node to its element, so the load resolves each
 	// node without a search.
 	std::vector<const Node*> nodes{&impl->canonical->Model().root};
@@ -3049,6 +3497,7 @@ bool Runtime::LoadCanonical(std::unique_ptr<Document> candidate, const std::stri
 			static_cast<VectorElement*>(element)->Configure(*node,impl->host,impl->Stats());
 			static_cast<VectorElement*>(element)->SetImageSamplingInterface(&impl->backend->renderer);
 			static_cast<VectorElement*>(element)->SetLinearMaskInterface(&impl->backend->renderer);
+			if (node->model) impl->models.push_back({&*node->model,static_cast<VectorElement*>(element),0});
 		}
 		for (const auto& child : node->children) nodes.push_back(&child);
 	}
@@ -3057,6 +3506,7 @@ bool Runtime::LoadCanonical(std::unique_ptr<Document> candidate, const std::stri
 		[owner=impl.get()](const std::string& id) { return owner->CanonicalElement(id); })) {
 		diagnostics.push_back({"/root",stateError}); CloseDocument(); return false;
 	}
+	impl->valueView.SetSafeArea(impl->viewport.safeLeft,impl->viewport.safeTop,impl->viewport.safeRight,impl->viewport.safeBottom);
 	if (!impl->scrollView.Initialize(impl->canonical->Model(),*impl->document,stateError)) {
         diagnostics.push_back({"/root",stateError}); CloseDocument(); return false;
     }
@@ -3123,7 +3573,7 @@ bool Runtime::SetState(const StateValues& changes, std::string& error, double se
 StateValues Runtime::GetState(bool includeHostSources) const {
 	StateValues values;
 	for (const auto& [id,value] : impl->state.Variables())
-		if (includeHostSources || impl->state.Declarations().at(id).cvar.empty()) values[id] = value;
+		if (includeHostSources || !impl->state.Declarations().at(id).HostSourced()) values[id] = value;
 	return values;
 }
 std::uint64_t Runtime::StateRevision() const { return impl->state.Revision(); }
@@ -3169,16 +3619,13 @@ bool Runtime::SaveSnapshot(std::string& snapshot, std::string& error, double sec
 		if (!motion.Restore(playback,now,error,true)) return false;
 		const auto input = interaction.Capture();
 		Json::Value root(Json::objectValue);
-		root["format"] = "openq4-ui-instance"; root["version"] = authoredModals ? 4 : widgets.widgets.empty() ? 2 : 3;
-		auto& identity = root["document"];
-		identity["version"] = 1; identity["id"] = impl->canonical->Model().id;
-		identity["path"] = impl->sourcePath; identity["source"] = impl->canonical->Source();
+		root["format"] = "retained-ui-instance"; root["version"] = authoredModals ? 4 : widgets.widgets.empty() ? 2 : 3;
 		root["application"] = Json::Value(Json::objectValue);
-		for (const auto& [id,value] : snapshotState.Variables()) if (snapshotState.Declarations().at(id).cvar.empty())
+		for (const auto& [id,value] : snapshotState.Variables()) if (!snapshotState.Declarations().at(id).HostSourced())
 			std::visit([&](const auto& primitive) { root["application"][id] = primitive; },value);
 		if (authoredModals) {
 			root["hostSources"] = Json::Value(Json::objectValue);
-			for (const auto& [id,declaration] : snapshotState.Declarations()) if (!declaration.cvar.empty())
+			for (const auto& [id,declaration] : snapshotState.Declarations()) if (declaration.HostSourced())
 				std::visit([&](const auto& primitive) { root["hostSources"][id] = primitive; },snapshotState.Variables().at(id));
 		}
 		auto& aliasState = root["presentationState"];
@@ -3234,10 +3681,34 @@ bool Runtime::SaveSnapshot(std::string& snapshot, std::string& error, double sec
 			}
 		}
 		Json::StreamWriterBuilder writer; writer["indentation"] = ""; writer["precision"] = 17;
-		std::string candidate = Json::writeString(writer,root);
-		if (candidate.size() > MaxSnapshotBytes) { error = "Instance snapshot exceeds the 128 MiB limit"; return false; }
+		const std::string dynamic = Json::writeString(writer,root);
+		const auto& identity = impl->snapshotDocumentIdentity;
+		constexpr std::size_t prefixBytes = sizeof("{\"document\":")-1;
+		if (identity.size() > MaxSnapshotBytes-prefixBytes || dynamic.size() > MaxSnapshotBytes-prefixBytes-identity.size()) {
+			error = "Instance snapshot exceeds the 128 MiB limit"; return false;
+		}
+		// Compose two independently encoded JSON objects, preserving every
+		// existing field and the exact source identity. Only member order changes.
+		std::string candidate;
+		candidate.reserve(prefixBytes+identity.size()+dynamic.size());
+		candidate = "{\"document\":"; candidate += identity; candidate += ',';
+		candidate.append(dynamic.data()+1,dynamic.size()-1);
 		snapshot.swap(candidate); return true;
 	} catch (const std::exception& problem) { error = std::string("Cannot save instance snapshot: ")+problem.what(); return false; }
+}
+// A saved document source matches whatever line endings each checkout gave the
+// file: Windows checkouts write CRLF and the others LF, so a save made on one
+// platform names the same document differently on another (roadmap Q4-06).
+static bool SnapshotSourceMatches(const Json::Value& saved, const std::string& source) {
+	if (!saved.isString()) return false;
+	const std::string text = saved.asString();
+	std::size_t a = 0, b = 0;
+	for (;;) {
+		if (a < text.size() && text[a] == '\r' && a+1 < text.size() && text[a+1] == '\n') ++a;
+		if (b < source.size() && source[b] == '\r' && b+1 < source.size() && source[b+1] == '\n') ++b;
+		if (a == text.size() || b == source.size()) return a == text.size() && b == source.size();
+		if (text[a++] != source[b++]) return false;
+	}
 }
 bool Runtime::RestoreSnapshot(const std::string& snapshot, std::string& error, double seconds) {
     if(!Mutate())return false;
@@ -3255,7 +3726,7 @@ bool Runtime::RestoreSnapshot(const std::string& snapshot, std::string& error, d
 		builder["allowSpecialFloats"] = false; builder["stackLimit"] = 32; builder["skipBom"] = false;
 		std::unique_ptr<Json::CharReader> reader(builder.newCharReader()); Json::Value root;
 		if (!reader->parse(snapshot.data(),snapshot.data()+snapshot.size(),&root,nullptr)) return reject("Invalid instance snapshot JSON");
-		if (root["format"] != "openq4-ui-instance" || !root["version"].isUInt() || root["version"].asUInt() < 1 || root["version"].asUInt() > 4)
+		if ((root["format"] != "retained-ui-instance" && root["format"] != "openq4-ui-instance") || !root["version"].isUInt() || root["version"].asUInt() < 1 || root["version"].asUInt() > 4)
 			return reject("Unsupported instance snapshot schema");
 		const bool authoredModals = root["version"].asUInt() == 4;
 		if (authoredModals != impl->interaction.HasAuthoredModals()) return reject("Instance snapshot modal schema does not match the document");
@@ -3265,7 +3736,8 @@ bool Runtime::RestoreSnapshot(const std::string& snapshot, std::string& error, d
 			!SnapshotFields(root,{"format","version","document","application","presentation","interaction","widgets"})) return reject("Invalid instance snapshot fields");
 		const auto& identity = root["document"];
 		if (!SnapshotFields(identity,{"version","id","path","source"}) || !identity["version"].isUInt() || identity["version"].asUInt() != 1 ||
-			identity["id"] != impl->canonical->Model().id || identity["path"] != impl->sourcePath || identity["source"] != impl->canonical->Source())
+			identity["id"] != impl->canonical->Model().id || identity["path"] != impl->sourcePath ||
+			!SnapshotSourceMatches(identity["source"],impl->canonical->Source()))
 			return reject("Instance snapshot document/source identity mismatch");
 		ValueWidgetSnapshot widgets;
 		std::size_t numberEditors = 0, numberTextRemaining = ValueWidgetSnapshot::MaxNumberTextBytes;
@@ -3308,9 +3780,11 @@ bool Runtime::RestoreSnapshot(const std::string& snapshot, std::string& error, d
 			else if (value.isString()) values[id] = value.asString();
 			else return reject("Invalid restored application value type");
 		}
-		for (const auto& [id,declaration] : impl->state.Declarations()) if (!declaration.cvar.empty()) {
-			StateValue value;
-			if (!impl->host.ReadCVar(declaration.cvar,declaration.initial.index(),value)) { error = "Unavailable CVar source during restore: "+declaration.cvar; return false; }
+		for (const auto& [id,declaration] : impl->state.Declarations()) if (declaration.HostSourced()) {
+			StateValue value = impl->state.Variables().at(id); // A view source keeps the view it last measured.
+			if (declaration.view.empty() && !impl->host.ReadCVar(declaration.cvar,declaration.initial.index(),value)) {
+				error = "Unavailable CVar source during restore: "+declaration.cvar; return false;
+			}
 			sources.emplace(id,std::move(value));
 		}
 		State state = impl->state;
@@ -3423,7 +3897,7 @@ bool Runtime::RestoreSnapshot(const std::string& snapshot, std::string& error, d
 		impl->state = std::move(state); impl->motion = std::move(motion);
 		impl->time = now; impl->pointerPresent = impl->pointerNavigation = false; impl->documentFontCss.clear(); impl->inlineAuthored=false; impl->inlineOverridden.clear();
 		impl->appliedInputs.clear(); impl->deferredInputs.clear(); impl->inputKeys.clear(); impl->indexedKeys = nullptr;
-		impl->pendingFocus.clear();
+		impl->pendingFocus.clear(); impl->ResetTouch();
         impl->preserveRestoredScroll=widgets.version==3;
 		// The restored modals are open already: their saved scroll offsets stand.
 		impl->openModals = modalRoots;
@@ -3467,7 +3941,11 @@ bool Runtime::RunEvent(const std::string& name, double seconds, EventEffects& ef
 	const auto& model = impl->canonical->Model();
 	StateValues sources;
 	for (const auto& [id,declaration] : model.state) {
-		if (declaration.cvar.empty()) continue;
+		if (declaration.cvar.empty()) {
+			// A view source enters with the view the last layout measured.
+			if (!declaration.view.empty()) sources[id] = impl->state.Variables().at(id);
+			continue;
+		}
 		StateValue value;
 		if (!impl->host.ReadCVar(declaration.cvar,declaration.initial.index(),value)) {
 			error = "Unavailable CVar source '"+declaration.cvar+"' at event entry"; return false;
@@ -3537,12 +4015,16 @@ bool Runtime::Layout(const Viewport& viewport,double seconds) {
 	}
 	const bool textScaleChanged = impl->viewport.TextRatio() != viewport.TextRatio();
 	const bool viewportChanged = impl->viewport.width != viewport.width || impl->viewport.height != viewport.height ||
-		impl->viewport.DpRatio() != viewport.DpRatio() || textScaleChanged;
+		impl->viewport.DpRatio() != viewport.DpRatio() || textScaleChanged ||
+		impl->viewport.safeLeft != viewport.safeLeft || impl->viewport.safeTop != viewport.safeTop ||
+		impl->viewport.safeRight != viewport.safeRight || impl->viewport.safeBottom != viewport.safeBottom;
 	impl->scrollView.PreserveDensity(viewport.DpRatio());
 	impl->viewport = viewport;
+	impl->valueView.SetSafeArea(viewport.safeLeft,viewport.safeTop,viewport.safeRight,viewport.safeBottom);
 	if (impl->pointerPresent) viewport.WindowToDocument(impl->windowPointerX,impl->windowPointerY,impl->pointerX,impl->pointerY);
 	if (std::isfinite(seconds)) impl->time = std::max(impl->time, seconds);
 	ContextClock clock(*impl->services,impl->time,impl->strictPreparation?&impl->preparationFailed:nullptr);
+	impl->AdvanceTouch();
 	const auto presentationStart=impl->Stats().Now();
 	impl->ReadStateSources();
 	const auto sourcesEnd=impl->Stats().Now();
@@ -3634,6 +4116,32 @@ bool Runtime::Frame(const Viewport& viewport, double seconds) {
 	const auto start = statistics.Now();
 	if(!Layout(viewport,seconds))return false;
 	ContextClock clock(*impl->services,impl->time,impl->strictPreparation?&impl->preparationFailed:nullptr);
+	bool modelPixelsChanged=false;
+	for (auto& model:impl->models) {
+		if (!model.element->IsVisible(true)) continue;
+		const auto size=model.element->GetBox().GetSize(Rml::BoxArea::Border);
+		if (size.x<=0 || size.y<=0) continue;
+		Rml::Rectanglef projected;
+		if (!Rml::ElementUtilities::GetBoundingBox(projected,model.element,Rml::BoxArea::Border)) continue;
+		const double scale=std::max({1.0,double(projected.Width()/size.x),double(projected.Height()/size.y)});
+		const double width=std::ceil(size.x*scale),height=std::ceil(size.y*scale);
+		if (!std::isfinite(width) || !std::isfinite(height) || width>8192 || height>8192 || width*height>16777216) {
+			impl->host.Log(true,"Projected model scene exceeds its render-target budget"); return false;
+		}
+		ModelScene scene; std::string image,error;
+		if (!ResolveModelScene(*model.spec,impl->state.Variables(),scene,error)) { impl->host.Log(true,error); return false; }
+		if (!model.lease) model.lease=NewModelSceneLease();
+		if (!model.lease || !impl->host.RenderModelScene(model.lease,scene,int(width),int(height),
+			impl->motion.ReducedMotion()?0:impl->time,image,error) || !ValidImageSource(image)) {
+			impl->host.Log(true,error.empty()?"Model scene preparation failed":error); return false;
+		}
+		if (!model.element->SetImageSource(image)) { impl->host.Log(true,"Model scene has no retained image projection"); return false; }
+		modelPixelsChanged=true;
+	}
+	if (modelPixelsChanged) {
+		impl->paintDirty=true;
+		impl->backend->renderer.ExternalPixelsChanged();
+	}
 	const auto updated = statistics.Now();
 	impl->backend->renderer.BeginFrame(viewport.width,viewport.height);
 	const bool replayCandidate=impl->host.CanReplayFrames() && impl->canonical && !impl->paintDirty &&
@@ -3686,6 +4194,39 @@ bool Runtime::GetBounds(const std::string& id, Bounds& bounds) const {
 	bounds = {position.x,position.y,size.x,size.y};
 	return true;
 }
+bool Runtime::QueryTextFit(const std::string& id, std::string_view text, TextFit& result) const {
+	if (!impl->document || !impl->services || !impl->canonical || text.size() > TextInputMaxBytes) return false;
+	const auto* node = impl->canonical->Model().FindNode(id);
+	if (!node || node->type != "text" || node->legacyText) return false;
+	auto* element = impl->CanonicalElement(id);
+	if (!element || !element->IsVisible(true)) return false;
+	const float width = element->GetBox().GetSize(Rml::BoxArea::Content).x;
+	if (!std::isfinite(width) || width <= 0) return false;
+	const auto face = element->GetFontFaceHandle();
+	if (!face) return false;
+	// Retained canonical text is plain UTF-8. Case transforms in RmlUi are
+	// byte-preserving; leave all source offsets in the caller's string.
+	std::string displayed(text);
+	const auto& style = element->GetComputedValues();
+	if (style.text_transform() == Rml::Style::TextTransform::Uppercase) displayed = Rml::StringUtilities::ToUpper(displayed);
+	else if (style.text_transform() == Rml::Style::TextTransform::Lowercase) displayed = Rml::StringUtilities::ToLower(displayed);
+	if (displayed.size() != text.size()) return false;
+	const auto run = impl->services->fonts.QueryRun(face,displayed,style.letter_spacing());
+	if (!run || !run->monotonicLtr) return false;
+	TextFit candidate;
+	for (std::size_t i = 0; i < run->glyphs.size(); ++i) {
+		const auto& glyph = run->glyphs[i];
+		// Font submission rounds once at the end of each run, never per glyph.
+		if (std::round(run->carets[i+1].x) > width) {
+			candidate.overflow = true;
+			candidate.maxIndex = static_cast<int>(glyph.byteStart ? glyph.byteStart : glyph.byteEnd);
+			break;
+		}
+		if (glyph.codepoint == ' ') candidate.lastWhitespace = static_cast<int>(glyph.byteStart);
+	}
+	result = candidate;
+	return true;
+}
 bool Runtime::SetProperty(const std::string& id, const std::string& property, const std::string& value) {
     if(!Mutate())return false;
 
@@ -3718,20 +4259,36 @@ RuntimeStatistics Runtime::Statistics() const {
 void Runtime::PointerMove(float x, float y, double seconds) {
     if(!Mutate())return;
 
+	const auto lit = impl->LitTarget();
 	impl->SetPointerNavigation(true);
 	impl->pointerPresent = std::isfinite(x) && std::isfinite(y);
 	impl->windowPointerX = x; impl->windowPointerY = y;
 	impl->viewport.WindowToDocument(x,y,impl->pointerX,impl->pointerY);
-	if(!impl->UpdateInteraction(seconds,false,true))return; impl->Feedback(seconds);
+	// A mouse that moves ends a long-pressed detail: hover leads again.
+	if (!impl->touchPointer && impl->pointerPresent) impl->detailPin.clear();
+	if (std::isfinite(seconds) && seconds >= 0) impl->time = std::max(impl->time,seconds);
+	impl->MoveTouch();
+	if(!impl->UpdateInteraction(seconds,false,true))return;
+	// A mouse finding another control sounds; a finger lands rather than
+	// browses, and a held button is dragging or pressing, not browsing.
+	if (!impl->touchPointer && !impl->interaction.PointerHeld()) impl->CueLit(lit,true);
+	impl->Feedback(seconds);
 }
 void Runtime::PointerButton(bool down, double seconds) {
     if(!Mutate())return;
- impl->SetPointerNavigation(true); if(!impl->UpdateInteraction(seconds,false,true))return; impl->interaction.Pointer(down); impl->ApplyScrollCommands();
- if(down) impl->RememberFocusLayout();
+ impl->SetPointerNavigation(true); if(!impl->UpdateInteraction(seconds,false,true))return;
+ // A press stops inertia and closes a long-pressed detail; a lifted finger
+ // settles its gesture before the release can activate anything.
+ if(down) { impl->fling = {}; impl->detailPin.clear(); } else impl->ReleaseTouch();
+ impl->interaction.Pointer(down); impl->ApplyScrollCommands();
+ if(down) { impl->RememberFocusLayout(); impl->BeginTouch(); }
  impl->Feedback(seconds); }
+void Runtime::SetTouchPointer(bool touch) { impl->touchPointer = touch; if (!touch && impl->touch.pressed) impl->EndTouch(); }
+std::vector<std::string> Runtime::TakeGestureEvents() { std::vector<std::string> result; result.swap(impl->gestureEvents); return result; }
 void Runtime::PointerWheel(int rows, double seconds) {
     if(!Mutate())return;
 
+	impl->fling = {};
 	if(!impl->UpdateInteraction(seconds,false,true))return;
 	if (!rows) return;
 	for (const auto& id : impl->controls) {
@@ -3742,12 +4299,13 @@ void Runtime::PointerWheel(int rows, double seconds) {
 		// Keep this selection through layout and subsequent wheel events. The
 		// stationary pointer must not reselect its old row on the next frame;
 		// an actual pointer move or button event restores pointer navigation.
+		const auto lit = impl->LitTarget();
 		impl->SetPointerNavigation(false);
         const auto* node=impl->canonical->Model().FindNode(id);
         const auto* choice=node&&node->control?std::get_if<ChoiceSpec>(&node->control->widget):nullptr;
         if(choice&&choice->scrollbar) {
             if(impl->valueView.ChoiceScrollFresh(id,impl->interaction))impl->interaction.ChoiceScrollPulse(id,rows>0?ScrollStep::LineForward:ScrollStep::LineBackward);
-        } else impl->interaction.NavigationPulse(rows > 0 ? MenuInput::Down : MenuInput::Up);
+        } else { impl->interaction.NavigationPulse(rows > 0 ? MenuInput::Down : MenuInput::Up); impl->CueLit(lit,false); }
 		impl->Feedback(seconds); return;
 	}
 	if (!impl->pointerPresent || !impl->context || !impl->document || impl->pointerX < 0 || impl->pointerY < 0 ||
@@ -3766,20 +4324,39 @@ void Runtime::PointerWheel(int rows, double seconds) {
         }
     }
 }
+bool Runtime::ScrollDetail(float dp, double seconds) {
+    if(!Mutate())return false;
+	if (!std::isfinite(dp) || dp == 0) return false;
+	if (!impl->UpdateInteraction(seconds,false,true)) return false;
+	// An open choice list holds the input, as it does the wheel's.
+	for (const auto& id : impl->controls) if (const auto widget = impl->interaction.Widget(id); widget && widget->popupOpen) return false;
+	auto* area = impl->DetailArea();
+	if (!area) return false;
+	const float before = area->GetScrollTop();
+	area->SetScrollTop(before+dp*impl->viewport.DpRatio());
+	if (area->GetScrollTop() == before) return false;
+	impl->presentationDirty = true;
+	return true;
+}
 void Runtime::MenuAction(MenuInput input, bool down, double seconds) {
     if(!Mutate())return;
 
     if(impl->viewport.width<=0 || impl->viewport.height<=0) {impl->interaction.QuarantineInput(input,down);return;}
 	if (down && input != MenuInput::Back && !impl->interaction.CapturedPointerControl().empty()) impl->interaction.Cancel();
-	if (down) impl->pendingFocus.clear();
+	if (down) { impl->pendingFocus.clear(); impl->fling = {}; impl->detailPin.clear(); }
 	const auto before = impl->interaction.Focused();
+	const auto lit = impl->LitTarget();
 	impl->SetPointerNavigation(false); if(!impl->UpdateInteraction(seconds,false,true))return;
 	if (!down || !impl->PageList(input)) impl->interaction.Input(input,down);
+	// A navigation press that moves the lit control or option sounds Focus;
+	// Accept and Back answer through their activations instead.
+	if (down && input != MenuInput::Accept && input != MenuInput::Back) impl->CueLit(lit,false);
 	impl->ApplyScrollCommands(); impl->Feedback(seconds);
 	if (impl->interaction.Focused() != before) impl->RevealFocus();
 }
 void Runtime::CancelInput(double seconds) {
     if(!Mutate())return;
+ impl->EndTouch(); impl->fling = {}; impl->detailPin.clear();
  impl->pointerPresent = false; impl->SetPointerNavigation(false); impl->interaction.Cancel(); impl->Feedback(seconds); }
 void Runtime::ReleaseInputSources() {
     if(!Mutate())return;
@@ -3787,7 +4364,7 @@ void Runtime::ReleaseInputSources() {
 bool Runtime::FocusControl(const std::string& id, double seconds) {
     if(!Mutate())return false;
 
-	impl->SetPointerNavigation(false); impl->pendingFocus.clear();
+	impl->SetPointerNavigation(false); impl->pendingFocus.clear(); impl->fling = {}; impl->detailPin.clear();
 	if(!impl->UpdateInteraction(seconds,false,true))return false; const bool result = impl->interaction.Focus(id);
 	if (result) impl->RevealFocus();
 	impl->Feedback(seconds); return result;
@@ -3825,6 +4402,7 @@ bool Runtime::CanDispatchControlAction(const ControlAction& action, double secon
 	if(!impl->UpdateInteraction(seconds,false,true))return false; return impl->interaction.CanDispatchControlAction(action);
 }
 std::string Runtime::FocusedControl() const { return impl->interaction.Focused(); }
+std::string Runtime::HoveredControl() const { return impl->interaction.Hovered(); }
 std::string Runtime::AcceptPrompt(const std::string& fallback, double seconds) {
 	const auto id = FocusedControl();
 	if (id.empty() || !CanActivateControl(id,seconds)) return {};
@@ -4075,6 +4653,10 @@ std::vector<ControlAction> Runtime::TakeActions() {
 
 	if (impl->interaction.Overflowed()) impl->host.Log(true,"Retained control action queue overflow");
 	return impl->interaction.TakeActions();
+}
+std::vector<ControlCue> Runtime::TakeCues() {
+    if(!Mutate())return {};
+	return impl->interaction.TakeCues();
 }
 
 } // namespace openq4::ui

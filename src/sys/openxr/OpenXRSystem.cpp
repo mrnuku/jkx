@@ -8,8 +8,8 @@
 
 	One OpenXR session drives presentation, tracking and controller input:
 
-	- The session binds to the renderer's OpenGL context
-	  (idRenderSystem::GetVRGraphicsBinding). It opens after the renderer
+	- The session binds to the renderer's OpenGL, OpenGL ES (Android) or
+	  Vulkan device (idRenderSystem::GetVRGraphicsBinding). It opens after the renderer
 	  reports a live device and closes before the device is destroyed, so a
 	  vid_restart or renderer shutdown never pulls a context out from under
 	  the runtime.
@@ -44,6 +44,9 @@
 #define XR_USE_GRAPHICS_API_OPENGL
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
+#if defined( __ANDROID__ )
+#include "../android/android_public.h"
+#endif
 
 // The Xlib OpenGL binding, declared without X11 or GLX headers. The layout is
 // XrGraphicsBindingOpenGLXlibKHR's: Display *, VisualID (uint32_t),
@@ -58,6 +61,153 @@ typedef struct vrXlibGraphicsBinding_s {
 	void *					glxContext;
 } vrXlibGraphicsBinding_t;
 
+// XR_KHR_vulkan_enable2, declared without Vulkan headers like the Xlib binding
+// above: the engine passes the renderer's Vulkan objects through without
+// using them. Dispatchable handles (VkInstance, VkPhysicalDevice, VkDevice)
+// are pointers and VkImage a 64-bit handle; VkResult is a 32-bit enum. The
+// layouts are XrGraphicsBindingVulkanKHR's, XrSwapchainImageVulkanKHR's,
+// XrGraphicsRequirementsVulkanKHR's, XrVulkanInstanceCreateInfoKHR's,
+// XrVulkanDeviceCreateInfoKHR's and XrVulkanGraphicsDeviceGetInfoKHR's.
+#define VR_VULKAN_ENABLE2_EXTENSION_NAME	"XR_KHR_vulkan_enable2"
+
+typedef struct vrVulkanGraphicsBinding_s {
+	XrStructureType			type;
+	const void *			next;
+	void *					instance;
+	void *					physicalDevice;
+	void *					device;
+	uint32_t				queueFamilyIndex;
+	uint32_t				queueIndex;
+} vrVulkanGraphicsBinding_t;
+
+typedef struct vrVulkanSwapchainImage_s {
+	XrStructureType			type;
+	void *					next;
+	uint64_t				image;
+} vrVulkanSwapchainImage_t;
+
+typedef struct vrVulkanRequirements_s {
+	XrStructureType			type;
+	void *					next;
+	XrVersion				minApiVersionSupported;
+	XrVersion				maxApiVersionSupported;
+} vrVulkanRequirements_t;
+
+typedef struct vrVulkanInstanceCreateInfo_s {
+	XrStructureType			type;
+	const void *			next;
+	XrSystemId				systemId;
+	XrFlags64				createFlags;
+	void *					pfnGetInstanceProcAddr;
+	const void *			vulkanCreateInfo;
+	const void *			vulkanAllocator;
+} vrVulkanInstanceCreateInfo_t;
+
+typedef struct vrVulkanDeviceCreateInfo_s {
+	XrStructureType			type;
+	const void *			next;
+	XrSystemId				systemId;
+	XrFlags64				createFlags;
+	void *					pfnGetInstanceProcAddr;
+	void *					vulkanPhysicalDevice;
+	const void *			vulkanCreateInfo;
+	const void *			vulkanAllocator;
+} vrVulkanDeviceCreateInfo_t;
+
+typedef struct vrVulkanDeviceGetInfo_s {
+	XrStructureType			type;
+	const void *			next;
+	XrSystemId				systemId;
+	void *					vulkanInstance;
+} vrVulkanDeviceGetInfo_t;
+
+typedef XrResult ( XRAPI_PTR *vrGetVulkanRequirements_t )( XrInstance instance, XrSystemId systemId, vrVulkanRequirements_t *requirements );
+typedef XrResult ( XRAPI_PTR *vrCreateVulkanInstance_t )( XrInstance instance, const vrVulkanInstanceCreateInfo_t *createInfo,
+	void **vulkanInstance, int32_t *vulkanResult );
+typedef XrResult ( XRAPI_PTR *vrGetVulkanDevice_t )( XrInstance instance, const vrVulkanDeviceGetInfo_t *getInfo, void **vulkanPhysicalDevice );
+typedef XrResult ( XRAPI_PTR *vrCreateVulkanDevice_t )( XrInstance instance, const vrVulkanDeviceCreateInfo_t *createInfo,
+	void **vulkanDevice, int32_t *vulkanResult );
+
+// XR_MNDX_egl_enable, declared without EGL headers: XrGraphicsBindingEGLMNDX's
+// layout, PFN_xrEglGetProcAddressMNDX then EGLDisplay, EGLConfig and
+// EGLContext pointers. It binds an OpenGL context on EGL (SDL on native
+// Wayland) and uses XR_KHR_opengl_enable's requirements and images.
+#define VR_EGL_ENABLE_EXTENSION_NAME		"XR_MNDX_egl_enable"
+
+// XR_EXT_local_floor: LOCAL with its origin dropped to the floor, for standing
+// play on a runtime without a STAGE space (vr_playSpace)
+#define VR_LOCAL_FLOOR_EXTENSION_NAME		"XR_EXT_local_floor"
+static const XrReferenceSpaceType VR_REFERENCE_SPACE_TYPE_LOCAL_FLOOR = static_cast<XrReferenceSpaceType>( 1000426000 );
+
+typedef struct vrEGLGraphicsBinding_s {
+	XrStructureType			type;
+	const void *			next;
+	void *					getProcAddress;
+	void *					display;
+	void *					config;
+	void *					context;
+} vrEGLGraphicsBinding_t;
+
+// Android (Meta Quest and other standalone headsets), declared without JNI or
+// EGL headers. The Android loader finds runtimes through the application's
+// Java context, so it is initialized first with the Java VM and the activity
+// (XR_KHR_loader_init_android: XrLoaderInitInfoAndroidKHR's layout), and the
+// instance names them again (XR_KHR_android_create_instance:
+// XrInstanceCreateInfoAndroidKHR's layout, which is the same). The GLES
+// renderer binds its EGL display, config and context through
+// XR_KHR_opengl_es_enable (XrGraphicsBindingOpenGLESAndroidKHR's layout); its
+// requirements and swapchain images have the OpenGL structures' layouts, so
+// the OpenGL path serves both with the ES structure types.
+#define VR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME	"XR_KHR_android_create_instance"
+#define VR_OPENGL_ES_ENABLE_EXTENSION_NAME		"XR_KHR_opengl_es_enable"
+
+typedef struct vrAndroidJavaHandles_s {
+	XrStructureType			type;
+	const void *			next;
+	void *					applicationVM;
+	void *					applicationActivity;
+} vrAndroidJavaHandles_t;
+
+typedef struct vrGLESAndroidGraphicsBinding_s {
+	XrStructureType			type;
+	const void *			next;
+	void *					display;
+	void *					config;
+	void *					context;
+} vrGLESAndroidGraphicsBinding_t;
+
+#if defined( __ANDROID__ )
+static const bool VR_GL_IS_ES = true;
+#else
+static const bool VR_GL_IS_ES = false;
+#endif
+
+// Optional runtime services, used when the runtime offers them (Meta Quest
+// does, standalone and over Link): XR_FB_display_refresh_rate lets the
+// player choose the headset's refresh rate (vr_refreshRate);
+// XR_EXT_performance_settings sets the CPU and GPU levels the headset holds
+// (vr_performanceLevel) and reports thermal limits. On a standalone headset
+// XR_KHR_android_thread_settings tells the runtime which thread carries the
+// frame, declared without JNI headers: XrAndroidThreadTypeKHR is a 32-bit enum.
+#define VR_REFRESH_RATE_EXTENSION_NAME			"XR_FB_display_refresh_rate"
+#define VR_PERFORMANCE_SETTINGS_EXTENSION_NAME	"XR_EXT_performance_settings"
+#define VR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME	"XR_KHR_android_thread_settings"
+static const int32_t VR_ANDROID_THREAD_TYPE_APPLICATION_MAIN = 1;
+static const int32_t VR_ANDROID_THREAD_TYPE_RENDERER_MAIN = 3;
+typedef XrResult ( XRAPI_PTR *vrSetAndroidApplicationThread_t )( XrSession session, int32_t threadType, uint32_t threadId );
+static const int VR_MAX_REFRESH_RATES = 32;
+
+#if defined( __ANDROID__ )
+#include <unistd.h>		// gettid
+#endif
+
+idCVar vr_refreshRate( "vr_refreshRate", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT,
+	"headset refresh rate in Hz, on headsets that let a game choose it (Meta Quest): the fastest offered rate up to this; "
+	"0 keeps the headset's own" );
+idCVar vr_performanceLevel( "vr_performanceLevel", "3", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_INTEGER,
+	"CPU and GPU clocks the headset holds, on headsets that let a game choose them (Meta Quest): 0 the headset decides, "
+	"1 power savings, 2 sustained low, 3 sustained high (0 applies from the next vr_restart)", 0, 3 );
+
 #ifndef GL_SRGB8_ALPHA8
 #define GL_SRGB8_ALPHA8		0x8C43
 #endif
@@ -65,9 +215,25 @@ typedef struct vrXlibGraphicsBinding_s {
 #define GL_RGBA8			0x8058
 #endif
 
+// VkFormat values for the swapchain, in order of preference: sRGB, so the
+// compositor reads the engine's gamma-encoded bytes as they are
+static const int64_t VR_VK_FORMAT_R8G8B8A8_UNORM	= 37;
+static const int64_t VR_VK_FORMAT_R8G8B8A8_SRGB		= 43;
+static const int64_t VR_VK_FORMAT_B8G8R8A8_UNORM	= 44;
+static const int64_t VR_VK_FORMAT_B8G8R8A8_SRGB		= 50;
+
+enum vrGraphicsApi_t {
+	VR_GRAPHICS_NONE,
+	VR_GRAPHICS_OPENGL,
+	VR_GRAPHICS_VULKAN
+};
+
 static const int VR_SCREEN_WIDTH = 1920;
 static const int VR_SCREEN_HEIGHT = 1080;
 static const int VR_SYSTEM_RETRY_MSEC = 3000;
+// how long a queued renderer restart may wait behind a running script before
+// the session retry counts it as failed
+static const int VR_RESTART_PENDING_MSEC = 60000;
 static const int VR_INPUT_CRITICAL_SECTION = CRITICAL_SECTION_TWO;
 static const uint32_t VR_MAX_SWAPCHAIN_IMAGES = 64;
 static const XrDuration VR_IMAGE_WAIT_NSEC = 100000000; // 100 ms, then recover on the desktop
@@ -215,18 +381,26 @@ public:
 	virtual bool			GetUsercmdInput( float otherYawDelta, float currentYaw, vrUsercmdInput_t &input );
 	virtual void			DrawMenuPointer( void );
 	virtual void			Vibrate( int hand, float amplitude, int durationMsec );
-	virtual void			ShiftTrackingOrigin( const idVec3 &trackingDelta );
+	virtual bool			ShiftTrackingOrigin( const idVec3 &trackingDelta );
 
 	void					RequestRestart( void ) { restartRequested = true; }
 	void					RequestRecenter( void ) { recenterRequested = true; }
+	void					RequestCalibrateHeight( void ) { calibrateRequested = true; }
+	bool					ConsumeFocusLoss( void ) { const bool lost = focusLost; focusLost = false; return lost; }
+	void					ResetBodyYaw( void );
 	void					PrintStatus( void ) const;
+
+	// OpenXR on Vulkan: the renderer's instance, physical device and device
+	bool					CreateVulkanInstance( void *getInstanceProcAddr, const void *createInfo, void **outInstance, int *outResult );
+	bool					GetVulkanPhysicalDevice( void *vulkanInstanceHandle, void **outPhysicalDevice );
+	bool					CreateVulkanDevice( void *getInstanceProcAddr, void *physicalDevice, const void *createInfo, void **outDevice, int *outResult );
 
 private:
 	struct swapchain_t {
 		XrSwapchain			handle;
 		int					width;
 		int					height;
-		idList<uint32_t>	images;
+		idList<uint64_t>	images;			// GL texture names or VkImage handles
 		uint32_t			acquiredIndex;
 		bool				acquired;
 	};
@@ -259,6 +433,15 @@ private:
 	void					StartIfRequested( void );
 	void					PollEvents( void );
 	void					HandleSessionState( XrSessionState state );
+	bool					PrepareVulkanSystem( void );
+	void					RequestVulkanRendererRestart( void );
+	bool					SelectSwapchainFormat( int rendererVulkanFormat );
+	bool					CreateBaseSpace( void );
+	void					UpdateStageBounds( void );
+	void					ReleaseRendererImages( void );
+	void					ApplyRefreshRate( void );
+	void					ApplyPerformanceLevel( void );
+	void					RegisterFrameThread( void );
 
 	// per frame
 	void					LocateFrame( XrTime time );
@@ -283,21 +466,59 @@ private:
 	XrSystemId				systemId;
 	XrSession				session;
 	XrSessionState			sessionState;
+	// the base space every pose and layer is tracked in: LOCAL for seated
+	// play, STAGE or LOCAL_FLOOR for standing play (vr_playSpace)
 	XrSpace					localSpace;
 	XrSpace					viewSpace;
+	XrReferenceSpaceType	baseSpaceType;
+	bool					haveLocalFloor;		// XR_EXT_local_floor is enabled
+	bool					standingPlay;		// heights are measured from the base space's floor
+	bool					playSpaceFallback;	// standing play was asked for and the runtime knows no floor
+	bool					stageBoundsValid;
+	XrExtent2Df				stageBounds;		// the STAGE play area, metres
 	XrEnvironmentBlendMode	blendMode;
 	PFN_xrGetOpenGLGraphicsRequirementsKHR getGLRequirements;
+	bool					haveEGL;			// XR_MNDX_egl_enable is enabled
+	vrGetVulkanRequirements_t getVulkanRequirements;	// XR_KHR_vulkan_enable2, when the runtime has it
+	vrCreateVulkanInstance_t createVulkanInstance;
+	vrGetVulkanDevice_t		getVulkanDevice;
+	vrCreateVulkanDevice_t	createVulkanDevice;
+	// optional runtime services; NULL when the runtime does not offer them
+	PFN_xrEnumerateDisplayRefreshRatesFB enumerateRefreshRates;	// XR_FB_display_refresh_rate
+	PFN_xrGetDisplayRefreshRateFB getRefreshRate;
+	PFN_xrRequestDisplayRefreshRateFB requestRefreshRate;
+	PFN_xrPerfSettingsSetPerformanceLevelEXT setPerformanceLevel;	// XR_EXT_performance_settings
+	vrSetAndroidApplicationThread_t setAndroidThread;	// XR_KHR_android_thread_settings
+	float					refreshRate;		// the headset's refresh rate as last reported, Hz; 0 unknown
+	bool					refreshRateRequested;	// this session asked for a rate (vr_refreshRate)
+	int						thermalLevel[2];	// last XrPerfSettingsNotificationLevelEXT, CPU then GPU
+	int						graphicsApi;		// vrGraphicsApi_t of the session
+	// the Vulkan objects this instance's runtime created for the renderer; a
+	// session binds only to a device the runtime made
+	void *					vulkanInstance;
+	void *					vulkanPhysicalDevice;
+	void *					vulkanDevice;
+	XrInstance				vulkanCreator;		// the XR instance that made them
+	XrInstance				vulkanRestartFor;	// renderer restart already asked for this XR instance
+	int						vulkanRestartQueued;	// when it was queued, until the renderer stops; 0 none
 	bool					sessionRunning;
 	bool					sessionFocused;
+	bool					focusLost;			// a focused session lost the controllers (ConsumeFocusLoss)
 	bool					rendererReady;
 	bool					restartRequested;
 	bool					recenterRequested;
+	bool					calibrateRequested;	// vr_calibrateHeight: measure the standing eye height now
 	bool					systemUnavailableLogged;
 	bool					startFailureLogged;	// "no runtime" style warnings print once per start
 	bool					runtimeStopped;		// the runtime ended VR: wait for vr_restart
 	recovery_t				recovery;			// consumed only at a frame boundary
+	int						nextInstanceRetryTime;	// no runtime answered: when to ask for one again
 	int						nextSystemRetryTime;
 	int						nextSessionRetryTime;
+	// the runtime moves a reference space (the headset's own recentre, a redrawn
+	// play area) from spaceChangeTime on; the origin follows from that frame
+	bool					spaceChangePending;
+	XrTime					spaceChangeTime;
 	idStr					runtimeName;
 	idStr					systemName;
 	idStr					interactionProfile;
@@ -320,12 +541,16 @@ private:
 	bool					frameOpen;
 	bool					frameShouldRender;
 	XrTime					frameDisplayTime;
+	XrDuration				frameDisplayPeriod;	// the headset's refresh interval, as the runtime last predicted it
 	XrView					views[VR_NUM_EYES];
 	bool					viewsValid;
 	openq4::PresentationFrameDelta frameDelta;
 	vrFrameState_t			frame;
-	XrPosef					recenterPose;		// tracking origin in the runtime's LOCAL space (yaw only)
-	XrPosef					screenAnchor;		// virtual screen centre in LOCAL space
+	// tracking origin in the base space (yaw only); its height is the head's
+	// at the recentre in seated play and the standing eye height above the
+	// floor in standing play
+	XrPosef					recenterPose;
+	XrPosef					screenAnchor;		// virtual screen centre in the base space
 	bool					screenAnchored;
 	bool					lastFrameHud;
 	int						screenResizeFailedWidth;
@@ -435,8 +660,29 @@ idVRSystemOpenXR::idVRSystemOpenXR( void ) {
 	viewSpace = XR_NULL_HANDLE;
 	blendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
 	getGLRequirements = NULL;
+	haveEGL = false;
+	getVulkanRequirements = NULL;
+	createVulkanInstance = NULL;
+	getVulkanDevice = NULL;
+	createVulkanDevice = NULL;
+	enumerateRefreshRates = NULL;
+	getRefreshRate = NULL;
+	requestRefreshRate = NULL;
+	setPerformanceLevel = NULL;
+	setAndroidThread = NULL;
+	refreshRate = 0.0f;
+	refreshRateRequested = false;
+	thermalLevel[0] = thermalLevel[1] = XR_PERF_SETTINGS_NOTIF_LEVEL_NORMAL_EXT;
+	graphicsApi = VR_GRAPHICS_NONE;
+	vulkanInstance = NULL;
+	vulkanPhysicalDevice = NULL;
+	vulkanDevice = NULL;
+	vulkanCreator = XR_NULL_HANDLE;
+	vulkanRestartFor = XR_NULL_HANDLE;
+	vulkanRestartQueued = 0;
 	sessionRunning = false;
 	sessionFocused = false;
+	focusLost = false;
 	rendererReady = false;
 	restartRequested = false;
 	recenterRequested = true;
@@ -444,8 +690,11 @@ idVRSystemOpenXR::idVRSystemOpenXR( void ) {
 	startFailureLogged = false;
 	runtimeStopped = false;
 	recovery = RECOVERY_NONE;
+	nextInstanceRetryTime = 0;
 	nextSystemRetryTime = 0;
 	nextSessionRetryTime = 0;
+	spaceChangePending = false;
+	spaceChangeTime = 0;
 	swapchain_t *chains[3] = { &eyeSwapchains[0], &eyeSwapchains[1], &screenSwapchain };
 	for ( int i = 0; i < 3; i++ ) {
 		chains[i]->handle = XR_NULL_HANDLE;
@@ -468,11 +717,19 @@ idVRSystemOpenXR::idVRSystemOpenXR( void ) {
 	frameOpen = false;
 	frameShouldRender = false;
 	frameDisplayTime = 0;
+	frameDisplayPeriod = 0;
 	memset( views, 0, sizeof( views ) );
 	viewsValid = false;
 	frameDelta.Reset();
 	memset( &frame, 0, sizeof( frame ) );
 	recenterPose = VR_IdentityPose();
+	baseSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
+	haveLocalFloor = false;
+	standingPlay = false;
+	playSpaceFallback = false;
+	stageBoundsValid = false;
+	stageBounds.width = stageBounds.height = 0.0f;
+	calibrateRequested = false;
 	screenAnchor = VR_IdentityPose();
 	screenAnchored = false;
 	lastFrameHud = false;
@@ -518,6 +775,13 @@ static void VR_Recenter_f( const idCmdArgs &args ) {
 	}
 }
 
+static void VR_CalibrateHeight_f( const idCmdArgs &args ) {
+	(void)args;
+	if ( vrOpenXR != NULL ) {
+		vrOpenXR->RequestCalibrateHeight();
+	}
+}
+
 static void VR_Status_f( const idCmdArgs &args ) {
 	(void)args;
 	if ( vrOpenXR != NULL ) {
@@ -528,6 +792,8 @@ static void VR_Status_f( const idCmdArgs &args ) {
 void idVRSystemOpenXR::Init( void ) {
 	cmdSystem->AddCommand( "vr_restart", VR_Restart_f, CMD_FL_SYSTEM, "restarts the OpenXR session, applying vr_enable and vr_renderScale" );
 	cmdSystem->AddCommand( "vr_recenter", VR_Recenter_f, CMD_FL_SYSTEM, "makes the current head position and heading the VR origin" );
+	cmdSystem->AddCommand( "vr_calibrateHeight", VR_CalibrateHeight_f, CMD_FL_SYSTEM,
+		"standing play: stand up straight; your eye height becomes vr_standingHeight and the VR origin is recentred" );
 	cmdSystem->AddCommand( "vr_status", VR_Status_f, CMD_FL_SYSTEM, "prints the OpenXR runtime, session and tracking state" );
 	vr_enable.ClearModified();
 }
@@ -537,6 +803,7 @@ void idVRSystemOpenXR::Shutdown( void ) {
 	DestroyInstance();
 	cmdSystem->RemoveCommand( "vr_restart" );
 	cmdSystem->RemoveCommand( "vr_recenter" );
+	cmdSystem->RemoveCommand( "vr_calibrateHeight" );
 	cmdSystem->RemoveCommand( "vr_status" );
 }
 
@@ -548,6 +815,8 @@ void idVRSystemOpenXR::RendererStopping( void ) {
 	// the swapchain images live in this context's share group
 	DestroySession();
 	rendererReady = false;
+	// a queued restart is under way
+	vulkanRestartQueued = 0;
 }
 
 bool idVRSystemOpenXR::IsPacing( void ) const {
@@ -570,10 +839,36 @@ void idVRSystemOpenXR::PrintStatus( void ) const {
 	common->Printf( "  session: %s, state %d, %s\n", session != XR_NULL_HANDLE ? "created" : "none",
 		static_cast<int>( sessionState ), sessionRunning ? ( sessionFocused ? "running, focused" : "running" ) : "not running" );
 	if ( session != XR_NULL_HANDLE ) {
+		common->Printf( "  graphics: %s\n", graphicsApi == VR_GRAPHICS_VULKAN ? "Vulkan" : "OpenGL" );
 		common->Printf( "  eyes: %dx%d (recommended %dx%d), virtual screen %dx%d, format 0x%llx\n",
 			eyeSwapchains[0].width, eyeSwapchains[0].height, recommendedEyeWidth, recommendedEyeHeight,
 			screenSwapchain.width, screenSwapchain.height, static_cast<unsigned long long>( swapchainFormat ) );
+		if ( frameDisplayPeriod > 0 ) {
+			const double periodMsec = static_cast<double>( frameDisplayPeriod ) * 1.0e-6;
+			common->Printf( "  refresh: %.1f Hz (a frame every %.2f ms)\n", 1000.0 / periodMsec, periodMsec );
+		} else {
+			common->Printf( "  refresh: not reported yet\n" );
+		}
+		if ( requestRefreshRate != NULL ) {
+			common->Printf( "  refresh rate choice: vr_refreshRate %g, headset reports %.0f Hz%s\n", vr_refreshRate.GetFloat(),
+				refreshRate, refreshRateRequested ? "" : " (its own choice)" );
+		}
+		if ( setPerformanceLevel != NULL ) {
+			const char *const levels[3] = { "normal", "warning", "impaired" };
+			const int cpu = thermalLevel[0] >= XR_PERF_SETTINGS_NOTIF_LEVEL_IMPAIRED_EXT ? 2 : thermalLevel[0] >= XR_PERF_SETTINGS_NOTIF_LEVEL_WARNING_EXT ? 1 : 0;
+			const int gpu = thermalLevel[1] >= XR_PERF_SETTINGS_NOTIF_LEVEL_IMPAIRED_EXT ? 2 : thermalLevel[1] >= XR_PERF_SETTINGS_NOTIF_LEVEL_WARNING_EXT ? 1 : 0;
+			common->Printf( "  performance: vr_performanceLevel %d, CPU %s, GPU %s\n", vr_performanceLevel.GetInteger(), levels[cpu], levels[gpu] );
+		}
 		common->Printf( "  interaction profile: %s\n", interactionProfile.Length() ? interactionProfile.c_str() : "<none>" );
+		const char *const baseName = baseSpaceType == XR_REFERENCE_SPACE_TYPE_STAGE ? "STAGE"
+			: baseSpaceType == VR_REFERENCE_SPACE_TYPE_LOCAL_FLOOR ? "LOCAL_FLOOR" : "LOCAL";
+		if ( standingPlay ) {
+			common->Printf( "  play space: standing on %s, standing eye height %.2f m%s\n", baseName, recenterPose.position.y,
+				stageBoundsValid ? va( ", play area %.2f x %.2f m", stageBounds.width, stageBounds.height ) : "" );
+		} else {
+			common->Printf( "  play space: seated on %s, origin %.2f m%s\n", baseName, recenterPose.position.y,
+				playSpaceFallback ? " (standing asked for; the runtime knows no floor)" : "" );
+		}
 		common->Printf( "  frame %d, head %s ( %.1f %.1f %.1f ), body yaw %.2f%s\n", frame.frameNumber, frame.head.valid ? "tracked" : "lost",
 			frame.head.origin.x, frame.head.origin.y, frame.head.origin.z, bodyYaw, bodyYawValid ? "" : " (not yet driving input)" );
 	}
@@ -638,6 +933,8 @@ bool idVRSystemOpenXR::RecoverIfNeeded( void ) {
 	}
 	const recovery_t requested = recovery;
 	recovery = RECOVERY_NONE;
+	// the headset is gone from under a player who was using it
+	focusLost = focusLost || sessionFocused;
 	DestroySession();
 	if ( requested == RECOVERY_INSTANCE ) {
 		DestroyInstance();
@@ -655,17 +952,89 @@ XrPath idVRSystemOpenXR::Path( const char *text ) {
 	return path;
 }
 
+#if defined( __ANDROID__ )
+idCVar vr_runtimeJson( "vr_runtimeJson", "", CVAR_SYSTEM,
+	"development: an OpenXR runtime manifest the Android loader uses instead of the system's runtime (set before VR first starts)" );
+
+/*
+====================
+VR_InitializeAndroidLoader
+
+The Android loader finds the runtime through the application's Java context,
+so it is initialized before any other OpenXR call. vr_runtimeJson hands it a
+runtime manifest instead (the headset-free test runtime): Android has no
+environment for XR_RUNTIME_JSON, so it travels as a loader property.
+====================
+*/
+static bool VR_InitializeAndroidLoader( void ) {
+	// initialized again when vr_runtimeJson changes: a config can set it after
+	// the command line's vr_enable already started VR once without a runtime
+	static bool initialized = false;
+	static idStr initializedWith;
+	static bool warned = false;
+	if ( initialized && initializedWith == vr_runtimeJson.GetString() ) {
+		return true;
+	}
+	vrAndroidJavaHandles_t loaderInfo;
+	memset( &loaderInfo, 0, sizeof( loaderInfo ) );
+	loaderInfo.type = XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR;
+	PFN_xrVoidFunction function = NULL;
+	if ( !Sys_AndroidJavaHandles( &loaderInfo.applicationVM, &loaderInfo.applicationActivity )
+			|| XR_FAILED( xrGetInstanceProcAddr( XR_NULL_HANDLE, "xrInitializeLoaderKHR", &function ) ) || function == NULL ) {
+		if ( !warned ) {
+			common->Warning( "OpenXR: the Android loader cannot be initialized; VR stays off" );
+			warned = true;
+		}
+		return false;
+	}
+	const idStr runtimeJson = vr_runtimeJson.GetString();
+	XrLoaderInitPropertyValueEXT property;
+	property.name = "XR_RUNTIME_JSON";
+	property.value = runtimeJson.c_str();
+	XrLoaderInitInfoPropertiesEXT properties;
+	memset( &properties, 0, sizeof( properties ) );
+	properties.type = XR_TYPE_LOADER_INIT_INFO_PROPERTIES_EXT;
+	properties.propertyValueCount = 1;
+	properties.propertyValues = &property;
+	if ( runtimeJson.Length() > 0 ) {
+		loaderInfo.next = &properties;
+		common->Printf( "OpenXR: the loader uses the runtime manifest %s\n", runtimeJson.c_str() );
+	}
+	const XrResult result = reinterpret_cast<PFN_xrInitializeLoaderKHR>( function )(
+		reinterpret_cast<const XrLoaderInitInfoBaseHeaderKHR *>( &loaderInfo ) );
+	if ( XR_FAILED( result ) ) {
+		if ( !warned ) {
+			common->Warning( "OpenXR: xrInitializeLoaderKHR failed (%d); VR stays off", static_cast<int>( result ) );
+			warned = true;
+		}
+		return false;
+	}
+	initialized = true;
+	initializedWith = runtimeJson;
+	return true;
+}
+#endif
+
 /*
 ====================
 idVRSystemOpenXR::CreateInstance
 ====================
 */
 bool idVRSystemOpenXR::CreateInstance( void ) {
+#if defined( __ANDROID__ )
+	if ( !VR_InitializeAndroidLoader() ) {
+		return false;
+	}
+#endif
 	uint32_t extensionCount = 0;
 	XrResult result = xrEnumerateInstanceExtensionProperties( NULL, 0, &extensionCount, NULL );
 	if ( XR_FAILED( result ) || extensionCount == 0 || extensionCount > 4096 ) {
 		if ( !startFailureLogged ) {
+#if defined( __ANDROID__ )
+			common->Warning( "OpenXR: this device has no OpenXR runtime (%d); VR needs a standalone headset such as Meta Quest", static_cast<int>( result ) );
+#else
 			common->Warning( "OpenXR: no runtime is available (%d); install and activate one (SteamVR, Meta Quest Link, Monado...)", static_cast<int>( result ) );
+#endif
 			startFailureLogged = true;
 		}
 		return false;
@@ -680,21 +1049,84 @@ bool idVRSystemOpenXR::CreateInstance( void ) {
 	if ( XR_FAILED( result ) || extensionCount != static_cast<uint32_t>( extensions.Num() ) ) {
 		return false;
 	}
+	// every graphics API the runtime and the renderers share: the renderer
+	// running when the session opens picks its binding
 	bool haveOpenGL = false;
+	bool haveVulkan = false;
+	bool haveEGLBinding = false;
+	bool haveLocalFloorExtension = false;
+	bool haveAndroidInstance = false;
+	bool haveRefreshRate = false;
+	bool havePerformanceSettings = false;
+	bool haveAndroidThreads = false;
+	// on Android the OpenGL path is OpenGL ES, the GLES renderer's, and the
+	// only renderer: Android builds have neither a Vulkan renderer nor a
+	// desktop OpenGL context on EGL
+	const char *const openGLExtension = VR_GL_IS_ES ? VR_OPENGL_ES_ENABLE_EXTENSION_NAME : XR_KHR_OPENGL_ENABLE_EXTENSION_NAME;
 	for ( int i = 0; XR_SUCCEEDED( result ) && i < extensions.Num(); i++ ) {
-		if ( idStr::Cmp( extensions[i].extensionName, XR_KHR_OPENGL_ENABLE_EXTENSION_NAME ) == 0 ) {
+		const char *const name = extensions[i].extensionName;
+		if ( idStr::Cmp( name, VR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME ) == 0 ) {
+			haveAndroidInstance = true;
+		} else if ( idStr::Cmp( name, openGLExtension ) == 0 ) {
 			haveOpenGL = true;
+		} else if ( idStr::Cmp( name, VR_VULKAN_ENABLE2_EXTENSION_NAME ) == 0 ) {
+			haveVulkan = !VR_GL_IS_ES;
+		} else if ( idStr::Cmp( name, VR_EGL_ENABLE_EXTENSION_NAME ) == 0 ) {
+			haveEGLBinding = !VR_GL_IS_ES;
+		} else if ( idStr::Cmp( name, VR_LOCAL_FLOOR_EXTENSION_NAME ) == 0 ) {
+			haveLocalFloorExtension = true;
+		} else if ( idStr::Cmp( name, VR_REFRESH_RATE_EXTENSION_NAME ) == 0 ) {
+			haveRefreshRate = true;
+		} else if ( idStr::Cmp( name, VR_PERFORMANCE_SETTINGS_EXTENSION_NAME ) == 0 ) {
+			havePerformanceSettings = true;
+		} else if ( idStr::Cmp( name, VR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME ) == 0 ) {
+			haveAndroidThreads = VR_GL_IS_ES;
 		}
 	}
-	if ( !haveOpenGL ) {
+	if ( !haveOpenGL && !haveVulkan ) {
 		if ( !startFailureLogged ) {
-			common->Warning( "OpenXR: the active runtime does not support OpenGL (%s); VR stays off", XR_KHR_OPENGL_ENABLE_EXTENSION_NAME );
+			common->Warning( "OpenXR: the active runtime supports neither OpenGL (%s) nor Vulkan (%s); VR stays off",
+				openGLExtension, VR_VULKAN_ENABLE2_EXTENSION_NAME );
+			startFailureLogged = true;
+		}
+		return false;
+	}
+	if ( VR_GL_IS_ES && !haveAndroidInstance ) {
+		if ( !startFailureLogged ) {
+			common->Warning( "OpenXR: the active runtime lacks %s; VR stays off", VR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME );
 			startFailureLogged = true;
 		}
 		return false;
 	}
 
-	const char *enabledExtensions[] = { XR_KHR_OPENGL_ENABLE_EXTENSION_NAME };
+	const char *enabledExtensions[10];
+	uint32_t enabledCount = 0;
+	if ( VR_GL_IS_ES ) {
+		enabledExtensions[enabledCount++] = VR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME;
+	}
+	if ( haveOpenGL ) {
+		enabledExtensions[enabledCount++] = openGLExtension;
+		// an OpenGL context on EGL (native Wayland) binds through it
+		if ( haveEGLBinding ) {
+			enabledExtensions[enabledCount++] = VR_EGL_ENABLE_EXTENSION_NAME;
+		}
+	}
+	if ( haveVulkan ) {
+		enabledExtensions[enabledCount++] = VR_VULKAN_ENABLE2_EXTENSION_NAME;
+	}
+	// standing play's floor where the runtime has no STAGE
+	if ( haveLocalFloorExtension ) {
+		enabledExtensions[enabledCount++] = VR_LOCAL_FLOOR_EXTENSION_NAME;
+	}
+	if ( haveRefreshRate ) {
+		enabledExtensions[enabledCount++] = VR_REFRESH_RATE_EXTENSION_NAME;
+	}
+	if ( havePerformanceSettings ) {
+		enabledExtensions[enabledCount++] = VR_PERFORMANCE_SETTINGS_EXTENSION_NAME;
+	}
+	if ( haveAndroidThreads ) {
+		enabledExtensions[enabledCount++] = VR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME;
+	}
 	XrInstanceCreateInfo createInfo;
 	memset( &createInfo, 0, sizeof( createInfo ) );
 	createInfo.type = XR_TYPE_INSTANCE_CREATE_INFO;
@@ -703,12 +1135,22 @@ bool idVRSystemOpenXR::CreateInstance( void ) {
 	idStr::Copynz( createInfo.applicationInfo.engineName, "openQ4", sizeof( createInfo.applicationInfo.engineName ) );
 	createInfo.applicationInfo.engineVersion = 1;
 	createInfo.applicationInfo.apiVersion = XR_API_VERSION_1_0;
-	createInfo.enabledExtensionCount = 1;
+	createInfo.enabledExtensionCount = enabledCount;
 	createInfo.enabledExtensionNames = enabledExtensions;
+#if defined( __ANDROID__ )
+	vrAndroidJavaHandles_t androidInfo;
+	memset( &androidInfo, 0, sizeof( androidInfo ) );
+	androidInfo.type = XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR;
+	if ( !Sys_AndroidJavaHandles( &androidInfo.applicationVM, &androidInfo.applicationActivity ) ) {
+		return false;
+	}
+	createInfo.next = &androidInfo;
+#endif
 	if ( !Check( xrCreateInstance( &createInfo, &instance ), "xrCreateInstance" ) ) {
 		instance = XR_NULL_HANDLE;
 		return false;
 	}
+	haveLocalFloor = haveLocalFloorExtension;
 
 	XrInstanceProperties properties;
 	memset( &properties, 0, sizeof( properties ) );
@@ -726,12 +1168,69 @@ bool idVRSystemOpenXR::CreateInstance( void ) {
 	}
 
 	PFN_xrVoidFunction function = NULL;
-	if ( !Check( xrGetInstanceProcAddr( instance, "xrGetOpenGLGraphicsRequirementsKHR", &function ), "xrGetInstanceProcAddr( xrGetOpenGLGraphicsRequirementsKHR )" ) ) {
-		DestroyInstance();
-		return false;
+	if ( haveOpenGL ) {
+		// xrGetOpenGLESGraphicsRequirementsKHR fills a structure of the same layout
+		const char *const requirementsName = VR_GL_IS_ES ? "xrGetOpenGLESGraphicsRequirementsKHR" : "xrGetOpenGLGraphicsRequirementsKHR";
+		if ( !Check( xrGetInstanceProcAddr( instance, requirementsName, &function ), requirementsName ) ) {
+			DestroyInstance();
+			return false;
+		}
+		getGLRequirements = reinterpret_cast<PFN_xrGetOpenGLGraphicsRequirementsKHR>( function );
+		haveEGL = haveEGLBinding;
 	}
-	getGLRequirements = reinterpret_cast<PFN_xrGetOpenGLGraphicsRequirementsKHR>( function );
-	common->Printf( "OpenXR: runtime %s\n", runtimeName.c_str() );
+	if ( haveVulkan ) {
+		PFN_xrVoidFunction functions[4] = { NULL, NULL, NULL, NULL };
+		const char *const names[4] = { "xrGetVulkanGraphicsRequirements2KHR", "xrCreateVulkanInstanceKHR",
+			"xrGetVulkanGraphicsDevice2KHR", "xrCreateVulkanDeviceKHR" };
+		bool resolved = true;
+		for ( int i = 0; i < 4; i++ ) {
+			resolved = resolved && Check( xrGetInstanceProcAddr( instance, names[i], &functions[i] ), names[i] ) && functions[i] != NULL;
+		}
+		if ( resolved ) {
+			getVulkanRequirements = reinterpret_cast<vrGetVulkanRequirements_t>( functions[0] );
+			createVulkanInstance = reinterpret_cast<vrCreateVulkanInstance_t>( functions[1] );
+			getVulkanDevice = reinterpret_cast<vrGetVulkanDevice_t>( functions[2] );
+			createVulkanDevice = reinterpret_cast<vrCreateVulkanDevice_t>( functions[3] );
+		} else if ( !haveOpenGL || instance == XR_NULL_HANDLE ) {
+			DestroyInstance();
+			return false;
+		}
+	}
+	// optional services: a runtime that lists one and cannot resolve its
+	// functions simply goes without it
+	if ( instance != XR_NULL_HANDLE && recovery == RECOVERY_NONE ) {
+		if ( haveRefreshRate ) {
+			PFN_xrVoidFunction enumerate = NULL, get = NULL, request = NULL;
+			if ( Check( xrGetInstanceProcAddr( instance, "xrEnumerateDisplayRefreshRatesFB", &enumerate ), "xrEnumerateDisplayRefreshRatesFB" )
+					&& Check( xrGetInstanceProcAddr( instance, "xrGetDisplayRefreshRateFB", &get ), "xrGetDisplayRefreshRateFB" )
+					&& Check( xrGetInstanceProcAddr( instance, "xrRequestDisplayRefreshRateFB", &request ), "xrRequestDisplayRefreshRateFB" )
+					&& enumerate != NULL && get != NULL && request != NULL ) {
+				enumerateRefreshRates = reinterpret_cast<PFN_xrEnumerateDisplayRefreshRatesFB>( enumerate );
+				getRefreshRate = reinterpret_cast<PFN_xrGetDisplayRefreshRateFB>( get );
+				requestRefreshRate = reinterpret_cast<PFN_xrRequestDisplayRefreshRateFB>( request );
+			}
+		}
+		if ( havePerformanceSettings ) {
+			function = NULL;
+			if ( Check( xrGetInstanceProcAddr( instance, "xrPerfSettingsSetPerformanceLevelEXT", &function ), "xrPerfSettingsSetPerformanceLevelEXT" ) ) {
+				setPerformanceLevel = reinterpret_cast<PFN_xrPerfSettingsSetPerformanceLevelEXT>( function );
+			}
+		}
+		if ( haveAndroidThreads ) {
+			function = NULL;
+			if ( Check( xrGetInstanceProcAddr( instance, "xrSetAndroidApplicationThreadKHR", &function ), "xrSetAndroidApplicationThreadKHR" ) ) {
+				setAndroidThread = reinterpret_cast<vrSetAndroidApplicationThread_t>( function );
+			}
+		}
+		if ( recovery != RECOVERY_NONE ) {
+			return false;
+		}
+	}
+	common->Printf( "OpenXR: runtime %s (%s%s%s%s)%s%s%s\n", runtimeName.c_str(), getGLRequirements != NULL ? ( VR_GL_IS_ES ? "OpenGL ES" : "OpenGL" ) : "",
+		haveEGL ? " on GLX or EGL" : "",
+		getGLRequirements != NULL && getVulkanRequirements != NULL ? ", " : "", getVulkanRequirements != NULL ? "Vulkan" : "",
+		requestRefreshRate != NULL ? ", refresh rate choice" : "", setPerformanceLevel != NULL ? ", performance levels" : "",
+		setAndroidThread != NULL ? ", thread hints" : "" );
 	systemUnavailableLogged = false;
 	nextSystemRetryTime = 0;
 	return true;
@@ -746,6 +1245,20 @@ void idVRSystemOpenXR::DestroyInstance( void ) {
 	}
 	systemId = XR_NULL_SYSTEM_ID;
 	getGLRequirements = NULL;
+	haveEGL = false;
+	haveLocalFloor = false;
+	getVulkanRequirements = NULL;
+	createVulkanInstance = NULL;
+	getVulkanDevice = NULL;
+	createVulkanDevice = NULL;
+	enumerateRefreshRates = NULL;
+	getRefreshRate = NULL;
+	requestRefreshRate = NULL;
+	setPerformanceLevel = NULL;
+	setAndroidThread = NULL;
+	// the renderer keeps its Vulkan objects; they belong to no runtime now
+	vulkanCreator = XR_NULL_HANDLE;
+	vulkanRestartFor = XR_NULL_HANDLE;
 	for ( int i = 0; i < VR_NUM_HANDS; i++ ) {
 		handPaths[i] = XR_NULL_PATH;
 	}
@@ -800,6 +1313,189 @@ bool idVRSystemOpenXR::AcquireSystem( void ) {
 }
 
 /*
+===============================================================================
+
+	OpenXR on Vulkan
+
+	XR_KHR_vulkan_enable2 has the runtime create the renderer's instance and
+	device: it adds the extensions it needs and picks the GPU the headset is
+	attached to. The Vulkan renderer offers both creations here while it
+	starts (renderModuleServices_t, render API 32). When VR is enabled and a
+	headset is there they go through the runtime, and the session later binds
+	to that device. A device made before the headset appeared, or for an
+	earlier runtime instance, cannot be bound: the renderer is restarted once
+	so the runtime can make it.
+
+===============================================================================
+*/
+
+/*
+====================
+idVRSystemOpenXR::PrepareVulkanSystem
+
+An instance whose runtime supports Vulkan, and its headset. Runs while the
+renderer starts, before the per-frame start, so it creates both on the spot.
+====================
+*/
+bool idVRSystemOpenXR::PrepareVulkanSystem( void ) {
+	if ( !vr_enable.GetBool() || runtimeStopped ) {
+		return false;
+	}
+	if ( instance == XR_NULL_HANDLE && !CreateInstance() ) {
+		return false;
+	}
+	if ( createVulkanInstance == NULL ) {
+		static bool warned = false;
+		if ( !warned ) {
+			common->Warning( "OpenXR: the active runtime does not support Vulkan (%s); VR needs r_renderApi gl with it",
+				VR_VULKAN_ENABLE2_EXTENSION_NAME );
+			warned = true;
+		}
+		return false;
+	}
+	// a headset that is not there yet is asked for again by the frame loop
+	nextSystemRetryTime = 0;
+	return AcquireSystem();
+}
+
+bool idVRSystemOpenXR::CreateVulkanInstance( void *getInstanceProcAddr, const void *createInfo, void **outInstance, int *outResult ) {
+	if ( getInstanceProcAddr == NULL || createInfo == NULL || outInstance == NULL || outResult == NULL || !PrepareVulkanSystem() ) {
+		return false;
+	}
+	vrVulkanRequirements_t requirements;
+	memset( &requirements, 0, sizeof( requirements ) );
+	requirements.type = XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR;
+	if ( !Check( getVulkanRequirements( instance, systemId, &requirements ), "xrGetVulkanGraphicsRequirements2KHR" ) ) {
+		return false;
+	}
+	common->Printf( "OpenXR: the runtime creates the Vulkan renderer's instance (it supports Vulkan %u.%u to %u.%u)\n",
+		static_cast<unsigned>( XR_VERSION_MAJOR( requirements.minApiVersionSupported ) ),
+		static_cast<unsigned>( XR_VERSION_MINOR( requirements.minApiVersionSupported ) ),
+		static_cast<unsigned>( XR_VERSION_MAJOR( requirements.maxApiVersionSupported ) ),
+		static_cast<unsigned>( XR_VERSION_MINOR( requirements.maxApiVersionSupported ) ) );
+
+	vrVulkanInstanceCreateInfo_t info;
+	memset( &info, 0, sizeof( info ) );
+	info.type = XR_TYPE_VULKAN_INSTANCE_CREATE_INFO_KHR;
+	info.systemId = systemId;
+	info.pfnGetInstanceProcAddr = getInstanceProcAddr;
+	info.vulkanCreateInfo = createInfo;
+	void *created = NULL;
+	int32_t vulkanResult = 0;
+	if ( !Check( createVulkanInstance( instance, &info, &created, &vulkanResult ), "xrCreateVulkanInstanceKHR" ) ) {
+		// the renderer makes its own instance; VR then stays off on it
+		return false;
+	}
+	*outInstance = created;
+	*outResult = static_cast<int>( vulkanResult );
+	if ( vulkanResult == 0 && created != NULL ) {
+		vulkanInstance = created;
+		vulkanPhysicalDevice = NULL;
+		vulkanDevice = NULL;
+		vulkanCreator = instance;
+	}
+	return true;
+}
+
+bool idVRSystemOpenXR::GetVulkanPhysicalDevice( void *vulkanInstanceHandle, void **outPhysicalDevice ) {
+	if ( vulkanInstanceHandle == NULL || outPhysicalDevice == NULL || vulkanInstanceHandle != vulkanInstance
+			|| vulkanCreator == XR_NULL_HANDLE || vulkanCreator != instance || getVulkanDevice == NULL ) {
+		return false;
+	}
+	vrVulkanDeviceGetInfo_t getInfo;
+	memset( &getInfo, 0, sizeof( getInfo ) );
+	getInfo.type = XR_TYPE_VULKAN_GRAPHICS_DEVICE_GET_INFO_KHR;
+	getInfo.systemId = systemId;
+	getInfo.vulkanInstance = vulkanInstanceHandle;
+	void *physicalDevice = NULL;
+	if ( !Check( getVulkanDevice( instance, &getInfo, &physicalDevice ), "xrGetVulkanGraphicsDevice2KHR" ) || physicalDevice == NULL ) {
+		return false;
+	}
+	vulkanPhysicalDevice = physicalDevice;
+	*outPhysicalDevice = physicalDevice;
+	return true;
+}
+
+bool idVRSystemOpenXR::CreateVulkanDevice( void *getInstanceProcAddr, void *physicalDevice, const void *createInfo, void **outDevice, int *outResult ) {
+	if ( getInstanceProcAddr == NULL || physicalDevice == NULL || createInfo == NULL || outDevice == NULL || outResult == NULL
+			|| physicalDevice != vulkanPhysicalDevice || vulkanCreator == XR_NULL_HANDLE || vulkanCreator != instance
+			|| createVulkanDevice == NULL ) {
+		return false;
+	}
+	vrVulkanDeviceCreateInfo_t info;
+	memset( &info, 0, sizeof( info ) );
+	info.type = XR_TYPE_VULKAN_DEVICE_CREATE_INFO_KHR;
+	info.systemId = systemId;
+	info.pfnGetInstanceProcAddr = getInstanceProcAddr;
+	info.vulkanPhysicalDevice = physicalDevice;
+	info.vulkanCreateInfo = createInfo;
+	void *created = NULL;
+	int32_t vulkanResult = 0;
+	if ( !Check( createVulkanDevice( instance, &info, &created, &vulkanResult ), "xrCreateVulkanDeviceKHR" ) ) {
+		return false;
+	}
+	*outDevice = created;
+	*outResult = static_cast<int>( vulkanResult );
+	if ( vulkanResult == 0 && created != NULL ) {
+		vulkanDevice = created;
+		common->Printf( "OpenXR: the runtime created the Vulkan renderer's device\n" );
+	}
+	return true;
+}
+
+/*
+====================
+idVRSystemOpenXR::RequestVulkanRendererRestart
+
+Once per runtime instance: a renderer whose device a restart cannot route
+through the runtime (the runtime refused it) must not restart forever. The
+restart goes ahead of whatever the command buffer holds, but a script that
+is waiting holds the buffer, so until the renderer stops the session retry
+leaves it alone.
+====================
+*/
+void idVRSystemOpenXR::RequestVulkanRendererRestart( void ) {
+	if ( vulkanRestartQueued != 0 && Sys_Milliseconds() - vulkanRestartQueued < VR_RESTART_PENDING_MSEC ) {
+		return;
+	}
+	vulkanRestartQueued = 0;
+	if ( vulkanRestartFor == instance ) {
+		static XrInstance warnedFor = XR_NULL_HANDLE;
+		if ( warnedFor != instance ) {
+			common->Warning( "OpenXR: the runtime did not create the Vulkan renderer's device; VR stays off (vr_restart tries again)" );
+			warnedFor = instance;
+		}
+		return;
+	}
+	vulkanRestartFor = instance;
+	vulkanRestartQueued = Max( 1, Sys_Milliseconds() );
+	common->Printf( "OpenXR: restarting the Vulkan renderer so the runtime can create its device for the headset\n" );
+	cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "vid_restart\n" );
+}
+
+bool VR_ConsumeFocusLoss( void ) {
+	return vrOpenXR != NULL && vrOpenXR->ConsumeFocusLoss();
+}
+
+void VR_UsercmdAnglesCleared( void ) {
+	if ( vrOpenXR != NULL ) {
+		vrOpenXR->ResetBodyYaw();
+	}
+}
+
+bool VR_CreateVulkanInstance( void *getInstanceProcAddr, const void *createInfo, void **outInstance, int *outResult ) {
+	return vrOpenXR != NULL && vrOpenXR->CreateVulkanInstance( getInstanceProcAddr, createInfo, outInstance, outResult );
+}
+
+bool VR_GetVulkanPhysicalDevice( void *instance, void **outPhysicalDevice ) {
+	return vrOpenXR != NULL && vrOpenXR->GetVulkanPhysicalDevice( instance, outPhysicalDevice );
+}
+
+bool VR_CreateVulkanDevice( void *getInstanceProcAddr, void *physicalDevice, const void *createInfo, void **outDevice, int *outResult ) {
+	return vrOpenXR != NULL && vrOpenXR->CreateVulkanDevice( getInstanceProcAddr, physicalDevice, createInfo, outDevice, outResult );
+}
+
+/*
 ====================
 idVRSystemOpenXR::CreateSession
 ====================
@@ -809,30 +1505,13 @@ bool idVRSystemOpenXR::CreateSession( void ) {
 	if ( !renderSystem->GetVRGraphicsBinding( binding ) ) {
 		static bool warned = false;
 		if ( !warned ) {
-			common->Warning( "OpenXR: VR needs the OpenGL renderer (r_renderApi gl)%s; VR stays off",
-#if defined( __linux__ )
-				" on an X11 or XWayland GLX context (on Wayland, start with OPENQ4_FORCE_X11=1)"
+#if defined( __ANDROID__ )
+			common->Warning( "OpenXR: the OpenGL ES renderer has no EGL context to share with the runtime; VR stays off" );
 #else
-				""
+			common->Warning( "OpenXR: VR needs the OpenGL or the Vulkan renderer (r_renderApi gl or vulkan); VR stays off" );
 #endif
-				);
 			warned = true;
 		}
-		return false;
-	}
-
-	XrGraphicsRequirementsOpenGLKHR requirements;
-	memset( &requirements, 0, sizeof( requirements ) );
-	requirements.type = XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_KHR;
-	if ( getGLRequirements == NULL || !Check( getGLRequirements( instance, systemId, &requirements ), "xrGetOpenGLGraphicsRequirementsKHR" ) ) {
-		return false;
-	}
-	const XrVersion contextVersion = XR_MAKE_VERSION( binding.glMajor, binding.glMinor, 0 );
-	if ( contextVersion < requirements.minApiVersionSupported ) {
-		common->Warning( "OpenXR: the runtime needs OpenGL %u.%u, the renderer's context is %d.%d; VR stays off",
-			static_cast<unsigned>( XR_VERSION_MAJOR( requirements.minApiVersionSupported ) ),
-			static_cast<unsigned>( XR_VERSION_MINOR( requirements.minApiVersionSupported ) ),
-			binding.glMajor, binding.glMinor );
 		return false;
 	}
 
@@ -842,38 +1521,134 @@ bool idVRSystemOpenXR::CreateSession( void ) {
 	createInfo.systemId = systemId;
 #if defined( _WIN32 )
 	XrGraphicsBindingOpenGLWin32KHR win32Binding;
-	memset( &win32Binding, 0, sizeof( win32Binding ) );
-	win32Binding.type = XR_TYPE_GRAPHICS_BINDING_OPENGL_WIN32_KHR;
-	win32Binding.hDC = static_cast<HDC>( binding.wglDC );
-	win32Binding.hGLRC = static_cast<HGLRC>( binding.wglContext );
-	createInfo.next = &win32Binding;
+#elif defined( __ANDROID__ )
+	vrGLESAndroidGraphicsBinding_t glesBinding;
 #else
 	vrXlibGraphicsBinding_t xlibBinding;
-	memset( &xlibBinding, 0, sizeof( xlibBinding ) );
-	xlibBinding.type = XR_TYPE_GRAPHICS_BINDING_OPENGL_XLIB_KHR;
-	xlibBinding.xDisplay = binding.glxDisplay;
-	xlibBinding.visualid = binding.glxVisualId;
-	xlibBinding.glxFBConfig = binding.glxFBConfig;
-	xlibBinding.glxDrawable = binding.glxDrawable;
-	xlibBinding.glxContext = binding.glxContext;
-	createInfo.next = &xlibBinding;
+	vrEGLGraphicsBinding_t eglBinding;
 #endif
+	vrVulkanGraphicsBinding_t vulkanBinding;
+
+	if ( binding.kind == RENDER_VR_BINDING_VULKAN ) {
+		if ( getVulkanRequirements == NULL ) {
+			static bool warned = false;
+			if ( !warned ) {
+				common->Warning( "OpenXR: the active runtime does not support Vulkan (%s); VR needs r_renderApi gl with it",
+					VR_VULKAN_ENABLE2_EXTENSION_NAME );
+				warned = true;
+			}
+			return false;
+		}
+		if ( binding.vkDevice == NULL || binding.vkDevice != vulkanDevice || vulkanCreator != instance ) {
+			// the renderer made its device before VR asked for one, or for an
+			// earlier runtime instance; only a device the runtime creates binds
+			RequestVulkanRendererRestart();
+			return false;
+		}
+		// the requirements call must precede the session on this instance
+		vrVulkanRequirements_t requirements;
+		memset( &requirements, 0, sizeof( requirements ) );
+		requirements.type = XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR;
+		if ( !Check( getVulkanRequirements( instance, systemId, &requirements ), "xrGetVulkanGraphicsRequirements2KHR" ) ) {
+			return false;
+		}
+		memset( &vulkanBinding, 0, sizeof( vulkanBinding ) );
+		vulkanBinding.type = XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR;
+		vulkanBinding.instance = binding.vkInstance;
+		vulkanBinding.physicalDevice = binding.vkPhysicalDevice;
+		vulkanBinding.device = binding.vkDevice;
+		vulkanBinding.queueFamilyIndex = binding.vkQueueFamilyIndex;
+		vulkanBinding.queueIndex = binding.vkQueueIndex;
+		createInfo.next = &vulkanBinding;
+		graphicsApi = VR_GRAPHICS_VULKAN;
+	} else {
+		XrGraphicsRequirementsOpenGLKHR requirements;
+		memset( &requirements, 0, sizeof( requirements ) );
+		requirements.type = VR_GL_IS_ES ? XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR : XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_KHR;
+		if ( getGLRequirements == NULL ) {
+			static bool warned = false;
+			if ( !warned ) {
+				common->Warning( "OpenXR: the active runtime does not support OpenGL (%s); VR needs r_renderApi vulkan with it",
+					XR_KHR_OPENGL_ENABLE_EXTENSION_NAME );
+				warned = true;
+			}
+			return false;
+		}
+		if ( binding.kind == RENDER_VR_BINDING_EGL && !haveEGL && !VR_GL_IS_ES ) {
+			static bool warned = false;
+			if ( !warned ) {
+				common->Warning( "OpenXR: the OpenGL renderer runs on EGL (native Wayland) and the active runtime cannot bind it (%s); "
+					"use r_renderApi vulkan, or start openQ4 with OPENQ4_FORCE_X11=1", VR_EGL_ENABLE_EXTENSION_NAME );
+				warned = true;
+			}
+			return false;
+		}
+		if ( !Check( getGLRequirements( instance, systemId, &requirements ), "xrGetOpenGLGraphicsRequirementsKHR" ) ) {
+			return false;
+		}
+		const XrVersion contextVersion = XR_MAKE_VERSION( binding.glMajor, binding.glMinor, 0 );
+		if ( contextVersion < requirements.minApiVersionSupported ) {
+			common->Warning( "OpenXR: the runtime needs OpenGL%s %u.%u, the renderer's context is %d.%d; VR stays off", VR_GL_IS_ES ? " ES" : "",
+				static_cast<unsigned>( XR_VERSION_MAJOR( requirements.minApiVersionSupported ) ),
+				static_cast<unsigned>( XR_VERSION_MINOR( requirements.minApiVersionSupported ) ),
+				binding.glMajor, binding.glMinor );
+			return false;
+		}
+#if defined( _WIN32 )
+		memset( &win32Binding, 0, sizeof( win32Binding ) );
+		win32Binding.type = XR_TYPE_GRAPHICS_BINDING_OPENGL_WIN32_KHR;
+		win32Binding.hDC = static_cast<HDC>( binding.wglDC );
+		win32Binding.hGLRC = static_cast<HGLRC>( binding.wglContext );
+		createInfo.next = &win32Binding;
+#elif defined( __ANDROID__ )
+		if ( binding.kind != RENDER_VR_BINDING_EGL ) {
+			return false;
+		}
+		memset( &glesBinding, 0, sizeof( glesBinding ) );
+		glesBinding.type = XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR;
+		glesBinding.display = binding.eglDisplay;
+		glesBinding.config = binding.eglConfig;
+		glesBinding.context = binding.eglContext;
+		createInfo.next = &glesBinding;
+#else
+		if ( binding.kind == RENDER_VR_BINDING_EGL ) {
+			memset( &eglBinding, 0, sizeof( eglBinding ) );
+			eglBinding.type = XR_TYPE_GRAPHICS_BINDING_EGL_MNDX;
+			eglBinding.getProcAddress = binding.eglGetProcAddress;
+			eglBinding.display = binding.eglDisplay;
+			eglBinding.config = binding.eglConfig;
+			eglBinding.context = binding.eglContext;
+			createInfo.next = &eglBinding;
+		} else {
+			memset( &xlibBinding, 0, sizeof( xlibBinding ) );
+			xlibBinding.type = XR_TYPE_GRAPHICS_BINDING_OPENGL_XLIB_KHR;
+			xlibBinding.xDisplay = binding.glxDisplay;
+			xlibBinding.visualid = binding.glxVisualId;
+			xlibBinding.glxFBConfig = binding.glxFBConfig;
+			xlibBinding.glxDrawable = binding.glxDrawable;
+			xlibBinding.glxContext = binding.glxContext;
+			createInfo.next = &xlibBinding;
+		}
+#endif
+		graphicsApi = VR_GRAPHICS_OPENGL;
+	}
 	if ( !Check( xrCreateSession( instance, &createInfo, &session ), "xrCreateSession" ) ) {
 		session = XR_NULL_HANDLE;
+		graphicsApi = VR_GRAPHICS_NONE;
 		return false;
 	}
 	sessionState = XR_SESSION_STATE_UNKNOWN;
 
-	// spaces: LOCAL carries tracking, projection and the virtual screen; VIEW the HUD
+	// spaces: the base space (vr_playSpace) carries tracking, projection and
+	// the virtual screen; VIEW the HUD
+	if ( !CreateBaseSpace() ) {
+		DestroySession();
+		return false;
+	}
 	XrReferenceSpaceCreateInfo spaceInfo;
 	memset( &spaceInfo, 0, sizeof( spaceInfo ) );
 	spaceInfo.type = XR_TYPE_REFERENCE_SPACE_CREATE_INFO;
 	spaceInfo.poseInReferenceSpace = VR_IdentityPose();
-	spaceInfo.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
-	if ( !Check( xrCreateReferenceSpace( session, &spaceInfo, &localSpace ), "xrCreateReferenceSpace( LOCAL )" ) ) {
-		DestroySession();
-		return false;
-	}
 	spaceInfo.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_VIEW;
 	if ( !Check( xrCreateReferenceSpace( session, &spaceInfo, &viewSpace ), "xrCreateReferenceSpace( VIEW )" ) ) {
 		DestroySession();
@@ -934,27 +1709,7 @@ bool idVRSystemOpenXR::CreateSession( void ) {
 		return false;
 	}
 
-	// swapchain format: sRGB so the compositor reads the engine's gamma-encoded pixels as they are
-	uint32_t formatCount = 0;
-	swapchainFormat = 0;
-	if ( Check( xrEnumerateSwapchainFormats( session, 0, &formatCount, NULL ), "xrEnumerateSwapchainFormats" ) && formatCount > 0 && formatCount <= 256 ) {
-		idList<int64_t> formats;
-		formats.SetNum( static_cast<int>( formatCount ) );
-		if ( Check( xrEnumerateSwapchainFormats( session, formatCount, &formatCount, formats.Ptr() ), "xrEnumerateSwapchainFormats" ) && formatCount == static_cast<uint32_t>( formats.Num() ) ) {
-			for ( int i = 0; i < formats.Num() && swapchainFormat == 0; i++ ) {
-				if ( formats[i] == GL_SRGB8_ALPHA8 ) {
-					swapchainFormat = formats[i];
-				}
-			}
-			for ( int i = 0; i < formats.Num() && swapchainFormat == 0; i++ ) {
-				if ( formats[i] == GL_RGBA8 ) {
-					swapchainFormat = formats[i];
-					common->Warning( "OpenXR: the runtime offers no sRGB swapchain format; colours may look washed out" );
-				}
-			}
-		}
-	}
-	if ( swapchainFormat == 0 ) {
+	if ( !SelectSwapchainFormat( binding.vkColorFormat ) ) {
 		common->Warning( "OpenXR: the runtime offers no usable 8-bit colour swapchain format" );
 		DestroySession();
 		return false;
@@ -981,6 +1736,18 @@ bool idVRSystemOpenXR::CreateSession( void ) {
 		if ( recovery != RECOVERY_NONE ) {
 			return false;
 		}
+	}
+
+	// the headset's refresh rate, clocks and frame thread, where the runtime
+	// lets a game choose them
+	refreshRate = 0.0f;
+	refreshRateRequested = false;
+	thermalLevel[0] = thermalLevel[1] = XR_PERF_SETTINGS_NOTIF_LEVEL_NORMAL_EXT;
+	RegisterFrameThread();
+	ApplyPerformanceLevel();
+	ApplyRefreshRate();
+	if ( recovery != RECOVERY_NONE ) {
+		return false;
 	}
 
 	recenterRequested = true;
@@ -1012,9 +1779,7 @@ void idVRSystemOpenXR::DestroySession( void ) {
 		pointerOnScreen = false;
 		Sys_PostVRPointer( false, 0.0f, 0.0f );
 	}
-	if ( rendererReady && renderSystem != NULL ) {
-		renderSystem->SetVRFrame( NULL );
-	}
+	ReleaseRendererImages();
 	DestroyActions();
 	for ( int i = 0; i < VR_NUM_EYES; i++ ) {
 		DestroySwapchain( eyeSwapchains[i] );
@@ -1037,13 +1802,223 @@ void idVRSystemOpenXR::DestroySession( void ) {
 	sessionRunning = false;
 	sessionFocused = false;
 	sessionState = XR_SESSION_STATE_UNKNOWN;
+	graphicsApi = VR_GRAPHICS_NONE;
 	viewsValid = false;
+	frameDisplayPeriod = 0;
+	spaceChangePending = false;
 	interactionProfile.Clear();
+	refreshRate = 0.0f;
+	refreshRateRequested = false;
+	thermalLevel[0] = thermalLevel[1] = XR_PERF_SETTINGS_NOTIF_LEVEL_NORMAL_EXT;
 
 	for ( int i = 0; i < 16; i++ ) {
 		UpdateKey( i, heldKeys[i], false );
 	}
 	twoHanded = false;
+}
+
+/*
+====================
+idVRSystemOpenXR::CreateBaseSpace
+
+The reference space vr_playSpace asks for (VR_ChoosePlaySpace): seated play
+on LOCAL, standing play on STAGE, else LOCAL_FLOOR, else head-relative LOCAL
+with a warning. Replaces the current base space, so it runs only between
+frames, and recentres: the new origin starts under the head, so the body
+neither jumps nor walks the difference a second time.
+====================
+*/
+bool idVRSystemOpenXR::CreateBaseSpace( void ) {
+	vr_playSpace.ClearModified();
+	bool haveStage = false;
+	bool haveFloor = false;
+	uint32_t count = 0;
+	if ( Check( xrEnumerateReferenceSpaces( session, 0, &count, NULL ), "xrEnumerateReferenceSpaces" ) && count > 0 && count <= 64 ) {
+		XrReferenceSpaceType types[64];
+		if ( Check( xrEnumerateReferenceSpaces( session, count, &count, types ), "xrEnumerateReferenceSpaces" ) && count <= 64 ) {
+			for ( uint32_t i = 0; i < count; i++ ) {
+				haveStage = haveStage || types[i] == XR_REFERENCE_SPACE_TYPE_STAGE;
+				haveFloor = haveFloor || ( haveLocalFloor && types[i] == VR_REFERENCE_SPACE_TYPE_LOCAL_FLOOR );
+			}
+		}
+	}
+	if ( recovery != RECOVERY_NONE ) {
+		return false;
+	}
+	const vrPlaySpaceChoice_t choice = VR_ChoosePlaySpace( vr_playSpace.GetInteger(), haveStage, haveFloor );
+	XrReferenceSpaceType type = choice.space == VR_BASE_SPACE_STAGE ? XR_REFERENCE_SPACE_TYPE_STAGE
+		: choice.space == VR_BASE_SPACE_LOCAL_FLOOR ? VR_REFERENCE_SPACE_TYPE_LOCAL_FLOOR : XR_REFERENCE_SPACE_TYPE_LOCAL;
+	bool standing = choice.standing;
+	XrReferenceSpaceCreateInfo spaceInfo;
+	memset( &spaceInfo, 0, sizeof( spaceInfo ) );
+	spaceInfo.type = XR_TYPE_REFERENCE_SPACE_CREATE_INFO;
+	spaceInfo.poseInReferenceSpace = VR_IdentityPose();
+	spaceInfo.referenceSpaceType = type;
+	XrSpace created = XR_NULL_HANDLE;
+	if ( !Check( xrCreateReferenceSpace( session, &spaceInfo, &created ), "xrCreateReferenceSpace( base )" ) ) {
+		if ( recovery != RECOVERY_NONE || type == XR_REFERENCE_SPACE_TYPE_LOCAL ) {
+			return false;
+		}
+		// a floor-level space the runtime listed and would not make
+		type = XR_REFERENCE_SPACE_TYPE_LOCAL;
+		standing = false;
+		spaceInfo.referenceSpaceType = type;
+		created = XR_NULL_HANDLE;
+		if ( !Check( xrCreateReferenceSpace( session, &spaceInfo, &created ), "xrCreateReferenceSpace( LOCAL )" ) ) {
+			return false;
+		}
+	}
+	if ( localSpace != XR_NULL_HANDLE ) {
+		xrDestroySpace( localSpace );
+	}
+	localSpace = created;
+	baseSpaceType = type;
+	standingPlay = standing;
+	playSpaceFallback = choice.fallback || ( choice.standing && !standing );
+	UpdateStageBounds();
+	// the new space starts from its own recentre; a move the runtime announced
+	// for the old one no longer applies
+	spaceChangePending = false;
+	recenterRequested = true;
+	screenAnchored = false;
+	const char *const baseName = type == XR_REFERENCE_SPACE_TYPE_STAGE ? "STAGE"
+		: type == VR_REFERENCE_SPACE_TYPE_LOCAL_FLOOR ? "LOCAL_FLOOR" : "LOCAL";
+	common->Printf( "OpenXR: play space %s on %s\n", standingPlay ? "standing" : "seated", baseName );
+	if ( playSpaceFallback ) {
+		common->Warning( "OpenXR: the runtime offers no floor-level space (STAGE or %s); standing play measures your height "
+			"from where you recentre, as seated play does", VR_LOCAL_FLOOR_EXTENSION_NAME );
+	}
+	return true;
+}
+
+// The play area of standing play on STAGE; the runtime may redraw it mid-session.
+void idVRSystemOpenXR::UpdateStageBounds( void ) {
+	stageBoundsValid = false;
+	if ( session == XR_NULL_HANDLE || baseSpaceType != XR_REFERENCE_SPACE_TYPE_STAGE ) {
+		return;
+	}
+	XrExtent2Df bounds;
+	bounds.width = bounds.height = 0.0f;
+	if ( xrGetReferenceSpaceBoundsRect( session, XR_REFERENCE_SPACE_TYPE_STAGE, &bounds ) == XR_SUCCESS
+			&& bounds.width > 0.0f && bounds.height > 0.0f ) {
+		stageBounds = bounds;
+		stageBoundsValid = true;
+	}
+}
+
+/*
+====================
+idVRSystemOpenXR::ApplyRefreshRate
+
+XR_FB_display_refresh_rate: the fastest rate the headset offers up to
+vr_refreshRate (VR_ChooseRefreshRate). Setting 0 again after a request
+returns the headset to its own rate. The runtime confirms a change with an
+event, which updates refreshRate.
+====================
+*/
+void idVRSystemOpenXR::ApplyRefreshRate( void ) {
+	vr_refreshRate.ClearModified();
+	if ( session == XR_NULL_HANDLE || enumerateRefreshRates == NULL || requestRefreshRate == NULL ) {
+		return;
+	}
+	if ( refreshRate <= 0.0f && getRefreshRate != NULL ) {
+		float current = 0.0f;
+		if ( Check( getRefreshRate( session, &current ), "xrGetDisplayRefreshRateFB" ) && current > 0.0f ) {
+			refreshRate = current;
+		}
+	}
+	uint32_t count = 0;
+	float rates[VR_MAX_REFRESH_RATES];
+	if ( !Check( enumerateRefreshRates( session, 0, &count, NULL ), "xrEnumerateDisplayRefreshRatesFB" )
+			|| count == 0 || count > static_cast<uint32_t>( VR_MAX_REFRESH_RATES )
+			|| !Check( enumerateRefreshRates( session, count, &count, rates ), "xrEnumerateDisplayRefreshRatesFB" )
+			|| count == 0 || count > static_cast<uint32_t>( VR_MAX_REFRESH_RATES ) ) {
+		return;
+	}
+	const float chosen = VR_ChooseRefreshRate( vr_refreshRate.GetFloat(), rates, static_cast<int>( count ) );
+	if ( chosen <= 0.0f && !refreshRateRequested ) {
+		return;		// the headset keeps its own rate
+	}
+	// 0 asks the runtime to choose again
+	if ( Check( requestRefreshRate( session, chosen ), "xrRequestDisplayRefreshRateFB" ) ) {
+		refreshRateRequested = chosen > 0.0f;
+		if ( chosen > 0.0f ) {
+			common->Printf( "OpenXR: asked the headset for %.0f Hz\n", chosen );
+		} else {
+			common->Printf( "OpenXR: the headset chooses its refresh rate again\n" );
+		}
+	}
+}
+
+/*
+====================
+idVRSystemOpenXR::ApplyPerformanceLevel
+
+XR_EXT_performance_settings: the clocks vr_performanceLevel asks for, for
+the CPU and the GPU. 0 asks for nothing, which leaves a level set earlier in
+the session until the next one.
+====================
+*/
+void idVRSystemOpenXR::ApplyPerformanceLevel( void ) {
+	vr_performanceLevel.ClearModified();
+	const int level = VR_PerformanceSettingsLevel( vr_performanceLevel.GetInteger() );
+	if ( session == XR_NULL_HANDLE || setPerformanceLevel == NULL || level < 0 ) {
+		return;
+	}
+	const XrPerfSettingsDomainEXT domains[2] = { XR_PERF_SETTINGS_DOMAIN_CPU_EXT, XR_PERF_SETTINGS_DOMAIN_GPU_EXT };
+	bool applied = true;
+	for ( int i = 0; i < 2; i++ ) {
+		applied = Check( setPerformanceLevel( session, domains[i], static_cast<XrPerfSettingsLevelEXT>( level ) ),
+			"xrPerfSettingsSetPerformanceLevelEXT" ) && applied;
+	}
+	if ( applied ) {
+		common->Printf( "OpenXR: headset CPU and GPU held at %s\n",
+			level == XR_PERF_SETTINGS_LEVEL_SUSTAINED_HIGH_EXT ? "sustained high"
+			: level == XR_PERF_SETTINGS_LEVEL_SUSTAINED_LOW_EXT ? "sustained low" : "power savings" );
+	}
+}
+
+/*
+====================
+idVRSystemOpenXR::RegisterFrameThread
+
+XR_KHR_android_thread_settings: on a standalone headset the thread that
+creates the session runs the game and submits every GLES frame, so the
+runtime schedules it as both the application's and the renderer's main
+thread.
+====================
+*/
+void idVRSystemOpenXR::RegisterFrameThread( void ) {
+#if defined( __ANDROID__ )
+	if ( session == XR_NULL_HANDLE || setAndroidThread == NULL ) {
+		return;
+	}
+	const uint32_t thread = static_cast<uint32_t>( gettid() );
+	if ( Check( setAndroidThread( session, VR_ANDROID_THREAD_TYPE_APPLICATION_MAIN, thread ), "xrSetAndroidApplicationThreadKHR" )
+			&& Check( setAndroidThread( session, VR_ANDROID_THREAD_TYPE_RENDERER_MAIN, thread ), "xrSetAndroidApplicationThreadKHR" ) ) {
+		common->Printf( "OpenXR: thread %u carries the frame\n", thread );
+	}
+#endif
+}
+
+/*
+====================
+idVRSystemOpenXR::ReleaseRendererImages
+
+Before swapchains are destroyed: OpenXR requires every submitted graphics
+command that uses their images to have completed. A Vulkan renderer may
+still have frames in flight, so it waits for them; the frame it presents
+is cleared as SetVRFrame( NULL ) would.
+====================
+*/
+void idVRSystemOpenXR::ReleaseRendererImages( void ) {
+	if ( !rendererReady || renderSystem == NULL ) {
+		return;
+	}
+	renderVRFrame_t release;
+	memset( &release, 0, sizeof( release ) );
+	release.releaseImages = true;
+	renderSystem->SetVRFrame( &release );
 }
 
 bool idVRSystemOpenXR::CreateSwapchain( swapchain_t &swapchain, int width, int height ) {
@@ -1072,29 +2047,101 @@ bool idVRSystemOpenXR::CreateSwapchain( swapchain_t &swapchain, int width, int h
 		DestroySwapchain( swapchain );
 		return false;
 	}
+	// a bounded count was checked above; each image must be filled and real
 	const uint32_t capacity = imageCount;
-	idList<XrSwapchainImageOpenGLKHR> images;
-	images.SetNum( static_cast<int>( imageCount ) );
-	for ( int i = 0; i < images.Num(); i++ ) {
-		images[i].type = XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_KHR;
-		images[i].next = NULL;
-		images[i].image = 0;
-	}
-	if ( !Check( xrEnumerateSwapchainImages( swapchain.handle, capacity, &imageCount,
-			reinterpret_cast<XrSwapchainImageBaseHeader *>( images.Ptr() ) ), "xrEnumerateSwapchainImages" ) || imageCount != capacity ) {
-		DestroySwapchain( swapchain );
-		return false;
-	}
-	for ( int i = 0; i < images.Num(); i++ ) {
-		if ( images[i].image == 0 ) {
+	if ( graphicsApi == VR_GRAPHICS_VULKAN ) {
+		idList<vrVulkanSwapchainImage_t> images;
+		images.SetNum( static_cast<int>( imageCount ) );
+		for ( int i = 0; i < images.Num(); i++ ) {
+			images[i].type = XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR;
+			images[i].next = NULL;
+			images[i].image = 0;
+		}
+		if ( !Check( xrEnumerateSwapchainImages( swapchain.handle, capacity, &imageCount,
+				reinterpret_cast<XrSwapchainImageBaseHeader *>( images.Ptr() ) ), "xrEnumerateSwapchainImages" ) || imageCount != capacity ) {
 			DestroySwapchain( swapchain );
 			return false;
 		}
-		swapchain.images.Append( images[i].image );
+		for ( int i = 0; i < images.Num(); i++ ) {
+			if ( images[i].image == 0 ) {
+				DestroySwapchain( swapchain );
+				return false;
+			}
+			swapchain.images.Append( images[i].image );
+		}
+	} else {
+		idList<XrSwapchainImageOpenGLKHR> images;
+		images.SetNum( static_cast<int>( imageCount ) );
+		for ( int i = 0; i < images.Num(); i++ ) {
+			// XrSwapchainImageOpenGLESKHR has the same layout
+			images[i].type = VR_GL_IS_ES ? XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_ES_KHR : XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_KHR;
+			images[i].next = NULL;
+			images[i].image = 0;
+		}
+		if ( !Check( xrEnumerateSwapchainImages( swapchain.handle, capacity, &imageCount,
+				reinterpret_cast<XrSwapchainImageBaseHeader *>( images.Ptr() ) ), "xrEnumerateSwapchainImages" ) || imageCount != capacity ) {
+			DestroySwapchain( swapchain );
+			return false;
+		}
+		for ( int i = 0; i < images.Num(); i++ ) {
+			if ( images[i].image == 0 ) {
+				DestroySwapchain( swapchain );
+				return false;
+			}
+			swapchain.images.Append( images[i].image );
+		}
 	}
 	swapchain.width = width;
 	swapchain.height = height;
 	return true;
+}
+
+/*
+====================
+idVRSystemOpenXR::SelectSwapchainFormat
+
+sRGB, so the compositor reads the engine's gamma-encoded bytes as they are:
+the renderer copies its targets into the images without converting them.
+A Vulkan renderer's eyes share its window's pipelines when the images have the
+window's channel order.
+====================
+*/
+bool idVRSystemOpenXR::SelectSwapchainFormat( int rendererVulkanFormat ) {
+	swapchainFormat = 0;
+	uint32_t formatCount = 0;
+	if ( !Check( xrEnumerateSwapchainFormats( session, 0, &formatCount, NULL ), "xrEnumerateSwapchainFormats" )
+			|| formatCount == 0 || formatCount > 256 ) {
+		return false;
+	}
+	idList<int64_t> formats;
+	formats.SetNum( static_cast<int>( formatCount ) );
+	if ( !Check( xrEnumerateSwapchainFormats( session, formatCount, &formatCount, formats.Ptr() ), "xrEnumerateSwapchainFormats" )
+			|| formatCount != static_cast<uint32_t>( formats.Num() ) ) {
+		return false;
+	}
+	const int64_t glPreferred[] = { GL_SRGB8_ALPHA8, GL_RGBA8 };
+	const bool windowBGRA = rendererVulkanFormat == VR_VK_FORMAT_B8G8R8A8_UNORM || rendererVulkanFormat == VR_VK_FORMAT_B8G8R8A8_SRGB;
+	const int64_t vulkanPreferred[] = {
+		windowBGRA ? VR_VK_FORMAT_B8G8R8A8_SRGB : VR_VK_FORMAT_R8G8B8A8_SRGB,
+		windowBGRA ? VR_VK_FORMAT_R8G8B8A8_SRGB : VR_VK_FORMAT_B8G8R8A8_SRGB,
+		windowBGRA ? VR_VK_FORMAT_B8G8R8A8_UNORM : VR_VK_FORMAT_R8G8B8A8_UNORM,
+		windowBGRA ? VR_VK_FORMAT_R8G8B8A8_UNORM : VR_VK_FORMAT_B8G8R8A8_UNORM };
+	const bool vulkan = graphicsApi == VR_GRAPHICS_VULKAN;
+	const int64_t *preferred = vulkan ? vulkanPreferred : glPreferred;
+	const int numPreferred = vulkan ? 4 : 2;
+	const int numSRGB = vulkan ? 2 : 1;
+	for ( int p = 0; p < numPreferred && swapchainFormat == 0; p++ ) {
+		for ( int i = 0; i < formats.Num(); i++ ) {
+			if ( formats[i] == preferred[p] ) {
+				swapchainFormat = formats[i];
+				if ( p >= numSRGB ) {
+					common->Warning( "OpenXR: the runtime offers no sRGB swapchain format; colours may look washed out" );
+				}
+				break;
+			}
+		}
+	}
+	return swapchainFormat != 0;
 }
 
 void idVRSystemOpenXR::DestroySwapchain( swapchain_t &swapchain ) {
@@ -1240,10 +2287,20 @@ void idVRSystemOpenXR::StartIfRequested( void ) {
 		vr_renderScale.ClearModified();
 		if ( !vr_enable.GetBool() || restart ) {
 			DestroySession();
-			DestroyInstance();
+			// the instance whose runtime made the Vulkan renderer's device stays
+			// for a restart: a new one could bind only after a renderer restart
+			const bool keepForVulkan = vr_enable.GetBool() && !runtimeStopped
+				&& vulkanCreator != XR_NULL_HANDLE && vulkanCreator == instance;
+			if ( !keepForVulkan ) {
+				DestroyInstance();
+			}
 		}
 		runtimeStopped = false;
 		startFailureLogged = false;
+		// the player asked: look for the runtime and the headset now, not when a
+		// retry that an earlier failure scheduled comes round
+		nextInstanceRetryTime = 0;
+		nextSystemRetryTime = 0;
 		nextSessionRetryTime = 0;
 	}
 	// Once the runtime has ended VR, creating an instance could relaunch it
@@ -1252,13 +2309,12 @@ void idVRSystemOpenXR::StartIfRequested( void ) {
 		return;
 	}
 	if ( instance == XR_NULL_HANDLE ) {
-		static int nextAttempt = 0;
-		if ( Sys_Milliseconds() < nextAttempt ) {
+		if ( Sys_Milliseconds() < nextInstanceRetryTime ) {
 			return;
 		}
 		if ( !CreateInstance() ) {
 			// no runtime: try again later rather than every frame
-			nextAttempt = Sys_Milliseconds() + VR_SYSTEM_RETRY_MSEC * 3;
+			nextInstanceRetryTime = Sys_Milliseconds() + VR_SYSTEM_RETRY_MSEC * 3;
 			return;
 		}
 	}
@@ -1322,10 +2378,42 @@ void idVRSystemOpenXR::PollEvents( void ) {
 				common->Printf( "OpenXR: controllers %s\n", interactionProfile.Length() ? interactionProfile.c_str() : "disconnected" );
 				break;
 			}
-			case XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING:
-				// the user recentred in the runtime: follow it
-				recenterRequested = true;
+			case XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING: {
+				// The user recentred in the runtime, or it redrew the play area:
+				// follow it. The space only moves for frames displayed from
+				// changeTime on, so a recentre taken before then would measure the
+				// head in the old space and jump when the new one arrived.
+				const XrEventDataReferenceSpaceChangePending *pending = reinterpret_cast<const XrEventDataReferenceSpaceChangePending *>( &event );
+				if ( pending->session == session ) {
+					spaceChangeTime = spaceChangePending ? Max( spaceChangeTime, pending->changeTime ) : pending->changeTime;
+					spaceChangePending = true;
+					if ( vr_debug.GetInteger() > 0 ) {
+						common->Printf( "OpenXR: the runtime moves reference space %d in %.0f ms; the VR origin follows it then\n",
+							static_cast<int>( pending->referenceSpaceType ),
+							frameDisplayTime > 0 ? static_cast<double>( pending->changeTime - frameDisplayTime ) * 1.0e-6 : 0.0 );
+					}
+				}
 				break;
+			}
+			case XR_TYPE_EVENT_DATA_DISPLAY_REFRESH_RATE_CHANGED_FB: {
+				const XrEventDataDisplayRefreshRateChangedFB *changed = reinterpret_cast<const XrEventDataDisplayRefreshRateChangedFB *>( &event );
+				refreshRate = changed->toDisplayRefreshRate;
+				common->Printf( "OpenXR: the headset refreshes at %.0f Hz (was %.0f)\n", changed->toDisplayRefreshRate, changed->fromDisplayRefreshRate );
+				break;
+			}
+			case XR_TYPE_EVENT_DATA_PERF_SETTINGS_EXT: {
+				// the headset's thermal limits: a warning means the runtime may soon
+				// lower the clocks, impaired that it already has
+				const XrEventDataPerfSettingsEXT *perf = reinterpret_cast<const XrEventDataPerfSettingsEXT *>( &event );
+				const int domain = perf->domain == XR_PERF_SETTINGS_DOMAIN_GPU_EXT ? 1 : 0;
+				thermalLevel[domain] = static_cast<int>( perf->toLevel );
+				const char *const levelName = perf->toLevel >= XR_PERF_SETTINGS_NOTIF_LEVEL_IMPAIRED_EXT ? "impaired"
+					: perf->toLevel >= XR_PERF_SETTINGS_NOTIF_LEVEL_WARNING_EXT ? "warning" : "normal";
+				const char *const subName = perf->subDomain == XR_PERF_SETTINGS_SUB_DOMAIN_THERMAL_EXT ? "thermal"
+					: perf->subDomain == XR_PERF_SETTINGS_SUB_DOMAIN_RENDERING_EXT ? "rendering" : "compositing";
+				common->Printf( "OpenXR: headset %s %s level %s\n", domain == 1 ? "GPU" : "CPU", subName, levelName );
+				break;
+			}
 			default:
 				break;
 		}
@@ -1347,6 +2435,10 @@ void idVRSystemOpenXR::HandleSessionState( XrSessionState state ) {
 				sessionRunning = true;
 				frameDelta.Reset();
 				common->Printf( "OpenXR: presenting to the headset\n" );
+			} else if ( recovery == RECOVERY_NONE ) {
+				// READY is announced once: a session that would not begin never
+				// presents, so open a new one after the usual pause
+				recovery = RECOVERY_SESSION;
 			}
 			break;
 		}
@@ -1355,9 +2447,12 @@ void idVRSystemOpenXR::HandleSessionState( XrSessionState state ) {
 			break;
 		case XR_SESSION_STATE_VISIBLE:
 		case XR_SESSION_STATE_SYNCHRONIZED:
+			// the runtime's own menu took the controllers, or the headset came off
+			focusLost = focusLost || sessionFocused;
 			sessionFocused = false;
 			break;
 		case XR_SESSION_STATE_STOPPING:
+			focusLost = focusLost || sessionFocused;
 			sessionFocused = false;
 			if ( sessionRunning ) {
 				Check( xrEndSession( session ), "xrEndSession" );
@@ -1423,6 +2518,12 @@ idVRSystemOpenXR::LocateFrame
 */
 void idVRSystemOpenXR::LocateFrame( XrTime time ) {
 	viewsValid = false;
+	if ( spaceChangePending && time >= spaceChangeTime ) {
+		// the first frame located in the space the runtime moved
+		spaceChangePending = false;
+		recenterRequested = true;
+		UpdateStageBounds();
+	}
 	XrViewLocateInfo locateInfo;
 	memset( &locateInfo, 0, sizeof( locateInfo ) );
 	locateInfo.type = XR_TYPE_VIEW_LOCATE_INFO;
@@ -1464,16 +2565,37 @@ void idVRSystemOpenXR::LocateFrame( XrTime time ) {
 		head.pose.position.x = head.pose.position.y = head.pose.position.z = 0.0f;
 	}
 
-	if ( recenterRequested && headValid ) {
+	if ( ( recenterRequested || calibrateRequested ) && headValid ) {
 		recenterPose.orientation = VR_YawOnly( head.pose.orientation );
 		recenterPose.position = head.pose.position;
+		// standing play keeps the floor: the origin stands at the standing eye
+		// height wherever the head is, so a recentre while crouched or seated
+		// does not lift the floor
+		if ( calibrateRequested ) {
+			if ( standingPlay ) {
+				vr_standingHeight.SetFloat( idMath::ClampFloat( VR_STANDING_HEIGHT_MIN, VR_STANDING_HEIGHT_MAX, head.pose.position.y ) );
+				common->Printf( "OpenXR: standing eye height calibrated to %.2f m\n", vr_standingHeight.GetFloat() );
+			} else {
+				common->Printf( "OpenXR: seated play takes your height from the recentre\n" );
+			}
+		}
+		bool learned = false;
+		recenterPose.position.y = VR_StandingReference( standingPlay, head.pose.position.y, vr_standingHeight.GetFloat(), learned );
+		if ( learned ) {
+			vr_standingHeight.SetFloat( recenterPose.position.y );
+			common->Printf( "OpenXR: standing eye height learned as %.2f m (vr_calibrateHeight measures it again)\n",
+				recenterPose.position.y );
+		}
+		vr_standingHeight.ClearModified();
 		recenterRequested = false;
+		calibrateRequested = false;
 		screenAnchored = false;
 		Sys_EnterCriticalSection( VR_INPUT_CRITICAL_SECTION );
 		bodyYawValid = false;
 		Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
 		if ( vr_debug.GetInteger() > 0 ) {
-			common->Printf( "OpenXR: recentred at ( %.2f %.2f %.2f )\n", head.pose.position.x, head.pose.position.y, head.pose.position.z );
+			common->Printf( "OpenXR: recentred at ( %.2f %.2f %.2f ), origin height %.2f m\n", head.pose.position.x, head.pose.position.y,
+				head.pose.position.z, recenterPose.position.y );
 		}
 	}
 
@@ -1861,6 +2983,22 @@ bool idVRSystemOpenXR::GetUsercmdInput( float otherYawDelta, float currentYaw, v
 
 /*
 ====================
+idVRSystemOpenXR::ResetBodyYaw
+
+The body's yaw is absolute usercmd yaw, and a new map zeroes the generator's
+angles and spawns the player against a zeroed usercmd. Left as it was, every
+snap turn of the level before turned the next level's start. The next usercmd
+takes the yaw again from the zeroed angles, as when VR first took over input.
+====================
+*/
+void idVRSystemOpenXR::ResetBodyYaw( void ) {
+	Sys_EnterCriticalSection( VR_INPUT_CRITICAL_SECTION );
+	bodyYawValid = false;
+	Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
+}
+
+/*
+====================
 idVRSystemOpenXR::GetFrameState
 ====================
 */
@@ -1975,6 +3113,7 @@ bool idVRSystemOpenXR::ResizeScreenSwapchain( void ) {
 		screenResizeFailedHeight = height;
 		return recovery == RECOVERY_NONE && screenSwapchain.handle != XR_NULL_HANDLE;
 	}
+	ReleaseRendererImages();
 	DestroySwapchain( screenSwapchain );
 	screenSwapchain.handle = resized.handle;
 	screenSwapchain.width = resized.width;
@@ -2043,18 +3182,21 @@ idVRSystemOpenXR::ShiftTrackingOrigin
 
 The recentre pose (a heading and a position in LOCAL space) moves by the
 distance the body walked, horizontally only, and the poses already handed
-out for this frame move with it, so the camera stays on the head.
+out for this frame move with it, so the camera stays on the head. Returns
+whether it moved, which the game needs to know: the eye it draws is a tic
+behind the body, and has to carry the part of a taken step it has not
+covered yet.
 ====================
 */
-void idVRSystemOpenXR::ShiftTrackingOrigin( const idVec3 &trackingDelta ) {
+bool idVRSystemOpenXR::ShiftTrackingOrigin( const idVec3 &trackingDelta ) {
 	const float unitsPerMetre = vr_worldScale.GetFloat();
 	if ( !sessionRunning || unitsPerMetre <= 0.0f || !VR_IsFinite( VR_Vec3( trackingDelta.x, trackingDelta.y, trackingDelta.z ) ) ) {
-		return;
+		return false;
 	}
 	// In multiplayer the local player reports every tic's movement; only a
 	// room-scale walk's, or its coast to a stop, belongs to the tracking space.
 	if ( idAsyncNetwork::IsActive() && ( !roomScaleStickIdle || Sys_Milliseconds() - roomScaleWalkMsec > 400 ) ) {
-		return;
+		return false;
 	}
 	const idVec3 horizontal( trackingDelta.x, trackingDelta.y, 0.0f );
 	const vrVec3_t xr = VR_Scale( VR_EngineToXrDirection( VR_Vec3( horizontal.x, horizontal.y, 0.0f ) ), 1.0f / unitsPerMetre );
@@ -2072,6 +3214,7 @@ void idVRSystemOpenXR::ShiftTrackingOrigin( const idVec3 &trackingDelta ) {
 		frame.aim[i].origin -= horizontal;
 	}
 	Sys_LeaveCriticalSection( VR_INPUT_CRITICAL_SECTION );
+	return true;
 }
 
 /*
@@ -2168,6 +3311,25 @@ void idVRSystemOpenXR::BeginFrame( void ) {
 	if ( RecoverIfNeeded() || session == XR_NULL_HANDLE || !sessionRunning ) {
 		return;
 	}
+	// a changed play space takes effect between frames, recentred
+	if ( vr_playSpace.IsModified() && !CreateBaseSpace() ) {
+		RecoverIfNeeded();
+		return;
+	}
+	if ( vr_standingHeight.IsModified() ) {
+		vr_standingHeight.ClearModified();
+		recenterRequested = true;
+	}
+	// the headset's refresh rate and clocks follow the settings between frames
+	if ( vr_refreshRate.IsModified() ) {
+		ApplyRefreshRate();
+	}
+	if ( vr_performanceLevel.IsModified() ) {
+		ApplyPerformanceLevel();
+	}
+	if ( RecoverIfNeeded() ) {
+		return;
+	}
 
 	XrFrameWaitInfo waitInfo;
 	memset( &waitInfo, 0, sizeof( waitInfo ) );
@@ -2189,6 +3351,9 @@ void idVRSystemOpenXR::BeginFrame( void ) {
 	frameOpen = true;
 	frameShouldRender = frameState.shouldRender == XR_TRUE;
 	frameDisplayTime = frameState.predictedDisplayTime;
+	if ( frameState.predictedDisplayPeriod > 0 ) {
+		frameDisplayPeriod = frameState.predictedDisplayPeriod;
+	}
 
 	const float frameSeconds = frameDelta.Sample( Sys_GetClockTicks(), Sys_ClockTicksPerSecond() );
 
@@ -2223,12 +3388,21 @@ void idVRSystemOpenXR::BeginFrame( void ) {
 	renderFrame.stereo = viewsValid;
 	renderFrame.eyeWidth = eyeSwapchains[0].width;
 	renderFrame.eyeHeight = eyeSwapchains[0].height;
-	for ( int i = 0; i < VR_NUM_EYES; i++ ) {
-		renderFrame.eyeImages[i] = eyeSwapchains[i].images[ static_cast<int>( eyeSwapchains[i].acquiredIndex ) ];
-	}
+	const uint64_t screenImage = screenSwapchain.images[ static_cast<int>( screenSwapchain.acquiredIndex ) ];
 	renderFrame.screenWidth = screenSwapchain.width;
 	renderFrame.screenHeight = screenSwapchain.height;
-	renderFrame.screenImage = screenSwapchain.images[ static_cast<int>( screenSwapchain.acquiredIndex ) ];
+	if ( graphicsApi == VR_GRAPHICS_VULKAN ) {
+		for ( int i = 0; i < VR_NUM_EYES; i++ ) {
+			renderFrame.vkEyeImages[i] = eyeSwapchains[i].images[ static_cast<int>( eyeSwapchains[i].acquiredIndex ) ];
+		}
+		renderFrame.vkScreenImage = screenImage;
+		renderFrame.vkImageFormat = static_cast<int>( swapchainFormat );
+	} else {
+		for ( int i = 0; i < VR_NUM_EYES; i++ ) {
+			renderFrame.eyeImages[i] = static_cast<unsigned int>( eyeSwapchains[i].images[ static_cast<int>( eyeSwapchains[i].acquiredIndex ) ] );
+		}
+		renderFrame.screenImage = static_cast<unsigned int>( screenImage );
+	}
 	renderFrame.mirror = idMath::ClampInt( RENDER_VR_MIRROR_NONE, RENDER_VR_MIRROR_SCREEN, vr_mirror.GetInteger() );
 	renderSystem->SetVRFrame( &renderFrame );
 

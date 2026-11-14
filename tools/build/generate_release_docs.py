@@ -20,7 +20,6 @@ ROOT_DOCS = (
     Path("BUILDING.md"),
     Path("TECHNICAL.md"),
     Path("LICENSING.md"),
-    Path("TODO.md"),
 )
 COMMUNITY_DOCS = (
     Path(".github") / "CONTRIBUTING.md",
@@ -744,8 +743,6 @@ def default_nav_title(relative: Path) -> str:
         return "Build Guide"
     if relative == Path("TECHNICAL.md"):
         return "Technical Reference"
-    if relative == Path("TODO.md"):
-        return "TODO"
     if relative == Path(".github") / "CONTRIBUTING.md":
         return "Contributing"
     if relative == Path(".github") / "CODE_OF_CONDUCT.md":
@@ -1324,44 +1321,47 @@ def generate_release_docs_site(
     # Keep linked requirement/archive records, UI sources and licence notices
     # available offline. These are authored records/fixtures, not extracted art.
     for relative in (
-        "docs/licenses/RmlUi.txt", "docs/licenses/JsonCpp.txt", "docs/licenses/libtess2.txt",
-        "docs/licenses/openxr-sdk.txt", "subprojects/openxr.wrap",
+        "LICENSES/RmlUi.txt", "LICENSES/JsonCpp.txt", "LICENSES/libtess2.txt",
+        "LICENSES/openxr-sdk.txt", "subprojects/openxr.wrap",
         "docs/dev/ui/migration-manifest.json",
         "docs/dev/ui/product-requirements.json",
         "docs/dev/ui/inventory-sources.json",
         "docs/dev/game-test-coverage.json",
+        "docs/dev/performance-budgets.json",
+        "docs/dev/android-device-budgets.json",
         "docs/dev/retail-overlay-audit.csv",
         "docs/dev/archive/2026-10-18/manifest.json",
-        # The editable atlas sheet the visual specification links (14.19).
+        # The editable atlas sheets the visual specification links (6, 14.19).
         "docs/dev/ui/atlas/medlabs-implant.html",
+        "docs/dev/ui/atlas/awakening-menu.html",
         "subprojects/rmlui.wrap", "subprojects/packagefiles/libtess2/double-precision.patch",
         "subprojects/packagefiles/rmlui/masked-hit-test.patch",
         "subprojects/packagefiles/jsoncpp/subnormal-numbers.patch",
-        "tools/ui/update_system_text_layout.py",
+        "tools/ui/retained_system.py",
         "tools/ui/capture_legacy_baseline.py",
         "tools/ui/system_settings_probe.py",
-        "tools/ui/fixtures/system-settings-smoke.q4ui",
+        "tools/ui/fixtures/system-settings-smoke.rui",
         "tools/ui/fixtures/system-settings-smoke.cfg",
         "tools/ui/fixtures/system-settings-smoke-resume.cfg",
-        "tools/ui/fixtures/managed-settings-smoke.q4ui",
+        "tools/ui/fixtures/managed-settings-smoke.rui",
         "tools/ui/fixtures/managed-settings-smoke.cfg",
         "tools/ui/fixtures/managed-settings-smoke-resume.cfg",
-        "tools/ui/fixtures/presentation-alias-smoke.q4ui",
+        "tools/ui/fixtures/presentation-alias-smoke.rui",
         "tools/ui/fixtures/presentation-alias-smoke.cfg",
         "tools/ui/fixtures/presentation-alias-smoke-resume.cfg",
-        "tools/ui/fixtures/event-program-smoke.q4ui",
+        "tools/ui/fixtures/event-program-smoke.rui",
         "tools/ui/fixtures/event-program-smoke.cfg",
         "tools/ui/fixtures/event-program-smoke-resume.cfg",
         "tools/ui/legacy_import.py", "tools/ui/legacy_inventory.py", "tools/ui/legacy_syntax.py",
         "tools/ui/verify_composition_capture.py", "tools/ui/verify_interaction_capture.py",
         "tools/ui/verify_mask_capture.py",
         "tools/ui/verify_binding_capture.py",
-        "tools/ui/fixtures/binding-smoke.q4ui", "tools/ui/fixtures/binding-smoke.cfg",
+        "tools/ui/fixtures/binding-smoke.rui", "tools/ui/fixtures/binding-smoke.cfg",
         "tools/ui/fixtures/binding-first.json", "tools/ui/fixtures/binding-final.json",
         "tools/ui/fixtures/presentation-smoke.gui", "tools/ui/fixtures/presentation-smoke.cfg",
-        "tools/ui/fixtures/composition-smoke.q4ui", "tools/ui/fixtures/document-smoke.q4ui",
-        "tools/ui/fixtures/interaction-smoke.q4ui", "tools/ui/fixtures/interaction-smoke.cfg",
-        "tools/ui/fixtures/mask-smoke.q4ui", "tools/ui/fixtures/vector-smoke.q4ui",
+        "tools/ui/fixtures/composition-smoke.rui", "tools/ui/fixtures/document-smoke.rui",
+        "tools/ui/fixtures/interaction-smoke.rui", "tools/ui/fixtures/interaction-smoke.cfg",
+        "tools/ui/fixtures/mask-smoke.rui", "tools/ui/fixtures/vector-smoke.rui",
     ):
         auxiliary = Path(relative)
         copy_docs_auxiliary_file(source_root, auxiliary, output_root / auxiliary)
