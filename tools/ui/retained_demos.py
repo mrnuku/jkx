@@ -1,5 +1,6 @@
-"""The retained Demos page (docs/dev/ui-visual-design.md sections 9 and 13.13,
-FLOW-013): the title's DEMOS opens it as LOAD GAME opens its page.
+"""The retained Demos sub-page (docs/dev/ui-visual-design.md sections 9 and
+13.13, FLOW-013, FLOW-050): DEMOS on the Multiplayer page goes one level
+deeper to it, as CREATE SERVER and JOIN GAME do to theirs.
 
 Built by tools/ui/build_retained_screens.py, which writes and checks it with
 the other retained screens. The page is the Load Game page's construction for
@@ -19,23 +20,24 @@ row's first Accept selects its demo; Accept on the selected demo, or PLAY,
 plays it where it can play. DELETE asks with the stock confirmation, which
 names the demo, and the demo that takes the deleted one's place is selected.
 With no demos the list's place is the empty state of section 13.13: a heading
-and one sentence, which says so when a filter hides every demo.
+and one sentence, which says so when a filter hides every demo and then offers
+CLEAR FILTERS, the action that fixes it.
 
-The page title, DEMOS, fades in with the panel (content.in), as a stock page's
-own title does when nothing carried it.
+It stands in the sub-page frame (retained_subpage): MULTIPLAYER as the crumb,
+DEMOS carried to the step's foot, and Back climbing out onto DEMOS.
 """
 from __future__ import annotations
 
-from build_retained_screens import (CANVAS_W, FULL, LANGUAGES, OLIVE, ORANGE, TITLE_SLOT, U, VERB_DELETE, VERB_PLAY,
-                                    Document, absolute, colour, confirmation, font, group, keyword, label, length, number,
-                                    objectives_scrollbar, page_prompts, path, rgb, row_prompt, solid, stroke, text_width, track,
-                                    typeface, vector)
+from build_retained_screens import (LANGUAGES, OLIVE, ORANGE, U, VERB_DELETE, VERB_PLAY, Document, absolute, action_plate, colour,
+                                    confirmation, fixed_text, group, keyword, label, length, number, objectives_scrollbar, page_prompts,
+                                    path, rgb, row_prompt, solid, stroke, text_width, typeface, vector)
 from retained_saves import (ERROR, ERROR_LINE, ERROR_STRIP, HEADING, LIST_H, LIST_LEFT, LIST_TOP, LIST_W, PLACEHOLDER, PREVIEW,
-                            ROW_H, ROW_W, RULE_Y, backing, lines_needed, pager_row, picture_frame, row_plates, row_states,
-                            section_plate, table_text)
+                            ROW_H, ROW_W, RULE_Y, bind_selected, grow_details, grow_empty, grow_rows, lines_needed, pager_row,
+                            picture_frame, row_plates, row_states, section_plate, table_text)
+from retained_subpage import subpage_document
 
 ROWS = 64                      # RETAINED_DEMO_ROWS in the session: the demos the list holds at a time
-TITLE = "#str_41500"           # DEMOS, the plinth link that opens the page
+TITLE = "#str_41500"           # DEMOS, the Multiplayer page's section that opens the sub-page
 DETAIL_LEFT, DETAIL_W, KIND_TOP, STATUS_TOP, NOTE_TOP = 37.0, 165.0, 215.0, 230.0, 245.0
 # The plates and headings in capitals, as Join Game's and the save pages'
 # are (RmlUi's text-transform changes ASCII letters only): the pages' PLAY
@@ -130,8 +132,7 @@ def demo_row(doc: Document, index: int) -> dict:
     demo = {"op": "+", "args": [{"state": "demos.first"}, index]}
     doc.bind(f"{ident}.display", ident, "display",
              {"op": "select", "args": [{"op": "<", "args": [demo, {"state": "demos.count"}]}, "block", "none"]})
-    doc.bind(f"{ident}-selected.display", f"{ident}-selected", "display",
-             {"op": "select", "args": [{"op": "==", "args": [{"state": "demos.selected"}, demo]}, "block", "none"]})
+    bind_selected(doc, ident, {"op": "==", "args": [{"state": "demos.selected"}, demo]})
     event = f"demosRow{index}"
     doc.events[event] = [{"op": "if", "condition": {"op": "==", "args": [{"state": "demos.selected"}, demo]},
                           "then": [{"op": "if", "condition": {"state": "demos.canPlay"}, "then": [{"op": "action", "action": "play"}]}],
@@ -139,7 +140,7 @@ def demo_row(doc: Document, index: int) -> dict:
     ids = row_states(doc, ident, tuple(f"{ident}-{column}" for column, *_ in COLUMNS), tuple(TINTS[column] for column, *_ in COLUMNS))
     return group(ident, {"position": keyword("relative"), "display": keyword("none"), "width": length(width), "height": length(height),
                          "flex-shrink": number(0)},
-                 [*row_plates(ident, width, height), *cells],
+                 [*row_plates(ident, width, height, selectable=True), *cells],
                  control={"role": "button", "label": PLACEHOLDER, "event": event, "states": ids,
                           "prompt": row_prompt(VERB_PLAY, {"op": "&&", "args": [
                               {"op": "==", "args": [{"state": "demos.selected"}, demo]}, {"state": "demos.canPlay"}]})})
@@ -199,7 +200,7 @@ def demos_document() -> dict:
 
     # The leading side: the selected demo's map, its kind and status, and the
     # section plates.
-    shot_parts = picture_frame("demo-shot", *PREVIEW)
+    shot_parts = picture_frame("demo-shot", *PREVIEW, fit="fill")   # the demo's levelshot: a square texture of a 4:3 picture
     doc.bind("demo-shot.image", "demo-shot", "image", {"state": "demos.shot"})
     error_box = absolute(left=U * ERROR_STRIP[0], top=U * ERROR_STRIP[1], width=U * ERROR_STRIP[2], height=U * ERROR_STRIP[3])
     error = group("demo-error", {**error_box, "display": keyword("none"), "background-color": colour([0, 0, 0, 0.8])}, [
@@ -251,50 +252,79 @@ def demos_document() -> dict:
                       {"op": "<", "args": [{"op": "+", "args": [{"state": "demos.first"}, ROWS]}, {"state": "demos.count"}]})
     column = group("demo-column", {"position": keyword("relative"), "display": keyword("flex"), "flex-direction": keyword("column")},
                    [newer, *rows, older])
+    # Above 100 % text the rows and the selected demo's lines grow with it
+    # (section 2's reflow); the headings, tags and plates are furniture and
+    # keep their size.
+    grow_rows(doc, column)
+    grow_details(doc, [*shot_parts, error, kind, status, note], "demo-shot", "demo-error",
+                 (("demo-kind",), ("demo-status",), ("demo-detail",)))
+    for node in [*headings, *tags, *plates]:
+        fixed_text(doc, node)
     viewport = group("demo-list", {**absolute(left=U * LIST_LEFT, top=U * LIST_TOP, width=U * ROW_W, height=U * LIST_H),
                                    "overflow": keyword("auto")}, [column])
     scrollbar = objectives_scrollbar(doc, "demo_scroll", "demo-list", OLIVE, ORANGE, U * (LIST_LEFT + ROW_W + 8) - 18, U * LIST_TOP,
                                      U * LIST_H, line_step=U * ROW_H, key=TITLE)
 
     # No demos: the empty state of section 13.13 in the list's place; its
-    # sentence says when a filter hides them all.
+    # sentence says when a filter hides them all, and CLEAR FILTERS clears it.
+    clear_w = max(180.0, round(max(text_width("marine", text, 20) for text in table_text("#str_231422").values()) + 50))
+    clear = action_plate(doc, "demo_emptyclear", "#str_231422", 0, U * 74, event="clearDemoFilter", width=clear_w)
+    clear["properties"]["display"] = keyword("none")
+    doc.events["clearDemoFilter"] = [{"op": "setState", "values": {"demos.filter": 0}}, {"op": "action", "action": "filter"}]
+    doc.bind("demo_emptyclear.display", "demo_emptyclear", "display",
+             {"op": "select", "args": [{"op": "!=", "args": [{"state": "demos.filter"}, 0]}, "block", "none"]})
     empty = group("demo-empty", {**absolute(left=U * LIST_LEFT, top=U * LIST_TOP, width=U * ROW_W, height=U * 150), "display": keyword("none")}, [
         label("demo-empty-heading", "#str_231114", {**absolute(left=0, top=U * 10, width=U * ROW_W, height=U * 16),
               **typeface("marine", 20, U * 16, HEADING), "white-space": keyword("nowrap")}),
         label("demo-empty-text", "#str_231115", {**absolute(left=0, top=U * 32, width=U * ROW_W, height=U * 36),
               **typeface("lowpixel", 17, 22, [1, 1, 1, 0.8]), "white-space": keyword("normal"), "overflow": keyword("hidden")}),
+        clear,
     ])
     doc.bind("demo-empty.display", "demo-empty", "display",
              {"op": "select", "args": [{"op": "==", "args": [{"state": "demos.count"}, 0]}, "block", "none"]})
     doc.bind("demo-empty-text.text", "demo-empty-text", "text",
              {"op": "select", "args": [{"op": "==", "args": [{"state": "demos.filter"}, 0]}, "#str_231115", "#str_231118"]})
+    grow_empty(doc, empty, ("#str_231115", "#str_231118"), ("demo_emptyclear",))
 
     back = page_prompts(doc, "demo_back", action="back", verbs=(VERB_PLAY, VERB_DELETE))
-    title = label("demo-title", TITLE, {**absolute(left=U * TITLE_SLOT[0], top=U * TITLE_SLOT[1], width=U * 300, height=U * 24.4 * 0.75),
-                  **typeface("marine", 18, U * 24.4 * 0.75, [1, 1, 1, 0.5]), "white-space": keyword("nowrap")})
-    # The plates show at once; the title, the panel and the backing fade in
-    # over 150 ms (content.in), as a stock page's do. The plates follow the
-    # panel, whose full-size box would take their hits.
-    panel = group("demo-panel", {**FULL, "opacity": number(1)}, [title, *shot_parts, error, kind, status, note, *tags, *headings,
-                                                                  viewport, scrollbar, empty, back])
-    stage = group("demo-stage", {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"), "margin-left": length(-CANVAS_W / 2)},
-                  [panel, *plates])
-
     modal = confirmation(doc, "deleteModal", "#str_41556", PLACEHOLDER, None, yes_event="deleteConfirmed")
     doc.bind("deleteModal-body.text", "deleteModal-body", "text", {"state": "demos.confirm"})
     doc.events["deleteConfirmed"] = [{"op": "call", "event": "deleteModalHide"}, {"op": "action", "action": "delete"}]
 
-    doc.timelines.add("arrive", 150, [track(node, "opacity", [(0, number(0)), (1, number(0)), (150, number(1))])
-                                      for node in ("demo-panel", "demo-backing")])
-    doc.timelines.add("rest", 1, [track(node, "opacity", [(0, number(0)), (1, number(0))]) for node in ("demo-panel", "demo-backing")])
     # Each arrival focuses the first row (the newest demo, selected), else
     # REFRESH; the last request wins.
     focus = [{"op": "focus", "control": "demo_refresh"},
              {"op": "if", "condition": {"op": ">", "args": [{"state": "demos.count"}, 0]}, "then": [{"op": "focus", "control": "row-0"}]}]
-    doc.events["onActivate"] = [{"op": "playTimeline", "timeline": "arrive"}, *focus]
-    doc.events["onDeactivate"] = [{"op": "playTimeline", "timeline": "rest"}]
     doc.events["pagedOlder"] = [{"op": "focus", "control": "row-0"}]
     doc.events["pagedNewer"] = [{"op": "focus", "control": f"row-{ROWS - 1}"}]
-    root = group("screen", {**FULL, "font-family": font("marine"), "font-size": length(16), "color": colour([1, 1, 1, 0.8])},
-                 [backing("demo-backing"), stage, modal])
-    return doc.build(root)
+    # The plates come after the panel's other parts, so its full-size box
+    # never takes their hits.
+    return tall_demos_page(subpage_document(doc, "demo", "#str_200002", TITLE, "demo_refresh",
+                                            [*shot_parts, error, kind, status, note, *tags, *headings, viewport, scrollbar, empty,
+                                             back, *plates], [modal], stretch=("demo-list",), activate=focus))
+
+
+# A tall view's Demos page (retained_tall, as the Load page's): the filter
+# tags under the band, the selected demo's picture with its kind, status and
+# detail and the PLAY, DELETE and REFRESH plates beside it, then the headings
+# and the list. A row's name takes the first line and its map, date and
+# duration the second.
+DEMO_LINES = ((("name", 0.0, 1.0),), (("map", 0.0, 0.44), ("date", 0.45, 0.3), ("length", 0.76, 0.24)))
+
+
+def tall_demos_page(result: dict) -> dict:
+    from retained_saves import BACKING_ALPHA, TALL_GROW, tall_detail, tall_empty, tall_filters, tall_list
+    from retained_tall import CONTENT_W, TallLayout
+    tall = TallLayout(result)
+    list_w = CONTENT_W - 40
+    # Tag widths use tenths of a unit. Quantize their total too: Python 3.12's
+    # compensated sum otherwise changes the serialized scale's final bits.
+    span = round(sum(tag_width(key) for _, key in TAGS) + TAG_GAP * (len(TAGS) - 1), 1)
+    tall_filters(tall, tuple(ident for ident, _key in TAGS), (LIST_LEFT, TAG_TOP, span), list_w)
+    below = tall_detail(tall, "demo", PREVIEW, ("demo-kind", "demo-status", "demo-detail"), (DETAIL_LEFT, KIND_TOP), PLATES)
+    heads = {column: (U * (LIST_LEFT + max(0.0, left - 1)), U * HEAD_TOP) for column, _key, left, _width in COLUMNS}
+    list_top = tall_list(tall, "demo", DEMO_LINES, list_w, heads, below + 30)
+    tall_empty(tall, "demo", (LIST_LEFT, LIST_TOP), list_top, list_w)
+    tall.dialogs(TALL_GROW)
+    tall.shade("demo-backing", BACKING_ALPHA)
+    return result

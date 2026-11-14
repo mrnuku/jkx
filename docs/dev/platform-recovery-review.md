@@ -16,7 +16,7 @@ evidence. The current in-tree engine/game/renderer contracts take precedence.
 | `65aa9bd88` Quest | Android activity/manifest, loader initialization, GLES stereo and optional test runtime; generated headset manifest and payload flags | Optional standalone flavor only after lifecycle safety and variant-specific APK verification. Debug XR runtime must be impossible in published APKs |
 | `9dcd121da` hand GUI pointing | `idPlayer::UpdateFocus` starts the focus trace at `GetVRAimOrigin`; debug coordinates aid alignment | Reconcile SP and MP aim/focus with current retained/world GUI ownership; never double-apply physical motion or silently alter authoritative weapon traces |
 
-The active Vulkan VR presentation is still a stub; active PC OpenXR is GL.
+On 18 October the active Vulkan VR presentation was still a stub and active PC OpenXR was GL; the 6 November integration below supersedes that.
 Archived happy-path captures do not close current VR-02 or VR-06.
 
 The stage-one `OpenXRSystem.cpp` had the source-derived cycle `Check(SESSION_LOST)` →
@@ -100,6 +100,261 @@ VR-01 must carry these guarantees into any later Vulkan/EGL/Quest integration;
 none is promoted by this GL result. VR-02 still owns real headset/controller,
 focus, comfort and pacing evidence. The Linux syntax/native checks do not establish
 Linux GL runtime or headset support. No frame-time or audible-device claim is made.
+
+## Vulkan, EGL and world-GUI XR integration, 6 November 2026
+
+VR-01 integrates the selected archived changes against the current renderer
+module ABI (render API 32) rather than replaying them; VR-03 and VR-05 land on
+top. Commits: `f6034967f` (Vulkan, desktop-independent submission, EGL and
+world-GUI pointing), `244cb2457` (settings tabs take the pointer), `b8995be28`
+(play spaces) and the VR-05/VR-04 commit that follows them.
+
+- **Vulkan device ownership.** With `XR_KHR_vulkan_enable2` the runtime creates
+  the `VkInstance` and `VkDevice` through three render-module services, on the
+  physical device the runtime names; the renderer restarts once on the first
+  Vulkan VR start to adopt them. Eye swapchain images are the executor's
+  default output for each VR target, with display colour mapping per target.
+- **Submission without the desktop.** A VR frame opens on a stand-in when the
+  desktop swapchain is minimized, out of date or absent; the headset keeps
+  receiving frames and only the mirror waits.
+- **EGL.** On Wayland, OpenGL binds through `XR_MNDX_egl_enable` with SDL's EGL
+  display, config and context; X11 keeps GLX.
+- **World GUIs.** Single-player focus traces start at the VR aim origin, so the
+  weapon hand points at door panels and lift screens.
+- **VR-06 carried forward.** Both graphics APIs bound image counts before
+  allocation, check filled counts and indices, release renderer images before a
+  swapchain is destroyed and defer retirement through `Check`.
+- **Settings tabs.** Each settings page's full-size group sat above its tab
+  strip, so RmlUi's topmost-box hit test gave every tab click to the page; the
+  generator now orders the strip after the pages and `settings_menu_coverage.py`
+  guards it.
+- **Play spaces (VR-03).** `vr_playSpace` picks STAGE, then LOCAL_FLOOR, then
+  LOCAL with a warning; standing height is measured from the floor and kept
+  across recentering; `vr_calibrateHeight` measures again.
+- **Per-eye TAA (VR-05).** See the roadmap entry. Two faults found on the way:
+  the backend read one temporal frame state per frame, which the front end last
+  wrote for the virtual screen, so every eye's backend check failed; each
+  `RC_VR_TARGET` now carries its target's state. And Vulkan found a portal
+  sky's root through the frame's one primary view (the right eye), so with the
+  backend owning eye scenes the left eye lost its sky; the portal-sky pairing
+  from the command list now names each eye's main view.
+
+Evidence, all against the OpenXR test runtime with physical input disabled and
+no input injection; Vulkan smokes with validation enabled. Build
+`0.13.2-dev+gb8995be2` plus the uncommitted VR-05/VR-04 changes, identified by
+these SHA-256s: client `aa189f6e314256550af77caa70e8f43358b35d282b95e3507692b14babdcfc9b`,
+`renderer-gl` `0f6b4e83dbacddcb3bba6f23640eeabf6b093c2e7f80bf98d367641c7d2448b8`,
+`renderer-vk` `170af8194ca3f3cc4ad409205115fe431d6f79de2a3be7513d00b0450c991932`,
+SP module `8233d793322e9bd38a3b12561b1c38bf4546ddeee35483962b233788680a9c60`,
+MP module `fed11fd5c2c646409815411c0faf6b32a1c0e80ebbcec68d5639490b90f90983`,
+test runtime `361d9a40313abe515ab57436a9358668aede2a5734249d722f36d8c719aab630`.
+
+The qualification batch passes 51 of 51 (`.tmp/stage-vr/2026-11-06/final/summary.json`,
+SHA-256 `33ffc4d30e3614e092bd1dc1e4bb7416a883ebaea86f49c15a5f22d81bd9605e`):
+GL and Vulkan SP, menu and MP smokes; GL and Vulkan play-space smokes; the
+per-eye TAA smoke in SP and MP on both APIs (240 of 240 resolves from history,
+no resets or fallbacks); both stereo-cost runs; seven GL lifecycle cases; and 30
+Vulkan lifecycle cases with validation, covering partial acquisition, wait,
+release, frame, view, space and action failures, creation faults, malformed
+image counts, windowless frames and MP. One Vulkan case (`acquire-2-end`)
+first failed with `FATAL: Out of memory` while a WSL build held the machine's
+commit charge (4.8 GB free); rerun alone with 14.6 GB free it passes. Both runs
+are kept (`acquire-2-end.oom*`).
+
+Linux, WSL snapshot `af19bc5` of the same tree, release build, software
+drivers (lavapipe, llvmpipe): the lifecycle runtime passes on a headless
+native-Wayland compositor with Vulkan and with OpenGL bound through EGL
+(`opengl_egl`), and on X11 (Xvfb) with Vulkan and with GLX (`opengl_xlib`).
+Evidence: `.tmp/stage-vr/2026-11-06/linux-probe.tar` (SHA-256
+`d5142ed670f824b7e0e927d6675afe0409321fcf3c085da6e27d133a45c78f62`); client
+`e4606c207d06af3fe76846f18da26b2eaa09bb1970c61fad16a331d3f6d85272`.
+
+Static checks: `openxr_vr_contract.py` (now including VR-05),
+`openxr_lifecycle.py` (20 production-method cases, Vulkan images included),
+`vk_display_color_mapping.py`, `renderer_display_presentation.py`,
+`renderer_temporal_presentation.py`, `renderer_render_thread_runtime.py` and
+the other suites that extract the touched code pass.
+
+Not established here: any headset, runtime other than the test runtime,
+physical tracking, readability, comfort or frame pacing (the
+[VR-02 checklist](vr-headset-qualification.md)), and Quest standalone, which
+waits on AND-05.
+
+### Stereo frame cost (VR-04)
+
+`openxr_vr_stereo_cost.py`, airdefense1 with game time stopped, 200 frames per
+phase, unpaced test runtime, two 1440x1600 eyes against a 1920x1080 window
+(milliseconds; "stereo" is the first VR session, "warm" a second one after
+`vr_restart`):
+
+| API | Phase | CPU p50 / p95 / p99 | GPU p50 / p95 | Draws | Lights |
+| --- | --- | --- | --- | ---: | ---: |
+| OpenGL | flat | 6.51 / 8.56 / 10.73 | 4.56 / 6.41 | 1,046 | 30 |
+| OpenGL | stereo | 9.48 / 12.04 / 13.37 | 7.76 / 11.93 | 1,442 | 62 |
+| OpenGL | warm | 17.66 / 31.60 / 35.68 | 11.93 / 21.82 | 1,442 | 62 |
+| Vulkan | flat | 5.65 / 9.53 / 17.06 | 3.05 / 4.90 | 1,040 | 30 |
+| Vulkan | stereo | 12.49 / 15.14 / 16.56 | 12.93 / 15.00 | 1,442 | 62 |
+| Vulkan | warm | 10.32 / 13.25 / 15.05 | 10.54 / 13.30 | 1,442 | 62 |
+
+Uploads stay flat (588 to 611 KB on OpenGL), so dynamic geometry is already
+built once per frame; entities, lights and surfaces double as each eye culls
+for itself, which VR-04 requires. Two eyes carry 2.2 times the flat pixels.
+The desktop was shared with other openQ4 clients during the run: OpenGL's warm
+phase doubled with no change in work, so these tails are a simulated baseline,
+not a budget result. Against the headset intervals (11.1 ms at 90 Hz, 13.9 ms
+at 72 Hz) the cleaner phases sit above a 90 Hz p95 and inside 72 Hz on this
+GPU. Headset tails, from the same script with `--system-runtime`, decide
+whether a sharing change is needed (checklist 2.2). Reports:
+`.tmp/stage-vr/2026-11-06/final/cost-{gl,vk}/*/report.json`.
+
+### Stereo work sharing (8 November 2026)
+
+Timing on this desktop cannot attribute a sharing change, so this round counts
+work instead. `r_showDynamic` now also prints `guisShared`, `eyeSubviews`
+(mirror, reflection, refraction and x-ray maps rendered) and `remoteSubviews`
+(remote-camera views rendered). `openxr_vr_stereo_share_smoke.py` spawns three
+test screens in front of the player on airdefense1 (a world GUI, a remote
+camera and a mirror, as fixtures in its own profile), stops game time and
+takes the medians per frame:
+
+| Phase | GUI surfaces | Shared | Eye subviews | Remote subviews |
+| --- | ---: | ---: | ---: | ---: |
+| flat | 2 | 0 | 1 | 1 |
+| stereo, `r_vrStereoGuiShare 0` | 4 | 0 | 2 | 1 |
+| stereo, sharing on | 4 | 2 | 2 | 1 |
+
+OpenGL and Vulkan count the same. With sharing on, the second eye emits the
+quads the first eye's GUI drew. They are in the GUI's own 640x480 space and
+each eye places them through its own matrices, so only the redraw is saved.
+Both eyes captured with sharing on match those with it off exactly. A GUI
+that renders a nested view while drawing (a renderDef window) is not shared,
+nor are GUIs inside subviews or nested GUIs. Eye-dependent subviews key their
+once-per-frame reuse by frame and eye, because their camera follows the
+viewer: before, the second eye drew the first eye's mirror image. Remote
+cameras keep one render per frame.
+
+Shadow maps at the Quality preset (`openxr_vr_stereo_cost.py --preset quality
+--extra r_shadowMapReport=1`): in steady state every view, flat or eye,
+re-renders no static map (OpenGL `updates=0`; Vulkan two exact cache hits and
+`fresh=0`) and composes one dynamic map (`composed=1`). Static maps are
+therefore already shared between the eyes, and stereo adds one composition per
+frame here. That does not yet justify same-frame composition sharing in both
+backends.
+
+| API | Phase | CPU p50 / p95 | GPU p50 / p95 | Draws | Lights |
+| --- | --- | --- | --- | ---: | ---: |
+| OpenGL | flat | 19.35 / 29.56 | 8.65 / 12.28 | 1,053 | 30 |
+| OpenGL | stereo | 30.58 / 47.88 | 11.57 / 15.91 | 1,445 | 62 |
+| OpenGL | warm | 28.52 / 45.14 | 10.61 / 14.48 | 1,445 | 62 |
+| Vulkan | flat | 5.99 / 8.39 | 6.48 / 6.52 | 1,052 | 30 |
+| Vulkan | stereo | 9.51 / 13.62 | 7.48 / 7.50 | 1,426 | 62 |
+| Vulkan | warm | 7.32 / 11.33 | 7.51 / 7.53 | 1,426 | 62 |
+
+Vulkan's stereo GPU cost at Quality is 1.16 times flat and inside a 90 Hz
+budget on this GPU; its CPU p95 is not. OpenGL's CPU tails are high in every
+phase of this run, flat included, so they say nothing about stereo.
+
+Found during this round, OpenGL only and present in the build before it: in
+the eye views a world GUI loses to the geometry behind it, while the remote
+screen beside it at the same depth draws (flat views draw the GUI whole), and
+a mirror render map shows horizontal streaks in flat views too. Vulkan draws
+both correctly in each eye. Evidence: `.tmp/stage-vr/2026-11-08/`
+(share-smoke reports and captures per API, Quality cost reports). Both are
+fixed; see the next section.
+
+### OpenGL portal sky and mirror fixes (9 November 2026)
+
+**World GUIs in front of a portal sky.** A portal sky draws straight into the
+window, and the root view then renders into the scene target whenever a
+post-process effect needs one (SSAO, on by default, does). The present step
+discarded every pixel whose scene depth was still at the far plane so that the
+sky underneath showed through. Anything in front of the sky that writes no
+depth was discarded with it: world GUIs, and also particles and glass. The eye
+views see more sky behind a screen, which is why the GUI vanished there and
+only partly in flat views. `r_skipPostProcess 1` restored it, because the
+root then draws straight into the window over the sky. A diagnostic run that
+switched passes off one at a time isolated that toggle. The authored
+post-process surfaces in the view (one heat-haze sprite) were not the cause.
+
+The root view now copies the backdrop into its scene target before drawing,
+and the present copies the scene whole. The portal-sky view takes that copy
+itself as it finishes. Otherwise the root's render-map subviews, which draw
+into the window's lower-left corner after the sky, landed in it: a 256x256
+leftover of the mirror's render showed in the eyes. A root without such a copy
+takes one from the window as it starts. A linear (PBR) scene keeps the old
+discard, since it would read the display-encoded window as linear colour.
+
+**Mirror streaks.** A `mirrorRenderMap` stage samples its capture through
+screen texgen, whose coordinates run from -1 to 1 and rely on the image's
+declared `TR_REPEAT`. The OpenGL framebuffer copy sets clamp-to-edge whenever
+it resizes its texture, and the mirror shared `_scratch` with OpenGL's
+post-process passes, which resize it every frame. Clamped, the out-of-range
+coordinates stretched the edge texels into horizontal streaks. Captures now
+restore the declared wrap after the copy (wrap only: the copy has a single
+level). The mirror captures into its own `_mirrorRender`, so it is no longer
+reallocated against the post passes every frame. Vulkan already sampled with
+the declared wrap.
+
+Verification on the simulated runtime, airdefense1 with the share-smoke
+fixtures: each OpenGL eye shows the GUI's blue backdrop over about 25,000
+pixels, up from about 1,300 before. That matches the eye with post-processing
+off, and Vulkan's capture. The mirror shows the reflected scene in flat views
+and in both eyes. The share smoke now requires the GUI in each eye on both
+backends.
+
+### VR eye culling restored (9 November 2026)
+
+The share smoke's eye captures showed flat, smeared desert to the left of the
+dropship where the flat view at the same pose shows dark, rocky near ground and
+the wrecked dropship's side. OpenGL and Vulkan agreed, so the renderers were not
+the cause. A same-run A/B at the share pose (`10310.89 -6950.34 6.96 150.7`,
+game time stopped, base captures bracketing each change and reading exactly 0
+between them) found culling:
+
+| Change | Left eye | Right eye | Flat view |
+|---|---|---|---|
+| `r_useCulling 0` + `r_useEntityCulling 0`, OpenGL | 36.0% of pixels | 47.8% | 0.00% |
+| the same, Vulkan | 33.7% | 46.5% | 0.00% |
+| `r_useCulling 0` alone, OpenGL | 35.4% | 46.7% | |
+| `r_useEntityCulling 0` alone, OpenGL | 9.0% | 27.2% | |
+
+The cause was fixed once, on 4 October (`ea85bdd7b`): the off-axis branch of
+`R_SetupViewFrustum`, which VR eyes and levelshot tiles take, builds its side
+planes from near-plane extents, so their normals are `zNear * sqrt( 1 + tan^2 )`
+long instead of unit length, and `R_RadiusCullLocalBox` compares those inflated
+distances with world radii. That commit stayed on
+`archive/worktree-wtq-quest-vr`, which the VR-01 recovery reviewed for its
+Vulkan, EGL, Quest and GUI-pointing commits; the culling fix was not among them,
+so main and the 0.13.2 and 0.14.0 releases never had it. `3a40f705c` restores the
+normalization, its source pin and the VR smoke's culling check (turning
+`r_useCulling` off over the open ground at `10094 -6825 130 150.7` must change
+under 0.5% of either eye).
+
+With the fix, every row above reads 0.00% on both renderers, and the eyes show
+the near ground and the wreck the flat view shows.
+
+With the eyes culling correctly, the dropship hull, the wreck and a dune hid
+the stereo-share smoke's remote-camera screen and half its GUI (about 13,500
+backdrop pixels per eye instead of 25,000). The smoke now looks 40 degrees
+further left (yaw 190.7) with its screens raised clear of the ground: all
+three are in view and the GUI covers about 23,900 pixels per eye.
+
+### VR seat turn restored (9 November 2026)
+
+The same archived branch held a second fix main never got (`383eebfc5`,
+4 October). `idPlayer::UpdateVRVehicleFrame` carries a vehicle's turns into
+the seat's facing, but it began counting at the first frame the vehicle was
+driven. The Awakening's m07 race seats the player on its speeder bike and
+turns it 165 degrees in the same script frame, so that turn was lost and the
+head-steered turret ran to its stop chasing the old facing, leaving the
+player looking back over the bike. `EnterVehicle` now records the vehicle's
+heading at boarding (`00c2addb7`).
+
+The VR smoke seats the player in a walker and turns the walker 45 degrees in
+the same script line. Against a build without the fix the seat looked along
+the boarding heading, 150.7; with it, along the new heading, 105.7, on both
+renderers. The m07 race itself was not re-run: its October harness and
+Awakening mirror no longer exist, and the smoke exercises the same path.
 
 ## Android selection and package matrix
 
@@ -257,7 +512,7 @@ The updated debug APK, SHA-256
 passes exact staged payload, seven-library, manifest, API/ABI, 16 KiB ELF/ZIP
 alignment and v2-signature checks. An in-place update with the same debug
 certificate preserves the original save, metadata and preview byte-for-byte.
-Its restore attempt fails safely because `guis/menu/pause.q4ui` cannot be
+Its restore attempt fails safely because `guis/menu/pause.rui` cannot be
 created; the game displays its load-failed dialog and is then force-stopped.
 The original save and failure logs are retained. Inspection identifies a UI
 thread binding captured during library loading instead of engine initialization;
@@ -284,7 +539,7 @@ Both owners now bind during UI initialization, preserving rejection of calls
 from other threads and allowing serial engine reinitialization.
 
 The S25 restore failure above occurs in optional pause-menu preparation before
-the game reads saved state. The original save contains no `pause.q4ui` reference;
+the game reads saved state. The original save contains no `pause.rui` reference;
 `FindGui`'s broad loading-session guard produced the serialized-GUI diagnostic.
 The subsequent [serialized-GUI boundary repair](savegame-reliability.md#serialized-gui-admission-and-optional-menu-fallback)
 preserves optional fallback while rejecting missing definitions required by the
@@ -1197,3 +1452,469 @@ interaction is pending; AND-03 remains open.
 
 Evidence: `.tmp/stage-two/android-interface-setup-evidence.json`, SHA-256
 `4ab95f6993ed201853bb886bc5ae6b30f80523eebd69a1cf627e1e341d2962fc`.
+
+## Android portrait thumb deck and orientation ownership, 8 November 2026
+
+The built-in touch controls now have the section 13.6 portrait arrangement.
+When the window is taller than wide, the band below the 640 u center screen
+is the thumb deck. The stick floats in its leading half. Fire sits in the
+middle of its trailing half with the weapon control above it, jump and crouch
+outside it and zoom and reload inside it. At the 720x1280 dp reference the
+columns keep the landscape cluster's spacing and the whole cluster fits the
+deck. A 360-412 dp phone has only 180-206 dp of trailing half, so the outer
+and inner columns move in and the rows rise; sizes and the 8 dp gaps stay as
+in landscape. On a 9:16 phone (360x640 dp) the weapon, jump and zoom controls
+rise above the deck; on a 19.5:9 phone (S25 class, about 384x832 dp) only the
+weapon control crosses the deck's top, by about 28 dp. At 150% control size the cluster climbs into the view. Each
+orientation is computed on its own, so turning the device swaps arrangements
+and the player's preset and size apply to both. While the overlay is active in
+portrait, the Remastered HUD's bottom readouts rise to the deck's top edge
+(`AndroidTouchControls_HudBottomEdge`), as the Touch HUD preset specifies.
+Landscape placement is unchanged.
+
+The host also owns the orientation now. The manifest selects
+`sensorLandscape`, but SDL's `setOrientationBis` runs when the engine creates
+its window and, for openQ4's resizable window without an orientation hint,
+requests `FULL_USER`. On the diagnostic AVD the 2 November APK
+(`d3c28b451d18442830071498a41d4af80f7ba21323808993bddaa1b1d5ff64be`) reported
+`requestedOrientation=SCREEN_ORIENTATION_FULL_USER` after window creation;
+the display did not turn during that 45-second check, so the effect on devices
+was not observed. `OpenQ4Activity` overrides `setOrientationBis` and applies the
+player's choice at creation, on SDL's request and on each return from setup:
+`SENSOR_LANDSCAPE` by default, or `FULL_USER` (Android's rotation lock
+respected) after **Landscape and portrait** is applied on the Interface setup
+page. The Interface record becomes version 2 with the orientation; version 1
+records decode as landscape, and the engine's record keeps the sizes only, so
+the native reader is unchanged. Strings exist in all four setup languages.
+
+Checks: `openq4-android-touch-controls` adds the deck arrangement at the
+reference and four phone shapes, two densities and all three presets (trailing
+half, Fire centred, weapon above, outer/inner columns, stick and look regions,
+landscape unchanged); removing the portrait placement fails it.
+`android_touch_controls.py` covers the bottom reservation's landscape, portrait,
+menu and controller cases. `android_interface_setup.py` passes 7,128 round
+trips with orientation, version 1 migration, malformed version 2 records and
+the Activity's mapping; its JNI half accepts all 960 Java records.
+`android_host_storage.py` drives the real Activity through creation, SDL's
+request and setup returns; delegating to SDL's request fails it. The Android
+setup, touch setup, build, lifecycle, window, save/base path and console host
+tests pass.
+
+`android_emulator_smoke.py --mode rotate` is the new silent rotation probe. It
+applies the version 2 record, turns the AVD with its `user_rotation` setting
+(no input) when the engine asks, drives the portrait deck through
+`touchControlsTest`, turns back and saves/loads, then restores the AVD's
+rotation settings, the app's setup preferences and configuration. Its report
+(SHA-256 `00fc29d331b5fd1164bd73ce1fdb2e925d447f19f59bcae3d6b4496eeb4b5c8f`)
+records APK `bf189b254eb1db6b917e4244e1946feb0e0b4caa62312c6701ebcf33676c2195`
+on the AOSP API 35 x86_64 AVD (Android 15, 4 KiB pages, SwiftShader). Hangar 1
+turned from 1920x1080 to 1080x1920 and back mid-match in one process, with the
+player's pose unchanged by either turn. In portrait the stick, a look drag
+above the deck and Fire moved the player 208.6 u and turned it 15.4 degrees;
+the release settled and the save restored that pose. The portrait capture shows
+the view across the width, the status bar just above the deck and the cluster
+in the trailing half. With the default record and the AVD set to portrait,
+the new APK held `SENSOR_LANDSCAPE` and rotation 0 after window creation.
+Evidence is under `.tmp/android-evidence/2026-11-08-portrait/` in the main
+checkout. Physical phones, the stock GUIs (Classic HUD, stock menus) in
+portrait, the layout editor with per-orientation layouts and readouts behind a
+raised weapon control on narrow phones remain open; AND-01 and AND-04 stay open.
+
+## Android touch layout editor, suspension save, network resume and Quest flavor checks, 9 November 2026
+
+**Touch layout editor.** Section 13.6's editor now exists. **Edit layout** on
+the Controls setup page, or the game's **Settings > Controls > Touch layout**
+(an Android-only row closing the Other tab, session verb
+`controlsTouchLayout`, which opens setup straight at the editor through SDL
+user message argument 1), shows this device's screen in either orientation
+with every control and its name. Dragging moves a control on an 8 dp grid;
+**Size** (75-150%), **Opacity** (10-80%) and **Hide this control** apply to the
+chosen one; Pause cannot be hidden, since it is also a cinematic's skip. Each
+orientation keeps its own edits, and the preset, a per-control reset and an
+orientation reset are offered. Every change is a draft in the setup
+preferences, so it survives process death; **Apply layout** commits the layout
+with the touch settings in one transaction, or neither.
+
+The engine keeps the applied record in archived `in_touchLayout`
+(`1|<landscape>|<portrait>`, nine `x,y,size,opacity,hidden` entries; positions
+are whole dp from the window's nearest edges). `ComputeLayout` reserves the
+placed controls first where the player put them, then gives the others their
+preset places or the nearest free ones, so the 48 dp targets, 8 dp gaps, edge
+margins and crosshair clearance hold for every control. A record that cannot
+fit the window (split-screen, a larger size) shows the preset instead.
+Hidden controls leave the visible set; faded ones draw at their opacity and at
+80% while pressed. `TouchLayout.java` ports the placement in the same float
+arithmetic for the preview, and a drop is stored as the snapped grid point
+when it fits there or as the spot placement chose, so the record always says
+what the editor showed.
+
+**Suspension save.** Android may end a backgrounded app without another call,
+and SDL blocks the engine thread as soon as the background event is handled.
+The background transition therefore writes single player as the `Suspended`
+autosave (`com_suspendSave`, default 1): no screenshot, which a backgrounded
+window cannot draw; it rolls over each time; and CONTINUE, which resumes the
+newest save, finds it after a restart. It is skipped silently where a save
+would be refused or would not resume cleanly: multiplayer, loading, demos,
+cinematics, death, a failed objective or nearly full storage.
+
+**Network resume.** A multiplayer client now learns how long the app was away.
+A stay of at least the 40-second time-out reconnects at once, since the server
+has dropped the client; before, the client waited out its own time-out behind
+a frozen view. After a shorter stay the backlog queued while away is dropped
+and only a packet received after the return proves the connection; without
+one within `net_resumeProbe` (5 s) the client reconnects. A failed reconnect
+shows the ordinary connection message. `net_resumeReconnect 0` turns this off.
+A listen server or a multi-view demo never reconnects.
+
+The first emulator run found why the client never heard of the return:
+multiplayer frames run `idSessionLocal::GuiFrameEvents`, never
+`idSessionLocal::Frame`, so `HandleAppResume` did not run while connected.
+The server's reply to the client's first packet then disconnected it with the
+ordinary message box. The same gap left Android's paused OpenAL device paused
+for the rest of a match: audio returned only after leaving multiplayer.
+`GuiFrameEvents` now handles the return too (the suspension is consumed once),
+which resumes the audio. A later run showed a second race: a disconnect the
+server queued when it dropped the client was read by the first network frame
+after the return. The SDL pump's foreground transition, which runs before any
+network processing, now tells the client (`Session_AppForeground`), and the
+client drops the queued backlog before reconnecting or probing. A third run
+showed the dropped channel's disconnect arriving after the reconnect had
+started, ending it during the challenge; for 10 seconds after a resume
+reconnect, a disconnect that arrives before the new connection exists is
+ignored and logged.
+
+**Quest flavor verification.** `verify_android_apk.py --variant quest` checks
+the headset build AND-05 will integrate: its own application ID, a
+nondebuggable signature, the phone's seven libraries, the `openq4-headset`
+marker, and a manifest requiring head tracking, requesting the OpenXR
+permission, opening the game with the immersive OpenXR and Quest categories
+and naming supported headsets. Phone and emulator APKs must carry none of
+these. No stage or APK may carry the OpenXR test runtime.
+`-Dandroid_headset=true` stages the variant; the phone Gradle host refuses
+that stage until the flavor's Gradle side lands.
+
+Checks: `android_touch_layout.py` runs the production header and
+`TouchLayout.java` over 3,402 window/density/size/preset/record cases and
+requires the same placements (0.02 px), flags and exact opacities, the same
+verdict on 33 record grammar cases (moved/unmoved pairs, percentages off the
+5% step, a hidden Pause, oversize records) and 22,680 editor drops whose stored
+records reproduce the shown positions; mutating either side's clearance or
+opacity fails it. `openq4-android-touch-controls` adds the edit rules (placed
+controls keep their spot, the rest move aside, every rule holds, the preset
+fallback is exact, malformed records leave the last good one).
+`android_touch_controls.py` drives the production glue: hidden controls leave
+the visible set and cannot be pressed, each orientation reads its own edits,
+a layout change releases held input, a malformed `in_touchLayout` warns and
+uses the preset. `android_touch_setup.py` covers the draft/Apply transaction
+(failed commits keep the drafts and the applied records), the Activity
+getter and the JNI layout read (grammar, size bound, exceptions, references).
+`android_setup_task.py` and `android_host_storage.py` cover the setup page
+argument. The retained CONTROLS test checks TOUCH LAYOUT is hidden without
+touch controls, shown and focusable with them, below the last binding, and
+asks for `controlsTouchLayout`; `ui_retained_gate.py` passes.
+`android_lifecycle.py` requires the save before SDL blocks, once per stay, no
+save on desktop, the client report from the pump and the multiplayer frame's
+resume. `async_client_resume.py` covers the reconnect, probe, stale packets,
+exclusions and the stale-disconnect window. `android_build.py` adds the Quest
+payload and manifest cases. Windows builds every target.
+
+The emulator probes ran on APK
+`f557c695e3e170bd9372059e4f0f76af5f5790656615e17555cc4d71bfcef124` (build
+2284) on the AOSP API 35 x86_64 AVD (Android 15, 4 KiB pages, SwiftShader).
+`--mode lifecycle` (report SHA-256
+`4b780eef8653ac685f507c9b214788152c70aecf2efa46830f71dba645231375`): the
+applied record placed Fire at the recorded 0.854, 0.806 of the 1920x1080
+window at 125%, hid Jump and faded Zoom to 20%; the edited controls moved the
+player 229 u; the Home intent backgrounded the app, which wrote the
+6,836,350-byte `Suspended` save; `am kill` ended the backgrounded process
+(`USER REQUESTED / KILL BACKGROUND`); the relaunched process loaded the save
+with the pose unchanged to 0.1 u and the same edited layout, then exited
+normally. `--mode resume` against this build's Windows dedicated server
+(reached from the AVD at the WSL host address): after 15 s away the client
+reported 14,775 ms, the connection survived and no reconnect or message box
+followed (report `de23e59908f1ca90003140f3fa117cf227db2efac670efab89a97fb0776b9745`);
+after 50 s it reconnected at once ("away 49 s, beyond the time-out"),
+ignored three disconnects from the dropped channel during the challenge and
+reloaded Q4DM1 without a message box (report
+`03fd4d1757c66c64edf7623c49225299d8a044c6fe79171ec452c0b0d73ce378`). The
+editor page opens straight from the game's request intent with its
+localized text and the labelled preview of the device's landscape screen.
+
+The WSL emulator build had stamped build 0, because its copied tree had no
+`.git`, and every save it wrote failed validation; giving that tree the
+worktree's git metadata fixed the build number. This affected only that
+local loop. Evidence is under `.tmp/android-evidence/2026-11-09-and01/` in
+the main checkout (`lifecycle`, `resume-15`, `resume-50`, the editor capture). Not qualified: physical phones (portrait
+play, the editor's touch interaction, suspend/process death/network resume
+on a real device and network), Adreno/Mali drivers, and the Quest flavor's
+Gradle side and headsets (AND-05). The S25 checks below follow.
+
+### S25 physical checks, 9 November 2026
+
+The test Galaxy S25 (SM-S931B, Android 16/API 36, `sun` platform) received a
+debug ARM64 build 2297 of this source over USB. The installed copy had been
+signed with an earlier round's debug key (`.tmp/a2/android-user/` in the main
+checkout), so the APK was re-signed with that key
+(`fad563ec2d9702b6ef43bfffbc57d93591e7ad8034946291f631f570cfc28530`) and
+updated in place; existing saves and settings were kept. A non-rooted phone
+will not let the shell start the internal game Activity, so the player tapped
+setup's play and Return to game buttons; everything else came from engine
+diagnostic commands, activity-manager intents and the rotation setting. The
+probe preserved and restored the setup preferences, configuration, log and
+rotation settings and removed its scripts and the test save.
+
+- **Layout, portrait, suspension save and process death** (report
+  `0137347aa771a65ef130628975a9ad200633a8401d1cbbebbc14c481759bd2a8`). In
+  landscape (2237x1080 after the cutout, 3 px/dp) the applied record placed
+  Fire at the recorded 0.785, 0.667 at 125%, hid Jump and faded Zoom to 20%;
+  touch commands moved the player 221 u. Turned upright through
+  `user_rotation`, the game continued in portrait (1080x2237) with the thumb
+  deck and an unedited portrait layout, as the record leaves it; touch moved
+  the player 162 u and released cleanly. Home wrote the 6,835,708-byte
+  `Suspended` save, `am kill` ended the backgrounded process
+  (`USER REQUESTED / KILL BACKGROUND`), and the relaunched game loaded the save
+  with the pose unchanged (0.0 u). The phone's captures show the edited
+  landscape overlay and the portrait deck; in portrait the raised weapon
+  control overlaps the armour readout, which is AND-04's open "readouts behind
+  a raised weapon control" item and occurs at 19.5:9 as well as 9:16. The
+  relaunch came back upright rather than in landscape, probably because
+  unlocking the phone reapplied its rotation.
+- **Multiplayer resume** (report
+  `69cb1fcfdd6b80e82b74938461bb492b8e9e1c65a40d3be49fa2fa5d08a91397`). Over
+  home Wi-Fi to this build's Windows dedicated server, the S25 joined Q4DM1,
+  went home for 57 s and returned: it reconnected at once ("away 57 s, beyond
+  the time-out"), ignored three disconnects from the dropped channel, received
+  a fresh challenge and reloaded the map with no message box.
+- **Layout editor by hand.** The first attempt lost a drag and a hide: tapping
+  a control to select it was treated as a drop that pinned it in place. With
+  taps limited to selection (a drag must exceed 8 dp) and editor logging, the
+  player dragged Fire, stepped its size to 125%, selected and hid Jump and
+  applied; the log and the saved preference agree
+  (`1|-68,168,125,35,0;*,*,100,35,1;...`), the engine's parser accepts that
+  record, and at 125% both implementations hold Fire inside the 24 dp edge
+  margin. The player's previous setup was restored afterwards.
+
+Evidence is under `.tmp/android-evidence/2026-11-09-and01/s25/` in the main
+checkout. Not covered: human-finger gameplay in portrait (movement used the
+engine's touch commands; earlier S25 rounds covered finger move/look/fire in
+landscape), audible resume (audio was disabled), a short multiplayer stay on
+the phone (covered on the emulator) and Adreno/Mali breadth, which AND-02 and
+AND-04 own.
+
+## Android device qualification (S25), 10 November 2026
+
+AND-02's device harness, `tools/tests/android_device_qualification.py`, now
+plays stock content on a physical phone without OS input. Setup gains a
+debuggable-only `diagnostic_launch` extra: `sp` or `mp` starts the game once
+setup's own installed-data check succeeds, and `hold` only keeps the screen on.
+Release builds ignore it. `android_setup_task.py` checks that gate in the
+production Java: debuggable versus release, the two modes, and that the launch
+waits for the data check. Setup now also keeps the screen on while it checks or
+extracts data. Before this, a phone's display timeout locked it mid-check and
+the run stalled behind the lock screen. The OpenAL backend now logs the
+device's negotiated attributes. The S25 and the API 35 emulator both report the
+OpenSL device at 48 kHz, with a 93 Hz refresh, 255 mono sources and 1 stereo
+source.
+
+**Device:** Galaxy S25 (SM-S931B), Android 16/API 36, SM8750 with Adreno 830,
+OpenGL ES 3.2, 16384-texel textures and ETC2/EAC. It has 11 GB of RAM and a
+4 KiB page size, and runs 2237x1080 after the cutout. It used debug ARM64 build
+2316: APK `0061ccff…efaa5` for the cold run and `11106cdf…5ba179` (the
+keep-screen-on change) for the warm run. Audio was on, using Android's own
+OpenAL Soft 1.25.2 through OpenSL in basic stereo. Both campaign runs
+preserved and restored the player's configuration and log, removed every
+script, save and capture they made, and left the existing saves untouched.
+
+**Campaign** (stock single player with sound): `hangar1`, `hangar2` and
+`mcc_landing` were played through each level's own end trigger, with inventory
+carried. Then `airdefense1`, `convoy1` and `process1` were loaded fresh. Each
+stage ran a 1,200-frame trace and a 15 s view sweep. Both runs completed with
+no fatal error and no low-memory event. The `process1` save reloaded in under
+0.7 s with the pose unchanged (0.0 u).
+
+| Stage | Load cold / warm | Mean fps | p99 cold / warm |
+| --- | --- | --- | --- |
+| hangar1 | 11.6 / 14.6 s | 60 | 23.0 / 21.6 ms |
+| hangar2 (trigger) | 7.4 / 7.6 s | 53 | 64.2 / 64.5 ms |
+| mcc_landing (trigger) | 14.7 / 12.6 s | 60 | 22.3 / 22.6 ms |
+| airdefense1 | 11.3 / 12.3 s | 60 | 21.2 / 22.8 ms |
+| convoy1 | 13.7 / 13.1 s | 60 | 27.8 / 28.2 ms |
+| process1 | — / 15.0 s | 27 | 82.0 / 82.1 ms |
+
+- **Cold vs warm cache.** The cold run moved the generated image cache aside
+  and rebuilt 93 MB of it. The warm run used the player's own cache, which it
+  extended from 85 MB to 127 MB. Load times stay within about 25% either way,
+  so image-cache generation is not the main load cost on this phone.
+- **Frame rate.** Frame rates are identical between the runs. Most stages hold
+  the 60 Hz cap. `hangar2`'s sweep crosses a costly view. `process1` is
+  render-bound at 27 fps, with draw work around 31 ms; that belongs to AND-04's
+  preset scope, not to correctness.
+- **Thermal.** Thermal status stayed at 0 (none), with the SoC at most 49.9 °C
+  and the battery at 32.2 °C.
+- **Memory.** App PSS peaked at 2.83 GB.
+- **Audio residency.** OpenAL held all decoded PCM, with no CPU-side PCM copy
+  retained. The peak was 171 MiB of PCM beside 81 MiB of compressed streams on
+  `mcc_landing`. That is 253 MiB of sample data, just under the 256 MiB audio
+  budget, and is the stage to watch.
+- **Warnings.** The 366 log warnings per run are mostly uppercase asset paths
+  that don't match the files' case on portable filesystems.
+
+The per-model limits in
+[`android-device-budgets.json`](android-device-budgets.json) are these
+measurements plus headroom, and both runs pass them.
+
+**Sustain and multiplayer (not finished):** the ten-minute sustain phase,
+including its memory-trim request, and the Q4DM1 listen server with bots were
+under way when the player disconnected the phone. The run was stopped and the
+phone restored: scripts removed, configuration checksum and log restored, no
+new saves left, app stopped. Both phases ran on the emulator only.
+
+Evidence (reports, logs, captures, traces and APK hashes) is under
+`.tmp/android-evidence/2026-11-10-and02/` in the main checkout. Still open for AND-02:
+
+- sustained thermal and frame budgets, the trim-memory reaction and
+  multiplayer on the phone;
+- an audible check and controller, mouse and keyboard input, which need the
+  player;
+- a Mali GPU and an API 24-floor device, which are unavailable for now.
+
+## Meta Quest flavor integration, 12 November 2026
+
+The archived Quest change (`65aa9bd88`) is integrated for AND-05 on the current
+renderer and OpenXR path, with the headset services it lacked, and checked on
+the diagnostic emulator against the test runtime. No headset was available, so
+nothing here qualifies a Quest.
+
+**Loader and session.** Meson builds the Khronos loader (1.1.65) with
+`XR_OS_ANDROID`, jnipp, the Android JNI wrappers and `android_utilities.cpp`
+for the Quest flavor (`-Dandroid_headset=true`) and the diagnostic x86_64
+emulator only; phones never link it. `Sys_AndroidJavaHandles` hands OpenXR the
+Java VM and a global reference to the activity for `xrInitializeLoaderKHR` and
+`XR_KHR_android_create_instance`. The Android loader reads no environment, so
+`vr_runtimeJson` reaches it as an `XR_EXT_loader_init_properties` property;
+only the emulator check sets it. The session binds the GLES module's EGL
+context through `XR_KHR_opengl_es_enable`, and swapchains carry the ES image
+type.
+
+**Presentation.** The GLES module presents with the OpenGL presentation code,
+and GLES_D3's scene present and render check now honour the redirected default
+target. An sRGB swapchain image is written with `GL_EXT_sRGB_write_control`
+off or, without it, through a draw that decodes the engine's gamma-encoded
+pixels. Review of the archived draw found it left the GLES program cache and
+texture unit 0 believing their earlier state, so the next frame could skip
+binding its program or texture; the draw now invalidates both and the GL state
+cache.
+
+**Headset services (new).** Where the runtime lists them, the engine chooses
+the refresh rate (`XR_FB_display_refresh_rate`, `vr_refreshRate`: the fastest
+offered rate at or below the request), holds the CPU and GPU level
+(`XR_EXT_performance_settings`, `vr_performanceLevel`, sustained high by
+default), logs thermal reports and shows them in `vr_status`, and names the
+frame thread (`XR_KHR_android_thread_settings`). `VR_ChooseRefreshRate` and
+`VR_PerformanceSettingsLevel` are covered by the native VR maths test, and the
+lifecycle harness checks that a lost session or instance drops their state.
+
+**Package.** Gradle `-Popenq4Quest=true` packages the Quest stage as
+`com.darkmatter.openq4.quest` under `builddir/android-apk-quest/`. Its manifest
+is generated from the phone manifest: head tracking, the OpenXR permissions
+and runtime-broker queries, the supported headsets, focus awareness, the 2D
+category on setup, and the Quest VR and Khronos immersive categories on the
+game. A build carrying the `openq4-headset` marker starts with `vr_enable 1`,
+the touch controls and window mirror off and the window landscape; setup hides
+the touch Controls page. The test runtime now builds for Android (GLES
+swapchains), offers the refresh-rate and performance extensions on request and
+scripts thermal reports. Only the emulator's debug APK may carry it
+(`-Popenq4XrTestRuntime`), and `verify_payload` admits it by its exact bytes.
+
+**Builds.** NDK r30 builds in WSL of build 2398 (HEAD `6cf523a01` plus this
+change, with other sessions' uncommitted edits held at their base):
+
+- the x86_64 emulator stage with OpenXR, packaged as a debug APK with the test
+  runtime;
+- the arm64-v8a Quest stage (variant `quest`, the marker, the seven libraries,
+  no test runtime), packaged as a release APK (versionCode 14001, API 24 to
+  35) and signed with a one-day throwaway rehearsal key.
+  `verify_android_apk.py --variant quest` passes its certificate, manifest,
+  16 KiB ELF/ZIP alignment and exact payload checks.
+
+**Emulator VR check.** `android_emulator_smoke.py --mode vr` on the API 35
+x86_64 AVD (SwiftShader, OpenGL ES 3.0). The test runtime offered 72, 90 and
+120 Hz, starting at 72, and performance levels.
+
+- The engine found the ES runtime with both services, held the CPU and GPU at
+  sustained high and asked for 90 Hz; the headset reported 90 Hz (was 72).
+  The session ran 640x704 eyes and a 1920x1080 virtual screen on the STAGE
+  space with the Touch controller profile.
+- SwiftShader has no `GL_EXT_sRGB_write_control`, so the decoding draw ran.
+- In Air Defense 1 both eyes are lit and differ by the eye offset, a scripted
+  30-degree head turn moves the view, and the HUD is on the virtual screen.
+- The scripted GPU thermal warning reached the log and `vr_status`; setting
+  `vr_refreshRate 72` in play asked again and the headset changed to 72 Hz.
+- Quitting closed the session and destroyed the instance.
+
+Also passing: `android_build.py` (20 tests, three new), `openxr_vr_contract.py`,
+`openxr_lifecycle.py`, the native VR maths test, and the Android host storage,
+interface, save path, setup and touch checks, on HEAD plus this change.
+
+**Found, not changed.** At quit, after BSE shutdown, Android's HWUI worker
+threads abort on a destroyed mutex (`FORTIFY: pthread_mutex_lock called on a
+destroyed mutex`, SIGABRT in `hwuiTask1`), although the activity manager
+records a clean exit. The 8 and 9 November emulator runs, without VR, show the
+same abort, so it predates this change. Fixed on 13 November; see
+[Android quit abort](#android-quit-abort-13-november-2026).
+
+Evidence (the run's logs, report and captures, the Quest manifest dump and
+verifier output, the rehearsal certificate and APK hashes) is under
+`.tmp/android-evidence/2026-11-12-and05/` in the main checkout. Not qualified,
+and needing a headset: the Adreno sRGB write path, Horizon OS's launch from
+the setup panel into VR, controller and menu interaction, comfort, recovery
+across the system menu, boundary and sleep, sustained refresh and thermal
+budgets, installation and asset import on the headset, and the distribution
+decision.
+
+## Android quit abort, 13 November 2026
+
+Every Android quit since at least 8 November, with or without VR, ended in an
+abort just after the engine's `BSE Shutdown` banner: `FORTIFY:
+pthread_mutex_lock called on a destroyed mutex` in `hwuiTask0` and `hwuiTask1`,
+then SIGABRT and a crash dump. The activity manager still recorded `EXIT_SELF`
+with status 0, because the engine's thread usually finished exiting first.
+
+**Cause.** `Posix_Exit` ended the process with `exit()` once shutdown was done.
+`exit()` runs the static destructors of every library in the process,
+Android's own included. HWUI, Android's UI renderer, keeps its worker pool
+(`android::uirenderer::CommonPool`) in a function-local static and never joins
+its two detached worker threads. The pool's destructor wakes the workers and
+then destroys their mutex; they lock it again, and bionic aborts. openQ4 owns
+neither the object nor the threads. The 12 November APK reproduced it on the
+API 35 emulator, quitting from the main menu:
+
+- the destroyed mutex (`0x781e83e02ab8`) is in `libhwui.so`'s `.bss`, at
+  `0xc02ab8` from its load address;
+- in that library, `CommonPool::instance()` builds the pool at `0xc02aa0` and
+  registers its destructor with `__cxa_atexit`, `CommonPool::post` locks
+  `0xc02ab8`, and `~CommonPool` notifies the workers' condition variable before
+  destroying the mutex at offset `0x18`;
+- a thread dump of the running game shows both `hwuiTask` threads in
+  `CommonPool`'s worker lambda, waiting on that condition variable.
+
+**Fix.** On Android, `Posix_Exit` now flushes stdio and ends the process with
+`_exit()`, keeping the exit status. By then common shutdown has closed the log,
+configuration and saves, the fatal-error breadcrumb has been written with
+`write()`, and a fatal error's console wait has already finished. Nothing
+openQ4 needs is left to a destructor at that point. Desktop POSIX builds still
+use `exit()`. The emulator
+smoke now fails if logcat shows a libc abort or FORTIFY failure in any thread of
+the engine's processes, so the exit record alone can no longer hide one.
+`android_build.py` pins both the Android exit and the logcat check.
+
+**Check.** NDK r30 x86_64 build of HEAD `6613b645b` plus this change (other
+sessions' uncommitted edits held at their base), as emulator debug APK
+`f7b8c214…daaba3`. `android_emulator_smoke.py --mode sp` passes on the same AVD
+with the new check: after `BSE Shutdown` the process exits 31 ms later with no
+libc abort, and the activity manager records `EXIT_SELF` with status 0. Run on
+the capture from the old APK, the check reports its two FORTIFY lines and the
+SIGABRT. `android_build.py` and the other checks that read `posix_main.cpp`
+pass. Evidence (the old APK's maps, thread dump, logcat and `libhwui`
+disassembly, and the fixed run's report and logs) is under
+`.tmp/android-evidence/2026-11-13-quit-abort/` in the main checkout.

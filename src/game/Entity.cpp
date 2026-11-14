@@ -12,6 +12,32 @@
 #include "Trigger.h"
 // RAVEN END
 
+static void CorrectAwakeningMissionWaypoint( idEntity *ent ) {
+	if ( gameLocal.isMultiplayer ||
+		!FS_AwakeningActive() ||
+		idStr::Icmp( ent->spawnArgs.GetString( "classname" ), "target_null" ) != 0 ) {
+		return;
+	}
+	// The recovered M01 waiting point lines Navajas up with the opened north
+	// door leaf. Wait in the clear approach so the next move crosses the opening.
+	// Use existing spawn/restore callbacks: adding a new class restore layer
+	// would change the synchronization markers in legacy saves.
+	if ( gameLocal.mapFileNameStripped.Icmp( "m01_stranarus_trench2" ) == 0 &&
+		ent->name.Icmp( "m04_trench_unit2_navajas_node_seq_1" ) == 0 &&
+		ent->GetPhysics()->GetOrigin().Compare( idVec3( -1300, -3200, 230 ), 0.01f ) ) {
+		// Preserve a mapper's revised waypoint rather than overriding it.
+		ent->GetPhysics()->SetOrigin( idVec3( -1300, -3424, 230 ) );
+	}
+	// Darnell and Mitchell stand on either side of this M02 destination before
+	// lifting the door. Tak cannot fit between their collision bounds, so wait
+	// in front of them before playing his authored duck-under animation.
+	if ( gameLocal.mapFileNameStripped.Icmp( "m02_trianfac" ) == 0 &&
+		ent->name.Icmp( "tak_door_pos_before" ) == 0 &&
+		ent->GetPhysics()->GetOrigin().Compare( idVec3( 1713, -1686, 1248 ), 0.01f ) ) {
+		ent->GetPhysics()->SetOrigin( idVec3( 1713, -1648, 1248 ) );
+	}
+}
+
 /*
 ===============================================================================
 
@@ -726,6 +752,7 @@ void idEntity::Spawn( void ) {
 	fl.persistAcrossInstances = false;
 // bgeisler: added
 	fl.triggerAnim = spawnArgs.GetBool( "trigger_anim" );
+	CorrectAwakeningMissionWaypoint( this );
 
 	// precache decls
 	declManager->FindType( DECL_ENTITYDEF, "damage_crush", false, false );
@@ -779,6 +806,57 @@ idEntity::~idEntity( void ) {
 	FreeSoundEmitter( false );
 
 	gameLocal.UnregisterEntity( this );
+}
+
+/*
+================
+idEntity::WriteFlagBytes
+
+The entity flags as the bytes a raw copy of the struct wrote: one bit per flag
+in declaration order (SaveCodec_WriteFlagBytes).
+================
+*/
+void idEntity::WriteFlagBytes( idSaveGame *savefile ) const {
+	// One bit per flag in declaration order: the bytes a raw copy of the struct wrote.
+	static_assert( sizeof( fl ) == ( 20 + 7 ) / 8, "flag struct layout changed" );
+	const bool flBits[] = {
+		fl.notarget, fl.noknockback, fl.takedamage, fl.hidden, fl.bindOrientated,
+		fl.solidForTeam, fl.forcePhysicsUpdate, fl.selected, fl.neverDormant, fl.isDormant,
+		fl.hasAwakened, fl.networkSync, fl.networkStale, fl.triggerAnim, fl.usable,
+		fl.isAIObstacle, fl.persistAcrossInstances, fl.exitedVehicle, fl.allowAutoBlink,
+		fl.quickBurn
+	};
+	SaveCodec_WriteFlagBytes( *savefile, flBits );
+}
+
+/*
+================
+idEntity::ReadFlagBytes
+================
+*/
+void idEntity::ReadFlagBytes( idRestoreGame *savefile ) {
+	bool flBits[ 20 ];
+	SaveCodec_ReadFlagBytes( *savefile, flBits );
+	fl.notarget = flBits[ 0 ];
+	fl.noknockback = flBits[ 1 ];
+	fl.takedamage = flBits[ 2 ];
+	fl.hidden = flBits[ 3 ];
+	fl.bindOrientated = flBits[ 4 ];
+	fl.solidForTeam = flBits[ 5 ];
+	fl.forcePhysicsUpdate = flBits[ 6 ];
+	fl.selected = flBits[ 7 ];
+	fl.neverDormant = flBits[ 8 ];
+	fl.isDormant = flBits[ 9 ];
+	fl.hasAwakened = flBits[ 10 ];
+	fl.networkSync = flBits[ 11 ];
+	fl.networkStale = flBits[ 12 ];
+	fl.triggerAnim = flBits[ 13 ];
+	fl.usable = flBits[ 14 ];
+	fl.isAIObstacle = flBits[ 15 ];
+	fl.persistAcrossInstances = flBits[ 16 ];
+	fl.exitedVehicle = flBits[ 17 ];
+	fl.allowAutoBlink = flBits[ 18 ];
+	fl.quickBurn = flBits[ 19 ];
 }
 
 /*
@@ -914,6 +992,11 @@ void idEntity::Restore( idRestoreGame *savefile ) {
 	if ( entityNumber != ENTITYNUM_NONE && entityNumber != restoredEntityNumber ) {
 		savefile->Error( "idEntity::Restore: entity number %d does not match registered number %d", restoredEntityNumber, entityNumber );
 	}
+	// An entity missing from the master table has no number of its own. Taking
+	// the saved one would alias references to the entity registered there.
+	if ( entityNumber == ENTITYNUM_NONE && restoredEntityNumber != ENTITYNUM_NONE ) {
+		savefile->Error( "idEntity::Restore: entity number %d is not registered in the entity table", restoredEntityNumber );
+	}
 	entityNumber = restoredEntityNumber;
 	savefile->ReadInt( entityDefNumber );
 
@@ -1003,7 +1086,7 @@ void idEntity::Restore( idRestoreGame *savefile ) {
 	forwardDamageEnt.Restore ( savefile );
 // RAVEN END
 
-	savefile->ReadStaticObject( defaultPhysicsObj );
+	savefile->ReadPhysicsObject( defaultPhysicsObj, this );
 	defaultPhysicsObj.SetSelf( this );
 	RestorePhysics( &defaultPhysicsObj );
 
@@ -1023,17 +1106,22 @@ void idEntity::Restore( idRestoreGame *savefile ) {
 		signals = new signalList_t;
 		for( i = 0; i < NUM_SIGNALS; i++ ) {
 			savefile->ReadInt( num );
-			if ( num < 0 || num > MAX_SAVEGAME_ENTITY_REFS ) {
+			// SetSignal never holds more than MAX_SIGNAL_THREADS, and Signal()
+			// copies a list into that many slots.
+			if ( num < 0 || num > MAX_SIGNAL_THREADS ) {
 				savefile->Error( "idEntity::Restore: invalid signal count %d for signal %d on entity '%s'", num, i, name.c_str() );
 			}
-			signals->signal[ i ].SetNum( num );
+			// Failed-load teardown still raises SIG_REMOVED, so the list may hold
+			// only entries whose function resolved.
 			for( j = 0; j < num; j++ ) {
-				savefile->ReadInt( signals->signal[ i ][ j ].threadnum );
+				signal_t sig;
+				savefile->ReadInt( sig.threadnum );
 				savefile->ReadString( funcname );
-				signals->signal[ i ][ j ].function = gameLocal.program.FindFunction( funcname );
-				if ( !signals->signal[ i ][ j ].function ) {
+				sig.function = gameLocal.program.FindFunction( funcname );
+				if ( !sig.function ) {
 					savefile->Error( "Function '%s' not found", funcname.c_str() );
 				}
+				signals->signal[ i ].Append( sig );
 			}
 		}
 	}
@@ -1047,6 +1135,7 @@ void idEntity::Restore( idRestoreGame *savefile ) {
 
 	savefile->ReadInt( instance );
 	savefile->ReadInt( clipWorld );
+	CorrectAwakeningMissionWaypoint( this );
 
 	// precache decls
 	declManager->FindType( DECL_ENTITYDEF, "damage_crush", false, false );
@@ -1060,6 +1149,13 @@ void idEntity::PrepareFailedRestoreShutdown( void ) {
 	bindBody = -1;
 	teamMaster = NULL;
 	teamChain = NULL;
+
+	// SIG_REMOVED would run script threads that were only partly restored.
+	if ( signals ) {
+		for ( int i = 0; i < NUM_SIGNALS; i++ ) {
+			signals->signal[ i ].Clear();
+		}
+	}
 }
 
 void idEntity::RestoreBindingLinks( idRestoreGame *savefile ) {
@@ -3735,6 +3831,11 @@ idEntity::RestorePhysics
 */
 void idEntity::RestorePhysics( idPhysics *phys ) {
 	assert( phys != NULL );
+	// A restored physics object belongs to the entity restoring it. The saved
+	// owner pointer is never trusted: a damaged one would let teardown reach
+	// another, possibly deleted, entity. idItem and the default physics already
+	// re-attached themselves this way.
+	phys->SetSelf( this );
 	// restore physics pointer
 	physics = phys;
 }
@@ -3868,9 +3969,19 @@ bool idEntity::RunPhysics( void ) {
 
 		// if the master pusher has a "blocked" function, call it
 		Signal( SIG_BLOCKED );
+// openQ4 BEGIN
+		// The mover team-blocked handlers delete some blockers on the spot
+		// (ProcessEvent( &EV_Remove )), so look the blocker up again before
+		// the part handler damages or names it.
+		idEntityPtr<idEntity> blocker;
+		blocker = blockingEntity;
 		ProcessEvent( &EV_TeamBlocked, blockedPart, blockingEntity );
-		// call the blocked function on the blocked part
-		blockedPart->ProcessEvent( &EV_PartBlocked, blockingEntity );
+		blockingEntity = blocker.GetEntity();
+		if ( blockingEntity != NULL ) {
+			// call the blocked function on the blocked part
+			blockedPart->ProcessEvent( &EV_PartBlocked, blockingEntity );
+		}
+// openQ4 END
 		return false;
 	}
 
@@ -4972,6 +5083,29 @@ bool idEntity::HandleGuiCommands( idEntity *entityGui, const char *cmds ) {
 // For some reason the semi colon is used as a delimeter so we need the above code
 				rvScriptFuncUtility utility;
 				if( utility.Init(token2) > SFU_ERROR ) {
+					// The recovered M02 test GUI can replay the Tank introduction
+					// on another click, even after combat starts. Consume this one
+					// console and show its authored inactive counterpart. Existing
+					// post-introduction saves are recognized by the visible boss;
+					// no suspended script or save layout needs to change.
+					if ( !gameLocal.isMultiplayer &&
+						FS_AwakeningActive() &&
+						gameLocal.mapFileNameStripped.Icmp( "m02_trianfac" ) == 0 &&
+						entityGui->name.Icmp( "boss_screen_4_on_1" ) == 0 &&
+						token2.Icmp( "BringOnTheTank" ) == 0 ) {
+						idEntity *boss = gameLocal.FindEntity( "core_boss" );
+						const bool alreadyStarted = entityGui->spawnArgs.GetBool( "gui_noninteractive" ) ||
+							gameLocal.inCinematic || ( boss && !boss->IsHidden() );
+						entityGui->spawnArgs.SetBool( "gui_noninteractive", true );
+						UpdateGuiParms( entityGui->renderEntity.gui[0], &entityGui->spawnArgs );
+						if ( idEntity *inactive = gameLocal.FindEntity( "boss_screen_4_off" ) ) {
+							entityGui->Hide();
+							inactive->Show();
+						}
+						if ( alreadyStarted ) {
+							continue;
+						}
+					}
 					utility.InsertEntity( entityGui, 0 );
 					utility.CallFunc( &entityGui->spawnArgs );
 				}
@@ -5632,15 +5766,16 @@ void idEntity::Event_JKXRemove( const char *target, const char *source ) {
 			continue;
 		}
 		matched			 = true;
-		idFuncAASObstacle *obstacle = entity->Cast<idFuncAASObstacle>( );
+		idFuncAASObstacle *obstacle =
+			( entity->IsType( idFuncAASObstacle::Type ) ? static_cast<idFuncAASObstacle *>( entity ) : NULL );
 		if ( obstacle != NULL ) {
 			obstacle->SetState( false );
 		}
-		rvEffect *fuel = entity->Cast<rvEffect>( );
+		rvEffect *fuel = ( entity->IsType( rvEffect::Type ) ? static_cast<rvEffect *>( entity ) : NULL );
 		if ( fuel != NULL && fuel->spawnArgs.GetBool( "jkx_fuel_pulse" ) ) {
 			fuel->RetireJKXFuelPulses( );
 		}
-		idTrigger_Hurt *hazard = entity->Cast<idTrigger_Hurt>( );
+		idTrigger_Hurt *hazard = ( entity->IsType( idTrigger_Hurt::Type ) ? static_cast<idTrigger_Hurt *>( entity ) : NULL );
 		if ( hazard != NULL && hazard->spawnArgs.GetBool( "jkx_walkway_hurt" ) ) {
 			hazard->Disable( );
 		}
@@ -5666,7 +5801,7 @@ void idEntity::Event_JKXKill( const char *target, const char *source ) {
 	if ( idStr::Icmp( target, "self" ) == 0 ) {
 		victim = this;
 	} else if ( idStr::Icmp( target, "enemy" ) == 0 ) {
-		const idAI *actor = Cast<idAI>( );
+		const idAI *actor = IsType( idAI::Type ) ? static_cast<const idAI *>( this ) : NULL;
 		if ( actor != NULL ) {
 			victim = actor->GetEnemy( );
 		}

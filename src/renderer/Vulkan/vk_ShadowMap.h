@@ -19,8 +19,9 @@ typedef struct classicInteractionDomainView_s classicInteractionDomainView_t;
 	ownerships of every admitted point light. Exact-signature opaque
 	static-only passes may reuse resident depth: projected entries copy
 	between transfer-only cache images and the current atlas tile, while point
-	entries retain identity-owned cubes. Projected maps compose live moving and
-	cutout casters over static depth; point maps with live casters regenerate.
+	entries retain identity-owned cubes. Both compose live moving and cutout
+	casters over static depth: projected maps over the restored tile, point
+	maps over a scratch copy of the resident cube (r_shadowMapPointCompose).
 	Each prepared light carries
 	the retail LOCAL/GLOBAL receiver ownership split: LOCAL maps contain global
 	casters, while GLOBAL maps contain global + local casters. Include after
@@ -28,6 +29,9 @@ typedef struct classicInteractionDomainView_s classicInteractionDomainView_t;
 
 ===============================================================================
 */
+
+// Pipeline and rendering metadata must select the same optional stencil attachment.
+bool VK_ShadowMap_UseStencilAttachment();
 
 typedef enum vkShadowReceiverPass_e {
 	VK_SHADOW_RECEIVER_LOCAL = 0,
@@ -46,7 +50,10 @@ typedef enum vkShadowReceiverPass_e {
 static const int VK_SHADOW_MAX_LIGHTS = 256;
 static const int VK_SHADOW_MAX_POINT_CUBES =
 	VK_SHADOW_MAX_LIGHTS * VK_SHADOW_RECEIVER_PASS_COUNT;
-static const int VK_SHADOW_MAX_CACHE_SLOTS = 16;
+// Resident cache records of either class. Point cubes set the bound (a dense
+// stock view lights forty point lights, and one without a slot re-renders six
+// faces every view); the projected cvar still stops at sixteen.
+static const int VK_SHADOW_MAX_CACHE_SLOTS = SHADOWMAP_POINT_CACHE_MAX_SLOTS;
 
 // Per-receiver-pass resource state. resourcePass identifies the pass that
 // owns/rendered the contents; when no local casters exist the LOCAL and
@@ -54,18 +61,36 @@ static const int VK_SHADOW_MAX_CACHE_SLOTS = 16;
 typedef struct vkShadowPassState_s {
 	bool				valid;
 	vkShadowReceiverPass_t resourcePass;
+	bool				unionLocalDepth; // fresh PCSS GLOBAL stores only local casters
 	bool				cacheHit;		// exact resident entry supplies this pass
 	bool				cacheUpdate;	// fresh render will publish this entry
-	bool				composeDynamic;	// projected only: the cached tile holds STATIC
-									// depth, and this view's dynamic casters are drawn
-									// over it after publication/restore (the GL
-									// SHADOWMAP_RENDER_COMPOSE_DYNAMIC contract)
+	bool				composeDynamic;	// the cached entry holds STATIC depth, and this
+									// view's dynamic casters are drawn over it after
+									// publication/restore (the GL
+									// SHADOWMAP_RENDER_COMPOSE_DYNAMIC contract): over
+									// the atlas tile for a projected light, over a
+									// scratch copy of the resident cube for a point one
+	bool				sharesStatic;	// GLOBAL pass of a light whose local casters are all
+									// live: its static depth is the LOCAL pass's resident
+									// entry (cacheEntry names it), restored or published
+									// by that pass in the same view. This pass owns no
+									// entry and renders no static depth: it composes its
+									// live casters over a copy, in a scratch cube for a
+									// point light and in its atlas block for a projected one
 	int					cacheEntry;	// class-specific resident slot, -1 when uncached
 	int					cacheSignature;
 	int					tileX;			// atlas block origin, image (top-left) coordinates
 	int					tileY;
-	int					cubeIndex;		// point cube pool slot (pointLight only)
+	int					cubeIndex;		// point cube pool slot (pointLight only): an
+									// uncached map, or the composed copy receivers
+									// sample while cacheEntry stays its static source
 	VkDescriptorSet		pointSet;		// cube set-7 descriptor set for the active frame slot (pointLight only)
+	VkDescriptorSet		residentSet;	// projected exact hit read where it lives: the cache
+									// entry's own set-7 descriptor set for the active frame
+									// slot. atlasRects then address that image, the pass
+									// holds no atlas block and tileX/tileY stay 0
+	float				invMapSize;		// projected: 1 / edge of the image atlasRects address,
+									// the atlas or the resident block
 	float				atlasRects[ SHADOWMAP_PROJECTED_MAX_CASCADES ][ 4 ];
 										// composed per-cascade UV rects; v spans inverted
 	// r_shadowMapTranslucentMoments: this ownership's translucent casters

@@ -12,15 +12,13 @@ def main():
     target = ROOT / '.tmp/audio/subtitle-tests'
     target.mkdir(parents=True, exist_ok=True)
     source = (ROOT / 'src/sound/snd_emitter.cpp').read_text()
-    # The transcript lookup the overlay and the s_logSpeech audit share, then the cue selection.
+    # The transcript lookup the overlay and the s_logSpeech audit share, then the cue selection
+    # with authored captions, untranscribed markers and held tails.
     (target / 'SoundSubtitlesUnderTest.inc').write_text('\n'.join(body(source, signature) for signature in (
-        'static const rvDeclLipSync* SoundDeclaredLipSync(', 'static const char* SoundTranscriptText(',
-        'int idSoundWorldLocal::GetSubtitles(')))
-    # Keep this standalone test on the production idStr, idList and idMath.
-    # Only the idLib service hooks needed by the string code live in the test.
-    strings = (ROOT / 'src/idlib/Str.cpp').read_text(encoding='latin-1')
-    (target / 'SubtitlePagingStringsUnderTest.inc').write_text('\n'.join(body(strings, signature) for signature in (
-        'void idStr::ReAllocate(', 'void idStr::FreeData(', 'int idStr::Cmp(')), encoding='utf-8')
+        'static const rvDeclLipSync* SoundDeclaredLipSync(', 'static bool SoundSubtitleTextUsable(',
+        'static const char* SoundTranscriptText(', 'static bool SoundChannelSubtitle(', 'static void SoundKeepNewestSubtitle(',
+        'void idSoundWorldLocal::RememberSubtitleTail(', 'void idSoundWorldLocal::ForgetSubtitleTails(',
+        'int idSoundWorldLocal::GetSubtitles(', 'void SoundDialogueVoices_f(')))
     compiler = os.environ.get('CXX', 'clang++')
     for name in ('SoundSubtitlesTest', 'SubtitlePagingTest'):
         exe = target / (name + ('.exe' if os.name == 'nt' else ''))

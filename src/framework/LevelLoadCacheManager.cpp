@@ -23,6 +23,26 @@ any cached payload can be accepted.
 #include "LevelLoadPipeline.h"
 #include "File.h"
 
+#if defined( __ANDROID__ )
+// Android NDK libc++'s <sstream>/<locale> internals call vsnprintf/snprintf
+// and use the INT_MAX macro. idlib breaks both inside standard headers:
+// Str.h redirects the printf names by macro, and math/Math.h #undefs
+// INT_MAX/INT_MIN to reuse the names as idMath members. Undo the redirect and
+// restore the macro before the standard includes. Safe in this one TU: the
+// idlib headers are fully included above, and this file uses neither the
+// printf names nor idMath::INT_MAX (which the macro would mangle) itself.
+#if defined( snprintf )
+	#undef snprintf
+#endif
+#if defined( vsnprintf )
+	#undef vsnprintf
+#endif
+#ifndef INT_MAX
+	#define INT_MAX 2147483647
+#endif
+
+#endif
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -995,11 +1015,23 @@ idFile *idLevelLoadCacheManager::OpenPreloadedSource( const char *path,
 }
 
 bool idLevelLoadCacheManager::GeneratedCacheReadsEnabled( const generatedCacheKind_t kind ) const {
-	return impl != nullptr && com_levelLoadModernization.GetBool() &&
-		com_levelLoadCache.GetBool() && IsValidCacheKind( kind );
+	if ( impl == nullptr || !com_levelLoadModernization.GetBool() ) {
+		return false;
+	}
+	// The game module reads its own animation cache under
+	// g_useGeneratedAnimCache; com_levelLoadCache has never governed it.
+	if ( kind == GENERATED_CACHE_ANIMATION ) {
+		return true;
+	}
+	return com_levelLoadCache.GetBool() && IsValidCacheKind( kind );
 }
 
 bool idLevelLoadCacheManager::GeneratedCacheWritesEnabled( const generatedCacheKind_t kind ) const {
+	// only the envelope kinds are written here; the game module writes its
+	// animation cache itself under g_writeGeneratedAnimCache
+	if ( !IsValidCacheKind( kind ) ) {
+		return false;
+	}
 	return GeneratedCacheReadsEnabled( kind ) && com_levelLoadCacheWrite.GetBool();
 }
 
@@ -1007,7 +1039,7 @@ idFile *idLevelLoadCacheManager::OpenGeneratedCacheRead(
 		const generatedCacheKind_t kind, const char *sourcePath,
 		const unsigned int parserVersion, const char *settingsKey,
 		const char *contentKey ) {
-	if ( !GeneratedCacheReadsEnabled( kind ) || parserVersion == 0 ) {
+	if ( !IsValidCacheKind( kind ) || !GeneratedCacheReadsEnabled( kind ) || parserVersion == 0 ) {
 		return nullptr;
 	}
 	std::string normalized;

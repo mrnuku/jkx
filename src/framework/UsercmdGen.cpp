@@ -32,6 +32,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "NativeInputDispatch.h"
 #include "PresentationLook.h"
 #include "Session_local.h"
+#include "VRSystemLocal.h"
 #include "../idlib/NumericString.h"
 #include "../ui/RetainedUI.h"
 #ifdef __ANDROID__
@@ -126,6 +127,7 @@ typedef enum {
 	UB_WEAPONWHEEL,
 	UB_QUICKCHAT,
 	UB_USE,
+	UB_HOOK,
 
 	UB_IMPULSE0,
 	UB_IMPULSE1,
@@ -217,21 +219,22 @@ userCmdString_t userCmdStrings[] = {
 	{ "_moveLeft", UB_MOVELEFT },
 	{ "_moveRight", UB_MOVERIGHT },
 
-	{ "_attack", UB_ATTACK },
-	{ "_speed", UB_SPEED },
-	{ "_zoom", UB_ZOOM },
-	{ "_showScores", UB_SHOWSCORES },
-	{ "_mlook", UB_MLOOK },
-	{ "_weaponWheel", UB_WEAPONWHEEL },
-	{ "_quickChat", UB_QUICKCHAT },
 	{ "_use", UB_USE },
 	{ "_force", UB_FORCE },
 	{ "_forceGrip", UB_FORCE_GRIP },
 	{ "_forceLightning", UB_FORCE_LIGHTNING },
-	{ "_altattack", UB_ZOOM }, // the Awakening's name for zoom / alternate fire
-	{ "_ingameStats", UB_BUTTON5 },
-	{ "_voiceChat", UB_BUTTON6 },
-	{ "_tourney", UB_BUTTON7 },
+	{ "_attack",		UB_ATTACK },
+	{ "_speed",			UB_SPEED },
+	{ "_zoom",			UB_ZOOM },
+	{ "_showScores",	UB_SHOWSCORES },
+	{ "_mlook",			UB_MLOOK },
+	{ "_weaponWheel",	UB_WEAPONWHEEL },
+	{ "_quickChat",		UB_QUICKCHAT },
+	{ "_hook",			UB_HOOK },		// openQ4: Classic ruleset grappling hook
+	{ "_altattack",		UB_ZOOM },		// the Awakening's name for zoom / alternate fire
+	{ "_ingameStats",	UB_BUTTON5 },
+	{ "_voiceChat",		UB_BUTTON6 },
+	{ "_tourney",		UB_BUTTON7 },
 
 	{ "_button0", UB_BUTTON0 },
 	{ "_button1", UB_BUTTON1 },
@@ -444,6 +447,7 @@ private:
 
 	void			Mouse( void );
 	void			MouseProbe( void );
+	int				MovementProbe( void );
 	bool			PresentationLookRate( float &yawRate, float &pitchRate );
     void MouseEvent(int action,int value);
 	void			Keyboard( void );
@@ -534,6 +538,8 @@ private:
 	static idCVar	in_presentationView;
 	static idCVar	in_presentationViewProbe;
 	static idCVar	in_presentationViewProbeZoom;
+	static idCVar	in_presentationViewProbeAttack;
+	static idCVar	in_movementProbe;
 };
 
 idCVar idUsercmdGenLocal::in_yawSpeed( "in_yawspeed", "140", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT, "yaw change speed when holding down _left or _right button" );
@@ -563,6 +569,8 @@ idCVar idUsercmdGenLocal::cl_mouseSensCap( "cl_mouseSensCap", "0", CVAR_SYSTEM |
 idCVar idUsercmdGenLocal::in_presentationView( "in_presentationView", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "late look: turn the drawn view with mouse, gyro, look-key and stick input on every presented frame instead of up to a 60 Hz tick later; aiming, firing and the network still use the authoritative usercmd" );
 idCVar idUsercmdGenLocal::in_presentationViewProbe( "in_presentationViewProbe", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_FLOAT, "development probe: synthetic horizontal mouse counts per second, delivered through the ordinary mouse path for no-input latency measurements; requires cheats" );
 idCVar idUsercmdGenLocal::in_presentationViewProbeZoom( "in_presentationViewProbeZoom", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_BOOL, "development probe: hold the zoom button, for no-input zoomed late-look measurements; requires cheats" );
+idCVar idUsercmdGenLocal::in_presentationViewProbeAttack( "in_presentationViewProbeAttack", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_BOOL, "development probe: hold the attack button, so muzzle flashes, view lights and tracers can be reviewed under late look without input; requires cheats" );
+idCVar idUsercmdGenLocal::in_movementProbe( "in_movementProbe", "", CVAR_SYSTEM | CVAR_CHEAT, "development probe: hold the named movement buttons (_forward, _back, _moveLeft, _moveRight, _moveUp, _moveDown, and the Classic ruleset's _hook, separated by spaces) the way held keys would, so swimming, wading and the grappling hook can be qualified without input; requires cheats" );
 
 static idUsercmdGenLocal localUsercmdGen;
 idUsercmdGen	*usercmdGen = &localUsercmdGen;
@@ -775,6 +783,17 @@ void idUsercmdGenLocal::KeyMove( void ) {
 	forward += KEY_MOVESPEED * ButtonState( UB_FORWARD );
 	forward -= KEY_MOVESPEED * ButtonState( UB_BACK );
 
+	// in_movementProbe holds movement buttons the way held keys would
+	const int probe = MovementProbe();
+	if ( probe ) {
+		side += KEY_MOVESPEED * ( ( probe >> UB_MOVERIGHT ) & 1 );
+		side -= KEY_MOVESPEED * ( ( probe >> UB_MOVELEFT ) & 1 );
+		up -= KEY_MOVESPEED * ( ( probe >> UB_DOWN ) & 1 );
+		up += KEY_MOVESPEED * ( ( probe >> UB_UP ) & 1 );
+		forward += KEY_MOVESPEED * ( ( probe >> UB_FORWARD ) & 1 );
+		forward -= KEY_MOVESPEED * ( ( probe >> UB_BACK ) & 1 );
+	}
+
 	cmd.forwardmove = idMath::ClampChar( forward );
 	cmd.rightmove = idMath::ClampChar( side );
 	cmd.upmove = idMath::ClampChar( up );
@@ -858,7 +877,13 @@ idUsercmdGenLocal::GetZoomLookSensitivityScale
 =================
 */
 float idUsercmdGenLocal::GetZoomLookSensitivityScale( void ) const {
-	const int zoomedSlowPercent = cvarSystem->GetCVarInteger( "pm_isZoomed" );
+	// openQ4: the game module registers this cvar; find it once it exists
+	// rather than by name for every usercmd and every late-look sample
+	static idCVar *zoomedCVar = NULL;
+	if ( zoomedCVar == NULL ) {
+		zoomedCVar = cvarSystem->Find( "pm_isZoomed" );
+	}
+	const int zoomedSlowPercent = zoomedCVar != NULL ? zoomedCVar->GetInteger() : 0;
 	if ( zoomedSlowPercent <= 0 ) {
 		return 1.0f;
 	}
@@ -1233,6 +1258,10 @@ void idUsercmdGenLocal::CmdButtons( void ) {
 	if ( ButtonState( UB_ATTACK ) ) {
 		cmd.buttons |= BUTTON_ATTACK;
 	}
+	// in_presentationViewProbeAttack holds fire the way a held button would
+	if ( in_presentationViewProbeAttack.GetBool() ) {
+		cmd.buttons |= BUTTON_ATTACK;
+	}
 
 	// check the run button
 	if ( IsRunButtonActive() ) {
@@ -1272,17 +1301,25 @@ void idUsercmdGenLocal::CmdButtons( void ) {
 	if ( ButtonState( UB_QUICKCHAT ) ) {
 		cmd.buttons |= BUTTON_QUICKCHAT;
 	}
-	if ( ButtonState( UB_USE ) ) {
-		cmd.buttons |= BUTTON_USE;
-	}
-	if ( ButtonState( UB_FORCE ) ) {
-		cmd.buttons |= BUTTON_FORCE;
-	}
-	if ( ButtonState( UB_FORCE_GRIP ) ) {
-		cmd.buttons |= BUTTON_FORCE_GRIP;
-	}
-	if ( ButtonState( UB_FORCE_LIGHTNING ) ) {
-		cmd.buttons |= BUTTON_FORCE_LIGHTNING;
+	const bool jkxInput = idStr::Icmp( fileSystem->GetActiveGameDir(), "jkx" ) == 0;
+	if ( jkxInput ) {
+		if ( ButtonState( UB_USE ) ) {
+			cmd.buttons |= BUTTON_USE;
+		}
+		if ( ButtonState( UB_FORCE ) ) {
+			cmd.buttons |= BUTTON_FORCE;
+		}
+		if ( ButtonState( UB_FORCE_GRIP ) ) {
+			cmd.buttons |= BUTTON_FORCE_GRIP;
+		}
+		if ( ButtonState( UB_FORCE_LIGHTNING ) ) {
+			cmd.buttons |= BUTTON_FORCE_LIGHTNING;
+		}
+	} else {
+		// in_movementProbe can hold the hook as well, so the grapple qualifies without input
+		if ( ButtonState( UB_HOOK ) || ( MovementProbe() & ( 1 << UB_HOOK ) ) ) {
+			cmd.buttons |= BUTTON_HOOK;
+		}
 	}
 }
 
@@ -1371,7 +1408,7 @@ void idUsercmdGenLocal::MakeCurrent( void ) {
 		// openQ4 VR: the tracked aim pose owns the angles while a headset
 		// session has input focus
 		vrUsercmdInput_t vrInput;
-		if ( vrSystem != NULL && vrSystem->GetUsercmdInput( viewangles[YAW] - oldAngles[YAW], oldAngles[YAW], vrInput ) ) {
+		if ( idStr::Icmp( fileSystem->GetActiveGameDir(), "jkx" ) != 0 && vrSystem != NULL && vrSystem->GetUsercmdInput( viewangles[YAW] - oldAngles[YAW], oldAngles[YAW], vrInput ) ) {
 			viewangles[YAW] = vrInput.aimYaw;
 			viewangles[PITCH] = vrInput.aimPitch;
 			viewangles[ROLL] = 0.0f;
@@ -1380,6 +1417,7 @@ void idUsercmdGenLocal::MakeCurrent( void ) {
 			if ( vrInput.crouch ) {
 				cmd.buttons |= BUTTON_VRCROUCH;
 			}
+			cmd.buttons |= BUTTON_VRAIM;
 		}
 	} else {
 		mouseDx = 0;
@@ -1464,6 +1502,8 @@ void idUsercmdGenLocal::InitForNewMap( void ) {
 
 	Clear();
 	ClearAngles();
+	// openQ4 VR: the tracked aim starts again from the zeroed angles
+	VR_UsercmdAnglesCleared();
 }
 
 /*
@@ -1747,6 +1787,56 @@ void idUsercmdGenLocal::MouseProbe( void ) {
 	mouseProbeLastMsec = now;
 }
 
+/*
+===================
+idUsercmdGenLocal::MovementProbe
+
+in_movementProbe: a development stand-in for held movement keys, so swimming,
+wading and climbing out of liquids can be qualified without synthesising
+device input. The value names buttons by their binding names; each one counts
+in KeyMove exactly as a held key does, so the command reaches prediction and
+the server through the ordinary path. Returns a mask of usercmdButton_t bits.
+===================
+*/
+int idUsercmdGenLocal::MovementProbe( void ) {
+	static const usercmdButton_t movementButtons[] = { UB_FORWARD, UB_BACK, UB_MOVELEFT, UB_MOVERIGHT, UB_UP, UB_DOWN, UB_HOOK };
+	const char *probe = in_movementProbe.GetString();
+	if ( probe == NULL || probe[0] == '\0' ) {
+		return 0;
+	}
+	const bool report = in_movementProbe.IsModified();
+	in_movementProbe.ClearModified();
+
+	int held = 0;
+	idStr token;
+	for ( const char *c = probe; ; c++ ) {
+		if ( *c != '\0' && *c != ' ' && *c != '\t' && *c != ',' ) {
+			token += *c;
+			continue;
+		}
+		if ( token.Length() ) {
+			bool known = false;
+			for ( int i = 0; i < (int)( sizeof( movementButtons ) / sizeof( movementButtons[0] ) ) && !known; i++ ) {
+				for ( const userCmdString_t *ucs = userCmdStrings; ucs->string; ucs++ ) {
+					if ( ucs->button == movementButtons[i] && !idStr::Icmp( token, ucs->string ) ) {
+						held |= 1 << movementButtons[i];
+						known = true;
+						break;
+					}
+				}
+			}
+			if ( !known && report ) {
+				common->Warning( "in_movementProbe: '%s' is not one of _forward, _back, _moveLeft, _moveRight, _moveUp, _moveDown, _hook", token.c_str() );
+			}
+			token.Clear();
+		}
+		if ( *c == '\0' ) {
+			break;
+		}
+	}
+	return held;
+}
+
 void idUsercmdGenLocal::Mouse( void ) {
 	MouseProbe();
     if (NativeInput_BeginMouse()) {
@@ -1876,6 +1966,13 @@ late-look view already reflects input sampled that late.
 ===================
 */
 static bool usercmdLatencyFlashPending = false;
+static double usercmdLatencyFlashArmedClock = 0.0;
+
+// The input the current frame's draw took, on the high-resolution clock, so the
+// frame can be timed to its swap (Common_RecordFrameInputToSwap, HF-08): the
+// first late-look sample and the press behind a drawn latency flash; 0 = none.
+static double usercmdFrameLookSampleClock = 0.0;
+static double usercmdFrameFlashPressClock = 0.0;
 
 bool Usercmd_ConsumeLatencyFlash( void ) {
 	const bool pending = usercmdLatencyFlashPending;
@@ -1885,6 +1982,19 @@ bool Usercmd_ConsumeLatencyFlash( void ) {
 
 void Usercmd_ArmLatencyFlash( void ) {
 	usercmdLatencyFlashPending = true;
+	usercmdLatencyFlashArmedClock = Sys_GetClockTicks();
+}
+
+// the console drew the flash for the press it just consumed
+void Usercmd_NoteLatencyFlashDrawn( void ) {
+	usercmdFrameFlashPressClock = usercmdLatencyFlashArmedClock;
+}
+
+void Usercmd_TakeFrameInputClocks( double &lookSampleClock, double &flashPressClock ) {
+	lookSampleClock = usercmdFrameLookSampleClock;
+	flashPressClock = usercmdFrameFlashPressClock;
+	usercmdFrameLookSampleClock = 0.0;
+	usercmdFrameFlashPressClock = 0.0;
 }
 bool idUsercmdGenLocal::NativeKeyBlocked(int key) const noexcept {
     if(nativeSourceExhausted || nativeUnknownKeyBlocked[key])return true;
@@ -2054,6 +2164,10 @@ bool idUsercmdGenLocal::GetPresentationViewAngles( float &yaw, float &pitch ) {
 		const double tickSeconds = common->GetUserCmdSec();
 		yaw += openq4::PresentationRateShare( yawRate, elapsedSeconds, tickSeconds );
 		pitch += openq4::PresentationRateShare( pitchRate, elapsedSeconds, tickSeconds );
+	}
+	// the draw freezes its first sample; time that one to the swap
+	if ( usercmdFrameLookSampleClock <= 0.0 ) {
+		usercmdFrameLookSampleClock = Sys_GetClockTicks();
 	}
 	return true;
 #endif

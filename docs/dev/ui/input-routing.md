@@ -1,7 +1,7 @@
 # Retained menu ownership and platform input
 
 8 September 2026. Retained documents can now acquire application input through
-`ui_retainedOpen "path.q4ui"`. This advances the [full replacement plan](../archive/2026-10-18/plans/idtech5-ui.md)
+`ui_retainedOpen "path.rui"`. This advances the [full replacement plan](../archive/2026-10-18/plans/idtech5-ui.md)
 from semantic button fixtures to an engine menu host. The host closes the console,
 receives SDL input, owns the session's GUI state and inhibits gameplay controls.
 `ui_retainedPreview` remains a passive renderer. Neither command accepts a stock
@@ -40,14 +40,78 @@ revision; the parity test checks the pinned files as well as the working tree.
 | Enter, keypad Enter, Space / gamepad South (East while swapped) | Accept on paired release |
 | Escape / gamepad East (South while swapped), Start, Back | Pop the current modal scope, then close the root menu |
 | Gamepad Menu (Start) | The document's `onMenuButton` where it declares it ([Menu button](#menu-button-24-october-2026)), once per press; otherwise, and while a dialog or an open list holds the input, as Back |
-| Primary pointer | Focus, arm and release the hit button |
+| Gamepad View (Back) | The document's `onViewButton` where it declares it ([View button](#view-button-24-october-2026)), once per press; otherwise, and while a dialog or an open list holds the input, as Back |
+| Primary pointer | Focus, arm and release the hit button; a finger that moves past 8 dp is no longer a tap, in a scrolling list drags its content with inertia and a rim light at its ends, and across a tab strip swipes to the previous or next tab; a finger resting 500 ms on a button that names a detail opens it ([touch](#touch-in-the-menus-1-november-2026)) |
 | Movement stick | Dominant-axis spatial navigation after neutral |
-| Q / E, gamepad shoulders | The document's previous / next tab (`onTabPrevious`, `onTabNext`) where it declares them; not while a field is being edited, nor with Ctrl or Alt |
+| Q / E, gamepad shoulders | The document's previous / next tab (`onTabPrevious`, `onTabNext`) where it declares them; not while a field is being edited, nor with Ctrl or Alt; a finger's swipe across a tab strip runs them too |
 | Gamepad triggers | The document's previous / next section (`onSectionPrevious`, `onSectionNext`), on the same terms; where it declares neither, PageUp / PageDown ([list paging](#list-paging-24-october-2026)) |
 | Gamepad West / North | The document's secondary / tertiary action (`onSecondary`, `onTertiary`), on the same terms |
 
 SDL's gamepad South/East buttons map to engine `K_JOY3`/`K_JOY4` and West/North
 to `K_JOY6`/`K_JOY5`; the shoulders are distinct.
+
+### Touch in the menus (1 November 2026)
+
+A touchscreen (`in_touchscreen`) routes one finger as the primary pointer;
+SDL's touch-to-mouse synthesis stays off, so every mouse event is a mouse.
+The SDL layer names each pointer input's source (`idKeyInput::NotePointerSource`):
+a finger, or the mouse once it moves or presses. While a finger leads, the
+menus draw no cursor, the retained one or the stock GUIs' (section 13.6:
+nothing depends on hover), and a lifted finger queues a pointer leave after
+its release, so the control it touched does not stay lit as a hovered one.
+Both retained adapters, the menus' (`idUserInterfaceRetained`) and the
+`ui_retainedOpen` preview's, tell the runtime before each pointer input
+(`Runtime::SetTouchPointer`), and the menus' adapter moves the pointer out
+after a lifted finger's release. A routed finger moves the menu cursor
+directly, so the SDL layer also queues a zero-delta pointer event for each
+finger motion: a retained menu follows the finger as it moves, not only
+where it pressed and lifted. A mouse keeps the desktop rules: its release on
+the button it pressed activates it, and it never drags, swipes or
+long-presses. A touch press records where and when it landed, and becomes
+(INP-014):
+
+- **A tap** while it stays within 8 dp. Touch-down presents the pressed
+  state in the same input, with no tap delay: the control takes focus and
+  arms at once, so its pressed treatment as the document authors it (the
+  focus look with section 8's 1 dp `press` inset) shows while the finger
+  rests. Past 8 dp in any direction
+  it is no longer a tap: the arm is cancelled and the release activates
+  nothing.
+- **A drag** when it moves more up or down than across in a scrolling
+  container: the content follows the finger, and the finger hovers nothing
+  while it drags. Pulled past either end, the content stays and that end's
+  rim light brightens with the pull, fully at 64 dp. Released faster than
+  50 dp a second (measured over its last 100 ms, at most 8000), the content
+  keeps that velocity and slows exponentially over 325 ms until under 20 dp a
+  second; a finger that rests before lifting leaves none. A new press, a
+  focus move (navigation, a program's focus, `FocusControl`), a modal, the
+  wheel or a cancellation stops it. A fling reaching an end stops there and
+  lights that end's rim by the speed it arrives with, fully at 2000 dp a
+  second. Let go, a rim light fades over 250 ms. The rim light is
+  `marine.rim`, `#626934` falling linearly to nothing across 19 u from the
+  list's edge, at twice the framing bands' 0.37 when fully lit; the runtime
+  draws it in an element of its own over the document, which takes no input.
+- **A swipe** when it is pressed on a tab strip and moves more across than up
+  or down. A tab strip is a button that runs a `tab_` program, or the
+  strip's previous or next control, in a document that declares
+  `onTabPrevious` or `onTabNext`. Released 48 dp or more across, it asks for
+  `onTabNext` (moving toward the leading edge) or `onTabPrevious`; the
+  adapter takes them from `Runtime::TakeGestureEvents` and runs them as it
+  runs Q and E. Shorter, it asks for nothing and is no tap.
+- **A long-press** when it rests 500 ms within 8 dp on a button that names a
+  detail (section 13.4's detail area; DocumentModel's `detail`). The press is
+  cancelled, so its release activates nothing, and the detail card stays
+  beside the button, placed as for focus, after the finger lifts, until the
+  next press, navigation, focus request or mouse movement. A lift 500 ms
+  after the press long-presses even with no frame between. Once long-pressed,
+  the finger drags and swipes nothing. A button without a detail keeps its
+  tap however long the press.
+
+A press that captured a value control (a slider, a scrollbar's thumb) or
+lands while a choice popup is open keeps that control's own gesture. A light
+haptic tick on press remains open: it must follow the system's
+touch-feedback setting, which Android applies to the activity's
+`performHapticFeedback` and SDL's haptic API does not read.
 
 **Swap Confirm and Back.** Nintendo layouts confirm on the east button,
 where their A sits, and go back on the south button (section 13.5). The
@@ -149,7 +213,7 @@ holds the input, the adapter keeps the button Back, which closes them
 (`Runtime::ModalOpen`, the widget's `popupOpen`), so Menu never acts behind
 a dialog. The two screens with an Apply declare it:
 
-- The opt-in SYSTEM page (`tools/ui/update_system_menu_button.py`) runs its
+- The opt-in SYSTEM page (`tools/ui/retained_system.py`) runs its
   own programs. With pending changes Menu runs `apply`, whose condition
   still decides whether Apply can run; with a typed number not yet
   committed it moves the focus to that number, as Continue Editing does,
@@ -182,11 +246,75 @@ corners round by 7 dp, labelled as SDL reports it: LT and RT (Xbox), L2 and
 R2 (PlayStation and Steam Deck, the latter outlined), ZL and ZR (Nintendo),
 and for a generic controller an outlined plate with a chevron pointing to its
 side. Generation fails if a strip's sections in any shipped language would
-reach the glyphs. Glyphs for the Menu and View buttons and the sticks remain;
-no prompt names them yet.
+reach the glyphs. The Menu and View buttons have glyphs since
+([Menu glyphs](#menu-glyphs-24-october-2026), [View glyphs](#view-glyphs-24-october-2026));
+the sticks' remain.
 
 Evidence for trigger glyphs: `.tmp/ui/trigger-glyphs/validation-evidence.json`,
 SHA-256 `1de24fafd097c2ba6f764a6b37406e5972111dc88c79fa6b55a74db617779d59`.
+
+### Wrapping menus (24 October 2026)
+
+Section 13.4's menus of up to seven items wrap; scrolling lists do not. The
+title, both pauses, the Arena pause and the Single Player, Campaign and
+Multiplayer pages author their wrap (`wrap_menu`): Up and Down step through
+the column and on to the plinth's links, and from the links back to the
+top, so the column and the plinth form one loop that a controller can go
+round either way; Left and Right wrap along the plinth. A confirmation's
+two actions wrap too (Left from YES reaches NO, Right from NO reaches YES),
+and Restart Level's five difficulties loop through RESTART LEVEL. At the title, Up
+from SINGLE PLAYER (or CONTINUE) reaches MODS, Left from MODS reaches EXIT,
+and Down from any link returns to the top. On the pauses Up from RESUME
+reaches EXIT and Down from EXIT returns to RESUME.
+
+Each move is an authored navigation target. The runtime now passes a move
+on through a target that cannot take focus along that target's own
+authored move in the same direction (`Interaction::Authored`), so CONTINUE
+without a save, or a disabled entry such as an Awakening campaign that is
+not installed, is skipped rather than stopping the move; a chain that ends
+or loops falls back to the spatial or tab-order move as before. Tab strips
+already wrap (the cards' shoulders), screens already restore the focus of
+the item that led to a page (`returnHome`), and closing a dialog returns
+focus to the control that opened it. The campaign difficulty page holds nine
+items (five difficulties, Turbo, Start, Chapters and Back), beyond the seven
+section 13.4 wraps, and does not wrap.
+
+**List focus memory.** Each scrolling list (the viewport a scrollbar
+scrolls) remembers the control last focused in it. A directional move that
+enters the list from outside it, from a plate, a heading button or the
+scrollbar, returns to that control while it can still take focus, rather
+than to the row nearest where the move started (`Interaction::Container`,
+`Interaction::Remembered`); an authored move still wins. On the Load Game
+page, Right from LOAD GAME returns to the save last focused, not the bottom
+row beside the plate. The memory is per document and transient: a document
+load clears it, and a remembered row that a list's refresh hides or
+disables is passed over for the nearest row.
+
+Evidence for list focus memory: `.tmp/ui/list-memory/validation-evidence.json`,
+SHA-256 `9c98d8f5eb69eefe7cff9d0178b72b6d6793ee74ac3e62fc9688e289ab72b090`.
+
+Evidence for wrapping menus: `.tmp/ui/menu-wrap/validation-evidence.json`,
+SHA-256 `c6e0cce45e07d6b112980a2399eb413fc22ad7d596deacc620a976f7b545739f`.
+Evidence for the dialog and Restart Level wraps:
+`.tmp/ui/menu-wrap-dialogs/validation-evidence.json`, SHA-256
+`950ee588fc31835335cb205174b5607db8e11dca821498d2d75cd8c66dfc91ff`.
+
+### View button (24 October 2026)
+
+Section 13.5 gives the View button the scoreboard in play and, in menus,
+showing or hiding a page's details. The adapter runs a document's
+`onViewButton` the way it runs `onMenuButton`: once per press where the
+document declares it, Back elsewhere and while a dialog or an open list
+holds the input. Join Game declares it: View hides the server details card
+under the focused row and shows it again (`join.detail.hidden`), without
+changing which row the card describes. In play the default bind of `JOY8`
+is now `_impulse19`, the scores or objectives while held, as D-pad Up's is;
+it opened the menu, as Start still does. Players who kept the old bind in
+their configuration keep it. Join Game's card is the only details panel a
+retained page has yet.
+
+Evidence for the View button: `.tmp/ui/view-button/validation-evidence.json`,
+SHA-256 `d34fdad0c627ab5312d76888a780f35eee9f61cf8e8e0d39a52e03f19d7f1e7c`.
 
 ### Menu glyphs (24 October 2026)
 
@@ -199,11 +327,67 @@ bar has no room for a Menu prompt in every language (German and Spanish run
 past the card with one), so the glyph sits on the control the button
 presses: the end of the Admin page's Apply changes plate, after its label
 and lock, for a controller only. The keyboard has no key for it and shows
-none. Glyphs for the View button and the sticks remain; no control names
-them yet.
+none. The sticks' glyphs remain.
 
 Evidence for Menu glyphs: `.tmp/ui/menu-glyphs/validation-evidence.json`,
 SHA-256 `c2bc17f9841b34b99304af21faa4c2f65104a3c8dad2af5a484488d67fa2a4cf`.
+
+### View glyphs (24 October 2026)
+
+The glyph families gain the View button (`view_glyph`, the `view` position of
+`device_glyphs`), in the family text color: Xbox's two overlapping windows on
+a disc, PlayStation's Create button as three rays on an upright pill,
+Nintendo's minus on a disc, Steam Deck's two windows in a ring and a generic
+controller's two windows in an outlined pill. As the Menu glyph does, it sits
+on what the button acts on: the top trailing corner of Join Game's server
+details card, 18 dp beside the address and above the rule, for a controller
+only. View hides the card; the keyboard has no key for it and shows none.
+The mp-pages native test checks each family's glyph, its place on the card
+and the keyboard's absence, and the `join-view-glyphs` capture forces each
+family through Prompt Style. The family shapes await art review under UI-05.
+
+Evidence for View glyphs: `.tmp/ui/view-glyphs/validation-evidence.json`,
+SHA-256 `d3870701f6e9d2e67bf53894eb59a5cc5ff0e8477369a2ac1e9f1ca658195d18`.
+
+### Right stick (3 November 2026)
+
+Section 13.5 gives the right stick the detail area and model previews. Each
+frame the session's pump (`PumpControllerDetailStick`, beside the left stick's
+navigation pump) reads the look stick, the left one when Southpaw swaps them,
+and hands its deflection to the retained view that takes the menu input: the
+home screen over the legacy menu, the multiplayer card over the game's menu or
+an active retained page (`RetainedStickTarget`). Nothing reaches a legacy GUI,
+a page while a change between menu levels holds the input, or a home screen
+whose hand-off holds it. Past a rest zone of 16 of 127 the rate follows the
+deflection, timed from the previous frame of the same push and never more
+than 100 ms of it, so a stalled frame cannot jump. Inverted look turns the
+view in play; the menus keep the stick's own sense.
+
+- **Up and down scroll the detail area**, 720 dp a second at full deflection
+  (`Runtime::ScrollDetail`). The detail area is the first scrolling container
+  in document order that shows, that input may reach (a dialog's scope
+  included) and that has content past its edge, and that holds no control: a
+  list of rows already scrolls with its focus, the left stick and the
+  triggers. Today those are the pause's OBJECTIVES page in both families, the
+  summary card's scoreboard, the Welcome card's roster and the bodies of the
+  DISPLAY page's confirmation and discard dialogs. Focus stays where it is
+  and nothing activates. An open choice list holds the stick, as it holds
+  the wheel.
+- **Left and right turn Player Setup's preview**, half a turn a second at
+  full deflection. The session owns the angle, as it owns the Rotation row
+  (`TurnRetainedPlayerSetup`), so the row's slider follows the model and the
+  angle wraps within the row's 0-360 degrees.
+
+`openq4_retainedGui stick <x> <y> <msec>` holds the stick for a harness
+without a device: the session turns the preview and the view scrolls its
+detail area. The `ui_controller_menu_pump.py` harness compiles the pump and
+its target against counted doubles (rest zone, timing, stalls, inverted look,
+each target and refusal), the focus-reveal native test scrolls a fixture's
+detail area past a hidden area, a fitting one and a list of buttons, and the
+`playersetup-stick` and `pause-objectives-stick` captures turn the preview
+from 200 to 290 and 110 degrees with the slider following, and scroll an
+Objectives page made to overflow down and back to the top. Holding a
+physical stick on each controller family remains part of the device runs.
 
 ### Settings rows (24 October 2026)
 
@@ -338,8 +522,8 @@ It captures through the registered engine screenshot command.
 Reproduce from a staged package and use fresh output directories for each run:
 
 ```powershell
-python tools/ui/capture_legacy_baseline.py --assets 'C:\Program Files (x86)\Steam\steamapps\common\Quake 4' --mode sp --renderer gl --retained-document tools/ui/fixtures/interaction-smoke.q4ui --retained-script tools/ui/fixtures/interaction-smoke.cfg --retained-open --density 1.25 --video-restart --profile-frames 60 --output .tmp/ui/input/sp-gl-125-r8
-python tools/ui/capture_legacy_baseline.py --assets 'C:\Program Files (x86)\Steam\steamapps\common\Quake 4' --mode mp --renderer vulkan --retained-document tools/ui/fixtures/interaction-smoke.q4ui --retained-script tools/ui/fixtures/interaction-smoke.cfg --retained-open --density 2 --width 1920 --height 1080 --profile-frames 60 --output .tmp/ui/input/mp-vulkan-200-r8
+python tools/ui/capture_legacy_baseline.py --assets 'C:\Program Files (x86)\Steam\steamapps\common\Quake 4' --mode sp --renderer gl --retained-document tools/ui/fixtures/interaction-smoke.rui --retained-script tools/ui/fixtures/interaction-smoke.cfg --retained-open --density 1.25 --video-restart --profile-frames 60 --output .tmp/ui/input/sp-gl-125-r8
+python tools/ui/capture_legacy_baseline.py --assets 'C:\Program Files (x86)\Steam\steamapps\common\Quake 4' --mode mp --renderer vulkan --retained-document tools/ui/fixtures/interaction-smoke.rui --retained-script tools/ui/fixtures/interaction-smoke.cfg --retained-open --density 2 --width 1920 --height 1080 --profile-frames 60 --output .tmp/ui/input/mp-vulkan-200-r8
 python tools/ui/verify_interaction_capture.py .tmp/ui/input/sp-gl-125-r8
 python tools/ui/verify_interaction_capture.py .tmp/ui/input/mp-vulkan-200-r8
 ```

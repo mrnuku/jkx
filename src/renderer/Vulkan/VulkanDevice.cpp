@@ -33,6 +33,10 @@
 #define UINT_MAX	0xffffffffu
 #endif
 #include <cstdio>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 #if defined( MACOS_X )
 #include <dlfcn.h>
 #endif
@@ -43,8 +47,33 @@
 #include "vk_ExecutorHooks.h"
 #include "../RendererMetrics.h"
 #include "../RendererModule.h"
+#include "../RendererDeviceCatalog.h"
+#include "VulkanBringup.h"
 
 vkDeviceContext_t vkCtx;
+
+bool VK_Device_QueryCatalog(renderDeviceCatalog_t* catalog) {
+	if (!catalog) return false;
+	*catalog = {};
+	// Never create another instance or repoint volk on the live renderer.
+	if (!vkCtx.initialized) return VK_Bringup_QueryCatalog(catalog);
+	vkDeviceSelectionApi_t api = {};
+	api.enumeratePhysicalDevices = vkEnumeratePhysicalDevices;
+	api.getProperties = vkGetPhysicalDeviceProperties;
+	api.getFeatures2 = vkGetPhysicalDeviceFeatures2;
+	api.enumerateExtensions = vkEnumerateDeviceExtensionProperties;
+	api.getQueueFamilies = vkGetPhysicalDeviceQueueFamilyProperties;
+	api.getMemoryProperties = vkGetPhysicalDeviceMemoryProperties;
+	api.getProperties2 = vkGetPhysicalDeviceProperties2;
+	if (VK_QueryDeviceCatalog(api,vkCtx.instance,*catalog)!=VK_SUCCESS) return false;
+	// The active identity belongs to the device we created, even if a later
+	// driver enumeration changes order (for example after attaching an eGPU).
+	idStr::Copynz(catalog->activeId,vkCtx.physicalDeviceId,sizeof(catalog->activeId));
+	return true;
+}
+
+static idCVar r_vkGpuPipelineStatistics( "r_vkGpuPipelineStatistics", "0", CVAR_RENDERER | CVAR_BOOL | CVAR_INIT,
+	"enable optional projected-shadow pipeline counters in r_vkGpuPhaseProfile; set before renderer startup" );
 
 // Keep overflow outside the memset-reset device context. Resources referenced
 // by the command buffer still being recorded cannot be retired by wait-idle.
@@ -76,6 +105,258 @@ static idCVar r_vkHiddenWindowPresent( "r_vkHiddenWindowPresent", "0", CVAR_REND
 	"diagnostic: 1 acquires and presents a hidden window's frames through its swapchain instead of rendering them "
 	"offscreen; applies when the swapchain is next created (vid_restart)" );
 static int vkPresentationRecoveries = 0;
+
+/*
+===============================================================================
+
+	Presented-frame timing (HF-07/HF-08, r_vkPresentTiming)
+
+	With VK_KHR_present_id and VK_KHR_present_wait every present carries an id,
+	and a waiter thread blocks in vkWaitForPresentKHR until the presentation
+	engine reports that id presented, then stamps the time. That is the cadence
+	frames reach the display, and how long each waited after vkQueuePresentKHR
+	returned, rather than when the engine drew them; it is what the frame-pacing
+	budget is really about. Off by default (a diagnostic for reference runs).
+
+	The waiter never touches a retired or destroyed swapchain: every swapchain
+	transition first quiesces it (dropping pending ids and waiting out its
+	current, short wait) and resumes it on the new swapchain. A wait that
+	completes after a later id was presented (a replaced mailbox image) shares
+	that later present's time and counts as replaced.
+
+===============================================================================
+*/
+
+static idCVar r_vkPresentTiming( "r_vkPresentTiming", "0", CVAR_RENDERER | CVAR_BOOL,
+	"diagnostic: measure when each frame reaches the display (VK_KHR_present_wait) for rendererPresentTiming; "
+	"applies when the Vulkan device starts (vid_restart)" );
+
+static const int VK_PRESENT_TIMING_PENDING = 64;
+static const int VK_PRESENT_TIMING_HISTORY = 4096;
+// one bounded wait; a swapchain transition waits at most this long for the waiter
+static const uint64_t VK_PRESENT_TIMING_WAIT_NS = 4000000ull;
+
+typedef struct vkPresentTimingPending_s {
+	uint64_t	id;
+	double		submittedMsec;		// when vkQueuePresentKHR returned
+} vkPresentTimingPending_t;
+
+static std::mutex vkPresentTimingMutex;
+static std::condition_variable vkPresentTimingWake;
+static std::thread vkPresentTimingThread;
+static bool vkPresentTimingRunning = false;		// the device enabled both extensions
+static bool vkPresentTimingStop = false;
+static bool vkPresentTimingPaused = true;		// no swapchain the waiter may use
+static bool vkPresentTimingWaiting = false;		// the waiter is inside vkWaitForPresentKHR
+static VkDevice vkPresentTimingDevice = VK_NULL_HANDLE;
+static VkSwapchainKHR vkPresentTimingSwapchain = VK_NULL_HANDLE;
+static uint64_t vkPresentTimingNextId = 1;
+static vkPresentTimingPending_t vkPresentTimingPending[ VK_PRESENT_TIMING_PENDING ];
+static int vkPresentTimingPendingFirst = 0;
+static int vkPresentTimingPendingCount = 0;
+// results since rendererPresentTiming reset: presented-to-presented interval
+// and submitted-to-presented wait, in ms
+static float vkPresentTimingInterval[ VK_PRESENT_TIMING_HISTORY ];
+static float vkPresentTimingQueueWait[ VK_PRESENT_TIMING_HISTORY ];
+static int vkPresentTimingCount = 0;
+static int vkPresentTimingNext = 0;
+static int vkPresentTimingReplaced = 0;
+static int vkPresentTimingDropped = 0;
+static double vkPresentTimingLastPresentedMsec = -1.0;
+
+static double VK_PresentTiming_NowMsec( void ) {
+	return std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now().time_since_epoch() ).count();
+}
+
+// called with the mutex held
+static void VK_PresentTiming_DropPending( void ) {
+	vkPresentTimingDropped += vkPresentTimingPendingCount;
+	vkPresentTimingPendingFirst = 0;
+	vkPresentTimingPendingCount = 0;
+	vkPresentTimingLastPresentedMsec = -1.0;
+}
+
+static void VK_PresentTiming_Waiter( void ) {
+	std::unique_lock<std::mutex> lock( vkPresentTimingMutex );
+	while ( true ) {
+		vkPresentTimingWake.wait( lock, [] {
+			return vkPresentTimingStop || ( !vkPresentTimingPaused && vkPresentTimingPendingCount > 0 );
+		} );
+		if ( vkPresentTimingStop ) {
+			return;
+		}
+		const vkPresentTimingPending_t pending = vkPresentTimingPending[ vkPresentTimingPendingFirst ];
+		const VkDevice device = vkPresentTimingDevice;
+		const VkSwapchainKHR swapchain = vkPresentTimingSwapchain;
+		vkPresentTimingWaiting = true;
+		lock.unlock();
+		const VkResult result = vkWaitForPresentKHR( device, swapchain, pending.id, VK_PRESENT_TIMING_WAIT_NS );
+		const double presentedMsec = VK_PresentTiming_NowMsec();
+		lock.lock();
+		vkPresentTimingWaiting = false;
+		vkPresentTimingWake.notify_all();
+		// a transition dropped this id while the wait ran; nothing to record
+		if ( vkPresentTimingPaused || vkPresentTimingPendingCount == 0
+				|| vkPresentTimingPending[ vkPresentTimingPendingFirst ].id != pending.id ) {
+			continue;
+		}
+		if ( result == VK_TIMEOUT ) {
+			continue;
+		}
+		vkPresentTimingPendingFirst = ( vkPresentTimingPendingFirst + 1 ) % VK_PRESENT_TIMING_PENDING;
+		--vkPresentTimingPendingCount;
+		if ( result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR ) {
+			// out of date, surface or device lost: the frames will not be presented
+			++vkPresentTimingDropped;
+			VK_PresentTiming_DropPending();
+			continue;
+		}
+		const double interval = vkPresentTimingLastPresentedMsec >= 0.0 ? presentedMsec - vkPresentTimingLastPresentedMsec : -1.0;
+		vkPresentTimingLastPresentedMsec = presentedMsec;
+		if ( interval < 0.0 ) {
+			continue;
+		}
+		if ( interval < 0.05 ) {
+			++vkPresentTimingReplaced;
+		}
+		vkPresentTimingInterval[ vkPresentTimingNext ] = static_cast<float>( interval );
+		vkPresentTimingQueueWait[ vkPresentTimingNext ] = static_cast<float>( Max( 0.0, presentedMsec - pending.submittedMsec ) );
+		vkPresentTimingNext = ( vkPresentTimingNext + 1 ) % VK_PRESENT_TIMING_HISTORY;
+		vkPresentTimingCount = Min( vkPresentTimingCount + 1, VK_PRESENT_TIMING_HISTORY );
+	}
+}
+
+static void VK_PresentTiming_Start( VkDevice device ) {
+	std::lock_guard<std::mutex> lock( vkPresentTimingMutex );
+	vkPresentTimingDevice = device;
+	vkPresentTimingSwapchain = VK_NULL_HANDLE;
+	vkPresentTimingStop = false;
+	vkPresentTimingPaused = true;
+	vkPresentTimingWaiting = false;
+	vkPresentTimingNextId = 1;
+	vkPresentTimingPendingFirst = 0;
+	vkPresentTimingPendingCount = 0;
+	vkPresentTimingLastPresentedMsec = -1.0;
+	vkPresentTimingThread = std::thread( VK_PresentTiming_Waiter );
+	vkPresentTimingRunning = true;
+}
+
+static void VK_PresentTiming_Stop( void ) {
+	{
+		std::lock_guard<std::mutex> lock( vkPresentTimingMutex );
+		if ( !vkPresentTimingRunning ) {
+			return;
+		}
+		vkPresentTimingStop = true;
+		vkPresentTimingRunning = false;
+	}
+	vkPresentTimingWake.notify_all();
+	if ( vkPresentTimingThread.joinable() ) {
+		vkPresentTimingThread.join();
+	}
+	std::lock_guard<std::mutex> lock( vkPresentTimingMutex );
+	VK_PresentTiming_DropPending();
+	vkPresentTimingDevice = VK_NULL_HANDLE;
+	vkPresentTimingSwapchain = VK_NULL_HANDLE;
+}
+
+// Before a swapchain is retired or destroyed: the waiter lets go of it.
+static void VK_PresentTiming_Quiesce( void ) {
+	std::unique_lock<std::mutex> lock( vkPresentTimingMutex );
+	if ( !vkPresentTimingRunning ) {
+		return;
+	}
+	vkPresentTimingPaused = true;
+	VK_PresentTiming_DropPending();
+	vkPresentTimingWake.wait( lock, [] { return !vkPresentTimingWaiting; } );
+	vkPresentTimingSwapchain = VK_NULL_HANDLE;
+}
+
+static void VK_PresentTiming_Resume( VkSwapchainKHR swapchain ) {
+	std::lock_guard<std::mutex> lock( vkPresentTimingMutex );
+	if ( !vkPresentTimingRunning ) {
+		return;
+	}
+	vkPresentTimingSwapchain = swapchain;
+	vkPresentTimingPaused = swapchain == VK_NULL_HANDLE;
+}
+
+uint64_t VK_PresentTiming_NextId( void ) {
+	std::lock_guard<std::mutex> lock( vkPresentTimingMutex );
+	if ( !vkPresentTimingRunning || vkPresentTimingPaused ) {
+		return 0;
+	}
+	return vkPresentTimingNextId++;
+}
+
+void VK_PresentTiming_Presented( uint64_t id ) {
+	if ( id == 0 ) {
+		return;
+	}
+	const double submittedMsec = VK_PresentTiming_NowMsec();
+	{
+		std::lock_guard<std::mutex> lock( vkPresentTimingMutex );
+		if ( !vkPresentTimingRunning || vkPresentTimingPaused ) {
+			return;
+		}
+		if ( vkPresentTimingPendingCount == VK_PRESENT_TIMING_PENDING ) {
+			// the waiter fell a whole ring behind; start its timeline again
+			VK_PresentTiming_DropPending();
+		}
+		vkPresentTimingPending_t &pending =
+			vkPresentTimingPending[ ( vkPresentTimingPendingFirst + vkPresentTimingPendingCount ) % VK_PRESENT_TIMING_PENDING ];
+		pending.id = id;
+		pending.submittedMsec = submittedMsec;
+		++vkPresentTimingPendingCount;
+	}
+	vkPresentTimingWake.notify_all();
+}
+
+static idStr VK_PresentTiming_Percentiles( const float *values, int count ) {
+	if ( count <= 0 ) {
+		return "none";
+	}
+	idList<float> sorted;
+	sorted.SetNum( count );
+	for ( int i = 0; i < count; i++ ) {
+		sorted[ i ] = values[ i ];
+	}
+	std::sort( sorted.Ptr(), sorted.Ptr() + count );
+	const auto at = [&]( float fraction ) { return sorted[ Min( count - 1, static_cast<int>( fraction * ( count - 1 ) + 0.5f ) ) ]; };
+	return va( "p50=%.3f p95=%.3f p99=%.3f max=%.3f ms", at( 0.5f ), at( 0.95f ), at( 0.99f ), sorted[ count - 1 ] );
+}
+
+/*
+====================
+R_RendererVulkanPresentTiming_f
+
+rendererPresentTiming [reset | <reason>]: when frames reached the display since
+the last reset, from VK_KHR_present_wait (r_vkPresentTiming 1).
+====================
+*/
+void R_RendererVulkanPresentTiming_f( const idCmdArgs &args ) {
+	idStr reason = args.Argc() > 1 ? args.Args( 1, -1 ) : "";
+	std::lock_guard<std::mutex> lock( vkPresentTimingMutex );
+	if ( reason.Icmp( "reset" ) == 0 ) {
+		vkPresentTimingCount = 0;
+		vkPresentTimingNext = 0;
+		vkPresentTimingReplaced = 0;
+		vkPresentTimingDropped = 0;
+		common->Printf( "Presented frames reset\n" );
+		return;
+	}
+	if ( !vkPresentTimingRunning ) {
+		common->Printf( "Presented frames%s%s: unavailable (%s)\n", reason.Length() ? " " : "", reason.c_str(),
+			r_vkPresentTiming.GetBool() ? "VK_KHR_present_wait unsupported by this device" : "r_vkPresentTiming 0" );
+		return;
+	}
+	const int count = vkPresentTimingCount;
+	common->Printf( "Presented frames%s%s: frames=%d interval %s; queue %s; replaced=%d dropped=%d\n",
+		reason.Length() ? " " : "", reason.c_str(), count,
+		VK_PresentTiming_Percentiles( vkPresentTimingInterval, count ).c_str(),
+		VK_PresentTiming_Percentiles( vkPresentTimingQueueWait, count ).c_str(),
+		vkPresentTimingReplaced, vkPresentTimingDropped );
+}
 
 void VK_Device_ServicePresentationRecovery( void ) {
 	if ( !vkCtx.initialized ) {
@@ -120,6 +401,9 @@ void VK_Device_ServicePresentationRecovery( void ) {
 extern idCVar r_vkValidation;
 extern idCVar r_vkDevice;
 extern idCVar r_vkSampleLocations;
+static idCVar r_vkDepthClipControl( "r_vkDepthClipControl", "1", CVAR_RENDERER | CVAR_BOOL,
+	"clip-space depth in OpenGL's [-1, 1] convention through VK_EXT_depth_clip_control, so window depth rounds "
+	"as OpenGL's does; 0 remaps every projection's depth row instead. Applies when the device is created." );
 extern idCVar r_swapInterval;
 
 // Multisampled image attachments use GL window coordinates and a positive
@@ -304,6 +588,61 @@ bool VK_Device_InitLoader( void ) {
 
 /*
 ====================
+VK_Device_CreateInstance / VK_Device_CreateLogicalDevice
+
+OpenXR on Vulkan (XR_KHR_vulkan_enable2): while VR wants this renderer, the
+runtime creates the instance and the device from the renderer's create
+infos, adding the extensions it needs, so the session can bind to them
+(vk_VRPresentation.cpp). Otherwise the renderer creates them itself.
+====================
+*/
+static VkResult VK_Device_CreateInstance( const VkInstanceCreateInfo &ici ) {
+	void *created = NULL;
+	int result = VK_SUCCESS;
+	if ( R_RendererModule_CreateVulkanInstanceForVR( (void *)vkGetInstanceProcAddr, &ici, &created, &result ) ) {
+		vkCtx.instance = (VkInstance)created;
+		vkCtx.instanceFromVR = result == VK_SUCCESS && created != NULL;
+		return (VkResult)result;
+	}
+	vkCtx.instanceFromVR = false;
+	return vkCreateInstance( &ici, NULL, &vkCtx.instance );
+}
+
+static VkResult VK_Device_CreateLogicalDevice( const VkDeviceCreateInfo &dci, bool forVR ) {
+	if ( forVR ) {
+		void *created = NULL;
+		int result = VK_SUCCESS;
+		if ( R_RendererModule_CreateVulkanDeviceForVR( (void *)vkGetInstanceProcAddr, (void *)vkCtx.physicalDevice,
+				&dci, &created, &result ) ) {
+			vkCtx.device = (VkDevice)created;
+			vkCtx.deviceFromVR = result == VK_SUCCESS && created != NULL;
+			return (VkResult)result;
+		}
+	}
+	vkCtx.deviceFromVR = false;
+	return vkCreateDevice( vkCtx.physicalDevice, &dci, NULL, &vkCtx.device );
+}
+
+// The enumeration index of a physical device, -1 when it is not listed.
+static int VK_Device_PhysicalDeviceIndex( VkPhysicalDevice physicalDevice ) {
+	uint32_t count = 0;
+	if ( vkEnumeratePhysicalDevices( vkCtx.instance, &count, NULL ) != VK_SUCCESS || count == 0 || count > 64 ) {
+		return -1;
+	}
+	VkPhysicalDevice devices[64];
+	if ( vkEnumeratePhysicalDevices( vkCtx.instance, &count, devices ) != VK_SUCCESS ) {
+		return -1;
+	}
+	for ( uint32_t i = 0; i < count; i++ ) {
+		if ( devices[i] == physicalDevice ) {
+			return (int)i;
+		}
+	}
+	return -1;
+}
+
+/*
+====================
 VK_Device_FindInstanceExtensions
 
 Vulkan Portability negotiation. VK_KHR_portability_enumeration is a *loader*
@@ -466,6 +805,7 @@ VK_Device_DestroySwapchainObjects
 ====================
 */
 static void VK_Device_DestroySwapchainObjects( void ) {
+	VK_PresentTiming_Quiesce();
 	VK_Device_ReleaseWithheldImages();
 	for ( int i = 0; i < VK_FRAMES_IN_FLIGHT; i++ ) {
 		if ( vkCtx.offscreenViews[ i ] != VK_NULL_HANDLE ) {
@@ -778,6 +1118,8 @@ static bool VK_Device_CreateSwapchain( void ) {
 	sci.oldSwapchain = vkCtx.swapchain;
 
 	VkSwapchainKHR newSwapchain = VK_NULL_HANDLE;
+	// creating with oldSwapchain retires it: the present-timing waiter lets go first
+	VK_PresentTiming_Quiesce();
 	const VkResult res = vkCreateSwapchainKHR( vkCtx.device, &sci, NULL, &newSwapchain );
 	if ( res != VK_SUCCESS ) {
 		common->Warning( "Vulkan: vkCreateSwapchainKHR failed (%d)", (int)res );
@@ -798,6 +1140,7 @@ static bool VK_Device_CreateSwapchain( void ) {
 	vkCtx.swapchain = newSwapchain;
 	vkCtx.swapchainFormat = chosen.format;
 	vkCtx.swapchainExtent = extent;
+	VK_PresentTiming_Resume( newSwapchain );
 	vkCtx.presentMode = presentMode;
 	vkCtx.swapchainTransferSrc = transferSrcSupported;
 
@@ -878,6 +1221,8 @@ static bool VK_Device_CreateSwapchain( void ) {
 	// new drawable size here for every recreation path.
 	glConfig.vidWidth = (int)extent.width;
 	glConfig.vidHeight = (int)extent.height;
+	// a VR frame restores the window's extent when it finishes: keep that current
+	R_VR_PublishWindowSize( (int)extent.width, (int)extent.height );
 	const int actualInterval = presentMode == VK_PRESENT_MODE_FIFO_RELAXED_KHR ? -1 :
 		presentMode == VK_PRESENT_MODE_FIFO_KHR ? 1 : 0;
 	VK_Device_RecordSwapInterval( requestedInterval );
@@ -1105,6 +1450,7 @@ void VK_Device_PrintPipelineInfo( void ) {
 }
 
 void VK_Device_WaitIdleForTiming( void ) {
+	R_RenderThread_Sync( "device" );
 	if ( vkCtx.initialized && vkCtx.device != VK_NULL_HANDLE && !vkCtx.presentationBlocked ) {
 		vkDeviceWaitIdle( vkCtx.device );
 	}
@@ -1134,7 +1480,18 @@ bool VK_Device_SurfaceExtentChanged( void ) {
 VK_Device_RecreateSwapchain
 ====================
 */
+// The worker may discover out-of-date/surface-loss during acquire or present.
+// Window extent queries and surface creation belong to the main thread on
+// SDL/Wayland/macOS. The unfinished frame is skipped and recovery runs after
+// the main thread collects it, never by waiting back on that thread.
+static bool vkThreadedRecreatePending = false;
+
 bool VK_Device_RecreateSwapchain( void ) {
+	R_RenderThread_Sync( "device" );
+	if ( R_RenderThread_OnRenderThread() ) {
+		vkThreadedRecreatePending = true;
+		return false;
+	}
 	if ( !vkCtx.initialized || vkCtx.presentationBlocked ) {
 		return false;
 	}
@@ -1177,6 +1534,12 @@ presentation, which queues the full renderer restart.
 ====================
 */
 bool VK_Device_RecoverSurface( void ) {
+	R_RenderThread_Sync( "device" );
+	if ( R_RenderThread_OnRenderThread() ) {
+		vkCtx.surfaceLost = true;
+		vkThreadedRecreatePending = true;
+		return false;
+	}
 	if ( !vkCtx.initialized || vkCtx.presentationBlocked ) return false;
 	if ( VK_GuiExecutor_FrameIsOpen() ) return false;
 	if ( vkWindowServices == NULL || vkWindowServices->CreateVulkanSurface == NULL ) {
@@ -1207,6 +1570,14 @@ bool VK_Device_RecoverSurface( void ) {
 	common->Printf( "Vulkan: surface recreated after surface loss\n" );
 	// A zero extent here is a minimized window; the next frame retries.
 	return VK_Device_CreateSwapchain();
+}
+
+void VK_Device_CompleteThreadedRecovery( void ) {
+	if ( !vkThreadedRecreatePending ) {
+		return;
+	}
+	vkThreadedRecreatePending = false;
+	(void)VK_Device_RecreateSwapchain();
 }
 
 /*
@@ -1369,7 +1740,7 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 		ici.ppEnabledLayerNames = &validationLayer;
 	}
 
-	VkResult res = vkCreateInstance( &ici, NULL, &vkCtx.instance );
+	VkResult res = VK_Device_CreateInstance( ici );
 	if ( res != VK_SUCCESS && wantValidation ) {
 		common->Warning( "Vulkan: instance creation with validation failed (%d); retrying without", (int)res );
 		ici.enabledLayerCount = 0;
@@ -1380,7 +1751,7 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 			ici.enabledExtensionCount = (uint32_t)extensions.Num();
 			ici.ppEnabledExtensionNames = extensions.Ptr();
 		}
-		res = vkCreateInstance( &ici, NULL, &vkCtx.instance );
+		res = VK_Device_CreateInstance( ici );
 	}
 	if ( res != VK_SUCCESS ) {
 		common->Warning( "Vulkan: vkCreateInstance failed (%d)", (int)res );
@@ -1427,23 +1798,48 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 		vkGetPhysicalDeviceFeatures2, vkEnumerateDeviceExtensionProperties,
 		vkGetPhysicalDeviceQueueFamilyProperties, vkGetPhysicalDeviceSurfaceSupportKHR,
 		vkGetPhysicalDeviceSurfaceCapabilitiesKHR, vkGetPhysicalDeviceSurfaceFormatsKHR,
-		vkGetPhysicalDeviceFormatProperties
+		vkGetPhysicalDeviceFormatProperties, vkGetPhysicalDeviceMemoryProperties, vkGetPhysicalDeviceProperties2
 	};
 	vkDeviceSelection_t selected = {};
-	const int forcedDevice = r_vkDevice.GetInteger();
-	attempt.automatic = forcedDevice < 0;
+	const vkDeviceRejection_t reportSkipped = []( uint32_t index, const VkPhysicalDeviceProperties &properties,
+			const char *reason, VkResult result, void * ) {
+		common->Printf( "Vulkan: skipping device %u '%s' (API %u.%u.%u, descriptor sets %u): %s (%d)\n",
+				index, properties.deviceName, VK_API_VERSION_MAJOR( properties.apiVersion ),
+				VK_API_VERSION_MINOR( properties.apiVersion ), VK_API_VERSION_PATCH( properties.apiVersion ),
+				properties.limits.maxBoundDescriptorSets, reason, (int)result );
+	};
+	int forcedDevice = r_vkDevice.GetInteger();
+	const char *preferredDevice = cvarSystem->GetCVarString("r_bootRenderDevice");
+	// OpenXR: the headset renders with the GPU its runtime names
+	int vrDevice = -1;
+	if ( vkCtx.instanceFromVR ) {
+		void *physical = NULL;
+		if ( R_RendererModule_GetVulkanPhysicalDeviceForVR( (void *)vkCtx.instance, &physical ) && physical != NULL ) {
+			vrDevice = VK_Device_PhysicalDeviceIndex( (VkPhysicalDevice)physical );
+		}
+		if ( vrDevice >= 0 ) {
+			if ( forcedDevice >= 0 && forcedDevice != vrDevice ) {
+				common->Printf( "Vulkan: r_vkDevice %d is ignored while VR runs on the headset's device %d\n", forcedDevice, vrDevice );
+			}
+			forcedDevice = vrDevice;
+		} else {
+			common->Warning( "Vulkan: the VR runtime named no usable device; VR stays off on the device chosen instead" );
+		}
+	}
+	attempt.automatic = forcedDevice < 0 && idStr::Cmp(preferredDevice,"auto")==0;
 	res = VK_SelectPhysicalDevice( selectionApi, vkCtx.instance, vkCtx.surface,
-			forcedDevice, selected,
-			[]( uint32_t index, const VkPhysicalDeviceProperties &properties,
-					const char *reason, VkResult result, void * ) {
-				common->Printf( "Vulkan: skipping device %u '%s' (API %u.%u.%u, descriptor sets %u): %s (%d)\n",
-						index, properties.deviceName, VK_API_VERSION_MAJOR( properties.apiVersion ),
-						VK_API_VERSION_MINOR( properties.apiVersion ), VK_API_VERSION_PATCH( properties.apiVersion ),
-						properties.limits.maxBoundDescriptorSets, reason, (int)result );
-			}, NULL, firstCandidate );
+			forcedDevice, selected, reportSkipped, NULL, firstCandidate, preferredDevice );
+	if ( res != VK_SUCCESS && vrDevice >= 0 ) {
+		common->Warning( "Vulkan: the headset's device %d cannot run the renderer; VR stays off on the device chosen instead", vrDevice );
+		vrDevice = -1;
+		forcedDevice = r_vkDevice.GetInteger();
+		attempt.automatic = forcedDevice < 0 && idStr::Cmp(preferredDevice,"auto")==0;
+		res = VK_SelectPhysicalDevice( selectionApi, vkCtx.instance, vkCtx.surface,
+				forcedDevice, selected, reportSkipped, NULL, firstCandidate, preferredDevice );
+	}
 	if ( res != VK_SUCCESS ) {
 		if ( firstCandidate > 0 ) {
-			common->Warning( "Vulkan: no further compatible physical device after device %u (result=%d)",
+			common->Warning( "Vulkan: no further compatible physical device after rank %u (result=%d)",
 					firstCandidate - 1, (int)res );
 		} else {
 			common->Warning( "Vulkan: no compatible physical device (r_vkDevice=%d, result=%d)", forcedDevice, (int)res );
@@ -1453,6 +1849,7 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	}
 	vkCtx.physicalDevice = selected.device;
 	vkCtx.physicalDeviceIndex = selected.index;
+	idStr::Copynz(vkCtx.physicalDeviceId,selected.id,sizeof(vkCtx.physicalDeviceId));
 	attempt.admitted = true;
 	attempt.index = selected.index;
 	idStr::Copynz( attempt.deviceName, selected.properties.deviceName, sizeof( attempt.deviceName ) );
@@ -1518,7 +1915,7 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	// enabled when they advertise it, and their optional subset features read
 	// back through the chained feature struct. Native drivers advertise neither,
 	// and every portability capability then stays at its permissive default.
-	const char *deviceExtensions[ 3 ];
+	const char *deviceExtensions[ 6 ];
 	uint32_t deviceExtensionCount = 0;
 	deviceExtensions[ deviceExtensionCount++ ] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
 	if ( r_vkSampleLocations.GetBool() && vkGetPhysicalDeviceMultisamplePropertiesEXT != NULL
@@ -1586,6 +1983,32 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	features13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
 	features13.dynamicRendering = VK_TRUE;
 	features13.synchronization2 = VK_TRUE;
+
+	// r_vkPresentTiming: present ids and waits, chained after the 1.3 features
+	VkPhysicalDevicePresentIdFeaturesKHR presentIdFeatures;
+	memset( &presentIdFeatures, 0, sizeof( presentIdFeatures ) );
+	presentIdFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
+	VkPhysicalDevicePresentWaitFeaturesKHR presentWaitFeatures;
+	memset( &presentWaitFeatures, 0, sizeof( presentWaitFeatures ) );
+	presentWaitFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR;
+	bool presentTiming = false;
+	if ( r_vkPresentTiming.GetBool() ) {
+		if ( selected.hasPresentId && selected.hasPresentWait ) {
+			presentIdFeatures.pNext = &presentWaitFeatures;
+			VkPhysicalDeviceFeatures2 presentQuery;
+			memset( &presentQuery, 0, sizeof( presentQuery ) );
+			presentQuery.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+			presentQuery.pNext = &presentIdFeatures;
+			vkGetPhysicalDeviceFeatures2( vkCtx.physicalDevice, &presentQuery );
+			presentTiming = presentIdFeatures.presentId == VK_TRUE && presentWaitFeatures.presentWait == VK_TRUE;
+		}
+		if ( presentTiming ) {
+			deviceExtensions[ deviceExtensionCount++ ] = VK_KHR_PRESENT_ID_EXTENSION_NAME;
+			deviceExtensions[ deviceExtensionCount++ ] = VK_KHR_PRESENT_WAIT_EXTENSION_NAME;
+			features13.pNext = &presentIdFeatures;
+		}
+		common->Printf( "Vulkan: presented-frame timing %s\n", presentTiming ? "enabled (VK_KHR_present_wait)" : "unavailable on this device" );
+	}
 	if ( vkCtx.portabilitySubset ) {
 		// the subset feature struct must stay chained on device creation so the
 		// implementation sees which optional behaviors the app relies on
@@ -1608,6 +2031,11 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	features2.features.samplerAnisotropy = supported.samplerAnisotropy;
 	features2.features.depthClamp = supported.depthClamp;
 	features2.features.depthBounds = supported.depthBounds;
+	features2.features.pipelineStatisticsQuery = supported.pipelineStatisticsQuery && r_vkGpuPipelineStatistics.GetBool();
+	vkCtx.pipelineStatisticsEnabled = features2.features.pipelineStatisticsQuery == VK_TRUE;
+	if ( r_vkGpuPipelineStatistics.GetBool() ) {
+		common->Printf( "Vulkan pipeline statistics: requested=1 enabled=%d\n", vkCtx.pipelineStatisticsEnabled ? 1 : 0 );
+	}
 	// Stock Quake 4 ships BC1/BC3/BC7 art and R_BinaryImageHeaderSupportedByRenderer
 	// rejects generated .bimage files when the renderer denies compression, so the
 	// feature is enabled whenever the device has it and reported honestly downstream.
@@ -1618,6 +2046,30 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	// r_showShadows 1/3 draws the volumes as wireframe, like GLS_POLYMODE_LINE
 	features2.features.fillModeNonSolid = supported.fillModeNonSolid;
 	vkCtx.depthClampSupported = supported.depthClamp == VK_TRUE;
+
+	// OpenGL-convention clip depth in hardware. Remapping each projection's
+	// depth row reaches the same window depth but rounds differently, which
+	// flipped single shadow-boundary and depth-equal pixels against OpenGL.
+	VkPhysicalDeviceDepthClipControlFeaturesEXT depthClipFeatures;
+	memset( &depthClipFeatures, 0, sizeof( depthClipFeatures ) );
+	depthClipFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_CONTROL_FEATURES_EXT;
+	bool depthClipControl = false;
+	if ( r_vkDepthClipControl.GetBool() && selected.hasDepthClipControl ) {
+		VkPhysicalDeviceFeatures2 depthClipQuery;
+		memset( &depthClipQuery, 0, sizeof( depthClipQuery ) );
+		depthClipQuery.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+		depthClipQuery.pNext = &depthClipFeatures;
+		vkGetPhysicalDeviceFeatures2( vkCtx.physicalDevice, &depthClipQuery );
+		depthClipFeatures.pNext = NULL;
+		depthClipControl = depthClipFeatures.depthClipControl == VK_TRUE;
+	}
+	if ( depthClipControl ) {
+		deviceExtensions[ deviceExtensionCount++ ] = VK_EXT_DEPTH_CLIP_CONTROL_EXTENSION_NAME;
+		depthClipFeatures.pNext = features2.pNext;
+		features2.pNext = &depthClipFeatures;
+	}
+	common->Printf( "Vulkan: clip-space depth %s\n", depthClipControl
+			? "[-1, 1] (VK_EXT_depth_clip_control)" : "[0, 1] (remapped projections)" );
 	vkCtx.depthBoundsSupported = supported.depthBounds == VK_TRUE;
 	vkCtx.textureCompressionBCSupported = supported.textureCompressionBC == VK_TRUE;
 	vkCtx.wideLinesSupported = supported.wideLines == VK_TRUE;
@@ -1637,13 +2089,17 @@ bool VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firs
 	dci.enabledExtensionCount = deviceExtensionCount;
 	dci.ppEnabledExtensionNames = deviceExtensions;
 
-	res = vkCreateDevice( vkCtx.physicalDevice, &dci, NULL, &vkCtx.device );
+	res = VK_Device_CreateLogicalDevice( dci, vrDevice >= 0 );
 	if ( res != VK_SUCCESS ) {
 		common->Warning( "Vulkan: vkCreateDevice failed (%d)", (int)res );
 		VK_Device_Shutdown();
 		return false;
 	}
 	volkLoadDevice( vkCtx.device );
+	vkCtx.depthClipNegativeOneToOne = depthClipControl;
+	if ( presentTiming && vkWaitForPresentKHR != NULL ) {
+		VK_PresentTiming_Start( vkCtx.device );
+	}
 	vkGetDeviceQueue( vkCtx.device, vkCtx.graphicsQueueFamily, 0, &vkCtx.graphicsQueue );
 
 	// command pool + per-slot sync
@@ -1746,7 +2202,10 @@ VK_Device_Shutdown
 ====================
 */
 void VK_Device_Shutdown( void ) {
+	vkThreadedRecreatePending = false;
 	R_DisplayPresentationShutdown();
+	// before the swapchain and device it waits on go away
+	VK_PresentTiming_Stop();
 	if ( vkCtx.device != VK_NULL_HANDLE ) {
 		vkDeviceWaitIdle( vkCtx.device );
 	}
@@ -1842,6 +2301,8 @@ VK_Device_WaitUploadBatch / VK_Device_FlushUploadBatch / VK_Device_BatchedUpload
 static const VkDeviceSize VK_UPLOAD_BATCH_BYTE_BUDGET = 64u << 20;
 
 void VK_Device_WaitUploadBatch( void ) {
+	// the queue and the upload command buffer belong to the render thread while a frame is in flight
+	R_RenderThread_Sync( "device" );
 	if ( !vkCtx.uploadBatchInFlight || vkCtx.presentationBlocked ) {
 		return;
 	}
@@ -1873,6 +2334,7 @@ void VK_Device_WaitUploadBatch( void ) {
 }
 
 void VK_Device_FlushUploadBatch( void ) {
+	R_RenderThread_Sync( "device" );
 	if ( !vkCtx.uploadBatchOpen || vkCtx.presentationBlocked ) {
 		return;
 	}
@@ -1906,6 +2368,7 @@ void VK_Device_FlushUploadBatch( void ) {
 
 bool VK_Device_BatchedUpload( vkImmediateRecord_t record, void *user,
 		VkBuffer staging, VmaAllocation stagingAllocation, VkDeviceSize stagingBytes, uint64_t* acceptedBatch ) {
+	R_RenderThread_Sync( "device" );
 	if ( vkCtx.device == VK_NULL_HANDLE || vkCtx.uploadCommandBuffer == VK_NULL_HANDLE || vkCtx.presentationBlocked ) {
 		return false;
 	}
@@ -1956,6 +2419,7 @@ VK_Device_DeferDestroy / VK_Device_FlushDeferredDestroys
 */
 void VK_Device_DeferDestroy( VkImage image, VkImageView view, VkBuffer buffer, VmaAllocation allocation,
 		VkImageView secondaryView ) {
+	R_RenderThread_Sync( "device" );
 	if ( image == VK_NULL_HANDLE && view == VK_NULL_HANDLE && secondaryView == VK_NULL_HANDLE
 			&& buffer == VK_NULL_HANDLE && allocation == NULL ) {
 		return;

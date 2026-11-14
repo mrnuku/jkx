@@ -259,7 +259,7 @@ void idMover::Restore( idRestoreGame *savefile ) {
 	int savedStage;
 	bool hasSpline = false;
 
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	RestorePhysics( &physicsObj );
 
 	if ( savefile->GetOpenQ4SaveGameCompatibilityVersion() >= OPENQ4_SAVEGAME_TYPED_COMPATIBILITY_VERSION ) {
@@ -3247,7 +3247,7 @@ void idMover_Binary::Restore( idRestoreGame *savefile ) {
 		buddies.Append( temp );
 	}
 
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	RestorePhysics( &physicsObj );
 
 	savefile->ReadInt( areaPortal );
@@ -4065,6 +4065,27 @@ idMover_Binary::IsBlocked
 */
 bool idMover_Binary::IsBlocked( void ) {
 	return blocked;
+}
+
+/*
+================
+idMover_Binary::GetTranslationBounds
+================
+*/
+bool idMover_Binary::GetTranslationBounds( const idBounds &worldBounds, idBounds &swept ) const {
+	if ( IsBound() || !GetPhysics() || worldBounds.IsCleared() ) {
+		return false;
+	}
+	// pos1/pos2 are world positions for an unbound binary mover. Its axis
+	// stays fixed throughout the translation, including a reversed/start-open
+	// move. Form both endpoints before writing swept, which may alias input.
+	idBounds first = worldBounds;
+	idBounds last = worldBounds;
+	first.TranslateSelf( pos1 - GetPhysics()->GetOrigin() );
+	last.TranslateSelf( pos2 - GetPhysics()->GetOrigin() );
+	swept = first;
+	swept.AddBounds( last );
+	return true;
 }
 
 /*
@@ -5507,7 +5528,7 @@ idMover_Periodic::Restore
 ===============
 */
 void idMover_Periodic::Restore( idRestoreGame *savefile ) {
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	savefile->ReadFloat( damage );
 
 	RestorePhysics( &physicsObj );

@@ -8,6 +8,9 @@
 vkGLSLProgramFamily_t VK_MaterialPrograms_NativeFamily( const char *program );
 bool VK_MaterialPrograms_Validate( const newShaderStage_t *stage );
 bool VK_MaterialPrograms_NeedsStencil( const idMaterial *material, const float *registers );
+// Advances when a reload or shutdown discards the authored/native source
+// selection, so a cached NeedsStencil verdict must be recomputed.
+int VK_MaterialPrograms_NeedsStencilGeneration();
 bool VK_Exec_BuildAuthoredMaterialUniforms( const viewDef_t *viewDef, const drawSurf_t *surf,
     const shaderStage_t *stage, const drawInteraction_t *interaction, oq4material::UniformBlock &block );
 bool VK_MaterialPrograms_Bind( const newShaderStage_t *stage,
@@ -38,7 +41,7 @@ bool VK_MaterialPrograms_ReportOnce( const char *subject, const char *reason );
 void VK_MaterialPrograms_Reload();
 // reportShaderPrograms: every version with its state, diagnostic, draws and
 // skips since the last reload, plus capacity and suppression counters.
-void VK_MaterialPrograms_Report();
+void VK_MaterialPrograms_Report( bool detailed = true );
 void VK_MaterialPrograms_BeginFrame( int slot );
 void VK_MaterialPrograms_Shutdown();
 

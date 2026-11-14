@@ -57,7 +57,7 @@ State changes play the authored timeline through the existing monotonic motion
 evaluator. Interruption retargets from the current sample; reduced motion follows
 the same evaluator policy as other UI motion. Feedback is initialized at document
 load, before subsequent explicit application timelines acquire ownership.
-The [fixture](../../../tools/ui/fixtures/interaction-smoke.q4ui) uses separate
+The [fixture](../../../tools/ui/fixtures/interaction-smoke.rui) uses separate
 editable orange inset rails, label color and a 1 dp pressed label offset. Its
 right-hand panel is a test input scope, not an accepted production modal design.
 
@@ -92,6 +92,15 @@ may sit inside it. It never takes the focus, and it should not take the
 pointer (`pointer-events: none`). `UiDocumentTest` holds the schema, and
 `RetainedUiTest` holds the subject and the placement.
 
+A definition without `card` (`{"state": "summary.section", "none": -1}`)
+keeps only the state: the runtime writes the subject's detail as above and
+places nothing, and the document's bindings show what it names where it
+stands. The menu levels' section summaries use it (section 13.7): a
+control's feedback reaches only its own subtree, so a plate cannot light a
+summary in the content column itself; it names its section, and the column
+shows that section's summary, or the page's description for BACK or when
+nothing is the subject.
+
 ## Interaction ownership
 
 `Interaction` is independent of RmlUi, engine headers and devices. The layout
@@ -121,6 +130,22 @@ library's hit result. The [17 September update](masked-input-review.md) also
 constrains pointer targeting to positive geometric alpha from the control's own
 and ancestor masks. Empty or fully transparent masks remove their subtrees from
 focus; full control/mask intersection for directional focus remains unfinished.
+
+A touch pointer (`Runtime::SetTouchPointer`, which the adapters set from the
+platform's pointer source) follows section 13.6
+([input routing](input-routing.md#touch-in-the-menus-1-november-2026)). A
+press arms its control at once, so the pressed treatment shows at
+touch-down. Moved past 8 dp it is cancelled as an arm. Moved more up or down
+than across inside a scrolling container, it sets that container's offset
+with the finger, hovering nothing, and lights the rim at an end it pulls
+past; its release velocity carries on as inertia, which `Runtime::Frame`
+advances and a new press, a focus move or a modal stops. Moved more across
+on a tab strip, its release asks for `onTabPrevious` or `onTabNext`
+(`Runtime::TakeGestureEvents`). Resting 500 ms on a button that names a
+detail, it cancels the arm and pins that detail until the next press,
+navigation, focus request or mouse movement. A gesture starts only where no
+value control captured the press and no choice popup is open, and ends on
+release, cancellation or a pointer leave.
 
 An activation requires a matching release on the armed, still-eligible control.
 Repeated accept-down/pointer-down events cannot duplicate activation. Dragging
@@ -208,8 +233,8 @@ implementation or a completed production screen.
 Reproduce using the staged package and installed retail assets:
 
 ```powershell
-python tools/ui/capture_legacy_baseline.py --assets 'C:\Program Files (x86)\Steam\steamapps\common\Quake 4' --mode sp --renderer gl --retained-document tools/ui/fixtures/interaction-smoke.q4ui --retained-script tools/ui/fixtures/interaction-smoke.cfg --density 1.25 --video-restart --profile-frames 60 --output .tmp/ui/interaction/sp-gl-125-qualified
-python tools/ui/capture_legacy_baseline.py --assets 'C:\Program Files (x86)\Steam\steamapps\common\Quake 4' --mode mp --renderer vulkan --retained-document tools/ui/fixtures/interaction-smoke.q4ui --retained-script tools/ui/fixtures/interaction-smoke.cfg --density 2 --width 1920 --height 1080 --profile-frames 60 --output .tmp/ui/interaction/mp-vulkan-200-qualified
+python tools/ui/capture_legacy_baseline.py --assets 'C:\Program Files (x86)\Steam\steamapps\common\Quake 4' --mode sp --renderer gl --retained-document tools/ui/fixtures/interaction-smoke.rui --retained-script tools/ui/fixtures/interaction-smoke.cfg --density 1.25 --video-restart --profile-frames 60 --output .tmp/ui/interaction/sp-gl-125-qualified
+python tools/ui/capture_legacy_baseline.py --assets 'C:\Program Files (x86)\Steam\steamapps\common\Quake 4' --mode mp --renderer vulkan --retained-document tools/ui/fixtures/interaction-smoke.rui --retained-script tools/ui/fixtures/interaction-smoke.cfg --density 2 --width 1920 --height 1080 --profile-frames 60 --output .tmp/ui/interaction/mp-vulkan-200-qualified
 python tools/ui/verify_interaction_capture.py .tmp/ui/interaction/sp-gl-125-qualified
 python tools/ui/verify_interaction_capture.py .tmp/ui/interaction/mp-vulkan-200-qualified
 ```

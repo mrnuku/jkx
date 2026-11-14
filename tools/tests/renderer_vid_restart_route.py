@@ -24,6 +24,8 @@ SUPPORT = r'''
 #include <stdexcept>
 #include <string>
 #include <vector>
+static void R_RenderThread_Shutdown(){} // no render thread in this harness
+static void R_RenderThread_Sync(const char*){}
 static bool R_ImagePolicyActive(){return false;}
 static bool R_ImagePolicyOperationAllowed(){return true;}
 static void R_ImagePolicyObserveError(const char*,int=0){}
@@ -35,7 +37,7 @@ static bool R_ImagePolicyFinish(char*,int){return true;}
 static std::vector<std::string> events;
 static bool deviceAlive=false, fontsAlive=false, configuredFullscreen=true;
 static bool createdFullscreen=false;
-static int imageReloads=0, imagePurges=0, deviceStarts=0;
+static int imageReloads=0, imagePurges=0, imagePrimes=0, deviceStarts=0;
 static int failure=0, inputStarts=0;
 static bool nestRestart=false;
 static bool contextCurrent=true;
@@ -102,6 +104,9 @@ struct RendererCvar {
     void SetInteger(int next) { value=next;Record("cvar-write"); }
     void SetModified() { Record("renderer-selection"); }
 } r_renderer,r_multiSamples,r_displayRefresh,r_hiddenWindow,r_borderless,r_windowWidth{1280},r_windowHeight{720},r_customWidth{1920},r_customHeight{1080},r_mode;
+// The window policy (RenderSystem_init.cpp): this fixture's window carries the samples, as the cases below expect.
+static bool r_windowCarriesMultisampling=true;
+static int R_WindowMultiSamplesForNewDevice() { return r_multiSamples.GetInteger(); }
 struct FullscreenCvar {
     bool GetBool() const { return configuredFullscreen; }
     void SetInteger(int next) { configuredFullscreen=next!=0;Record("cvar-write"); }
@@ -124,6 +129,11 @@ struct Images {
         assert(force && deviceAlive && glConfig.isInitialized && !fontsAlive);
         ++imageReloads; Record("reload");
         if(failure==6)pendingGLError=1;
+    }
+    // A device start swallows the image cvars' modified state once its reload is done.
+    void PrimeCvars() {
+        assert(deviceAlive && glConfig.isInitialized);
+        ++imagePrimes; assert(imagePrimes<=imageReloads);
     }
 } images, *globalImages=&images;
 struct VertexCache {
@@ -369,7 +379,7 @@ static void ColdInitialize() {
     assert(!R_TryInitializeDisplay(&request,error,sizeof(error)) && events.empty());
     // Reset stand-in counters for the legacy/restart cases below, without
     // granting cold-start permission after a successful device shutdown.
-    deviceStarts=imageReloads=imagePurges=0;devicePresentation={};
+    deviceStarts=imageReloads=imagePurges=imagePrimes=0;devicePresentation={};
     std::puts("Strict first device: Init-only gate, immutable request, preflight, GL/VK failure cleanup, explicit cold retry, no world/font/action replay or false present passed");
 }
 int main() {
@@ -380,7 +390,7 @@ int main() {
 #endif
     ColdInitialize();
     tr.InitOpenGL();
-    assert(deviceStarts==1 && imageReloads==1 && createdFullscreen);
+    assert(deviceStarts==1 && imageReloads==1 && imagePrimes==1 && createdFullscreen);
     assert(Position(backend)<Position("reload"));
     events.clear();
     tr.InitOpenGL();
@@ -401,7 +411,7 @@ int main() {
             R_PerformFullVidRestart(forceWindow);
             assert(configuredFullscreen==fullscreen);
             assert(createdFullscreen==(fullscreen && !forceWindow));
-            assert(deviceStarts==startsBefore+1 && imageReloads==reloadsBefore+1);
+            assert(deviceStarts==startsBefore+1 && imageReloads==reloadsBefore+1 && imagePrimes==imageReloads);
             assert(imagePurges==imageReloads-1 && fontsAlive && deviceAlive);
             assert(Position("targets-shutdown")<Position("fonts-shutdown"));
             assert(Position("fonts-shutdown")<Position("purge"));
@@ -476,6 +486,7 @@ using renderWindowParms_t = glimpParms_t;
 struct renderWindowRequest_t { renderWindowParms_t parms; } strictRequest;
 struct renderWindowState_t {};
 static bool strict=false,haveRequest=true;
+static void R_RenderThread_Sync(const char*){} // no render thread in this harness
 static bool R_IsRecoverableRendererRestart(){return strict;}
 static const renderWindowRequest_t* R_GetRecoverableWindowRequest(){return haveRequest?&strictRequest:nullptr;}
 void R_DisplayPresentationFailed(renderDisplayOutcome_t,int32_t){}
@@ -541,6 +552,7 @@ struct renderWindowRequest_t { renderWindowParms_t parms; } strictRequest;
 struct renderWindowState_t {};
 static bool strict=false,haveRequest=true,initialSizeOkay=true;
 static renderWindowParms_t observedParms={};
+static void R_RenderThread_Sync(const char*){} // no render thread in this harness
 static bool R_IsRecoverableRendererRestart(){return strict;}
 static bool R_ForceWindowForRendererRestart(){return false;}
 static const renderWindowRequest_t* R_GetRecoverableWindowRequest(){return haveRequest?&strictRequest:nullptr;}
@@ -560,6 +572,7 @@ struct {
     const char* version_string="test";
 } glConfig;
 struct { bool initialized=false; struct { uint32_t width=640,height=480; } swapchainExtent; } vkCtx;
+struct { void* viewDef=nullptr; } backEnd;
 struct idStr {template<class... T> static void snPrintf(char* out,int size,const char* format,T... args){std::snprintf(out,size,format,args...);}};
 static const char* vkStartupDeviceStage="window system";
 static bool VK_Device_InjectStartupFailure(int){return false;}
@@ -630,9 +643,11 @@ static bool VK_Device_Init(Services* value, uint32_t firstCandidate, vkDeviceAtt
     attempt.automatic=forcedDevice<0;
     if(!deviceOkay)return false;
     if(forcedDevice>=0&&firstCandidate>0)return false;
-    for(uint32_t i=firstCandidate;i<adapters.size();++i){
+    uint32_t rank=0;
+    for(uint32_t i=0;i<adapters.size();++i){
         if(forcedDevice>=0&&i!=static_cast<uint32_t>(forcedDevice))continue;
         if(!adapters[i].compatible)continue;
+        if(forcedDevice<0 && rank++<firstCandidate)continue;
         attempt.admitted=true;attempt.index=i;std::snprintf(attempt.deviceName,sizeof(attempt.deviceName),"adapter %u",i);
         if(!adapters[i].deviceOkay)return false;
         currentAdapter=static_cast<int>(i);deviceAlive=vkCtx.initialized=true;

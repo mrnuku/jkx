@@ -17,7 +17,7 @@ screen's own command (HandleRestartMenuCommands).
 """
 from __future__ import annotations
 
-from build_retained_screens import (CANVAS_W, FULL, GLOW_MODAL, U, Document, colour, confirmation, font, group, keyword, label,
+from build_retained_screens import (CANVAS_W, FULL, GLOW_MODAL, U, Document, colour, confirmation, fit_narrow, font, group, keyword, label,
                                     length, linear, modal_silhouette, number, path, picture, rgb, typeface, vector, absolute,
                                     track)
 from retained_difficulty import check_fits, primary_plate
@@ -91,4 +91,23 @@ def restart_menu_document() -> dict:
     doc.events["onBack"] = [{"op": "focus", "control": "death_restart"}]
     root = group("screen", {**FULL, "background-color": colour([0, 0, 0, 0.94]), "font-family": font("marine"), "font-size": length(16),
                             "color": colour([1, 1, 1, 0.8])}, [stage, exit_modal])
-    return doc.build(root)
+    return tall_restart_menu(fit_narrow(doc.build(root)))
+
+
+TALL_GROW = 1.6       # the menu levels' column scale
+TALL_MARGIN = 60.0    # dp: the grown card's least distance from the view's top and foot
+
+
+def tall_restart_menu(result: dict) -> dict:
+    """The screen in a tall view: the wordmark and the card 1.6 times their
+    size about the view's middle, as the menu levels' column, and EXIT GAME's
+    question with them."""
+    from retained_tall import TallLayout
+    tall = TallLayout(result)
+    # The wordmark's top and the card's foot stand as far from the view's
+    # middle as the grown stage puts them, with a margin to the view's edges.
+    reach = max(360 - tall.canvas_top("wordmark"), tall.canvas_top("death-dialog") + tall.dp("death-dialog", "height") - 360)
+    tall.fits(2 * (reach * TALL_GROW + TALL_MARGIN))
+    tall.scale("death-stage", TALL_GROW)
+    tall.dialogs(TALL_GROW)
+    return result

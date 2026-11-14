@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BUILD_TOOLS_DIR = Path(__file__).resolve().parents[1] / "build"
@@ -70,8 +71,12 @@ MACOS_STATIC_DRY_RUN_PROFILES = (
 
 STAGED_REQUIRED_GAME_FILES = (
     "mod.json",
-    "pak0.pk4",
-    "pak1.pk4",
+    *(
+        pack["name"]
+        for pack in json.loads(
+            (Path(__file__).resolve().parents[2] / "tools" / "build" / "content_packs.json").read_text(encoding="utf-8")
+        )["packs"]
+    ),
 )
 
 STAGED_FORBIDDEN_LOOSE_GAME_PATHS = (
@@ -403,15 +408,87 @@ def validate_game_libs_repo_path(game_libs_repo: Path) -> Path:
     return game_libs_repo.resolve()
 
 
+def python_test_jobs(args: argparse.Namespace) -> int:
+    requested = getattr(args, "python_jobs", None)
+    if requested is not None:
+        return requested
+    configured = os.environ.get("OPENQ4_PYTHON_TEST_JOBS", "").strip()
+    if configured:
+        return positive_int(configured)
+    return os.cpu_count() or 1
+
+
+def run_python_check_captured(
+    test_script: Path, test_args: list[str], root: Path, env: dict[str, str]
+) -> tuple[int, str, float]:
+    started = time.monotonic()
+    completed = subprocess.run(
+        [sys.executable, str(test_script), *test_args],
+        cwd=str(root),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return completed.returncode, completed.stdout, time.monotonic() - started
+
+
+def run_python_checks_parallel(
+    checks: list[tuple[Path, list[str]]], root: Path, env: dict[str, str], jobs: int
+) -> list[str]:
+    """Run independent checks concurrently, reporting each in list order.
+
+    Every check is its own interpreter writing only to fresh temporary
+    directories, so they can overlap. Output is held until a check finishes and
+    printed in the original order, so the log reads as a sequential run does.
+    """
+    # Checks put their temporary directories under .tmp without creating it; run
+    # in sequence an earlier check always had, but in parallel any can go first.
+    (root / ".tmp").mkdir(exist_ok=True)
+    print(f"\n==> Python checks: {len(checks)} with {jobs} parallel job(s)", flush=True)
+    failures: list[str] = []
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = [
+            pool.submit(run_python_check_captured, test_script, test_args, root, env)
+            for test_script, test_args in checks
+        ]
+        for (test_script, test_args), future in zip(checks, futures):
+            title = f"Python check: {rel(test_script, root)}"
+            returncode, output, seconds = future.result()
+            section(title)
+            print(format_command([sys.executable, str(test_script), *test_args]), flush=True)
+            if output:
+                print(output, end="" if output.endswith("\n") else "\n", flush=True)
+            print(f"({seconds:.1f}s)", flush=True)
+            if returncode != 0:
+                failures.append(f"{rel(test_script, root)}: {title} failed with exit code {returncode}.")
+    print(f"\n==> Python checks finished in {time.monotonic() - started:.0f}s", flush=True)
+    return failures
+
+
 def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) -> None:
     tests = [
+        root / "tools" / "tests" / "aas_liquid_area_state.py",
+        root / "tools" / "tests" / "airdefense_performance_contract.py",
+        root / "tools" / "tests" / "mvd_seek_weapon_state.py",
+        root / "tools" / "tests" / "mvd_storage_budget.py",
+        root / "tools" / "tests" / "player_air_readout_state.py",
+        root / "tools" / "tests" / "renderer_selection_startup.py",
+        root / "tools" / "tests" / "ui_rendering_settings.py",
         root / "tools" / "tests" / "aas_compiler_contract.py",
         root / "tools" / "tests" / "aas_settings_contract.py",
         root / "tools" / "tests" / "arena_campaign.py",
+        root / "tools" / "tests" / "arena_restart_in_place.py",
+        root / "tools" / "tests" / "arena_decided_result.py",
+        root / "tools" / "tests" / "mvd_seek_debris_contract.py",
         root / "tools" / "tests" / "campaign_chapters.py",
         root / "tools" / "tests" / "in_game_difficulty_restart.py",
         root / "tools" / "tests" / "async_drop_client_contract.py",
         root / "tools" / "tests" / "async_client_frame_contract.py",
+        root / "tools" / "tests" / "async_client_resume.py",
         root / "tools" / "tests" / "async_session_command_contract.py",
         root / "tools" / "tests" / "async_usercmd_window_contract.py",
         root / "tools" / "tests" / "chat_history.py",
@@ -423,9 +500,11 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "base64_input_safety.py",
         root / "tools" / "tests" / "campaign_split_state_transition.py",
         root / "tools" / "tests" / "campaign_scope.py",
+        root / "tools" / "tests" / "log_write_failure.py",
         root / "tools" / "tests" / "clang_tidy_input_safety.py",
         root / "tools" / "tests" / "cmdargs_append_contract.py",
         root / "tools" / "tests" / "console_completion_contract.py",
+        root / "tools" / "tests" / "console_input_contract.py",
         root / "tools" / "tests" / "arb_color_zero_floor_contract.py",
         root / "tools" / "tests" / "renderer_show_shadows_color_contract.py",
         root / "tools" / "tests" / "renderer_md5r_conversion_contract.py",
@@ -434,12 +513,18 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "decl_checksum_stability_contract.py",
         root / "tools" / "tests" / "match_control_localization_bridge.py",
         root / "tools" / "tests" / "match_control_ui_contract.py",
+        root / "tools" / "tests" / "campaign_demo_contract.py",
         root / "tools" / "tests" / "demo_playback.py",
         root / "tools" / "tests" / "docs_link_integrity.py",
         root / "tools" / "tests" / "dmap_render_geometry_lifecycle.py",
         root / "tools" / "tests" / "dmap_vertex_sharing.py",
         root / "tools" / "tests" / "dmap_face_split.py",
         root / "tools" / "tests" / "renderer_backend_cull_state.py",
+        root / "tools" / "tests" / "dmap_tjunction_slivers.py",
+        root / "tools" / "tests" / "dmap_optimizer_zero_area.py",
+        root / "tools" / "tests" / "dmap_patch_texture_groups.py",
+        root / "tools" / "tests" / "idstr_last_color_code.py",
+        root / "tools" / "tests" / "renderer_silhouette_edges.py",
         root / "tools" / "tests" / "fatal_error_startup_safety.py",
         root / "tools" / "tests" / "android_build.py",
         root / "tools" / "tests" / "android_touch_input.py",
@@ -455,6 +540,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "android_setup_task.py",
         root / "tools" / "tests" / "android_setup_flow.py",
         root / "tools" / "tests" / "android_touch_setup.py",
+        root / "tools" / "tests" / "android_touch_layout.py",
         root / "tools" / "tests" / "android_interface_setup.py",
         root / "tools" / "tests" / "android_private_export.py",
         root / "tools" / "tests" / "android_document_export.py",
@@ -472,6 +558,12 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "savegame_restore_bindings.py",
         root / "tools" / "tests" / "savegame_restore_classes.py",
         root / "tools" / "tests" / "savegame_restore_cleanup.py",
+        root / "tools" / "tests" / "savegame_restore_resources.py",
+        root / "tools" / "tests" / "savegame_restore_physics.py",
+        root / "tools" / "tests" / "savegame_restore_animation.py",
+        root / "tools" / "tests" / "savegame_restore_af.py",
+        root / "tools" / "tests" / "savegame_restore_events.py",
+        root / "tools" / "tests" / "vehicle_hud.py",
         root / "tools" / "tests" / "savegame_restore_gui.py",
         root / "tools" / "tests" / "savegame_restore_identity.py",
         root / "tools" / "tests" / "savegame_restore_movers.py",
@@ -479,12 +571,22 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "savegame_restore_render_handles.py",
         root / "tools" / "tests" / "savegame_restore_spawn_refs.py",
         root / "tools" / "tests" / "savegame_restore_threads.py",
+        root / "tools" / "tests" / "medic_yield_behavior.py",
+        root / "tools" / "tests" / "awakening_m07_behavior.py",
+        root / "tools" / "tests" / "awakening_chapter_behavior.py",
+        root / "tools" / "tests" / "clip_owner_behavior.py",
+        root / "tools" / "tests" / "clip_empty_model_behavior.py",
         root / "tools" / "tests" / "ui_engine_thread.py",
         root / "tools" / "tests" / "ui_generated_images.py",
         root / "tools" / "tests" / "filesystem_case_segments.py",
+        root / "tools" / "tests" / "repository_path_portability.py",
+        root / "tools" / "tests" / "pinned_archive_headers.py",
         root / "tools" / "tests" / "filesystem_find_file_contract.py",
         root / "tools" / "tests" / "filesystem_length_probe_contract.py",
         root / "tools" / "tests" / "generated_image_pak_content_stamp.py",
+        root / "tools" / "tests" / "pure_image_cache_eviction_contract.py",
+        root / "tools" / "tests" / "pure_level_load_cache_contract.py",
+        root / "tools" / "tests" / "pure_expanded_loadscreen_contract.py",
         root / "tools" / "tests" / "parser_include_paths_contract.py",
         root / "tools" / "tests" / "filesystem_mod_manifest.py",
         root / "tools" / "tests" / "filesystem_write_qpath_safety.py",
@@ -496,6 +598,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "awakening_ci_contract.py",
         root / "tools" / "tests" / "awakening_speeder_physics_contract.py",
         root / "tools" / "tests" / "awakening_gameplay_contract.py",
+        root / "tools" / "tests" / "mp_buying_rules_contract.py",
         root / "tools" / "tests" / "awakening_turret_skin_contract.py",
         root / "tools" / "tests" / "awakening_status_behavior.py",
         root / "tools" / "tests" / "gui_clipping_contract.py",
@@ -504,6 +607,15 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "level_load_cache.py",
         root / "tools" / "tests" / "lightgrid_map_identity.py",
         root / "tools" / "tests" / "lightgrid_bake_contract.py",
+        root / "tools" / "tests" / "renderer_render_thread_contract.py",
+        root / "tools" / "tests" / "renderer_render_thread_runtime.py",
+        root / "tools" / "tests" / "renderer_input_latency.py",
+        root / "tools" / "tests" / "renderer_special_effect_snapshot.py",
+        root / "tools" / "tests" / "renderer_frame_identity.py",
+        root / "tools" / "tests" / "renderer_frame_ownership.py",
+        root / "tools" / "tests" / "renderer_snapshot_copy.py",
+        root / "tools" / "tests" / "renderer_overlap_benchmark_test.py",
+        root / "tools" / "tests" / "presentation_reference_suite_test.py",
         root / "tools" / "tests" / "hdr_postprocess_math.py",
         root / "tools" / "tests" / "idstr_input_safety.py",
         root / "tools" / "tests" / "lexer_input_safety.py",
@@ -571,19 +683,27 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "mp_bot_regressions.py",
         root / "tools" / "tests" / "mp_bot_team_balance.py",
         root / "tools" / "tests" / "mp_bot_team_orders.py",
+        root / "tools" / "tests" / "mp_bot_audit_clock.py",
+        root / "tools" / "tests" / "mp_bot_recovery_traffic.py",
         root / "tools" / "tests" / "mp_bot_intelligence.py",
         root / "tools" / "tests" / "mp_bot_navigation.py",
         root / "tools" / "tests" / "mp_bot_jump_trajectories.py",
+        root / "tools" / "tests" / "mp_bot_hazards.py",
         root / "tools" / "tests" / "mp_bot_server_menu.py",
+        root / "tools" / "tests" / "mp_instagib_contract.py",
         root / "tools" / "tests" / "mp_client_combat_effects.py",
         root / "tools" / "tests" / "bse_retail_parity.py",
         root / "tools" / "tests" / "mp_lag_compensation_contract.py",
         root / "tools" / "tests" / "mp_lag_compensation_state.py",
+        root / "tools" / "tests" / "mp_predicted_hitscan_state.py",
+        root / "tools" / "tests" / "network_fragment_state.py",
+        root / "tools" / "tests" / "mp_match_artifact_io_state.py",
         root / "tools" / "tests" / "mp_client_prediction_state.py",
         root / "tools" / "tests" / "mp_runtime_freshness.py",
         root / "tools" / "tests" / "mp_weapon_switch_contract.py",
         root / "tools" / "tests" / "multiview_demo.py",
         root / "tools" / "tests" / "mvd_server_api_contract.py",
+        root / "tools" / "tests" / "mvd_navigation_contract.py",
         root / "tools" / "tests" / "mvd_recording_failure_contract.py",
         root / "tools" / "tests" / "mvd_recovery_contract.py",
         root / "tools" / "tests" / "mvd_start_state_contract.py",
@@ -592,11 +712,15 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "network_ipv6_support.py",
         root / "tools" / "tests" / "network_impairment_contract.py",
         root / "tools" / "tests" / "network_impairment_state.py",
+        root / "tools" / "tests" / "oob_reply_budget_state.py",
+        root / "tools" / "tests" / "oob_reply_contract.py",
         root / "tools" / "tests" / "network_security.py",
+        root / "tools" / "tests" / "untrusted_file_bounds.py",
         root / "tools" / "tests" / "openurl_security.py",
         root / "tools" / "tests" / "openq4_pure_pack.py",
         root / "tools" / "tests" / "p0_governance_evidence.py",
         root / "tools" / "tests" / "packaging_safety.py",
+        root / "tools" / "tests" / "content_pack_release_tests.py",
         root / "tools" / "tests" / "parallel_job_system.py",
         root / "tools" / "tests" / "pbr_orm_packer.py",
         root / "tools" / "tests" / "pbr_procedural_fixture.py",
@@ -616,6 +740,9 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "renderer_vulkan_gui_upload.py",
         root / "tools" / "tests" / "renderer_mp_flat_items.py",
         root / "tools" / "tests" / "renderer_pbr_materials.py",
+        root / "tools" / "tests" / "material_constant_registers_contract.py",
+        root / "tools" / "tests" / "material_quality_reparse_contract.py",
+        root / "tools" / "tests" / "renderer_gl_window_view_contract.py",
         root / "tools" / "tests" / "renderer_classic_gui_domain.py",
         root / "tools" / "tests" / "renderer_classic_cinematic_post_domain.py",
         root / "tools" / "tests" / "renderer_classic_special_frame_domain.py",
@@ -632,6 +759,9 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "renderer_screenshot_readback.py",
         root / "tools" / "tests" / "renderer_supersampling_safety.py",
         root / "tools" / "tests" / "renderer_temporal_presentation.py",
+        root / "tools" / "tests" / "renderer_motion_blur_contract.py",
+        root / "tools" / "tests" / "renderer_shadow_alpha_fallback_contract.py",
+        root / "tools" / "tests" / "renderer_pbr_probe_prefilter_contract.py",
         root / "tools" / "tests" / "renderer_texture_filter.py",
         root / "tools" / "tests" / "renderer_vulkan_decal_compatibility.py",
         root / "tools" / "tests" / "renderer_vulkan_gui_residency.py",
@@ -639,10 +769,16 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "renderer_vulkan_probe_safety.py",
         root / "tools" / "tests" / "renderer_vulkan_shadow_compatibility.py",
         root / "tools" / "tests" / "renderer_vulkan_world_interaction_compatibility.py",
+        root / "tools" / "tests" / "renderer_shared_domain_targets.py",
         root / "tools" / "tests" / "rigid_body_recovery_diagnostics.py",
+        root / "tools" / "tests" / "ai_medic_approach_watchdog.py",
         root / "tools" / "tests" / "savegame_corruption_contract.py",
+        root / "tools" / "tests" / "savegame_gui_layout_contract.py",
+        root / "tools" / "tests" / "weapon_gui_event_queue_contract.py",
+        root / "tools" / "tests" / "turbo_scripted_movers.py",
         root / "tools" / "tests" / "savegame_pointer_width_safety.py",
         root / "tools" / "tests" / "savegame_v3_contract.py",
+        root / "tools" / "tests" / "savegame_raw_inventory.py",
         root / "tools" / "tests" / "sdl3_input_parity.py",
         root / "tools" / "tests" / "crosshair_picker_contract.py",
         root / "tools" / "tests" / "menu_controller_navigation.py",
@@ -716,31 +852,22 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / 'sound_settings.py', []),
         (root / "tools" / "tests" / 'sound_recovery.py', []),
         (root / "tools" / "tests" / 'sound_distance.py', []),
+        (root / "tools" / "tests" / 'sound_distance_retail.py', []),
         (root / "tools" / "tests" / 'sound_retail_reverb_contract.py', []),
         (root / "tools" / "tests" / 'sound_screen_shake.py', []),
         (root / "tools" / "tests" / 'audio_decode_budget.py', []),
         (root / "tools" / "tests" / 'audio_memory.py', []),
         (root / "tools" / "tests" / 'audio_stream_budget.py', []),
         (root / "tools" / "tests" / 'audio_subtitles.py', []),
+        (root / "tools" / "tests" / 'audio_scene_audit_contract.py', []),
         (root / "tools" / "ui" / 'build_subtitles.py', ['--check']),
         (root / "tools" / "tests" / 'voice_capture_lifecycle.py', []),
         (root / "tools" / "tests" / 'voice_transport.py', []),
         (root / "tools" / "tests" / 'voice_protocol_gating_contract.py', []),
         (root / "tools" / "tests" / 'ui_performance_presets.py', ['--mutations', '--adjacent']),
+        (root / "tools" / "tests" / 'performance_preset_check.py', []),
         (root / "tools" / "tests" / 'ui_system_number_fields.py', []),
         (root / "tools" / "tests" / 'ui_system_presets.py', []),
-        (root / "tools" / "ui" / 'update_system_presets.py', ['--check']),
-        (root / "tools" / "ui" / 'update_system_number_fields.py', ['--check']),
-        (root / "tools" / "ui" / 'update_system_scrollbar.py', ['--check']),
-        (root / "tools" / "ui" / 'update_system_choice_scrollbars.py', ['--check']),
-        (root / "tools" / "ui" / 'update_system_interface_settings.py', ['--check']),
-        (root / "tools" / "ui" / 'update_system_display_controls.py', ['--check']),
-        (root / "tools" / "ui" / 'update_system_dimensions.py', ['--check']),
-        (root / "tools" / "ui" / 'update_system_text_layout.py', ['--check']),
-        (root / "tools" / "ui" / 'update_system_soft_focus.py', ['--check']),
-        (root / "tools" / "ui" / 'update_system_render_options.py', ['--check']),
-        (root / "tools" / "ui" / 'update_system_initial_focus.py', ['--check']),
-        (root / "tools" / "ui" / 'update_system_menu_button.py', ['--check']),
         (root / "tools" / "tests" / 'system_settings_archive_policy.py', []),
         (root / "tools" / "tests" / 'ui_text_input.py', []),
         (root / "tools" / "tests" / 'ui_retained_input.py', []),
@@ -760,6 +887,8 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / 'ui_stock_level_load.py', []),
         (root / "tools" / "tests" / 'ui_retained_resource_lifecycle.py', []),
         (root / "tools" / "tests" / 'ui_retained_adapter.py', []),
+        (root / "tools" / "tests" / 'ui_player_identity.py', []),
+        (root / "tools" / "tests" / 'ui_player_targets.py', []),
         (root / "tools" / "tests" / 'ui_scrollbar_interaction.py', ['--mutations']),
         (root / "tools" / "tests" / 'ui_choice_scroll_interaction.py', ['--mutations']),
         (root / "tools" / "tests" / 'ui_document_edit.py', ['--mutations']),
@@ -769,6 +898,8 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / 'ui_system_settings_host.py', []),
         (root / "tools" / "tests" / 'ui_settings_service.py', []),
         (root / "tools" / "tests" / 'durable_file.py', ['--mutations']),
+        (root / "tools" / "tests" / 'savegame_durability.py', []),
+        (root / "tools" / "tests" / 'save_codec.py', []),
         (root / "tools" / "tests" / 'settings_configuration_persistence.py', []),
         (root / "tools" / "tests" / 'sdl3_settings_placement.py', []),
         (root / "tools" / "tests" / 'ui_system_display.py', []),
@@ -781,6 +912,9 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / 'ui_capture_system_settings.py', []),
         (root / "tools" / "tests" / 'ui_capture_system_page.py', []),
         (root / "tools" / "tests" / 'ui_capture_system_exit.py', []),
+        (root / "tools" / "tests" / 'ui_capture_multiplayer_rosters.py', []),
+        (root / "tools" / "tests" / 'ui_capture_system_refresh.py', []),
+        (root / "tools" / "tests" / 'ui_player_identity.py', []),
         (root / "tools" / "tests" / 'renderer_vid_restart_route.py', []),
         (root / "tools" / "tests" / 'renderer_image_recovery_owner.py', ['--mutations']),
         (root / "tools" / "tests" / 'renderer_image_recovery_module.py', ['--mutations']),
@@ -792,6 +926,8 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / 'renderer_image_policy_boundaries.py', ['--mutations']),
         (root / "tools" / "tests" / 'renderer_image_policy_lifetimes.py', ['--mutations']),
         (root / "tools" / "tests" / 'renderer_image_policy_metadata.py', ['--mutations']),
+        (root / 'tools' / 'tests' / 'renderer_vulkan_material_cache.py', []),
+        (root / 'tools' / 'tests' / 'renderer_vulkan_presentation.py', ['--self-test']),
         (root / "tools" / "tests" / 'renderer_consumed_policy.py', ['--mutations']),
         (root / "tools" / "tests" / 'renderer_consumed_upload_batches.py', ['--mutations']),
         (root / "tools" / "tests" / 'renderer_upload_storage.py', ['--mutations']),
@@ -801,34 +937,51 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / 'renderer_settings_reports.py', []),
         (root / "tools" / "tests" / 'openxr_vr_contract.py', []),
         (root / "tools" / "tests" / 'renderer_display_presentation.py', []),
+        (root / "tools" / "tests" / 'renderer_debug_readback.py', []),
+        (root / "tools" / "tests" / 'renderer_image_residency.py', []),
+        (root / "tools" / "tests" / 'renderer_vulkan_material_resources.py', []),
         (root / "tools" / "tests" / 'renderer_gl_display_policy.py', []),
         (root / "tools" / "tests" / 'sdl3_strict_window.py', []),
         (root / "tools" / "tests" / 'ui_capture_display_device.py', []),
-        (root / "tools" / "tests" / 'ui_capture_multiplayer_rosters.py', []),
-        (root / "tools" / "tests" / 'ui_capture_system_refresh.py', []),
-        (root / "tools" / "tests" / 'ui_player_identity.py', []),
         (root / "tools" / "tests" / 'ui_legacy_import.py', []),
         (root / "tools" / "tests" / 'ui_legacy_expression.py', ['--mutations']),
+        (root / "tools" / "tests" / 'gui_expression_storage.py', []),
+        (root / "tools" / "tests" / 'gui_initial_save_state.py', []),
+        (root / "tools" / "tests" / 'gui_precache_lifetime.py', ['--mutations']),
+        (root / "tools" / "tests" / 'material_hit_map_lifetime.py', []),
         (root / "tools" / "tests" / 'ui_legacy_observation.py', ['--mutations']),
         (root / "tools" / "tests" / 'vk_display_color_mapping.py', []),
         (root / "tools" / "tests" / 'vk_display_color_mapping_shader_pin.py', []),
         (root / "tools" / "tests" / 'vk_display_color_mapping_capture.py', ['--self-test']),
+        (root / "tools" / "tests" / 'savegame_restore_matrix.py', ['--self-test']),
+        (root / "tools" / "tests" / 'savegame_cross_load.py', ['--self-test']),
+        (root / "tools" / "tests" / 'bse_lifecycle_runtime.py', ['--self-test']),
+        (root / "tools" / "tests" / 'turbo_lift_runtime.py', ['--self-test']),
+        (root / "tools" / "tests" / 'awakening_vehicle_runtime.py', ['--self-test']),
     ]
     failures: list[str] = []
+    checks: list[tuple[Path, list[str]]] = []
     for test_script, test_args in [(path, []) for path in tests] + argument_checks:
         if not test_script.is_file():
             failures.append(f"{rel(test_script, root)}: test script was not found")
             continue
-        try:
-            run_command(
-                [sys.executable, str(test_script), *test_args],
-                cwd=root,
-                env=env,
-                title=f"Python check: {rel(test_script, root)}",
-                dry_run=args.dry_run,
-            )
-        except ValidationError as exc:
-            failures.append(f"{rel(test_script, root)}: {exc}")
+        checks.append((test_script, test_args))
+
+    jobs = python_test_jobs(args)
+    if jobs <= 1 or args.dry_run:
+        for test_script, test_args in checks:
+            try:
+                run_command(
+                    [sys.executable, str(test_script), *test_args],
+                    cwd=root,
+                    env=env,
+                    title=f"Python check: {rel(test_script, root)}",
+                    dry_run=args.dry_run,
+                )
+            except ValidationError as exc:
+                failures.append(f"{rel(test_script, root)}: {exc}")
+    else:
+        failures += run_python_checks_parallel(checks, root, env, jobs)
 
     if failures:
         formatted = "\n".join(f"  - {failure}" for failure in failures)
@@ -2014,6 +2167,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("--no-install", dest="install", action="store_false", help="Skip Meson install and staged payload checks.")
     parser.add_argument("--skip-python-tests", action="store_true", help="Skip lightweight Python validation tests.")
+    parser.add_argument(
+        "--python-jobs",
+        type=positive_int,
+        default=None,
+        help="Python validation checks to run at once (default: OPENQ4_PYTHON_TEST_JOBS or the CPU count; 1 runs them in sequence).",
+    )
     parser.add_argument("--skip-build", action="store_true", help="Skip Meson setup/compile/install steps.")
     parser.add_argument("--build-gamelibs", action="store_true", help="Deprecated: game modules now build with the engine.")
     parser.add_argument("--game-libs-repo", default="", help="Override the game-source root for validation fixtures; ordinary builds use this checkout.")

@@ -4,6 +4,7 @@
 #include "tr_local.h"
 #include "RendererMetrics.h"
 #include "TemporalPresentation.h"
+#include "MotionBlurCore.h"
 
 idCVar r_dynamicResolutionMinScale( "r_dynamicResolutionMinScale", "50",
 	CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER,
@@ -115,16 +116,78 @@ static bool rg_dynamicResolutionEnabledLastFrame = false;
 static bool rg_temporalAAEnabledLastFrame = false;
 static advancedScreenSpaceConfig_t rg_advancedScreenSpaceLast = {};
 static int rg_videoRestartCount = -1;
-static temporalPresentationFrameState_t rg_temporalFrameState;
+static temporalPresentationFrameState_t rg_temporalFrameStates[2];
+static int rg_temporalLastScalePercent;
+static unsigned int rg_temporalFrameGenerations[2];
+static char rg_temporalFrameResetReasons[2][128];
+static int R_TemporalPresentation_FrameSlot() {
+	const frameData_t *frame = R_BackEndFrameData();
+	return frame != NULL ? frame->slot : 0;
+}
+static temporalPresentationFrameState_t &R_TemporalPresentation_CurrentFrame() {
+	return rg_temporalFrameStates[R_TemporalPresentation_FrameSlot()];
+}
 static temporalScaleHistoryEntry_t rg_temporalScaleHistory[TEMPORAL_SCALE_HISTORY_COUNT];
 static int rg_temporalScaleHistoryCursor = 0;
 static unsigned int rg_temporalHistoryGeneration = 1;
 static idStr rg_temporalHistoryResetReason = "renderer initialization";
 
-// openQ4 VR: two eyes per frame would alternate one history, so every
-// history-backed feature stands down while a VR frame presents.
+static const int TEMPORAL_STATS_REASON_SLOTS = 12;
+static const int TEMPORAL_VIEW_RESET_COUNT = TEMPORAL_HISTORY_RESET_RESOURCE_LOSS + 1;
+
+typedef struct temporalReasonCount_s {
+	char	reason[96];
+	int		count;
+} temporalReasonCount_t;
+
+typedef struct temporalResolveStats_s {
+	int		outcomes[TEMPORAL_RESOLVE_OUTCOME_COUNT];
+	int		velocity[4];			// none-attempted, none, partial, complete
+	temporalReasonCount_t fallbacks[TEMPORAL_STATS_REASON_SLOTS];
+	temporalReasonCount_t invalidations[TEMPORAL_STATS_REASON_SLOTS];
+	int		viewResets[TEMPORAL_VIEW_RESET_COUNT];
+	int		otherReasons;			// reasons beyond the slots
+} temporalResolveStats_t;
+
+static temporalResolveStats_t rg_temporalResolveStats;
+
+static void R_TemporalPresentation_CountReason( temporalReasonCount_t *slots, const char *reason ) {
+	if ( reason == NULL || reason[0] == '\0' ) {
+		reason = "unspecified";
+	}
+	for ( int i = 0; i < TEMPORAL_STATS_REASON_SLOTS; i++ ) {
+		if ( slots[i].count == 0 ) {
+			idStr::Copynz( slots[i].reason, reason, sizeof( slots[i].reason ) );
+			slots[i].count = 1;
+			return;
+		}
+		if ( idStr::Cmp( slots[i].reason, reason ) == 0 ) {
+			slots[i].count++;
+			return;
+		}
+	}
+	rg_temporalResolveStats.otherReasons++;
+}
+
+
+// openQ4 VR: dynamic resolution, screen-space effects and motion blur stand
+// down while a VR frame presents. Temporal AA keeps one history per eye
+// (VR-05): each eye's view mixes its eye into its identity, so it keeps its
+// own camera and object history, and backends keep its images and velocity
+// state in its history slot (viewDef_t::temporalHistorySlot). Automatic TAA
+// (r_temporalAA 2) only follows a below-native scene, which VR never renders,
+// so a headset gets TAA with r_temporalAA 1.
 static bool R_TemporalPresentation_VRFrame( void ) {
 	return tr.vrFrame.active;
+}
+
+// The eye the front end renders this VR frame's view for, -1 otherwise.
+static int R_TemporalPresentation_VREye( void ) {
+	return R_VR_FrontEndEye();
+}
+
+int R_TemporalPresentation_HistorySlot( void ) {
+	return R_TemporalPresentation_VREye() == 1 ? 1 : 0;
 }
 
 static advancedScreenSpaceConfig_t R_TemporalPresentation_BuildAdvancedScreenSpaceConfig( void ) {
@@ -256,21 +319,29 @@ const char *R_TemporalPresentation_DecisionName( temporalResolutionDecision_t de
 }
 
 void R_TemporalPresentation_InvalidateHistory( const char *reason ) {
+	if ( R_RenderThread_OnRenderThread() ) {
+		const int slot = R_TemporalPresentation_FrameSlot();
+		if ( ++rg_temporalFrameGenerations[slot] == 0 ) rg_temporalFrameGenerations[slot] = 1;
+		idStr::Copynz( rg_temporalFrameResetReasons[slot], reason != NULL ? reason : "backend reset", 128 );
+		return;
+	}
 	rg_temporalHistoryGeneration++;
 	if ( rg_temporalHistoryGeneration == 0 ) {
 		rg_temporalHistoryGeneration = 1;
 	}
 	rg_temporalHistoryResetReason =
 		( reason != NULL && reason[0] != '\0' ) ? reason : "unspecified";
+	R_TemporalPresentation_CountReason( rg_temporalResolveStats.invalidations,
+		rg_temporalHistoryResetReason.c_str() );
 	R_TemporalPresentation_ClearViewHistory();
 }
 
 unsigned int R_TemporalPresentation_HistoryGeneration( void ) {
-	return rg_temporalHistoryGeneration;
+	return R_RenderThread_OnRenderThread() ? rg_temporalFrameGenerations[R_TemporalPresentation_FrameSlot()] : rg_temporalHistoryGeneration;
 }
 
 const char *R_TemporalPresentation_LastHistoryResetReason( void ) {
-	return rg_temporalHistoryResetReason.c_str();
+	return R_RenderThread_OnRenderThread() ? rg_temporalFrameResetReasons[R_TemporalPresentation_FrameSlot()] : rg_temporalHistoryResetReason.c_str();
 }
 
 void R_TemporalPresentation_MarkCurrentFrameCapture( const char *reason ) {
@@ -280,7 +351,7 @@ void R_TemporalPresentation_MarkCurrentFrameCapture( const char *reason ) {
 			entry.eligibleForFeedback = false;
 		}
 	}
-	rg_temporalFrameState.captureFrozen = true;
+	R_TemporalPresentation_CurrentFrame().captureFrozen = true;
 	if ( rg_lastCaptureMarkedFrame == tr.frameCount ) {
 		return;
 	}
@@ -297,7 +368,7 @@ void R_TemporalPresentation_MarkCurrentFrameCapture( const char *reason ) {
 			"Temporal resolution: frame=%d captureScope=%s scale=%d%% feedbackEligible=0\n",
 			tr.frameCount,
 			( reason != NULL && reason[0] != '\0' ) ? reason : "late-capture",
-			rg_temporalFrameState.effectiveScalePercent );
+			R_TemporalPresentation_CurrentFrame().effectiveScalePercent );
 	}
 }
 
@@ -356,6 +427,11 @@ unsigned long long R_TemporalPresentation_ViewIdentity(
 		( viewDef->isSubview ? 1u : 0u )
 		| ( viewDef->isMirror ? 2u : 0u )
 		| ( viewDef->isXraySubview ? 4u : 0u ) );
+	// each VR eye is its own camera; flat views keep their identity unchanged
+	const int vrEye = R_TemporalPresentation_VREye();
+	if ( vrEye >= 0 ) {
+		identity = TemporalHistoryCore_MixIdentity( identity, 0x56520000u | static_cast<unsigned int>( vrEye ) );
+	}
 
 	const viewDef_t *cursor = viewDef;
 	int depth = 0;
@@ -421,10 +497,10 @@ static void R_TemporalPresentation_BuildCameraState(
 		|| ( viewDef->superView != NULL
 			&& viewDef->viewport.Equals( viewDef->superView->viewport ) );
 	if ( usesPresentationExtent && rg_temporalPresentationInitialized ) {
-		camera.outputWidth = rg_temporalFrameState.nativeWidth;
-		camera.outputHeight = rg_temporalFrameState.nativeHeight;
-		camera.sceneWidth = rg_temporalFrameState.sceneWidth;
-		camera.sceneHeight = rg_temporalFrameState.sceneHeight;
+		camera.outputWidth = R_TemporalPresentation_CurrentFrame().nativeWidth;
+		camera.outputHeight = R_TemporalPresentation_CurrentFrame().nativeHeight;
+		camera.sceneWidth = R_TemporalPresentation_CurrentFrame().sceneWidth;
+		camera.sceneHeight = R_TemporalPresentation_CurrentFrame().sceneHeight;
 	} else {
 		camera.outputWidth = viewWidth;
 		camera.outputHeight = viewHeight;
@@ -449,11 +525,13 @@ void R_TemporalPresentation_PrepareView( viewDef_t *viewDef ) {
 	viewDef->temporalPrepared = true;
 	viewDef->temporalViewIdentity = R_TemporalPresentation_ViewIdentity( viewDef );
 	viewDef->temporalHistoryGeneration = rg_temporalHistoryGeneration;
+	viewDef->temporalHistorySlot = R_TemporalPresentation_HistorySlot();
 	viewDef->temporalJitterIndex = tr.frameCount & 7;
 	viewDef->temporalJitterPixels.Zero();
 	viewDef->temporalPreviousViewOrigin.Zero();
 	viewDef->temporalPreviousViewAxis.Identity();
 	viewDef->temporalPreviousProjectInfo.Zero();
+	viewDef->temporalPreviousNeutralProjectionOffset.Zero();
 	viewDef->temporalPreviousJitterPixels.Zero();
 	viewDef->temporalHistoryResetReason = TEMPORAL_HISTORY_RESET_FIRST_SAMPLE;
 	viewDef->temporalJitterEnabled = false;
@@ -474,6 +552,7 @@ void R_TemporalPresentation_PrepareView( viewDef_t *viewDef ) {
 		// A known screenshot/save-preview frame is rendered without temporal
 		// projection jitter because the backend deliberately bypasses history.
 		viewDef->temporalHistoryResetReason = TEMPORAL_HISTORY_RESET_CAPTURE;
+		rg_temporalResolveStats.viewResets[TEMPORAL_HISTORY_RESET_CAPTURE]++;
 		return;
 	}
 
@@ -483,10 +562,10 @@ void R_TemporalPresentation_PrepareView( viewDef_t *viewDef ) {
 		- viewDef->viewport.x1 + 1;
 	const int projectionHeight = viewDef->viewport.y2
 		- viewDef->viewport.y1 + 1;
-	const int sceneWidth = rg_temporalFrameState.sceneWidth > 0
-		? rg_temporalFrameState.sceneWidth : projectionWidth;
-	const int sceneHeight = rg_temporalFrameState.sceneHeight > 0
-		? rg_temporalFrameState.sceneHeight : projectionHeight;
+	const int sceneWidth = R_TemporalPresentation_CurrentFrame().sceneWidth > 0
+		? R_TemporalPresentation_CurrentFrame().sceneWidth : projectionWidth;
+	const int sceneHeight = R_TemporalPresentation_CurrentFrame().sceneHeight > 0
+		? R_TemporalPresentation_CurrentFrame().sceneHeight : projectionHeight;
 	// R_SetupProjection divides these values by its current front-end viewport.
 	// Scale the sample so the final offset remains one render-target subpixel
 	// whether the target is selected by a front-end crop or by a backend FBO.
@@ -515,6 +594,9 @@ void R_TemporalPresentation_PrepareView( viewDef_t *viewDef ) {
 		viewDef->temporalPreviousProjectInfo.Set(
 			previous.projectInfo[0], previous.projectInfo[1],
 			previous.projectInfo[2], previous.projectInfo[3] );
+		// jitter-free; FinalizeViewProjection aligns .zw to this frame's jitter
+		viewDef->temporalPreviousNeutralProjectionOffset.Set(
+			previous.projectInfo[2], previous.projectInfo[3] );
 		viewDef->temporalPreviousJitterPixels.Set(
 			previous.jitterPixels[0], previous.jitterPixels[1] );
 		viewDef->temporalPreviousProjectionValid = true;
@@ -528,6 +610,9 @@ void R_TemporalPresentation_PrepareView( viewDef_t *viewDef ) {
 		// remain inside the geometric translation/rotation/FOV thresholds.
 		viewDef->temporalHistoryResetReason = TEMPORAL_HISTORY_RESET_EXPLICIT_CUT;
 	}
+	// Root views only reach here (subviews return above); "none" counts reuse.
+	rg_temporalResolveStats.viewResets[idMath::ClampInt( 0, TEMPORAL_VIEW_RESET_COUNT - 1,
+		static_cast<int>( viewDef->temporalHistoryResetReason ) )]++;
 	viewDef->temporalHistoryValid =
 		viewDef->temporalHistoryResetReason == TEMPORAL_HISTORY_RESET_NONE
 		&& viewDef->temporalPreviousProjectionValid;
@@ -567,6 +652,28 @@ void R_TemporalPresentation_FinalizeViewProjection( viewDef_t *viewDef ) {
 			|| viewDef->temporalCaptureFrame ) {
 		return;
 	}
+	// The history keeps this camera's jitter-free offsets. What the backends
+	// consume as the previous projection is aligned to the jitter applied to
+	// the current frame, so no reprojection into the unjittered history carries
+	// either frame's sub-pixel offset (issue #216: the resolved image used to
+	// follow the jitter instead of cancelling it). Derived from the stored
+	// neutral offsets every time, so a repeated call cannot shift it twice.
+	const float appliedOffset[2] = {
+		viewDef->projectionMatrix[8], viewDef->projectionMatrix[9] };
+	const float neutralOffset[2] = {
+		viewDef->temporalNeutralProjectionValid
+			? viewDef->temporalNeutralProjectionOffset.x : appliedOffset[0],
+		viewDef->temporalNeutralProjectionValid
+			? viewDef->temporalNeutralProjectionOffset.y : appliedOffset[1] };
+	if ( viewDef->temporalPreviousProjectionValid ) {
+		float aligned[2];
+		TemporalHistoryCore_AlignPreviousProjectionOffsets( appliedOffset,
+			neutralOffset, viewDef->temporalPreviousNeutralProjectionOffset.ToFloatPtr(),
+			aligned );
+		viewDef->temporalPreviousProjectInfo.z = aligned[0];
+		viewDef->temporalPreviousProjectInfo.w = aligned[1];
+	}
+
 	temporalViewHistorySlot_t *slot = R_TemporalPresentation_FindViewHistory(
 		viewDef->temporalViewIdentity, false );
 	if ( slot == NULL || slot->camera.historyGeneration
@@ -575,14 +682,30 @@ void R_TemporalPresentation_FinalizeViewProjection( viewDef_t *viewDef ) {
 	}
 	slot->camera.projectInfo[0] = viewDef->projectionMatrix[0];
 	slot->camera.projectInfo[1] = viewDef->projectionMatrix[5];
-	slot->camera.projectInfo[2] = viewDef->projectionMatrix[8];
-	slot->camera.projectInfo[3] = viewDef->projectionMatrix[9];
+	slot->camera.projectInfo[2] = neutralOffset[0];
+	slot->camera.projectInfo[3] = neutralOffset[1];
 	slot->camera.depthProjection[0] = viewDef->projectionMatrix[10];
 	slot->camera.depthProjection[1] = viewDef->projectionMatrix[14];
 	slot->camera.jitterPixels[0] = viewDef->temporalJitterPixels.x;
 	slot->camera.jitterPixels[1] = viewDef->temporalJitterPixels.y;
 	slot->camera.valid = true;
 	slot->camera.projectionValid = true;
+}
+
+void R_TemporalPresentation_AppliedJitterUV( const viewDef_t *viewDef,
+		float jitterUV[2] ) {
+	jitterUV[0] = jitterUV[1] = 0.0f;
+	if ( viewDef == NULL || !viewDef->temporalJitterEnabled
+			|| !viewDef->temporalNeutralProjectionValid ) {
+		return;
+	}
+	// ndc = scale * x / -z - projectionMatrix[8]: the offset the jitter added to
+	// [8]/[9] is the whole shift in NDC, whatever viewport or scene target
+	// the view was scaled into.
+	jitterUV[0] = 0.5f * ( viewDef->projectionMatrix[8]
+		- viewDef->temporalNeutralProjectionOffset.x );
+	jitterUV[1] = 0.5f * ( viewDef->projectionMatrix[9]
+		- viewDef->temporalNeutralProjectionOffset.y );
 }
 
 void R_TemporalPresentation_BeginFrame( int nativeWidth, int nativeHeight,
@@ -592,7 +715,7 @@ void R_TemporalPresentation_BeginFrame( int nativeWidth, int nativeHeight,
 	if ( !rg_temporalPresentationInitialized ) {
 		TemporalResolutionCore_Initialize( rg_temporalResolutionState );
 		R_TemporalPresentation_ClearScaleHistory();
-		memset( &rg_temporalFrameState, 0, sizeof( rg_temporalFrameState ) );
+		memset( &R_TemporalPresentation_CurrentFrame(), 0, sizeof( R_TemporalPresentation_CurrentFrame() ) );
 		rg_temporalPresentationInitialized = true;
 		rg_dynamicResolutionEnabledLastFrame = r_rendererDynamicResolution.GetBool();
 		rg_temporalAAEnabledLastFrame = R_TemporalPresentation_TemporalAAWanted();
@@ -602,8 +725,7 @@ void R_TemporalPresentation_BeginFrame( int nativeWidth, int nativeHeight,
 
 	const bool dynamicResolutionRequested = r_rendererDynamicResolution.GetBool()
 		&& !R_TemporalPresentation_VRFrame();
-	const bool temporalAARequested = R_TemporalPresentation_TemporalAAWanted()
-		&& !R_TemporalPresentation_VRFrame();
+	const bool temporalAARequested = R_TemporalPresentation_TemporalAAWanted();
 	if ( dynamicResolutionRequested != rg_dynamicResolutionEnabledLastFrame ) {
 		R_RendererMetrics_ResetGpuFrameTiming( dynamicResolutionRequested
 			? "dynamic resolution enabled" : "dynamic resolution disabled" );
@@ -683,38 +805,39 @@ void R_TemporalPresentation_BeginFrame( int nativeWidth, int nativeHeight,
 			( static_cast<long long>( Max( 0, nativeHeight ) ) * manualScalePercent + 50 ) / 100 ) );
 	}
 
-	const int previousScale = rg_temporalFrameState.effectiveScalePercent;
-	memset( &rg_temporalFrameState, 0, sizeof( rg_temporalFrameState ) );
-	rg_temporalFrameState.dynamicResolutionRequested = dynamicResolutionRequested;
-	rg_temporalFrameState.dynamicResolutionActive = dynamicResolutionRequested
+	const int previousScale = rg_temporalLastScalePercent;
+	rg_temporalLastScalePercent = output.scalePercent;
+	memset( &R_TemporalPresentation_CurrentFrame(), 0, sizeof( R_TemporalPresentation_CurrentFrame() ) );
+	R_TemporalPresentation_CurrentFrame().dynamicResolutionRequested = dynamicResolutionRequested;
+	R_TemporalPresentation_CurrentFrame().dynamicResolutionActive = dynamicResolutionRequested
 		&& gpuTiming.supported;
-	rg_temporalFrameState.temporalAARequested = temporalAARequested;
-	rg_temporalFrameState.captureFrozen = captureFrame && !forceNative;
-	rg_temporalFrameState.captureForcedNative = forceNative;
-	rg_temporalFrameState.timingSupported = gpuTiming.supported;
-	rg_temporalFrameState.timingValid = gpuTiming.valid;
-	rg_temporalFrameState.frameNumber = tr.frameCount;
-	rg_temporalFrameState.nativeWidth = nativeWidth;
-	rg_temporalFrameState.nativeHeight = nativeHeight;
-	rg_temporalFrameState.sceneWidth = output.width;
-	rg_temporalFrameState.sceneHeight = output.height;
-	rg_temporalFrameState.manualScalePercent = manualScalePercent;
-	rg_temporalFrameState.effectiveScalePercent = output.scalePercent;
-	rg_temporalFrameState.sampledScalePercent = sample.scalePercent;
-	rg_temporalFrameState.timingFrameNumber = gpuTiming.frameNumber;
-	rg_temporalFrameState.timingAgeFrames = sample.ageFrames;
-	rg_temporalFrameState.timingBackend = static_cast<int>( gpuTiming.backend );
-	rg_temporalFrameState.timingGeneration = gpuTiming.generation;
-	rg_temporalFrameState.timingMicroseconds = gpuTiming.elapsedMicroseconds;
-	rg_temporalFrameState.targetMicroseconds = config.targetMicroseconds;
-	rg_temporalFrameState.temporalFeedback = idMath::ClampFloat(
+	R_TemporalPresentation_CurrentFrame().temporalAARequested = temporalAARequested;
+	R_TemporalPresentation_CurrentFrame().captureFrozen = captureFrame && !forceNative;
+	R_TemporalPresentation_CurrentFrame().captureForcedNative = forceNative;
+	R_TemporalPresentation_CurrentFrame().timingSupported = gpuTiming.supported;
+	R_TemporalPresentation_CurrentFrame().timingValid = gpuTiming.valid;
+	R_TemporalPresentation_CurrentFrame().frameNumber = tr.frameCount;
+	R_TemporalPresentation_CurrentFrame().nativeWidth = nativeWidth;
+	R_TemporalPresentation_CurrentFrame().nativeHeight = nativeHeight;
+	R_TemporalPresentation_CurrentFrame().sceneWidth = output.width;
+	R_TemporalPresentation_CurrentFrame().sceneHeight = output.height;
+	R_TemporalPresentation_CurrentFrame().manualScalePercent = manualScalePercent;
+	R_TemporalPresentation_CurrentFrame().effectiveScalePercent = output.scalePercent;
+	R_TemporalPresentation_CurrentFrame().sampledScalePercent = sample.scalePercent;
+	R_TemporalPresentation_CurrentFrame().timingFrameNumber = gpuTiming.frameNumber;
+	R_TemporalPresentation_CurrentFrame().timingAgeFrames = sample.ageFrames;
+	R_TemporalPresentation_CurrentFrame().timingBackend = static_cast<int>( gpuTiming.backend );
+	R_TemporalPresentation_CurrentFrame().timingGeneration = gpuTiming.generation;
+	R_TemporalPresentation_CurrentFrame().timingMicroseconds = gpuTiming.elapsedMicroseconds;
+	R_TemporalPresentation_CurrentFrame().targetMicroseconds = config.targetMicroseconds;
+	R_TemporalPresentation_CurrentFrame().temporalFeedback = idMath::ClampFloat(
 		0.0f, 0.98f, r_temporalAAFeedback.GetFloat() );
-	rg_temporalFrameState.temporalReactiveScale = idMath::ClampFloat(
+	R_TemporalPresentation_CurrentFrame().temporalReactiveScale = idMath::ClampFloat(
 		0.0f, 2.0f, r_temporalAAReactiveScale.GetFloat() );
-	rg_temporalFrameState.temporalDebugMode = idMath::ClampInt(
+	R_TemporalPresentation_CurrentFrame().temporalDebugMode = idMath::ClampInt(
 		0, 3, r_temporalAADebug.GetInteger() );
-	rg_temporalFrameState.advancedScreenSpace = advancedScreenSpace;
-	rg_temporalFrameState.decision = output.decision;
+	R_TemporalPresentation_CurrentFrame().advancedScreenSpace = advancedScreenSpace;
+	R_TemporalPresentation_CurrentFrame().decision = output.decision;
 
 	R_TemporalPresentation_RecordFrameScale( tr.frameCount,
 		gpuTiming.generation, output.scalePercent, !captureFrame );
@@ -725,7 +848,7 @@ void R_TemporalPresentation_BeginFrame( int nativeWidth, int nativeHeight,
 				|| output.decision == TEMPORAL_RESOLUTION_DECISION_DISCONTINUITY_RESET ) ) ) {
 		common->Printf(
 			"Temporal resolution: frame=%d decision=%s scale=%d%% scene=%dx%d output=%dx%d gpu=%lluus target=%lluus sampleFrame=%d sampleScale=%d%% age=%d generation=%u capture=%d\n",
-			rg_temporalFrameState.frameNumber,
+			R_TemporalPresentation_CurrentFrame().frameNumber,
 			R_TemporalPresentation_DecisionName( output.decision ),
 			output.scalePercent, output.width, output.height,
 			nativeWidth, nativeHeight,
@@ -736,15 +859,15 @@ void R_TemporalPresentation_BeginFrame( int nativeWidth, int nativeHeight,
 }
 
 const temporalPresentationFrameState_t &R_TemporalPresentation_GetFrameState( void ) {
-	return rg_temporalFrameState;
+	return R_TemporalPresentation_CurrentFrame();
 }
 
 int R_TemporalPresentation_EffectiveScreenFraction( void ) {
 	if ( !rg_temporalPresentationInitialized
-			|| rg_temporalFrameState.effectiveScalePercent <= 0 ) {
+			|| R_TemporalPresentation_CurrentFrame().effectiveScalePercent <= 0 ) {
 		return idMath::ClampInt( 10, 200, r_screenFraction.GetInteger() );
 	}
-	return rg_temporalFrameState.effectiveScalePercent;
+	return R_TemporalPresentation_CurrentFrame().effectiveScalePercent;
 }
 
 bool R_TemporalPresentation_DynamicResolutionRequested( void ) {
@@ -764,6 +887,10 @@ static bool R_TemporalPresentation_AutomaticTemporalAAWanted( void ) {
 		return false;
 	}
 #endif
+	// a VR frame renders native eyes without dynamic resolution
+	if ( R_TemporalPresentation_VRFrame() ) {
+		return false;
+	}
 	if ( r_rendererDynamicResolution.GetBool() ) {
 		return true;
 	}
@@ -784,7 +911,7 @@ static bool R_TemporalPresentation_TemporalAAWanted( void ) {
 }
 
 bool R_TemporalPresentation_TemporalAARequested( void ) {
-	return R_TemporalPresentation_TemporalAAWanted() && !R_TemporalPresentation_VRFrame();
+	return R_TemporalPresentation_TemporalAAWanted();
 }
 
 float R_TemporalPresentation_EffectReactiveStrength( void ) {
@@ -801,6 +928,94 @@ void R_TemporalPresentation_RecordOwnership( const temporalOwnershipStats_t &sta
 	rg_temporalOwnershipStats = stats;
 }
 
+void R_TemporalPresentation_RecordResolve( temporalResolveOutcome_t outcome,
+		const char *fallbackReason, int velocity ) {
+	if ( outcome < 0 || outcome >= TEMPORAL_RESOLVE_OUTCOME_COUNT ) {
+		return;
+	}
+	rg_temporalResolveStats.outcomes[outcome]++;
+	rg_temporalResolveStats.velocity[idMath::ClampInt( -1, 2, velocity ) + 1]++;
+	if ( outcome == TEMPORAL_RESOLVE_FALLBACK ) {
+		R_TemporalPresentation_CountReason( rg_temporalResolveStats.fallbacks, fallbackReason );
+	}
+}
+
+static void R_TemporalPresentation_PrintReasons( const char *label, const temporalReasonCount_t *slots ) {
+	idStr line;
+	for ( int i = 0; i < TEMPORAL_STATS_REASON_SLOTS && slots[i].count > 0; i++ ) {
+		line += va( "%s\"%s\"=%d", line.Length() > 0 ? " " : "", slots[i].reason, slots[i].count );
+	}
+	common->Printf( "%s: %s\n", label, line.Length() > 0 ? line.c_str() : "none" );
+}
+
+static motionBlurStats_t rg_motionBlurStats;
+static bool rg_motionBlurStatsInitialized = false;
+
+void R_TemporalPresentation_ResetMotionBlurStats( void ) {
+	memset( &rg_motionBlurStats, 0, sizeof( rg_motionBlurStats ) );
+	rg_motionBlurStats.lastFrame = -1;
+	rg_motionBlurStats.lastShutterScale = 1.0f;
+	rg_motionBlurStats.lastDisabledReason = "none";
+	rg_motionBlurStatsInitialized = true;
+}
+
+motionBlurStats_t &R_TemporalPresentation_MotionBlurStats( void ) {
+	if ( !rg_motionBlurStatsInitialized ) {
+		R_TemporalPresentation_ResetMotionBlurStats();
+	}
+	return rg_motionBlurStats;
+}
+
+float R_TemporalPresentation_MotionBlurShutterMsec( void ) {
+	return idMath::ClampFloat( 0.0f, 100.0f, r_motionBlurShutterMsec.GetFloat() );
+}
+
+bool R_TemporalPresentation_PreviousPositionsRequested( void ) {
+	if ( R_TemporalPresentation_TemporalAARequested() ) {
+		return true;
+	}
+	return r_motionBlur.GetBool() && r_motionBlurObjectVectors.GetBool()
+		&& !r_skipPostProcess.GetBool() && !R_TemporalPresentation_VRFrame();
+}
+
+void R_TemporalPresentation_PrintMotionBlurStatus_f( const idCmdArgs &args ) {
+	R_RenderThread_Sync( "motion blur stats" );
+	if ( args.Argc() > 1 && idStr::Icmp( args.Argv( 1 ), "reset" ) == 0 ) {
+		R_TemporalPresentation_ResetMotionBlurStats();
+		common->Printf( "Motion blur: statistics reset\n" );
+		return;
+	}
+	const motionBlurStats_t &stats = R_TemporalPresentation_MotionBlurStats();
+	common->Printf(
+		"Motion blur: requested=%d objectVectors=%d shutterMsec=%.3f taaRequested=%d mainViews=%d drawn=%d objectVectorViews=%d jitterAligned=%d subviewSkips=%d disabled=%d lastDisabled=%s\n",
+		r_motionBlur.GetBool() ? 1 : 0,
+		r_motionBlurObjectVectors.GetBool() ? 1 : 0,
+		R_TemporalPresentation_MotionBlurShutterMsec(),
+		R_TemporalPresentation_TemporalAARequested() ? 1 : 0,
+		stats.mainViews, stats.drawnViews, stats.objectVectorViews,
+		stats.jitterAlignedViews, stats.subviewSkips, stats.disabledViews,
+		stats.lastDisabledReason != NULL ? stats.lastDisabledReason : "none" );
+	idStr history;
+	for ( int i = 0; i < MOTION_BLUR_HISTORY_RESULT_COUNT; i++ ) {
+		history += va( "%s%s=%d", i > 0 ? " " : "",
+			MotionBlurCore_HistoryResultName( static_cast<motionBlurHistoryResult_t>( i ) ),
+			stats.history[i] );
+	}
+	common->Printf( "Motion blur history: %s\n", history.c_str() );
+	common->Printf(
+		"Motion blur ownership: rigid=%d posed=%d weapon=%d weaponStill=%d cameraFallback=%d\n",
+		stats.rigid, stats.posed, stats.weapon, stats.weaponStill, stats.cameraFallback );
+	common->Printf(
+		"Motion blur effective: frame=%d strength=%.3f maxPixels=%.1f samples=%d shutterScale=%.3f frameMsec=%.3f\n",
+		stats.lastFrame, stats.lastStrength, stats.lastMaxPixels, stats.lastSamples,
+		stats.lastShutterScale, stats.lastFrameMsec );
+	const float centerSamples = static_cast<float>( Max( 1, stats.centerSamples ) );
+	common->Printf(
+		"Motion blur camera: samples=%d centerPixelsPerFrame=%.4f scaledCenterPixels=%.4f\n",
+		stats.centerSamples, stats.centerPixelsSum / centerSamples,
+		stats.scaledCenterPixelsSum / centerSamples );
+}
+
 void R_TemporalPresentation_CapturePreviousPositions( srfTriangles_t *tri ) {
 	if ( tri == NULL ) {
 		return;
@@ -815,7 +1030,7 @@ void R_TemporalPresentation_CapturePreviousPositions( srfTriangles_t *tri ) {
 	// frame, or the "previous" positions would span a gap.
 	const bool continuous = tri->verts != NULL && tri->numVerts > 0
 		&& tri->positionsFrame == frame - 1;
-	if ( !continuous || !R_TemporalPresentation_TemporalAARequested() ) {
+	if ( !continuous || !R_TemporalPresentation_PreviousPositionsRequested() ) {
 		tri->previousPositionsFrame = -1;
 		return;
 	}
@@ -848,10 +1063,21 @@ struct vertCache_s *R_TemporalPresentation_PreviousPositionCache(
 	if ( drawSurf == NULL || drawSurf->geo == NULL || drawSurf->space == NULL
 			|| drawSurf->space->entityDef == NULL || drawSurf->material == NULL
 			|| tr.viewDef == NULL || tr.viewDef->isSubview
-			|| !R_TemporalPresentation_TemporalAARequested() ) {
+			|| !R_TemporalPresentation_PreviousPositionsRequested() ) {
 		return NULL;
 	}
-	const srfTriangles_t *tri = drawSurf->geo;
+	srfTriangles_t *tri = const_cast<srfTriangles_t *>( drawSurf->geo );
+	if ( tri->positionsFrame > 0 && tri->positionsFrame != tr.frameCount ) {
+		// A posed surface drawn again without being posed this frame: game time
+		// is stopped, this render frame falls between two game tics, or the
+		// entity is at rest and its cached model was kept. The pose is the one
+		// drawn before, so its previous positions are its current ones and the
+		// vector comes from the model transform alone - exactly what an
+		// animation-LOD redraw records. Without this the surface had no capture
+		// and was rejected as reactive on every such frame.
+		R_TemporalPresentation_CapturePreviousPositions( tri );
+		R_TemporalPresentation_MarkPositionsDrawn( tri );
+	}
 	if ( tri->previousPositions == NULL || tri->previousPositionsFrame != tr.frameCount
 			|| tri->numVerts <= 0 || tri->numPreviousPositions != tri->numVerts
 			|| !drawSurf->material->IsDrawn()
@@ -862,16 +1088,23 @@ struct vertCache_s *R_TemporalPresentation_PreviousPositionCache(
 		tri->numVerts * static_cast<int>( sizeof( idVec3 ) ) );
 }
 
+void R_TemporalPresentation_SetVRTargetState( int width, int height, bool temporalAA ) {
+	R_TemporalPresentation_CurrentFrame().nativeWidth = Max( 1, width );
+	R_TemporalPresentation_CurrentFrame().nativeHeight = Max( 1, height );
+	R_TemporalPresentation_CurrentFrame().sceneWidth = R_TemporalPresentation_CurrentFrame().nativeWidth;
+	R_TemporalPresentation_CurrentFrame().sceneHeight = R_TemporalPresentation_CurrentFrame().nativeHeight;
+	R_TemporalPresentation_CurrentFrame().manualScalePercent = 100;
+	R_TemporalPresentation_CurrentFrame().effectiveScalePercent = 100;
+	R_TemporalPresentation_CurrentFrame().dynamicResolutionRequested = false;
+	R_TemporalPresentation_CurrentFrame().dynamicResolutionActive = false;
+	R_TemporalPresentation_CurrentFrame().temporalAARequested = temporalAA;
+}
+
 void R_TemporalPresentation_SetVRExtent( int width, int height ) {
-	rg_temporalFrameState.nativeWidth = Max( 1, width );
-	rg_temporalFrameState.nativeHeight = Max( 1, height );
-	rg_temporalFrameState.sceneWidth = rg_temporalFrameState.nativeWidth;
-	rg_temporalFrameState.sceneHeight = rg_temporalFrameState.nativeHeight;
-	rg_temporalFrameState.manualScalePercent = 100;
-	rg_temporalFrameState.effectiveScalePercent = 100;
-	rg_temporalFrameState.dynamicResolutionRequested = false;
-	rg_temporalFrameState.dynamicResolutionActive = false;
-	rg_temporalFrameState.temporalAARequested = false;
+	// an eye resolves temporal AA from its own history (VR-05); the virtual
+	// screen carries no 3D scene to resolve
+	R_TemporalPresentation_SetVRTargetState( width, height,
+		R_TemporalPresentation_VREye() >= 0 && R_TemporalPresentation_TemporalAAWanted() );
 }
 
 bool R_TemporalPresentation_ScreenSpaceEffectsRequested( void ) {
@@ -880,7 +1113,12 @@ bool R_TemporalPresentation_ScreenSpaceEffectsRequested( void ) {
 }
 
 void R_TemporalPresentation_PrintStatus_f( const idCmdArgs &args ) {
-	(void)args;
+	R_RenderThread_Sync( "temporal stats" );
+	if ( args.Argc() > 1 && idStr::Icmp( args.Argv( 1 ), "reset" ) == 0 ) {
+		memset( &rg_temporalResolveStats, 0, sizeof( rg_temporalResolveStats ) );
+		common->Printf( "Temporal presentation: cumulative statistics reset\n" );
+		return;
+	}
 	const temporalPresentationFrameState_t &state =
 		R_TemporalPresentation_GetFrameState();
 	common->Printf(
@@ -933,8 +1171,41 @@ void R_TemporalPresentation_PrintStatus_f( const idCmdArgs &args ) {
 		rg_temporalOwnershipStats.reactive,
 		rg_temporalOwnershipStats.missed,
 		rg_temporalOwnershipStats.complete ? 1 : 0 );
+	const temporalResolveStats_t &resolve = rg_temporalResolveStats;
+	common->Printf(
+		"Temporal resolve: history=%d seeded=%d capture=%d spatial=%d fallback=%d velocityNotAttempted=%d velocityNone=%d velocityPartial=%d velocityComplete=%d\n",
+		resolve.outcomes[TEMPORAL_RESOLVE_HISTORY], resolve.outcomes[TEMPORAL_RESOLVE_SEEDED],
+		resolve.outcomes[TEMPORAL_RESOLVE_CAPTURE], resolve.outcomes[TEMPORAL_RESOLVE_SPATIAL],
+		resolve.outcomes[TEMPORAL_RESOLVE_FALLBACK], resolve.velocity[0], resolve.velocity[1],
+		resolve.velocity[2], resolve.velocity[3] );
+	idStr viewResets;
+	for ( int i = 0; i < TEMPORAL_VIEW_RESET_COUNT; i++ ) {
+		viewResets += va( "%s%s=%d", i > 0 ? " " : "",
+			R_TemporalPresentation_HistoryResetReasonName( static_cast<temporalHistoryResetReason_t>( i ) ),
+			resolve.viewResets[i] );
+	}
+	common->Printf( "Temporal view history: %s\n", viewResets.c_str() );
+	R_TemporalPresentation_PrintReasons( "Temporal resolve fallbacks", resolve.fallbacks );
+	R_TemporalPresentation_PrintReasons( "Temporal history invalidations", resolve.invalidations );
+	if ( resolve.otherReasons > 0 ) {
+		common->Printf( "Temporal reasons beyond the table: %d\n", resolve.otherReasons );
+	}
 #ifdef OPENQ4_RENDERER_VK_MODULE
 	extern void VK_PostProcess_PrintTemporalMotion( void );
 	VK_PostProcess_PrintTemporalMotion();
 #endif
+}
+
+void R_TemporalPresentation_SubmitFrame( void ) {
+	const int slot = R_TemporalPresentation_FrameSlot();
+	rg_temporalFrameGenerations[slot] = rg_temporalHistoryGeneration;
+	rg_temporalFrameResetReasons[slot][0] = '\0';
+}
+
+void R_TemporalPresentation_RetireFrame( void ) {
+	const int slot = R_TemporalPresentation_FrameSlot();
+	if ( rg_temporalFrameResetReasons[slot][0] != '\0' ) {
+		R_TemporalPresentation_InvalidateHistory( rg_temporalFrameResetReasons[slot] );
+		rg_temporalFrameResetReasons[slot][0] = '\0';
+	}
 }

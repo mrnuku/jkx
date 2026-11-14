@@ -9,9 +9,14 @@ OpenXR registration is read or changed. No keyboard or mouse input is
 synthesised: console commands drive the game, and the runtime's frame script
 is synchronised to them through marker files the engine writes with condump.
 
+With --render-api vulkan the client runs the Vulkan renderer: the runtime
+creates its instance and device (XR_KHR_vulkan_enable2), the session binds
+them, and --validation turns the Khronos validation layer on and fails on any
+message it reports. Every other check is the same.
+
 Checks:
-- the session binds the renderer's OpenGL context and presents loading as a
-  quad layer before gameplay;
+- the session binds the renderer's OpenGL context, or the Vulkan device the
+  runtime created, and presents loading as a quad layer before gameplay;
 - gameplay submits a stereo projection layer plus the HUD quad, both eyes are
   lit and differ (parallax), and a scripted head turn changes what they see;
 - with game time stopped, the weapon hand's aim marker (vr_aimLaser) is the
@@ -28,6 +33,10 @@ Checks:
   pulses the weapon hand's controller (a 40 ms vibration on the right hand);
 - the machinegun's zoom magnifies the eyes and puts no scope picture on the
   head-locked HUD;
+- the weapon wheel: the off-hand grip squeezed away from the gun opens it,
+  raising the weapon hand hovers the blaster at its top and releasing the grip
+  switches to it (under the retained interface the hand's turn once went
+  unread, so the wheel could only ever keep the weapon in hand);
 - room scale: half a metre's step forward walks the body after the head, so
   the head ends up within a few units of the tracking origin, while with
   vr_roomScale 0 the same step leaves the whole distance as a lean;
@@ -35,6 +44,12 @@ Checks:
   crouch) and raising it stands the body again;
 - the off-hand stick walks the body where the head faces, and with
   vr_moveDirection 1 where the off hand points;
+- a world GUI (airdefense1's exit panel, never clicked) takes focus where the
+  weapon hand points, with its cursor where the hand's ray meets it, while
+  the eye's ray along the same aim passes over the panel;
+- culling hides nothing either eye shows: over open ground, with game time
+  stopped, turning r_useCulling off leaves both eyes as they were (unnormalized
+  off-axis frustum planes once culled a whole outdoor area from one eye);
 - a stick snap turn turns the body by vr_snapTurnAngle and a controller
   trigger press reaches the binding system;
 - the controller's menu button opens the pause menu on an opaque, world-locked
@@ -42,9 +57,13 @@ Checks:
   at it (the pointer is drawn where the ray meets the screen) and the trigger
   clicks Resume there, which closes the menu even though the desktop window
   holds no focus;
-- a vehicle in stereo: a walker, spawned and entered by script, turns its
-  cockpit 45 degrees after the head while the eye, on the cockpit's turning
-  axis, stays put, and the headset keeps the stereo view;
+- losing the controllers to the runtime (its own menu, or the headset coming
+  off) pauses single player on the pause menu, which stays up when they return;
+- a vehicle in stereo: a walker, spawned and entered by script and turned 45
+  degrees in the same breath (as m07's race turns its speeder), seats the
+  player facing its new heading, turns its cockpit 45 degrees after the head
+  while the eye, on the cockpit's turning axis, stays put, and the headset
+  keeps the stereo view;
 - the runtime can end VR: the game carries on on the desktop, keeps
   vr_enable for the next launch and waits for vr_restart;
 - the log carries no errors.
@@ -90,6 +109,17 @@ VEHICLE_ORIGIN = "10094 -6825 60"
 # Where the stick walks start: the smoke's standing spot near airdefense1's
 # start, facing the battlefield (x y z yaw, as getviewpos prints it).
 STICK_WALK_POSE = "10310.89 -6950.34 6.96 150.7"
+# airdefense1's one interactive world GUI is its exit panel, a 26-unit screen
+# at x 8367.875 facing west with its centre at y -3488, z 80. The eye goes
+# 29.5 units above that centre and the hand 0.75 m (29.5 units) below the head,
+# 0.2 m right of it, both aiming level and due east: only the hand's ray meets
+# the panel, at its centre. Nothing clicks it, since it ends the level.
+GUI_POSE = "8320 -3480.1 109.5 0"
+GUI_HAND_POSE = "0.2 0.85 -0.35 0 0 0"
+# Over the open ground past the start, looking northwest: unnormalized off-axis
+# frustum planes once culled the whole outdoor area's world model (terrain and
+# the Strogg base) from the left eye here, the right eye still drawing it.
+CULL_POSE = "10094 -6825 130 150.7"
 
 
 def read_events(path: Path) -> list[dict]:
@@ -159,7 +189,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--map", default="game/airdefense1")
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--timeout", type=int, default=300)
+    parser.add_argument("--render-api", choices=("gl", "vulkan"), default="gl")
+    parser.add_argument("--validation", action="store_true",
+                        help="Vulkan: run with the Khronos validation layer and fail on its messages")
+    parser.add_argument("--eye-size", default="1200x1320",
+                        help="the simulated headset's eye size; smaller keeps a slow GPU above the 10 fps "
+                             "the comfort vignette's turn rate needs (each frame's turn step stops at 0.1 s)")
     options = parser.parse_args(argv)
+    vulkan = options.render_api == "vulkan"
     from PIL import Image, ImageChops, ImageStat
 
     staged = options.runtime_dir.resolve()
@@ -174,7 +211,7 @@ def main(argv: list[str] | None = None) -> None:
     output = (options.output_dir or ROOT / ".tmp/openxr-vr-smoke").resolve()
     if output == staged or staged in output.parents or output in staged.parents:
         parser.error("output and staged runtime directories must not overlap")
-    profile = output / "sp"
+    profile = output / ( "sp-vulkan" if vulkan else "sp" )
     game = profile / "baseoq4"
     game.mkdir(parents=True, exist_ok=True)
     for stale in list(game.glob("vr_marker_*.txt")) + list(profile.glob("xr_*.tga")) + list(profile.glob("xr_*.png")):
@@ -221,6 +258,10 @@ def main(argv: list[str] | None = None) -> None:
         f"when {marker('offhand_left')} hand left -0.2 1.25 -0.35 90 0 0",
         f"when {marker('stick_hand')} stick left 0 1",
         f"when {marker('stick_hand_stop')} stick left 0 0",
+        f"when {marker('gui_point')} hand right {GUI_HAND_POSE}",
+        f"when {marker('gui_done')} hand right 0.2 1.25 -0.35 0 0 0",
+        f"when {marker('cull_on')} capture {profile / 'xr_cull_on'}",
+        f"when {marker('cull_off')} capture {profile / 'xr_cull_off'}",
         f"when {marker('turn')} head 40 0 0",
         f"when {marker('turned')} capture {profile / 'xr_turned'}",
         f"when {marker('snap')} head 0 0 0",
@@ -237,6 +278,13 @@ def main(argv: list[str] | None = None) -> None:
         f"when {marker('vehicle_look')} head -45 0 0",
         f"when {marker('vehicle_cap')} capture {profile / 'xr_vehicle'}",
         f"when {marker('vehicle_back')} head 0 0 0",
+        f"when {marker('wheel_hands')} hand left -0.3 1.2 -0.2 0 0 0",
+        f"when {marker('wheel_open')} button left squeeze 1",
+        f"when {marker('wheel_point')} hand right 0.2 1.25 -0.35 0 20 0",
+        f"when {marker('wheel_close')} button left squeeze 0",
+        f"when {marker('wheel_done')} hand right {LASER_HAND_POSE}",
+        f"when {marker('unfocus')} focus 0",
+        f"when {marker('refocus')} focus 1",
         f"when {marker('exit')} exit",
     ]
     (profile / "xr_script.txt").write_text("\n".join(script) + "\n", encoding="utf-8")
@@ -280,6 +328,13 @@ def main(argv: list[str] | None = None) -> None:
         "condump vr_marker_zoom_off.txt", "waitMsec 400",
         "condump vr_marker_zoom.txt", "waitMsec 1500", "condump vr_marker_zoom_on.txt", "waitMsec 400",
         "condump vr_marker_unzoom.txt", "waitMsec 800",
+        # the weapon wheel: the off hand squeezes away from the gun, the weapon
+        # hand rises to the blaster at the wheel's top, and letting go takes it
+        "condump vr_marker_wheel_hands.txt", "waitMsec 300", "echo VR_WHEEL_BEFORE", "testWeaponWheel",
+        "condump vr_marker_wheel_open.txt", "waitMsec 600",
+        "condump vr_marker_wheel_point.txt", "waitMsec 600", "echo VR_WHEEL_POINTED", "testWeaponWheel",
+        "condump vr_marker_wheel_close.txt", "waitMsec 1500", "echo VR_WHEEL_AFTER", "testWeaponWheel",
+        "condump vr_marker_wheel_done.txt", "_impulse1", "waitMsec 2500",
         # room scale: a step forward walks the body; without it the step is a lean
         "vr_roomScale 1", "condump vr_marker_room_walk.txt", "waitMsec 1200", "echo VR_ROOM_WALKED", "vr_status",
         "vr_roomScale 0", "condump vr_marker_room_lean.txt", "waitMsec 1000", "echo VR_ROOM_LEANED", "vr_status",
@@ -299,7 +354,18 @@ def main(argv: list[str] | None = None) -> None:
         "vr_moveDirection 1", "condump vr_marker_offhand_left.txt", f"setviewpos {STICK_WALK_POSE}", "waitMsec 500",
         "echo VR_STICK_HAND", "getviewpos", "condump vr_marker_stick_hand.txt", "waitMsec 600",
         "condump vr_marker_stick_hand_stop.txt", "waitMsec 600", "echo VR_STICK_HAND_DONE", "getviewpos",
-        "vr_moveDirection 0", "noclip", f"setviewpos {STICK_WALK_POSE}", "waitMsec 500",
+        # a world GUI answers the weapon hand where it points, as the laser
+        # does, not the eye a forearm above it
+        # (the hand takes its pose first: the panel takes focus, and logs where,
+        # the moment the aim meets it, and the aim is the hand's at once)
+        "vr_moveDirection 0", "condump vr_marker_gui_point.txt", "waitMsec 400", f"setviewpos {GUI_POSE}", "waitMsec 900",
+        "echo VR_GUI_POINTED", "condump vr_marker_gui_done.txt", "waitMsec 300",
+        # culling never hides what an eye shows: in a frozen world, turning it
+        # off must leave both eyes as they were
+        "g_stopTime 1", f"setviewpos {CULL_POSE}", "waitMsec 800", "condump vr_marker_cull_on.txt", "waitMsec 500",
+        "r_useCulling 0", "waitMsec 500", "condump vr_marker_cull_off.txt", "waitMsec 500",
+        "reset r_useCulling", "g_stopTime 0",
+        "noclip", f"setviewpos {STICK_WALK_POSE}", "waitMsec 500",
         "condump vr_marker_turn.txt", "waitMsec 700",
         "condump vr_marker_turned.txt", "waitMsec 700",
         "echo VR_SNAP_BEFORE", "vr_status",
@@ -323,13 +389,20 @@ def main(argv: list[str] | None = None) -> None:
         "condump vr_marker_unclick.txt", "waitMsec 2000",
         # a walker in stereo: the cockpit turns after the head, about the eye
         f'spawn vehicle_walker name vr_smoke_walker origin "{VEHICLE_ORIGIN}" angle 150.7', "waitMsec 2500",
-        'script "$player1.enterVehicle( $vr_smoke_walker );"', "waitMsec 3000",
+        # turned in the same breath as the seating, as m07's race turns its
+        # speeder: the seat must follow the turn, not the facing it boarded at
+        'script "$player1.enterVehicle( $vr_smoke_walker ); $vr_smoke_walker.setAngles( \'0 105.7 0\' );"',
+        "waitMsec 3000",
         "echo VR_VEHICLE_IN", "getviewpos",
         "condump vr_marker_vehicle_look.txt", "waitMsec 2500",
         "echo VR_VEHICLE_LOOKED", "getviewpos",
         "condump vr_marker_vehicle_cap.txt", "waitMsec 500",
         "condump vr_marker_vehicle_back.txt", "waitMsec 300",
         'script "$player1.exitVehicle( 1 );"', "waitMsec 1000", "echo VR_VEHICLE_OUT",
+        # the runtime's own menu takes the controllers (or the headset comes
+        # off): single player pauses on the menu and stays there when they return
+        "condump vr_marker_unfocus.txt", "waitMsec 1500", "echo VR_UNFOCUSED",
+        "condump vr_marker_refocus.txt", "waitMsec 800", "echo VR_REFOCUSED",
         "condump vr_marker_exit.txt", "waitMsec 1500",
         "echo VR_AFTER_EXIT", "vr_status", "vr_enable",
         "echo VR_SMOKE_COMPLETE", "quit",
@@ -354,7 +427,11 @@ def main(argv: list[str] | None = None) -> None:
         "com_loadingContinueAutoAdvance": "1", "com_allowConsole": "1",
         "vr_enable": "1", "vr_debug": "1", "vr_aimMode": "1", "vr_turnMode": "0", "vr_snapTurnAngle": "45",
         "vr_screenDistance": "2.5", "vr_screenWidth": str(SCREEN_WIDTH_M), "vr_leftHanded": "0",
+        # after the launch configuration's own r_renderApi, so this one wins
+        "r_renderApi": options.render_api,
     }
+    if vulkan:
+        settings["r_vkValidation"] = "1" if options.validation else "0"
     for key, value in settings.items():
         args += ["+set", key, value]
     args += ["+map", options.map]
@@ -366,7 +443,7 @@ def main(argv: list[str] | None = None) -> None:
         "XR_RUNTIME_JSON": str(manifest),
         "OPENQ4_XR_TEST_LOG": str(xr_log),
         "OPENQ4_XR_TEST_SCRIPT": str(profile / "xr_script.txt"),
-        "OPENQ4_XR_TEST_EYE_SIZE": "1200x1320",
+        "OPENQ4_XR_TEST_EYE_SIZE": options.eye_size,
         "OPENQ4_XR_TEST_RATE": "90",
     })
     startup = None
@@ -396,7 +473,23 @@ def main(argv: list[str] | None = None) -> None:
     assert not re.search(r"FATAL|ERROR:|OpenXR: .* failed|Unknown command", text), "errors in the log"
 
     sessions = [e for e in events if e.get("event") == "create_session"]
-    assert sessions and sessions[0].get("binding", "").startswith("opengl_"), sessions
+    if vulkan:
+        assert re.search(r"Vulkan: device \d+ '", text), "the Vulkan renderer did not start"
+        # the runtime made the renderer's instance and device, and the session binds that device
+        assert [e.get("result") for e in events if e.get("event") == "create_vulkan_instance"][:1] == [0], \
+            "the runtime did not create the Vulkan instance"
+        assert [e.get("result") for e in events if e.get("event") == "create_vulkan_device"][:1] == [0], \
+            "the runtime did not create the Vulkan device"
+        assert "OpenXR: the runtime created the Vulkan renderer's device" in text, "the renderer made its own device"
+        assert sessions and sessions[0].get("binding") == "vulkan", sessions
+        assert any(e.get("event") == "create_swapchain" and e.get("api") == "vulkan" for e in events), \
+            "no Vulkan swapchain was created"
+        if options.validation:
+            assert "Vulkan: validation enabled" in text, "the validation layer was not active"
+            messages = [line for line in text.splitlines() if "VUID" in line or "Validation Error" in line]
+            assert not messages, "Vulkan validation reported:\n" + "\n".join(messages[:10])
+    else:
+        assert sessions and sessions[0].get("binding", "").startswith("opengl_"), sessions
     assert any(e.get("event") == "begin_session" for e in events), "xrBeginSession never ran"
     # the runtime's binding UI shows these names: they come from the language table
     localized = sorted(e["localized"] for e in events if e.get("event") == "create_action")
@@ -421,7 +514,7 @@ def main(argv: list[str] | None = None) -> None:
         if e.get("event") == "capture":
             stage = next(s for s in ("gameplay", "turned", "menu", "laser_off", "laser_dot", "laser_beam",
                                      "left_off", "left_dot", "two_off", "two_dot", "vignette", "zoom_off",
-                                     "zoom_on", "vehicle")
+                                     "zoom_on", "vehicle", "cull_on", "cull_off")
                          if f"xr_{s}_" in Path(e["path"]).name)
             captures[f"{stage}_{e['layer']}"] = e
     for name in ("gameplay_left", "gameplay_right", "gameplay_quad1", "turned_left", "turned_right", "menu_quad1",
@@ -429,7 +522,8 @@ def main(argv: list[str] | None = None) -> None:
                  "laser_beam_left", "laser_beam_right", "left_off_left", "left_off_right", "left_dot_left",
                  "left_dot_right", "two_off_left", "two_off_right", "two_dot_left",
                  "two_dot_right", "vignette_left", "vignette_right", "zoom_off_left", "zoom_on_left",
-                 "zoom_on_quad1", "vehicle_left", "vehicle_right"):
+                 "zoom_on_quad1", "vehicle_left", "vehicle_right",
+                 "cull_on_left", "cull_on_right", "cull_off_left", "cull_off_right"):
         assert name in captures and captures[name]["written"], f"missing capture {name}: {sorted(captures)}"
     for name in ("gameplay_left", "gameplay_right", "turned_left", "turned_right", "vehicle_left", "vehicle_right"):
         assert captures[name]["lit_fraction"] > 0.2, f"eye capture {name} is mostly black: {captures[name]}"
@@ -440,6 +534,15 @@ def main(argv: list[str] | None = None) -> None:
     left, right = image("xr_gameplay", "left"), image("xr_gameplay", "right")
     eye_difference = max(ImageStat.Stat(ImageChops.difference(left, right)).mean)
     assert eye_difference > 1.0, f"the eyes are identical: no parallax ({eye_difference:.3f})"
+    # culling hides nothing an eye shows: every off-axis frustum plane is a unit
+    # plane, so the radius test cannot throw away a box reaching into the eye
+    culled_away = {}
+    for eye in ("left", "right"):
+        mask = ImageChops.difference(image("xr_cull_on", eye), image("xr_cull_off", eye)).convert("L")
+        mask = mask.point(lambda v: 255 if v > 24 else 0)
+        culled_away[eye] = mask.histogram()[255] / (mask.size[0] * mask.size[1])
+        assert culled_away[eye] < 0.005, \
+            f"turning culling off changed {culled_away[eye]:.1%} of the {eye} eye: culling hid geometry the eye shows"
     turned = image("xr_turned", "left")
     turn_difference = max(ImageStat.Stat(ImageChops.difference(left, turned)).mean)
     assert turn_difference > 4.0, f"a 40 degree head turn barely changed the view ({turn_difference:.3f})"
@@ -495,6 +598,15 @@ def main(argv: list[str] | None = None) -> None:
     assert abs(hand_off - 90.0) < 25.0, \
         f"with vr_moveDirection 1 the stick should walk where the off hand points, 90 degrees left, not {hand_off:.0f}"
 
+    # a world GUI takes focus where the weapon hand points: the eye's ray from
+    # the same aim passes over the exit panel, the hand's meets its centre
+    gui_focus = re.search(r"VR GUI focus func_static_53425 at (\d+\.\d+) (\d+\.\d+)",
+                          text.partition("VR_STICK_HAND_DONE")[2].partition("VR_GUI_POINTED")[0])
+    assert gui_focus, "pointing the weapon hand at airdefense1's exit panel did not focus it"
+    gui_cursor = (float(gui_focus.group(1)), float(gui_focus.group(2)))
+    assert all(abs(c - 0.5) < 0.15 for c in gui_cursor), \
+        f"the exit panel's cursor should sit where the hand points, at its centre, not {gui_cursor}"
+
     # a shot pulses the weapon hand, and only it (a hit would pulse both, for 90 ms)
     pulses = [e for e in events if e.get("event") == "haptic" and e.get("duration_ns") == 40_000_000]
     assert pulses, "firing the weapon did not vibrate a controller"
@@ -545,10 +657,11 @@ def main(argv: list[str] | None = None) -> None:
     assert any(e.get("event") == "haptic" and e.get("hand") == "/user/hand/left" and e.get("duration_ns") == 20_000_000
                for e in events), "taking the foregrip did not buzz the off hand"
     for eye in ("left", "right"):
-        box, _ = changed_box(image("xr_two_off", eye), image("xr_two_dot", eye))
+        two_dot = image("xr_two_dot", eye)
+        box, _ = changed_box(image("xr_two_off", eye), two_dot)
         assert box is not None, f"the two-handed aim marker changed nothing in the {eye} eye"
         x, y = (box[0] + box[2] - 1) / 2.0, (box[1] + box[3] - 1) / 2.0
-        _, two_y = eye_tangents(eye, x, y, 1200, 1320)
+        _, two_y = eye_tangents(eye, x, y, two_dot.width, two_dot.height)
         assert two_y > dots[eye][1] + 0.05, \
             f"holding the gun in both hands should raise the {eye} eye's aim ({dots[eye][1]:.3f} to {two_y:.3f})"
 
@@ -625,6 +738,10 @@ def main(argv: list[str] | None = None) -> None:
         assert found, f"getviewpos after {after} printed no view position"
         return [float(found.group(i)) for i in range(1, 5)]
     seated, looked = view_pose("VR_VEHICLE_IN"), view_pose("VR_VEHICLE_LOOKED")
+    # the script turned the walker 45 degrees as it seated the player; a seat
+    # that kept its boarding facing would leave the cockpit chasing 150.7
+    assert abs(yaw_delta(seated[3], 105.7)) < 3.0, \
+        f"the seat should follow the walker's turn right after boarding and look along 105.7, not {seated[3]:.1f}"
     cockpit_turn = yaw_delta(seated[3], looked[3])
     assert abs(cockpit_turn + 45.0) < 3.0, f"the walker's cockpit should turn 45 degrees right after the head, not {cockpit_turn:.1f}"
     eye_moved = math.dist(seated[:3], looked[:3])
@@ -636,6 +753,37 @@ def main(argv: list[str] | None = None) -> None:
     # sight even though the controller aims on foot (where it hangs lower)
     assert abs(vehicle_frames[0]["layers"][1]["y"]) < 0.01, \
         f"in the walker the HUD should hang on the line of sight: {vehicle_frames[0]['layers'][1]}"
+
+    # the weapon wheel follows the weapon hand: raised, it hovers the blaster
+    # (slot 0, at the top) and releasing the grip switches to it
+    def wheel(tag: str) -> dict[str, int]:
+        found = re.search(r"WEAPON_WHEEL active=(\d+) slot=(-?\d+) slots=\d+ current=(-?\d+) ideal=(-?\d+)", text.partition(tag)[2])
+        assert found, f"testWeaponWheel printed no state after {tag}"
+        return dict(zip(("active", "slot", "current", "ideal"), (int(group) for group in found.groups())))
+    wheel_before, wheel_pointed, wheel_after = wheel("VR_WHEEL_BEFORE"), wheel("VR_WHEEL_POINTED"), wheel("VR_WHEEL_AFTER")
+    assert wheel_before["active"] == 0 and wheel_before["current"] > 0, f"the wheel stage should start on the machinegun: {wheel_before}"
+    assert wheel_pointed["active"] == 1, f"the off-hand grip away from the gun did not open the weapon wheel: {wheel_pointed}"
+    assert wheel_pointed["slot"] == 0, f"raising the weapon hand should hover the blaster at the wheel's top: {wheel_pointed}"
+    assert wheel_after["active"] == 0 and wheel_after["ideal"] == 0, \
+        f"releasing the grip should switch to the hovered blaster: {wheel_after}"
+
+    # losing the controllers to the runtime pauses single player: the pause
+    # menu's opaque, world-locked screen replaces the HUD, and it is still there
+    # once the controllers are back, for the player to resume from
+    unfocused_log = menu_log.partition("VR_VEHICLE_OUT")[2].partition("VR_UNFOCUSED")[0]
+    assert "VR: the headset lost input focus; single player is paused on the menu" in unfocused_log, \
+        "losing input focus in gameplay did not pause single player"
+    focus_frames = [e["frame"] for e in events if e.get("event") == "script_command" and e.get("command") == "focus"]
+    assert len(focus_frames) == 2, f"the focus script ran {len(focus_frames)} of 2 commands"
+    paused_frames = [f for f in frames if f["frame"] > focus_frames[0]]
+    first_paused = next((i for i, f in enumerate(paused_frames)
+                         if [layer["type"] for layer in f["layers"]] == ["projection", "quad"]
+                         and not f["layers"][1]["flags"] & 0x2 and abs(f["layers"][1]["z"] + 2.5) < 0.01), None)
+    assert first_paused is not None, \
+        f"after losing focus the pause menu should hang 2.5 m ahead of the paused world: {paused_frames[:3]}"
+    assert not any(layer["type"] == "quad" and layer["flags"] & 0x2
+                   for f in paused_frames[first_paused:] for layer in f["layers"]), \
+        f"the pause menu should stay up once the controllers are back: {paused_frames[first_paused:][:4]}"
 
     # the runtime ends VR: the game carries on and keeps the player's setting
     before_exit, _, after_exit = menu_log.partition("VR_AFTER_EXIT")
@@ -650,10 +798,11 @@ def main(argv: list[str] | None = None) -> None:
     for name in ("off", "dot", "beam"):
         for eye in ("left", "right"):
             image(f"xr_laser_{name}", eye).save(profile / f"xr_laser_{name}_{eye}.png")
-    print(f"OpenXR VR smoke: PASS (eye difference {eye_difference:.2f}, head turn {turn_difference:.2f}, "
+    print(f"OpenXR VR smoke ({options.render_api}): PASS (eye difference {eye_difference:.2f}, head turn {turn_difference:.2f}, "
           f"HUD coverage {covered:.3f}, aim marker at {marker_depth:.2f} m, left hand's dot "
           f"{min(left_handed_shift):.0f} px left, stick walks {head_off:.0f} and {hand_off:.0f} degrees off the facing, "
-          f"pointer at {px},{py}, "
+          f"exit panel cursor at {gui_cursor[0]:.2f},{gui_cursor[1]:.2f}, culling hid "
+          f"{culled_away['left']:.1%}/{culled_away['right']:.1%} of the eyes, pointer at {px},{py}, "
           f"walker cockpit turned {cockpit_turn:.1f}); evidence={profile}")
 
 

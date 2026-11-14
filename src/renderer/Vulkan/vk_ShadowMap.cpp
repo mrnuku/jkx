@@ -62,6 +62,7 @@
 #pragma hdrstop
 
 #include "../tr_local.h"
+#include <atomic>
 #include "../RenderWorld_local.h"
 #include "../ShadowMapProjected.h"
 #include "../ClassicInteractionDomain.h"
@@ -84,7 +85,28 @@
 
 #include "VulkanDevice.h"
 #include "VulkanShadowTiming.h"
+#include "VulkanGpuFrameTiming.h"
 #include "vk_ShadowMap.h"
+
+static idCVar r_vkShadowFullAtlasClear( "r_vkShadowFullAtlasClear", "0", CVAR_RENDERER | CVAR_BOOL,
+	"clear unused projected shadow atlas space as a validation reference" );
+static idCVar r_vkShadowOwnershipCopy( "r_vkShadowOwnershipCopy", "1", CVAR_RENDERER | CVAR_BOOL,
+	"seed fresh GLOBAL projected shadow maps with the matching LOCAL depth" );
+static idCVar r_vkShadowSampleResident( "r_vkShadowSampleResident", "1", CVAR_RENDERER | CVAR_BOOL,
+	"read a cached projected shadow map where it lives when no moving caster is drawn over it, instead of copying it into the view's atlas" );
+
+static idCVar r_vkShadowOwnershipUnion( "r_vkShadowOwnershipUnion", "1", CVAR_RENDERER | CVAR_BOOL,
+	"combine fresh PCSS ownership depths in the receiver instead of copying them" );
+
+static idCVar r_vkShadowStencilAttachmentReference( "r_vkShadowStencilAttachmentReference", "0", CVAR_RENDERER | CVAR_BOOL,
+	"attach and store unused shadow stencil as a validation reference" );
+
+bool VK_ShadowMap_UseStencilAttachment() {
+	// Casters disable stencil tests/writes and all shadow consumers sample only
+	// depth. Keep the packed depth format and combined-aspect layout barriers,
+	// but avoid clearing/loading/storing its unused stencil attachment.
+	return vkCtx.shadowDepthHasStencil && r_vkShadowStencilAttachmentReference.GetBool();
+}
 
 // vk_GuiExecutor.cpp narrow accessors (vkExec stays file-static there)
 bool VK_GuiExecutor_FrameIsOpen( void );
@@ -103,6 +125,7 @@ bool VK_Exec_BeginMainRendering( bool clearColorDepth );
 void VK_Exec_EndMainRendering( void );
 bool VK_Exec_UpdateShadowAtlasDescriptors( VkImageView view, VkSampler compareSampler, VkSampler rawSampler );
 bool VK_Exec_CreateShadowCubeSets( VkImageView cubeView, VkSampler compareSampler, VkSampler rawSampler, VkDescriptorSet sets[ VK_FRAMES_IN_FLIGHT ] );
+bool VK_Exec_WriteShadowImageSet( VkImageView view, VkSampler compareSampler, VkSampler rawSampler, VkImageLayout imageLayout, VkDescriptorSet sets[ VK_FRAMES_IN_FLIGHT ], int slot );
 VkDescriptorSet VK_Exec_ShadowDescriptorSet( void );
 VkPipeline VK_Exec_ShadowOverlayPanelPipeline( bool pointLight );
 VkPipeline VK_Exec_ShadowOverlayTextPipeline( void );
@@ -114,12 +137,24 @@ void VK_Exec_SetViewScissor( VkCommandBuffer cmd, const viewDef_t *viewDef, int 
 void VK_Exec_FreeShadowCubeSets( VkDescriptorSet sets[ VK_FRAMES_IN_FLIGHT ] );
 void VK_FixupClipSpaceZ( float dst[ 16 ], const float src[ 16 ] );
 
+// The point casters build clip z from the face projection's depth row
+// (z_clip = zA * z_eye + zB * w_eye, w_clip = -z_eye) in the same convention
+// VK_FixupClipSpaceZ applies to every other projection.
+static float VK_ShadowMap_PointDepthRowZ( float projA ) {
+	return vkCtx.depthClipNegativeOneToOne ? projA : 0.5f * ( projA - 1.0f );
+}
+static float VK_ShadowMap_PointDepthRowW( float projB ) {
+	return vkCtx.depthClipNegativeOneToOne ? projB : 0.5f * projB;
+}
+
 /*
 ====================
 Module state
 ====================
 */
 static const int VK_SHADOW_LIGHT_HISTORY_SLOTS = 256;
+// Halvings from the largest atlas root (16384) down to the smallest tile (128).
+static const int VK_SHADOW_ATLAS_LEVELS = 8;
 
 // mirror of the shared 128B caster push block; the alpha matrix rows' unused
 // z components carry the two caster depth-offset scalars
@@ -153,12 +188,22 @@ typedef struct vkProjectedShadowCacheEntry_s {
 	int					tileSize;
 	int					blockSize;	// tileSize * atlasDiv: a CSM light's resident
 									// content is the whole contiguous cascade block
+	int					imageTileSize;	// the tile edge the image was made for:
+									// what the record costs the cache, in use or idle
 	int					lastUsedFrame;
 	int					lastUpdatedFrame;	// content write, not view touch
 	shadowMapProjectedLightState_t projectedState;
 	VkImage				image;
 	VmaAllocation		allocation;
 	VkImageLayout		layout;
+	// Reading the tile where it lives (r_vkShadowSampleResident). The view
+	// follows the image; the sets are the record's own and outlive it, each
+	// frame slot's rewritten at its first use after the image changed.
+	VkImageView			sampleView;						// 2D view, depth aspect
+	VkDescriptorSet		sets[ VK_FRAMES_IN_FLIGHT ];	// set-7 sets (tile + shadow-block ring)
+	unsigned int		imageSerial;					// names this image among all the cache made
+	unsigned int		setImageSerial[ VK_FRAMES_IN_FLIGHT ];	// the image each slot's set names
+	unsigned int		setBoundFrame[ VK_FRAMES_IN_FLIGHT ];	// vkShadow.frameSerial of its last use
 } vkProjectedShadowCacheEntry_t;
 
 typedef struct vkPointShadowCacheEntry_s {
@@ -199,30 +244,45 @@ typedef struct vkShadowMapState_s {
 	vkPointShadowCube_t	pointCubes[ VK_SHADOW_MAX_POINT_CUBES ];
 	int					pointCubeFaceSize;
 
-	// Exact-signature persistent static caches. Projected entries are
-	// transfer-only tiles copied into the current per-view atlas; point
-	// entries retain identity-owned sampled cubes.
+	// Exact-signature persistent static caches. A projected entry is a tile
+	// of its own: read where it lives when nothing live is drawn over it,
+	// copied into the current per-view atlas when a view composes its moving
+	// casters. Point entries retain identity-owned sampled cubes.
 	vkProjectedShadowCacheEntry_t projectedCache[ VK_SHADOW_MAX_CACHE_SLOTS ];
+	unsigned int		projectedImageSerial;	// the last imageSerial a projected record was given
+	unsigned int		frameSerial;			// frames begun (VK_ShadowMap_BeginFrame)
 	vkPointShadowCacheEntry_t pointCache[ VK_SHADOW_MAX_CACHE_SLOTS ];
 	vkShadowLightHistory_t lightHistory[ VK_SHADOW_LIGHT_HISTORY_SLOTS ];
 	const idRenderWorldLocal *cacheRenderWorld;
 	unsigned int		cacheMapFileCRC;
 	int					cacheMapNameHash;
-	int					projectedCacheTileSize;
 
 	// per-view resource allocators + light table (reset every
-	// PrepareViewLights). pointCubesUsed counts fresh uncached ownership
-	// maps; freshUpdates is the r_shadowMapMaxUpdatesPerView admission count.
-	int					nextTileX;
-	int					nextTileY;
-	int					nextTileRowHeight;
+	// PrepareViewLights). pointCubesUsed counts scratch cubes: uncached
+	// ownership maps and the composed copies of cached ones; freshUpdates is
+	// the r_shadowMapMaxUpdatesPerView admission count.
+	//
+	// The atlas is cut by buddy allocation (VK_ShadowMap_AllocTileBlock):
+	// atlasFree lists the unused blocks of each level, level 0 being the whole
+	// root square. A level only receives the three siblings of a split when it
+	// has none left, so three slots a level are enough.
+	bool				atlasRootFree;
+	int					atlasFreeCount[ VK_SHADOW_ATLAS_LEVELS ];
+	int					atlasFreeX[ VK_SHADOW_ATLAS_LEVELS ][ 3 ];
+	int					atlasFreeY[ VK_SHADOW_ATLAS_LEVELS ][ 3 ];
 	int					pointCubesUsed;
+	// The scratch pool is created cube by cube as views ask for more and used
+	// from index 0, so what recent views used says how much of it is needed.
+	int					pointCubesPeakFrame;	// most any view of the frame being recorded used
+	int					pointCubesPeakRecent[ 2 ];	// the same over this trim window and the last
+	int					pointCubesWindowStart;	// Sys_Milliseconds this trim window began at
 	int					freshUpdates;
 	int					projectedCacheHits;
 	int					pointCacheHits;
 	int					projectedFreshUpdates;
 	int					pointFreshUpdates;
-	int					composePasses;	// cached static tiles + this view's dynamics
+	int					composePasses;	// cached static tiles and cubes + this view's dynamics
+	int					residentPasses;	// exact projected hits read where they live
 	int					budgetFallbacks;
 	int					admissionDenied;	// budget spent on higher-scoring lights
 	int					subviewFallbacks;
@@ -271,7 +331,7 @@ static vkShadowMapState_t vkShadow;
 // alone must not admit diagnostics or sampling of those recycled light records.
 static bool VK_ShadowMap_ViewPrepared( const viewDef_t *viewDef ) {
 	return viewDef != NULL && vkShadow.preparedView == viewDef
-		&& vkShadow.preparedFrame == tr.frameCount;
+		&& vkShadow.preparedFrame == backEnd.frameCount;
 }
 
 // One sealed caster record may feed both LOCAL and GLOBAL ownership maps, so
@@ -317,6 +377,10 @@ typedef struct vkClassicShadowTransaction_s {
 	int			projectedFreshCount;
 	int			pointFreshCount;
 	int			pointHitCount;
+	// Passes whose static depth comes from a resident entry and whose sealed
+	// live chains are drawn over a copy, counted as the classic walk counts.
+	int			projectedComposeCount;
+	int			pointComposeCount;
 	int			passPlanCount;
 	int			casterPlanCount;
 	int			casterRefCount;
@@ -345,6 +409,12 @@ static void VK_ShadowMap_ClearProjectedEntryMetadata(
 static void VK_ShadowMap_ClearPointEntryMetadata(
 		vkPointShadowCacheEntry_t &entry );
 
+// every view cuts the atlas afresh
+static void VK_ShadowMap_ResetAtlasBlocks( void ) {
+	vkShadow.atlasRootFree = true;
+	memset( vkShadow.atlasFreeCount, 0, sizeof( vkShadow.atlasFreeCount ) );
+}
+
 /*
 ====================
 Phase F3: per-light-class resource honesty + the sticky stencil fallback
@@ -357,8 +427,8 @@ Phase F3: per-light-class resource honesty + the sticky stencil fallback
 // it can create each class's shadow-map resources in this video generation —
 // the GL contract (draw_arb2.cpp g_shadowMap*ResourcesOkGeneration). Reset
 // whenever the class's resources are destroyed.
-static int vkShadowProjectedResourcesOkGeneration = -1;
-static int vkShadowPointResourcesOkGeneration = -1;
+static std::atomic<int> vkShadowProjectedResourcesOkGeneration( -1 );
+static std::atomic<int> vkShadowPointResourcesOkGeneration( -1 );
 
 bool VK_ShadowMap_ResourcesKnownGood( bool pointLight ) {
 	// VK_ShadowMap_EnsureResources (atlas + compare/raw samplers + atlas
@@ -396,7 +466,13 @@ bool VK_ShadowMap_ResourcesKnownGood( bool pointLight ) {
 // retains same-frame fallback volumes. The shared bit tells later front-end
 // frames to retain volumes too; it does not suppress mapped retries.
 void VK_ShadowMap_MarkStencilFallbackSticky( const viewLight_t *vLight ) {
-	if ( vLight == NULL || vLight->lightDef == NULL || vLight->lightDef->shadowMapStencilFallbackSticky ) {
+	if ( vLight == NULL || vLight->lightDef == NULL ) {
+		return;
+	}
+	// every failure restarts the wait before the light may leave the fallback
+	vLight->lightDef->shadowMapStencilFallbackFrame = backEnd.frameCount;
+	vLight->lightDef->shadowMapStencilFallbackCleanViews = 0;
+	if ( vLight->lightDef->shadowMapStencilFallbackSticky ) {
 		return;
 	}
 	vLight->lightDef->shadowMapStencilFallbackSticky = true;
@@ -419,7 +495,9 @@ static void VK_ShadowMap_RefreshLightValidity( vkShadowLightState_t &light ) {
 static void VK_ShadowMap_InvalidatePassResource( vkShadowLightState_t &light,
 		const vkShadowReceiverPass_t resourcePass ) {
 	const vkShadowPassState_t &owner = light.passes[ resourcePass ];
-	if ( owner.cacheEntry >= 0
+	// A pass that shares the LOCAL pass's resident cube does not own it: its
+	// own failure leaves that cube, and the LOCAL pass, as they are.
+	if ( !owner.sharesStatic && owner.cacheEntry >= 0
 			&& owner.cacheEntry < VK_SHADOW_MAX_CACHE_SLOTS ) {
 		if ( light.pointLight ) {
 			VK_ShadowMap_ClearPointEntryMetadata(
@@ -433,6 +511,11 @@ static void VK_ShadowMap_InvalidatePassResource( vkShadowLightState_t &light,
 	for ( int passIndex = 0 ; passIndex < VK_SHADOW_RECEIVER_PASS_COUNT ; passIndex++ ) {
 		vkShadowPassState_t &pass = light.passes[ passIndex ];
 		if ( pass.valid && pass.resourcePass == resourcePass ) {
+			pass.valid = false;
+		}
+		// the static depth a sharing pass copies went with its owner
+		if ( pass.valid && pass.sharesStatic
+				&& resourcePass == VK_SHADOW_RECEIVER_LOCAL ) {
 			pass.valid = false;
 		}
 	}
@@ -479,9 +562,9 @@ static void VK_ShadowMap_ReleasePreparedLights( const bool markSticky ) {
 	vkShadow.numLights = 0;
 	vkShadow.preparedView = NULL;
 	vkShadow.preparedFrame = -1;
-	vkShadow.nextTileX = 0;
-	vkShadow.nextTileY = 0;
-	vkShadow.nextTileRowHeight = 0;
+	VK_ShadowMap_ResetAtlasBlocks();
+	vkShadow.pointCubesPeakFrame = Max( vkShadow.pointCubesPeakFrame,
+			vkShadow.pointCubesUsed );
 	vkShadow.pointCubesUsed = 0;
 	vkShadow.freshUpdates = 0;
 	vkShadow.projectedCacheHits = 0;
@@ -489,6 +572,7 @@ static void VK_ShadowMap_ReleasePreparedLights( const bool markSticky ) {
 	vkShadow.projectedFreshUpdates = 0;
 	vkShadow.pointFreshUpdates = 0;
 	vkShadow.composePasses = 0;
+	vkShadow.residentPasses = 0;
 	vkShadow.admissionDenied = 0;
 	vkShadow.atlasTilesRendered = 0;
 	vkShadow.atlasTilesAllocated = 0;
@@ -506,17 +590,20 @@ void VK_ShadowMap_AbandonPreparedLights( void ) {
 Resources
 ====================
 */
-static void VK_ShadowMap_DestroyProjectedCaches( bool deferred = false ) {
+// The device is idle whenever the atlas goes (VK_ShadowMap_DestroyAtlas), so
+// images, views and the records' descriptor sets are released outright.
+static void VK_ShadowMap_DestroyProjectedCaches( void ) {
 	if ( vkCtx.device != VK_NULL_HANDLE ) {
 		for ( int i = 0 ; i < VK_SHADOW_MAX_CACHE_SLOTS ; i++ ) {
 			vkProjectedShadowCacheEntry_t &entry =
 					vkShadow.projectedCache[ i ];
-			if ( entry.image == VK_NULL_HANDLE ) {
-				continue;
+			// a record keeps its sets while its image is retired, so they are
+			// released whether or not it holds one now
+			VK_Exec_FreeShadowCubeSets( entry.sets );
+			if ( entry.sampleView != VK_NULL_HANDLE ) {
+				vkDestroyImageView( vkCtx.device, entry.sampleView, NULL );
 			}
-			if ( deferred ) {
-				VK_Device_DeferDestroy( entry.image, VK_NULL_HANDLE, VK_NULL_HANDLE, entry.allocation );
-			} else {
+			if ( entry.image != VK_NULL_HANDLE ) {
 				vmaDestroyImage( vkCtx.allocator, entry.image,
 						entry.allocation );
 			}
@@ -524,7 +611,6 @@ static void VK_ShadowMap_DestroyProjectedCaches( bool deferred = false ) {
 	}
 	memset( vkShadow.projectedCache, 0,
 			sizeof( vkShadow.projectedCache ) );
-	vkShadow.projectedCacheTileSize = 0;
 }
 
 static void VK_ShadowMap_DestroyAtlas( void ) {
@@ -610,6 +696,7 @@ bool VK_Exec_SetShadowMomentViews( const VkImageView views[ 3 ], VkSampler sampl
 bool VK_Exec_ShadowMomentViewsPublished( void );
 void VK_Exec_RefreshShadowMomentSets( VkDescriptorSet sets[ VK_FRAMES_IN_FLIGHT ] );
 
+static std::atomic<bool> vkShadowMomentsReady( false );
 static const VkFormat VK_SHADOW_MOMENT_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT;
 
 static bool VK_ShadowMap_MomentsRequested( void ) {
@@ -617,8 +704,12 @@ static bool VK_ShadowMap_MomentsRequested( void ) {
 }
 
 bool VK_ShadowMap_TranslucentMomentsAvailable( void ) {
-	return VK_ShadowMap_MomentsRequested() && vkCtx.initialized
-		&& vkShadow.momentAtlasFailedSize == 0 && VK_Exec_MomentCasterModulesReady();
+	if ( !R_RenderThread_OnRenderThread() && R_RenderThread_InFlight() ) {
+		return VK_ShadowMap_MomentsRequested() && vkShadowMomentsReady.load();
+	}
+	const bool ready = vkCtx.initialized && vkShadow.momentAtlasFailedSize == 0 && VK_Exec_MomentCasterModulesReady();
+	vkShadowMomentsReady.store( ready );
+	return VK_ShadowMap_MomentsRequested() && ready;
 }
 
 // GL sizes its moment target as one projected block: an r_shadowMapSize
@@ -776,6 +867,9 @@ static bool VK_ShadowMap_PublishMomentViews( void ) {
 	for ( int i = 0 ; i < VK_SHADOW_MAX_CACHE_SLOTS ; i++ ) {
 		VK_Exec_RefreshShadowMomentSets( vkShadow.pointCache[ i ].cube.sets );
 	}
+	for ( int i = 0 ; i < VK_SHADOW_MAX_CACHE_SLOTS ; i++ ) {
+		VK_Exec_RefreshShadowMomentSets( vkShadow.projectedCache[ i ].sets );
+	}
 	return true;
 }
 
@@ -886,10 +980,48 @@ static void VK_ShadowMap_UpdateMomentAtlas( void ) {
 static int VK_ShadowMap_AtlasSizeValue( void );
 static int VK_ShadowMap_PointSizeValue( void );
 
+// Scratch cubes a whole trim window has not needed are released, with a few
+// to spare. The pool only ever grew: a single view from outside the level,
+// from where every area is visible, mapped 289 point lights and left 2.0 GB
+// resident for the rest of the session. Called between frames. A cube given
+// up here was claimed by no view for at least a window, so no command buffer
+// still in flight names it or its descriptor sets. The window is wall time:
+// counted in frames it would be eight times shorter at 480 Hz than at 60.
+static const int VK_SHADOW_SCRATCH_TRIM_MSEC = 5000;
+static const int VK_SHADOW_SCRATCH_SPARE_CUBES = 4;
+
+static void VK_ShadowMap_TrimScratchCubes( void ) {
+	vkShadow.pointCubesPeakRecent[ 0 ] = Max(
+			vkShadow.pointCubesPeakRecent[ 0 ],
+			Max( vkShadow.pointCubesPeakFrame, vkShadow.pointCubesUsed ) );
+	vkShadow.pointCubesPeakFrame = 0;
+	const int now = Sys_Milliseconds();
+	if ( now - vkShadow.pointCubesWindowStart < VK_SHADOW_SCRATCH_TRIM_MSEC ) {
+		return;
+	}
+	const int needed = Max( vkShadow.pointCubesPeakRecent[ 0 ],
+			vkShadow.pointCubesPeakRecent[ 1 ] );
+	const int keep = needed
+			+ Max( VK_SHADOW_SCRATCH_SPARE_CUBES, needed / 4 );
+	for ( int i = VK_SHADOW_MAX_POINT_CUBES - 1 ; i >= keep ; i-- ) {
+		if ( vkShadow.pointCubes[ i ].image != VK_NULL_HANDLE ) {
+			VK_ShadowMap_DestroyPointCube( vkShadow.pointCubes[ i ] );
+		}
+	}
+	vkShadow.pointCubesPeakRecent[ 1 ] = vkShadow.pointCubesPeakRecent[ 0 ];
+	vkShadow.pointCubesPeakRecent[ 0 ] = 0;
+	vkShadow.pointCubesWindowStart = now;
+}
+
 void VK_ShadowMap_BeginFrame( void ) {
+	// One per frame recorded, whatever number the renderer gives it: what a
+	// resident tile's descriptor sets are aged against
+	// (VK_ShadowMap_ProjectedEntryResidentSet).
+	vkShadow.frameSerial++;
 	if ( vkCtx.device == VK_NULL_HANDLE || VK_GuiExecutor_FrameIsOpen() ) {
 		return;
 	}
+	VK_ShadowMap_TrimScratchCubes();
 	VK_ShadowMap_UpdateMomentAtlas();
 	// Size cvars change between frames (console, settings menu). Seen here,
 	// before anything records, the resize needs no fallback frame.
@@ -938,7 +1070,7 @@ void VK_ShadowMap_Shutdown( void ) {
 // shadow descriptor sets at both. Failure leaves every light on retained
 // stencil for the view; publishing both receiver families is atomic.
 static int VK_ShadowMap_AtlasSizeValue( void ) {
-	int wantedSize = idMath::ClampInt( 2048, 8192, r_shadowMapAtlasSize.GetInteger() );
+	int wantedSize = idMath::ClampInt( 2048, 16384, r_shadowMapAtlasSize.GetInteger() );
 	const int maxDim = (int)vkCtx.deviceProperties.limits.maxImageDimension2D;
 	if ( maxDim > 0 && wantedSize > maxDim ) {
 		wantedSize = maxDim;
@@ -1142,7 +1274,11 @@ static bool VK_ShadowMap_CreatePointCube( vkPointShadowCube_t &cube ) {
 	ici.arrayLayers = 6;
 	ici.samples = VK_SAMPLE_COUNT_1_BIT;
 	ici.tiling = VK_IMAGE_TILING_OPTIMAL;
-	ici.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+	// Transfer in both directions: a resident cube is the source and a scratch
+	// cube the destination of the composed copy (VK_ShadowMap_CopyDepthCube),
+	// and either pool can supply either role.
+	ici.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT
+			| VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 
 	VmaAllocationCreateInfo vaci;
 	memset( &vaci, 0, sizeof( vaci ) );
@@ -1345,17 +1481,38 @@ static int VK_ShadowMap_MapNameHash( const viewDef_t *viewDef ) {
 			viewDef->renderWorld->mapName.c_str() );
 }
 
+static bool VK_ShadowMap_PointComposeAvailable( void );
+
+// A light whose local casters are all live keeps one resident entry for both
+// ownerships: the entry holds static depth, which is the global casters' for
+// LOCAL and GLOBAL alike, and the live local casters reach the GLOBAL map
+// only through its composed copy. That needs the light to compose. A point
+// cube does while r_shadowMapPointCompose is on, a projected tile always.
+// The sealed shared stream composes the same passes (allowCacheCompose), so
+// the opt-in switch no longer changes which lights share an entry.
+static bool VK_ShadowMap_ComposesLocalCasters( const viewLight_t *vLight ) {
+	if ( vLight == NULL || vLight->localShadowMapDynamicCasters == NULL ) {
+		return false;
+	}
+	return !R_ClassifyShadowMapLight( vLight ).pointLight
+		|| VK_ShadowMap_PointComposeAvailable();
+}
+
 static vkShadowReceiverPass_t VK_ShadowMap_CachePassKind(
 		const viewLight_t *vLight,
 		const vkShadowReceiverPass_t requestedPass ) {
-	// With no local caster of any coverage class, LOCAL (global casters) and
-	// GLOBAL (global + local casters) own identical content. Canonicalize both
-	// identities to GLOBAL so a LOCAL-filled entry also hits a later
-	// GLOBAL-only view.
+	// LOCAL (global casters) and GLOBAL (global + local casters) own the same
+	// resident content while no local caster is drawn into it
+	// (R_ShadowMapOwnershipsShareResidentDepth). Canonicalize both identities
+	// to GLOBAL then, so that one entry serves both, a LOCAL-filled entry also
+	// hits a later GLOBAL-only view, and a character walking into the light
+	// does not give the LOCAL map another name.
 	if ( vLight != NULL
-			&& vLight->localShadowMapCasters == NULL
-			&& vLight->localShadowMapDynamicCasters == NULL
-			&& vLight->localTranslucentShadowMapCasters == NULL ) {
+			&& R_ShadowMapOwnershipsShareResidentDepth(
+				vLight->localShadowMapCasters != NULL,
+				vLight->localTranslucentShadowMapCasters != NULL,
+				vLight->localShadowMapDynamicCasters != NULL,
+				VK_ShadowMap_ComposesLocalCasters( vLight ) ) ) {
 		return VK_SHADOW_RECEIVER_GLOBAL;
 	}
 	return requestedPass;
@@ -1398,9 +1555,7 @@ static int VK_ShadowMap_BuildPassSignatureForView(
 			r_shadowMapPolygonFactor.GetFloat() );
 	hash = VK_ShadowMap_HashFloat( hash,
 			r_shadowMapPolygonOffset.GetFloat() );
-	hash = VK_ShadowMap_HashInt( hash,
-			idMath::ClampInt( 0, 2,
-					r_shadowMapCasterCulling.GetInteger() ) );
+	hash = VK_ShadowMap_HashInt( hash, R_ShadowMapCasterCullingMode() );
 
 	if ( pointLight ) {
 		hash = VK_ShadowMap_HashInt( hash, resourceSize );
@@ -1542,10 +1697,26 @@ static vkShadowLightHistory_t *VK_ShadowMap_FindLightHistory(
 	return oldest;
 }
 
+// GL parity (RB_ShadowMapPointComposeAvailable): a point cube composes like a
+// projected tile. The resident cube keeps static depth only, and each view
+// copies it to a scratch cube and draws the live casters over the copy.
+//
+// The sealed shared stream shares this schedule and composes the same passes
+// from its sealed chains, so the opt-in switch must not change the rule: while
+// it did, classic regenerated what it otherwise composed, and the frame moved
+// even where the domain declined the view.
+static bool VK_ShadowMap_PointComposeAvailable( void ) {
+	return r_shadowMapPointCompose.GetBool();
+}
+
 static bool VK_ShadowMap_StaticCacheable(
 		const viewLight_t *vLight, const viewDef_t *viewDef,
 		const vkShadowReceiverPass_t passKind, const bool pointLight,
 		const int cascadeCount, const int atlasDiv ) {
+	// A moving light has a new map every view, so it is drawn directly.
+	if ( R_ShadowMapMovingLightSkipsCache( vLight, backEnd.frameCount ) ) {
+		return false;
+	}
 	const int lightIndex = VK_ShadowMap_LightIndex( vLight );
 	const idRenderWorldLocal *renderWorld =
 			viewDef != NULL ? viewDef->renderWorld : NULL;
@@ -1556,21 +1727,22 @@ static bool VK_ShadowMap_StaticCacheable(
 				|| vLight->globalShadowMapDynamicCasters != NULL
 				|| vLight->localShadowMapDynamicCasters != NULL );
 	// GL parity (RB_ShadowMapStaticCacheable): dynamic casters no longer
-	// defeat a PROJECTED light's cache. The front end already keeps them out
-	// of shadowMapCasterSignature, so the resident entry holds static depth
-	// only and this view composes the dynamics over the restored tile
-	// (vkShadowPassState_t::composeDynamic). The point-cube path has no
-	// composition, so there dynamics still defeat the cache outright.
+	// defeat a light's cache. The front end already keeps them out of
+	// shadowMapCasterSignature, so the resident entry holds static depth only
+	// and this view composes the dynamics over the restored tile or over a
+	// copy of the resident cube (vkShadowPassState_t::composeDynamic). A point
+	// cube that cannot compose keeps the old rule and regenerates every view.
 	//
-	// Composition is a legacy-walker feature on both backends. The sealed
-	// domain sets allowCacheReuse false for any pass with dynamic casters
-	// (ClassicInteractionDomain.cpp), and OpenGL likewise composes only in
-	// RB_ARB2_DrawInteractions, never in its shared-stream executor. Keep the
-	// old conservative rule while that opt-in stream can own the view so a
-	// composed hit can never fail the domain's physical reconciliation.
+	// The sealed shared stream consumes these composed passes too: its records
+	// permit a composed hit or publication (allowCacheCompose), and its commit
+	// draws the sealed static and live chains exactly where this walk would.
+	// The rule is therefore the same with the opt-in switch on. It used to
+	// regenerate every light with live casters instead, and a regenerated map
+	// is not bit-identical to the composed one: an exact LOCAL hit is read in
+	// its resident image, through other sampling arithmetic than an atlas
+	// tile, so classic pixels moved by a level even where the domain declined.
 	const bool dynamicsDefeatCache = haveDynamicCasters
-			&& ( pointLight
-				|| r_rendererSharedWorldInteraction.GetBool() );
+			&& pointLight && !VK_ShadowMap_PointComposeAvailable();
 	if ( !r_shadowMapStaticCache.GetBool() || vLight == NULL
 			|| renderWorld == NULL || lightIndex < 0
 			|| dynamicsDefeatCache
@@ -1580,8 +1752,8 @@ static bool VK_ShadowMap_StaticCacheable(
 			|| vLight->globalTranslucentShadowMapCasters != NULL
 			|| vLight->localTranslucentShadowMapCasters != NULL ) {
 		if ( history != NULL && haveDynamicCasters ) {
-			history->lastDynamicFrame = tr.frameCount;
-			history->lastTouchedFrame = tr.frameCount;
+			history->lastDynamicFrame = backEnd.frameCount;
+			history->lastTouchedFrame = backEnd.frameCount;
 			if ( dynamicsDefeatCache ) {
 				VK_ShadowMap_InvalidateLightCaches(
 						renderWorld, lightIndex );
@@ -1590,7 +1762,9 @@ static bool VK_ShadowMap_StaticCacheable(
 		return false;
 	}
 
-	// Perforated surfaces are in the live dynamic chains, never resident depth.
+	// Perforated surfaces whose coverage can animate are in the live dynamic
+	// chains, never resident depth; the others are static casters like any
+	// opaque one (R_ShadowMapCutoutCoverageAnimates).
 	// Translucent moment maps still bypass this opaque cache. View-fitted CSM
 	// reuse follows the GL gate (RB_ShadowMapStaticCacheable): a resident
 	// cascade block must match the current fitted projection. The signature
@@ -1611,11 +1785,12 @@ static bool VK_ShadowMap_StaticCacheable(
 	}
 
 	if ( history != NULL ) {
-		history->lastTouchedFrame = tr.frameCount;
-		// Only the point path bakes dynamics into the cached content, so only
-		// it must wait out the hysteresis after they disappear.
-		if ( pointLight
-				&& tr.frameCount - history->lastDynamicFrame
+		history->lastTouchedFrame = backEnd.frameCount;
+		// Only a cube that cannot compose regenerates while its dynamics are
+		// present, so only it must wait out the hysteresis after they leave
+		// before spending a resident cube on the light again.
+		if ( pointLight && !VK_ShadowMap_PointComposeAvailable()
+				&& backEnd.frameCount - history->lastDynamicFrame
 					< Max( 0,
 							r_shadowMapStaticHysteresisFrames.GetInteger() ) ) {
 			return false;
@@ -1624,14 +1799,95 @@ static bool VK_ShadowMap_StaticCacheable(
 	return true;
 }
 
+// Entry records the projected cache may use. r_shadowMapProjectedCacheSize no
+// longer counts them: it is the memory bound
+// (R_ShadowMapProjectedCacheTexelBudget), and 0 turns the cache off.
 static int VK_ShadowMap_ProjectedCacheSlotLimit( void ) {
-	return idMath::ClampInt( 0, VK_SHADOW_MAX_CACHE_SLOTS,
-			r_shadowMapProjectedCacheSize.GetInteger() );
+	return r_shadowMapProjectedCacheSize.GetInteger() > 0
+			? Min( SHADOWMAP_PROJECTED_CACHE_MAX_SLOTS, VK_SHADOW_MAX_CACHE_SLOTS )
+			: 0;
 }
 
+// What a record costs the cache: the texels of one tile of the map its image
+// was made for. A cascaded block is four tiles of memory and counts as one, as
+// its slot always did (R_ShadowMapProjectedCacheTexelBudget).
+static long long VK_ShadowMap_ProjectedEntryTexels(
+		const vkProjectedShadowCacheEntry_t &entry ) {
+	return entry.image != VK_NULL_HANDLE
+			? static_cast<long long>( entry.imageTileSize ) * entry.imageTileSize
+			: 0;
+}
+
+// The cost of every image the cache holds. A record keeps its image when its
+// content is retired, ready for the next map of that size, so the idle ones
+// count as well.
+static long long VK_ShadowMap_ProjectedCacheTexels( void ) {
+	long long texels = 0;
+	for ( int i = 0 ; i < VK_SHADOW_MAX_CACHE_SLOTS ; i++ ) {
+		texels += VK_ShadowMap_ProjectedEntryTexels(
+				vkShadow.projectedCache[ i ] );
+	}
+	return texels;
+}
+
+// The reservation flags are per view, so the record can be one an earlier view
+// of this same frame recorded copies with, and frames in flight may still read
+// it: retire the image behind the frame fence rather than under that recording.
+static void VK_ShadowMap_ReleaseProjectedCacheImage(
+		vkProjectedShadowCacheEntry_t &entry ) {
+	if ( entry.image != VK_NULL_HANDLE ) {
+		// the view goes with the image; the sets stay with the record and
+		// name nothing usable until its next image is read in place
+		VK_Device_DeferDestroy( entry.image, entry.sampleView, VK_NULL_HANDLE, entry.allocation );
+	}
+	entry.image = VK_NULL_HANDLE;
+	entry.sampleView = VK_NULL_HANDLE;
+	entry.allocation = NULL;
+	entry.layout = VK_IMAGE_LAYOUT_UNDEFINED;
+	entry.blockSize = 0;
+	entry.imageTileSize = 0;
+	VK_ShadowMap_ClearProjectedEntryMetadata( entry );
+}
+
+static double VK_ShadowMap_DepthBytesPerPixel( void );
+
+// r_shadowMapPointCacheSize within r_shadowMapPointCacheMegs, by the shared
+// policy the OpenGL backend sizes its cube cache with.
 static int VK_ShadowMap_PointCacheSlotLimit( void ) {
-	return idMath::ClampInt( 0, VK_SHADOW_MAX_CACHE_SLOTS,
-			r_shadowMapPointCacheSize.GetInteger() );
+	return R_ShadowMapPointCacheSlotLimit( VK_ShadowMap_PointSizeValue(),
+			static_cast<int>( VK_ShadowMap_DepthBytesPerPixel() ),
+			VK_SHADOW_MAX_CACHE_SLOTS );
+}
+
+// The most scratch cubes a view may hold. A view takes one for each point
+// pass that is not read from the resident cache: an uncached map, or the copy a
+// cached one composes its live casters over. The cache is bounded by
+// r_shadowMapPointCacheMegs and the pool is given the same figure again, with
+// the same floor, so that one crowded view cannot take video memory without
+// limit: 512 cubes of 512 faces are 3.2 GB, and of 2048 faces 51 GB. A pass
+// beyond it fails as an allocation does, and its light keeps its stencil
+// shadow.
+static int VK_ShadowMap_ScratchCubeLimit( void ) {
+	const double faceSize = static_cast<double>(
+			Max( 1, VK_ShadowMap_PointSizeValue() ) );
+	const double cubeBytes = 6.0 * faceSize * faceSize
+			* VK_ShadowMap_DepthBytesPerPixel();
+	const double budgetBytes = static_cast<double>(
+			Max( 0, r_shadowMapPointCacheMegs.GetInteger() ) ) * 1048576.0;
+	const double affordable = floor( budgetBytes / cubeBytes );
+	const int cubes = affordable >= static_cast<double>(
+			VK_SHADOW_MAX_POINT_CUBES )
+		? VK_SHADOW_MAX_POINT_CUBES : static_cast<int>( affordable );
+	return idMath::ClampInt( SHADOWMAP_POINT_CACHE_MIN_BUDGET_SLOTS,
+			VK_SHADOW_MAX_POINT_CUBES, cubes );
+}
+
+static int VK_ShadowMap_ScratchCubesAllocated( void ) {
+	int allocated = 0;
+	for ( int i = 0 ; i < VK_SHADOW_MAX_POINT_CUBES ; i++ ) {
+		allocated += vkShadow.pointCubes[ i ].image != VK_NULL_HANDLE ? 1 : 0;
+	}
+	return allocated;
 }
 
 static void VK_ShadowMap_BeginCacheView( const viewDef_t *viewDef ) {
@@ -1668,7 +1924,7 @@ static void VK_ShadowMap_BeginCacheView( const viewDef_t *viewDef ) {
 		if ( i >= projectedLimit
 				|| projected.generation != tr.videoRestartCount
 				|| ( projected.valid
-					&& tr.frameCount - projected.lastUsedFrame
+					&& backEnd.frameCount - projected.lastUsedFrame
 						> residentFrames ) ) {
 			VK_ShadowMap_ClearProjectedEntryMetadata( projected );
 		}
@@ -1678,52 +1934,70 @@ static void VK_ShadowMap_BeginCacheView( const viewDef_t *viewDef ) {
 		if ( i >= pointLimit
 				|| point.generation != tr.videoRestartCount
 				|| ( point.valid
-					&& tr.frameCount - point.lastUsedFrame
+					&& backEnd.frameCount - point.lastUsedFrame
 						> residentFrames ) ) {
 			VK_ShadowMap_ClearPointEntryMetadata( point );
 		}
 	}
-}
 
-static bool VK_ShadowMap_EnsureProjectedCacheConfiguration(
-		const int tileSize ) {
-	if ( tileSize <= 0 || vkCtx.device == VK_NULL_HANDLE ) {
-		return false;
+	// r_shadowMapProjectedCacheSize and r_shadowMapSize are live and the memory
+	// bound follows both. Allocation never exceeds it, so there is only work
+	// here after one of them shrank: the images no record is using go first,
+	// then the tiles used longest ago.
+	const long long budget = R_ShadowMapProjectedCacheTexelBudget();
+	long long resident = VK_ShadowMap_ProjectedCacheTexels();
+	for ( int i = 0 ; i < VK_SHADOW_MAX_CACHE_SLOTS && resident > budget ; i++ ) {
+		vkProjectedShadowCacheEntry_t &projected =
+				vkShadow.projectedCache[ i ];
+		if ( !projected.valid ) {
+			resident -= VK_ShadowMap_ProjectedEntryTexels( projected );
+			VK_ShadowMap_ReleaseProjectedCacheImage( projected );
+		}
 	}
-	if ( vkShadow.projectedCacheTileSize != 0
-			&& vkShadow.projectedCacheTileSize != tileSize ) {
-		// Earlier views of the recording frame may have copied from these
-		// images; the deferred queue retires them after that frame's fence.
-		VK_ShadowMap_DestroyProjectedCaches( true );
+	while ( resident > budget ) {
+		int oldest = -1;
+		for ( int i = 0 ; i < VK_SHADOW_MAX_CACHE_SLOTS ; i++ ) {
+			const vkProjectedShadowCacheEntry_t &projected =
+					vkShadow.projectedCache[ i ];
+			if ( projected.image != VK_NULL_HANDLE
+					&& ( oldest < 0 || projected.lastUsedFrame
+						< vkShadow.projectedCache[ oldest ].lastUsedFrame ) ) {
+				oldest = i;
+			}
+		}
+		if ( oldest < 0 ) {
+			break;
+		}
+		resident -= VK_ShadowMap_ProjectedEntryTexels(
+				vkShadow.projectedCache[ oldest ] );
+		VK_ShadowMap_ReleaseProjectedCacheImage(
+				vkShadow.projectedCache[ oldest ] );
 	}
-	vkShadow.projectedCacheTileSize = tileSize;
-	return true;
 }
 
 // blockSize is the resident content's edge: one tile for an ordinary
-// projected light, tileSize * atlasDiv for a cached CSM block. A slot reused
-// at a different block edge retires its image first; the device is idled
-// because frames in flight may still reference it.
+// projected light, tileSize * atlasDiv for a cached CSM block. The lights of
+// a view no longer share one tile size, so every slot is sized for the entry
+// it holds: a slot reused at a different block edge retires its image first
+// (VK_ShadowMap_ReleaseProjectedCacheImage). One size for the whole cache
+// meant a single differently sized light threw every resident tile away.
 static bool VK_ShadowMap_EnsureProjectedCacheImage( const int index,
-		const int blockSize ) {
+		const int tileSize, const int blockSize ) {
 	if ( index < 0 || index >= VK_SHADOW_MAX_CACHE_SLOTS
-			|| vkShadow.projectedCacheTileSize <= 0 || blockSize <= 0 ) {
+			|| vkCtx.device == VK_NULL_HANDLE
+			|| tileSize <= 0 || blockSize <= 0 ) {
 		return false;
 	}
 	vkProjectedShadowCacheEntry_t &entry =
 			vkShadow.projectedCache[ index ];
 	if ( entry.image != VK_NULL_HANDLE
 			&& entry.blockSize != blockSize ) {
-		// The reservation flags are per view, so the least-recently-used slot
-		// can be one an earlier view of this same frame recorded copies with.
-		// Retire it behind the frame fence rather than under that recording.
-		VK_Device_DeferDestroy( entry.image, VK_NULL_HANDLE, VK_NULL_HANDLE, entry.allocation );
-		entry.image = VK_NULL_HANDLE;
-		entry.allocation = NULL;
-		entry.layout = VK_IMAGE_LAYOUT_UNDEFINED;
-		VK_ShadowMap_ClearProjectedEntryMetadata( entry );
+		VK_ShadowMap_ReleaseProjectedCacheImage( entry );
 	}
 	if ( entry.image != VK_NULL_HANDLE ) {
+		// the same block made of other tiles (one tile, or a cascade of
+		// half-size ones): the image serves, at the new map's cost
+		entry.imageTileSize = tileSize;
 		return true;
 	}
 
@@ -1739,8 +2013,12 @@ static bool VK_ShadowMap_EnsureProjectedCacheImage( const int index,
 	ici.arrayLayers = 1;
 	ici.samples = VK_SAMPLE_COUNT_1_BIT;
 	ici.tiling = VK_IMAGE_TILING_OPTIMAL;
+	// Sampled as well as copied: an exact hit with nothing live to draw over
+	// it is read where it lives (VK_ShadowMap_ProjectedEntryResidentSet). It
+	// is never an attachment, so it rests in SHADER_READ_ONLY for that.
 	ici.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT
-			| VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+			| VK_IMAGE_USAGE_TRANSFER_DST_BIT
+			| VK_IMAGE_USAGE_SAMPLED_BIT;
 
 	VmaAllocationCreateInfo vaci;
 	memset( &vaci, 0, sizeof( vaci ) );
@@ -1751,9 +2029,36 @@ static bool VK_ShadowMap_EnsureProjectedCacheImage( const int index,
 		entry.allocation = NULL;
 		return false;
 	}
+	// Sampled shadow depth selects exactly the depth aspect. Without the view
+	// the tile still serves by copy, as every one did before.
+	VkImageViewCreateInfo ivci;
+	memset( &ivci, 0, sizeof( ivci ) );
+	ivci.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+	ivci.image = entry.image;
+	ivci.viewType = VK_IMAGE_VIEW_TYPE_2D;
+	ivci.format = vkCtx.shadowDepthFormat;
+	ivci.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+	ivci.subresourceRange.levelCount = 1;
+	ivci.subresourceRange.layerCount = 1;
+	if ( vkCreateImageView( vkCtx.device, &ivci, NULL,
+			&entry.sampleView ) != VK_SUCCESS ) {
+		entry.sampleView = VK_NULL_HANDLE;
+	}
+	entry.imageSerial = ++vkShadow.projectedImageSerial;
 	entry.layout = VK_IMAGE_LAYOUT_UNDEFINED;
 	entry.blockSize = blockSize;
+	entry.imageTileSize = tileSize;
 	return true;
+}
+
+// A resident projected tile rests in the layout its last use left it in: a
+// transfer source after publication or a restore into the atlas, shader
+// read-only after being read where it lives. Either holds its content.
+static bool VK_ShadowMap_ProjectedEntryHoldsContent(
+		const vkProjectedShadowCacheEntry_t &entry ) {
+	return entry.image != VK_NULL_HANDLE
+		&& ( entry.layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
+			|| entry.layout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL );
 }
 
 static int VK_ShadowMap_FindProjectedCacheEntry(
@@ -1772,9 +2077,8 @@ static int VK_ShadowMap_FindProjectedCacheEntry(
 				&& entry.signature == signature
 				&& entry.tileSize == tileSize
 				&& entry.blockSize == blockSize
-				&& entry.image != VK_NULL_HANDLE
-				&& entry.layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL ) {
-			entry.lastUsedFrame = tr.frameCount;
+				&& VK_ShadowMap_ProjectedEntryHoldsContent( entry ) ) {
+			entry.lastUsedFrame = backEnd.frameCount;
 			entry.reserved = true;
 			return i;
 		}
@@ -1799,7 +2103,7 @@ static int VK_ShadowMap_FindPointCacheEntry(
 				&& entry.cube.image != VK_NULL_HANDLE
 				&& entry.cube.layout
 					== VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL ) {
-			entry.lastUsedFrame = tr.frameCount;
+			entry.lastUsedFrame = backEnd.frameCount;
 			entry.reserved = true;
 			return i;
 		}
@@ -1807,15 +2111,9 @@ static int VK_ShadowMap_FindPointCacheEntry(
 	return -1;
 }
 
-static int VK_ShadowMap_AllocProjectedCacheEntry(
-		const int tileSize, const int blockSize ) {
-	const int limit = VK_ShadowMap_ProjectedCacheSlotLimit();
-	if ( limit <= 0
-			|| !VK_ShadowMap_EnsureProjectedCacheConfiguration(
-					tileSize ) ) {
-		return -1;
-	}
-	int selected = -1;
+// The least recently used resident tile that may be retired, or -1.
+static int VK_ShadowMap_OldestEvictableProjectedEntry( const int limit ) {
+	int oldest = -1;
 	for ( int i = 0 ; i < limit ; i++ ) {
 		const vkProjectedShadowCacheEntry_t &entry =
 				vkShadow.projectedCache[ i ];
@@ -1823,17 +2121,122 @@ static int VK_ShadowMap_AllocProjectedCacheEntry(
 			continue;
 		}
 		if ( !entry.valid ) {
+			continue;
+		}
+		// As for point cubes: a tile sampled this frame or the last belongs
+		// to a light still on screen, and evicting it only makes that light
+		// miss later in this view and evict the next one in turn. Leave it;
+		// the caller renders this pass without publishing it.
+		if ( entry.lastUsedFrame >= backEnd.frameCount - 1 ) {
+			continue;
+		}
+		if ( oldest < 0 || entry.lastUsedFrame
+				< vkShadow.projectedCache[ oldest ].lastUsedFrame ) {
+			oldest = i;
+		}
+	}
+	return oldest;
+}
+
+// The cache is bounded by the tile texels it holds, not by a count of entries
+// (R_ShadowMapProjectedCacheTexelBudget): the maps of a view differ in size,
+// and a crowded view's small ones fit many times over in the memory a few
+// full ones take. An idle record that already holds an image for such a map
+// is taken as it is. Otherwise room is made for a new image, first from the
+// images idle records still hold and then from the maps used longest ago.
+static int VK_ShadowMap_AllocProjectedCacheEntry(
+		const int tileSize, const int blockSize ) {
+	const int limit = VK_ShadowMap_ProjectedCacheSlotLimit();
+	const long long budget = R_ShadowMapProjectedCacheTexelBudget();
+	if ( limit <= 0 || tileSize <= 0
+			|| !R_ShadowMapProjectedCacheAdmits( budget, 0, tileSize ) ) {
+		return -1;
+	}
+	int selected = -1;
+	int idle = -1;
+	for ( int i = 0 ; i < limit ; i++ ) {
+		const vkProjectedShadowCacheEntry_t &entry =
+				vkShadow.projectedCache[ i ];
+		if ( entry.reserved || entry.valid ) {
+			continue;
+		}
+		if ( entry.image != VK_NULL_HANDLE
+				&& entry.blockSize == blockSize
+				&& entry.imageTileSize == tileSize ) {
 			selected = i;
 			break;
 		}
-		if ( selected < 0 || entry.lastUsedFrame
-				< vkShadow.projectedCache[ selected ].lastUsedFrame ) {
-			selected = i;
+		// a bare record first: an idle image stays for a map of its own size
+		if ( idle < 0 || ( entry.image == VK_NULL_HANDLE
+				&& vkShadow.projectedCache[ idle ].image
+					!= VK_NULL_HANDLE ) ) {
+			idle = i;
+		}
+	}
+	if ( selected < 0 ) {
+		// The record chosen gives up whatever image it holds, so that image
+		// does not count against the new one.
+		long long resident = VK_ShadowMap_ProjectedCacheTexels();
+		if ( idle >= 0 ) {
+			resident -= VK_ShadowMap_ProjectedEntryTexels(
+					vkShadow.projectedCache[ idle ] );
+		}
+		// Nothing is given up for a block that would not fit even then: the
+		// tiles of lights that left the view stay for their return.
+		long long reclaimable = 0;
+		for ( int i = 0 ; i < VK_SHADOW_MAX_CACHE_SLOTS ; i++ ) {
+			const vkProjectedShadowCacheEntry_t &entry =
+					vkShadow.projectedCache[ i ];
+			if ( i != idle && !entry.reserved
+					&& ( !entry.valid || entry.lastUsedFrame
+						< backEnd.frameCount - 1 ) ) {
+				reclaimable += VK_ShadowMap_ProjectedEntryTexels( entry );
+			}
+		}
+		if ( !R_ShadowMapProjectedCacheAdmits( budget,
+				resident - reclaimable, tileSize ) ) {
+			return -1;
+		}
+		for ( int i = 0 ; i < VK_SHADOW_MAX_CACHE_SLOTS
+				&& !R_ShadowMapProjectedCacheAdmits( budget, resident,
+						tileSize ) ; i++ ) {
+			vkProjectedShadowCacheEntry_t &entry =
+					vkShadow.projectedCache[ i ];
+			if ( i != idle && !entry.valid && !entry.reserved
+					&& entry.image != VK_NULL_HANDLE ) {
+				resident -= VK_ShadowMap_ProjectedEntryTexels( entry );
+				VK_ShadowMap_ReleaseProjectedCacheImage( entry );
+			}
+		}
+		while ( idle < 0 || !R_ShadowMapProjectedCacheAdmits( budget,
+				resident, tileSize ) ) {
+			const int oldest =
+					VK_ShadowMap_OldestEvictableProjectedEntry( limit );
+			if ( oldest < 0 ) {
+				// every resident tile belongs to a light on screen
+				return -1;
+			}
+			vkProjectedShadowCacheEntry_t &victim =
+					vkShadow.projectedCache[ oldest ];
+			if ( victim.blockSize == blockSize
+					&& victim.imageTileSize == tileSize ) {
+				// its image is the one wanted: the record changes hands
+				selected = oldest;
+				break;
+			}
+			resident -= VK_ShadowMap_ProjectedEntryTexels( victim );
+			VK_ShadowMap_ReleaseProjectedCacheImage( victim );
+			if ( idle < 0 ) {
+				idle = oldest;
+			}
+		}
+		if ( selected < 0 ) {
+			selected = idle;
 		}
 	}
 	if ( selected < 0
 			|| !VK_ShadowMap_EnsureProjectedCacheImage( selected,
-					blockSize ) ) {
+					tileSize, blockSize ) ) {
 		return -1;
 	}
 	VK_ShadowMap_ClearProjectedEntryMetadata(
@@ -1858,6 +2261,13 @@ static int VK_ShadowMap_AllocPointCacheEntry( void ) {
 		if ( !entry.valid ) {
 			selected = i;
 			break;
+		}
+		// A cube sampled this frame or the last belongs to a light that is
+		// still on screen. Lookups and allocations interleave per light, so
+		// evicting it makes that light miss later in this same view and evict
+		// the next one in turn. Leave it; the caller takes a scratch cube.
+		if ( entry.lastUsedFrame >= backEnd.frameCount - 1 ) {
+			continue;
 		}
 		if ( selected < 0 || entry.lastUsedFrame
 				< vkShadow.pointCache[ selected ].lastUsedFrame ) {
@@ -1908,6 +2318,10 @@ static bool VK_ShadowMap_UpdateAdmitted( const int lightIndex ) {
 static bool VK_ShadowMap_StaticCacheableReadOnly(
 		const viewLight_t *vLight, const viewDef_t *viewDef,
 		const bool pointLight, const int cascadeCount ) {
+	// A moving light has a new map every view, so it is drawn directly.
+	if ( R_ShadowMapMovingLightSkipsCache( vLight, backEnd.frameCount ) ) {
+		return false;
+	}
 	const idRenderWorldLocal *renderWorld =
 			viewDef != NULL ? viewDef->renderWorld : NULL;
 	const int lightIndex = VK_ShadowMap_LightIndex( vLight );
@@ -1924,9 +2338,9 @@ static bool VK_ShadowMap_StaticCacheableReadOnly(
 			vLight->shadowMapDynamicCasterCount > 0
 			|| vLight->globalShadowMapDynamicCasters != NULL
 			|| vLight->localShadowMapDynamicCasters != NULL;
-	if ( haveDynamicCasters
-			&& ( pointLight
-				|| r_rendererSharedWorldInteraction.GetBool() ) ) {
+	const bool pointRegenerates = pointLight
+			&& !VK_ShadowMap_PointComposeAvailable();
+	if ( haveDynamicCasters && pointRegenerates ) {
 		return false;
 	}
 	if ( !pointLight && cascadeCount > 1
@@ -1935,8 +2349,8 @@ static bool VK_ShadowMap_StaticCacheableReadOnly(
 	}
 	const vkShadowLightHistory_t *history =
 			VK_ShadowMap_FindLightHistoryConst( renderWorld, lightIndex );
-	if ( history != NULL && pointLight
-			&& tr.frameCount - history->lastDynamicFrame
+	if ( history != NULL && pointRegenerates
+			&& backEnd.frameCount - history->lastDynamicFrame
 				< Max( 0,
 						r_shadowMapStaticHysteresisFrames.GetInteger() ) ) {
 		return false;
@@ -2098,27 +2512,64 @@ static void VK_ShadowMap_CancelScheduledPass(
 
 /*
 ====================
-Tile allocator (row scan, reset per view)
+Tile allocator (buddy, reset per view)
+
+The lights of a view no longer share one tile size (the front end sizes each
+so the view fits, R_ShadowMapAssignAtlasTiles), and a row scan wastes the
+space under a small block that follows a large one. Blocks are instead
+power-of-two squares cut from the largest power-of-two square in the atlas:
+a free block of the wanted size is taken if there is one, else the next
+larger block is split in four. Nothing is freed within a view, so a request
+fails only when the blocks already cut leave less area than it needs: any
+set of blocks whose areas fit the root is placed, in any order. The front
+end counts with the same edges (R_ShadowMapAtlasBlockEdge and RootEdge).
 ====================
 */
+static bool VK_ShadowMap_TakeAtlasBlock( const int level, const int rootEdge,
+		int &x, int &y ) {
+	if ( level < 0 || level >= VK_SHADOW_ATLAS_LEVELS ) {
+		return false;
+	}
+	if ( vkShadow.atlasFreeCount[ level ] > 0 ) {
+		const int last = --vkShadow.atlasFreeCount[ level ];
+		x = vkShadow.atlasFreeX[ level ][ last ];
+		y = vkShadow.atlasFreeY[ level ][ last ];
+		return true;
+	}
+	if ( level == 0 ) {
+		if ( !vkShadow.atlasRootFree ) {
+			return false;
+		}
+		vkShadow.atlasRootFree = false;
+		x = 0;
+		y = 0;
+		return true;
+	}
+	// split the next larger block: keep its first quarter, free the other three
+	if ( !VK_ShadowMap_TakeAtlasBlock( level - 1, rootEdge, x, y ) ) {
+		return false;
+	}
+	const int edge = rootEdge >> level;
+	for ( int quarter = 3 ; quarter >= 1 ; quarter-- ) {
+		const int slot = vkShadow.atlasFreeCount[ level ]++;
+		vkShadow.atlasFreeX[ level ][ slot ] = x + ( quarter & 1 ) * edge;
+		vkShadow.atlasFreeY[ level ][ slot ] = y + ( quarter >> 1 ) * edge;
+	}
+	return true;
+}
+
 static bool VK_ShadowMap_AllocTileBlock( const int blockSize,
 		int &tileX, int &tileY ) {
-	if ( blockSize <= 0 || blockSize > vkShadow.atlasSize ) {
+	const int rootEdge = R_ShadowMapAtlasRootEdge( vkShadow.atlasSize );
+	const int blockEdge = R_ShadowMapAtlasBlockEdge( blockSize, 1 );
+	if ( blockSize <= 0 || blockEdge <= 0 || blockEdge > rootEdge ) {
 		return false;
 	}
-	if ( vkShadow.nextTileX + blockSize > vkShadow.atlasSize ) {
-		vkShadow.nextTileX = 0;
-		vkShadow.nextTileY += vkShadow.nextTileRowHeight;
-		vkShadow.nextTileRowHeight = 0;
+	int level = 0;
+	while ( ( rootEdge >> level ) > blockEdge ) {
+		level++;
 	}
-	if ( vkShadow.nextTileY + blockSize > vkShadow.atlasSize ) {
-		return false;
-	}
-	tileX = vkShadow.nextTileX;
-	tileY = vkShadow.nextTileY;
-	vkShadow.nextTileX += blockSize;
-	vkShadow.nextTileRowHeight = Max( vkShadow.nextTileRowHeight, blockSize );
-	return true;
+	return VK_ShadowMap_TakeAtlasBlock( level, rootEdge, tileX, tileY );
 }
 
 // The translucent chains are only populated when the front end admitted the
@@ -2243,6 +2694,78 @@ static bool VK_ShadowMap_HasLocalCasters( const viewLight_t *vLight ) {
 		|| vLight->localTranslucentShadowMapCasters != NULL;
 }
 
+// The set-7 descriptor set that names a resident projected tile for the frame
+// being recorded, or NULL when the tile has to be copied into the atlas
+// instead. A frame slot's set is rewritten only here, at its first use after
+// the record's image changed, and never once this frame has bound it: the
+// frame that last recorded with the slot has retired (its fence is waited
+// before a frame begins), while a set the commands already recorded name must
+// not change under them. The debug overlay addresses the atlas, so it keeps
+// the copy. The sealed shared stream binds the resident tile like the classic
+// receivers (VK_ClassicInteraction_BuildMappedShadowBlock): an atlas copy of
+// the same depth is sampled through other arithmetic and moved pixels of the
+// view by a level against classic.
+static VkDescriptorSet VK_ShadowMap_ProjectedEntryResidentSet(
+		vkProjectedShadowCacheEntry_t &entry ) {
+	if ( !r_vkShadowSampleResident.GetBool()
+			|| r_shadowMapDebugOverlay.GetBool()
+			|| entry.image == VK_NULL_HANDLE
+			|| entry.sampleView == VK_NULL_HANDLE ) {
+		return VK_NULL_HANDLE;
+	}
+	const int slot = VK_Exec_ActiveFrameSlot();
+	if ( slot < 0 || slot >= VK_FRAMES_IN_FLIGHT ) {
+		return VK_NULL_HANDLE;
+	}
+	if ( entry.sets[ slot ] == VK_NULL_HANDLE
+			|| entry.setImageSerial[ slot ] != entry.imageSerial ) {
+		if ( entry.sets[ slot ] != VK_NULL_HANDLE
+				&& entry.setBoundFrame[ slot ] == vkShadow.frameSerial ) {
+			return VK_NULL_HANDLE;
+		}
+		if ( !VK_Exec_WriteShadowImageSet( entry.sampleView,
+				vkShadow.compareSampler, vkShadow.rawSampler,
+				VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+				entry.sets, slot ) ) {
+			return VK_NULL_HANDLE;
+		}
+		entry.setImageSerial[ slot ] = entry.imageSerial;
+	}
+	entry.setBoundFrame[ slot ] = vkShadow.frameSerial;
+	return entry.sets[ slot ];
+}
+
+// Every cascade tile uses a negative-height viewport (GL winding parity), so
+// tile-local v=0 lands on the tile's bottom image row. The rects address the
+// image the receivers sample: the atlas, or a resident block itself, whose
+// origin is its own corner.
+static void VK_ShadowMap_SetProjectedPassRects( const vkShadowLightState_t &light,
+		vkShadowPassState_t &pass, const int tileX, const int tileY,
+		const float invMapSize ) {
+	pass.tileX = tileX;
+	pass.tileY = tileY;
+	pass.invMapSize = invMapSize;
+	const int atlasDiv = idMath::ClampInt( 1, 2,
+			light.projectedState.atlasDiv );
+	const int cascadeCount = idMath::ClampInt( 1,
+			SHADOWMAP_PROJECTED_MAX_CASCADES,
+			light.projectedState.cascadeCount );
+	for ( int cascadeIndex = 0 ; cascadeIndex < cascadeCount ; cascadeIndex++ ) {
+		const int cascadeX = cascadeIndex % atlasDiv;
+		const int cascadeY = cascadeIndex / atlasDiv;
+		const int cascadeTileX = tileX + cascadeX * light.tileSize;
+		const int cascadeTileY = tileY + cascadeY * light.tileSize;
+		pass.atlasRects[ cascadeIndex ][ 0 ] =
+				(float)cascadeTileX * invMapSize;
+		pass.atlasRects[ cascadeIndex ][ 1 ] =
+				(float)( cascadeTileY + light.tileSize ) * invMapSize;
+		pass.atlasRects[ cascadeIndex ][ 2 ] =
+				(float)( cascadeTileX + light.tileSize ) * invMapSize;
+		pass.atlasRects[ cascadeIndex ][ 3 ] =
+				(float)cascadeTileY * invMapSize;
+	}
+}
+
 static bool VK_ShadowMap_AllocateProjectedPass( vkShadowLightState_t &light,
 		const vkShadowReceiverPass_t receiverPass,
 		const vkShadowSchedule_t &schedule ) {
@@ -2268,7 +2791,19 @@ static bool VK_ShadowMap_AllocateProjectedPass( vkShadowLightState_t &light,
 	const int atlasDiv = idMath::ClampInt( 1, 2,
 			light.projectedState.atlasDiv );
 	const int blockSize = light.tileSize * atlasDiv;
-	if ( !VK_ShadowMap_AllocTileBlock( blockSize, tileX, tileY ) ) {
+	// An exact hit with nothing live to draw over it is read where it lives:
+	// the receivers bind the entry's own image, the atlas gives up no block
+	// and no copy is recorded. A hit that composes still needs its atlas
+	// tile, and so does one whose descriptor set cannot be named this frame.
+	VkDescriptorSet residentSet = VK_NULL_HANDLE;
+	if ( schedule.action == VK_SHADOW_SCHEDULE_REUSE
+			&& !VK_ShadowMap_PassHasDynamicCasters( light.vLight,
+					receiverPass ) ) {
+		residentSet = VK_ShadowMap_ProjectedEntryResidentSet(
+				vkShadow.projectedCache[ schedule.cacheEntry ] );
+	}
+	if ( residentSet == VK_NULL_HANDLE
+			&& !VK_ShadowMap_AllocTileBlock( blockSize, tileX, tileY ) ) {
 		VK_ShadowMap_CancelScheduledPass( schedule, false );
 		return false;
 	}
@@ -2290,39 +2825,102 @@ static bool VK_ShadowMap_AllocateProjectedPass( vkShadowLightState_t &light,
 	// one go.
 	//
 	// This can only become true when VK_ShadowMap_StaticCacheable admitted a
-	// light that has dynamic casters, which its dynamicsDefeatCache term
-	// permits for projected lights only while the sealed shared stream is
-	// off. That coupling is load-bearing: the sealed stream draws each pass's
-	// complete caster plan and never composes, so a composed pass reaching it
-	// would publish dynamics into a tile later reused as static content.
+	// light that has dynamic casters. The sealed shared stream honours it as
+	// well: its commit draws only the sealed static chains into a tile it
+	// publishes and the live chains in the compose scope, so no dynamic depth
+	// ever reaches an entry later reused as static content.
 	pass.composeDynamic = ( pass.cacheHit || pass.cacheUpdate )
 			&& VK_ShadowMap_PassHasDynamicCasters( light.vLight,
 					receiverPass );
 	pass.cubeIndex = -1;
-	pass.tileX = tileX;
-	pass.tileY = tileY;
+	pass.residentSet = residentSet;
+	if ( residentSet != VK_NULL_HANDLE ) {
+		vkShadow.residentPasses++;
+	}
+	VK_ShadowMap_SetProjectedPassRects( light, pass, tileX, tileY,
+			residentSet != VK_NULL_HANDLE
+				? 1.0f / (float)blockSize : light.invAtlasSize[ 0 ] );
+	return true;
+}
 
-	// Every cascade tile uses a negative-height viewport (GL winding
-	// parity), so tile-local v=0 lands on the tile's bottom image row.
-	const float invAtlas = light.invAtlasSize[ 0 ];
-	const int cascadeCount = idMath::ClampInt( 1,
-			SHADOWMAP_PROJECTED_MAX_CASCADES,
-			light.projectedState.cascadeCount );
-	for ( int cascadeIndex = 0 ; cascadeIndex < cascadeCount ; cascadeIndex++ ) {
-		const int cascadeX = cascadeIndex % atlasDiv;
-		const int cascadeY = cascadeIndex / atlasDiv;
-		const int cascadeTileX = tileX + cascadeX * light.tileSize;
-		const int cascadeTileY = tileY + cascadeY * light.tileSize;
-		pass.atlasRects[ cascadeIndex ][ 0 ] =
-				(float)cascadeTileX * invAtlas;
-		pass.atlasRects[ cascadeIndex ][ 1 ] =
-				(float)( cascadeTileY + light.tileSize ) * invAtlas;
-		pass.atlasRects[ cascadeIndex ][ 2 ] =
-				(float)( cascadeTileX + light.tileSize ) * invAtlas;
-		pass.atlasRects[ cascadeIndex ][ 3 ] =
-				(float)cascadeTileY * invAtlas;
+// The GLOBAL pass of a projected light whose local casters are all live takes
+// its static depth from the resident tile the LOCAL pass restores, reads in
+// place or publishes in this view, and composes its own live casters over a
+// copy of it in an atlas block. Before, it kept a second resident tile with
+// the same static depth in it. Returns false when the light is not in that
+// state or the atlas has no block left; the caller then schedules the pass on
+// its own.
+static bool VK_ShadowMap_ShareProjectedStaticTile( vkShadowLightState_t &light ) {
+	const vkShadowPassState_t &owner =
+			light.passes[ VK_SHADOW_RECEIVER_LOCAL ];
+	if ( !VK_ShadowMap_ComposesLocalCasters( light.vLight )
+			|| VK_ShadowMap_CachePassKind( light.vLight,
+					VK_SHADOW_RECEIVER_LOCAL ) != VK_SHADOW_RECEIVER_GLOBAL
+			|| !owner.valid
+			|| owner.resourcePass != VK_SHADOW_RECEIVER_LOCAL
+			|| !( owner.cacheHit || owner.cacheUpdate )
+			|| owner.cacheEntry < 0
+			|| owner.cacheEntry >= VK_SHADOW_MAX_CACHE_SLOTS ) {
+		return false;
+	}
+	int tileX = 0;
+	int tileY = 0;
+	if ( !VK_ShadowMap_AllocTileBlock(
+			VK_ShadowMap_ProjectedBlockSize( light ), tileX, tileY ) ) {
+		return false;
+	}
+	vkShadowPassState_t &pass = light.passes[ VK_SHADOW_RECEIVER_GLOBAL ];
+	memset( &pass, 0, sizeof( pass ) );
+	pass.valid = true;
+	pass.resourcePass = VK_SHADOW_RECEIVER_GLOBAL;
+	pass.sharesStatic = true;
+	pass.cacheHit = owner.cacheHit;
+	pass.cacheEntry = owner.cacheEntry;
+	pass.cacheSignature = owner.cacheSignature;
+	pass.composeDynamic = true;
+	pass.cubeIndex = -1;
+	VK_ShadowMap_SetProjectedPassRects( light, pass, tileX, tileY,
+			light.invAtlasSize[ 0 ] );
+	if ( pass.cacheHit ) {
+		// served from the cache, as it was when it had a tile of its own
+		vkShadow.projectedCacheHits++;
 	}
 	return true;
+}
+
+// The composed target of a cached point pass with live casters: a scratch cube
+// that receives this view's copy of the entry's static depth and then the
+// dynamic chains. The pass names both cubes from here on, cacheEntry as its
+// static source and cubeIndex as what the receivers sample.
+static bool VK_ShadowMap_ClaimPointComposeTarget( vkShadowPassState_t &pass,
+		const int frameSlot ) {
+	if ( vkShadow.pointCubesUsed >= VK_ShadowMap_ScratchCubeLimit()
+			|| !VK_ShadowMap_EnsurePointCube( vkShadow.pointCubesUsed ) ) {
+		return false;
+	}
+	const int cubeIndex = vkShadow.pointCubesUsed;
+	const VkDescriptorSet pointSet =
+			vkShadow.pointCubes[ cubeIndex ].sets[ frameSlot ];
+	if ( pointSet == VK_NULL_HANDLE ) {
+		return false;
+	}
+	pass.composeDynamic = true;
+	pass.cubeIndex = cubeIndex;
+	pass.pointSet = pointSet;
+	vkShadow.pointCubesUsed++;
+	return true;
+}
+
+// The scratch cube a composed point pass draws its live casters into and its
+// receivers sample, or NULL for any other pass.
+static vkPointShadowCube_t *VK_ShadowMap_PointComposeTarget(
+		const vkShadowPassState_t &pass ) {
+	if ( !pass.composeDynamic || pass.cubeIndex < 0
+			|| pass.cubeIndex >= VK_SHADOW_MAX_POINT_CUBES ) {
+		return NULL;
+	}
+	vkPointShadowCube_t *cube = &vkShadow.pointCubes[ pass.cubeIndex ];
+	return cube->image != VK_NULL_HANDLE ? cube : NULL;
 }
 
 static bool VK_ShadowMap_AllocatePointPass( vkShadowLightState_t &light,
@@ -2337,6 +2935,14 @@ static bool VK_ShadowMap_AllocatePointPass( vkShadowLightState_t &light,
 		VK_ShadowMap_CancelScheduledPass( schedule, true );
 		return false;
 	}
+	// Cached point content is static-only whenever the light composes, so a
+	// pass that restores or publishes an entry owes this view's dynamic
+	// casters a draw over a copy of it. VK_ShadowMap_StaticCacheable admits a
+	// point light with dynamic casters only while this holds; the sealed
+	// shared stream composes such a pass from its own chains.
+	const bool composeDynamic = VK_ShadowMap_PointComposeAvailable()
+			&& VK_ShadowMap_PassHasDynamicCasters( light.vLight,
+					receiverPass );
 
 	if ( schedule.action == VK_SHADOW_SCHEDULE_REUSE ) {
 		if ( schedule.cacheEntry < 0
@@ -2357,6 +2963,18 @@ static bool VK_ShadowMap_AllocatePointPass( vkShadowLightState_t &light,
 		pass.cacheEntry = schedule.cacheEntry;
 		pass.cacheSignature = schedule.signature;
 		pass.pointSet = pointSet;
+		// The copy is face for face, so the resident cube must have the
+		// scratch pool's face size.
+		if ( composeDynamic
+				&& ( cache.size != vkShadow.pointCubeFaceSize
+					|| !VK_ShadowMap_ClaimPointComposeTarget( pass,
+							frameSlot ) ) ) {
+			memset( &pass, 0, sizeof( pass ) );
+			pass.cacheEntry = -1;
+			pass.cubeIndex = -1;
+			VK_ShadowMap_CancelScheduledPass( schedule, true );
+			return false;
+		}
 		light.tileSize = cache.size;
 		light.pointFar = cache.pointFar;
 		for ( int i = 0 ; i < 3 ; i++ ) {
@@ -2377,12 +2995,23 @@ static bool VK_ShadowMap_AllocatePointPass( vkShadowLightState_t &light,
 			pass.cacheSignature = schedule.signature;
 			pass.pointSet = pointSet;
 			light.tileSize = vkShadow.pointCubeFaceSize;
-			return true;
+			if ( !composeDynamic
+					|| VK_ShadowMap_ClaimPointComposeTarget( pass,
+							frameSlot ) ) {
+				return true;
+			}
+			// No scratch cube is left for the composed copy, so none is left
+			// for an uncached render of this pass either.
+			memset( &pass, 0, sizeof( pass ) );
+			pass.cacheEntry = -1;
+			pass.cubeIndex = -1;
+			VK_ShadowMap_CancelScheduledPass( schedule, true );
+			return false;
 		}
 		cache.reserved = false;
 	}
 
-	if ( vkShadow.pointCubesUsed >= VK_SHADOW_MAX_POINT_CUBES
+	if ( vkShadow.pointCubesUsed >= VK_ShadowMap_ScratchCubeLimit()
 			|| !VK_ShadowMap_EnsurePointCube(
 					vkShadow.pointCubesUsed ) ) {
 		VK_ShadowMap_CancelScheduledPass( schedule, true );
@@ -2402,6 +3031,54 @@ static bool VK_ShadowMap_AllocatePointPass( vkShadowLightState_t &light,
 	pass.pointSet = pointSet;
 	vkShadow.pointCubesUsed++;
 	light.tileSize = vkShadow.pointCubeFaceSize;
+	return true;
+}
+
+// The GLOBAL pass of a point light whose local casters are all live takes
+// its static depth from the resident cube the LOCAL pass has just restored or
+// is about to publish, and composes its own live casters over a copy. Before,
+// it kept a second resident cube with the same static depth in it and rendered
+// that again whenever the first was rendered. Returns false when the light is
+// not in that state or no scratch cube is left; the caller then schedules the
+// pass on its own.
+static bool VK_ShadowMap_SharePointStaticCube( vkShadowLightState_t &light ) {
+	const vkShadowPassState_t &owner =
+			light.passes[ VK_SHADOW_RECEIVER_LOCAL ];
+	if ( !VK_ShadowMap_ComposesLocalCasters( light.vLight )
+			|| VK_ShadowMap_CachePassKind( light.vLight,
+					VK_SHADOW_RECEIVER_LOCAL ) != VK_SHADOW_RECEIVER_GLOBAL
+			|| !owner.valid
+			|| owner.resourcePass != VK_SHADOW_RECEIVER_LOCAL
+			|| !( owner.cacheHit || owner.cacheUpdate )
+			|| owner.cacheEntry < 0
+			|| owner.cacheEntry >= VK_SHADOW_MAX_CACHE_SLOTS
+			// the copy is face for face
+			|| light.tileSize != vkShadow.pointCubeFaceSize ) {
+		return false;
+	}
+	const int frameSlot = VK_Exec_ActiveFrameSlot();
+	if ( frameSlot < 0 || frameSlot >= VK_FRAMES_IN_FLIGHT ) {
+		return false;
+	}
+	vkShadowPassState_t &pass = light.passes[ VK_SHADOW_RECEIVER_GLOBAL ];
+	memset( &pass, 0, sizeof( pass ) );
+	pass.valid = true;
+	pass.resourcePass = VK_SHADOW_RECEIVER_GLOBAL;
+	pass.sharesStatic = true;
+	pass.cacheHit = owner.cacheHit;
+	pass.cacheEntry = owner.cacheEntry;
+	pass.cacheSignature = owner.cacheSignature;
+	pass.cubeIndex = -1;
+	if ( !VK_ShadowMap_ClaimPointComposeTarget( pass, frameSlot ) ) {
+		memset( &pass, 0, sizeof( pass ) );
+		pass.cacheEntry = -1;
+		pass.cubeIndex = -1;
+		return false;
+	}
+	if ( pass.cacheHit ) {
+		// served from the cache, as it was when it had a cube of its own
+		vkShadow.pointCacheHits++;
+	}
 	return true;
 }
 
@@ -2462,7 +3139,11 @@ static int VK_ShadowMap_PackMomentBlocks( const int shift, const bool commit ) {
 					// momentUV = depthUV * k + b maps the depth block onto this
 					// one; both draw with the same viewport convention.
 					const float scale = (float)tile / (float)Max( 1, light.tileSize );
-					pass.momentAtlas[ 0 ] = scale * (float)vkShadow.atlasSize * invMoment;
+					// depthUV addresses the image the receivers sample: the
+					// atlas, or the pass's own resident block (origin 0)
+					const int depthEdge = pass.residentSet != VK_NULL_HANDLE
+						? light.tileSize * atlasDiv : vkShadow.atlasSize;
+					pass.momentAtlas[ 0 ] = scale * (float)depthEdge * invMoment;
 					pass.momentAtlas[ 1 ] = ( (float)nextX - (float)pass.tileX * scale ) * invMoment;
 					pass.momentAtlas[ 2 ] = ( (float)nextY - (float)pass.tileY * scale ) * invMoment;
 				}
@@ -2608,6 +3289,10 @@ static void VK_ShadowMap_ReportViewLights( void ) {
 			} else if ( pass.resourcePass
 					!= (vkShadowReceiverPass_t)passIndex ) {
 				outcome[ passIndex ] = "alias";
+			} else if ( pass.sharesStatic ) {
+				// the LOCAL pass's cube, resident or just published
+				outcome[ passIndex ] = pass.cacheHit
+						? "reuse+compose+shared" : "shared+compose";
 			} else if ( pass.cacheHit ) {
 				outcome[ passIndex ] = pass.composeDynamic
 						? "reuse+compose" : "reuse";
@@ -2646,7 +3331,7 @@ static void VK_ShadowMap_ReportViewCache( const viewDef_t *viewDef ) {
 	}
 	const int interval =
 			Max( 1, r_shadowMapReportInterval.GetInteger() );
-	if ( tr.frameCount % interval != 0 ) {
+	if ( backEnd.frameCount % interval != 0 ) {
 		return;
 	}
 	int projectedSlots = 0;
@@ -2664,8 +3349,12 @@ static void VK_ShadowMap_ReportViewCache( const viewDef_t *viewDef ) {
 		pointSlots += ( vkShadow.pointCache[ i ].valid
 				|| vkShadow.pointCache[ i ].reserved ) ? 1 : 0;
 	}
+	// the projected cache against its bound, in full-size maps
+	const double fullTileTexels = static_cast<double>(
+			R_ShadowMapProjectedCacheTexelBudgetFor( 1,
+					r_shadowMapSize.GetInteger() ) );
 	common->Printf(
-			"Vulkan shadow cache: view=%s exact=%d/%d projected/point fresh=%d/%d composed=%d fallback=%d budget (%d admission)/%d subview tiles=%d/%d pointFaces=%d resident=%.1fMB slots=%d/%d projected %d/%d point casterFaces=%d/%d culled/tested\n",
+			"Vulkan shadow cache: view=%s exact=%d/%d projected/point fresh=%d/%d composed=%d inPlace=%d fallback=%d budget (%d admission)/%d subview tiles=%d/%d pointFaces=%d resident=%.1fMB slots=%d/%d projected %d/%d point projectedTiles=%.2f/%.0f scratchCubes=%d/%d casterFaces=%d/%d culled/tested\n",
 			( viewDef != NULL && viewDef->isSubview )
 				? "subview" : "main",
 			vkShadow.projectedCacheHits,
@@ -2673,6 +3362,7 @@ static void VK_ShadowMap_ReportViewCache( const viewDef_t *viewDef ) {
 			vkShadow.projectedFreshUpdates,
 			vkShadow.pointFreshUpdates,
 			vkShadow.composePasses,
+			vkShadow.residentPasses,
 			vkShadow.budgetFallbacks,
 			vkShadow.admissionDenied,
 			vkShadow.subviewFallbacks,
@@ -2682,6 +3372,12 @@ static void VK_ShadowMap_ReportViewCache( const viewDef_t *viewDef ) {
 			VK_ShadowMap_ResidentBytes() / ( 1024.0 * 1024.0 ),
 			projectedSlots, projectedLimit,
 			pointSlots, pointLimit,
+			static_cast<double>( VK_ShadowMap_ProjectedCacheTexels() )
+				/ fullTileTexels,
+			static_cast<double>( R_ShadowMapProjectedCacheTexelBudget() )
+				/ fullTileTexels,
+			VK_ShadowMap_ScratchCubesAllocated(),
+			VK_ShadowMap_ScratchCubeLimit(),
 			vkShadow.pointCasterFaceCulled, vkShadow.pointCasterFaceTests );
 	// GPU shadow-pass timings. The numbers are what resolved during this
 	// view, so they lag the work by a frame or more -- the same lagged
@@ -2813,14 +3509,13 @@ static bool VK_ShadowMap_EstimateUpdateCost( const viewLight_t *vLight,
 		// against yet. Fall back to the configured edge; the scheduling
 		// walk clamps against the real one either way.
 		const int atlasEdge = vkShadow.atlasSize > 0 ? vkShadow.atlasSize
-				: idMath::ClampInt( 2048, 8192,
+				: idMath::ClampInt( 2048, 16384,
 						r_shadowMapAtlasSize.GetInteger() );
-		const int maxTileSize = atlasEdge / atlasDiv;
-		if ( maxTileSize < 128 ) {
+		resourceSize = R_ShadowMapProjectedTileSize( vLight, atlasDiv,
+				atlasEdge );
+		if ( resourceSize <= 0 ) {
 			return false;
 		}
-		resourceSize = idMath::ClampInt( 128, maxTileSize,
-				r_shadowMapSize.GetInteger() );
 		cascadeCount = idMath::ClampInt( 1,
 				SHADOWMAP_PROJECTED_MAX_CASCADES,
 				classification.cascadeCount );
@@ -2842,6 +3537,18 @@ static bool VK_ShadowMap_EstimateUpdateCost( const viewLight_t *vLight,
 		// nothing extra, exactly as the scheduling walk decides.
 		if ( receiverPass == VK_SHADOW_RECEIVER_GLOBAL
 				&& !VK_ShadowMap_HasLocalCasters( vLight )
+				&& passNeeded[ VK_SHADOW_RECEIVER_LOCAL ]
+				&& VK_ShadowMap_PassHasCasters( vLight,
+						VK_SHADOW_RECEIVER_LOCAL ) ) {
+			continue;
+		}
+		// Nor does one that shares the LOCAL pass's resident cube
+		// (VK_ShadowMap_SharePointStaticCube): the static render is that
+		// pass's, and it was counted above.
+		if ( receiverPass == VK_SHADOW_RECEIVER_GLOBAL && cacheable
+				&& VK_ShadowMap_ComposesLocalCasters( vLight )
+				&& VK_ShadowMap_CachePassKind( vLight,
+						VK_SHADOW_RECEIVER_LOCAL ) == VK_SHADOW_RECEIVER_GLOBAL
 				&& passNeeded[ VK_SHADOW_RECEIVER_LOCAL ]
 				&& VK_ShadowMap_PassHasCasters( vLight,
 						VK_SHADOW_RECEIVER_LOCAL ) ) {
@@ -2880,7 +3587,7 @@ static bool VK_ShadowMap_EstimateUpdateCost( const viewLight_t *vLight,
 	}
 
 	staleness = newestUpdatedFrame < 0 ? 64
-			: idMath::ClampInt( 0, 64, tr.frameCount - newestUpdatedFrame );
+			: idMath::ClampInt( 0, 64, backEnd.frameCount - newestUpdatedFrame );
 	return cost > 0;
 }
 
@@ -2984,10 +3691,10 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 		const bool stencilFallbackAvailable ) {
 	vkShadow.numLights = 0;
 	vkShadow.preparedView = viewDef;
-	vkShadow.preparedFrame = tr.frameCount;
-	vkShadow.nextTileX = 0;
-	vkShadow.nextTileY = 0;
-	vkShadow.nextTileRowHeight = 0;
+	vkShadow.preparedFrame = backEnd.frameCount;
+	VK_ShadowMap_ResetAtlasBlocks();
+	vkShadow.pointCubesPeakFrame = Max( vkShadow.pointCubesPeakFrame,
+			vkShadow.pointCubesUsed );
 	vkShadow.pointCubesUsed = 0;
 	vkShadow.freshUpdates = 0;
 	vkShadow.projectedCacheHits = 0;
@@ -2995,6 +3702,7 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 	vkShadow.projectedFreshUpdates = 0;
 	vkShadow.pointFreshUpdates = 0;
 	vkShadow.composePasses = 0;
+	vkShadow.residentPasses = 0;
 	vkShadow.admissionDenied = 0;
 	vkShadow.atlasTilesRendered = 0;
 	vkShadow.atlasTilesAllocated = 0;
@@ -3052,6 +3760,14 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 		}
 
 		const shadowMapLightClassification_t classification = R_ClassifyShadowMapLight( vLight );
+		// Point maps disabled by policy (r_shadowMapPointLights 0, the Enhanced
+		// preset): the front end built this light's stencil volumes and no map
+		// caster lists (tr_light.cpp), so it is not a candidate. Leave before
+		// the caster and capacity checks below, which would otherwise report a
+		// policy exclusion as a hard shadow-map failure and mark it sticky.
+		if ( classification.pointLight && !r_shadowMapPointLights.GetBool() ) {
+			continue;
+		}
 		const bool passNeeded[ VK_SHADOW_RECEIVER_PASS_COUNT ] = {
 			vLight->localInteractions != NULL,
 			vLight->globalInteractions != NULL || hasTranslucentReceivers
@@ -3059,6 +3775,11 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 		const bool passHasCasters[ VK_SHADOW_RECEIVER_PASS_COUNT ] = {
 			VK_ShadowMap_PassHasCasters( vLight, VK_SHADOW_RECEIVER_LOCAL ),
 			VK_ShadowMap_PassHasCasters( vLight, VK_SHADOW_RECEIVER_GLOBAL )
+		};
+		// what stencil has for a receiver pass that finds nothing to cast
+		const bool passStencilVolumes[ VK_SHADOW_RECEIVER_PASS_COUNT ] = {
+			R_ShadowMapEmptyPassHasStencilVolumes( vLight, SHADOWMAP_RECEIVER_MASK_LOCAL ),
+			R_ShadowMapEmptyPassHasStencilVolumes( vLight, SHADOWMAP_RECEIVER_MASK_GLOBAL )
 		};
 		const int incompleteStencilMask =
 				vLight->shadowMapIncompleteStencilMask |
@@ -3086,8 +3807,13 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 				&& ( !passNeeded[ VK_SHADOW_RECEIVER_GLOBAL ] || !passHasCasters[ VK_SHADOW_RECEIVER_GLOBAL ] ) ) {
 			// No required receiver pass has map-compatible casters. Use the
 			// retained stencil path now; sticky preserves later-frame volumes
-			// while mapped support may be retried.
-			VK_ShadowMap_MarkStencilFallbackSticky( vLight );
+			// while mapped support may be retried. A light with no stencil
+			// volume either, linked or left out, has nothing to shadow and
+			// is not held: marked every view, it never left the fallback.
+			if ( ( passNeeded[ VK_SHADOW_RECEIVER_LOCAL ] && passStencilVolumes[ VK_SHADOW_RECEIVER_LOCAL ] )
+					|| ( passNeeded[ VK_SHADOW_RECEIVER_GLOBAL ] && passStencilVolumes[ VK_SHADOW_RECEIVER_GLOBAL ] ) ) {
+				VK_ShadowMap_MarkStencilFallbackSticky( vLight );
+			}
 			continue;
 		}
 		if ( vkShadow.numLights >= VK_SHADOW_MAX_LIGHTS ) {
@@ -3114,13 +3840,10 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 			// already excludes parallel (sun) lights (pointLight && !parallel).
 			// r_shadowMapPointLights is the GL support-reason gate. Capacity is
 			// governed by ownership resources; the lazy pool covers both
-			// receiver ownerships of every admitted light, while exact resident
-			// hits claim no scratch cube.
-			if ( !r_shadowMapPointLights.GetBool() ) {
-				// policy gate the front-end mirror checks identically
-				// (tr_light.cpp) — never elided, no sticky needed
-				continue;
-			}
+			// receiver ownerships of every admitted light. An exact resident
+			// hit claims no scratch cube unless it composes live casters.
+			// The r_shadowMapPointLights policy gate ran at classification,
+			// before the caster and capacity checks.
 			vkShadowLightState_t &entry = vkShadow.lights[ vkShadow.numLights ];
 			memset( &entry, 0, sizeof( entry ) );
 			entry.vLight = vLight;
@@ -3147,7 +3870,9 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 					continue;
 				}
 				if ( !passHasCasters[ passIndex ] ) {
-					VK_ShadowMap_MarkStencilFallbackSticky( vLight );
+					if ( passStencilVolumes[ passIndex ] ) {
+						VK_ShadowMap_MarkStencilFallbackSticky( vLight );
+					}
 					continue;
 				}
 
@@ -3157,6 +3882,12 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 						&& !VK_ShadowMap_HasLocalCasters( vLight )
 						&& entry.passes[ VK_SHADOW_RECEIVER_LOCAL ].valid ) {
 					VK_ShadowMap_AliasPass( entry, receiverPass, VK_SHADOW_RECEIVER_LOCAL );
+					continue;
+				}
+				// With local casters that are all live their static depth is
+				// identical: GLOBAL composes over the LOCAL pass's resident cube.
+				if ( receiverPass == VK_SHADOW_RECEIVER_GLOBAL
+						&& VK_ShadowMap_SharePointStaticCube( entry ) ) {
 					continue;
 				}
 
@@ -3213,19 +3944,19 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 			continue;
 		}
 
-		// Match RB_ShadowMapTileSizeForLight: r_shadowMapSize is the edge of
-		// one cascade tile, while a CSM light needs a contiguous atlasDiv^2
+		// Match RB_ShadowMapTileSizeForLight: the light's tile is the edge of
+		// one cascade tile (the size the front end gave it for this view, else
+		// r_shadowMapSize), while a CSM light needs a contiguous atlasDiv^2
 		// block. Clamp against the backend atlas so admitting CSM can never
 		// produce an allocation that is structurally impossible.
 		const int requestedAtlasDiv = idMath::ClampInt( 1, 2,
 				classification.atlasDiv );
-		const int maxTileSize = vkShadow.atlasSize / requestedAtlasDiv;
-		if ( maxTileSize < 128 ) {
+		const int tileSize = R_ShadowMapProjectedTileSize( vLight,
+				requestedAtlasDiv, vkShadow.atlasSize );
+		if ( tileSize <= 0 ) {
 			VK_ShadowMap_MarkStencilFallbackSticky( vLight );
 			continue;
 		}
-		const int tileSize = idMath::ClampInt( 128, maxTileSize,
-				r_shadowMapSize.GetInteger() );
 
 		shadowMapProjectedLightState_t projectedState;
 		R_BuildShadowMapProjectedLightState( vLight, viewDef, tileSize, projectedState );
@@ -3264,7 +3995,9 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 				continue;
 			}
 			if ( !passHasCasters[ passIndex ] ) {
-				VK_ShadowMap_MarkStencilFallbackSticky( vLight );
+				if ( passStencilVolumes[ passIndex ] ) {
+					VK_ShadowMap_MarkStencilFallbackSticky( vLight );
+				}
 				continue;
 			}
 
@@ -3272,6 +4005,12 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 					&& !VK_ShadowMap_HasLocalCasters( vLight )
 					&& entry.passes[ VK_SHADOW_RECEIVER_LOCAL ].valid ) {
 				VK_ShadowMap_AliasPass( entry, receiverPass, VK_SHADOW_RECEIVER_LOCAL );
+				continue;
+			}
+			// With local casters that are all live their static depth is
+			// identical: GLOBAL composes over the LOCAL pass's resident tile.
+			if ( receiverPass == VK_SHADOW_RECEIVER_GLOBAL
+					&& VK_ShadowMap_ShareProjectedStaticTile( entry ) ) {
 				continue;
 			}
 
@@ -3309,7 +4048,7 @@ int VK_ShadowMap_PrepareViewLights( const viewDef_t *viewDef,
 }
 
 const vkShadowLightState_t *VK_ShadowMap_LightState( const viewLight_t *vLight ) {
-	if ( vkShadow.preparedFrame != tr.frameCount ) {
+	if ( vkShadow.preparedFrame != backEnd.frameCount ) {
 		return NULL;
 	}
 	for ( int i = 0 ; i < vkShadow.numLights ; i++ ) {
@@ -3337,36 +4076,37 @@ Caster drawing
 ====================
 */
 
-// r_shadowMapCasterCulling in the executor's GL-parity winding convention
-// (negative-height viewport, CCW front): mode 0 is always two-sided, mode 1
-// stores light-facing near-shell faces (cull FRONT), and mode 2 (default) is
-// topology-aware: open/unknown hulls and hulls enclosing the light are
-// two-sided, as are mirrored/invalid model transforms, while other perfect
-// hulls use mode 1. The authored material orientation is honored whenever
-// one-sided culling is active.
-static VkCullModeFlags VK_ShadowMap_CasterCullMode(
-		const viewLight_t *vLight, const drawSurf_t *surf,
-		const srfTriangles_t *casterGeo ) {
-	const int mode = idMath::ClampInt( 0, 2, r_shadowMapCasterCulling.GetInteger() );
-	const idMaterial *shader = surf != NULL ? surf->material : NULL;
-	const int materialCull = ( shader != NULL ) ? shader->GetCullType() : CT_FRONT_SIDED;
-	if ( mode == 0 || materialCull == CT_TWO_SIDED
-			|| ( mode == 2
-				&& ( casterGeo == NULL || !casterGeo->perfectHull
-					|| surf == NULL || surf->space == NULL
-					|| R_ShadowMapCasterTransformNeedsTwoSided(
-						surf->space->modelMatrix )
-					|| R_ShadowMapLightOriginInsideCasterBounds( vLight,
-						surf->space->modelMatrix,
-						casterGeo->bounds[0].ToFloatPtr(),
-						casterGeo->bounds[1].ToFloatPtr() ) ) ) ) {
+// The shared caster face policy (R_ShadowMapCasterFaces,
+// r_shadowMapCasterCulling) in the executor's GL-parity winding convention
+// (negative-height viewport, CCW front): the near shell culls FRONT, the
+// triangles that face away from the light cull BACK.
+static VkCullModeFlags VK_ShadowMap_CasterFacesCullMode(
+		const shadowMapCasterFaces_t faces ) {
+	switch ( faces ) {
+	case SHADOWMAP_CASTER_FACES_NEAR:
+		return VK_CULL_MODE_FRONT_BIT;
+	case SHADOWMAP_CASTER_FACES_FAR:
+		return VK_CULL_MODE_BACK_BIT;
+	default:
 		return VK_CULL_MODE_NONE;
 	}
-	bool cullFront = true;
-	if ( materialCull == CT_BACK_SIDED ) {
-		cullFront = !cullFront;
-	}
-	return cullFront ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_BACK_BIT;
+}
+
+static VkCullModeFlags VK_ShadowMap_CasterCullMode(
+		const viewLight_t *vLight, const bool windingMirrored,
+		const drawSurf_t *surf, const srfTriangles_t *casterGeo ) {
+	const idMaterial *shader = surf != NULL ? surf->material : NULL;
+	const int materialCull = ( shader != NULL ) ? shader->GetCullType() : CT_FRONT_SIDED;
+	const bool haveGeometry = casterGeo != NULL && surf != NULL
+		&& surf->space != NULL;
+	return VK_ShadowMap_CasterFacesCullMode(
+		R_ShadowMapCasterFaces( R_ShadowMapCasterCullingMode(), vLight,
+			windingMirrored,
+			haveGeometry, haveGeometry && casterGeo->perfectHull,
+			haveGeometry ? surf->space->modelMatrix : NULL,
+			haveGeometry ? casterGeo->bounds[0].ToFloatPtr() : NULL,
+			haveGeometry ? casterGeo->bounds[1].ToFloatPtr() : NULL,
+			materialCull ) );
 }
 
 // Vulkan can currently represent the ordinary explicit-ST static-image
@@ -3505,6 +4245,9 @@ typedef struct vkCasterPassCtx_s {
 	float				slopeFactor;
 	float				constOffset;
 	bool				unsupportedCaster;
+	// the light the mirror answer below was worked out for
+	const viewLight_t	*windingLight;
+	bool				windingMirrored;
 } vkCasterPassCtx_t;
 
 static void VK_ShadowMap_CasterDraw( vkCasterPassCtx_t &ctx, const vkCasterPush_t &push,
@@ -3574,8 +4317,14 @@ static bool VK_ShadowMap_DrawResolvedCaster( vkCasterPassCtx_t &ctx,
 		vkCasterPush_t &push,
 		const viewLight_t *vLight, const drawSurf_t *surf,
 		const srfTriangles_t *casterGeo ) {
+	if ( ctx.windingLight != vLight ) {
+		// one light's casters arrive together: work its projection out once
+		ctx.windingLight = vLight;
+		ctx.windingMirrored = R_ShadowMapLightMirrorsCasterWinding( vLight );
+	}
 	const VkCullModeFlags cullMode =
-		VK_ShadowMap_CasterCullMode( vLight, surf, casterGeo );
+		VK_ShadowMap_CasterCullMode( vLight, ctx.windingMirrored, surf,
+			casterGeo );
 	if ( cullMode != ctx.boundCullMode ) {
 		ctx.boundCullMode = cullMode;
 		vkCmdSetCullMode( ctx.cmd, cullMode );
@@ -3772,7 +4521,7 @@ static int VK_ShadowMap_DrawPassCasters( vkCasterPassCtx_t &ctx,
 		const vkShadowLightState_t &light,
 		const vkShadowReceiverPass_t receiverPass,
 		const int cascadeIndex,
-		const vkShadowChainSelect_t select ) {
+		const vkShadowChainSelect_t select, const bool localChainsOnly = false ) {
 	const viewLight_t *vLight = light.vLight;
 	if ( vLight == NULL ) {
 		return 0;
@@ -3782,11 +4531,11 @@ static int VK_ShadowMap_DrawPassCasters( vkCasterPassCtx_t &ctx,
 	const bool globalOwnership =
 			receiverPass == VK_SHADOW_RECEIVER_GLOBAL;
 	int drawnCasters = 0;
-	if ( drawStatic ) {
+	if ( drawStatic && !localChainsOnly ) {
 		drawnCasters += VK_ShadowMap_DrawCasterChain( ctx, light,
 				cascadeIndex, vLight->globalShadowMapCasters );
 	}
-	if ( drawDynamic ) {
+	if ( drawDynamic && !localChainsOnly ) {
 		drawnCasters += VK_ShadowMap_DrawCasterChain( ctx, light,
 				cascadeIndex, vLight->globalShadowMapDynamicCasters );
 	}
@@ -4135,14 +4884,28 @@ static bool VK_ClassicShadow_ValidatePhysicalPass(
 					pass.resourcePass ) ) {
 		return false;
 	}
-	if ( pass.cacheHit && !sealed.allowCacheReuse ) {
-		return false;
-	}
-	if ( pass.cacheUpdate && !sealed.allowCacheUpdate ) {
-		return false;
-	}
-	if ( !pass.cacheHit && !pass.cacheUpdate && !sealed.allowScratch ) {
-		return false;
+	// A composed pass takes its static depth from a resident entry (restored,
+	// shared with the light's LOCAL pass, or published in this view from the
+	// sealed static chains alone) and draws the sealed live chains over a
+	// copy, exactly as the classic walk schedules it. Only a record that
+	// permits composition may own one; every other pass is an exact hit, a
+	// publication of its whole plan, or scratch.
+	const bool composed = pass.composeDynamic || pass.sharesStatic;
+	if ( composed ) {
+		if ( !sealed.allowCacheCompose || !sealed.hasDynamicCasters
+				|| ( pass.cacheUpdate && !sealed.allowCacheUpdate ) ) {
+			return false;
+		}
+	} else {
+		if ( pass.cacheHit && !sealed.allowCacheReuse ) {
+			return false;
+		}
+		if ( pass.cacheUpdate && !sealed.allowCacheUpdate ) {
+			return false;
+		}
+		if ( !pass.cacheHit && !pass.cacheUpdate && !sealed.allowScratch ) {
+			return false;
+		}
 	}
 	// The physical cache signature is built from the live caster state.  Reject
 	// any drift after the front end sealed the pass so a cache hit cannot use
@@ -4154,8 +4917,7 @@ static bool VK_ClassicShadow_ValidatePhysicalPass(
 			|| sealed.hashedAlpha != r_shadowMapHashedAlpha.GetBool()
 			|| sealed.stableAlphaHash
 				!= r_shadowMapStableAlphaHash.GetBool()
-			|| sealed.casterCullMode != idMath::ClampInt( 0, 2,
-			r_shadowMapCasterCulling.GetInteger() )
+			|| sealed.casterCullMode != R_ShadowMapCasterCullingMode()
 			|| idMath::Fabs( sealed.polygonFactor
 				- r_shadowMapPolygonFactor.GetFloat() ) > 0.00001f
 			|| idMath::Fabs( sealed.polygonOffset
@@ -4172,6 +4934,18 @@ static bool VK_ClassicShadow_ValidatePhysicalPass(
 				|| sealed.point.lightOrigin[ 2 ] != light.pointLightOrigin[ 2 ]
 				|| pass.pointSet == VK_NULL_HANDLE ) {
 			return false;
+		}
+		// the scratch cube the receivers sample once the live chains are in
+		if ( composed && VK_ShadowMap_PointComposeTarget( pass ) == NULL ) {
+			return false;
+		}
+		if ( pass.sharesStatic && !pass.cacheHit ) {
+			// the LOCAL pass publishes the static source in this view
+			return pass.cacheEntry >= 0
+				&& pass.cacheEntry < VK_SHADOW_MAX_CACHE_SLOTS
+				&& vkShadow.pointCache[ pass.cacheEntry ].reserved
+				&& vkShadow.pointCache[ pass.cacheEntry ].cube.image
+					!= VK_NULL_HANDLE;
 		}
 		if ( pass.cacheHit ) {
 			const vkPointShadowCacheEntry_t *cache =
@@ -4218,10 +4992,11 @@ static bool VK_ClassicShadow_ValidatePhysicalPass(
 			&& cache->tileSize == light.tileSize
 			&& cache->blockSize
 				== VK_ShadowMap_ProjectedBlockSize( light )
-			&& cache->image != VK_NULL_HANDLE
-			&& cache->layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+			&& VK_ShadowMap_ProjectedEntryHoldsContent( *cache );
 	}
-	return !pass.cacheUpdate || ( pass.cacheEntry >= 0
+	// A publication, and a pass restored from the entry its LOCAL pass
+	// publishes in this view, both need that reserved entry.
+	return !( pass.cacheUpdate || pass.sharesStatic ) || ( pass.cacheEntry >= 0
 		&& pass.cacheEntry < VK_SHADOW_MAX_CACHE_SLOTS
 		&& vkShadow.projectedCache[ pass.cacheEntry ].reserved
 		&& vkShadow.projectedCache[ pass.cacheEntry ].image
@@ -4388,6 +5163,10 @@ bool VK_ShadowMap_PreflightClassicInteractionView(
 				return false;
 			}
 
+			// Counted as the classic walk counts them (VK_ShadowMap_RenderAtlas):
+			// a projected pass restored from its LOCAL pass's entry renders
+			// nothing fresh, and a composed pass of either kind owes a copy
+			// plus its live chains.
 			if ( passPlan.resourceOwner ) {
 				if ( physicalLight->pointLight ) {
 					if ( physicalPass->cacheHit ) {
@@ -4395,10 +5174,18 @@ bool VK_ShadowMap_PreflightClassicInteractionView(
 					} else {
 						transaction.pointFreshCount++;
 					}
+					if ( physicalPass->composeDynamic ) {
+						transaction.pointComposeCount++;
+					}
 				} else {
 					transaction.projectedCount++;
-					if ( !physicalPass->cacheHit ) {
+					if ( !physicalPass->cacheHit
+							&& !physicalPass->sharesStatic ) {
 						transaction.projectedFreshCount++;
+					}
+					if ( physicalPass->composeDynamic
+							|| physicalPass->sharesStatic ) {
+						transaction.projectedComposeCount++;
 					}
 				}
 			}
@@ -4440,9 +5227,11 @@ bool VK_ShadowMap_PreflightClassicInteractionView(
 			|| physicalPassCount != transaction.passPlanCount
 			|| transaction.projectedCount + transaction.pointFreshCount
 				+ transaction.pointHitCount <= 0
-			|| ( transaction.projectedFreshCount > 0
+			|| ( ( transaction.projectedFreshCount > 0
+					|| transaction.projectedComposeCount > 0 )
 				&& transaction.projectedCasterPipeline == VK_NULL_HANDLE )
-			|| ( transaction.pointFreshCount > 0
+			|| ( ( transaction.pointFreshCount > 0
+					|| transaction.pointComposeCount > 0 )
 				&& transaction.pointCasterPipeline == VK_NULL_HANDLE ) ) {
 		VK_ShadowMap_AbortClassicInteractionView( view );
 		return false;
@@ -4468,24 +5257,18 @@ static const vkClassicShadowPassPlan_t *VK_ClassicShadow_FindPassPlan(
 static VkCullModeFlags VK_ClassicShadow_EffectiveCull(
 		const vkClassicShadowCasterPlan_t &casterPlan,
 		const classicInteractionDomainShadowMapPass_t &pass ) {
-	if ( pass.casterCullMode == 0
-			|| casterPlan.cullMode == VK_CULL_MODE_NONE
-			|| ( pass.casterCullMode == 2
-				&& ( !casterPlan.caster->perfectHull
-					|| R_ShadowMapLightOriginInsideCasterBounds(
-						pass.legacyViewLight,
-						casterPlan.caster->modelMatrix,
-						casterPlan.caster->boundsMin,
-						casterPlan.caster->boundsMax ) ) ) ) {
-		return VK_CULL_MODE_NONE;
-	}
-	// Both explicit mode 1 and AUTO mode 2 on a sealed perfect hull store the
-	// light-facing near shell. The material cull orientation may reverse it.
-	bool cullFront = true;
-	if ( casterPlan.cullMode == VK_CULL_MODE_BACK_BIT ) {
-		cullFront = !cullFront;
-	}
-	return cullFront ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_BACK_BIT;
+	// casterPlan.cullMode is the material's own orientation, already checked
+	// when the plan was built
+	const int materialCull = casterPlan.cullMode == VK_CULL_MODE_NONE
+		? CT_TWO_SIDED
+		: ( casterPlan.cullMode == VK_CULL_MODE_BACK_BIT
+			? CT_BACK_SIDED : CT_FRONT_SIDED );
+	return VK_ShadowMap_CasterFacesCullMode(
+		R_ShadowMapCasterFaces( pass.casterCullMode, pass.legacyViewLight,
+			pass.casterWindingMirrored, true,
+			casterPlan.caster->perfectHull,
+			casterPlan.caster->modelMatrix, casterPlan.caster->boundsMin,
+			casterPlan.caster->boundsMax, materialCull ) );
 }
 
 static void VK_ClassicShadow_DrawCaster(
@@ -4593,10 +5376,23 @@ static bool VK_ClassicShadow_CasterOutsideCascade(
 	return outsideMask != 0;
 }
 
+// The sealed chains a scope draws: a composed pass publishes its static
+// chains alone and draws its live chains over the restored copy, as the
+// classic walk does with the light's own chains (VK_ShadowMap_DrawPassCasters).
+static bool VK_ClassicShadow_ChainSelected(
+		const classicInteractionDomainShadowChain_t chain,
+		const vkShadowChainSelect_t select ) {
+	const bool liveChain =
+		chain == CLASSIC_INTERACTION_SHADOW_CHAIN_MAP_GLOBAL_DYNAMIC
+		|| chain == CLASSIC_INTERACTION_SHADOW_CHAIN_MAP_LOCAL_DYNAMIC;
+	return select == VK_SHADOW_CHAINS_ALL
+		|| ( select == VK_SHADOW_CHAINS_DYNAMIC_ONLY ) == liveChain;
+}
+
 static int VK_ClassicShadow_DrawProjectedPass(
 		vkCasterPassCtx_t &ctx,
 		const vkClassicShadowPassPlan_t &passPlan,
-		const int cascadeIndex ) {
+		const int cascadeIndex, const vkShadowChainSelect_t select ) {
 	const classicInteractionDomainShadowMapPass_t &pass = *passPlan.pass;
 	const int safeCascade = idMath::ClampInt( 0,
 		SHADOWMAP_PROJECTED_MAX_CASCADES - 1, cascadeIndex );
@@ -4610,8 +5406,10 @@ static int VK_ClassicShadow_DrawProjectedPass(
 			vkClassicShadowTransaction.casterPlans[
 				vkClassicShadowTransaction.casterRefs[
 					passPlan.firstCasterRef + i ] ];
-		if ( VK_ClassicShadow_CasterOutsideCascade(
-				casterPlan, pass, safeCascade ) ) {
+		if ( !VK_ClassicShadow_ChainSelected( casterPlan.caster->chain,
+				select )
+				|| VK_ClassicShadow_CasterOutsideCascade(
+					casterPlan, pass, safeCascade ) ) {
 			continue;
 		}
 		const classicInteractionDomainShadowCaster_t &caster =
@@ -4639,7 +5437,8 @@ static int VK_ClassicShadow_DrawProjectedPass(
 static int VK_ClassicShadow_DrawPointPass(
 		vkCasterPassCtx_t &ctx,
 		const vkClassicShadowPassPlan_t &passPlan,
-		const float faceViewMatrix[ 16 ], const float projRow[ 2 ], const int cubeFace ) {
+		const float faceViewMatrix[ 16 ], const float projRow[ 2 ], const int cubeFace,
+		const vkShadowChainSelect_t select ) {
 	const classicInteractionDomainShadowMapPass_t &pass = *passPlan.pass;
 	int draws = 0;
 	for ( int i = 0; i < passPlan.casterRefCount; ++i ) {
@@ -4647,6 +5446,10 @@ static int VK_ClassicShadow_DrawPointPass(
 			vkClassicShadowTransaction.casterPlans[
 				vkClassicShadowTransaction.casterRefs[
 					passPlan.firstCasterRef + i ] ];
+		if ( !VK_ClassicShadow_ChainSelected( casterPlan.caster->chain,
+				select ) ) {
+			continue;
+		}
 		const classicInteractionDomainShadowCaster_t &caster =
 			*casterPlan.caster;
 		vkCasterPush_t push;
@@ -4731,12 +5534,143 @@ static void VK_ShadowMap_CopyDepthTile( VkCommandBuffer cmd,
 	memset( &copy, 0, sizeof( copy ) );
 	copy.sType = VK_STRUCTURE_TYPE_COPY_IMAGE_INFO_2;
 	copy.srcImage = srcImage;
+	copy.srcImageLayout = srcImage == dstImage
+			? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+	copy.dstImage = dstImage;
+	copy.dstImageLayout = srcImage == dstImage
+			? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+	copy.regionCount = 1;
+	copy.pRegions = &region;
+	vkCmdCopyImage2( cmd, &copy );
+}
+
+// Moves a resident projected tile between the layouts its uses need. The
+// record carries the layout its last use left, in command order, so each
+// transition names that use as its source.
+static void VK_ShadowMap_TransitionProjectedEntry( VkCommandBuffer cmd,
+		vkProjectedShadowCacheEntry_t &entry,
+		const VkImageLayout newLayout ) {
+	if ( entry.image == VK_NULL_HANDLE || entry.layout == newLayout ) {
+		return;
+	}
+	const VkImageLayout layouts[ 2 ] = { entry.layout, newLayout };
+	VkPipelineStageFlags2 stages[ 2 ];
+	VkAccessFlags2 access[ 2 ];
+	for ( int i = 0 ; i < 2 ; i++ ) {
+		switch ( layouts[ i ] ) {
+		case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:
+			stages[ i ] = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+			access[ i ] = VK_ACCESS_2_TRANSFER_READ_BIT;
+			break;
+		case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
+			stages[ i ] = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+			access[ i ] = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+			break;
+		case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:
+			stages[ i ] = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+			access[ i ] = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+			break;
+		default:
+			// a new image: nothing to wait for and nothing to keep
+			stages[ i ] = VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT;
+			access[ i ] = 0;
+			break;
+		}
+	}
+	VK_ShadowMap_ImageBarrier( cmd, entry.image, 1, entry.layout, newLayout,
+			stages[ 0 ], access[ 0 ], stages[ 1 ], access[ 1 ] );
+	entry.layout = newLayout;
+}
+
+// A resident point cube's depth into a scratch cube, all six faces in one
+// copy. The source is in TRANSFER_SRC_OPTIMAL and the destination in
+// TRANSFER_DST_OPTIMAL. Like the atlas tiles this moves the depth aspect only:
+// no caster pass tests stencil.
+static void VK_ShadowMap_CopyDepthCube( VkCommandBuffer cmd,
+		VkImage srcImage, VkImage dstImage, const int faceSize ) {
+	VkImageCopy2 region;
+	memset( &region, 0, sizeof( region ) );
+	region.sType = VK_STRUCTURE_TYPE_IMAGE_COPY_2;
+	region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+	region.srcSubresource.layerCount = 6;
+	region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+	region.dstSubresource.layerCount = 6;
+	region.extent.width = (uint32_t)faceSize;
+	region.extent.height = (uint32_t)faceSize;
+	region.extent.depth = 1;
+
+	VkCopyImageInfo2 copy;
+	memset( &copy, 0, sizeof( copy ) );
+	copy.sType = VK_STRUCTURE_TYPE_COPY_IMAGE_INFO_2;
+	copy.srcImage = srcImage;
 	copy.srcImageLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
 	copy.dstImage = dstImage;
 	copy.dstImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
 	copy.regionCount = 1;
 	copy.pRegions = &region;
 	vkCmdCopyImage2( cmd, &copy );
+}
+
+// Both maps use the same projected state. Opaque global casters therefore
+// produce the same depth at each tile-relative pixel. Copying that result
+// before drawing the local chains, or taking their minimum at raw-depth
+// sampling time, preserves GLOBAL's depth union. Keep cached/composed
+// passes and alpha coverage on their existing paths.
+static bool VK_ShadowMap_CanReuseLocalDepth( const vkShadowLightState_t &light ) {
+	if ( ( !r_vkShadowOwnershipCopy.GetBool() && !r_vkShadowOwnershipUnion.GetBool() )
+			|| light.pointLight || light.vLight == NULL ) {
+		return false;
+	}
+	const vkShadowPassState_t &src = light.passes[VK_SHADOW_RECEIVER_LOCAL];
+	const vkShadowPassState_t &dst = light.passes[VK_SHADOW_RECEIVER_GLOBAL];
+	if ( !src.valid || !dst.valid || src.cacheHit || dst.cacheHit
+			|| src.cacheUpdate || dst.cacheUpdate || src.composeDynamic || dst.composeDynamic
+			|| src.resourcePass != VK_SHADOW_RECEIVER_LOCAL
+			|| dst.resourcePass != VK_SHADOW_RECEIVER_GLOBAL ) {
+		return false;
+	}
+	const int size = VK_ShadowMap_ProjectedBlockSize( light );
+	if ( src.tileX < 0 || src.tileY < 0 || dst.tileX < 0 || dst.tileY < 0
+			|| src.tileX + size > vkShadow.atlasSize || src.tileY + size > vkShadow.atlasSize
+			|| dst.tileX + size > vkShadow.atlasSize || dst.tileY + size > vkShadow.atlasSize
+			|| ( src.tileX < dst.tileX + size && dst.tileX < src.tileX + size
+				&& src.tileY < dst.tileY + size && dst.tileY < src.tileY + size ) ) {
+		return false;
+	}
+	const drawSurf_t *chains[] = { light.vLight->globalShadowMapCasters,
+		light.vLight->globalShadowMapDynamicCasters };
+	for ( const drawSurf_t *chain : chains ) {
+		for ( const drawSurf_t *surf = chain; surf != NULL; surf = surf->nextOnLight ) {
+			if ( surf->material == NULL || surf->material->Coverage() != MC_OPAQUE ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// Called outside dynamic rendering after LOCAL completed. Both disjoint
+// rectangles belong to one subresource, so transfer layouts cannot describe
+// the copy: GENERAL permits simultaneous source and destination access.
+static void VK_ShadowMap_CopyLocalDepth( VkCommandBuffer cmd,
+		const vkShadowLightState_t &light ) {
+	const VkPipelineStageFlags2 depthStages = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT
+		| VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+	const VkAccessFlags2 depthAccess = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT
+		| VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+	const VkAccessFlags2 transferAccess = VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT;
+	VK_ShadowMap_ImageBarrier( cmd, vkShadow.atlasImage, 1,
+		VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL,
+		depthStages, depthAccess, VK_PIPELINE_STAGE_2_TRANSFER_BIT, transferAccess );
+	const vkShadowPassState_t &local = light.passes[VK_SHADOW_RECEIVER_LOCAL];
+	const vkShadowPassState_t &global = light.passes[VK_SHADOW_RECEIVER_GLOBAL];
+	VK_ShadowMap_CopyDepthTile( cmd,
+		vkShadow.atlasImage, local.tileX, local.tileY,
+		vkShadow.atlasImage, global.tileX, global.tileY,
+		VK_ShadowMap_ProjectedBlockSize( light ) );
+	VK_ShadowMap_ImageBarrier( cmd, vkShadow.atlasImage, 1,
+		VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+		VK_PIPELINE_STAGE_2_TRANSFER_BIT, transferAccess, depthStages, depthAccess );
 }
 
 static void VK_ShadowMap_FinalizeCachePasses(
@@ -4792,8 +5726,8 @@ static void VK_ShadowMap_FinalizeCachePasses(
 								light.vLight, receiverPass );
 				cache.signature = pass.cacheSignature;
 				cache.size = light.tileSize;
-				cache.lastUsedFrame = tr.frameCount;
-				cache.lastUpdatedFrame = tr.frameCount;
+				cache.lastUsedFrame = backEnd.frameCount;
+				cache.lastUpdatedFrame = backEnd.frameCount;
 				cache.pointFar = light.pointFar;
 				for ( int originIndex = 0 ; originIndex < 3 ;
 						originIndex++ ) {
@@ -4826,8 +5760,8 @@ static void VK_ShadowMap_FinalizeCachePasses(
 				cache.tileSize = light.tileSize;
 				cache.blockSize =
 						VK_ShadowMap_ProjectedBlockSize( light );
-				cache.lastUsedFrame = tr.frameCount;
-				cache.lastUpdatedFrame = tr.frameCount;
+				cache.lastUsedFrame = backEnd.frameCount;
+				cache.lastUpdatedFrame = backEnd.frameCount;
 				cache.projectedState = light.projectedState;
 			}
 		}
@@ -5276,8 +6210,8 @@ static void VK_ShadowMap_RenderMoments( VkCommandBuffer cmd, const int slot, VkD
 				const float nearClip = 0.01f;
 				const float projA = -( farClip + nearClip ) / ( farClip - nearClip );
 				const float projB = -( 2.0f * farClip * nearClip ) / ( farClip - nearClip );
-				basePush.depthRow[ 0 ] = 0.5f * ( projA - 1.0f );
-				basePush.depthRow[ 1 ] = 0.5f * projB;
+				basePush.depthRow[ 0 ] = VK_ShadowMap_PointDepthRowZ( projA );
+				basePush.depthRow[ 1 ] = VK_ShadowMap_PointDepthRowW( projB );
 				basePush.depthRow[ 2 ] = farClip;
 				const idVec3 origin( light.pointLightOrigin[ 0 ], light.pointLightOrigin[ 1 ],
 						light.pointLightOrigin[ 2 ] );
@@ -5362,7 +6296,15 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 		? vkClassicShadowTransaction.pointHitCount : 0;
 	// Projected passes whose cached tile holds static depth only and still owe
 	// this view's dynamic casters a LOAD-op scope after publication/restore.
-	int projectedComposeCount = 0;
+	int projectedComposeCount = classicCommit
+		? vkClassicShadowTransaction.projectedComposeCount : 0;
+	// Exact projected hits read where they live whose image already rests in
+	// the layout the receivers read it in: they owe no GPU work at all.
+	int projectedRestingCount = 0;
+	// Point passes that owe the same over a scratch copy of their resident
+	// cube. The sealed stream composes the same passes from its sealed chains.
+	int pointComposeCount = classicCommit
+		? vkClassicShadowTransaction.pointComposeCount : 0;
 	VkPipeline casterPipeline = classicCommit
 		? vkClassicShadowTransaction.projectedCasterPipeline
 		: VK_Exec_CasterPipeline();
@@ -5415,6 +6357,23 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 								light, receiverPass );
 						continue;
 					}
+					if ( pass.composeDynamic ) {
+						// An exact hit needs neither a caster pipeline nor
+						// representability, because the update that published
+						// the signature proved both. A composed hit still has
+						// live casters to draw, into a scratch cube it must
+						// also have.
+						if ( pointCasterPipeline == VK_NULL_HANDLE
+								|| VK_ShadowMap_PointComposeTarget( pass )
+									== NULL
+								|| !VK_ShadowMap_PassCastersRepresentable(
+										light, receiverPass ) ) {
+							VK_ShadowMap_InvalidatePassResource(
+									light, receiverPass );
+							continue;
+						}
+						pointComposeCount++;
+					}
 					pointHitCount++;
 					continue;
 				}
@@ -5437,12 +6396,18 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 				if ( pointCasterPipeline == VK_NULL_HANDLE
 						|| cube == NULL
 						|| cube->image == VK_NULL_HANDLE
+						|| ( pass.composeDynamic
+							&& VK_ShadowMap_PointComposeTarget( pass )
+								== NULL )
 						|| !VK_ShadowMap_PassCastersRepresentable(
 								light, receiverPass ) ) {
 					VK_ShadowMap_InvalidatePassResource( light, receiverPass );
 					continue;
 				}
 				pointFreshCount++;
+				if ( pass.composeDynamic ) {
+					pointComposeCount++;
+				}
 			} else {
 				if ( pass.cacheHit ) {
 					const vkShadowReceiverPass_t cachePass =
@@ -5469,9 +6434,8 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 							|| cache->tileSize != light.tileSize
 							|| cache->blockSize
 								!= VK_ShadowMap_ProjectedBlockSize( light )
-							|| cache->image == VK_NULL_HANDLE
-							|| cache->layout
-								!= VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL ) {
+							|| !VK_ShadowMap_ProjectedEntryHoldsContent(
+									*cache ) ) {
 						VK_ShadowMap_InvalidatePassResource(
 								light, receiverPass );
 					} else if ( pass.composeDynamic
@@ -5490,6 +6454,11 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 						if ( pass.composeDynamic ) {
 							projectedComposeCount++;
 						}
+						if ( pass.residentSet != VK_NULL_HANDLE
+								&& cache->layout
+									== VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL ) {
+							projectedRestingCount++;
+						}
 					}
 					continue;
 				}
@@ -5497,6 +6466,29 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 						|| !VK_ShadowMap_PassCastersRepresentable(
 								light, receiverPass ) ) {
 					VK_ShadowMap_InvalidatePassResource( light, receiverPass );
+					continue;
+				}
+				if ( pass.sharesStatic ) {
+					// The LOCAL pass publishes, in this view, the entry this
+					// pass is restored from. It renders nothing of its own.
+					const vkShadowPassState_t &owner =
+							light.passes[ VK_SHADOW_RECEIVER_LOCAL ];
+					if ( !owner.valid || !owner.cacheUpdate
+							|| owner.cacheEntry != pass.cacheEntry
+							|| pass.cacheEntry < 0
+							|| pass.cacheEntry
+								>= VK_SHADOW_MAX_CACHE_SLOTS
+							|| !vkShadow.projectedCache[
+									pass.cacheEntry ].reserved
+							|| vkShadow.projectedCache[
+									pass.cacheEntry ].image
+								== VK_NULL_HANDLE ) {
+						VK_ShadowMap_InvalidatePassResource(
+								light, receiverPass );
+						continue;
+					}
+					projectedCount++;
+					projectedComposeCount++;
 					continue;
 				}
 				if ( pass.cacheUpdate
@@ -5525,10 +6517,21 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 		return false;
 	}
 
-	// A view made exclusively of resident point hits performs no GPU work:
-	// their identity-owned descriptor cubes are already sampleable.
-	if ( projectedCount == 0 && pointFreshCount == 0
-			&& pointHitCount > 0 ) {
+	// A view made exclusively of resident hits performs no GPU work: the point
+	// ones' identity-owned descriptor cubes are already sampleable, and so is
+	// every projected tile that is read where it lives and already rests in
+	// that layout. A composed hit is not one of those: it still owes its copy
+	// and live casters. (The test above left at least one hit.)
+	if ( projectedCount == projectedRestingCount && pointFreshCount == 0
+			&& pointComposeCount == 0 ) {
+		// The timing report describes what became readable during this view,
+		// and the spans of earlier views are read nowhere else. A view with
+		// nothing to record still collects them: a long run of such views
+		// would otherwise repeat the last report and let them age out as
+		// dropped.
+		VK_ShadowGpuTiming_BeginView( classicCommit
+				? vkClassicShadowTransaction.frameSlot
+				: VK_Exec_ActiveFrameSlot() );
 		VK_ShadowMap_FinalizeCachePasses( viewDef );
 		return true;
 	}
@@ -5541,7 +6544,7 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 	// bound: a multisampled scene image under MSAA (VUID-RuntimeSpirv-
 	// samples-08725 during vk-direct-shadow-projected at 4x).
 	const int casterPassCount = projectedFreshCount + pointFreshCount
-			+ projectedComposeCount;
+			+ projectedComposeCount + pointComposeCount;
 	VkDescriptorSet whiteSet = classicCommit
 		? vkClassicShadowTransaction.whiteSet : VK_NULL_HANDLE;
 	if ( !classicCommit && casterPassCount > 0
@@ -5555,6 +6558,12 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 		return false;
 	}
 
+	// This nested span separates map production from worldLights (which also
+	// includes receiver shading). The frame profiler owns/reset/retires its
+	// query pair; no extra readback or GPU wait is introduced here.
+	const bool profileMainView = !viewDef->isSubview && viewDef->superView == NULL
+		&& ( viewDef->renderFlags & RF_PORTAL_SKY ) == 0;
+	vkGpuPhaseScope mapTiming( cmd, VK_GPU_PHASE_WORLD_SHADOW_MAPS, profileMainView );
 	VK_Exec_EndMainRendering();
 
 	vkCasterPassCtx_t ctx;
@@ -5587,6 +6596,8 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 	if ( projectedCount > 0 ) {
 		VkImageLayout atlasLayout = vkShadow.atlasLayout;
 		if ( projectedFreshCount > 0 ) {
+			vkGpuPhaseScope projectedTiming( cmd, VK_GPU_PHASE_SHADOW_PROJECTED, profileMainView );
+			vkGpuProjectedShadowStatisticsScope projectedStatistics( cmd, profileMainView );
 			VK_ShadowGpuTiming_BeginPhase( cmd,
 					VK_SHADOW_TIMING_MAP_RENDER );
 			VK_ShadowMap_ImageBarrier( cmd, vkShadow.atlasImage, 1,
@@ -5606,7 +6617,7 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 			atlasLayout =
 					VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
-			// One depth-only scope over the whole atlas; the clear also
+			// One depth-only scope over the fresh ownership blocks; the clear also
 			// establishes transparent/zero-alpha ownership maps as valid
 			// empty depth instead of spuriously falling back to stencil.
 			VkRenderingAttachmentInfo depth;
@@ -5628,10 +6639,30 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 					(uint32_t)vkShadow.atlasSize;
 			ri.renderArea.extent.height =
 					(uint32_t)vkShadow.atlasSize;
+			if ( !r_vkShadowFullAtlasClear.GetBool() ) {
+				int right = 0, bottom = 0;
+				for ( int i = 0; i < vkShadow.numLights; ++i ) {
+					const vkShadowLightState_t &light = vkShadow.lights[i];
+					if ( !light.valid || light.pointLight ) continue;
+					const int blockSize = VK_ShadowMap_ProjectedBlockSize( light );
+					for ( int p = 0; p < VK_SHADOW_RECEIVER_PASS_COUNT; ++p ) {
+						const vkShadowPassState_t &pass = light.passes[p];
+						if ( !pass.valid || pass.cacheHit || pass.sharesStatic || pass.resourcePass != p ) continue;
+						right = Max( right, pass.tileX + blockSize );
+						bottom = Max( bottom, pass.tileY + blockSize );
+					}
+				}
+				// Cache hits are restored after this scope. No receiver samples
+				// unallocated atlas space; every fresh block remains fully cleared.
+				if ( right > 0 && bottom > 0 ) {
+					ri.renderArea.extent.width = (uint32_t)Min( right, vkShadow.atlasSize );
+					ri.renderArea.extent.height = (uint32_t)Min( bottom, vkShadow.atlasSize );
+				}
+			}
 			ri.layerCount = 1;
 			ri.pDepthAttachment = &depth;
 			ri.pStencilAttachment =
-					vkCtx.shadowDepthHasStencil ? &depth : NULL;
+					VK_ShadowMap_UseStencilAttachment() ? &depth : NULL;
 			vkCmdBeginRendering( cmd, &ri );
 
 			vkCmdBindPipeline( cmd,
@@ -5660,7 +6691,9 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 							(vkShadowReceiverPass_t)passIndex;
 					vkShadowPassState_t &pass =
 							light.passes[ passIndex ];
-					if ( !pass.valid || pass.cacheHit
+					// a hit is restored after this scope, and so is a pass
+					// that shares the LOCAL pass's entry
+					if ( !pass.valid || pass.cacheHit || pass.sharesStatic
 							|| pass.resourcePass
 								!= receiverPass ) {
 						continue;
@@ -5668,6 +6701,38 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 					const vkClassicShadowPassPlan_t *classicPass =
 						classicCommit ? VK_ClassicShadow_FindPassPlan(
 							&light, receiverPass ) : NULL;
+					const bool reusableLocalDepth = !classicCommit
+						&& receiverPass == VK_SHADOW_RECEIVER_GLOBAL
+						&& VK_ShadowMap_CanReuseLocalDepth( light );
+					// PCSS uses NEAREST raw depths. Taking their minimum in the
+					// receiver is exactly the depth-test union, including blocker
+					// search. Hardware-filtered compares cannot use this shortcut.
+					pass.unionLocalDepth = reusableLocalDepth
+						&& r_vkShadowOwnershipUnion.GetBool()
+						&& R_ShadowMapProjectedFilterSettings( light.vLight ).filterMode == 2
+						&& r_shadowMapDebugMode.GetInteger() == 0
+						&& !r_shadowMapDebugOverlay.GetBool()
+						&& !r_shadowMapTranslucentMoments.GetBool();
+					const bool copiedLocalDepth = reusableLocalDepth
+						&& !pass.unionLocalDepth && r_vkShadowOwnershipCopy.GetBool();
+					if ( pass.unionLocalDepth ) {
+						static bool reportedOwnershipUnion = false;
+						if ( !reportedOwnershipUnion ) {
+							reportedOwnershipUnion = true;
+							common->Printf( "Vulkan: projected shadow ownership depth union active\n" );
+						}
+					}
+					if ( copiedLocalDepth ) {
+						vkCmdEndRendering( cmd );
+						VK_ShadowMap_CopyLocalDepth( cmd, light );
+						depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+						vkCmdBeginRendering( cmd, &ri );
+						static bool reportedOwnershipCopy = false;
+						if ( !reportedOwnershipCopy ) {
+							reportedOwnershipCopy = true;
+							common->Printf( "Vulkan: projected shadow ownership depth copy active\n" );
+						}
+					}
 
 					ctx.unsupportedCaster = false;
 					int drawnCasters = 0;
@@ -5709,21 +6774,29 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 						vkCmdSetScissor( cmd, 0, 1,
 								&scissor );
 
+						const idPlane& projectionW = light.projectedState.clipPlanes[cascadeIndex][3];
+						vkGpuProjectedShadowStatisticsScope cascadeStatistics( cmd,
+							profileMainView && vkCtx.pipelineStatisticsEnabled, 1 + passIndex * 4 + cascadeIndex, i,
+							projectionW[0] == 0.0f && projectionW[1] == 0.0f && projectionW[2] == 0.0f && projectionW[3] == 1.0f );
+
+						// A pass that will publish this tile as a cache
+						// entry renders static depth only; its dynamics
+						// compose over the published copy below.
 						if ( classicCommit ) {
 							drawnCasters +=
 								VK_ClassicShadow_DrawProjectedPass(
-									ctx, *classicPass, cascadeIndex );
+									ctx, *classicPass, cascadeIndex,
+									pass.composeDynamic
+										? VK_SHADOW_CHAINS_STATIC_ONLY
+										: VK_SHADOW_CHAINS_ALL );
 						} else {
-							// A pass that will publish this tile as a cache
-							// entry renders static depth only; its dynamics
-							// compose over the published copy below.
 							drawnCasters +=
 									VK_ShadowMap_DrawPassCasters(
 											ctx, light, receiverPass,
 											cascadeIndex,
 											pass.composeDynamic
 												? VK_SHADOW_CHAINS_STATIC_ONLY
-												: VK_SHADOW_CHAINS_ALL );
+												: VK_SHADOW_CHAINS_ALL, copiedLocalDepth || pass.unionLocalDepth );
 						}
 					}
 					// A fully transparent represented perforated chain emits
@@ -5787,7 +6860,10 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 				}
 			}
 		}
-		bool haveCacheHits = false;
+		// A hit is either restored into its atlas tile by a copy, or read where
+		// it lives, which owes its image a layout change at most.
+		bool haveCacheCopies = false;
+		bool haveResidentTransitions = false;
 		for ( int i = 0 ; i < vkShadow.numLights ; i++ ) {
 			const vkShadowLightState_t &light =
 					vkShadow.lights[ i ];
@@ -5799,14 +6875,30 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 					passIndex++ ) {
 				const vkShadowPassState_t &pass =
 						light.passes[ passIndex ];
-				haveCacheHits = haveCacheHits
-						|| ( pass.valid && pass.cacheHit
-							&& pass.resourcePass
-								== (vkShadowReceiverPass_t)passIndex );
+				if ( !pass.valid
+						|| !( pass.cacheHit || pass.sharesStatic )
+						|| pass.resourcePass
+							!= (vkShadowReceiverPass_t)passIndex
+						|| pass.cacheEntry < 0
+						|| pass.cacheEntry
+							>= VK_SHADOW_MAX_CACHE_SLOTS ) {
+					continue;
+				}
+				if ( pass.residentSet == VK_NULL_HANDLE ) {
+					haveCacheCopies = true;
+				} else if ( vkShadow.projectedCache[
+						pass.cacheEntry ].layout
+							!= VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL ) {
+					haveResidentTransitions = true;
+				}
 			}
 		}
+		const bool haveCacheHits =
+				haveCacheCopies || haveResidentTransitions;
 		// Publication and restore are one phase: both are resident-cache
 		// transfers, and OpenGL reports them together as reuse.
+		vkGpuPhaseScope cacheTiming( cmd, VK_GPU_PHASE_SHADOW_CACHE,
+			profileMainView && ( haveCacheUpdates || haveCacheHits ) );
 		if ( haveCacheUpdates || haveCacheHits ) {
 			VK_ShadowGpuTiming_BeginPhase( cmd,
 					VK_SHADOW_TIMING_CACHE_REUSE );
@@ -5855,41 +6947,24 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 					vkProjectedShadowCacheEntry_t &cache =
 							vkShadow.projectedCache[
 									pass.cacheEntry ];
-					const VkImageLayout oldCacheLayout =
-							cache.layout;
-					VK_ShadowMap_ImageBarrier( cmd, cache.image, 1,
-							oldCacheLayout,
-							VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-							oldCacheLayout
-								== VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
-									? VK_PIPELINE_STAGE_2_TRANSFER_BIT
-									: VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
-							oldCacheLayout
-								== VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
-									? VK_ACCESS_2_TRANSFER_READ_BIT : 0,
-							VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-							VK_ACCESS_2_TRANSFER_WRITE_BIT );
+					// whatever its last use left it in: new, a transfer
+					// source, or read in place by an earlier view
+					VK_ShadowMap_TransitionProjectedEntry( cmd, cache,
+							VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL );
 					VK_ShadowMap_CopyDepthTile( cmd,
 							vkShadow.atlasImage,
 							pass.tileX, pass.tileY,
 							cache.image, 0, 0,
 							VK_ShadowMap_ProjectedBlockSize(
 									light ) );
-					VK_ShadowMap_ImageBarrier( cmd, cache.image, 1,
-							VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-							VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-							VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-							VK_ACCESS_2_TRANSFER_WRITE_BIT,
-							VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-							VK_ACCESS_2_TRANSFER_READ_BIT );
-					cache.layout =
-							VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+					VK_ShadowMap_TransitionProjectedEntry( cmd, cache,
+							VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL );
 				}
 			}
 		}
 
 		if ( haveCacheHits ) {
-			if ( atlasLayout
+			if ( haveCacheCopies && atlasLayout
 					!= VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL ) {
 				const bool fromAttachment =
 						atlasLayout
@@ -5923,7 +6998,12 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 							(vkShadowReceiverPass_t)passIndex;
 					vkShadowPassState_t &pass =
 							light.passes[ passIndex ];
-					if ( !pass.valid || !pass.cacheHit
+					// A pass that shares the LOCAL pass's entry is restored
+					// from it like a hit, also when that entry was published
+					// just above.
+					if ( !pass.valid
+							|| !( pass.cacheHit || pass.sharesStatic )
+							|| pass.residentSet != VK_NULL_HANDLE
 							|| pass.resourcePass
 								!= receiverPass
 							|| pass.cacheEntry < 0
@@ -5934,6 +7014,8 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 					vkProjectedShadowCacheEntry_t &cache =
 							vkShadow.projectedCache[
 									pass.cacheEntry ];
+					VK_ShadowMap_TransitionProjectedEntry( cmd, cache,
+							VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL );
 					VK_ShadowMap_CopyDepthTile( cmd,
 							cache.image, 0, 0,
 							vkShadow.atlasImage,
@@ -5942,12 +7024,43 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 									light ) );
 				}
 			}
+			// The entries read where they live come after every copy: one
+			// may have just served as the source of its light's other pass,
+			// and the receivers sample it in the layout set here.
+			for ( int i = 0 ; i < vkShadow.numLights ; i++ ) {
+				vkShadowLightState_t &light =
+						vkShadow.lights[ i ];
+				if ( !light.valid || light.pointLight ) {
+					continue;
+				}
+				for ( int passIndex = 0 ;
+						passIndex < VK_SHADOW_RECEIVER_PASS_COUNT ;
+						passIndex++ ) {
+					const vkShadowPassState_t &pass =
+							light.passes[ passIndex ];
+					if ( !pass.valid || !pass.cacheHit
+							|| pass.residentSet == VK_NULL_HANDLE
+							|| pass.resourcePass
+								!= (vkShadowReceiverPass_t)passIndex
+							|| pass.cacheEntry < 0
+							|| pass.cacheEntry
+								>= VK_SHADOW_MAX_CACHE_SLOTS ) {
+						continue;
+					}
+					// read where it lives: nothing moves
+					VK_ShadowMap_TransitionProjectedEntry( cmd,
+							vkShadow.projectedCache[ pass.cacheEntry ],
+							VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL );
+				}
+			}
 		}
 
 		if ( haveCacheUpdates || haveCacheHits ) {
 			VK_ShadowGpuTiming_EndPhase( cmd,
 					VK_SHADOW_TIMING_CACHE_REUSE );
 		}
+
+		cacheTiming.End();
 
 		// GL SHADOWMAP_RENDER_COMPOSE_DYNAMIC (draw_arb2.cpp): every cached
 		// tile now holds this light's STATIC depth, whether it was just
@@ -5958,6 +7071,7 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 		// land in exactly the projection the static tiles were rendered with.
 		if ( projectedComposeCount > 0
 				&& casterPipeline != VK_NULL_HANDLE ) {
+			vkGpuPhaseScope composeTiming( cmd, VK_GPU_PHASE_SHADOW_COMPOSE, profileMainView );
 			// OpenGL times compose under MAP_RENDER too; the composed=
 			// counter is what separates it in the report.
 			VK_ShadowGpuTiming_BeginPhase( cmd,
@@ -5999,7 +7113,7 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 			ri.layerCount = 1;
 			ri.pDepthAttachment = &depth;
 			ri.pStencilAttachment =
-					vkCtx.shadowDepthHasStencil ? &depth : NULL;
+					VK_ShadowMap_UseStencilAttachment() ? &depth : NULL;
 			vkCmdBeginRendering( cmd, &ri );
 
 			// The fresh scope may not have run at all (a view of pure cache
@@ -6038,6 +7152,16 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 							light.projectedState.cascadeCount );
 					const int atlasDiv = idMath::ClampInt( 1, 2,
 							light.projectedState.atlasDiv );
+					// The sealed stream draws the live chains of its own plan,
+					// over the same restored tile the classic walk would use.
+					const vkClassicShadowPassPlan_t *classicPass =
+						classicCommit ? VK_ClassicShadow_FindPassPlan(
+							&light, receiverPass ) : NULL;
+					if ( classicCommit && classicPass == NULL ) {
+						R_RenderThread_Error(
+							"Vulkan: sealed projected compose plan was lost after preflight", true );
+						continue;
+					}
 					ctx.unsupportedCaster = false;
 					for ( int cascadeIndex = 0 ;
 							cascadeIndex < cascadeCount ;
@@ -6068,15 +7192,22 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 								(uint32_t)light.tileSize;
 						vkCmdSetScissor( cmd, 0, 1, &scissor );
 
-						VK_ShadowMap_DrawPassCasters( ctx, light,
-								receiverPass, cascadeIndex,
-								VK_SHADOW_CHAINS_DYNAMIC_ONLY );
+						if ( classicCommit ) {
+							VK_ClassicShadow_DrawProjectedPass( ctx,
+									*classicPass, cascadeIndex,
+									VK_SHADOW_CHAINS_DYNAMIC_ONLY );
+						} else {
+							VK_ShadowMap_DrawPassCasters( ctx, light,
+									receiverPass, cascadeIndex,
+									VK_SHADOW_CHAINS_DYNAMIC_ONLY );
+						}
 					}
 					// The static half of this map is already published or
 					// resident and correct; only the composed dynamics can
 					// fail here, and a partial compose would shadow some
-					// receivers while leaking others.
-					if ( ctx.unsupportedCaster ) {
+					// receivers while leaking others. The sealed plan proved
+					// every caster in preflight.
+					if ( !classicCommit && ctx.unsupportedCaster ) {
 						VK_ShadowMap_InvalidatePassResource(
 								light, receiverPass );
 					}
@@ -6108,7 +7239,8 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 				VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
 	}
 
-	if ( pointFreshCount > 0 ) {
+	if ( pointFreshCount > 0 || pointComposeCount > 0 ) {
+		vkGpuPhaseScope pointTiming( cmd, VK_GPU_PHASE_SHADOW_POINT, profileMainView );
 		VK_ShadowGpuTiming_BeginPhase( cmd, VK_SHADOW_TIMING_MAP_RENDER );
 		vkCmdBindPipeline( cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pointCasterPipeline );
 		vkCmdSetDepthTestEnable( cmd, VK_TRUE );
@@ -6155,8 +7287,8 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 						VK_SHADOW_RECEIVER_GLOBAL );
 				}
 				if ( classicPointState == NULL ) {
-					common->FatalError(
-						"Vulkan: sealed point shadow state was lost after preflight" );
+					R_RenderThread_Error(
+						"Vulkan: sealed point shadow state was lost after preflight", true );
 				}
 			}
 			// near/far + the analytic face projection in the shared
@@ -6176,54 +7308,56 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 			const float projA = -( farClip + nearClip ) / ( farClip - nearClip );
 			const float projB = -( 2.0f * farClip * nearClip ) / ( farClip - nearClip );
 			float projRow[ 2 ];
-			projRow[ 0 ] = 0.5f * ( projA - 1.0f );
-			projRow[ 1 ] = 0.5f * projB;
+			projRow[ 0 ] = VK_ShadowMap_PointDepthRowZ( projA );
+			projRow[ 1 ] = VK_ShadowMap_PointDepthRowW( projB );
 
 			for ( int passIndex = 0 ; passIndex < VK_SHADOW_RECEIVER_PASS_COUNT ; passIndex++ ) {
 				const vkShadowReceiverPass_t receiverPass = (vkShadowReceiverPass_t)passIndex;
 				vkShadowPassState_t &pass = light.passes[ passIndex ];
-				if ( !pass.valid || pass.cacheHit
-						|| pass.resourcePass != receiverPass ) {
+				if ( !pass.valid || pass.resourcePass != receiverPass ) {
+					continue;
+				}
+				// GL SHADOWMAP_RENDER_COMPOSE_DYNAMIC for cubes
+				// (RB_RenderPointShadowMap): the resident cube holds this
+				// light's STATIC depth, just rendered or already published.
+				// Copy it to the pass's scratch cube and draw only the dynamic
+				// chains over the copy, so a moving or cutout caster costs one
+				// cube copy plus its own draws instead of six static faces.
+				// The sealed stream composes the same passes, drawing its
+				// sealed static and live chains where these draw the light's.
+				const bool composePass = pass.composeDynamic;
+				if ( pass.cacheHit && !composePass ) {
 					continue;
 				}
 				const vkClassicShadowPassPlan_t *classicPass =
 					classicCommit ? VK_ClassicShadow_FindPassPlan(
 						&light, receiverPass ) : NULL;
+				// The cube this pass renders or already holds: the resident
+				// cube of an update or of a composed hit, a scratch cube for
+				// an uncached map.
 				vkPointShadowCube_t *cube = NULL;
-				if ( pass.cacheUpdate && pass.cacheEntry >= 0
+				if ( ( pass.cacheUpdate || composePass )
+						&& pass.cacheEntry >= 0
 						&& pass.cacheEntry
 							< VK_SHADOW_MAX_CACHE_SLOTS ) {
 					cube = &vkShadow.pointCache[
 							pass.cacheEntry ].cube;
-				} else if ( pass.cubeIndex >= 0
+				} else if ( !composePass && pass.cubeIndex >= 0
 						&& pass.cubeIndex
 							< VK_SHADOW_MAX_POINT_CUBES ) {
 					cube = &vkShadow.pointCubes[
 							pass.cubeIndex ];
 				}
-				if ( cube == NULL ) {
+				vkPointShadowCube_t *composeTarget = composePass
+					? VK_ShadowMap_PointComposeTarget( pass ) : NULL;
+				if ( cube == NULL
+						|| ( composePass && composeTarget == NULL ) ) {
 					if ( !classicCommit ) {
 						VK_ShadowMap_InvalidatePassResource(
 								light, receiverPass );
 					}
 					continue;
 				}
-
-				const VkImageLayout oldCubeLayout = cube->layout;
-				VK_ShadowMap_ImageBarrier( cmd, cube->image, 6,
-						oldCubeLayout,
-						VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
-						oldCubeLayout
-							== VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
-								? VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT
-								: VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
-						oldCubeLayout
-							== VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
-								? VK_ACCESS_2_SHADER_SAMPLED_READ_BIT : 0,
-						VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT
-							| VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-						VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT
-							| VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT );
 
 				ctx.unsupportedCaster = false;
 				int drawnCasters = 0;
@@ -6237,57 +7371,176 @@ bool VK_ShadowMap_RenderAtlas( const viewDef_t *viewDef ) {
 						classicPass != NULL
 							? classicPass->pass->point.lightOrigin[ 2 ]
 							: light.pointLightOrigin[ 2 ] );
-				vkShadow.pointFacesRendered += 6;
-				for ( int cubeFace = 0 ; cubeFace < 6 ; cubeFace++ ) {
-					float faceViewMatrix[ 16 ];
-					VK_ShadowMap_PointFaceViewMatrix(
-							pointOrigin, cubeFace,
-							faceViewMatrix );
+				// Six face scopes of one cube. CLEAR starts an ownership map;
+				// LOAD keeps the depth copied into the cube and draws over it.
+				auto drawCubeFaces = [&]( const vkPointShadowCube_t &target,
+						const VkAttachmentLoadOp loadOp,
+						const vkShadowChainSelect_t select ) {
+					const bool drawStatic =
+							select != VK_SHADOW_CHAINS_DYNAMIC_ONLY;
+					const bool drawDynamic =
+							select != VK_SHADOW_CHAINS_STATIC_ONLY;
+					for ( int cubeFace = 0 ; cubeFace < 6 ; cubeFace++ ) {
+						float faceViewMatrix[ 16 ];
+						VK_ShadowMap_PointFaceViewMatrix(
+								pointOrigin, cubeFace,
+								faceViewMatrix );
 
-					VkRenderingAttachmentInfo depth;
-					memset( &depth, 0, sizeof( depth ) );
-					depth.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-					depth.imageView = cube->faceViews[ cubeFace ];
-					depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-					depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-					depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-					depth.clearValue.depthStencil.depth = 1.0f;
-					depth.clearValue.depthStencil.stencil = 0;
+						VkRenderingAttachmentInfo depth;
+						memset( &depth, 0, sizeof( depth ) );
+						depth.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+						depth.imageView = target.faceViews[ cubeFace ];
+						depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+						depth.loadOp = loadOp;
+						depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+						depth.clearValue.depthStencil.depth = 1.0f;
+						depth.clearValue.depthStencil.stencil = 0;
 
-					VkRenderingInfo ri;
-					memset( &ri, 0, sizeof( ri ) );
-					ri.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-					ri.renderArea.extent.width = (uint32_t)faceSize;
-					ri.renderArea.extent.height = (uint32_t)faceSize;
-					ri.layerCount = 1;
-					ri.pDepthAttachment = &depth;
-					ri.pStencilAttachment = vkCtx.shadowDepthHasStencil ? &depth : NULL;
-					vkCmdBeginRendering( cmd, &ri );
+						VkRenderingInfo ri;
+						memset( &ri, 0, sizeof( ri ) );
+						ri.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+						ri.renderArea.extent.width = (uint32_t)faceSize;
+						ri.renderArea.extent.height = (uint32_t)faceSize;
+						ri.layerCount = 1;
+						ri.pDepthAttachment = &depth;
+						ri.pStencilAttachment = VK_ShadowMap_UseStencilAttachment() ? &depth : NULL;
+						vkCmdBeginRendering( cmd, &ri );
 
-					if ( classicCommit ) {
-						drawnCasters += VK_ClassicShadow_DrawPointPass(
-							ctx, *classicPass, faceViewMatrix, projRow, cubeFace );
-					} else {
-					const viewLight_t *vLight = light.vLight;
-					drawnCasters += VK_ShadowMap_DrawPointCasterChain( ctx, vLight, faceViewMatrix,
-							projRow, farClip, cubeFace, vLight->globalShadowMapCasters );
-					drawnCasters += VK_ShadowMap_DrawPointCasterChain( ctx, vLight, faceViewMatrix,
-							projRow, farClip, cubeFace, vLight->globalShadowMapDynamicCasters );
-					if ( receiverPass == VK_SHADOW_RECEIVER_GLOBAL ) {
-						drawnCasters += VK_ShadowMap_DrawPointCasterChain( ctx, vLight, faceViewMatrix,
-								projRow, farClip, cubeFace, vLight->localShadowMapCasters );
-						drawnCasters += VK_ShadowMap_DrawPointCasterChain( ctx, vLight, faceViewMatrix,
-								projRow, farClip, cubeFace, vLight->localShadowMapDynamicCasters );
+						if ( classicCommit ) {
+							drawnCasters += VK_ClassicShadow_DrawPointPass(
+								ctx, *classicPass, faceViewMatrix, projRow, cubeFace,
+								select );
+						} else {
+							const viewLight_t *vLight = light.vLight;
+							if ( drawStatic ) {
+								drawnCasters += VK_ShadowMap_DrawPointCasterChain( ctx, vLight, faceViewMatrix,
+										projRow, farClip, cubeFace, vLight->globalShadowMapCasters );
+							}
+							if ( drawDynamic ) {
+								drawnCasters += VK_ShadowMap_DrawPointCasterChain( ctx, vLight, faceViewMatrix,
+										projRow, farClip, cubeFace, vLight->globalShadowMapDynamicCasters );
+							}
+							if ( receiverPass == VK_SHADOW_RECEIVER_GLOBAL ) {
+								if ( drawStatic ) {
+									drawnCasters += VK_ShadowMap_DrawPointCasterChain( ctx, vLight, faceViewMatrix,
+											projRow, farClip, cubeFace, vLight->localShadowMapCasters );
+								}
+								if ( drawDynamic ) {
+									drawnCasters += VK_ShadowMap_DrawPointCasterChain( ctx, vLight, faceViewMatrix,
+											projRow, farClip, cubeFace, vLight->localShadowMapDynamicCasters );
+								}
+							}
+						}
+
+						vkCmdEndRendering( cmd );
 					}
-					}
+				};
 
-					vkCmdEndRendering( cmd );
+				// A composed hit renders nothing into its resident cube, and
+				// neither does a pass that shares the LOCAL pass's: that pass
+				// ran just before this one and left the cube rendered or
+				// resident, in the layout a hit finds it in. Every other pass
+				// here starts a cube from a clear. An uncached map takes all
+				// four chains, a published one that composes only the static
+				// two.
+				const bool renderCube = !pass.cacheHit && !pass.sharesStatic;
+				if ( renderCube ) {
+					const VkImageLayout oldCubeLayout = cube->layout;
+					VK_ShadowMap_ImageBarrier( cmd, cube->image, 6,
+							oldCubeLayout,
+							VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+							oldCubeLayout
+								== VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
+									? VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT
+									: VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
+							oldCubeLayout
+								== VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
+									? VK_ACCESS_2_SHADER_SAMPLED_READ_BIT : 0,
+							VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT
+								| VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+							VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT
+								| VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT );
+					vkShadow.pointFacesRendered += 6;
+					drawCubeFaces( *cube, VK_ATTACHMENT_LOAD_OP_CLEAR,
+							composePass ? VK_SHADOW_CHAINS_STATIC_ONLY
+								: VK_SHADOW_CHAINS_ALL );
+
+					// Zero emitted draws can be a represented fully transparent
+					// perforated chain; its cleared six faces are valid.
+					if ( !classicCommit && ctx.unsupportedCaster ) {
+						VK_ShadowMap_InvalidatePassResource( light, receiverPass );
+					}
 				}
 
-				// Zero emitted draws can be a represented fully transparent
-				// perforated chain; its cleared six faces are valid.
-				if ( !classicCommit && ctx.unsupportedCaster ) {
-					VK_ShadowMap_InvalidatePassResource( light, receiverPass );
+				if ( composePass && pass.valid ) {
+					// resident cube -> transfer source, from the static render
+					// above or from the layout its descriptor sets declare
+					VK_ShadowMap_ImageBarrier( cmd, cube->image, 6,
+							renderCube
+								? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL
+								: VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL,
+							VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+							renderCube
+								? ( VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT
+									| VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT )
+								: VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+							renderCube
+								? VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT
+								: VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+							VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+							VK_ACCESS_2_TRANSFER_READ_BIT );
+					const VkImageLayout oldTargetLayout =
+							composeTarget->layout;
+					VK_ShadowMap_ImageBarrier( cmd, composeTarget->image, 6,
+							oldTargetLayout,
+							VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+							oldTargetLayout
+								== VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
+									? VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT
+									: VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
+							oldTargetLayout
+								== VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
+									? VK_ACCESS_2_SHADER_SAMPLED_READ_BIT : 0,
+							VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+							VK_ACCESS_2_TRANSFER_WRITE_BIT );
+					VK_ShadowMap_CopyDepthCube( cmd, cube->image,
+							composeTarget->image, faceSize );
+					// The resident cube returns to the layout its descriptor
+					// sets declare: a later view samples it directly once the
+					// live casters leave, and FinalizeCachePasses publishes an
+					// update only from that layout.
+					VK_ShadowMap_ImageBarrier( cmd, cube->image, 6,
+							VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+							VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL,
+							VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+							VK_ACCESS_2_TRANSFER_READ_BIT,
+							VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+							VK_ACCESS_2_SHADER_SAMPLED_READ_BIT );
+					cube->layout =
+							VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+					VK_ShadowMap_ImageBarrier( cmd, composeTarget->image, 6,
+							VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+							VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+							VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+							VK_ACCESS_2_TRANSFER_WRITE_BIT,
+							VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT
+								| VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+							VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT
+								| VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT );
+
+					drawCubeFaces( *composeTarget, VK_ATTACHMENT_LOAD_OP_LOAD,
+							VK_SHADOW_CHAINS_DYNAMIC_ONLY );
+					vkShadow.composePasses++;
+
+					// The static half is published or resident and correct;
+					// only the composed dynamics can fail here, and a partial
+					// compose would shadow some receivers while leaking others.
+					// The sealed plan proved every caster in preflight.
+					if ( !classicCommit && ctx.unsupportedCaster ) {
+						VK_ShadowMap_InvalidatePassResource( light, receiverPass );
+					}
+					// the cube the receivers sample
+					cube = composeTarget;
 				}
 
 				// Unconditional: the image must end in the layout its
@@ -6382,8 +7635,8 @@ void VK_ShadowMap_CommitClassicInteractionView(
 	// walk with the sealed caster/alpha plans above.
 	const bool committed = VK_ShadowMap_RenderAtlas( view->viewDef );
 	if ( !committed ) {
-		common->FatalError(
-			"Vulkan: preflighted classic shadow transaction could not commit" );
+		R_RenderThread_Error(
+			"Vulkan: preflighted classic shadow transaction could not commit", true );
 	}
 	vkClassicShadowTransaction.active = false;
 	vkClassicShadowTransaction.ready = false;
@@ -6572,6 +7825,13 @@ static const char *VK_ShadowMap_OverlayOutcome( const vkShadowPassState_t &pass 
 // than the receivers did.
 static const vkPointShadowCube_t *VK_ShadowMap_OverlayPassCube(
 		const vkShadowPassState_t &pass ) {
+	// A composed pass names two cubes. The receivers sampled the scratch one,
+	// the resident static depth plus this view's live casters.
+	const vkPointShadowCube_t *composed =
+			VK_ShadowMap_PointComposeTarget( pass );
+	if ( composed != NULL ) {
+		return composed;
+	}
 	if ( pass.cacheEntry >= 0 && pass.cacheEntry < VK_SHADOW_MAX_CACHE_SLOTS ) {
 		return &vkShadow.pointCache[ pass.cacheEntry ].cube;
 	}

@@ -1,6 +1,9 @@
 #ifndef __VK_EXECUTOR_HOOKS_H__
 #define __VK_EXECUTOR_HOOKS_H__
 
+// Opt-in executor-only operation counts and current bounded descriptor usage.
+void VK_Exec_PrintResourceInfo( bool reset = false );
+
 /*
 ===============================================================================
 
@@ -38,6 +41,42 @@ static const int VK_EXTRA_KIND_SCENE_BASE = 32;
 static const int VK_EXTRA_KIND_DEBUG_BASE = 64;
 static const int VK_EXTRA_KIND_EXECUTOR_BASE = 96;
 
+// OpenXR (vk_VRPresentation.cpp): an eye or the virtual screen stands in for
+// the window while a VR frame renders into it, so everything that draws to,
+// copies from or reads back the back buffer uses its images instead. The
+// caller owns them and keeps them in COLOR_ATTACHMENT_OPTIMAL and
+// DEPTH_STENCIL_ATTACHMENT_OPTIMAL while they are the output; depth has
+// vkCtx.depthFormat, like the window's. NULL returns to the swapchain image.
+// The frame must be open; the default target is bound afterwards.
+static const int VK_EXEC_VR_TARGETS = 3;	// virtual screen, left eye, right eye
+typedef struct vkExecDefaultOutput_s {
+	VkImage				color;
+	VkImageView			colorView;
+	VkFormat			colorFormat;
+	VkImage				depth;
+	VkImageView			depthView;
+	VkExtent2D			extent;
+	bool				premultipliedAlpha;	// composited as a premultiplied-alpha layer
+	int					vrTarget;			// 0 virtual screen, 1/2 eyes (< VK_EXEC_VR_TARGETS)
+} vkExecDefaultOutput_t;
+bool				VK_Exec_SetDefaultOutput( const vkExecDefaultOutput_t *output );
+// r_brightness/r_gamma on the default output, once per frame for each VR
+// target; the window's mapping at present is then skipped for its mirror
+bool				VK_Exec_MapDefaultOutputColor( void );
+void				VK_Exec_MarkWindowColorMapped( void );
+// the frame's acquired swapchain image (the VR mirror draws into it)
+VkImage				VK_Exec_SwapchainImage( void );
+// Ends the rendering scope so transfers and barriers can be recorded, and
+// returns the frame's command buffer (VK_NULL_HANDLE without an open frame).
+// The next target bind or clear resumes rendering.
+VkCommandBuffer		VK_Exec_SuspendRendering( void );
+// vk_VRPresentation.cpp: a VR frame renders into its own targets, so it may
+// open without the window's image (minimized, occluded, out of date);
+// *forced reports the r_vkVRWindowlessTest drill
+bool				VK_VR_FrameMayOpenWithoutWindow( bool *forced );
+// ...and the virtual screen stands in for the window such a frame lacks
+bool				VK_VR_BindWindowStandIn( void );
+
 VkCommandBuffer		VK_Exec_ActiveCmd( void );
 int					VK_Exec_ActiveFrameSlot( void );
 bool				VK_GuiExecutor_FrameIsOpen( void );
@@ -54,7 +93,9 @@ void VK_Exec_MarkColorOrigin( bool flipY );
 void VK_Exec_MarkCanonicalWrites();
 VkFrontFace VK_Exec_CanonicalFrontFace();
 int					VK_Exec_ActiveCubeFace( void );
-bool				VK_Exec_SetRenderTarget( idRenderTexture *renderTexture, int cubeFace = 0 );
+// samplePreviousDepth=false is for color-only intermediate passes which do not
+// sample the previous depth attachment; captures still manage their own layouts.
+bool				VK_Exec_SetRenderTarget( idRenderTexture *renderTexture, int cubeFace = 0, bool samplePreviousDepth = true );
 void				VK_Exec_ClearRenderTarget( bool clearColor, bool clearDepth, float depthValue,
 							const float colorValue[ 4 ] );
 bool				VK_Exec_CopyRender( idImage *image, int x, int y, int width, int height,
@@ -86,6 +127,7 @@ VkPipeline VK_Exec_AuthoredMaterialPipeline( int identity, VkShaderModule vertex
 // Destroys every cached pipeline of an evicted authored version. The caller
 // guarantees no frame in flight still references them.
 void VK_Exec_ReleaseAuthoredMaterialPipelines( int identity );
+bool VK_Exec_ProgramPipelineCapacityExhausted();
 VkPipeline			VK_Exec_PostPipeline( int kind, VkShaderModule vertModule,
 							VkShaderModule fragModule, int stateBits );
 VkPipeline			VK_Exec_ExtraPipeline( int kind, VkShaderModule vertModule,
@@ -108,6 +150,14 @@ void				VK_PostProcess_ConsumeHDRSample( unsigned int generation, int frame, flo
 bool				VK_PostProcess_HDRSceneRequested( void );
 // Called before any temporary scene scaling mutates the incoming viewport.
 void VK_PostProcess_BeginView( const viewDef_t *viewDef );
+// Portal-sky mask: pair each backdrop view with the main view it backs, once
+// per executed command list; then, at the backdrop's depth clear, draw the
+// main view's world depth and keep the backdrop to the pixels it leaves far.
+void VK_PostProcess_PlanPortalSkyMask( const emptyCommand_t *cmds );
+bool VK_PostProcess_PortalSkyMask( const viewDef_t *portalView );
+// the main view the planned command list draws after this portal-sky backdrop, or NULL
+const viewDef_t *VK_PostProcess_PortalSkyMainView( const viewDef_t *portalView );
+bool VK_Exec_DrawWorldDepth( const viewDef_t *viewDef, bool ( *accept )( const drawSurf_t *surf ) );
 
 // TAA transform history is independent of motion blur. Commit only after the
 // matching color history is written; captures and failed writes discard it.

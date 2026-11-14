@@ -33,6 +33,13 @@ struct Viewport {
 	// display density and user scale. Typography keeps its own text scale.
 	float canvasHeight = 0;
 	float canvasMinWidth = 0;
+	// The window's safe area as physical-pixel insets from the view's edges
+	// (camera cutouts, rounded corners, status and gesture bars). A view-height
+	// canvas fits the safe area, and documents read the insets in dp through
+	// the safe view sources; nothing else moves.
+	float safeLeft = 0, safeTop = 0, safeRight = 0, safeBottom = 0;
+	float SafeWidth() const;
+	float SafeHeight() const;
 	float DpRatio() const;
 	float TextRatio() const;
 	void FitToMinimum(float widthDp, float heightDp);
@@ -46,6 +53,10 @@ struct Vertex {
 };
 
 struct Bounds { float x = 0, y = 0, width = 0, height = 0; };
+struct TextFit {
+	bool overflow = false;
+	int maxIndex = -1, lastWhitespace = -1; // UTF-8 byte indices, as in the public GUI API.
+};
 struct NumberTextGeometry {
 	std::string control;
 	NumberEditIdentity identity;
@@ -132,6 +143,13 @@ public:
 	// already queued draws; a replacement obtains a separate live handle.
 	virtual std::uintptr_t GenerateTexture(std::span<const std::uint8_t> pixels, int width, int height) { return 0; }
 	virtual void ReleaseGeneratedTexture(std::uintptr_t texture) {}
+	// Called after layout and before any UI paint. The returned live image is
+	// sampled by the ordinary retained geometry/composition path. The owner
+	// lease is unique across all contexts; retirement preserves queued draws.
+	// Providers must either prepare the whole scene or fail with no UI output.
+	virtual bool RenderModelScene(std::uint64_t lease, const ModelScene& scene, int width, int height,
+		double seconds, std::string& image, std::string& error) { error="Model previews are unavailable on this host"; return false; }
+	virtual void ReleaseModelScene(std::uint64_t lease) {}
 	virtual void Draw(const std::vector<Vertex>& vertices, const std::vector<int>& indices, std::uintptr_t material) = 0;
 	// Optional retained submission: while `revision` is unchanged, `mesh` names
 	// the same vertices, indices and material as its previous draw, so a host
@@ -211,6 +229,20 @@ public:
 	// False means unsupported: the layer stays transparent and the view
 	// unchanged, and the runtime counts it.
 	virtual bool StreakBackdrop(std::uint32_t destination, float strength, const Bounds& region) { return false; }
+	// The signal fault (backdrop-filter: glitch()): draw the base surface, as
+	// composed so far, into `destination`, opaque within `region`, as a
+	// faulting display would show it. `dither` (0..1) mixes in an ordered
+	// dither of it, on a cell that follows the view's size. `strength` (0..1)
+	// tears rows sideways, splits the colour channels and holds blocks as
+	// coarse mosaic; each whole number of `phase` is another arrangement of
+	// them. The runtime never asks for a fault with neither. False means
+	// unsupported: the layer stays transparent and the view unchanged, and the
+	// runtime counts it.
+	virtual bool GlitchBackdrop(std::uint32_t destination, float dither, float strength, float phase, const Bounds& region) { return false; }
+	// A full-view fault in a settled frame can finish directly on the base
+	// surface, as soft focus can; the same contract.
+	virtual bool CanGlitchBackdropDirect(const Bounds& region) const { return false; }
+	virtual bool GlitchBackdropDirect(float dither, float strength, float phase, const Bounds& region) { return false; }
 private:
 	// Target identities must survive a last-context close/reopen within one
 	// host submission frame, even though RmlUi services can be shut down then.
@@ -316,6 +348,22 @@ public:
 	void PointerMove(float windowX, float windowY, double monotonicSeconds);
 	void PointerButton(bool down, double monotonicSeconds);
 	void PointerWheel(int rows, double monotonicSeconds);
+	// The right stick (section 13.5) scrolls the detail area dp density-
+	// independent pixels, positive toward its end: the first scrolling
+	// container that shows, that input may reach and that holds no control,
+	// such as the pause's objectives. False when none can move.
+	bool ScrollDetail(float dp, double monotonicSeconds);
+	// Whether the pointer is a finger (section 13.6): a touch that moves past
+	// 8 dp is no longer a tap, so its release activates nothing. In a
+	// scrolling container it drags the content, which keeps its release
+	// velocity and lights the list's rim at either end; across a tab strip it
+	// swipes; resting 500 ms on a button that names a detail it opens that
+	// detail instead of activating.
+	void SetTouchPointer(bool touch);
+	// The document events touch gestures asked for, oldest first: a swipe
+	// across a tab strip asks for onTabPrevious or onTabNext. The adapter
+	// runs them as it runs Q and E.
+	std::vector<std::string> TakeGestureEvents();
 	void MenuAction(MenuInput input, bool down, double monotonicSeconds);
 	void CancelInput(double monotonicSeconds);
 	// After successful RestoreSnapshot: quarantine adapter sources with
@@ -332,6 +380,8 @@ public:
 	// input, so that Back closes it rather than the document.
 	bool ModalOpen() const;
 	std::string FocusedControl() const;
+	// The control under the pointer that would take a press, or empty.
+	std::string HoveredControl() const;
 	// The verb a prompt bar shows for Accept (section 13.4): the focused
 	// button's prompt, `fallback` for a control that names none, or empty
 	// while nothing focused can be activated.
@@ -406,12 +456,26 @@ public:
 	bool RetireNumberNativeExact(NativeTextIdentity, const TextEditorIdentity&) noexcept;
 	NativeTextPresence QueryNumberNativePresence(NativeTextIdentity, const TextEditorIdentity&) const noexcept;
 	std::vector<ControlAction> TakeActions();
+	// The menu sound cues of the input routed since the last call (visual
+	// section 8). Focus is the lit control - the one under a leading pointer,
+	// else the focus, or an open list's highlighted option - changing because
+	// of a device event: a navigation input, a wheel step in an open list, or
+	// a mouse moving onto a control other than a scrollbar. Layout, animation,
+	// programs and touch never sound Focus, and keys and a pointer resting on
+	// the same control never sound it twice. Activate follows
+	// Interaction::TakeCues.
+	std::vector<ControlCue> TakeCues();
 	// Recheck queued activations after earlier programs may change eligibility.
 	bool CanActivateControl(const std::string& id, double monotonicSeconds);
 	// Validate every queued Back against the exact still-active scope lifetime.
 	bool CanDispatchModalBack(const ControlAction& action, double monotonicSeconds);
 	bool CanDispatchControlAction(const ControlAction& action, double monotonicSeconds);
 	bool GetBounds(const std::string& id, Bounds& bounds) const;
+	// Measure a plain, unwrapped scalar string with a visible text node's last
+	// laid-out content width and font. A first overwide scalar stays whole so
+	// callers can progress. Unavailable/invalid queries preserve the output.
+	// This does not implement grapheme/shaping clusters or legacy text escapes.
+	bool QueryTextFit(const std::string& id, std::string_view text, TextFit& result) const;
 	bool SetProperty(const std::string& id, const std::string& property, const std::string& value);
 	bool SetText(const std::string& id, const std::string& text);
 	bool IsLoaded() const;

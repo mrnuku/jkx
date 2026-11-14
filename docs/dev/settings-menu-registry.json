@@ -12,7 +12,9 @@
     "session_menu": "src/framework/Session_menu.cpp",
     "common": "src/framework/Common.cpp",
     "default_cfg": "content/baseoq4/pak0/default.cfg",
-    "openq4_defaults_cfg": "content/baseoq4/pak0/openq4_defaults.cfg"
+    "openq4_defaults_cfg": "content/baseoq4/pak0/openq4_defaults.cfg",
+    "system_retained": "content/baseoq4/pak0/guis/menu/settings/system.rui",
+    "settings_service": "src/ui/SettingsService.cpp"
   },
   "settings": [
     {
@@ -835,6 +837,26 @@
       "accessibility": "Focusable bindDef row that captures the next key or button for this command."
     },
     {
+      "id": "controls.attack_look.attk-hook",
+      "pane": "Controls",
+      "section": "Attack/Look",
+      "path": "Settings > Controls > Attack/Look > Grappling Hook",
+      "source": "controls",
+      "container": "p_set_ctrls_attk",
+      "widgets": [
+        "set_ctrls_attk_hook_key",
+        "set_ctrls_attk_hook"
+      ],
+      "widget_type": "bind",
+      "label_key": "#str_42222",
+      "target_type": "bind",
+      "target": "_hook",
+      "default": "unbound",
+      "default_keys": [],
+      "restart_required": false,
+      "accessibility": "Focusable bindDef row that captures the next key or button for this command."
+    },
+    {
       "id": "controls.other.other-quicksave",
       "pane": "Controls",
       "section": "Other",
@@ -1600,6 +1622,72 @@
       "accessibility": "Slider with paired edit field; disabled when Ambient Light is off."
     },
     {
+      "id": "system.rendering_backend",
+      "pane": "System",
+      "section": "Performance",
+      "path": "Settings > System > Performance > Rendering Backend",
+      "source": "system_retained",
+      "container": "settings_backend",
+      "widgets": [
+        "settings_backend"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_230141",
+      "target_type": "cvar",
+      "target": "r_renderApi",
+      "default": "best",
+      "adapter": {
+        "source": "settings_service",
+        "command": "settings.system.backend"
+      },
+      "restart_required": true,
+      "accessibility": "Localized backend choice; Apply persists the preference and a separate main-menu restart activates it."
+    },
+    {
+      "id": "system.rendering_device",
+      "pane": "System",
+      "section": "Performance",
+      "path": "Settings > System > Performance > Rendering Device",
+      "source": "system_retained",
+      "container": "settings_gpu",
+      "widgets": [
+        "settings_gpu"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_230142",
+      "target_type": "cvar",
+      "target": "r_renderDevice",
+      "default": "auto",
+      "adapter": {
+        "source": "settings_service",
+        "command": "settings.system.renderDevice"
+      },
+      "restart_required": true,
+      "accessibility": "Automatic high-performance choice plus detected Vulkan device names; disabled incompatible entries, stable UUID persistence, and active-versus-pending feedback."
+    },
+    {
+      "id": "system.rendering_restart",
+      "pane": "System",
+      "section": "Performance",
+      "path": "Settings > System > Performance > Restart Renderer",
+      "source": "system_retained",
+      "container": "settings_restart_renderer",
+      "widgets": [
+        "settings_restart_renderer"
+      ],
+      "widget_type": "button",
+      "label_key": "#str_230153",
+      "target_type": "gui_state",
+      "target": "restartRenderer",
+      "default": "N/A",
+      "adapter": {
+        "source": "settings_service",
+        "command": "settings.system.restartRenderer"
+      },
+      "restart_required": false,
+      "accessibility": "Available only for a clean applied selection at the main menu; checked configuration persistence precedes owner teardown and module replacement."
+    },
+    {
       "id": "system.performance_preset",
       "pane": "System",
       "section": "Performance",
@@ -1615,10 +1703,13 @@
       "values": [
         "minimum",
         "lowpower",
+        "low",
         "performance",
         "balanced",
+        "enhanced",
         "quality",
-        "ultra"
+        "ultra",
+        "maximum"
       ],
       "target_type": "cvar",
       "target": "com_performancePreset",
@@ -3638,6 +3729,29 @@
       "accessibility": "Focusable choiceDef row. Yes caps the damage direction indicator and the vehicle hit glow at 0.40, dims full-screen white flashes and drops the death afterimage, in every HUD layout."
     },
     {
+      "id": "game.opaque_backing",
+      "pane": "Game Options",
+      "section": "HUD",
+      "source": "game",
+      "target_type": "cvar",
+      "restart_required": false,
+      "path": "Settings > Game Options > HUD > Opaque Menu Backing",
+      "container": "set_game_opaquebacking",
+      "widgets": [
+        "set_game_opaquebacking_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_231592",
+      "choices_key": "#str_200059",
+      "values": [
+        "0",
+        "1"
+      ],
+      "target": "ui_retainedOpaqueBacking",
+      "default": "0",
+      "accessibility": "Focusable choiceDef row. Yes covers the screen behind the retained menus' dialogs and pause with the stock 0.94 black scrim instead of the softened view, for players who find the blurred backdrop distracting."
+    },
+    {
       "id": "game.auto_skip_cinematics",
       "pane": "Game Options",
       "section": "Gameplay And View",
@@ -3655,6 +3769,30 @@
       "default": "0",
       "restart_required": false,
       "accessibility": "Standard focusable choiceDef row."
+    },
+    {
+      "id": "game.cinematic_shake",
+      "pane": "Game Options",
+      "section": "Gameplay And View",
+      "source": "game",
+      "target_type": "cvar",
+      "restart_required": false,
+      "path": "Settings > Game Options > Gameplay And View > Cinematic Shake",
+      "container": "set_game_cinematicshake",
+      "widgets": [
+        "set_game_cinematicshake_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_230157",
+      "choices_key": "#str_230136",
+      "values": [
+        "0",
+        "0.5",
+        "1"
+      ],
+      "target": "ui_cinematicShake",
+      "default": "1",
+      "accessibility": "Focusable choiceDef row. Off, Low or Full scales scripted cinematic camera shake, such as the Awakening dropship's."
     },
     {
       "id": "game.gun_position",
@@ -4215,6 +4353,30 @@
       "accessibility": "Focusable choiceDef row. Crouching in the room crouches the character."
     },
     {
+      "id": "game.vr_playspace",
+      "pane": "Game Options",
+      "section": "Virtual Reality",
+      "path": "Settings > Game Options > Virtual Reality > Play Space",
+      "source": "game",
+      "container": "set_game_vr_playspace",
+      "widgets": [
+        "set_game_vr_playspace_value"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_231760",
+      "choices_key": "#str_231761",
+      "values": [
+        "0",
+        "1",
+        "2"
+      ],
+      "target_type": "cvar",
+      "target": "vr_playSpace",
+      "default": "0",
+      "restart_required": false,
+      "accessibility": "Focusable choiceDef row. Seated play measures height from where the player recentred; standing play measures it from the floor."
+    },
+    {
       "id": "audio.subtitles",
       "pane": "Audio",
       "section": "Subtitles",
@@ -4318,6 +4480,25 @@
       "choices_key": "#str_200059",
       "target_type": "cvar",
       "target": "ui_subtitleSpeakers",
+      "default": "1",
+      "restart_required": false,
+      "accessibility": "Standard focusable choiceDef row."
+    },
+    {
+      "id": "audio.subtitle_untranscribed",
+      "pane": "Audio",
+      "section": "Subtitles",
+      "path": "Settings > Audio > Untranscribed Speech",
+      "source": "audio",
+      "container": "set_audio_subtitle_untranscribed",
+      "widgets": [
+        "set_audio_subtitle_untranscribed_val"
+      ],
+      "widget_type": "choice",
+      "label_key": "#str_231313",
+      "choices_key": "#str_200059",
+      "target_type": "cvar",
+      "target": "ui_subtitleUntranscribed",
       "default": "1",
       "restart_required": false,
       "accessibility": "Standard focusable choiceDef row."

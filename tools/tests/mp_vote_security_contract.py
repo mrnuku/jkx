@@ -21,6 +21,11 @@ def _resolve_engine_root() -> Path:
     override = os.environ.get("OPENQ4_ENGINE_REPO", "").strip()
     if override:
         return Path(override)
+    # The game sources live in the engine repository now, so this checkout is
+    # the engine. Looking for a sibling named openQ4 first tested a different
+    # checkout from a worktree, or none at all.
+    if (ROOT / "src/framework").is_dir():
+        return ROOT
     for name in ("openQ4", "OpenQ4"):
         candidate = ROOT.parent / name
         if candidate.is_dir():
@@ -201,7 +206,8 @@ def main() -> None:
         "msg.GetRemainingReadBits() != 0",
         "wireFieldFlags & disallowedVotes",
         "if ( !validVote )",
-        "outMsg.WriteByte( voteData.m_buying ? 1 : 0 );",
+        # the buying choice: off, Quake 4's rules or The Awakening's (mp/Buying.h)
+        "outMsg.WriteByte( idMath::ClampInt( BUYING_MODE_OFF, BUYING_MODE_COUNT - 1, voteData.m_buying ) );",
         "outMsg.WriteShort( idMath::ClampShort( voteData.m_controlTime ) );",
     ):
         require(packed if "wireFieldFlags" in token or "validVote" in token or "Remaining" in token else multiplayer, token, "atomic packed vote transport")
@@ -506,12 +512,12 @@ def main() -> None:
 
     require(
         multiplayer,
-        "uiKickSelection >= 0 && uiKickSelection < MAX_CLIENTS && IsValidVotePlayerSlot( kickVoteMap[ uiKickSelection ] )",
+        "uiKickSelection >= 0 && uiKickSelection < MAX_CLIENTS && IsCurrentPlayerTarget( kickVoteMap[ uiKickSelection ], kickVoteMapIdentities[ uiKickSelection ] )",
         "packed vote GUI kick selection",
     )
     require(
         multiplayer,
-        "sel < 0 || sel >= MAX_CLIENTS || !IsValidVotePlayerSlot( kickVoteMap[ sel ] )",
+        "sel < 0 || sel >= MAX_CLIENTS || !IsCurrentPlayerTarget( kickVoteMap[ sel ], kickVoteMapIdentities[ sel ] )",
         "packed vote GUI kick label selection",
     )
 

@@ -370,7 +370,7 @@ void idItem::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( pulse );
 	savefile->ReadBool( canPickUp );
 
-	savefile->ReadStaticObject ( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 
 //	savefile->ReadInt(itemShellHandle);	// cnicholson: Set at end of function, do not restore
 	savefile->ReadMaterial( shellMaterial );
@@ -496,6 +496,11 @@ bool idItem::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 				idPlayer* spec = (idPlayer*)gameLocal.entities[ gameLocal.GetLocalPlayer()->spectator ];
 				if( spec && spec->GetRenderView() ) {
 					axis = spec->GetRenderView()->viewaxis;
+				} else {
+					// openQ4: the followed player can be gone before the next
+					// snapshot retargets us; axis was left unset here and the
+					// caller used it anyway, for every simple item that frame
+					axis = gameLocal.GetLocalPlayer()->GetRenderView()->viewaxis;
 				}
 			} else {
 				axis = gameLocal.GetLocalPlayer()->GetRenderView()->viewaxis;	
@@ -1748,7 +1753,7 @@ idMoveableItem::Restore
 ================
 */
 void idMoveableItem::Restore( idRestoreGame *savefile ) {
-	savefile->ReadStaticObject ( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	RestorePhysics ( &physicsObj );
 }
 

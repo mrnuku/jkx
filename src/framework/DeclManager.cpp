@@ -358,6 +358,7 @@ public:
 	virtual bool					Validate( declType_t type, int iIndex, idStr &strReportTo );
 	virtual idDecl *				AllocateDecl( declType_t type );
 	virtual byte *					GetMaterialTypeArray( const char *image, int &width, int &height );
+	virtual void					FreeMaterialTypeArray( byte *array );
 
 public:
 	static void					MakeNameCanonical( const char *name, char *result, int maxLength );
@@ -1785,6 +1786,21 @@ bool idDeclManagerLocal::EvaluateGuide( idStr &name, idLexer *src, idStr &defini
 }
 
 bool idDeclManagerLocal::EvaluateInlineGuide( idStr &name, idStr &definition ) {
+	// openQ4: every decl comes through here as its file is read, and without
+	// this test each body was copied and tokenised from end to end to look for
+	// a keyword almost none of them has. The loop below matches the keyword as
+	// a whole token, so a body that does not contain it cannot match.
+	bool mentioned = false;
+	for ( const char *p = definition.c_str(); *p; p++ ) {
+		if ( ( *p == 'i' || *p == 'I' ) && idStr::Icmpn( p, "inlineGuide", 11 ) == 0 ) {
+			mentioned = true;
+			break;
+		}
+	}
+	if ( !mentioned ) {
+		return true;
+	}
+
 	idStr store = definition;
 	idLexer lexer;
 	if ( !lexer.LoadMemory( store.c_str(), store.Length(), name.c_str() ) ) {
@@ -2120,26 +2136,44 @@ its own content still uses. The mod's copy is parsed first, so its decls win;
 each shadowed copy below it (fs_game_base, the openQ4 runtime, then retail) is
 parsed afterwards from its own directory and adds only the decls still missing.
 Only copies the mod itself supplies are layered, so the openQ4 runtime's own
-replacements of retail files keep replacing them.
+replacements of retail files keep replacing them. The layering starts from the
+highest mod directory that holds the file: a mod over the Awakening (fs_game
+<mod>, fs_game_base q4xbase) that leaves player.def alone still gets the
+expansion's copy layered over retail's.
 ===================
 */
+static bool DeclLayer_IsModDir( const char *gameDir ) {
+	return gameDir != NULL && gameDir[0] != '\0' && idStr::Icmp( gameDir, BASE_GAMEDIR ) && idStr::Icmp( gameDir, OPENQ4_GAMEDIR );
+}
+
+static bool DeclLayer_DirHoldsFile( const char *fileName, const char *gameDir ) {
+	idFile *copy = fileSystem->OpenFileRead( fileName, false, gameDir );
+	if ( copy == NULL ) {
+		return false;
+	}
+	fileSystem->CloseFile( copy );
+	return true;
+}
+
 void idDeclManagerLocal::LoadDeclFileLayers( const char *fileName, declType_t defaultType, bool unique ) {
 	if ( !decl_layerModFiles.GetBool() ) {
 		return;
 	}
 
-	const char *modDir = cvarSystem->GetCVarString( "fs_game" );
-	if ( modDir[0] == '\0' || !idStr::Icmp( modDir, BASE_GAMEDIR ) || !idStr::Icmp( modDir, OPENQ4_GAMEDIR ) ) {
-		return;
-	}
-
-	idFile *modCopy = fileSystem->OpenFileRead( fileName, false, modDir );
-	if ( modCopy == NULL ) {
-		return;
-	}
-	fileSystem->CloseFile( modCopy );
-
+	const char *topGameDir = cvarSystem->GetCVarString( "fs_game" );
 	const char *modBaseDir = cvarSystem->GetCVarString( "fs_game_base" );
+	const char *modDir = NULL;
+	if ( DeclLayer_IsModDir( topGameDir ) && DeclLayer_DirHoldsFile( fileName, topGameDir ) ) {
+		modDir = topGameDir;
+	} else if ( DeclLayer_IsModDir( modBaseDir ) && idStr::Icmp( modBaseDir, topGameDir ) && DeclLayer_DirHoldsFile( fileName, modBaseDir ) ) {
+		// the mod leaves the file to its base; layer beneath the base's copy
+		modDir = modBaseDir;
+		modBaseDir = "";
+	}
+	if ( modDir == NULL ) {
+		return;
+	}
+
 	const char *lowerDirs[] = { modBaseDir, OPENQ4_GAMEDIR, BASE_GAMEDIR };
 	for ( int i = 0; i < (int)( sizeof( lowerDirs ) / sizeof( lowerDirs[0] ) ); i++ ) {
 		const char *gameDir = lowerDirs[i];
@@ -3149,6 +3183,10 @@ byte *idDeclManagerLocal::GetMaterialTypeArray( const char *image, int &width, i
 	return MT_GetMaterialTypeArray( idStr( image ), width, height );
 }
 
+void idDeclManagerLocal::FreeMaterialTypeArray( byte *array ) {
+	Mem_Free( array );
+}
+
 const rvDeclEffect* idDeclManagerLocal::EffectByIndex(int index, bool forceParse) {
 	return (const rvDeclEffect*)DeclByIndex(DECL_EFFECT, index, forceParse);
 }
@@ -3166,7 +3204,9 @@ void idDeclManagerLocal::MakeNameCanonical( const char *name, char *result, int 
 	int i, lastDot;
 
 	lastDot = -1;
-	for ( i = 0; i < maxLength && name[i] != '\0'; i++ ) {
+	// openQ4: leave room for the terminator; a name of maxLength or more
+	// characters with no dot wrote it one past the caller's buffer
+	for ( i = 0; i < maxLength - 1 && name[i] != '\0'; i++ ) {
 		int c = name[i];
 		if ( c == '\\' ) {
 			result[i] = '/';
@@ -3997,8 +4037,18 @@ void idDeclLocal::ParseLocal( bool noCaching ) {
 			common->Warning( "You should precache: %s", GetName() );
 
 			idFile *stubSource = fileSystem->OpenFileRead( sourceFile->fileName.c_str() );
-			if ( stubSource != NULL ) {
-				char *sourceText = (char *)_alloca( stubLength + 1 );
+			// openQ4: the offset and length are numbers out of the decl text. They
+			// went straight to _alloca and Read, so a stub naming a huge or negative
+			// length overflowed the stack or read into it. Hold them to the file
+			// and take the buffer from the heap.
+			if ( stubSource != NULL && ( stubOffset < 0 || stubLength <= 0 ||
+					stubLength > stubSource->Length() - stubOffset ) ) {
+				common->Warning( "Packed decl stub for %s is outside %s (%d bytes at %d).",
+					GetName(), sourceFile->fileName.c_str(), stubLength, stubOffset );
+				fileSystem->CloseFile( stubSource );
+			} else if ( stubSource != NULL ) {
+				idTempArray<char> sourceTextBuffer( stubLength + 1 );
+				char *sourceText = sourceTextBuffer.Ptr();
 				stubSource->Seek( stubOffset, FS_SEEK_SET );
 				const int readBytes = stubSource->Read( sourceText, stubLength );
 				fileSystem->CloseFile( stubSource );
@@ -4044,7 +4094,7 @@ void idDeclLocal::ParseLocal( bool noCaching ) {
 	// as _ttfatlasx_; retained output-size pages use _ttfatlasr_. All exist
 	// only after runtime rasterization.
 	const bool generatedRetainedResource = type == DECL_MATERIAL && generatedDefaultText && IsImplicit() &&
-		( name.Icmp("_retainedsolid") == 0 || name.Icmp("_retainedmultiply") == 0 || name.Icmp("_retainedPauseScene") == 0 || name.Icmpn("_retained/_ttfatlas_",20) == 0 || name.Icmpn("_retained/_ttfatlasx_",21) == 0 || name.Icmpn("_retained/_ttfatlasr_",21) == 0 || name.Icmpn("_retainedLayer/",15) == 0 || name.Icmpn("_retainedMask/",14) == 0 || name.Icmpn("_retainedLinearMask/",20) == 0 || name.Icmpn("_retainedBlur/",14) == 0 || name.Icmpn("_retainedAtlas/",15) == 0 || name.Icmpn("_retainedMultiplyAtlas/",23) == 0 );
+		( name.Icmp("_retainedsolid") == 0 || name.Icmp("_retainedmultiply") == 0 || name.Icmp("_retainedPauseScene") == 0 || name.Icmpn("_retained/_ttfatlas_",20) == 0 || name.Icmpn("_retained/_ttfatlasx_",21) == 0 || name.Icmpn("_retained/_ttfatlasr_",21) == 0 || name.Icmpn("_retainedLayer/",15) == 0 || name.Icmpn("_retainedMask/",14) == 0 || name.Icmpn("_retainedLinearMask/",20) == 0 || name.Icmpn("_retainedBlur/",14) == 0 || name.Icmpn("_retainedAtlas/",15) == 0 || name.Icmpn("_retainedMultiplyAtlas/",23) == 0 || name.Icmpn("_retainedModel/",15) == 0 || name.Icmpn("_retainedModelResolve/",22) == 0 );
 	if ( common->IsInitialized() && !declManagerLocal.GetInsideLoad() && !openQ4_IsAnyToolActive() && !generatedRetainedResource ) {
 		common->Warning( "Loading non pre-cached %s decl %s", declManagerLocal.GetDeclNameFromType( type ), name.c_str() );
 	}

@@ -9,6 +9,71 @@ adds partial evidence for `FLOW-024`, `FLOW-047`, `FLOW-048`, `ART-030` and
 `REN-014` in the [requirement register](product-requirements.md); the
 remaining screen migrations and the final gates stay open.
 
+## 13 November 2026: the title's signal
+
+The title's backdrop now reaches the player as a display signal (user request:
+a dither and sci-fi digital faults that are interesting but not distracting,
+and a slight dimming).
+
+- **Dimming.** Black at 0.30 covers the levelshots, under the vignette and the
+  additive light band, so the band's olive light keeps its strength and the
+  menu leads (`field-dim`).
+- **Dither.** Over the pictures and their light, `field-dither` steps each
+  pixel's brightness between six levels, evenly spaced in its square root,
+  against an 8x8 Bayer threshold, mixed in at 0.60. It keeps the hue and a flat
+  area's mean brightness, and leaves black and white as they are. The cell is
+  one pixel of a 540-line view in whole pixels: 1 px at 720p, 2 px at 1080p.
+  The reticle grid, the bands and every control stay over it, undithered.
+- **Picture changes.** The levelshots change every 5000 ms as before, but by a
+  signal fault in place of the stock 2000 ms cross-fade. `field-signal`, beneath
+  the dither, tears from 120 ms before the cut, peaks at 0.85 just after it and
+  is at rest 520 ms on. Meanwhile the next picture catches at 0.40, then 0.80,
+  and holds by 420 ms, never falling back. Between changes the signal slips
+  five times a loop, 70–120 ms at 0.18–0.30.
+- **Menu moves.** `field-burst` resolves as the menu opens (0.85 to rest over
+  250 ms) and breaks up as the bands leave for a page, most as the page takes
+  the view and at rest by the hand-off at 550 ms. It settles over 480 ms as
+  they dock home.
+- **The fault.** A few wide bands and many thin rows tear sideways, square
+  blocks (24 across) hold as a 3x3 mosaic of themselves, and the red and blue
+  channels part, further in a torn row. Torn rows lift at most 15% and held
+  blocks 8%. Each whole number of `backdrop-glitch-phase` is another
+  arrangement; the timelines step it every 55 ms through a fault and hold it
+  between faults.
+- **Settings.** Reduced motion keeps the dither and drops every fault (the
+  tracks end at rest). Reduced flashing (`ui_reducedFlashing`) hides both
+  fault layers, because their arrangements change faster than 3 Hz, and keeps
+  the dither and the stepped picture changes. Where the renderer cannot read
+  the composed view (`ui_retainedSoftFocus` 0, the GLES renderer or the
+  opaque-backing option), none of the three layers is there and the pictures
+  show as drawn, dimmed.
+- **Cost.** The dither is one view copy and one full-view pass a frame. A
+  full-view, settled frame finishes it directly on the base surface, and a
+  fault adds a second pass only while it runs. On a debugoptimized build at
+  1280x720, the retained title measured 0.39 ms median CPU on OpenGL and 0.55
+  ms on Vulkan over 240 frames, at a steady 16.6 ms frame interval with no
+  backdrop fallbacks.
+
+The format additions are in [the document format](document-format.md):
+`backdrop-dither`, `backdrop-glitch` and `backdrop-glitch-phase`. The engine
+draws them with `glsl/retained_glitch.glsl` through
+`Host::GlitchBackdrop` and, for a full-view layer in a replayed frame,
+`Host::GlitchBackdropDirect`.
+
+[Visual specification 1.43](../ui-visual-design.md) records the title signal
+in section 13.8. Section 8 keeps the stock cross-fade as the measured
+reference, which the stock menus still play. Register revision 23 supersedes
+`MOT-011` by `MOT-017` and appends `MOT-018`, both pending.
+
+Validation: the native runtime test covers the filter, the property ranges,
+live values in replayed frames, the direct pass, rest and fallback. The host
+harness covers the view copy, the whole-window read, the parameters and a
+defaulted material. The material compiler compiles the shader through the
+Vulkan compiler, and the title's screen test plays a whole montage loop, the
+menu's moves, reduced flashing and reduced motion. Hidden engine captures on
+OpenGL and Vulkan at 1280x720 and 1920x1080 show the dither, a picture change,
+a page departure and return, and a still reduced-motion title.
+
 ## 11 October 2026: death and crash awakening
 
 The shared SP/MP view effect now layers death's existing 1800 ms colour drain
@@ -30,7 +95,7 @@ Camera departure or a skipped cinematic clears the state; death takes
 precedence, restore clears transient state, and Classic never submits it.
 
 The presentation remains below the HUD and uses the existing editable
-`view_effects.q4ui` gradients and backdrop filter. The generator is
+`view_effects.rui` gradients and backdrop filter. The generator is
 `tools/ui/build_retained_effects.py`. The production-method fixture
 `tools/tests/retained_view_effects.py` exercises the actual shared implementation
 with a controlled clock: death/revival, clock rollback, both accessibility
@@ -69,7 +134,7 @@ rejected runs.
 
 ## 7 October 2026: initialization, fourth level and view continuity
 
-`PrintLoadingMessage` now draws `initialization.q4ui` through an early retained
+`PrintLoadingMessage` now draws `initialization.rui` through an early retained
 view, before the ordinary GUI manager starts. The session fallback uses the
 same document. Stage text remains localized; the view retires when a menu or
 gameplay takes over, and Classic or an unavailable document uses the original
@@ -83,7 +148,7 @@ rejecting larger overlap errors.
 
 `retained_menu_levels.py` supplies the shared next-level band step, fitted
 breadcrumbs, label carry and reversible descent. Both campaign branches use
-`campaign_skill.q4ui`, including the existing campaign reload continuation.
+`campaign_skill.rui`, including the existing campaign reload continuation.
 The five localized difficulties and Turbo remain drafts until Start Game;
 Back discards them. Each arrival focuses the chosen difficulty, as Restart
 Level's page does. CHAPTERS (`chapter_view`) shows the campaign's levels in
@@ -196,7 +261,7 @@ Validation is retained locally under `.tmp/ui-fixes/`:
 - `accepted-gl` and `accepted-vk`: hidden windowed `game/airdefense1` captures,
   `in_mouse 0`, no host input, using the engine's `screenshot`. Scope compass,
   rail ammo and nail lock states render over the actual map. The live machinegun
-  reports `.q4ui → .gui → .q4ui` as the gate changes. No retained rendering
+  reports `.rui → .gui → .rui` as the gate changes. No retained rendering
   errors remain; the existing non-precache declarations and the generated scope
   material's first-use non-precache notice are not rendering failures.
 - `scopes-4x3/report.json`: the reusable scope capture harness also passes at
@@ -246,15 +311,16 @@ present every screen exactly as before. Developer commands that name a
 document explicitly (`testGUI`, `ui_retainedPreview`) remain the runtime's
 test and preview tools and load it regardless of the gate.
 
-`ui_retainedSystem` opts into the SYSTEM page, which `ui_retained` includes
-only once every setting of the stock SYSTEM page works there, so the default
-never loses one. The session lists the stock settings the page has no control
-for in `RETAINED_SYSTEM_MISSING_SETTINGS`, now empty, and those it has a control
-for that cannot yet do what the stock page did in
-`RETAINED_SYSTEM_INCOMPLETE_SETTINGS`: a Performance Preset cannot be applied
-([SYSTEM resolution rows](system-resolution-rows.md#the-gate)). The window and
-custom size fields take typed digits since committed characters reach
-retained fields. The gate test derives both lists from the code.
+`ui_retained` includes the SYSTEM page (SETTINGS > DISPLAY) while every
+setting of the stock SYSTEM page works there, so the default never loses one.
+The session lists the stock settings the page has no control for in
+`RETAINED_SYSTEM_MISSING_SETTINGS`, and those it has a control for that cannot
+do what the stock page did in `RETAINED_SYSTEM_INCOMPLETE_SETTINGS`. Both are
+empty since 10 November 2026, when a Performance Preset began to apply there
+([SYSTEM resolution rows](system-resolution-rows.md#the-gate)), so the gate
+opens the page. The gate test derives both lists from the code, and a reason
+that returns closes the gate again. `ui_retainedSystem` opens the page
+regardless, also with `ui_retained 0`.
 
 `ui_retainedMultiplayer` likewise opts into the multiplayer menu card, which
 covers the game's in-match menu; `ui_retained` includes it only once none of
@@ -343,7 +409,7 @@ The documents are generated by `tools/ui/build_retained_screens.py`, which
 cites the specification section behind each measured value. Regenerate them
 after editing the script; `--check` fails when an output is stale.
 
-- **Title** (`guis/menu/title.q4ui`, section 9 and 13.7). Framing bands with
+- **Title** (`guis/menu/title.rui`, section 9 and 13.7). Framing bands with
   their rim light, the lit field (vignette, additive light band, reticle grid),
   the backdrop levelshot montage, the additive wordmark and the multiplied
   Quake emblem with its 0.20 rim light. A glint runs around the emblem every
@@ -352,7 +418,10 @@ after editing the script; `--check` fails when an output is stale.
   stays put. Reduced motion (`ui_retainedReducedMotion`) hides the glint and
   keeps the rim. The backdrop, the light and grid, and the framing bands lean
   up to 6 dp away from the pointer, deeper layers further, while the content
-  stays fixed (section 13.8 depth). The session publishes the pointer's
+  stays fixed (section 13.8 depth). The pictures are dimmed and reach the
+  view through an ordered dither, and each picture change and each of the
+  menu's moves is a brief signal fault ([the title's signal](#13-november-2026-the-titles-signal)).
+  The session publishes the pointer's
   place, or a held look stick's deflection while it leads (menu focus moves
   with the other stick), and reduced motion holds the layers still.
   CONTINUE leads the navigation when a save exists and its
@@ -441,7 +510,7 @@ after editing the script; `--check` fails when an output is stale.
   - **Strogg.** The Strogg page keeps the construction with #FF9000 frames,
     #FF9900 markers, an R_Strogg heading and the STROGG NET serial. Its
     return plays the translation again.
-- **Strogg pause** (`guis/menu/pause_strogg.q4ui`, section 13.7 and the atlas
+- **Strogg pause** (`guis/menu/pause_strogg.rui`, section 13.7 and the atlas
   Strogg pause). After Kane's stroggification the pause takes the Strogg
   family; it offers the same actions, level block and confirmations.
   - **Frame.** The bands keep their frame but trade the 45-degree notches for
@@ -544,13 +613,35 @@ after editing the script; `--check` fails when an output is stale.
   shipped language each fits its two lines, which the gate test measures
   from `lowpixel.ttf`. The name strip darkens the message line so it reads
   over any levelshot.
-- **Single Player and Campaign** (`guis/menu/singleplayer.q4ui` and
-  `campaigns.q4ui`, sections 8 and 9, the sub-page level of 1.10). The Single
+- **Single Player and Campaign** (`guis/menu/singleplayer.rui` and
+  `campaigns.rui`, sections 8 and 9, the sub-page level of 1.10). The Single
   Player page titles itself in the top band's slot at 39,19 u, where the
   title's carry lands. Its Campaign and Arena sections each open a
   sub-page, Arena the [Arena page](#arena-page). The page arrives with the
   focus on CAMPAIGN and the Campaign sub-page on the campaign being played,
   QUAKE 4 unless it is the expansion:
+  - **Section summaries.** Each section summarizes itself in the content
+    column while it is the subject (section 13.7): the plate under the
+    pointer, or the focused one after keys, a controller or arrival. The
+    column shows that section's sentence in the description's place, and the
+    page's description for BACK or with no subject. A control's feedback
+    reaches only its own subtree, so each plate names its section as a
+    `detail` and the document's cardless detail definition keeps the runtime's
+    subject in `summary.section`, which the column binds ([interaction
+    contract](interaction.md#detail-cards)). CAMPAIGN stands over the newest
+    save's levelshot, the one CONTINUE shows, and ARENA over the match its
+    page would open on; the session publishes both as the page opens
+    (`summary.campaign.shot`, `summary.arena.shot`), read as precaches, and a
+    levelshot still waiting for the front end's idle frames is read there
+    instead. The picture stands 140x105 u at 395,77 u, over the column under
+    the docked top band, and shows only while the session names one, while
+    the column's text stays clear of it, and never in a tall view, where the
+    column stands under the plates. On Campaign, NEW GAME stands over the
+    active campaign's first level and CHAPTERS over the furthest it has
+    reached (`summary.newgame.shot`, `summary.chapters.shot`). The pictures
+    show only while the campaign chosen there is the active one, since the
+    other's levels are not mounted. QUAKE 4, THE AWAKENING and BACK keep the
+    column's word on the campaigns.
   - **Sub-page state.** The top band stands one notch pitch (97 u) further
     toward the trailing edge while the bottom band stays docked. The parent
     title is the crumb in the band's thin span at 39,12 u and 0.40, cut at
@@ -750,7 +841,7 @@ than the presented home screen.
   backdrop passes and fallbacks. The SYSTEM page's Apply/Keep/Revert
   confirmation and unapplied-changes dialogs soften the screen beneath them
   too, keeping their 0.6 backing as the fallback
-  (`tools/ui/update_system_soft_focus.py`).
+  (`tools/ui/retained_system.py`).
 
 ## Pictures and precaching
 
@@ -788,7 +879,7 @@ each quiet fallback.
 ## Load Game page
 
 LOAD GAME on the title and on the Marine pause opens
-`guis/menu/loadgame.q4ui` (FLOW-004), generated by `tools/ui/retained_saves.py`.
+`guis/menu/loadgame.rui` (FLOW-004), generated by `tools/ui/retained_saves.py`.
 The Strogg pause opens the same page in the Strogg family
 ([Strogg pause pages](#strogg-pause-pages)).
 
@@ -920,7 +1011,7 @@ of this changes the save format.
 
 ## Save Game page
 
-SAVE GAME on the Marine pause opens `guis/menu/savegame.q4ui` (FLOW-004), also
+SAVE GAME on the Marine pause opens `guis/menu/savegame.rui` (FLOW-004), also
 generated by `tools/ui/retained_saves.py`. The title has no game to save, and
 the Strogg pause opens the Strogg family's page
 ([Strogg pause pages](#strogg-pause-pages)).
@@ -973,7 +1064,7 @@ the Strogg pause opens the Strogg family's page
 
 ## Restart Level page
 
-RESTART LEVEL on the Marine pause opens `guis/menu/restartlevel.q4ui`,
+RESTART LEVEL on the Marine pause opens `guis/menu/restartlevel.rui`,
 generated by `tools/ui/retained_difficulty.py`. The Strogg pause opens the
 Strogg family's page ([Strogg pause pages](#strogg-pause-pages)), and the
 title has no level to restart.
@@ -1004,8 +1095,8 @@ title has no level to restart.
 
 After Kane's stroggification the pause's SAVE GAME, LOAD GAME and RESTART
 LEVEL open the same three pages in the Strogg family (section 13.7):
-`guis/menu/savegame_strogg.q4ui`, `loadgame_strogg.q4ui` and
-`restartlevel_strogg.q4ui`, generated with the Marine pages by
+`guis/menu/savegame_strogg.rui`, `loadgame_strogg.rui` and
+`restartlevel_strogg.rui`, generated with the Marine pages by
 `tools/ui/retained_saves.py` and `retained_difficulty.py` (their `STROGG`
 family).
 
@@ -1082,7 +1173,7 @@ and resumes.
 
 ## Arena page
 
-ARENA on the Single Player page opens `guis/menu/arena.q4ui`, generated by
+ARENA on the Single Player page opens `guis/menu/arena.rui`, generated by
 `tools/ui/retained_arena.py`: the Arena campaign's browser as Single Player's
 second sub-page (section 9 "Arena Campaign", FLOW-011), in the sub-page state
 Campaign holds, titled ARENA under the SINGLE PLAYER crumb, over the stock
@@ -1180,17 +1271,20 @@ page's backing.
 
 ## Demos page
 
-DEMOS on the title opens `guis/menu/demos.q4ui` (FLOW-013), generated by
+DEMOS on the Multiplayer page goes one level deeper to
+`guis/menu/demos.rui` (FLOW-013, FLOW-050), generated by
 `tools/ui/retained_demos.py`: the Load Game page's construction for the demo
-library that openQ4's legacy browser (`guis/demo_menu.gui`) shows. In game,
-during playback, or when the page cannot present, the legacy browser opens
-as before; playback keeps its legacy controls.
+library that openQ4's legacy browser (`guis/demo_menu.gui`) shows. During
+playback, or when the sub-page cannot present, the legacy browser opens over
+the Multiplayer page and returns to it; playback keeps its legacy controls.
+Until 2 November 2026 the title's plinth carried DEMOS and the page stood at
+the page level ([Demos as a Multiplayer sub-page](#demos-as-a-multiplayer-sub-page-2-november-2026)).
 
-- **Hand-off.** As the Load Game page's, from the title: the bands dock and the
-  page presents at 550 ms over the title's montage. Nothing carried DEMOS from
-  the plinth, so the page's own title fades in with its panel and backing
-  (content.in), as a stock page's does. The page loads with the stock menus at
-  startup.
+- **Hand-off.** As Create Server's, from the Multiplayer page: the page's
+  plates fade while it sweeps away, MULTIPLAYER becomes the crumb, the band
+  steps and DEMOS carries to the step's foot, and at 350 ms the sub-page
+  presents with its panel and backing fading in (content.in). Back climbs
+  out onto DEMOS. The page loads with the stock menus at startup.
 - **Composition** (sections 9 and 13.13). The selected demo's map in the stock
   preview, 183x137 u at 25,78 u (its levelshot as the pause's level block
   finds it; render demos have no map and show the generic picture), with its
@@ -1229,7 +1323,7 @@ as before; playback keeps its legacy controls.
 ## Restart screen
 
 When the player dies in single player and the respawn wait runs out, the game
-reports the death (`died`), the level unloads, and `guis/menu/restartmenu.q4ui`
+reports the death (`died`), the level unloads, and `guis/menu/restartmenu.rui`
 (FLOW-005, generated by `tools/ui/retained_death.py`) presents in place of the
 stock `guis/restart.gui`.
 
@@ -1254,7 +1348,7 @@ stock `guis/restart.gui`.
 
 ## Credits page
 
-CREDITS on the title opens `guis/menu/credits.q4ui`, generated by
+CREDITS on the title opens `guis/menu/credits.rui`, generated by
 `tools/ui/retained_credits.py`, as LOAD GAME opens its page.
 
 - **Source.** The generator reads openQ4's stock `p_credits` for its layout and
@@ -1288,7 +1382,7 @@ CREDITS on the title opens `guis/menu/credits.q4ui`, generated by
 
 ## Multiplayer page
 
-MULTIPLAYER on the title opens `guis/menu/multiplayer.q4ui`, generated by
+MULTIPLAYER on the title opens `guis/menu/multiplayer.rui`, generated by
 `tools/ui/retained_mp_page.py`, as LOAD GAME opens its page: the stock
 Multiplayer page's level (section 9 "Menu levels", FLOW-050).
 
@@ -1297,19 +1391,31 @@ Multiplayer page's level (section 9 "Menu levels", FLOW-050).
   lands, the sections on the home navigation plates from 181 u (the stock
   page's first button) with BACK under them, and the page's description in
   the content column at 395,190 u. The sections are the stock page's GAME
-  BROWSER as JOIN GAME, CREATE SERVER, and SETTINGS as PLAYER SETUP (section
-  13.7's name, which keeps it apart from the title's SETTINGS). The stock
+  BROWSER as JOIN GAME, CREATE SERVER, DEMOS (the demo library, which
+  section 9 puts here) and SETTINGS as PLAYER SETUP (section 13.7's name,
+  which keeps it apart from the title's SETTINGS). The stock
   FRIENDS LIST, which the stock menu hides and nothing handles, is gone. The
   generator fails when a language's label or description would not fit.
   Arriving from the title focuses JOIN GAME, the primary action.
+- **Summaries.** As on the Single Player page, each section summarizes
+  itself in the content column while it is the subject, and BACK, or no
+  subject, keeps the page's description. CREATE SERVER stands over the
+  levelshot of the map it would host (`si_map`), which the session publishes
+  as the page opens (`summary.create.shot`) and takes out of the idle-frame
+  queue; JOIN GAME, DEMOS and PLAYER SETUP have no levelshot that fits.
+  Player Setup's editor hides the column and its picture.
 - **Sections.** CREATE SERVER goes one level deeper to the retained
-  [Create Server sub-page](#create-server-sub-page), and JOIN GAME to the
-  retained [Join Game sub-page](#join-game-sub-page) where the session offers
-  it; otherwise, and for PLAYER SETUP, a section opens its stock page. The
-  page leaves as
-  the stock Multiplayer page leaves for one: its plates fade over 150 ms while
-  it sweeps 640 u toward the trailing edge over 300 ms, the title and prompts
-  going with them. At 500 ms the legacy menu takes the screen in its
+  [Create Server sub-page](#create-server-sub-page), JOIN GAME to the
+  retained [Join Game sub-page](#join-game-sub-page) and DEMOS to the
+  retained [Demos page](#demos-page) where the session offers them. PLAYER
+  SETUP edits in place: the sections give way to its editor
+  ([Player Setup edits in place](#player-setup-edits-in-place-2-november-2026)).
+  Where a sub-page cannot present, JOIN GAME and CREATE SERVER open their
+  stock pages, DEMOS opens the legacy demo browser over the page, and a
+  Player Setup whose preview cannot present opens the stock Settings page.
+  The page leaves for a stock page as the stock Multiplayer page leaves for
+  one: its plates fade over 150 ms while it sweeps 640 u toward the trailing
+  edge over 300 ms, the title and prompts going with them. At 500 ms the legacy menu takes the screen in its
   Multiplayer page state. The session first runs the menu's timelines up to
   now, then writes `desktop::curr` 3 (which keeps the menu's `onActivate` from
   resetting it home), `desktop::active` 1 and the page (`desktop::dest` 14,
@@ -1334,13 +1440,14 @@ Multiplayer page's level (section 9 "Menu levels", FLOW-050).
   screen keeps a main menu that lacks one of its pages.
 - **Captures.** `multiplayer` opens the page, CREATE SERVER and its BACK, JOIN
   GAME's retained browser on the LAN source (`openq4_browser source lan`, so
-  no master server is asked) and its BACK, PLAYER SETUP and its BACK, then
-  BACK to the title; the stock pages' BACK runs through `openq4_guiAction`.
+  no master server is asked) and its BACK, PLAYER SETUP and its CLOSE, then
+  BACK to the title. `playersetup` edits a player in place, and `demos` and
+  `demosback` go down to the Demos page and climb back out.
 
 ## Create Server sub-page
 
 CREATE SERVER on the Multiplayer page goes one level deeper to
-`guis/menu/createserver.q4ui`, generated by `tools/ui/retained_create_server.py`,
+`guis/menu/createserver.rui`, generated by `tools/ui/retained_create_server.py`,
 as Single Player's CAMPAIGN goes to Campaign (section 9 "Menu levels",
 FLOW-050). It offers everything the stock page does, so it is the default
 under `ui_retained`: the session's list of what it lacks
@@ -1426,10 +1533,176 @@ there only `ui_retainedMultiplayer 1` offers the page.
   climbs back; `createserverstart` chooses Team DM and starts a listen server
   on the loopback, following the reloaded module.
 
+## Spectate on Join Game (3 November 2026)
+
+Section 13.7's list pattern puts Join, Spectate and Favorite in the prompt
+bar. The bar's raised section leaves 214 dp before BACK, while the three
+prompts need about 335 dp in English and 390 in German and Spanish, so, as
+the Menu and View glyphs already do, the actions stay on the plates and the
+glyphs sit on what the buttons press (FLOW-050, INP-011):
+
+- **SPECTATE** (`join_spectate`, the stock `#str_200195` in every language)
+  stands between JOIN SERVER and the favorite toggle, ending where they end,
+  in the 44.5 dp between them, and is enabled while a server is chosen. Its
+  Accept verb is SPECTATE (`check_page_prompts` fits it in every language).
+  `joinSpectate` connects to the chosen server as JOIN SERVER does, with the
+  player's `ui_spectate` userinfo set to Spectate; JOIN SERVER sets it back
+  to Play, so one watched join does not make the next one watch.
+- **The stick presses.** A press of the left stick runs a document's
+  `onLeftStick` and of the right stick its `onRightStick` (the adapter's
+  `TabKey`, with the face buttons' rules: once per press, never with Ctrl or
+  Alt or while a field is edited). Join Game spectates on the left stick and
+  toggles the favorite on the right, while a server is chosen and no dialog
+  is open. Each plate shows its stick 8 dp past its trailing end for a
+  controller (`stick_glyph`: LS and RS for Xbox and Nintendo, L3 and R3 for
+  PlayStation, Steam Deck and generic controllers, a cap seen from above
+  with a doubled rim); the keyboard has no key for them and shows none.
+- **Tall views** stand SPECTATE in a row of its own over the favorite toggle,
+  aligned with it, and the list's actions move up by that row.
+
+`ui_retained_adapter.py` presses both sticks (declared or not, repeated,
+with Alt, while editing), `ui_retained_gate.py` follows SPECTATE's connect
+and `ui_spectate` beside JOIN SERVER's, the mp-pages native test checks the
+plate's place, the glyphs per family and the events, and the
+`join-stick-glyphs` capture forces each family through Prompt Style.
+
+## Chapters as a level of its own (3 November 2026)
+
+Section 13.7's menu levels give Campaign a campaign choice and then two
+children, New Campaign (the difficulty) and Chapters (the reached missions),
+and its fourth level says every child route beneath a sub-page uses the same
+helper. The retained menus now follow it (FLOW-050):
+
+- **Campaign** (`campaigns.rui`) holds QUAKE 4 and THE AWAKENING as a
+  choice, the chosen one marked with the orange rail the difficulty page
+  uses (`campaign.awakening`, the campaign being played when the page
+  opens; THE AWAKENING only where its content is ready). Accept on either
+  chooses it and moves the focus to NEW GAME (`#str_200000`, the stock New
+  Game label). NEW GAME and CHAPTERS (`campaignNew`, `campaignChapters`) go
+  one level deeper through `child_transition`: NEW GAME carries the chosen
+  campaign's label from its row into the title slot, as Accept on the
+  campaign did before, and CHAPTERS carries its own (`detailEnterChapters`).
+  Every arrival focuses NEW GAME, or CHAPTERS coming back from it
+  (`from_chapters`).
+- **The difficulty page** (`campaign_skill.rui`) keeps its difficulty,
+  Turbo, START GAME and BACK and loses its CHAPTERS plate and the in-place
+  view. With the chapters gone it grows a fixed amount, so in tall views it
+  takes its column in every portrait view that holds it (visual
+  specification 1.36), at 0.906 at 200 % text.
+- **CHAPTERS** (`chapters.rui`, `retained_menu_levels.chapters_document`) is
+  the levels list in the fourth level's frame under the SINGLE PLAYER and
+  CAMPAIGN crumbs, titled CHAPTERS. Its rows, picture, name, explanation,
+  START CHAPTER, text size and tall view are the ones the difficulty page
+  held. Each arrival focuses the chosen level, or the first. BACK and Back
+  (`campaignChaptersBack`) climb to Campaign onto CHAPTERS. A chapter started
+  fresh, without its autosave, takes the current difficulty, since the page
+  has none of its own.
+- **The session** routes both children through `BeginRetainedCampaignSkill`
+  (detail targets 3 and 4 for CHAPTERS and the climb back onto it), and
+  `SelectCampaign`'s engine reload into The Awakening continues with
+  `campaignSelect awakening chapters` onto CHAPTERS. Where the CHAPTERS page
+  cannot present, or under reduced motion, the change hands over at once, and
+  the stock campaign page with its own CHAPTERS stands in. The classic menus
+  keep that page.
+
+`ui_retained_gate.py` follows both routes (the choice, cancellation,
+drafts, publication, a pick and a start at the current difficulty, the climb
+back onto CHAPTERS, reduced motion and the missing documents),
+`campaign_chapters.py` pins the documents and verbs, and the native screens'
+continuity, page prompts and text-scale checks cover the new page. The
+`campaignskill` capture walks Campaign, NEW GAME, Back, CHAPTERS and Back.
+
+## Section summaries (3 November 2026)
+
+Section 13.7 says a section that leads deeper summarizes itself in the
+content column, with a levelshot where one fits, until Accept opens it.
+Single Player, Campaign, Multiplayer and SETTINGS now do (FLOW-050): each
+section's sentence (`#str_231552` to `#str_231557`, `#str_231571` to
+`#str_231576`) takes the description's place while it is the subject.
+CAMPAIGN, ARENA, NEW GAME, CHAPTERS and CREATE SERVER stand over a levelshot
+the session publishes as the page opens. BACK, Campaign's QUAKE 4 and THE
+AWAKENING, and SETTINGS' LOAD DEFAULTS keep the description.
+[Single Player and Campaign](#screens), the
+[Multiplayer page](#multiplayer-page) and the
+[SETTINGS page](#the-settings-page-26-october-2026) describe the pages.
+
+- **Why a detail state.** A control's feedback reaches only its own subtree,
+  so a plate cannot light a node in the content column. The document format's
+  detail definition now takes an optional card: without one, the runtime only
+  writes the subject's detail to its state (`summary.section`), and the
+  column's bindings show that section's summary. The subject is the plate
+  under the pointer while the pointer moved last, else the focused one,
+  so the pointer and the keys reach the same summary
+  ([interaction contract](interaction.md#detail-cards)).
+- **Pictures.** The levelshot stands 140x105 u at 395,77 u, over the column
+  under the docked top band. It shows only while the session names one and
+  the column's text, grown, stays clear of it, and never in a tall view. The
+  session reads it as a precache and takes it out of the idle-frame queue
+  (`Session_PublishSummaryShot`). ARENA's comes from
+  `idArenaCampaign::SelectedLevelshot`, the match the Arena page would open
+  on. NEW GAME's and CHAPTERS' come from `CampaignSummaryShots`: the active
+  campaign's first level and the furthest one reached. Only the active
+  campaign's levels are mounted, so they show only while the campaign chosen
+  on the page is the active one.
+
+`UiDocumentTest` accepts the cardless definition, `ui_retained_gate.py`
+checks the published pictures and their precaches, the menus, pages and
+mp-pages native groups walk the subjects and the column's text scale, and
+the `summaries` capture walks the four pages at 16:9 and 9:16.
+
+## Demos as a Multiplayer sub-page (2 November 2026)
+
+Section 9 makes the demo library a section of the Multiplayer page that
+opens a sub-page, as Join Game and Create Server do, and section 13.7 keeps
+the title's plinth to MODS, UPDATES, CREDITS and EXIT. The retained menus now
+follow it (FLOW-050):
+
+- **The Multiplayer page** holds JOIN GAME, CREATE SERVER, DEMOS and PLAYER
+  SETUP on the home navigation plates from 181 u, BACK under them, and its
+  description names all four (`#str_231550`, in every shipped language).
+- **DEMOS** goes one level deeper through the shared change of level
+  (`subpageEnterDemos`, `RETAINED_SUBPAGE_DEMOS`): the library is published
+  as the page leaves, and at 350 ms the Demos page presents in the sub-page
+  frame (`retained_subpage.subpage_document`) under the MULTIPLAYER crumb with
+  DEMOS at the step's foot. Back climbs out over 300 ms onto DEMOS. Its list,
+  filters, details, PLAY, DELETE and REFRESH are unchanged.
+- **The title** loses its DEMOS link: the plinth carries MODS, UPDATES,
+  CREDITS and EXIT, and the session no longer takes a `demos` request from
+  the home. The legacy main menu, the `demoMenu` command and Escape during
+  playback keep the legacy browser.
+- **Fallback.** During playback, or where the sub-page is not installed,
+  cannot load or stops drawing, DEMOS opens the legacy demo browser over the
+  Multiplayer page, which its close returns to.
+
+`ui_retained_gate.py` follows the route (the library published while the page
+leaves, nothing else taken meanwhile, Back onto DEMOS, paging, the legacy
+browser in its three cases), and the native screens' pages and mp-pages
+groups check the five plates, the new description and the sub-page frame.
+Engine captures on OpenGL at 16:9 (`demos`, `demosback`, `multiplayer`) show
+the page, the descent and the return with the focus on DEMOS.
+
+## Player Setup edits in place (2 November 2026)
+
+PLAYER SETUP on the Multiplayer page has edited in place since 28 October
+2026 (`tools/ui/retained_player_setup.py`): the sections and description give
+way to the editor's NAME and CLAN TAG fields, the MODEL choice with PREVIOUS
+and NEXT pages through the installed catalog, the preview's rotation, the
+rail colors and BACK, beside the animated player model the
+[model scene](document-format.md#model-scenes) draws. Each change applies at
+once and reads back from its CVar; a choice made against a catalog or value
+that has since changed is refused with a notice. BACK, or Escape, closes the
+editor onto PLAYER SETUP. Where the preview cannot present, the stock
+Settings page opens instead.
+
+The `playersetup` capture (OpenGL, 16:9) typed a name, chose the next model,
+set a rail colour and turned the preview, each read back (`ui_name`,
+`ui_model`, `ui_hitscanTint`), and closed onto PLAYER SETUP. The editor keeps
+its 100 % rows at larger text sizes and the 4:3 composition in a tall view.
+
 ## Join Game sub-page
 
 JOIN GAME on the Multiplayer page goes one level deeper to
-`guis/menu/joingame.q4ui`, generated by `tools/ui/retained_join_game.py`, as
+`guis/menu/joingame.rui`, generated by `tools/ui/retained_join_game.py`, as
 CREATE SERVER goes to Create Server (section 9 "Menu levels" and "Lists",
 FLOW-050). It is the stock browser (`p_mp_browse`) on the sub-page frame the
 two share (`tools/ui/retained_subpage.py`). It offers every control the
@@ -1577,9 +1850,12 @@ verb or node, or to that list; the stock PunkBuster column's sort is exempt
   `join.detail.player0`-`10`, `join.detail.setting0`-`6`, read as players'
   text) and the row it describes (`join.detail.row`), and the card shows only
   while that matches the subject, so it never shows another server's details
-  for a frame. The card is the stock 270x186 u: a black body at 0.9 with an
-  olive border, cut at its lower-leading corner and bevelled at its
-  upper-trailing one; the address in Lowpixel 14 dp; PLAYERS and SERVER
+  for a frame. The card is the stock 270x186 u, 30 u taller for the server's
+  name: a black body at 0.9 with an olive border, cut at its lower-leading
+  corner and bevelled at its upper-trailing one; the server's name in full
+  (`join.detail.name`), which its row cuts with an ellipsis, on up to two
+  Lowpixel 14 dp lines (section 13.13's detail area shows what a row
+  truncates); the address under it at 0.7; PLAYERS and SERVER
   SETTINGS at 0.4 over 11 player and 7 setting lines in Profont 13 dp on the
   stock 12 u pitch; and olive dividers at 0.32 as the stock draws them. It
   sits under the focused row (over it near the view's edge), or beside the
@@ -1691,6 +1967,1310 @@ them ([joined lines](#joined-lines-and-capitals-24-october-2026)). The continue 
 like every prompt ([prompt glyphs](#prompt-glyphs)). The wait for continue
 redraws the screen each frame, so touching a controller or the mouse switches
 it. The session no longer publishes its own `loading_controller`.
+
+## Empty states (24 October 2026)
+
+Section 13.13 gives an empty list a heading, one sentence saying why and an
+action row that fixes it. The lists now carry the action:
+
+- Load and Save Game: while a filter hides every save, the empty state says
+  none matches and offers CLEAR FILTERS under its sentence, in NEW GAME's
+  place on the Load page (`load-empty-clear`, `save-empty-clear`, the
+  family's filter plate and the session's `saveListClear`). Unfiltered, the
+  Load page keeps NEW GAME at the title.
+- Demos: while a filter hides every demo, CLEAR FILTERS (`demo_emptyclear`)
+  clears it and asks for the list again.
+- Join Game: the empty line gains a heading, NO SERVERS or NO MATCHING SERVERS
+  (`#str_231537`, `#str_231538`, in every shipped language), and the fix:
+  GET NEW LIST when the scan holds no server, CLEAR FILTERS when the filters
+  or a search hide them all. CLEAR FILTERS is the session's new
+  `joinClearFilters`, which clears the NOT FULL, NOT EMPTY and NO PASSWORD
+  tags, the game type, the mod and the player search at once
+  (`idServerScan::ClearFilters`, one re-filter). A running scan shows its
+  status instead.
+
+The rows show only while their condition holds, so a list with entries and a
+running scan are unchanged. The native page tests check each row's condition,
+place and request, and the gate's session harness checks that one request
+clears every Join Game filter. Captures at 16:9 in English and Russian
+show the rows and the lists they bring back.
+
+Evidence: `.tmp/ui/empty-actions/validation-evidence.json`, SHA-256
+`b6ac9bfa909d37afecfa59d210f880116dcbb3db8cb8810af29596ee6744e47f`.
+
+## The CONTROLS page (25 October 2026)
+
+The settings screen's CONTROLS button, and the multiplayer menu's Controls
+hand-off (`fromMp_toControls`, routed as GAME OPTIONS' is), open a retained
+CONTROLS page built like the other settings pages
+(`tools/ui/retained_controls.py`, `guis/menu/settings/controls.rui`). It
+carries the stock page's 49 bindings in its order, its four tabs as the
+page's tabs (MOVEMENT, WEAPONS, ATTACK/LOOK and OTHER); see
+[the settings sub-pages](#the-settings-sub-pages-31-october-2026) for its
+layout. Each row names the action over
+the keys bound to it, which the session publishes as the language names the
+keys and joins a list (`Session_RetainedList`), or the stock page's word for
+none. A hint on the heading line (`#str_231545`, in every language) says
+how to change one.
+
+Accept on a row waits for a key, the row saying so (`#str_07000`), and the
+session takes the next key before the page sees it
+(`idSessionLocal::RetainedControlsKey`, in `MenuEvent`), as the stock binding
+field did: Escape, Start or Back cancel; Backspace or Delete clear the row;
+any other key binds, an action keeping at most two keys as the stock
+`bindunbindtwo` did. Delete or Backspace on a row, or the west face button
+(`onSecondary`), clears it. Each change also refreshes the stock page's key
+names. `testControlsKey <key>` stands in for a key pressed on the page, so
+captures drive the wait without touching a device.
+
+The stock settings screen opened on its CONTROLS panel, where the CONTROLS
+button hides. While the retained CONTROLS page is available it now arrives
+on no panel, titled SETTINGS, with every button showing and the stock rows'
+hit targets hidden (`anim_settingsIn`), so its buttons choose a page as a
+menu's do: CONTROLS, GAME OPTIONS and AUDIO their retained pages, DISPLAY
+the stock panel (the retained SYSTEM page where opted into) and LOAD
+DEFAULTS the stock dialog. Back from a page returns to the screen as it
+was. Captured from the title in English and German, through CONTROLS and
+through the stock DISPLAY panel. The
+[SETTINGS page](#the-settings-page-26-october-2026) now stands in for the
+screen and its LOAD DEFAULTS dialog; the stock screen still shows a stock
+panel the page sends it to, and serves where the page cannot.
+
+`openq4-ui-retained-controls` checks the 49 rows, the keys shown, the wait,
+the clear and Back; the gate pins the bindings to the stock page and the
+session's table, the two-key rule, the cancel keys and the routes. Captured
+at 16:9 in English and Turkish and at 9:16, with the multiplayer route and
+the fallback.
+
+## The GAME OPTIONS page (25 October 2026)
+
+The settings screen's GAME OPTIONS button opens a retained page while the
+retained screens are on, built as the AUDIO page is:
+`tools/ui/retained_game.py` builds `guis/menu/settings/game.rui` in the
+settings sub-page that `tools/ui/retained_settings_rows.py` shares between
+the settings pages. It carries every row of the stock page, in the stock
+order and text, in eight sections: GENERAL, MOUSE INPUT, CONTROLLER,
+CROSSHAIR, HUD, GAMEPLAY, VIEW WEAPON and VIRTUAL REALITY. The three headings
+the stock page lacked (`#str_231542` to `#str_231544`) are each language's
+own section names from its Section list, in capitals. The sections stand on
+five tabs, which took the place of the Section row on 31 October; see
+[the settings sub-pages](#the-settings-sub-pages-31-october-2026).
+
+The 73 rows that name a CVar read it back through the page's CVar state and
+set it with `settings.player.set`, which the adapter allows for exactly what
+the stock control offered (`FindPlayerSetting`): a slider's range, a check
+box's Boolean, or a list's values. A list whose values have a fraction
+(Invert Mouse, the VR haptics and vignette) compares the CVar's text, as the
+stock list does, since a float CVar reads back inexactly; for the same reason a
+slider with a fraction shows its CVar rounded to its places. The rows the stock
+page computes go through the session (`HandleRetainedGameRequest`), applied
+through the stock main menu's own choices so the two pages agree: Gun
+Position, Force Pro Skins, Set Crosshair (a slider over the custom crosshairs
+with the chosen one's picture, usable while Crosshair is Custom), Corpse Time
+(Custom shows when the delay matches no preset and is never offered) and
+Language. Language reloads the language and the menus as the stock list
+does; the page stays, translated, with the focus on Language, and BACK then
+returns to the main menu's home, where the reload restarts the stock menu.
+
+BACK and the back input (`gameBack`) return to the settings screen and its
+handler; a page that is missing or stops drawing opens the stock page from
+then on, as AUDIO does. The multiplayer menu's Game Options hand-off
+(`fromMp_toGameoptions`, which moves the main menu straight to that panel
+rather than pressing the button) has its own route, as SYSTEM's does: with
+the page available the main menu comes up at its home and the session opens
+the page over it (`openRetainedGameFromMp`), so BACK returns there; a page
+that cannot open sends `fromMp_toGameoptionsStock`, the stock route, and the
+button keeps the retained page while it is available. Captured from the menu
+event, on a listen server through the in-game menu's own GAME OPTIONS button,
+and with a broken page.
+
+`openq4-ui-retained-game` checks the document's rows and verbs, the tabs and
+their columns, CVar rows setting their CVars, a colour list's stock value, the custom
+crosshair's lock, Custom never offered, the focus after a language reload,
+Back and a portrait fit. The gate compiles the route against its doubles and
+pins each computed row to its stock choice, the language list to the stock
+one and every CVar row to a stock control and an adapter rule. Captured at
+16:9 in English and Russian and at 9:16, with the fallback; each run switches
+the language to German on the way.
+
+## The AUDIO page (25 October 2026)
+
+The settings screen's AUDIO button opens a retained AUDIO page while the
+retained screens are on. `tools/ui/retained_audio.py` builds
+`guis/menu/settings/audio.rui` in the settings sub-page (see
+[the settings sub-pages](#the-settings-sub-pages-31-october-2026)), so the
+page adds no art and no strings of its own. It carries every row of the stock page, in
+the stock order and with the stock text:
+
+| Section | Rows |
+| --- | --- |
+| LEVELS | Volume, Music Volume and Dialogue Volume, 0 to 100% |
+| DEVICES | Sound System (Default, OpenAL) and Sound Device, the sound system's devices (up to 16) |
+| EFFECTS | EAX ADVANCED HD; Surround Speakers and Headphone HRTF (Auto, Off, On); Dialogue Subtitles; Subtitle Size, 100 to 200%; Subtitle Background, 0 to 100%; Speaker Names; Untranscribed Speech (AUD-07, 13 November 2026) |
+
+Each row asks the session with its own value verb (`audioVolume` through
+`audioSubtitleUntranscribed`, allowed by the adapter's `SessionMenuValueCommand`),
+and the session applies the value at once, as the stock controls do. The
+levels and subtitle rows set their CVars. Sound System, Sound Device and
+Headphone HRTF run the stock page's `sound drivar`, EAX `sound eax` and
+Surround Speakers `sound speakers`, which restart the sound system and may
+answer with the stock message box. The session then publishes every value
+back (`PublishRetainedAudio`), so the page shows what the engine holds: EAX
+that the device refuses reads back off. The device list is the stock choice's
+own (`idSoundHardware_OpenAL::BuildDeviceChoiceStrings`), its quoted items
+read with their escapes; a chosen device the system no longer lists stays in
+the list, marked unavailable, as on the stock page.
+
+BACK and the back input (`audioBack`) return to the settings screen and the
+handler that opened the page. A page that is missing or stops drawing opens
+the stock page instead, from then on in the session (`retainedStock`), as the
+SYSTEM page falls back; with `ui_retained 0` the stock page opens as before.
+
+`openq4-ui-retained-audio` checks the document's verbs, the readback, a
+slider step, the check boxes, the device list unfolding and folding without a
+request, Back and a portrait fit. The gate compiles the session code against
+its doubles: the route, the readback from a quoted device list, each verb's
+CVar and command, malformed and stale requests, Back and both fallbacks.
+Captured at 16:9 in English and German and at 9:16, with the fallback.
+
+## The SETTINGS page (26 October 2026)
+
+SETTINGS on the title or the single-player pause now hands off to a retained
+page, `guis/menu/settings.rui` (`tools/ui/retained_settings_page.py`), as
+MULTIPLAYER hands off to its page (`BeginRetainedPage`): the home docks its
+bands and carries SETTINGS into the title slot, and at 550 ms the page
+presents. It is the stock settings screen's level of the menu: CONTROLS, GAME
+OPTIONS, DISPLAY, AUDIO and LOAD DEFAULTS on the home's navigation plates in
+the stock order and words, BACK under them, and one line in the content
+column saying what the page is for (`#str_231546`, in every language).
+CONTROLS, GAME OPTIONS, DISPLAY and AUDIO summarize themselves there while
+each is the subject ([section summaries](#section-summaries-3-november-2026));
+LOAD DEFAULTS and BACK keep that line, which names the defaults.
+
+| Button | Opens |
+| --- | --- |
+| CONTROLS, GAME OPTIONS, AUDIO | Their retained sub-pages, one level deeper; Back climbs out onto the button |
+| DISPLAY | The retained SYSTEM page where it is on, otherwise the stock screen on its DISPLAY panel |
+| LOAD DEFAULTS | The stock dialog's question in its words; YES restores the defaults as the stock YES did, NO closes it |
+| BACK, the back input | The title or the pause, as it was |
+
+Each button is a session verb (`settingsControls` through `settingsDefaults`
+and `settingsBack`, in the adapter's `SessionMenuCommand` allowlist). A page
+that cannot open, and DISPLAY without the SYSTEM page, send the page away as
+the Multiplayer page leaves for a stock page: its plates fade over 150 ms as
+it sweeps toward the trailing edge, and at 500 ms the stock settings screen
+takes over on that panel (`RETAINED_SETTINGSPAGE stock dest=<n>`). Back from
+the stock screen returns here (`settingsOpen`) onto the button that left. A
+page that is missing or stops drawing leaves the stock screen to SETTINGS,
+which then opens as before, as with `ui_retained 0`.
+
+LOAD DEFAULTS' YES runs the stock dialog's commands (`cvar_restart`, the
+selection sound, `resetdefaults` and `s_restart`). `cvar_restart` resets
+every CVar, the log's included, so the capture sets the log again after it.
+
+`openq4-ui-retained-settings` checks the buttons, their verbs, the question,
+YES and NO, the return onto each button and a portrait fit. The gate compiles
+the session code against its doubles: the section table against the
+generator, each route, the stock hand-off and its return, the defaults
+commands against the stock dialog's, and Back to the title before and after
+a stock panel. Captured at 16:9 in English and German and at 9:16 from the
+title, with the defaults, and from the pause and back to it.
+
+### Main-checkout verification, 28 October 2026
+
+The uncommitted SETTINGS work was recovered from the earlier UI worktree into
+the main checkout. Its Strogg-pause route incorrectly selected the Strogg Load
+Game slot before it looked up the hub; SETTINGS now uses its own document and
+returns to the same pause family. The gate covers that route and missing-page
+fallback. The portrait native check uses the document's actual canvas height
+and minimum width, as the engine does, and checks label bounds: section 9's
+navigation plates deliberately bleed off the leading edge.
+
+The optimized main build and six native settings/menu/pointer suites pass.
+Current OpenGL captures cover the title route, the defaults confirmation and
+reset, and both Marine and Strogg gameplay pauses. Vulkan captures cover both
+gameplay pauses. German portrait captures cover the hub, its confirmation,
+stock DISPLAY return and a broken-document fallback. The reset reads mouse
+sensitivity back as 5, its declared default, after setting it to 9.
+
+Two Vulkan front-end runs and their two retries exited with code 4294967295,
+without an engine error or new crash report; they are retained as failures.
+The retry's engine, renderer and SP/MP module hashes did not change. After
+coordinating exclusive runtime windows with the preset and multiplayer chats,
+both front-end cases pass on Vulkan too: six title-route captures and the
+defaults reset capture, with unchanged before/after module hashes. This does
+not establish the cause of the earlier exits or erase their failed evidence. A lazy
+`player_marine_mp_ui` declaration warning remains in the gameplay logs.
+All output comes from registered engine `screenshot` commands in hidden,
+windowed processes with mouse/controller input disabled. No host input or OS
+screen capture was used. Evidence is under `.tmp/retained-ui-completion/`;
+this is a bounded working-copy checkpoint, with no product acceptance.
+
+## The pop-up black frame (5 November 2026)
+
+Every pop-up now carries an opaque black frame (visual specification 1.38, the
+product owner's rule). It adds to each construction and changes nothing else:
+
+- **Modal confirmations** (`confirmation()` in `build_retained_screens.py`:
+  every confirmation, notice, list and entry dialog) trace the silhouette's
+  outline in black at 1.00, 3 dp wide, on top of the glow; the 0.70
+  silhouette, the glow and the lit margin around it are unchanged. In the
+  Strogg family the frame is 4.5 dp beneath the orange rail.
+- **The title's tab.** The frame fills the title slot in black from the raised
+  top line behind the title and steps down to the slot's floor 10 dp past the
+  title's end, at 45 degrees (Strogg 30). The tab's width follows the running
+  language's title (`per_language` on `sys_lang`), capped where the slot's
+  trailing flank begins. It is a child of the frame layer, so it enters and
+  leaves with it; the Strogg tab carries the rail along its top and step.
+- **The DISPLAY page's dialogs** (`retained_system.py`) and **every dropdown
+  list** (`choice_popup` in `retained_mp_menus.py`) gain a 4 dp black stroke
+  beneath their plate or body, so 2 dp of black shows outside their own
+  outline or border.
+
+All 65 retained native suites and the retained gate pass. Engine captures
+show the Admin page's Kick confirmation on Vulkan, and the Strogg Exit
+confirmation, the DISPLAY page's unapplied-changes dialog and an open Game
+Options list on OpenGL (`.tmp/ui-roadmap/frame2-vk/`, `.tmp/ui-roadmap/frame2-gl/`,
+`.tmp/ui-roadmap/frame2-list/`). The UI register's binding of the visual
+specification was already stale before this change (it matches neither form
+of the earlier text), so the specification's new hash waits for a register
+increment with the other stale bindings.
+
+## Opaque Menu Backing (5 November 2026)
+
+The opaque-backing option, which covers the screen behind the retained
+menus' dialogs and pause with the stock 0.94 scrim instead of the softened
+view, was a CVar only (`ui_retainedOpaqueBacking`). It is now a row in Game
+Options > HUD, after Reduced Flashing, on both the retained page and the
+stock one (`set_game_opaquebacking`). The label is `#str_231592` in all
+twelve languages. The stock page's later rows move down one 24 px step,
+with its scroll range (77), content height (2162) and section jumps. The
+adapter allows the CVar as a player setting. The stock page's
+Cinematic Shake row, added without a settings-registry entry, now has one,
+and `settings_menu_coverage.py`'s scroll pins follow both rows.
+
+An engine capture on OpenGL opens Game Options > HUD from the title and
+toggles the row: the CVar reads 0, then 1, then 0 again
+(`.tmp/ui-roadmap/opaque-gl/`). The native Game Options, Settings,
+safe-area and pages suites pass.
+
+## The settings sub-pages (31 October 2026)
+
+CONTROLS, GAME OPTIONS and AUDIO were drafted as full-screen panels that
+filled the view with as many columns of large cards as it held. They now
+follow the main menu's design: each is a sub-page of the SETTINGS page, built
+as Create Server is, and no page shows more than two columns of rows.
+
+- **Frame.** `tools/ui/retained_settings_rows.py` puts each page in the
+  sub-page frame (`retained_subpage.py`): the top band one notch on, SETTINGS
+  as the crumb in the band's thin span, the page's title at the step's foot,
+  and the bottom band docked with the prompt bar's Select and Back. A backing
+  at the stock page backing's 0.6 darkens both columns, faded in over the
+  leading margin. AUDIO's title is now the SETTINGS page's own AUDIO label,
+  so the label that carries matches it.
+- **Tabs.** A page's sections are tabs (section 13.7) in the Escape card's
+  strip (section 14.18) across the content's top, from 44 u and 46 u down,
+  clear of the stepped band: the active
+  tab's rise, flare and shoulder, the broken baseline and its wash, and the
+  Q and E keycaps at its ends, which show the shoulder buttons for a
+  controller. Q, E, the shoulder buttons or a click switch tabs, wrapping at
+  the ends; the pages cross-fade over 150 ms and the new tab's first row
+  takes the focus. Rows on other tabs take no input. A page short enough for
+  one screen has no strip, only Create Server's header band with its
+  columns' headings.
+- **Columns.** Each tab holds at most two columns of 287 u, 13 u apart, of
+  section 7 setting rows (`retained_mp_menus.value_row`, as Create Server's)
+  on the stock 24 u pitch from 87 u, at most 14 to a column. The values line
+  up in one value column, placed so that every label fits in two lines in
+  every shipped language: one for all of GAME OPTIONS, one per tab on
+  CONTROLS (the keys bound to an action get the room its labels leave) and
+  one per column on AUDIO (the device names get theirs). A label that a
+  language needs two lines for takes the 14 dp face. The generator fails when
+  a tab label, heading or row label would not fit, or a column would
+  overflow.
+- **Navigation.** Up and Down read down the first column and on down the
+  second, then wrap; Up from the first row reaches the tab. Left and Right
+  cross to the row beside on a row with no value to change (sliders and lists
+  keep them).
+
+| Page | Tabs and columns |
+| --- | --- |
+| CONTROLS | MOVEMENT, WEAPONS, ATTACK/LOOK, OTHER; each tab's bindings split over two columns, the key hint on the heading line |
+| GAME OPTIONS | GENERAL (general / gameplay and view weapon), MOUSE INPUT, CONTROLLER (sticks and look / rumble, gyro, touch and prompts), HUD (HUD / crosshair), VIRTUAL REALITY |
+| AUDIO | No tabs: LEVELS and DEVICES / EFFECTS |
+
+GAME OPTIONS lost its Section row: the tabs do its job. After a language
+reload the page returns to GENERAL, on Language, from whichever tab was
+showing. The sliders show their value as Create Server's and the in-game
+Settings page's do; the fine ones also take a typed number (below).
+
+The SETTINGS page goes one level deeper to each, as Multiplayer goes to
+Create Server (`BeginRetainedSubpage`, with the new
+`RETAINED_SUBPAGE_SETTINGS_*` kinds): its plates fade and sweep, SETTINGS
+becomes the crumb, the band steps one notch and the section's label carries
+to the step's foot, where the sub-page presents at 350 ms. Back plays the
+sub-page's leave and the SETTINGS page returns onto the section at 300 ms;
+Back while it goes deeper reverses the change. Reduced motion places each
+level at once. A sub-page that cannot open at the hand-over leaves the stock
+settings screen to show its panel, as before. From the stock settings screen
+and the multiplayer menu's routes the pages still open and close at once.
+
+`openq4-ui-retained-controls`, `-game` and `-audio` check the canvas, the
+tabs, the columns, the column-major navigation and Up to the tab, a tab's
+rows refusing focus while another is current, and the language reload's
+return; `openq4-ui-retained-settings` checks the SETTINGS page's deeper and
+reverse events. The gate drives the descent, the Back and the stock
+fallback at the hand-over against its doubles. The `settings-subpages`
+capture scenario walks the SETTINGS page into each sub-page and every tab.
+
+### Portrait views and typed numbers (31 October 2026)
+
+- **Portrait.** A view of 3:4 or taller rearranges each tab instead of
+  shrinking its two columns into the width (section 13.3's compact width: one
+  content column; section 13.14 rules out a portrait layout that only shrinks
+  the landscape one). The second column stands under the first in one column
+  across the content, its rows, headings and the page's note at 587/287 (about
+  2.05) times their landscape size, and the column scrolls between the tab
+  strip and the bottom band: a 9:16 view shows about twenty rows, with the
+  wheel or the focus revealing the rest. The runtime's new view source
+  (`"view": "aspect"`, [bindings](bindings.md)) makes the switch below 0.76;
+  bindings on every length in a tab's rows carry it, and the rows' vector art
+  is drawn in fractions of its box so it scales with them. The frame, the tab
+  strip and the prompt bar keep the narrow-view fit; AUDIO's header band gives
+  way and its headings stand in the column like the others. Up and Down read
+  the same order as before; Left and Right on a CONTROLS row still cross to the
+  row beside it, now in the other half of the column. Views taller than 4:3
+  also give the rows' area their extra height (`fit_narrow`'s stretch), the
+  strip and headings staying at the top.
+- **Typed numbers.** A GAME OPTIONS slider with more than a hundred steps has a
+  typed number after it (`retained_settings_rows.entry_row`): mouse
+  sensitivity, CPI, acceleration, its offset, curve and cap, the gyro and
+  touchpad sensitivities and the gun's field of view and X, Y and Z offsets. It
+  takes any value in the slider's range to the slider's places (the number
+  control's new `decimals`, or whole numbers) through the same
+  `settings.player.set` action, and the adapter acknowledges it once the CVar
+  reads it back. Text it cannot take shows the field's own range over the row's
+  label in the error colour: `#str_231560` ("Enter a number from %s to %s.") in
+  every shipped language, the runtime filling in the bounds to the field's
+  places ([numeric fields](numeric-fields.md)); generation fails if a
+  language's message would not fit the label's two lines. The number follows
+  its slider in Up and Down, and Left returns to the slider.
+</content>
+</invoke>
+
+`openq4-ui-retained-controls`, `-game` and `-audio` also check each page at
+9:16 (one column across the content, its rows taller than at 16:9, the
+focused last row scrolled into the rows' area, two columns again at 16:9),
+and the game test a typed sensitivity: a third decimal place refused, 7.25
+committed and settling once the CVar reads it back.
+`openq4-ui-retained-screens-menus` checks the view source and
+`openq4-ui-number-runtime` the decimals policy and the range message. The
+`settings-subpages` capture scenario adds the refused value and the
+controller tab's scrolled last row.
+
+## The SYSTEM page as a settings sub-page (31 October 2026)
+
+The opt-in SYSTEM page (`ui_retainedSystem`) was the last drafted full-screen
+panel: a hand-authored 8.4 MB document that twelve `update_system_*.py`
+scripts patched region by region, its bands and columns of large cards
+filling a wide view. It is now the SETTINGS page's DISPLAY sub-page in the
+construction CONTROLS, GAME OPTIONS and AUDIO use, generated by
+`tools/ui/retained_system.py` with the other retained screens
+(`build_retained_screens.py`, 2.2 MB). The twelve scripts and
+`system_rendering_controls.py` are retired, and CI checks the page with
+`build_retained_screens.py --check` like the rest.
+
+| Tab | First column | Second column |
+| --- | --- | --- |
+| GRAPHICS | Performance Preset, Auto-Detect, Rendering backend, Rendering device, Renderer Fallback and its fallback line, Restart renderer (while a change waits), the active renderer and the device notice | INTERFACE: UI scale, Text size, UI Aspect, Reset UI sizes and the fit note |
+| SCREEN | DISPLAY: Display Device and Expand Across Displays (with several displays), the span's reason line, Fullscreen, Borderless Window, Fullscreen Policy, MSAA, V-Sync | DISPLAY SIZING: Window Width and Height, Display Resolution, the custom-size hint, Custom FS Width and Height, Refresh Rate |
+| IMAGE QUALITY | IMAGE QUALITY: Brightness, the five Enable rows, Bloom, SSAO, HDR Tonemap, Post AA Mode, Resolution Scale | RENDERING: Force ambient light, Ambient brightness, CRT Emulation, Irradiance Volumes, Preload Light Grids with its help and the map's light-grid status |
+
+- **What it keeps.** Everything the page did is unchanged: the settings
+  service's `settings.system.*` operations and its `settings.*` state, the
+  draft every row edits, APPLY CHANGES, the 15-second Keep or Revert
+  confirmation and the unapplied-changes question with their scrolling bodies
+  at large text sizes, the Menu button's Apply, Performance Preset and
+  Auto-Detect, the renderer back end and device lists, the display,
+  resolution and refresh lists, the typed window and custom sizes, and the
+  typed numbers paired with Brightness and Ambient brightness. Every control
+  keeps its id, value, action, options and availability; a one-off
+  comparison against the hand-authored document matched every state, action,
+  program, presentation variable and binding, apart from the tab condition
+  each row's availability now carries.
+- **Layout.** Section 7 rows on the 24 u pitch from 87 u in at most two
+  columns, 12 slots to a column so that APPLY CHANGES (a primary plate, as
+  Create Server's START) and the service's message (or the typed numbers'
+  message) stand under them. Status and help lines are notes under their
+  row, one to three lines, and the generator fails when one would not fit in
+  any shipped language. Slider rows end in their typed number; size rows are
+  the field. Every list unfolds within the page (`settings-body`).
+- **Dialogs.** The Keep or Revert and unapplied-changes dialogs soften the
+  page (or, with soft focus off, scrim it at 0.6) and hold it still: no tab
+  changes, no pointer on the page, until they close.
+- **Navigation.** As on the other sub-pages: Up and Down read down the first
+  column and on down the second, Up from the first row reaches the tab, Q, E
+  or the shoulder buttons switch tabs. The page opens on GRAPHICS with the
+  focus on Performance Preset.
+
+DISPLAY on the SETTINGS page now goes one level deeper to the page where it
+is on (`RETAINED_SUBPAGE_SETTINGS_SYSTEM` in `RETAINED_SETTINGS_SUBPAGES`,
+`subpageEnterDisplay`), and its Back, once the draft is settled
+(`UI_RetainedSettingsCanReturn`), climbs out onto DISPLAY
+(`ReturnSystemSettings` calls `BeginRetainedSubpage`). The page is still the
+unique document the session loads at the hand-over and frees on leaving; one
+that cannot open leaves the stock settings screen its panel. From the stock
+SYSTEM button and the multiplayer route it opens and closes at once, as
+before. It stays opt-in: Performance Preset's effects still have no apply
+path (`RETAINED_SYSTEM_INCOMPLETE_SETTINGS`).
+
+The SYSTEM native page tests, the static SYSTEM checks (presets, number
+fields, the capture contracts), the session gate (descent, Back over a
+settled and an unapplied draft, the reversal and the stock fallback) and the
+SYSTEM route harness cover it. The `system-optin` (every tab and a list
+unfolded), `system-menu-apply` and new `settings-system` (the descent and
+Back) capture scenarios pass at 16:9 (OpenGL, English), 4:3 (Vulkan, German)
+and 9:16 (OpenGL). A portrait view first scaled the page's two columns down
+(`portrait=False`); see the next section for the single column it now takes.
+
+When this landed the rows kept the 24 u pitch whatever the text size and the
+prompt bar's Back left a 4:3 screen at 200 %; the next section closes both.
+
+## Settings rows follow the text size (31 October 2026)
+
+The settings sub-pages kept their rows on the 24 u pitch whatever the text
+size, so above 100 % the text the runtime enlarged outgrew its rows, and the
+prompt bar's BACK ran off a 4:3 screen at 200 %. Section 2's text-scale
+contract (100-200 % independently of furniture, labels and rows reflowing)
+now holds on CONTROLS, GAME OPTIONS, AUDIO and DISPLAY.
+
+- **Rows.** A new read-only view source, `{"view": "text"}`, publishes the
+  text size the runtime applies to font lengths (`Viewport::TextRatio()`,
+  1 to 2). Above 100 % a tab takes the portrait layout's single scrolling
+  column, and every length in its rows grows by the text size
+  (`retained_settings_rows.grown()`), so each row is the 100 % row scaled:
+  labels keep their two lines, values their box, sliders, check boxes,
+  lists and typed numbers their proportions. The column scrolls between the
+  strip and the bottom band; DISPLAY's message and APPLY CHANGES stay under
+  it. A tall view keeps its own size, which already exceeds 200 %.
+- **Furniture.** Text in fixed slots keeps its authored size at every text
+  size (`build_retained_screens.fixed_text()`): the prompt bar on every page
+  (so BACK stays on the screen), the settings tab strip, APPLY CHANGES' label
+  and every sub-page's crumb and title. The dialogs, the footer message and
+  the lists keep following the text size.
+- **DISPLAY in portrait.** The SYSTEM page dropped `portrait=False`: a
+  portrait view now stands each of its tabs in the single column too.
+- **Lists on scaled rows.** A list whose rows the scaling leaves a fraction
+  of a pixel tall (25.3105 px at 9:16) never settled once it scrolled: the
+  wanted offset alternated between two values that round to different
+  pixel strings, so each pass moved the content and the scroll stayed
+  unmeasured. `ValueControlView` now keeps the offset it applied for the
+  opening while a new one lies within 0.01 px of it.
+
+Captured at 200 % on OpenGL English 16:9 and Vulkan German 4:3, 150 % on
+OpenGL 9:16 and 16:9, and 100 % (every tab of the four pages, the descent
+and Back). The native page tests check every row, label, value, heading and
+note of every tab at 100, 150 and 200 %, the stacked column, the strip, the
+prompt bar and APPLY CHANGES.
+
+## Menu levels follow the text size (31 October 2026)
+
+The page-level menus still overflowed above 100 % text: at 200 % the home
+navigation plates' labels outgrew the plates, the content column's
+description ran past the docked bottom band, page titles clipped in the top
+band's slot, the title's plinth links ran into one another and the
+confirmations' bodies ran under their actions (the 4:3 German SETTINGS page
+showed most of these at once). Section 2's text-scale contract now holds on
+the title, both pauses, SETTINGS, Single Player, Campaign and Multiplayer
+(visual specification 1.32).
+
+- **Furniture keeps its size.** Text that names a slot of the frame keeps its
+  authored size at every text size (`build_retained_screens.fixed_text()`):
+  the navigation plates' labels on the stock 30 u pitch (Marine and Strogg),
+  which also carry into the title slot; every page title, crumb and carried
+  label; the plinth's links; every prompt bar, the title's and the pauses'
+  too; a confirmation's title and its action plates; the level block's
+  header, level name and objectives heading; and the session's notice plates.
+- **Content reflows.** Above 100 % a content column's description widens to
+  the 4:3 view's 32 dp margin (224 u from 395 u) and its lines grow with the
+  text; the column keeps its place beside the first plate while the running
+  language's lines fit above the docked bottom band (420 u) and otherwise
+  rises as far as they need, never past the docked top band (60 u). The
+  home's message line runs on to the same margin; where the running
+  language's sentence needs a second line, or CONTINUE's save title and
+  detail (on lines tightened from 24 to 20 and 17 dp of the text size, a
+  long one ending in an ellipsis at the margin) need the room, the plinth
+  steps down to clear them, short of the prompt bar. A
+  confirmation's body of known text grows the dialog by what its lines need
+  past the stock box: the frame, the glows and the actions move with it and
+  the dialog stays centred. In the level block the picture gives its room to
+  the lines (it shrinks to nothing at 200 % and is hidden from 190 %), the
+  difficulty, objectives and time lines grow, and the time in the mission
+  wraps onto a second line over the save's age; the card keeps its size.
+- **Generation guards it.** Every binding that reads the text size must give
+  its node's authored value at 100 % in every shipped language
+  (`check_text_bindings`), so the 100 % documents present as before; it
+  caught the Arena's RESET PROGRESS link, whose label was resized after its
+  plate was built (`link()` now takes the size). Generation also fails where
+  a shipped language's description, message line, dialog body or time lines
+  would outgrow its room at 200 %.
+
+The native page tests (`CheckPageTextScale`) check, at 100, 150 and 200 % on
+16:9, 4:3 and 9:16 views, that every shown text of each of the seven
+documents stays on the screen, that furniture keeps its authored size, the
+content column's box and descriptions, the title's message lines above the
+plinth and the plinth above the prompt bar, the level block's lines in order
+inside the card, and the exit, quit and LOAD DEFAULTS questions with their
+bodies above their actions; and that every node lies where it did once the
+text returns to 100 %.
+
+Captured from a candidate runtime (114 scenario runs, 658 engine
+screenshots, every run complete): the title, SETTINGS, Multiplayer and
+Single Player scenarios at 200 % on 4:3 in all twelve shipped languages; the
+pause at 200 % 4:3 in English, French, German, Hungarian and Russian; all
+five at 200 % on 16:9 with Vulkan (English, German, Russian) and on 9:16
+(English, French, Ukrainian); 150 % in Hungarian on 4:3, 16:9 and 9:16 and in
+English on 16:9; 100 % in English on 16:9 and German on 4:3; and CONTINUE at
+200 % 4:3 in English and French, where a long save description ends in an
+ellipsis at the margin and the French plinth steps down for its two-line
+Multiplayer sentence.
+
+Evidence: `.tmp/page-text-scale/validation-evidence.json`, SHA-256
+`3f5d2df857c0b4b7511ca509bbe68a4ede7bbff0c151b83579ff9ece2ea7faed`.
+
+Not covered: the Multiplayer page's PLAYER SETUP editor, the Mods dialog's
+list, the pause's Objectives page and the list and form pages (Load and Save
+Game, Restart Level, Demos, Credits, Arena, Create Server, Join Game and the
+Campaign skill page) keep their 100 % rows at larger text sizes. Their
+confirmations' bodies grow with the shared dialog, and their titles, plinth
+links and prompt bars keep their size.
+
+## List pages follow the text size (2 November 2026)
+
+At a text size above 100 % the list pages' rows kept their 20 u pitch while
+the runtime enlarged their text, so a save's or a server's name sat half
+outside its row and was cut off, and the selected save's or demo's details
+ran into one another and into the plates under them. Section 2's text-scale
+contract now holds for the lists of Load and Save Game (Marine and Strogg),
+Demos, Join Game and Create Server (`LAY-004`):
+
+- **Rows.** Each row, pager row included, is its 100 % height times the text
+  size, with its cells, lights and rule (`retained_saves.grow_rows`), so the
+  enlarged text keeps its line and the list scrolls through fewer rows at a
+  time. A pager row's marker keeps its size, centred. Above 100 % a name,
+  location, map or date past its column ends in an ellipsis (section 2:
+  metadata may truncate) instead of being cut.
+- **Details.** On Load Game and Demos the selected item's lines under the
+  picture stand each on a line of its own above 100 % (Load's time moves
+  under its date) at the lines' pitch times the text size, their foot kept
+  over the section plates, and end in an ellipsis where a value runs past
+  the column. The picture gives them its room, shrinking about its top
+  leading corner with its aspect kept, and the error strip stays on its foot
+  and grows upward (`grow_details`), as the pause's level block does.
+- **Empty states.** The sentence takes the lines the running language's
+  longest sentence needs at the running size, never less than its box, and
+  NEW GAME or CLEAR FILTERS moves down by what it grew (`grow_empty`).
+- **Furniture.** The list headings, the filter tags and the sort and refresh
+  buttons, the section plates (LOAD GAME, DELETE GAME, PLAY, DELETE, REFRESH,
+  SAVE GAME), the empty states' headings and actions, and Save Game's name
+  field keep their size (`fixed_text`). On Join Game and Create Server
+  everything but the list's rows keeps its size for now: Join Game's
+  sources, mod and game type spinners, filters, status, actions and details
+  card, and Create Server's headings, options, ADVANCED OPTIONS and CREATE
+  SERVER.
+- **Tall views.** The rows keep growing with the text in a view of 3:4 and
+  taller, two lines each; the selected item's lines beside the picture keep
+  the tall view's own size there, as the settings rows do, since the plates
+  under them leave no room to grow.
+- **At 100 %** every property of the seven documents evaluates exactly as
+  before in landscape and tall views (English and German checked), and the
+  Demos captures compare pixel-identical with the previous build's.
+
+The native pages group checks Load Game and Demos at 100, 150 and 200 % on
+16:9 and 4:3 (`CheckListTextScale`): rows and their cells at the 100 % row
+times the text size, the cells' ellipsis, the detail lines in order under
+the picture and above the first plate's band, the picture's aspect,
+furniture at its authored size, every shown text on the screen, and every
+node back in place at 100 %. Engine captures on OpenGL at 200 %: 16:9 for
+Load Game (with its filtered empty state), Save Game, Demos, Join Game and
+Create Server, and 9:16 for Load Game.
+
+Not covered: Player Setup, the Mods dialog, the pause's Objectives page,
+Create Server's options and Join Game's other controls (which keep their
+size), Restart Level, Credits, the Arena page and the campaign skill page
+keep their 100 % rows; the scrollbar's wheel step stays one 100 % row.
+
+## The remaining pages follow the text size (3 November 2026)
+
+Section 2's text-scale contract (`LAY-004`) now holds on the retained pages
+the list increment left: furniture keeps its size (`fixed_text`), content
+grows with the text in the room its frame leaves, and no essential action
+leaves the screen.
+
+- **Setting rows** (Create Server's options and its advanced dialog, Player
+  Setup, Join Game's FIND PLAYER/CLAN): a column that cannot widen stacks
+  each row above 100 % (`retained_mp_menus.stack_row`): the row grows with
+  the text, its label runs across the row on the lines the running language
+  needs (two where a long translation does), and the value, check box,
+  slider or field stands under it from the label's edge, a choice's value
+  ending in an ellipsis past the row (its list shows it whole). Check boxes,
+  chevrons and slider tracks keep their size; a choice's options grow with
+  the text. Create Server's options and advanced rows scroll in their
+  column, as Player Setup's already did; a lone entry field (JOIN IP
+  ADDRESS) grows in its place. The entry dialogs, the Arena's reset question
+  and its ledger grow with what they hold, as a confirmation grows with its
+  body (`confirmation`'s `contents_grow`).
+- **Player Setup's rail colour** keeps its swatches' size, under its label;
+  PREVIOUS, NEXT, CLOSE and the heading keep theirs. The model's name and the
+  notice grow.
+- **Restart Level** (both families): the chosen difficulty's description
+  runs on to the 4:3 view's margin and takes the lines the running language
+  needs, and RESTART LEVEL moves down under it; the plates keep their size.
+- **The campaign's difficulty** grows its description as a page's content
+  column does (`reflow_details`, which now takes a lone label whose column
+  starts elsewhere than 395 u), and TURBO's value keeps its size. In
+  CHAPTERS the levels' rows grow (`grow_rows`), the chosen level's name and
+  explanation grow under the picture, which gives them its room down to the
+  docked bottom band (and gives way where too little is left), and START
+  CHAPTER and BACK stand side by side under the levels instead.
+- **Objectives**: an objective's title takes the lines it needs to hold what
+  its two lines held at 100 %, and its description wraps on in its column,
+  so the plate grows; both stay over the back bar, which darkens no further
+  (text widened past it washed out over a bright view). The empty state's
+  line and plate grow; each completed objective's row grows, its title
+  ending in an ellipsis. The heading, COMPLETED and the serial keep their
+  size.
+- **MODS**: the mods' rows grow, and the selected mod's details stand on a
+  pitch that grows from the same foot over the actions, the list scrolling
+  through fewer rows; NAME, VERSION and the details' labels keep their size.
+- **Credits**: a screen is a timed composition that cannot reflow into more
+  screens, so each grows as one, lines, pitch and letters, by the text size
+  or as far as its lines stand between the title and the prompt bar and end
+  before the 4:3 view's margin, whichever is less (from about 1.05 times on
+  the fullest screens to 2.1 on the shortest).
+- **Join Game**: the scan's status grows upward from its place, the filter
+  row and the list's foot moving up with it, and runs on to CLEAR SORTING
+  while no player search's tag follows it; the empty state's sentence
+  wraps onto the lines it needs, its action moving down; the details card
+  grows as one with the text, its headings keeping their size. The sources,
+  spinners, filter tags, headings and actions keep their size.
+- **Arena**: the chosen match's name, description and info grow under its
+  levelshot, which gives them its room from its foot (and gives way, with
+  its best-result badge, where too little is left); DIFFICULTY, its steps
+  and START MATCH move down only as far as the lines still need. The
+  match's and the tier's descriptions keep the three lines the stock boxes
+  give them, so at 200 % a long one shows less of itself than at 100 %
+  (a known limit: the column has no room for more). The briefing grows down
+  the matches' column, its static rule giving way where it would cross the
+  bottom band (the path above it says the same); the progress line wraps
+  onto a second line under the ladder so that its count stays whole. The
+  entrance card grows as one, up to 1.25 times, which the canvas holds.
+- **Tall views.** Restart Level, the campaign's difficulty and its chapters
+  follow the text in their tall column too, and take it only in a portrait
+  view that holds it at the running size (`TallLayout.fits` now takes the
+  heights at 150 and 200 %); in the views between, their landscape
+  arrangement stands. Their chapters' list shows two levels at least at
+  150 % and one at 200 % in the shortest such view. Player Setup gains a
+  tall arrangement in the Multiplayer page's column: the heading and rows
+  across the column up to 1.6 times their size, the notice under them, and
+  the model preview filling the rest of the height with the figure centred
+  and its name under it. Credits' names and the Arena's content keep the
+  tall view's own size there, as the list pages' details do.
+- **At 100 %** every property evaluates as before in landscape and tall
+  views (the bindings diffed against the previous documents at view.text 1
+  over twelve aspects and every language), but for property defaults made
+  explicit (an `overflow: auto` on two rows columns that their rows exactly
+  fill, `text-overflow: clip`, `display: block`), vector art converted to
+  fractions of the same box, Player Setup's new tall arrangement, and tall
+  font sizes of newly fixed furniture that differ from the old rounded
+  constants by less than 0.0001 dp. `fit_narrow` now carries a binding on a
+  part's `top` over to its centred offset.
+
+The native groups check each page at 100, 150 and 200 % on 16:9, 4:3 and
+the 0.78 and 9:16 portrait views (`CheckTextScaleCase`): chains of parts that
+must stand one under another without overlapping, parts that must stay
+inside their row or dialog, essential controls and every shown text outside
+a scrolling body on the screen, furniture at one size (its authored size in
+landscape), and every node back in place at 100 %. Credits' lines also stay
+between the title and the prompt bar and grow by no more than the text.
+Engine captures on OpenGL at 200 %, 16:9 and 9:16, are listed in the
+release-completion record.
+
+## Menu levels in tall views (31 October 2026)
+
+In a portrait or rotated window the menu levels shrank the 4:3 composition
+into a narrow band, leaving most of the height empty. In a view of 3:4 and
+taller (the runtime's `view.aspect` source below 0.76) the title, both
+pauses, SETTINGS, Single Player, Campaign and Multiplayer now stand their
+parts in one column across the 960 dp canvas (visual specification 1.33):
+
+- **The column.** The parts stand one under the other between the bands
+  (`tall_column`): the home's wordmark, plates, message line and plinth; a
+  pause's GAME PAUSED, actions, EXIT and level block; a page's plates and its
+  description. The column is scaled as one, as large as the view's height
+  allows up to 1.6 times (the plates' labels and the wordmark across the
+  canvas), and centred in that room. The scale follows the view alone: it is
+  the largest at which the column fits at 200 % text, so the furniture keeps
+  one size at every text size while the content grows in the room left.
+- **Inside it.** A page's description stands under the plates from their
+  label inset to a 66 dp margin; the home's message line does too, every
+  item's sentence in the room the longest needs, and the plinth under it at
+  the column's scale or less, so a long language's links fit the canvas; the
+  level block keeps its card, centred, its picture and lines as section 2's
+  text scale leaves them. The emblem gives way to the column. Each length is
+  the landscape value times the scale (`tall_scale`), so the text-size
+  bindings carry over; vector art keeps its box and takes the scale as a
+  transform, an identity in a landscape view, so a landscape view presents
+  exactly as before (its static captures compare pixel-identical with the
+  text-size evidence). The canvas groups run the view's full height
+  (`tall_canvas`).
+- **Dialogs.** The exit, quit and LOAD DEFAULTS questions stand at 1.6 times
+  their size, centred where they were (`tall_dialog`).
+- **Generation guards it.** `check_text_bindings` judges each binding's value
+  in a landscape view (the tall branch aside), so a binding whose landscape
+  value follows another state (the message line's CONTINUE rows) is checked
+  against that value.
+
+The native page tests add 3:4 and 9:16 views: the plates and description, the
+wordmark, plates, message line and plinth, and the actions, EXIT and card
+stand in order between the bands, and furniture keeps one size at every text
+size, at most 1.6 times its authored size.
+
+Captured from a candidate runtime (65 scenario runs, 364 engine screenshots,
+every run complete): the five page-level scenarios at 200 % on 9:16 in
+German, French, Russian and Ukrainian and on 3:4 in German and Russian, at
+100 % on 9:16 in English and German and on 3:4 in English, at 150 % on 9:16
+in Hungarian and at 200 % on 9:16 with Vulkan; and landscape runs at 100 %
+16:9 English and 200 % 4:3 German, whose SETTINGS, Single Player and
+Multiplayer pages and LOAD DEFAULTS question compare pixel-identical with the
+text-size evidence (the title's montage and the pause's live view change from
+run to run).
+
+Evidence: `.tmp/page-text-scale/validation-evidence-tall.json`, SHA-256
+`c049efadccaa5a1a382aa003d05e12add1b5e4476b5fbd121bd8d90aae641aec`.
+
+Known limit: the label the home carries into a page's title, and a page's
+label carried to a sub-page's, still start from the 4:3 plate's place and
+size, since a timeline's keys cannot follow the view.
+
+## List pages in tall views (31 October 2026)
+
+In a view of 3:4 and taller the list pages kept the 4:3 composition at the
+view's width and only grew the list, so their text, plates and dialogs read
+at about half their landscape size on an upright phone. Load and Save Game,
+Demos, Create Server and Join Game now stand in one column across the canvas,
+grown to read as they do in a landscape view (visual specification 1.34):
+
+- **Load Game and Demos.** The filter plates (Demos' tags) under the top
+  band; the selected item's picture, 1.6 times its landscape size, with its
+  details and LOAD GAME and DELETE GAME (PLAY, DELETE and REFRESH) beside it;
+  then the headings and the list across the column to the bottom band. A row
+  takes two lines at 1.6 times: the save's name over its location, the demo's
+  name over its map, date and length.
+- **Save Game.** The filters, then the list in two-line rows down to the name
+  field and, under it, SAVE GAME at the column's end, 1.2 times their size so
+  that each takes a line over the bottom band.
+- **Create Server.** MAP SELECTION with the chosen map's levelshot and the map
+  list beside it, then SERVER OPTIONS across the column, ADVANCED OPTIONS and
+  CREATE SERVER, 1.45 times the landscape size.
+- **Join Game.** The mod spinner and source tags in two lines; the sort
+  headings and each server in two lines at 1.5 times (its symbols and name,
+  then its ping, players, game type and map). Under the list, 1.2 times their
+  size so each line fits: the game type spinner with the search tag, the
+  filter tags, the status with CLEAR SORTING, the scan bar, the list's
+  actions in one column with the levelshot beside them, and JOIN SERVER
+  beside ADD TO FAVORITES over the bottom band.
+- **Dialogs and backing.** Each page's confirmations and its ADVANCED SERVER
+  OPTIONS, ban list, Join IP and Find dialogs grow with the rows, up to the
+  column's width: the modal's stage scales about the view's middle, so the
+  lengths its text size binds grow with it, and a dialog placed from the
+  canvas's top (one whose height follows its text) moves to the view's middle
+  in any view taller than the canvas. The page's backing, clear on the leading
+  side where a landscape view keeps no content, gains a tall-only shade
+  across the whole width that fades with it.
+- **One band per row.** A selected row now draws only the selection's light,
+  not the hover light over it as well (Appendix B.1: one band per row, the
+  selection's first), in every view and every list built on the save rows
+  (saves, demos, servers, maps and the ban lists, including the Match Control
+  card's and the campaign skill page's), so a focused row's orange name no
+  longer sits on a doubled orange band.
+
+The layout is a pass over each fitted document (`tools/ui/retained_tall.py`):
+blocks scaled about their origin and moved into the column by bindings whose
+landscape value is the fitted document's own, so a view of 3:4 or wider
+presents exactly as before. It leaves alone what the runtime writes (now
+including a text field's text offset and paint parts, as for a number
+field), what a binding already owns and what a timeline animates.
+
+The native pages, Strogg pages, mp-pages, menus, Match Control, card,
+welcome, pointer-reach and SETTINGS groups pass, and `ui_retained_gate.py`
+passes. Captured on OpenGL at 9:16 (540x960) and 3:4 (768x1024) for the five
+pages' scenarios (55 screenshots each), and at 16:9 (1280x720) as the
+landscape regression run.
+
+Evidence: `.tmp/menus-portrait/validation-evidence.json`, SHA-256
+`3bbe4f57ae023399965a0f9bb3e7fdadb5dc9456fdb1f2438244e6da88c74aac`.
+
+Known limit: Arena, Credits, Restart Level and the multiplayer cards still
+take the narrow-view fit, the 4:3 composition at the view's width.
+
+## More pages in tall views (1 November 2026)
+
+The pages that still took the narrow-view fit now stand in one column in a
+view of 3:4 and taller as well, at the menu levels' 1.6 times
+([menu levels in tall views](#menu-levels-in-tall-views-31-october-2026)):
+
+- **Restart Level** (and its Strogg form): the five difficulty plates, the
+  chosen difficulty's description under them from the plates' label inset to
+  the column's margin, and RESTART LEVEL under that, centred between the
+  docked bands, over a full-width shade.
+- **The campaign's difficulty**: its plates with TURBO's value on its plate
+  and the description under them, centred the same way. The content keeps its
+  centred 720 dp box and the parts move by the column's place less the box's
+  top. CHAPTERS stands as the Load Game page does: the chosen level's picture
+  with START CHAPTER and BACK beside it, its name and explanation under it
+  across the column, then LEVEL and STATUS and the levels in two-line rows
+  (name over status) down to the bottom band, the list's height following
+  the view. The `campaignskill` capture scenario adds a CHAPTERS shot.
+- **Arena pause**: MATCH PAUSED, the actions and the match block under them,
+  as the single-player pause's column (`tall_column` and `tall_scale` at its
+  scale), and its RESTART MATCH and LEAVE MATCH questions at 1.6 times
+  (`tall_dialog`).
+- **The restart screen**: the wordmark and its card 1.6 times their size
+  about the view's middle, and EXIT GAME's question with them.
+- **Credits**: the screens' names, which stand left of the canvas's middle
+  beside where the stock page showed its art, grow 1.6 times and move to the
+  column's middle as one group (each screen's own transform carries its
+  animation); the Raven logo grows 1.3 times; an opaque shade takes the whole
+  width, as the backing does its trailing side.
+
+A dialog placed from the canvas's top moves to the view's middle only on a
+page whose modal stage runs the view's height; on a page the narrow-view fit
+centres, its stage already holds the dialog there. `TallLayout.grow` wraps a
+length that follows the text size rather than leaving it, so a grown label
+keeps its text-size step.
+
+The native menus, pages, Strogg pages, mp-pages, Match Control, card,
+vote/match, welcome, pointer-reach and SETTINGS groups pass, and
+`ui_retained_gate.py` passes. Captured on OpenGL at 9:16 and 3:4 (Restart
+Level, the campaign's difficulty and its CHAPTERS, Arena pause and the
+restart screen), at 9:16 (Credits) and at 16:9 (CHAPTERS, unchanged).
+
+Known limit: the Arena page kept the narrow-view fit here; it stands in
+[a tall arrangement of its own](#the-arena-page-in-tall-views-1-november-2026)
+since. The multiplayer cards already span the view's width.
+
+## The Arena page in tall views (1 November 2026)
+
+The Arena page was the last list page on the narrow-view fit: on a portrait
+or rotated screen its three columns (the tier ladder and progress, the
+matches and briefing, the chosen match's detail) shrank into a band. Stacked
+one under another they take about 1430 dp at the landscape size, more than a
+3:4 view holds between the bands, so a plain stack cannot grow, and a
+scrolling column would leave START MATCH out of sight. In a view of 3:4 and
+taller the page now stands in two blocks, one under the other, each a column
+of plates with what they choose beside it (visual specification 1.35):
+
+- **Tiers.** The five tiers keep their vertical ladder; beside it the chosen
+  tier's briefing runs on to the column's margin, and CAMPAIGN PROGRESS, its
+  bar as wide, CAMPAIGN COMPLETE and RESET PROGRESS stand at the ladder's
+  foot.
+- **Matches.** Under the ladder the chosen tier's qualifiers and boss match,
+  with DIFFICULTY and START MATCH under them, and beside them the chosen
+  match's levelshot with its best result, its name, description, map, game
+  type, roster, limits and skill.
+- **Size.** The ladder, the matches and the briefing grow 1.4 times, the
+  detail as far as the room beside the matches allows (1.29 times) and the
+  difficulty and START MATCH to the matches' width (1.25 times). A 3:4 view
+  holds the page between the bands; a taller one centres it there.
+- **Focus.** The plates, the difficulty's - step and START MATCH run down one
+  line: Down from the last open match reaches the step and Up from START
+  MATCH returns to it, by authored moves that the landscape geometry already
+  made, so landscape focus is unchanged in every lock state. With no column
+  of plates beside them, Left and Right from the plates move to the nearest
+  control that way: the - step, the last tier or RESET PROGRESS.
+- **Ledger, question and entrance.** The result ledger and RESET PROGRESS's
+  question grow as the list pages' confirmations do, up to the column's width
+  (1.49 and 1.6 times), the entrance's card as far as the column takes it
+  (1.19 times), and the backing gains the full-width shade.
+
+`tall_arena_page` in `tools/ui/retained_arena.py` is a `TallLayout` pass over
+the fitted document, and the progress bar's fill takes the wider bar's
+twentieths. With every tall binding taken wide, the document presents as
+before at 16:9, 4:3, 5:4 and 4:5.
+
+The native pages and menus groups pass, and `ui_retained_gate.py` passes.
+Captured on OpenGL at 9:16 (540x960), 3:4 (768x1024) and 16:9 (1280x720)
+for the `arena`, `arenamatch` and `arenaresult` scenarios.
+
+## Touch in the menus (1 November 2026)
+
+A finger in the menus acted as a mouse: the new cursor stood where it last
+touched, the control under it stayed lit after the finger lifted, a list
+scrolled only by its 24 dp scrollbar, and a touch that slid off-line still
+activated where it was released. Now (section 13.6, INP-014; the routing in
+[input routing](input-routing.md#touch-in-the-menus-1-november-2026)):
+
+- **No cursor and no leftover hover.** While a finger leads, the menus draw
+  no cursor (the retained adapter's and the stock GUIs'), and a lifted finger
+  leaves no pointer behind, so nothing stays lit where it was.
+- **Lists follow the finger.** A touch pressed in a scrolling list (Load and
+  Save Game, Demos, Join Game's servers, CHAPTERS, the settings pages' rows)
+  drags its content once it moves past 8 dp, more up or down than across; the
+  press is cancelled, so the row under the finger is not chosen.
+- **A moved touch is not a tap.** Past 8 dp in any direction the press no
+  longer activates on release. Sliders and scrollbar thumbs keep their own
+  drag, and a mouse keeps the desktop rules.
+- **Pressed at once.** Touch-down lights the control's pressed treatment in
+  the same input, with no tap delay, and a finger that moves on drops it.
+- **Lists keep going.** A drag released at speed carries on with the
+  finger's velocity and slows over about a third of a second; a finger that
+  rests before lifting stops the list where it is, and a new touch,
+  navigation or a dialog stops a moving one.
+- **The ends light up.** Pulled past its first or last row, a list stays put
+  and the rim light at that end brightens with the pull (`marine.rim`, 19 u
+  deep, fully lit at 64 dp); a fling that reaches an end lights it by its
+  speed, and the light fades over 250 ms once nothing holds it.
+- **Swipe between tabs.** A swipe 48 dp across a tab strip (the settings
+  pages, the multiplayer card and its summary) shows the next tab, swiping
+  toward the leading edge, or the previous one, as Q and E do.
+- **Long-press for details.** A finger resting 500 ms on a control that has
+  a detail (Join Game's servers) opens its detail card under it instead of
+  choosing it; the card stays after the finger lifts, until the next touch.
+
+The real menus had not been receiving any of this: only the
+`ui_retainedOpen` preview told the runtime that the pointer was a finger, and
+a finger's movement reached a menu only where it lifted. The menus' adapter
+now names the source and moves the pointer out after a lift, and the SDL
+layer queues a pointer event for each finger motion.
+
+The scrollbar runtime test adds the gestures (a tap under 8 dp, a sideways
+move, a drag that the content follows, a finger on the thumb, a mouse that
+does not drag) and the rest of the rules: the press at touch-down, inertia
+and what stops it, the rim light at both ends and from a fling, long-press
+details (with a lift after 500 ms and no frame between), tab-strip swipes
+and what is not one. The adapter harness checks the source, the lift and the
+swipe events; the input and contract harnesses take the new pointer source.
+Not yet: press haptics, which need Android's touch-feedback path, and
+qualification on a device.
+
+**Touch target sizes.** Measured in a 9:16 view, most targets are 44 dp of
+the canvas or more (rows 96, plates about 58), but a few stay small: the
+notices' actions (22), Join Game's footer filters and spinner (29), its sort
+headings, Demos' tags and the bottom band's REFRESH LIST (33-36) and the
+Arena's difficulty steps (34). The 960 dp canvas spans a phone's width, so a
+physical 48 dp target is about 110 canvas dp on a portrait phone; reaching it
+takes the Phone viewing profile's interface scale (section 13.2), not more
+growth in these layouts. The window's safe area (a camera cutout, the status
+and gesture bars) is read since; see [the window's safe area](#the-windows-safe-area-1-november-2026).
+
+## Every portrait view and other aspect ratios (1 November 2026)
+
+A survey at 32:9, 21:9, 5:4, 1:1, 4:5 and 9:21 found every page on the screen
+and readable; ultrawide views keep the 4:3 composition centred under the
+full-width bands, as designed. The gap was the band between 3:4 and square: a
+4:5 window or an unfolded foldable showed the menu levels' 4:3 composition
+between two empty bands, since the column waited for 3:4. Now (visual
+specification 1.36):
+
+- **A column wherever it reads at its landscape size.** A menu level's column
+  scales to the room between the bands, so each document takes its own tall
+  condition (`tall_condition`): `tall_column` raises it from 3:4 to the
+  aspect at which the column's scale reaches 1 (`tall_fits`), at most a
+  square view. The title, Single Player, Campaign, Multiplayer and SETTINGS
+  take any portrait view, Arena pause one below 0.97 and the pause one below
+  0.83, where its actions, EXIT and level card no longer stand smaller than
+  in landscape. The pages that grow a fixed amount declare the room they need
+  (`TallLayout.fits`): Restart Level and the restart screen take any portrait
+  view, the campaign's difficulty (with CHAPTERS' three rows) one below 0.89,
+  Credits one below 0.85. The list pages and the Arena keep 3:4. One
+  condition object per document, so every binding of it moves together;
+  `check_text_bindings` and `tall_bind` know a tall branch by its form.
+- **Focus in tall views.** A walk of every control's Up, Down, Left and Right
+  on the tall pages at 9:16 and 16:9 (the harness's semantic menu verb)
+  found Up and Down following each column, disabled controls skipped as
+  meant. Left and Right still take the runtime's nearest control off the
+  line in both views (on Create Server an option's Right reaches the prompt
+  bar at 16:9 and the map list at 9:16); a narrower geometric rule would
+  change landscape moves the Arena's authored moves were proven against, so
+  it stays as it is.
+- **Join Game's levelshot frame.** With no server chosen the frame showed an
+  empty black square; it now shows the generic art, as Demos' does with no
+  demo chosen (the gate's session check expects it).
+
+The native groups pass, the menu levels' text-scale check adding a 0.78 view
+(each menu level stands in its column there, `TallMenuLevel`), and
+`ui_retained_gate.py` passes. Captured on OpenGL at 4:5 and 0.95 (title,
+Multiplayer, SETTINGS, the pause, the campaign's difficulty, Restart Level,
+Credits, the restart screen, Arena pause) and at 16:9 (Join Game).
+
+## The window's safe area (1 November 2026)
+
+A phone draws the menus under its status bar, camera cutout and gesture bar,
+and its rounded corners cut the view's corners: the top band's titles and
+crumbs (10-30 dp from the top), the notices and the prompt bars sat under the
+system's own interface. Now (section 13.3, LAY-016):
+
+- **Inside the safe area.** Every retained menu keeps its text and controls
+  in the window's safe area: titles and crumbs, notices, columns, lists,
+  prompt bars, the bottom band's actions, dialogs, detail cards and opened
+  lists. The bands, backdrop, montage, scrims and soft focus still reach the
+  view's edges, under the cutout and the bars.
+- **The platform.** The SDL layer reads `SDL_GetWindowSafeArea` whenever the
+  window's UI viewport changes and on `SDL_EVENT_WINDOW_SAFE_AREA_CHANGED` (a
+  rotation, a bar shown or hidden, a fold), as framebuffer-pixel insets
+  (`engineWindowState.safeArea*`, rounded outward), and
+  `RetainedUI_DefaultViewport` takes the part inside the UI viewport into
+  `Viewport::safeLeft`, `safeTop`, `safeRight` and `safeBottom`.
+- **The runtime.** A view-height canvas fits the safe area: `DpRatio`
+  measures it, as section 13.3's size classes do, so the 960x720 dp canvas
+  spans the safe area's width or height. `view.aspect` reads the safe area's
+  shape, and four new read-only view sources, `safeLeft`, `safeTop`,
+  `safeRight` and `safeBottom`, give its insets in dp
+  ([document format](document-format.md#the-windows-safe-area)). A detail
+  card keeps 16 dp inside the safe area, and an opened list, bounded or
+  not, opens within it 4 dp clear.
+- **The documents.** The generator's last pass (`safe_frame` in
+  `build_retained_screens.py`) makes each document's root the safe area,
+  anchoring its four edges to the sources, and anchors every backdrop that
+  fills the root back out by the same insets: a vector, picture, painted
+  group or soft focus that fills it through groups that fill it (the lit
+  field, the backings and their tall shades, the title's montage, the pause
+  screen's scrim and soft focus, each dialog's scrim and soft focus, the
+  fades and curtains). A band is drawn 400 dp past its box, so it covers the
+  insets already and its edge follows the safe area, carrying its title. A
+  root's own backing moves to a node that reaches out (`screen-backing`). The
+  tall layouts need nothing more: their view height is the safe area's.
+- **Desktop windows.** A desktop window reports the whole window as safe:
+  no inset, and every box is where it was. `ui_retainedSafeArea` ("left top
+  right bottom" in pixels, unarchived) sets test insets on a desktop; the
+  window's own still apply where they reach further.
+
+`openq4-ui-retained-safe-area` lays out the title, the pause screen, the
+loading screen, Single Player, the campaign's difficulty, Load Game, Demos,
+Credits, the Arena, Join Game, the Welcome card, SETTINGS and GAME OPTIONS at
+540x1170 with insets of 6, 72, 6 and 36 px and at 1170x540 with 72, 0, 30 and
+24 px, with a notice showing and up to two dialogs open in turn: every text
+and control that shows (but the plates that run off the view's edge, whose
+labels count) stands in the safe area, the backdrops fill the view, the
+canvas fits the safe area and the sources read its insets in dp. With no
+inset the root and backdrops fill the view and the sources read nothing, and
+a view that loses its insets lays every part out where it stood.
+`openq4-ui-retained-screens-menus` checks the sources' schema. The Remastered
+HUD's edge anchors have followed the insets since 2 November
+([Remastered HUD](remastered-hud.md#the-windows-safe-area-2-november-2026)).
+Not yet: the stock GUIs ignore them, swipe controls do not yet keep 24 dp from
+the edges, and no device has qualified it.
+
+## The pointer redrawn (2 November 2026)
+
+The 31 October cursor was ear-clipped polygons filled with `_white` and no
+edge coverage: its edges stair-stepped, its shadow was two hard offset
+copies, and its hand was the bitmap's pixel outline traced.
+`src/ui/PointerCursor.cpp` now draws the pointer for the retained menus and
+the console. It is vector art in the stock cursor's texel box, tessellated by
+the retained vector compiler with analytic edge coverage and drawn with
+`_retainedSolid` in one call: a black outline a texel wide, a mid-grey body
+darkening downwards, a bright facet and white ridge along the lit 45-degree
+edge, a dark tail, and a shadow cast 0.8 texel right and 1.2 down, sampled
+nine times over 0.7 texel so it blurs over about a texel and a half. The
+hand is gone: a control a press would reach keeps the arrow. Over a number or
+text field (`ControlRole::Number`), which a click would edit, the pointer is
+an I-beam in the same style, its chamfered serifs stepping into the stem at
+45 degrees. Each shape's mesh is built once per size about a hotspot on a
+pixel corner and placed at whole pixels, so its edge coverage stays exact.
+
+The pull-down console draws the same pointer in the UI viewport its mouse
+maps to, at its text's scale (a texel is 1/480 of the viewport height). Over
+the edit line, where a click places the caret, or during a selection begun
+there, it is the I-beam; the console no longer loads
+`gfx/guis/guicursor_arrow`. The pointer's hotspot is the mouse position its
+clicks use. June's shift, which drew the pointer a text row above it, is gone:
+the console's rows match their hit rectangles, and with the shift a pointer
+on the edit row drew over the log line above.
+`conPointerTest <x> <y>` (cheat) opens the console with its mouse at a point
+of the 640x480 screen without a device. `screenshot` puts the console away,
+so the console's pointer was checked from window captures; the `cursor`
+capture scenario shows the menus' arrow over the emblem and over SINGLE
+PLAYER and the I-beam over CREATE SERVER's name field. Stock GUIs
+(`ui_retained 0`) keep the stock arrow and hand bitmaps. Not yet: the visual
+specification's pointer row still lists the hand, and changing it is a
+register revision.
+
+## The menu cursor (31 October 2026)
+
+The retained menus drew a placeholder cursor, a flat triangle, and only after
+the mouse moved; a menu key hid it again, and with the OS cursor hidden over
+the menus the pointer often vanished. The adapter now draws a vector
+reconstruction of the stock `guicursor_arrow` and `guicursor_hand` bitmaps at
+the stock menus' 32 menu units: the arrow's outline, body, facet, ridge, tail
+and soft shadow, and the hand over a control a press would reach (the
+runtime's `HoveredControl`). It shows whenever the menus hold the mouse; only
+controller navigation hides it until the mouse moves again. Each layer is a
+simple polygon, ear-clipped once and drawn with the 2D pass's winding
+(`DrawStretchTri` emits its first two corners swapped, which had culled the
+placeholder). `openq4_retainedGui pointer <x> <y>` places it without a device,
+and the `cursor` capture scenario shows the arrow and the hand.
+
+## Tall views grow the lists (25 October 2026)
+
+In a view taller than the canvas (5:4, and most of all a portrait window)
+the list pages centred their 720 dp layout and left the extra height empty
+above and below. Load and Save Game, Demos and Join Game now give it to
+their list: `fit_narrow`'s `stretch` names the list's viewport, and the
+list and its scrollbar keep their top and run to their distance from the
+view's bottom, so they show more rows. The parts that start above the
+list's foot keep the view's top (the toolbar, the picture, the details and
+the plates beside the list) and the parts below it keep the view's bottom
+(Join Game's filter row, status, scan bar and plates, Save Game's name and
+SAVE GAME, the bottom band and the prompt bar). At 720 dp tall, 4:3 or wider,
+nothing moves. Restart Level, Credits, Create Server and the Arena keep the
+centred fit: they have no list to grow.
+
+Captured at 9:16 (540x960), 5:4 (1280x1024) and 16:9 for the four pages.
+
+Evidence: `.tmp/ui/stretch-lists/validation-evidence.json`, SHA-256
+`9d19f3dae684625dddf4d8c25d1a835238c95dba2fd3a6e88fb0b50b5d4b9322`.
+
+## Shared notices and a lost controller (25 October 2026)
+
+The notices are now the session's layer rather than Join Game's: the
+generator adds the three slots to every retained menu (`with_notices`: the
+title, the pause, Single Player, Campaign and its difficulty, Load and Save
+Game, Restart Level, Demos, the death screen, Credits, the Arena and its
+pause, Multiplayer, Create Server and Join Game; not the loading screen, the
+Strogg family's pages or the multiplayer cards), and one queue in the session
+(`PushRetainedNotice`, `UpdateRetainedNotices`) publishes to whichever of
+them shows: a page, or the home over the legacy menu. The stack follows the
+player from menu to menu, published in full to each menu as it comes to show;
+a home screen, which stays drawn behind a page as its frame, drops it while
+the page shows it. A notice's action is the shared `noticeAction<slot>`
+(`HandleRetainedNoticeAction`), so Join Game's Undo works from any menu.
+
+Section 13.7's device notice joins it: when the controller in use goes away
+(`in_gamepadFamily` falls to `none`), "Controller disconnected." shows with a
+controller crossed out (`#str_231541`, every shipped language) and stays past
+any hold, since an unresolved state persists, until a controller connects
+again; a controller connecting says nothing. `testControllerLoss 1|0`, a
+cheat command like `testPromptDevice`, stands in for the loss and return
+without touching a device.
+
+The gate's session harness checks the controller notice through the CVar,
+its persistence and resolution, the layer following the showing menu and the
+home dropping it; the native tests check the slots on Join Game; captures
+show the notice on the title, carried to the Load Game page, held past 4 s
+and gone on return, and Join Game's stack.
+
+Evidence: `.tmp/ui/shared-notices/validation-evidence.json`, SHA-256
+`1f4acec144f950b8a979122487bd200b0726242b2a9c7eb655ab71b06684dea5`.
+
+## Full server names (25 October 2026)
+
+Join Game's rows cut a long server name with an ellipsis, and nothing showed
+the rest. The details card now names the server in full over its address
+([details card](#join-game-sub-page)): the session publishes
+`join.detail.name` with the row it describes, read as a player's text, and a
+long name wraps to a second line inside the card. The card grows 30 u for the
+two lines and the stock layout below moves down with it.
+
+The mp-pages native test checks a long name wrapping inside the card over the
+address and above the rule; the gate's session harness checks the name
+follows the described row and clears with it; a capture shows the card on a
+real list.
+
+Evidence: `.tmp/ui/card-name/validation-evidence.json`, SHA-256
+`ceb19bdb11c43b0f9e39ce7e0921a0642b41dd3ea592beffed199bf5bc390b20`.
+
+## Notices (24 October 2026)
+
+Section 13.13's notices come to the retained pages (`retained_notices.py`):
+header-band plates 400 dp wide in the top band's trailing section, 24 dp
+from the view's edge, at most three stacked 6 dp apart, newest at the top.
+Each holds a status symbol, its Lowpixel 14 dp text and an optional action,
+a small plate with its label. The session owns their timing: a notice waits
+until the stack has room and no notice is leaving, enters at the top with
+`notice.enter` (160 ms, 12 dp in from the trailing edge with opacity) and
+holds 4 s, or 8 s when it offers an action; it then leaves with
+`notice.leave` (200 ms opacity), its slot rests and the older notices close
+up into it. A track runs from the property's present value, so each of these
+holds its start from its first millisecond.
+
+Join Game uses them for its favorites: ADD TO FAVORITES says "Added to
+favorites." or "Removed from favorites." under the favorite's star, and a
+removal offers Undo (`#str_42904`), which puts the server back among the
+favorites while the scan holds it and lets the notice leave. Opening the page
+drops an earlier visit's notices. The new strings `#str_231539` and
+`#str_231540` are in every shipped language.
+
+The mp-pages native test checks the slots' place, contents, Undo's request
+and the enter, leave and rest timing; the gate's session harness checks the
+holds, the order, the stack of three with a fourth waiting, and Undo. A
+capture stacks three notices on a real list and uses Undo.
+
+Evidence: `.tmp/ui/notices/validation-evidence.json`, SHA-256
+`b7b8363f05e30ffaa07a6441ccf17f7b4d1f9b314bf0ff3ecbd7424ae934fc5e`.
+
+## Loading rows (24 October 2026)
+
+Section 13.13's loading rows: while a scan has listed no server yet, Join
+Game's list shows its ten visible rows at rest without labels, each the
+row's own light and rule (`join-loading`), with no shimmer and no spinner,
+and neither the empty state nor its actions. The first servers replace them
+with `row.reveal` (section 8): each visible row fades in over 120 ms, one
+15 ms after the row above, the stagger capped at 90 ms, so all ten are in
+by 210 ms (`rowReveal`). The session asks for it (`joinRowsReveal`) only
+when servers replace the loading rows: a list a filter emptied and refilled,
+more servers arriving, and a page opening on a list show the rows at once. A
+track runs from the property's present value, so each row holds 0 from its
+first millisecond, and each row's opacity rests at 1.
+
+The mp-pages native test checks the loading rows' place, count and labels,
+and the reveal's start, stagger and end; the gate's session harness checks
+the request fires once per scan and not for a refilled idle list. A capture
+shows the rows during a real scan.
+
+Evidence: `.tmp/ui/loading-rows/validation-evidence.json`, SHA-256
+`79800becfa36187923d93fc025c5577a7305bce83bbd7a04f66ab7349c6de10f`.
+
+## Narrow views (24 October 2026)
+
+The retained menus compose a 4:3 canvas that fills the view's height and
+widens with the aspect. A view narrower than 4:3 (5:4, or a portrait window)
+cut that canvas at both sides: the title's menu lost its left edge and the
+pause its level block. The title, both pauses, the Arena pause, the
+Multiplayer page and the death screen now fit as the campaign pages already
+did (`fit_narrow`, after `retained_menu_levels.fit_page`): `canvas.minWidth`
+960 shrinks the canvas to the view's width, each canvas group centres
+vertically, and the bottom band and the prompt bar keep the view's bottom
+edge while the top band, the page titles and the carried title label keep
+its top. The multiplayer cards (Welcome, Escape, summary) shrink so the card
+and its 16 dp side margins fit (`fit_card`) and stay centred. In a view of
+4:3 or wider nothing changes.
+
+Captured at 9:16 (540x960), 5:4 (1280x1024) and 16:9 for the title, pause,
+Multiplayer page, Escape card, death screen and Arena pause.
+
+Evidence: `.tmp/ui/narrow-fit/validation-evidence.json`, SHA-256
+`8a2f2b92b83fe012a7649d4a5882b865d3eae801d6997c3f9ebd4db4f664411a`.
+
+The pages that set their prompt bar and bottom-band controls inside their
+canvas group (Load and Save Game, Restart Level, Demos, Credits, Create
+Server, Join Game, Arena) fit too, through `fit_narrow`'s page mode: their
+canvas groups run the view's full height, and each part they place, directly
+or through full-size groups, centres by its own offset from the canvas's
+middle. A part that lies in the top band (Demos' title) keeps the view's top
+edge, and one that starts in the bottom band (the prompt bar, Refresh List)
+keeps its distance from the view's bottom, so in a portrait window the bar
+stays on the bottom band under a centred page. Join Game's details card
+keeps its place: the runtime sets it under the focused row. The gate pins
+every menu's `canvas.minWidth` and the Load page's bottom-anchored bar.
+
+Captured at 9:16 for each of those pages, and at 5:4 and 16:9 for Load
+Game, Demos and Join Game. The list pages have since taken a tall view's
+extra height for their lists ([tall views](#tall-views-grow-the-lists-25-october-2026)).
+
+Evidence for the pages: `.tmp/ui/pages-fit/validation-evidence.json`, SHA-256
+`cc5f11fad8fa0b33f019b57dc33c4d6e07db99cd2046ffeb89becb308e7629db`.
 
 ## Joined lines and capitals (24 October 2026)
 
@@ -2363,7 +3943,7 @@ what remains across every retained menu.
 - Soft focus covers the confirmations, the pause screen and the SYSTEM
   page's two dialogs. The SYSTEM dialogs have no enter or leave motion, so
   their soft focus switches with their visibility. The opaque-backing option
-  has no Settings row yet (`ui_retainedOpaqueBacking` is a CVar). A node
+  is Game Options > HUD > Opaque Menu Backing (`ui_retainedOpaqueBacking`). A node
   inside a composition layer gets no soft focus, because only the base
   surface is read. Only the confirmation width exists.
 - The multiplayer Escape and Welcome cards present by default
@@ -2372,14 +3952,15 @@ what remains across every retained menu.
 - The Welcome card's own opening runs on the clock the load left standing
   and ends at once, so the hand-off reveals the card already softened. A
   first card frame slower than the fade still cuts it short.
-- The sub-page level covers Single Player's Campaign, whose difficulty setup
-  uses the fourth level, and Arena, and Multiplayer's Create Server and Join
-  Game. The Multiplayer page opens the stock Settings page through the stock
-  within-a-screen change instead of a sub-page. The retained Join Game shows
-  a server's players and rules in the stock tooltip's card rather than a
-  docked detail column, and has no prompt bar yet (Join, Spectate and
-  Favorite). Player Setup does not yet edit in place, Demos is not yet among
-  its sections, and Campaign's Chapters is not yet a level of its own. The
+- The sub-page level covers Single Player's Campaign, whose NEW GAME and
+  CHAPTERS use the fourth level, and Arena, and Multiplayer's Create Server,
+  Join Game and Demos; Player Setup edits in place on the Multiplayer page.
+  The retained Join Game shows a server's players and rules in the stock
+  tooltip's card rather than a docked detail column, and its SPECTATE and
+  favorite toggle carry their stick presses on the plates, since the prompt
+  bar has no room for them. The menu levels' sections summarize themselves,
+  but the summaries switch without the plates' fade. The classic campaign page
+  keeps CHAPTERS on it. The
   Single Player page keeps the home navigation plates and the
   BACK row instead of the section layout (navigation from 14 u, content from
   228 u) and the Back action in the bottom band; Classic is not built. A

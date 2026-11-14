@@ -34,11 +34,15 @@ If you have questions concerning this license or the applicable additional terms
 #include "RendererBootstrap.h"
 #include "RendererMetrics.h"
 #include "RendererModule.h"
+#include "RendererResourceSettings.h"
 #include "RendererUpload.h"
 #include "ScenePackets.h"
+#include "ShadowMapClassification.h"
 #include "TemporalPresentation.h"
-#include "smaa/AreaTex.h"
-#include "smaa/SearchTex.h"
+#include "SavePreviewCapture.h"
+#include "DisplayPresentation.h"
+#include "../external/smaa/AreaTex.h"
+#include "../external/smaa/SearchTex.h"
 
 idRenderSystemLocal	tr;
 idRenderSystem	*renderSystem = &tr;
@@ -266,15 +270,18 @@ void idRenderSystemLocal::GetDebugHudStats( renderDebugHudStats_t &stats ) const
 
 static void R_PerformanceCounters( void ) {
 	if ( r_showDynamic.GetBool() ) {
-		common->Printf( "callback:%i md5:%i dfrmVerts:%i dfrmTris:%i tangTris:%i guis:%i decals:%i\n",
+		common->Printf( "callback:%i md5:%i dfrmVerts:%i dfrmTris:%i tangTris:%i guis:%i guisShared:%i decals:%i eyeSubviews:%i remoteSubviews:%i\n",
 			tr.pc.c_entityDefCallbacks,
 			tr.pc.c_generateMd5,
 			tr.pc.c_deformedVerts,
 			tr.pc.c_deformedIndexes/3,
 			tr.pc.c_tangentIndexes/3,
 			tr.pc.c_guiSurfs,
-			tr.pc.c_numDecalIndexes/3
-			); 
+			tr.pc.c_guiSurfsShared,
+			tr.pc.c_numDecalIndexes/3,
+			tr.pc.c_eyeSubviews,
+			tr.pc.c_remoteSubviews
+			);
 	}
 
 	if ( r_showCull.GetBool() ) {
@@ -315,6 +322,19 @@ static void R_PerformanceCounters( void ) {
 
 
 
+// Preflight runs before the command loop reaches RC_SET_BUFFER. Latch its
+// identity first so backend caches and GPU receipts never observe the next
+// front-end frame. A mid-frame flush without SET_BUFFER retains this identity.
+void RB_BeginCommandFrame( const emptyCommand_t *cmds ) {
+	for ( const emptyCommand_t *cmd = cmds; cmd != NULL;
+			cmd = reinterpret_cast<const emptyCommand_t *>( cmd->next ) ) {
+		if ( cmd->commandId == RC_SET_BUFFER ) {
+			backEnd.frameCount = reinterpret_cast<const setBufferCommand_t *>( cmd )->frameCount;
+			return;
+		}
+	}
+}
+
 /*
 ====================
 R_IssueRenderCommands
@@ -351,6 +371,8 @@ static void R_SubmitDeferredCommands( void ) {
 }
 
 static void R_IssueRenderCommands( void ) {
+	// captures and other inline flushes need the previous frame finished
+	R_RenderThread_Sync( "inline issue" );
 	R_SubmitDeferredCommands();
 
 	if ( frameData->cmdHead->commandId == RC_NOP
@@ -377,10 +399,65 @@ static void R_IssueRenderCommands( void ) {
 }
 
 /*
+====================
+R_IssueRenderCommandsOnRenderThread
+
+Hands this frame's commands to the render thread (r_vkRenderThread). False
+means the caller runs them inline.
+====================
+*/
+static bool R_IssueRenderCommandsOnRenderThread( void ) {
+	R_SubmitDeferredCommands();
+	if ( frameData->cmdHead->commandId == RC_NOP && !frameData->cmdHead->next ) {
+		return false;
+	}
+	if ( R_RenderThread_OverlapRequested() ) R_PrepareRenderFrameResources( frameData->cmdHead );
+	if ( !R_RenderThread_Begin( frameData->cmdHead ) ) return false;
+	// Only advance producer history once a worker owns this frame. Inline
+	// reconstruction still needs the previous history until command retirement.
+	R_ScenePackets_SealFrame();
+	return true;
+}
+
+/*
+====================
+R_RenderThread_FrameQualifies
+
+Only ordinary presented frames run on the render thread. Captures,
+tiled screenshots and loading screens keep the inline backend: they read the
+result back, or interleave with level loading that creates and destroys
+device resources. A VR frame stays inline too: the engine releases the
+headset's swapchain images as soon as EndFrame returns, and the runtime may
+composite them from then on, so the backend has to be done drawing by then.
+====================
+*/
+bool R_RenderThread_FrameQualifies( void ) {
+	// A mode change after an earlier view was queued cannot retroactively
+	// freeze that view's packet references. Render that transition inline.
+	if ( R_RenderThread_OverlapRequested() ) {
+		for ( const emptyCommand_t *cmd = frameData->cmdHead; cmd; cmd = reinterpret_cast<const emptyCommand_t *>( cmd->next ) ) {
+			if ( cmd->commandId != RC_DRAW_VIEW ) continue;
+			const viewDef_t *view = reinterpret_cast<const drawSurfsCommand_t *>( cmd )->viewDef;
+			if ( view != NULL && !view->frameSnapshot ) return false;
+		}
+	}
+	// The Alpha Labs overlay walks the world's live lightDefs, which the game
+	// tic adds to and frees. A checked image reload binds image work to the
+	// main thread.
+	return !tr.takingScreenshot
+		&& !tr.vrFrame.active
+		&& tr.tiledViewport[0] == 0
+		&& !R_LoadingScreenActive()
+		&& ( tr.specialEffectsEnabled & SPECIAL_EFFECT_AL ) == 0
+		&& ( r_forceSpecialEffects.GetInteger() & SPECIAL_EFFECT_AL ) == 0
+		&& !R_ImagePolicyActive();
+}
+
+/*
 ============
 R_GetCommandBuffer
 
-Returns memory for a command buffer (stretchPicCommand_t, 
+Returns memory for a command buffer (stretchPicCommand_t,
 drawSurfsCommand_t, etc) and links it to the end of the
 current command chain.
 ============
@@ -388,6 +465,8 @@ current command chain.
 void *R_GetCommandBuffer( int bytes ) {
 	emptyCommand_t	*cmd;
 
+	// the chain still belongs to the render thread until the frame completes
+	R_RenderThread_SyncFrontEnd( "command buffer" );
 	cmd = (emptyCommand_t *)R_FrameAlloc( bytes );
 	cmd->next = NULL;
 	frameData->cmdTail->next = &cmd->commandId;
@@ -484,6 +563,7 @@ have multiple views if a mirror, portal, or dynamic texture is present.
 =============
 */
 void	R_AddDrawViewCmd( viewDef_t *parms ) {
+	R_SnapshotRenderView( parms );
 	drawSurfsCommand_t	*cmd;
 
 	if ( ( parms->renderFlags & RF_DEFER_COMMAND_SUBMIT ) != 0 ) {
@@ -512,7 +592,7 @@ R_AddSpecialEffects
 =============
 */
 void R_AddSpecialEffects( viewDef_t *parms ) {
-	drawSurfsCommand_t *cmd;
+	drawSpecialEffectsCommand_t *cmd;
 	int activeMask;
 
 	if ( parms == NULL ) {
@@ -540,7 +620,7 @@ void R_AddSpecialEffects( viewDef_t *parms ) {
 	}
 
 	if ( ( parms->renderFlags & RF_DEFER_COMMAND_SUBMIT ) != 0 ) {
-		cmd = (drawSurfsCommand_t *)R_GetCommandBufferDeferred(
+		cmd = (drawSpecialEffectsCommand_t *)R_GetCommandBufferDeferred(
 				sizeof( *cmd ) );
 	} else {
 		// Keep this controller command on the same side of the deferred-view
@@ -548,10 +628,12 @@ void R_AddSpecialEffects( viewDef_t *parms ) {
 		// portal-sky/subview draw can land between the special command and the
 		// primary view it captures.
 		R_SubmitDeferredCommands();
-		cmd = (drawSurfsCommand_t *)R_GetCommandBuffer( sizeof( *cmd ) );
+		cmd = (drawSpecialEffectsCommand_t *)R_GetCommandBuffer( sizeof( *cmd ) );
 	}
 	cmd->commandId = RC_DRAW_SPECIAL_EFFECTS;
 	cmd->viewDef = parms;
+	cmd->effects.enabled = activeMask & ( SPECIAL_EFFECT_BLUR | SPECIAL_EFFECT_AL );
+	memcpy( cmd->effects.parms, tr.specialEffectParms, sizeof( cmd->effects.parms ) );
 	if ( R_ScenePackets_FrontEndCaptureRequired() ) {
 		R_ScenePackets_AddSpecialEffects( parms, activeMask );
 	}
@@ -578,6 +660,7 @@ evaluated interactively.
 ======================
 */
 void R_LockSurfaceScene( viewDef_t *parms ) {
+	R_RenderThread_Sync( "locked surfaces" );
 	drawSurfsCommand_t	*cmd;
 	viewEntity_t			*vModel;
 
@@ -671,6 +754,7 @@ void idRenderSystemLocal::SetSpecialEffect( ESpecialEffectType Which, bool Enabl
 	if ( Which <= SPECIAL_EFFECT_NONE || Which >= SPECIAL_EFFECT_MAX ) {
 		return;
 	}
+	// Values are copied into RC_DRAW_SPECIAL_EFFECTS at view submission.
 
 	if ( Enabled ) {
 		specialEffectsEnabled |= Which;
@@ -680,6 +764,7 @@ void idRenderSystemLocal::SetSpecialEffect( ESpecialEffectType Which, bool Enabl
 		// command without attempting an image load during command recording.
 		if ( Which == SPECIAL_EFFECT_AL && specialALLightImage == NULL
 				&& globalImages != NULL ) {
+			R_RenderThread_Sync( "special effect image" );
 			specialALLightImage = globalImages->ImageFromFile(
 					"gfx/lights/round.tga", TF_LINEAR, TR_CLAMP, TD_DEFAULT );
 		}
@@ -700,7 +785,6 @@ void idRenderSystemLocal::SetSpecialEffectParm( ESpecialEffectType Which, int Pa
 	if ( Parm < 0 || Parm >= MAX_ENTITY_SHADER_PARMS ) {
 		return;
 	}
-
 	specialEffectParms[ Which ][ Parm ] = Value;
 }
 
@@ -718,6 +802,7 @@ idRenderSystemLocal::ShutdownSpecialEffects
 =============
 */
 void idRenderSystemLocal::ShutdownSpecialEffects( void ) {
+	R_RenderThread_Sync( "special effect" );
 	if ( specialBlurDepthRenderTexture != NULL ) {
 		DestroyRenderTexture( specialBlurDepthRenderTexture );
 		specialBlurDepthRenderTexture = NULL;
@@ -919,6 +1004,7 @@ generated GUI content (player stat graphs).
 =============
 */
 bool idRenderSystemLocal::UploadMaterialStageScratchImage( const idMaterial *material, int stageIndex, const byte *data, int width, int height ) {
+	R_RenderThread_Sync( "image" );
 	if ( material == NULL || data == NULL || stageIndex < 0 || stageIndex >= material->GetNumStages() ) {
 		return false;
 	}
@@ -1066,14 +1152,12 @@ void idRenderSystemLocal::SetUseUIViewportFor2D( bool enable ) {
 	const bool sameViewport=currentRenderCrop!=0 || activeRenderTexture!=NULL || (viewDef && viewDef->isEditor) ||
 		(glConfig.uiViewportX==crop.x && glConfig.vidHeight-glConfig.uiViewportY-glConfig.uiViewportHeight==crop.y &&
 		 glConfig.uiViewportWidth==crop.width && glConfig.uiViewportHeight==crop.height);
-	bool mustFlush = !sameViewport;
-#if !defined( OPENQ4_RENDERER_VK_MODULE )
-	// GL captures _currentRender at the start of the post-process range. Keep
-	// the final scene composite separate from a following legacy scope even
-	// when their rectangles match. Ordinary UI geometry can still batch.
-	// Vulkan captures just before the consuming pass and keeps its own ordering.
-	mustFlush = mustFlush || guiModel->HasSceneFeedback();
-#endif
+	// Keep the final scene composite separate from a following legacy scope
+	// even when their rectangles match. GL captures _currentRender at the start
+	// of the post-process range and needs it; on both backends it also leaves
+	// the HUD a pure GUI view that the shared GUI domain can own (REN-01).
+	// Ordinary UI geometry can still batch.
+	const bool mustFlush = !sameViewport || guiModel->HasSceneFeedback();
 	if (mustFlush) FlushGui();
 
 	useUIViewportFor2D = enable;
@@ -1290,6 +1374,7 @@ void idRenderSystemLocal::SetBackEndRenderer() {
 		return;
 	}
 
+	R_RenderThread_Sync( "backend selection" );
 	const char *requestedRendererName = r_renderer.GetString();
 
 	if ( !glConfig.isInitialized ) {
@@ -1408,6 +1493,9 @@ void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 	if ( !glConfig.isInitialized ) {
 		return;
 	}
+	// The previous frame may still be recording on the render thread; this
+	// frame's front end reuses its frame memory and vertex-cache temps.
+	R_RenderThread_SyncFrontEnd( "frame" );
 	R_RendererMetrics_MarkCpuFrameBegin();
 
 	// determine which back end we will use
@@ -1443,14 +1531,32 @@ void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 		}
 	}
 
+	// a changed image_ignoreHighQuality re-parses the materials that read it,
+	// here, where no draw surface of this frame references a stage yet
+	R_CheckMaterialQualityInputs();
+
 	guiModel->Clear();
+	if ( demoFrameGuiModel != NULL ) {
+		// a frame's recorded 2D starts empty, whatever the last frame drew
+		demoFrameGuiModel->Clear();
+	}
+	if ( session->writeDemo == NULL && demoLayerGuiModels.Num() > 0 ) {
+		// retained layer content is only tracked while a demo records
+		demoLayerGuiModels.DeleteContents( true );
+	}
 	useUIViewportFor2D = true;
 	activeRenderTexture = NULL;
 
 	// for the larger-than-window tiled rendering screenshots
 	if ( tiledViewport[0] ) {
+		// glConfig takes the capture's size below; keep the real window's.
+		tiledWindow[0] = windowWidth;
+		tiledWindow[1] = windowHeight;
 		windowWidth = tiledViewport[0];
 		windowHeight = tiledViewport[1];
+	} else {
+		tiledWindow[0] = 0;
+		tiledWindow[1] = 0;
 	}
 
 	// openQ4 VR: a headset frame's output is the virtual screen (RenderSystem_vr.cpp)
@@ -1517,29 +1623,17 @@ void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 	renderCrops[0].height = windowHeight;
 	currentRenderCrop = 0;
 
-	// screenFraction mode 0 keeps the legacy cropped-viewport behavior used for
-	// quick fill-rate testing below native resolution. Supersampling above native
-	// is handled by the main-scene render target path so the back buffer stays at
-	// the display size.
-	//
-	// Modes 1 and 2 on ES are NOT applied here. A crop pushed in BeginFrame is the
-	// whole frame's coordinate system -- menu, HUD and scene alike -- so scaling it
-	// costs the UI its native resolution, which is the one part of a phone frame
-	// that cannot afford to be soft. PushSceneResolutionScale wraps the world
-	// render instead; see idRenderWorldLocal::RenderScene.
+	// No resolution-scale crop is pushed here, in any r_resolutionScaleMode. A
+	// crop pushed in BeginFrame is the whole frame's coordinate system -- menu,
+	// HUD and scene alike -- so it costs the UI its native resolution; the legacy
+	// mode 0 crop drew the menu into the bottom-left corner this way (#169).
+	// PushSceneResolutionScale wraps the world render instead; see
+	// idRenderWorldLocal::RenderScene. Supersampling above native is handled by
+	// the main-scene render target path so the back buffer stays at the display
+	// size.
 	resolutionScaleCropActive = false;
 	resolutionScaleWidth = 0;
 	resolutionScaleHeight = 0;
-	const int screenFraction = idMath::ClampInt( 10, 200, r_screenFraction.GetInteger() );
-	if ( !vrPresenting
-			&& !R_TemporalPresentation_DynamicResolutionRequested()
-			&& !R_TemporalPresentation_TemporalAARequested()
-			&& !R_TemporalPresentation_ScreenSpaceEffectsRequested()
-			&& screenFraction < 100 && r_resolutionScaleMode.GetInteger() == 0 ) {
-		int	w = SCREEN_WIDTH * screenFraction / 100.0f;
-		int h = SCREEN_HEIGHT * screenFraction / 100.0f;
-		CropRenderSize( w, h );
-	}
 
 
 	// this is the ONLY place this is modified
@@ -1562,6 +1656,9 @@ void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 
 	// set the time for shader effects in 2D rendering
 	SetFrameShaderTime( eventLoop->Milliseconds() );
+	// the wall clock, not the event clock: the shadow-map static/live caster
+	// split follows rendered frames even while the game is paused or scaled
+	R_ShadowMapBeginFrame( Sys_Milliseconds() );
 
 	//
 	// draw buffer stuff
@@ -1586,9 +1683,33 @@ void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 }
 
 void idRenderSystemLocal::WriteDemoPics() {
+	// The frame's earlier screen batches, then the one still pending.
+	idGuiModel *frame = demoFrameGuiModel != NULL ? demoFrameGuiModel : guiModel;
+	if ( demoFrameGuiModel != NULL && R_DemoGuiTarget() == demoFrameGuiModel ) {
+		demoFrameGuiModel->AppendForDemo( *guiModel );
+	}
 	session->writeDemo->WriteInt( DS_RENDER );
 	session->writeDemo->WriteInt( DC_GUI_MODEL );
-	guiModel->WriteToDemo( session->writeDemo );
+	if ( demoFrameGuiModel == NULL || demoLastGuiModel == NULL ) {
+		frame->WriteToDemo( session->writeDemo );
+		return;
+	}
+	frame->WriteToDemo( session->writeDemo, demoLastGuiModelValid ? demoLastGuiModel : NULL );
+	// keep what was written for the next frame's comparison, without a copy
+	demoLastGuiModel->Swap( *demoFrameGuiModel );
+	demoLastGuiModelValid = true;
+	demoFrameGuiModel->Clear();
+}
+
+void idRenderSystemLocal::WriteDemoEndFrame() {
+	if ( session->writeDemo == NULL ) {
+		return;
+	}
+	session->writeDemo->WriteInt( DS_RENDER );
+	session->writeDemo->WriteInt( DC_END_FRAME );
+	if ( r_showDemo.GetBool() ) {
+		common->Printf( "write DC_END_FRAME\n" );
+	}
 }
 
 void idRenderSystemLocal::DrawDemoPics() {
@@ -1607,6 +1728,9 @@ EndFrame
 Returns the number of msec spent in the back end
 =============
 */
+void Usercmd_TakeFrameInputClocks( double &lookSampleClock, double &flashPressClock );
+void Common_RecordFrameInputToSwap( double lookSampleClock, double flashPressClock, double swapClock );
+
 void idRenderSystemLocal::EndFrame( int *frontEndMsec, int *backEndMsec ) {
 	emptyCommand_t *cmd;
 
@@ -1619,6 +1743,8 @@ void idRenderSystemLocal::EndFrame( int *frontEndMsec, int *backEndMsec ) {
 
 	// a VR frame ends on its virtual screen, which presents last
 	EndVRFrame();
+	// At most one backend is in flight. Join after building this front end.
+	R_RenderThread_Sync( "handoff" );
 
 	// check for dynamic changes that require some initialization
 	R_CheckCvars();
@@ -1634,18 +1760,109 @@ void idRenderSystemLocal::EndFrame( int *frontEndMsec, int *backEndMsec ) {
 	}
 
 	// start the back end up again with the new command list
+	Usercmd_TakeFrameInputClocks( frameLookSampleClock, frameFlashPressClock );
+	if ( r_hiddenWindow.GetBool() ) {
+		// Hidden Vulkan frames complete in an offscreen image; its presentation
+		// receipt serves resource lifetime, not input-to-display measurement.
+		frameLookSampleClock = frameFlashPressClock = 0.0;
+	}
+	frameSwapClock = 0.0;
 	R_RendererMetrics_MarkFrameSubmitBegin();
-	R_IssueRenderCommands();
+	const int frameFrontEndMsec = pc.frontEndMsec;
+	// The worker can overwrite backEnd.pc as soon as we hand it this frame.
+	const int previousBackEndMsec = backEnd.pc.msec;
+	if ( R_IssueRenderCommandsOnRenderThread() ) {
+		renderThreadFrameCounters = pc;
+		renderThreadFrameCountersValid = true;
+		memset( &pc, 0, sizeof( pc ) );
+		if ( R_RenderThread_FrontEndMayOverlap() ) {
+			R_AdvanceFrameData();
+			vertexCache.EndFrame();
+			R_RendererUpload_EndFrame();
+		}
+		// The render thread owns this frame's commands, frame memory and
+		// vertex-cache temps until R_RenderThread_Sync completes the frame.
+		// The back-end time reported here is the previous frame's.
+		if ( frontEndMsec ) {
+			*frontEndMsec = frameFrontEndMsec;
+		}
+		if ( backEndMsec ) {
+			*backEndMsec = previousBackEndMsec;
+		}
+	} else {
+		R_IssueRenderCommands();
+		CompleteBackEndFrame();
+
+		// save out timing information after the backend has consumed the frame.
+		if ( frontEndMsec ) {
+			*frontEndMsec = frameFrontEndMsec;
+		}
+		if ( backEndMsec ) {
+			*backEndMsec = backEnd.pc.msec;
+		}
+	}
+
+	// The session ends recorded frames itself (WriteDemoEndFrame), after a
+	// gameplay draw only; ending every presented frame here filled campaign
+	// recordings with the frozen frames of menus, pauses and loading screens.
+}
+
+// Keep the receipt on the frame until the main thread retires it. In the
+// threaded path EndFrame returns before this swap has even started.
+void R_SwapBuffersWithInputTiming( void ) {
+	const bool timeInput = tr.frameLookSampleClock > 0.0 || tr.frameFlashPressClock > 0.0;
+	renderDisplayPresentation_t beforeSwap = {};
+	if ( timeInput ) {
+		R_GetDisplayPresentation( &beforeSwap );
+	}
+	GLimp_SwapBuffers();
+	if ( timeInput ) {
+		const double swapClock = sys->GetClockTicks();
+		renderDisplayPresentation_t afterSwap;
+		R_GetDisplayPresentation( &afterSwap );
+		// Failed presents, readbacks and hidden offscreen frames must not
+		// masquerade as low input-to-display latency.
+		if ( afterSwap.available && afterSwap.generation == beforeSwap.generation
+				&& afterSwap.failureSequence == beforeSwap.failureSequence
+				&& afterSwap.presentedSequence > beforeSwap.presentedSequence ) {
+			tr.frameSwapClock = swapClock;
+		}
+	}
+}
+
+/*
+===============
+idRenderSystemLocal::CompleteBackEndFrame
+
+The bookkeeping that follows the backend's consumption of a frame. EndFrame
+runs it inline; with the render thread (r_vkRenderThread) the main thread
+runs it in R_RenderThread_Sync once the thread has finished the frame.
+===============
+*/
+void idRenderSystemLocal::CompleteBackEndFrame( void ) {
+	frameData_t *submittedFrame = R_BackEndFrameData();
+	if ( frameSwapClock > 0.0 ) {
+		Common_RecordFrameInputToSwap( frameLookSampleClock, frameFlashPressClock, frameSwapClock );
+	}
+	frameLookSampleClock = frameFlashPressClock = frameSwapClock = 0.0;
+	performanceCounters_t ticCounters;
+	const bool threadedFrame = renderThreadFrameCountersValid;
+	if ( threadedFrame ) {
+		ticCounters = pc;
+		pc = renderThreadFrameCounters;
+		renderThreadFrameCountersValid = false;
+	}
+
+	pc.c_alloc += submittedFrame->backendAllocCount;
+	pc.c_free += submittedFrame->backendFreeCount;
+	pc.c_tangentIndexes += submittedFrame->backendTangentIndexes;
+	pc.c_createShadowVolumes += submittedFrame->backendShadowVolumes;
+	staticAllocCount += submittedFrame->backendStaticAllocBytes;
+	submittedFrame->backendAllocCount = submittedFrame->backendFreeCount = 0;
+	submittedFrame->backendTangentIndexes = submittedFrame->backendShadowVolumes = 0;
+	submittedFrame->backendStaticAllocBytes = 0;
 	FinishVRFrame();
 	ProcessPendingRenderTextureDeletes();
-
-	// save out timing information after the backend has consumed the frame.
-	if ( frontEndMsec ) {
-		*frontEndMsec = pc.frontEndMsec;
-	}
-	if ( backEndMsec ) {
-		*backEndMsec = backEnd.pc.msec;
-	}
 
 	R_RendererMetrics_EndFrame(
 		pc.frontEndMsec,
@@ -1688,22 +1905,28 @@ void idRenderSystemLocal::EndFrame( int *frontEndMsec, int *backEndMsec ) {
 	}
 	R_PerformanceCounters();
 
-	// use the other buffers next frame, because another CPU
-	// may still be rendering into the current buffers
-	R_ToggleSmpFrame();
-
-	// we can now release the vertexes used this frame
-	vertexCache.EndFrame();
-	R_RendererUpload_EndFrame();
-
-	if ( session->writeDemo ) {
-		session->writeDemo->WriteInt( DS_RENDER );
-		session->writeDemo->WriteInt( DC_END_FRAME );
-		if ( r_showDemo.GetBool() ) {
-			common->Printf( "write DC_END_FRAME\n" );
-		}
+	R_RetireRenderSnapshots( submittedFrame );
+	R_TemporalPresentation_RetireFrame();
+	R_SetBackEndFrameData( NULL );
+	for ( int i = 0; i < worlds.Num(); ++i ) {
+		if ( worlds[i] != NULL ) worlds[i]->FreeDeferredLightDefs();
+	}
+	// Overlap advanced the producer at handoff; retirement must not reset it.
+	if ( submittedFrame == frameData ) {
+		R_ToggleSmpFrame();
+		vertexCache.EndFrame();
+		R_RendererUpload_EndFrame();
 	}
 
+	if ( threadedFrame ) {
+		pc = ticCounters;
+		// the game tic's changes to defs the finished frame drew
+		for ( int i = 0; i < worlds.Num(); i++ ) {
+			if ( worlds[i] != NULL ) {
+				worlds[i]->ApplyPendingDefOps();
+			}
+		}
+	}
 }
 
 /*
@@ -1773,13 +1996,17 @@ menus at native resolution. A crop pushed in BeginFrame reaches
 idGuiModel::EmitFullScreen too, and every fullscreen 2D draw in the frame lands
 inside it.
 
+Mode 0, the legacy crop for fill-rate testing, is pushed here on every profile
+and nothing resolves it: a world drawn straight to the back buffer stays in its
+bottom-left corner, as it always has, while the 2D drawn after it keeps the
+whole display. Modes 1 to 3 crop here only on ES; desktop GL and Vulkan scale
+the scene through their own scene targets instead.
+
 Returns whether a crop was pushed; the caller must pop exactly when it did.
 ================
 */
-bool idRenderSystemLocal::PushSceneResolutionScale( void ) {
+bool idRenderSystemLocal::PushSceneResolutionScale( const renderView_t &renderView ) {
 	resolutionScaleCropActive = false;
-	resolutionScaleWidth = 0;
-	resolutionScaleHeight = 0;
 
 	if ( !glConfig.isInitialized ) {
 		return false;
@@ -1790,23 +2017,31 @@ bool idRenderSystemLocal::PushSceneResolutionScale( void ) {
 		return false;
 	}
 
-	// Mode 0 is the legacy whole-frame crop, still pushed in BeginFrame, and it
-	// deliberately has no upscale. Modes 1 and 2 are implemented in
-	// draw_common.cpp for the desktop path; this is the ES half of them.
-	if ( r_resolutionScaleMode.GetInteger() == 0 ) {
-		return false;
-	}
-	if ( glConfig.backendCaps.profile != RENDERER_CONTEXT_PROFILE_ES ) {
-		return false;
-	}
+	const bool legacyCrop = r_resolutionScaleMode.GetInteger() == 0;
+	if ( legacyCrop ) {
+		// VR and the temporal paths own the scene extent themselves, and the
+		// automatic temporal AA already stands down for mode 0.
+		if ( vrFrame.active
+				|| R_TemporalPresentation_DynamicResolutionRequested()
+				|| R_TemporalPresentation_TemporalAARequested()
+				|| R_TemporalPresentation_ScreenSpaceEffectsRequested() ) {
+			return false;
+		}
+	} else {
+		// Modes 1 to 3 are implemented in draw_common.cpp and the Vulkan
+		// executor for the desktop paths; this is the ES half of them.
+		if ( glConfig.backendCaps.profile != RENDERER_CONTEXT_PROFILE_ES ) {
+			return false;
+		}
 
-	// the back end has told us it cannot resolve the crop on this context
-	if ( resolutionScaleSuppressed ) {
-		return false;
+		// the back end has told us it cannot resolve the crop on this context
+		if ( resolutionScaleSuppressed ) {
+			return false;
+		}
 	}
 
 	// Something else already owns the frame's coordinate system -- a levelshot,
-	// or the legacy mode 0 crop. Do not layer a second one under it.
+	// or a game render-to-texture capture. Do not layer a second one under it.
 	if ( currentRenderCrop != 0 ) {
 		return false;
 	}
@@ -1818,6 +2053,35 @@ bool idRenderSystemLocal::PushSceneResolutionScale( void ) {
 	// the display shows.
 	if ( tiledViewport[0] > glConfig.vidWidth || tiledViewport[1] > glConfig.vidHeight ) {
 		return false;
+	}
+
+	// Only a view that fills the display is the scene. A GUI renderDef draws a
+	// model into one rectangle of a menu that is itself at native resolution;
+	// cropping it would move the model away from its frame, and on ES the
+	// resolve would then stretch the display's corner over the whole menu.
+	idScreenRect fullViewport;
+	RenderViewToViewport( &renderView, &fullViewport );
+	if ( fullViewport.x1 > 0 || fullViewport.y1 > 0
+			|| fullViewport.x2 < renderCrops[0].width - 1
+			|| fullViewport.y2 < renderCrops[0].height - 1 ) {
+		return false;
+	}
+
+	if ( legacyCrop ) {
+		// Nothing resolves the legacy crop, so a capture of any size other than
+		// the window (an envshot or probe face, a custom-size screenshot) would
+		// keep the scene in its corner: a 256x256 envshot inside a 50% crop drew
+		// every face at half size in the bottom-left. Only a window-sized capture
+		// shows what the display shows. glConfig.vidWidth is the capture's size
+		// while it renders (BeginFrame); tiledWindow is the window's.
+		if ( tiledViewport[0] != 0
+				&& ( tiledViewport[0] != tiledWindow[0] || tiledViewport[1] != tiledWindow[1] ) ) {
+			return false;
+		}
+		CropRenderSize( SCREEN_WIDTH * screenFraction / 100.0f, SCREEN_HEIGHT * screenFraction / 100.0f );
+		// resolutionScaleWidth stays 0: there is nothing for a back end to resolve
+		resolutionScaleCropActive = true;
+		return true;
 	}
 
 	// The scene may be rendering into an offscreen target rather than the back
@@ -1930,11 +2194,12 @@ void	idRenderSystemLocal::CropRenderSize( int width, int height, bool makePowerO
 
 	renderCrop_t	*rc = &renderCrops[currentRenderCrop];
 
-	// we might want to clip these to the crop window instead
-	while ( width > glConfig.vidWidth ) {
+	// Forced offscreen targets can exceed the window (density/editor previews).
+	// Their owner validates device limits and allocated target dimensions.
+	while ( width > glConfig.vidWidth && !(forceDimensions && activeRenderTexture) ) {
 		width >>= 1;
 	}
-	while ( height > glConfig.vidHeight ) {
+	while ( height > glConfig.vidHeight && !(forceDimensions && activeRenderTexture) ) {
 		height >>= 1;
 	}
 
@@ -2050,7 +2315,7 @@ unscaled capture.
 ==============
 */
 static byte *R_ResampleCaptureToAspectRGBA( const byte *source, int sourceWidth, int sourceHeight,
-	int outputWidth, int outputHeight ) {
+	int outputWidth, int outputHeight, bool topDown = false, bool bgra = false ) {
 	int cropX = 0;
 	int cropY = 0;
 	int cropWidth = sourceWidth;
@@ -2100,21 +2365,60 @@ static byte *R_ResampleCaptureToAspectRGBA( const byte *source, int sourceWidth,
 			}
 			const int x1 = Min( x0 + 1, cropMaxX );
 
-			const byte *topLeft = source + ( (size_t)y0 * sourceWidth + x0 ) * 4;
-			const byte *topRight = source + ( (size_t)y0 * sourceWidth + x1 ) * 4;
-			const byte *bottomLeft = source + ( (size_t)y1 * sourceWidth + x0 ) * 4;
-			const byte *bottomRight = source + ( (size_t)y1 * sourceWidth + x1 ) * 4;
+			const int row0 = topDown ? sourceHeight - 1 - y0 : y0;
+			const int row1 = topDown ? sourceHeight - 1 - y1 : y1;
+			const byte *topLeft = source + ( (size_t)row0 * sourceWidth + x0 ) * 4;
+			const byte *topRight = source + ( (size_t)row0 * sourceWidth + x1 ) * 4;
+			const byte *bottomLeft = source + ( (size_t)row1 * sourceWidth + x0 ) * 4;
+			const byte *bottomRight = source + ( (size_t)row1 * sourceWidth + x1 ) * 4;
 			byte *destination = outputRow + x * 4;
 
 			for ( int channel = 0; channel < 4; channel++ ) {
-				const double top = topLeft[channel] + ( topRight[channel] - topLeft[channel] ) * xFraction;
-				const double bottom = bottomLeft[channel] + ( bottomRight[channel] - bottomLeft[channel] ) * xFraction;
+				const int sourceChannel = bgra && ( channel == 0 || channel == 2 ) ? 2 - channel : channel;
+				const double top = topLeft[sourceChannel] + ( topRight[sourceChannel] - topLeft[sourceChannel] ) * xFraction;
+				const double bottom = bottomLeft[sourceChannel] + ( bottomRight[sourceChannel] - bottomLeft[sourceChannel] ) * xFraction;
 				destination[channel] = (byte)( top + ( bottom - top ) * yFraction + 0.5 );
 			}
 		}
 	}
 
 	return output;
+}
+
+bool idRenderSystemLocal::BeginSavePreview() {
+	// the preview state machine is shared with the frame on the render thread
+	R_RenderThread_Sync( "save preview" );
+	return glConfig.isInitialized && RB_RequestSavePreview();
+}
+
+int idRenderSystemLocal::PollSavePreview( const char *fileName ) {
+	R_RenderThread_Sync( "save preview" );
+	const byte *pixels = NULL;
+	int width = 0, height = 0;
+	bool topDown = false, bgra = false;
+	int result = RB_PollSavePreview( pixels, width, height, topDown, bgra );
+	if ( result == 0 ) return 0;
+	if ( result == 1 ) {
+		byte *thumbnail = R_ResampleCaptureToAspectRGBA( pixels, width, height, 320, 240, topDown, bgra );
+		for ( int i = 0; i < 320 * 240; ++i ) thumbnail[i * 4 + 3] = 255;
+		if ( !R_WriteTGA( fileName, thumbnail, 320, 240, true ) ) result = -1;
+		R_StaticFree( thumbnail );
+	}
+	RB_ReleaseSavePreview();
+	return result;
+}
+
+void idRenderSystemLocal::CancelSavePreview() {
+	R_RenderThread_Sync( "save preview" );
+	RB_ReleaseSavePreview();
+}
+
+bool idRenderSystemLocal::ReloadGeneratedCacheImages() {
+	// with no device no texture is resident, so nothing holds cache pixels
+	if ( !IsOpenGLRunning() || globalImages == NULL ) {
+		return true;
+	}
+	return globalImages->ReloadGeneratedCacheImages();
 }
 
 void idRenderSystemLocal::CaptureRenderToFile( const char *fileName, bool fixAlpha,
@@ -2140,6 +2444,7 @@ void idRenderSystemLocal::CaptureRenderToFile( const char *fileName, bool fixAlp
 		return;
 	}
 
+	R_RenderThread_Sync( "screenshot" );
 	guiModel->EmitFullScreen();
 	guiModel->Clear();
 	const bool wasTakingScreenshot = tr.takingScreenshot;
@@ -2149,30 +2454,17 @@ void idRenderSystemLocal::CaptureRenderToFile( const char *fileName, bool fixAlp
 
 	glReadBuffer( GL_BACK );
 
-	// GL_RGB readback rows use the default four-byte pack alignment.  Convert
-	// each row independently so the padding never becomes pixel data.
-	const int sourceStride = ( rc->width * 3 + 3 ) & ~3;
-	const size_t sourceBytes = (size_t)sourceStride * (size_t)rc->height;
-	byte *data = (byte *)R_StaticAlloc( sourceBytes );
-	memset( data, 0, sourceBytes );
-	
-	glReadPixels( rc->x, rc->y, rc->width, rc->height, GL_RGB, GL_UNSIGNED_BYTE, data ); 
+	// RGBA is naturally pack-aligned and is also the native Vulkan/ES readback
+	// format. Avoid a full-frame RGB intermediate and a second expansion copy.
+	byte *data2 = (byte *)R_StaticAlloc( (size_t)sourcePixelCount * 4 );
+	memset( data2, 0, (size_t)sourcePixelCount * 4 );
+	glReadPixels( rc->x, rc->y, rc->width, rc->height, GL_RGBA, GL_UNSIGNED_BYTE, data2 );
 	tr.takingScreenshot = wasTakingScreenshot;
 
-	byte *data2 = (byte *)R_StaticAlloc( (size_t)sourcePixelCount * 4 );
-
-	for ( int y = 0; y < rc->height; y++ ) {
-		const byte *sourceRow = data + (size_t)y * sourceStride;
-		byte *destinationRow = data2 + (size_t)y * rc->width * 4;
-		for ( int x = 0; x < rc->width; x++ ) {
-			destinationRow[ x * 4 ] = sourceRow[ x * 3 ];
-			destinationRow[ x * 4 + 1 ] = sourceRow[ x * 3 + 1 ];
-			destinationRow[ x * 4 + 2 ] = sourceRow[ x * 3 + 2 ];
-			destinationRow[ x * 4 + 3 ] = 0xff;
-		}
+	// Save previews have always been opaque, regardless of framebuffer alpha.
+	for ( int64 pixel = 0; pixel < sourcePixelCount; ++pixel ) {
+		data2[pixel * 4 + 3] = 0xff;
 	}
-	R_StaticFree( data );
-	data = NULL;
 
 	byte *outputData = data2;
 	int capturedWidth = rc->width;
@@ -2209,6 +2501,7 @@ FreeRenderWorld
 ==============
 */
 void idRenderSystemLocal::FreeRenderWorld( idRenderWorld *rw ) {
+	R_RenderThread_Sync( "world" );
 	if ( primaryWorld == rw ) {
 		primaryWorld = NULL;
 	}
@@ -2238,6 +2531,7 @@ idRenderSystemLocal::UploadImage
 ===============
 */
 bool idRenderSystemLocal::UploadImage( const char *imageName, const byte *data, int width, int height  ) {
+	R_RenderThread_Sync( "image" );
 	if ( data == NULL || width <= 0 || height <= 0 ) return false;
 	idImage *image = globalImages->GetImage( imageName );
 	if ( !image ) {
@@ -2312,6 +2606,15 @@ void idRenderSystemLocal::ClearRenderTarget(bool clearColor, bool clearDepth, fl
 	cmd = (renderClearBufferCommand_t*)R_GetCommandBuffer(sizeof(*cmd));
 	cmd->commandId = RC_CLEAR_RENDERTARGET;
 
+	// A recorded retained layer starts over with its target, exactly as its
+	// pixels do; batches still pending reach it after the clear, as they do here.
+	if ( clearColor && session->writeDemo != NULL && activeRenderTexture != NULL ) {
+		idGuiModel *layerContent = R_DemoGuiTarget();
+		if ( layerContent != NULL && layerContent != demoFrameGuiModel ) {
+			layerContent->Clear();
+		}
+	}
+
 	cmd->clearColor = clearColor;
 	cmd->clearDepth = clearDepth;
 
@@ -2352,6 +2655,7 @@ idRenderSystemLocal::CreateImage
 ===============
 */
 idImage* idRenderSystemLocal::CreateImage(const char* name, idImageOpts* opts, textureFilter_t textureFilter) {
+	R_RenderThread_Sync( "image" );
 	// Adopt existing intrinsic placeholders through the same ownership path as
 	// new images. Allocating them directly leaves their generators in charge of
 	// reload, which discards the render target's current size and format.
@@ -2538,6 +2842,7 @@ idRenderSystemLocal::ResizeImage
 ===============
 */
 void idRenderSystemLocal::ResizeImage(idImage* image, int width, int height) {
+	R_RenderThread_Sync( "image" );
 	image->Resize(width, height);
 }
 
@@ -2912,6 +3217,7 @@ idRenderSystemLocal::ResizeRenderTexture
 ===============
 */
 bool idRenderSystemLocal::ResizeRenderTexture(idRenderTexture*& renderTexture, int width, int height) {
+	R_RenderThread_Sync( "render texture" );
 	if ( renderTexture == NULL ) {
 		return false;
 	}
@@ -3025,6 +3331,7 @@ idRenderSystemLocal::CreateRenderTexture
 ===============
 */
 idRenderTexture* idRenderSystemLocal::CreateRenderTexture(idImage* albedoImage, idImage* depthImage, idImage* albedoImage2, idImage* albedoImage3) {
+	R_RenderThread_Sync( "render texture" );
 	// Creation runs on the active GL thread. Latch a rejected attachment/storage
 	// set so helpers that keep a NULL pointer do not recreate and re-log the same
 	// unsupported FBO every frame. Context changes and image reallocations retry.
@@ -3067,6 +3374,7 @@ idRenderSystemLocal::DestroyRenderTexture
 ===============
 */
 void idRenderSystemLocal::DestroyRenderTexture( idRenderTexture* renderTexture ) {
+	R_RenderThread_Sync( "render texture" );
 	if ( renderTexture == nullptr ) {
 		return;
 	}
@@ -3094,3 +3402,8 @@ void idRenderSystemLocal::DestroyRenderTexture( idRenderTexture* renderTexture )
 
 	pendingRenderTextureDeletes.Append( renderTexture );
 }
+
+#ifndef OPENQ4_RENDERER_VK_MODULE
+viewDef_t *R_SubmittedPrimaryView( void ) { return tr.primaryView; }
+bool R_SubmittedTakingScreenshot( void ) { return tr.takingScreenshot; }
+#endif

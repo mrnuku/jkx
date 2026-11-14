@@ -56,6 +56,11 @@ idCVar net_forceDrop( "net_forceDrop", "0", CVAR_SYSTEM | CVAR_INTEGER, "percent
 idCVar net_forceJitter( "net_forceJitter", "0", CVAR_SYSTEM | CVAR_INTEGER, "random extra milliseconds of latency per packet; packets closer together than this arrive out of order" );
 idCVar net_forceDuplicate( "net_forceDuplicate", "0", CVAR_SYSTEM | CVAR_INTEGER, "percentage of packets delivered twice" );
 idCVar net_forceSeed( "net_forceSeed", "0", CVAR_SYSTEM | CVAR_INTEGER, "seed for simulated loss, jitter and duplication when a port opens, 0 picks a new one" );
+idCVar net_forceRate( "net_forceRate", "0", CVAR_SYSTEM | CVAR_INTEGER, "simulated bottleneck in bytes per second, each way, shared by everything on the port; 0 for none" );
+idCVar net_forceQueue( "net_forceQueue", "250", CVAR_SYSTEM | CVAR_INTEGER, "milliseconds of traffic the simulated bottleneck holds before it drops packets" );
+idCVar net_forceDropBurst( "net_forceDropBurst", "0", CVAR_SYSTEM | CVAR_INTEGER, "mean number of packets lost in a row; 0 or 1 loses packets independently" );
+idCVar net_forceMTU( "net_forceMTU", "0", CVAR_SYSTEM | CVAR_INTEGER, "simulated path MTU in bytes (576-65535), each way; a larger packet crosses in IP fragments, or is dropped with net_forceMTUDrop; 0 for none" );
+idCVar net_forceMTUDrop( "net_forceMTUDrop", "0", CVAR_SYSTEM | CVAR_BOOL, "drop a packet larger than net_forceMTU instead of sending it in IP fragments, as a path that filters fragments does" );
 
 // Retain the legacy CVars for configuration compatibility, but do not expose
 // the inherited SOCKS UDP relay as supported. It assumes one global IPv4
@@ -102,7 +107,7 @@ net_interface6	netint6[MAX_INTERFACES];
 NET_ErrorString
 ====================
 */
-char *NET_ErrorString( void ) {
+const char *NET_ErrorString( void ) {
 	int		code;
 
 	code = WSAGetLastError();
@@ -334,9 +339,11 @@ static bool Net_MulticastGroupSockadr( unsigned short port, struct sockaddr_in6 
 ====================
 Net_JoinDiscoveryGroup
 
-Membership in the link-local all-nodes group is automatic, but any other
-configured discovery group has to be joined explicitly on every link or a
-server never receives a LAN scan sent to it.
+Windows hands a socket only the multicast of groups that socket has joined,
+the link-local all-nodes group included: the host's own membership of ff02::1
+is not enough, unlike on Linux. So the discovery group, even the default
+ff02::1, is joined explicitly on every link, or a server never receives a LAN
+scan sent to it.
 ====================
 */
 static void Net_JoinDiscoveryGroup( SOCKET newsocket ) {
@@ -347,7 +354,7 @@ static void Net_JoinDiscoveryGroup( SOCKET newsocket ) {
 
 	unsigned char groupAddress[16];
 	memcpy( groupAddress, &group.sin6_addr, sizeof( groupAddress ) );
-	if ( !idNetworkEndpoint::IsIPv6Multicast( groupAddress ) || idNetworkEndpoint::IsIPv6AllNodes( groupAddress ) ) {
+	if ( !idNetworkEndpoint::IsIPv6Multicast( groupAddress ) ) {
 		return;
 	}
 
@@ -1128,7 +1135,12 @@ void Net_SendUDPPacket( SOCKET netSocket, int length, const void *data, const ne
 	int				ret;
 	struct sockaddr_storage addr;
 	int				addrLen = 0;
-	const bool verbosePacket = cvarSystem != NULL && cvarSystem->GetCVarInteger( "net_verbose" ) >= 2;
+	// openQ4: look the cvar up once, not by name for every packet sent
+	static idCVar *	netVerbose = NULL;
+	if ( netVerbose == NULL && cvarSystem != NULL ) {
+		netVerbose = cvarSystem->Find( "net_verbose" );
+	}
+	const bool verbosePacket = netVerbose != NULL && netVerbose->GetInteger() >= 2;
 
 	if( netSocket == INVALID_SOCKET ) {
 		return;
@@ -1632,7 +1644,14 @@ static netImpairmentPort_t *net_impairedPorts[NET_MAX_IMPAIRED_PORTS];
 
 static idNetworkImpairment::settings_t Net_ImpairmentSettings( void ) {
 	return idNetworkImpairment::Sanitize( net_forceLatency.GetInteger(), net_forceJitter.GetInteger(),
-		net_forceDrop.GetInteger(), net_forceDuplicate.GetInteger() );
+		net_forceDrop.GetInteger(), net_forceDuplicate.GetInteger(), net_forceRate.GetInteger(),
+		net_forceQueue.GetInteger(), net_forceDropBurst.GetInteger(), net_forceMTU.GetInteger(),
+		net_forceMTUDrop.GetBool() ? 1 : 0 );
+}
+
+// The path MTU and the bottleneck count each family's own IP header.
+static bool Net_ImpairmentIPv6( const netadr_t &adr ) {
+	return adr.type == NA_IP6 || adr.type == NA_MULTICAST6;
 }
 
 static netImpairmentPort_t *Net_OpenImpairment( int port ) {
@@ -1661,12 +1680,17 @@ static void Net_CloseImpairment( netImpairmentPort_t *impairment ) {
 
 static void Net_PrintImpairmentLine( int port, const char *direction, const idNetworkImpairment::queue_t<netadr_t> &queue ) {
 	const idNetworkImpairment::stats_t &stats = queue.stats;
+	// New fields go at the end: harnesses parse the line by its leading fields.
 	common->Printf( "NET_IMPAIR port=%d dir=%s offered=%llu dropped=%llu duplicated=%llu released=%llu reordered=%llu "
-		"overflowed=%llu discarded=%llu queued=%d maxQueued=%d\n", port, direction,
-		static_cast<unsigned long long>( stats.offered ), static_cast<unsigned long long>( stats.dropped ),
+		"overflowed=%llu discarded=%llu queued=%d maxQueued=%d bytes=%llu bursts=%llu congested=%llu maxWait=%d "
+		"oversized=%llu ipFragments=%llu maxSize=%d\n", port,
+		direction, static_cast<unsigned long long>( stats.offered ), static_cast<unsigned long long>( stats.dropped ),
 		static_cast<unsigned long long>( stats.duplicated ), static_cast<unsigned long long>( stats.released ),
 		static_cast<unsigned long long>( stats.reordered ), static_cast<unsigned long long>( stats.overflowed ),
-		static_cast<unsigned long long>( stats.discarded ), queue.Depth(), stats.maxDepth );
+		static_cast<unsigned long long>( stats.discarded ), queue.Depth(), stats.maxDepth,
+		static_cast<unsigned long long>( stats.offeredBytes ),
+		static_cast<unsigned long long>( stats.bursts ), static_cast<unsigned long long>( stats.congested ), stats.maxWaitMsec,
+		static_cast<unsigned long long>( stats.oversized ), static_cast<unsigned long long>( stats.ipFragments ), stats.maxSize );
 }
 
 /*
@@ -1676,8 +1700,10 @@ Sys_NetImpairmentReport
 */
 void Sys_NetImpairmentReport( void ) {
 	const idNetworkImpairment::settings_t settings = Net_ImpairmentSettings();
-	common->Printf( "NET_IMPAIR_SETTINGS latency=%d jitter=%d drop=%d duplicate=%d active=%d\n", settings.latencyMsec,
-		settings.jitterMsec, settings.dropPercent, settings.duplicatePercent, idNetworkImpairment::Active( settings ) ? 1 : 0 );
+	common->Printf( "NET_IMPAIR_SETTINGS latency=%d jitter=%d drop=%d burst=%d duplicate=%d rate=%d queue=%d active=%d mtu=%d mtuDrop=%d\n",
+		settings.latencyMsec, settings.jitterMsec, settings.dropPercent, settings.burstLength, settings.duplicatePercent,
+		settings.rateBytes, settings.queueMsec, idNetworkImpairment::Active( settings ) ? 1 : 0, settings.mtuBytes,
+		settings.mtuDrop ? 1 : 0 );
 	for ( int i = 0; i < NET_MAX_IMPAIRED_PORTS; i++ ) {
 		if ( net_impairedPorts[i] != NULL ) {
 			Net_PrintImpairmentLine( net_impairedPorts[i]->port, "receive", net_impairedPorts[i]->receive );
@@ -1819,7 +1845,7 @@ bool idPort::GetPacket( netadr_t &from, void *data, int &size, int maxSize ) {
 			bytesRead += size;
 			return true;
 		}
-		if ( impairment->receive.Offer( settings, now, from, data, size ) > 0 ) {
+		if ( impairment->receive.Offer( settings, now, from, data, size, Net_ImpairmentIPv6( from ) ) > 0 ) {
 			packetsRead++;
 			bytesRead += size;
 		}
@@ -1886,7 +1912,7 @@ void idPort::SendPacket( const netadr_t to, const void *data, int size ) {
 	const idNetworkImpairment::settings_t settings = Net_ImpairmentSettings();
 	if ( impairment->SendsQueued( settings ) ) {
 		const int now = Sys_Milliseconds();
-		impairment->send.Offer( settings, now, to, data, size );
+		impairment->send.Offer( settings, now, to, data, size, Net_ImpairmentIPv6( to ) );
 		// Each queued datagram is routed by its own family, which may
 		// differ from the datagram that filled the queue.
 		const SOCKET ipv4Socket = netSocket;

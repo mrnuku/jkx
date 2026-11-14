@@ -3,7 +3,7 @@ and 9, "Menu levels"; FLOW-050).
 
 Built by tools/ui/build_retained_screens.py, which writes and checks it with
 the other retained screens. CREATE SERVER on the Multiplayer page goes one
-level deeper to guis/menu/createserver.q4ui as Single Player's CAMPAIGN goes to
+level deeper to guis/menu/createserver.rui as Single Player's CAMPAIGN goes to
 Campaign: the page sweeps away, MULTIPLAYER becomes the crumb, the top band
 steps one notch and the CREATE SERVER label carries to the step's foot, where
 the sub-page presents at 350 ms (idSessionLocal::BeginRetainedSubpage). Back
@@ -38,8 +38,8 @@ from build_retained_screens import (ACCEL, BOTTOM_TO_PAGE, CANVAS_W, CRUMB_SCALE
                                     objectives_scrollbar, page_prompts, page_title, path, rgb, solid, stroke, text_width, track,
                                     transform, typeface, vector)
 from retained_difficulty import check_fits, primary_plate
-from retained_mp_menus import match_number_row, row_face, row_states as setting_states, value_row
-from retained_saves import PLACEHOLDER, backing, pager_row, picture_frame, row_plates, row_states, table_text
+from retained_mp_menus import match_number_row, row_face, row_states as setting_states, stack_row, value_row
+from retained_saves import PLACEHOLDER, backing, bind_selected, grow_rows, pager_row, picture_frame, row_plates, row_states, table_text
 from retained_subpage import subpage_document
 
 # mp_create_val4's values in order, labelled by #str_200929's names; the
@@ -50,9 +50,12 @@ GAMETYPE_NAMES = "#str_200929"
 MAP_ROWS = 64                             # RETAINED_CREATE_MAP_ROWS in the session
 
 # Section 9, measured from the stock p_mp_create (source units).
-HEADER = (44.0, 37.0, 587.0, 37.0)        # mp_create_header
-MAPS_HEAD = (58.0, 53.0, 185.0)           # mp_create_mapsel
-OPTIONS_HEAD = (256.0, 53.0, 329.0)       # mp_create_servopt
+# mp_create_header stood from 37 u, under the stepped top band and over the
+# page's title in its notch; it starts where the settings pages' strip does
+# (STRIP_TOP, 46 u) and keeps its foot, the headings centred in what is left.
+HEADER = (44.0, 46.0, 587.0, 28.0)
+MAPS_HEAD = (58.0, 52.0, 185.0)           # mp_create_mapsel
+OPTIONS_HEAD = (256.0, 52.0, 329.0)       # mp_create_servopt
 SHOT = (45.0, 75.0, 183.0, 137.0)         # mp_create_mapshot
 MAP_LIST = (42.0, 219.0, 186.0, 210.0)    # mp_create_maplist: 20 u items, the scrollbar in its last 16 u
 MAP_ROW_H = 20.0
@@ -94,10 +97,35 @@ ADVANCED = (
     ("spectators", "createSpectators", "#str_200064", "toggle", 0, 1, None),
     ("warmup", "createWarmup", "#str_200062", "toggle", 0, 1, None),
     ("voice", "createVoice", "#str_201021", "toggle", 0, 1, None),
-    ("buying", "createBuying", "#str_222000", "toggle", 0, 1, None),
+    # Off, Quake 4's buy menu or The Awakening's (si_isBuyingEnabled and si_buyingRules).
+    ("buying", "createBuying", "#str_231901", "choice", 0, 2, None),
     ("bots", "createBots", "#str_42210", "choice", 0, 16, None),
     ("botskill", "createBotSkill", "#str_42212", "choice", 1, 5, None),
+    # openQ4's match rules a host sets most (si_shuffle, si_overtime,
+    # si_mercyLimit, si_roundLimit), under the Match Control page's labels.
+    ("shuffle", "createShuffle", "#str_201044", "toggle", 0, 1, None),
+    ("overtime", "createOvertime", "#str_41310", "number", 0, 999, "#str_231123"),   # seconds; the long label outgrows the column in Russian
+    ("mercy", "createMercy", "#str_41638", "number", 0, 999, "#str_231123"),
+    ("roundlimit", "createRoundLimit", "#str_41404", "number", 0, 60, "#str_231125"),
+    # openQ4's Classic multiplayer ruleset (si_ruleset) and its grappling hook.
+    ("ruleset", "createRuleset", "#str_42220", "choice", 0, 1, None),
+    ("grapple", "createGrapple", "#str_42222", "choice", 0, 2, None),
+    # Instagib (si_instagib): any game type with an unlimited railgun and one-hit kills.
+    ("instagib", "createInstagib", "#str_231960", "toggle", 0, 1, None),
 )
+# The advanced dialog's tabs (user note, 11 November 2026: its sixteen rows
+# outgrew the view): each tab's name and its rows, in order. SERVER holds who
+# may join and what the server runs; MATCH how a match gathers and who fills
+# it; RULES what changes play.
+ADVANCED_TABS = (
+    ("#str_231007", ("create-usepass", "create-password", "create-rconpassword", "create-pure", "create-servermods", "create-rate",
+                     "create-mapcycle", "create-banlist")),
+    ("#str_231004", ("create-ready", "create-warmup", "create-spectators", "create-voice", "create-shuffle", "create-bots",
+                     "create-botskill")),
+    ("#str_41704", ("create-ruleset", "create-grapple", "create-instagib", "create-weaponstay", "create-buying", "create-overtime",
+                    "create-mercy", "create-roundlimit")),
+)
+ADVANCED_TAB_H = 32.0   # u: the tab strip and the gap under it
 # Each choice's stock list and its values.
 CHOICES = {
     "lan": ("#str_200056", (0, 1)),
@@ -105,6 +133,9 @@ CHOICES = {
     "rate": ("#str_200179", (0, 1, 2, 3, 4, 5)),
     "bots": ("#str_42211", (0, *range(2, 17))),
     "botskill": ("#str_42213", (1, 2, 3, 4, 5)),
+    "buying": (("#str_41200", "#str_41584", "#str_231900"), (0, 1, 2)),
+    "ruleset": ("#str_42221", (0, 1)),
+    "grapple": ("#str_42223", (0, 1, 2)),
 }
 # The game types each row serves, by index: the limit row's three, Tourney's
 # round limit, and the team modes in which Auto Balance and Team Damage apply
@@ -225,7 +256,8 @@ def setting_rows(doc: Document, settings: tuple, width: float, value_x: float, r
             entries = None
             if kind == "choice":
                 names, values = CHOICES[state]
-                entries = [((names, index), value) for index, value in enumerate(values)]
+                # A stock list by index, or each option's own key.
+                entries = [(names[index] if isinstance(names, tuple) else (names, index), value) for index, value in enumerate(values)]
             row = value_row(doc, ident, label_key, kind, width, value_x, value={"state": key}, action=action, entries=entries,
                             row_h=row_h, placement=placement)
         rows.append(row)
@@ -273,15 +305,14 @@ def map_row(doc: Document, index: int, row_w: float) -> dict:
     chosen = {"op": "+", "args": [{"state": "create.map_first"}, index]}
     doc.bind(f"{ident}.display", ident, "display",
              {"op": "select", "args": [{"op": "<", "args": [chosen, {"state": "create.map_count"}]}, "block", "none"]})
-    doc.bind(f"{ident}-selected.display", f"{ident}-selected", "display",
-             {"op": "select", "args": [{"op": "==", "args": [{"state": "create.map_selected"}, chosen]}, "block", "none"]})
+    bind_selected(doc, ident, {"op": "==", "args": [{"state": "create.map_selected"}, chosen]})
     event = f"mapRow{index}"
     doc.events[event] = [{"op": "if", "condition": {"op": "==", "args": [{"state": "create.map_selected"}, chosen]},
                           "then": [{"op": "focus", "control": "create_start"}],
                           "else": [{"op": "setState", "values": {"create.pick": index}}, {"op": "action", "action": "createMap"}]}]
     ids = row_states(doc, ident, (f"{ident}-name",), (tint,))
     return group(ident, {"position": keyword("relative"), "display": keyword("none"), "width": length(width), "height": length(height),
-                         "flex-shrink": number(0)}, [*row_plates(ident, width, height), name],
+                         "flex-shrink": number(0)}, [*row_plates(ident, width, height, selectable=True), name],
                  control={"role": "button", "label": PLACEHOLDER, "event": event, "states": ids})
 
 
@@ -374,15 +405,14 @@ def ban_list_modal(doc: Document, prefix: str = "create", pick_key: str | None =
             doc.bind(f"{node}.text", node, "text", {"state": f"{key}.{column}"})
         doc.bind(f"{ident}.display", ident, "display",
                  {"op": "select", "args": [{"op": "<", "args": [index, {"state": f"{prefix}.ban_count"}]}, "block", "none"]})
-        doc.bind(f"{ident}-selected.display", f"{ident}-selected", "display",
-                 {"op": "select", "args": [{"op": "==", "args": [{"state": f"{prefix}.ban_selected"}, index]}, "block", "none"]})
+        bind_selected(doc, ident, {"op": "==", "args": [{"state": f"{prefix}.ban_selected"}, index]})
         event = f"banRow{index}"
         doc.events[event] = [{"op": "if", "condition": {"op": "==", "args": [{"state": f"{prefix}.ban_selected"}, index]},
                               "then": [{"op": "focus", "control": "banModal_yes"}],
                               "else": [{"op": "setState", "values": {pick_key: index}}, {"op": "action", "action": pick_verb}]}]
         ids = row_states(doc, ident, (f"{ident}-name", f"{ident}-guid"), tints)
         rows.append(group(ident, {"position": keyword("relative"), "display": keyword("none"), "width": length(width), "height": length(height),
-                                  "flex-shrink": number(0)}, [*row_plates(ident, width, height), *cells],
+                                  "flex-shrink": number(0)}, [*row_plates(ident, width, height, selectable=True), *cells],
                           control={"role": "button", "label": PLACEHOLDER, "event": event, "states": ids}))
     column_node = group("ban-column", {"position": keyword("relative"), "display": keyword("flex"), "flex-direction": keyword("column")}, rows)
     parts.append(group("ban-list", {**absolute(left=U * left, top=U * top, width=width, height=U * list_h), "overflow": keyword("auto")},
@@ -410,6 +440,11 @@ def advanced_dialog(doc: Document) -> dict:
     rows[1:1] = [password_row(doc, *password) for password in PASSWORDS]
     using = {"state": "create.usepass"}
     lock_unless(doc, "create-password", using)
+    # Instagib spawns no pickups and sells nothing, so Weapon Stay and buying
+    # have nothing to act on while it is on.
+    not_instagib = {"op": "!", "args": [{"state": "create.instagib"}]}
+    lock_unless(doc, "create-weaponstay", not_instagib)
+    lock_unless(doc, "create-buying", not_instagib)
     doc.bind("create-password-viewport.display", "create-password-viewport", "display", {"op": "select", "args": [using, "block", "none"]})
     doc.state["create.mapcycle"] = {"type": "string", "initial": ""}
     doc.session("createMapCycle", "createMapCycle")
@@ -421,19 +456,65 @@ def advanced_dialog(doc: Document) -> dict:
     doc.session("createBanList", "createBanList")
     doc.events["banListOpen"] = [{"op": "action", "action": "createBanList"}, {"op": "call", "event": "banModalShow"}]
     rows.append(link_row(doc, "create-banlist", "#str_200948", U * 377, U * ROW_PITCH, "banListOpen"))
-    rows_end = ADVANCED_ROWS_TOP + ROW_PITCH * len(rows)
+    # The rows in their tabs' order, each shown on its tab alone; the tabs are
+    # three plates over the rows, the shown one underlined. The dialog is as
+    # tall as its longest tab.
+    from retained_mp_menus import in_game_plate
+    by_id = {row["id"]: row for row in rows}
+    assert sorted(by_id) == sorted(ident for _, idents in ADVANCED_TABS for ident in idents), sorted(by_id)
+    rows = [by_id[ident] for _, idents in ADVANCED_TABS for ident in idents]
+    doc.state["create.advanced_tab"] = {"type": "number", "initial": 0}
+    tab_w = round((U * 377 - 12) / len(ADVANCED_TABS), 3)
+    tabs = []
+    for tab, (key, idents) in enumerate(ADVANCED_TABS):
+        on_tab = {"op": "==", "args": [{"state": "create.advanced_tab"}, tab]}
+        for ident in idents:
+            shown = by_id[ident]["properties"].get("display", keyword("block"))["value"]
+            by_id[ident]["properties"]["display"] = keyword(shown if tab == 0 else "none")
+            doc.bind(f"{ident}.tab", ident, "display", {"op": "select", "args": [on_tab, shown, "none"]})
+        doc.events[f"advancedTab{tab}"] = [{"op": "setState", "values": {"create.advanced_tab": tab}}]
+        plate = in_game_plate(doc, f"advanced-tab-{tab}", key, tab * (tab_w + 6), 0, width=tab_w, event=f"advancedTab{tab}")
+        # The tab's label at the largest size, up to the plates' 20 dp, that fits it in every language.
+        caption = next(node for node in plate["children"] if node["id"].endswith("-label"))
+        widest = max(text_width("marine", text, 1) for text in table_text(key).values())
+        caption["properties"]["font-size"] = length(min(20.0, int((tab_w - 36) / widest * 2) / 2))
+        mark = vector(f"advanced-tab-{tab}-shown", {**absolute(left=20, top=38, width=tab_w - 40, height=3), "display": keyword("none"),
+                                                    "pointer-events": keyword("none")},
+                      [path("bar", [(0, 0), ({"fraction": 1}, 0), ({"fraction": 1}, 3), (0, 3)], fill=solid(rgb(ORANGE)))])
+        doc.bind(f"advanced-tab-{tab}-shown.display", f"advanced-tab-{tab}-shown", "display", {"op": "select", "args": [on_tab, "block", "none"]})
+        plate["children"].append(mark)
+        tabs.append(plate)
+    strip = group("advanced-tabs", absolute(left=U * 25, top=U * ADVANCED_ROWS_TOP, width=U * 377, height=45), tabs)
+    most = max(len(idents) for _, idents in ADVANCED_TABS)
+    rows_end = ADVANCED_ROWS_TOP + ADVANCED_TAB_H + ROW_PITCH * most
     height_u = rows_end + ADVANCED_GAP + ADVANCED_FOOT
     top_u = min(ADVANCED_TOP, (480 - height_u) / 2)
-    column = group("advanced-rows", {**absolute(left=U * 25, top=U * ADVANCED_ROWS_TOP, width=U * 377,
-                                                height=U * ROW_PITCH * len(rows)),
-                                     "display": keyword("flex"), "flex-direction": keyword("column")}, rows)
+    # Above 100 % text each row's value stands under its label (section 2's
+    # reflow) and the rows scroll in the dialog's room.
+    for row in rows:
+        stack_row(doc, row, U * 377, U * ADVANCED_VALUE_X, U * ROW_PITCH)
+    column = group("advanced-rows", {**absolute(left=U * 25, top=U * (ADVANCED_ROWS_TOP + ADVANCED_TAB_H), width=U * 377,
+                                                height=U * ROW_PITCH * most),
+                                     "display": keyword("flex"), "flex-direction": keyword("column"), "overflow": keyword("auto")}, rows)
     close_w = round(min(width - 66, max(210.0, max(text_width("marine", text, 20) for text in table_text("#str_200075").values()) + 50)), 1)
     modal = confirmation(doc, "advancedModal", "#str_200066", PLACEHOLDER, None, close_key="#str_200075", wide_title=True,
-                         height_u=height_u, top_u=top_u, actions_u=rows_end + ADVANCED_GAP, contents=[column],
+                         height_u=height_u, top_u=top_u, actions_u=rows_end + ADVANCED_GAP, contents=[strip, column],
                          width_dp=width, close_w=close_w, initial="create-usepass")
+    # Each opening starts on SERVER, where its first focus is.
+    doc.events["advancedModalShow"].insert(0, {"op": "setState", "values": {"create.advanced_tab": 0}})
+    from build_retained_screens import fixed_text as keep_size
+    keep_size(doc, strip)
     # PLAYER BAN LIST nests in this dialog's scope, as the stock popup opened
     # over its own: it stands over it, and closing it returns the focus here.
-    modal["children"].append(ban_list_modal(doc))
+    bans = ban_list_modal(doc)
+    # Above 100 % text the bans' rows grow with it (section 2's reflow); the
+    # headings are furniture and keep their size.
+    from build_retained_screens import fixed_text, walk_nodes
+    nodes = {node["id"]: node for node in walk_nodes(bans)}
+    grow_rows(doc, nodes["ban-column"])
+    for ident in ("ban-head-name", "ban-head-guid"):
+        fixed_text(doc, nodes[ident])
+    modal["children"].append(bans)
     return modal
 
 
@@ -496,7 +577,7 @@ def create_server_document() -> dict:
     })
 
     # The map selection: the chosen map's levelshot over the list.
-    shot = picture_frame("create-shot", *SHOT)
+    shot = picture_frame("create-shot", *SHOT, fit="fill")
     doc.bind("create-shot.image", "create-shot", "image", {"state": "create.shot"})
     heading = {**typeface("lowpixel", 14, U * 16, [1, 1, 1, 0.4]), "white-space": keyword("nowrap"), "overflow": keyword("hidden")}
     headings = [
@@ -514,6 +595,8 @@ def create_server_document() -> dict:
                       row_w=row_w)
     maps = group("maps-column", {"position": keyword("relative"), "display": keyword("flex"), "flex-direction": keyword("column")},
                  [newer, *[map_row(doc, index, row_w) for index in range(MAP_ROWS)], older])
+    # Above 100 % text the maps' rows grow with it (section 2's reflow).
+    grow_rows(doc, maps)
     viewport = group("maps-list", {**absolute(left=U * left, top=U * top, width=U * row_w, height=U * list_h), "overflow": keyword("auto")},
                      [maps])
     scrollbar = objectives_scrollbar(doc, "maps_scroll", "maps-list", OLIVE, ORANGE, U * (left + list_w) - 16, U * top, U * list_h,
@@ -533,9 +616,14 @@ def create_server_document() -> dict:
     show_when(doc, by_state["tourneylimit"], controls["tourneylimit"], tourney)
     lock_unless(doc, controls["autobalance"], team)
     lock_unless(doc, controls["teamdamage"], team)
+    # Above 100 % text each row's value stands under its label (section 2's
+    # reflow) and the rows scroll in the options' room.
+    for row in [name, *rows]:
+        stack_row(doc, row, U * OPTIONS[2], U * VALUE_X, U * ROW_PITCH)
     column = group("create-options", {**absolute(left=U * OPTIONS[0], top=U * OPTIONS[1], width=U * OPTIONS[2],
                                                  height=U * ROW_PITCH * 11),
-                                      "display": keyword("flex"), "flex-direction": keyword("column")}, [name, *rows])
+                                      "display": keyword("flex"), "flex-direction": keyword("column"), "overflow": keyword("auto")},
+                   [name, *rows])
     advanced = action_plate(doc, "create_advanced", "#str_200065", U * OPTIONS[0], U * ADVANCED_BUTTON_TOP - 5, event="advancedModalShow",
                             width=U * OPTIONS[2])
     start = primary_plate(doc, "create_start", "#str_200026", *START, action="createStart", label_box=(43.0, 6.0, 215.0, 25.0), text=23.7,
@@ -543,5 +631,53 @@ def create_server_document() -> dict:
     back = page_prompts(doc, "create_back", action="back")
 
     modal = advanced_dialog(doc)
-    return subpage_document(doc, "create", "#str_200002", "#str_200026", "create_start",
-                            [*headings, *shot, viewport, scrollbar, column, advanced, start, back], [modal])
+    # Above 100 % text the maps' rows and the options grow; the headings,
+    # ADVANCED OPTIONS and CREATE SERVER are furniture and keep their size.
+    from build_retained_screens import fixed_text
+    for node in [*headings, *shot, scrollbar, advanced, start]:
+        fixed_text(doc, node)
+    return tall_create_page(subpage_document(doc, "create", "#str_200002", "#str_200026", "create_start",
+                                             [*headings, *shot, viewport, scrollbar, column, advanced, start, back], [modal]))
+
+
+# A tall view's Create Server page (retained_tall): MAP SELECTION, the chosen
+# map's levelshot with the map list beside it, then SERVER OPTIONS with its
+# rows across the column, ADVANCED OPTIONS and CREATE SERVER, 1.45 times the
+# landscape size, which keeps CREATE SERVER above the bottom band at 3:4.
+TALL_GROW = 1.45
+
+
+def tall_create_page(result: dict) -> dict:
+    from retained_saves import BACKING_ALPHA
+    from retained_tall import CONTENT_W, MARGIN, TallLayout
+    tall = TallLayout(result)
+    tall.show("create-header", "none", "block")
+    tall.block(("create-head-maps",), (U * MAPS_HEAD[0], U * MAPS_HEAD[1]), (MARGIN + 4, 84), TALL_GROW)
+    shot_top = 84 + U * 16 * TALL_GROW + 6
+    tall.block(("create-shot-back", "create-shot", "create-shot-border"), (U * SHOT[0], U * SHOT[1]), (MARGIN, shot_top), TALL_GROW)
+    shot_w, shot_h = U * SHOT[2] * TALL_GROW, U * SHOT[3] * TALL_GROW
+    list_left = MARGIN + shot_w + 16
+    list_w = CONTENT_W - shot_w - 16 - 40
+    tall.bind("maps-list", "left", list_left)
+    tall.top("maps-list", shot_top)
+    tall.bind("maps-list", "width", list_w)
+    tall.bind("maps-list", "height", shot_h)
+    tall.grow("maps-column", TALL_GROW)
+    for ident in [f"map-{index}" for index in range(MAP_ROWS)] + ["maps-newer", "maps-older"]:
+        for node in (ident, f"{ident}-line", f"{ident}-hover", f"{ident}-selected", f"{ident}-focus"):
+            tall.set(node, "width", list_w)
+        text = f"{ident}-name" if ident.startswith("map-") else f"{ident}-label"
+        tall.set(text, "width", list_w - (U * 8 if ident.startswith("map-") else U * 18) * TALL_GROW)
+    tall.bind("maps_scroll", "left", list_left + list_w + 4)
+    tall.top("maps_scroll", shot_top)
+    tall.bind("maps_scroll", "height", shot_h)
+    options_head = shot_top + shot_h + 18
+    tall.block(("create-head-options",), (U * OPTIONS_HEAD[0], U * OPTIONS_HEAD[1]), (MARGIN + 4, options_head), TALL_GROW)
+    options_top = options_head + U * 16 * TALL_GROW + 6
+    tall.block(("create-options",), (U * OPTIONS[0], U * OPTIONS[1]), (MARGIN, options_top), TALL_GROW)
+    advanced_top = options_top + U * ROW_PITCH * 11 * TALL_GROW + 10
+    tall.block(("create_advanced",), (U * OPTIONS[0], U * ADVANCED_BUTTON_TOP - 5), (MARGIN, advanced_top), TALL_GROW)
+    tall.block(("create_start",), (U * START[0], U * START[1]), (MARGIN, advanced_top + 45 * TALL_GROW + 10), 1.3)
+    tall.dialogs(TALL_GROW)
+    tall.shade("create-backing", BACKING_ALPHA)
+    return result

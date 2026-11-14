@@ -9,8 +9,29 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+class RegressionTemporaryDirectory(tempfile.TemporaryDirectory):
+    """Allow Windows to release a completed fixture executable before removal."""
+
+    def cleanup(self):
+        for attempt in range(21):
+            try:
+                super().cleanup()
+                return
+            except (PermissionError, NotADirectoryError) as error:
+                # A completed child can retain a short-lived image lock on
+                # Windows. Never suppress persistent errors or retry tests.
+                # Older tempfile versions wrap a sharing violation while
+                # trying to treat the still-locked file as a directory.
+                sharing = isinstance(error, PermissionError) or isinstance(error.__context__, PermissionError)
+                if os.name != 'nt' or not sharing or attempt == 20:
+                    raise
+                time.sleep(0.1)
 
 
 def discover():
@@ -69,6 +90,12 @@ def main():
     for result in results:
         if not result['passed']:
             print(f'FAILED {result["test"]}: {result["log"]}')
+            # Keep the actual compiler/runtime error in the job log even when
+            # the platform fails before it can publish a staged package.
+            output = Path(result['log']).read_text(encoding='utf-8', errors='replace')
+            if len(output) > 12000:
+                print('[last 12000 characters; complete output is in the test log]')
+            print(output[-12000:], flush=True)
     print(f'game regressions: {sum(r["passed"] for r in results)}/{len(results)} passed')
     return 0 if all(r['passed'] for r in results) else 1
 

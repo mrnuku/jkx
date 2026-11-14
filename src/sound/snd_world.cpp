@@ -337,6 +337,7 @@ idSoundWorldLocal::idSoundWorldLocal()
 	}
 	renderWorld = NULL;
 	writeDemo = NULL;
+	numSubtitleTails = 0;
 
 	listener.axis.Identity();
 	listener.pos.Zero();
@@ -970,6 +971,24 @@ void idSoundWorldLocal::OnReloadSound( const idDecl* shader )
 
 /*
 ========================
+idSoundWorldLocal::DemoEmitterForIndex
+
+A render demo records the emitter's live index, and slot zero is this world's
+localSound emitter (music, narration, interface sounds), which SCMD_STATE
+recreates first. Savegames never name it; demos do.
+========================
+*/
+idSoundEmitter* idSoundWorldLocal::DemoEmitterForIndex( int index )
+{
+	if( index == 0 )
+	{
+		return emitters.Num() > 0 ? emitters[0] : NULL;
+	}
+	return EmitterForIndex( index );
+}
+
+/*
+========================
 idSoundWorldLocal::EmitterForIndex
 ========================
 */
@@ -997,6 +1016,7 @@ void idSoundWorldLocal::ClearAllSoundEmitters()
 {
 	shakeAmp = 0.0f;
 	rumbleAmp = 0.0f;
+	ForgetSubtitleTails( -1 );
 	for( int i = 0; i < emitters.Num(); i++ )
 	{
 		emitters[i]->Reset();
@@ -1017,6 +1037,7 @@ void idSoundWorldLocal::StopAllSounds()
 {
 	shakeAmp = 0.0f;
 	rumbleAmp = 0.0f;
+	ForgetSubtitleTails( -1 );
 	for( int i = 0; i < emitters.Num(); i++ )
 	{
 		const bool wasReusable = emitters[i]->canFree && emitters[i]->channels.Num() == 0;
@@ -1073,7 +1094,7 @@ void idSoundWorldLocal::Pause()
 {
 	if( !isPaused )
 	{
-		pausedTime = soundSystemLocal.SoundTime();
+		pausedTime = soundSystemLocal.RefreshSoundTime();
 		isPaused = true;
 		// just pause all unmutable voices (normally just voice overs)
 		for( int e = emitters.Num() - 1; e >= 0; e-- )
@@ -1100,7 +1121,7 @@ void idSoundWorldLocal::UnPause()
 	if( isPaused )
 	{
 		isPaused = false;
-		accumulatedPauseTime += soundSystemLocal.SoundTime() - pausedTime;
+		accumulatedPauseTime += soundSystemLocal.RefreshSoundTime() - pausedTime;
 		pauseFade.SetVolume( 0.0f );
 		pauseFade.Fade( 1.0f, s_unpauseFadeInTime.GetInteger(), GetSoundTime() );
 
@@ -1429,7 +1450,7 @@ bool idSoundWorldLocal::ProcessDemoCommand( idDemoFile* readDemo )
 			{
 				return false;
 			}
-			idSoundEmitter* emitter = EmitterForIndex( index );
+			idSoundEmitter* emitter = DemoEmitterForIndex( index );
 			if( emitter == NULL )
 			{
 				return reader.Fail( va( "references unavailable emitter %d", index ) );
@@ -1457,7 +1478,7 @@ bool idSoundWorldLocal::ProcessDemoCommand( idDemoFile* readDemo )
 			{
 				return reader.Fail( va( "contains invalid diversity %g", diversity ) );
 			}
-			idSoundEmitter* emitter = EmitterForIndex( index );
+			idSoundEmitter* emitter = DemoEmitterForIndex( index );
 			if( emitter == NULL )
 			{
 				return reader.Fail( va( "references unavailable emitter %d", index ) );
@@ -1478,7 +1499,7 @@ bool idSoundWorldLocal::ProcessDemoCommand( idDemoFile* readDemo )
 			{
 				return false;
 			}
-			idSoundEmitter* emitter = EmitterForIndex( index );
+			idSoundEmitter* emitter = DemoEmitterForIndex( index );
 			if( emitter == NULL )
 			{
 				return reader.Fail( va( "references unavailable emitter %d", index ) );
@@ -1495,7 +1516,7 @@ bool idSoundWorldLocal::ProcessDemoCommand( idDemoFile* readDemo )
 			{
 				return false;
 			}
-			idSoundEmitter* emitter = EmitterForIndex( index );
+			idSoundEmitter* emitter = DemoEmitterForIndex( index );
 			if( emitter == NULL )
 			{
 				return reader.Fail( va( "references unavailable emitter %d", index ) );
@@ -1516,7 +1537,7 @@ bool idSoundWorldLocal::ProcessDemoCommand( idDemoFile* readDemo )
 			{
 				return false;
 			}
-			idSoundEmitter* emitter = EmitterForIndex( index );
+			idSoundEmitter* emitter = DemoEmitterForIndex( index );
 			if( emitter == NULL )
 			{
 				return reader.Fail( va( "references unavailable emitter %d", index ) );
@@ -1754,6 +1775,8 @@ return false to the session.
 */
 bool idSoundWorldLocal::ReadSoundState( idFile* savefile, idDemoFile* demoFile )
 {
+	// Held captions belong to the clock being replaced.
+	ForgetSubtitleTails( -1 );
 	if( savefile == NULL )
 	{
 		if( demoFile != NULL )
@@ -1789,6 +1812,14 @@ bool idSoundWorldLocal::ReadSoundState( idFile* savefile, idDemoFile* demoFile )
 		return AbortRead();
 	}
 	const int timeDelta = static_cast<int>( timeDelta64 );
+	if( demoFile == NULL )
+	{
+		// Restored sounds keep their place relative to this moment, but the level is
+		// still loading: hold the clock here until the session unpauses the world
+		// when the map change completes, or a line resumes as far into itself as
+		// the rest of the load took, ahead of the lip sync the game clock drives.
+		Pause();
+	}
 
 	idSoundFade restoredVolumeFade;
 	idSoundFade restoredSoundClassFade[SOUND_MAX_CLASSES];

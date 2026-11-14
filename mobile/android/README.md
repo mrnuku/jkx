@@ -27,12 +27,12 @@ must contain `lib/libquake4.so`, `lib/libSDL3.so`, the renderer/game modules and
 their shared dependencies, plus `baseoq4/pak0.pk4` and the remaining staged packs.
 
 Use Java 17 or 21, Gradle 8.12, and Android SDK platform 35. Supply the same SDL3
-source tree used for the native library (currently SDL 3.4.16):
+source tree used for the native library (currently SDL 3.4.18):
 
 ```sh
 gradle -p mobile/android \
   --project-cache-dir=/absolute/path/to/openQ4/.tmp/android-gradle-project \
-  -Psdl3SourceRoot=/path/to/SDL3-3.4.16 \
+  -Psdl3SourceRoot=/path/to/SDL3-3.4.18 \
   -Popenq4Stage=/path/to/openQ4/.install/android/arm64-v8a \
   assembleDebug
 ```
@@ -48,6 +48,16 @@ uses `-Popenq4Abi=x86_64` and its matching stage. It produces a debug APK under
 `builddir/android-apk-emulator/`, uses application ID
 `com.darkmatter.openq4.emulator` and keeps separate saves/data. Release packaging
 is disabled for that ABI; it is not a published phone upgrade.
+
+The experimental [Meta Quest flavor](../../docs/dev/android-build.md#meta-quest-flavor)
+packages an arm64-v8a stage configured with `-Dandroid_headset=true`; add
+`-Popenq4Quest=true`. It uses application ID `com.darkmatter.openq4.quest`,
+builds under `builddir/android-apk-quest/` and declares itself an immersive
+OpenXR headset app: setup opens as a 2D panel and the game in VR. Gradle
+refuses a Quest stage without the property and the property without a Quest
+stage. The emulator alone accepts `-Popenq4XrTestRuntime=<built
+libopenq4-xr-test-runtime.so>`, a headset-free OpenXR runtime for its VR check;
+no stage or release carries it.
 
 Gradle uses a 4 GiB heap and at most two workers. PK4 assets are already
 compressed archives and are stored directly in the APK to avoid redundant
@@ -115,13 +125,18 @@ document. Cancellation and failures preserve the originals; a partial destinatio
 may need removal in Files. See the [player guide](../../docs/user/android-setup.md)
 for backup contents, limits, cloud-provider completion and upgrade guidance.
 
-Setup also provides touch controls presets and an Interface page for the viewing
-profile, menu size and text size, and the game's Settings can reopen it during
-play. See the [player guide](../../docs/user/android-setup.md) for both pages.
+Setup also provides touch controls presets, a touch layout editor that moves,
+resizes, fades and hides each control per orientation (`TouchLayoutPage`, with
+`TouchLayout` porting the engine's placement), and an Interface page for the
+viewing profile, menu size and text size. The game's Settings can reopen setup
+during play, and its Controls page opens the layout editor directly. See the
+[player guide](../../docs/user/android-setup.md) for these pages.
 Save/log exports to local Downloads and an exported-save restore round trip
 pass on the recorded S25 debug package. Physical folder-import providers,
-accessibility, visual and process-death qualification are still required; host
-fixtures do not establish those results.
+accessibility and visual qualification are still required; host fixtures do
+not establish those results. Leaving single player writes the `Suspended`
+save, which the emulator lifecycle probe and a Galaxy S25 check restore after
+`am kill`.
 
 The Android Back button or gesture follows the game's menu/pause navigation.
 Fatal-error screens accept touch release on density-scaled Copy, Clear and Quit
@@ -133,8 +148,12 @@ qualification as part of the experimental Android package.
 On Android 11 and later, the SDL surface stays inside the display cutout, with
 a black strip beside the camera hole. Rendering and input therefore share the
 same content coordinates. Density changes keep the existing native Activity
-session. The app currently selects either landscape orientation; portrait and
-physical cutout/rotation/input qualification remain in progress.
+session. The game plays in either landscape orientation unless the player
+chooses Landscape and portrait on the Interface setup page; the Activity
+applies that choice itself, because SDL would otherwise request every
+orientation when it creates the engine's resizable window. In portrait the
+touch controls form the thumb deck below the view. Physical portrait,
+cutout, rotation and input qualification remain in progress.
 
 Saves/configuration/logs live in private `files/saves/baseoq4/`, and generated
 texture caches live in the Android cache directory. With a debug APK, retrieve
@@ -174,10 +193,9 @@ No SDL template source is copied into this repository.
 ## Release automation and signing
 
 `.github/workflows/android-build.yml` can build the APK independently and is
-also required by Manual Releases. It uses NDK r27d, Java 17, Gradle 8.12 and SDK
-35. SDL comes from the repository's checksum-pinned wrap with its patches;
-OpenAL Soft remains at the qualified Android 1.24.3 baseline because 1.25.2
-does not compile with NDK r27d's libc++ ranges support. The dependency source download
+also required by Manual Releases. It uses NDK r30, Java 17, Gradle 8.12 and SDK
+35. SDL comes from the repository's checksum-pinned wrap with its patches, and
+OpenAL Soft is the same 1.25.2 release the desktop packages use. The dependency source download
 contains the actual patched SDL tree, the exact OpenAL archive and build
 recipes. [SDL](https://github.com/libsdl-org/SDL) retains its zlib license and
 [OpenAL Soft](https://github.com/kcat/openal-soft) its LGPL terms. Both libraries

@@ -53,6 +53,7 @@ public:
 
 	void				Save				( idSaveGame *savefile ) const;
 	void				Restore				( idRestoreGame *savefile );
+	void				ValidateRestoredBinding( idRestoreGame *savefile ) const;
 
 	virtual void		GetImpactInfo		( idEntity *ent, int id, const idVec3 &point, impactInfo_t *info );
 	virtual void		ApplyImpulse		( idEntity *ent, int id, const idVec3 &point, const idVec3 &impulse, bool splash );
@@ -165,7 +166,7 @@ ID_INLINE bool rvClientEntityPtr<type>::IsValid( void ) const {
 template< class type >
 ID_INLINE type *rvClientEntityPtr<type>::GetEntity( void ) const {
 	int entityNum = spawnId & ( ( 1 << CENTITYNUM_BITS ) - 1 );
-	if ( ( gameLocal.clientSpawnIds[ entityNum ] == ( ( spawnId >> CENTITYNUM_BITS ) & ( 0xffffffff >> CENTITYNUM_BITS ) ) ) ) {
+	if ( gameLocal.clientSpawnIds[ entityNum ] == ( ( spawnId >> CENTITYNUM_BITS ) & ( 0xffffffff >> CENTITYNUM_BITS ) ) ) {
 		return static_cast<type *>( gameLocal.clientEntities[ entityNum ] );
 	}
 	return NULL;

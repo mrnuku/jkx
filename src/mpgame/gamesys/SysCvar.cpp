@@ -54,6 +54,8 @@ idCVar si_motd(						"si_motd",					"",					CVAR_GAME | CVAR_SERVERINFO | PC_CVA
 // squirrel: Mode-agnostic buymenus
 idCVar si_isBuyingEnabled(			"si_isBuyingEnabled",			"0",		CVAR_GAME | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_BOOL, "enable buying in current mode" );
 idCVar si_dropWeaponsInBuyingModes(	"si_dropWeaponsInBuyingModes",	"0",		CVAR_GAME | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_BOOL, "dead players drop weapons, even in Buying game modes" );
+// openQ4: the rules a buying server sells by: 0 Quake 4 (retail), 1 The Awakening (mp/Buying.h)
+idCVar si_buyingRules(				"si_buyingRules",				"0",		CVAR_GAME | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_INTEGER, "buying rules when si_isBuyingEnabled is set: 0 Quake 4, 1 The Awakening", 0, 1 );
 // RITUAL END
 // RAVEN BEGIN
 // ddynerman: new gametype strings
@@ -113,6 +115,7 @@ idCVar si_warmupReadyPercentage(	"si_warmupReadyPercentage",	"0.51",			CVAR_GAME
 idCVar si_teamSizeMin(				"si_teamSizeMin",			"1",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "players required on a team before a team match may leave warmup", 1, 16 );
 idCVar si_teamForcePresent(			"si_teamForcePresent",		"1",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "require both teams to meet si_teamSizeMin, rather than just one" );
 idCVar si_warmupWeapons(			"si_warmupWeapons",			"1",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "hand out every weapon on the map during warmup" );
+idCVar si_instagib(					"si_instagib",				"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "Instagib: everyone carries only an unlimited railgun and the gauntlet, any hit from another player kills, falls do no harm and the map's pickups are removed; a change restarts the match" );
 idCVar si_warmupScoring(			"si_warmupScoring",			"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "count frags scored during warmup" );
 idCVar si_autoShuffle(				"si_autoShuffle",			"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "shuffle teams automatically during warmup when they are lopsided" );
 idCVar si_shuffleDelay(				"si_shuffleDelay",			"5",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "countdown before an automatic team shuffle runs, in seconds", 1, 60 );
@@ -160,6 +163,10 @@ idCVar si_entityFilter(				"si_entityFilter",			"",				CVAR_GAME | CVAR_SERVERIN
 idCVar si_countDown(				"si_countDown",				"10",			CVAR_GAME | CVAR_SERVERINFO | CVAR_INTEGER, "pregame countdown in seconds", 4, 3600 );
 // MCG: added "weapon stay" option
 idCVar si_weaponStay(				"si_weaponStay",			"0",			CVAR_GAME | CVAR_SERVERINFO | CVAR_BOOL, "cannot pick up weapons you already have (get no ammo from them)" );
+// openQ4: Classic ruleset (mp/ClassicRules.h). Latched at map load; a server-info rescan that changes it
+// (serverMapRestart, a vote) reloads the map fully, and a plain set waits for the next load.
+idCVar si_ruleset(					"si_ruleset",				"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "multiplayer ruleset: 0 Quake 4, 1 Classic (Quake 2 inspired: tiered armour, blaster start, double jump, Threewave CTF scoring and grappling hook)", 0, 1 );
+idCVar si_classicGrapple(			"si_classicGrapple",		"1",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "grappling hook under the Classic ruleset: 0 off, 1 flag modes only, 2 every mode", 0, 2 );
 // RAVEN END
 
 // RITUAL BEGIN
@@ -250,6 +257,11 @@ idCVar hud_damageNumberScale(		"hud_damageNumberScale",	"1",			CVAR_GAME | CVAR_
 idCVar hud_hitMarker(				"hud_hitMarker",			"0",			CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "crosshair hit marker on hits you land" );
 idCVar hud_hitMarkerScale(			"hud_hitMarkerScale",		"1",			CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT, "hit marker size multiplier, on top of g_crosshairSize", 0.25f, 4.0f );
 idCVar hud_crosshairHitFlash(		"hud_crosshairHitFlash",	"0",			CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "recolour the crosshair on a hit, as stock Quake 4 does; implied when hud_hitMarker is off" );
+// openQ4: the weapon's own crosshair design drawn live.  Its pieces assemble as
+// the weapon is raised, kick with each shot, close as it charges, wait while it
+// cycles and stand down while it reloads, and hit feedback docks into the design.
+// Retained interface only: the stock interface keeps the still picture.
+idCVar hud_crosshairAnimated(		"hud_crosshairAnimated",	"1",			CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "animated crosshair: the weapon's crosshair drawn live, answering shots, charge, reload and hits; needs ui_retained 1" );
 // openQ4 END
 
 // change anytime vars
@@ -391,6 +403,7 @@ idCVar ai_disableCover(				"ai_disableCover",			"0",			CVAR_GAME | CVAR_BOOL, "d
 //cdr: use new master move functions
 idCVar ai_useRVMasterMove(			"ai_useRVMasterMove",		"0",			CVAR_GAME | CVAR_BOOL, "changes AI to use new master move function" );
 //jshepard: allow out of date AAS files to be used, for testing
+idCVar ai_medicApproachTimeout(		"ai_medicApproachTimeout",	"15",			CVAR_GAME | CVAR_FLOAT, "seconds a medic or tech may make no progress toward the player it chose to heal before it gives up and resumes its orders; 0 disables the watchdog" );
 idCVar ai_scriptedMoveTimeout(		"ai_scriptedMoveTimeout",	"30",			CVAR_GAME | CVAR_FLOAT, "seconds a scripted move may make no forward progress before it is abandoned so the map script can continue; 0 disables the watchdog" );
 idCVar ai_allowOldAAS(				"ai_allowOldAAS",			"0",			CVAR_GAME | CVAR_BOOL, "allows AI to use most recent AAS file, even if it is not up-to-date. Enable only for testing.");
 // twhitaker: debugging support for eye focus
@@ -535,7 +548,7 @@ idCVar pm_swimSpeedFast(			"pm_swimSpeedFast",			"200",			CVAR_GAME | CVAR_NETWO
 idCVar g_liquidDamageInterval(		"g_liquidDamageInterval",	"500",			CVAR_GAME | CVAR_NETWORKSYNC | CVAR_INTEGER, "milliseconds between lava and slime damage ticks" );
 idCVar g_drownDamageMax(			"g_drownDamageMax",			"15",			CVAR_GAME | CVAR_NETWORKSYNC | CVAR_INTEGER, "maximum damage per drowning tick, the ramp starts at the damage def's value and climbs to this" );
 idCVar g_liquidScreenTint(			"g_liquidScreenTint",		"1",			CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE, "strength of the full screen tint while the camera is under a liquid surface, 0 disables it", 0.0f, 1.0f );
-idCVar g_debugLiquid(				"g_debugLiquid",			"0",			CVAR_GAME | CVAR_BOOL, "print player liquid state changes and liquid damage to the console" );
+idCVar g_debugLiquid(				"g_debugLiquid",			"0",			CVAR_GAME | CVAR_BOOL, "print player liquid state changes, liquid damage, wading footsteps and projectile surface crossings to the console" );
 idCVar g_liquidTestVolume(          "g_liquidTestVolume",       "",             CVAR_GAME, "dev aid: spawn a liquid volume around the player on spawn - water, slime or lava, empty to disable" );
 idCVar g_liquidTestVolumeSize(      "g_liquidTestVolumeSize",   "640",          CVAR_GAME | CVAR_FLOAT, "cube size of the g_liquidTestVolume box" );
 // openQ4 END
@@ -608,6 +621,26 @@ idCVar pm_vehicleSoundLerpScale(	"pm_vehicleSoundLerpScale",		"10",		CVAR_GAME |
 idCVar g_showPlayerShadow(			"g_showPlayerShadow",		"1",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_BOOL, "enables shadow of player model" );
 idCVar g_showPresentationPose(		"g_showPresentationPose",	"0",			CVAR_GAME | CVAR_BOOL, "report whether the local player's body reaches the presentation clock" );
 idCVar g_presentationClockCapture(	"g_presentationClockCapture",	"0",		CVAR_GAME | CVAR_INTEGER, "capture this many presentation-clock samples, then dump them once" );
+idCVar g_dynamicLightShadows(		"g_dynamicLightShadows",	"-1",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_INTEGER, "gun flashlight and projectile lights request shadows: -1 = auto (the flashlight wherever shadows are drawn, projectile lights at the highest machine spec as in retail), 0 = never, 1 = always", -1, 1 );
+
+// Mirrors the single-player gate in src/game/gamesys/SysCvar.cpp.
+bool G_DynamicLightShadowsEnabled( void ) {
+	const int mode = g_dynamicLightShadows.GetInteger();
+	if ( mode < 0 ) {
+		// retail gate: dluetscher disabled these shadows below high machine
+		// spec for stencil-volume performance
+		return cvarSystem->GetCVarInteger( "com_machineSpec" ) >= 3;
+	}
+	return mode != 0;
+}
+
+// The flashlight is one projected light per player, not a crowd of
+// short-lived projectile lights, so auto asks for its shadow on every preset;
+// presets that draw no shadows (r_shadows 0) skip it in the renderer.
+bool G_FlashlightShadowsEnabled( void ) {
+	// auto (-1) and always (1) both ask for it
+	return g_dynamicLightShadows.GetInteger() != 0;
+}
 
 idCVar g_skipPlayerShadowsMP(		"g_skipPlayerShadowsMP",	"0",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_BOOL, "disables all player shadows in multiplayer" );
 idCVar g_skipItemShadowsMP(			"g_skipItemShadowsMP",		"0",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_BOOL, "disables all item shadows in multiplayer" );
@@ -805,6 +838,8 @@ idCVar net_clientPredictWeaponSwitch(		"net_clientPredictWeaponSwitch",	"1",			C
 // locally, and a server must not be able to force per-frame cost onto a client.
 // (src/game/gamesys/SysCvar.cpp carries a copy of this cvar; the single-player fork never
 // runs multiplayer, so THIS is the live declaration.)
+idCVar demo_autoTrack(						"demo_autoTrack",					"0",			CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "multi-view demo camera auto-tracking (0=off, 1=follow the killer, 2=follow the action); choosing a camera by hand turns it off", 0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
+idCVar demo_autoTrackTeam(					"demo_autoTrackTeam",				"any",			CVAR_GAME | CVAR_NOCHEAT, "team multi-view demo auto-tracking follows: any, marine or strogg" );
 idCVar net_mpPredictMode(					"net_mpPredictMode",				"0",			CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "multiplayer remote-client prediction mode (0=legacy limited, 1=enhanced per-frame)", 0, 1, idCmdSystem::ArgCompletion_Integer<0,1> );
 // Ceiling on the extra replay tics one remote may be simulated for in a single chain.
 // net_clientMaxPrediction lets the engine hand over as many as 62 after a stall, for every
@@ -825,16 +860,23 @@ idCVar net_mpLagCompBiasMS(					"net_mpLagCompBiasMS",				"0",			CVAR_GAME | CVA
 // misreports, or which delays its ping replies, from choosing its own rewind.
 idCVar net_mpLagCompSlackMS(				"net_mpLagCompSlackMS",				"48",			CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "how far past the measured round trip a lag-compensation rewind may reach", 0, 200 );
 idCVar net_mpLagCompDebug(					"net_mpLagCompDebug",				"0",			CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "multiplayer lag compensation debug output (0=off, 1=summary, 2=verbose)", 0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
+// A client's own hit-scan shots (machinegun, shotgun, railgun) are drawn on the frame it
+// predicts the shot, from the gun it draws, instead of a round trip later from where the
+// server had the gun.  The server's copy of that shot then adds only the impacts on players,
+// which stay the server's verdict.  Client-side presentation only; 0 restores the echo.
+idCVar net_mpPredictHitscan(				"net_mpPredictHitscan",				"1",			CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT, "draw this client's own hit-scan tracers and wall impacts when it predicts the shot instead of when the server's copy arrives" );
+idCVar net_mpHitscanDebug(					"net_mpHitscanDebug",				"0",			CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT, "log hit-scan shots: the server's, the ones this client predicts, and the server's copies it receives, with how far each started from the gun and aim drawn at the time" );
 
 // Multiplayer bots.  Navigation is generated at map load from the collision
 // world, so none of this needs per-map authoring.
 idCVar bot_enable(							"bot_enable",						"1",			CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE, "allow bots to be added to multiplayer matches" );
 idCVar bot_minPlayers(						"bot_minPlayers",					"0",			CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE, "keep the match topped up to this many players with bots, 0 disables" );
 idCVar bot_skill(							"bot_skill",						"3",			CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE, "bot difficulty, 1 (easiest) to 5 (hardest)", 1, 5 );
-idCVar bot_debug(							"bot_debug",						"0",			CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "log bot decisions: 1 navigation events, 2 adds periodic bot status, 3 adds edge and traversal traces, 4 adds live jump predictions" );
+idCVar bot_debug(							"bot_debug",						"0",			CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "log bot decisions: 1 navigation events, 2 adds periodic bot status, 3 adds edge and traversal traces, 4 adds live predictions and recovery rejections, 5 adds recovery contacts" );
 idCVar bot_debugNav(						"bot_debugNav",						"0",			CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "draw the navmesh (1) and bot routes (2) near the local player" );
 idCVar bot_navCellSize(						"bot_navCellSize",					"24",			CVAR_GAME | CVAR_FLOAT | CVAR_NOCHEAT, "navmesh sampling resolution in world units; smaller finds more ground and costs more to build", 8, 64 );
 idCVar bot_pause(							"bot_pause",						"0",			CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT, "freeze all bot input" );
+idCVar bot_grapple(						"bot_grapple",						"1",			CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE, "let bots use the Classic ruleset's grappling hook as a route shortcut where the server allows the hook" );
 
 // Bot personalities.  Skill is the baseline curve; a character file layers a
 // play style and a voice on top of it, so two bots at the same skill still play

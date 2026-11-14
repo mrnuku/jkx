@@ -1,7 +1,7 @@
 project(
   'openQ4',
   ['c', 'cpp'],
-  version: '0.13.2',
+  version: '0.14.1',
   meson_version: '>=1.6.0',
   default_options: ['c_std=c11', 'cpp_std=c++20', 'b_vscrt=static_from_buildtype'],
 )
@@ -34,8 +34,13 @@ module_filename_prefix = host_system == 'android' ? 'lib' : ''
 if host_system == 'android'
   if host_cpu_family == 'aarch64'
     android_abi = 'arm64-v8a'
-    android_variant = 'phone'
+    # The Quest flavor is the phone build declared as a headset app; its stage
+    # carries the marker that verify_android_apk.py --variant quest requires.
+    android_variant = get_option('android_headset') ? 'quest' : 'phone'
   elif host_cpu_family == 'x86_64'
+    if get_option('android_headset')
+      error('The Meta Quest headset flavor is arm64-v8a only.')
+    endif
     android_abi = 'x86_64'
     android_variant = 'emulator'
   else
@@ -258,8 +263,26 @@ if not build_engine and not build_games
 endif
 
 if get_option('build_native_tests')
+  frame_work_profile_test = executable('openq4-frame-work-profile-test',
+    files('tools/tests/native/FrameWorkProfileTest.cpp'),
+    include_directories: root_include_dir, install: false)
+  test('openq4-frame-work-profile', frame_work_profile_test, timeout: 30)
+  bse_particle_order_test = executable('openq4-bse-particle-order-test',
+    files('tools/tests/native/BSEParticleOrderTest.cpp'),
+    include_directories: root_include_dir, install: false)
+  test('openq4-bse-particle-order', bse_particle_order_test, timeout: 30)
+  objective_marker_layout_test = executable('openq4-objective-marker-layout-test',
+    files('tools/tests/native/ObjectiveMarkerLayoutTest.cpp'),
+    include_directories: root_include_dir, install: false)
+  test('openq4-objective-marker-layout', objective_marker_layout_test, timeout: 30)
   test('openq4-vulkan-material-sources', py,
     args: [files('tools/build/vulkan_material_sources.py'), '--check'], timeout: 30)
+  test('openq4-vulkan-qualification-report', py,
+    args: [files('tools/tests/renderer_vulkan_qualification.py'), 'self-test'], timeout: 30)
+  test('openq4-vulkan-presentation-report', py,
+    args: [files('tools/tests/renderer_vulkan_presentation.py'), '--self-test'], timeout: 30)
+  test('openq4-vulkan-material-cache', py,
+    args: [files('tools/tests/renderer_vulkan_material_cache.py')], timeout: 60)
   openq4_editor_document_test = executable(
     'openq4-editor-document-test',
     files(
@@ -271,6 +294,22 @@ if get_option('build_native_tests')
     install: false,
   )
   test('openq4-editor-document', openq4_editor_document_test, timeout: 30)
+  openq4_editor_authoring_test = executable(
+    'openq4-editor-authoring-test',
+    files(
+      'tools/tests/native/EditorAuthoringTest.cpp',
+      'src/tools/leveleditor/MapDocument.cpp',
+      'src/tools/leveleditor/MapWorkspace.cpp',
+      'src/tools/leveleditor/MapGeometry.cpp',
+      'src/tools/leveleditor/MapEditing.cpp',
+      'src/tools/leveleditor/MapValidator.cpp',
+      'src/tools/leveleditor/MapBuild.cpp',
+      'src/tools/leveleditor/EditorState.cpp',
+    ),
+    include_directories: root_include_dir,
+    install: false,
+  )
+  test('openq4-editor-authoring', openq4_editor_authoring_test, timeout: 120)
 
   openq4_file_memory_under_test = custom_target(
     'openq4-file-memory-under-test',
@@ -286,6 +325,97 @@ if get_option('build_native_tests')
   )
   test('openq4-file-memory', openq4_file_memory_test, timeout: 30)
 
+  openq4_crc32_test = executable(
+    'openq4-crc32-test', files('tools/tests/native/Crc32Test.cpp'),
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-crc32', openq4_crc32_test, timeout: 30)
+
+  # PNG/zlib codec: fixtures compressed by CPython's zlib, and the native test's
+  # encoder output decoded again by the script's independent reader
+  openq4_png_fixtures = custom_target(
+    'openq4-png-fixtures', input: files('tools/tests/png_codec.py'),
+    output: 'PngFixtures.inc',
+    command: [py, '@INPUT@', '--generate-native', '@OUTPUT@'],
+  )
+  openq4_png_codec_test = executable(
+    'openq4-png-codec-test', [files('tools/tests/native/PngCodecTest.cpp'), openq4_png_fixtures],
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-png-codec', py,
+    args: [files('tools/tests/png_codec.py'), '--run', openq4_png_codec_test, meson.project_build_root() / 'png-codec-test'],
+    depends: openq4_png_codec_test, timeout: 300)
+
+  openq4_save_dict_under_test = custom_target(
+    'openq4-save-dict-under-test', input: files('src/game/gamesys/SaveGame.cpp', 'src/mpgame/gamesys/SaveGame.cpp'),
+    output: 'SaveDictUnderTest.inc',
+    command: [py, files('tools/tests/generate_save_dict_test.py'), '@INPUT0@', '@INPUT1@', '@OUTPUT@'],
+  )
+  openq4_save_dict_test = executable(
+    'openq4-save-dict-test', [files('tools/tests/native/SaveDictTest.cpp'), openq4_save_dict_under_test],
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-save-dict', openq4_save_dict_test, timeout: 30)
+
+  dict_identity_source = custom_target(
+    'openq4-dict-identity-source', input: files('src/idlib/Dict.cpp'),
+    output: 'DictIdentityUnderTest.inc',
+    command: [py, files('tools/tests/generate_dict_identity_test.py'), '@INPUT@', '@OUTPUT@'],
+  )
+  dict_identity_test = executable(
+    'openq4-dict-identity-test', [files('tools/tests/native/DictIdentityTest.cpp'), dict_identity_source],
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-dict-identity', dict_identity_test, timeout: 30)
+
+  openq4_capture_resample_under_test = custom_target(
+    'openq4-capture-resample-under-test', input: files('src/renderer/RenderSystem.cpp'),
+    output: 'CaptureResampleUnderTest.inc',
+    command: [py, files('tools/tests/generate_capture_resample_test.py'), '@INPUT@', '@OUTPUT@'],
+  )
+  openq4_capture_resample_test = executable(
+    'openq4-capture-resample-test',
+    [files('tools/tests/native/CaptureResampleTest.cpp'), openq4_capture_resample_under_test],
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-capture-resample', openq4_capture_resample_test, timeout: 30)
+  openq4_checkpoint_preview_under_test = custom_target(
+    'openq4-checkpoint-preview-source',
+    input: files('src/framework/Session.cpp'), output: 'CheckpointPreviewUnderTest.inc',
+    command: [py, files('tools/tests/generate_checkpoint_preview_test.py'), '@INPUT@', '@OUTPUT@'],
+  )
+  openq4_checkpoint_preview_test = executable(
+    'openq4-checkpoint-preview-test',
+    [files('tools/tests/native/CheckpointPreviewStorageTest.cpp'), openq4_checkpoint_preview_under_test],
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-checkpoint-preview', openq4_checkpoint_preview_test, timeout: 30)
+
+  checkpoint_storage_source = custom_target(
+    'openq4-checkpoint-storage-source',
+    input: files('src/framework/Session.cpp'), output: 'CheckpointStorageUnderTest.inc',
+    command: [py, files('tools/tests/generate_checkpoint_storage_test.py'), '@INPUT@', '@OUTPUT@'],
+  )
+  checkpoint_storage_test = executable(
+    'openq4-checkpoint-storage-test',
+    [files('tools/tests/native/CheckpointStorageTest.cpp'), checkpoint_storage_source],
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-checkpoint-storage', checkpoint_storage_test, timeout: 30)
+
+  checkpoint_commit_source = custom_target(
+    'openq4-checkpoint-commit-source', input: files('src/framework/Session.cpp'),
+    output: ['CheckpointCommitUnderTest.inc', 'CheckpointRecoveryUnderTest.inc', 'CheckpointPendingUnderTest.inc'],
+    command: [py, files('tools/tests/generate_checkpoint_commit_test.py'), '@INPUT@', '@OUTPUT0@', '@OUTPUT1@', '@OUTPUT2@'],
+  )
+  checkpoint_commit_test = executable(
+    'openq4-checkpoint-commit-test', [files('tools/tests/native/CheckpointCommitTest.cpp', 'src/framework/DurableFile.cpp'), checkpoint_commit_source],
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-checkpoint-commit', checkpoint_commit_test,
+    args: [meson.project_source_root() / '.tmp' / 'checkpoint-commit-test'], timeout: 30)
+
+
   openq4_idlist_test = executable(
     'openq4-idlist-test', files('tools/tests/native/IdListTest.cpp'),
     include_directories: root_include_dir, install: false,
@@ -297,7 +427,7 @@ if get_option('build_native_tests')
   image_decode_paths = run_command(py, files('tools/build/meson_sources.py'), '--emit', 'imagetools', check: true).stdout().strip().split('\n')
   image_decode_codec_sources = []
   foreach image_decode_path : image_decode_paths
-    if image_decode_path.startswith('src/imagetools/jpeg-6/') and image_decode_path.endswith('.c')
+    if image_decode_path.startswith('src/external/jpeg-6/') and image_decode_path.endswith('.c')
       image_decode_codec_sources += files(image_decode_path)
     endif
   endforeach
@@ -482,6 +612,78 @@ if get_option('build_native_tests')
   test('openq4-restore-recovery', restore_recovery_test, timeout: 30)
 
   foreach game_mode : ['game', 'mpgame']
+    restore_events_source = custom_target(
+      'openq4-restore-events-' + game_mode + '-source',
+      input: files('src' / game_mode / 'gamesys' / 'Event.cpp', 'src/idlib/containers/LinkList.h', 'src/cm/CollisionModel.h'),
+      output: 'RestoreEvents-' + game_mode + '.cpp',
+      command: [py, files('tools/tests/savegame_restore_events.py'), '--generate-native', game_mode, '@OUTPUT@'],
+    )
+    restore_events_test = executable(
+      'openq4-restore-events-' + game_mode, restore_events_source, cpp_args: ['-UNDEBUG'], install: false,
+    )
+    test('openq4-restore-events-' + game_mode, restore_events_test, timeout: 30)
+    restore_af_source = custom_target(
+      'openq4-restore-af-' + game_mode + '-source',
+      input: files('src' / game_mode / 'AF.cpp', 'src' / game_mode / 'physics' / 'Physics_AF.cpp'),
+      output: 'RestoreAF-' + game_mode + '.cpp',
+      command: [py, files('tools/tests/savegame_restore_af.py'), '--generate-native', game_mode, '@OUTPUT@'],
+    )
+    restore_af_test = executable(
+      'openq4-restore-af-' + game_mode, restore_af_source, cpp_args: ['-UNDEBUG'], install: false,
+    )
+    test('openq4-restore-af-' + game_mode, restore_af_test, timeout: 30)
+    vehicle_hud_source = custom_target(
+      'openq4-vehicle-hud-' + game_mode + '-source',
+      input: files('src' / game_mode / 'vehicle' / 'Vehicle.cpp'),
+      output: 'VehicleHud-' + game_mode + '.cpp',
+      command: [py, files('tools/tests/vehicle_hud.py'), '--generate-native', game_mode, '@OUTPUT@'],
+    )
+    vehicle_hud_test = executable(
+      'openq4-vehicle-hud-' + game_mode, vehicle_hud_source, cpp_args: ['-UNDEBUG'], install: false,
+    )
+    test('openq4-vehicle-hud-' + game_mode, vehicle_hud_test, timeout: 30)
+    restore_animation_source = custom_target(
+      'openq4-restore-animation-' + game_mode + '-source',
+      input: files('src' / game_mode / 'Actor.cpp', 'src' / game_mode / 'IK.cpp',
+                   'src' / game_mode / 'gamesys' / 'State.cpp'),
+      output: 'RestoreAnimation-' + game_mode + '.cpp',
+      command: [py, files('tools/tests/savegame_restore_animation.py'), '--generate-native', game_mode, '@OUTPUT@'],
+    )
+    restore_animation_test = executable(
+      'openq4-restore-animation-' + game_mode, restore_animation_source,
+      cpp_args: ['-UNDEBUG'], install: false,
+    )
+    test('openq4-restore-animation-' + game_mode, restore_animation_test, timeout: 30)
+    restore_physics_source = custom_target(
+      'openq4-restore-physics-' + game_mode + '-source',
+      input: files('src' / game_mode / 'gamesys' / 'SaveGame.cpp',
+                   'src' / game_mode / 'physics' / 'Physics_Base.cpp',
+                   'src' / game_mode / 'physics' / 'Physics_Static.cpp',
+                   'src' / game_mode / 'physics' / 'Physics_StaticMulti.cpp'),
+      output: 'RestorePhysics-' + game_mode + '.cpp',
+      command: [py, files('tools/tests/savegame_restore_physics.py'), '--generate-native', game_mode, '@OUTPUT@'],
+    )
+    restore_physics_test = executable(
+      'openq4-restore-physics-' + game_mode, restore_physics_source,
+      cpp_args: ['-UNDEBUG'], install: false,
+    )
+    test('openq4-restore-physics-' + game_mode, restore_physics_test, timeout: 30)
+    restore_resources_source = custom_target(
+      'openq4-restore-resources-' + game_mode + '-source',
+      input: files('src' / game_mode / 'gamesys' / 'SaveGame.cpp',
+                   'src' / game_mode / 'Player.cpp', 'src' / game_mode / 'physics' / 'Clip.cpp',
+                   'src' / game_mode / 'physics' / 'Physics_StaticMulti.cpp',
+                   'src' / game_mode / 'physics' / 'Physics_Particle.cpp',
+                   'src' / game_mode / 'vehicle' / 'VehiclePosition.cpp',
+                   'src' / game_mode / 'vehicle' / 'VehicleParts.cpp'),
+      output: 'RestoreResources-' + game_mode + '.cpp',
+      command: [py, files('tools/tests/savegame_restore_resources.py'), '--generate-native', game_mode, '@OUTPUT@'],
+    )
+    restore_resources_test = executable(
+      'openq4-restore-resources-' + game_mode, restore_resources_source,
+      cpp_args: ['-UNDEBUG'], install: false,
+    )
+    test('openq4-restore-resources-' + game_mode, restore_resources_test, timeout: 30)
     restore_identity_source = custom_target(
       'openq4-restore-identity-' + game_mode + '-source',
       input: files('src' / game_mode / 'Entity.cpp', 'src' / game_mode / 'client' / 'ClientEntity.cpp',
@@ -624,14 +826,54 @@ if get_option('build_native_tests')
     include_directories: root_include_dir, install: false,
   )
   test('openq4-presentation-look', presentation_look_test, timeout: 30)
+  presentation_pacing_test = executable(
+    'openq4-presentation-pacing-test', files('tools/tests/native/PresentationPacingTest.cpp'),
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-presentation-pacing', presentation_pacing_test, timeout: 30)
   test('openq4-presentation-hf-contract', py,
     args: [files('tools/tests/presentation_hf_contract.py'), '--mutations'], timeout: 90)
   test('openq4-clock-ownership', py,
     args: [files('tools/tests/presentation_clock_ownership.py')], timeout: 90)
+  test('openq4-render-thread-contract', py,
+    args: [files('tools/tests/renderer_render_thread_contract.py')], timeout: 30)
+  test('openq4-render-thread-runtime', py,
+    args: [files('tools/tests/renderer_render_thread_runtime.py')], timeout: 90)
+  test('openq4-render-input-latency', py,
+    args: [files('tools/tests/renderer_input_latency.py')], timeout: 90)
+  test('openq4-render-special-effect-snapshot', py,
+    args: [files('tools/tests/renderer_special_effect_snapshot.py')], timeout: 90)
+  test('openq4-render-frame-ownership', py,
+    args: [files('tools/tests/renderer_frame_ownership.py')], timeout: 90)
+  test('openq4-render-snapshot-copy', py,
+    args: [files('tools/tests/renderer_snapshot_copy.py')], timeout: 90)
+  test('openq4-render-overlap-benchmark', py,
+    args: [files('tools/tests/renderer_overlap_benchmark_test.py')], timeout: 30)
+  test('openq4-render-frame-identity', py,
+    args: [files('tools/tests/renderer_frame_identity.py')], timeout: 90)
+  test('openq4-presentation-reference-suite', py,
+    args: [files('tools/tests/presentation_reference_suite_test.py')], timeout: 30)
 
   test('openq4-imported-game-regressions', py,
     args: [files('tools/tests/game_regression_suite.py'), '--log-dir', meson.project_build_root() / 'game-regression-logs'],
     timeout: 600, is_parallel: false)
+  test('openq4-mvd-seek-weapon', py,
+    args: [files('tools/tests/mvd_seek_weapon_state.py')], timeout: 60)
+  test('openq4-aas-liquid-area', py,
+    args: [files('tools/tests/aas_liquid_area_state.py')], timeout: 60)
+  test('openq4-player-air-readout', py,
+    args: [files('tools/tests/player_air_readout_state.py')], timeout: 60)
+  bot_frame_profile_test = executable(
+    'openq4-bot-frame-profile-test', files('tools/tests/native/BotFrameProfileTest.cpp'),
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-bot-frame-profile', bot_frame_profile_test, timeout: 30)
+  mvd_storage_budget_test = executable(
+    'openq4-mvd-storage-budget-test', files('tools/tests/native/MvdStorageBudgetTest.cpp'),
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-mvd-storage-budget', py,
+    args: [files('tools/tests/mvd_storage_budget.py'), mvd_storage_budget_test.full_path()], timeout: 60)
   game_probe_cpp = meson.get_compiler('cpp')
   foreach probe : ['string_allocation', 'binary_token_signed_char']
     probe_args = []
@@ -663,6 +905,19 @@ if get_option('build_native_tests')
     include_directories: root_include_dir, install: false,
   )
   test('openq4-bitmsg', openq4_bitmsg_test, timeout: 30)
+
+  openq4_compressor_under_test = custom_target(
+    'openq4-compressor-under-test',
+    input: files('src/framework/Compressor.cpp'),
+    output: 'CompressorUnderTest.inc',
+    command: [py, files('tools/tests/generate_compressor_test.py'), '@INPUT@', '@OUTPUT@'],
+  )
+  openq4_compressor_test = executable(
+    'openq4-compressor-test',
+    [files('tools/tests/native/CompressorTest.cpp'), openq4_compressor_under_test],
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-compressor', openq4_compressor_test, timeout: 30)
 
   foreach game_source : ['game', 'mpgame']
     tactical_include = 'AasTactical-' + game_source + 'UnderTest.inc'
@@ -767,6 +1022,7 @@ if get_option('build_native_tests')
     include_directories: root_include_dir,
     install: false,
   )
+
   test(
     'openq4-gpu-frame-timing',
     openq4_gpu_frame_timing_test,
@@ -813,6 +1069,18 @@ if get_option('build_native_tests')
     timeout: 30,
   )
 
+  openq4_motion_blur_core_test = executable(
+    'openq4-motion-blur-core-test',
+    files('tools/tests/native/MotionBlurCoreTest.cpp'),
+    include_directories: root_include_dir,
+    install: false,
+  )
+  test(
+    'openq4-motion-blur-core',
+    openq4_motion_blur_core_test,
+    timeout: 30,
+  )
+
   openq4_renderer_contracts_test = executable(
     'openq4-renderer-contracts-test',
     files(
@@ -856,6 +1124,8 @@ if get_option('build_native_tests')
     'openq4-pbr-math-test',
     files('tools/tests/native/PBRMathTest.cpp'),
     include_directories: root_include_dir,
+    # PrefilterTiles and AsyncPrefilter run on std::thread.
+    dependencies: dependency('threads'),
     install: false,
   )
   test('openq4-pbr-math', openq4_pbr_math_test, timeout: 30)
@@ -932,6 +1202,18 @@ if get_option('build_native_tests')
     timeout: 30,
   )
 
+  openq4_console_input_test = executable(
+    'openq4-console-input-test',
+    files('tools/tests/native/ConsoleInputTest.cpp'),
+    include_directories: root_include_dir,
+    install: false,
+  )
+  test(
+    'openq4-console-input',
+    openq4_console_input_test,
+    timeout: 30,
+  )
+
   openq4_arb_color_zero_floor_test = executable(
     'openq4-arb-color-zero-floor-test',
     files('tools/tests/native/ARBColorZeroFloorTest.cpp'),
@@ -941,6 +1223,18 @@ if get_option('build_native_tests')
   test(
     'openq4-arb-color-zero-floor',
     openq4_arb_color_zero_floor_test,
+    timeout: 30,
+  )
+
+  openq4_arb_heat_haze_depth_reject_test = executable(
+    'openq4-arb-heat-haze-depth-reject-test',
+    files('tools/tests/native/ARBHeatHazeDepthRejectTest.cpp'),
+    include_directories: root_include_dir,
+    install: false,
+  )
+  test(
+    'openq4-arb-heat-haze-depth-reject',
+    openq4_arb_heat_haze_depth_reject_test,
     timeout: 30,
   )
 endif
@@ -955,6 +1249,8 @@ if build_engine or get_option('build_native_tests')
     'openq4-retained-ui',
     files('src/ui/retained/Runtime.cpp', 'src/ui/retained/Document.cpp', 'src/ui/retained/DocumentEdit.cpp', 'src/ui/retained/Presentation.cpp', 'src/ui/retained/Behavior.cpp', 'src/ui/retained/State.cpp', 'src/ui/retained/Motion.cpp', 'src/ui/retained/Interaction.cpp', 'src/ui/retained/ValueControlView.cpp', 'src/ui/retained/NumberControlView.cpp', 'src/ui/retained/Input.cpp', 'src/ui/retained/TextInput.cpp', 'src/ui/retained/TextEdit.cpp', 'src/ui/retained/TextEditCommand.cpp', 'src/ui/retained/TextInputBroker.cpp', 'src/ui/retained/TextRun.cpp', 'src/ui/retained/Vector.cpp', 'src/ui/retained/VectorElement.cpp', 'src/ui/retained/HudElement.cpp', 'src/ui/application/SettingsTransaction.cpp', 'src/ui/application/SettingsJournal.cpp', 'src/ui/application/SettingsEffectPlan.cpp', 'src/ui/application/SettingsDisplayController.cpp'),
     files('src/ui/retained/TextInputBrokerWire.cpp'),
+    files('src/ui/retained/ModelScene.cpp'),
+    files('src/ui/retained/PlayerSetupRequest.cpp'),
     files('src/ui/retained/NativeTextDocument.cpp'),
     files('src/ui/retained/NativeTextEditor.cpp'),
     files('src/ui/retained/ScrollGeometry.cpp'),
@@ -995,7 +1291,7 @@ if build_engine or get_option('build_native_tests')
       include_directories: root_include_dir,
       dependencies: [openq4_retained_dep, rmlui_project.get_variable('rmlui_dep'), jsoncpp_project.get_variable('jsoncpp_dep')], install: false)
     test('openq4-ui-scrollbar-runtime', openq4_ui_scrollbar_runtime_test,
-      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/system.q4ui'], timeout: 30)
+      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/system.rui'], timeout: 30)
     openq4_ui_choice_scroll_interaction_test = executable('openq4-ui-choice-scroll-interaction-test',
       files('tools/tests/native/UiChoiceScrollInteractionTest.cpp'),
       include_directories: [root_include_dir, include_directories('src/ui/retained')],
@@ -1006,7 +1302,7 @@ if build_engine or get_option('build_native_tests')
       include_directories: root_include_dir,
       dependencies: [openq4_retained_dep, rmlui_project.get_variable('rmlui_dep'), jsoncpp_project.get_variable('jsoncpp_dep')], install: false)
     test('openq4-ui-choice-scroll-runtime', openq4_ui_choice_scroll_runtime_test,
-      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/system.q4ui'], timeout: 180)
+      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/system.rui'], timeout: 180)
     openq4_ui_text_input_test = executable(
       'openq4-ui-text-input-test',
       files('tools/tests/native/UiTextInputTest.cpp'),
@@ -1149,7 +1445,7 @@ if build_engine or get_option('build_native_tests')
       install: false,
     )
     test('openq4-ui-number-runtime', openq4_ui_number_runtime_test,
-      args: [meson.project_source_root() / 'tools/ui/fixtures/number-edit-smoke.q4ui'], timeout: 30)
+      args: [meson.project_source_root() / 'tools/ui/fixtures/number-edit-smoke.rui'], timeout: 30)
     openq4_ui_text_field_test = executable(
       'openq4-ui-text-field-test',
       files('tools/tests/native/UiTextFieldTest.cpp'),
@@ -1268,10 +1564,14 @@ if build_engine or get_option('build_native_tests')
       install: false,
     )
     test('openq4-ui-system-presets', openq4_ui_system_presets_test,
-      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/system.q4ui',
+      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/system.rui',
         meson.project_source_root() / 'content/baseoq4/pak0/strings'], timeout: 900)
     test('openq4-ui-system-presets-source', py,
       args: [meson.project_source_root() / 'tools/tests/ui_system_presets.py'], timeout: 30)
+    test('openq4-ui-rendering-settings', py,
+      args: [meson.project_source_root() / 'tools/tests/ui_rendering_settings.py'], timeout: 120)
+    test('openq4-renderer-selection-startup', py,
+      args: [meson.project_source_root() / 'tools/tests/renderer_selection_startup.py'], timeout: 120)
     openq4_ui_settings_exact_test = executable(
       'openq4-ui-settings-exact-test', files('tools/tests/native/UiSettingsExactValueTest.cpp'),
       include_directories: root_include_dir, dependencies: openq4_retained_dep, install: false,
@@ -1330,8 +1630,8 @@ if build_engine or get_option('build_native_tests')
       install: false,
     )
     test('openq4-retained-ui', openq4_retained_test,
-      args: [meson.project_source_root() / 'tools/ui/fixtures/interaction-smoke.q4ui',
-             meson.project_source_root() / 'tools/ui/fixtures/binding-smoke.q4ui'], timeout: 30)
+      args: [meson.project_source_root() / 'tools/ui/fixtures/interaction-smoke.rui',
+             meson.project_source_root() / 'tools/ui/fixtures/binding-smoke.rui'], timeout: 30)
     openq4_ui_generated_texture_test = executable(
       'openq4-ui-generated-texture-test',
       files('tools/tests/native/UiGeneratedTextureTest.cpp'),
@@ -1362,78 +1662,110 @@ if build_engine or get_option('build_native_tests')
     )
     # One test per group of documents (the groups in the test's main), so the
     # suite runs them side by side.
-    retained_screens_documents = [meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/title.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/pause.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/loading/loading.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/pause_strogg.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/singleplayer.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/campaigns.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/mp_escape.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/mp_welcome.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/weapons/machinegun_scope.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/weapons/railgun_scope.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/weapons/nailgun_scope.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/loading/initialization.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/campaign_skill.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/view_effects.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/weapon_wheel_marine.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/weapon_wheel_marine_awakening.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/weapon_wheel_strogg.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/weapon_wheel_strogg_awakening.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/loadgame.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/savegame.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/restartlevel.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/demos.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/restartmenu.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/credits.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/arena.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/multiplayer.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/createserver.q4ui',
-      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/joingame.q4ui']
-    retained_screens_groups = {'menus': 120, 'loading-hud': 120, 'pages': 120, 'strogg-pages': 120, 'mp-pages': 120, 'mp-card': 120,
+    retained_screens_documents = [meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/title.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/pause.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/loading/loading.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/pause_strogg.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/singleplayer.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/campaigns.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/mp_escape.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/mp_welcome.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/weapons/machinegun_scope.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/weapons/railgun_scope.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/weapons/nailgun_scope.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/loading/initialization.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/campaign_skill.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/view_effects.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/weapon_wheel_marine.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/weapon_wheel_marine_awakening.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/weapon_wheel_strogg.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/weapon_wheel_strogg_awakening.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/loadgame.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/savegame.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/restartlevel.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/demos.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/restartmenu.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/credits.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/arena.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/multiplayer.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/createserver.rui',
+      meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/joingame.rui']
+    # The two full page matrices cost 43-57 s on the fastest hosted runner and
+    # 100-175 s on the slowest (macOS Intel, Windows) and under ASan+UBSan, at
+    # an unchanged case count, so their bound is a hang guard for every host.
+    retained_screens_groups = {'menus': 120, 'pause': 120, 'strogg-pause': 120, 'loading-hud': 120, 'pages': 300, 'strogg-pages': 120, 'mp-pages': 300, 'mp-card': 120,
       'mp-vote-match': 120, 'mp-admin': 120, 'mp-settings-welcome': 120, 'pointer-reach': 120, 'optics': 240}
     foreach group, timeout : retained_screens_groups
       test('openq4-ui-retained-screens-' + group, openq4_ui_retained_screens_test,
         args: retained_screens_documents + [group], timeout: timeout)
     endforeach
+    # The menus inside the window's safe area (ui-visual-design.md 13.3), in
+    # two groups that run side by side.
+    test('openq4-ui-retained-safe-area-menus', openq4_ui_retained_screens_test,
+      args: ['--safe-area', retained_screens_documents[0], retained_screens_documents[1], retained_screens_documents[2],
+        retained_screens_documents[4], retained_screens_documents[12], retained_screens_documents[7],
+        meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings.rui'], timeout: 120)
+    test('openq4-ui-retained-safe-area-pages', openq4_ui_retained_screens_test,
+      args: ['--safe-area', retained_screens_documents[18], retained_screens_documents[21], retained_screens_documents[23],
+        retained_screens_documents[24], retained_screens_documents[27],
+        meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/game.rui'], timeout: 120)
     test('openq4-ui-view-effects', openq4_ui_retained_screens_test,
-      args: ['--view-effects', meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/view_effects.q4ui'], timeout: 60)
+      args: ['--view-effects', meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/view_effects.rui'], timeout: 60)
     test('openq4-ui-subtitles', openq4_ui_retained_screens_test,
-      args: ['--subtitles', meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/subtitles.q4ui'], timeout: 60)
+      args: ['--subtitles', meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/subtitles.rui'], timeout: 60)
+    # The retained SETTINGS page (UI-01).
+    test('openq4-ui-retained-settings', openq4_ui_retained_screens_test,
+      args: ['--settings', meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings.rui'], timeout: 120)
+    # The retained CONTROLS settings page (UI-01).
+    test('openq4-ui-retained-controls', openq4_ui_retained_screens_test,
+      args: ['--controls', meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/controls.rui'], timeout: 120)
+    # The retained GAME OPTIONS settings page (UI-01).
+    test('openq4-ui-retained-game', openq4_ui_retained_screens_test,
+      args: ['--game', meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/game.rui'], timeout: 120)
+    # The retained AUDIO settings page (UI-01).
+    test('openq4-ui-retained-audio', openq4_ui_retained_screens_test,
+      args: ['--audio', meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/audio.rui'], timeout: 120)
     # The match summary card (ui-visual-design.md 14.14).
     test('openq4-ui-retained-summary', openq4_ui_retained_screens_test,
-      args: ['--summary', meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/mp_summary.q4ui'], timeout: 240)
+      args: ['--summary', meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/mp_summary.rui'], timeout: 240)
+    # The buy card over the game's buy menu (ui-visual-design.md 14.18).
+    test('openq4-ui-retained-buy', openq4_ui_retained_screens_test,
+      args: ['--buy', meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/mp_buy.rui'], timeout: 120)
     test('openq4-ui-retained-rosters', openq4_ui_retained_screens_test,
       args: ['--rosters', retained_screens_documents[6], retained_screens_documents[7],
-        meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/mp_summary.q4ui'], timeout: 120)
+        meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/mp_summary.rui'], timeout: 120)
     # The multiplayer quick-chat wheel (ui-visual-design.md 14.6).
     test('openq4-ui-quick-chat', openq4_ui_retained_screens_test,
-      args: ['--quick-chat', meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/quick_chat.q4ui'], timeout: 120)
+      args: ['--quick-chat', meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/quick_chat.rui'], timeout: 120)
     test('openq4-ui-status-bar', openq4_ui_retained_screens_test,
-      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/status_bar_marine.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/status_bar_strogg.q4ui'], timeout: 240)
+      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/status_bar_marine.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/status_bar_strogg.rui'], timeout: 240)
     test('openq4-ui-hud', openq4_ui_retained_screens_test,
-      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/artwork.q4ui'], timeout: 120)
+      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/artwork.rui'], timeout: 120)
     # The Remastered HUD documents (ui-visual-design.md 14.4-14.12) on their anchors, answering the stock events.
     test('openq4-ui-remastered-hud', openq4_ui_retained_screens_test,
       args: ['--remastered',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_marine.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_strogg.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_marine_awakening.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_strogg_awakening.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_mp.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_vehicle.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_airdef.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_turret.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_mcc.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_speeder.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_gev.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_medchange.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_objectives.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_objectives_strogg.q4ui',
-             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_scoreboard.q4ui'], timeout: 240)
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_marine.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_strogg.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_marine_awakening.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_strogg_awakening.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_mp.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_vehicle.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_airdef.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_turret.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_mcc.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_chaingun_turret.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_speeder.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_gev.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_medchange.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_objectives.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_objectives_strogg.rui',
+             meson.project_source_root() / 'content/baseoq4/pak0/guis/hud/remastered_scoreboard.rui'], timeout: 240)
     test('openq4-ui-remastered-hud-generated', py,
       args: [meson.project_source_root() / 'tools/ui/build_remastered_hud.py', '--check'], timeout: 120)
+    # The stock interface's HUD for The Awakening, generated from guis/hud.gui.
+    test('openq4-ui-awakening-legacy-hud-generated', py,
+      args: [meson.project_source_root() / 'tools/ui/build_awakening_legacy_hud.py', '--check'], timeout: 60)
     test('openq4-ui-hud-coverage', py,
       args: [meson.project_source_root() / 'tools/tests/ui_hud_coverage.py'], timeout: 30)
     openq4_ui_value_schema_test = executable(
@@ -1492,7 +1824,7 @@ if build_engine or get_option('build_native_tests')
     system_page_locales = ['english', 'spanish', 'polish', 'russian', 'french', 'italian', 'german']
     foreach locale : system_page_locales
       test('openq4-ui-system-text-scale-' + locale, openq4_ui_system_text_scale_test,
-        args: [files('content/baseoq4/pak0/guis/menu/settings/system.q4ui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 900)
+        args: [files('content/baseoq4/pak0/guis/menu/settings/system.rui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 900)
     endforeach
     openq4_ui_system_interface_settings_test = executable('openq4-ui-system-interface-settings-test',
       files('tools/tests/native/UiSystemInterfaceSettingsTest.cpp', 'src/framework/PerformancePreset.cpp'),
@@ -1501,7 +1833,7 @@ if build_engine or get_option('build_native_tests')
       install: false)
     foreach locale : system_page_locales
       test('openq4-ui-system-interface-settings-' + locale, openq4_ui_system_interface_settings_test,
-        args: [files('content/baseoq4/pak0/guis/menu/settings/system.q4ui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 600)
+        args: [files('content/baseoq4/pak0/guis/menu/settings/system.rui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 600)
     endforeach
     openq4_ui_system_render_options_test = executable('openq4-ui-system-render-options-test',
       files('tools/tests/native/UiSystemRenderOptionsTest.cpp', 'src/framework/PerformancePreset.cpp'),
@@ -1510,7 +1842,7 @@ if build_engine or get_option('build_native_tests')
       install: false)
     foreach locale : system_page_locales
       test('openq4-ui-system-render-options-' + locale, openq4_ui_system_render_options_test,
-        args: [files('content/baseoq4/pak0/guis/menu/settings/system.q4ui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 600)
+        args: [files('content/baseoq4/pak0/guis/menu/settings/system.rui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 600)
     endforeach
     openq4_ui_system_display_controls_test = executable('openq4-ui-system-display-controls-test',
       files('tools/tests/native/UiSystemDisplayControlsTest.cpp', 'src/framework/PerformancePreset.cpp'),
@@ -1519,7 +1851,7 @@ if build_engine or get_option('build_native_tests')
       install: false)
     foreach locale : system_page_locales
       test('openq4-ui-system-display-controls-' + locale, openq4_ui_system_display_controls_test,
-        args: [files('content/baseoq4/pak0/guis/menu/settings/system.q4ui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 600)
+        args: [files('content/baseoq4/pak0/guis/menu/settings/system.rui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 600)
     endforeach
     openq4_ui_system_display_catalog_test = executable('openq4-ui-system-display-catalog-test',
       files('tools/tests/native/UiSystemDisplayCatalogTest.cpp', 'src/framework/PerformancePreset.cpp'),
@@ -1528,7 +1860,7 @@ if build_engine or get_option('build_native_tests')
       install: false)
     foreach locale : system_page_locales
       test('openq4-ui-system-display-catalog-' + locale, openq4_ui_system_display_catalog_test,
-        args: [files('content/baseoq4/pak0/guis/menu/settings/system.q4ui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 900)
+        args: [files('content/baseoq4/pak0/guis/menu/settings/system.rui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 900)
     endforeach
     openq4_ui_system_dimensions_test = executable('openq4-ui-system-dimensions-test',
       files('tools/tests/native/UiSystemDimensionsTest.cpp', 'src/framework/PerformancePreset.cpp'),
@@ -1537,8 +1869,18 @@ if build_engine or get_option('build_native_tests')
       install: false)
     foreach locale : system_page_locales
       test('openq4-ui-system-dimensions-' + locale, openq4_ui_system_dimensions_test,
-        args: [files('content/baseoq4/pak0/guis/menu/settings/system.q4ui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 600)
+        args: [files('content/baseoq4/pak0/guis/menu/settings/system.rui'), meson.current_source_dir() / 'content/baseoq4/pak0/strings', locale], timeout: 600)
     endforeach
+    openq4_ui_model_scene_test = executable('openq4-ui-model-scene-test',
+      files('tools/tests/native/UiModelSceneTest.cpp'),
+      include_directories: root_include_dir,
+      dependencies: [openq4_retained_dep, jsoncpp_project.get_variable('jsoncpp_dep')], install: false)
+    test('openq4-ui-model-scene', openq4_ui_model_scene_test, timeout: 30)
+    openq4_ui_player_setup_request_test = executable('openq4-ui-player-setup-request-test',
+      files('tools/tests/native/UiPlayerSetupRequestTest.cpp'),
+      include_directories: root_include_dir,
+      dependencies: [openq4_retained_dep, jsoncpp_project.get_variable('jsoncpp_dep')], install: false)
+    test('openq4-ui-player-setup-request', openq4_ui_player_setup_request_test, timeout: 30)
     openq4_ui_value_runtime_test = executable(
       'openq4-ui-value-runtime-test',
       files('tools/tests/native/UiValueRuntimeTest.cpp'),
@@ -1587,11 +1929,25 @@ if build_engine or get_option('build_native_tests')
       dependencies: [openq4_retained_dep, rmlui_project.get_variable('rmlui_dep'), jsoncpp_project.get_variable('jsoncpp_dep')],
       install: false)
     test('openq4-ui-popup-placement-runtime', openq4_ui_popup_placement_runtime_test,
-      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/system.q4ui',
+      args: [meson.project_source_root() / 'content/baseoq4/pak0/guis/menu/settings/system.rui',
              meson.project_source_root() / 'content/baseoq4/pak0/strings'], timeout: 900)
+    # Windows ARM64 write-through I/O can exceed three minutes. Let the
+    # harness's 600-second command timeout report the failure before Meson
+    # kills it, allowing time for its three compiler invocations as well.
+    durable_file_timeout = host_machine.system() == 'windows' ? 900 : 180
     test('openq4-ui-document-files', py,
       args: [meson.project_source_root() / 'tools/tests/durable_file.py',
-        '--compiler', ui_test_cpp.cmd_array()[-1]], timeout: 180)
+        '--compiler', ui_test_cpp.cmd_array()[-1]], timeout: durable_file_timeout)
+    # Each CI platform's own filesystem: save-slot commit and recovery across
+    # killed processes.
+    test('openq4-savegame-durability', py,
+      args: [meson.project_source_root() / 'tools/tests/savegame_durability.py',
+        '--compiler', ui_test_cpp.cmd_array()[-1]], timeout: durable_file_timeout)
+    # Portable save codecs (roadmap Q4-06): golden bytes with this platform's
+    # compiler, and source mutations the golden checks must catch.
+    test('openq4-save-codec', py,
+      args: [meson.project_source_root() / 'tools/tests/save_codec.py',
+        '--compiler', ui_test_cpp.cmd_array()[-1]], timeout: durable_file_timeout)
     openq4_ui_state_test = executable(
       'openq4-ui-state-test',
       files('tools/tests/native/UiStateTest.cpp'),
@@ -1600,7 +1956,7 @@ if build_engine or get_option('build_native_tests')
       install: false,
     )
     test('openq4-ui-state', openq4_ui_state_test,
-      args: [meson.project_source_root() / 'tools/ui/fixtures/binding-smoke.q4ui'], timeout: 30)
+      args: [meson.project_source_root() / 'tools/ui/fixtures/binding-smoke.rui'], timeout: 30)
     openq4_ui_vector_test = executable(
       'openq4-ui-vector-test',
       files('tools/tests/native/UiVectorTest.cpp'),
@@ -1611,7 +1967,7 @@ if build_engine or get_option('build_native_tests')
     test('openq4-ui-vector', openq4_ui_vector_test, timeout: 30)
     foreach scope : ['machinegun', 'railgun', 'nailgun']
       test('openq4-ui-scope-paint-' + scope, openq4_ui_vector_test,
-        args: [meson.project_source_root() / ('content/baseoq4/pak0/guis/weapons/' + scope + '_scope.q4ui')], timeout: 30)
+        args: [meson.project_source_root() / ('content/baseoq4/pak0/guis/weapons/' + scope + '_scope.rui')], timeout: 30)
     endforeach
     executable(
       'openq4-retained-ui-benchmark',
@@ -1628,113 +1984,99 @@ openq4_paks_generated_header = []
 if build_engine or build_games
   openq4_pak_script_files = files(
     'tools/build/openq4_pak.py',
+    'tools/build/content_packs.json',
   )
   openq4_pak_manifest_script_files = files(
     'tools/build/write_pak_manifest.py',
   )
 
-  openq4_pak0_source_manifest = custom_target(
-    'openq4_pak0_source_manifest',
-    output: 'pak0.sources',
-    command: [
-      py,
-      meson.project_source_root() / 'tools' / 'build' / 'write_pak_manifest.py',
-      meson.project_source_root(),
-      'pak0.pk4',
-      'content/baseoq4/pak0',
-      '@OUTPUT@',
-    ],
-    depend_files: openq4_pak_script_files + openq4_pak_manifest_script_files,
-    build_always_stale: true,
-    build_by_default: true,
-  )
-  openq4_pak1_source_manifest = custom_target(
-    'openq4_pak1_source_manifest',
-    output: 'pak1.sources',
-    command: [
-      py,
-      meson.project_source_root() / 'tools' / 'build' / 'write_pak_manifest.py',
-      meson.project_source_root(),
-      'pak1.pk4',
-      'content/baseoq4/pak1',
-      '@OUTPUT@',
-    ],
-    depend_files: openq4_pak_script_files + openq4_pak_manifest_script_files,
-    build_always_stale: true,
-    build_by_default: true,
-  )
-
-  openq4_pak0_output = custom_target(
-    'openq4_pak0',
-    input: openq4_pak0_source_manifest,
-    output: 'pak0.pk4',
-    command: [
-      py,
-      meson.project_source_root() / 'tools' / 'build' / 'build_openq4_pack.py',
-      '--pak-name',
-      'pak0.pk4',
-      '--source-dir',
-      meson.project_source_root() / 'content' / 'baseoq4' / 'pak0',
-      '--manifest',
-      '@INPUT@',
-      '--out',
-      '@OUTPUT@',
-      '--stage-out',
-      meson.current_build_dir() / 'baseoq4' / 'pak0.pk4',
-    ],
-    depend_files: openq4_pak_script_files + files(
-      'tools/build/build_openq4_pack.py',
-    ),
-    build_by_default: true,
-    install: true,
-    install_dir: install_game_dir,
-  )
-  openq4_pak1_output = custom_target(
-    'openq4_pak1',
-    input: openq4_pak1_source_manifest,
-    output: 'pak1.pk4',
-    command: [
-      py,
-      meson.project_source_root() / 'tools' / 'build' / 'build_openq4_pack.py',
-      '--pak-name',
-      'pak1.pk4',
-      '--source-dir',
-      meson.project_source_root() / 'content' / 'baseoq4' / 'pak1',
-      '--manifest',
-      '@INPUT@',
-      '--out',
-      '@OUTPUT@',
-      '--stage-out',
-      meson.current_build_dir() / 'baseoq4' / 'pak1.pk4',
-    ],
-    depend_files: openq4_pak_script_files + files(
-      'tools/build/build_openq4_pack.py',
-    ),
-    build_by_default: true,
-    install: true,
-    install_dir: install_game_dir,
-  )
+  # tools/build/content_packs.json lists the runtime packs; each gets a source
+  # manifest target and a pack target, and the generated header embeds every
+  # pack's digest into the engine.
+  # Reading the table through fs makes Meson reconfigure when it changes, so an
+  # overlay added or removed there gains or loses its target.
+  fs_mod.read('tools/build/content_packs.json')
+  openq4_content_pack_table = run_command(
+    py,
+    meson.project_source_root() / 'tools' / 'build' / 'content_packs.py',
+    'meson-list',
+    check: true,
+  ).stdout().strip().split('\n')
+  openq4_pak_header_args = []
+  # A release passes -Dprebuilt_content_packs=<dir>: every platform then copies
+  # the release's single build of each pack instead of repacking it.
+  openq4_prebuilt_pack_args = []
+  if get_option('prebuilt_content_packs') != ''
+    openq4_prebuilt_pack_args = ['--prebuilt-dir', get_option('prebuilt_content_packs')]
+  endif
+  foreach openq4_pack_row : openq4_content_pack_table
+    openq4_pack_fields = openq4_pack_row.strip().split('|')
+    openq4_pack_name = openq4_pack_fields[0]
+    openq4_pack_source = openq4_pack_fields[1]
+    openq4_pack_stem = openq4_pack_fields[2]
+    openq4_pack_manifest = custom_target(
+      'openq4_' + openq4_pack_stem + '_source_manifest',
+      output: openq4_pack_stem + '.sources',
+      command: [
+        py,
+        meson.project_source_root() / 'tools' / 'build' / 'write_pak_manifest.py',
+        meson.project_source_root(),
+        openq4_pack_name,
+        openq4_pack_source,
+        '@OUTPUT@',
+      ],
+      depend_files: openq4_pak_script_files + openq4_pak_manifest_script_files,
+      build_always_stale: true,
+      build_by_default: true,
+    )
+    openq4_pack_output = custom_target(
+      'openq4_' + openq4_pack_stem,
+      input: openq4_pack_manifest,
+      output: openq4_pack_name,
+      command: [
+        py,
+        meson.project_source_root() / 'tools' / 'build' / 'build_openq4_pack.py',
+        '--pak-name',
+        openq4_pack_name,
+        '--source-dir',
+        meson.project_source_root() / openq4_pack_source,
+        '--manifest',
+        '@INPUT@',
+        '--out',
+        '@OUTPUT@',
+        '--stage-out',
+        meson.current_build_dir() / 'baseoq4' / openq4_pack_name,
+        '--source-root',
+        meson.project_source_root(),
+      ] + openq4_prebuilt_pack_args,
+      depend_files: openq4_pak_script_files + files(
+        'tools/build/build_openq4_pack.py',
+      ),
+      build_by_default: true,
+      install: true,
+      install_dir: install_game_dir,
+    )
+    openq4_pak_files += [openq4_pack_output]
+    openq4_pak_header_args += ['--pack', openq4_pack_name + '=@INPUT' + (openq4_pak_files.length() - 1).to_string() + '@']
+  endforeach
   openq4_paks_header_output = custom_target(
     'openq4_paks_generated_header',
-    input: [openq4_pak0_output, openq4_pak1_output],
+    input: openq4_pak_files,
     output: 'openq4_paks_generated.h',
     command: [
       py,
       meson.project_source_root() / 'tools' / 'build' / 'generate_pak_header.py',
-      '--pak0',
-      '@INPUT0@',
-      '--pak1',
-      '@INPUT1@',
+    ] + openq4_pak_header_args + [
       '--header-out',
       '@OUTPUT@',
     ],
     depend_files: openq4_pak_script_files + files(
       'tools/build/generate_pak_header.py',
+      'tools/build/content_packs.json',
     ),
     build_by_default: true,
     install: false,
   )
-  openq4_pak_files = [openq4_pak0_output, openq4_pak1_output]
   openq4_paks_generated_header = [openq4_paks_header_output]
 endif
 
@@ -2155,6 +2497,9 @@ if build_engine
       install: true,
       install_dir: install_root_dir,
     )
+    if android_variant == 'quest'
+      install_data('mobile/android/app/src/quest/assets/openq4-headset', install_dir: install_root_dir)
+    endif
     openal_dep = declare_dependency(
       compile_args: android_include_args,
       dependencies: cc.find_library('openal', dirs: [android_deps_root / 'lib'], required: true),
@@ -2348,12 +2693,15 @@ endif
 # OpenXR virtual reality (docs/dev/archive/2026-10-18/plans/2026-10-02-openxr-vr.md). The Khronos
 # loader links statically into the SDL3 client on Windows and Linux, built from
 # the pinned SDK against the jsoncpp subproject above; nothing ships beside the
-# executable and dedicated servers never see it.
+# executable and dedicated servers never see it. On Android only the Meta Quest
+# headset flavor (android_headset) and the diagnostic x86_64 emulator, which
+# checks it against the test runtime, carry it: phones have no OpenXR runtime.
 openxr_option = get_option('openxr')
+openxr_android = host_system == 'android' and (get_option('android_headset') or host_cpu_family == 'x86_64')
 build_openxr = build_engine and use_sdl3_backend and not openxr_option.disabled() \
-  and (host_system == 'windows' or host_system == 'linux')
+  and (host_system == 'windows' or host_system == 'linux' or openxr_android)
 if openxr_option.enabled() and not build_openxr
-  error('openxr requires the SDL3 client on Windows or Linux.')
+  error('openxr requires the SDL3 client on Windows or Linux, or the Android Quest flavor or emulator.')
 endif
 openxr_loader_dep = disabler()
 openxr_headers_dep = disabler()
@@ -2373,8 +2721,15 @@ endif
 if build_engine or get_option('build_native_tests')
   text_ingress_args = []
   text_ingress_headers = []
+  # openQ4's private SDL extension headers. The bundled SDL subproject carries
+  # them on its own include path; a system or Android SDL needs the overlay's
+  # copy, which Meson reports as reaching into the subproject directory.
+  sdl3_openq4_extension_includes = []
   if build_engine and use_sdl3_backend
     text_ingress_headers = [sdl3_dep.partial_dependency(compile_args: true, includes: true)]
+    if host_system == 'android' or sdl3_dep.type_name() != 'internal'
+      sdl3_openq4_extension_includes = [include_directories('subprojects/packagefiles/sdl3/include')]
+    endif
     if cpp.compiles('''
       #if !defined(OPENQ4_SDL3_TEXT_PROVENANCE) || OPENQ4_SDL3_TEXT_PROVENANCE != 1
       #error No verified private provider capability
@@ -2399,7 +2754,7 @@ if build_engine or get_option('build_native_tests')
         'src/sys/sdl3/NativeEventDisposition.cpp'),
       files('src/ui/application/NativeTextCollectionCoordinator.cpp'),
       files('src/ui/application/ManagedNativeTextOwner.cpp'),
-      include_directories: [root_include_dir, include_directories('subprojects/packagefiles/sdl3/include')],
+      include_directories: [root_include_dir] + sdl3_openq4_extension_includes,
       dependencies: [openq4_retained_dep] + text_ingress_headers,
       cpp_args: ['-DUSE_SDL3'], pic: true, install: false)
     native_queue_dep = declare_dependency(link_with: native_queue_library)
@@ -2408,7 +2763,7 @@ if build_engine or get_option('build_native_tests')
       # Exact store/provider collection adapter; creation never enables input.
       windows_collection_bridge_library = static_library('openq4-windows-text-collection-bridge',
         files('src/sys/sdl3/WindowsTextCollectionBridge.cpp'),
-        include_directories: [root_include_dir, include_directories('subprojects/packagefiles/sdl3/include')],
+        include_directories: [root_include_dir] + sdl3_openq4_extension_includes,
         dependencies: [openq4_windows_text_store_dep, openq4_retained_dep] + text_ingress_headers,
         cpp_args: ['-DUSE_SDL3'], install: false)
       windows_collection_bridge_dep = declare_dependency(link_with: windows_collection_bridge_library)
@@ -2418,7 +2773,7 @@ if build_engine or get_option('build_native_tests')
       windows_text_session_sdk_deps = [windows_ole_dep, cc.find_library('uuid', required: true)]
       windows_text_session_library = static_library('openq4-windows-text-session',
         files('src/sys/sdl3/WindowsTextSession.cpp', 'src/sys/sdl3/WindowsNativeInputRouteSource.cpp'),
-        include_directories: [root_include_dir, include_directories('subprojects/packagefiles/sdl3/include')],
+        include_directories: [root_include_dir] + sdl3_openq4_extension_includes,
         dependencies: [windows_collection_bridge_dep, openq4_windows_text_store_dep, openq4_retained_dep, native_queue_dep] + text_ingress_headers + windows_text_session_sdk_deps,
         cpp_args: ['-DUSE_SDL3'], install: false)
       windows_text_session_dep = declare_dependency(link_with: windows_text_session_library, dependencies: windows_text_session_sdk_deps)
@@ -2426,7 +2781,7 @@ if build_engine or get_option('build_native_tests')
     endif
   endif
   if get_option('build_native_tests') and build_engine and use_sdl3_backend
-    text_ingress_test_headers = [root_include_dir, include_directories('subprojects/packagefiles/sdl3/include')]
+    text_ingress_test_headers = [root_include_dir] + sdl3_openq4_extension_includes
     android_console_source = custom_target(
       'openq4-android-console-source',
       output: 'AndroidConsoleInput.cpp',
@@ -2749,7 +3104,7 @@ src_renderer_include_dir = include_directories('src/renderer')
 src_ui_include_dir = include_directories('src/ui')
 src_sys_include_dir = include_directories('src/sys')
 src_bse_include_dir = include_directories('src/bse')
-src_maya_import_include_dir = include_directories('src/MayaImport')
+src_maya_import_include_dir = include_directories('src/mayaimport')
 game_include_dirs = [
   root_include_dir,
   src_include_dir,
@@ -3414,8 +3769,7 @@ if build_renderer_vk and build_engine
   # or installed at runtime. Keep optional tools and external dependencies out.
   glslang_project = subproject('glslang')
   glslang_deps = [glslang_project.get_variable('glslang_dep')]
-  install_data('docs/licenses/glslang-LICENSE.txt',
-    install_dir: install_root_dir / 'licenses', rename: 'glslang-LICENSE.txt')
+  install_data('LICENSES/glslang.txt', install_dir: install_root_dir / 'licenses')
 
   material_compiler = static_library('openq4-material-compiler',
     'src/renderer/materialprogram/GLSLCompiler.cpp',
@@ -3628,13 +3982,13 @@ install_data('LICENSES/QUAKE-4-SDK-EULA.rtf',
   install_dir: install_root_dir / 'licenses')
 meson.add_install_script(py, files('tools/build/retire_game_layers.py'), install_root_dir)
 install_data('LICENSES/KHRONOS-GLES-MIT.txt', install_dir: install_root_dir / 'licenses')
-install_data('docs/licenses/RmlUi.txt', install_dir: install_root_dir / 'licenses')
-install_data('docs/licenses/JsonCpp.txt', install_dir: install_root_dir / 'licenses')
-install_data('docs/licenses/libtess2.txt', install_dir: install_root_dir / 'licenses')
-install_data('docs/licenses/MD4.txt', install_dir: install_root_dir / 'licenses')
+install_data('LICENSES/RmlUi.txt', install_dir: install_root_dir / 'licenses')
+install_data('LICENSES/JsonCpp.txt', install_dir: install_root_dir / 'licenses')
+install_data('LICENSES/libtess2.txt', install_dir: install_root_dir / 'licenses')
+install_data('LICENSES/MD4.txt', install_dir: install_root_dir / 'licenses')
 if build_openxr
   # the client links the Khronos OpenXR loader statically
-  install_data('docs/licenses/openxr-sdk.txt', install_dir: install_root_dir / 'licenses')
+  install_data('LICENSES/openxr-sdk.txt', install_dir: install_root_dir / 'licenses')
 endif
 
 install_data(
@@ -3717,18 +4071,32 @@ endif
 # through XR_RUNTIME_JSON, so no system runtime registration is touched. It is a
 # test fixture, never installed or packaged.
 if build_openxr
-  openxr_test_runtime_gl_deps = host_system == 'windows' \
-    ? [cc.find_library('opengl32', required: true)] : [dependency('gl', required: true)]
+  if host_system == 'windows'
+    openxr_test_runtime_gl_deps = [cc.find_library('opengl32', required: true)]
+  elif host_system == 'android'
+    # OpenGL ES swapchains for the GLES renderer (XR_KHR_opengl_es_enable)
+    openxr_test_runtime_gl_deps = [cc.find_library('GLESv3', required: true), cc.find_library('EGL', required: true),
+      cc.find_library('log', required: true)]
+  else
+    openxr_test_runtime_gl_deps = [dependency('gl', required: true)]
+  endif
+  # Android loads lib*.so files only. The emulator VR check packs it into a
+  # diagnostic APK (Gradle -Popenq4XrTestRuntime=<this library>); a stage or a
+  # distributable APK never carries it (verify_android_apk.py).
+  openxr_test_runtime_prefix = host_system == 'android' ? 'lib' : ''
   openxr_test_runtime = shared_module(
     'openq4-xr-test-runtime',
     files('tools/tests/openxr/OpenXRTestRuntime.cpp'),
+    # XR_KHR_vulkan_enable2 through the application's loader: headers only
+    include_directories: include_directories('src/external/vulkan/include'),
     dependencies: [openxr_headers_dep] + openxr_test_runtime_gl_deps,
-    name_prefix: '',
+    name_prefix: openxr_test_runtime_prefix,
     gnu_symbol_visibility: 'hidden',
     install: false,
   )
   openxr_test_runtime_manifest = configuration_data()
-  openxr_test_runtime_manifest.set('LIBRARY', 'openq4-xr-test-runtime.' + (host_system == 'windows' ? 'dll' : 'so'))
+  openxr_test_runtime_manifest.set('LIBRARY', openxr_test_runtime_prefix + 'openq4-xr-test-runtime.'
+    + (host_system == 'windows' ? 'dll' : 'so'))
   configure_file(
     input: 'tools/tests/openxr/openq4_xr_test_runtime.json.in',
     output: 'openq4_xr_test_runtime.json',

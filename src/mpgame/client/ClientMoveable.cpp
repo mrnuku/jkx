@@ -86,6 +86,15 @@ rvClientMoveable::Spawn
 ================
 */
 void rvClientMoveable::Spawn ( void ) {
+	// openQ4: a full client entity table refuses the registration, leaving
+	// this entity without its spawn args and already queued for removal.
+	// Spawning debris with no model used to raise a fatal "cannot load
+	// collision model" error and end the level; drop the piece instead.
+	// SpawnClientEntityDef reports the refusal to the caller.
+	if ( entityNumber == -1 ) {
+		return;
+	}
+
 	// parse static models the same way the editor display does
 	gameEdit->ParseSpawnArgsToRenderEntity( &spawnArgs, &renderEntity );
 
@@ -139,6 +148,15 @@ void rvClientMoveable::Spawn ( void ) {
 	mHasBounced = false;
 	
 	scale.Init( gameLocal.GetTime(), SEC2MS(spawnArgs.GetFloat("scale_reset_duration", "0.2")), Max(VECTOR_EPSILON, spawnArgs.GetFloat("scale", "1.0f")), 1.0f );
+
+	// openQ4: an MVD seek replays snapshots without running frames, so gibs,
+	// brass and debris spawned during it never move or expire before the seek
+	// lands. They showed frozen where they spawned - a cluster of gibs inside a
+	// body, often right at the death camera. Drop them: the presentation frame
+	// that ends the seek services this before anything is drawn.
+	if ( gameLocal.IsServerDemoSeeking() ) {
+		PostEventMS( &EV_Remove, 0 );
+	}
 }
 
 /*
@@ -411,7 +429,7 @@ void rvClientMoveable::Restore( idRestoreGame *savefile ) {
 	trailEffect.Restore( savefile );
 	savefile->ReadFloat( trailAttenuateSpeed );
 		
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, gameLocal.entities[ENTITYNUM_CLIENT] );
 	
 	savefile->ReadInt( bounceSoundTime );
 	savefile->ReadSoundShader( bounceSoundShader );

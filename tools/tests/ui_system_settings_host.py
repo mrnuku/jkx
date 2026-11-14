@@ -31,6 +31,7 @@ SUPPORT = r'''
 #include <vector>
 #include "src/ui/application/SystemSettingsHost.h"
 #include "src/framework/PerformancePreset.h"
+#include "src/renderer/RendererDeviceCatalog.h"
 struct idStr : std::string { using std::string::string; using std::string::operator=; };
 enum { CVAR_BOOL=1, CVAR_INTEGER=2, CVAR_FLOAT=4, CVAR_ROM=8, CVAR_INIT=16,
     CVAR_NETWORKSYNC=32, CVAR_CHEAT=64, CVAR_PRIVATE=128 };
@@ -133,7 +134,7 @@ static void Seed() {
         variable.flags=item.type==1?CVAR_BOOL:item.type==0?(item.integer?CVAR_INTEGER:CVAR_FLOAT):0;
         StateValue value;
         if(item.type==1)value=false;
-        else if(item.type==2) { value=item.stringChoices.front();variable.choices=item.stringChoices; }
+        else if(item.type==2) { value=item.stringChoices.empty()?std::string("auto"):item.stringChoices.front();variable.choices=item.stringChoices; }
         else value=item.numberChoices.empty()?item.minimum:item.numberChoices.front();
         if(item.key=="r_renderer")variable.choices.push_back("modern");
         if(item.type==0) { variable.minimum=static_cast<float>(item.minimum);variable.maximum=static_cast<float>(item.maximum); }
@@ -162,8 +163,8 @@ static void Seed() {
 MAIN = r'''
 int main() {
     Seed();SystemSettingsHost host;std::string error;StateValues original;
-    assert(SystemSettingsHost::Schema().size()==55 && host.Read(original,error));
-    assert(original.size()==55 && writes==0);
+    assert(SystemSettingsHost::Schema().size()==76 && host.Read(original,error));
+    assert(original.size()==76 && writes==0);
     assert(std::get<double>(original.at("r_brightness"))==1.2345678901234567);
     assert(original.at("r_screenFraction")==StateValue(90.0));
     assert(original.at("image_usePrecompressedTextures")==StateValue(2.0));
@@ -178,7 +179,7 @@ int main() {
     StateValues failed={{"sentinel",true}};
     assert(!host.Read(failed,error) && failed==StateValues({{"sentinel",true}}));
     brightness.flags&=~CVAR_PRIVATE;
-    StateValues defaults;assert(host.Defaults(defaults,error) && defaults.size()==55 && writes==0);
+    StateValues defaults;assert(host.Defaults(defaults,error) && defaults.size()==76 && writes==0);
     assert(defaults.at("r_brightness")==StateValue(1.0));
     assert(defaults.at("ui_retainedScale")==StateValue(1.0) && defaults.at("ui_retainedTextScale")==StateValue(1.0));
     for(const auto* key:{"ui_retainedScale","ui_retainedTextScale"}) {
@@ -202,7 +203,13 @@ int main() {
     assert(!host.Write({{"r_brightness",std::numeric_limits<double>::infinity()}},error) && writes==beforeWrites);
     assert(!host.Write({{"r_brightness",.4}},error) && writes==beforeWrites);
     assert(!host.Write({{"r_mode",1.5}},error) && writes==beforeWrites);
-    assert(!host.Write({{"r_renderApi",std::string("vulkan")}},error) && error.find("engine restart")!=std::string::npos);
+    // Backend/device edits persist preferences without pretending to restart a device.
+    auto rendering=original; rendering["r_renderApi"]=std::string("vulkan");
+    rendering["r_renderDevice"]=std::string("0123456789abcdef0123456789abcdef");
+    assert(host.Validate(original,rendering,error) && !host.RequiresDeviceWork(original,rendering) &&
+        !host.NeedsConfirmation(original,rendering) && SystemSettingsHost::ApplyClassOf(original,rendering)==SystemApplyClass::Immediate);
+    rendering["r_renderDevice"]=std::string("2");assert(!host.Validate(original,rendering,error));
+    rendering["r_renderDevice"]=std::string("AUTO");assert(!host.Validate(original,rendering,error));
     assert(!host.Write({{"r_renderer",std::string("bad;quit")}},error) && writes==beforeWrites);
     for(int flag:{CVAR_ROM,CVAR_INIT,CVAR_NETWORKSYNC,CVAR_CHEAT,CVAR_PRIVATE}) {
         brightness.flags|=flag;
@@ -236,29 +243,45 @@ int main() {
     // Read and rollback preserve an unrelated externally changed custom value.
     live=original;live["r_screenFraction"]=93.0;candidate=live;candidate["r_brightness"]=1.4;
     assert(host.ValidateRollback(original,live,candidate,error));
-    for(const char* key:{"r_mode","r_multiSamples","r_displayRefresh","r_windowWidth","r_swapInterval"}) {
+    for(const char* key:{"r_mode","r_multiSamples","r_displayRefresh","r_windowWidth"}) {
         candidate=original;candidate[key]=std::get<double>(candidate.at(key))+1;
         assert(host.NeedsConfirmation(original,candidate) && host.RequiresDeviceWork(original,candidate));
     }
+    // The running device takes a swap interval: no confirmation, no device work.
+    candidate=original;candidate["r_swapInterval"]=std::get<double>(candidate.at("r_swapInterval"))+1;
+    assert(!host.NeedsConfirmation(original,candidate) && !host.RequiresDeviceWork(original,candidate));
+    assert(SystemSettingsHost::ApplyClassOf(original,candidate)==SystemApplyClass::Immediate);
     for(const char* key:{"r_lightGridPreload","image_downSize","s_useEAXReverb"}) {
         candidate=original;candidate[key]=true;assert(host.RequiresDeviceWork(original,candidate));
         assert(!host.NeedsConfirmation(original,candidate));
     }
-    // One executor per Apply; immediate keys ride along with any class, and an
-    // effect without an executor refuses the whole batch.
+    // One executor per Apply; immediate keys and the preset marker ride along
+    // with any class. A class alone keeps its own executor; an image, audio,
+    // renderer-resource or load-policy change, and any two classes together,
+    // take the combined one.
     const auto classOf=[&]{return SystemSettingsHost::ApplyClassOf(original,candidate);};
     candidate=original;assert(classOf()==SystemApplyClass::None);
     candidate["r_brightness"]=1.4;assert(classOf()==SystemApplyClass::Immediate);
     candidate["r_lightGridPreload"]=true;assert(classOf()==SystemApplyClass::Deferred);
-    candidate["r_multiSamples"]=std::get<double>(original.at("r_multiSamples"))+1;assert(classOf()==SystemApplyClass::Mixed);
+    candidate["r_multiSamples"]=std::get<double>(original.at("r_multiSamples"))+1;assert(classOf()==SystemApplyClass::Combined);
     candidate=original;candidate["r_brightness"]=1.4;candidate["r_multiSamples"]=std::get<double>(original.at("r_multiSamples"))+1;
     assert(classOf()==SystemApplyClass::Display);
     candidate=original;candidate["r_renderer"]=std::string("arb2");assert(classOf()==SystemApplyClass::Renderer);
-    candidate["r_lightGridPreload"]=true;assert(classOf()==SystemApplyClass::Mixed);
-    candidate=original;candidate["image_downSize"]=true;assert(classOf()==SystemApplyClass::Unsupported);
-    candidate["r_lightGridPreload"]=true;assert(classOf()==SystemApplyClass::Unsupported);
-    candidate=original;candidate["s_useEAXReverb"]=true;assert(classOf()==SystemApplyClass::Unsupported);
-    candidate=original;candidate["com_performancePreset"]=std::string("ultra");assert(classOf()==SystemApplyClass::Unsupported);
+    candidate["r_lightGridPreload"]=true;assert(classOf()==SystemApplyClass::Combined);
+    candidate=original;candidate["image_downSize"]=true;assert(classOf()==SystemApplyClass::Combined);
+    candidate["r_lightGridPreload"]=true;assert(classOf()==SystemApplyClass::Combined);
+    candidate=original;candidate["s_useEAXReverb"]=!std::get<bool>(original.at("s_useEAXReverb"));assert(classOf()==SystemApplyClass::Combined);
+    // The marker names the profile a draft was filled from and has no effect of its own.
+    candidate=original;candidate["com_performancePreset"]=std::string("ultra");assert(classOf()==SystemApplyClass::Immediate);
+    candidate["r_multiSamples"]=std::get<double>(original.at("r_multiSamples"))+1;assert(classOf()==SystemApplyClass::Display);
+    candidate["image_picmip"]=std::get<double>(original.at("image_picmip"))+1;assert(classOf()==SystemApplyClass::Combined);
+    // Only the sound setting waits for the next start: shaders already parsed keep the old value.
+    candidate=original;assert(!SystemSettingsHost::ChangedNeedsNextStart(original,candidate));
+    candidate["image_downSize"]=!std::get<bool>(original.at("image_downSize"));assert(!SystemSettingsHost::ChangedNeedsNextStart(original,candidate));
+    // The renderer re-parses the materials that read it, so it is finished in the session.
+    candidate["image_ignoreHighQuality"]=!std::get<bool>(original.at("image_ignoreHighQuality"));assert(!SystemSettingsHost::ChangedNeedsNextStart(original,candidate));
+    candidate=original;candidate["s_maxSoundsPerShader"]=std::get<double>(original.at("s_maxSoundsPerShader"))+1;
+    assert(SystemSettingsHost::ChangedNeedsNextStart(original,candidate));
     std::vector<std::string> deferredKeys,rendererKeys;
     for(const auto& item:SystemSettingsHost::Catalog()) {
         candidate=original;auto& value=candidate.at(item.key);
@@ -268,9 +291,12 @@ int main() {
         const auto kind=classOf();
         if(kind==SystemApplyClass::Deferred)deferredKeys.push_back(item.key);
         if(kind==SystemApplyClass::Renderer)rendererKeys.push_back(item.key);
-        if(item.effects==SystemSettingImmediate)assert(kind==SystemApplyClass::Immediate);
+        if(item.effects==SystemSettingImmediate || item.effects==SystemSettingEngineRestart || item.effects==SystemSettingPresetExpansion)
+            assert(kind==SystemApplyClass::Immediate);
         else if(item.effects==SystemSettingDisplayRestart)assert(kind==SystemApplyClass::Display);
-        else assert(kind==SystemApplyClass::Unsupported || kind==SystemApplyClass::Deferred || kind==SystemApplyClass::Renderer);
+        else if(item.key=="r_lightGridPreload")assert(kind==SystemApplyClass::Deferred);
+        else if(item.key=="r_renderer")assert(kind==SystemApplyClass::Renderer);
+        else assert(kind==SystemApplyClass::Combined);
     }
     assert(deferredKeys==std::vector<std::string>{"r_lightGridPreload"} && rendererKeys==std::vector<std::string>{"r_renderer"});
     candidate=original;candidate["r_screen"]=1.0;
@@ -292,11 +318,13 @@ int main() {
     assert(host.ValidateDraft(original,incompleteSize,error) && !host.Validate(original,incompleteSize,error));
     candidate["r_displayRefresh"]=144.0;assert(!host.Validate(original,candidate,error));
     // A saved exclusive rate the display lacks refuses any later display
-    // restart (here V-Sync) before it is attempted; an immediate change applies.
-    auto restart=candidate;restart["r_swapInterval"]=std::get<double>(candidate.at("r_swapInterval"))==0?1.0:0.0;
+    // restart (here MSAA) before it is attempted; an immediate change applies,
+    // V-Sync included.
+    auto restart=candidate;restart["r_multiSamples"]=std::get<double>(candidate.at("r_multiSamples"))==0?2.0:0.0;
     assert(!host.Validate(candidate,restart,error));
     auto immediate=candidate;immediate["r_brightness"]=1.4;assert(host.Validate(candidate,immediate,error));
-    // Rolling that V-Sync change back keeps to the coupled keys: a rollback can
+    immediate["r_swapInterval"]=std::get<double>(candidate.at("r_swapInterval"))==0?1.0:0.0;assert(host.Validate(candidate,immediate,error));
+    // Rolling that MSAA change back keeps to the coupled keys: a rollback can
     // run with no window, when Auto would name the primary display.
     assert(host.ValidateRollback(candidate,restart,candidate,error));
     candidate["r_displayRefresh"]=60.0;restart["r_displayRefresh"]=60.0;assert(host.Validate(candidate,restart,error));
@@ -351,7 +379,7 @@ int main() {
     Seed();
     localCVarSystem.variables.at("r_brightness").value="1.2junk";failed={{"sentinel",true}};
     assert(!host.Read(failed,error) && failed==StateValues({{"sentinel",true}}));
-    std::puts("SYSTEM settings host: 55-key catalog, defaults, exact decimals, validation/rollback, patch refusal and display classification passed");
+    std::puts("SYSTEM settings host: 76-key catalog, defaults, exact decimals, validation/rollback, patch refusal and display classification passed");
 }
 '''
 
@@ -366,10 +394,10 @@ def source_checks(host_source):
     page = set(re.findall(r'\bcvar\s+"?([a-zA-Z_]\w*)', system)) - {'gui_set_sys_scroll'}
     page |= {'r_mode', 'r_skipBump', 'r_skipSky', 'r_skipSpecular'}
     # The retained replacement adds independent interface preferences.
-    page |= {'ui_retainedScale', 'ui_retainedTextScale'}
+    page |= {'ui_retainedScale', 'ui_retainedTextScale', 'r_renderApi', 'r_renderDevice'}
     catalog = set(re.findall(r'(?:Number|Boolean|String)\("(\w+)"', host_source))
     assert {key.lower() for key in page | preset_keys} == {key.lower() for key in catalog}
-    assert len(preset_keys) == 32 and len(catalog) == 55
+    assert len(preset_keys) == 55 and len(catalog) == 76
     renderer = (ROOT / 'src/renderer/RenderSystem_init.cpp').read_text(encoding='utf-8')
     modes = renderer.split('vidmode_t r_vidModes[] = {', 1)[1].split('};', 1)[0]
     expected = {int(mode): (int(width), int(height)) for mode, width, height in re.findall(r'\{\s*(\d+),\s*(\d+),\s*(\d+)\s*\}', modes)}

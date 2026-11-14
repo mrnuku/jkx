@@ -59,7 +59,7 @@ along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
 #include <cstdint>
 
 #if defined(OPENQ4_SDL3_DARWIN_HOST)
-#include "../osx/macosx_common.h"
+#include "../macos/macos_common.h"
 // SDL3_SetANGLEHintDefaults runs before SDL_Init, so it cannot use
 // SDL_GetBasePath to find a staged ANGLE beside the executable.
 #include <limits.h>
@@ -369,7 +369,18 @@ void S_TrimMemory(const char *reason);
 // Main-thread state consumed outside SDL's pump, before gameplay/audio resume.
 static bool s_sdlAppSuspendedSinceQuery = false;
 static SDL_AtomicInt s_sdlAppBackgrounded = { 0 };
+static int s_sdlAppSuspendedAt = 0, s_sdlAppSuspendedMs = 0;
 void S_SetDevicePaused(bool paused);
+// Session.cpp: single player's "Suspended" save, written while the app goes to
+// the background, so the system ending the app in the background loses nothing.
+void Session_SuspendSave(void);
+// Session.cpp: tells a multiplayer client how long the app was away, from this
+// pump, before the frame's network processing can read what queued meanwhile.
+void Session_AppForeground(int suspendedMs);
+// How long the last completed background stay lasted, in milliseconds.
+int Sys_SDL_LastSuspensionMs(void) {
+	return s_sdlAppSuspendedMs;
+}
 bool Sys_SDL_IsAppBackgrounded(void) {
 	return SDL_GetAtomicInt(&s_sdlAppBackgrounded) != 0;
 }
@@ -447,6 +458,7 @@ static bool s_menuMouseRouteActive = false;
 static idUserInterface *s_trackedMenuGui = NULL;
 static bool s_trackedConsoleActive = false;
 static bool s_haveMenuMousePosition = false;
+static idUserInterface *s_menuMouseGui = NULL;	// the menu GUI the tracked position belongs to
 static float s_menuMouseX = 0.0f;
 static float s_menuMouseY = 0.0f;
 static float s_menuMouseRemainderX = 0.0f;
@@ -888,6 +900,39 @@ bool Sys_SDL_IsGameWindowFocused(void) {
 		(flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) == 0;
 }
 
+// False while the game window shows nothing: hidden (r_hiddenWindow, batch
+// jobs), minimized, not created yet, or the app is in the background. The
+// frame limiter then presents at most 60 Hz on every platform (HF-07).
+bool Sys_SDL_IsGameWindowShown(void) {
+	if (s_sdlAppInBackground || !s_sdlVideoReferenceHeld || s_sdlWindow == NULL) {
+		return false;
+	}
+	return (SDL_GetWindowFlags(s_sdlWindow) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) == 0;
+}
+
+// The refresh rate of the display the game window is on, 0 when unknown, for
+// the frame-pacing reports. Looked up at most twice a second.
+float Sys_SDL_GetWindowRefreshHz(void) {
+	static Uint64 lastLookupMsec = 0;
+	static float refreshHz = 0.0f;
+	if (!s_sdlVideoReferenceHeld || s_sdlWindow == NULL) {
+		lastLookupMsec = 0;
+		refreshHz = 0.0f;
+		return 0.0f;
+	}
+	const Uint64 nowMsec = SDL_GetTicks();
+	if (lastLookupMsec == 0 || nowMsec - lastLookupMsec >= 500) {
+		lastLookupMsec = nowMsec > 0 ? nowMsec : 1;
+		refreshHz = 0.0f;
+		const SDL_DisplayID display = SDL_GetDisplayForWindow(s_sdlWindow);
+		const SDL_DisplayMode *mode = display != 0 ? SDL_GetCurrentDisplayMode(display) : NULL;
+		if (mode != NULL && mode->refresh_rate > 0.0f) {
+			refreshHz = mode->refresh_rate;
+		}
+	}
+	return refreshHz;
+}
+
 static bool SDL3_UseAbsoluteWindowPlacement(void) {
 	return !SDL3_IsNativeWaylandVideoDriver();
 }
@@ -1050,7 +1095,9 @@ static bool SDL3_ShouldRouteMenuMouse(void) {
 
 static idUserInterface *SDL3_GetActiveMenuGui(void) {
 	if (RetainedUI_IsOpen()) return NULL;
-	return ( session != NULL ) ? session->GetActiveGUI() : NULL;
+	// The GUI that receives menu input, which may be a retained screen covering
+	// the active one (the main menu's home screen); its cursor is the one drawn.
+	return ( session != NULL ) ? Session_MenuInputGUI() : NULL;
 }
 
 static bool SDL3_IsMouseCaptured(void) {
@@ -1120,6 +1167,7 @@ static void SDL3_ResetMenuMouseTracking(void) {
 
 static void SDL3_SetMenuMouseTrackingPosition(float cursorX, float cursorY) {
 	s_haveMenuMousePosition = true;
+	s_menuMouseGui = SDL3_GetActiveMenuGui();
 	s_menuMouseX = cursorX;
 	s_menuMouseY = cursorY;
 	s_menuMouseRemainderX = 0.0f;
@@ -1410,22 +1458,40 @@ static bool SDL3_MapWindowMouseToRoutedCursor(float windowMouseX, float windowMo
 	return false;
 }
 
+// The same menu GUI can also miss steps: it ignores input while its view loads
+// or while one screen hands off to the next, and it clamps its cursor while the
+// pointer is outside the UI viewport. Once the event queue is empty every step
+// sent so far has been delivered, so a cursor more than a step's rounding away
+// from our tracking lost some.
+static bool SDL3_MenuCursorMissedSteps(idUserInterface *gui) {
+	if (!s_haveMenuMousePosition || (console != NULL && console->Active()) || Sys_HasQueuedEvents()) {
+		return false;
+	}
+	return fabsf(gui->CursorX() - s_menuMouseX) > 1.5f || fabsf(gui->CursorY() - s_menuMouseY) > 1.5f;
+}
+
 static bool SDL3_UpdateRoutedMouseDelta(float menuMouseX, float menuMouseY, int &dx, int &dy) {
+	// When the menu GUI changes (a retained screen opens centred over the main
+	// menu), or it missed steps, its cursor is not where the pointer is. Take the
+	// next step from that cursor so it lands on the pointer; otherwise the offset
+	// was kept for good and the drawn cursor's reach was a rectangle short of the
+	// screen's edges until the user swung against the other side. Later steps
+	// come from our own tracking: several motion events can arrive before the
+	// GUI applies any of them.
+	idUserInterface *activeGui = SDL3_GetActiveMenuGui();
+	if (activeGui != NULL && (!s_haveMenuMousePosition || activeGui != s_menuMouseGui ||
+			SDL3_MenuCursorMissedSteps(activeGui))) {
+		SDL3_SetMenuMouseTrackingPosition(activeGui->CursorX(), activeGui->CursorY());
+	}
+
 	float previousX = 0.0f;
 	float previousY = 0.0f;
-
-	if (s_haveMenuMousePosition) {
-		previousX = s_menuMouseX;
-		previousY = s_menuMouseY;
-	} else {
-		idUserInterface *activeGui = SDL3_GetActiveMenuGui();
-		if (activeGui == NULL) {
-			SDL3_SetMenuMouseTrackingPosition(menuMouseX, menuMouseY);
-			return true;
-		}
-		previousX = activeGui->CursorX();
-		previousY = activeGui->CursorY();
+	if (!s_haveMenuMousePosition) {
+		SDL3_SetMenuMouseTrackingPosition(menuMouseX, menuMouseY);
+		return true;
 	}
+	previousX = s_menuMouseX;
+	previousY = s_menuMouseY;
 
 	dx = SDL3_ConsumeMouseDelta(menuMouseX - previousX, s_menuMouseRemainderX);
 	dy = SDL3_ConsumeMouseDelta(menuMouseY - previousY, s_menuMouseRemainderY);
@@ -2465,6 +2531,7 @@ static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventT
 	} else if (!s_touchscreenFingerActive || event.fingerID != s_touchscreenFingerId || event.touchID != s_touchscreenDeviceId) {
 		return;
 	}
+	idKeyInput::NotePointerSource(true);
 
 	int windowWidth = SCREEN_WIDTH;
 	int windowHeight = SCREEN_HEIGHT;
@@ -2482,12 +2549,23 @@ static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventT
 	int dy = 0;
 	const bool routed = SDL3_ShouldRouteMenuMouse() && SDL3_SetRoutedCursorFromWindowPosition(windowMouseX, windowMouseY, dx, dy);
 
-	(void)motion;
+	// The routed GUI took the finger's position above. A zero-delta pointer
+	// event lets a retained menu follow the finger as it moves (a list drag, a
+	// tab-strip swipe), not only where it pressed and lifted.
+	if (motion && routed && !RetainedUI_IsOpen() && !(console && console->Active())) {
+		Sys_QueEvent(eventTime, SE_MOUSE, 0, 0, 0, NULL);
+	}
 	if (down || up) {
 		const bool acceptsLoadingInput = openQ4_AcceptingLoadingContinueInput();
 		if (routed || acceptsLoadingInput) {
 			SDL3_QueueMouseButtonEvent(K_MOUSE1, down, eventTime, routed);
 		}
+	}
+	// A lifted finger leaves no pointer behind in the retained menus, so the
+	// control it touched does not stay lit as a hovered one (section 13.6).
+	if (up && routed && RetainedUI_IsOpen() && !(console && console->Active())) {
+		retainedUIInput_t leave; leave.kind = retainedUIInput_t::POINTER_LEAVE;
+		RetainedUI_QueueInput(leave,eventTime);
 	}
 
 	if (up) {
@@ -2578,6 +2656,19 @@ static void SDL3_ClearLifecyclePendingFlag(int flag) {
 	}
 }
 
+// Clears the flag and reports whether it was set, so one notice is answered once.
+static bool SDL3_TakeLifecyclePendingFlag(int flag) {
+	for (;;) {
+		const int currentFlags = SDL_GetAtomicInt(&s_sdlLifecyclePending);
+		if ((currentFlags & flag) == 0) {
+			return false;
+		}
+		if (SDL_CompareAndSwapAtomicInt(&s_sdlLifecyclePending, currentFlags, currentFlags & ~flag)) {
+			return true;
+		}
+	}
+}
+
 static void SDL3_HandleAppBackgroundTransition(int eventTime, const char *reason);
 
 static bool SDLCALL SDL3_LifecycleEventWatch(void *userdata, SDL_Event *event) {
@@ -2652,6 +2743,7 @@ static void SDL3_HandleAppBackgroundTransition(int eventTime, const char *reason
 	s_sdlAppInBackground = true;
 #if defined(__ANDROID__)
 	s_sdlAppSuspendedSinceQuery = true;
+	s_sdlAppSuspendedAt = Sys_Milliseconds();
 #endif
 	openq4::NativeInputBeforeWindowChange();
 	win32.activeApp = false;
@@ -2675,6 +2767,11 @@ static void SDL3_HandleAppBackgroundTransition(int eventTime, const char *reason
 	}
 	if (common != NULL && common->IsInitialized() && fileSystem != NULL && fileSystem->IsInitialized()) {
 		common->WriteConfigToFile(CONFIG_FILE);
+#if defined(__ANDROID__)
+		// SDL blocks this thread once the event pump returns, and Android may
+		// then end the process without another call: save now (section 13.6).
+		Session_SuspendSave();
+#endif
 	}
 }
 
@@ -2687,6 +2784,8 @@ static void SDL3_HandleAppForegroundTransition(int eventTime, const char *reason
 	s_sdlAppInBackground = false;
 #if defined(__ANDROID__)
 	SDL_SetAtomicInt(&s_sdlAppBackgrounded, 0);
+	s_sdlAppSuspendedMs = Sys_Milliseconds() - s_sdlAppSuspendedAt;
+	Session_AppForeground(s_sdlAppSuspendedMs);
 #endif
 	openq4::NativeInputBeforeWindowChange();
 	win32.activeApp = Sys_SDL_IsGameWindowFocused();
@@ -3983,6 +4082,14 @@ static void SDL3_GetWindowPositionOnDisplay(SDL_DisplayID display, int width, in
 	}
 }
 
+// Since SDL 3.4.18, SDL_SetWindowBordered fails on video drivers without border
+// control (Android, KMSDRM, offscreen, dummy) even when nothing would change.
+// Ask SDL only for a real change, as earlier releases effectively did.
+static bool SDL3_SetWindowBorderedCompat(bool bordered) {
+	const bool borderless = (SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_BORDERLESS) != 0;
+	return bordered != borderless || SDL_SetWindowBordered(s_sdlWindow, bordered);
+}
+
 static bool SDL3_SetWindowPositionCompat(int frameX, int frameY, SDL_DisplayID display, bool centerOnWayland, const char *description) {
 	if (!s_sdlWindow) {
 		return false;
@@ -4012,6 +4119,67 @@ static bool SDL3_SetWindowPositionCompat(int frameX, int frameY, SDL_DisplayID d
 	}
 
 	return true;
+}
+
+// windowMinimizeTest (cheat): minimize the game window as leaving full screen
+// does, so the frame cap of a window that shows nothing (HF-07) can be
+// measured without input. The window stays minimized until it is restored.
+static void SDL3_WindowMinimizeTest_f(const idCmdArgs &args) {
+	(void)args;
+	if (s_sdlWindow == NULL) {
+		common->Printf("windowMinimizeTest: no game window\n");
+		return;
+	}
+	if (!SDL_MinimizeWindow(s_sdlWindow)) {
+		common->Printf("windowMinimizeTest: %s\n", SDL_GetError());
+		return;
+	}
+	(void)SDL_SyncWindow(s_sdlWindow);
+	common->Printf("windowMinimizeTest: minimized=%d shown=%d\n",
+		(SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_MINIMIZED) != 0 ? 1 : 0,
+		Sys_SDL_IsGameWindowShown() ? 1 : 0);
+}
+
+// Explicit, one-shot development request through the engine's own window.
+// A successful request is not proof of focus: the compositor may refuse it,
+// and pacing qualification must independently observe the whole interval.
+static void SDL3_WindowFocusTest_f(const idCmdArgs &args) {
+	const bool reportOnly = args.Argc() == 2 && strcmp(args.Argv(1), "report") == 0;
+	if ((!reportOnly && args.Argc() != 1) || s_sdlWindow == NULL) {
+		common->Printf("windowFocusTest: requires an existing visible windowed game window\n");
+		return;
+	}
+	const SDL_WindowFlags flags = SDL_GetWindowFlags(s_sdlWindow);
+	if ((flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_FULLSCREEN)) != 0) {
+		common->Printf("windowFocusTest: hidden, minimized or fullscreen window refused\n");
+		return;
+	}
+	// Bind external observations to the render window, not another window in
+	// the same process (such as the engine console). No native focus API is used.
+	void *nativeWindow = NULL;
+#if !defined(OPENQ4_SDL3_POSIX_HOST)
+	nativeWindow = win32.hWnd;
+#endif
+	common->Printf("windowFocusTest: nativeWindow=%p\n", nativeWindow);
+	if (reportOnly) return;
+	const bool requested = SDL_RaiseWindow(s_sdlWindow);
+	common->Printf("windowFocusTest: requestAccepted=%d focused=%d\n", requested ? 1 : 0,
+		(SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_INPUT_FOCUS) != 0 ? 1 : 0);
+	if (!requested) common->Printf("windowFocusTest: %s\n", SDL_GetError());
+}
+
+// Pushes the event an operating system sends under memory pressure (Android, iOS)
+// through SDL's queue and event watchers, so the response is testable anywhere.
+static void SDL3_TestLowMemoryNotice_f(const idCmdArgs &args) {
+	SDL_Event event;
+	SDL_zero(event);
+	event.type = SDL_EVENT_LOW_MEMORY;
+	event.common.timestamp = SDL_GetTicksNS();
+	if (!SDL_PushEvent(&event)) {
+		common->Printf("testLowMemoryNotice: %s\n", SDL_GetError());
+		return;
+	}
+	common->Printf("testLowMemoryNotice: low-memory event pushed\n");
 }
 
 static void SDL3_ListDisplays_f(const idCmdArgs &args) {
@@ -4205,11 +4373,31 @@ static int SDL3_ClampViewportPixel(double value, int minValue, int maxValue) {
 	return static_cast<int>(value);
 }
 
+// The window's safe area (SDL_GetWindowSafeArea, in window coordinates) as
+// framebuffer-pixel insets. Desktop windows report the whole window: no inset.
+static void SDL3_RefreshSafeArea( void ) {
+	engineWindowState.safeAreaLeft = engineWindowState.safeAreaTop = 0;
+	engineWindowState.safeAreaRight = engineWindowState.safeAreaBottom = 0;
+	int width = 0, height = 0, pixelWidth = 0, pixelHeight = 0;
+	SDL_Rect safe;
+	if (!s_sdlWindow || !SDL_GetWindowSize(s_sdlWindow, &width, &height) || !SDL_GetWindowSizeInPixels(s_sdlWindow, &pixelWidth, &pixelHeight) ||
+		width <= 0 || height <= 0 || pixelWidth <= 0 || pixelHeight <= 0 || !SDL_GetWindowSafeArea(s_sdlWindow, &safe) || safe.w <= 0 || safe.h <= 0) {
+		return;
+	}
+	const double scaleX = static_cast<double>(pixelWidth) / width, scaleY = static_cast<double>(pixelHeight) / height;
+	// Round each inset outward so the safe area never reaches into the unsafe edge.
+	engineWindowState.safeAreaLeft = SDL3_ClampViewportPixel(std::ceil(safe.x * scaleX), 0, pixelWidth);
+	engineWindowState.safeAreaTop = SDL3_ClampViewportPixel(std::ceil(safe.y * scaleY), 0, pixelHeight);
+	engineWindowState.safeAreaRight = SDL3_ClampViewportPixel(pixelWidth - std::floor((static_cast<double>(safe.x) + safe.w) * scaleX), 0, pixelWidth);
+	engineWindowState.safeAreaBottom = SDL3_ClampViewportPixel(pixelHeight - std::floor((static_cast<double>(safe.y) + safe.h) * scaleY), 0, pixelHeight);
+}
+
 static void SDL3_SetUIViewport( int x, int y, int width, int height ) {
 	engineWindowState.uiViewportX = x;
 	engineWindowState.uiViewportY = y;
 	engineWindowState.uiViewportWidth = width;
 	engineWindowState.uiViewportHeight = height;
+	SDL3_RefreshSafeArea();
 #ifndef OPENQ4_RENDERER_MODULE_ONLY
 	// mirrored for the statically linked renderer; module renderers poll
 	// this state through the window services each present
@@ -4568,7 +4756,11 @@ void Sys_SDL_EmergencyReleaseGameWindow(void) {
 
 #if defined(_WIN32)
 static void SDL3_MinimizeOnFullscreenFocusLoss(void) {
-	if (!s_sdlWindow) {
+	// SDL's opt-out also applies to our Windows fallback. Otherwise a caller
+	// requesting a visible, unfocused fullscreen window still gets minimized
+	// here, even though SDL itself honored the hint. Keep the ordinary desktop
+	// behavior unless the caller explicitly disables it.
+	if (!s_sdlWindow || !SDL_GetHintBoolean(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, true)) {
 		return;
 	}
 
@@ -4626,7 +4818,7 @@ static bool SDL3_ApplyScreenParms(glimpParms_t parms) {
 	if (parms.fullScreen) {
 		SDL3_SnapshotCurrentWindowedPlacement();
 
-		if (!SDL_SetWindowBordered(s_sdlWindow, true)) {
+		if (!SDL3_SetWindowBorderedCompat(true)) {
 			common->Printf("SDL3: failed to restore window borders: %s\n", SDL_GetError());
 		}
 
@@ -4638,7 +4830,7 @@ static bool SDL3_ApplyScreenParms(glimpParms_t parms) {
 			if (!SDL_SetWindowFullscreen(s_sdlWindow, false)) {
 				common->Printf("SDL3: failed to leave fullscreen before spanned desktop mode: %s\n", SDL_GetError());
 			}
-			if (!SDL_SetWindowBordered(s_sdlWindow, false)) {
+			if (!SDL3_SetWindowBorderedCompat(false)) {
 				common->Printf("SDL3: failed to disable window borders for spanned desktop mode: %s\n", SDL_GetError());
 			}
 
@@ -4725,7 +4917,7 @@ static bool SDL3_ApplyScreenParms(glimpParms_t parms) {
 		}
 		(void)SDL_SetWindowFullscreenMode(s_sdlWindow, NULL);
 
-		if (!SDL_SetWindowBordered(s_sdlWindow, !useBorderlessWindow)) {
+		if (!SDL3_SetWindowBorderedCompat(!useBorderlessWindow)) {
 			common->Printf("SDL3: failed to set border mode: %s\n", SDL_GetError());
 		}
 
@@ -5041,6 +5233,11 @@ static void SDL3_HandleWindowEvent(const SDL_WindowEvent &event, int eventTime) 
 			SDL3_InvalidateMenuMouseRouting();
 			break;
 
+		case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED:
+			// A rotation, a shown or hidden system bar, a fold.
+			SDL3_RefreshSafeArea();
+			break;
+
 		case SDL_EVENT_WINDOW_MOUSE_ENTER:
 			s_menuMouseInsideWindow = true;
 			if (SDL3_ShouldRouteMenuMouse() && !SDL3_IsMouseCaptured()) {
@@ -5318,9 +5515,13 @@ bool Sys_SDL_PumpEvents(void) {
 				break;
 
 			case SDL_EVENT_LOW_MEMORY:
-				SDL3_ClearLifecyclePendingFlag(SDL3_LIFECYCLE_PENDING_LOW_MEMORY);
-				common->Printf("SDL3: low-memory event received from OS.\n");
-				S_TrimMemory("os low-memory");
+				// The event watch flags each notice as SDL queues it, and the pending pass
+				// at the top of this pump has usually answered it already; trimming again
+				// here ran every notice twice. Answer it only if that pass has not.
+				if (SDL3_TakeLifecyclePendingFlag(SDL3_LIFECYCLE_PENDING_LOW_MEMORY) || !s_sdlLifecycleEventWatchRegistered) {
+					common->Printf("SDL3: low-memory event received from OS.\n");
+					S_TrimMemory("os low-memory");
+				}
 				break;
 
 			case SDL_EVENT_KEY_DOWN:
@@ -5399,6 +5600,8 @@ bool Sys_SDL_PumpEvents(void) {
 
 			case SDL_EVENT_MOUSE_MOTION:
 			{
+				// Touch synthesises no mouse events (SDL_HINT_TOUCH_MOUSE_EVENTS 0).
+				idKeyInput::NotePointerSource(false);
 				if (RetainedUI_IsOpen() && !(console && console->Active())) {
 					if (SDL3_ShouldRouteMenuMouse() && !SDL3_IsMouseCaptured())
 						SDL3_QueueRetainedPointer(event.motion.x,event.motion.y,eventTime);
@@ -5482,6 +5685,7 @@ bool Sys_SDL_PumpEvents(void) {
 
 			case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			case SDL_EVENT_MOUSE_BUTTON_UP: {
+				idKeyInput::NotePointerSource(false);
 				const bool routedMouseInput = SDL3_IsMouseCaptured() || SDL3_ShouldRouteMenuMouse();
 				if (RetainedUI_IsOpen() && !(console && console->Active()) && SDL3_ShouldRouteMenuMouse())
 					SDL3_QueueRetainedPointer(event.button.x,event.button.y,eventTime);
@@ -6753,6 +6957,9 @@ static bool SDL3_WindowServices_PrepareWindowSystem(void) {
 		cmdSystem->AddCommand("listDisplayModes", SDL3_ListDisplayModes_f, CMD_FL_SYSTEM, "lists SDL3 fullscreen display modes (optional display index)");
 		cmdSystem->AddCommand("listControllers", SDL3_ListControllers_f, CMD_FL_SYSTEM, "lists SDL3 controller, sensor, touchpad, and battery diagnostics");
 		cmdSystem->AddCommand("sdl3MouseCaptureDiagnostics", SDL3_MouseCaptureDiagnostics_f, CMD_FL_SYSTEM, "toggles SDL3 mouse capture and prints backend state; optional repeat count is clamped to 1..8");
+		cmdSystem->AddCommand("windowMinimizeTest", SDL3_WindowMinimizeTest_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "development: minimize the game window, as leaving full screen does, so the frame cap of a window that shows nothing can be measured without input; requires cheats");
+		cmdSystem->AddCommand("windowFocusTest", SDL3_WindowFocusTest_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "development: request foreground focus once for an already visible windowed game window, or use report to identify it without changing focus; requires cheats and separate permission when automated");
+		cmdSystem->AddCommand("testLowMemoryNotice", SDL3_TestLowMemoryNotice_f, CMD_FL_SYSTEM, "pushes an operating-system low-memory event through SDL, as Android and iOS deliver one");
 		s_sdlDiagnosticCommandsRegistered = true;
 	}
 
@@ -7410,7 +7617,7 @@ static bool SDL3_WindowServices_ApplyScreenParmsStrict(const renderWindowRequest
 	}
 	if (!SDL_SetWindowFullscreenMode(s_sdlWindow,exclusive ? &selectedMode : NULL))
 		return SDL3_StrictWindowFailure("Cannot select the requested fullscreen mode",error,errorSize,true);
-	if (!SDL_SetWindowBordered(s_sdlWindow,!borderless)) return SDL3_StrictWindowFailure("Cannot apply window borders",error,errorSize,true);
+	if (!SDL3_SetWindowBorderedCompat(!borderless)) return SDL3_StrictWindowFailure("Cannot apply window borders",error,errorSize,true);
 	int x = bounds.x, y = bounds.y;
 	if (!borderless && !parms.fullScreen) {
 		if (before.positionValid && before.displayId == display) { x = before.windowX; y = before.windowY; }

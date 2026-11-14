@@ -5,7 +5,9 @@
 #ifndef ID_DEDICATED
 #include "LegacyGuiImport.h"
 #include "DeviceContext.h"
+#include "Window.h"
 #include "UserInterfaceLocal.h"
+#include "RenderWindow.h"
 extern idUserInterfaceManagerLocal uiManagerLocal;
 #include "UserInterfaceManaged.h"
 #include "retained/Runtime.h"
@@ -67,12 +69,21 @@ idCVar ui_retainedTextScale("ui_retainedTextScale", "1", CVAR_GUI | CVAR_FLOAT |
 // so joining or hosting a server without cheats does not reset them.
 idCVar ui_retainedDensity("ui_retainedDensity", "0", CVAR_GUI | CVAR_FLOAT | CVAR_NOCHEAT,
 	"retained UI test density override; zero uses the window display scale", 0.f, 8.f);
+idCVar ui_retainedSafeArea("ui_retainedSafeArea", "", CVAR_GUI | CVAR_NOCHEAT,
+	"retained UI test safe area: 'left top right bottom' pixel insets the menus keep clear, at least the window's own");
 idCVar ui_retainedReducedMotion("ui_retainedReducedMotion", "0", CVAR_GUI | CVAR_BOOL | CVAR_ARCHIVE,
 	"reduce decorative motion in the retained UI preview");
 idCVar ui_retainedTrace("ui_retainedTrace", "0", CVAR_GUI | CVAR_BOOL | CVAR_NOCHEAT,
 	"trace retained event commits and typed application dispatch for semantic validation");
 idCVar ui_retainedAtlas("ui_retainedAtlas", "1", CVAR_GUI | CVAR_BOOL | CVAR_NOCHEAT,
 	"cache unchanged solid vector coverage in bounded runtime texture pages");
+
+// A render demo records 2D drawing as geometry and material names; the
+// coverage atlas, cached composition layers and replayed frames hold pixels
+// only this process has. While one records, the HUD draws its vectors directly
+// so playback shows the whole HUD.
+static bool RetainedRecordingRenderDemo() { return session != NULL && session->writeDemo != NULL; }
+static bool RetainedAtlasActive() { return ui_retainedAtlas.GetBool() && !RetainedRecordingRenderDemo(); }
 idCVar ui_retainedSourceCache("ui_retainedSourceCache", "1", CVAR_GUI | CVAR_BOOL | CVAR_NOCHEAT,
 	"reuse unchanged vector artwork beneath moving analytic masks");
 idCVar ui_retainedLinearMasks("ui_retainedLinearMasks", "1", CVAR_GUI | CVAR_BOOL | CVAR_NOCHEAT,
@@ -98,6 +109,7 @@ public:
 	// pass boundary; icons and cached panels can remain in the same batch.
 	void BeginRoot() {
 		CollectGeneratedImages();
+		CollectModels();
 		renderSystem->BeginGuiRoot(); boundTarget=nullptr;
 		rasterDraws=rasterSavedVertices=0;
 	}
@@ -173,6 +185,17 @@ public:
 	}
 	std::uintptr_t LoadMaterial(const std::string& name, int& width, int& height) override {
 		std::string source = name.compare(0,9,"material:") == 0 ? name.substr(9) : name;
+		const std::string modelSource=source.compare(0,8,"_repeat/")==0 ? source.substr(8) : source;
+		if (modelSource.compare(0,9,"q4-model/")==0) {
+			unsigned slot=0;
+			for (const char ch:modelSource.substr(9)) {
+				if (ch<'0' || ch>'9' || slot>ModelCapacity) return 0;
+				slot=slot*10+unsigned(ch-'0');
+			}
+			if (!slot || slot>ModelCapacity || !modelScenes[slot-1].owner || !modelScenes[slot-1].ready) return 0;
+			const auto& model=modelScenes[slot-1]; width=model.width; height=model.height;
+			return reinterpret_cast<std::uintptr_t>(model.material);
+		}
 		// The spike's images are direct image paths/generated font pages. Full
 		// legacy multi-stage materials and movies need their own draw operation.
 		// Additive pictures (image-blend additive) add their light to the target.
@@ -221,6 +244,104 @@ public:
 			if (reinterpret_cast<std::uintptr_t>(generatedMaterials[i])==texture && generatedImages.IsLive(i+1)) {
 				generatedImages.Retire(i+1,RenderFrame()); return;
 			}
+		}
+	}
+	bool RenderModelScene(std::uint64_t owner,const openq4::ui::ModelScene& scene,int width,int height,double seconds,
+		std::string& image,std::string& error) override {
+		if (!renderSystem || !gameEdit || !owner || !openq4::ui::ValidModelScene(scene,error)) {
+			if (error.empty()) error="The model preview renderer is unavailable";
+			return false;
+		}
+		if (session->writeDemo) { error="Model preview output is unavailable while recording a renderer demo"; return false; }
+		const auto frame=RenderFrame();
+		CollectModels();
+		unsigned slot=ModelCapacity;
+		for (unsigned i=0;i<ModelCapacity;++i) if (modelScenes[i].owner==owner) { slot=i; break; }
+		std::unique_ptr<idUserInterfaceLocal> gui;
+		std::unique_ptr<idRenderWindow> window;
+		if (slot<ModelCapacity) {
+			auto& previous=modelScenes[slot];
+			if (previous.ready && previous.width==width && previous.height==height && previous.scene==scene && previous.seconds==seconds && previous.frame==frame) {
+				image="q4-model/"+std::to_string(slot+1); return true;
+			}
+			// A changed size or second submission in one front-end frame needs a
+			// fresh target; queued geometry must keep sampling its original pixels.
+			if (previous.width!=width || previous.height!=height || previous.frame==frame) {
+				gui=std::move(previous.gui); window=std::move(previous.window);
+				ReleaseModelScene(owner); slot=ModelCapacity;
+			}
+		}
+		if (slot==ModelCapacity) {
+			const int maximum=(std::min)(4096,renderSystem->GetGLConfig().maxTextureSize);
+			const std::uint64_t pixels=width>0 && height>0 ? std::uint64_t(width)*height : 0;
+			if (!pixels || width>maximum || height>maximum || pixels>ModelPixelBudget-modelPixels) { error="Model preview target exceeds the shared device/memory budget"; return false; }
+			for (unsigned i=0;i<ModelCapacity;++i) if (!modelScenes[i].width) { slot=i; break; }
+			if (slot==ModelCapacity) { error="Model preview target pool is exhausted"; return false; }
+			auto& model=modelScenes[slot];
+			model.owner=owner; model.width=width; model.height=height; modelPixels+=pixels;
+			model.gui=std::move(gui); model.window=std::move(window);
+			idImageOpts options; options.width=width; options.height=height; options.numLevels=1; options.isPersistant=true;
+			options.format=FMT_RGBA8;
+			idImage* colour=renderSystem->CreateImage(va("_retainedModelColour%u",slot+1),&options,TF_NEAREST);
+			idImage* resolved=renderSystem->CreateImage(va("_retainedModelImage%u",slot+1),&options,TF_LINEAR);
+			options.format=FMT_DEPTH_STENCIL;
+			idImage* depth=renderSystem->CreateImage(va("_retainedModelDepth%u",slot+1),&options,TF_NEAREST);
+			if (colour && depth) model.target=renderSystem->CreateRenderTexture(colour,depth);
+			if (resolved) model.resolved=renderSystem->CreateRenderTexture(resolved,nullptr);
+			model.material=declManager->FindMaterial(va("_retainedModel/%u",slot+1));
+			model.resolveMaterial=declManager->FindMaterial(va("_retainedModelResolve/%u",slot+1));
+			if (!model.target || !model.resolved || !model.material || model.material->GetState()==DS_DEFAULTED || !model.resolveMaterial ||
+				model.resolveMaterial->GetState()==DS_DEFAULTED || !renderSystem->ValidateMaterialArbPrograms(model.resolveMaterial)) {
+				ReleaseModelScene(owner); error="Model preview target or coverage shader could not be prepared"; return false;
+			}
+		}
+		auto& model=modelScenes[slot];
+		const int time=int(std::fmod((std::max)(0.0,seconds),86400.0)*1000.0);
+		if (model.window && time<model.time) model.window.reset();
+		if (!model.gui) model.gui=std::make_unique<idUserInterfaceLocal>(false);
+		if (!model.window) model.window=std::make_unique<idRenderWindow>(model.gui.get());
+		model.window->ConfigureModelScene(scene);
+		if (!model.window->PrepareModelScene(time,error)) return false;
+		const bool oldViewport=renderSystem->GetUseUIViewportFor2D();
+		idRenderTexture* oldTarget=boundTarget;
+		renderSystem->SetUseUIViewportFor2D(false);
+		BindTarget(model.target,true);
+		renderSystem->CropRenderSize(width,height,false,true);
+		renderSystem->ClearRenderTarget(true,true,1,0,0,0,0);
+		model.window->DrawModelScene(time,float(scene.fov),width,height);
+		BindTarget(model.resolved);
+		renderSystem->SetColor4(1,1,1,1);
+		renderSystem->DrawStretchPic(0,0,640,480,0,1,1,0,model.resolveMaterial);
+		// Flush the resolve while its crop is still active, then restore every
+		// surrounding output state before retained composition can begin.
+		BindTarget(oldTarget);
+		renderSystem->UnCrop();
+		renderSystem->SetUseUIViewportFor2D(oldViewport);
+		model.scene=scene; model.seconds=seconds; model.time=time; model.frame=frame; model.ready=true;
+		image="q4-model/"+std::to_string(slot+1);
+		if (ui_retainedTrace.GetBool()) common->Printf("RETAINED_MODEL slot=%u size=%dx%d parts=%u time=%d\n",slot+1,width,height,unsigned(scene.parts.size()),time);
+		return true;
+	}
+	void ReleaseModelScene(std::uint64_t owner) override {
+		if (!owner) return;
+		for (auto& model:modelScenes) if (model.owner==owner) { model.owner=0; model.frame=RenderFrame(); model.ready=false; }
+	}
+	void ClearModelWorlds() {
+		for (auto& model:modelScenes) { model.window.reset(); model.gui.reset(); model.ready=false; }
+	}
+	void PrecacheModelWorlds() {
+		if (!gameEdit || !renderSystem) return;
+		for (unsigned i=0;i<ModelCapacity;++i) {
+			auto& model=modelScenes[i];
+			if (!model.owner || model.scene.parts.empty()) continue;
+			model.material=declManager->FindMaterial(va("_retainedModel/%u",i+1));
+			model.resolveMaterial=declManager->FindMaterial(va("_retainedModelResolve/%u",i+1));
+			model.window.reset(); // Its idWindow destructor still consults the GUI.
+			model.gui=std::make_unique<idUserInterfaceLocal>(false);
+			model.window=std::make_unique<idRenderWindow>(model.gui.get());
+			model.window->ConfigureModelScene(model.scene);
+			std::string error;
+			if (!model.window->PrepareModelScene(model.time,error)) { model.window.reset(); model.gui.reset(); }
 		}
 	}
 	void SetGeneratedImageProbe(bool enabled) {
@@ -275,28 +396,29 @@ public:
 		const std::vector<int>& indices, std::uintptr_t handle) override {
 		const idMaterial* material = Material(handle);
 		auto& cached = meshes[mesh];
+		const auto frame = RenderFrame();
 		if (cached.revision != revision || cached.handle != handle || cached.width != viewportWidth || cached.height != viewportHeight) {
 			DropRaster(cached);
 			Convert(vertices,indices,material,handle,cached);
 			cached.revision = revision; cached.handle = handle; cached.width = viewportWidth; cached.height = viewportHeight;
 			cached.stableFrames=0; cached.rasterTried=false;
-		} else if (cached.lastFrame!=RenderFrame()) {
+		} else if (cached.lastFrame!=frame) {
 			++cached.stableFrames;
 		}
-		cached.lastFrame=RenderFrame();
-		if (ui_retainedAtlas.GetBool() && (!handle || idStr::Icmp(material->GetName(),"_retainedMultiply")==0) &&
+		cached.lastFrame=frame;
+		if (RetainedAtlasActive() && rasterNewMeshes && (!handle || idStr::Icmp(material->GetName(),"_retainedMultiply")==0) &&
 			!cached.rasterTried && cached.stableFrames>=2 && vertices.size()>=64) {
 			cached.rasterTried=true;
 			CacheRaster(cached,vertices,indices);
 		}
-		if (ui_retainedAtlas.GetBool() && !cached.rasterTiles.empty() &&
+		if (RetainedAtlasActive() && !cached.rasterTiles.empty() &&
 			std::none_of(cached.rasterTiles.begin(),cached.rasterTiles.end(),[&](const auto& tile){return atlasPages[tile.page].dirty;})) {
 			DrawRaster(cached,1);
 		} else Submit(cached,material);
 	}
 	bool CanDrawMeshOpacity(std::uint64_t mesh,std::uint64_t revision) const override {
 		const auto found=meshes.find(mesh);
-		if (!ui_retainedAtlas.GetBool() || found==meshes.end()) return false;
+		if (!RetainedAtlasActive() || found==meshes.end()) return false;
 		const auto& cached=found->second;
 		if (cached.revision!=revision || cached.width!=viewportWidth || cached.height!=viewportHeight ||
 			cached.handle || cached.rasterTiles.empty() ||
@@ -312,6 +434,7 @@ public:
 		if (found!=meshes.end()) { DropRaster(found->second); meshes.erase(found); }
 	}
 	std::uint64_t RenderFrame() const override {
+		if (!renderSystem) return 0;
 		renderPresentationState_t state;
 		renderSystem->GetPresentationState(state);
 		return (static_cast<std::uint64_t>(static_cast<unsigned>(renderSystem->GetVideoRestartCount())) << 32) |
@@ -353,8 +476,8 @@ public:
 		renderSystem->ClearRenderTarget(true,false,1,0,0,0,0);
 		return true;
 	}
-	bool CanCacheLayers() const override { return true; }
-	bool CanReplayFrames() const override { return ui_retainedReplay.GetBool(); }
+	bool CanCacheLayers() const override { return !RetainedRecordingRenderDemo(); }
+	bool CanReplayFrames() const override { return ui_retainedReplay.GetBool() && !RetainedRecordingRenderDemo(); }
 	bool TrimLayer(std::uint32_t id) override {
 		if (!id || id>layers.size()) return false;
 		auto& layer=layers[id-1];
@@ -373,7 +496,7 @@ public:
 	void CompositeLayer(std::uint32_t source, std::uint32_t destination, float opacity, const openq4::ui::Bounds& clip) override {
 		DrawLayer(layers[source-1].material,destination,opacity,clip);
 	}
-	bool CanCompositeMaskedLayer() const override { return ui_retainedSourceCache.GetBool(); }
+	bool CanCompositeMaskedLayer() const override { return ui_retainedSourceCache.GetBool() && !RetainedRecordingRenderDemo(); }
 	void CompositeMaskedLayer(std::uint32_t source, const std::vector<openq4::ui::Vertex>& mask,
 		const std::vector<int>& indices, float opacity) override {
 		std::vector<openq4::ui::Vertex> vertices; vertices.reserve(mask.size());
@@ -524,6 +647,54 @@ public:
 		DrawBlurPass(blurStreakMaterial,{x0,y0,x1-x0,y1-y0},{x0/right,1-y0/bottom,x1/right,1-y1/bottom},{strength,0,0,0});
 		return true;
 	}
+	// The signal fault: the view beneath a menu as a faulting display shows it,
+	// an ordered dither with rows torn sideways, the colour channels split and
+	// blocks held as mosaic (glsl/retained_glitch.glsl). Where the view is the
+	// whole window the pass reads the window capture itself; otherwise an
+	// unblurred pass first copies the view out of it, as the streak's does.
+	bool GlitchBackdrop(std::uint32_t destination, float dither, float strength, float phase, const openq4::ui::Bounds& region) override {
+		if (!destination || destination > layers.size() || !layers[destination-1].target) return false;
+		return DrawGlitchedBackdrop(layers[destination-1].target,dither,strength,phase,region);
+	}
+	bool CanGlitchBackdropDirect(const openq4::ui::Bounds& region) const override {
+		return ui_retainedDirectBackdrop.GetBool() && softFocus && blurScratch && backdropCreated && blurGlitchMaterial &&
+			blurGlitchWindowMaterial && blurWidth==viewportWidth && blurHeight==viewportHeight &&
+			viewportWidth>0 && viewportHeight>0 && captureWidth>0 && captureHeight>0 &&
+			region.x<=0 && region.y<=0 && region.x+region.width>=viewportWidth && region.y+region.height>=viewportHeight;
+	}
+	bool GlitchBackdropDirect(float dither, float strength, float phase, const openq4::ui::Bounds& region) override {
+		if (!CanGlitchBackdropDirect(region)) return false;
+		return DrawGlitchedBackdrop(nullptr,dither,strength,phase,region);
+	}
+	bool DrawGlitchedBackdrop(idRenderTexture* destination, float dither, float strength, float phase, const openq4::ui::Bounds& region) {
+		if (!softFocus || !(dither>=0 && dither<=1) || !(strength>=0 && strength<=1) || !(phase>=0 && phase<=65536) ||
+			!(dither>0 || strength>0)) return false;
+		const float right = static_cast<float>(viewportWidth), bottom = static_cast<float>(viewportHeight);
+		const float x0 = Max(region.x,0.f), x1 = Min(region.x+region.width,right);
+		const float y0 = Max(region.y,0.f), y1 = Min(region.y+region.height,bottom);
+		if (!(x0 < x1 && y0 < y1) || captureWidth <= 0 || captureHeight <= 0 || !EnsureBlurTargets()) return false;
+		if (!blurGlitchMaterial || !blurGlitchWindowMaterial) {
+			const idMaterial* view = declManager->FindMaterial("_retainedBlur/glitch");
+			const idMaterial* window = declManager->FindMaterial("_retainedBlur/glitchWindow");
+			if (!view || view->GetState() == DS_DEFAULTED || !window || window->GetState() == DS_DEFAULTED) return false;
+			blurGlitchMaterial = view; blurGlitchWindowMaterial = window;
+		}
+		BindTarget(nullptr,true);
+		renderSystem->CaptureRenderToImage("_retainedBackdrop");
+		const bool whole = viewportX==0 && viewportY==0 && viewportWidth==captureWidth && viewportHeight==captureHeight;
+		if (!whole) {
+			const float w = static_cast<float>(captureWidth), h = static_cast<float>(captureHeight);
+			BindTarget(blurScratch);
+			DrawBlurPass(blurBackdropMaterial,{0,0,right,bottom},
+				{viewportX/w,1-viewportY/h,(viewportX+right)/w,1-(viewportY+bottom)/h},{1/w,0,0,1});
+		}
+		BindTarget(destination);
+		// The dither's cell: one pixel of a 540-line view, in whole pixels.
+		const float cell = Max(1.f,std::floor(bottom/540.f+.5f));
+		DrawBlurPass(whole ? blurGlitchWindowMaterial : blurGlitchMaterial,{x0,y0,x1-x0,y1-y0},
+			{x0/right,1-y0/bottom,x1/right,1-y1/bottom},{dither,strength,phase,cell},right,bottom);
+		return true;
+	}
 	bool EnsureBlurTargets() {
 		if (blurScratch && blurWidth == viewportWidth && blurHeight == viewportHeight) return true;
 		renderSystem->DestroyRenderTexture(blurScratch); blurScratch = nullptr;
@@ -570,7 +741,9 @@ public:
 	// One blur pass over a view-space box. The program reads the step along its
 	// axis (in the source's UV), the sigma in pixels and the saturation from
 	// parm0..3, which the GUI colour supplies unclamped.
-	void DrawBlurPass(const idMaterial* material, const openq4::ui::Bounds& box, const float (&uv)[4], const float (&parms)[4]) {
+	// The extent reaches the program as its tangent attribute: the fault's view size.
+	void DrawBlurPass(const idMaterial* material, const openq4::ui::Bounds& box, const float (&uv)[4], const float (&parms)[4],
+		float extentX = 1, float extentY = 0) {
 		const float sx = 640.f / viewportWidth, sy = 480.f / viewportHeight;
 		const float xs[4] = {box.x,box.x+box.width,box.x+box.width,box.x}, ys[4] = {box.y,box.y,box.y+box.height,box.y+box.height};
 		const float us[4] = {uv[0],uv[2],uv[2],uv[0]}, vs[4] = {uv[1],uv[1],uv[3],uv[3]};
@@ -580,7 +753,7 @@ public:
 			v.Clear();
 			v.xyz.Set(xs[i]*sx,ys[i]*sy,0);
 			v.st.Set(us[i],vs[i]);
-			v.normal.Set(0,0,1); v.tangents[0].Set(1,0,0); v.tangents[1].Set(0,1,0);
+			v.normal.Set(0,0,1); v.tangents[0].Set(extentX,extentY,0); v.tangents[1].Set(0,1,0);
 			for (int channel = 0; channel < 4; ++channel) v.color[channel] = v.color2[channel] = 255;
 		}
 		const glIndex_t indices[6] = {0,1,2,0,2,3};
@@ -638,6 +811,7 @@ public:
 	// gone with it, and only the handles are dropped.
 	void Reset() {
 		meshes.clear();
+		for (unsigned i=0;i<ModelCapacity;++i) FreeModel(i);
 		generatedImages.Reset([this](unsigned slot){ return ShrinkGeneratedImage(slot); });
 		generatedMaterials.fill(nullptr);
 		generatedProbe=0;
@@ -661,6 +835,7 @@ public:
 		}
 		layers.clear(); blurScratch = nullptr;
 		blurBackdropMaterial = blurScratchMaterial = blurStreakMaterial = nullptr;
+		blurGlitchMaterial = blurGlitchWindowMaterial = nullptr;
 		linearMaskMaterial=nullptr;
 		backdropCreated = false; blurWidth = blurHeight = 0;
 		reducedBlurScratch=reducedBlurResult=nullptr;
@@ -673,7 +848,46 @@ public:
 	float viewportX = 0, viewportY = 0;
 	int captureWidth = 0, captureHeight = 0;
 	bool softFocus = false;
+	// Startup's screen lives seconds: a CPU raster of its large meshes stalls the
+	// frame it lands in and saves less submission than it costs.
+	bool rasterNewMeshes = true;
 private:
+	static constexpr unsigned ModelCapacity=64;
+	static constexpr std::uint64_t ModelPixelBudget=16u*1024u*1024u; // Colour/resolved RGBA plus depth/stencil: at most 256 MiB.
+	struct ModelTarget {
+		std::uint64_t owner=0, frame=0;
+		int width=0,height=0,time=0;
+		double seconds=0;
+		bool ready=false;
+		openq4::ui::ModelScene scene;
+		std::unique_ptr<idUserInterfaceLocal> gui;
+		std::unique_ptr<idRenderWindow> window;
+		idRenderTexture* target=nullptr;
+		idRenderTexture* resolved=nullptr;
+		const idMaterial* material=nullptr;
+		const idMaterial* resolveMaterial=nullptr;
+	};
+	std::array<ModelTarget,ModelCapacity> modelScenes;
+	std::uint64_t modelPixels=0;
+	void FreeModel(unsigned slot) {
+		auto& model=modelScenes[slot];
+		if (!model.width) return;
+		model.window.reset(); model.gui.reset();
+		if (renderSystem) {
+			renderSystem->DestroyRenderTexture(model.target); renderSystem->DestroyRenderTexture(model.resolved);
+			idImageOpts options; options.width=options.height=1; options.numLevels=1; options.isPersistant=true; options.format=FMT_RGBA8;
+			renderSystem->CreateImage(va("_retainedModelColour%u",slot+1),&options,TF_NEAREST);
+			renderSystem->CreateImage(va("_retainedModelImage%u",slot+1),&options,TF_LINEAR);
+			options.format=FMT_DEPTH_STENCIL;
+			renderSystem->CreateImage(va("_retainedModelDepth%u",slot+1),&options,TF_NEAREST);
+		}
+		modelPixels-=std::uint64_t(model.width)*model.height;
+		model={};
+	}
+	void CollectModels() {
+		const auto frame=RenderFrame();
+		for (unsigned i=0;i<ModelCapacity;++i) if (modelScenes[i].width && !modelScenes[i].owner && modelScenes[i].frame!=frame) FreeModel(i);
+	}
 	openq4::ui::GeneratedImagePool generatedImages;
 	std::array<const idMaterial*,openq4::ui::GeneratedImagePool::Capacity> generatedMaterials{};
 	std::uintptr_t generatedProbe=0;
@@ -719,19 +933,27 @@ private:
 	void DrawRaster(HostMesh& mesh,float opacity) {
 		renderSystem->SetColor4(1,1,1,1);
 		++rasterDraws; rasterSavedVertices+=mesh.vertices.size()-mesh.rasterTiles.size()*4;
-		mesh.lastFrame=RenderFrame();
+		const auto frame=RenderFrame();
+		mesh.lastFrame=frame;
 		const byte alpha=static_cast<byte>(std::clamp(opacity,0.f,1.f)*255.f+.5f);
 		for (const auto& tile:mesh.rasterTiles) {
-			auto& page=atlasPages[tile.page]; page.lastFrame=RenderFrame();
-			auto vertices=tile.quad;
-			for (auto& vertex:vertices) for (int c=0;c<4;++c) vertex.color[c]=vertex.color2[c]=alpha;
+			auto& page=atlasPages[tile.page]; page.lastFrame=frame;
 			const glIndex_t quad[6]={0,1,2,0,2,3};
-			renderSystem->DrawStretchPic(vertices.data(),quad,4,6,mesh.handle ? page.multiplyMaterial : page.material,false);
+			const auto* material=mesh.handle ? page.multiplyMaterial : page.material;
+			// Settled HUD panels already have opaque white modulation. Submit
+			// their cached quads directly; only a fade needs a coloured copy.
+			if (alpha==255) renderSystem->DrawStretchPic(tile.quad.data(),quad,4,6,material,false);
+			else {
+				auto vertices=tile.quad;
+				for (auto& vertex:vertices) for (int c=0;c<4;++c) vertex.color[c]=vertex.color2[c]=alpha;
+				renderSystem->DrawStretchPic(vertices.data(),quad,4,6,material,false);
+			}
 		}
 	}
 	void DropRaster(HostMesh& mesh) {
+		const auto frame=RenderFrame();
 		for (const auto& tile:mesh.rasterTiles) {
-			auto& page=atlasPages[tile.page]; --page.references; page.lastFrame=RenderFrame();
+			auto& page=atlasPages[tile.page]; --page.references; page.lastFrame=frame;
 		}
 		mesh.rasterTiles.clear();
 	}
@@ -900,6 +1122,8 @@ private:
 	idRenderTexture* boundTarget=nullptr;
 	idRenderTexture* blurScratch = nullptr;
 	const idMaterial* blurBackdropMaterial = nullptr;
+	const idMaterial* blurGlitchMaterial = nullptr;
+	const idMaterial* blurGlitchWindowMaterial = nullptr;
 	const idMaterial* blurScratchMaterial = nullptr;
 	const idMaterial* blurStreakMaterial = nullptr;
 	bool backdropCreated = false;
@@ -988,6 +1212,7 @@ std::string currentPath;
 std::string savedCheckpoint;
 int restartGeneration = -1, languageGeneration = -1;
 retainedUIView_t* initializationView = nullptr;
+bool initializationEntered = false; // onEnter ran: the first frame is on screen.
 std::uint64_t languageRevision = 0, loadedLanguageRevision = (std::numeric_limits<std::uint64_t>::max)();
 const std::chrono::steady_clock::time_point epoch = std::chrono::steady_clock::now();
 struct ProfileSample { openq4::ui::RuntimeStatistics statistics; double engineMilliseconds; };
@@ -1377,7 +1602,7 @@ bool RefreshResources() {
 	return true;
 }
 bool Preview(const idCmdArgs& args) {
-	if (args.Argc() != 2) { common->Printf("usage: ui_retainedPreview <VFS path.q4ui or path.rml>\n"); return false; }
+	if (args.Argc() != 2) { common->Printf("usage: ui_retainedPreview <VFS path.rui or path.rml>\n"); return false; }
 	std::string markup;
 	if (!host.ReadFile(args.Argv(1),markup)) { common->Warning("retained UI: cannot read %s",args.Argv(1)); return false; }
 	if (!RefreshResources()) return false;
@@ -1398,7 +1623,7 @@ bool Preview(const idCmdArgs& args) {
 void Preview_f(const idCmdArgs& args) { Preview(args); }
 void Open_f(const idCmdArgs& args) {
 	if (args.Argc() != 2 || !UI_IsRetainedPath(args.Argv(1))) {
-		common->Printf("usage: ui_retainedOpen <VFS path.q4ui>\n"); return;
+		common->Printf("usage: ui_retainedOpen <VFS path.rui>\n"); return;
 	}
 	if (!Preview(args)) return;
 	if (console) console->Close();
@@ -1655,10 +1880,26 @@ bool RetainedUI_DefaultViewport(openq4::ui::Viewport& viewport) {
 	viewport.FitToMinimum(640, 480);
 	viewport.pixelDensityX = engineWindowState.pixelDensityX; viewport.pixelDensityY = engineWindowState.pixelDensityY;
 	viewport.originX = static_cast<float>(engineWindowState.uiViewportX); viewport.originY = static_cast<float>(engineWindowState.uiViewportY);
+	// The window's safe area within the UI viewport (which may itself lie
+	// inside the framebuffer), or the test insets where they reach further.
+	float test[4] = {};
+	if (ui_retainedSafeArea.GetString()[0] && sscanf(ui_retainedSafeArea.GetString(),"%f %f %f %f",&test[0],&test[1],&test[2],&test[3]) != 4)
+		test[0] = test[1] = test[2] = test[3] = 0;
+	const auto inset = [](float window, float test, float clear) {
+		return (std::max)({0.f,window-(std::max)(clear,0.f),std::isfinite(test) ? test : 0.f});
+	};
+	viewport.safeLeft = inset(engineWindowState.safeAreaLeft,test[0],viewport.originX);
+	viewport.safeTop = inset(engineWindowState.safeAreaTop,test[1],viewport.originY);
+	viewport.safeRight = inset(engineWindowState.safeAreaRight,test[2],
+		static_cast<float>(engineWindowState.vidWidth-engineWindowState.uiViewportX-viewport.width));
+	viewport.safeBottom = inset(engineWindowState.safeAreaBottom,test[3],
+		static_cast<float>(engineWindowState.vidHeight-engineWindowState.uiViewportY-viewport.height));
 	return viewport.width > 0 && viewport.height > 0;
 }
 double RetainedUI_PresentationTime() { return PresentationTime(); }
 void RetainedUI_FrameSubmitted() { rootSubmissionPending = false; ++submittedFrames; }
+void RetainedUI_ClearModelWorlds() { host.ClearModelWorlds(); }
+void RetainedUI_PrecacheModelWorlds() { host.PrecacheModelWorlds(); }
 void RetainedUI_EndInitialization() {
 	RetainedUI_DestroyView(initializationView); initializationView = nullptr;
 }
@@ -1677,7 +1918,7 @@ bool RetainedUI_DrawInitialization(const char* message) {
 	if (drawing) return false;
 	struct Guard { bool& flag; Guard(bool& f):flag(f){flag=true;} ~Guard(){flag=false;} } guard(drawing);
 	if (!initializationView) {
-		const char* path = "guis/loading/initialization.q4ui";
+		const char* path = "guis/loading/initialization.rui";
 		void* bytes = nullptr; const int size = fileSystem->ReadFile(path,&bytes);
 		if (size <= 0 || !bytes) return false;
 		initializationView = RetainedUI_CreateView();
@@ -1689,6 +1930,15 @@ bool RetainedUI_DrawInitialization(const char* message) {
 		if (!initializationView->runtime->RunEvent("onInit",PresentationTime(),effects,error)) {
 			RetainedUI_EndInitialization(); return false;
 		}
+		initializationEntered = false;
+	} else if (!initializationEntered) {
+		// The first frame pays document and geometry creation behind the
+		// entrance's veiled opening pose. Restart the entrance once that frame
+		// is on screen, so its cost cannot skip the entrance's first frames.
+		initializationEntered = true;
+		openq4::ui::Runtime::EventEffects effects; std::string error;
+		if (!initializationView->runtime->RunEvent("onEnter",PresentationTime(),effects,error) && ui_retainedTrace.GetBool())
+			common->Printf("RETAINED_INITIALIZATION onEnter failed: %s\n",error.c_str());
 	}
 	if (!RetainedUI_PrepareView(initializationView)) return false;
 	std::string error;
@@ -1708,7 +1958,16 @@ bool RetainedUI_DrawInitialization(const char* message) {
 	openq4::ui::Viewport viewport;
 	if (!RetainedUI_DefaultViewport(viewport)) return false;
 	viewport.canvasHeight = 720; viewport.canvasMinWidth = 960; viewport.fitScale = 1;
-	return RetainedUI_DrawViewRoot(initializationView,viewport);
+	host.rasterNewMeshes = false;
+	const bool drawn = RetainedUI_DrawViewRoot(initializationView,viewport);
+	host.rasterNewMeshes = true;
+	if (ui_retainedTrace.GetBool()) {
+		const auto& s = initializationView->runtime->Statistics();
+		common->Printf("RETAINED_INITIALIZATION_FRAME paths=%llu vertices=%llu draws=%llu layers=%llu\n",
+			(unsigned long long)s.vectorPathsCompiled,
+			(unsigned long long)s.submittedVertices,(unsigned long long)s.drawCalls,(unsigned long long)s.layerComposites);
+	}
+	return drawn;
 }
 bool RetainedUI_DrawViewRoot(retainedUIView_t* view, const openq4::ui::Viewport& viewport) {
 	const auto started = std::chrono::steady_clock::now();
@@ -1919,6 +2178,8 @@ bool RetainedUI_ProcessEvent(const sysEvent_s* event) {
 	if (decoded.kind == retainedUIInput_t::CANCEL) { CancelInput(); return true; }
 	RetainedUI_FrameInput();
 	if (inputSuspended || inputResourceSuspended) { ReleaseQuarantinedInput(decoded); return true; }
+	// A finger may drag a list's content (section 13.6); a mouse does not.
+	runtime->SetTouchPointer(idKeyInput::LastPointerWasTouch());
 	if (decoded.kind == retainedUIInput_t::KEY) {
 		if (decoded.key <= 0 || decoded.key >= K_LAST_KEY || decoded.source < 0 || decoded.source > 65535) return true;
 		if (decoded.down && !decoded.repeated && inputKeys.size() < 1024) inputKeys[decoded.source] = decoded.key;
@@ -1959,6 +2220,8 @@ void RetainedUI_DestroyPreparedEdit(retainedUIPreparedEdit_t*){}
 bool RetainedUI_DefaultViewport(openq4::ui::Viewport&) { return false; }
 double RetainedUI_PresentationTime() { return 0; }
 void RetainedUI_FrameSubmitted() {}
+void RetainedUI_ClearModelWorlds() {}
+void RetainedUI_PrecacheModelWorlds() {}
 bool RetainedUI_DrawInitialization(const char*) { return false; }
 bool RetainedUI_CanUpdateInitialization() { return false; }
 void RetainedUI_EndInitialization() {}

@@ -768,9 +768,10 @@ def validate_menu_hooks() -> None:
         "#str_42010",
         "#str_42011",
         "#str_42026",
-        "#str_42027",
-        "#str_42028",
-        "#str_42029",
+        # The Single Player page: its description and its sections' summaries.
+        "#str_230044",
+        "#str_231552",
+        "#str_231553",
         "#str_42032",
         "#str_42033",
         "#str_42034",
@@ -1115,7 +1116,7 @@ def validate_engine_hooks() -> None:
     gl_blur = function_body(draw_common, "static bool RB_CompositeRVSpecialBlur( void )")
     require(
         gl_blur,
-        "idMath::ClampFloat( 0.0f, 1.0f, tr.specialEffectParms[ SPECIAL_EFFECT_BLUR ][5] )",
+        "idMath::ClampFloat( 0.0f, 1.0f, rbRVSpecialEffects.parms[ SPECIAL_EFFECT_BLUR ][5] )",
         "OpenGL normalized special-blur focus",
     )
     vk_blur = function_body(
@@ -1128,7 +1129,7 @@ def validate_engine_hooks() -> None:
     )
     require(
         vk_blur,
-        "tr.specialEffectParms[ SPECIAL_EFFECT_BLUR ][ 5 ] )\n\t\t\t\t\t* distanceScale",
+        "vkExec.pendingSpecialEffects.parms[ SPECIAL_EFFECT_BLUR ][ 5 ] )\n\t\t\t\t\t* distanceScale",
         "Vulkan normalized-focus translation",
     )
     require(
@@ -1509,6 +1510,20 @@ def validate_engine_hooks() -> None:
     queue_body = function_body(
         arena, "bool idArenaCampaign::QueueCompletion( const idCmdArgs &args )"
     )
+    # The parse and the acceptance are shared with a result kept when the match
+    # is left during its ceremony (arena_decided_result.py).
+    require(
+        queue_body,
+        "ArenaParseCompletion( args, token, outcome, playerScore, opponentScore, awards )",
+        "the handoff uses the shared strict parser",
+    )
+    require(
+        queue_body,
+        "AcceptCompletion( token, outcome, playerScore, opponentScore, awards );",
+        "the handoff uses the shared acceptance",
+    )
+    queue_body += function_body(arena, "static bool ArenaParseCompletion(")
+    queue_body += function_body(arena, "void idArenaCampaign::AcceptCompletion(")
     for token in (
         # The awards argument is optional on purpose: a game_mp that sends it
         # against a framework that did not expect it would otherwise take the
@@ -1597,6 +1612,11 @@ def validate_engine_hooks() -> None:
     finish_completion = function_body(
         arena, "void idArenaCampaign::FinishPendingCompletion()"
     )
+    # The recording is its own step, shared with a result kept on quit.
+    record_completion = function_body(
+        arena, "bool idArenaCampaign::RecordPendingCompletion()"
+    )
+    require(finish_completion, "if ( !RecordPendingCompletion() ) {", "the result is recorded before the return")
     for token in (
         "state->resultPreviousProgress = previousProgress;",
         "state->resultTier = tier;",
@@ -1604,6 +1624,9 @@ def validate_engine_hooks() -> None:
         "state->resultNewlyCompleted = newlyCompleted;",
         "state->resultTierName = state->tiers[tier].name;",
         "state->resultMatchName = completedMatch->name;",
+    ):
+        require(record_completion, token, "Arena cinematic result return")
+    for token in (
         "state->transitionPhase = ARENA_TRANSITION_RESULT;",
         'sessLocal.StartWipe( "gfx/wipes/fade", true );',
         "sessLocal.CompleteWipe();",
@@ -2386,7 +2409,7 @@ def validate_docs() -> None:
         "controller back action",
         "five tiers",
         "twenty",
-        "Mission",
+        "**Single Player → Arena**",
         "q4cmp",
         "do not yet pursue flags or map objectives",
         "Its bars always reach every screen edge",
@@ -2403,7 +2426,7 @@ def validate_docs() -> None:
         require(user_doc, token, "Arena Campaign player guide")
     require(
         readme,
-        "[Arena Campaign](https://github.com/themuffinator/openQ4/blob/v0.13.2/docs/user/arena-campaign.md)",
+        "[Arena Campaign](docs/user/arena-campaign.md)",
         "Arena Campaign README link",
     )
     for token in (
@@ -2496,13 +2519,14 @@ def validate_failure_reporting() -> None:
     if "ReturnToBrowserAfterStartFailure( true )" in arena:
         raise AssertionError("Arena start failures must use a named arenaFailure_t reason")
     # Three PopulateBots launch failures and the spawnServer relay report a
-    # server failure, partial bot population reports a bot failure, and both
-    # FinishPendingCompletion discards report a lost result.
+    # server failure, partial bot population reports a bot failure, and
+    # FinishPendingCompletion reports a lost result when RecordPendingCompletion
+    # discards it (either of its two refusals).
     reasons = re.findall(r"ReturnToBrowserAfterStartFailure\(\s*(ARENA_FAILURE_\w+)\s*\)", arena)
     expected_reasons = {
         "ARENA_FAILURE_SERVER": 4,
         "ARENA_FAILURE_BOTS": 1,
-        "ARENA_FAILURE_RESULT": 2,
+        "ARENA_FAILURE_RESULT": 1,
     }
     actual_reasons = {name: reasons.count(name) for name in set(reasons)}
     if actual_reasons != expected_reasons:
@@ -2870,7 +2894,7 @@ def validate_best_results() -> None:
             "best results alone make Reset Progress available",
         )
 
-    finish_body = function_body(arena, "void idArenaCampaign::FinishPendingCompletion()")
+    finish_body = function_body(arena, "bool idArenaCampaign::RecordPendingCompletion()")
     for token in (
         "if ( state->pendingOutcome != ARENA_OUTCOME_ABORTED ) {",
         "ArenaReadBestResults( ui_arenaBest.GetString(), previousProgress, bestResults );",
@@ -3145,7 +3169,9 @@ def validate_ceremony_flow() -> None:
     )
     require_regex(
         player_source,
-        r"MPGameTypeHasAny\( gameLocal\.gameType, GTF_FULLARSENAL \) \) \{\s*return;",
+        # Instagib, a fixed loadout too, shares the gate (mp_instagib_contract.py).
+        r"MPGameTypeHasAny\( gameLocal\.gameType, GTF_FULLARSENAL \)"
+        r"(?: \|\| gameLocal\.mpGame\.IsInstagib\(\) \))? \) \{\s*return;",
         "fixed-loadout modes must not drop weapons",
     )
     # Red Rover is a two-sided mode and needs the team panel, not the FFA one.
@@ -3379,8 +3405,10 @@ def validate_pause_menu() -> None:
     Escape during a live Arena match opens Resume, Restart match, Settings and
     Leave match - in the stock GUI and under its retained card - instead of the
     multiplayer menu's Join Team, Server Info, Admin and Match Control. The
-    world keeps pausing behind it, Restart takes the campaign's own launch path,
-    and Leave takes the existing disconnect to the abandoned report.
+    world keeps pausing behind it, Restart resets the match in place or falls
+    back to the campaign's own launch path (arena_restart_in_place.py guards
+    the in-place restart), and Leave takes the existing disconnect to the
+    abandoned report.
     """
 
     import json
@@ -3431,16 +3459,16 @@ def validate_pause_menu() -> None:
     require(cover, 'card->SetStateBool( "mp.cover_allowed", allowed || arenaPause );', "the cover protocol answers for the pause card")
     publish = function_body(game, "void idMultiplayerGame::PublishRetainedMenu( idUserInterface *card )")
     require(publish, "PublishArenaPauseMenu( card, true );", "the card publishes the match block")
-    require(session_menu, 'static const char *const RETAINED_ARENA_PAUSE_GUI = "guis/menu/arena_pause.q4ui";', "the Arena pause card")
+    require(session_menu, 'static const char *const RETAINED_ARENA_PAUSE_GUI = "guis/menu/arena_pause.rui";', "the Arena pause card")
     require(session_menu, '!idStr::Icmp( gui->Name(), "guis/arena_pause.gui" )', "the session recognises the pause menu")
     request = function_body(session_menu, "void idSessionLocal::HandleRetainedMultiplayerRequest( idUserInterface *gui, const char *request )")
     for verb, command in (("arenaRestart", "restart"), ("arenaLeave", "leave"), ("settings", "settings"), ("resume", "resume")):
         require(request, f'!idStr::Icmp( request, "{verb}" )', f"the card's {verb}")
-        require(request, f'"play main_menu_selection ; arenaPause {command}"', f"the card's {verb} is the stock menu's own command")
+        require(request, f'"arenaPause {command}"', f"the card's {verb} is the stock menu's own command; the card sounds its own press")
     for verb in ("arenaRestart", "arenaLeave"):
         require(adapter, f'"{verb}"', "the retained adapter allows the Arena pause verbs")
 
-    # Restart is the abandoned report's Retry: same token, nothing recorded.
+    # Restart's fallback is the abandoned report's Retry: same token, nothing recorded.
     require(arena_header, "void\t\t\t\t\tRestartMatch();", "the campaign restarts its own matches")
     require(arena, '"arenaCampaignRestart", ArenaCampaign_Restart_f, CMD_FL_SYSTEM,', "the restart command is registered")
     require(arena, 'cmdSystem->RemoveCommand( "arenaCampaignRestart" );', "the restart command is removed with the campaign")
@@ -3473,9 +3501,11 @@ def validate_pause_menu() -> None:
             "focus cannot leave an open question for the menu behind it")
 
     # The retained card's verbs and questions.
-    text = (ROOT / "content" / "baseoq4" / "pak0" / "guis" / "menu" / "arena_pause.q4ui").read_text(encoding="utf-8")
+    text = (ROOT / "content" / "baseoq4" / "pak0" / "guis" / "menu" / "arena_pause.rui").read_text(encoding="utf-8")
     document = json.loads(re.sub(r"^\s*//.*$", "", text, flags=re.M))
-    actions = {name: action["arguments"]["command"] for name, action in document["actions"].items()}
+    # The card's own verbs; the session's notice layer adds its actions to every retained menu.
+    actions = {name: action["arguments"]["command"] for name, action in document["actions"].items()
+               if not name.startswith("noticeAction")}
     if actions != {"resume": "resume", "settings": "settings", "arenaRestart": "arenaRestart", "arenaLeave": "arenaLeave"}:
         raise AssertionError(f"the Arena pause card's verbs are {sorted(actions)}")
     if document["events"]["onBack"] != [{"op": "action", "action": "resume"}]:

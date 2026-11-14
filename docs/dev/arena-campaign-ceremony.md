@@ -55,7 +55,7 @@ the passive chat panel the engine installs over the classic match HUD
 ## HUD presentation contract
 
 The game drives both the stock `mphud.gui` and its Remastered peer
-(`tools/ui/remastered_hud_mp.py` → `guis/hud/remastered_mp.q4ui`) with the same
+(`tools/ui/remastered_hud_mp.py` → `guis/hud/remastered_mp.rui`) with the same
 named events and `arena_present*` state:
 
 | Event | Mode | Copy |
@@ -96,9 +96,25 @@ sends a clear while `arenaHudPresentation` says a card is visible.
   match again. These used to be recorded as wins, so removing the bots cleared
   the ladder. `RejectManagedLegacyMutation` also refuses the multiplayer menu's
   Admin actions during an Arena match.
+- **Decided result.** The result is decided when the match ends, but the
+  handoff waits for the ceremony. While it waits, the game publishes the same
+  arguments in the read-only `ui_arenaDecidedResult` every frame
+  (`PublishArenaCampaignDecidedResult`; the awards settle on the review edge)
+  and clears it once the result is reported or discarded. An aborted match
+  publishes nothing. If the match is torn down first, `TakeDecidedResult`
+  parses it with the handoff's own parser and refuses an aborted outcome, a
+  stale token or an unpopulated match. `Session_Disconnect_f` then calls
+  `FinishDecidedResult`, which records the result and reports it in the browser
+  as skipping the ceremony would. A quit, or an error that drops the session,
+  calls `RecordDecidedResult` before `AbortMatch`; that only records, and the
+  quit's configuration write comes after it. Recording is
+  `RecordPendingCompletion`, which the normal return shares and which tears
+  nothing down. `tools/tests/arena_decided_result.py` carries nine failing
+  controls.
 - **Abandoned.** `Session_Disconnect_f` reads `ActiveMatchToken()` before
   `AbortMatch` and then calls `ReportAbandoned`, which reopens the browser on a
-  "Match abandoned" ledger with Retry.
+  "Match abandoned" ledger with Retry. This is the path for a match left before
+  it was decided.
 - **Start failures.** `ReturnToBrowserAfterStartFailure` also reads the token
   before `AbortMatch`, so the "Match aborted" ledger names the match it could
   not start. A launch lost to a game-module reload (`Com_ReloadGameModule_f`)
@@ -128,27 +144,49 @@ The stock menu is `guis/arena_pause.gui`, loaded beside `mpmain.gui`;
 | Action | GUI command | What happens |
 | --- | --- | --- |
 | Resume | `arenaPause resume` | `DisableMenu`; the match resumes |
-| Restart match | `arenaPause restart` (after a question) | buffers `arenaCampaignRestart`; the menu stays up until the framework tears the match down |
+| Restart match | `arenaPause restart` (after a question) | buffers `arenaCampaignRestart`; the menu stays up until the framework restarts the match (and closes it) or tears the match down |
 | Settings | `arenaPause settings` | `DisableMenu`, then `main fromMp_toControls`: the main menu's settings page |
 | Leave match | `arenaPause leave` (after a question) | buffers `disconnect`: `Session_Disconnect_f` → `ReportAbandoned` |
 
 - **Pause.** The menu is a session GUI other than the chat box, so
   `ArenaMenuCoversMatch` and `ui_arenaMenuOpen` keep the world paused, as they
   do under the main menu and its settings pages.
-- **Restart.** `idArenaCampaign::RestartMatch` reads `ActiveMatchToken()`,
-  stops the server, restores the transaction (`AbortMatch`) and opens the
-  browser, then builds the abandoned ledger for that token and takes its own
-  `RetryResult()`: the entrance curtain, `PrepareServer` and a fresh listen
-  server, the one path every match launch takes. Nothing is recorded. A match
-  that can no longer start (content changed) shows the **Match abandoned**
-  report instead.
+- **Restart.** `idArenaCampaign::RestartMatch` reads `ActiveMatchToken()` and
+  first resets the match in place (`RestartMatchInPlace`). That needs the bots
+  populated, game_mp running on the campaign's active listen server, and
+  exactly the host plus the authored roster connected. It then sets the
+  read-only `ui_arenaRestartMatch` to the token and runs `serverMapRestart`.
+  `idGameLocal::MapRestart_f` takes that authorized restart ahead of
+  `RejectManagedLegacyMutation`, which still refuses every other restart of an
+  Arena match. `RestartArenaCampaignMatch` refuses a match whose result is due,
+  runs `MapRestart`, and checks `mapRestartCount` to confirm the map really
+  restarted: MapRestart can refuse the map, or turn the restart into a reload
+  when `si_map`, `si_pure`, `si_gameType` or `si_fps` changed. It then zeroes
+  the players' scores and clears the CVar. The framework reads the CVar back
+  and closes the pause menu with the menu's own `arenaPause resume`, then
+  publishes `ui_arenaMenuOpen` at once.
+  Everyone respawns, the map's items reset, warmup replays the introductions
+  and the countdown, and the match goes live from 0:00. Nothing is recorded.
+  The bots keep their client slots, characters, skills and the navmesh, as they
+  do through the map restart that starts every match and every round; their
+  respawn resets each bot's route, enemy and aim. Nothing is removed and added
+  again, so population cannot race a queued removal, and `PopulateBots` stays
+  done. When any condition fails (a bot has left, the server is gone, the
+  result is due), Restart falls back to the relaunch. That relaunch stops the
+  server, restores the transaction (`AbortMatch`), opens the browser, builds the
+  abandoned ledger for the token and takes its own `RetryResult()`: the
+  entrance curtain, `PrepareServer` and a fresh listen server with the authored
+  roster added again, the one path every match launch takes. A match that can
+  no longer start (content changed) shows the **Match abandoned** report
+  instead. `tools/tests/arena_restart_in_place.py` guards both paths with
+  eleven single-reversal controls.
 - **Settings.** Backing out of the settings page lands the main menu on its
   multiplayer home. `idArenaCampaign::Frame` sees the main menu come to rest
   there over a live match (`ArenaMainMenuAtHome`) and gives the screen back to
   the pause menu through `game->StartMenu()`, after `ExitMenu` restores the
   game sound world.
 - **Retained.** With `ui_retained` (or `ui_retainedMultiplayer`) the session
-  covers the menu with `guis/menu/arena_pause.q4ui`
+  covers the menu with `guis/menu/arena_pause.rui`
   (`tools/ui/retained_arena_pause.py`): the single-player pause frame with
   MATCH PAUSED, the four actions on the stock rows, the match block in the
   level block's place and the stock modal for both questions. The cover uses
@@ -178,6 +216,8 @@ the Arena pause menu; `openq4_guiAction <window>` presses a stock button
 `openq4_retainedGui focus <control>` followed by `menu accept 1` / `menu accept 0`
 activates a control; `event onBack` resumes from the pause card. Session command
 names such as `arenaStart` are not accepted by its `menu` verb.
+`arenaCampaignRestart` restarts the live match from the console as Restart match
+does, and `botlist` shows the roster's client slots and the navmesh build.
 
 ## 2026-10 audit
 
@@ -379,11 +419,51 @@ read stamps 456-459 ms stale while the unpause itself took 25-31 ms. Reports:
 `.tmp/mrt/arena-gl-fix-*`, `arena-gl-fixb-*` and `arena-vk-fix-1` in the
 `1388` worktree.
 
+## In-place restart, 24 October 2026
+
+No-input runs (`.tmp/arena-audit/scenarios.py`, scenarios `restart`,
+`restartwarmup` and `restartfallback`) on a debugoptimized candidate build
+(`.tmp/runtime/candidate`), GL, hidden window. `botlist` before and after each
+restart prints every bot's client slot, character and skill, and when the
+navmesh was built.
+
+| Run | Match | Path | Result |
+| --- | --- | --- | --- |
+| `restart-inplace-card` | 1, Duel, q4dm1 | pause card's Restart | In place; Bagby keeps slot 1 and skill 1.0; navmesh built once (263 ms); unpaused at once |
+| `restart-inplace-tdm-stock` | 3, Team DM, q4dm3 | stock pause menu's Restart | In place; five bots keep slots 1-5 and skills; "5 combatants (2 teammates)" introduced again; warmup clock 7:59; live again at 0-0 |
+| `restart-warmup-2` | 3, Team DM | `arenaCampaignRestart` 2.1 s into the introductions | In place from warmup; all five introduced again; control back 16.7 s later |
+| `restart-inplace-ca` | 7, Clan Arena, q4dm7 | pause card, round 1 live | In place; round state back to inactive; ROUND 1 at 0/4 - 0/4 with the full loadout |
+| `restart-fallback` | 2, DM, q4dm2 | Restart after `removebot Anderson` | "has 3 of its 4 combatants; relaunching it"; entrance, fresh server, all three bots added again, navmesh rebuilt |
+| `restart-then-win` | 1, Duel | Restart, then `openq4_arenaCeremony win` | The restarted match reports and records: win 1-0, first best result, progress 1 |
+
+In place, the introductions start within 0.3 s of the confirmation. The
+fallback's relaunch took 4.4 s to its introductions on a warm cache, and it
+loads the map and rebuilds the navmesh again. The first card run used a build
+whose replayed warmup still showed the abandoned match's clock (5:53);
+`RestartArenaCampaignMatch` now restarts the warmup clock as well, as the later
+runs show. One earlier `restartwarmup` run took 85 s of wall time for the same
+17 s of game time while another session's GPU-heavy client ran; the rerun
+matched game time.
+
+## Leaving during the ceremony, 24 October 2026
+
+Two no-input runs (`.tmp/arena-audit/scenarios.py`, scenarios `leaveceremony`
+and `quitceremony`) on the candidate build, GL, hidden window, each with a fresh
+save path. Match 1 (Duel, q4dm1) is won with `openq4_arenaCeremony win`; 1.5 s
+into the tableau the published `ui_arenaDecidedResult` reads `1 1 1 0 1088`
+(match 1, win, 1-0, two awards).
+
+| Run | Action during the tableau | Result |
+| --- | --- | --- |
+| `decided-leave` | `disconnect` | "left during its ceremony; keeping its decided result", accepted win 1-0, first best result `0:1:1:0:3`, progress 1; the browser shows the VICTORY report with its awards |
+| `decided-quit` | `quit` | The same record before shutdown; the saved configuration holds `ui_arenaBest "0:1:1:0:3"` and `ui_arenaProgress "1"` |
+
+Before this change both runs recorded nothing: the disconnect reported the
+match abandoned and the quit wrote the progress the match started with.
+
 ## Known gaps
 
 - Endpoint loss/return and other audio devices remain unqualified. The headphone
   result above covers audible pause/resume on its stated endpoint only.
-- Restart match relaunches the listen server through the browser's entrance,
-  so it takes as long as starting the match from the browser (the map and its
-  navigation load again). Keyboard, mouse and controller navigation of the
-  pause menu are code-verified only; the runtime checks drive it by command.
+- Keyboard, mouse and controller navigation of the pause menu are code-verified
+  only; the runtime checks drive it by command.

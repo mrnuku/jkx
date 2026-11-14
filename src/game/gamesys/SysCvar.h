@@ -144,6 +144,7 @@ extern idCVar	ai_debugHelpers;
 extern idCVar	ai_useRVMasterMove;
 //jshepard: allow old AAS files
 extern idCVar	ai_scriptedMoveTimeout;
+extern idCVar	ai_medicApproachTimeout;
 extern idCVar	ai_allowOldAAS;
 // twhitaker: debugging support for eye focus
 extern idCVar	ai_debugEyeFocus;
@@ -311,8 +312,10 @@ extern idCVar	g_showPresentationPose;
 extern idCVar	g_presentationClockCapture;
 extern idCVar	g_dynamicLightShadows;
 
-// gun flashlight / projectile light shadow gate (SysCvar.cpp)
+// projectile light shadow gate (SysCvar.cpp)
 bool G_DynamicLightShadowsEnabled( void );
+// gun flashlight shadow gate (SysCvar.cpp)
+bool G_FlashlightShadowsEnabled( void );
 // gib/corpse-dissolve shadow gate for the shadow-map caster path (SysCvar.cpp)
 bool G_ShadowMapCorpseShadowsEnabled( void );
 
@@ -332,6 +335,7 @@ extern idCVar	g_crosshairCharInfoFar;
 extern idCVar	hud_hitMarker;
 extern idCVar	hud_hitMarkerScale;
 extern idCVar	hud_crosshairHitFlash;
+extern idCVar	hud_crosshairAnimated;
 // openQ4 END
 // bdube: hud popups
 extern idCVar	g_showHudPopups;
@@ -440,6 +444,8 @@ extern idCVar	si_autobalance;
 // squirrel: Mode-agnostic buymenus
 extern idCVar	si_isBuyingEnabled;
 extern idCVar	si_dropWeaponsInBuyingModes;
+extern idCVar	si_buyingRules;
+extern idCVar	si_instagib;
 extern idCVar	si_controlTime;
 // RITUAL END
 

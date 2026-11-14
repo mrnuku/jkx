@@ -473,8 +473,9 @@ def validate_session_source_contract() -> None:
         "SESSION_OPENQ4_SAVEGAME_FOOTER_BYTES",
         "SESSION_OPENQ4_SAVEGAME_INTEGRITY_MAGIC",
         "SESSION_OPENQ4_SAVEGAME_INTEGRITY_BYTES",
-        "SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_VERSION = 4",
-        "SESSION_OPENQ4_SAVEGAME_PREVIOUS_COMPATIBILITY_VERSION = 3",
+        "SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_VERSION = 5",
+        "SESSION_OPENQ4_SAVEGAME_TYPED_COMPATIBILITY_VERSION = 3",
+        "SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_VERSION == OPENQ4_SAVEGAME_PORTABLE_VERSION",
         "SESSION_OPENQ4_SAVEGAME_MINIMUM_SUPPORTED_BUILD",
         "static const char *Session_GetSaveGameWireABI( void )",
         "SESSION_MAX_SAVE_DESCRIPTION_BYTES = 8192",
@@ -483,7 +484,20 @@ def validate_session_source_contract() -> None:
         "static bool Session_SaveDescriptionMatchesSlot( const idStr &expectedSlotName, const idStr &descriptionSaveName )",
         "static bool Session_ValidateStagedSaveDescription( const idStr &descriptionPath, const idStr &expectedSlotName, saveType_t saveType )",
         "static bool Session_ValidateStagedSavePreview( const idStr &previewPath )",
-        "static bool Session_ValidateSaveGamePayload( idFile *file, const idStr &savePath, bool allowLegacyPayload, int *layoutBuildOut = NULL )",
+        "static bool Session_ValidateSaveGamePayload( idFile *file, const idStr &savePath, bool allowLegacyPayload, sessionSaveGamePayload_t *payloadOut = NULL,",
+        "payloadVersion < OPENQ4_SAVEGAME_V2_VERSION ||",
+        "payloadVersion > SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_VERSION",
+        "const sessionVerifiedSaveChecksum_t *verifiedChecksum = NULL",
+        "verifiedChecksum->file == file",
+        "verifiedChecksum->protectedLength == savedProtectedLength",
+        "calculatedChecksum = verifiedChecksum->checksum;",
+        "storage.success = verified == storage.payload;",
+        "static void Session_PersistCheckpointPreview( const idJobContext &context )",
+        "verified == bytes;",
+        "sessionPendingCheckpointPreviewStorage->jobs->TryWait()",
+        "if ( !sessionPendingCheckpointPreviewReady || !storageReady || !previewStorageReady || !commitReady )",
+        "previewStorage && previewStorage->jobs && previewStorage->success",
+        "( previewPersisted || Session_SyncRelativeSaveFile( tempPreviewFile ) )",
         "OPENQ4_SAVEGAME_COMPAT_SOURCE_HASH",
         "OPENQ4_SAVEGAME_COMPAT_SOURCE_FILE_COUNT",
         "if ( marker != SESSION_OPENQ4_SAVEGAME_COMPATIBILITY_MAGIC )",
@@ -491,7 +505,10 @@ def validate_session_source_contract() -> None:
         "OPENQ4_SAVEGAME_V2_FIRST_RELEASE_BUILD : SESSION_OPENQ4_SAVEGAME_MINIMUM_SUPPORTED_BUILD;",
         "layoutBuild < minimumBuild",
         "payloadWireABI = OPENQ4_SAVEGAME_V2_WIRE_ABI;",
-        "payloadWireABI.Icmp( Session_GetSaveGameWireABI() ) != 0",
+        "OpenQ4_SaveGamePortableWireABI( Session_GetSaveGameWireABI() ) : Session_GetSaveGameWireABI();",
+        "payloadWireABI.Icmp( wireABI ) != 0",
+        "payloadOut->otherPlatform = true;",
+        "loadGameFailure = LOADGAME_FAILURE_PLATFORM;",
         "static bool Session_CalculateSaveGameChecksum( idFile *file, int protectedLength, unsigned int &checksum, const idStr &savePath )",
         "static bool Session_AppendSaveGameIntegrityTrailer( const idStr &relativePath )",
         "calculatedChecksum != savedChecksum",
@@ -564,7 +581,7 @@ def validate_session_source_contract() -> None:
     require_regex(
         source,
         r"Session_ReadSaveGameDict\s*\(\s*loadGameFile,\s*loadedPersistentPlayerInfo.*?"
-        r"Session_ValidateSaveGamePayload\s*\(\s*loadGameFile,\s*in,\s*true,\s*&payloadLayoutBuild\s*\).*?"
+        r"Session_ValidateSaveGamePayload\s*\(\s*loadGameFile,\s*in,\s*true,\s*&payload\s*\).*?"
         r"Session_SaveGameMapExists\s*\(\s*normalizedSaveMap,\s*normalizedEntityFilter\s*\).*?"
         r"mapSpawnData\.persistentPlayerInfo.*?ExecuteMapChange",
         "payload integrity and target map are preflighted before load state is committed or the map changes",
@@ -574,7 +591,7 @@ def validate_session_source_contract() -> None:
         r"Session_ReadSaveGameString\s*\(\s*file,\s*gamename,\s*MAX_STRING_CHARS,\s*\"game name\".*?"
         r"Session_ReadSaveGameString\s*\(\s*file,\s*saveMap,\s*MAX_STRING_CHARS,\s*\"map name\".*?"
         r"Session_ReadSaveGameDict\s*\(\s*file,\s*persistentPlayerInfo.*?"
-        r"Session_ValidateSaveGamePayload\s*\(\s*file,\s*savePath,\s*false\s*\)",
+        r"Session_ValidateSaveGamePayload\s*\(\s*file,\s*savePath,\s*false,\s*NULL,\s*verifiedChecksum\s*\)",
         "staged save validation uses bounded header/dict reads and payload footer check",
     )
     require_regex(
@@ -682,8 +699,8 @@ def validate_gamelibs_save_payload_contract() -> None:
 
         for token in (
             "OPENQ4_SAVEGAME_COMPATIBILITY_MAGIC = 'O' | ( 'Q' << 8 ) | ( '4' << 16 ) | ( 'S' << 24 )",
-            "OPENQ4_SAVEGAME_COMPATIBILITY_VERSION = 4",
-            "OPENQ4_SAVEGAME_PREVIOUS_COMPATIBILITY_VERSION = 3",
+            "OPENQ4_SAVEGAME_COMPATIBILITY_VERSION = 5",
+            "OPENQ4_SAVEGAME_PORTABLE_COMPATIBILITY_VERSION = 5",
             "OPENQ4_SAVEGAME_SYNC_MAGIC = 'O' | ( 'Q' << 8 ) | ( '4' << 16 ) | ( 'Y' << 24 )",
             "OPENQ4_SAVEGAME_FOOTER_MAGIC = 'O' | ( 'Q' << 8 ) | ( '4' << 16 ) | ( 'F' << 24 )",
             "OPENQ4_SAVEGAME_INTEGRITY_MAGIC = 'O' | ( 'Q' << 8 ) | ( '4' << 16 ) | ( 'I' << 24 )",
@@ -730,15 +747,22 @@ def validate_gamelibs_save_payload_contract() -> None:
             "bounds[1][i] - bounds[0][i] >= MAX_BOUND_SIZE",
             "void idSaveGame::WriteChecked( int bytesWritten, int expected, const char *detail, int offset )",
             "idSaveGame: failed to write %s at offset %d",
-            "WriteChecked( file->WriteInt( value ), static_cast<int>( sizeof( value ) ), \"int\", offset );",
-            "WriteChecked( file->Write( string, len ), len, \"string\", offset );",
+            "WriteChecked( file->Write( writeBuffer, writeBufferUsed ), writeBufferUsed, \"buffered data\", offset );",
+            "WriteChecked( file->Write( buffer, len ), len, \"raw data\", offset );",
+            "const int encoded = LittleLong( value );",
+            "Write( string, len );",
+            "const int footerOffset = file->Tell() + writeBufferUsed;",
+            "WriteBool( unique );\n\tFlushWriteBuffer();",
+            "if ( !ui->WriteToSaveGame( file ) )",
+            "FlushWriteBuffer();\n\tsoundSystem->WriteToSaveGame( SOUNDWORLD_GAME, file );",
+            "WriteSaveGameFooter( numObjects );\n\tFlushWriteBuffer();",
             "idSaveGame::WriteWinding: invalid point count %d",
             "idSaveGame::WriteDict: invalid key/value count %d (max %d)",
             "WriteInt( OPENQ4_SAVEGAME_COMPATIBILITY_MAGIC );",
             "WriteInt( OPENQ4_SAVEGAME_COMPATIBILITY_VERSION );",
             "WriteString( OPENQ4_SAVEGAME_COMPAT_SOURCE_HASH );",
             "WriteInt( OPENQ4_SAVEGAME_COMPAT_SOURCE_FILE_COUNT );",
-            "WriteString( OpenQ4SaveGameWireABI() );",
+            "WriteString( OpenQ4_SaveGamePortableWireABI( OpenQ4SaveGameWireABI() ) );",
             "WriteInt( OPENQ4_SAVEGAME_SYNC_MAGIC );",
             "void idSaveGame::WriteSaveGameFooter( int numObjects )",
             "WriteInt( OPENQ4_SAVEGAME_FOOTER_MAGIC );",
@@ -750,13 +774,14 @@ def validate_gamelibs_save_payload_contract() -> None:
             "ReadInt( openQ4SaveGameCompatibilityVersion );",
             "ReadString( openQ4SaveGameCompatibilityStamp );",
             "ReadInt( openQ4SaveGameCompatibilitySourceFileCount );",
-            "openQ4SaveGameCompatibilityVersion != OPENQ4_SAVEGAME_COMPATIBILITY_VERSION",
+            "openQ4SaveGameCompatibilityVersion > OPENQ4_SAVEGAME_COMPATIBILITY_VERSION",
             "OPENQ4_SAVEGAME_BUILD_WITH_PLAYER_SWIM_SPEED",
             "OPENQ4_SAVEGAME_BUILD_WITH_PLAYER_LIQUID_SOUND",
             "payload format version %d is not supported (supported %d to %d)",
-            "openQ4SaveGameCompatibilityVersion != OPENQ4_SAVEGAME_V2_VERSION",
+            "openQ4SaveGameCompatibilityVersion < OPENQ4_SAVEGAME_V2_VERSION",
             "ReadString( savedWireABI );",
-            "savedWireABI.Icmp( OpenQ4SaveGameWireABI() ) != 0",
+            "OpenQ4_SaveGamePortableWireABI( OpenQ4SaveGameWireABI() ) : OpenQ4SaveGameWireABI();",
+            "savedWireABI.Icmp( wireABI ) != 0",
             "Schema-compatible save source differs",
             "void idRestoreGame::ReadSyncId( const char *detail, const char *classname )",
             "marker mismatch while reading %s%s%s",
@@ -1256,7 +1281,8 @@ def validate_gui_stream_alignment_contract() -> None:
         "OpenQ4_WriteSaveGameInt( savefile, len, \"idWindow::WriteSaveGameString\", \"length\" )",
         "could not resolve transition target for window",
         "transition target '%s' for window '%s' in gui '%s' is missing or ambiguous",
-        "OpenQ4_WriteSaveGameInt( savefile, savedOffset, \"idWindow::WriteSaveGameTransition\", \"target offset\" )",
+        "OpenQ4_WriteSaveGameInt( savefile, savedTarget, \"idWindow::WriteSaveGameTransition\", \"target field\" )",
+        "TransitionFieldOffset( dw->simp != NULL, transitions[i].offset )",
         "if ( offset < 0 )",
         "restore cannot continue without desynchronizing the stream",
         "namedEvents[i] == NULL || namedEvents[i]->mEvent == NULL",
@@ -1311,8 +1337,12 @@ def validate_minigame_restore_contract() -> None:
             "common->Error( \"%s: refusing non-finite %s\"",
             "common->DPrintf( \"%s: zeroing non-finite %s at offset %d\\n\"",
             "value = 0.0f;",
-            "static ID_INLINE bool OpenQ4_WriteSaveGameField( idFile *savefile, const type &value, const char *context, const char *fieldName )",
-            "static ID_INLINE bool OpenQ4_ReadSaveGameField( idFile *savefile, type &value, const char *context, const char *fieldName )",
+            # Layout fields are typed (Q4-06); an untyped field does not compile.
+            "static ID_INLINE bool OpenQ4_WriteSaveGameField( idFile *savefile, float value, const char *context, const char *fieldName )",
+            "static ID_INLINE bool OpenQ4_ReadSaveGameField( idFile *savefile, idRectangle &value, const char *context, const char *fieldName )",
+            "bool OpenQ4_WriteSaveGameField( idFile *savefile, const type &value, const char *context, const char *fieldName ) = delete;",
+            "bool OpenQ4_ReadSaveGameField( idFile *savefile, type &value, const char *context, const char *fieldName ) = delete;",
+            "static ID_INLINE bool OpenQ4_ReadSaveGameRawField( idFile *savefile, type &value, const char *context, const char *fieldName )",
             "common->Error( \"%s: truncated %s at offset %d (read %d of %d)\"",
             "OpenQ4_ReadSaveGameBool( savefile, eval, \"idWinBool::ReadFromSaveGame\", \"eval flag\" )",
             "OpenQ4_ReadSaveGameBool( savefile, data, \"idWinBool::ReadFromSaveGame\", \"value\" )",
@@ -1324,8 +1354,11 @@ def validate_minigame_restore_contract() -> None:
         "src/ui/Window.cpp": (
             "OpenQ4_ReadSaveGameInt( savefile, offset, \"idWindow::ReadSaveGameTransition\", \"offset\" )",
             "Window_ReadSaveGameTransitionInterpolate( savefile, trans.interp )",
-            "OpenQ4_ReadSaveGameField( savefile, interp, \"idWindow::ReadSaveGameTransition\", \"interpolate state\" )",
+            "OpenQ4_ReadSaveGameRawField( savefile, interp, \"idWindow::ReadSaveGameTransition\", \"interpolate state\" )",
             "openQ4SaveGameLegacyInterpolate_t<idVec4> saved;",
+            "SaveCodec_WriteInterpolate( out, trans.interp );",
+            "if ( OpenQ4_SaveGameRestoreIsPortable( savefile ) ) {",
+            "SaveCodec_ReadInterpolate( saved, interp );",
             "OpenQ4_SaveGameHasInterpolatorCacheFlag( OpenQ4_SaveGameRestoreLayoutBuild( savefile ) )",
             "OpenQ4_ReadSaveGameBytes( savefile, &string[0], len, \"idWindow::ReadSaveGameString\", \"string\" )",
             "OpenQ4_ReadSaveGameField( savefile, savedActualX, \"idWindow::ReadFromSaveGame\", \"actualX\" )",
@@ -1411,7 +1444,8 @@ def validate_minigame_restore_contract() -> None:
             "count < 0 || count > GAME_BUSTOUT_MAX_SAVE_ENTITIES",
             "GameBustOut_ValidateEntityIndex",
             "index < 0 || index >= entityCount",
-            "GameBustOut_ReadSaveBlock",
+            "GameBustOut_WriteSaveField",
+            "OpenQ4_ReadSaveGameField( savefile, value,",
             "GameBustOut_ReadSaveField",
             "GameBustOut_ReadSavePowerup",
             "value < POWERUP_NONE || value > POWERUP_MULTIBALL",
@@ -1441,7 +1475,8 @@ def validate_minigame_restore_contract() -> None:
             "count < 0 || count > GAME_BEARSHOOT_MAX_SAVE_ENTITIES",
             "GameBearShoot_ValidateEntityIndex",
             "index < 0 || index >= entityCount",
-            "GameBearShoot_ReadSaveBlock",
+            "GameBearShoot_WriteSaveField",
+            "OpenQ4_ReadSaveGameField( savefile, value,",
             "GameBearShoot_ReadSaveField",
             "GameBearShoot_ReadSaveField( savefile, timeRemaining, \"time remaining\" );",
             "GameBearShoot_ReadSaveField( savefile, windForce, \"wind force\" );",
@@ -1487,7 +1522,8 @@ def validate_minigame_restore_contract() -> None:
             "GameSSD_ReadWeaponData",
             "GameSSD_WriteGameStats",
             "GameSSD_ReadGameStats",
-            "GameSSD_ReadSaveBlock",
+            "GameSSD_WriteSaveField",
+            "OpenQ4_ReadSaveGameField( savefile, value,",
             "GameSSD_ReadSaveField",
             "GameSSD_WriteSaveInt( savefile, entCount );",
             "explosionPool[i].id = i;",
@@ -1691,6 +1727,129 @@ def validate_minigame_restore_contract() -> None:
         raise AssertionError("SSD pool restores must stamp each restored pool object's saved id")
 
 
+def validate_restore_teardown_lists() -> None:
+    """Restored owner lists must stay safe for failed-load teardown.
+
+    Destructors delete every listed pointer and raise SIG_REMOVED, so a read that
+    fails part way must leave only complete entries, never a list sized over
+    unset pointers or unresolved signal functions. Restored physics objects are
+    attached to the entity restoring them instead of a saved owner pointer.
+    """
+    for module in ("game", "mpgame"):
+        entity = read_game_libs(f"src/{module}/Entity.cpp")
+        signals = entity[entity.index("bool readsignals;"):entity.index("savefile->ReadInt( mpGUIState );")]
+        require(signals, "num > MAX_SIGNAL_THREADS", f"{module} signal count bound")
+        require(signals, "signals->signal[ i ].Append( sig );", f"{module} complete signal entries")
+        if "SetNum( num )" in signals:
+            raise AssertionError(f"{module} signal restore sizes the list before reading its entries")
+        restore_physics = entity[entity.index("void idEntity::RestorePhysics( idPhysics *phys ) {"):]
+        restore_physics = restore_physics[:restore_physics.index("\n}")]
+        require(restore_physics, "phys->SetSelf( this );", f"{module} RestorePhysics owner")
+
+        for relative, needles, forbidden in (
+            ("vehicle/VehiclePosition.cpp", ("mParts.Append ( part );", "mWeapons.Append ( part );"),
+             ("mParts.SetNum", "mWeapons.SetNum")),
+            ("anim/Anim_Blend.cpp", ("jointMods.Append( new jointMod_t );",), ("jointMods.SetNum",)),
+            ("BrittleFracture.cpp", ("shards[i]->decals.Append( new idFixedWinding );",), ("decals.SetNum",)),
+        ):
+            source = read_game_libs(f"src/{module}/{relative}")
+            for needle in needles:
+                require(source, needle, f"{module} {relative} append-only restore")
+            for token in forbidden:
+                if token in source:
+                    raise AssertionError(f"{module} {relative} sizes an owning list with {token}")
+
+        client_entity = read_game_libs(f"src/{module}/client/ClientEntity.cpp")
+        constructor = client_entity[client_entity.index("rvClientEntity::rvClientEntity( void ) {"):]
+        constructor = constructor[:constructor.index("\n}")]
+        for node in ("spawnNode", "bindNode", "presentationNode"):
+            require(constructor, f"{node}.SetOwner( this );", f"{module} restored client entity {node} owner")
+
+        # lastRadioChatter is static: it must not carry a spawn id into the next
+        # level, and saves that did so must restore without a typed-reference error.
+        misc = read_game_libs(f"src/{module}/Misc.cpp")
+        destructor = misc[misc.index("idFuncRadioChatter::~idFuncRadioChatter() {"):]
+        require(destructor[:destructor.index("\n}")], "lastRadioChatter = NULL;", f"{module} radio chatter reset")
+        restore = misc[misc.index("void idFuncRadioChatter::Restore( idRestoreGame *savefile ) {"):]
+        restore = restore[:restore.index("\n}")]
+        require(restore, "idEntityPtr<idEntity> saved;", f"{module} radio chatter tolerant restore")
+        if "lastRadioChatter.Restore" in restore:
+            raise AssertionError(f"{module} radio chatter restores its static through a typed reference")
+
+        validate_failed_restore_teardown(module)
+
+
+def function_body(source: str, signature: str) -> str:
+    body = source[source.index(signature):]
+    return body[:body.index("\n}")]
+
+
+def validate_failed_restore_teardown(module: str) -> None:
+    """A refused load deletes a partly restored map without a second error.
+
+    Teardown destructors post events, raise SIG_REMOVED and eject vehicle
+    drivers, so none of them may run script on half-read state or fail on a
+    full event queue. Saved owners, indexes and bindings that later code
+    dereferences without checking are validated or replaced on restore.
+    """
+    event = read_game_libs(f"src/{module}/gamesys/Event.cpp")
+    alloc = function_body(event, "idEvent *idEvent::Alloc(")
+    full_queue = alloc[alloc.index("if ( FreeEvents.IsListEmpty() ) {"):alloc.index("WriteDebugInfo( );")]
+    require(full_queue, "gameLocal.GameState() == GAMESTATE_SHUTDOWN", f"{module} shutdown drops events on a full queue")
+    require(full_queue, "return NULL;", f"{module} shutdown event drop")
+    post = function_body(read_game_libs(f"src/{module}/gamesys/Class.cpp"), "bool idClass::PostEventArgs(")
+    require(post, "if ( event == NULL ) {", f"{module} PostEventArgs handles a dropped event")
+
+    entity = read_game_libs(f"src/{module}/Entity.cpp")
+    prepare = function_body(entity, "void idEntity::PrepareFailedRestoreShutdown( void ) {")
+    require(prepare, "signals->signal[ i ].Clear();", f"{module} failed restore drops signal threads")
+    restore = function_body(entity, "void idEntity::Restore( idRestoreGame *savefile ) {")
+    require(restore, "entityNumber == ENTITYNUM_NONE && restoredEntityNumber != ENTITYNUM_NONE",
+            f"{module} unregistered entity number check")
+
+    vehicle = read_game_libs(f"src/{module}/vehicle/Vehicle.cpp")
+    require(function_body(vehicle, "rvVehicle::~rvVehicle ( void ) {"), "!failedRestoreShutdown",
+            f"{module} failed restore skips driver ejection")
+    require(function_body(vehicle, "void rvVehicle::PrepareFailedRestoreShutdown( void ) {"),
+            "failedRestoreShutdown = true;", f"{module} vehicle failed-restore flag")
+    actor = read_game_libs(f"src/{module}/Actor.cpp")
+    occupant = function_body(actor, "void idActor::ValidateRestoredBindings( idRestoreGame *savefile ) const {")
+    require(occupant, "position >= vehicle->GetNumPositions()", f"{module} vehicle position bound")
+
+    af = function_body(read_game_libs(f"src/{module}/AF.cpp"), "void idAF::Restore( idRestoreGame *savefile, idEntity *owner ) {")
+    require(af, "self = ( savedSelf != NULL ) ? owner : NULL;", f"{module} articulated figure owner")
+    require(af, "physicsObj.SetSelf( owner );", f"{module} articulated figure physics owner")
+    require(read_game_libs(f"src/{module}/AFEntity.cpp"), "af.Restore( savefile, this );", f"{module} AF owner argument")
+    animator = function_body(read_game_libs(f"src/{module}/anim/Anim_Blend.cpp"), "void idAnimator::Restore( idRestoreGame *savefile ) {")
+    require(animator, "savefile->ReadObject( savedEntity );", f"{module} animator keeps its owner")
+    if "savefile->ReadObject( entity );" in animator:
+        raise AssertionError(f"{module} animator restores its owner from the save")
+    constraint = function_body(read_game_libs(f"src/{module}/physics/Physics_AF.cpp"),
+                               "void idAFConstraint::Restore( idRestoreGame *saveFile ) {")
+    require(constraint, "if ( boxIndex[i] != -1 ) {", f"{module} AF constraint box index check")
+
+    client = read_game_libs(f"src/{module}/client/ClientEntity.cpp")
+    binding = function_body(client, "void rvClientEntity::ValidateRestoredBinding( idRestoreGame *savefile ) const {")
+    require(binding, "bindNode.ListHead() != &master->clientEntities", f"{module} client entity master list")
+    require(binding, "idAnimatedEntity::GetClassType()", f"{module} client entity joint master")
+    require(function_body(client, "void rvClientEntity::Restore( idRestoreGame *savefile ) {"),
+            "entityNumber == -1 && restoredEntityNumber != -1", f"{module} unregistered client entity number check")
+    require(read_game_libs(f"src/{module}/gamesys/SaveGame.cpp"), "->ValidateRestoredBinding( this );",
+            f"{module} client entity binding validation pass")
+
+    target = read_game_libs(f"src/{module}/Target.cpp")
+    influence = function_body(target, "void idTarget_SetInfluence::Restore( idRestoreGame *savefile ) {")
+    if "Append( itemNum )" in influence:
+        raise AssertionError(f"{module} influence target restores unchecked entity numbers")
+    require(function_body(target, "static int Target_ReadInfluenceEntityNumber( idRestoreGame *savefile ) {"),
+            "itemNum >= MAX_GENTITIES", f"{module} influence entity number bound")
+
+    if module == "game":
+        fire = function_body(read_game_libs("src/game/awakening/DOTEntity.cpp"),
+                             "void FireDOTEntity::Restore( idRestoreGame *savefile ) {")
+        require(fire, "num < 0 || num > 4096", "game fire burning joint bound")
+
+
 def validate_validation_wiring() -> None:
     for relative_path in (
         "tools/validation/openq4_validate.py",
@@ -1710,6 +1869,7 @@ def main() -> None:
     validate_gui_winvar_initialization_contract()
     validate_gui_stream_alignment_contract()
     validate_minigame_restore_contract()
+    validate_restore_teardown_lists()
     validate_validation_wiring()
     print("savegame_corruption_contract: ok")
 

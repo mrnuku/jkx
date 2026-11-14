@@ -113,7 +113,7 @@ static void R_ErrorForUnsupportedCompatibilityOpenGL( void ) {
 	common->Error( "%s", common->GetLanguageDict()->GetString( "#str_41106" ) );
 }
 
-bool R_CheckExtension( char *name );
+bool R_CheckExtension( const char *name );
 extern idCVar r_inhibitFragmentProgram;
 
 static idStr g_missingRequiredOpenGLFeatures;
@@ -262,9 +262,11 @@ static bool R_CanUseGLSLPrograms() {
 	return true;
 }
 
+#ifdef OPENQ4_RENDERER_VK_MODULE
+thread_local glconfig_t glConfig;
+#else
 glconfig_t	glConfig;
-
-static void GfxInfo_f( void );
+#endif
 
 const char *r_rendererArgs[] = { "best", "arb2", "modern", "glesd3", "arb", "Cg", "exp", "nv10", "nv20", "r200", NULL };
 const char *r_glTierArgs[] = { "auto", "legacy", "gl33", "gl41", "gl43", "gl45", "gl46", NULL };
@@ -274,7 +276,73 @@ const char *r_multiSamplesArgs[] = { "0", "2", "4", "8", "16", NULL };
 idCVar r_inhibitFragmentProgram( "r_inhibitFragmentProgram", "0", CVAR_RENDERER | CVAR_BOOL, "ignore the fragment program extension" );
 idCVar r_glDriver( "r_glDriver", "", CVAR_RENDERER, "\"opengl32\", etc." );
 idCVar r_useLightPortalFlow( "r_useLightPortalFlow", "1", CVAR_RENDERER | CVAR_BOOL, "use a more precise area reference determination" );
+// Where multisample textures are missing (Apple's OpenGL 2.1 context) the
+// window is the only MSAA there is, so that platform keeps it by default.
+#if defined( __APPLE__ )
+#define R_GL_WINDOW_MULTISAMPLE_DEFAULT "1"
+#else
+#define R_GL_WINDOW_MULTISAMPLE_DEFAULT "0"
+#endif
+idCVar r_glWindowMultisample( "r_glWindowMultisample", R_GL_WINDOW_MULTISAMPLE_DEFAULT, CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL,
+	"OpenGL: 0 = the window is single-sample and 3D views are multisampled in render targets, so r_multiSamples applies to the running renderer; 1 = the window itself is created with r_multiSamples samples, and an MSAA change needs a renderer restart. Read when the renderer starts; OpenGL ES always uses 1" );
+// Latched when the device creates its window.
+static bool r_windowCarriesMultisampling = false;
+bool R_WindowCarriesMultisampling( void ) {
+	return r_windowCarriesMultisampling;
+}
+int R_WindowMultiSamplesForNewDevice( void );
+
 idCVar r_multiSamples( "r_multiSamples", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "MSAA sample count: 0 = off, 2/4/8/16 = supported quality steps", 0, 16, idCmdSystem::ArgCompletion_String<r_multiSamplesArgs> );
+idCVar r_multiSamplesEffective( "r_multiSamplesEffective", "-1", CVAR_RENDERER | CVAR_ROM | CVAR_INTEGER,
+	"samples the last main scene drew with (-1 before one has drawn); below r_multiSamples where the renderer clamps it" );
+
+/*
+====================
+R_PublishMainSceneSamples / R_CountMSAAResolve
+
+FPS-05: the sample count the main scene actually drew with, for the settings
+page and gfxInfo, written only when it changes; and the copies out of a
+multisampled target each frame (each one a full resolve), which gfxInfo
+reports for the last complete frame.
+====================
+*/
+void R_PublishMainSceneSamples( int samples ) {
+	samples = samples > 1 ? samples : 0;
+	if ( r_multiSamplesEffective.GetInteger() != samples ) {
+		r_multiSamplesEffective.SetInteger( samples );
+	}
+}
+
+static int rbMSAAResolveFrame = -1;
+static int rbMSAAResolves[2] = { 0, 0 };		// this frame: colour, depth
+static int rbMSAAResolvesLast[2] = { -1, -1 };	// the last complete frame
+
+void R_CountMSAAResolve( bool depth ) {
+	if ( rbMSAAResolveFrame != backEnd.frameCount ) {
+		if ( rbMSAAResolveFrame == backEnd.frameCount - 1 ) {
+			rbMSAAResolvesLast[0] = rbMSAAResolves[0];
+			rbMSAAResolvesLast[1] = rbMSAAResolves[1];
+		} else {
+			// frames in between had none
+			rbMSAAResolvesLast[0] = rbMSAAResolvesLast[1] = 0;
+		}
+		rbMSAAResolves[0] = rbMSAAResolves[1] = 0;
+		rbMSAAResolveFrame = backEnd.frameCount;
+	}
+	rbMSAAResolves[depth ? 1 : 0]++;
+}
+
+static void R_MSAAResolvesLastFrame( int &color, int &depth ) {
+	if ( rbMSAAResolveFrame < 0 || backEnd.frameCount - rbMSAAResolveFrame > 1 ) {
+		color = depth = 0;	// none for over a frame
+	} else if ( rbMSAAResolveFrame == backEnd.frameCount - 1 ) {
+		color = rbMSAAResolves[0];
+		depth = rbMSAAResolves[1];
+	} else {
+		color = rbMSAAResolvesLast[0];
+		depth = rbMSAAResolvesLast[1];
+	}
+}
 idCVar r_postAA( "r_postAA", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "post AA mode: 0 = off, 1 = SMAA 1x medium, 2 = SMAA 1x high, 3 = SMAA 1x ultra, 4 = SMAA 1x colour-edge prototype", 0, 4, idCmdSystem::ArgCompletion_Integer<0,4> );
 idCVar r_postAAStatePoisonTest( "r_postAAStatePoisonTest", "0", CVAR_RENDERER | CVAR_BOOL, "intentionally dirty GL texture/client state before SMAA post-AA draws for validation" );
 idCVar r_pbrMaterials( "r_pbrMaterials", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "draw explicitly PBR-authored materials as PBR; 0 keeps their classic stages. Stock materials are never PBR" );
@@ -282,6 +350,20 @@ idCVar r_vkPBRSpecularAA( "r_vkPBRSpecularAA", "1", CVAR_RENDERER | CVAR_BOOL, "
 idCVar r_pbrGeneratedLegacyFallback( "r_pbrGeneratedLegacyFallback", "1", CVAR_RENDERER | CVAR_BOOL, "allow development-only classic fallback generation for PBR-only materials" );
 idCVar r_pbrDebug( "r_pbrDebug", "0", CVAR_RENDERER | CVAR_INTEGER, "PBR debug view: 0=off, 1=albedo, 2=normal, 3=metallic, 4=roughness, 5=AO, 6=emissive, 7=state marker (green=PBR, magenta=contract mismatch)", 0, 7, idCmdSystem::ArgCompletion_Integer<0,7> );
 idCVar r_pbrIBL( "r_pbrIBL", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "enable environment reflections and diffuse from authored reflection probes for explicitly PBR-authored materials (with r_pbrAnalyticEnvironment, the laboratory studio environment)" );
+idCVar r_pbrProbeAsyncPrefilter( "r_pbrProbeAsyncPrefilter", "1", CVAR_RENDERER | CVAR_BOOL, "filter newly resident reflection probes on a background thread; the probe set keeps its analytic fallback until the result publishes on a later frame (screenshots wait for it). 0 filters on the frame that needs the probe, a stall of tens of milliseconds" );
+// `pbrProbeSettle`: the next few frames finish every background probe filter
+// as a screenshot does, ending early once nothing is pending. Tests and
+// benchmarks use it to measure the settled state without depending on thread
+// timing; the request expires so it can never pin later frames to it.
+static int r_pbrProbeSettleUntilFrame = -1;
+static const int R_PBR_PROBE_SETTLE_FRAMES = 3;
+void R_PBRProbes_RequestSettle( void ) { r_pbrProbeSettleUntilFrame = tr.frameCount + R_PBR_PROBE_SETTLE_FRAMES; }
+bool R_PBRProbes_SettleRequested( void ) { return r_pbrProbeSettleUntilFrame >= tr.frameCount; }
+void R_PBRProbes_SettleDone( void ) { r_pbrProbeSettleUntilFrame = -1; }
+static void R_PBRProbeSettle_f( const idCmdArgs &args ) {
+	( void )args;
+	R_PBRProbes_RequestSettle();
+}
 idCVar r_pbrIBLIntensity( "r_pbrIBLIntensity", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "PBR environment intensity", 0.0f, 4.0f );
 idCVar r_pbrAnalyticEnvironment( "r_pbrAnalyticEnvironment", "0", CVAR_RENDERER | CVAR_BOOL, "laboratory mode: light PBR surfaces with the analytic studio environment where no authored probe applies; 0 leaves environment lighting to authored probes, baked light grids and the map's ambient lights" );
 idCVar r_pbrInferFromLegacyMaterials( "r_pbrInferFromLegacyMaterials", "0", CVAR_RENDERER | CVAR_BOOL, "research-only legacy material reinterpretation; never used for stock rendering by default" );
@@ -300,12 +382,35 @@ idCVar r_ssaoPower( "r_ssaoPower", "1.6", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FL
 idCVar r_ssaoMaxDistance( "r_ssaoMaxDistance", "220.0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "fade SSAO out past this view-space distance", 16.0f, 4096.0f );
 idCVar r_ssaoSamples( "r_ssaoSamples", "20", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "number of SSAO spiral samples", 4, 32, idCmdSystem::ArgCompletion_Integer<4,32> );
 idCVar r_ssaoDebug( "r_ssaoDebug", "0", CVAR_RENDERER | CVAR_BOOL, "visualize SSAO only" );
+idCVar r_ssaoResolution( "r_ssaoResolution", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER,
+	"SSAO resolution: 0 automatic (full at the maximum r_ssaoSamples, half below), 1 full, 2 half", 0, 2,
+	idCmdSystem::ArgCompletion_Integer<0,2> );
+
+/*
+====================
+R_SSAOHalfResolution
+
+Automatic keeps the maximum sample count (Ultra's 32) at full resolution and
+draws lower counts, such as Quality's 20, at half resolution: at native
+1440p the full-resolution pass was the largest single GPU cost of the Quality
+frame. The performance presets own r_ssaoSamples, so they select this too.
+Both renderers read it (OpenGL since FPS-04).
+====================
+*/
+bool R_SSAOHalfResolution() {
+	switch ( r_ssaoResolution.GetInteger() ) {
+		case 1: return false;
+		case 2: return true;
+		default: return r_ssaoSamples.GetInteger() < 32;
+	}
+}
 idCVar r_motionBlur( "r_motionBlur", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "enable subtle camera motion blur post-process" );
 idCVar r_motionBlurStrength( "r_motionBlurStrength", "0.45", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "motion blur strength multiplier", 0.0f, 2.0f );
 idCVar r_motionBlurMaxPixels( "r_motionBlurMaxPixels", "10", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "maximum motion blur radius in pixels", 0.0f, 64.0f );
 idCVar r_motionBlurSamples( "r_motionBlurSamples", "8", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "number of motion blur gather samples", 1, 16, idCmdSystem::ArgCompletion_Integer<1,16> );
 idCVar r_motionBlurDebug( "r_motionBlurDebug", "0", CVAR_RENDERER | CVAR_BOOL, "visualize motion blur vectors instead of applying blur" );
-idCVar r_motionBlurObjectVectors( "r_motionBlurObjectVectors", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "include rigid-object motion vectors when r_motionBlur is enabled" );
+idCVar r_motionBlurObjectVectors( "r_motionBlurObjectVectors", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "include exact object motion vectors (rigid entities, skinned models and the view weapon) when r_motionBlur is enabled" );
+idCVar r_motionBlurShutterMsec( "r_motionBlurShutterMsec", "16.667", CVAR_RENDERER | CVAR_FLOAT, "motion blur length as the motion over this many milliseconds, independent of frame rate; 0 = the motion between two presented frames (original behaviour)", 0.0f, 100.0f );
 idCVar r_forceSpecialEffects( "r_forceSpecialEffects", "0", CVAR_RENDERER | CVAR_INTEGER,
 	"force legacy special-effect bitmask for debugging (1=blur, 2=AL, 3=both)", 0, 3, idCmdSystem::ArgCompletion_Integer<0,3> );
 idCVar r_hdrSceneTarget( "r_hdrSceneTarget", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "render the main scene into an HDR scene target before post-processing" );
@@ -405,7 +510,7 @@ idCVar r_shadowMapProjectedCSM( "r_shadowMapProjectedCSM", "1", CVAR_RENDERER | 
 idCVar r_shadowMapDepthCompare( "r_shadowMapDepthCompare", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "use hardware comparison sampling for projected depth shadow maps when supported; PCSS-lite (r_shadowMapFilterMode 2) implies the manual path" );
 idCVar r_shadowMapTexelBiasScale( "r_shadowMapTexelBiasScale", "0.45", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "texel-aware receiver bias scale for projected and point shadow maps", 0.0f, 8.0f );
 idCVar r_shadowMapNormalOffsetScale( "r_shadowMapNormalOffsetScale", "1.0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "normal-offset shadow bias in shadow texels; reduces slope acne but excessive values can move contact edges (point-light use is bounded by r_shadowMapPointMaxWorldBias)", 0.0f, 8.0f );
-idCVar r_shadowMapCasterCulling( "r_shadowMapCasterCulling", "2", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "shadow caster face culling: 0 = always two-sided, 1 = force material-oriented near faces, 2 = automatic (near faces for sealed hulls outside the light, two-sided for open/uncertain/enclosing geometry)", 0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
+idCVar r_shadowMapCasterCulling( "r_shadowMapCasterCulling", "2", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "shadow caster face culling: 0 = always two-sided, 1 = force material-oriented near faces, 2 = automatic (near faces for sealed hulls outside the light, the faces a stencil volume is built from for open geometry: those turned away from the light), 3 = the faces turned away from the light for every caster, 4 = the earlier automatic mode (near faces for sealed hulls, two-sided for everything else)", 0, 4, idCmdSystem::ArgCompletion_Integer<0,4> );
 idCVar r_shadowMapReceiverPlaneBias( "r_shadowMapReceiverPlaneBias", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "enable the experimental derivative receiver-plane depth-bias approximation for projected shadow filters" );
 idCVar r_shadowMapFilterTaps( "r_shadowMapFilterTaps", "9", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "projected-light PCF tap budget: 1, 5, 9, or 13", 1, 13, idCmdSystem::ArgCompletion_Integer<1,13> );
 idCVar r_shadowMapPointFilterTaps( "r_shadowMapPointFilterTaps", "9", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "point-light PCF tap budget: 1, 5, 9, or 13", 1, 13, idCmdSystem::ArgCompletion_Integer<1,13> );
@@ -417,22 +522,29 @@ idCVar r_shadowMapPCSSMaxRadius( "r_shadowMapPCSSMaxRadius", "8.0", CVAR_RENDERE
 idCVar r_shadowMapPointHighPrecision( "r_shadowMapPointHighPrecision", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "store point-light shadow depth in an fp16 color cubemap instead of packed RGBA8 depth. The packed path quantizes finer (1.5e-5 vs 4.9e-4 near the far envelope) at half the memory, and the default hardware-compare path samples the depth cubemap directly, so this only affects the manual fallback. OpenGL only: the Vulkan backend always stores native depth, which quantizes finer than either colour format" );
 idCVar r_shadowMapPointLights( "r_shadowMapPointLights", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "shadow-map point lights when r_useShadowMap is enabled; disabled falls back to stencil shadows for point lights. Point lights are the dominant light class in Quake 4 content, so disabling this makes r_useShadowMap nearly a no-op" );
 idCVar r_shadowMapPointSize( "r_shadowMapPointSize", "512", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "point-light cube face resolution; separate from r_shadowMapSize because a cube costs six faces of color+depth storage per cached light", 128, 2048, idCmdSystem::ArgCompletion_Integer<128,2048> );
-idCVar r_shadowMapAtlasSize( "r_shadowMapAtlasSize", "4096", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "edge size of the shared projected-light shadow atlas; cached lights occupy r_shadowMapSize-sized cells inside it (CSM lights use a 2x2 cell block)", 2048, 8192, idCmdSystem::ArgCompletion_Integer<2048,8192> );
+idCVar r_shadowMapAtlasSize( "r_shadowMapAtlasSize", "4096", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "edge size of the shared projected-light shadow atlas; cached lights occupy r_shadowMapSize-sized cells inside it (CSM lights use a 2x2 cell block)", 2048, 16384, idCmdSystem::ArgCompletion_Integer<2048,16384> );
 idCVar r_shadowMapPointDepthCompare( "r_shadowMapPointDepthCompare", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "use hardware comparison sampling for point-light depth cubemaps when GLSL 1.30 support is available" );
+idCVar r_shadowMapPointDepthOnly( "r_shadowMapPointDepthOnly", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "OpenGL: keep point-light shadow cubes as depth only while nothing samples their packed colour cube, which halves their memory. The colour cube returns by itself without hardware compare, under the modern renderers, the shared interaction stream or the debug overlay; 0 always keeps it" );
 idCVar r_shadowMapStableAlphaHash( "r_shadowMapStableAlphaHash", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "seed shadow-map hashed alpha from stable world coordinates instead of screen-space fragments" );
 idCVar r_shadowMapMaxUpdatesPerView( "r_shadowMapMaxUpdatesPerView", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "maximum shadow-map passes rendered per backend view, 0 = unlimited", 0, 1024, idCmdSystem::ArgCompletion_Integer<0,1024> );
 idCVar r_shadowMapSkipStencilShadows( "r_shadowMapSkipStencilShadows", "1", CVAR_RENDERER | CVAR_BOOL, "skip stencil shadow volume generation and linking for lights that will render shadow maps; a light that fails a shadow-map pass restores its volumes on the next frame" );
 idCVar r_shadowMapStaticCache( "r_shadowMapStaticCache", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "reuse resident shadow maps for static-only lights instead of rerendering every backend view" );
 idCVar r_shadowMapStaticHysteresisFrames( "r_shadowMapStaticHysteresisFrames", "2", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "frames to wait after dynamic casters disappear before static shadow-map reuse", 0, 120, idCmdSystem::ArgCompletion_Integer<0,120> );
 idCVar r_shadowMapResidentFrames( "r_shadowMapResidentFrames", "120", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "frames a resident static shadow map may remain unused before its cache slot can be expired", 1, 3600, idCmdSystem::ArgCompletion_Integer<1,3600> );
-idCVar r_shadowMapProjectedCacheSize( "r_shadowMapProjectedCacheSize", "8", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "static projected-light shadow-map cache slots", 0, 16, idCmdSystem::ArgCompletion_Integer<0,16> );
-idCVar r_shadowMapPointCacheSize( "r_shadowMapPointCacheSize", "12", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "static point-light cubemap cache slots", 0, 16, idCmdSystem::ArgCompletion_Integer<0,16> );
+idCVar r_shadowMapProjectedCacheSize( "r_shadowMapProjectedCacheSize", "8", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "how many full-size (r_shadowMapSize) static projected-light shadow maps the cache keeps; a map cut down for a crowded view takes its share of one, and 0 turns the cache off. Bounds the cache's memory on Vulkan; OpenGL caches into the atlas, which is its bound", 0, 16, idCmdSystem::ArgCompletion_Integer<0,16> );
+idCVar r_shadowMapPointCacheSize( "r_shadowMapPointCacheSize", "64", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "static point-light cubemap cache slots; a dense Quake 4 view lights forty point lights at once, and one without a slot re-renders its cube every frame. r_shadowMapPointCacheMegs bounds the memory the slots may take", 0, 96, idCmdSystem::ArgCompletion_Integer<0,96> );
+idCVar r_shadowMapCacheMovingLights( "r_shadowMapCacheMovingLights", "0", CVAR_RENDERER | CVAR_BOOL, "send a moving light's shadow maps through the static cache like a still light's, for comparison: each view then publishes a map the next cannot use" );
+idCVar r_shadowMapStencilFallbackViews( "r_shadowMapStencilFallbackViews", "240", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "views a light whose shadow map failed goes through without another failure before it stops building stencil volumes for its fallback again; 0 keeps building them for the rest of the level", 0, 100000 );
+idCVar r_shadowMapPointCacheMegs( "r_shadowMapPointCacheMegs", "512", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "video memory the static point-light cubemap cache may fill, in MiB: slots beyond it stay unused, except that the first twelve are always available. Vulkan allows the scratch cubes of a view (uncached and composed point lights) the same figure again", 64, 8192 );
+idCVar r_shadowMapStaticCutouts( "r_shadowMapStaticCutouts", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "cache cutout (alpha-tested) shadow casters with the static shadow depth when their coverage cannot change: constant material registers, ordinary alpha images, no deform. 0 draws every cutout caster every view, over the cached depth" );
+idCVar r_shadowMapPointCompose( "r_shadowMapPointCompose", "1", CVAR_RENDERER | CVAR_BOOL, "draw a point light's moving and cutout casters over a copy of its cached static cube instead of re-rendering all six faces every view; 0 restores the full re-render for comparison" );
 idCVar r_shadowMapCacheCSM( "r_shadowMapCacheCSM", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "allow static-cache reuse for view-fitted CSM/global shadow-map passes" );
 idCVar r_shadowMapTranslucentFilterRadius( "r_shadowMapTranslucentFilterRadius", "-1.0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "translucent shadow moment filter radius in texels, -1 = inherit opaque shadow radius", -1.0f, 8.0f );
 idCVar r_shadowMapTranslucentMinVariance( "r_shadowMapTranslucentMinVariance", "0.00001", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "minimum variance used when resolving translucent shadow moments", 0.000001f, 0.01f );
 idCVar r_shadowMapTranslucentBleedReduction( "r_shadowMapTranslucentBleedReduction", "0.0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "light-bleed reduction applied to translucent shadow moment resolve", 0.0f, 0.95f );
 idCVar r_shadowMapGpuSyncTimings( "r_shadowMapGpuSyncTimings", "0", CVAR_RENDERER | CVAR_BOOL, "diagnostic-only: glFinish around shadow-map passes to report GPU-synchronized milliseconds" );
 idCVar r_shadowMapGpuTimerQueries( "r_shadowMapGpuTimerQueries", "1", CVAR_RENDERER | CVAR_BOOL, "use non-blocking GL timer queries for shadow-map GPU diagnostics when available" );
+idCVar r_heatHazeDepthReject( "r_heatHazeDepthReject", "1", CVAR_RENDERER | CVAR_BOOL, "keep heat haze from refracting the first-person weapon and other geometry in front of the haze: a refracted sample nearer than the haze reads the undistorted pixel instead" );
 idCVar r_softParticles( "r_softParticles", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "depth-fade eligible BSE particles against opaque scene depth when GLSL is available" );
 idCVar r_softParticleFadeDistance( "r_softParticleFadeDistance", "64", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "world-unit distance over which r_softParticles fades particle intersections", 1.0f, 512.0f );
 idCVar r_enhancedMaterials( "r_enhancedMaterials", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "use enhanced GLSL interaction shading for existing materials when supported" );
@@ -529,6 +641,10 @@ int R_GetEffectiveSwapInterval( void ) {
 	return R_GetEffectiveSwapIntervalForState( r_loadingScreenSwapIntervalBypass );
 }
 
+bool R_LoadingScreenActive( void ) {
+	return r_loadingScreenSwapIntervalBypass;
+}
+
 idCVar r_gamma( "r_gamma", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "changes gamma tables", 0.5f, 3.0f );
 idCVar r_brightness( "r_brightness", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "changes gamma tables", 0.5f, 2.0f );
 
@@ -536,6 +652,25 @@ idCVar r_renderer( "r_renderer", "best", CVAR_RENDERER | CVAR_ARCHIVE, "hardware
 idCVar r_actualRenderer( "r_actualRenderer", "UNINITIALIZED", CVAR_RENDERER | CVAR_ROM, "actual active renderer backend after request/fallback selection" );
 idCVar r_glTier( "r_glTier", "auto", CVAR_RENDERER | CVAR_ARCHIVE, "OpenGL renderer tier: auto, legacy, gl33, gl41, gl43, gl45, gl46", r_glTierArgs, idCmdSystem::ArgCompletion_String<r_glTierArgs> );
 idCVar r_glesContext( "r_glesContext", "0", CVAR_RENDERER | CVAR_BOOL | CVAR_ARCHIVE, "request an OpenGL ES 3.0 context instead of desktop GL; bring-up aid for the Android GLES backend, on desktop this needs an EGL/GLES translation layer (ANGLE)" );
+
+/*
+==================
+R_WindowMultiSamplesForNewDevice
+
+The samples a new window is asked for, and the latch for the device that owns
+it. An OpenGL ES window always carries them: its targets may not be
+multisampled textures. Desktop OpenGL carries them only where
+r_glWindowMultisample says so.
+==================
+*/
+int R_WindowMultiSamplesForNewDevice( void ) {
+#if defined( __ANDROID__ )
+	r_windowCarriesMultisampling = true;
+#else
+	r_windowCarriesMultisampling = r_glesContext.GetBool() || r_glWindowMultisample.GetBool();
+#endif
+	return r_windowCarriesMultisampling ? r_multiSamples.GetInteger() : 0;
+}
 idCVar r_glCoreProfileFirst( "r_glCoreProfileFirst", "0", CVAR_RENDERER | CVAR_BOOL, "with a forced r_glTier, try core-profile contexts before the compatibility fallback; needed to reach the modern path on drivers that cap compatibility below 3.3 (macOS caps it at 2.1), diagnostic only" );
 idCVar r_vkValidation( "r_vkValidation", "0", CVAR_RENDERER | CVAR_BOOL, "enable Vulkan validation layers for the Vulkan renderer module and rendererVkProbe" );
 idCVar r_vkSampleLocations( "r_vkSampleLocations", "1", CVAR_RENDERER | CVAR_BOOL, "use lower-left standard MSAA locations when supported; read at Vulkan initialization" );
@@ -577,6 +712,7 @@ idCVar r_rendererSharedWorldInteraction( "r_rendererSharedWorldInteraction", "0"
 idCVar r_rendererSharedWorldFogBlend( "r_rendererSharedWorldFogBlend", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "execute the complete classic fog/blend light phase in an eligible 3D view from a backend-neutral sealed stream; any unsupported view uses the complete classic path" );
 idCVar r_rendererSharedSubview( "r_rendererSharedSubview", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "execute eligible direct mirror and capture-backed remote-camera, mirror, reflection, refraction, and x-ray subview transactions from backend-neutral sealed records; nested child trees commit atomically at their outermost special view, while 2D/cubemap color and depth captures retain exact type, aspect, and face; unsupported subviews use the complete classic path" );
 idCVar r_rendererSharedDeform( "r_rendererSharedDeform", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "enable optional, default-off backend-neutral material-deform ownership; incomplete or unsupported work retains the complete classic path" );
+idCVar r_rendererSharedFaultInject( "r_rendererSharedFaultInject", "0", CVAR_RENDERER | CVAR_INTEGER | CVAR_CHEAT, "qualification diagnostic: make the selected shared classic domains decline at their backend boundary with a named fallback, so the complete classic path runs (1 = subview, 2 = render-demo/Raven special frame, 4 = cinematic/authored post)", 0, 7, idCmdSystem::ArgCompletion_Integer<0,7> );
 idCVar r_rendererModernLightingParity( "r_rendererModernLightingParity", "0", CVAR_RENDERER | CVAR_INTEGER, "diagnostic override forcing modern lighting-ownership parity contracts proven for bring-up capture: 1 = interaction, 2 = fog/blend, 4 = light grid, 8 = shadow receivers; 0 keeps every unproven domain on the ARB2 bridge", 0, 15, idCmdSystem::ArgCompletion_Integer<0,15> );
 idCVar r_rendererModernAutoPromote( "r_rendererModernAutoPromote", "0", CVAR_RENDERER | CVAR_BOOL, "allow r_glTier auto and r_renderer best to request the guarded modern visible path after promotion evidence and sign-off; off keeps ARB2 default" );
 idCVar r_rendererPromotionEvidence( "r_rendererPromotionEvidence", "", CVAR_RENDERER, "Phase 8 validation evidence token required with r_rendererModernAutoPromote before automatic modern visible promotion" );
@@ -629,6 +765,7 @@ idCVar r_lightGridDepthBiasFactor( "r_lightGridDepthBiasFactor", "0", CVAR_RENDE
 idCVar r_lightGridDepthBiasUnits( "r_lightGridDepthBiasUnits", "0", CVAR_RENDERER | CVAR_FLOAT, "fallback polygon offset units for depth-tested baked light-grid overlay receivers", -4096.0f, 4096.0f );
 idCVar r_lightGridDepthTolerance( "r_lightGridDepthTolerance", "0.005", CVAR_RENDERER | CVAR_FLOAT, "normalized depth tolerance for clipping baked light-grid receivers against captured scene depth", 0.0f, 0.1f );
 idCVar r_lightGridPortalBlend( "r_lightGridPortalBlend", "64", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "world-unit radius for blending indirect light grids across visible portal boundaries; 0 disables", 0.0f, 256.0f );
+idCVar r_lightGridSoftwareDecode( "r_lightGridSoftwareDecode", "0", CVAR_RENDERER | CVAR_BOOL, "decode DXT-compressed light-grid pack atlases in software even where the GPU samples DXT; renderers without S3TC always do, so 1 tests that path" );
 idCVar r_lightGridPreload( "r_lightGridPreload", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "preload every light-grid atlas while loading a map; 0 streams visible areas on demand, 1 avoids area-transition uploads at the cost of longer map loads and more VRAM" );
 idCVar r_lightGridResidencyFrames( "r_lightGridResidencyFrames", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "frames to keep light-grid atlases resident after visible/neighbor use; 0 disables runtime purging", 0, 3600, idCmdSystem::ArgCompletion_Integer<0,3600> );
 idCVar r_lightGridBakeWorkers( "r_lightGridBakeWorkers", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "worker threads for light-grid probe integration (-1 = disabled, 0 = auto, 1..8 = explicit)", -1, 8, idCmdSystem::ArgCompletion_Integer<-1,8> );
@@ -698,6 +835,7 @@ idCVar r_shadowMapPolygonFactor( "r_shadowMapPolygonFactor", "0.25", CVAR_RENDER
 idCVar r_shadowMapPolygonOffset( "r_shadowMapPolygonOffset", "0.5", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "constant depth bias used when rendering shadow-map casters", 0.0f, 64.0f );
 static idCVar r_shadowMapContactQualityMigrated( "r_shadowMapContactQualityMigrated", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for legacy broad shadow filtering defaults" );
 static idCVar r_shadowMapFilterDefaultsMigrated( "r_shadowMapFilterDefaultsMigrated", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for the legacy fixed-PCF projected shadow filter defaults" );
+static idCVar r_shadowMapPointCacheDefaultsMigrated( "r_shadowMapPointCacheDefaultsMigrated", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for the legacy twelve-slot point shadow cache" );
 static idCVar r_pbrMaterialsDefaultMigrated( "r_pbrMaterialsDefaultMigrated", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for the PBR material default" );
 static idCVar r_temporalAADefaultMigrated( "r_temporalAADefaultMigrated", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for the automatic temporal AA default" );
 extern idCVar r_temporalAA;
@@ -722,11 +860,14 @@ idCVar r_useCombinerDisplayLists( "r_useCombinerDisplayLists", "1", CVAR_RENDERE
 idCVar r_useDepthBoundsTest( "r_useDepthBoundsTest", "1", CVAR_RENDERER | CVAR_BOOL, "use depth bounds test to reduce shadow fill" );
 
 idCVar r_screenFraction( "r_screenFraction", "100", CVAR_ARCHIVE | CVAR_RENDERER | CVAR_INTEGER, "main-scene resolution scale percentage; values above 100 enable offscreen supersampling", 10, 200 );
-idCVar r_resolutionScaleMode( "r_resolutionScaleMode", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "screen-fraction mode below native resolution: 0 = legacy cropped viewport, 1 = bilinear upscale, 2 = high-quality upscale, 3 = nearest-neighbour upscale (sharp, no blur). On OpenGL ES 1 and 2 crop the world render and blit it back out bilinear and 3 does the same with a point filter, all three leaving the HUD and menus at native resolution; supersampling uses the scene-target resolve path", 0, 3, idCmdSystem::ArgCompletion_Integer<0,3> );
+idCVar r_resolutionScaleMode( "r_resolutionScaleMode", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER, "screen-fraction mode below native resolution: 0 = legacy cropped world viewport with no upscale (fill-rate testing), 1 = bilinear upscale, 2 = high-quality upscale, 3 = nearest-neighbour upscale (sharp, no blur). On OpenGL ES 1 and 2 crop the world render and blit it back out bilinear and 3 does the same with a point filter. Every mode leaves the HUD and menus at native resolution; supersampling uses the scene-target resolve path", 0, 3, idCmdSystem::ArgCompletion_Integer<0,3> );
 idCVar r_resolutionScaleSharpness( "r_resolutionScaleSharpness", "0.4", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_FLOAT, "sharpening amount for high-quality resolution scaling", 0.0f, 1.5f );
 idCVar r_demonstrateBug( "r_demonstrateBug", "0", CVAR_RENDERER | CVAR_BOOL, "used during development to show IHV's their problems" );
 idCVar r_usePortals( "r_usePortals", "1", CVAR_RENDERER | CVAR_BOOL, " 1 = use portals to perform area culling, otherwise draw everything" );
-idCVar r_portalsDistanceCull( "r_portalsDistanceCull", "1", CVAR_RENDERER | CVAR_BOOL, "enable distance-cull checks using portal fade cull ranges" );
+// Retail defaults to 1: a portal farther than its authored fade range stops the view flood, so
+// windows and doorways tagged with a fade (mcc_1's medical bay window, 200 units) turn opaque.
+// The cull only saved 2005-era fill rate, so openQ4 keeps every portal open unless asked.
+idCVar r_portalsDistanceCull( "r_portalsDistanceCull", "0", CVAR_RENDERER | CVAR_BOOL, "1 = stop drawing areas behind portals beyond their authored fade distance, as retail Quake 4 did" );
 idCVar r_singleLight( "r_singleLight", "-1", CVAR_RENDERER | CVAR_INTEGER, "suppress all but one light" );
 idCVar r_singleEntity( "r_singleEntity", "-1", CVAR_RENDERER | CVAR_INTEGER, "suppress all but one entity" );
 idCVar r_singleSurface( "r_singleSurface", "-1", CVAR_RENDERER | CVAR_INTEGER, "suppress all but one surface on each entity" );
@@ -814,7 +955,7 @@ idCVar r_debugRenderToTexture( "r_debugRenderToTexture", "0", CVAR_RENDERER | CV
 R_CheckExtension
 =================
 */
-bool R_CheckExtension( char *name ) {
+bool R_CheckExtension( const char *name ) {
 	if ( name == NULL || name[0] == '\0' ) {
 		return false;
 	}
@@ -1592,7 +1733,7 @@ static bool R_CheckPortableExtensions( bool legacyPolicy, char *error, int error
 	// GL_ATI_fragment_shader
 	glConfig.atiFragmentShaderAvailable = R_CheckExtension( "GL_ATI_fragment_shader" );
 	if (! glConfig.atiFragmentShaderAvailable ) {
-		// only on OSX: ATI_fragment_shader is faked through ATI_text_fragment_shader (macosx_glimp.cpp)
+		// only on OSX: ATI_fragment_shader is faked through ATI_text_fragment_shader (macos_glimp.cpp)
 		glConfig.atiFragmentShaderAvailable = R_CheckExtension( "GL_ATI_text_fragment_shader" );
 	}
 	if ( glConfig.atiFragmentShaderAvailable ) {
@@ -1661,10 +1802,14 @@ static bool R_CheckPortableExtensions( bool legacyPolicy, char *error, int error
 		// compile the #version 130 post shaders (SMAA); record the ceiling so
 		// those paths can gate and report instead of failing at compile time.
 		const char *glslVersionString = (const char *)glGetString( GL_SHADING_LANGUAGE_VERSION );
+		const bool glslES = glslVersionString != NULL && idStr::Icmpn( glslVersionString, "OpenGL ES GLSL ES ", 18 ) == 0;
+		const char *numericVersion = glslES ? glslVersionString + 18 : glslVersionString;
 		int glslMajor = 0;
 		int glslMinor = 0;
-		if ( glslVersionString != NULL && sscanf( glslVersionString, "%d.%d", &glslMajor, &glslMinor ) == 2 ) {
-			glConfig.GLSL130Available = ( glslMajor > 1 ) || ( glslMajor == 1 && glslMinor >= 30 );
+		if ( numericVersion != NULL && sscanf( numericVersion, "%d.%d", &glslMajor, &glslMinor ) == 2 ) {
+			// GLES 3.x runs the translated post shaders; ES 1.00 cannot. Its
+			// standard text prefix must not make a modern mobile GPU look legacy.
+			glConfig.GLSL130Available = glslES ? glslMajor >= 3 : ( glslMajor > 1 ) || ( glslMajor == 1 && glslMinor >= 30 );
 		}
 		common->Printf( "...using GL_ARB shader objects + GLSL (version %s)\n", glslVersionString != NULL ? glslVersionString : "unknown" );
 	} else if ( r_inhibitFragmentProgram.GetBool() ) {
@@ -2178,7 +2323,7 @@ static bool R_CreateOpenGLContext( bool legacyPolicy, bool forceWindow, char *er
 		glConfig.vidHeight = parms.height;
 		parms.borderless = !parms.hiddenWindow && !parms.fullScreen && r_borderless.GetBool();
 		parms.displayHz = r_displayRefresh.GetInteger();
-		parms.multiSamples = r_multiSamples.GetInteger();
+		parms.multiSamples = R_WindowMultiSamplesForNewDevice();
 		parms.stereo = false;
 		if ( !legacyPolicy && r_recoverableWindowRequest != NULL ) {
 			const renderWindowParms_t &requested = r_recoverableWindowRequest->parms;
@@ -2291,6 +2436,17 @@ static bool R_InitOpenGLInternal( bool legacyPolicy, bool forceWindow, char *err
 	// recheck all the extensions (FIXME: this might be dangerous)
 	if ( legacyPolicy ) glConfig.isInitialized = true;
 	if ( !R_CheckPortableExtensions( legacyPolicy, error, errorSize ) ) return false;
+	// Query only the active context. OS adapter enumeration can describe a
+	// different GPU on a hybrid laptop; shared/free memory is not dedicated VRAM.
+	glConfig.gpuClass = RendererClassifyGLDevice( glConfig.renderer_string );
+	glConfig.dedicatedVideoMemoryMB = 0;
+	if ( glConfig.gpuClass == RendererGpuClass::Discrete &&
+			R_CheckExtension( "GL_NVX_gpu_memory_info" ) ) {
+		GLint dedicatedKB = 0;
+		glGetIntegerv( 0x9047 /* GL_GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX */, &dedicatedKB );
+		if ( dedicatedKB > 0 && dedicatedKB / 1024 <= 256 * 1024 )
+			glConfig.dedicatedVideoMemoryMB = dedicatedKB / 1024;
+	}
 	glConfig.isInitialized = true;
 	R_GLDebugOutput_Init();
 
@@ -2350,6 +2506,14 @@ static bool R_InitOpenGLInternal( bool legacyPolicy, bool forceWindow, char *err
 	R_GLDebugOutput_FlushMessages();
 
 	R_RendererUpload_Init( glConfig.backendCaps );
+
+	// A single-sample window leaves MSAA to multisample textures. A context
+	// without them (an old driver, a 2.1 context) then draws without MSAA, and
+	// the player needs to know which setting brings it back.
+	if ( !r_windowCarriesMultisampling && r_multiSamples.GetInteger() > 1 && glTexImage2DMultisample == NULL ) {
+		common->Printf( "^3r_multiSamples %d has no effect: this OpenGL context has no multisample textures and its window is single-sample. Set r_glWindowMultisample 1 and restart the renderer to multisample the window instead^0\n",
+			r_multiSamples.GetInteger() );
+	}
 	R_GpuSkinning_ContractInit( glConfig.backendCaps );
 
 	// allocate the vertex array range or vertex objects
@@ -2987,6 +3151,22 @@ bool VK_GLStubs_ConsumeReadPixelsFailure( void );
 bool VK_Device_DrawableSize( int &width, int &height );
 #endif
 
+/*
+====================
+r_screenshotFormat
+
+The file format of automatically named screenshots. Explicit names choose by
+extension: "screenshot shots/view.png" always writes PNG. TGA stays the
+default because capture harnesses read screenshots/shot<n>.tga.
+====================
+*/
+idCVar r_screenshotFormat( "r_screenshotFormat", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER,
+		"file format of automatically named screenshots: 0 = TGA, 1 = PNG (compressed by image_pngCompressionLevel)", 0, 1 );
+
+static const char *R_ScreenshotExtension() {
+	return r_screenshotFormat.GetInteger() == 1 ? ".png" : ".tga";
+}
+
 // TakeScreenshot's verdict for the commands that report "Wrote".
 static bool r_screenshotCaptureFailed = false;
 
@@ -3170,6 +3350,8 @@ void idRenderSystemLocal::TakeScreenshot( int width, int height, const char *fil
 		return;
 	}
 
+	// the backend reads takingScreenshot live; finish the frame it is drawing
+	R_RenderThread_Sync( "screenshot" );
 	takingScreenshot = true;
 	r_screenshotCaptureFailed = false;
 
@@ -3215,6 +3397,18 @@ void idRenderSystemLocal::TakeScreenshot( int width, int height, const char *fil
 		return;
 	}
 
+	if ( idStr( fileName ).CheckExtension( ".png" ) ) {
+		// RGB rows come bottom-up from glReadPixels
+		if ( !R_WritePNG( fileName, buffer + 18, width, height, 3, true,
+				strstr( fileName, "viewnote" ) ? "fs_cdpath" : "fs_savepath" ) ) {
+			r_screenshotCaptureFailed = true;
+			common->Warning( "TakeScreenshot: could not write %s", fileName );
+		}
+		R_StaticFree( buffer );
+		takingScreenshot = false;
+		return;
+	}
+
 	// fill in the header (this is vertically flipped, which glReadPixels emits)
 	buffer[2] = 2;		// uncompressed type
 	buffer[12] = width & 255;
@@ -3232,10 +3426,11 @@ void idRenderSystemLocal::TakeScreenshot( int width, int height, const char *fil
 	}
 
 	// _D3XP adds viewnote screenie save to cdpath
-	if ( strstr( fileName, "viewnote" ) ) {
-		fileSystem->WriteFile( fileName, buffer, c, "fs_cdpath" );
-	} else {
-		fileSystem->WriteFile( fileName, buffer, c );
+	const int written = fileSystem->WriteFile( fileName, buffer, c,
+		strstr( fileName, "viewnote" ) ? "fs_cdpath" : "fs_savepath" );
+	if ( written != c ) {
+		r_screenshotCaptureFailed = true;
+		common->Warning( "TakeScreenshot: could not write %s", fileName );
 	}
 
 	R_StaticFree( buffer );
@@ -3255,7 +3450,7 @@ from the beginning, because recording demo avis can involve
 thousands of shots
 ================== 
 */  
-void R_ScreenshotFilename( int &lastNumber, const char *base, idStr &fileName ) {
+void R_ScreenshotFilename( int &lastNumber, const char *base, idStr &fileName, const char *extension = ".tga" ) {
 	int	a,b,c,d, e;
 
 	bool restrict = cvarSystem->GetCVarBool( "fs_restrict" );
@@ -3279,7 +3474,7 @@ void R_ScreenshotFilename( int &lastNumber, const char *base, idStr &fileName ) 
 		e = frac;
 
 		char suffix[16];
-		idStr::snPrintf( suffix, sizeof( suffix ), "%i%i%i%i%i.tga", a, b, c, d, e );
+		idStr::snPrintf( suffix, sizeof( suffix ), "%i%i%i%i%i%s", a, b, c, d, e, extension );
 		fileName = base;
 		fileName += suffix;
 		if ( lastNumber == 99999 ) {
@@ -4121,8 +4316,11 @@ screenshot
 screenshot [filename]
 screenshot [width] [height]
 screenshot [width] [height] [samples]
-screenshot image <imageName> screenshots/<name>.tga
-================== 
+screenshot image <imageName> screenshots/<name>.tga|.png
+==================
+
+Automatically named shots use r_screenshotFormat; an explicit filename picks
+the format by its extension (.png writes PNG, anything else TGA).
 */ 
 #define	MAX_BLENDS	256	// to keep the accumulation in shorts
 void R_ScreenShot_f( const idCmdArgs &args ) {
@@ -4130,13 +4328,13 @@ void R_ScreenShot_f( const idCmdArgs &args ) {
 	idStr checkname;
 	if ( args.Argc() >= 2 && !idStr::Icmp( args.Argv( 1 ), "image" ) ) {
 		if ( args.Argc() != 4 ) {
-			common->Printf( "usage: screenshot image <imageName> screenshots/<name>.tga\n" );
+			common->Printf( "usage: screenshot image <imageName> screenshots/<name>.tga|.png\n" );
 			return;
 		}
 		idStr path( args.Argv( 3 ) );
 		if ( path.Icmpn( "screenshots/", 12 ) != 0 || path.Find( ".." ) >= 0
-				|| path.Find( ':' ) >= 0 || path.Find( '\\' ) >= 0 || !path.CheckExtension( ".tga" ) ) {
-			common->Printf( "screenshot image: use screenshots/<name>.tga\n" );
+				|| path.Find( ':' ) >= 0 || path.Find( '\\' ) >= 0 || ( !path.CheckExtension( ".tga" ) && !path.CheckExtension( ".png" ) ) ) {
+			common->Printf( "screenshot image: use screenshots/<name>.tga or screenshots/<name>.png\n" );
 			return;
 		}
 		idImage *image = globalImages->GetImage( args.Argv( 2 ) );
@@ -4146,12 +4344,12 @@ void R_ScreenShot_f( const idCmdArgs &args ) {
 		}
 		idList<byte> pixels;
 		if ( !image->ReadPixelsRGBA8( pixels ) ) {
-			common->Printf( "screenshot image: readback requires a loaded single-sample RGBA8 2D image up to 8192x8192\n" );
+			common->Printf( "screenshot image: readback requires a loaded single-sample RGBA8 or RGBA16F 2D image up to 8192x8192\n" );
 			return;
 		}
 		const int width = image->GetUploadWidth(), height = image->GetUploadHeight();
 		if ( pixels.Num() != width * height * 4
-				|| !R_WriteTGA( path.c_str(), pixels.Ptr(), width, height, true ) ) {
+				|| !R_WriteImageFile( path.c_str(), pixels.Ptr(), width, height, true ) ) {
 			common->Printf( "screenshot image: write failed\n" );
 			return;
 		}
@@ -4176,7 +4374,7 @@ void R_ScreenShot_f( const idCmdArgs &args ) {
 		width = glConfig.vidWidth;
 		height = glConfig.vidHeight;
 		blends = 1;
-		R_ScreenshotFilename( lastNumber, "screenshots/shot", checkname );
+		R_ScreenshotFilename( lastNumber, "screenshots/shot", checkname, R_ScreenshotExtension() );
 		break;
 	case 2:
 		width = glConfig.vidWidth;
@@ -4188,7 +4386,7 @@ void R_ScreenShot_f( const idCmdArgs &args ) {
 		width = atoi( args.Argv( 1 ) );
 		height = atoi( args.Argv( 2 ) );
 		blends = 1;
-		R_ScreenshotFilename( lastNumber, "screenshots/shot", checkname );
+		R_ScreenshotFilename( lastNumber, "screenshots/shot", checkname, R_ScreenshotExtension() );
 		break;
 	case 4:
 		width = atoi( args.Argv( 1 ) );
@@ -4200,7 +4398,7 @@ void R_ScreenShot_f( const idCmdArgs &args ) {
 		if ( blends > MAX_BLENDS ) {
 			blends = MAX_BLENDS;
 		}
-		R_ScreenshotFilename( lastNumber, "screenshots/shot", checkname );
+		R_ScreenshotFilename( lastNumber, "screenshots/shot", checkname, R_ScreenshotExtension() );
 		break;
 	default:
 		common->Printf( "usage: screenshot\n       screenshot <filename>\n       screenshot <width> <height>\n       screenshot <width> <height> <blends>\n" );
@@ -4319,7 +4517,7 @@ void R_EnvShot_f( const idCmdArgs &args ) {
 	renderView_t	ref;
 	viewDef_t	primary;
 	int			blends;
-	char	*extensions[6] =  { "_px.tga", "_nx.tga", "_py.tga", "_ny.tga", 
+	const char	*extensions[6] =  { "_px.tga", "_nx.tga", "_py.tga", "_ny.tga", 
 		"_pz.tga", "_nz.tga" };
 	int			size;
 
@@ -4377,6 +4575,10 @@ void R_EnvShot_f( const idCmdArgs &args ) {
 		fullname += baseName;
 		fullname += extensions[i];
 		tr.TakeScreenshot( size, size, fullname, blends, &ref );
+		if ( r_screenshotCaptureFailed ) {
+			common->Warning( "envshot: capture failed for %s; cubemap is incomplete", fullname.c_str() );
+			return;
+		}
 	}
 
 	common->Printf( "Wrote %s, etc\n", fullname.c_str() );
@@ -4508,6 +4710,7 @@ static void R_BakeReflectionProbes_f( const idCmdArgs &args ) {
 		ref.width = SCREEN_WIDTH;
 		ref.height = SCREEN_HEIGHT;
 		ref.vieworg = light->globalLightOrigin;
+		bool captured = true;
 		for ( int face = 0; face < 6; ++face ) {
 			ref.viewaxis = faceAxes[face] * light->parms.axis;
 			tr.TakeScreenshot( size, size, va( "%s%s", info.cubeImage->GetName(), suffixes[face] ), blends, &ref );
@@ -4517,6 +4720,14 @@ static void R_BakeReflectionProbes_f( const idCmdArgs &args ) {
 			R_ToggleSmpFrame();
 			vertexCache.EndFrame();
 			R_RendererUpload_EndFrame();
+			if ( r_screenshotCaptureFailed ) {
+				captured = false;
+				break;
+			}
+		}
+		if ( !captured ) {
+			common->Warning( "bakeReflectionProbes: %s capture is incomplete; probe was not reloaded", material );
+			continue;
 		}
 		const idStr firstFace = va( "%s%s", info.cubeImage->GetName(), suffixes[0] );
 		if ( !R_SavedFileLoads( firstFace ) ) {
@@ -4609,7 +4820,7 @@ void R_MakeAmbientMap_f( const idCmdArgs &args ) {
 	renderView_t	ref;
 	viewDef_t	primary;
 	int			downSample;
-	char	*extensions[6] =  { "_px.tga", "_nx.tga", "_py.tga", "_ny.tga", 
+	const char	*extensions[6] =  { "_px.tga", "_nx.tga", "_py.tga", "_ny.tga", 
 		"_pz.tga", "_nz.tga" };
 	int			outSize;
 	byte		*buffers[6];
@@ -4880,9 +5091,9 @@ static bool R_GfxInfoObservedMSAA( const int requestedMSAA, const int glMaxSampl
 			// image allocation clamps a multisample texture to the limit
 			msaaReason = "gl-max-clamp";
 		} else {
-			// A target keeps the count it was created with: an r_multiSamples
-			// change waits for vid_restart or a map load, and a refused count
-			// retries lower.
+			// A target keeps the count it was created with: the game rebuilds
+			// its targets on the first scene after an r_multiSamples change,
+			// and a refused count retries lower.
 			msaaReason = "scene-target";
 		}
 	} else {
@@ -4933,7 +5144,10 @@ static void R_GfxInfoPrintAAState( void ) {
 #ifdef OPENQ4_RENDERER_VK_MODULE
 		extern int VK_PostProcess_SceneSamples( void );
 		effectiveMSAA = VK_PostProcess_SceneSamples();
-		msaaReason = effectiveMSAA > 1 ? "vulkan-scene" : "vulkan-scene-single-sample";
+		// The Vulkan renderer draws at most 8 samples (VK_Image_SelectSampleCount),
+		// fewer where the device offers fewer for the scene's formats.
+		msaaReason = effectiveMSAA <= 1 ? "vulkan-scene-single-sample"
+			: effectiveMSAA < requestedMSAA ? "vulkan-clamp" : "vulkan-scene";
 #else
 		if ( modernVisiblePost ) {
 			const modernGLExecutorStats_t &modern = R_ModernGLExecutor_Stats();
@@ -5011,6 +5225,13 @@ static void R_GfxInfoPrintAAState( void ) {
 		screenFraction,
 		supersamplingText,
 		r_resolutionScaleMode.GetInteger() );
+	// Each copy out of a multisampled target resolves every sample of the
+	// copied rectangle (FPS-05). A frame with post-processing resolves the
+	// scene for bloom/tone map, SSAO depth and presentation.
+	int colorResolves = 0, depthResolves = 0;
+	R_MSAAResolvesLastFrame( colorResolves, depthResolves );
+	common->Printf( "Renderer AA: MSAA resolves last frame: color=%d depth=%d (scene samples %d)\n",
+		colorResolves, depthResolves, effectiveMSAA );
 }
 
 
@@ -5211,6 +5432,42 @@ void GfxInfo_f( const idCmdArgs &args ) {
 			guiDomain.backend[CLASSIC_GUI_DOMAIN_BACKEND_GL].fallbackViews,
 			guiDomain.backend[CLASSIC_GUI_DOMAIN_BACKEND_VULKAN].ownedViews,
 			guiDomain.backend[CLASSIC_GUI_DOMAIN_BACKEND_VULKAN].fallbackViews );
+		// Name each view's outcome, as the world domains do, so a fallback
+		// is attributable without a debugger.
+		for ( int viewIndex = 0; viewIndex < R_ClassicGuiDomain_NumViews();
+				++viewIndex ) {
+			const classicGuiDomainView_t *view =
+				R_ClassicGuiDomain_ViewByIndex( viewIndex );
+			if ( view == NULL ) {
+				continue;
+			}
+			common->Printf(
+				"Renderer shared classic GUI view[%d]: scene=%d scope=%s ready=%d failure=%s detail=%d guiPass=%s surface=%d stage=%d surfaces=%d/%d passes=%d GL=%d/%s/%d/%d+%d VK=%d/%s/%d/%d+%d\n",
+				viewIndex,
+				view->scenePacketIndex,
+				view->scope == CLASSIC_GUI_DOMAIN_SCOPE_IN_WORLD ? "world" : "root",
+				view->ready ? 1 : 0,
+				ClassicGuiDomainFailure_Name( view->failure ),
+				view->failureDetail,
+				MaterialResourceGuiPassFailure_Name( view->guiPassFailure ),
+				view->failureSourceSurfaceIndex,
+				view->failureSourceStageIndex,
+				view->drawableSurfaceCount,
+				view->sourceSurfaceCount,
+				view->drawablePassCount,
+				view->backendOutcome[CLASSIC_GUI_DOMAIN_BACKEND_GL],
+				ClassicGuiDomainFailure_Name(
+					view->backendFailure[CLASSIC_GUI_DOMAIN_BACKEND_GL] ),
+				view->backendFailureDetail[CLASSIC_GUI_DOMAIN_BACKEND_GL],
+				view->backendDrawnPasses[CLASSIC_GUI_DOMAIN_BACKEND_GL],
+				view->backendNoopPasses[CLASSIC_GUI_DOMAIN_BACKEND_GL],
+				view->backendOutcome[CLASSIC_GUI_DOMAIN_BACKEND_VULKAN],
+				ClassicGuiDomainFailure_Name(
+					view->backendFailure[CLASSIC_GUI_DOMAIN_BACKEND_VULKAN] ),
+				view->backendFailureDetail[CLASSIC_GUI_DOMAIN_BACKEND_VULKAN],
+				view->backendDrawnPasses[CLASSIC_GUI_DOMAIN_BACKEND_VULKAN],
+				view->backendNoopPasses[CLASSIC_GUI_DOMAIN_BACKEND_VULKAN] );
+		}
 	}
 	{
 		const classicCinematicPostDomainStats_t &cinematicPost =
@@ -5844,6 +6101,7 @@ static void R_ShutdownRenderTargetsBeforeImagePurge( void ) {
 }
 
 static void R_ShutdownDeviceForRestart( void ) {
+	R_RenderThread_Shutdown();
 	R_ShutdownRenderTargetsBeforeImagePurge();
 
 	// Input is tied to the native window/context lifecycle.
@@ -5897,6 +6155,7 @@ static void R_PerformFullVidRestart( bool forceWindow ) {
 }
 
 static bool R_TryFullVidRestartInternal( const renderWindowRequest_t *request, bool forceWindow, char *error, int errorSize ) {
+	R_RenderThread_Sync( "display restart" );
 	if ( error != NULL && errorSize > 0 ) error[0] = '\0';
 	if ( r_recoverableRendererRestart ) return R_RendererRestartError( error, errorSize, "A renderer restart is already in progress" );
 	if ( globalImages == NULL || renderModelManager == NULL || ( !glConfig.isInitialized && !r_recoverableRendererRestore ) )
@@ -6037,7 +6296,85 @@ static GLenum R_ClearPendingGLErrors( void ) {
 	return lastErr;
 }
 
+/*
+=================
+R_TryDisplayTransition
+
+Applies a strict display request to the running device. The window changes
+mode, size, display, borders or swap interval in place: OpenGL keeps its
+context and Vulkan rebuilds its swapchain. Every image, buffer and font atlas
+and the world's derived data stay, which is what a full restart spends its
+time rebuilding, and videoRestartCount stays where it was.
+
+The request is refused before anything changes when it needs a new device: a
+window's sample count is fixed when its context is created. A failure once the
+window has started to change leaves the device running; the caller restores
+the display it captured, or restarts the device on the request.
+=================
+*/
+bool R_TryDisplayTransition( const renderWindowRequest_t *request, char *error, int errorSize ) {
+	if ( R_ImagePolicyActive() ) { R_ImagePolicyObserveError( "Reentrant display transition during image policy work" ); return R_RendererRestartError( error, errorSize, "Image policy restart is active" ); }
+	if ( error != NULL && errorSize > 0 ) error[0] = '\0';
+	if ( request == NULL ) return R_RendererRestartError( error, errorSize, "A display request is required" );
+	R_RenderThread_Sync( "display transition" );
+	if ( r_recoverableRendererRestart ) return R_RendererRestartError( error, errorSize, "A renderer device operation is already in progress" );
+	if ( !glConfig.isInitialized || r_recoverableRendererRestore || frameData == NULL || frameData->cmdHead == NULL ||
+		frameData->cmdHead->commandId != RC_NOP || frameData->cmdHead->next != NULL )
+		return R_RendererRestartError( error, errorSize, "A display transition requires a running renderer with its commands submitted" );
+	const renderWindowRequest_t immutable = *request;
+	if ( immutable.parms.multiSamples != R_NormalizeMultiSamplesValue( immutable.parms.multiSamples ) ||
+		immutable.parms.displayHz < 0 || immutable.parms.displayHz > 1000 )
+		return R_RendererRestartError( error, errorSize, "Requested display samples or refresh rate are invalid" );
+	if ( immutable.displayIndex < -1 || immutable.swapInterval < -1 || immutable.swapInterval > 1 ||
+		immutable.parms.stereo || ( immutable.parms.hiddenWindow && ( immutable.parms.fullScreen || immutable.parms.borderless ) ) ||
+		( immutable.parms.fullScreen && immutable.parms.borderless ) )
+		return R_RendererRestartError( error, errorSize, "Requested display policy is invalid" );
+	renderDisplayPresentation_t before = {};
+	R_GetDisplayPresentation( &before );
+	if ( !before.available || !( before.parametersValid & RDP_PARAMETER_SAMPLES ) || before.samples != immutable.parms.multiSamples )
+		return R_RendererRestartError( error, errorSize, "The requested window samples need a new device" );
+
+	struct Scope {
+		explicit Scope( const renderWindowRequest_t *request ) {
+			r_recoverableRendererRestart = true; r_forceWindowRendererRestart = false; r_recoverableWindowRequest = request;
+		}
+		~Scope() { r_recoverableRendererRestart = false; r_forceWindowRendererRestart = false; r_recoverableWindowRequest = NULL; }
+	} scope( &immutable );
+	glimpParms_t parms;
+	parms.width = immutable.parms.width;
+	parms.height = immutable.parms.height;
+	parms.fullScreen = immutable.parms.fullScreen;
+	parms.borderless = immutable.parms.borderless;
+	parms.hiddenWindow = immutable.parms.hiddenWindow;
+	parms.displayHz = immutable.parms.displayHz;
+	parms.multiSamples = immutable.parms.multiSamples;
+	parms.stereo = false;
+	bool applied = false;
+	try {
+		// Inside the scope both back ends apply the strict request and its swap
+		// interval, and report a new presentation generation.
+		applied = GLimp_SetScreenParms( parms );
+	} catch ( const rendererRestartFailure_t &failure ) {
+		return R_RendererRestartError( error, errorSize, failure.reason.c_str() );
+	}
+	if ( !applied ) return R_RendererRestartError( error, errorSize, "The running device could not take the requested display" );
+	(void)R_ClearPendingGLErrors();
+	// The context survived, but the UI viewport may have changed. Re-rasterise
+	// the fixed-cell sheet at the new display scale.
+	//
+	// videoRestartCount does not advance: it tells its readers that every GPU
+	// resource was lost, and none was. The retained interface answers it by
+	// shutting down and reloading every document, which held the first frame
+	// after a transition for seconds (and for over half a minute on a busy
+	// machine). Whatever depends on the output size already follows the size
+	// itself, as it does when the window is resized by hand; the caller
+	// re-rasterises the classic GUI fonts, which are sized for the display.
+	R_RefreshConsoleFontAtlas();
+	return true;
+}
+
 void R_VidRestart_f( const idCmdArgs &args ) {
+	R_RenderThread_Sync( "vid_restart" );
 	int	err;
 
 	// if OpenGL isn't started, do nothing
@@ -6090,7 +6427,8 @@ void R_VidRestart_f( const idCmdArgs &args ) {
 		}
 		parms.borderless = !parms.hiddenWindow && !parms.fullScreen && r_borderless.GetBool();
 		parms.displayHz = r_displayRefresh.GetInteger();
-		parms.multiSamples = r_multiSamples.GetInteger();
+		// the window keeps the samples its device gave it
+		parms.multiSamples = r_windowCarriesMultisampling ? r_multiSamples.GetInteger() : 0;
 		parms.stereo = false;
 		if ( !GLimp_SetScreenParms( parms ) ) {
 			common->Printf( "^3vid_restart partial failed, retrying full restart\n" );
@@ -6262,6 +6600,27 @@ static void R_MigrateLegacyShadowMapContactQuality( void ) {
 
 /*
 ==================
+R_MigrateLegacyShadowMapPointCacheSize
+
+The point cache held twelve cubes, a third of the point lights one dense stock
+view shows; every light past the twelfth re-rendered six faces each frame. An
+archived profile keeps that twelve, so move exactly the old default once; any
+other count is a player's choice and is kept.
+==================
+*/
+static void R_MigrateLegacyShadowMapPointCacheSize( void ) {
+	if ( r_shadowMapPointCacheDefaultsMigrated.GetBool() ) {
+		return;
+	}
+	if ( r_shadowMapPointCacheSize.GetInteger() == 12 ) {
+		common->Printf( "Migrating the legacy point shadow cache: 64 slots within r_shadowMapPointCacheMegs\n" );
+		r_shadowMapPointCacheSize.SetInteger( 64 );
+	}
+	r_shadowMapPointCacheDefaultsMigrated.SetBool( true );
+}
+
+/*
+==================
 R_MigrateLegacyShadowMapFilterDefaults
 
 Projected shadow maps now default to PCSS-lite with a 2 texel minimum radius.
@@ -6272,6 +6631,8 @@ Runs after the contact-quality migration, which can itself leave the old pair.
 ==================
 */
 static void R_MigrateLegacyShadowMapFilterDefaults( void ) {
+	// the other shadow default that moved; it keeps its own one-time flag
+	R_MigrateLegacyShadowMapPointCacheSize();
 	if ( r_shadowMapFilterDefaultsMigrated.GetBool() ) {
 		return;
 	}
@@ -6336,6 +6697,8 @@ void R_InitCommands( void ) {
 	cmdSystem->AddCommand(
 		"rendererLightGridSample", R_LightGridSample_f, CMD_FL_RENDERER,
 		"inspect native light-grid irradiance, optionally blending across an open neighboring portal" );
+	cmdSystem->AddCommand( "lightGridPackTest", R_LightGridPackTest_f, CMD_FL_RENDERER, "loads every map's .lightgridpack (or the named maps') as a map load does and reports whether each is accepted with all its chunks" );
+	cmdSystem->AddCommand( "lightGridPackLoose", R_LightGridPackLoose_f, CMD_FL_RENDERER, "packs a map's existing loose .lightgrid and save-path atlases into a .lightgridpack without baking" );
 	cmdSystem->AddCommand( "sizeUp", R_SizeUp_f, CMD_FL_RENDERER, "makes the rendered view larger" );
 	cmdSystem->AddCommand( "sizeDown", R_SizeDown_f, CMD_FL_RENDERER, "makes the rendered view smaller" );
 	cmdSystem->AddCommand( "reloadGuis", R_ReloadGuis_f, CMD_FL_RENDERER, "reloads guis" );
@@ -6367,6 +6730,9 @@ void R_InitCommands( void ) {
 	extern void R_RendererVulkanHDRSelfTest_f( const idCmdArgs &args );
 	extern void R_RendererVulkanTemporalMotionSelfTest_f( const idCmdArgs &args );
 	extern void R_RendererVulkanMemoryInfo_f( const idCmdArgs &args );
+	extern void R_RendererVulkanPresentTiming_f( const idCmdArgs &args );
+	cmdSystem->AddCommand( "rendererPresentTiming", R_RendererVulkanPresentTiming_f,
+			CMD_FL_RENDERER, "when frames reached the display since the last 'rendererPresentTiming reset' (r_vkPresentTiming 1, VK_KHR_present_wait)" );
 	cmdSystem->AddCommand( "rendererVulkanTemporalMotionSelfTest", R_RendererVulkanTemporalMotionSelfTest_f,
 			CMD_FL_RENDERER, "test Vulkan rigid temporal motion and history rejection on the active GPU" );
 	cmdSystem->AddCommand( "rendererVulkanMemoryInfo", R_RendererVulkanMemoryInfo_f,
@@ -6380,6 +6746,8 @@ void R_InitCommands( void ) {
 #endif
 	cmdSystem->AddCommand( "rendererGpuTimerSelfTest", R_RendererGpuTimerSelfTest_f, CMD_FL_RENDERER, "run renderer GPU timer query self tests" );
 	cmdSystem->AddCommand( "rendererTemporalPresentationStatus", R_TemporalPresentation_PrintStatus_f, CMD_FL_RENDERER, "report dynamic-resolution and temporal-history state" );
+	cmdSystem->AddCommand( "pbrProbeSettle", R_PBRProbeSettle_f, CMD_FL_RENDERER, "finish background reflection-probe filtering on the next frames, as a screenshot does" );
+	cmdSystem->AddCommand( "rendererMotionBlurStatus", R_TemporalPresentation_PrintMotionBlurStatus_f, CMD_FL_RENDERER, "report motion blur requested/effective settings and history decisions; \"reset\" clears the counters" );
 	cmdSystem->AddCommand( "rendererScenePacketSelfTest", R_RendererScenePacketSelfTest_f, CMD_FL_RENDERER, "run renderer front-end scene-packet self tests" );
 	cmdSystem->AddCommand( "rendererRenderGraphSelfTest", R_RendererRenderGraphSelfTest_f, CMD_FL_RENDERER, "run renderer resource-graph self tests" );
 	cmdSystem->AddCommand( "rendererRenderGraphResourceSelfTest", R_RendererRenderGraphResourceSelfTest_f, CMD_FL_RENDERER, "run renderer graph resource owner self tests" );
@@ -6469,6 +6837,8 @@ void idRenderSystemLocal::Clear( void ) {
 	viewportOffset[1] = 0;
 	tiledViewport[0] = 0;
 	tiledViewport[1] = 0;
+	tiledWindow[0] = 0;
+	tiledWindow[1] = 0;
 	backEndRenderer = BE_BAD;
 	backEndRendererHasVertexPrograms = false;
 	backEndRendererMaxLight = 1.0f;
@@ -6493,6 +6863,9 @@ void idRenderSystemLocal::Clear( void ) {
 	ambientCubeImage = NULL;
 	viewDef = NULL;
 	memset( &pc, 0, sizeof( pc ) );
+	memset( &renderThreadFrameCounters, 0, sizeof( renderThreadFrameCounters ) );
+	renderThreadFrameCountersValid = false;
+	frameLookSampleClock = frameFlashPressClock = frameSwapClock = 0.0;
 	memset( &lockSurfacesCmd, 0, sizeof( lockSurfacesCmd ) );
 	memset( &identitySpace, 0, sizeof( identitySpace ) );
 	logFile = NULL;
@@ -6507,6 +6880,9 @@ void idRenderSystemLocal::Clear( void ) {
 	guiRecursionLevel = 0;
 	guiModel = NULL;
 	demoGuiModel = NULL;
+	demoFrameGuiModel = NULL;
+	demoLastGuiModel = NULL;
+	demoLastGuiModelValid = false;
 	pendingRenderTextureDeletes.Clear();
 	useUIViewportFor2D = true;
 	activeRenderTexture = NULL;
@@ -6561,12 +6937,19 @@ void idRenderSystemLocal::Init( void ) {
 	R_InitCvars();
 
 	R_InitCommands();
+	R_RenderThread_Init();
 
 	guiModel = new idGuiModel;
 	guiModel->Clear();
 
 	demoGuiModel = new idGuiModel;
 	demoGuiModel->Clear();
+
+	demoFrameGuiModel = new idGuiModel;
+	demoFrameGuiModel->Clear();
+	demoLastGuiModel = new idGuiModel;
+	demoLastGuiModel->Clear();
+	demoLastGuiModelValid = false;
 
 	R_InitTriSurfData();
 
@@ -6605,6 +6988,7 @@ void idRenderSystemLocal::Shutdown( void ) {
 	if ( !imageOwnerShutdown.Allowed() ) return;
 	r_initialRendererDevicePending = false;
 	common->Printf( "idRenderSystem::Shutdown()\n" );
+	R_RenderThread_Shutdown();
 	R_RendererMetrics_ResetGpuFrameTiming( "renderer shutdown" );
 
 	R_DoneFreeType( );
@@ -6645,7 +7029,13 @@ void idRenderSystemLocal::Shutdown( void ) {
 	ProcessPendingRenderTextureDeletes();
 
 	delete guiModel;
+	R_ShutdownStereoGuiShare();
 	delete demoGuiModel;
+	delete demoFrameGuiModel;
+	demoFrameGuiModel = NULL;
+	delete demoLastGuiModel;
+	demoLastGuiModel = NULL;
+	demoLayerGuiModels.DeleteContents( true );
 
 	ShutdownSpecialEffects();
 	Clear();
@@ -6771,6 +7161,11 @@ static bool R_InitRendererDevice( bool legacyPolicy, bool forceWindow, char *err
 			common->Printf( "glGetError() = 0x%x\n", err );
 		}
 #endif
+		// Every image the device holds was just built under the image settings
+		// in effect, and one loaded later reads them then. A change made
+		// before this start is therefore applied: swallow its modified state so
+		// the next frame's check does not reload every image a second time.
+		globalImages->PrimeCvars();
 	}
 	r_initialRendererDevicePending = false;
 	if ( glConfig.isInitialized ) {
@@ -6807,6 +7202,8 @@ idRenderSystemLocal::ShutdownOpenGL
 ========================
 */
 void idRenderSystemLocal::ShutdownOpenGL( void ) {
+	R_RenderThread_Shutdown();
+	CancelSavePreview();
 	r_recoverableRendererRestore = false;
 	if ( !glConfig.isInitialized ) {
 		R_ClearActiveRenderTextures();

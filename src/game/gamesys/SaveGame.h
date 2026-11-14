@@ -2,6 +2,11 @@
 #ifndef __SAVEGAME_H__
 #define __SAVEGAME_H__
 
+#include <memory>
+#include "idlib/SaveCodec.h"
+class SaveUserInterfaceCache;
+class idPhysics;
+
 /*
 
 Save game related helper classes.
@@ -10,10 +15,12 @@ Save game related helper classes.
 
 const int INITIAL_RELEASE_BUILD_NUMBER = 1262;
 const int OPENQ4_SAVEGAME_COMPATIBILITY_MAGIC = 'O' | ( 'Q' << 8 ) | ( '4' << 16 ) | ( 'S' << 24 );
-const int OPENQ4_SAVEGAME_COMPATIBILITY_VERSION = 4;
-const int OPENQ4_SAVEGAME_PREVIOUS_COMPATIBILITY_VERSION = 3;
+const int OPENQ4_SAVEGAME_COMPATIBILITY_VERSION = 5;
 // Packed flags, typed fields and integrity trailers were introduced in v3.
 const int OPENQ4_SAVEGAME_TYPED_COMPATIBILITY_VERSION = 3;
+// Explicit field encodings for the last native-layout blocks and the portable
+// wire-ABI stamp were introduced in v5 (SaveGameReleases.h).
+const int OPENQ4_SAVEGAME_PORTABLE_COMPATIBILITY_VERSION = 5;
 const int OPENQ4_SAVEGAME_SYNC_MAGIC = 'O' | ( 'Q' << 8 ) | ( '4' << 16 ) | ( 'Y' << 24 );
 const int OPENQ4_SAVEGAME_FOOTER_MAGIC = 'O' | ( 'Q' << 8 ) | ( '4' << 16 ) | ( 'F' << 24 );
 const int OPENQ4_SAVEGAME_FOOTER_VERSION = 1;
@@ -24,6 +31,8 @@ const char *OpenQ4SaveGameWireABI( void );
 
 class idSaveGame {
 public:
+	static void ClearDictionaryCache();
+	static void PopulateDictionaryCache();
 	friend	void Cmd_CheckSave_f( const idCmdArgs &args );
 
 							idSaveGame( idFile *savefile );
@@ -91,13 +100,28 @@ public:
 	void					WriteUsercmd( const usercmd_t &usercmd );
 	void					WriteContactInfo( const contactInfo_t &contactInfo );
 	void					WriteTrace( const trace_t &trace );
+	void					WriteTraceModel( const idTraceModel &trace );
 	void					WriteClipModel( const class idClipModel *clipModel );
 	void					WriteSoundCommands( void );
 
 	void					WriteBuildNumber( const int value );
 
+	// Call before changing GUI state from a Save method.
+	void InvalidateUserInterface( const idUserInterface *ui );
+
 protected:
 	idFile *				file;
+	std::unique_ptr<SaveUserInterfaceCache> userInterfaceCache;
+	int userInterfaceCacheMode;
+	// Flush before handing the file to UI/sound and on successful Close only.
+	// Error unwinding must never retry serialization or publish a partial buffer.
+	byte					writeBuffer[16384];
+	int						writeBufferUsed;
+	bool					profileDictionaries;
+	double					dictionaryProfileTicks;
+	int						dictionaryProfileCount, dictionaryProfileBytes;
+	int						dictionaryCacheMode, dictionaryCacheHits, dictionaryCacheMisses, dictionaryCacheVerified;
+	void					FlushWriteBuffer();
 
 	idList<const idClass *>	objects;
 	idHashIndex				objectHash;
@@ -155,6 +179,7 @@ public:
 		obj = static_cast<T *>( restoredObject );
 	}
 	void					ReadStaticObject( idClass &obj );
+	void					ReadPhysicsObject( idPhysics &obj, idEntity *owner );
 	void					ReadDict( idDict *dict );
 	void					ReadMaterial( const idMaterial *&material );
 	void					ReadSkin( const idDeclSkin *&skin );
@@ -192,6 +217,9 @@ public:
 	void					ReadUsercmd( usercmd_t &usercmd );
 	void					ReadContactInfo( contactInfo_t &contactInfo );
 	void					ReadTrace( trace_t &trace );
+							// A version 5 trace model; earlier payloads hold the raw
+							// structure, which the caller reads itself.
+	void					ReadTraceModel( idTraceModel &trace );
 	void					ReadClipModel( idClipModel *&clipModel );
 	void					ReadSoundCommands( void );
 
@@ -200,6 +228,9 @@ public:
 
 	//						Used to retrieve the saved game buildNumber from within class Restore methods
 	int						GetBuildNumber( void );
+							// Bytes left in the savegame, or -1 when the file cannot tell; bounds list counts
+							// whose entries each take at least a known number of bytes
+	int						RemainingBytes( void ) const;
 	int						GetOpenQ4SaveGameCompatibilityVersion( void ) const;
 	bool					HasOpenQ4SaveGameCompatibilityStamp( void ) const;
 	bool					IsOpenQ4SaveGameCompatible( void ) const;
@@ -225,6 +256,7 @@ private:
 	idFile *				file;
 
 	idList<idClass *>		objects;
+	idList<idClass *>		postRestoreObjects;	// embedded objects, never serialized as event targets
 	idHashIndex				objectHash;
 	bool					ownsObjects;
 	idRestoreGame *			previousRestore;

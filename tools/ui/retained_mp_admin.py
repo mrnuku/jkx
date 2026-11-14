@@ -36,7 +36,7 @@ from build_retained_screens import FULL, OLIVE, ORANGE, VALUE, group, keyword, l
 from retained_create_server import ban_list_modal, text_row
 from retained_mp_menus import (ERROR, HEADING, INSET, MATCH_LIST_ROW_H, MATCH_STRIP_GAP, MATCH_STRIP_H, PAGE_TOP, PLACEHOLDER, PROMPT_BOTTOM,
                                PROMPT_H, SLOT_PITCH, VOTE_ROW_H, Document, action_plate, any_text, colour, heading_text, in_game_plate,
-                               link, page_group, row_face, section_triggers, value_row, wrapped_width)
+                               MAP_CATALOG, link, page_group, row_face, section_triggers, value_row, wrapped_width)
 
 # The page's sections, in the stock sub-pages' order, with their stock names.
 SECTIONS = ("players", "server", "console")
@@ -51,6 +51,11 @@ TEAM_COLUMN = 130.0                 # the players list's team column (dp)
 # The player actions and Apply changes, the game's retainedAdminAction_t, with
 # the session verb each runs; the game publishes each as mp.admin.<name>.*.
 ACTIONS = (("kick", "mpAdminKick"), ("ban", "mpAdminBan"), ("switch", "mpAdminSwitch"))
+# Kick and Ban ask first in the stock confirmation (section 14.18: destructive
+# actions use the stock modal), titled as their plates and naming the player;
+# the stock page asked nothing. Each modal's question, in openQ4's tables.
+CONFIRMED = {"kick": ("#str_200230", "#str_231590"), "ban": ("#str_200231", "#str_231591")}
+CONFIRM_W = 480.0
 APPLY = ("apply", "mpAdminApply")
 # The Server section's drafted settings, in the game's retainedVoteField_t
 # order without the kick, as the session's RETAINED_MP_ADMIN_FIELDS lists
@@ -58,7 +63,7 @@ APPLY = ("apply", "mpAdminApply")
 # and the control, as the Vote page's VOTE_ROWS give them. The left column
 # takes the lists and limits, the right the yes or no settings.
 ROWS = (
-    ("map", "mpAdminMap", "#str_200209", ("choice", 48)),
+    ("map", "mpAdminMap", "#str_200209", ("choice", MAP_CATALOG)),
     ("gametype", "mpAdminGameType", "#str_200210", ("choice", 16)),
     ("timelimit", "mpAdminTimeLimit", "#str_200236", ("slider", 0, 60, 1)),
     ("fraglimit", "mpAdminFragLimit", "#str_200060", ("slider", 0, 100, 1)),
@@ -68,7 +73,7 @@ ROWS = (
     ("balance", "mpAdminBalance", "#str_200240", ("toggle",)),
     ("shuffle", "mpAdminShuffle", "#str_201044", ("toggle",)),
     ("restart", "mpAdminRestart", "#str_200234", ("toggle",)),
-    ("buying", "mpAdminBuying", "#str_222000", ("toggle",)),
+    ("buying", "mpAdminBuying", "#str_231901", ("choice", 3)),
 )
 LEFT_ROWS = ("map", "gametype", "timelimit", "fraglimit", "capturelimit", "tourneylimit", "controltime")
 
@@ -102,10 +107,10 @@ def section_tab(doc: Document, position: int, section: str, key: str) -> tuple[d
 def player_row(doc: Document, row: int, width: float) -> tuple[dict, str]:
     """A player, the scoreboard's row at 22 dp as the Match page's lists draw
     it: the name, then the team; the chosen player's row lit in olive. Accept
-    names the row (card.admin_row) and runs mpAdminSelect, which asks the game
-    to choose the row's client; the game checks it again."""
+    captures its client and connection identity in mpAdminSelect. A changed
+    occupant cancels a held press; the game checks the captured pair again."""
     ident, state = f"admin-player-{row}", f"mp.admin.player{row}"
-    for field in ("c0", "c1"):
+    for field in ("c0", "c1", "identity"):
         doc.state[f"{state}.{field}"] = {"type": "string", "initial": ""}
     doc.state[f"{state}.client"] = {"type": "number", "initial": -1}
     band = group(f"{ident}-band", {**FULL, "background-color": colour([1, 1, 1, 0.06])})
@@ -132,10 +137,11 @@ def player_row(doc: Document, row: int, width: float) -> tuple[dict, str]:
         "disabled": [(f"{ident}-focus", "opacity", number(0)), (f"{ident}-c0", "color", colour([1, 1, 1, 0.85]))],
     })
     event = f"admin_player_{row}"
-    doc.events[event] = [{"op": "setState", "values": {"card.admin_row": row}}, {"op": "action", "action": "mpAdminSelect"}]
+    doc.events[event] = [{"op": "setState", "values": {"card.admin_row": row, "card.admin_client": {"state": f"{state}.client"}, "card.admin_identity": {"state": f"{state}.identity"}}}, {"op": "action", "action": "mpAdminSelect"}]
     node = group(ident, {"position": keyword("relative"), "display": keyword("none"), "width": length(width),
                          "height": length(MATCH_LIST_ROW_H), "margin-bottom": length(1), "flex-shrink": number(0)},
-                 [band, chosen, rail, content], control={"role": "button", "label": PLACEHOLDER, "event": event, "states": states})
+                 [band, chosen, rail, content], control={"role": "button", "label": PLACEHOLDER, "event": event, "states": states,
+                                                       "context": {"state": f"{state}.identity"}})
     doc.bind(f"{ident}.display", ident, "display",
              {"op": "select", "args": [{"op": "<", "args": [row, {"state": "mp.admin.player.count"}]}, "block", "none"]})
     return node, ident
@@ -190,7 +196,7 @@ def check_labels(page_width: float, right_w: float, apply_w: float, left_x: floa
         for language, text in any_text(key).items():
             if b.text_width("marine", text, 20) > room - 46 - 20:
                 over[(key, language)] = round(b.text_width("marine", text, 20))
-    for key, room in (*((key, right_w) for key in ("#str_231291", "#str_231292", "#str_231293", "#str_231294")),
+    for key, room in (*((key, right_w) for key in ("#str_231291", "#str_231292", "#str_231293", "#str_231294", "#str_231577")),
                       ("#str_231294", apply_w), ("#str_231295", apply_w)):
         for language, text in any_text(key).items():
             if b.text_width("lowpixel", text, 14) > room - 26:
@@ -226,14 +232,22 @@ def admin_page(doc: Document, index: int, ident: str, width: float, height: floa
         "mp.admin.notice": {"type": "string", "initial": ""},
         "mp.admin.player.count": {"type": "number", "initial": 0},
         "mp.admin.player.selected": {"type": "number", "initial": -1},
+        "mp.admin.client": {"type": "number", "initial": -1},
+        "mp.admin.identity": {"type": "string", "initial": ""},
+        "card.admin_client": {"type": "number", "initial": -1},
+        "card.admin_identity": {"type": "string", "initial": ""},
         "mp.server.name": {"type": "string", "initial": ""},
         "mp.server.address": {"type": "string", "initial": ""},
         # The adapter keeps this: a field holds text not yet entered.
         "ui.numberDraftsPending": {"type": "boolean", "initial": False},
         **{f"mp.admin.console{line}": {"type": "string", "initial": ""} for line in range(CONSOLE_LINES)},
     })
-    for verb in ("mpAdminPass", "mpAdminSelect", "mpAdminBans", "mpAdminConsole", *(verb for _name, verb in (*ACTIONS, APPLY))):
+    for verb in ("mpAdminPass", "mpAdminBans", "mpAdminConsole", APPLY[1]):
         doc.session(verb, verb)
+    for verb in ("mpAdminSelect", *(verb for _name, verb in ACTIONS)):
+        prefix = "card.admin_" if verb == "mpAdminSelect" else "mp.admin."
+        doc.actions[verb] = {"operation": "session.menu", "arguments": {
+            "command": verb, "client": {"state": prefix + "client"}, "identity": {"state": prefix + "identity"}}}
     doc.actions["adminEditField"] = {"operation": "ui.numberDrafts.focus", "arguments": {}}
     valid = {"state": "mp.admin.valid"}
     controls: list = []
@@ -318,8 +332,13 @@ def admin_page(doc: Document, index: int, ident: str, width: float, height: floa
     actions = []
     for slot, (name, verb) in enumerate(ACTIONS):
         node = f"admin-{name}"
-        actions.append(action_plate(doc, node, f"mp.admin.{name}", right_w, slot * SLOT_PITCH, f"admin_{name}",
-                                    [{"op": "action", "action": verb}]))
+        # A confirmed action captures the player it will name when it asks.
+        steps = ([{"op": "setState", "values": {"card.admin_confirm_client": {"state": "mp.admin.client"},
+                                                "card.admin_confirm_identity": {"state": "mp.admin.identity"},
+                                                "card.admin_confirm_name": {"state": f"mp.admin.{name}.detail"}}},
+                  {"op": "call", "event": f"{confirm_modal(name)}Show"}] if name in CONFIRMED else [{"op": "action", "action": verb}])
+        actions.append(action_plate(doc, node, f"mp.admin.{name}", right_w, slot * SLOT_PITCH, f"admin_{name}", steps))
+        next(child for child in actions[-1]["children"] if child["id"] == node)["control"]["context"] = {"state": "mp.admin.identity"}
         controls.append(node)
     # View ban list asks for the list, then opens PLAYER BAN LIST.
     doc.events["admin_bans"] = [{"op": "action", "action": "mpAdminBans"}, {"op": "call", "event": "banModalShow"}]
@@ -392,16 +411,73 @@ def admin_page(doc: Document, index: int, ident: str, width: float, height: floa
     page = page_group(doc, index, ident, width, height, [gate, live], controls)
     # Opening the page focuses the password until the player is an admin,
     # then the section shown.
+    # On Players the chosen player's row takes the focus, which scrolls it
+    # into view, as the Players page reveals its selected row.
+    chosen = [{"op": "if", "condition": {"op": "==", "args": [{"state": "mp.admin.player.selected"}, row]},
+               "then": [{"op": "focus", "control": f"admin-player-{row}"}]} for row in range(PLAYERS)]
     focus_steps: list = []
     for position in reversed(range(len(SECTIONS))):
+        steps = [{"op": "focus", "control": f"admin-tab-{SECTIONS[position]}"}, *(chosen if SECTIONS[position] == "players" else [])]
         focus_steps = [{"op": "if", "condition": {"op": "==", "args": [{"state": "card.admin_section"}, position]},
-                        "then": [{"op": "focus", "control": f"admin-tab-{SECTIONS[position]}"}], **({"else": focus_steps} if focus_steps else {})}]
+                        "then": steps, **({"else": focus_steps} if focus_steps else {})}]
     focus = [{"op": "if", "condition": valid, "then": focus_steps, "else": [{"op": "focus", "control": "admin-password"}]}]
     return page, focus
 
 
+def confirm_modal(name: str) -> str:
+    return f"admin{name.capitalize()}Modal"
+
+
+def confirm_modals(doc: Document) -> list:
+    """Kick's and Ban's confirmations: the stock modal titled as the plate, its
+    question and under it the player's name as the dialog captured it. Yes
+    sends the action for that captured player (the game refuses it if they
+    have left or their slot was taken); No and back cancel. Above 100 % text
+    the question takes the lines the running language needs and the dialog
+    grows with it, as the Arena's reset question does."""
+    from build_retained_screens import (LARGER, absolute, confirmation, per_language, text_buckets, text_source, text_sum,
+                                        text_times, wrapped_lines)
+    doc.state.update({"card.admin_confirm_client": {"type": "number", "initial": -1},
+                      "card.admin_confirm_identity": {"type": "string", "initial": ""},
+                      "card.admin_confirm_name": {"type": "string", "initial": ""}})
+    text_source(doc)
+    modals = []
+    for name, verb in ACTIONS:
+        if name not in CONFIRMED:
+            continue
+        title, question = CONFIRMED[name]
+        modal = confirm_modal(name)
+        confirmed = f"{verb}Confirmed"
+        doc.actions[confirmed] = {"operation": "session.menu", "arguments": {
+            "command": verb, "client": {"state": "card.admin_confirm_client"}, "identity": {"state": "card.admin_confirm_identity"}}}
+        body_w = CONFIRM_W - 66
+        counts = wrapped_lines((question,), "lowpixel", 17, body_w)
+        lines = text_buckets({scale: per_language(doc, {language: found[scale] for language, found in counts.items()}) for scale in (1.5, 2)})
+        base = max(found[1] for found in counts.values())
+        if base > 2:
+            raise SystemExit(f"{modal}: the question needs {base} lines at 100 %; the dialog holds two and the name")
+        needed = text_times({"op": "*", "args": [lines, 22]})
+        ask = label(f"{modal}-question", question, {**absolute(left=33, top=71, width=body_w, height=44),
+                                                     **typeface("lowpixel", 17, 22, [1, 1, 1, 0.8])})
+        doc.bind(f"text.{modal}-question.height", f"{modal}-question", "height",
+                 {"op": "select", "args": [LARGER, {"op": "max", "args": [44, needed]}, 44]})
+        who = label(f"{modal}-name", PLACEHOLDER, {**absolute(left=33, top=71 + 44, width=body_w, height=22),
+                                                    **typeface("lowpixel", 17, 22, rgb(VALUE)), "white-space": keyword("nowrap"),
+                                                    "overflow": keyword("hidden")})
+        doc.bind(f"{modal}-name.text", f"{modal}-name", "text", {"state": "card.admin_confirm_name"})
+        doc.bind(f"text.{modal}-name.top", f"{modal}-name", "top",
+                 {"op": "select", "args": [LARGER, {"op": "+", "args": [71, {"op": "max", "args": [44, needed]}]}, 115]})
+        doc.bind(f"text.{modal}-name.height", f"{modal}-name", "height", {"op": "select", "args": [LARGER, text_times(22), 22]})
+        doc.events[f"{modal}Yes"] = [{"op": "call", "event": f"{modal}Hide"}, {"op": "action", "action": confirmed}]
+        modals.append(confirmation(doc, modal, title, PLACEHOLDER, None, yes_event=f"{modal}Yes", contents=[ask, who],
+                                   contents_grow=text_sum({"op": "max", "args": [0, text_sum(-44, needed)]}, text_times(22), -22)))
+    return modals
+
+
 def admin_modals(doc: Document) -> list:
-    """The Admin page's dialog: PLAYER BAN LIST over the game's list
+    """The Admin page's dialogs: PLAYER BAN LIST over the game's list
     (mp.admin.ban*), its rows choosing through mpAdminBanPick and REMOVE BAN
-    lifting the chosen ban through mpAdminUnban."""
-    return [ban_list_modal(doc, prefix="mp.admin", pick_key="card.admin_ban_pick", pick_verb="mpAdminBanPick", remove_verb="mpAdminUnban")]
+    lifting the chosen ban through mpAdminUnban; and Kick's and Ban's
+    confirmations."""
+    return [ban_list_modal(doc, prefix="mp.admin", pick_key="card.admin_ban_pick", pick_verb="mpAdminBanPick", remove_verb="mpAdminUnban"),
+            *confirm_modals(doc)]

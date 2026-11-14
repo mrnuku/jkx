@@ -36,7 +36,8 @@ struct GameEndpoint {
     escReply_t HandleESC(idUserInterface** gui){++calls;*gui=&guiEndpoint;auto call=std::move(callback);if(call)call();return reply;}
 };
 struct ConsoleEndpoint {
-    std::function<void()> callback,closeCallback;bool consumes=false;
+    std::function<void()> callback,closeCallback;bool consumes=false,active=false;
+    bool Active() const{return active;}
     void Close(){auto call=std::move(closeCallback);if(call)call();}
     bool ProcessEvent(const sysEvent_t*,bool){auto call=std::move(callback);if(call)call();return consumes;}
 } consoleObject,*console=&consoleObject;
@@ -48,6 +49,8 @@ public:
     bool RetainedHomeInputBlocked() const{return false;}
     // The Single Player sub-page change is covered by the retained screens suite.
     bool RetainedSubpageEvent(const sysEvent_t*){return false;}
+    // So is the CONTROLS page's wait for a key.
+    bool RetainedControlsKey(const sysEvent_t*){return false;}
     // So is the multiplayer card, which never covers a menu here.
     idUserInterface* guiRetainedMultiplayer=nullptr;bool RetainedMultiplayerCovers() const{return false;}
     bool RetainedSummaryChatEvent(const sysEvent_t*){return false;}

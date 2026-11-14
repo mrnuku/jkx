@@ -34,6 +34,34 @@ struct renderWindowServices_s;
 // per-slot frame synchronization (frames in flight)
 static const int VK_FRAMES_IN_FLIGHT = 2;
 
+// vkCmdSetScissor for view-derived rectangles. A tiled capture shifts its
+// views by tr.viewportOffset, as OpenGL does, so their rectangles can start
+// left of or above the attachment; Vulkan forbids negative scissor offsets,
+// so the part outside is cut off, which rasterizes exactly the same pixels.
+static inline void vkCmdSetScissorClamped( VkCommandBuffer cmd, uint32_t firstScissor,
+		uint32_t scissorCount, const VkRect2D *scissors ) {
+	VkRect2D clamped[ 4 ];
+	if ( scissorCount == 0 || scissorCount > 4 ) {
+		vkCmdSetScissor( cmd, firstScissor, scissorCount, scissors );
+		return;
+	}
+	for ( uint32_t i = 0; i < scissorCount; ++i ) {
+		VkRect2D rect = scissors[ i ];
+		if ( rect.offset.x < 0 ) {
+			const uint32_t cut = static_cast<uint32_t>( -static_cast<int64_t>( rect.offset.x ) );
+			rect.extent.width = rect.extent.width > cut ? rect.extent.width - cut : 0;
+			rect.offset.x = 0;
+		}
+		if ( rect.offset.y < 0 ) {
+			const uint32_t cut = static_cast<uint32_t>( -static_cast<int64_t>( rect.offset.y ) );
+			rect.extent.height = rect.extent.height > cut ? rect.extent.height - cut : 0;
+			rect.offset.y = 0;
+		}
+		clamped[ i ] = rect;
+	}
+	vkCmdSetScissor( cmd, firstScissor, scissorCount, clamped );
+}
+
 // Explicit startup fault injection, inactive during normal rendering.
 bool VK_Device_InjectStartupFailure( int stage );
 
@@ -73,17 +101,29 @@ typedef struct vkDeviceContext_s {
 	bool				surfaceLost;
 
 	VkInstance			instance;
+	// OpenXR's runtime created the instance and the device (render API 32
+	// module services), on the GPU the headset renders with
+	bool				instanceFromVR;
+	bool				deviceFromVR;
 	VkDebugUtilsMessengerEXT debugMessenger;
 	VkSurfaceKHR		surface;
 	VkPhysicalDevice	physicalDevice;
 	// enumeration index of the admitted device (r_vkDevice uses the same order)
 	uint32_t			physicalDeviceIndex;
+	char				physicalDeviceId[33];
 	VkPhysicalDeviceProperties deviceProperties;
 	// Fixed for the device lifetime. Zero retains the driver's native pattern.
 	// All multisample pipelines and depth-image transitions use the same pattern.
 	VkSampleCountFlags sampleLocationCounts;
 	bool				depthClampSupported;
+	// Clip-space z follows OpenGL's [-w, w] in hardware
+	// (VK_EXT_depth_clip_control negativeOneToOne on every graphics pipeline):
+	// projections are then used unmodified, and window depth rounds exactly as
+	// glDepthRange(0, 1) does. Fixed for the device lifetime.
+	bool				depthClipNegativeOneToOne;
 	bool				depthBoundsSupported;
+	// Opt-in diagnostic feature, fixed for the device lifetime.
+	bool				pipelineStatisticsEnabled;
 	// line widths and point sizes other than 1, for the debug tools
 	// (glLineWidth / glPointSize); both optional, 1 when missing
 	bool				wideLinesSupported;
@@ -220,14 +260,14 @@ bool	VK_Device_InitLoader( void );
 // admission (loader, instance, surface, no candidate) is not specific to a GPU.
 typedef struct vkDeviceAttempt_s {
 	bool				admitted;
-	bool				automatic;		// r_vkDevice -1
+	bool				automatic;		// no diagnostic index or explicit UUID preference
 	uint32_t			index;
 	char				deviceName[ VK_MAX_PHYSICAL_DEVICE_NAME_SIZE ];
 } vkDeviceAttempt_t;
 
 // full bring-up through the window services: instance (+validation when
 // r_vkValidation), surface, device selection honoring r_vkDevice, queues,
-// swapchain, per-frame sync. Automatic selection starts at firstCandidate.
+// swapchain, per-frame sync. firstCandidate is a high-performance preference rank.
 // Returns false with everything torn down on any failure so the loader's
 // fail-closed ladder stays reachable; attempt says how far it got.
 bool	VK_Device_Init( const renderWindowServices_s *windowServices, uint32_t firstCandidate,
@@ -273,11 +313,20 @@ void	VK_Device_RecordPipelineCreation( uint64 microseconds );
 void	VK_Device_PersistPipelineCache( const char *reason );
 void	VK_Device_PrintPipelineInfo( void );
 
+// Presented-frame timing (r_vkPresentTiming, VK_KHR_present_wait): the id to
+// chain on the next present (0 = none, timing is off or between swapchains),
+// and the report that the present carrying it was queued.
+uint64_t	VK_PresentTiming_NextId( void );
+void		VK_PresentTiming_Presented( uint64_t id );
+
 // Called before each frame's acquisition. r_vkPresentationFailureTest 3 takes
 // every swapchain image the presentation engine would hand out, as a display
 // that is off withholds them; clearing the drill rebuilds the swapchain to
 // return them. False when that rebuild fails.
 bool	VK_Device_ServiceWithheldImages( void );
+// Main thread, after joining a frame: service window/surface recovery that the
+// worker requested. A failed acquire never calls SDL from the render thread.
+void	VK_Device_CompleteThreadedRecovery( void );
 
 typedef void ( *vkImmediateRecord_t )( VkCommandBuffer cmd, void *user );
 // records upload commands into the shared upload command buffer, opening a

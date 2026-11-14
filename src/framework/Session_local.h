@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 #define __SESSIONLOCAL_H__
 #include "NativeInputPublications.h"
 #include "JKXMovieTransport.h"
+#include "PresentationPacing.h"
 
 /*
 
@@ -141,6 +142,25 @@ struct demoLibraryEntry_t {
 	idStr					details;
 };
 
+// A v11 or v12 render demo's time at a frame index: each recorded frame is
+// USERCMD_PER_DEMO_FRAME tics at the recording's tic rate (Session_demo.cpp).
+// v13 frames carry their own times instead.
+int Session_RenderDemoFramesToMS( int frames, int userCmdHz );
+
+// A level's localized name from its map declaration, or the map path when it
+// has none (Session.cpp).
+idStr Session_LevelDisplayName( const char *map, const char *entityFilter );
+
+#ifndef ID_DEDICATED
+// True for a save made on a level of the campaign not running, which a mod's
+// shared save folder can hold (Session.cpp).
+bool Session_SaveMapFromOtherCampaign( const char *map );
+#endif
+
+// False, with the player-facing reason, when a campaign render demo was
+// recorded in another game directory than the active one (Session_demo.cpp).
+bool Session_RenderDemoContentMatches( const char *path, idStr &reason );
+
 // Whether the legacy browser's filter (all, mvd, render, legacy or
 // incomplete) shows an entry, and an entry's text for the retained page.
 bool Session_DemoEntryMatchesFilter( const demoLibraryEntry_t &entry, const char *filter );
@@ -154,21 +174,18 @@ typedef enum {
 	OPENQ4_FRAME_BOUND_UNCAPPED
 } openq4FramePacingBound_t;
 
-enum {
-	OPENQ4_FRAME_PACING_HISTOGRAM_BINS = 66,
-	OPENQ4_FRAME_PACING_HISTOGRAM_OVERFLOW = OPENQ4_FRAME_PACING_HISTOGRAM_BINS - 1
-};
-
+// Frame intervals run on the high-resolution clock from the start of one
+// presentation frame to the next, binned at 50 us (PresentationPacing.h).
 typedef struct {
 	bool						valid;
 	bool						multiplayer;
 	int							frameSampleCount;
-	int							lastFrameMsec;
+	float						lastFrameMsec;
 	float						avgFrameMsec;
 	float						avgFrameHz;
-	int							minFrameMsec;
-	int							maxFrameMsec;
-	int							frameMsecHistogram[OPENQ4_FRAME_PACING_HISTOGRAM_BINS];
+	float						minFrameMsec;
+	float						maxFrameMsec;
+	int							frameIntervalBins[openq4::FRAME_PACING_BINS];
 	int							lastTicDelta;
 	float						avgTicsPerFrame;
 	int							lastGameTics;
@@ -181,16 +198,25 @@ typedef struct {
 	float						avgWakeJitterMsec;
 	int							swapInterval;
 	int							presentationCap;
+	float						refreshHz;			// the window's display, 0 when unknown
 	openq4AsyncTimingStats_t	asyncStats;
 	openq4FramePacingBound_t	boundMode;
 } openq4FramePacingStats_t;
+
+// A frame-interval percentile since framePacingReset, in milliseconds.
+float Session_GetFramePacingPercentileMsec( const openq4FramePacingStats_t &stats, int percentile );
 
 // The retained sub-page a change of menu level goes to or comes back from.
 typedef enum {
 	RETAINED_SUBPAGE_CAMPAIGN,		// Single Player's Campaign
 	RETAINED_SUBPAGE_ARENA,			// Single Player's Arena
 	RETAINED_SUBPAGE_CREATE_SERVER,	// Multiplayer's Create Server
-	RETAINED_SUBPAGE_JOIN_GAME		// Multiplayer's Join Game, the server browser
+	RETAINED_SUBPAGE_JOIN_GAME,		// Multiplayer's Join Game, the server browser
+	RETAINED_SUBPAGE_DEMOS,			// Multiplayer's Demos, the demo library
+	RETAINED_SUBPAGE_SETTINGS_CONTROLS,	// Settings' CONTROLS
+	RETAINED_SUBPAGE_SETTINGS_GAME,	// Settings' GAME OPTIONS
+	RETAINED_SUBPAGE_SETTINGS_AUDIO,	// Settings' AUDIO
+	RETAINED_SUBPAGE_SETTINGS_SYSTEM	// Settings' DISPLAY, the SYSTEM page
 } retainedSubpage_t;
 
 // Player- or server-supplied text for a retained screen (Session.cpp): escapes,
@@ -204,13 +230,21 @@ const char *Session_SkillName( int skill );
 idStr Session_RetainedPlayTime( int seconds );
 idStr Session_RetainedList( const char *first, const char *second );
 
-const int RENDER_DEMO_DEFAULT_FPS = 30;
-
-ID_INLINE bool Session_ValidRenderDemoFrameRate( int framesPerSecond ) {
-	return framesPerSecond > 0 && framesPerSecond <= USERCMD_HZ && USERCMD_HZ % framesPerSecond == 0;
-}
+const int USERCMD_PER_DEMO_FRAME	= 2;		// tics per frame of a render demo before v13
 const int CONNECT_TRANSMIT_TIME		= 1000;
 const int MAX_LOGGED_USERCMDS		= 60*60*60;	// one hour of single player, 15 minutes of four player
+
+// A notice's status symbol (idSessionLocal::retainedNotice_t::kind), as the
+// notice layer draws it (tools/ui/retained_notices.py), and what its action
+// undoes (::undo).
+enum {
+	RETAINED_NOTICE_FAVORITE = 1,		// the favorite's star
+	RETAINED_NOTICE_CONTROLLER = 2		// a controller crossed out
+};
+enum {
+	RETAINED_NOTICE_UNDO_NONE,
+	RETAINED_NOTICE_UNDO_FAVORITE		// puts a server back among the favorites
+};
 
 class idSessionLocal : public idSession {
 public:
@@ -236,6 +270,7 @@ public:
 
 	virtual void		Frame();
 	void				HandleAppResume( bool afterMapLoad );
+	void				HandleVRFocusLoss();
 
 	virtual bool		IsMultiplayer();
 	virtual bool		IsLoadingSaveGame() const { return loadingSaveGame; }
@@ -256,17 +291,24 @@ public:
 	virtual void		ExitMenu();
 	virtual void		GuiFrameEvents();
 	virtual void		SetGUI( idUserInterface *gui, HandleGuiCommand_t handle );
-	void OpenCampaignSelector( bool campaigns, bool fromArena = false );
-	void SelectCampaign( const char *campaign, bool start = false );
+	void OpenCampaignSelector( bool campaigns, bool fromArena = false, bool fromChapters = false );
+	// A campaign entered: its game started, its levels (chapters), or else its
+	// difficulty page, after any engine reload into its game directory.
+	void SelectCampaign( const char *campaign, bool start = false, bool chapters = false );
 	bool OpenRetainedCampaignSkill();
+	bool OpenRetainedCampaignChapters();
 	// The active campaign's chapters: every level in campaign order, each
 	// unlocked once the player reaches it (Session.cpp).
 	void RecordCampaignChapter();
 	void PublishCampaignChapters( idUserInterface *gui, int select = -1 );
+	// Its first level's levelshot and the furthest reached one's.
+	void CampaignSummaryShots( idStr &first, idStr &furthest );
 	bool StartCampaignChapter( int chapter );
 	bool HandleStockCampaignCommand( idUserInterface *gui, const char *menuCommand );
-	void BeginRetainedCampaignSkill( idUserInterface *from, const char *campaign, bool back = false );
-	// Single Player's retained Arena sub-page (guis/menu/arena.q4ui): the
+	// The change between Campaign and a fourth-level child: its difficulty
+	// page, or its levels with `chapters`; `back` climbs to Campaign.
+	void BeginRetainedCampaignSkill( idUserInterface *from, const char *campaign, bool back = false, bool chapters = false );
+	// Single Player's retained Arena sub-page (guis/menu/arena.rui): the
 	// Arena campaign's browser where it can present (NULL: the stock one
 	// presents), and the page while it is loaded, which the campaign
 	// publishes into.
@@ -285,6 +327,9 @@ public:
 	// Whether menu input reaches a retained view: the home screen over the
 	// legacy menu, or an active retained document such as the SYSTEM page.
 	bool				RetainedInputTarget() const;
+	// The retained view that takes the menu input now, as MenuEvent routes it,
+	// or NULL while none does or a change between menu levels holds it.
+	idUserInterface *	RetainedStickTarget() const;
 	bool				RetainedHomeInputBlocked() const;
 	void				RetainedHomeFrameEvent();
 	void				DrawRetainedHome( int presentationTime );
@@ -311,6 +356,7 @@ public:
 	// Starts parsing PreloadRetainedScreens' documents on the job system's
 	// workers, while the stock menus load.
 	void				PrefetchRetainedScreens();
+	void				PrefetchRetainedNextPages();
 	void				PrepareRetainedLevel( const char *mapPath, bool multiplayer );
 	// As a map change begins, starts parsing the level's retained documents on
 	// the job system's workers: the pages PrepareRetainedLevel loads, and the
@@ -364,7 +410,7 @@ public:
 	void				PresentRetainedSubpage( bool deeper, retainedSubpage_t subpage );
 	void				UpdateRetainedSubpage();
 	bool				RetainedSubpageEvent( const sysEvent_t *event );
-	// The retained Load Game page (guis/menu/loadgame.q4ui): LOAD GAME on the
+	// The retained Load Game page (guis/menu/loadgame.rui): LOAD GAME on the
 	// title and the Marine pause hands off to it as to a stock page.
 	bool				BeginRetainedPage( const char *request );
 	void				UpdateRetainedPage();
@@ -377,26 +423,31 @@ public:
 	void				PublishRetainedLoadRows( idUserInterface *gui );
 	void				PublishRetainedLoadSave( idUserInterface *gui, const char *error );
 	void				HandleRetainedLoadRequest( idUserInterface *gui, const char *request );
-	// The retained Save Game page (guis/menu/savegame.q4ui): SAVE GAME on the
+	// The retained Save Game page (guis/menu/savegame.rui): SAVE GAME on the
 	// Marine pause hands off to it the same way. RetainedPageActive is true
 	// while either page presents.
 	bool				RetainedPageActive() const;
+	// A retained page one of those pages leads to: a settings sub-page, or the
+	// Arena, Create Server, Join Game or Demos page.
+	bool				RetainedChildPageActive() const;
 	void				PublishRetainedSavePage( idUserInterface *gui, int select );
 	void				PublishRetainedSaveSelection( idUserInterface *gui, bool name );
 	void				HandleRetainedSaveRequest( idUserInterface *gui, const char *request );
 	bool				RetainedSaveGame( idUserInterface *gui, const char *name );
-	// The retained Restart Level page (guis/menu/restartlevel.q4ui), which
+	// The retained Restart Level page (guis/menu/restartlevel.rui), which
 	// RESTART LEVEL on the Marine pause hands off to the same way.
 	void				HandleRetainedRestartRequest( idUserInterface *gui, const char *request );
-	// The retained Demos page (guis/menu/demos.q4ui), which the title's DEMOS
+	// The retained Demos page (guis/menu/demos.rui), which the title's DEMOS
 	// hands off to the same way: the library, filtered, a page at a time.
 	void				PublishRetainedDemosPage( idUserInterface *gui, const char *selectPath, int selectRow, const char *error );
 	void				PublishRetainedDemoRows( idUserInterface *gui );
 	void				PublishRetainedDemoSelection( idUserInterface *gui, const char *error );
 	void				HandleRetainedDemosRequest( idUserInterface *gui, const char *request );
+	idUserInterface *	RetainedDemosPage();
+	void				OpenRetainedDemos();
 	// The Arena page's verbs, which run the Arena campaign's own commands.
 	void				HandleRetainedArenaRequest( idUserInterface *gui, const char *request );
-	// The retained Multiplayer page (guis/menu/multiplayer.q4ui), which the
+	// The retained Multiplayer page (guis/menu/multiplayer.rui), which the
 	// title's MULTIPLAYER hands off to: its sections open the stock pages
 	// after its departure, and their Back presents it again (multiplayerOpen);
 	// back from a sub-page it returns onto that sub-page's section.
@@ -404,7 +455,20 @@ public:
 	bool				OpenRetainedMultiplayerPage( const char *section = NULL );
 	void				HandleRetainedMultiplayerPageRequest( idUserInterface *gui, const char *request );
 	void				UpdateRetainedMultiplayerPage();
-	// The retained Create Server sub-page (guis/menu/createserver.q4ui), which
+	bool				OpenRetainedPlayerSetup( idUserInterface *gui );
+	bool				PublishRetainedPlayerSetup( idUserInterface *gui, bool rebuild = false );
+	void				HandleRetainedPlayerSetupRequest( idUserInterface *gui, const char *payload );
+	// The right stick (section 13.5), its deflection -1..1 held for `seconds`:
+	// y scrolls the view's detail area and x turns Player Setup's preview, as
+	// its Rotation row does. Whether anything moved.
+	bool				RetainedDetailStick( idUserInterface *gui, float x, float y, float seconds );
+	bool				TurnRetainedPlayerSetup( idUserInterface *gui, float x, float seconds );
+	idUserInterface *	RetainedSettingsPage();
+	bool				OpenRetainedSettingsPage( const char *section = NULL );
+	void				HandleRetainedSettingsPageRequest( idUserInterface *gui, const char *request );
+	void				UpdateRetainedSettingsPage();
+	bool				RetainedSettingsParent() const;
+	// The retained Create Server sub-page (guis/menu/createserver.rui), which
 	// CREATE SERVER on the Multiplayer page goes deeper to: the session owns
 	// its settings and publishes them (create.*), and CREATE SERVER starts the
 	// server as the stock page's does.
@@ -415,7 +479,7 @@ public:
 	void				PublishRetainedCreateBans( idUserInterface *gui );
 	void				HandleRetainedCreateServerRequest( idUserInterface *gui, const char *request );
 	bool				StartMenuServer();
-	// The retained Join Game sub-page (guis/menu/joingame.q4ui), which JOIN
+	// The retained Join Game sub-page (guis/menu/joingame.rui), which JOIN
 	// GAME on the Multiplayer page goes deeper to: the session lists the
 	// server scan's servers (join.*) as the scan finds them, and JOIN SERVER
 	// connects to the chosen one.
@@ -424,6 +488,35 @@ public:
 	void				PublishRetainedJoinGame( idUserInterface *gui );
 	void				PublishRetainedJoinDetail( idUserInterface *gui );
 	void				UpdateRetainedJoinGame();
+	bool				RetainedAudioAvailable() const;
+	bool				OpenRetainedAudio();
+	void				OpenRetainedAudioRoute();
+	void				ReturnRetainedAudio();
+	void				PublishRetainedAudio( idUserInterface *gui );
+	void				HandleRetainedAudioRequest( idUserInterface *gui, const char *request );
+	bool				RetainedGameAvailable() const;
+	bool				OpenRetainedGame();
+	void				OpenRetainedGameRoute( bool fromMultiplayer = false );
+	void				ReturnRetainedGame();
+	void				PublishRetainedGame( idUserInterface *gui );
+	void				HandleRetainedGameRequest( idUserInterface *gui, const char *request );
+	bool				RetainedControlsAvailable() const;
+	bool				OpenRetainedControls();
+	void				OpenRetainedControlsRoute( bool fromMultiplayer = false );
+	void				ReturnRetainedControls();
+	void				PublishRetainedControls( idUserInterface *gui );
+	void				HandleRetainedControlsRequest( idUserInterface *gui, const char *request );
+	bool				SaveForSuspension( void );
+	// Single player carried across a renderer restart, which is an engine reload.
+	bool				CanSaveForRendererRestart( void ) const;
+	bool				SaveForRendererRestart( void );
+	void				QueueRendererRestart( void );
+	bool				RetainedControlsKey( const sysEvent_t *event );
+	void				PushRetainedNotice( const char *text, int kind, const char *action, const char *subject, int undo,
+							bool persistent );
+	void				ResolveRetainedNotices( int kind );
+	void				UpdateRetainedNotices();
+	void				HandleRetainedNoticeAction( idUserInterface *gui, int slot );
 	// The stock browser's server tooltip, kept for the hovered row while the
 	// classic main menu runs (idServerScan::GUIUpdateHover).
 	void				UpdateBrowserTooltip();
@@ -439,6 +532,7 @@ public:
 		LOADGAME_FAILURE_UNREADABLE,	// missing, or unreadable
 		LOADGAME_FAILURE_DAMAGED,		// truncated, damaged or from an incompatible version
 		LOADGAME_FAILURE_MAP,		// its level is not installed
+		LOADGAME_FAILURE_PLATFORM,	// another platform's build wrote it (wire ABI)
 		LOADGAME_FAILURE_RESTORE		// semantic restore failed after map teardown
 	};
 	loadGameFailure_t	loadGameFailure;
@@ -448,6 +542,9 @@ public:
 	// while it is open over a match; the game keeps the menu, its state and
 	// its commands, and publishes the card's mp.* keys.
 	bool				RetainedMultiplayerCovers() const;
+	// The menu GUI that ProcessEvent actually delivers input to (a retained
+	// screen covering guiActive receives it instead of guiActive).
+	idUserInterface *	MenuInputGUI() const;
 	void				UpdateRetainedMultiplayer();
 	void				RetainedMultiplayerFrameEvent();
 	void				RetireRetainedMultiplayer( bool release );
@@ -489,7 +586,7 @@ public:
 	const openq4FramePacingStats_t &GetFramePacingStats( void ) const { return framePacingStats; }
 	void				ResetFramePacingStats( void );
 	void				PrintFramePacingSnapshot( const char *reason = NULL ) const;
-	void				SampleMultiplayerFramePacing( int frameStartMsec );
+	void				SampleMultiplayerFramePacing( void );
 	void				RunTimedWaitBoxPacingTest( int durationMsec, bool network, const char *reason = NULL );
 	void				RunTimedMessageBoxPacingTest( int durationMsec, bool network, const char *reason = NULL );
 
@@ -521,6 +618,7 @@ public:
 	// restarts the running single-player level from its beginning at a difficulty
 	bool				RestartLevelAtSkill( int skill );
 	bool				SaveGame(const char *saveName = NULL, saveType_t saveType = ST_REGULAR);
+	bool FinishPendingSave( bool wait );
 	bool				DeleteGame(const char *saveName);
 
 	const char			*GetAuthMsg( void );
@@ -598,15 +696,13 @@ public:
 
 	int					latchedTicNumber;	// set to com_ticNumber each frame
 	int					lastGameTic;		// while latchedTicNumber > lastGameTic, run game frames
-	int					lastDemoTic;
-	int						 renderDemoTicsPerFrame;
 	bool				syncNextGameFrame;
 	bool				syncNextGameFrameAwaitingAsyncTicLog;
 	bool				cinematicStateValid;
 	bool				cinematicActive;
 	openq4FramePacingStats_t framePacingStats;
-	unsigned long long	framePacingWindowMsec;
-	int					framePacingLastFrameMsec;
+	double				framePacingWindowMsec;
+	double				framePacingLastFrameClock;
 	int					framePacingLastLatchedTic;
 	openq4FramePacingBound_t framePacingLastLoggedBound;
 	int					framePacingLastLoggedSampleCount;
@@ -654,7 +750,7 @@ public:
 	bool				retainedSubpageDeeper;	// going to the sub-page, or back to the page
 	int					retainedSubpageBegan;	// presentation time the change began
 	int					retainedSubpageUntil;	// presentation time of the hand-over
-	int                     retainedDetailTarget = 0; // 0: normal level change, 1: skill, 2: campaign parent
+	int                     retainedDetailTarget = 0; // 0: normal level change, 1: skill, 2: campaign parent, 3: chapters, 4: campaign parent onto CHAPTERS
 	idStr                   retainedDetailCampaign;
 	bool                    wipeToBlack = false;
 	int                     wipeFadeStarted = 0, wipeFadeDuration = 0;
@@ -715,11 +811,13 @@ public:
 	idUserInterface *	guiRetainedEscape;
 	idUserInterface *	guiRetainedWelcome;
 	idUserInterface *	guiRetainedSummary;
+	idUserInterface *	guiRetainedBuy;
 	// The single-player Arena's pause card.
 	idUserInterface *	guiRetainedArenaPause;
 	idUserInterface *	guiRetainedMultiplayer;
 	idUserInterface *	retainedMultiplayerTarget;		// the game GUI the cover was last decided for
 	bool				retainedMultiplayerSummary;		// the card covers the summary
+	bool				retainedMultiplayerBuy;			// the card covers the buy menu
 	bool				retainedSummaryTyping;
 	int					retainedSummaryCaret;			// a byte offset into the stock summary's chattext
 	bool				retainedMultiplayerWelcome;
@@ -757,6 +855,15 @@ public:
 	int					retainedMpPageDest;		// the stock Multiplayer page it is leaving for (0: none)
 	int					retainedMpPageLeft;		// the stock Multiplayer page it last left for, which Back returns from
 	int					retainedMpPageAt;		// presentation time that page takes over
+	idStrList			retainedSetupModels, retainedSetupNames;
+	idStr				retainedSetupCvar, retainedSetupValue, retainedSetupLanguage;
+	unsigned int		retainedSetupCatalog;
+	int					retainedSetupFirst, retainedSetupDeclCount;
+	float				retainedSetupRotation;
+	idUserInterface *	guiRetainedSettingsPage;	// the retained SETTINGS page (NULL until it loads)
+	int					retainedSettingsDest;		// the stock settings panel it is leaving for (0: none)
+	int					retainedSettingsLeft;		// the stock panel it last left for, which Back returns from
+	int					retainedSettingsAt;			// presentation time that panel takes over
 	idUserInterface *	guiRetainedCreate;		// the retained Create Server sub-page (NULL until it loads)
 	struct retainedLevelshot_t {
 		idStr			name;					// a multiplayer map's path, or a picture
@@ -779,13 +886,46 @@ public:
 	idStr				retainedJoinShotMap;	// the map whose levelshot the page shows
 	idStr				retainedJoinShot;		// that levelshot
 	int					retainedJoinDetailRow;	// the page row whose server's details the page holds (-1: none)
+	// A notice of section 13.13 over the retained menus: its text and its
+	// action's label (language-table keys; no action: empty), its status
+	// symbol, what the action undoes (RETAINED_NOTICE_UNDO_*) and on what (a
+	// server's address), whether it stays until resolved, and when it entered
+	// and began to leave (-1: not yet).
+	struct retainedNotice_t {
+		idStr			text;
+		idStr			action;
+		int				kind;
+		idStr			subject;
+		int				undo;
+		bool			persistent;
+		bool			resolved;
+		int				shownAt;
+		int				leavingAt;
+	};
+	idUserInterface *	guiRetainedAudio;			// the retained AUDIO settings page (NULL until it loads)
+	idUserInterface *	retainedAudioParent;		// the screen it returns to, and that screen's handler
+	HandleGuiCommand_t	retainedAudioParentHandle;
+	idUserInterface *	guiRetainedGame;			// the retained GAME OPTIONS settings page (NULL until it loads)
+	idUserInterface *	retainedGameParent;			// the screen it returns to, and that screen's handler
+	HandleGuiCommand_t	retainedGameParentHandle;
+	idUserInterface *	guiRetainedControls;		// the retained CONTROLS settings page (NULL until it loads)
+	idUserInterface *	retainedControlsParent;		// the screen it returns to, and that screen's handler
+	HandleGuiCommand_t	retainedControlsParentHandle;
+	int					retainedControlsCapture;	// the row waiting for a key, or -1
+	int					retainedControlsCaptured;	// the key that ended a wait, until it is released, or -1
+	idList<retainedNotice_t> retainedNotices;	// shown oldest first, then those waiting, as they came
+	bool				retainedNoticesDirty;		// the stack changed since it was published
+	idUserInterface *	retainedNoticesGui;			// the retained menu it was published to
+	idStr				retainedNoticeGamepad;		// in_gamepadFamily as last seen (empty: not yet read)
 	idUserInterface *	guiLoading;
 	idUserInterface *	guiIntro;
 	idUserInterface *	guiGameOver;
 	idUserInterface *	guiTest;
 	idUserInterface *	guiTakeNotes;
 	
-	idUserInterface *	guiMsg;
+	idUserInterface *	guiMsg;						// the message box in use: one of the two below
+	idUserInterface *	guiMsgStock;				// guis/msg.gui
+	idUserInterface *	guiMsgRetained;				// the retained pop-up (NULL until a box needs it)
 	idUserInterface *	guiMsgRestore;				// store the calling GUI for restore
 	idStr				msgFireBack[ 2 ];
 	bool				msgRunning;
@@ -927,11 +1067,85 @@ public:
 	bool				renderDemoSeekMuteOwned;
 	bool				renderDemoSeekRestoreMute;
 	float				renderDemoPlaybackRate;
-	double				renderDemoFrameAccumulator;
 	int					renderDemoStartViewTime;
 	int					renderDemoKnownDurationMS;
 	int					renderDemoSeekTargetMS;
 	int					renderDemoSeekDeadlineMS;
+
+	// Campaign render demos (render demo v11, Session_demo.cpp). A recording
+	// is one file of self-contained segments, one per level it spans: a
+	// single-player map change, save load, death reload or restart suspends
+	// it and the next level starts a new segment. writeDemo is set only while
+	// recording, so nothing is written while a level loads, before the first
+	// level or between levels.
+	enum renderDemoRecordState_t {
+		RENDER_DEMO_RECORD_IDLE,
+		RENDER_DEMO_RECORD_ARMED,		// waiting for the next single-player level
+		RENDER_DEMO_RECORD_RECORDING,
+		RENDER_DEMO_RECORD_SUSPENDED	// between levels
+	};
+	struct renderDemoSegment_t {
+						renderDemoSegment_t() : startFrame( 0 ), startMS( -1 ) {}
+		int				startFrame;		// frames recorded before the segment
+		int				startMS;		// its first frame on the timeline, -1 until known
+		idStr			map;
+		idStr			entityFilter;
+		idStr			reason;			// start, level, load or restart
+	};
+	renderDemoRecordState_t	renderDemoRecordState;
+	idDemoFile *		renderDemoRecordFile;
+	idStr				renderDemoRecordPath;
+	int					renderDemoRecordFrames;
+	int					renderDemoRecordStartMsec;
+	idList<renderDemoSegment_t> renderDemoRecordSegments;
+	idStr				renderDemoNextSegmentReason;	// set by the map change that ends one
+	// The recording's own clock (v13): every gameplay draw is a frame, stamped
+	// with the time since the previous one. Menus, pauses and level loads leave
+	// no frames, so a frame after one of them is one tic after the frame before.
+	int64				renderDemoRecordTimeUS;			// the last frame's time on the timeline
+	double				renderDemoRecordLastFrameClockUS;	// when it was drawn, real time
+	int					renderDemoRecordLastFrameDraw;	// renderDemoDrawSerial it was drawn on
+	int					renderDemoDrawSerial;			// counts idSessionLocal::Draw calls
+
+	// Playback of a v11 recording. Its timeline is the time of its recorded
+	// frames, so it runs on across levels whose game clocks restart: each v13
+	// frame carries its own duration; earlier frames are USERCMD_PER_DEMO_FRAME
+	// tics at the recording's tic rate.
+	bool				renderDemoFrameClock;
+	int					renderDemoUserCmdHz;
+	// Every render demo is paced on the time of its frames: the frame on screen
+	// is the first whose time is past the playback clock, which runs at the
+	// playback rate in real time.
+	bool				renderDemoTimedFrames;			// v13: frames carry DSC_FRAME_TIME
+	int64				renderDemoFrameTimeUS;			// the frame on screen
+	int64				renderDemoPrevFrameTimeUS;		// the frame before it
+	int					renderDemoPendingFrameDeltaUS;	// read for the frame being read, or -1
+	double				renderDemoPlayClockUS;
+	double				renderDemoPlayRealClockUS;		// last real-time sample, < 0 to re-anchor
+	idDict				renderDemoPlayHeader;
+	idList<renderDemoSegment_t> renderDemoPlaySegments;	// from the trailer, then as met
+	int					renderDemoPlaySegment;		// the segment playing, or -1
+	idStr				renderDemoPlayMap;			// the playing segment's map
+	bool				renderDemoLevelLoadOpen;	// a segment's media load is open
+
+	bool				IsRenderDemoRecording() const { return renderDemoRecordState != RENDER_DEMO_RECORD_IDLE; }
+	bool				OpenRenderDemoRecordFile();
+	void				BeginRenderDemoSegment( const char *reason );
+	void				SuspendRenderDemoRecording();
+	void				ContinueRenderDemoAfterMapChange();
+	void				PrintRenderDemoRecordStatus();
+	void				ResetRenderDemoPlaybackSession();
+	bool				ProcessRenderDemoSessionRecord( bool &finished );
+	void				CloseRenderDemoLevelLoad();
+	int					RenderDemoFramesToMS( int frames ) const;
+	int					RenderDemoCurrentTimeMS() const;
+	bool				CompleteRenderDemoFrame();
+	void				SyncRenderDemoPlayClock();
+	double				RenderDemoPlaybackElapsedUS();
+	double				RenderDemoCaptureStepUS() const;
+	void				EndRenderDemoRecordFrame();
+	bool				SeekRenderDemoSegment( int direction );
+	idStr				RenderDemoSegmentLabel() const;
 
 	idUserInterface *	GetActiveMenu();
 
@@ -945,6 +1159,7 @@ public:
 	void				HandleIntroMenuCommands( const char *menuCommand );
 	void				HandleRestartMenuCommands( const char *menuCommand );
 	void				HandleMsgCommands( const char *menuCommand );
+	void				SelectMessageBox( bool retained );
 	void				HandleNoteCommands( const char *menuCommand );
 	void				GetSaveGameList( idStrList &fileList, idList<fileTIME_T> &fileTimes );
 	void				TakeNotes( const char * p, bool extended = false );
@@ -960,7 +1175,7 @@ public:
 	void				SelectRetainedMod( idUserInterface *gui, int row );
 	// After the player dies: the retained restart screen, else the stock one.
 	void				OpenRestartMenu();
-	// The retained Credits page (guis/menu/credits.q4ui), which the title's
+	// The retained Credits page (guis/menu/credits.rui), which the title's
 	// CREDITS hands off to: its lines read from the legacy credits windows.
 	void				PublishRetainedCredits( idUserInterface *page );
 	int					retainedModSelected;
@@ -972,7 +1187,7 @@ private:
 	void				EmitGameAuth( void );
 	bool				IsIAmTheDukeActive( void ) const;
 	void				DrawIAmTheDukeOverlay( void ) const;
-	void				UpdateFramePacingStats( int frameStartMsec, int requestedWaitMsec, int actualWaitMsec, int gameTicsToRun );
+	void				UpdateFramePacingStats( int requestedWaitMsec, int actualWaitMsec, int gameTicsToRun );
 	
 	typedef enum {
 		CDKEY_UNKNOWN,	// need to perform checks on the key

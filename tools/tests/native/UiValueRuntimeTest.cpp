@@ -67,7 +67,7 @@ static Json::Value Slider(Json::Value& source, const char* id, const char* state
 // All semantic parts are real, explicitly authored canonical elements. None is
 // a synthetic hit rectangle or a host widget; Runtime/RmlUi own layout and paint.
 static std::string Source() {
-	Json::Value source; source["format"]="openq4-ui"; source["version"]=1; source["id"]="value-runtime";
+	Json::Value source; source["format"]="retained-ui"; source["version"]=1; source["id"]="value-runtime";
 	for (const auto& [name,value]:std::map<std::string,Json::Value>{{"flag",false},{"mixed",false},{"level",1.05},{"verticalLevel",1.0},{"choice",0},{"thirdEnabled",false}}) {
 		source["state"][name]["type"]=value.isBool()?"boolean":"number"; source["state"][name]["initial"]=value;
 	}
@@ -84,8 +84,9 @@ static std::string Source() {
 	parent["properties"]["pointer-events"]=Typed("keyword","auto");
 	parent["properties"]["transform"]=Typed("transform",Array({0,0,1,1,0}),"dp");
 	parent["properties"]["font-family"]=Typed("font","choice-font"); parent["properties"]["font-size"]=Typed("length",18,"dp");
+	source["state"]["catalog"]["type"]="string"; source["state"]["catalog"]["initial"]="";
 	auto choice=Box("choice",0,0,180,30); AttachControl(source,choice,"choice","choice","number"); auto& c=choice["control"];
-	c["visibleRows"]=2; c["parts"]["popup"]="popup"; c["parts"]["viewport"]="viewport"; c["parts"]["content"]="content"; c["parts"]["value"]="choice-value";
+	c["context"]=Ref("catalog"); c["visibleRows"]=2; c["parts"]["popup"]="popup"; c["parts"]["viewport"]="viewport"; c["parts"]["content"]="content"; c["parts"]["value"]="choice-value";
 	auto popup=Box("popup",0,0,180,80), viewport=Box("viewport",0,0,180,80), content=Box("content",0,0,180,240);
 	Colour(popup,{.08,.12,.16,1}); viewport["properties"]["overflow"]=Typed("keyword","hidden");
 	for (unsigned i=0;i<6;++i) {
@@ -118,7 +119,7 @@ static std::string Source() {
 	return Text(source);
 }
 static std::string ScrollSource(bool normalFlow, bool nested = false, bool clipped = false) {
-	Json::Value source; source["format"]="openq4-ui"; source["version"]=1; source["id"]="scroll-runtime";
+	Json::Value source; source["format"]="retained-ui"; source["version"]=1; source["id"]="scroll-runtime";
 	source["state"]["flag"]["type"]="boolean"; source["state"]["flag"]["initial"]=false;
 	auto root=Box("root",0,0,640,400), body=Box("body",20,30,240,100), content=Box("body-content",0,0,220,320);
 	body["properties"]["overflow"]=Typed("keyword","auto"); Colour(body,{.1,.1,.1,1});
@@ -181,7 +182,7 @@ struct View {
 	TestHost& host; Runtime runtime; Viewport viewport; double time=1;
 	explicit View(TestHost& value,const std::string& source=Source()):host(value),runtime(value) {
 		viewport.width=640;viewport.height=400;std::vector<Diagnostic> diagnostics;
-		const bool loaded=runtime.LoadDocument(source,"value-runtime.q4ui",diagnostics);
+		const bool loaded=runtime.LoadDocument(source,"value-runtime.rui",diagnostics);
 		for(const auto& d:diagnostics)std::fprintf(stderr,"%s: %s\n",d.pointer.c_str(),d.message.c_str());
 		Check(loaded,"real authored value-control fixture loads"); Frame();
 	}
@@ -209,6 +210,71 @@ static void ReadbackAndToggle(TestHost& host) {
 	Check(Near(view.BoxOf("slider-fill").width,105),"keyboard pending slider proposal preserves accepted paint");
 	ActionInvocation invocation;std::string error;Check(view.runtime.ResolveAction(proposal.action,invocation,error,&*proposal.proposal)&&std::get<double>(invocation.arguments.at("value"))==1.1,"runtime resolves exact typed input operand");
 	view.State({{"level",1.1}});view.Ack(proposal,true);view.Frame();Check(Near(view.BoxOf("slider-fill").width,110),"accepted slider readback changes fill");
+}
+// The stock menu sounds (visual section 8, MOT-006): Focus once each time a
+// device event moves the lit control or option, never for frames, programs, a
+// finger, a held button or a pointer finding what the keys already lit;
+// Activate once per completed press, value cycle, or list opened or closed.
+static void SoundCues(TestHost& host) {
+	View view(host);
+	constexpr auto Focus=ControlCue::Kind::Focus, Activate=ControlCue::Kind::Activate;
+	auto take=[&]{ return view.runtime.TakeCues(); };
+	auto expect=[&](bool passed,const std::vector<ControlCue>& cues,const char* message){
+		if(!passed)for(const auto& cue:cues)std::fprintf(stderr,"  cue %s %s\n",cue.kind==Focus?"focus":"activate",cue.node.c_str());
+		Check(passed,message);
+	};
+	auto one=[&](ControlCue::Kind kind,const char* node,const char* message){
+		const auto cues=take(); expect(cues.size()==1&&cues[0].kind==kind&&cues[0].node==node,cues,message);
+	};
+	auto none=[&](const char* message){ const auto cues=take(); expect(cues.empty(),cues,message); };
+	none("loading and presenting a menu sound nothing");
+	view.Point(30,30); one(Focus,"toggle","a mouse entering a control sounds one hover");
+	view.Point(60,40); view.Frame(); view.Frame(); none("moving within the lit control, and frames under it, are silent");
+	view.Point(600,10); none("leaving for empty space is silent");
+	view.Point(30,30); one(Focus,"toggle","each entry sounds again, as a stock onMouseEnter did");
+	view.Point(100,100); one(Focus,"slider","entering another control sounds once");
+	view.runtime.PointerButton(true,view.time); view.Point(30,30); view.runtime.PointerButton(false,view.time);
+	view.runtime.TakeActions(); none("a held button crossing controls is dragging, not browsing, and a slider commits silently");
+	// The captured drag kept the slider as the pointer's part; freed, the
+	// pointer finds the toggle with its first move, and only then.
+	view.Point(31,31); one(Focus,"toggle","a released drag's first move lights the control under it once");
+	view.Point(32,31); none("moving on over that control is silent");
+	view.runtime.FocusControl("slider",view.time); none("programmatic focus is silent");
+	view.runtime.FocusControl("toggle",view.time); view.Point(32,32); none("a pointer finding the control the focus lit is silent");
+	view.runtime.FocusControl("toggle",view.time); view.Key(MenuInput::Up); none("a navigation press with nowhere to go is silent");
+	view.Key(MenuInput::Next); one(Focus,"slider","a navigation step sounds one hover");
+	view.Key(MenuInput::Right); Check(view.runtime.TakeActions().size()==1,"the slider steps"); none("a value slider's step is silent, as a stock sliderDef was");
+	view.runtime.FocusControl("toggle",view.time);
+	view.runtime.MenuAction(MenuInput::Accept,true,view.time); view.runtime.MenuAction(MenuInput::Accept,true,view.time);
+	view.runtime.MenuAction(MenuInput::Accept,false,view.time);
+	one(Activate,"toggle","an activation and its key repeats sound once"); Check(view.runtime.TakeActions().size()==1,"one toggle proposal");
+	// A mouse's move and its button are separate events, each sounding its own;
+	// the adapter keeps only the press of events that arrive together.
+	view.Point(600,10); take(); view.Point(40,40); one(Focus,"toggle","the mouse finding the toggle sounds its hover");
+	view.runtime.PointerButton(true,view.time); none("a press alone is silent");
+	view.runtime.PointerButton(false,view.time); one(Activate,"toggle","its release completes the press and sounds once");
+	Check(view.runtime.TakeActions().size()==1,"the click proposes once");
+	view.runtime.SetTouchPointer(true); view.Point(600,10); view.Point(30,30); none("a finger landing on a control is silent");
+	view.runtime.PointerButton(true,view.time); view.runtime.PointerButton(false,view.time);
+	one(Activate,"toggle","a tap sounds its activation"); Check(view.runtime.TakeActions().size()==1,"the tap proposes once");
+	view.runtime.SetTouchPointer(false);
+	view.runtime.FocusControl("choice",view.time); view.Key(MenuInput::Accept); view.Frame();
+	one(Activate,"choice","opening a list sounds as an activation");
+	view.Key(MenuInput::Down); one(Focus,"choice","moving through an open list sounds one hover");
+	view.runtime.PointerWheel(1,view.time); one(Focus,"choice","a wheel step through an open list sounds one hover");
+	Check(view.Widget("choice").highlight=="option-3","the wheel stepped past the unavailable option");
+	view.Key(MenuInput::Back); one(Activate,"choice","Back closing the list sounds once");
+	Check(!view.Widget("choice").popupOpen&&view.runtime.TakeActions().empty(),"the list closed without a proposal");
+	view.Key(MenuInput::Right); one(Activate,"choice","cycling a closed choice sounds as an activation");
+	auto cycled=view.runtime.TakeActions(); Check(cycled.size()==1,"the choice cycles once"); view.Ack(cycled[0],false);
+	view.Key(MenuInput::Back); one(Activate,"","Back sounds once with its request");
+	const auto back=view.runtime.TakeActions(); Check(back.size()==1&&back[0].kind==ControlAction::Kind::Back,"Back reaches the application");
+	view.Point(300,150); take();
+	Check(view.runtime.PlayTimeline("move-choice-parent",view.time),"slide the choice toward a resting pointer");
+	view.time+=.2; view.Frame(); view.Frame();
+	Check(view.runtime.HoveredControl()=="choice","the slid choice lies under the resting pointer");
+	none("content sliding under a resting pointer is silent");
+	Check(view.runtime.PlayTimeline("reset-choice-parent",view.time),"restore the choice"); view.Frame();
 }
 static void ProjectedDragAndHandoff(TestHost& host) {
 	View view(host);Check(view.runtime.PlayTimeline("rotate-slider",view.time),"set rotated/translated slider presentation");view.Frame();
@@ -464,7 +530,7 @@ static void CountedStateLabels(TestHost& host) {
 
 int main() {
 	TestHost host;PaddedValueParts(host);ReadbackAndToggle(host);ProjectedDragAndHandoff(host);PopupAndPersistence(host);ScrollBodyAndFocusReveal(host);PositionedOverflowBoundaries(host);
-	CountedStateLabels(host);
+	CountedStateLabels(host); SoundCues(host);
 	Check(host.errors==0,"real Runtime/RmlUi reports no errors");
 	std::printf("Value Runtime: %u checks passed\n",checks);
     return 0;

@@ -76,8 +76,16 @@ const float	PLAYER_ITEM_DROP_SPEED	= 100.0f;
 // how many units to raise spectator above default view height so it's in the head of someone
 const int SPECTATE_RAISE = 25;
 
+// openQ4: the knockback a fresh spawn starts (SpawnToPoint).  Its physics runs it down a
+// frame at a time from the spawn's own frame, so a client reads from what is left how many
+// frames ago the server placed the player (ReadFromSnapshot).
+const int SPAWN_KNOCKBACK_MSEC = 100;
+
 const int	HEALTH_PULSE		= 1000;			// Regen rate and heal leak rate (for health > 100)
 const int	ARMOR_PULSE			= 1000;			// armor ticking down due to being higher than maxarmor
+
+// openQ4: where an Instagib kill leaves the body, well past the gib threshold (health < -20)
+const int	INSTAGIB_GIB_HEALTH	= -100;
 
 // Quake 4: The Awakening's powerups
 const int	ADRENALINE_HEALTH_BOOST	= 400;		// health Adrenaline lends, taken back over its time
@@ -501,6 +509,7 @@ void idInventory::Clear( void ) {
 	carryOverWeapons	= 0;
 	powerups			= 0;
 	armor				= 0;
+	armorTier			= 0;
 	maxarmor			= 0;
 	secretAreasDiscovered = 0;
 
@@ -655,6 +664,7 @@ void idInventory::RestoreInventory( idPlayer *owner, const idDict &dict ) {
 	// health/armor
 	maxHealth		= dict.GetInt( "maxhealth", "100" );
 	armor			= dict.GetInt( "armor", "50" );
+	armorTier		= 0;
 	maxarmor		= dict.GetInt( "maxarmor", "100" );
 
 	// ammo
@@ -824,10 +834,11 @@ void idInventory::Restore( idRestoreGame *savefile ) {
 		savefile->Error( "idInventory::Restore: invalid item count %d", num );
 	}
 	for( i = 0; i < num; i++ ) {
-		idDict *itemdict = new idDict;
+		std::unique_ptr<idDict> itemdict( new idDict );
 
-		savefile->ReadDict( itemdict );
-		items.Append( itemdict );
+		savefile->ReadDict( itemdict.get() );
+		items.Append( itemdict.get() );
+		itemdict.release();
 	}
 
 	// TORESTORE: idStrList				pdas;
@@ -963,8 +974,12 @@ bool idInventory::DetermineAmmoAvailability( idPlayer* owner, const char *ammoNa
 	}
 
 	// Make sure the clip info is updated.
-	if ( owner->weapon ) {
-		clip[ owner->GetCurrentWeapon( ) ] = owner->weapon->AmmoInClip( );
+	// openQ4: there is no current weapon while a pickup is forcing a switch -
+	// GiveWeaponMod sets it to -1 for the weapon in hand - and this then wrote
+	// clip[-1], the last slot of the ammo table before it.
+	const int clipWeapon = owner->GetCurrentWeapon( );
+	if ( owner->weapon && clipWeapon >= 0 && clipWeapon < MAX_WEAPONS ) {
+		clip[ clipWeapon ] = owner->weapon->AmmoInClip( );
 	}
 
 	 if ( !idStr::Icmpn( ammoName, "start_ammo_", 11 ) ) {
@@ -1412,9 +1427,12 @@ idPlayer::idPlayer() {
 	InitStatusBar();
 	memset( &usercmd, 0, sizeof( usercmd ) );
 	vrButtonCrouch = false;
+	vrPresentationCamera = false;
 
 	vrRoomScaleOrigin.Zero();
 	vrRoomScaleOriginValid = false;
+	vrRoomScaleStep.Zero();
+	vrRoomScaleStepTime = -1;
 
 	alreadyDidTeamAnnouncerSound = false;
 
@@ -1460,6 +1478,20 @@ idPlayer::idPlayer() {
 	corpseSinkStartTime		= 0;
 	nextHealthPulse			= 0;
 	adrenalineHealthDrain	= 0;
+	classicMegaDecayTime	= 0;
+	classicHookState		= CLASSIC_HOOK_NONE;
+	classicHookOrigin.Zero();
+	classicHookStart.Zero();
+	classicHookDir.Zero();
+	classicHookFireTime		= 0;
+	classicHookReleaseTime	= 0;
+	classicHookAnchor		= NULL;
+	classicHookAnchorLocal.Zero();
+	classicHookReelSound	= false;
+	memset( &classicHookCable, 0, sizeof( classicHookCable ) );
+	classicHookCableHandle	= -1;
+	memset( &classicHookHead, 0, sizeof( classicHookHead ) );
+	classicHookHeadHandle	= -1;
 
 	scoreBoardOpen			= false;
 	forceScoreBoard			= false;
@@ -1591,6 +1623,7 @@ idPlayer::idPlayer() {
 
 	lastDamageDef			= 0;
 	lastDamageDir			= vec3_zero;
+	hudHitDirTime			= 0;
 	lastDamageLocation		= 0;
 
 	predictedFrame			= 0;
@@ -1629,6 +1662,7 @@ idPlayer::idPlayer() {
  	lastTeleFX				= -9999;
 
  	weaponCatchup			= false;
+	netWeaponRaiseTime		= -1;
 	startupLoadoutDepth		= 0;
  	lastSnapshotSequence	= 0;
  
@@ -1697,8 +1731,6 @@ idPlayer::idPlayer() {
 		voiceDest[i] = -1;
 		voiceDestTimes[i] = 0;
 	}
-
-	itemCosts = NULL;
 
 	teamHealthRegen		= NULL;
 	teamHealthRegenPending	= false;
@@ -2005,6 +2037,10 @@ void idPlayer::Init( void ) {
 	// restore persistent data
 	RestorePersistantInfo();
 
+	// openQ4: a new life starts with no mega health draining and the hook in.
+	classicMegaDecayTime = 0;
+	ResetClassicHook( false );
+
 	bobCycle	= 0;
 
 	SetupWeaponEntity( );
@@ -2030,6 +2066,8 @@ void idPlayer::Init( void ) {
 
 	// air always initialized to maximum too
 	airTics = pm_airTics.GetFloat();
+	airReadout.Reset( gameLocal.time );
+	airPublishClock.Reset();
 	airless = false;
 
 // openQ4 BEGIN
@@ -2167,6 +2205,7 @@ void idPlayer::Init( void ) {
  	SetPrivateCameraView( NULL );
  
  	lastSnapshotSequence	= 0;
+	netWeaponRaiseTime		= -1;
  
 	if ( !gameLocal.isMultiplayer ) {
 		// in MP we set isStrogg in UpdateModelSetup()
@@ -2504,20 +2543,7 @@ void idPlayer::Spawn( void ) {
 	noFallDelta = spawnArgs.GetFloat("no_fall_delta", "7");
 
 	// precache decls
-	declManager->FindType( DECL_ENTITYDEF, "damage_fatalfall", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_hardfall", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_softfall", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_noair", false, false );
-// openQ4 BEGIN
-	declManager->FindType( DECL_ENTITYDEF, "damage_openq4_drown", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_openq4_lava", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_openq4_slime", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "liquid_openq4", false, false );
-// openQ4 END
-	declManager->FindType( DECL_ENTITYDEF, "damage_suicide", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_telefrag", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "dmg_shellshock", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "dmg_shellshock_nohl", false, false );
+	PrecacheSpawnDecls();
 
 	gibSkin = declManager->FindSkin( spawnArgs.GetString( "skin_gibskin" ) );
 
@@ -2559,8 +2585,6 @@ void idPlayer::Spawn( void ) {
 	inventory.carryOverWeapons = 0;
 //RITUAL END
 
-	itemCosts = static_cast< const idDeclEntityDef * >( declManager->FindType( DECL_ENTITYDEF, "ItemCostConstants", false ) );
-
 	// The local player's retained gameplay documents load now, inside the
 	// level load, so their first use builds nothing.
 	PrecacheWeaponWheelGui();
@@ -2575,6 +2599,7 @@ Release any resources used by the player.
 ==============
 */
 idPlayer::~idPlayer() {
+	FreeClassicHookPresentation();
 	FreeWeaponWheelGui();
 	FreeQuickChatGui();
 	FreeStatusBar();
@@ -2880,6 +2905,8 @@ void idPlayer::Save( idSaveGame *savefile ) const {
 
 #ifndef _XENON
  	if ( hud ) {
+		// Save notifications mutate the HUD after its payload was written.
+		savefile->InvalidateUserInterface( hud );
 		hud->SetStateString( "message", common->GetLocalizedString( "#str_102916" ) );
 		hud->HandleNamedEvent( "Message" );
  	}
@@ -3023,7 +3050,7 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 	savefile->ReadJoint( chestJoint );
  	savefile->ReadJoint( headJoint );
 
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
  	RestorePhysics( &physicsObj );
 
  	savefile->ReadInt( num );
@@ -3081,6 +3108,8 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 
  	savefile->ReadBool( airless );
 	savefile->ReadInt( airTics );
+	airReadout.Reset( gameLocal.time );
+	airPublishClock.Reset();
 	savefile->ReadInt( lastAirDamage );
 
 // openQ4 BEGIN
@@ -3230,20 +3259,7 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
  	showWeaponViewModel = GetUserInfo()->GetBool( "ui_showGun" );
 
 	// precache decls
-	declManager->FindType( DECL_ENTITYDEF, "damage_fatalfall", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_hardfall", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_softfall", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_noair", false, false );
-// openQ4 BEGIN
-	declManager->FindType( DECL_ENTITYDEF, "damage_openq4_drown", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_openq4_lava", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_openq4_slime", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "liquid_openq4", false, false );
-// openQ4 END
-	declManager->FindType( DECL_ENTITYDEF, "damage_suicide", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "damage_telefrag", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "dmg_shellshock", false, false );
-	declManager->FindType( DECL_ENTITYDEF, "dmg_shellshock_nohl", false, false );
+	PrecacheSpawnDecls();
 // RAVEN END
 	ResetWeaponWheel( true );
 	ResetQuickChat();
@@ -3429,6 +3445,10 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 
 // RITUAL BEGIN
 // squirrel: Mode-agnostic buymenus
+	// openQ4: Init() clears the weapon mods; the ones bought for a weapon the
+	// buying mode carries over come back with it below.
+	int carriedWeaponMods[ MAX_WEAPONS ];
+	memcpy( carriedWeaponMods, inventory.weaponMods, sizeof( carriedWeaponMods ) );
 	if ( gameLocal.mpGame.IsBuyingAllowedInTheCurrentGameMode() ) {
 		// Record previous weapons for later restoration
 		inventory.carryOverWeapons &= ~CARRYOVER_WEAPONS_MASK;
@@ -3444,6 +3464,12 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 	// compensation recorded for them is now a lie about where they can be shot.
 	if ( gameLocal.isServer ) {
 		gameLocal.InvalidateMPLagCompensationHistory( entityNumber );
+		if ( net_mpHitscanDebug.GetBool() && !spectating ) {
+			// The weapon for this life is made and raised on this frame (MP_WEAPON
+			// raise); a client raises its own from that time.
+			gameLocal.Printf( "MP_WEAPON respawn client=0 owner=%d local=%d time=%d\n", entityNumber,
+				entityNumber == gameLocal.localClientNum ? 1 : 0, gameLocal.time );
+		}
 	}
 
 	// Force players to use bounding boxes when in multiplayer
@@ -3547,7 +3573,7 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 	}
 
 	// don't allow full run speed for a bit
-	physicsObj.SetKnockBack( 100 );
+	physicsObj.SetKnockBack( SPAWN_KNOCKBACK_MSEC );
 
 	// set our respawn time and buttons so that if we're killed we don't respawn immediately
 	minRespawnTime = gameLocal.time;
@@ -3570,6 +3596,11 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 			{
 				int ammoIndex	= inventory.AmmoIndexForWeaponIndex( weaponIndex );
 				inventory.ammo[ ammoIndex ] = inventory.StartingAmmoForWeaponIndex( weaponIndex );
+			}
+			// openQ4: and the mods bought for a carried weapon
+			if ( inventory.carryOverWeapons & ( 1 << weaponIndex ) )
+			{
+				inventory.weaponMods[ weaponIndex ] |= carriedWeaponMods[ weaponIndex ];
 			}
 		}
 
@@ -3599,9 +3630,16 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 // RITUAL END
 
 // openQ4 BEGIN
+	// Instagib replaces every other loadout, warmup's included: the match is
+	// fought with exactly this from the first spawn to the last.
+	const bool instagib = gameLocal.isMultiplayer && gameLocal.mpGame.IsInstagib();
+	if ( instagib && !spectating ) {
+		GiveInstagibLoadout();
+	}
+
 	// Warmup is for warming up: Quake Live hands out the full arsenal so the
 	// pre-match period is practice rather than a race for the rocket launcher.
-	if ( gameLocal.isMultiplayer && !spectating && gameLocal.serverInfo.GetBool( "si_warmupWeapons" ) ) {
+	if ( gameLocal.isMultiplayer && !spectating && !instagib && gameLocal.serverInfo.GetBool( "si_warmupWeapons" ) ) {
 		mpGameState_t mpState = gameLocal.mpGame.GetGameState()->GetMPGameState();
 
 		if ( mpState == WARMUP || mpState == COUNTDOWN ) {
@@ -3629,7 +3667,7 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 	// player is armed from the moment they exist - through the countdown, after
 	// a mid-round join, and after a thaw - instead of being handed the arsenal
 	// at "FIGHT" with a blaster already in their hands.
-	if ( gameLocal.isMultiplayer && !spectating &&
+	if ( gameLocal.isMultiplayer && !spectating && !instagib &&
 		 MPGameTypeHasAny( gameLocal.gameType, GTF_FULLARSENAL ) ) {
 		// Magazines too. Init() preserves inventory.clip across a respawn, so
 		// without this a player carries last round's part-empty magazines into
@@ -3667,6 +3705,32 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 		botManager.OnPlayerRespawned( entityNumber );
 	}
 // openQ4 END
+}
+
+/*
+===============
+idPlayer::GiveInstagibLoadout
+
+openQ4: the railgun with unlimited slugs, and the gauntlet as the one other
+way to kill. Runs on every spawn, on the server and on each client alike, and
+replaces whatever Init() handed out from the player def.
+===============
+*/
+void idPlayer::GiveInstagibLoadout( void ) {
+	const int railgun = SlotForWeapon( "weapon_railgun" );
+	const int gauntlet = SlotForWeapon( "weapon_gauntlet" );
+	if ( railgun < 0 ) {
+		gameLocal.Warning( "idPlayer::GiveInstagibLoadout: '%s' has no railgun slot", spawnArgs.GetString( "classname" ) );
+		return;
+	}
+
+	inventory.weapons = ( 1 << railgun ) | ( gauntlet >= 0 ? ( 1 << gauntlet ) : 0 );
+	// A negative count is unlimited: HasAmmo always answers it, UseAmmo never
+	// spends it, and the snapshot carries -1 as a value of its own.
+	inventory.ammo[ inventory.AmmoIndexForWeaponIndex( railgun ) ] = -1;
+	inventory.clip[ railgun ] = -1;
+	CacheWeapons();
+	idealWeapon = railgun;
 }
 
 /*
@@ -4241,11 +4305,18 @@ void idPlayer::UpdateHudStats( idUserInterface *_hud ) {
 	int temp;
 	
 	assert ( _hud );
+	_hud->SetStateInt( "player_air", GetAirReadoutPercent() );
 
+	// openQ4: compare what the HUD shows. Against the raw value, a gibbed
+	// player (health below -100) re-sent updateHealth and a bogus delta every
+	// frame until the respawn.
+	// A Remastered layout reads 0 for the dead, as the retained HUD does;
+	// Classic keeps the stock readout, negative down to -100.
+	const int shownHealth = _hud->GetStateBool( "oq4_hudRemastered" ) ? Max( 0, health ) : ( health < -100 ? -100 : health );
 	temp = _hud->State().GetInt ( "player_health", "-1" );
-	if ( temp != health ) {		
-		_hud->SetStateInt   ( "player_healthDelta", temp == -1 ? 0 : (temp - health) );
-		_hud->SetStateInt	( "player_health", health < -100 ? -100 : health );
+	if ( temp != shownHealth ) {		
+		_hud->SetStateInt   ( "player_healthDelta", temp == -1 ? 0 : (temp - shownHealth) );
+		_hud->SetStateInt	( "player_health", shownHealth );
 		_hud->SetStateFloat	( "player_healthpct", idMath::ClampFloat ( 0.0f, 1.0f, (float)health / (float)inventory.maxHealth ) );
 		_hud->HandleNamedEvent ( "updateHealth" );
 	}
@@ -4256,6 +4327,13 @@ void idPlayer::UpdateHudStats( idUserInterface *_hud ) {
 		_hud->SetStateInt ( "player_armor", inventory.armor );
 		_hud->SetStateFloat	( "player_armorpct", idMath::ClampFloat ( 0.0f, 1.0f, (float)inventory.armor / (float)inventory.maxarmor ) );
 		_hud->HandleNamedEvent ( "updateArmor" );
+	}
+
+	// openQ4: the Classic ruleset's armour tier (classicArmorTier_t) colours the HUD's
+	// armour icon green, yellow or red; 0 keeps the stock icon (Quake 4 rules, no armour).
+	const int armorTier = gameLocal.IsClassicRuleset() ? rvClassicRules::EffectiveArmorTier( inventory.armorTier, inventory.armor ) : 0;
+	if ( _hud->State().GetInt( "player_armorTier", "-1" ) != armorTier ) {
+		_hud->SetStateInt( "player_armorTier", armorTier );
 	}
 	
 	// Boss bar
@@ -4275,10 +4353,15 @@ void idPlayer::UpdateHudStats( idUserInterface *_hud ) {
 	_hud->SetStateString( "player_god", va( "%i", (godmode && g_showGodDamage.GetBool()) ) );
 	_hud->SetStateString( "player_god_damage", va( "%i", godmodeDamage ) );
 
-	// Update the hit direction
-	idVec3 localDir;
-	viewAxis.ProjectVector( lastDamageDir, localDir );
-	_hud->SetStateFloat( "hitdir", localDir.ToAngles()[YAW] + 180.0f );
+	// Update the hit direction. openQ4: only while the indicator shows (it
+	// fades within 600 ms of the hit). Written every frame, the angle changed
+	// with every turn of the view, so the HUD's state never rested and both
+	// HUDs re-evaluated on every frame the player looked around.
+	if ( hudHitDirTime != 0 && gameLocal.time >= hudHitDirTime && gameLocal.time - hudHitDirTime < 1000 ) {
+		idVec3 localDir;
+		viewAxis.ProjectVector( lastDamageDir, localDir );
+		_hud->SetStateFloat( "hitdir", localDir.ToAngles()[YAW] + 180.0f );
+	}
 
 	//_hud->HandleNamedEvent( "updateArmorHealthAir" );
 
@@ -4433,9 +4516,13 @@ void idPlayer::UpdateHudPowerUps( idUserInterface *_hud ) {
 	
 	int i, index;
 
-	// openQ4: what the last update showed (the stock script below clears it).
+	// openQ4: what the last update showed.
 	const bool carried = _hud->GetStateInt( "powerup_flag_visible" ) != 0;
-	_hud->HandleNamedEvent( "clearPowerups" );
+	// The stock clearPowerups event is not sent: every slot and the flag are
+	// written below, shown or hidden. Sent every frame, it ran the script's six
+	// writes, flipped each live slot to 0 and back to 1 (so the HUD's state
+	// never rested and the Remastered document re-evaluated every frame a
+	// powerup was held), and dropped the GUI's evaluated-state cache.
 
 	bool flag = false;
 	for ( i = 0, index = 0; i < POWERUP_MAX; i++ ) {
@@ -4476,6 +4563,58 @@ void idPlayer::UpdateHudPowerUps( idUserInterface *_hud ) {
 	if ( flag != carried ) {
 		_hud->HandleNamedEvent( "oq4_carriedFlag" );
 	}
+}
+
+/*
+===============
+idPlayer::WeaponKeyRefused
+
+openQ4: whether a weapon key would leave the choice unchanged because the
+weapon is missing or out of ammunition (SelectWeapon's own refusals).
+===============
+*/
+bool idPlayer::WeaponKeyRefused( int num ) {
+	if ( num < 0 || num >= MAX_WEAPONS ) {
+		return false;
+	}
+	const char *weap = spawnArgs.GetString( va( "def_weapon%d", num ) );
+	if ( !weap[ 0 ] || !( inventory.weapons & ( 1 << num ) ) ) {
+		return true;
+	}
+	return !inventory.HasAmmo( weap ) && !spawnArgs.GetBool( va( "weapon%d_allowempty", num ) );
+}
+
+/*
+===============
+idPlayer::RefuseWeaponSelection
+
+openQ4: tells the HUD that a weapon key changed nothing, so the Remastered
+weapon strip can show the refusal. `num` is the weapon asked for, or -1 when
+there was nothing else to cycle to. The stock HUD has no such event.
+===============
+*/
+void idPlayer::RefuseWeaponSelection( int num ) {
+	if ( !hud || entityNumber != gameLocal.localClientNum ) {
+		return;
+	}
+	if ( !weaponEnabled || spectating || hiddenWeapon || gameLocal.inCinematic || health <= 0 || !inventory.weapons ) {
+		return;
+	}
+	if ( gameLocal.world && gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) ) {
+		return;
+	}
+	// An empty weapon's slot shows why: publish its ammunition as it is now.
+	if ( num >= 0 && num < MAX_WEAPONS && ( inventory.weapons & ( 1 << num ) ) ) {
+		const char *weap = spawnArgs.GetString( va( "def_weapon%d", num ) );
+		if ( weap[ 0 ] ) {
+			hud->SetStateInt( va( "weapon%d_ammo", num ), inventory.ammo[ inventory.AmmoIndexForWeaponClass( weap ) ] );
+		}
+	}
+	hud->SetStateInt( "weapon_refused", num );
+	hud->HandleNamedEvent( "weaponRefused" );
+	hud->StateChanged( gameLocal.time );
+	// Firing closes the strip, as after a change.
+	weaponChangeIconsUp = true;
 }
 
 /*
@@ -4887,7 +5026,14 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 
 				vehicleController.UpdateCursorGUI( cursor );
 				cursor->Redraw( gameLocal.time );
+				if ( rvAnimatedCrosshair::ConsumeToggle() ) {
+					g_crosshairColor.SetModified();
+				}
 				Player_RefreshCrosshairGUI( cursor, weapon, true );
+				// openQ4: the gun of the seat, drawn live in place of its picture
+				rvVehicle *crosshairVehicle = vehicleController.GetVehicle();
+				rvVehiclePosition *crosshairSeat = crosshairVehicle != NULL ? crosshairVehicle->GetPosition( vehicleController.GetPosition() ) : NULL;
+				rvAnimatedCrosshair::Draw( cursor, NULL, crosshairSeat != NULL ? crosshairSeat->GetActiveWeapon() : NULL );
 			}
 		}
 		_hud = GetHud();
@@ -4939,7 +5085,16 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 				cvarSystem->SetCVarInteger( "g_crosshairSize", crossSize );
 				cursor->SetStateInt( "g_crosshairSize", crossSize );
 				cursor->Redraw( gameLocal.time );
+				// openQ4: switching the animated crosshair hands the combat picture
+				// over, or back, through the same refresh as a color change
+				if ( rvAnimatedCrosshair::ConsumeToggle() ) {
+					g_crosshairColor.SetModified();
+				}
 				Player_RefreshCrosshairGUI( cursor, weapon, false );
+
+				// openQ4: the weapon's design drawn live in place of the cursor's
+				// picture; it takes the hit marker's pulse with it
+				rvAnimatedCrosshair::Draw( cursor, weapon, NULL );
 
 				// openQ4: over the crosshair, and under the crosshair's own
 				// gating - no marker in a gui, a vehicle, or while dead
@@ -4948,6 +5103,9 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		}	
 
 		UpdateHudStats( _hud );
+		// Project against the actual presentation camera, after the scene and
+		// below HUD panels and wheels. DrawHUD owns cinematic/GUI/vehicle gates.
+		gameLocal.mpGame.objectiveMarkers.Draw( this, _hud, GetRenderView() );
 
 		if ( focusBrackets ) {
 			// If 2d_calc is still true then the gui didnt render so we can abandon it
@@ -5309,6 +5467,23 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
  			if ( health > boundaryHealth ) {
  				health = boundaryHealth;
  			}
+		}
+	} else if ( !idStr::Icmp( statname, "bonushealth" ) && gameLocal.IsClassicRuleset() ) {
+		// openQ4: Classic stimpacks stack past the limit and never drain
+		if ( health >= CLASSIC_HEALTH_CAP ) {
+			return false;
+		}
+		health = Min( health + atoi( value ), CLASSIC_HEALTH_CAP );
+	} else if ( !idStr::Icmp( statname, "megahealth" ) ) {
+		// openQ4: Classic mega health; idItem::Pickup starts the drain and holds the respawn
+		if ( health >= CLASSIC_HEALTH_CAP ) {
+			return false;
+		}
+		health = Min( health + atoi( value ), CLASSIC_HEALTH_CAP );
+	} else if ( !idStr::Icmp( statname, "armor_tier" ) ) {
+		// openQ4: Classic tiered armour
+		if ( !rvClassicRules::GiveArmor( this, value ) ) {
+			return false;
 		}
 	} else if ( !idStr::Icmp( statname, "bonushealth" ) ) {
 		// allow health over max health
@@ -5998,6 +6173,10 @@ idPlayer::ClearPowerup
 ==============
 */
 void idPlayer::ClearPowerup( int i ) {
+	// openQ4: EVENT_POWERUP passes a short straight off the wire here.
+	if ( i < 0 || i >= POWERUP_MAX ) {
+		return;
+	}
 	if ( gameLocal.isServer ) {
 		idBitMsg	msg;
 		byte		msgBuf[MAX_EVENT_PARAM_SIZE];
@@ -6155,7 +6334,8 @@ void idPlayer::UpdatePowerUps( void ) {
 					nextHealthPulse = gameLocal.time + HEALTH_PULSE;
 				}	
 			// Health above max technically isnt a powerup but functions as one so handle it here
-			} else if ( health > inventory.maxHealth && gameLocal.isServer ) { 
+			// openQ4: under the Classic ruleset only mega health drains (UpdateClassicMegaHealth)
+			} else if ( health > inventory.maxHealth && gameLocal.isServer && !gameLocal.IsClassicRuleset() ) { 
 				nextHealthPulse = gameLocal.time + HEALTH_PULSE;
 				health--;
 			}
@@ -6197,10 +6377,16 @@ void idPlayer::UpdatePowerUps( void ) {
 				inventory.armor = Min( inventory.armor + FC_ARMOR_REGEN_STEP, armorCap );
 				nextArmorPulse = gameLocal.time + FC_ARMOR_REGEN_PULSE;
 			}
-		} else if ( inventory.armor > inventory.maxarmor ) {
+		} else if ( inventory.armor > inventory.maxarmor && !gameLocal.IsClassicRuleset() ) {
+			// openQ4: Classic armour keeps its points; each tier has its own limit
 			nextArmorPulse += ARMOR_PULSE;
 			inventory.armor--;
 		}
+	}
+
+	// openQ4: Classic mega health drain
+	if ( gameLocal.isServer && gameLocal.IsClassicRuleset() ) {
+		UpdateClassicMegaHealth();
 	}
 		
 	// Assign the powerup skin as long as we are alive
@@ -7151,8 +7337,9 @@ void idPlayer::DropWeapon( void ) {
 	// with the whole arsenal and full ammo, so a dropped weapon can only ever be
 	// an ammo resupply - which turns an equal-terms round into a corpse-camping
 	// game and is exactly what the fixed loadout exists to prevent.
+	// Instagib likewise: a dropped railgun would be a pickup nobody needs.
 	if ( gameLocal.isMultiplayer &&
-		 MPGameTypeHasAny( gameLocal.gameType, GTF_FULLARSENAL ) ) {
+		 ( MPGameTypeHasAny( gameLocal.gameType, GTF_FULLARSENAL ) || gameLocal.mpGame.IsInstagib() ) ) {
 		return;
 	}
 
@@ -7515,6 +7702,18 @@ void idPlayer::UpdateWeapon( void ) {
 	if ( !weapon ) {
 		if ( idealWeapon != -1 ) {
 			SetWeapon( idealWeapon );
+			// A snapshot can replace the weapon while a demo seek skips its
+			// animation frames. Honour that catch-up request before clearing it,
+			// just as Weapon_Combat does for an existing weapon. Otherwise the
+			// first paused frame starts a fresh raise animation below the view.
+			// A weapon for a new life the client saw begin raises with the
+			// server's instead (netWeaponRaiseTime, set in ReadFromSnapshot).
+			if ( weaponCatchup ) {
+				weapon->NetCatchup();
+			} else if ( netWeaponRaiseTime >= 0 ) {
+				weapon->SetNetRaiseStartTime( netWeaponRaiseTime );
+			}
+			netWeaponRaiseTime = -1;
 			weaponCatchup = false;
 			assert( weapon );
 		} else {
@@ -8030,7 +8229,7 @@ void idPlayer::UpdateFocus( void ) {
 		gameLocal.TracePoint( this, trace, start, end, MASK_SHOT_BOUNDINGBOX, this );
 		// no aim text if player is invisible
  		if ( ( trace.fraction < 1.0f ) && ( trace.c.entityNum < MAX_CLIENTS ) && ( !((idPlayer*)gameLocal.entities[ trace.c.entityNum ])->PowerUpActive( POWERUP_INVISIBILITY ) ) ) {
-			char* teammateHealth = "";
+			const char* teammateHealth = "";
 			idPlayer* p = static_cast<idPlayer*>(gameLocal.entities[ trace.c.entityNum ]);			
 			
 			if( trace.c.entityNum != aimClientNum ) {
@@ -8774,6 +8973,12 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity ) {
 		}
 	}
 
+	// openQ4: in Instagib only another player can hurt you; the landing still
+	// shows, but costs nothing. A pit's trigger_hurt is world damage and still kills.
+	if ( gameLocal.isMultiplayer && gameLocal.mpGame.IsInstagib() ) {
+		noDamage = true;
+	}
+
 	//jshepard: no falling damage if falling damage is disabled
 	if( pfl.noFallingDamage )	{
 		return;
@@ -9034,6 +9239,13 @@ void idPlayer::UpdateDeltaViewAngles( const idAngles &angles ) {
 	for( int i = 0; i < 3; i++ ) {
 		delta[ i ] = angles[ i ] - SHORT2ANGLE( usercmd.angles[ i ] );
 	}
+	// openQ4 VR: a tracked aim's pitch is the controller's (or the head's) own.
+	// An offset on it would send every shot off the line the laser draws, and
+	// nothing the player does with a hand could take it out again.
+	if ( ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {
+		delta.pitch = 0.0f;
+		delta.roll = 0.0f;
+	}
 	SetDeltaViewAngles( delta );
 }
 
@@ -9091,6 +9303,14 @@ void idPlayer::UpdateViewAngles( void ) {
 		return;
 	}
 
+	// openQ4 VR: no pitch offset rides on a tracked aim (UpdateDeltaViewAngles).
+	// A spawn, a loaded save, a teleport or a pusher may have left one before
+	// this command carried the flag.
+	const bool vrAim = ( usercmd.buttons & BUTTON_VRAIM ) != 0;
+	if ( vrAim ) {
+		deltaViewAngles.pitch = 0.0f;
+		deltaViewAngles.roll = 0.0f;
+	}
 	for ( i = 0; i < 3; i++ ) {
 		cmdAngles[i] = SHORT2ANGLE( usercmd.angles[i] );
 		if ( influenceActive == INFLUENCE_LEVEL3 ) {
@@ -9099,7 +9319,8 @@ void idPlayer::UpdateViewAngles( void ) {
 			viewAngles[i] = idMath::AngleNormalize180( SHORT2ANGLE( usercmd.angles[i] ) + deltaViewAngles[i] );
 		}
 	}
-	if ( !centerView.IsDone( gameLocal.time ) ) {
+	// centring the view levels a mouse's pitch; a hand's is wherever the hand is
+	if ( !vrAim && !centerView.IsDone( gameLocal.time ) ) {
 		viewAngles.pitch = centerView.GetCurrentValue( gameLocal.time );
 	}
 
@@ -9495,10 +9716,38 @@ void idPlayer::UpdateAir( void ) {
 	}
 
 	airless = newAirless;
+	if ( gameLocal.isServer && gameLocal.isNewFrame &&
+		airPublishClock.Admit( gameLocal.time, MPAirPercent( airTics, pm_airTics.GetInteger() ) ) ) {
+		byte bytes[32];
+		idBitMsg message;
+		message.Init( bytes, sizeof( bytes ) );
+		WriteAirReadoutMessage( message, false );
+		gameLocal.SendUnreliableMessage( message, -1 );
+	}
 
 	if ( hud ) {
-		hud->SetStateInt( "player_air", 100 * airTics / pm_airTics.GetInteger() );
+		hud->SetStateInt( "player_air", GetAirReadoutPercent() );
 	}
+}
+
+int idPlayer::GetAirReadoutPercent( void ) const {
+	return gameLocal.isClient && airReadout.percent >= 0 ? airReadout.percent :
+		MPAirPercent( airTics, pm_airTics.GetInteger() );
+}
+
+// Use the existing length-delimited entity-event envelope. This optional HUD
+// state changes no snapshot layout, demo format or gameplay air reservoir.
+void idPlayer::WriteAirReadoutMessage( idBitMsg &msg, bool reliable ) const {
+	msg.BeginWriting();
+	msg.WriteByte( reliable ? GAME_RELIABLE_MESSAGE_EVENT : GAME_UNRELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_AIR_READOUT );
+	if ( reliable ) {
+		msg.WriteLong( gameLocal.time );
+		msg.WriteBits( 5, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	}
+	msg.WriteLong( gameLocal.time );
+	msg.WriteByte( MPAirPercent( airTics, pm_airTics.GetInteger() ) );
 }
 
 // RAVEN BEGIN
@@ -9619,7 +9868,14 @@ void idPlayer::Spectate( bool spectate, bool force ) {
 
 		ClearPowerUps();
 		spectator = this->entityNumber;
+		const unsigned int latchSnapshotSequence = lastSnapshotSequence;
 		Init();
+		// openQ4: as on a respawn (ReadFromSnapshot), Init() must not start the snapshot
+		// sequence over: the next snapshot would read as a state hitch, and its change of
+		// weapon would leave a catch-up request standing until the player joins again,
+		// which then caught the weapon for that life straight up to ready.
+		lastSnapshotSequence = latchSnapshotSequence;
+		weaponCatchup = false;
 		StopRagdoll();
 		SetPhysics( &physicsObj );
 		common->DPrintf( "idPlayer::Spectate() - Disabling clip for %d '%s' - spectate: %d force: %d\n", entityNumber, GetUserInfo() ? GetUserInfo()->GetString( "ui_name" ) : "?", spectate, force );
@@ -9755,113 +10011,25 @@ bool idPlayer::ExitVehicle ( bool force ) {
 /*
 ==============
 GetItemCost
+
+The item's price under the server's buying rules (mp/Buying.cpp).
 ==============
 */
 int idPlayer::GetItemCost( const char* itemName ) {
-	int price;
-	if ( idBuyItemPrice::Find( itemName, price ) ) {
-		return price;
-	}
-	if ( !itemCosts ) {
-		assert( false );
-		return 99999;
-	}
-	return itemCosts->dict.GetInt( itemName, "99999" );
+	return gameLocal.mpGame.mpBuyingManager.GetItemPrice( itemName );
 }
-
-/*
-==============
-idPlayer::HasItemPrice
-
-True when a layer or the content prices the item. Weapon mods and FC Armor
-Regen, which retail never sold, are for sale only where something does.
-==============
-*/
-bool idPlayer::HasItemPrice( const char* itemName ) {
-	int price;
-	return idBuyItemPrice::Find( itemName, price ) || ( itemCosts != NULL && itemCosts->dict.FindKey( itemName ) != NULL );
-}
-
-/*
-==============
-idBuyItemPrice
-==============
-*/
-idBuyItemPrice *idBuyItemPrice::list = NULL;
-
-idBuyItemPrice::idBuyItemPrice( const char *item, int price ) :
-	item( item ),
-	price( price ),
-	next( list ) {
-	list = this;
-}
-
-bool idBuyItemPrice::Find( const char *item, int &price ) {
-	for ( const idBuyItemPrice *entry = list; entry != NULL; entry = entry->next ) {
-		if ( !idStr::Icmp( entry->item, item ) ) {
-			price = entry->price;
-			return true;
-		}
-	}
-	return false;
-}
-
-/*
-==============
-Buy impulses
-
-A buy travels from client to server as impulse IMPULSE_100 + its index here
-(an 8-bit event, so the list may run past IMPULSE_127). Retail's items keep
-their numbers; the Awakening's fill the numbers retail left unused.
-==============
-*/
-static const char * const buyItemsByImpulse[] = {
-	"weapon_shotgun",					// IMPULSE_100
-	"weapon_machinegun",					// IMPULSE_101
-	"weapon_hyperblaster",				// IMPULSE_102
-	"weapon_grenadelauncher",			// IMPULSE_103
-	"weapon_nailgun",					// IMPULSE_104
-	"weapon_rocketlauncher",				// IMPULSE_105
-	"weapon_railgun",					// IMPULSE_106
-	"weapon_lightninggun",				// IMPULSE_107
-	"weapon_spikegun",					// IMPULSE_108
-	"weapon_napalmgun",					// IMPULSE_109
-	"weapon_dmg",						// IMPULSE_110
-	"wpmod_shotgun_ammo",				// IMPULSE_111
-	"wpmod_hyperblaster_bounce1",		// IMPULSE_112
-	"wpmod_nailgun_rof",					// IMPULSE_113
-	"wpmod_lightninggun_chain",			// IMPULSE_114
-	"wpmod_railgun_penetrate",			// IMPULSE_115
-	"wpmod_grenade_concussion_blast",	// IMPULSE_116
-	"wpmod_rocketlauncher_burst",		// IMPULSE_117
-	"item_armor_small",					// IMPULSE_118
-	"item_armor_large",					// IMPULSE_119
-	"ammorefill",						// IMPULSE_120
-	"wpmod_spikegun_scope",				// IMPULSE_121
-	"wpmod_goobgun_flamethrower",		// IMPULSE_122
-	"ammo_regen",						// IMPULSE_123
-	"health_regen",						// IMPULSE_124
-	"damage_boost",						// IMPULSE_125
-	"fc_armor_regen",					// IMPULSE_126
-	"weapon_freezegun",					// IMPULSE_127
-	"weapon_goobgun",					// IMPULSE_127 + 1
-};
-static const int numBuyItemsByImpulse = sizeof( buyItemsByImpulse ) / sizeof( buyItemsByImpulse[0] );
-static_assert( IMPULSE_100 + (int)( sizeof( buyItemsByImpulse ) / sizeof( buyItemsByImpulse[0] ) ) <= ( 1 << IMPULSE_NUMBER_OF_BITS ), "buy impulses must fit the impulse event" );
 
 /*
 ==============
 GetItemBuyImpulse
+
+A buy travels from client to server as the item's impulse (buyCatalog).
 ==============
 */
 int GetItemBuyImpulse( const char* itemName )
 {
-	for ( int i = 0; i < numBuyItemsByImpulse; i++ ) {
-		if ( !idStr::Icmp( buyItemsByImpulse[ i ], itemName ) ) {
-			return IMPULSE_100 + i;
-		}
-	}
-	return 0;
+	const buyCatalogItem_t *entry = MP_FindBuyCatalogItem( itemName );
+	return entry != NULL ? entry->impulse : 0;
 }
 
 /*
@@ -9871,10 +10039,8 @@ GetBuyItemForImpulse
 */
 static const char* GetBuyItemForImpulse( int impulse )
 {
-	if ( impulse < IMPULSE_100 || impulse >= IMPULSE_100 + numBuyItemsByImpulse ) {
-		return NULL;
-	}
-	return buyItemsByImpulse[ impulse - IMPULSE_100 ];
+	const buyCatalogItem_t *entry = MP_FindBuyCatalogItemForImpulse( impulse );
+	return entry != NULL ? entry->item : NULL;
 }
 
 
@@ -9888,17 +10054,16 @@ bool idPlayer::CanBuyItem( const char* itemName )
 itemBuyStatus_t idPlayer::ItemBuyStatus( const char* itemName )
 {
 	idStr itemNameStr = itemName;
-	if ( itemNameStr == "notimplemented" )
+
+	// only what the server's buying rules sell and the content defines
+	if ( !gameLocal.mpGame.mpBuyingManager.IsItemSold( itemName ) )
 	{
 		return IBS_NOT_ALLOWED;
 	}
-	else if( !idStr::Cmpn( itemName, "wpmod_", 6 ) )
-	{
-		// a weapon mod is for sale only where something prices it (the Awakening),
-		// and only for a weapon the player carries
-		if ( !HasItemPrice( itemName ) )
-			return IBS_NOT_ALLOWED;
 
+	if( !idStr::Cmpn( itemName, "wpmod_", 6 ) )
+	{
+		// a weapon mod only for a weapon the player carries, and only once
 		const idDict* modDict = gameLocal.FindEntityDefDict( itemName, false );
 		const char* weaponClass = modDict ? modDict->GetString( "weapon" ) : "";
 		const idDict* weaponDict = gameLocal.FindEntityDefDict( weaponClass, false );
@@ -9949,12 +10114,6 @@ itemBuyStatus_t idPlayer::ItemBuyStatus( const char* itemName )
 				fullAmmo = false;
 		}
 		if ( fullAmmo )
-			return IBS_NOT_ALLOWED;
-	}
-	else if ( itemNameStr == "fc_armor_regen" )
-	{
-		// the Awakening's fourth team special; retail never sold it
-		if ( !HasItemPrice( itemName ) )
 			return IBS_NOT_ALLOWED;
 	}
 
@@ -10154,7 +10313,11 @@ void idPlayer::PerformImpulse( int impulse ) {
 	}
 
 	if ( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) {
+		const bool refused = WeaponKeyRefused( impulse );
 		SelectWeapon( impulse, false );
+		if ( refused ) {
+			RefuseWeaponSelection( impulse );
+		}
 		return;
 	}
 
@@ -10164,7 +10327,13 @@ void idPlayer::PerformImpulse( int impulse ) {
 			break;
 		}
 		case IMPULSE_14: {
-			NextWeapon();
+			{
+				const int asked = idealWeapon;
+				NextWeapon();
+				if ( idealWeapon == asked && ( !gameLocal.isClient || net_clientPredictWeaponSwitch.GetBool() ) ) {
+					RefuseWeaponSelection( -1 );
+				}
+			}
 			if( gameLocal.isServer && spectating && gameLocal.gameType == GAME_TOURNEY ) {	
 				((rvTourneyGameState*)gameLocal.mpGame.GetGameState())->SpectateCycleNext( this );
 			} else if ( gameLocal.isServer && spectating && spectator != entityNumber ) {
@@ -10175,7 +10344,13 @@ void idPlayer::PerformImpulse( int impulse ) {
 			break;
 		}
 		case IMPULSE_15: {
-			PrevWeapon();
+			{
+				const int asked = idealWeapon;
+				PrevWeapon();
+				if ( idealWeapon == asked && ( !gameLocal.isClient || net_clientPredictWeaponSwitch.GetBool() ) ) {
+					RefuseWeaponSelection( -1 );
+				}
+			}
 			if( gameLocal.isServer && spectating && gameLocal.gameType == GAME_TOURNEY ) {	
 				((rvTourneyGameState*)gameLocal.mpGame.GetGameState())->SpectateCyclePrev( this );
 			} else if ( gameLocal.isServer && spectating && spectator != entityNumber ) {
@@ -10258,7 +10433,7 @@ void idPlayer::PerformImpulse( int impulse ) {
 		}
 
 		default: {
-			// the buy menu's impulses (see buyItemsByImpulse)
+			// the buy menu's impulses (buyCatalog in mp/Buying.cpp)
 			const char *buyItem = GetBuyItemForImpulse( impulse );
 			if ( buyItem != NULL ) {
 				AttemptToBuyItem( buyItem );
@@ -11187,6 +11362,7 @@ void idPlayer::Think( void ) {
 	// grab out usercmd
 	usercmd_t oldCmd = usercmd;
 	usercmd = gameLocal.usercmds[ IsFakeClient() ? MAX_CLIENTS : entityNumber ];
+	botManager.RefreshKnockbackMove( this, usercmd );
 	buttonMask &= usercmd.buttons;
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
@@ -11359,6 +11535,9 @@ void idPlayer::Think( void ) {
 	}
 // RAVEN END
 
+	// openQ4: Classic ruleset grappling hook; fixing it before Move lets this frame pull
+	UpdateClassicHook();
+
 	Move();
 	ReportVRRoomScaleWalk();
 
@@ -11426,6 +11605,8 @@ void idPlayer::Think( void ) {
 	UpdateHud();
 
 	UpdatePowerUps();
+
+	PresentClassicHook();
 
 	UpdateDeathSkin( false );
 
@@ -11681,6 +11862,10 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 		pfl.pain = true;
 		return;
 	}
+
+	// openQ4: Classic ruleset: the hook lets go and any mega health stops draining
+	ResetClassicHook( false );
+	classicMegaDecayTime = 0;
 
 // squirrel: Mode-agnostic buymenus
 	if ( gameLocal.isMultiplayer ) {
@@ -11956,7 +12141,11 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 	}
 
 	// save some from armor
-	if ( !damageDef->GetBool( "noArmor" ) ) {
+	if ( !damageDef->GetBool( "noArmor" ) && gameLocal.IsClassicRuleset() ) {
+		// openQ4: Classic armour stops a share set by its tier, and may stop a hit outright
+		armorSave = rvClassicRules::AbsorbDamage( inventory.armorTier, inventory.armor, damage, damageDef->GetBool( "classic_energy" ) );
+		damage -= armorSave;
+	} else if ( !damageDef->GetBool( "noArmor" ) ) {
 		float armor_protection;
 
  		armor_protection = ( gameLocal.isMultiplayer ) ? g_armorProtectionMP.GetFloat() : g_armorProtection.GetFloat();
@@ -12093,6 +12282,17 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 	// based on g_skill, and we don't want to compensate for skill level twice.
 	CalcDamagePoints( inflictor, attacker, &damageDef->dict, damageScale, location, &damage, &armorSave );
 
+	// openQ4: Instagib. Whatever another player lands is lethal and armour
+	// saves nothing. A hit that was already worth nothing - a team mate's with
+	// team damage off, or one on god mode - stays that way, and the world and
+	// your own weapons hurt you exactly as they always do.
+	const bool instagibHit = gameLocal.isMultiplayer && gameLocal.mpGame.IsInstagib() &&
+		damage > 0 && health > 0 && attacker != this && attacker->IsType( idPlayer::GetClassType() );
+	if ( instagibHit ) {
+		damage = Max( damage, health );
+		armorSave = 0;
+	}
+
 	//
 	// determine knockback
 	//
@@ -12125,20 +12325,20 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 				// A thrown bot may need to fight its fall; see rvBot::RecoverInAir.
 				botManager.OnPlayerKnockback( this, kick );
 			}
+			const int previousKnockback = physicsObj.GetKnockBack();
+			// An existing movement timer can refuse the requested interval.
+			physicsObj.SetKnockBack( idMath::ClampInt( 50, 200, knockback * 2 ) );
 			if ( gameLocal.isMultiplayer && bot_debug.GetInteger() >= 2 && botManager.IsBot( entityNumber ) ) {
 				// Friendly fire and armour can suppress health damage while the
 				// impulse still moves a bot. Keep that cause visible to fall audits.
 				// health is what this hit leaves, which an impulse replay restores.
-				// knock is the friction-free, air-control-only time SetKnockBack
-				// starts below; a replay must restore it with the velocity.
-				gameLocal.Printf( "BOT_IMPULSE client=%d time=%d attacker=%d damage=%d origin=%s kick=%s velocity=%s def=%s health=%d knock=%d\n",
+				// Preserve actual post/pre timers, not the requested duration.
+				gameLocal.Printf( "BOT_IMPULSE client=%d time=%d attacker=%d damage=%d origin=%s kick=%s velocity=%s def=%s health=%d knock=%d armor=%d armorSave=%d preKnock=%d\n",
 					entityNumber, gameLocal.time, attacker->entityNumber, damage, physicsObj.GetOrigin().ToString( 3 ),
 					kick.ToString( 3 ), physicsObj.GetLinearVelocity().ToString( 3 ), damageDefName, health - damage,
-					idMath::ClampInt( 50, 200, knockback * 2 ) );
+					physicsObj.GetKnockBack(), inventory.armor - armorSave, armorSave, previousKnockback );
 			}
 
-			// set the timer so that the player can't cancel out the movement immediately
- 			physicsObj.SetKnockBack( idMath::ClampInt( 50, 200, knockback * 2 ) );
 		}
 	}
 	
@@ -12192,6 +12392,11 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 		if ( !gameLocal.isClient && gameLocal.mpGame.GetGameState() != NULL &&
 			 attacker != NULL && attacker->IsType( idPlayer::GetClassType() ) ) {
 			gameLocal.mpGame.GetGameState()->PlayerDamage( static_cast< idPlayer * >( attacker ), this, damage, armorSave );
+		}
+
+		// openQ4: Classic CTF remembers who has been hurting a flag carrier
+		if ( attacker != NULL && attacker->IsType( idPlayer::GetClassType() ) ) {
+			rvClassicRules::NoteDamage( this, static_cast< idPlayer * >( attacker ) );
 		}
 
 		// openQ4: floating damage numbers, ported from Quake Live's damage
@@ -12281,6 +12486,15 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 
 			if ( health < -999 ) {
 				health = -999;
+			}
+
+			// openQ4: and an Instagib kill gibs. The hit took exactly the health
+			// that was left, so the score, the stats and the damage number stay
+			// honest; this takes the body past the gib threshold Killed() and
+			// every client test (health < -20), since health is what replicates.
+			// Freeze Tag freezes instead of killing, and keeps its body whole.
+			if ( instagibHit && !MPGameTypeHasAny( gameLocal.gameType, GTF_FREEZE ) ) {
+				health = Min( health, INSTAGIB_GIB_HEALTH );
 			}
 
  			isTelefragged = damageDef->dict.GetBool( "telefrag" );
@@ -12380,6 +12594,10 @@ void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity 
 	}
  	idVec3 org;
  
+	// openQ4: Classic ruleset: a teleport takes the player away from whatever the hook holds,
+	// and a pull left in place would drag them straight back across the map.
+	ResetClassicHook( false );
+
  	if ( weapon ) {
  		weapon->LowerWeapon();
  	}
@@ -12957,9 +13175,11 @@ bool idPlayer::GetVRView( vrFrameState_t &frame, float &trackingYaw ) const {
 	if ( vrSystem == NULL || !vrSystem->IsActive() || gameLocal.GetLocalPlayer() != this ) {
 		return false;
 	}
-	// cameras, spectating, third person and vehicles play flat on the virtual screen
+	// cameras, spectating, third person and vehicles play flat on the virtual
+	// screen, and so do the Arena's authored shots: the eyes would show the
+	// locked player's own view instead, turning with the weapon hand
 	if ( gameLocal.GetCamera() != NULL || privateCameraView != NULL || spectating
-			|| pm_thirdPerson.GetBool() || IsInVehicle() ) {
+			|| pm_thirdPerson.GetBool() || IsInVehicle() || vrPresentationCamera ) {
 		return false;
 	}
 	vrSystem->GetFrameState( frame );
@@ -13092,6 +13312,7 @@ void idPlayer::ReportVRRoomScaleWalk( void ) {
 	}
 	if ( spectating || noclip || health <= 0 || !GetVRView( frame, trackingYaw ) || !frame.roomScale ) {
 		vrRoomScaleOriginValid = false;
+		vrRoomScaleStepTime = -1;
 		return;
 	}
 	const idVec3 origin = physicsObj.GetOrigin();
@@ -13101,11 +13322,71 @@ void idPlayer::ReportVRRoomScaleWalk( void ) {
 		if ( moved.LengthSqr() > 0.0f && moved.LengthSqr() < 32.0f * 32.0f ) {
 			idVec3 movedTracking = moved * VR_TrackingAxis( trackingYaw ).Transpose();
 			movedTracking.z = 0.0f;
-			vrSystem->ShiftTrackingOrigin( movedTracking );
+			if ( vrSystem->ShiftTrackingOrigin( movedTracking ) ) {
+				// a real step: the eye drawn towards this tic's sample still has
+				// part of it to cover, and the vignette leaves its speed out
+				vrRoomScaleStep = moved;
+				vrRoomScaleStepTime = gameLocal.time;
+			}
 		}
 	}
 	vrRoomScaleOrigin = origin;
 	vrRoomScaleOriginValid = true;
+}
+
+/*
+===============
+idPlayer::VRRoomScaleLag
+
+openQ4 VR: how far an eye drawn between two presentation samples lags the
+tracked head after the tracking space took a room-scale step whole. The step
+belongs to the tic of the current sample; the eye still has the rest of it
+to cover, a fraction of one tic's walk. Without it a walk about the room
+shimmered by up to a tic's step, at every tic.
+===============
+*/
+idVec3 idPlayer::VRRoomScaleLag( float fraction ) const {
+	if ( vrRoomScaleStepTime < 0 || vrRoomScaleStepTime != presentationViewTime || fraction >= 1.0f ) {
+		return vec3_origin;
+	}
+	return vrRoomScaleStep * ( 1.0f - Max( fraction, 0.0f ) );
+}
+
+/*
+===============
+idPlayer::VRRoomScaleStepping
+
+openQ4 VR: the latest predicted tic moved the body by a room-scale step the
+tracking space took: a step the player made about the room, through the
+usercmd, not motion the body does not feel.
+===============
+*/
+bool idPlayer::VRRoomScaleStepping( void ) const {
+	return vrRoomScaleStepTime >= 0 && vrRoomScaleStepTime == presentationViewTime;
+}
+
+/*
+===============
+idPlayer::VRZoomScale
+
+openQ4 VR: how far a weapon's zoom narrows each eye's frustum now
+(VR_ZoomTangentScale): 1 unzoomed, eased with the flat screen's field of
+view while the zoom moves. While it moves CalcFov returns the moving value
+whether or not it honours the zoom, so that is measured against the unzoomed
+view; measured against itself, the eyes held still for the zoom's whole
+ease and then jumped to full magnification, and jumped back on release.
+===============
+*/
+float idPlayer::VRZoomScale( void ) {
+	const float current = CalcFov( true );
+	float normal = CalcFov( false );
+	if ( !fxFov && !influenceFov && !zoomFov.IsDone( gameLocal.time ) ) {
+		normal = DefaultFov();
+		if ( vehicleController.IsDriving() && vehicleController.GetVehicle() != NULL ) {
+			normal += vehicleController.GetVehicle()->GetFovOffset();
+		}
+	}
+	return VR_ZoomTangentScale( current, normal );
 }
 
 /*
@@ -13336,6 +13617,8 @@ void idPlayer::GetPresentationViewPos( idVec3 &origin, idMat3 &axis ) const {
 		const float fraction = GetPresentationViewBlendFraction();
 		origin.Lerp( presentationPrevViewOrigin, presentationCurViewOrigin, fraction );
 		axis = gameLocal.InterpolatePresentationAxis( presentationPrevViewAxis, presentationCurViewAxis, fraction );
+		// openQ4 VR: a room-scale step already moved the tracked head by all of it
+		origin += VRRoomScaleLag( fraction );
 	}
 	ApplyPresentationLookToView( origin, axis );
 }
@@ -13792,8 +14075,10 @@ void idPlayer::CalculateRenderView( void ) {
 
 	// Arena campaign entrances and results use a local presentation camera while
 	// leaving the match participants in the world for the tableau.
+	vrPresentationCamera = false;
 	if ( gameLocal.isMultiplayer && gameLocal.mpGame.BuildArenaCampaignPresentationView( this, renderView ) ) {
 		// The presentation view has already supplied its origin, axis, and FOV.
+		vrPresentationCamera = true;
 	} else if ( !noclip && (gameLocal.GetCamera() || privateCameraView) ) {
 		// get origin, axis, and fov
 		if ( privateCameraView ) {
@@ -14761,6 +15046,8 @@ void idPlayer::LocalClientPredictionThink( void ) {
  		UpdatePowerUps();
  	}
 
+	PresentClassicHook();
+
  	UpdateDeathSkin( false );
 
 	UpdateDeathShader( deathStateHitch );
@@ -14999,6 +15286,7 @@ void idPlayer::NonLocalClientPredictionThink( void ) {
 
 		UpdateHud();
  		UpdatePowerUps();
+		PresentClassicHook();
  	}
 
 //#if !LIMITED_PREDICTION
@@ -15268,6 +15556,26 @@ void idPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	msg.WriteDeltaFloat( 0.0f, deltaViewAngles[2] );
 	msg.WriteShort( health );
 	msg.WriteByte( inventory.armor );
+	// openQ4: Classic ruleset state.  Both ends latch the ruleset from the same server
+	// info at map load, so only Classic maps (and Classic demos) carry these bits.
+	if ( gameLocal.IsClassicRuleset() ) {
+		msg.WriteBits( inventory.armorTier, CLASSIC_ARMOR_TIER_BITS );
+		msg.WriteBits( classicHookState, CLASSIC_HOOK_STATE_BITS );
+		if ( classicHookState == CLASSIC_HOOK_FLYING ) {
+			// the throw, from which every end works out where the hook is
+			msg.WriteFloat( classicHookStart[0] );
+			msg.WriteFloat( classicHookStart[1] );
+			msg.WriteFloat( classicHookStart[2] );
+			msg.WriteFloat( classicHookDir[0] );
+			msg.WriteFloat( classicHookDir[1] );
+			msg.WriteFloat( classicHookDir[2] );
+			msg.WriteLong( classicHookFireTime );
+		} else if ( classicHookState == CLASSIC_HOOK_ATTACHED ) {
+			msg.WriteFloat( classicHookOrigin[0] );
+			msg.WriteFloat( classicHookOrigin[1] );
+			msg.WriteFloat( classicHookOrigin[2] );
+		}
+	}
  	msg.WriteBits( lastDamageDef, gameLocal.entityDefBits );
 	msg.WriteDir( lastDamageDir, 9 );
 	msg.WriteShort( lastDamageLocation );
@@ -15290,6 +15598,43 @@ void idPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
  	}
 	msg.WriteBits( inBuyZone, 1 );
 	msg.WriteLong( (int)buyMenuCash );
+	WriteWeaponModsToSnapshot( msg );
+}
+
+/*
+================
+idPlayer::WriteWeaponModsToSnapshot
+
+openQ4: the weapon mods a buying mode sells (mp/Buying.cpp) change how the
+weapon fires, and every client builds the weapon from them: which weapons
+carry mods, then each one's mod bits.
+================
+*/
+void idPlayer::WriteWeaponModsToSnapshot( idBitMsgDelta &msg ) const {
+	int moddedWeapons = 0;
+	for ( int i = 0; i < MAX_WEAPONS; i++ ) {
+		if ( inventory.weaponMods[ i ] & WEAPON_MODS_SNAPSHOT_MASK ) {
+			moddedWeapons |= ( 1 << i );
+		}
+	}
+	msg.WriteBits( moddedWeapons, MAX_WEAPONS );
+	for ( int i = 0; i < MAX_WEAPONS; i++ ) {
+		if ( moddedWeapons & ( 1 << i ) ) {
+			msg.WriteBits( inventory.weaponMods[ i ] & WEAPON_MODS_SNAPSHOT_MASK, MAX_WEAPONMODS );
+		}
+	}
+}
+
+/*
+================
+idPlayer::ReadWeaponModsFromSnapshot
+================
+*/
+void idPlayer::ReadWeaponModsFromSnapshot( const idBitMsgDelta &msg, int weaponMods[ MAX_WEAPONS ] ) {
+	const int moddedWeapons = msg.ReadBits( MAX_WEAPONS );
+	for ( int i = 0; i < MAX_WEAPONS; i++ ) {
+		weaponMods[ i ] = ( moddedWeapons & ( 1 << i ) ) ? msg.ReadBits( MAX_WEAPONMODS ) : 0;
+	}
 }
 
 /*
@@ -15307,6 +15652,12 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	idAngles decodedDeltaViewAngles;
 	int decodedHealth;
 	int decodedArmor;
+	int decodedArmorTier = CLASSIC_ARMOR_NONE;
+	int decodedHookState = CLASSIC_HOOK_NONE;
+	idVec3 decodedHookOrigin = vec3_origin;
+	idVec3 decodedHookStart = vec3_origin;
+	idVec3 decodedHookDir = vec3_origin;
+	int decodedHookFireTime = 0;
 	int decodedLastDamageDef;
 	idVec3 decodedLastDamageDir;
 	int decodedLastDamageLocation;
@@ -15320,6 +15671,7 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	int decodedWeaponAmmo = 0;
 	bool decodedInBuyZone;
 	int decodedCash;
+	int decodedWeaponMods[ MAX_WEAPONS ];
 
 	if ( static_cast<unsigned int>( snapshotSequence ) - static_cast<unsigned int>( lastSnapshotSequence ) > 1u ) {
  		stateHitch = true;
@@ -15337,6 +15689,26 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	decodedDeltaViewAngles[2] = msg.ReadDeltaFloat( 0.0f );
 	decodedHealth = msg.ReadShort();
 	decodedArmor = msg.ReadByte();
+	if ( gameLocal.IsClassicRuleset() ) {
+		decodedArmorTier = msg.ReadBits( CLASSIC_ARMOR_TIER_BITS );
+		decodedHookState = msg.ReadBits( CLASSIC_HOOK_STATE_BITS );
+		if ( decodedHookState == CLASSIC_HOOK_FLYING ) {
+			decodedHookStart[0] = msg.ReadFloat();
+			decodedHookStart[1] = msg.ReadFloat();
+			decodedHookStart[2] = msg.ReadFloat();
+			decodedHookDir[0] = msg.ReadFloat();
+			decodedHookDir[1] = msg.ReadFloat();
+			decodedHookDir[2] = msg.ReadFloat();
+			decodedHookFireTime = msg.ReadLong();
+			decodedHookOrigin = decodedHookStart;
+		} else if ( decodedHookState == CLASSIC_HOOK_ATTACHED ) {
+			decodedHookOrigin[0] = msg.ReadFloat();
+			decodedHookOrigin[1] = msg.ReadFloat();
+			decodedHookOrigin[2] = msg.ReadFloat();
+		} else if ( decodedHookState != CLASSIC_HOOK_NONE ) {
+			msg.MarkReadOverflowed();
+		}
+	}
 	decodedLastDamageDef = msg.ReadBits( gameLocal.entityDefBits );
 	decodedLastDamageDir = msg.ReadDir( 9 );
 	decodedLastDamageLocation = msg.ReadShort();
@@ -15366,6 +15738,7 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	decodedInBuyZone = msg.ReadBits( 1 ) != 0;
 	decodedCash = msg.ReadLong();
+	ReadWeaponModsFromSnapshot( msg, decodedWeaponMods );
 	if ( msg.IsReadOverflowed() ) {
 		return;
 	}
@@ -15393,6 +15766,12 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	deltaViewAngles = decodedDeltaViewAngles;
 	health = decodedHealth;
 	inventory.armor = decodedArmor;
+	inventory.armorTier = decodedArmorTier;
+	classicHookState = decodedHookState;
+	classicHookOrigin = decodedHookOrigin;
+	classicHookStart = decodedHookStart;
+	classicHookDir = decodedHookDir;
+	classicHookFireTime = decodedHookFireTime;
 	lastDamageDef = decodedLastDamageDef;
 	lastDamageDir = decodedLastDamageDir;
 	lastDamageLocation = decodedLastDamageLocation;
@@ -15461,12 +15840,39 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		clientIdealWeaponPredictFrame = -1;
 	}
 
+	// openQ4: when this player is placed in the world afresh (a respawn, or a join from
+	// spectating, which also brings new weapon entities), the server makes the weapon for
+	// the new life on the spawn's frame and raises it from there.  The client's weapon for
+	// the new life raises from that time (netWeaponRaiseTime), so both are ready, and fire,
+	// on the same frames.  Catching it straight up to ready instead fired shots the server
+	// never fired; only a genuine state hitch still does.  A snapshot without the server's
+	// weapon means it is made next frame.  One with it was taken on the spawn's frame or a
+	// frame or two later (a snapshot goes out every 33 ms): the spawn's knockback, which
+	// the server's physics runs down from that frame, says which, and only when it reads as
+	// that clock is the snapshot's own frame taken instead.
+	const int frameMsec = gameLocal.GetMSec();
+	const int spawnElapsed = SPAWN_KNOCKBACK_MSEC - physicsObj.GetKnockBack();
+	int serverWeaponRaiseTime = gameLocal.time + frameMsec;
+	if ( hasWeaponState ) {
+		const bool spawnClock = physicsObj.GetKnockBack() > 0 && spawnElapsed >= frameMsec && spawnElapsed % frameMsec == 0;
+		serverWeaponRaiseTime = spawnClock ? gameLocal.time + frameMsec - spawnElapsed : gameLocal.time;
+	}
+
 	// Attach the world and view entities  
 	if ( weaponWorldModel.GetSpawnId() != newWeaponWorldSpawnId || weaponViewModel.GetSpawnId() != newWeaponSpawnId ) {
 		SetWeapon( -1 );
 
 		if ( weaponWorldModel.SetSpawnId( newWeaponWorldSpawnId ) && weaponViewModel.SetSpawnId( newWeaponSpawnId ) ) {
-			weaponCatchup = true;
+			if ( stateHitch ) {
+				weaponCatchup = true;
+			} else {
+				netWeaponRaiseTime = serverWeaponRaiseTime;
+			}
+			if ( net_mpHitscanDebug.GetBool() ) {
+				gameLocal.Printf( "MP_WEAPON entities client=%d owner=%d local=%d time=%d hitch=%d serverWeapon=%d raise=%d\n",
+					gameLocal.isClient ? 1 : 0, entityNumber, entityNumber == gameLocal.localClientNum ? 1 : 0,
+					gameLocal.time, stateHitch ? 1 : 0, hasWeaponState ? 1 : 0, netWeaponRaiseTime );
+			}
 		}
 	}
 
@@ -15500,6 +15906,21 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	inBuyZone = decodedInBuyZone;
 	if ( decodedCash != (int)buyMenuCash ) {
 		buyMenuCash = (float)decodedCash;
+		gameLocal.mpGame.RedrawLocalBuyMenu();
+	}
+	// A weapon whose mods changed is rebuilt from them, as the server rebuilt
+	// it when they were bought (GiveWeaponMod).
+	bool weaponModsChanged = false;
+	for ( i = 0; i < MAX_WEAPONS; i++ ) {
+		if ( inventory.weaponMods[ i ] != decodedWeaponMods[ i ] ) {
+			if ( i == currentWeapon && weapon != NULL ) {
+				currentWeapon = -1;
+			}
+			inventory.weaponMods[ i ] = decodedWeaponMods[ i ];
+			weaponModsChanged = true;
+		}
+	}
+	if ( weaponModsChanged ) {
 		gameLocal.mpGame.RedrawLocalBuyMenu();
 	}
  	// no msg reading below this
@@ -15566,8 +15987,28 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		// this is the first time we've seen the player since we heard he died - he may have picked up
 		// some powerups since he actually spawned in, so restore those
 		int latchPowerup = inventory.powerups;
+		const unsigned int latchSnapshotSequence = lastSnapshotSequence;
+		// the weapon mods this snapshot carried, which Init() clears: the new
+		// weapon is built with them rather than rebuilt when the next one says so
+		int latchWeaponMods[ MAX_WEAPONS ];
+		memcpy( latchWeaponMods, inventory.weaponMods, sizeof( latchWeaponMods ) );
 		Init();
 		inventory.powerups = latchPowerup;
+		memcpy( inventory.weaponMods, latchWeaponMods, sizeof( latchWeaponMods ) );
+		// openQ4: Init() starts the snapshot sequence over, so the next snapshot read as a
+		// state hitch, and its change of weapon (Init() also clears idealWeapon) caught the new
+		// weapon straight up to ready while the server's raised: the client fired shots the
+		// server never fired, then the rest of a held burst out of step with it.  Only a
+		// respawn seen across a genuine hitch catches up now; otherwise the new weapon raises
+		// with the server's (serverWeaponRaiseTime above).
+		lastSnapshotSequence = latchSnapshotSequence;
+		weaponCatchup = stateHitch;
+		netWeaponRaiseTime = stateHitch ? -1 : serverWeaponRaiseTime;
+		if ( net_mpHitscanDebug.GetBool() ) {
+			gameLocal.Printf( "MP_WEAPON respawn client=%d owner=%d local=%d time=%d hitch=%d serverWeapon=%d raise=%d movementTime=%d movementFlags=%d\n",
+				gameLocal.isClient ? 1 : 0, entityNumber, entityNumber == gameLocal.localClientNum ? 1 : 0, gameLocal.time,
+				stateHitch ? 1 : 0, hasWeaponState ? 1 : 0, netWeaponRaiseTime, decodedPhysics.movementTime, decodedPhysics.movementFlags );
+		}
 		StopRagdoll();
 		SetPhysics( &physicsObj );
 		physicsObj.EnableClip();
@@ -15728,11 +16169,32 @@ bool idPlayer::ServerReceiveEvent( int event, int time, const idBitMsg &msg ) {
 			return true;
 		}
 		case EVENT_EMOTE: {
+			// openQ4: an emote is one byte. The sender's parameters used to be
+			// forwarded as they came, up to MAX_EVENT_PARAM_SIZE bytes of them and
+			// as many times a frame as the event queue allows, each as a reliable
+			// message to every client in the instance - enough to overflow the
+			// other players' reliable queues and have the server drop them.
+			// Validate, throttle and forward a message built here instead.
+			const int newEmote = msg.ReadByte();
+			if ( msg.IsReadOverflowed() || newEmote < PE_NONE || newEmote > PE_TAUNT ) {
+				return true;
+			}
+			if ( !gameLocal.CheckClientReliableFlood( entityNumber, RELIABLE_FLOOD_EMOTE, RELIABLE_FLOOD_EMOTE_DELAY ) ) {
+				return true;
+			}
+
+			idBitMsg	forwardMsg;
+			byte		forwardBuf[8];
+
+			forwardMsg.Init( forwardBuf, sizeof( forwardBuf ) );
+			forwardMsg.BeginWriting();
+			forwardMsg.WriteByte( newEmote );
+
 			// forward the emote on to all clients except the one that sent it to us
-			ServerSendInstanceEvent( EVENT_EMOTE, &msg, false, entityNumber );
+			ServerSendInstanceEvent( EVENT_EMOTE, &forwardMsg, false, entityNumber );
 
 			// Set the emote locally
-			SetEmote( (playerEmote_t)msg.ReadByte() );
+			SetEmote( (playerEmote_t)newEmote );
 			
 			return true;
 		}
@@ -15769,6 +16231,11 @@ bool idPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 	bool start;
 
 	switch ( event ) {
+		case EVENT_AIR_READOUT: {
+			const int stamp = msg.ReadLong();
+			const int percent = msg.ReadByte();
+			return !msg.IsReadOverflowed() && airReadout.Apply( stamp, percent );
+		}
 		case EVENT_EXIT_TELEPORTER:
 			Event_ExitTeleporter();
 			return true;
@@ -16535,6 +17002,7 @@ void idPlayer::ClientDamageEffects ( const idDict& damageDef, const idVec3& dir,
 		// Let the hud know about the hit
 		if ( hud ) {
 			hud->SetStateFloat ( "hitdir", localDir.ToAngles()[YAW] + 180.0f );
+			hudHitDirTime = gameLocal.time;
 // openQ4 BEGIN
 			// The Classic HUD caps its indicator at 0.40 under reduced flashing.
 			hud->SetStateBool ( "reducedFlashing", cvarSystem->GetCVarBool( "ui_reducedFlashing" ) );
@@ -16824,6 +17292,121 @@ const char* idPlayer::GetSpawnClassname ( void ) {
 	
 	return world->spawnArgs.GetString( "player", "player_marine" );
 }
+
+// openQ4 BEGIN
+/*
+=====================
+idPlayer::PrecacheSpawnDecls
+
+The damage and liquid defs a spawned player can need at any moment.
+=====================
+*/
+void idPlayer::PrecacheSpawnDecls( void ) {
+	static const char * const spawnDefs[] = {
+		"damage_fatalfall",
+		"damage_hardfall",
+		"damage_softfall",
+		"damage_noair",
+		"damage_openq4_drown",
+		"damage_openq4_lava",
+		"damage_openq4_slime",
+		"liquid_openq4",
+		"damage_suicide",
+		"damage_telefrag",
+		"dmg_shellshock",
+		"dmg_shellshock_nohl",
+	};
+
+	for ( int i = 0; i < (int)( sizeof( spawnDefs ) / sizeof( spawnDefs[ 0 ] ) ); i++ ) {
+		declManager->FindType( DECL_ENTITYDEF, spawnDefs[ i ], false, false );
+	}
+}
+
+/*
+=====================
+idPlayer::PrecacheMultiplayerSpawn
+
+A multiplayer player spawns when its client enters the game, after the level
+load has ended, so everything the first spawn touched for the first time was
+parsed and loaded mid-frame: about ninety decls and their images on mp/q4dm1,
+from the player model and crosshairs to the damage defs. Touch that set from
+inside the load instead.
+=====================
+*/
+void idPlayer::PrecacheMultiplayerSpawn( void ) {
+	const idDeclEntityDef *playerDef = gameLocal.FindEntityDef( GetSpawnClassname(), false );
+	if ( playerDef == NULL ) {
+		return;
+	}
+
+	// The retained multiplayer menus parse this def with media caching off,
+	// in which case finding it again caches nothing.
+	gameLocal.CacheDictionaryMedia( &playerDef->dict );
+
+	// The def_default_model keys name playerModel decls, which the def_ media
+	// rule looks up as entityDefs and so misses. Cache the models this game
+	// type can fall back to or force, plus the local player's own choice, the
+	// same set UpdateModelSetup picks from. Cache each model's media directly,
+	// because a model the player setup menu already parsed would not cache it
+	// again. Other players' choices arrive with their userinfo.
+	const bool teamGame = gameLocal.IsTeamGame();
+	const char *modelNames[] = {
+		teamGame ? playerDef->dict.GetString( "def_default_model_marine" ) : playerDef->dict.GetString( "def_default_model" ),
+		teamGame ? playerDef->dict.GetString( "def_default_model_strogg" ) : "",
+		teamGame ? Player_ForcedModelCVarString( g_forceMarineModel ) : Player_ForcedModelCVarString( g_forceModel ),
+		teamGame ? Player_ForcedModelCVarString( g_forceStroggModel ) : "",
+		teamGame ? cvarSystem->GetCVarString( "ui_model_marine" ) : cvarSystem->GetCVarString( "ui_model" ),
+		teamGame ? cvarSystem->GetCVarString( "ui_model_strogg" ) : "",
+	};
+	for ( int i = 0; i < (int)( sizeof( modelNames ) / sizeof( modelNames[ 0 ] ) ); i++ ) {
+		if ( modelNames[ i ] == NULL || modelNames[ i ][ 0 ] == '\0' ) {
+			continue;
+		}
+		const rvDeclPlayerModel *model = static_cast<const rvDeclPlayerModel *>( declManager->FindType( DECL_PLAYER_MODEL, modelNames[ i ], false ) );
+		if ( model == NULL ) {
+			continue;
+		}
+		idDict media;
+		media.Set( "model", model->model.c_str() );
+		media.Set( "def_head", model->head.c_str() );
+		media.Set( "def_head_ui", model->uiHead.c_str() );
+		media.Set( "skin", model->skin.c_str() );
+		media.SetDefaults( &model->sounds );
+		gameLocal.CacheDictionaryMedia( &media );
+	}
+
+	// The weapons SetupWeaponEntity caches on spawn, the warmup arsenal's included.
+	for ( int w = 0; w < MAX_WEAPONS; w++ ) {
+		const char *weaponName = playerDef->dict.GetString( va( "def_weapon%d", w ) );
+		if ( weaponName[ 0 ] != '\0' ) {
+			rvWeapon::CacheWeapon( weaponName );
+		}
+	}
+
+	// In multiplayer the cursor and cinematic HUD are shared templates, like
+	// the hud and mphud in MPGuis, so loading them now leaves the spawn a lookup.
+	static const char * const guiKeys[] = { "cursor", "cinematicHud" };
+	for ( int i = 0; i < (int)( sizeof( guiKeys ) / sizeof( guiKeys[ 0 ] ) ); i++ ) {
+		const char *guiName = playerDef->dict.GetString( guiKeys[ i ] );
+		if ( guiName[ 0 ] != '\0' ) {
+			uiManager->FindGui( guiName, true, false, true );
+		}
+	}
+
+	// Not a media key, so CacheDictionaryMedia skips it.
+	const char *afName = playerDef->dict.GetString( "articulatedFigure" );
+	if ( afName[ 0 ] != '\0' ) {
+		declManager->FindType( DECL_AF, afName, false );
+	}
+
+	declManager->FindType( DECL_ENTITYDEF, "player_viewweapon", false, false );
+	declManager->FindType( DECL_ENTITYDEF, "player_animatedentity", false, false );
+	declManager->FindType( DECL_ENTITYDEF, "ammo_types", false, false );
+	declManager->FindType( DECL_ENTITYDEF, "ItemCostConstants", false );
+	declManager->FindSound( "player_sounds_hitArmor" );
+	PrecacheSpawnDecls();
+}
+// openQ4 END
 
 /*
 ===============
@@ -17448,5 +18031,326 @@ void idPlayer::SetFriend( int clientNum, bool isFriend ) {
 	} else {
 		friendPlayers &= ~mask;
 		friendPlayerIdentities[ clientNum ] = 0;
+	}
+}
+
+/*
+===============================================================================
+
+	openQ4: Classic ruleset (mp/ClassicRules.h) - mega health and the grappling hook.
+
+===============================================================================
+*/
+
+/*
+================
+idPlayer::StartClassicMegaHealth
+
+Quake 2's mega health: the extra points hold for five seconds, then drain a
+point a second until the player is back at the normal limit.  The item that
+gave it waits for that before it starts its own respawn (idItem::Think).
+================
+*/
+void idPlayer::StartClassicMegaHealth( void ) {
+	classicMegaDecayTime = gameLocal.time + CLASSIC_MEGA_DECAY_DELAY;
+}
+
+/*
+================
+idPlayer::UpdateClassicMegaHealth
+================
+*/
+void idPlayer::UpdateClassicMegaHealth( void ) {
+	if ( !classicMegaDecayTime ) {
+		return;
+	}
+	if ( health <= 0 || health <= inventory.maxHealth ) {
+		classicMegaDecayTime = 0;
+		return;
+	}
+	if ( gameLocal.time < classicMegaDecayTime ) {
+		return;
+	}
+	health--;
+	classicMegaDecayTime = ( health > inventory.maxHealth ) ? gameLocal.time + CLASSIC_MEGA_DECAY_PULSE : 0;
+}
+
+/*
+================
+idPlayer::ResetClassicHook
+================
+*/
+void idPlayer::ResetClassicHook( bool playSound ) {
+	if ( classicHookState != CLASSIC_HOOK_NONE ) {
+		classicHookReleaseTime = gameLocal.time;
+		if ( playSound && !gameLocal.isClient ) {
+			StartSoundShader( declManager->FindSound( CLASSIC_HOOK_SND_RELEASE, false ), SND_CHANNEL_ITEM, 0, true, NULL );
+		}
+	}
+	classicHookState = CLASSIC_HOOK_NONE;
+	classicHookAnchor = NULL;
+	classicHookAnchorLocal.Zero();
+	physicsObj.ClearClassicGrapple();
+}
+
+/*
+================
+idPlayer::ClassicHookFlightPoint
+
+Where a thrown hook is at a given time.  The flight is a straight line at a
+fixed speed from the throw, so the snapshot carries the throw and every client
+draws the hook in step with its own clock instead of jumping from snapshot to
+snapshot.  The frame of the throw already counts, as the server moves the hook
+in that frame.
+================
+*/
+idVec3 idPlayer::ClassicHookFlightPoint( int time ) const {
+	const int elapsed = idMath::ClampInt( 0, CLASSIC_HOOK_MAX_FLY_TIME, time - classicHookFireTime + gameLocal.GetMSec() );
+	return classicHookStart + classicHookDir * ( CLASSIC_HOOK_FLY_SPEED * MS2SEC( elapsed ) );
+}
+
+/*
+================
+idPlayer::UpdateClassicHookAnchor
+
+Server side.  A hook that bit into a mover - a door, a lift, a platform - rides
+it: the held point is kept in the mover's own frame and put back in the world
+every frame, and the pull follows it.  The hook lets go when the mover is
+removed, hidden or stops being solid.  Returns false when the hook let go.
+================
+*/
+bool idPlayer::UpdateClassicHookAnchor( void ) {
+	if ( !classicHookAnchor.IsValid() ) {
+		// held by the world, which never moves
+		return true;
+	}
+	idEntity *anchor = classicHookAnchor.GetEntity();
+	if ( anchor == NULL || anchor->IsHidden() || anchor->GetPhysics() == NULL || anchor->GetPhysics()->GetContents() == 0 ) {
+		ResetClassicHook( true );
+		return false;
+	}
+	const idVec3 point = anchor->GetPhysics()->GetOrigin() + classicHookAnchorLocal * anchor->GetPhysics()->GetAxis();
+	if ( point != classicHookOrigin ) {
+		classicHookOrigin = point;
+		physicsObj.SetClassicGrapple( classicHookOrigin );
+	}
+	return true;
+}
+
+/*
+================
+idPlayer::UpdateClassicHook
+
+Server side.  Pressing _hook throws the hook from the eye; it flies until it
+bites into the world or a mover, then the player physics reels the player in
+for as long as the button stays down (idPhysics_Player::ClassicGrappleMove).
+Letting go, dying, teleporting, or the hook striking a player, an item, the sky
+or nothing within its reach brings it back.  It does not hurt anyone.
+================
+*/
+void idPlayer::UpdateClassicHook( void ) {
+	if ( gameLocal.isClient ) {
+		return;
+	}
+
+	const bool allowed = rvClassicRules::GrappleAllowed() && !spectating && health > 0 && !pfl.dead && !IsInVehicle() && !noclip;
+	const bool held = ( usercmd.buttons & BUTTON_HOOK ) != 0;
+	if ( !allowed || !held ) {
+		if ( classicHookState != CLASSIC_HOOK_NONE ) {
+			ResetClassicHook( allowed );
+		}
+		return;
+	}
+
+	if ( classicHookState == CLASSIC_HOOK_NONE ) {
+		// a fresh press, and not straight after the last hook came back
+		if ( ( oldButtons & BUTTON_HOOK ) != 0 || gameLocal.time < classicHookReleaseTime + CLASSIC_HOOK_REFIRE_DELAY ) {
+			return;
+		}
+		classicHookStart = GetEyePosition();
+		classicHookOrigin = classicHookStart;
+		classicHookDir = viewAngles.ToForward();
+		classicHookFireTime = gameLocal.time;
+		classicHookState = CLASSIC_HOOK_FLYING;
+		StartSoundShader( declManager->FindSound( CLASSIC_HOOK_SND_THROW, false ), SND_CHANNEL_ITEM, 0, true, NULL );
+	}
+
+	if ( classicHookState == CLASSIC_HOOK_ATTACHED ) {
+		UpdateClassicHookAnchor();
+		return;
+	}
+
+	if ( classicHookState != CLASSIC_HOOK_FLYING ) {
+		return;
+	}
+
+	if ( gameLocal.time - classicHookFireTime >= CLASSIC_HOOK_MAX_FLY_TIME ) {
+		ResetClassicHook( true );
+		return;
+	}
+
+	const idVec3 end = ClassicHookFlightPoint( gameLocal.time );
+	trace_t tr;
+	gameLocal.TracePoint( this, tr, classicHookOrigin, end, MASK_SHOT_RENDERMODEL, this );
+	if ( tr.fraction >= 1.0f ) {
+		classicHookOrigin = end;
+		return;
+	}
+
+	const idMaterial *material = tr.c.material;
+	idEntity *hit = ( tr.c.entityNum >= 0 && tr.c.entityNum < MAX_GENTITIES ) ? gameLocal.entities[ tr.c.entityNum ] : NULL;
+	if ( ( material != NULL && ( material->GetSurfaceFlags() & SURF_NOIMPACT ) ) ||
+		( hit != NULL && ( hit->IsType( idActor::GetClassType() ) || hit->IsType( idItem::GetClassType() ) ||
+						   hit->IsType( idProjectile::GetClassType() ) ) ) ) {
+		// the sky, a player, a pickup or a shot: the hook has nothing to hold
+		ResetClassicHook( true );
+		return;
+	}
+
+	classicHookOrigin = tr.endpos - classicHookDir * 2.0f;
+	classicHookAnchor = NULL;
+	classicHookAnchorLocal.Zero();
+	if ( hit != NULL && hit != gameLocal.world && hit->GetPhysics() != NULL ) {
+		// anything but the world may move, so the bite is kept in its frame
+		classicHookAnchor = hit;
+		classicHookAnchorLocal = ( classicHookOrigin - hit->GetPhysics()->GetOrigin() ) * hit->GetPhysics()->GetAxis().Transpose();
+	}
+	classicHookState = CLASSIC_HOOK_ATTACHED;
+	physicsObj.SetClassicGrapple( classicHookOrigin );
+	StartSoundShader( declManager->FindSound( CLASSIC_HOOK_SND_BITE, false ), SND_CHANNEL_ITEM, 0, true, NULL );
+}
+
+/*
+================
+idPlayer::FreeClassicHookPresentation
+================
+*/
+void idPlayer::FreeClassicHookPresentation( void ) {
+	if ( gameRenderWorld != NULL ) {
+		if ( classicHookCableHandle != -1 ) {
+			gameRenderWorld->FreeEntityDef( classicHookCableHandle );
+		}
+		if ( classicHookHeadHandle != -1 ) {
+			gameRenderWorld->FreeEntityDef( classicHookHeadHandle );
+		}
+	}
+	classicHookCableHandle = -1;
+	classicHookHeadHandle = -1;
+	if ( classicHookReelSound ) {
+		StopSound( SND_CHANNEL_HEART, false );
+		classicHookReelSound = false;
+	}
+}
+
+/*
+================
+idPlayer::PresentClassicHook
+
+The cable is a beam in Quake 4's multiplayer pulse-line material, tinted by
+team, from the player's hand to the hook; the hook head is the nailgun's nail.
+Both are client side render entities, so nothing new rides the snapshot beyond
+the hook's state, its throw and the point it holds.  A flying hook is placed by
+the clock (ClassicHookFlightPoint) and stopped at the first wall this end can
+see, so it moves smoothly between snapshots.  While the hook holds, the reel
+hums on this end, so nothing is broadcast for it.
+================
+*/
+void idPlayer::PresentClassicHook( void ) {
+	// a dedicated server draws nothing
+	if ( gameRenderWorld == NULL || ( gameLocal.isServer && !gameLocal.isListenServer ) ) {
+		return;
+	}
+	if ( classicHookState == CLASSIC_HOOK_NONE || !gameLocal.IsClassicRuleset() || spectating || health <= 0 || IsHidden() ) {
+		FreeClassicHookPresentation();
+		return;
+	}
+
+	idVec3 start;
+	const idPlayer *local = gameLocal.GetLocalPlayer();
+	idVec3 muzzle;
+	idMat3 muzzleAxis;
+	if ( local == this && !pm_thirdPerson.GetBool() ) {
+		start = firstPersonViewOrigin + firstPersonViewAxis[ 0 ] * 20.0f - firstPersonViewAxis[ 1 ] * 8.0f - firstPersonViewAxis[ 2 ] * 10.0f;
+	} else if ( weapon != NULL && weapon->flashJointWorld != INVALID_JOINT &&
+				weapon->GetGlobalJointTransform( false, weapon->flashJointWorld, muzzle, muzzleAxis ) ) {
+		// from the hands, which hold the weapon
+		start = muzzle;
+	} else {
+		start = GetPhysics()->GetOrigin() + idVec3( 0.0f, 0.0f, 48.0f );
+	}
+
+	idVec3 end = classicHookOrigin;
+	if ( classicHookState == CLASSIC_HOOK_FLYING ) {
+		end = ClassicHookFlightPoint( gameLocal.time );
+		trace_t tr;
+		gameLocal.TracePoint( this, tr, classicHookStart, end, MASK_SHOT_RENDERMODEL, this );
+		if ( tr.fraction < 1.0f ) {
+			end = tr.endpos - classicHookDir * 2.0f;
+		}
+	}
+
+	const bool reeling = ( classicHookState == CLASSIC_HOOK_ATTACHED );
+	if ( reeling != classicHookReelSound ) {
+		if ( reeling ) {
+			StartSoundShader( declManager->FindSound( CLASSIC_HOOK_SND_REEL, false ), SND_CHANNEL_HEART, 0, false, NULL );
+		} else {
+			StopSound( SND_CHANNEL_HEART, false );
+		}
+		classicHookReelSound = reeling;
+	}
+
+	idVec3 dir = end - start;
+	if ( dir.Normalize() < 1.0f ) {
+		dir = viewAngles.ToForward();
+	}
+
+	idVec4 color( 1.0f, 0.85f, 0.4f, 1.0f );
+	if ( gameLocal.IsTeamGame() ) {
+		color = ( team == TEAM_MARINE ) ? idVec4( 0.35f, 0.65f, 1.0f, 1.0f ) : idVec4( 1.0f, 0.4f, 0.2f, 1.0f );
+	}
+
+	idRenderModel *beamModel = renderModelManager->FindModel( "_BEAM" );
+	if ( beamModel != NULL ) {
+		memset( &classicHookCable, 0, sizeof( classicHookCable ) );
+		classicHookCable.hModel = beamModel;
+		classicHookCable.customShader = declManager->FindMaterial( "textures/mptextures/mp_linepulse", false );
+		classicHookCable.origin = start;
+		classicHookCable.axis = mat3_identity;
+		classicHookCable.shaderParms[ SHADERPARM_RED ] = color[ 0 ];
+		classicHookCable.shaderParms[ SHADERPARM_GREEN ] = color[ 1 ];
+		classicHookCable.shaderParms[ SHADERPARM_BLUE ] = color[ 2 ];
+		classicHookCable.shaderParms[ SHADERPARM_ALPHA ] = color[ 3 ];
+		classicHookCable.shaderParms[ SHADERPARM_TIMEOFFSET ] = 2.0f;
+		classicHookCable.shaderParms[ SHADERPARM_BEAM_END_X ] = end.x;
+		classicHookCable.shaderParms[ SHADERPARM_BEAM_END_Y ] = end.y;
+		classicHookCable.shaderParms[ SHADERPARM_BEAM_END_Z ] = end.z;
+		classicHookCable.shaderParms[ SHADERPARM_BEAM_WIDTH ] = 3.0f;
+		classicHookCable.noShadow = true;
+		classicHookCable.bounds = beamModel->Bounds( &classicHookCable );
+		if ( classicHookCableHandle == -1 ) {
+			classicHookCableHandle = gameRenderWorld->AddEntityDef( &classicHookCable );
+		} else {
+			gameRenderWorld->UpdateEntityDef( classicHookCableHandle, &classicHookCable );
+		}
+	}
+
+	const idDict *nail = gameLocal.FindEntityDefDict( "projectile_nail", false );
+	idRenderModel *headModel = nail ? renderModelManager->FindModel( nail->GetString( "model" ) ) : NULL;
+	if ( headModel == NULL ) {
+		return;
+	}
+	memset( &classicHookHead, 0, sizeof( classicHookHead ) );
+	classicHookHead.hModel = headModel;
+	classicHookHead.origin = end;
+	classicHookHead.axis = dir.ToMat3();
+	classicHookHead.bounds = headModel->Bounds( &classicHookHead );
+	classicHookHead.shaderParms[ SHADERPARM_RED ] = 1.0f;
+	classicHookHead.shaderParms[ SHADERPARM_GREEN ] = 1.0f;
+	classicHookHead.shaderParms[ SHADERPARM_BLUE ] = 1.0f;
+	classicHookHead.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
+	if ( classicHookHeadHandle == -1 ) {
+		classicHookHeadHandle = gameRenderWorld->AddEntityDef( &classicHookHead );
+	} else {
+		gameRenderWorld->UpdateEntityDef( classicHookHeadHandle, &classicHookHead );
 	}
 }

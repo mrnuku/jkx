@@ -36,6 +36,8 @@ from generate_release_docs import GeneratedDocSite, generate_release_docs_site
 from gamelibs_stage_path import MANIFEST_NAME as GAMELIBS_STAGE_MANIFEST_NAME, stage_root as gamelibs_stage_root
 from game_layer import PACKAGED_LAYER_GAME_DIRS, RETIRED_LAYER_GAME_DIRS, LayerError, read_layer_mod_json
 from openq4_pak import (
+    OPENQ4_BULK_PACK_NAMES,
+    OPENQ4_CONTENT_PACKS_BY_NAME,
     OPENQ4_PK4_FORBIDDEN_FILES,
     OPENQ4_PACK_NAMES,
     OPENQ4_REQUIRED_LOOSE_GAME_FILES,
@@ -187,8 +189,7 @@ MACOS_EXPECTED_APP_BUNDLE_FILES = (
     "Contents/Resources/openQ4.icns",
     "Contents/Resources/VERSION.txt",
     f"Contents/Resources/{GAME_DIR_NAME}/mod.json",
-    f"Contents/Resources/{GAME_DIR_NAME}/pak0.pk4",
-    f"Contents/Resources/{GAME_DIR_NAME}/pak1.pk4",
+    *(f"Contents/Resources/{GAME_DIR_NAME}/{pak_name}" for pak_name in OPENQ4_PACK_NAMES),
     "Contents/Resources/assets/splash/quake4_rt_bitmap_4001.bmp",
     "Contents/Resources/licenses/openal-soft/COPYING",
     "Contents/Resources/licenses/openal-soft/LICENSE-pffft",
@@ -2557,7 +2558,15 @@ def create_release_archive(
     archive_path: Path,
     archive_format: str,
     executable_relative_paths: set[Path] | None = None,
+    *,
+    excluded_relative_paths: frozenset[str] = frozenset(),
+    rootless: bool = False,
 ) -> None:
+    """Archive package_root under its own folder name, or at the archive root when rootless.
+
+    An update archive is rootless so it extracts straight into an existing
+    openQ4 folder, replacing files, and leaves out the bulk content packs.
+    """
     validate_archive_output_outside_input_tree(package_root, archive_path, "release archive output")
     prepare_archive_output_path(archive_path, "release archive output")
 
@@ -2581,7 +2590,9 @@ def create_release_archive(
                 if not path.is_file():
                     continue
                 relative_path = path.relative_to(package_root)
-                arcname = (Path(package_root.name) / relative_path).as_posix()
+                if relative_path.as_posix() in excluded_relative_paths:
+                    continue
+                arcname = relative_path.as_posix() if rootless else (Path(package_root.name) / relative_path).as_posix()
                 info = ZipInfo(arcname, date_time=DETERMINISTIC_ARCHIVE_TIMESTAMP)
                 info.compress_type = ZIP_DEFLATED
                 mode = 0o100644
@@ -2599,7 +2610,9 @@ def create_release_archive(
             if not path.is_file():
                 continue
             relative_path = path.relative_to(package_root)
-            arcname = (Path(package_root.name) / relative_path).as_posix()
+            if relative_path.as_posix() in excluded_relative_paths:
+                continue
+            arcname = relative_path.as_posix() if rootless else (Path(package_root.name) / relative_path).as_posix()
             info = archive.gettarinfo(path, arcname=arcname)
             info.uid = 0
             info.gid = 0
@@ -2611,6 +2624,69 @@ def create_release_archive(
                 info.mode = 0o755
             with path.open("rb") as handle:
                 archive.addfile(info, handle)
+
+
+UPDATE_ARCHIVE_SUFFIX = "-update"
+WINDOWS_SYMBOL_ARCHIVE_SUFFIX = "-symbols.zip"
+
+
+def update_archive_excluded_paths() -> frozenset[str]:
+    """The bulk content packs, which full packages carry and update archives leave out."""
+    return frozenset(f"{GAME_DIR_NAME}/{pak_name}" for pak_name in OPENQ4_BULK_PACK_NAMES)
+
+
+def move_windows_symbols(package_root: Path, symbol_root: Path) -> list[Path]:
+    """Move every PDB out of the package into symbol_root, keeping relative paths.
+
+    Players never need them; crash reports are symbolized from the symbols asset,
+    as the Linux debug-symbol and macOS dSYM archives already are.
+    """
+    if symbol_root.exists():
+        shutil.rmtree(symbol_root)
+    moved: list[Path] = []
+    for path in sorted(package_root.rglob("*.pdb")):
+        if path.is_symlink() or not path.is_file():
+            raise RuntimeError(f"Windows symbol is not a regular file: {path}")
+        relative = path.relative_to(package_root)
+        destination = symbol_root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(path), str(destination))
+        moved.append(relative)
+    return moved
+
+
+def create_windows_symbol_archive(
+    package_root: Path, symbol_root: Path, archive_path: Path, symbols: list[Path], version: str, arch: str
+) -> None:
+    """Zip the moved PDBs with a manifest pairing each with its binary's SHA-256."""
+    prepare_archive_output_path(archive_path, "Windows symbol archive output")
+    lines = [
+        "openQ4 Windows symbols",
+        f"version={version}",
+        f"arch={arch}",
+        f"runtime_archive={package_root.name}.zip",
+    ]
+    for relative in symbols:
+        binary = None
+        for suffix in (".exe", ".dll"):
+            candidate = package_root / relative.with_suffix(suffix)
+            if candidate.is_file():
+                binary = candidate
+                break
+        binary_digest = sha256_file(binary) if binary is not None else "-"
+        binary_name = binary.relative_to(package_root).as_posix() if binary is not None else "-"
+        lines.append(f"{relative.as_posix()}\t{sha256_file(symbol_root / relative)}\t{binary_name}\t{binary_digest}")
+    write_text_file(symbol_root / "SYMBOLS.txt", lines)
+    with ZipFile(archive_path, "w", compression=ZIP_DEFLATED, compresslevel=9) as archive:
+        for path in sorted(symbol_root.rglob("*")):
+            if not path.is_file():
+                continue
+            info = ZipInfo((Path(symbol_root.name) / path.relative_to(symbol_root)).as_posix(), date_time=DETERMINISTIC_ARCHIVE_TIMESTAMP)
+            info.compress_type = ZIP_DEFLATED
+            info.external_attr = 0o100644 << 16
+            info.create_system = 3
+            with path.open("rb") as source, archive.open(info, "w") as target:
+                shutil.copyfileobj(source, target, length=1024 * 1024)
 
 
 def get_package_executable_archive_paths(
@@ -2817,8 +2893,7 @@ def validate_macos_archive_contents(
         embedded_moltenvk_entry,
         embedded_openal_soft_entry,
         f"{app_bundle_prefix}Contents/Resources/{GAME_DIR_NAME}/mod.json",
-        f"{app_bundle_prefix}Contents/Resources/{GAME_DIR_NAME}/pak0.pk4",
-        f"{app_bundle_prefix}Contents/Resources/{GAME_DIR_NAME}/pak1.pk4",
+        *(f"{app_bundle_prefix}Contents/Resources/{GAME_DIR_NAME}/{pak_name}" for pak_name in OPENQ4_PACK_NAMES),
         support_info_entry,
         f"{package_prefix}{MACOS_SYMBOL_MANIFEST_NAME}",
         f"{package_prefix}VERSION.txt",
@@ -3643,8 +3718,7 @@ def validate_macos_app_bundle(package_root: Path, app_root: Path, arch: str, ver
     require_non_empty_package_file(app_version, "macOS app bundle version manifest")
     for relative_path in (
         MACOS_APP_GAME_DATA_DIR / "mod.json",
-        MACOS_APP_GAME_DATA_DIR / "pak0.pk4",
-        MACOS_APP_GAME_DATA_DIR / "pak1.pk4",
+        *(MACOS_APP_GAME_DATA_DIR / pak_name for pak_name in OPENQ4_PACK_NAMES),
         MACOS_APP_SPLASH_DIR / "quake4_rt_bitmap_4001.bmp",
     ):
         require_non_empty_package_file(app_root / relative_path, f"macOS embedded runtime file {relative_path}")
@@ -3772,8 +3846,7 @@ def create_macos_app_bundle(
     staged_mp_module = staged_game_dir / f"game-mp_{arch}.dylib"
     for path, label in (
         (staged_game_dir / "mod.json", "macOS staged game metadata"),
-        (staged_game_dir / "pak0.pk4", "macOS staged pak0"),
-        (staged_game_dir / "pak1.pk4", "macOS staged pak1"),
+        *((staged_game_dir / pak_name, f"macOS staged {pak_name}") for pak_name in OPENQ4_PACK_NAMES),
     ):
         require_non_empty_package_file(path, label)
     require_packaged_executable(staged_sp_module, "macOS staged SP game module")
@@ -4057,12 +4130,11 @@ def main(argv: list[str]) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
-    source_content_dir = source_root / "content" / GAME_DIR_NAME
     pk4_results = []
     for pak_name in OPENQ4_PACK_NAMES:
         game_pk4_path = package_game_dir / pak_name
         staged_game_pk4_path = install_game_dir / pak_name
-        source_pack_dir = source_content_dir / Path(pak_name).stem
+        source_pack_dir = source_root / OPENQ4_CONTENT_PACKS_BY_NAME[pak_name].source
 
         if staged_game_pk4_path.is_file():
             pk4_result = copy_game_pk4(staged_game_pk4_path, game_pk4_path, pak_name=pak_name)
@@ -4169,6 +4241,21 @@ def main(argv: list[str]) -> int:
         packaged_layers if args.platform == "macos" else (),
     )
 
+    windows_symbol_archive_path: Path | None = None
+    if args.platform == "windows":
+        try:
+            symbol_root = output_dir / f"{package_stem}-symbols"
+            moved_symbols = move_windows_symbols(package_root, symbol_root)
+            if moved_symbols:
+                windows_symbol_archive_path = output_dir / f"{package_stem}{WINDOWS_SYMBOL_ARCHIVE_SUFFIX}"
+                create_windows_symbol_archive(
+                    package_root, symbol_root, windows_symbol_archive_path, moved_symbols, version, args.arch
+                )
+        except (OSError, RuntimeError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+
+    update_archive_path: Path | None = None
     try:
         create_release_archive(
             package_root,
@@ -4176,6 +4263,16 @@ def main(argv: list[str]) -> int:
             archive_format,
             archive_executable_paths,
         )
+        if args.platform in ("windows", "linux") and archive_format in ("zip", "tar.gz", "tar.xz"):
+            update_archive_path = output_dir / f"{package_stem}{UPDATE_ARCHIVE_SUFFIX}{archive_suffix}"
+            create_release_archive(
+                package_root,
+                update_archive_path,
+                archive_format,
+                archive_executable_paths,
+                excluded_relative_paths=update_archive_excluded_paths(),
+                rootless=True,
+            )
     except RuntimeError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -4212,6 +4309,10 @@ def main(argv: list[str]) -> int:
     print(f"Packaged openQ4 release {version} for {args.platform}")
     print(f"Package directory: {package_root}")
     print(f"Release archive: {archive_path}")
+    if update_archive_path is not None:
+        print(f"Update archive (no {', '.join(OPENQ4_BULK_PACK_NAMES)}): {update_archive_path}")
+    if windows_symbol_archive_path is not None:
+        print(f"Windows symbol archive: {windows_symbol_archive_path}")
     print(f"Archive format: {archive_format}")
     print(f"Version manifest: {package_root / 'VERSION.txt'}")
     print(f"Documentation portal: {generated_docs.index_path} ({generated_docs.page_count} pages)")

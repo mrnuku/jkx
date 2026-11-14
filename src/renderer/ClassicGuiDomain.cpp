@@ -282,13 +282,13 @@ static bool ValidateFinalizedDeformContract( const drawSurf_t *drawSurf,
 		return false;
 	}
 	const std::uint64_t frameToken =
-		R_ClassicDeformDomain_CurrentFrameToken();
+		R_ClassicDeformDomain_BackEndFrameToken();
 	const classicDeformRecord_t &record = drawSurf->classicDeform;
 	if ( record.role != CLASSIC_DEFORM_ROLE_FINALIZED_DRAW
 			|| !record.cpuFinalized
 			|| !R_ClassicDeformDomain_ValidateRecordForFrame( record,
 				frameToken )
-			|| !R_ClassicDeformDomain_RecordMatchesDrawSurf( record, drawSurf )
+			|| !R_ClassicDeformDomain_RecordMatchesDrawSurf( record, drawSurf, frameToken )
 			|| ( !R_ClassicDeformDomain_HasCompletedOutput( record )
 				&& !R_ClassicDeformDomain_HasEmptyOutput( record ) ) ) {
 		return false;
@@ -585,7 +585,13 @@ static bool R_ClassicGuiDomain_PrepareView( const idScenePacketFrame &packetFram
 			return FailView( view, CLASSIC_GUI_DOMAIN_FAILURE_MISSING_INSTANCE_RECORD,
 				0, sourceIndex, draw.drawPacketIndex, passPacketIndex );
 		}
-		if ( packet->instanceRecord->negativeScale ) {
+		// R_RenderGuiSurf maps the 640x480 GUI onto its surface with a
+		// mirrored (negative-determinant) matrix, so every stock in-world GUI
+		// carries one. Both classic walkers draw it with the material's own
+		// cull mode and no handedness correction, which is exactly the state
+		// this domain seals, so in-world scope accepts it. A root 2D view never
+		// has one (REN-01).
+		if ( packet->instanceRecord->negativeScale && !inWorld ) {
 			return FailView( view, CLASSIC_GUI_DOMAIN_FAILURE_SOURCE_SURFACE_FALLBACK,
 				CLASSIC_GUI_DOMAIN_SOURCE_SURFACE_FALLBACK_NEGATIVE_SCALE,
 				sourceIndex, draw.drawPacketIndex, passPacketIndex );

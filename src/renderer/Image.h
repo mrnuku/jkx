@@ -221,8 +221,15 @@ public:
 	bool		IsDefaulted() const { return defaulted; }
 	bool		IsScratchImage() const { return scratchImage; }
 	bool IsFileBacked() const { return generatorFunction == NULL && !opts.isPersistant && !scratchImage; }
+	// The resident pixels came from a generated/images cache entry rather than
+	// from the image's source. A pure lock reloads such images (see
+	// idImageManager::ReloadGeneratedCacheImages).
+	bool		HoldsGeneratedCacheContent() const { return generatedCacheContent && IsLoaded(); }
 
 	void		SetReferencedOutsideLevelLoad() { referencedOutsideLevelLoad = true; }
+	bool		IsReferencedOutsideLevelLoad() const { return referencedOutsideLevelLoad; }
+	// An image that replaces another takes over whether a level load may purge it.
+	void		SetLevelLoadLifetime( bool outsideLevelLoad ) { referencedOutsideLevelLoad = outsideLevelLoad; }
 	void		SetReferencedInsideLevelLoad() { levelLoadReferenced = true; }
 	void		ClearUseCount() { useCount = 0; }
 	void		AddUseCount( int count ) { useCount += count; }
@@ -262,6 +269,19 @@ public:
 	// done under any normal circumstances, and probably not at all on consoles.
 	void		Resize(int width, int height);
 
+	// A colour capture (RC_COPY_RENDER) into an ordinary file texture
+	// re-specifies it as one RGBA8 level of the capture size, as Quake 4's
+	// glCopyTexImage2D did. Stock remote-camera screens capture into such
+	// textures (textures/common/camera1), which load block-compressed with a
+	// mip chain that no copy can write. Generated and scratch targets keep
+	// their own storage rules.
+	bool		NeedsColorCopyRespecification( int width, int height ) const {
+		return IsFileBacked() && opts.textureType == TT_2D
+			&& ( opts.format != FMT_RGBA8 || opts.numLevels != 1
+				|| opts.width != width || opts.height != height );
+	}
+	void		RespecifyColorCopyTarget( int width, int height );
+
 	// every block-compressed format: gates the compressed upload path, the
 	// 4-pixel alignment asserts and the block-size arithmetic
 	bool		IsCompressed() const {
@@ -272,6 +292,11 @@ public:
 	void		SetTexParameters();	// update aniso and trilinear
 
 	bool		IsLoaded() const { return texnum != TEXTURE_NOT_LOADED; }
+	// A reload must not resurrect file images purged with an earlier map.
+	// Active level/UI references also cover startup before a device exists.
+	bool IsReloadReferenced() const {
+		return IsLoaded() || !IsFileBacked() || referencedOutsideLevelLoad || levelLoadReferenced;
+	}
 	// Explicit diagnostic readback of mip zero. Only single-sample RGBA8 2D
 	// images are accepted; rows are bottom-up, with no filtering or color transfer.
 	bool		ReadPixelsRGBA8( idList<byte> &pixels );
@@ -329,6 +354,7 @@ private:
 	imageConsumedPolicy_t consumedPolicy{};
 	uint64_t consumedLoadRevision = 0;
 	const uint64_t		imagePolicyIdentity;
+	bool				generatedCacheContent = false;	// set by the last ActuallyLoadImage that uploaded content
 
 
 };
@@ -392,6 +418,11 @@ bool R_IsMutableRenderImage( const idImage *image );
 bool	R_WriteTGA(const char* filename, const byte* data, int width, int height, bool flipVertical = false, const char* basePath = "fs_savepath");
 // data is in top-to-bottom raster order unless flipVertical is set
 
+// data is RGB (channels 3) or RGBA (channels 4); see ImageTools.h
+bool	R_WritePNG(const char* filename, const byte* data, int width, int height, int channels = 4, bool flipVertical = false, const char* basePath = "fs_savepath");
+// data is RGBA; PNG for a .png filename, otherwise TGA
+bool	R_WriteImageFile(const char* filename, const byte* data, int width, int height, bool flipVertical = false, const char* basePath = "fs_savepath");
+
 
 
 class idImageManager {
@@ -439,6 +470,15 @@ public:
 
 	// reloads all apropriate images after a vid_restart
 	void				ReloadImages(bool all, bool fileBackedOnly = false);
+
+	// Reloads, from their sources, every image whose resident pixels came from
+	// the generated image cache. The client calls it once a pure lock is in
+	// place, when the filesystem's directory gate already refuses the cache,
+	// so the reload derives each image from the pure paks. Resident expanded
+	// loading backgrounds, which have no pure source, are purged. False when
+	// any such image still holds its pixels; the caller must then restart the
+	// engine.
+	bool				ReloadGeneratedCacheImages();
 	void ClearCheckedImagePolicyChanges(); // Only after an exact checked restart.
 
 	// reloads every image when a texture reduction cvar changed this frame

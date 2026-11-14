@@ -184,7 +184,7 @@ multi-POV composition remain deferred.
 | Cross-map recovery | WORR persists series progress; operators must not reconstruct state from logs | Versioned digest-protected record, fixed qpath, temp write plus atomic replace and no persisted connection identity | **Integrated; scoped live checks pass** for team BO5 interruption/restart, explicit Duel `matchSeriesBind` recovery and failed-MVD status recovery; schema 4 checkpoints series/report draft together and legacy schema 2 is diagnosis-only | Qualify failed map-load rollback and remaining incompatible/stale recovery and replacement-connection edges; successful interruption/restart is already recorded |
 | Statistics privacy | OpenTDM hides opponent detail during live play; AfterShock restricts detailed stats until spectating/end | Evidence and recipient views have separate bounded, role-aware responsibilities | **Integrated; scoped live checks pass** for accepted role-filtered vitals/timers and repeated-pause placed-item respawn | Combine live pickup/respawn with remaining recipient/lock/connection transitions; retain byte-level absence checks and keep the synthetic future-repeater case separate |
 | Audit/result artifact | WORR shows the value of schema-marked, discoverable artifacts | Bounded per-map schema-v2 journal/final JSON plus an immutable schema-1 series report, escaped serialization, fixed paths and atomic promotion | **Integrated; scoped live checks pass** for linked map/series JSON, interrupted series recovery, blocked publication and Demos discovery | Qualify remaining interrupted-write/capacity boundaries; a blocked final destination does not establish every filesystem failure mode |
-| Automatic MVD | Q4MAX/CPMA establish unattended competition recording; Quake 4 has a server-demo base | Managed profiles start openQ4 MVD at frozen countdown, link its qpath, and stop owned recording before report persistence | **Integrated; scoped live checks pass** for automatic/manual ownership, failed start/final promotion, size/duration caps, status recovery, library playback and paused restart-seek cameras; see [dated evidence](mvd-qualification-2026-09-07.md) | Qualify remaining interrupted-write and synchronization failures; retain the separate Red Rover debris-rendering investigation |
+| Automatic MVD | Q4MAX/CPMA establish unattended competition recording; Quake 4 has a server-demo base | Managed profiles start openQ4 MVD at frozen countdown, link its qpath, and stop owned recording before report persistence | **Integrated; scoped live checks pass** for automatic/manual ownership, failed start/final promotion, size/duration caps, status recovery, library playback and paused restart-seek cameras; see [dated evidence](mvd-qualification-2026-09-07.md) | Qualify remaining interrupted-write and synchronization failures; the separate Red Rover seek debris is fixed ([24 October](multiview-demos.md#red-rover-seek-debris-24-october-2026)) |
 | Browser/mode truth | Older two-bit filters and placeholder modes mislead hosts and players | One public set: DM, Tourney, Team DM, CTF, One Flag CTF, Arena CTF, Arena One Flag CTF, DeadZone, Duel, Clan Arena, Freeze Tag and Red Rover | **Integrated registry/contracts** | Cross-check engine mirror, host menu, vote/map compatibility and browser filters at runtime; keep four reserved modes hidden |
 | Persistent identity | Some mods approximate reconnect identity with names, GUIDs or addresses | Do not counterfeit identity; roles/readiness/queue votes are connection scoped | **Rejected/deferred** | A future cryptographic account/resume-token service may provide an explicit reattachment API |
 | Remote web/brackets | Tournament ecosystems can schedule brackets and administer fleets | Keep brackets, league scheduling and remote administration outside the in-map aggregate | **Deferred** | Future tools consume typed session/evidence APIs; they do not gain game-process authority |
@@ -264,6 +264,17 @@ screenshots are recorded beneath `.tmp/mp-flow-round/`; the successful
 last-human run is `smoke-human-final/report.json`; the opponent-removal run is
 `smoke-opponents-final/report.json`. These checks do not qualify
 the full team/round/Tourney, remote-client or controller matrix below.
+
+The `--finish-by-time` ending needs a sole leader when the clock expires.
+Stock Quake 4 (`rvDMGameState::Run` in the 1.4.2 SDK) enters sudden death
+rather than review when players are tied for first at the time limit, and
+openQ4 keeps that rule (with `si_overtime 0`). The free-for-all DM fixture
+originally killed the human, which left the two paused bots tied at 0, so the
+match correctly entered sudden death and the review checkpoints failed. It now
+kills both bots, so the human finishes alone at 0 against -1. Team and duel
+modes keep the human's death, which already decides the score. A timed ending
+scripts about 92 seconds of match time, so the smoke's default engine timeout
+is 180 seconds; at 120 seconds a loaded machine could expire it during review.
 
 Other observations remain separate from this lifecycle change:
 
@@ -941,6 +952,25 @@ Mode-specific passing reports in that directory also include
 their named bracket, objective, round, rescue, isolation or voting scenarios;
 they do not establish every mode's readiness, roster and proposal edge.
 
+## Artifact adapter failure boundaries, 3 November 2026
+
+`mp_match_artifact_io_state.py` executes the production map-result, series-report
+and recovery filesystem writer methods against an `idFile`/`idFileSystem` fault
+injector. Each adapter passes successful chunked writes at one byte, 257 bytes
+and its maximum payload; every failure boundary from zero through 256 bytes with
+both zero and negative write errors; impossible write counts; failed sync/open,
+promotion and cleanup; and invalid lengths, null data/backends and path refusal.
+Successful writes preserve every byte and offset, sync once and close once.
+Partial writes never report completion, and failed sync cannot publish success.
+All twelve single-reversal controls fail. No production defect was found here.
+
+This closes executable coverage of the adapters' I/O failure handling. The
+canonical path grammar and serialization remain covered by the existing storage
+contracts; this fixture supplies a single accepted path capability. It does not
+simulate a process or power interruption, test a real full disk, or establish
+physical filesystem durability. Those live failure modes and the physical
+localized role workflows remain open. Evidence: `.tmp/mp-roadmap/artifact-io.log`.
+
 ## Remaining release closure order
 
 Runtime checks still uncover functional gaps as well as qualification work.
@@ -986,6 +1016,15 @@ The working tree should therefore be described as an implemented competitive
 framework with substantial scoped live evidence and specific release checks
 still open, while stopping short of an independent tournament-certification
 claim.
+
+The [3 November live closure runs](#live-closure-scenarios-2026-11-03) cover the
+named substitution, invitation-expiry, proposal-execution, map-load rollback,
+countdown, timeout-charging, stale-camera and spectator-invitation edges in
+items 2, 3 and 5; the limits recorded there still apply. The
+[5 November runs](#side-ballots-and-post-commit-map-load-release-2026-11-05)
+cover item 3's side proposal display, thresholds and execution, and the
+post-commit map-load failure. Item 4's physical input is left to the
+[human qualification checklists](mp-human-qualification.md).
 
 ## Summary chat clipping qualification (2026-09-07)
 
@@ -1146,3 +1185,185 @@ substitution, timed invitation expiry, proposal execution through Match
 Control, physical localized input and the rest of the release closure order)
 still need runtime evidence, and the post-commit series rollback limit is
 unchanged.
+
+## Live closure scenarios (2026-11-03)
+
+The eight live scenarios that the 23 October review left open now have runtime
+reports. One staged Windows x64 OpenGL runtime served every run: a
+debugoptimized build of `1e1f3e88a` from a clean worktree, whose only
+uncommitted changes were the test harnesses (the log banner reads
+`0.13.2-dev+g1e1f3e88.dirty`). Each report directory carries
+`runtime-manifest.json` with the SHA-256 of every staged binary and pack:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `openQ4-client_x64.exe` | `b83a10fd49a52663a275b17d86e041538fe0f79fe1f3d29c5f6abb55464a2f76` |
+| `baseoq4/game-mp_x64.dll` | `6f61301718802436b77ccc425fd93507600418c00c917b5e415d53c895b2b1d3` |
+| `baseoq4/pak0.pk4` | `1f4f336b81c2c9b55bb14018e54dc23a9437ae8927555e6ea632ffdc745275dc` |
+| `renderer-gl_x64.dll` | `4ddb636d537bc270b7ab4a593543c57a90d0c9698bbdd131753fbae4ed9c714e` |
+
+All peers ran hidden 960x540 windows on stock assets, bound to `127.0.0.1`,
+and were driven by engine diagnostic commands and Match Control's native menu
+handlers. No operating-system input was used. Evidence is under
+`.tmp/mp01-live-20261103/`.
+
+`tools/tests/mp_match_edges_smoke.py` (three humans, Team DM, competitive
+profile) passed 29 accepted-view checkpoints in 554.5 seconds, and all four
+client lifetimes exited with code 0 (`edges/report.json`, SHA-256
+`1e0de4295f6a81380ca04bb6d49523b966f5cbbdcda516b5f492fb8ef6b23f05`).
+`tools/tests/mp_series_smoke.py --missing-map-retry` (two humans, Team DM BO1)
+passed with 12 engine captures and both exits 0 (`series-rollback/report.json`,
+SHA-256 `7ab9e826e00325fb7fdbf816339b6044ef2d957a5f93366c60152987e94713e2`;
+`series-rollback-repeat` is an earlier passing run). The committed harness
+differs from that run only in reading the option through a defaulted
+attribute, so that other fixtures reusing `SeriesRun.run()` keep working. A
+default BO1 run on the committed harness also passes (`series-bo1-regression`).
+
+| Scenario | Checkpoints | Result |
+| --- | --- | --- |
+| Captain substitution | `bench-accepted`, `bench-promoted`, `captain-benched`, `bench-restored`, `promoted-player-benched`, `bench-left` | **Pass.** With two seats per side, an invited substitute waits on the Strogg bench. The host's substitution makes it the active Strogg captain and benches the old captain, without the captain role. The reverse substitution restores the original captain, and the substitute then leaves the bench. |
+| Timed invitation expiry | `expiring-invitation`, `invitation-expired`, `expired-accept-denied` | **Pass.** The invitation reports the 60-second lifetime (55.0 s remaining when first observed) and is gone 1.5 s after its deadline. The stale acceptance from the still-selected row leaves the target unrostered. |
+| Proposals through native actions | `abort-ballot-open`, `abort-ballot-caller`, `referee-during-vote`, `passed-abort-executed` | **Global: pass.** The Strogg captain selects the side scope, then creates an abort ballot. It opens as a global ballot (scope 0, no side ballot on either captain) with two voters and the caller's YES. A referee sign-in during the vote moves the session from revision 94 to 95. The host's YES then executes the ballot at revision 96, and the match goes to review. **Side: not reachable**, see below. |
+| Duplicate and simultaneous timeouts | `duplicate-timeout-paused`, `simultaneous-timeout-settled` | **Pass.** Two timeout requests in one frame from the Strogg captain pause the match once and charge Strogg once (consumed 0/1). After the resume, both captains request together. One pause results, its owner (Marine in this run) is charged once, and the other request is refused uncharged (1 of 2 remaining per side). |
+| Countdown cancellation | `countdown-started`, `countdown-cancelled`, `unready-after-cancel`; `disconnect-countdown-started`, `countdown-cancelled-by-disconnect` | **Pass, both causes.** A staged 25-second countdown returns to warmup in the same session when the Strogg captain unreadies (sampled 6.9 s after it started). In the next warmup, the followed Strogg captain disconnects 6.0 s into a new countdown. The match returns to warmup, the departed captain's seat is released, and readiness reports one vacant required seat. |
+| Failed series map load rollback | `series-rollback` captures `map-load-failure-1/2`, then `map-1-live` to `series-complete` | **Pass.** The BO1 pool holds one map that is declared but has no files. When the final veto schedules it, the preflight refuses the load and records the failure durably: the series stays READY with the same next map, and the session, current map and both peers' loaded maps are unchanged. A second Advance records exactly one more failure (series revision 5 to 6) and rewrites the checkpoint. With the map files restored (copies of stock q4dm1), Advance loads the map, which plays, forfeits and completes the series with published JSON, MVD and final report. |
+| Stale follow targets | `referee-following-client`, `follow-released-on-disconnect`, `followed-slot-replacement`, `replacement-not-followed` | **Pass.** The referee follows the Strogg captain, and the captain's disconnect releases that camera. The replacement reuses slot 1 with a new participant (4) and binding generation (3), and with no captain or referee role. The referee's camera does not return to the reused slot. |
+| Captain spectator-invitation denial | `invited-spectator-live`, `invited-spectator-after-follow` | **Pass.** During live play, a neutral spectator who holds a Strogg captain's invitation receives no follow targets. Its explicit `follow 1` is refused: the server allows no target and the spectator stays on its free camera. |
+
+No product defect surfaced, so no source change or contract was needed.
+Findings and limits:
+
+- **Side proposals have no creation surface.** The protocol and adapter accept
+  a side-scoped `proposal_create`, and the view publishes the recipient's
+  own-side ballot. But every Match Control creation template is global, and the
+  scope selector only addresses an existing ballot for voting or cancellation,
+  as [match-control-ui-contract.md](match-control-ui-contract.md) specifies.
+  The run shows that selecting the side scope still creates a global ballot. Side
+  ballot display, thresholds and execution stay unqualified until a targeted
+  template passes the protocol and authorization review the contract requires.
+- The map-load rollback covers the preflight path. A map whose files exist but
+  fail to load after `MAP_ACTIVE` is committed remains the documented
+  post-commit limit, and it was not exercised.
+- The engine reports a spectator's free camera as following its own slot
+  (`MP_CAMERA ... target=<self> following=1`); camera checks exclude that entry.
+- Team-timeout budgets are charged when the pending pause commits, so charges
+  are judged in the PAUSED view, not the transient PENDING one.
+
+Failed attempts are retained beside the evidence. `edges-r1` stopped on the
+self-slot camera entry described above. `edges-r2` timed out admitting the
+observer while another session's compiler sweep saturated the CPU: its host
+advanced 12 seconds of game time in about two minutes. That was starvation,
+not a hang. `edges-r3` lost an injected host command: two injections inside
+one pump period replaced the command selector before the first ran. The
+fixture now waits for each request's echo. The edges fixture was first drafted
+in a separate worktree, where its earlier runs failed for these same reasons
+and on the 10-second default countdown, which ended before a cooldown-paced
+unready could land; the fixture now stages 25 seconds.
+
+These reports do not close MP-01. Physical localized keyboard and controller
+workflows, side-ballot qualification, the post-commit map-load limit, other
+renderers and platforms, and the remaining release closure order stay open.
+
+## Side ballots and post-commit map-load release (2026-11-05)
+
+Two MP-01 limits recorded on 3 November are closed in source.
+
+**Side ballots.** The owner chose a targeted template rather than recording
+side ballots as protocol-only. Forfeit is now proposable, and Match Control
+gains a seventh template, **Forfeit | Side**: a team forfeit vote. It is the
+only side ballot. Its team target, and so its ballot scope, is always the
+recipient's own known gameplay side, whatever the action-side or scope
+selectors say. The server accepts a team-targeted `proposal_create` only from
+an active participant on that side, and only while the proposed operation is
+legal in the current phase. Referees, operators, the opposing side and
+inactive members are refused before any adapter work. The electorate is the
+side's connected active humans with a majority threshold, and a passed ballot
+runs the ordinary forfeit through the revalidating executor, which still
+requires the proposer to be on the forfeiting side. Duel contestants have no
+gameplay team, so the model refuses the template locally.
+
+Executable coverage: `mp_match_operations_contract.py` adds a five-participant
+side-ballot case (warmup phase refusal; opposing-side, unsided referee-grant and
+inactive-member refusals; a TEAM_A continuation for an active Marine; a passed
+Strogg forfeit recorded for a Marine proposer refused at execution; a passed
+two-voter Marine ballot forfeiting the match). `mp_match_control_model_contract.py`
+checks the seventh recipe, its own-side target under every action-side choice,
+the neutral referee's and the Duel contestant's refusals, and that any other
+team-targeted descriptor is still refused. `mp_match_protocol_contract.py` pins
+forfeit's proposable, team-target-required descriptor. Five single-reversal
+controls fail: the own-side and active creation guards, the proposed-phase
+guard, the model's own-side target and the seventh recipe. All 53 asset-free
+`mp_match_*` contracts pass.
+
+`tools/tests/mp_match_side_ballot_smoke.py` passes live on a staged Windows x64
+OpenGL debug build of `daec4635` with uncommitted working-tree changes (log
+banner `+gdaec4635.dirty`). Besides this change, the stage included another
+session's in-progress retained-menu edits (`MultiplayerGame.cpp` row publishes
+and the regenerated `mp_escape`/`mp_welcome`/`mp_summary` documents), which
+this run does not exercise. Report `.tmp/mp-side/smoke-r4/report.json`
+(SHA-256 `add36353ec010f26b99ce2286cff9581f63a15252192190b31c86b44a223164f`)
+ran 239.2 seconds, and all three clients exited 0. Runtime SHA-256: client
+`c982a09b…3fba3`, `game-mp_x64.dll` `1ea49dee…48e5`, `pak0.pk4`
+`c8dcc3c0…3a7b`. The host is the Marine captain, the client the Strogg captain
+and the observer an invited Strogg player, in live Team DM on hidden 960x540
+loopback peers with no operating-system input. The observer's first
+**Forfeit | Side** ballot opened as scope side, side Strogg, 2 eligible,
+2 YES required, with the caller's YES. The Strogg captain was eligible and the
+Marine host saw neither a side nor a global ballot. The captain's NO failed it
+and play continued. The per-opcode cooldown runs from a ballot's end, not its
+opening. After that cooldown, a second ballot (id 2) passed on the captain's
+YES. Review recorded a forfeit (outcome 2, reason forfeit) won by Marine, and
+the session continued into the next warmup. Two earlier attempts stopped on
+harness defects and are retained: `smoke-r1` lacked the NO token's opcode
+mapping, and `smoke-r3` waited the cooldown from the ballot's opening.
+
+**Post-commit map-load failure.** A series map is checkpointed MAP_ACTIVE
+before its handoff. If its `.map` existed but failed to load afterwards, the
+in-process series stayed MAP_ACTIVE with the handoff pending, and every later
+`BeginMatchSession` refused to bind on any other map, so managed play stopped
+until an operator abandoned the series. Recovery on another map was refused for
+the same reason. Now a MAP_ACTIVE selection whose handoff never reached a
+session is released as an aborted attempt: `AbortUnstartedCompetitionSeriesMap`
+commits `MP_SERIES_MAP_ABORTED` with no winner or score and appends a report row
+(aborted, map-shutdown reason, no evidence or MVD artifact) in one checkpoint.
+The ordinary recovered-review Advance then replays the same map, because aborted
+attempts keep their selection. `BeginMatchSession` does this when the pending
+handoff's map does not match the runtime map; recovery does it for a restored
+MAP_ACTIVE checkpoint on another map of the same mode. A completed map's review
+must still be restored on its own map. The existing series attempt limit bounds
+retries, and the revision/attempt arithmetic the recovery validator checks is
+unchanged. `mp_match_series_live_transaction_contract.py` pins both call sites
+and the helper's outcome, reason and artifact policy.
+
+`tools/tests/mp_series_smoke.py --broken-map-retry` passes live on the same
+staged runtime. Report `.tmp/mp-side/broken-r6/report.json` has SHA-256
+`bfc47404a1b96dda99511d583e8efa14e1e804636a921fa1277b6e402f9f0727`, 10 engine
+captures and both exits 0. Two humans play a Team DM BO1 series on a declared
+map whose `.map` exists but has no `.proc`. The preflight accepts it, so the
+final veto checkpoints MAP_ACTIVE, and the load then fails with
+`couldn't load maps/mp/oq4seriesrollback`, dropping the listen server. The host
+restarts on stock q4dm1 and the client reconnects. That session logs the
+release and recovers a review. The series view shows attempt 1 as aborted
+with no winner and a 0-0 score, at series revision 6, and the checkpoint was
+rewritten. With the map's files restored from stock q4dm1, **Advance map**
+replays it, and it plays, forfeits and completes the series 1-0. The published
+series report keeps both rows. Row 1 is the aborted attempt: it is bound to the
+lobby session, has reason 18 (map shutdown) and marks both artifacts
+`notRequested`. Row 2 is the forfeit, with evidence and MVD available. Five
+earlier attempts (`broken-r1` to `r5`) stopped on fixture defects and are
+retained. The tolerated-error window opened too late, the expected error text
+differed, the reconnected client kept a menu flag that the idle-menu assertion
+rejects, and report validation expected one row per played map. Each failure
+occurred after the product path had behaved as designed.
+
+Vulkan follow-through: the same side-ballot smoke passes with
+`--renderer vulkan` on a later rebuilt package. That package also carries the
+casual participation-sync and liquid splash changes and other sessions' working-
+tree edits. Report `.tmp/mp-side/side-vk/report.json` (SHA-256
+`02e6c3b09328df2885fc759308a15e09e8c461225503576768116e705ae19375`) ran 205.2 seconds, and all three clients
+exited 0. The ballots, thresholds and the Strogg forfeit won by Marine match
+the OpenGL run.
+
+These do not close MP-01: physical localized keyboard and controller workflows
+remain (see the [human qualification checklists](mp-human-qualification.md)),
+along with other platforms.

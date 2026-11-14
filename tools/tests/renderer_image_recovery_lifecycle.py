@@ -15,6 +15,7 @@ static bool traceDisposal=false,disposalOutsideScope=false;
 static std::function<void(const char*)> shutdownHook;
 static void ShutdownBoundary(const char* name){++shutdownCalls;if(shutdownHook)shutdownHook(name);}
 static bool r_initialRendererDevicePending=false;
+static void R_RenderThread_Shutdown(){} // no render thread in this harness
 static bool R_RendererRestartError(char* error,int size,const char* reason){idStr::Copynz(error,reason,size);return false;}
 struct {bool isInitialized=true;}glConfig;
 struct Common{void Printf(const char*){ShutdownBoundary("log");}} commonInstance;
@@ -30,10 +31,13 @@ struct Cache{void Shutdown(){ShutdownBoundary("cache");}} vertexCache;
 static void R_ShutdownTriSurfData(){ShutdownBoundary("tris");}
 static void RB_ShutdownDebugTools(){ShutdownBoundary("debug");}
 static void ProcessPendingRenderTextureDeletes(){ShutdownBoundary("pending");}
+static void R_ShutdownStereoGuiShare(){} // VR-04: frees the stereo GUI slot models, not a device boundary
 struct GuiModel{};
 class idRenderSystemLocal{
 public:
  FILE* logFile=nullptr;GuiModel* guiModel=nullptr;GuiModel* demoGuiModel=nullptr;
+ GuiModel* demoFrameGuiModel=nullptr;GuiModel* demoLastGuiModel=nullptr;bool demoLastGuiModelValid=false;
+ struct{void DeleteContents(bool){}} demoLayerGuiModels;
  void Shutdown();void Init();
  void ShutdownSpecialEffects(){ShutdownBoundary("effects");}
  void Clear(){ShutdownBoundary("clear");guiModel=demoGuiModel=nullptr;}

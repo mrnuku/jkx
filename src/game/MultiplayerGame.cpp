@@ -7721,7 +7721,8 @@ void idMultiplayerGame::Precache( void ) {
 	// MP guis. just make sure we hit all of them
 	i = 0;
 	while ( MPGuis[ i ] ) {
-		uiManager->FindGui( MPGuis[ i ], true );
+		// Precache a shared template; no caller owns a new interactive instance.
+		uiManager->FindGui( MPGuis[ i ], true, false, true );
 		i++;
 	}
 }
@@ -8635,6 +8636,8 @@ void idMultiplayerGame::RemoveAnnouncerSoundRange( int startType, int endType ) 
 			if ( snd->soundShader == i ) {
 				snd->announcerSoundNode.Remove( );
 				delete snd;
+				// openQ4: the rest of the range would read the freed node
+				break;
 			}
 		}
 	}

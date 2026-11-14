@@ -83,10 +83,30 @@
 //      generated-cache payload the level-load coordinator would discard.
 // 24 - Append-only idRenderSystem BeginGuiRoot preserves compatible HUD
 //      batches without weakening explicit render-target flush barriers.
-// 25 - Engine event-pump service for long synchronous offline renderer jobs.
-// 26 - Append-only game-owned light-grid bake entity/light/effect filter callback.
-// 27 - Append-only SDK debug HUD completed frame statistics.
-#define RENDER_API_VERSION			27
+// 25 - idDeclManager appends FreeMaterialTypeArray: hit maps must be freed by
+//      their engine allocator, not by a renderer-local Mem_Free.
+// 26 - Deferred checkpoint capture slots in idRenderSystem.
+// 27 - idDict mutation-observer layout shared across engine/renderer boundaries.
+// 28 - glconfig_t appends active GPU class and dedicated-memory telemetry.
+// 29 - Owned read-only rendering-device inventory, callable on the live module.
+// 30 - Main-thread input-clock handoff and completed-frame latency receipts.
+// 31 - Join submitted rendering before engine-side renderer CVar mutation.
+// 32 - OpenXR on Vulkan: the services create the Vulkan module's instance
+//      and device through the XR runtime, renderVRGraphicsBinding_t carries
+//      the Vulkan device and renderVRFrame_t the VkImage swapchain images.
+//      renderVRGraphicsBinding_t also carries an EGL context (an OpenGL
+//      renderer on native Wayland) for XR_MNDX_egl_enable.
+// 33 - A pure connect no longer restarts the engine over generated image cache
+//      or expanded loading background reads: idFileSystem appends
+//      TakePureImageCacheEviction and idRenderSystem appends
+//      ReloadGeneratedCacheImages, which the client must run once the lock is
+//      in place (a stale module would leave derived pixels on the GPU of a
+//      pure session).
+// 34 - renderExport_t appends TryDisplayTransition: a strict display request
+//      applied to the running device, without the teardown TryDeviceRestart
+//      performs.
+// 35 - JKX offline event pump, bake filtering and debug HUD statistics.
+#define RENDER_API_VERSION			35
 #define RENDER_API_ENTRY_POINT		"GetRenderAPI"
 
 class idSys;
@@ -153,7 +173,27 @@ typedef struct renderModuleServices_s {
 	// the engine opens its XR session on the live context and closes it before
 	// the context goes away (vid_restart, recoverable restarts, shutdown) ---
 	void			( *RendererDeviceEvent )( int event );	// renderDeviceEvent_t
-	// --- version 25: main-thread only; queues input without executing commands ---
+	// --- version 30: called on the main thread at handoff/retirement. The
+	// backend supplies the successful swap's clock, never the handoff time. ---
+	void			( *TakeFrameInputClocks )( double &look, double &flash );
+	void			( *RecordFrameInputToSwap )( double look, double flash, double swap );
+
+	// --- version 32: OpenXR on Vulkan. XR_KHR_vulkan_enable2 has the runtime
+	// create the instance and the device of the renderer it presents for, on
+	// the GPU the headset is attached to. The Vulkan module offers each
+	// creation here first. True means the engine handled it for VR and
+	// *outResult holds the VkResult; false means VR does not want this
+	// renderer (VR off, no runtime or headset, no Vulkan support) and the
+	// module creates the object itself. Handles are opaque so this header
+	// stays Vulkan-free: getInstanceProcAddr is PFN_vkGetInstanceProcAddr and
+	// createInfo a VkInstanceCreateInfo or VkDeviceCreateInfo ---
+	bool			( *CreateVulkanInstanceForVR )( void *getInstanceProcAddr, const void *createInfo,
+													void **outInstance, int *outResult );
+	// the physical device the runtime renders for, on an instance it created
+	bool			( *GetVulkanPhysicalDeviceForVR )( void *instance, void **outPhysicalDevice );
+	bool			( *CreateVulkanDeviceForVR )( void *getInstanceProcAddr, void *physicalDevice, const void *createInfo,
+												  void **outDevice, int *outResult );
+	// --- version 35: main-thread only; queues input without executing commands ---
 	void ( *GenerateEvents )( void );
 } renderModuleServices_t;
 
@@ -406,6 +446,7 @@ struct renderImagePolicyRequest_t;
 struct renderImagePolicyResult_t;
 struct renderImagePolicy_t;
 struct renderImageRecoveryLease_t;
+struct renderDeviceCatalog_t;
 
 typedef struct renderExport_s {
 	int										version;		// RENDER_API_VERSION
@@ -443,6 +484,15 @@ typedef struct renderExport_s {
     bool (*PrepareColdImagePolicyRecovery)(uint64_t,uint64_t,const char*,uint32_t,const char*,uint32_t,renderImageRecoveryLease_t*,char*,int);
     bool (*CancelImagePolicyRecovery)(const renderImageRecoveryLease_t*,char*,int);
     bool (*ReleaseImagePolicyRecovery)(const renderImageRecoveryLease_t*,uint32_t,const renderImagePolicyResult_t*,char*,int);
+	bool (*GetRenderingDevices)(renderDeviceCatalog_t*);
+	void (*SyncConfiguration)(void);
+	// Version 34: the request applied to the running device at a frame boundary.
+	// The window changes mode, size, display, borders or swap interval in place;
+	// the device, its images and its buffers stay. Refused before any change
+	// when the request needs a new device (another window sample count). A
+	// failure after that leaves the device running with the window possibly
+	// part-way; the caller restores its captured display or restarts the device.
+	bool			( *TryDisplayTransition )( const renderWindowRequest_t *request, char *error, int errorSize );
 } renderExport_t;
 
 extern "C" {

@@ -29,12 +29,14 @@ If you have questions concerning this license or the applicable additional terms
 
 
 
+#include <algorithm>
+
 #include "NativeInputDispatch.h"
 #include "openq4_version_generated.h"
 //#include "../renderer/Image.h"
 #include "../bse/BSE_API.h"
 #include "../imagetools/ImageTools.h"
-#include "../render_geo/RenderGeometry.h"
+#include "../rendergeo/RenderGeometry.h"
 #include "../renderer/RendererModule.h"
 #include "../tools/q3converter/Q3Convert.h"
 #include "../ui/RetainedUI.h"
@@ -48,21 +50,39 @@ If you have questions concerning this license or the applicable additional terms
 #include "DurableFile.h"
 #include "SettingsPersistence.h"
 #include "PerformancePreset.h"
+#include "PerformancePresetCheck.h"
+#include "SessionPresetCheck.h"
+#include "CVarAssignmentCapture.h"
 #include "InitializationPresentation.h"
+#include <atomic>
 #include <chrono>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
 #include "FileSystemPathValidation.h"
 #include "SaveGameReleases.h"
 #include "../sys/NetworkEndpoint.h"
 
+#include "PresentationPacing.h"
+#include "../sys/DisplayModeRule.h"
+#include "FrameWorkProfile.h"
+
 #if defined( USE_SDL3 )
 #include <SDL3/SDL_locale.h>
+#include <SDL3/SDL_timer.h>
+#include <SDL3/SDL_cpuinfo.h>
+// The refresh of the display the game window is on, 0 when unknown (sdl3_backend.cpp).
+float Sys_SDL_GetWindowRefreshHz( void );
 #endif
 
 #define	MAX_PRINT_MSG_SIZE	4096
 #define MAX_WARNING_LIST	256
 
 void openQ4_PrintFramePacingSnapshot( const char *reason );
-void openQ4_RecordMultiplayerFramePacing( int frameStartMsec );
+void openQ4_RecordMultiplayerFramePacing( void );
+void Session_FinishPendingSave();
+static void Com_ProfileFrameWork_f( const idCmdArgs &args );
 
 static const int OPENQ4_ENTITYDEF_MEDIA_CACHE_TOOL_MASK =
 	EDITOR_RADIANT |
@@ -106,9 +126,10 @@ idCVar com_version( "si_version", version.string, CVAR_SYSTEM|CVAR_ROM|CVAR_SERV
 idCVar com_buildInfo( "com_buildInfo", buildInfo.string, CVAR_SYSTEM|CVAR_ROM, "detailed engine build information" );
 idCVar com_skipRenderer( "com_skipRenderer", "0", CVAR_BOOL|CVAR_SYSTEM, "skip the renderer completely" );
 idCVar com_machineSpec( "com_machineSpec", "-1", CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SYSTEM, "hardware classification, -1 = not detected, 0 = low quality, 1 = medium quality, 2 = high quality, 3 = ultra quality" );
-const char *com_performancePresetArgs[] = { "minimum", "lowpower", "performance", "balanced", "quality", "ultra", NULL };
-static const char *com_performancePresetValueStrings[] = { "balanced", "minimum", "lowpower", "performance", "quality", "ultra", NULL };
-idCVar com_performancePreset( "com_performancePreset", "balanced", CVAR_ARCHIVE | CVAR_SYSTEM, "coherent system performance preset: minimum, lowpower, performance, balanced, quality, ultra", com_performancePresetValueStrings, idCmdSystem::ArgCompletion_String<com_performancePresetArgs> );
+const char *com_performancePresetArgs[] = { "minimum", "lowpower", "low", "performance", "balanced", "enhanced", "quality", "ultra", "maximum", NULL };
+static const char *com_performancePresetValueStrings[] = { "balanced", "minimum", "lowpower", "low", "performance", "enhanced", "quality", "ultra", "maximum", NULL };
+idCVar com_performancePreset( "com_performancePreset", "balanced", CVAR_ARCHIVE | CVAR_SYSTEM, "coherent system performance preset: minimum, lowpower (both without shadows), low, performance, balanced, enhanced, quality, ultra, maximum (everything on, no frame-rate target)", com_performancePresetValueStrings, idCmdSystem::ArgCompletion_String<com_performancePresetArgs> );
+idCVar com_performancePresetCheck( "com_performancePresetCheck", "", CVAR_ARCHIVE | CVAR_SYSTEM | CVAR_NOCHEAT, "the performance preset system version this configuration last checked; a different version shows the system check before the main menu (see performancePresetCheck)" );
 idCVar com_purgeAll( "com_purgeAll", "0", CVAR_BOOL | CVAR_ARCHIVE | CVAR_SYSTEM, "purge everything between level loads" );
 idCVar com_WriteSingleDeclFile( "com_WriteSingleDeclFile", "0", CVAR_SYSTEM | CVAR_BOOL, "write a packed decl file after startup or map loads; use com_singleDeclFileWriteMode for openQ4 or exact-retail game-type coverage" );
 idCVar com_memoryMarker( "com_memoryMarker", "-1", CVAR_INTEGER | CVAR_SYSTEM | CVAR_INIT, "used as a marker for memory stats" );
@@ -141,6 +162,8 @@ idCVar com_showFPS( "com_showFPS", "0", CVAR_INTEGER | CVAR_SYSTEM | CVAR_ARCHIV
 idCVar com_showLightCount( "com_showLightCount", "0", CVAR_BOOL | CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_NOCHEAT,
 						   "show the main camera light count after portal, frustum and light-state culling" );
 idCVar com_maxfps( "com_maxfps", "240", CVAR_INTEGER | CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_NOCHEAT, "presentation frame cap, 0 = uncapped", 0, 1000, idCmdSystem::ArgCompletion_Integer<0,1000> );
+static idCVar com_preciseFrameWait( "com_preciseFrameWait", "1", CVAR_BOOL | CVAR_SYSTEM | CVAR_NOCHEAT, "frame cap wait: 1 = sleep on the high-resolution timer and spin only its measured wake-up error, 0 = whole-millisecond sleeps and a fixed spin" );
+static idCVar com_presentationStallProbe( "com_presentationStallProbe", "0", CVAR_INTEGER | CVAR_SYSTEM | CVAR_CHEAT, "development probe: once a second, stall one frame this many milliseconds, so hitch catch-up can be measured without a real hitch; requires cheats", 0, 1000 );
 idCVar com_showFramePacing( "com_showFramePacing", "0", CVAR_INTEGER | CVAR_SYSTEM | CVAR_NOCHEAT, "show frame pacing diagnostics: 1 = HUD overlay, 2 = overlay plus console logging", 0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
 idCVar com_showMemoryUsage( "com_showMemoryUsage", "0", CVAR_BOOL|CVAR_SYSTEM|CVAR_NOCHEAT, "show total and per frame memory usage" );
 idCVar com_showAsyncStats( "com_showAsyncStats", "0", CVAR_BOOL|CVAR_SYSTEM|CVAR_NOCHEAT, "show async network stats" );
@@ -355,6 +378,21 @@ static void Common_MigrateLegacyAudioDefaults( void ) {
 static int commonLastPresentationCap = -1;
 static double commonNextPresentationFrameClock = 0.0;
 static bool commonNextPresentationFrameValid = false;
+static double commonPresentationFrameStartClock = 0.0;
+
+// How late each throttled wake came against its target, the limiter's own
+// precision apart from the work a frame does (framePacingSnapshot, HF-07).
+static const int COMMON_THROTTLE_LATENESS_HISTORY = 2048;
+static float commonThrottleLatenessMsec[ COMMON_THROTTLE_LATENESS_HISTORY ];
+static int commonThrottleLatenessCount = 0;
+static int commonThrottleLatenessNext = 0;
+// Time the waits since framePacingReset spent busy-waiting, the limiter's CPU cost.
+static double commonThrottleSpinMsec = 0.0;
+static int commonThrottleSpinWaits = 0;
+
+// How late the precise wait's recent sleeps woke; the spin covers their 95th
+// percentile (PresentationPacing.h).
+static openq4::LimiterOversleepWindow commonLimiterOversleep;
 
 static void Common_ResetPresentationThrottle( void ) {
 	commonNextPresentationFrameClock = 0.0;
@@ -369,24 +407,194 @@ static double Common_GetPresentationClockUnitsPerSecond( void ) {
 	return Sys_ClockTicksPerSecond();
 }
 
+#if defined( USE_SDL3 )
+bool Sys_SDL_IsGameWindowShown( void );
+#endif
+
+// Whether the game window shows anything. Hidden windows (r_hiddenWindow, the
+// light-grid bake) and minimized ones do not, on any platform.
+static bool Common_IsGameWindowShown( void ) {
+#if defined( USE_SDL3 )
+	return Sys_SDL_IsGameWindowShown();
+#elif defined( _WIN32 )
+	// Win32 IsWindowVisible() reports TRUE for minimized windows
+	return Sys_IsWindowVisible();
+#else
+	return true;
+#endif
+}
+
 static int Common_GetRequestedPresentationCap( void ) {
 	// a headset session paces every frame through xrWaitFrame
 	if ( vrSystem != NULL && vrSystem->IsPacing() ) {
 		return 0;
 	}
 
-	int cap = Max( 0, com_maxfps.GetInteger() );
+	// A window that shows nothing never presents faster than 60 Hz, uncapped
+	// included, so a hidden or minimized client does not spin (HF-07).
+	return openq4::PresentationCapForWindow( com_maxfps.GetInteger(), Common_IsGameWindowShown() );
+}
 
-#if defined( _WIN32 )
-	// Hidden windows should not spin uncapped when presentation is decoupled. Note
-	// Win32 IsWindowVisible() reports TRUE for minimized windows, so in practice this
-	// only fires for genuinely hidden ones (r_hiddenWindow, the light-grid bake).
-	if ( !Sys_IsWindowVisible() && ( cap == 0 || cap > 60 ) ) {
-		cap = 60;
-	}
+// Whether the limiter waits on the high-resolution timer (PresentationPacing.h).
+// com_preciseFrameWait 0 restores whole-millisecond sleeps and a fixed spin.
+static bool Common_UsePreciseFrameWait( void ) {
+#if defined( USE_SDL3 )
+	return com_preciseFrameWait.GetBool();
+#else
+	return false;
 #endif
+}
 
-	return cap;
+// SDL_DelayNS sleeps on a high-resolution waitable timer on Windows and on
+// nanosleep elsewhere, so a sleep can end within a fraction of a millisecond.
+static void Common_PreciseSleep( double msec ) {
+#if defined( USE_SDL3 )
+	SDL_DelayNS( static_cast<Uint64>( msec * 1000000.0 ) );
+#else
+	Sys_Sleep( Max( 1, static_cast<int>( idMath::Floor( static_cast<float>( msec ) ) ) ) );
+#endif
+}
+
+/*
+=================
+openQ4_PrintPresentationThrottleStats
+
+The limiter's wake lateness since the last framePacingReset: a frame that
+had to wait wakes this long after its target. Frames that arrive already
+late (the work took longer than the cap) never wait and are not counted.
+=================
+*/
+void openQ4_PrintPresentationThrottleStats( const char *reason ) {
+	const int count = commonThrottleLatenessCount;
+	if ( count <= 0 ) {
+		common->Printf( "Presentation throttle%s: no waits\n", reason );
+		return;
+	}
+	idList<float> sorted;
+	sorted.SetNum( count );
+	for ( int i = 0; i < count; i++ ) {
+		sorted[ i ] = commonThrottleLatenessMsec[ i ];
+	}
+	std::sort( sorted.Ptr(), sorted.Ptr() + count );
+	const auto at = [&]( float fraction ) { return sorted[ Min( count - 1, static_cast<int>( fraction * ( count - 1 ) + 0.5f ) ) ]; };
+	common->Printf( "Presentation throttle%s: waits=%d late p50=%.3f p95=%.3f p99=%.3f max=%.3f ms, spin mean=%.3f ms\n",
+		reason, count, at( 0.5f ), at( 0.95f ), at( 0.99f ), sorted[ count - 1 ],
+		commonThrottleSpinWaits > 0 ? commonThrottleSpinMsec / commonThrottleSpinWaits : 0.0 );
+}
+
+void openQ4_ResetPresentationThrottleStats( void ) {
+	commonThrottleLatenessCount = 0;
+	commonThrottleLatenessNext = 0;
+	commonThrottleSpinMsec = 0.0;
+	commonThrottleSpinWaits = 0;
+}
+
+/*
+=================
+Common_RecordFrameInputToSwap
+
+How long after its input each frame reached the screen's swap chain (HF-08):
+from the first late-look sample of the draw, and from the press behind a drawn
+latency flash, to the backend's successful swap or present. The main thread
+records the frame at retirement, including an asynchronous backend. A sensor's
+click-to-photon reading minus pressToSwap leaves the GPU, compositor and display.
+Input older than a quarter second was taken outside an ordinary frame (a load) and is
+dropped rather than counted.
+=================
+*/
+
+static const int COMMON_INPUT_TO_SWAP_HISTORY = 2048;
+
+struct commonInputToSwapRing_t {
+	float	msec[ COMMON_INPUT_TO_SWAP_HISTORY ];
+	int		count;
+	int		next;
+};
+
+static commonInputToSwapRing_t commonLookSampleToSwap;
+static commonInputToSwapRing_t commonFlashPressToSwap;
+static double commonInputToSwapResetClock = 0.0;
+
+static void Common_AddInputToSwap( commonInputToSwapRing_t &ring, double inputClock, double swapClock, double clockUnitsPerSecond ) {
+	if ( inputClock <= 0.0 || swapClock < inputClock ) {
+		return;
+	}
+	const double msec = ( ( swapClock - inputClock ) * 1000.0 ) / clockUnitsPerSecond;
+	if ( msec > 250.0 ) {
+		return;
+	}
+	ring.msec[ ring.next ] = static_cast<float>( msec );
+	ring.next = ( ring.next + 1 ) % COMMON_INPUT_TO_SWAP_HISTORY;
+	ring.count = Min( ring.count + 1, COMMON_INPUT_TO_SWAP_HISTORY );
+}
+
+void Common_RecordFrameInputToSwap( double lookSampleClock, double flashPressClock, double swapClock ) {
+	const double clockUnitsPerSecond = Common_GetPresentationClockUnitsPerSecond();
+	if ( clockUnitsPerSecond <= 0.0 ) {
+		return;
+	}
+	if ( lookSampleClock >= commonInputToSwapResetClock ) {
+		Common_AddInputToSwap( commonLookSampleToSwap, lookSampleClock, swapClock, clockUnitsPerSecond );
+	}
+	if ( flashPressClock >= commonInputToSwapResetClock ) {
+		Common_AddInputToSwap( commonFlashPressToSwap, flashPressClock, swapClock, clockUnitsPerSecond );
+	}
+}
+
+static idStr Common_InputToSwapPercentiles( const commonInputToSwapRing_t &ring ) {
+	const int count = ring.count;
+	if ( count <= 0 ) {
+		return "none";
+	}
+	idList<float> sorted;
+	sorted.SetNum( count );
+	for ( int i = 0; i < count; i++ ) {
+		sorted[ i ] = ring.msec[ i ];
+	}
+	std::sort( sorted.Ptr(), sorted.Ptr() + count );
+	const auto at = [&]( float fraction ) { return sorted[ Min( count - 1, static_cast<int>( fraction * ( count - 1 ) + 0.5f ) ) ]; };
+	return va( "p50=%.3f p95=%.3f p99=%.3f max=%.3f ms", at( 0.5f ), at( 0.95f ), at( 0.99f ), sorted[ count - 1 ] );
+}
+
+void openQ4_PrintPresentationLatencyStats( const char *reason ) {
+	common->Printf( "Presentation latency%s: lookSamples=%d sampleToSwap %s; flashes=%d pressToSwap %s\n",
+		reason, commonLookSampleToSwap.count, Common_InputToSwapPercentiles( commonLookSampleToSwap ).c_str(),
+		commonFlashPressToSwap.count, Common_InputToSwapPercentiles( commonFlashPressToSwap ).c_str() );
+}
+
+void openQ4_ResetPresentationLatencyStats( void ) {
+	// A threaded frame handed off before this reset may retire afterwards.
+	commonInputToSwapResetClock = Common_GetPresentationClockNow();
+	commonLookSampleToSwap.count = commonLookSampleToSwap.next = 0;
+	commonFlashPressToSwap.count = commonFlashPressToSwap.next = 0;
+}
+
+/*
+=================
+openQ4_GetPresentationThrottleLatenessP95
+
+The com_showFramePacing overlay's view of the same lateness: p95 over the
+recent waits, sorted at most four times a second, 0 with no waits.
+=================
+*/
+float openQ4_GetPresentationThrottleLatenessP95( void ) {
+	static int lastSortMsec = 0;
+	static float latenessP95 = 0.0f;
+	const int nowMsec = Sys_Milliseconds();
+	if ( lastSortMsec != 0 && nowMsec - lastSortMsec >= 0 && nowMsec - lastSortMsec < 250 ) {
+		return latenessP95;
+	}
+	lastSortMsec = nowMsec != 0 ? nowMsec : 1;
+	const int count = commonThrottleLatenessCount;
+	if ( count <= 0 ) {
+		latenessP95 = 0.0f;
+		return latenessP95;
+	}
+	static float sorted[ COMMON_THROTTLE_LATENESS_HISTORY ];
+	memcpy( sorted, commonThrottleLatenessMsec, count * sizeof( sorted[ 0 ] ) );
+	std::sort( sorted, sorted + count );
+	latenessP95 = sorted[ Min( count - 1, static_cast<int>( 0.95f * ( count - 1 ) + 0.5f ) ) ];
+	return latenessP95;
 }
 
 int openQ4_GetRequestedPresentationCap( void ) {
@@ -427,19 +635,40 @@ static void Common_ThrottlePresentationFrame( void ) {
 
 	// Sleep away the bulk of the frame period, then use the high-resolution counter
 	// for the last slice so low frame caps don't pick up an extra scheduler quantum.
-	const double sleepSlackMsec = idMath::ClampFloat( 0.5f, 1.5f, static_cast<float>( frameMsec * 0.125f ) );
+	// The slice covers how late a sleep wakes: as measured for the high-resolution
+	// timer, a fixed eighth of the frame for millisecond sleeps.
+	const bool preciseWait = Common_UsePreciseFrameWait();
+	const double sleepSlackMsec = preciseWait
+		? openq4::LimiterSpinMsec( commonLimiterOversleep )
+		: openq4::LegacyLimiterSpinMsec( frameMsec );
 
 	// Never wait longer than a few frame periods here however the clock behaves. The
 	// tail of this loop is a deliberate busy-spin for sub-millisecond precision, so a
 	// counter that stalls or runs backwards would otherwise wedge the process with no
 	// way out.
 	const double waitDeadlineClock = Common_GetPresentationClockNow() + frameClockUnits * 4.0;
+	// Only a frame that arrives before its target waits. One whose work overran
+	// the period is late already, which says nothing about the limiter's own
+	// precision, so it is not counted as a late wake.
+	bool waited = false;
+	double spinStartClock = -1.0;
 	while ( true ) {
 		const double spinNowClock = Common_GetPresentationClockNow();
 		const double remainingClockUnits = commonNextPresentationFrameClock - spinNowClock;
 		if ( remainingClockUnits <= 0.0 ) {
+			if ( waited ) {
+				commonThrottleLatenessMsec[ commonThrottleLatenessNext ] =
+					static_cast<float>( ( -remainingClockUnits * 1000.0 ) / clockUnitsPerSecond );
+				commonThrottleLatenessNext = ( commonThrottleLatenessNext + 1 ) % COMMON_THROTTLE_LATENESS_HISTORY;
+				commonThrottleLatenessCount = Min( commonThrottleLatenessCount + 1, COMMON_THROTTLE_LATENESS_HISTORY );
+				if ( spinStartClock >= 0.0 ) {
+					commonThrottleSpinMsec += ( ( spinNowClock - spinStartClock ) * 1000.0 ) / clockUnitsPerSecond;
+				}
+				++commonThrottleSpinWaits;
+			}
 			break;
 		}
+		waited = true;
 
 		if ( spinNowClock >= waitDeadlineClock ) {
 			// The clock is not behaving; drop the backlog and resynchronise next frame
@@ -451,11 +680,21 @@ static void Common_ThrottlePresentationFrame( void ) {
 
 		const double remainingMsec = ( remainingClockUnits * 1000.0 ) / clockUnitsPerSecond;
 		if ( remainingMsec <= sleepSlackMsec ) {
+			if ( spinStartClock < 0.0 ) {
+				spinStartClock = spinNowClock;
+			}
 			continue;
 		}
 
-		const int sleepMsec = Max( 1, static_cast<int>( idMath::Floor( remainingMsec - sleepSlackMsec ) ) );
-		Sys_Sleep( sleepMsec );
+		if ( preciseWait ) {
+			const double sleepMsec = remainingMsec - sleepSlackMsec;
+			Common_PreciseSleep( sleepMsec );
+			const double sleptMsec = ( ( Common_GetPresentationClockNow() - spinNowClock ) * 1000.0 ) / clockUnitsPerSecond;
+			commonLimiterOversleep.Add( sleptMsec - sleepMsec );
+		} else {
+			const int sleepMsec = Max( 1, static_cast<int>( idMath::Floor( static_cast<float>( remainingMsec - sleepSlackMsec ) ) ) );
+			Sys_Sleep( sleepMsec );
+		}
 	}
 
 	commonNextPresentationFrameClock += frameClockUnits;
@@ -472,6 +711,15 @@ void openQ4_BeginPresentationFrame( void ) {
 	}
 
 	com_frameRealTime = Sys_Milliseconds();
+	commonPresentationFrameStartClock = Common_GetPresentationClockNow();
+}
+
+double openQ4_GetPresentationFrameStartMsec( void ) {
+	const double clockUnitsPerSecond = Common_GetPresentationClockUnitsPerSecond();
+	if ( commonPresentationFrameStartClock <= 0.0 || clockUnitsPerSecond <= 0.0 ) {
+		return 0.0;
+	}
+	return ( commonPresentationFrameStartClock * 1000.0 ) / clockUnitsPerSecond;
 }
 
 // While the single-player loading-screen continue gate is waiting for input, the
@@ -1082,6 +1330,63 @@ void idCommonLocal::SetRefreshOnPrint( bool set ) {
 
 /*
 ==================
+Common_QueueOffMainThread
+
+The console, the warning list and the error unwind belong to the main thread.
+The Vulkan render thread (r_vkRenderThread) records and presents a frame while
+the main thread runs the next game tic, so whatever it prints is queued here
+and replayed by the main thread, in order, at its next print or frame.
+==================
+*/
+struct comOffMainThreadPrint_t {
+	bool			warning;
+	std::string		text;
+};
+
+static std::thread::id						com_mainThreadId;
+static std::mutex							com_offMainThreadMutex;
+static std::vector<comOffMainThreadPrint_t>	com_offMainThreadPrints;
+static std::atomic<bool>					com_offMainThreadPending( false );
+static const size_t							COM_MAX_OFF_MAIN_THREAD_PRINTS = 1024;
+
+static bool Common_OnMainThread( void ) {
+	// before Init records the main thread, everything runs on it
+	return com_mainThreadId == std::thread::id() || std::this_thread::get_id() == com_mainThreadId;
+}
+
+static bool Common_QueueOffMainThread( bool warning, const char *text ) {
+	if ( Common_OnMainThread() ) {
+		return false;
+	}
+	std::lock_guard<std::mutex> lock( com_offMainThreadMutex );
+	if ( com_offMainThreadPrints.size() < COM_MAX_OFF_MAIN_THREAD_PRINTS ) {
+		com_offMainThreadPrints.push_back( { warning, text } );
+	}
+	com_offMainThreadPending.store( true, std::memory_order_release );
+	return true;
+}
+
+static void Common_FlushOffMainThreadPrints( void ) {
+	if ( !com_offMainThreadPending.load( std::memory_order_acquire ) || !Common_OnMainThread() ) {
+		return;
+	}
+	std::vector<comOffMainThreadPrint_t> prints;
+	{
+		std::lock_guard<std::mutex> lock( com_offMainThreadMutex );
+		prints.swap( com_offMainThreadPrints );
+		com_offMainThreadPending.store( false, std::memory_order_release );
+	}
+	for ( const comOffMainThreadPrint_t &print : prints ) {
+		if ( print.warning ) {
+			common->Warning( "%s", print.text.c_str() );
+		} else {
+			common->Printf( "%s", print.text.c_str() );
+		}
+	}
+}
+
+/*
+==================
 idCommonLocal::VPrintf
 
 A raw string should NEVER be passed as fmt, because of "%f" type crashes.
@@ -1115,6 +1420,11 @@ void idCommonLocal::VPrintf( const char *fmt, va_list args ) {
 		msg[sizeof(msg)-2] = '\n'; msg[sizeof(msg)-1] = '\0'; // avoid output garbling
 		Sys_Printf( "idCommon::VPrintf: truncated to %zu characters\n", strlen(msg)-1 );
 	}
+
+	if ( Common_QueueOffMainThread( false, msg ) ) {
+		return;
+	}
+	Common_FlushOffMainThreadPrints();
 
 	if ( rd_buffer ) {
 		const char *text = msg;
@@ -1166,7 +1476,12 @@ void idCommonLocal::VPrintf( const char *fmt, va_list args ) {
 #endif
 
 	// logFile
-	if ( com_logFile.GetInteger() && !logFileFailed && fileSystem->IsInitialized() ) {
+	// Each thread writes one print at a time to the log. A print made while
+	// writing the log (idFile_Permanent::Write reports a failed write with
+	// Printf) reaches the console only: written to the failing log, it failed
+	// and printed again, recursing until the stack overflowed (#219).
+	static thread_local bool writingLog = false;
+	if ( com_logFile.GetInteger() && !logFileFailed && !writingLog && fileSystem->IsInitialized() ) {
 		static bool recursing;
 
 		if ( !logFile && !recursing ) {
@@ -1211,8 +1526,22 @@ void idCommonLocal::VPrintf( const char *fmt, va_list args ) {
 			Printf( "log file '%s' opened on %s\n", fileNameToOpen, asctime( newtime ) );
 		}
 		if ( logFile ) {
-			logFile->Write( msg, idLib::SizeToInt( strlen( msg ), "idCommonLocal::VPrintf log message" ) );
-			logFile->Flush();	// ForceFlush doesn't help a whole lot
+			const int length = idLib::SizeToInt( strlen( msg ), "idCommonLocal::VPrintf log message" );
+			writingLog = true;
+			const bool written = logFile->Write( msg, length ) == length;
+			if ( written ) {
+				logFile->Flush();	// ForceFlush doesn't help a whole lot
+			}
+			writingLog = false;
+			if ( !written ) {
+				// A full or vanished disk: stop logging for this session rather
+				// than fail on every later print.
+				idFile *failedLog = logFile;
+				logFile = NULL;
+				logFileFailed = true;
+				fileSystem->CloseFile( failedLog );
+				Printf( "Log file write failed; logging stopped for this session\n" );
+			}
 		}
 	}
 
@@ -1291,7 +1620,14 @@ void idCommonLocal::DPrintf( const char *fmt, ... ) {
 	idStr::vsnPrintf( msg, sizeof(msg), fmt, argptr );
 	va_end( argptr );
 	msg[sizeof(msg)-1] = '\0';
-	
+
+	if ( !Common_OnMainThread() ) {
+		char colored[MAX_PRINT_MSG_SIZE];
+		idStr::snPrintf( colored, sizeof( colored ), S_COLOR_RED "%s", msg );
+		Common_QueueOffMainThread( false, colored );
+		return;
+	}
+
 	// never refresh the screen, which could cause reentrency problems
 	bool temp = com_refreshOnPrint;
 	com_refreshOnPrint = false;
@@ -1339,6 +1675,10 @@ void idCommonLocal::Warning( const char *fmt, ... ) {
 	idStr::vsnPrintf( msg, sizeof(msg), fmt, argptr );
 	va_end( argptr );
 	msg[sizeof(msg)-1] = 0;
+
+	if ( Common_QueueOffMainThread( true, msg ) ) {
+		return;
+	}
 
 	Printf( S_COLOR_YELLOW "WARNING: " S_COLOR_RED "%s\n", msg );
 
@@ -1463,6 +1803,20 @@ void idCommonLocal::Error( const char *fmt, ... ) {
 
 	int code = ERP_DROP;
 
+	if ( !Common_OnMainThread() ) {
+		// The error unwind belongs to the main thread. Record the message and
+		// unwind this thread only; its owner re-raises it on the main thread.
+		char msg[MAX_PRINT_MSG_SIZE];
+		va_start( argptr, fmt );
+		idStr::vsnPrintf( msg, sizeof( msg ), fmt, argptr );
+		va_end( argptr );
+		msg[sizeof( msg ) - 1] = '\0';
+		char warning[MAX_PRINT_MSG_SIZE];
+		idStr::snPrintf( warning, sizeof( warning ), "error off the main thread: %s", msg );
+		Common_QueueOffMainThread( true, warning );
+		throw idException( msg );
+	}
+
 	// always turn this off after an error
 	com_refreshOnPrint = false;
 
@@ -1550,8 +1904,10 @@ void idCommonLocal::Error( const char *fmt, ... ) {
 	if ( !( com_editors & ( EDITOR_GUI | EDITOR_DEBUGGER ) ) ) {
 #ifndef ID_DEDICATED
 		// A recoverable drop can bypass the ordinary disconnect command. Restore
-		// Arena's temporary server rules before the session tears its server down.
+		// Arena's temporary server rules before the session tears its server down,
+		// recording a result the match had already decided.
 		if ( arenaCampaign.NeedsCleanup() ) {
+			arenaCampaign.RecordDecidedResult();
 			arenaCampaign.AbortMatch();
 		}
 #endif
@@ -1672,8 +2028,9 @@ void idCommonLocal::Quit( void ) {
 		// Arena temporarily overrides archived multiplayer and user settings.
 		// Restore and flush them while the session and filesystem are still
 		// alive; session shutdown is too late to repair a config written during
-		// the active match.
+		// the active match. A result already decided is recorded first.
 		if ( arenaCampaign.NeedsCleanup() ) {
+			arenaCampaign.RecordDecidedResult();
 			arenaCampaign.AbortMatch();
 			WriteConfiguration();
 		}
@@ -2765,173 +3122,6 @@ void Com_SetMachineSpec_f( const idCmdArgs &args ) {
 	commonLocal.SetMachineSpec();
 }
 
-/*
-=================
-Com_ExecMachineSpecs_f
-=================
-*/
-#ifdef MACOS_X
-void OSX_GetVideoCard( int& outVendorId, int& outDeviceId );
-bool OSX_GetCPUIdentification( int& cpuId, bool& oldArchitecture );
-#endif
-void Com_ExecMachineSpec_f( const idCmdArgs &args ) {
-	if ( com_machineSpec.GetInteger() == 3 ) {
-		cvarSystem->SetCVarInteger( "image_anisotropy", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_lodbias", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_forceDownSize", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_roundDown", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_preload", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useAllFormats", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecular", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeBump", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecularLimit", 64, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeBumpLimit", 256, CVAR_ARCHIVE );
-		// keep DDS replacements enabled at the top spec; in openQ4 this cvar also
-		// gates user-supplied replacement packs, not just the stock progimg tree
-		cvarSystem->SetCVarInteger( "image_usePrecompressedTextures", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSize", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarString( "image_filter", "GL_LINEAR_MIPMAP_LINEAR", CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_anisotropy", 16, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useCompression", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_ignoreHighQuality", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "s_maxSoundsPerShader", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_mode", 5, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useNormalCompression", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_multiSamples", 8, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_postAA", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_screenFraction", 100, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_swapInterval", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarFloat( "r_forceAmbient", 0.0f, CVAR_ARCHIVE );
-	} else if ( com_machineSpec.GetInteger() == 2 ) {
-		cvarSystem->SetCVarString( "image_filter", "GL_LINEAR_MIPMAP_LINEAR", CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_anisotropy", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_lodbias", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_forceDownSize", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_roundDown", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_preload", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useAllFormats", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecular", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeBump", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecularLimit", 64, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeBumpLimit", 256, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_usePrecompressedTextures", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSize", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_anisotropy", 8, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useCompression", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_ignoreHighQuality", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "s_maxSoundsPerShader", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useNormalCompression", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_mode", 4, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_multiSamples", 4, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_postAA", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_screenFraction", 100, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_swapInterval", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarFloat( "r_forceAmbient", 0.0f, CVAR_ARCHIVE );
-	} else if ( com_machineSpec.GetInteger() == 1 ) {
-		cvarSystem->SetCVarString( "image_filter", "GL_LINEAR_MIPMAP_LINEAR", CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_anisotropy", 4, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_lodbias", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSize", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_forceDownSize", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_roundDown", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_preload", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useCompression", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useAllFormats", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_usePrecompressedTextures", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecular", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeBump", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecularLimit", 64, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeBumpLimit", 256, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useNormalCompression", 2, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_mode", 3, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_multiSamples", 2, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_postAA", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_screenFraction", 100, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_swapInterval", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarFloat( "r_forceAmbient", 0.0f, CVAR_ARCHIVE );
-	} else {
-		cvarSystem->SetCVarString( "image_filter", "GL_LINEAR_MIPMAP_LINEAR", CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_anisotropy", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_lodbias", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_roundDown", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_preload", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useAllFormats", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_usePrecompressedTextures", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSize", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_anisotropy", 2, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useCompression", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_ignoreHighQuality", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "s_maxSoundsPerShader", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecular", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeBump", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecularLimit", 64, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeBumpLimit", 256, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_mode", 3	, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_useNormalCompression", 2, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_multiSamples", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_postAA", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_screenFraction", 85, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "r_swapInterval", 0, CVAR_ARCHIVE );
-		cvarSystem->SetCVarFloat( "r_forceAmbient", 0.0f, CVAR_ARCHIVE );
-	}
-
-	if ( Sys_GetVideoRam() < 128 ) {
-		cvarSystem->SetCVarBool( "image_ignoreHighQuality", true, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSize", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeLimit", 256, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecular", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecularLimit", 64, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeBump", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeBumpLimit", 256, CVAR_ARCHIVE );
-	}
-
-	if ( Sys_GetSystemRam() < 512 ) {
-		cvarSystem->SetCVarBool( "image_ignoreHighQuality", true, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "s_maxSoundsPerShader", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSize", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeLimit", 256, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecular", 1, CVAR_ARCHIVE );
-		cvarSystem->SetCVarInteger( "image_downSizeSpecularLimit", 64, CVAR_ARCHIVE );
-		cvarSystem->SetCVarBool( "com_purgeAll", true, CVAR_ARCHIVE );
-		cvarSystem->SetCVarBool( "r_forceLoadImages", true, CVAR_ARCHIVE );
-	} else {
-		cvarSystem->SetCVarBool( "com_purgeAll", false, CVAR_ARCHIVE );
-		cvarSystem->SetCVarBool( "r_forceLoadImages", false, CVAR_ARCHIVE );
-	}
-
-	bool oldCard = false;
-	bool nv10or20 = false;
-	renderSystem->GetCardCaps( oldCard, nv10or20 );
-	if ( oldCard ) {
-		cvarSystem->SetCVarBool( "g_decals", false, CVAR_ARCHIVE );
-		cvarSystem->SetCVarBool( "g_projectileLights", false, CVAR_ARCHIVE );
-		cvarSystem->SetCVarBool( "g_doubleVision", false, CVAR_ARCHIVE );
-		cvarSystem->SetCVarBool( "g_muzzleFlash", false, CVAR_ARCHIVE );
-	} else {
-		cvarSystem->SetCVarBool( "g_decals", true, CVAR_ARCHIVE );
-		cvarSystem->SetCVarBool( "g_projectileLights", true, CVAR_ARCHIVE );
-		cvarSystem->SetCVarBool( "g_doubleVision", true, CVAR_ARCHIVE );
-		cvarSystem->SetCVarBool( "g_muzzleFlash", true, CVAR_ARCHIVE );
-	}
-	if ( nv10or20 ) {
-		cvarSystem->SetCVarInteger( "image_useNormalCompression", 1, CVAR_ARCHIVE );
-	}
-
-#if defined( MACOS_X )
-	// On low settings, G4 systems & 64MB FX5200/NV34 Systems should default shadows off
-	bool oldArch;
-	int vendorId, deviceId, cpuId;
-	OSX_GetVideoCard( vendorId, deviceId );
-	OSX_GetCPUIdentification( cpuId, oldArch );
-	bool isFX5200 = vendorId == 0x10DE && ( deviceId & 0x0FF0 ) == 0x0320;
-	if ( ( oldArch || ( isFX5200 && Sys_GetVideoRam() < 128 ) ) && com_machineSpec.GetInteger() == 0 ) {
-		cvarSystem->SetCVarBool( "r_shadows", false, CVAR_ARCHIVE );
-	} else {
-		cvarSystem->SetCVarBool( "r_shadows", true, CVAR_ARCHIVE );
-	}
-#endif
-}
-
 using openQ4PerformancePreset_t = openq4::PerformancePreset;
 static const auto& OPENQ4_PERFORMANCE_PRESETS = openq4::PerformancePresets();
 static const int OPENQ4_PERFORMANCE_PRESET_COUNT = openq4::PerformancePresetCount;
@@ -3157,59 +3347,91 @@ static bool Common_ApplyPerformancePreset( const openQ4PerformancePreset_t &pres
 	return applied;
 }
 
+// Retain the stock console command, but never revive its separate resolution,
+// texture, vsync and obsolete card-specific recipes.
+void Com_ExecMachineSpec_f( const idCmdArgs &args ) {
+ const auto *preset=openq4::PerformancePresetForMachineSpec(com_machineSpec.GetInteger());
+ if(args.Argc()!=1||!preset){
+  common->Printf("execMachineSpec requires no arguments and com_machineSpec 0..3. Settings were preserved.\n");
+  return;
+ }
+ Common_ApplyPerformancePreset(*preset);
+}
+
 static int Common_SanitizePerformancePresetMemoryMB( int rawMegabytes, int fallbackMegabytes, int maxReasonableMegabytes ) {
  return openq4::SanitizePerformancePresetMemoryMB(rawMegabytes,fallbackMegabytes,maxReasonableMegabytes);
 }
 
-static idStr Common_FormatPerformancePresetMemorySignal( int rawMegabytes, int effectiveMegabytes ) {
-	idStr text = Sys_FormatMemoryMB( effectiveMegabytes );
-	if ( rawMegabytes != effectiveMegabytes ) {
-		text += " effective, ";
-		text += Sys_FormatMemoryMB( rawMegabytes );
-		text += " reported";
-	}
-	return text;
-}
-
 bool Common_CapturePerformancePresetSignals(openq4::PerformancePresetSignals& output,std::string& error) {
  openq4::PerformancePresetSignals signals;
- signals.explicitLowPower=Common_HasExplicitLowPowerHostSignal();
- if (!signals.explicitLowPower) {
-  signals.raspberryPi=Common_HasRaspberryPiHostSignal();
-  if (!signals.raspberryPi) {
-   signals.steamDeck=idStr::Icmp(com_platformProfile.GetString(),"steamdeck")==0 || Common_HasSteamDeckHostSignal();
-   if (!signals.steamDeck) {
-    if (!renderSystem) { error="Renderer capability observation is unavailable";return false; }
-    signals.systemRamMB=Sys_GetSystemRam();signals.videoRamMB=Sys_GetVideoRam();
-    bool nv10or20=false;renderSystem->GetCardCaps(signals.legacyRenderer,nv10or20);
-    if (!signals.legacyRenderer) signals.arm64=Common_HostCpuIsArm64();
-   }
-  }
+ if (!renderSystem || !renderSystem->GetGLConfig().isInitialized) {
+  error="Renderer capability observation is unavailable";return false;
  }
+ const auto& config=renderSystem->GetGLConfig();
+ signals.explicitLowPower=Common_HasExplicitLowPowerHostSignal();
+ signals.raspberryPi=Common_HasRaspberryPiHostSignal();
+ signals.steamDeck=idStr::Icmp(com_platformProfile.GetString(),"steamdeck")==0 || Common_HasSteamDeckHostSignal();
+ signals.arm64=Common_HostCpuIsArm64();
+#if defined( __ANDROID__ )
+ signals.mobile=true;
+#endif
+#if defined( USE_SDL3 )
+ // Unlike the legacy platform getters, SDL reports 0 on query failure instead
+ // of inventing 512/1024/2048 MiB. Use one observation on all supported hosts.
+ signals.systemRamMB=SDL_GetSystemRAM();
+#else
+ signals.systemRamMB=Sys_GetSystemRam();
+#endif
+ signals.videoRamMB=config.dedicatedVideoMemoryMB;
+ signals.gpuClass=config.gpuClass;
+ signals.drawableWidth=config.vidWidth;signals.drawableHeight=config.vidHeight;
+ // The retired GetCardCaps reports false unconditionally; observe the actual
+ // live backend instead. Vulkan does not populate GL-specific capability bits.
+ const bool vulkan=config.version_string && RendererNameContains(config.version_string,"Vulkan");
+ signals.postAAAvailable=vulkan || (config.GLSLProgramAvailable && config.GLSL130Available && config.backendCaps.hasFBO);
+ signals.modernEffects=signals.postAAAvailable && (vulkan || config.maxTextureSize>=4096);
+ // Apple GL 2.1 has GLSL 1.20 and runs the classic material path well. Missing
+ // SMAA/HDR/post support says nothing about its texture or MSAA performance.
+ // Only a limited classic material pipeline/texture size warrants Minimum.
+ const bool classicPrograms=config.GLSLProgramAvailable ||
+  (config.ARBVertexProgramAvailable && config.ARBFragmentProgramAvailable);
+ signals.legacyRenderer=!vulkan && (!classicPrograms || config.maxTextureSize<2048);
+#if defined( USE_SDL3 )
+ signals.logicalCpus=SDL_GetNumLogicalCPUCores();
+ // The display the window is on, so a detected start can match its rate.
+ signals.displayRefreshHz=openq4::DisplayRefreshHertz(Sys_SDL_GetWindowRefreshHz());
+#endif
  output=signals;error.clear();return true;
 }
-static const char *Common_DetectPerformancePresetName( idStr &reason ) {
+static bool Common_DetectPerformancePreset( openQ4PerformancePreset_t &preset, idStr &reason, int *videoRamMB = NULL ) {
  openq4::PerformancePresetSignals signals;std::string error;
- if (!Common_CapturePerformancePresetSignals(signals,error)) {reason=error.c_str();return OPENQ4_DEFAULT_PERFORMANCE_PRESET;}
+ if (!Common_CapturePerformancePresetSignals(signals,error)) {reason=error.c_str();return false;}
  const auto detected=openq4::DetectPerformancePreset(signals);
+ if (videoRamMB!=NULL) *videoRamMB=detected.videoRamMB;
+ if (!openq4::ResolveDetectedPerformancePreset(detected,preset)) {reason="detected profile is unavailable";return false;}
  using Reason=openq4::PerformancePresetReason;
- if(detected.reason==Reason::ExplicitLowPower)reason="explicit low-power environment signal";
- else if(detected.reason==Reason::RaspberryPi)reason="Raspberry Pi host signal";
- else if(detected.reason==Reason::SteamDeck)reason="Steam Deck platform profile";
- else if(detected.reason==Reason::LegacyRenderer)reason="legacy renderer architecture";
- else{
-  const idStr sysRamReason=Common_FormatPerformancePresetMemorySignal(signals.systemRamMB,detected.systemRamMB);
-  const idStr vidRamReason=Common_FormatPerformancePresetMemorySignal(signals.videoRamMB,detected.videoRamMB);
-  switch(detected.reason){
-   case Reason::ArmLowMemory:reason=va("ARM64 with constrained memory (%s RAM, %s VRAM)",sysRamReason.c_str(),vidRamReason.c_str());break;
-   case Reason::Arm:reason=va("ARM64 host (%s RAM, %s VRAM)",sysRamReason.c_str(),vidRamReason.c_str());break;
-   case Reason::LowMemory:reason=va("constrained memory (%s RAM, %s VRAM)",sysRamReason.c_str(),vidRamReason.c_str());break;
-   case Reason::ModestMemory:reason=va("modest memory/GPU budget (%s RAM, %s VRAM)",sysRamReason.c_str(),vidRamReason.c_str());break;
-   case Reason::HighMemory:reason=va("high memory/GPU budget (%s RAM, %s VRAM)",sysRamReason.c_str(),vidRamReason.c_str());break;
-   default:reason=va("standard desktop budget (%s RAM, %s VRAM)",sysRamReason.c_str(),vidRamReason.c_str());break;
-  }
+ const char* policy="unknown hardware; conservative starting point";
+ switch(detected.reason){
+  case Reason::ExplicitLowPower:policy="explicit low-power request";break;
+  case Reason::RaspberryPi:policy="Raspberry Pi host";break;
+  case Reason::SteamDeck:policy="Steam Deck power budget";break;
+  case Reason::Mobile:policy="mobile power budget";break;
+  case Reason::LegacyRenderer:policy="limited active renderer capabilities";break;
+  case Reason::Software:policy="software renderer";break;
+  case Reason::Virtual:policy="virtual GPU";break;
+  case Reason::LowMemory:policy="constrained memory";break;
+  case Reason::ModestMemory:policy="modest or unknown system memory";break;
+  case Reason::Dedicated:policy="dedicated GPU capacity; not a measured frame rate";break;
+  case Reason::Shared:policy="shared-memory GPU budget";break;
+  case Reason::Resolution:policy="drawable resolution budget";break;
+  case Reason::Cpu:policy="limited or unknown CPU concurrency";break;
+  default:break;
  }
- return detected.preset->name;
+ reason=va("%s; GPU=%s, RAM=%d MiB, dedicated VRAM=%d MiB (0=unknown/shared), drawable=%dx%d, CPUs=%d, scene scale=%d%%, post AA=%d, display=%d Hz (0=unknown), frame cap=%d",
+  policy,RendererGpuClassName(signals.gpuClass),detected.systemRamMB,detected.videoRamMB,
+  signals.drawableWidth,signals.drawableHeight,signals.logicalCpus,preset.screenFraction,preset.postAA,
+  signals.displayRefreshHz,preset.maxFps);
+ return true;
 }
 
 static bool Common_ApplyPerformancePresetCommand( const idCmdArgs &args, bool quiet = false ) {
@@ -3263,31 +3485,235 @@ static bool Common_AutoDetectPerformancePresetCommand( const idCmdArgs &args, bo
 	}
 
 	idStr reason;
-	const char *presetName = Common_DetectPerformancePresetName( reason );
-	const openQ4PerformancePreset_t *preset = Common_FindPerformancePreset( presetName );
-	if ( preset == NULL ) {
-		preset = Common_DefaultPerformancePreset();
-		reason = "internal fallback";
-	}
-	if ( preset == NULL ) {
-		if ( !quiet ) {
-			common->Printf( "Auto-detect default preset '%s' is unavailable.\n", OPENQ4_DEFAULT_PERFORMANCE_PRESET );
-		}
+	openQ4PerformancePreset_t preset;
+	if ( !Common_DetectPerformancePreset( preset, reason ) ) {
+		if ( !quiet ) common->Printf( "Auto-detect unavailable: %s. Settings were preserved.\n", reason.c_str() );
 		return false;
 	}
 
 	if ( !quiet ) {
-		common->Printf( "Auto-detected performance preset '%s' (%s).\n", preset->name, reason.c_str() );
+		common->Printf( "Auto-detected performance preset '%s' (%s).\n", preset.name, reason.c_str() );
 	}
-	return Common_ApplyPerformancePreset( *preset, quiet );
+	return Common_ApplyPerformancePreset( preset, quiet );
 }
 
 static void Com_AutoDetectPerformancePreset_f( const idCmdArgs &args ) {
 	Common_AutoDetectPerformancePresetCommand( args );
 }
 
+// The reporter-facing summary of the tier, video memory, preset and ambient
+// floor behind the image (issue #73). Printed at every startup, and again after
+// a first launch's detection replaces the bootstrap profile.
+static void Common_PrintQualityProfile( bool firstLaunchBootstrap = false ) {
+	if ( firstLaunchBootstrap ) {
+		common->Printf( "Quality profile: first launch; bootstrap preset '%s' until the device is detected\n",
+			com_performancePreset.GetString() );
+		return;
+	}
+	common->Printf(
+		"Quality profile: com_machineSpec=%d com_videoRam=%d com_performancePreset='%s' r_forceAmbient=%.3f\n",
+		com_machineSpec.GetInteger(),
+		com_videoRam.GetInteger(),
+		com_performancePreset.GetString(),
+		cvarSystem->GetCVarFloat( "r_forceAmbient" ) );
+}
+
+static bool Common_BootstrapStartupPerformancePreset(
+	openQ4PerformancePresetCVarBackup_t bootstrap[OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVAR_COUNT] ) {
+	const auto *preset = Common_FindPerformancePreset( "minimum" );
+	if ( preset == NULL || !Common_ApplyPerformancePreset( *preset, true ) ) return false;
+	Common_BackupPerformancePresetCVars( bootstrap );
+	return true;
+}
+
+// First launch starts with a small bootstrap profile until a real device can be
+// observed. Keep settings supplied by autoexec/launch options over that profile;
+// a named profile is an explicit choice, including Minimum. Existing saved
+// configurations never enter this path just because their spec marker is gone.
+static bool Common_ApplyStartupPerformancePreset(
+	const openQ4PerformancePresetCVarBackup_t bootstrap[OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVAR_COUNT],
+	const bool assigned[OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVAR_COUNT] ) {
+	idStr reason;
+	bool explicitPreset = false;
+	for ( int i = 0; i < OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVAR_COUNT; ++i ) {
+		if ( assigned[i] && idStr::Icmp( bootstrap[i].name, "com_performancePreset" ) == 0 ) explicitPreset = true;
+	}
+	openQ4PerformancePreset_t detectedPreset;
+	int detectedVideoRamMB = 0;
+	const char *name = explicitPreset ? com_performancePreset.GetString() : "auto";
+	const auto *preset = explicitPreset ? Common_FindPerformancePreset( name ) :
+		( Common_DetectPerformancePreset( detectedPreset, reason, &detectedVideoRamMB ) ? &detectedPreset : NULL );
+	if ( preset == NULL ) {
+		common->Printf( "First-launch performance detection unavailable (requested '%s'): %s\n",
+			name != NULL ? name : "", reason.c_str() );
+		return false;
+	}
+	openQ4PerformancePresetCVarBackup_t configured[OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVAR_COUNT];
+	Common_BackupPerformancePresetCVars( configured );
+	const int modifiedFlags = cvarSystem->GetModifiedFlags();
+	if ( !Common_ApplyPerformancePreset( *preset, true ) ) return false;
+	bool restored = true;
+	for ( int i = 0; i < OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVAR_COUNT; ++i ) {
+		const auto &value = configured[i];
+		if ( idStr::Icmp( value.name, "com_performancePreset" ) == 0 ) continue;
+		if ( value.valid && ( assigned[i] || value.value != bootstrap[i].value || Common_HasStartupVariable( value.name ) ) ) {
+			restored &= Common_SetPerformancePresetString( preset->name, value.name, value.value.c_str(), false );
+		}
+	}
+	if ( !restored ) {
+		Common_RestorePerformancePresetCVars( configured );
+		Common_RestorePerformancePresetModifiedFlags( modifiedFlags );
+		return false;
+	}
+	// The bootstrap ran before a device existed; record what the device reported.
+	if ( detectedVideoRamMB > 0 ) com_videoRam.SetInteger( detectedVideoRamMB );
+	common->Printf( "First-launch performance preset '%s'%s%s; preserving configured overrides.\n",
+		preset->name, reason.c_str()[0] == '\0' ? "" : ": ", reason.c_str() );
+	Common_PrintQualityProfile();
+	return true;
+}
+
 static const char *commonCommandCompletionMatch = NULL;
 static bool commonCommandCompletionFound = false;
+
+/*
+==============================================================================
+The system check (PerformancePresetCheck.h). com_performancePresetCheck holds
+the preset system version this configuration last checked: the first launch's
+detection records it, as does any answer to the check. The session asks
+Common_PerformancePresetCheckDue before the main menu first opens.
+==============================================================================
+*/
+
+static int Common_PerformancePresetTier( const char *name ) {
+	const auto &presets = openq4::PerformancePresets();
+	for ( int i = 0; i < OPENQ4_PERFORMANCE_PRESET_COUNT; ++i ) {
+		if ( name != NULL && idStr::Icmp( presets[i].name, name ) == 0 ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+// The settings applying `preset` would change: each target whose live value differs.
+static int Common_PerformancePresetDifferences( const openQ4PerformancePreset_t &preset ) {
+	openq4::PerformancePresetAssignments expansion;
+	std::string error;
+	if ( !openq4::ExpandPerformancePreset( preset, expansion, error ) ) {
+		return OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVAR_COUNT;
+	}
+	int differences = 0;
+	for ( const auto &assignment : expansion ) {
+		const idCVar *cvar = cvarSystem->Find( assignment.key );
+		if ( cvar == NULL ) {
+			++differences;
+		} else if ( const auto number = std::get_if<int>( &assignment.value ) ) {
+			differences += cvar->GetInteger() != *number;
+		} else {
+			differences += idStr::Icmp( cvar->GetString(), std::get<std::string>( assignment.value ).c_str() ) != 0;
+		}
+	}
+	return differences;
+}
+
+static bool Common_DetectPerformancePresetCheck( openq4::PerformancePresetCheck &check, openQ4PerformancePreset_t &resolved, std::string &error ) {
+	openq4::PerformancePresetSignals signals;
+	if ( !Common_CapturePerformancePresetSignals( signals, error ) ) {
+		return false;
+	}
+	const auto detected = openq4::DetectPerformancePreset( signals );
+	if ( !openq4::ResolveDetectedPerformancePreset( detected, resolved ) ) {
+		error = "detected profile is unavailable";
+		return false;
+	}
+	openq4::PerformancePresetCheck found;
+	found.stored = com_performancePresetCheck.GetString();
+	found.version = openq4::PerformancePresetSystemVersion();
+	found.neverChecked = found.stored.empty();
+	found.current = com_performancePreset.GetString();
+	found.recommended = resolved.name;
+	found.currentTier = Common_PerformancePresetTier( com_performancePreset.GetString() );
+	found.recommendedTier = Common_PerformancePresetTier( resolved.name );
+	found.differences = Common_PerformancePresetDifferences( resolved );
+	found.matches = found.differences == 0;
+	const auto &config = renderSystem->GetGLConfig();
+	found.adapter = config.renderer_string != NULL ? config.renderer_string : "";
+	found.gpuClass = signals.gpuClass;
+	found.reason = detected.reason;
+	found.systemRamMB = detected.systemRamMB;
+	found.videoRamMB = detected.videoRamMB;
+	found.logicalCpus = signals.logicalCpus;
+	found.drawableWidth = signals.drawableWidth;
+	found.drawableHeight = signals.drawableHeight;
+	found.displayRefreshHz = signals.displayRefreshHz;
+	found.screenFraction = resolved.screenFraction;
+	found.maxFps = resolved.maxFps;
+	found.postAA = resolved.postAA;
+	idStr reason;
+	openQ4PerformancePreset_t again;
+	if ( Common_DetectPerformancePreset( again, reason ) ) {
+		found.summary = reason.c_str();
+	}
+	check = std::move( found );
+	error.clear();
+	return true;
+}
+
+bool Common_PerformancePresetCheckDue() {
+#ifdef ID_DEDICATED
+	return false;
+#else
+	if ( cvarSystem->GetCVarBool( "net_serverDedicated" ) || com_editorActive || com_skipRenderer.GetBool() ) {
+		return false;
+	}
+	// A pending settings recovery owns the display and preset fields first.
+	if ( UI_SettingsStartupActive() || UI_SettingsRecoveryPending() ) {
+		return false;
+	}
+	return idStr::Cmp( com_performancePresetCheck.GetString(), openq4::PerformancePresetSystemVersion().c_str() ) != 0;
+#endif
+}
+
+bool Common_DescribePerformancePresetCheck( openq4::PerformancePresetCheck &check, std::string &error ) {
+	openQ4PerformancePreset_t resolved;
+	return Common_DetectPerformancePresetCheck( check, resolved, error );
+}
+
+void Common_RecordPerformancePresetCheck( const char *answer ) {
+	const std::string version = openq4::PerformancePresetSystemVersion();
+	common->Printf( "Performance preset check: recorded version %s (was '%s'; %s)\n", version.c_str(),
+		com_performancePresetCheck.GetString(), answer != NULL ? answer : "recorded" );
+	com_performancePresetCheck.SetString( version.c_str() );
+}
+
+void Common_ClearPerformancePresetCheck() {
+	com_performancePresetCheck.SetString( "" );
+}
+
+bool Common_ApplyPerformancePresetCheck( bool &changed, std::string &error ) {
+	changed = false;
+	openq4::PerformancePresetCheck check;
+	openQ4PerformancePreset_t resolved;
+	if ( !Common_DetectPerformancePresetCheck( check, resolved, error ) ) {
+		common->Printf( "Performance preset check: detection unavailable (%s); settings were preserved\n", error.c_str() );
+		return false;
+	}
+	if ( !Common_ApplyPerformancePreset( resolved, true ) ) {
+		error = "the detected preset did not apply; settings were preserved";
+		common->Printf( "Performance preset check: %s\n", error.c_str() );
+		return false;
+	}
+	changed = check.differences > 0;
+	// The detection observed this device; record what it reported, as the
+	// first launch does.
+	if ( check.videoRamMB > 0 ) {
+		com_videoRam.SetInteger( check.videoRamMB );
+	}
+	common->Printf( "Performance preset check: applied '%s' (%d setting%s changed; %s)\n", resolved.name,
+		check.differences, check.differences == 1 ? "" : "s", check.summary.c_str() );
+	Common_RecordPerformancePresetCheck( "applied the recommendation" );
+	return true;
+}
 
 static void Common_CommandCompletionFindCallback( const char *name ) {
 	if ( commonCommandCompletionMatch != NULL && idStr::Icmp( name, commonCommandCompletionMatch ) == 0 ) {
@@ -3405,8 +3831,10 @@ static bool Common_CheckPerformancePresetTargetsArchived( const char *presetName
 	return passed;
 }
 
+// A preset names one sample count on every renderer: the Vulkan renderer draws
+// at most 8, so no preset asks for more (FPS-05). 16 stays a manual OpenGL choice.
 static bool Common_PerformancePresetMultiSamplesAreValid( int samples ) {
-	return samples == 0 || samples == 2 || samples == 4 || samples == 8 || samples == 16;
+	return samples == 0 || samples == 2 || samples == 4 || samples == 8;
 }
 
 static bool Common_PerformancePresetBenchmarkNameIsValid( const char *name ) {
@@ -3473,17 +3901,25 @@ static bool Common_PerformancePresetCheckRestoredAudio( const openQ4PerformanceP
 static bool Common_ValidatePerformancePresetIntent( const openQ4PerformancePreset_t &preset ) {
 	bool passed = true;
 
-	// Shadow maps belong to the two top tiers only; the tiers below keep the
-	// stock stencil shadows.
-	const bool shadowMapTier = Common_PerformancePresetIsNamed( preset, "quality" ) || Common_PerformancePresetIsNamed( preset, "ultra" );
+	// Enhanced is the affordable modern-effects tier; lower tiers retain stencil.
+	const bool shadowMapTier = Common_PerformancePresetIsNamed( preset, "enhanced" ) || Common_PerformancePresetIsNamed( preset, "quality" ) || Common_PerformancePresetIsNamed( preset, "ultra" ) || Common_PerformancePresetIsNamed( preset, "maximum" );
 	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_useShadowMap", preset.useShadowMap, shadowMapTier ? 1 : 0 );
-	if ( preset.bloom != 0 || preset.ssao != 0 || preset.hdrToneMap != 0 || preset.motionBlur != 0 || preset.crt != 0 ) {
-		common->Printf( "PerformancePreset self-test failed: %s enables optional post effects; presets should keep authored rendering as the baseline\n", preset.name );
-		passed = false;
-	}
+	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_bloom", preset.bloom, shadowMapTier ? 1 : 0 );
+	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_ssao", preset.ssao, shadowMapTier ? 1 : 0 );
+	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_hdrToneMap", preset.hdrToneMap, shadowMapTier ? 1 : 0 );
+	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_motionBlur", preset.motionBlur, Common_PerformancePresetIsNamed( preset, "maximum" ) ? 1 : 0 );
+	// Only Enhanced leaves point lights on stencil shadows; every other shadow-map
+	// tier maps them, and the stencil tiers keep the inert default.
+	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapPointLights", preset.shadowMapPointLights, Common_PerformancePresetIsNamed( preset, "enhanced" ) ? 0 : 1 );
+	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_crt", preset.crt, 0 );
 	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_useLightGrid", preset.useLightGrid, 1 );
+	// Only the two tiers below the documented minimum hardware draw no shadows;
+	// Low restores the stencil shadows every tier above it keeps.
+	const bool shadowlessTier = Common_PerformancePresetIsNamed( preset, "minimum" ) || Common_PerformancePresetIsNamed( preset, "lowpower" );
+	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadows", preset.shadows, shadowlessTier ? 0 : 1 );
 
-	if ( Common_PerformancePresetIsNamed( preset, "minimum" ) || Common_PerformancePresetIsNamed( preset, "lowpower" ) ) {
+	if ( shadowlessTier || Common_PerformancePresetIsNamed( preset, "low" ) ) {
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "com_maxfps", preset.maxFps, shadowlessTier ? 30 : 60 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "com_machineSpec", preset.machineSpec, 0 );
 		passed &= Common_PerformancePresetCheckBenchmarkPreset( preset, "low" );
 		passed &= Common_PerformancePresetCheckIntAtMost( preset, "r_screenFraction", preset.screenFraction, 75 );
@@ -3518,21 +3954,72 @@ static bool Common_ValidatePerformancePresetIntent( const openQ4PerformancePrese
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "image_downSize", preset.downSize, 0 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "image_ignoreHighQuality", preset.ignoreHighQuality, 0 );
 		passed &= Common_PerformancePresetCheckRestoredAudio( preset );
+	} else if ( Common_PerformancePresetIsNamed( preset, "enhanced" ) ) {
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "com_machineSpec", preset.machineSpec, 2 );
+		passed &= Common_PerformancePresetCheckBenchmarkPreset( preset, "modern" );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_screenFraction", preset.screenFraction, 100 );
+		// FPS-02 Enhanced holds 144 Hz: SMAA high instead of MSAA.
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_multiSamples", preset.multiSamples, 0 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_postAA", preset.postAA, 2 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "com_maxfps", preset.maxFps, 144 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "image_anisotropy", preset.anisotropy, 16 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapSize", preset.shadowMapSize, 1024 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapPointSize", preset.shadowMapPointSize, 512 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapFilterMode", preset.shadowMapFilterMode, 0 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapFilterTaps", preset.shadowMapFilterTaps, 5 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_ssaoSamples", preset.ssaoSamples, 12 );
+		passed &= Common_PerformancePresetCheckRestoredAudio( preset );
 	} else if ( Common_PerformancePresetIsNamed( preset, "quality" ) ) {
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "com_machineSpec", preset.machineSpec, 3 );
 		passed &= Common_PerformancePresetCheckBenchmarkPreset( preset, "modern" );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_screenFraction", preset.screenFraction, 100 );
-		passed &= Common_PerformancePresetCheckIntAtLeast( preset, "r_multiSamples", preset.multiSamples, 4 );
-		passed &= Common_PerformancePresetCheckIntAtLeast( preset, "image_anisotropy", preset.anisotropy, 8 );
+		// FPS-02 Quality holds 100 Hz with every light class shadow-mapped.
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_multiSamples", preset.multiSamples, 2 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "image_anisotropy", preset.anisotropy, 16 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapSize", preset.shadowMapSize, 2048 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapPointSize", preset.shadowMapPointSize, 512 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapFilterMode", preset.shadowMapFilterMode, 2 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapCSM", preset.shadowMapCSM, 0 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "image_usePrecompressedTextures", preset.usePrecompressedTextures, 1 );
 		passed &= Common_PerformancePresetCheckIntAtLeast( preset, "r_rendererUploadMegs", preset.uploadMegs, 32 );
 		passed &= Common_PerformancePresetCheckRestoredAudio( preset );
 	} else if ( Common_PerformancePresetIsNamed( preset, "ultra" ) ) {
+		// FPS-02 Ultra: the best image that holds 75 Hz on the reference machine.
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "com_machineSpec", preset.machineSpec, 3 );
 		passed &= Common_PerformancePresetCheckBenchmarkPreset( preset, "high-end" );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_screenFraction", preset.screenFraction, 100 );
-		passed &= Common_PerformancePresetCheckIntAtLeast( preset, "r_multiSamples", preset.multiSamples, 8 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_multiSamples", preset.multiSamples, 4 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "image_anisotropy", preset.anisotropy, 16 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_postAA", preset.postAA, 3 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapSize", preset.shadowMapSize, 4096 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapPointSize", preset.shadowMapPointSize, 512 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapFilterTaps", preset.shadowMapFilterTaps, 13 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapFilterMode", preset.shadowMapFilterMode, 2 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapAtlasSize", preset.shadowMapAtlasSize, 8192 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapCSM", preset.shadowMapCSM, 0 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_ssaoSamples", preset.ssaoSamples, 32 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "image_usePrecompressedTextures", preset.usePrecompressedTextures, 1 );
+		passed &= Common_PerformancePresetCheckIntAtLeast( preset, "r_rendererUploadMegs", preset.uploadMegs, 32 );
+		passed &= Common_PerformancePresetCheckRestoredAudio( preset );
+	} else if ( Common_PerformancePresetIsNamed( preset, "maximum" ) ) {
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "com_machineSpec", preset.machineSpec, 3 );
+		passed &= Common_PerformancePresetCheckBenchmarkPreset( preset, "high-end" );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_screenFraction", preset.screenFraction, 100 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_multiSamples", preset.multiSamples, 8 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "image_anisotropy", preset.anisotropy, 16 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_postAA", preset.postAA, 3 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapSize", preset.shadowMapSize, 4096 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapPointSize", preset.shadowMapPointSize, 2048 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapFilterTaps", preset.shadowMapFilterTaps, 13 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapPointFilterTaps", preset.shadowMapPointFilterTaps, 13 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapFilterMode", preset.shadowMapFilterMode, 2 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapPointFilterMode", preset.shadowMapPointFilterMode, 1 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapAtlasSize", preset.shadowMapAtlasSize, 16384 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapCSM", preset.shadowMapCSM, 1 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_ssaoSamples", preset.ssaoSamples, 32 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_bloomMipCount", preset.bloomMipCount, 5 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_motionBlurSamples", preset.motionBlurSamples, 16 );
+
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "image_usePrecompressedTextures", preset.usePrecompressedTextures, 1 );
 		passed &= Common_PerformancePresetCheckIntAtLeast( preset, "r_rendererUploadMegs", preset.uploadMegs, 32 );
 		passed &= Common_PerformancePresetCheckRestoredAudio( preset );
@@ -3576,14 +4063,29 @@ static bool Common_ValidatePerformancePresetProgression( void ) {
 
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "com_machineSpec", previousPreset.machineSpec, preset.machineSpec );
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_screenFraction", previousPreset.screenFraction, preset.screenFraction );
-		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_multiSamples", previousPreset.multiSamples, preset.multiSamples );
+		// Entering the shadow-mapped tiers may trade MSAA for the modern effects
+		// (FPS-02: Enhanced spends its 144 Hz budget on them and keeps SMAA high);
+		// within a renderer class sample counts only rise.
+		if ( previousPreset.useShadowMap == preset.useShadowMap ) {
+			passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_multiSamples", previousPreset.multiSamples, preset.multiSamples );
+		}
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_postAA", previousPreset.postAA, preset.postAA );
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "com_maxfps", previousPreset.maxFps, preset.maxFps );
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "image_anisotropy", previousPreset.anisotropy, preset.anisotropy );
 		passed &= Common_PerformancePresetCheckNonDecreasingBudget( previousPreset, preset, "image_downSizeLimit", previousPreset.downSizeLimit, preset.downSizeLimit );
 		passed &= Common_PerformancePresetCheckNonDecreasingBudget( previousPreset, preset, "s_maxSoundsPerShader", previousPreset.maxSoundsPerShader, preset.maxSoundsPerShader );
+		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_shadows", previousPreset.shadows, preset.shadows );
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_useShadowMap", previousPreset.useShadowMap, preset.useShadowMap );
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_shadowMapSize", previousPreset.shadowMapSize, preset.shadowMapSize );
+		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_shadowMapPointSize", previousPreset.shadowMapPointSize, preset.shadowMapPointSize );
+		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_shadowMapFilterTaps", previousPreset.shadowMapFilterTaps, preset.shadowMapFilterTaps );
+		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_shadowMapPointFilterTaps", previousPreset.shadowMapPointFilterTaps, preset.shadowMapPointFilterTaps );
+		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_shadowMapFilterMode", previousPreset.shadowMapFilterMode, preset.shadowMapFilterMode );
+		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_shadowMapPointFilterMode", previousPreset.shadowMapPointFilterMode, preset.shadowMapPointFilterMode );
+		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_shadowMapAtlasSize", previousPreset.shadowMapAtlasSize, preset.shadowMapAtlasSize );
+		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_ssaoSamples", previousPreset.ssaoSamples, preset.ssaoSamples );
+		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_bloomMipCount", previousPreset.bloomMipCount, preset.bloomMipCount );
+		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_motionBlurSamples", previousPreset.motionBlurSamples, preset.motionBlurSamples );
 		passed &= Common_PerformancePresetCheckNonDecreasingBudget( previousPreset, preset, "r_shadowMapMaxUpdatesPerView", previousPreset.shadowMapMaxUpdates, preset.shadowMapMaxUpdates );
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_rendererUploadMegs", previousPreset.uploadMegs, preset.uploadMegs );
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_rendererUploadFrameBuffers", previousPreset.uploadFrameBuffers, preset.uploadFrameBuffers );
@@ -3620,7 +4122,19 @@ static bool Common_ValidatePerformancePresetDefinition( const openQ4PerformanceP
 		 preset.usePrecompressedTextures < 0 || preset.usePrecompressedTextures > 2 ||
 		 preset.maxSoundsPerShader < 0 ||
 		 ( preset.useShadowMap != 0 && preset.useShadowMap != 1 ) ||
+		 ( preset.shadows != 0 && preset.shadows != 1 ) ||
 		 preset.shadowMapSize < 128 || preset.shadowMapSize > 4096 ||
+		 preset.shadowMapPointSize < 128 || preset.shadowMapPointSize > 2048 ||
+		 preset.shadowMapFilterTaps < 1 || preset.shadowMapFilterTaps > 13 ||
+		 preset.shadowMapPointFilterTaps < 1 || preset.shadowMapPointFilterTaps > 13 ||
+		 preset.shadowMapFilterMode < 0 || preset.shadowMapFilterMode > 2 ||
+		 preset.shadowMapPointFilterMode < 0 || preset.shadowMapPointFilterMode > 1 ||
+		 preset.shadowMapAtlasSize < 2048 || preset.shadowMapAtlasSize > 16384 ||
+		 preset.shadowMapCSM < 0 || preset.shadowMapCSM > 1 ||
+		 preset.ssaoSamples < 4 || preset.ssaoSamples > 32 ||
+		 preset.bloomMipCount < 1 || preset.bloomMipCount > 5 ||
+		 preset.motionBlurSamples < 1 || preset.motionBlurSamples > 16 ||
+
 		 preset.shadowMapMaxUpdates < 0 || preset.shadowMapMaxUpdates > OPENQ4_PERFORMANCE_PRESET_MAX_SHADOW_UPDATES ||
 		 ( preset.bloom != 0 && preset.bloom != 1 ) ||
 		 ( preset.ssao != 0 && preset.ssao != 1 ) ||
@@ -3741,6 +4255,29 @@ static bool Common_ValidatePerformancePresetApplied( const openQ4PerformancePres
 	passed &= Common_CheckPerformancePresetInt( preset.name, "s_numberOfSpeakers", preset.numberOfSpeakers );
 	passed &= Common_CheckPerformancePresetInt( preset.name, "s_useEAXReverb", preset.useEAXReverb );
 	passed &= Common_CheckPerformancePresetInt( preset.name, "s_maxEmitterChannels", preset.maxEmitterChannels );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapPointSize", preset.shadowMapPointSize );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapFilterTaps", preset.shadowMapFilterTaps );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapPointFilterTaps", preset.shadowMapPointFilterTaps );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapFilterMode", preset.shadowMapFilterMode );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapPointFilterMode", preset.shadowMapPointFilterMode );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapAtlasSize", preset.shadowMapAtlasSize );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_ssaoSamples", preset.ssaoSamples );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_bloomMipCount", preset.bloomMipCount );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_motionBlurSamples", preset.motionBlurSamples );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapPointLights", preset.shadowMapPointLights );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_hdrSceneTarget", preset.hdrToneMap );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadows", preset.shadows );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_skipBump", 0 );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_skipSpecular", 0 );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_skipSky", 0 );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "image_picmip", 0 );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapCSM", preset.shadowMapCSM );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapCascadeCount", 4 );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapProjectedCSM", 1 );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapCascadeStabilize", 1 );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_motionBlurObjectVectors", 1 );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapHashedAlpha", 1 );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapTranslucentReceivers", 1 );
 	passed &= Common_CheckPerformancePresetTargetsArchived( preset.name );
 	return passed;
 }
@@ -3767,31 +4304,24 @@ static void Com_PerformancePresetSelfTest_f( const idCmdArgs &args ) {
 	passed &= targetsPassed;
 
 	idStr reason;
-	const char *detectedPresetName = Common_DetectPerformancePresetName( reason );
+	openQ4PerformancePreset_t detectedPreset;
+	if ( !Common_DetectPerformancePreset( detectedPreset, reason ) ) {
+		common->Printf( "PerformancePreset self-test failed: %s\n", reason.c_str() );
+		return;
+	}
+	const char *detectedPresetName = detectedPreset.name;
 	if ( Common_FindPerformancePreset( detectedPresetName ) == NULL ) {
 		common->Printf( "PerformancePreset self-test failed: auto-detect returned unknown preset '%s'\n", detectedPresetName != NULL ? detectedPresetName : "" );
 		passed = false;
 	}
-	if ( idStr::Icmp( detectedPresetName, "ultra" ) == 0 ) {
-		common->Printf( "PerformancePreset self-test failed: auto-detect selected ultra\n" );
+	if ( idStr::Icmp( detectedPresetName, "maximum" ) == 0 ) {
+		common->Printf( "PerformancePreset self-test failed: auto-detect selected Maximum, which has no frame-rate target\n" );
 		passed = false;
 	}
 	if ( Common_SanitizePerformancePresetMemoryMB( 0, OPENQ4_PERFORMANCE_PRESET_UNKNOWN_VIDEO_RAM_MB, OPENQ4_PERFORMANCE_PRESET_MAX_REASONABLE_VIDEO_RAM_MB ) != OPENQ4_PERFORMANCE_PRESET_UNKNOWN_VIDEO_RAM_MB ||
 		 Common_SanitizePerformancePresetMemoryMB( OPENQ4_PERFORMANCE_PRESET_MAX_REASONABLE_VIDEO_RAM_MB + 1, OPENQ4_PERFORMANCE_PRESET_UNKNOWN_VIDEO_RAM_MB, OPENQ4_PERFORMANCE_PRESET_MAX_REASONABLE_VIDEO_RAM_MB ) != OPENQ4_PERFORMANCE_PRESET_UNKNOWN_VIDEO_RAM_MB ||
 		 Common_SanitizePerformancePresetMemoryMB( 6144, OPENQ4_PERFORMANCE_PRESET_UNKNOWN_VIDEO_RAM_MB, OPENQ4_PERFORMANCE_PRESET_MAX_REASONABLE_VIDEO_RAM_MB ) != 6144 ) {
 		common->Printf( "PerformancePreset self-test failed: memory telemetry sanitizer returned an unexpected value\n" );
-		passed = false;
-	}
-	const int rawDetectedVideoRam = Sys_GetVideoRam();
-	const int effectiveDetectedVideoRam = Common_SanitizePerformancePresetMemoryMB(
-		rawDetectedVideoRam,
-		OPENQ4_PERFORMANCE_PRESET_UNKNOWN_VIDEO_RAM_MB,
-		OPENQ4_PERFORMANCE_PRESET_MAX_REASONABLE_VIDEO_RAM_MB );
-	if ( rawDetectedVideoRam != effectiveDetectedVideoRam && idStr::Icmp( detectedPresetName, "quality" ) == 0 ) {
-		common->Printf(
-			"PerformancePreset self-test failed: auto-detect selected quality from sanitized VRAM telemetry (%s reported, %s effective)\n",
-			Sys_FormatMemoryMB( rawDetectedVideoRam ).c_str(),
-			Sys_FormatMemoryMB( effectiveDetectedVideoRam ).c_str() );
 		passed = false;
 	}
 
@@ -3848,12 +4378,11 @@ static void Com_PerformancePresetSelfTest_f( const idCmdArgs &args ) {
 			passed = false;
 		}
 
-		const openQ4PerformancePreset_t *detectedPreset = Common_FindPerformancePreset( detectedPresetName );
-		if ( detectedPreset != NULL ) {
+		{
 			idCmdArgs autoDetectArgs( "autoDetectPerformancePreset", false );
 			if ( !Common_AutoDetectPerformancePresetCommand( autoDetectArgs, true ) ||
-				 !Common_ValidatePerformancePresetApplied( *detectedPreset ) ) {
-				common->Printf( "PerformancePreset self-test failed: auto-detect command did not apply detected preset '%s'\n", detectedPreset->name );
+				 !Common_ValidatePerformancePresetApplied( detectedPreset ) ) {
+				common->Printf( "PerformancePreset self-test failed: auto-detect command did not apply detected preset '%s'\n", detectedPreset.name );
 				passed = false;
 			}
 		}
@@ -4401,8 +4930,29 @@ void Com_ReloadEngine_f( const idCmdArgs &args ) {
 		// A dedicated server's console already is its only window and quits on
 		// close: the reload leaves it as it is.
 	}
-	commonLocal.ShutdownGame( true );
+	com_preserveStartupRecoveryLog = com_logFile.GetInteger() != 0;
+	// A reload the menus ask for (entering or leaving the Awakening campaign,
+	// loading a mod) keeps the game window, as a game-module swap does. A
+	// replacement window is not always given the focus: Windows refuses it once
+	// the pointer has passed over another program while the old window was gone,
+	// and the menus of an unfocused window ignore the mouse. A change of
+	// rendering API or device still builds its window afresh.
+	struct preserveWindowScope_t {
+		explicit preserveWindowScope_t( bool preserve ) { GLimp_PreserveWindowOnShutdown( preserve ); }
+		~preserveWindowScope_t() { GLimp_PreserveWindowOnShutdown( false ); }
+	};
+	{
+		const bool preserveWindow = menu && idAsyncNetwork::serverDedicated.GetInteger() != 1 &&
+			renderSystem != NULL && renderSystem->IsOpenGLRunning() && !R_RendererModule_SelectionReloadPending();
+		preserveWindowScope_t preserveWindowScope( preserveWindow );
+		commonLocal.ShutdownGame( true );
+	}
+	if ( !R_RendererModule_FinishSelectionReload() ) {
+		common->FatalError( "renderer selection reload could not retire the previous module" );
+		return;
+	}
 	commonLocal.InitGame();
+	com_preserveStartupRecoveryLog = false;
 	if ( !menu && !idAsyncNetwork::serverDedicated.GetBool() ) {
 		Sys_ShowConsole( 0, false );
 	}
@@ -5672,6 +6222,7 @@ idCommonLocal::InitCommands
 */
 void idCommonLocal::InitCommands( void ) {
 	LevelEditor_InitCommands();
+	cmdSystem->AddCommand( "profileFrameWork", Com_ProfileFrameWork_f, CMD_FL_SYSTEM, "capture 1..60000 complete engine frames without per-frame logging into diagnostics/frame-work.csv or a named .csv; 0 stops early and writes the frames captured so far" );
 	cmdSystem->AddCommand( "error", Com_Error_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "causes an error" );
 	cmdSystem->AddCommand( "crash", Com_Crash_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "causes a crash" );
 	cmdSystem->AddCommand( "freeze", Com_Freeze_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "freezes the game for a number of seconds" );
@@ -5684,6 +6235,7 @@ void idCommonLocal::InitCommands( void ) {
 	cmdSystem->AddCommand( "execMachineSpec", Com_ExecMachineSpec_f, CMD_FL_SYSTEM, "execs the appropriate config files and sets cvars based on com_machineSpec" );
 	cmdSystem->AddCommand( "applyPerformancePreset", Com_ApplyPerformancePreset_f, CMD_FL_SYSTEM, "applies the selected openQ4 performance preset", idCmdSystem::ArgCompletion_String<com_performancePresetArgs> );
 	cmdSystem->AddCommand( "autoDetectPerformancePreset", Com_AutoDetectPerformancePreset_f, CMD_FL_SYSTEM, "detects and applies a conservative openQ4 performance preset" );
+	cmdSystem->AddCommand( "performancePresetCheck", Session_PresetCheck_f, CMD_FL_SYSTEM, "reports the performance preset system version and the system check, opens or answers the check, or clears its record" );
 	cmdSystem->AddCommand( "performancePresetSelfTest", Com_PerformancePresetSelfTest_f, CMD_FL_SYSTEM, "validates openQ4 performance preset commands and cvar mappings" );
 	cmdSystem->AddCommand( "jobsStats", Com_JobsStats_f, CMD_FL_SYSTEM, "prints bounded job-service scheduling and timing counters" );
 	cmdSystem->AddCommand( "jobsSelfTest", Com_JobsSelfTest_f, CMD_FL_SYSTEM, "validates job execution, dependencies, deterministic fallback, and metrics" );
@@ -5698,6 +6250,7 @@ void idCommonLocal::InitCommands( void ) {
 	cmdSystem->AddCommand( "runAAS", RunAAS_f, CMD_FL_TOOL, "compiles AAS files for a map", idCmdSystem::ArgCompletion_MapName );
 	cmdSystem->AddCommand( "runAASDir", RunAASDir_f, CMD_FL_TOOL, "compiles AAS files for all maps in a folder", idCmdSystem::ArgCompletion_MapName );
 	cmdSystem->AddCommand( "runReach", RunReach_f, CMD_FL_TOOL, "calculates reachability for an AAS file", idCmdSystem::ArgCompletion_MapName );
+	cmdSystem->AddCommand( "runAASTactical", RunAASTactical_f, CMD_FL_TOOL, "calculates tactical features for an AAS file", idCmdSystem::ArgCompletion_MapName );
 
 #ifdef ID_ALLOW_TOOLS
 	// compilers	
@@ -5898,6 +6451,8 @@ idStr initializationMessage;
 openq4::InitializationPresentation initializationPacing;
 int initializationFrames = 0;
 double initializationLastFrame = 0, initializationMaxGap = 0, initializationDrawMsec = 0;
+// Trace-only: where loading starves presentation, and what each frame costs.
+double initializationStart = 0, initializationLastHook = 0, initializationMaxHookGap = 0, initializationSubmit = 0;
 double InitializationMilliseconds() {
 	return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -5907,6 +6462,8 @@ struct InitializationScope {
 		initializationPacing = {};
 		initializationFrames = 0;
 		initializationLastFrame = initializationMaxGap = initializationDrawMsec = 0;
+		initializationStart = initializationLastHook = InitializationMilliseconds();
+		initializationMaxHookGap = initializationSubmit = 0;
 		initializationActive = true;
 	}
 	void Finish() {
@@ -5915,8 +6472,9 @@ struct InitializationScope {
 		initializationMessage.Clear();
 		RetainedUI_EndInitialization();
 		if ( cvarSystem->GetCVarBool( "ui_retainedTrace" ) ) {
-			common->Printf( "INITIALIZATION_PRESENTATION frames=%d drawMsec=%.3f maxGapMsec=%.3f\n",
-				initializationFrames, initializationDrawMsec, initializationMaxGap );
+			common->Printf( "INITIALIZATION_PRESENTATION frames=%d drawMsec=%.3f maxGapMsec=%.3f maxHookGapMsec=%.3f totalMsec=%.3f\n",
+				initializationFrames, initializationDrawMsec, initializationMaxGap, initializationMaxHookGap,
+				InitializationMilliseconds() - initializationStart );
 		}
 	}
 	~InitializationScope() { Finish(); }
@@ -5926,6 +6484,14 @@ struct InitializationScope {
 bool openQ4_UpdateInitialization( void ) {
 	// Thread-local ownership is checked before touching shared renderer/UI state.
 	if ( !initializationActive ) return false;
+	if ( !initializationDrawing ) {
+		const double now = InitializationMilliseconds(), gap = now - initializationLastHook;
+		initializationLastHook = now;
+		initializationMaxHookGap = Max( initializationMaxHookGap, gap );
+		if ( gap > 50 && cvarSystem->GetCVarBool( "ui_retainedTrace" ) ) {
+			common->Printf( "INITIALIZATION_HOOK_GAP msec=%.1f\n", gap );
+		}
+	}
 	if ( initializationDrawing || initializationMessage.IsEmpty() ||
 		!initializationPacing.Due( InitializationMilliseconds(), openQ4_GetRequestedPresentationCap() ) ||
 		!RetainedUI_CanUpdateInitialization() ) return true;
@@ -5952,6 +6518,11 @@ void idCommonLocal::PrintLoadingMessage( const char *msg ) {
 				if ( initializationFrames++ ) initializationMaxGap = Max( initializationMaxGap, end - initializationLastFrame );
 				initializationLastFrame = end;
 				initializationDrawMsec += end - start;
+				if ( cvarSystem->GetCVarBool( "ui_retainedTrace" ) ) {
+					common->Printf( "INITIALIZATION_FRAME at=%.1f build=%.2f present=%.2f\n", end - initializationStart,
+						( initializationSubmit > start ? initializationSubmit : end ) - start,
+						initializationSubmit > start ? end - initializationSubmit : 0.0 );
+				}
 			}
 		}
 	} drawingScope;
@@ -5960,6 +6531,7 @@ void idCommonLocal::PrintLoadingMessage( const char *msg ) {
 	UI_SettingsRenderFrame settingsFrame;
 	renderSystem->BeginFrame( renderSystem->GetScreenWidth(), renderSystem->GetScreenHeight() );
 	if ( RetainedUI_DrawInitialization( msg ) ) {
+		initializationSubmit = InitializationMilliseconds();
 		settingsFrame.Submitting();
 		renderSystem->EndFrame( NULL, NULL );
 		settingsFrame.Presented();
@@ -6044,16 +6616,125 @@ void idCommonLocal::InitSIMD( void ) {
 
 /*
 =================
-idCommonLocal::Frame
+Common_PresentationStallProbe
+
+com_presentationStallProbe: a development stand-in for a hitch, such as a slow
+read or a driver stall. Once a second one frame sleeps this many milliseconds,
+so the catch-up that follows, and what is drawn across it, can be measured
+without waiting for a real hitch.
 =================
 */
+static void Common_PresentationStallProbe( void ) {
+	static int lastStallMsec = 0;
+	const int stallMsec = com_presentationStallProbe.GetInteger();
+	if ( stallMsec <= 0 ) {
+		return;
+	}
+	const int now = Sys_Milliseconds();
+	if ( now - lastStallMsec < 1000 ) {
+		return;
+	}
+	lastStallMsec = now;
+	Sys_Sleep( stallMsec );
+}
+
+static openq4::FrameWorkProfile commonFrameWorkProfile;
+static idStr commonFrameWorkTracePath( "diagnostics/frame-work.csv" );
+
+static double Common_FrameWorkNow() {
+	return Common_GetPresentationClockNow() * 1000.0 / Common_GetPresentationClockUnitsPerSecond();
+}
+
+// A trace path given on the console must stay below the save path: relative,
+// no parent references, no drive, .csv extension.
+static bool Common_FrameWorkTracePathOk( const char *path ) {
+	idStr candidate( path );
+	if ( candidate.Length() < 5 || candidate[0] == '/' || candidate[0] == '\\' ) {
+		return false;
+	}
+	if ( candidate.Find( ".." ) != -1 || candidate.Find( ':' ) != -1 ) {
+		return false;
+	}
+	return idStr::Icmp( candidate.Right( 4 ), ".csv" ) == 0;
+}
+
+static void Common_WriteFrameWorkTrace() {
+	const auto& samples=commonFrameWorkProfile.Samples();
+	static const char* names[]{"gap","wait","events","configuration","commands","session","draw","tail"};
+	idFile* file=fileSystem->OpenFileWrite(commonFrameWorkTracePath.c_str());
+	if (file) {
+		// startMs: Wait-phase start on the presentation clock (QueryPerformanceCounter
+		// ticks in milliseconds on Windows), for tools/debug/cpu_sampler.py frames.
+		file->Printf("frame,totalMs,gapMs,waitMs,eventsMs,configurationMs,commandsMs,sessionMs,drawMs,tailMs,startMs\n");
+		for (const auto& sample:samples) {
+			file->Printf("%d,%.6f",sample.frame,sample.Total());
+			for (double value:sample.milliseconds) file->Printf(",%.6f",value);
+			file->Printf(",%.6f\n",sample.startMs);
+		}
+		fileSystem->CloseFile(file);
+	}
+	std::vector<double> values; values.reserve(samples.size());
+	for (int phase=-1; phase<static_cast<int>(openq4::FrameWorkPhase::Count); ++phase) {
+		values.clear(); double total=0;
+		for (const auto& sample:samples) {
+			const double value=phase<0 ? sample.Total() : sample.milliseconds[phase];
+			values.push_back(value); total+=value;
+		}
+		if (values.empty()) break;
+		std::sort(values.begin(),values.end());
+		common->Printf("Frame work phase=%s samples=%u mean_ms=%.6f p95_ms=%.6f p99_ms=%.6f max_ms=%.6f\n",
+			phase<0 ? "total" : names[phase],static_cast<unsigned>(values.size()),total/values.size(),
+			values[static_cast<size_t>(ceil(values.size()*.95))-1],values[static_cast<size_t>(ceil(values.size()*.99))-1],values.back());
+	}
+	common->Printf("Frame work trace: %s\n",file ? commonFrameWorkTracePath.c_str() : "file write unavailable");
+}
+
+static void Com_ProfileFrameWork_f( const idCmdArgs &args ) {
+	if ( args.Argc() < 2 || args.Argc() > 3 ) {
+		common->Printf( "usage: profileFrameWork <1..60000> [relative csv path below the save path]\n       profileFrameWork 0   (stop early and write the frames captured so far)\n" );
+		return;
+	}
+	const int frames = atoi( args.Argv( 1 ) );
+	if ( frames == 0 ) {
+		if ( commonFrameWorkProfile.Stop() ) {
+			Common_WriteFrameWorkTrace();
+		} else {
+			common->Printf( "Frame work profile: nothing captured\n" );
+		}
+		return;
+	}
+	if ( args.Argc() == 3 && !Common_FrameWorkTracePathOk( args.Argv( 2 ) ) ) {
+		common->Printf( "profileFrameWork: the trace path must be a relative .csv path below the save path\n" );
+		return;
+	}
+	if ( !commonFrameWorkProfile.Reset( frames ) ) {
+		common->Printf( "usage: profileFrameWork <1..60000> [relative csv path below the save path]\n" );
+		return;
+	}
+	commonFrameWorkTracePath = args.Argc() == 3 ? args.Argv( 2 ) : "diagnostics/frame-work.csv";
+	common->Printf( "Frame work profile: requested %d complete frames -> %s\n", frames, commonFrameWorkTracePath.c_str() );
+}
+
+static void Common_MarkFrameWork(openq4::FrameWorkPhase phase) {
+	if (commonFrameWorkProfile.Active()) commonFrameWorkProfile.Mark(phase,Common_FrameWorkNow());
+}
+
+static void Common_EndFrameWork(int frame) {
+	if (!commonFrameWorkProfile.Active() || !commonFrameWorkProfile.End(frame,Common_FrameWorkNow())) return;
+	Common_WriteFrameWorkTrace();
+}
+
 void idCommonLocal::Frame( void ) {
 	try {
+		Common_FlushOffMainThreadPrints();
+		if (commonFrameWorkProfile.Active()) commonFrameWorkProfile.Begin(Common_FrameWorkNow());
 		openQ4_BeginPresentationFrame();
-		const int frameStartMsec = com_frameRealTime;
+		Common_PresentationStallProbe();
+		Common_MarkFrameWork(openq4::FrameWorkPhase::Wait);
 
 		// pump all the events
 		Sys_GenerateEvents();
+		Common_MarkFrameWork(openq4::FrameWorkPhase::Events);
 
 		// Settings cleanup/confirmation is independent of GUI/input ownership and
 		// SP pause. Finish it before deciding which values may reach disk.
@@ -6065,6 +6746,7 @@ void idCommonLocal::Frame( void ) {
 		if ( com_forceGenericSIMD.IsModified() ) {
 			InitSIMD();
 		}
+		Common_MarkFrameWork(openq4::FrameWorkPhase::Configuration);
 
 		eventLoop->RunEventLoop();
 
@@ -6079,21 +6761,27 @@ void idCommonLocal::Frame( void ) {
 		// called by the ordinary multiplayer branch below.
 		arenaCampaign.Frame();
 #endif
+		Common_MarkFrameWork(openq4::FrameWorkPhase::Commands);
 
 	if ( idAsyncNetwork::IsActive() ) {
 		if ( idAsyncNetwork::serverDedicated.GetInteger() != 1 ) {
 			// Keep netplay flow the same as stock, but ensure audio mixes each frame.
 			soundSystem->Render();
 			session->GuiFrameEvents();
-			openQ4_RecordMultiplayerFramePacing( frameStartMsec );
+			openQ4_RecordMultiplayerFramePacing();
+			Common_MarkFrameWork(openq4::FrameWorkPhase::Session);
 			session->UpdateScreen( false );
+		} else {
+			Common_MarkFrameWork(openq4::FrameWorkPhase::Session);
 		}
 	} else {
 			session->Frame();
+			Common_MarkFrameWork(openq4::FrameWorkPhase::Session);
 
 			// normal, in-sequence screen update
 			session->UpdateScreen( false );
 		}
+		Common_MarkFrameWork(openq4::FrameWorkPhase::Draw);
 
 		// report timing information
 		if ( com_speeds.GetBool() ) {
@@ -6110,6 +6798,7 @@ void idCommonLocal::Frame( void ) {
 
 		// set idLib frame number for frame based memory dumps
 		idLib::frameNumber = com_frameNumber;
+		Common_EndFrameWork(com_frameNumber-1);
 
 		// the FPU stack better be empty at this point or some bad code or compiler bug left values on the stack
 		//if ( !Sys_FPU_StackIsEmpty() ) {
@@ -6119,6 +6808,7 @@ void idCommonLocal::Frame( void ) {
 	}
 
 	catch( idException & ) {
+		commonFrameWorkProfile.Abort();
 		return;			// an ERP_DROP was thrown
 	}
 }
@@ -6129,6 +6819,7 @@ idCommonLocal::GUIFrame
 =================
 */
 void idCommonLocal::GUIFrame( bool execCmd, bool network ) {
+	Common_FlushOffMainThreadPrints();
 	openQ4_BeginPresentationFrame();
 	Sys_GenerateEvents();
 	UI_SettingsFrame( false ); // Poll only: loading callbacks must never restart recursively.
@@ -6329,6 +7020,16 @@ void idCommonLocal::Async( void ) {
 	const bool boundCatchup = smoothSlowTime || timescale == 1.0f;
 	const double clampedCatchupMsec = 10.0 * GetUserCmdMsecFloat();
 #endif
+	// openQ4: Sys_Milliseconds is an int and wraps to a large negative number
+	// after 24.86 days of uptime. The last tic used to be an int as well and
+	// wrapped with it; as a double it stays up near 2^31, every test below is
+	// then false for the next 49.7 days, and no tic runs - a server that has
+	// been up that long stops dead. The clock never goes backwards otherwise,
+	// so a step back is the wrap: carry on from the new reading.
+	if ( static_cast<double>( msec ) < lastTicMsec - clampedCatchupMsec ) {
+		lastTicMsec = static_cast<double>( msec ) - ticMsec;
+	}
+
 	if ( boundCatchup && lastTicMsec + clampedCatchupMsec < static_cast<double>( msec ) ) {
 		lastTicMsec = static_cast<double>( msec ) - clampedCatchupMsec;
 	}
@@ -6744,6 +7445,7 @@ idCommonLocal::UnloadGameDLL
 =================
 */
 void idCommonLocal::UnloadGameDLL( void ) {
+	RetainedUI_ClearModelWorlds();
 #ifdef __DOOM_DLL__
 
 	Com_SetGameModuleLoadPhase( GAME_MODULE_PHASE_BINARY_UNLOAD );
@@ -6789,124 +7491,31 @@ void idCommonLocal::ApplyAutomaticPlatformProfile( void ) {
 	}
 }
 
-static double Common_AdjustMachineSpecGHz( double ghz, cpuid_t cpu ) {
-	// Retail Quake 4 applies a CPU-vendor adjustment before classifying the
-	// quality tier. openQ4 does not expose a separate AMD64 flag, so keep the
-	// conservative legacy AMD adjustment without changing the public CPU enum.
-	if ( ( cpu & CPUID_AMD ) != 0 ) {
-		return ghz * 1.15f;
-	}
-	return ghz;
-}
-
-static int Common_DetectMachineSpec( double ghz, int vidRam, int sysRam, bool oldCard ) {
-#if defined( __aarch64__ ) || defined( __arm64__ ) || defined( _M_ARM64 )
-	// No arm64 host reports a usable CPU frequency: Apple Silicon has no
-	// hw.cpufrequency, aarch64 Linux has no "cpu MHz" line in /proc/cpuinfo,
-	// and Windows on ARM has no "~MHz" registry value. Every arm64 desktop
-	// part comfortably exceeds the 2005-era retail CPU thresholds, so
-	// classify by memory alone rather than dropping every arm64 machine to
-	// the lowest tier. Unified or shared memory also means a missing VRAM
-	// probe should fall back to a share of system memory.
-	if ( ghz <= 0.0 && !oldCard ) {
-		int effectiveVidRam = vidRam;
-		const bool guessedVidRam = ( effectiveVidRam <= 0 );
-		if ( guessedVidRam ) {
-			effectiveVidRam = sysRam / 2;
-		}
-
-		// Thresholds for the upper tiers. A real VRAM probe is trusted and uses
-		// the stock numbers. A *guessed* one is not: sysRam / 2 says nothing
-		// about GPU capability, so a 8 GB single-board computer produces the
-		// same number as a workstation.
-		//
-		// This matters because tier 0 is the only tier that downsizes textures
-		// (image_downSize, image_ignoreHighQuality, image_downSizeSpecular and
-		// image_downSizeBump - see Com_ExecMachineSpec_f), and openQ4 currently
-		// uploads ordinary textures uncompressed, so promoting out of tier 0
-		// multiplies the texture budget. Both arm64 hosts that have reported
-		// memory failures were 8 GB boards killed by the OOM reaper during load
-		// (issues #76 on a Pi 5 and #78 on aarch64 Linux). So when we are
-		// guessing, require clearly abundant system memory before leaving the
-		// downsizing tier.
-		//
-		// Apple Silicon keeps the stock thresholds regardless: it has genuine
-		// unified memory on a GPU class known to run the game well, and no arm64
-		// Mac has reported a memory-pressure failure.
-#if defined( MACOS_X )
-		const int ultraSysRam = 1000;
-		const int highSysRam = 1000;
-		const int mediumSysRam = 750;
-#else
-		const int ultraSysRam = guessedVidRam ? 24000 : 1000;
-		const int highSysRam = guessedVidRam ? 16000 : 1000;
-		const int mediumSysRam = guessedVidRam ? 12000 : 750;
-#endif
-
-		if ( effectiveVidRam >= 300 && sysRam >= ultraSysRam ) {
-			return 3;
-		}
-		if ( effectiveVidRam >= 160 && sysRam >= highSysRam ) {
-			return 2;
-		}
-		if ( effectiveVidRam >= 160 && sysRam >= mediumSysRam ) {
-			return 1;
-		}
-		return 0;
-	}
-#endif
-	if ( ghz >= 2.89f && vidRam >= 300 && sysRam >= 1000 && !oldCard ) {
-		return 3;
-	}
-	if ( ghz >= 2.89f && vidRam >= 160 && sysRam >= 1000 && !oldCard ) {
-		return 2;
-	}
-	if ( ghz >= 2.29f && vidRam >= 160 && sysRam >= 750 && !oldCard ) {
-		return 1;
-	}
-	return 0;
-}
-
-static const char *Common_MachineSpecQualificationMessage( int machineSpec ) {
-	switch ( machineSpec ) {
-		case 3:
-			return "This system qualifies for Ultra quality!\n";
-		case 2:
-			return "This system qualifies for High quality!\n";
-		case 1:
-			return "This system qualifies for Medium quality.\n";
-		default:
-			return "This system qualifies for Low quality.\n";
-	}
-}
-
 /*
 =================
 idCommonLocal::SetMachineSpec
 =================
 */
 void idCommonLocal::SetMachineSpec( void ) {
-	// Sys_ClockTicksPerSecond is the timer rate (QPC/monotonic), not CPU speed
-	cpuid_t cpu = Sys_GetProcessorId();
-	const double cpuHz = Sys_GetApproximateProcessorFrequencyHz();
-	const double ghz = Common_AdjustMachineSpecGHz( cpuHz * 0.000000001f, cpu );
-	int vidRam = Sys_GetVideoRam();
-	int sysRam = Sys_GetSystemRam();
-	bool oldCard = false;
-	bool nv10or20 = false;
-
-	renderSystem->GetCardCaps( oldCard, nv10or20 );
-
-	Printf( "Detected\n\tCPU: %s\n\tSystem memory: %s\n\tVideo memory: %s on %s\n\n",
-		Sys_GetProcessorString(),
-		Sys_FormatMemoryMB( sysRam ).c_str(),
-		Sys_FormatMemoryMB( vidRam ).c_str(),
-		( oldCard ) ? "a less than optimal video architecture" : "an optimal video architecture" );
-
-	const int machineSpec = Common_DetectMachineSpec( ghz, vidRam, sysRam, oldCard );
-	Printf( "%s", Common_MachineSpecQualificationMessage( machineSpec ) );
-	com_machineSpec.SetInteger( machineSpec );
-	com_videoRam.SetInteger( vidRam );
+	openq4::PerformancePresetSignals signals;
+	std::string error;
+	if ( !Common_CapturePerformancePresetSignals( signals, error ) ) {
+		// Before a device exists, keep only actual host memory/power facts.
+		// CPU frequency, ISA and an OS-wide VRAM inventory cannot rank its GPU.
+#if defined( USE_SDL3 )
+		signals.systemRamMB = SDL_GetSystemRAM();
+#else
+		signals.systemRamMB = Sys_GetSystemRam();
+#endif
+		signals.explicitLowPower = Common_HasExplicitLowPowerHostSignal();
+		signals.raspberryPi = Common_HasRaspberryPiHostSignal();
+		signals.steamDeck = idStr::Icmp( com_platformProfile.GetString(), "steamdeck" ) == 0 || Common_HasSteamDeckHostSignal();
+	}
+	const auto detected = openq4::DetectPerformancePreset( signals );
+	com_machineSpec.SetInteger( detected.preset->machineSpec );
+	com_videoRam.SetInteger( detected.videoRamMB );
+	Printf( "Detected performance profile '%s': GPU=%s, system memory=%d MiB, dedicated video memory=%d MiB (0=unknown/shared).\n",
+		detected.preset->name, RendererGpuClassName( signals.gpuClass ), detected.systemRamMB, detected.videoRamMB );
 }
 
 /*
@@ -6916,6 +7525,7 @@ idCommonLocal::Init
 */
 void idCommonLocal::Init( int argc, const char **argv, const char *cmdline ) {
 	try {
+		com_mainThreadId = std::this_thread::get_id();
 
 		// set interface pointers used by idLib
 		idLib::sys			= sys;
@@ -7037,8 +7647,12 @@ void idCommonLocal::Init( int argc, const char **argv, const char *cmdline ) {
 		}
 
 		if ( !AddStartupCommands() ) {
-			// if the user didn't give any commands, run default action
-			session->StartMenu( true );
+			// if the user didn't give any commands, run default action: the
+			// main menu, after the system check when the presets have changed
+			// since this configuration last checked (SessionPresetCheck.h)
+			if ( !Session_StartPresetCheck() ) {
+				session->StartMenu( true );
+			}
 		}
 
 		if ( com_WriteSingleDeclFile.GetBool() ) {
@@ -7075,6 +7689,9 @@ idCommonLocal::Shutdown
 */
 void idCommonLocal::Shutdown( void ) {
 
+	// A committed checkpoint is a user operation, not cancellable preload work.
+	// Finish its preview and storage job while both services still exist.
+	Session_FinishPendingSave();
 	com_shuttingDown = true;
 	LevelEditor_Shutdown();
 
@@ -7155,8 +7772,12 @@ void idCommonLocal::InitGame( void ) {
 	openQ4_NormalizeGameTypeForModule( pendingGameModule.c_str() );
 	const idStr pendingGameType = cvarSystem->GetCVarString( "si_gameType" );
 
+    // Multiplayer never mounts The Awakening: neither as the game nor as the
+    // base beneath a mod, which keeps its place on top.
     if ( pendingGameModule == "game_mp" && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "q4xbase" ) ) {
         cvarSystem->SetCVarString( "fs_game", OPENQ4_GAMEDIR );
+        cvarSystem->SetCVarString( "fs_game_base", "" );
+    } else if ( pendingGameModule == "game_mp" && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game_base" ), "q4xbase" ) ) {
         cvarSystem->SetCVarString( "fs_game_base", "" );
     }
 	// initialize the file system
@@ -7182,16 +7803,19 @@ void idCommonLocal::InitGame( void ) {
 	bool sysDetect = ( file == NULL );
 	if ( file ) {
 		fileSystem->CloseFile( file );
-	} else {
-		file = fileSystem->OpenFileWrite( CONFIG_SPEC );
-		fileSystem->CloseFile( file );
 	}
 	
 	idCmdArgs args;
-	if ( sysDetect ) {
-		SetMachineSpec();
-		Com_ExecMachineSpec_f( args );
+	bool detectStartupPreset = false;
+	openQ4PerformancePresetCVarBackup_t startupPresetBootstrap[OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVAR_COUNT];
+	bool startupPresetAssigned[OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVAR_COUNT] = {};
+	openq4::CVarAssignmentCapture startupPresetCapture;
+#ifndef ID_DEDICATED
+	detectStartupPreset = sysDetect && !SafeMode() && fileSystem->ReadFile( CONFIG_FILE, NULL ) < 0;
+	if ( detectStartupPreset ) {
+		detectStartupPreset = Common_BootstrapStartupPerformancePreset( startupPresetBootstrap );
 	}
+#endif
 
 	// initialize the renderSystem data structures, but don't start OpenGL yet
 	renderSystem->Init();
@@ -7232,6 +7856,15 @@ void idCommonLocal::InitGame( void ) {
 	if ( fileSystem->ReadFile( "openq4_defaults.cfg", NULL ) >= 0 ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "exec openq4_defaults.cfg\n" );
 	}
+	if ( detectStartupPreset ) {
+		// Finish shipped defaults before taking the bootstrap baseline: they
+		// are not user overrides. Keep the marker a valid profile name. Platform,
+		// autoexec and launch choices execute after this point and take priority.
+		cmdSystem->ExecuteCommandBuffer();
+		detectStartupPreset = Common_BootstrapStartupPerformancePreset( startupPresetBootstrap );
+		if ( detectStartupPreset ) startupPresetCapture.Begin( OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVARS.data(),
+			OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVAR_COUNT, startupPresetAssigned );
+	}
 	const idStr platformProfileConfig = Common_BuildPlatformProfileConfigName( com_platformProfile.GetString() );
 	if ( platformProfileConfig.Length() > 0 && fileSystem->ReadFile( platformProfileConfig, NULL ) >= 0 ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "exec %s\n", platformProfileConfig.c_str() ) );
@@ -7270,6 +7903,7 @@ void idCommonLocal::InitGame( void ) {
 
 	// re-override anything from the config files with command line args
 	StartupVariable( NULL, false );
+	startupPresetCapture.End();
 	if ( preservePendingGameType ) {
 		// A queued campaign/module handoff owns its mode. Replayed base configs
 		// and one-shot launch settings must not turn a requested CTF game into DM.
@@ -7284,11 +7918,17 @@ void idCommonLocal::InitGame( void ) {
 	InitLanguageDict( false, false );
 	fileSystem->SetIsFileLoadingAllowed( wasFileLoadingAllowed );
 
+	// A missing or mismatched light-grid or loadscreen pack is reported here,
+	// in the player's language, rather than in English at filesystem startup.
+	FS_RaiseDeferredContentPackFailure();
+
 	bool repairedUnsetMachineSpec = false;
 	if ( com_machineSpec.GetInteger() < 0 ) {
 		Printf( "com_machineSpec is unset; detecting system quality tier.\n" );
 		SetMachineSpec();
-		Com_ExecMachineSpec_f( args );
+		// Repair only the legacy classification. The old four-tier command also
+		// overwrites resolution, AA, textures and VSync using host-wide VRAM.
+		// A missing marker is not permission to replace an existing config.
 		repairedUnsetMachineSpec = true;
 	}
 
@@ -7298,13 +7938,9 @@ void idCommonLocal::InitGame( void ) {
 	// only prints on the run that detects the tier. Every later run -- which is
 	// every run a reporter actually sends -- said nothing about which quality
 	// tier, VRAM figure, preset or ambient floor produced the image they are
-	// asking about (issue #73).
-	Printf(
-		"Quality profile: com_machineSpec=%d com_videoRam=%d com_performancePreset='%s' r_forceAmbient=%.3f\n",
-		com_machineSpec.GetInteger(),
-		com_videoRam.GetInteger(),
-		com_performancePreset.GetString(),
-		cvarSystem->GetCVarFloat( "r_forceAmbient" ) );
+	// asking about (issue #73). A first launch has only the bootstrap profile
+	// here; the detected one is printed once the device exists.
+	Common_PrintQualityProfile( detectStartupPreset );
 
 	// if any archived cvars are modified after this, we will trigger a writing of the config file
 	cvarSystem->ClearModifiedFlags( CVAR_ARCHIVE );
@@ -7391,19 +8027,24 @@ void idCommonLocal::InitGame( void ) {
 	session->Init();
 	initializationScope.Finish();
 
-	// have to do this twice.. first one sets the correct r_mode for the renderer init
-	// this time around the backend is all setup correct.. a bit fugly but do not want
-	// to mess with all the gl init at this point.. an old vid card will never qualify for 
-	// Detection rewrites catalog settings that a pending recovery owns. Skip it
-	// for this launch and remove the marker this launch created, so the next
-	// launch without a recovery detects.
-	if ( sysDetect && ( UI_SettingsStartupActive() || UI_SettingsRecoveryPending() ) ) {
-		fileSystem->RemoveFile( CONFIG_SPEC );
-	} else if ( sysDetect ) {
-		SetMachineSpec();
-		Com_ExecMachineSpec_f( args );
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "s_restart\n" );
+	// A pending settings recovery owns these fields. Publish the detection
+	// marker only after successful startup, so a renderer fallback that re-enters
+	// InitGame cannot mistake the temporary bootstrap for completed detection.
+	const bool startupRecovery = UI_SettingsStartupActive() || UI_SettingsRecoveryPending();
+	bool startupPresetReady = !detectStartupPreset;
+	if ( detectStartupPreset && !startupRecovery && Common_ApplyStartupPerformancePreset( startupPresetBootstrap, startupPresetAssigned ) ) {
+		// Apply the selected AA/texture/resource policy to the live device before
+		// startup map commands run. Detection never changes the window mode.
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "vid_restart\ns_restart\n" );
 		cmdSystem->ExecuteCommandBuffer();
+		startupPresetReady = true;
+		// This detection is the system check: a new configuration starts on the
+		// current presets, so the check has nothing to offer it.
+		Common_RecordPerformancePresetCheck( "first launch" );
+	}
+	if ( sysDetect && startupPresetReady && !startupRecovery ) {
+		file = fileSystem->OpenFileWrite( CONFIG_SPEC );
+		if ( file != NULL ) fileSystem->CloseFile( file );
 	}
 }
 

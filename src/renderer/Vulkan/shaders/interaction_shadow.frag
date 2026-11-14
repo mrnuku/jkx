@@ -72,7 +72,7 @@ layout(set = 7, binding = 1, std140) uniform ShadowBlock {
     vec4 texelSize;    // x,y: 1 / atlas dimensions, z: r_shadowMapTexelBiasScale
     vec4 filterParams; // x: radius, y: taps, z: mode, w: hardware compare
     vec4 pcssParams;   // x: light radius, y: max radius, z: effective radius, w: receiver-plane bias
-    vec4 debugParams;  // x: r_shadowMapDebugMode, y: receiver fallback reason
+    vec4 debugParams;  // x: debug mode, y: fallback reason, zw: PCSS ownership UV offset
     // Translucent moments live in a separate atlas whose blocks mirror the
     // depth-atlas blocks at a uniform scale: momentUV = depthUV * x + yz.
     vec4 momentAtlas;  // x: scale (<= 0: no moments for this light), yz: bias, w: 1 / moment atlas size
@@ -209,17 +209,25 @@ vec4 AtlasRectByIndex(int cascadeIndex) {
     return shadow.atlasRects[3];
 }
 
+// Two of the four ring taps of the five-tap kernel; the others mirror them.
+const vec2 kShadowFiveTapRingA = vec2(0.670820, 0.223607);
+const vec2 kShadowFiveTapRingB = vec2(-0.223607, 0.670820);
+
 float StableShadowHash(vec3 value) {
     return fract(sin(dot(value, vec3(12.9898, 78.233, 37.719)))
         * 43758.5453);
 }
 
-mat2 ShadowOffsetRotation(vec2 uv, float depth) {
+// The kernel turns by a hash of the texel within the tile, not within the
+// image, so a soft shadow's grain is the same wherever its tile lives: one
+// atlas block this view, another the next, or the cached map read in place.
+// Keyed on the image texel, the grain changed each time the tile moved.
+mat2 ShadowOffsetRotation(vec2 tileTexel, float depth) {
     if (shadow.filterParams.z < 0.5) {
         return mat2(1.0, 0.0, 0.0, 1.0);
     }
     float angle = StableShadowHash(vec3(
-        floor(uv / max(shadow.texelSize.x, 1.0e-6)),
+        floor(tileTexel),
         floor(depth * 1024.0))) * 6.2831853;
     float s = sin(angle);
     float c = cos(angle);
@@ -271,18 +279,25 @@ float ShadowFootprintBias(int cascadeIndex) {
         * slopeBias;
 }
 
+// Fresh PCSS GLOBAL maps may store only local casters. The matching LOCAL
+// block contains global casters. All reads are NEAREST, so minimum depth here
+// is the exact union used by both blocker search and the later PCF comparisons.
+float RawShadowDepth(vec2 uv) {
+    float depth = texture(shadowRawMap, uv).r;
+    if (any(notEqual(shadow.debugParams.zw, vec2(0.0)))) {
+        depth = min(depth, texture(shadowRawMap, uv + shadow.debugParams.zw).r);
+    }
+    return depth;
+}
+
 float SampleShadowCompare(vec2 uv, float depth, int cascadeIndex,
         float tapBias) {
     float compareDepth = depth - ShadowReceiverBias(cascadeIndex) - tapBias;
     if (shadow.filterParams.w > 0.5) {
         return texture(shadowCompareMap, vec3(uv, compareDepth));
     }
-    float storedDepth = texture(shadowRawMap, uv).r;
+    float storedDepth = RawShadowDepth(uv);
     return compareDepth <= storedDepth ? 1.0 : 0.0;
-}
-
-float RawShadowDepth(vec2 uv) {
-    return texture(shadowRawMap, uv).r;
 }
 
 float ProjectedPCSSRadius(vec2 uv, float depth, int cascadeIndex,
@@ -435,7 +450,14 @@ float SampleShadowCascade(vec4 shadowCoord, vec4 atlasRect,
     uv = clamp(uv, clampMin, clampMax);
     // Blocker search and PCF use the same stable kernel orientation. Compute
     // the hash/trigonometry once so PCSS has one bounded rotation per receiver.
-    mat2 rotation = ShadowOffsetRotation(uv, depth);
+    // localUv is the same bit for bit in every placement of the tile, and the
+    // tile's edge in texels is exact, so the rotation is too. The clamp is
+    // the guard band's, in texels.
+    vec2 tileTexels = floor(abs(atlasRect.zw - atlasRect.xy)
+        / max(abs(shadow.texelSize.xy), vec2(1.0e-6)) + vec2(0.5));
+    vec2 tileTexel = clamp(localUv * tileTexels, vec2(guardRadius),
+        max(tileTexels - vec2(guardRadius), vec2(guardRadius)));
+    mat2 rotation = ShadowOffsetRotation(tileTexel, depth);
 
     float filterRadius = ProjectedPCSSRadius(uv, depth, cascadeIndex,
         clampMin, clampMax, texelStep, rotation);
@@ -450,10 +472,19 @@ float SampleShadowCascade(vec4 shadowCoord, vec4 atlasRect,
     if (shadow.filterParams.y <= 1.0) {
         return result;
     }
+    // The first four taps of the nine- and thirteen-tap sets all lie to one
+    // side of the centre. Alone they pull the shadow 0.4 radius sideways and
+    // soften one side of its edge only, so the five-tap kernel uses a ring.
     vec2 o1 = rotation * vec2(-0.326212, -0.405805);
     vec2 o2 = rotation * vec2(-0.840144, -0.073580);
     vec2 o3 = rotation * vec2(-0.695914, 0.457137);
     vec2 o4 = rotation * vec2(-0.203345, 0.620716);
+    if (shadow.filterParams.y <= 5.0) {
+        o1 = rotation * kShadowFiveTapRingA;
+        o2 = rotation * kShadowFiveTapRingB;
+        o3 = -o1;
+        o4 = -o2;
+    }
     result += SampleShadowCompare(clamp(uv + o1 * tap,
         clampMin, clampMax), depth, cascadeIndex,
         length(o1) * tapBias);
@@ -930,12 +961,20 @@ void main() {
     vec3 light = vec3(ndotl);
     light *= textureProj(lightFalloffMap, vLightFalloffTexCoord).rgb;
     light *= textureProj(lightProjectionMap, vLightProjectionTexCoord).rgb;
-    light *= SampleShadowFactor();
+    // A fragment the light does not reach (outside the projected image, past
+    // the falloff, turned away) has no shadow to resolve, and the filter is
+    // most of this shader's cost. The debug views still show every fragment.
+    bool lit = max(light.r, max(light.g, light.b)) > 0.0 || ShadowVisualDebugMode();
+    if (lit) {
+        light *= SampleShadowFactor();
+    }
     if (ShadowVisualDebugMode()) {
         outColor = ShadowDebugOutput();
         return;
     }
-    light *= SampleTranslucentShadow();
+    if (lit) {
+        light *= SampleTranslucentShadow();
+    }
 
     vec3 diffuse = texture(diffuseMap, diffuseTexCoord).rgb * inter.diffuseColor.rgb;
     diffuse = ApplyFlatDiffuseSweep(diffuse, vLightFalloffTexCoord.z);

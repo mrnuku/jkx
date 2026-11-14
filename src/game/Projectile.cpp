@@ -558,7 +558,7 @@ void idProjectile::Restore( idRestoreGame *savefile ) {
  	savefile->ReadVec3( lightColor );
 
 	// Restore the physics
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	RestorePhysics ( &physicsObj );
 
 	savefile->ReadAngles( visualAngles );				// cnicholson: added unrestored var
@@ -1007,6 +1007,11 @@ void idProjectile::Think( void ) {
 			// A volume crossing always uses the shared splash and its explicit reliable sound. Caller
 			// impact effects are collision-only; choosing one here suppresses the dedicated sound.
 			gameLocal.PlayLiquidImpact( crossedLiquid, surfacePoint, surfaceNormal, this, NULL );
+			if ( g_debugLiquid.GetBool() ) {
+				gameLocal.Printf( "liquid projectile: %s ent=%d %s contents=0x%x surface=(%.1f %.1f %.1f) speed=%.1f time=%d\n",
+					GetEntityDefName(), entityNumber, currentLiquid ? "entered" : "left", crossedLiquid,
+					surfacePoint.x, surfacePoint.y, surfacePoint.z, physicsObj.GetLinearVelocity().Length(), gameLocal.time );
+			}
 		}
 // openQ4 END
 		
@@ -1028,7 +1033,8 @@ void idProjectile::Think( void ) {
 		// Smoke does not survive underwater. Swap the fly trail for a bubble trail while the
 		// projectile is inside a liquid, and put the original back when it comes out.
 		{
-			const int trailLiquid = gameLocal.LiquidContentsAtPoint( GetPhysics()->GetOrigin(), this );
+			// the crossing test above already asked about this origin
+			const int trailLiquid = currentLiquid;
 			const bool wantLiquidTrail = ( trailLiquid != 0 );
 
 			if ( wantLiquidTrail != flyEffectIsLiquid ) {
@@ -1800,7 +1806,18 @@ void idProjectile::SpawnImpactEntities(const trace_t& collision, const idVec3 ve
 	for(int i = 0;i < numImpactEntities; i++)
 	{
 		idProjectile* spawnProjectile = NULL;
-		gameLocal.SpawnEntityDef(*impactEntityDict,(idEntity**)&spawnProjectile);
+		idEntity* spawnedEntity = NULL;
+		gameLocal.SpawnEntityDef(*impactEntityDict,&spawnedEntity);
+		// openQ4: the def decides what spawns. Anything that is not a projectile
+		// used to be treated as one, with methodOfDeath written into it.
+		if ( spawnedEntity != NULL ) {
+			if ( spawnedEntity->IsType( idProjectile::GetClassType() ) ) {
+				spawnProjectile = static_cast<idProjectile*>( spawnedEntity );
+			} else {
+				gameLocal.Warning( "impact entity '%s' of '%s' is not a projectile", spawnedEntity->GetEntityDefName(), GetEntityDefName() );
+				spawnedEntity->PostEventMS( &EV_Remove, 0 );
+			}
+		}
 		if(spawnProjectile != NULL)
 		{
 			int pitch = rvRandom::irand(ieMinPitch, ieMaxPitch);

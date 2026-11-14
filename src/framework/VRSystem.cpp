@@ -21,7 +21,7 @@
 #include "VRSystemLocal.h"
 
 idCVar vr_enable( "vr_enable", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL,
-	"play in virtual reality through the system's OpenXR runtime (OpenGL renderer); applies on vr_restart" );
+	"play in virtual reality through the system's OpenXR runtime (OpenGL or Vulkan renderer); applies on vr_restart" );
 idCVar vr_renderScale( "vr_renderScale", "1.0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT,
 	"multiplier on the headset's recommended per-eye resolution; applies on vr_restart", 0.5f, 2.0f );
 idCVar vr_worldScale( "vr_worldScale", "39.37", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT,
@@ -78,8 +78,16 @@ idCVar vr_hapticStrength( "vr_hapticStrength", "1", CVAR_SYSTEM | CVAR_ARCHIVE |
 	"controller vibration strength, from 0 (off) to 1", 0.0f, 1.0f );
 idCVar vr_aimLaser( "vr_aimLaser", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_INTEGER,
 	"while aiming with the controller: 0 = no marker, 1 = a dot where the shot lands, 2 = the dot and a laser beam", 0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
+idCVar vr_playSpace( "vr_playSpace", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_INTEGER,
+	"0 = standing when the headset knows your floor, else seated; 1 = seated, heights from where you recentred; "
+	"2 = standing, heights from the floor (seated when the runtime knows no floor)", 0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
+idCVar vr_standingHeight( "vr_standingHeight", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_FLOAT,
+	"standing play: your eye height above the floor in metres, which your character's eye stands for; 0 = learn it at "
+	"the next recentre (vr_calibrateHeight measures it now)", 0.0f, 2.5f );
+idCVar vr_pauseOnFocusLoss( "vr_pauseOnFocusLoss", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL,
+	"single player: 1 = open the pause menu when the headset comes off or its own menu takes the controllers" );
 idCVar vr_debug( "vr_debug", "0", CVAR_SYSTEM | CVAR_INTEGER,
-	"1 = log OpenXR session and frame events, 2 = also log every submitted frame", 0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
+	"1 = log OpenXR session and frame events, 2 = also log every submitted frame and, in gameplay, the head each frame is drawn from", 0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
 
 /*
 ===============================================================================
@@ -114,8 +122,9 @@ public:
 		(void)amplitude;
 		(void)durationMsec;
 	}
-	virtual void			ShiftTrackingOrigin( const idVec3 &trackingDelta ) {
+	virtual bool			ShiftTrackingOrigin( const idVec3 &trackingDelta ) {
 		(void)trackingDelta;
+		return false;
 	}
 };
 
@@ -124,6 +133,38 @@ idVRSystem *vrSystem = VR_GetOpenXRSystem();
 #else
 static idVRSystemNull vrSystemNull;
 idVRSystem *vrSystem = &vrSystemNull;
+
+// without OpenXR the Vulkan renderer always creates its own instance and device
+bool VR_CreateVulkanInstance( void *getInstanceProcAddr, const void *createInfo, void **outInstance, int *outResult ) {
+	(void)getInstanceProcAddr;
+	(void)createInfo;
+	(void)outInstance;
+	(void)outResult;
+	return false;
+}
+
+bool VR_GetVulkanPhysicalDevice( void *instance, void **outPhysicalDevice ) {
+	(void)instance;
+	(void)outPhysicalDevice;
+	return false;
+}
+
+bool VR_CreateVulkanDevice( void *getInstanceProcAddr, void *physicalDevice, const void *createInfo, void **outDevice, int *outResult ) {
+	(void)getInstanceProcAddr;
+	(void)physicalDevice;
+	(void)createInfo;
+	(void)outDevice;
+	(void)outResult;
+	return false;
+}
+
+// without OpenXR no session ever has the controllers to lose
+bool VR_ConsumeFocusLoss( void ) {
+	return false;
+}
+
+void VR_UsercmdAnglesCleared( void ) {
+}
 #endif
 
 bool VR_HasInputFocus( void ) {

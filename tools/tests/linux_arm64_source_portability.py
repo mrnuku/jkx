@@ -545,7 +545,7 @@ def main() -> None:
     renderer_vk_gui = read("src/renderer/Vulkan/vk_GuiExecutor.cpp")
     renderer_draw_arb2 = read("src/renderer/draw_arb2.cpp")
     renderer_main = read("src/renderer/tr_main.cpp")
-    renderer_trisurf = read("src/render_geo/RenderGeometryTriSurf.cpp")
+    renderer_trisurf = read("src/rendergeo/RenderGeometryTriSurf.cpp")
     render_world = read("src/renderer/RenderWorld.cpp")
     image_files = read("src/imagetools/Image_files.cpp")
     image_tools_h = read("src/imagetools/ImageTools.h")
@@ -575,15 +575,15 @@ def main() -> None:
     win_syscon = read("src/sys/win32/win_syscon.cpp")
     posix_threads = read("src/sys/posix/posix_threads.cpp")
     renderer_gl_module = read("src/renderer/RendererGLModule.cpp")
-    render_geometry_h = read("src/render_geo/RenderGeometry.h")
+    render_geometry_h = read("src/rendergeo/RenderGeometry.h")
     renderer_material = read("src/renderer/Material.cpp")
-    maya_import = read("src/MayaImport/maya_main.cpp")
+    maya_import = read("src/mayaimport/maya_main.cpp")
     linux_sound_h = read("src/sys/linux/sound.h")
     al_sound_sample = read("src/sound/OpenAL/AL_SoundSample.cpp")
-    macos_sound = read("src/sys/osx/macosx_sound.cpp")
-    macos_controller = read("src/sys/osx/DOOMController.mm")
-    macos_glimp = read("src/sys/osx/macosx_glimp.mm")
-    macos_preferences_h = read("src/sys/osx/PreferencesDialog.h")
+    macos_sound = read("src/sys/macos/macos_sound.cpp")
+    macos_controller = read("src/sys/macos/DOOMController.mm")
+    macos_glimp = read("src/sys/macos/macos_glimp.mm")
+    macos_preferences_h = read("src/sys/macos/PreferencesDialog.h")
     dmap = read("src/tools/compilers/dmap/dmap.cpp")
     tool_property_grid = read("src/tools/common/PropertyGrid.cpp")
     tool_path_tree_h = read("src/tools/comafx/CPathTreeCtrl.h")
@@ -846,7 +846,7 @@ def main() -> None:
     require(simd, "#if defined( ID_SIMD_SSE2_AVAILABLE )", "guarded SSE2 processor selection")
     require(simd, "#define TIME_TYPE int64_t", "fixed-width SIMD benchmark clock type")
     require(simd, "TIME_TYPE baseClocks = 0;", "fixed-width SIMD benchmark baseline")
-    require(simd, "void PrintClocks( char *string, int dataCount, TIME_TYPE clocks, TIME_TYPE otherClocks = 0 )", "wide SIMD benchmark reporting")
+    require(simd, "void PrintClocks( const char *string, int dataCount, TIME_TYPE clocks, TIME_TYPE otherClocks = 0 )", "wide SIMD benchmark reporting")
     reject(simd, "long baseClocks", "LP64-dependent SIMD benchmark baseline")
     reject(simd, "#define TIME_TYPE int\n", "truncated SIMD benchmark clock type")
 
@@ -1142,8 +1142,8 @@ def main() -> None:
     )
     reject(renderer_local, "int\t\tpoop;", "32-bit-only manual frame allocator padding")
     require(renderer_main, "buf = block->base + block->used;", "aligned frame allocation base")
-    if renderer_main.count("Mem_Alloc16( size + sizeof( *block ) )") != 2:
-        raise AssertionError("Frame allocator blocks must use exactly two aligned allocations")
+    require(renderer_main, "Mem_Alloc16( MEMORY_BLOCK_SIZE + sizeof( *block ) )", "aligned initial frame block")
+    require(renderer_main, "Mem_Alloc16( static_cast<size_t>( size ) + sizeof( *fresh ) )", "native-width aligned frame growth")
     require(renderer_main, "Mem_Free16( block );", "paired aligned frame block release")
     reject(renderer_main, "Mem_Alloc( size + sizeof( *block ) )", "unaligned frame block allocation")
     reject(renderer_main, "Mem_Free( block );", "mismatched frame block release")
@@ -1255,8 +1255,8 @@ def main() -> None:
     )
     require(
         bse_manager,
-        '"bse_active: %i particles: %i traces: %i texels: %g\\n"',
-        "type-correct BSE texel statistic format",
+        '"bse_active: %i particles: %i traces: %i segments: %i\\n"',
+        "integer BSE activity statistic format",
     )
     reject(
         bse_manager,

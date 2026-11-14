@@ -18,7 +18,7 @@ the Free Software Foundation, either version 3 of the License, or
 */
 
 // Android's flavour of the shared SDL3 backend. Structurally the same trick as
-// sys/linux/linux_sdl3.cpp and sys/osx/macosx_sdl3.cpp: define the host tag,
+// sys/linux/linux_sdl3.cpp and sys/macos/macos_sdl3.cpp: define the host tag,
 // include the backend translation unit, then supply the handful of
 // platform-specific entry points it leaves to the host.
 
@@ -28,6 +28,7 @@ the Free Software Foundation, either version 3 of the License, or
 
 #include <SDL3/SDL.h>
 #include <atomic>
+#include <jni.h>
 
 // The OpenTouch touch layer (Clibs_OpenTouch/touch_interface_base.cpp) reaches
 // SDL_StartTextInput through this global, which every SDL3 engine in the app is
@@ -47,6 +48,41 @@ idCVar sys_videoRam(
 	0,
 	65536
 );
+
+/*
+====================
+Sys_AndroidJavaHandles
+
+The OpenXR loader and instance name the Java VM and the activity. The
+activity becomes a global reference once and stays one: the loader keeps the
+context it was initialized with for the life of the process.
+====================
+*/
+bool Sys_AndroidJavaHandles( void **javaVM, void **activity ) {
+	static JavaVM *vm = NULL;
+	static jobject activityRef = NULL;
+	if ( vm == NULL || activityRef == NULL ) {
+		JNIEnv *env = static_cast<JNIEnv *>( SDL_GetAndroidJNIEnv() );
+		jobject local = static_cast<jobject>( SDL_GetAndroidActivity() );
+		if ( env == NULL || local == NULL ) {
+			return false;
+		}
+		JavaVM *found = NULL;
+		if ( env->GetJavaVM( &found ) != JNI_OK || found == NULL ) {
+			env->DeleteLocalRef( local );
+			return false;
+		}
+		activityRef = env->NewGlobalRef( local );
+		env->DeleteLocalRef( local );
+		if ( activityRef == NULL ) {
+			return false;
+		}
+		vm = found;
+	}
+	*javaVM = vm;
+	*activity = activityRef;
+	return true;
+}
 
 // The GLES renderer module resolves its entry points from the Khronos headers
 // against the system driver; there is no GLEW-style loader to bring up.
@@ -103,10 +139,13 @@ int Sys_GetVideoRam( void ) {
 */
 
 #if defined( OPENQ4_SIGMATOUCH )
+// Mirrors touchscreemode_t in Clibs_OpenTouch/game_interface.h.
+enum { TS_BLANK = 0, TS_MENU = 1, TS_GAME = 2, TS_MAP = 3, TS_CONSOLE = 4 };
+
 static bool touchKeysDown[K_LAST_KEY] = { false };
 static bool touchMouseDown[3] = { false };
 static bool touchButtonsDown[QUAKE4_BTN_COUNT] = { false };
-static std::atomic<int> touchScreenMode(1);
+static std::atomic<int> touchScreenMode(TS_MENU);
 
 extern "C" void Quake4_PostKey( int sdlScancode, int down ) {
 	const int key = SDL3_MapScancode( (SDL_Scancode)sdlScancode );
@@ -223,19 +262,29 @@ extern "C" void Quake4_PostCommand( const char *cmd ) {
 		return;
 	}
 	cmdSystem->BufferCommandText( CMD_EXEC_APPEND, cmd );
+	// Terminate the command: APPEND inserts raw text, so without this two queued
+	// commands run together into one garbled line.
 	cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "\n" );
 }
 
 /*
 ====================
-Quake4_GetScreenMode
+Quake4_FatalConsoleActive / Quake4_FatalConsoleDismiss
 
-Mirrors touchscreemode_t in Clibs_OpenTouch/game_interface.h.
+The host input thread has no other way to reach the fatal-error wait: the touch
+overlay queues into a ring buffer that only Sys_SDL_PumpEvents drains, and that
+is not running once Sys_Error has taken over.
 ====================
 */
-extern "C" void Quake4_UpdateTouchScreenMode( void ) {
-	enum { TS_BLANK = 0, TS_MENU = 1, TS_GAME = 2, TS_MAP = 3, TS_CONSOLE = 4 };
+extern "C" int Quake4_FatalConsoleActive( void ) {
+	return Posix_ConsoleFatalErrorActive() ? 1 : 0;
+}
 
+extern "C" void Quake4_FatalConsoleDismiss( void ) {
+	Posix_ConsoleRequestFatalDismiss();
+}
+
+extern "C" void Quake4_UpdateTouchScreenMode( void ) {
 	if ( console != NULL && console->Active() ) {
 		touchScreenMode.store(TS_CONSOLE);
 		return;
@@ -250,6 +299,21 @@ extern "C" void Quake4_UpdateTouchScreenMode( void ) {
 }
 
 extern "C" int Quake4_GetScreenMode( void ) {
+	// Read here rather than in the update above: the fatal path has taken over
+	// from the event pump, so the published mode would never change again.
+	//
+	// The fatal-error console owns the screen and the process is on its way
+	// out, so no game or menu pad means anything from here. TS_BLANK is the
+	// overlay's own empty set -- one full-screen invisible button that sends
+	// enter -- so the error text stays readable and a tap still dismisses it.
+	//
+	// Any other mode draws real controls, and they are drawn with GL state set
+	// up for the game window the fatal path has just hidden: the pads come out
+	// opaque because nothing clears behind them, and they fight the console's
+	// own render loop for the surface, which is the flicker.
+	if ( Posix_ConsoleFatalErrorActive() ) {
+		return TS_BLANK;
+	}
 	return touchScreenMode.load();
 }
 

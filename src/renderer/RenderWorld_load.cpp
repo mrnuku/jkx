@@ -451,7 +451,7 @@ namespace {
 	// openQ4-specific.
 	static const unsigned int RENDER_WORLD_CACHE_MAGIC = 0x5734514fU; // "OQ4W"
 	static const int RENDER_WORLD_CACHE_VERSION = 2;
-	static const unsigned int RENDER_WORLD_CACHE_PARSER_VERSION = 3u;	// bump when the parsed models change; 3: surface ids were uninitialised before
+	static const unsigned int RENDER_WORLD_CACHE_PARSER_VERSION = 4u;	// bump when the parsed models change; 3: surface ids were uninitialised before; 4: silhouette edges stopped at 65536
 	static const unsigned int RENDER_WORLD_CACHE_FLAGS = 0u;
 	static const unsigned int RENDER_WORLD_SHADOW_CACHE_MAGIC = 0x4834514fU; // "OQ4H"
 	static const int RENDER_WORLD_SHADOW_CACHE_VERSION = 1;
@@ -1501,6 +1501,7 @@ idRenderWorldLocal::FreeWorld
 ================
 */
 void idRenderWorldLocal::FreeWorld() {
+	R_RenderThread_Sync( "world" );
 	int i;
 
 	// drop every memoized draw-surf area before the defs and portal areas the
@@ -1568,6 +1569,7 @@ void idRenderWorldLocal::FreeWorld() {
 
 	mapName = "<FREED>";
 	mapFileCRC = 0u;
+	worldFromGeneratedCache = false;
 }
 
 /*
@@ -2113,7 +2115,14 @@ dump all the interactions
 =================
 */
 void idRenderWorldLocal::FreeDefs() {
+	// FreeDefs also runs directly during map shutdown. Drain queued updates
+	// before clearing the handle tables; queued frees cannot own erased slots.
+	R_RenderThread_Sync( "world defs" );
 	int		i;
+
+	// render-demo in-world GUIs and joint history belong to the entities going away
+	FreeDemoGuiSurfaces( -1 );
+	ResetDemoJointHistory( -1 );
 
 	generateAllInteractionsCalled = false;
 
@@ -2250,6 +2259,7 @@ is still useful for displaying a bare model
 =================
 */
 bool idRenderWorldLocal::InitFromMap( const char *name ) {
+	R_RenderThread_Sync( "world" );
 	R_CancelLightSweep( this );
 	Lexer *			src;
 	idToken			token;
@@ -2292,7 +2302,17 @@ bool idRenderWorldLocal::InitFromMap( const char *name ) {
 	// and try to skip all the work
 	const ID_TIME_T currentTimeStamp = hasMD5RProcCompanion ? md5rProcTimeStamp : procTimeStamp;
 
-	if ( name == mapName ) {
+	// A world decoded from the generated cache must not outlive a pure lock
+	// (or fs_restrict): once those reads are refused, load it again from the
+	// pure paks instead of retaining it. See
+	// idFileSystemLocal::GeneratedCacheReadsRefused.
+	const bool retainedWorldRefused = worldFromGeneratedCache
+		&& !fileSystem->GeneratedCacheReadsEnabled( GENERATED_CACHE_RENDER_WORLD );
+	if ( name == mapName && retainedWorldRefused ) {
+		common->Printf( "idRenderWorldLocal::InitFromMap: reloading a world decoded from the generated cache: generated-cache reads are refused\n" );
+	}
+
+	if ( name == mapName && !retainedWorldRefused ) {
 		if ( currentTimeStamp != FILE_NOT_FOUND_TIMESTAMP && currentTimeStamp == mapTimeStamp ) {
 			common->Printf( "idRenderWorldLocal::InitFromMap: retaining existing map\n" );
 			FreeDefs();
@@ -2365,6 +2385,7 @@ bool idRenderWorldLocal::InitFromMap( const char *name ) {
 			const bool loadedFromCache = ReadLevelLoadCachePayload( *cacheFile, name, procTimeStamp );
 			fileSystem->CloseFile( cacheFile );
 			if ( loadedFromCache ) {
+				worldFromGeneratedCache = true;
 				fileSystem->RecordLevelLoadResource(
 					LEVEL_LOAD_RESOURCE_WORLD,
 					procCacheSource,

@@ -132,6 +132,7 @@ The numbered `set_b_controls_move_1..13` windows are row hover/action surfaces f
 | Flashlight | `set_ctrls_attk_flashlight_key` | `_impulse50` |
 | Screenshot | `set_ctrls_attk_screenshot_key` | `screenshot` |
 | Weapon Wheel | `set_ctrls_attk_weaponwheel_key` | `_weaponWheel` |
+| Grappling Hook | `set_ctrls_attk_hook_key` | `_hook` (Classic multiplayer ruleset) |
 
 ### Other
 
@@ -171,6 +172,7 @@ The Game Options pane is `p_settings_game` and is included from `content/baseoq4
 | Opponent Weapon Style | `choiceDef` | `set_game_opponentweaponstyle_value` | `g_mpFlatOpponentWeapons` | `0 Original`, `1 Flat Color` | Client-side multiplayer option for weapons held by opponents. View weapons are never affected. |
 | Force Model | `choiceDef` | `set_game_forcemodel_value` | GUI state `ui_proskins` via `applyForceModelChoice` | `0 No`, `1 Yes` | The C++ menu adapter writes the pro-skin force-model cvars when enabled and clears `g_forceModel`, `g_forceMarineModel`, and `g_forceStroggModel` when disabled. |
 | Auto Skip Cinematics | `choiceDef` | `set_game_autoskipcinematics_value` | `g_autoSkipCinematics` | `No;Yes` | Archived SP/MP gameplay cvar. Affects future cinematics. |
+| Cinematic Shake | `choiceDef` | `set_game_cinematicshake_value` | `ui_cinematicShake` | `Off;Low;Full` (`0;0.5;1`) | Scales scripted cinematic camera shake. |
 
 ### Mouse
 
@@ -229,6 +231,7 @@ The Game Options pane is `p_settings_game` and is included from `content/baseoq4
 | Pickup Messages | `choiceDef` | `set_game_hudpickups_value` | `ui_hudPickups` | `0 No`, `1 Yes` | No hides the pickup messages in the Remastered and Minimal HUD. |
 | Weapon Strip | `choiceDef` | `set_game_hudstrip_value` | `ui_hudWeaponStrip` | `0 No`, `1 Yes` | No keeps the weapon strip hidden on a weapon change in the Remastered and Minimal HUD. |
 | Reduced Flashing | `choiceDef` | `set_game_hudflash_value` | `ui_reducedFlashing` | `0 No`, `1 Yes` | Yes caps the damage direction indicator and the vehicle hit glow at 0.40, dims full-screen white flashes (teleports, spawns) and drops the death afterimage, in every HUD layout. |
+| Opaque Menu Backing | `choiceDef` | `set_game_opaquebacking_value` | `ui_retainedOpaqueBacking` | `0 No`, `1 Yes` | Yes covers the screen behind the retained menus' dialogs and pause with the stock 0.94 black scrim instead of the softened (blurred) view. |
 
 ### Corpse, Language, Console
 
@@ -263,6 +266,7 @@ The Game Options pane is `p_settings_game` and is included from `content/baseoq4
 | Two-Handed Grip | `choiceDef` | `set_game_vr_twohanded_value` | `vr_twoHanded` | `Disabled;Enabled` | The off-hand grip on the gun's foregrip holds it in both hands; elsewhere it opens the weapon wheel. |
 | Comfort Vignette | `choiceDef` | `set_game_vr_vignette_value` | `vr_comfortVignette` | `0 Off`, `0.5 Low`, `1 Full` | Darkens the edges of each eye while the stick moves or smoothly turns the player. |
 | Physical Crouch | `choiceDef` | `set_game_vr_physicalcrouch_value` | `vr_physicalCrouch` | `Disabled;Enabled` | Crouching in the room crouches the character. |
+| Play Space | `choiceDef` | `set_game_vr_playspace_value` | `vr_playSpace` | `0 Automatic`, `1 Seated`, `2 Standing` | Seated play measures height from where the player recentred; standing play from the floor, against the standing eye height (`vr_standingHeight`, learned at the first recentre or measured by `vr_calibrateHeight`). Automatic stands when the headset knows the floor. |
 
 ## System
 
@@ -278,7 +282,7 @@ The pane has two display layouts:
 | Label | Widget type | Value widget | Target | Values or range | Notes |
 |---|---|---|---|---|---|
 | Auto Detect | `windowDef` action | `set_b_system_auto` | Auto-detect popup | N/A | Opens the existing auto-detect confirmation flow. |
-| Performance Preset | `choiceDef` | `set_sys_perf_preset_val` | `com_performancePreset` via `applyPerformancePreset` | `minimum`, `lowpower`, `performance`, `balanced`, `quality`, `ultra` | Applies a coordinated profile for machine spec, resolution scale, AA, frame cap, effective anisotropic filtering and texture pressure, renderer budgets, light grids, and audio cost. The engine verifies registered target writes and rolls the profile back atomically if a value is rejected; the session-menu bridge then refreshes video, quality, and aspect widgets. Keeps optional shadow maps and post effects off as separate opt-in settings. |
+| Performance Preset | `choiceDef` | `set_sys_perf_preset_val` | `com_performancePreset` via `applyPerformancePreset` | `minimum`, `lowpower`, `low`, `performance`, `balanced`, `enhanced`, `quality`, `ultra`, `maximum` | Applies a coordinated profile for machine spec, resolution scale, AA, frame cap, effective anisotropic filtering and texture pressure, renderer budgets, light grids, and audio cost. The engine verifies registered target writes and rolls the profile back atomically if a value is rejected; the session-menu bridge then refreshes video, quality, and aspect widgets. Keeps optional shadow maps and post effects off as separate opt-in settings. |
 | Performance Auto-Detect | `windowDef` action | `set_sys_perf_autodetect_button` | `autoDetectPerformancePreset` | N/A | Chooses a conservative supported preset from platform, CPU, memory, VRAM, and renderer capability signals, ignores missing or implausible memory telemetry, forwards stray arguments through the same command rejection path, then refreshes the System page widgets. |
 | Display Resolution | `choiceDef` | `set_sys_screensize_val_0` | GUI state `display_mode_choice` via `applyDisplayModeChoice` | Runtime `gui::display_mode_choices` / `gui::display_mode_values` | Visible compatibility picker. Includes Desktop Native, SDL3 fullscreen preset resolutions from the selected display, then Custom; static presets are not shown unless the display reports them. The adapter writes `r_mode -2`, a stable legacy `r_mode` ID for catalog matches, or `r_mode -1` plus exact `r_customWidth`/`r_customHeight` for detected modes outside the catalog. |
 | Display Resolution | `choiceDef` | `set_sys_screensize_val_1` | GUI state `display_mode_choice` via `applyDisplayModeChoice` | Runtime `gui::display_mode_choices` / `gui::display_mode_values` | Compatibility duplicate retained for the old aspect-bucketed menu events. It uses the same dynamic list and adapter as `set_sys_screensize_val_0`. |

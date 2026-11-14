@@ -438,8 +438,8 @@ WARNING_PATTERNS = {
         r"WARNING:\s*(?:\^[0-9]\s*)*idBinaryImage:\s+Could not open (?:file|generated cache)\b",
         re.IGNORECASE,
     ),
-    "expandedLoadscreenPublish": re.compile(
-        r"WARNING:\s*(?:\^[0-9]\s*)*Could not publish expanded loading background\b",
+    "expandedLoadscreenUpload": re.compile(
+        r"WARNING:\s*(?:\^[0-9]\s*)*Could not (?:upload|restore) expanded loading background\b",
         re.IGNORECASE,
     ),
     "shaderCompileOrLink": re.compile(r"(shader compile|program link).*(failed|error)|failed to compile", re.IGNORECASE),
@@ -1893,6 +1893,13 @@ def build_safe_cases(tiers: tuple[str, ...]) -> list[dict[str, Any]]:
         cases = [case for case in cases if case["id"] != "renderer-low-overhead-selftest"]
     if "gl33" not in tiers:
         cases = [case for case in cases if case["id"] != "tier-gl33-debug-context"]
+
+    # These legacy/modern-GL probes must not follow the player's automatic
+    # backend choice or an archived selection left by a previous case.
+    # Vulkan and fallback drills already select their backend explicitly.
+    for case in cases:
+        if "r_renderApi" not in case["args"]:
+            case["args"] = ["+set", "r_renderApi", "gl"] + case["args"]
 
     return cases
 

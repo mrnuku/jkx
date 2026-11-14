@@ -20,7 +20,8 @@ saves there are. A row's first Accept selects its save (the preview and the
 date follow); Accept on the selected save, or LOAD GAME, loads it. DELETE GAME
 asks with the stock confirmation, and the save that takes the deleted one's
 place is selected. With no saves the list is the empty state of section 13.13:
-a heading, one sentence and, at the title, NEW GAME. A save that cannot be
+a heading, one sentence and an action that fixes it: NEW GAME at the title,
+or CLEAR FILTERS while a filter hides every save. A save that cannot be
 loaded or deleted says why over the foot of its preview, until another save
 is chosen.
 
@@ -32,8 +33,8 @@ it carried into the title slot is the page's title. Back returns the home with
 the bands, as from a stock page.
 
 The Strogg pause hands off to the same pages in the Strogg family
-(loadgame_strogg.q4ui, savegame_strogg.q4ui and, from retained_difficulty.py,
-restartlevel_strogg.q4ui): the construction stays, the plates end in the
+(loadgame_strogg.rui, savegame_strogg.rui and, from retained_difficulty.py,
+restartlevel_strogg.rui): the construction stays, the plates end in the
 Strogg pause's 30-degree shoulders with slanted markers, and the rails,
 rules, frames and row light take its #F59512 and #FF9000. Labels and headings
 are R_Strogg in #FCFFC8, turning #FFCC00, and the saves' names stay Lowpixel.
@@ -42,12 +43,16 @@ The confirmations take the Strogg family too, as the Strogg pause's own do
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 
+from build_retained_screens import fit_narrow
+from build_retained_screens import pop
 from build_retained_screens import (CANVAS_W, CLOSE_W, FULL, LANGUAGES, MARKER, OLIVE, ORANGE, PICTURE, RAIL_DARK, ST_FILL, ST_LINE,
                                     ST_OBJ_FRAME, PAGE_BAR_LEFT, ST_READ, ST_SELECT, STRINGS, U, VERB_DELETE, VERB_LOAD, VERB_SAVE,
-                                    Document, absolute, action_plate, colour, confirmation, font, group, keyword, label, length,
+                                    Document, absolute, action_plate, colour, confirmation, fixed_text, font, group, keyword, label,
+                                    length,
                                     linear, localized, marker_path, number, objectives_scrollbar, page_prompts, path, picture, rgb,
                                     row_prompt, solid, stroke, text_width, track, transform, typeface, vector)
 
@@ -174,13 +179,13 @@ def section_plate(doc: Document, ident: str, key: str, left: float, top: float, 
                     (f"{ident}-label", "color", colour(read)), (f"{ident}-label", "transform", transform())],
         "hover": [(f"{ident}-plate", "opacity", number(0.8)), (f"{ident}-marker", "opacity", rest),
                   (f"{ident}-marker-hot", "opacity", lit), (f"{ident}-focus", "opacity", rest),
-                  (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", transform(sx=1.03, sy=1.03))],
+                  (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", pop(U * label_w))],
         "focus": [(f"{ident}-plate", "opacity", number(0.8)), (f"{ident}-marker", "opacity", rest),
                   (f"{ident}-marker-hot", "opacity", lit), (f"{ident}-focus", "opacity", lit),
-                  (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", transform(sx=1.03, sy=1.03))],
+                  (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", pop(U * label_w))],
         "pressed": [(f"{ident}-plate", "opacity", number(1)), (f"{ident}-marker", "opacity", rest),
                     (f"{ident}-marker-hot", "opacity", lit), (f"{ident}-focus", "opacity", lit),
-                    (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", transform(tx=1, ty=1, sx=1.03, sy=1.03))],
+                    (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", pop(U * label_w, 1, 1))],
         "disabled": [(f"{ident}-plate", "opacity", number(0.4)), (f"{ident}-marker", "opacity", number(0.4)),
                      (f"{ident}-marker-hot", "opacity", rest), (f"{ident}-focus", "opacity", rest),
                      (f"{ident}-label", "color", colour(family.tint(0.3))), (f"{ident}-label", "transform", transform())],
@@ -218,13 +223,14 @@ def row_light(alpha: float, light: str = ROW_LIGHT) -> list:
     return [(0, rgb(light, 0)), (0.05, rgb(light, alpha)), (0.87, rgb(light, alpha)), (1, rgb(light, 0))]
 
 
-def row_plates(ident: str, width: float, height: float, family: Family = MARINE) -> list:
+def row_plates(ident: str, width: float, height: float, family: Family = MARINE, selectable: bool = False) -> list:
     """A list row's backgrounds (bg_line, bg_hover and bg_focus, Appendix B.1):
     the light over rows 3-60 of 64, #FF9C00 at 0.01 at rest, 0.16 under the
     pointer or focus and 0.41 while the row's save is selected, with the
     white 0.50 rule at row 62 and its ends faded the same way. The focused row
     adds the orange inset of the home plates along its leading edge and foot.
-    The Strogg family lights its rows #FF9000, ruled in #FCFFC8."""
+    The Strogg family lights its rows #FF9000, ruled in #FCFFC8. A
+    `selectable` row's hover band gives way to its selection (bind_selected)."""
     top, bottom, rule = height * 3 / 64, height * 61 / 64, height * 62.5 / 64
     band = [(0, top), ({"fraction": 1}, top), ({"fraction": 1}, bottom), (0, bottom)]
     whole = {**absolute(left=0, top=0, width=width, height=height)}
@@ -234,7 +240,8 @@ def row_plates(ident: str, width: float, height: float, family: Family = MARINE)
         vector(f"{ident}-line", {**whole, "pointer-events": keyword("none")}, [
             path("fill", band, fill=linear((0, 0), ({"fraction": 1}, 0), row_light(0.01, family.light))),
             path("rule", [(0, rule), ({"fraction": 1}, rule)], closed=False, stroke=stroke(rule_paint, 1))]),
-        vector(f"{ident}-hover", {**whole, "opacity": number(0), "pointer-events": keyword("none")}, [
+        vector(f"{ident}-hover", {**whole, **({"display": keyword("block")} if selectable else {}), "opacity": number(0),
+                                  "pointer-events": keyword("none")}, [
             path("fill", band, fill=linear((0, 0), ({"fraction": 1}, 0), row_light(0.16, family.light)))]),
         vector(f"{ident}-selected", {**whole, "display": keyword("none"), "pointer-events": keyword("none")}, [
             path("fill", band, fill=linear((0, 0), ({"fraction": 1}, 0), row_light(0.41, family.light)))]),
@@ -242,6 +249,135 @@ def row_plates(ident: str, width: float, height: float, family: Family = MARINE)
             path("inset", [(0.75, top + 1), (0.75, bottom - 1.5), (width * 0.87, bottom - 1.5)], closed=False,
                  stroke=stroke(solid(rgb(family.hot)), 1.2))]),
     ]
+
+
+def grow_rows(doc: Document, column: dict) -> None:
+    """A list's rows follow the text size (section 2's reflow): above 100 %
+    each row is its 100 % height times the text size, its cells, lights and
+    rule with it, so the enlarged text keeps its line in its row and the list
+    scrolls through fewer rows at a time. A pager row's marker keeps its
+    size, centred in the grown row. Every binding gives the authored value at
+    100 % (check_text_bindings)."""
+    from build_retained_screens import TEXT, in_fractions, text_source, text_sum, text_times
+    text_source(doc)
+    for row in column["children"]:
+        height = row["properties"]["height"]["value"]
+        doc.bind(f"text.{row['id']}.height", row["id"], "height", text_times(height))
+        for child in row.get("children", []):
+            props = child.get("properties", {})
+            found = props.get("height") or {}
+            if found.get("unit") != "dp" or found.get("value") != height:
+                continue
+            if child["id"].endswith("-marker"):
+                doc.bind(f"text.{child['id']}.top", child["id"], "top",
+                         text_sum(props["top"]["value"], {"op": "*", "args": [height / 2, {"op": "-", "args": [TEXT, 1]}]}))
+                continue
+            if child.get("type") == "vector":
+                # The lights and the rule are drawn in fractions of the row.
+                in_fractions(child, props["width"]["value"], height)
+            elif child.get("type") == "text" and "row-" in child["id"]:
+                # A name or map past its column ends in an ellipsis.
+                props["text-overflow"] = keyword("clip")
+                doc.bind(f"text.{child['id']}.text-overflow", child["id"], "text-overflow",
+                         {"op": "select", "args": [{"op": ">", "args": [TEXT, 1]}, "ellipsis", "clip"]})
+            doc.bind(f"text.{child['id']}.height", child["id"], "height", text_times(height))
+
+
+def grow_details(doc: Document, parts: list, shot: str, error: str, lines: tuple) -> None:
+    """The selected item's detail lines under its picture follow the text
+    size, as the pause's level block's do. `lines` are the lines at 100 %,
+    each a tuple of the ids that share it (Load's date and time); above it
+    every id stands on a line of its own at the lines' pitch times the text
+    size, from the leading edge across the detail column, ending in an
+    ellipsis where a value runs past it, and the lines' foot stays over the
+    section plates. The picture gives them its room, shrinking about its top
+    leading corner, its aspect kept, to end where the first line starts; the
+    error strip stays on its foot and grows upward with its lines. Every
+    binding gives the authored value at 100 % (check_text_bindings). `parts`
+    holds those nodes."""
+    from build_retained_screens import LARGER, text_source, text_sum, text_times
+    text_source(doc)
+    nodes = {node["id"]: node for part in parts for node in walk(part)}
+
+    def prop(ident: str, key: str) -> float:
+        return nodes[ident]["properties"][key]["value"]
+
+    def larger(grown, authored):
+        return {"op": "select", "args": [LARGER, grown, authored]}
+    stacked = [ident for line in lines for ident in line]
+    pitch = prop(lines[1][0], "top") - prop(lines[0][0], "top")
+    foot = max(prop(ident, "top") + prop(ident, "height") for ident in stacked)
+    left = min(prop(ident, "left") for ident in stacked)
+    width = max(prop(ident, "left") + prop(ident, "width") for ident in stacked) - left
+    count = len(stacked)
+    for index, ident in enumerate(stacked):
+        height = prop(ident, "height")
+        # Line `index` of `count` above the foot, at the pitch the text sets.
+        doc.bind(f"text.{ident}.top", ident, "top", larger(text_sum(foot, text_times(-(height + (count - 1 - index) * pitch))),
+                                                           prop(ident, "top")))
+        doc.bind(f"text.{ident}.height", ident, "height", text_times(height))
+        if prop(ident, "left") != left:
+            doc.bind(f"text.{ident}.left", ident, "left", larger(left, prop(ident, "left")))
+        if prop(ident, "width") != width:
+            doc.bind(f"text.{ident}.width", ident, "width", larger(width, prop(ident, "width")))
+        doc.bind(f"text.{ident}.text-overflow", ident, "text-overflow", larger("ellipsis", "clip"))
+        nodes[ident]["properties"]["text-overflow"] = keyword("clip")
+    # The first line's top above 100 %, where the picture ends.
+    first = text_sum(foot, text_times(-(prop(stacked[0], "height") + (count - 1) * pitch)))
+    shot_top, shot_h = prop(f"{shot}-back", "top"), prop(f"{shot}-back", "height")
+    height = {"op": "max", "args": [0, text_sum(-shot_top, first)]}
+    scale = {"op": "/", "args": [height, shot_h]}
+    for ident in (f"{shot}-back", shot, f"{shot}-border"):
+        inset = shot_h - prop(ident, "height")          # the picture inside the frame's 1 u border
+        doc.bind(f"text.{ident}.height", ident, "height",
+                 larger({"op": "max", "args": [0, text_sum(-inset, height)]}, prop(ident, "height")))
+        doc.bind(f"text.{ident}.width", ident, "width",
+                 larger({"op": "max", "args": [0, text_sum(-inset, {"op": "*", "args": [prop(f"{shot}-back", "width"), scale]})]},
+                        prop(ident, "width")))
+    strip, reason = nodes[error]["properties"], nodes[f"{error}-text"]["properties"]
+    strip_h = strip["height"]["value"]
+    doc.bind(f"text.{error}.top", error, "top", larger(text_sum(shot_top, height, text_times(-strip_h)), strip["top"]["value"]))
+    doc.bind(f"text.{error}.height", error, "height", text_times(strip_h))
+    doc.bind(f"text.{error}-text.height", f"{error}-text", "height", text_times(reason["height"]["value"]))
+
+
+def grow_empty(doc: Document, empty: dict, keys: tuple, actions: tuple) -> None:
+    """An empty state's sentence (`{empty}-text`, one of `keys`) follows the
+    text size: its box takes the lines the running language's longest
+    sentence needs at the running size, never less than its authored box, and
+    its action plates (`actions`) move down by what it grew; its heading and
+    the plates' labels are furniture and keep their size."""
+    from build_retained_screens import (TEXT, fixed_text, per_language, text_buckets, text_source, text_sum, text_times,
+                                        wrapped_lines)
+    text_source(doc)
+    nodes = {node["id"]: node for node in walk(empty)}
+    sentence = nodes[f"{empty['id']}-text"]["properties"]
+    face, size, line = sentence["font-family"]["value"], sentence["font-size"]["value"], sentence["line-height"]["value"]
+    authored = sentence["height"]["value"]
+    counts = wrapped_lines(keys, face, size, sentence["width"]["value"])
+    lines = text_buckets({scale: per_language(doc, {language: found[scale] for language, found in counts.items()}) for scale in (1.5, 2)})
+    larger = {"op": ">", "args": [TEXT, 1]}
+    needed = {"op": "max", "args": [authored, text_times({"op": "*", "args": [lines, line]})]}
+    grown = {"op": "select", "args": [larger, needed, authored]}
+    doc.bind(f"text.{empty['id']}-text.height", f"{empty['id']}-text", "height", grown)
+    for ident in actions:
+        top = nodes[ident]["properties"]["top"]["value"]
+        doc.bind(f"text.{ident}.top", ident, "top", {"op": "select", "args": [larger, text_sum(top - authored, needed), top]})
+    fixed_text(doc, nodes[f"{empty['id']}-heading"])
+    for ident in actions:
+        fixed_text(doc, nodes[ident])
+    height = empty["properties"]["height"]["value"]
+    doc.bind(f"text.{empty['id']}.height", empty["id"], "height", {"op": "select", "args": [larger, text_sum(height - authored, needed),
+                                                                                               height]})
+
+
+def bind_selected(doc: Document, ident: str, chosen: dict) -> None:
+    """The row's selected band while `chosen` holds, in place of its hover
+    band: a row draws one band, the selection's first (Appendix B.1), so that
+    the focused row's orange text stays on the selection's light rather than
+    on the two bands together."""
+    doc.bind(f"{ident}-selected.display", f"{ident}-selected", "display", {"op": "select", "args": [chosen, "block", "none"]})
+    doc.bind(f"{ident}-hover.display", f"{ident}-hover", "display", {"op": "select", "args": [chosen, "none", "block"]})
 
 
 def row_states(doc: Document, ident: str, text_nodes: tuple, rest_colours: tuple, family: Family = MARINE) -> dict:
@@ -291,8 +427,7 @@ def save_row(doc: Document, index: int, prefix: str = "load", row_w: float = ROW
     save = {"op": "+", "args": [{"state": f"{prefix}.first"}, index]}
     doc.bind(f"{ident}.display", ident, "display",
              {"op": "select", "args": [{"op": "<", "args": [save, {"state": f"{prefix}.count"}]}, "block", "none"]})
-    doc.bind(f"{ident}-selected.display", f"{ident}-selected", "display",
-             {"op": "select", "args": [{"op": "==", "args": [{"state": f"{prefix}.selected"}, save]}, "block", "none"]})
+    bind_selected(doc, ident, {"op": "==", "args": [{"state": f"{prefix}.selected"}, save]})
     event = f"{prefix}Row{index}"
     doc.events[event] = [{"op": "if", "condition": {"op": "==", "args": [{"state": f"{prefix}.selected"}, save]},
                           "then": chosen if chosen is not None else [{"op": "action", "action": "save"}],
@@ -300,7 +435,7 @@ def save_row(doc: Document, index: int, prefix: str = "load", row_w: float = ROW
     ids = row_states(doc, ident, (f"{ident}-name", f"{ident}-location"), (name_tint, location_tint), family)
     return group(ident, {"position": keyword("relative"), "display": keyword("none"), "width": length(width), "height": length(height),
                          "flex-shrink": number(0)},
-                 [*row_plates(ident, width, height, family), name, location],
+                 [*row_plates(ident, width, height, family, selectable=True), name, location],
                  control={"role": "button", "label": PLACEHOLDER, "event": event, "states": ids,
                           **({"context": {"state": f"{key}.context"}} if guarded else {}),
                           "prompt": row_prompt(verb, {"op": "==", "args": [{"state": f"{prefix}.selected"}, save]})})
@@ -325,17 +460,59 @@ def pager_row(doc: Document, ident: str, key: str, action: str, shown: dict, row
                  control={"role": "button", "label": key, "action": action, "states": ids})
 
 
-def picture_frame(ident: str, left: float, top: float, width: float, height: float, frame: str = PICTURE) -> list:
+FRAME_CUTS = (8.0, 12.0)   # u: a picture frame's upper-leading and lower-trailing corner cuts
+
+
+def picture_frame(ident: str, left: float, top: float, width: float, height: float, frame: str = PICTURE,
+                  fit: str = "contain", accent: str = RAIL_DARK, strogg: bool = False) -> list:
     """The save's picture in the stock preview (load_mapshot): black 0.60
-    behind it and a 1 u #414624 border (`frame`), the picture fitted inside."""
+    behind it and a 1 u #414624 border (`frame`), the picture fitted inside.
+    A save's picture keeps its own shape (`fit` contain). A levelshot is a
+    square texture of a 4:3 picture, so a 4:3 frame of levelshots fills
+    (`fit` fill): contained, it stood square between two bars.
+
+    The stock rectangle takes the family's frame (user note, 11 November
+    2026): its upper-leading and lower-trailing corners are cut at 45
+    degrees (8 and 12 u; the Strogg family's 30-degree shoulders), the
+    picture cut with them by a mask, and each cut corner carries a rail in
+    `accent` that runs along the two edges it joins and fades out by their
+    middle, as a plate's rail does; the corner marker stands in the upper
+    trailing corner. Every point is a fraction of the frame, so the three
+    nodes still follow whatever sizes them."""
     box = absolute(left=U * left, top=U * top, width=U * width, height=U * height)
-    inner = [(0.75, 0.75), ({"fraction": 1, "dp": -0.75}, 0.75), ({"fraction": 1, "dp": -0.75}, {"fraction": 1, "dp": -0.75}),
-             (0.75, {"fraction": 1, "dp": -0.75})]
+    lean = STROGG_SHOULDER if strogg else 1.0
+    lead, trail = U * FRAME_CUTS[0], U * FRAME_CUTS[1]
+
+    def far(dp: float = 0.0) -> dict:
+        return {"fraction": 1, "dp": round(-dp, 3)} if dp else {"fraction": 1}
+
+    def outline(inset: float, nudge: float = 0.0) -> list:
+        """The cut rectangle `inset` dp inside the frame, its cuts `nudge` dp
+        further along the edges (a diagonal inset by `inset` meets them there)."""
+        a_x, a_y = round(lead * lean + nudge, 3), round(lead + nudge, 3)
+        b_x, b_y = round(trail * lean + nudge, 3), round(trail + nudge, 3)
+        return [(a_x, inset), (far(inset), inset), (far(inset), far(b_y)), (far(b_x), far(inset)), (inset, far(inset)), (inset, a_y)]
+
+    # The picture's box is 1 u inside the frame; its mask keeps it inside the
+    # border's inner edge along the cuts.
+    held = 1.5 * math.sqrt(2) - 2 * U
+    cut_a, cut_b = round(lead + held, 3), round(trail + held, 3)
+    mask = [(round(cut_a * lean, 3), 0), (far(), 0), (far(), far(cut_b)), (far(round(cut_b * lean, 3)), far()), (0, far()), (0, cut_a)]
+    middle_x, middle_y = {"fraction": 0.5}, {"fraction": 0.5}
+    fade = [(0, rgb(accent, 0.85)), (0.34, rgb(accent, 0)), (1, rgb(accent, 0))]
+    line = outline(0.75, 0.31)
+    lead_rail = path("rail-lead", [(0.75, middle_y), line[5], line[0], (middle_x, 0.75)], closed=False,
+                     stroke=stroke(linear((0, 0), ({"fraction": 0.5}, {"fraction": 0.9}), fade), 2.25))
+    trail_rail = path("rail-trail", [(far(0.75), middle_y), line[2], line[3], (middle_x, far(0.75))], closed=False,
+                      stroke=stroke(linear((far(), far()), ({"fraction": 0.5}, {"fraction": 0.1}), fade), 2.25))
+    mark = path("mark", [(far(4.5 + 7), 4.5), (far(4.5), 4.5), (far(4.5), 4.5 + 7)], fill=solid(rgb(accent, 0.8)))
+    shot = picture(ident, "", {**absolute(left=U * (left + 1), top=U * (top + 1), width=U * (width - 2), height=U * (height - 2))}, fit=fit)
+    shot["mask"] = {"paths": [path("cut", mask, fill=solid([1, 1, 1, 1]))]}
     return [
-        vector(f"{ident}-back", box, [path("back", [(0, 0), ({"fraction": 1}, 0), ({"fraction": 1}, {"fraction": 1}), (0, {"fraction": 1})],
-                                           fill=solid([0, 0, 0, 0.6]))]),
-        picture(ident, "", {**absolute(left=U * (left + 1), top=U * (top + 1), width=U * (width - 2), height=U * (height - 2))}, fit="contain"),
-        vector(f"{ident}-border", {**box, "pointer-events": keyword("none")}, [path("border", inner, stroke=stroke(solid(rgb(frame)), U * 1))]),
+        vector(f"{ident}-back", box, [path("back", outline(0), fill=solid([0, 0, 0, 0.6]))]),
+        shot,
+        vector(f"{ident}-border", {**box, "pointer-events": keyword("none")}, [
+            path("border", line, stroke=stroke(solid(rgb(frame)), U * 1)), lead_rail, trail_rail, mark]),
     ]
 
 
@@ -395,6 +572,17 @@ def newgame_width() -> float:
     marker before it and a 20 dp margin after it, never under 180 dp."""
     widest = max(text_width("marine", text, 20) for text in table_text("#str_200000").values())
     return max(180.0, round(widest + 30 + 20))
+
+
+def empty_clear(doc: Document, prefix: str, family: Family) -> dict:
+    """The empty state's action row while a filter hides every save (section
+    13.13): CLEAR FILTERS, the bottom band's plate, under the sentence."""
+    width = 24 + max(text_width("lowpixel", text, 14) for text in table_text("#str_231422").values()) / U
+    node = browser_button(doc, f"{prefix}-empty-clear", "#str_231422", "clearFilters", 0, 74, width, family)
+    node["properties"]["display"] = keyword("none")
+    doc.bind(f"{prefix}-empty-clear.display", f"{prefix}-empty-clear", "display",
+             {"op": "select", "args": [{"op": "!=", "args": [{"state": "browser.filter"}, 0]}, "block", "none"]})
+    return node
 
 
 def heading_face(family: Family) -> tuple:
@@ -563,7 +751,7 @@ def load_game_document(family: Family = MARINE) -> dict:
 
     # The leading side: the selected save's picture, its date and time, its
     # difficulty and play time, and the section plates.
-    shot_parts = picture_frame("load-shot", *PREVIEW, frame=family.frame)
+    shot_parts = picture_frame("load-shot", *PREVIEW, frame=family.frame, accent=family.rail, strogg=family.strogg)
     doc.bind("load-shot.image", "load-shot", "image", {"state": "load.shot"})
     error_box = absolute(left=U * ERROR_STRIP[0], top=U * ERROR_STRIP[1], width=U * ERROR_STRIP[2], height=U * ERROR_STRIP[3])
     error = group("load-error", {**error_box, "display": keyword("none"), "background-color": colour([0, 0, 0, 0.8])}, [
@@ -606,6 +794,11 @@ def load_game_document(family: Family = MARINE) -> dict:
                       family=family)
     column = group("load-column", {"position": keyword("relative"), "display": keyword("flex"), "flex-direction": keyword("column")},
                    [newer, *rows, older])
+    # Above 100 % text the rows grow with it (section 2's reflow); the
+    # headings, plates and filters are furniture and keep their size.
+    grow_rows(doc, column)
+    for node in [*headings, *plates]:
+        fixed_text(doc, node)
     viewport = group("load-list", {**absolute(left=U * LIST_LEFT, top=U * LIST_TOP, width=U * ROW_W, height=U * LIST_H),
                                    "overflow": keyword("auto")}, [column])
     # The bar's trough sits in the list's last 16 u, where the stock bar ran.
@@ -622,14 +815,19 @@ def load_game_document(family: Family = MARINE) -> dict:
               **typeface(family.face, 20, U * 16, empty_heading_tint(family)), "white-space": keyword("nowrap")}),
         label("load-empty-text", "#str_231101", {**absolute(left=0, top=U * 32, width=U * ROW_W, height=U * 36),
               **typeface("lowpixel", 17, 22, family.tint(0.8)), "white-space": keyword("normal"), "overflow": keyword("hidden")}),
-        newgame,
+        newgame, empty_clear(doc, "load", family),
     ])
     doc.bind("load-empty.display", "load-empty", "display",
              {"op": "select", "args": [{"op": "==", "args": [{"state": "load.count"}, 0]}, "block", "none"]})
+    grow_empty(doc, empty, ("#str_231101", "#str_231424"), ("load_newgame", "load-empty-clear"))
+    grow_details(doc, [*shot_parts, error, date, time_node, skill, played], "load-shot", "load-error",
+                 (("load-date", "load-time"), ("load-skill",), ("load-played",)))
     doc.bind("load_newgame.display", "load_newgame", "display", {"op": "select", "args": [
         {"op":"||", "args":[{"state":"load.ingame"},{"op":"!=", "args":[{"state":"browser.filter"},0]}]}, "none", "block"]})
 
     toolbar = save_browser(doc, "load", LIST_LEFT, ROW_W, family)
+    for node in toolbar:
+        fixed_text(doc, node)
     back = page_prompts(doc, "load_back", action="back", verbs=(VERB_LOAD, VERB_DELETE), **family.prompts())
     # The plates show at once, under the title the home carried; the panel
     # and the backing fade in over 150 ms (content.in), as a stock page's do.
@@ -661,7 +859,178 @@ def load_game_document(family: Family = MARINE) -> dict:
     doc.events["pagedNewer"] = [{"op": "focus", "control": f"row-{ROWS - 1}"}]
     root = group("screen", {**FULL, "font-family": font("marine"), "font-size": length(16), "color": colour([1, 1, 1, 0.8])},
                  [backing(), stage, modal])
-    return doc.build(root)
+    return tall_load_page(fit_narrow(doc.build(root), pages=True, stretch=("load-list",)))
+
+
+# Tall views (retained_tall): the filters under the band, then on the Load
+# page the selected save's picture, its details and the LOAD GAME and DELETE
+# plates beside it, then the headings and the list across the column to the
+# bottom band. A row takes two lines there, 1.6 times the landscape size: the
+# save's name, and under it its location. The picture and details grow as
+# much, the plates 1.3 times so that they fit beside the picture. The Demos
+# page builds on the same parts.
+TALL_TOP = 80.0                                # dp: the filters, under the band
+TALL_GROW = 1.6
+TALL_PLATES = 1.3
+TALL_PLATE_PITCH = 64.0                        # dp: the plates beside the picture
+TALL_SAVE_FOOT = 1.2                           # the Save page's name and SAVE GAME
+TALL_FOOT_BOTTOM = 72.0                        # dp: SAVE GAME, over the prompt bar
+# A row's cells in a tall view, a line at a time: (cell, left, width), the
+# left and width as fractions of the list's width.
+SAVE_LINES = ((("name", 0.0, 1.0),), (("location", 0.0, 1.0),))
+
+
+def tall_list(tall, prefix: str, lines: tuple, list_w: float, heads: dict, top: float, shift: dict | None = None,
+              height: dict | None = None, head_ids: dict | None = None) -> float:
+    """The list's headings from `top`, a line for each of the row's lines,
+    and its rows in those lines across `list_w` dp with its scrollbar beside
+    it; returns the list's top. `heads` gives each heading's landscape place
+    (u) by cell, `head_ids` the headings' ids where they are not
+    {prefix}-head-{cell}. `shift` moves the tops (block()), and a list whose
+    viewport does not stretch with the view takes `height`."""
+    from build_retained_screens import text_times
+    from retained_tall import MARGIN
+    line, head_line, inset = U * ROW_H * TALL_GROW, U * 14 * TALL_GROW, U * 4 * TALL_GROW
+    for number, cells in enumerate(lines):
+        for cell, left, width in cells:
+            ident = (head_ids or {}).get(cell, f"{prefix}-head-{cell}")
+            tall.block((ident,), heads[cell], (MARGIN + left * list_w, top + number * head_line), TALL_GROW, shift)
+            tall.set(ident, "width", width * list_w - inset)
+    rule_top = top + len(lines) * head_line + 4
+    tall.bind(f"{prefix}-rule", "left", MARGIN)
+    tall.top(f"{prefix}-rule", rule_top, shift)
+    tall.bind(f"{prefix}-rule", "width", list_w)
+    list_top = rule_top + 6
+    tall.bind(f"{prefix}-list", "left", MARGIN)
+    tall.top(f"{prefix}-list", list_top, shift)
+    tall.bind(f"{prefix}-list", "width", list_w)
+    if height is not None:
+        tall.bind(f"{prefix}-list", "height", height)
+        tall.bind(f"{prefix}_scroll", "height", height)
+    tall.grow(f"{prefix}-column", TALL_GROW)
+    for ident in [f"row-{index}" for index in range(ROWS)] + ["page-newer", "page-older"]:
+        if ident not in tall.nodes:
+            continue
+        row = ident.startswith("row-")
+        height = len(lines) * line if row else line
+        # Rows that follow the text size (grow_rows) keep following it here.
+        grown = (lambda length: text_times(round(length, 4))) if (ident, "height") in tall.text_sized else (lambda length: length)
+        for node in (ident, f"{ident}-line", f"{ident}-hover", f"{ident}-selected", f"{ident}-focus"):
+            tall.set(node, "width", list_w)
+            tall.set(node, "height", grown(height))
+        if not row:
+            tall.set(f"{ident}-label", "width", list_w - U * 18 * TALL_GROW)
+            if (f"{ident}-marker", "top") in tall.text_sized:
+                # The grown marker stays centred in the grown row.
+                tall.set(f"{ident}-marker", "top", {"op": "*", "args": [round(line / 2, 4),
+                                                                        {"op": "-", "args": [{"state": "view.text"}, 1]}]})
+            continue
+        for number, cells in enumerate(lines):
+            for cell, left, width in cells:
+                tall.set(f"{ident}-{cell}", "left", inset + left * list_w)
+                tall.set(f"{ident}-{cell}", "top", grown(number * line) if number else number * line)
+                tall.set(f"{ident}-{cell}", "width", width * list_w - 2 * inset)
+    tall.bind(f"{prefix}_scroll", "left", MARGIN + list_w + 4)
+    tall.top(f"{prefix}_scroll", list_top, shift)
+    return list_top
+
+
+def tall_filters(tall, ids: tuple, origin: tuple, room: float) -> None:
+    """The list's filter, sort or tag plates under the band, grown as the
+    rows where they fit across `room` dp, which their landscape width in u
+    (`origin`, `span`) tells."""
+    from retained_tall import MARGIN
+    tall.block(ids, (U * origin[0], U * origin[1]), (MARGIN, TALL_TOP), min(TALL_GROW, room / (U * origin[2])))
+
+
+def tall_detail(tall, prefix: str, picture: tuple, details: tuple, detail_origin: tuple, plates: tuple) -> float:
+    """The selected item's picture with its frame and error strip at the
+    column's start, its detail lines and section plates beside it; returns
+    where the picture ends."""
+    from retained_tall import MARGIN
+    picture_top = TALL_TOP + 70
+    tall.block((f"{prefix}-shot-back", f"{prefix}-shot", f"{prefix}-shot-border", f"{prefix}-error"), (U * picture[0], U * picture[1]),
+               (MARGIN, picture_top), TALL_GROW)
+    beside = MARGIN + U * picture[2] * TALL_GROW + 24
+    factor = TALL_GROW * 0.97
+    tall.block(details, (U * detail_origin[0], U * detail_origin[1]), (beside + 12, picture_top + 6), factor)
+    if (details[0], "top") in tall.text_sized:
+        # Lines that follow the text size in other views (grow_details) keep
+        # the tall view's own size here, beside the picture, as the settings
+        # rows do: the plates under them leave no room to grow.
+        from build_retained_screens import TEXT
+        def kept(ident: str, key: str, value: float) -> None:
+            tall.set(ident, key, value)
+        def lettered(ident: str, scale: float = factor) -> None:
+            for key in ("font-size", "line-height"):
+                tall.set(ident, key, {"op": "/", "args": [round(tall.dp(ident, key) * scale, 4), TEXT]})
+        for ident in details:
+            kept(ident, "top", picture_top + 6 + (tall.dp(ident, "top") - U * detail_origin[1]) * factor)
+            kept(ident, "left", beside + 12 + (tall.dp(ident, "left") - U * detail_origin[0]) * factor)
+            for key in ("width", "height"):
+                kept(ident, key, tall.dp(ident, key) * factor)
+            lettered(ident)
+        for ident in (f"{prefix}-shot-back", f"{prefix}-shot", f"{prefix}-shot-border"):
+            for key in ("width", "height"):
+                kept(ident, key, tall.dp(ident, key) * TALL_GROW)
+        error = f"{prefix}-error"
+        kept(error, "top", picture_top + (tall.dp(error, "top") - U * picture[1]) * TALL_GROW)
+        kept(error, "height", tall.dp(error, "height") * TALL_GROW)
+        kept(f"{error}-text", "height", tall.dp(f"{error}-text", "height") * TALL_GROW)
+        lettered(f"{error}-text", TALL_GROW)
+    for index, (ident, _key, left, top, _action) in enumerate(plates):
+        tall.block((ident,), (U * left, U * top), (beside, picture_top + 100 + index * TALL_PLATE_PITCH), TALL_PLATES)
+    return picture_top + U * picture[3] * TALL_GROW
+
+
+def tall_empty(tall, prefix: str, origin: tuple, top: float, list_w: float) -> None:
+    """The empty state in the list's place, grown as the rows."""
+    from retained_tall import MARGIN
+    tall.block((f"{prefix}-empty",), (U * origin[0], U * origin[1]), (MARGIN, top), TALL_GROW)
+    for part in (f"{prefix}-empty", f"{prefix}-empty-heading", f"{prefix}-empty-text"):
+        tall.set(part, "width", list_w)
+
+
+def tall_load_page(result: dict) -> dict:
+    # retained_tall reaches this module through the settings rows.
+    from retained_tall import CONTENT_W, TallLayout
+    tall = TallLayout(result)
+    list_w = CONTENT_W - 40                      # dp: the scrollbar beside it
+    tall_filters(tall, ("browser-manual", "browser-automatic", "browser-sort"), (LIST_LEFT, 37, ROW_W), list_w)
+    below = tall_detail(tall, "load", PREVIEW, ("load-date", "load-time", "load-skill", "load-played"), (DETAIL_LEFT, DATE_TOP), PLATES)
+    heads = {"name": (U * LIST_LEFT, U * HEAD_TOP), "location": (U * (LIST_LEFT + LOCATION_X - 1), U * HEAD_TOP)}
+    list_top = tall_list(tall, "load", SAVE_LINES, list_w, heads, below + 30)
+    tall_empty(tall, "load", (LIST_LEFT, LIST_TOP), list_top, list_w)
+    tall.dialogs(TALL_GROW)
+    tall.shade("load-backing", BACKING_ALPHA)
+    return result
+
+
+def tall_save_page(result: dict) -> dict:
+    """The Save page in a tall view: the filters, the headings and the list in
+    two-line rows down to the name and, under it, SAVE GAME at the column's
+    end, over the bottom band. Those two take a line each, 1.2 times the
+    landscape size, since they no longer fit beside each other."""
+    from retained_tall import CONTENT_W, MARGIN, TallLayout
+    tall = TallLayout(result)
+    list_w = CONTENT_W - 40
+    tall_filters(tall, ("browser-manual", "browser-automatic", "browser-sort"), (SAVE_LIST_LEFT, 37, SAVE_ROW_W), list_w)
+    heads = {"name": (U * SAVE_LIST_LEFT, U * SAVE_HEAD_TOP), "location": (U * (SAVE_LIST_LEFT + LOCATION_X - 1), U * SAVE_HEAD_TOP)}
+    list_top = tall_list(tall, "save", SAVE_LINES, list_w, heads, TALL_TOP + 60)
+    tall_empty(tall, "save", (SAVE_LIST_LEFT, SAVE_LIST_TOP), list_top, list_w)
+    place = lambda ident: (tall.dp(ident, "left"), tall.dp(ident, "bottom"))  # noqa: E731
+    go_h = tall.dp("save_go", "height") * TALL_SAVE_FOOT
+    tall.block_bottom(("save_go",), place("save_go"), (CANVAS_W - MARGIN - tall.dp("save_go", "width") * TALL_SAVE_FOOT, TALL_FOOT_BOTTOM),
+                      TALL_SAVE_FOOT)
+    plate_bottom = TALL_FOOT_BOTTOM + go_h + 4
+    tall.block_bottom(("save-name-plate", "save-name"), place("save-name-plate"), (tall.dp("save-name-plate", "left"), plate_bottom),
+                      TALL_SAVE_FOOT)
+    list_foot = plate_bottom + tall.dp("save-name-plate", "height") * TALL_SAVE_FOOT + 6
+    for ident in ("save-list", "save_scroll"):
+        tall.bind(ident, "bottom", list_foot)
+    tall.dialogs(TALL_GROW)
+    tall.shade("save-backing", BACKING_ALPHA)
+    return result
 
 
 # The Save Game page: the stock p_savegame (section 9 "Save and load"). The
@@ -845,20 +1214,26 @@ def save_game_document(family: Family = MARINE) -> dict:
                       family=family)
     column = group("save-column", {"position": keyword("relative"), "display": keyword("flex"), "flex-direction": keyword("column")},
                    [newer, *rows, older])
+    # Above 100 % text the rows grow with it (section 2's reflow); the
+    # headings, filters and SAVE GAME are furniture and keep their size.
+    grow_rows(doc, column)
     viewport = group("save-list", {**absolute(left=U * SAVE_LIST_LEFT, top=U * SAVE_LIST_TOP, width=U * SAVE_ROW_W, height=U * SAVE_LIST_H),
                                    "overflow": keyword("auto")}, [column])
     scrollbar = objectives_scrollbar(doc, "save_scroll", "save-list", family.rule, family.hot, U * (SAVE_LIST_LEFT + SAVE_ROW_W + 8) - 18,
                                      U * SAVE_LIST_TOP, U * SAVE_LIST_H, line_step=U * ROW_H, key="#str_200003")
-    # No saves yet: the empty state of section 13.13 in the list's place.
-    empty = group("save-empty", {**absolute(left=U * SAVE_LIST_LEFT, top=U * SAVE_LIST_TOP, width=U * SAVE_ROW_W, height=U * 80),
+    # No saves yet: the empty state of section 13.13 in the list's place;
+    # while a filter hides every save, CLEAR FILTERS under it.
+    empty = group("save-empty", {**absolute(left=U * SAVE_LIST_LEFT, top=U * SAVE_LIST_TOP, width=U * SAVE_ROW_W, height=U * 110),
                                  "display": keyword("none")}, [
         label("save-empty-heading", "#str_231100", {**absolute(left=0, top=U * 10, width=U * SAVE_ROW_W, height=U * 16),
               **typeface(family.face, 20, U * 16, empty_heading_tint(family)), "white-space": keyword("nowrap")}),
         label("save-empty-text", "#str_231101", {**absolute(left=0, top=U * 32, width=U * SAVE_ROW_W, height=U * 36),
               **typeface("lowpixel", 17, 22, family.tint(0.8)), "white-space": keyword("normal"), "overflow": keyword("hidden")}),
+        empty_clear(doc, "save", family),
     ])
     doc.bind("save-empty.display", "save-empty", "display",
              {"op": "select", "args": [{"op": "==", "args": [{"state": "save.count"}, 0]}, "block", "none"]})
+    grow_empty(doc, empty, ("#str_231101", "#str_231424"), ("save-empty-clear",))
 
     # Under the list: the name on its plate, then SAVE GAME, which needs a
     # name, entered or typed.
@@ -868,6 +1243,9 @@ def save_game_document(family: Family = MARINE) -> dict:
              {"op": "||", "args": [{"op": "!=", "args": [{"state": "save.name"}, ""]}, {"state": "ui.numberDraftsPending"}]})
     field = name_field(doc, family)
     toolbar = save_browser(doc, "save", SAVE_LIST_LEFT, SAVE_ROW_W, family)
+    # The name field keeps its size on its plate, under the list.
+    for node in [*headings, save_plate, field, *toolbar]:
+        fixed_text(doc, node)
     back = page_prompts(doc, "save_back", action="back", verbs=(VERB_SAVE,), **family.prompts())
     # SAVE GAME follows the panel, whose full-size box would take its hits.
     panel = group("save-panel", {**FULL, "opacity": number(1)}, [*headings, viewport, scrollbar, empty, name_plate(family), field, back, *toolbar])
@@ -898,7 +1276,7 @@ def save_game_document(family: Family = MARINE) -> dict:
     doc.events["pagedNewer"] = [{"op": "focus", "control": f"row-{ROWS - 1}"}]
     root = group("screen", {**FULL, "font-family": font("marine"), "font-size": length(16), "color": colour([1, 1, 1, 0.8])},
                  [backing("save-backing"), stage, overwrite, notice])
-    return doc.build(root)
+    return tall_save_page(fit_narrow(doc.build(root), pages=True, stretch=("save-list",)))
 
 
 def walk(node: dict):

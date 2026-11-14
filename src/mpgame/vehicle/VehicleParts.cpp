@@ -98,7 +98,12 @@ rvVehiclePart::Save
 ================
 */
 void rvVehiclePart::Save ( idSaveGame* savefile ) const {
-	savefile->Write( &fl, sizeof( fl ) );
+	// One bit per flag in declaration order: the bytes a raw copy of the struct wrote.
+	static_assert( sizeof( fl ) == ( 5 + 7 ) / 8, "flag struct layout changed" );
+	const bool flBits[] = {
+		fl.active, fl.left, fl.front, fl.useCenterMass, fl.useViewAxis
+	};
+	SaveCodec_WriteFlagBytes( *savefile, flBits );
 
 	savefile->WriteDict ( &spawnArgs );
 	parent.Save ( savefile );
@@ -119,7 +124,13 @@ rvVehiclePart::Restore
 void rvVehiclePart::Restore	( idRestoreGame* savefile ) {
 	int temp;
 	
-	savefile->Read( &fl, sizeof( fl ) );
+	bool flBits[ 5 ];
+	SaveCodec_ReadFlagBytes( *savefile, flBits );
+	fl.active = flBits[ 0 ];
+	fl.left = flBits[ 1 ];
+	fl.front = flBits[ 2 ];
+	fl.useCenterMass = flBits[ 3 ];
+	fl.useViewAxis = flBits[ 4 ];
 
 	savefile->ReadDict ( &spawnArgs );
 	parent.Restore ( savefile );
@@ -127,6 +138,9 @@ void rvVehiclePart::Restore	( idRestoreGame* savefile ) {
 	savefile->ReadInt ( soundChannel );
 
 	savefile->ReadInt ( temp );
+	if ( !parent || temp < 0 || temp >= parent->GetNumPositions() ) {
+		savefile->Error( "rvVehiclePart::Restore: invalid parent or position %d", temp );
+	}
 	position = parent->GetPosition ( temp );
 	
 	savefile->ReadVec3 ( worldOrigin );
@@ -1010,11 +1024,36 @@ void rvVehicleWeapon::UpdateCursorGUI ( idUserInterface* gui ) const {
 			material->SetSort( SS_GUI );
 		}			
 		
-		gui->SetStateString ( "crossColor", g_crosshairColor.GetString() );
+		gui->SetStateString ( "crossColor", rvAnimatedCrosshair::CursorColor( spawnArgs.GetString ( "mtr_crosshair" ) ) );
 		gui->SetStateInt ( "crossOffsetX", spawnArgs.GetInt ( "crosshairOffsetX", "0" ) );
 		gui->SetStateInt ( "crossOffsetY", spawnArgs.GetInt ( "crosshairOffsetY", "0" ) ); 			
  		gui->StateChanged ( gameLocal.time );
 	//}
+}
+
+/*
+=====================
+rvVehicleWeapon::GetCrosshairSignals
+
+openQ4: presentation only, read on drawn frames by the animated crosshair.
+A gun that fires a magazine and then recharges reports the recharge as a
+reload it can measure.
+=====================
+*/
+void rvVehicleWeapon::GetCrosshairSignals( crosshairSignals_t &signals ) const {
+	signals.design = spawnArgs.GetString( "mtr_crosshair" );
+	signals.weaponKey = 0x10000 + (int)( ( (size_t)this >> 4 ) & 0xffff );
+	signals.raised = true;
+	signals.nextAttackTime = nextFireTime;
+	if ( currentAmmo >= 0 && ammoPerCharge > 0 ) {
+		signals.clip = currentAmmo;
+		signals.clipSize = ammoPerCharge;
+		if ( currentAmmo == 0 && chargeTime > 0 ) {
+			signals.reloading = true;
+			signals.reloadProgress = GetCurrentCharge();
+		}
+	}
+	signals.lock = targetEnt.IsValid() ? 1.0f : 0.0f;
 }
 
 /*

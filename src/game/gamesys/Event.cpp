@@ -9,6 +9,7 @@ Event are used for scheduling tasks and for linking script commands.
 
 
 #include "../Game_local.h"
+#include <memory>
 
 #define MAX_EVENTSPERFRAME			8192		// Upped from 4096
 //#define CREATE_EVENT_CODE
@@ -65,7 +66,7 @@ static size_t idEvent_GetLegacyArgLayout( const idEventDef *eventdef, size_t off
 	return size;
 }
 
-static void idEvent_ConvertLegacyRawArgs( const idEventDef *eventdef, byte *dest, const byte *source,
+static void idEvent_ConvertLegacyRawArgs( idRestoreGame *savefile, const idEventDef *eventdef, byte *dest, const byte *source,
 		const size_t legacyOffsets[ D_EVENT_MAXARGS ] ) {
 	const char *formatspec = eventdef->GetArgFormat();
 
@@ -86,15 +87,33 @@ static void idEvent_ConvertLegacyRawArgs( const idEventDef *eventdef, byte *dest
 			copySize = E_EVENT_SIZEOF_VEC;
 			break;
 		case D_EVENT_STRING:
+			if ( memchr( sourcePtr, '\0', MAX_STRING_LEN ) == NULL ) {
+				savefile->Error( "idEvent::Restore: unterminated legacy string on arg %d of event '%s'", i, eventdef->GetName() );
+			}
 			copySize = MAX_STRING_LEN;
 			break;
 		case D_EVENT_TRACE: {
+			if ( *sourcePtr > 1 ) {
+				savefile->Error( "idEvent::Restore: invalid legacy trace flag on arg %d of event '%s'", i, eventdef->GetName() );
+			}
 			const bool hasTrace = *sourcePtr != 0;
 			*reinterpret_cast<bool *>( destPtr ) = hasTrace;
 			if ( hasTrace ) {
 				memcpy( destPtr + EVENT_TRACE_DATA_OFFSET, sourcePtr + sizeof( bool ), sizeof( trace_t ) );
 				memcpy( destPtr + EVENT_TRACE_MATERIAL_OFFSET,
 					sourcePtr + sizeof( bool ) + sizeof( trace_t ), MAX_STRING_LEN );
+				trace_t *trace = reinterpret_cast<trace_t *>( destPtr + EVENT_TRACE_DATA_OFFSET );
+				if ( trace->c.material != NULL ) {
+					const char *materialName = reinterpret_cast<const char *>( destPtr + EVENT_TRACE_MATERIAL_OFFSET );
+					if ( memchr( materialName, '\0', MAX_STRING_LEN ) == NULL ) {
+						savefile->Error( "idEvent::Restore: unterminated legacy trace material on arg %d of event '%s'", i, eventdef->GetName() );
+					}
+					// Repair the saved address before an immediate resave can use it.
+					trace->c.material = declManager->FindMaterial( materialName, true );
+				}
+				// The raw format saved no material-type name or hit-map coordinates.
+				// Its old address cannot survive a load; use the material's base type.
+				trace->c.materialType = trace->c.material != NULL ? trace->c.material->GetMaterialType() : NULL;
 			}
 			break;
 		}
@@ -467,6 +486,12 @@ idEvent *idEvent::Alloc( const idEventDef *evdef, int numargs, va_list args ) {
 	const char	*materialName;
 
 	if ( FreeEvents.IsListEmpty() ) {
+		// Map shutdown clears the whole queue, so an event posted while the map
+		// is torn down would never run. Dropping it keeps a full queue, which a
+		// refused load can leave behind, from raising a second error in teardown.
+		if ( gameLocal.GameState() == GAMESTATE_SHUTDOWN ) {
+			return NULL;
+		}
 		WriteDebugInfo( );
 		gameLocal.Error( "idEvent::Alloc : No more free events for '%s' event.", evdef->GetName() );
 	}
@@ -953,6 +978,7 @@ void idEvent::Restore( idRestoreGame *savefile ) {
 	int		argsize;
 	idStr	name;
 	idEvent	*event;
+	int		previousTime = 0;
 
 	savefile->ReadInt( num );
 	if ( num < 0 || num > MAX_EVENTS ) {
@@ -969,6 +995,12 @@ void idEvent::Restore( idRestoreGame *savefile ) {
 		event->eventNode.AddToEnd( EventQueue );
 
 		savefile->ReadInt( event->time );
+		// ServiceEvents stops at the first future event, so preserve the
+		// chronological queue invariant maintained by Schedule.
+		if ( i > 0 && event->time < previousTime ) {
+			savefile->Error( "idEvent::Restore: event %d is out of order (%d after %d)", i, event->time, previousTime );
+		}
+		previousTime = event->time;
 
 		// read the event name
 		savefile->ReadString( name );
@@ -987,6 +1019,9 @@ void idEvent::Restore( idRestoreGame *savefile ) {
 		savefile->ReadObject( event->object, *event->typeinfo, event->eventdef->GetName() );
 		if ( event->object == NULL ) {
 			savefile->Error( "idEvent::Restore: event '%s' has a NULL target object", event->eventdef->GetName() );
+		}
+		if ( !event->object->RespondsTo( *event->eventdef ) ) {
+			savefile->Error( "idEvent::Restore: target class '%s' does not support event '%s'", event->typeinfo->classname, event->eventdef->GetName() );
 		}
 
 		// read the args
@@ -1024,21 +1059,23 @@ void idEvent::Restore( idRestoreGame *savefile ) {
 				savefile->Error( "idEvent::Restore: event data is too large (%zu bytes) on event '%s'", eventArgSize, event->eventdef->GetName() );
 				throw idAllocError( "restored legacy idEvent data exceeds the 32-bit heap limit" );
 			}
-			byte *legacyData = static_cast<byte *>( Mem_Alloc( static_cast<size_t>( argsize ), MA_EVENT ) );
+			// Queue cleanup owns event->data. The legacy conversion buffer must
+			// also unwind if reading or allocating the final arguments fails.
+			const auto freeLegacyData = []( byte *data ) { Mem_Free( data ); };
+			std::unique_ptr<byte, decltype( freeLegacyData )> legacyData(
+				static_cast<byte *>( Mem_Alloc( static_cast<size_t>( argsize ), MA_EVENT ) ), freeLegacyData );
 			if ( legacyData == NULL ) {
 				savefile->Error( "idEvent::Restore: failed to allocate %d bytes for legacy event '%s'", argsize, event->eventdef->GetName() );
 				throw idAllocError( "legacy idEvent data allocation failed" );
 			}
-			savefile->Read( legacyData, argsize );
+			savefile->Read( legacyData.get(), argsize );
 			event->data = eventDataAllocator.Alloc( static_cast<int>( eventArgSize ) );
 			if ( event->data == NULL ) {
-				Mem_Free( legacyData );
 				savefile->Error( "idEvent::Restore: failed to allocate %zu bytes on legacy event '%s'", eventArgSize, event->eventdef->GetName() );
 				throw idAllocError( "restored legacy idEvent data allocation failed" );
 			}
 			memset( event->data, 0, eventArgSize );
-			idEvent_ConvertLegacyRawArgs( event->eventdef, event->data, legacyData, legacyOffsets );
-			Mem_Free( legacyData );
+			idEvent_ConvertLegacyRawArgs( savefile, event->eventdef, event->data, legacyData.get(), legacyOffsets );
 		} else {
 			event->data = NULL;
 		}

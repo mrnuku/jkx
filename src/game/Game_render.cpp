@@ -908,6 +908,11 @@ void idGameLocal::ShutdownGameRenderSystem( void ) {
 			renderSystem->DestroyRenderTexture( gameRender.temporalHistoryRT[i] );
 			gameRender.temporalHistoryRT[i] = NULL;
 		}
+		// the other VR eye's history
+		if ( gameRender.storedTemporalHistoryRT[i] != NULL ) {
+			renderSystem->DestroyRenderTexture( gameRender.storedTemporalHistoryRT[i] );
+			gameRender.storedTemporalHistoryRT[i] = NULL;
+		}
 	}
 
 	if ( gameRender.forwardRenderPassRT != NULL ) {
@@ -931,6 +936,7 @@ void idGameLocal::ShutdownGameRenderSystem( void ) {
 	gameRender.postProcessAvailable = false;
 	gameRender.smaaAvailable = false;
 	gameRender.forwardRenderSamples = 0;
+	gameRender.forwardRenderRequestedSamples = 0;
 	gameRender.hdrSceneTarget = false;
 	gameRender.renderTargetWidth = 0;
 	gameRender.renderTargetHeight = 0;
@@ -939,6 +945,13 @@ void idGameLocal::ShutdownGameRenderSystem( void ) {
 	gameRender.temporalHistoryReadIndex = 0;
 	gameRender.temporalHistoryGeneration = 0;
 	gameRender.temporalHistoryValid = false;
+	gameRender.temporalHistorySlot = 0;
+	gameRender.storedTemporalHistoryRT[0] = gameRender.storedTemporalHistoryRT[1] = NULL;
+	gameRender.storedTemporalHistoryWidth = 0;
+	gameRender.storedTemporalHistoryHeight = 0;
+	gameRender.storedTemporalHistoryReadIndex = 0;
+	gameRender.storedTemporalHistoryGeneration = 0;
+	gameRender.storedTemporalHistoryValid = false;
 	gameRender.videoRestartCount = ( renderSystem != NULL ) ? renderSystem->GetVideoRestartCount() : 0;
 	gameRender.postAAWarningState = OPENQ4_POST_AA_WARNING_NONE;
 }
@@ -1068,8 +1081,9 @@ static bool openQ4_SynchronizeTemporalHistory(
 		}
 		if ( history == NULL ) {
 			resourcesChanged = true;
+			// a VR frame's right eye keeps images of its own (VR-05)
 			history = openQ4_CreateTemporalHistoryRenderTarget(
-				i,
+				gameRender.temporalHistorySlot * 2 + i,
 				presentation.outputWidth,
 				presentation.outputHeight );
 		}
@@ -1229,6 +1243,11 @@ idGameLocal::InitGameRenderSystem
 void idGameLocal::InitGameRenderSystem(void) {
 	ShutdownGameRenderSystem();
 
+	// Record the request before any early return, so RenderScene's check for a
+	// changed request cannot ask for the same rebuild on every frame.
+	const int requestedMsaaSamples = Max( 0, cvarSystem->GetCVarInteger( "r_multiSamples" ) );
+	gameRender.forwardRenderRequestedSamples = requestedMsaaSamples;
+
 	if ( !renderSystem->IsOpenGLRunning() ) {
 		return;
 	}
@@ -1238,7 +1257,6 @@ void idGameLocal::InitGameRenderSystem(void) {
 	const renderPresentationState_t presentation = openQ4_GetPresentationState();
 	const int targetWidth = presentation.sceneWidth;
 	const int targetHeight = presentation.sceneHeight;
-	const int requestedMsaaSamples = Max( 0, cvarSystem->GetCVarInteger( "r_multiSamples" ) );
 	gameRender.hdrSceneTarget = openQ4_HDRSceneTargetRequested();
 
 	gameRender.forwardRenderPassRT = openQ4_CreateForwardRenderTarget(
@@ -1361,6 +1379,44 @@ void idGameLocal::ResizeRenderTextures(int width, int height) {
 
 /*
 ====================
+idGameLocal::SelectTemporalHistorySlot
+
+openQ4 VR-05: a VR frame renders each eye through the same scene chain, and
+temporal AA reprojects each from its own previous frame. The history the
+active slot renders with lives in gameRender's temporalHistory fields; the
+other slot's waits in its stored fields, and the two trade places here.
+====================
+*/
+void idGameLocal::SelectTemporalHistorySlot( int slot ) {
+	slot = slot == 1 ? 1 : 0;
+	if ( slot == gameRender.temporalHistorySlot ) {
+		return;
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		idRenderTexture *saved = gameRender.temporalHistoryRT[i];
+		gameRender.temporalHistoryRT[i] = gameRender.storedTemporalHistoryRT[i];
+		gameRender.storedTemporalHistoryRT[i] = saved;
+	}
+	const int savedWidth = gameRender.temporalHistoryWidth;
+	const int savedHeight = gameRender.temporalHistoryHeight;
+	const int savedReadIndex = gameRender.temporalHistoryReadIndex;
+	const unsigned int savedGeneration = gameRender.temporalHistoryGeneration;
+	const bool savedValid = gameRender.temporalHistoryValid;
+	gameRender.temporalHistoryWidth = gameRender.storedTemporalHistoryWidth;
+	gameRender.temporalHistoryHeight = gameRender.storedTemporalHistoryHeight;
+	gameRender.temporalHistoryReadIndex = gameRender.storedTemporalHistoryReadIndex;
+	gameRender.temporalHistoryGeneration = gameRender.storedTemporalHistoryGeneration;
+	gameRender.temporalHistoryValid = gameRender.storedTemporalHistoryValid;
+	gameRender.storedTemporalHistoryWidth = savedWidth;
+	gameRender.storedTemporalHistoryHeight = savedHeight;
+	gameRender.storedTemporalHistoryReadIndex = savedReadIndex;
+	gameRender.storedTemporalHistoryGeneration = savedGeneration;
+	gameRender.storedTemporalHistoryValid = savedValid;
+	gameRender.temporalHistorySlot = slot;
+}
+
+/*
+====================
 idGameLocal::RenderScene
 ====================
 */
@@ -1381,6 +1437,17 @@ void idGameLocal::RenderScene(const renderView_t *view, idRenderWorld *renderWor
 	if ( gameRender.hdrSceneTarget != openQ4_HDRSceneTargetRequested() ) {
 		common->Printf( "Reinitializing game scene targets for %s rendering\n",
 			openQ4_HDRSceneTargetRequested() ? "HDR" : "LDR" );
+		InitGameRenderSystem();
+	}
+	// The forward target is built at r_multiSamples. A change used to wait for
+	// a renderer restart or the next map; rebuild the targets for it here, as
+	// for the scene format above, so it reaches the running game. Under OpenGL
+	// the window keeps its own sample count until the device restarts, which
+	// matters only to the 3D views drawn straight to the window.
+	const int requestedMsaaSamples = Max( 0, cvarSystem->GetCVarInteger( "r_multiSamples" ) );
+	if ( gameRender.forwardRenderRequestedSamples != requestedMsaaSamples ) {
+		common->Printf( "Reinitializing game scene targets for MSAA %d (was %d)\n",
+			requestedMsaaSamples, gameRender.forwardRenderRequestedSamples );
 		InitGameRenderSystem();
 	}
 

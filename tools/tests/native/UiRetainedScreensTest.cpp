@@ -3,13 +3,16 @@
 // canonical schema and runtime, then the production title, pause and loading
 // documents (content/baseoq4/pak0/guis) loaded, laid out and driven by state.
 #include "src/ui/retained/Runtime.h"
+#include "src/ui/retained/PlayerSetupRequest.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <iterator>
+#include <tuple>
 #include <map>
 #include <set>
 #include <string>
@@ -54,7 +57,9 @@ struct ScreenHost final : Host {
 		{"cl_player_brightskin_enemy_color",std::string("1 0.05 0.02")},{"cl_player_brightskin_team_color",std::string("1 0.05 0.02")},
 		// The HUD settings (section 13.9) at their defaults.
 		{"ui_hudOpacity",1.0},{"ui_hudDamageDirection",true},{"ui_hudPickups",true},{"ui_hudWeaponStrip",true},
-		{"ui_reducedFlashing",false}};
+		{"ui_reducedFlashing",false},
+		// Join Game's list view: rows.
+		{"ui_browserView",0.0}};
 	bool ReadCVar(const std::string& name, size_t type, StateValue& value) override {
 		if (type == 2 && name == "sys_lang") { value = language; return true; }
 		if (const auto found = cvars.find(name); found != cvars.end()) {
@@ -70,6 +75,12 @@ struct ScreenHost final : Host {
 	bool SoftenBackdrop(std::uint32_t destination, float sigma, float saturation, const Bounds& region) override {
 		Check(destination != 0,"the soft focus is drawn into a pushed layer");
 		softened.push_back({sigma,saturation,region}); return softFocus;
+	}
+	struct Glitched { float dither, strength, phase; Bounds region; };
+	std::vector<Glitched> glitched;
+	bool GlitchBackdrop(std::uint32_t destination, float dither, float strength, float phase, const Bounds& region) override {
+		Check(destination != 0,"the signal fault is drawn into a pushed layer");
+		glitched.push_back({dither,strength,phase,region}); return softFocus;
 	}
 	std::vector<float> streaks;
 	bool StreakBackdrop(std::uint32_t destination, float strength, const Bounds&) override {
@@ -87,6 +98,10 @@ struct ScreenHost final : Host {
 		return 100+materials.size();
 	}
 	std::uintptr_t MultiplyMaterial() override { return multiply; }
+	// A model preview (Player Setup's) renders into a stand-in picture.
+	bool RenderModelScene(std::uint64_t, const ModelScene&, int, int, double, std::string& image, std::string&) override {
+		image = "model-preview"; return true;
+	}
 	bool recordDraws = true;   // the pointer probe reads no submissions
 	void Draw(const std::vector<Vertex>& vertices, const std::vector<int>& indices, std::uintptr_t material) override {
 		Check(indices.size()%3 == 0,"triangle topology");
@@ -133,7 +148,7 @@ static bool Loads(const std::string& source) {
 }
 
 static std::string Wrap(const std::string& root, const std::string& extra = "") {
-	return R"({"format":"openq4-ui","version":1,"id":"screens-schema")"+extra+R"(,"root":)"+root+"}";
+	return R"({"format":"retained-ui","version":1,"id":"screens-schema")"+extra+R"(,"root":)"+root+"}";
 }
 
 static void CheckSchema() {
@@ -179,28 +194,92 @@ static void CheckSchema() {
 	Check(Near(viewport.DpRatio(),.75f,.001f),"portrait fits the center screen's width without stretching");
 	viewport.width = 2560; viewport.height = 1080;
 	Check(Near(viewport.DpRatio(),1.5f,.001f),"wide views keep the center screen's height");
-	viewport.canvasHeight = 0;
+	// The window's safe area (section 13.3): the canvas fits what the insets
+	// leave, and a malformed inset cannot collapse it.
+	viewport.canvasHeight = 720; viewport.width = 1920; viewport.height = 1080; viewport.safeBottom = 60; viewport.safeLeft = 90;
+	Check(Near(viewport.SafeWidth(),1830,.001f) && Near(viewport.SafeHeight(),1020,.001f) && Near(viewport.DpRatio(),1020.f/720,.001f),
+		"a wide view's canvas fits the safe area's height");
+	viewport.width = 1080; viewport.height = 2340; viewport.safeLeft = 0; viewport.safeTop = 140; viewport.safeBottom = 80;
+	Check(Near(viewport.DpRatio(),1080.f/960,.001f),"a portrait canvas keeps the safe area's width");
+	viewport.safeLeft = 600; viewport.safeRight = 600;
+	Check(Near(viewport.SafeWidth(),1,.001f) && viewport.DpRatio() > 0,"insets wider than the view leave a pixel");
+	viewport.safeLeft = viewport.safeRight = viewport.safeTop = viewport.safeBottom = 0;
+	viewport.canvasHeight = 0; viewport.width = 1920; viewport.height = 1080;
 	Check(Near(viewport.DpRatio(),3,.001f),"display density applies without a canvas");
+	viewport.safeTop = 100;
+	Check(Near(viewport.DpRatio(),3,.001f),"display density ignores the safe area");
+}
+
+// A view source: the runtime publishes the view's width over its height as a
+// read-only number state, which a document reads to arrange itself for a tall
+// view (the settings sub-pages' single column).
+static void CheckViewSource(ScreenHost& host) {
+	const std::string root = R"({"id":"root","type":"group","children":[{"id":"tall","type":"group","properties":{"display":{"type":"keyword","value":"none"}}}]})";
+	const auto source = [&](const std::string& declaration, const std::string& extra = "") {
+		return Wrap(root,R"(,"canvas":{"height":720,"minWidth":960},"state":{"view.aspect":)"+declaration+"}"+extra);
+	};
+	const std::string aspect = R"({"type":"number","initial":1.3333,"view":"aspect"})";
+	const std::string bound = R"(,"bindings":[{"id":"tall.display","node":"tall","property":"display","value":{"op":"select","args":[{"op":"<","args":[{"state":"view.aspect"},0.8]},"block","none"]}}])";
+	Check(Loads(source(aspect,bound)),"a number state takes the view's aspect");
+	Check(!Loads(source(R"({"type":"number","initial":1,"view":"width"})")) && !Loads(source(R"({"type":"boolean","initial":false,"view":"aspect"})")) &&
+		!Loads(source(R"({"type":"number","initial":1,"view":"aspect","cvar":"ui_scale"})")),"only a number takes the aspect, never with a CVar");
+	Check(!Loads(source(aspect,R"(,"events":{"onActivate":[{"op":"setState","values":{"view.aspect":1}}]})")),"events cannot write a view source");
+	Runtime runtime(host); std::vector<Diagnostic> diagnostics; std::string error;
+	Check(runtime.Initialize() && runtime.LoadDocument(source(aspect,bound),"view-source.rui",diagnostics),"the view source loads");
+	Viewport viewport; viewport.canvasHeight = 720; viewport.canvasMinWidth = 960; viewport.width = 1280; viewport.height = 720;
+	runtime.Frame(viewport,0.1);
+	const auto shown = [&]() { const auto found = runtime.PresentedValue("tall","display"); return found ? found->text : std::string("?"); };
+	Check(Near(static_cast<float>(std::get<double>(runtime.GetState(true).at("view.aspect"))),1280.f/720,.0001f) && shown() == "none",
+		"a 16:9 view reads its aspect and keeps the wide arrangement");
+	viewport.width = 540; viewport.height = 960;
+	runtime.Frame(viewport,0.2);
+	Check(Near(static_cast<float>(std::get<double>(runtime.GetState(true).at("view.aspect"))),.5625f,.0001f) && shown() == "block",
+		"a 9:16 view reads its aspect and takes the tall arrangement");
+	Check(!runtime.GetState(false).contains("view.aspect") && !runtime.SetState({{"view.aspect",2.0}},error,0.3),
+		"the application neither reads back nor writes the view source");
+	// The safe area's insets in dp, one source per edge, and its shape.
+	const auto sourced = [&](const std::string& states) {
+		return Wrap(root,R"(,"canvas":{"height":720,"minWidth":960},"state":{)"+states+"}");
+	};
+	const std::string insets = R"("left":{"type":"number","initial":0,"view":"safeLeft"},"top":{"type":"number","initial":0,"view":"safeTop"},)"
+		R"("right":{"type":"number","initial":0,"view":"safeRight"},"bottom":{"type":"number","initial":0,"view":"safeBottom"})";
+	Check(Loads(sourced(insets)),"a number state takes each safe inset");
+	Check(!Loads(sourced(R"("top":{"type":"boolean","initial":false,"view":"safeTop"})")) &&
+		!Loads(sourced(R"("top":{"type":"number","initial":0,"view":"safe"})")) &&
+		!Loads(sourced(R"("top":{"type":"number","initial":0,"view":"safeTop","cvar":"ui_scale"})")),
+		"only a number takes an inset, by its edge's name, never with a CVar");
+	Runtime safe(host);
+	Check(safe.Initialize() && safe.LoadDocument(sourced(insets+R"(,"aspect":{"type":"number","initial":1.3333,"view":"aspect"})"),
+		"safe-source.rui",diagnostics),"the safe sources load");
+	const auto read = [&](const char* id) { return static_cast<float>(std::get<double>(safe.GetState(true).at(id))); };
+	viewport.width = 540; viewport.height = 1170; viewport.safeTop = 72; viewport.safeBottom = 36;
+	safe.Frame(viewport,0.4);
+	Check(Near(read("top"),72/.5625f,.01f) && Near(read("bottom"),36/.5625f,.01f) && read("left") == 0 && read("right") == 0 &&
+		Near(read("aspect"),540.f/1062,.0001f),"the insets read in dp and the aspect is the safe area's");
+	viewport.safeTop = viewport.safeBottom = 0;
+	safe.Frame(viewport,0.5);
+	Check(read("top") == 0 && read("bottom") == 0 && Near(read("aspect"),540.f/1170,.0001f),"a view without insets reads none");
+	Check(!safe.SetState({{"top",1.0}},error,0.6),"the application cannot write a safe inset");
 }
 
 static const std::set<std::string> SessionCommands = {"continue","singlePlayer","loadGame","saveGame","multiplayer","settings",
-	"mods","demos","updates","credits","quit","resume","menuResume","restartLevel","quitToMenu",
+	"mods","updates","credits","quit","resume","menuResume","restartLevel","quitToMenu",
 	"loadBack","loadSelect","loadSave","loadDelete","loadNewer","loadOlder","loadNewGame",
 	"saveListRefresh","saveListSort","saveListFilterManual","saveListFilterAuto","saveListClear",
 	"saveBack","saveSelect","saveSave","saveOverwrite","saveNewer","saveOlder","restartBack","restartGo",
 	"demosBack","demosSelect","demosPlay","demosDelete","demosRefresh","demosFilter","demosNewer","demosOlder","modsSelect","modsLoad","deathRestart","deathLoad","deathMenu","creditsBack",
 	"arenaBack","arenaTier0","arenaTier1","arenaTier2","arenaTier3","arenaTier4","arenaMatch0","arenaMatch1","arenaMatch2","arenaMatch3",
 	"arenaTierPrevious","arenaTierNext","arenaEasier","arenaHarder","arenaStart","arenaReset","arenaResetConfirm","arenaResetCancel","arenaRetry","arenaDismiss",
-	"multiplayerJoin","multiplayerCreate","multiplayerSetup","multiplayerBack",
+	"multiplayerJoin","multiplayerCreate","multiplayerDemos","multiplayerSetup","multiplayerBack","playerSetupClose",
 	"createBack","createMap","createStart","createName","createMapCycle","createPassword","createRconPassword","createMapsNewer",
 	"createMapsOlder","createBanList","createBanPick","createBanRemove",
-	"joinBack","joinPick","joinServer","joinNewer","joinOlder","joinRefresh","joinNewList","joinSourceInternet","joinSourceLan",
+	"joinBack","joinPick","joinServer","joinSpectate","joinNewer","joinOlder","joinRefresh","joinNewList","joinSourceInternet","joinSourceLan",
 	"joinClearSort","joinSortFavorite","joinSortLocked","joinSortName","joinSortPing","joinSortPlayers","joinSortGameType","joinSortMap",
-	"joinSortDedicated","joinSortRepeater","joinFavorite","joinModPrevious","joinModNext","joinFilterFull","joinFilterEmpty","joinFilterPassword","joinGameTypePrevious","joinGameTypeNext","joinConnect","joinSearch","joinSearchClear","joinSortNext",
+	"joinSortDedicated","joinSortRepeater","joinFavorite","joinModPrevious","joinModNext","joinFilterFull","joinFilterEmpty","joinFilterPassword","joinGameTypePrevious","joinGameTypeNext","joinClearFilters","noticeAction0","noticeAction1","noticeAction2","audioBack","gameBack","controlsBind","controlsClear","controlsBack","controlsTouchLayout","settingsBack","settingsControls","settingsGame","settingsDisplay","settingsAudio","settingsDefaults","joinConnect","joinSearch","joinSearchClear","joinSortNext",
 	"mpClose","mpMainMenu","mpDisconnect","mpStockPage","mpTeamAction","mpSelectPlayer","mpMute","mpFriend","mpWelcomeAction",
 	"mpVoteYes","mpVoteNo","mpCallVote","mpRail","mpSettingsControls","mpSettingsGame","mpSettingsSystem","mpMatch","mpMatchSelect",
 	"mpSummaryChat","mpAdminPass","mpAdminSelect","mpAdminKick","mpAdminBan","mpAdminSwitch","mpAdminBans","mpAdminBanPick","mpAdminUnban",
-	"mpAdminApply","mpAdminConsole","mpRefereeLogin","mpSettingsName","mpSettingsClan"};
+	"mpAdminApply","mpAdminConsole","mpRefereeLogin","mpSettingsName","mpSettingsClan","mpBuy"};
 // The value controls' verbs, which carry the control's new value.
 static const std::set<std::string> SessionValueCommands = {"mpVoteMap","mpVoteGameType","mpVoteTimeLimit","mpVoteFragLimit",
 	"mpVoteCaptureLimit","mpVoteTourneyLimit","mpVoteControlTime","mpVoteBalance","mpVoteShuffle","mpVoteRestart","mpVoteBuying","mpVoteKick",
@@ -210,16 +289,36 @@ static const std::set<std::string> SessionValueCommands = {"mpVoteMap","mpVoteGa
 	"createGameType","createLan","createDedicated","createAutoBalance","createFragLimit","createCaptureLimit","createControlTime",
 	"createTimeLimit","createMaxPlayers","createMinPlayers","createVoting","createTeamDamage","createTourneyLimit","createUsePass",
 	"createServerMods","createWeaponStay","createPure","createRate","createReady","createSpectators","createWarmup","createVoice",
-	"createBuying","createBots","createBotSkill"};
-// The player settings the multiplayer card's Settings and Voice pages change.
+	"createBuying","createBots","createBotSkill","createShuffle","createOvertime","createMercy","createRoundLimit",
+	"audioVolume","audioMusic","audioDialogue","audioBackend","audioDevice","audioEax","audioSpeakers","audioHrtf",
+	"audioSubtitles","audioSubtitleSize","audioSubtitleBackground","audioSubtitleSpeakers","audioSubtitleUntranscribed",
+	"gameGunPosition","gameForceModel","gameCrosshair","gameCorpseTime","gameLanguage"};
+// The player settings the multiplayer card's Settings and Voice pages and the
+// GAME OPTIONS page change.
 static const std::set<std::string> PlayerSettings = {"ui_handicap","cl_player_outline_enemy","cl_player_outline_team",
 	"cl_player_rimlight_enemy","cl_player_rimlight_team","cl_player_visibility_enemy_color","cl_player_visibility_team_color",
 	"cl_player_brightskin_enemy","cl_player_brightskin_team","cl_player_brightskin_enemy_color","cl_player_brightskin_team_color",
 	"cl_player_outline_width","s_voiceChatSend","s_voiceChatReceive","s_voiceChatEcho","s_voiceVolume","s_micInputLevel",
-	"s_voiceChatCapture","s_voiceChatTest"};
+	"s_voiceChatCapture","s_voiceChatTest",
+	"in_freeLook","ui_autoReload","ui_autoSwitch","in_toggleZoom","pm_zoomedSlow","g_decals","ui_showGun","g_simpleItems",
+	"g_mpFlatOpponentWeapons","m_pitch","m_smooth","sensitivity","m_cpi","m_filter","cl_mouseAccel","cl_mouseAccelOffset",
+	"cl_mouseAccelPower","cl_mouseSensCap","in_joystick","in_joystickSouthpaw","in_joystickDeadZone","in_joystickLookSensitivity",
+	"in_weaponWheelSensitivity","ui_weaponWheelOffset","in_joystickLookCurve","in_joystickInvertLook","in_joystickTriggerThreshold",
+	"in_joystickRumble","in_joystickRumbleScale","in_gyro","in_gyroSensitivity","in_touchpadMode","in_touchpadSensitivity",
+	"in_touchscreen","in_joystickLowBatteryRumbleThreshold","in_joystickLowBatteryRumbleScale","in_promptStyle","in_swapConfirmBack",
+	"g_crosshairCustom","g_crosshairSize","g_crosshairColor","hud_hitMarker","hud_crosshairAnimated","ui_hudLayout","ui_hudScale","ui_hudWidth",
+	"ui_hudSafeInset","g_objectivesToggle","ui_hudOpacity","ui_hudDamageDirection","ui_hudPickups","ui_hudWeaponStrip",
+	"ui_reducedFlashing","ui_retainedOpaqueBacking","g_corpseSink","con_allowConsole","g_autoSkipCinematics","ui_cinematicShake","cl_gunfov","cl_gunfov_adjust","cl_gun_x",
+	"cl_gun_y","cl_gun_z","g_weaponMuzzleKick","vr_enable","vr_aimMode","vr_leftHanded","vr_turnMode","vr_snapTurnAngle",
+	"vr_moveDirection","vr_roomScale","vr_aimLaser","vr_hapticStrength","vr_twoHanded","vr_comfortVignette","vr_physicalCrouch",
+	"vr_playSpace"};
 
 static void CheckSessionActions(const Document& document) {
 	for (const auto& [id,action] : document.Model().actions) {
+		if (action.operation == "player.setup.apply") {
+			Check(ValidPlayerSetupAction(action),"Player Setup submits a typed, observed-value and catalog-bound proposal");
+			continue;
+		}
 		// A text field writes the page's own state, then may run its event;
 		// a page may return the focus to a field holding text not yet entered.
 		if (action.operation == "ui.state.set") {
@@ -243,6 +342,13 @@ static void CheckSessionActions(const Document& document) {
 					"leaving the Voice page can only stop the local microphone test");
 				continue;
 			}
+			if (id == "joinViewRows" || id == "joinViewTiles") {
+				Check(cvar != action.arguments.end() && action.arguments.size() == 2 &&
+					std::get<std::string>(cvar->second.literal) == "ui_browserView" && !action.arguments.at("value").inputValue &&
+					std::get<double>(action.arguments.at("value").literal) == (id == "joinViewTiles" ? 1 : 0),
+					"Join Game's layout button asks for rows or tiles alone");
+				continue;
+			}
 			Check(cvar != action.arguments.end() && action.arguments.size() == 2 && PlayerSettings.contains(std::get<std::string>(cvar->second.literal)) &&
 				action.arguments.at("value").inputValue && action.inputType,"a setting control sets an allowlisted player setting");
 			continue;
@@ -252,10 +358,13 @@ static void CheckSessionActions(const Document& document) {
 		const auto command = action.arguments.find("command");
 		Check(command != action.arguments.end(),"session operation names a command");
 		const auto& verb = std::get<std::string>(command->second.literal);
-		const bool player = verb == "mpSelectPlayer" || verb == "mpMute" || verb == "mpFriend";
+		const bool player = verb == "mpSelectPlayer" || verb == "mpMute" || verb == "mpFriend" ||
+			verb == "mpAdminSelect" || verb == "mpAdminKick" || verb == "mpAdminBan" || verb == "mpAdminSwitch";
 		const bool save = verb == "loadSelect" || verb == "saveSelect" || verb == "loadSave" || verb == "loadDelete";
+		const bool buy = verb == "mpBuy";
 		Check(!save || (action.arguments.at("index").type == 0 && action.arguments.at("generation").type == 0),"save command carries catalog operands");
-		Check(action.arguments.size() == (player || save ? 3u : value ? 2u : 1u),"command carries exactly its typed operands");
+		Check(!buy || action.arguments.at("item").type == 0,"a purchase carries its catalog item");
+		Check(action.arguments.size() == (player || save || verb == "mpVoteKick" ? 3u : value || buy ? 2u : 1u),"command carries exactly its typed operands");
 		Check(!player || (action.arguments.at("client").type == 0 && action.arguments.at("identity").type == 2),"player command carries client and connection identity");
 		Check((value ? SessionValueCommands : SessionCommands).contains(std::get<std::string>(command->second.literal)),
 			"every command is in the session allowlist");
@@ -276,7 +385,7 @@ static void CheckTransformedClip(ScreenHost& host) {
 	for (const bool rotated : {false,true}) {
 		Runtime runtime(host);
 		std::vector<Diagnostic> diagnostics;
-		Check(runtime.Initialize() && runtime.LoadDocument(document(rotated ? "[10,20,1,1,10]" : "[10,20,1,1,0]"),"clip.q4ui",diagnostics),
+		Check(runtime.Initialize() && runtime.LoadDocument(document(rotated ? "[10,20,1,1,10]" : "[10,20,1,1,0]"),"clip.rui",diagnostics),
 			"transformed clip document loads");
 		host.draws.clear();
 		runtime.Frame(Viewport(),1);
@@ -333,7 +442,7 @@ static void CheckEscape(ScreenHost& host, const char* path) {
 	Check(root.children.size() == 3 && root.children[0].id == "scene-softfocus" && root.children[1].id == "scrim" &&
 		root.children[2].id == "chrome","the softened view, its scrim stand-in, then the card and its modal");
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_escape.q4ui",diagnostics),"the card loads into a runtime");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_escape.rui",diagnostics),"the card loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720;
 	std::string error;
 	Runtime::EventEffects effects;
@@ -440,6 +549,13 @@ static void CheckEscape(ScreenHost& host, const char* path) {
 		lists[row+".client"] = static_cast<double>(client); lists[row+".name"] = std::string(names[client]);
 		lists[row+".score"] = std::to_string(10-client); lists[row+".ping"] = std::to_string(20+client);
 		lists[row+".local"] = client == 1; lists[row+".friend"] = client == 0; lists[row+".muted"] = client == 2;
+		// Rhodes is dead and Gladiator is a bot; the pings span the bars' steps.
+		lists[row+".dead"] = client == 2; lists[row+".bot"] = client == 4;
+		// The game publishes each row's step and its color.
+		const double bars[] = {4,3,2,1,0,4};
+		const double tints[][3] = {{0xB5,0xC7,0x84},{0xB5,0xC7,0x84},{0xE3,0xAD,0x36},{0xE4,0x6D,0x56},{1,1,1},{0xB5,0xC7,0x84}};
+		lists[row+".bars"] = bars[client];
+		lists[row+".bars_r"] = tints[client][0]/255; lists[row+".bars_g"] = tints[client][1]/255; lists[row+".bars_b"] = tints[client][2]/255;
 	}
 	Check(runtime.SetState(lists,error,2.9),"publish the Players page");
 	// Q, E and the strip's keycaps: the next tab at once, its page cross-fading
@@ -465,6 +581,9 @@ static void CheckEscape(ScreenHost& host, const char* path) {
 		"each list shows its players' rows");
 	Check(text("players-a-band-0","display") == "block" && text("players-a-band-1","display") == "none" &&
 		text("players-b-band-1","display") == "block" && text("players-s-band","display") == "block","the bands take their teams' colors");
+	Check(text("players-a-band-mark0","display") == "block" && text("players-a-band-mark1","display") == "none" &&
+		text("players-b-band-mark1","display") == "block" && text("players-b-band-mark0","display") == "none",
+		"the Marine and Strogg bands carry their faction marks");
 	Check(text("players-a-1-marker","display") == "block" && text("players-a-0-marker","display") == "none" &&
 		Near(number("players-a-1-band","opacity"),.29f,.001f) && Near(number("players-a-0-band","opacity"),.08f,.001f),
 		"the player's own row is brighter and marked");
@@ -472,6 +591,33 @@ static void CheckEscape(ScreenHost& host, const char* path) {
 	Check(text("players-a-2-speaker-slash","display") == "block" && text("players-a-0-speaker-slash","display") == "none" &&
 		Near(number("players-a-0-friend","opacity"),1,.001f) && Near(number("players-a-2-friend","opacity"),.125f,.001f),
 		"muted players' speakers are crossed and friends lit");
+	struct Rgba { float r, g, b, a; };
+	const auto color = [&](const char* node) { const auto value = runtime.PresentedValue(node,"background-color");
+		Check(value.has_value(),"a presented color");
+		return value.has_value() ? Rgba{static_cast<float>(value->data[0]),static_cast<float>(value->data[1]),
+			static_cast<float>(value->data[2]),static_cast<float>(value->data[3])} : Rgba{-1,-1,-1,-1}; };
+	// The held scoreboard's marks: a skull (its slot kept) and the row at half while dead, a
+	// BOT tag beside a bot's name in place of its bars, and the bars by ping.
+	Check(Near(number("players-a-2-skull","opacity"),1,.001f) && Near(number("players-a-0-skull","opacity"),0,.001f) &&
+		Near(number("players-a-2-content","opacity"),.5f,.001f) && Near(number("players-a-0-content","opacity"),1,.001f),
+		"a dead player's row shows the skull at half");
+	Check(text("players-b-1-bot","display") == "block" && text("players-b-0-bot","display") == "none" &&
+		Near(color("players-b-1-bar0").a,0,.001f) && Near(color("players-b-0-bar0").a,1,.001f),"a bot shows its tag, not bars");
+	// Four steps lit, three, two and one, in the color the game gives; unlit bars at 0.20.
+	Check(Near(color("players-a-0-bar3").a,1,.001f) && Near(color("players-a-1-bar3").a,.2f,.001f) &&
+		Near(color("players-a-1-bar2").a,1,.001f) && Near(color("players-a-2-bar1").a,1,.001f) &&
+		Near(color("players-a-2-bar2").a,.2f,.001f) && Near(color("players-b-0-bar1").a,.2f,.001f),"the bars light to the step");
+	Check(Near(color("players-a-0-bar0").g,0xC7/255.f,.01f) && Near(color("players-a-2-bar0").r,0xE3/255.f,.01f) &&
+		Near(color("players-a-2-bar0").g,0xAD/255.f,.01f) && Near(color("players-b-0-bar0").g,0x6D/255.f,.01f),
+		"each row's bars take the color the game publishes");
+	{
+		const auto name = bounds("players-b-1-name"), tag = bounds("players-b-1-bot"), score = bounds("players-b-1-score");
+		const auto bars = bounds("players-b-0-bars"), ping = bounds("players-b-0-ping"), score0 = bounds("players-b-0-score");
+		Check(name.x+name.width <= tag.x+.5f && tag.x+tag.width <= score.x+.5f,"the BOT tag sits between the name and the score");
+		Check(score0.x+score0.width <= bars.x+.5f && bars.x+bars.width <= ping.x+.5f,"the bars stand between the score and the ping");
+		const auto head = bounds("players-head-score");
+		Check(Near(head.x+head.width,score0.x+score0.width,1.5f),"the score heading stays over its column");
+	}
 	const auto lists0 = bounds("players-lists"), stats0 = bounds("players-stats");
 	Check(lists0.x+lists0.width <= stats0.x,"the statistics stand beside the lists");
 	Check(Near(bounds("players-a-0").height,24,.01f) && bounds("players-a-1").y >= bounds("players-a-0").y+23.9f,"few players take the widest pitch");
@@ -593,7 +739,18 @@ static void CheckVote(ScreenHost& host, const char* path) {
 	const auto source = Read(path);
 	Runtime runtime(host);
 	std::vector<Diagnostic> diagnostics;
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_escape.q4ui",diagnostics),"the Escape card loads for its Vote page");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_escape.rui",diagnostics),"the Escape card loads for its Vote page");
+	{
+		// The Vote and Admin pages' map choices hold the game's catalog of
+		// 128 maps a game type (RETAINED_VOTE_MAPS).
+		Document document; std::vector<Diagnostic> parsed;
+		Check(document.Load(source,parsed),"the Escape card validates for its map choices");
+		for (const char* id : {"vote-row-map","admin-row-map"}) {
+			const auto* node = document.Model().FindNode(id);
+			Check(node && node->control && std::get<ChoiceSpec>(node->control->widget).options.size() == 128,
+				"each map choice holds 128 maps");
+		}
+	}
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error;
 	Runtime::EventEffects effects;
@@ -612,6 +769,7 @@ static void CheckVote(ScreenHost& host, const char* path) {
 		Check(runtime.ResolveAction(actions[0].action,invocation,error,&*actions[0].proposal) &&
 			invocation.operation == "session.menuValue" && std::get<std::string>(invocation.arguments.at("command")) == verb,
 			"with the value verb");
+		if (std::string(verb)=="mpVoteKick") Check(std::get<std::string>(invocation.arguments.at("catalog"))=="0,1:4097,2:4098","kick row freezes its connection catalog");
 		runtime.AcknowledgeControlProposal(actions[0].node,actions[0].proposalToken,true);
 		return invocation.arguments.at("value");
 	};
@@ -626,8 +784,8 @@ static void CheckVote(ScreenHost& host, const char* path) {
 		{"mp.vote.map_count",3.0},{"mp.vote.map0",std::string("The Fragging Yard")},{"mp.vote.map1",std::string("Lost Fleet")},
 		{"mp.vote.map2",std::string("Bloodwork")},{"mp.vote.map",1.0},{"mp.vote.gametype_count",12.0},
 		{"mp.vote.gametype2",std::string("Team DM")},{"mp.vote.gametype",2.0},{"mp.vote.timelimit",10.0},{"mp.vote.fraglimit",20.0},
-		{"mp.vote.balance",true},{"mp.vote.shuffle",false},{"mp.vote.restart",false},{"mp.vote.buying",false},
-		{"mp.vote.kick_count",3.0},{"mp.vote.kick0",std::string("Anderson")},{"mp.vote.kick1",std::string("Rhodes")},{"mp.vote.kick",-1.0},
+		{"mp.vote.balance",true},{"mp.vote.shuffle",false},{"mp.vote.restart",false},{"mp.vote.buying",0.0},
+		{"mp.vote.kick_catalog",std::string("0,1:4097,2:4098")},{"mp.vote.kick_count",3.0},{"mp.vote.kick0",std::string("Anderson")},{"mp.vote.kick1",std::string("Rhodes")},{"mp.vote.kick",-1.0},
 		{"mp.vote.locked",true}};
 	const char* const keys[] = {"map","gametype","timelimit","fraglimit","capturelimit","tourneylimit","controltime","balance","shuffle",
 		"restart","buying","kick"};
@@ -688,6 +846,17 @@ static void CheckVote(ScreenHost& host, const char* path) {
 	press(MenuInput::Down,2.1);
 	press(MenuInput::Accept,2.15);
 	Check(std::get<double>(request("mpVoteKick")) == 0,"choosing a player asks for their row");
+	press(MenuInput::Right,2.2); const auto queued=runtime.TakeActions();
+	Check(queued.size()==1 && runtime.CanDispatchControlAction(queued[0],2.21),"current kick choice can dispatch");
+	Check(runtime.SetState({{"mp.vote.kick_catalog",std::string("0,1:8193,2:4098")}},error,2.22),"replace same-name player in catalog");
+	Check(!runtime.CanDispatchControlAction(queued[0],2.23),"queued production kick choice cannot follow replaced player");
+	Check(runtime.SetState({{"mp.vote.kick_catalog",std::string("0,1:4097,2:4098")}},error,2.24),"restore catalog text");
+	Check(!runtime.CanDispatchControlAction(queued[0],2.25),"catalog ABA never restores old action authority");
+	Check(runtime.OpenChoicePopup("vote-row-kick",2.3),"reopen kick choice"); runtime.Frame(viewport,2.31);
+	runtime.MenuAction(MenuInput::Accept,true,2.32);
+	Check(runtime.SetState({{"mp.vote.kick_catalog",std::string("0,1:12289,2:4098")}},error,2.33),"replace player during held choice");
+	runtime.MenuAction(MenuInput::Accept,false,2.34); runtime.Frame(viewport,2.35);
+	Check(runtime.TakeActions().empty() && !runtime.GetWidgetState("vote-row-kick")->popupOpen,"production popup closes and discards held choice");
 	// A vote runs: who called it, its lines, the time left and the tally, and
 	// Yes and No with the keys bound to them; the page opens on Yes.
 	Check(runtime.SetState({{"mp.vote.running",true},{"mp.vote.caller",std::string("CALLED BY Anderson")},
@@ -734,7 +903,7 @@ static void CheckAdmin(ScreenHost& host, const char* path) {
 	const auto source = Read(path);
 	Runtime runtime(host);
 	std::vector<Diagnostic> diagnostics;
-	const bool loaded = runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_escape.q4ui",diagnostics);
+	const bool loaded = runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_escape.rui",diagnostics);
 	for (const auto& diagnostic : diagnostics) std::fprintf(stderr,"mp_escape %s: %s\n",diagnostic.pointer.c_str(),diagnostic.message.c_str());
 	Check(loaded,"the Escape card loads for its Admin page");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
@@ -766,6 +935,7 @@ static void CheckAdmin(ScreenHost& host, const char* path) {
 	StateValues admin = {{"mp.admin.valid",true},{"mp.admin.notice",std::string()},{"mp.admin.player.count",3.0},
 		{"mp.admin.player0.c0",std::string("Kane")},{"mp.admin.player0.c1",std::string("MARINES")},{"mp.admin.player0.client",0.0},
 		{"mp.admin.player1.c0",std::string("Anderson")},{"mp.admin.player1.c1",std::string("STROGG")},{"mp.admin.player1.client",4.0},
+		{"mp.admin.player1.identity",std::string("8196")},
 		{"mp.admin.player2.c0",std::string("Rhino")},{"mp.admin.player2.c1",std::string("MARINES")},{"mp.admin.player2.client",9.0},
 		{"mp.admin.player.selected",-1.0}};
 	for (const char* action : {"kick","ban","switch","apply"}) {
@@ -783,16 +953,36 @@ static void CheckAdmin(ScreenHost& host, const char* path) {
 	Check(kick.x >= list.x+list.width,"the actions stand beside the list");
 	Check(runtime.RunEvent("admin_player_1",2.4,effects,error) && asked("mpAdminSelect") &&
 		std::get<double>(runtime.GetState().at("card.admin_row")) == 1,"a row names itself to the session");
+	Check(std::get<double>(effects.actions[0].arguments.at("client")) == 4 &&
+		std::get<std::string>(effects.actions[0].arguments.at("identity")) == "8196","the row captures its connection");
 	Check(runtime.RunEvent("admin_kick",2.5,effects,error) && effects.actions.empty(),"an unavailable Kick asks nothing");
 	runtime.Frame(viewport,2.55);
 	Check(text("admin-kick-reason","display") == "block","and says why");
 	Check(runtime.SetState({{"mp.admin.player.selected",1.0},{"mp.admin.kick.available",true},{"mp.admin.ban.available",true},
-		{"mp.admin.switch.available",true}},error,2.6),"a player chosen");
+		{"mp.admin.switch.available",true},{"mp.admin.client",4.0},{"mp.admin.identity",std::string("8196")}},error,2.6),"a player chosen");
 	runtime.Frame(viewport,2.7);
 	Check(text("admin-player-1-chosen","display") == "block" && text("admin-player-0-chosen","display") == "none","the chosen row lights");
-	for (const auto& [event,verb] : std::vector<std::pair<const char*,const char*>>{{"admin_kick","mpAdminKick"},{"admin_ban","mpAdminBan"},
-		{"admin_switch","mpAdminSwitch"}}) {
-		Check(runtime.RunEvent(event,2.8,effects,error) && asked(verb),"an available player action asks the session");
+	Check(runtime.RunEvent("admin_switch",2.8,effects,error) && asked("mpAdminSwitch"),"Force team switch asks the session at once");
+	Check(std::get<double>(effects.actions[0].arguments.at("client")) == 4 &&
+		std::get<std::string>(effects.actions[0].arguments.at("identity")) == "8196","admin actions capture the selected connection");
+	// Neither a row nor an armed player action follows a new occupant.
+	// A later fresh press remains usable; this checks the production document's
+	// contexts, not just the generic interaction implementation.
+	double targetTime = 2.81;
+	for (const char* control : {"admin-player-1","admin-kick","admin-ban","admin-switch"}) {
+		const char* context = std::string(control) == "admin-player-1" ? "mp.admin.player1.identity" : "mp.admin.identity";
+		Check(runtime.SetState({{context,std::string("8196")}},error,targetTime),"restore the original Admin target");
+		Check(runtime.FocusControl(control,targetTime),"focus the Admin target control");
+		runtime.TakeActions(); runtime.MenuAction(MenuInput::Accept,true,targetTime+.001);
+		Check(runtime.SetState({{context,std::string("12292")}},error,targetTime+.002),"replace the Admin target while held");
+		runtime.MenuAction(MenuInput::Accept,false,targetTime+.003);
+		Check(runtime.TakeActions().empty(),"target replacement cancels the held Admin control");
+		runtime.MenuAction(MenuInput::Accept,true,targetTime+.004);
+		runtime.MenuAction(MenuInput::Accept,false,targetTime+.005);
+		// A fresh press activates the control (Kick's and Ban's open their
+		// confirmation when the activation runs, checked above).
+		Check(runtime.TakeActions().size() == 1,"a fresh Admin activation still works");
+		targetTime += .03;
 	}
 	// View ban list asks for the server's list and opens PLAYER BAN LIST.
 	Check(runtime.RunEvent("admin_bans",3,effects,error) && effects.actions.size() == 1 &&
@@ -876,14 +1066,139 @@ static void CheckAdmin(ScreenHost& host, const char* path) {
 		"the next trigger wraps to Players");
 	Check(runtime.RunEvent("onSectionPrevious",5.8,effects,error) && std::get<double>(runtime.GetState().at("card.admin_section")) == 2,
 		"the previous trigger wraps to Console");
+	Check(runtime.RunEvent("admin_section_players",5.9,effects,error),"back to the Players section");
+	runtime.Frame(viewport,5.95);
+	// Back on Players with the player chosen: Kick and Ban ask first in the stock confirmation, naming the player the
+	// dialog captured; Yes acts on that player even if the selection changed
+	// beneath it, No asks nothing.
+	Check(runtime.SetState({{"mp.admin.kick.detail",std::string("Anderson")},{"mp.admin.ban.detail",std::string("Anderson")},
+		{"mp.admin.client",4.0},{"mp.admin.identity",std::string("8196")}},error,6.0),
+		"the chosen player's name");
+	double confirmTime = 6.0;
+	for (const auto& [event,modal,verb] : std::vector<std::tuple<std::string,std::string,std::string>>{
+		{"admin_kick","adminKickModal","mpAdminKick"},{"admin_ban","adminBanModal","mpAdminBan"}}) {
+		Check(runtime.RunEvent(event,confirmTime,effects,error) && effects.actions.empty(),"Kick and Ban ask first");
+		Check(std::get<bool>(runtime.GetState().at(modal+".visible")) &&
+			std::get<std::string>(runtime.GetState().at("card.admin_confirm_name")) == "Anderson","the confirmation names the player");
+		runtime.Frame(viewport,confirmTime+.3);
+		Check(text(modal+"-name","text") == "Anderson" && text(modal,"display") == "block","the dialog shows the name");
+		Check(runtime.RunEvent(modal+"Hide",confirmTime+.31,effects,error) && effects.actions.empty() &&
+			!std::get<bool>(runtime.GetState().at(modal+".contents")),"No asks nothing");
+		runtime.Frame(viewport,confirmTime+.8);
+		Check(runtime.RunEvent(event,confirmTime+.81,effects,error) && effects.actions.empty(),"asked again");
+		Check(runtime.SetState({{"mp.admin.client",9.0},{"mp.admin.identity",std::string("16388")}},error,confirmTime+.82),
+			"the selection changes beneath the dialog");
+		Check(runtime.RunEvent(modal+"Yes",confirmTime+.83,effects,error) && asked(verb.c_str()),"Yes asks the session");
+		Check(std::get<double>(effects.actions[0].arguments.at("client")) == 4 &&
+			std::get<std::string>(effects.actions[0].arguments.at("identity")) == "8196","Yes acts on the player the dialog named");
+		Check(runtime.SetState({{"mp.admin.client",4.0},{"mp.admin.identity",std::string("8196")}},error,confirmTime+.84),"restore the selection");
+		runtime.Frame(viewport,confirmTime+1.3);
+		confirmTime += 1.4;
+	}
+	// A long list: reopening the page on Players brings the chosen player's
+	// row into view and focuses it.
+	{
+		StateValues many = {{"mp.admin.player.count",30.0},{"mp.admin.player.selected",28.0},{"card.admin_section",0.0}};
+		for (int row = 0; row < 30; ++row) {
+			const std::string key = "mp.admin.player"+std::to_string(row);
+			many[key+".c0"] = std::string("Player ")+std::to_string(row+1); many[key+".client"] = static_cast<double>(row);
+			many[key+".identity"] = std::to_string(4096+row);
+		}
+		Check(runtime.SetState(many,error,9.0),"thirty players, the 29th chosen");
+		Check(runtime.RunEvent("tab_players",9.05,effects,error) && runtime.RunEvent("tab_admin",9.4,effects,error),"reopen the Admin page");
+		runtime.Frame(viewport,9.8);
+		runtime.Frame(viewport,9.9);
+		const auto list = bounds("admin-players"), row = bounds("admin-player-28");
+		Check(runtime.FocusedControl() == "admin-player-28","the chosen player's row takes the focus");
+		Check(row.y >= list.y-.5f && row.y+row.height <= list.y+list.height+.5f,"and stands inside the list");
+	}
 	Check(host.errors == 0,"no runtime diagnostics across the Admin page");
+}
+
+// Section 13.4: the home menus wrap. Up from the top runs on to the
+// plinth's links and Down from them back to the top, Left and Right wrap
+// along the plinth, and CONTINUE without a save passes the move on.
+static void CheckMenuWrap(ScreenHost& host, const char* titlePath, const char* pausePath, const char* restartPath = nullptr) {
+	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
+	std::string error; double t = 1;
+	const auto press = [&](Runtime& runtime, MenuInput input) {
+		runtime.MenuAction(input,true,t); runtime.MenuAction(input,false,t+.01); t += .05; runtime.Frame(viewport,t);
+	};
+	{
+		Runtime runtime(host); std::vector<Diagnostic> diagnostics;
+		Check(runtime.Initialize() && runtime.LoadDocument(Read(titlePath),"guis/menu/title.rui",diagnostics),"the title loads for its wrap");
+		runtime.Frame(viewport,t);
+		Check(runtime.FocusControl("nav_singleplayer",t+=.05),"focus SINGLE PLAYER without a save");
+		runtime.Frame(viewport,t+=.05);
+		press(runtime,MenuInput::Up);
+		Check(runtime.FocusedControl() == "link_mods","Up from the top, CONTINUE hidden, wraps to the plinth's first link");
+		press(runtime,MenuInput::Left);
+		Check(runtime.FocusedControl() == "link_exit","Left wraps along the plinth");
+		press(runtime,MenuInput::Right);
+		Check(runtime.FocusedControl() == "link_mods","Right wraps back");
+		press(runtime,MenuInput::Down);
+		Check(runtime.FocusedControl() == "nav_singleplayer","Down from the plinth returns to the top, past the hidden CONTINUE");
+		Check(runtime.SetState({{"menu_continue",true}},error,t),"a save to continue");
+		runtime.Frame(viewport,t+=.05);
+		press(runtime,MenuInput::Up);
+		Check(runtime.FocusedControl() == "nav_continue","with a save Up reaches CONTINUE");
+		press(runtime,MenuInput::Up);
+		Check(runtime.FocusedControl() == "link_mods","and wraps on from it");
+		press(runtime,MenuInput::Down);
+		Check(runtime.FocusedControl() == "nav_continue","Down from the plinth reaches CONTINUE");
+	}
+	{
+		Runtime runtime(host); std::vector<Diagnostic> diagnostics;
+		Check(runtime.Initialize() && runtime.LoadDocument(Read(pausePath),"guis/menu/pause.rui",diagnostics),"the pause loads for its wrap");
+		runtime.Frame(viewport,t+=.05);
+		Check(runtime.FocusControl("nav_resume",t+=.05),"focus RESUME");
+		runtime.Frame(viewport,t+=.05);
+		press(runtime,MenuInput::Up);
+		Check(runtime.FocusedControl() == "link_exit","Up from RESUME wraps to EXIT");
+		press(runtime,MenuInput::Down);
+		Check(runtime.FocusedControl() == "nav_resume","Down from EXIT wraps to RESUME");
+		Check(runtime.FocusControl("nav_quit",t+=.05),"focus QUIT TO MENU");
+		runtime.Frame(viewport,t+=.05);
+		press(runtime,MenuInput::Down);
+		Check(runtime.FocusedControl() == "link_exit","the last action steps down to EXIT");
+		press(runtime,MenuInput::Up);
+		Check(runtime.FocusedControl() == "nav_quit","and EXIT back up to it");
+		// A dialog's two actions wrap: Left from YES reaches NO, Right from NO YES.
+		Runtime::EventEffects effects;
+		Check(runtime.RunEvent("quitModalShow",t+=.05,effects,error) && runtime.RunEvent("quitModalShown",t+=.05,effects,error),
+			"open QUIT TO MENU's dialog");
+		runtime.Frame(viewport,t+=.05);
+		Check(runtime.FocusControl("quitModal_yes",t+=.05),"focus YES");
+		runtime.Frame(viewport,t+=.05);
+		press(runtime,MenuInput::Left);
+		Check(runtime.FocusedControl() == "quitModal_no","Left from YES wraps to NO");
+		press(runtime,MenuInput::Right);
+		Check(runtime.FocusedControl() == "quitModal_yes","Right from NO wraps to YES");
+	}
+	if (restartPath != nullptr) {
+		Runtime runtime(host); std::vector<Diagnostic> diagnostics;
+		Check(runtime.Initialize() && runtime.LoadDocument(Read(restartPath),"guis/menu/restartlevel.rui",diagnostics),
+			"Restart Level loads for its wrap");
+		runtime.Frame(viewport,t+=.05);
+		Check(runtime.FocusControl("skill-0",t+=.05),"focus the first difficulty");
+		runtime.Frame(viewport,t+=.05);
+		press(runtime,MenuInput::Up);
+		Check(runtime.FocusedControl() == "restart_go","Up from the first difficulty wraps to RESTART LEVEL");
+		press(runtime,MenuInput::Down);
+		Check(runtime.FocusedControl() == "skill-0","Down from RESTART LEVEL returns to the first difficulty");
+		Check(runtime.FocusControl("skill-4",t+=.05),"focus the last difficulty");
+		runtime.Frame(viewport,t+=.05);
+		press(runtime,MenuInput::Down);
+		Check(runtime.FocusedControl() == "restart_go","the last difficulty steps down to RESTART LEVEL");
+	}
+	Check(host.errors == 0,"no runtime diagnostics across the menu wraps");
 }
 
 static void CheckMatch(ScreenHost& host, const char* path) {
 	const auto source = Read(path);
 	Runtime runtime(host);
 	std::vector<Diagnostic> diagnostics;
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_escape.q4ui",diagnostics),"the Escape card loads for its Match page");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_escape.rui",diagnostics),"the Escape card loads for its Match page");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error;
 	Runtime::EventEffects effects;
@@ -1124,6 +1439,13 @@ static void CheckMatch(ScreenHost& host, const char* path) {
 	Check(runtime.SetState({{"mp.match.team.more",true}},error,7.5),"more rows than the card has");
 	runtime.Frame(viewport,7.6);
 	Check(text("match-team-more","display") == "block","the list offers the stock page");
+	// Each list holds the game's RETAINED_MATCH_*_ROWS: a full server's team
+	// rows, every replacement, proposal template and pool map.
+	for (const auto& [list,rows] : std::vector<std::pair<std::string,int>>{{"team",64},{"replacement",32},{"proposal",7},
+		{"series-map",32},{"series-history",24}}) {
+		Check(runtime.PresentedValue("match-"+list+"-"+std::to_string(rows-1),"display").has_value() &&
+			!runtime.PresentedValue("match-"+list+"-"+std::to_string(rows),"display").has_value(),("the "+list+" list's rows").c_str());
+	}
 	// Proposals: the running proposals, the ballot target and the ballots;
 	// the proposals to make, Create proposal and the latest result.
 	Check(runtime.RunEvent("onSectionNext",7.7,effects,error) && section() == 2,"on to Proposals");
@@ -1333,7 +1655,7 @@ static void CheckSettings(ScreenHost& host, const char* escapePath, const char* 
 	{
 		Runtime runtime(host);
 		std::vector<Diagnostic> diagnostics;
-		Check(runtime.Initialize() && runtime.LoadDocument(Read(escapePath),"guis/menu/mp_escape.q4ui",diagnostics),"the Escape card loads for its Settings page");
+		Check(runtime.Initialize() && runtime.LoadDocument(Read(escapePath),"guis/menu/mp_escape.rui",diagnostics),"the Escape card loads for its Settings page");
 		const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a settings node is laid out"); return b; };
 		const auto text = [&](const std::string& node, const char* property) {
 			const auto value = runtime.PresentedValue(node,property); Check(value.has_value(),"a presented keyword"); return value->text;
@@ -1439,7 +1761,7 @@ static void CheckSettings(ScreenHost& host, const char* escapePath, const char* 
 	{
 		Runtime runtime(host);
 		std::vector<Diagnostic> diagnostics;
-		Check(runtime.Initialize() && runtime.LoadDocument(Read(welcomePath),"guis/menu/mp_welcome.q4ui",diagnostics),"the Welcome card loads for its Settings page");
+		Check(runtime.Initialize() && runtime.LoadDocument(Read(welcomePath),"guis/menu/mp_welcome.rui",diagnostics),"the Welcome card loads for its Settings page");
 		const auto text = [&](const std::string& node, const char* property) {
 			const auto value = runtime.PresentedValue(node,property); Check(value.has_value(),"a presented keyword"); return value->text;
 		};
@@ -1472,7 +1794,7 @@ static void CheckWelcome(ScreenHost& host, const char* path) {
 	Check(valid && document.Model().id == "openq4.mp_welcome" && document.Model().canvasHeight == 720,"the Welcome card validates");
 	CheckSessionActions(document);
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_welcome.q4ui",diagnostics),"the Welcome card loads into a runtime");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_welcome.rui",diagnostics),"the Welcome card loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error;
 	Runtime::EventEffects effects;
@@ -1509,6 +1831,11 @@ static void CheckWelcome(ScreenHost& host, const char* path) {
 	const auto marines = bounds("join-slot-0"), strogg = bounds("join-slot-1"), automatic = bounds("join-slot-2");
 	Check(marines.x+marines.width <= strogg.x && Near(marines.y,strogg.y) && automatic.y >= marines.y+marines.height,
 		"the team cards stand side by side above Auto join");
+	{
+		const auto mark = bounds("join-slot-0-mark"), name = bounds("join-slot-0-label"), band = bounds("join-slot-0-band");
+		Check(mark.x >= band.x && mark.x+mark.width <= name.x+.5f && mark.y >= band.y-.5f && mark.y+mark.height <= band.y+band.height+.5f &&
+			bounds("join-slot-1-mark").width > 0,"each team card's faction mark leads its band, before the name");
+	}
 	Check(Near(number("join-slot-0","opacity"),.6f,.001f) && text("join-slot-0-lock","display") == "block" &&
 		text("join-slot-0-reason","display") == "block","a refused team dims with its lock and reason");
 	Check(Near(number("join-slot-1","opacity"),1,.001f) && text("join-slot-1-lock","display") == "none" &&
@@ -1574,7 +1901,7 @@ static void CheckScopes(ScreenHost& host, char** paths) {
 		for (const auto& diagnostic : diagnostics) std::fprintf(stderr,"scope: %s\n",diagnostic.message.c_str());
 		Check(valid && document.Model().canvasMinWidth == 960,"scope document validates with an isotropic center");
 		Runtime runtime(host);
-		Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/weapons/scope.q4ui",diagnostics),"scope loads");
+		Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/weapons/scope.rui",diagnostics),"scope loads");
 		Viewport viewport; viewport.canvasHeight = 720; viewport.canvasMinWidth = 960;
 		for (const auto size : {std::pair{640,360},std::pair{1280,360},std::pair{360,640},std::pair{3840,2160}}) {
 			viewport.width = size.first; viewport.height = size.second;
@@ -1622,6 +1949,40 @@ static void CheckScopes(ScreenHost& host, char** paths) {
 			Check(runtime.PresentedValue("readouts","opacity")->data[0] == 0 && runtime.PresentedValue("lock-arrow","opacity")->data[0] == 0,"release clears lock furniture");
 			Check(Near(float(runtime.PresentedValue("glow","opacity")->data[0]),.44f,.001f),"release restores the resting light");
 		}
+		// Continuous camera motion used to rebuild output-pixel coverage every
+		// frame. Exercise actual scope documents, including the idle rail sweep,
+		// changing lock opacity/yaw and lock/unlock line motion, at three DPIs.
+		Runtime::EventEffects effects;
+		if (runtime.HasEvent("onInit")) Check(runtime.RunEvent("onInit",5,effects,error),"scope idle motion starts");
+		host.recordDraws=false;
+		host.cacheLayers=true;
+		double now=5;
+		for (const auto size : {std::pair{1920,1080},std::pair{3840,2160},std::pair{720,1280}}) {
+			viewport.width=size.first; viewport.height=size.second;
+			runtime.Frame(viewport,now); // Resizing legitimately recompiles static coverage.
+			std::uint64_t compiled=0, uploads=0, cachedLayers=0;
+			for (int frame=1;frame<=240;++frame) {
+				now+=1.0/60;
+				Check(runtime.SetState({{"playerYaw",frame*.7}},error,now),"continuous scope yaw");
+				if (kind==2) {
+					Check(runtime.SetState({{"lockYaw",frame*1.3},{"lockStatus",.5+.5*std::sin(frame*.03)}},error,now),"continuous lock motion");
+					if (frame==30 || frame==120) Check(runtime.RunEvent(frame==30 ? "lockAquired" : "lockStop",now,effects,error),"lock furniture moves during camera motion");
+				}
+				++host.frame;
+				runtime.Frame(viewport,now);
+				compiled+=runtime.Statistics().vectorPathsCompiled;
+				uploads+=runtime.Statistics().vectorUploads;
+				cachedLayers+=runtime.Statistics().layerCacheHits;
+			}
+			std::fprintf(stderr,"Scope %d moving at %dx%d: %llu paths, %llu uploads / 240 frames\n",kind,size.first,size.second,
+				static_cast<unsigned long long>(compiled),static_cast<unsigned long long>(uploads));
+			// Growing/shrinking sweeps may cross cached scale tiers; rotations,
+			// translations and opacity must not cause compilation every frame.
+			Check(compiled<=24 && uploads<=32,"moving scopes retain geometry across frames");
+			if (kind==2 && size.first==1920) Check(cachedLayers>120,"nailgun glow reuses its large gradient layer as lock opacity changes");
+		}
+		host.recordDraws=true;
+		host.cacheLayers=false;
 	}
 	host.softFocus = false;
 }
@@ -1629,11 +1990,16 @@ static void CheckScopes(ScreenHost& host, char** paths) {
 static void CheckContinuity(ScreenHost& host, char** paths, const char* campaignPath, bool effectsOnly = false) {
 	for (int kind = effectsOnly ? 2 : 0; kind < 3; ++kind) {
 		Runtime runtime(host); std::vector<Diagnostic> diagnostics; std::string error; Runtime::EventEffects effects;
-		const bool loaded = runtime.Initialize() && runtime.LoadDocument(Read(paths[kind]),"guis/continuity.q4ui",diagnostics);
+		const bool loaded = runtime.Initialize() && runtime.LoadDocument(Read(paths[kind]),"guis/continuity.rui",diagnostics);
 		for (const auto& d : diagnostics) std::fprintf(stderr,"%s %s\n",d.pointer.c_str(),d.message.c_str());
 		Check(loaded,"initialization, fourth-level and game effects load in the native runtime");
 		Viewport viewport; viewport.canvasHeight = 720; viewport.canvasMinWidth = 960;
-		if (kind == 0) Check(runtime.RunEvent("onInit",0,effects,error),"initialization starts its presentation timelines");
+		if (kind == 0) {
+			Check(runtime.RunEvent("onInit",0,effects,error),"initialization starts its presentation timelines");
+			viewport.width = 1280; viewport.height = 720; runtime.Frame(viewport,.05);
+			Check(runtime.PresentedValue("mechanism","transform")->data[2] > 1.4 && runtime.PresentedValue("veil","opacity")->data[0] > .5,
+				"initialization opens on its mechanism scaled up behind a veil");
+		}
 		if (kind == 1) Check(runtime.RunEvent("onActivate",0,effects,error),"fourth-level arrival starts");
 		if (kind == 2) { host.softFocus = true; Check(runtime.SetState({{"death_amount",1.0}},error,0),"death input accepts full amount"); }
 		for (const auto size : {std::pair{1280,720},std::pair{2560,1080},std::pair{720,1280}}) {
@@ -1652,9 +2018,22 @@ static void CheckContinuity(ScreenHost& host, char** paths, const char* campaign
 			size_t vertices = 0; for (const auto& draw : host.draws) vertices += draw.vertices.size();
 			std::fprintf(stderr,"Initialization at 4K: %zu vertices\n",vertices);
 			Check(vertices * 64 < 30 * 1024 * 1024,"initialization leaves room for the terminal fade inside Vulkan's geometry ring at 4K");
+			Check(Near(float(runtime.PresentedValue("mechanism","transform")->data[2]),1,.0001f) && runtime.PresentedValue("veil","opacity")->data[0] == 0 &&
+				runtime.PresentedValue("status-block","opacity")->data[0] == 1,
+				"the entrance seats the mechanism and reveals the status line");
+			Check(runtime.SetState({{"step",4.0}},error,1.6) && runtime.RunEvent("stepChanged",1.6,effects,error),"a later startup step arrives");
+			runtime.Frame(viewport,1.62);
+			const float glide = float(runtime.PresentedValue("progress-marker","transform")->data[0]);
+			Check(runtime.PresentedValue("progress-3-done","opacity")->data[0] < .1 && glide > 0 && glide < 144,
+				"a step jump fills its segments in turn behind a gliding marker");
+			runtime.Frame(viewport,1.99);
+			Check(Near(float(runtime.PresentedValue("progress-0-done","opacity")->data[0]),.55f,.001f) &&
+				float(runtime.PresentedValue("progress-marker","transform")->data[0]) > 120,"the step marker nears the current step");
 			runtime.SetReducedMotion(true,2); host.reducedMotion = true;
 			Check(runtime.RunEvent("onInit",2,effects,error),"reduced-motion initialization starts"); runtime.Frame(viewport,2.2);
 			Check(Near(float(runtime.PresentedValue("sweep","transform")->data[4]),-38,.01f) && runtime.PresentedValue("ember-0","display")->text == "none", "reduced motion holds a fixed key light and omits sparks");
+			Check(runtime.PresentedValue("veil","display")->text == "none" && runtime.PresentedValue("progress-marker","display")->text == "none",
+				"reduced motion has no entrance veil or gliding step marker");
 			host.reducedMotion = false;
 		} else if (kind == 1) {
 			Check(runtime.RunEvent("detailLeave",2,effects,error),"fourth level returns to its parent"); runtime.Frame(viewport,2.3);
@@ -1696,11 +2075,12 @@ static void CheckContinuity(ScreenHost& host, char** paths, const char* campaign
 	}
 	if (effectsOnly) return;
 	Runtime parent(host); std::vector<Diagnostic> diagnostics; std::string error; Runtime::EventEffects effects; Viewport viewport;
-	Check(parent.Initialize() && parent.LoadDocument(Read(campaignPath),"guis/menu/campaigns.q4ui",diagnostics),"campaign parent loads for detail continuity");
+	Check(parent.Initialize() && parent.LoadDocument(Read(campaignPath),"guis/menu/campaigns.rui",diagnostics),"campaign parent loads for detail continuity");
 	Check(parent.RunEvent("onActivate",0,effects,error),"campaign parent activates"); parent.Frame(viewport,.2);
 	double at = 1;
-	for (const char* event : {"detailEnterQuake4","detailEnterAwakening"}) {
-		Check(parent.RunEvent(event,at,effects,error),"both campaigns descend through the same detail transition"); parent.Frame(viewport,at+.15);
+	for (const char* event : {"detailEnterQuake4","detailEnterAwakening","detailEnterChapters"}) {
+		Check(parent.RunEvent(event,at,effects,error),"NEW GAME for both campaigns and CHAPTERS descend through the same detail transition");
+		parent.Frame(viewport,at+.15);
 		const float partial = float(parent.PresentedValue("band-top","transform")->data[0]);
 		Check(partial > 630 && partial < 775.5f,"detail band moves between its parent and child levels");
 		Check(parent.RunEvent("detailReverse150",at+.15,effects,error),"Back reverses an in-flight fourth level"); parent.Frame(viewport,at+.31);
@@ -1712,7 +2092,7 @@ static void CheckContinuity(ScreenHost& host, char** paths, const char* campaign
 static void CheckWeaponWheels(ScreenHost& host, char** paths) {
 	for (int variant = 0; variant < 4; ++variant) {
 		Runtime wheel(host); std::vector<Diagnostic> diagnostics; std::string error; Runtime::EventEffects effects;
-		const bool loaded = wheel.Initialize() && wheel.LoadDocument(Read(paths[variant]),"guis/hud/weapon_wheel.q4ui",diagnostics);
+		const bool loaded = wheel.Initialize() && wheel.LoadDocument(Read(paths[variant]),"guis/hud/weapon_wheel.rui",diagnostics);
 		for (const auto& d:diagnostics) std::fprintf(stderr,"wheel %s: %s\n",d.pointer.c_str(),d.message.c_str());
 		Check(loaded,"native wheel document loads");
 		const int slots = variant % 2 ? 13 : 11;
@@ -1817,7 +2197,7 @@ static void CheckWeaponWheels(ScreenHost& host, char** paths) {
 // zoom control's key that switches it.
 static void CheckQuickChat(ScreenHost& host, const char* path) {
 	Runtime chat(host); std::vector<Diagnostic> diagnostics; std::string error; Runtime::EventEffects effects;
-	const bool loaded = chat.Initialize() && chat.LoadDocument(Read(path),"guis/hud/quick_chat.q4ui",diagnostics);
+	const bool loaded = chat.Initialize() && chat.LoadDocument(Read(path),"guis/hud/quick_chat.rui",diagnostics);
 	for (const auto& d:diagnostics) std::fprintf(stderr,"quick chat %s: %s\n",d.pointer.c_str(),d.message.c_str());
 	Check(loaded,"quick-chat document loads");
 	const auto opacity = [&](const char* id) { const auto value = chat.PresentedValue(id,"opacity"); return value ? float(value->data[0]) : -1.f; };
@@ -1881,10 +2261,10 @@ static void CheckQuickChat(ScreenHost& host, const char* path) {
 	Check(host.errors == 0,"no runtime diagnostics across the quick-chat exercise");
 }
 
-// The Strogg pause's copy of a page (loadgame_strogg.q4ui beside loadgame.q4ui):
+// The Strogg pause's copy of a page (loadgame_strogg.rui beside loadgame.rui):
 // the same construction and verbs in the Strogg family.
 static std::string StroggPage(const char* path) {
-	std::string strogg = path; const auto dot = strogg.rfind(".q4ui");
+	std::string strogg = path; const auto dot = strogg.rfind(".rui");
 	return dot == std::string::npos ? strogg : strogg.insert(dot,"_strogg");
 }
 
@@ -1902,7 +2282,7 @@ static void CheckLoadPage(ScreenHost& host, const char* path, bool strogg = fals
 	Check(!document.Model().FindNode("band-top") && !document.Model().FindNode("scene-softfocus") && !document.Model().FindNode("title"),
 		"the page is its content alone: the home that handed off draws its frame and title behind it");
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,strogg ? "guis/menu/loadgame_strogg.q4ui" : "guis/menu/loadgame.q4ui",diagnostics),
+	Check(runtime.Initialize() && runtime.LoadDocument(source,strogg ? "guis/menu/loadgame_strogg.rui" : "guis/menu/loadgame.rui",diagnostics),
 		"the page loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
@@ -1984,6 +2364,14 @@ static void CheckLoadPage(ScreenHost& host, const char* path, bool strogg = fals
 	Check(runtime.FocusControl("row-0",2.34) && runtime.AcceptPrompt(select,2.34) == select,"Accept selects another save");
 	Check(runtime.FocusControl("load_go",2.35) && runtime.AcceptPrompt(select,2.35) == "#str_231520" &&
 		runtime.FocusControl("load_delete",2.36) && runtime.AcceptPrompt(select,2.36) == "#str_231521","the plates name their verbs");
+	// The list remembers its focus (section 13.4): from LOAD GAME, Right
+	// returns to the save last focused, not the row nearest the plate.
+	Check(runtime.FocusControl("row-0",2.361) && runtime.FocusControl("load_go",2.362),"leave the list from its first save");
+	runtime.Frame(viewport,2.363);
+	runtime.MenuAction(MenuInput::Right,true,2.364); runtime.MenuAction(MenuInput::Right,false,2.365);
+	runtime.Frame(viewport,2.366);
+	Check(runtime.FocusedControl() == "row-0","Right into the list returns to the save last focused");
+	Check(runtime.FocusControl("load_delete",2.367),"back on DELETE GAME");
 	Check(runtime.SetState({{"prompt.accept",std::string("#str_231521")}},error,2.37),"the adapter publishes DELETE");
 	runtime.Frame(viewport,2.38);
 	Check(text("prompt-231042-verb","text") == "#str_231521" && text("prompts-lead","display") == "flex","the bar shows the published verb");
@@ -2040,8 +2428,8 @@ static void CheckLoadPage(ScreenHost& host, const char* path, bool strogg = fals
 	// No saves: the empty state, NEW GAME at the title, and the plates disabled.
 	Check(runtime.SetState({{"load.count",0.0},{"load.first",0.0},{"load.selected",-1.0}},error,7),"no saves");
 	runtime.Frame(viewport,7.1);
-	Check(text("load-empty","display") == "block" && text("load_newgame","display") == "block" && text("row-0","display") == "none",
-		"the empty state offers NEW GAME at the title");
+	Check(text("load-empty","display") == "block" && text("load_newgame","display") == "block" && text("row-0","display") == "none" &&
+		text("load-empty-clear","display") == "none","the empty state offers NEW GAME at the title");
 	Check(!runtime.CanActivateControl("load_go",7.1) && !runtime.CanActivateControl("load_delete",7.1),"without a selection the plates rest disabled");
 	Check(runtime.RunEvent("onActivate",7.2,effects,error),"an empty page arrives");
 	runtime.Frame(viewport,7.4);
@@ -2068,6 +2456,18 @@ static void CheckLoadPage(ScreenHost& host, const char* path, bool strogg = fals
 	Check(text("browser-automatic-cross","display") == "block" && text("browser-manual-cross","display") == "none" &&
 		text("browser-clear","display") == "block" && text("load_newgame","display") == "none" &&
 		text("load-empty-heading","text") == "#str_231423", "filtered empty state and clear action");
+	// The empty state's own action row fixes it: CLEAR FILTERS under the
+	// sentence, where NEW GAME was, asks the session to clear the filter.
+	const auto emptyClear = bounds("load-empty-clear"), emptyText = bounds("load-empty-text");
+	Check(text("load-empty-clear","display") == "block" && Near(emptyClear.x,emptyText.x,1) && emptyClear.y >= emptyText.y+emptyText.height-1,
+		"a filtered empty state offers CLEAR FILTERS under its sentence");
+	runtime.TakeActions();
+	Check(runtime.FocusControl("load-empty-clear",16.12),"focus the empty state's CLEAR FILTERS");
+	runtime.MenuAction(MenuInput::Accept,true,16.13); runtime.MenuAction(MenuInput::Accept,false,16.14);
+	{
+		const auto cleared = runtime.TakeActions();
+		Check(cleared.size() == 1 && cleared[0].action == "clearFilters","Accept asks the session to clear the filter");
+	}
 	Check(runtime.RunEvent("onSecondary",16.2,effects,error) && requested("refresh"),"controller secondary refreshes");
 	Check(runtime.RunEvent("onTertiary",16.3,effects,error) && requested("sort"),"controller tertiary sorts");
 	for (int sort=0; sort<6; ++sort) {
@@ -2112,7 +2512,7 @@ static void CheckSavePage(ScreenHost& host, const char* path, bool strogg = fals
 		"the name is a text field of up to 32 bytes");
 	Check(!document.Model().FindNode("band-top") && !document.Model().FindNode("title"),"the page is its content alone, as the Load Game page");
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,strogg ? "guis/menu/savegame_strogg.q4ui" : "guis/menu/savegame.q4ui",diagnostics),
+	Check(runtime.Initialize() && runtime.LoadDocument(source,strogg ? "guis/menu/savegame_strogg.rui" : "guis/menu/savegame.rui",diagnostics),
 		"the page loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
@@ -2206,7 +2606,13 @@ static void CheckSavePage(ScreenHost& host, const char* path, bool strogg = fals
 	// No saves yet: the empty state in the list's place.
 	Check(runtime.SetState({{"save.count",0.0},{"save.selected",-1.0}},error,7),"no saves");
 	runtime.Frame(viewport,7.1);
-	Check(text("save-empty","display") == "block" && text("row-0","display") == "none","an empty list says so");
+	Check(text("save-empty","display") == "block" && text("row-0","display") == "none" && text("save-empty-clear","display") == "none",
+		"an empty list says so");
+	Check(runtime.SetState({{"browser.filter",1.0}},error,7.2),"a filter hides every save");
+	runtime.Frame(viewport,7.3);
+	const auto saveClear = bounds("save-empty-clear"), saveList = bounds("save-list");
+	Check(text("save-empty-clear","display") == "block" && saveClear.y+saveClear.height <= saveList.y+saveList.height,
+		"the filtered empty state offers CLEAR FILTERS inside the list's place");
 }
 
 // The Restart Level page: five difficulty plates with the chosen one lit, its
@@ -2224,7 +2630,7 @@ static void CheckRestartPage(ScreenHost& host, const char* path, bool strogg = f
 		back != document.Model().actions.end() && std::get<std::string>(back->second.arguments.at("command").literal) == "restartBack",
 		"RESTART LEVEL and BACK ask the session");
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,strogg ? "guis/menu/restartlevel_strogg.q4ui" : "guis/menu/restartlevel.q4ui",
+	Check(runtime.Initialize() && runtime.LoadDocument(source,strogg ? "guis/menu/restartlevel_strogg.rui" : "guis/menu/restartlevel.rui",
 		diagnostics),"the page loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
@@ -2267,9 +2673,10 @@ static void CheckRestartPage(ScreenHost& host, const char* path, bool strogg = f
 	Check(first.y+36*u > second.y && runtime.GetControlState("skill-0") == ControlState::Hover,"the foot of PRIVATE's band is PRIVATE's");
 }
 
-// The Demos page (FLOW-013): the library under its filter tags, the selected
-// demo's picture and lines, PLAY, DELETE and REFRESH, the confirmation that
-// names the demo, and the empty states. The session's verbs run through the
+// The Demos sub-page (FLOW-013, FLOW-050): the library under its filter tags,
+// the selected demo's picture and lines, PLAY, DELETE and REFRESH, the
+// confirmation that names the demo, and the empty states, in the sub-page
+// frame under the MULTIPLAYER crumb. The session's verbs run through the
 // runtime.
 static void CheckDemosPage(ScreenHost& host, const char* path) {
 	const auto source = Read(path);
@@ -2284,10 +2691,10 @@ static void CheckDemosPage(ScreenHost& host, const char* path) {
 		Check(found != document.Model().actions.end() && std::get<std::string>(found->second.arguments.at("command").literal) == command,
 			"each of the page's actions asks the session");
 	}
-	Check(!document.Model().FindNode("band-top") && document.Model().FindNode("demo-title"),
-		"the page is its content and its own title: the home that handed off draws the frame behind it");
+	Check(document.Model().FindNode("band-top") && document.Model().FindNode("crumb") && document.Model().FindNode("title") &&
+		!document.Model().FindNode("demo-title"),"the sub-page draws its own frame: the MULTIPLAYER crumb and its title at the step's foot");
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/demos.q4ui",diagnostics),"the page loads into a runtime");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/demos.rui",diagnostics),"the page loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
 	const auto text = [&](const std::string& node, const char* property) {
@@ -2341,7 +2748,7 @@ static void CheckDemosPage(ScreenHost& host, const char* path) {
 		"no empty state, failure or pager");
 	Check(text("tag-mvd-plate","display") == "block" && text("tag-mvd-plate-set","display") == "none" && text("tag-mvd-cross","display") == "none",
 		"no filter is set");
-	// Arriving: the panel and its title fade in over 150 ms and the newest demo has focus.
+	// Arriving: the panel fades in over 150 ms and the newest demo has focus.
 	Check(runtime.RunEvent("onActivate",2,effects,error),"the page arrives");
 	runtime.Frame(viewport,2.001);
 	Check(number("demo-panel","opacity") < .05f,"the panel starts out");
@@ -2402,11 +2809,18 @@ static void CheckDemosPage(ScreenHost& host, const char* path) {
 	Check(runtime.SetState({{"demos.count",0.0},{"demos.first",0.0},{"demos.selected",-1.0},{"demos.filter",0.0},{"demos.canPlay",false},
 		{"demos.canDelete",false}},error,8),"no demos");
 	runtime.Frame(viewport,8.1);
-	Check(text("demo-empty","display") == "block" && text("demo-empty-text","text") == "#str_231115" && text("row-0","display") == "none",
-		"the empty state says where demos come from");
+	Check(text("demo-empty","display") == "block" && text("demo-empty-text","text") == "#str_231115" && text("row-0","display") == "none" &&
+		text("demo_emptyclear","display") == "none","the empty state says where demos come from");
 	Check(runtime.SetState({{"demos.filter",2.0}},error,8.2),"a filter hides them all");
 	runtime.Frame(viewport,8.3);
-	Check(text("demo-empty-text","text") == "#str_231118","the empty state says the filter hides them");
+	Check(text("demo-empty-text","text") == "#str_231118" && text("demo_emptyclear","display") == "block",
+		"the empty state says the filter hides them and offers CLEAR FILTERS");
+	Check(runtime.RunEvent("clearDemoFilter",8.32,effects,error) && requested("filter") && effects.stateChanges.count("demos.filter"),
+		"CLEAR FILTERS clears the filter and asks the session for the list again");
+	runtime.Frame(viewport,8.34);
+	Check(text("demo_emptyclear","display") == "none" && text("demo-empty-text","text") == "#str_231115","with no filter it is not offered");
+	Check(runtime.SetState({{"demos.filter",2.0}},error,8.36),"the filter again");
+	runtime.Frame(viewport,8.38);
 	Check(runtime.RunEvent("onActivate",8.4,effects,error),"an empty page arrives");
 	runtime.Frame(viewport,8.6);
 	Check(runtime.FocusedControl() == "demo_refresh","REFRESH has focus");
@@ -2419,7 +2833,7 @@ static void CheckModsDialog(ScreenHost& host, const char* path) {
 	const auto source = Read(path);
 	std::vector<Diagnostic> diagnostics;
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/title.q4ui",diagnostics),"the title loads into a runtime");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/title.rui",diagnostics),"the title loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
 	const auto text = [&](const std::string& node, const char* property) {
@@ -2493,7 +2907,7 @@ static void CheckRestartMenu(ScreenHost& host, const char* path) {
 			"each plate asks the session for the stock screen's command");
 	}
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/restartmenu.q4ui",diagnostics),"the screen loads into a runtime");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/restartmenu.rui",diagnostics),"the screen loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
 	const auto text = [&](const std::string& node, const char* property) {
@@ -2553,7 +2967,7 @@ static void CheckCreditsPage(ScreenHost& host, const char* path) {
 	for (const auto& [name, declaration] : document.Model().state) lines += name.rfind("credits.",0) == 0;
 	Check(lines > 300,"every credit line, rune and Latin, shows application text");
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/credits.q4ui",diagnostics),"the page loads into a runtime");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/credits.rui",diagnostics),"the page loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
 	const auto value = [&](const std::string& node, const char* property, size_t index) {
@@ -2581,6 +2995,10 @@ static void CheckCreditsPage(ScreenHost& host, const char* path) {
 	runtime.Frame(viewport,6.0);
 	const float runes = value("screen1_ts_1","color",3);
 	Check(runes > .1f && runes < .8f && Near(value("screen1_t_1","color",3),0,.01f),"the heading's runes are fading in, its Latin not yet");
+	// In this 16:9 view the 4:3 frame's edge stands 160 dp inside the view:
+	// the waiting scan bar's head rests at the view's edge, not the frame's.
+	const auto resting = bounds("screen1_bar1");
+	Check(resting.x + resting.width < 8,"a waiting scan bar rests beyond the view's leading edge, not the 4:3 frame's");
 	runtime.Frame(viewport,7.5);
 	Check(value("screen1_t_1","color",3) > .2f && value("screen1_ts_1","color",3) < runes + .5f,"the heading translates from runes to Latin");
 	Check(value("screen1_bar1","opacity",0) > 0 && value("screen1_bar1","transform",0) > 0,"its scan bar has slid in from the leading edge");
@@ -2615,7 +3033,7 @@ static void CheckArenaPage(ScreenHost& host, const char* pagePath, const char* p
 			"each verb asks the session for the campaign's command");
 	}
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/arena.q4ui",diagnostics),"the page loads into a runtime");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/arena.rui",diagnostics),"the page loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
 	const auto text = [&](const std::string& node, const char* property) {
@@ -2803,7 +3221,7 @@ static void CheckArenaPage(ScreenHost& host, const char* pagePath, const char* p
 	// Arena returns onto ARENA.
 	const auto pageSource = Read(pagePath);
 	Runtime page(host);
-	Check(page.Initialize() && page.LoadDocument(pageSource,"guis/menu/singleplayer.q4ui",diagnostics),"Single Player loads");
+	Check(page.Initialize() && page.LoadDocument(pageSource,"guis/menu/singleplayer.rui",diagnostics),"Single Player loads");
 	Check(page.RunEvent("onActivate",9,effects,error) && page.RunEvent("subpageEnterArena",9.1,effects,error),"ARENA leads deeper");
 	page.Frame(viewport,9.11);
 	const auto from = page.PresentedValue("arena-carry","transform");
@@ -2819,11 +3237,27 @@ static void CheckArenaPage(ScreenHost& host, const char* pagePath, const char* p
 	page.Frame(viewport,10.05);
 	Check(page.FocusedControl() == "arena" && Near(static_cast<float>(page.PresentedValue("arena-carry","opacity")->data[0]),0,.001f),
 		"onto ARENA, with no carry");
+	// Each section summarizes itself in the column while it is the subject
+	// (section 13.7), over its levelshot once the session names one; BACK
+	// keeps the description.
+	const auto lit = [&](const char* node) { const auto found = page.PresentedValue(node,"opacity"); return found ? static_cast<float>(found->data[0]) : -1.f; };
+	const auto shown = [&](const char* node) { const auto found = page.PresentedValue(node,"display"); return found ? found->text : std::string("?"); };
+	Check(page.SetState({{"summary.arena.shot",std::string("gfx/guis/loadscreens/arena1")}},error,10.1),"the session names ARENA's levelshot");
+	page.Frame(viewport,10.15);
+	Check(Near(lit("summary-arena"),1,.001f) && Near(lit("summary-campaign"),0,.001f) && Near(lit("description"),0,.001f) &&
+		shown("summary-arena-shots") == "block" && Near(lit("summary-arena-shots"),1,.001f),"ARENA summarizes itself over its match's levelshot");
+	Check(page.FocusControl("campaign",10.2),"focus CAMPAIGN");
+	page.Frame(viewport,10.25);
+	Check(Near(lit("summary-campaign"),1,.001f) && Near(lit("summary-arena-shots"),0,.001f) && shown("summary-campaign-shots") == "none",
+		"CAMPAIGN without a save shows no picture");
+	Check(page.FocusControl("back",10.3),"focus BACK");
+	page.Frame(viewport,10.35);
+	Check(Near(lit("description"),1,.001f) && Near(lit("summary-campaign"),0,.001f),"BACK keeps the description");
 }
 
 // The Multiplayer page (FLOW-050): the stock Multiplayer page's level in the
-// page state. JOIN GAME, CREATE SERVER and PLAYER SETUP ask the session for
-// their stock pages and BACK for the title; a section's choice sends the page
+// page state. JOIN GAME, CREATE SERVER, DEMOS and PLAYER SETUP ask the session
+// for their pages and BACK for the title; a section's choice sends the page
 // away as the stock page leaves for one (its plates fade over 150 ms while it
 // sweeps 640 u toward the trailing edge over 300 ms), and hidden it rests.
 static void CheckMultiplayerPage(ScreenHost& host, const char* path) {
@@ -2833,14 +3267,14 @@ static void CheckMultiplayerPage(ScreenHost& host, const char* path) {
 	Check(diagnostics.empty() && document.Model().id == "openq4.multiplayer" && document.Model().canvasHeight == 720,"the Multiplayer page validates");
 	CheckSessionActions(document);
 	const std::pair<const char*,const char*> verbs[] = {{"back","multiplayerBack"},{"multiplayerJoin","multiplayerJoin"},
-		{"multiplayerCreate","multiplayerCreate"},{"multiplayerSetup","multiplayerSetup"}};
+		{"multiplayerCreate","multiplayerCreate"},{"multiplayerDemos","multiplayerDemos"},{"multiplayerSetup","multiplayerSetup"}};
 	for (const auto& [action, command] : verbs) {
 		const auto found = document.Model().actions.find(action);
 		Check(found != document.Model().actions.end() && std::get<std::string>(found->second.arguments.at("command").literal) == command,
 			"each section asks the session for its page");
 	}
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/multiplayer.q4ui",diagnostics),"the page loads into a runtime");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/multiplayer.rui",diagnostics),"the page loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
 	const auto text = [&](const std::string& node, const char* property) {
@@ -2853,9 +3287,9 @@ static void CheckMultiplayerPage(ScreenHost& host, const char* path) {
 	runtime.Frame(viewport,0.5);
 	// The 4:3 canvas at 1280x720: x = 160 dp, 1 u = 1.5 dp.
 	const float x0 = 160, u = 1.5f;
-	const char* const rows[] = {"join","create","setup","back"};
-	const char* const keys[] = {"#str_200187","#str_200026","#str_231122","#str_230045"};
-	for (int row = 0; row < 4; ++row) {
+	const char* const rows[] = {"join","create","demos","setup","back"};
+	const char* const keys[] = {"#str_200187","#str_200026","#str_41500","#str_231122","#str_230045"};
+	for (int row = 0; row < 5; ++row) {
 		const std::string label = std::string(rows[row]) + "-label";
 		const auto box = bounds(label);
 		Check(Near(box.x,x0+44*u) && Near(box.y,(181+30*row+2.8f)*u,.05f) && text(label,"text") == keys[row],
@@ -2863,7 +3297,7 @@ static void CheckMultiplayerPage(ScreenHost& host, const char* path) {
 	}
 	const auto title = bounds("title"), details = bounds("details");
 	Check(Near(title.x,x0+39*u,1) && Near(title.y,19*u,1) && text("title","text") == "#str_200002","MULTIPLAYER titles the page in the top band's slot");
-	Check(Near(details.x,x0+395*u) && Near(details.y,190*u) && text("description","text") == "#str_231121",
+	Check(Near(details.x,x0+395*u) && Near(details.y,190*u) && text("description","text") == "#str_231550",
 		"the description stands in the content column");
 	Check(Near(value("band-top","transform",0),323*u,.05f) && Near(value("band-top","transform",1),-63*u,.05f),"the top band is docked");
 	// Arriving: the plates at once, the description fading in over 150 ms.
@@ -2873,6 +3307,28 @@ static void CheckMultiplayerPage(ScreenHost& host, const char* path) {
 		"the plates show at once and the description fades in");
 	runtime.Frame(viewport,1.2);
 	Check(Near(value("details","opacity"),1,.01f),"by 150 ms the description is in");
+	// Each section summarizes itself in the column while it is the subject
+	// (section 13.7), CREATE SERVER over si_map's levelshot once the session
+	// names one; BACK, or no subject, keeps the description.
+	const char* const summaries[] = {"summary-join","summary-create","summary-demos","summary-setup"};
+	for (int row = 0; row < 4; ++row) {
+		Check(runtime.FocusControl(rows[row],1.21+row*.01),"focus a section");
+		runtime.Frame(viewport,1.215+row*.01);
+		bool alone = Near(value("description","opacity"),0,.001f);
+		for (int other = 0; other < 4; ++other) alone = alone && Near(value(summaries[other],"opacity"),other == row ? 1.f : 0.f,.001f);
+		Check(alone && Near(bounds(summaries[row]).y,details.y,.5f),"its summary takes the description's place");
+		Check(text("summary-create-shots","display") == "none","no levelshot shows while the session names none");
+	}
+	Check(runtime.SetState({{"summary.create.shot",std::string("gfx/guis/loadscreens/q4dm5")}},error,1.26) && runtime.FocusControl("create",1.26),
+		"the session names CREATE SERVER's levelshot");
+	runtime.Frame(viewport,1.265);
+	const auto shot = bounds("summary-create-shot-back");
+	Check(text("summary-create-shots","display") == "block" && Near(value("summary-create-shots","opacity"),1,.001f) &&
+		Near(shot.x,x0+395*u,.5f) && Near(shot.y,77*u,.5f) && shot.y+shot.height <= details.y+.5f,"its levelshot stands over the column");
+	Check(runtime.FocusControl("back",1.27),"focus BACK");
+	runtime.Frame(viewport,1.275);
+	Check(Near(value("description","opacity"),1,.001f) && Near(value("summary-create","opacity"),0,.001f) &&
+		Near(value("summary-create-shots","opacity"),0,.001f),"BACK keeps the description");
 	Check(runtime.RunEvent("onBack",1.3,effects,error) && effects.actions.size() == 1 && effects.actions[0].action == "back",
 		"Back asks for the title");
 	// A section's choice: the page leaves as the stock page leaves for one.
@@ -2972,20 +3428,21 @@ static void CheckJoinGamePage(ScreenHost& host, const char* path) {
 	Check(diagnostics.empty() && document.Model().id == "openq4.joingame" && document.Model().canvasHeight == 720,"the Join Game page validates");
 	CheckSessionActions(document);
 	const std::pair<const char*,const char*> menu[] = {{"back","joinBack"},{"joinPick","joinPick"},{"joinServer","joinServer"},
-		{"joinClearSort","joinClearSort"},{"serversNewer","joinNewer"},{"serversOlder","joinOlder"},{"joinRefresh","joinRefresh"},
+		{"joinSpectate","joinSpectate"},{"joinClearSort","joinClearSort"},{"serversNewer","joinNewer"},{"serversOlder","joinOlder"},{"joinRefresh","joinRefresh"},
 		{"joinNewList","joinNewList"},{"joinSourceInternet","joinSourceInternet"},{"joinSourceLan","joinSourceLan"},
 		{"joinSortFavorite","joinSortFavorite"},{"joinSortLocked","joinSortLocked"},{"joinSortName","joinSortName"},
 		{"joinSortPing","joinSortPing"},{"joinSortPlayers","joinSortPlayers"},{"joinSortGameType","joinSortGameType"},
 		{"joinSortMap","joinSortMap"},{"joinSortNext","joinSortNext"},{"joinFilterFull","joinFilterFull"},
 		{"joinFilterEmpty","joinFilterEmpty"},{"joinFilterPassword","joinFilterPassword"},
-		{"joinGameTypePrevious","joinGameTypePrevious"},{"joinGameTypeNext","joinGameTypeNext"}};
+		{"joinGameTypePrevious","joinGameTypePrevious"},{"joinGameTypeNext","joinGameTypeNext"},{"joinClearFilters","joinClearFilters"},
+		{"noticeAction0","noticeAction0"},{"noticeAction1","noticeAction1"},{"noticeAction2","noticeAction2"}};
 	for (const auto& [action, command] : menu) {
 		const auto found = document.Model().actions.find(action);
 		Check(found != document.Model().actions.end() && found->second.operation == "session.menu" &&
 			std::get<std::string>(found->second.arguments.at("command").literal) == command,"the page's verbs reach the session");
 	}
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/joingame.q4ui",diagnostics),"the page loads into a runtime");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/joingame.rui",diagnostics),"the page loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
 	const auto value = [&](const std::string& node, const char* property, size_t index = 0) {
@@ -3017,6 +3474,11 @@ static void CheckJoinGamePage(ScreenHost& host, const char* path) {
 		"the favorite toggle ends with JOIN SERVER and clears the levelshot frame");
 	Check(Near(join.x,x0+385*u,1) && Near(join.y,330*u,1) && Near(status.x,x0+41*u,1) && Near(status.y,291*u,1),
 		"JOIN SERVER and the status line stand where the stock page's do");
+	// SPECTATE between JOIN SERVER and the favorite toggle, ending where they
+	// end (section 13.7's list pattern: Join, Spectate and Favorite).
+	const auto spectate = bounds("join_spectate");
+	Check(Near(spectate.x+spectate.width,x0+615*u,1) && spectate.y >= join.y+join.height-1 && spectate.y+spectate.height <= favorite.y+1 &&
+		text("join_spectate-label","text") == "#str_200195","SPECTATE stands between JOIN SERVER and the favorite toggle");
 	// The list's four actions down the leading column on a 26 u pitch, each as
 	// wide as the longest label of any (FIND PLAYER/CLAN's Italian).
 	const auto refresh = bounds("join_refresh"), joinIp = bounds("join_ip"), find = bounds("join_find");
@@ -3080,9 +3542,25 @@ static void CheckJoinGamePage(ScreenHost& host, const char* path) {
 	Check(text("join-empty","display") == "block" && text("join-empty","text") == "#str_231133" && text("server-0","display") == "none" &&
 		runtime.GetControlState("join_server") == ControlState::Disabled && runtime.GetControlState("join_favorite") == ControlState::Disabled,
 		"an empty list says so, with nothing to join or favorite");
+	// The empty state of section 13.13: a heading over the sentence, and the
+	// action that fixes it: GET NEW LIST when the scan holds no server.
+	const auto emptyHeading = bounds("join-empty-heading"), emptyLine = bounds("join-empty"), emptyNew = bounds("join_emptynew");
+	Check(text("join-empty-heading","display") == "block" && text("join-empty-heading","text") == "#str_231537" &&
+		text("join_emptynew","display") == "block" && text("join_emptyclear","display") == "none" &&
+		emptyHeading.y+emptyHeading.height <= emptyLine.y+1 && emptyLine.y+emptyLine.height <= emptyNew.y+5*u+1 &&
+		Near(emptyNew.x,emptyLine.x,1),"none found: NO SERVERS, the sentence and GET NEW LIST under it");
+	{
+		runtime.TakeActions();
+		Check(runtime.FocusControl("join_emptynew",0.741),"focus GET NEW LIST");
+		runtime.MenuAction(MenuInput::Accept,true,0.742); runtime.MenuAction(MenuInput::Accept,false,0.743);
+		const auto fixed = runtime.TakeActions();
+		Check(fixed.size() == 1 && fixed[0].action == "joinNewList","Accept asks for a new list");
+	}
 	Check(runtime.SetState({{"join.scanning",true},{"join.status",std::string("Scanning - Found: 0")}},error,0.75),"a scan starts");
 	runtime.Frame(viewport,0.8);
-	Check(text("join-empty","display") == "none" && text("join-status","text") == "Scanning - Found: 0","a running scan shows its status, not the empty line");
+	Check(text("join-empty","display") == "none" && text("join-status","text") == "Scanning - Found: 0" &&
+		text("join-empty-heading","display") == "none" && text("join_emptynew","display") == "none" && text("join_emptyclear","display") == "none",
+		"a running scan shows its status, not the empty state");
 	Check(runtime.SetState({{"join.progress",0.5},{"join.notice",std::string("Scanning 3/6: Strogg Hive")}},error,0.76),"the scan's progress");
 	runtime.Frame(viewport,0.77);
 	Check(Near(bounds("join-load-fill").width,593*u/2,1) && text("join-load-notice","text") == "Scanning 3/6: Strogg Hive",
@@ -3094,7 +3572,16 @@ static void CheckJoinGamePage(ScreenHost& host, const char* path) {
 	Check(runtime.SetState({{"join.scanning",false},{"join.listed",2.0},{"join.status",std::string("Showing 0 out of 2 servers")}},error,0.81),
 		"a filter hides both servers the scan holds");
 	runtime.Frame(viewport,0.82);
-	Check(text("join-empty","display") == "block" && text("join-empty","text") == "#str_231134","the empty line tells a filtered list apart");
+	Check(text("join-empty","display") == "block" && text("join-empty","text") == "#str_231134" &&
+		text("join-empty-heading","text") == "#str_231538" && text("join_emptyclear","display") == "block" &&
+		text("join_emptynew","display") == "none","the empty state tells a filtered list apart and offers CLEAR FILTERS");
+	{
+		runtime.TakeActions();
+		Check(runtime.FocusControl("join_emptyclear",0.821),"focus CLEAR FILTERS");
+		runtime.MenuAction(MenuInput::Accept,true,0.822); runtime.MenuAction(MenuInput::Accept,false,0.823);
+		const auto fixed = runtime.TakeActions();
+		Check(fixed.size() == 1 && fixed[0].action == "joinClearFilters","Accept asks the session to clear every filter");
+	}
 	StateValues servers = {{"join.scanning",false},{"join.count",3.0},{"join.first",0.0},{"join.selected",-1.0},{"join.sort",0.0},
 		{"join.ascending",true},{"join.status",std::string("Showing 3 out of 3 servers")},
 		{"join.row0.name",std::string("Refinement Arena")},{"join.row0.ping",std::string("12")},{"join.row0.players",std::string("1/8")},
@@ -3138,14 +3625,65 @@ static void CheckJoinGamePage(ScreenHost& host, const char* path) {
 	Check(runtime.GetStateValue("join.detail",subject) && std::get<double>(subject) == 1,"the focused row is the subject");
 	Check(text("join-detail","display") == "none","the card waits for its server's details");
 	Check(runtime.SetState({{"join.detail.row",1.0},{"join.detail.address",std::string("10.0.0.9:28004")},
+		{"join.detail.name",std::string("Refinement Arena - Twenty-four Hour Instagib Rail Madness, Admins Online")},
 		{"join.detail.player0",std::string("Grunt")},{"join.detail.setting0",std::string("Map: Fragging Yard")}},error,0.92),"the session describes it");
 	runtime.Frame(viewport,0.921);
 	const auto detailRow = bounds("server-1"), detailCard = bounds("join-detail");
 	Check(text("join-detail","display") == "block" && Near(detailCard.x,detailRow.x,1) && Near(detailCard.y,detailRow.y+detailRow.height+6,1) &&
-		Near(detailCard.width,270*u,1) && Near(detailCard.height,186*u,1),"the card sits 6 dp under the focused row at its leading edge");
+		Near(detailCard.width,270*u,1) && Near(detailCard.height,216*u,1),"the card sits 6 dp under the focused row at its leading edge");
+	// Its name in full, over the stock address: a long one wraps to a second
+	// line inside the card rather than ending in an ellipsis.
+	const auto detailName = bounds("join-detail-name"), detailAddress = bounds("join-detail-address");
+	Check(text("join-detail-name","text") == "Refinement Arena - Twenty-four Hour Instagib Rail Madness, Admins Online" &&
+		text("join-detail-name","white-space") == "normal" && Near(detailName.y,detailCard.y+5*u,1) &&
+		detailName.y+detailName.height <= detailAddress.y+1 && detailAddress.y+detailAddress.height <= detailCard.y+53*u+1,
+		"the card names its server in full over the address, above the rule");
 	Check(text("join-detail-address","text") == "10.0.0.9:28004" && text("join-detail-player0","text") == "Grunt" &&
 		text("join-detail-setting0","text") == "Map: Fragging Yard" && text("join-detail-players","text") == "#str_200038" &&
 		text("join-detail-settings","text") == "#str_200928","it names the server's address, players and settings under the stock headings");
+	// The View button hides the card and shows it again (section 13.5).
+	Runtime::EventEffects viewEffects;
+	Check(runtime.RunEvent("onViewButton",0.922,viewEffects,error),"View hides the details");
+	runtime.Frame(viewport,0.923);
+	Check(text("join-detail","display") == "none","the card is hidden while its row stays the subject");
+	Check(runtime.RunEvent("onViewButton",0.924,viewEffects,error),"View shows them again");
+	runtime.Frame(viewport,0.925);
+	Check(text("join-detail","display") == "block","the card is back");
+	// Its top trailing corner names the View button for a controller, beside
+	// the address and above the rule; no key presses it, so the keyboard
+	// shows none.
+	Check(text("join-detail-view-xbox","display") == "none" && text("join-detail-view-generic","display") == "none",
+		"the keyboard shows no View button");
+	Check(runtime.SetState({{"prompt.glyphs",1.0}},error,0.926),"an Xbox controller");
+	runtime.Frame(viewport,0.927);
+	const auto viewGlyph = bounds("join-detail-view-xbox"), viewCard = bounds("join-detail"), viewAddress = bounds("join-detail-address");
+	Check(text("join-detail-view-xbox","display") == "block" && text("join-detail-view-playstation","display") == "none" &&
+		Near(viewGlyph.x+viewGlyph.width,viewCard.x+viewCard.width-6*u,1) && Near(viewGlyph.y,viewCard.y+4*u,1) &&
+		Near(viewGlyph.width,12*u,1) && viewGlyph.y+viewGlyph.height <= viewCard.y+23*u+1 &&
+		viewAddress.x+viewAddress.width <= viewGlyph.x+1,"the card's corner shows the Xbox View button");
+	Check(runtime.SetState({{"prompt.glyphs",4.0}},error,0.928),"a Steam Deck");
+	runtime.Frame(viewport,0.929);
+	Check(text("join-detail-view-steamdeck","display") == "block" && text("join-detail-view-xbox","display") == "none",
+		"each family draws its own");
+	// SPECTATE and the favorite toggle name their stick presses 8 dp past
+	// their ends, centred on their bands, for a controller only.
+	{
+		const auto plate = bounds("join_spectate"), toggle = bounds("join_favorite");
+		const auto left = bounds("join_spectate-stick-steamdeck"), right = bounds("join_favorite-stick-steamdeck");
+		Check(text("join_spectate-stick-steamdeck","display") == "block" && text("join_favorite-stick-steamdeck","display") == "block" &&
+			text("join_spectate-stick-xbox","display") == "none" && Near(left.x,plate.x+plate.width+8*u/1.5f,1) &&
+			Near(right.x,toggle.x+toggle.width+8*u/1.5f,1) && Near(left.y+left.height/2,plate.y+plate.height/2,1) &&
+			Near(left.width,22*u/1.5f,1) && right.x+right.width <= viewport.width,"each stick press stands past its plate");
+	}
+	Check(runtime.SetState({{"prompt.glyphs",2.0}},error,0.9291),"a PlayStation controller");
+	runtime.Frame(viewport,0.9292);
+	Check(text("join_spectate-stick-playstation","display") == "block" && text("join_favorite-stick-playstation","display") == "block" &&
+		text("join_spectate-stick-steamdeck","display") == "none","its family's L3 and R3");
+	Check(runtime.SetState({{"prompt.glyphs",0.0}},error,0.9295),"the keyboard again");
+	runtime.Frame(viewport,0.9297);
+	Check(text("join-detail-view-steamdeck","display") == "none","and the keyboard none");
+	Check(text("join_spectate-stick-playstation","display") == "none" && text("join_favorite-stick-xbox","display") == "none",
+		"no stick press for the keyboard");
 	Check(runtime.SetState({{"join.detail.row",2.0}},error,0.93),"a stale description");
 	runtime.Frame(viewport,0.931);
 	Check(text("join-detail","display") == "none","describing another row hides it");
@@ -3228,6 +3766,19 @@ static void CheckJoinGamePage(ScreenHost& host, const char* path) {
 		"west asks for the list again");
 	Check(runtime.RunEvent("onTertiary",1.474,effects,error) && effects.actions.size() == 1 && effects.actions[0].action == "joinSortNext",
 		"north asks for the next column's sort");
+	// A press of the left stick spectates the chosen server and of the right
+	// one toggles its favorite; with no server chosen neither asks anything.
+	{
+		StateValue before; Check(runtime.GetStateValue("join.selected",before),"the chosen server reads back");
+		Check(runtime.SetState({{"join.selected",-1.0}},error,1.4741) && runtime.RunEvent("onLeftStick",1.4742,effects,error) &&
+			effects.actions.empty() && runtime.RunEvent("onRightStick",1.4743,effects,error) && effects.actions.empty(),
+			"no server, no spectating and no favorite");
+		Check(runtime.SetState({{"join.selected",0.0}},error,1.4744) && runtime.RunEvent("onLeftStick",1.4745,effects,error) &&
+			effects.actions.size() == 1 && effects.actions[0].action == "joinSpectate","the left stick spectates the chosen server");
+		Check(runtime.RunEvent("onRightStick",1.4746,effects,error) && effects.actions.size() == 1 && effects.actions[0].action == "joinFavorite",
+			"the right stick toggles its favorite");
+		Check(runtime.SetState({{"join.selected",before}},error,1.4747),"the chosen server restores");
+	}
 	// JOIN IP ADDRESS: the dialog opens on the address field; CONNECT applies
 	// once there is an address and asks the session; a refusal shows its
 	// reason; this machine's address shows; Back returns to the plate.
@@ -3235,6 +3786,8 @@ static void CheckJoinGamePage(ScreenHost& host, const char* path) {
 	runtime.Frame(viewport,1.75);
 	Check(runtime.RunEvent("onSecondary",1.76,effects,error) && effects.actions.empty() &&
 		runtime.RunEvent("onTertiary",1.77,effects,error) && effects.actions.empty(),"neither refreshes nor sorts under the dialog");
+	Check(runtime.RunEvent("onLeftStick",1.771,effects,error) && effects.actions.empty() &&
+		runtime.RunEvent("onRightStick",1.772,effects,error) && effects.actions.empty(),"nor spectates or marks a favorite");
 	Check(text("joinIpModal","display") == "block" && runtime.FocusedControl() == "join-address" &&
 		runtime.GetControlState("joinIpModal_yes") == ControlState::Disabled && text("joinIpModal_yes-label","text") == "#str_200171" &&
 		text("join-yourip","text") == "#str_200180","the dialog opens on the address field, with nothing to connect to yet");
@@ -3270,6 +3823,71 @@ static void CheckJoinGamePage(ScreenHost& host, const char* path) {
 	runtime.Frame(viewport,3.2);
 	Check(text("findModal","display") == "none" && runtime.FocusedControl() == "join_find","and the dialog closes onto FIND PLAYER/CLAN");
 	Check(runtime.RunEvent("onBack",3.3,effects,error) && effects.actions.size() == 1 && effects.actions[0].action == "back","Back asks to climb out");
+	// Loading rows (section 13.13): a scan that has listed nothing yet shows
+	// the visible rows at rest without labels, in the list's place, and no
+	// empty state; the first servers replace them with row.reveal, each row
+	// fading in over 120 ms, 15 ms after the one above, capped at 90 ms.
+	Check(runtime.SetState({{"join.count",0.0},{"join.listed",0.0},{"join.scanning",true}},error,3.4),"a new scan finds nothing yet");
+	runtime.Frame(viewport,3.41);
+	const auto loadingRow0 = bounds("join-loading-0"), loadingRow9 = bounds("join-loading-9"), listBox = bounds("servers-list");
+	Check(text("join-loading","display") == "block" && text("join-empty","display") == "none" && text("join-empty-heading","display") == "none" &&
+		Near(loadingRow0.y,listBox.y,1) && Near(loadingRow0.height,18*u,1) && Near(loadingRow9.y,listBox.y+9*18*u,1) &&
+		!document.Model().FindNode("join-loading-10"),"ten rows rest in the list's place, without labels");
+	Check(runtime.SetState({{"join.count",3.0},{"join.listed",3.0},{"join.scanning",false}},error,3.5) &&
+		runtime.RunEvent("joinRowsReveal",3.5,effects,error),"the scan's first servers arrive");
+	runtime.Frame(viewport,3.501);
+	Check(text("join-loading","display") == "none" && value("server-0","opacity") < .1f && value("server-2","opacity") < .1f,
+		"they replace the loading rows from nothing");
+	runtime.Frame(viewport,3.56);
+	const float revealTop = value("server-0","opacity"), revealThird = value("server-2","opacity");
+	Check(revealTop > .3f && revealTop < .7f && revealThird > .05f && revealThird < revealTop,"each row a little after the one above");
+	runtime.Frame(viewport,3.75);
+	Check(Near(value("server-0","opacity"),1,.001f) && Near(value("server-1","opacity"),1,.001f) && Near(value("server-2","opacity"),1,.001f),
+		"all in by 210 ms");
+	// Notices (section 13.13): header-band plates 400 dp wide in the top
+	// band's trailing section, 24 dp from the view's edge, three stacked
+	// 6 dp apart, each a status symbol, its text and an optional action.
+	Check(text("notice-0","display") == "none" && text("notice-2","display") == "none" && !document.Model().FindNode("notice-3"),
+		"no notice, nothing shows");
+	Check(runtime.SetState({{"notice.0.shown",true},{"notice.0.text",std::string("#str_231540")},{"notice.0.action",std::string("#str_42904")},
+		{"notice.0.kind",1.0},{"notice.1.shown",true},{"notice.1.text",std::string("#str_231539")},{"notice.1.kind",1.0}},error,3.8),
+		"the session publishes two notices");
+	runtime.Frame(viewport,3.81);
+	const auto notice0 = bounds("notice-0"), notice1 = bounds("notice-1"), noticeAction = bounds("notice-0-action"),
+		noticeText = bounds("notice-0-text");
+	Check(text("notice-0","display") == "block" && text("notice-1","display") == "block" && text("notice-2","display") == "none" &&
+		Near(notice0.x+notice0.width,1280-24,1) && Near(notice0.y,14,1) && Near(notice0.width,400,1) && Near(notice0.height,30,1) &&
+		Near(notice1.y,notice0.y+36,1),"two plates stack from the top band's trailing section");
+	// The session's layer: the favorite's star and a lost controller's symbol.
+	Check(document.Model().FindNode("notice-0-symbol-2") && text("notice-0-symbol-2","display") == "none" &&
+		text("notice-0-symbol-1","display") == "block" && text("notice-0-text","text") == "#str_231540" &&
+		text("notice-0-action","display") == "block" && text("notice-0-action-label","text") == "#str_42904" &&
+		text("notice-1-action","display") == "none" && noticeText.x+noticeText.width <= noticeAction.x+1 &&
+		noticeAction.x+noticeAction.width <= notice0.x+notice0.width,"each its star and text, the removal its Undo inside the plate");
+	runtime.TakeActions();
+	Check(runtime.FocusControl("notice-0-action",3.82),"focus Undo");
+	runtime.MenuAction(MenuInput::Accept,true,3.83); runtime.MenuAction(MenuInput::Accept,false,3.84);
+	{
+		const auto undone = runtime.TakeActions();
+		Check(undone.size() == 1 && undone[0].action == "noticeAction0","Accept asks the session to undo");
+	}
+	// notice.enter: 160 ms, 12 dp in from the trailing edge with opacity.
+	Check(runtime.RunEvent("noticeEnter0",3.9,effects,error),"a notice enters");
+	runtime.Frame(viewport,3.901);
+	const auto entering = runtime.PresentedValue("notice-0","transform");
+	Check(value("notice-0","opacity") < .1f && entering && entering->data[0] > 11,"from nothing, 12 dp toward the trailing edge");
+	runtime.Frame(viewport,4.07);
+	const auto entered = runtime.PresentedValue("notice-0","transform");
+	Check(Near(value("notice-0","opacity"),1,.001f) && entered && Near(static_cast<float>(entered->data[0]),0,.01f),"in place at 160 ms");
+	// notice.leave: 200 ms opacity; the rest returns the slot.
+	Check(runtime.RunEvent("noticeLeave0",4.1,effects,error),"it leaves");
+	runtime.Frame(viewport,4.2);
+	const float leavingOpacity = value("notice-0","opacity");
+	runtime.Frame(viewport,4.31);
+	Check(leavingOpacity > .3f && leavingOpacity < .7f && value("notice-0","opacity") < .01f,"fading out over 200 ms");
+	Check(runtime.RunEvent("noticeRest0",4.32,effects,error),"the slot rests");
+	runtime.Frame(viewport,4.33);
+	Check(Near(value("notice-0","opacity"),1,.001f),"for the notice that closes up into it");
 }
 
 // The Create Server sub-page (FLOW-050): the stock Create Server page's
@@ -3285,7 +3903,7 @@ static void CheckJoinGamePage(ScreenHost& host, const char* path) {
 static void CheckCreateServerBanList(ScreenHost& host, const char* path) {
 	const auto source = Read(path);
 	Runtime runtime(host); std::vector<Diagnostic> diagnostics;
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/createserver.q4ui",diagnostics),"the page loads for its ban list");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/createserver.rui",diagnostics),"the page loads for its ban list");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
 	const auto text = [&](const std::string& node, const char* property) {
@@ -3329,6 +3947,1127 @@ static void CheckCreateServerBanList(ScreenHost& host, const char* path) {
 	Check(text("banModal","display") == "none" && text("advancedModal","display") == "block" && runtime.FocusedControl() == "create-banlist",
 		"closing the list returns to the row that opened it, the dialog still open");
 }
+
+// A menu level stands in its column in a portrait view its column fills at
+// its landscape size or more: the pause's from 0.827, the others' from a
+// square view, so each in the 0.78 view the text-scale checks add.
+static bool TallMenuLevel(int width, int height) { return width < .82f*height; }
+
+// A list page at 100, 150 and 200 % text (section 2's reflow, LAY-004): its
+// rows, their cells and lights are the 100 % row times the text size, so the
+// enlarged text keeps its line; the selected item's detail lines stand in
+// order on their own lines above the first section plate, the picture ending
+// over the first; furniture (headings, tags, plates' labels, the prompt bar)
+// keeps its size; every shown text stays on the screen; and at 100 % again
+// every node is where it was.
+static void CheckListTextScale(ScreenHost& host, const char* path, const char* name, const StateValues& states, const char* list,
+	const std::vector<std::string>& details, const char* picture, const char* plate) {
+	const auto source = Read(path);
+	Document document; std::vector<Diagnostic> diagnostics;
+	Check(document.Load(source,diagnostics) && diagnostics.empty(),"a list page validates for its text scale");
+	Runtime runtime(host);
+	Check(runtime.Initialize() && runtime.LoadDocument(source,name,diagnostics),"a list page loads for its text scale");
+	std::string error; Runtime::EventEffects effects; double time = .1;
+	Check(runtime.SetState(states,error,time) && runtime.RunEvent("onActivate",time,effects,error),"the list page opens with its rows");
+	std::set<std::string> fixed;
+	for (const auto& binding : document.Model().bindings)
+		if (binding.property == "font-size" && binding.id.starts_with("text.") && !binding.values.empty() && binding.values[0].op == "/")
+			fixed.insert(binding.node);
+	Check(!fixed.empty(),"the page names its furniture");
+	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a list page node is laid out"); return b; };
+	const auto shown = [&](const Node& node) { const auto display = runtime.PresentedValue(node.id,"display"); return !display || display->text != "none"; };
+	const auto font = [&](const std::string& id) { const auto value = runtime.PresentedValue(id,"font-size"); return value ? float(value->data[0]) : -1.f; };
+	const auto authored = [&](const std::string& id) { return float(document.Model().FindNode(id)->properties.at("font-size").data[0]); };
+	std::map<std::string,Bounds> rest;
+	for (const auto& [width, height] : {std::pair{1280,720},std::pair{960,720}}) for (const float text : {1.f,1.5f,2.f,1.f}) {
+		Viewport view; view.canvasHeight = document.Model().canvasHeight; view.width = width; view.height = height; view.textScale = text;
+		runtime.Frame(view,time += .01); runtime.Frame(view,time += 1);
+		const float dp = view.DpRatio();
+		// The rows: the 100 % row (20 u) times the text size, cells and lights alike.
+		const auto row = bounds("row-0"), next = bounds("row-1");
+		Check(Near(row.height,20*1.5f*dp*text,.6f) && Near(next.y-row.y,row.height,.6f),"each row is its 100 % height times the text size");
+		for (const auto& child : document.Model().FindNode("row-0")->children) {
+			if (child.id.ends_with("-marker") || child.id.ends_with("-focus") || !shown(child)) continue;
+			const auto box = bounds(child.id);
+			Check(Near(box.height,row.height,.6f),"a row's cells and lights grow with it");
+		}
+		const auto overflow = runtime.PresentedValue(document.Model().FindNode("row-0")->children.back().id,"text-overflow");
+		Check(overflow && overflow->text == (text > 1 ? "ellipsis" : "clip"),"above 100 % a cell's value past its column ends in an ellipsis");
+		// The details: in order, each on its own line, above the first plate,
+		// under the picture, which keeps its aspect.
+		const auto shot = bounds(picture);
+		float last = shot.y + shot.height - .6f;
+		for (const auto& id : details) {
+			const auto line = bounds(id);
+			Check(text <= 1 || line.y >= last - .6f,"above 100 % each detail line stands under the one before it, the first under the picture");
+			last = text <= 1 ? last : line.y + line.height*15.f/16.f;
+		}
+		Check(text <= 1 || last <= bounds(plate).y + 5*1.5f*dp + .6f,"the detail lines end over the first section plate's band");
+		Check(Near(shot.width/shot.height,183.f/137.f,.02f) || shot.height < 1,"the picture keeps its aspect");
+		// Furniture keeps its size; every shown text stays on the screen.
+		const Bounds screen{0,0,float(width),float(height)};
+		std::vector<const Node*> pending{&document.Model().root};
+		while (!pending.empty()) {
+			const auto* node = pending.back(); pending.pop_back();
+			if (!shown(*node)) continue;
+			for (const auto& child : node->children) pending.push_back(&child);
+			if (node->type != "text") continue;
+			const auto box = bounds(node->id);
+			Check(box.x >= -.5f && box.y >= -.5f && box.x+box.width <= screen.width+.5f && box.y+box.height <= screen.height+.5f,
+				"each shown text of a list page stays on the screen");
+			if (fixed.contains(node->id)) Check(Near(font(node->id)*text,authored(node->id),.01f),"furniture keeps its authored size");
+		}
+		// At 100 % again every node stands where it did.
+		for (const auto& id : {std::string(list),std::string("row-0"),std::string(picture),details.front(),details.back()}) {
+			const auto box = bounds(id); const auto key = id+"@"+std::to_string(width);
+			if (text <= 1 && !rest.contains(key)) rest[key] = box;
+			else if (text <= 1) Check(Near(box.x,rest[key].x,.01f) && Near(box.y,rest[key].y,.01f) && Near(box.height,rest[key].height,.01f),
+				"at 100 % again a list page is as it was");
+		}
+	}
+}
+
+// A page at 100, 150 and 200 % text (section 2's reflow, LAY-004) in each of
+// a case's views: the shown parts of each chain stand one under the other
+// without overlapping (a chain may hold only above 100 %, or only in a
+// landscape or a tall view); each part a case puts inside another stays in
+// it; each named control stays on the screen, and so does every shown text
+// outside a scrolling body or clip; furniture (whose font lengths fixed_text
+// divides by the text size) keeps one size at every text size, its authored
+// size in a landscape view; and back at 100 % every node is where it was.
+// `extra` checks what else the page promises at each size.
+struct TextChain { std::vector<std::string> ids; float above = 0; int view = 0; };   // view: 0 any, 1 landscape, 2 tall
+struct TextScaleCase {
+	const char* path = nullptr; const char* name = nullptr;
+	StateValues states; std::vector<std::string> events;
+	std::vector<TextChain> chains;
+	std::vector<std::pair<std::string,std::string>> inside;
+	std::vector<std::string> controls;
+	// A view narrower than this times its height takes the tall arrangement,
+	// at 100, 150 and 200 % text.
+	std::vector<float> tallBelow = {.76f,.76f,.76f};
+	bool textsOnScreen = true;   // Credits' stock boxes run past the canvas; its own check places its lines
+	std::vector<std::pair<int,int>> sizes = {{1280,720},{960,720},{840,1080},{540,960}};
+};
+using TextScaleExtra = std::function<void(Runtime&,const Viewport&,float,bool)>;
+static void CheckTextScaleCase(ScreenHost& host, const TextScaleCase& c, const TextScaleExtra& extra = {}) {
+	const auto source = Read(c.path);
+	Document document; std::vector<Diagnostic> diagnostics;
+	Check(document.Load(source,diagnostics) && diagnostics.empty(),"a page validates for its text scale");
+	Runtime runtime(host);
+	Check(runtime.Initialize() && runtime.LoadDocument(source,c.name,diagnostics),"a page loads for its text scale");
+	std::string error; Runtime::EventEffects effects; double time = .1;
+	if (!c.states.empty()) Check(runtime.SetState(c.states,error,time),"the page's state is set");
+	for (const auto& event : c.events) {
+		Check(runtime.RunEvent(event,time,effects,error),"the page's events run");
+		Viewport settle; settle.canvasHeight = document.Model().canvasHeight; settle.width = 1280; settle.height = 720;
+		runtime.Frame(settle,time += 1);
+	}
+	std::set<std::string> fixed;
+	for (const auto& binding : document.Model().bindings)
+		if (binding.property == "font-size" && binding.id.starts_with("text.") && !binding.values.empty() && binding.values[0].op == "/")
+			fixed.insert(binding.node);
+	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a text-scale node is laid out"); return b; };
+	const auto hidden = [&](const Node& node) { const auto display = runtime.PresentedValue(node.id,"display"); return display && display->text == "none"; };
+	const auto scrolls = [&](const Node& node) {
+		const auto overflow = runtime.PresentedValue(node.id,"overflow"); return overflow && overflow->text != "visible";
+	};
+	const auto inside = [](const Bounds& a, const Bounds& b) {
+		return a.x >= b.x-.6f && a.y >= b.y-.6f && a.x+a.width <= b.x+b.width+.6f && a.y+a.height <= b.y+b.height+.6f;
+	};
+	// The shown nodes, and those of them in no scrolling body or clip.
+	const auto visible = [&](std::set<std::string>& open) {
+		std::set<std::string> shown;
+		std::vector<std::pair<const Node*,bool>> pending{{&document.Model().root,false}};
+		while (!pending.empty()) {
+			const auto [node, clipped] = pending.back(); pending.pop_back();
+			if (hidden(*node)) continue;
+			shown.insert(node->id);
+			if (!clipped) open.insert(node->id);
+			for (const auto& child : node->children) pending.push_back({&child,clipped || scrolls(*node)});
+		}
+		return shown;
+	};
+	std::map<std::string,float> furniture;
+	std::map<std::string,Bounds> rest;
+	const auto view = [&](int width, int height, float text) {
+		Viewport result; result.canvasHeight = document.Model().canvasHeight; result.canvasMinWidth = document.Model().canvasMinWidth;
+		result.width = width; result.height = height; result.textScale = text;
+		runtime.Frame(result,time += .01); runtime.Frame(result,time += 1);
+		return result;
+	};
+	for (const float text : {1.f,1.5f,2.f}) for (const auto& [width, height] : c.sizes) {
+		const auto at = view(width,height,text);
+		const bool tall = width < c.tallBelow[text > 1.5f ? 2 : text > 1 ? 1 : 0]*height;
+		std::set<std::string> open;
+		const auto shown = visible(open);
+		if (text <= 1) for (const auto& id : shown) { Bounds b; if (runtime.GetBounds(id,b)) rest[id+"@"+std::to_string(width)] = b; }
+		const Bounds screen{0,0,float(width),float(height)};
+		for (const auto& chain : c.chains) {
+			if (text <= chain.above || (chain.view == 1 && tall) || (chain.view == 2 && !tall)) continue;
+			const std::string* last = nullptr; Bounds before{};
+			for (const auto& id : chain.ids) {
+				if (!shown.contains(id)) continue;
+				const auto box = bounds(id);
+				if (last && box.y < before.y+before.height-.6f)
+					std::fprintf(stderr,"%s %.1f %dx%d %s at %.1f, above %s's foot %.1f\n",c.name,text,width,height,id.c_str(),box.y,last->c_str(),
+						before.y+before.height);
+				Check(!last || box.y >= before.y+before.height-.6f,"a chain's parts stand one under the other at every text size");
+				last = &id; before = box;
+			}
+		}
+		for (const auto& [child, container] : c.inside) {
+			if (!shown.contains(child) || !shown.contains(container)) continue;
+			const auto a = bounds(child), b = bounds(container);
+			if (!inside(a,b)) std::fprintf(stderr,"%s %.1f %dx%d %s %.1f,%.1f %.1fx%.1f outside %s %.1f,%.1f %.1fx%.1f\n",c.name,text,width,height,
+				child.c_str(),a.x,a.y,a.width,a.height,container.c_str(),b.x,b.y,b.width,b.height);
+			Check(inside(a,b),"a part stays inside its container at every text size");
+		}
+		for (const auto& id : c.controls) {
+			if (!shown.contains(id)) continue;
+			const auto box = bounds(id);
+			if (!inside(box,screen)) std::fprintf(stderr,"%s %.1f %dx%d control %s %.1f,%.1f %.1fx%.1f\n",c.name,text,width,height,id.c_str(),
+				box.x,box.y,box.width,box.height);
+			Check(inside(box,screen),"an essential control stays on the screen at every text size");
+		}
+		for (const auto& id : open) {
+			const auto* node = document.Model().FindNode(id);
+			if (!node || node->type != "text") continue;
+			const auto box = bounds(id);
+			if (!c.textsOnScreen && !fixed.contains(id)) continue;
+			if (!inside(box,screen)) std::fprintf(stderr,"%s %.1f %dx%d text %s %.1f,%.1f %.1fx%.1f\n",c.name,text,width,height,id.c_str(),
+				box.x,box.y,box.width,box.height);
+			Check(inside(box,screen),"each shown text stays on the screen at every text size");
+			if (!fixed.contains(id)) continue;
+			const auto font = runtime.PresentedValue(id,"font-size");
+			Check(font.has_value(),"a furniture text presents its size");
+			const float size = float(font->data[0])*text, stock = float(node->properties.at("font-size").data[0]);
+			const auto [found, added] = furniture.emplace(id+"@"+std::to_string(width),size);
+			if (!Near(found->second,size,.01f) || (!tall && !Near(size,stock,.01f)))
+				std::fprintf(stderr,"%s %.1f %dx%d furniture %s %.2f, before %.2f, authored %.2f\n",c.name,text,width,height,id.c_str(),size,
+					found->second,stock);
+			Check(Near(found->second,size,.01f),"furniture keeps one size at every text size");
+			Check(tall || Near(size,stock,.01f),"furniture keeps its authored size in a landscape view");
+		}
+		if (extra) extra(runtime,at,text,tall);
+	}
+	for (const auto& [width, height] : c.sizes) {
+		view(width,height,1);
+		std::set<std::string> open;
+		for (const auto& id : visible(open)) {
+			// The runtime places a field's caret, selection and composition.
+			if (id.ends_with("-caret") || id.ends_with("-selection") || id.ends_with("-composition")) continue;
+			Bounds b; const auto found = rest.find(id+"@"+std::to_string(width));
+			if (found == rest.end() || !runtime.GetBounds(id,b)) continue;
+			if (!Near(b.x,found->second.x,.01f) || !Near(b.y,found->second.y,.01f) || !Near(b.width,found->second.width,.01f) ||
+				!Near(b.height,found->second.height,.01f))
+				std::fprintf(stderr,"%s %dx%d %s moved at 100%%\n",c.name,width,height,id.c_str());
+			Check(Near(b.x,found->second.x,.01f) && Near(b.y,found->second.y,.01f) && Near(b.width,found->second.width,.01f) &&
+				Near(b.height,found->second.height,.01f),"back at 100 % text every node of the page lies where it did");
+		}
+	}
+}
+
+// Section 2's text-scale contract on a page-level menu (title, pauses,
+// SETTINGS, Single Player, Campaign, Multiplayer; build_retained_screens.py),
+// at 100, 150 and 200% text on 16:9 and 4:3 views and the tall 0.78, 3:4 and
+// 9:16 ones, where the page stands in one column (TallMenuLevel): each shown
+// text keeps its box on the screen, and furniture text (whose font lengths
+// fixed_text divides by the text size) keeps one size at every text size, its
+// authored size in a view of 4:3 and wider and up to 1.6 times it in a tall
+// view. `content` checks the page's reflowing parts at each size, with the box
+// of `canvas` (the page's 4:3 canvas group, the view's height in a tall view),
+// its dp in pixels and whether the view is tall. Each of `dialogs` opens in
+// turn: its body stays in it above its actions, and it stays on the screen.
+// Back at 100% every node lies where it lay before.
+template <typename Content>
+static void CheckPageTextScale(ScreenHost& host, const char* path, const char* name, const char* canvas,
+	const std::vector<std::string>& events, const StateValues& states, const std::vector<std::string>& dialogs, Content content) {
+	const auto source = Read(path);
+	Document document; std::vector<Diagnostic> diagnostics;
+	Check(document.Load(source,diagnostics) && diagnostics.empty(),"a page-level menu validates for its text scale");
+	Runtime runtime(host);
+	Check(runtime.Initialize() && runtime.LoadDocument(source,name,diagnostics),"a page-level menu loads for its text scale");
+	std::string error; Runtime::EventEffects effects; double time = .1;
+	if (!states.empty()) Check(runtime.SetState(states,error,time),"the page's state is set");
+	for (const auto& event : events) Check(runtime.RunEvent(event,time,effects,error),"the page opens");
+	std::set<std::string> fixed;
+	for (const auto& binding : document.Model().bindings)
+		if (binding.property == "font-size" && binding.id.starts_with("text.") && !binding.values.empty() && binding.values[0].op == "/")
+			fixed.insert(binding.node);
+	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a page node is laid out"); return b; };
+	const auto inside = [](const Bounds& a, const Bounds& b) {
+		return a.x >= b.x-.5f && a.y >= b.y-.5f && a.x+a.width <= b.x+b.width+.5f && a.y+a.height <= b.y+b.height+.5f;
+	};
+	const auto shown = [&](const Node& node) { const auto display = runtime.PresentedValue(node.id,"display"); return !display || display->text != "none"; };
+	const auto authored = [&](const std::string& id) { return document.Model().FindNode(id)->properties.at("font-size").data[0]; };
+	const auto view = [&](int width, int height, float text) {
+		Viewport result; result.canvasHeight = document.Model().canvasHeight; result.canvasMinWidth = document.Model().canvasMinWidth;
+		result.width = width; result.height = height; result.textScale = text;
+		runtime.Frame(result,time += .01); runtime.Frame(result,time += 1);
+		return result;
+	};
+	// Each furniture text's presented size times the text size, by view.
+	std::map<std::string,float> furniture;
+	// Every shown text, under shown ancestors: on the screen, and furniture at
+	// one size whatever the text size.
+	const auto texts = [&](const Viewport& at, float text) {
+		const Bounds screen{0,0,float(at.width),float(at.height)};
+		const bool tall = TallMenuLevel(at.width,at.height);
+		std::vector<const Node*> pending{&document.Model().root};
+		while (!pending.empty()) {
+			const auto* node = pending.back(); pending.pop_back();
+			if (!shown(*node)) continue;
+			for (const auto& child : node->children) pending.push_back(&child);
+			if (node->type != "text") continue;
+			const auto box = bounds(node->id);
+			if (!inside(box,screen))
+				std::fprintf(stderr,"%s %.1f %dx%d %s=%.1f,%.1f %.1fx%.1f\n",name,text,at.width,at.height,node->id.c_str(),box.x,box.y,box.width,box.height);
+			Check(inside(box,screen),"each shown text of a page-level menu stays on the screen");
+			if (!fixed.contains(node->id)) continue;
+			const auto font = runtime.PresentedValue(node->id,"font-size");
+			Check(font.has_value(),"a furniture text presents its size");
+			const float size = static_cast<float>(font->data[0])*text, stock = static_cast<float>(authored(node->id));
+			const auto [found, added] = furniture.emplace(node->id+"@"+std::to_string(at.width),size);
+			if (!added && !Near(found->second,size,.01f))
+				std::fprintf(stderr,"%s %dx%d %s furniture %.2f, before %.2f\n",name,at.width,at.height,node->id.c_str(),size,found->second);
+			Check(Near(found->second,size,.01f),"a title, plate, plinth, prompt and card heading keep their size at every text size");
+			Check(tall ? size >= stock-.01f && size <= 1.6f*stock+.01f : Near(size,stock,.01f),
+				"furniture keeps its authored size, or the tall column's scale of it");
+		}
+	};
+	const std::pair<int,int> sizes[] = {{1280,720},{960,720},{840,1080},{768,1024},{540,960}};
+	// The nodes that show, under shown ancestors.
+	const auto visible = [&]() {
+		std::vector<std::string> ids;
+		std::vector<const Node*> pending{&document.Model().root};
+		while (!pending.empty()) {
+			const auto* node = pending.back(); pending.pop_back();
+			if (!shown(*node)) continue;
+			ids.push_back(node->id);
+			for (const auto& child : node->children) pending.push_back(&child);
+		}
+		return ids;
+	};
+	std::map<std::string,Bounds> rest;
+	for (const float text : {1.f,1.5f,2.f}) for (const auto& [width, height] : sizes) {
+		const auto at = view(width,height,text);
+		if (text <= 1) for (const auto& id : visible()) { Bounds b; if (runtime.GetBounds(id,b)) rest[id+"@"+std::to_string(width)] = b; }
+		texts(at,text);
+		content(runtime,at,text,bounds(canvas),at.DpRatio(),TallMenuLevel(width,height));
+		const Bounds screen{0,0,float(width),float(height)};
+		for (const auto& dialog : dialogs) {
+			Check(runtime.RunEvent(dialog+"Show",time,effects,error),"a page's dialog opens");
+			view(width,height,text); view(width,height,text);
+			texts(at,text);
+			const auto frame = bounds(dialog+"-dialog"), body = bounds(dialog+"-body");
+			Check(inside(frame,screen) && inside(body,frame),"the dialog and its body stay on the screen");
+			for (const char* action : {"_yes","_no"}) {
+				const auto plate = bounds(dialog+action);
+				if (body.y+body.height > plate.y+.5f)
+					std::fprintf(stderr,"%s %.1f %dx%d %s body ends %.1f, %s at %.1f\n",name,text,width,height,dialog.c_str(),body.y+body.height,action,plate.y);
+				Check(inside(plate,frame) && body.y+body.height <= plate.y+.5f,"its body ends above its actions, inside it");
+			}
+			Check(runtime.RunEvent(dialog+"Hide",time,effects,error),"a page's dialog closes");
+			view(width,height,text);
+		}
+	}
+	for (const auto& [width, height] : sizes) {
+		view(width,height,1);
+		for (const auto& id : visible()) {
+			Bounds b; const auto found = rest.find(id+"@"+std::to_string(width));
+			if (found == rest.end() || !runtime.GetBounds(id,b)) continue;
+			if (!Near(b.x,found->second.x,.01f) || !Near(b.y,found->second.y,.01f) || !Near(b.width,found->second.width,.01f) ||
+				!Near(b.height,found->second.height,.01f))
+				std::fprintf(stderr,"%s %dx%d %s moved at 100%%: %.2f,%.2f %.2fx%.2f\n",name,width,height,id.c_str(),b.x,b.y,b.width,b.height);
+			Check(Near(b.x,found->second.x,.01f) && Near(b.y,found->second.y,.01f) && Near(b.width,found->second.width,.01f) &&
+				Near(b.height,found->second.height,.01f),"back at 100% text every node lies where it did");
+		}
+	}
+}
+
+// The tall column's room: under the band's foot (`top` dp) and over the
+// bottom band (`bottom` dp from the view's foot), in pixels.
+static bool InTallRoom(const Bounds& box, const Viewport& view, float dp, float top, float bottom) {
+	return box.y >= top*dp-.5f && box.y+box.height <= view.height-bottom*dp+.5f;
+}
+
+// A menu level's content column (section 9) at `text`. In a view of 4:3 and
+// wider: at 100% where the stock column stands, 210x140 u at 395,190 u of the
+// canvas; above it wider, to the 4:3 view's margin, and between the docked
+// bands (60-420 u). In a tall view: under the plates, from the plates' label
+// inset to the column's 66 dp margin, in the room between the bands. Each
+// description fills it.
+static void CheckContentColumn(Runtime& runtime, const Viewport& view, float text, const Bounds& canvas, float dp, bool tall,
+	const std::vector<const char*>& labels) {
+	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a column node is laid out"); return b; };
+	const float u = 1.5f*dp;
+	const auto column = bounds("details");
+	if (tall) {
+		const auto plates = bounds("navigation"), back = bounds("back-label");
+		if (!(column.y >= back.y+back.height-.5f && InTallRoom(plates,view,dp,110,100) && InTallRoom(column,view,dp,110,100)))
+			std::fprintf(stderr,"tall column %.1f %dx%d plates %.1f-%.1f, column %.1f-%.1f\n",text,view.width,view.height,plates.y,
+				plates.y+plates.height,column.y,column.y+column.height);
+		Check(column.y >= back.y+back.height-.5f && Near(column.x,back.x,1.5f) && Near(column.x+column.width,view.width-66*dp,.5f),
+			"a tall view stands the description under the plates, across the rest of the canvas");
+		Check(InTallRoom(plates,view,dp,110,100) && InTallRoom(column,view,dp,110,100),"the tall column stands between the bands");
+	} else if (text <= 1) Check(Near(column.x,canvas.x+395*u,.5f) && Near(column.y,canvas.y+190*u,.5f) && Near(column.width,210*u,.5f) &&
+		Near(column.height,140*u,.5f),"at 100% the content column stands where it stood");
+	else {
+		if (!(Near(column.width,224*u,.5f) && column.y >= canvas.y+60*u-.5f && column.y+column.height <= canvas.y+420*u+.5f))
+			std::fprintf(stderr,"column %.1f at %.1f,%.1f %.1fx%.1f, canvas y %.1f dp %.3f\n",text,column.x,column.y,column.width,column.height,canvas.y,dp);
+		Check(Near(column.x,canvas.x+395*u,.5f) && Near(column.width,224*u,.5f) && column.y >= canvas.y+60*u-.5f &&
+			column.y <= canvas.y+190*u+.5f && column.y+column.height <= canvas.y+420*u+.5f,
+			"a larger text widens the column to the margin, between the docked bands");
+	}
+	for (const char* label : labels) {
+		const auto box = bounds(label);
+		Check(Near(box.x,column.x,.5f) && Near(box.y,column.y,.5f) && Near(box.width,column.width,.5f) && Near(box.height,column.height,.5f),
+			"each description fills the column");
+	}
+}
+
+// The title's text scale. In a view of 4:3 and wider each item's sentence on
+// the message line starts at 364 u and ends above the plinth, which stands at
+// 403.3 u at 100% and steps down only as far as the lines need, never into
+// the prompt bar, and above 100% the sentence runs on to the 4:3 view's
+// margin. In a tall view the wordmark, the plates, the message line and the
+// plinth stand in that order between the bands. Either way CONTINUE's save
+// title and detail stand on their own lines above the plinth, and the exit
+// question grows.
+static void CheckTitleTextScale(ScreenHost& host, const char* path) {
+	CheckPageTextScale(host,path,"guis/menu/title.rui","home-content",{"open"},
+		{{"menu_continue",true},{"menu_continue_title",std::string("Save")},{"menu_continue_detail",std::string("Level")}},{"exitModal"},
+		[](Runtime& runtime, const Viewport& view, float text, const Bounds& canvas, float dp, bool tall) {
+			const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a title node is laid out"); return b; };
+			const float u = 1.5f*dp;
+			const auto plinth = bounds("plinth"), prompts = bounds("prompts"), last = bounds("nav_settings");
+			if (text <= 1 && !tall) Check(Near(plinth.y,canvas.y+403.3f*u,.5f),"at 100% the plinth stands where it stood");
+			Check(plinth.y+plinth.height <= prompts.y+.5f && plinth.x+plinth.width <= view.width+.5f,
+				"the plinth stays above the prompt bar and on the screen");
+			if (tall) {
+				const auto wordmark = bounds("wordmark"), first = bounds("nav_continue");
+				Check(wordmark.y+wordmark.height <= first.y+.5f && InTallRoom(wordmark,view,dp,190,150) && InTallRoom(plinth,view,dp,190,150),
+					"a tall view stands the wordmark over the plates, the column between the bands");
+			}
+			for (const char* id : {"detail-singleplayer-text","detail-loadgame-text","detail-multiplayer-text","detail-settings-text"}) {
+				const auto box = bounds(id);
+				const bool placed = tall ? box.y >= last.y+last.height-.5f : Near(box.y,canvas.y+364*u,.5f);
+				if (!placed || box.y+box.height > plinth.y+.5f)
+					std::fprintf(stderr,"title %.1f %dx%d %s at %.1f-%.1f, plinth %.1f\n",text,view.width,view.height,id,box.y,box.y+box.height,plinth.y);
+				Check(placed && box.y+box.height <= plinth.y+.5f,"each item's sentence stands under the plates and ends above the plinth");
+				Check(text <= 1 || tall || Near(box.x+box.width,canvas.x+619*u,.5f),"above 100% it runs on to the 4:3 view's margin");
+			}
+			const auto title = bounds("detail-continue-title"), detail = bounds("detail-continue-detail");
+			Check(detail.y >= title.y+title.height-.5f && detail.y+detail.height <= plinth.y+.5f,
+				"CONTINUE's save stands on its own lines above the plinth");
+		});
+}
+
+// A pause's text scale (`path`, either family): the level block's lines stand
+// in order inside the card, the picture above them until it gives way at
+// 190%; in a tall view GAME PAUSED, the actions, EXIT and the card stand in
+// that order between the bands. Both questions grow.
+static void CheckPauseTextScale(ScreenHost& host, const char* path, const char* name) {
+	StateValues states{{"pause_level",std::string("Level")},{"pause_detail",std::string("Corporal")},{"pause_objective_count",3.0},
+		{"pause_stats",std::string("Stats")},{"pause_saved",std::string("Saved")}};
+	for (int row = 0; row < 3; ++row) states["pause_objective_"+std::to_string(row)] = std::string("Objective");
+	CheckPageTextScale(host,path,name,"home-content",{"open"},states,{"quitModal","exitModal"},
+		[](Runtime& runtime, const Viewport& view, float text, const Bounds&, float dp, bool tall) {
+			const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a level block node is laid out"); return b; };
+			const auto card = bounds("level-block");
+			Bounds last{};
+			bool first = true;
+			for (const char* id : {"level-name","level-detail","level-objectives-head","level-objective-0","level-objective-1","level-objective-2",
+				"level-stats-rule","level-stats","level-saved"}) {
+				const auto box = bounds(id);
+				const bool inCard = box.x >= card.x-.5f && box.y >= card.y-.5f && box.x+box.width <= card.x+card.width+.5f &&
+					box.y+box.height <= card.y+card.height+.5f;
+				if (!inCard || (!first && box.y < last.y+last.height-.5f))
+					std::fprintf(stderr,"level block %.1f %s at %.1f-%.1f after %.1f, card %.1f-%.1f\n",text,id,box.y,box.y+box.height,
+						last.y+last.height,card.y,card.y+card.height);
+				Check(inCard && (first || box.y >= last.y+last.height-.5f),"the level block's lines stand in order inside the card");
+				last = box; first = false;
+			}
+			const auto shot = runtime.PresentedValue("level-shot","display");
+			if (text < 1.9f) Check(shot && shot->text != "none" && bounds("level-shot").y+bounds("level-shot").height <= bounds("level-name").y+.5f,
+				"the picture stands above the lines");
+			else Check(shot && shot->text == "none","from 190% the picture has given its room to the lines");
+			if (tall) {
+				const auto nav = bounds("nav"), plinth = bounds("plinth");
+				if (!(nav.y+nav.height <= plinth.y+.5f && plinth.y+plinth.height <= card.y+.5f && InTallRoom(card,view,dp,190,150)))
+					std::fprintf(stderr,"tall pause %dx%d nav %.1f-%.1f plinth %.1f-%.1f card %.1f-%.1f\n",view.width,view.height,nav.y,
+						nav.y+nav.height,plinth.y,plinth.y+plinth.height,card.y,card.y+card.height);
+				Check(nav.y+nav.height <= plinth.y+.5f && plinth.y+plinth.height <= card.y+.5f && InTallRoom(card,view,dp,190,150) &&
+					card.x >= -.5f && card.x+card.width <= view.width+.5f,"a tall view stands the actions, EXIT and the card in a column");
+			}
+		});
+}
+
+// The text scale of the menu levels with a content column: Single Player,
+// Campaign (its available note), Multiplayer and SETTINGS (whose question
+// grows).
+static void CheckColumnPageTextScale(ScreenHost& host, const char* path, const char* name, const StateValues& states,
+	const std::vector<std::string>& dialogs, std::vector<const char*> labels) {
+	CheckPageTextScale(host,path,name,"content",{"onActivate"},states,dialogs,
+		[labels](Runtime& runtime, const Viewport& view, float text, const Bounds& canvas, float dp, bool tall) {
+			CheckContentColumn(runtime,view,text,canvas,dp,tall,labels);
+		});
+}
+
+// The retained SETTINGS page (tools/ui/retained_settings_page.py): the stock
+// settings screen's buttons on the home plates, each asking the session for
+// its page; LOAD DEFAULTS asks first; a return lands on its section.
+static void CheckSettingsPage(ScreenHost& host, const char* path) {
+	const auto source = Read(path);
+	Document document; std::vector<Diagnostic> diagnostics;
+	if (!document.Load(source,diagnostics)) for (const auto& d : diagnostics) std::fprintf(stderr,"%u:%u %s %s\n",unsigned(d.line),unsigned(d.column),d.pointer.c_str(),d.message.c_str());
+	Check(diagnostics.empty() && document.Model().id == "openq4.settings" && document.Model().canvasHeight == 720,
+		"the SETTINGS page validates on the 4:3 canvas");
+	CheckSessionActions(document);
+	const std::pair<const char*,const char*> sections[] = {{"controls","settingsControls"},{"game","settingsGame"},
+		{"display","settingsDisplay"},{"audio","settingsAudio"},{"back","back"}};
+	for (const auto& [control, action] : sections) {
+		const auto* node = document.Model().FindNode(control);
+		Check(node && node->control && node->control->action == action,"each section asks the session for its page");
+	}
+	Check(std::get<std::string>(document.Model().actions.at("back").arguments.at("command").literal) == "settingsBack" &&
+		std::get<std::string>(document.Model().actions.at("settingsDefaults").arguments.at("command").literal) == "settingsDefaults",
+		"BACK and LOAD DEFAULTS' YES reach the session");
+	for (const char* event : {"subpageentercontrols","subpageentergame","subpageenterdisplay","subpageenteraudio","subpagereturn","subpagereverse150","subpagereverse300"})
+		Check(document.Model().events.contains(PresentationAliasKey(event)),"the page goes one level deeper to its sub-pages and back");
+	Runtime runtime(host);
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/settings.rui",diagnostics),"the page loads into a runtime");
+	Viewport viewport; viewport.canvasHeight = document.Model().canvasHeight; viewport.canvasMinWidth = document.Model().canvasMinWidth;
+	viewport.width = 1280; viewport.height = 720;
+	std::string error; Runtime::EventEffects effects;
+	const auto press = [&](MenuInput input, double at) { runtime.MenuAction(input,true,at); runtime.MenuAction(input,false,at+.01); };
+	const auto text = [&](const std::string& node, const char* property) {
+		const auto found = runtime.PresentedValue(node,property); return found ? found->text : std::string("?");
+	};
+	Check(runtime.RunEvent("onActivate",0.1,effects,error),"the page arrives");
+	runtime.Frame(viewport,0.4);
+	Check(runtime.FocusedControl() == "controls","from the home it starts on CONTROLS");
+	// The sections that go deeper summarize themselves in the column (section
+	// 13.7); LOAD DEFAULTS and BACK keep the description, which names them.
+	{
+		const auto lit = [&](const char* node) { const auto found = runtime.PresentedValue(node,"opacity"); return found ? static_cast<float>(found->data[0]) : -1.f; };
+		Check(Near(lit("summary-controls"),1,.001f) && Near(lit("description"),0,.001f) && text("summary-controls","text") == "#str_231571",
+			"CONTROLS summarizes itself");
+		Check(runtime.FocusControl("display",0.41),"focus DISPLAY");
+		runtime.Frame(viewport,0.42);
+		Check(Near(lit("summary-display"),1,.001f) && Near(lit("summary-controls"),0,.001f),"DISPLAY takes its place");
+		Check(runtime.FocusControl("defaults",0.43),"focus LOAD DEFAULTS");
+		runtime.Frame(viewport,0.44);
+		Check(Near(lit("description"),1,.001f) && Near(lit("summary-display"),0,.001f),"LOAD DEFAULTS keeps the description");
+		Check(runtime.FocusControl("controls",0.45),"back onto CONTROLS");
+	}
+	runtime.TakeActions();
+	press(MenuInput::Down,0.5); press(MenuInput::Accept,0.6);
+	{
+		const auto actions = runtime.TakeActions();
+		Check(actions.size() == 1 && actions[0].action == "settingsGame","GAME OPTIONS asks for its page");
+	}
+	// LOAD DEFAULTS asks first; NO asks nothing, YES asks the session.
+	Check(runtime.FocusControl("defaults",0.7),"focus LOAD DEFAULTS");
+	press(MenuInput::Accept,0.71);
+	{
+		// The plate's event, which the adapter runs.
+		const auto actions = runtime.TakeActions();
+		Check(actions.size() == 1 && actions[0].event == "defaultsmodalshow" && actions[0].action.empty() &&
+			runtime.RunEvent(actions[0].event,0.72,effects,error) && effects.actions.empty(),"LOAD DEFAULTS asks the page, not the session");
+	}
+	runtime.Frame(viewport,1.0);
+	Check(text("defaultsModal","display") == "block","LOAD DEFAULTS opens its question");
+	Check(runtime.FocusedControl() == "defaultsModal_yes" || runtime.FocusedControl() == "defaultsModal_no","the question takes the focus");
+	Check(runtime.FocusControl("defaultsModal_no",1.01),"focus NO");
+	press(MenuInput::Accept,1.02);
+	for (const auto& action : runtime.TakeActions()) {
+		Check(!action.event.empty() && runtime.RunEvent(action.event,1.03,effects,error) && effects.actions.empty(),"NO asks nothing");
+	}
+	runtime.Frame(viewport,1.05); runtime.Frame(viewport,1.5);
+	Check(text("defaultsModal","display") == "none","NO closes the question");
+	Check(runtime.FocusControl("defaults",1.51),"focus LOAD DEFAULTS again");
+	press(MenuInput::Accept,1.52);
+	for (const auto& action : runtime.TakeActions()) Check(runtime.RunEvent(action.event,1.53,effects,error),"LOAD DEFAULTS asks again");
+	runtime.Frame(viewport,1.6); runtime.Frame(viewport,2.0);
+	Check(runtime.FocusControl("defaultsModal_yes",2.1),"focus YES");
+	press(MenuInput::Accept,2.11);
+	{
+		// YES closes the question and asks the session to restore the defaults.
+		const auto actions = runtime.TakeActions();
+		Check(actions.size() == 1 && actions[0].event == "defaultsconfirmed" && runtime.RunEvent(actions[0].event,2.12,effects,error) &&
+			effects.actions.size() == 1 && std::get<std::string>(effects.actions[0].arguments.at("command")) == "settingsDefaults",
+			"YES restores the defaults");
+	}
+	// A return from a section lands on it.
+	runtime.Frame(viewport,2.6); runtime.Frame(viewport,3.5);
+	Check(text("defaultsModal","display") == "none","the question closes");
+	Check(runtime.SetState({{"from_audio",true}},error,3.6) && runtime.RunEvent("onActivate",3.6,effects,error),"back from AUDIO");
+	runtime.Frame(viewport,4.0);
+	Check(runtime.FocusedControl() == "audio","the return lands on AUDIO");
+	Check(runtime.RunEvent("onBack",4.1,effects,error) && effects.actions.size() == 1 &&
+		std::get<std::string>(effects.actions[0].arguments.at("command")) == "settingsBack","Back asks the session to return");
+	// A portrait view uses the same canvas contract as the engine adapter.
+	// Navigation plates deliberately bleed off the leading edge (section 9);
+	// their text and the description must stay wholly inside the view.
+	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a SETTINGS page node is laid out"); return b; };
+	Viewport portrait = viewport; portrait.width = 540; portrait.height = 960;
+	runtime.Frame(portrait,4.2);
+	for (const char* id : {"controls-label","defaults-label","back-label","description"}) {
+		const auto box = bounds(id);
+		if (box.x < -.5f || box.x+box.width > 540.5f || box.y+box.height > 960.5f)
+			std::fprintf(stderr,"SETTINGS portrait %s: x=%.2f y=%.2f width=%.2f height=%.2f\n",id,box.x,box.y,box.width,box.height);
+		Check(box.x >= -.5f && box.x+box.width <= 540.5f && box.y+box.height <= 960.5f,"the page fits a portrait view");
+	}
+}
+
+// The settings sub-pages (tools/ui/retained_settings_rows.py) lay out on the
+// 4:3 canvas as Create Server does; a 16:9 view of it.
+static Viewport SettingsViewport(const Document& document, int width = 1280, int height = 720) {
+	Viewport viewport; viewport.canvasHeight = document.Model().canvasHeight; viewport.canvasMinWidth = document.Model().canvasMinWidth;
+	viewport.width = width; viewport.height = height;
+	return viewport;
+}
+
+// A settings sub-page in a 9:16 view: `above` and `below`, the last row of a
+// tab's first column and the first of its second, stand one under the other
+// in a single column across the content, at about twice the landscape size;
+// `last`, focused, scrolls into the view; a 16:9 view sets the columns side by
+// side again.
+static void CheckSettingsPortrait(Runtime& runtime, const Document& document, const char* above, const char* below, const char* last,
+	const char* rows, double at) {
+	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a settings row is laid out"); return b; };
+	const auto wide = SettingsViewport(document), portrait = SettingsViewport(document,540,960);
+	runtime.Frame(wide,at);
+	const auto landscape = bounds(above);
+	runtime.Frame(portrait,at+0.01);
+	const auto first = bounds(above), second = bounds(below);
+	if (!(Near(second.x,first.x) && second.y >= first.y+first.height-.5f))
+		std::fprintf(stderr,"portrait %s x=%.1f y=%.1f h=%.1f, %s x=%.1f y=%.1f\n",above,first.x,first.y,first.height,below,second.x,second.y);
+	Check(Near(second.x,first.x) && second.y >= first.y+first.height-.5f,"a 9:16 view stands the columns in one column");
+	// 880 dp of content across a 960 dp view 540 pixels wide; the landscape
+	// row is 36 dp tall at 1280x720.
+	Check(first.width > 480 && first.width < 500 && first.x >= 0 && first.x+first.width <= 540.5f,"the column's rows cross the content");
+	Check(first.height > landscape.height*1.1f && first.height < landscape.height*1.25f,"its rows grow to the column's width");
+	Check(runtime.FocusControl(last,at+0.02),"focus the tab's last row");
+	runtime.Frame(portrait,at+0.03); runtime.Frame(portrait,at+0.05);
+	const auto shown = bounds(last), area = bounds(rows);
+	Check(area.y+area.height > 860 && area.y+area.height < 960,"the rows run down to the bottom band");
+	Check(shown.y >= area.y-.5f && shown.y+shown.height <= area.y+area.height+.5f,"the focused row scrolls into the view");
+	runtime.Frame(wide,at+0.06);
+	const auto left = bounds(above), right = bounds(below);
+	Check(right.x > left.x+left.width && Near(left.width,landscape.width),"a 16:9 view sets the columns side by side again");
+}
+
+// A settings sub-page at 150% and 200% text (the runtime's view.text source),
+// on 16:9, 4:3 and 9:16 views: the tab's (`page`) two columns stand one under
+// the other in its scrolling rows, every row grown by the text size outside a
+// tall view, and the focused `last` row scrolls into the view. Each text of a
+// row that shows stays in its row, a one-line text's line (at this host's
+// 0.6 em advance) inside its box. The tab strip and the prompt bar keep their
+// authored text size in their fixed slots: every tab's label in its slot,
+// every key cap, verb and BACK in the bar, all inside the screen. At 100% text
+// in a 16:9 view again, the columns stand side by side.
+static void CheckSettingsTextScale(ScreenHost& host, Runtime& runtime, const Document& document, const std::string& page, const char* above,
+	const char* below, const char* last, double at) {
+	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a settings node is laid out"); return b; };
+	const auto inside = [](const Bounds& a, const Bounds& b) {
+		return a.x >= b.x-.5f && a.y >= b.y-.5f && a.x+a.width <= b.x+b.width+.5f && a.y+a.height <= b.y+b.height+.5f;
+	};
+	const auto shown = [&](const Node& node) { const auto display = runtime.PresentedValue(node.id,"display"); return !display || display->text != "none"; };
+	const auto authored = [&](const std::string& id, const char* property) { return document.Model().FindNode(id)->properties.at(property).data[0]; };
+	const auto font = [&](const std::string& id) {
+		const auto found = runtime.PresentedValue(id,"font-size"); Check(found.has_value(),"a text presents its font size");
+		return static_cast<float>(found->data[0]);
+	};
+	// The text nodes that show under `root` (a list's rows aside), each with
+	// `holder`, the node that must contain it. A clipped viewport (a typed
+	// number's) scrolls its text within itself: the viewport is held instead.
+	const auto texts = [&](const Node& root, std::vector<std::pair<const Node*,std::string>>& out, const std::string& holder) {
+		std::vector<const Node*> pending{&root};
+		while (!pending.empty()) {
+			const auto* node = pending.back(); pending.pop_back();
+			if (node->id.find("-popup") != std::string::npos || !shown(*node)) continue;
+			const auto overflow = node->properties.find("overflow");
+			const bool clipped = overflow != node->properties.end() && overflow->second.text == "hidden";
+			if (node->type == "text" || clipped) out.push_back({node,holder});
+			if (!clipped) for (const auto& child : node->children) pending.push_back(&child);
+		}
+	};
+	// One line of a nowrap text inside its box, at this host's glyph advance
+	// for the whole pixel size RmlUi asks the font for.
+	const auto oneLine = [&](const Node& node, const Bounds& box, float px) {
+		const auto wrap = node.properties.find("white-space");
+		if (node.type != "text" || wrap == node.properties.end() || wrap->second.text != "nowrap") return true;
+		const auto text = runtime.PresentedValue(node.id,"text");
+		std::size_t glyphs = 0;
+		for (const unsigned char c : text ? host.Translate(text->text) : std::string()) glyphs += (c & 0xC0) != 0x80;
+		if (glyphs*.6*std::floor(px+.001f) > box.width+1) std::fprintf(stderr,"%s: %zu glyphs at %.1f px in %.1f px\n",node.id.c_str(),glyphs,px,box.width);
+		return glyphs*.6*std::floor(px+.001f) <= box.width+1;
+	};
+	auto view = SettingsViewport(document);
+	runtime.Frame(view,at);
+	const auto landscape = bounds(above);
+	double time = at;
+	for (const float text : {1.5f,2.f}) for (const auto& [width,height] : {std::pair{1280,720},std::pair{960,720},std::pair{540,960}}) {
+		view = SettingsViewport(document,width,height); view.textScale = text;
+		runtime.Frame(view,time += .01);
+		const float ratio = view.DpRatio(); const bool tall = width < .76f*height;
+		const Bounds screen{0,0,float(width),float(height)};
+		const auto first = bounds(above), second = bounds(below);
+		if (!(Near(second.x,first.x) && second.y >= first.y+first.height-.5f))
+			std::fprintf(stderr,"text %.1f %dx%d %s x=%.1f y=%.1f h=%.1f, %s x=%.1f y=%.1f\n",text,width,height,above,first.x,first.y,first.height,below,second.x,second.y);
+		Check(Near(second.x,first.x) && second.y >= first.y+first.height-.5f,"a larger text size stands the columns in one column");
+		if (!tall) Check(Near(first.height,landscape.height*text*ratio,.5f) && Near(first.width,landscape.width*text*ratio,.5f),
+			"its rows grow by the text size");
+		// Each text of every row, heading and note of the tab.
+		std::vector<std::pair<const Node*,std::string>> rows;
+		for (const char* column : {"-column-0","-column-1"})
+			for (const auto& row : document.Model().FindNode(page+column)->children) if (shown(row)) texts(row,rows,row.id);
+		Check(!rows.empty(),"the tab's rows show text");
+		for (const auto& [node,holder] : rows) {
+			const auto box = bounds(node->id), owner = bounds(holder);
+			const float px = node->type == "text" ? font(node->id)*ratio*text : 0;
+			if (!inside(box,owner))
+				std::fprintf(stderr,"text %.1f %dx%d %s=%.1f,%.1f %.1fx%.1f in %s=%.1f,%.1f %.1fx%.1f\n",text,width,height,node->id.c_str(),box.x,box.y,box.width,box.height,
+					holder.c_str(),owner.x,owner.y,owner.width,owner.height);
+			Check(inside(box,owner),"each text of a row stays in its row");
+			Check(oneLine(*node,box,px),"a row's one-line text fits its box");
+		}
+		Check(runtime.FocusControl(last,time += .01),"focus the tab's last row");
+		runtime.Frame(view,time += .01); runtime.Frame(view,time += .01);
+		const auto revealed = bounds(last), area = bounds(page+"-rows");
+		Check(inside(area,screen) && revealed.y >= area.y-.5f && revealed.y+revealed.height <= area.y+area.height+.5f,
+			"the focused row scrolls into the view");
+		// The strip and the prompt bar: fixed slots, authored text size.
+		std::vector<std::pair<const Node*,std::string>> chrome;
+		if (const auto* tabs = document.Model().FindNode("tabs")) {
+			const auto strip = bounds(page.substr(0,page.find('-'))+"-strip");
+			Check(inside(strip,screen),"the tab strip stays on the screen");
+			for (const auto& slot : tabs->children) {
+				Check(inside(bounds(slot.id),strip),"every tab's slot stays in the strip");
+				texts(slot,chrome,slot.id);
+			}
+		}
+		texts(*document.Model().FindNode("prompts"),chrome,"prompts");
+		Check(inside(bounds("prompts"),screen),"the prompt bar stays on the screen");
+		for (const auto& [node,holder] : chrome) {
+			const auto box = bounds(node->id);
+			const float dp = font(node->id);
+			if (!inside(box,bounds(holder)) || !inside(box,screen) || !Near(dp*text,static_cast<float>(authored(node->id,"font-size")),.01f))
+				std::fprintf(stderr,"chrome %.1f %dx%d %s=%.1f,%.1f %.1fx%.1f font=%.2f dp\n",text,width,height,node->id.c_str(),box.x,box.y,box.width,box.height,dp);
+			Check(inside(box,bounds(holder)) && inside(box,screen),"every tab label, key cap, verb and BACK stays in its slot and on the screen");
+			Check(Near(dp*text,static_cast<float>(authored(node->id,"font-size")),.01f),"the strip and the prompt bar keep their authored text size");
+			Check(oneLine(*node,box,dp*ratio*text),"their one-line text fits its box");
+		}
+	}
+	view = SettingsViewport(document); runtime.Frame(view,time += .01);
+	const auto left = bounds(above), right = bounds(below);
+	Check(right.x > left.x+left.width && Near(left.width,landscape.width),"100% text sets the columns side by side again");
+}
+
+// The retained CONTROLS page (tools/ui/retained_controls.py): the stock tabs
+// as the page's tabs, each in two columns; each row shows the keys the
+// session publishes for its action; Accept asks the session to wait for a
+// key, the west face button to clear the focused row.
+static void CheckControlsPage(ScreenHost& host, const char* path) {
+	const auto source = Read(path);
+	Document document; std::vector<Diagnostic> diagnostics;
+	if (!document.Load(source,diagnostics)) for (const auto& d : diagnostics) std::fprintf(stderr,"%u:%u %s %s\n",unsigned(d.line),unsigned(d.column),d.pointer.c_str(),d.message.c_str());
+	Check(diagnostics.empty() && document.Model().id == "openq4.controls" && document.Model().canvasHeight == 720,
+		"the CONTROLS page validates on the 4:3 canvas");
+	CheckSessionActions(document);
+	for (int row = 0; row < 50; ++row) {
+		const auto* node = document.Model().FindNode("controls_bind_"+std::to_string(row));
+		Check(node && node->control && node->control->role == ControlRole::Button && node->control->action == "controlsBind",
+			"each binding row asks the session to wait for a key");
+	}
+	Check(!document.Model().FindNode("controls_bind_50"),"the stock page's 49 bindings and the Classic ruleset's hook, no more");
+	for (const char* tab : {"tab-move","tab-weapons","tab-attack","tab-other"}) Check(document.Model().FindNode(tab) != nullptr,"the stock tabs");
+	Runtime runtime(host);
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/settings/controls.rui",diagnostics),"the page loads into a runtime");
+	auto viewport = SettingsViewport(document); std::string error; Runtime::EventEffects effects;
+	const auto press = [&](MenuInput input, double at) { runtime.MenuAction(input,true,at); runtime.MenuAction(input,false,at+.01); };
+	const auto text = [&](const std::string& node, const char* property) {
+		const auto found = runtime.PresentedValue(node,property); return found ? found->text : std::string("?");
+	};
+	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a CONTROLS page node is laid out"); return b; };
+	// Move Forward's keys as the adapter publishes them, a slot each: W, the
+	// up arrow and a controller's A; the last row's V.
+	Check(runtime.SetState({{"controls.0.keys.key0",std::string("W")},{"controls.0.keys.key0.glyph",0.0},
+		{"controls.0.keys.key1",std::string("UPARROW")},{"controls.0.keys.key1.glyph",0.0},{"controls.0.keys.key1.arrow",1.0},
+		{"controls.0.keys.keyCount",2.0},{"controls.0.keys.pad0",std::string("A")},{"controls.0.keys.pad0.glyph",1.0},
+		{"controls.0.keys.padCount",1.0},{"controls.0.keys.more",std::string("+1")},
+		{"controls.48.keys.key0",std::string("V")},{"controls.48.keys.keyCount",1.0}},error,0.1),
+		"the session publishes the keys");
+	Check(runtime.RunEvent("onActivate",0.2,effects,error),"the page arrives");
+	runtime.Frame(viewport,0.5);
+	Check(runtime.FocusedControl() == "controls_bind_0" && text("controls_bind_0-key0","display") == "flex" &&
+		text("controls_bind_0-key0-cap","display") == "block" && text("controls_bind_0-key0-cap-name","text") == "W",
+		"the page opens on Move Forward, its first key a keycap");
+	Check(text("controls_bind_0-key1-cap","display") == "none" && text("controls_bind_0-key1-arrow-1","display") == "block" &&
+		text("controls_bind_0-key1-arrow-2","display") == "none","an arrow key draws its arrow in place of its name");
+	Check(text("controls_bind_0-pad0","display") == "flex" && text("controls_bind_0-pad0-kind-1","display") == "block" &&
+		text("controls_bind_0-pad0-name","text") == "A" && text("controls_bind_0-pad0-name","display") == "block" &&
+		text("controls_bind_0-pad0-kind-10","display") == "none" && text("controls_bind_0-pad1","display") == "none",
+		"a controller button draws its family's glyph with the engine's label");
+	Check(text("controls_bind_0-more","text") == "+1" && text("controls_bind_0-none","display") == "none" &&
+		text("controls_bind_1-none","display") == "block" && text("controls_bind_1-key0","display") == "none",
+		"a count stands for further keys, and a dash for an action with none");
+	{
+		// The glyphs' art is the document's symbols, drawn by every slot.
+		const auto* arrow = document.Model().FindNode("controls_bind_0-key1-arrow-1");
+		const auto* other = document.Model().FindNode("controls_bind_7-key0-arrow-1");
+		Check(arrow && other && arrow->paths.size() == 2 && other->paths.size() == 2 && arrow->paths[1].id == other->paths[1].id,
+			"each slot draws the shared symbol");
+	}
+	// While the session waits for the row's key the glyphs give way to the request.
+	Check(runtime.SetState({{"controls.capture",0.0}},error,0.51),"the session waits for a key");
+	runtime.Frame(viewport,0.52);
+	Check(text("controls_bind_0-keys","display") == "none" && text("controls_bind_0-waiting","display") == "block" &&
+		text("controls_bind_1-waiting","display") == "none","the waiting row asks for a key");
+	Check(runtime.SetState({{"controls.capture",-1.0}},error,0.53),"the wait ends");
+	runtime.Frame(viewport,0.54);
+	Check(text("controls_bind_0-keys","display") == "flex" && text("controls_bind_0-waiting","display") == "none","the glyphs return");
+	// The columns' outer edges hold the focus: Left from the leading column
+	// has nowhere to go, and must not go looking for a tab.
+	press(MenuInput::Left,0.55);
+	Check(runtime.FocusedControl() == "controls_bind_0","Left at the leading column's edge keeps the focus");
+	// Two columns: Move Forward leads the first, the sixth row the second.
+	const auto first = bounds("controls_bind_0"), second = bounds("controls_bind_5");
+	Check(second.x > first.x+first.width && std::abs(second.y-first.y) < .5f,"the tab's rows stand in two columns");
+	runtime.TakeActions();
+	press(MenuInput::Accept,0.6);
+	{
+		const auto actions = runtime.TakeActions();
+		Check(actions.size() == 1 && actions[0].action == "controlsBind","Accept asks the session to wait for a key");
+	}
+	Check(runtime.RunEvent("onSecondary",0.7,effects,error) && effects.actions.size() == 1 &&
+		std::get<std::string>(effects.actions[0].arguments.at("command")) == "controlsClear","the west face button clears the row");
+	// Down reads the first column, then on down the second.
+	Check(runtime.FocusControl("controls_bind_4",0.71),"focus the first column's last row");
+	press(MenuInput::Down,0.72);
+	Check(runtime.FocusedControl() == "controls_bind_5","Down goes on to the second column");
+	press(MenuInput::Right,0.731);
+	Check(runtime.FocusedControl() == "controls_bind_5","Right at the trailing column's edge keeps the focus");
+	// The next tab: Weapons, its first row focused; Movement's rows rest.
+	Check(runtime.RunEvent("onTabNext",0.75,effects,error),"the next tab");
+	runtime.Frame(viewport,0.76);
+	Check(std::get<double>(runtime.GetState().at("page.tab")) == 1 && runtime.FocusedControl() == "controls_bind_10",
+		"the next tab opens on its first row");
+	Check(!runtime.FocusControl("controls_bind_0",0.77),"another tab's rows take no focus");
+	Check(runtime.RunEvent("onTabPrevious",0.78,effects,error) && runtime.RunEvent("onTabPrevious",0.79,effects,error),"back past the first tab");
+	runtime.Frame(viewport,0.8);
+	Check(std::get<double>(runtime.GetState().at("page.tab")) == 3 && runtime.FocusedControl() == "controls_bind_36",
+		"the tabs wrap to the last");
+	Check(text("controls_bind_48-key0-cap-name","text") == "V" && text("controls_bind_48-key0","display") == "flex",
+		"the last tab shows its keys");
+	// TOUCH LAYOUT closes the Other tab only where the session reports the
+	// built-in touch controls (Android); it asks for the layout editor.
+	{
+		const auto* touch = document.Model().FindNode("controls_touch_layout");
+		Check(touch && touch->control && touch->control->role == ControlRole::Button && touch->control->action == "controlsTouchLayout",
+			"TOUCH LAYOUT asks the session for the layout editor");
+		Check(text("controls_touch_layout","display") == "none","no TOUCH LAYOUT without the built-in touch controls");
+		Check(!runtime.FocusControl("controls_touch_layout",0.81),"a hidden TOUCH LAYOUT takes no focus");
+		Check(runtime.SetState({{"controls.touchLayout",true}},error,0.82),"the session reports the touch controls");
+		runtime.Frame(viewport,0.83);
+		Check(text("controls_touch_layout","display") == "block","TOUCH LAYOUT shows with the touch controls");
+		const auto last = bounds("controls_bind_48"), touchRow = bounds("controls_touch_layout");
+		Check(std::abs(touchRow.x-last.x) < .5f && touchRow.y > last.y,"TOUCH LAYOUT follows the last binding in its column");
+		Check(runtime.FocusControl("controls_touch_layout",0.84),"TOUCH LAYOUT takes focus");
+		runtime.TakeActions();
+		press(MenuInput::Accept,0.85);
+		const auto actions = runtime.TakeActions();
+		Check(actions.size() == 1 && actions[0].action == "controlsTouchLayout","Accept on TOUCH LAYOUT asks for the editor");
+		Check(runtime.SetState({{"controls.touchLayout",false}},error,0.86),"the touch controls go");
+		runtime.Frame(viewport,0.87);
+		Check(runtime.FocusControl("controls_bind_36",0.88),"focus returns to the tab");
+	}
+	Check(runtime.RunEvent("onBack",0.9,effects,error) && effects.actions.size() == 1 &&
+		std::get<std::string>(effects.actions[0].arguments.at("command")) == "controlsBack","Back asks the session to return");
+	const auto portrait = SettingsViewport(document,540,960);
+	runtime.Frame(portrait,1.0);
+	const auto panel = bounds("controls-panel"), row = bounds("controls_bind_48");
+	Check(panel.x >= -.5f && panel.x+panel.width <= 540.5f && panel.y+panel.height <= 960.5f && row.x+row.width <= 540.5f,
+		"the panel fits a portrait view");
+	CheckSettingsPortrait(runtime,document,"controls_bind_42","controls_bind_43","controls_bind_48","controls-other-rows",1.1);
+	CheckSettingsTextScale(host,runtime,document,"controls-other","controls_bind_42","controls_bind_43","controls_bind_48",1.2);
+}
+
+// The retained GAME OPTIONS page (tools/ui/retained_game.py): five tabs of
+// at most two columns; a row naming a CVar reads it back and sets it with
+// settings.player.set; the rows the stock page computes ask the session; the
+// custom crosshair follows Crosshair's setting.
+static void CheckGamePage(ScreenHost& host, const char* path) {
+	const auto source = Read(path);
+	Document document; std::vector<Diagnostic> diagnostics;
+	if (!document.Load(source,diagnostics)) for (const auto& d : diagnostics) std::fprintf(stderr,"%u:%u %s %s\n",unsigned(d.line),unsigned(d.column),d.pointer.c_str(),d.message.c_str());
+	Check(diagnostics.empty() && document.Model().id == "openq4.game" && document.Model().canvasHeight == 720,
+		"the GAME page validates on the 4:3 canvas");
+	CheckSessionActions(document);
+	const std::pair<const char*,const char*> settings[] = {{"game_freelook","in_freeLook"},{"game_msensitivity","sensitivity"},
+		{"game_invertmouse","m_pitch"},{"game_promptstyle","in_promptStyle"},{"game_crosshaircolor","g_crosshairColor"},
+		{"game_hudscale","ui_hudScale"},{"game_console","con_allowConsole"},{"game_vrsnap","vr_snapTurnAngle"}};
+	for (const auto& [control, cvar] : settings) {
+		const auto* node = document.Model().FindNode(control);
+		const auto found = document.Model().actions.find(std::string("set.")+cvar);
+		Check(node && node->control && node->control->action == std::string("set.")+cvar && found != document.Model().actions.end() &&
+			found->second.operation == "settings.player.set" && std::get<std::string>(found->second.arguments.at("cvar").literal) == cvar,
+			"a setting row sets its own CVar");
+	}
+	for (const char* verb : {"gameGunPosition","gameForceModel","gameCrosshair","gameCorpseTime","gameLanguage"}) {
+		const auto found = document.Model().actions.find(verb);
+		Check(found != document.Model().actions.end() && found->second.operation == "session.menuValue" &&
+			std::get<std::string>(found->second.arguments.at("command").literal) == verb,"a computed row asks the session");
+	}
+	Check(std::get<std::string>(document.Model().actions.at("back").arguments.at("command").literal) == "gameBack","BACK asks the session to return");
+	Check(!document.Model().FindNode("game_section"),"tabs take the Section row's place");
+	// Every row's CVar, at its type's initial value but for these.
+	const auto saved = host.cvars;
+	host.cvars.insert({{"in_freeLook",true},{"sensitivity",5.0},{"m_pitch",std::string("0.022")},{"g_crosshairCustom",std::string("0")},
+		{"g_crosshairSize",32.0},{"g_crosshairColor",std::string("1 0 0 1")},{"in_promptStyle",0.0}});
+	for (const auto& [name, declaration] : document.Model().state)
+		if (!declaration.cvar.empty()) host.cvars.emplace(declaration.cvar,declaration.initial);
+	Runtime runtime(host);
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/settings/game.rui",diagnostics),"the page loads into a runtime");
+	auto viewport = SettingsViewport(document); std::string error; Runtime::EventEffects effects;
+	const auto press = [&](MenuInput input, double at) { runtime.MenuAction(input,true,at); runtime.MenuAction(input,false,at+.01); };
+	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a GAME page node is laid out"); return b; };
+	const auto tab = [&]() { return std::get<double>(runtime.GetState().at("page.tab")); };
+	// The one action a control queued, resolved through its descriptor.
+	const auto taken = [&](const char* action) {
+		const auto actions = runtime.TakeActions();
+		if (actions.size() != 1 || actions[0].action != action) {
+			std::fprintf(stderr,"Expected action %s; received %zu",action,actions.size());
+			for (const auto& pending : actions) std::fprintf(stderr," %s",pending.action.c_str());
+			std::fprintf(stderr,"\n");
+		}
+		Check(actions.size() == 1 && actions[0].action == action,"a control requests its action");
+		ActionInvocation invocation;
+		const StateValue* input = actions.size() == 1 && actions[0].proposal ? &*actions[0].proposal : nullptr;
+		Check(!actions.empty() && runtime.ResolveAction(actions[0].action,invocation,error,input),"the action resolves");
+		if (!actions.empty() && actions[0].proposalToken) runtime.AcknowledgeControlProposal(actions[0].node,actions[0].proposalToken,true);
+		return invocation;
+	};
+	Check(runtime.SetState({{"game.gunPosition",0.0},{"game.forceModel",false},{"game.crosshair",3.0},
+		{"game.crosshairImage",std::string("gfx/guis/crosshairs/crosshair_blaster.tga")},{"game.corpseTime",6.0},{"game.language",0.0}},error,0.1),
+		"the session publishes the computed rows");
+	Check(runtime.RunEvent("onActivate",0.2,effects,error),"the page arrives");
+	runtime.Frame(viewport,0.5);
+	Check(tab() == 0 && runtime.FocusedControl() == "game_freelook","the page opens on GENERAL's first row");
+	// GENERAL: its own rows in the first column, GAMEPLAY and VIEW WEAPON in
+	// the second; Down from the first column's last row goes on to the second,
+	// and Up from the first row reaches the tab.
+	const auto general = bounds("game_freelook"), gameplay = bounds("game_corpsesink");
+	Check(gameplay.x > general.x+general.width,"the sections stand in two columns");
+	Check(runtime.FocusControl("game_forcemodel",0.51),"focus the first column's last row");
+	press(MenuInput::Down,0.52);
+	Check(runtime.FocusedControl() == "game_corpsesink","Down goes on to the second column");
+	Check(runtime.FocusControl("game_freelook",0.53),"focus the first row");
+	press(MenuInput::Up,0.54);
+	Check(runtime.FocusedControl() == "tab-general","Up from the first row reaches the tab");
+	// A setting row sets its CVar: Free Look off.
+	Check(runtime.FocusControl("game_freelook",0.55),"focus Free Look");
+	press(MenuInput::Accept,0.56);
+	auto invocation = taken("set.in_freeLook");
+	Check(std::get<std::string>(invocation.arguments.at("cvar")) == "in_freeLook" && !std::get<bool>(invocation.arguments.at("value")),
+		"Accept turns Free Look off");
+	// MOUSE INPUT: a sensitivity step.
+	Check(runtime.RunEvent("onTabNext",0.6,effects,error),"the next tab");
+	runtime.Frame(viewport,0.61);
+	Check(tab() == 1 && runtime.FocusedControl() == "game_invertmouse","MOUSE INPUT opens on its first row");
+	Check(!runtime.FocusControl("game_freelook",0.62),"GENERAL's rows rest while another tab is current");
+	Check(runtime.FocusControl("game_msensitivity",1.2),"focus the mouse sensitivity");
+	press(MenuInput::Right,1.21);
+	Check(std::abs(std::get<double>(taken("set.sensitivity").arguments.at("value"))-5.01) < 1e-9,"Right raises the sensitivity a step");
+	// Its typed number follows it: a third decimal place is refused, a value
+	// to the slider's places sets the CVar, and it settles once the CVar
+	// reads it back, as the adapter waits for it.
+	press(MenuInput::Down,1.215);
+	Check(runtime.FocusedControl() == "game_msensitivity_number","the typed sensitivity follows its slider");
+	const auto entry = [&]() { return runtime.GetWidgetState("game_msensitivity_number")->number->identity; };
+	const auto typed = [&](const char* value, double at) {
+		const auto size = runtime.GetWidgetState("game_msensitivity_number")->number->state.text.size();
+		return runtime.SetNumberSelection("game_msensitivity_number",entry(),0,size,error,at) &&
+			runtime.ReplaceNumberSelection("game_msensitivity_number",entry(),value,error,at);
+	};
+	Check(runtime.BeginNumberEdit("game_msensitivity_number",error,1.216) && typed("7.255",1.217) &&
+		!runtime.CommitNumberEdit("game_msensitivity_number",entry(),error,1.217) && runtime.TakeActions().empty(),
+		"a third decimal place asks nothing");
+	Check(typed("7.25",1.218) && runtime.CommitNumberEdit("game_msensitivity_number",entry(),error,1.218),"type 7.25 and commit it");
+	{
+		const auto actions = runtime.TakeActions();
+		ActionInvocation invocation;
+		Check(actions.size() == 1 && actions[0].action == "set.sensitivity" && actions[0].proposal && actions[0].proposalToken &&
+			runtime.ResolveAction(actions[0].action,invocation,error,&*actions[0].proposal) &&
+			std::get<double>(invocation.arguments.at("value")) == 7.25,"the typed value sets the sensitivity");
+		host.cvars["sensitivity"] = 7.25;
+		runtime.Frame(viewport,1.219);
+		Check(runtime.AcknowledgeControlProposal(actions[0].node,actions[0].proposalToken,true),"the read-back value is acknowledged");
+		const auto settled = runtime.GetWidgetState("game_msensitivity_number");
+		Check(settled && std::get<double>(settled->accepted) == 7.25 && (!settled->number || !settled->number->conflict),
+			"and the field settles on it without a conflict");
+	}
+	press(MenuInput::Down,1.2195);
+	Check(runtime.FocusedControl() == "game_mcpi","Down goes on to the next row");
+	// HUD: the crosshair colour list reads g_crosshairColor and offers the
+	// next colour.
+	Check(runtime.RunEvent("tab_hud",1.25,effects,error),"choose the HUD tab");
+	runtime.Frame(viewport,1.26);
+	Check(tab() == 3 && runtime.FocusedControl() == "game_hudlayout","HUD opens on its first row");
+	Check(runtime.FocusControl("game_crosshaircolor",1.3),"focus the crosshair colour");
+	press(MenuInput::Accept,1.31); runtime.Frame(viewport,1.35);
+	press(MenuInput::Down,1.4); press(MenuInput::Accept,1.45);
+	Check(std::get<std::string>(taken("set.g_crosshairColor").arguments.at("value")) == "1 0.5 0 1","a colour takes its stock value");
+	// The custom crosshair waits for Crosshair's Custom setting.
+	runtime.Frame(viewport,1.5);
+	Check(!runtime.FocusControl("game_crosshair",1.5),"the crosshair is locked while the weapons' own crosshairs show");
+	host.cvars["g_crosshairCustom"] = std::string("1");
+	runtime.Frame(viewport,1.6);
+	Check(runtime.FocusControl("game_crosshair",1.61),"the custom crosshair unlocks");
+	press(MenuInput::Right,1.62);
+	Check(std::get<double>(taken("gameCrosshair").arguments.at("value")) == 4,"Right asks the session for the next crosshair");
+	// Corpse Time shows Custom but never offers it.
+	Check(runtime.RunEvent("tab_general",1.65,effects,error),"back to GENERAL");
+	runtime.Frame(viewport,1.66);
+	Check(runtime.FocusControl("game_corpsetime",1.7),"focus Corpse Time");
+	press(MenuInput::Accept,1.71); runtime.Frame(viewport,1.75);
+	press(MenuInput::Down,1.8); runtime.Frame(viewport,1.85);
+	Check(runtime.GetWidgetState("game_corpsetime")->highlight != "game_corpsetime-option-7","Custom cannot be highlighted");
+	press(MenuInput::Back,1.9); runtime.Frame(viewport,1.95); runtime.TakeActions();
+	// The language reload re-activates the page, which the session marks:
+	// the page returns to GENERAL, focused on Language, from any tab.
+	Check(runtime.RunEvent("tab_vr",1.955,effects,error),"choose VIRTUAL REALITY");
+	runtime.Frame(viewport,1.958);
+	Check(runtime.SetState({{"game.languageReloaded",true}},error,1.96) && runtime.RunEvent("onActivate",1.97,effects,error),"reload");
+	runtime.Frame(viewport,1.98);
+	Check(tab() == 0 && runtime.FocusedControl() == "game_language","after a language reload the page returns to Language");
+	// The back input asks the session to return.
+	Check(runtime.RunEvent("onBack",2.0,effects,error) && effects.actions.size() == 1 &&
+		std::get<std::string>(effects.actions[0].arguments.at("command")) == "gameBack","Back asks the session to return");
+	const auto portrait = SettingsViewport(document,540,960);
+	runtime.Frame(portrait,2.1);
+	const auto panel = bounds("game-panel"), row = bounds("game_weaponkick");
+	Check(panel.x >= -.5f && panel.x+panel.width <= 540.5f && panel.y+panel.height <= 960.5f && row.x+row.width <= 540.5f,
+		"the panel fits a portrait view");
+	CheckSettingsPortrait(runtime,document,"game_forcemodel","game_corpsesink","game_weaponkick","game-general-rows",2.2);
+	CheckSettingsTextScale(host,runtime,document,"game-general","game_forcemodel","game_corpsesink","game_weaponkick",2.3);
+	host.cvars = saved;
+}
+
+// The retained AUDIO settings page (tools/ui/retained_audio.py): the stock
+// page's rows in the settings sub-page, one screen with no tabs, each asking
+// the session for its new value with its own verb, the session's readback
+// setting what they show; BACK and the back input ask the session to return.
+static void CheckAudioPage(ScreenHost& host, const char* path) {
+	const auto source = Read(path);
+	Document document; std::vector<Diagnostic> diagnostics;
+	if (!document.Load(source,diagnostics)) for (const auto& d : diagnostics) std::fprintf(stderr,"%u:%u %s %s\n",unsigned(d.line),unsigned(d.column),d.pointer.c_str(),d.message.c_str());
+	Check(diagnostics.empty() && document.Model().id == "openq4.audio" && document.Model().canvasHeight == 720,
+		"the AUDIO page validates on the 4:3 canvas");
+	CheckSessionActions(document);
+	const std::pair<const char*,const char*> rows[] = {{"audio_volume","audioVolume"},{"audio_music","audioMusic"},
+		{"audio_dialogue","audioDialogue"},{"audio_backend","audioBackend"},{"audio_device","audioDevice"},{"audio_eax","audioEax"},
+		{"audio_speakers","audioSpeakers"},{"audio_hrtf","audioHrtf"},{"audio_subtitles","audioSubtitles"},
+		{"audio_subtitle_size","audioSubtitleSize"},{"audio_subtitle_background","audioSubtitleBackground"},
+		{"audio_subtitle_speakers","audioSubtitleSpeakers"},{"audio_subtitle_untranscribed","audioSubtitleUntranscribed"}};
+	for (const auto& [control, verb] : rows) {
+		const auto* node = document.Model().FindNode(control);
+		const auto found = document.Model().actions.find(verb);
+		Check(node && node->control && node->control->action == verb && found != document.Model().actions.end() &&
+			found->second.operation == "session.menuValue" && std::get<std::string>(found->second.arguments.at("command").literal) == verb,
+			"each row asks the session with its own verb");
+	}
+	const auto back = document.Model().actions.find("back");
+	Check(back != document.Model().actions.end() && std::get<std::string>(back->second.arguments.at("command").literal) == "audioBack",
+		"BACK asks the session to return");
+	Check(!document.Model().FindNode("tab-audio"),"one screen of rows has no tab strip");
+	Runtime runtime(host);
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/settings/audio.rui",diagnostics),"the page loads into a runtime");
+	auto viewport = SettingsViewport(document); std::string error; Runtime::EventEffects effects;
+	const auto press = [&](MenuInput input, double at) { runtime.MenuAction(input,true,at); runtime.MenuAction(input,false,at+.01); };
+	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"an AUDIO page node is laid out"); return b; };
+	// The one action a control queued, resolved through its descriptor.
+	const auto taken = [&](const char* action) {
+		const auto actions = runtime.TakeActions();
+		if (actions.size() != 1 || actions[0].action != action) {
+			std::fprintf(stderr,"Expected action %s; received %zu",action,actions.size());
+			for (const auto& pending : actions) std::fprintf(stderr," %s",pending.action.c_str());
+			std::fprintf(stderr,"\n");
+		}
+		Check(actions.size() == 1 && actions[0].action == action,"a control requests its action");
+		ActionInvocation invocation;
+		const StateValue* input = actions.size() == 1 && actions[0].proposal ? &*actions[0].proposal : nullptr;
+		Check(!actions.empty() && runtime.ResolveAction(actions[0].action,invocation,error,input),"the action resolves");
+		if (!actions.empty() && actions[0].proposalToken) runtime.AcknowledgeControlProposal(actions[0].node,actions[0].proposalToken,true);
+		return invocation;
+	};
+	// The session's readback: 70% volume, the second of three devices, EAX on,
+	// 5.1 speakers and the subtitles at 150%.
+	Check(runtime.SetState({{"audio.volume",70.0},{"audio.music",40.0},{"audio.dialogue",100.0},{"audio.backend",1.0},
+		{"audio.device.count",3.0},{"audio.device.0.label",std::string("Default device")},{"audio.device.1.label",std::string("Speakers")},
+		{"audio.device.2.label",std::string("Headset")},{"audio.device",1.0},{"audio.eax",true},{"audio.speakers",2.0},{"audio.hrtf",0.0},
+		{"audio.subtitles",true},{"audio.subtitleSize",150.0},{"audio.subtitleBackground",30.0},{"audio.subtitleSpeakers",false},
+		{"audio.subtitleUntranscribed",true}},error,0.1),
+		"the session publishes the values");
+	Check(runtime.RunEvent("onActivate",0.2,effects,error),"the page arrives");
+	runtime.Frame(viewport,0.5);
+	Check(runtime.FocusedControl() == "audio_volume","the first row takes the focus");
+	const auto track = bounds("audio_volume-track"), fill = bounds("audio_volume-fill");
+	Check(fill.width > track.width*.6f && fill.width < track.width*.8f,"the volume's fill runs to 70%");
+	// LEVELS and DEVICES lead; EFFECTS stands in the second column.
+	const auto volume = bounds("audio_volume"), eax = bounds("audio_eax");
+	Check(eax.x > volume.x+volume.width && std::abs(eax.y-volume.y) < .5f,"EFFECTS stands beside LEVELS");
+	// The device row unfolds its list; Back folds it without asking anything.
+	Check(runtime.FocusControl("audio_device",0.51),"focus the device");
+	press(MenuInput::Accept,0.52); runtime.Frame(viewport,0.55);
+	Check(runtime.GetWidgetState("audio_device") && runtime.GetWidgetState("audio_device")->popupOpen && runtime.TakeActions().empty(),
+		"the device row unfolds its list");
+	press(MenuInput::Back,0.56); runtime.Frame(viewport,0.58);
+	Check(!runtime.GetWidgetState("audio_device")->popupOpen && runtime.TakeActions().empty(),"Back folds the list without a request");
+	Check(runtime.FocusControl("audio_volume",0.59),"focus the volume again");
+	// A step to the right asks for 80%.
+	runtime.TakeActions();
+	press(MenuInput::Right,0.6);
+	auto invocation = taken("audioVolume");
+	Check(invocation.operation == "session.menuValue" && std::get<std::string>(invocation.arguments.at("command")) == "audioVolume" &&
+		std::get<double>(invocation.arguments.at("value")) == 80,"Right asks the session for 80%");
+	// The check box asks for the other setting.
+	Check(runtime.FocusControl("audio_eax",0.7),"focus EAX");
+	press(MenuInput::Accept,0.71);
+	invocation = taken("audioEax");
+	Check(!std::get<bool>(invocation.arguments.at("value")),"Accept asks the session to turn EAX off");
+	Check(runtime.FocusControl("audio_subtitle_speakers",0.73),"focus Speaker Names");
+	press(MenuInput::Accept,0.74);
+	Check(std::get<bool>(taken("audioSubtitleSpeakers").arguments.at("value")),"Accept asks the session to name the speakers");
+	Check(runtime.FocusControl("audio_subtitle_untranscribed",0.75),"focus Untranscribed Speech");
+	press(MenuInput::Accept,0.76);
+	Check(!std::get<bool>(taken("audioSubtitleUntranscribed").arguments.at("value")),"Accept asks the session to stop marking untranscribed speech");
+	// The back input asks the session to return.
+	Check(runtime.RunEvent("onBack",0.8,effects,error) && effects.actions.size() == 1 &&
+		std::get<std::string>(effects.actions[0].arguments.at("command")) == "audioBack","Back asks the session to return");
+	// A portrait view: the panel and its rows stay inside the view.
+	const auto portrait = SettingsViewport(document,540,960);
+	runtime.Frame(portrait,1.0);
+	const auto panel = bounds("audio-panel"), last = bounds("audio_subtitle_untranscribed");
+	Check(panel.x >= -.5f && panel.x+panel.width <= 540.5f && panel.y+panel.height <= 960.5f && last.x+last.width <= 540.5f,
+		"the panel fits a portrait view");
+	CheckSettingsPortrait(runtime,document,"audio_device","audio_eax","audio_subtitle_untranscribed","audio-audio-rows",1.1);
+	runtime.Frame(portrait,1.2);
+	const auto band = runtime.PresentedValue("audio-header","display");
+	Check(band && band->text == "none","the tall column's headings stand in its rows, not the header band");
+	CheckSettingsTextScale(host,runtime,document,"audio-audio","audio_device","audio_eax","audio_subtitle_untranscribed",1.3);
+	// The single column at a larger text size takes its headings into its rows too.
+	auto larger = SettingsViewport(document); larger.textScale = 1.5f;
+	runtime.Frame(larger,1.6);
+	const auto stacked = runtime.PresentedValue("audio-header","display");
+	runtime.Frame(SettingsViewport(document),1.61);
+	const auto wide = runtime.PresentedValue("audio-header","display");
+	Check(stacked && stacked->text == "none" && wide && wide->text == "block","from 150% text the headings stand in the rows, at 100% in the header band");
+}
+
 static void CheckCreateServerPage(ScreenHost& host, const char* path) {
 	const auto source = Read(path);
 	Document document; std::vector<Diagnostic> diagnostics;
@@ -3338,7 +5077,7 @@ static void CheckCreateServerPage(ScreenHost& host, const char* path) {
 	const char* const verbs[] = {"createLan","createDedicated","createGameType","createAutoBalance","createFragLimit","createCaptureLimit",
 		"createControlTime","createTimeLimit","createMaxPlayers","createMinPlayers","createVoting","createTeamDamage","createTourneyLimit",
 		"createUsePass","createServerMods","createWeaponStay","createPure","createRate","createReady","createSpectators","createWarmup",
-		"createVoice","createBuying","createBots","createBotSkill"};
+		"createVoice","createBuying","createBots","createBotSkill","createShuffle","createOvertime","createMercy","createRoundLimit"};
 	for (const char* verb : verbs) {
 		const auto found = document.Model().actions.find(verb);
 		Check(found != document.Model().actions.end() && found->second.operation == "session.menuValue" &&
@@ -3368,7 +5107,7 @@ static void CheckCreateServerPage(ScreenHost& host, const char* path) {
 	Check(!nameField.masked && !nameField.allowEmpty && nameField.maxBytes == 25 && !cycleField.masked && cycleField.allowEmpty &&
 		cycleField.maxBytes == 200,"the server name needs text; the map cycle may be empty");
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/createserver.q4ui",diagnostics),"the page loads into a runtime");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/createserver.rui",diagnostics),"the page loads into a runtime");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	std::string error; Runtime::EventEffects effects;
 	const auto value = [&](const std::string& node, const char* property, size_t index = 0) {
@@ -3429,12 +5168,25 @@ static void CheckCreateServerPage(ScreenHost& host, const char* path) {
 	Check(runtime.RunEvent("advancedModalShow",1.3,effects,error),"ADVANCED OPTIONS opens its dialog");
 	runtime.Frame(viewport,1.55);
 	Check(text("advancedModal","display") == "block" && text("advancedModal-contents","display") == "block" &&
-		text("create-bots","display") == "block" && text("create-mapcycle","display") == "block","the dialog shows the advanced options");
+		text("create-usepass","display") == "block" && text("create-mapcycle","display") == "block" &&
+		text("create-bots","display") == "none" && text("create-overtime","display") == "none",
+		"the dialog shows the advanced options' SERVER tab");
 	// The password rows follow Use password, as the stock popup's do; Set
 	// password dims and hides its text while Use password is off.
 	const auto usepass = bounds("create-usepass"), password = bounds("create-password"), rcon = bounds("create-rconpassword");
-	Check(Near(password.y,usepass.y+24*u,1) && Near(rcon.y,usepass.y+48*u,1) && Near(bounds("create-servermods").y,usepass.y+72*u,1),
+	Check(Near(password.y,usepass.y+24*u,1) && Near(rcon.y,usepass.y+48*u,1) && Near(bounds("create-pure").y,usepass.y+72*u,1),
 		"Set password and the remote console password follow Use password");
+	// MATCH and RULES show their own rows, and each opening starts on SERVER.
+	Check(runtime.RunEvent("advancedTab1",1.552,effects,error),"the MATCH tab");
+	runtime.Frame(viewport,1.554);
+	Check(text("create-bots","display") == "block" && text("create-shuffle","display") == "block" && text("create-usepass","display") == "none",
+		"MATCH shows the match's rows");
+	Check(runtime.RunEvent("advancedTab2",1.556,effects,error),"the RULES tab");
+	runtime.Frame(viewport,1.558);
+	Check(text("create-overtime","display") == "block" && text("create-roundlimit","display") == "block" && text("create-bots","display") == "none",
+		"RULES shows the rules' rows");
+	Check(runtime.RunEvent("advancedTab0",1.559,effects,error),"the SERVER tab");
+	runtime.Frame(viewport,1.5595);
 	Check(runtime.GetControlState("create-password") == ControlState::Disabled && text("create-password-viewport","display") == "none" &&
 		runtime.GetControlState("create-rconpassword") != ControlState::Disabled,"without Use password, Set password is locked and its text hidden");
 	Check(runtime.SetState({{"create.usepass",true}},error,1.56),"Use password");
@@ -3468,7 +5220,7 @@ static void CheckPromptGlyphs(ScreenHost& host, const char* path) {
 	const auto source = Read(path);
 	std::vector<Diagnostic> diagnostics; std::string error;
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/title.q4ui",diagnostics),"the title loads for its prompts");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/title.rui",diagnostics),"the title loads for its prompts");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	const char* const families[] = {"xbox","playstation","nintendo","steamdeck","generic"};
 	const auto display = [&](const std::string& node) {
@@ -3519,7 +5271,7 @@ static void CheckCardPromptGlyphs(ScreenHost& host, const char* path) {
 	const auto source = Read(path);
 	std::vector<Diagnostic> diagnostics; std::string error;
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_escape.q4ui",diagnostics),"the card loads for its prompts");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/mp_escape.rui",diagnostics),"the card loads for its prompts");
 	Viewport viewport; viewport.canvasHeight = 720; viewport.width = 1280; viewport.height = 720;
 	const char* const families[] = {"xbox","playstation","nintendo","steamdeck","generic"};
 	const auto display = [&](const std::string& node) {
@@ -3752,50 +5504,257 @@ static void CheckMenusPointerReach(ScreenHost& host, char** argv) {
 		for (const char* id : ids) if (!reached.contains(id)) { std::fprintf(stderr,"pointer probe: %s was not probed\n",id); all = false; }
 		return all;
 	};
-	Check(probed(CheckPointerReach(host,argv[19],"guis/menu/loadgame.q4ui",{{"load.count",1.0},{"load.first",0.0},{"load.selected",0.0}},
+	Check(probed(CheckPointerReach(host,argv[19],"guis/menu/loadgame.rui",{{"load.count",1.0},{"load.first",0.0},{"load.selected",0.0}},
 		"onActivate"),{"row-0","load_go","load_delete","load_back","deleteModal_yes","deleteModal_no"}),
 		"Load Game's plates, save, BACK and confirmation take the pointer");
-	Check(probed(CheckPointerReach(host,argv[19],"guis/menu/loadgame.q4ui",{},"onActivate"),{"load_newgame","load_back"}),
+	Check(probed(CheckPointerReach(host,argv[19],"guis/menu/loadgame.rui",{},"onActivate"),{"load_newgame","load_back"}),
 		"the empty Load Game page's NEW GAME takes the pointer");
-	Check(probed(CheckPointerReach(host,argv[20],"guis/menu/savegame.q4ui",{{"save.count",1.0},{"save.first",0.0},{"save.selected",0.0},
+	Check(probed(CheckPointerReach(host,argv[20],"guis/menu/savegame.rui",{{"save.count",1.0},{"save.first",0.0},{"save.selected",0.0},
 		{"save.name",std::string("Medic")}},"onActivate"),{"row-0","save-name","save_go","save_back","overwriteModal_yes","overwriteModal_no",
 		"noticeModal_close"}),"Save Game's plate, name, save, BACK and dialogs take the pointer");
-	Check(probed(CheckPointerReach(host,argv[21],"guis/menu/restartlevel.q4ui",{},"onActivate"),
+	Check(probed(CheckPointerReach(host,argv[21],"guis/menu/restartlevel.rui",{},"onActivate"),
 		{"skill-0","skill-1","skill-2","skill-3","skill-4","restart_go","restart_back"}),"Restart Level's plates take the pointer");
 	// The Strogg pause's pages: the same targets in the Strogg family.
-	Check(probed(CheckPointerReach(host,StroggPage(argv[19]).c_str(),"guis/menu/loadgame_strogg.q4ui",{{"load.count",1.0},{"load.first",0.0},
+	Check(probed(CheckPointerReach(host,StroggPage(argv[19]).c_str(),"guis/menu/loadgame_strogg.rui",{{"load.count",1.0},{"load.first",0.0},
 		{"load.selected",0.0},{"load.ingame",true}},"onActivate"),{"row-0","load_go","load_delete","load_back","deleteModal_yes","deleteModal_no"}),
 		"the Strogg Load Game's plates, save, BACK and confirmation take the pointer");
-	Check(probed(CheckPointerReach(host,StroggPage(argv[20]).c_str(),"guis/menu/savegame_strogg.q4ui",{{"save.count",1.0},{"save.first",0.0},
+	Check(probed(CheckPointerReach(host,StroggPage(argv[20]).c_str(),"guis/menu/savegame_strogg.rui",{{"save.count",1.0},{"save.first",0.0},
 		{"save.selected",0.0},{"save.name",std::string("Medic")}},"onActivate"),{"row-0","save-name","save_go","save_back","overwriteModal_yes",
 		"overwriteModal_no","noticeModal_close"}),"the Strogg Save Game's plate, name, save, BACK and dialogs take the pointer");
-	Check(probed(CheckPointerReach(host,StroggPage(argv[21]).c_str(),"guis/menu/restartlevel_strogg.q4ui",{},"onActivate"),
+	Check(probed(CheckPointerReach(host,StroggPage(argv[21]).c_str(),"guis/menu/restartlevel_strogg.rui",{},"onActivate"),
 		{"skill-0","skill-1","skill-2","skill-3","skill-4","restart_go","restart_back"}),"the Strogg Restart Level's plates take the pointer");
-	Check(probed(CheckPointerReach(host,argv[22],"guis/menu/demos.q4ui",{{"demos.count",1.0},{"demos.first",0.0},{"demos.selected",0.0},
+	Check(probed(CheckPointerReach(host,argv[22],"guis/menu/demos.rui",{{"demos.count",1.0},{"demos.first",0.0},{"demos.selected",0.0},
 		{"demos.canPlay",true},{"demos.canDelete",true}},"onActivate"),{"row-0","tag-mvd","tag-render","tag-legacy","tag-incomplete","demo_play",
 		"demo_delete","demo_refresh","demo_back","deleteModal_yes","deleteModal_no"}),"Demos' plates, tags, demo, BACK and confirmation take the pointer");
-	Check(probed(CheckPointerReach(host,argv[24],"guis/menu/credits.q4ui",{},"onActivate"),{"credits_back"}),"Credits' BACK takes the pointer");
-	Check(probed(CheckPointerReach(host,argv[27],"guis/menu/createserver.q4ui",{{"create.map_count",3.0},{"create.map_first",0.0},
+	Check(probed(CheckPointerReach(host,argv[24],"guis/menu/credits.rui",{},"onActivate"),{"credits_back"}),"Credits' BACK takes the pointer");
+	Check(probed(CheckPointerReach(host,argv[27],"guis/menu/createserver.rui",{{"create.map_count",3.0},{"create.map_first",0.0},
 		{"create.map_selected",1.0}},"onActivate"),{"create_start","create_back","create-name","map-0","map-2"}),
 		"Create Server's options, maps and dialogs take the pointer");
-	Check(probed(CheckPointerReach(host,argv[28],"guis/menu/joingame.q4ui",{{"join.count",3.0},{"join.first",0.0},{"join.selected",0.0},
+	Check(probed(CheckPointerReach(host,argv[28],"guis/menu/joingame.rui",{{"join.count",3.0},{"join.first",0.0},{"join.selected",0.0},
 		{"join.listed",3.0}},"onActivate"),{"server-0","server-2","join_server","join_newlist","join_refresh","join_back"}),
 		"Join Game's servers, actions and dialogs take the pointer");
 	// The homes, sub-pages and cards: every control they show. The Escape
 	// card's sixteen confirmations are one construction over the same card, and
 	// each costs two of its 90 ms frames: one stands for them.
-	CheckPointerReach(host,argv[1],"guis/menu/title.q4ui",{{"menu_continue",true}},"open");
-	CheckPointerReach(host,argv[2],"guis/menu/pause.q4ui",{},"open");
-	CheckPointerReach(host,argv[4],"guis/menu/pause_strogg.q4ui",{},"open");
-	CheckPointerReach(host,argv[5],"guis/menu/singleplayer.q4ui",{},"onActivate");
-	CheckPointerReach(host,argv[6],"guis/menu/campaigns.q4ui",{},"onActivate");
-	CheckPointerReach(host,argv[7],"guis/menu/mp_escape.q4ui",{{"mp.action0.shown",true},{"mp.action0.available",true},
+	CheckPointerReach(host,argv[1],"guis/menu/title.rui",{{"menu_continue",true}},"open");
+	CheckPointerReach(host,argv[2],"guis/menu/pause.rui",{},"open");
+	CheckPointerReach(host,argv[4],"guis/menu/pause_strogg.rui",{},"open");
+	CheckPointerReach(host,argv[5],"guis/menu/singleplayer.rui",{},"onActivate");
+	CheckPointerReach(host,argv[6],"guis/menu/campaigns.rui",{},"onActivate");
+	CheckPointerReach(host,argv[7],"guis/menu/mp_escape.rui",{{"mp.action0.shown",true},{"mp.action0.available",true},
 		{"mp.action1.shown",true},{"mp.action1.available",true}},"open",1);
-	CheckPointerReach(host,argv[8],"guis/menu/mp_welcome.q4ui",{},"open");
-	CheckPointerReach(host,argv[23],"guis/menu/restartmenu.q4ui",{},"onActivate");
-	CheckPointerReach(host,argv[25],"guis/menu/arena.q4ui",{{"arena_loaded",true},{"arena_canStart",true},{"arena_difficulty",3.0},
+	CheckPointerReach(host,argv[8],"guis/menu/mp_welcome.rui",{},"open");
+	CheckPointerReach(host,argv[23],"guis/menu/restartmenu.rui",{},"onActivate");
+	CheckPointerReach(host,argv[25],"guis/menu/arena.rui",{{"arena_loaded",true},{"arena_canStart",true},{"arena_difficulty",3.0},
 		{"arenaCampaignProgress",5.0},{"arena_canReset",true}},"onActivate");
-	CheckPointerReach(host,argv[26],"guis/menu/multiplayer.q4ui",{},"onActivate");
+	CheckPointerReach(host,argv[26],"guis/menu/multiplayer.rui",{},"onActivate");
+	host.recordDraws = true;
+}
+
+// The window's safe area (section 13.3) on a phone, upright and turned: the
+// insets of a status bar and camera cutout, a gesture bar and rounded
+// corners. The root is the safe area and the canvas fits it, so every text
+// and control that shows (inside the lists that clip it) stands in the safe
+// area, as do the page's dialogs, while the backdrops, scrims and soft focus
+// still fill the view. With no inset the root and backdrops fill the view
+// and the sources read nothing, and a view that loses its insets lays every
+// part out as a twin that never had them, driven alike.
+struct SafeShape { int width, height; float left, top, right, bottom; };
+static void CheckSafeArea(ScreenHost& host, const char* path, const StateValues& values, size_t dialogs = 1) {
+	std::string name = path;
+	std::replace(name.begin(),name.end(),'\\','/');
+	name = name.substr(name.rfind("guis/"));
+	Document document; std::vector<Diagnostic> diagnostics;
+	Check(document.Load(Read(path),diagnostics),"a menu loads for the safe-area probe");
+	const auto& model = document.Model();
+	Check(model.canvasHeight == 720 && model.canvasMinWidth > 0,"a safe-area menu keeps a view-height canvas");
+	const std::string root = model.root.id;
+	for (const char* view : {"safeLeft","safeTop","safeRight","safeBottom"}) {
+		const auto found = model.state.find(std::string("view.")+view);
+		Check(found != model.state.end() && found->second.view == view,"each safe inset is a view source");
+	}
+	// The backdrops that reach back out: every node but the root that the
+	// generator anchored to the insets.
+	std::vector<std::string> bleeds;
+	bool framed = false;
+	for (const auto& binding : model.bindings) {
+		if (binding.id != "safe."+binding.node+".left") continue;
+		if (binding.node == root) framed = true; else bleeds.push_back(binding.node);
+	}
+	Check(framed && !bleeds.empty(),"the root is the safe area and the backdrops reach out");
+	std::vector<std::string> ancestors, clips; std::vector<ReachTarget> controls, texts;
+	std::map<std::string,std::vector<std::string>> lineage;   // each node's ancestors
+	ReachTargets(model.root,ancestors,clips,controls);
+	const std::function<void(const Node&)> collect = [&](const Node& node) {
+		if (node.type == "text") texts.push_back({node.id,ancestors,clips});
+		lineage[node.id] = ancestors;
+		const auto overflow = node.properties.find("overflow");
+		const bool clipping = overflow != node.properties.end() && overflow->second.text != "visible";
+		ancestors.push_back(node.id);
+		if (clipping) clips.push_back(node.id);
+		for (const auto& child : node.children) collect(child);
+		if (clipping) clips.pop_back();
+		ancestors.pop_back();
+	};
+	collect(model.root);
+	// Each CVar source at its initial value, unless the host has the CVar.
+	const auto savedCVars = host.cvars;
+	for (const auto& [id,declaration] : model.state)
+		if (!declaration.cvar.empty()) host.cvars.emplace(declaration.cvar,declaration.initial);
+	// `runtime` takes the insets; `twin` is driven alike and never has them.
+	Runtime runtime(host), twin(host); std::string error; Runtime::EventEffects effects;
+	Check(runtime.Initialize() && runtime.LoadDocument(document,name,diagnostics) && twin.Initialize() && twin.LoadDocument(document,name,diagnostics),
+		"the menu loads into a runtime and its twin for the safe-area probe");
+	double now = 1;
+	StateValues published = values;
+	if (model.state.contains("notice.0.shown"))   // the top band's notices
+		published.insert({{"notice.0.shown",true},{"notice.0.text",std::string("Saved")},{"notice.0.kind",1.0}});
+	Check(published.empty() || (runtime.SetState(published,error,now) && twin.SetState(published,error,now)),"publish the menu for the safe-area probe");
+	Viewport viewport; viewport.canvasHeight = static_cast<float>(model.canvasHeight); viewport.canvasMinWidth = static_cast<float>(model.canvasMinWidth);
+	const auto frame = [&](double seconds) {
+		Viewport plain = viewport; plain.safeLeft = plain.safeTop = plain.safeRight = plain.safeBottom = 0;
+		runtime.Frame(viewport,seconds); twin.Frame(plain,seconds);
+	};
+	const auto run = [&](const std::string& event, double seconds) {
+		return runtime.RunEvent(event,seconds,effects,error) && twin.RunEvent(event,seconds,effects,error);
+	};
+	const auto hidden = [](Runtime& view, const std::string& id) {
+		const auto display = view.PresentedValue(id,"display");
+		const auto opacity = view.PresentedValue(id,"opacity");
+		return (display && display->text == "none") || (opacity && opacity->type == ValueType::Number && opacity->data[0] <= 0);
+	};
+	const auto concealed = [&](Runtime& view, const std::string& id, const std::vector<std::string>& over) {
+		return hidden(view,id) || std::any_of(over.begin(),over.end(),[&](const auto& parent) { return hidden(view,parent); });
+	};
+	// What shows of `target`: its box inside every clipping group over it.
+	const auto shown = [&](Runtime& view, const ReachTarget& target, Bounds& box) {
+		if (concealed(view,target.id,target.ancestors) || !view.GetBounds(target.id,box)) return false;
+		float left = box.x, top = box.y, right = box.x+box.width, bottom = box.y+box.height;
+		for (const auto& clip : target.clips) {
+			Bounds frame;
+			if (!view.GetBounds(clip,frame)) return false;
+			left = std::max(left,frame.x); top = std::max(top,frame.y);
+			right = std::min(right,frame.x+frame.width); bottom = std::min(bottom,frame.y+frame.height);
+		}
+		box = {left,top,right-left,bottom-top};
+		return box.width >= 1 && box.height >= 1;
+	};
+	const auto filled = [&](const std::string& id, float x, float y, float width, float height) {
+		Bounds box;
+		return runtime.GetBounds(id,box) && Near(box.x,x,1) && Near(box.y,y,1) && Near(box.width,width,1) && Near(box.height,height,1);
+	};
+	// A backdrop reaches every edge of the view (a montage under its parallax
+	// transform reaches past them).
+	const auto covers = [&](const std::string& id, float width, float height) {
+		Bounds box;
+		const bool reached = concealed(runtime,id,lineage.at(id)) ||
+			(runtime.GetBounds(id,box) && box.x <= 1 && box.y <= 1 && box.x+box.width >= width-1 && box.y+box.height >= height-1);
+		if (!reached) std::fprintf(stderr,"%s %gx%g: %s at %.1f,%.1f %.1fx%.1f does not reach the view's edges\n",name.c_str(),width,height,
+			id.c_str(),box.x,box.y,box.width,box.height);
+		return reached;
+	};
+	const auto source = [&](const char* id) {
+		const auto state = runtime.GetState(true); const auto found = state.find(id);
+		return found != state.end() && std::holds_alternative<double>(found->second) ? static_cast<float>(std::get<double>(found->second)) : NAN;
+	};
+	// A document that does not arrange itself by its shape declares no aspect.
+	const bool shaped = model.state.contains("view.aspect");
+	// Every text and every control that shows, inside the safe area. A plate
+	// that runs off the view's edge (the navigation plates) has its label
+	// checked instead.
+	const auto inside = [&](const char* when) {
+		const float left = viewport.safeLeft-1, top = viewport.safeTop-1;
+		const float right = viewport.width-viewport.safeRight+1, bottom = viewport.height-viewport.safeBottom+1;
+		bool all = true;
+		for (const auto* list : {&texts,&controls}) for (const auto& target : *list) {
+			Bounds box, whole;
+			if (!shown(runtime,target,box) || !runtime.GetBounds(target.id,whole)) continue;
+			if (list == &controls && (whole.x < -.5f || whole.y < -.5f || whole.x+whole.width > viewport.width+.5f ||
+				whole.y+whole.height > viewport.height+.5f)) continue;
+			if (box.x >= left && box.y >= top && box.x+box.width <= right && box.y+box.height <= bottom) continue;
+			std::fprintf(stderr,"%s %dx%d %s: %s at %.1f,%.1f %.1fx%.1f leaves the safe area %.0f,%.0f-%.0f,%.0f\n",name.c_str(),viewport.width,
+				viewport.height,when,target.id.c_str(),box.x,box.y,box.width,box.height,left+1,top+1,right-1,bottom-1);
+			all = false;
+		}
+		return all;
+	};
+	const auto snapshot = [&](Runtime& view) {
+		std::map<std::string,Bounds> boxes;
+		for (const auto* list : {&texts,&controls}) for (const auto& target : *list) {
+			Bounds box;
+			if (shown(view,target,box)) boxes[target.id] = box;
+		}
+		return boxes;
+	};
+	for (const char* arrive : {"open","onActivate"}) if (runtime.HasEvent(arrive)) { Check(run(arrive,now += .1),"the menu arrives"); break; }
+	for (const auto& shape : {SafeShape{540,1170,6,72,6,36},SafeShape{1170,540,72,0,30,24}}) {
+		viewport.width = shape.width; viewport.height = shape.height;
+		viewport.safeLeft = viewport.safeTop = viewport.safeRight = viewport.safeBottom = 0;
+		frame(now += 1);   // every arrival settles within a second
+		const float w = static_cast<float>(shape.width), h = static_cast<float>(shape.height);
+		Check(Near(viewport.DpRatio(),std::min(h/720,w/static_cast<float>(model.canvasMinWidth)),.0001f),"with no inset the canvas fits the view");
+		Check(filled(root,0,0,w,h),"with no inset the root fills the view");
+		Check(std::all_of(bleeds.begin(),bleeds.end(),[&](const auto& id) { return covers(id,w,h); }),"with no inset the backdrops fill the view");
+		Check(source("view.safeLeft") == 0 && source("view.safeTop") == 0 && source("view.safeRight") == 0 && source("view.safeBottom") == 0 &&
+			(!shaped || Near(source("view.aspect"),w/h,.0001f)),"with no inset the sources read nothing and the view's aspect");
+		viewport.safeLeft = shape.left; viewport.safeTop = shape.top; viewport.safeRight = shape.right; viewport.safeBottom = shape.bottom;
+		frame(now += 1);
+		const float safeWidth = w-shape.left-shape.right, safeHeight = h-shape.top-shape.bottom, dp = viewport.DpRatio();
+		Check(Near(dp,std::min(safeHeight/720,safeWidth/static_cast<float>(model.canvasMinWidth)),.0001f),"the canvas fits the safe area");
+		Check(Near(source("view.safeLeft"),shape.left/dp,.01f) && Near(source("view.safeTop"),shape.top/dp,.01f) &&
+			Near(source("view.safeRight"),shape.right/dp,.01f) && Near(source("view.safeBottom"),shape.bottom/dp,.01f) &&
+			(!shaped || Near(source("view.aspect"),safeWidth/safeHeight,.0001f)),"the sources read the insets in dp and the safe area's aspect");
+		Check(filled(root,shape.left,shape.top,safeWidth,safeHeight),"the root is the safe area");
+		Check(std::all_of(bleeds.begin(),bleeds.end(),[&](const auto& id) { return covers(id,w,h); }),"the backdrops still fill the view");
+		Check(inside("page"),"every text and control stands in the safe area");
+		size_t shownDialogs = 0;
+		for (const auto& [event,program] : model.events) {
+			if (shownDialogs == dialogs || !event.ends_with("modalshow")) continue;
+			++shownDialogs;
+			Check(run(event,now += .1),"a dialog shows");
+			frame(now += 1);
+			Check(inside(event.c_str()),"a dialog stands in the safe area");
+			Check(std::all_of(bleeds.begin(),bleeds.end(),[&](const auto& id) { return covers(id,w,h); }),"a dialog's scrim fills the view");
+			const auto hide = event.substr(0,event.size()-4)+"hide";
+			if (runtime.HasEvent(hide)) { Check(run(hide,now += .1),"a dialog hides"); frame(now += 1); }
+		}
+		viewport.safeLeft = viewport.safeTop = viewport.safeRight = viewport.safeBottom = 0;
+		frame(now += 1);
+		const auto after = snapshot(runtime), still = snapshot(twin);
+		for (const auto& [id,box] : after) if (!still.contains(id)) std::fprintf(stderr,"%s %dx%d: %s shows only after the insets\n",name.c_str(),
+			shape.width,shape.height,id.c_str());
+		Check(!still.empty() && after.size() == still.size() && std::all_of(still.begin(),still.end(),[&](const auto& entry) {
+			const auto found = after.find(entry.first);
+			const Bounds box = found != after.end() ? found->second : Bounds{-1,-1,-1,-1};
+			const bool same = Near(box.x,entry.second.x,.5f) && Near(box.y,entry.second.y,.5f) && Near(box.width,entry.second.width,.5f) &&
+				Near(box.height,entry.second.height,.5f);
+			if (!same) std::fprintf(stderr,"%s %dx%d: %s stands at %.1f,%.1f %.1fx%.1f, not at %.1f,%.1f %.1fx%.1f\n",name.c_str(),shape.width,
+				shape.height,entry.first.c_str(),box.x,box.y,box.width,box.height,entry.second.x,entry.second.y,entry.second.width,entry.second.height);
+			return same;
+		}),"a view that loses its insets lays every part out as one that never had them");
+	}
+	Check(host.errors == 0,"no safe-area diagnostics");
+	host.cvars = savedCVars;
+}
+
+// The menus under the safe-area probe: a menu level and its dialogs (the
+// title), the pause screen's chrome, a column page, a list page, a fixed
+// page, the Arena, a settings hub and sub-page, a multiplayer card and the
+// loading screen.
+static void CheckSafeAreas(ScreenHost& host, char** paths, int count) {
+	host.recordDraws = false;
+	for (int i = 0; i < count; ++i) {
+		const std::string path = paths[i];
+		const auto named = [&](const char* file) { return path.ends_with(file); };
+		StateValues values;
+		if (named("title.rui")) values = {{"menu_continue",true}};
+		else if (named("loadgame.rui")) values = {{"load.count",1.0},{"load.first",0.0},{"load.selected",0.0}};
+		else if (named("demos.rui")) values = {{"demos.count",1.0},{"demos.first",0.0},{"demos.selected",0.0},{"demos.canPlay",true},{"demos.canDelete",true}};
+		else if (named("arena.rui")) values = {{"arena_loaded",true},{"arena_canStart",true},{"arena_difficulty",3.0},{"arenaCampaignProgress",5.0},
+			{"arena_canReset",true}};
+		else if (named("joingame.rui")) values = {{"join.count",3.0},{"join.first",0.0},{"join.selected",0.0},{"join.listed",3.0}};
+		CheckSafeArea(host,paths[i],values);
+	}
 	host.recordDraws = true;
 }
 
@@ -3804,6 +5763,7 @@ static void CheckMenusPointerReach(ScreenHost& host, char** argv) {
 #include "UiHudChecks.inl"
 #include "UiRemasteredHudChecks.inl"
 #include "UiRetainedSummaryChecks.inl"
+#include "UiRetainedBuyChecks.inl"
 // Each group of documents is its own meson test, so the suite runs the
 // groups side by side: together the checks take about 35 s of CPU, most of
 // it parsing and loading the documents (the 8 MB Escape card above all), and
@@ -3816,7 +5776,7 @@ static void CheckSubtitles(ScreenHost& host, const char* path) {
 	for (const auto& d : diagnostics) std::fprintf(stderr,"subtitles %s: %s\n",d.pointer.c_str(),d.message.c_str());
 	Check(valid && document.Model().id == "openq4.subtitles", "subtitle document validates");
 	Runtime runtime(host);
-	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/hud/subtitles.q4ui",diagnostics), "subtitle runtime loads");
+	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/hud/subtitles.rui",diagnostics), "subtitle runtime loads");
 	std::string error;
 	for (const auto [width,height] : std::vector<std::pair<int,int>>{{1280,720},{1024,768},{3440,1440},{720,1280}}) {
 		Viewport viewport; viewport.width=width; viewport.height=height; viewport.canvasHeight=720;
@@ -3837,12 +5797,204 @@ static void CheckSubtitles(ScreenHost& host, const char* path) {
 			if(lines==2) {
 				Check(runtime.GetBounds("line1",second)&&second.y>=first.y+first.height-.5,"two speakers never overlap");
 			}
+			const auto aboveHidden=runtime.PresentedValue("abovePanel","display");
+			Check(aboveHidden && aboveHidden->text=="none","the panel above the artwork stays hidden unless split");
 		}
+	}
+	// Portrait cinematic at the largest text, two speakers: one line below the artwork and
+	// one above it (canvas 720 high; the artwork spans 360 +/- 270 * aspect).
+	{
+		const int width=720, height=1280; const double aspect=double(width)/height, pitch=17*2*2*1.4;
+		Viewport viewport; viewport.width=width; viewport.height=height; viewport.canvasHeight=720;
+		const double panelWidth=720.*aspect*.84, scale=height/720.;
+		Check(runtime.SetState({{"x",(720.*aspect-panelWidth)*.5},{"width",panelWidth},{"size",68.},{"pitch",pitch},
+			{"lines",1.},{"bottom",360+270*aspect+24+pitch},{"line0",std::string("Older")},{"line1",std::string("")},
+			{"aboveLines",1.},{"aboveBottom",360-270*aspect-12},{"aboveLine",std::string("Newer")},
+			{"aboveSpeaker",std::string("")},{"aboveIndent",0.}},error,1),"split subtitle state publishes");
+		runtime.Frame(viewport,1);
+		Bounds panel, above;
+		Check(runtime.GetBounds("panel",panel)&&runtime.GetBounds("abovePanel",above),"split subtitle bounds exist");
+		const auto shown=runtime.PresentedValue("abovePanel","display");
+		Check(shown && shown->text=="block","the panel above the artwork shows when split");
+		Check(above.y>=0 && above.y+above.height<=(360-270*aspect)*scale+.5,"the upper caption sits above the artwork on screen");
+		Check(panel.y>=(360+270*aspect)*scale-.5 && panel.y+panel.height<=height+.5,"the lower caption sits below the artwork on screen");
+		Check(runtime.SetState({{"aboveLines",0.}},error,1),"split subtitle state clears");
 	}
 	Check(host.errors==0,"subtitle rendering has no diagnostics");
 }
 
 #include "UiRetainedRosterChecks.inl"
+
+// Restart Level at larger text: the description grows under the plates in a
+// tall view and beside them otherwise, RESTART LEVEL under it, over the
+// prompt bar.
+static TextScaleCase RestartTextScale(const char* path, const char* name) {
+	return {path,name,{{"restart.skill",4.0}},{"onActivate"},
+		{{{"skill-4","restart-description","restart_go","restart_back"},0,2},{{"restart-description","restart_go","restart_back"},1}},
+		{},{"skill-0","skill-4","restart_go","restart_back"},{1.f,1.f,1.f}};
+}
+
+// A document beside another one: CHAPTERS beside the campaign's difficulty page.
+static std::string Sibling(const char* path, const char* name) {
+	const std::string text = path;
+	const auto slash = text.find_last_of("/\\");
+	return (slash == std::string::npos ? std::string() : text.substr(0,slash+1))+name;
+}
+
+// The single-player pages' remaining text scale (LAY-004): Restart Level, the
+// campaign's difficulty, its CHAPTERS page, Credits and the Arena with its
+// ledger, reset question and entrance.
+static void CheckPagesTextScale(ScreenHost& host, char** argv) {
+	CheckTextScaleCase(host,RestartTextScale(argv[21],"guis/menu/restartlevel.rui"));
+	// The difficulty page grows a fixed amount, so it takes its column in
+	// every portrait view that holds it (spec 1.36); CHAPTERS keeps 3:4.
+	CheckTextScaleCase(host,{argv[13],"guis/menu/campaign_skill.rui",{{"skill",1.0},{"turbo",true}},{"onActivate"},
+		{{{"back","description"},0,2},{{"description","prompts"},0,1}},{},{"skill0-label","start-label","back-label"},
+		{1.f,1.f,.906f}});
+	const std::vector<float> chaptersTall = {.886f,.7995f,.7653f};
+	static const std::string chaptersPath = Sibling(argv[13],"chapters.rui");
+	StateValues chapters{{"chapter.count",3.0},{"chapter.first",0.0},{"chapter.selected",0.0},{"chapter.open",true},
+		{"chapter.name",std::string("AIR DEFENSE BUNKER")},
+		{"chapter.detail",std::string("Starts from this level's autosave, with the arsenal and difficulty you reached it with.")}};
+	for (int row = 0; row < 3; ++row) {
+		chapters["chapter.row"+std::to_string(row)+".open"] = true;
+		chapters["chapter.row"+std::to_string(row)+".name"] = std::string("Air Defense Bunker");
+		chapters["chapter.row"+std::to_string(row)+".location"] = std::string("Reached");
+	}
+	CheckTextScaleCase(host,{chaptersPath.c_str(),"guis/menu/chapters.rui",chapters,{"onActivate"},
+		{{{"chapter-shot-back","chapter-name","chapter-detail"}},{{"chapter-list","chapter_start-label"},1,1},
+		 {{"chapter-list","chapter_back-label"},1,1}},
+		{{"row-0-name","row-0"},{"row-0-location","row-0"}},{"chapter_start","chapter_back","row-0"},chaptersTall});
+	// Credits: each screen's lines stand between the title and the prompt bar
+	// and grow with the text, by no more than it.
+	{
+		const auto source = Read(argv[24]);
+		Document document; std::vector<Diagnostic> diagnostics;
+		Check(document.Load(source,diagnostics),"Credits validate for their text scale");
+		std::vector<std::string> lines;
+		std::vector<const Node*> pending{&document.Model().root};
+		while (!pending.empty()) {
+			const auto* node = pending.back(); pending.pop_back();
+			if (node->type == "text" && node->id.starts_with("screen")) lines.push_back(node->id);
+			for (const auto& child : node->children) pending.push_back(&child);
+		}
+		Check(!lines.empty(),"the credits' lines are found");
+		TextScaleCase credits{argv[24],"guis/menu/credits.rui",{},{},{},{},{"credits_back"},{.8481f,.8481f,.8481f}};
+		credits.textsOnScreen = false;
+		CheckTextScaleCase(host,credits,
+			[&](Runtime& runtime, const Viewport& view, float text, bool tall) {
+				if (tall) return;
+				Bounds title, bar; Check(runtime.GetBounds("credits-title",title) && runtime.GetBounds("prompts",bar),"Credits' chrome is laid out");
+				for (const auto& id : lines) {
+					Bounds box; Check(runtime.GetBounds(id,box),"a credits line is laid out");
+					if (box.y < title.y+title.height-.6f || box.y+box.height > bar.y+.6f)
+						std::fprintf(stderr,"credits %.1f %dx%d %s %.1f-%.1f\n",text,view.width,view.height,id.c_str(),box.y,box.y+box.height);
+					Check(box.y >= title.y+title.height-.6f && box.y+box.height <= bar.y+.6f,"a credits line stands between the title and the prompt bar");
+					const auto font = runtime.PresentedValue(id,"font-size");
+					const float stock = float(document.Model().FindNode(id)->properties.at("font-size").data[0]);
+					Check(font && float(font->data[0])*text >= stock-.01f && float(font->data[0])*text <= stock*text+.01f,
+						"a credits line grows with the text, by no more than it");
+				}
+			});
+	}
+	StateValues arena{{"arena_loaded",true},{"arena_canStart",true},{"arena_canReset",true},{"arena_difficulty",3.0},
+		{"arena_difficultyName",std::string("Hard")},{"arena_selectedTitle",std::string("The Edge")},
+		{"arena_selectedDescription",std::string("A first taste of the arena against three bots on a tight map with no cover.")},
+		{"arena_selectedMap",std::string("q4dm1")},{"arena_selectedGameType",std::string("Deathmatch")},
+		{"arena_selectedRoster",std::string("You against three bots")},{"arena_selectedLimits",std::string("10 frags, 10 minutes")},
+		{"arena_selectedSkill",std::string("Corporal")},{"arena_selectedBestVisible",true},{"arena_selectedHasBest",true},
+		{"arena_selectedBest",std::string("10 - 4")},{"arena_selectedTierName",std::string("Tier 1")},
+		{"arena_selectedTierDescription",std::string("The opening tier: three qualifiers and a boss on the smaller maps.")},
+		{"arena_progress",std::string("3 of 20 matches")},{"arenaCampaignProgress",3.0},{"arena_tier0_selected",true},
+		{"arena_match0_selected",true},{"arena_tier0_status",std::string("AVAILABLE")},{"arena_match0_status",std::string("AVAILABLE")}};
+	const std::vector<std::string> arenaControls{"tier-0","tier-4","match-0","match-3","arena_easier","arena_harder","arena_start",
+		"arena_back-label","arena_reset"};
+	CheckTextScaleCase(host,{argv[25],"guis/menu/arena.rui",arena,{"onActivate"},
+		{{{"arena-shot-back","arena-match-title","arena-match-description","arena-map","arena-gametype","arena-roster","arena-limits",
+		   "arena-skill"}},{{"arena-skill","arena-difficulty-label"},0,1},{{"arena-difficulty-label","arena_easier","arena_start"}},
+		 {{"arena_start","arena_back"},0,1},{{"arena-tier-name","arena-tier-description","arena-tier-path","arena-tier-rule"}},
+		 {{"arena-progress","arena-progress-track","arena-complete","arena-reset-row"}}},
+		{},arenaControls});
+	StateValues ledger = arena;
+	for (const auto& [key, value] : StateValues{{"arena_result",1.0},{"arena_resultTitle",std::string("VICTORY")},
+		{"arena_resultMatchName",std::string("The Edge")},{"arena_resultMessage",std::string("You took the match with time to spare and three frags clear.")},
+		{"arena_resultHasScore",true},{"arena_resultScore",std::string("10 - 7")},{"arena_resultHasUnlock",true},
+		{"arena_resultUnlock",std::string("Qualifier 2")},{"arena_resultHasAwards",true},{"arena_resultAwardLine",std::string("Excellent, Impressive")},
+		{"arena_resultCanRetry",true}}) ledger[key] = value;
+	CheckTextScaleCase(host,{argv[25],"guis/menu/arena.rui",ledger,{"onActivate","arenaResultReveal"},
+		{{{"result-title","result-match","result-message","result-score","result-unlock","result-awards","resultModal_no"}}},
+		{{"result-awards","resultModal-dialog"},{"result-title","resultModal-dialog"}},{"resultModal_yes","resultModal_no"}});
+	CheckTextScaleCase(host,{argv[25],"guis/menu/arena.rui",arena,{"onActivate","arenaResetReveal"},
+		{{{"resetModal-body","resetModal_yes"}}},{{"resetModal-body","resetModal-dialog"}},{"resetModal_yes","resetModal_no"}});
+	CheckTextScaleCase(host,{argv[25],"guis/menu/arena.rui",arena,{"onActivate","arenaMatchLaunch"},
+		{{{"launch-kicker","launch-title","launch-gametype","launch-map","launch-ready"}}},
+		{{"launch-title","launch-card"},{"launch-ready","launch-card"}},{"launch-card"}});
+}
+
+// The menus' remaining text scale: the title's MODS dialog and the pause's
+// OBJECTIVES page, with its objectives and empty.
+static void CheckMenusTextScale(ScreenHost& host, char** argv) {
+	StateValues mods{{"mods.count",3.0},{"mods.selected",0.0},{"mods.author",std::string("DarkMatter Productions")},
+		{"mods.date",std::string("11/03/2026")},{"mods.engine",std::string("openQ4 0.13")},{"mods.directory",std::string("baseoq4")}};
+	for (int row = 0; row < 3; ++row) {
+		mods["mods.row"+std::to_string(row)+".name"] = std::string("A modification");
+		mods["mods.row"+std::to_string(row)+".version"] = std::string("1.0");
+	}
+	CheckTextScaleCase(host,{argv[1],"guis/menu/title.rui",mods,{"open","modsModalShow"},
+		{{{"mods-list","mods-author","mods-date","mods-engine","mods-directory","modsModal_yes"}}},
+		{{"mods-row-0-name","mods-row-0"},{"mods-directory","modsModal-dialog"},{"mods-author-label","modsModal-dialog"}},
+		{"modsModal_yes","modsModal_no"},{1.f,1.f,1.f}});
+	StateValues objectives{{"pause_objective_count",2.0},{"pause_completed_count",2.0}};
+	for (int row = 0; row < 2; ++row) {
+		objectives["pause_objective_"+std::to_string(row)] = std::string("Reach the hangar and open the bay doors");
+		objectives["pause_objective_text_"+std::to_string(row)] =
+			std::string("The bay doors open from the control room above the hangar floor. Strogg forces hold the stairs.");
+		objectives["pause_completed_"+std::to_string(row)] = std::string("Find the medic");
+	}
+	CheckTextScaleCase(host,{argv[2],"guis/menu/pause.rui",objectives,{"open","objectivesShow"},
+		{{{"objectives-entry-0","objectives-entry-1","objectives-completed","objectives-serial"}}},
+		{{"objectives-entry-0-title","objectives-entry-0"},{"objectives-entry-0-text","objectives-entry-0"},{"objectives-done-0-title","objectives-done-0"}},
+		{"objectives-list","objectives_back"},{.827f,.827f,.827f}});
+	CheckTextScaleCase(host,{argv[2],"guis/menu/pause.rui",{},{"open","objectivesShow"},{},
+		{{"objectives-empty-text","objectives-empty"}},{"objectives-list","objectives_back"},{.827f,.827f,.827f}});
+}
+
+// The multiplayer pages' remaining text scale: Create Server's options and
+// its advanced dialog, Join Game's status, empty state and entry dialogs,
+// and Player Setup, whose value stands under its label above 100 %.
+static void CheckMultiplayerTextScale(ScreenHost& host, char** argv) {
+	StateValues create{{"create.map_count",3.0},{"create.map_first",0.0},{"create.map_selected",0.0},{"create.gametype",0.0}};
+	CheckTextScaleCase(host,{argv[27],"guis/menu/createserver.rui",create,{"onActivate"},
+		{{{"create-gametype-head","create-gametype-value"},1},{{"create-name-head","create-name-viewport"},1},
+		 {{"create-dedicated-head","create-dedicated-box"},1},{{"create-fraglimit-head","create-fraglimit-viewport"},1}},
+		{{"create-gametype-value","create-gametype"},{"create-gametype-chevron","create-gametype"},{"create-dedicated-box","create-dedicated"},
+		 {"create-fraglimit-viewport","create-fraglimit"},{"create-name-viewport","create-name"},{"create-name-head","create-name"}},
+		{"create_start","create_advanced","create_back","create-options"}});
+	CheckTextScaleCase(host,{argv[27],"guis/menu/createserver.rui",create,{"onActivate","advancedModalShow"},
+		{{{"advanced-rows","advancedModal_close"}},{{"create-rate-head","create-rate-value"},1}},
+		{{"create-rate-value","create-rate"},{"create-banlist-label","create-banlist"},{"create-banlist-chevron","create-banlist"},
+		 {"advanced-rows","advancedModal-dialog"},{"create-mapcycle-viewport","create-mapcycle"}},{"advancedModal_close"}});
+	StateValues join{{"join.count",0.0},{"join.listed",0.0},{"join.scanning",false},{"join.status",std::string("No servers found")}};
+	CheckTextScaleCase(host,{argv[28],"guis/menu/joingame.rui",join,{"onActivate"},
+		{{{"servers-list","join-gametype-value","join-status"},0,1},{{"join-empty-heading","join-empty","join_emptynew"}}},
+		{},{"join_refresh","join_newlist","join_server","join_back"}});
+	CheckTextScaleCase(host,{argv[28],"guis/menu/joingame.rui",join,{"onActivate","joinIpOpen"},
+		{{{"join-ip-rows","join-yourip-value","joinIpModal_yes"}}},
+		{{"join-address-viewport","join-address"},{"join-ip-rows","joinIpModal-dialog"},{"join-yourip-value","joinIpModal-dialog"}},
+		{"joinIpModal_yes","joinIpModal_no"}});
+	CheckTextScaleCase(host,{argv[28],"guis/menu/joingame.rui",join,{"onActivate","findOpen"},
+		{{{"join-find-rows","findModal_yes"}},{{"join-find-head","join-find-viewport"},1}},
+		{{"join-find-viewport","join-find"},{"join-find-head","join-find"},{"join-find-rows","findModal-dialog"}},{"findModal_yes","findModal_no"}});
+	StateValues setup{{"setup.model_count",2.0},{"setup.model_row",0.0},{"setup.model.0.name",std::string("Kane")},
+		{"setup.model.1.name",std::string("Voss")},{"setup.model_name",std::string("Kane")},{"setup.name",std::string("Player")},
+		{"setup.notice",std::string("Saved")},{"setup.rail",2.0}};
+	CheckTextScaleCase(host,{argv[26],"guis/menu/multiplayer.rui",setup,{"onActivate","setupOpen"},
+		{{{"setup-name-head","setup-name-viewport"},1},{{"setup-model-head","setup-model-value"},1},
+		 {{"setup-rotation-head","setup-rotation-track"},1},{{"setup-rail-label","setup-rail-0"},1},
+		 {{"setup-heading","setup-fields","setup-notice","setup-current-model","prompts"},0,2}},
+		{{"setup-name-viewport","setup-name"},{"setup-model-value","setup-model"},{"setup-rotation-track","setup-rotation"},
+		 {"setup-rail-6","setup-rail"},{"setup-rail-label","setup-rail"}},{"setup-fields"},{1.f,1.f,1.f}});
+}
 
 int main(int argc, char** argv) {
  if (argc == 5 && std::string(argv[1]) == "--rosters") {
@@ -3872,6 +6024,32 @@ int main(int argc, char** argv) {
      ScreenHost host; CheckSummary(host,argv[2]);
      std::printf("retained summary: %d checks passed\n",checks); return 0;
  }
+ if (argc == 3 && std::string(argv[1]) == "--buy") {
+     ScreenHost host; CheckBuy(host,argv[2]);
+     std::printf("retained buy card: %d checks passed\n",checks); return 0;
+ }
+ if (argc == 3 && std::string(argv[1]) == "--settings") {
+     ScreenHost host; CheckSettingsPage(host,argv[2]);
+     CheckColumnPageTextScale(host,argv[2],"guis/menu/settings.rui",{},{"defaultsModal"},
+		{"description","summary-controls","summary-game","summary-display","summary-audio"});
+     std::printf("retained SETTINGS page: %d checks passed\n",checks); return 0;
+ }
+ if (argc == 3 && std::string(argv[1]) == "--controls") {
+     ScreenHost host; CheckControlsPage(host,argv[2]);
+     std::printf("retained CONTROLS page: %d checks passed\n",checks); return 0;
+ }
+ if (argc == 3 && std::string(argv[1]) == "--game") {
+     ScreenHost host; CheckGamePage(host,argv[2]);
+     std::printf("retained GAME page: %d checks passed\n",checks); return 0;
+ }
+ if (argc == 3 && std::string(argv[1]) == "--audio") {
+     ScreenHost host; CheckAudioPage(host,argv[2]);
+     std::printf("retained AUDIO page: %d checks passed\n",checks); return 0;
+ }
+ if (argc >= 3 && std::string(argv[1]) == "--safe-area") {
+     ScreenHost host; CheckSafeAreas(host,argv+2,argc-2);
+     std::printf("retained safe area: %d checks passed\n",checks); return 0;
+ }
  if (argc == 3 && std::string(argv[1]) == "--quick-chat") {
      ScreenHost host; CheckQuickChat(host,argv[2]);
      std::printf("quick chat: %d checks passed\n",checks); return 0;
@@ -3889,9 +6067,11 @@ int main(int argc, char** argv) {
          const std::string path = argv[i];
          const bool strogg = path.find("strogg") != std::string::npos, awakening = path.find("awakening") != std::string::npos;
          ScreenHost host;
+         CheckRemasteredHudSafeArea(host,argv[i]);
          if (path.find("_mp") != std::string::npos) { CheckRemasteredMpHud(host,argv[i]); CheckRemasteredCompetitiveHud(host,argv[i]); continue; }
          if (path.find("_vehicle") != std::string::npos) { CheckRemasteredVehicleHud(host,argv[i]); continue; }
          if (path.find("_airdef") != std::string::npos) { CheckRemasteredAirdefHud(host,argv[i]); continue; }
+         if (path.find("_chaingun_turret") != std::string::npos) { CheckRemasteredChaingunTurretHud(host,argv[i]); continue; }
          if (path.find("_turret") != std::string::npos) { CheckRemasteredTurretHud(host,argv[i]); continue; }
          if (path.find("_mcc") != std::string::npos) { CheckRemasteredMccHud(host,argv[i]); continue; }
          if (path.find("_speeder") != std::string::npos) { CheckRemasteredSpeederHud(host,argv[i]); continue; }
@@ -3909,33 +6089,42 @@ int main(int argc, char** argv) {
      Check(host.errors == 0,"no retained status diagnostics");
      std::printf("retained status bar: %d checks passed\n",checks); return 0;
  }
-	Check(argc == 29 || argc == 30,"usage: title.q4ui pause.q4ui loading.q4ui pause_strogg.q4ui singleplayer.q4ui campaigns.q4ui mp_escape.q4ui mp_welcome.q4ui machinegun_scope.q4ui railgun_scope.q4ui nailgun_scope.q4ui initialization.q4ui campaign_skill.q4ui view_effects.q4ui weapon_wheel_marine.q4ui weapon_wheel_marine_awakening.q4ui weapon_wheel_strogg.q4ui weapon_wheel_strogg_awakening.q4ui loadgame.q4ui savegame.q4ui restartlevel.q4ui demos.q4ui restartmenu.q4ui credits.q4ui arena.q4ui multiplayer.q4ui createserver.q4ui joingame.q4ui [group]");
+	Check(argc == 29 || argc == 30,"usage: title.rui pause.rui loading.rui pause_strogg.rui singleplayer.rui campaigns.rui mp_escape.rui mp_welcome.rui machinegun_scope.rui railgun_scope.rui nailgun_scope.rui initialization.rui campaign_skill.rui view_effects.rui weapon_wheel_marine.rui weapon_wheel_marine_awakening.rui weapon_wheel_strogg.rui weapon_wheel_strogg_awakening.rui loadgame.rui savegame.rui restartlevel.rui demos.rui restartmenu.rui credits.rui arena.rui multiplayer.rui createserver.rui joingame.rui [group]");
 	const std::string group = argc == 30 ? argv[29] : "";
 	bool known = group.empty();
 	const auto runs = [&](const char* name) { const bool selected = group.empty() || group == name; known = known || selected; return selected; };
 	if (runs("menus")) CheckSchema();
 	ScreenHost host;
 	if (runs("menus")) CheckTransformedClip(host);
+	if (runs("menus")) CheckViewSource(host);
 	if (runs("menus")) CheckPromptGlyphs(host,argv[1]);
 	if (runs("mp-card")) CheckCardPromptGlyphs(host,argv[7]);
-	if (runs("pages")) CheckPagePrompts(host,argv[19],"guis/menu/loadgame.q4ui","load_back","back",nullptr,true);
-	if (runs("pages")) CheckPagePrompts(host,argv[20],"guis/menu/savegame.q4ui","save_back","back",nullptr,true);
-	if (runs("pages")) CheckPagePrompts(host,argv[21],"guis/menu/restartlevel.q4ui","restart_back","back",nullptr,true);
-	if (runs("strogg-pages")) CheckPagePrompts(host,StroggPage(argv[19]).c_str(),"guis/menu/loadgame_strogg.q4ui","load_back","back",nullptr,true);
-	if (runs("strogg-pages")) CheckPagePrompts(host,StroggPage(argv[20]).c_str(),"guis/menu/savegame_strogg.q4ui","save_back","back",nullptr,true);
-	if (runs("strogg-pages")) CheckPagePrompts(host,StroggPage(argv[21]).c_str(),"guis/menu/restartlevel_strogg.q4ui","restart_back","back",nullptr,true);
-	if (runs("pages")) CheckPagePrompts(host,argv[22],"guis/menu/demos.q4ui","demo_back","back",nullptr,true);
-	if (runs("pages")) CheckPagePrompts(host,argv[24],"guis/menu/credits.q4ui","credits_back","back",nullptr,false);
-	if (runs("mp-pages")) CheckPagePrompts(host,argv[27],"guis/menu/createserver.q4ui","create_back","back",nullptr,true);
-	if (runs("mp-pages")) CheckPagePrompts(host,argv[28],"guis/menu/joingame.q4ui","join_back","back",nullptr,true);
-	if (runs("menus")) CheckPagePrompts(host,argv[2],"guis/menu/pause.q4ui","objectives_back",nullptr,"objectivesHide",false,"objectivesShow","objectives-prompts");
-	if (runs("menus")) CheckPagePrompts(host,argv[4],"guis/menu/pause_strogg.q4ui","objectives_back",nullptr,"objectivesHide",false,"objectivesShow",
+	if (runs("pages")) CheckPagePrompts(host,argv[19],"guis/menu/loadgame.rui","load_back","back",nullptr,true);
+	if (runs("pages")) CheckPagePrompts(host,argv[20],"guis/menu/savegame.rui","save_back","back",nullptr,true);
+	if (runs("pages")) CheckPagePrompts(host,argv[21],"guis/menu/restartlevel.rui","restart_back","back",nullptr,true);
+	if (runs("strogg-pages")) CheckPagePrompts(host,StroggPage(argv[19]).c_str(),"guis/menu/loadgame_strogg.rui","load_back","back",nullptr,true);
+	if (runs("strogg-pages")) CheckPagePrompts(host,StroggPage(argv[20]).c_str(),"guis/menu/savegame_strogg.rui","save_back","back",nullptr,true);
+	if (runs("strogg-pages")) CheckPagePrompts(host,StroggPage(argv[21]).c_str(),"guis/menu/restartlevel_strogg.rui","restart_back","back",nullptr,true);
+	if (runs("pages")) CheckPagePrompts(host,argv[22],"guis/menu/demos.rui","demo_back","back",nullptr,true);
+	if (runs("pages")) CheckPagePrompts(host,argv[24],"guis/menu/credits.rui","credits_back","back",nullptr,false);
+	if (runs("mp-pages")) CheckPagePrompts(host,argv[27],"guis/menu/createserver.rui","create_back","back",nullptr,true);
+	if (runs("mp-pages")) CheckPagePrompts(host,argv[28],"guis/menu/joingame.rui","join_back","back",nullptr,true);
+	if (runs("pause")) CheckPagePrompts(host,argv[2],"guis/menu/pause.rui","objectives_back",nullptr,"objectivesHide",false,"objectivesShow","objectives-prompts");
+	if (runs("strogg-pause")) CheckPagePrompts(host,argv[4],"guis/menu/pause_strogg.rui","objectives_back",nullptr,"objectivesHide",false,"objectivesShow",
 		"objectives-prompts");
 	// The legends: Single Player, Campaign, the campaign difficulty page and
 	// Multiplayer, whose own BACK is in the content.
-	for (const auto& [page,name] : {std::pair{5,"guis/menu/singleplayer.q4ui"},std::pair{6,"guis/menu/campaigns.q4ui"},
-		std::pair{13,"guis/menu/campaign_skill.q4ui"},std::pair{26,"guis/menu/multiplayer.q4ui"}})
+	for (const auto& [page,name] : {std::pair{5,"guis/menu/singleplayer.rui"},std::pair{6,"guis/menu/campaigns.rui"},
+		std::pair{13,"guis/menu/campaign_skill.rui"},std::pair{26,"guis/menu/multiplayer.rui"}})
 		if (runs(page == 26 ? "mp-pages" : "pages")) CheckPagePrompts(host,argv[page],name,"",nullptr,nullptr,true);
+	if (runs("pages")) CheckPagePrompts(host,Sibling(argv[13],"chapters.rui").c_str(),"guis/menu/chapters.rui","",nullptr,nullptr,true);
+	if (runs("menus")) CheckMenuWrap(host,argv[1],argv[2],argv[21]);
+	if (runs("menus")) CheckTitleTextScale(host,argv[1]);
+	if (runs("pause")) CheckPauseTextScale(host,argv[2],"guis/menu/pause.rui");
+	if (runs("strogg-pause")) CheckPauseTextScale(host,argv[4],"guis/menu/pause_strogg.rui");
+	if (runs("menus")) CheckColumnPageTextScale(host,argv[5],"guis/menu/singleplayer.rui",{},{},{"description","summary-campaign","summary-arena"});
+	if (runs("menus")) CheckColumnPageTextScale(host,argv[6],"guis/menu/campaigns.rui",{{"awakening_ready",true}},{},
+		{"available","summary-newgame","summary-chapters"});
 	// Title: canvas scaling, the lit field, the multiplied emblem and CONTINUE.
 	if (runs("menus")) {
 		const auto source = Read(argv[1]);
@@ -3945,7 +6134,7 @@ int main(int argc, char** argv) {
 		CheckSessionActions(document);
 		Runtime runtime(host);
 		Check(runtime.Initialize(),"retained runtime");
-		Check(runtime.LoadDocument(source,"guis/menu/title.q4ui",diagnostics),"title loads into a runtime");
+		Check(runtime.LoadDocument(source,"guis/menu/title.rui",diagnostics),"title loads into a runtime");
 		Viewport viewport; viewport.canvasHeight = 720;
 		runtime.Frame(viewport,1);
 		Bounds label, focus;
@@ -3979,29 +6168,34 @@ int main(int argc, char** argv) {
 		runtime.Frame(viewport,5.5);
 		Check(runtime.GetBounds("nav_settings-focus",focus),"focus rail laid out");
 		Check(runtime.HasEvent("exitModalShow") && runtime.HasEvent("onBack"),"Back asks before leaving the game");
-		// The emblem's glint turns once every 9 s under its wedge mask while
-		// the rim inside turns back; reduced motion keeps only the rim.
+		// The emblem is charged: every 6.4 s a lit band climbs its rim over
+		// 1.7 s under a band mask while the rim inside it sinks, so the outline
+		// stays put; its reticle indexes in steps. Reduced motion hides the charge.
 		Runtime::EventEffects init;
 		Check(runtime.RunEvent("onInit",6,init,error),"the title starts its ambient loops");
-		runtime.Frame(viewport,6+4.5);
-		const auto glint = runtime.PresentedValue("emblem-glint","transform");
-		const auto rim = runtime.PresentedValue("emblem-glint-rim","transform");
-		Check(glint && rim && Near(static_cast<float>(glint->data[4]),180,1) && Near(static_cast<float>(rim->data[4]),-180,1),
-			"half way round at 4.5 s, the rim held in place");
-		// Statistics are per frame, and the glint is the title's only mask.
-		Check(runtime.Statistics().maskApplications == 1,"the wedge masks the glint");
-		// A settled title draws its artwork from cache: only the turning wedge
-		// tessellates again (its counter-turned rim stays put within float
-		// jitter), and the zero-opacity rails, markers and lines take no layers.
-		runtime.Frame(viewport,6+4.6);
-		Check(runtime.Statistics().vectorPathsCompiled == 1,"a settled title tessellates only the turning wedge");
+		runtime.Frame(viewport,6+0.85);
+		const auto charge = runtime.PresentedValue("emblem-charge","transform");
+		const auto rim = runtime.PresentedValue("emblem-charge-rim","transform");
+		Check(charge && rim && Near(static_cast<float>(charge->data[1]+rim->data[1]),0,.01f) && charge->data[1] < 390 && charge->data[1] > -96,
+			"the charge part way up at 0.85 s, the rim held in place");
+		// Statistics are per frame, and the charge is the title's only mask.
+		Check(runtime.Statistics().maskApplications == 1,"the band masks the charge");
+		// A settled title draws its artwork from cache: the charge has passed,
+		// both reticle rings hold between their steps, and the zero-opacity
+		// rails, markers and lines take no layers.
+		runtime.Frame(viewport,6+3.5);
+		runtime.Frame(viewport,6+3.6);
+		Check(runtime.Statistics().vectorPathsCompiled == 0,"a settled title tessellates nothing");
 		Check(runtime.Statistics().layerElisions > 0,"zero-opacity controls take no composition layers");
-		const auto shown = runtime.PresentedValue("emblem-glint","display");
+		// The gauge ring steps from 4.58 s to 4.8 s: one ring, one path.
+		runtime.Frame(viewport,6+4.7);
+		Check(runtime.Statistics().vectorPathsCompiled == 1,"a step of the gauge compiles its ring alone");
+		const auto shown = runtime.PresentedValue("emblem-charge","display");
 		host.reducedMotion = true;
 		runtime.Frame(viewport,11);
-		const auto hidden = runtime.PresentedValue("emblem-glint","display");
+		const auto hidden = runtime.PresentedValue("emblem-charge","display");
 		Check(shown && shown->text == "block" && hidden && hidden->text == "none" && runtime.Statistics().maskApplications == 0,
-			"reduced motion hides the glint");
+			"reduced motion hides the charge");
 		host.reducedMotion = false;
 		// Depth (section 13.8): the backdrop leans 6 dp away from the pointer and
 		// the frame a third of that; reduced motion holds both still.
@@ -4012,7 +6206,8 @@ int main(int argc, char** argv) {
 			!runtime.PresentedValue("depth-frame","transform"),"the scene leans while vector furniture stays anchored");
 		Check(runtime.SetState({{"pointer_x",.913},{"pointer_y",-.417}},error,11.61),"move scene by a fractional pixel");
 		runtime.Frame(viewport,11.62);
-		Check(runtime.Statistics().vectorPathsCompiled == 1,"pointer motion does not retessellate vector furniture");
+		// The emblem's loops stopped with reduced motion, so nothing compiles.
+		Check(runtime.Statistics().vectorPathsCompiled == 0,"pointer motion does not retessellate vector furniture");
 		host.reducedMotion = true;
 		runtime.Frame(viewport,11.7);
 		const auto still = runtime.PresentedValue("depth-backdrop","transform");
@@ -4076,7 +6271,7 @@ int main(int argc, char** argv) {
 				runtime.GetBounds("exitModal-title-outline",outline) && runtime.GetBounds("exitModal-title-outline-1",left) &&
 				runtime.GetBounds("exitModal-title-outline-4",below) && runtime.GetBounds("exitModal-body",body),"the confirmation is laid out");
 			Check(Near(dialog.x,240+240*1.5f) && Near(dialog.width,480*1.5f),"the dialog is the stock 320 u rect");
-			Check(Near(title.x-dialog.x,30.125f*1.5f) && Near(title.y-dialog.y,-4*1.5f),"the title hangs from the slot's foot");
+			Check(Near(title.x-dialog.x,30.125f*1.5f) && Near(title.y-dialog.y,-1*1.5f),"the title stands in its tab from the slot's foot");
 			Check(Near(left.x-title.x,-1.5f,.01f) && Near(left.y-title.y,0,.01f) && Near(below.y-title.y,1.5f,.01f),
 				"the outline copies extrude 1 dp");
 			Check(outline.x <= left.x && outline.y <= title.y-1.5f && outline.x+outline.width >= title.x+title.width+1.5f,
@@ -4137,7 +6332,7 @@ int main(int argc, char** argv) {
 			host.softFocus = true;
 			Runtime::EventEffects shown, hidden;
 			Check(runtime.RunEvent("exitModalShow",16.42,shown,error),"the exit confirmation opens over soft focus");
-			host.softened.clear();
+			host.softened.clear(); host.glitched.clear();
 			runtime.Frame(viewport,16.52);
 			const auto blur = runtime.PresentedValue("exitModal-softfocus","backdrop-blur");
 			const auto saturate = runtime.PresentedValue("exitModal-softfocus","backdrop-saturate");
@@ -4154,20 +6349,24 @@ int main(int argc, char** argv) {
 			const auto& region = host.softened[0].region;
 			Check(region.x <= 0 && region.y <= 0 && region.x+region.width >= 1920 && region.y+region.height >= 1080,
 				"the whole view beneath the modal is softened");
-			Check(runtime.Statistics().backdropComposites == 1 && runtime.Statistics().backdropFallbacks == 0,"the backdrop pass is counted");
+			// The field's signal passes, where the renderer can read the view, and the modal's soft focus.
+			Check(!host.glitched.empty() && runtime.Statistics().backdropComposites == 1+host.glitched.size() &&
+				runtime.Statistics().backdropFallbacks == 0,"the backdrop passes are counted");
 			runtime.Frame(viewport,16.64);
 			Check(host.softened.size() == 2 && Near(host.softened[1].sigma,11.25f,.01f) && Near(host.softened[1].saturation,.8f,.001f),
 				"modal.enter ends at a 7.5 dp blur and 0.80 saturation");
-			Check(runtime.Statistics().maskApplications == 2,"the glow's side fade masks it, beside the emblem glint");
+			// Beside the emblem's charge, and the pop-up's pulses once its contents show.
+			Check(runtime.Statistics().maskApplications >= 2,"the glow's side fade masks it");
 			Check(runtime.RunEvent("exitModalHide",16.65,hidden,error),"the exit confirmation closes");
 			runtime.Frame(viewport,16.67);
 			Check(host.softened.size() == 3 && Near(host.softened[2].sigma,11.25f,.01f),"leave holds the soft focus for 50 ms");
 			runtime.Frame(viewport,16.825);
 			Check(host.softened.size() == 4 && Near(host.softened[3].sigma,11.25f/2,.05f) && Near(host.softened[3].saturation,.9f,.005f),
 				"and releases it over 250 ms");
+			host.glitched.clear();
 			runtime.Frame(viewport,16.96);
 			const auto closed = runtime.PresentedValue("exitModal","display");
-			Check(closed && closed->text == "none" && host.softened.size() == 4 && runtime.Statistics().backdropComposites == 0,
+			Check(closed && closed->text == "none" && host.softened.size() == 4 && runtime.Statistics().backdropComposites == host.glitched.size(),
 				"a closed modal softens nothing");
 			host.softFocus = false;
 		}
@@ -4188,9 +6387,123 @@ int main(int argc, char** argv) {
 			Check(plinthBack && Near(static_cast<float>(plinthBack->data[0]),1,.001f) && homeBack && Near(static_cast<float>(homeBack->data[0]),1,.001f),
 				"the plinth returns with the home content");
 		}
+		// The signal (section 8): where the renderer can read the composed view,
+		// the dimmed pictures and their light reach it through an ordered dither
+		// at 0.60, over the whole view and under the reticle grid, drawn last.
+		// Each picture change is a fault on a layer beneath the dither that
+		// peaks at 0.85 and runs through its arrangements; between changes it
+		// rests and draws nothing, but for a slip. The menu's own moves fault a
+		// second such layer. Reduced flashing and reduced motion keep the dither
+		// and draw no fault.
+		{
+			runtime.Frame(viewport,18.8); host.glitched.clear();
+			runtime.Frame(viewport,18.85);
+			bool absent = true;
+			for (const char* layer : {"field-signal","field-burst","field-dither"}) {
+				const auto display = runtime.PresentedValue(layer,"display");
+				absent = absent && display && display->text == "none";
+			}
+			Check(absent && host.glitched.empty() && runtime.Statistics().backdropFallbacks == 0,
+				"without soft focus the signal layers are not there, and no backdrop pass runs");
+			const auto dim = runtime.PresentedValue("field-dim","background-color");
+			Check(dim && Near(static_cast<float>(dim->data[3]),.3f,.001f) && dim->data[0] == 0,"the pictures are dimmed by black at 0.30");
+			host.softFocus = true;
+			// Split one frame's passes: the dither (strength 0), then any faults (dither 0).
+			struct Passes { const ScreenHost::Glitched* dither = nullptr; std::vector<const ScreenHost::Glitched*> faults; bool ordered = true; };
+			const auto passes = [&]() {
+				Passes found;
+				for (const auto& drawn : host.glitched) {
+					if (drawn.dither > 0) { found.ordered = found.ordered && !found.dither && drawn.strength == 0; found.dither = &drawn; }
+					else { found.ordered = found.ordered && !found.dither && drawn.strength > 0; found.faults.push_back(&drawn); }
+				}
+				return found;
+			};
+			float peak = 0, slip = 0; int resting = 0, faulting = 0; std::set<int> arrangements;
+			bool dithered = true, whole = true, live = true, counted = true;
+			// One loop of the montage: five changes, 5000 ms apart.
+			for (int frame = 0; frame < 1010; ++frame) {
+				host.glitched.clear();
+				runtime.Frame(viewport,19.0+frame*.025);
+				const auto strength = runtime.PresentedValue("field-signal","backdrop-glitch");
+				const auto phase = runtime.PresentedValue("field-signal","backdrop-glitch-phase");
+				const auto found = passes();
+				if (!strength || !phase || !found.dither || !found.ordered || found.faults.size() > 1) { counted = false; break; }
+				dithered = dithered && Near(found.dither->dither,.6f,.001f);
+				for (const auto* drawn : {found.dither}) whole = whole && drawn->region.x <= 0 && drawn->region.y <= 0 &&
+					drawn->region.x+drawn->region.width >= 1920 && drawn->region.y+drawn->region.height >= 1080;
+				const float value = static_cast<float>(strength->data[0]);
+				live = live && (value > 0 ? found.faults.size() == 1 && Near(found.faults[0]->strength,value,.001f) &&
+					Near(found.faults[0]->phase,static_cast<float>(phase->data[0]),.001f) : found.faults.empty());
+				counted = counted && runtime.Statistics().backdropComposites == host.glitched.size() && runtime.Statistics().backdropFallbacks == 0;
+				peak = std::max(peak,value);
+				if (value > 0) { ++faulting; arrangements.insert(static_cast<int>(phase->data[0])); if (value < .31f) slip = std::max(slip,value); }
+				else ++resting;
+			}
+			Check(counted && dithered && whole,"the dither covers the whole view at 0.60, once a frame and last");
+			Check(live,"a fault draws beneath it at its live strength and phase, and a resting one draws nothing");
+			Check(peak > .8f && peak <= .851f && arrangements.size() >= 40,"each picture change faults to 0.85 through its arrangements");
+			Check(faulting >= 100 && faulting <= 180 && resting >= 800 && slip > .1f,"between changes the signal rests, but for a slip");
+			// The picture's reveal steps up and never falls back.
+			{
+				Check(runtime.PlayTimeline("montage",30),"restart the montage");
+				float last = -1; bool rising = true;
+				for (int frame = 0; frame <= 30; ++frame) {
+					runtime.Frame(viewport,35.0+frame*.02);
+					const auto shot = runtime.PresentedValue("shot-1","opacity");
+					if (!shot) { rising = false; break; }
+					rising = rising && static_cast<float>(shot->data[0]) >= last-.001f; last = static_cast<float>(shot->data[0]);
+				}
+				Check(rising && Near(last,1,.001f),"the next picture's reveal steps up without falling back");
+			}
+			// The menu's moves: the second layer resolves as the menu opens, breaks
+			// up as the bands leave for a page and is at rest by the hand-off.
+			const auto burstAt = [&](float value) {
+				for (const auto* drawn : passes().faults) if (Near(drawn->strength,value,.01f)) return true;
+				return false;
+			};
+			host.glitched.clear();
+			Check(runtime.PlayTimeline("depart",45),"depart under the signal");
+			runtime.Frame(viewport,45.4);
+			const auto leaving = runtime.PresentedValue("field-burst","backdrop-glitch");
+			Check(leaving && Near(static_cast<float>(leaving->data[0]),.85f,.01f) && burstAt(.85f),"the bands leave under a fault at 0.85");
+			runtime.Frame(viewport,45.56);
+			const auto handed = runtime.PresentedValue("field-burst","backdrop-glitch");
+			Check(handed && handed->data[0] == 0,"the fault is at rest by the hand-off");
+			Check(runtime.PlayTimeline("returnHome",46),"return home under the signal");
+			host.glitched.clear();
+			runtime.Frame(viewport,46.12);
+			const auto docking = runtime.PresentedValue("field-burst","backdrop-glitch");
+			Check(docking && Near(static_cast<float>(docking->data[0]),.7f,.01f) && burstAt(.7f),"the bands dock home under a settling fault");
+			runtime.Frame(viewport,46.7);
+			// Reduced flashing: the faults' layers go, the dither stays, and the
+			// pictures still change.
+			host.cvars["ui_reducedFlashing"] = true;
+			Check(runtime.PlayTimeline("open",47),"open under reduced flashing");
+			std::size_t faults = 0, dithers = 0;
+			for (int frame = 0; frame < 220; ++frame) {
+				host.glitched.clear();
+				runtime.Frame(viewport,47.0+frame*.025);
+				const auto found = passes(); faults += found.faults.size(); dithers += found.dither != nullptr;
+			}
+			const auto gone = runtime.PresentedValue("field-signal","display");
+			Check(faults == 0 && dithers == 220 && gone && gone->text == "none","reduced flashing keeps the dither and draws no fault");
+			host.cvars["ui_reducedFlashing"] = false;
+			// Reduced motion holds no fault either.
+			host.reducedMotion = true; runtime.SetReducedMotion(true,52.6);
+			Check(runtime.PlayTimeline("open",53),"open under reduced motion");
+			faults = dithers = 0;
+			for (int frame = 0; frame < 220; ++frame) {
+				host.glitched.clear();
+				runtime.Frame(viewport,53.0+frame*.025);
+				const auto found = passes(); faults += found.faults.size(); dithers += found.dither != nullptr;
+			}
+			Check(faults == 0 && dithers == 220,"reduced motion keeps the dither and draws no fault");
+			host.reducedMotion = false; runtime.SetReducedMotion(false,58.6);
+			host.softFocus = false;
+		}
 	}
 	// Pause: the level block binds the mission, difficulty, objectives and shot.
-	if (runs("menus")) {
+	if (runs("pause")) {
 		const auto source = Read(argv[2]);
 		Document document; std::vector<Diagnostic> diagnostics;
 		const bool valid = document.Load(source,diagnostics);
@@ -4198,7 +6511,7 @@ int main(int argc, char** argv) {
 		Check(valid && document.Model().id == "openq4.pause","pause document validates");
 		CheckSessionActions(document);
 		Runtime runtime(host);
-		Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/pause.q4ui",diagnostics),"pause loads into a runtime");
+		Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/pause.rui",diagnostics),"pause loads into a runtime");
 		std::string error;
 		Check(runtime.SetState({{"pause_level",std::string("Air Defense Trenches")},{"pause_shot",std::string("gfx/guis/loadscreens/airdefense2")}},error,1),
 			"publish the level block");
@@ -4434,7 +6747,7 @@ int main(int argc, char** argv) {
 				std::string saved; std::vector<Diagnostic> restoredDiagnostics;
 				Check(runtime.SaveSnapshot(saved,error,11.2),"save the open Objectives page");
 				Runtime restored(host);
-				Check(restored.Initialize() && restored.LoadDocument(source,"guis/menu/pause.q4ui",restoredDiagnostics) &&
+				Check(restored.Initialize() && restored.LoadDocument(source,"guis/menu/pause.rui",restoredDiagnostics) &&
 					restored.RestoreSnapshot(saved,error,11.2),"restore it into a fresh runtime");
 				restored.Frame(viewport,11.21); restored.Frame(viewport,11.22);
 				const auto kept = restored.GetWidgetState("objectives_scroll");
@@ -4501,7 +6814,7 @@ int main(int argc, char** argv) {
 	}
 	// Strogg pause (section 13.7): the Marine pause's level block and verbs in
 	// the Strogg family, every label arriving in runes and translating.
-	if (runs("menus")) {
+	if (runs("strogg-pause")) {
 		const auto source = Read(argv[4]);
 		Document document; std::vector<Diagnostic> diagnostics;
 		const bool valid = document.Load(source,diagnostics);
@@ -4509,7 +6822,7 @@ int main(int argc, char** argv) {
 		Check(valid && document.Model().id == "openq4.pause_strogg","the Strogg pause validates");
 		CheckSessionActions(document);
 		Runtime runtime(host);
-		Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/pause_strogg.q4ui",diagnostics),"the Strogg pause loads into a runtime");
+		Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/pause_strogg.rui",diagnostics),"the Strogg pause loads into a runtime");
 		std::string error;
 		Check(runtime.SetState({{"pause_level",std::string("Strogg Medical Facilities")},{"pause_shot",std::string("gfx/guis/loadscreens/medlabs")},
 			{"pause_objective_count",1.0},{"pause_objective_0",std::string("Escape the medical facility")},
@@ -4697,7 +7010,7 @@ int main(int argc, char** argv) {
 		Document document; std::vector<Diagnostic> diagnostics;
 		Check(document.Load(source,diagnostics) && document.Model().id == "openq4.loading" && document.Model().actions.empty(),"loading document validates");
 		Runtime runtime(host);
-		Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/loading/loading.q4ui",diagnostics),"loading loads into a runtime");
+		Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/loading/loading.rui",diagnostics),"loading loads into a runtime");
 		Viewport viewport; viewport.canvasHeight = 720;
 		viewport.canvasMinWidth = 960;
 		for (const auto size : {std::pair{1280,360},std::pair{360,640}}) {
@@ -4934,8 +7247,8 @@ int main(int argc, char** argv) {
 		Check(pageDocument.Load(pageSource,diagnostics) && subDocument.Load(subSource,diagnostics),"the selector documents validate");
 		for (const auto& diagnostic : diagnostics) std::fprintf(stderr,"selectors %s: %s\n",diagnostic.pointer.c_str(),diagnostic.message.c_str());
 		Runtime page(host), sub(host);
-		Check(page.Initialize() && page.LoadDocument(pageSource,"guis/menu/singleplayer.q4ui",diagnostics) &&
-			sub.Initialize() && sub.LoadDocument(subSource,"guis/menu/campaigns.q4ui",diagnostics),"the selectors load into runtimes");
+		Check(page.Initialize() && page.LoadDocument(pageSource,"guis/menu/singleplayer.rui",diagnostics) &&
+			sub.Initialize() && sub.LoadDocument(subSource,"guis/menu/campaigns.rui",diagnostics),"the selectors load into runtimes");
 		Viewport viewport; viewport.canvasHeight = 720;
 		std::string error;
 		Runtime::EventEffects effects;
@@ -4985,6 +7298,28 @@ int main(int argc, char** argv) {
 			"the crumb is cut at the band's step");
 		Check(sub.GetBounds("title",subTitle) && Near(subTitle.x,160+136*1.5f,1) && Near(subTitle.y,19*1.5f,1),
 			"the sub-page title starts at the step's foot");
+		// NEW GAME and CHAPTERS summarize themselves (section 13.7) over the
+		// active campaign's levelshots while the campaign chosen is the active
+		// one; QUAKE 4, THE AWAKENING and BACK keep the column's word on the
+		// campaigns.
+		const auto lit = [&](const char* node) { const auto found = sub.PresentedValue(node,"opacity"); return found ? static_cast<float>(found->data[0]) : -1.f; };
+		const auto shown = [&](const char* node) { const auto found = sub.PresentedValue(node,"display"); return found ? found->text : std::string("?"); };
+		Check(sub.SetState({{"awakening_ready",true},{"summary.newgame.shot",std::string("gfx/guis/loadscreens/e3_load")},
+			{"summary.chapters.shot",std::string("gfx/guis/loadscreens/airdefense")}},error,1.55),"the session names the active campaign's levelshots");
+		sub.Frame(viewport,1.56);
+		Check(sub.FocusedControl() == "newgame" && Near(lit("summary-newgame"),1,.001f) && Near(lit("available"),0,.001f) &&
+			shown("summary-newgame-shots") == "block","NEW GAME summarizes itself over the first level's levelshot");
+		Check(sub.FocusControl("chapters",1.57),"focus CHAPTERS");
+		sub.Frame(viewport,1.58);
+		Check(Near(lit("summary-chapters"),1,.001f) && Near(lit("summary-newgame"),0,.001f) && shown("summary-chapters-shots") == "block",
+			"CHAPTERS summarizes itself over the furthest level's");
+		Check(sub.SetState({{"campaign.awakening",true}},error,1.59),"choose the campaign that is not active");
+		sub.Frame(viewport,1.6);
+		Check(shown("summary-chapters-shots") == "none","no levelshot shows for a campaign that is not mounted");
+		Check(sub.FocusControl("quake4",1.61),"focus QUAKE 4");
+		sub.Frame(viewport,1.62);
+		Check(Near(lit("available"),1,.001f) && Near(lit("summary-chapters"),0,.001f),"QUAKE 4 keeps the column's word on the campaigns");
+		Check(sub.SetState({{"campaign.awakening",false}},error,1.63) && sub.FocusControl("newgame",1.63),"back as it was");
 		// Going deeper: the plates fade over 150 ms while the page sweeps
 		// 640 u; the title becomes the crumb in 150 ms; from 50 ms the band
 		// steps and CAMPAIGN carries into the slot at the step's foot.
@@ -5124,11 +7459,35 @@ int main(int argc, char** argv) {
 	if (runs("strogg-pages")) CheckSavePage(host,StroggPage(argv[20]).c_str(),true);
 	if (runs("strogg-pages")) CheckRestartPage(host,StroggPage(argv[21]).c_str(),true);
 	if (runs("pages")) CheckDemosPage(host,argv[22]);
+	if (runs("pages")) {
+		// The list pages at larger text, with two rows and a selection.
+		StateValues load{{"load.count",2.0},{"load.first",0.0},{"load.selected",0.0},{"load.date",std::string("11/02/2026")},
+			{"load.time",std::string("09:26am")},{"load.skill",std::string("CORPORAL")},{"load.played",std::string("0:03:13 played")},
+			{"load.row0.name",std::string("Medic")},{"load.row0.location",std::string("AIR DEFENSE BUNKER")},
+			{"load.row1.name",std::string("Bunker door")},{"load.row1.location",std::string("AIR DEFENSE BUNKER")}};
+		CheckListTextScale(host,argv[19],"guis/menu/loadgame.rui",load,"load-list",{"load-date","load-time","load-skill","load-played"},
+			"load-shot-back","load_go-plate");
+		StateValues demos{{"demos.count",2.0},{"demos.first",0.0},{"demos.selected",0.0},{"demos.kind",std::string("Render demo v10")},
+			{"demos.status",std::string("Playable")},{"demos.detail",std::string("Fixed recorded camera")},{"demos.playable",true},
+			{"demos.row0.name",std::string("newer")},{"demos.row0.map",std::string("-")},{"demos.row0.date",std::string("11/02/2026")},
+			{"demos.row0.length",std::string("--:--")},{"demos.row1.name",std::string("older")},{"demos.row1.length",std::string("--:--")}};
+		CheckListTextScale(host,argv[22],"guis/menu/demos.rui",demos,"demo-list",{"demo-kind","demo-status","demo-detail"},
+			"demo-shot-back","demo_play-plate");
+	}
+	if (runs("pages")) CheckPagesTextScale(host,argv);
+	if (runs("strogg-pages")) {
+		const std::string path = StroggPage(argv[21]);
+		CheckTextScaleCase(host,RestartTextScale(path.c_str(),"guis/menu/restartlevel_strogg.rui"));
+	}
+	if (runs("menus")) CheckMenusTextScale(host,argv);
+	if (runs("mp-pages")) CheckMultiplayerTextScale(host,argv);
 	if (runs("menus")) CheckModsDialog(host,argv[1]);
 	if (runs("pages")) CheckRestartMenu(host,argv[23]);
 	if (runs("pages")) CheckCreditsPage(host,argv[24]);
 	if (runs("pages")) CheckArenaPage(host,argv[5],argv[25]);
 	if (runs("mp-pages")) CheckMultiplayerPage(host,argv[26]);
+	if (runs("mp-pages")) CheckColumnPageTextScale(host,argv[26],"guis/menu/multiplayer.rui",{},{},
+		{"description","summary-join","summary-create","summary-demos","summary-setup"});
 	if (runs("mp-pages")) CheckCreateServerPage(host,argv[27]);
 	if (runs("mp-pages")) CheckCreateServerBanList(host,argv[27]);
 	if (runs("mp-pages")) CheckJoinGamePage(host,argv[28]);

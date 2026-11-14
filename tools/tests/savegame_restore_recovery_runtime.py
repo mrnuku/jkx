@@ -95,13 +95,13 @@ def gui_fixtures(data):
         size = struct.unpack_from('<i', data, offset)[0]
         name = data[offset+4:offset+4+size]
         if not (11 <= size < 512 and name.startswith(b'guis/')
-                and name.endswith((b'.gui', b'.q4ui'))
+                and name.endswith((b'.gui', b'.rui'))
                 and data[offset+4+size] in (0, 1)):
             continue
         original = name.decode('ascii')
         # A missing retained document fails creation, whereas the legacy GUI
         # reader may create a placeholder for a missing definition.
-        prefix, suffix = 'guis/', '.q4ui'
+        prefix, suffix = 'guis/', '.rui'
         replacement = prefix+'x'*(size-len(prefix)-len(suffix))+suffix
         changed = bytearray(data)
         changed[offset+4:offset+4+size] = replacement.encode('ascii')
@@ -114,7 +114,7 @@ def gui_fixtures(data):
     raise AssertionError('No framed, nonempty GUI record was found.')
 
 
-def damaged_fixtures(data, spawn_refs=False, threads=False):
+def damaged_fixtures(data, spawn_refs=False, threads=False, events=False, legacy_events=False):
     _, metadata = checksum_fixture(data)
     position = metadata['server_info_sync']
     sequence = 0
@@ -183,7 +183,7 @@ def damaged_fixtures(data, spawn_refs=False, threads=False):
     client_entities = table(capacity('CENTITYNUM_BITS'))
     first_free_offset = position
     assert 0 <= integer() < capacity('GENTITYNUM_BITS')
-    if spawn_refs or threads:
+    if spawn_refs or threads or events or legacy_events:
         assert 0 <= integer() <= 4096  # num_entities
         assert 0 < integer() <= metadata['objects']  # world
         for maximum in (4096, 8192, 4096, 4096):
@@ -230,6 +230,11 @@ def damaged_fixtures(data, spawn_refs=False, threads=False):
         original = integer()  # lastAIAlertActor
         skip(3*4)  # lastAIAlertEntity and both alert times
         dictionary()  # spawnArgs proves the next complete sync boundary
+        if events or legacy_events:
+            skip(4*4+12)  # player PVS, connected areas and gravity
+            boolean()  # influenceActive
+            skip(4)  # nextGibTime
+            return event_fixtures(data, position, legacy=legacy_events)
         parsed, _ = render_handle_fixture(data)
         entity = parsed['ForeignModelHandle'][1]
         assert entity['entity_class'] == 'func_static'
@@ -260,6 +265,148 @@ def damaged_fixtures(data, spawn_refs=False, threads=False):
         fixtures[name] = (bytes(changed), dict(offset=offset, original=original, replacement=value, expected=expected))
     metadata.update(clients=clients, registered_entities=len(entities), registered_clients=len(client_entities))
     return fixtures, metadata
+
+
+def event_fixtures(data, offset, legacy=False):
+    """Decode typed queue entries before changing fields or appending a legacy record."""
+    entries, metadata = class_table(data)
+    classes = {entry['index']: entry['name'] for entry in entries}
+    position = offset
+
+    def integer():
+        nonlocal position
+        assert position+4 <= len(data)-16
+        value = struct.unpack_from('<i', data, position)[0]
+        position += 4
+        return value
+
+    def string():
+        nonlocal position
+        begin = position
+        size = integer()
+        assert 0 <= size < 4096 and position+size <= len(data)-16
+        value = data[position:position+size].decode('ascii')
+        position += size
+        return begin, position, value
+
+    formats = {}
+    for source in (ROOT/'src/game').rglob('*.cpp'):
+        for name, arguments in re.findall(
+                r'\bidEventDef\s+\w+\s*\(\s*"([^"\n]+)"\s*(?:,\s*(NULL|"[^"]*"))?', source.read_text()):
+            value = arguments.strip('"') if arguments != 'NULL' else ''
+            assert name not in formats or formats[name] == value
+            formats[name] = value
+    count = integer()
+    assert 2 <= count <= 8192
+    records = []
+    for _ in range(count if legacy else 2):
+        record = dict(time_offset=position, time=integer())
+        record['name_start'], record['name_end'], record['name'] = string()
+        record['type_start'], record['type_end'], record['type'] = string()
+        record['target_offset'] = position
+        record['target'] = integer()
+        assert classes[record['target']] == record['type']
+        record['format_offset'] = position
+        assert integer() == -2
+        for argument in formats[record['name']]:
+            if argument in 'fdeE':
+                integer()
+            elif argument == 'y':
+                integer(); integer()
+            elif argument == 'v':
+                integer(); integer(); integer()
+            elif argument == 's':
+                string()
+            else:
+                raise AssertionError('Use a source with no trace arguments in the decoded events.')
+        records.append(record)
+    if legacy:
+        assert [r['time'] for r in records] == sorted(r['time'] for r in records)
+        assert records[-1]['time'] < 2147483000
+        return legacy_event_fixtures(data, offset, position, records, classes, metadata)
+    first, second = records
+    assert -2147483648 < first['time'] <= second['time']
+    result = {}
+
+    def mutate(name, begin, end, replacement, expected, **details):
+        assert len(replacement) == end-begin, 'Preserve the embedded footer offset.'
+        changed = bytearray(data[:begin]+replacement+data[end:])
+        struct.pack_into('<I', changed, len(changed)-4, zlib.crc32(changed[:-16]))
+        checksum_fixture(changed)
+        result[name] = (bytes(changed), dict(offset=begin, original_hex=data[begin:end].hex(),
+            replacement_hex=replacement.hex(), expected=expected, **details))
+
+    def number(name, begin, value, expected):
+        mutate(name, begin, begin+4, struct.pack('<i', value), expected)
+
+    def text(name, field, value, expected):
+        encoded = value.encode('ascii')
+        mutate(name, first[field+'_start'], first[field+'_end'], struct.pack('<i', len(encoded))+encoded,
+               expected, replacement_text=value)
+
+    number('NegativeEventCount', offset, -1, 'idEvent::Restore: invalid event count -1')
+    number('EventQueueOrder', second['time_offset'], first['time']-1, 'idEvent::Restore: event 1 is out of order')
+    missing_name, missing_type = 'x'*len(first['name']), 'x'*len(first['type'])
+    assert missing_name not in formats and missing_type not in classes.values()
+    text('MissingCallback', 'name', missing_name, "idEvent::Restore: unknown event '%s'" % missing_name)
+    text('MissingTargetClass', 'type', missing_type, "idEvent::Restore: unknown class '%s'" % missing_type)
+    number('NullEventTarget', first['target_offset'], 0, "event '%s' has a NULL target object" % first['name'])
+    number('BadEventArguments', first['format_offset'], -1, 'idEvent::Restore: invalid arg size -1')
+    # setShader belongs to idLight, not idThread, and has the same name length.
+    # Rejection must precede its differing argument layout.
+    assert (first['type'], first['name']) == ('idThread', '<execute>')
+    unsupported = 'setShader'
+    assert formats[unsupported] == 's'
+    text('UnsupportedEvent', 'name', unsupported,
+         "target class '%s' does not support event '%s'" % (first['type'], unsupported))
+    metadata.update(event_count=count, first_events=records)
+    return result, metadata
+
+
+def legacy_event_fixtures(data, offset, end, records, classes, metadata):
+    """Synthetic raw-argument records inside a current Windows x64 container.
+
+    The native event test pins these sizes/offsets against the production trace
+    types. This exercises the legacy argument reader, not a historical writer.
+    """
+    assert re.search(r'#define\s+MAX_STRING_LEN\s+128', (ROOT/'src/game/script/Script_Program.h').read_text())
+    assert struct.unpack_from('<4sii', data, len(data)-36) == (b'OQ4F', 1, len(data)-36)
+    thread = next(index for index, name in classes.items() if name == 'idThread')
+    trigger = next(index for index, name in classes.items() if name == 'idTrigger_Multi')
+
+    def string(value):
+        value = value.encode('ascii')
+        return struct.pack('<i', len(value))+value
+
+    def append(event_name, target, raw, expected):
+        event = struct.pack('<i', 2147483000)+string(event_name)+string(classes[target])+struct.pack('<ii', target, len(raw))
+        changed = bytearray(data[:end]+event+raw+data[end:])
+        struct.pack_into('<i', changed, offset, len(records)+1)
+        struct.pack_into('<i', changed, len(changed)-28, len(changed)-36)  # embedded footer offset
+        struct.pack_into('<II', changed, len(changed)-8, len(changed)-16, zlib.crc32(changed[:-16]))
+        checksum_fixture(changed)
+        return bytes(changed), dict(event=event_name, target=target, target_class=classes[target],
+            record_offset=end, arguments_offset=end+len(event), expected=expected)
+
+    # Old trace bytes contain obsolete process addresses. Only presence matters.
+    trace = bytearray(128)
+    struct.pack_into('<f', trace, 0, 0.25)
+    struct.pack_into('<Q', trace, 56+40, 0x1234)  # contact material
+    struct.pack_into('<Q', trace, 56+64, 0x5678)  # contact material type
+    entity = bytes(8)  # an expired/NULL entity reference; the future event never runs
+    material = b'_default\0'.ljust(128, b'\0')
+    result = {
+        'LegacyString': append('print', thread, b'x'*128,
+                               "unterminated legacy string on arg 0 of event 'print'"),
+        'LegacyTraceFlag': append('<touch>', trigger, entity+b'\x02'+trace+material,
+                                  "invalid legacy trace flag on arg 1 of event '<touch>'"),
+        'LegacyMaterialName': append('<touch>', trigger, entity+b'\x01'+trace+b'x'*128,
+                                    "unterminated legacy trace material on arg 1 of event '<touch>'"),
+    }
+    metadata.update(event_count=len(records), legacy_trace_size=128, legacy_contact_offset=56,
+                    valid_material='_default', material_name_offset=result['LegacyMaterialName'][1]['arguments_offset']+8+1+128,
+                    scope='Synthetic legacy argument records in a current container, not original-writer evidence.')
+    return result, metadata
 
 
 def thread_fixtures(data, frame_offset, frame_reference):
@@ -414,7 +561,335 @@ def thread_fixtures(data, frame_offset, frame_reference):
     return result, metadata
 
 
-def render_handle_fixture(data, bindings=False, movers=False):
+def af_fixtures(data):
+    """Decode an AF entity prefix and body table before mutating its identity.
+
+    Only active ragdolls with attached heads are selected, rather than an earlier
+    map light that also uses AF physics. Contact records are decoded as well.
+    Every intervening class/static-object sync is checked, and no offsets are
+    inferred from a raw occurrence of a body or declaration name.
+    """
+    entries, metadata = class_table(data)
+    classes = {entry['index']: entry['name'] for entry in entries}
+    foreign = next(index for index, name in classes.items() if name == 'idWorldspawn')
+    for marker in re.finditer(re.escape(b'OQ4Y'), data):
+        position = marker.start()
+        sequence = struct.unpack_from('<i', data, position+4)[0]
+
+        def integer():
+            nonlocal position
+            value = struct.unpack_from('<i', data, position)[0]
+            position += 4
+            return value
+
+        def skip(size):
+            nonlocal position
+            assert 0 <= size < 1048576 and position+size <= len(data)-16
+            position += size
+
+        def string():
+            size = integer()
+            assert 0 <= size < 4096
+            value = data[position:position+size].decode('ascii')
+            skip(size)
+            return value
+
+        def boolean():
+            nonlocal position
+            value = data[position]
+            assert value in (0, 1)
+            position += 1
+            return value
+
+        def sync():
+            nonlocal sequence
+            assert integer() == int.from_bytes(b'OQ4Y', 'little') and integer() == sequence
+            sequence += 1
+
+        def body():
+            offset = position+4
+            name = string()
+            assert re.fullmatch(r'[A-Za-z_][A-Za-z_0-9 ]*', name)
+            skip(300)  # typed scalars, vectors, matrices and solver indexes
+            assert data[position] < 64  # six packed flags
+            skip(1)
+            return dict(offset=offset, name=name)
+
+        try:
+            sync()  # idAFEntity_Base begins
+            boolean()  # noPlayerImpactFX
+            skip(4)  # combat model contents
+            if boolean():  # combat clip model
+                boolean()
+                skip(4+4+4+12+36+24+24+4)
+                string()
+                skip(8)
+                boolean()
+                skip(4)
+                boolean()
+            skip(12+36+4)  # spawn pose and sound time
+            owner_offset = position
+            owner = integer()
+            assert owner in classes and classes[owner] == 'idAFEntity_WithAttachedHead'
+            name_offset = position+4
+            name = string()
+            assert re.fullmatch(r'[A-Za-z_][A-Za-z_0-9/]*', name)
+            boolean()  # bind constraints
+            skip(12+36+8)  # base pose, pose/rest times
+            loaded_offset = position
+            assert boolean() == 1
+            active_offset = position
+            assert boolean() == 1
+            sync()  # WriteStaticObject(physicsObj)
+            empty = 0
+            for _ in range(2):  # idClass and optional idPhysics empty frames
+                if data[position+8:position+12] != b'OQ4Y':
+                    break
+                sync()
+                sync()
+                empty += 1
+            assert empty in (1, 2)
+            sync()  # idPhysics_Base
+            assert integer() == owner
+            skip(4+12+12)
+            contacts = integer()
+            assert 0 <= contacts <= 4096
+            for _ in range(contacts):
+                assert 0 <= integer() <= 3  # contact type
+                skip(12+12+4+4)  # point, normal, distance, contents
+                string()  # material
+                skip(4+4)  # features
+                assert 0 <= integer() < 4096  # entity number
+                skip(4)  # clip ID
+                string()  # material type
+            contact_entities = integer()
+            assert 0 <= contact_entities <= 4096
+            skip(contact_entities*4)  # spawn IDs
+            sync()
+            sync()  # idPhysics_AF
+            count = integer()
+            assert 1 <= count <= 128
+            bodies = [body() for _ in range(count)]
+            assert len({b['name'].lower() for b in bodies}) == count
+            if boolean():
+                body()  # optional master body
+            constraints = integer()
+            assert 1 <= constraints <= 256
+            type_offset = position
+            constraint_type = integer()
+            assert 1 <= constraint_type <= 14
+            constraint_offset = position+4
+            constraint_name = string()
+            assert re.fullmatch(r'[A-Za-z_][A-Za-z_0-9 ]*', constraint_name)
+            assert all(integer() == -1 for _ in range(6))
+            integer()  # solver first index
+            assert data[position] < 64
+            definitions = [
+                ('ForeignAFOwner', [(owner_offset, foreign, '<i')], 'idAF::Restore: inconsistent owner reference'),
+                ('NullLoadedAFOwner', [(owner_offset, 0, '<i')], 'idAF::Restore: inconsistent loaded/active state'),
+                ('ActiveUnloadedAF', [(loaded_offset, 0, '<B'), (active_offset, 1, '<B')], 'idAF::Restore: inconsistent loaded/active state'),
+                ('WrongAFConstraintType', [(type_offset, 0, '<i')], f'type mismatch 0 (expected {constraint_type})'),
+            ]
+            result = {}
+            detail = dict(owner=owner, classname=classes[owner], figure=name, active=True,
+                          bodies=bodies, constraints=constraints, constraint_type=constraint_type,
+                          constraint_name=constraint_name, prefix_offset=marker.start())
+            for label, edits, expected in definitions:
+                changed = bytearray(data)
+                for offset, value, fmt in edits:
+                    struct.pack_into(fmt, changed, offset, value)
+                struct.pack_into('<I', changed, len(changed)-4, zlib.crc32(changed[:-16]))
+                result[label] = bytes(changed), dict(**detail, edits=edits, expected=expected)
+            for label, offset, original, expected in (
+                ('MissingAFDefinition', name_offset, name, 'idAF::Restore: could not reconstruct loaded figure'),
+                ('WrongAFBodyName', bodies[0]['offset'], bodies[0]['name'], 'idAFBody::Restore: body name mismatch'),
+                ('WrongAFConstraintName', constraint_offset, constraint_name, 'idAFConstraint::Restore: constraint name mismatch'),
+            ):
+                changed = bytearray(data)
+                replacement = 'x'*len(original)
+                assert replacement != original
+                changed[offset:offset+len(original)] = replacement.encode('ascii')
+                struct.pack_into('<I', changed, len(changed)-4, zlib.crc32(changed[:-16]))
+                result[label] = bytes(changed), dict(**detail, name_offset=offset,
+                    original=original, replacement=replacement, expected=expected)
+            return result, metadata
+        except (AssertionError, IndexError, UnicodeError, struct.error):
+            continue
+    raise AssertionError('No loaded articulated-figure prefix and body table were found.')
+
+
+def animation_fixtures(data):
+    """Decode complete actor frames before editing embedded IK/animation owners."""
+    entries, metadata = class_table(data)
+    classes = {entry['index']: entry['name'] for entry in entries}
+    foreign = next(index for index, name in classes.items() if name == 'idWorldspawn')
+    for marker in re.finditer(re.escape(b'OQ4Y'), data):
+        position = marker.start()
+        sequence = struct.unpack_from('<i', data, position+4)[0]
+        calls = []
+
+        def integer():
+            nonlocal position
+            value = struct.unpack_from('<i', data, position)[0]
+            position += 4
+            return value
+
+        def skip(size):
+            nonlocal position
+            assert 0 <= size < 1048576 and position+size <= len(data)
+            position += size
+
+        def string():
+            size = integer()
+            assert 0 <= size < 4096
+            value = data[position:position+size].decode('ascii')
+            skip(size)
+            return value
+
+        def boolean():
+            nonlocal position
+            value = data[position]
+            assert value in (0, 1)
+            position += 1
+            return value
+
+        def count(maximum):
+            value = integer()
+            assert 0 <= value <= maximum
+            return value
+
+        def sync():
+            nonlocal sequence
+            assert integer() == int.from_bytes(b'OQ4Y', 'little') and integer() == sequence
+            sequence += 1
+
+        def state_thread():
+            name = string()
+            skip(8)  # result and typed flags
+            for kind in ('active', 'interrupted'):
+                for _ in range(count(65536)):
+                    offset = position+4
+                    function = string()
+                    assert function
+                    calls.append(dict(kind=kind, offset=offset, function=function))
+                    skip(20)  # flags, delay and state parameters
+            return name
+
+        try:
+            sync()  # idAFEntity_Gibbable start
+            boolean()
+            boolean()
+            sync()  # idAFEntity_Gibbable end
+            sync()  # idActor start
+            skip(8+36)  # team, rank, viewAxis
+            skip(count(4096)*4)  # enemies
+            skip(8+12+4*12+8)  # lightning, FOVs, offsets/angles, pain timers
+            for _ in range(count(65536)):
+                string()  # damage groups
+            skip(count(65536)*4)  # damage scales
+            boolean()  # inDamageEvent
+            boolean()  # use_combat_bbox
+            skip(7*4)  # joints
+            initialized_offset = position
+            initialized = boolean()
+            active_offset = position
+            active = boolean()
+            ik_owner_offset = position
+            ik_owner = integer()
+            assert ik_owner == 0 or ik_owner in classes
+            ik_anim_offset = position+4
+            ik_anim = string()
+            skip(12)  # model offset
+            if boolean():  # foot clip model
+                boolean()
+                skip(4+4+4+12+36+24+24+4)
+                string()
+                skip(8)
+                boolean()
+                skip(4)
+                boolean()
+            count(8)  # numLegs
+            count(255)  # enabledLegs
+            skip(5*8*4+4+2*8*12+2*8*4+2*8*36)  # joint arrays, directions, lengths, axes
+            skip(8*4)  # smoothing/trace distances
+            boolean()
+            boolean()
+            skip(4+4+12)  # pivot
+            boolean()
+            skip(4+8*4+12)  # old heights, waist offset
+            for _ in range(3):
+                string()  # animation/pain names
+            skip(4*4)  # blink
+            states = []
+            for expected_channel in (3, 1, 2):  # HEAD, TORSO, LEGS
+                boolean()
+                skip(8)
+                owner_offset = position
+                owner, animator_owner, channel = integer(), integer(), integer()
+                assert owner == animator_owner and owner in classes and channel == expected_channel
+                assert ik_owner in (0, owner)
+                if states:
+                    assert owner == states[0]['owner']
+                boolean()
+                thread_name = state_thread()
+                assert thread_name.endswith(f'_anim_{channel}')
+                states.append(dict(owner=owner, owner_offset=owner_offset, animator_offset=owner_offset+4,
+                                   thread_name=thread_name, channel=channel))
+            state_thread()
+            skip(4)  # head spawn ID
+            for _ in range(3):
+                boolean()
+            skip(4)  # pain time
+            skip(count(4096)*8)  # attachments
+            skip(8+4+4+12)  # vehicle controller and flashlight handle/joint/offset
+            sync()  # render light
+            skip(36+12+8)
+            for _ in range(6):
+                boolean()
+            skip(4+7*12+4)
+            string()  # material
+            skip(12*4+4+4+12+4)  # shader parms, sound and death push
+            sync()  # idActor end
+            assert classes[owner] == 'rvMonsterGrunt' and calls
+            # Some stock actors have no leg IK. Mark those records initialized
+            # to exercise the resource gate without changing the payload length.
+            definitions = [
+                ('ForeignIKOwner', [(ik_owner_offset, foreign, '<i')], 'idIK::Restore: inconsistent owner reference'),
+                ('NullActiveIKOwner', [(ik_owner_offset, 0, '<i'), (initialized_offset, 1, '<B')], 'idIK::Restore: active IK has no owner, model or animation'),
+                ('ForeignAnimOwner', [(states[0]['owner_offset'], foreign, '<i')], 'idAnimState::Restore: inconsistent owner references'),
+                ('NullAnimOwner', [(states[0]['owner_offset'], 0, '<i')], 'idAnimState::Restore: inconsistent owner references'),
+                ('ForeignAnimatorOwner', [(states[0]['animator_offset'], foreign, '<i')], 'idAnimState::Restore: inconsistent owner references'),
+                ('NullAnimatorOwner', [(states[0]['animator_offset'], 0, '<i')], 'idAnimState::Restore: inconsistent owner references'),
+            ]
+            result = {}
+            for label, edits, expected in definitions:
+                changed = bytearray(data)
+                for offset, value, fmt in edits:
+                    struct.pack_into(fmt, changed, offset, value)
+                struct.pack_into('<I', changed, len(changed)-4, zlib.crc32(changed[:-16]))
+                result[label] = bytes(changed), dict(object_reference=owner, object_class=classes[owner],
+                    states=states, class_offset=marker.start(), edits=edits, expected=expected)
+            changed = bytearray(data)
+            struct.pack_into('<i', changed, ik_owner_offset, owner)
+            struct.pack_into('<B', changed, initialized_offset, 1)
+            changed[ik_anim_offset:ik_anim_offset+len(ik_anim)] = b'x'*len(ik_anim)
+            struct.pack_into('<I', changed, len(changed)-4, zlib.crc32(changed[:-16]))
+            result['MissingIKAnimation'] = bytes(changed), dict(object_reference=owner, animation=ik_anim,
+                animation_offset=ik_anim_offset, expected='idIK::Restore: active IK has no owner, model or animation')
+            call = calls[0]
+            changed = bytearray(data)
+            replacement = 'x'*len(call['function'])
+            changed[call['offset']:call['offset']+len(replacement)] = replacement.encode('ascii')
+            struct.pack_into('<I', changed, len(changed)-4, zlib.crc32(changed[:-16]))
+            result['UnknownActorState'] = bytes(changed), dict(object_reference=owner, call=call,
+                expected="stateCall_t::Restore: unknown state '%s'" % replacement)
+            return result, metadata
+        except (AssertionError, IndexError, UnicodeError, struct.error):
+            continue
+    raise AssertionError('No complete actor frame was found.')
+
+
+def render_handle_fixture(data, bindings=False, movers=False, physics=False):
     """Locate a v4 entity with empty GUI slots, using its named class record.
 
     The parser checks every intervening sync and bounded record. It skips records
@@ -502,7 +977,7 @@ def render_handle_fixture(data, bindings=False, movers=False):
             sync()  # immediately following ReadRefSound
             sound_handle = integer()
             assert -1 <= sound_handle < 1048576
-            if bindings or movers:
+            if bindings or movers or physics:
                 skip(12+12+4)  # reference sound origin, velocity and listener
                 string()  # sound shader
                 skip(4)  # diversity
@@ -519,6 +994,7 @@ def render_handle_fixture(data, bindings=False, movers=False):
                     empty_frames += 1
                 assert empty_frames in (1, 2)
                 sync()  # idPhysics_Static class start
+                physics_owner_offset = position
                 self_reference = integer()
                 assert 0 < self_reference <= metadata['objects']
                 skip(12+36+12+36)  # origin/axis and local origin/axis
@@ -532,6 +1008,7 @@ def render_handle_fixture(data, bindings=False, movers=False):
                     boolean()  # checked
                 boolean()  # hasMaster
                 boolean()  # isOrientated
+                physics_end_offset = position
                 sync()  # idPhysics_Static class end
                 binding_offset = position
                 original_links = [integer() for _ in range(5)]
@@ -544,6 +1021,26 @@ def render_handle_fixture(data, bindings=False, movers=False):
                 assert not boolean()  # only records without signal payloads
                 skip(4+4+4)  # mpGUIState, instance and clipWorld
                 sync()  # idEntity class end proves the complete record boundary
+                if physics:
+                    # This late object survives until MapShutdown has deleted
+                    # the earlier saved owner. Interrupt before RestorePhysics
+                    # can reattach it, while retaining the outer integrity CRC.
+                    if number < 32:
+                        continue
+                    registration_cases, _ = damaged_fixtures(data)
+                    other_reference = registration_cases['DuplicateEntity'][1]['replacement']
+                    assert self_reference != other_reference
+                    fixtures = {}
+                    for label, owner in (('ForeignPhysicsOwner', other_reference), ('NullPhysicsOwner', 0)):
+                        changed = bytearray(data)
+                        struct.pack_into('<i', changed, physics_owner_offset, owner)
+                        struct.pack_into('<i', changed, physics_end_offset, 0)
+                        struct.pack_into('<I', changed, len(changed)-4, zlib.crc32(changed[:-16]))
+                        fixtures[label] = bytes(changed), dict(entity=name, entity_number=number,
+                            object_reference=self_reference, owner_offset=physics_owner_offset,
+                            replacement_owner=owner, interruption_offset=physics_end_offset,
+                            expected='ReadSyncId: marker mismatch while reading Callrestore_r end  for idPhysics_Static')
+                    return fixtures, metadata
                 if movers:
                     sync()  # idMover_Binary class start
                     skip(12+12)  # endpoints
@@ -631,7 +1128,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--ui', choices=('retained', 'classic'), default='retained')
     parser.add_argument('--renderer', choices=('gl', 'vulkan'), default='gl')
-    parser.add_argument('--cases', choices=('registrations', 'render-handles', 'bindings', 'spawn-refs', 'movers', 'factories', 'threads', 'classes', 'guis'), default='registrations')
+    parser.add_argument('--cases', choices=('registrations', 'render-handles', 'bindings', 'spawn-refs', 'movers', 'factories', 'threads', 'classes', 'guis', 'physics', 'animation', 'af', 'events', 'legacy-events'), default='registrations')
     parser.add_argument('--unavailable-pause-menu', action='store_true',
                         help='Also exercise optional retained-menu fallback during valid save loading.')
     parser.add_argument('--timeout', type=int, default=240)
@@ -647,12 +1144,16 @@ def main():
         if sha(ROOT/'builddir'/relative) != sha(runtime/relative):
             parser.error('Stage the current build before running this probe: '+relative)
     original = source.read_bytes()
-    fixtures, metadata = (gui_fixtures(original) if args.cases == 'guis'
+    fixtures, metadata = (af_fixtures(original) if args.cases == 'af'
+                         else animation_fixtures(original) if args.cases == 'animation'
+                         else gui_fixtures(original) if args.cases == 'guis'
                          else object_class_fixtures(original) if args.cases == 'classes'
                          else factory_fixtures(original) if args.cases == 'factories'
-                         else render_handle_fixture(original, bindings=args.cases == 'bindings', movers=args.cases == 'movers')
-                         if args.cases in ('render-handles', 'bindings', 'movers')
-                         else damaged_fixtures(original, spawn_refs=args.cases == 'spawn-refs', threads=args.cases == 'threads'))
+                         else render_handle_fixture(original, bindings=args.cases == 'bindings', movers=args.cases == 'movers',
+                                                    physics=args.cases == 'physics')
+                         if args.cases in ('render-handles', 'bindings', 'movers', 'physics')
+                         else damaged_fixtures(original, spawn_refs=args.cases == 'spawn-refs', threads=args.cases == 'threads',
+                                               events=args.cases == 'events', legacy_events=args.cases == 'legacy-events'))
     output.mkdir(parents=True, exist_ok=False)
     save = output/'save'
     # A separate test mod gives the local fault fixture precedence over staged
@@ -664,7 +1165,7 @@ def main():
         manifest = json.loads((runtime/'baseoq4/mod.json').read_text())
         manifest['name'] = 'Save GUI fallback probe'
         (game/'mod.json').write_text(json.dumps(manifest, indent=2)+'\n')
-        menu = game/'guis/menu/pause.q4ui'
+        menu = game/'guis/menu/pause.rui'
         menu.parent.mkdir(parents=True)
         menu.write_text('{ invalid document for optional-menu fallback probe\n')
     saves = [game/'savegames/Good.save']
@@ -702,7 +1203,7 @@ def main():
         runtime={relative: sha(runtime/relative) for relative in
                  ('openQ4-client_x64.exe', 'baseoq4/game-sp_x64.dll', 'baseoq4/game-mp_x64.dll', 'baseoq4/pak0.pk4', 'baseoq4/pak1.pk4')},
         before={path.name: sha(path) for path in saves},
-        scope='Current v4 semantic restore rejection, real recovery UI, good reload. Hidden window, input disabled, engine screenshots.')
+        scope='Current v5 semantic restore rejection, real recovery UI, good reload. Hidden window, input disabled, engine screenshots.')
     (output/'plan.json').write_text(json.dumps(report, indent=2)+'\n')
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
@@ -724,11 +1225,11 @@ def main():
     report['restore_attempts'] = text.count('Game Map Init SaveGame')
     report['expected_errors'] = {name: details['expected'] in text for name, (_, details) in fixtures.items()}
     report['optional_menu_fallback'] = (
-        "retained UI: 'guis/menu/pause.q4ui' could not be loaded; the stock screen stays in use" in text)
+        "retained UI: 'guis/menu/pause.rui' could not be loaded; the stock screen stays in use" in text)
     report['screenshots'] = {name: sha(game/f'screenshots/{name}.tga')
         for name in ['initial', *fixtures, 'final'] if (game/f'screenshots/{name}.tga').is_file()}
     report['engine_log_sha256'] = sha(log) if log.is_file() else None
-    report['recovery_ui'] = dict(retained_pages=text.count('RETAINED_GUI path=guis/menu/loadgame.q4ui'),
+    report['recovery_ui'] = dict(retained_pages=text.count('RETAINED_GUI path=guis/menu/loadgame.rui'),
                                 classic_dialogs=text.count('MessageBox: LOAD FAILED -'))
     ui_passed = (report['recovery_ui']['retained_pages'] == len(fixtures) and report['recovery_ui']['classic_dialogs'] == 0
                  if args.ui == 'retained' else report['recovery_ui']['classic_dialogs'] == len(fixtures))

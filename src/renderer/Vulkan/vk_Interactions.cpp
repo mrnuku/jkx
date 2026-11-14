@@ -228,7 +228,7 @@ typedef struct vkShadowBlock_s {
 	float			texelSize[ 4 ];		// x,y: 1 / atlas dimensions, z: r_shadowMapTexelBiasScale
 	float			filterParams[ 4 ];	// x: radius, y: taps, z: mode, w: hardware compare
 	float			pcssParams[ 4 ];	// x: light radius, y: max radius, z: effective radius, w: receiver-plane bias
-	float			debugParams[ 4 ];	// x: r_shadowMapDebugMode, y: receiver fallback reason
+	float			debugParams[ 4 ];	// x: debug mode, y: fallback reason, zw: PCSS ownership UV offset
 	float			momentAtlas[ 4 ];	// translucent moments: depth->moment UV scale (0 = none), bias u, v, 1 / moment atlas size
 	float			momentParams[ 4 ];	// x: density, y: min variance, z: bleed reduction, w: filter radius
 } vkShadowBlock_t;
@@ -802,12 +802,19 @@ static bool VK_ClassicInteraction_BuildMappedShadowBlock(
 		return true;
 	}
 
-	if ( physicalLight.pointLight || atlasSet == VK_NULL_HANDLE
+	// The view's atlas, or the resident tile itself when the shadow pass left
+	// an exact hit to be read where it lives, exactly as the classic receiver
+	// binds it (VK_Inter_SelectShadowMode): sampling the same depth through
+	// an atlas copy rounds the filtered lookups differently.
+	const bool residentMap = physicalPass.residentSet != VK_NULL_HANDLE
+		&& physicalPass.invMapSize > 0.0f;
+	if ( physicalLight.pointLight
+			|| ( !residentMap && atlasSet == VK_NULL_HANDLE )
 			|| !mapPass.projected.state.valid ) {
 		return false;
 	}
 	plan.mappedShadowMode = 1;
-	plan.sets[ 7 ] = atlasSet;
+	plan.sets[ 7 ] = residentMap ? physicalPass.residentSet : atlasSet;
 	vkShadowBlock_t &block = plan.projectedShadowBlock;
 	memset( &block, 0, sizeof( block ) );
 	const shadowMapProjectedLightState_t &projected =
@@ -858,8 +865,10 @@ static bool VK_ClassicInteraction_BuildMappedShadowBlock(
 	block.biasParams[ 1 ] = mapPass.projected.normalBias;
 	block.biasParams[ 2 ] = mapPass.projected.cascadeBlend;
 	block.biasParams[ 3 ] = static_cast<float>( cascadeCount );
-	block.texelSize[ 0 ] = physicalLight.invAtlasSize[ 0 ];
-	block.texelSize[ 1 ] = physicalLight.invAtlasSize[ 1 ];
+	block.texelSize[ 0 ] = residentMap
+		? physicalPass.invMapSize : physicalLight.invAtlasSize[ 0 ];
+	block.texelSize[ 1 ] = residentMap
+		? physicalPass.invMapSize : physicalLight.invAtlasSize[ 1 ];
 	block.texelSize[ 2 ] = Max( 0.0f, r_shadowMapTexelBiasScale.GetFloat() );
 	block.filterParams[ 0 ] = mapPass.projected.filter.filterRadius;
 	block.filterParams[ 1 ] = static_cast<float>(
@@ -1141,9 +1150,9 @@ bool VK_ClassicInteraction_Preflight( const viewDef_t *viewDef ) {
 					light->receiverShadowMode[ receiverIndex ] );
 		}
 	}
-	if ( backEnd.renderTexture != NULL
-			|| backEnd.feedbackRenderTexture != NULL
-			|| !VK_Exec_SharedInteractionTargetReady() ) {
+	// The window, the backend scene target or the game's forward scene target
+	// (VK_Exec_SharedInteractionTargetReady); any other target stays classic.
+	if ( !VK_Exec_SharedInteractionTargetReady() ) {
 		return VK_ClassicInteraction_Fail( viewDef,
 			CLASSIC_INTERACTION_FAILURE_BACKEND_REJECTED,
 			VK_CLASSIC_INTERACTION_REJECT_OFFSCREEN_TARGET );
@@ -1674,7 +1683,7 @@ static void VK_ClassicInteraction_DrawReceiverRange(
 		}
 		VK_Exec_BindPreparedTriGeometry( prepared.cmd, prepared.frameSlot,
 			plan.vertexOffset, plan.indexOffset );
-		vkCmdSetScissor( prepared.cmd, 0, 1, &plan.scissor );
+		vkCmdSetScissorClamped( prepared.cmd, 0, 1, &plan.scissor );
 		vkCmdSetCullMode( prepared.cmd, plan.cullMode );
 		vkCmdSetDepthCompareOp( prepared.cmd, plan.depthCompare );
 		vkCmdSetDepthBiasEnable( prepared.cmd,
@@ -1749,7 +1758,7 @@ static void VK_ClassicInteraction_DrawShadowRange(
 		const classicInteractionDomainShadowCaster_t &caster = *plan.caster;
 		VK_Exec_BindPreparedTriGeometry( cmd, prepared.frameSlot,
 			plan.vertexOffset, plan.indexOffset );
-		vkCmdSetScissor( cmd, 0, 1, &plan.scissor );
+		vkCmdSetScissorClamped( cmd, 0, 1, &plan.scissor );
 		if ( useDepthBounds ) {
 			vkCmdSetDepthBounds( cmd, caster.depthMin, caster.depthMax );
 		}
@@ -3216,7 +3225,7 @@ static bool VK_PBRTransparentRecord( const drawSurf_t *surf, const srfTriangles_
 			|| dynamicCount != 1 || interPass.shadowActive
 			|| vkPBRTransparentDrawCount >= vkPBRTransparentView.requiredAtLeast
 			|| vkPBRTransparentDrawCount >= VK_PBR_TRANSPARENT_MAX_DRAWS ) {
-		common->Error( "Vulkan PBR transparency record violates its view preflight" );
+		R_RenderThread_Error( "Vulkan PBR transparency record violates its view preflight" );
 		return false;
 	}
 
@@ -3273,7 +3282,7 @@ bool VK_PBR_DrawTransparentStage( VkCommandBuffer cmd, const viewDef_t *viewDef,
 		return false;
 	}
 	if ( surface->coverage.geo != tri || surface->alphaScale != alphaScale ) {
-		common->Error( "Vulkan PBR transparency stage changed after preparation" );
+		R_RenderThread_Error( "Vulkan PBR transparency stage changed after preparation" );
 		return true;
 	}
 
@@ -3813,8 +3822,12 @@ static int VK_Inter_WriteShadowSlice( const viewEntity_t *space ) {
 	block.biasParams[ 2 ] = idMath::ClampFloat( 0.0f, 0.5f,
 			r_shadowMapCascadeBlend.GetFloat() );
 	block.biasParams[ 3 ] = (float)cascadeCount;
-	block.texelSize[ 0 ] = state->invAtlasSize[ 0 ];
-	block.texelSize[ 1 ] = state->invAtlasSize[ 1 ];
+	// the texel of the image this pass samples: the view's atlas, or the
+	// resident tile itself when the pass reads it where it lives
+	const bool residentMap = passState->residentSet != VK_NULL_HANDLE
+		&& passState->invMapSize > 0.0f;
+	block.texelSize[ 0 ] = residentMap ? passState->invMapSize : state->invAtlasSize[ 0 ];
+	block.texelSize[ 1 ] = residentMap ? passState->invMapSize : state->invAtlasSize[ 1 ];
 	block.texelSize[ 2 ] = Max( 0.0f, r_shadowMapTexelBiasScale.GetFloat() );
 	const shadowMapProjectedFilterSettings_t filterSettings =
 			R_ShadowMapProjectedFilterSettings( state->vLight );
@@ -3832,6 +3845,13 @@ static int VK_Inter_WriteShadowSlice( const viewEntity_t *space ) {
 	block.pcssParams[ 3 ] =
 			r_shadowMapReceiverPlaneBias.GetBool() ? 1.0f : 0.0f;
 	block.debugParams[ 0 ] = VK_ShadowMap_DebugModeValue();
+	if ( passState->unionLocalDepth ) {
+		// Both blocks share the cascade layout; a tile-aligned UV translation
+		// selects the global casters for every GLOBAL receiver depth sample.
+		const vkShadowPassState_t &local = state->passes[VK_SHADOW_RECEIVER_LOCAL];
+		block.debugParams[ 2 ] = local.atlasRects[ 0 ][ 0 ] - passState->atlasRects[ 0 ][ 0 ];
+		block.debugParams[ 3 ] = local.atlasRects[ 0 ][ 1 ] - passState->atlasRects[ 0 ][ 1 ];
+	}
 	if ( passState->momentValid ) {
 		memcpy( block.momentAtlas, passState->momentAtlas, sizeof( block.momentAtlas ) );
 		VK_Inter_MomentParams( block.momentParams, filterSettings.filterRadius );
@@ -3887,7 +3907,11 @@ static void VK_Inter_SelectShadowMode( const vkShadowLightState_t *state,
 	interPass.shadowActive = wantMode != 0;
 	interPass.shadowState = state;
 	interPass.shadowPassState = passState;
-	interPass.shadowSet = ( wantMode == 2 ) ? passState->pointSet : interPass.shadowSetAtlas;
+	// A projected pass binds the view's atlas, or its own resident tile when
+	// the shadow pass left it to be read where it lives.
+	interPass.shadowSet = ( wantMode == 2 ) ? passState->pointSet
+		: ( wantMode == 1 && passState->residentSet != VK_NULL_HANDLE )
+			? passState->residentSet : interPass.shadowSetAtlas;
 	if ( interPass.shadowActive ) {
 		interPass.currentSpace = NULL;
 		interPass.shadowSliceOffset = -1;
@@ -6450,9 +6474,7 @@ bool VK_ClassicFogBlend_Preflight( const viewDef_t *viewDef ) {
 			CLASSIC_FOG_BLEND_FAILURE_BACKEND_REJECTED,
 			VK_CLASSIC_FOG_BLEND_REJECT_COUNTS );
 	}
-	if ( backEnd.renderTexture != NULL
-			|| backEnd.feedbackRenderTexture != NULL
-			|| !VK_Exec_SharedInteractionTargetReady() ) {
+	if ( !VK_Exec_SharedInteractionTargetReady() ) {
 		return VK_ClassicFogBlend_Fail( viewDef,
 			CLASSIC_FOG_BLEND_FAILURE_BACKEND_REJECTED,
 			VK_CLASSIC_FOG_BLEND_REJECT_OFFSCREEN_TARGET );
@@ -6716,7 +6738,7 @@ void VK_ClassicFogBlend_DrawOwnedView( const viewDef_t *viewDef ) {
 		const vkClassicFogBlendDrawPlan_t &plan = prepared.draws[ drawIndex ];
 		VK_Exec_BindPreparedTriGeometry( prepared.cmd, prepared.frameSlot,
 			plan.vertexOffset, plan.indexOffset );
-		vkCmdSetScissor( prepared.cmd, 0, 1, &plan.scissor );
+		vkCmdSetScissorClamped( prepared.cmd, 0, 1, &plan.scissor );
 		vkCmdSetDepthCompareOp( prepared.cmd, plan.depthCompare );
 		vkCmdSetCullMode( prepared.cmd, plan.cullMode );
 		vkCmdBindPipeline( prepared.cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,

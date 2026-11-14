@@ -1,75 +1,82 @@
-# Virtual reality (OpenXR)
+# Virtual reality
 
-> **Development documentation:** This page follows the current source tree and may describe changes newer than the public download. See [release status and released-version guides](release-status.md) before using it with a release package.
+> This guide matches openQ4 0.14.1. Anything added since is marked **Not in 0.14.1**. See [release status](release-status.md) for what each download includes.
 
-openQ4 can play Quake 4 on a PC VR headset through OpenXR, the cross-vendor
-VR standard. You see the game in stereo at your headset's resolution, look
-around with your head and aim with a motion controller. The HUD floats in
-front of you, and menus, loading screens and cinematics appear on a floating
-screen.
+openQ4 can play Quake 4 on a PC VR headset through OpenXR, the cross-vendor VR
+standard. You see the game in 3D at your headset's resolution, look around with
+your head and aim with a motion controller. The HUD floats in front of you, and
+menus, loading screens and cinematics appear on a floating screen. VR works in
+the single-player campaign and in multiplayer, and needs nothing beyond your
+Quake 4 game files.
 
-VR mode is **experimental**. It works with the single-player campaign and
-multiplayer, and needs no extra content beyond your Quake 4 install.
+VR is **experimental**: it has not yet been fully tested on real headset
+hardware, so please report how it runs on yours.
 
 ## What you need
 
-- A PC VR headset and an **OpenXR runtime that supports OpenGL**, set as the
-  system's active OpenXR runtime:
+- A PC VR headset and an **OpenXR runtime that supports OpenGL or Vulkan**, set
+  as your system's active OpenXR runtime:
   - **SteamVR** (Valve Index, HTC Vive, Pimax, Bigscreen and many others);
-  - the **Meta Quest Link** PC app for Quest headsets over Link or Air Link;
+  - the **Meta Quest Link** PC app, for Quest headsets over Link or Air Link;
   - **Monado** on Linux.
 
-  Windows Mixed Reality's own runtime does not support OpenGL. On a WMR
-  headset, run the game through SteamVR instead.
-- The **OpenGL renderer**, which is the default. VR does not start while
-  `r_renderApi` is `vulkan`.
-- On Linux, a GLX context: on an X11 desktop this is automatic; on a Wayland
-  desktop, start openQ4 with the environment variable `OPENQ4_FORCE_X11=1` so
-  it runs through XWayland.
+  Windows Mixed Reality's own runtime does not support OpenGL; with a WMR
+  headset, play through SteamVR instead.
+
+  **Not in 0.14.1:** a standalone build for Meta Quest is being prepared; see
+  [Meta Quest without a PC](#meta-quest-without-a-pc).
+- Either renderer: **OpenGL** or **Vulkan**. On Vulkan the runtime picks the
+  graphics card your headset is connected to, so the first time you turn VR on
+  the renderer restarts once.
+- On Linux, both renderers work on an X11 desktop. On a Wayland desktop (the
+  default on many recent distributions), use Vulkan, or OpenGL with a runtime
+  that supports it there. Monado does; SteamVR does not, so with SteamVR start
+  openQ4 with the environment variable `OPENQ4_FORCE_X11=1` to run it through
+  XWayland, Wayland's X11 compatibility layer.
 
 ## Turning VR on
 
 1. Start your headset and its OpenXR runtime (for example SteamVR).
-2. In openQ4, open **Settings > Game Options**, pick **VR** under Section,
-   and set **VR Mode** to Enabled. VR starts at once. From the console,
-   `vr_enable 1` does the same.
+2. In openQ4, open **Settings → Game Options → Virtual Reality** and set
+   **VR Mode** to Enabled. VR starts at once. The setting is saved, so the next
+   launch starts in VR too.
 
-   The setting is saved, so the next launch starts in VR on its own. You can
-   also launch with `+set vr_enable 1`.
+In the headset, point at a tab and pull the trigger to open it, or squeeze the
+weapon-hand grip to step to the next tab. The Virtual Reality tab holds the
+settings players change most: aiming with the controller or your head, weapon
+hand, snap or smooth turning and the snap angle, walk direction, room scale,
+the laser sight, vibration, the two-handed grip, the comfort vignette, physical
+crouching and the play space. The tables in this guide list every setting,
+including those you can only set in the console.
 
-The same section sets aiming, turning, movement, the laser sight,
-vibration, the two-handed grip, the comfort vignette and physical crouching.
+When VR is on, the desktop window shows what your left eye sees. To turn VR off,
+set **VR Mode** back to Disabled (you can point at it in the headset).
 
-When VR is on, the desktop window shows what your left eye sees. To turn VR
-off again, set VR Mode back to Disabled (you can point at it in the headset),
-or enter `vr_enable 0`.
+From the console, `vr_enable 1` and `vr_enable 0` do the same, and you can
+launch with `+set vr_enable 1`.
 
-The same Virtual Reality section holds the settings players change most:
-aim with the controller or your head, weapon hand, snap or smooth turning,
-the snap angle, walk direction, room scale, the laser sight and vibration.
-The tables below list everything, including the console-only settings.
+### When the headset or runtime goes away
 
-If the headset isn't connected yet, openQ4 waits for it and starts VR as soon
-as it appears.
-
-If you quit SteamVR, or the runtime closes VR some other way, the game carries
-on in its desktop window. Enter `vr_restart` to go back into VR; `vr_enable`
-stays on, so the next launch starts in VR as usual.
-
-If an XR frame or session fails, openQ4 clears held VR controls and returns to
-desktop rendering. Session failures retry after three seconds; a stopped or lost
-runtime waits for `vr_restart`. This recovery has been checked with a simulated
-OpenXR runtime; real-headset qualification remains open.
-
-The ordinary `screenshot` command captures a desktop view during VR gameplay.
-For a developer capture of the last rendered eye, use
-`screenshot image _vrEyeColor0 screenshots/vr-left.tga` or `_vrEyeColor1` for the
-right eye. These are engine render-target captures.
+- If the headset isn't connected yet, openQ4 waits and starts VR as soon as it
+  appears.
+- In single player, taking the headset off or opening your runtime's own menu
+  (the SteamVR dashboard, the Meta menu) pauses the game on the pause menu, so
+  nothing happens to you while you can't see. Resume from the menu when you are
+  back. Set `vr_pauseOnFocusLoss 0` to keep playing instead. Multiplayer can't
+  pause, so the game carries on.
+- If you quit SteamVR, or the runtime ends VR some other way, the game carries
+  on in its desktop window (paused in single player). Enter `vr_restart` to go
+  back into VR. VR Mode stays on, so the next launch starts in VR as usual.
+- If VR fails during play, openQ4 releases any controls you were holding and
+  carries on in the desktop window. It tries again after three seconds, or
+  waits for `vr_restart` if the runtime itself stopped.
+- If the desktop window is minimized or hidden, the headset keeps rendering;
+  only the desktop view waits for the window to come back.
 
 ## Controls
 
-Controllers act like a gamepad, so the default gamepad bindings apply and you
-can rebind them in the controls menu like any gamepad button.
+The controllers act like a gamepad, so the default gamepad bindings apply and
+you can rebind them in **Settings → Controls** like any gamepad button.
 
 | Control | Gameplay | Menus |
 | --- | --- | --- |
@@ -82,46 +89,54 @@ can rebind them in the controls menu like any gamepad button.
 | B | Crouch | Back |
 | X | Reload | - |
 | Y | Flashlight | - |
-| Off-hand grip | Weapon wheel, or hold the gun in both hands | - |
-| Weapon-hand grip | Last weapon | - |
+| Off-hand grip | Weapon wheel, or hold the gun in both hands | Previous tab |
+| Weapon-hand grip | Last weapon | Next tab |
 | Off-hand stick click | Run / walk | - |
 | Menu button | Menu | Close menu |
 
-The weapon hand is the right hand. Set `vr_leftHanded 1` to hold the weapon
-in your left hand; the triggers, grips and sticks swap with it.
+The weapon hand is the right hand. Set `vr_leftHanded 1` to hold the weapon in
+your left hand; the triggers, grips and sticks swap with it.
 
-Menus open on a floating screen in front of you, and the game world stays
-around you while the game is paused. Point your weapon-hand controller at the
-screen: a dot shows where it points, and the trigger clicks there like a
-mouse. The sticks and the A and B buttons also work in menus.
+Menus open on a floating screen in front of you, and the game world stays around
+you while the game is paused. Point your weapon-hand controller at the screen:
+a dot shows where it points, and the trigger clicks there like a mouse. The
+sticks and the A and B buttons work in menus too.
 
-You aim with the controller in your weapon hand, and the gun follows it. A
-red laser dot sits where your shots will land, at the real distance of what
-you're pointing at, so it stays sharp whether the target is near or far. It
-dims when something between you and the target hides it. Set `vr_aimMode 0`
-to aim with your head instead; the HUD crosshair only shows when you aim with
-your head.
+In single player, screens in the world, such as door panels, lift calls and
+terminals, answer your weapon hand the same way: point at one and its cursor
+appears where your laser meets it. Characters you can talk to and things you
+can use also respond where you point. In multiplayer the server decides what
+you are looking at, so there they follow your view instead.
+
+### Aiming and weapons
+
+You aim with the controller in your weapon hand, and the gun follows it. A red
+laser dot sits where your shots will land, at the real distance of what you are
+pointing at, so it stays sharp near or far. It dims when something between you
+and the target hides it. Set `vr_aimMode 0` to aim with your head instead; the
+HUD crosshair only shows when you aim with your head.
 
 To steady a gun, hold it in both hands: put your off hand in front of your
 weapon hand, where a rifle's foregrip would be, and squeeze its grip. The
-off-hand controller gives a short buzz, and the gun then points from your
-rear hand through your front hand until you let go. Squeezing the off-hand
-grip anywhere else opens the weapon wheel: turn your weapon hand towards the
-weapon you want and let go of the grip to switch to it.
+off-hand controller buzzes briefly, and the gun then points from your rear hand
+through your front hand until you let go. Squeezing the off-hand grip anywhere
+else opens the weapon wheel: turn your weapon hand towards the weapon you want
+and let go of the grip to switch to it.
+
+The off-hand trigger zooms with a scoped weapon, such as the machinegun or the
+railgun: your whole view magnifies as the scope would, and the laser dot is
+your crosshair. Keep zooming short if magnified head movement makes you uneasy.
+
+The controllers vibrate: your weapon hand with every shot, and both hands when
+you are hit, harder for bigger hits.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
+| `vr_aimMode` | 1 | 1 aim with the controller, 0 aim with your head |
 | `vr_aimLaser` | 1 | 0 no marker, 1 laser dot, 2 laser dot and a beam from the gun |
 | `vr_twoHanded` | 1 | 1 the off-hand grip on the foregrip holds the gun in both hands, 0 it always opens the weapon wheel |
-
-The off-hand trigger zooms with a scoped weapon, such as the machinegun or
-the railgun: your whole view magnifies as far as the scope would, and the
-laser dot is your crosshair. Keep zoom short if magnified head movement
-makes you uneasy.
-
-The controllers vibrate: your weapon hand with every shot, and both hands
-when you're hit, harder for bigger hits. Set `vr_hapticStrength` between 0
-(off) and 1 (full, the default).
+| `vr_hapticStrength` | 1 | vibration strength, from 0 (off) to 1 (full) |
+| `vr_leftHanded` | 0 | 1 holds the weapon in your left hand |
 
 ## Comfort
 
@@ -130,27 +145,24 @@ openQ4 avoids moving your view in ways your body doesn't feel:
 - there is no view bob, weapon kick or screen shake in VR;
 - turning is done in steps (snap turn) by default;
 - while the stick moves you or turns you smoothly, the edges of your view
-  darken around a clear centre (the comfort vignette), because that motion is
-  what your body doesn't feel; walking about your room never triggers it;
+  darken around a clear centre (the comfort vignette); walking about your room
+  never triggers it;
 - in-game cinematics play on the floating screen instead of moving your view.
 
-You can walk around your room: step and your character steps with you,
-sliding along walls and up stairs, so your view never ends up inside a
-wall. Lean a little and only your head moves. In single player your
-character won't follow you off a ledge; you can lean over it instead. In
-multiplayer the server decides where everyone is, so your character walks
-after you the way the stick would move it: it takes a moment to catch up,
-and while you hold the stick your steps stay leans, up to
-`vr_headOffsetLimit` from your character.
+You can walk around your room: step and your character steps with you, sliding
+along walls and up stairs, so your view never ends up inside a wall. Lean a
+little and only your head moves. In single player your character won't follow
+you off a ledge; you can lean over it instead. In multiplayer the server
+decides where everyone is, so your character walks after you the way the stick
+would move it: it takes a moment to catch up, and while you hold the stick your
+steps only lean your view, up to `vr_headOffsetLimit` from your character.
 
-Crouch in your room and your character crouches too, so you can duck
-behind cover and under low openings: it happens once your head is about
-40 cm below where you recentred. Your view stays where your head really is
-rather than dropping a second time, and stays low enough that you can't
-see over what your crouching character hides behind. The B button still
-crouches you too, lowering your view, which is handy when seated.
-
-You can change these settings:
+Crouch in your room and your character crouches too, so you can duck behind
+cover and under low openings. It happens once your head is about 40 cm below
+where you recentred. Your view stays where your head really is rather than
+dropping a second time, and low enough that you can't see over what your
+crouching character hides behind. The B button still crouches too, which is
+handy when seated.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -158,14 +170,41 @@ You can change these settings:
 | `vr_snapTurnAngle` | 45 | degrees per snap turn |
 | `vr_smoothTurnSpeed` | 120 | smooth turn speed, degrees per second |
 | `vr_moveDirection` | 0 | 0 walk where you look, 1 walk where the off-hand controller points |
-| `vr_stickDeadzone` | 0.2 | thumbstick deadzone |
+| `vr_stickDeadzone` | 0.2 | thumbstick dead zone |
 | `vr_comfortVignette` | 0.5 | how strongly the comfort vignette narrows your view, from 0 (off) to 1 (a black edge around a 60 degree clear centre) |
 | `vr_roomScale` | 1 | 1 your character follows your steps about the room, 0 it stays put |
 | `vr_physicalCrouch` | 1 | 1 crouching in your room crouches your character, 0 only the button does |
 | `vr_headOffsetLimit` | 16 | how far you can lean from your character before the view stops (game units) |
 
-Use `vr_recenter` to make your current position and direction the front. It
-helps to bind it to a key, for example `bind F12 vr_recenter`.
+Enter `vr_recenter` to make your current position and direction the front. It
+helps to bind it to a key, for example `bind F12 vr_recenter`. Your headset's
+own recenter (for example holding the Oculus button) does the same, at the
+moment the headset applies it, so the view doesn't jump.
+
+### Seated or standing
+
+**Play Space** on the Virtual Reality tab (`vr_playSpace`) decides where your
+height is measured from:
+
+- **Standing** measures your height from the floor your headset knows. Your
+  character's eyes match yours when you stand up straight, so recentring while
+  you crouch, sit or lean only turns and moves the front; it never moves the
+  floor. openQ4 learns your standing eye height the first time it recentres. To
+  measure it again, stand up straight and enter `vr_calibrateHeight`, or set it
+  in metres with `vr_standingHeight`.
+- **Seated** measures your height from where you recentred: wherever your head
+  is then becomes standing height, which suits playing in a chair.
+- **Automatic**, the default, plays standing when your headset knows where the
+  floor is and seated when it doesn't.
+
+If you choose Standing and your runtime knows no floor, openQ4 tells you and
+plays seated. `vr_status` shows the play space in use, your standing eye height
+and the size of your play area.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `vr_playSpace` | 0 | 0 automatic, 1 seated, 2 standing |
+| `vr_standingHeight` | 0 | standing play: your eye height above the floor in metres; 0 learns it at the next recenter |
 
 ## Display
 
@@ -179,12 +218,30 @@ helps to bind it to a key, for example `bind F12 vr_recenter`.
 | `vr_screenDistance` | 2.5 | menu and cinematic screen distance in metres |
 | `vr_screenWidth` | 3.0 | menu and cinematic screen width in metres |
 | `vr_mirror` | 1 | desktop window: 0 black, 1 left eye, 2 the floating screen |
+| `vr_refreshRate` | 0 | **Not in 0.14.1:** headset refresh rate in Hz, where the headset lets a game choose (Meta Quest, also over Link): the fastest rate it offers up to this; 0 keeps the headset's own |
+| `vr_performanceLevel` | 3 | **Not in 0.14.1:** CPU and GPU clocks the headset holds, where it lets a game choose (Meta Quest): 1 power savings, 2 sustained low, 3 sustained high, 0 leaves it to the headset from the next `vr_restart` |
+
+**Not in 0.14.1:** a faster refresh rate is smoother but leaves less time for
+each frame; if the game can't keep up, the headset fills in frames and motion
+looks less steady. `vr_status` lists the rate in use and any heat warning the
+headset reports. Most PC runtimes offer neither setting, and then both do
+nothing.
 
 The floating screen and the HUD take the shape of the game window, so menus
-look the same as on your monitor.
+look the same as on your monitor. Mirrors and other reflective surfaces show
+each eye its own reflection.
 
-Temporal anti-aliasing and dynamic resolution switch themselves off in VR.
-Use MSAA (`r_multiSamples`) or SMAA instead.
+Multiplayer objective markers show flag bases and DeadZone zones on the HUD.
+Their symbols show status, with distance as the only text. They follow your
+head rather than your aim, keep to the HUD's size, distance and height, and
+point from the HUD's edge when off-screen. `hud_objectiveMarkers 0` hides them.
+
+Temporal anti-aliasing works in VR when you turn it on with `r_temporalAA 1`:
+each eye keeps its own history, so edges settle in both eyes without blurring
+into each other, and a fast head turn starts afresh instead of smearing. The
+automatic setting (`r_temporalAA 2`) leaves it off in VR, because the headset
+already renders at its own resolution. Dynamic resolution stays off in VR. MSAA
+(`r_multiSamples`) and SMAA work as well.
 
 ## Weapon position
 
@@ -199,46 +256,89 @@ still doesn't sit naturally, nudge it relative to the controller:
 | `vr_weaponOffsetZ` | 0 | up |
 | `vr_weaponPitch` | 0 | tilt in degrees; positive tilts down |
 
-If you played an earlier VR build, its offsets of -5 and -3 would push the gun
-out of your hand, so openQ4 resets that pair to 0 once at startup.
+If you played an earlier openQ4 VR build, its old offsets of -5 and -3 push the
+gun out of your hand, so openQ4 resets that pair to 0 once at startup.
 
 ## Vehicles and turrets
 
-In single player the hovertank, the walker and the mounted guns surround you
-in stereo like everything else. You sit at the point the turret turns about,
-and it turns after your head: look where you want to shoot, and the gun or
-the walker's cockpit follows at its own speed while you stay put. Pull the
-trigger to fire. The laser dot shows where the shots will land, and each shot
-kicks in your weapon hand. The left stick drives the way the vehicle faces.
+In single player the hovertank, the walker and the mounted guns surround you in
+3D like everything else. You sit at the point the turret turns about, and it
+turns after your head: look where you want to shoot, and the gun or the
+walker's cockpit follows at its own speed while you stay put. Pull the trigger
+to fire. The laser dot shows where shots will land, and each shot kicks in your
+weapon hand. The left stick drives the way the vehicle faces.
+
 A vehicle that turns under you, such as a walker turning on the spot, turns
-your view with it, and the comfort vignette darkens the edges of your view
-while a vehicle moves you. Scripted rides seat you the same way, from the
-tram's rear gun to the drop pods. Your view stays level whatever the ride
-does, so a pod swung nose-up into its launch tube turns around you instead
-of tipping you onto your back.
+your view with it, and the comfort vignette darkens the edges of your view while
+a vehicle moves you. Scripted rides seat you the same way, from the tram's rear
+gun to the drop pods. Your view stays level whatever the ride does, so a pod
+swung nose-up into its launch tube turns around you instead of tipping you onto
+your back. A save made in a vehicle or turret seat loads with you facing along
+its sights, as when you climbed in.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `vr_vehicleStereo` | 1 | 1 vehicles and turrets in stereo, turned by your head; 0 on the floating screen, aimed with the controller |
+| `vr_vehicleStereo` | 1 | 1 vehicles and turrets in 3D, turned by your head; 0 on the floating screen, aimed with the controller |
 
 ## Multiplayer
 
-VR players can join any openQ4 server. Your aim reaches the server the same
-way a mouse's does, so servers need no changes. In multiplayer, shots leave
-from your eyes along your controller's aim; in single player they leave from
-the gun in your hand.
+VR players can join any openQ4 server running the same version. Your aim
+reaches the server the way a mouse's does. In multiplayer, shots leave from your
+eyes along your controller's aim; in single player they leave from the gun in
+your hand. Damage numbers rise on the HUD from the player you hit.
 
-## Troubleshooting
+Servers older than 0.14.1 can leave your shots a fixed angle above or below the
+laser after you respawn or teleport. 0.14.1 servers keep shots on the laser.
 
-Enter `vr_status` in the console to see the runtime, headset, session state
-and resolution openQ4 is using. `vr_debug 1` logs session events.
+## Meta Quest without a PC
 
-- **"no runtime is available"**: no OpenXR runtime is installed or active.
-  Set one as active in its own settings, for example in SteamVR under
-  Settings > OpenXR.
-- **"does not support OpenGL"**: the active runtime can't render OpenGL games.
-  Switch to SteamVR or Meta Quest Link.
-- **"VR needs the OpenGL renderer"**: set `r_renderApi gl` and restart. On a
-  Linux Wayland desktop, also start openQ4 with `OPENQ4_FORCE_X11=1`.
-- **The image looks washed out**: the runtime didn't offer an sRGB image
-  format. Report your headset and runtime.
+> **Not in 0.14.1.** It arrives in the next release.
+
+openQ4's Android version can also be built as a **standalone Meta Quest app**
+(Quest 2, Quest Pro, Quest 3 and 3S). Setup, where you add your Quake 4 files,
+opens as a flat window in the headset; the game then starts in VR with the
+touch controls off, and you play with the Touch controllers as described above.
+
+This build is **not published yet** and **no headset has run it**: it has only
+been tried in Android's emulator with openQ4's simulated headset. Expect rough
+edges once it reaches real headsets, especially in frame rate, since the Quest
+draws both eyes on a phone-class graphics chip.
+
+## Troubleshooting and diagnostics
+
+Enter `vr_status` in the console to see the runtime, headset, session state,
+resolution and refresh rate openQ4 is using. `vr_debug 1` logs session events.
+
+- **"no runtime is available"**: no OpenXR runtime is installed or active. Set
+  one as active in its own settings, for example in SteamVR under
+  **Settings → OpenXR**.
+- **"supports neither OpenGL nor Vulkan"**: the active runtime can't draw with
+  either. Switch to SteamVR or Meta Quest Link.
+- **"does not support Vulkan"** or **"does not support OpenGL"**: switch to
+  the other renderer in **Settings → Display → Rendering Backend** (or set
+  `r_renderApi gl` or `r_renderApi vulkan`) and restart.
+- **"cannot bind it ... native Wayland"**: your runtime can't use OpenGL on a
+  Wayland desktop. Use `r_renderApi vulkan`, or start openQ4 with
+  `OPENQ4_FORCE_X11=1`.
+- **"the runtime did not create the Vulkan renderer's device"**: the runtime
+  refused to set up Vulkan for your headset, so VR stays off; `vr_restart` tries
+  again.
+- **The image looks washed out**: the runtime didn't offer the colour format
+  openQ4 needs (sRGB). Report your headset and runtime.
+
+Screenshots, saves and demos:
+
+- The ordinary `screenshot` command captures the desktop view during VR play.
+  On OpenGL only, you can capture the last frame of one eye with
+  `screenshot image _vrEyeColor0 "screenshots/vr-left.tga"` (`_vrEyeColor1` for
+  the right eye), or the HUD with
+  `screenshot image _vrScreenColor "screenshots/vr-hud.tga"`.
+- A checkpoint's picture in the load menu shows your left eye's view, whatever
+  the desktop window shows.
+- A demo recorded in VR (`recordDemo`) plays back flat, the way the desktop
+  window shows VR: your left eye and the HUD, without the laser dot or the
+  comfort vignette. Screen fades are not recorded.
+
+Screens in the world are drawn once per frame for both eyes, which saves
+processor time without changing what you see; `r_vrStereoGuiShare 0` draws them
+for each eye separately if you suspect a problem there.

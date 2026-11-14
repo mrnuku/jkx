@@ -2,10 +2,10 @@
 // Preserves jmemnobs semantics, adding per-decoder accounting for memory tools.
 #define JPEG_INTERNALS
 extern "C" {
-#include "jpeg-6/jinclude.h"
-#include "jpeg-6/jpeglib.h"
-#include "jpeg-6/jmemsys.h"
-#include "jpeg-6/jerror.h"
+#include "../external/jpeg-6/jinclude.h"
+#include "../external/jpeg-6/jpeglib.h"
+#include "../external/jpeg-6/jmemsys.h"
+#include "../external/jpeg-6/jerror.h"
 }
 #include "JpegMemoryBudget.h"
 

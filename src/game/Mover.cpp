@@ -19,20 +19,25 @@ static const char *guiBinaryMoverStates[] = {
 static const float OPENQ4_TURBO_MOVER_SPEED_SCALE = 2.0f;
 static const char *const JKX_CRYSTAL_BREAK_EFFECT		= "effects/jk2/jkx_base_crystal_break";
 
-static bool OpenQ4_TurboMoversActive( void ) {
-	return OpenQ4_TurboModeActive();
+// openQ4: a plain func_mover keeps its authored timing in turbo mode. It exists to
+// be choreographed by map scripts, and they time their own waits and actors against
+// it: hangar1's Viper Squad lift arrived before Tech Li's scripted turn finished, so
+// the release came first and he was left in a scripted idle for good (#184). Doors,
+// platforms, elevators and the other mover classes are still sped up.
+static bool OpenQ4_TurboMoversActive( const idEntity *mover ) {
+	return OpenQ4_TurboModeActive() && mover->GetType() != &idMover::GetClassType();
 }
 
-static float OpenQ4_TurboMoverSpeed( float speed ) {
-	return OpenQ4_TurboMoversActive() ? speed * OPENQ4_TURBO_MOVER_SPEED_SCALE : speed;
+static float OpenQ4_TurboMoverSpeed( const idEntity *mover, float speed ) {
+	return OpenQ4_TurboMoversActive( mover ) ? speed * OPENQ4_TURBO_MOVER_SPEED_SCALE : speed;
 }
 
-static float OpenQ4_TurboMoverSeconds( float seconds ) {
-	return OpenQ4_TurboMoversActive() ? seconds / OPENQ4_TURBO_MOVER_SPEED_SCALE : seconds;
+static float OpenQ4_TurboMoverSeconds( const idEntity *mover, float seconds ) {
+	return OpenQ4_TurboMoversActive( mover ) ? seconds / OPENQ4_TURBO_MOVER_SPEED_SCALE : seconds;
 }
 
-static int OpenQ4_TurboMoverMilliseconds( int milliseconds ) {
-	if ( !OpenQ4_TurboMoversActive() || milliseconds <= 1 ) {
+static int OpenQ4_TurboMoverMilliseconds( const idEntity *mover, int milliseconds ) {
+	if ( !OpenQ4_TurboMoversActive( mover ) || milliseconds <= 1 ) {
 		return milliseconds;
 	}
 
@@ -296,7 +301,7 @@ void idMover::Restore( idRestoreGame *savefile ) {
 	int savedStage;
 	bool hasSpline = false;
 
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	RestorePhysics( &physicsObj );
 
 	if ( savefile->GetOpenQ4SaveGameCompatibilityVersion() >= OPENQ4_SAVEGAME_TYPED_COMPATIBILITY_VERSION ) {
@@ -434,10 +439,10 @@ void idMover::Spawn( void ) {
 	deceltime		= 1000.0f * spawnArgs.GetFloat( "decel_time", "0" );
 	move_time		= 1000.0f * spawnArgs.GetFloat( "move_time", "1" );	// safe default value
 	move_speed		= spawnArgs.GetFloat( "move_speed", "0" );
-	acceltime		= OpenQ4_TurboMoverMilliseconds( acceltime );
-	deceltime		= OpenQ4_TurboMoverMilliseconds( deceltime );
-	move_time		= OpenQ4_TurboMoverMilliseconds( move_time );
-	move_speed		= OpenQ4_TurboMoverSpeed( move_speed );
+	acceltime		= OpenQ4_TurboMoverMilliseconds( this, acceltime );
+	deceltime		= OpenQ4_TurboMoverMilliseconds( this, deceltime );
+	move_time		= OpenQ4_TurboMoverMilliseconds( this, move_time );
+	move_speed		= OpenQ4_TurboMoverSpeed( this, move_speed );
 
 	spawnArgs.GetFloat( "damage" , "0", damage );
 
@@ -1343,7 +1348,7 @@ void idMover::Event_SetMoveSpeed( float speed ) {
 		gameLocal.Error( "Cannot set speed less than or equal to 0." );
 	}
 
-	move_speed = OpenQ4_TurboMoverSpeed( speed );
+	move_speed = OpenQ4_TurboMoverSpeed( this, speed );
 	move_time = 0;			// move_time is calculated for each move when move_speed is non-0
 }
 
@@ -1358,7 +1363,7 @@ void idMover::Event_SetMoveTime( float time ) {
 	}
 
 	move_speed = 0;
-	move_time = OpenQ4_TurboMoverMilliseconds( SEC2MS( time ) );
+	move_time = OpenQ4_TurboMoverMilliseconds( this, SEC2MS( time ) );
 }
 
 /*
@@ -1371,7 +1376,7 @@ void idMover::Event_SetAccellerationTime( float time ) {
 		gameLocal.Error( "Cannot set acceleration time less than 0." );
 	}
 
-	acceltime = OpenQ4_TurboMoverMilliseconds( SEC2MS( time ) );
+	acceltime = OpenQ4_TurboMoverMilliseconds( this, SEC2MS( time ) );
 }
 
 /*
@@ -1384,7 +1389,7 @@ void idMover::Event_SetDecelerationTime( float time ) {
 		gameLocal.Error( "Cannot set deceleration time less than 0." );
 	}
 
-	deceltime = OpenQ4_TurboMoverMilliseconds( SEC2MS( time ) );
+	deceltime = OpenQ4_TurboMoverMilliseconds( this, SEC2MS( time ) );
 }
 
 /*
@@ -1621,7 +1626,7 @@ void idMover::Event_MoveAccelerateTo( float speed, float time ) {
 
 	dir = physicsObj.GetLinearVelocity();
 	v = dir.Normalize();
-	speed = OpenQ4_TurboMoverSpeed( speed );
+	speed = OpenQ4_TurboMoverSpeed( this, speed );
 
 	// if not moving already
 	if ( v == 0.0f ) {
@@ -1633,7 +1638,7 @@ void idMover::Event_MoveAccelerateTo( float speed, float time ) {
 		return;
 	}
 
-	at = OpenQ4_TurboMoverMilliseconds( SEC2MS( time ) );
+	at = OpenQ4_TurboMoverMilliseconds( this, SEC2MS( time ) );
 
 	lastCommand	= MOVER_MOVING;
 
@@ -1665,7 +1670,7 @@ void idMover::Event_MoveDecelerateTo( float speed, float time ) {
 
 	dir = physicsObj.GetLinearVelocity();
 	v = dir.Normalize();
-	speed = OpenQ4_TurboMoverSpeed( speed );
+	speed = OpenQ4_TurboMoverSpeed( this, speed );
 
 	// if not moving already
 	if ( v == 0.0f ) {
@@ -1677,7 +1682,7 @@ void idMover::Event_MoveDecelerateTo( float speed, float time ) {
 		return;
 	}
 
-	dt = OpenQ4_TurboMoverMilliseconds( SEC2MS( time ) );
+	dt = OpenQ4_TurboMoverMilliseconds( this, SEC2MS( time ) );
 
 	lastCommand	= MOVER_MOVING;
 
@@ -1791,7 +1796,7 @@ idMover::Event_Bob
 void idMover::Event_Bob( float speed, float phase, idVec3 &depth ) {
 	idVec3 org;
 
-	speed = OpenQ4_TurboMoverSeconds( speed );
+	speed = OpenQ4_TurboMoverSeconds( this, speed );
 	physicsObj.GetLocalOrigin( org );
 	physicsObj.SetLinearExtrapolation( extrapolation_t(EXTRAPOLATION_DECELSINE|EXTRAPOLATION_NOSTOP), speed * 1000 * phase, speed * 500, org, depth * 2.0f, vec3_origin );
 }
@@ -1806,7 +1811,7 @@ void idMover::Event_Sway( float speed, float phase, idAngles &depth ) {
 	float duration;
 
 	physicsObj.GetLocalAngles( ang );
-	speed = OpenQ4_TurboMoverSpeed( speed );
+	speed = OpenQ4_TurboMoverSpeed( this, speed );
 	assert ( speed > 0.0f );
 	duration = idMath::Sqrt( depth[0] * depth[0] + depth[1] * depth[1] + depth[2] * depth[2] ) / speed;
 	angSpeed = depth / ( duration * idMath::SQRT_1OVER2 );
@@ -3487,7 +3492,7 @@ void idMover_Binary::Restore( idRestoreGame *savefile ) {
 		buddies.Append( temp );
 	}
 
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	RestorePhysics( &physicsObj );
 
 	savefile->ReadInt( areaPortal );
@@ -3681,21 +3686,6 @@ void idMover_Binary::SetMoverState( moverState_t newstate, int time ) {
 	move_thread = 0;
 	delta = pos2 - pos1;
 
-	if ( ( name == "func_door_63" ) || ( name == "func_door_64" ) ) {
-		const idVec3 currentOrigin = GetPhysics()->GetOrigin();
-		gameLocal.Printf(
-			"DBG door setstate name='%s' state=%d time=%d duration=%d pos1=(%.1f %.1f %.1f) pos2=(%.1f %.1f %.1f) delta=(%.1f %.1f %.1f) current=(%.1f %.1f %.1f)\n",
-			name.c_str(),
-			static_cast<int>( newstate ),
-			time,
-			duration,
-			pos1.x, pos1.y, pos1.z,
-			pos2.x, pos2.y, pos2.z,
-			delta.x, delta.y, delta.z,
-			currentOrigin.x, currentOrigin.y, currentOrigin.z
-		);
-	}
-
 	UpdateMoverSound( newstate );
 
 	stateStartTime = time;
@@ -3755,16 +3745,6 @@ idMover_Binary::Enable
 ================
 */
 void idMover_Binary::Enable( bool b ) {
-	if ( ( name == "func_door_63" ) || ( name == "func_door_64" ) ) {
-		gameLocal.Printf(
-			"DBG door enable name='%s' from=%d to=%d state=%d now=%d\n",
-			name.c_str(),
-			enabled ? 1 : 0,
-			b ? 1 : 0,
-			GetMoverState(),
-			gameLocal.time
-		);
-	}
 	enabled = b;
 }
 
@@ -4278,10 +4258,10 @@ void idMover_Binary::InitSpeed( idVec3 &mpos1, idVec3 &mpos2, float mspeed, floa
 	pos1		= mpos1;
 	pos2		= mpos2;
 
-	accelTime	= idPhysics::SnapTimeToPhysicsFrame( SEC2MS( OpenQ4_TurboMoverSeconds( maccelTime ) ) );
-	decelTime	= idPhysics::SnapTimeToPhysicsFrame( SEC2MS( OpenQ4_TurboMoverSeconds( mdecelTime ) ) );
+	accelTime	= idPhysics::SnapTimeToPhysicsFrame( SEC2MS( OpenQ4_TurboMoverSeconds( this, maccelTime ) ) );
+	decelTime	= idPhysics::SnapTimeToPhysicsFrame( SEC2MS( OpenQ4_TurboMoverSeconds( this, mdecelTime ) ) );
 
-	speed		= OpenQ4_TurboMoverSpeed( mspeed ? mspeed : 100 );
+	speed		= OpenQ4_TurboMoverSpeed( this, mspeed ? mspeed : 100 );
 
 	// calculate time to reach second position from speed
 	move = pos2 - pos1;
@@ -4312,10 +4292,10 @@ void idMover_Binary::InitTime( idVec3 &mpos1, idVec3 &mpos2, float mtime, float 
 	pos1		= mpos1;
 	pos2		= mpos2;
 
-	accelTime	= idPhysics::SnapTimeToPhysicsFrame( SEC2MS( OpenQ4_TurboMoverSeconds( maccelTime ) ) );
-	decelTime	= idPhysics::SnapTimeToPhysicsFrame( SEC2MS( OpenQ4_TurboMoverSeconds( mdecelTime ) ) );
+	accelTime	= idPhysics::SnapTimeToPhysicsFrame( SEC2MS( OpenQ4_TurboMoverSeconds( this, maccelTime ) ) );
+	decelTime	= idPhysics::SnapTimeToPhysicsFrame( SEC2MS( OpenQ4_TurboMoverSeconds( this, mdecelTime ) ) );
 
-	duration	= idPhysics::SnapTimeToPhysicsFrame( SEC2MS( OpenQ4_TurboMoverSeconds( mtime ) ) );
+	duration	= idPhysics::SnapTimeToPhysicsFrame( SEC2MS( OpenQ4_TurboMoverSeconds( this, mtime ) ) );
 	if ( duration <= 0 ) {
 		duration = 1;
 	}
@@ -4687,19 +4667,6 @@ void idDoor::Spawn( void ) {
 	enabled = true;
 	blocked = false;
 
-	if ( ( name == "func_door_63" ) || ( name == "func_door_64" ) ) {
-		gameLocal.Printf(
-			"DBG door spawn name='%s' team='%s' locked=%d noTouch=%d moveMaster='%s' triggerSize=%.1f clipWorld=%d\n",
-			name.c_str(),
-			team.c_str(),
-			spawnArgs.GetInt( "locked" ),
-			noTouch ? 1 : 0,
-			moveMaster ? moveMaster->name.c_str() : "<null>",
-			triggersize,
-			GetClipWorld()
-		);
-	}
-	
 // RAVEN BEGIN
 // bdube: added
 	// Instruct ai to avoid standing in doors
@@ -4717,7 +4684,6 @@ idDoor::Think
 void idDoor::Think( void ) {
 	idVec3 masterOrigin;
 	idMat3 masterAxis;
-	static int doorThinkDebugCount = 0;
 
 	idMover_Binary::Think();
 
@@ -4735,17 +4701,6 @@ void idDoor::Think( void ) {
 // ddynerman: multiple clip worlds
 				sndTrigger->Link( this, 0, masterOrigin + localTriggerOrigin * masterAxis, localTriggerAxis * masterAxis );
 // RAVEN END
-			}
-			if ( trigger && ( ( name == "func_door_63" ) || ( name == "func_door_64" ) ) && ( doorThinkDebugCount < 24 ) ) {
-				const idBounds b = trigger->GetAbsBounds();
-				gameLocal.Printf(
-					"DBG door thinkTrigger name='%s' now=%d boundsMins=(%.1f %.1f %.1f) boundsMaxs=(%.1f %.1f %.1f)\n",
-					name.c_str(),
-					gameLocal.time,
-					b[0].x, b[0].y, b[0].z,
-					b[1].x, b[1].y, b[1].z
-				);
-				doorThinkDebugCount++;
 			}
 		}
 	}
@@ -4883,17 +4838,6 @@ idDoor::Use
 */
 void idDoor::Use( idEntity *other, idEntity *activator ) {
 	const bool requirementMet = gameLocal.RequirementMet( activator, requirement, removeItem );
-	if ( ( name == "func_door_63" ) || ( name == "func_door_64" ) ) {
-		gameLocal.Printf(
-			"DBG door use name='%s' requirementMet=%d requirement='%s' locked=%d noTouch=%d state=%d\n",
-			name.c_str(),
-			requirementMet ? 1 : 0,
-			requirement.c_str(),
-			IsLocked(),
-			IsNoTouch() ? 1 : 0,
-			GetMoverState()
-		);
-	}
 	if ( requirementMet ) {
 		if ( syncLock.Length() ) {
 			idEntity *sync = gameLocal.FindEntity( syncLock );
@@ -5157,16 +5101,6 @@ void idDoor::Event_SpawnDoorTrigger( void ) {
 
 	MatchActivateTeam( moverState, gameLocal.time );
 
-	if ( ( name == "func_door_63" ) || ( name == "func_door_64" ) ) {
-		const idBounds triggerBounds = trigger ? trigger->GetAbsBounds() : idBounds();
-		gameLocal.Printf(
-			"DBG door triggerSpawn name='%s' triggerId=%d boundsMins=(%.1f %.1f %.1f) boundsMaxs=(%.1f %.1f %.1f)\n",
-			name.c_str(),
-			trigger ? trigger->GetId() : -1,
-			triggerBounds[0].x, triggerBounds[0].y, triggerBounds[0].z,
-			triggerBounds[1].x, triggerBounds[1].y, triggerBounds[1].z
-		);
-	}
 }
 
 /*
@@ -5334,35 +5268,10 @@ void idDoor::Event_Touch( idEntity *other, trace_t *trace ) {
 	idBounds	bounds;
 
 	if ( !enabled ) {
-		if ( ( name == "func_door_63" ) || ( name == "func_door_64" ) ) {
-			gameLocal.Printf(
-				"DBG door touchIgnoredDisabled name='%s' by='%s' state=%d locked=%d noTouch=%d now=%d\n",
-				name.c_str(),
-				other ? other->name.c_str() : "<null>",
-				GetMoverState(),
-				IsLocked(),
-				IsNoTouch() ? 1 : 0,
-				gameLocal.time
-			);
-		}
 		return;
 	}
 
 	if ( trigger && trace->c.id == trigger->GetId() ) {
-		if ( ( name == "func_door_63" ) || ( name == "func_door_64" ) ) {
-			gameLocal.Printf(
-				"DBG door touch name='%s' by='%s' triggerId=%d state=%d locked=%d noTouch=%d enabled=%d doorWorld=%d otherWorld=%d\n",
-				name.c_str(),
-				other ? other->name.c_str() : "<null>",
-				trace->c.id,
-				GetMoverState(),
-				IsLocked(),
-				IsNoTouch() ? 1 : 0,
-				enabled ? 1 : 0,
-				GetClipWorld(),
-				other ? other->GetClipWorld() : -1
-			);
-		}
 		if ( !IsNoTouch() && !IsLocked() && GetMoverState() != MOVER_1TO2 ) {
 // RAVEN BEGIN
 // abahr: allowing animated door frames
@@ -5447,16 +5356,6 @@ void idDoor::Event_Activate( idEntity *activator ) {
 		spawnArgs.SetBool( "jkx_supply_opened", true );
 		fl.usable = false;
 		StartSound( "snd_jkx_supply_pass", SND_CHANNEL_ANY, 0, false, NULL );
-	}
-
-	if ( ( name == "func_door_63" ) || ( name == "func_door_64" ) ) {
-		gameLocal.Printf(
-			"DBG door activate name='%s' activator='%s' locked=%d state=%d\n",
-			name.c_str(),
-			activator ? activator->name.c_str() : "<null>",
-			IsLocked(),
-			GetMoverState()
-		);
 	}
 
 	if ( spawnArgs.GetInt( "locked" ) ) {
@@ -5904,7 +5803,7 @@ idMover_Periodic::Restore
 ===============
 */
 void idMover_Periodic::Restore( idRestoreGame *savefile ) {
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	savefile->ReadFloat( damage );
 
 	RestorePhysics( &physicsObj );
@@ -6091,7 +5990,7 @@ void idRotater::Event_Activate( idEntity *activator ) {
 	if ( !spawnArgs.GetBool( "rotate" ) ) {
 		spawnArgs.Set( "rotate", "1" );
 		spawnArgs.GetFloat( "speed", "100", speed );
-		speed = OpenQ4_TurboMoverSpeed( speed );
+		speed = OpenQ4_TurboMoverSpeed( this, speed );
 		spawnArgs.GetBool( "x_axis", "0", x_axis );
 		spawnArgs.GetBool( "y_axis", "0", y_axis );
 		
@@ -6148,8 +6047,8 @@ void idBobber::Spawn( void ) {
 	spawnArgs.GetFloat( "phase", "0", phase );
 	spawnArgs.GetBool( "x_axis", "0", x_axis );
 	spawnArgs.GetBool( "y_axis", "0", y_axis );
-	speed = OpenQ4_TurboMoverSeconds( speed );
-	phase = OpenQ4_TurboMoverSeconds( phase );
+	speed = OpenQ4_TurboMoverSeconds( this, speed );
+	phase = OpenQ4_TurboMoverSeconds( this, phase );
 
 	// set the axis of bobbing
 	delta = vec3_origin;
@@ -6232,8 +6131,8 @@ void idPendulum::Spawn( void ) {
 			freq = 1 / ( idMath::TWO_PI ) * idMath::Sqrt( g_gravity.GetFloat() / ( 3 * length ) );
 		}
 	}
-	freq = OpenQ4_TurboMoverSpeed( freq );
-	phase = OpenQ4_TurboMoverSeconds( phase );
+	freq = OpenQ4_TurboMoverSpeed( this, freq );
+	phase = OpenQ4_TurboMoverSeconds( this, phase );
 
 	physicsObj.SetSelf( this );
 // RAVEN BEGIN
@@ -6324,7 +6223,7 @@ void idRiser::Event_Activate( idEntity *activator ) {
 
 		spawnArgs.GetFloat( "time", "4", time );
 		spawnArgs.GetFloat( "height", "32", height );
-		time = OpenQ4_TurboMoverSeconds( time );
+		time = OpenQ4_TurboMoverSeconds( this, time );
 
 		delta = vec3_origin;
 		delta[ 2 ] = height;
@@ -6361,7 +6260,7 @@ rvConveyor::Spawn
 */
 void rvConveyor::Spawn ( void ) {
 	spawnArgs.GetFloat ( "speed", "100", moveSpeed );
-	moveSpeed = OpenQ4_TurboMoverSpeed( moveSpeed );
+	moveSpeed = OpenQ4_TurboMoverSpeed( this, moveSpeed );
 	
 	float angle;
 	if ( spawnArgs.GetFloat ( "moveAngle", "0", angle ) ) {

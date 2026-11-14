@@ -82,6 +82,8 @@ struct CVar {bool value=false;bool GetBool() const{return value;}} ui_retainedSy
 enum {SE_NONE=0,INHIBIT_SESSION=1};
 struct sysEvent_t {int evType=SE_NONE;};
 using HandleGuiCommand_t=bool (*)(const char*);
+typedef enum {RETAINED_SUBPAGE_CAMPAIGN,RETAINED_SUBPAGE_ARENA,RETAINED_SUBPAGE_CREATE_SERVER,RETAINED_SUBPAGE_JOIN_GAME,
+    RETAINED_SUBPAGE_SETTINGS_CONTROLS,RETAINED_SUBPAGE_SETTINGS_GAME,RETAINED_SUBPAGE_SETTINGS_AUDIO,RETAINED_SUBPAGE_SETTINGS_SYSTEM} retainedSubpage_t;
 struct Sound {
     bool paused=true;
     int unpauses=0;
@@ -125,7 +127,7 @@ struct Manager {
     std::function<void(idUserInterface*)> onLoad,onFree;
     idUserInterface* Make(const char* path){storage.push_back(std::make_unique<idUserInterface>(path));return storage.back().get();}
     idUserInterface* FindGui(const char* path,bool load,bool unique,bool forceShared) {
-        CHECK(std::string(path)=="guis/menu/settings/system.q4ui" && load && unique && !forceShared);++loads;
+        CHECK(std::string(path)=="guis/menu/settings/system.rui" && load && unique && !forceShared);++loads;
         events.push_back("load");if(missing)return nullptr;
         auto* gui=Make(path);gui->valid=valid;if(onLoad)onLoad(gui);return gui;
     }
@@ -139,7 +141,7 @@ static bool RetainedUI_IsOpen(){return preview;}
 static void RetainedUI_Close(){preview=false;}
 static void RetainedUI_FrameInput(){CHECK(false);}
 static bool UI_RetainedSettingsDocument(idUserInterface* gui){CHECK(gui && !gui->active);return gui->valid;}
-static bool UI_IsRetainedPath(const char* qpath){const std::string p=qpath?qpath:"";return p.size()>=5&&p.compare(p.size()-5,5,".q4ui")==0;}
+static bool UI_IsRetainedPath(const char* qpath){const std::string p=qpath?qpath:"";return p.size()>=4&&p.compare(p.size()-4,4,".rui")==0;}
 static bool UI_RetainedSettingsCanReturn(idUserInterface* gui){CHECK(gui && !gui->retired);return gui->canReturn;}
 static int menuProfileSaveVarsMsec=0,menuProfileMainVarsMsec=0;
 static int Sys_Milliseconds(){return 10;}
@@ -155,6 +157,8 @@ struct idSessionLocal {
     bool OpenSystemSettings();bool ReturnSystemSettings();void CloseSystemSettings();void ReportSystemSettings();
     bool RetainedSystemAvailable() const;void OpenSystemSettingsRoute(bool fromMultiplayer);
     void SetGUI(idUserInterface*,HandleGuiCommand_t);void ExitMenu();void GuiFrameEvents();
+    // idSessionLocal::GuiFrameEvents consumes an Android app suspension first; no desktop harness has one.
+    void HandleAppResume(bool) {}
     void SetPlayingSoundWorld();void SetPlayingSoundWorld(Sound* sound){requestedSoundWorld=sound;}
     bool IsMultiplayer(){return multiplayer;}
     // The session's stock fallback (qualified by ui_retained_gate.py): a page that
@@ -167,8 +171,21 @@ struct idSessionLocal {
     // Retained home screens are outside this route: they never present in these scenarios.
     idUserInterface* guiRetainedHome=nullptr;int retainedHomeUpdates=0;
     void UpdateRetainedHome(){++retainedHomeUpdates;}void RetainedHomeFrameEvent(){CHECK(guiRetainedHome==nullptr);}
-    void UpdateRetainedSubpage(){}void UpdateRetainedPage(){}void UpdateRetainedMultiplayerPage(){}void UpdateRetainedJoinGame(){}void UpdateBrowserTooltip(){}void PrecacheRetainedLevelshots(bool){}idUserInterface* guiRetainedLoad=nullptr,*guiRetainedSave=nullptr;
+    void UpdateRetainedSubpage(){}void UpdateRetainedPage(){}void UpdateRetainedMultiplayerPage(){}void UpdateRetainedJoinGame(){}void UpdateRetainedNotices(){}void UpdateRetainedSettingsPage(){}void PrefetchRetainedNextPages(){}void UpdateBrowserTooltip(){}void PrecacheRetainedLevelshots(bool){}idUserInterface* guiRetainedLoad=nullptr,*guiRetainedSave=nullptr;
+    // The SETTINGS page, whose DISPLAY the page is a sub-page of, and the change
+    // of level its Back climbs out by (qualified by ui_retained_gate.py): each
+    // change is recorded, then begun (the leaving page stays until the
+    // hand-over), or with presentsAtOnce the SETTINGS page presents at once, as
+    // for the stock screen or reduced motion.
+    idUserInterface* guiRetainedSettingsPage=nullptr,*retainedSubpageFrom=nullptr;bool presentsAtOnce=false;
+    struct Subpage{idUserInterface* gui;bool deeper;retainedSubpage_t kind;};std::vector<Subpage> subpages;
+    void BeginRetainedSubpage(idUserInterface* gui,bool deeper,retainedSubpage_t kind) {
+        subpages.push_back({gui,deeper,kind});
+        if(presentsAtOnce)SetGUI(guiRetainedSettingsPage,nullptr);else retainedSubpageFrom=gui;
+    }
+    bool RetainedSettingsParent() const{return guiActive!=nullptr&&(guiActive==guiMainMenu||(guiRetainedSettingsPage!=nullptr&&guiActive==guiRetainedSettingsPage));}
     bool RetainedPageActive() const{return guiActive!=nullptr&&(guiActive==guiRetainedLoad||guiActive==guiRetainedSave);}
+    bool childPage=false;bool RetainedChildPageActive() const{return childPage;}
     // Nor does the multiplayer card, or a loading screen held over a join: these scenarios have no match.
     void UpdateRetainedMultiplayer(){}void RetainedMultiplayerFrameEvent(){}
     idUserInterface* guiLoadingHold=nullptr;void UpdateRetainedLoadingHold(){}
@@ -185,6 +202,7 @@ struct idSessionLocal {
     void TestGUI(const char*){CHECK(false);}
 } sessLocal;
 static void PumpControllerMenuNavigation(idSessionLocal*){}
+static void PumpControllerDetailStick(idSessionLocal*){}
 static void SyncMainMenuSettingsScrollPages(idUserInterface* gui){CHECK(!gui || !gui->retired);}
 static std::vector<std::string> dispatched;
 // The main menu's command handler, where a scenario asks for it: the button's
@@ -222,9 +240,12 @@ MAIN = r'''
 int main(){
     {
         Scenario s;ui_retainedSystem.value=false;CHECK(!s.session.OpenSystemSettings());CHECK(s.manager.loads==0 && s.parent->deactivates==0);
-        // The gate includes the SYSTEM page only once it offers every stock setting and each one works there.
-        ui_retained.value=true;CHECK((RETAINED_SYSTEM_MISSING_SETTINGS[0]!=NULL || RETAINED_SYSTEM_INCOMPLETE_SETTINGS[0]!=NULL) && !s.session.OpenSystemSettings() && s.manager.loads==0);
-        ui_retainedSystem.value=true;CHECK(s.session.OpenSystemSettings() && s.manager.loads==1);CHECK(s.session.ReturnSystemSettings());ui_retained.value=false;
+        // The gate includes the SYSTEM page while it offers every stock setting and each one works there:
+        // with both lists empty ui_retained alone opens it, and with a setting in either only the opt-in does.
+        const bool complete=RETAINED_SYSTEM_MISSING_SETTINGS[0]==NULL && RETAINED_SYSTEM_INCOMPLETE_SETTINGS[0]==NULL;
+        ui_retained.value=true;CHECK(s.session.OpenSystemSettings()==complete && s.manager.loads==(complete?1:0));
+        if(complete)CHECK(s.session.ReturnSystemSettings());
+        ui_retainedSystem.value=true;CHECK(s.session.OpenSystemSettings() && s.manager.loads==(complete?2:1));CHECK(s.session.ReturnSystemSettings());ui_retained.value=false;
         s.manager.loads=0;s.manager.frees=0;s.parent->deactivates=0;
         ui_retainedSystem.value=true;s.session.guiTest=s.parent;CHECK(!s.session.OpenSystemSettings());s.session.guiTest=nullptr;
         preview=true;CHECK(!s.session.OpenSystemSettings());preview=false;
@@ -255,6 +276,54 @@ int main(){
         CHECK(s.session.requestedSoundWorld==&s.menuSound && s.gameSound.paused && s.gameSound.unpauses==0);
         CHECK(!s.session.ReturnSystemSettings());s.session.CloseSystemSettings();CHECK(s.manager.frees==1);
         s.session.ExitMenu();CHECK(s.session.guiActive==nullptr && s.gameSound.unpauses==1 && s.session.requestedSoundWorld==&s.gameSound);
+        CHECK(s.session.subpages.empty()); // The stock settings screen's page returns at once.
+    }
+    {
+        // From the SETTINGS page's DISPLAY the page is a sub-page: Back goes one
+        // level up as the other settings pages' does. The change begins and the
+        // page stays until the hand-over, whose SetGUI of the SETTINGS page
+        // closes it.
+        Scenario s;auto* hub=s.manager.Make("guis/menu/settings.rui");s.parent->active=false;hub->active=true;
+        s.session.guiActive=s.session.guiRetainedSettingsPage=hub;s.session.guiHandle=nullptr;
+        CHECK(s.session.OpenSystemSettings());auto* child=s.session.guiSystem;
+        CHECK(child && child->active && !hub->active && s.session.guiSystemParent==hub && s.manager.loads==1 && s.session.subpages.empty());
+        CHECK(s.session.ReturnSystemSettings() && s.session.subpages.size()==1);
+        CHECK(s.session.subpages[0].gui==child && !s.session.subpages[0].deeper && s.session.subpages[0].kind==RETAINED_SUBPAGE_SETTINGS_SYSTEM);
+        CHECK(s.session.retainedSubpageFrom==child && s.session.guiActive==child && child->active && !child->retired && s.manager.frees==0 && !hub->active);
+        s.session.retainedSubpageFrom=nullptr;s.session.SetGUI(hub,nullptr);
+        CHECK(child->retired && s.manager.frees==1 && hub->active && s.session.guiActive==hub && !s.session.guiSystem && !s.session.guiSystemParent);
+        CHECK(!s.session.ReturnSystemSettings() && s.session.subpages.size()==1);
+        // Escape from the page climbs the same way.
+        CHECK(s.session.OpenSystemSettings());child=s.session.guiSystem;s.session.ExitMenu();
+        CHECK(s.session.subpages.size()==2 && s.session.subpages[1].gui==child && s.session.retainedSubpageFrom==child && child->active);
+    }
+    {
+        // Where the SETTINGS page presents at once (the stock screen, or reduced
+        // motion), Back's change closes the page there and then.
+        Scenario s;auto* hub=s.manager.Make("guis/menu/settings.rui");s.parent->active=false;hub->active=true;
+        s.session.guiActive=s.session.guiRetainedSettingsPage=hub;s.session.guiHandle=nullptr;s.session.presentsAtOnce=true;
+        CHECK(s.session.OpenSystemSettings());auto* child=s.session.guiSystem;
+        CHECK(s.session.ReturnSystemSettings() && s.session.subpages.size()==1 && !s.session.retainedSubpageFrom);
+        CHECK(child->retired && s.manager.frees==1 && hub->active && s.session.guiActive==hub && !s.session.guiSystem);
+    }
+    {
+        // A draft not applied asks first, from the SETTINGS page as from the
+        // stock screen; once settled, the authored dismiss begins the change.
+        Scenario s;auto* hub=s.manager.Make("guis/menu/settings.rui");s.parent->active=false;hub->active=true;
+        s.session.guiActive=s.session.guiRetainedSettingsPage=hub;s.session.guiHandle=nullptr;
+        CHECK(s.session.OpenSystemSettings());auto* child=s.session.guiSystem;child->canReturn=false;
+        child->onBack=[&]{child->close=true;};
+        CHECK(!s.session.ReturnSystemSettings() && child->backs==1 && s.session.subpages.empty() && child->active);
+        child->onBack=[&]{child->canReturn=true;child->close=true;};
+        s.session.ReturnSystemSettings();
+        CHECK(child->backs==2 && s.session.subpages.size()==1 && s.session.retainedSubpageFrom==child && !child->retired && !s.session.systemGuiBackEvent);
+    }
+    {
+        // Opened over the stock settings screen, Back returns there at once,
+        // the SETTINGS page loaded or not.
+        Scenario s;s.session.guiRetainedSettingsPage=s.manager.Make("guis/menu/settings.rui");
+        CHECK(s.session.OpenSystemSettings());auto* child=s.session.guiSystem;
+        CHECK(s.session.ReturnSystemSettings() && child->retired && s.parent->active && s.session.subpages.empty() && !s.session.retainedSubpageFrom);
     }
     {
         Scenario s;s.session.multiplayer=true;CHECK(s.session.OpenSystemSettings());auto* child=s.session.guiSystem;child->canReturn=false;
@@ -280,10 +349,13 @@ int main(){
         CHECK(!s.session.ReturnSystemSettings() && !child->retired);
         {   // A retained front-end screen without a level plays the menu's sounds;
             // a retained screen over a level, such as the death screen, the game's.
-            idUserInterface* active=s.session.guiActive;idUserInterface front("guis/menu/singleplayer.q4ui");
+            idUserInterface* active=s.session.guiActive;idUserInterface front("guis/menu/singleplayer.rui");
             s.session.guiActive=&front;s.session.mapSpawned=false;s.session.SetPlayingSoundWorld();
             CHECK(s.session.requestedSoundWorld==&s.menuSound);
             s.session.mapSpawned=true;s.session.SetPlayingSoundWorld();CHECK(s.session.requestedSoundWorld==&s.gameSound);
+            // A settings sub-page over a level stands in for a main-menu page.
+            s.session.childPage=true;s.session.SetPlayingSoundWorld();CHECK(s.session.requestedSoundWorld==&s.menuSound);
+            s.session.childPage=false;
             s.session.guiActive=active;
         }
         s.session.ExitMenu();CHECK(s.session.guiActive==s.session.guiMsg && s.session.guiMsgRestore==child && !child->retired && s.gameSound.unpauses==0);

@@ -112,6 +112,10 @@ public:
 	bool				IsPortInitialized() { return clientPort.GetPort() != 0; }
 
 	bool				IsActive( void ) const;
+	// Android: the app returned from suspendedMs in the background. A stay
+	// longer than the time-out reconnects at once; after a shorter one the
+	// connection must deliver a fresh packet within net_resumeProbe ms.
+	void				ApplicationResumed( int suspendedMs );
 	int					GetLocalClientNum( void ) const;
 	const netadr_t&		GetServerAddress( void ) const { return serverAddress; }
 	int					GetPrediction( void ) const;
@@ -157,6 +161,13 @@ private:
 	int					connectCandidateCount;
 	int					connectCandidateIndex;		// the candidate in serverAddress
 	int					connectChallengesSent;		// challenges sent to it so far
+	// openQ4: the protocol of the server in serverAddress, from its answer to the
+	// getInfo sent with each challenge. A Quake 4 1.4.x server answers the
+	// challenge itself exactly as an openQ4 server does, game directory included.
+	int					connectInfoRequests;		// getInfo requests sent to it so far
+	bool				connectProtocolKnown;		// it answered with our protocol
+	bool				connectChallengeDeferred;	// a challenge answer awaits that
+	bool				deferredServerInfo;			// connected; the game-init message brings the server info
 	int					serverId;					// server identification
 	int					serverChallenge;			// challenge from server
 	int					serverMessageSequence;		// sequence number of last server message
@@ -175,6 +186,8 @@ private:
 	int					lastConnectTime;			// last time a connect message was sent
 	int					lastEmptyTime;				// last time an empty message was sent
 	int					lastPacketTime;				// last time a packet was received from the server
+	int					resumeProbeTime;			// clientTime a resume began awaiting its first packet, or -1
+	int					resumeReconnectTime;		// Sys_Milliseconds of a resume's reconnect; survives Clear()
 	int					lastSnapshotTime;			// last time a snapshot was received
 
 	int					snapshotSequence;			// sequence number of the last received snapshot
@@ -220,6 +233,7 @@ private:
 	void				ProcessConnectResponseMessage( const netadr_t from, const idBitMsg &msg );
 	void				ProcessDisconnectMessage( const netadr_t from, const idBitMsg &msg );
 	void				ProcessInfoResponseMessage( const netadr_t from, const idBitMsg &msg );
+	bool				CheckConnectServerProtocol( const netadr_t from, int challenge, int protocol );
 	void				ProcessPrintMessage( const netadr_t from, const idBitMsg &msg );
 	void				ProcessRemoteConsole2ChallengeResponse( const netadr_t from, const idBitMsg &msg );
 	void				ProcessRemoteConsole2Complete( const netadr_t from, const idBitMsg &msg );
@@ -240,6 +254,9 @@ private:
 	int					UpdateTime( int clamp );
 	void				ReadLocalizedServerString( const idBitMsg &msg, char* out, int maxLen );
 	bool				CheckTimeout( void );
+	bool				CheckResume( void );
+	void				ResumeReconnect( const char *reason );
+	bool				StaleDisconnectAfterResume( void ) const;
 	void				ProcessDownloadInfoMessage( const netadr_t from, const idBitMsg &msg );
 	int					GetDownloadRequest( const int checksums[ MAX_PURE_PAKS ], int count, int gamePakChecksum );
 	void				ClearRemoteConsoleRequest( void );

@@ -103,6 +103,21 @@ idAI::GetDebugInfo
 void idAI::GetDebugInfo ( debugInfoProc_t proc, void* userData ) {
 	// Base class first
 	idActor::GetDebugInfo ( proc, userData );
+	proc( "idAI", "thinkFlags", va( "0x%x", thinkFlags ), userData );
+	proc( "idAI", "aifl.awake", aifl.awake ? "true" : "false", userData );
+	proc( "idAI", "CanBecomeSolid()", CanBecomeSolid() ? "true" : "false", userData );
+	if ( IsHidden() && !CanBecomeSolid() ) {
+		idClipModel *clipModels[ MAX_GENTITIES ];
+		const int count = gameLocal.ClipModelsTouchingBounds( this, physicsObj.GetAbsBounds(),
+			MASK_MONSTERSOLID, clipModels, MAX_GENTITIES );
+		for ( int i = 0; i < count; ++i ) {
+			idClipModel *clip = clipModels[ i ];
+			idEntity *blocker = clip->GetEntity();
+			if ( !clip->IsRenderModel() && blocker != this && blocker->fl.takedamage && physicsObj.ClipContents( clip ) ) {
+				proc( "idAI", "solidBlocker", blocker->GetName(), userData );
+			}
+		}
+	}
 	proc( "idAI", "freezeFactor", va( "%g", freezeFactor ), userData );
 	proc( "idAI", "frozenSolidTime", va( "%d", frozenSolidTime ), userData );
 	proc( "idAI", "frozenLocation", va( "%d", frozenLocation ), userData );
@@ -164,6 +179,12 @@ void idAI::GetDebugInfo ( debugInfoProc_t proc, void* userData ) {
 	proc ( "idAI", "move.moveType",			va("%d", move.moveType), userData );
 	proc ( "idAI", "move.command",				aiMoveCommandString[move.moveCommand], userData );
 	proc ( "idAI", "move.status",				aiMoveStatusString[move.moveStatus], userData );
+	proc ( "idAI", "move.goalEntity", move.goalEntity.GetEntity() ? move.goalEntity->GetName() : "<none>", userData );
+	proc ( "idAI", "move.moveDest", move.moveDest.ToString(), userData );
+	proc ( "idAI", "move.seekPos", move.seekPos.ToString(), userData );
+	proc ( "idAI", "move.range", va( "%g", move.range ), userData );
+	proc ( "idAI", "move.obstacle", move.obstacle.GetEntity() ? move.obstacle->GetName() : "<none>", userData );
+	proc ( "idAI", "physics.slideEntity", physicsObj.GetSlideMoveEntity() ? physicsObj.GetSlideMoveEntity()->GetName() : "<none>", userData );
 	proc ( "idAI", "move.fl.allowDirectional",	move.fl.allowDirectional ? "true" : "false", userData );
 	proc ( "idAI", "move.direction_ideal",		aiMoveDirectionString[move.idealDirection ], userData );
 	proc ( "idAI", "move.direction_current",	aiMoveDirectionString[move.currentDirection ], userData );

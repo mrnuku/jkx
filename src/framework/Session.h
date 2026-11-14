@@ -45,8 +45,8 @@ typedef struct {
 	short		combat;
 } logStats_t;
 
-static const int	MAX_LOGGED_STATS = 60 * 120;		// log every half second
-static const int	OPENQ4_RENDERDEMO_CURRENT_VERSION			 = 11;
+static const int	MAX_LOGGED_STATS = 60 * 120;		// log every half second 
+static const int	OPENQ4_RENDERDEMO_CURRENT_VERSION = 13;
 static const int	OPENQ4_RENDERDEMO_ENTITY_EXTRAS_VERSION = 3;
 static const int	OPENQ4_RENDERDEMO_LIGHT_EXTRAS_VERSION = 4;
 static const int	OPENQ4_RENDERDEMO_RENDER_VIEW_DECLS_VERSION = 5;
@@ -56,7 +56,16 @@ static const int	OPENQ4_RENDERDEMO_EFFECTS_VERSION = 7;
 static const int	OPENQ4_RENDERDEMO_VISIBILITY_EFFECTS_VERSION = 8;
 static const int	OPENQ4_RENDERDEMO_BRIGHTSKIN_VERSION = 9;
 static const int	OPENQ4_RENDERDEMO_FLAT_DIFFUSE_VERSION = 10;
-static const int	OPENQ4_RENDERDEMO_FRAME_RATE_VERSION		 = 11;
+// Session records (DS_SESSION): a header, one self-contained segment per level
+// a recording spans, gameplay-only frames, a clean end and a raw summary trailer.
+static const int	OPENQ4_RENDERDEMO_SESSION_VERSION = 11;
+// An animated entity's joints are predicted from the joints last recorded for
+// its handle; only the residuals of the joints that moved are stored.
+static const int	OPENQ4_RENDERDEMO_JOINT_PREDICTION_VERSION = 12;
+// Every drawn gameplay frame is recorded with its own duration (DSC_FRAME_TIME),
+// so a recording keeps the frame rate it was played at and no longer holds
+// the game to two tics a frame. Earlier versions are two tics per frame.
+static const int	OPENQ4_RENDERDEMO_FRAME_TIME_VERSION = 13;
 
 typedef enum {
 	MSG_OK,
@@ -183,5 +192,9 @@ public:
 };
 
 extern	idSession *	session;
+
+// Engine-only: the GUI that menu input is routed to, which can be a retained
+// screen covering GetActiveGUI(). Platform cursor code follows this one.
+idUserInterface *	Session_MenuInputGUI( void );
 
 #endif /* !__SESSION_H__ */

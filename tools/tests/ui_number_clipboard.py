@@ -145,9 +145,9 @@ int main(){
     NativeReset();a=new idUserInterfaceRetained;a->Request(uiClipboardOperation_t::Paste);address=a;
     nativeCallback=[&]{delete a;a=nullptr;};Drain(address);assert(reads==1 && a==nullptr);
     // The same registered Deferred survives replacement of its inner backend.
-    NativeReset();auto* deferred=new idUserInterfaceDeferred;assert(deferred->InitFromFile("one.q4ui",true,true));
+    NativeReset();auto* deferred=new idUserInterfaceDeferred;assert(deferred->InitFromFile("one.rui",true,true));
     auto* inner=static_cast<idUserInterfaceRetained*>(deferred->backend);inner->Request(uiClipboardOperation_t::Cut);
-    nativeCallback=[&]{assert(deferred->InitFromFile("two.q4ui",true,true));};Drain(deferred);
+    nativeCallback=[&]{assert(deferred->InitFromFile("two.rui",true,true));};Drain(deferred);
     inner=static_cast<idUserInterfaceRetained*>(deferred->backend);assert(writes==1 && inner->replacements==0 && inner->notices==0);delete deferred;
     // Nested drains may not run another native service or authorize the first.
     NativeReset();a=new idUserInterfaceRetained;auto* b=new idUserInterfaceRetained;b->Request(uiClipboardOperation_t::Paste);
@@ -176,7 +176,7 @@ static void CheckClipboardKeys() {
     modelTemplate.actions["number.set"]={"settings.brightness.set",{{"value",operand}},std::size_t(0)};
     consoleObject.open=false;windowFocused=true;
     {
-        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.q4ui"));gui.Activate(true,0);gui.Redraw(0);
+        idUserInterfaceRetained gui;assert(gui.InitFromFile("test.rui"));gui.Activate(true,0);gui.Redraw(0);
         auto& runtime=Live();runtime.InstallNumber("root","number.set");runtime.InstallNumber("other","number.set");runtime.selected="root";
         std::string error;assert(runtime.BeginNumberEdit("root",error,0));
         const auto captured=[&](int key,bool down,openq4::KeyEventMetadata modifiers){
@@ -280,10 +280,16 @@ def validation_source():
     production=(ROOT/'src/ui/retained/NumberControlView.cpp').read_text(encoding='utf-8')
     start=production.index('\t\tconst bool invalid=');end=production.index('\t\tconst bool textChanged=',start)
     body=production[start:end]
+    # The authored fallback names the field's range through RangeText since 920cf3a4.
+    range_text=function_body(production,'std::string RangeText(')
     return r"""
 #include "src/ui/retained/Interaction.h"
+#include "src/ui/retained/FloatChars.h"
 #include <cassert>
 #include <cstdio>
+namespace openq4::ui {
+"""+range_text+r"""
+}
 using namespace openq4::ui;
 struct Mock {
     struct String {std::string text;};
@@ -310,7 +316,10 @@ int main(){
     widget.number->notice=NumberEditNotice::None;widget.number->status=TextNumberStatus::Invalid;
     assert(Paint(widget) && mock.text=="translated:#str_authored" && mock.visible);
     widget.number->status=TextNumberStatus::Valid;assert(Paint(widget) && !mock.visible && mock.text.empty());
-    std::puts("Actual Number view feedback block: fixed localized clipboard categories, stable repeated paint, authored numeric fallback and clear passed");
+    mock.authored["validation"]["text"].text="#str_range %s %s";widget.number->status=TextNumberStatus::Invalid;
+    assert(Paint(widget) && mock.text=="translated:#str_range 0 1" && mock.visible);
+    widget.number->status=TextNumberStatus::Valid;assert(Paint(widget) && !mock.visible);
+    std::puts("Actual Number view feedback block: fixed localized clipboard categories, stable repeated paint, authored numeric fallback with range and clear passed");
 }
 """
 

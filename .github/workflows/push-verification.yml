@@ -1,7 +1,11 @@
 name: Push Verification
 
+# Pull requests run Commit Validation, so branch pushes do not also run this
+# workflow on the same commit. Dispatch it manually for a branch without a PR.
 on:
   push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -28,7 +32,7 @@ jobs:
           python-version: "3.x"
 
       - name: Setup Java for Android host storage validation
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -49,10 +53,34 @@ jobs:
         run: |
           set -euo pipefail
           python -m py_compile \
+            tools/tests/aas_liquid_area_state.py \
+            tools/tests/airdefense_performance_contract.py \
+            tools/tests/mvd_seek_weapon_state.py \
+            tools/tests/mvd_storage_budget.py \
+            tools/tests/player_air_readout_state.py \
+            tools/tests/renderer_selection_startup.py \
+            tools/tests/ui_rendering_settings.py \
+            tools/tests/airdefense_performance.py \
+            tools/tests/checkpoint_performance.py \
+            tools/tests/generate_capture_resample_test.py \
+            tools/tests/generate_checkpoint_commit_test.py \
+            tools/tests/generate_checkpoint_preview_test.py \
+            tools/tests/generate_checkpoint_storage_test.py \
+            tools/tests/generate_dict_identity_test.py \
+            tools/tests/generate_save_dict_test.py \
+            tools/tests/mp_bot_walk_replay.py \
+            tools/tests/mp_liquid_air_smoke.py \
+            tools/tests/mp_mvd_quota_smoke.py \
+            tools/tests/mp_mvd_seek_smoke.py \
+            tools/tests/performance_presets_smoke.py \
+            tools/tests/rendering_selection_smoke.py \
             tools/build/android_cross.py \
             tools/build/android_elf.py \
             tools/build/prepare_android_deps.py \
             tools/build/build_openq4_pack.py \
+            tools/build/content_packs.py \
+            tools/build/content_pack_release.py \
+            tools/build/content_generations.py \
             tools/build/build_pak0.py \
             tools/build/build_windows_installer.py \
             tools/build/check_staged_content_edits.py \
@@ -83,6 +111,7 @@ jobs:
             tools/validation/audit_source_provenance.py \
             tools/validation/generate_pbr_fixture.py \
             tools/validation/openq4_validate.py \
+            tools/validation/run_parallel_commands.py \
             tools/validation/stock_asset_baseline.py \
             tools/tests/renderer_validation_matrix.py \
             tools/tests/aas_compiler_contract.py \
@@ -92,6 +121,9 @@ jobs:
             tools/tests/filesystem_find_file_contract.py \
             tools/tests/filesystem_length_probe_contract.py \
             tools/tests/generated_image_pak_content_stamp.py \
+            tools/tests/pure_image_cache_eviction_contract.py \
+            tools/tests/pure_level_load_cache_contract.py \
+            tools/tests/pure_expanded_loadscreen_contract.py \
             tools/tests/generate_file_memory_test.py \
             tools/tests/generate_aas_tactical_test.py \
             tools/tests/generate_bitmsg_test.py \
@@ -105,8 +137,17 @@ jobs:
             tools/tests/mp_match_flow_smoke.py \
             tools/tests/mp_bot_gameplay_smoke.py \
             tools/tests/mp_bot_audit.py \
+            tools/tests/mp_bot_skill_ladder.py \
             tools/tests/mp_bot_impulse_replay.py \
+            tools/tests/mp_bot_drop_replay.py \
+            tools/tests/mp_bot_rim_replay.py \
             tools/tests/mp_roster_smoke.py \
+            tools/tests/mp_match_edges_smoke.py \
+            tools/tests/mp_match_side_ballot_smoke.py \
+            tools/tests/mp_liquid_effects_capture.py \
+            tools/tests/mp_liquid_swim_probe.py \
+            tools/tests/mp_remote_weapon_capture.py \
+            tools/tests/mp_firing_view_capture.py \
             tools/tests/mp_round_remote_smoke.py \
             tools/tests/mp_tourney_smoke.py \
             tools/tests/parser_include_paths_contract.py \
@@ -116,22 +157,27 @@ jobs:
             tools/tests/renderer_shadow_mapping_transitions.py \
             tools/tests/server_browser_contract.py \
             tools/tests/arena_campaign.py \
+            tools/tests/arena_restart_in_place.py \
+            tools/tests/arena_decided_result.py \
+            tools/tests/mvd_seek_debris_contract.py \
             tools/tests/campaign_chapters.py \
             tools/tests/in_game_difficulty_restart.py \
             tools/tests/async_drop_client_contract.py \
             tools/tests/async_client_frame_contract.py \
+            tools/tests/async_client_resume.py \
             tools/tests/async_rcon_verify_contract.py \
             tools/tests/async_session_command_contract.py \
             tools/tests/async_usercmd_window_contract.py \
             tools/tests/base64_input_safety.py \
             tools/tests/campaign_split_state_transition.py \
             tools/tests/campaign_scope.py \
-            tools/tests/campaign_chapters.py \
+            tools/tests/log_write_failure.py \
             tools/tests/campaign_runtime.py \
             tools/tests/campaign_selection_runtime.py \
             tools/tests/clang_tidy_input_safety.py \
             tools/tests/cmdargs_append_contract.py \
             tools/tests/console_completion_contract.py \
+            tools/tests/console_input_contract.py \
             tools/tests/arb_color_zero_floor_contract.py \
             tools/tests/renderer_show_shadows_color_contract.py \
             tools/tests/renderer_md5r_conversion_contract.py \
@@ -146,15 +192,22 @@ jobs:
             tools/tests/decl_checksum_stability_contract.py \
             tools/tests/match_control_localization_bridge.py \
             tools/tests/match_control_ui_contract.py \
+            tools/tests/campaign_demo_contract.py \
             tools/tests/demo_playback.py \
             tools/tests/docs_link_integrity.py \
             tools/tests/dmap_render_geometry_lifecycle.py \
             tools/tests/dmap_vertex_sharing.py \
             tools/tests/dmap_face_split.py \
             tools/tests/renderer_backend_cull_state.py \
+            tools/tests/dmap_tjunction_slivers.py \
+            tools/tests/dmap_optimizer_zero_area.py \
+            tools/tests/dmap_patch_texture_groups.py \
+            tools/tests/idstr_last_color_code.py \
+            tools/tests/renderer_silhouette_edges.py \
             tools/tests/fatal_error_startup_safety.py \
             tools/tests/android_build.py \
             tools/tests/android_emulator_smoke.py \
+            tools/tests/android_device_qualification.py \
             tools/tests/android_touch_input.py \
             tools/tests/android_touch_controls.py \
             tools/tests/audio_payload_restore.py \
@@ -168,6 +221,7 @@ jobs:
             tools/tests/android_setup_task.py \
             tools/tests/android_setup_flow.py \
             tools/tests/android_touch_setup.py \
+            tools/tests/android_touch_layout.py \
             tools/tests/android_interface_setup.py \
             tools/tests/android_private_export.py \
             tools/tests/android_document_export.py \
@@ -192,15 +246,29 @@ jobs:
             tools/tests/savegame_restore_render_handles.py \
             tools/tests/savegame_restore_spawn_refs.py \
             tools/tests/savegame_restore_threads.py \
+            tools/tests/savegame_restore_af.py \
+            tools/tests/savegame_restore_animation.py \
+            tools/tests/savegame_restore_events.py \
+            tools/tests/savegame_restore_physics.py \
+            tools/tests/vehicle_hud.py \
             tools/tests/ui_engine_thread.py \
             tools/tests/ui_generated_images.py \
             tools/tests/arena_sound_runtime.py \
             tools/tests/mp_wsl_peer_smoke.py \
+            tools/tests/mp_lan_reconnect_smoke.py \
+            tools/tests/mp_path_mtu_soak.py \
+            tools/tests/content_pack_split_smoke.py \
+            tools/tests/content_pack_status_smoke.py \
+            tools/tests/lightgrid_pack_load_test.py \
+            tools/tests/mp_mod_admission_smoke.py \
+            tools/tests/mp_retail_protocol_smoke.py \
             tools/tests/openxr_lifecycle_runtime.py \
             tools/tests/savegame_restore_cleanup_runtime.py \
             tools/tests/savegame_restore_recovery_runtime.py \
             tools/tests/ui_generated_image_runtime.py \
             tools/tests/filesystem_case_segments.py \
+            tools/tests/repository_path_portability.py \
+            tools/tests/pinned_archive_headers.py \
             tools/tests/filesystem_mod_manifest.py \
             tools/tests/filesystem_write_qpath_safety.py \
             tools/tests/game_class_allocator_alignment.py \
@@ -211,8 +279,15 @@ jobs:
             tools/tests/awakening_ci_contract.py \
             tools/tests/awakening_speeder_physics_contract.py \
             tools/tests/awakening_gameplay_contract.py \
+            tools/tests/mp_buying_rules_contract.py \
+            tools/tests/mp_classic_grapple_contract.py \
             tools/tests/awakening_turret_skin_contract.py \
             tools/tests/awakening_status_behavior.py \
+            tools/tests/clip_owner_behavior.py \
+            tools/tests/clip_empty_model_behavior.py \
+            tools/tests/medic_yield_behavior.py \
+            tools/tests/awakening_m07_behavior.py \
+            tools/tests/awakening_chapter_behavior.py \
             tools/tests/awakening_m01_cinematic.py \
             tools/tests/awakening_status_runtime.py \
             tools/tests/monster_hit_materials.py \
@@ -220,6 +295,15 @@ jobs:
             tools/tests/level_load_cache.py \
             tools/tests/lightgrid_map_identity.py \
             tools/tests/lightgrid_bake_contract.py \
+            tools/tests/renderer_render_thread_contract.py \
+            tools/tests/renderer_render_thread_runtime.py \
+            tools/tests/renderer_input_latency.py \
+            tools/tests/renderer_special_effect_snapshot.py \
+            tools/tests/renderer_frame_identity.py \
+            tools/tests/renderer_frame_ownership.py \
+            tools/tests/renderer_snapshot_copy.py \
+            tools/tests/renderer_overlap_benchmark_test.py \
+            tools/tests/presentation_reference_suite_test.py \
             tools/tests/hdr_postprocess_math.py \
             tools/tests/idstr_input_safety.py \
             tools/tests/lexer_input_safety.py \
@@ -294,6 +378,7 @@ jobs:
             tools/tests/macos_universal2_release_candidate.py \
             tools/tests/macos_metal_bridge.py \
             tools/tests/macos_moltenvk_policy.py \
+            tools/tests/mp_bot_audit_clock.py \
             tools/tests/mp_bot_characters.py \
             tools/tests/mp_bot_combat.py \
             tools/tests/mp_bot_death_policy.py \
@@ -304,18 +389,23 @@ jobs:
             tools/tests/mp_bot_navmesh_search.py \
             tools/tests/mp_bot_objectives.py \
             tools/tests/mp_bot_regressions.py \
+            tools/tests/mp_bot_recovery_traffic.py \
             tools/tests/mp_bot_server_menu.py \
+            tools/tests/mp_instagib_contract.py \
             tools/tests/mp_bot_team_balance.py \
             tools/tests/mp_bot_team_orders.py \
+            tools/tests/mp_bot_hazards.py \
             tools/tests/mp_client_combat_effects.py \
             tools/tests/bse_retail_parity.py \
             tools/tests/mp_lag_compensation_contract.py \
             tools/tests/mp_lag_compensation_state.py \
+            tools/tests/mp_predicted_hitscan_state.py \
             tools/tests/mp_client_prediction_state.py \
             tools/tests/mp_runtime_freshness.py \
             tools/tests/mp_weapon_switch_contract.py \
             tools/tests/multiview_demo.py \
             tools/tests/mvd_server_api_contract.py \
+            tools/tests/mvd_navigation_contract.py \
             tools/tests/mvd_recording_failure_contract.py \
             tools/tests/mvd_recovery_contract.py \
             tools/tests/mvd_start_state_contract.py \
@@ -324,11 +414,15 @@ jobs:
             tools/tests/network_ipv6_support.py \
             tools/tests/network_impairment_contract.py \
             tools/tests/network_impairment_state.py \
+            tools/tests/oob_reply_budget_state.py \
+            tools/tests/oob_reply_contract.py \
             tools/tests/network_security.py \
+            tools/tests/untrusted_file_bounds.py \
             tools/tests/openurl_security.py \
             tools/tests/openq4_pure_pack.py \
             tools/tests/p0_governance_evidence.py \
             tools/tests/packaging_safety.py \
+            tools/tests/content_pack_release_tests.py \
             tools/tests/parallel_job_system.py \
             tools/tests/pbr_orm_packer.py \
             tools/tests/pbr_procedural_fixture.py \
@@ -346,9 +440,21 @@ jobs:
             tools/tests/renderer_gpu_frame_timing.py \
             tools/tests/renderer_gpu_skinning.py \
             tools/tests/renderer_temporal_presentation.py \
+            tools/tests/renderer_motion_blur_contract.py \
+            tools/tests/renderer_shadow_alpha_fallback_contract.py \
+            tools/tests/renderer_pbr_probe_prefilter_contract.py \
+            tools/tests/renderer_motion_blur_qualification.py \
+            tools/tests/renderer_temporal_qualification.py \
+            tools/tests/renderer_temporal_stability.py \
+            tools/tests/renderer_screen_space_effects_qualification.py \
+            tools/tests/renderer_shared_domain_qualification.py \
+            tools/tests/renderer_shadow_motion_qualification.py \
             tools/tests/renderer_native_ui_output.py \
             tools/tests/renderer_mp_flat_items.py \
             tools/tests/renderer_pbr_materials.py \
+            tools/tests/material_constant_registers_contract.py \
+            tools/tests/material_quality_reparse_contract.py \
+            tools/tests/renderer_gl_window_view_contract.py \
             tools/tests/renderer_classic_gui_domain.py \
             tools/tests/renderer_classic_cinematic_post_domain.py \
             tools/tests/renderer_milestone_d_acceptance.py \
@@ -375,10 +481,16 @@ jobs:
             tools/tests/renderer_vulkan_qualification.py \
             tools/tests/renderer_vulkan_shadow_compatibility.py \
             tools/tests/renderer_vulkan_world_interaction_compatibility.py \
+            tools/tests/renderer_shared_domain_targets.py \
             tools/tests/rigid_body_recovery_diagnostics.py \
+            tools/tests/ai_medic_approach_watchdog.py \
             tools/tests/savegame_corruption_contract.py \
+            tools/tests/savegame_gui_layout_contract.py \
+            tools/tests/weapon_gui_event_queue_contract.py \
+            tools/tests/turbo_scripted_movers.py \
             tools/tests/savegame_pointer_width_safety.py \
             tools/tests/savegame_v3_contract.py \
+            tools/tests/savegame_raw_inventory.py \
             tools/tests/sdl3_input_parity.py \
             tools/tests/sys_event_queue_ownership.py \
             tools/tests/event_journal.py \
@@ -424,6 +536,8 @@ jobs:
             tools/tests/sound_recovery.py \
             tools/tests/sound_distance.py \
             tools/tests/sound_distance_runtime.py \
+            tools/tests/sound_distance_retail.py \
+            tools/tests/sound_distance_retail_compare.py \
             tools/tests/sound_retail_reverb_contract.py \
             tools/tests/sound_screen_shake.py \
             tools/tests/audio_asset_inventory.py \
@@ -435,6 +549,8 @@ jobs:
             tools/tests/audio_memory_runtime.py \
             tools/tests/audio_mod_reverb.py \
             tools/tests/audio_output_recovery_runtime.py \
+            tools/tests/audio_surround_endpoint.py \
+            tools/tests/endpoint_loopback.py \
             tools/tests/audio_scene_audit.py \
             tools/tests/audio_stream_budget.py \
             tools/tests/audio_streaming.py \
@@ -447,23 +563,14 @@ jobs:
             tools/tests/voice_protocol_gating_contract.py \
             tools/tests/voice_transport.py \
             tools/tests/ui_performance_presets.py \
+            tools/tests/performance_preset_check.py \
             tools/tests/ui_system_number_fields.py \
             tools/tests/ui_system_presets.py \
             tools/tests/system_settings_archive_policy.py \
             tools/tests/ui_system_presets_runtime.py \
-            tools/ui/update_system_presets.py \
-            tools/ui/update_system_number_fields.py \
-            tools/ui/update_system_scrollbar.py \
-            tools/ui/update_system_choice_scrollbars.py \
-            tools/ui/update_system_interface_settings.py \
-            tools/ui/update_system_display_controls.py \
             tools/ui/system_display_catalog.py \
-            tools/ui/update_system_dimensions.py \
-            tools/ui/update_system_text_layout.py \
-            tools/ui/update_system_soft_focus.py \
-            tools/ui/update_system_render_options.py \
-            tools/ui/update_system_initial_focus.py \
-            tools/ui/update_system_menu_button.py \
+            tools/ui/retained_system.py \
+            tools/ui/build_subtitles.py \
             tools/tests/windows_text_store.py \
             tools/tests/windows_text_collection_bridge.py \
             tools/tests/windows_text_session.py \
@@ -485,7 +592,16 @@ jobs:
             tools/tests/ui_controller_menu_pump.py \
             tools/tests/ui_retained_gate.py \
             tools/tests/ui_player_identity.py \
+            tools/tests/mp_match_artifact_io_state.py \
+            tools/tests/network_fragment_state.py \
+            tools/tests/savegame_restore_resources.py \
+            tools/tests/renderer_vulkan_material_cache.py \
+            tools/tests/renderer_vulkan_presentation.py \
+            tools/tests/ui_player_targets.py \
             tools/ui/capture_player_identity.py \
+            tools/ui/capture_text_queries.py \
+            tools/ui/capture_vote_targets.py \
+            tools/ui/capture_buy_menu.py \
             tools/ui/capture_save_browser.py \
             tools/tests/ui_stock_level_load.py \
             tools/ui/build_retained_screens.py \
@@ -496,6 +612,8 @@ jobs:
             tools/tests/ui_system_settings_host.py \
             tools/tests/ui_settings_service.py \
             tools/tests/durable_file.py \
+            tools/tests/savegame_durability.py \
+            tools/tests/save_codec.py \
             tools/tests/settings_configuration_persistence.py \
             tools/tests/sdl3_settings_placement.py \
             tools/tests/ui_system_display.py \
@@ -509,6 +627,8 @@ jobs:
             tools/tests/ui_capture_system_settings.py \
             tools/tests/ui_capture_system_page.py \
             tools/tests/ui_capture_system_exit.py \
+            tools/tests/ui_capture_multiplayer_rosters.py \
+            tools/tests/ui_capture_system_refresh.py \
             tools/tests/renderer_vid_restart_route.py \
             tools/tests/renderer_image_recovery_owner.py \
             tools/tests/renderer_image_recovery_module.py \
@@ -530,14 +650,16 @@ jobs:
             tools/tests/renderer_settings_reports.py \
             tools/tests/openxr_vr_contract.py \
             tools/tests/openxr_vr_smoke.py \
+            tools/tests/openxr_objective_markers.py \
             tools/tests/openxr_vr_menu_smoke.py \
             tools/tests/openxr_vr_mp_smoke.py \
             tools/tests/renderer_display_presentation.py \
+            tools/tests/renderer_debug_readback.py \
+            tools/tests/renderer_image_residency.py \
+            tools/tests/renderer_vulkan_material_resources.py \
             tools/tests/renderer_gl_display_policy.py \
             tools/tests/sdl3_strict_window.py \
             tools/tests/ui_capture_display_device.py \
-            tools/tests/ui_capture_multiplayer_rosters.py \
-            tools/tests/ui_capture_system_refresh.py \
             tools/ui/capture_display_device.py \
             tools/tests/ui_legacy_inventory.py \
             tools/tests/game_regression_suite.py \
@@ -550,6 +672,10 @@ jobs:
             tools/tests/ui_legacy_import.py \
             tools/tests/ui_legacy_feedback.py \
             tools/tests/ui_legacy_expression.py \
+            tools/tests/gui_expression_storage.py \
+            tools/tests/gui_initial_save_state.py \
+            tools/tests/gui_precache_lifetime.py \
+            tools/tests/material_hit_map_lifetime.py \
             tools/tests/ui_legacy_observation.py \
             tools/ui/legacy_inventory.py \
             tools/ui/inventory_revision.py \
@@ -579,6 +705,11 @@ jobs:
             tools/tests/vk_display_color_mapping.py \
             tools/tests/vk_display_color_mapping_shader_pin.py \
             tools/tests/vk_display_color_mapping_capture.py \
+            tools/tests/savegame_restore_matrix.py \
+            tools/tests/savegame_cross_load.py \
+            tools/tests/bse_lifecycle_runtime.py \
+            tools/tests/turbo_lift_runtime.py \
+            tools/tests/awakening_vehicle_runtime.py \
             tools/tests/vk_temporal_resolve_shader_pin.py \
             tools/tests/vscode_fast_build.py
           bash -n tools/build/meson_setup.sh
@@ -586,13 +717,26 @@ jobs:
           bash -n tools/validation/validate_macos_static.sh
           bash -n tools/validation/validate_push.sh
           bash -n tools/validation/validate_pr.sh
+          # Independent checks run concurrently; run_parallel_commands.py prints each
+          # in this order and fails the step if any fails.
+          python tools/validation/run_parallel_commands.py <<'OPENQ4_CHECKS'
           python tools/validation/audit_source_provenance.py --check
+          python tools/tests/aas_liquid_area_state.py
+          python tools/tests/airdefense_performance_contract.py
+          python tools/tests/mvd_seek_weapon_state.py
+          python tools/tests/mvd_storage_budget.py
+          python tools/tests/player_air_readout_state.py
+          python tools/tests/renderer_selection_startup.py
+          python tools/tests/ui_rendering_settings.py
           python tools/tests/aas_compiler_contract.py
           python tools/tests/aas_settings_contract.py
           python tools/tests/chat_history.py
           python tools/tests/filesystem_find_file_contract.py
           python tools/tests/filesystem_length_probe_contract.py
           python tools/tests/generated_image_pak_content_stamp.py
+          python tools/tests/pure_image_cache_eviction_contract.py
+          python tools/tests/pure_level_load_cache_contract.py --mutations
+          python tools/tests/pure_expanded_loadscreen_contract.py --mutations
           python tools/tests/gui_clipping_contract.py
           python tools/tests/gui_transition_operand_contract.py --mutations
           python tools/tests/gui_state_debug_log_contract.py --mutations
@@ -600,20 +744,25 @@ jobs:
           python tools/tests/parser_include_paths_contract.py
           python tools/tests/server_browser_contract.py
           python tools/tests/arena_campaign.py
+          python tools/tests/arena_restart_in_place.py
+          python tools/tests/arena_decided_result.py
+          python tools/tests/mvd_seek_debris_contract.py
           python tools/tests/campaign_chapters.py
           python tools/tests/in_game_difficulty_restart.py
           python tools/tests/async_drop_client_contract.py
           python tools/tests/async_client_frame_contract.py
+          python tools/tests/async_client_resume.py
           python tools/tests/async_rcon_verify_contract.py --mutations
           python tools/tests/async_session_command_contract.py
           python tools/tests/async_usercmd_window_contract.py
           python tools/tests/base64_input_safety.py
           python tools/tests/campaign_split_state_transition.py
           python tools/tests/campaign_scope.py
-          python tools/tests/campaign_chapters.py
+          python tools/tests/log_write_failure.py
           python tools/tests/clang_tidy_input_safety.py
           python tools/tests/cmdargs_append_contract.py
           python tools/tests/console_completion_contract.py
+          python tools/tests/console_input_contract.py
           python tools/tests/arb_color_zero_floor_contract.py
           python tools/tests/renderer_show_shadows_color_contract.py
           python tools/tests/renderer_md5r_conversion_contract.py
@@ -622,12 +771,18 @@ jobs:
           python tools/tests/decl_checksum_stability_contract.py
           python tools/tests/match_control_localization_bridge.py
           python tools/tests/match_control_ui_contract.py
+          python tools/tests/campaign_demo_contract.py
           python tools/tests/demo_playback.py
           python tools/tests/docs_link_integrity.py
           python tools/tests/dmap_render_geometry_lifecycle.py
           python tools/tests/dmap_vertex_sharing.py
           python tools/tests/dmap_face_split.py
           python tools/tests/renderer_backend_cull_state.py
+          python tools/tests/dmap_tjunction_slivers.py
+          python tools/tests/dmap_optimizer_zero_area.py
+          python tools/tests/dmap_patch_texture_groups.py
+          python tools/tests/idstr_last_color_code.py
+          python tools/tests/renderer_silhouette_edges.py
           python tools/tests/fatal_error_startup_safety.py
           python tools/tests/android_build.py
           python tools/tests/android_touch_input.py
@@ -643,6 +798,7 @@ jobs:
           python tools/tests/android_setup_task.py
           python tools/tests/android_setup_flow.py
           python tools/tests/android_touch_setup.py
+          python tools/tests/android_touch_layout.py
           python tools/tests/android_interface_setup.py
           python tools/tests/android_private_export.py
           python tools/tests/android_document_export.py
@@ -667,9 +823,16 @@ jobs:
           python tools/tests/savegame_restore_render_handles.py
           python tools/tests/savegame_restore_spawn_refs.py
           python tools/tests/savegame_restore_threads.py
+          python tools/tests/savegame_restore_af.py
+          python tools/tests/savegame_restore_animation.py
+          python tools/tests/savegame_restore_events.py
+          python tools/tests/savegame_restore_physics.py
+          python tools/tests/vehicle_hud.py
           python tools/tests/ui_engine_thread.py
           python tools/tests/ui_generated_images.py
           python tools/tests/filesystem_case_segments.py
+          python tools/tests/repository_path_portability.py
+          python tools/tests/pinned_archive_headers.py
           python tools/tests/filesystem_mod_manifest.py
           python tools/tests/filesystem_write_qpath_safety.py
           python tools/tests/game_class_allocator_alignment.py
@@ -680,12 +843,28 @@ jobs:
           python tools/tests/awakening_ci_contract.py
           python tools/tests/awakening_speeder_physics_contract.py
           python tools/tests/awakening_gameplay_contract.py
+          python tools/tests/mp_buying_rules_contract.py
+          python tools/tests/mp_classic_grapple_contract.py
           python tools/tests/awakening_turret_skin_contract.py
           python tools/tests/awakening_status_behavior.py
+          python tools/tests/clip_owner_behavior.py
+          python tools/tests/clip_empty_model_behavior.py
+          python tools/tests/medic_yield_behavior.py
+          python tools/tests/awakening_m07_behavior.py
+          python tools/tests/awakening_chapter_behavior.py
           python tools/tests/generated_animation_cache.py
           python tools/tests/level_load_cache.py
           python tools/tests/lightgrid_map_identity.py
           python tools/tests/lightgrid_bake_contract.py
+          python tools/tests/renderer_render_thread_contract.py
+          python tools/tests/renderer_render_thread_runtime.py
+          python tools/tests/renderer_input_latency.py
+          python tools/tests/renderer_special_effect_snapshot.py
+          python tools/tests/renderer_frame_identity.py
+          python tools/tests/renderer_frame_ownership.py
+          python tools/tests/renderer_snapshot_copy.py
+          python tools/tests/renderer_overlap_benchmark_test.py
+          python tools/tests/presentation_reference_suite_test.py
           python tools/tests/hdr_postprocess_math.py
           python tools/tests/idstr_input_safety.py
           python tools/tests/lexer_input_safety.py
@@ -757,6 +936,7 @@ jobs:
           python tools/tests/macos_universal2_release_candidate.py
           python tools/tests/macos_metal_bridge.py
           python tools/tests/macos_moltenvk_policy.py
+          python tools/tests/mp_bot_audit_clock.py
           python tools/tests/mp_bot_characters.py
           python tools/tests/mp_bot_combat.py
           python tools/tests/mp_bot_death_policy.py
@@ -767,18 +947,23 @@ jobs:
           python tools/tests/mp_bot_navmesh_search.py
           python tools/tests/mp_bot_objectives.py
           python tools/tests/mp_bot_regressions.py
+          python tools/tests/mp_bot_recovery_traffic.py
           python tools/tests/mp_bot_server_menu.py
+          python tools/tests/mp_instagib_contract.py
           python tools/tests/mp_bot_team_balance.py
           python tools/tests/mp_bot_team_orders.py
+          python tools/tests/mp_bot_hazards.py
           python tools/tests/mp_client_combat_effects.py
           python tools/tests/bse_retail_parity.py
           python tools/tests/mp_lag_compensation_contract.py
           python tools/tests/mp_lag_compensation_state.py
+          python tools/tests/mp_predicted_hitscan_state.py
           python tools/tests/mp_client_prediction_state.py
           python tools/tests/mp_runtime_freshness.py
           python tools/tests/mp_weapon_switch_contract.py
           python tools/tests/multiview_demo.py
           python tools/tests/mvd_server_api_contract.py
+          python tools/tests/mvd_navigation_contract.py
           python tools/tests/mvd_recording_failure_contract.py
           python tools/tests/mvd_recovery_contract.py
           python tools/tests/mvd_start_state_contract.py
@@ -787,11 +972,15 @@ jobs:
           python tools/tests/network_ipv6_support.py
           python tools/tests/network_impairment_contract.py
           python tools/tests/network_impairment_state.py
+          python tools/tests/oob_reply_budget_state.py
+          python tools/tests/oob_reply_contract.py
           python tools/tests/network_security.py
+          python tools/tests/untrusted_file_bounds.py
           python tools/tests/openurl_security.py
           python tools/tests/openq4_pure_pack.py
           python tools/tests/p0_governance_evidence.py
           python tools/tests/packaging_safety.py
+          python tools/tests/content_pack_release_tests.py
           python tools/tests/parallel_job_system.py
           python tools/tests/pbr_orm_packer.py
           python tools/tests/pbr_procedural_fixture.py
@@ -809,9 +998,15 @@ jobs:
           python tools/tests/renderer_gpu_frame_timing.py
           python tools/tests/renderer_gpu_skinning.py
           python tools/tests/renderer_temporal_presentation.py
+          python tools/tests/renderer_motion_blur_contract.py
+          python tools/tests/renderer_shadow_alpha_fallback_contract.py
+          python tools/tests/renderer_pbr_probe_prefilter_contract.py
           python tools/tests/renderer_native_ui_output.py
           python tools/tests/renderer_mp_flat_items.py
           python tools/tests/renderer_pbr_materials.py
+          python tools/tests/material_constant_registers_contract.py
+          python tools/tests/material_quality_reparse_contract.py
+          python tools/tests/renderer_gl_window_view_contract.py
           python tools/tests/renderer_classic_gui_domain.py
           python tools/tests/renderer_classic_cinematic_post_domain.py
           python tools/tests/renderer_classic_special_frame_domain.py
@@ -835,10 +1030,16 @@ jobs:
           python tools/tests/renderer_vulkan_probe_safety.py
           python tools/tests/renderer_vulkan_shadow_compatibility.py
           python tools/tests/renderer_vulkan_world_interaction_compatibility.py
+          python tools/tests/renderer_shared_domain_targets.py
           python tools/tests/rigid_body_recovery_diagnostics.py
+          python tools/tests/ai_medic_approach_watchdog.py
           python tools/tests/savegame_corruption_contract.py
+          python tools/tests/savegame_gui_layout_contract.py
+          python tools/tests/weapon_gui_event_queue_contract.py
+          python tools/tests/turbo_scripted_movers.py
           python tools/tests/savegame_pointer_width_safety.py
           python tools/tests/savegame_v3_contract.py
+          python tools/tests/savegame_raw_inventory.py
           python tools/tests/sdl3_input_parity.py
           python tools/tests/sys_event_queue_ownership.py
           python tools/tests/event_journal.py
@@ -872,31 +1073,23 @@ jobs:
           python tools/tests/sound_settings.py
           python tools/tests/sound_recovery.py
           python tools/tests/sound_distance.py
+          python tools/tests/sound_distance_retail.py
           python tools/tests/sound_retail_reverb_contract.py
           python tools/tests/sound_screen_shake.py
           python tools/tests/audio_decode_budget.py
           python tools/tests/audio_memory.py
           python tools/tests/audio_stream_budget.py
           python tools/tests/audio_subtitles.py
+          python tools/tests/audio_scene_audit_contract.py
           python tools/tests/voice_capture_lifecycle.py
           python tools/tests/voice_transport.py
           python tools/tests/voice_protocol_gating_contract.py
           python tools/tests/ui_performance_presets.py --mutations --adjacent
+          python tools/tests/performance_preset_check.py
           python tools/tests/ui_system_number_fields.py
           python tools/tests/ui_system_presets.py
           python tools/tests/system_settings_archive_policy.py
-          python tools/ui/update_system_presets.py --check
-          python tools/ui/update_system_number_fields.py --check
-          python tools/ui/update_system_scrollbar.py --check
-          python tools/ui/update_system_choice_scrollbars.py --check
-          python tools/ui/update_system_interface_settings.py --check
-          python tools/ui/update_system_display_controls.py --check
-          python tools/ui/update_system_dimensions.py --check
-          python tools/ui/update_system_text_layout.py --check
-          python tools/ui/update_system_soft_focus.py --check
-          python tools/ui/update_system_render_options.py --check
-          python tools/ui/update_system_initial_focus.py --check
-          python tools/ui/update_system_menu_button.py --check
+          python tools/ui/build_subtitles.py --check
           python tools/tests/ui_text_input.py
           python tools/tests/ui_retained_input.py
           python tools/tests/ui_retained_state_sources.py
@@ -913,6 +1106,12 @@ jobs:
           python tools/tests/ui_controller_menu_pump.py
           python tools/tests/ui_retained_gate.py
           python tools/tests/ui_player_identity.py
+          python tools/tests/mp_match_artifact_io_state.py
+          python tools/tests/network_fragment_state.py
+          python tools/tests/savegame_restore_resources.py
+          python tools/tests/renderer_vulkan_material_cache.py
+          python tools/tests/renderer_vulkan_presentation.py --self-test
+          python tools/tests/ui_player_targets.py
           python tools/tests/ui_stock_level_load.py
           python tools/tests/ui_retained_resource_lifecycle.py
           python tools/tests/ui_retained_adapter.py
@@ -924,6 +1123,8 @@ jobs:
           python tools/tests/ui_system_settings_host.py
           python tools/tests/ui_settings_service.py
           python tools/tests/durable_file.py --mutations
+          python tools/tests/savegame_durability.py
+          python tools/tests/save_codec.py
           python tools/tests/settings_configuration_persistence.py
           python tools/tests/sdl3_settings_placement.py
           python tools/tests/ui_system_display.py
@@ -936,6 +1137,8 @@ jobs:
           python tools/tests/ui_capture_system_settings.py
           python tools/tests/ui_capture_system_page.py
           python tools/tests/ui_capture_system_exit.py
+          python tools/tests/ui_capture_multiplayer_rosters.py
+          python tools/tests/ui_capture_system_refresh.py
           python tools/tests/renderer_vid_restart_route.py
           python tools/tests/renderer_image_recovery_owner.py --mutations
           python tools/tests/renderer_image_recovery_module.py --mutations
@@ -957,11 +1160,12 @@ jobs:
           python tools/tests/renderer_settings_reports.py
           python tools/tests/openxr_vr_contract.py
           python tools/tests/renderer_display_presentation.py
+          python tools/tests/renderer_debug_readback.py
+          python tools/tests/renderer_image_residency.py
+          python tools/tests/renderer_vulkan_material_resources.py
           python tools/tests/renderer_gl_display_policy.py
           python tools/tests/sdl3_strict_window.py
           python tools/tests/ui_capture_display_device.py
-          python tools/tests/ui_capture_multiplayer_rosters.py
-          python tools/tests/ui_capture_system_refresh.py
           python tools/tests/ui_legacy_inventory.py
           python tools/tests/game_regression_suite.py --check-discovery
           python tools/tests/presentation_clock_ownership.py
@@ -972,6 +1176,10 @@ jobs:
           python tools/tests/ui_legacy_import.py
           python tools/tests/ui_legacy_feedback.py
           python tools/tests/ui_legacy_expression.py --mutations
+          python tools/tests/gui_expression_storage.py
+          python tools/tests/gui_initial_save_state.py
+          python tools/tests/gui_precache_lifetime.py --mutations
+          python tools/tests/material_hit_map_lifetime.py
           python tools/tests/ui_legacy_observation.py --mutations
           python tools/tests/ui_background_cursor.py
           python tools/tests/crosshair_picker_contract.py
@@ -992,8 +1200,14 @@ jobs:
           python tools/tests/vk_display_color_mapping.py
           python tools/tests/vk_display_color_mapping_shader_pin.py
           python tools/tests/vk_display_color_mapping_capture.py --self-test
+          python tools/tests/savegame_restore_matrix.py --self-test
+          python tools/tests/savegame_cross_load.py --self-test
+          python tools/tests/bse_lifecycle_runtime.py --self-test
+          python tools/tests/turbo_lift_runtime.py --self-test
+          python tools/tests/awakening_vehicle_runtime.py --self-test
           python tools/tests/vk_temporal_resolve_shader_pin.py
           python tools/tests/vscode_fast_build.py
+          OPENQ4_CHECKS
 
       - name: Dry-run push profile
         shell: bash
@@ -1001,12 +1215,13 @@ jobs:
           set -euo pipefail
           bash tools/validation/validate_push.sh --dry-run
 
+  # Build jobs do not wait for script-smoke. It already runs the validator's
+  # Python checks on Linux, so each build job skips them except one Windows and
+  # one arm64 macOS job, which cover the MSVC STL, libc++ and arm64 floating
+  # point behavior those native harnesses depend on.
   posix-builds:
     name: ${{ matrix.name }}
-    needs: script-smoke
     runs-on: ${{ matrix.os }}
-    # About 300 Python checks, the build and the Meson suite: a passing run
-    # takes longer than 90 minutes on the hosted runners.
     timeout-minutes: 150
     env:
       OPENQ4_GAMELIBS_REPO: ${{ github.workspace }}
@@ -1018,41 +1233,47 @@ jobs:
             os: ubuntu-24.04
             artifact_name: linux-x64
             runtime_smoke: true
+            python_tests: false
             macos_graphics_bridge: ""
             macos_openal_provider: ""
           - name: Linux ARM64 Push Verification
             os: ubuntu-24.04-arm
             artifact_name: linux-arm64
             runtime_smoke: true
+            python_tests: false
             macos_graphics_bridge: ""
             macos_openal_provider: ""
           - name: macOS OpenGL Push Verification
             os: macos-15
             artifact_name: macos-opengl
             runtime_smoke: true
+            python_tests: true
             macos_graphics_bridge: opengl
             macos_openal_provider: system
           - name: macOS Metal Push Verification
             os: macos-15
             artifact_name: macos-metal
             runtime_smoke: true
+            python_tests: false
             macos_graphics_bridge: metal
             macos_openal_provider: system
+          # GitHub does not publish Intel Mac packages, so one bridge variant
+          # keeps the x86_64 slice building and loading.
           - name: macOS Intel x64 OpenGL Push Verification
             os: macos-15-intel
             artifact_name: macos-x64-opengl
             runtime_smoke: true
+            python_tests: false
             macos_graphics_bridge: opengl
-            macos_openal_provider: system
-          - name: macOS Intel x64 Metal Push Verification
-            os: macos-15-intel
-            artifact_name: macos-x64-metal
-            runtime_smoke: true
-            macos_graphics_bridge: metal
             macos_openal_provider: system
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # These jobs publish the test payloads players are given. Save payloads use
+          # the engine commit count as their build number; a shallow checkout makes
+          # it 1, and the build then rejects every save it writes (#183).
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -1060,7 +1281,7 @@ jobs:
           python-version: "3.x"
 
       - name: Setup Java for Android host storage validation
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -1148,6 +1369,9 @@ jobs:
         run: |
           set -euo pipefail
           validation_args=(--install --fail-on-dirty)
+          if [[ "${{ matrix.python_tests }}" != "true" ]]; then
+            validation_args+=(--skip-python-tests)
+          fi
           if [[ -n "${{ matrix.macos_graphics_bridge }}" ]]; then
             validation_args+=(
               --platform-backend=sdl3
@@ -1248,7 +1472,6 @@ jobs:
 
   windows-build:
     name: Windows Push Verification
-    needs: script-smoke
     runs-on: windows-2025-vs2026
     timeout-minutes: 150
     env:
@@ -1256,6 +1479,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # These jobs publish the test payloads players are given. Save payloads use
+          # the engine commit count as their build number; a shallow checkout makes
+          # it 1, and the build then rejects every save it writes (#183).
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -1263,7 +1491,7 @@ jobs:
           python-version: "3.x"
 
       - name: Setup Java for Android host storage validation
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -1319,21 +1547,21 @@ jobs:
           if errorlevel 1 exit /b 1
           python tools\tests\windows_text_store.py
           if errorlevel 1 exit /b 1
-          python tools\tests\windows_text_collection_bridge.py --sdl-include subprojects/SDL3-3.4.16/include
+          python tools\tests\windows_text_collection_bridge.py --sdl-include subprojects/SDL3-3.4.18/include
           if errorlevel 1 exit /b 1
-          python tools\tests\windows_text_collection_bridge.py --compiler cl --msvc-debug --sdl-include subprojects/SDL3-3.4.16/include
+          python tools\tests\windows_text_collection_bridge.py --compiler cl --msvc-debug --sdl-include subprojects/SDL3-3.4.18/include
           if errorlevel 1 exit /b 1
-          python tools\tests\windows_text_collection_bridge.py --unsupported --sdl-include subprojects/SDL3-3.4.16/include
+          python tools\tests\windows_text_collection_bridge.py --unsupported --sdl-include subprojects/SDL3-3.4.18/include
           if errorlevel 1 exit /b 1
-          python tools\tests\windows_text_session.py --sdl-include subprojects/SDL3-3.4.16/include
+          python tools\tests\windows_text_session.py --sdl-include subprojects/SDL3-3.4.18/include
           if errorlevel 1 exit /b 1
-          python tools\tests\windows_text_session.py --compiler cl --msvc-debug --no-mutations --sdl-include subprojects/SDL3-3.4.16/include
+          python tools\tests\windows_text_session.py --compiler cl --msvc-debug --no-mutations --sdl-include subprojects/SDL3-3.4.18/include
           if errorlevel 1 exit /b 1
-          python tools\tests\windows_text_session.py --route-facts --sdl-include subprojects/SDL3-3.4.16/include
+          python tools\tests\windows_text_session.py --route-facts --sdl-include subprojects/SDL3-3.4.18/include
           if errorlevel 1 exit /b 1
-          python tools\tests\native_input_facts.py --compiler cl --msvc-debug --no-mutations --sdl-include subprojects/SDL3-3.4.16/include
+          python tools\tests\native_input_facts.py --compiler cl --msvc-debug --no-mutations --sdl-include subprojects/SDL3-3.4.18/include
           if errorlevel 1 exit /b 1
-          python tools\tests\native_input_terminal.py --compiler cl --msvc-debug --no-mutations --sdl-include subprojects/SDL3-3.4.16/include
+          python tools\tests\native_input_terminal.py --compiler cl --msvc-debug --no-mutations --sdl-include subprojects/SDL3-3.4.18/include
 
       - name: Publish staged payload
         if: always()
@@ -1347,7 +1575,6 @@ jobs:
 
   windows-arm64-build:
     name: Windows ARM64 Push Verification
-    needs: script-smoke
     runs-on: windows-11-arm
     timeout-minutes: 150
     env:
@@ -1356,6 +1583,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # These jobs publish the test payloads players are given. Save payloads use
+          # the engine commit count as their build number; a shallow checkout makes
+          # it 1, and the build then rejects every save it writes (#183).
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -1385,7 +1617,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          python tools/validation/openq4_validate.py push --install --fail-on-dirty "--extra-setup-arg=-Dopenal_root_override=$env:OPENQ4_OPENAL_ROOT"
+          python tools/validation/openq4_validate.py push --install --fail-on-dirty --skip-python-tests "--extra-setup-arg=-Dopenal_root_override=$env:OPENQ4_OPENAL_ROOT"
 
       - name: Run Windows ARM64 dedicated server smoke
         shell: pwsh
@@ -1399,6 +1631,18 @@ jobs:
         with:
           name: push-windows-arm64-dedicated-smoke
           path: .tmp/windows-dedicated-smoke/arm64
+          if-no-files-found: warn
+          retention-days: 14
+          include-hidden-files: true
+
+      - name: Publish Windows ARM64 native regression logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: push-windows-arm64-native-regressions
+          path: |
+            builddir/game-regression-logs
+            builddir/meson-logs
           if-no-files-found: warn
           retention-days: 14
           include-hidden-files: true

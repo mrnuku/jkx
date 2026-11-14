@@ -943,7 +943,7 @@ void idAFEntity_Base::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( nextSoundTime );
 	LinkCombat();
 
-	af.Restore( savefile );
+	af.Restore( savefile, this );
 }
 
 /*
@@ -973,6 +973,20 @@ bool idAFEntity_Base::LoadAF( const char* keyname ) {
 
 	if ( !spawnArgs.GetString( keyname, "*unknown*", fileName ) ) {
 		return false;
+	}
+
+	// The Awakening's placed Strogg corpse inherits an obsolete AF name.
+	// Loading a default one-body figure appears to work but creates saves that
+	// cannot reconstruct the required figure. Use the shipped matching rig;
+	// preserve an explicitly supplied definition of the old name.
+	if ( !gameLocal.isMultiplayer && FS_AwakeningActive() &&
+			idStr::Icmp( spawnArgs.GetString( "classname" ), "env_ragdoll_strogg_marine" ) == 0 && fileName.Icmp( "strogg_marine" ) == 0 ) {
+		const idDecl *original = declManager->FindType( DECL_AF, fileName, false );
+		const idDecl *replacement = declManager->FindType( DECL_AF, "monster_strogg_marine", false );
+		if ( ( original == NULL || original->GetState() == DS_DEFAULTED ) &&
+				replacement != NULL && replacement->GetState() != DS_DEFAULTED ) {
+			fileName = "monster_strogg_marine";
+		}
 	}
 
 	af.SetAnimator( GetAnimator() );

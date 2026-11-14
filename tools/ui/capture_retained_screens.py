@@ -54,6 +54,13 @@ def prompt_style(style: int) -> list[str]:
     return [f'set in_promptStyle {style}', f'testPromptDevice {"controller" if style else "desktop"}']
 
 
+def menu_step(direction: str) -> list[str]:
+    """Steps that press one semantic menu direction (no device input) and
+    report where the focus went."""
+    return [f'openq4_retainedGui menu {direction} 1', f'openq4_retainedGui menu {direction} 0', 'waitMsec 400',
+            'openq4_retainedGui report']
+
+
 SCENARIOS = {
     'title': (None, [
         'waitMsec 4000', 'ui_retainedStatus', 'screenshot "screenshots/title.tga"',
@@ -117,7 +124,8 @@ SCENARIOS = {
         'screenshot "screenshots/mpcard-triggers-admin.tga"', *prompt_style(0),
     ]),
     # The Escape card's Admin page on a listen server, whose host is the
-    # admin: the players (two bots), a bot chosen and kicked, View ban list,
+    # admin: the players (two bots), a bot chosen, Kick's confirmation and the
+    # bot kicked, View ban list,
     # the Server section with a frag limit drafted and applied, and the
     # console running status.
     'mpadmin': ('mp:mp/q4dm1', [
@@ -128,7 +136,11 @@ SCENARIOS = {
         'openq4_retainedGui focus "admin-player-1"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 400',
         'openq4_retainedGui inspect "admin-player-1-chosen"', 'openq4_retainedGui inspect "admin-kick"',
         'screenshot "screenshots/mpadmin-chosen.tga"',
-        'openq4_retainedGui focus "admin-kick"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 1500',
+        # Kick asks first in the stock confirmation, naming the bot; YES kicks it.
+        'openq4_retainedGui focus "admin-kick"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 600',
+        'openq4_retainedGui inspect "adminKickModal"', 'openq4_retainedGui inspect "adminKickModal-name"',
+        'screenshot "screenshots/mpadmin-kick-confirm.tga"',
+        'openq4_retainedGui focus "adminKickModal_yes"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 1500',
         'openq4_retainedGui inspect "admin-player-2"', 'screenshot "screenshots/mpadmin-kicked.tga"',
         'openq4_retainedGui focus "admin-bans"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 600',
         'openq4_retainedGui inspect "banModal"', 'screenshot "screenshots/mpadmin-bans.tga"',
@@ -197,18 +209,26 @@ SCENARIOS = {
         'openq4_retainedGui inspect "admin-console-11"', 'screenshot "screenshots/mpadminremote-console.tga"',
         'disconnect', 'waitMsec 2000',
     ]),
-    # The campaign difficulty page, the fourth level: Campaign descends to it
-    # carrying QUAKE 4, its prompt bar where Campaign's is, and BACK climbs
-    # back.
+    # Campaign's two fourth-level children: QUAKE 4 is chosen (the rail) and
+    # NEW GAME descends to its difficulty page carrying QUAKE 4, BACK climbs
+    # back onto NEW GAME; CHAPTERS descends to the levels carrying its own
+    # label, and their BACK climbs back onto CHAPTERS.
     'campaignskill': (None, [
         'waitMsec 4000', 'campaignMenu', 'waitMsec 1200',
         'openq4_retainedGui focus campaign', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
-        'waitMsec 1200', 'openq4_retainedGui inspect "prompts"', 'screenshot "screenshots/campaignskill-campaign.tga"',
-        'openq4_retainedGui focus quake4', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1200', 'openq4_retainedGui focus quake4', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 400', 'openq4_retainedGui report', 'openq4_retainedGui inspect "prompts"',
+        'screenshot "screenshots/campaignskill-campaign.tga"',
+        'openq4_retainedGui focus newgame', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 1200', 'ui_retainedStatus', 'openq4_retainedGui report', 'openq4_retainedGui inspect "prompts"',
         'screenshot "screenshots/campaignskill.tga"',
         'openq4_retainedGui focus back', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
-        'waitMsec 1200', 'ui_retainedStatus', 'screenshot "screenshots/campaignskill-back.tga"',
+        'waitMsec 1200', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/campaignskill-back.tga"',
+        'openq4_retainedGui focus chapters', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 150', 'screenshot "screenshots/campaignskill-chapters-descending.tga"',
+        'waitMsec 1050', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/campaignskill-chapters.tga"',
+        'openq4_retainedGui focus chapter_back', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1200', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/campaignskill-chapters-back.tga"',
     ]),
     'pause': ('game/airdefense1', [
         'openq4_assertMenuActivation 10000', 'waitMsec 1200', 'ui_retainedStatus', 'screenshot "screenshots/pause.tga"',
@@ -393,8 +413,30 @@ SCENARIOS = {
         'openq4_retainedGui focus nav_resume', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 600', 'ui_retainedStatus',
     ]),
+    # The right stick on the OBJECTIVES page (section 13.5): held down for
+    # 250 ms it scrolls the list, which holds no control, 180 dp while the
+    # focus stays put; held up for a second it returns to the top. The map
+    # holds two open objectives, which fit, so four test rows join them after
+    # the pause publishes its state.
+    'pause-objectives-stick': ('game/airdefense1', [
+        'trigger objectiveIntro', 'waitMsec 500', 'trigger objectiveMedic', 'waitMsec 500', 'trigger completeObjectiveIntro',
+        'waitMsec 500', 'trigger objectiveReturnMedic', 'waitMsec 1500',
+        'openq4_assertMenuActivation 10000', 'waitMsec 1200',
+        *[f'openq4_retainedGui pending pause_objective_{row} "Test objective {row}"' for row in range(2, 6)],
+        *[f'openq4_retainedGui pending pause_objective_text_{row} "A test row that makes the list overflow."' for row in range(2, 6)],
+        'openq4_retainedGui state pause_objective_count 6', 'waitMsec 200',
+        'openq4_retainedGui event objectivesShow', 'waitMsec 1200', 'openq4_retainedGui report',
+        'screenshot "screenshots/objectives-stick-top.tga"',
+        'openq4_retainedGui stick 0 1 250', 'waitMsec 300', 'openq4_retainedGui report',
+        'screenshot "screenshots/objectives-stick-down.tga"',
+        'openq4_retainedGui stick 0 -1 1000', 'waitMsec 300', 'screenshot "screenshots/objectives-stick-up.tga"',
+        'openq4_retainedGui stick 0 -1 100',
+        'openq4_retainedGui event objectivesHide', 'waitMsec 900',
+        'openq4_retainedGui focus nav_resume', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 600', 'ui_retainedStatus',
+    ]),
     'loading': (None, [
-        'waitMsec 3000', 'testGUI "guis/loading/loading.q4ui"', 'waitMsec 300',
+        'waitMsec 3000', 'testGUI "guis/loading/loading.rui"', 'waitMsec 300',
         'openq4_retainedGui pending loading_levelshot gfx/guis/loadscreens/airdefense',
         'openq4_retainedGui pending loading_levelname "Air Defense Trenches"',
         'openq4_retainedGui pending loading_objectives "Fight through the trench network to the anti-aircraft battery."',
@@ -460,6 +502,47 @@ SCENARIOS = {
     'fallback-menu': (None, [
         'waitMsec 4000', 'ui_retainedStatus', 'screenshot "screenshots/fallback-menu.tga"',
     ]),
+    # Section 13.4's wrapping menus at the title, without a save to continue:
+    # Up from SINGLE PLAYER runs on to the plinth's MODS, Left wraps to EXIT
+    # and Down returns to the top past the hidden CONTINUE.
+    'menu-wrap-title': (None, [
+        'waitMsec 4000', 'openq4_retainedGui focus nav_singleplayer', 'waitMsec 400', 'openq4_retainedGui report',
+        'screenshot "screenshots/menu-wrap-title.tga"',
+        *menu_step('up'), 'screenshot "screenshots/menu-wrap-title-up.tga"',
+        *menu_step('left'), 'screenshot "screenshots/menu-wrap-title-left.tga"',
+        *menu_step('down'), 'screenshot "screenshots/menu-wrap-title-down.tga"',
+    ]),
+    # The pause: Up from RESUME wraps to EXIT and Down from EXIT to RESUME.
+    'menu-wrap-pause': ('game/airdefense1', [
+        'openq4_assertMenuActivation 10000', 'waitMsec 1500', 'openq4_retainedGui focus nav_resume', 'waitMsec 400',
+        *menu_step('up'), 'screenshot "screenshots/menu-wrap-pause-up.tga"',
+        *menu_step('down'), 'screenshot "screenshots/menu-wrap-pause-down.tga"',
+    ]),
+    # The pause's QUIT TO MENU dialog wraps Left from YES to NO, and Restart
+    # Level's difficulties, arriving on the level's own (Corporal), wrap Up
+    # past the first to RESTART LEVEL.
+    'menu-wrap-dialogs': ('game/airdefense1', [
+        'openq4_assertMenuActivation 10000', 'waitMsec 1500', 'openq4_retainedGui event quitModalShow', 'waitMsec 900',
+        'openq4_retainedGui focus quitModal_yes', 'waitMsec 300', 'openq4_retainedGui report',
+        *menu_step('left'), 'screenshot "screenshots/menu-wrap-dialog-left.tga"',
+        'openq4_retainedGui event quitModalHide', 'waitMsec 900',
+        'openq4_retainedGui focus nav_restart', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1300', 'openq4_retainedGui report',
+        *menu_step('up'), *menu_step('up'), 'screenshot "screenshots/menu-wrap-restart-up.tga"',
+    ]),
+    # Section 13.4's list focus memory on the pause's Load Game page with
+    # three saves and the start autosave: the newest save has focus as the
+    # page arrives; from LOAD GAME, Right returns to it rather than to the
+    # row nearest the plate.
+    'list-memory': ('game/airdefense1', [
+        'waitMsec 1000', 'saveGame "First"', 'waitMsec 1200', 'saveGame "Second"', 'waitMsec 1200', 'saveGame "Third"',
+        'waitMsec 1200', 'openq4_assertMenuActivation 10000', 'waitMsec 1800',
+        'openq4_retainedGui focus nav_loadgame', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1500', 'openq4_retainedGui report', 'screenshot "screenshots/list-memory-arrived.tga"',
+        'openq4_retainedGui focus load_go', 'waitMsec 400', 'openq4_retainedGui report',
+        'screenshot "screenshots/list-memory-plate.tga"',
+        *menu_step('right'), 'screenshot "screenshots/list-memory-returned.tga"',
+    ]),
     # The retained SYSTEM page lacks some stock settings, so by default the
     # SYSTEM button opens the stock page.
     'system-default': (None, [
@@ -468,19 +551,26 @@ SCENARIOS = {
         'screenshot "screenshots/system-default.tga"',
     ]),
     # Opted into, the retained SYSTEM page opens from the SYSTEM button, its
-    # focus on the performance preset (the report's focus=).
+    # focus on the performance preset (the report's focus=) on the GRAPHICS
+    # tab; then SCREEN, IMAGE QUALITY with a list unfolded, and Back.
     'system-optin': (None, [
-        'waitMsec 4000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_system',
+        'waitMsec 9000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_system',
         'waitMsec 1500', 'openq4_system report', 'openq4_retainedGui report', 'ui_retainedStatus',
         'screenshot "screenshots/system-optin.tga"',
+        'openq4_retainedGui event onTabNext', 'waitMsec 400', 'openq4_retainedGui report',
+        'screenshot "screenshots/system-optin-screen.tga"',
+        'openq4_retainedGui event onTabNext', 'waitMsec 400', 'openq4_retainedGui report',
+        'screenshot "screenshots/system-optin-image.tga"',
+        'openq4_retainedGui focus settings_postaa', 'waitMsec 100', 'openq4_retainedGui choice open settings_postaa', 'waitMsec 400',
+        'screenshot "screenshots/system-optin-list.tga"', *menu_step('back'),
         'openq4_system back', 'waitMsec 1000', 'openq4_system report',
     ]),
     # Opted into, the Menu button on the SYSTEM page (section 13.5): with the
     # brightness drafted it applies the change; with another drafted, Back asks
     # to discard and Menu there continues editing, as Back does.
     'system-menu-apply': (None, [
-        'waitMsec 4000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_system',
-        'waitMsec 1500', 'openq4_system report', 'r_brightness',
+        'waitMsec 9000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_system',
+        'waitMsec 1500', 'openq4_system report', 'r_brightness', 'openq4_retainedGui event tab_image', 'waitMsec 400',
         'openq4_retainedGui focus settings_brightness', 'openq4_retainedGui menu right 1', 'openq4_retainedGui menu right 0',
         'waitMsec 600', 'openq4_retainedGui report', 'screenshot "screenshots/system-menu-pending.tga"',
         'openq4_retainedGui event onMenuButton', 'waitMsec 1500', 'openq4_retainedGui report', 'r_brightness',
@@ -577,6 +667,20 @@ SCENARIOS = {
         'openq4_retainedGui menu accept 0', 'waitMsec 1100', 'ui_retainedStatus', 'openq4_retainedGui report',
         'screenshot "screenshots/loadgame-empty.tga"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 1200', 'ui_retainedStatus', 'screenshot "screenshots/loadgame-empty-newgame.tga"',
+    ]),
+    # No saves and a filter: AUTOSAVES filters the empty list, so its empty
+    # state says none matches and offers CLEAR FILTERS where NEW GAME was;
+    # CLEAR FILTERS clears the filter and NEW GAME returns.
+    'loadgame-empty-filter': (None, [
+        'waitMsec 4000', 'openq4_retainedGui focus nav_loadgame', 'openq4_retainedGui menu accept 1',
+        'openq4_retainedGui menu accept 0', 'waitMsec 1100', 'openq4_retainedGui focus "browser-automatic"',
+        'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 600',
+        'openq4_retainedGui inspect "load-empty-clear"', 'openq4_retainedGui inspect "load_newgame"',
+        'screenshot "screenshots/loadgame-empty-filtered.tga"',
+        'openq4_retainedGui focus "load-empty-clear"', 'waitMsec 300', 'screenshot "screenshots/loadgame-empty-clear-focus.tga"',
+        'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 600',
+        'openq4_retainedGui inspect "load-empty-clear"', 'openq4_retainedGui inspect "load_newgame"',
+        'screenshot "screenshots/loadgame-empty-cleared.tga"',
     ]),
     # A save the list accepts but LoadGame refuses (a damaged payload, seeded
     # below): Accept on it says why over its picture and the page stays.
@@ -746,10 +850,54 @@ SCENARIOS = {
         'waitMsec 1500', 'openq4_retainedGui report',
         'openq4_retainedGui focus setup', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 1500', 'screenshot "screenshots/multiplayer-setup.tga"',
-        'openq4_guiAction mp_b_set_back', 'waitMsec 1500', 'openq4_retainedGui report',
+        'openq4_retainedGui focus "setup-close"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1500', 'openq4_retainedGui report',
         'openq4_retainedGui focus back', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 250', 'screenshot "screenshots/multiplayer-back.tga"', 'waitMsec 1000', 'ui_retainedStatus',
         'screenshot "screenshots/multiplayer-title.tga"',
+    ]),
+    # Player Setup edits in place on the Multiplayer page (FLOW-050): the
+    # sections give way to the editor and its model preview. A typed name,
+    # the next model, a rail colour and a turn of the preview apply at once
+    # (each CVar read back), and CLOSE returns the sections with the focus on
+    # PLAYER SETUP.
+    'playersetup': (None, [
+        'waitMsec 7000',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1500', 'openq4_retainedGui focus setup', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2000', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/playersetup.tga"',
+        'openq4_retainedGui focus "setup-name"', 'openq4_retainedGui number begin "setup-name"',
+        'openq4_retainedGui number input "setup-name" "Kane"', 'openq4_retainedGui number commit "setup-name"', 'waitMsec 600', 'ui_name',
+        'openq4_retainedGui focus "setup-model"', 'waitMsec 100', 'openq4_retainedGui choice open "setup-model"', 'waitMsec 500',
+        'screenshot "screenshots/playersetup-models.tga"',
+        'openq4_retainedGui menu down 1', 'openq4_retainedGui menu down 0', 'openq4_retainedGui menu accept 1',
+        'openq4_retainedGui menu accept 0', 'waitMsec 2000', 'ui_model', 'openq4_retainedGui report',
+        'screenshot "screenshots/playersetup-model.tga"',
+        'openq4_retainedGui focus "setup-rail-3"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 600', 'ui_hitscanTint',
+        'openq4_retainedGui focus "setup-rotation"', 'openq4_retainedGui menu right 1', 'openq4_retainedGui menu right 0',
+        'openq4_retainedGui menu right 1', 'openq4_retainedGui menu right 0', 'waitMsec 800', 'openq4_retainedGui report',
+        'screenshot "screenshots/playersetup-turned.tga"',
+        'openq4_retainedGui focus "setup-close"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1200', 'openq4_retainedGui report', 'screenshot "screenshots/playersetup-closed.tga"',
+    ]),
+    # The right stick turns Player Setup's preview (section 13.5) through the
+    # session, which owns the Rotation row: held right for 500 ms it turns
+    # 200 to 290 degrees, held half left for two seconds back to 110, and the
+    # row's slider follows. Player Setup's rows are controls, so there is no
+    # detail area for up and down to scroll.
+    'playersetup-stick': (None, [
+        'waitMsec 7000',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1500', 'openq4_retainedGui focus setup', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2000', 'openq4_retainedGui widget "setup-rotation"', 'screenshot "screenshots/playersetup-stick-start.tga"',
+        'openq4_retainedGui stick 1 0 500', 'waitMsec 400', 'openq4_retainedGui widget "setup-rotation"',
+        'screenshot "screenshots/playersetup-stick-right.tga"',
+        'openq4_retainedGui stick -0.5 0 2000', 'waitMsec 400', 'openq4_retainedGui widget "setup-rotation"',
+        'screenshot "screenshots/playersetup-stick-left.tga"',
+        'openq4_retainedGui stick 0 1 500',
+        'openq4_retainedGui focus "setup-close"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1200',
     ]),
     # The Create Server sub-page (FLOW-050), the default: CREATE SERVER on the
     # Multiplayer page goes deeper and the sub-page presents at 350 ms under
@@ -789,6 +937,13 @@ SCENARIOS = {
         'screenshot "screenshots/createserver-banlist-removed.tga"',
         'openq4_retainedGui focus banModal_no', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 600',
         'openq4_retainedGui report',
+        # RULES: Instagib turned on sets si_instagib and dims Weapon Stay and
+        # buying, which have nothing to act on under it; turned off again after.
+        'openq4_retainedGui event advancedTab2', 'waitMsec 400', 'openq4_retainedGui focus "create-instagib"',
+        'screenshot "screenshots/createserver-rules.tga"',
+        'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 400', 'si_instagib',
+        'screenshot "screenshots/createserver-instagib.tga"',
+        'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 300', 'si_instagib',
         'openq4_retainedGui event advancedModalHide', 'waitMsec 600',
         'openq4_retainedGui focus create_back', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 150', 'screenshot "screenshots/createserver-back.tga"', 'waitMsec 1200', 'openq4_retainedGui report',
@@ -829,6 +984,48 @@ SCENARIOS = {
     # own file). Before the join the chosen server shows its levelshot and
     # dedicated symbol, the favorite toggle takes it off the favorites and
     # puts it back, and MOD's spinner steps to the next mod and back.
+    # The View button hides and shows Join Game's server details (section
+    # 13.5): the focused row's card, then hidden, then back. The log first
+    # reports View's default bind in play.
+    'join-details-view': (None, [
+        'waitMsec 7000', 'bind JOY8',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2500', 'openq4_retainedGui focus join', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2700', 'openq4_retainedGui focus join_internet', 'openq4_retainedGui menu accept 1',
+        'openq4_retainedGui menu accept 0', 'waitMsec 4800', 'openq4_retainedGui focus "server-0"', 'waitMsec 2500',
+        'openq4_retainedGui inspect "join-detail"', 'screenshot "screenshots/join-details-shown.tga"',
+        'openq4_retainedGui event onViewButton', 'waitMsec 400', 'openq4_retainedGui inspect "join-detail"',
+        'screenshot "screenshots/join-details-hidden.tga"',
+        'openq4_retainedGui event onViewButton', 'waitMsec 400', 'openq4_retainedGui inspect "join-detail"',
+        'screenshot "screenshots/join-details-again.tga"',
+    ]),
+    # Each controller family's View button at the card's corner (section
+    # 13.5); the keyboard shows none.
+    'join-view-glyphs': (None, [
+        'waitMsec 7000',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2500', 'openq4_retainedGui focus join', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2700', 'openq4_retainedGui focus join_internet', 'openq4_retainedGui menu accept 1',
+        'openq4_retainedGui menu accept 0', 'waitMsec 4800', 'openq4_retainedGui focus "server-0"', 'waitMsec 2500',
+        *[step for style, name in PROMPT_STYLES for step in (
+            *prompt_style(style), 'waitMsec 500', 'openq4_retainedGui inspect "join-detail-view"',
+            f'screenshot "screenshots/join-view-{name}.tga"')],
+        *prompt_style(0),
+    ]),
+    # SPECTATE between JOIN SERVER and the favorite toggle, and each
+    # controller family's stick presses past them (section 13.5: the left
+    # stick spectates, the right one toggles the favorite); the keyboard
+    # shows none. No scan is needed: the glyphs stand with the plates.
+    'join-stick-glyphs': (None, [
+        'waitMsec 7000',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2500', 'openq4_retainedGui focus join', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2700', 'openq4_retainedGui inspect "join_spectate"',
+        *[step for style, name in PROMPT_STYLES for step in (
+            *prompt_style(style), 'waitMsec 500', 'openq4_retainedGui inspect "join_spectate-stick"',
+            f'screenshot "screenshots/join-sticks-{name}.tga"')],
+        *prompt_style(0),
+    ]),
     'joingame': (None, [
         # A fresh build's first start can run past the usual wait; the title
         # refuses focus until it has arrived.
@@ -839,7 +1036,7 @@ SCENARIOS = {
         'waitMsec 175', 'screenshot "screenshots/joingame-change.tga"', 'waitMsec 2500', 'ui_retainedStatus',
         'openq4_retainedGui report', 'openq4_retainedGui inspect "join-empty"', 'screenshot "screenshots/joingame-empty.tga"',
         'openq4_retainedGui focus join_internet', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
-        'waitMsec 300', 'screenshot "screenshots/joingame-scanning.tga"', 'waitMsec 4500', 'openq4_retainedGui report',
+        'waitMsec 300', 'openq4_retainedGui inspect "join-loading"', 'screenshot "screenshots/joingame-scanning.tga"', 'waitMsec 4500', 'openq4_retainedGui report',
         'openq4_retainedGui inspect "server-0"', 'openq4_retainedGui inspect "server-1"', 'openq4_retainedGui inspect "join-empty"',
         'openq4_retainedGui inspect "join-load-track"', 'openq4_retainedGui inspect "join-load-fill"',
         'openq4_retainedGui inspect "server-0-bar-1"', 'openq4_retainedGui inspect "server-0-bar-4"', 'openq4_retainedGui inspect "server-0-ping"',
@@ -925,6 +1122,280 @@ SCENARIOS = {
         'waitMsec 600', 'gui_filter_players', 'gui_filter_password', 'openq4_retainedGui inspect "join_filter_full-lit"',
         'openq4_retainedGui report',
     ]),
+    # The session's notice layer over the retained menus (section 13.13): a
+    # controller's loss (section 13.7; testControllerLoss stands in for the
+    # device, touching none) shows on the title, stays as the Load Game page
+    # takes over, and leaves when a controller returns.
+    'notices-controller': (None, [
+        'waitMsec 6000', 'testControllerLoss 1', 'waitMsec 600', 'openq4_retainedGui inspect "notice-0"', 'openq4_retainedGui inspect "notice-0-symbol-2"', 'screenshot "screenshots/notice-controller-title.tga"',
+        'openq4_retainedGui focus nav_loadgame', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui inspect "notice-0"', 'openq4_retainedGui inspect "notice-0-symbol-2"', 'screenshot "screenshots/notice-controller-page.tga"',
+        'waitMsec 6000', 'openq4_retainedGui inspect "notice-0"', 'openq4_retainedGui inspect "notice-0-symbol-2"', 'screenshot "screenshots/notice-controller-held.tga"',
+        'testControllerLoss 0', 'waitMsec 1500', 'openq4_retainedGui inspect "notice-0"', 'openq4_retainedGui inspect "notice-0-symbol-2"', 'screenshot "screenshots/notice-controller-resolved.tga"',
+    ]),
+    # The retained AUDIO page (UI-01): the settings screen's AUDIO button opens
+    # it on the session's values; a step right raises the music; the device
+    # row unfolds the sound system's list; Back returns to the settings screen.
+    'audio': (None, [
+        'waitMsec 4000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_audio',
+        'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/audio.tga"',
+        's_musicVolume', 'openq4_retainedGui focus audio_music', 'openq4_retainedGui menu right 1', 'openq4_retainedGui menu right 0',
+        'waitMsec 600', 's_musicVolume', 'openq4_retainedGui report', 'screenshot "screenshots/audio-music.tga"',
+        'openq4_retainedGui focus audio_device', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 600', 'openq4_retainedGui report', 'screenshot "screenshots/audio-devices.tga"',
+        'openq4_retainedGui menu back 1', 'openq4_retainedGui menu back 0', 'waitMsec 400',
+        'openq4_retainedGui focus audio_subtitle_size', 'waitMsec 400', 'openq4_retainedGui report',
+        'screenshot "screenshots/audio-subtitles.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'ui_retainedStatus', 'openq4_guiGet p_settings_audio::visible',
+        'screenshot "screenshots/audio-back.tga"',
+    ]),
+    # The retained GAME OPTIONS page (UI-01): the GAME OPTIONS button opens it
+    # on GENERAL's first row; the HUD tab's custom crosshair turns on and steps
+    # to the next one; the gun position and a mouse row apply; the language
+    # list switches to German, which reloads the language and the menus; Back
+    # returns to the settings screen.
+    'game': (None, [
+        'waitMsec 4000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_gameoptions',
+        'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/game.tga"',
+        'openq4_retainedGui event tab_hud', 'waitMsec 600', 'openq4_retainedGui report', 'screenshot "screenshots/game-section.tga"',
+        'g_crosshairCustom', 'openq4_retainedGui focus game_customcrosshair', *menu_step('accept'), *menu_step('down'),
+        *menu_step('accept'), 'g_crosshairCustom', 'openq4_retainedGui focus game_crosshair', *menu_step('right'),
+        'g_crosshairCustomFile', 'waitMsec 400', 'screenshot "screenshots/game-crosshair.tga"',
+        'openq4_retainedGui event tab_general', 'waitMsec 400',
+        'openq4_retainedGui focus game_gunposition', *menu_step('accept'), *menu_step('down'), *menu_step('accept'), 'g_gunY',
+        'openq4_retainedGui event tab_mouse', 'waitMsec 400',
+        'sensitivity', 'openq4_retainedGui focus game_msensitivity', *menu_step('right'), 'sensitivity',
+        'screenshot "screenshots/game-mouse.tga"',
+        'openq4_retainedGui event tab_general', 'waitMsec 400',
+        'openq4_retainedGui focus game_language', *menu_step('accept'), *[step for _ in range(6) for step in menu_step('down')],
+        *menu_step('accept'), 'waitMsec 3000', 'sys_lang', 'openq4_retainedGui report', 'ui_retainedStatus',
+        'screenshot "screenshots/game-language.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'ui_retainedStatus', 'openq4_guiGet p_settings_game::visible',
+        'screenshot "screenshots/game-back.tga"',
+    ]),
+    # The multiplayer menu's GAME OPTIONS route (the event the game sends
+    # through "main fromMp_toGameoptions") opens the retained page over the
+    # main page, and Back returns to it.
+    'game-mp-route': (None, [
+        'waitMsec 4000', 'GuiEvent fromMp_toGameoptions', 'waitMsec 1500', 'openq4_retainedGui report', 'ui_retainedStatus',
+        'screenshot "screenshots/game-mp-route.tga"', 'openq4_retainedGui event onBack', 'waitMsec 1000', 'openq4_retainedGui report',
+        'openq4_guiGet desktop::dest', 'openq4_guiGet desktop::active', 'openq4_guiGet desktop::curr', 'ui_retainedStatus',
+    ]),
+    # The real route on a listen server: the in-game menu's Settings page and
+    # GAME OPTIONS button send "mainmenu fromMp_toGameoptions", the game
+    # returns "main fromMp_toGameoptions", and the main menu opens the
+    # retained page. After Back the main menu must take input again.
+    'game-mp-game': ('mp:mp/q4dm1', [
+        'openq4_assertMenuActivation 4000 game', 'waitMsec 1500', 'openq4_guiAction main_b_settings', 'waitMsec 1500',
+        'openq4_guiAction set_b_gameopts', 'waitMsec 3000', 'openq4_retainedGui report', 'ui_retainedStatus',
+        'screenshot "screenshots/game-mp-game.tga"', 'openq4_retainedGui event onBack', 'waitMsec 1500', 'openq4_retainedGui report',
+        'openq4_guiGet desktop::active', 'openq4_guiGet desktop::curr', 'screenshot "screenshots/game-mp-game-back.tga"',
+    ]),
+    # The retained CONTROLS page (UI-01): the CONTROLS button opens the page on Move
+    # Forward; Accept waits for a key and testControlsKey stands in for F,
+    # which joins the row's keys; a second wait ends with Escape, binding
+    # nothing; Delete clears the row; Back returns to the settings screen.
+    'controls': (None, [
+        'waitMsec 4000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_controls',
+        'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/controls.tga"',
+        *menu_step('accept'), 'waitMsec 300', 'screenshot "screenshots/controls-waiting.tga"',
+        'testControlsKey f', 'waitMsec 400', 'bind f', 'screenshot "screenshots/controls-bound.tga"',
+        *menu_step('accept'), 'testControlsKey ESCAPE', 'waitMsec 300', 'bind ESCAPE', 'bind f',
+        'testControlsKey DEL', 'waitMsec 400', 'bind f', 'bind w', 'screenshot "screenshots/controls-cleared.tga"',
+        'openq4_retainedGui event tab_other', 'waitMsec 400',
+        'openq4_retainedGui focus controls_bind_48', 'waitMsec 400', 'screenshot "screenshots/controls-other.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'ui_retainedStatus', 'openq4_guiGet p_settings_ctrls::visible',
+        'screenshot "screenshots/controls-back.tga"',
+    ]),
+    # The retained SETTINGS page (UI-01): SETTINGS on the title hands off to
+    # it; CONTROLS opens its page, whose Back lands on CONTROLS; DISPLAY (the
+    # SYSTEM page off) sends it away to the stock settings screen on that
+    # panel, whose Back returns it onto DISPLAY; LOAD DEFAULTS asks, and NO
+    # closes the question; BACK returns the title.
+    'settings-page': (None, [
+        'waitMsec 9500', 'openq4_retainedGui focus nav_settings', 'openq4_retainedGui report', *menu_step('accept'), 'waitMsec 1200',
+        'ui_retainedStatus',
+        'openq4_retainedGui report', 'screenshot "screenshots/settings-page.tga"',
+        *menu_step('accept'), 'waitMsec 800', 'openq4_retainedGui event onBack', 'waitMsec 800', 'openq4_retainedGui report',
+        'screenshot "screenshots/settings-page-controls-back.tga"',
+        'openq4_retainedGui focus display', *menu_step('accept'), 'waitMsec 1500', 'openq4_guiGet p_settings_sys::visible',
+        'ui_retainedStatus', 'screenshot "screenshots/settings-page-display.tga"',
+        'openq4_guiAction set_b_back', 'waitMsec 1500', 'openq4_retainedGui report', 'ui_retainedStatus',
+        'screenshot "screenshots/settings-page-display-back.tga"',
+        'openq4_retainedGui focus defaults', *menu_step('accept'), 'waitMsec 600', 'screenshot "screenshots/settings-page-defaults.tga"',
+        'openq4_retainedGui focus defaultsModal_no', *menu_step('accept'), 'waitMsec 600', 'openq4_retainedGui report',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui report',
+        'screenshot "screenshots/settings-page-back.tga"',
+    ]),
+    # The settings sub-pages (sections 9 and 13.7): GAME OPTIONS on the SETTINGS
+    # page goes one level deeper, captured mid-change and presented; each of
+    # its five tabs, a list unfolded on the last; Back climbs out onto GAME
+    # OPTIONS mid-change and at rest; CONTROLS and its next tab; AUDIO and its
+    # Back.
+    'settings-subpages': (None, [
+        'waitMsec 9500', 'openq4_retainedGui focus nav_settings', *menu_step('accept'), 'waitMsec 1200',
+        'openq4_retainedGui focus game', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 175', 'screenshot "screenshots/subpages-game-change.tga"', 'waitMsec 1200', 'ui_retainedStatus',
+        'openq4_retainedGui report', 'screenshot "screenshots/subpages-game.tga"',
+        *[step for name in ('mouse', 'controller', 'hud', 'vr') for step in (
+            'openq4_retainedGui event onTabNext', 'waitMsec 400', 'openq4_retainedGui report',
+            f'screenshot "screenshots/subpages-game-{name}.tga"')],
+        'openq4_retainedGui focus game_vrsnap', 'waitMsec 100', 'openq4_retainedGui choice open game_vrsnap', 'waitMsec 400',
+        'screenshot "screenshots/subpages-game-list.tga"', *menu_step('back'),
+        # A typed sensitivity with a third decimal place shows the field's own
+        # range over the row's label; the controller tab's last row scrolls
+        # into a tall view's single column.
+        'openq4_retainedGui event tab_mouse', 'waitMsec 400', 'openq4_retainedGui focus game_msensitivity_number',
+        'openq4_retainedGui number begin game_msensitivity_number', 'openq4_retainedGui number replace game_msensitivity_number "7.255"',
+        'waitMsec 300', 'openq4_retainedGui report', 'screenshot "screenshots/subpages-game-entry.tga"',
+        'openq4_retainedGui number cancel game_msensitivity_number', 'openq4_retainedGui event tab_controller', 'waitMsec 400',
+        'openq4_retainedGui focus game_swapconfirm', 'waitMsec 300', 'screenshot "screenshots/subpages-game-last.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 150', 'screenshot "screenshots/subpages-game-back.tga"', 'waitMsec 1200',
+        'openq4_retainedGui report', 'screenshot "screenshots/subpages-returned.tga"',
+        'openq4_retainedGui focus controls', *menu_step('accept'), 'waitMsec 1500', 'openq4_retainedGui report',
+        'screenshot "screenshots/subpages-controls.tga"',
+        'openq4_retainedGui event onTabNext', 'waitMsec 400', 'screenshot "screenshots/subpages-controls-weapons.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 1500',
+        'openq4_retainedGui focus audio', *menu_step('accept'), 'waitMsec 1500', 'openq4_retainedGui report',
+        'screenshot "screenshots/subpages-audio.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'openq4_retainedGui report', 'ui_retainedStatus',
+        'screenshot "screenshots/subpages-audio-back.tga"',
+    ]),
+    # Opted into, DISPLAY on the SETTINGS page goes one level deeper to the
+    # SYSTEM page, captured mid-change and presented; its Back climbs out onto
+    # DISPLAY mid-change and at rest.
+    'settings-system': (None, [
+        'waitMsec 14000', 'openq4_retainedGui focus nav_settings', *menu_step('accept'), 'waitMsec 1200',
+        'openq4_retainedGui focus display', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 175', 'screenshot "screenshots/settings-system-change.tga"', 'waitMsec 1200', 'ui_retainedStatus',
+        'openq4_system report', 'openq4_retainedGui report', 'screenshot "screenshots/settings-system.tga"',
+        'openq4_retainedGui event onTabNext', 'waitMsec 400', 'screenshot "screenshots/settings-system-screen.tga"',
+        'openq4_retainedGui event onTabNext', 'waitMsec 400', 'screenshot "screenshots/settings-system-image.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 150', 'screenshot "screenshots/settings-system-back.tga"', 'waitMsec 1200',
+        'openq4_system report', 'openq4_retainedGui report', 'ui_retainedStatus',
+        'screenshot "screenshots/settings-system-returned.tga"',
+    ]),
+    # The menu cursor (section 6), placed without a device (openq4_retainedGui
+    # pointer, in the 640x480 screen): the arrow over the title's emblem, the
+    # arrow again over SINGLE PLAYER, a control a press would reach, and the
+    # I-beam over CREATE SERVER's server name field.
+    'cursor': (None, [
+        'waitMsec 9500', 'openq4_retainedGui pointer 470 150', 'waitMsec 300', 'screenshot "screenshots/cursor-arrow.tga"',
+        'openq4_retainedGui pointer 120 214', 'waitMsec 300', 'openq4_retainedGui report', 'screenshot "screenshots/cursor-control.tga"',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 1200',
+        'openq4_retainedGui focus create', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 1400',
+        'openq4_retainedGui inspect "create-name"', 'openq4_retainedGui pointer 400 85', 'waitMsec 300', 'openq4_retainedGui report',
+        'screenshot "screenshots/cursor-text.tga"',
+    ]),
+    # LOAD DEFAULTS' YES restores the defaults: a changed sensitivity returns
+    # to its default.
+    'settings-defaults': (None, [
+        'waitMsec 9500', 'sensitivity 9', 'openq4_retainedGui focus nav_settings', *menu_step('accept'), 'waitMsec 1200',
+        'openq4_retainedGui focus defaults', *menu_step('accept'), 'waitMsec 600', 'openq4_retainedGui focus defaultsModal_yes',
+        # cvar_restart resets the log CVars too, so the run logs on in the
+        # continuation file.
+        *menu_step('accept'), 'waitMsec 2000', 'set logFile 2', 'set logFileName "logs/openq4-match.log"', 'sensitivity',
+        'openq4_retainedGui report', 'screenshot "screenshots/settings-defaults.tga"',
+    ]),
+    # SETTINGS on the pause opens the page over the level; BACK returns the pause.
+    'settings-pause': ('game/airdefense1', [
+        'openq4_assertMenuActivation 10000', 'waitMsec 1200', 'openq4_retainedGui focus nav_settings', *menu_step('accept'),
+        'waitMsec 1200', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/settings-pause.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui report',
+        'screenshot "screenshots/settings-pause-back.tga"',
+    ]),
+    'settings-strogg': ('game/recomp', [
+        'openq4_assertMenuActivation 10000', 'waitMsec 1200', 'openq4_retainedGui focus nav_settings', *menu_step('accept'),
+        'waitMsec 1200', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/settings-strogg.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui report',
+        'screenshot "screenshots/settings-strogg-back.tga"',
+    ]),
+    'fallback-settings': (None, [
+        'waitMsec 9500', 'openq4_retainedGui focus nav_settings', *menu_step('accept'), 'waitMsec 1500',
+        'ui_retainedStatus', 'openq4_guiGet p_settings::visible', 'screenshot "screenshots/fallback-settings.tga"',
+    ]),
+    # The settings screen with the retained pages: it arrives on no panel,
+    # titled SETTINGS, every button showing; CONTROLS opens its page, and Back
+    # returns to the screen as it was; the stock DISPLAY panel opens, and
+    # CONTROLS still opens its page over it.
+    'settings-screen': (None, [
+        'waitMsec 4000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiGet p_settings_ctrls::visible',
+        'openq4_guiGet set_b_controls::visible', 'screenshot "screenshots/settings-screen.tga"',
+        'openq4_guiAction set_b_controls', 'waitMsec 1500', 'openq4_retainedGui report', 'openq4_retainedGui event onBack',
+        'waitMsec 1000', 'openq4_guiGet p_settings_ctrls::visible', 'screenshot "screenshots/settings-screen-back.tga"',
+        'openq4_guiAction set_b_system', 'waitMsec 1500', 'openq4_guiGet p_settings_sys::visible',
+        'screenshot "screenshots/settings-screen-display.tga"', 'openq4_guiAction set_b_controls', 'waitMsec 1500',
+        'openq4_retainedGui report', 'openq4_retainedGui event onBack', 'waitMsec 1000', 'openq4_guiGet p_settings_sys::visible',
+        'screenshot "screenshots/settings-screen-display-back.tga"',
+    ]),
+    # The multiplayer menu's CONTROLS route, as its GAME OPTIONS route.
+    'controls-mp-route': (None, [
+        'waitMsec 4000', 'GuiEvent fromMp_toControls', 'waitMsec 1500', 'openq4_retainedGui report', 'ui_retainedStatus',
+        'screenshot "screenshots/controls-mp-route.tga"', 'openq4_retainedGui event onBack', 'waitMsec 1000', 'openq4_retainedGui report',
+        'openq4_guiGet desktop::dest', 'openq4_guiGet desktop::active', 'ui_retainedStatus',
+    ]),
+    # A CONTROLS page that cannot load: the same press opens the stock page.
+    'fallback-controls': (None, [
+        'waitMsec 4000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_controls',
+        'waitMsec 1500', 'openq4_guiGet p_settings_ctrls::visible', 'ui_retainedStatus', 'screenshot "screenshots/fallback-controls.tga"',
+    ]),
+    # A GAME OPTIONS page that cannot load: the multiplayer route opens the stock page.
+    'fallback-game-mp': (None, [
+        'waitMsec 4000', 'GuiEvent fromMp_toGameoptions', 'waitMsec 2500', 'openq4_guiGet p_settings_game::visible',
+        'openq4_guiGet desktop::active', 'ui_retainedStatus', 'screenshot "screenshots/fallback-game-mp.tga"',
+    ]),
+    # A GAME OPTIONS page that cannot load: the same press opens the stock page.
+    'fallback-game': (None, [
+        'waitMsec 4000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_gameoptions',
+        'waitMsec 1500', 'openq4_guiGet p_settings_game::visible', 'ui_retainedStatus', 'screenshot "screenshots/fallback-game.tga"',
+    ]),
+    # An AUDIO page that cannot load: the same press opens the stock page.
+    'fallback-audio': (None, [
+        'waitMsec 4000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_audio',
+        'waitMsec 1500', 'openq4_guiGet p_settings_audio::visible', 'ui_retainedStatus', 'screenshot "screenshots/fallback-audio.tga"',
+    ]),
+    # Join Game's notices (section 13.13): taking the seeded loopback server
+    # off the favorites says so with Undo; putting it back and taking it off
+    # again stack three notices, newest at the top; Undo on the newest puts
+    # the server back and that notice leaves; the rest leave after their
+    # holds (4 s, 8 s with Undo).
+    'join-notices': (None, [
+        'waitMsec 12000',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2500', 'openq4_retainedGui focus join', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2500', 'openq4_retainedGui focus join_internet', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 4800', 'openq4_retainedGui focus "server-0"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 400', 'openq4_retainedGui focus join_favorite', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 400', 'openq4_retainedGui inspect "server-0-fav"', 'openq4_retainedGui inspect "notice-0"', 'openq4_retainedGui inspect "notice-1"', 'openq4_retainedGui inspect "notice-2"', 'screenshot "screenshots/join-notice-removed.tga"',
+        'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 400',
+        'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 400',
+        'openq4_retainedGui inspect "server-0-fav"', 'openq4_retainedGui inspect "notice-0"', 'openq4_retainedGui inspect "notice-1"', 'openq4_retainedGui inspect "notice-2"', 'screenshot "screenshots/join-notices-stacked.tga"',
+        'openq4_retainedGui focus "notice-0-action"', 'waitMsec 300', 'screenshot "screenshots/join-notice-undo-focus.tga"',
+        'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 400',
+        'openq4_retainedGui inspect "server-0-fav"', 'openq4_retainedGui inspect "notice-0"', 'openq4_retainedGui inspect "notice-1"', 'openq4_retainedGui inspect "notice-2"', 'screenshot "screenshots/join-notice-undone.tga"',
+        'waitMsec 9000', 'openq4_retainedGui inspect "notice-0"', 'openq4_retainedGui inspect "notice-1"', 'openq4_retainedGui inspect "notice-2"', 'screenshot "screenshots/join-notices-gone.tga"',
+    ]),
+    # The Join Game list's empty state: NOT EMPTY and Tourney together hide the
+    # seeded loopback server (SCENARIO_SERVERS), so the list says none matches
+    # under NO MATCHING SERVERS and offers CLEAR FILTERS, which clears both
+    # filters at once and brings the server back.
+    'join-empty-clear': (None, [
+        'waitMsec 12000',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2500', 'openq4_retainedGui focus join', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2500', 'openq4_retainedGui focus join_internet', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 4800', 'openq4_retainedGui inspect "server-0"', 'screenshot "screenshots/join-empty-list.tga"',
+        'openq4_retainedGui focus join_filter_empty', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 300',
+        'openq4_retainedGui focus join_gametype_next', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 300',
+        'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 600',
+        'gui_filter_players', 'gui_filter_gameType', 'openq4_retainedGui inspect "server-0"',
+        'openq4_retainedGui inspect "join-empty-heading"', 'openq4_retainedGui inspect "join_emptyclear"',
+        'screenshot "screenshots/join-empty-filtered.tga"',
+        'openq4_retainedGui focus join_emptyclear', 'waitMsec 300', 'screenshot "screenshots/join-empty-clear-focus.tga"',
+        'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 600',
+        'gui_filter_players', 'gui_filter_gameType', 'openq4_retainedGui inspect "server-0"', 'openq4_retainedGui inspect "join-empty-heading"',
+        'screenshot "screenshots/join-empty-cleared.tga"',
+    ]),
     # JOIN IP ADDRESS on the Join Game sub-page: an address it cannot join
     # keeps the dialog with the reason (spaces fail before any lookup); the
     # loopback dedicated server's address (SCENARIO_SERVERS), entered, joins
@@ -1001,6 +1472,40 @@ SCENARIOS = {
     ]),
     # Back on the Single Player page the title's SINGLE PLAYER opened returns
     # the title, its bands coming home and SINGLE PLAYER still focused.
+    # Each section summarizes itself in the content column while it is the
+    # subject (section 13.7): Single Player's CAMPAIGN (no save in a fresh
+    # profile, so no picture) and ARENA over its chosen match's levelshot;
+    # Campaign's NEW GAME and CHAPTERS over the active campaign's first and
+    # furthest levels (the same in a fresh profile); Multiplayer's JOIN GAME
+    # and CREATE SERVER over si_map's; and SETTINGS' sections, text alone.
+    # BACK and LOAD DEFAULTS keep the page's description.
+    'summaries': (None, [
+        # A fresh build's first start can run past the usual wait; the title
+        # refuses focus until it has arrived.
+        'waitMsec 7000', 'openq4_retainedGui focus nav_singleplayer', 'openq4_retainedGui menu accept 1',
+        'openq4_retainedGui menu accept 0', 'waitMsec 1800', 'openq4_retainedGui inspect "summary-campaign"',
+        'screenshot "screenshots/summaries-campaign.tga"',
+        'openq4_retainedGui focus arena', 'waitMsec 300', 'openq4_retainedGui inspect "summary-arena-shot"',
+        'screenshot "screenshots/summaries-arena.tga"',
+        'openq4_retainedGui focus campaign', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1200', 'openq4_retainedGui inspect "summary-newgame-shot"', 'screenshot "screenshots/summaries-newgame.tga"',
+        'openq4_retainedGui focus chapters', 'waitMsec 300', 'screenshot "screenshots/summaries-chapters.tga"',
+        'openq4_retainedGui focus quake4', 'waitMsec 300', 'screenshot "screenshots/summaries-quake4.tga"',
+        'openq4_retainedGui menu back 1', 'openq4_retainedGui menu back 0', 'waitMsec 1200',
+        'openq4_retainedGui focus back', 'waitMsec 300', 'openq4_retainedGui inspect "description"',
+        'screenshot "screenshots/summaries-back.tga"',
+        'openq4_retainedGui menu back 1', 'openq4_retainedGui menu back 0', 'waitMsec 1500',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2500', 'openq4_retainedGui inspect "summary-join"', 'screenshot "screenshots/summaries-join.tga"',
+        'openq4_retainedGui focus create', 'waitMsec 300', 'openq4_retainedGui inspect "summary-create-shot"',
+        'screenshot "screenshots/summaries-create.tga"',
+        'openq4_retainedGui focus setup', 'waitMsec 300', 'screenshot "screenshots/summaries-setup.tga"',
+        'openq4_retainedGui focus back', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 1500',
+        'openq4_retainedGui focus nav_settings', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 2500', 'openq4_retainedGui inspect "summary-controls"', 'screenshot "screenshots/summaries-controls.tga"',
+        'openq4_retainedGui focus display', 'waitMsec 300', 'screenshot "screenshots/summaries-display.tga"',
+        'openq4_retainedGui focus defaults', 'waitMsec 300', 'screenshot "screenshots/summaries-defaults.tga"',
+    ]),
     'singleplayer-back': (None, [
         'waitMsec 4000', 'openq4_retainedGui focus nav_singleplayer', 'openq4_retainedGui menu accept 1',
         'openq4_retainedGui menu accept 0', 'waitMsec 1800', 'ui_retainedStatus', 'screenshot "screenshots/singleplayer-page.tga"',
@@ -1038,22 +1543,24 @@ SCENARIOS = {
         'openq4_retainedGui focus modsModal_no', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 600', 'openq4_retainedGui report', 'screenshot "screenshots/mods-closed.tga"',
     ]),
-    # The Demos page (FLOW-013): two render demos recorded in the level, then
-    # the title's DEMOS hands off and the page presents at 550 ms with the
-    # newest selected. A filter that hides both shows the filtered empty
-    # state and clears again; DELETE asks naming the demo, and YES deletes it
-    # and selects the older one; PLAY plays it (8 s long, shot 2.5 s in), and
-    # demoStop ends playback.
+    # The Demos sub-page (FLOW-013, FLOW-050): two render demos recorded in
+    # the level, then the title's MULTIPLAYER and the page's DEMOS go deeper
+    # and the sub-page presents at 350 ms with the newest selected. A filter
+    # that hides both shows the filtered empty state and clears again; DELETE
+    # asks naming the demo, and YES deletes it and selects the older one;
+    # PLAY plays it (8 s long, shot 2.5 s in), and demoStop ends playback.
+    # The title then reopens on the Multiplayer page's DEMOS through Back.
     'demos': ('game/airdefense1', [
         'waitMsec 1000', 'recordDemo retainedolder', 'waitMsec 8000', 'stopRecording', 'waitMsec 500',
         'recordDemo retainednewer', 'waitMsec 2500', 'stopRecording', 'waitMsec 500', 'disconnect', 'waitMsec 4000',
-        'openq4_retainedGui focus link_demos', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
-        'waitMsec 250', 'screenshot "screenshots/demos-handoff.tga"', 'waitMsec 900', 'ui_retainedStatus',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1500', 'openq4_retainedGui focus demos', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 175', 'screenshot "screenshots/demos-handoff.tga"', 'waitMsec 1200', 'ui_retainedStatus',
         'openq4_retainedGui report', 'screenshot "screenshots/demos.tga"',
         'openq4_retainedGui focus "tag-mvd"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
-        'waitMsec 300', 'screenshot "screenshots/demos-filtered.tga"',
-        'openq4_retainedGui focus "tag-mvd"', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
-        'waitMsec 300', 'screenshot "screenshots/demos-cleared.tga"',
+        'waitMsec 300', 'openq4_retainedGui inspect "demo_emptyclear"', 'screenshot "screenshots/demos-filtered.tga"',
+        'openq4_retainedGui focus demo_emptyclear', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 300', 'openq4_retainedGui inspect "demo_emptyclear"', 'screenshot "screenshots/demos-cleared.tga"',
         'openq4_retainedGui focus demo_delete', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 400', 'screenshot "screenshots/demos-delete.tga"',
         'openq4_retainedGui focus deleteModal_yes', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
@@ -1062,6 +1569,17 @@ SCENARIOS = {
         'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 2500', 'ui_retainedStatus',
         'screenshot "screenshots/demos-playing.tga"', 'demoStop', 'waitMsec 3000', 'ui_retainedStatus',
         'screenshot "screenshots/demos-stopped.tga"',
+    ]),
+    # Back from the Demos sub-page climbs out onto the Multiplayer page's
+    # DEMOS: the sub-page sweeps away over 300 ms and the page fades back in.
+    'demosback': (None, [
+        'waitMsec 7000',
+        'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1500', 'openq4_retainedGui focus demos', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/demosback-empty.tga"',
+        'openq4_retainedGui focus demo_back', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
+        'waitMsec 150', 'screenshot "screenshots/demosback-leaving.tga"', 'waitMsec 1200', 'ui_retainedStatus',
+        'openq4_retainedGui report', 'screenshot "screenshots/demosback-returned.tga"',
     ]),
     # The Restart Level page (FLOW-001): the pause's RESTART LEVEL hands off to
     # it at the level's difficulty. A plate chooses another, which the page
@@ -1134,8 +1652,12 @@ SCENARIO_SERVERS = {'mpadminremote': {'port': 27964, 'map': 'mp/q4dm1', 'name': 
                                       'cvars': {'net_serverRemoteConsolePassword': 'openq4-admin-probe', 'bot_minPlayers': '2',
                                                'net_allowCheats': '1'}},
                     'joingame': {'port': 27962, 'map': 'mp/q4dm1', 'name': 'Retained Join Arena'},
+                    'join-details-view': {'port': 27962, 'map': 'mp/q4dm1', 'name': 'Retained Join Arena'},
+                    'join-view-glyphs': {'port': 27962, 'map': 'mp/q4dm1', 'name': 'Retained Join Arena'},
                     'joingameaddress': {'port': 27962, 'map': 'mp/q4dm1', 'name': 'Retained Join Arena'},
                     'joinfilters': {'port': 27962, 'map': 'mp/q4dm1', 'name': 'Retained Join Arena'},
+                    'join-empty-clear': {'port': 27962, 'map': 'mp/q4dm1', 'name': 'Retained Join Arena'},
+                    'join-notices': {'port': 27962, 'map': 'mp/q4dm1', 'name': 'Retained Join Arena'},
                     'stockbrowser': {'port': 27962, 'map': 'mp/q4dm1', 'name': 'Retained Join Arena'}}
 SCENARIO_FILES = {'arenafail': {
     'retained_arenafail_defer.cfg': ['vstr arenaAfter'],
@@ -1155,22 +1677,31 @@ SCENARIO_CVARS = {'mpcard-prompts': {'ui_retainedMultiplayer': '1'}, 'mpcard-tri
                   'arenapause': {'net_allowCheats': '1'}, 'system-optin': {'ui_retainedSystem': '1'}, 'fallback-system': {'ui_retainedSystem': '1'},
                   'system-mp-route': {'ui_retainedSystem': '1'}, 'fallback-system-mp': {'ui_retainedSystem': '1'},
                   'system-mp-game': {'ui_retainedSystem': '1'}, 'system-menu-apply': {'ui_retainedSystem': '1'},
+                  'settings-system': {'ui_retainedSystem': '1'},
                   'fallback-loading': {'developer': '1'}, 'subpage-reduced': {'ui_retainedReducedMotion': '1'},
                   'arenafail': {'net_port': str(SCENARIO_PORTS['arenafail']), 'net_ip': '127.0.0.1'},
-                  'multiplayer': {'net_allowCheats': '1'},
+                  'multiplayer': {'net_allowCheats': '1'}, 'summaries': {'si_map': 'mp/q4dm5'},
                   'createserverstart': {'net_ip': '127.0.0.1'},
                   'joingame': {'net_ip': '127.0.0.1'}, 'joingameaddress': {'net_ip': '127.0.0.1'},
+                  'join-details-view': {'net_ip': '127.0.0.1'}, 'join-view-glyphs': {'net_ip': '127.0.0.1'},
                   'joinfilters': {'net_ip': '127.0.0.1', 'gui_filter_players': '0', 'gui_filter_password': '0', 'gui_filter_gameType': '0'},
+                  'join-empty-clear': {'net_ip': '127.0.0.1', 'gui_filter_players': '0', 'gui_filter_password': '0', 'gui_filter_gameType': '0'},
+                  'join-notices': {'net_ip': '127.0.0.1', 'gui_filter_players': '0', 'gui_filter_password': '0', 'gui_filter_gameType': '0'},
                   'stockbrowser': {'net_ip': '127.0.0.1', 'ui_retained': '0'}}
 
 # The private mod the fallback scenarios run as, and the files it provides.
 FALLBACK_MOD = 'retainedfallback'
 OVERRIDES = {
-    'fallback-document': {'guis/menu/title.q4ui': lambda runtime: BROKEN_DOCUMENT},
+    'fallback-document': {'guis/menu/title.rui': lambda runtime: BROKEN_DOCUMENT},
     'fallback-menu': {'guis/mainmenu.gui': stock_menu_without_demos},
-    'fallback-system': {'guis/menu/settings/system.q4ui': lambda runtime: BROKEN_DOCUMENT},
-    'fallback-system-mp': {'guis/menu/settings/system.q4ui': lambda runtime: BROKEN_DOCUMENT},
-    'fallback-campaign': {'guis/menu/singleplayer.q4ui': lambda runtime: BROKEN_DOCUMENT},
+    'fallback-system': {'guis/menu/settings/system.rui': lambda runtime: BROKEN_DOCUMENT},
+    'fallback-system-mp': {'guis/menu/settings/system.rui': lambda runtime: BROKEN_DOCUMENT},
+    'fallback-audio': {'guis/menu/settings/audio.rui': lambda runtime: BROKEN_DOCUMENT},
+    'fallback-game': {'guis/menu/settings/game.rui': lambda runtime: BROKEN_DOCUMENT},
+    'fallback-game-mp': {'guis/menu/settings/game.rui': lambda runtime: BROKEN_DOCUMENT},
+    'fallback-controls': {'guis/menu/settings/controls.rui': lambda runtime: BROKEN_DOCUMENT},
+    'fallback-settings': {'guis/menu/settings.rui': lambda runtime: BROKEN_DOCUMENT},
+    'fallback-campaign': {'guis/menu/singleplayer.rui': lambda runtime: BROKEN_DOCUMENT},
     'fallback-loading': {'guis/loading/splevel.gui': lambda runtime: MOD_LOADING_GUI,
                          'guis/loading/generic.gui': lambda runtime: MOD_LOADING_GUI},
 }
@@ -1211,7 +1742,15 @@ SEEDS = {'loadgame-failure': {'savegames/damaged.save': damaged_save,
          'createserver': {'banlist.txt': ban_list},
          # The browser's favorites (one address a line): the scenario's server.
          'joingame': {'server_favorites.list': lambda runtime: f"127.0.0.1:{SCENARIO_SERVERS['joingame']['port']}\n".encode('ascii')},
+         'join-details-view': {'server_favorites.list':
+                               lambda runtime: f"127.0.0.1:{SCENARIO_SERVERS['join-details-view']['port']}\n".encode('ascii')},
+         'join-view-glyphs': {'server_favorites.list':
+                              lambda runtime: f"127.0.0.1:{SCENARIO_SERVERS['join-view-glyphs']['port']}\n".encode('ascii')},
          'joinfilters': {'server_favorites.list': lambda runtime: f"127.0.0.1:{SCENARIO_SERVERS['joinfilters']['port']}\n".encode('ascii')},
+         'join-empty-clear': {'server_favorites.list':
+                              lambda runtime: f"127.0.0.1:{SCENARIO_SERVERS['join-empty-clear']['port']}\n".encode('ascii')},
+         'join-notices': {'server_favorites.list':
+                          lambda runtime: f"127.0.0.1:{SCENARIO_SERVERS['join-notices']['port']}\n".encode('ascii')},
          'stockbrowser': {'server_favorites.list': lambda runtime: f"127.0.0.1:{SCENARIO_SERVERS['stockbrowser']['port']}\n".encode('ascii')},
          'savegame': {'savegames/auto.save': damaged_save,
                       'savegames/auto.txt': lambda runtime: AUTOSAVE_DESCRIPTION.encode('utf-8')}}
@@ -1340,7 +1879,8 @@ def run(args, scenario: str) -> dict:
     }
     if args.gate != 'default':
         overrides['ui_retained'] = args.gate
-    for item in args.set:
+    # The harnesses that reuse run() with their own parsers may not offer --set.
+    for item in getattr(args, 'set', None) or []:
         key, _, value = item.partition('=')
         overrides[key] = value
     overrides.update(SCENARIO_CVARS.get(scenario, {}))

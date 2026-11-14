@@ -54,6 +54,10 @@ If you have questions concerning this license or the applicable additional terms
 #include <sys/random.h>
 #endif
 
+#if defined( __GLIBC__ )
+#include <malloc.h>
+#endif
+
 #if defined( MACOS_X )
 #include <mach/mach.h>
 #include <sys/sysctl.h>
@@ -179,12 +183,26 @@ void Posix_Exit(int ret) {
 	Posix_ReleaseInstanceLock();
 	// process spawning. it's best when it happens after everything has shut down
 	Posix_RunExitSpawn();
+#if defined( __ANDROID__ )
+	// Leave without exit(): it runs the static destructors of every library in
+	// the process, Android's own included. libhwui keeps its worker pool
+	// (threads hwuiTask0/1) in a function-local static and never joins those
+	// threads, so exit() destroyed the pool's mutex under them and every clean
+	// quit ended in a FORTIFY abort ("pthread_mutex_lock called on a destroyed
+	// mutex", SIGABRT and a tombstone). Everything openQ4 owns is shut down by
+	// now: the log and saves are closed and the fatal breadcrumb goes out
+	// through write(). Flush any stdio stream still open and end the process
+	// as the framework ends its own, keeping the exit status.
+	fflush( NULL );
+	_exit( set_exit ? set_exit : ret );
+#else
 	// in case of signal, handler tries a common->Quit
 	// we use set_exit to maintain a correct exit code
 	if ( set_exit ) {
 		exit( set_exit );
 	}
 	exit( ret );
+#endif
 }
 
 /*
@@ -598,6 +616,15 @@ sysEvent_t Sys_GetEvent(void) {
 
 /*
 ================
+Sys_HasQueuedEvents
+================
+*/
+bool Sys_HasQueuedEvents(void) {
+	return eventHead > eventTail;
+}
+
+/*
+================
 Sys_ClearEvents
 ================
 */
@@ -726,6 +753,42 @@ void Sys_GetExeLaunchMemoryStatus( sysMemoryStats_t &stats ) {
 	Sys_GetCurrentMemoryStatus( stats );
 }
 
+bool Sys_GetProcessMemoryUsage( unsigned long long &privateBytes, unsigned long long &residentBytes ) {
+	privateBytes = residentBytes = 0;
+#if defined( __linux__ )
+	// Linux and Android: anonymous resident memory plus swap is what the process
+	// owns privately; file-backed pages such as mapped libraries are excluded.
+	FILE *status = fopen( "/proc/self/status", "r" );
+	if ( status == NULL ) {
+		return false;
+	}
+	char line[256];
+	unsigned long long anonymousKiB = 0, swapKiB = 0, residentKiB = 0;
+	bool found = false;
+	while ( fgets( line, sizeof( line ), status ) != NULL ) {
+		found |= sscanf( line, "RssAnon: %llu kB", &anonymousKiB ) == 1;
+		sscanf( line, "VmSwap: %llu kB", &swapKiB );
+		sscanf( line, "VmRSS: %llu kB", &residentKiB );
+	}
+	fclose( status );
+	privateBytes = ( anonymousKiB + swapKiB ) * 1024ULL;
+	residentBytes = residentKiB * 1024ULL;
+	return found;
+#elif defined( MACOS_X )
+	// The physical footprint is the figure the system's memory pressure tools use.
+	task_vm_info_data_t info;
+	mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+	if ( task_info( mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>( &info ), &count ) != KERN_SUCCESS ) {
+		return false;
+	}
+	privateBytes = info.phys_footprint;
+	residentBytes = info.resident_size;
+	return true;
+#else
+	return false;
+#endif
+}
+
 /*
 =================
 Sys_Init
@@ -825,7 +888,7 @@ void Sys_DLL_Unload( intptr_t handle ) {
 
 #if !defined( MACOS_X )
 // Only relevant when specified on the command line. macOS provides a
-// bundle-aware implementation in macosx_compat.mm so Finder launches can use
+// bundle-aware implementation in macos_compat.mm so Finder launches can use
 // the adjacent package root even when their process working directory differs.
 const char *Sys_DefaultCDPath( void ) {
 #if defined( __ANDROID__ )
@@ -946,6 +1009,23 @@ void Sys_FPU_SetPrecision( int precision ) {
 
 /*
 ================
+Sys_ReleaseFreeHeapMemory
+
+glibc gives each thread that allocates its own malloc arena and keeps memory
+freed into an arena for reuse. Level loads allocate on the job workers and free
+on the main thread, so without a trim a Linux client grew by about 60 MiB on
+every map change and never levelled off. malloc_trim returns the free pages of
+every arena. Other C libraries return memory themselves.
+================
+*/
+void Sys_ReleaseFreeHeapMemory( void ) {
+#if defined( __GLIBC__ )
+	malloc_trim( 0 );
+#endif
+}
+
+/*
+================
 Sys_LockMemory
 ================
 */
@@ -984,6 +1064,13 @@ return in MegaBytes
 ===========
 */
 int Sys_GetDriveFreeSpace( const char *path ) {
+#if defined( __ANDROID__ ) && defined( OPENQ4_SIGMATOUCH )
+	// Always report plenty. Save paths may be SAF-backed and synthetic
+	// ('/[internal]/...'), so statvfs resolves no component of them and the walk
+	// up below would end on the read-only system mount and report it as (near
+	// zero) free, blocking savegames with "not enough drive space".
+	return 1024;
+#else
 	char probePath[PATH_MAX];
 	struct statvfs fsStats;
 
@@ -1021,6 +1108,7 @@ int Sys_GetDriveFreeSpace( const char *path ) {
 
 	common->DPrintf( "Sys_GetDriveFreeSpace: statvfs failed for '%s': %s\n", path, strerror( errno ) );
 	return 26;
+#endif
 }
 
 /*

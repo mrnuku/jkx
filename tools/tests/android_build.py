@@ -53,14 +53,16 @@ def staged_package(stage: Path, variant: str) -> tuple[dict[str, bytes], dict[st
             archive.writestr(name, data)
     files.update({
         'android-build.json': json.dumps({'format': 1, 'variant': variant, 'abi': abi,
-                                          'androidApi': 24, 'sdlVersion': '3.4.16'}).encode(),
+                                          'androidApi': 24, 'sdlVersion': '3.4.18'}).encode(),
         'baseoq4/mod.json': b'{"version":"0.14.000","requiredopenQ4Version":"0.14.000"}',
-        'baseoq4/pak0.pk4': pack.getvalue(), 'baseoq4/pak1.pk4': b'second pack',
+        'baseoq4/pak0.pk4': pack.getvalue(), 'baseoq4/pak1.pk4': b'second pack', 'baseoq4/pak2.pk4': b'third pack',
         'LICENSE': b'engine license', 'LICENSING.md': b'component licenses', 'CONTRIBUTORS.md': b'credits',
         'licenses/QUAKE-4-SDK-EULA.rtf': b'SDK EULA', 'licenses/MD4.txt': b'MD4 notice',
         'licenses/sdl3/LICENSE.txt': b'SDL', 'licenses/openal-soft/COPYING': b'OpenAL',
         'licenses/android-ndk/NOTICE.toolchain': b'NDK',
     })
+    if verify_android_apk.variant_info(variant).headset:
+        files[verify_android_apk.HEADSET_MARKER] = b'# openQ4 Meta Quest build marker\n'
     entries = {}
     for name, data in sorted(files.items()):
         path = stage / name
@@ -85,6 +87,19 @@ class AndroidBuildTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         (ROOT / '.tmp').mkdir(exist_ok=True)
+
+    def test_android_required_packs_follow_the_content_pack_table(self) -> None:
+        from android_package import content_pack_names, required_package_files
+        table = json.loads((ROOT / 'tools/build/content_packs.json').read_text(encoding='utf-8'))
+        names = tuple(pack['name'] for pack in table['packs'])
+        self.assertEqual(content_pack_names(), names)
+        self.assertEqual(required_package_files(), {'mod.json', *names})
+        java = (ROOT / 'mobile/android/app/src/main/java/com/darkmatter/openq4/PackageStorage.java').read_text(encoding='utf-8')
+        listed = '{ ' + ', '.join(f'"{name}"' for name in ('mod.json', *names)) + ' }'
+        self.assertIn(f'for (String required : new String[] {listed})', java,
+                      'PackageStorage.java must require every pack in tools/build/content_packs.json')
+        for gradle in ('mobile/android/package-manifest.gradle', 'mobile/android/app/build.gradle'):
+            self.assertIn('openQ4ContentPackNames()', (ROOT / gradle).read_text(encoding='utf-8'), gradle)
 
     def test_emulator_file_check_distinguishes_absence_from_command_failure(self) -> None:
         probe = android_emulator_smoke.Probe.__new__(android_emulator_smoke.Probe)
@@ -153,6 +168,34 @@ class AndroidBuildTests(unittest.TestCase):
         self.assertEqual(android_emulator_smoke.pose_after_marker(
             'EMULATOR_GAMEPLAY_READY\n(1.00 -2.50 3.00) 352.8\nEMULATOR_TOUCH_RELEASED\n',
             'GAMEPLAY_READY', 'mp'), [1.0, -2.5, 3.0, 352.8])
+
+    def test_emulator_abort_reader_names_the_engine_process_only(self) -> None:
+        # The 12 November quit: HWUI's pool threads abort although the
+        # activity manager records EXIT_SELF status 0.
+        logcat = (
+            '11-12 22:25:22.243  2401  2421 I openQ4  : --------------- BSE Shutdown ----------------\n'
+            '11-12 22:25:22.440  2401  2424 F libc    : FORTIFY: pthread_mutex_lock called on a destroyed mutex (0x7848df202ab8)\n'
+            '11-12 22:25:22.482  2401  2424 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 2424 (hwuiTask1), pid 2401 (SDLActivity)\n'
+            '11-12 22:25:22.500  3111  3111 F libc    : Fatal signal 11 (SIGSEGV) in tid 3111 (other), pid 3111 (other)\n'
+            '11-12 22:25:24.388   395   395 I Zygote  : Process 2401 exited cleanly (0)\n')
+        aborts = android_emulator_smoke.native_aborts(logcat, ['2401'])
+        self.assertEqual(len(aborts), 2)
+        self.assertIn('destroyed mutex', aborts[0])
+        self.assertIn('hwuiTask1', aborts[1])
+        self.assertEqual(android_emulator_smoke.native_aborts(logcat, ['3112']), [])
+        self.assertEqual(android_emulator_smoke.native_aborts(logcat.replace(' F libc', ' I libc'), ['2401']), [])
+
+    def test_android_quit_leaves_without_static_destructors(self) -> None:
+        # exit() would destroy libhwui's CommonPool mutex under its worker
+        # threads; Android's Posix_Exit must end with _exit() once shutdown is done.
+        source = (ROOT / 'src/sys/posix/posix_main.cpp').read_text(encoding='utf-8', errors='replace')
+        body = source.split('void Posix_Exit(int ret) {', 1)[1].split('\n}\n', 1)[0]
+        tail = body.split('Posix_RunExitSpawn();', 1)[1]
+        android, desktop = tail.split('#if defined( __ANDROID__ )', 1)[1].split('#else', 1)
+        self.assertIn('fflush( NULL );', android)
+        self.assertIn('_exit( set_exit ? set_exit : ret );', android)
+        self.assertNotRegex(android, r'(?m)^\s*exit\(')
+        self.assertIn('exit( ret );', desktop)
 
     def test_release_apk_payload_rejects_mixed_or_incomplete_packages(self) -> None:
         with tempfile.TemporaryDirectory(prefix='android-apk-', dir=ROOT / '.tmp') as temporary:
@@ -323,6 +366,186 @@ class AndroidBuildTests(unittest.TestCase):
                 else:
                     verify_android_apk.verify_tools(Path('emulator.apk'), Path('tools'), certificate, '0.14.000', variant)
 
+    def test_quest_flavor_payload_is_its_own_package(self) -> None:
+        with tempfile.TemporaryDirectory(prefix='android-quest-', dir=ROOT / '.tmp') as temporary:
+            stage = Path(temporary) / 'stage'
+            files, entries = staged_package(stage, 'quest')
+            apk = Path(temporary) / 'quest.apk'
+            write_apk(apk, entries)
+            verify_android_apk.verify_payload(apk, stage, '0.14.000', 'quest')
+            with self.assertRaisesRegex(ValueError, 'Expected phone'):
+                verify_android_apk.verify_payload(apk, stage, '0.14.000')
+            # The headset-free test runtime never ships, staged or packaged.
+            write_apk(apk, dict(entries, **{'lib/arm64-v8a/' + verify_android_apk.XR_TEST_RUNTIME: android_library()}))
+            with self.assertRaisesRegex(ValueError, 'never carry the OpenXR test runtime'):
+                verify_android_apk.verify_payload(apk, stage, '0.14.000', 'quest')
+            runtime = stage / 'lib' / verify_android_apk.XR_TEST_RUNTIME
+            runtime.write_bytes(android_library())
+            write_apk(apk, entries)
+            with self.assertRaisesRegex(ValueError, 'never be staged'):
+                verify_android_apk.verify_payload(apk, stage, '0.14.000', 'quest')
+            runtime.unlink()
+            # The marker is what starts the game in VR: required here, packaged exactly.
+            marker = stage / verify_android_apk.HEADSET_MARKER
+            marker.unlink()
+            with self.assertRaisesRegex(ValueError, 'must carry the openq4-headset marker'):
+                verify_android_apk.verify_payload(apk, stage, '0.14.000', 'quest')
+            marker.write_bytes(files[verify_android_apk.HEADSET_MARKER])
+            changed = dict(entries)
+            changed.pop('assets/' + verify_android_apk.HEADSET_MARKER)
+            write_apk(apk, changed)
+            with self.assertRaisesRegex(ValueError, 'asset set differs'):
+                verify_android_apk.verify_payload(apk, stage, '0.14.000', 'quest')
+            write_apk(apk, dict(entries, **{'assets/' + verify_android_apk.HEADSET_MARKER: b'other marker'}))
+            with self.assertRaisesRegex(ValueError, 'differs from validated stage'):
+                verify_android_apk.verify_payload(apk, stage, '0.14.000', 'quest')
+        with tempfile.TemporaryDirectory(prefix='android-quest-phone-', dir=ROOT / '.tmp') as temporary:
+            # A phone stage that carries the marker would start phones in VR.
+            stage = Path(temporary) / 'stage'
+            files, entries = staged_package(stage, 'phone')
+            (stage / verify_android_apk.HEADSET_MARKER).write_bytes(b'marker')
+            apk = Path(temporary) / 'phone.apk'
+            write_apk(apk, dict(entries, **{'assets/' + verify_android_apk.HEADSET_MARKER: b'marker'}))
+            with self.assertRaisesRegex(ValueError, 'belongs to Quest stages only'):
+                verify_android_apk.verify_payload(apk, stage, '0.14.000')
+
+    def test_only_the_emulator_vr_check_packs_the_named_test_runtime(self) -> None:
+        name = verify_android_apk.XR_TEST_RUNTIME
+        with tempfile.TemporaryDirectory(prefix='android-xr-runtime-', dir=ROOT / '.tmp') as temporary:
+            stage = Path(temporary) / 'stage'
+            _, entries = staged_package(stage, 'emulator')
+            runtime = Path(temporary) / 'built' / name
+            runtime.parent.mkdir()
+            runtime.write_bytes(android_library(machine=62))
+            apk = Path(temporary) / 'vr.apk'
+            write_apk(apk, dict(entries, **{'lib/x86_64/' + name: runtime.read_bytes()}))
+            # The emulator VR check names the library it built; nothing else passes.
+            verify_android_apk.verify_payload(apk, stage, '0.14.000', 'emulator', runtime)
+            with self.assertRaisesRegex(ValueError, 'never carry the OpenXR test runtime'):
+                verify_android_apk.verify_payload(apk, stage, '0.14.000', 'emulator')
+            other = Path(temporary) / 'other' / name
+            other.parent.mkdir()
+            other.write_bytes(android_library(api=23, machine=62))
+            with self.assertRaisesRegex(ValueError, 'differs from the named library'):
+                verify_android_apk.verify_payload(apk, stage, '0.14.000', 'emulator', other)
+            write_apk(apk, entries)
+            with self.assertRaisesRegex(ValueError, 'must carry the named OpenXR test runtime'):
+                verify_android_apk.verify_payload(apk, stage, '0.14.000', 'emulator', runtime)
+            (stage / 'lib' / name).write_bytes(runtime.read_bytes())
+            with self.assertRaisesRegex(ValueError, 'never be staged'):
+                verify_android_apk.verify_payload(apk, stage, '0.14.000', 'emulator', runtime)
+        for variant in ('phone', 'quest'):
+            with tempfile.TemporaryDirectory(prefix=f'android-xr-runtime-{variant}-', dir=ROOT / '.tmp') as temporary:
+                stage = Path(temporary) / 'stage'
+                _, entries = staged_package(stage, variant)
+                runtime = Path(temporary) / name
+                runtime.write_bytes(android_library())
+                apk = Path(temporary) / 'release.apk'
+                write_apk(apk, dict(entries, **{'lib/arm64-v8a/' + name: runtime.read_bytes()}))
+                with self.subTest(variant=variant), self.assertRaisesRegex(ValueError, 'Only the diagnostic emulator APK'):
+                    verify_android_apk.verify_payload(apk, stage, '0.14.000', variant, runtime)
+
+    def test_emulator_vr_mode_engine_and_runtime_scripts_agree(self) -> None:
+        smoke = android_emulator_smoke
+        scripts = smoke.scripts_for_mode('vr')
+        files = smoke.vr_runtime_files()
+        autoexec, gameplay = scripts['autoexec.cfg'], scripts['emulator_smoke.cfg']
+        # the Quest flavor's start, against the emulator's runtime manifest
+        for line in ('set vr_enable 1', 'set in_touchControls 0', 'set vr_refreshRate 90', 'set vr_performanceLevel 3',
+                     f'set vr_runtimeJson {smoke.XR_DIR}/openq4_xr_test_runtime.json', 'devmap game/airdefense1'):
+            self.assertIn(line + '\n', autoexec)
+        self.assertNotIn('in_touchControls 1', autoexec)
+        self.assertLess(autoexec.index('set vr_runtimeJson'), autoexec.index('set vr_enable 1'))
+        manifest = json.loads(files[smoke.XR_DIR + '/openq4_xr_test_runtime.json'])
+        self.assertEqual(manifest['runtime']['library_path'], verify_android_apk.XR_TEST_RUNTIME)
+        environment = dict(line.split('=', 1) for line in files[smoke.XR_ENV].splitlines() if line)
+        self.assertEqual(environment['OPENQ4_XR_TEST_PERF_SETTINGS'], '1')
+        self.assertNotEqual(environment['OPENQ4_XR_TEST_RATE'], '90')	# asking for 90 must be a change
+        self.assertIn('90', environment['OPENQ4_XR_TEST_REFRESH_RATES'].split(','))
+        self.assertIn('72', environment['OPENQ4_XR_TEST_REFRESH_RATES'].split(','))
+        # every marker the runtime waits for is one the engine writes, in order
+        runtime = files[smoke.XR_DIR + '/xr_script.txt']
+        waited = [line.split()[1] for line in runtime.splitlines() if line.startswith('when ')]
+        written = [f'{smoke.XR_PRIVATE_SAVE}/{line.split()[1]}' for line in gameplay.splitlines() if line.startswith('condump ')]
+        self.assertEqual(sorted(set(waited)), sorted(written))
+        self.assertLess(gameplay.index('condump vr_marker_turn.txt'), gameplay.index('set vr_refreshRate 72'))
+
+    def test_quest_gradle_flavor_declares_what_the_verifier_requires(self) -> None:
+        gradle = (ROOT / 'mobile/android/app/build.gradle').read_text(encoding='utf-8')
+        # The generated headset manifest carries every declaration the Quest check requires.
+        for token in (verify_android_apk.HEADSET_FEATURE, verify_android_apk.HEADSET_PERMISSION,
+                      *verify_android_apk.HEADSET_CATEGORIES, verify_android_apk.HEADSET_DEVICES):
+            self.assertIn(token, gradle)
+        self.assertIn("applicationId emulator ? 'com.darkmatter.openq4.emulator' :\n"
+                      "            (questBuild ? '" + verify_android_apk.VARIANT_TABLE['quest'].package
+                      + "' : '" + verify_android_apk.VARIANT_TABLE['phone'].package + "')", gradle.replace('\r\n', '\n'))
+        self.assertIn(f"def headsetMarker = '{verify_android_apk.HEADSET_MARKER}'", gradle)
+        self.assertIn("from(nativeStage) { include headsetMarker }", gradle)
+        # a stage and a Gradle flavor must agree, both ways
+        self.assertIn("if (stagedVariant != packageVariant && (stagedVariant == 'quest' || questBuild)) {", gradle)
+        self.assertIn("throw new GradleException('The Meta Quest headset flavor is arm64-v8a only.')", gradle)
+        self.assertIn("throw new GradleException('Only the diagnostic x86_64 emulator APK may carry the OpenXR test runtime.')",
+                      gradle)
+        # the marker starts a headset build in VR with the touch controls off
+        activity = (ROOT / 'mobile/android/app/src/main/java/com/darkmatter/openq4/OpenQ4Activity.java').read_text(encoding='utf-8')
+        self.assertIn(f'assets.open("{verify_android_apk.HEADSET_MARKER}")', activity)
+        self.assertIn('if (headsetBuild == null) headsetBuild = headsetBuild(getAssets());', activity)
+        # setup offers no touch controls page on a headset
+        launcher = (ROOT / 'mobile/android/app/src/main/java/com/darkmatter/openq4/LauncherActivity.java').read_text(encoding='utf-8')
+        self.assertIn('if (!OpenQ4Activity.headsetBuild(getAssets()))', launcher)
+        for token in ('"+set", "vr_enable", "1",', '"+set", "in_touchControls", "0",', '"+set", "vr_mirror", "0"'):
+            self.assertIn(token, activity)
+        meson = (ROOT / 'meson.build').read_text(encoding='utf-8')
+        self.assertIn("openxr_android = host_system == 'android' and (get_option('android_headset') or host_cpu_family == 'x86_64')",
+                      meson)
+
+    def test_quest_manifest_declares_an_immersive_headset_app(self) -> None:
+        certificate = ROOT / 'mobile/android/release-signing-cert.pem'
+        cert_digest = hashlib.sha256(ssl.PEM_cert_to_DER_cert(certificate.read_text())).hexdigest()
+        android = 'http://schemas.android.com/apk/res/android'
+        feature = ('    E: uses-feature (line=5)\n'
+                   '      A: android:name(0x01010003)="android.hardware.vr.headtracking" (Raw: "android.hardware.vr.headtracking")\n'
+                   '      A: android:required(0x0101028e)=(type 0x12)0xffffffff\n'
+                   '      A: android:version(0x01010519)=(type 0x10)0x1\n')
+        permission = ('    E: uses-permission (line=6)\n'
+                      '      A: android:name(0x01010003)="org.khronos.openxr.permission.OPENXR" (Raw: "org.khronos.openxr.permission.OPENXR")\n')
+        devices = ('        E: meta-data (line=20)\n'
+                   '          A: android:name(0x01010003)="com.oculus.supportedDevices" (Raw: "com.oculus.supportedDevices")\n'
+                   '          A: android:value(0x01010024)="quest2|questpro|quest3|quest3s" (Raw: "quest2|questpro|quest3|quest3s")\n')
+        immersive = ''.join(f'            E: category (line=30)\n              A: {android}:name(0x01010003)="{name}" (Raw: "{name}")\n'
+                            for name in verify_android_apk.HEADSET_CATEGORIES)
+        application = ('    E: application (line=10)\n      A: android:extractNativeLibs(0x010104ea)=(type 0x12)0xffffffff\n'
+                       '      E: activity (line=15)\n')
+        tree = lambda *parts: f'N: android={android}\n  E: manifest (line=2)\n' + ''.join(parts)
+        quest_tree = tree(feature, permission, application, devices, '          E: intent-filter (line=28)\n', immersive)
+        badging = ("package: name='com.darkmatter.openq4.quest' versionCode='14000' versionName='0.14.000'\nsdkVersion:'24'\n"
+                   "targetSdkVersion:'35'\nnative-code: 'arm64-v8a'\nlaunchable-activity: name='com.darkmatter.openq4.LauncherActivity'\n")
+        signer = f'Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: {cert_digest}\n'
+        phone_badging = badging.replace('.openq4.quest', '.openq4')
+        for variant, outputs, message in (
+            ('quest', [signer, '', badging, quest_tree], ''),
+            ('phone', [signer, '', badging, quest_tree], 'manifest mismatch'),
+            ('quest', [signer, '', badging + 'application-debuggable\n', quest_tree], 'Quest APK must not be debuggable'),
+            ('quest', [signer, '', badging, quest_tree.replace('(type 0x12)0xffffffff\n      A: android:version', '(type 0x12)0x0\n      A: android:version')],
+             'require head tracking'),
+            ('quest', [signer, '', badging, quest_tree.replace(feature, '')], 'require head tracking'),
+            ('quest', [signer, '', badging, quest_tree.replace(permission, '')], 'OpenXR runtime permission'),
+            ('quest', [signer, '', badging, quest_tree.replace('category.IMMERSIVE_HMD', 'category.HOME')], 'immersive OpenXR activity'),
+            ('quest', [signer, '', badging, quest_tree.replace(devices, '')], 'supported headsets'),
+            ('phone', [signer, '', phone_badging, tree(application)], ''),
+            ('phone', [signer, '', phone_badging, tree(feature, application)], 'must not declare the OpenXR headset'),
+            ('phone', [signer, '', phone_badging, tree(permission, application)], 'must not declare the OpenXR headset'),
+            ('phone', [signer, '', phone_badging, tree(application, immersive)], 'must not declare the OpenXR headset'),
+        ):
+            with self.subTest(variant=variant, message=message), mock.patch.object(
+                    verify_android_apk.subprocess, 'run', side_effect=[
+                        subprocess.CompletedProcess([], 0, stdout=text) for text in outputs]):
+                if message:
+                    with self.assertRaisesRegex(ValueError, message):
+                        verify_android_apk.verify_tools(Path('quest.apk'), Path('tools'), certificate, '0.14.000', variant)
+                else:
+                    verify_android_apk.verify_tools(Path('quest.apk'), Path('tools'), certificate, '0.14.000', variant)
+
     def test_library_validation_checks_loadability(self) -> None:
         (ROOT / ".tmp").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="android-elf-test-", dir=ROOT / ".tmp") as temporary:
@@ -373,7 +596,8 @@ class AndroidBuildTests(unittest.TestCase):
                 openal / "CMakeLists.txt": "# OpenAL\n",
                 openal / "COPYING": "OpenAL notice\n",
                 openal / "LICENSE-pffft": "PFFFT notice\n",
-                openal / "fmt-11.1.3/LICENSE": "fmt notice\n",
+                openal / "fmt-11.2.0/LICENSE": "fmt notice\n",
+                openal / "gsl/LICENSE": "GSL notice\n",
             }
             for path, contents in sources.items():
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -406,6 +630,7 @@ class AndroidBuildTests(unittest.TestCase):
                     "licenses/openal-soft/COPYING": "OpenAL notice\n",
                     "licenses/openal-soft/LICENSE-fmt": "fmt notice\n",
                     "licenses/openal-soft/LICENSE-pffft": "PFFFT notice\n",
+                    "licenses/openal-soft/LICENSE-gsl": "GSL notice\n",
                     "licenses/android-ndk/NOTICE.toolchain": "C++ runtime notice\n",
                 }.items():
                     self.assertEqual((prefix / relative).read_text(encoding="utf-8"), expected)
@@ -475,7 +700,17 @@ class AndroidBuildTests(unittest.TestCase):
                                        check=True,capture_output=True,text=True)
             inventory_path.write_text(generated.stdout,encoding='utf-8')
             self.assertEqual([call[0] for call in invoke()], ["compile"])
+            # An edit refreshes the provenance snapshot in place without a reconfigure.
+            before = json.loads(inventory_path.read_text(encoding="utf-8"))
             (game / "src/game/Game_local.cpp").write_text("// changed game\n", encoding="utf-8")
+            self.assertEqual([call[0] for call in invoke()], ["compile"])
+            after = json.loads(inventory_path.read_text(encoding="utf-8"))
+            self.assertNotEqual(before["sourceDigest"], after["sourceDigest"])
+            self.assertEqual(after["sourceDigest"], json.loads(subprocess.run(
+                [sys.executable, str(scripts / 'game_source_inventory.py'), str(project)],
+                check=True, capture_output=True, text=True).stdout)["sourceDigest"])
+            # A new source file changes what Meson compiles, so it reconfigures.
+            (game / "src/mpgame/Added.cpp").write_text("// new game file\n", encoding="utf-8")
             self.assertEqual([call[0] for call in invoke()], ["setup", "compile"])
 
     def test_ndk_target_and_missing_tools(self) -> None:

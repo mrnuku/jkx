@@ -3,14 +3,34 @@
 
 Pins what keeps VR safe to ship without a headset in CI:
 - the Khronos loader is pinned, built statically and only into the SDL3 client
-  on Windows and Linux; dedicated servers and the test runtime never install it;
+  on Windows and Linux, and on Android into the Meta Quest flavor and the
+  diagnostic emulator; dedicated servers and the test runtime never install it;
 - the renderer and game ABIs grew append-only (render API 21, game API 50)
   and renderView_t's off-axis fields default to a symmetric view;
+- on Vulkan (render API 32) the runtime creates the renderer's instance and
+  device (XR_KHR_vulkan_enable2), the session binds that device, the renderer
+  copies its own targets into the swapchain images and waits for its GPU work
+  before the engine destroys a swapchain, and the test runtime speaks it too;
+- an OpenGL renderer on EGL (native Wayland, render API 32) binds through
+  XR_MNDX_egl_enable, which the test runtime speaks on Linux;
+- on Android (AND-05, Meta Quest) the loader is upstream's JNI runtime-broker
+  build, initialized with the app's Java handles; the GLES module presents
+  through XR_KHR_opengl_es_enable with its program and texture caches told of
+  the sRGB decode draw, and the test runtime speaks it for the emulator;
+- optional runtime services: the refresh rate (XR_FB_display_refresh_rate,
+  vr_refreshRate), CPU/GPU levels and thermal reports
+  (XR_EXT_performance_settings, vr_performanceLevel) and, on Android, the
+  frame thread (XR_KHR_android_thread_settings), all offered by the test
+  runtime only on request;
 - engines without OpenXR, and dedicated servers, run the null VR system;
 - controller input enters through the gamepad key path, never synthesised OS
   input, and every action name the runtime shows is localised;
 - both game modules draw the aim marker into each eye between its 3D pass and
   its fade;
+- a stereo frame shares view-independent work between the eyes and keeps
+  eye-dependent work per eye (VR-04): the second eye emits the first eye's
+  world-GUI quads, a remote camera renders once per frame, and mirror,
+  reflection, refraction and x-ray render maps render once per eye;
 - the user guide, developer plan, licence notice and runtime smoke exist.
 """
 from __future__ import annotations
@@ -38,7 +58,7 @@ def require(text: str, token: str, label: str) -> None:
 
 def check_build() -> None:
     wrap = read("subprojects/openxr.wrap")
-    require(wrap, "directory = OpenXR-SDK-release-1.1.63", "openxr.wrap pins the SDK release")
+    require(wrap, "directory = OpenXR-SDK-release-1.1.65", "openxr.wrap pins the SDK release")
     if not re.search(r"source_hash = [0-9a-f]{64}", wrap):
         raise AssertionError("openxr.wrap must pin the tarball hash")
     loader = read("subprojects/packagefiles/openxr/meson.build")
@@ -50,9 +70,10 @@ def check_build() -> None:
     require(options, "'openxr',\n  type: 'feature',", "meson_options.txt declares the openxr feature")
 
     meson = read("meson.build")
-    require(meson, "build_openxr = build_engine and use_sdl3_backend and not openxr_option.disabled() \\\n"
-                   "  and (host_system == 'windows' or host_system == 'linux')",
-            "OpenXR is limited to the SDL3 client on Windows and Linux")
+    require(meson, "openxr_android = host_system == 'android' and (get_option('android_headset') or host_cpu_family == 'x86_64')\n"
+                   "build_openxr = build_engine and use_sdl3_backend and not openxr_option.disabled() \\\n"
+                   "  and (host_system == 'windows' or host_system == 'linux' or openxr_android)",
+            "OpenXR is limited to the SDL3 client on Windows and Linux and Android's Quest flavor and emulator")
     snapshot = meson.index("openq4_dedicated_sources = openq4_engine_sources")
     client_sources = meson.index("openq4_engine_sources += files('src/sys/openxr/OpenXRSystem.cpp')")
     if client_sources < snapshot:
@@ -68,9 +89,17 @@ def check_build() -> None:
 
 def check_abi() -> None:
     api = read("src/renderer/RenderModuleAPI.h")
-    require(api, "#define RENDER_API_VERSION\t\t\t24", "renderer module ABI v24")
-    require(api, "void\t\t\t( *RendererDeviceEvent )( int event );\t// renderDeviceEvent_t\n} renderModuleServices_t;",
-            "the device lifetime service is the last services slot")
+    require(api, "#define RENDER_API_VERSION			35", "renderer module ABI v35")
+    require(api, "void			( *RendererDeviceEvent )( int event );	// renderDeviceEvent_t",
+            "the device lifetime service retains its signature")
+    services = api[api.index("typedef struct renderModuleServices_s {"):api.index("} renderModuleServices_t;")]
+    slots = re.findall(r"\(\s*\*(\w+)\s*\)", services)
+    # the device lifetime service precedes the frame timing services, and the
+    # Vulkan VR services close the table in the order they were appended
+    if slots.index("RendererDeviceEvent") > slots.index("TakeFrameInputClocks"):
+        raise AssertionError("frame timing services must append after the device lifetime service")
+    if slots[-3:] != ["CreateVulkanInstanceForVR", "GetVulkanPhysicalDeviceForVR", "CreateVulkanDeviceForVR"]:
+        raise AssertionError(f"the Vulkan VR services must close renderModuleServices_t in order, found {slots[-3:]}")
 
     render_system = read("src/renderer/RenderSystem.h")
     anchor = "virtual void ResetRetainedFontCache() = 0;"
@@ -79,8 +108,9 @@ def check_abi() -> None:
     # the VR slots follow the retained font slots in their original order;
     # later ABI versions only append after them
     if slots[:4] != ["GetVRGraphicsBinding", "SetVRFrame", "SetVRRenderTarget", "GetVRFrameResult"] \
-            or slots[4:] != ["PresentScaledScene", "BeginGuiRoot"]:
-        raise AssertionError(f"the VR slots must follow the retained font slots, then PresentScaledScene and BeginGuiRoot, found {slots}")
+            or slots[4:] != ["PresentScaledScene", "BeginGuiRoot", "BeginSavePreview", "PollSavePreview", "CancelSavePreview",
+                             "ReloadGeneratedCacheImages"]:
+        raise AssertionError(f"the VR slots must retain their order before scaled presentation, GUI roots, checkpoint previews and the pure image-cache reload, found {slots}")
 
     # game modules call through idVRSystem too: its slots only ever grow at the end
     vr_system = read("src/framework/VRSystem.h")
@@ -101,7 +131,7 @@ def check_abi() -> None:
         require(render_world, field, "renderView_t keeps existing views symmetric")
 
     game = read("src/game/Game.h")
-    require(game, "const int GAME_API_VERSION\t\t= 54;", "game module ABI v54")
+    require(game, "const int GAME_API_VERSION\t\t= 59;", "game module ABI v59")
     import_block = game[game.index("struct gameImport_t {"):game.index("struct gameExport_t {")]
     # Append-only ABI: vrSystem (v50) keeps its slot; later members follow it.
     if not import_block.rstrip().rstrip("};").rstrip().endswith(
@@ -111,6 +141,228 @@ def check_abi() -> None:
     for module in ("src/game/Game_local.cpp", "src/mpgame/Game_local.cpp"):
         require(read(module), "vrSystem\t\t\t\t\t= import->vrSystem;", f"{module} binds the VR system")
     require(read("src/framework/Common.cpp"), "gameImport.vrSystem\t\t\t\t\t= ::vrSystem;", "the engine exports its VR system")
+
+
+def check_vulkan() -> None:
+    openxr = read("src/sys/openxr/OpenXRSystem.cpp")
+    require(openxr, '#define VR_VULKAN_ENABLE2_EXTENSION_NAME\t"XR_KHR_vulkan_enable2"',
+            "the engine asks the runtime for XR_KHR_vulkan_enable2")
+    require(openxr, "vulkanBinding.type = XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR;", "a Vulkan session binds the renderer's device")
+    require(openxr, "if ( binding.vkDevice == NULL || binding.vkDevice != vulkanDevice || vulkanCreator != instance ) {",
+            "only a device the runtime created is bound")
+    require(openxr, '\tcmdSystem->BufferCommandText( CMD_EXEC_INSERT, "vid_restart\\n" );',
+            "a device made before VR asked restarts the renderer once")
+    # OpenXR destroys no swapchain while submitted commands still use its images
+    require(openxr, "\tReleaseRendererImages();\n\tDestroySwapchain( screenSwapchain );",
+            "a resized virtual screen waits for the renderer before its old swapchain goes")
+    require(openxr, "\tReleaseRendererImages();\n\tDestroyActions();", "a closing session waits for the renderer")
+    require(read("src/renderer/RenderSystem_vr.cpp"), "\t\tR_VR_BackendReleaseImages();",
+            "the renderer honours the release request")
+
+    device = read("src/renderer/Vulkan/VulkanDevice.cpp")
+    require(device, "R_RendererModule_CreateVulkanInstanceForVR( (void *)vkGetInstanceProcAddr, &ici, &created, &result )",
+            "the Vulkan instance is offered to the VR runtime")
+    require(device, "R_RendererModule_CreateVulkanDeviceForVR( (void *)vkGetInstanceProcAddr, (void *)vkCtx.physicalDevice,",
+            "the Vulkan device is offered to the VR runtime")
+    require(device, "R_RendererModule_GetVulkanPhysicalDeviceForVR( (void *)vkCtx.instance, &physical )",
+            "the renderer runs on the GPU the runtime names")
+
+    present = read("src/renderer/Vulkan/vk_VRPresentation.cpp")
+    for token in ("binding.kind = RENDER_VR_BINDING_VULKAN;", "vkCmdCopyImage( cmd, target.color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,",
+                  "VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,",
+                  "output.premultipliedAlpha = index == 0;", "vkQueueWaitIdle( vkCtx.graphicsQueue );"):
+        require(present, token, "the Vulkan backend presents to OpenXR")
+    executor = read("src/renderer/Vulkan/vk_GuiExecutor.cpp")
+    require(executor, "bool VK_Exec_SetDefaultOutput( const vkExecDefaultOutput_t *output ) {",
+            "an eye or the virtual screen stands in for the Vulkan window")
+    require(executor, "if ( target.premultipliedAlpha && !( blendBits & GLS_ALPHA_COVERAGE ) ) {",
+            "the virtual screen blends like GL's premultiplied default target")
+
+    runtime = read("tools/tests/openxr/OpenXRTestRuntime.cpp")
+    for token in ("XR_KHR_VULKAN_ENABLE2_EXTENSION_NAME,", "TR_EXT_ENTRY( xrCreateVulkanDeviceKHR, XR_KHR_VULKAN_ENABLE2_EXTENSION_NAME ),",
+                  "#define VK_NO_PROTOTYPES"):
+        require(runtime, token, "the test runtime speaks XR_KHR_vulkan_enable2 through the application's loader")
+    require(read("tools/tests/openxr_vr_smoke.py"), 'parser.add_argument("--render-api", choices=("gl", "vulkan"), default="gl")',
+            "the VR smoke runs on either renderer")
+
+
+def check_egl() -> None:
+    render_system = read("src/renderer/RenderSystem.h")
+    kinds = render_system[render_system.index("RENDER_VR_BINDING_NONE = 0,"):render_system.index("} renderVRBindingKind_t;")]
+    if not kinds.rstrip().split("\n")[-1].lstrip().startswith("RENDER_VR_BINDING_EGL"):
+        raise AssertionError("renderVRBindingKind_t grows at the end; EGL is its newest kind")
+    require(render_system, "void *\t\t\t\t\teglGetProcAddress;", "the binding carries EGL's loader")
+    gl = read("src/renderer/OpenGL/gl_VRPresentation.cpp")
+    require(gl, "binding.kind = RENDER_VR_BINDING_EGL;", "an OpenGL context on EGL reports an EGL binding")
+    require(gl, "return R_VR_QueryEGLBinding( binding );", "a context with no GLX binding falls back to EGL")
+    openxr = read("src/sys/openxr/OpenXRSystem.cpp")
+    require(openxr, '#define VR_EGL_ENABLE_EXTENSION_NAME\t\t"XR_MNDX_egl_enable"',
+            "the engine asks the runtime for XR_MNDX_egl_enable")
+    require(openxr, "eglBinding.type = XR_TYPE_GRAPHICS_BINDING_EGL_MNDX;", "an EGL context binds through XR_MNDX_egl_enable")
+    require(openxr, "if ( binding.kind == RENDER_VR_BINDING_EGL && !haveEGL && !VR_GL_IS_ES ) {",
+            "a runtime without XR_MNDX_egl_enable gets a clear warning, not a failed session")
+    runtime = read("tools/tests/openxr/OpenXRTestRuntime.cpp")
+    require(runtime, "\tTR_MNDX_EGL_ENABLE_EXTENSION_NAME,", "the test runtime offers XR_MNDX_egl_enable on Linux")
+    require(runtime, 'bindingName = "opengl_egl";', "the test runtime reports an EGL session")
+
+
+def check_android() -> None:
+    loader = read("subprojects/packagefiles/openxr/meson.build")
+    require(loader, "loader_args += ['-DXR_OS_ANDROID', '-DXR_USE_PLATFORM_ANDROID']",
+            "the Android loader is upstream's: XR_OS_ANDROID with the platform defines")
+    require(loader, "'src/loader/android_utilities.cpp',", "the Android loader asks the runtime broker")
+    require(loader, "'src/external/jnipp/jnipp.cpp'", "the Android loader reaches Java through jnipp")
+    openxr = read("src/sys/openxr/OpenXRSystem.cpp")
+    for token, label in (
+            ("loaderInfo.type = XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR;", "the Android loader is initialized with the app's Java handles"),
+            ("properties.type = XR_TYPE_LOADER_INIT_INFO_PROPERTIES_EXT;", "vr_runtimeJson reaches the Android loader as a property"),
+            ("androidInfo.type = XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR;", "the Android instance names the Java VM and activity"),
+            ("glesBinding.type = XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR;", "the GLES renderer binds through XR_KHR_opengl_es_enable"),
+            ("images[i].type = VR_GL_IS_ES ? XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_ES_KHR : XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_KHR;",
+             "Android swapchains enumerate OpenGL ES images"),
+            ("haveVulkan = !VR_GL_IS_ES;", "Android builds have no Vulkan renderer to bind"),
+            ("haveEGLBinding = !VR_GL_IS_ES;", "Android's GLES context binds through the ES extension, not XR_MNDX_egl_enable")):
+        require(openxr, token, label)
+    require(read("src/sys/android/android_sdl3.cpp"), "activityRef = env->NewGlobalRef( local );",
+            "the activity outlives the call that found it")
+    gl = read("src/renderer/OpenGL/gl_VRPresentation.cpp")
+    require(gl, "#elif defined( OPENQ4_RENDERER_GLES_MODULE ) && defined( __ANDROID__ )\n#define OPENQ4_VR_GL_PRESENTATION 1",
+            "the GLES module presents to OpenXR on Android")
+    require(gl, "idStr::Cmp( name, \"GL_EXT_sRGB_write_control\" ) == 0",
+            "OpenGL ES turns sRGB writes off before copying gamma-encoded eyes")
+    require(gl, "copied = encoding == GL_SRGB && RB_VR_DecodeCopy( source, width, height );",
+            "without write control, sRGB images are written through a decoding draw")
+    decode = gl[gl.index("static bool RB_VR_DecodeCopy("):]
+    decode = decode[:decode.index("\n}\n")]
+    for token in ("R_GLESD3_InvalidateProgramState();", "backEnd.glState.tmu[0].current2DMap = -1;",
+                  "R_GLStateCache_InvalidateAll( \"VR sRGB decode\" );"):
+        require(decode, token, "the decode draw tells the GLES caches what it changed")
+    for path in ("src/renderer/GLES_D3/gles_d3_backend.cpp", "src/renderer/GLES_D3/gles_shaderpasses.cpp"):
+        require(read(path), "(GLuint)R_DefaultFramebufferHandle()", "the GLES_D3 scene present honours a VR target")
+    runtime = read("tools/tests/openxr/OpenXRTestRuntime.cpp")
+    for token in ("TR_EXT_ENTRY( xrGetOpenGLESGraphicsRequirementsKHR, XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME ),",
+                  'bindingName = "opengl_es_android";', "LoadAndroidEnvironmentFile();"):
+        require(runtime, token, "the test runtime speaks XR_KHR_opengl_es_enable on Android")
+    meson = read("meson.build")
+    require(meson, "openxr_test_runtime_prefix = host_system == 'android' ? 'lib' : ''",
+            "Android loads the test runtime as a lib*.so")
+    gradle = read("mobile/android/app/build.gradle")
+    require(gradle, "throw new GradleException('Only the diagnostic x86_64 emulator APK may carry the OpenXR test runtime.')",
+            "only the debuggable emulator APK may pack the test runtime")
+    activity = read("mobile/android/app/src/main/java/com/darkmatter/openq4/OpenQ4Activity.java")
+    require(activity, '"+set", "vr_enable", "1",', "a headset build starts in VR")
+
+
+def check_runtime_services() -> None:
+    openxr = read("src/sys/openxr/OpenXRSystem.cpp")
+    for token, label in (
+            ('#define VR_REFRESH_RATE_EXTENSION_NAME\t\t\t"XR_FB_display_refresh_rate"', "the refresh rate extension"),
+            ('#define VR_PERFORMANCE_SETTINGS_EXTENSION_NAME\t"XR_EXT_performance_settings"', "the performance settings extension"),
+            ("VR_ChooseRefreshRate( vr_refreshRate.GetFloat(), rates, static_cast<int>( count ) )",
+             "vr_refreshRate picks among the rates the headset offers"),
+            ("VR_PerformanceSettingsLevel( vr_performanceLevel.GetInteger() )", "vr_performanceLevel maps to an OpenXR level"),
+            ("case XR_TYPE_EVENT_DATA_DISPLAY_REFRESH_RATE_CHANGED_FB:", "the headset's rate change is followed"),
+            ("case XR_TYPE_EVENT_DATA_PERF_SETTINGS_EXT:", "thermal reports are logged"),
+            ("setAndroidThread( session, VR_ANDROID_THREAD_TYPE_RENDERER_MAIN, thread )", "a standalone headset learns the frame thread")):
+        require(openxr, token, label)
+    math = read("src/framework/VRMathCore.h")
+    require(math, "inline float VR_ChooseRefreshRate(", "the refresh rate choice is testable without a headset")
+    require(read("tools/tests/native/VRMathCoreTest.cpp"), "TestHeadsetServices();", "the VR math test covers the choices")
+    runtime = read("tools/tests/openxr/OpenXRTestRuntime.cpp")
+    for token in ("OPENQ4_XR_TEST_REFRESH_RATES", "OPENQ4_XR_TEST_PERF_SETTINGS",
+                  "TR_EXT_ENTRY( xrRequestDisplayRefreshRateFB, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME ),",
+                  "TR_EXT_ENTRY( xrPerfSettingsSetPerformanceLevelEXT, XR_EXT_PERFORMANCE_SETTINGS_EXTENSION_NAME ),",
+                  'command == "thermal"'):
+        require(runtime, token, "the test runtime offers the services on request")
+    require(runtime, "if ( std::strcmp( name, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME ) == 0 && !G().refreshRates.empty() ) {",
+            "the refresh rate extension is offered only when a harness asks for it")
+
+
+def check_play_space() -> None:
+    openxr = read("src/sys/openxr/OpenXRSystem.cpp")
+    require(openxr, "const vrPlaySpaceChoice_t choice = VR_ChoosePlaySpace( vr_playSpace.GetInteger(), haveStage, haveFloor );",
+            "the base space follows vr_playSpace and what the runtime offers")
+    require(openxr, '#define VR_LOCAL_FLOOR_EXTENSION_NAME\t\t"XR_EXT_local_floor"', "standing play can use LOCAL_FLOOR")
+    require(openxr, "recenterPose.position.y = VR_StandingReference( standingPlay, head.pose.position.y, vr_standingHeight.GetFloat(), learned );",
+            "a recentre in standing play keeps the floor")
+    require(openxr, "if ( vr_playSpace.IsModified() && !CreateBaseSpace() ) {", "a play-space change takes effect between frames")
+    require(openxr, '"vr_calibrateHeight"', "the standing height can be measured again")
+    require(read("src/framework/VRMathCore.h"), "inline vrPlaySpaceChoice_t VR_ChoosePlaySpace( int mode, bool haveStage, bool haveLocalFloor ) {",
+            "the play-space choice is pure, natively tested math")
+    require(read("tools/tests/openxr/OpenXRTestRuntime.cpp"), "OPENQ4_XR_TEST_SPACES", "the test runtime can withhold floor-level spaces")
+    # the headset's own recentre: announced ahead of the frame it applies to
+    require(openxr, "if ( spaceChangePending && time >= spaceChangeTime ) {",
+            "the VR origin follows a runtime recentre from the frame the space moves, not from its announcement")
+    require(openxr, "spaceChangeTime = spaceChangePending ? Max( spaceChangeTime, pending->changeTime ) : pending->changeTime;",
+            "several announced moves recentre once, after the last")
+    require(read("tools/tests/openxr/OpenXRTestRuntime.cpp"), 'command == "recenter"',
+            "the test runtime can recentre its LOCAL spaces ahead of time")
+    require(read("tools/tests/openxr_vr_playspace_smoke.py"), "the head while the runtime's recentre is still pending",
+            "the play-space smoke holds the origin until the runtime's recentre applies")
+
+
+def check_temporal() -> None:
+    # VR-05: each eye keeps its own temporal history
+    temporal = read("src/renderer/TemporalPresentation.cpp")
+    require(temporal, "identity = TemporalHistoryCore_MixIdentity( identity, 0x56520000u | static_cast<unsigned int>( vrEye ) );",
+            "an eye's view mixes its eye into its temporal identity")
+    require(temporal, "R_TemporalPresentation_VREye() >= 0 && R_TemporalPresentation_TemporalAAWanted() );",
+            "an eye requests temporal AA as asked; the virtual screen never does")
+    require(read("src/renderer/RenderSystem_vr.cpp"),
+            "cmd->temporalAA = R_TemporalPresentation_GetFrameState().temporalAARequested;",
+            "a VR target command carries its target's temporal request to the backend")
+    for backend in ("src/renderer/OpenGL/gl_VRPresentation.cpp", "src/renderer/Vulkan/vk_VRPresentation.cpp"):
+        require(read(backend), "R_TemporalPresentation_SetVRTargetState( cmd->width, cmd->height, cmd->temporalAA );",
+                f"{backend} restores the target's temporal state when the frame reaches it")
+    require(read("src/renderer/draw_common.cpp"),
+            "RB_SelectTemporalHistorySlot( command.viewDef != NULL ? command.viewDef->temporalHistorySlot : 0 );",
+            "OpenGL resolves each eye from its own history images")
+    vulkan = read("src/renderer/Vulkan/vk_GuiExecutor.cpp")
+    require(vulkan, "VK_TemporalPresentation_SelectDirectHistorySlot( viewDef->temporalHistorySlot );",
+            "Vulkan's own temporal scene keeps a history per eye")
+    require(vulkan, "const viewDef_t *rootView = VK_PostProcess_PortalSkyMainView( viewDef );",
+            "a portal sky belongs to its own eye's main view")
+    require(read("src/renderer/Vulkan/vk_PostProcess.cpp"),
+            "VK_PostProcess_SelectTemporalMotionSlot( viewDef != NULL ? viewDef->temporalHistorySlot : 0 );",
+            "Vulkan keeps motion-vector history per eye")
+    game = read("src/game/PlayerView.cpp")
+    require(game, "\t\tgameLocal.SelectTemporalHistorySlot( eye );\n\t\tSingleView( hud, &eyeView, RF_NO_GUI | RF_PRIMARY_VIEW );",
+            "the single-player scene chain swaps in each eye's history")
+    require(read("src/game/Game_render.cpp"), "gameRender.temporalHistorySlot * 2 + i,",
+            "the game allocates history images per eye")
+    require(read("tools/tests/openxr_vr_temporal_smoke.py"), "each eye should resolve from its own history",
+            "the simulated-runtime smoke qualifies per-eye history")
+
+
+def check_stereo_sharing() -> None:
+    # VR-04: share what does not depend on the eye, keep what does
+    gui = read("src/renderer/tr_guisurf.cpp")
+    require(gui, "if ( R_VR_FrontEndEye() != 1 || !R_StereoGuiShareEligible() ) {",
+            "only the second eye emits shared GUI quads")
+    require(gui, "if ( R_VR_FrontEndEye() != 0 || !R_StereoGuiShareEligible() ) {",
+            "only the first eye keeps GUI quads for sharing")
+    require(gui, "tr.guiRecursionLevel == 1 && tr.viewDef != NULL && !tr.viewDef->isSubview",
+            "subviews and nested GUIs never share")
+    require(gui, "slot.frameCount == tr.frameCount && slot.time == tr.viewDef->renderView.time",
+            "shared quads belong to this frame and GUI time only")
+    require(gui, "if ( tr.viewCount == viewCountBeforeRedraw ) {",
+            "a GUI that rendered a view of its own draws again for the second eye")
+    require(read("src/renderer/RenderSystem_init.cpp"), "R_ShutdownStereoGuiShare();",
+            "the shared GUI models are freed with the renderer")
+    subview = read("src/renderer/tr_subview.cpp")
+    if subview.count("stage->dynamicFrameCount == R_VR_EyeSubviewFrameKey()") != 4             or subview.count("stage->dynamicFrameCount = R_VR_EyeSubviewFrameKey();") != 4:
+        raise AssertionError("mirror, reflection, refraction and x-ray render maps must render per eye")
+    remote = subview.partition("static void R_RemoteRender(")[2].partition("void R_MirrorRender(")[0]
+    require(remote, "if ( stage->dynamicFrameCount == tr.frameCount ) {",
+            "a remote camera renders once per frame for both eyes")
+    vr = read("src/renderer/RenderSystem_vr.cpp")
+    require(vr, "return (int)( (unsigned int)tr.frameCount * 4u + eye );",
+            "the eye subview key separates the frame's targets")
+    require(read("src/renderer/TemporalPresentation.cpp"), "return R_VR_FrontEndEye();",
+            "temporal presentation and stereo sharing agree on the eye")
+    share = read("tools/tests/openxr_vr_stereo_share_smoke.py")
+    require(share, 'assert 2 * stereo["shared"] == stereo["guis"]', "the share smoke requires every second eye's GUI shared")
+    require(share, 'assert stereo["eye_subviews"] == 2 * flat["eye_subviews"]', "the share smoke requires a mirror per eye")
 
 
 def check_engine() -> None:
@@ -123,16 +375,88 @@ def check_engine() -> None:
     require(system, 'idCVar vr_aimLaser( "vr_aimLaser", "1",', "the aim dot is on by default")
     require(system, 'idCVar vr_comfortVignette( "vr_comfortVignette", "0.5",', "the comfort vignette is on by default")
     require(system, 'idCVar vr_vehicleStereo( "vr_vehicleStereo", "1",', "vehicles render in stereo by default")
+    require(system, 'idCVar vr_pauseOnFocusLoss( "vr_pauseOnFocusLoss", "1",', "single player pauses when the headset loses focus")
+    require(read("src/framework/Session.cpp"), "if ( !VR_ConsumeFocusLoss() || !vr_pauseOnFocusLoss.GetBool() ) {",
+            "the session consumes every focus loss and pauses only when asked to")
+    require(read("tools/tests/openxr_vr_smoke.py"), "losing input focus in gameplay did not pause single player",
+            "the single-player smoke requires the pause")
     # single player vehicles: the eye sits on the turret's axis and the turret
     # follows the head; multiplayer has no vehicles and keeps them flat
     player = read("src/game/Player.cpp")
     require(player, '( IsInVehicle() && !cvarSystem->GetCVarBool( "vr_vehicleStereo" ) )',
             "single player vehicles render in stereo unless vr_vehicleStereo is off")
     require(player, "seat->GetVRSeat( origin );", "a vehicle seat puts the eye on its turret's axis")
+    # an eye's off-axis culling planes are unit planes, so the radius test keeps boxes reaching into the eye
+    require(read("src/renderer/tr_main.cpp"), "\t\tfor ( i = 0; i < 4; i++ ) {\n\t\t\ttr.viewDef->frustum[i].Normal().Normalize();",
+            "the off-axis frustum's side planes are normalized")
+    # a vehicle's turns carry the seat from boarding: scripts turn vehicles as they seat the player
+    require(player, "// the seat follows the vehicle's turns from here, not from the first",
+            "the seat's turn carry starts when the player boards")
+    require(player, "\t\tFaceVRVehicleSeat( entered, seat, vrFrame );",
+            "boarding faces the seat along the vehicle's eye")
+    # a seat restored from a save faces the vehicle's eye again: its facing is
+    # not saved, and the body yaw a load resets returns with the first VR usercmd
+    require(player, "\tvrVehicleSeatPending = true;\n\tvrRoomScaleStepTime = -1;",
+            "a restored seat waits to face the vehicle's eye")
+    require(player, "if ( stereo && vrVehicleSeatPending && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {\n\t\tFaceVRVehicleSeat( vehicle, position, frame );",
+            "the restored seat faces the vehicle's eye once VR drives the usercmd")
+    # room scale moves the tracking space a whole step at once; the eye drawn a
+    # tic behind the body carries the rest of the step (both game modules)
+    for module in ("src/game/Player.cpp", "src/mpgame/Player.cpp"):
+        source = read(module)
+        require(source, "\t\torigin += VRRoomScaleLag( fraction );\n\t}\n\tApplyPresentationLookToView( origin, axis );",
+                f"{module}: the interpolated eye carries the room-scale step it has not covered")
+        require(source, "vrSystem->ShiftTrackingOrigin(", f"{module}: room scale shifts the tracking space")
+        require(source, "vrRoomScaleStepTime = gameLocal.time;", f"{module}: a taken step belongs to its tic's sample")
+    require(read("src/mpgame/PlayerView.cpp"),
+            "player->VRRoomScaleStepping() ? idMath::Fabs( velocity * physics->GetGravityNormal() ) : velocity.Length()",
+            "multiplayer's vignette leaves a room-scale step's speed out")
+    # VR damage numbers project through the headset's HUD layer, not the last eye
+    require(read("src/mpgame/mp/HitFeedback.cpp"), "objectiveMarker::ProjectOnHud(",
+            "damage numbers in the headset project through the HUD layer")
+    # demos recorded in VR keep the eyes' 2D out and play the left eye
+    require(read("src/renderer/GuiModel.cpp"), "tr.guiRecursionLevel != 0 || R_VR_FrontEndEye() >= 0 ) {",
+            "a demo records no eye's 2D")
+    require(read("src/renderer/RenderWorld.cpp"), "if ( session->writeDemo && !independent && R_VR_FrontEndEye() != 1 ) {",
+            "a demo recorded in VR plays the left eye")
+    # checkpoint previews in VR read the left eye, not the desktop mirror
+    require(read("src/renderer/OpenGL/gl_VRPresentation.cpp"),
+            "RB_QueueSavePreviewFromFramebuffer( tr.vrTargets[1]->GetDeviceHandle(), tr.vrFrame.eyeWidth, tr.vrFrame.eyeHeight );\n\t}\n\n\tRB_VR_DrawMirror();",
+            "an OpenGL VR frame's preview is read from the left eye before the mirror")
+    require(read("src/renderer/Vulkan/vk_VRPresentation.cpp"),
+            "VK_QueueSavePreviewFromImage( cmd, left.color, left.format, left.width, left.height );",
+            "a Vulkan VR frame's preview is copied from the left eye")
+    # OpenGL submits no layer for an image the frame did not write, as Vulkan
+    gl_present = read("src/renderer/OpenGL/gl_VRPresentation.cpp")
+    require(gl_present, "\tif ( rb_vrTarget == -2 ) {\n\t\t// nothing reached the targets: submit no layers\n"
+                        "\t\ttr.vrFrameResult.presented = false;\n"
+                        "\t\ttr.vrFrameResult.eyeRendered[0] = tr.vrFrameResult.eyeRendered[1] = false;",
+            "an OpenGL VR frame that reached no target submits no layers")
+    require(gl_present, "if ( !rb_vrCleared[0] || !RB_VR_BlitToImage( tr.vrTargets[0], tr.vrFrame.screenImage, "
+                        "tr.vrFrame.screenWidth, tr.vrFrame.screenHeight ) ) {\n\t\ttr.vrFrameResult.presented = false;",
+            "an OpenGL virtual screen the frame did not draw or copy is not presented")
+    # world GUIs, characters and usable things answer the weapon hand where it points
+    require(player, "start = GetEyePosition();\n\t// openQ4 VR: the weapon hand points at world GUIs",
+            "the focus trace starts where the weapon hand aims")
+    require(player, "\tGetVRAimOrigin( start );\n\tend = start + viewAngles.ToForward() * 768.0f;",
+            "the focus trace runs from the weapon hand along its aim")
     require(read("src/game/vehicle/VehicleParts.cpp"), "vrDriver->GetVRVehicleAim( vrSeatAim, vrWorldAim )",
             "a turret driven in VR follows the head without dropping rotation")
-    require(read("src/mpgame/Player.cpp"), "|| pm_thirdPerson.GetBool() || IsInVehicle() ) {",
-            "multiplayer, which has no vehicles, keeps them on the floating screen")
+    require(read("src/mpgame/Player.cpp"), "|| pm_thirdPerson.GetBool() || IsInVehicle() || vrPresentationCamera ) {",
+            "multiplayer, which has no vehicles, keeps them and the Arena's authored shots on the floating screen")
+    # the aim's pitch is the tracked hand's own on both ends of the wire
+    require(read("src/framework/UsercmdGen.cpp"), "cmd.buttons |= BUTTON_VRAIM;", "a tracked aim marks its usercmds")
+    for module in ("src/game/Player.cpp", "src/mpgame/Player.cpp"):
+        player = read(module)
+        require(player, "if ( ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {\n\t\tdelta.pitch = 0.0f;",
+                f"{module} keeps no pitch offset on a tracked aim")
+        require(player, "if ( !vrAim && !centerView.IsDone( gameLocal.time ) ) {",
+                f"{module} does not level a tracked aim when the view is centred")
+    require(read("src/game/gamesys/WeaponWheel.inl"),
+            '( trackedAim || !cvarSystem->GetCVarBool( "ui_retained" ) ) ) {',
+            "turning the weapon hand steers the wheel under either interface")
+    require(read("src/framework/UsercmdGen.cpp"), "\tClearAngles();\n\t// openQ4 VR: the tracked aim starts again from the zeroed angles\n\tVR_UsercmdAnglesCleared();",
+            "a new map takes the body's yaw again, so its start is not turned by the level before")
     # a seat's turret follows the head, so the HUD hangs on the line of sight
     require(read("src/sys/openxr/OpenXRSystem.cpp"),
             "( vr_aimMode.GetInteger() == VR_AIM_HAND && !vr_hudOnSight.GetBool() ) ? vr_hudHeightOffset.GetFloat() : 0.0f;",
@@ -140,7 +464,9 @@ def check_engine() -> None:
     require(read("src/game/PlayerView.cpp"), 'cvarSystem->SetCVarBool( "vr_hudOnSight", player->IsInVehicle() );',
             "a vehicle seat in stereo asks for the HUD on the line of sight")
     for module in ("src/game/PlayerView.cpp", "src/mpgame/PlayerView.cpp"):
-        require(read(module), "\t\tSingleView( hud, &eyeView, RF_NO_GUI | RF_PRIMARY_VIEW );\n"
+        # (single player's scene chain keeps each eye's temporal history apart, VR-05)
+        slot_restore = "\t\tgameLocal.SelectTemporalHistorySlot( 0 );\n" if module.startswith("src/game/") else ""
+        require(read(module), "\t\tSingleView( hud, &eyeView, RF_NO_GUI | RF_PRIMARY_VIEW );\n" + slot_restore +
                               "\t\tVR_DrawComfortVignette( eyeView, vignette, vignetteMaterial );\n\t\tif ( drawAimMarker ) {\n"
                               "\t\t\tVR_DrawAimMarker( eyeView, aimMarker, aimLaser, aimMaterial );\n\t\t}\n\t\tScreenFade();",
                 f"{module} vignettes and marks the aim in each eye over its 3D pass, under its fade")
@@ -148,7 +474,7 @@ def check_engine() -> None:
         require(read(module), 'cvarSystem->GetCVarFloat( "vr_comfortVignette" )',
                 f"{module} reads the vignette setting without touching the frame state")
         # a zoom magnifies each eye by the weapon's own ratio; the dot alone marks it
-        require(read(module), "VR_ZoomTangentScale( player->CalcFov( true ), player->CalcFov( false ) )",
+        require(read(module), "const float zoomScale = player->VRZoomScale();",
                 f"{module} magnifies the eyes for a weapon's zoom")
 
     openxr = read("src/sys/openxr/OpenXRSystem.cpp")
@@ -157,7 +483,7 @@ def check_engine() -> None:
             raise AssertionError(f"OpenXR input must not synthesise OS input ({banned})")
     require(openxr, "Sys_PostVRControllerKey( key, down );", "controller buttons take the gamepad key path")
     require(openxr, "createInfo.applicationInfo.apiVersion = XR_API_VERSION_1_0;", "the instance asks for OpenXR 1.0")
-    require(openxr, "XR_KHR_OPENGL_ENABLE_EXTENSION_NAME", "the session binds OpenGL")
+    require(openxr, "XR_KHR_OPENGL_ENABLE_EXTENSION_NAME", "the session binds OpenGL or Vulkan")
     for token in vrActionTokens():
         require(openxr, token, "OpenXR action names are localised")
 
@@ -192,7 +518,7 @@ def check_strings() -> None:
 
 
 def check_documents() -> None:
-    for relative in ("docs/user/vr.md", "docs/dev/archive/2026-10-18/plans/2026-10-02-openxr-vr.md", "docs/licenses/openxr-sdk.txt",
+    for relative in ("docs/user/vr.md", "docs/dev/archive/2026-10-18/plans/2026-10-02-openxr-vr.md", "LICENSES/openxr-sdk.txt",
                      "tools/tests/openxr_vr_smoke.py", "tools/tests/openxr_vr_menu_smoke.py",
                      "tools/tests/openxr_vr_mp_smoke.py",
                      "tools/tests/openxr/OpenXRTestRuntime.cpp",
@@ -201,13 +527,21 @@ def check_documents() -> None:
             raise AssertionError(f"missing {relative}")
     guide = read("docs/user/vr.md")
     for cvar in ("vr_enable", "vr_aimMode", "vr_aimLaser", "vr_hapticStrength", "vr_turnMode", "vr_recenter",
-                 "vr_restart", "vr_twoHanded", "vr_comfortVignette", "vr_physicalCrouch", "vr_vehicleStereo"):
+                 "vr_restart", "vr_twoHanded", "vr_comfortVignette", "vr_physicalCrouch", "vr_vehicleStereo",
+                 "vr_refreshRate", "vr_performanceLevel"):
         require(guide, cvar, "the VR guide documents the settings players use")
 
 
 def main() -> int:
     check_build()
     check_abi()
+    check_vulkan()
+    check_egl()
+    check_android()
+    check_runtime_services()
+    check_play_space()
+    check_temporal()
+    check_stereo_sharing()
     check_engine()
     check_strings()
     check_documents()

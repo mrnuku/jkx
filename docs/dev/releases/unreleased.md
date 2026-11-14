@@ -1,14 +1,140 @@
-# Unreleased openQ4 development changes
+# openQ4 development change record
 
-These changes belong to the development tree and have not shipped in an
-available release. **0.13.2 is the latest available release; 0.14.0 was
-withdrawn.** This material was previously accumulated in the 0.13.2 notes,
-which incorrectly attributed later work to that package. It is retained here
-for the next release's curation, with no version or release date promised.
-See [release status](../../user/release-status.md) and the
-[development roadmap](../roadmap.md) for current scope.
+**Everything recorded here up to 11 November 2026 shipped in
+[0.14.1](v0.14.1.md)**, whose notes are the player-facing summary of this
+material. This file is kept as the detailed record and collects later
+development changes for the next release's curation, with no version or
+release date promised. See [release status](../../user/release-status.md) and
+the [development roadmap](../roadmap.md) for current scope.
 
 ## Highlights
+
+- **Buy your gear by Quake 4's or The Awakening's rules.** A server's
+  **Buying** option (Create Server, the vote and the admin page) now chooses
+  between the retail buy menu and the expansion's, completed on the stock
+  game: its prices and rewards, the Dark Matter Gun, FC Armor Regen and weapon
+  mods such as bouncing hyperblaster bolts and burst-fire homing rockets. The
+  new interface's buy menu is a card like the other multiplayer menus, with
+  tabs, icons, prices and a reason for anything you cannot buy yet. Mods stay
+  on your weapon after you die, and Capture the Flag servers with buying on
+  start their matches again. See [Buying in multiplayer](../../user/buying.md).
+
+- **Build levels in the experimental editor.** `editorExperimental` now edits
+  brushes and patches as well as entities: move, turn and scale them in new
+  top, front and side views or in 3D, on a grid and with texture lock, draw new
+  brushes, group, layer and duplicate them, save and insert prefabs, and rename
+  entities without breaking their links. Panels dock where you want them, each
+  map remembers its cameras, and the inspector knows each property's type.
+  **Build** compiles the saved map in the background, links every compiler
+  warning to the brush or entity it names, and replaces your playable files
+  only when the whole compile succeeds; **Play** opens the result in its own
+  window with a private profile. See the
+  [level editor guide](../../user/level-editor.md).
+
+- **Vehicle, fly, shot and item clips work as Quake 4 intended.** openQ4 read
+  the names in Quake 4's collision files literally, but Quake 4 wrote several of
+  them one slot off. The Convoy and Walker levels' vehicle clips, and the shot
+  clips in campaign maps and in multiplayer maps such as `q4dm4`, `q4dm6`,
+  `q4ctf5` and `q4ctf7`, now block what they were built to block.
+
+- **Recompiled maps keep their AI tactics.** `dmap` and `runAAS` now place the
+  cover, lean and corner positions Quake 4's enemies use to take cover and
+  fire around walls, matching 98.8% of the positions in the shipped maps.
+  `runAASTactical` adds them to an existing map's navigation. Compiling a map
+  with heavily subdivided curves is also far faster.
+
+- **Find the moments that matter in multi-view demos.** Recordings now mark
+  kills, flag captures, score and round changes, timeouts and powerups, and
+  server operators can add notes with `mvdMark`. Jump between them with the
+  new **Prev Marker** and **Next Marker** buttons or `demoMarker`, let
+  **Auto-Track** follow the killer or the action, and rewind long matches
+  quickly: a keyframe every ten seconds means a seek replays at most ten
+  seconds instead of the whole match. Players who join mid-recording keep their
+  names. See the [demos guide](../../user/multiview-demos.md).
+
+- **Choose your renderer and GPU in System settings.** The retained menu groups
+  backend and device selection with quality presets and Auto-Detect, shows the
+  active renderer, and offers a checked restart after applying a change. Choosing
+  a GPU selects Vulkan automatically. Fresh desktop configurations prefer a
+  compatible high-performance GPU through Vulkan, with OpenGL fallback; existing
+  saved backend choices are preserved, Android keeps OpenGL ES, and Automatic
+  keeps OpenGL for PC OpenXR. GPU choices
+  survive changes in driver enumeration order. Replace engine and renderer
+  modules together. Vulkan remains experimental on Linux and macOS.
+
+- **More useful graphics presets and hardware detection.** Enhanced fills the
+  gap between Balanced and Quality with lighter modern shadows and effects.
+  Auto-Detect uses the active GPU, distinguishes shared memory, and accounts for
+  resolution and CPU capacity. Unknown hardware gets a conservative starting
+  point. High-end cards start on Quality (12 GB) or Ultra (16 GB) at up to
+  1440p and one preset lower at 4K; Maximum remains a manual choice. Reapply a
+  preset to adopt the revised values, and replace engine and renderer modules
+  together.
+  A new **Low** preset suits PCs at the minimum requirements: the original
+  shadows at 60 FPS with a reduced scene size. **Minimum** and **Low Power**
+  now draw no shadows, for software renderers, small boards, low-memory phones
+  and battery saving.
+  Fresh installations now use that same detector after the GPU initializes;
+  existing saved settings and launch overrides are preserved. Android gets a
+  conservative mobile limit, and platform hints no longer override a smaller
+  verified memory budget. Phones, Steam Deck and Raspberry Pi keep their
+  preset's frame cap on a faster display, and 16:10 laptop panels are treated
+  like their 16:9 siblings.
+  Capable Macs using Apple's compatibility renderer are no longer forced to
+  Minimum because modern post effects are unavailable. An unset legacy quality
+  marker no longer resets saved graphics settings at startup.
+  On high-resolution displays, Auto-Detect also reduces scene render scale to
+  suit the hardware, keeping the interface sharp, and leaves unsupported post
+  AA off. Stock quality controls now use the same presets and preserve your
+  display mode and VSync preference.
+
+- **Less wasted Vulkan rendering work.** High-resolution shadow maps avoid clearing
+  unused atlas space and repeating shared opaque caster draws. PCSS shadows
+  also avoid copying large shared depth blocks, and post-processing avoids
+  unnecessary image transitions and copies while preserving graphics quality.
+  Shadow passes also avoid clearing and storing unused stencil data.
+- Vulkan also clears stale rendering state during video restart, preventing a
+  crash when diagnostic rendering runs before the next normal view.
+
+- **Shorter checkpoint pauses.** Game-state buffering, reuse of unchanged script checksums
+  and dictionary data prepared between saves,
+  deferred thumbnails and background storage, including thumbnail persistence,
+  reduce the saving interruption while preserving existing
+  save files and recovery checks. Loading or quitting waits for a pending save
+  to finish, and the saved message appears only after it commits. A short pause
+  can still occur while game state is captured. Developer launches also avoid
+  unnecessary logging during recovery checks. Replace the engine, renderer
+  and game modules together.
+
+- **Ultra now selects maximum graphics quality.** It requests the highest
+  supported MSAA, SMAA Ultra, maximum shadow resolution and filtering, and
+  higher-quality ambient occlusion and motion blur, with bloom and tone mapping
+  enabled. Quality provides an intermediate step. Reapply your preset to adopt
+  the new values; native resolution and DDS replacement packs remain supported.
+  Four stabilized cascades use an expanded shadow atlas to retain maximum
+  resolution without dropping a required shadow pass. Motion blur also works
+  in areas with portal skies, which previously cleared its camera history.
+
+- **Motion blur that works with temporal AA and looks the same at any frame
+  rate.** Motion blur used to switch itself off silently whenever temporal AA
+  was active, including automatic upscaling and dynamic resolution; it now
+  blurs on both renderers. Your weapon no longer smears when you turn, and
+  characters blur with their animation as well as their movement. The blur
+  length now follows how fast things move, so 144 Hz and uncapped play look
+  like 60 Hz play; `r_motionBlurShutterMsec 0` restores the old frame-rate-
+  dependent length. Cinematic cuts start a fresh blur, and screenshots keep
+  it. Replace the engine, renderer modules and `pak0.pk4` together. See
+  [display settings](../../user/display-settings.md#motion-blur).
+
+- **Find multiplayer objectives at a glance.** Flag bases, Arena CTF assault
+  points and DeadZone zones now have compact HUD symbols with distance and
+  directions when they are outside your view. The icons show flag availability,
+  zone control and artifact requirements without additional text. Markers dim
+  near your crosshair and stay clear of scoreboards. Use
+  `seta hud_objectiveMarkers 0` to turn them off. Update the engine and game
+  modules together. In VR, markers follow your head on the stereo HUD and
+  respect its size and position. VR remains experimental; real-headset
+  readability and comfort have not yet been qualified.
 
 - **Faster gameplay HUD.** The ECG uses its original installed artwork with
   the same scrolling and health colours, reducing the new HUD's rendering
@@ -78,6 +204,18 @@ See [release status](../../user/release-status.md) and the
   optional movement display also use the new renderer. Stock UI remains
   available with `ui_retained 0`.
 
+- **Crosshairs that come alive.** In the new interface each weapon's original
+  Quake 4 crosshair now answers the weapon instead of sitting still. It
+  assembles as the weapon comes up and
+  kicks with every shot; the blaster's arcs wind shut into a ring as it
+  charges, the railgun's bars come home as it recharges, the rocket launcher's
+  halo sweeps round until the next rocket is ready, and the shotgun counts its
+  shells back in. Hits land inside the design instead of over it, a dot holds
+  your aim while you change weapons, and vehicle guns get the same treatment.
+  It is on by default; `Settings -> Game Options -> HUD -> Animated Crosshair`
+  switches back to the still crosshair, which the classic interface always
+  uses. See [Animated Crosshair](../../user/gameplay-settings.md#animated-crosshair).
+
 - **A sharper gameplay status bar.** The new interface now centers vector ammo,
   health and armor gauges in campaign and multiplayer, with a Strogg variant
   after Kane's transformation. Values stay aligned as armor comes and goes,
@@ -86,6 +224,7 @@ See [release status](../../user/release-status.md) and the
 
 - **Modern weapon wheels in campaign and multiplayer.** The new UI uses vector Marine/Strogg wheels with live ammo, fixed weapon positions and smooth scene soft focus that keeps the wheel and HUD crisp. The wheel keeps its familiar right-side placement; change **Wheel offset** beside wheel sensitivity in Game settings, or use `ui_weaponWheelOffset 0` to center it. Multiplayer keeps running at normal speed.
 - Classic HUD gauges regain their beveled fills, armor cells and clipped Marine/Strogg traces, and stay on the centered 4:3 canvas. Its directional damage glow and missile chevron have their own shapes. Boss and timed notices use separate rows. Ammo gains highlight only the value that increased.
+- **A weapon strip that moves with you.** In the new interface the weapon strip opens and closes with quick, subtle motion, its ring glides to the weapon you pick, and a tick marks your quick-switch weapon. Choosing a weapon you don't carry or that is empty shakes the ring red. After Kane's transformation the Strogg strip tunes in like a neural link, its ring stretches and pulses, and refusals glitch. Reduced Motion keeps it to short fades. Replace both game modules.
 - Weapon wheels now use distinct Marine transmission and Strogg translation effects, reserve bands and accurate Awakening symbols. Controller selection follows the stick directly; Escape or the controller's B/Circle button cancels without also opening a menu or firing a bound action.
 - Tourney keeps its arena instructions visible, names the current round, shows infinity during arena sudden death, and uses translucent banners that respect Reduced Motion. Clan Arena shows its timer throughout the round. Respawn prompts show the remaining delay, vote prompts use your controller's buttons, and live match details fold into a compact card. Warm-up shows a compact ready count, and wrapped chat stays within eight lines even when you are not typing.
 - Strogg gauges keep their moving grain across the full fill, with a steady texture under Reduced Motion.
@@ -95,11 +234,123 @@ See [release status](../../user/release-status.md) and the
   the playing line's audio, including pauses between words. Classic retains
   its original animation.
 - **A more consistent new interface.** Startup now uses the animated vector
-  initialization screen. Its rings and light sweep update during loading,
-  with much cheaper animation and automatic backoff to keep startup work
-  moving on slower systems. Reduced Motion keeps it still.
+  initialization screen. It opens with a quick zoom as its gears wind into
+  place, then keeps turning smoothly while the game loads, and each loading
+  step slides in instead of flickering. Slower systems still give most of
+  the time to loading. Reduced Motion keeps it still.
   Campaign difficulty and Turbo options open on a
   fourth menu level with matching breadcrumbs and smooth Back transitions.
+  The Settings hub includes a confirmation before restoring defaults and
+  returns to the correct Marine or Strogg pause screen.
+- **Settings pages that match the menus.** In the new interface, Controls,
+  Game Options and Audio open as pages of the Settings menu, with the same
+  frame, breadcrumbs and transitions as Multiplayer's pages, instead of
+  full-screen panels. Long pages are split into tabs (switch with Q and E,
+  the shoulder buttons or a click), and no page uses more than two columns.
+  Game Options' tabs replace its Section list. Display is a page of the new
+  interface too: Graphics, Screen and Image Quality tabs, with Apply Changes
+  and the Keep or Revert countdown. A performance preset or Auto-Detect
+  chosen there applies with Apply Changes. At larger text sizes the settings rows now grow with the text
+  (switching to one scrolling column), and the button prompts at the bottom
+  of every menu stay on screen.
+- **Larger text across the menus.** With a larger text size (up to 200 %),
+  the main menu, the pause menu and the Settings, Single Player, Campaign and
+  Multiplayer menus in the new interface now keep everything readable and on
+  screen: descriptions, the main menu's hint line, the pause menu's mission
+  details and confirmation messages grow and make room for themselves, while
+  menu buttons, titles and the button prompts keep their size so the layout
+  stays intact. The lists of saves, demos, servers and maps now grow their
+  rows with the text too, so names stay whole in their rows (a name too long
+  for its column ends in "…"), and the selected save's or demo's details
+  stand one under another above a smaller picture. The remaining pages
+  follow too: in Create Server, Player Setup and the server search each
+  setting's value moves under its label so nothing is cut off, and the
+  difficulty pages, chapters, Mods list, objectives, server browser
+  details, Arena and Credits grow their text while their buttons stay put.
+- **Player Setup on tall screens.** On a portrait screen the player setup
+  fields now span the screen at a readable size with your character shown
+  large underneath, instead of everything squeezed into the top third.
+- **Menus on tall screens.** On a portrait or rotated screen, the main menu,
+  the pause menu and the Settings, Single Player, Campaign and Multiplayer
+  menus in the new interface now fill the height: their buttons are larger
+  and the description, hint line or mission details stand underneath instead
+  of the whole menu shrinking into a strip.
+- **Saves, demos and servers on tall screens.** On a portrait or rotated
+  screen, Load Game, Save Game, Demos, Create Server and Join Game in the new
+  interface now stack into one column at a readable size: the selected save,
+  demo or map with its picture and buttons on top, then a long scrolling
+  list whose entries take two lines, and larger buttons and dialogs. Restart
+  Level, the campaign difficulty choice, the Arena pause menu, the restart
+  screen and the credits fill the height the same way. The Arena campaign's
+  page shows the tiers with their briefing and progress, then the matches
+  with the difficulty and START MATCH, the chosen match's picture and details
+  beside them, all larger. The main and pause menus, Settings, Single Player,
+  Campaign and Multiplayer take this layout on any portrait screen that has
+  room for it, so a nearly square window or an unfolded foldable no longer
+  shows the menu in a strip between empty bands.
+- **Join Game picture.** Before you choose a server, Join Game's picture
+  frame shows the Quake 4 art instead of an empty black box.
+- **Demos under Multiplayer.** In the new interface, DEMOS is now a section of
+  the Multiplayer menu: it opens your recordings one level deeper, with the
+  same breadcrumb and transitions as Join Game and Create Server, and Back
+  returns to it. The title screen's bottom links are now Mods, Updates,
+  Credits and Exit. Player Setup, also on the Multiplayer menu, edits your
+  name, clan tag, model and rail colour in place beside a turning preview of
+  your player, and each change applies at once.
+- **Spectate from the server list.** In the new interface, Join Game has a
+  **Spectate** button under Join Server that joins the selected server as a
+  spectator. With a controller, press the left stick to spectate and the
+  right stick to add or remove the server from your favorites; the stick
+  symbols show beside the two buttons.
+- **Menus explain their sections.** In the new interface, the Single Player,
+  Campaign, Multiplayer and Settings menus describe the section you point at
+  or select beside the list, with a picture where one fits: the level of your
+  latest save for Campaign, the next Arena match, the campaign's first level
+  for New Game, the furthest level you have reached for Chapters, and the map
+  Create Server will host.
+- **Campaign: New Game and Chapters.** In the new interface, Single Player →
+  Campaign now has you choose Quake 4 or The Awakening (the one you are
+  playing is already chosen), then **New Game** for the difficulty and Turbo
+  Mode, or **Chapters** to restart from any level you have reached, each on a
+  page of its own with Back returning to where you were. The classic menus
+  keep everything on the campaign page.
+- **Right stick in the menus.** With a controller in the new interface, the
+  right stick scrolls the pause menu's objectives, the multiplayer scoreboard
+  and player list, and long confirmation messages without moving your
+  selection, and in Player Setup it turns the preview of your player, with
+  the Model rotation slider following.
+- **Menus on a touchscreen.** On a touchscreen (a phone, a tablet or the
+  Steam Deck's screen), you can drag the lists of saves, demos, servers,
+  chapters and settings with your finger, and a flicked list keeps going and
+  glows at its top or bottom when you reach the end; sliding your finger no
+  longer presses the button where you let go; a swipe across the settings or
+  multiplayer tabs changes tab; holding your finger on a server in Join Game
+  shows its details; and the menus no longer show a mouse cursor or leave a
+  button lit where you touched.
+- **Menus and HUD clear of the notch and system bars.** On a phone or tablet
+  whose screen has a camera cutout, rounded corners or status and gesture
+  bars, the new menus keep their titles, buttons, lists and prompts clear of
+  them, while their backgrounds still fill the whole screen. The Remastered
+  and Minimal HUDs keep their readouts clear of them too, while scopes and
+  other full-screen effects still cover the whole screen; your Safe Area
+  Inset still applies where it reaches further.
+- **Clearer list selection.** The selected save, demo, server or map in the
+  new interface's lists no longer doubles its orange highlight under the
+  pointer, so its name stays readable.
+- **Settings on tall screens, and exact values.** On a portrait or rotated
+  screen, Controls, Game Options and Audio in the new interface now use the
+  height: their rows stand in one larger, scrolling column instead of
+  shrinking. Mouse sensitivity, CPI, acceleration, gyro and touchpad
+  sensitivity and the weapon's field of view and position also take a typed
+  value, and a value outside the allowed range says what that range is.
+- **A sharp menu pointer, with a text cursor.** The new interface's pointer is
+  a smooth redraw of Quake 4's shaded arrow that stays crisp at any
+  resolution, and over a text or number field it becomes a matching I-beam.
+  It stays on screen whenever you use the mouse or keyboard in a menu and
+  hides only while a controller is driving the menus. The console uses the
+  same pointer, with the I-beam over its command line.
+- Player previews apply separate head skins and keep attachments aligned when
+  their position changes.
 - **Clearer focus and cinematic transitions.** All three scopes keep the aim
   area sharp while softly defocusing the surroundings. The MCC treatment
   opening regains focus gradually. Kane's crash awakening in Air Defense
@@ -126,10 +377,10 @@ See [release status](../../user/release-status.md) and the
   stable alternative to OpenGL on Windows instead of an experiment: it draws
   the stock campaign and multiplayer with OpenGL's effects, recovers on its own from graphics driver
   resets, and has been tested on NVIDIA and Intel graphics across every stock
-  single-player map and 20 multiplayer maps. Set `r_renderApi vulkan` and
-  restart to use it; OpenGL remains the default, and Vulkan stays experimental
-  on Linux and macOS. See
-  [Renderer Backend](../../user/display-settings.md#renderer-backend-opengl-default-vulkan-stable-on-windows).
+  single-player map and 20 multiplayer maps. Saved OpenGL choices stay, and
+  new desktop installs start on it through Automatic, with OpenGL as the
+  fallback. Vulkan stays experimental on Linux and macOS. See
+  [Renderer Backend](../../user/display-settings.md#renderer-backend-automatic-selection-vulkan-stable-on-windows).
 - **Cleaner outdoor shadows.** Shadow mapping removes repeating terrain lines in Sandstorm and restores terrain brightness and debris shadows in Air Defense 1's opening, on OpenGL and Vulkan. Keep cascaded shadow maps enabled for distant outdoor lighting.
 - Railings and other objects first seen at a distance now regain their mapped shadows as you approach, fixing missing entrance shadows in Air Defense 1.
 - **Shadow maps come on with the top presets.** Choosing **Quality** or **Ultra** in Settings > System now turns shadow maps on. Shadows from projected lights, such as the flashlight, stay sharp where an object touches a surface and soften with distance. Lower presets keep Quake 4's original shadows.
@@ -139,13 +390,25 @@ See [release status](../../user/release-status.md) and the
 - Bots account for their health and armour before taking drops or jump pads, and check the ground beyond a touchdown before continuing. Running jumps check their current position and momentum against the player's collision shape, and bots avoid walking through jump pads that have no safe landing route.
 - **German menus and gameplay text are now available.** Choose **Deutsch** in Settings > Game Options > Language for translated settings, objectives, terminals, Arena Campaign, demos and multiplayer controls.
 - **Five more languages: Brazilian Portuguese, Czech, Hungarian, Turkish and Ukrainian.** Choose **Português (Brasil)**, **Čeština**, **Magyar**, **Türkçe** or **Українська** in Settings > Game Options > Language. Each translates the same menus, settings, objectives, terminals, Arena Campaign, demos and multiplayer messages as German. On its first launch openQ4 picks your system language. See the [languages guide](../../user/languages.md).
-- **Play in VR (experimental).** With a PC VR headset and SteamVR, Meta Quest Link or Monado, enter `vr_enable 1` and `vr_restart` to play the campaign or multiplayer in stereo at your headset's resolution. Look around with your head, aim and shoot with a motion controller while a laser dot shows where your shots land and the controllers vibrate as you fire and take hits, and point at menus to click them; each gun sits full size in your hand, gripped where its own model holds it and pointing along the laser, and you can steady it by holding the foregrip with your other hand; the HUD floats in view, and menus, loading screens and cinematics appear on a floating screen. You can walk around your room and your character steps with you, in multiplayer too, and crouching in your room crouches your character. Snap turning, a comfort vignette that darkens the edges of your view while the stick moves or turns you, and other comfort settings are on by default. See the [VR guide](../../user/vr.md).
+- **Play in VR (experimental).** With a PC VR headset and SteamVR, Meta Quest Link or Monado, on the OpenGL or Vulkan renderer, enter `vr_enable 1` and `vr_restart` to play the campaign or multiplayer in stereo at your headset's resolution. Look around with your head, aim and shoot with a motion controller while a laser dot shows where your shots land and the controllers vibrate as you fire and take hits, and point at menus to click them; each gun sits full size in your hand, gripped where its own model holds it and pointing along the laser, and you can steady it by holding the foregrip with your other hand; the HUD floats in view, and menus, loading screens and cinematics appear on a floating screen. You can walk around your room and your character steps with you, in multiplayer too, and crouching in your room crouches your character; play standing or seated, with your height measured from the floor or from where you recentered. Snap turning, a comfort vignette that darkens the edges of your view while the stick moves or turns you, and other comfort settings are on by default. See the [VR guide](../../user/vr.md).
 - **Cleaner, more complete text.** The scalable fonts now draw symbols Quake 4's fonts never had, such as ½, ², º, ± and the non-breaking space, instead of question marks. Accents no longer run into capital letters in terminal and console text, and every accented letter keeps Quake 4's own lettering. Console text has clean edges instead of stepped ones, and no longer shows the German **ß** as **á**.
 - **Effects closer to the original.** Particle effects now spawn, move, fade and draw as they do in the original Quake 4. Electrical arcs regain their bright, forked look. Steam and smoke placed in maps are already flowing when you first see them. Long-running effects no longer slow down or fade early.
 - **Rooms sound the way Quake 4's level designers set them up.** Every map's rooms, corridors and outdoor areas get their own reverb again, as the original game did with EAX sound hardware: a tiled washroom rings, a hangar booms, and a firefight in the hall next door sounds like that hall, coming from its doorway. Closed doors muffle the sounds behind them, radio chatter stays dry, and voice-over sits back in the mix. Until now openQ4 played no reverb at all. It is on by default (`s_useEAXReverb`) wherever OpenAL Soft is in use; see [Room Reverb](../../user/gameplay-settings.md#room-reverb).
+- **Play your mods over The Awakening.** A mod now stays loaded when you choose The Awakening, and its files apply on top of the expansion's: load it from **Mods** and pick the campaign, or launch with `+set fs_game mymod +set fs_game_base q4xbase`. Mod authors can add `"campaign": "awakening"` (or `"quake4"`) to `mod.json` so their mod always plays over the right campaign. A mod used with both campaigns keeps one folder; Load Game lists only the campaign you are playing. Until now choosing either campaign unloaded your mod, and The Awakening ignored `fs_game_base q4xbase`. See [Mods and The Awakening](../../user/campaigns.md#mods-and-the-awakening).
+- **Subtitles say when someone speaks without a transcript.** With subtitles on, dialogue the installed game has no text for, about three lines in ten, now shows **[untranscribed speech]** after the speaker's name instead of nothing; turn it off with **Settings > Audio > Untranscribed Speech**. Captions also stay up long enough to read after a line ends, and mods can add or translate missing captions with caption packs. See [Dialogue subtitles](../../user/gameplay-settings.md#dialogue-subtitles).
 
 ## Upgrade Notes
 
+- Servers and players must run the same build for buying: the player state now
+  carries weapon mods, and the buying vote names Off, Quake 4 or The Awakening.
+  Replace the engine and both game modules together.
+- If you compiled a map with an earlier openQ4 `dmap` and it uses vehicle, fly,
+  shot or item clip brushes, compile it again so its collision file records
+  them correctly.
+- Multi-view demos recorded by this build use MVD 1.3. Earlier openQ4 builds
+  that play 1.2 demos still play them, without markers, keyframes or late
+  joiners' names. Replace the engine and both game modules together (game API
+  58).
 - New campaign saves use format 4 to preserve frozen enemies, Retch buffs and
   animation speeds. Supported format 3 saves still load on the same platform;
   an enemy saved as solid ice gets a fresh four-second shatter countdown.
@@ -193,10 +456,108 @@ See [release status](../../user/release-status.md) and the
 - Update the complete openQ4 package, including its bundled data. German text also works with English retail assets.
 - For German campaign voices and subtitles, install the complete retail German language pack and restart the game. Numbered language patches alone do not contain the complete dialogue; English dialogue remains the fallback when German assets are absent.
 - Brazilian Portuguese, Czech, Hungarian, Turkish and Ukrainian are text-only. Quake 4 never had voice packs for them, so characters speak English.
-- VR needs the OpenGL renderer and an OpenXR runtime that supports OpenGL, such as SteamVR, Meta Quest Link or Monado. Windows Mixed Reality headsets work through SteamVR. On a Linux Wayland desktop, start openQ4 with `OPENQ4_FORCE_X11=1`. VR is new and has not yet been confirmed on headset hardware, so please report how it runs on yours. It is off unless you turn it on.
+- VR works on the OpenGL or the Vulkan renderer with an OpenXR runtime that supports it, such as SteamVR, Meta Quest Link or Monado. Windows Mixed Reality headsets work through SteamVR. On Vulkan, turning VR on the first time restarts the renderer once so the runtime can pick your headset's GPU. On a Linux Wayland desktop, use Vulkan, or OpenGL with a runtime that supports it there (Monado does; with SteamVR start openQ4 with `OPENQ4_FORCE_X11=1`). VR is new and has not yet been confirmed on headset hardware, so please report how it runs on yours. It is off unless you turn it on.
 - Czech, Hungarian, Turkish and Ukrainian always use openQ4's scalable fonts. They ignore `r_useTrueTypeFonts 0`, because Quake 4's original bitmap fonts lack their letters. Chat and the console cannot yet type Cyrillic letters, or the Czech, Hungarian and Turkish letters outside the Western European set.
 
 ## Change Log
+
+- The player guides and the package README are rewritten in plain language
+  and corrected against 0.14.1. Menu paths name the new interface's tabs,
+  several wrong defaults and menu routes are fixed, anything newer than 0.14.1
+  is marked **Not in 0.14.1**, and Getting Started explains how to capture a
+  log file for a bug report.
+- The game no longer crashes when it cannot write its log file. With logging
+  on (`logFile 1` or `2`), a failed write to the log, for example on a full or
+  disconnected drive, made openQ4 report the failure into the same log, fail
+  again and repeat until it crashed with a stack overflow; one report caught
+  it right after an Awakening level finished loading. Logging now stops for
+  the rest of the session with one console message, and the game carries on.
+- A level can no longer end with "cannot load collision model" during heavy
+  effects. When a burst of effects filled the game's table of client-side
+  effects and debris, a piece of debris that did not fit stopped the level
+  with a fatal error; the second trench battle in Air Defense Trenches could
+  trigger it. The piece is now skipped. This affects single-player and
+  multiplayer game modules; replace both.
+- On Linux, a long single-player session no longer grows the game's memory use
+  with every level change. Memory the game had already freed stayed reserved,
+  about 60 MB per level, so a session that visited many levels could use
+  gigabytes more than it needed. It is now returned after each level loads,
+  which takes a few hundredths of a second.
+- Dedicated servers change maps faster: they no longer read every texture of
+  the next map in the background only to discard it, about a quarter of each
+  map load on stock multiplayer maps.
+- Compiling a map with heavily subdivided patches, such as a reworked
+  Air Defense 1 that previously took days, now finishes in minutes. Stock maps
+  compile faster too, to identical output.
+- A navigation file with damaged tactical data loads without those positions
+  and a warning, instead of letting AI read past the end of the data.
+- Temporal anti-aliasing no longer makes the 3D view tremble. With nothing
+  moving, the whole picture used to shift by a fraction of a pixel every
+  frame, at native resolution (`r_temporalAA 1`) and in the automatic
+  upscaling the lower presets use. It now holds still, and is sharper too,
+  because the same fault blurred it slightly every frame. Characters standing
+  still also keep their smooth edges. Nothing to change.
+- On Vulkan, temporal AA keeps working while a mirror, security-camera screen
+  or refraction effect is in view; it used to switch off for those frames.
+  Mirrors are also drawn without temporal AA's sub-pixel jitter.
+- On Vulkan, a display that stops accepting frames no longer stalls the game
+  for about half a minute per frame.
+- Vulkan screenshots now show froxel fog, screen-space reflections and
+  screen-space GI as displayed.
+- Authored reflection probes (experimental, off by default) no longer hitch
+  the game when they first come into view. Each probe is prepared in the
+  background and appears a fraction of a second later; screenshots wait for
+  it. `r_pbrProbeAsyncPrefilter 0` restores the old behaviour.
+- A long multiplayer chat message with an icon in it no longer repeats the
+  icon at the start of the next line when it wraps.
+- On a first launch that starts a map from the command line or a shortcut
+  (for example `+devmap`), the game goes straight to the map instead of
+  sometimes opening the main menu first. The menu used to win on a slow first
+  frame and loaded player models and crosshairs late.
+- Demos recorded on servers without cheats can be paused, slowed and sped up
+  again, and the playback timeline follows the position. Playback took over
+  the server's cheat setting, which locked those controls.
+- The bundled libraries are updated to their latest releases. SDL 3.4.18
+  adds support for the Flydigi Apex 6 controller, stops the Keychron Q6
+  System Control from appearing as a gamepad, and fixes a startup crash on
+  PCs with a broken EZFRD64.DLL installed. The OpenXR loader 1.1.65 copes
+  better with broken API-layer registry entries on Windows. The Vulkan
+  headers and memory allocator, the shader compiler and the JSON parser
+  are current too. Replace the whole package as usual.
+- The experimental Android build now uses OpenAL Soft 1.25.2, the same audio
+  library release as the desktop packages, built with the current Android
+  NDK (r30).
+- Experimental Android: you can now play holding the phone upright. Choose
+  **Landscape and portrait** under **Screen orientation** on the Interface
+  setup page; the game then turns with the device (unless Android's rotation
+  lock is on) and keeps your match running. Upright, the touch controls gather
+  in the band below the view, with movement on the left and fire, weapon,
+  jump, crouch, zoom and reload on the right, and the Remastered HUD's
+  readouts sit just above them. Landscape stays the default and is now held
+  reliably: the engine's window could previously ask Android for every
+  orientation.
+- Multiplayer bots on Linux and macOS no longer risk a crash when a player
+  slot is empty. The bot code checked for a missing player in a way those
+  systems' compilers are allowed to skip.
+- For modders: the `printEntityDef` console command now prints the entity
+  definition's keys and values, not just where it was defined.
+- For modders and server hosts: a mod with an incomplete `mod.json` is now
+  ignored cleanly. The game runs normal openQ4 instead of falling back to
+  retail-only content with missing text and menus. A server in that state
+  also accepts players who don't have the mod.
+- Connecting to a retail Quake 4 1.4.2 server now says why it cannot work:
+  **Network protocol mismatch**, with both protocol versions. openQ4 used to
+  stop with a misleading message about a missing `q4mp` mod. Retail players
+  who try an openQ4 server are now told `server uses protocol 2.41` instead of
+  waiting for an answer that never came.
+- The LAN server list finds IPv6-only servers hosted on Windows. Those servers
+  never heard the IPv6 scan, so only IPv4 or a typed address could reach them.
+
+- The menu pointer reaches every edge of the screen again. Moving the mouse
+  while a menu screen was still opening, or out past the edge of the window,
+  could leave the pointer stopping short of the far edges until you swept it
+  hard against the opposite side; it now catches up with the mouse on its
+  next move.
 
 - The Awakening's freeze gun now works on one-health enemies and respects boss
   invulnerability. Saving preserves frozen enemies and their shatter timer;
@@ -249,6 +610,34 @@ See [release status](../../user/release-status.md) and the
   scroll with the mouse wheel, your weapon-change buttons or the right stick,
   and a count shows how many players are further down. Weapon changes while
   you hold it work as before when everyone fits.
+
+- VR now runs on the Vulkan renderer too. The OpenXR runtime creates the
+  renderer's device on the GPU your headset uses, and the headset keeps
+  rendering while the desktop window is minimized or covered. On a Linux
+  Wayland desktop, OpenGL VR binds through EGL where the runtime supports it.
+
+- Standing and seated VR play spaces (**Play Space** in the Virtual Reality
+  tab, `vr_playSpace`). Standing play measures your height from the floor, so
+  recentering while you crouch or sit no longer shifts your standing height;
+  `vr_calibrateHeight` measures it again. Seated play measures from where you
+  recentered, as before. Automatic picks standing when your headset knows the
+  floor.
+
+- In single player, door panels, lift calls and other screens in the world
+  answer the VR weapon hand where it points, with their cursor where the laser
+  meets them.
+
+- Temporal anti-aliasing in VR: set `r_temporalAA 1` and each eye smooths its
+  edges from its own previous frames, in single player and multiplayer, on
+  OpenGL and Vulkan. A fast head turn starts afresh instead of smearing. The
+  automatic setting still leaves it off in VR.
+
+- On Vulkan, the sky and distant scenery behind a level (its portal sky) no
+  longer go missing from the left eye in VR.
+
+- The tabs at the top of the settings pages respond to the mouse and the VR
+  pointer again; clicking one used to do nothing. In VR, the weapon-hand and
+  off-hand grips also step between tabs.
 
 - VR settings have their own section in Settings > Game Options, so you can
   switch VR on and set aiming, turning, movement, the laser sight,
@@ -357,6 +746,17 @@ See [release status](../../user/release-status.md) and the
   bounce, and the pack it writes, from the new bake instead of the bundled
   grid, and the bake says when the bundled copy will still load first.
 
+- Maps whose curved surfaces use fine explicit subdivision no longer compile
+  into millions of invisible triangles. The map compiler kept splitting
+  zero-width slivers, which made a modified Hub 2 too large to load
+  ([#181](https://github.com/themuffinator/openQ4/issues/181)); it now builds
+  in about two minutes and plays. Recompile affected maps.
+
+- Very detailed surfaces in custom maps and models now keep their whole
+  shadow outline. The renderer used to stop at 65,536 shadow edges per surface
+  and drop the rest, so such surfaces could cast broken stencil shadows. No
+  stock map or model came near that limit.
+
 - With the experimental `com_levelLoadModernization 1`, map and model caches
   now come out the same on every load and match a load from the original files.
   Caches from earlier versions are rebuilt the first time each map loads.
@@ -396,7 +796,7 @@ See [release status](../../user/release-status.md) and the
   focus; partly transparent controls and drags started in visible regions remain
   usable.
 
-- Improved experimental Vulkan startup on systems with multiple GPUs: automatic
+- Improved Vulkan startup on systems with multiple GPUs: automatic
   selection now skips adapters missing required rendering or presentation
   capabilities. The preliminary startup check handles changing device lists
   and preserves explicit GPU choices when the chosen adapter is unavailable.
@@ -414,9 +814,9 @@ See [release status](../../user/release-status.md) and the
   diagnosing stutters. Performance qualification remains in progress.
 - Storage1 performance tests now distinguish the opening sequence from a
   settled gameplay view, helping avoid misleading renderer comparisons.
-- Improved point-light shadow-edge consistency in experimental Vulkan at
+- Improved point-light shadow-edge consistency in Vulkan at
   native rendering resolution. Broader shadow compatibility remains in testing.
-- Experimental Vulkan can now render an initial subset of custom GLSL material
+- Vulkan can now render an initial subset of custom GLSL material
   effects, including texture sampling, material colors, vertex movement and
   per-light effects with stencil shadows. Supported effects can also override
   stock shader names. Broader shader compatibility and complete rendering
@@ -478,15 +878,16 @@ See [release status](../../user/release-status.md) and the
   flashlight, no longer show speckled shadow "acne" with shadow maps on (the
   **Quality** and **Ultra** presets), on OpenGL and Vulkan. Shadows still meet
   the objects that cast them.
-- Added a separate experimental level-editor workspace. Run `editorExperimental` to
-  browse maps and entities, inspect a source-geometry preview, edit entity
-  properties and use undo/redo, protected saves, backups and recovery. Pane
-  widths are adjustable and preserved. Brushes and patches remain read-only;
-  point entities appear as colored markers and preview lighting is provisional.
-  The legacy Radiant editor and its command are retained for legacy tool builds.
-  Update the bundled data along with the engine to receive the editor interface.
-  The experiment has a known label-display issue after a full video restart;
-  save work before restarting the client.
+- Added an experimental level editor. Run `editorExperimental` to edit Quake 4
+  maps: brushes, patches and entities in 3D and top, front and side views,
+  with docked panels, typed properties, validation, layers, groups, prefabs,
+  sandboxed builds and play tests. Brushes and patches keep their exact source
+  text until you change them. The legacy Radiant editor and its command are
+  retained for legacy tool builds. Update the bundled data along with the
+  engine to receive the editor interface and its translations.
+- Compiling a map that leaks no longer aborts with "Couldn't open ... .lin"
+  when the map's folder does not exist beside the engine; the leak trail is
+  written beside the compiled map.
 - Fixed vertically flipped Vulkan scenes when presenting a reduced-resolution
   render texture through an ordinary material, including PBR with bloom and HDR.
 - Fixed upside-down Vulkan gameplay with SMAA enabled, including PBR scenes.
@@ -600,7 +1001,7 @@ See [release status](../../user/release-status.md) and the
   alpha cutoff is exactly 1.0. Image reloads and video restarts preserve the fix.
 - Reduced Vulkan PBR cutout edge differences by correcting offscreen framebuffer
   orientation through depth sampling and presentation. Some filtered edges and
-  baked-lighting comparisons still differ; Vulkan remains experimental.
+  baked-lighting comparisons still differ.
 - Fixed a bright edge artifact in Vulkan PBR previews at 125% resolution with
   8x MSAA, without changing the scene's intended brightness.
 - Experimental Vulkan PBR now supports filtered environment reflections and diffuse lighting, including on see-through materials when direct lights are off. Authored reflection probes have passed local LDR checks with and without MSAA, and the default light-grid setting now preserves environment lighting on maps without baked grids. Broader material and hardware qualification remain in progress. Vulkan remains opt-in.
@@ -628,7 +1029,7 @@ See [release status](../../user/release-status.md) and the
 - Added complete German translations for bundled menu and gameplay text, with umlauts and sharp s supported by the existing fonts.
 - Changing language now refreshes cached menu labels immediately and keeps the menu visible.
 - The language you choose in Settings is kept when your game data comes from a GOG installer. Extracted GOG data can include a `q4base/autoexec.cfg` that switched the game back to French at every launch; it now sets only the first launch's language. Thanks to tomkidd for finding the cause.
-- Improved experimental Vulkan render-target compatibility: cube faces, depth-only targets and multiple color buffers now render and capture correctly, including resizing and multisample resolves. Heavy render-target resizing also avoids releasing images before the GPU has finished with them. Vulkan remains an opt-in renderer while broader compatibility and hardware qualification continue.
+- Improved Vulkan render-target compatibility: cube faces, depth-only targets and multiple color buffers now render and capture correctly, including resizing and multisample resolves. Heavy render-target resizing also avoids releasing images before the GPU has finished with them.
 - If Vulkan cannot create its window, surface, swapchain or startup resources, openQ4 now continues with OpenGL in the same launch. Your Vulkan preference is kept for the next launch, and the log retains the recovery reason.
 - Looping effect sounds, such as crackling electrical arcs, no longer play an extra copy each time you load a saved game.
 - Bullet impacts, ricochets and explosions play their full range of sounds again, as in the original game, instead of repeating the same one every time. Thanks to Emile Belanger for finding this.

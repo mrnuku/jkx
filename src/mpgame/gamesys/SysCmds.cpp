@@ -118,22 +118,24 @@ void Cmd_ClientEntityList_f( const idCmdArgs &args ) {
 
 	count = 0;
 
-	gameLocal.Printf( "%-4s  %-20s\n", " Num", "Classname" );
+	gameLocal.Printf( "%-4s  %-24s %s\n", " Num", "Classname", "Origin" );
 	gameLocal.Printf( "--------------------------------------------------------------------\n" );
 	for( e = 0; e < MAX_CENTITIES; e++ ) {
 		check = gameLocal.clientEntities[ e ];
 
-		idStr name( check->GetClassType().classname );
-
+		// openQ4: an empty slot was dereferenced before this check, and the static
+		// GetClassType named every entry rvClientEntity whatever its real class.
 		if ( !check ) {
 			continue;
 		}
 
+		idStr name( check->GetType()->classname );
+
 		if ( !name.Filter( match ) ) {
 			continue;
 		}
-				
-		gameLocal.Printf( "%4i: %-20s\n", e, name.c_str() );
+
+		gameLocal.Printf( "%4i: %-24s %s\n", e, name.c_str(), check->GetOrigin().ToString( 0 ) );
 
 		count++;
 	}
@@ -608,7 +610,7 @@ argv(0) god
 ==================
 */
 void Cmd_God_f( const idCmdArgs &args ) {
-	char		*msg;
+	const char	*msg;
 	idPlayer	*player;
 
 	player = gameLocal.GetLocalPlayer();
@@ -637,7 +639,7 @@ argv(0) undying
 ==================
 */
 void Cmd_Undying_f( const idCmdArgs &args ) {
-	char		*msg;
+	const char	*msg;
 	idPlayer	*player;
 
 	player = gameLocal.GetLocalPlayer();
@@ -666,7 +668,7 @@ argv(0) notarget
 ==================
 */
 void Cmd_Notarget_f( const idCmdArgs &args ) {
-	char		*msg;
+	const char	*msg;
 	idPlayer	*player;
 
 	player = gameLocal.GetLocalPlayer();
@@ -693,7 +695,7 @@ argv(0) noclip
 ==================
 */
 void Cmd_Noclip_f( const idCmdArgs &args ) {
-	char		*msg;
+	const char	*msg;
 	idPlayer	*player;
 
 	player = gameLocal.GetLocalPlayer();
@@ -1011,6 +1013,28 @@ static void Cmd_Kick_f( const idCmdArgs &args ) {
 	}
 	cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "say kicking out client %d '%s^0'\n", player->entityNumber, gameLocal.userInfo[ player->entityNumber ].GetString( "ui_name" ) ) );
 	cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "kick %d\n", player->entityNumber ) );
+}
+
+/*
+==================
+Cmd_HudGet_f
+
+Prints a window variable of the local player's own HUD, such as
+p_armor::visible, after any expression evaluation it is subject to.
+==================
+*/
+static void Cmd_HudGet_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer();
+	if ( args.Argc() != 2 || player == NULL || player->hud == NULL ) {
+		gameLocal.Printf( "usage: hudGet <window::variable> with a local player HUD\n" );
+		return;
+	}
+	idStr value;
+	if ( !player->hud->GetPresentationValue( args.Argv( 1 ), value ) ) {
+		gameLocal.Printf( "hudGet: unknown HUD variable '%s'\n", args.Argv( 1 ) );
+		return;
+	}
+	gameLocal.Printf( "hudGet %s = %s\n", args.Argv( 1 ), value.c_str() );
 }
 
 /*
@@ -2506,9 +2530,26 @@ static void Cmd_TestHudOverlays_f(const idCmdArgs& args) {
 	idPlayer* player=gameLocal.GetLocalPlayer();
 	if (!player || !gameLocal.CheatsOk()) return;
 	idVec3 origin;idMat3 axis;player->GetViewPos(origin,axis);
-	gameLocal.mpGame.damageNumbers.Add(origin+axis[0]*128.0f,args.Argc()>1?atoi(args.Argv(1)):75,1,0);
+	// [damage] [distance]: far away, the number's origin jitter barely moves it on screen
+	const float distance=args.Argc()>2?Max(8.0f,static_cast<float>(atof(args.Argv(2)))):128.0f;
+	gameLocal.mpGame.damageNumbers.Add(origin+axis[0]*distance,args.Argc()>1?atoi(args.Argv(1)):75,1,0);
 	gameLocal.lagometer.Update(20,2);
 	rvHitMarker::Trigger(75,0,HITMARKER_PRECISE);
+}
+
+/*
+==================
+Cmd_TestCrosshair_f
+
+Holds the animated crosshair in a state - a design, a charge, a reload, a lock -
+so it can be looked at and captured without a weapon in that state.
+==================
+*/
+static void Cmd_TestCrosshair_f( const idCmdArgs &args ) {
+	if ( gameLocal.GetLocalPlayer() == NULL || !gameLocal.CheatsOk() ) {
+		return;
+	}
+	rvAnimatedCrosshair::Test( args );
 }
 
 /*
@@ -3435,7 +3476,7 @@ Cmd_BotList_f
 ==================
 */
 void Cmd_BotList_f( const idCmdArgs &args ) {
-	botManager.ListBots();
+	botManager.ListBots( args.Argc() > 1 && !idStr::Icmp( args.Argv( 1 ), "weapons" ) );
 }
 
 /*
@@ -3480,14 +3521,21 @@ Cmd_BotProbeTraversal_f
 ==================
 */
 void Cmd_BotProbeTraversal_f( const idCmdArgs &args ) {
-	const bool padProbe = !idStr::Icmp( args.Argv( 0 ), "bot_probePad" );
+	const bool padTraffic = !idStr::Icmp( args.Argv( 0 ), "bot_probePadTraffic" );
+	const bool padProbe = padTraffic || !idStr::Icmp( args.Argv( 0 ), "bot_probePad" );
+	const bool padEntry = padProbe && args.Argc() == 15;
 	const bool dodgeProbe = !idStr::Icmp( args.Argv( 0 ), "bot_probeDodge" );
 	const bool airProbe = !idStr::Icmp( args.Argv( 0 ), "bot_probeAir" );
+	const bool dropProbe = !idStr::Icmp( args.Argv( 0 ), "bot_probeDrop" );
+	const bool recoverProbe = !idStr::Icmp( args.Argv( 0 ), "bot_probeRecover" );
+	const bool climbProbe = !idStr::Icmp( args.Argv( 0 ), "bot_probeClimb" );
+	const bool walkProbe = recoverProbe || climbProbe || !idStr::Icmp( args.Argv( 0 ), "bot_probeWalk" );
 	const navTravelType_t travel = padProbe ? NAVTRAVEL_JUMPPAD :
-		( dodgeProbe || airProbe || !idStr::Icmp( args.Argv( 0 ), "bot_probeMove" ) ? NAVTRAVEL_WALK : NAVTRAVEL_JUMP );
-	if ( args.Argc() != ( padProbe ? 12 : 11 ) ) {
+		( dropProbe ? NAVTRAVEL_DROP : ( dodgeProbe || airProbe || walkProbe || !idStr::Icmp( args.Argv( 0 ), "bot_probeMove" ) ? NAVTRAVEL_WALK : NAVTRAVEL_JUMP ) );
+	if ( args.Argc() != ( padProbe ? 12 : 11 ) && !padEntry && !( ( dropProbe || ( walkProbe && !recoverProbe ) ) && args.Argc() == 14 ) ) {
 		gameLocal.Printf( "usage: %s client x y z vx vy vz %s%s\n", args.Argv( 0 ),
-			airProbe ? "inputX inputY inputZ" : "targetX targetY targetZ", padProbe ? " padName" : "" );
+			airProbe ? "inputX inputY inputZ" : "targetX targetY targetZ", padProbe ? " padName [entryX entryY entryZ]" :
+			( dropProbe ? " [entryX entryY entryZ]" : ( walkProbe ? " [nextJumpX nextJumpY nextJumpZ]" : "" ) ) );
 		return;
 	}
 	int clientNum = 0;
@@ -3502,13 +3550,14 @@ void Cmd_BotProbeTraversal_f( const idCmdArgs &args ) {
 			return;
 		}
 	}
-	float values[9];
-	for ( int i = 0; i < 9; i++ ) {
-		if ( !idStr::IsNumeric( args.Argv( i + 2 ) ) ) {
+	float values[12] = { 0.0f };
+	for ( int i = 0; i < ( padEntry || ( ( dropProbe || walkProbe ) && args.Argc() == 14 ) ? 12 : 9 ); i++ ) {
+		const int argument = i + ( padEntry && i >= 9 ? 3 : 2 );
+		if ( !idStr::IsNumeric( args.Argv( argument ) ) ) {
 			gameLocal.Printf( "%s: coordinates must be numeric\n", args.Argv( 0 ) );
 			return;
 		}
-		values[i] = atof( args.Argv( i + 2 ) );
+		values[i] = atof( args.Argv( argument ) );
 		if ( idMath::Fabs( values[i] ) > 65536.0f ) {
 			gameLocal.Printf( "%s: coordinate or speed outside diagnostic range\n", args.Argv( 0 ) );
 			return;
@@ -3524,10 +3573,13 @@ void Cmd_BotProbeTraversal_f( const idCmdArgs &args ) {
 	const idVec3 origin( values[0], values[1], values[2] );
 	const idVec3 airInput( values[6], values[7], 0.0f );
 	const idVec3 target = airProbe ? origin + airInput * 64.0f : idVec3( values[6], values[7], values[8] );
+	const idVec3 entry( values[9], values[10], values[11] );
 	if ( !botManager.ProbeTraversal( clientNum, origin, idVec3( values[3], values[4], values[5] ), target,
-			travel, pad, dodgeProbe, airProbe ? &airInput : NULL ) ) {
-		gameLocal.Printf( "%s: requires an isolated local cheat server with one live bot and a separate observer%s\n",
-			args.Argv( 0 ), padProbe ? ", and a pad with a proven natural landing" : "" );
+			travel, pad, dodgeProbe, airProbe ? &airInput : NULL, padEntry || ( dropProbe && args.Argc() == 14 ) ? &entry : NULL,
+			walkProbe && args.Argc() == 14 ? &entry : NULL, walkProbe, padTraffic, recoverProbe, climbProbe ) ) {
+		gameLocal.Printf( "%s: requires an isolated local cheat server with %s live bot%s and a separate observer%s\n",
+			args.Argv( 0 ), padTraffic ? "two" : "one", padTraffic ? "s" : "",
+			padProbe ? ", and a pad with a proven natural landing" : "" );
 	}
 }
 
@@ -3537,13 +3589,17 @@ Cmd_BotProbeHealth_f
 ==================
 */
 void Cmd_BotProbeHealth_f( const idCmdArgs &args ) {
-	if ( ( args.Argc() != 3 && args.Argc() != 4 ) || !idStr::IsNumeric( args.Argv( 1 ) ) ||
-		 !idStr::IsNumeric( args.Argv( 2 ) ) || ( args.Argc() == 4 && !idStr::IsNumeric( args.Argv( 3 ) ) ) ) {
-		gameLocal.Printf( "usage: bot_probeHealth client health [knockbackMsec]\n" );
+	bool numeric = true;
+	for ( int i = 1; i < args.Argc(); i++ ) {
+		numeric &= idStr::IsNumeric( args.Argv( i ) );
+	}
+	if ( ( args.Argc() != 3 && args.Argc() != 4 && args.Argc() != 7 && args.Argc() != 8 ) || !numeric ) {
+		gameLocal.Printf( "usage: bot_probeHealth client health [knockbackMsec [kickX kickY kickZ [armor]]]\n" );
 		return;
 	}
+	const idVec3 kick = args.Argc() >= 7 ? idVec3( atof( args.Argv( 4 ) ), atof( args.Argv( 5 ) ), atof( args.Argv( 6 ) ) ) : vec3_origin;
 	if ( !botManager.SetProbeHealth( atoi( args.Argv( 1 ) ), atoi( args.Argv( 2 ) ),
-			args.Argc() == 4 ? atoi( args.Argv( 3 ) ) : 0 ) ) {
+			args.Argc() >= 4 ? atoi( args.Argv( 3 ) ) : 0, kick, args.Argc() == 8 ? atoi( args.Argv( 7 ) ) : -1 ) ) {
 		gameLocal.Printf( "bot_probeHealth: requires an isolated local cheat server with one live bot, 1-1000 health and 0-1000 ms\n" );
 	}
 }
@@ -3844,6 +3900,10 @@ static void Cmd_OpenQ4ReportMPState_f( const idCmdArgs &args ) {
 		gameLocal.Printf( "MP_POSE slot=%d entity=%s origin=%s hidden=%d\n",
 			slot, player->GetName(), player->GetPhysics()->GetOrigin().ToString( 2 ),
 			player->IsHidden() );
+		gameLocal.Printf( "MP_PHYSICS slot=%d grounded=%d health=%d velocity=%s\n",
+			slot, player->pfl.onGround, player->health, player->GetPhysics()->GetLinearVelocity().ToString( 3 ) );
+		gameLocal.Printf( "MP_AIR slot=%d reservoir=%d percent=%d serverTime=%d\n", slot,
+			player->GetAirTics(), player->GetAirReadoutPercent(), player->GetAirReadoutServerTime() );
 		if ( gameLocal.isServer && player->spectating ) {
 			for ( int target = 0; target < gameLocal.numClients && target < MAX_CLIENTS; ++target ) {
 				// Live follow authority belongs to the server. A remote client's
@@ -3952,7 +4012,8 @@ static void Cmd_LagCompStatus_f( const idCmdArgs &args ) {
 		}
 		idGameLocal::mpLagCompEstimate_t estimate;
 		gameLocal.EstimateMPLagCompensation( clientNum, estimate );
-		const int rewindMS = idMath::ClampInt( 0, maxRewindMS, estimate.poseAgeMS + net_mpLagCompBiasMS.GetInteger() );
+		const int rewindMS = estimate.leadMS > 0 && estimate.measuredMS > 0 ?
+			idMath::ClampInt( 0, maxRewindMS, estimate.poseAgeMS + net_mpLagCompBiasMS.GetInteger() ) : 0;
 		gameLocal.Printf( "LAGCOMP_CLIENT client=%d name=\"%s\" lead=%dms rtt=%dms advertised=%dtics extrap=%dms age=%dms rewind=%dms\n",
 			clientNum, gameLocal.userInfo[ clientNum ].GetString( "ui_name" ), estimate.leadMS, estimate.measuredMS,
 			estimate.advertisedTics, estimate.extrapolationMS, estimate.poseAgeMS, rewindMS );
@@ -4002,8 +4063,29 @@ static void Cmd_OpenQ4ReportMPWorld_f( const idCmdArgs &args ) {
 			gameLocal.Printf( "MP_WORLD_WEAPON entity=%d clip=%d ready=%d reloading=%d\n",
 				entity->entityNumber, player->weapon->AmmoInClip(),
 				player->weapon->IsReady(), player->weapon->IsReloading() );
+			// The weapon mods this end knows and the weapon it built from them
+			// (the buying modes' mods travel in the player snapshot).
+			idStr mods;
+			for ( int weaponIndex = 0; weaponIndex < MAX_WEAPONS; ++weaponIndex ) {
+				if ( player->inventory.weaponMods[ weaponIndex ] != 0 ) {
+					mods += va( "%s%d:%d", mods.Length() > 0 ? "," : "", weaponIndex, player->inventory.weaponMods[ weaponIndex ] );
+				}
+			}
+			gameLocal.Printf( "MP_WORLD_WEAPON_MODS entity=%d weapon=%d mods=%s clipSize=%d fireRate=%.3f projectile=%s\n",
+				entity->entityNumber, player->GetCurrentWeapon(), mods.Length() > 0 ? mods.c_str() : "-",
+				player->weapon->ClipSize(), player->weapon->spawnArgs.GetFloat( "fireRate" ),
+				player->weapon->spawnArgs.GetString( "def_projectile", "-" ) );
 		}
 		OpenQ4ReportMPAnimation( player->GetWeaponViewModel(), "weapon" );
+		rvViewWeapon *viewModel = player->GetWeaponViewModel();
+		const renderEntity_t *model = viewModel != NULL ? viewModel->GetRenderEntity() : NULL;
+		gameLocal.Printf( "MP_WORLD_VIEWMODEL entity=%d exists=%d present=%d hidden=%d stale=%d model=%s view=%d\n",
+			entity->entityNumber, viewModel != NULL,
+			viewModel != NULL && viewModel->GetModelDefHandle() >= 0,
+			viewModel != NULL && viewModel->IsHidden(),
+			viewModel != NULL && viewModel->fl.networkStale,
+			model != NULL && model->hModel != NULL ? model->hModel->Name() : "none",
+			model != NULL ? model->allowSurfaceInViewID : 0 );
 	}
 }
 
@@ -4155,6 +4237,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "kill",					Cmd_Kill_f,					CMD_FL_GAME,				"kills the player" );
 	cmdSystem->AddCommand( "where",					Cmd_GetViewpos_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"prints the current view position" );
 	cmdSystem->AddCommand( "getviewpos",			Cmd_GetViewpos_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"prints the current view position" );
+	cmdSystem->AddCommand( "hudGet",				Cmd_HudGet_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"prints a window variable of the local player's HUD" );
 	cmdSystem->AddCommand( "setviewpos",			Cmd_SetViewpos_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"sets the current view position" );
 	cmdSystem->AddCommand( "gotolevelshot",			Cmd_GotoLevelshot_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"moves the view to the levelshot position" );
 	cmdSystem->AddCommand( "teleport",				Cmd_Teleport_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"teleports the player to an entity location", idGameLocal::ArgCompletion_EntityName );
@@ -4185,6 +4268,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "testClassicLight",	Cmd_TestClassicLight_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"raises the classic dynamic lights in front of the player" );
 	cmdSystem->AddCommand( "testDeath",				Cmd_TestDeath_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"tests death" );
 	cmdSystem->AddCommand( "testHitMarker",		Cmd_TestHitMarker_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"tests the crosshair hit marker" );
+	cmdSystem->AddCommand( "testCrosshair",		Cmd_TestCrosshair_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"holds the animated crosshair in a state" );
 	cmdSystem->AddCommand("testHudOverlays",Cmd_TestHudOverlays_f,CMD_FL_GAME|CMD_FL_CHEAT,"stages damage numbers, hit feedback and one network graph sample without input");
 	cmdSystem->AddCommand( "testSave",				Cmd_TestSave_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"writes out a test savegame" );
 	cmdSystem->AddCommand( "testModel",				idTestModel::TestModel_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"tests a model", idTestModel::ArgCompletion_TestModel );
@@ -4257,6 +4341,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "clientVoiceChat",		idMultiplayerGame::VoiceChat_f,	CMD_FL_GAME,			"voice chats: clientVoiceChat <sound shader>" );
 	cmdSystem->AddCommand( "clientVoiceChatTeam",	idMultiplayerGame::VoiceChatTeam_f,	CMD_FL_GAME,		"team voice chats: clientVoiceChat <sound shader>" );
 	cmdSystem->AddCommand( "serverVoiceMute", idMultiplayerGame::ServerVoiceMute_f, CMD_FL_GAME, "silence a voice sender for this connection: <client slot> <0|1>" );
+	cmdSystem->AddCommand( "serverAdminTarget", idMultiplayerGame::ServerAdminTarget_f, CMD_FL_GAME, "administer an exact connection: <kick|ban|switch> <client slot> <identity>" );
 	cmdSystem->AddCommand( "serverVoiceStats", idMultiplayerGame::ServerVoiceStats_f, CMD_FL_GAME, "report per-sender voice admission, forwarding and added delay" );
 // RAVEN BEGIN
 	// jshepard
@@ -4359,13 +4444,18 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "addbot",				Cmd_AddBot_f,				CMD_FL_GAME,				"addbot [name] [skill] [exact] - add a bot; exact requires that named character" );
 	cmdSystem->AddCommand( "removebot",				Cmd_RemoveBot_f,			CMD_FL_GAME,				"remove a bot from the match, optionally by name" );
 	cmdSystem->AddCommand( "kickbots",				Cmd_KickBots_f,				CMD_FL_GAME,				"remove every bot from the match" );
-	cmdSystem->AddCommand( "botlist",				Cmd_BotList_f,				CMD_FL_GAME,				"list the bots in the match and the state of the navmesh" );
+	cmdSystem->AddCommand( "botlist",				Cmd_BotList_f,				CMD_FL_GAME,				"botlist [weapons] - list the bots, their match statistics and the state of the navmesh; weapons adds each bot's per-weapon shots, hits and kills" );
 	cmdSystem->AddCommand( "botcharacters",			Cmd_BotCharacters_f,		CMD_FL_GAME,				"list the loaded bot characters, their play style and their skill band" );
 	cmdSystem->AddCommand( "botreload",				Cmd_BotReload_f,			CMD_FL_GAME,				"re-read the bot style and character files without a map change" );
 	cmdSystem->AddCommand( "navmesh",				Cmd_NavMesh_f,				CMD_FL_GAME,				"navmesh <build|info|probe x y z [radius]> - generate, report or probe the bot navigation mesh" );
 	cmdSystem->AddCommand( "bot_probeJump", Cmd_BotProbeTraversal_f, CMD_FL_GAME, "replay a bot jump on an isolated local cheat server" );
 	cmdSystem->AddCommand( "bot_probePad", Cmd_BotProbeTraversal_f, CMD_FL_GAME, "replay a bot pad flight on an isolated local cheat server" );
+	cmdSystem->AddCommand( "bot_probePadTraffic", Cmd_BotProbeTraversal_f, CMD_FL_GAME, "replay two bots' pad traffic on an isolated local cheat server" );
 	cmdSystem->AddCommand( "bot_probeMove", Cmd_BotProbeTraversal_f, CMD_FL_GAME, "replay bot movement on an isolated local cheat server" );
+	cmdSystem->AddCommand( "bot_probeWalk", Cmd_BotProbeTraversal_f, CMD_FL_GAME, "replay an unforced walk and optional following jump on an isolated local cheat server" );
+	cmdSystem->AddCommand( "bot_probeClimb", Cmd_BotProbeTraversal_f, CMD_FL_GAME, "replay a pending climb attempt on an isolated local cheat server" );
+	cmdSystem->AddCommand( "bot_probeRecover", Cmd_BotProbeTraversal_f, CMD_FL_GAME, "replay off-route recovery toward a supplied node on an isolated local cheat server" );
+	cmdSystem->AddCommand( "bot_probeDrop", Cmd_BotProbeTraversal_f, CMD_FL_GAME, "replay a displaced bot drop on an isolated local cheat server" );
 	cmdSystem->AddCommand( "bot_probeDodge", Cmd_BotProbeTraversal_f, CMD_FL_GAME, "replay bot dodge admission on an isolated local cheat server" );
 	cmdSystem->AddCommand( "bot_probeAir", Cmd_BotProbeTraversal_f, CMD_FL_GAME, "replay a fall under one fixed full air input on an isolated local cheat server" );
 	cmdSystem->AddCommand( "bot_probeHealth", Cmd_BotProbeHealth_f, CMD_FL_GAME, "give the next traversal probe's bot this health on an isolated local cheat server" );

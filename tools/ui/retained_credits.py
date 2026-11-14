@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import re
 
+from build_retained_screens import fit_narrow
 from build_retained_screens import (ACCEL, CANVAS_W, FULL, ORANGE, ROOT, TITLE_SLOT, U, Document, absolute, colour, font, group,
                                     keyword, label, length, linear, number, page_prompts, path, picture, rgb, track, transform,
                                     typeface, vector)
@@ -167,7 +168,7 @@ def compile_screen(doc: Document, prefix: str, body: str, windows: dict, colours
     for (window, prop), keys in tracks.items():
         converted = typed(window, prop, keys.keys)
         if converted:
-            out.append(converted)
+            out.extend(converted if isinstance(converted, list) else [converted])
     return out, end
 
 
@@ -187,15 +188,112 @@ def scan_bar(ident: str, rect: list[float]) -> dict:
                   mask={"paths": [path("edges", body, fill=edge)]})
 
 
+# A scan bar rests just past the 4:3 frame's edge and sweeps in over its
+# line. In a view wider than 4:3 that edge stands inside the view, so the
+# bar's bright head would wait there in plain sight and the sweep would start
+# mid-screen. Each bar therefore rides a carrier across a lane spanning the
+# view's margin beside the canvas, on the side it enters from: the carrier
+# stands at the view's edge at rest and reaches the canvas's edge as the
+# stock sweep ends, in step with it (sweep_tracks). At 4:3 and narrower the
+# lane is empty and the bar moves exactly as the stock bar does.
+SIDE_MARGIN = {"op": "max", "args": [0, {"op": "-", "args": [{"op": "*", "args": [{"state": "view.aspect"}, 360]}, CANVAS_W / 2]}]}
+
+
+def bar_side(name: str, body: str, windows: dict) -> int:
+    """-1 for a bar that sweeps in from the leading edge, 1 for one that
+    sweeps in from the trailing edge: its rest rect against its d_ rect."""
+    start = next((vec(args[1])[0] for _, op, args in schedule(body) if op == "set" and args[0] == f"{name}::rect"),
+                 vec(windows[name].get("rect", "0,0,0,0"))[0])
+    end = vec(windows.get(f"d_{name}", windows[name]).get("rect", "0,0,0,0"))[0]
+    return 1 if start > end else -1
+
+
+def bar_lane(doc: Document, bar: dict, side: int) -> dict:
+    """The bar in its carrier, in its lane over the view's margin on `side`."""
+    ident = bar["id"]
+    if side > 0:
+        bar["properties"]["left"] = length(bar["properties"]["left"]["value"] - CANVAS_W)
+    carrier = group(f"{ident}-carrier", {**absolute(left=length(0, "%"), top=0, width=0, height=0), "pointer-events": keyword("none")}, [bar])
+    lane = group(f"{ident}-lane", {**absolute(left=CANVAS_W if side > 0 else 0, top=0, width=0, height=0), "pointer-events": keyword("none")},
+                 [carrier])
+    doc.bind(f"wide.{ident}-lane.width", lane["id"], "width", SIDE_MARGIN)
+    if side < 0:
+        doc.bind(f"wide.{ident}-lane.left", lane["id"], "left", {"op": "-", "args": [0, SIDE_MARGIN]})
+    return lane
+
+
+def sweep_tracks(ident: str, side: int, keys: list) -> list:
+    """The carrier's track across its lane for a bar's rect keys: at the
+    view's edge while the bar rests, at the canvas's edge where its sweep
+    ends, eased as the sweep is."""
+    end = keys[-1][1][0]
+    reach = max(abs(v[0] - end) for _, v, _ in keys) or 1
+    out = []
+    for t, v, e in keys:
+        progress = min(1.0, max(0.0, 1 - abs(v[0] - end) / reach))
+        out.append((t, length(round(100 * (progress if side < 0 else 1 - progress), 4), "%"), e))
+    return [track(f"{ident}-carrier", "left", out)]
+
+
+TEXT_ROOM = (40.0, 436.0)     # u: a screen's lines stand under the title and over the prompt bar
+TEXT_END = 619.0              # u: and end before the 4:3 view's 32 dp margin
+
+
+def grow_screen(doc: Document, body: str, nodes: list) -> None:
+    """Section 2's text size on one credits screen: its lines and scan bars
+    are a timed composition that cannot reflow into more screens, so above
+    100 % text the whole screen grows as one, its lines' boxes, pitch and
+    letters, about its lines' middle and leading edge, by the text size or
+    as far as its lines stand between the title and the prompt bar and,
+    measured in the stock words, end before the 4:3 view's margin, whichever
+    is less (a line already past it at 100 % aside). A bar keeps its sweep
+    and follows its line's height. Every binding gives the authored value
+    at 100 % (check_text_bindings)."""
+    from build_retained_screens import LARGER, TEXT, text_source, text_sum, text_width
+    text_source(doc)
+    words = {name: own_properties(child) for name, child in blocks(body, "windowDef") if not name.startswith("d_")}
+    lines = [node for node in nodes if node["type"] == "text" and words[node["id"]].get("text")]
+    if not lines:
+        return
+    def rect(node):
+        return [node["properties"][key]["value"] / U for key in ("left", "top", "width", "height")]
+    top = min(rect(node)[1] for node in lines)
+    bottom = max(rect(node)[1] + rect(node)[3] for node in lines)
+    middle, lead = (top + bottom) / 2, min(rect(node)[0] for node in lines)
+    reach = lead
+    for node in lines:
+        props = node["properties"]
+        drawn = max(text_width(props["font-family"]["value"], part, props["font-size"]["value"])
+                    for part in words[node["id"]]["text"].split("\\n")) / U
+        if rect(node)[0] + drawn <= TEXT_END:
+            reach = max(reach, rect(node)[0] + drawn)
+    fit = min((middle - TEXT_ROOM[0]) / (middle - top), (TEXT_ROOM[1] - middle) / (bottom - middle),
+              (TEXT_END - lead) / (reach - lead) if reach > lead else 2)
+    grown = {"op": "max", "args": [1, {"op": "min", "args": [TEXT, round(fit, 4)]}]}
+
+    def larger(ident: str, key: str, value) -> None:
+        authored = next(node for node in nodes if node["id"] == ident)["properties"][key]["value"]
+        doc.bind(f"text.{ident}.{key}", ident, key, {"op": "select", "args": [LARGER, value, authored]})
+    for node in nodes:
+        x, y, w, h = rect(node)
+        if node["type"] == "text":
+            larger(node["id"], "left", text_sum(U * lead, {"op": "*", "args": [round(U * (x - lead), 4), grown]}))
+            for key in ("font-size", "line-height"):
+                larger(node["id"], key, {"op": "/", "args": [{"op": "*", "args": [node["properties"][key]["value"], grown]}, TEXT]})
+        larger(node["id"], "top", text_sum(U * middle, {"op": "*", "args": [round(U * (y - middle), 4), grown]}))
+        larger(node["id"], "height", {"op": "*", "args": [round(U * h, 4), grown]})
+
+
 def credits_document() -> dict:
     text = MAINMENU.read_text(encoding="utf-8", errors="replace")
     colours = parse_desktop(text)
     page = dict(blocks(text, "windowDef"))["p_credits"]
     windows = {name: own_properties(body) for name, body in blocks(page, "windowDef")}
     doc = Document("openq4.credits")
+    doc.state["view.aspect"] = {"type": "number", "initial": round(4 / 3, 4), "view": "aspect"}
     doc.session("back", "creditsBack")
     doc.events["onBack"] = [{"op": "action", "action": "back"}]
-    info, screens = {}, []
+    info, screens, sides = {}, [], {}
     screen_bodies = {int(name[len("p_screen"):]): body for name, body in blocks(page, "windowDef") if re.fullmatch(r"p_screen\d+", name)}
     for number_ in range(1, SCREENS + 1):
         nodes = []
@@ -206,6 +304,7 @@ def credits_document() -> dict:
             rect = vec(props.get("rect", "0,0,0,0"))
             if props.get("background", "").endswith("creditsbar"):
                 info[name] = {"kind": "bar", "rect": rect}
+                sides[name] = bar_side(name, screen_bodies[number_], windows)
                 nodes.append(scan_bar(name, rect))
                 continue
             face = FACES.get(props.get("font", ""), "lowpixel")
@@ -221,6 +320,8 @@ def credits_document() -> dict:
                                "text-align": keyword(("left", "center", "right")[align]), "transform": transform(),
                                "pointer-events": keyword("none")}))
             doc.bind(f"{name}.text", name, "text", {"state": key})
+        grow_screen(doc, screen_bodies[number_], nodes)
+        nodes = [bar_lane(doc, node, sides[node["id"]]) if node["id"] in sides else node for node in nodes]
         ident = f"p_screen{number_}"
         info[ident] = {"kind": "screen", "rect": [0, 0, 640, 480]}
         screens.append(group(ident, {**absolute(left=0, top=0, width=CANVAS_W, height=720), "opacity": number(0),
@@ -242,7 +343,8 @@ def credits_document() -> dict:
             return track(window, "transform", [(t, scaled(v), e) for t, v, e in keys])
         if prop == "rect" and node["kind"] in ("bar", "screen"):
             x, y = node["rect"][:2]
-            return track(window, "transform", [(t, transform(U * (v[0] - x), U * (v[1] - y)), e) for t, v, e in keys])
+            moved = track(window, "transform", [(t, transform(U * (v[0] - x), U * (v[1] - y)), e) for t, v, e in keys])
+            return [moved, *sweep_tracks(window, sides[window], keys)] if node["kind"] == "bar" else moved
         if prop == "matcolor" and node["kind"] == "bar":
             return track(window, "opacity", [(t, number(round(v[3] * max(v[:3]), 4)), e) for t, v, e in keys])
         if prop == "visible" and node["kind"] == "screen":
@@ -305,4 +407,48 @@ def credits_document() -> dict:
     panel = group("credits-panel", {**FULL, "opacity": number(0)}, [
         backing, group("credits-stage", canvas, [logo, *screens]), group("credits-chrome", canvas, [title, back])])
     root = group("screen", {**FULL, "font-family": font("marine"), "font-size": length(16), "color": colour([1, 1, 1, 0.8])}, [panel])
-    return doc.build(root)
+    return tall_credits_page(fit_narrow(doc.build(root), pages=True))
+
+
+# A tall view's Credits page (retained_tall): the screens' names, which stand
+# left of the canvas's middle (about 100 to 560 dp) since the stock page
+# showed its art beside them, grow 1.6 times and move to the column's middle;
+# the Raven logo grows 1.3 times where it stands; the backing darkens the
+# whole width. Each screen's own transform carries its animation, so the
+# screens scale as one group about the view's middle.
+TALL_TEXT = 1.6
+TALL_TEXT_SHIFT = 240.0                      # dp: the names' middle (330 dp) onto the canvas's (480 dp) at that scale
+TALL_LOGO = 1.3
+TALL_TEXT_REACH = 285.0                      # dp: the names' farthest line from the canvas's middle (79.5 to 649.5 dp)
+TALL_BANDS = 110.0                           # dp: the docked top band's title, the deeper of the bands
+
+
+def tall_credits_page(result: dict) -> dict:
+    from retained_tall import TallLayout
+    tall = TallLayout(result)
+    # The names, about the view's middle, stand clear of the docked bands.
+    tall.fits(2 * (TALL_TEXT * TALL_TEXT_REACH + TALL_BANDS))
+    stage = tall.nodes["credits-stage"]
+    screens = [child for child in stage["children"] if child["id"].startswith("p_screen")]
+    # The names already stand 1.6 times their size there, as far as the
+    # column takes them, so they keep that size at every text size, as the
+    # settings rows keep theirs.
+    from build_retained_screens import TEXT, walk_nodes
+    inside = {node["id"] for screen in screens for node in walk_nodes(screen)}
+    for binding in tall.bindings:
+        if binding["id"].startswith("text.") and binding["node"] in inside:
+            authored = tall.nodes[binding["node"]]["properties"][binding["property"]]["value"]
+            kept = {"op": "/", "args": [authored, TEXT]} if binding["property"] in ("font-size", "line-height") else authored
+            binding["value"] = {"op": "select", "args": [tall.condition, kept, binding["value"]]}
+    names = group("credits-names", {**FULL, "transform": transform(), "pointer-events": keyword("none")}, screens)
+    stage["children"] = [child for child in stage["children"] if child not in screens] + [names]
+    tall.nodes["credits-names"] = names
+    sized = {"op": "select", "args": [tall.condition, TALL_TEXT, 1]}
+    tall.bindings.append({"id": "tall.credits-names.transform", "node": "credits-names", "property": "transform",
+                          "value": [{"op": "select", "args": [tall.condition, TALL_TEXT_SHIFT, 0]}, 0, sized, sized, 0]})
+    logo = tall.nodes["raven"]
+    logo["properties"]["transform"] = transform()
+    grown = {"op": "select", "args": [tall.condition, TALL_LOGO, 1]}
+    tall.bindings.append({"id": "tall.raven.transform", "node": "raven", "property": "transform", "value": [0, 0, grown, grown, 0]})
+    tall.shade("credits-backing", max(alpha for _, alpha in BACKING_STOPS))
+    return result

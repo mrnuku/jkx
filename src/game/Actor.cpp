@@ -78,18 +78,25 @@ void idAnimState::Save( idSaveGame *savefile ) const {
 idAnimState::Restore
 =====================
 */
-void idAnimState::Restore( idRestoreGame *savefile ) {
+void idAnimState::Restore( idRestoreGame *savefile, idEntity *owner ) {
+	// These are embedded actor states. Saved references must not redirect their
+	// animator or state callbacks to another (possibly already deleted) object.
+	self = owner;
+	animator = owner ? owner->GetAnimator() : NULL;
+	if ( animator == NULL ) {
+		savefile->Error( "idAnimState::Restore: missing owner animator" );
+	}
 
 	savefile->ReadBool( idleAnim );
 	savefile->ReadInt( animBlendFrames );
 	savefile->ReadInt( lastAnimBlendFrames );
 
-	savefile->ReadObject( self );
-
-	idEntity *animowner;
-	savefile->ReadObject( animowner );
-	if ( animowner ) {
-		animator = animowner->GetAnimator();
+	idEntity *savedSelf = NULL;
+	idEntity *savedAnimatorOwner = NULL;
+	savefile->ReadObject( savedSelf );
+	savefile->ReadObject( savedAnimatorOwner );
+	if ( savedSelf != owner || savedAnimatorOwner != owner ) {
+		savefile->Error( "idAnimState::Restore: inconsistent owner references" );
 	}
 
 	savefile->ReadInt( channel );
@@ -955,8 +962,11 @@ void idActor::Restore( idRestoreGame *savefile ) {
 		}
 	}
 
-	savefile->ReadInt( lightningEffects );
+	// openQ4: in the order Save writes them. They were read crossed, so a game
+	// saved during a lightning death came back with the effect count and the
+	// next effect's time exchanged.
 	savefile->ReadInt( lightningNextTime );
+	savefile->ReadInt( lightningEffects );
 
 	savefile->ReadFloat( fovDot );
 	savefile->ReadFloat( fovCloseDot );
@@ -1000,7 +1010,7 @@ void idActor::Restore( idRestoreGame *savefile ) {
 	savefile->ReadJoint( neckJoint );
 	savefile->ReadJoint( headJoint );
 
-	walkIK.Restore( savefile );
+	walkIK.Restore( savefile, this );
 
 	savefile->ReadString( animPrefix );
 	savefile->ReadString( painType );
@@ -1011,9 +1021,9 @@ void idActor::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( blink_min );
 	savefile->ReadInt( blink_max );
 
-	headAnim.Restore( savefile );
-	torsoAnim.Restore( savefile );
-	legsAnim.Restore( savefile );
+	headAnim.Restore( savefile, this );
+	torsoAnim.Restore( savefile, this );
+	legsAnim.Restore( savefile, this );
 
 	stateThread.Restore( savefile, this );
 
@@ -1061,6 +1071,25 @@ void idActor::Restore( idRestoreGame *savefile ) {
 // mekberg: update this
 	FlashlightUpdate( );
 // RAVEN END
+}
+
+/*
+================
+idActor::ValidateRestoredBindings
+================
+*/
+void idActor::ValidateRestoredBindings( idRestoreGame *savefile ) const {
+	idAFEntity_Gibbable::ValidateRestoredBindings( savefile );
+
+	// Vehicle code indexes the vehicle's positions with the saved position.
+	const rvVehicle *vehicle = vehicleController.GetVehicle();
+	if ( vehicle != NULL ) {
+		const int position = vehicleController.GetPosition();
+		if ( position < 0 || position >= vehicle->GetNumPositions() ) {
+			savefile->Error( "idActor::Restore: actor '%s' holds position %d of vehicle '%s', which has %d",
+				name.c_str(), position, vehicle->GetName(), vehicle->GetNumPositions() );
+		}
+	}
 }
 
 /*
@@ -3274,6 +3303,9 @@ void idActor::FootStep ( void ) {
 		if ( wadeSound && *wadeSound ) {
 			const idSoundShader *wadeShader = declManager->FindSound( wadeSound, false );
 			if ( wadeShader ) {
+				if ( g_debugLiquid.GetBool() ) {
+					gameLocal.Printf( "liquid: wade footstep %s, sound %s\n", name.c_str(), wadeShader->GetName() );
+				}
 				StartSoundShader( wadeShader, SND_CHANNEL_BODY, 0, false, NULL );
 				return;
 			}

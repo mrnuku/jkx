@@ -993,7 +993,7 @@ idVarDef::PrintInfo
 ============
 */
 void idVarDef::PrintInfo( idFile *file, int instructionPointer ) const {
-	statement_t	*jumpst;
+	const statement_t	*jumpst;
 	int			jumpto;
 	etype_t		etype;
 	int			i;
@@ -1498,6 +1498,8 @@ idProgram::AllocDef
 ============
 */
 idVarDef *idProgram::AllocDef( idTypeDef *type, const char *name, idVarDef *scope, bool constant ) {
+	saveChecksumValid = false;
+	pointerLocalsValid = false;
 	idVarDef	*def;
 	idStr		element;
 	idVarDef	*def_x;
@@ -1685,6 +1687,8 @@ idProgram::FreeDef
 ============
 */
 void idProgram::FreeDef( idVarDef *def, const idVarDef *scope ) {
+	saveChecksumValid = false;
+	pointerLocalsValid = false;
 	idVarDef *e;
 	int i;
 
@@ -1901,6 +1905,8 @@ idProgram::AllocStatement
 ================
 */
 statement_t *idProgram::AllocStatement( void ) {
+	saveChecksumValid = false;
+	pointerLocalsValid = false;
 	if ( statements.Num() >= statements.Max() ) {
 		throw idCompileError( va( "Exceeded maximum allowed number of statements (%d)", statements.Max() ) );
 	}
@@ -2032,6 +2038,7 @@ void idProgram::FinishCompilation( void ) {
 	for( i = 0; i < numVariables; i++ ) {
 		variableDefaults[ i ] = variables[ i ];
 	}
+	GetSaveChecksum();
 }
 
 /*
@@ -2197,6 +2204,7 @@ bool idProgram::CompileText( const char *source, const char *text, bool console,
 		CompileStats();
 	}
 
+	GetSaveChecksum();
 	return true;
 }
 
@@ -2260,6 +2268,8 @@ idProgram::FreeData
 ================
 */
 void idProgram::FreeData( void ) {
+	saveChecksumValid = false;
+	pointerLocalsValid = false;
 	int i;
 
 	// free the defs
@@ -2367,7 +2377,19 @@ void idProgram::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt ( top_defs );		// cnicholson: Added unsaved var
 	savefile->WriteInt ( top_files );		// cnicholson: Added unsaved var
 
-	int checksum = CalculateChecksum();
+	const bool verifyChecksum = cvarSystem->GetCVarInteger( "com_saveGameProfile" ) >= 2;
+	const bool cacheHit = saveChecksumValid;
+	const int checksum = GetSaveChecksum();
+	if ( verifyChecksum ) {
+		const double start = idLib::sys->GetClockTicks();
+		const int reference = CalculateChecksum( false );
+		const double elapsed = ( idLib::sys->GetClockTicks() - start ) * 1000.0 / idLib::sys->ClockTicksPerSecond();
+		common->Printf( "Script save checksum: cached=%d matched=%d reference=%.3f ms statements=%d\n",
+			cacheHit ? 1 : 0, checksum == reference ? 1 : 0, elapsed, statements.Num() );
+		if ( checksum != reference ) {
+			gameLocal.Error( "Script save checksum cache mismatch" );
+		}
+	}
 	savefile->WriteInt( checksum );
 }
 
@@ -2437,7 +2459,7 @@ bool idProgram::Restore( idRestoreGame *savefile ) {
 	int saved_checksum, checksum;
 
 	savefile->ReadInt( saved_checksum );
-	checksum = CalculateChecksum();
+	checksum = CalculateChecksum( savefile->GetOpenQ4SaveGameCompatibilityVersion() < OPENQ4_SAVEGAME_PORTABLE_COMPATIBILITY_VERSION );
 
 	if ( saved_checksum != checksum ) {
 		result = false;
@@ -2446,12 +2468,64 @@ bool idProgram::Restore( idRestoreGame *savefile ) {
 	return result;
 }
 
+// Keep the original checksum calculation independent for load validation and
+// the diagnostic save oracle. The compiler warms the cache before gameplay.
+int idProgram::GetSaveChecksum( void ) const {
+	if ( !saveChecksumValid ) {
+		saveChecksum = CalculateChecksum( false );
+		saveChecksumValid = true;
+	}
+	return saveChecksum;
+}
+
+/*
+================
+idProgram::ZeroPointerLocals
+
+Clears the pointer-typed locals of one frame in a copy of a thread's local
+stack. Those are OP_ADDRESS temporaries holding raw addresses into script
+objects. In shipped scripts no save point falls between an address and the
+store that uses it, so their bytes are stale. Writing them as zero keeps saves
+deterministic and free of pointer-width values, and a store through a restored
+slot is skipped (OP_STOREP_* checks for NULL) instead of writing through an
+address from another process (roadmap Q4-06).
+================
+*/
+void idProgram::ZeroPointerLocals( byte *stack, int stackUsed, const function_t *func, int stackBase ) const {
+	if ( func == NULL || functions.Num() == 0 ) {
+		return;
+	}
+	if ( !pointerLocalsValid ) {
+		pointerLocalFunctions.Clear();
+		pointerLocalOffsets.Clear();
+		for ( int i = 0; i < varDefs.Num(); i++ ) {
+			const idVarDef *def = varDefs[ i ];
+			if ( def != NULL && def->Type() == ev_pointer && def->initialized == idVarDef::stackVariable &&
+				 def->scope != NULL && def->scope->Type() == ev_function && def->scope->value.functionPtr != NULL ) {
+				pointerLocalFunctions.Append( static_cast<int>( def->scope->value.functionPtr - &functions[ 0 ] ) );
+				pointerLocalOffsets.Append( def->value.stackOffset );
+			}
+		}
+		pointerLocalsValid = true;
+	}
+	const int index = static_cast<int>( func - &functions[ 0 ] );
+	for ( int i = 0; i < pointerLocalFunctions.Num(); i++ ) {
+		if ( pointerLocalFunctions[ i ] != index ) {
+			continue;
+		}
+		const int start = stackBase + pointerLocalOffsets[ i ];
+		if ( start >= 0 && start + static_cast<int>( sizeof( intptr_t ) ) <= stackUsed ) {
+			memset( stack + start, 0, sizeof( intptr_t ) );
+		}
+	}
+}
+
 /*
 ================
 idProgram::CalculateChecksum
 ================
 */
-int idProgram::CalculateChecksum( void ) const {
+int idProgram::CalculateChecksum( bool sourcePositions ) const {
 	int i, result;
 
 	typedef struct {
@@ -2487,8 +2561,11 @@ int idProgram::CalculateChecksum( void ) const {
 			statementList[i].c = -1;
 		}
 
-		statementList[i].linenumber = statements[i].linenumber;
-		statementList[i].file = statements[i].file;
+		// Source positions stay zero unless asked for (see the declaration).
+		if ( sourcePositions ) {
+			statementList[i].linenumber = statements[i].linenumber;
+			statementList[i].file = statements[i].file;
+		}
 	}
 
 	result = MD4_BlockChecksum( statementList, ( sizeof(statementBlock_t) * statements.Num() ) );
@@ -2506,6 +2583,8 @@ Restores all variables to their initial value
 ==============
 */
 void idProgram::Restart( void ) {
+	saveChecksumValid = false;
+	pointerLocalsValid = false;
 	int i;
 
 	idThread::Restart();
@@ -2539,6 +2618,7 @@ void idProgram::Restart( void ) {
 	for( i = 0; i < numVariables; i++ ) {
 		variables[ i ] = variableDefaults[ i ];
 	}
+	GetSaveChecksum();
 }
 
 /*

@@ -165,10 +165,14 @@ typedef enum {
 	LEVEL_LOAD_RESOURCE_RAW
 } levelLoadResourceType_t;
 
+// Append new values; the existing ones cross the module boundary.
 typedef enum {
 	GENERATED_CACHE_RENDER_MODEL = 1,
 	GENERATED_CACHE_RENDER_WORLD,
-	GENERATED_CACHE_COLLISION_MODEL
+	GENERATED_CACHE_COLLISION_MODEL,
+	// The game module's generated/animations cache. The game reads and writes
+	// it in its own format; the filesystem only answers whether it may be read.
+	GENERATED_CACHE_ANIMATION
 } generatedCacheKind_t;
 
 typedef struct urlDownload_s {
@@ -228,6 +232,9 @@ struct idModInfo {
 	idStr					website;
 	idStr					author;
 	idStr					requiredopenQ4Version;
+	// mod.json "campaign": "awakening" when the mod plays only over The
+	// Awakening, "quake4" when only over Quake 4; empty when it plays over either.
+	idStr					campaign;
 	idStr					listLabel;
 };
 
@@ -306,6 +313,7 @@ public:
 							// the function tries to configure pure mode from the paks already referenced and this new list
 							// it returns wether the switch was successfull, and sets the missing checksums
 							// the process is verbosive when fs_debug 1
+							// after PURE_OK, the caller must honour TakePureImageCacheEviction
 	virtual fsPureReply_t	SetPureServerChecksums( const int pureChecksums[ MAX_PURE_PAKS ], int gamePakChecksum, int missingChecksums[ MAX_PURE_PAKS ], int *missingGamePakChecksum ) = 0;
 							// fills a 0-terminated list of pak checksums for a client
 							// if OS is -1, give the current game pak checksum. if >= 0, lookup the game pak table (server only)
@@ -448,11 +456,40 @@ public:
 	// return, or WriteGeneratedCache store, a cache of this kind right now.
 	// Owners ask before decoding or encoding a payload, so a disabled cache
 	// costs a cvar check instead of a serialization that is thrown away.
+	// No generated cache is read while a pure lock or fs_restrict holds, and a
+	// resident decoded from one before then is re-derived from its source at
+	// the next level load once reads return false (see
+	// idFileSystemLocal::GeneratedCacheReadsRefused).
 	virtual bool			GeneratedCacheReadsEnabled( generatedCacheKind_t kind ) const = 0;
 	virtual bool			GeneratedCacheWritesEnabled( generatedCacheKind_t kind ) const = 0;
+	// Appended for RENDER_API_VERSION 33. Reading a generated/images cache
+	// entry, or an expanded loading background an older build left under the
+	// save path, from a directory does not make a pure lock restart the engine; a
+	// SetPureServerChecksums that returns PURE_OK with the lock taken over such
+	// reads leaves this pending instead. It returns true once, and the caller
+	// must then call renderSystem->ReloadGeneratedCacheImages() or, if that
+	// fails, restart as for PURE_RESTART. Both stay unreadable while pure.
+	virtual bool			TakePureImageCacheEviction( void ) = 0;
 };
 
 extern idFileSystem *		fileSystem;
+
+// Whether The Awakening's content is mounted: as the game (fs_game q4xbase) or
+// as the base beneath a single-player mod (fs_game <mod>, fs_game_base
+// q4xbase). The filesystem sets the read-only
+// fs_awakeningActive each time it starts, so this answers for the search path in
+// use, never for a pending fs_game change, and the engine, game and renderer
+// modules all ask it the same way. GetActiveGameDir() still names the directory
+// written to, which is the mod's when one runs.
+ID_INLINE bool FS_AwakeningActive( void ) {
+	return cvarSystem != NULL && cvarSystem->GetCVarBool( "fs_awakeningActive" );
+}
+
+// Reports a missing or mismatched client-only openQ4 content pack that
+// filesystem startup found, now that the string tables can localize it. Call
+// once after the startup language load; later filesystem restarts report such
+// a failure at once.
+void						FS_RaiseDeferredContentPackFailure( void );
 
 /*
 ================================================

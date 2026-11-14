@@ -120,7 +120,10 @@ def validate_binding_formatter() -> None:
     require(menu, "int omitted = 0", "omitted menu-binding count")
     require(menu, "for ( int i = 0; i < MAX_KEYS; i++ )", "full menu binding/count scan")
     require(menu, "if ( shown < MAX_MENU_BINDINGS )", "graphical-token cap gate")
-    require(menu, "Key_AppendBindingPresentation( keyName, i )", "capped menu token emission")
+    # A settings row lists its keys with a space between the glyphs; the
+    # localized word stays between a HUD hint's alternatives.
+    require(menu, 'Key_AppendBindingPresentation( keyName, i, false, " " )', "capped menu token emission")
+    require(append, "separator != NULL ? separator :", "caller-chosen separator")
     require(menu, "shown++", "shown menu-binding accounting")
     require(menu, "omitted++", "omitted menu-binding accounting")
     require(menu, "if ( omitted > 0 )", "omitted-count suffix gate")
@@ -558,9 +561,9 @@ def validate_bind_widget_fit_and_capture() -> None:
         ROOT / "content" / "baseoq4" / "pak0" / "guis" / "menu" / "settings" / "controls.gui"
     )
     bind_defs = list(re.finditer(r"\bbindDef\s+([A-Za-z0-9_]+)", controls))
-    # The stock rows plus openQ4's quick-chat row.
-    if len(bind_defs) != 49:
-        raise AssertionError(f"Expected 49 controls bindDef rows, found {len(bind_defs)}")
+    # The stock rows plus openQ4's quick-chat row and the Classic ruleset's hook.
+    if len(bind_defs) != 50:
+        raise AssertionError(f"Expected 50 controls bindDef rows, found {len(bind_defs)}")
 
     number = r"(?:\d+(?:\.\d*)?|\.\d+)"
     rect_pattern = re.compile(
@@ -647,7 +650,9 @@ def validate_bind_menu_and_spectator_consumers() -> None:
     mphud = read(ROOT / "content" / "baseoq4" / "pak0" / "guis" / "mphud.gui")
     require(mphud, '"gui::spectatetext1"', "multiplayer spectator HUD binding prompt")
     ready_prompt_window = body_of(mphud, "windowDef Spectate1", "mphud.gui Spectate1")
-    if re.search(r"\brect\s+0\s*,\s*141\s*,\s*640\s*,\s*40\b", ready_prompt_window) is None:
+    # Classic keeps the stock place; the stock interface's Remastered layout
+    # (oq4_hudRemastered) adds its own offset to the same 640x40 window.
+    if re.search(r"\brect\s+0\s*,\s*141\b[^,\n]*,\s*640\s*,\s*40\b", ready_prompt_window) is None:
         raise AssertionError("The stock non-tourney readiness prompt must retain its 640x40 HUD window")
     require(ready_prompt_window, "textscale\t0.31", "stock readiness prompt text scale")
 

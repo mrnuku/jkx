@@ -381,6 +381,13 @@ int				Sys_GetDriveFreeSpace( const char *path );
 // returns memory stats
 void			Sys_GetCurrentMemoryStatus( sysMemoryStats_t &stats );
 void			Sys_GetExeLaunchMemoryStatus( sysMemoryStats_t &stats );
+// this process's private memory (commit charge, or anonymous resident memory plus swap)
+// and resident set, in bytes; false where the OS reports neither
+bool			Sys_GetProcessMemoryUsage( unsigned long long &privateBytes, unsigned long long &residentBytes );
+
+// returns heap memory the allocator holds free to the OS; called after a level
+// load, where it is most worth its cost. A no-op where the allocator does this itself.
+void			Sys_ReleaseFreeHeapMemory( void );
 
 // lock and unlock memory
 bool			Sys_LockMemory( void *ptr, int bytes );
@@ -405,6 +412,8 @@ void			Sys_DLL_Unload(intptr_t dllHandle );
 void			Sys_GenerateEvents( void );
 sysEvent_t		Sys_GetEvent( void );
 void			Sys_ClearEvents( void );
+// true while queued events wait for Sys_GetEvent
+bool			Sys_HasQueuedEvents( void );
 
 // input is tied to windows, so it needs to be started up and shut down whenever 
 // the main window is recreated
@@ -437,6 +446,12 @@ typedef struct engineWindowState_s {
 	float		displayScale;     // physical pixels per density-independent UI unit
 	float		pixelDensityX;   // window-coordinate to framebuffer conversion
 	float		pixelDensityY;
+	// The window's safe area (clear of camera cutouts, rounded corners and
+	// system bars) as framebuffer-pixel insets from each framebuffer edge.
+	int			safeAreaLeft;
+	int			safeAreaTop;
+	int			safeAreaRight;
+	int			safeAreaBottom;
 } engineWindowState_t;
 
 extern engineWindowState_t engineWindowState;

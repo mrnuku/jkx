@@ -108,6 +108,12 @@ bool R_RendererModule_QueryDisplay( rendererDisplayState_t *outState );
 // Does not switch renderer modules, execute console commands or select fallback
 // modes. Caller must drain frame work, retain recovery state and perform rollback.
 bool R_RendererModule_TryDeviceRestart( const renderWindowRequest_t *request, char *error, int errorSize );
+// The request applied to the running device: the window changes in place and
+// the device, its images and its buffers stay. False without any change when
+// the request needs a new device or the renderer has no such service. False
+// after the window started to change leaves the device running; the caller
+// then restarts the device on the request or restores its captured display.
+bool R_RendererModule_TryDisplayTransition( const renderWindowRequest_t *request, char *error, int errorSize );
 struct rendererImagePolicyResult_t {
     uint64_t moduleEpoch;
     renderImagePolicyResult_t resources;
@@ -154,6 +160,17 @@ void	R_RendererModule_PublishRendererSelection( const renderRendererSelection_t 
 bool	R_RendererModule_GetLightGridLoadPolicy( bool *preload, uint64_t *token );
 void	R_RendererModule_PublishLightGridLoadReceipt( const renderLightGridLoadReceipt_t *receipt );
 bool	R_RendererModule_QueryRendererSelection( renderRendererSelection_t &selection, uint64_t &serial, uint64_t &epoch );
+struct renderDeviceCatalog_t;
+bool R_RendererModule_QueryRenderingDevices(renderDeviceCatalog_t& output);
+void R_RendererModule_SyncConfiguration();
+bool R_RendererModule_RenderSelectionPending(const char* api, const char* device);
+// After checked menu persistence, supersede the original launch preferences
+// for this process's explicit renderer reload. Other launch options survive.
+void R_RendererModule_UseSavedSelectionOnReload();
+// Whether the next engine reload changes the rendering API or device.
+bool R_RendererModule_SelectionReloadPending();
+// Engine command boundary only, after ShutdownGame has retired every owner.
+bool R_RendererModule_FinishSelectionReload();
 bool	R_RendererModule_QueryLightGridLoad( renderLightGridLoadReceipt_t &receipt, uint64_t &serial, uint64_t &epoch );
 
 // OpenXR (render API 21): the renderer reports RENDER_DEVICE_READY after every
@@ -161,5 +178,16 @@ bool	R_RendererModule_QueryLightGridLoad( renderLightGridLoadReceipt_t &receipt,
 // engine hands them to its VR system; module builds forward them through the
 // services table.
 void	R_RendererModule_RendererDeviceEvent( int event );
+
+// OpenXR on Vulkan (render API 32): the Vulkan renderer offers the creation of
+// its instance, physical device choice and device to the engine's VR system,
+// which makes them through the XR runtime when VR wants this renderer. False
+// leaves the object to the renderer. Module builds forward these through the
+// services table.
+bool	R_RendererModule_CreateVulkanInstanceForVR( void *getInstanceProcAddr, const void *createInfo,
+												  void **outInstance, int *outResult );
+bool	R_RendererModule_GetVulkanPhysicalDeviceForVR( void *instance, void **outPhysicalDevice );
+bool	R_RendererModule_CreateVulkanDeviceForVR( void *getInstanceProcAddr, void *physicalDevice, const void *createInfo,
+												void **outDevice, int *outResult );
 
 #endif /* !__RENDERERMODULE_H__ */

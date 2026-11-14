@@ -17,6 +17,10 @@ idCVar s_voiceChatCapture( "s_voiceChatCapture", "0", CVAR_SOUND | CVAR_ARCHIVE 
 idCVar s_voiceChatTest( "s_voiceChatTest", "0", CVAR_SOUND | CVAR_BOOL | CVAR_NOCHEAT, "local microphone test; never sent over the network" );
 idCVar s_voiceChatStatus( "s_voiceChatStatus", "0", CVAR_SOUND | CVAR_INTEGER | CVAR_ROM, "voice status: 0 unavailable, 1 capture off, 2 ready, 3 recording, 4 input unavailable" );
 idCVar s_voiceChatLevel( "s_voiceChatLevel", "0", CVAR_SOUND | CVAR_FLOAT | CVAR_ROM, "current microphone peak (0-1)" );
+// Test only: stands in for a machine whose clock runs fast or slow, so receivers'
+// drift tracking can be qualified between real peers on one host.
+idCVar s_voiceTestClockRate( "s_voiceTestClockRate", "1", CVAR_SOUND | CVAR_FLOAT | CVAR_CHEAT,
+	"test only: rate at which this sender's voice timestamps advance against real time", 0.98f, 1.02f );
 
 namespace {
 constexpr int VoiceClients = 32;
@@ -33,6 +37,9 @@ int partialSamples = 0;
 oq4voice::Admission incoming[VoiceClients + 1];
 oq4voice::AdmissionStats incomingStats[VoiceClients + 1];
 unsigned int generations[VoiceClients + 1] = {};
+double stampClock = 0;
+uint32_t stampSource = 0;
+bool stampSkewed = false;
 
 uint32_t VoiceNow() {
 #if defined(USE_SDL3) && !defined(ID_DEDICATED)
@@ -41,6 +48,22 @@ uint32_t VoiceNow() {
 	return uint32_t( Sys_Milliseconds() );
 #endif
 }
+// The timestamp a frame is sent with. At rate 1 it is the frame's own time; under
+// s_voiceTestClockRate it advances at that rate from the last stamp, with the
+// fraction carried, so a 20 ms frame is never truncated and a change never jumps.
+uint32_t VoiceStamp( uint32_t time ) {
+	const double rate = idMath::ClampFloat( 0.98f, 1.02f, s_voiceTestClockRate.GetFloat() );
+	if ( rate == 1.0 && !stampSkewed ) {
+		stampSource = time;
+		stampClock = time;
+		return time;
+	}
+	stampClock += double( int32_t( time - stampSource ) ) * rate;
+	stampSource = time;
+	stampSkewed = rate != 1.0;
+	return uint32_t( int64_t( stampClock ) );
+}
+
 bool SyntheticActive( uint32_t now ) {
 	return syntheticEnd != 0 && syntheticEnd - now < 0x80000000u;
 }
@@ -67,6 +90,14 @@ void SDLCALL Capture( void*, SDL_AudioStream* stream, int, int ) {
 		return;
 	}
 	while ( available >= 2 ) {
+		const uint32_t now = VoiceNow();
+		// A partially assembled frame must not carry old speech across a callback
+		// stall and then acquire a fresh timestamp when its final samples arrive.
+		if ( partialSamples && now - partial.time > oq4voice::MaxAgeMsec ) {
+			partialSamples = 0;
+			++captureQueue.dropped;
+		}
+		if ( !partialSamples ) partial.time = now;
 		const int bytes = (std::min)( available, ( oq4voice::Samples - partialSamples ) * 2 );
 		const int got = SDL_GetAudioStreamData( stream, partial.pcm + partialSamples, bytes );
 		if ( got <= 0 ) break;
@@ -208,6 +239,9 @@ void ListVoice( const idCmdArgs& ) {
 	common->Printf( "VOICE_STATUS active=%d recording=%d status=%d capture_opens=%u captured=%u played=%u rejected=%u playback_drops=%u max_queue_ms=%d\n",
 		sessionActive, recording, s_voiceChatStatus.GetInteger(), captureOpens, captured, played, rejected, playbackDrops,
 		oq4voice::FrameMsec * oq4voice::MaxQueuedFrames );
+	// The most recently encoded frame's source clock and packet timestamp. Unlike
+	// a receiver's latency baseline, their difference contains no network jitter.
+	common->Printf( "VOICE_CLOCK source_ms=%u stamp_ms=%u\n", stampSource, uint32_t( int64_t( stampClock ) ) );
 #if defined(USE_SDL3) && !defined(ID_DEDICATED)
 	if ( ownsAudioSubsystem ) common->Printf( "VOICE_CAPTURE_DRIVER %s\n", SDL_GetCurrentAudioDriver() );
 #endif
@@ -283,7 +317,15 @@ bool idSoundSystemLocal::UpdateVoiceChat( bool active, bool transmit, bool local
 	const uint32_t now = VoiceNow();
 	lastUpdate = now;
 	sessionActive = active && !s_noSound.GetBool();
+	const bool wasMicrophoneTest = microphoneTest;
 	microphoneTest = sessionActive && localTest && s_voiceChatCapture.GetBool();
+	if ( microphoneTest != wasMicrophoneTest ) {
+		// A test frame must never become network speech when PTT is already down
+		// on test exit. Closing joins the callback and discards SDL's resampler,
+		// queued frames and the partial frame before opening the new capture mode.
+		CloseCapture();
+		StopVoiceData( LocalTestClient );
+	}
 	if ( localTest && !s_voiceChatCapture.GetBool() ) s_voiceChatTest.SetBool( false );
 	if ( !sessionActive ) { SoundVoiceChat_Shutdown(); return false; }
 	const bool synthetic = SyntheticActive( now );
@@ -345,7 +387,7 @@ int idSoundSystemLocal::GetVoiceData( byte* data, int capacity ) {
 	for ( int16_t sample : frame.pcm ) peak = (std::max)( peak, abs( int( sample ) ) );
 	microphoneLevel = peak / 32768.0f;
 	s_voiceChatLevel.SetFloat( microphoneLevel );
-	oq4voice::Encode( frame.pcm, ++sequence, frame.time, data );
+	oq4voice::Encode( frame.pcm, ++sequence, VoiceStamp( frame.time ), data );
 	++captured;
 	return oq4voice::PacketBytes;
 }

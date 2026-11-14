@@ -31,11 +31,45 @@ The installed Quake 4 and mod sources remain authoritative:
   result is absent, late, rejected, malformed, or cancelled, the owner
   continues with the ordinary VFS handle.
 - Generated model, world, collision, and animation files are private derived
-  data under `fs_savepath`. They do not participate in VFS search or pure-PK4
-  negotiation and are always disposable.
+  data under `fs_savepath` and are always disposable. Their owners open them by
+  OS path, outside VFS search, so pure mode's directory gate never sees them.
+  The filesystem refuses them itself while a pure lock or `fs_restrict` holds
+  (see [Pure servers](#pure-servers)).
 
 This keeps source parsing as the correctness path and makes the entire feature
 reversible without converting or modifying retail assets.
+
+### Pure servers
+
+openQ4's derived caches are never trusted on a pure server: an entry names its
+source by public pak metadata, and nothing binds its payload to that source
+([decision](mp-network-qualification.md#level-load-caches-on-pure-servers-9-november-2026)).
+For the level-load caches that means:
+
+- While a pure lock (the server's pak list) or `fs_restrict` holds,
+  `idFileSystem::GeneratedCacheReadsEnabled` answers false for every kind and
+  `OpenGeneratedCacheRead` returns nothing. The game's animation reader asks
+  the same gate, as `GENERATED_CACHE_ANIMATION`, before it opens a file.
+- Model, world and collision entries are not written under a pure lock. Their
+  content key carries the lock, and nothing is read while it holds, so no
+  session could read them back. The animation cache is keyed by its source
+  alone, so the game still writes it from the pure paks.
+- A resident decoded from a cache before the lock is derived again from its
+  source at the next level load, which always follows the lock. The model
+  manager purges every cache-sourced model in `BeginLevelLoad` (including
+  MD5R models converted from one, and whatever reloadable flag the payload
+  carried), `InitFromMap` reloads a cache-sourced world instead of retaining
+  it, `LoadMap` frees cache-sourced collision models, and the game reloads
+  cache-sourced animations in place before the map spawns anything. The lock
+  is only taken when every pak the session has read from is in the server's
+  list, so each source can be read again.
+- Learned manifests stay readable. They only schedule reads: each entry is
+  opened again through the pure search paths and must match its recorded
+  identity before any of its bytes are used.
+
+`pure_level_load_cache_contract.py` compiles the gates against doubles, runs
+them through a truth table and pins every eviction link, with mutation
+controls.
 
 ## Learned manifest identity
 
@@ -243,6 +277,14 @@ match a parsed one. The bumped versions make those payloads miss.
 `level_load_cache.py` fails any `modelSurface_t` in `src/renderer` or `src/bse`
 that starts uninitialised.
 
+Both payloads also store each surface's silhouette edges. Before world parser
+version 4 and static parser version `0x00010004`, the renderer kept at most
+65,536 per surface and dropped the rest, so a cache written then holds an
+incomplete edge list for any larger surface
+([#181](https://github.com/themuffinator/openQ4/issues/181)). No stock map
+surface or model reaches that limit, so stock payloads rebuild with the same
+edges.
+
 ### Collision models
 
 The collision payload stores pointer-free model vertices, edges, polygons,
@@ -432,6 +474,14 @@ legacy `0` header and showed the new texture.
 image pipeline. `filesystem_length_probe_contract.py` checks that the probe
 and a full open agree.
 
+A content stamp is a staleness key, not an integrity check. It says which
+source an entry claims to come from, and anyone can copy it into an entry with
+edited pixels. That is why the image cache is never read on a pure server, and
+why a client reloads its cached images when it takes a pure lock, instead of
+restarting the engine
+([decision](mp-network-qualification.md#generated-image-cache-on-pure-servers-9-november-2026)).
+The level-load caches follow the same rule ([Pure servers](#pure-servers)).
+
 ## Evidence status
 
 The implementation contract above is source-backed. Focused native format and
@@ -444,6 +494,33 @@ when the evidence was captured; the companion content matches local commit
 staged development package is not a clean release candidate, and there has
 been no Linux/macOS runtime qualification. Only the measurements explicitly
 recorded below may be inferred.
+
+### Current-build measurement and promotion decision (6 November 2026)
+
+CORE-02 re-measured the experiment on the Windows x64 debugoptimized build of
+this date: the dedicated server toured `mp/q4dm1` through `q4dm8` three times
+from a fresh save path, so the first lap is cold and the others warm.
+
+| Laps of eight loads (ms) | Lap 1 | Lap 2 | Lap 3 | Peak private MiB (laps) |
+|---|---:|---:|---:|---|
+| `com_levelLoadModernization 0` | 6,059 | 7,187 | 6,954 | 391 / 425 / 427 |
+| `com_levelLoadModernization 1` | 8,507 | 7,677 | 7,940 | 392 / 432 / 432 |
+
+Replay behaved as designed: every warm load matched its manifest and replayed
+64 entries with no rejection, failure or cancellation, staging stayed below
+1 MiB, and the generated tree held 60 MiB. It was still slower than the classic
+path both cold (40%) and warm (7-14%). Corrupting the warm tree, by truncating
+all 8 collision payloads, flipping bytes in all 7 world payloads and appending
+bytes to 30 model payloads, gave one further clean lap: all 45 were counted
+corrupt and rewritten from source, no `.tmp` file remained, and the server exited
+normally. Map changes inside each tour are the disconnect/restart case: every
+generation closed and the process shut down in 0.2-0.4 s.
+
+Decision: the experiment is **not promoted**. `com_levelLoadModernization`
+stays `0`, and it remains an opt-in evaluation tool. The investigation found a
+loading cost elsewhere instead: dedicated servers read and discarded every
+level image prefetch (see
+[Air Defense 1 evidence](airdefense1-optimization-evidence.md)).
 
 ### Required run identity
 

@@ -990,7 +990,7 @@ bool idServerScan::ValidMapPath( const char *path ) {
 idServerScan::GUIAdd
 ================
 */
-void idServerScan::GUIAdd( int id, const networkServer_t server ) {
+void idServerScan::GUIAdd( int id, const networkServer_t &server ) {
 	const idStr name = ServerBrowserText( server.serverInfo.GetString( "si_name" ) );
 	const idStr map = ServerBrowserText( server.serverInfo.GetString( "si_mapName" ), 64 );
 	const idStr type = ServerBrowserText( ServerBrowserGameType( server.serverInfo.GetString( "si_gameType" ) ), 64 );
@@ -1048,7 +1048,7 @@ void idServerScan::ApplyFilter( ) {
 idServerScan::IsFiltered
 ================
 */
-bool idServerScan::IsFiltered( const networkServer_t server ) {
+bool idServerScan::IsFiltered( const networkServer_t &server ) {
 	int i;
 	const idKeyValue *keyval;
 
@@ -1162,6 +1162,23 @@ void idServerScan::ToggleFilter( browserFilter_t filter ) {
 		gui_filter_password.SetInteger( IsFilterSet( filter ) ? 0 : 2 );
 	} else {
 		gui_filter_players.SetInteger( ( gui_filter_players.GetInteger() & 3 ) ^ ( filter == BROWSER_FILTER_FULL ? 1 : 2 ) );
+	}
+	ApplyFilter();
+}
+
+/*
+================
+idServerScan::ClearFilters
+================
+*/
+void idServerScan::ClearFilters() {
+	gui_filter_players.SetInteger( 0 );
+	gui_filter_password.SetInteger( 0 );
+	gui_filter_gameType.SetInteger( 0 );
+	gui_filter_mod.SetString( "" );
+	playerSearch.Clear();
+	if ( m_pGUI ) {
+		m_pGUI->SetStateString( "filterMod", common->GetLanguageDict()->GetString( "#str_41502" ) );
 	}
 	ApplyFilter();
 }

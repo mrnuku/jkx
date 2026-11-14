@@ -35,6 +35,7 @@ struct idStr {
     void StripFileExtension() { auto n=value.rfind('.'); if(n!=std::string::npos)value.resize(n); }
     operator const char*() const { return value.c_str(); }
     static void vsnPrintf(char* out,size_t size,const char* fmt,va_list args) { std::vsnprintf(out,size,fmt,args); }
+    static void snPrintf(char* out,size_t size,const char* fmt,...) { va_list a; va_start(a,fmt); std::vsnprintf(out,size,fmt,a); va_end(a); }
 };
 struct StringList {
     std::vector<std::string> values;
@@ -44,14 +45,18 @@ struct StringList {
     }
     void AddUnique(const char* text) { values.emplace_back(text); }
 };
-struct RestoreScope { const void* file=nullptr; int layoutBuild=0; } openQ4_saveGameRestore;
+struct RestoreScope { const void* file=nullptr; int layoutBuild=0; int version=0; } openQ4_saveGameRestore;
 struct CVars { int copy=0; bool fullscreen=false;
     int GetCVarInteger(const char*) { return copy; } bool GetCVarBool(const char*) { return fullscreen; }
 } cvars, *cvarSystem=&cvars;
 struct Renderer { bool running=true; bool IsOpenGLRunning() { return running; } } renderer,*renderSystem=&renderer;
 struct Commands { int restarts=0; void BufferCommandText(int,const char*) { ++restarts; } } commands,*cmdSystem=&commands;
-struct Arena { bool cleanup=false; int aborts=0; bool NeedsCleanup() { return cleanup; } void AbortMatch() { ++aborts; } } arenaCampaign;
+struct Arena { bool cleanup=false; int aborts=0; int recorded=0; bool NeedsCleanup() { return cleanup; } void RecordDecidedResult() { ++recorded; } void AbortMatch() { assert(recorded==aborts+1); ++aborts; } } arenaCampaign;
 bool com_refreshOnPrint=true;
+// Error() queues and unwinds only off the main thread; these runs are on it
+#define MAX_PRINT_MSG_SIZE 4096
+static bool Common_OnMainThread() { return true; }
+static bool Common_QueueOffMainThread(bool,const char*) { return false; }
 int com_errorEntered=0,com_editors=0,ticks=1000,clipboardWrites=0,flushes=0,shutdowns=0;
 bool liveRestore=false,restoredObjectsUnwound=false;
 std::vector<std::string> events;
@@ -80,7 +85,7 @@ public:
 class idSessionLocal {
 public:
     enum loadGameFailure_t { LOADGAME_FAILURE_NONE, LOADGAME_FAILURE_UNREADABLE,
-        LOADGAME_FAILURE_DAMAGED, LOADGAME_FAILURE_MAP, LOADGAME_FAILURE_RESTORE };
+        LOADGAME_FAILURE_DAMAGED, LOADGAME_FAILURE_MAP, LOADGAME_FAILURE_PLATFORM, LOADGAME_FAILURE_RESTORE };
     loadGameFailure_t loadGameFailure=LOADGAME_FAILURE_NONE;
     GUI home,page;
     GUI* guiRetainedHome=nullptr;
@@ -132,7 +137,7 @@ void reset() {
     clipboardWrites=flushes=shutdowns=0; ticks+=1000;
     liveRestore=restoredObjectsUnwound=false; events.clear();
 }
-void arm() { openQ4_saveGameRestore.file=&sessionLocal; openQ4_saveGameRestore.layoutBuild=1687; }
+void arm() { openQ4_saveGameRestore.file=&sessionLocal; openQ4_saveGameRestore.layoutBuild=1687; openQ4_saveGameRestore.version=5; }
 void transactions() {
     reset(); arm();
     assert(session->ExecuteSaveGameMapChange("Good"));
@@ -140,7 +145,8 @@ void transactions() {
     assert(openQ4_saveGameRestore.file && clipboardWrites==0);
     reset(); arm(); session->shouldFail=true;
     assert(!session->ExecuteSaveGameMapChange("Damaged"));
-    assert(restoredObjectsUnwound && !openQ4_saveGameRestore.file && openQ4_saveGameRestore.layoutBuild==0);
+    assert(restoredObjectsUnwound && !openQ4_saveGameRestore.file && openQ4_saveGameRestore.layoutBuild==0 &&
+        openQ4_saveGameRestore.version==0);
     assert((events==std::vector<std::string>{"unwind","warning","stop","menu","home"}));
     assert(session->stops==1 && session->loadGameFailure==idSessionLocal::LOADGAME_FAILURE_RESTORE);
     assert(common->warnings==1 && common->warning.find("bad saved object 17")!=std::string::npos);
@@ -163,7 +169,7 @@ void errorPolicy() {
     reset(); arenaCampaign.cleanup=true;
     try { common->Error("ordinary %d",23); assert(false); }
     catch(const idException& error) { assert(std::string(error.error)=="ordinary 23"); }
-    assert(clipboardWrites==1 && session->stops==1 && arenaCampaign.aborts==1 && com_errorEntered==0);
+    assert(clipboardWrites==1 && session->stops==1 && arenaCampaign.recorded==1 && arenaCampaign.aborts==1 && com_errorEntered==0);
     // A live save context cannot downgrade startup, automated-copy or recursive errors.
     for(int cause=0;cause<5;++cause) {
         reset(); arm();

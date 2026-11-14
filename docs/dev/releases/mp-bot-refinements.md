@@ -1,6 +1,6 @@
 # Multiplayer bot refinements — pending release notes
 
-> **Unreleased development notes.** 0.13.2 is the latest available release; 0.14.0 was withdrawn. These changes are not a new download. See [release status](../../user/release-status.md).
+> **Detailed change record.** Everything recorded here up to 11 November 2026 shipped in [0.14.1](v0.14.1.md), whose notes are the player-facing summary. Later additions are unreleased development notes. See [release status](../../user/release-status.md).
 
 ## Highlights
 
@@ -58,6 +58,12 @@
   bot's feet hanging over the drop (q4ctf1's platforms, q4dz1's catwalk), and
   a bot strafed or knocked off the side of a ramp mid-fight re-routes from
   where it lands instead of pressing at a corner it can no longer reach.
+- **Bots ride out knockback onto a walkway, and take their planned drops.** A
+  bot knocked off the edge of a walkway now steers back onto it when its
+  momentum carries it there, and a dodge whose landing turns unsafe in flight
+  hands over to air recovery instead of finishing the jump. Bots no longer stall
+  at the top of a drop their route plans (q4ctf5), and a bot chasing a moving
+  flag carrier keeps chasing while its new route makes progress.
 
 ## Upgrade Notes
 

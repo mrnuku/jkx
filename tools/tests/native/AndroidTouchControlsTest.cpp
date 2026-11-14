@@ -58,7 +58,193 @@ static void CheckLayout( float width, float height, float density, float scale, 
 	}
 }
 
+// An edited layout keeps the rules among the controls it shows: 48 dp targets
+// wholly on screen, 8 dp gaps and the crosshair clearance.
+static void CheckEditedRules( const Layout &layout, float density ) {
+	Check( layout.available, "edited layout available" );
+	for ( int button = 0; button < BUTTON_COUNT; ++button ) {
+		if ( layout.hidden & ( 1u << button ) ) continue;
+		const Circle &circle = layout.buttons[button];
+		const float reach = HitRadius( layout, button );
+		Check( reach >= 24.0f * density - .001f, "edited target keeps 48 dp" );
+		Check( circle.x - reach >= 0 && circle.y - reach >= 0 && circle.x + reach <= layout.width
+			&& circle.y + reach <= layout.height, "edited target on screen" );
+		const float crosshairGap = reach + 24 * density;
+		Check( DistanceSquared( circle.x, circle.y, layout.width / 2, layout.height / 2 ) >= crosshairGap * crosshairGap - 0.01f,
+			"edited controls leave the crosshair clear" );
+		for ( int other = 0; other < button; ++other ) {
+			if ( layout.hidden & ( 1u << other ) ) continue;
+			const float gap = std::sqrt( DistanceSquared( circle.x, circle.y, layout.buttons[other].x, layout.buttons[other].y ) )
+				- reach - HitRadius( layout, other );
+			Check( gap >= 8.0f * density - 0.01f, "edited controls keep 8 dp gaps" );
+		}
+	}
+}
+
+static OrientationEdits ParseOrFail( const char *record ) {
+	OrientationEdits edits;
+	Check( ParseLayoutEdits( record, edits ), "valid layout record refused" );
+	return edits;
+}
+
+// Section 13.6's layout editor: move, resize, fade and hide each control, a
+// layout per orientation, and a preset fallback for edits that do not fit.
+static void CheckLayoutEdits() {
+	const char *untouched = "*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0";
+	char record[512];
+	std::snprintf( record, sizeof record, "1|%s|%s", untouched, untouched );
+	OrientationEdits edits = ParseOrFail( record );
+	Check( edits.landscape.IsDefault() && edits.portrait.IsDefault(), "untouched record is the preset" );
+	const Layout preset = ComputeLayout( 720, 360, 1, 1 );
+	const Layout same = ComputeLayout( 720, 360, 1, 1, PRESET_DEFAULT, &edits.landscape );
+	Check( !same.edited && Near( same.buttons[BUTTON_FIRE].x, preset.buttons[BUTTON_FIRE].x ), "default edits change nothing" );
+
+	// Fire moved and enlarged, jump hidden, zoom faded; portrait edits differ.
+	std::snprintf( record, sizeof record,
+		"1|-160,-120,150,35,0;*,*,100,35,1;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,10,0;48,-80,100,80,0;*,*,100,35,0;*,*,100,35,0|%s",
+		untouched );
+	edits = ParseOrFail( record );
+	const Layout edited = ComputeLayout( 720, 360, 1, 1, PRESET_DEFAULT, &edits.For( 720, 360 ) );
+	Check( edited.edited && !edited.editsRejected, "edits applied" );
+	Check( Near( edited.buttons[BUTTON_FIRE].x, 560 ) && Near( edited.buttons[BUTTON_FIRE].y, 240 )
+		&& Near( edited.buttons[BUTTON_FIRE].radius, 66 ), "moved, enlarged Fire sits where the player put it" );
+	Check( Near( edited.buttons[BUTTON_PAUSE].x, 48 ) && Near( edited.buttons[BUTTON_PAUSE].y, 280 ),
+		"a top action can be placed anywhere" );
+	Check( edited.hidden == ( 1u << BUTTON_JUMP ), "hidden mask" );
+	Check( Near( RestOpacity( edited, BUTTON_ZOOM ), 0.10f ) && Near( RestOpacity( edited, BUTTON_FIRE ), 0.35f )
+		&& Near( RestOpacity( preset, BUTTON_FIRE ), kRestOpacity ), "faded control opacity" );
+	Check( Near( PlateAlpha( true, 0.10f ), kPressedOpacity ) && Near( PlateAlpha( false, 0.80f ), 0.80f ),
+		"a faded control still shows pressed at full press opacity" );
+	CheckEditedRules( edited, 1 );
+	Check( HitButton( edited, edited.buttons[BUTTON_JUMP].x, edited.buttons[BUTTON_JUMP].y, kAllButtons & ~edited.hidden )
+		!= BUTTON_JUMP, "a hidden control cannot be pressed" );
+	Check( HudTop( edited, kAllButtons & ~edited.hidden ) <= edited.buttons[BUTTON_SCORES].y + HitRadius( edited, BUTTON_SCORES )
+		+ 8.0f + .01f, "Pause moved to the bottom no longer reserves the top" );
+	Mesh faded;
+	AddPlate( faded, edited.buttons[BUTTON_ZOOM], 1, false, RestOpacity( edited, BUTTON_ZOOM ) );
+	Check( !faded.vertices.empty() && faded.vertices[0].rgba[3] == ToByte( 0.10f * kPlateColor.a ), "faded plate draws fainter" );
+	const Layout portrait = ComputeLayout( 360, 720, 1, 1, PRESET_DEFAULT, &edits.For( 360, 720 ) );
+	Check( !portrait.edited && portrait.hidden == 0, "each orientation keeps its own edits" );
+
+	// The editor's placements resolve collisions: a control dropped on another
+	// moves to the nearest free spot, never overlapping.
+	std::snprintf( record, sizeof record,
+		"1|*,*,100,35,0;-128,-120,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0|%s",
+		untouched );
+	edits = ParseOrFail( record );
+	for ( const float density : { 1.0f, 2.75f } ) {
+		for ( int preset : { PRESET_DEFAULT, PRESET_COMPACT, PRESET_LEFT_HANDED } ) {
+			const Layout overlap = ComputeLayout( 720 * density, 360 * density, density, 1, preset, &edits.landscape );
+			CheckEditedRules( overlap, density );
+			Check( Near( overlap.buttons[BUTTON_JUMP].x, 592 * density ) && Near( overlap.buttons[BUTTON_JUMP].y, 240 * density ),
+				"the placed control keeps its spot; the preset control moves aside" );
+		}
+	}
+
+	// Everything at 150% on a small phone at the largest size cannot fit: the
+	// preset is shown instead, and editsRejected says so.
+	const char *huge = "*,*,150,35,0;*,*,150,35,0;*,*,150,35,0;*,*,150,35,0;*,*,150,35,0;*,*,150,35,0;*,*,150,35,0;*,*,150,35,0;*,*,150,35,0";
+	std::snprintf( record, sizeof record, "1|%s|%s", huge, huge );
+	edits = ParseOrFail( record );
+	const Layout small = ComputeLayout( 640, 360, 1, 1.5f, PRESET_DEFAULT, &edits.landscape );
+	const Layout smallPreset = ComputeLayout( 640, 360, 1, 1.5f );
+	Check( small.available && small.editsRejected && !small.edited, "edits that cannot fit fall back to the preset" );
+	for ( int i = 0; i < BUTTON_COUNT; ++i ) {
+		Check( Near( small.buttons[i].x, smallPreset.buttons[i].x ) && Near( small.buttons[i].radius, smallPreset.buttons[i].radius ),
+			"the fallback is exactly the preset" );
+	}
+
+	// Refused records leave the previous edits untouched.
+	OrientationEdits kept = ParseOrFail( record );
+	for ( const char *bad : { "", "1", "1|", "2|x|y", "1|*,*,100,35,0|*,*,100,35,0" } ) {
+		Check( !ParseLayoutEdits( bad, kept ) && kept.landscape.controls[0].size == 150, "malformed record refused" );
+	}
+	std::snprintf( record, sizeof record,
+		"1|*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,0;*,*,100,35,1;*,*,100,35,0;*,*,100,35,0|%s",
+		untouched );
+	Check( !ParseLayoutEdits( record, kept ), "Pause cannot be hidden" );
+	Check( !ParseLayoutEdits( nullptr, kept ), "null record refused" );
+}
+
+// Section 13.6 portrait: the cluster gathers in the deck's trailing half, Fire
+// in its middle with the weapon control above it, jump and crouch outside it
+// and zoom and reload inside it; every other drag looks and the stick floats
+// in the deck's leading half.
+static void CheckPortraitDeck( float width, float height, float density, int preset, bool wholeDeck ) {
+	const Layout layout = ComputeLayout( width * density, height * density, density, 1, preset );
+	Check( layout.available, "portrait deck fits" );
+	const float w = layout.width, h = layout.height;
+	const float deckTop = DeckTop( w, h );
+	Check( Near( layout.stickTop, deckTop ) && deckTop > h * 0.5f && deckTop < h, "stick limited to the deck below the center screen" );
+	const auto &b = layout.buttons;
+	const auto mirror = [&]( float x ) { return preset == PRESET_LEFT_HANDED ? w - x : x; };
+	const auto outward = [&]( float a, float c ) { return preset == PRESET_LEFT_HANDED ? a < c : a > c; };
+	const int cluster[] = { BUTTON_FIRE, BUTTON_JUMP, BUTTON_CROUCH, BUTTON_WEAPON, BUTTON_RELOAD, BUTTON_ZOOM };
+	for ( int button : cluster ) {
+		const float reach = HitRadius( layout, button );
+		const float trailing = mirror( b[button].x );
+		Check( trailing - reach >= w * 0.5f - 0.01f, "portrait cluster stays in the deck's trailing half" );
+		if ( wholeDeck ) Check( b[button].y - reach >= deckTop - 0.01f, "portrait cluster fits the deck at the reference" );
+	}
+	// The authored geometry holds without PlaceButton's fallback moving it.
+	Check( Near( mirror( b[BUTTON_FIRE].x ), w * 0.75f ), "Fire in the middle of the trailing half" );
+	Check( Near( b[BUTTON_WEAPON].x, b[BUTTON_FIRE].x ) && b[BUTTON_WEAPON].y < b[BUTTON_FIRE].y, "weapon control above Fire" );
+	Check( outward( b[BUTTON_JUMP].x, b[BUTTON_FIRE].x ) && outward( b[BUTTON_CROUCH].x, b[BUTTON_FIRE].x )
+		&& b[BUTTON_JUMP].y < b[BUTTON_CROUCH].y, "jump and crouch outside Fire, jump uppermost" );
+	Check( outward( b[BUTTON_FIRE].x, b[BUTTON_ZOOM].x ) && outward( b[BUTTON_FIRE].x, b[BUTTON_RELOAD].x )
+		&& b[BUTTON_ZOOM].y < b[BUTTON_RELOAD].y, "zoom and reload inside Fire, zoom uppermost" );
+	Check( Near( layout.stickHome.x, mirror( w * 0.25f ) ) && layout.stickHome.y > deckTop, "resting stick in the deck's leading half" );
+	// The top actions keep their landscape corners, clear of a camera cutout.
+	Check( mirror( b[BUTTON_PAUSE].x ) < w * 0.25f && mirror( b[BUTTON_SCORES].x ) > w * 0.75f
+		&& mirror( b[BUTTON_CHAT].x ) > w * 0.5f + 24 * density, "pause top leading; scoreboard and chat top trailing" );
+
+	Controls controls;
+	controls.SetLayout( layout );
+	controls.SetVisibleButtons( kAllButtons );
+	const float deckY = ( deckTop + h ) * 0.5f;
+	const float leading = mirror( 24 * density ), trailing = mirror( w * 0.5f + 4 * density );
+	Check( HitButton( layout, leading, deckY, kAllButtons ) == BUTTON_NONE, "deck's leading edge is free for the stick" );
+	controls.FingerDown( { 1, 1 }, leading, deckY, 0 );
+	controls.FingerMove( { 1, 1 }, mirror( 24 * density ) + ( preset == PRESET_LEFT_HANDED ? -40 : 40 ) * density, deckY, 10 );
+	auto output = controls.TakeOutput();
+	Check( std::fabs( output.moveSide ) > 0.5f && Near( output.lookX, 0 ), "deck's leading half moves" );
+	controls.Reset();
+	controls.TakeOutput();
+	if ( HitButton( layout, trailing, deckTop + 2 * density, kAllButtons ) == BUTTON_NONE ) {
+		controls.FingerDown( { 1, 2 }, trailing, deckTop + 2 * density, 0 );
+		controls.FingerMove( { 1, 2 }, trailing + 10, deckTop + 2 * density, 10 );
+		output = controls.TakeOutput();
+		Check( Near( output.moveSide, 0 ) && Near( output.lookX, 10 ), "deck's trailing half looks" );
+	}
+	controls.Reset();
+	controls.TakeOutput();
+	controls.FingerDown( { 1, 3 }, leading, deckTop - 4 * density, 0 );
+	controls.FingerMove( { 1, 3 }, leading, deckTop - 4 * density + 6, 10 );
+	output = controls.TakeOutput();
+	Check( Near( output.moveForward, 0 ) && Near( output.lookY, 6 ), "the view above the deck looks" );
+}
+
 int main() {
+	// Portrait at the 720x1280 dp reference and on 9:16 to 20:9 phones (S25 is
+	// about 384x832 dp). The reference holds the whole cluster in the deck.
+	for ( const float density : { 1.0f, 2.8125f } ) {
+		for ( int preset : { PRESET_DEFAULT, PRESET_COMPACT, PRESET_LEFT_HANDED } ) {
+			CheckPortraitDeck( 720, 1280, density, preset, true );
+			for ( const auto &size : { std::pair<float,float>( 360.0f, 640.0f ), { 360.0f, 745.667f }, { 384.0f, 832.0f }, { 412.0f, 915.0f } } ) {
+				CheckPortraitDeck( size.first, size.second, density, preset, false );
+			}
+		}
+	}
+	{
+		// 20:9 phones and wider fit everything but the weapon control in the deck.
+		const Layout s25 = ComputeLayout( 384, 832, 1, 1 );
+		for ( int button : { BUTTON_FIRE, BUTTON_JUMP, BUTTON_CROUCH, BUTTON_RELOAD, BUTTON_ZOOM } ) {
+			Check( s25.buttons[button].y - HitRadius( s25, button ) >= DeckTop( 384, 832 ), "S25-sized deck holds the cluster" );
+		}
+		const Layout landscape = ComputeLayout( 720, 360, 1, 1 );
+		Check( Near( landscape.buttons[BUTTON_FIRE].x, 592 ) && Near( landscape.buttons[BUTTON_FIRE].y, 240 )
+			&& Near( landscape.buttons[BUTTON_ZOOM].x, 488 ) && Near( landscape.stickTop, 0 ), "landscape layout unchanged by the portrait deck" );
+	}
 	Contacts contacts;
 	Check( contacts.Begin( {1, 1}, true ) == CONTACT_GAME, "gameplay claims initial contact" );
 	Check( contacts.Begin( {2, 1}, false ) == CONTACT_MENU, "separate device may own menu pointer" );
@@ -245,5 +431,6 @@ int main() {
 	controls.SetLayout( ComputeLayout( 16, 16, 1, 1 ) );
 	BuildOverlay( controls, mesh );
 	Check( mesh.vertices.empty(), "unsupported viewport never draws invalid geometry" );
-	std::puts( "PASS: physical-dp layouts, independent fingers, taps, wheel cancellation, rotation, portrait, cinematics and mesh" );
+	CheckLayoutEdits();
+	std::puts( "PASS: physical-dp layouts, independent fingers, taps, wheel cancellation, rotation, portrait, cinematics, mesh and layout edits" );
 }

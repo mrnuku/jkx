@@ -6,6 +6,8 @@
 #ifndef __GAME_PLAYER_H__
 #define __GAME_PLAYER_H__
 
+#include "PlayerAirReadout.h"
+
 /*
 ===============================================================================
 
@@ -195,37 +197,8 @@ typedef enum {
 	IBS_CANNOT_AFFORD = 3,
 } itemBuyStatus_t;
 
-/*
-===============================================================================
-
-	idBuyItemPrice
-
-	Buy-menu prices a game-library layer sets in code, as the Awakening expansion
-	did; they come before the content's ItemCostConstants. An item is for sale
-	only when something prices it.
-
-		BUY_ITEM_PRICE( weapon_spikegun, 1300 )
-
-===============================================================================
-*/
-
-class idBuyItemPrice {
-public:
-								idBuyItemPrice( const char *item, int price );
-
-	// the price a layer set for item, if it set one
-	static bool					Find( const char *item, int &price );
-
-private:
-	const char *				item;
-	int							price;
-	idBuyItemPrice *			next;
-
-	static idBuyItemPrice *		list;
-};
-
-#define BUY_ITEM_PRICE( item, price ) \
-	static idBuyItemPrice item##_buyItemPrice( #item, price );
+// the weapon mod bits the player snapshot carries (MAX_WEAPONMODS of them)
+const int	WEAPON_MODS_SNAPSHOT_MASK = ( 1 << MAX_WEAPONMODS ) - 1;
 
 const int	ASYNC_PLAYER_TOURNEY_STATUS_BITS = idMath::BitsForInteger( PTS_NUM_STATES );
 
@@ -239,6 +212,7 @@ public:
 // RITUAL END
 	int						powerups;
 	int						armor;
+	int						armorTier;			// openQ4: Classic ruleset armour tier (classicArmorTier_t), meaningful while armor > 0
 	int						maxarmor;
 	int						ammo[ MAX_AMMO ];
 	int						clip[ MAX_WEAPONS ];
@@ -327,6 +301,7 @@ public:
 		EVENT_EMOTE,
 		EVENT_JUMP,
 		EVENT_SPECTATOR_FOLLOW,
+		EVENT_AIR_READOUT,
  		EVENT_MAXEVENTS
  	};
 
@@ -411,6 +386,21 @@ public:
 	int						nextAmmoRegenPulse[ MAX_AMMO ];	// time when ammo will regenerate
 	int						nextArmorPulse;		// time when armor will tick down
 	int						adrenalineHealthDrain;	// health Adrenaline takes back each pulse (MP only, not saved)
+	// openQ4: Classic ruleset (mp/ClassicRules.h). MP only, not saved.
+	int						classicMegaDecayTime;	// next mega health drain; 0 when no mega health is draining
+	int						classicHookState;		// classicHookState_t, server authoritative, in the snapshot
+	idVec3					classicHookOrigin;		// where the hook is now: in flight, or the point it holds
+	idVec3					classicHookStart;		// where it was thrown from; flight is a function of time
+	idVec3					classicHookDir;
+	int						classicHookFireTime;
+	int						classicHookReleaseTime;
+	idEntityPtr<idEntity>	classicHookAnchor;		// server: the mover the hook bit into, NULL for the world
+	idVec3					classicHookAnchorLocal;	// server: the bite in the anchor's own frame
+	bool					classicHookReelSound;	// presentation: the reel loop is playing
+	renderEntity_t			classicHookCable;
+	int						classicHookCableHandle;
+	renderEntity_t			classicHookHead;
+	int						classicHookHeadHandle;
 	bool					hiddenWeapon;		// if the weapon is hidden ( in noWeapons maps )
 
 	// mp stuff
@@ -472,8 +462,18 @@ public:
 	// openQ4 VR: where the body stood at the last reported tic (room scale)
 	idVec3					vrRoomScaleOrigin;
 	bool					vrRoomScaleOriginValid;
+	// openQ4 VR: the horizontal world step the tracking space took with a
+	// reported tic's room-scale walk, and that tic's game time
+	// (ReportVRRoomScaleWalk). An eye interpolated towards that tic's sample
+	// carries what it has not covered yet, and the comfort vignette leaves the
+	// step's speed out. Draw-only: never sent.
+	idVec3					vrRoomScaleStep;
+	int						vrRoomScaleStepTime;
 	// openQ4 VR: the body crouched by the button, until it stands again
 	mutable bool			vrButtonCrouch;
+	// openQ4 VR: the Arena's presentation camera built the last render view
+	// (entrance, intro, spawn-in, tableau): an authored shot, shown flat
+	bool					vrPresentationCamera;
 	bool					presentationCanInterpolate;
 	idVec3					presentationPrevViewOrigin;
 	idMat3					presentationPrevViewAxis;
@@ -539,6 +539,8 @@ public:
 	void					Restore( idRestoreGame *savefile );					// unarchives object from save game file
 
 	static const char*		GetSpawnClassname ( void );
+	static void				PrecacheSpawnDecls( void );
+	static void				PrecacheMultiplayerSpawn( void );
 
 	virtual void			Hide( void );
 	virtual void			Show( void );
@@ -645,10 +647,14 @@ public:
 	// How far the tracking origin sits above the body's eye: a crouch the
 	// tracked head made must not lower the view again.
 	float					VRCrouchLift( const vrFrameState_t &frame ) const;
+	// How far a weapon's zoom narrows each eye now, eased with the zoom.
+	float					VRZoomScale( void );
 	// A pulse in the local player's weapon hand, other hand, or both.
 	void					VRVibrate( bool weaponHand, bool otherHand, float amplitude, int durationMsec ) const;
 	// Room scale: report a new tic's predicted progress to the tracking space.
 	void					ReportVRRoomScaleWalk( void );
+	idVec3					VRRoomScaleLag( float fraction ) const;
+	bool					VRRoomScaleStepping( void ) const;
 	void					UpdateEyeHeight( bool snap );
  	void					OffsetThirdPersonView( float angle, float range, float height, bool clip );
 	void					OffsetThirdPersonVehicleView( bool clip );
@@ -716,6 +722,7 @@ public:
 	idEntity*				ResetFlag					( const char* itemClass, const idDict& customArgs ) const;
 	void					RespawnFlags				( void );
 	void					DropWeapon					( void );
+	void					GiveInstagibLoadout			( void );
 
 	bool					WeaponIsEnabled				( void ) const { return weaponEnabled; }
 	void					ShowCrosshair				( void );
@@ -756,9 +763,20 @@ public:
 	bool					CanBuy( void );
 	int						CanSelectWeapon				( const char* weaponName );
 	int						GetItemCost(const char* itemName);
-	bool					HasItemPrice( const char* itemName );
 	void					PerformImpulse( int impulse );
 	void					Spectate( bool spectate, bool force = false );
+	// openQ4: Classic ruleset
+	void					StartClassicMegaHealth( void );
+	void					UpdateClassicMegaHealth( void );
+	bool					ClassicMegaHealthActive( void ) const { return classicMegaDecayTime != 0; }
+	void					UpdateClassicHook( void );
+	void					ResetClassicHook( bool playSound );
+	void					PresentClassicHook( void );
+	idVec3					ClassicHookFlightPoint( int time ) const;
+	bool					UpdateClassicHookAnchor( void );
+	int						GetClassicHookState( void ) const { return classicHookState; }
+	const idVec3 &			GetClassicHookOrigin( void ) const { return classicHookOrigin; }
+	void					FreeClassicHookPresentation( void );
 	void					SpectateFreeFly( bool force );	// force is also used by offline demo controls
 	void					RequestSpectatorFollow( spectatorFollow_t operation, int targetSlot = -1 );
  	void					ToggleObjectives ( void );
@@ -775,6 +793,9 @@ public:
 	idCamera *				GetPrivateCameraView( void ) const { return privateCameraView; }
 	void					StartFxFov( float duration  );
  	void					UpdateHudWeapon( int displayWeapon = -1 );
+	// openQ4: a weapon key that changed nothing (the Remastered strip's refusal).
+	bool					WeaponKeyRefused( int num );
+	void					RefuseWeaponSelection( int num );
 #ifdef _XENON
 	void					ResetHUDWeaponSwitch( void );
 #endif
@@ -934,6 +955,8 @@ public:
 // RITUAL BEGIN
 // squirrel: added DeadZone multiplayer
 	itemBuyStatus_t			ItemBuyStatus( const char* itemName );
+	void					WriteWeaponModsToSnapshot( idBitMsgDelta &msg ) const;
+	void					ReadWeaponModsFromSnapshot( const idBitMsgDelta &msg, int weaponMods[ MAX_WEAPONS ] );
 	bool					CanBuyItem( const char* itemName );
 	void					GiveCash( float cashDeltaAmount );
 	void					ClampCash( float minCash, float maxCash );
@@ -948,6 +971,9 @@ public:
 
 	// openQ4: the air reservoir, out of pm_airTics; a bot reads it before it dives.
 	int						GetAirTics( void ) const { return airTics; }
+	int						GetAirReadoutPercent( void ) const;
+	int						GetAirReadoutServerTime( void ) const { return airReadout.serverTime; }
+	void					WriteAirReadoutMessage( idBitMsg &msg, bool reliable ) const;
 
 protected:
 	void					SetupHead( const char* modelKeyName = "", idVec3 headOffset = idVec3(0, 0, 0) );
@@ -1024,6 +1050,8 @@ private:
 
 	bool					airless;
 	int						airTics;				// set to pm_airTics at start, drops in vacuum
+	mpAirReadoutState		airReadout;
+	mpAirPublishClock		airPublishClock;
 	int						lastAirDamage;
 
 // openQ4 BEGIN
@@ -1093,6 +1121,9 @@ private:
 	float					dynamicProtectionScale;	// value to scale damage by due to dynamic protection
 	int						lastDamageDef;
 	idVec3					lastDamageDir;
+	// openQ4: when the HUD's damage direction indicator last started. The HUD
+	// follows the view only while it shows; unsaved presentation state.
+	int						hudHitDirTime;
 	int						lastDamageLocation;
 
 	int						predictedFrame;
@@ -1120,6 +1151,9 @@ private:
  	bool					respawning;				// set to true while in SpawnToPoint for telefrag checks
  	bool					leader;					// for sudden death situations
  	bool					weaponCatchup;			// raise up the weapon silently ( state catchups )
+	// openQ4: client only - the game time the server's weapon for this life began its
+	// raise, which the client's weapon for it raises from; -1 when there is none to follow
+	int						netWeaponRaiseTime;
 	int						startupLoadoutDepth;
 	bool					isTelefragged;			// proper obituaries
 	
@@ -1134,7 +1168,10 @@ private:
  	
 	int						aimClientNum;			// player num in aim
 
-	idPlayer*				lastImpulsePlayer;		// the last player who gave me an impulse, may be null
+	// openQ4: an entity pointer, so it reads as NULL once that player has left.
+	// It was a raw pointer kept for a second after a knock, and a death in that
+	// second credited the kill through it: freed memory if they had disconnected.
+	idEntityPtr<idPlayer>	lastImpulsePlayer;		// the last player who gave me an impulse, may be null
 	
 	int						arena;					// current arena for tourney gameplay
 
@@ -1183,7 +1220,6 @@ private:
 
 	int						oldInventoryWeapons;
 
-	const idDeclEntityDef*	itemCosts;
 
 	idVec3					leanVelocity;
 

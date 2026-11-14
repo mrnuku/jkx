@@ -414,6 +414,14 @@ def validate_release_build_history() -> None:
     build_checkout = workflow.split("  builds:", 1)[1].split("- name: Fetch pinned openQ4-game", 1)[0]
     if "fetch-depth: 0" not in build_checkout or "fetch-depth: 1" in build_checkout:
         raise AssertionError("release compilation must use complete engine history")
+    # Push verification publishes the payloads handed to players for testing,
+    # so its packaging jobs need the same complete history (#183).
+    push = (ROOT / ".github/workflows/push-verification.yml").read_text(encoding="utf-8")
+    for job in ("posix-builds", "windows-build", "windows-arm64-build"):
+        section = push.split(f"\n  {job}:\n", 1)[1]
+        checkout = section.split("uses: actions/checkout@v7", 1)[1].split("\n      - name:", 1)[0]
+        if "fetch-depth: 0" not in checkout:
+            raise AssertionError(f"push verification job {job} publishes payloads and must use complete engine history")
 
 
 def validate_release_version_floor_and_docs_classification() -> None:
@@ -736,6 +744,7 @@ def validate_windows_installer_payload_requirements() -> None:
         "baseoq4/mod.json",
         "baseoq4/pak0.pk4",
         "baseoq4/pak1.pk4",
+        "baseoq4/pak2.pk4",
         "baseoq4/game-sp_x64.pdb",
         "baseoq4/game-mp_x64.pdb",
     ]
@@ -779,6 +788,7 @@ def validate_windows_installer_symlink_guards() -> None:
         "baseoq4/mod.json",
         "baseoq4/pak0.pk4",
         "baseoq4/pak1.pk4",
+        "baseoq4/pak2.pk4",
         "baseoq4/game-sp_x64.dll",
         "baseoq4/game-sp_x64.pdb",
         "baseoq4/game-mp_x64.dll",
@@ -1385,9 +1395,10 @@ def validate_manual_release_companion_checkout() -> None:
     release_job_offset = workflow.index("  release:")
     release_steps_offset = workflow.index("    steps:", release_job_offset)
     release_header = workflow[release_job_offset:release_steps_offset]
-    for token in ('needs: [metadata, builds, android]', "needs.android.result == 'success'"):
+    for token in ('needs: [metadata, content_packs, builds, android]', "needs.android.result == 'success'",
+                  "needs.content_packs.result == 'success'"):
         if token not in release_header:
-            raise AssertionError('Android APK validation must gate release publication: ' + token)
+            raise AssertionError('Android APK and content pack validation must gate release publication: ' + token)
     if (
         "needs.builds.result == 'success'"
         " && inputs.generate_linux_arm64_evidence_candidate == false"

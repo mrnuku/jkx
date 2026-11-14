@@ -78,7 +78,7 @@ void idBrittleFracture::Save( idSaveGame *savefile ) const {
 	int i, j;
 
 	savefile->WriteInt( health );
-	savefile->Write( &fl, sizeof( fl ) );
+	WriteFlagBytes( savefile );
 
 	// setttings
 	savefile->WriteMaterial( material );
@@ -148,7 +148,7 @@ void idBrittleFracture::Restore( idRestoreGame *savefile ) {
 	renderEntity.noDynamicInteractions = false;
 
 	savefile->ReadInt( health );
-	savefile->Read( &fl, sizeof( fl ) );
+	ReadFlagBytes( savefile );
 
 	// setttings
 	savefile->ReadMaterial( material );
@@ -172,7 +172,7 @@ void idBrittleFracture::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( lastRenderEntityUpdate );
 	savefile->ReadBool( changed );
 
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	RestorePhysics( &physicsObj );
 
 	savefile->ReadInt( num );
@@ -203,13 +203,16 @@ void idBrittleFracture::Restore( idRestoreGame *savefile ) {
 		if ( j < 0 || j > MAX_SAVEGAME_BRITTLE_DECALS_PER_SHARD ) {
 			savefile->Error( "idBrittleFracture::Restore: invalid decal count %d for shard %d", j, i );
 		}
-		shards[i]->decals.SetNum( j );
-		for ( j = 0; j < shards[i]->decals.Num(); j++ ) {
+		// The destructor deletes every listed decal, so list each one as it is
+		// allocated rather than sizing the list over unset pointers.
+		const int numDecals = j;
+		shards[i]->decals.Clear();
+		for ( j = 0; j < numDecals; j++ ) {
 // RAVEN BEGIN
 // mwhitlock: Dynamic memory consolidation
 			RV_PUSH_HEAP_MEM(this);
 // RAVEN END
-			shards[i]->decals[j] = new idFixedWinding;
+			shards[i]->decals.Append( new idFixedWinding );
 // RAVEN BEGIN
 // mwhitlock: Dynamic memory consolidation
 			RV_POP_HEAP();
@@ -243,7 +246,7 @@ void idBrittleFracture::Restore( idRestoreGame *savefile ) {
 		savefile->ReadInt( shards[i]->droppedTime );
 		savefile->ReadInt( shards[i]->islandNum );
 		savefile->ReadBool( shards[i]->atEdge );
-		savefile->ReadStaticObject( shards[i]->physicsObj );
+		savefile->ReadPhysicsObject( shards[i]->physicsObj, this );
 		if ( shards[i]->droppedTime < 0 ) {
 			shards[i]->clipModel = physicsObj.GetClipModel( i );
 		} else {

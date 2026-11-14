@@ -1,6 +1,6 @@
 # openQ4 UI Visual Design
 
-Specification version 1.25, 23 October 2026 (1.24 on 21 October, 1.22 on 11 October, 1.19 on 7 October, 1.15 and 1.16 earlier that day, 1.14 on 1 October, 1.10 to 1.13 the same day, 1.7 to
+Specification version 1.44, 13 November 2026 (1.40 to 1.43 earlier that day, 1.39 on 9 November, 1.38 on 5 November, 1.37 on 3 November, 1.36 and 1.35 on 1 November, 1.29 to 1.34 on 31 October, 1.28 on 26 October, 1.27 on 25 October, 1.26 on 24 October, 1.25 on 23 October, 1.24 on 21 October, 1.22 on 11 October, 1.19 on 7 October, 1.15 and 1.16 earlier that day, 1.14 on 1 October, 1.10 to 1.13 the same day, 1.7 to
 1.9 on 29 September, 1.6 on 28 September, 1.4 and 1.5 on 27 September, 1.1 to
 1.3 on 26 September, 1.0 on 8 September 2026). Status:
 implementation target; the replacement has not shipped. Applies to every
@@ -20,6 +20,38 @@ module. The register retains superseded requirements and their evidence as histo
 Version 1.25 lets cinematic subtitles hang just below the cinematic artwork on
 screens narrower than 4:3 when two lines fit there. The picture is too short there
 for enlarged captions, which covered the title text a cinematic draws in it.
+
+Version 1.26 keeps the largest caption sizes there too: where only one line fits
+below the artwork, a lone caption pages one line at a time below it. A speaker's
+name no longer runs under the words; it is left out where it would take more than
+half the line.
+
+Version 1.27 gives a second speaker at those sizes the matching line above the
+artwork, so two overlapping captions also stay clear of the picture.
+
+Version 1.28 adds objective points of interest to the multiplayer HUD: flag
+bases, assault points and Dead Zone zones marked in the world, with distance as
+their only text, on the desktop and on the stereo VR HUD plane.
+
+Version 1.40 adds The Awakening's in-game menu family. While the expansion's
+campaign runs, the single-player pause menu and the screens it opens keep the
+Marine frame and take a glacial palette, frost on the framing bands and snow
+behind the instruments, after the 0.14.1 Awakening Edition release artwork.
+Version 1.41 gives the family its own frames, shaped after the Valkaryne:
+blade ends on its plates, talons on the bands' steps and the dialog's chamfer,
+and a lens around the focused marker. Version 1.42 reshapes the main frames
+themselves: the bands' steps become horns, and the level block and dialogs
+take horned corners.
+
+Version 1.43 shows the title's backdrop as a display signal: its pictures are
+dimmed and stepped through an ordered dither, and brief signal faults replace
+the stock cross-fade when a picture changes. Faults also mark the menu
+opening, leaving for a page and coming home (section 13.8).
+
+Version 1.44 gives the Remastered weapon strip motion: it opens and closes
+instead of cutting, one ring travels between the slots, a refused choice
+shakes the ring red, and a tick marks the weapon a quick switch returns to.
+The Strogg strip, after stroggification, has its own character (section 14.5).
 
 Version 1.1 added measured references from a survey of the effective retail
 GUI scripts, interface art, fonts and materials, and corrected anatomy that did
@@ -194,6 +226,7 @@ screens. Do not introduce them or carry them into the replacement:
 | Family | Identity | Required fidelity |
 | --- | --- | --- |
 | Marine menus | Olive/black plates, orange focus, yellow values, Marine title face | Stepped/notched bands, open cut plates, triangular markers, additive light, original scene imagery |
+| Awakening menus | The Valkaryne's black armour in glacial light: horned bands and panels, blade-ended plates, a lens around the focused marker, ice rails and values, frost on the bands, snow behind the instruments | Marine positions, type, opacity and motion unchanged; the Valkaryne frames of section 6; the Awakening tokens; frost on the framing bands only; the Marine family everywhere outside the running expansion campaign |
 | Marine HUD | Tactical overlays, bright critical values, compact instruments | Weapon/ammo/health/armor hierarchy, sheared gauges, feedback and original spatial relationships |
 | Strogg HUD and terminals | Original alien glyphs, mechanical paths and family colors | Each source's geometry and animation; never generic Marine panels |
 | World terminals | Local device panel and in-world illumination | Surface mapping, interaction targets, stateful scripts and intended viewing distance |
@@ -218,6 +251,7 @@ family tokens; individual terminals and vehicles still need per-source entries.
 | Family (sources) | Measured palette | Type (stock `textscale`) | Geometry and motion |
 | --- | --- | --- | --- |
 | Marine menus (`mainmenu`, `mpmain`, `buymenu`, `restart`, `msg`, `netmenu`) | Section 4 Marine tokens | Marine, Lowpixel; Profont for tabular detail | Section 6 vocabulary; section 8 choreography |
+| Awakening menus (an openQ4 design after the Valkaryne's model and glow maps, `models/monsters/valkaryne`, and the 0.14.1 Awakening Edition release artwork) | Section 4 Awakening tokens; measured from her: armour black, reactor lenses `#FF8E00`, eyes `#0799D2` | As Marine menus | Marine positions and choreography; Valkaryne frames, frost, snow and haze (section 6); `frost.grow` (section 8) |
 | Marine HUD (`hud`) | Readouts `#DDEBC3`; gauge track `#B3D06E` at 20% and fill at 35% (50% in multiplayer) over black 50%; icons `#A8A360` at 60%; weapon render `#C7BD78` at 40%; weapon name `#B0C891`; selected weapon `#FF8000` in a `#B2CC80` ring; low health `#FF4C00` | Chain 0.50 numerals and 0.32 reserve, trailing-aligned; Marine 0.25 weapon name, 0.20 pickup and radio labels | Rounded gauge plates with a stepped foot, trailing-anchored notched fills, ten-cell armor fill, 0.22 shear about each element's center; EKG; 2 Hz low-health rim (section 14) |
 | Strogg HUD (`hud_strogg`) | Readouts `#FCFFC8`; gauge fill `#FF9000` at 20–35%; icons `#FFCC00` at 60%; selected weapon `#FFCC00`, others `#F59512` at 60%, ring `#F2AD0B` | R_Strogg for all HUD text, 0.12–0.50; numerals 0.50 and unsheared | 30–33° shoulders and small notches; 0.22 backward shear; masked grain over each gauge; low health below 25% |
 | Multiplayer (`mphud`, `scoreboard`, `summary`, `mpmsgmode`, the multiplayer parts of `hud`) | Marine team `#6AA42B`; Strogg team `#FF7B04`; spectators `#999999`; notices `#FFFF8D`; team names and team chat `#AAE355` and `#FF8E00`; deathmatch and Tourney headers `#8B964B`; your Tourney arena `#5EB987` at 40%, finished arenas `#3E57B7`; health icon `#F7C004` and armor icon `#FA2B05`, both at 80% (the stock define names are swapped); ammo fill in the weapon's color | Lowpixel 0.16–0.50; Chain 0.50 gauge numerals; Marine for the chat line's SEND and the summary tabs | Score slabs fading to a sheared cut, team-tinted header bands, faction emblems, award medals; drop-shadowed text over the match (section 14.9) |
@@ -349,6 +383,61 @@ is white at reduced alpha.
 
 Olive-tinted light plates are white art multiplied by `marine.olive`; dark
 plates are black art with `marine.rail.dark` rails. Both rest at 40%.
+
+### Awakening tokens
+
+The Awakening's in-game menus (section 13.7) are an openQ4 design, not a
+measurement of expansion art. Their palette comes from the 0.14.1 Awakening
+Edition release artwork. The glacial cyan of its plate rim and version figure,
+the white of its lettering, the deep ice of its plate body and its frost, snow
+and haze colors are that artwork's own values. The others are sampled from it
+and set to the luminance of the Marine token they stand in for, so every
+opacity in this section applies to them unchanged.
+
+| Token | sRGB hex | Stands in for | Use |
+| --- | --- | --- | --- |
+| `awakening.rail` | `#78DEFF` | `marine.rail.dark` | Rails of dark plates |
+| `awakening.value` | `#78DEFF`, alpha 0.80 | `marine.value` | Setting values, slider ticks and thumb, key names, editable values; the campaign's name in the pause title; objective headings in the level block |
+| `awakening.glacier` | `#289EB7` | `marine.olive`, `marine.marker` | The tint of light plates, markers, header bands and separators |
+| `awakening.rail.card` | `#3AAAC4` | `marine.rail.card` | Card and tooltip frame rail |
+| `awakening.rim` | `#2098BB`, alpha 0.37 falling linearly to 0 across 19 u | `marine.rim` | Rim light outside framing band edges |
+| `awakening.rime` | `#EBFAFF`, alpha 0.45 | New | The crisp 0.5 u line on the bands' inner edges, over the rim light |
+| `awakening.glow` | `#1E6B85` peak | `marine.glow` | Additive backdrop light band |
+| `awakening.glow.modal` | `#154C5E` peak | `marine.glow.modal` | Additive glow field behind modals |
+| `awakening.deep` | `#040E1A` | Black | Dark plate bodies, card bodies at 0.94, the modal silhouette at 0.70, field and list troughs at 0.90 |
+| `awakening.surface.panel` | `#061420`, alpha 0.88 | `surface.panel` | Solid readable backing |
+| `awakening.plinth` | `#1B4656`, alpha 0.30 | `marine.plinth` | Plinth under the secondary links |
+| `awakening.picture` | `#17414F` | `#414624` | The 1 u picture frame |
+| `awakening.check` | `#0F6F8C` | `marine.check` | Filled square of a set check or radio box |
+| `awakening.sort` | `#45B2CC` | `marine.sort` | Sortable column hover highlight |
+| `awakening.text` | `#EEF8FF` | White | Labels at 0.80, titles at 0.50, headings and disabled labels at 0.40 |
+| `awakening.text.secondary` | `#A9C9D6` | `text.secondary` | Supporting information |
+| `awakening.text.tertiary` | `#7E99A5` | `text.tertiary` | Nonessential metadata |
+| `awakening.frost` | `#D1EDFF` | New | Frost crystals and rime; the reticle grid at 4% |
+| `awakening.snow` | `#EBF6FF` | New | Snow flakes |
+| `awakening.haze` | `#AAD7F0` | New | The low haze |
+
+The family keeps `marine.orange` for hover, focus and selection, with
+`marine.list` and `marine.progress`, and keeps the status colors,
+`marine.scrim` and `modal.softfocus`. Orange is its one warm color. It marks
+only the control the player is on, and no frost, snow or haze is drawn over
+it. It is also the Valkaryne's: the bright rings of her reactor lenses
+measure `#FF8E00` in her glow maps, a step from `marine.orange`, and the lens
+of section 6 is drawn in it. Her eyes, `#0799D2`, are the only cold light on
+her and sit inside the family's ice. Almost all of her armour map is black,
+as the bands are. Keeping orange for interaction alone is why the level
+block's objective headings take `awakening.value`
+where the objectives family uses `#FF8000`. Blue and orange also stay apart
+under the common color-vision deficiencies. Team colors, faction marks and the
+weapon and item color code are unchanged.
+
+Light plates are white art multiplied by `awakening.glacier`; dark plates are
+`awakening.deep` art with `awakening.rail` rails. Both rest at 40%. The
+framing bands stay opaque black. Composited over the level block's card,
+labels at 0.80 reach about 11:1, values 8:1, focused orange 7:1, tertiary
+text 6:1, titles at 0.50 5:1 and headings at 0.40 3.6:1; the title at 0.50
+over the lit field reaches about 4:1. The 40% and 50% roles are large text and
+remain the first to measure, as in the Marine family.
 
 ### Opacity
 
@@ -641,6 +730,29 @@ Titles are upper case, a noun or a question (EXIT GAME, OVERWRITE SAVE?);
 bodies are sentence case; actions are short verbs (YES and NO, CONNECT and
 CANCEL, OK, CLOSE).
 
+**Black frame** (version 1.38, the product owner's rule): every pop-up carries
+a neat, thin and elegant opaque black frame, drawn on top of the glow without
+hiding it.
+
+- **Modal frames** (the modal, system message and countdown frames under
+  Pop-up frames below) trace the silhouette's outline in black at 1.00, 3 dp
+  wide in the Marine family; in the Strogg family it is 4.5 dp, beneath the
+  rail, so the rail keeps its color with a black edge either side.
+- **The title's tab.** The frame fills the title slot in opaque black from the
+  raised top line, behind the title, and steps down to the slot's floor just
+  past the title's end at 45 degrees (the Strogg family's 30), so the title
+  stands on its own background. The tab's run follows the running language's
+  title plus 10 dp, capped where the slot's trailing flank begins; a title
+  that is not a localization key takes the whole slot. The tab's top and step
+  carry the frame's edge (and, in the Strogg family, its rail).
+- **Plate dialogs and dropdown lists** (the DISPLAY page's dialogs, every
+  dropdown list) take a 4 dp black stroke beneath their body, so 2 dp of black
+  shows outside their own outline or border.
+
+It adds to each construction: the silhouette, the glow, the lit margin, the
+slot's floor and trailing flank, and each plate's and list's own outline are
+unchanged, and the glow still shows around the frame.
+
 **Band**: the framing bands and loading edges below.
 
 Card, with minor cuts at the top-leading and bottom-trailing corners and major
@@ -893,6 +1005,146 @@ Stock details that openQ4 reuses:
 | Swatch | A small square with a chipped corner | Color choices, spinner tiles |
 | Picture frame | A 1 u `#414624` border over black 0.60 | Save, server and map previews |
 
+### Valkaryne frames
+
+The Awakening family (section 13.7) shapes its frames after the Valkaryne,
+the expansion's final enemy, measured from her model and glow maps
+(`models/monsters/valkaryne`). Her armour is black and almost unlit. Each of
+her four legs and both melee arms ends in a blade that sweeps to a point,
+the arms' as scythes. Her back carries swept over- and underplates. Five
+large reactor lenses of concentric rings glow orange on her torso, and her
+eyes are the only cold light on her. The frames take three devices from her
+and one curve to cut them with. No position, pitch or hit area of the Marine
+family changes, and no picture of her is drawn.
+
+- **The sweep.** A circular arc of 30 degrees that leaves one edge at
+  45 degrees and reaches the other at 15. A sweep `c` high is `1.73c` long on
+  a radius of `3.86c`. It always hollows the frame it cuts: it bows into the
+  frame, never out of it, so the frame keeps a 15-degree point. It is the
+  only curve that cuts a frame.
+- **Blade.** An open plate's trailing end is one sweep from its top edge down
+  to its rail, in place of the stock dissolve: 42 u long on a 24.4 u
+  navigation plate. The rail runs to the point and the swept edge carries no
+  rail, so the plate stays open. The fill thins toward the point, to no less
+  than 0.45 of its strength. Navigation and section plates, action buttons
+  and the plinth end in blades. A separator inside a card is a needle, 1.2 u
+  (about 2 dp) thick at its leading end and tapering to a point at its
+  trailing end.
+- **Horns on the bands.** Every 45-degree step of 24 u or more in a band
+  becomes a horn. The thicker side's edge runs on past the step to a point,
+  and one sweep as high as the step cuts back from the point to the other
+  level, which it meets at 45 degrees. A horn is 1.73 times as long as its
+  step is high. The top band's riser becomes one horn pointing to the
+  trailing edge: its point stands at 376.5 u on the 103.8 u line, 61 u past
+  the foot of the stock riser and 14 u above the level block's corner. The
+  bottom band's raised section ends in two horns pointing outward along the
+  400.4 u line, as her legs spread: 52 u long to a point at -50.2 u on the
+  leading side, and 75 u long to a point at 419.9 u on the trailing side,
+  12 u under the level block. A horn keeps its place on the 4:3 canvas at
+  every aspect, as the step it replaces does.
+- **Horned corners.** A card and a modal end in a horn at the top-trailing
+  corner, in place of the card's major cut there and the modal's square
+  corner. The top edge runs on to the corner, a sweep 8 u high cuts back
+  beneath it, and a 45-degree line returns to the trailing edge: a 90-degree
+  bite 13.9 u deep that closes 21.9 u below the top, inside a card's header.
+  The modal's bottom edge also runs on to its lower-leading corner under the
+  chamfer: a sweep 9.3 u high, the chamfer's height over 2.73, rises from the
+  corner to the chamfer, which continues above it. The rail and the black
+  frame trace every horn. A card's lower-leading cut and the minor cuts stay.
+- **Tapers.** A step under 24 u takes no sweep, which reads as a rounded
+  corner at that size. The band before each of the top band's three pockets
+  tapers straight at 15 degrees, over 34 u, to a point at the pocket's
+  leading corner, in place of the stock 45-degree flank. The pocket, its
+  36 u seat and its trailing flank are the stock's, so the crumbs and the
+  band step of section 13.7 keep their places. The bands' other 9 u steps
+  stay.
+- **Fullers.** One 0.5 u line in `awakening.glacier` runs from each band
+  horn's point back along the middle of its blade, at 7.5 degrees to the
+  edge and as long as the horn, 0.50 at the point and fading out. Frost lies
+  over it.
+- **Lens.** The focused control's marker stands in a lens in `marine.orange`:
+  a ring of 6.6 u radius, 0.9 u wide at 0.90; a ring of 9.4 u radius, 0.45 u
+  wide at 0.45; and an additive halo 13 u in radius, 0.35 at its center. It
+  appears and leaves with the stock focus response and takes the place of
+  section 13.8's focus light. Nothing else in the family is round. High
+  contrast keeps the two rings at 1.00 and drops the halo.
+- **What is not drawn.** A sweep that bows out of its frame, which reads as
+  a rounded corner; a row of small sweeps, which reads as a scalloped edge;
+  her crown of spikes; any picture of her.
+
+### Frost, snow and haze
+
+The Awakening family (section 13.7) grows frost on its framing bands, lets
+snow fall behind its instruments and lays a low haze over the softened view.
+All three are editable vector geometry generated from a seed, never bitmaps.
+Ice branches at 60 degrees. With the frames' 45-degree cuts and 15-degree
+points, every angle the family draws is a multiple of 15 degrees. The release
+artwork's 13-degree slant, frosted-glass lift, rime grain, lens flare and
+icicles are not part of the family.
+
+- **Where frost grows.** Only on the framing bands, which are opaque black and
+  hold no content. Frost is fixed to the view: it grows from seeds on the
+  view's top and bottom edges and at its four corners, and each band's
+  silhouette masks it, horns included, at full strength up to 6 u inside the
+  band's inner edge and falling to nothing at the edge. A moving band covers
+  or uncovers it; it
+  never travels with the band. Frost never lies on a plate, a card, a dialog,
+  text or the view.
+- **Carved slots.** Each screen carves the text and controls standing in its
+  bands out of the frost: the prompt bar, titles and crumbs, and Back. A slot
+  is the item's box with 6 u clear around it, feathered over a further 6 u. A
+  transient item in a band, such as a notice, brings an opaque black backing
+  with the same margin.
+- **Seeds.** Along each of the two edges the seeds stand 12 u apart at a
+  corner, widening to 48 u from 200 u away: the spacing is `48 - 36w` u with
+  `w = (1 - d / 200)²`, `d` the distance to the nearer corner and `w` zero
+  beyond 200 u, each spacing varied by up to 30% either way. Three more seeds
+  stand on each corner, heading 20, 45 and 70 degrees from the edge, give or
+  take 8 degrees.
+- **A crystal.** A trunk leaves its seed in 3 u steps. Its heading starts on
+  the inward normal, give or take 28.6 degrees, and wanders 6.9 degrees a step
+  (both normal deviations). An edge trunk is 20–75 u long, scaled by
+  `0.55 + 0.45w`, so 11–41 u in mid-span, and 0.75–1.6 u wide at its seed; a
+  corner trunk is 45–75 u long and 1.1–1.6 u wide. A crystal thins by 3% a
+  step to a floor of 0.5 u and ends in a point. At each step it has a 28%
+  chance of one branch to either side at 60 degrees, give or take 8.6 degrees,
+  25–50% as long as its parent and 70% as wide as the parent is there.
+  Branches branch in turn to four levels below the trunk, and none is shorter
+  than 2 u. Each branch takes one opacity between 0.59 and 0.98.
+- **Paint.** Branches are filled, tapered ribbons in `awakening.frost` at
+  0.80, over an additive halo of the same shapes blurred by 1.5 u at 0.50.
+  A rime wash in `awakening.frost` lies under them: 0.10 at the view's top and
+  bottom edges falling to nothing 14 u in, and 0.16 at each corner falling to
+  nothing 90 u away. The rime line, 0.5 u of `awakening.rime` and never
+  thinner than one physical pixel, traces each band's inner edge over its rim
+  light.
+- **Determinism and cost.** The seed is 1414, the artwork's. A view of a given
+  size always grows the same frost, so captures compare. The atlas sheet's
+  generator is the reference. Frost is generated when a document is built or
+  the view's size changes, never per frame, and then stands as stationary
+  artwork: about 740 branches at 4:3, 860 at 16:9 and 1,160 at 21:9 and
+  wider.
+- **Snow.** Round flakes in `awakening.snow` in two depths: far flakes of
+  0.3–0.8 u radius at 0.24–0.59, 0.6 to every 1,000 square u of the view, and
+  near flakes of 0.9–1.8 u radius at 0.31–0.78, blurred by 0.7 u, 0.1 to
+  every 1,000 square u. That is about 215 flakes at 4:3 and 290 at 16:9. Snow
+  falls above the backdrop layers and behind every plate, card and band, so
+  no flake crosses text. Section 8 gives its motion.
+- **Haze.** A straight-alpha wash of `awakening.haze` under the light band:
+  nothing above 55% of the view's height, rising linearly to 0.14 at the
+  bottom edge.
+- **Accessibility and power.** Reduced motion shows the frost complete and
+  the snow still. High contrast removes the frost, rime wash, snow and haze
+  and keeps the rime line at 1.00 as a rail. The Phone profile's power saving
+  removes the snow.
+
+The editable [Awakening menu atlas sheet](ui/atlas/awakening-menu.html) draws
+the pause menu and its confirmation at 4:3, 16:9, 21:9 and 32:9 beside the
+Marine family, with the layers switchable, the carved slots outlined and the
+opening replayed, and the constructions of the sweep, blade, horn, lens and
+frost crystal. `tools/ui/update_design_atlas.py` merges it into the full
+atlas.
+
 ## 7. Components and interaction states
 
 Controls declare default, hover, keyboard/gamepad focus, pressed, selected/
@@ -1010,6 +1262,7 @@ presented frame.
 | `title.carry` | 500 ms, or 300 ms going deeper | With `frame.dock`, or `frame.step` going deeper: the activated label travels into the title slot and scales to the title size (openQ4) |
 | `frame.step` | 300 ms | `accel(150, 150)`; only the top band moves one notch pitch (97 u) toward the trailing edge as a page opens a sub-page, from 50 ms, and back at once on Back; the bottom band stays docked (openQ4) |
 | `title.crumb` | 150 ms | Linear; going deeper, the page title rises 7 u into the top band's thin span, steps down to 80% of its size and dims to 0.40 as the parent in the path; on Back it returns over the last 150 ms of `frame.step`, once the step has passed back under it (openQ4) |
+| `frost.grow` | 900 ms | Cubic ease-out, `1 - (1 - t)³`; as an Awakening menu opens, the crystal front leaves every seed at one speed and the longest root-to-tip path finishes at 900 ms; it starts with `menu.fade`, and nothing plays on close (openQ4) |
 
 These are authored defaults. Story-driven timing, terminal sequences, weapon
 reticles and scripted effects remain faithful to sources. Marine menu screen
@@ -1181,7 +1434,8 @@ drops slides, flashes, bursts and jolts.
 
 | Stock loop | Measured | Treatment |
 | --- | --- | --- |
-| Backdrop levelshots | Cross-fade over 2000 ms every 5000 ms, four images | Decorative |
+| Backdrop levelshots | Cross-fade over 2000 ms every 5000 ms, four images | Decorative. The stock menus keep the cross-fade; the Remastered title changes its pictures through the title signal instead (section 13.8) |
+| Title signal slips (openQ4) | Five a 25 s loop, 70–120 ms each at 0.18–0.30 | Decorative; reduced motion and reduced flashing remove them |
 | Static grain | Scrolls 1 texture width and 5 texture heights per second at 2.4% | Decorative |
 | Animated gear | One turn per 10 s | Decorative |
 | Terminal scanlines | Drift 0.2 texture heights per second | Decorative |
@@ -1194,6 +1448,7 @@ drops slides, flashes, bursts and jolts.
 | Loading status | 100% to 50% over 500 ms, back over 200 ms | Decorative |
 | Weapon display states | Hyperblaster random flicker 68–100%, low pulse at 3 Hz and RELOAD at 2 Hz; nailgun empty 100–40% at 2 Hz; rocket cells 80–100% at 3 Hz; railgun flicker 92–100% | Decorative; alarms where they mark low or empty |
 | Vehicle warnings | Hull and shield 60% × 100–50% at 2 Hz; electric damage a 1 Hz sawtooth 70–30%; hits an additive edge flash over 500 ms | Alarm |
+| Snow in The Awakening's menus (openQ4) | Far flakes fall at 6 u/s and near flakes at 14 u/s, each varied by up to 20%, along the release artwork's 13-degree line toward the leading edge (0.23 u sideways for each u fallen), swaying 2–4 u over 5–9 s and wrapping at the view's edges | Decorative |
 
 Alarms keep their stock cadence, all at or below 3 Hz, and always pair with a
 static cue. Reduced motion stops decorative loops and replaces alarm pulses
@@ -1777,6 +2032,30 @@ and parallax off.
     them. The focused plate runs the scan bar under its label, and the level
     block takes a chamfered frame with the masked grain. Input works from the
     first frame, and reduced motion shows the translated labels at once.
+  - **The Awakening.** While the expansion's campaign is the running game,
+    with its content active and whether or not a mod is loaded over it, the
+    single-player pause menu and every screen it opens over the paused game
+    take the Awakening family: Save, Load, Restart Level, Objectives, the
+    settings pages and their confirmations. No position, pitch, type,
+    opacity, choreography or sound of the Marine pause changes. Its frames
+    become the Valkaryne frames of section 6: the bands' 45-degree steps
+    become horns, the level block and a confirmation end in horned corners,
+    the navigation plates, the plinth and the action buttons end in blades,
+    and the focused control's marker stands in the lens. The section 4
+    Awakening tokens replace the Marine colors.
+    The bands' inner edges gain the rime line, frost grows on the bands with
+    `frost.grow`, and snow falls behind the instruments over the low haze
+    (sections 6 and 8). The backdrop light band is `awakening.glow` at the
+    pause's strength and the reticle grid `awakening.frost` at 4%. The title
+    reads GAME PAUSED at 0.50 and then, 8 u on, the campaign's name
+    (`#str_230040`) in `awakening.value` at 0.80, as the artwork sets its
+    version figure in ice beside its white label. Hover, focus and selection
+    stay `marine.orange`. A confirmation is the stock modal with
+    `awakening.glow.modal` behind an `awakening.deep` silhouette inside the
+    black frame. Input works from the first frame. The title screen, the
+    multiplayer menus, the HUD and the Classic layout keep their own
+    families, and a Strogg player's pause under The Awakening is the Strogg
+    pause, unchanged.
   - **Arena.** A single-player Arena Campaign match pauses like a story level,
     so Escape opens the single-player pause frame in place of the multiplayer
     Escape menu. MATCH PAUSED replaces GAME PAUSED; Resume, Restart Match,
@@ -1786,15 +2065,31 @@ and parallax off.
     type and map, then the score with the paused clock in `marine.value`.
     Restart Match and Leave Match ask first in the stock modal. Settings opens
     the settings pages over the paused match and returns to this menu.
-- **Settings.** Categories are tabs switched with the bumpers or a swipe, and
-  sections keep their picker. Search runs across every category when the player
+- **Settings.** The SETTINGS page holds the categories on the home
+  navigation plates, and each category is a sub-page built as Create Server
+  is: SETTINGS as the crumb, the category's title at the step's foot and the
+  content over a backing that darkens all of it. A category's sections are
+  tabs in the Escape card's strip (section 14.18) across the content's top,
+  switched with Q and E, the bumpers, a swipe or a click; a category that fits
+  one screen has no strip, only the header band carrying its columns'
+  headings. A tab holds at most two columns of setting rows on the stock 24 u
+  pitch, never more, at most 14 rows to a column, the values lined up in one
+  value column; Up and Down read down the first column and on down the
+  second, and Up from the first row reaches the tab. Above 100 % text size
+  the columns stand one under the other in a single scrolling column whose
+  rows grow with the text (section 2's reflow), while the strip, the prompt
+  bar and the titles keep their size as furniture. Search runs across every category when the player
   types, presses north, or taps the search symbol, and each result shows its
   category path. A modified row's leading rail turns `marine.value`; the west
   button resets the focused row to its default. Rows that need a restart carry
   a warning tag, and rows with a performance cost show a three-tick impact
   gauge drawn from the slider's tick ramp. Crosshair, HUD scale, text size,
   brightness and color-vision rows preview live. Apply and Discard live in the
-  prompt bar, and display changes keep the 15-second Keep or Revert countdown.
+  prompt bar, except on DISPLAY, whose settings apply together as one draft:
+  its rows edit the draft, APPLY CHANGES stands under the columns beside the
+  draft's status as Create Server's START does, the Menu button applies too,
+  and Back over changes not applied asks whether to apply, keep editing or
+  discard them. Display changes keep the 15-second Keep or Revert countdown.
 - **Menu levels.** Home, pages, sub-pages and detail pages (sections 8 and 9). Single Player
   is a page whose sections, Campaign and Arena, each open a sub-page: Campaign
   includes a campaign choice (Quake 4 and installed Awakening content),
@@ -1803,7 +2098,22 @@ and parallax off.
   server browser), Create Server and Demos (the demo list) open sub-pages too,
   and Player Setup edits in place. A section that leads deeper summarizes itself
   in the content column, with a levelshot where one fits, until Accept opens it.
-  Back always climbs one level.
+  Back always climbs one level. At a text size above 100 % (section 2) the
+  plates' labels, titles, plinth links and prompt bar keep their size as
+  furniture, while the content column's description widens to the 4:3 view's
+  margin and rises between the docked bands as its lines need; the home's
+  message line runs on to the same margin and the plinth steps down to clear
+  its lines; a confirmation grows with its body; and the pause's level block
+  gives its picture's room to its growing lines inside the same card. In a
+  portrait view tall enough for the column to read at least at its landscape
+  size (a view of 3:4 and taller in any case) a menu level stands its parts
+  in one column across the canvas, scaled together as large as the height
+  between the bands allows, up to 1.6 times: the home's wordmark, plates,
+  message line and plinth, a pause's title, actions, EXIT and level block, or
+  a page's plates and description under them; its confirmations stand at 1.6
+  times their size. A page that grows a fixed amount (Restart Level, the
+  campaign's difficulty, the restart screen, Credits) takes its column in a
+  portrait view that holds it; the list pages and the Arena keep 3:4.
 - **Fourth level.** Every child route beneath a sub-page uses the same detail
   construction. The top band moves another 97 u, to a 517,-63 u translation;
   the bottom band remains docked. Two parent crumbs occupy the thin spans at
@@ -1823,10 +2133,21 @@ and parallax off.
   header band. Sort from the column header or with north. The detail column
   shows the levelshot, players and rules; Join, Spectate and Favorite sit in
   the prompt bar; west refreshes. Empty, loading and failed states follow
-  section 7.
+  section 7. In a view of 3:4 and taller a list page stands in one column
+  across the canvas: its filters under the top band, then the selected item's
+  picture with its details and actions beside it, then the list to the bottom
+  band, each row in two lines (the name over the rest) and scrolling; the
+  parts under the list take a line each, its confirmations grow with the
+  rows, and the page's backing darkens the whole width. Create Server stands
+  its map picture and list over its options the same way.
 - **Arena Campaign.** On the Arena sub-page, tiers form a vertical ladder of
   plates in the section navigation. Locked tiers are dimmed and carry the lock
-  symbol, boss matches use a larger plate, and the bumpers switch tier.
+  symbol, boss matches use a larger plate, and the bumpers switch tier. In a
+  view of 3:4 and taller the page stands in two blocks, one under the other:
+  the ladder with the chosen tier's briefing beside it and the progress at its
+  foot, then the tier's matches with the difficulty and Start Match under
+  them and the chosen match's levelshot and details beside them, grown
+  together as far as the column's width allows.
 - **Match Control.** Keep its contract: unavailable actions stay visible, and
   the refusal reason shows in the detail area. The bumpers move between
   sections, and destructive actions use the stock modal.
@@ -1857,6 +2178,38 @@ and parallax off.
   darkening blend (section 4). A rim light follows its outline at 0.20, and a
   glint 12% of the outline long runs around it every 9 s. Reduced motion keeps
   only the rim.
+- **Title signal.** The Remastered title shows its backdrop as a display
+  signal (openQ4). The controls, bands, reticle grid, emblem and wordmark are
+  never dithered or faulted.
+  - *Dimming.* Black at 0.30 covers the levelshots, beneath the vignette and
+    the additive light band, so the band keeps its strength and the menu
+    leads.
+  - *Dither.* Over the pictures and their light, beneath the grid, an ordered
+    8x8 Bayer dither steps each pixel's brightness between six levels evenly
+    spaced in its square root, mixed in at 0.60. It keeps the hue and a flat
+    area's mean brightness and leaves black and white alone. Its cell is one
+    pixel of a 540-line view, in whole pixels.
+  - *Fault.* Over the pictures, beneath the dither: a few wide bands and
+    many thin rows tear sideways, square blocks 24 across hold as a 3x3
+    mosaic of themselves, and the red and blue channels part, further in a
+    torn row. Torn rows lift by at most 15% and held blocks by 8%. Through a
+    fault the arrangement changes every 55 ms; between faults nothing is
+    drawn.
+  - *Picture changes.* Every 5000 ms, in place of the cross-fade. The fault
+    starts 120 ms before the cut, peaks at 0.85 60 ms after it and is at rest
+    by 520 ms. Meanwhile the next picture shows at 0.40 by 60 ms and 0.80 by
+    220 ms, and holds by 420 ms, never falling back.
+  - *Menu moves.* A second fault resolves from 0.85 to rest over the 250 ms
+    `menu.fade` as the menu opens. It breaks up as the bands leave for a
+    page, peaking at 0.85 at 400 ms and at rest by the hand-off at 550 ms.
+    As they dock home it rises to 0.70 by 120 ms and is at rest by 480 ms.
+  - *Slips.* Between picture changes the signal slips five times a loop
+    (section 8).
+  - *Settings.* Reduced motion keeps the dimming and the dither, holds one
+    picture and drops every fault. A fault changes faster than 3 Hz, so
+    reduced flashing also drops the faults; it keeps the dither and the
+    stepped picture changes. A renderer that cannot read the composed view
+    back, like one without soft focus, shows the pictures dimmed only.
 - **Title continuity.** Activating a navigation item carries its label into the
   screen-title slot, where it becomes the path title, within the stock
   choreography timings.
@@ -2077,6 +2430,16 @@ y 419. Remastered centers the three gauges as one status bar (section 14.4).
     3.7 u. Added at the stock color it reads as a faint olive line, about 15
     levels over the drained track.
 
+**Air (MP-06).** Below full air, show the remaining percentage in a small
+rounded, 0.22-sheared instrument immediately above health. It shares the
+Marine/Strogg fill and numeral families, a trailing-anchored fill and a localized
+AIR label; at 25% or less its fill and number use the low warning colour.
+The status anchor and HUD scale carry it in Remastered/Minimal. Classic uses
+the same vector component on the bottom-attached stock canvas above its
+health gauge; it overlays the original HUD rather than replacing it. Hide it
+at full air, on death, during HUD suppression and in a vehicle. Values come
+from the followed player's authoritative readout in multiplayer.
+
 ### 14.4 Remastered layout
 
 **Screens.** The Remastered HUD keeps the 4:3 stock canvas as its center screen
@@ -2170,6 +2533,40 @@ has no plates for them. This thirteen-weapon scope applies to the `q4xbase`
 single-player campaign. Multiplayer keeps its own Quake 4 roster; the former
 requirement for expansion multiplayer ammunition, accuracy and summary rows is
 superseded by the project's single-player expansion policy.
+
+#### Remastered motion
+
+The Remastered strip keeps the stock constructions above and moves quickly and
+quietly between them: every move is over within 240 ms. `easeOut` below is
+the cubic Bézier (0.25, 1, 0.5, 1) and `easeIn` (0.5, 0, 0.75, 0).
+
+| Moment | Marine | Strogg, after stroggification |
+| --- | --- | --- |
+| Open | Rises 4 u to rest with `easeOut` over 140 ms, fading in over 110 ms | Tunes in about the row's middle from 103% wide and 30% tall with `easeOut` over 140 ms, fading in over 90 ms; a 0.9 u #FFCC00 hairline reaching 8 u past the end plates sweeps down through the row over 150 ms, at most 0.55 |
+| Close | Sinks 3 u with `easeIn`, fading out | Collapses to 102% wide and 35% tall with `easeIn`, fading out |
+| Change | The ring travels from the slot it left with `easeOut`; the pending icon settles from 116% over 150 ms; the name slides in 4 u from the side the ring came from, from 0.30 over 130 ms | The ring travels, stretching up to 22% wider at 45% of the way; on landing an #FFCC00 outline of the ring grows to 145% while fading from 0.80 over 220 ms; the name slips in 3 u, then 1.2 u back, in hard 40 ms steps from 0.45 to full over 120 ms |
+| Refusal | The ring shakes −2.5, +2.0, −1.2 and +0.6 u, settling by 190 ms | The ring jumps +2.2, −1.8 (106% wide) and +1.0 u in hard 35 ms steps, settling by 140 ms |
+| Return tick | A 9 × 1.5 u bar leaning with the plates, 1.7 u below the plate, in the ring color at 0.75 | A 5.6 u upward chevron of 1.3 u stroke below the plate, in the ring color |
+
+The strip opens in the frame of a change or refusal and closes 1000 ms after
+the latest one over 150 ms, or over 90 ms on firing. Both start from wherever
+the strip is, so a change during the close turns it back. One ring serves the
+pending weapon. It travels over 100 ms plus 6 ms per slot, at most 170 ms
+(Strogg 10 ms longer), only along a strip already on screen whose weapon count
+has not changed; otherwise it lands at once. A refusal is a weapon key for a
+weapon the player does not carry or that is out of ammunition, or a next or
+previous weapon that leaves the choice unchanged. It opens the strip if
+needed, shakes the ring, and overlays the ring in red (#E0442E, Strogg
+#FF3A1A) that holds 70 ms (Strogg 50 ms) and is gone by 240 ms. An empty
+weapon that was refused throbs its prohibition sign from 135% over 180 ms. The
+return tick marks the weapon a quick switch returns to: the one in hand while
+a change is pending, otherwise the previous weapon, never the pending one.
+Multiplayer's strip moves as the Marine one.
+
+Reduced motion opens and closes the strip with fades of at most 80 ms and
+lands every travel, shake, throb, impulse and sweep at once; the ring, the
+red refusal, the prohibition sign and the tick stay. The classic strip
+(`ui_retained 0`) keeps the stock behavior.
 
 ### 14.6 Weapon wheel
 
@@ -2369,11 +2766,14 @@ its wheel is the Marine wheel with these changes:
 - **Interactive brackets.** Open #AFDE90 brackets around the focused world GUI,
   labelled "Interactive"; the terminal highlight of section 13.5 uses them.
 - **Subtitles.** The stock has none. openQ4 subtitles use Lowpixel 17 dp in
-  white on a text backing at 0.60, with the speaker's name in #B0C891, at most two
+  white on a text backing at 0.60, with the speaker's name in #B0C891 (the words
+  start after it; a name wider than half the line is left out), at most two
   lines in the lower third of the cinematic picture area, and never cover the
   crosshair. On a screen narrower than 4:3, where two lines fit below the 640x480
   cinematic artwork, they hang 12 u below it instead, clear of title text drawn in
-  the picture or its bands.
+  the picture or its bands. Where only one line fits there, a lone caption pages a
+  line at a time below the artwork, and the newer of two overlapping captions takes
+  the matching line 12 u above the artwork.
 
 ### 14.9 Multiplayer HUD
 
@@ -2416,6 +2816,27 @@ Stock slips that openQ4 does not reproduce:
 - Completion notices can stick (section 14.11).
 
 **Remastered additions.** The stock lacks these; they use its vocabulary.
+
+- **Objective points of interest (23 October 2026).** CTF and One Flag bases,
+  including their Arena variants, use a compact flag in a 45-degree diamond;
+  assault points and DeadZone scoring volumes use open square brackets in the
+  same diamond. Keep permanent base anchors while flags travel. Distance is
+  the only text: use solid/hollow pennants and upward/downward cues for flag
+  availability, empty/filled/split zone cores for control, and a small padlock
+  for artifact eligibility. Preserve faction colours without relying on colour
+  alone for status. Keep outlines quiet and steady; no flashing or alert text.
+  Place the straight-line distance below the symbol. Use a dark backing and text shadow over bright
+  scenes. Off-screen bearings terminate inside a safe frame with outward
+  chevrons, including targets behind the camera. Dim at the crosshair, suppress
+  colliding distances and bound the visible set. Do not show carrier locations.
+  Hide during menus, scoreboards, zoom, death and free-camera spectating.
+  Apply HUD opacity, safe inset and bounded sizing. Both Classic and retained
+  routes use the same geometry. In stereo VR, project head-relative bearings
+  onto the compositor's physical HUD plane, including its controller-aiming
+  height offset. Use the corrected tracked head origin and axis, independent
+  of weapon aim and eye FOV. Keep symbols at HUD depth, quiet around the forward
+  gaze, and inside the HUD's safe frame. Inactive VR uses the desktop projection.
+  `hud_objectiveMarkers` is an archived client opt-out, defaulting to enabled.
 
 - **You, marked without color.** Kill-feed and chat lines that involve you sit
   on a header-band plate at 0.30 with your name in white; your deathmatch row
@@ -2722,7 +3143,8 @@ whatever its first frame happened to show.
   a #4D682F to #64883D rim, opaque in Classic and at 0.85 in Remastered, holding
   the dropship from above in #475736. Its five sections turn #A13C2B at 80, 60,
   40, 20 and 10% of the ship's health, left wing first and mid body last, and
-  clear again on repair, which the stock never sends. Gold objective markers,
+  clear again on repair (the M03 repair helper now sends the missing clear
+  events). Gold objective markers,
   broken rings 16 u across, spin at 0.35 turn a second over the place that needs
   the player. Eight red darts on the rim point in from attackers, pulsing at
   2 Hz while they fade over 3 s. An additive olive cone 52 degrees wide shows
@@ -2748,6 +3170,30 @@ whatever its first frame happened to show.
   gun's HUD lacks, fills the track in proportion (the stock track is static)
   and, at or below 25%, turns it #FF3300 at 0.60 with a 2 Hz pulse, as the
   vehicle gauges warn. Exit shows in the HUD prompt.
+- **Chaingun turret.** The mannable Strogg chaingun of m01's trench and m04's
+  prison cannot be damaged, but its gunner stands exposed behind it, and the
+  expansion gave it the plain on-foot HUD with its ammunition gauge left empty.
+  openQ4's turret HUD (`guis/vehicles/turret_hud.gui`) reports the gunner and
+  the gun's barrel heat. Remastered keeps the on-foot Marine status bar: health
+  and armor in their places and, on the gauge where ammunition shows, the heat
+  in the same construction, track 0.20 and fill 0.35 in #FF9E1A, the heat as a
+  percentage of the gun's limit in Chain 0.5 where the clip shows, the gun's
+  glyph where the weapon render sits and, in the notch where the other gauges
+  carry their icons, a 16 u symbol of three rising heat waves in the icon
+  tint (#FF3300 at 0.80 when hot). From the warning level (75%) and while the gun vents, the track and
+  fill turn #FF3300 at 0.35 and 0.60 and pulse at 2 Hz and the figures turn
+  #FF3300. Once the barrel is warm, a 40x3 u bar at black 0.45 sits 22 u under
+  the crosshair, filling from its leading edge in #FF9E1A at 0.85, #FF3300 at
+  the warning level; while the gun vents, OVERHEATED in Marine #FF3300 with
+  the stock drop shadow pulses between 100% and 55% at 2 Hz beneath it.
+  Minimal keeps the gauges and the crosshair's heat; the transmission display,
+  damage direction, notices and Exit in the HUD prompt complete it. Classic
+  builds it on the stock vehicle HUD: the hull and shield gauges become HEALTH
+  and ARMOR, their values in Chain 0.5 where the on-foot gauges put theirs
+  (the gauge's 66, 9 u, 52x26 u, right-aligned); the weapon panel carries the
+  gun's glyph where the vehicle HUD draws the current machinegun, HEAT on the
+  panel's top row where it names the other weapon, OVERHEATED in its place
+  while the gun vents, and the heat in the charge bar.
 - **Speeder bike.** The m07 race keeps the stock vehicle HUD and centers a
   progress bar at the top: a 45% black plate whose raised tab carries the race
   timer, gold Marine 0.65 seconds and Marine 0.55 hundredths, and ten
@@ -2799,6 +3245,9 @@ the HUD, and the field of view changes over 100 ms.
 the aim point, and its outermost layer reaches the screen edges: the
 machinegun's veil, the railgun's haze or the nailgun's surround.
 Nothing stretches, and the marks are vector geometry at every resolution.
+Curved scope outlines use smooth arcs/Bezier curves, not stair steps traced
+around source texels. Preserve the rail aperture's shoulders and ring bite,
+the nailgun's sharp hook tips and the rotating ring's deliberate notches.
 Remastered applies a separable Gaussian soft focus outside every scope, with
 13.5 dp sigma and 0.86 saturation. A 38 u feather follows each aperture's
 circle or diamond, leaving the sight interior sharp and covering every outer
@@ -3212,16 +3661,34 @@ rings are circles on the 640x480 canvas. Its parts, measured on the canvas:
   counterclockwise once every 180 s and the teeth clockwise once every 120 s,
   beneath the fixed clamps, emblem and lettering. They turn on the presentation
   clock (section 8), so every repaint finds them where continuous motion would
-  have. The screen repaints at each step and, during a long step, whenever the
-  engine can, at most 30 times a second. Reduced motion holds them still.
-  Reuse the dim rotating artwork's geometry and reduce optional redraws when
-  their measured cost would take time from loading; never prolong startup to
-  show an animation or wait for a full turn.
+  have. The screen repaints at each step and, between steps, whenever loading
+  offers it a moment (every file read does), at most 60 times a second.
+  Repaints may take half of the time while the entrance plays and a fifth after
+  it, measured over the last few frames, so one slow frame does not stall the
+  motion and a slow device still keeps most of the time for loading. Never
+  sleep, catch up missed frames or wait for a full turn. Reduced motion holds
+  the rings still and repaints only at each step. Reuse the dim rotating
+  artwork's geometry: the machined bands are solid annuli without coverage, so
+  they turn and scale as one compiled mesh.
+- **Entrance.** The first frame, which builds the document, is black. Then,
+  over 1.3 s, the mechanism (rings, plates, teeth, clamps and emblem) drops
+  from 1.8 times its size to its seat about the rings' center, decelerating
+  hard, passes 1.4 % under size and settles back by 1080 ms. The teeth wind
+  in from 150 degrees counterclockwise and the plate band from 90 degrees
+  clockwise, both at rest by 960 ms. The black lifts over the first 240 ms.
+  The clamps wait 16 % wide and 20 degrees back, then close on the plates
+  between 470 and 740 ms with a small overshoot, settled by 900 ms. The halo
+  flares from nothing to full as they lock (560–760 ms) and eases to 0.40,
+  where its breathing takes over; the light sweep fades in from 600 ms, and
+  the status line and rule rise 6 u into place from 640 to 1000 ms. The
+  lettering holds still in place throughout, appearing as the black lifts,
+  and the glint's first pass crosses it as the clamps lock, 940 ms in.
+  Reduced motion shows the screen at rest from the first frame.
 - **Accents.** Remastered adds four quiet layers that keep close to the stock
   picture, on the presentation clock with the rings. Reduced motion holds the
   sweep still as a key light at the upper left, its leading edge 38 degrees
   counterclockwise from the top, keeps the halo at 0.80 of its strength and
-  drops the embers, the glint and the status pulse.
+  drops the embers, the glint and the step marker.
   - **Light sweep.** A warm light turns clockwise round the rings once every
     10 s, added in #5E6E24. It rises over its first 7.5 degrees to 0.26 from the
     inner ring through the teeth (161–250 u) and half that on the grooves out to
@@ -3235,10 +3702,13 @@ rings are circles on the 640x480 canvas. Its parts, measured on the canvas:
   - **Glint.** Every 9 s a narrow white light crosses QUAKE 4 from left to right
     in 900 ms, clipped to the letters.
 - **Status.** The line is Marine 16 dp in #F09E0D, centered on the stock line's
-  middle at 418 u. Each new step replaces it, flickering in from 0.35 to full
-  over 120 ms. A 168 u rule under it holds one segment per step: done at 0.55
-  and pending at 0.15, while the current segment pulses between 0.62 and 0.95
-  over 800 ms.
+  middle at 418 u. Each new step's line fades in from nothing over 280 ms
+  while rising 5 u into place. A 168 u rule under it holds one segment per
+  step: done at 0.55 and pending at 0.15. A marker pulsing between 0.62 and
+  0.95 over 800 ms glides to the current segment over 440 ms; each segment a
+  step reaches fades in to done over 300 ms behind it, 70 ms after the one to
+  its left when a step reaches several. Reduced motion changes the line and
+  the rule at once, without the marker.
 - **Classic** keeps the stock picture and line, without the accents.
 
 ### 14.18 Multiplayer menus
@@ -3977,3 +4447,235 @@ catalogue obligations, including `ART-035`, remain authoring/artwork requirement
 they do not authorize or require a new gameplay mode. This scope correction
 accepts no GUI, artwork, platform or behavior. Hit-feedback defaults and the other
 UI-05 qualification remain open.
+
+### Version 1.40: The Awakening's in-game menus
+
+The product owner asked for an in-game menu theme for The Awakening after the
+icy release artwork made for the 0.14.1 Awakening Edition. Section 2 adds the
+Awakening menus family, section 4 its tokens, section 6 its frost, snow and
+haze, section 8 `frost.grow` and the snow loop, and section 13.7 the pause
+pattern that uses them.
+
+| Subject | From the artwork | In the menus |
+| --- | --- | --- |
+| Color | Glacial cyan `#78DEFF` on the plate's rim and the version figure, white `#EEF8FF` lettering, a deep ice `#040E1A` plate body | Rails and values, labels, and the bodies of dark plates, cards and the modal silhouette; the remaining tokens are sampled from the artwork at the luminance of the Marine token each replaces |
+| Edge | A crisp rim over a soft glow around the plate | The rime line over the bands' rim light |
+| Frost | Branching crystals creeping in from the edges and corners | The same construction, in units, on the framing bands only, carved around their text |
+| Snow and haze | Two depths of flakes and a haze in the lower part of the frame | The same, behind the instruments, falling along the artwork's slant |
+| Slant | A 13-degree shear on the plate and tagline | Not taken: furniture keeps 45-degree cuts and no shear |
+| Frosted glass, grain, flare | A lifted, desaturated frame edge with rime grain; a flare on the wordmark's slab | Not taken: they would grey the view behind the menu |
+| Interaction | None in a still image | `marine.orange`, the family's one warm color |
+
+The editable atlas sheet `ui/atlas/awakening-menu.html` carries the reference
+generator. This version curates the family; no screen is built from it yet.
+The register does not hold this scope: a revision must append the family's
+requirements before any of it can be accepted, and nothing is accepted.
+
+### Version 1.41: Valkaryne frames
+
+The product owner asked that the family's frames change too, and that the
+Valkaryne's design shape the interface into one whole. Version 1.40 had kept
+every Marine frame and changed only light and ornament. Section 6 now adds
+the Valkaryne frames, measured from her model and glow maps, and sections 2,
+4 and 13.7 follow.
+
+| From the Valkaryne | In the menus |
+| --- | --- |
+| Black, almost unlit armour | The opaque black bands, and `awakening.deep` plates, cards and dialog body |
+| Legs and scythe arms that sweep to a point | The sweep, one 30-degree arc from 45 to 15 degrees; blade ends on plates, buttons and the plinth; needle rules |
+| Hooked legs and scythes, spread as she stands | Talons at the foot of every 45-degree step of 24 u or more: one on the top band's riser, two spread under the bottom band's raised section, one on the modal's chamfer |
+| Swept over- and underplates | The spines etched from each band talon |
+| Five orange reactor lenses, `#FF8E00` | The lens around the focused marker, in `marine.orange`; it replaces the focus light |
+| Cyan eyes, `#0799D2`, her only cold light | The family's ice, already taken from the artwork |
+
+Two trials are recorded so they are not repeated: sweeps on the corner cuts
+of cards and dialogs read as rounded corners, and rows of small sweeps on the
+bands' risers read as scalloped edges. Closed panels keep straight 45-degree
+cuts. Her model and textures were rendered for reference outside the
+repository; nothing extracted from them is tracked. The register still does
+not hold this scope, and nothing is accepted.
+
+### Version 1.42: horns on the main frames
+
+Version 1.41's talons were a third as high as the steps they stood on and
+left the bands, the level block and the dialog looking like the Marine
+family's; the product owner asked for the main frames themselves to change.
+Section 6 replaces the talons and their spines with horns, tapers and
+fullers, and sections 2 and 13.7 follow.
+
+| Frame | Version 1.41 | Version 1.42 |
+| --- | --- | --- |
+| Top band | The stock riser with a talon 11.8 u high at its foot | The riser becomes a horn 61 u long, its point at 376.5 u; the band before each pocket tapers to a point at 15 degrees |
+| Bottom band | The stock ramps with talons 10.1 and 14.4 u high | The raised section ends in two horns, 52 and 75 u long, pointing outward |
+| Card | The stock card | A horn at the top-trailing corner, closing inside the header |
+| Modal | A talon 8.4 u high at the foot of the chamfer | A horn at the top-trailing corner; the bottom edge runs on to the lower-leading corner under the chamfer |
+| Rule | Talons on steps of 24 u or more; everything else straight | Horns on steps of 24 u or more and on panel corners; smaller steps taper straight at 15 degrees; every sweep hollows its frame |
+
+The register still does not hold this scope, and nothing is accepted.
+
+### Version 1.43: the title's signal
+
+The product owner asked for the new interface's main menu background to gain
+a dither and sci-fi digital glitch effects and transitions that are
+interesting but not distracting, then for a slight dimming. Section 13.8 adds
+the title signal and section 8 its slips. The stock measurement stays in
+section 8's table, where the stock menus keep it.
+
+| Subject | Version 1.42 | Version 1.43 |
+| --- | --- | --- |
+| Pictures | The levelshots at full strength under the light band | Black at 0.30 over them, beneath the vignette and light band |
+| Texture | None over the pictures | An ordered 8x8 Bayer dither at 0.60 over the pictures and their light, beneath the reticle grid |
+| Picture change | The stock cross-fade over 2000 ms every 5000 ms | A signal fault over 640 ms about the cut, peaking at 0.85, while the next picture steps in by 420 ms |
+| Menu moves | Bands and content only | A fault as the menu opens, as the bands leave for a page and as they dock home |
+| Between changes | Still | Five brief slips a loop |
+| Reduced motion | One picture, no cross-fade | One picture and the dither, no fault |
+| Reduced flashing | No change | No fault; the dither and the stepped picture changes stay |
+
+Register revision 23 supersedes `MOT-011`, whose levelshot cross-fade the
+title no longer reproduces, by `MOT-017`. It carries every other loop and
+alarm unchanged and sends the Remastered title's picture changes to the
+signal. It also appends `MOT-018` for the signal itself. Both are pending,
+and nothing is accepted.
+
+### Version 1.44: the weapon strip's motion
+
+The product owner asked for an interesting but subtle refinement of the new
+interface's weapon strip, with a Strogg variant after stroggification and
+quick, subtle transitions for opening, closing, a refused choice and a change
+of weapon. Section 14.5 adds the strip's Remastered motion; the stock strip's
+measurement stays as recorded.
+
+| Subject | Version 1.43 | Version 1.44 |
+| --- | --- | --- |
+| Opening | In the frame of the change, without motion | Marine rises 4 u over 140 ms; Strogg tunes in about its row with a sweeping hairline |
+| Closing | At once, 1000 ms after the last change or on firing | Over 150 ms after the hold, 90 ms on firing; Marine sinks, Strogg collapses |
+| Ring | A ring on each pending plate | One ring travelling from the slot it left; the Strogg ring stretches and sends an impulse |
+| Refusal | Nothing | The ring shakes (Strogg in hard steps) and flashes red; an empty weapon's sign throbs |
+| Quick switch | Not shown | A tick under the weapon it returns to |
+| Reduced motion | Not applicable | Fades only; the ring, the red, the sign and the tick stay |
+
+Register revision 24 supersedes `FLOW-032`, which closed the strip at once on
+firing, by `FLOW-070`, carrying every construction and timing rule and adding
+the motion, the refusal and the tick. It is pending, and nothing is accepted.
+
+### Version 1.39: the Awakening chaingun turret
+
+Section 14.12 adds the HUD of The Awakening's mannable Strogg chaingun (m01, m04).
+The expansion gave it the on-foot HUD with its ammunition gauge left empty and
+nothing for the barrel heat openQ4 adds to the gun; it now reports the exposed
+gunner's health and armor and the heat, on the gauges and under the crosshair,
+with OVERHEATED while the gun vents. The Awakening's vehicle displays are
+already required; no requirement changes, and nothing is accepted.
+
+### Version 1.38: the black frame
+
+Section 6's pop-ups gain an opaque black frame (the product owner's rule of 5
+November 2026): modals trace their silhouette in black on top of the glow
+without hiding it, with a black tab behind the title that steps down at 45
+degrees past its end, and the DISPLAY page's dialogs and every dropdown list
+gain a black edge outside their own outline. It adds to each construction;
+nothing else changes. No requirement changes, and nothing is accepted.
+
+### Version 1.37: the initializing screen's entrance and cadence
+
+Section 14.17's Remastered initializing screen was meant to move, but startup
+repainted it only about eight times a second, with pauses of up to a second.
+It now repaints up to 60 times a second whenever loading offers a moment,
+within half of the time during its entrance and a fifth after it. It opens
+with an entrance: from black, the mechanism drops from 1.8 times its size to
+its seat behind the still lettering, its gears winding in, the clamps close
+on it and the halo flares as they lock, before the status line arrives. Each
+step's line fades and rises into place instead of flickering, and a marker
+glides along the rule while the segments behind it fill in turn. Register
+revision 22 supersedes `FLOW-057` with `FLOW-069`; nothing is accepted.
+
+### Version 1.36: the column in every portrait view that holds it
+
+Section 13.7's Menu levels pattern no longer waits for 3:4: a menu level, whose
+column scales to the room between the bands, stands in it in any portrait view
+in which it reads at least at its landscape size, so a 4:5 window or an
+unfolded foldable shows the column instead of the 4:3 composition between
+empty bands. Each document finds that aspect from its own column (the pause
+from about 0.83, the others from a square view); the pages that grow a fixed
+amount take theirs from the room they need, and the list pages and the Arena
+keep 3:4. `LAY-021` already holds this scope; no requirement changes, and
+nothing is accepted.
+
+### Version 1.35: the Arena page in tall views
+
+Section 13.7's Arena Campaign pattern now says how the Arena page stands in a
+view of 3:4 and taller. Its three columns stacked would not grow there, so
+the page keeps two blocks of a column of plates with what they choose beside
+it: the tier ladder with the briefing and progress, then the matches with the
+difficulty and Start Match under them and the match's levelshot and details
+beside them. The tiers stay a vertical ladder. `LAY-021` already holds this
+scope; no requirement changes, and nothing is accepted.
+
+### Version 1.34: list pages in tall views
+
+Section 13.7's Lists pattern now says how a list page stands in a view of 3:4
+and taller: one column, the filters, the selected item's picture, details and
+actions, then the list in two-line rows down to the bottom band, the parts
+under the list a line each, its confirmations grown with the rows and its
+backing across the whole width; Create Server's map picture and list stand
+over its options. `LAY-021` already holds this scope; no requirement changes,
+and nothing is accepted.
+
+### Version 1.33: menu levels in tall views
+
+Section 13.7's Menu levels pattern now says how a menu level stands in a view
+of 3:4 and taller: one column across the canvas, scaled together to the
+height between the bands, the plates first and the description, message line
+or level block under them. `LAY-021` already holds this scope; no
+requirement changes, and nothing is accepted.
+
+### Version 1.32: menu levels follow the text size
+
+Section 13.7's Menu levels pattern now says how the home, pause and page
+levels meet section 2's text-scale contract: plate labels, titles, plinth
+links, prompt bars and card headings keep their size as furniture; content
+columns, the message line, confirmation bodies and the level block's details
+grow with the text in the room the frame leaves them. `LAY-004` already holds
+this scope; no requirement changes, and nothing is accepted.
+
+### Version 1.31: settings rows follow the text size
+
+Section 13.7's Settings pattern now says how a category meets section 2's
+text-scale contract: above 100 % its columns stack into one scrolling column
+whose rows grow with the text, and the strip, prompt bar and titles keep
+their size as furniture. `FLOW-068` already holds this scope; no requirement
+changes, and nothing is accepted.
+
+### Version 1.30: the DISPLAY category
+
+Section 13.7's Settings pattern now covers DISPLAY, the SYSTEM page, which
+was still the drafted full-screen panel: it is a sub-page like the other
+categories, its settings on tabs of at most two columns. Because its rows edit
+one draft that the settings service applies and confirms, it keeps APPLY
+CHANGES on the page, under the columns beside the draft's status, as Create
+Server keeps START, instead of in the prompt bar. `FLOW-068` already holds
+this scope; no requirement changes, and nothing is accepted.
+
+### Version 1.29: settings sub-pages
+
+The user asked for the settings pages to fit the main menu's design rather
+than the drafted full-screen panels, which filled a wide view with as many
+columns of large cards as it held, and for long pages to be broken up by
+tabs. Section 13.7's Settings pattern now makes each category a sub-page of
+the SETTINGS page in Create Server's construction, its sections tabs in the
+Escape card's strip, and allows at most two columns of setting rows. Register
+revision 21 appends `FLOW-068` for this scope; no existing requirement
+changes, and nothing is accepted.
+
+### Version 1.28: objective points of interest
+
+Section 14.9's Remastered additions gain objective points of interest for the
+goal-oriented multiplayer modes: CTF and One Flag bases, including their Arena
+variants, assault points and Dead Zone scoring volumes, each a symbol in a
+45-degree diamond with its straight-line distance as the only text. The symbols
+carry flag availability, zone control and artifact eligibility; colour never
+does alone. Off-screen bearings end inside the safe frame. In stereo VR the
+markers project head-relative bearings onto the compositor's HUD plane.
+`hud_objectiveMarkers` is an archived client opt-out. Register revision 20
+appends `FLOW-067` for this scope; no existing requirement changes, and nothing
+is accepted.

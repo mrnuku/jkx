@@ -33,30 +33,39 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PAK0 = ROOT / "content" / "baseoq4" / "pak0"
 OUTPUTS = {
-    "title": PAK0 / "guis" / "menu" / "title.q4ui",
-    "pause": PAK0 / "guis" / "menu" / "pause.q4ui",
-    "pause_strogg": PAK0 / "guis" / "menu" / "pause_strogg.q4ui",
-    "loading": PAK0 / "guis" / "loading" / "loading.q4ui",
-    "singleplayer": PAK0 / "guis" / "menu" / "singleplayer.q4ui",
-    "campaigns": PAK0 / "guis" / "menu" / "campaigns.q4ui",
-    "skill": PAK0 / "guis" / "menu" / "campaign_skill.q4ui",
-    "loadgame": PAK0 / "guis" / "menu" / "loadgame.q4ui",
-    "savegame": PAK0 / "guis" / "menu" / "savegame.q4ui",
-    "restartlevel": PAK0 / "guis" / "menu" / "restartlevel.q4ui",
-    "loadgame_strogg": PAK0 / "guis" / "menu" / "loadgame_strogg.q4ui",
-    "savegame_strogg": PAK0 / "guis" / "menu" / "savegame_strogg.q4ui",
-    "restartlevel_strogg": PAK0 / "guis" / "menu" / "restartlevel_strogg.q4ui",
-    "restartmenu": PAK0 / "guis" / "menu" / "restartmenu.q4ui",
-    "credits": PAK0 / "guis" / "menu" / "credits.q4ui",
-    "demos": PAK0 / "guis" / "menu" / "demos.q4ui",
-    "arena": PAK0 / "guis" / "menu" / "arena.q4ui",
-    "multiplayer": PAK0 / "guis" / "menu" / "multiplayer.q4ui",
-    "createserver": PAK0 / "guis" / "menu" / "createserver.q4ui",
-    "joingame": PAK0 / "guis" / "menu" / "joingame.q4ui",
-    "mp_escape": PAK0 / "guis" / "menu" / "mp_escape.q4ui",
-    "mp_welcome": PAK0 / "guis" / "menu" / "mp_welcome.q4ui",
-    "mp_summary": PAK0 / "guis" / "menu" / "mp_summary.q4ui",
-    "arena_pause": PAK0 / "guis" / "menu" / "arena_pause.q4ui",
+    "title": PAK0 / "guis" / "menu" / "title.rui",
+    "pause": PAK0 / "guis" / "menu" / "pause.rui",
+    "pause_strogg": PAK0 / "guis" / "menu" / "pause_strogg.rui",
+    "loading": PAK0 / "guis" / "loading" / "loading.rui",
+    "singleplayer": PAK0 / "guis" / "menu" / "singleplayer.rui",
+    "campaigns": PAK0 / "guis" / "menu" / "campaigns.rui",
+    "skill": PAK0 / "guis" / "menu" / "campaign_skill.rui",
+    "chapters": PAK0 / "guis" / "menu" / "chapters.rui",
+    "loadgame": PAK0 / "guis" / "menu" / "loadgame.rui",
+    "savegame": PAK0 / "guis" / "menu" / "savegame.rui",
+    "restartlevel": PAK0 / "guis" / "menu" / "restartlevel.rui",
+    "loadgame_strogg": PAK0 / "guis" / "menu" / "loadgame_strogg.rui",
+    "savegame_strogg": PAK0 / "guis" / "menu" / "savegame_strogg.rui",
+    "restartlevel_strogg": PAK0 / "guis" / "menu" / "restartlevel_strogg.rui",
+    "restartmenu": PAK0 / "guis" / "menu" / "restartmenu.rui",
+    "msgbox": PAK0 / "guis" / "menu" / "msgbox.rui",
+    "presetcheck": PAK0 / "guis" / "menu" / "presetcheck.rui",
+    "credits": PAK0 / "guis" / "menu" / "credits.rui",
+    "demos": PAK0 / "guis" / "menu" / "demos.rui",
+    "arena": PAK0 / "guis" / "menu" / "arena.rui",
+    "multiplayer": PAK0 / "guis" / "menu" / "multiplayer.rui",
+    "createserver": PAK0 / "guis" / "menu" / "createserver.rui",
+    "joingame": PAK0 / "guis" / "menu" / "joingame.rui",
+    "audio": PAK0 / "guis" / "menu" / "settings" / "audio.rui",
+    "game": PAK0 / "guis" / "menu" / "settings" / "game.rui",
+    "system": PAK0 / "guis" / "menu" / "settings" / "system.rui",
+    "controls": PAK0 / "guis" / "menu" / "settings" / "controls.rui",
+    "settings": PAK0 / "guis" / "menu" / "settings.rui",
+    "mp_escape": PAK0 / "guis" / "menu" / "mp_escape.rui",
+    "mp_welcome": PAK0 / "guis" / "menu" / "mp_welcome.rui",
+    "mp_summary": PAK0 / "guis" / "menu" / "mp_summary.rui",
+    "mp_buy": PAK0 / "guis" / "menu" / "mp_buy.rui",
+    "arena_pause": PAK0 / "guis" / "menu" / "arena_pause.rui",
 }
 
 U = 1.5            # dp per stock source unit at the 720 dp canvas
@@ -76,6 +85,7 @@ RAIL_DARK = "#CCCC51"
 RAIL_CARD = "#A0A040"
 GLOW = "#616F26"
 GLOW_MODAL = "#454E1B"   # popup_bg plateau (Appendix B.1)
+ENERGY_HOT = "#EEF2A2"   # the pop-up's running pulses: the rail's #CCCC51, hot
 RIM = "#626934"
 PLINTH = "#3E4A21"
 PROGRESS = "#E06C00"
@@ -117,6 +127,15 @@ def image(source: str) -> dict:
 
 def transform(tx: float = 0, ty: float = 0, sx: float = 1, sy: float = 1) -> dict:
     return {"type": "transform", "unit": "dp", "value": [round(tx, 3), round(ty, 3), sx, sy, 0]}
+
+
+def pop(width: float, tx: float = 0, ty: float = 0) -> dict:
+    """A hot plate label's 3 % pop, held at its leading edge. The scale is
+    about the label box's middle, so alone it ran the first letter 1.5 % of
+    the box's width back over the plate's corner marker (user note,
+    11 November 2026); this moves the box that far on, and the label grows
+    away from the marker. `width` is the label box's, in dp."""
+    return transform(tx=tx + width * 0.015, ty=ty, sx=1.03, sy=1.03)
 
 
 def absolute(left=None, top=None, width=None, height=None, right=None, bottom=None) -> dict:
@@ -189,6 +208,499 @@ def walk_nodes(node: dict):
     yield node
     for child in node.get("children", ()):
         yield from walk_nodes(child)
+
+
+TEXT_STATE = "view.text"   # the runtime's view source: the text size it applies to font lengths, 1 to 2
+TEXT_LENGTHS = ("font-size", "line-height", "letter-spacing")   # the lengths the runtime grows by the text size itself
+
+
+def fixed_text(doc: "Document", node: dict) -> None:
+    """Text in fixed chrome (a prompt bar's key caps, a tab strip's slots, a
+    plate's label) keeps its authored size at every text size: each font
+    length under `node` divides the text size the runtime multiplies it by,
+    unless something already binds or animates it."""
+    doc.state[TEXT_STATE] = {"type": "number", "initial": 1, "view": "text"}
+    owned = {(binding["node"], binding["property"]) for binding in doc.bindings}
+    owned.update((entry["node"], entry["property"]) for timeline in doc.timelines.items for entry in timeline["tracks"])
+    for item in walk_nodes(node):
+        for key in TEXT_LENGTHS:
+            found = item.get("properties", {}).get(key)
+            if not found or found.get("type") != "length" or found.get("unit") != "dp" or (item["id"], key) in owned:
+                continue
+            doc.bind(f"text.{item['id']}.{key}", item["id"], key, {"op": "/", "args": [found["value"], {"state": TEXT_STATE}]})
+
+
+# Section 2's text-scale contract on the page-level menus: titles and the
+# labels of plates, plinths, prompt bars and card headings name furniture and
+# keep their size (fixed_text); descriptions, message lines, dialog bodies and
+# a card's details are content, whose boxes grow with the text above 100 %.
+# Every binding below gives its node's authored value at 100 %, so those
+# documents present as they did (check_text_bindings).
+TEXT = {"state": TEXT_STATE}
+LARGER = {"op": ">", "args": [TEXT, 1]}
+
+
+def text_source(doc: "Document") -> dict:
+    """The document's view.text source, declared once; its value."""
+    doc.state[TEXT_STATE] = {"type": "number", "initial": 1, "view": "text"}
+    return TEXT
+
+
+def text_times(value):
+    """`value` (dp, or an expression) times the text size."""
+    return {"op": "*", "args": [value, TEXT]}
+
+
+def text_sum(*terms):
+    """The sum of numbers and expressions, the numbers folded into one."""
+    constant = sum(term for term in terms if isinstance(term, (int, float)))
+    parts = [term for term in terms if not isinstance(term, (int, float))]
+    result = constant if not parts or constant else None
+    for part in parts:
+        result = part if result is None else {"op": "+", "args": [result, part]}
+    return result
+
+
+def text_buckets(values: dict) -> dict:
+    """A text size's value from `values` {1.5: a, 2: b}: a up to 150 %, b
+    above it, the larger size's line counts covering every size between."""
+    return {"op": "select", "args": [{"op": ">", "args": [TEXT, 1.5]}, values[2], values[1.5]]}
+
+
+def per_language(doc: "Document", values: dict):
+    """`values[language]` for the running language (sys_lang), the largest
+    of them for any other, as the plinth's width is chosen."""
+    if "language" not in doc.state:
+        doc.state["language"] = {"type": "string", "initial": "", "cvar": "sys_lang"}
+    widest = max(values.values())
+    result = widest
+    for language in sorted(values, reverse=True):
+        if values[language] != widest:
+            result = {"op": "select", "args": [{"op": "==", "args": [{"state": "language"}, language]}, values[language], result]}
+    return result
+
+
+def text_lines(face: str, text: str, size: float, width: float) -> int:
+    """Lines `text` takes at `width` dp, broken at spaces as the host breaks it."""
+    lines, current = 1, ""
+    for word in text.split(" "):
+        candidate = f"{current} {word}" if current else word
+        if current and text_width(face, candidate, size) > width:
+            lines, current = lines + 1, word
+        else:
+            current = candidate
+    return lines
+
+
+def wrapped_lines(keys, face: str, size: float, width: float) -> dict:
+    """{language: {1: lines, 1.5: lines, 2: lines}}: the most lines any of
+    `keys` takes at `width` dp in each shipped language at 100, 150 and 200 %
+    text."""
+    texts = [merged_text(key) for key in keys]
+    return {language: {scale: max(text_lines(face, found.get(language) or found["english"], size * scale, width) for found in texts)
+                       for scale in (1, 1.5, 2)} for language in LANGUAGES}
+
+
+def evaluate(expression, state: dict):
+    """A binding expression's value for `state` (check_text_bindings)."""
+    if not isinstance(expression, dict):
+        return expression
+    if "state" in expression:
+        return state[expression["state"]]
+    args = [evaluate(arg, state) for arg in expression["args"]]
+    op = expression["op"]
+    if op == "select":
+        return args[1] if args[0] else args[2]
+    if op == "!":
+        return not args[0]
+    operations = {"+": lambda a, b: a + b, "-": lambda a, b: a - b, "*": lambda a, b: a * b, "/": lambda a, b: a / b,
+                  "min": min, "max": max, "==": lambda a, b: a == b, "!=": lambda a, b: a != b, "<": lambda a, b: a < b,
+                  "<=": lambda a, b: a <= b, ">": lambda a, b: a > b, ">=": lambda a, b: a >= b,
+                  "&&": lambda a, b: a and b, "||": lambda a, b: a or b}
+    return operations[op](*args)
+
+
+DETAIL_CEILING = 60.0    # u: a page's content column rises no higher, under the docked top band
+DETAIL_FLOOR = 420.0     # u: and runs down to here, over the docked bottom band's edge
+DETAIL_LEFT = 395.0      # u: the stock content column's leading edge
+DETAIL_WIDE = 224.0      # u: from 395 u to the 4:3 view's 32 dp margin
+
+
+def reflow_details(doc: "Document", details: dict, keys) -> None:
+    """A page's content column (section 9) above 100 % text: its description
+    (each of `details`' labels, one of `keys` showing) widens to the 4:3
+    view's margin and its lines grow with the text. The column keeps its
+    place beside the first plate while its lines fit above the docked bottom
+    band, and otherwise rises as far as the running language needs, never
+    past the docked top band. Generation fails where a shipped language's
+    description would outgrow that. `details` may be the description's own
+    label, in a column that starts elsewhere than 395 u (the campaign's
+    difficulty): it runs on to the same margin."""
+    props = details["properties"]
+    top, width, height = props["top"]["value"], props["width"]["value"], props["height"]["value"]
+    labels = [details] if details.get("type") == "text" else [child for child in details["children"] if child.get("type") == "text"]
+    style = labels[0]["properties"]
+    face, size, line = style["font-family"]["value"], style["font-size"]["value"], style["line-height"]["value"]
+    wide, floor, ceiling = U * (DETAIL_LEFT + DETAIL_WIDE) - props["left"]["value"], U * DETAIL_FLOOR, U * DETAIL_CEILING
+    counts = wrapped_lines(keys, face, size, wide)
+    for language, found in counts.items():
+        if found[2] * line * 2 > floor - ceiling:
+            raise SystemExit(f"{doc.ident}: a description in {language} needs {found[2]} lines at 200 % text, more than the column holds")
+    lines = text_buckets({scale: per_language(doc, {language: found[scale] for language, found in counts.items()}) for scale in (1.5, 2)})
+    text_source(doc)
+    risen = {"op": "min", "args": [top, {"op": "-", "args": [floor, text_times({"op": "*", "args": [lines, line]})]}]}
+    tall = {"op": "-", "args": [floor, risen]}
+    for node in [details, *(label for label in labels if label is not details)]:
+        ident, own = node["id"], node["properties"]
+        if node is details:
+            doc.bind(f"text.{ident}.top", ident, "top", {"op": "select", "args": [LARGER, risen, own["top"]["value"]]})
+        doc.bind(f"text.{ident}.width", ident, "width", {"op": "select", "args": [LARGER, wide, own["width"]["value"]]})
+        doc.bind(f"text.{ident}.height", ident, "height", {"op": "select", "args": [LARGER, tall, own["height"]["value"]]})
+    # Where the column starts above 100 % text, for what stands over it.
+    return {"op": "select", "args": [LARGER, risen, top]}
+
+
+# A page section's summary (section 13.7: a section that leads deeper
+# summarizes itself in the content column, with a levelshot where one fits,
+# until Accept opens it): its sentence in the description's place and, where
+# the session publishes one, a levelshot over the column. The picture is
+# 4:3 like the levelshots, 8 u over the column, under the docked top band.
+SUMMARY_SHOT = (395.0, 77.0, 140.0, 105.0)   # u: left, top, width, height
+# The sections' sentences, in every shipped language.
+SUMMARY_CAMPAIGN, SUMMARY_ARENA = "#str_231552", "#str_231553"
+SUMMARY_JOIN, SUMMARY_CREATE, SUMMARY_DEMOS, SUMMARY_SETUP = "#str_231554", "#str_231555", "#str_231556", "#str_231557"
+SUMMARY_CONTROLS, SUMMARY_GAME, SUMMARY_DISPLAY, SUMMARY_AUDIO = "#str_231571", "#str_231572", "#str_231573", "#str_231574"
+SUMMARY_NEWGAME, SUMMARY_CHAPTERS = "#str_231575", "#str_231576"
+
+
+# The section the pointer is over, else the focused one, as the runtime writes
+# it (the document's detail definition, without a card): its index, or -1.
+SUMMARY_STATE = "summary.section"
+
+
+def summary_id(ident: str) -> str:
+    return f"summary-{ident}"
+
+
+def section_summaries(doc: Document, details: dict, sections: list) -> tuple:
+    """Each of `sections` (plate ident, sentence key, the state naming its
+    levelshot or None) gets its summary: a label in `details`, laid as the
+    description is, and where it has a levelshot a picture over the column.
+    A control's feedback reaches only its own subtree, so the plates name
+    their sections (`summary_subject`) and the runtime writes the subject's
+    to SUMMARY_STATE: its summary shows, and the description (each of the
+    column's labels, as many as the page has) shows for any other plate, or
+    with no subject. Returns the summary keys, for the column's fit and
+    reflow, and the pictures' groups, which `reflowed` (reflow_details'
+    result) and the tall view keep clear of the text."""
+    from retained_saves import picture_frame
+    doc.state[SUMMARY_STATE] = {"type": "number", "initial": -1}
+    doc.detail = {"state": SUMMARY_STATE, "none": -1}
+
+    def shown(index: int) -> dict:
+        return {"op": "select", "args": [{"op": "==", "args": [{"state": SUMMARY_STATE}, index]}, 1, 0]}
+    descriptions = [child for child in details["children"] if child.get("type") == "text"]
+    for description in descriptions:
+        description["properties"]["opacity"] = number(1)
+        doc.bind(f"{description['id']}.opacity", description["id"], "opacity", shown(-1))
+    # Laid as the first is, shown whatever shows it.
+    style = {key: value for key, value in descriptions[0]["properties"].items() if key not in ("text", "display")}
+    shots = []
+    for index, (ident, key, shot_state) in enumerate(sections):
+        details["children"].append(label(summary_id(ident), key, {**style, "opacity": number(0)}))
+        doc.bind(f"{summary_id(ident)}.opacity", summary_id(ident), "opacity", shown(index))
+        if shot_state:
+            doc.state[shot_state] = {"type": "string", "initial": ""}
+            left, top, width, height = SUMMARY_SHOT
+            # A save's 4:3 picture or a levelshot, a square texture of one: either fills the 4:3 frame.
+            frame = picture_frame(f"{summary_id(ident)}-shot", left, top, width, height, fit="fill")
+            shots.append(group(f"{summary_id(ident)}-shots", {**absolute(left=0, top=0, width=CANVAS_W, height=720),
+                                                                "opacity": number(0), "pointer-events": keyword("none")}, frame))
+            doc.bind(f"{summary_id(ident)}-shots.opacity", f"{summary_id(ident)}-shots", "opacity", shown(index))
+            doc.bind(f"{summary_id(ident)}-shot.image", f"{summary_id(ident)}-shot", "image", {"state": shot_state})
+    return [key for _, key, _ in sections], shots
+
+
+def summary_subject(ident: str, sections: list) -> int | None:
+    """The detail a section's plate names: its index in `sections`."""
+    return next((index for index, (section, _key, _shot) in enumerate(sections) if section == ident), None)
+
+
+def fit_summary_shots(doc: Document, shots: list, sections: list, reflowed) -> None:
+    """A section's levelshot shows while the session names one, while the
+    column's text, grown, stays clear of it, and never in a tall view, where
+    the column stands under the plates."""
+    _left, top, _width, height = SUMMARY_SHOT
+    clear = {"op": ">=", "args": [reflowed, U * (top + height + 8)]}
+    for node, (ident, _key, shot_state) in zip(shots, [s for s in sections if s[2]]):
+        named = {"op": "!=", "args": [{"state": shot_state}, ""]}
+        node["properties"]["display"] = keyword("none")
+        doc.bind(f"{node['id']}.display", node["id"], "display",
+                 {"op": "select", "args": [{"op": "&&", "args": [named, clear]}, "block", "none"]})
+        tall_bind(doc, node, "display", "none")
+
+
+# Tall views of the menu levels (sections 3 and 13.3, "adapt, don't shrink"):
+# in a tall view (the runtime's view.aspect source) a page stands its parts
+# one under the other in a single column across the 960 dp canvas, scaled
+# together as large as the view's height between the bands allows, up to
+# TALL_MOST, instead of shrinking the 4:3 composition into a band. TALL is the
+# 3:4 condition of the arrangements that grow a fixed amount; a menu level's
+# column, which scales to the room, takes its own condition (tall_condition):
+# any portrait view in which the column reads at least at its landscape size.
+ASPECT_STATE = "view.aspect"
+TALL_ASPECT, PORTRAIT_ASPECT = 0.76, 1.0
+TALL = {"op": "<", "args": [{"state": ASPECT_STATE}, TALL_ASPECT]}
+TALL_MOST = 1.6                       # the wordmark and the plates' labels across the canvas
+VIEW_HEIGHT = {"op": "/", "args": [CANVAS_W, {"state": ASPECT_STATE}]}   # dp: a view narrower than 4:3 keeps the canvas 960 dp wide
+TALL_MARGIN = 66.0                    # dp: the column's trailing margin, the plates' label inset on the leading side
+
+
+def tall_source(doc: "Document") -> dict:
+    """The document's view.aspect source, declared once; its tall condition."""
+    doc.state[ASPECT_STATE] = {"type": "number", "initial": round(4 / 3, 4), "view": "aspect"}
+    return tall_condition(doc)
+
+
+def tall_condition(doc: "Document") -> dict:
+    """The document's own tall condition, every binding's one object: 3:4 and
+    taller until tall_column raises it (tall_fits)."""
+    if getattr(doc, "tall", None) is None:
+        doc.tall = {"op": "<", "args": [{"state": ASPECT_STATE}, TALL_ASPECT]}
+        doc.tall_fits = []
+    return doc.tall
+
+
+def tall_fits(doc: "Document", height: float) -> None:
+    """A column `height` dp tall, bands included, at its landscape size: the
+    document stands in its column in any portrait view tall enough for that
+    (a view of 3:4 and taller in any case), the least of its columns'."""
+    condition = tall_condition(doc)
+    doc.tall_fits.append(CANVAS_W / height)
+    condition["args"][1] = round(max(TALL_ASPECT, min(PORTRAIT_ASPECT, *doc.tall_fits)), 4)
+
+
+def is_tall(condition) -> bool:
+    """A tall view's condition, the fixed 3:4 one or a document's own."""
+    return (isinstance(condition, dict) and condition.get("op") == "<" and len(condition.get("args", ())) == 2 and
+            condition["args"][0] == {"state": ASPECT_STATE})
+
+
+def tall_bind(doc: "Document", node: dict, key: str, tall) -> None:
+    """`node`'s `key` in a tall view: `tall`, or `tall(value)` of what it is
+    in any other view (its binding's value, else its authored value), which
+    it keeps there."""
+    for binding in doc.bindings:
+        if binding["node"] == node["id"] and binding["property"] == key:
+            value = binding["value"]
+            if isinstance(value, dict) and value.get("op") == "select" and is_tall(value["args"][0]):
+                value = value["args"][2]       # a later tall value replaces an earlier one
+            binding["value"] = {"op": "select", "args": [tall_condition(doc), tall(value) if callable(tall) else tall, value]}
+            return
+    authored = node["properties"][key]["value"]
+    doc.bind(f"tall.{node['id']}.{key}", node["id"], key,
+             {"op": "select", "args": [tall_condition(doc), tall(authored) if callable(tall) else tall, authored]})
+
+
+def tall_scale(doc: "Document", node: dict, scale, own: tuple = ()) -> None:
+    """Every dp length under `node` (its descendants, and its own `own`
+    lengths) times `scale` in a tall view, text sizes included, but for those
+    a timeline animates or the runtime writes. Vector art in a dp box keeps
+    its box and takes the scale as a transform (an identity transform in any
+    other view, so its art draws exactly as before); in a box of percentages
+    its art turns to fractions of the box, to follow it."""
+    from retained_settings_rows import _runtime_owned
+    skipped = {(entry["node"], entry["property"]) for timeline in doc.timelines.items for entry in timeline["tracks"]}
+    _runtime_owned(node, skipped)
+    bound = {(binding["node"], binding["property"]) for binding in doc.bindings}
+
+    def current(item: dict, key: str):
+        return next((binding["value"] for binding in doc.bindings if binding["node"] == item["id"] and binding["property"] == key),
+                    item["properties"][key]["value"])
+
+    def tall_or(value, rest):
+        return {"op": "select", "args": [tall_condition(doc), value, rest]}
+
+    def walk(item: dict, parent: tuple) -> None:
+        props = item.get("properties", {})
+        size = []
+        for key, extent in (("width", parent[0]), ("height", parent[1])):
+            found = props.get(key) or {}
+            unit = found.get("unit") if found.get("type") == "length" else None
+            size.append(found["value"] if unit == "dp" else found["value"] * extent / 100 if unit == "%" and extent else None)
+        kept = set()
+        if item is not node and item.get("type") == "vector" and size[0] and size[1]:
+            boxed = all(props[key].get("unit") == "dp" for key in ("width", "height"))
+            if boxed and "transform" not in props and (item["id"], "transform") not in skipped:
+                # Scaling acts about the box's centre: its leading and top
+                # edges stay where the scaled left and top put them.
+                half = [{"op": "*", "args": [{"op": "-", "args": [scale, 1]}, {"op": "*", "args": [0.5, current(item, key)]}]}
+                        for key in ("width", "height")]
+                props["transform"] = transform()
+                doc.bind(f"tall.{item['id']}.transform", item["id"], "transform",
+                         [tall_or(half[0], 0), tall_or(half[1], 0), tall_or(scale, 1), tall_or(scale, 1), 0])
+                kept = {"width", "height"}
+            else:
+                in_fractions(item, *size)
+        for key, found in list(props.items()):
+            # A zero length scales only where a text binding moves it.
+            moved = found.get("value") or (item["id"], key) in bound
+            if (found.get("type") == "length" and found.get("unit") == "dp" and moved and (item["id"], key) not in skipped
+                    and key not in kept and (item is not node or key in own or key in TEXT_LENGTHS)):
+                tall_bind(doc, item, key, lambda value: {"op": "*", "args": [scale, value]})
+        for child in item.get("children", []):
+            walk(child, tuple(size))
+    walk(node, (None, None))
+
+
+def in_fractions(node: dict, width: float, height: float) -> None:
+    """A vector's art in fractions of its `width` x `height` box, unrounded,
+    so that it scales with the box and stands exactly where it did in it."""
+    def convert(value, extent):
+        if isinstance(value, (int, float)):
+            return {"fraction": value / extent}
+        if isinstance(value, dict) and "dp" in value:
+            return {"fraction": value.get("fraction", 0) + value["dp"] / extent}
+        return value
+
+    def point(at):
+        return [convert(at[0], width), convert(at[1], height)]
+    for drawn in node.get("paths", []):
+        for command in drawn["commands"]:
+            if "points" in command:
+                command["points"] = [point(at) for at in command["points"]]
+        for paint in (drawn.get("fill"), (drawn.get("stroke") or {}).get("paint")):
+            if paint and paint.get("type") == "linear":
+                paint["from"], paint["to"] = point(paint["from"]), point(paint["to"])
+
+
+def tall_dialog(doc: "Document", modal: dict, scale: float = TALL_MOST) -> None:
+    """A confirmation (confirmation()) in a tall view: `scale` times its size,
+    centred where it was, so it reads at the column's scale."""
+    dialog = next(node for node in walk_nodes(modal) if node["id"] == f"{modal['id']}-dialog")
+    props = dialog["properties"]
+    width, height, top = props["width"]["value"], props["height"]["value"], props["top"]["value"]
+    grown = next((binding["value"] for binding in doc.bindings if binding["node"] == dialog["id"] and binding["property"] == "height"), height)
+    tall_scale(doc, dialog, scale)
+    tall_bind(doc, dialog, "left", round((CANVAS_W - width * scale) / 2, 4))
+    tall_bind(doc, dialog, "width", round(width * scale, 4))
+    tall_bind(doc, dialog, "height", {"op": "*", "args": [scale, grown]})
+    tall_bind(doc, dialog, "top", text_sum(top + height / 2, {"op": "*", "args": [-scale / 2, grown]}))
+
+
+def tall_canvas(doc: "Document", node: dict) -> None:
+    """A canvas group that fit_narrow centres on the view's middle runs the
+    view's full height in a tall view, so its parts take view coordinates."""
+    doc.bind(f"tall.{node['id']}.margin-top", node["id"], "margin-top",
+             {"op": "select", "args": [tall_condition(doc), {"op": "/", "args": [-CANVAS_W / 2, {"state": ASPECT_STATE}]}, -360]})
+    doc.bind(f"tall.{node['id']}.height", node["id"], "height", {"op": "select", "args": [tall_condition(doc), VIEW_HEIGHT, 720]})
+
+
+def tall_column(doc: "Document", parts: list, top: float, bottom: float) -> tuple:
+    """The tall column: `parts` (height, node or None for a gap) stand one
+    under the other from the band's foot at `top` dp to `bottom` dp above
+    the view's foot, centred in it. Heights are in dp at 100 % scale and may
+    follow the text size and CONTINUE; the scale S is the largest, up to
+    TALL_MOST, at which the tallest of them (200 % text) fits the view, so it
+    follows the view alone. Binds each node's top; returns S and each part's
+    top, in view dp."""
+    tall_source(doc)
+    room = text_sum(VIEW_HEIGHT, -(top + bottom))
+    height = text_sum(*[part_height for part_height, _ in parts])
+    tallest = max(evaluate(height, {TEXT_STATE: 2, "menu_continue": shown}) for shown in (False, True))
+    tall_fits(doc, tallest + top + bottom)
+    scale = {"op": "min", "args": [TALL_MOST, {"op": "/", "args": [room, round(tallest, 4)]}]}
+    y = text_sum(top, {"op": "*", "args": [0.5, {"op": "-", "args": [room, {"op": "*", "args": [scale, height]}]}]})
+    tops = []
+    for part_height, part in parts:
+        tops.append(y)
+        if part is not None:
+            tall_bind(doc, part, "top", y)
+        y = text_sum(y, {"op": "*", "args": [scale, part_height]})
+    return scale, tops
+
+
+def tall_text_height(doc: "Document", keys, face: str, size: float, line: float, width: float):
+    """The dp a text of `keys` needs at 100 % scale in `width` dp, at the
+    running text size: the most lines any shipped language takes, at 100,
+    150 or 200 % text (a larger size's count covering the sizes below it)."""
+    counts = {scale: max(found[scale] for found in wrapped_lines(keys, face, size, width).values()) for scale in (1, 1.5, 2)}
+    lines = {"op": "select", "args": [{"op": ">", "args": [TEXT, 1.5]}, counts[2],
+                                      {"op": "select", "args": [{"op": ">", "args": [TEXT, 1]}, counts[1.5], counts[1]]}]}
+    text_source(doc)
+    return text_times({"op": "*", "args": [lines, line]})
+
+
+def tall_page(doc: "Document", canvas: dict, navigation: dict, details: dict, keys) -> None:
+    """A menu level with a content column (SETTINGS, Single Player, Campaign,
+    Multiplayer) in a tall view: its plates at the column's scale across the
+    canvas, the description under them over the rest of its width, both in
+    the room between the docked bands."""
+    tall_canvas(doc, canvas)
+    labels = [child for child in details["children"] if child.get("type") == "text"]
+    style = labels[0]["properties"]
+    face, size, line = style["font-family"]["value"], style["font-size"]["value"], style["line-height"]["value"]
+    # The description's width at the largest scale, in 100 % dp.
+    narrowest = (CANVAS_W - TALL_MARGIN * (1 + TALL_MOST)) / TALL_MOST
+    plates = sum(child["properties"]["height"]["value"] for child in navigation["children"])
+    described = tall_text_height(doc, keys, face, size, line, narrowest)
+    scale, _ = tall_column(doc, [(plates, navigation), (24, None), (described, details)], TALL_PAGE_TOP, TALL_PAGE_BOTTOM)
+    tall_scale(doc, navigation, scale)
+    tall_bind(doc, navigation, "width", {"op": "*", "args": [scale, navigation["properties"]["width"]["value"]]})
+    width = text_sum(CANVAS_W - TALL_MARGIN, {"op": "*", "args": [-TALL_MARGIN, scale]})
+    for node in [details, *labels]:
+        tall_bind(doc, node, "width", width)
+        tall_bind(doc, node, "height", {"op": "*", "args": [scale, described]})
+    tall_bind(doc, details, "left", {"op": "*", "args": [TALL_MARGIN, scale]})
+    for node in labels:
+        for key in ("font-size", "line-height"):
+            tall_bind(doc, node, key, {"op": "*", "args": [scale, node["properties"][key]["value"]]})
+
+
+TALL_PAGE_TOP, TALL_PAGE_BOTTOM = 110.0, 100.0   # dp: under the docked top band's title, over the docked bottom band
+
+
+def check_text_bindings(result: dict) -> None:
+    """Fail generation unless every binding that reads the text size gives
+    its node's authored value at 100 % in a view of 4:3 and wider, in every
+    shipped language and for either value of each boolean state it reads."""
+    nodes = {node["id"]: node for node in walk_nodes(result["root"])}
+    declared = result.get("state", {})
+
+    def reads(expression, found: set) -> set:
+        if isinstance(expression, dict):
+            if "state" in expression:
+                found.add(expression["state"])
+            for arg in expression.get("args", []):
+                reads(arg, found)
+        return found
+    def landscape(expression):
+        # The value in a view of 4:3 and wider: a tall view's branch aside.
+        if isinstance(expression, dict) and expression.get("op") == "select" and is_tall(expression["args"][0]):
+            return landscape(expression["args"][2])
+        if isinstance(expression, dict) and "args" in expression:
+            return {**expression, "args": [landscape(arg) for arg in expression["args"]]}
+        if isinstance(expression, list):
+            return [landscape(arg) for arg in expression]
+        return expression
+    for binding in result.get("bindings", []):
+        value = landscape(binding["value"])
+        names = reads(value, set())
+        if TEXT_STATE not in names:
+            continue
+        authored = nodes[binding["node"]]["properties"].get(binding["property"])
+        if authored is None:
+            raise SystemExit(f"{result['id']}: {binding['id']} binds {binding['property']} without an authored value")
+        flags = sorted(name for name in names if declared.get(name, {}).get("type") == "boolean")
+        for language in LANGUAGES:
+            for mask in range(1 << len(flags)):
+                state = {name: declared[name]["initial"] for name in names if name in declared}
+                state.update({TEXT_STATE: 1, "language": language})
+                state.update({name: bool(mask >> index & 1) for index, name in enumerate(flags)})
+                found = evaluate(value, state)
+                expected = authored["value"]
+                if found != expected:
+                    raise SystemExit(f"{result['id']}: {binding['id']} gives {found!r} at 100 % text, not the authored {expected!r}")
 
 
 def vector(ident: str, props: dict, paths: list, children=(), **extra) -> dict:
@@ -341,6 +853,8 @@ class Document:
         self.actions: dict = {}
         self.events: dict = {}
         self.bindings: list = []
+        # Vector art several nodes draw (a vector node's "symbol" names one): ID -> paths.
+        self.symbols: dict = {}
         # The document's detail card (state, card, none): see Document.h's DetailSpec.
         self.detail: dict | None = None
 
@@ -369,7 +883,7 @@ class Document:
         return ids
 
     def build(self, root: dict, extras: dict | None = None) -> dict:
-        result = {"format": "openq4-ui", "version": 1, "id": self.ident, "canvas": {"height": 720}}
+        result = {"format": "retained-ui", "version": 1, "id": self.ident, "canvas": {"height": 720}}
         if self.state:
             result["state"] = self.state
         if self.actions:
@@ -380,6 +894,8 @@ class Document:
             result["bindings"] = self.bindings
         if self.detail:
             result["detail"] = self.detail
+        if self.symbols:
+            result["symbols"] = self.symbols
         result["timelines"] = self.timelines.items
         result["root"] = root
         if extras:
@@ -391,13 +907,14 @@ NAV_LEAD = 900.0  # a navigation button starts this far left of the canvas, past
 
 
 def navigation_plate(doc: Document, ident: str, key: str, *, action: str | None = None,
-                     event: str | None = None, detail: dict | None = None) -> dict:
+                     event: str | None = None, detail: dict | None = None, subject: int | None = None) -> dict:
     """A dark navigation plate that bleeds off the leading edge (section 9):
     b1_dark drawn at 413x52 u on a 30 u pitch, its visible band rows 16-45 of
     64, opaque to 44 %, half at 62 %, gone by 88 % of the width (Appendix B.1);
     the corner marker at 32 u and a Marine 24 dp label at 44 u. The whole
     30 u pitch is the target, from the view's leading edge to 357 u. `detail`
-    is the item's message-line explanation, shown while it has hover or focus."""
+    is the item's message-line explanation, shown while it has hover or focus;
+    `subject` the detail it names, a page section's (section_summaries)."""
     lead = NAV_LEAD
     width = lead + 357 * U
     x0 = lead                                     # canvas x = 0 in button coordinates
@@ -444,13 +961,13 @@ def navigation_plate(doc: Document, ident: str, key: str, *, action: str | None 
                                 (f"{ident}-label", "color", colour([1, 1, 1, 0.8])), (f"{ident}-label", "transform", transform())], False),
         "hover": with_detail([(f"{ident}-plate", "opacity", number(0.8)), (f"{ident}-marker", "opacity", number(0)),
                               (f"{ident}-marker-hot", "opacity", number(1)), (f"{ident}-focus", "opacity", number(0)),
-                              (f"{ident}-label", "color", colour(rgb(ORANGE))), (f"{ident}-label", "transform", transform(sx=1.03, sy=1.03))], True),
+                              (f"{ident}-label", "color", colour(rgb(ORANGE))), (f"{ident}-label", "transform", pop(U * 314))], True),
         "focus": with_detail([(f"{ident}-plate", "opacity", number(0.8)), (f"{ident}-marker", "opacity", number(0)),
                               (f"{ident}-marker-hot", "opacity", number(1)), (f"{ident}-focus", "opacity", number(1)),
-                              (f"{ident}-label", "color", colour(rgb(ORANGE))), (f"{ident}-label", "transform", transform(sx=1.03, sy=1.03))], True),
+                              (f"{ident}-label", "color", colour(rgb(ORANGE))), (f"{ident}-label", "transform", pop(U * 314))], True),
         "pressed": with_detail([(f"{ident}-plate", "opacity", number(1)), (f"{ident}-marker", "opacity", number(0)),
                                 (f"{ident}-marker-hot", "opacity", number(1)), (f"{ident}-focus", "opacity", number(1)),
-                                (f"{ident}-label", "color", colour(rgb(ORANGE))), (f"{ident}-label", "transform", transform(tx=1, ty=1, sx=1.03, sy=1.03))], True),
+                                (f"{ident}-label", "color", colour(rgb(ORANGE))), (f"{ident}-label", "transform", pop(U * 314, 1, 1))], True),
         "disabled": with_detail([(f"{ident}-plate", "opacity", number(0.4)), (f"{ident}-marker", "opacity", number(0.4)),
                                  (f"{ident}-marker-hot", "opacity", number(0)), (f"{ident}-focus", "opacity", number(0)),
                                  (f"{ident}-label", "color", colour([1, 1, 1, 0.4])), (f"{ident}-label", "transform", transform())], False),
@@ -460,6 +977,11 @@ def navigation_plate(doc: Document, ident: str, key: str, *, action: str | None 
         control["action"] = action
     else:
         control["event"] = event
+    if subject is not None:
+        control["detail"] = subject
+    # The label keeps its size in the plate's band on the stock 30 u pitch
+    # at any text size, as the title it carries into does.
+    fixed_text(doc, text_node)
     return group(ident, {"position": keyword("relative"), "display": keyword("block"),
                          "margin-left": length(-lead), "width": length(width), "height": length(30 * U)},
                  parts, control=control)
@@ -473,15 +995,15 @@ def message_line(ident: str, offset_u: float, children: list) -> dict:
                          "opacity": number(0), "pointer-events": keyword("none")}, children)
 
 
-def link(doc: Document, ident: str, key: str, *, action: str | None = None, event: str | None = None) -> dict:
-    """A secondary link on the plinth (section 9): Marine 16 dp at 0.50 behind
-    a 4.5 u marker at 0.40; hover and focus turn both orange."""
+def link(doc: Document, ident: str, key: str, *, action: str | None = None, event: str | None = None, size: float = 16) -> dict:
+    """A secondary link on the plinth (section 9): Marine 16 dp (or `size`) at
+    0.50 behind a 4.5 u marker at 0.40; hover and focus turn both orange."""
     marker = vector(f"{ident}-marker", {**absolute(left=0, top=0, width=U * 7, height=U * 17), "opacity": number(0.4)}, [
         marker_path("mark", 0, U * 7.25, U * 4.5, rgb(MARKER))])
     hot = vector(f"{ident}-marker-hot", {**absolute(left=0, top=0, width=U * 7, height=U * 17), "opacity": number(0)}, [
         marker_path("mark", 0, U * 7.25, U * 4.5, rgb(ORANGE))])
     text_node = label(f"{ident}-label", key, {"position": keyword("relative"), "display": keyword("block"),
-        "margin-left": length(U * 7), **typeface("marine", 16, U * 17, [1, 1, 1, 0.5]), "white-space": keyword("nowrap")})
+        "margin-left": length(U * 7), **typeface("marine", size, U * 17, [1, 1, 1, 0.5]), "white-space": keyword("nowrap")})
     ids = doc.states(ident, {
         "default": [(f"{ident}-marker", "opacity", number(0.4)), (f"{ident}-marker-hot", "opacity", number(0)), (f"{ident}-label", "color", colour([1, 1, 1, 0.5]))],
         "hover": [(f"{ident}-marker", "opacity", number(0)), (f"{ident}-marker-hot", "opacity", number(1)), (f"{ident}-label", "color", colour(rgb(ORANGE)))],
@@ -494,6 +1016,7 @@ def link(doc: Document, ident: str, key: str, *, action: str | None = None, even
         control["action"] = action
     else:
         control["event"] = event
+    fixed_text(doc, text_node)   # the link keeps its size on the plinth
     return group(ident, {"position": keyword("relative"), "display": keyword("block"),
                          "height": length(U * 17), "margin-right": length(U * 14)},
                  [marker, hot, text_node], control=control)
@@ -529,6 +1052,227 @@ def plinth_widths(keys: tuple, width: float, lead: float, trail_cut: float) -> d
         if needed > width + 1:
             widths[language] = needed
     return widths
+
+
+def fit_narrow(result: dict, pages: bool = False, stretch: tuple = ()) -> dict:
+    """Section 9's 4:3 composition in a view narrower than 4:3 (5:4,
+    portrait), as the campaign pages fit it (retained_menu_levels.fit_page):
+    the canvas shrinks to the view's width (canvas.minWidth 960), each canvas
+    group (centred on the view at 960x720 dp) but the title slot's centres
+    vertically, and the bottom band and a prompt bar outside the canvas groups
+    keep the view's bottom edge. In a
+    view of 4:3 or wider every one of these is unchanged.
+
+    With `pages` (a page whose prompt bar and bottom-band controls sit in its
+    canvas group) the canvas groups instead run the view's full height: each
+    control or part they place directly, or through full-size groups, centres
+    by its own offset from the canvas's middle; one that lies in the top band
+    (above 80 dp, as Demos' title) keeps the view's top edge and one that
+    starts in the bottom band (from 640 dp) keeps its distance from the
+    view's bottom, so the bar stays on the bottom band. A detail card keeps
+    its place: the runtime sets it beside its subject.
+
+    With `stretch` (a page's scrolling list, by its viewport's id) a view
+    taller than the canvas (5:4, portrait) gives its extra height to the
+    list rather than to empty space around a centred page: the list and its
+    scrollbar keep their top and run to their distance from the view's
+    bottom, the parts that start above the list's foot keep the view's top,
+    and the parts below it keep its bottom. At 720 dp tall nothing moves."""
+    def value(props: dict, key: str):
+        found = props.get(key)
+        return (found.get("value"), found.get("unit")) if isinstance(found, dict) else None
+
+    detail = (result.get("detail") or {}).get("card")
+
+    def find(node: dict, wanted: str):
+        if node.get("id") == wanted:
+            return node
+        return next((found for child in node.get("children", []) if (found := find(child, wanted)) is not None), None)
+
+    def scrollbars(node: dict) -> list:
+        control = node.get("control") or {}
+        own = [node["id"]] if control.get("role") == "scrollbar" and control.get("viewport") in stretch else []
+        return own + [ident for child in node.get("children", []) for ident in scrollbars(child)]
+
+    stretchy, foot = set(), None
+    if stretch:
+        stretchy = set(stretch) | set(scrollbars(result["root"]))
+        for ident in stretch:
+            props = find(result["root"], ident)["properties"]
+            bottom = value(props, "top")[0] + value(props, "height")[0]
+            foot = bottom if foot is None else max(foot, bottom)
+
+    def place(node: dict) -> None:
+        props = node.get("properties", {})
+        if detail and node.get("id") == detail:
+            return
+        if (value(props, "left") == (0, "dp") and value(props, "top") == (0, "dp") and value(props, "width") == (100, "%") and
+                value(props, "height") == (100, "%")):
+            for child in node.get("children", []):
+                place(child)
+            return
+        top = value(props, "top")
+        if top is None or top[1] != "dp" or "bottom" in props:
+            return
+        height = value(props, "height")
+        if node.get("id") in stretchy:
+            props["bottom"] = length(round(720 - top[0] - height[0], 4))
+            props.pop("height")
+            return
+        if height is not None and height[1] == "dp" and top[0] + height[0] <= 80:
+            return
+        if foot is not None:
+            if top[0] >= foot - 0.5 and height is not None:
+                props.pop("top")
+                props["bottom"] = length(round(720 - top[0] - height[0], 4))
+            return
+        if top[0] >= 640 and value(props, "height") is not None:
+            props.pop("top")
+            props["bottom"] = length(round(720 - top[0] - props["height"]["value"], 4))
+        else:
+            props["top"] = length(50, "%")
+            props["margin-top"] = length(round(top[0] - 360, 4))
+            # A length that follows the text size (a confirmation growing with
+            # its body) moves the offset from the middle instead.
+            for binding in result.get("bindings", []):
+                if binding["node"] == node.get("id") and binding["property"] == "top":
+                    binding["property"] = "margin-top"
+                    binding["value"] = text_sum(-360, binding["value"])
+
+    def walk(node: dict, in_canvas: bool = False) -> None:
+        props = node.get("properties", {})
+        canvas = (value(props, "left") == (50, "%") and value(props, "margin-left") == (-CANVAS_W / 2, "dp") and
+                  value(props, "top") == (0, "dp") and value(props, "height") == (720, "dp"))
+        # The page titles and the label carried into the title slot belong to
+        # the top band, which keeps the view's top edge: they stay with it.
+        if canvas and pages and node.get("id") not in ("titles", "carry"):
+            props["height"] = length(100, "%")
+            for child in node.get("children", []):
+                place(child)
+            return
+        if canvas and node.get("id") not in ("titles", "carry"):
+            props["top"] = length(50, "%")
+            props["margin-top"] = length(-360)
+        if node.get("id") == "prompts" and not in_canvas and "top" in props and "bottom" not in props:
+            top = props.pop("top")["value"]
+            props["bottom"] = length(round(720 - top - props["height"]["value"], 4))
+        if node.get("id", "").endswith("band-bottom"):
+            for drawn in node.get("paths", []):
+                for command in drawn["commands"]:
+                    for point in command.get("points", []):
+                        if isinstance(point[1], (int, float)):
+                            point[1] = {"fraction": 1, "dp": round(point[1] - 720, 4)}
+        for child in node.get("children", []):
+            walk(child, in_canvas or canvas)
+    walk(result["root"])
+    result["canvas"]["minWidth"] = 960
+    return result
+
+
+# The window's safe area (section 13.3): the runtime's safe view sources give
+# its insets from the view's edges in dp, and fits the canvas to it.
+SAFE_EDGES = (("left", "view.safeLeft", "safeLeft"), ("top", "view.safeTop", "safeTop"),
+              ("right", "view.safeRight", "safeRight"), ("bottom", "view.safeBottom", "safeBottom"))
+PAINT = ("background-color", "backdrop-blur", "backdrop-saturate", "backdrop-streak")
+
+
+def safe_frame(result: dict) -> dict:
+    """Section 13.3: essential content, text and targets stay inside the
+    window's safe area, while bands, backdrop and imagery run full-bleed under
+    cutouts, rounded corners and system bars. The root becomes the safe area,
+    which the runtime's canvas already fits, so every part placed in it keeps
+    clear of the insets: titles and crumbs, notices, columns, lists, prompt
+    bars and dialogs. A backdrop that fills the root (a vector, picture,
+    painted group or soft focus filling it through groups that fill it)
+    reaches back out to the view's edges, and a band, drawn past its box,
+    already covers them. The root's own backing moves to a node that reaches
+    out. With no inset (every desktop window) every box is where it was."""
+    def value(props: dict, key: str):
+        found = props.get(key)
+        return (found.get("value"), found.get("unit")) if isinstance(found, dict) else None
+
+    def fills(node: dict) -> bool:
+        props = node.get("properties", {})
+        return (value(props, "left") == (0, "dp") and value(props, "top") == (0, "dp") and value(props, "width") == (100, "%") and
+                value(props, "height") == (100, "%") and not any(key in props for key in ("right", "bottom", "margin-left", "margin-top")))
+
+    def drawn_past(node: dict) -> bool:
+        """A vector drawn above its box's top or below its foot: a band."""
+        for drawn in node.get("paths", []):
+            for command in drawn["commands"]:
+                for at in command.get("points", []):
+                    y = at[1]
+                    if (isinstance(y, (int, float)) and y < 0) or (isinstance(y, dict) and y.get("fraction", 0) >= 1 and y.get("dp", 0) > 0):
+                        return True
+        return False
+
+    owned = {(binding["node"], binding["property"]) for binding in result.get("bindings", [])}
+    owned |= {(entry["node"], entry["property"]) for timeline in result.get("timelines", []) for entry in timeline["tracks"]}
+    bindings = result.setdefault("bindings", [])
+    state = result.setdefault("state", {})
+    for _, ident, view in SAFE_EDGES:
+        state[ident] = {"type": "number", "initial": 0, "view": view}
+
+    def anchor(node: dict, sign: int) -> None:
+        props = node["properties"]
+        for key in ("left", "top", "width", "height"):
+            if (node["id"], key) in owned:
+                raise SystemExit(f"the safe area cannot place {node['id']}.{key}: something else owns it")
+        props.pop("width")
+        props.pop("height")
+        for key, ident, _ in SAFE_EDGES:
+            props[key] = length(0)
+            inset = {"state": ident} if sign > 0 else {"op": "-", "args": [0, {"state": ident}]}
+            bindings.append({"id": f"safe.{node['id']}.{key}", "node": node["id"], "property": key, "value": inset})
+
+    def reach(node: dict) -> None:
+        for child in node.get("children", []):
+            if not fills(child):
+                continue
+            props = child.get("properties", {})
+            if child["type"] == "image" or (child["type"] == "vector" and not drawn_past(child)) or any(key in props for key in PAINT):
+                anchor(child, -1)
+            elif child["type"] == "group":
+                reach(child)
+
+    root = result["root"]
+    if not fills(root):
+        raise SystemExit(f"{result['id']}'s root does not fill the view")
+    backing = root["properties"].pop("background-color", None)
+    reach(root)
+    anchor(root, 1)
+    if backing is not None:
+        node = group(f"{root['id']}-backing", {**FULL, "background-color": backing, "pointer-events": keyword("none")})
+        root.setdefault("children", []).insert(0, node)
+        anchor(node, -1)
+    return result
+
+
+def wrap_menu(column: list, row: list = (), edges: bool = False) -> None:
+    """Section 13.4: a menu of up to seven items wraps. Up and Down step
+    through `column` (its controls top to bottom) and on to the plinth's
+    links in `row`, and from there back to the top, so the column and the
+    plinth form one loop; Left and Right wrap along the row. Each move is
+    authored, and a control that cannot take focus (CONTINUE without a save,
+    a disabled entry) passes it on along its own (Interaction::Authored).
+    With `edges` the column's plates name themselves for Left and Right,
+    where nothing stands beside them: unauthored, the step went looking for
+    the nearest control that way and found a plinth link (EXIT, from the
+    pause)."""
+    if not 1 <= len(column) <= 7 or len(row) > 7:
+        raise SystemExit(f"a wrapping menu holds up to seven items and links: {len(column)} and {len(row)}")
+    ids = [node["id"] for node in column]
+    links = [node["id"] for node in row]
+    for index, node in enumerate(column):
+        up = ids[index - 1] if index > 0 else (links[0] if links else ids[-1])
+        down = ids[index + 1] if index + 1 < len(ids) else (links[0] if links else ids[0])
+        node["control"].setdefault("navigation", {}).update({"up": up, "down": down})
+        if edges:
+            node["control"]["navigation"].setdefault("left", node["id"])
+            node["control"]["navigation"].setdefault("right", node["id"])
+    for index, node in enumerate(row):
+        node["control"].setdefault("navigation", {}).update({
+            "up": ids[-1], "down": ids[0], "left": links[index - 1], "right": links[(index + 1) % len(links)]})
 
 
 def plinth(doc: Document, links: list, keys: tuple = ()) -> dict:
@@ -584,11 +1328,11 @@ def action_plate(doc: Document, ident: str, key: str, left: float, top: float, *
         "default": [(f"{ident}-plate", "opacity", number(0.4)), (f"{ident}-marker", "opacity", number(0.4)), (f"{ident}-marker-hot", "opacity", number(0)),
                     (f"{ident}-focus", "opacity", number(0)), (f"{ident}-label", "color", colour([1, 1, 1, 0.8])), (f"{ident}-label", "transform", transform())],
         "hover": [(f"{ident}-plate", "opacity", number(0.8)), (f"{ident}-marker", "opacity", number(0)), (f"{ident}-marker-hot", "opacity", number(1)),
-                  (f"{ident}-focus", "opacity", number(0)), (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", transform(sx=1.03, sy=1.03))],
+                  (f"{ident}-focus", "opacity", number(0)), (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", pop(width - 30))],
         "focus": [(f"{ident}-plate", "opacity", number(0.8)), (f"{ident}-marker", "opacity", number(0)), (f"{ident}-marker-hot", "opacity", number(1)),
-                  (f"{ident}-focus", "opacity", number(1)), (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", transform(sx=1.03, sy=1.03))],
+                  (f"{ident}-focus", "opacity", number(1)), (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", pop(width - 30))],
         "pressed": [(f"{ident}-plate", "opacity", number(1)), (f"{ident}-marker", "opacity", number(0)), (f"{ident}-marker-hot", "opacity", number(1)),
-                    (f"{ident}-focus", "opacity", number(1)), (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", transform(tx=1, ty=1, sx=1.03, sy=1.03))],
+                    (f"{ident}-focus", "opacity", number(1)), (f"{ident}-label", "color", colour(rgb(hot))), (f"{ident}-label", "transform", pop(width - 30, 1, 1))],
         "disabled": [(f"{ident}-plate", "opacity", number(0.4)), (f"{ident}-marker", "opacity", number(0.4)), (f"{ident}-marker-hot", "opacity", number(0)),
                      (f"{ident}-focus", "opacity", number(0)), (f"{ident}-label", "color", colour([1, 1, 1, 0.4])), (f"{ident}-label", "transform", transform())],
     })
@@ -628,22 +1372,127 @@ SOFT_FOCUS_SATURATION = 0.8
 CLOSE_W = 210.0  # a notice's lone action is wider than YES and NO, so every language's CLOSE fits
 
 
-def modal_silhouette(width: float, height: float):
+MODAL_CORNER = 13.0              # dp: the raised section's trailing corner, cut at 45 degrees
+MODAL_LUG = (4.0, 38.0, 56.0)    # dp: the trailing edge's lug: how far out, how far under the raised line, its run
+MODAL_NOTCH = (6.0, 58.0, 88.0)  # dp: the foot's notch: its depth, how far from the trailing edge, its run
+
+
+def modal_silhouette(width: float, height: float, notch: bool = True):
     """The stock popup art's silhouette in a `width` x `height` dp dialog:
     popup_top, popup_mid and popup_btm stretch 512 texels across the rect, the
     art starting at texel 7 and ending after 504 (6.5625 dp in from each side
     at 480 dp); the raised sections start 4 of popup_top's 32 rows down
     (3.5625 dp) and the bottom edge leaves 6 of popup_btm's 64 rows (5.34 dp).
     The tooth's top ends at texel 14 and the slot opens to texel 388, about 73%
-    of the width; black at 0.70 with a 17 dp slot and a 38 dp chamfer."""
+    of the width; black at 0.70 with a 17 dp slot and a 38 dp chamfer.
+
+    The stock rectangle's plain trailing side and foot take the family's
+    45-degree steps (user note, 11 November 2026): the raised section's
+    trailing corner is cut, a lug stands 4 dp out of the trailing edge under
+    it, and the foot has a notch 6 dp deep toward its trailing end, through
+    which the glow shows. `notch` is false where a dialog's actions stand too
+    near its foot for one. Every step lies inside the dialog's lit margin."""
     inset, raised, bottom = width * 7 / 512, 3.5625, height - 5.34375
     slot_lead, slot_trail = width * 14 / 512, width * 388 / 512
     slot_depth, chamfer = 17.0, 38.0
     right = width - inset
+    out, under, run = MODAL_LUG
+    lug = raised + under
+    depth, clear, span = MODAL_NOTCH
+    trail, lead = right - clear, right - clear - span
+    foot = [(trail, bottom), (trail - depth, bottom - depth), (lead + depth, bottom - depth), (lead, bottom)] if notch else []
     return path("frame", [(inset, raised), (slot_lead, raised), (slot_lead + slot_depth, raised + slot_depth),
-                          (slot_trail - slot_depth, raised + slot_depth), (slot_trail, raised), (right, raised),
-                          (right, bottom), (inset + chamfer, bottom), (inset, bottom - chamfer)],
+                          (slot_trail - slot_depth, raised + slot_depth), (slot_trail, raised), (right - MODAL_CORNER, raised),
+                          (right, raised + MODAL_CORNER), (right, lug), (right + out, lug + out), (right + out, lug + run - out),
+                          (right, lug + run), (right, bottom), *foot, (inset + chamfer, bottom), (inset, bottom - chamfer)],
                 fill=solid([0, 0, 0, 0.7]))
+
+
+ENERGY_PERIOD_MS = 7200.0   # one turn of the frame's two pulses: one passes a point every 3.6 s
+ENERGY_TAIL = 0.1           # of a turn: a pulse's bright head and the tail behind it
+ENERGY_SWEEP = (46.0, 1500.0, 900.0)   # the wave through the glow: its height (dp), its run and its start (ms)
+
+
+def modal_energy(doc: "Document", ident: str, commands: list, width: float, height: float, rim_w: float,
+                 glow_tint: str, hot: str, shown: dict) -> dict:
+    """The pop-up's glow in motion (user note, 11 November 2026: energy
+    pulses, industrial rather than a soft light): under the frame and over
+    the glow,
+    - a faint light along the whole outline, 3 dp of it showing outside the
+      black frame, that swells and settles once a turn;
+    - two pulses that run around the outline, each a bright head with a tail
+      a tenth of a turn long: the outline drawn hot under a mask of two
+      wedges that turns about the dialog's centre, the outline inside it
+      turning back so it stays put (the emblem's old glint, sharpened);
+    - a wave of the glow's own light that falls through the dialog once a
+      turn, faint through the frame's fill and plain in its slot, its notch
+      and the margins.
+    It shows with the dialog's contents (`shown`) and never under reduced
+    motion; the looping timeline starts as the contents show and is
+    cancelled as the dialog hides. Returns the group, for the dialog."""
+    cx, cy = width / 2, height / 2
+    reach = round(math.hypot(cx, cy) + 12, 3)
+    side = 2 * reach
+
+    def outline(dx: float = 0.0, dy: float = 0.0) -> list:
+        moved = json.loads(json.dumps(commands))
+        for command in moved:
+            for at in command.get("points", []):
+                at[0], at[1] = round(at[0] + dx, 4), round(at[1] + dy, 4)
+        return moved
+
+    def spoke(angle: float) -> tuple:
+        return (round(reach + 1.06 * reach * math.sin(angle), 3), round(reach - 1.06 * reach * math.cos(angle), 3))
+
+    tail = 2 * math.pi * ENERGY_TAIL
+
+    def pulse(name: str, at: float) -> dict:
+        return path(name, [(reach, reach), spoke(at - tail), spoke(at - tail / 2), spoke(at)],
+                    fill=linear(spoke(at - tail), spoke(at), [(0, [1, 1, 1, 0]), (0.72, [1, 1, 1, 0.5]), (1, [1, 1, 1, 1])]))
+
+    whole = [(0, 0), ({"fraction": 1}, 0), ({"fraction": 1}, {"fraction": 1}), (0, {"fraction": 1})]
+    halo = vector(f"{ident}-energy-halo", {**absolute(left=0, top=0, width=width, height=height), "opacity": number(0.35)}, [
+        {"id": "halo", "commands": outline(), "stroke": stroke(solid(rgb(hot, 0.3)), rim_w + 6), "blend": "additive"}])
+    band, run, start = ENERGY_SWEEP
+    sweep = vector(f"{ident}-energy-wave", {**absolute(left=-16, top=0, width=width + 32, height=band), "opacity": number(0),
+                                            "transform": transform(ty=-band)}, [
+        path("wave", whole, fill=linear((0, 0), (0, {"fraction": 1}), [(0, rgb(glow_tint, 0)), (0.6, rgb(glow_tint, 0.7)),
+                                                                        (1, rgb(glow_tint, 0))]), blend="additive")])
+    runner = group(f"{ident}-energy-run", {**absolute(left=round(cx - reach, 3), top=round(cy - reach, 3), width=side, height=side),
+                                           "transform": rotation(0)}, [
+        vector(f"{ident}-energy-line", {**absolute(left=0, top=0, width=side, height=side), "transform": rotation(0)}, [
+            {"id": "line", "commands": outline(reach - cx, reach - cy), "stroke": stroke(solid(rgb(hot, 0.9)), rim_w + 6),
+             "blend": "additive"}])],
+        mask={"paths": [pulse("first", 0), pulse("second", math.pi)]})
+    if "motion_reduced" not in doc.state:
+        doc.state["motion_reduced"] = {"type": "boolean", "initial": False, "cvar": "ui_retainedReducedMotion"}
+    node = group(f"{ident}-energy", {**FULL, "display": keyword("none"), "pointer-events": keyword("none")}, [halo, sweep, runner])
+    doc.bind(f"{ident}-energy.display", f"{ident}-energy", "display",
+             {"op": "select", "args": [{"op": "&&", "args": [shown, {"op": "!", "args": [{"state": "motion_reduced"}]}]}, "block", "none"]})
+    period = ENERGY_PERIOD_MS
+    doc.timelines.add(f"{ident}Energy", period, [
+        track(f"{ident}-energy-run", "transform", [(0, rotation(0)), (period, rotation(360))]),
+        track(f"{ident}-energy-line", "transform", [(0, rotation(0)), (period, rotation(-360))]),
+        track(f"{ident}-energy-halo", "opacity", [(0, number(0.35)), (period / 2, number(1)), (period, number(0.35))]),
+        track(f"{ident}-energy-wave", "transform", [(0, transform(ty=-band)), (start, transform(ty=-band)),
+                                                    (start + run, transform(ty=height)), (period, transform(ty=height))]),
+        track(f"{ident}-energy-wave", "opacity", [(0, number(0)), (start, number(0)), (start + 200, number(1)),
+                                                  (start + run - 200, number(1)), (start + run, number(0)), (period, number(0))]),
+    ], iterations=0)
+    return node
+
+
+def from_foot(paths: list, height: float, foot: float, axis: int = 1) -> list:
+    """`paths` with each point at or below `foot` measured from their box's
+    foot (with `axis` 0, at or past `foot` from its trailing edge), so the
+    shapes follow a box that grows; in a box `height` tall (or wide) every
+    point stands where it did."""
+    for drawn in paths:
+        for command in drawn["commands"]:
+            for at in command.get("points", []):
+                if isinstance(at[axis], (int, float)) and at[axis] >= foot:
+                    at[axis] = {"fraction": 1, "dp": round(at[axis] - height, 4)}
+    return paths
 
 
 def confirmation(doc: Document, ident: str, title_key: str, body_key: str, yes_action: str | None,
@@ -652,7 +1501,7 @@ def confirmation(doc: Document, ident: str, title_key: str, body_key: str, yes_a
                  height_u: float = 136.0, top_u: float = 155.0, actions_u: float = 96.0, contents: list | None = None,
                  yes_key: str = "#str_200157", no_key: str = "#str_200158", initial: str | None = None,
                  width_dp: float = 480.0, action_w: float = 180, action_text: float = 20.0, close_w: float = CLOSE_W,
-                 strogg: bool = False) -> dict:
+                 strogg: bool = False, contents_grow=None) -> dict:
     """A stock confirmation modal (section 6) over the soft-focused screen: an
     additive glow behind the 480 dp dialog, and inside it the stock popup
     art's black 0.70 silhouette, inset so a 6 dp lit margin shows beside it,
@@ -718,7 +1567,19 @@ def confirmation(doc: Document, ident: str, title_key: str, body_key: str, yes_a
     # A Strogg shoulder keeps the slot's depth and runs 30 degrees.
     flank = round(slot_depth * STROGG_SHOULDER, 4) if strogg else slot_depth
     right = width - inset
-    silhouette = strogg_modal_silhouette(width, height) if strogg else [modal_silhouette(width, height)]
+    # The foot's notch needs the actions' bands 3 dp clear of it.
+    notched = U * actions_u + 40 + 3 <= height - 5.34375 - MODAL_NOTCH[0]
+    silhouette = strogg_modal_silhouette(width, height) if strogg else [modal_silhouette(width, height, notched)]
+    # Pop-ups carry a neat, thin, opaque black frame (user rule, 5 November
+    # 2026): the silhouette's outline drawn in black on top of the glow, which
+    # stays as it is around it, 3 dp so it reads at a glance. The Strogg frame
+    # lies under its rail, so the rail keeps its color with a black edge
+    # either side. The title's tab (below) joins it.
+    rim_w = 4.5 if strogg else 3.0
+    rim = {"id": "rim", "commands": json.loads(json.dumps(silhouette[0]["commands"])),
+           "stroke": stroke(solid([0, 0, 0, 1]), rim_w)}
+    energy_outline = json.loads(json.dumps(silhouette[0]["commands"]))
+    silhouette = [silhouette[0], rim, *silhouette[1:]]
     glow_tint = ST_LIGHT if strogg else GLOW_MODAL
     whole = [(0, 0), ({"fraction": 1}, 0), ({"fraction": 1}, {"fraction": 1}), (0, {"fraction": 1})]
     glow_top, glow_bottom = -U * 87, height + U * 108
@@ -752,7 +1613,10 @@ def confirmation(doc: Document, ident: str, title_key: str, body_key: str, yes_a
     foot = slot_lead + flank
     title_end = right - 6 if wide_title else slot_trail - flank
     face, title_tint = ("r_strogg", rgb(ST_READ, 0.9)) if strogg else ("marine", [1, 1, 1, 0.9])
-    if title_key.startswith("#str_"):
+    # A title the session says (the placeholder key, bound by the caller) has
+    # no text to measure: it takes the whole slot.
+    known_title = title_key.startswith("#str_") and title_key != "#str_230030"
+    if known_title:
         # 20 dp at -0.075 em: every shipped language's title must fit its
         # box, which clips the outline while the fill runs on.
         needed, language = max((text_width(face, text, 20) - 1.5 * (len(text) - 1), language)
@@ -760,17 +1624,54 @@ def confirmation(doc: Document, ident: str, title_key: str, body_key: str, yes_a
         if needed > title_end - foot:
             raise ValueError(f"{ident}: the {language} title {title_key} needs {needed:.1f} dp of {title_end - foot:.1f}"
                              + ("" if wide_title else "; pass wide_title=True"))
+    # The title's tab (user rule, 5 November 2026): the frame fills the slot
+    # in opaque black from the raised top line, behind the title, and steps
+    # down to the slot's floor just past the title's end, at 45 degrees (the
+    # Strogg family's 30), so the title stands on its own background. Its run
+    # follows the running language's title, capped where the slot's trailing
+    # flank begins; a title that is not a localization key takes the whole
+    # slot.
+    # Refined 11 November 2026 (user note): the tab starts at the frame's
+    # leading edge and takes the tooth with it, where it started at the slot
+    # and left the tooth a lighter strip beside it; its foot is the slot
+    # floor's outline's, where the floor's outline began a step in from the
+    # tab's own end; the Marine tab carries the family's corner marker before
+    # the title, and the title stands in the middle of the tab's height.
+    raised, tab_pad = 3.5625, 10.0
+    tab_left = inset - rim_w / 2
+    tab_cap = slot_trail - flank
+    tab_h = slot_depth + rim_w / 2
+    def tab_width(run: float) -> float:
+        return round(min(foot + run + tab_pad, tab_cap) + flank - tab_left, 3)
+    if known_title:
+        widths = {language: tab_width(text_width(face, text, 20) - 1.5 * (len(text) - 1))
+                  for language, text in merged_text(title_key).items()}
+    else:
+        widths = {"english": tab_width(tab_cap)}
+    tab_edge = [(0, 0), ({"fraction": 1, "dp": -flank}, 0), ({"fraction": 1}, slot_depth)]
+    tab_paths = [path("tab", [*tab_edge, ({"fraction": 1}, tab_h), (0, tab_h)], fill=solid([0, 0, 0, 1])),
+                 path("tab-rim", tab_edge, closed=False, stroke=stroke(solid([0, 0, 0, 1]), rim_w))]
+    if strogg:
+        tab_paths.append(path("tab-rail", tab_edge, closed=False, stroke=stroke(solid(rgb(ST_LINE, 0.75)), 1.5)))
+    else:
+        tab_paths.append(marker_path("tab-mark", round(foot - tab_left - 14, 3), round((tab_h - 6) / 2, 3), 6, rgb(ORANGE, 0.9)))
+    tab = vector(f"{ident}-tab", {**absolute(left=round(tab_left, 4), top=raised, width=max(widths.values()), height=tab_h),
+                                  "pointer-events": keyword("none")}, tab_paths)
+    if len(set(widths.values())) > 1:
+        doc.bind(f"{ident}-tab.width", f"{ident}-tab", "width", per_language(doc, widths))
+    frame["children"] = [*frame.get("children", []), tab]
     title_style = {**typeface(face, 20, 24, title_tint), "letter-spacing": length(-0.075, "em"), "white-space": keyword("nowrap")}
-    title_box = absolute(left=round(foot, 4), top=-4, width=round(title_end - foot, 4), height=24)
+    title_top = -1.0   # the capitals in the middle of the tab, 3 dp under where they hung from its top line
+    title_box = absolute(left=round(foot, 4), top=title_top, width=round(title_end - foot, 4), height=24)
     if strogg:
         # The outline and its fill translate as one, so the pop keeps them
         # registered; the rune copy shares their baseline.
         pad = 3.0
-        title = [label(f"{ident}-title-rune", title_key, {**absolute(left=round(foot, 4), top=round(-4 - rune_rise(20), 3),
+        title = [label(f"{ident}-title-rune", title_key, {**absolute(left=round(foot, 4), top=round(title_top - rune_rise(20), 3),
                                                                      width=round(title_end - foot, 4), height=24),
                        **typeface("strogg", round(20 * RUNE_SCALE, 3), 24, [*rgb(ST_SELECT)[:3], 0]), "white-space": keyword("nowrap"),
                        "transform": transform(), "pointer-events": keyword("none")}),
-                 group(f"{ident}-title-latin", {**absolute(left=round(foot - pad, 4), top=-4 - pad, width=round(title_end - foot + 2 * pad, 4),
+                 group(f"{ident}-title-latin", {**absolute(left=round(foot - pad, 4), top=title_top - pad, width=round(title_end - foot + 2 * pad, 4),
                                                            height=24 + 2 * pad), "opacity": number(1), "transform": transform(),
                                                 "pointer-events": keyword("none")},
                        outlined_label(f"{ident}-title", title_key, absolute(left=pad, top=pad, width=round(title_end - foot, 4), height=24),
@@ -794,6 +1695,10 @@ def confirmation(doc: Document, ident: str, title_key: str, body_key: str, yes_a
                          width=action_w)
         no = plate_kind(doc, f"{ident}_no", no_key, width - 33 - action_w, U * actions_u, event=no_event or hide, width=action_w)
         actions, initial = [yes, no], initial or f"{ident}_no"
+        # Section 13.4: the two actions wrap, Left from YES to NO and Right
+        # from NO to YES.
+        yes["control"].setdefault("navigation", {})["left"] = f"{ident}_no"
+        no["control"].setdefault("navigation", {})["right"] = f"{ident}_yes"
         if action_text != 20:
             for plate in actions:
                 plate_label = next(node for node in walk_nodes(plate) if node.get("id", "").endswith("-label"))
@@ -815,9 +1720,53 @@ def confirmation(doc: Document, ident: str, title_key: str, body_key: str, yes_a
         doc.timelines.add(f"{ident}Runes", 1, translation.reset_tracks())
         doc.events[show].append({"op": "playTimeline", "timeline": f"{ident}Runes"})
         doc.events[shown].append({"op": "playTimeline", "timeline": f"{ident}Translate"})
+    # Section 2's text scale: the title and the actions' labels keep their
+    # size in their slot and plates. A body of known text grows with the
+    # text, and the dialog with it: the frame, glows and actions move down by
+    # what its lines need past the stock box, the dialog staying centred.
+    for part in title:
+        fixed_text(doc, part)
+    for plate in actions:
+        fixed_text(doc, plate)
     shown_contents = group(f"{ident}-contents", {**FULL, "display": keyword("none")}, [*title, *body, *actions])
+    known_body = body_nodes is None and body_key.startswith("#str_") and body_key != "#str_230030"
+    energy = modal_energy(doc, ident, energy_outline, width, height, rim_w, glow_tint, ST_SELECT if strogg else ENERGY_HOT,
+                          {"state": contents})
+    if known_body or contents_grow is not None:
+        # The energy follows the authored outline, so a dialog that grows with
+        # the text goes without it above 100 %. Its own node says so: a text
+        # binding answers for the text size alone (check_text_bindings).
+        text_source(doc)
+        energy = group(f"{ident}-energy-fit", {**FULL, "display": keyword("block"), "pointer-events": keyword("none")}, [energy])
+        doc.bind(f"text.{ident}-energy-fit.display", f"{ident}-energy-fit", "display", {"op": "select", "args": [LARGER, "none", "block"]})
+    doc.events[shown].append({"op": "playTimeline", "timeline": f"{ident}Energy"})
+    doc.events[hide].append({"op": "cancelTimeline", "timeline": f"{ident}Energy", "policy": "base"})
     dialog = group(f"{ident}-dialog", absolute(left=left, top=top, width=width, height=height),
-                   [glow, soft_glow, frame, shown_contents])
+                   [glow, soft_glow, energy, frame, shown_contents])
+    if known_body or contents_grow is not None:
+        if known_body:
+            box = body[0]["properties"]
+            body_face, body_size = box["font-family"]["value"], box["font-size"]["value"]
+            body_line, body_h = box["line-height"]["value"], box["height"]["value"]
+            counts = wrapped_lines((body_key,), body_face, body_size, box["width"]["value"])
+            lines = text_buckets({scale: per_language(doc, {language: found[scale] for language, found in counts.items()})
+                                  for scale in (1.5, 2)})
+            extra = {"op": "select", "args": [LARGER, {"op": "max", "args": [0, text_sum(text_times({"op": "*", "args": [lines, body_line]}),
+                                                                                            -body_h)]}, 0]}
+            if 2 * body_line * max(found[2] for found in counts.values()) - body_h > 720 - height - 2 * U * 12:
+                raise SystemExit(f"{ident}: the body {body_key} would outgrow the view at 200 % text")
+        else:
+            # Contents that grow with the text (an entry dialog's field) say by
+            # how much; the dialog grows with them as with a body.
+            extra = {"op": "select", "args": [LARGER, contents_grow, 0]}
+        from_foot(frame["paths"], height, height / 2)
+        grown = lambda node, key: doc.bind(f"text.{node['id']}.{key}", node["id"], key, text_sum(node["properties"][key]["value"], extra))
+        for node in (dialog, frame, glow, soft_glow, *(body[:1] if known_body else ())):
+            grown(node, "height")
+        for plate in actions:
+            grown(plate, "top")
+        doc.bind(f"text.{dialog['id']}.top", dialog["id"], "top",
+                 text_sum(dialog["properties"]["top"]["value"], {"op": "*", "args": [extra, -0.5]}))
     stage = group(f"{ident}-stage", {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"),
                                      "margin-left": length(-CANVAS_W / 2)}, [dialog])
     # The soft focus is the first layer's backdrop filter, so it softens
@@ -863,6 +1812,43 @@ MODS_LIST = (22.0, 25.0, 274.0, 147.0)    # u, in the dialog: the stock pop_mods
 MODS_HEAD_TOP, MODS_ROW_H, MODS_VERSION_X = 12.0, 20.0, 200.0
 MODS_DETAIL_TOP, MODS_DETAIL_PITCH, MODS_VALUE_X = 178.0, 15.0, 98.0
 MODS_DETAILS = (("author", "#str_41112"), ("date", "#str_41113"), ("engine", "#str_41114"), ("directory", "#str_41115"))
+
+
+def grow_mods(doc: Document, parts: list, column: dict) -> None:
+    """Section 2's reflow in the MODS dialog: above 100 % text the mods' rows
+    grow with it (retained_saves.grow_rows), and the selected mod's detail
+    lines stand on a pitch that grows with it from the same foot over the
+    actions, each value ending in an ellipsis past the dialog; the list gives
+    them the room, scrolling through fewer rows. NAME, VERSION and the
+    details' labels are furniture and keep their size, each label in its
+    grown line. Every binding gives the authored value at 100 %
+    (check_text_bindings)."""
+    from retained_saves import grow_rows
+    grow_rows(doc, column)
+    text_source(doc)
+    nodes = {node["id"]: node for part in parts for node in walk_nodes(part)}
+    growth = {"op": "*", "args": [U * MODS_DETAIL_PITCH * len(MODS_DETAILS), {"op": "-", "args": [TEXT, 1]}]}
+    for index, (detail, _) in enumerate(MODS_DETAILS):
+        top = U * (MODS_DETAIL_TOP + MODS_DETAIL_PITCH * index)
+        moved = text_sum(top - U * MODS_DETAIL_PITCH * index, {"op": "*", "args": [U * MODS_DETAIL_PITCH * index, TEXT]},
+                         {"op": "*", "args": [-1, growth]})
+        for ident in (f"mods-{detail}-label", f"mods-{detail}"):
+            props = nodes[ident]["properties"]
+            doc.bind(f"text.{ident}.top", ident, "top", {"op": "select", "args": [LARGER, moved, top]})
+            doc.bind(f"text.{ident}.height", ident, "height", text_times(props["height"]["value"]))
+        # The label keeps its size, centred in its line as the value's line grows.
+        label_props = nodes[f"mods-{detail}-label"]["properties"]
+        doc.bind(f"text.mods-{detail}-label.font-size", f"mods-{detail}-label", "font-size",
+                 {"op": "/", "args": [label_props["font-size"]["value"], TEXT]})
+        value = nodes[f"mods-{detail}"]["properties"]
+        value["text-overflow"] = keyword("clip")
+        doc.bind(f"text.mods-{detail}.text-overflow", f"mods-{detail}", "text-overflow", {"op": "select", "args": [LARGER, "ellipsis", "clip"]})
+    for ident in ("mods-list", "mods_scroll"):
+        height = nodes[ident]["properties"]["height"]["value"]
+        doc.bind(f"text.{ident}.height", ident, "height", {"op": "select", "args": [LARGER, text_sum(height, {"op": "*", "args": [-1, growth]}),
+                                                                                    height]})
+    for ident in ("mods-head-name", "mods-head-version"):
+        fixed_text(doc, nodes[ident])
 
 
 def mods_modal(doc: Document) -> dict:
@@ -940,6 +1926,7 @@ def mods_modal(doc: Document) -> dict:
         parts.append(label(value, "#str_230030", {**absolute(left=U * (left + value_x), top=y, width=U * (list_w - value_x), height=U * 14),
                            **typeface("lowpixel", 15, U * 14, [1, 1, 1, 0.8]), "white-space": keyword("nowrap"), "overflow": keyword("hidden")}))
         doc.bind(f"{value}.text", value, "text", {"state": f"mods.{detail}"})
+    grow_mods(doc, parts, column_node)
     modal = confirmation(doc, "modsModal", "#str_200166", "#str_230030", None, yes_event="modsLoadConfirmed",
                          dim=(("wordmark", "image-color", colour([1, 1, 1, 1]), colour([0.4, 0.4, 0.4, 1])),), height_u=MODS_HEIGHT, top_u=MODS_TOP,
                          actions_u=MODS_HEIGHT - 40, contents=parts, yes_key="#str_200167", no_key="#str_200168",
@@ -986,6 +1973,15 @@ TRIGGER_LABELS = {
     "playstation": {"left": "L2", "right": "R2"},
     "nintendo": {"left": "ZL", "right": "ZR"},
     "steamdeck": {"left": "L2", "right": "R2"},
+}
+# The label each family prints for a press of its sticks, as the HUD's
+# prompts name them (UserInterfaceRetained.cpp's glyph table).
+STICK_LABELS = {
+    "xbox": {"left": "LS", "right": "RS"},
+    "playstation": {"left": "L3", "right": "R3"},
+    "nintendo": {"left": "LS", "right": "RS"},
+    "steamdeck": {"left": "L3", "right": "R3"},
+    "generic": {"left": "L3", "right": "R3"},
 }
 # A prompt's key and the button that does the same in menus: Enter is
 # Accept (south), Escape is Back (east), and the cards' Q and E are the
@@ -1077,8 +2073,8 @@ def face_glyph(ident: str, family: str, position: str, tint: list, size: float =
 
 
 def small_letters(prefix: str, text: str, left: float, top: float, height: float, ink: list, width: float) -> list:
-    """Shoulder and trigger labels (L, R, B, T, Z, 1 and 2) drawn as strokes, `height` dp tall from
-    (`left`, `top`), each glyph 0.55 of its height wide and 0.25 apart."""
+    """Shoulder, trigger and stick labels (L, R, B, S, T, Z, 1, 2 and 3) drawn as strokes, `height` dp tall
+    from (`left`, `top`), each glyph 0.55 of its height wide and 0.25 apart."""
     line = stroke(solid(ink), width, minimum=1)
     glyph_w, gap = height * 0.55, height * 0.25
     paths = []
@@ -1098,6 +2094,28 @@ def small_letters(prefix: str, text: str, left: float, top: float, height: float
                                                        point(right, top + height * 0.3)]},
                 {"id": "b", "op": "line", "points": [point(x, bottom)]},
                 {"id": "c", "op": "line", "points": [point(right, bottom)]}], "stroke": line})
+        elif char == "3":
+            # Two bowls opening to the leading side, meeting at the middle.
+            paths.append({"id": name, "commands": [
+                {"id": "m", "op": "move", "points": [point(x, top + height * 0.1)]},
+                {"id": "a", "op": "cubic", "points": [point(x + glyph_w * 0.3, top - height * 0.05), point(right, top),
+                                                       point(right, top + height * 0.25)]},
+                {"id": "b", "op": "cubic", "points": [point(right, middle - height * 0.05), point(x + glyph_w * 0.6, middle),
+                                                       point(x + glyph_w * 0.35, middle)]},
+                {"id": "c", "op": "move", "points": [point(x + glyph_w * 0.35, middle)]},
+                {"id": "d", "op": "cubic", "points": [point(x + glyph_w * 0.7, middle), point(right, middle + height * 0.05),
+                                                       point(right, bottom - height * 0.25)]},
+                {"id": "e", "op": "cubic", "points": [point(right, bottom), point(x + glyph_w * 0.3, bottom + height * 0.05),
+                                                       point(x, bottom - height * 0.1)]}], "stroke": line})
+        elif char == "S":
+            paths.append({"id": name, "commands": [
+                {"id": "m", "op": "move", "points": [point(right, top + height * 0.15)]},
+                {"id": "a", "op": "cubic", "points": [point(right - glyph_w * 0.2, top - height * 0.02), point(x, top),
+                                                       point(x, top + height * 0.25)]},
+                {"id": "b", "op": "cubic", "points": [point(x, middle - height * 0.05), point(right, middle + height * 0.05),
+                                                       point(right, bottom - height * 0.25)]},
+                {"id": "c", "op": "cubic", "points": [point(right, bottom), point(x + glyph_w * 0.2, bottom + height * 0.02),
+                                                       point(x, bottom - height * 0.15)]}], "stroke": line})
         elif char == "T":
             paths.append(path(f"{name}-bar", [(x, top), (right, top)], closed=False, stroke=line))
             paths.append(path(name, [(x + glyph_w * 0.5, top), (x + glyph_w * 0.5, bottom)], closed=False, stroke=line))
@@ -1202,6 +2220,45 @@ def trigger_glyph(ident: str, family: str, side: str, tint: list, width: float =
                           "height": length(height)}, paths)
 
 
+def stick_glyph(ident: str, family: str, side: str, tint: list, size: float = 22) -> dict:
+    """A press of one controller family's stick (`side` "left" or "right"):
+    the stick's cap seen from above as a circle with its press label (LS and
+    RS, or L3 and R3). Xbox, PlayStation and Nintendo print the label on a
+    filled cap, Steam Deck and a generic controller in an outlined one, the
+    cap's rim doubled so it reads as a stick rather than a face button."""
+    scale = size / 22
+    letters_h = 6.6 * scale
+    text = STICK_LABELS[family][side]
+    text_w = len(text) * letters_h * 0.55 + (len(text) - 1) * letters_h * 0.25
+    left, top = (size - text_w) / 2, (size - letters_h) / 2
+    outlined = family in ("steamdeck", "generic")
+    rim = circle_path("rim", 11 * scale, 11 * scale, 10.4 * scale, line=stroke(solid(tint), 1.1 * scale, minimum=1))
+    if outlined:
+        paths = [rim, circle_path("cap", 11 * scale, 11 * scale, 7.6 * scale, line=stroke(solid(tint), 1.3 * scale, minimum=1))]
+        paths += small_letters("label", text, left, top, letters_h, tint, 1.3 * scale)
+    else:
+        paths = [rim, circle_path("cap", 11 * scale, 11 * scale, 8.2 * scale, fill=solid(tint))]
+        paths += small_letters("label", text, left, top, letters_h, GLYPH_INK, 1.3 * scale)
+    return vector(ident, {"position": keyword("relative"), "display": keyword("none"), "width": length(size),
+                          "height": length(size)}, paths)
+
+
+def glyph_pill(scale: float, tint: list, fill: bool) -> dict:
+    """The upright pill of a glyph's 22 dp box at `scale`: PlayStation's
+    Options and Create buttons filled, a generic controller's outlined."""
+    left, right, top, bottom, radius = 5.5 * scale, 16.5 * scale, 1.5 * scale, 20.5 * scale, 5.5 * scale
+    k = 0.5523 * radius
+    commands = [{"id": "m", "op": "move", "points": [point(left, top + radius)]},
+                {"id": "a", "op": "cubic", "points": [point(left, top + radius - k), point(left + radius - k, top), point(left + radius, top)]},
+                {"id": "b", "op": "cubic", "points": [point(right - radius + k, top), point(right, top + radius - k), point(right, top + radius)]},
+                {"id": "c", "op": "line", "points": [point(right, bottom - radius)]},
+                {"id": "d", "op": "cubic", "points": [point(right, bottom - radius + k), point(right - radius + k, bottom), point(right - radius, bottom)]},
+                {"id": "e", "op": "cubic", "points": [point(left + radius - k, bottom), point(left, bottom - radius + k), point(left, bottom - radius)]},
+                {"id": "z", "op": "close"}]
+    return ({"id": "pill", "commands": commands, "fill": solid(tint)} if fill else
+            {"id": "pill", "commands": commands, "stroke": stroke(solid(tint), 1.3 * scale, minimum=1)})
+
+
 def menu_glyph(ident: str, family: str, tint: list, size: float = 22) -> dict:
     """One controller family's Menu button (section 13.5), drawn in the
     family text color: Xbox's three lines on a disc, PlayStation's Options
@@ -1216,22 +2273,10 @@ def menu_glyph(ident: str, family: str, tint: list, size: float = 22) -> dict:
         return [path(f"bar-{index}", [((11 - width / 2) * scale, (11 + dy) * scale), ((11 + width / 2) * scale, (11 + dy) * scale)],
                      closed=False, stroke=line) for index, dy in enumerate((-3.2, 0.0, 3.2))]
 
-    def pill(fill: bool) -> dict:
-        left, right, top, bottom, radius = 5.5 * scale, 16.5 * scale, 1.5 * scale, 20.5 * scale, 5.5 * scale
-        k = 0.5523 * radius
-        commands = [{"id": "m", "op": "move", "points": [point(left, top + radius)]},
-                    {"id": "a", "op": "cubic", "points": [point(left, top + radius - k), point(left + radius - k, top), point(left + radius, top)]},
-                    {"id": "b", "op": "cubic", "points": [point(right - radius + k, top), point(right, top + radius - k), point(right, top + radius)]},
-                    {"id": "c", "op": "line", "points": [point(right, bottom - radius)]},
-                    {"id": "d", "op": "cubic", "points": [point(right, bottom - radius + k), point(right - radius + k, bottom), point(right - radius, bottom)]},
-                    {"id": "e", "op": "cubic", "points": [point(left + radius - k, bottom), point(left, bottom - radius + k), point(left, bottom - radius)]},
-                    {"id": "z", "op": "close"}]
-        return ({"id": "pill", "commands": commands, "fill": solid(tint)} if fill else
-                {"id": "pill", "commands": commands, "stroke": stroke(solid(tint), 1.3 * scale, minimum=1)})
     if family == "xbox":
         paths = [circle_path("disc", 11 * scale, 11 * scale, 10.6 * scale, fill=solid(tint))] + bars(9.0)
     elif family == "playstation":
-        paths = [pill(True)] + bars(6.0)
+        paths = [glyph_pill(scale, tint, True)] + bars(6.0)
     elif family == "nintendo":
         line = stroke(solid(GLYPH_INK), 1.8 * scale, minimum=1)
         paths = [circle_path("disc", 11 * scale, 11 * scale, 10.6 * scale, fill=solid(tint)),
@@ -1240,7 +2285,47 @@ def menu_glyph(ident: str, family: str, tint: list, size: float = 22) -> dict:
     elif family == "steamdeck":
         paths = [circle_path("ring", 11 * scale, 11 * scale, 9.9 * scale, line=stroke(solid(tint), 1.5 * scale, minimum=1))] + bars(8.0)
     else:
-        paths = [pill(False)] + bars(6.0)
+        paths = [glyph_pill(scale, tint, False)] + bars(6.0)
+    return vector(ident, {"position": keyword("relative"), "display": keyword("none"), "width": length(size),
+                          "height": length(size)}, paths)
+
+
+def view_glyph(ident: str, family: str, tint: list, size: float = 22) -> dict:
+    """One controller family's View button (section 13.5), drawn in the
+    family text color: Xbox's two overlapping windows on a disc,
+    PlayStation's Create button as three rays on an upright pill, Nintendo's
+    minus on a disc, Steam Deck's two windows in a ring, and a generic
+    controller's two windows in an outlined pill."""
+    scale = size / 22
+    ink = GLYPH_INK if family in ("xbox", "playstation", "nintendo") else tint
+
+    def windows(span: float) -> list:
+        line = stroke(solid(ink), 1.4 * scale, minimum=1)
+        offset = span * 0.32
+        back = (11 - span / 2, 11 - span / 2, 11 + span / 2 - offset, 11 + span / 2 - offset)
+        front = (11 - span / 2 + offset, 11 - span / 2 + offset, 11 + span / 2, 11 + span / 2)
+        # The front window hides the back one's lower-right corner.
+        return [path("back", [(back[0] * scale, back[3] * scale), (back[0] * scale, back[1] * scale), (back[2] * scale, back[1] * scale),
+                              (back[2] * scale, front[1] * scale)], closed=False, stroke=line),
+                path("back-foot", [(back[0] * scale, back[3] * scale), (front[0] * scale, back[3] * scale)], closed=False, stroke=line),
+                path("front", [(front[0] * scale, front[1] * scale), (front[2] * scale, front[1] * scale), (front[2] * scale, front[3] * scale),
+                               (front[0] * scale, front[3] * scale)], stroke=line)]
+
+    if family == "xbox":
+        paths = [circle_path("disc", 11 * scale, 11 * scale, 10.6 * scale, fill=solid(tint))] + windows(9.0)
+    elif family == "playstation":
+        line = stroke(solid(ink), 1.4 * scale, minimum=1)
+        paths = [glyph_pill(scale, tint, True)] + [path(f"ray-{index}", [(x0 * scale, y0 * scale), (x1 * scale, y1 * scale)], closed=False, stroke=line)
+                                for index, (x0, y0, x1, y1) in enumerate(((11, 14.5, 11, 7.5), (9.3, 14.8, 7.9, 9.2),
+                                                                          (12.7, 14.8, 14.1, 9.2)))]
+    elif family == "nintendo":
+        line = stroke(solid(GLYPH_INK), 1.8 * scale, minimum=1)
+        paths = [circle_path("disc", 11 * scale, 11 * scale, 10.6 * scale, fill=solid(tint)),
+                 path("minus", [(6 * scale, 11 * scale), (16 * scale, 11 * scale)], closed=False, stroke=line)]
+    elif family == "steamdeck":
+        paths = [circle_path("ring", 11 * scale, 11 * scale, 9.9 * scale, line=stroke(solid(tint), 1.5 * scale, minimum=1))] + windows(8.0)
+    else:
+        paths = [glyph_pill(scale, tint, False)] + windows(7.0)
     return vector(ident, {"position": keyword("relative"), "display": keyword("none"), "width": length(size),
                           "height": length(size)}, paths)
 
@@ -1248,8 +2333,8 @@ def menu_glyph(ident: str, family: str, tint: list, size: float = 22) -> dict:
 def device_glyphs(doc: Document, ident: str, position: str, tint: list, size: float = 22,
                   width: float | None = None) -> list:
     """Each controller family's button at `position` (a face position, the
-    "left" or "right" shoulder, the "left-trigger" or "right-trigger", or
-    "menu"),
+    "left" or "right" shoulder, the "left-trigger" or "right-trigger", the
+    "left-stick" or "right-stick" press, "menu" or "view"),
     each shown only while prompt.glyphs names its family. A shoulder or a
     trigger is `width` dp wide (default `size`). An
     Accept or Back prompt (south or east) also carries each family's button
@@ -1271,8 +2356,12 @@ def device_glyphs(doc: Document, ident: str, position: str, tint: list, size: fl
                 node = shoulder_glyph(node_id, family, spot, tint, width or size, size)
             elif spot in ("left-trigger", "right-trigger"):
                 node = trigger_glyph(node_id, family, spot.split("-")[0], tint, width or size, size)
+            elif spot in ("left-stick", "right-stick"):
+                node = stick_glyph(node_id, family, spot.split("-")[0], tint, size)
             elif spot == "menu":
                 node = menu_glyph(node_id, family, tint, size)
+            elif spot == "view":
+                node = view_glyph(node_id, family, tint, size)
             else:
                 node = face_glyph(node_id, family, spot, tint, size)
             doc.bind(f"{node_id}.display", node_id, "display", {"op": "select", "args": [condition, "block", "none"]})
@@ -1315,8 +2404,11 @@ def prompt_bar(doc: Document, prompts: list, cap_tint: list[float] | None = None
         verb_node = label(f"prompt-{name}-verb", verb, {"position": keyword("relative"), "display": keyword("block"),
             "margin-right": length(22), **typeface(face, size, 22, verb_tint), "white-space": keyword("nowrap")})
         items += [glyph, verb_node]
-    return group("prompts", {**absolute(top=U * 447, height=22, right=U * 12), "opacity": number(1), "pointer-events": keyword("none"),
-                             "display": keyword("flex"), "flex-direction": keyword("row"), "align-items": keyword("center")}, items)
+    bar = group("prompts", {**absolute(top=U * 447, height=22, right=U * 12), "opacity": number(1), "pointer-events": keyword("none"),
+                            "display": keyword("flex"), "flex-direction": keyword("row"), "align-items": keyword("center")}, items)
+    # As on a page's bar, the key caps and verbs keep their size.
+    fixed_text(doc, bar)
+    return bar
 
 
 # A page's prompt bar (section 13.4) in the docked bottom band's raised
@@ -1385,7 +2477,7 @@ def check_page_prompts(select: bool, face: str, size: float, verbs: tuple = (), 
 def page_prompts(doc: Document, back: str | None = None, *, action: str | None = None, event: str | None = None,
                  select: bool = True, in_canvas: bool = True, ident: str = "prompts", cap_tint: list[float] | None = None,
                  verb_face: tuple = ("marine", 14, [1, 1, 1, 0.8]), hot: str = ORANGE, verbs: tuple = (),
-                 lead_limit: float = PAGE_BAR_LEFT) -> dict:
+                 lead_limit: float = PAGE_BAR_LEFT, accept_shown: dict | None = None) -> dict:
     """A page's prompt bar (section 13.4): Accept, then BACK at the trailing
     end, in the glyphs of the active device. Accept names what the focused
     control does: its own prompt verb (one of the page's `verbs`), SELECT for
@@ -1396,7 +2488,9 @@ def page_prompts(doc: Document, back: str | None = None, *, action: str | None =
     insets it 1 dp. Otherwise both are legends. Legends never take the
     pointer. `select` False leaves Accept out where it has nothing to do.
     The bar sits in a 4:3 canvas group, or with `in_canvas` False in a node
-    spanning the view; Accept starts after `lead_limit` (canvas dp)."""
+    spanning the view; Accept starts after `lead_limit` (canvas dp).
+    `accept_shown` adds a condition to Accept's own: a page whose Accept
+    does nothing for a while takes it off the bar."""
     face, size, verb_tint = verb_face
     check_page_prompts(select, face, size, verbs, lead_limit)
     tint = cap_tint or [1, 1, 1, 0.85]
@@ -1412,8 +2506,10 @@ def page_prompts(doc: Document, back: str | None = None, *, action: str | None =
         lead = [prompt_glyph(doc, name, KEY_ENTER, tint), verb_label(f"{name}-verb", PROMPT_SELECT)]
         doc.state[PROMPT_ACCEPT] = {"type": "string", "initial": PROMPT_SELECT}
         doc.bind(f"{name}-verb.text", f"{name}-verb", "text", {"state": PROMPT_ACCEPT})
-        doc.bind(f"{ident}-lead.display", f"{ident}-lead", "display",
-                 {"op": "select", "args": [{"op": "==", "args": [{"state": PROMPT_ACCEPT}, ""]}, "none", "flex"]})
+        idle = {"op": "==", "args": [{"state": PROMPT_ACCEPT}, ""]}
+        if accept_shown is not None:
+            idle = {"op": "||", "args": [idle, {"op": "!", "args": [accept_shown]}]}
+        doc.bind(f"{ident}-lead.display", f"{ident}-lead", "display", {"op": "select", "args": [idle, "none", "flex"]})
     leading = group(f"{ident}-lead", {**absolute(top=middle, height=22, right=PAGE_BAR_W - back_x + 22), "display": keyword("flex"),
                                       "flex-direction": keyword("row"), "align-items": keyword("center"),
                                       "pointer-events": keyword("none")}, lead)
@@ -1448,7 +2544,11 @@ def page_prompts(doc: Document, back: str | None = None, *, action: str | None =
         box.update({"left": length(50, "%"), "margin-left": length(-CANVAS_W / 2 + PAGE_BAR_LEFT)})
     if legends:
         box["pointer-events"] = keyword("none")
-    return group(ident, {**box, "opacity": number(1)}, [leading, back_node])
+    bar = group(ident, {**box, "opacity": number(1)}, [leading, back_node])
+    # The key caps and verbs keep their size in the bar's fixed slots, so BACK
+    # stays on the screen at any text size.
+    fixed_text(doc, bar)
+    return bar
 
 
 # --------------------------------------------------------------- choreography
@@ -1563,12 +2663,15 @@ def title_carry(doc: Document, items: list, continue_rows: bool = False, face: s
             steps.append({"op": "playTimeline", "timeline": plain})
         doc.events[f"carry_{request}"] = steps
     doc.bind("title-carry.text", "title-carry", "text", text_value)
-    return group("carry", {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"),
-                           "margin-left": length(-CANVAS_W / 2), "pointer-events": keyword("none")}, [
+    carry = group("carry", {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"),
+                            "margin-left": length(-CANVAS_W / 2), "pointer-events": keyword("none")}, [
         label("title-carry", items[-1][1], {**absolute(left=U * TITLE_SLOT[0], top=U * TITLE_SLOT[1], width=width, height=height),
               **typeface(face, 24, height, rgb(tint)), "white-space": keyword("nowrap"), "opacity": number(0),
               "transform": transform()}),
     ])
+    # The label travels from its plate to the title slot, furniture at both.
+    fixed_text(doc, carry)
+    return carry
 
 
 def hide_carry_at_home(doc: Document) -> None:
@@ -1608,57 +2711,107 @@ EMBLEM = [
 ]
 
 
-# The ring's center in the emblem window, and a reach from it past the spike's foot.
+# The ring's center in the emblem window.
 RING_CENTER = (129.7, 89.5)
-GLINT_REACH = 170.0
-GLINT_PERIOD_MS = 9000
-GLINT_FRACTION = 0.12
+EMBLEM_PERIOD_MS = 6400.0    # one charge
+CHARGE_MS = 1700.0           # its climb from the spike's tip to over the ring
+CHARGE_BAND = 64.0           # u: the lit band: a bright front and the tail it leaves under it
+SURGE_AT, SURGE_MS = 1150.0, 900.0   # the ring's flare as the charge fills it
+# The reticle's two rings about the ring's center: radius (u), the step (degrees, signed), the steps that bring
+# the ring back onto itself, and a step's hold and move (ms).
+RETICLE = ((104.0, 30.0, 4, 2700.0, 500.0), (97.0, -10.0, 9, 1380.0, 220.0))
 
 
 def rotation(degrees: float) -> dict:
     return {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, degrees]}
 
 
+def ring_arc(radius: float, start: float, end: float, centre: float, step: float = 3.0) -> list:
+    """Points along a circle of `radius` dp about (`centre`, `centre`), from
+    `start` to `end` degrees clockwise from the top."""
+    count = max(1, round((end - start) / step))
+    return [(round(centre + radius * math.sin(math.radians(start + (end - start) * index / count)), 3),
+             round(centre - radius * math.cos(math.radians(start + (end - start) * index / count)), 3)) for index in range(count + 1)]
+
+
 def emblem(doc: Document) -> dict:
     """The watermark's darkening blend multiplies the lit field by
-    rgb(168,166,57); a rim light at 0.20 follows its outline, and a glint
-    runs around it every 9 s (section 13.8).
+    rgb(168,166,57), and a rim light at 0.20 follows its outline (section
+    13.8). Over it the emblem is charged (user note, 11 November 2026: an
+    industrial, alien effect in place of the glint that ran around the rim):
 
-    The glint is the rim drawn bright under a wedge mask 12% of a turn wide
-    that turns about the ring's center; the rim inside it turns back, so the
-    outline stays put and only the lit stretch moves. Its light falls off
-    toward the wedge's edges. Reduced motion hides it, keeping only the rim."""
+    - a charge climbs it every 6.4 s, from the spike's tip up both arms of
+      the ring: the rim drawn bright under a band mask with a hard front and
+      a 64 u tail, which rises as the rim inside it sinks, so the outline
+      stays put and only the lit stretch moves;
+    - the whole rim flares as the charge fills the ring, and settles;
+    - a reticle indexes about the ring's center, two faint rings of the HUD's
+      line: three arcs with end ticks that step 30 degrees one way, and a
+      gauge's ticks that step 10 the other. Each ring holds, then moves a
+      step, as a mechanism does; a loop ends where the ring lies on itself
+      again. Each ring is one path, compiled only while it moves.
+
+    Reduced motion hides the charge and the flare and stops the reticle."""
     outline = [(U * x, U * y) for x, y in EMBLEM]
     cx, cy = RING_CENTER
-    side = U * 2 * GLINT_REACH
-    centre = side / 2
-    shifted = [(U * (x - cx) + centre, U * (y - cy) + centre) for x, y in EMBLEM]
-    half = math.pi * GLINT_FRACTION
-    reach = side * 0.55
-
-    def spoke(angle: float) -> tuple:
-        return (round(centre + reach * math.sin(angle), 3), round(centre - reach * math.cos(angle), 3))
-
-    wedge = [(centre, centre), spoke(-half), spoke(0), spoke(half)]
-    left, right = spoke(-half), spoke(half)
-    falloff = linear(left, right, [(0, [1, 1, 1, 0]), (0.5, [1, 1, 1, 1]), (1, [1, 1, 1, 0])])
-    glint = group("emblem-glint", {**absolute(left=U * cx - centre, top=U * cy - centre, width=side, height=side),
-                                   "transform": rotation(0), "display": keyword("block")}, [
-        vector("emblem-glint-rim", {**absolute(left=0, top=0, width=side, height=side), "transform": rotation(0)}, [
-            path("glint", shifted, stroke=stroke(solid(rgb(RAIL_DARK, 0.8)), 1.5, minimum=1, join="round"), blend="additive")]),
-    ], mask={"paths": [path("wedge", wedge, fill=falloff)]})
+    side, band = U * 260, U * CHARGE_BAND
     doc.state["motion_reduced"] = {"type": "boolean", "initial": False, "cvar": "ui_retainedReducedMotion"}
-    doc.bind("emblem-glint.display", "emblem-glint", "display", {"op": "select", "args": [{"state": "motion_reduced"}, "none", "block"]})
-    doc.timelines.add("emblemGlint", GLINT_PERIOD_MS, [
-        track("emblem-glint", "transform", [(0, rotation(0)), (GLINT_PERIOD_MS, rotation(360))]),
-        track("emblem-glint-rim", "transform", [(0, rotation(0)), (GLINT_PERIOD_MS, rotation(-360))])], iterations=0)
-    doc.events.setdefault("onInit", []).append({"op": "playTimeline", "timeline": "emblemGlint"})
+    moving = {"op": "select", "args": [{"state": "motion_reduced"}, "none", "block"]}
+    hot = stroke(solid(rgb(RAIL_DARK, 0.85)), 1.6, minimum=1, join="round")
+    whole = [(0, 0), ({"fraction": 1}, 0), ({"fraction": 1}, {"fraction": 1}), (0, {"fraction": 1})]
+    front = linear((0, 0), (0, {"fraction": 1}), [(0, [1, 1, 1, 0]), (0.06, [1, 1, 1, 1]), (0.3, [1, 1, 1, 0.45]), (1, [1, 1, 1, 0])])
+    below, above = transform(ty=side), transform(ty=-band)
+    charge = group("emblem-charge", {**absolute(left=0, top=0, width=side, height=band), "transform": below, "display": keyword("block")}, [
+        vector("emblem-charge-rim", {**absolute(left=0, top=0, width=side, height=side), "transform": transform(ty=-side)}, [
+            path("charge", outline, stroke=hot, blend="additive")]),
+    ], mask={"paths": [path("front", whole, fill=front)]})
+    surge = vector("emblem-surge", {**absolute(left=0, top=0, width=side, height=side), "opacity": number(0), "display": keyword("block")}, [
+        path("surge", outline, stroke=stroke(solid(rgb(RAIL_DARK, 0.5)), 2.4, minimum=1, join="round"), blend="additive")])
+    for ident in ("emblem-charge", "emblem-surge"):
+        doc.bind(f"{ident}.display", ident, "display", moving)
+    doc.timelines.add("emblemCharge", EMBLEM_PERIOD_MS, [
+        track("emblem-charge", "transform", [(0, below, ACCEL), (CHARGE_MS, above), (EMBLEM_PERIOD_MS, above)]),
+        track("emblem-charge-rim", "transform", [(0, transform(ty=-side), ACCEL), (CHARGE_MS, transform(ty=band)),
+                                                 (EMBLEM_PERIOD_MS, transform(ty=band))]),
+        track("emblem-surge", "opacity", [(0, number(0)), (SURGE_AT, number(0)), (SURGE_AT + 140, number(1)),
+                                          (SURGE_AT + SURGE_MS, number(0)), (EMBLEM_PERIOD_MS, number(0))]),
+    ], iterations=0)
+    start = [{"op": "playTimeline", "timeline": "emblemCharge"}]
+    rings = []
+    for index, (radius, step, steps, hold, move) in enumerate(RETICLE):
+        reach = U * (radius + 6)
+        centre = reach
+        r = U * radius
+        if index == 0:
+            # Three arcs of 84 degrees, each ending in a tick toward the emblem.
+            strokes = []
+            for part in range(3):
+                a = part * 120 + 18
+                strokes += [ring_arc(r, a, a + 84, centre)] + [[ring_arc(r, at, at, centre)[0], ring_arc(r - U * 4, at, at, centre)[0]]
+                                                               for at in (a, a + 84)]
+        else:
+            # A gauge: a tick every 10 degrees, every ninth one long.
+            strokes = [[ring_arc(r, part * 10, part * 10, centre)[0],
+                        ring_arc(r + U * (4.5 if part % 9 == 0 else 1.8), part * 10, part * 10, centre)[0]] for part in range(36)]
+        commands = [{"id": f"s{part}p{at}", "op": "line" if at else "move", "points": [point(x, y)]}
+                    for part, points in enumerate(strokes) for at, (x, y) in enumerate(points)]
+        ident = f"emblem-reticle-{index + 1}"
+        rings.append(vector(ident, {**absolute(left=round(U * cx - reach, 3), top=round(U * cy - reach, 3), width=2 * reach, height=2 * reach),
+                                    "transform": rotation(0)}, [
+            {"id": "ring", "commands": commands, "stroke": stroke(solid(rgb(RAIL_DARK, 0.2)), 1.2, minimum=1), "blend": "additive"}]))
+        keys = []
+        for at in range(steps):
+            keys += [(at * (hold + move), rotation(step * at)), (at * (hold + move) + hold, rotation(step * at), EASE_OUT)]
+        keys.append((steps * (hold + move), rotation(step * steps)))
+        doc.timelines.add(f"emblemReticle{index + 1}", steps * (hold + move), [track(ident, "transform", keys)], iterations=0)
+        start.append({"op": "playTimeline", "timeline": f"emblemReticle{index + 1}"})
+    doc.events.setdefault("onInit", []).extend(start)
     return group("emblem", absolute(left=U * 380, top=U * 125, width=U * 260, height=U * 260), [
         vector("emblem-art", absolute(left=0, top=0, width=U * 260, height=U * 260), [
             path("shadow", outline, fill=solid(rgb("#A8A639")), blend="multiply"),
             path("rim", outline, stroke=stroke(solid(rgb(RAIL_DARK, 0.2)), 1.35, minimum=1, join="round"), blend="additive"),
         ]),
-        glint,
+        *rings, surge, charge,
     ])
 
 
@@ -1668,12 +2821,80 @@ MENU_BACKGROUNDS = ["gfx/guis/mainmenu/level_mcc.dds", "gfx/guis/mainmenu/level_
                     "gfx/guis/mainmenu/level_process1_first.dds", "gfx/guis/mainmenu/level_tram1.dds"]
 
 
-def montage(doc: Document) -> dict:
-    """Backdrop levelshots cross-fade over 2000 ms every 5000 ms (section 8,
-    ambient loops); decorative, so reduced motion holds the first picture."""
+BACKDROP_DIM = 0.3         # black over the title's pictures, under their light (user note, 13 November 2026)
+SIGNAL_DITHER = 0.6        # the backdrop's ordered dither (backdrop-dither)
+SIGNAL_LEAD = 150          # ms: a picture change's place in its 5000 ms slot, so the loop's wrap has its lead-in too
+SIGNAL_STEP = 55.0         # ms: how long one arrangement of a fault stands
+# A picture change's fault about the change: (ms, strength). It leads the
+# picture by 120 ms, peaks as the picture turns and has settled 520 ms on.
+SIGNAL_CHANGE = ((-120, 0.0), (-40, 0.5), (60, 0.85), (200, 0.55), (330, 0.22), (520, 0.0))
+# The picture's own reveal across the change: (ms, opacity). It catches in
+# two steps before it holds, never falling back, so it is no flash.
+SIGNAL_REVEAL = ((0, 0.0), (60, 0.4), (150, 0.4), (220, 0.8), (420, 1.0))
+# Between changes the signal slips now and then: (ms in the loop, strength, ms it lasts).
+SIGNAL_SLIPS = ((3300, 0.22, 110), (12600, 0.3, 90), (12780, 0.2, 70), (17400, 0.18, 90), (23100, 0.26, 120))
+
+
+def level(value: float) -> dict:
+    """A 0..1 key value, whole where it is whole."""
+    return number(int(value) if float(value).is_integer() else value)
+
+
+def fault_tracks(node: str, bursts: list, duration: float) -> list:
+    """The strength and phase tracks of a signal fault. `bursts` lists each
+    burst's (ms, strength) keys in order; between bursts the fault rests. The
+    phase runs on one arrangement every SIGNAL_STEP through a burst and holds
+    between them, and both tracks end at rest, where reduced motion leaves
+    them."""
+    strength, phase, count = [(0, number(0))], [(0, number(0))], 0
+    for keys in bursts:
+        first, last = keys[0][0], keys[-1][0]
+        if first > strength[-1][0]:
+            strength.append((first, number(0)))
+            phase.append((first, number(count)))
+        strength += [(at, level(value)) for at, value in keys if at > strength[-1][0]]
+        count += max(1, round((last - first) / SIGNAL_STEP))
+        phase.append((last, number(count)))
+    if strength[-1][0] < duration:
+        strength.append((duration, number(0)))
+        phase.append((duration, number(count)))
+    return [track(node, "backdrop-glitch", strength), track(node, "backdrop-glitch-phase", phase)]
+
+
+def signal_layer(doc: Document, ident: str, dither: float = 0.0) -> dict:
+    """A signal over whatever the document has drawn beneath it (the
+    backdrop-dither and backdrop-glitch filter): a layer with a `dither`
+    holds it steadily; one without is a fault, which draws nothing at rest.
+    Either reads the composed view as soft focus does, so where the renderer
+    has none (ui_retainedSoftFocus) the layer is not there and the view stays
+    as drawn. A fault changes its arrangement faster than 3 Hz, so reduced
+    flashing (ui_reducedFlashing, section 13.10) removes it too."""
+    doc.state.setdefault("soft_focus", {"type": "boolean", "initial": False, "cvar": "ui_retainedSoftFocus"})
+    shown = {"state": "soft_focus"}
+    if not dither:
+        doc.state.setdefault("reduced_flashing", {"type": "boolean", "initial": False, "cvar": "ui_reducedFlashing"})
+        shown = {"op": "&&", "args": [shown, {"op": "!", "args": [{"state": "reduced_flashing"}]}]}
+    doc.bind(f"{ident}.display", ident, "display", {"op": "select", "args": [shown, "block", "none"]})
+    return group(ident, {**FULL, "display": keyword("none"), "pointer-events": keyword("none"), "backdrop-dither": number(dither),
+                         "backdrop-glitch": number(0), "backdrop-glitch-phase": number(0)})
+
+
+def montage(doc: Document, signal: str | None = None) -> dict:
+    """Backdrop levelshots change every 5000 ms (section 8, ambient loops).
+    With a `signal` layer over them each change is a signal fault: the layer
+    tears and re-syncs across 640 ms while the next picture catches and holds
+    within 420 ms, and between changes the signal slips briefly five times a
+    loop. Without one the pictures cross-fade over 2000 ms. Decorative, so
+    reduced motion holds one picture and no fault."""
     shots = []
     period = 5000 * len(MENU_BACKGROUNDS)
     tracks = []
+
+    def reveal(start: float, shown: bool = True) -> list:
+        if signal is None:
+            return [(start, number(0 if shown else 1)), (start + 2000, number(1 if shown else 0))]
+        return [(start + SIGNAL_LEAD + at, level(value if shown else round(1 - value, 3))) for at, value in SIGNAL_REVEAL]
+
     for index, source in enumerate(MENU_BACKGROUNDS):
         ident = f"shot-{index}"
         # The pictures keep a white tint. Animate isolated opacity so the
@@ -1684,17 +2905,162 @@ def montage(doc: Document) -> dict:
         start = 5000 * index
         last = index == len(MENU_BACKGROUNDS) - 1
         if not last:
-            keys = [(0, number(0)), (start, number(0)), (start + 2000, number(1)),
+            keys = [(0, number(0)), *reveal(start),
                     (period - 3000, number(1)), (period - 2990, number(0)), (period, number(0))]
         else:
-            # The newest picture fades out as the loop wraps, revealing the first.
-            keys = [(0, number(1)), (2000, number(0)), (start, number(0)),
-                    (start + 2000, number(1)), (period, number(1))]
+            # The newest picture leaves as the loop wraps, revealing the first.
+            keys = [(0, number(1)), *reveal(0, shown=False), *reveal(start), (period, number(1))]
             shots[-1]["properties"]["opacity"] = number(1)
+        keys = [key for position, key in enumerate(keys) if position == 0 or key[0] > keys[position - 1][0]]
         tracks.append(track(ident, "opacity", keys))
+    if signal is not None:
+        changes = [[(5000 * index + SIGNAL_LEAD + at, value) for at, value in SIGNAL_CHANGE] for index in range(len(MENU_BACKGROUNDS))]
+        slips = [[(at, 0.0), (at + 20, value), (at + lasts - 30, round(value * 0.8, 3)), (at + lasts, 0.0)] for at, value, lasts in SIGNAL_SLIPS]
+        tracks += fault_tracks(signal, sorted(changes + slips, key=lambda keys: keys[0][0]), period)
     doc.timelines.add("montage", period, tracks, iterations=0)
     doc.events.setdefault("onInit", []).append({"op": "playTimeline", "timeline": "montage"})
     return group("shots", dict(FULL), shots)
+
+
+MESSAGE_TOP = 364.0     # u: the message line (message_line)
+MESSAGE_END = 619.0     # u: above 100 % text it runs on to the 4:3 view's 32 dp margin
+
+
+def reflow_message_line(doc: Document, nav: dict, sentences: list, base: dict) -> None:
+    """Section 2's text scale on the home's message line: above 100 % each
+    item's sentence runs on to the 4:3 view's margin and its lines grow with
+    the text, and CONTINUE's save title and detail stand on lines grown with
+    theirs, a little tighter. Where the running language's lines would reach
+    the plinth, the plinth steps down to clear them, toward the prompt bar;
+    at 100 % nothing moves."""
+    nodes = {node["id"]: node for node in walk_nodes(nav)}
+    text_source(doc)
+    wide = U * (MESSAGE_END - 44)
+    needs, deepest = [], 0.0
+    for key in sentences:
+        ident = [name for name in nodes if name.startswith("detail-") and name.endswith("-text") and
+                 nodes[name]["properties"]["text"]["value"] == key][0]
+        line = nodes[ident]["properties"]["line-height"]["value"]
+        counts = wrapped_lines((key,), "lowpixel", nodes[ident]["properties"]["font-size"]["value"], wide)
+        lines = text_buckets({scale: per_language(doc, {language: found[scale] for language, found in counts.items()}) for scale in (1.5, 2)})
+        need = text_times({"op": "*", "args": [lines, line]})
+        needs.append(need)
+        deepest = max(deepest, 2 * line * max(found[2] for found in counts.values()))
+        for part in (ident, ident[:-len("-text")]):
+            own = nodes[part]["properties"]
+            doc.bind(f"text.{part}.width", part, "width", {"op": "select", "args": [LARGER, wide, own["width"]["value"]]})
+            doc.bind(f"text.{part}.height", part, "height", {"op": "select", "args": [LARGER, need, own["height"]["value"]]})
+    # CONTINUE: the title's 24 dp line tightens to 20 dp and the detail's to
+    # 17 dp of the text size by 200 % (34 and 28 dp type on 40 and 34 dp).
+    title_line, detail_line = text_sum(28, text_times(-4)), text_sum(31, text_times(-7))
+    title_h, detail_h = text_times(title_line), text_times(detail_line)
+    shot_w = nodes["detail-continue-title"]["properties"]["left"]["value"]
+    for ident, top, line, height in (("detail-continue-title", 0, title_line, title_h),
+                                     ("detail-continue-detail", title_h, detail_line, detail_h)):
+        own = nodes[ident]["properties"]
+        doc.bind(f"text.{ident}.width", ident, "width", {"op": "select", "args": [LARGER, wide - shot_w, own["width"]["value"]]})
+        doc.bind(f"text.{ident}.line-height", ident, "line-height", line)
+        doc.bind(f"text.{ident}.height", ident, "height", height)
+        if top:
+            doc.bind(f"text.{ident}.top", ident, "top", top)
+        # The save's name and description are the player's and the game's,
+        # unmeasured here: past the margin they end in an ellipsis.
+        own.update({"overflow": keyword("visible"), "text-overflow": keyword("clip")})
+        doc.bind(f"text.{ident}.overflow", ident, "overflow", {"op": "select", "args": [LARGER, "hidden", "visible"]})
+        doc.bind(f"text.{ident}.text-overflow", ident, "text-overflow", {"op": "select", "args": [LARGER, "ellipsis", "clip"]})
+    held = text_sum(title_h, detail_h)
+    own = nodes["detail-continue"]["properties"]
+    doc.bind("text.detail-continue.width", "detail-continue", "width", {"op": "select", "args": [LARGER, wide, own["width"]["value"]]})
+    doc.bind("text.detail-continue.height", "detail-continue", "height", {"op": "select", "args": [LARGER, held, own["height"]["value"]]})
+    # The plinth clears the tallest message, 3 dp under it.
+    tallest = {"op": "select", "args": [{"state": "menu_continue"}, held, 0]}
+    for need in needs:
+        tallest = {"op": "max", "args": [need, tallest]}
+    rest = base["properties"]["top"]["value"]
+    doc.bind("text.plinth.top", "plinth", "top",
+             {"op": "select", "args": [LARGER, {"op": "max", "args": [rest, text_sum(U * MESSAGE_TOP + 3, tallest)]}, rest]})
+    if U * MESSAGE_TOP + 3 + deepest + base["properties"]["height"]["value"] > U * 447:
+        raise SystemExit("the home's message line would push the plinth into the prompt bar at 200 % text")
+
+
+TALL_HOME_TOP, TALL_HOME_BOTTOM = 190.0, 150.0   # dp: under the home's top band, over its bottom band
+
+
+def tall_home_plinth(doc: Document, base: dict, scale) -> None:
+    """The plinth at the column's scale: its links grow with it, and its
+    shape, drawn from its foot and trailing edge, keeps its cuts."""
+    props = base["properties"]
+    from_foot(base["paths"], props["height"]["value"], 0.001)
+    from_foot(base["paths"], props["width"]["value"], props["width"]["value"] / 2, axis=0)
+    # The running language's links (the plinth's width) must fit the canvas
+    # inside the column's margins, which a long language's do at less.
+    width = next((binding["value"] for binding in doc.bindings if binding["node"] == base["id"] and binding["property"] == "width"),
+                 props["width"]["value"])
+    fitted = {"op": "min", "args": [scale, {"op": "/", "args": [CANVAS_W - 2 * props["left"]["value"], width]}]}
+    tall_scale(doc, base, fitted, own=("left", "width", "height"))
+
+
+def tall_pause(doc: Document, home: dict, title: dict, nav: dict, block: dict, base: dict) -> None:
+    """A pause in a tall view: GAME PAUSED, the actions, EXIT on its plinth
+    and the level block under them, centred, in one column between the
+    bands."""
+    tall_canvas(doc, home)
+    plates = sum(child["properties"]["height"]["value"] for child in nav["children"])
+    card_w, card_h = block["properties"]["width"]["value"], block["properties"]["height"]["value"]
+    scale, _ = tall_column(doc, [(title["properties"]["height"]["value"], title), (6, None), (plates, nav), (6, None),
+                                 (base["properties"]["height"]["value"], base), (24, None), (card_h, block)],
+                           TALL_HOME_TOP, TALL_HOME_BOTTOM)
+    tall_scale(doc, title, scale, own=("left", "width", "height"))
+    tall_scale(doc, nav, scale, own=("width",))
+    tall_home_plinth(doc, base, scale)
+    tall_scale(doc, block, scale, own=("width", "height"))
+    tall_bind(doc, block, "left", {"op": "*", "args": [0.5, text_sum(CANVAS_W, {"op": "*", "args": [-card_w, scale]})]})
+
+
+def tall_title(doc: Document, stage: dict, home: dict, nav: dict, base: dict, sentences: list) -> None:
+    """The title in a tall view: the wordmark, the navigation plates, the
+    focused item's message line and the plinth in one column across the
+    canvas between the bands; the emblem gives way to the column."""
+    nodes = {node["id"]: node for node in walk_nodes(nav)}
+    for group_node in (stage, home):
+        tall_canvas(doc, group_node)
+    wordmark = next(child for child in stage["children"] if child["id"] == "wordmark")
+    emblem = next(child for child in stage["children"] if child["id"] == "emblem")
+    emblem["properties"]["display"] = keyword("block")
+    doc.bind("tall.emblem.display", "emblem", "display", {"op": "select", "args": [tall_condition(doc), "none", "block"]})
+    # The message line's lines at the column's narrowest, in 100 % dp.
+    narrowest = (CANVAS_W - TALL_MARGIN * (1 + TALL_MOST)) / TALL_MOST
+    # Every item's sentence takes the room the longest one needs.
+    need = tall_text_height(doc, sentences, "lowpixel", 17, 22, narrowest)
+    held = text_sum(text_times(text_sum(28, text_times(-4))), text_times(text_sum(31, text_times(-7))))
+    tallest = {"op": "max", "args": [need, {"op": "select", "args": [{"state": "menu_continue"}, held, 0]}]}
+    plate = U * 30
+    rows = {"op": "select", "args": [{"state": "menu_continue"}, 5 * plate, 4 * plate]}
+    mark_w, mark_h = wordmark["properties"]["width"]["value"], wordmark["properties"]["height"]["value"]
+    scale, tops = tall_column(doc, [(mark_h, wordmark), (24, None), (rows, nav), (6, None), (tallest, None), (10, None),
+                                    (base["properties"]["height"]["value"], base)], TALL_HOME_TOP, TALL_HOME_BOTTOM)
+    tall_bind(doc, wordmark, "left", {"op": "*", "args": [0.5, text_sum(CANVAS_W, {"op": "*", "args": [-mark_w, scale]})]})
+    for key, value in (("width", mark_w), ("height", mark_h)):
+        tall_bind(doc, wordmark, key, {"op": "*", "args": [scale, value]})
+    tall_scale(doc, nav, scale, own=("width",))
+    tall_home_plinth(doc, base, scale)
+    # Each message line stands under the plates, 6 dp of the column below the
+    # last, across the rest of the canvas (its plate starts at the view's
+    # leading edge less the bleed, which the column scales too).
+    width = text_sum(CANVAS_W - TALL_MARGIN, {"op": "*", "args": [-TALL_MARGIN, scale]})
+    for index, ident in enumerate(["detail-continue", *[name[:-len("-text")] for name in nodes
+                                                         if name.startswith("detail-") and name.endswith("-text")]]):
+        below = 5 * plate - index * plate + 6 if index else 5 * plate + 6
+        tall_bind(doc, nodes[ident], "top", {"op": "*", "args": [scale, below]})
+        tall_bind(doc, nodes[ident], "width", width)
+        tall_bind(doc, nodes[ident], "height", {"op": "*", "args": [scale, held if index == 0 else need]})
+        if index:
+            text_node = nodes[f"{ident}-text"]
+            tall_bind(doc, text_node, "width", width)
+            tall_bind(doc, text_node, "height", {"op": "*", "args": [scale, need]})
+    shot_w = nodes["detail-continue-title"]["properties"]["left"]["value"]
+    for ident in ("detail-continue-title", "detail-continue-detail"):
+        tall_bind(doc, nodes[ident], "width", text_sum(width, {"op": "*", "args": [-shot_w, scale]}))
 
 
 def title_document() -> dict:
@@ -1711,7 +3077,6 @@ def title_document() -> dict:
     doc.session("multiplayer", "multiplayer")
     doc.session("settings", "settings")
     doc.session("mods", "mods")
-    doc.session("demos", "demos")
     doc.session("updates", "updates")
     doc.session("credits", "credits")
     doc.session("quit", "quit")
@@ -1753,28 +3118,44 @@ def title_document() -> dict:
     nav = group("nav", {**absolute(left=0, top=U * nav_top, width=U * 413), "display": keyword("flex"),
                         "flex-direction": keyword("column")}, buttons)
     doc.bind("nav_continue.display", "nav_continue", "display", {"op": "select", "args": [{"state": "menu_continue"}, "block", "none"]})
-    links = [link(doc, "link_mods", "#str_200010", action="mods"), link(doc, "link_demos", "#str_41500", action="demos"),
-             link(doc, "link_updates", "#str_200011", action="updates"), link(doc, "link_credits", "#str_200012", action="credits"),
-             link(doc, "link_exit", "#str_200013", event="exitModalShow")]
+    # The plinth's secondary links (section 13.7); DEMOS is a Multiplayer
+    # section (section 9).
+    links = [link(doc, "link_mods", "#str_200010", action="mods"), link(doc, "link_updates", "#str_200011", action="updates"),
+             link(doc, "link_credits", "#str_200012", action="credits"), link(doc, "link_exit", "#str_200013", event="exitModalShow")]
+    wrap_menu(buttons, links, edges=True)
     stage = group("home-stage", {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"), "margin-left": length(-CANVAS_W / 2),
                                  "opacity": number(1)}, [
         emblem(doc),
         picture("wordmark", "gfx/guis/mainmenu/q4text", {**absolute(left=U * 6, top=U * 119, width=U * 376, height=U * 92),
                                                           "image-blend": keyword("additive"), "image-color": colour([1, 1, 1, 1])}, fit="fill"),
     ])
+    base = plinth(doc, links, ("#str_200010", "#str_200011", "#str_200012", "#str_200013"))
+    reflow_message_line(doc, nav, [row[3] for row in rows], base)
     content = group("home", {**FULL, "transform": transform(), "opacity": number(1)}, [
         group("home-content", {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"), "margin-left": length(-CANVAS_W / 2)}, [
             nav,
-            plinth(doc, links, ("#str_200010", "#str_41500", "#str_200011", "#str_200012", "#str_200013")),
+            base,
         ]),
     ])
+    tall_title(doc, stage, content["children"][0], nav, base, [row[3] for row in rows])
+    tall_dialog(doc, exit_modal)
+    field = lit_field("field", 0.7)
     root = group("screen", {**FULL, "background-color": colour([0, 0, 0, 1]), "font-family": font("marine"),
                             "font-size": length(16), "color": colour([1, 1, 1, 0.8])}, [
-        depth_layer(doc, "depth-backdrop", 1.0, [montage(doc)]),
+        depth_layer(doc, "depth-backdrop", 1.0, [montage(doc, signal="field-signal")]),
         # The scene retains continuous parallax. Keep pixel-coverage vector
         # furniture still: fractional translation would retessellate the
         # grid and every broad band/glow on each pointer movement.
-        group("depth-light", {**FULL, "pointer-events": keyword("none")}, lit_field("field", 0.7)),
+        # The pictures, dimmed a little so the menu leads, and their light
+        # reach the view through a signal: faulting as the picture changes
+        # (field-signal) and as the menu opens, leaves for a page and comes
+        # home (field-burst), then an ordered dither over all of it
+        # (field-dither), so a torn row keeps crisp dots. The reticle grid
+        # stays over it, undithered.
+        group("depth-light", {**FULL, "pointer-events": keyword("none")}, [
+            group("field-dim", {**FULL, "background-color": colour([0, 0, 0, BACKDROP_DIM])}),
+            *field[:2], signal_layer(doc, "field-signal"), signal_layer(doc, "field-burst"),
+            signal_layer(doc, "field-dither", SIGNAL_DITHER), *field[2:]]),
         stage,
         group("depth-frame", {**FULL, "pointer-events": keyword("none")}, framing_bands("band")),
         content,
@@ -1788,6 +3169,17 @@ def title_document() -> dict:
     band_motion(doc, "band", "home", [("wordmark", "image-color", colour([1, 1, 1, 1]), colour([1, 1, 1, 0])),
                                       ("home-stage", "opacity", number(1), number(0))], quick=("plinth", "prompts"))
     hide_carry_at_home(doc)
+    # The signal faults with the menu's own moves: it resolves as the menu
+    # opens, breaks up as the bands leave for a page (most as the page takes
+    # the view, at rest again by the hand-off) and settles as they dock home.
+    for timeline in doc.timelines.items:
+        # A play retargets its first key to the current value, so a fault
+        # that starts at strength reaches it by 1 ms.
+        bursts = {"open": [[(0, 0.0), (1, 0.85), (90, 0.6), (180, 0.3), (250, 0.0)]],
+                  "depart": [[(0, 0.0), (60, 0.4), (200, 0.6), (400, 0.85), (510, 0.4), (550, 0.0)]],
+                  "returnHome": [[(0, 0.0), (1, 0.6), (120, 0.7), (300, 0.3), (480, 0.0)]]}.get(timeline["id"])
+        if bursts:
+            timeline["tracks"] += fault_tracks("field-burst", bursts, timeline["durationMs"])
     # Opening the menu focuses its primary action (section 13.4): CONTINUE
     # while there is a save to continue, else SINGLE PLAYER. Coming back from
     # a page (returnHome) keeps the focus on the item that led there.
@@ -1795,7 +3187,7 @@ def title_document() -> dict:
                           {"op": "if", "condition": {"state": "menu_continue"},
                            "then": [{"op": "focus", "control": "nav_continue"}],
                            "else": [{"op": "focus", "control": "nav_singleplayer"}]}]
-    return doc.build(root)
+    return fit_narrow(doc.build(root))
 
 
 SUBPAGE_STEP = 97.0                                   # one notch pitch (frame.step, section 8)
@@ -1919,6 +3311,23 @@ def by_language(doc: Document, prefix: str, fits: dict) -> list:
     return steps
 
 
+CAMPAIGN_TILES = (313.0, 44.0, 6.5, 8.0)   # u: the two tiles' run from the plates' label inset, their height, the gap, and the room under them
+
+
+def campaign_mark(tint: list, centre: float, middle: float, height: float, rising: bool) -> list:
+    """A campaign tile's art (dp): the Quake emblem `height` tall about
+    (`centre`, `middle`); THE AWAKENING's stands over a rising arc."""
+    scale = height / (257.33 - 3.55)
+    top = middle - height / 2
+    mark = [path("emblem", [(round(centre + (x - 129.7) * scale, 3), round(top + (y - 3.55) * scale, 3)) for x, y in EMBLEM], fill=solid(tint))]
+    if rising:
+        radius = height * 0.78
+        arc = [(round(centre + radius * math.sin(math.radians(angle)), 3), round(middle + height * 0.36 - radius * math.cos(math.radians(angle)), 3))
+               for angle in range(-70, 71, 10)]
+        mark.insert(0, path("dawn", arc, closed=False, stroke=stroke(solid(tint), 1.5)))
+    return mark
+
+
 def campaign_document(campaigns: bool) -> dict:
     """Single Player page and Campaign sub-page, specification sections 8/9
     and the sub-page level of 1.10.
@@ -1960,21 +3369,62 @@ def campaign_document(campaigns: bool) -> dict:
     back = "campaignBack" if campaigns else "campaignHome"
     doc.session("back", back)
     doc.events["onBack"] = [{"op": "action", "action": "back"}]
+    buttons = []
     if campaigns:
+        # The campaign choice, then its two children (spec 1.10's menu levels):
+        # QUAKE 4 and THE AWAKENING choose the campaign, the chosen one marked
+        # with the orange rail, and move the focus to NEW GAME; NEW GAME and
+        # CHAPTERS go deeper to the chosen campaign's difficulty or its levels.
         doc.state.update({"awakening_ready": {"type": "boolean", "initial": False},
                           "awakening_present": {"type": "boolean", "initial": False},
-                          "awakening_chosen": {"type": "boolean", "initial": False}})
-        rows = [("quake4", "#str_230039", "campaignQuake4"),
-                ("awakening", "#str_230040", "campaignAwakening")]
+                          "awakening_chosen": {"type": "boolean", "initial": False},
+                          "campaign.awakening": {"type": "boolean", "initial": False},
+                          "from_chapters": {"type": "boolean", "initial": False}})
+        # The two campaigns were the first two plates of one list with the
+        # page's actions (user note, 11 November 2026). They are the page's
+        # choice, so they stand side by side as tiles over the plates, each
+        # under the emblem (THE AWAKENING's over a rising arc), the chosen one
+        # lit; NEW GAME, CHAPTERS and BACK are the only plates.
+        from retained_tiles import choice_tile
+        tile_w = (CAMPAIGN_TILES[0] - CAMPAIGN_TILES[2]) / 2
+        tiles = []
+        for index, (ident, key, event, awakening) in enumerate((("quake4", "#str_230039", "chooseQuake4", False),
+                                                                ("awakening", "#str_230040", "chooseAwakening", True))):
+            chosen = {"state": "campaign.awakening"} if awakening else {"op": "!", "args": [{"state": "campaign.awakening"}]}
+            tile = choice_tile(doc, ident, key, 44 + index * (tile_w + CAMPAIGN_TILES[2]), 0, tile_w, CAMPAIGN_TILES[1], chosen=chosen,
+                               event=event, art=lambda tint, rising=awakening: campaign_mark(tint, U * tile_w / 2, 22.0, 26.0, rising))
+            # In the navigation column's box, which starts NAV_LEAD before the canvas.
+            tile["properties"]["left"] = length(NAV_LEAD + tile["properties"]["left"]["value"])
+            fixed_text(doc, tile)
+            doc.events[event] = [{"op": "setState", "values": {"campaign.awakening": awakening}}, {"op": "focus", "control": "newgame"}]
+            tiles.append(tile)
+        doc.bind("awakening.enabled", "awakening", "enabled", {"state": "awakening_ready"})
+        choice_row = group("campaign-choice", {"position": keyword("relative"), "display": keyword("block"), "margin-left": length(-NAV_LEAD),
+                                               "width": length(NAV_LEAD + U * 357), "height": length(U * (CAMPAIGN_TILES[1] + CAMPAIGN_TILES[3]))},
+                           tiles)
+        rows = [("newgame", "#str_200000", "campaignNew"), ("chapters", "#str_231280", "campaignChapters")]
     else:
         rows = [("campaign", "#str_230038", "campaigns"), ("arena", "#str_42002", "campaignArena")]
-    buttons = []
+    # The sections that go deeper summarize themselves (section 13.7):
+    # Single Player's CAMPAIGN over the newest save's levelshot and ARENA over
+    # its chosen match's; Campaign's NEW GAME over the active campaign's first
+    # level and CHAPTERS over the furthest it has reached. QUAKE 4 and THE
+    # AWAKENING keep the column's word on the campaigns.
+    summaries = ([("newgame", SUMMARY_NEWGAME, "summary.newgame.shot"), ("chapters", SUMMARY_CHAPTERS, "summary.chapters.shot")]
+                 if campaigns else [("campaign", SUMMARY_CAMPAIGN, "summary.campaign.shot"), ("arena", SUMMARY_ARENA, "summary.arena.shot")])
     for ident, key, action in rows:
         doc.session(action, action)
-        buttons.append(navigation_plate(doc, ident, key, action=action))
-    if campaigns:
-        doc.bind("awakening.enabled", "awakening", "enabled", {"state": "awakening_ready"})
+        buttons.append(navigation_plate(doc, ident, key, action=action, subject=summary_subject(ident, summaries)))
     buttons.append(navigation_plate(doc, "back", "#str_230045", action="back"))
+    wrap_menu(buttons)
+    if campaigns:
+        # The tiles step to each other with Left and Right, and join the
+        # plates' loop: Up from NEW GAME and Down from BACK reach QUAKE 4.
+        for tile in tiles:
+            tile["control"]["navigation"] = {"up": "back", "down": "newgame", "left": "quake4", "right": "awakening"}
+        buttons[0]["control"]["navigation"]["up"] = "quake4"
+        buttons[-1]["control"]["navigation"]["down"] = "quake4"
+        buttons = [choice_row, *buttons]
     details = []
     if campaigns:
         for ident, key in [("available", "#str_230041"), ("partial", "#str_230042"), ("absent", "#str_230043")]:
@@ -1994,12 +3444,26 @@ def campaign_document(campaigns: bool) -> dict:
     bands[0]["properties"]["transform"] = top_rest
     bands[1]["properties"]["transform"] = transform(*BOTTOM_TO_PAGE)
     nav_top = 190.0
+    details_group = group("details", {**absolute(left=U * 395, top=U * 190, width=U * 210, height=U * 140), "opacity": number(0)}, details)
+    keys = [node["properties"]["text"]["value"] for node in details]
+    summary_keys, shots = section_summaries(doc, details_group, summaries)
+    # The description, and each summary, grows with the text above 100 % (section 2).
+    reflowed = reflow_details(doc, details_group, keys + summary_keys)
+    navigation = group("navigation", {**absolute(left=0, top=U * nav_top, width=U * 357), "display": keyword("flex"),
+                                      "flex-direction": keyword("column"), "opacity": number(1)}, buttons)
     content = group("content", {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"), "margin-left": length(-CANVAS_W / 2),
-                                "transform": transform(), "opacity": number(1)}, [
-        group("navigation", {**absolute(left=0, top=U * nav_top, width=U * 357), "display": keyword("flex"), "flex-direction": keyword("column"),
-                             "opacity": number(1)}, buttons),
-        group("details", {**absolute(left=U * 395, top=U * 190, width=U * 210, height=U * 140), "opacity": number(0)}, details),
-    ])
+                                "transform": transform(), "opacity": number(1)}, [navigation, details_group, *shots])
+    # A tall view stands the plates and the description in one column.
+    tall_page(doc, content, navigation, details_group, keys + summary_keys)
+    fit_summary_shots(doc, shots, summaries, reflowed)
+    if campaigns:
+        # The session names the active campaign's levels: the other one's are
+        # not mounted until choosing it reloads the engine, so its pictures
+        # show only while the campaign chosen here is the active one.
+        active = {"op": "==", "args": [{"state": "campaign.awakening"}, {"state": "awakening_chosen"}]}
+        for shot in shots:
+            binding = next(b for b in doc.bindings if b["node"] == shot["id"] and b["property"] == "display")
+            binding["value"] = {"op": "select", "args": [active, binding["value"], "none"]}
     # The titles ride outside the sweeping content, in canvas coordinates.
     crumb_key = "#str_42000"
     if campaigns:
@@ -2027,6 +3491,8 @@ def campaign_document(campaigns: bool) -> dict:
         ]
     titles_group = group("titles", {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"), "margin-left": length(-CANVAS_W / 2),
                                     "pointer-events": keyword("none")}, titles)
+    # The titles keep their size in the top band's slots at any text size.
+    fixed_text(doc, titles_group)
 
     page_top, sub_top = transform(*TOP_TO_PAGE), transform(*TOP_TO_SUBPAGE)
     identity = transform()
@@ -2065,11 +3531,10 @@ def campaign_document(campaigns: bool) -> dict:
             doc.timelines.add(f"crumbRest{suffix}", 1, [track("crumb", "transform", [(0, fitted), (1, fitted)])])
             doc.timelines.add(f"crumbReturn{suffix}", 300, [track("crumb", "transform", [(0, fitted), (150, fitted), (300, identity)])])
         doc.events["onDeactivate"] = [{"op": "playTimeline", "timeline": "rest"}, *by_language(doc, "crumbRest", fits)]
-        # Every arrival shows the sub-page at once, with the focus on the
-        # campaign being played: QUAKE 4 unless it is the expansion (section
-        # 13.4's primary action, or the one last chosen).
-        chosen = [{"op": "focus", "control": "quake4"},
-                  {"op": "if", "condition": {"state": "awakening_chosen"}, "then": [{"op": "focus", "control": "awakening"}]}]
+        # Every arrival shows the sub-page at once, with the focus on NEW GAME
+        # (section 13.4's primary action), or on CHAPTERS coming back from it.
+        chosen = [{"op": "focus", "control": "newgame"},
+                  {"op": "if", "condition": {"state": "from_chapters"}, "then": [{"op": "focus", "control": "chapters"}]}]
         doc.events["onActivate"] = [{"op": "playTimeline", "timeline": "arrive"}, *by_language(doc, "crumbRest", fits), *chosen]
         doc.events["subpageLeave"] = [{"op": "playTimeline", "timeline": "subpageLeave"}, *by_language(doc, "crumbReturn", fits)]
     else:
@@ -2146,7 +3611,9 @@ def campaign_document(campaigns: bool) -> dict:
         title_node = titles_group["children"][1]
         title_node["properties"]["left"] = length(0)
         titles_group["children"][1] = group("detail-title-clip", {**absolute(left=U * SUBPAGE_SLOT[0],top=0,width=U * PAGE_TITLE_W,height=U * 40),"overflow":keyword("hidden")}, [title_node])
-        titles_group["children"].append(retained_menu_levels.child_transition(types.SimpleNamespace(**globals()),doc,3,[("Quake4","#str_230039"),("Awakening","#str_230040")],"#str_230038"))
+        # NEW GAME carries the chosen campaign's label from its row, CHAPTERS its own.
+        titles_group["children"].append(retained_menu_levels.child_transition(types.SimpleNamespace(**globals()),doc,3,
+            [("Quake4","#str_230039",0),("Awakening","#str_230040",1),("Chapters","#str_231280",3)],"#str_230038"))
     result = doc.build(retained_menu_levels.fit_page(types.SimpleNamespace(**globals()),group("screen", {**FULL, "background-color": colour([0, 0, 0, 1])}, [
         *lit_field("field", 0.7), *bands, content, titles_group,
         # The pages' prompt bar, as legends: the page's own BACK is its button.
@@ -2227,7 +3694,7 @@ def level_block(doc: Document) -> dict:
         marker_path("mark", 14, 16, 8, rgb(MARKER)),
     ])
     pw, ph = w - 30, U * LEVEL_SHOT
-    shot = picture("level-shot", "", {**absolute(left=15, top=header + 12, width=pw, height=ph)})
+    shot = level_picture("level-shot", 15, header + 12, pw, ph)
     shot_frame = vector("level-shot-frame", absolute(left=15, top=header + 12, width=pw, height=ph), [
         path("frame", [(0.5, 0.5), ({"fraction": 1, "dp": -0.5}, 0.5), ({"fraction": 1, "dp": -0.5}, {"fraction": 1, "dp": -0.5}), (0.5, {"fraction": 1, "dp": -0.5})],
              stroke=stroke(solid(rgb(PICTURE)), 1.5))])
@@ -2269,6 +3736,114 @@ def level_block(doc: Document) -> dict:
                                        "block", "none"]})
     return group("level-block", absolute(left=x, top=y, width=w, height=h),
                  [frame, shot, shot_frame, heading, name, detail, objectives_head, objectives, *rows, *foot])
+
+
+LEVEL_PICTURE_GONE = 1.9   # text size from which the level block's picture has given all its room to the lines
+LEVEL_PICTURE_ASPECT = 4 / 3   # a levelshot is a square texture of a 4:3 picture
+
+
+def level_picture(ident: str, left: float, top: float, width: float, height: float) -> dict:
+    """A levelshot in the middle of a frame `width` by `height` dp, at 4:3
+    and the frame's height: a frame wider than that shows the card's black
+    either side of it."""
+    shown = min(width, height * LEVEL_PICTURE_ASPECT)
+    return picture(ident, "", {**absolute(left=left + (width - shown) / 2, top=top, width=shown, height=height)}, fit="fill")
+
+
+def reflow_level_block(doc: Document, block: dict, strogg: bool = False) -> None:
+    """Section 2's text scale in the level block (either family's): the
+    header, the level and the objectives heading keep their size in the
+    card's slots, while the difficulty, the objectives and the time lines
+    grow with the text. Above 100 % the picture gives its room to them,
+    shrinking to nothing at 200 % (hidden from 190 %), the lines stand in
+    their place under the header, and the time in the mission wraps onto a
+    second line over the newest save's age; the card keeps its size."""
+    nodes = {node["id"]: node for node in walk_nodes(block)}
+    card_h = block["properties"]["height"]["value"]
+
+    def authored(ident: str, key: str) -> float:
+        return nodes[ident]["properties"][key]["value"]
+
+    def bind(ident: str, key: str, larger) -> None:
+        doc.bind(f"text.{ident}.{key}", ident, key, {"op": "select", "args": [LARGER, larger, authored(ident, key)]})
+    text_source(doc)
+    for ident in ("level-heading", "level-name", "level-objectives-head"):
+        for part in (ident, f"{ident}-rune"):
+            if part in nodes:
+                fixed_text(doc, nodes[part])
+    shot_top = authored("level-shot", "top")
+    picture = {"op": "max", "args": [0, text_sum(266, text_times(-133))]}   # 133 dp at 100 %, nothing at 200 %
+    hidden = {"op": "select", "args": [{"op": ">", "args": [TEXT, LEVEL_PICTURE_GONE]}, "none", "block"]}
+    for ident in ("level-shot", "level-shot-frame"):
+        bind(ident, "height", picture)
+        nodes[ident]["properties"]["display"] = keyword("block")
+        doc.bind(f"text.{ident}.display", ident, "display", hidden)
+    # The picture keeps its 4:3 in the middle of the frame as it shrinks.
+    frame_left, frame_w = authored("level-shot-frame", "left"), authored("level-shot-frame", "width")
+    shown = {"op": "min", "args": [frame_w, {"op": "*", "args": [picture, LEVEL_PICTURE_ASPECT]}]}
+    bind("level-shot", "width", shown)
+    bind("level-shot", "left", {"op": "+", "args": [frame_left, {"op": "/", "args": [{"op": "-", "args": [frame_w, shown]}, 2]}]})
+    # Under the picture (shot_top + its height + 10 dp): the level (fixed),
+    # 2 dp, the difficulty, 8 dp, the objectives heading (fixed), 4 dp, then
+    # the objectives' rows.
+    below = text_sum(shot_top + 10, picture)
+    name_h, head_h = authored("level-name", "height"), authored("level-objectives-head", "height")
+    detail_h, row_h = authored("level-detail", "height"), authored("level-objective-0", "height")
+    detail_top = text_sum(below, name_h + 2)
+    head_top = text_sum(below, name_h + 10, text_times(detail_h))
+    rows_top = text_sum(below, name_h + 10 + head_h + 4, text_times(detail_h))
+    rune_rises = {}
+    if strogg:
+        rune_rises = {ident: round(authored(ident, "top") - authored(f"{ident}-rune", "top"), 4)
+                      for ident in ("level-detail", "level-objective-0-text")}
+    bind("level-name", "top", below)
+    bind("level-detail", "top", detail_top)
+    bind("level-detail", "height", text_times(detail_h))
+    bind("level-objectives-head", "top", head_top)
+    if strogg:
+        bind("level-name-rune", "top", text_sum(below, authored("level-name-rune", "top") - authored("level-name", "top")))
+        bind("level-detail-rune", "top", text_sum(detail_top, text_times(-rune_rises["level-detail"])))
+        bind("level-detail-rune", "height", text_times(detail_h))
+        bind("level-objectives-head-rune", "top",
+             text_sum(head_top, authored("level-objectives-head-rune", "top") - authored("level-objectives-head", "top")))
+    # The foot: its rule, the time in the mission on two lines and the save's
+    # age on one, 10.5 dp of the text size above the card's foot.
+    line_h = authored("level-stats", "height")
+    rule = text_sum(card_h, text_times(-(10.5 + 3 * line_h + 3)))
+    bind("level-stats-rule", "top", rule)
+    bind("level-stats", "top", text_sum(card_h, text_times(-(10.5 + 3 * line_h))))
+    bind("level-stats", "height", text_times(2 * line_h))
+    nodes["level-stats"]["properties"]["white-space"] = keyword("nowrap")
+    doc.bind("text.level-stats.white-space", "level-stats", "white-space", {"op": "select", "args": [LARGER, "normal", "nowrap"]})
+    bind("level-saved", "top", text_sum(card_h, text_times(-(10.5 + line_h))))
+    bind("level-saved", "height", text_times(line_h))
+    bind("level-objectives", "top", rows_top)
+    bind("level-objectives", "height", {"op": "-", "args": [{"op": "-", "args": [rule, rows_top]}, 3]})
+    for index in range(OBJECTIVE_ROWS):
+        ident = f"level-objective-{index}"
+        bind(ident, "top", text_sum(rows_top, text_times(index * row_h)))
+        bind(ident, "height", text_times(row_h))
+        bind(f"{ident}-text", "height", text_times(row_h))
+        # The marker and the check stay centred on the row's line.
+        for mark in (f"{ident}-mark", f"{ident}-check"):
+            bind(mark, "top", text_sum(authored(mark, "top") - row_h / 2, text_times(row_h / 2)))
+        if strogg:
+            bind(f"{ident}-text-rune", "top", text_times(-rune_rises["level-objective-0-text"]))
+            bind(f"{ident}-text-rune", "height", text_times(row_h))
+    # Generation fails where a shipped language's time lines would not fit:
+    # the mission's and the run's time (hours to two digits) in two lines,
+    # the save's age in one.
+    width = authored("level-stats", "width")
+    joined, mission, total = merged_text("#str_231533"), merged_text("#str_231532"), merged_text("#str_231524")
+    ages = [merged_text(key) for key in ("#str_230050", "#str_230048", "#str_230049")]
+    face = "lowpixel"
+    size = nodes["level-stats"]["properties"]["font-size"]["value"]
+    for language in LANGUAGES:
+        pick = lambda found: found.get(language) or found["english"]
+        stats = pick(joined).replace("%s", pick(mission).replace("%s", "10:00:00"), 1).replace("%s", pick(total).replace("%s", "10:00:00"), 1)
+        if text_lines(face, stats, 2 * size, width) > 2 or any(text_width(face, pick(age).replace("%d", "59"), 2 * size) > width
+                                                               for age in ages):
+            raise SystemExit(f"the level block's time lines do not fit at 200 % text in {language}")
 
 
 # ----------------------------------------------------------- the Strogg pause
@@ -2555,6 +4130,7 @@ def strogg_navigation_plate(doc: Document, ident: str, key: str, translation: Tr
     bar = scan_bar(f"{ident}-scan", U * 15, {**absolute(left=0, top=0, height=line_height), "right": length(0),
                                              "pointer-events": keyword("none")})
     fit = group(f"{ident}-fit", {**absolute(left=x0 + U * 30, top=top, height=line_height)}, [bar, rune, latin])
+    fixed_text(doc, fit)   # the label and its runes keep their size on the plate
     translation.add(ident, 120 + 45 * index, 200)
     slide = 300
     bar_rest, bar_start = length(0, "%"), length(100, "%")
@@ -2616,6 +4192,8 @@ def strogg_link(doc: Document, ident: str, key: str, translation: Translation, d
                                         **typeface("strogg", round(16 * RUNE_SCALE, 3), U * 17, [*rgb(ST_SELECT)[:3], 0]),
                                         "white-space": keyword("nowrap"), "transform": transform(), "pointer-events": keyword("none")})
     translation.add(ident, delay, 200)
+    fixed_text(doc, rune)        # EXIT and its runes keep their size on the plinth
+    fixed_text(doc, text_node)
     rest, lit = colour(rgb(ST_READ, 0.5)), colour(rgb(ST_SELECT))
     ids = doc.states(ident, {
         "default": [(f"{ident}-marker", "opacity", number(0.4)), (f"{ident}-marker-hot", "opacity", number(0)), (f"{ident}-label", "color", rest)],
@@ -2754,7 +4332,7 @@ def strogg_level_block(doc: Document, translation: Translation, start: float) ->
                                   "overflow": keyword("hidden"), "pointer-events": keyword("none")}, tiles)
     pw, ph = w - 30, U * LEVEL_SHOT
     px, py, chamfer = 15, header + 12, U * 6
-    shot = picture("level-shot", "", {**absolute(left=px, top=py, width=pw, height=ph)})
+    shot = level_picture("level-shot", px, py, pw, ph)
     corners = vector("level-shot-frame", absolute(left=px, top=py, width=pw, height=ph), [
         path("lead", [(0, 0), (chamfer, 0), (0, chamfer)], fill=solid(rgb(ST_CARD))),
         path("trail", [({"fraction": 1}, {"fraction": 1, "dp": -chamfer}), ({"fraction": 1}, {"fraction": 1}),
@@ -2894,6 +4472,42 @@ def objectives_scrollbar(doc: Document, ident: str, viewport: str, tint: str, ho
                           "parts": {"track": f"{ident}-track", "thumb": f"{ident}-thumb"}, "states": ids})
 
 
+def grow_objectives(doc: Document, heading: dict, entries: list, empty: dict, completed_rows: list, serial: dict) -> None:
+    """Section 2's reflow on the OBJECTIVES page: above 100 % text an open
+    objective's plate already grows with its wrapping description, and its
+    title keeps its two lines; the empty state's line takes the lines the
+    running language needs and its plate grows with it; each completed
+    objective's row grows with its title. The heading, COMPLETED with its
+    count and the serial are furniture and keep their size. Every binding
+    gives the authored value at 100 % (check_text_bindings)."""
+    text_source(doc)
+    for entry in entries:
+        # The title and description keep their columns over the back bar,
+        # which darkens no further; a title takes the lines it needs to hold
+        # what its two held at 100 % (its glyphs and lines both grow).
+        title = next(child for child in entry["children"] if child["id"].endswith("-title"))
+        doc.bind(f"text.{title['id']}.max-height", title["id"], "max-height",
+                 text_times(text_times(title["properties"]["max-height"]["value"])))
+    nodes = {node["id"]: node for node in walk_nodes(empty)}
+    sentence = nodes["objectives-empty-text"]["properties"]
+    counts = wrapped_lines(("#str_200935",), "lowpixel", sentence["font-size"]["value"], sentence["width"]["value"])
+    lines = text_buckets({scale: per_language(doc, {language: found[scale] for language, found in counts.items()}) for scale in (1.5, 2)})
+    authored = sentence["height"]["value"]
+    needed = {"op": "max", "args": [authored, text_times({"op": "*", "args": [lines, sentence["line-height"]["value"]]})]}
+    doc.bind("text.objectives-empty-text.height", "objectives-empty-text", "height", {"op": "select", "args": [LARGER, needed, authored]})
+    plate = empty["properties"]["height"]["value"]
+    doc.bind("text.objectives-empty.height", "objectives-empty", "height",
+             {"op": "select", "args": [LARGER, text_sum(plate - authored, needed), plate]})
+    for row in completed_rows[1:]:
+        doc.bind(f"text.{row['id']}.height", row["id"], "height", text_times(row["properties"]["height"]["value"]))
+        title = next(child for child in row["children"] if child["id"].endswith("-title"))
+        doc.bind(f"text.{title['id']}.height", title["id"], "height", text_times(title["properties"]["height"]["value"]))
+        title["properties"]["text-overflow"] = keyword("clip")
+        doc.bind(f"text.{title['id']}.text-overflow", title["id"], "text-overflow", {"op": "select", "args": [LARGER, "ellipsis", "clip"]})
+    for node in (heading, completed_rows[0], serial):
+        fixed_text(doc, node)
+
+
 def objectives_page(doc: Document, strogg: bool) -> tuple:
     """The OBJECTIVES page (sections 13.7 and 14.11). Choosing OBJECTIVES
     docks the bands as a page hand-off does and carries the label into the
@@ -3008,6 +4622,7 @@ def objectives_page(doc: Document, strogg: bool) -> tuple:
         "display": keyword("block"), "margin-left": length(U * (OBJ_LEFT + 12)), "margin-top": length(U * 12),
         "margin-bottom": length(U * 8), **typeface("r_strogg" if strogg else "marine", 13, 18, rgb(OBJ_SERIAL, 0.25)),
         "white-space": keyword("nowrap")})
+    grow_objectives(doc, heading, entries, empty, completed_rows, serial)
     column = group("objectives-column", {"position": keyword("relative"), "display": keyword("block")},
                    [*entries, empty, completed, serial])
     viewport = group("objectives-list", {**absolute(left=0, top=U * OBJ_TOP, width=U * (OBJ_LEFT + OBJ_WIDTH + 2),
@@ -3093,16 +4708,26 @@ def pause_document(strogg: bool = False) -> dict:
         # The actions translate 45 ms apart, EXIT after them, and the level
         # block's lines follow.
         exit_link = strogg_link(doc, "link_exit", "#str_200013", translation, 120 + 45 * len(items), event="exitModalShow")
+        wrap_menu(plates, [exit_link], edges=True)
         home_parts = [strogg_title(translation), nav, strogg_level_block(doc, translation, 120 + 45 * (len(items) + 1)),
                       strogg_plinth([exit_link])]
     else:
+        exit_link = link(doc, "link_exit", "#str_200013", event="exitModalShow")
+        wrap_menu(plates, [exit_link], edges=True)
         home_parts = [label("paused-title", "#str_230031", {**absolute(left=U * 44, top=U * 134, width=U * 330, height=U * 24),
                             **typeface("marine", 18, U * 24, [1, 1, 1, 0.5]), "white-space": keyword("nowrap")}),
-                      nav, level_block(doc), plinth(doc, [link(doc, "link_exit", "#str_200013", event="exitModalShow")])]
+                      nav, level_block(doc), plinth(doc, [exit_link])]
+    # GAME PAUSED is the screen's title; the level block's details grow.
+    fixed_text(doc, home_parts[0])
+    reflow_level_block(doc, home_parts[2], strogg)
     content = group("home", {**FULL, "transform": transform(), "opacity": number(1)}, [
         group("home-content", {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"), "margin-left": length(-CANVAS_W / 2)},
               home_parts),
     ])
+    # A tall view stands the title, actions, EXIT and level block in one column.
+    tall_pause(doc, content["children"][0], *home_parts)
+    for modal in (quit_modal, exit_modal):
+        tall_dialog(doc, modal)
     # The paused view, softened and never dimmed (sections 9 and 13.7). The
     # specification gives scene softening no values of its own, so the pause
     # takes modal.softfocus's; it ramps in with menu.fade. With the
@@ -3199,7 +4824,7 @@ def pause_document(strogg: bool = False) -> dict:
     doc.events["onActivate"] = [{"op": "if", "condition": {"state": "pause.released"},
                                  "then": [{"op": "setState", "values": {"pause.released": False}},
                                           {"op": "playTimeline", "timeline": "unrelease"}, resume]}]
-    return doc.build(root)
+    return fit_narrow(doc.build(root))
 
 
 # ----------------------------------------------------------------- the loading
@@ -3321,8 +4946,10 @@ def loading_document() -> dict:
         1, {"op": "*", "args": [0.03, {"op": "clamp", "args": [{"state": "map_loading"}, 0, 1]}]}]}]}
     doc.bind("load-shot.transform", "load-shot", "transform", [0, 0, drift, drift, 0])
 
+    # The top-trailing bracket is left out: the level name and its detail
+    # line stand where it would be, and it showed through beneath them.
     corners = []
-    for suffix, right, bottom in (("tl", False, False), ("tr", True, False), ("bl", False, True), ("br", True, True)):
+    for suffix, right, bottom in (("tl", False, False), ("bl", False, True), ("br", True, True)):
         node = corner_bracket(f"bracket-{suffix}", 0, 0, right, bottom)
         node["properties"] = absolute(**{"right" if right else "left": U * 8,
                                          "bottom" if bottom else "top": U * (54 if bottom else 28),
@@ -3582,6 +5209,10 @@ def loading_document() -> dict:
                                     track("tip-b", "color", [(0, shown), (250, hidden)])])
     doc.timelines.add("tipB", 250, [track("tip-b", "color", [(0, hidden), (250, shown)]),
                                     track("tip-a", "color", [(0, shown), (250, hidden)])])
+    # The intro art (e3_load) has the + grid painted in, so the stock intro
+    # screen draws none over it; a second grid at another pitch read as mess.
+    grid = vector("load-grid", {**FULL, "display": keyword("block")}, [grid_path()])
+    doc.bind("load-grid.display", "load-grid", "display", {"op": "select", "args": [{"state": "loading_intro"}, "none", "block"]})
     # A multiplayer join that ends at the Welcome card hands the screen over
     # (section 14.17): the session keeps drawing it, reading JOINING, until
     # the card presents, then plays handoff, the whole screen fading over
@@ -3594,7 +5225,7 @@ def loading_document() -> dict:
     root = group("screen", {**FULL, "background-color": colour([0, 0, 0, 1]), "font-family": font("marine"),
                             "font-size": length(16), "color": colour([1, 1, 1, 0.8]), "opacity": number(1)}, [
         shot,
-        vector("load-grid", dict(FULL), [grid_path()]),
+        grid,
         top_band, bottom_band, brackets, dot_matrix, identity, objectives, server, arsenal, tips, progress,
     ])
     result = doc.build(root)
@@ -3627,6 +5258,10 @@ def render(document: dict) -> str:
     return text_value.replace("\r\n", "\n").replace("\n", "\r\n")
 
 
+NOTICE_DOCUMENTS = ("title", "pause", "singleplayer", "campaigns", "skill", "loadgame", "savegame", "restartlevel", "demos",
+                    "restartmenu", "credits", "arena", "multiplayer", "createserver", "joingame", "arena_pause", "settings")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="fail when a generated document differs from its source")
@@ -3635,32 +5270,54 @@ def main() -> int:
     # modules, which build on this one.
     from retained_mp_menus import escape_document, welcome_document
     from retained_mp_summary import summary_document
+    from retained_mp_buy import buy_document
     from retained_saves import STROGG, load_game_document, save_game_document
     from retained_difficulty import restart_level_document
     from retained_demos import demos_document
     from retained_death import restart_menu_document
+    from retained_msgbox import message_box_document
+    from retained_preset_check import preset_check_document
     from retained_credits import credits_document
     from retained_arena import arena_document
     from retained_mp_page import multiplayer_document
     from retained_create_server import create_server_document
     from retained_join_game import join_game_document
     from retained_arena_pause import arena_pause_document
+    from retained_notices import with_notices
+    from retained_audio import audio_document
+    from retained_game import game_document
+    from retained_controls import controls_document
+    from retained_settings_page import settings_page_document
+    from retained_system import system_document
     documents = {"title": title_document(), "pause": pause_document(), "pause_strogg": pause_document(strogg=True),
                  "loading": loading_document(),
                  "singleplayer": campaign_document(False), "campaigns": campaign_document(True),
                  "skill": retained_menu_levels.skill_document(types.SimpleNamespace(**globals())),
+                 "chapters": retained_menu_levels.chapters_document(types.SimpleNamespace(**globals())),
                  "loadgame": load_game_document(), "savegame": save_game_document(), "restartlevel": restart_level_document(),
                  "loadgame_strogg": load_game_document(STROGG), "savegame_strogg": save_game_document(STROGG),
                  "restartlevel_strogg": restart_level_document(STROGG),
                  "demos": demos_document(),
                  "restartmenu": restart_menu_document(),
+                 "msgbox": message_box_document(),
+                 "presetcheck": preset_check_document(),
                  "credits": credits_document(),
                  "arena": arena_document(),
                  "multiplayer": multiplayer_document(),
                  "createserver": create_server_document(),
                  "joingame": join_game_document(),
                  "mp_escape": escape_document(), "mp_welcome": welcome_document(), "mp_summary": summary_document(),
-                 "arena_pause": arena_pause_document()}
+                 "mp_buy": buy_document(),
+                 "arena_pause": arena_pause_document(), "audio": audio_document(),
+                 "game": game_document(), "controls": controls_document(), "system": system_document(),
+                 "settings": settings_page_document()}
+    # The session's notices (section 13.13) over every retained menu but the
+    # loading screen, the Strogg family's pages and the multiplayer cards.
+    for name in NOTICE_DOCUMENTS:
+        documents[name] = with_notices(documents[name])
+    for document in documents.values():
+        safe_frame(document)
+        check_text_bindings(document)
     stale = []
     for name, document in documents.items():
         output = OUTPUTS[name]

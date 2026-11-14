@@ -443,6 +443,7 @@ void idGameLocal::Clear( void ) {
 
 	localClientNum = 0;
 	isMultiplayer = false;
+	classicRuleset = false;
 	isServer = false;
 	isClient = false;
 	isTVClient = false;
@@ -492,6 +493,7 @@ void idGameLocal::Clear( void ) {
 // RAVEN END
 
 	ResetMPLagCompensationHistory();
+	memset( mpPredictedHitscans, 0, sizeof( mpPredictedHitscans ) );
 
 	demoState = DEMO_NONE;
 	serverDemo = false;
@@ -500,6 +502,7 @@ void idGameLocal::Clear( void ) {
 	memset( &usercmd, 0, sizeof( usercmd ) );
 	memset( &oldUsercmd, 0, sizeof( oldUsercmd ) );
 	followPlayer = -1;	// start free flying
+	serverDemoInstances = false;
 
 	demo_protocol = 0;
 
@@ -750,6 +753,7 @@ idGameLocal::Shutdown
 ============
 */
 void idGameLocal::Shutdown( void ) {
+	idSaveGame::ClearDictionaryCache();
 
 	int		i;
 	if ( moduleShutdownStarted ) {
@@ -763,6 +767,10 @@ void idGameLocal::Shutdown( void ) {
 	if ( !common ) {
 		return;
 	}
+
+	// openQ4: the declarations outlive this module; game-sp reads some of the same ones
+	// (weapon_blaster), so the Classic overlay must never survive the unload.
+	rvClassicRules::RevertDefinitions();
 
 	// Fatal startup failures can arrive before the runtime is complete.  Release
 	// only subsystems whose initialization began; the late phase still removes
@@ -1172,11 +1180,6 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 	savegame.Close();
 
 // RAVEN BEGIN
-// mekberg: added saveTypes and wrapped saveMessage
-	if ( saveType != ST_AUTO && GetLocalPlayer() && GetLocalPlayer()->GetHud() ) {
-		GetLocalPlayer()->SaveMessage();
-	}
-
 // jshepard: resume weapon operation
 	if(	GetLocalPlayer() && 
 		!GetLocalPlayer()->IsInVehicle() &&	
@@ -1184,6 +1187,12 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 		GetLocalPlayer()->weapon->PostSave();
 	}
 // RAVEN END
+}
+
+void idGameLocal::NotifySaveGameComplete() {
+	if ( GetLocalPlayer() && GetLocalPlayer()->GetHud() ) {
+		GetLocalPlayer()->SaveMessage();
+	}
 }
 
 /*
@@ -1589,6 +1598,15 @@ void idGameLocal::SetServerInfo( const idDict &_serverInfo ) {
 
 	UpdateRepeaterInfo( true );
 
+	// openQ4: the ruleset is latched for the life of a map, and clients read the snapshot
+	// layout from it, so a mid-map change restarts the map rather than drifting apart.
+	// MapRestart treats si_ruleset as a full-restart key.
+	if ( isServer && isMultiplayer && gamestate == GAMESTATE_ACTIVE &&
+		( rvClassicRules::RulesetFromServerInfo( serverInfo ) == MP_RULESET_CLASSIC ) != classicRuleset ) {
+		Printf( "si_ruleset changed to %s; restarting the map\n", rvClassicRules::RulesetName( rvClassicRules::RulesetFromServerInfo( serverInfo ) ) );
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n" );
+	}
+
 	if ( isServer ) {
 		// Let our clients know the server info changed
 		outMsg.Init( msgBuf, sizeof( msgBuf ) );
@@ -1705,6 +1723,16 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	int entityStringMsec = 0;
 
 	networkSystem->SetLoadingText( mapName );
+
+	// Animations decoded from the generated cache must not outlive a pure lock
+	// (or fs_restrict): once the filesystem refuses those reads, derive them
+	// again from the pure paks before this map uses them.
+	if ( !fileSystem->GeneratedCacheReadsEnabled( GENERATED_CACHE_ANIMATION ) ) {
+		const int reloadedAnims = animationLib->ReloadGeneratedCacheAnims();
+		if ( reloadedAnims > 0 ) {
+			Printf( "%i animations decoded from the generated cache reloaded: generated-cache reads are refused\n", reloadedAnims );
+		}
+	}
 
 	InitAsyncNetwork();
 
@@ -2035,7 +2063,8 @@ void idGameLocal::MapRestart( int instance ) {
 			}
 //RAVEN BEGIN
 			//asalmon: need to restart if the game type has changed but the map has not cause someone could be connecting
-			if(  keyval->GetValue().Icmp( keyval2->GetValue() ) && (!keyval->GetKey().Icmp("si_gametype")))
+			// openQ4: si_ruleset swaps the entity definition overlay, which only a full load applies
+			if(  keyval->GetValue().Icmp( keyval2->GetValue() ) && (!keyval->GetKey().Icmp("si_gametype") || !keyval->GetKey().Icmp("si_ruleset")))
 			{
 				break;
 			}
@@ -2097,6 +2126,12 @@ idGameLocal::MapRestart_f
 ===================
 */
 void idGameLocal::MapRestart_f( const idCmdArgs &args ) {
+	// openQ4: the Arena campaign's own Restart match, authorized for its live
+	// match token; every other restart of an Arena match is administration.
+	if ( args.Argc() == 1 && gameLocal.mpGame.ArenaCampaignRestartAuthorized() ) {
+		gameLocal.mpGame.RestartArenaCampaignMatch();
+		return;
+	}
 	if ( gameLocal.mpGame.RejectManagedLegacyMutation( "server map restart" ) ) {
 		return;
 	}
@@ -2451,6 +2486,15 @@ void idGameLocal::InitFromNewMap( const char *mapName, idRenderWorld *renderWorl
 	
 	SetGameType();
 
+	// openQ4: the Classic ruleset is latched here, on server and client alike, from the
+	// server info that describes this map, and its definition overlay goes on before
+	// anything is precached or spawned.  MapShutdown takes it back off.
+	classicRuleset = ( rvClassicRules::RulesetFromServerInfo( serverInfo ) == MP_RULESET_CLASSIC );
+	rvClassicRules::ResetMatchState();
+	if ( classicRuleset ) {
+		rvClassicRules::ApplyDefinitions();
+	}
+
 	startupMsec = Sys_Milliseconds() - phaseStartMsec;
 	phaseStartMsec = Sys_Milliseconds();
 	BeginMapMediaPrecache();
@@ -2746,6 +2790,10 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 // RAVEN END
 
 	savegame.ReadInt( localClientNum );
+	// openQ4: GetLocalPlayer indexes entities[] with this
+	if ( localClientNum < -1 || localClientNum >= MAX_CLIENTS ) {
+		savegame.Error( "idGameLocal::InitFromSaveGame: invalid local client %d", localClientNum );
+	}
 
 	// snapshotEntities is used for multiplayer only
 
@@ -3029,6 +3077,7 @@ idGameLocal::MapShutdown
 ============
 */
 void idGameLocal::MapShutdown( void ) {
+	idSaveGame::ClearDictionaryCache();
 	Printf( "------------ Game Map Shutdown --------------\n" );
 
 	mpGame.PrepareForMapShutdown();
@@ -3088,6 +3137,10 @@ void idGameLocal::MapShutdown( void ) {
 	clip.Clear();
 // RAVEN END
 	idClipModel::ClearTraceModelCache();
+
+	// openQ4: every entity built from the Classic overlay is gone; restore the shipped definitions.
+	rvClassicRules::RevertDefinitions();
+	classicRuleset = false;
 
 // RAVEN BEGIN
 // mwhitlock: Dynamic memory consolidation
@@ -3520,7 +3573,8 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 				}
 				const double mediaProfileStart = OpenQ4_BeginMapMediaPrecacheCall();
 				declManager->MediaPrint( "Precaching gui %s\n", kv->GetValue().c_str() );
-				uiManager->FindGui( kv->GetValue().c_str(), true );
+				// Media discovery must not orphan interactive/menu GUI instances.
+				uiManager->FindGui( kv->GetValue().c_str(), true, false, true );
 				OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_GUI, mediaProfileStart );
 			}
 		} else if ( MATCH( "texture" ) ) {
@@ -4621,6 +4675,7 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		// openQ4: snapshot the players after they have moved this frame so hitscan lag
 		// compensation has a position history to rewind through.
 		CaptureMPLagCompensationFrame();
+		botManager.FinishFrameProfile();
 
 		// free the player pvs
 		FreePlayerPVS();
@@ -4674,6 +4729,7 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 	D_DrawDebugLines();
 
 	g_simpleItems.ClearModified();
+	if ( lastCatchupFrame ) idSaveGame::PopulateDictionaryCache();
 	return ret;
 }
 // RAVEN END
@@ -5168,7 +5224,7 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 		// spawns, after the loading screen presents).
 		idDict query;
 		static const char *const keys[] = { "si_gameType", "si_fragLimit", "si_captureLimit", "si_controlTime", "si_roundLimit",
-			"si_scoreLimit", "si_timeLimit" };
+			"si_scoreLimit", "si_timeLimit", "si_instagib" };
 		for ( int i = 0; i < static_cast<int>( sizeof( keys ) / sizeof( keys[0] ) ); i++ ) {
 			query.Set( keys[ i ], gui->State().GetString( va( "query_%s", keys[ i ] ) ) );
 		}
@@ -5191,8 +5247,15 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 		// Duels run as one-on-one deathmatch, and the card must not say so.
 		const char *arenaGameType = cvarSystem->GetCVarBool( "ui_arenaCampaignActive" ) ?
 			cvarSystem->GetCVarString( "ui_arenaMatchGameType" ) : "";
-		gui->SetStateString( "server_gametype", idStr::Cmpn( arenaGameType, "#str_", 5 ) == 0 ?
-			common->GetLocalizedString( arenaGameType ) : common->GetLocalizedString( info->localizedName ) );
+		if ( idStr::Cmpn( arenaGameType, "#str_", 5 ) == 0 ) {
+			gui->SetStateString( "server_gametype", common->GetLocalizedString( arenaGameType ) );
+		} else if ( query.GetBool( "si_instagib" ) ) {
+			// Instagib qualifies the mode, as idMultiplayerGame::LocalizeGametype does in the match.
+			gui->SetStateString( "server_gametype", va( common->GetLocalizedString( "#str_231961" ),
+				common->GetLocalizedString( info->localizedName ) ) );
+		} else {
+			gui->SetStateString( "server_gametype", common->GetLocalizedString( info->localizedName ) );
+		}
 		gui->SetStateString( "server_limit", limits.c_str() );
 		gui->SetStateBool( "server_team_mode", MPGameTypeHasAny( info->type, GTF_TEAM ) );
 		gui->SetStateBool( "server_answered", true );
@@ -5780,6 +5843,11 @@ void idGameLocal::RegisterEntity( idEntity *ent ) {
 		spawn_entnum = firstFreeIndex++;
 	} else {
 		assert( spawn_entnum < MAX_CLIENTS || spawn_entnum >= minSpawnIndex );
+		// openQ4: the number comes from spawn args, which a map or a script can
+		// set, and it indexes entities[] and spawnIds[] below
+		if ( spawn_entnum < 0 || spawn_entnum >= ENTITYNUM_NONE ) {
+			Error( "idGameLocal::RegisterEntity: spawn_entnum %d out of range", spawn_entnum );
+		}
 	}
 
 	entities[ spawn_entnum ] = ent;
@@ -5943,6 +6011,12 @@ bool idGameLocal::SpawnClientEntityDef( const idDict &args, rvClientEntity **cen
 		}
 
 		obj->CallSpawn();
+
+		// openQ4: a client entity the full table refused is already queued
+		// for removal and never finished spawning; callers must not use it.
+		if ( obj->IsType( rvClientEntity::GetClassType() ) && static_cast<rvClientEntity*>(obj)->entityNumber == -1 ) {
+			return false;
+		}
 
 		if ( cent && obj->IsType( rvClientEntity::GetClassType() ) ) {
 			*cent = static_cast<rvClientEntity*>(obj);
@@ -6230,14 +6304,21 @@ bool idGameLocal::InhibitEntitySpawn( idDict &spawnArgs ) {
 	// This runs at map populate on the server and on every client alike -
 	// SetGameType always precedes MapPopulate - so entity numbering stays in
 	// step, and ResetRound's map restart re-applies it every round.
-	if ( isMultiplayer && MPGameTypeHasAny( gameType, GTF_FULLARSENAL ) ) {
+	//
+	// Instagib clears the same spawns, as Quake Live's does: with one shot
+	// killing, armour, health and powerups decide nothing, and a weapon or
+	// ammo pickup would only hand out a gun nobody is meant to carry.
+	if ( isMultiplayer && ( MPGameTypeHasAny( gameType, GTF_FULLARSENAL ) || mpGame.IsInstagib() ) ) {
 		const char *classname = spawnArgs.GetString( "classname" );
 
 		// An objective is not a pickup.  Attack & Defend also carries
-		// GTF_FULLARSENAL and plays with a flag, so the flag class is named
-		// rather than guessed at from the classname prefix.
+		// GTF_FULLARSENAL and plays with a flag, and Instagib can be played
+		// over any mode, DeadZone's powerup_deadzone token included, so the
+		// objective classes are named rather than guessed at from the prefix.
+		const char *spawnclass = spawnArgs.GetString( "spawnclass" );
 		const bool objective = spawnArgs.GetBool( "inv_objective" ) ||
-			idStr::Icmp( spawnArgs.GetString( "spawnclass" ), "rvItemCTFFlag" ) == 0;
+			idStr::Icmp( spawnclass, "rvItemCTFFlag" ) == 0 ||
+			idStr::Icmp( spawnclass, "riDeadZonePowerup" ) == 0;
 
 		if ( !objective &&
 			 ( idStr::FindText( classname, "weapon_" ) == 0 ||
@@ -6308,6 +6389,7 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 	int			numEntities;
 	idDict		args;
 	idDict		items;
+	bool		itemWithoutIconSeen = false;
 	const bool profileMapSpawn = cvarSystem->GetCVarBool( "com_showLevelLoadTimes" );
 	idTimer mapSpawnTimer;
 	idTimer mapCopyTimer;
@@ -6430,10 +6512,19 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 		if ( !inhibitSpawn ) {
 
 			if( args.GetBool( "inv_item" ) ) {
-				if( !items.GetBool( args.GetString( "inv_icon" ) ) ) {
-					networkSystem->AddLoadingIcon( args.GetString( "inv_icon" ) );
+				// openQ4: an item with no inv_icon was looked up and stored under an
+				// empty key, a developer warning on core1 and process2. Track it
+				// apart, keeping retail's once-per-icon loading text.
+				const char *invIcon = args.GetString( "inv_icon" );
+				const bool iconSeen = invIcon[ 0 ] ? items.GetBool( invIcon ) : itemWithoutIconSeen;
+				if( !iconSeen ) {
+					networkSystem->AddLoadingIcon( invIcon );
 					networkSystem->SetLoadingText( common->GetLocalizedString( args.GetString( "inv_name" ) ) );
-					items.SetBool( args.GetString( "inv_icon" ), true );
+					if ( invIcon[ 0 ] ) {
+						items.SetBool( invIcon, true );
+					} else {
+						itemWithoutIconSeen = true;
+					}
 				}
 			}
 
@@ -6743,6 +6834,11 @@ int idGameLocal::EntitiesWithinRadius( const idVec3 org, float radius, idEntity 
 	bo.ExpandSelf( radius );
 	for( ent = spawnedEntities.Next(); ent != NULL; ent = ent->spawnNode.Next() ) {
 		if ( ent->GetPhysics()->GetAbsBounds().IntersectsBounds( bo ) ) {
+			// openQ4: maxCount was never looked at; callers pass arrays on the stack
+			if ( entCount >= maxCount ) {
+				Warning( "idGameLocal::EntitiesWithinRadius: max count" );
+				break;
+			}
 			entityList[entCount++] = ent;
 		}
 	}
@@ -9722,6 +9818,13 @@ bool idGameLocal::ComputeMPLagCompensationRewind( const idPlayer *shooter, int &
 	mpLagCompEstimate_t &used = ( estimate != NULL ) ? *estimate : local;
 	EstimateMPLagCompensation( clientNum, used );
 
+	// The bias tunes the rewind of a measured remote connection.  A listen server's own player, a
+	// bot or a slot without a measured round trip has no wire to compensate, so it must not
+	// manufacture latency for them.
+	if ( used.leadMS <= 0 || used.measuredMS <= 0 ) {
+		return false;
+	}
+
 	// The rewind is the displayed pose age: the lead the shooter draws the world behind by, less
 	// what it extrapolates remote players forward for itself.
 	const int rewindEstimateMS = used.poseAgeMS + net_mpLagCompBiasMS.GetInteger();
@@ -9882,6 +9985,17 @@ void idGameLocal::EndMPLagCompensation( mpLagCompRestore_t restoreState[MAX_CLIE
 	}
 }
 
+// Read the translation without consuming the entry: lightning must translate
+// all of its selected endpoints before any target is restored.
+idVec3 idGameLocal::MPLagCompensationOffset( const idEntity *hit, const mpLagCompRestore_t restoreState[MAX_CLIENTS], int restoreCount ) const {
+	for ( int i = 0; hit && i < restoreCount; i++ ) {
+		if ( restoreState[ i ].player == hit ) {
+			return restoreState[ i ].originalOrigin - restoreState[ i ].rewoundOrigin;
+		}
+	}
+	return vec3_origin;
+}
+
 /*
 ================
 idGameLocal::ResolveMPLagCompensationHit
@@ -9932,6 +10046,85 @@ bool idGameLocal::ResolveMPLagCompensationHit( const idEntity *hit, mpLagCompRes
 	return false;
 }
 
+// openQ4 BEGIN
+/*
+================
+idGameLocal::HitscanSpreadSeed
+
+Murmur3's finaliser over the shooter and the shot's game time.  idRandom is a linear
+congruence, so seeds from neighbouring frames or slots would otherwise start neighbouring
+sequences, and the first pellets of consecutive shots would land in step.
+================
+*/
+int idGameLocal::HitscanSpreadSeed( int shooterEntityNumber, int shotTime ) {
+	unsigned int h = static_cast<unsigned int>( shotTime ) * 0x9E3779B1u;
+	h ^= static_cast<unsigned int>( shooterEntityNumber + 1 ) * 0x85EBCA77u;
+	h ^= h >> 16;
+	h *= 0x85EBCA6Bu;
+	h ^= h >> 13;
+	h *= 0xC2B2AE35u;
+	h ^= h >> 16;
+	return static_cast<int>( h & 0x7FFFFFFFu );
+}
+
+// How long a predicted shot waits for the server's copy.  The copy is a round trip and a
+// snapshot behind; the prediction lead is capped at a second, and a note older than that
+// belongs to a shot the server never fired.
+static const int MP_PREDICTED_HITSCAN_EXPIRY_MSEC = 1000;
+
+/*
+================
+idGameLocal::NotePredictedHitscan
+================
+*/
+void idGameLocal::NotePredictedHitscan( int hitscanDefIndex ) {
+	const int now = Max( 1, Sys_Milliseconds() );
+	int slot = 0;
+	for ( int i = 0; i < MP_PREDICTED_HITSCANS; i++ ) {
+		if ( mpPredictedHitscans[ i ].noteMsec == 0 || now - mpPredictedHitscans[ i ].noteMsec > MP_PREDICTED_HITSCAN_EXPIRY_MSEC ) {
+			slot = i;
+			break;
+		}
+		if ( mpPredictedHitscans[ i ].noteMsec < mpPredictedHitscans[ slot ].noteMsec ) {
+			slot = i;
+		}
+	}
+	mpPredictedHitscans[ slot ].hitscanDefIndex = hitscanDefIndex;
+	mpPredictedHitscans[ slot ].noteMsec = now;
+}
+
+/*
+================
+idGameLocal::ConsumePredictedHitscan
+
+The server's copies arrive in the order the shots were fired, so a copy takes the oldest
+waiting note for the same hit-scan.
+================
+*/
+bool idGameLocal::ConsumePredictedHitscan( int hitscanDefIndex ) {
+	const int now = Max( 1, Sys_Milliseconds() );
+	int found = -1;
+	for ( int i = 0; i < MP_PREDICTED_HITSCANS; i++ ) {
+		mpPredictedHitscan_t &note = mpPredictedHitscans[ i ];
+		if ( note.noteMsec == 0 ) {
+			continue;
+		}
+		if ( now - note.noteMsec > MP_PREDICTED_HITSCAN_EXPIRY_MSEC ) {
+			note.noteMsec = 0;
+			continue;
+		}
+		if ( note.hitscanDefIndex == hitscanDefIndex && ( found < 0 || note.noteMsec < mpPredictedHitscans[ found ].noteMsec ) ) {
+			found = i;
+		}
+	}
+	if ( found < 0 ) {
+		return false;
+	}
+	mpPredictedHitscans[ found ].noteMsec = 0;
+	return true;
+}
+// openQ4 END
+
 /*
 ================
 idGameLocal::HitScan
@@ -9949,8 +10142,14 @@ idEntity* idGameLocal::HitScan(
 	float			damageScale,
 // twhitaker: added additionalIgnore parameter
 	idEntity*		additionalIgnore,
-	int				areas[ 2 ]
+	int				areas[ 2 ],
+	hitscanEffects_t effects
 	) {
+
+	// openQ4: a predicted shot draws its path, tracers and the impacts on the world; the
+	// server's copy of a shot this client predicted draws only the impacts on actors.
+	const bool	drawShotEffects = ( effects != HITSCAN_EFFECTS_CONFIRMED );
+	const bool	drawActorImpacts = ( effects != HITSCAN_EFFECTS_PREDICTED );
 
 	idVec3		dir;
 	idVec3		origin;
@@ -10072,10 +10271,12 @@ idEntity* idGameLocal::HitScan(
 			
 			// If the hitscan hit a no impact surface we can just return out
 			//assert( tr.c.material );
-			if ( tr.fraction >= 1.0f || (tr.c.material && tr.c.material->GetSurfaceFlags() & SURF_NOIMPACT) ) {					
-				PlayEffect( hitscanDict, "fx_path", fxOrigin, dir.ToMat3(), false, tr.endpos, false, false, EC_IGNORE, hitscanTint );	
-				const bool liquidTracer = crossedLiquid && PlayLiquidTrailToExit( trailLiquidContents, trailLiquidStart, tr.endpos, owner );
-				if ( random.RandomFloat( ) < tracerChance ) {
+			if ( tr.fraction >= 1.0f || (tr.c.material && tr.c.material->GetSurfaceFlags() & SURF_NOIMPACT) ) {
+				if ( drawShotEffects ) {
+					PlayEffect( hitscanDict, "fx_path", fxOrigin, dir.ToMat3(), false, tr.endpos, false, false, EC_IGNORE, hitscanTint );
+				}
+				const bool liquidTracer = drawShotEffects && crossedLiquid && PlayLiquidTrailToExit( trailLiquidContents, trailLiquidStart, tr.endpos, owner );
+				if ( drawShotEffects && random.RandomFloat( ) < tracerChance ) {
 // openQ4 BEGIN
 					// Never lay an air tracer over the underwater bubbles drawn above.
 					if ( !liquidTracer ) {
@@ -10100,6 +10301,9 @@ idEntity* idGameLocal::HitScan(
 
 			collisionPoint = tr.c.point - ( tr.c.normal * tr.c.point - tr.c.dist ) * tr.c.normal;
 			ent			   = entities[ tr.c.entityNum ];
+			// Penetration continues along the historical ray. Moving the impact for
+			// damage/effects must not bend a rail shot toward the target's current pose.
+			const idVec3 traceCollisionPoint = collisionPoint;
 
 			// The trace resolved against the rewound world; everything below acts in the
 			// present.  Put this target back before any of it runs, and carry the hit point
@@ -10117,14 +10321,16 @@ idEntity* idGameLocal::HitScan(
 				}
 			}
 			actualHitEnt   = NULL;
-			start		   = collisionPoint;
+			start		   = traceCollisionPoint;
 
 			// Keep tracing if we hit a liquid
 // openQ4 BEGIN
 			const int hitLiquidContents = LiquidContentsAtCollision( ent, tr );
 			if ( hitLiquidContents ) {
 				// Apply force to the liquid entity that was hit
-				ent->ApplyImpulse( owner, tr.c.id, tr.c.point, -(hitscanDict.GetFloat( "push", "5000" )) * tr.c.normal );
+				if ( drawShotEffects ) {
+					ent->ApplyImpulse( owner, tr.c.id, tr.c.point, -(hitscanDict.GetFloat( "push", "5000" )) * tr.c.normal );
+				}
 				if ( !crossedLiquid ) {
 					trailLiquidContents = hitLiquidContents;
 					trailLiquidStart = collisionPoint + dir * 0.5f;
@@ -10136,7 +10342,7 @@ idEntity* idGameLocal::HitScan(
 				start = collisionPoint + dir * 0.5f;
 				contents &= (~MASK_WATER);
 
-				if ( !g_perfTest_weaponNoFX.GetBool() && !GetEffect( hitscanDict, "fx_impact", tr.c.materialType ) ) {
+				if ( drawShotEffects && !g_perfTest_weaponNoFX.GetBool() && !GetEffect( hitscanDict, "fx_impact", tr.c.materialType ) ) {
 					// the shooter's def says nothing about hitting this liquid, so fall back to the
 					// shared liquid presentation rather than splashing nothing at all
 					// ClientHitScan replays this whole function on every client, so the splash
@@ -10145,7 +10351,7 @@ idEntity* idGameLocal::HitScan(
 				}
 // openQ4 END
 
-				if ( !g_perfTest_weaponNoFX.GetBool() ) {
+				if ( drawShotEffects && !g_perfTest_weaponNoFX.GetBool() ) {
 					if ( ent->CanPlayImpactEffect( owner, ent ) ) {
 						if ( ent->IsType( idMover::GetClassType( ) ) ) {
 							ent->PlayEffect( GetEffect( hitscanDict, "fx_impact", tr.c.materialType ), collisionPoint, tr.c.normal.ToMat3(), false, vec3_origin, false, false, EC_IMPACT, hitscanTint );
@@ -10244,7 +10450,7 @@ idEntity* idGameLocal::HitScan(
 
 			// Pass through actors
 			if ( ent->IsType ( idActor::GetClassType() ) && penetrate > 0.0f ) {			
-				start = collisionPoint;
+				start = traceCollisionPoint;
 				additionalIgnore = ent;
 				damageScale *= penetrate;
 				continue;
@@ -10255,9 +10461,11 @@ idEntity* idGameLocal::HitScan(
 		// Path effect 
 		fxDir = collisionPoint - fxOrigin;
 		fxDir.Normalize( );
-		PlayEffect( hitscanDict, "fx_path", fxOrigin, fxDir.ToMat3(), false, collisionPoint, false, false, EC_IGNORE, hitscanTint );	
-		const bool liquidTracer = crossedLiquid && PlayLiquidTrailToExit( trailLiquidContents, trailLiquidStart, collisionPoint, owner );
-		if ( !ent->fl.takedamage && random.RandomFloat ( ) < tracerChance ) {
+		if ( drawShotEffects ) {
+			PlayEffect( hitscanDict, "fx_path", fxOrigin, fxDir.ToMat3(), false, collisionPoint, false, false, EC_IGNORE, hitscanTint );
+		}
+		const bool liquidTracer = drawShotEffects && crossedLiquid && PlayLiquidTrailToExit( trailLiquidContents, trailLiquidStart, collisionPoint, owner );
+		if ( drawShotEffects && !ent->fl.takedamage && random.RandomFloat ( ) < tracerChance ) {
 // openQ4 BEGIN
 			if ( !liquidTracer ) {
 				PlayEffect( hitscanDict, "fx_tracer", fxOrigin, fxDir.ToMat3(), false, collisionPoint );
@@ -10268,7 +10476,7 @@ idEntity* idGameLocal::HitScan(
 			tracer = false;
 		}
 
-		if ( !reflect ) {
+		if ( !reflect && drawShotEffects ) {
 			//on initial trace only
 			if ( hitscanDict.GetBool( "doWhizz" ) ) {
 				//play whizz-by sound if trace is close to player's head
@@ -10288,7 +10496,11 @@ idEntity* idGameLocal::HitScan(
 				axis = tr.c.normal.ToMat3();
 			}
 			
-			if ( !g_perfTest_weaponNoFX.GetBool() ) {
+			// openQ4: an impact on an actor is the server's verdict, so a predicted shot leaves
+			// it to the server's copy, which in turn leaves the world impact to the prediction.
+			const bool actorImpact = ent->IsType( idActor::GetClassType() ) ||
+				( ent->GetTeamMaster() && ent->GetTeamMaster()->IsType( idActor::GetClassType() ) );
+			if ( ( actorImpact ? drawActorImpacts : drawShotEffects ) && !g_perfTest_weaponNoFX.GetBool() ) {
 				if ( ent->CanPlayImpactEffect( owner, ent ) ) {
 					if ( ent->IsType( idMover::GetClassType( ) ) ) {
 						ent->PlayEffect( GetEffect( hitscanDict, "fx_impact", tr.c.materialType ), collisionPoint, axis, false, vec3_origin, false, false, EC_IMPACT, hitscanTint );
@@ -10301,7 +10513,7 @@ idEntity* idGameLocal::HitScan(
 			// End of reflection
 			hitResult = ent;
 			goto hitScanDone;
-		} else {
+		} else if ( drawShotEffects ) {
 			PlayEffect( GetEffect( hitscanDict, "fx_reflect", tr.c.materialType ), collisionPoint, tr.c.normal.ToMat3() );
 		}
 		
@@ -10861,7 +11073,7 @@ idGameLocal::IsTeamPowerups
 ===============
 */
 bool idGameLocal::IsTeamPowerups( void ) {
-	if ( !serverInfo.GetBool( "si_isBuyingEnabled" ) ) {
+	if ( !serverInfo.GetBool( "si_isBuyingEnabled" ) || mpGame.IsInstagib() ) {
 		return false;
 	}
 	if ( !IsTeamGameType() ) {

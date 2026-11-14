@@ -3576,7 +3576,7 @@ idShaking::Restore
 */
 void idShaking::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( active );
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	RestorePhysics( &physicsObj );
 }
 
@@ -4094,7 +4094,27 @@ idFuncRadioChatter::Restore
 void idFuncRadioChatter::Restore( idRestoreGame *savefile ) {
 	savefile->ReadFloat( time );
 	savefile->ReadBool( isActive ); // cnicholson: Added unrestored var
-	lastRadioChatter.Restore ( savefile );
+	// Saves before the destructor below could record the previous level's
+	// chatter. Spawn ids restart with each map, so that id can name an
+	// unrelated entity here; keep only a reference to a radio chatter.
+	idEntityPtr<idEntity> saved;
+	saved.Restore( savefile );
+	idEntity *entity = saved.GetEntity();
+	lastRadioChatter = ( entity != NULL && entity->IsType( idFuncRadioChatter::GetClassType() ) ) ?
+		static_cast<idFuncRadioChatter *>( entity ) : NULL;
+}
+
+/*
+===============
+idFuncRadioChatter::~idFuncRadioChatter
+===============
+*/
+idFuncRadioChatter::~idFuncRadioChatter() {
+	// lastRadioChatter is static: map teardown must not leave it holding a spawn
+	// id that the next level reuses for another entity.
+	if ( lastRadioChatter.GetEntity() == this ) {
+		lastRadioChatter = NULL;
+	}
 }
 
 /*
@@ -4344,6 +4364,10 @@ void idPhantomObjects::Event_Activate( idEntity *activator ) {
 	} else {
 		target = static_cast<idActor *>( activator );
 	}
+	// openQ4: no local player to aim at on a dedicated server
+	if ( !target.GetEntity() ) {
+		return;
+	}
 	
 	end_time = gameLocal.time + SEC2MS( spawnArgs.GetFloat( "end_time", "0" ) );
 
@@ -4400,6 +4424,10 @@ void idPhantomObjects::Think( void ) {
 	targetEnt = target.GetEntity();
 	if ( !targetEnt || ( targetEnt->health <= 0 ) || ( end_time && ( gameLocal.time > end_time ) ) || gameLocal.inCinematic ) {
 		BecomeInactive( TH_THINK );
+		// openQ4: the throw below needs the target
+		if ( !targetEnt ) {
+			return;
+		}
 	}
 
 	const idVec3 &toPos = targetEnt->GetEyePosition();

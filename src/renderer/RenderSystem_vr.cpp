@@ -12,7 +12,9 @@
 	and back, switching the extent everything downstream reads (glConfig
 	sizes, crop 0, the 2D viewport, the presentation state the game sizes its
 	targets from) and queueing RC_VR_TARGET so the backend switches in command
-	order. The backend half is OpenGL/gl_VRPresentation.cpp.
+	order. The backend halves are OpenGL/gl_VRPresentation.cpp, which renders
+	into the render textures below, and Vulkan/vk_VRPresentation.cpp, which
+	keeps its own targets.
 	See docs/dev/archive/2026-10-18/plans/2026-10-02-openxr-vr.md.
 
 ===============================================================================
@@ -126,11 +128,32 @@ idRenderSystemLocal::SetVRFrame
 ====================
 */
 void idRenderSystemLocal::SetVRFrame( const renderVRFrame_t *frame ) {
+	// the backend reads the frame's images and waits on its queue; a Vulkan
+	// render thread must be done with the previous frame first
+	R_RenderThread_Sync( "vr frame" );
 	memset( &vrFrame, 0, sizeof( vrFrame ) );
+	if ( frame != NULL && frame->releaseImages && glConfig.isInitialized ) {
+		// the engine is about to destroy swapchains this renderer drew into
+		R_VR_BackendReleaseImages();
+	}
 	if ( frame == NULL || !frame->active || !glConfig.isInitialized || !R_VR_BackendCanPresent() ) {
 		return;
 	}
-	if ( frame->screenImage == 0 || !R_VR_TargetSizeValid( frame->screenWidth, frame->screenHeight ) ) {
+	if ( !R_VR_TargetSizeValid( frame->screenWidth, frame->screenHeight ) ) {
+		return;
+	}
+	if ( R_VR_BackendOwnsTargets() ) {
+		// the backend's own stand-ins for the window (Vulkan)
+		renderVRFrame_t prepared = *frame;
+		if ( prepared.stereo && !R_VR_TargetSizeValid( prepared.eyeWidth, prepared.eyeHeight ) ) {
+			prepared.stereo = false;
+		}
+		if ( R_VR_BackendPrepareTargets( prepared ) ) {
+			vrFrame = prepared;
+		}
+		return;
+	}
+	if ( frame->screenImage == 0 ) {
 		return;
 	}
 	if ( R_VR_EnsureTarget( 0, frame->screenWidth, frame->screenHeight ) == NULL ) {
@@ -225,12 +248,67 @@ void idRenderSystemLocal::ApplyVRTargetExtent( int width, int height ) {
 	R_TemporalPresentation_SetVRExtent( width, height );
 }
 
+/*
+====================
+R_VR_PublishWindowSize, R_VR_PublishUIViewport
+
+A backend learns the window's live size while it presents: a swap polls the
+window, a resize recreates the swapchain. During a VR frame glConfig holds the
+frame's target extent and FinishVRFrame puts the window's back, so the size
+it puts back has to follow, or a window resized in VR kept the size the frame
+began with for as long as VR frames ran: the desktop mirror stayed at the old
+size, and the flat frames after VR used it too.
+====================
+*/
+void R_VR_PublishWindowSize( int width, int height ) {
+	if ( tr.vrFrame.active && width > 0 && height > 0 ) {
+		tr.vrWindowWidth = width;
+		tr.vrWindowHeight = height;
+	}
+}
+
+void R_VR_PublishUIViewport( int x, int y, int width, int height ) {
+	if ( tr.vrFrame.active ) {
+		tr.vrSavedUIViewport[0] = x;
+		tr.vrSavedUIViewport[1] = y;
+		tr.vrSavedUIViewport[2] = width;
+		tr.vrSavedUIViewport[3] = height;
+	}
+}
+
+/*
+====================
+R_VR_FrontEndEye
+====================
+*/
+int R_VR_FrontEndEye( void ) {
+	return tr.vrFrame.active && tr.vrFrame.stereo && ( tr.vrFrontEndTarget == 0 || tr.vrFrontEndTarget == 1 )
+		? tr.vrFrontEndTarget : -1;
+}
+
+/*
+====================
+R_VR_EyeSubviewFrameKey
+
+A texture subview whose camera is derived from the viewer (a mirror,
+reflection, refraction or x-ray render map) is rendered once per frame and
+eye: the second eye reusing the first eye's capture showed it the first
+eye's reflection. Unsigned arithmetic keeps the key defined when the frame
+count wraps; equality is all callers test.
+====================
+*/
+int R_VR_EyeSubviewFrameKey( void ) {
+	const unsigned int eye = (unsigned int)( R_VR_FrontEndEye() + 1 );	// 0 flat or screen, 1/2 the eyes
+	return (int)( (unsigned int)tr.frameCount * 4u + eye );
+}
+
 static void R_VR_AddTargetCommand( int target, int width, int height ) {
 	vrTargetCommand_t *cmd = (vrTargetCommand_t *)R_GetCommandBuffer( sizeof( *cmd ) );
 	cmd->commandId = RC_VR_TARGET;
 	cmd->target = target;
 	cmd->width = width;
 	cmd->height = height;
+	cmd->temporalAA = R_TemporalPresentation_GetFrameState().temporalAARequested;
 	if ( R_ScenePackets_FrontEndCaptureRequired() ) {
 		R_ScenePackets_AddRenderTargetOp();
 	}
@@ -264,9 +342,10 @@ bool idRenderSystemLocal::SetVRRenderTarget( int eye ) {
 
 	const int width = eye < 0 ? vrFrame.screenWidth : vrFrame.eyeWidth;
 	const int height = eye < 0 ? vrFrame.screenHeight : vrFrame.eyeHeight;
+	// the temporal frame state that follows the extent reads which target this is
+	vrFrontEndTarget = eye;
 	ApplyVRTargetExtent( width, height );
 	R_VR_AddTargetCommand( eye, width, height );
-	vrFrontEndTarget = eye;
 	if ( eye >= 0 ) {
 		vrFrameResult.eyeRendered[eye] = true;
 	}

@@ -157,6 +157,8 @@ private:
 	// incoming fragment assembly buffer
 	int				fragmentSequence;
 	int				fragmentLength;
+	int				fragmentExpectedLength;	// -1 until the final fragment arrives
+	unsigned int	fragmentReceived;		// one bit per aligned fragment (at most 16 KiB)
 	byte			fragmentBuffer[MAX_MESSAGE_SIZE];
 
 	// reliable messages
@@ -164,7 +166,7 @@ private:
 	idMsgQueue		reliableReceive;
 
 private:
-	void			WriteMessageData( idBitMsg &out, const idBitMsg &msg );
+	bool			WriteMessageData( idBitMsg &out, const idBitMsg &msg );
 	bool			ReadMessageData( idBitMsg &out, const idBitMsg &msg );
 
 	void			UpdateOutgoingRate( const int time, const int size );
