@@ -39,25 +39,27 @@ confirms they are untouched build outputs. Local overrides remain usable.
 
 ## Interactive launch
 
-Use `tools/jkx/launch_play.py` with the staged runtime and a completed Kejim
-conversion from `tools/build/convert_kejim_campaign.py`. The launcher verifies
-the compiled map hashes and keeps the interactive save profile separate from
-the conversion. Create the local content overlay once, then validate or launch
-with the same paths. Interactive launches use borderless fullscreen on the
-primary display by default. Pass `--windowed` for a bordered 1080p window.
+Stage Kejim's converted content under `.install/jkx/` with its
+`campaign.json` at the package root. Both shortcuts use the staged JKX
+module and the same separate writable profile for saves and captures. The
+Kejim launcher verifies the compiled map and light-grid hashes when the
+campaign has a grid bake.
 
 ```powershell
-python tools/jkx/launch_play.py kejim --content-overlay .tmp/jkx/content-overlays/kejim-retail-droids --create-content-overlay
-python tools/jkx/launch_play.py kejim --validate-only
-python tools/jkx/launch_play.py kejim --windowed
+.install/Start-Menu.cmd
+.install/Start-Kejim.cmd
+.install/Start-Menu-Windowed.cmd
+.install/Start-Kejim-Windowed.cmd
 ```
 
-Pass `--campaign-profile` for a different published conversion and `--q4`
-for a different retail installation. The `base` mode starts Kejim Base, and
-`--quicksave` loads from the selected interactive profile. F8 captures the
-current view. `menu`, `bespin` and `lighting-lab` use the existing staged base
-runtime. Windows shortcuts can be generated into an existing directory with
-`--generate-wrappers DIRECTORY`. Replacement of existing shortcuts is opt-in.
+The regular shortcuts use borderless on the primary display. The windowed
+shortcuts use a bordered 1080p window. F8 captures
+the current view. Pass `--skip-roqs` to skip the videos and keep in-engine
+cinematics. `--quicksave` loads a save from the selected Kejim profile.
+Use `tools/jkx/launch_play.py base` to start Kejim Base. An explicit
+`--campaign-profile` still supports alternate conversions through their own
+content overlay. Generate Windows shortcuts with
+`--generate-wrappers DIRECTORY` and use `--overwrite-wrappers` to refresh them.
 
 ## Current evidence and open gates
 

@@ -127,8 +127,10 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual(existing.read_bytes(), b"keep me")
             self.assertFalse((destination / "Start-Menu.cmd").exists())
             result = json.loads(subprocess.check_output(command + ["--overwrite-wrappers"], text=True))
-            self.assertEqual(len(result), 4)
+            self.assertEqual(len(result), len(LAUNCH["WRAPPERS"]))
             self.assertIn("launch_play.py", existing.read_text(encoding="utf-8"))
+            self.assertIn("menu --windowed %*", (destination / "Start-Menu-Windowed.cmd").read_text(encoding="utf-8"))
+            self.assertIn("kejim --windowed %*", (destination / "Start-Kejim-Windowed.cmd").read_text(encoding="utf-8"))
             self.assertIn("lighting-lab %*", (destination / "Start-Lighting-Lab.cmd").read_text(encoding="utf-8"))
 
 

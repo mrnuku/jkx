@@ -13,7 +13,6 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRATCH = ROOT / ".tmp/jkx"
-DEFAULT_CAMPAIGN = SCRATCH / "test-profiles/kejim-campaign-gaps-grid"
 DEFAULT_Q4 = Path("D:/games/steam/steamapps/common/Quake 4") if os.name == "nt" else None
 CAMPAIGN_MAPS = {
     "base": "q3convert/jkx_campaign_kejim_base",
@@ -26,6 +25,8 @@ WRAPPERS = {
     "Start-Bespin.cmd": "bespin",
     "Start-Lighting-Lab.cmd": "lighting-lab",
     "Start-Menu.cmd": "menu",
+    "Start-Menu-Windowed.cmd": "menu --windowed",
+    "Start-Kejim-Windowed.cmd": "kejim --windowed",
 }
 LEGACY_PROFILES = {"bespin": "bespin-play", "lighting-lab": "lighting-lab-play"}
 CAMPAIGN_ASSET_DIRS = (
@@ -223,9 +224,9 @@ def generate_wrappers(destination: Path, overwrite: bool) -> list[str]:
 
 
 def launch_plan(args: argparse.Namespace) -> dict:
-    modern = args.mode in ("kejim", "base")
-    game = "jkx" if modern else "baseoq4"
-    runtime = require_directory(args.runtime or ROOT / ("builddir" if modern else ".install"))
+    campaign_map = args.mode in ("kejim", "base")
+    game = "jkx" if campaign_map or args.mode == "menu" else "baseoq4"
+    runtime = require_directory(args.runtime or ROOT / ".install")
     client_name, module_name = platform_filenames()
     client = require_file(runtime / client_name, runtime)
     module = require_file(runtime / game / module_name, runtime)
@@ -235,7 +236,7 @@ def launch_plan(args: argparse.Namespace) -> dict:
         raise ValueError("Select the retail Quake 4 installation with --q4")
     q4 = require_directory(args.q4)
     require_file(q4 / "q4base/pak001.pk4", q4)
-    profile_name = "kejim" if modern else args.mode
+    profile_name = "kejim" if game == "jkx" else args.mode
     if args.mode in LEGACY_PROFILES:
         default_profile = SCRATCH / LEGACY_PROFILES[args.mode]
     else:
@@ -254,8 +255,17 @@ def launch_plan(args: argparse.Namespace) -> dict:
 
     map_name = LEGACY_MAPS.get(args.mode)
     base_path = q4
-    if modern:
+    if game == "jkx":
         require_file(runtime / "jkx/mod.json", runtime)
+    if campaign_map and args.campaign_profile is None:
+        check_campaign(runtime)
+        for map_path in CAMPAIGN_MAPS.values():
+            for root in (profile / game, cache / game):
+                for suffix in ("map", "proc", "cm", "script", "aas32", *CAMPAIGN_GRID_SUFFIXES):
+                    shadow = root / f"maps/{map_path}.{suffix}"
+                    if shadow.exists() or shadow.is_symlink():
+                        raise ValueError(f"Another copy may shadow the staged campaign: {shadow}")
+    elif campaign_map:
         campaign = require_directory(args.campaign_profile)
         if not campaign.is_relative_to(SCRATCH / "test-profiles") or campaign.name.endswith(".pending"):
             raise ValueError(f"Select a published campaign profile under {SCRATCH / 'test-profiles'}")
@@ -274,12 +284,12 @@ def launch_plan(args: argparse.Namespace) -> dict:
         if args.create_content_overlay:
             create_overlay(overlay, q4, campaign)
         base_path = check_overlay(overlay, q4, campaign)
-        map_name = CAMPAIGN_MAPS["post" if args.mode == "kejim" else "base"]
-    elif args.content_overlay or args.create_content_overlay:
-        raise ValueError("Content overlays are only used by rebuilt Kejim")
     elif map_name:
         for suffix in ("map", "proc", "cm"):
             require_file(runtime / game / f"maps/{map_name}.{suffix}", runtime)
+
+    if campaign_map:
+        map_name = CAMPAIGN_MAPS["post" if args.mode == "kejim" else "base"]
 
     settings = {
         "fs_basepath": base_path, "fs_homepath": profile, "fs_savepath": profile,
@@ -332,20 +342,18 @@ def write_config(plan: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog="For rebuilt Kejim, create a no-copy content overlay once with "
-        "--create-content-overlay --content-overlay .tmp/jkx/content-overlays/kejim-campaign-gaps-grid. "
-        "Use --validate-only to inspect paths and arguments before starting the game. "
+        epilog="Use --validate-only to inspect paths and arguments before starting the game. "
         "To refresh existing Windows shortcuts explicitly, pass --generate-wrappers .install --overwrite-wrappers.",
     )
     parser.add_argument("mode", nargs="?", default="kejim", choices=("kejim", "base", "menu", *LEGACY_MAPS))
     parser.add_argument("--q4", type=Path, default=DEFAULT_Q4, help="retail Quake 4 installation")
-    parser.add_argument("--runtime", type=Path, help="existing staged runtime; defaults to builddir or .install")
-    parser.add_argument("--campaign-profile", type=Path, default=DEFAULT_CAMPAIGN)
+    parser.add_argument("--runtime", type=Path, help="existing staged runtime (default: .install)")
+    parser.add_argument("--campaign-profile", type=Path, help="explicit alternate campaign conversion under .tmp/jkx/test-profiles")
     parser.add_argument("--content-overlay", type=Path, help="ignored root containing the q4base and jkx directory links")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--create-content-overlay", action="store_true", help="create asset-only directory links and exit")
     action.add_argument("--validate-only", action="store_true", help="check paths and print the launch plan without writing")
-    action.add_argument("--generate-wrappers", type=Path, metavar="DIRECTORY", help="write four Windows shortcuts and exit")
+    action.add_argument("--generate-wrappers", type=Path, metavar="DIRECTORY", help="write Windows shortcuts and exit")
     parser.add_argument("--overwrite-wrappers", action="store_true", help="allow explicit replacement in the selected directory")
     parser.add_argument("--profile", type=Path, help="isolated writable profile inside .tmp/jkx")
     parser.add_argument("--quicksave", nargs="?", const="latest", metavar="NAME", help="load a quicksave from this profile")
@@ -359,6 +367,10 @@ def main() -> None:
         parser.error("--overwrite-wrappers requires --generate-wrappers")
     if args.quicksave and args.mode in ("menu", "lighting-lab"):
         parser.error(f"{args.mode} mode does not load a quicksave")
+    if (args.content_overlay or args.create_content_overlay) and not args.campaign_profile:
+        parser.error("An alternate overlay requires --campaign-profile")
+    if args.campaign_profile and args.mode not in ("kejim", "base"):
+        parser.error("--campaign-profile is only used by the Kejim campaign")
     try:
         if args.generate_wrappers is not None:
             print(json.dumps(generate_wrappers(args.generate_wrappers, args.overwrite_wrappers), indent=2))
