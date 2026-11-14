@@ -713,13 +713,13 @@ int MaterialFixtures( ) {
 			   plan.sourceNoLightmap && MaterialImageCount( plan ) == 1 &&
 			   strcmp( plan.stages[ 0 ].FrameImage( 0 ), "video/screen.roq" ) == 0,
 		   "extensionless additive video did not become a typed RoQ dependency" );
-	const char	  *videoPath[ 1 ] = { "video/q3convert/material/screen.roq" };
+	const char	  *videoPath[ 1 ] = { "video/jk2/material/screen.roq" };
 	materialFile_t videoFile;
 	Check( WriteMaterial( source, plan, "textures/test/video", videoPath, 1, videoFile, settings, diagnostic ),
 		   "native looping video write failed" );
 	videoFile.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( videoFile.bytes.Ptr( ) ),
-				   "blend add\nvideoMap loop \"video/q3convert/material/screen.roq\"\n" ) != NULL,
+				   "blend add\nvideoMap loop \"video/jk2/material/screen.roq\"\n" ) != NULL,
 		   "native material lost the additive looping video stage" );
 	materialFile_t wrongVideo;
 	Check( !WriteMaterial( source, plan, "textures/test/video", images, 1, wrongVideo, settings, diagnostic ) &&

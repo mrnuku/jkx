@@ -5,9 +5,15 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPECTED = (
+WEAPONS = (
     "repeater", "flechette", "rocket", "demp2", "thermal", "bowcaster",
     "disruptor", "tripmine", "detpack", "baton",
+)
+
+EXPECTED = (
+    "jk2-saber-directions", "jk2-saber-styles", "jk2-player-saber",
+    *("jk2-player-" + name for name in WEAPONS),
+    "jk2-weapon-presentation", "jk2-arsenal-pickups",
 )
 
 
@@ -23,12 +29,12 @@ class CampaignAssetClosure(unittest.TestCase):
         module = driver()
         arsenal = module.PHASES["arsenal"]
         self.assertEqual([name for name, _ in arsenal],
-                         ["jk2-player-" + name for name in EXPECTED] + ["jk2-arsenal-pickups"])
+                         list(EXPECTED))
         phases = list(module.PHASES)
         self.assertLess(phases.index("bryar"), phases.index("arsenal"))
         self.assertEqual(arsenal[-1][1], "def/jkx_arsenal_pickups.def")
         self.assertEqual(module.ADDITIONAL_OUTPUTS["jk2-arsenal-pickups"],
-                         "models/q3convert/jkx_arsenal_rockets.lwo")
+                         "models/jk2/jkx_arsenal_rockets.lwo")
 
     def test_asset_commands_use_read_only_retail_argument_and_check_publications(self):
         module = driver()
@@ -41,11 +47,10 @@ class CampaignAssetClosure(unittest.TestCase):
         arguments = dict(calls)["arsenal"]
         expected = []
         for name in EXPECTED:
-            expected.extend(("+q3Convert", "jk2-player-" + name, str(retail)))
-        expected.extend(("+q3Convert", "jk2-arsenal-pickups", str(retail)))
+            expected.extend(("+q3Convert", name, str(retail)))
         self.assertEqual(arguments, expected)
         self.assertIn(game / "def/jkx_arsenal_pickups.def", checked)
-        self.assertIn(game / "models/q3convert/jkx_arsenal_rockets.lwo", checked)
+        self.assertIn(game / "models/jk2/jkx_arsenal_rockets.lwo", checked)
 
     def test_missing_final_pickup_marker_stops_dependency_pipeline(self):
         module = driver()

@@ -203,11 +203,11 @@ def main() -> int:
         commands.extend([
             "+q3Convert", "icarus-map-info", str(args.jk2_base.resolve()), f"maps/{map_name}.bsp",
         ])
-    translated_sound = GAME / "sound/q3convert/q3_icarus_code_sound_8.wav"
+    translated_sound = GAME / "sound/jk2/q3_icarus_code_sound_8.wav"
     if not translated_sound.resolve().is_relative_to(GAME.resolve()):
         parser.error("Translated sound must stay inside the isolated game profile")
     translated_sound.unlink(missing_ok=True)
-    switch_sound = GAME / "sound/q3convert/q3_icarus_switch_sound_42.wav"
+    switch_sound = GAME / "sound/jk2/q3_icarus_switch_sound_42.wav"
     if not switch_sound.resolve().is_relative_to(GAME.resolve()):
         parser.error("Translated switch sound must stay inside the isolated game profile")
     switch_sound.unlink(missing_ok=True)
@@ -243,7 +243,7 @@ def main() -> int:
                          voice_instruction + remove_instruction + first_affect +
                          struct.pack("<IIBIIf", 23, 1, 0, 6, 4, 48) + second_affect)
     (scripts / "q3_icarus_voice.script").unlink(missing_ok=True)
-    (GAME / "sound/q3convert/q3_icarus_voice_8.wav").unlink(missing_ok=True)
+    (GAME / "sound/jk2/q3_icarus_voice_8.wav").unlink(missing_ok=True)
     voice_decl = GAME / "sound/q3convert_q3_icarus_voice_8.sndshd"
     voice_decl.unlink(missing_ok=True)
     commands.extend([
@@ -251,8 +251,8 @@ def main() -> int:
     ])
     translation_log = run(args.q4_base, "q3-icarus-translate", commands)
     if voice_decl.read_text(encoding="utf-8").split() != [
-        "sound/q3convert/q3_icarus_voice_8", "{", "minDistance", "345.6",
-        "maxDistance", "595.6", "sound/q3convert/q3_icarus_voice_8.wav", "}",
+        "sound/jk2/q3_icarus_voice_8", "{", "minDistance", "345.6",
+        "maxDistance", "595.6", "sound/jk2/q3_icarus_voice_8.wav", "}",
     ]:
         raise AssertionError("Attenuated voice shader lost its source cue or distance endpoints")
     for map_name, expected in (("kejim_post", 120), ("kejim_base", 79)):
@@ -281,7 +281,7 @@ def main() -> int:
     if (scripts / "q3_icarus_crystals_down.script").exists():
         raise AssertionError("Unsupported retail script left output")
 
-    sound = GAME / "sound/q3convert/icarus_switch_fixture.wav"
+    sound = GAME / "sound/jk2/icarus_switch_fixture.wav"
     if not sound.resolve().is_relative_to(GAME.resolve()):
         parser.error("Audio fixture must stay inside the isolated game profile")
     sound.unlink(missing_ok=True)
@@ -474,8 +474,8 @@ void main() {
     compiler_log = run(args.q4_base, "q3-icarus-dmap", ["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}"])
     if "leaked" in compiler_log.lower() or not proc.is_file():
         raise AssertionError("Native script fixture failed structural compilation")
-    retail_playback = "Playing sound/q3convert/q3_icarus_code_sound_8 @"
-    kyle_playback = "Playing sound/q3convert/q3_icarus_switch_sound_42 @"
+    retail_playback = "Playing sound/jk2/q3_icarus_code_sound_8 @"
+    kyle_playback = "Playing sound/jk2/q3_icarus_switch_sound_42 @"
     completion = ("JKX_ICARUS_INACTIVE_VERIFIED", "JKX_ICARUS_COUNTER_VERIFIED", "JKX_ICARUS_USE_VERIFIED",
                   "JKX_HELD_USE_TOUCH_BLOCKED", "JKX_HELD_USE_EXPLICIT_ACTIVATION",
                   "JKX_ICARUS_COUNTER_CALLBACK_FIRED",

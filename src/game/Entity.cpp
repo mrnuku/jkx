@@ -6493,7 +6493,7 @@ idEntity::Event_StartSoundShader
 ================
 */
 void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
-	static const char	 convertedSoundPath[] = "sound/q3convert/";
+	static const char	 convertedSoundPath[] = "sound/jk2/";
 	const idSoundShader *shader				  = declManager->FindSound( soundName );
 	const bool jk2Voice = channel == SND_CHANNEL_VOICE && shader != NULL &&
 						  idStr::IcmpnPath( soundName, convertedSoundPath, sizeof( convertedSoundPath ) - 1 ) == 0 &&

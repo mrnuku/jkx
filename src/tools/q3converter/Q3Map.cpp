@@ -1787,7 +1787,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Text( "}\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_security_camera_base_" );
 			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"model\" \"models/q3convert/jkx_security_camera_base.lwo\"\n"
+			out.Text( "\"\n\"model\" \"models/jk2/jkx_security_camera_base.lwo\"\n"
 					  "\"noclipmodel\" \"1\"\n\"solid\" \"0\"\n\"angle\" \"" );
 			out.Scalar( runner.securityBaseYaw );
 			out.Text( "\"\n" );
@@ -2425,7 +2425,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( placedBrushMover ) {
 				out.Text( runner.placedModel );
 			} else {
-				out.Text( "models/q3convert/" );
+				out.Text( "models/" );
+				out.Text( settings.assetNamespace );
+				out.Text( "/" );
 				out.Text( settings.campaignModelStem );
 				out.Text( "_b" );
 				out.Integer( runner.usableModel );
@@ -2552,7 +2554,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				} else if ( runner.breakableGlass ) {
 					out.Text( "\"\n\"fx_jkx_break\" \"effects/ambient/glass_shatter.fx" );
 				} else if ( runner.breakableThin ) {
-					out.Text( "\"\n\"fx_jkx_break\" \"effects/q3convert/jkx_bryar_impact.fx" );
+					out.Text( "\"\n\"fx_jkx_break\" \"effects/jk2/jkx_bryar_impact.fx" );
 				}
 			} else {
 				out.Text( "\"\n\"hide\" \"" );
@@ -2693,7 +2695,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"jkx_source_targetname\" \"" );
 			out.Text( runner.targetName );
 			out.Text( "\"\n\"loop\" \"1\"\n\"start_on\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" "
-					  "\"effects/q3convert/jkx_base_tube" );
+					  "\"effects/jk2/jkx_base_tube" );
 			out.Integer( runner.tubeEffectStage );
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
@@ -2724,11 +2726,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.targetName );
 			out.Text( "\"\n\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
 			if ( runner.fuelSmoke ) {
-				out.Text( "effects/q3convert/jkx_post_fuel_smoke" );
+				out.Text( "effects/jk2/jkx_post_fuel_smoke" );
 				out.Text( "\"\n\"jkx_fuel_visual_only\" \"1" );
 			} else {
-				out.Text( runner.fuelPulseLarge ? "effects/q3convert/jkx_post_fuel_jet_large"
-												: "effects/q3convert/jkx_post_fuel_jet" );
+				out.Text( runner.fuelPulseLarge ? "effects/jk2/jkx_post_fuel_jet_large"
+												: "effects/jk2/jkx_post_fuel_jet" );
 			}
 			if ( fuelLoop ) {
 				out.Text( "\"\n\"snd_jkx_fuel_loop\" \"" );
@@ -2780,12 +2782,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.tubeBurst ? "\"\n\"loop\" \"0\"\n\"retriggerOneShot\" \"1" : "\"\n\"loop\" \"1" );
 			out.Text( "\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
 			if ( runner.tubeBurst ) {
-				out.Text( "effects/q3convert/jkx_base_tube_burst" );
+				out.Text( "effects/jk2/jkx_base_tube_burst" );
 			} else if ( runner.hallSteam ) {
-				out.Text( "effects/q3convert/jkx_post_hall_steam" );
+				out.Text( "effects/jk2/jkx_post_hall_steam" );
 			} else {
-				out.Text( runner.coolantSteam == 1 ? "effects/q3convert/jkx_base_coolant"
-												   : "effects/q3convert/jkx_base_pressurized_steam" );
+				out.Text( runner.coolantSteam == 1 ? "effects/jk2/jkx_base_coolant"
+												   : "effects/jk2/jkx_base_pressurized_steam" );
 			}
 			out.Text( runner.coolantSteamStartOn ? "\"\n\"start_on\" \"1\"\n" : "\"\n\"start_on\" \"0\"\n" );
 			out.VectorKey( "origin", runner.origin );
@@ -2812,7 +2814,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.VectorKey( "origin", runner.origin );
 			out.VectorKey( "jkx_trail_aim", runner.walkwayTrailAim );
 			if ( runner.walkwayTrailVisual ) {
-				out.Text( "\"fx_trail_pulse\" \"effects/q3convert/jkx_post_hall_trail\"\n" );
+				out.Text( "\"fx_trail_pulse\" \"effects/jk2/jkx_post_hall_trail\"\n" );
 			}
 			if ( !out.Text( "}\n" ) ) {
 				return false;

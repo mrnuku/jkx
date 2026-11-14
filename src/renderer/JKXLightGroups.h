@@ -24,8 +24,14 @@ static inline bool JKXLightPrefix( const char *text, const char *prefix ) {
 	return true;
 }
 
+static inline bool JKXGeneratedLight( const char *material ) {
+	return material != NULL &&
+		   ( JKXLightPrefix( material, "lights/jk2/" ) || JKXLightPrefix( material, "lights/jk3/" ) ||
+			 JKXLightPrefix( material, "lights/jkx/" ) );
+}
+
 static inline jkxLightGroup_t JKXClassifyLight( const char *material ) {
-	if ( material == NULL || !JKXLightPrefix( material, "lights/jkx/" ) ) {
+	if ( !JKXGeneratedLight( material ) ) {
 		return JKX_LIGHT_UNTAGGED;
 	}
 	const char *leaf = strrchr( material, '/' ) + 1;

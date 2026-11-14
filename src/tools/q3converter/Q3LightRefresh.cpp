@@ -255,7 +255,7 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 		if ( surfaces && completeMap && validateRampMaterial && name.Icmp( moverName ) == 0 ) {
 			if ( hasRampOwner || name != moverName || classname != "func_mover" || !scriptedMover ||
 				 sourceId != moverSource || ( mover != NULL ? origin != moverOrigin : !ValidMoverOrigin( origin ) ) ||
-				 scriptAlias != moverAlias || model.Cmpn( "models/q3convert/", 17 ) != 0 ||
+				 scriptAlias != moverAlias || model.Cmpn( "models/jk2/", 11 ) != 0 ||
 				 model.Length( ) <= moverModelSuffix.Length( ) ||
 				 model.Right( moverModelSuffix.Length( ) ) != moverModelSuffix ) {
 				return false;
@@ -288,8 +288,10 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 			const char *leaf	 = strrchr( texture.c_str( ), '/' );
 			const idStr expected = va( "/jkx_surface_light_%d", id );
 			const int	rampBit	 = id == 13414 ? 1 : ( id == 13420 ? 2 : 0 );
-			if ( !surfaceTag || hasSourceId || texture.Cmpn( "lights/jkx/", 11 ) != 0 || leaf == NULL ||
-				 strcmp( leaf, expected.c_str( ) ) != 0 || !validateRampMaterial || rampBit == 0 ||
+			if ( !surfaceTag || hasSourceId ||
+				 ( texture.Cmpn( "lights/jk2/", 11 ) != 0 && texture.Cmpn( "lights/jk3/", 11 ) != 0 &&
+				   texture.Cmpn( "lights/jkx/", 11 ) != 0 ) ||
+				 leaf == NULL || strcmp( leaf, expected.c_str( ) ) != 0 || !validateRampMaterial || rampBit == 0 ||
 				 ( rampLights & rampBit ) != 0 || bind != moverName || !noPrelight ||
 				 !validateRampMaterial( texture.c_str( ) ) ) {
 				return false;
@@ -304,8 +306,10 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 		if ( surfaces ) {
 			const char *leaf	 = strrchr( texture.c_str( ), '/' );
 			const idStr expected = va( "/jkx_surface_light_%d", id );
-			if ( !surfaceTag || hasSourceId || texture.Cmpn( "lights/jkx/", 11 ) != 0 || leaf == NULL ||
-				 strcmp( leaf, expected.c_str( ) ) != 0 ||
+			if ( !surfaceTag || hasSourceId ||
+				 ( texture.Cmpn( "lights/jk2/", 11 ) != 0 && texture.Cmpn( "lights/jk3/", 11 ) != 0 &&
+				   texture.Cmpn( "lights/jkx/", 11 ) != 0 ) ||
+				 leaf == NULL || strcmp( leaf, expected.c_str( ) ) != 0 ||
 				 ( !completeMap && texture != idStr( settings.surfaceLightPrefix ) + expected ) ) {
 				return false;
 			}

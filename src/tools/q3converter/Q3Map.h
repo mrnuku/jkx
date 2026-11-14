@@ -313,7 +313,8 @@ struct mapSettings_t {
 	const char		   *sourceBspSha256 = NULL;
 	geometrySettings_t geometry;
 	uint64_t		   outputLimit	  = 512u * 1024u * 1024u;
-	const char		  *materialPrefix = "textures/q3convert/collision";
+	const char		   *assetNamespace	  = "jk2";
+	const char		   *materialPrefix	  = "textures/jk2/collision";
 	const char		  *renderModel	  = NULL;
 	const char		   *campaignModelStem = NULL;
 	const entityView_t *entities	   = NULL;

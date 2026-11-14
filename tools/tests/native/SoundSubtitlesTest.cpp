@@ -56,7 +56,7 @@ int main(){
 	idSoundWorldLocal world;world.emitters.push_back(&emitter);
 	soundSubtitle_t cues[4];manager.decls["dialogue"]={};
 	assert(world.GetSubtitles(cues,4)==1&&cues[0].timeMsec==100&&cues[0].durationMsec==1000);
-	sample.name = "sound/q3convert/scene_cue.wav";
+	sample.name = "sound/jk2/scene_cue.wav";
 	assert( world.GetSubtitles( cues, 4 ) == 0 );
 	channel.logicalChannel = SCHANNEL_ONE;
 	assert( world.GetSubtitles( cues, 4 ) == 1 );

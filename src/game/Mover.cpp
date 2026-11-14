@@ -17,7 +17,7 @@ static const char *guiBinaryMoverStates[] = {
 };
 
 static const float OPENQ4_TURBO_MOVER_SPEED_SCALE = 2.0f;
-static const char *const JKX_CRYSTAL_BREAK_EFFECT		= "effects/q3convert/jkx_base_crystal_break";
+static const char *const JKX_CRYSTAL_BREAK_EFFECT		= "effects/jk2/jkx_base_crystal_break";
 
 static bool OpenQ4_TurboMoversActive( void ) {
 	return OpenQ4_TurboModeActive();

@@ -28,7 +28,7 @@ def main() -> None:
     profiles = Path(__file__).resolve().parents[2] / ".tmp/jkx/test-profiles"
     if mod_root.name != "jkx" or not mod_root.is_relative_to(profiles.resolve()):
         parser.error("output must be an isolated jkx profile directory")
-    model_dir = mod_root / "models/q3convert"
+    model_dir = mod_root / "models/jk2"
     hilt = model_dir / "jkx_saber_hilt.md5mesh"
     if not hilt.is_file():
         parser.error(f"convert the retail hilt into the fixture profile first: {hilt}")
@@ -59,8 +59,8 @@ def main() -> None:
     origin = " ".join(f"{value:.9g}" for value in args.flash_origin)
     axes_text = " ".join(f"{value:.9g}" for value in args.flash_axis)
     decl_text = f"""model jkx_saber_fixture_hilt {{
-	mesh models/q3convert/jkx_saber_hilt.md5mesh
-	anim attack models/q3convert/jkx_saber_fixture_attack.md5anim
+	mesh models/jk2/jkx_saber_hilt.md5mesh
+	anim attack models/jk2/jkx_saber_fixture_attack.md5anim
 }}
 
 entityDef jkx_saber_fixture_damage {{

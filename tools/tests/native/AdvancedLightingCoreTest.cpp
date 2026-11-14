@@ -106,33 +106,33 @@ static void TestCpuLightGridSample( ) {
 
 int main() {
 	TestCpuLightGridSample( );
-	const jkxLightGroup_t surface  = JKXClassifyLight( "Lights/JKX/test/JKX_SURFACE_LIGHT_12" );
-	const jkxLightGroup_t subgroup = JKXClassifyLight( "lights/jkx/test/jkx_sublight_fit" );
+	const jkxLightGroup_t surface  = JKXClassifyLight( "Lights/JK2/test/JKX_SURFACE_LIGHT_12" );
+	const jkxLightGroup_t subgroup = JKXClassifyLight( "lights/jk2/test/jkx_sublight_fit" );
 	Check( surface == JKX_LIGHT_SURFACE && subgroup == JKX_LIGHT_SUBGROUP &&
 			   JKXClassifyLight( "lights/defaultProjectedLight" ) == JKX_LIGHT_UNTAGGED &&
-			   JKXClassifyLight( "lights/jkx/test/jkx_sublight_fit_extra" ) == JKX_LIGHT_UNTAGGED,
+			   JKXClassifyLight( "lights/jk2/test/jkx_sublight_fit_extra" ) == JKX_LIGHT_UNTAGGED,
 		   "JKX material tag classification changed" );
 	Check( JKXLightVisible( surface, true, true, false, false ) &&
 			   !JKXLightVisible( subgroup, true, true, false, false ) &&
 			   !JKXLightVisible( JKX_LIGHT_UNTAGGED, true, false, true, false ) &&
 			   JKXLightVisible( subgroup, false, false, false, true ),
 		   "live light groups or probe-capture bypass changed" );
-	const jkxLightGroup_t sky = JKXClassifyLight( "lights/jkx/sky_fixture/jkx_surface_light_sky" );
+	const jkxLightGroup_t sky = JKXClassifyLight( "lights/jk2/sky_fixture/jkx_surface_light_sky" );
 	Check( sky == JKX_LIGHT_SURFACE && JKXLightVisible( sky, true, false, false, false ) &&
 			   !JKXLightVisible( sky, false, true, false, false ) &&
 			   JKXLightVisible( sky, false, false, false, true ) &&
-			   JKXClassifyLight( "textures/q3convert/sky_fixture/sun" ) == JKX_LIGHT_UNTAGGED,
+			   JKXClassifyLight( "textures/jk2/sky_fixture/sun" ) == JKX_LIGHT_UNTAGGED,
 		   "parallel sky fill must use the surface light toggle independently of authored sun" );
-	const jkxLightGroup_t direct = JKXClassifyLight( "lights/jkx/test/jkx_live_direct" );
+	const jkxLightGroup_t direct = JKXClassifyLight( "lights/jk2/test/jkx_live_direct" );
 	Check( direct == JKX_LIGHT_LIVE_DIRECT &&
-			   JKXClassifyLight( "lights/jkx/test/jkx_live_direct_extra" ) == JKX_LIGHT_UNTAGGED &&
+			   JKXClassifyLight( "lights/jk2/test/jkx_live_direct_extra" ) == JKX_LIGHT_UNTAGGED &&
 			   JKXLightVisible( direct, false, true, false, false ) &&
 			   !JKXLightVisible( direct, true, false, true, false ) &&
 			   !JKXLightVisible( direct, true, true, true, true ) &&
 			   JKXLightVisible( direct, false, false, false, false, true ) &&
 			   !JKXLightVisible( direct, false, false, false, true, true ),
 		   "direct-only lights honor runtime groups and sweeps but never enter a grid capture" );
-	const jkxLightGroup_t bakePoint = JKXClassifyLight( "lights/jkx/test/jkx_bake_point" );
+	const jkxLightGroup_t bakePoint = JKXClassifyLight( "lights/jk2/test/jkx_bake_point" );
 	Check( bakePoint == JKX_LIGHT_BAKE_POINT && !JKXLightVisible( bakePoint, true, true, true, false ) &&
 			   JKXLightVisible( bakePoint, false, false, false, true ),
 		   "bake-only point light escaped its capture phase" );
