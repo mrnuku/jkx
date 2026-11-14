@@ -2345,6 +2345,11 @@ and a packed source-grid writer remain open.
   retail route, difficulty variants, mouse path, and field save/load
   still need qualification. Ten staged collision, navigation, render
   geometry and grid files retained their original hashes.
+  Native demo export read the recorded 30 and 60 FPS settings and emitted
+  34 and 65 sequential images respectively in short captures. Native audio
+  export and audio/video synchronization remain open. Save contract checks
+  passed offline. Runtime Q4 save decoding and JKX restoration while an
+  inserted task owns an actor still need verification.
   Keep shared dmap brush splitting, light filtering and baked-light owner
   handling under separate lighting regression coverage.
   The player-deployed trip mine and DetPack now export static models for
