@@ -382,6 +382,13 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( "\"\n\"delay\" \"" );
 	out.Scalar( trigger.delay );
 	out.Text( "\"\n" );
+	if ( trigger.triggerExitTarget[ 0 ] != '\0' ) {
+		out.Text( "\"jkx_exit_target\" \"" );
+		out.Text( trigger.triggerExitTarget );
+		out.Text( "\"\n\"jkx_exit_delay\" \"" );
+		out.Scalar( trigger.triggerExitDelay > 0 ? trigger.triggerExitDelay : 1.0f );
+		out.Text( "\"\n" );
+	}
 	out.Text( trigger.inactive ? "\"jkx_inactive\" \"1\"\n" : "" );
 	out.Text( trigger.triggerUse ? "\"jkx_require_use\" \"1\"\n" : "" );
 	if ( trigger.triggerSound[ 0 ] != '\0' ) {
@@ -1384,6 +1391,20 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( runner.emplacedYaw );
 			out.Text( "\"\n\"jkx_turret_radius\" \"" );
 			out.Scalar( runner.ceilingTurretRadius );
+			if ( runner.ceilingTurretInverted ) {
+				out.Text( "\"\n\"rotation\" \"" );
+				const double yaw	  = runner.emplacedYaw * 0.017453292519943295;
+				const float	 c		  = float( cos( yaw ) );
+				const float	 s		  = float( sin( yaw ) );
+				const float	 matrix[] = { c, s, 0, s, -c, 0, 0, 0, -1 };
+				for ( int component = 0; component < 9; ++component ) {
+					if ( component != 0 ) {
+						out.Text( " " );
+					}
+					out.Scalar( matrix[ component ] );
+				}
+				out.Text( "\"\n\"jkx_turret_invert_pitch\" \"0" );
+			}
 			if ( runner.excludedSkills != 0 ) {
 				out.Text( "\"\n\"jkx_spawn_excluded_skills\" \"" );
 				out.Integer( runner.excludedSkills );
@@ -2379,7 +2400,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				runner.breakable && runner.breakableHealth == 0 && !runner.breakableHeavy;
 			if ( settings.campaignModelStem == NULL || ( placedBrushMover && runner.placedModel[ 0 ] == '\0' ) ||
 				 !bsp.ReadModel( runner.usableModel, model ) ||
-				 ( model.brushCount == 0 && !runner.shaderFrames && !runner.hologram &&
+				 ( model.brushCount == 0 && !runner.shaderFrames && !runner.hologram && !runner.breakableThin &&
 				   !( activationOnlyBreakable && model.surfaceCount > 0 ) ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
@@ -2395,6 +2416,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( spawn );
 			out.Integer( runner.sourceEntity );
 			const bool hasCollision = model.brushCount > 0 && !runner.hologram;
+			const bool thinProxy	= runner.breakableThin && !hasCollision;
 			if ( hasCollision ) {
 				out.Text( "\"\n\"clipmodel\" \"q3_usable_clip_" );
 				out.Integer( runner.sourceEntity );
@@ -2410,7 +2432,20 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( ".lwo" );
 			}
 			out.Text( "\"\n\"solid\" \"" );
-			out.Text( hasCollision ? "1" : "0" );
+			out.Text( hasCollision || thinProxy ? "1" : "0" );
+			if ( thinProxy ) {
+				float minimum[ 3 ];
+				float maximum[ 3 ];
+				for ( int axis = 0; axis < 3; ++axis ) {
+					const float center = ( model.minimum[ axis ] + model.maximum[ axis ] ) * 0.5f;
+					minimum[ axis ]	   = fminf( model.minimum[ axis ], center - 0.5f );
+					maximum[ axis ]	   = fmaxf( model.maximum[ axis ], center + 0.5f );
+				}
+				out.Text( "\"\n" );
+				out.VectorKey( "mins", minimum );
+				out.VectorKey( "maxs", maximum );
+				out.Text( "\"jkx_breakable_thin\" \"1" );
+			}
 			if ( runner.scriptedMover ) {
 				out.Text( "\"\n" );
 				out.VectorKey( "origin", runner.origin );
@@ -2500,7 +2535,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					}
 				}
 			} else if ( runner.breakable ) {
-				if ( !hasCollision ) {
+				if ( !hasCollision && !thinProxy ) {
 					out.Text( "\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1" );
 				}
 				out.Text( "\"\n\"jkx_breakable\" \"1\"\n\"health\" \"" );
@@ -2516,6 +2551,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 							  "\"fx_jkx_break\" \"effects/explosions/surface/medium.fx" );
 				} else if ( runner.breakableGlass ) {
 					out.Text( "\"\n\"fx_jkx_break\" \"effects/ambient/glass_shatter.fx" );
+				} else if ( runner.breakableThin ) {
+					out.Text( "\"\n\"fx_jkx_break\" \"effects/q3convert/jkx_bryar_impact.fx" );
 				}
 			} else {
 				out.Text( "\"\n\"hide\" \"" );
@@ -2819,6 +2856,15 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"jkx_beam_random_ms\" \"" );
 			out.Integer( runner.fixedBeamRandom );
 			out.Text( "\"\n" );
+			if ( runner.electricalBeam ) {
+				out.Text( "\"jkx_beam_electrical\" \"1\"\n\"shader\" \"jkx/target_beam/core\"\n"
+						  "\"_color\" \"0.32 0.55 1\"\n" );
+				out.Text( runner.electricalBeamWide ? "\"width\" \"25\"\n\"jkx_beam_duration_ms\" \"500\"\n"
+													: "\"width\" \"5\"\n\"jkx_beam_duration_ms\" \"175\"\n" );
+				if ( !runner.inactive ) {
+					out.Text( "\"jkx_beam_start_on\" \"1\"\n" );
+				}
+			}
 			if ( runner.mouseBolt ) {
 				out.Text( "\"jkx_mouse_bolt\" \"1\"\n\"shader\" \"jkx/target_beam/core\"\n"
 						  "\"width\" \"4\"\n\"_color\" \"0 0.502 0\"\n" );

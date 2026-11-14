@@ -341,6 +341,10 @@ class rvWeaponJKXDEMP2 : public rvWeaponJKXE11 {
 public:
 	CLASS_PROTOTYPE( rvWeaponJKXDEMP2 );
 
+	int JKXChargeStart( ) const override {
+		return chargeStart;
+	}
+
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 
@@ -503,6 +507,10 @@ void rvWeaponJKXThermal::OnLaunchProjectile( idProjectile *projectile ) {
 class rvWeaponJKXBowcaster : public rvWeaponJKXE11 {
 public:
 	CLASS_PROTOTYPE( rvWeaponJKXBowcaster );
+
+	int JKXChargeStart( ) const override {
+		return chargeStart;
+	}
 
 	void CleanupWeapon( ) override;
 	void Save( idSaveGame *savefile ) const;

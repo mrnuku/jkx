@@ -5890,6 +5890,16 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 		// the ones the player holds (a given objective's entity removes
 		// itself, so after a savegame load only the inventory names it).
 		int images = 0;
+		if ( world != NULL && idStr::Icmp( world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+			const idDict *presentation = FindEntityDefDict( "jkx_jk2_presentation", false );
+			if ( presentation != NULL ) {
+				for ( const idKeyValue *image = presentation->MatchPrefix( "image_" ); image != NULL;
+					  image					  = presentation->MatchPrefix( "image_", image ) ) {
+					gui->SetStateString( va( "level_image_%d", images++ ),
+										 Game_RetainedObjectiveShot( image->GetValue( ) ).c_str( ) );
+				}
+			}
+		}
 		for ( idEntity *ent = spawnedEntities.Next(); ent != NULL; ent = ent->spawnNode.Next() ) {
 			const char *shot = ent->IsType( idObjective::GetClassType() ) ? ent->spawnArgs.GetString( "screenshot" ) : "";
 			if ( shot[ 0 ] != '\0' ) {
@@ -8011,6 +8021,46 @@ void idGameLocal::RadiusPushClipModel( idEntity* inflictor, const idVec3 &origin
 idGameLocal::ProjectDecal
 ===============
 */
+void idGameLocal::JKXWallImpact( const idDict &attack, const trace_t &trace, bool hasEffect ) {
+	if ( trace.c.entityNum != ENTITYNUM_WORLD || trace.c.material == NULL || !trace.c.material->AllowOverlays( ) ||
+		 ( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 || world == NULL ||
+		 idStr::Icmp( world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		return;
+	}
+
+	struct impact_t {
+		const char *definition;
+		float		diameter;
+	};
+
+	static const impact_t impacts[] = { { "jkx_bryar", 12.5f },
+										{ "jkx_e11", 12.5f },
+										{ "jkx_projectile_e11", 12.5f },
+										{ "jkx_ceiling_turret_projectile", 12.5f },
+										{ "jkx_emplaced", 20.0f },
+										{ "jkx_bowcaster", 12.5f },
+										{ "jkx_repeater_primary", 7.5f },
+										{ "jkx_repeater_alt", 32.0f },
+										{ "jkx_disruptor", 23.0f },
+										{ "jkx_demp2", 33.5f },
+										{ "jkx_flechette_pellet", 12.5f },
+										{ "jkx_flechette_grenade", 50.0f },
+										{ "jkx_rocket", 50.0f },
+										{ "jkx_thermal", 54.5f } };
+	const char			 *name		= attack.GetString( "classname" );
+	for ( const impact_t &impact : impacts ) {
+		if ( idStr::Icmpn( name, impact.definition, strlen( impact.definition ) ) != 0 ) {
+			continue;
+		}
+		ProjectDecal( trace.c.point, -trace.c.normal, 2.0f, true, impact.diameter, "jkx/impact/burn" );
+		if ( !hasEffect ) {
+			PlayEffect( declManager->FindType( DECL_EFFECT, "effects/q3convert/jkx_bryar_impact.fx", false ),
+						trace.c.point, trace.c.normal.ToMat3( ) );
+		}
+		break;
+	}
+}
+
 void idGameLocal::ProjectDecal( const idVec3 &origin, const idVec3 &dir, float depth, bool parallel, float size, const char *material, float angle ) {
 	float s, c;
 	idMat3 axis, axistemp;
@@ -10823,6 +10873,8 @@ idEntity* idGameLocal::HitScan(
 
 				if ( !g_perfTest_weaponNoFX.GetBool() ) {
 					if ( ent->CanPlayImpactEffect( owner, ent ) ) {
+						JKXWallImpact( hitscanDict, tr,
+									   GetEffect( hitscanDict, "fx_impact", tr.c.materialType ) != NULL );
 						if ( ent->IsType( idMover::GetClassType( ) ) ) {
 							ent->PlayEffect( GetEffect( hitscanDict, "fx_impact", tr.c.materialType ), collisionPoint, tr.c.normal.ToMat3(), false, vec3_origin, false, EC_IMPACT, hitscanTint );
 						} else {

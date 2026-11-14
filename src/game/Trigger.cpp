@@ -237,6 +237,7 @@ void idTrigger::Spawn( void ) {
 
 // RAVEN BEGIN
 // abahr: changed to 'E' to allow NULL entities
+static const idEventDef EV_JKXTriggerExit( "<jkxTriggerExit>", "E" );
 const idEventDef EV_TriggerAction( "<triggerAction>", "E" );
 // RAVEN END
 
@@ -247,6 +248,7 @@ EVENT( EV_JKXSetTriggerInactive, idTrigger_Multi::Event_JKXSetTriggerInactive )
 EVENT( EV_Touch, idTrigger_Multi::Event_Touch )
 EVENT( EV_Activate, idTrigger_Multi::Event_Trigger )
 EVENT( EV_TriggerAction, idTrigger_Multi::Event_TriggerAction )
+EVENT( EV_JKXTriggerExit, idTrigger_Multi::Event_JKXExit )
 
 // RAVEN BEGIN
 // kfuller: respond to earthquakes
@@ -517,6 +519,14 @@ void idTrigger_Multi::TriggerAction( idEntity *activator ) {
 idTrigger_Multi::Event_TriggerAction
 ================
 */
+void idTrigger_Multi::Event_JKXExit( idEntity *activator ) {
+	nextTriggerTime	   = gameLocal.time + SEC2MS( wait + random * gameLocal.random.CRandomFloat( ) );
+	const char *target = spawnArgs.GetString( "jkx_exit_target" );
+	if ( !spawnArgs.GetBool( "jkx_inactive" ) && target[ 0 ] != '\0' ) {
+		ActivateJKXNamedTargets( target, GetName( ), activator );
+	}
+}
+
 void idTrigger_Multi::Event_TriggerAction( idEntity *activator ) {
 	TriggerAction( activator );
 }
@@ -785,6 +795,12 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		}
 	}
 
+	if ( EventIsPosted( &EV_JKXTriggerExit ) ) {
+		CancelEvents( &EV_JKXTriggerExit );
+		PostEventSec( &EV_JKXTriggerExit, spawnArgs.GetFloat( "jkx_exit_delay", "1" ), other );
+		return;
+	}
+
 	if ( nextTriggerTime > gameLocal.time ) {
 		// can't retrigger until the wait is over
 		return;
@@ -809,6 +825,10 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		gameLocal.DPrintf ( "Trigger: %s\n", spawnArgs.GetString ( "message" ) );
 	}
 // RAVEN END
+
+	if ( spawnArgs.GetString( "jkx_exit_target" )[ 0 ] != '\0' ) {
+		PostEventSec( &EV_JKXTriggerExit, spawnArgs.GetFloat( "jkx_exit_delay", "1" ), other );
+	}
 
 	if ( usingPlayer != NULL ) {
 		usingPlayer->StartJKXUsePose( );

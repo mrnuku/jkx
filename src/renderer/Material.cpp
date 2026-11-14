@@ -213,12 +213,21 @@ static bool R_IsQ4LightImageNamespace( const char *name ) {
 			|| idStr::Icmpn( name, "gfx/lights/", 11 ) == 0 );
 }
 
+static textureUsage_t R_LightImageUsage( const char *materialName ) {
+	// Generated JKX projectors sample very low attenuation values. RGB565
+	// preserves an extra bit of green, which tints near-black neutral texels.
+	if ( materialName != NULL && idStr::Icmpn( materialName, "lights/jkx/", 11 ) == 0 ) {
+		return TD_HIGH_QUALITY;
+	}
+	return TD_LIGHT;
+}
+
 static textureUsage_t R_DefaultStageUsageForMaterial( const char *materialName ) {
 	// Retail Quake 4 routes projected-light materials from both stock light
 	// namespaces through its light-oriented image bucket. openQ4 maps that
 	// behavior onto TD_LIGHT so projection cookies avoid the generic texture path.
 	if ( R_IsQ4LightImageNamespace( materialName ) ) {
-		return TD_LIGHT;
+		return R_LightImageUsage( materialName );
 	}
 	return TD_DEFAULT;
 }
@@ -3733,7 +3742,7 @@ void idMaterial::ParseMaterial( idLexer &src ) {
 
 			copy = str;	// so other things don't step on it
 			const textureRepeat_t falloffRepeat = trpDefault == TR_CLAMP_TO_ZERO ? TR_CLAMP_TO_ZERO : TR_CLAMP;
-			lightFalloffImage					= R_LoadMaterialImage( copy, TF_DEFAULT, falloffRepeat, TD_LIGHT );
+			lightFalloffImage = R_LoadMaterialImage( copy, TF_DEFAULT, falloffRepeat, R_LightImageUsage( GetName( ) ) );
 			continue;
 		}
 		// guisurf <guifile> | guisurf entity

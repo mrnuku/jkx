@@ -136,7 +136,11 @@ public:
 
 	// Virtual overrides
 	void				Spawn						( void );
-	virtual void		Think						( void );
+	virtual void Think( void );
+
+	virtual int JKXChargeStart( ) const {
+		return -1;
+	}
 	virtual void		CleanupWeapon				( void ) {}
 	virtual void		WriteToSnapshot				( idBitMsgDelta &msg ) const;
 	virtual void		ReadFromSnapshot			( const idBitMsgDelta &msg );
@@ -339,6 +343,8 @@ public:
 	} wfl;
 	
 	// joints from models
+	qhandle_t jkxChargeSprite = -1;
+	void PresentJKXCharge( );
 	jointHandle_t					barrelJointView;
 	jointHandle_t					flashJointView;
 	jointHandle_t					ejectJointView;

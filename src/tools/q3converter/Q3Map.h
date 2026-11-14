@@ -147,6 +147,8 @@ struct mapScriptRunner_t {
 	float triggerRandom;
 	bool  triggerFacing;
 	bool  triggerUse;
+	char				  triggerExitTarget[ 128 ];
+	float				  triggerExitDelay;
 	bool  triggerNPCOnly;
 	bool			 triggerAnyActor;
 	int					 triggerHurtDamage;
@@ -159,6 +161,7 @@ struct mapScriptRunner_t {
 	bool				 ceilingTurret;
 	float				 ceilingTurretRadius;
 	bool				 ceilingTurretNeutral;
+	bool				  ceilingTurretInverted;
 	float emplacedYaw;
 	int				 emplacedAmmo;
 	mapEmplacedTag_t emplacedSeat;
@@ -207,6 +210,8 @@ struct mapScriptRunner_t {
 	mapBeamTrainCorner_t beamTrainCorners[ MAX_KEJIM_BEAM_TRAIN_CORNERS ];
 	char				 movingBeamTarget[ 64 ];
 	bool			 fixedBeam;
+	bool				  electricalBeam;
+	bool				  electricalBeamWide;
 	bool				 coreBeam;
 	bool				  mouseBolt;
 	char				  mouseBoltSounds[ 3 ][ 128 ];
@@ -271,6 +276,7 @@ struct mapScriptRunner_t {
 	float cameraAxis[ 9 ];
 	bool  breakable;
 	bool				  breakableGlass;
+	bool				  breakableThin;
 	bool				  gasTank;
 	bool				  gasTankLargeBlast;
 	bool  breakableHeavy;
