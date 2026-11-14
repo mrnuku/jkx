@@ -44,6 +44,7 @@ idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, con
 	thread->PushEntity( owner );
 	thread->CallFunction( function, false );
 	if ( owner != NULL && owner->IsType( idAI::Type ) ) {
+		thread->SetJKXActorOwner( gameLocal.GetSpawnId( owner ), false );
 		const bool	patrol	 = target.IsType( idTarget_JKXCinematicSpawner::Type ) &&
 							   target.spawnArgs.GetBool( "jkx_combat_spawn" ) &&
 							   target.spawnArgs.GetBool( "jkx_spawn_patrol" );
@@ -122,11 +123,9 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	}
 	if ( alias[ 0 ] != '\0' ) {
 		args.Set( "jkx_source_script_targetname", alias );
-		if ( combatSpawn && spawnArgs.GetBool( "jkx_spawn_actor_removal_alias" ) ) {
-			args.Set( "jkx_source_targetname", alias );
-		}
+		args.Set( "jkx_source_targetname", alias );
 	}
-	if ( !combatSpawn ) {
+	if ( !combatSpawn && alias[ 0 ] == '\0' ) {
 		args.Set( "jkx_source_targetname", spawnArgs.GetString( "jkx_source_targetname" ) );
 	}
 	for ( int slot = 1; slot <= 16; ++slot ) {
@@ -234,7 +233,7 @@ void idTarget_JKXRelay::Event_Relay( idEntity *activator ) {
 	if ( active != NULL ) {
 		const char *target	= spawnArgs.GetString( "jkx_source_target" );
 		bool		matched = false;
-		for ( int i = 0; i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
+		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && target[ 0 ] != '\0'; ++i ) {
 			idEntity *entity = gameLocal.entities[ i ];
 			if ( entity == NULL || idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) != 0 ||
 				 ( !entity->IsType( idTarget_JKXRelay::Type ) && !entity->IsType( idTarget_JKXScriptRunner::Type ) &&

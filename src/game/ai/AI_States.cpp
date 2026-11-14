@@ -414,10 +414,8 @@ Move towards enemy until within firing range then continue to shoot at the enemy
 ================
 */
 static bool JKXRangedChaseEnabled( const idDict &args ) {
-	return !args.GetBool( "jkx_no_enemy_chase" ) &&
-		   ( args.FindKey( "jkx_no_enemy_chase" ) != NULL ||
-			 idStr::Icmp( args.GetString( "jkx_voice_profile" ), "stormtrooper" ) == 0 ) &&
-		   gameLocal.world != NULL && idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+	return !args.GetBool( "jkx_no_enemy_chase" ) && gameLocal.world != NULL &&
+		   idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
 }
 
 stateResult_t idAI::State_CombatRanged ( const stateParms_t& parms ) {

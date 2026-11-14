@@ -5619,7 +5619,7 @@ void idEntity::Event_JKXRemove( const char *target, const char *source ) {
 	}
 	const bool self	   = idStr::Icmp( target, "self" ) == 0;
 	bool	   matched = false;
-	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
 		if ( entity == NULL ||
 			 ( self ? entity != this
@@ -5671,7 +5671,7 @@ void idEntity::Event_JKXKill( const char *target, const char *source ) {
 			victim = actor->GetEnemy( );
 		}
 	} else if ( target[ 0 ] != '\0' ) {
-		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 			idEntity *entity = gameLocal.entities[ i ];
 			if ( entity != NULL &&
 				 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ||
@@ -5923,11 +5923,10 @@ void idEntity::Event_JKXNavGoalUnsupported( const char *goalName ) {
 static idEntity *FindJKXAffectReceiver( const char *target ) {
 	// The source game assigns this script alias to the single-player client.
 	idEntity *receiver = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
-	for ( int i = 0; receiver == NULL && i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
+	for ( int i = 0; receiver == NULL && i < ENTITYNUM_MAX_NORMAL && target[ 0 ] != '\0'; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
 		if ( entity != NULL &&
-			 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ||
-			   idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ) ) {
+			 idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) == 0 ) {
 			receiver = entity;
 		}
 	}
@@ -5956,7 +5955,7 @@ void idEntity::Event_JKXGetLocation( ) {
 	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
 		const idBounds bounds = GetPhysics( )->GetAbsBounds( );
-		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 			const idEntity *marker = gameLocal.entities[ i ];
 			if ( marker == NULL ) {
 				continue;
@@ -6008,6 +6007,7 @@ static void StartJKXAffect( idEntity &owner, const char *target, const char *cal
 	}
 	idThread *thread = new idThread;
 	thread->SetJKXCinematicScope( scope );
+	thread->SetJKXActorOwner( gameLocal.GetSpawnId( receiver ), insert );
 	thread->ClearStack( );
 	thread->PushEntity( receiver );
 	thread->CallFunction( function, false );
@@ -6038,10 +6038,9 @@ void idEntity::ActivateJKXNamedTargets( const char *target, const char *source, 
 	idEntityPtr<idEntity> owner( this );
 	idEntityPtr<idEntity> activatorRef( activator );
 	int					  matched = 0;
-	for ( int i = 0; i < gameLocal.num_entities && !name.IsEmpty( ); ++i ) {
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && !name.IsEmpty( ); ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity == NULL || ( name.Icmp( entity->spawnArgs.GetString( "jkx_source_targetname" ) ) != 0 &&
-								 name.Icmp( entity->spawnArgs.GetString( "jkx_source_script_targetname" ) ) != 0 ) ) {
+		if ( entity == NULL || name.Icmp( entity->spawnArgs.GetString( "jkx_source_targetname" ) ) != 0 ) {
 			continue;
 		}
 		++matched;

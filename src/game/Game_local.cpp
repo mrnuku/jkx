@@ -1244,6 +1244,9 @@ the session may have written some data to the file already
 */
 // RAVEN BEGIN
 // mekberg: added saveTypes
+// Checked before any JKX object state is decoded.
+static const int JKX_SAVE_LAYOUT = 0x4a4b5801;
+
 void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 // RAVEN END
 	int i;
@@ -1267,6 +1270,9 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 	}
 
 	savegame.WriteBuildNumber( BUILD_NUMBER );
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		savegame.WriteInt( JKX_SAVE_LAYOUT );
+	}
 
 	// go through all entities and threads and add them to the object list
 	for( i = 0; i < MAX_GENTITIES; i++ ) {
@@ -1422,11 +1428,13 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 	savegame.WriteInt( cinematicMaxSkipTime );
 	savegame.WriteBool( inCinematic );
 	savegame.WriteBool( skipCinematic );
-	jkxCinematicSkipRunner.Save( &savegame );
-	savegame.WriteInt( jkxCinematicScopeSerial );
-	savegame.WriteInt( jkxCinematicActiveScope );
-	savegame.WriteBool( jkxCinematicCameraOwned );
-	savegame.WriteInt( IsJKXCinematicSkipRunning( ) ? jkxCinematicSkipThread : 0 );
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		jkxCinematicSkipRunner.Save( &savegame );
+		savegame.WriteInt( jkxCinematicScopeSerial );
+		savegame.WriteInt( jkxCinematicActiveScope );
+		savegame.WriteBool( jkxCinematicCameraOwned );
+		savegame.WriteInt( IsJKXCinematicSkipRunning( ) ? jkxCinematicSkipThread : 0 );
+	}
 
 	savegame.WriteBool( isMultiplayer );
 	savegame.WriteInt( gameType );
@@ -2726,6 +2734,16 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 		return false;
 	}
 
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		int layout;
+		savegame.ReadInt( layout );
+		if ( layout != JKX_SAVE_LAYOUT ) {
+			Warning( "This JKX save has an unsupported layout. Start a new mission." );
+			program.Restart( );
+			return false;
+		}
+	}
+
 	// Create the list of all objects in the game
 	savegame.CreateObjects();
 
@@ -2879,17 +2897,19 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 	savegame.ReadInt( cinematicMaxSkipTime );
 	savegame.ReadBool( inCinematic );
 	savegame.ReadBool( skipCinematic );
-	jkxCinematicSkipRunner.Restore( &savegame );
-	savegame.ReadInt( jkxCinematicScopeSerial );
-	savegame.ReadInt( jkxCinematicActiveScope );
-	savegame.ReadBool( jkxCinematicCameraOwned );
-	savegame.ReadInt( jkxCinematicSkipThread );
-	if ( jkxCinematicScopeSerial < 0 || jkxCinematicActiveScope < 0 || jkxCinematicSkipThread < 0 ||
-		 jkxCinematicActiveScope > jkxCinematicScopeSerial ||
-		 ( jkxCinematicCameraOwned && ( !inCinematic || jkxCinematicActiveScope == 0 ) ) ||
-		 ( jkxCinematicActiveScope != 0 ) != ( jkxCinematicSkipRunner.GetSpawnId( ) != 0 ) ||
-		 ( jkxCinematicActiveScope != 0 && jkxCinematicSkipThread != 0 ) ) {
-		savegame.Error( "Invalid saved JKX cinematic skip state" );
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		jkxCinematicSkipRunner.Restore( &savegame );
+		savegame.ReadInt( jkxCinematicScopeSerial );
+		savegame.ReadInt( jkxCinematicActiveScope );
+		savegame.ReadBool( jkxCinematicCameraOwned );
+		savegame.ReadInt( jkxCinematicSkipThread );
+		if ( jkxCinematicScopeSerial < 0 || jkxCinematicActiveScope < 0 || jkxCinematicSkipThread < 0 ||
+			 jkxCinematicActiveScope > jkxCinematicScopeSerial ||
+			 ( jkxCinematicCameraOwned && ( !inCinematic || jkxCinematicActiveScope == 0 ) ) ||
+			 ( jkxCinematicActiveScope != 0 ) != ( jkxCinematicSkipRunner.GetSpawnId( ) != 0 ) ||
+			 ( jkxCinematicActiveScope != 0 && jkxCinematicSkipThread != 0 ) ) {
+			savegame.Error( "Invalid saved JKX cinematic skip state" );
+		}
 	}
 
 	savegame.ReadBool( isMultiplayer );
@@ -8317,7 +8337,7 @@ bool idGameLocal::RegisterJKXCinematicSkip( const char *sourceScript, idThread &
 		return false;
 	}
 	idEntity *runner = NULL;
-	for ( int i = 0; i < num_entities; ++i ) {
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = entities[ i ];
 		if ( entity != NULL && entity->IsType( idTarget_JKXScriptRunner::Type ) &&
 			 idStr::Icmp( sourceScript, entity->spawnArgs.GetString( "jkx_source_script" ) ) == 0 ) {

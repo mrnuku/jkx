@@ -223,7 +223,7 @@ idActor *idJKXCeilingTurret::FindTarget( const idVec3 &from ) const {
 	idActor		*target		  = NULL;
 	float		 bestDistance = radius * radius;
 	const idVec3 origin		  = GetPhysics( )->GetOrigin( );
-	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *candidate = gameLocal.entities[ i ];
 		if ( candidate == NULL || !candidate->IsType( idActor::Type ) ) {
 			continue;

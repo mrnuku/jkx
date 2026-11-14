@@ -1037,7 +1037,7 @@ bool idAI::PlayJKXAnimation( const char *clip, bool upperOnly ) {
 
 static idEntity *FindJKXActorTarget( const char *target ) {
 	idEntity *destination = idStr::Icmp( target, "kyle" ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
-	for ( int i = 0; destination == NULL && i < gameLocal.num_entities && target[ 0 ] != '\0'; ++i ) {
+	for ( int i = 0; destination == NULL && i < ENTITYNUM_MAX_NORMAL && target[ 0 ] != '\0'; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
 		if ( entity != NULL &&
 			 ( idStr::Icmp( target, entity->spawnArgs.GetString( "jkx_source_targetname" ) ) == 0 ||
@@ -1386,8 +1386,7 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 				move.fl.noWalk = false;
 			}
 		} else if ( idStr::Icmp( field, "SET_LOOK_FOR_ENEMIES" ) == 0 ) {
-			combat.fl.ignoreEnemies = !enabled;
-			combat.fl.aware			= enabled;
+			combat.fl.aware = enabled;
 			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_IGNOREENEMIES" ) == 0 ) {
 			combat.fl.ignoreEnemies = enabled;
