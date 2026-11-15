@@ -6041,8 +6041,15 @@ void idEntity::Event_JKXSetBrushVisible( float value ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	// The authored command only changes rendering. Static entity overrides also change collision.
-	if ( value == 1 ) {
+	// A hidden aim control also needs its clip restored when the script reveals it.
+	if ( spawnArgs.GetBool( "jkx_aim_use" ) ) {
+		if ( value == 1 ) {
+			Show( );
+		} else {
+			Hide( );
+		}
+	} else if ( value == 1 ) {
+		// This authored command normally changes rendering only.
 		idEntity::Show( );
 	} else {
 		idEntity::Hide( );

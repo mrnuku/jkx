@@ -1039,6 +1039,8 @@ static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 		  true },
 		{ 37, "target_play_music", "music02", "music", "music/in_game_cutscenes/cin_02",
 		  "music/in_game_cutscenes/cin_02.mp3", 0, true },
+		{ 146, "target_speaker", "conr_run", "noise", "sound/movers/switches/switch1.mp3",
+		  "sound/movers/switches/switch1.mp3", 0, false },
 		{ 49, "target_speaker", "rotate_sound", "noise", "sound/movers/doors/door_large_05.mp3",
 		  "sound/movers/doors/door_large_05.mp3", 0, false },
 		{ 56, "target_speaker", "sound_level1", "noise", "sound/movers/objects/crystalpods_level1.wav",
@@ -1427,15 +1429,15 @@ static bool RunnerText( const entityView_t &entities, int index, const char *key
 }
 
 static bool CollectDoorSounds( const doorSoundLibrary_t &library, const char *name, mapScriptRunner_t &runner,
-							   campaignSoundContext_t &sounds ) {
+							   campaignSoundContext_t &sounds, bool loopMovement ) {
 	const doorSoundSet_t *set = library.Find( name );
 	if ( set == NULL ) {
 		return false;
 	}
 	for ( int cue = 0; cue < DOOR_SOUND_CUE_COUNT; ++cue ) {
 		const idStr &sample = set->samples[ cue ];
-		if ( !sample.IsEmpty( ) &&
-			 !CollectCampaignSound( sample.c_str( ), 0, ICARUS_SOUND_DEFAULT, runner.doorSounds[ cue ], &sounds ) ) {
+		if ( !sample.IsEmpty( ) && !CollectCampaignAudio( sounds, sample.c_str( ), ICARUS_SOUND_DEFAULT, false,
+														  runner.doorSounds[ cue ], loopMovement && cue == 1 ) ) {
 			return false;
 		}
 	}
@@ -2077,6 +2079,7 @@ static const walkwayExplosionSource_t *PostWalkwayExplosion( int index ) {
 		{ 1811, "hall2_exp1", "explosion1", 1 },
 		{ 1812, "hall2_exp1", "explosion1", 1 },
 		{ 1813, "hall2_exp1", "explosion1", 1 },
+		{ 1815, "bhall_boom", "env/huge_explosion", 0 },
 		{ 811, "generator_explosion1", "env/ion_cannon_explosion", 2 },
 		{ 812, "generator_explosion2", "tripmine/explosion", 3 },
 		{ 813, "generator_explosion3", "tripmine/explosion", 3 },
@@ -2190,10 +2193,11 @@ static bool CheckFirstWalkwayClosure( const entityView_t &entities, const campai
 		{ 1807, "hall_floor4" },	  { 1809, "broken_hall1" },
 		{ 1810, "hall_floor2" },	  { 1811, "hall2_exp1" },
 		{ 1812, "hall2_exp1" },		  { 1813, "hall2_exp1" },
-		{ 1816, "hall_smoke" },		  { 1818, "hall_smoke" },
-		{ 1827, "pipes_explode1" },	  { 1829, "broken_pipes_fx" },
-		{ 1831, "broken_pipes_fx" },  { 1832, "ww_fake_kyle" },
-		{ 1836, "bridge_death_fx1" }, { 1837, "bridge_death_fx2" },
+		{ 1815, "bhall_boom" },		  { 1816, "hall_smoke" },
+		{ 1818, "hall_smoke" },		  { 1827, "pipes_explode1" },
+		{ 1829, "broken_pipes_fx" },  { 1831, "broken_pipes_fx" },
+		{ 1832, "ww_fake_kyle" },	  { 1836, "bridge_death_fx1" },
+		{ 1837, "bridge_death_fx2" },
 	};
 	for ( const requiredWalkwayReceiver_t &expected : required ) {
 		if ( FirstWalkwayReceiver( runners, expected.sourceEntity, expected.alias ) == NULL ) {
@@ -2548,6 +2552,24 @@ static bool PrepareRack( const entityView_t &entities, int index, bool gun, int 
 		memcpy( runner.rackSlots[ slot ].axis, axis.ToFloatPtr( ), sizeof( runner.rackSlots[ slot ].axis ) );
 	}
 	return true;
+}
+
+static bool IsConsoleDigit( const char *target ) {
+	return strlen( target ) == 8 && strchr( "rgb", target[ 0 ] ) != NULL && target[ 1 ] >= '1' && target[ 1 ] <= '3' &&
+		   strcmp( target + 2, "_panel" ) == 0;
+}
+
+static bool IsConsoleSymbolOverlay( const char *target ) {
+	const char *const colors[] = { "red", "green", "blue" };
+	for ( const char *color : colors ) {
+		const int length = strlen( color );
+		if ( idStr::Cmpn( target, color, length ) == 0 ) {
+			const char *suffix = target + length;
+			return strcmp( suffix, "_codeset1" ) == 0 || strcmp( suffix, "_codeset2" ) == 0 ||
+				   strcmp( suffix, "_codeset3" ) == 0;
+		}
+	}
+	return false;
 }
 
 static bool ValidateBaseExaminerBindings( const campaignRunners_t &runners, uint64_t &work ) {
@@ -3172,7 +3194,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				additionalKey = 4;
 			}
 		}
-		const bool sourceHurt  = classname != NULL && entities.Equal( *classname, "trigger_hurt" ) && pointName != NULL;
+		const int  hurtFalling		= 32;
+		const int  hurtNoProtection = 8;
+		const bool hurtBrush		= classname != NULL && entities.Equal( *classname, "trigger_hurt" );
+		const bool sourceHurt		= hurtBrush && pointName != NULL;
 		const bool coolantHurt = sourceHurt && entities.Equal( *pointName, "c_hurt" );
 		const bool walkwayHurt =
 			sourceHurt && ( index == 19 || index == 33 ) && entities.Equal( *pointName, "ww_death" );
@@ -3202,7 +3227,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 !coolantGuard && !catwalkGuard && !elevatorGuard && deathDonor == NULL && !walkwayTrooper && !towerWave &&
 			 !upperGuard && !warehouseGuard && !generatorGuard && !postSquad && !monitorGuard && coreTroop == NULL &&
 			 !alarmExtra && !rescueGuard && !boothPatrol && !boothOfficer && !labMiner && !coolantHurt &&
-			 !generatorHurt && !walkwayHurt && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
+			 !generatorHurt && !walkwayHurt && !hurtBrush && !baseSecurityPanel && !baseSecurityOfficer && !emplaced &&
 			 !ceilingTurret && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
 			 cinematicAudio == NULL && !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail &&
 			 !forceField && !smallShield && !largeShield && !bacta && !goggles && !floorStation && !placedModel &&
@@ -4899,9 +4924,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( cinematicAudio != NULL ) {
 			const entityString_t *sample = entities.Find( index, cinematicAudio->sourceKey );
-			if ( entities.Entity( index )->pairCount != ( cinematicAudio->music ? 4 : 5 ) ||
-				 flags != cinematicAudio->flags || !hasRunnerOrigin || sample == NULL ||
-				 !entities.Equal( *sample, cinematicAudio->sourceValue ) ) {
+			const int			  expectedFields =
+				4 + int( !cinematicAudio->music && entities.Find( index, "spawnflags" ) != NULL );
+			if ( entities.Entity( index )->pairCount != expectedFields || flags != cinematicAudio->flags ||
+				 !hasRunnerOrigin || sample == NULL || !entities.Equal( *sample, cinematicAudio->sourceValue ) ) {
 				common->Warning( "q3Convert: deferred Kejim audio '%s' (unsupported source fields)",
 								 cinematicAudio->alias );
 				++deferred;
@@ -5956,11 +5982,16 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				}
 				runner.triggerModel		= int( modelIndex );
 				runner.alwaysOnUseBrush = true;
+				runner.aimUse			= true;
 				runners.entries.Append( runner );
 				++usableCount;
 				continue;
 			}
 			runner.usableModel = int( modelIndex );
+			if ( usable && firstWalkwayPost ) {
+				runner.aimUse				= IsConsoleDigit( runner.targetName ) && callback[ 0 ] != '\0';
+				runner.consoleSymbolOverlay = IsConsoleSymbolOverlay( runner.targetName );
+			}
 			if ( examinerMover ) {
 				const entityString_t *model2 = entities.Find( index, "model2" );
 				bspBrush_t			  brush;
@@ -6201,7 +6232,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			}
 			runner.scriptedMover = scriptedMover;
 			runner.collisionOnlyMover = radarDishClip;
-			runner.inactive	   = ( int( flags ) & 1 ) != 0;
+			// The authored chamber script reveals its digit controls after lowering the core.
+			runner.inactive = runner.aimUse || ( int( flags ) & 1 ) != 0;
 			if ( usable ) {
 				float endFrame = 0;
 				if ( !entities.Scalar( index, "endframe", endFrame, found ) ||
@@ -6382,6 +6414,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				if ( runner.doorDamage < 0 ) {
 					runner.doorDamage = 0;
 				}
+			}
+			if ( door || scriptedMover ) {
 				char soundSet[ 128 ];
 				if ( !RunnerText( entities, index, "soundset", soundSet, sizeof( soundSet ) ) ) {
 					return false;
@@ -6403,11 +6437,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					}
 					const int			   firstSound	= runners.sounds.Num( );
 					campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
-					runner.doorSoundSet = CollectDoorSounds( doorSounds, soundSet, runner, soundContext );
+					runner.doorSoundSet =
+						CollectDoorSounds( doorSounds, soundSet, runner, soundContext, scriptedMover );
 					if ( !runner.doorSoundSet ) {
 						runners.sounds.SetNum( firstSound );
 						memset( runner.doorSounds, 0, sizeof( runner.doorSounds ) );
-						common->Warning( "q3Convert: unresolved door sound set '%s' on entity %d", soundSet, index );
+						common->Warning( "q3Convert: unresolved mover sound set '%s' on entity %d", soundSet, index );
 					}
 				}
 			}
@@ -6417,6 +6452,32 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 			runner.usableCallback = true;
+		}
+		if ( hurtBrush && ( int( flags ) & hurtFalling ) != 0 ) {
+			char	   modelName[ 32 ];
+			int		   modelIndex;
+			float	   damage;
+			bspModel_t model;
+			if ( ( int( flags ) & ~( hurtFalling | hurtNoProtection ) ) != 0 || runner.delay != 0 ||
+				 !entities.Scalar( index, "dmg", damage, found ) || !found || damage != 10000 ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+				 !ModelIndex( modelName + 1, bsp.RecordCount( LUMP_MODELS ), modelIndex ) || modelIndex == 0 ||
+				 !bsp.ReadModel( modelIndex, model ) || model.surfaceCount != 0 || model.brushCount <= 0 ) {
+				common->Warning( "q3Convert: deferred falling-death trigger %d (unsupported source fields)", index );
+				continue;
+			}
+			runner.triggerModel			  = modelIndex;
+			runner.triggerHurtDamage	  = int( damage );
+			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+			if ( !CollectCampaignAudio( sounds, "sound/chars/kyle/misc/falling1.mp3", ICARUS_SOUND_DEFAULT, false,
+										runner.triggerSound ) ) {
+				common->Warning( "q3Convert: missing Kyle falling scream on trigger %d", index );
+			}
+			runner.triggerFalling			  = true;
+			runner.triggerFallingNoProtection = ( int( flags ) & hurtNoProtection ) != 0;
+			runners.entries.Append( runner );
+			++triggerCount;
+			continue;
 		}
 		if ( walkwayHurt ) {
 			const int  modelIndex = index == 19 ? 9 : 11;
@@ -6519,6 +6580,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.triggerModel	   = int( modelIndex );
 			runner.triggerFacing   = ( triggerFlags & facing ) != 0;
 			runner.triggerUse	   = ( triggerFlags & useButton ) != 0;
+			runner.aimUseReplacesTouch = firstWalkwayPost && runner.triggerUse &&
+										 strcmp( runner.targetName, "code_panels" ) == 0 &&
+										 IsConsoleDigit( runner.relayTarget );
 			runner.triggerNPCOnly  = npcTouch;
 			runner.triggerAnyActor = anyActorTouch;
 			runner.triggerCallback = callback[ 0 ] != '\0';
@@ -6704,6 +6768,20 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 											busyBytes, busyScript, work, runners, &soundContext ) ) {
 				return false;
 			}
+		}
+		if ( path.Icmp( "scripts/kejim_post/need_jan.ibi" ) == 0 ) {
+			// The previous console scene suppresses combat until this rescue handoff.
+			idStr scriptText;
+			scriptText.Append( translated.GetDataPtr( ), translated.Length( ) );
+			const char releasePose[] = "\tif ( !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 0 ) ) { return; }\n";
+			if ( scriptText.Find( releasePose ) < 0 ) {
+				return false;
+			}
+			scriptText.Replace( releasePose,
+								"\tif ( !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 0 ) ) { return; }\n"
+								"\tif ( !owner.jkxSetActor( \"SET_IGNOREENEMIES\", 0 ) ) { return; }\n" );
+			translated.Clear( false );
+			translated.Write( scriptText.c_str( ), scriptText.Length( ) );
 		}
 		if ( path.Icmp( "scripts/kejim_post/rotate_dish.ibi" ) == 0 ) {
 			// Keep camera ownership in the switch thread, including when a mover command fails.
@@ -9217,6 +9295,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			modelSettings.geometry.limits.maximumReferences = remainingWork;
 			modelSettings.materialNames						= bindings.Ptr( );
 			modelSettings.materialNameCount					= shaderCount;
+			if ( campaign.entries[ i ].consoleSymbolOverlay ) {
+				modelSettings.requiredShaderNamePart = "_puzzle0";
+			}
 			modelSettings.outputLimit						= remainingOutput;
 			lwoReport_t report;
 			{
@@ -11621,10 +11702,11 @@ static void ExportJK2JanGameplay( const char *base ) {
 	idList<idStr> owned;
 	ExportSkeletal( base, jk2JanMesh, jk2HumanoidSkeleton, "jkx_jan", NULL, NULL, skin, 0.0f, false, &owned, NULL, NULL,
 					NULL, 1, false, NULL, true );
-	const char *const clips[]	 = { "BOTH_STAND1", "BOTH_WALK1",  "BOTH_RUN1",			 "BOTH_DEATH1",
-									 "BOTH_DEATH2", "BOTH_DEATH3", "BOTH_DEATH_CROUCHED" };
-	const char *const aliases[]	 = { "idle", "walk", "run", "death1", "death2", "death3", "death_crouched" };
-	const float		  speeds[]	 = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+	const char *const clips[]	= { "BOTH_STAND1", "BOTH_WALK1",  "BOTH_RUN1",			 "BOTH_DEATH1",
+									"BOTH_DEATH2", "BOTH_DEATH3", "BOTH_DEATH_CROUCHED", "BOTH_FALLDEATH1INAIR" };
+	const char *const aliases[] = {
+		"idle", "walk", "run", "death1", "death2", "death3", "death_crouched", "BOTH_FALLDEATH1INAIR" };
+	const float		  speeds[]	 = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 	idStr			  definition = "model jkx_jan_gameplay_media\n{\nmesh models/jk2/jkx_jan.md5mesh\n"
 								   "offset ( 0 0 24 )\n";
 	AppendJK2ActorChannels( definition, true );
@@ -11864,11 +11946,19 @@ static void ExportJK2HumanoidAF( const char *base );
 
 static bool ExportJK2StormtrooperClips( const char *base, const char *mesh, const char *skeleton, const char *stem,
 										bool anatomicalHumanoid, idList<idStr> &owned, idStr &definitions ) {
-	const char *const clips[]	   = { "BOTH_STAND3",  "BOTH_WALK1",	   "BOTH_RUN1",		   "BOTH_PAIN1",
-									   "BOTH_ATTACK3", "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK" };
-	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 35.0f, 35.0f };
-	const char *const aliases[]	   = { "idle",			"walk",		   "run",		  "pain",
-									   "ranged_attack", "crouch_idle", "crouch_walk", "crouch_walk_backwards" };
+	const char *const clips[]	   = { "BOTH_STAND3",	   "BOTH_WALK1",		   "BOTH_RUN1",
+									   "BOTH_PAIN1",	   "BOTH_ATTACK3",		   "BOTH_CROUCH1IDLE",
+									   "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK", "BOTH_FALLDEATH1INAIR" };
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 35.0f, 35.0f, 0.0f };
+	const char *const aliases[]	   = { "idle",
+									   "walk",
+									   "run",
+									   "pain",
+									   "ranged_attack",
+									   "crouch_idle",
+									   "crouch_walk",
+									   "crouch_walk_backwards",
+									   "BOTH_FALLDEATH1INAIR" };
 	const int		  clipCount	   = int( sizeof( clips ) / sizeof( clips[ 0 ] ) );
 	for ( int i = 0; i < clipCount; ++i ) {
 		const idStr clipStem   = idStr( stem ) + "_" + aliases[ i ];
@@ -12888,14 +12978,26 @@ static void ExportJK2BaseSecurity( const char *base ) {
 										"mesh models/jk2/jkx_base_security_officer.md5mesh\n"
 										"offset ( 0 0 24 )\n"
 										"channel torso ( *lower_lumbar )\nchannel legs ( *jkx_origin -*lower_lumbar )\n";
-	const char *const clips[]	= { "BOTH_STAND3",		  "BOTH_WALK1",		  "BOTH_RUN1",	  "BOTH_PAIN1",
-									"BOTH_DEATH1",		  "BOTH_DEATH2",	  "BOTH_DEATH3",  "BOTH_ATTACK3",
-									"BOTH_CROUCH1IDLE",	  "BOTH_CROUCH1WALK", "BOTH_BUTTON2", "BOTH_CONSOLE1",
-									"BOTH_DEATH_CROUCHED" };
-	const char *const aliases[] = { "idle",			"walk",			 "run",			  "pain",		 "death1",
-									"death2",		"death3",		 "ranged_attack", "crouch_idle", "crouch_walk",
-									"BOTH_BUTTON2", "BOTH_CONSOLE1", "death_crouched" };
-	const float rootSpeeds[]	= { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 40.0f, 0.0f, 0.0f, 0.0f };
+	const char *const clips[]	   = { "BOTH_STAND3",		  "BOTH_WALK1",			 "BOTH_RUN1",	 "BOTH_PAIN1",
+									   "BOTH_DEATH1",		  "BOTH_DEATH2",		 "BOTH_DEATH3",	 "BOTH_ATTACK3",
+									   "BOTH_CROUCH1IDLE",	  "BOTH_CROUCH1WALK",	 "BOTH_BUTTON2", "BOTH_CONSOLE1",
+									   "BOTH_DEATH_CROUCHED", "BOTH_FALLDEATH1INAIR" };
+	const char *const aliases[]	   = { "idle",
+									   "walk",
+									   "run",
+									   "pain",
+									   "death1",
+									   "death2",
+									   "death3",
+									   "ranged_attack",
+									   "crouch_idle",
+									   "crouch_walk",
+									   "BOTH_BUTTON2",
+									   "BOTH_CONSOLE1",
+									   "death_crouched",
+									   "BOTH_FALLDEATH1INAIR" };
+	const float		  rootSpeeds[] = { 0.0f, 55.0f, 200.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+									   0.0f, 0.0f,	40.0f,	0.0f, 0.0f, 0.0f, 0.0f };
 	for ( int i = 0; i < int( sizeof( clips ) / sizeof( clips[ 0 ] ) ) && success; ++i ) {
 		const idStr clipStem = idStr( officerStem ) + "_" + aliases[ i ];
 		const int	before	 = owned.Num( );
@@ -14405,11 +14507,12 @@ static void ExportJK2NpcVoices( const char *base ) {
 	// Source channels from JK2 cgame cg_players.cpp and game AI_Stormtrooper.cpp.
 	const char *const	profiles[] = { "stormtrooper", "stofficer", "stcommander", "imperial", "jan" };
 	const npcVoiceCue_t cues[]	   = {
-		{ "pain25", "pain25", NPC_VOICE_REGULAR, false }, { "pain50", "pain50", NPC_VOICE_REGULAR, false },
-		{ "pain75", "pain75", NPC_VOICE_REGULAR, false }, { "pain100", "pain100", NPC_VOICE_REGULAR, false },
-		{ "death", "death", NPC_VOICE_REGULAR, true },	  { "battle", "anger", NPC_VOICE_COMBAT, true },
-		{ "chase", "chase", NPC_VOICE_EXTRA, true },	  { "cover", "cover", NPC_VOICE_EXTRA, true },
-		{ "lost", "lost", NPC_VOICE_EXTRA, true },		  { "suspicious", "suspicious", NPC_VOICE_EXTRA, true } };
+		{ "pain25", "pain25", NPC_VOICE_REGULAR, false },	  { "pain50", "pain50", NPC_VOICE_REGULAR, false },
+		{ "pain75", "pain75", NPC_VOICE_REGULAR, false },	  { "pain100", "pain100", NPC_VOICE_REGULAR, false },
+		{ "falling", "falling1", NPC_VOICE_REGULAR, false },  { "death", "death", NPC_VOICE_REGULAR, true },
+		{ "battle", "anger", NPC_VOICE_COMBAT, true },		  { "chase", "chase", NPC_VOICE_EXTRA, true },
+		{ "cover", "cover", NPC_VOICE_EXTRA, true },		  { "lost", "lost", NPC_VOICE_EXTRA, true },
+		{ "suspicious", "suspicious", NPC_VOICE_EXTRA, true } };
 	idStr		  defs = va( "// Retail ext_data/npcs.cfg SHA-256 %s\n", hash );
 	idStr		  declarations;
 	idList<idStr> owned;
@@ -18790,8 +18893,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		return;
 	}
 	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
+		const bool anatomical = args.Argc( ) == 8 && idStr::Icmp( args.Argv( 7 ), "anatomical" ) == 0;
 		long speed = 0;
-		if ( args.Argc( ) == 8 ) {
+		if ( args.Argc( ) == 8 && !anatomical ) {
 			const char *arg = args.Argv( 7 );
 			char	   *end;
 			speed = strtol( arg, &end, 10 );
@@ -18801,7 +18905,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			}
 		}
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 5 ), NULL, args.Argv( 6 ), NULL,
-						float( speed ) );
+						float( speed ), false, NULL, NULL, NULL, NULL, 1, false, NULL, anatomical );
 		return;
 	}
 	if ( args.Argc( ) == 9 && idStr::Icmp( args.Argv( 1 ), "skeletal-anim" ) == 0 ) {

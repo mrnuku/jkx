@@ -147,6 +147,7 @@ struct mapScriptRunner_t {
 	float triggerRandom;
 	bool  triggerFacing;
 	bool  triggerUse;
+	bool				  aimUseReplacesTouch;
 	char				  triggerExitTarget[ 128 ];
 	float				  triggerExitDelay;
 	bool  triggerNPCOnly;
@@ -154,6 +155,8 @@ struct mapScriptRunner_t {
 	int					 triggerHurtDamage;
 	bool				 triggerHurtPlayerOnly;
 	bool				 walkwayHurt;
+	bool				  triggerFalling;
+	bool				  triggerFallingNoProtection;
 	char  triggerNPCName[ 128 ];
 	char				 triggerSound[ 128 ];
 	bool  triggerCallback;
@@ -198,6 +201,8 @@ struct mapScriptRunner_t {
 	bool				 playerUseBrush;
 	bool				 alwaysOnUseBrush;
 	bool  shaderFrames;
+	bool				  aimUse;
+	bool				  consoleSymbolOverlay;
 	bool				  securityDisplay;
 	int	  shaderEndFrame;
 	bool				 staticFrameModel;

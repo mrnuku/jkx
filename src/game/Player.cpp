@@ -7949,6 +7949,52 @@ void idPlayer::Weapon_GUI( void ) {
 idPlayer::UpdateWeapon
 ===============
 */
+static idEntity *JKXAimUseControl( idPlayer *player, idEntity *hit, const trace_t &trace, const idVec3 &start,
+								   const idVec3 &end ) {
+	if ( hit != NULL && !hit->IsHidden( ) && hit->spawnArgs.GetBool( "jkx_aim_use" ) ) {
+		return hit;
+	}
+	if ( trace.fraction >= 1.0f || trace.c.entityNum != ENTITYNUM_WORLD ) {
+		return NULL;
+	}
+
+	// A console face and its switch can be coplanar. Stay within collision slop of the first world hit.
+	idVec3		 direction = end - start;
+	const float	 length	   = direction.Normalize( );
+	const float	 reach	   = Min( length, length * trace.fraction + 2.0f * CM_CLIP_EPSILON );
+	const idVec3 limit	   = start + direction * reach;
+	idBounds	 bounds( start );
+	bounds.AddPoint( limit );
+	bounds.ExpandSelf( CM_CLIP_EPSILON );
+	idClip *clip = gameLocal.GetEntityClipWorld( player );
+	if ( clip == NULL ) {
+		return NULL;
+	}
+	idClipModel *models[ MAX_GENTITIES ];
+	const int	 count	  = gameLocal.ClipModelsTouchingBounds( player, bounds, CONTENTS_SOLID, models, MAX_GENTITIES );
+	idEntity	*selected = NULL;
+	float		 nearest  = 1.0f;
+	for ( int i = 0; i < count; ++i ) {
+		const idClipModel *model	 = models[ i ];
+		idEntity		  *candidate = model->GetEntity( );
+		if ( candidate == NULL || candidate->IsHidden( ) || !candidate->spawnArgs.GetBool( "jkx_aim_use" ) ) {
+			continue;
+		}
+		idCollisionModel *collision = model->GetCollisionModel( );
+		if ( collision == NULL ) {
+			continue;
+		}
+		trace_t surface;
+		clip->TranslationModel( surface, start, limit, NULL, mat3_identity, CONTENTS_SOLID, collision,
+								model->GetOrigin( ), model->GetAxis( ) );
+		if ( surface.fraction < nearest ) {
+			nearest	 = surface.fraction;
+			selected = candidate;
+		}
+	}
+	return selected;
+}
+
 void idPlayer::UpdateWeapon( void ) {
 	if ( health <= 0 ) {
 		return;
@@ -7968,9 +8014,18 @@ void idPlayer::UpdateWeapon( void ) {
 		if ( !gameLocal.inCinematic ) {
 			trace_t		 trace;
 			const idVec3 start = GetEyePosition( );
-			gameLocal.TracePoint( this, trace, start, start + viewAngles.ToForward( ) * 64.0f, MASK_SHOT_BOUNDINGBOX,
-								  this );
+			const idVec3 end   = start + viewAngles.ToForward( ) * 64.0f;
+			gameLocal.TracePoint( this, trace, start, end, MASK_SHOT_BOUNDINGBOX, this );
 			idEntity *hit = trace.fraction < 1.0f ? gameLocal.entities[ trace.c.entityNum ] : NULL;
+			if ( usePressed ) {
+				idEntity *control = JKXAimUseControl( this, hit, trace, start, end );
+				if ( control != NULL ) {
+					StartJKXUsePose( );
+					control->ProcessEvent( &EV_Activate, this );
+					ClearFocus( );
+					return;
+				}
+			}
 			if ( hit != NULL && hit->spawnArgs.GetBool( "jkx_floor_station" ) && !GuiActive( ) &&
 				 privateCameraView == NULL && gameLocal.GetCamera( ) == NULL ) {
 				if ( usePressed ) {

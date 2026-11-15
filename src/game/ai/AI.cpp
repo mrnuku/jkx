@@ -805,10 +805,10 @@ void idAI::BindJKXVoiceProfile( ) {
 	};
 
 	static const binding_t bindings[] = {
-		{ "pain100", "snd_pain_small" },	   { "pain75", "snd_pain_medium" },		 { "pain50", "snd_pain_large" },
-		{ "pain25", "snd_pain_huge" },		   { "death", "snd_jkx_profile_death" }, { "battle", "snd_jkx_battle" },
-		{ "chase", "snd_jkx_chase" },		   { "cover", "snd_jkx_cover" },		 { "lost", "snd_jkx_lost" },
-		{ "suspicious", "snd_jkx_suspicious" } };
+		{ "pain100", "snd_pain_small" },  { "pain75", "snd_pain_medium" },		 { "pain50", "snd_pain_large" },
+		{ "pain25", "snd_pain_huge" },	  { "death", "snd_jkx_profile_death" },	 { "battle", "snd_jkx_battle" },
+		{ "falling", "snd_jkx_falling" }, { "chase", "snd_jkx_chase" },			 { "cover", "snd_jkx_cover" },
+		{ "lost", "snd_jkx_lost" },		  { "suspicious", "snd_jkx_suspicious" } };
 	for ( const binding_t &binding : bindings ) {
 		const char *sound = voice->GetString( binding.cue );
 		if ( sound[ 0 ] != '\0' ) {
@@ -1594,6 +1594,33 @@ void idAI::UpdateJKXFace( ) {
 	}
 }
 
+// Predict a descending actor's path into an authored falling-death volume.
+static bool JKXHeadsIntoFatalFall( idAI &actor ) {
+	idPhysics	 *physics  = actor.GetPhysics( );
+	const idVec3 &origin   = physics->GetOrigin( );
+	idVec3		  velocity = physics->GetLinearVelocity( );
+	const float	  speed	   = velocity.Length( );
+	if ( velocity.z >= 0.0f || speed < 1.0f || physics->HasGroundContacts( ) ) {
+		return false;
+	}
+	const float lookAhead = 400.0f;
+	velocity += physics->GetGravity( ) * ( 0.5f * lookAhead / speed );
+	velocity.Normalize( );
+	const idVec3 end = origin + velocity * lookAhead;
+	if ( origin.z - end.z <= 256.0f ) {
+		return false;
+	}
+
+	trace_t solid;
+	gameLocal.Translation( &actor, solid, origin, end, physics->GetClipModel( ), physics->GetAxis( ),
+						   physics->GetClipMask( ), &actor );
+	trace_t trigger;
+	gameLocal.Translation( &actor, trigger, origin, solid.endpos, physics->GetClipModel( ), physics->GetAxis( ),
+						   CONTENTS_TRIGGER, &actor );
+	const idEntity *volume = trigger.fraction < 1.0f ? gameLocal.GetTraceEntity( trigger ) : NULL;
+	return volume != NULL && volume->IsType( idTrigger_Hurt::Type ) && volume->spawnArgs.GetBool( "jkx_falling_hurt" );
+}
+
 void idAI::Think( void ) {
 	if ( !aifl.dead && GetPhysics( ) == &physicsObj && eyeOffsetJoint == INVALID_JOINT && EyeHeight( ) <= 0.0f &&
 		 gameLocal.world != NULL && idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
@@ -1658,6 +1685,26 @@ void idAI::Think( void ) {
 							   physicsObj.GetClipMask( ), this );
 		SetOrigin( trace.endpos );
 		physicsObj.SetLinearVelocity( vec3_zero );
+	} else if ( !aifl.dead && GetPhysics( ) == &physicsObj && move.moveType == MOVETYPE_ANIM && CanTakeDamage( ) &&
+				!aifl.undying && !cinematic && !IsHidden( ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+				idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+				( spawnArgs.GetBool( "jkx_falling_to_death" ) || JKXHeadsIntoFatalFall( *this ) ) ) {
+		if ( !spawnArgs.GetBool( "jkx_falling_to_death" ) ) {
+			spawnArgs.SetBool( "jkx_falling_to_death", true );
+			const char *pose = HasAnim( ANIMCHANNEL_TORSO, "BOTH_FALLDEATH1INAIR" ) ? "BOTH_FALLDEATH1INAIR" : "death1";
+			if ( HasAnim( ANIMCHANNEL_TORSO, pose ) ) {
+				ScriptedAnim( pose, 2, true, false );
+			}
+			StartSound( "snd_jkx_falling", SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
+		}
+		physicsObj.UseVelocityMove( true );
+		physicsObj.ForceDeltaMove( false );
+		RunPhysics( );
+		TouchTriggers( idTrigger_Hurt::Type );
+		if ( !aifl.dead && physicsObj.HasGroundContacts( ) ) {
+			spawnArgs.Delete( "jkx_falling_to_death" );
+			Damage( gameLocal.world, gameLocal.world, vec3_origin, "jkx_damage_fall", 1.0f, INVALID_JOINT );
+		}
 	} else if ( ( thinkFlags & TH_THINK ) && !IsFrozenSolid( ) ) {
 		// clear out the enemy when he dies or is hidden
 		idEntity* enemyEnt = enemy.ent;
