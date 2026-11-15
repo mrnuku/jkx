@@ -2934,6 +2934,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const bool			  breakable = classname != NULL && entities.Equal( *classname, "func_breakable" );
 		const int			  doorCrusher = 4;
 		const int			  doorToggle  = 8;
+		const int			  doorStartOpen = 1;
 		const int			  doorLocked  = 16;
 		const bool			  delayedTarget = classname != NULL && entities.Equal( *classname, "target_delay" );
 		const bool			  relay			= activate || deactivate || counter || checkpoint || delayedTarget ||
@@ -5591,8 +5592,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			char	   sourceModel[ 32 ];
 			int		   glassModel;
 			bspModel_t model;
-			const bool tubeGlass = flags == 1 && idStr::Icmp( runner.targetName, "tube_glass" ) == 0;
-			if ( entities.Entity( index )->pairCount != ( tubeGlass ? 4 : 2 ) ||
+			float	   health		   = 0.0f;
+			const int  glassScriptOnly = 1;
+			if ( ( flags != 0 && flags != glassScriptOnly ) || !entities.Scalar( index, "health", health, found ) ||
+				 health < 0.0f || health > 1000000.0f || health != float( int( health ) ) ||
 				 !RunnerText( entities, index, "model", sourceModel, sizeof( sourceModel ) ) ||
 				 sourceModel[ 0 ] != '*' ||
 				 !ModelIndex( sourceModel + 1, bsp.RecordCount( LUMP_MODELS ), glassModel ) || glassModel == 0 ||
@@ -5602,35 +5605,19 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				common->Warning( "q3Convert: deferred glass %d (unsupported model or entity fields)", index );
 				continue;
 			}
-			bool authoredMaterial = true;
-			for ( int i = 0; i < model.surfaceCount; ++i ) {
-				bspSurface_t surface;
-				bspShader_t	 shader;
-				if ( !bsp.ReadSurface( model.firstSurface + i, surface ) || !bsp.ReadShader( surface.shader, shader ) ||
-					 ( shader.contents & raven::CONTENTS_SOLID ) == 0 ) {
-					authoredMaterial = false;
-					break;
-				}
-				const bool supportedMaterial =
-					tubeGlass ? idStr::Icmp( shader.name, "textures/tests/glass_security" ) == 0 ||
-									idStr::Icmp( shader.name, "textures/tests/glass_security_border" ) == 0
-							  : idStr::Icmp( shader.name, "textures/tests/glass1" ) == 0;
-				if ( !supportedMaterial ) {
-					authoredMaterial = false;
-					break;
-				}
-			}
+			// Retail glass brushes can also carry colored displays and solid trim.
+			// Their face materials go through the normal inline model exporter.
 			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
-			if ( !authoredMaterial ||
-				 !CollectCampaignSound( "sound/effects/glassbreak1.wav", 0, ICARUS_SOUND_ATTENUATED,
+			if ( !CollectCampaignSound( "sound/effects/glassbreak1.wav", 0, ICARUS_SOUND_ATTENUATED,
 										runner.breakableSound, &soundContext ) ) {
-				common->Warning( "q3Convert: deferred glass %d (unsupported material or missing break sound)", index );
+				common->Warning( "q3Convert: deferred glass %d (missing break sound)", index );
 				continue;
 			}
 			runner.usableModel	   = glassModel;
+			runner.externalBrushClip = true;
 			runner.breakable	   = true;
 			runner.breakableGlass  = true;
-			runner.breakableHealth = tubeGlass ? 0 : 1;
+			runner.breakableHealth	 = health == 0.0f && flags == 0 ? 1 : int( health );
 			runners.entries.Append( runner );
 			++usableCount;
 			continue;
@@ -5854,10 +5841,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 											   : generatorSwitch || mouseSwitch || securityToggleSwitch ? 64
 																										: 1;
 			char modelName[ 32 ];
-			if ( ( int( flags ) & ~( door ? doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
-										  : ( breakable	   ? breakableFlags
-											  : towerMover ? sourceCrusherFlag
-														   : usableFlags ) ) ) != 0 ||
+			if ( ( int( flags ) &
+				   ~( door ? doorStartOpen | doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
+						   : ( breakable	? breakableFlags
+							   : towerMover ? sourceCrusherFlag
+											: usableFlags ) ) ) != 0 ||
 				 ( frameStatic && flags != 0 ) || ( !usable && callback[ 0 ] != '\0' ) ||
 				 ( usable && !generatorSwitch && !securityMonitor && !unnamedStaticUsable &&
 				   runner.targetName[ 0 ] == '\0' && runner.scriptTargetName[ 0 ] == '\0' ) ||
@@ -6380,6 +6368,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					++podDoorCount;
 				}
 				runner.slidingDoor = true;
+				runner.doorStartOpen	 = ( int( flags ) & doorStartOpen ) != 0;
+				runner.externalBrushClip = runner.doorStartOpen;
 				runner.doorLocked  = ( int( flags ) & doorLocked ) != 0;
 				runner.doorCrusher = ( int( flags ) & doorCrusher ) != 0;
 				runner.doorToggle  = ( int( flags ) & doorToggle ) != 0;
