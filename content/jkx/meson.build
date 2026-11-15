@@ -73,6 +73,8 @@ jkx_runtime_data = [
   ['def', 'jkx_interrogator_runtime.def'],
   ['def', 'gonk.def'],
   ['def', 'jkx_probe_runtime.def'],
+  ['guis/hud', 'remastered_objectives.rui'],
+  ['guis/hud', 'remastered_objectives_strogg.rui'],
   ['', 'jkx_lighting.cfg'],
   ['', 'jkx_force_controls.cfg'],
   ['', 'jkx_controls.cfg'],
