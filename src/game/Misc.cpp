@@ -3997,6 +3997,7 @@ void idBeam::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 */
 
 CLASS_DECLARATION( idEntity, idJKXMouseDroid )
+EVENT( EV_Touch, idJKXMouseDroid::Event_Touch )
 EVENT( AI_JKXSetActor, idJKXMouseDroid::Event_JKXSetActor )
 EVENT( AI_JKXStartNavGoal, idJKXMouseDroid::Event_StartNavGoal )
 EVENT( AI_JKXNavGoalStatus, idJKXMouseDroid::Event_NavGoalStatus )
@@ -4025,7 +4026,7 @@ void idJKXMouseDroid::Spawn( ) {
 	physicsObj.SetOrigin( origin );
 	physicsObj.SetAxis( axis );
 	physicsObj.SetClipMask( MASK_MONSTERSOLID );
-	physicsObj.SetContents( CONTENTS_BODY );
+	physicsObj.SetContents( CONTENTS_BODY | CONTENTS_RENDERMODEL );
 	physicsObj.SetMaxStepHeight( 8.0f );
 	SetPhysics( &physicsObj );
 	health								 = spawnArgs.GetInt( "health", "10" );
@@ -4033,6 +4034,14 @@ void idJKXMouseDroid::Spawn( ) {
 	fl.neverDormant						 = true;
 	renderEntity.suppressSurfaceInViewID = entityNumber + 1;
 	BecomeActive( TH_THINK | TH_PHYSICS );
+}
+
+bool idJKXMouseDroid::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
+	// The retail mesh is centered at the NPC origin (24 units above its feet).
+	// This droid's physics origin is at the bottom of its hull.
+	origin.Set( 0.0f, 0.0f, 24.0f );
+	axis.Identity( );
+	return true;
 }
 
 void idJKXMouseDroid::Save( idSaveGame *savefile ) const {
@@ -4065,7 +4074,9 @@ void idJKXMouseDroid::SetRemoteCommand( float yaw, float forward, float right, b
 	const idMat3 axis = idAngles( 0.0f, yaw, 0.0f ).ToMat3( );
 	remoteVelocity	  = direction * axis * ( run ? runSpeed : walkSpeed );
 	remoteCommandTime = gameLocal.time;
-	SetAxis( axis );
+	// The mouse has monster physics and derives directly from idEntity.
+	physicsObj.SetAxis( axis );
+	UpdateVisuals( );
 }
 
 void idJKXMouseDroid::ClearRemoteCommand( ) {
@@ -4078,7 +4089,14 @@ void idJKXMouseDroid::Think( ) {
 		const bool commanded = remoteCommandTime >= 0 && gameLocal.time - remoteCommandTime <= gameLocal.msec;
 		idVec3			delta	  = commanded ? remoteVelocity * MS2SEC( gameLocal.msec ) : vec3_origin;
 		const idEntity *goal	  = navGoal.GetEntity( );
-		if ( !commanded && goal != NULL ) {
+		if ( !commanded && gameLocal.time < backAwayUntil ) {
+			const float	 seconds = MS2SEC( gameLocal.msec );
+			const float	 yaw	 = physicsObj.GetAxis( )[ 0 ].ToYaw( ) + 50.0f * seconds;
+			const idMat3 axis	 = idAngles( 0.0f, yaw, 0.0f ).ToMat3( );
+			physicsObj.SetAxis( axis );
+			UpdateVisuals( );
+			delta = -axis[ 0 ] * ( runSpeed * seconds );
+		} else if ( !commanded && goal != NULL ) {
 			const idVec3 start		 = physicsObj.GetOrigin( );
 			const idVec3 destination = goal->GetPhysics( )->GetOrigin( );
 			if ( start.Dist2XY( destination ) <= Square( 8.0f ) ) {
@@ -4108,7 +4126,8 @@ void idJKXMouseDroid::Think( ) {
 				offset.z			 = 0.0f;
 				const float distance = offset.Normalize( );
 				if ( distance > 0.0f ) {
-					SetAxis( idAngles( 0.0f, offset.ToYaw( ), 0.0f ).ToMat3( ) );
+					physicsObj.SetAxis( idAngles( 0.0f, offset.ToYaw( ), 0.0f ).ToMat3( ) );
+					UpdateVisuals( );
 					delta = offset * Min( distance, runSpeed * MS2SEC( gameLocal.msec ) );
 				}
 			}
@@ -4130,6 +4149,20 @@ void idJKXMouseDroid::Think( ) {
 		TouchTriggers( );
 	}
 	Present( );
+}
+
+void idJKXMouseDroid::Event_Touch( idEntity *other, trace_t *trace ) {
+	const float walkableNormal = 0.7f;
+	if ( other->IsType( idPlayer::Type ) && other->health > 0 && health > 0 && physicsObj.HasGroundContacts( ) &&
+		 trace->c.normal * -physicsObj.GetGravityNormal( ) >= walkableNormal ) {
+		// JK2 sends a zero-damage pain event for standing on a droid.
+		Pain( other, other, 0, vec3_origin, INVALID_JOINT );
+	}
+}
+
+bool idJKXMouseDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	backAwayUntil = gameLocal.time + 100;
+	return true;
 }
 
 void idJKXMouseDroid::Event_StartNavGoal( const char *goalName ) {

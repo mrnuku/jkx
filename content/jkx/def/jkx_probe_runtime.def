@@ -15,6 +15,9 @@ entityDef jkx_probe {
 	"inherit" "jkx_probe_media"
 	"spawnclass" "idJKXProbe"
 	"flying" "1"
+	// Retail droids do not bank in response to flight velocity.
+	"fly_pitch_max" "0"
+	"fly_roll_max" "0"
 	"use_aas" "aas_probe"
 	"health" "200"
 	"team" "1"

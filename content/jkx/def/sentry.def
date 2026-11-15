@@ -3,6 +3,9 @@ entityDef jkx_sentry {
 	"spawnclass" "idJKXSentry"
 	"model" "jkx_sentry_model"
 	"flying" "1"
+	// Retail droids do not bank in response to flight velocity.
+	"fly_pitch_max" "0"
+	"fly_roll_max" "0"
 	"health" "150"
 	"team" "1"
 	"mins" "-24 -24 0"
