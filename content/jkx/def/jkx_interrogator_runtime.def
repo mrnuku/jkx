@@ -2,6 +2,9 @@ entityDef jkx_interrogator {
 	"inherit" "jkx_interrogator_media"
 	"spawnclass" "idJKXInterrogator"
 	"flying" "1"
+	// Retail droids do not bank in response to flight velocity.
+	"fly_pitch_max" "0"
+	"fly_roll_max" "0"
 	"health" "100"
 	"team" "1"
 	"mins" "-12 -12 -24"
