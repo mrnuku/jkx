@@ -452,6 +452,7 @@ const idEventDef EV_Player_DisableObjectives( "disableObjectives" );
 
 // mekberg: don't suppress showing of new objectives anymore
 static const idEventDef EV_Player_JKXCloseObjectiveNotice( "<jkxCloseObjectiveNotice>" );
+static void UpdateJKXObjectiveNotice( idPlayer &player, bool restart = false );
 static const idEventDef EV_Player_JKXCloseCompletedNotice( "<jkxCloseCompletedNotice>" );
 const idEventDef EV_Player_AllowNewObjectives( "<allownewobjectives>" );
 
@@ -5179,6 +5180,7 @@ idPlayer::EnterCinematic
 ===============
 */
 void idPlayer::EnterCinematic( void ) {
+	UpdateJKXObjectiveNotice( *this );
 	Hide();
 
 // RAVEN BEGIN
@@ -6802,6 +6804,8 @@ bool idPlayer::SetJKXObjective( const char *id, int action ) {
 		spawnArgs.SetBool( "jkx_obj_initialized", true );
 		RefreshJKXObjectives( );
 		if ( objectiveSystem != NULL ) {
+			spawnArgs.Delete( "jkx_pending_objective_notice" );
+			CancelEvents( &EV_Player_JKXCloseObjectiveNotice );
 			HideObjective( );
 		}
 		return true;
@@ -6832,9 +6836,8 @@ bool idPlayer::SetJKXObjective( const char *id, int action ) {
 		objectiveSystem->SetStateString( "oq4_new_title", common->GetLocalizedString( title ) );
 		objectiveSystem->SetStateString( "oq4_new_shot", Game_RetainedObjectiveShot( image ).c_str( ) );
 		objectiveSystem->StateChanged( gameLocal.time );
-		ShowObjective( "newObjective" );
-		CancelEvents( &EV_Player_JKXCloseObjectiveNotice );
-		PostEventMS( &EV_Player_JKXCloseObjectiveNotice, 5000 );
+		spawnArgs.SetBool( "jkx_pending_objective_notice", true );
+		UpdateJKXObjectiveNotice( *this, true );
 	} else if ( objectiveSystem != NULL && action == JKX_OBJECTIVE_SUCCEED && state != previous &&
 				( state & JKX_OBJECTIVE_VISIBLE ) ) {
 		objectiveSystem->SetStateString( "oq4_done_title", common->GetLocalizedString( title ) );
@@ -12174,6 +12177,7 @@ void idPlayer::Think( void ) {
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
 
+	UpdateJKXObjectiveNotice( *this );
 	HandleObjectiveInput();
 	if ( objectiveSystemOpen ) {
 		HandleCheats();
@@ -13583,6 +13587,7 @@ void idPlayer::SetPrivateCameraView( idCamera *camView ) {
 		ClearJKXSecurityCamera( );
 	}
 	privateCameraView = camView;
+	UpdateJKXObjectiveNotice( *this );
 	if ( camView ) {
 		StopFiring();
 		Hide();
@@ -17802,7 +17807,29 @@ void idPlayer::Event_HideTip( void ) {
 idPlayer::ShowObjective
 ===============
 */
+static void UpdateJKXObjectiveNotice( idPlayer &player, bool restart ) {
+	if ( player.GetObjectiveHud( ) == NULL || !player.spawnArgs.GetBool( "jkx_pending_objective_notice" ) ) {
+		return;
+	}
+	const bool armed = player.EventIsPosted( &EV_Player_JKXCloseObjectiveNotice );
+	if ( gameLocal.inCinematic || gameLocal.GetCamera( ) != NULL || player.GetPrivateCameraView( ) != NULL ||
+		 gameLocal.skipCinematic || gameLocal.time < gameLocal.cinematicStopTime ||
+		 gameLocal.IsJKXCinematicSkipRunning( ) ) {
+		if ( armed ) {
+			player.CancelEvents( &EV_Player_JKXCloseObjectiveNotice );
+			player.HideObjective( "oq4_closeNewObjective" );
+		}
+		return;
+	}
+	if ( !armed || restart ) {
+		player.ShowObjective( "newObjective" );
+		player.CancelEvents( &EV_Player_JKXCloseObjectiveNotice );
+		player.PostEventMS( &EV_Player_JKXCloseObjectiveNotice, 5000 );
+	}
+}
+
 void idPlayer::Event_JKXCloseObjectiveNotice( ) {
+	spawnArgs.Delete( "jkx_pending_objective_notice" );
 	if ( objectiveSystem != NULL ) {
 		HideObjective( "oq4_closeNewObjective" );
 	}

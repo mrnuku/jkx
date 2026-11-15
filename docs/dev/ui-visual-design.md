@@ -3077,6 +3077,8 @@ the trailing edge.
 - **Width.** Plates are 200 u wide instead of 279 u: full to 66%, half at 80%,
   gone at the trailing end. At 16:9 the new-objective text and screenshot
   therefore end within the first tenth of the center screen.
+- **JKX objective notices.** The mod's own HUD layouts show a picture frame only
+  when the objective supplies an image. Text-only objectives keep their title.
 - **Unchanged.** Entry, exit and timing are the stock ones without the bar.
   Classic keeps the stock rectangles and back bars.
 

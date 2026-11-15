@@ -128,7 +128,7 @@ def notice_timelines(doc: HudDocument, prefix: str, frame: str, grow: str, start
     doc.timeline(prefix + "-out", 100, tracks_out, complete=done)
 
 
-def new_notice(doc: HudDocument, strogg: bool) -> dict:
+def new_notice(doc: HudDocument, strogg: bool, *, hide_empty_shot: bool) -> dict:
     """>>NEW OBJECTIVE at the top-leading corner: a 200 u plate with the
     title on two lines of 134 u, the screenshot and the serial."""
     colour, mark = (ST_FRAME, ST_MARK) if strogg else (FRAME, MARK)
@@ -151,6 +151,9 @@ def new_notice(doc: HudDocument, strogg: bool) -> dict:
     shot_nodes, shot_id = screenshot("on-shot-image", 28, 84, None)
     doc.bind(shot_id + ".image", shot_id, "image", S("oq4_new_shot"))
     shot = full("on-shot", shot_nodes, opacity=num(1))
+    if hide_empty_shot:
+        image = S("oq4_new_shot")
+        doc.show("on-shot", AND(op("!=", image, ""), op("!=", image, "gfx/objectives/none")))
     notice_timelines(doc, "on", "on-frame", "on-grow", 32 / 144, "on-text", "on-shot", "onDone")
     group = full("on", [frame, shot, text], display=ui.keyword("none"))
     doc.show("on", S("oq4.newOn"))
@@ -377,11 +380,11 @@ def close_prompt(doc: HudDocument) -> dict:
     return group
 
 
-def objectives_document(*, strogg: bool) -> dict:
+def objectives_document(*, strogg: bool, hide_empty_shot: bool = False) -> dict:
     doc = HudDocument(f"openq4.hud.remastered.objectives{'.strogg' if strogg else ''}")
     layout_state(doc)
     shown = display(doc, strogg)
-    new = new_notice(doc, strogg)
+    new = new_notice(doc, strogg, hide_empty_shot=hide_empty_shot)
     done = done_notice(doc, strogg)
     failed = failed_notice(doc)
     close = close_prompt(doc)
