@@ -4898,6 +4898,10 @@ void idDoor::Lock( int f ) {
 			if ( door->spawnArgs.GetBool( "jkx_lock_indicator" ) ) {
 				door->SetShaderParm( 8, 1.0f );
 				door->SetShaderParm( 9, f != 0 ? 0.0f : 1.0f );
+				if ( gameLocal.inCinematic && g_cinematic.GetBool( ) && !door->cinematic ) {
+					// The cutscene suspends this door's Think, including its visual update.
+					door->Present( );
+				}
 			}
 // RAVEN BEGIN
 // jdischler

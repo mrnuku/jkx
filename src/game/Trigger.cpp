@@ -535,8 +535,9 @@ void idTrigger_Multi::Event_Trigger( idEntity *activator ) {
 		return;
 	}
 
-	if ( nextTriggerTime > gameLocal.time ) {
-		// can't retrigger until the wait is over
+	// A delayed JKX activation must run before the trigger can be rearmed.
+	if ( nextTriggerTime > gameLocal.time ||
+		 ( spawnArgs.GetBool( "jkx_brush_trigger" ) && EventIsPosted( &EV_TriggerAction ) ) ) {
 		return;
 	}
 
@@ -774,8 +775,9 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		return;
 	}
 
-	if ( nextTriggerTime > gameLocal.time ) {
-		// can't retrigger until the wait is over
+	// A delayed JKX activation must run before the trigger can be rearmed.
+	if ( nextTriggerTime > gameLocal.time ||
+		 ( spawnArgs.GetBool( "jkx_brush_trigger" ) && EventIsPosted( &EV_TriggerAction ) ) ) {
 		return;
 	}
 

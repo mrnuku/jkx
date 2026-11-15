@@ -2522,6 +2522,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 			} else if ( runner.slidingDoor ) {
 				out.Text( "\"\n\"jkx_unpadded_travel\" \"1" );
+				if ( runner.doorStartOpen ) {
+					out.Text( "\"\n\"start_open\" \"1" );
+				}
 				out.Text( "\"\n\"movedir\" \"" );
 				out.Scalar( runner.doorDirection );
 				out.Text( "\"\n\"speed\" \"" );

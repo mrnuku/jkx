@@ -294,6 +294,7 @@ struct mapScriptRunner_t {
 	const char			 *breakableWreck;
 	bool				 toggleBrushOutput;
 	bool  doorLocked;
+	bool				  doorStartOpen;
 	bool  doorCrusher;
 	bool				 doorToggle;
 	bool				 doorSupplyKey;
