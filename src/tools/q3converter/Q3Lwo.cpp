@@ -378,7 +378,9 @@ bool WriteLwoModel( const bspView_t &bsp, int modelIndex, idFile &file, const lw
 		const bool fogBoundary =
 			settings.omitFogBoundaries && ( mesh.shader.contents & raven::CONTENTS_FOG ) != 0 &&
 			( settings.materialNames == NULL || settings.materialNames[ mesh.source.shader ] == NULL );
-		if ( !mesh.renderable || mesh.indices.Num( ) == 0 || fogBoundary ) {
+		if ( !mesh.renderable || mesh.indices.Num( ) == 0 || fogBoundary ||
+			 ( settings.requiredShaderNamePart != NULL &&
+			   strstr( mesh.shader.name, settings.requiredShaderNamePart ) == NULL ) ) {
 			++report.nonDrawingSurfaces;
 			continue;
 		}

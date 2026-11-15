@@ -123,6 +123,18 @@ entityDef jkx_damage_walkway {
 	"knockback" "0"
 }
 
+entityDef jkx_damage_fall {
+	"inherit" "jkx_damage_coolant"
+	"damage" "10000"
+	"noArmor" "1"
+	"knockback" "0"
+}
+
+entityDef jkx_damage_fall_unprotected {
+	"inherit" "jkx_damage_fall"
+	"noGod" "1"
+}
+
 entityDef jkx_damage_fuel_pulse {
 	"inherit" "jkx_damage_coolant"
 	"damage" "1"

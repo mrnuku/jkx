@@ -1376,9 +1376,17 @@ void idAI::Event_JKXSetActor( const char *field, float value ) {
 		}
 	} else if ( idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) == 0 ) {
 		if ( value == 0.0f ) {
-			if ( spawnArgs.GetInt( "jkx_anim_hold_until" ) != 0 ) {
-				// An expired hold lets the scripted torso state exit even after freezing its final pose.
-				spawnArgs.SetInt( "jkx_anim_hold_until", -1 );
+			const stateCall_t *torsoState = torsoAnim.GetStateThread( ).GetState( );
+			if ( aifl.scripted && torsoState != NULL &&
+				 idStr::Cmp( torsoState->state->name, "Torso_ScriptedAnim" ) == 0 ) {
+				// A frozen frame has no end time, but ICARUS can release it with a zero timer.
+				ScriptedStop( );
+				ScriptedEnd( );
+				spawnArgs.Delete( "jkx_anim_hold_until" );
+				SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+				SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+				SetState( "State_Combat" );
+				ForceTacticalUpdate( );
 			}
 		} else if ( !aifl.scripted || !( value >= 1.0f && value <= 600000.0f ) ) {
 			idThread::ReturnInt( 0 );

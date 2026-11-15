@@ -1765,8 +1765,7 @@ idMoveableItem::Spawn
 void idMoveableItem::Spawn( void ) {
 	idTraceModel trm;
 	float density, friction, bouncyness;
-	idStr clipModelName;
-	idBounds bounds;
+	idStr		 clipModelName;
 
 	// if the model should be shrinked
 	if ( spawnArgs.GetBool( "clipshrink" ) ) {
@@ -1789,16 +1788,27 @@ void idMoveableItem::Spawn( void ) {
 	RV_PUSH_HEAP_MEM(this);
 	// check if a clip model is set
 	spawnArgs.GetString( "itemclipmodel", "", clipModelName );
-	if ( clipModelName[0] ) {
-		if ( collisionModelManager->TrmFromModel( gameLocal.GetMapName(), clipModelName, trm ) ) {
-			physicsObj.SetClipModel( new idClipModel( trm ), density );
-		} else {
-			// fallback
-			physicsObj.SetClipModel( new idClipModel( GetPhysics()->GetClipModel() ), density );
+	bool hasTraceModel = clipModelName[ 0 ] != '\0' &&
+						 collisionModelManager->TrmFromModel( gameLocal.GetMapName( ), clipModelName, trm );
+	if ( clipModelName[ 0 ] == '\0' && spawnArgs.GetBool( "jkx_weapon_physics" ) && gameLocal.world != NULL &&
+		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		// Match the rendered pickup while keeping the independent pickup trigger generous.
+		const idRenderModel *model = renderEntity.hModel;
+		if ( model != NULL && !model->IsDefaultModel( ) ) {
+			const idBounds bounds = model->Bounds( NULL );
+			if ( !bounds.IsCleared( ) && bounds.GetVolume( ) > 0.0f && bounds.Size( ).Length( ) <= 1024.0f ) {
+				// The sweep adds this clearance back at contact.
+				const idVec3 size  = bounds.Size( );
+				const float	 inset = Min( CM_CLIP_EPSILON, Min( size.x, Min( size.y, size.z ) ) * 0.25f );
+				trm.SetupBox( bounds.Expand( -inset ) );
+				hasTraceModel = true;
+			}
 		}
+	}
+	if ( hasTraceModel ) {
+		physicsObj.SetClipModel( new idClipModel( trm ), density );
 	} else {
-		// fallback
-		physicsObj.SetClipModel( new idClipModel( GetPhysics()->GetClipModel() ), density );
+		physicsObj.SetClipModel( new idClipModel( GetPhysics( )->GetClipModel( ) ), density );
 	}
 
 // mwhitlock: Dynamic memory consolidation

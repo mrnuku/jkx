@@ -333,6 +333,9 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		out.Text( "\"\n\"q3_source_entity\" \"" );
 		out.Integer( trigger.sourceEntity );
 		out.Text( "\"\n" );
+		if ( trigger.aimUse ) {
+			out.Text( "\"jkx_aim_use\" \"1\"\n" );
+		}
 		char material[ 512 ];
 		idStr::snPrintf( material, sizeof( material ), "%s/solid_translucent", settings.materialPrefix );
 		return WriteCampaignBrushes( bsp, model, material, out, settings, report ) && out.Text( "}\n" );
@@ -350,6 +353,17 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( "\"\n\"jkx_source_script_targetname\" \"" );
 	out.Text( trigger.scriptTargetName );
 	if ( trigger.triggerHurtDamage > 0 ) {
+		if ( trigger.triggerFalling ) {
+			out.Text( "\"\n\"jkx_falling_hurt\" \"1\"\n\"on\" \"1\"\n\"delay\" \"" );
+			out.Scalar( trigger.wait );
+			out.Text( "\"\n\"def_damage\" \"" );
+			out.Text( trigger.triggerFallingNoProtection ? "jkx_damage_fall_unprotected" : "jkx_damage_fall" );
+			out.Text( "\"\n\"snd_jkx_falling\" \"" );
+			out.Text( trigger.triggerSound );
+			out.Text( "\"\n" );
+			return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
+				   out.Text( "}\n" );
+		}
 		if ( trigger.walkwayHurt ) {
 			if ( trigger.triggerHurtDamage != 10000 || trigger.triggerHurtPlayerOnly || trigger.wait != 0 ) {
 				report.error = MAP_BAD_INPUT;
@@ -391,6 +405,7 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	}
 	out.Text( trigger.inactive ? "\"jkx_inactive\" \"1\"\n" : "" );
 	out.Text( trigger.triggerUse ? "\"jkx_require_use\" \"1\"\n" : "" );
+	out.Text( trigger.aimUseReplacesTouch ? "\"jkx_aim_use_replaced\" \"1\"\n" : "" );
 	if ( trigger.triggerSound[ 0 ] != '\0' ) {
 		out.Text( "\"snd_jkx_trigger\" \"" );
 		out.Text( trigger.triggerSound );
@@ -2643,6 +2658,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n" );
+			if ( runner.aimUse ) {
+				out.Text( "\"jkx_aim_use\" \"1\"\n" );
+			}
 			if ( !WriteCampaignNumericParms( out, runner ) || !out.Text( "}\n" ) ) {
 				return false;
 			}
@@ -2884,8 +2902,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.targetName );
 				out.Text( "\"\n\"jkx_beam_visual_trace\" \"1\"\n\"jkx_beam_damage\" \"0\"\n"
 						  "\"jkx_beam_wait_ms\" \"200\"\n\"shader\" \"jkx/target_beam/core\"\n" );
-				out.Text( layer == 0 ? "\"width\" \"7\"\n\"_color\" \"0.65 1 0.95\"\n"
-									 : "\"width\" \"38\"\n\"_color\" \"0 0.5 0.3\"\n" );
+				out.Text( layer == 0 ? "\"width\" \"8\"\n\"jkx_beam_min_width\" \"6\"\n\"_color\" \"0.65 1 0.95\"\n"
+									 : "\"width\" \"40\"\n\"jkx_beam_min_width\" \"36\"\n\"_color\" \"0 0.5 0.3\"\n" );
 				out.VectorKey( "origin", layer == 0 ? runner.origin : haloOrigin );
 				out.VectorKey( "jkx_beam_endpoint", layer == 0 ? runner.fixedBeamEndpoint : haloEnd );
 				if ( !out.Text( "}\n" ) ) {

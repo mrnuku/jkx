@@ -798,6 +798,18 @@ static bool UsesDetentionPanelMask( const shaderView_t &source, int shader ) {
 	return record != NULL && source.Equal( record->nameToken, "textures/impdetention/512_512lights" );
 }
 
+static bool IsKejimPuzzleOverlay( const shaderView_t &source, int nameToken ) {
+	const char *const colors[] = { "red", "green", "blue" };
+	for ( const char *color : colors ) {
+		for ( int digit = 1; digit <= 3; ++digit ) {
+			if ( source.Equal( nameToken, va( "textures/kejim/%s_puzzle0%d", color, digit ) ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 bool PlanMaterial( const shaderView_t &source, int shader, const materialSettings_t &settings, materialPlan_t &plan,
 				   materialDiagnostic_t &diagnostic ) {
 	plan.Clear( );
@@ -817,6 +829,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 	if ( !Poll( source, settings, diagnostic, record->nameToken ) ) {
 		return false;
 	}
+	// The projected symbol sits on the same plane as the console's world screen.
+	plan.sourcePolygonOffset = IsKejimPuzzleOverlay( source, record->nameToken );
 	for ( int i = record->firstDirective; i < record->firstDirective + record->directiveCount; ++i ) {
 		const shaderDirective_t *directive = source.Directive( i );
 		if ( directive->stage != -1 ) {

@@ -321,3 +321,69 @@ Further shots reflected at full speed and left its health at 9,986.
 Bryar bolts also reflected off world geometry in the room and the
 generator hallway force field. The compiled map retained its 14 areas
 and 24 portals, and loaded its existing light grid.
+
+## Kejim clearance terminals
+
+Kejim Post captures 69–71 show the chamber beam, adjacent digit controls, and
+the combined symbol monitor. Retail effect `env/beam` pulses the two line
+widths using a cosine wave. JKX uses that waveform and the authored 200 ms
+pulse interval on its native beam layers. The retail moving light and bolt
+emitter remains a separate effect.
+
+The digit trigger hulls can both overlap the player's bounds. JKX keeps their
+authored activation alias and uses a single aimed control per Use press for
+the nine digits. A solid switch can sit on the world collision plane, so the
+trace checks the switch hull within native collision tolerance of the first
+world hit. The chamber script reveals the digit controls and restores their
+collision. The three invisible Accept controls use the same aimed path and
+retain their authored cooldowns.
+
+The comparison monitors layer three additive symbol pieces over a coplanar
+`textures/kejim/screen` world face. The converter applies a depth offset to
+the puzzle materials. All three upper-display layers export only the symbol
+faces. The remaining copied housing had hidden the left-input symbol on
+each monitor in captures 76–78. Isolating that layer reproduced the blank
+screen in all three colors and restored it with the symbol-only mesh.
+Paired status brushes exchange their visibility on acceptance.
+
+An isolated Windows Release run at windowed 1920×1080 activated the chamber
+script, positioned Kyle at the controls, and entered red 0/1/3, green 2/3/2
+and blue 1/2/1 using player input. The first accepted code moved the ramp
+to its extended reference tag. The second hid the exit field. All three
+Accept controls retired after validation, and the matched blue capture
+showed all three pieces combined. Retail scripts open the exit door on the
+third acceptance. Traversal through that door remains unverified. The user's
+`terminal` save was preserved. Its copy restarted the map because the
+staged script checksum differed.
+
+## Kejim dropped weapon contact
+
+Capture 72 shows the E-11 resting on the generic pickup box. The native
+moveable item now builds its rigid-body hull from the reference mesh bounds
+for opt-in JK2 weapons. The box is inset by up to the native quarter-unit
+sweep clearance so the visible mesh can reach the floor. The pickup trigger
+stays independent, and an explicit collision model still takes precedence.
+An isolated Kejim Post run
+checked the E-11 and DEMP 2 hulls against their loaded render models, with
+the former E-11 box spawned alongside for comparison.
+
+## Kejim security window edge
+
+Capture 73 looks through world brush faces 10373 and 10374, separated by
+16 units. Native wireframe views from both sides and ray checks against the
+compiled triangles found no coplanar faces in the sampled window region.
+Disabling native specular changed the appearance of the border in the
+matched view. The original flicker remained unconfirmed, so the previous
+material and converter behavior were restored.
+
+## Kejim second walkway explosion
+
+Capture 74 shows the opening left when retail `hall_fall2` breaks
+`walkway2`. The same script activates `bhall_boom`, retail entity 1815.
+The converter now binds that entity to the existing native huge explosion
+and requires the receiver in the walkway validation. An isolated run
+spawned the corresponding native receiver and triggered the original
+converted callback. The effect rendered at the authored origin without
+the earlier missing-target warning. The installed map received only the
+new point-effect entity. Its existing compiled geometry and light grid
+were retained.

@@ -524,6 +524,7 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
         "misc_trip_mine": "q3_tripmine_",
         "misc_exploding_crate": "q3_breakable_",
         "misc_gas_tank": "q3_breakable_",
+        "func_glass": "q3_breakable_",
         "target_secret": "q3_secret_",
     }
     callbacks = {"post": {"run_imp_alarm"}, "base": {"startzaps", "bed_raiser", "run_tanks_explode"}}

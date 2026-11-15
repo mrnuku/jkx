@@ -2729,8 +2729,7 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 		return;
 	}
 	const int endFrame = spawnArgs.GetInt( "jkx_anim_end" );
-	if ( ( endFrame > 0 || spawnArgs.GetString( "jkx_function" )[ 0 ] != '\0' ) &&
-		 spawnArgs.GetBool( "jkx_shader_frames" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+	if ( spawnArgs.GetBool( "jkx_shader_frames" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
 		if ( jkxUsableFiring ) {
 			return;
@@ -3952,6 +3951,15 @@ void idJKXFixedBeam::Think( ) {
 		nextFire		 = gameLocal.time + idMath::ClampInt( 1, 60000, delay );
 	} else if ( !visualTrace && !IsHidden( ) && gameLocal.time >= visibleUntil ) {
 		Hide( );
+	}
+	const float minimumWidth = spawnArgs.GetFloat( "jkx_beam_min_width" );
+	if ( enabled && minimumWidth > 0.0f ) {
+		// Raven restarts the cosine wave on each beam pulse. Its wave parameter of 8 is 4 Hz.
+		const float maximumWidth = spawnArgs.GetFloat( "width" );
+		const int	elapsed		 = Max( 0, gameLocal.time + spawnArgs.GetInt( "jkx_beam_wait_ms" ) - nextFire );
+		const float phase		 = MS2SEC( elapsed ) * spawnArgs.GetFloat( "jkx_beam_width_hz", "4" ) * idMath::TWO_PI;
+		const float blend		 = 0.5f + 0.5f * idMath::Cos( phase );
+		SetShaderParm( SHADERPARM_BEAM_WIDTH, minimumWidth + ( maximumWidth - minimumWidth ) * blend );
 	}
 	idBeam::Think( );
 }

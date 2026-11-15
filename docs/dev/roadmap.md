@@ -7803,8 +7803,10 @@ and a packed source-grid writer remain open.
   its positional loop started. Player Use at the red panel with one
   prior success advanced the counter to two, hid the field, cleared the
   trace and stopped the same audio loop. The prior success and digit
-  values were set directly. Full puzzle traversal and the linked
-  Post-to-Base route remain open.
+  values were set directly. A later [terminal-room check](jkx-sp-parity.md#kejim-clearance-terminals)
+  entered all three retail codes through player Use, verified bridge extension
+  and field shutdown, and captured the combined symbol. The normal approach
+  to the terminal room and the linked Post-to-Base route remain open.
   The exporter carries the authored
   player-start target in JK2 campaign scenes. Post source start 413 targets
   level_start and Base start 313 targets introscript. The native player

@@ -760,7 +760,7 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 								idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
 	idPlayer  *usingPlayer	  = NULL;
 	if ( requiresJKXUse ) {
-		if ( !other->IsType( idPlayer::Type ) ) {
+		if ( spawnArgs.GetBool( "jkx_aim_use_replaced" ) || !other->IsType( idPlayer::Type ) ) {
 			return;
 		}
 		usingPlayer = static_cast<idPlayer *>( other );
@@ -1393,9 +1393,11 @@ idTrigger_Hurt::Event_Touch
 */
 void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 	const char *damage;
-	if ( spawnArgs.GetBool( "jkx_coolant_hurt" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+	if ( ( spawnArgs.GetBool( "jkx_coolant_hurt" ) || spawnArgs.GetBool( "jkx_falling_hurt" ) ) &&
+		 gameLocal.world != NULL && !gameLocal.isMultiplayer &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
-		 ( other == NULL || !other->CanTakeDamage( ) || spawnArgs.GetBool( "jkx_inactive" ) ) ) {
+		 ( other == NULL || !other->CanTakeDamage( ) || spawnArgs.GetBool( "jkx_inactive" ) ||
+		   ( spawnArgs.GetBool( "jkx_falling_hurt" ) && other->health <= 0 ) ) ) {
 		return;
 	}
 
@@ -1410,6 +1412,10 @@ void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 	if ( on && other && gameLocal.time >= nextTime ) {
 		damage = spawnArgs.GetString( "def_damage", "damage_painTrigger" );
 		other->Damage( this, NULL, vec3_origin, damage, 1.0f, INVALID_JOINT );
+		if ( spawnArgs.GetBool( "jkx_falling_hurt" ) && other->health <= 0 && other->IsType( idPlayer::Type ) ) {
+			other->StartSoundShader( declManager->FindSound( spawnArgs.GetString( "snd_jkx_falling" ) ),
+									 SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
+		}
 
 		ActivateTargets( other );
 		CallScript( other );
