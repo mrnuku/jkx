@@ -4496,14 +4496,15 @@ void idPlayer::DrawShadow( renderEntity_t *headRenderEnt ) {
  		if ( headRenderEnt ) {
  			headRenderEnt->suppressShadowInViewID = gameLocal.localClientNum+1;
    		}
-	} else if ( gameLocal.isMultiplayer || g_showPlayerShadow.GetBool() || pm_thirdPerson.GetBool() ) {
+	} else if ( gameLocal.isMultiplayer || pm_thirdPerson.GetBool( ) ||
+				( !IsJK2ForceWorld( ) && g_showPlayerShadow.GetBool( ) ) ) {
 		// Show all player shadows
 		renderEntity.suppressShadowInViewID	= 0;
  		if ( headRenderEnt ) {
 			headRenderEnt->suppressShadowInViewID = 0;
 		}
 	} else {
-		// Only show player shadows for other clients
+		// Keep the owner's body shadow out of the first-person view.
 		renderEntity.suppressShadowInViewID	= entityNumber+1;
  		if ( headRenderEnt ) {
  			headRenderEnt->suppressShadowInViewID = entityNumber+1;

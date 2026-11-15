@@ -1658,7 +1658,8 @@ void rvWeapon::Think ( void ) {
 			// Disable all weapon shadows for the local client
 			worldModel->GetRenderEntity()->suppressShadowInViewID	= gameLocal.localClientNum+1;
 			worldModel->GetRenderEntity()->suppressShadowInLightID = suppressShadowLightId;
-		} else if ( gameLocal.isMultiplayer || g_showPlayerShadow.GetBool() || pm_thirdPerson.GetBool() ) {
+		} else if ( gameLocal.isMultiplayer || pm_thirdPerson.GetBool( ) ||
+					( !idPlayer::UsesJK2MovementBounds( ) && g_showPlayerShadow.GetBool( ) ) ) {
 			// Show all weapon shadows
 			worldModel->GetRenderEntity()->suppressShadowInViewID	= 0;
 			worldModel->GetRenderEntity()->suppressShadowInLightID = suppressShadowLightId;
@@ -1753,7 +1754,7 @@ void rvWeapon::InitWorldModel( void ) {
 		worldModelRenderEntity = ent->GetRenderEntity();
 		if ( worldModelRenderEntity ) {
 			worldModelRenderEntity->suppressSurfaceInViewID = owner->entityNumber+1;
-			worldModelRenderEntity->suppressShadowInViewID	= jkxBody ? 0 : owner->entityNumber + 1;
+			worldModelRenderEntity->suppressShadowInViewID	= owner->entityNumber + 1;
 			if ( jkxBody ) {
 				worldModelRenderEntity->noSelfShadow = true;
 			}
