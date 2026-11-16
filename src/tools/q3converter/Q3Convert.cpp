@@ -174,8 +174,8 @@ static bool ReadSkyImage( assetSet_t &assets, const assetReference_t &reference,
 	return true;
 }
 
-static bool WriteSkyTga( idFile &file, const byte *pixels, int edge, uint64_t &work, uint64_t &output,
-						 const materialSettings_t &settings ) {
+static bool WriteSquareTga( idFile &file, const byte *pixels, int edge, uint64_t &work, uint64_t &output,
+							const materialSettings_t &settings ) {
 	const uint64_t pixelCount = uint64_t( edge ) * uint64_t( edge );
 	const uint64_t bytes	  = pixelCount * 4 + 18;
 	if ( bytes > output || pixelCount > work ) {
@@ -212,6 +212,76 @@ static bool WriteSkyTga( idFile &file, const byte *pixels, int edge, uint64_t &w
 		}
 	}
 	return file.Sync( );
+}
+
+// Native cube face orientation, in the same order as CF_NATIVE in R_LoadCubeImages.
+static const char *const reflectionFaceNames[ 6 ] = { "px", "nx", "py", "ny", "pz", "nz" };
+
+static bool ExportReflectionCube( assetSet_t &assets, const materialPlan_t &plan, const idStr &cubeRoot,
+								  uint64_t imageLimit, int &created, uint64_t &work, uint64_t &output,
+								  uint64_t &imageWork, const materialSettings_t &settings ) {
+	constexpr int	   edge		   = 256;
+	constexpr uint64_t facePixels  = edge * edge;
+	constexpr uint64_t bufferBytes = facePixels * 4 + edge * 4;
+	if ( imageLimit <= bufferBytes || imageWork < facePixels * 12 ) {
+		return false;
+	}
+	assetReference_t reference;
+	idList<byte>	 pixels;
+	int				 width	= 0;
+	int				 height = 0;
+	uint64_t		 peak	= 0;
+	{
+		idList<byte> encoded;
+		if ( !assets.Image( plan.nativeReflectionImage, reference ) || reference.builtin ||
+			 !ReadSourcePixels( assets, reference, imageLimit - bufferBytes, encoded, pixels, width, height, work, peak,
+								imageWork, settings ) ||
+			 width <= 0 || height <= 0 || imageWork < facePixels * 12 ) {
+			return false;
+		}
+	}
+	const idVec3 centers[ 6 ] = { idVec3( 1, 0, 0 ),  idVec3( -1, 0, 0 ), idVec3( 0, 1, 0 ),
+								  idVec3( 0, -1, 0 ), idVec3( 0, 0, 1 ),  idVec3( 0, 0, -1 ) };
+	const idVec3 sAxes[ 6 ]	  = { idVec3( 0, 0, -1 ), idVec3( 0, 0, 1 ), idVec3( 1, 0, 0 ),
+								  idVec3( 1, 0, 0 ),  idVec3( 1, 0, 0 ), idVec3( -1, 0, 0 ) };
+	const idVec3 tAxes[ 6 ]	  = { idVec3( 0, -1, 0 ), idVec3( 0, -1, 0 ), idVec3( 0, 0, 1 ),
+								  idVec3( 0, 0, -1 ), idVec3( 0, -1, 0 ), idVec3( 0, -1, 0 ) };
+	idList<byte> facePixelsRgba;
+	facePixelsRgba.SetNum( edge * edge * 4 );
+	for ( int face = 0; face < 6; ++face ) {
+		imageWork -= facePixels;
+		for ( int y = 0; y < edge; ++y ) {
+			if ( settings.limits.cancelled != NULL && settings.limits.cancelled( settings.limits.context ) ) {
+				return false;
+			}
+			const float t = ( 2.0f * y + 1.0f ) / edge - 1.0f;
+			for ( int x = 0; x < edge; ++x ) {
+				const float s		  = ( 2.0f * x + 1.0f ) / edge - 1.0f;
+				idVec3		direction = centers[ face ] + sAxes[ face ] * s + tAxes[ face ] * t;
+				direction.Normalize( );
+				// On an up-facing floor, Raven's wrapped UVs are half the reflection vector's XY.
+				const int	u	   = int( ( 1.0f + 0.5f * direction.x ) * width ) % width;
+				const int	v	   = int( ( 1.0f + 0.5f * direction.y ) * height ) % height;
+				const byte *source = pixels.Ptr( ) + ( v * width + u ) * 4;
+				byte	   *dest   = facePixelsRgba.Ptr( ) + ( y * edge + x ) * 4;
+				for ( int channel = 0; channel < 3; ++channel ) {
+					dest[ channel ] = byte( source[ channel ] * plan.nativeReflectionGain + 0.5f );
+				}
+				dest[ 3 ] = 255;
+			}
+		}
+		const idStr pending = cubeRoot + "_" + reflectionFaceNames[ face ] + ".tga.pending";
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		if ( static_cast<idFile *>( file ) == NULL ) {
+			return false;
+		}
+		++created;
+		if ( !WriteSquareTga( *static_cast<idFile *>( file ), facePixelsRgba.Ptr( ), edge, imageWork, output,
+							  settings ) ) {
+			return false;
+		}
+	}
+	return true;
 }
 
 static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, const idList<unsigned char> &shaderBytes,
@@ -313,7 +383,7 @@ static bool ExportSkyMaterial( assetSet_t &assets, const shaderView_t &source, c
 				success = false;
 			} else {
 				++created;
-				success = WriteSkyTga( *static_cast<idFile *>( file ), image, edge, imageWork, output, settings );
+				success = WriteSquareTga( *static_cast<idFile *>( file ), image, edge, imageWork, output, settings );
 			}
 		}
 		if ( resized != NULL ) {
@@ -616,6 +686,13 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			outputs.Append( paths[ i ] );
 		}
 	}
+	const bool	reflection	   = plan.nativeReflectionImage[ 0 ] != '\0';
+	const idStr reflectionRoot = prefix + "reflection";
+	if ( reflection ) {
+		for ( int face = 0; face < 6; ++face ) {
+			outputs.Append( reflectionRoot + "_" + reflectionFaceNames[ face ] + ".tga" );
+		}
+	}
 	const idStr sourcePath = outputNamespace.Assets( "source" ) + stem + ( plan.implicitImage ? ".image" : ".shader" );
 	outputs.Append( sourcePath );
 	outputs.Append( materialPath );
@@ -727,6 +804,10 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		remainingOutput -= uint64_t( bytes.Num( ) );
 	}
 	bytes.Clear( );
+	if ( success && reflection ) {
+		success = ExportReflectionCube( assets, plan, reflectionRoot, imageLimit, created, remainingWork,
+										remainingOutput, remainingImageWork, settings );
+	}
 	if ( success ) {
 		const idStr pending = sourcePath + ".pending";
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
@@ -757,6 +838,9 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			resolved.SetNum( imageCount );
 			for ( int i = 0; i < imageCount; ++i ) {
 				resolved[ i ] = paths[ imageForSlot[ i ] ].c_str( );
+			}
+			if ( reflection ) {
+				resolved.Append( reflectionRoot.c_str( ) );
 			}
 			settings.limits.maximumReferences = remainingWork;
 			if ( remainingOutput < settings.outputLimit ) {
