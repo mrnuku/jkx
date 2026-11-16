@@ -4231,11 +4231,13 @@ Converted Kejim NPCs can use their complete retail animation libraries.
 Armed humanoids retain separate ready and relaxed rifle poses, and Kyle
 can use the saber run and directional third-person crouch rolls.
 Kyle's three saber styles now play their own windups, swings and recoveries.
-The blade extends and retracts smoothly, follows the hilt during swings and
+The blade has a soft-edged bright core and a luminous tapered swing trail. It extends
+and retracts smoothly, follows the hilt during swings and
 lights nearby surfaces within 400 units at full extension, pulsing gently to
 the saber hum. Contact with walls can leave scorch
 marks and play the original Outcast sounds. The saber update changes the
-JKX save format and requires a new game.
+JKX save format and requires a new game. Use the jkx_saberColor console setting
+to try any of the six Outcast blade colors.
 Jan uses her E-11 alternate-fire burst at the Kejim Post entrance door.
 Kejim's mission panel opens with Tab or M, shows the original clearance
 pictures and localized objectives, and remembers objective progress in saves.

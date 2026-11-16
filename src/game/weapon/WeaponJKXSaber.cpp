@@ -2,8 +2,13 @@
 #include "../Weapon.h"
 #include "JKXSaberOffense.h"
 
+static constexpr float SABER_CORE_TINT = 0.20f;
+
 static idCVar jkx_saberStyle( "jkx_saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 							  "JK2 saber stance: 1 fast, 2 medium, 3 strong", 1, 3 );
+
+static idCVar jkx_saberColor( "jkx_saberColor", "default", CVAR_GAME | CVAR_ARCHIVE,
+							  "JK2 blade color: default, blue, green, red, orange, yellow, purple" );
 
 class rvWeaponJKXSaber : public rvWeapon {
 public:
@@ -26,7 +31,7 @@ private:
 	void PresentBlade( );
 	bool PresentFirstPersonHilt( idVec3 &base, idMat3 &socket );
 	void ClearFirstPersonHilt( );
-	void PresentBladeLight( const idVec3 &origin, float extension, const idVec3 &tint );
+	void PresentBladeLight( const idVec3 &origin, float extension, const idVec3 &tint, bool blue );
 	void ClearBladeLight( );
 	void ClearBlade( bool playOff );
 	float CurrentBladeLength( ) const;
@@ -63,7 +68,7 @@ private:
 	qhandle_t			 bladeHandles[ 4 ]	   = { -1, -1, -1, -1 };
 	qhandle_t			 firstPersonHiltHandle = -1;
 	qhandle_t			 bladeLightHandle	   = -1;
-	static constexpr int TRAIL_SAMPLES		   = 7;
+	static constexpr int TRAIL_SAMPLES		   = 6;
 
 	struct trailPose_t {
 		idVec3 base;
@@ -367,26 +372,34 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 		ClearBlade( true );
 		return;
 	}
-	const char *color = owner->spawnArgs.GetString( "jkx_saber_color", "blue" );
-	if ( idStr::Icmp( color, "blue" ) != 0 && idStr::Icmp( color, "green" ) != 0 && idStr::Icmp( color, "red" ) != 0 ) {
-		color = "blue";
+
+	struct saberColor_t {
+		const char *name;
+		idVec3		tint;
+	};
+
+	static const saberColor_t palette[] = {
+		{ "blue", idVec3( 0.20f, 0.50f, 1.0f ) },	{ "green", idVec3( 0.25f, 1.0f, 0.25f ) },
+		{ "red", idVec3( 1.0f, 0.25f, 0.20f ) },	{ "orange", idVec3( 1.0f, 0.40f, 0.09f ) },
+		{ "yellow", idVec3( 1.0f, 0.84f, 0.16f ) }, { "purple", idVec3( 0.70f, 0.30f, 1.0f ) } };
+	const char *name = jkx_saberColor.GetString( );
+	if ( idStr::Icmp( name, "default" ) == 0 ) {
+		name = owner->spawnArgs.GetString( "jkx_saber_color", "blue" );
 	}
-	const char *const layers[] = { "glow", "core" };
-	const idMaterial *core			= declManager->FindMaterial( "jkx/saber/hot_core", false );
-	const idMaterial *edge			= declManager->FindMaterial( "jkx/saber/hot_edge", false );
-	const idMaterial *trailMaterial = declManager->FindMaterial( "jkx/saber/hot_trail", false );
-	const idVec3	  tint =
-		idStr::Icmp( color, "blue" ) == 0
-			? idVec3( 0.20f, 0.50f, 1.0f )
-			: ( idStr::Icmp( color, "green" ) == 0 ? idVec3( 0.25f, 1.0f, 0.25f ) : idVec3( 1.0f, 0.25f, 0.20f ) );
-	const idMaterial *materials[ 2 ];
-	for ( int i = 0; i < 2; ++i ) {
-		materials[ i ] = declManager->FindMaterial( va( "jkx/saber/%s_%s", color, layers[ i ] ), false );
-		if ( materials[ i ] == NULL || materials[ i ]->TestMaterialFlag( MF_DEFAULTED ) ) {
-			ClearFirstPersonHilt( );
-			ClearBlade( true );
-			return;
+	const saberColor_t *color = &palette[ 0 ];
+	for ( const saberColor_t &candidate : palette ) {
+		if ( idStr::Icmp( name, candidate.name ) == 0 ) {
+			color = &candidate;
+			break;
 		}
+	}
+	const idVec3	 &tint			= color->tint;
+	const idMaterial *gradient		= declManager->FindMaterial( "jkx/saber/blade_gradient", false );
+	const idMaterial *trailMaterial = declManager->FindMaterial( "jkx/saber/hot_trail", false );
+	if ( gradient == NULL || gradient->TestMaterialFlag( MF_DEFAULTED ) ) {
+		ClearFirstPersonHilt( );
+		ClearBlade( true );
+		return;
 	}
 	const bool firstSubmission = bladeHandles[ 0 ] == -1;
 	SetBladeTravel( owner->spawnArgs.GetBool( "jkx_saber_active", "1" ) );
@@ -437,6 +450,10 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 		}
 		return;
 	}
+	const idVec3 white( 1.0f, 1.0f, 1.0f );
+	const idVec3 core	  = white + ( tint - white ) * SABER_CORE_TINT;
+	const float	 widths[] = { 7.0f, 4.0f, 2.2f };
+	const idVec3 colors[] = { tint * 0.18f, tint * 0.65f, core };
 	for ( int i = 0; i < 3; ++i ) {
 		renderEntity_t beam			 = { };
 		beam.allowSurfaceInViewID	 = viewID;
@@ -445,28 +462,18 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 		beam.origin		  = base;
 		beam.axis		  = mat3_identity;
 		beam.hModel		  = renderModelManager->FindModel( "_beam" );
-		beam.customShader			 = i == 0 ? materials[ 0 ] : ( i == 1 ? edge : core );
+		beam.customShader			 = gradient;
 		beam.noShadow	  = true;
 		beam.noSelfShadow = true;
 		beam.bounds		  = idBounds( vec3_origin );
 		beam.bounds.AddPoint( tip - base );
 		beam.bounds.ExpandSelf( 4.0f );
-		for ( int component = 0; component < 4; ++component ) {
-			beam.shaderParms[ component ] = 1.0f;
-		}
 		for ( int component = 0; component < 3; ++component ) {
+			beam.shaderParms[ component ]						  = colors[ i ][ component ];
 			beam.shaderParms[ SHADERPARM_BEAM_END_X + component ] = tip[ component ];
 		}
-		beam.shaderParms[ SHADERPARM_BEAM_WIDTH ] = i == 0 ? 4.5f : ( i == 1 ? 2.65f : 1.3f );
-		if ( i == 0 ) {
-			beam.shaderParms[ SHADERPARM_RED ]	 = 0.52f;
-			beam.shaderParms[ SHADERPARM_GREEN ] = 0.52f;
-			beam.shaderParms[ SHADERPARM_BLUE ]	 = 0.52f;
-		} else if ( i == 1 ) {
-			for ( int component = 0; component < 3; ++component ) {
-				beam.shaderParms[ component ] = tint[ component ] * 0.67f;
-			}
-		}
+		beam.shaderParms[ SHADERPARM_ALPHA ]	  = 1.0f;
+		beam.shaderParms[ SHADERPARM_BEAM_WIDTH ] = widths[ i ];
 		if ( bladeHandles[ i ] == -1 ) {
 			bladeHandles[ i ] = gameRenderWorld->AddEntityDef( &beam );
 		} else {
@@ -488,6 +495,9 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 		cap.bounds									= idBounds( vec3_origin ).Expand( 2.0f );
 		cap.shaderParms[ SHADERPARM_SPRITE_WIDTH ]	= 1.7f;
 		cap.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = 1.7f;
+		cap.shaderParms[ SHADERPARM_RED ]			= core.x;
+		cap.shaderParms[ SHADERPARM_GREEN ]			= core.y;
+		cap.shaderParms[ SHADERPARM_BLUE ]			= core.z;
 		if ( bladeHandles[ 3 ] == -1 ) {
 			bladeHandles[ 3 ] = gameRenderWorld->AddEntityDef( &cap );
 		} else {
@@ -500,15 +510,15 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 	if ( bladeExtending && gameLocal.isNewFrame ) {
 		PresentTrail( base, tip, trailMaterial, tint );
 	}
-	PresentBladeLight( lightOrigin, length / jkx::SABER_BLADE_LENGTH, tint );
+	PresentBladeLight( lightOrigin, length / jkx::SABER_BLADE_LENGTH, tint, color == &palette[ 0 ] );
 	owner->spawnArgs.SetBool( "jkx_saber_rendered", true );
 	if ( cvarSystem->GetCVarBool( "developer" ) && firstSubmission ) {
 		gameLocal.Printf( "JKX_SABER_PRESENTATION active=1 glow=%d core=%d length=%.4f\n", bladeHandles[ 0 ],
-						  bladeHandles[ 1 ], double( ( tip - base ).Length( ) ) );
+						  bladeHandles[ 2 ], double( ( tip - base ).Length( ) ) );
 	}
 }
 
-void rvWeaponJKXSaber::PresentBladeLight( const idVec3 &origin, float extension, const idVec3 &tint ) {
+void rvWeaponJKXSaber::PresentBladeLight( const idVec3 &origin, float extension, const idVec3 &tint, bool blue ) {
 	if ( g_perfTest_weaponNoFX.GetBool( ) || owner->spectating || gameLocal.inCinematic ||
 		 owner->GetPrivateCameraView( ) != NULL ) {
 		ClearBladeLight( );
@@ -536,7 +546,7 @@ void rvWeaponJKXSaber::PresentBladeLight( const idVec3 &origin, float extension,
 	light.shaderParms[ SHADERPARM_BLUE ]	  = rgb.z;
 	light.shaderParms[ SHADERPARM_TIMESCALE ] = 1.0f;
 	// Only the blue blade has a pale crest in the hum cycle.
-	light.shaderParms[ SHADERPARM_DIVERSITY ] = tint.z > tint.x && tint.z > tint.y ? 0.25f : 0.0f;
+	light.shaderParms[ SHADERPARM_DIVERSITY ] = blue ? 0.25f : 0.0f;
 	if ( bladeLightHandle == -1 ) {
 		bladeLightHandle = gameRenderWorld->AddLightDef( &light );
 	} else {
@@ -611,50 +621,79 @@ void rvWeaponJKXSaber::PresentTrail( const idVec3 &base, const idVec3 &tip, cons
 		   ( tip - trail[ 0 ].tip ).LengthSqr( ) > ( jkx::SABER_MAX_POSE_STEP * jkx::SABER_MAX_POSE_STEP ) ) ) {
 		ClearTrail( );
 	}
-	if ( trailCount == 0 || gameLocal.time - trail[ 0 ].time >= 24 ) {
+	if ( trailCount == 0 || gameLocal.time - trail[ 0 ].time >= 16 ) {
 		trailCount = Min( trailCount + 1, TRAIL_SAMPLES );
 		for ( int i = trailCount - 1; i > 0; --i ) {
 			trail[ i ] = trail[ i - 1 ];
 		}
 		trail[ 0 ] = { base, tip, gameLocal.time };
 	}
-	const int life = phase == PHASE_TRANSITION ? 150 : 200;
-	while ( trailCount > 1 && gameLocal.time - trail[ trailCount - 1 ].time >= life ) {
-		--trailCount;
+	constexpr int life	 = 20;
+	const int	  cutoff = gameLocal.time - life;
+	// Keep the first older sample so the tail can end between simulation ticks.
+	int numPoses = 1;
+	while ( numPoses < trailCount && trail[ numPoses - 1 ].time > cutoff ) {
+		++numPoses;
 	}
-	if ( trailCount < 2 ) {
+	if ( numPoses < 2 ) {
 		return;
 	}
 	if ( trailModel == NULL ) {
 		trailModel = renderModelManager->AllocModel( );
 	}
 	trailModel->InitEmpty( "_jkx_saber_trail" );
-	srfTriangles_t *geometry = trailModel->AllocSurfaceTriangles( trailCount * 2, ( trailCount - 1 ) * 6 );
-	geometry->numVerts		 = trailCount * 2;
-	geometry->numIndexes	 = ( trailCount - 1 ) * 6;
+	// Each pair of samples makes a tapered section of the swept blade. The
+	// hilt end pulls inward faster, so quick turns read as a flat slash.
+	static const float	 across[]	= { 0.0f, 0.07f, 0.94f, 1.0f };
+	static const float	 feather[]	= { 0.0f, 0.94f, 1.0f, 0.18f };
+	static constexpr int columns	= sizeof( across ) / sizeof( across[ 0 ] );
+	const int			 numVerts	= numPoses * columns;
+	const int			 numIndexes = ( numPoses - 1 ) * ( columns - 1 ) * 6;
+	srfTriangles_t		*geometry	= trailModel->AllocSurfaceTriangles( numVerts, numIndexes );
+	geometry->numVerts				= numVerts;
+	geometry->numIndexes			= numIndexes;
 	geometry->bounds.Clear( );
 	geometry->tangentsCalculated = true;
-	for ( int i = 0; i < trailCount; ++i ) {
-		const trailPose_t &pose	 = trail[ i ];
+	for ( int i = 0; i < numPoses; ++i ) {
+		trailPose_t pose = trail[ i ];
+		if ( pose.time < cutoff ) {
+			const trailPose_t &newer	= trail[ i - 1 ];
+			const float		   fraction = float( cutoff - pose.time ) / ( newer.time - pose.time );
+			pose.base += ( newer.base - pose.base ) * fraction;
+			pose.tip += ( newer.tip - pose.tip ) * fraction;
+			pose.time = cutoff;
+		}
 		const float		   age	 = idMath::ClampFloat( 0.0f, 1.0f, float( gameLocal.time - pose.time ) / life );
-		const idVec3	   color = tint * ( 0.26f * ( 1.0f - age ) * ( 1.0f - age ) );
-		for ( int j = 0; j < 2; ++j ) {
-			idDrawVert &vertex = geometry->verts[ i * 2 + j ];
+		const float		   inner = 0.08f + 0.34f * age;
+		const float		   outer = 1.0f - 0.06f * age;
+		// Hold a bright sheet over the most recent part of the swing, then
+		// quickly return it to its blade color as the older portion fades.
+		const float	 decay		= idMath::ClampFloat( 0.0f, 1.0f, ( age - 0.32f ) / 0.68f );
+		const float	 brightness = 1.0f - Square( decay ) * ( 3.0f - 2.0f * decay );
+		const idVec3 center =
+			tint + ( idVec3( 1.0f, 1.0f, 1.0f ) - tint ) * ( ( 1.0f - SABER_CORE_TINT ) * brightness );
+		for ( int j = 0; j < columns; ++j ) {
+			const float	 along	= inner + ( outer - inner ) * across[ j ];
+			const idVec3 color	= ( j == 0 || j == columns - 1 ) ? tint : center;
+			const idVec3 energy = color * ( brightness * feather[ j ] );
+			idDrawVert	&vertex = geometry->verts[ i * columns + j ];
 			vertex.Clear( );
-			vertex.xyz = ( j == 0 ? ( pose.base * 0.72f + pose.tip * 0.28f ) : pose.tip ) - base;
-			vertex.SetColor( PackColor( idVec4( color.x, color.y, color.z, 1.0f ) ) );
+			vertex.xyz = pose.base + ( pose.tip - pose.base ) * along - base;
+			vertex.SetColor( PackColor( idVec4( energy.x, energy.y, energy.z, 1.0f ) ) );
 			geometry->bounds.AddPoint( vertex.xyz );
 		}
 	}
-	for ( int i = 0; i < trailCount - 1; ++i ) {
-		const int  first   = i * 2;
-		glIndex_t *indices = geometry->indexes + i * 6;
-		indices[ 0 ]	   = first;
-		indices[ 1 ]	   = first + 1;
-		indices[ 2 ]	   = first + 3;
-		indices[ 3 ]	   = first;
-		indices[ 4 ]	   = first + 3;
-		indices[ 5 ]	   = first + 2;
+	glIndex_t *indices = geometry->indexes;
+	for ( int i = 0; i < numPoses - 1; ++i ) {
+		for ( int j = 0; j < columns - 1; ++j ) {
+			const int first = i * columns + j;
+			*indices++		= first;
+			*indices++		= first + 1;
+			*indices++		= first + columns + 1;
+			*indices++		= first;
+			*indices++		= first + columns + 1;
+			*indices++		= first + columns;
+		}
 	}
 	modelSurface_t surface = { };
 	surface.shader		   = material;
