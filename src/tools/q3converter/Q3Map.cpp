@@ -436,6 +436,27 @@ static int FilterMask( const collisionPolicy_t &policy ) {
 		   ( policy.restrictsBots ? 8 : 0 );
 }
 
+static bool RenderProxyOccludes( const collisionHull_t &hull ) {
+	if ( !hull.policy.occludes || ( hull.shader.surfaceFlags & raven::SURF_NODRAW ) == 0 ) {
+		return hull.policy.occludes;
+	}
+	// Raven can store caulk as the brush shader for a solid window. Its
+	// visible faces still need a nonopaque proxy so dmap keeps adjacent trim.
+	const unsigned int solidTranslucent = raven::CONTENTS_SOLID | raven::CONTENTS_TRANSLUCENT;
+	bool			   hasVisibleFace	= false;
+	for ( int i = 0; i < hull.sides.Num( ); ++i ) {
+		const collisionSide_t &side = hull.sides[ i ];
+		if ( side.compilerBevel || ( side.shader.surfaceFlags & raven::SURF_NODRAW ) != 0 ) {
+			continue;
+		}
+		if ( ( side.shader.contents & solidTranslucent ) != solidTranslucent ) {
+			return true;
+		}
+		hasVisibleFace = true;
+	}
+	return !hasVisibleFace;
+}
+
 static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind, int profile = 0 ) {
 	out.Text( settings.materialPrefix );
 	if ( kind == -2 ) {
@@ -1288,7 +1309,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const bool solid = ( hull.shader.contents & raven::CONTENTS_SOLID ) != 0;
-		const int  kind	 = hull.policy.occludes ? -2 : solid ? -1 : mask;
+		const int  kind	 = RenderProxyOccludes( hull ) ? -2 : solid ? -1 : mask;
 		out.Text( "{\nbrushDef3\n{\n" );
 		for ( int sideIndex = 0; sideIndex < hull.sides.Num( ); ++sideIndex ) {
 			if ( !Poll( settings, report ) ) {

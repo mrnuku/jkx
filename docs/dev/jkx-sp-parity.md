@@ -376,6 +376,23 @@ Disabling native specular changed the appearance of the border in the
 matched view. The original flicker remained unconfirmed, so the previous
 material and converter behavior were restored.
 
+OpenJK reference captures then showed the same printed border with a faint
+reflection across the glass. The current conversion retains the retail
+attenuation and alpha border and inserts the original reflection image
+between them as an additive pass. It uses the pane UVs and 80% gain as an
+approximation of Raven's view-dependent projection. The native material
+parsed with all three stages, and the installed result was checked from
+both sides at 1920×1080.
+
+A second comparison aligned the OpenJK and JKX eye positions and fields
+of view. It identified missing `textures/kejim/trim02` behind the glass,
+including source surface 10364. Raven's glazing brush 4841 has a caulk
+brush shader and solid translucent glass faces. The opaque native proxy
+made dmap clip the trim. The converter now derives proxy opacity from
+the visible faces of nodraw-backed brushes when all of those faces are
+solid and translucent. The Kejim rebuild restored the trim and retained
+the original portal list and map CRC.
+
 ## Kejim second walkway explosion
 
 Capture 74 shows the opening left when retail `hall_fall2` breaks

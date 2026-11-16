@@ -1150,6 +1150,19 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.sourceCrystalReflectionUv = true;
 			++plan.approximations;
 		}
+		if ( stage.environment && stage.blend == MATERIAL_ADD && stage.modifierCount == 0 && !stage.animated &&
+			 !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE &&
+			 source.Equal( record->nameToken, "textures/tests/glass_security_border" ) &&
+			 idStr::Cmp( stage.image, "textures/tests/glass2" ) == 0 ) {
+			// Keep the faint reflection between glass attenuation and the printed alpha border.
+			// Native reflection texgen needs a cubemap, so sample the retail image with the pane UVs.
+			stage.environment = false;
+			stage.constantRgb = true;
+			for ( int channel = 0; channel < 3; ++channel ) {
+				stage.color[ channel ] *= 0.8f;
+			}
+			++plan.approximations;
+		}
 		if ( stage.environment ) {
 			if ( plan.sourceSprite || kept == 0 || stage.frameCount != 1 || plan.replacedEnvironmentStages != 0 ||
 				 stage.glow || stage.vertexColor || stage.inverseVertexColor || stage.depthWrite ||
