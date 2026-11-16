@@ -16649,6 +16649,47 @@ static void ExportJK2WeaponPresentation( const char *base ) {
 	common->Printf( "q3Convert: exported JK2 charge, impact and weapon icon media\n" );
 }
 
+static void ExportJK2SaberContacts( const char *base ) {
+	const idStr output = "sound/jkx_saber_contacts.sndshd";
+	if ( !RefreshFileSlotAvailable( output ) ) {
+		common->Warning( "q3Convert: JK2 saber contact sound bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const names[] = { "saberhit", "saberhitwall" };
+	idList<idStr>	  owned;
+	idStr			  sounds;
+	uint64_t		  outputBudget = 2u * 1024u * 1024u;
+	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
+	bool			  success	   = true;
+	for ( const char *name : names ) {
+		sounds += va( "jkx_%s\n{\n", name );
+		for ( int i = 1; success && i <= 3; ++i ) {
+			const idStr		 source = va( "sound/weapons/saber/%s%d.wav", name, i );
+			const idStr		 sample = va( "sound/jk2/jkx_%s%d.wav", name, i );
+			assetReference_t reference;
+			success = RefreshFileSlotAvailable( sample ) && ResolveIcarusSound( assets, source, reference ) &&
+					  ExportResolvedSound( assets, reference, sample, 512u * 1024u, &outputBudget, &workBudget );
+			if ( success ) {
+				owned.Append( sample );
+				sounds += sample + "\n";
+			}
+		}
+		sounds += "}\n";
+	}
+	if ( success && PublishGeneratedFile( output, sounds.c_str( ), sounds.Length( ) ) ) {
+		common->Printf( "q3Convert: exported six JK2 saber contact sounds\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFile( owned[ i ] );
+	}
+	common->Warning( "q3Convert: could not export JK2 saber contact sounds" );
+}
+
 static void ExportJK2PlayerSaber( const char *base ) {
 	const idStr output		 = "def/jkx_player_saber.def";
 	const idStr soundsPath	 = "sound/jkx_player_saber.sndshd";
@@ -18653,6 +18694,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2TurretEffects( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-saber-contacts" ) == 0 ) {
+		ExportJK2SaberContacts( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-saber" ) == 0 ) {
 		ExportJK2PlayerSaber( args.Argv( 2 ) );
 		return;
@@ -19194,6 +19239,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-kyle-presentation <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-saber <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-saber-contacts <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-saber-directions <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-saber-styles <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-default-imperial <retail base directory>\n" );

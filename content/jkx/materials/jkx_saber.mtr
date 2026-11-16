@@ -1,0 +1,87 @@
+jkx/saber/hot_edge
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        map _white
+        colored
+    }
+}
+jkx/saber/hot_core
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        map _white
+    }
+}
+jkx/saber/hot_tip
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        clamp
+        map gfx/lights/round.tga
+    }
+}
+jkx/saber/hot_trail
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        map _white
+        vertexColor
+    }
+}
+jkx/saber/contact_glow
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        clamp
+        map gfx/lights/round.tga
+        colored
+    }
+}
+jkx/saber/scorch
+{
+    decal_macro
+    noShadows
+    {
+        blend gl_zero, gl_one_minus_src_color
+        clamp
+        map gfx/lights/round.tga
+        rgb 0.5
+    }
+}
+
+
+// The retail saber hum's RMS envelope peaks at roughly 16.7 Hz.
+table jkxSaberHumFlicker {
+    { 1, 1.028, 1.04, 1.028, 1, 0.972, 0.96, 0.972 }
+}
+
+table jkxSaberHumCrest {
+    { 0, 0.707, 1, 0.707, 0, 0, 0, 0 }
+}
+
+lights/jkx_saber
+{
+    {
+        map gfx/lights/round.tga
+        zeroClamp
+        red ( parm0 + ( parm2 - parm0 ) * parm5 * jkxSaberHumCrest[ time * 16.7 ] ) * jkxSaberHumFlicker[ time * 16.7 ]
+        green ( parm1 + ( parm2 - parm1 ) * parm5 * jkxSaberHumCrest[ time * 16.7 ] ) * jkxSaberHumFlicker[ time * 16.7 ]
+        blue parm2 * jkxSaberHumFlicker[ time * 16.7 ]
+    }
+}

@@ -70,6 +70,7 @@ PHASES = {
         ("jk2-saber-directions", "def/jkx_saber_directions.def"),
         ("jk2-saber-styles", "def/jkx_saber_styles.def"),
         ("jk2-player-saber", "def/jkx_player_saber.def"),
+        ("jk2-saber-contacts", "sound/jkx_saber_contacts.sndshd"),
         ("jk2-player-repeater", "def/jkx_player_repeater.def"),
         ("jk2-player-flechette", "def/jkx_player_flechette.def"),
         ("jk2-player-rocket", "def/jkx_player_rocket.def"),

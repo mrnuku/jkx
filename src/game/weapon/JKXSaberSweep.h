@@ -26,28 +26,48 @@ inline const char *SaberStyleDamageDef( int style ) {
 	return damage[ SaberStyleIndex( style ) ];
 }
 
-// Use the movement command sampled when the swing begins.
-inline const char *SaberDirectionalClip( int forward, int right, bool alternateHorizontal, int style = 1 ) {
-	static const char *const clips[ 3 ][ 7 ] = { { "BOTH_A1_BL_TR", "BOTH_A1_BR_TL", "BOTH_A1_TL_BR", "BOTH_A1_TR_BL",
-												   "BOTH_A1_T__B_", "BOTH_A1__L__R", "BOTH_A1__R__L" },
-												 { "BOTH_A2_BL_TR", "BOTH_A2_BR_TL", "BOTH_A2_TL_BR", "BOTH_A2_TR_BL",
-												   "BOTH_A2_T__B_", "BOTH_A2__L__R", "BOTH_A2__R__L" },
-												 { "BOTH_A3_BL_TR", "BOTH_A3_BR_TL", "BOTH_A3_TL_BR", "BOTH_A3_TR_BL",
-												   "BOTH_A3_T__B_", "BOTH_A3__L__R", "BOTH_A3__R__L" } };
-	const char *const		*stance			 = clips[ SaberStyleIndex( style ) ];
-	if ( forward < 0 ) {
-		return stance[ right < 0 ? 0 : 1 ];
+enum saberQuadrant_t {
+	SABER_BR,
+	SABER_R,
+	SABER_TR,
+	SABER_T,
+	SABER_TL,
+	SABER_L,
+	SABER_BL,
+	SABER_B
+};
+
+inline const char *SaberQuadrantName( saberQuadrant_t quadrant ) {
+	static const char *const names[] = { "BR", "_R", "TR", "T_", "TL", "_L", "BL", "B_" };
+	return names[ quadrant ];
+}
+
+inline saberQuadrant_t SaberStrikeDirection( int forward, int right, saberQuadrant_t lastEnd ) {
+	if ( right > 0 ) {
+		return forward > 0 ? SABER_TL : ( forward < 0 ? SABER_BL : SABER_L );
 	}
-	if ( forward > 0 ) {
-		if ( right < 0 ) {
-			return stance[ 2 ];
-		}
-		return stance[ right > 0 ? 3 : 4 ];
+	if ( right < 0 ) {
+		return forward > 0 ? SABER_TR : ( forward < 0 ? SABER_BR : SABER_R );
 	}
-	if ( right < 0 || ( right == 0 && alternateHorizontal ) ) {
-		return stance[ 5 ];
+	if ( forward != 0 ) {
+		return SABER_T;
 	}
-	return stance[ 6 ];
+	return lastEnd == SABER_L ? SABER_L : SABER_R;
+}
+
+inline saberQuadrant_t SaberStrikeEnd( saberQuadrant_t start ) {
+	return static_cast<saberQuadrant_t>( ( int( start ) + 4 ) % 8 );
+}
+
+inline float SaberBladeLengthAt( float initial, bool extending, int elapsed, int fullTravelMsec ) {
+	if ( elapsed <= 0 ) {
+		return initial;
+	}
+	const float delta = SABER_BLADE_LENGTH * float( elapsed ) / float( fullTravelMsec );
+	if ( extending ) {
+		return initial + delta < SABER_BLADE_LENGTH ? initial + delta : SABER_BLADE_LENGTH;
+	}
+	return initial > delta ? initial - delta : 0.0f;
 }
 
 inline bool SaberDamageWindow( int elapsed, int duration ) {
