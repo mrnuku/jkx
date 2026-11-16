@@ -455,3 +455,10 @@ Kyle's saber color can be previewed live through the archived
 jkx_saberColor console setting. It accepts blue, green, red, orange, yellow,
 purple and default. The default uses the player's authored color, with blue
 as the fallback. The same palette drives the beam, tip, trail and point light.
+
+The saber halo reuses the fixture flare deform and quadratic falloff. It
+follows the midpoint and orientation of the visible blade, reaches roughly
+character size at full extension and brightens when the blade moves. The
+first-person intensity falls off near the camera. Kejim Post captures checked
+blue in both views and purple in third person. The archived jkx_saberHaloSize
+setting scales the halo from 0 (off) to 2.5, with 1 as the default.

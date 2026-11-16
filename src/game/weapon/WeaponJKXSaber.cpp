@@ -10,6 +10,9 @@ static idCVar jkx_saberStyle( "jkx_saberStyle", "2", CVAR_GAME | CVAR_INTEGER | 
 static idCVar jkx_saberColor( "jkx_saberColor", "default", CVAR_GAME | CVAR_ARCHIVE,
 							  "JK2 blade color: default, blue, green, red, orange, yellow, purple" );
 
+static idCVar jkx_saberHaloSize( "jkx_saberHaloSize", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT,
+								 "scale the saber's optical halo: 0 off, 1 default", 0.0f, 2.5f );
+
 class rvWeaponJKXSaber : public rvWeapon {
 public:
 	CLASS_PROTOTYPE( rvWeaponJKXSaber );
@@ -33,6 +36,8 @@ private:
 	void ClearFirstPersonHilt( );
 	void PresentBladeLight( const idVec3 &origin, float extension, const idVec3 &tint, bool blue );
 	void ClearBladeLight( );
+	void PresentBladeHalo( const idVec3 &base, const idVec3 &tip, const idVec3 &tint, bool firstPerson );
+	void ClearBladeHalo( );
 	void ClearBlade( bool playOff );
 	float CurrentBladeLength( ) const;
 	void SetBladeTravel( bool extend );
@@ -68,6 +73,9 @@ private:
 	qhandle_t			 bladeHandles[ 4 ]	   = { -1, -1, -1, -1 };
 	qhandle_t			 firstPersonHiltHandle = -1;
 	qhandle_t			 bladeLightHandle	   = -1;
+	idRenderModel		*haloModel			   = NULL;
+	float				 haloModelScale		   = 0.0f;
+	qhandle_t			 haloHandle			   = -1;
 	static constexpr int TRAIL_SAMPLES		   = 6;
 
 	struct trailPose_t {
@@ -110,6 +118,9 @@ rvWeaponJKXSaber::~rvWeaponJKXSaber( ) {
 	ClearBlade( false );
 	if ( trailModel != NULL ) {
 		renderModelManager->FreeModel( trailModel );
+	}
+	if ( haloModel != NULL ) {
+		renderModelManager->FreeModel( haloModel );
 	}
 	StopSwing( );
 }
@@ -287,6 +298,7 @@ void rvWeaponJKXSaber::ClearBladeLight( ) {
 
 void rvWeaponJKXSaber::ClearBlade( bool playOff ) {
 	ClearTrail( );
+	ClearBladeHalo( );
 	ClearBladeLight( );
 	bladeExtending = false;
 	travelLength   = 0.0f;
@@ -414,6 +426,7 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 	idVec3	tip;
 	if ( !TraceBlade( base, tip, solid ) ) {
 		ClearTrail( );
+		ClearBladeHalo( );
 		return;
 	}
 	if ( bladeExtending && length > 0.0f && gameLocal.isNewFrame ) {
@@ -441,6 +454,7 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 		// and submit only after a nondegenerate segment exists.
 		owner->spawnArgs.SetBool( "jkx_saber_rendered", false );
 		ClearBladeLight( );
+		ClearBladeHalo( );
 		ClearTrail( );
 		for ( int i = 0; i < 4; ++i ) {
 			if ( bladeHandles[ i ] != -1 ) {
@@ -510,11 +524,105 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 	if ( bladeExtending && gameLocal.isNewFrame ) {
 		PresentTrail( base, tip, trailMaterial, tint );
 	}
+	PresentBladeHalo( base, tip, tint, firstPerson );
 	PresentBladeLight( lightOrigin, length / jkx::SABER_BLADE_LENGTH, tint, color == &palette[ 0 ] );
 	owner->spawnArgs.SetBool( "jkx_saber_rendered", true );
 	if ( cvarSystem->GetCVarBool( "developer" ) && firstSubmission ) {
 		gameLocal.Printf( "JKX_SABER_PRESENTATION active=1 glow=%d core=%d length=%.4f\n", bladeHandles[ 0 ],
 						  bladeHandles[ 2 ], double( ( tip - base ).Length( ) ) );
+	}
+}
+
+void rvWeaponJKXSaber::ClearBladeHalo( ) {
+	if ( haloHandle != -1 ) {
+		gameRenderWorld->FreeEntityDef( haloHandle );
+		haloHandle = -1;
+	}
+}
+
+void rvWeaponJKXSaber::PresentBladeHalo( const idVec3 &base, const idVec3 &tip, const idVec3 &tint, bool firstPerson ) {
+	const float scale = jkx_saberHaloSize.GetFloat( );
+	if ( scale <= 0.0f ) {
+		ClearBladeHalo( );
+		return;
+	}
+	const renderView_t *view	 = owner->GetRenderView( );
+	const idMaterial   *material = declManager->FindMaterial( "jkx/saber/blade_halo", false );
+	if ( view == NULL || material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ||
+		 g_perfTest_weaponNoFX.GetBool( ) || owner->spectating || gameLocal.inCinematic ||
+		 owner->GetPrivateCameraView( ) != NULL ) {
+		ClearBladeHalo( );
+		return;
+	}
+	const idVec3 origin	   = ( base + tip ) * 0.5f;
+	const float	 viewDepth = ( origin - view->vieworg ) * view->viewaxis[ 0 ];
+	if ( viewDepth <= 8.0f ) {
+		ClearBladeHalo( );
+		return;
+	}
+	if ( haloModel == NULL ) {
+		haloModel = renderModelManager->AllocModel( );
+	}
+	if ( scale != haloModelScale ) {
+		ClearBladeHalo( );
+		haloModelScale = scale;
+		haloModel->InitEmpty( "_jkx_saber_halo" );
+		srfTriangles_t *quad = haloModel->AllocSurfaceTriangles( 4, 6 );
+		quad->numVerts		 = 4;
+		quad->numIndexes	 = 6;
+		quad->bounds.Clear( );
+		quad->tangentsCalculated  = true;
+		const idVec3	points[]  = { idVec3( 0, -1.5f, -9 ), idVec3( 0, 1.5f, -9 ), idVec3( 0, 1.5f, 9 ),
+									  idVec3( 0, -1.5f, 9 ) };
+		const glIndex_t indices[] = { 0, 1, 2, 0, 2, 3 };
+		for ( int i = 0; i < 4; ++i ) {
+			quad->verts[ i ].Clear( );
+			quad->verts[ i ].xyz = points[ i ] * scale;
+			quad->bounds.AddPoint( quad->verts[ i ].xyz );
+		}
+		memcpy( quad->indexes, indices, sizeof( indices ) );
+		modelSurface_t surface = { };
+		surface.shader		   = material;
+		surface.geometry	   = quad;
+		haloModel->AddSurface( surface );
+	}
+
+	// Aim the flare quad at the view with its long edge along the blade.
+	const idVec3 normal = view->viewaxis[ 0 ];
+	const idVec3 blade	= tip - base;
+	idVec3		 along	= blade - normal * ( blade * normal );
+	if ( along.Normalize( ) < 0.01f ) {
+		along = view->viewaxis[ 2 ];
+	}
+	idVec3 across;
+	across.Cross( along, normal );
+	float motion = 0.0f;
+	if ( trailCount >= 2 ) {
+		const float step = float( Max( 1, trail[ 0 ].time - trail[ 1 ].time ) );
+		motion = idMath::ClampFloat( 0.0f, 1.0f, ( trail[ 0 ].tip - trail[ 1 ].tip ).Length( ) / ( 0.65f * step ) );
+	}
+	const float extension = idMath::ClampFloat( 0.0f, 1.0f, blade.Length( ) / jkx::SABER_BLADE_LENGTH );
+	const float intensity =
+		extension * ( 0.09f + 0.20f * motion ) *
+		( firstPerson ? 0.60f * idMath::ClampFloat( 0.0f, 1.0f, ( viewDepth - 8.0f ) / 28.0f ) : 1.0f );
+	const float	   spread				 = ( 10.0f + 22.0f * extension ) * scale;
+	const idVec3   color				 = tint * intensity;
+	renderEntity_t halo					 = { };
+	halo.entityNum						 = owner->entityNumber;
+	halo.origin							 = origin;
+	halo.axis							 = idMat3( normal, across, along );
+	halo.hModel							 = haloModel;
+	halo.bounds							 = haloModel->Bounds( &halo ).Expand( spread );
+	halo.noShadow						 = true;
+	halo.allowSurfaceInViewID			 = firstPerson ? owner->entityNumber + 1 : 0;
+	halo.shaderParms[ SHADERPARM_RED ]	 = color.x;
+	halo.shaderParms[ SHADERPARM_GREEN ] = color.y;
+	halo.shaderParms[ SHADERPARM_BLUE ]	 = color.z;
+	halo.shaderParms[ SHADERPARM_ALPHA ] = spread;
+	if ( haloHandle == -1 ) {
+		haloHandle = gameRenderWorld->AddEntityDef( &halo );
+	} else {
+		gameRenderWorld->UpdateEntityDef( haloHandle, &halo );
 	}
 }
 

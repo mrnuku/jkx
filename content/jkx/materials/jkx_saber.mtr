@@ -12,6 +12,22 @@ jkx/saber/blade_gradient
         colored
     }
 }
+jkx/saber/blade_halo
+{
+    sort far
+    noShadows
+    translucent
+    nonsolid
+    deform flare parm3
+    {
+        blend add
+        map _quadratic
+        red parm0
+        green parm1
+        blue parm2
+        vertexColor
+    }
+}
 jkx/saber/hot_tip
 {
     translucent

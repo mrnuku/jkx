@@ -4231,10 +4231,11 @@ Converted Kejim NPCs can use their complete retail animation libraries.
 Armed humanoids retain separate ready and relaxed rifle poses, and Kyle
 can use the saber run and directional third-person crouch rolls.
 Kyle's three saber styles now play their own windups, swings and recoveries.
-The blade has a soft-edged bright core and a luminous tapered swing trail. It extends
-and retracts smoothly, follows the hilt during swings and
-lights nearby surfaces within 400 units at full extension, pulsing gently to
-the saber hum. Contact with walls can leave scorch
+The blade has a soft-edged bright core, a luminous tapered swing trail and a
+wide halo that brightens during swings. Set jkx_saberHaloSize to resize it
+or set it to 0 to turn it off. The blade extends and retracts smoothly and
+follows the hilt during swings. At full extension, it lights nearby surfaces
+within 400 units and pulses gently to the saber hum. Contact with walls can leave scorch
 marks and play the original Outcast sounds. The saber update changes the
 JKX save format and requires a new game. Use the jkx_saberColor console setting
 to try any of the six Outcast blade colors.
