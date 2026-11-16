@@ -886,7 +886,7 @@ public:
 	bool TryJKXSaberGuard( const idVec3 &incoming, idVec3 &outgoing );
 	bool TryJKXSaberMeleeParry( idActor &attacker );
 	void StartJKXUsePose( );
-	bool StartJKXSaberAttackPose( int animation );
+	bool StartJKXSaberAttackPose( int animation, int blendMsec = 0, bool fullBody = false, int previousAttack = 0 );
 	void StopJKXSaberAttackPose( int animation );
 	int						GetCurrentWeapon	( void ) const;
 

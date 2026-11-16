@@ -34,7 +34,8 @@ public:
 		hits.Clear( );
 	}
 
-	void Sample( idPlayer &owner, int rank, const idVec3 &base, const idMat3 &socketAxis, const char *damage ) {
+	void Sample( idPlayer &owner, int rank, const idVec3 &base, const idVec3 &tip, const char *damage,
+				 float damageScale, bool phaseWindow ) {
 		if ( !gameLocal.isNewFrame || gameLocal.isClient || gameLocal.isMultiplayer ) {
 			return;
 		}
@@ -43,15 +44,14 @@ public:
 			Cancel( );
 			return;
 		}
-		const idVec3 tip = base - socketAxis[ 0 ] * SABER_BLADE_LENGTH;
-		if ( SaberDamageWindow( gameLocal.time - started, duration ) && damage[ 0 ] != '\0' ) {
+		if ( ( !phaseWindow || SaberDamageWindow( gameLocal.time - started, duration ) ) && damage[ 0 ] != '\0' ) {
 			// A world obstacle between the owner and a clipping weapon socket
 			// must not turn a visible swing into damage through that obstacle.
 			trace_t clearance;
 			gameLocal.TracePoint( &owner, clearance, owner.GetPhysics( )->GetAbsBounds( ).GetCenter( ), base,
 								  MASK_SOLID, &owner );
 			if ( clearance.fraction == 1.0f ) {
-				strike_t strike = { owner, *this, damage };
+				strike_t strike = { owner, *this, damage, damageScale };
 				TraceSaberSweep( base, tip, oldBase, oldTip, previous, strike );
 				if ( !IsActive( ) ) {
 					return;
@@ -95,6 +95,7 @@ private:
 		idPlayer	   &owner;
 		saberOffense_t &swing;
 		const char	   *damage;
+		float			damageScale;
 
 		bool operator( )( const idVec3 &base, const idVec3 &tip ) {
 			if ( swing.hits.Num( ) == MAX_HITS ) {
@@ -128,7 +129,7 @@ private:
 				swing.Cancel( );
 				return false;
 			}
-			target->Damage( &owner, &owner, ( tip - base ).ToNormal( ), damage, 1.0f, INVALID_JOINT );
+			target->Damage( &owner, &owner, ( tip - base ).ToNormal( ), damage, damageScale, INVALID_JOINT );
 			return true;
 		}
 	};

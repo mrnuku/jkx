@@ -404,3 +404,42 @@ converted callback. The effect rendered at the authored origin without
 the earlier missing-target warning. The installed map received only the
 new point-effect entity. Its existing compiled geometry and light grid
 were retained.
+
+## Kejim saber combat and presentation
+
+Outcast's `bg_pmove.cpp` and `bg_panimate.cpp` provide the attack-quadrant
+selection, linked animation names and eligibility conditions for the special
+moves. `wp_saber.cpp` assigns no base damage to an active blade at rest.
+`cg_players.cpp` supplies the wall contact behavior and the reference timing
+for visible blade travel. JKX plays the converted retail clips through the
+SDK animator and traces the blade from the bound hilt. Idle contact produces
+feedback without dealing damage. Transition damage uses a reduced native
+scale. The current implementation still applies one hit per target per move
+and uses the JKX damage definitions and simplified momentum rules.
+
+The Windows Release sweep fixture passed. A separate 1920×1080 Kejim Post run
+used the quiet profile, skipped cinematics and removed unrelated actors.
+It exercised first- and third-person ignition and retraction, the fast lunge,
+medium attack chains, strong transitions, recovery and wall contact. The
+converter exported six retail impact clips, and the engine loaded the wall
+sound during play. A save made during a medium attack loaded and redrew the
+blade with the new JKX save layout. Retest natural saber acquisition, rear
+attacks, both medium flips, the strong leap, actor hit reactions, retail damage
+values and the precise restored frame separately. Older JKX saves use an
+incompatible layout.
+
+The saber point light follows the visible blade midpoint. Its radius ramps
+from 32 to 400 units during extension, using the charging-weapon falloff
+texture. The moving light retains the saber's shadowless behavior. The staged
+`jkx_saber_hum.wav` contains 38,058 mono
+samples at 22,050 Hz. A Hann-windowed FFT put its strongest tone near 92.9 Hz.
+A second FFT of the mean-subtracted RMS envelope, calculated in 44-sample
+blocks, peaked near 16.7 Hz. The light material uses that amplitude pulse for
+±4% brightness variation. At the crest, the blue light blends 25% toward
+white. The saber core stays white and the other light colors keep their hue.
+
+
+First person uses a camera-relative copy of the animated hilt, with a raised
+grip and an inward cant. The blade and its trail follow that pose. Collision,
+damage and the light source still use the third-person hand socket. The
+presented blade also clips against walls in the first-person view.

@@ -40,33 +40,22 @@ struct tracer_t {
 };
 
 int main( ) {
-	struct directionCase_t {
-		int			forward;
-		int			right;
-		bool		parity;
-		const char *clip;
-	};
-
-	const directionCase_t cases[] = { { -127, -127, false, "BOTH_A1_BL_TR" }, { -127, 127, false, "BOTH_A1_BR_TL" },
-									  { -127, 0, false, "BOTH_A1_BR_TL" },	  { 127, -127, false, "BOTH_A1_TL_BR" },
-									  { 127, 127, false, "BOTH_A1_TR_BL" },	  { 127, 0, false, "BOTH_A1_T__B_" },
-									  { 0, -127, false, "BOTH_A1__L__R" },	  { 0, 127, false, "BOTH_A1__R__L" },
-									  { 0, 0, false, "BOTH_A1__R__L" },		  { 0, 0, true, "BOTH_A1__L__R" } };
-	for ( const directionCase_t &entry : cases ) {
-		if ( std::strcmp( jkx::SaberDirectionalClip( entry.forward, entry.right, entry.parity ), entry.clip ) != 0 ) {
-			return 6;
-		}
+	using namespace jkx;
+	if ( SaberStrikeDirection( 127, 127, SABER_R ) != SABER_TL ||
+		 SaberStrikeDirection( 127, -127, SABER_R ) != SABER_TR ||
+		 SaberStrikeDirection( -127, 127, SABER_R ) != SABER_BL ||
+		 SaberStrikeDirection( -127, -127, SABER_R ) != SABER_BR ||
+		 SaberStrikeDirection( 0, 127, SABER_R ) != SABER_L || SaberStrikeDirection( 0, -127, SABER_R ) != SABER_R ||
+		 SaberStrikeDirection( -127, 0, SABER_R ) != SABER_T || SaberStrikeDirection( 0, 0, SABER_L ) != SABER_L ||
+		 SaberStrikeEnd( SABER_T ) != SABER_B || SaberStrikeEnd( SABER_TR ) != SABER_BL ||
+		 std::strcmp( SaberQuadrantName( SABER_R ), "_R" ) != 0 ) {
+		return 6;
 	}
-	for ( int style = 2; style <= 3; ++style ) {
-		for ( const directionCase_t &entry : cases ) {
-			char expected[ 16 ];
-			std::strcpy( expected, entry.clip );
-			expected[ 6 ] = char( '0' + style );
-			if ( std::strcmp( jkx::SaberDirectionalClip( entry.forward, entry.right, entry.parity, style ),
-							  expected ) != 0 ) {
-				return 7;
-			}
-		}
+	const float partial = SaberBladeLengthAt( 0, true, 250, 1000 );
+	if ( partial != 10.0f || SaberBladeLengthAt( partial, false, 0, 300 ) != partial ||
+		 SaberBladeLengthAt( partial, false, 75, 300 ) != 0 ||
+		 SaberBladeLengthAt( partial, true, 2000, 1000 ) != SABER_BLADE_LENGTH ) {
+		return 7;
 	}
 	if ( std::strcmp( jkx::SaberStyleDamageDef( 1 ), "jkx_damage_saber_1" ) != 0 ||
 		 std::strcmp( jkx::SaberStyleDamageDef( 2 ), "jkx_damage_saber_2" ) != 0 ||

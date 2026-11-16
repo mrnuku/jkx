@@ -7783,6 +7783,9 @@ and a packed source-grid writer remain open.
   zero damage at rank zero and one 40-point hit during a rank-one slash.
   Campaign loadout, windup and recovery, pickup, defense, throw and
   mid-swing save qualification remain open.
+  The saber presentation update uses authored windups, strike transitions
+  and returns across all three styles. See the [Kejim saber qualification](jkx-sp-parity.md#kejim-saber-combat-and-presentation)
+  for the tested moves and remaining campaign and damage checks.
   Frame-enabled usable brushes now run
   translated activation callbacks and dispatch their linked output. The
   Release fixture activated a panel twice and verified callback counts,

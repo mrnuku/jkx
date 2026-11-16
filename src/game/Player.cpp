@@ -11370,7 +11370,7 @@ void idPlayer::UpdateAnimState( ) {
 	for ( int index = 0; index < 2; ++index ) {
 		const int  channel		= channels[ index ];
 		const bool torsoChannel = channel == ANIMCHANNEL_TORSO;
-		if ( torsoChannel && ( torsoAnim.Disabled( ) || usePose != NULL ) ) {
+		if ( torsoChannel ? ( torsoAnim.Disabled( ) || usePose != NULL ) : legsAnim.Disabled( ) ) {
 			continue;
 		}
 		const int  animation = animator.GetAnim( clips[ index ] );
@@ -15889,19 +15889,29 @@ bool idPlayer::TryJKXSaberMeleeParry( idActor &attacker ) {
 	return true;
 }
 
-bool idPlayer::StartJKXSaberAttackPose( int animation ) {
+bool idPlayer::StartJKXSaberAttackPose( int animation, int blendMsec, bool fullBody, int previousAttack ) {
 	const idDeclModelDef *model = animator.ModelDef( );
-	if ( !IsJK2ForceWorld( ) || health <= 0 || animation == 0 || torsoAnim.Disabled( ) || model == NULL ||
-		 model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) == 0 ) {
+	const idAnimBlend	 *pose	= animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	if ( !IsJK2ForceWorld( ) || health <= 0 || animation == 0 || model == NULL ||
+		 model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) == 0 ||
+		 ( torsoAnim.Disabled( ) && ( previousAttack == 0 || pose == NULL || pose->AnimNum( ) != previousAttack ) ) ) {
 		return false;
 	}
 	torsoAnim.Disable( );
-	animator.PlayAnim( ANIMCHANNEL_TORSO, animation, gameLocal.time, 0 );
+	animator.PlayAnim( ANIMCHANNEL_TORSO, animation, gameLocal.time, blendMsec );
+	if ( fullBody ) {
+		legsAnim.Disable( );
+		animator.PlayAnim( ANIMCHANNEL_LEGS, animation, gameLocal.time, blendMsec );
+	}
 	return true;
 }
 
 void idPlayer::StopJKXSaberAttackPose( int animation ) {
 	const idAnimBlend *pose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	const idAnimBlend *legPose = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( legsAnim.Disabled( ) && legPose != NULL && legPose->AnimNum( ) == animation ) {
+		legsAnim.Enable( 2 );
+	}
 	if ( torsoAnim.Disabled( ) ) {
 		torsoAnim.Enable( 2 );
 		if ( health > 0 && pose != NULL && pose->AnimNum( ) == animation ) {
