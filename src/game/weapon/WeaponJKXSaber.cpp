@@ -13,6 +13,9 @@ static idCVar jkx_saberColor( "jkx_saberColor", "default", CVAR_GAME | CVAR_ARCH
 static idCVar jkx_saberHaloSize( "jkx_saberHaloSize", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT,
 								 "scale the saber's optical halo: 0 off, 1 default", 0.0f, 2.5f );
 
+static idCVar jkx_saberStreakSize( "jkx_saberStreakSize", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT,
+								   "scale the saber's horizontal flare: 0 off, 1 default", 0.0f, 2.5f );
+
 class rvWeaponJKXSaber : public rvWeapon {
 public:
 	CLASS_PROTOTYPE( rvWeaponJKXSaber );
@@ -36,8 +39,12 @@ private:
 	void ClearFirstPersonHilt( );
 	void PresentBladeLight( const idVec3 &origin, float extension, const idVec3 &tint, bool blue );
 	void ClearBladeLight( );
-	void PresentBladeHalo( const idVec3 &base, const idVec3 &tip, const idVec3 &tint, bool firstPerson );
+	void PresentBladeHalo( const idVec3 &base, const idVec3 &tip, const idVec3 &tint, const renderView_t &view,
+						   bool firstPerson );
 	void ClearBladeHalo( );
+	void PresentBladeStreak( const idVec3 &base, const idVec3 &tip, const idVec3 &tint, const renderView_t &view,
+							 bool firstPerson );
+	void ClearBladeStreak( );
 	void ClearBlade( bool playOff );
 	float CurrentBladeLength( ) const;
 	void SetBladeTravel( bool extend );
@@ -76,6 +83,7 @@ private:
 	idRenderModel		*haloModel			   = NULL;
 	float				 haloModelScale		   = 0.0f;
 	qhandle_t			 haloHandle			   = -1;
+	qhandle_t			 streakHandle		   = -1;
 	static constexpr int TRAIL_SAMPLES		   = 6;
 
 	struct trailPose_t {
@@ -299,6 +307,7 @@ void rvWeaponJKXSaber::ClearBladeLight( ) {
 void rvWeaponJKXSaber::ClearBlade( bool playOff ) {
 	ClearTrail( );
 	ClearBladeHalo( );
+	ClearBladeStreak( );
 	ClearBladeLight( );
 	bladeExtending = false;
 	travelLength   = 0.0f;
@@ -427,6 +436,7 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 	if ( !TraceBlade( base, tip, solid ) ) {
 		ClearTrail( );
 		ClearBladeHalo( );
+		ClearBladeStreak( );
 		return;
 	}
 	if ( bladeExtending && length > 0.0f && gameLocal.isNewFrame ) {
@@ -455,6 +465,7 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 		owner->spawnArgs.SetBool( "jkx_saber_rendered", false );
 		ClearBladeLight( );
 		ClearBladeHalo( );
+		ClearBladeStreak( );
 		ClearTrail( );
 		for ( int i = 0; i < 4; ++i ) {
 			if ( bladeHandles[ i ] != -1 ) {
@@ -524,7 +535,14 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 	if ( bladeExtending && gameLocal.isNewFrame ) {
 		PresentTrail( base, tip, trailMaterial, tint );
 	}
-	PresentBladeHalo( base, tip, tint, firstPerson );
+	if ( view != NULL && !g_perfTest_weaponNoFX.GetBool( ) && !owner->spectating && !gameLocal.inCinematic &&
+		 owner->GetPrivateCameraView( ) == NULL ) {
+		PresentBladeHalo( base, tip, tint, *view, firstPerson );
+		PresentBladeStreak( base, tip, tint, *view, firstPerson );
+	} else {
+		ClearBladeHalo( );
+		ClearBladeStreak( );
+	}
 	PresentBladeLight( lightOrigin, length / jkx::SABER_BLADE_LENGTH, tint, color == &palette[ 0 ] );
 	owner->spawnArgs.SetBool( "jkx_saber_rendered", true );
 	if ( cvarSystem->GetCVarBool( "developer" ) && firstSubmission ) {
@@ -540,22 +558,20 @@ void rvWeaponJKXSaber::ClearBladeHalo( ) {
 	}
 }
 
-void rvWeaponJKXSaber::PresentBladeHalo( const idVec3 &base, const idVec3 &tip, const idVec3 &tint, bool firstPerson ) {
+void rvWeaponJKXSaber::PresentBladeHalo( const idVec3 &base, const idVec3 &tip, const idVec3 &tint,
+										 const renderView_t &view, bool firstPerson ) {
 	const float scale = jkx_saberHaloSize.GetFloat( );
 	if ( scale <= 0.0f ) {
 		ClearBladeHalo( );
 		return;
 	}
-	const renderView_t *view	 = owner->GetRenderView( );
-	const idMaterial   *material = declManager->FindMaterial( "jkx/saber/blade_halo", false );
-	if ( view == NULL || material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ||
-		 g_perfTest_weaponNoFX.GetBool( ) || owner->spectating || gameLocal.inCinematic ||
-		 owner->GetPrivateCameraView( ) != NULL ) {
+	const idMaterial *material = declManager->FindMaterial( "jkx/saber/blade_halo", false );
+	if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ) {
 		ClearBladeHalo( );
 		return;
 	}
 	const idVec3 origin	   = ( base + tip ) * 0.5f;
-	const float	 viewDepth = ( origin - view->vieworg ) * view->viewaxis[ 0 ];
+	const float	 viewDepth = ( origin - view.vieworg ) * view.viewaxis[ 0 ];
 	if ( viewDepth <= 8.0f ) {
 		ClearBladeHalo( );
 		return;
@@ -588,11 +604,11 @@ void rvWeaponJKXSaber::PresentBladeHalo( const idVec3 &base, const idVec3 &tip, 
 	}
 
 	// Aim the flare quad at the view with its long edge along the blade.
-	const idVec3 normal = view->viewaxis[ 0 ];
+	const idVec3 normal = view.viewaxis[ 0 ];
 	const idVec3 blade	= tip - base;
 	idVec3		 along	= blade - normal * ( blade * normal );
 	if ( along.Normalize( ) < 0.01f ) {
-		along = view->viewaxis[ 2 ];
+		along = view.viewaxis[ 2 ];
 	}
 	idVec3 across;
 	across.Cross( along, normal );
@@ -623,6 +639,71 @@ void rvWeaponJKXSaber::PresentBladeHalo( const idVec3 &base, const idVec3 &tip, 
 		haloHandle = gameRenderWorld->AddEntityDef( &halo );
 	} else {
 		gameRenderWorld->UpdateEntityDef( haloHandle, &halo );
+	}
+}
+
+void rvWeaponJKXSaber::ClearBladeStreak( ) {
+	if ( streakHandle != -1 ) {
+		gameRenderWorld->FreeEntityDef( streakHandle );
+		streakHandle = -1;
+	}
+}
+
+void rvWeaponJKXSaber::PresentBladeStreak( const idVec3 &base, const idVec3 &tip, const idVec3 &tint,
+										   const renderView_t &view, bool firstPerson ) {
+	const float scale = jkx_saberStreakSize.GetFloat( );
+	if ( scale <= 0.0f ) {
+		ClearBladeStreak( );
+		return;
+	}
+	idVec3 toEye = view.vieworg - tip;
+	toEye.Normalize( );
+	idVec3		direction = tip - base;
+	const float extension = direction.Normalize( ) / jkx::SABER_BLADE_LENGTH;
+	const float alignment = direction * toEye;
+	const float depth	  = ( tip - view.vieworg ) * view.viewaxis[ 0 ];
+	if ( alignment <= 0.87f || depth <= 12.0f || extension < 0.15f ) {
+		ClearBladeStreak( );
+		return;
+	}
+	trace_t sight;
+	gameLocal.TracePoint( owner, sight, view.vieworg, tip, MASK_SOLID, owner );
+	const idMaterial *material = declManager->FindMaterial( "jkx/saber/blade_streak", false );
+	if ( sight.fraction < 1.0f || material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ) {
+		ClearBladeStreak( );
+		return;
+	}
+
+	const float	   cone		 = idMath::ClampFloat( 0.0f, 1.0f, ( alignment - 0.87f ) / 0.12f );
+	const float	   strength	 = cone * ( 0.55f + 0.45f * cone ) * extension;
+	const float	   baseWidth = Min( 52.0f + 72.0f * cone, depth * 1.25f );
+	const float	   width	 = Min( baseWidth * scale, depth * 2.5f );
+	const float	   height	 = width * 0.10f;
+	const idVec3   white( 1.0f, 1.0f, 1.0f );
+	const idVec3   color						   = ( tint + ( white - tint ) * 0.45f ) * strength;
+	renderEntity_t streak						   = { };
+	streak.entityNum							   = owner->entityNumber;
+	streak.origin								   = tip;
+	streak.axis									   = view.viewaxis;
+	streak.hModel								   = renderModelManager->FindModel( "_sprite" );
+	streak.customShader							   = material;
+	streak.bounds								   = idBounds( vec3_origin ).Expand( width * 0.5f );
+	streak.noShadow								   = true;
+	streak.allowSurfaceInViewID					   = firstPerson ? owner->entityNumber + 1 : 0;
+	streak.shaderParms[ SHADERPARM_RED ]		   = color.x;
+	streak.shaderParms[ SHADERPARM_GREEN ]		   = color.y;
+	streak.shaderParms[ SHADERPARM_BLUE ]		   = color.z;
+	streak.shaderParms[ SHADERPARM_ALPHA ]		   = 1.0f;
+	streak.shaderParms[ SHADERPARM_SPRITE_WIDTH ]  = width;
+	streak.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = height;
+	if ( streakHandle == -1 ) {
+		streakHandle = gameRenderWorld->AddEntityDef( &streak );
+		if ( cvarSystem->GetCVarBool( "developer" ) ) {
+			gameLocal.Printf( "JKX_SABER_STREAK camera=%s alignment=%.3f size=%.2f width=%.1f\n",
+							  firstPerson ? "first" : "third", double( alignment ), double( scale ), double( width ) );
+		}
+	} else {
+		gameRenderWorld->UpdateEntityDef( streakHandle, &streak );
 	}
 }
 

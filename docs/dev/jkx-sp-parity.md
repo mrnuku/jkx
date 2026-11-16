@@ -462,3 +462,9 @@ character size at full extension and brightens when the blade moves. The
 first-person intensity falls off near the camera. Kejim Post captures checked
 blue in both views and purple in third person. The archived jkx_saberHaloSize
 setting scales the halo from 0 (off) to 2.5, with 1 as the default.
+
+The camera-facing saber streak adds a narrow horizontal glow at the tip. It
+fades in when the blade points within about 30 degrees of the eye, peaks
+within about 8 degrees, and is blocked by solid geometry. The effect uses
+the selected saber color. The archived jkx_saberStreakSize setting ranges
+from 0 (off) to 2.5, with 1 as the default.

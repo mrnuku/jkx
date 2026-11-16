@@ -28,6 +28,27 @@ jkx/saber/blade_halo
         vertexColor
     }
 }
+jkx/saber/blade_streak
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        zeroClamp
+        map gfx/lights/round.tga
+        red parm0 * 0.45
+        green parm1 * 0.45
+        blue parm2 * 0.45
+    }
+    {
+        blend add
+        zeroClamp
+        map gfx/lights/round.tga
+        centerScale 1, 4
+        colored
+    }
+}
 jkx/saber/hot_tip
 {
     translucent
