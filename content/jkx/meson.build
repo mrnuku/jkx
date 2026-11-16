@@ -72,6 +72,7 @@ jkx_runtime_data = [
   ['def', 'sentry.def'],
   ['def', 'jkx_interrogator_runtime.def'],
   ['def', 'gonk.def'],
+  ['materials', 'jkx_charge_light.mtr'],
   ['def', 'jkx_probe_runtime.def'],
   ['guis/hud', 'remastered_objectives.rui'],
   ['guis/hud', 'remastered_objectives_strogg.rui'],

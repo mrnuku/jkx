@@ -461,6 +461,10 @@ the [development roadmap](../roadmap.md) for current scope.
 
 ## Change Log
 
+- In JKX, charging the Bryar, Bowcaster or DEMP2 lights the area around the
+  muzzle. The glow grows and flickers while held, casts shadows, and follows the
+  weapon in both camera modes. Set `g_jkxChargeLight 0` to turn it off.
+
 - The player guides and the package README are rewritten in plain language
   and corrected against 0.14.1. Menu paths name the new interface's tabs,
   several wrong defaults and menu routes are fixed, anything newer than 0.14.1
