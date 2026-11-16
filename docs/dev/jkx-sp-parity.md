@@ -436,10 +436,22 @@ samples at 22,050 Hz. A Hann-windowed FFT put its strongest tone near 92.9 Hz.
 A second FFT of the mean-subtracted RMS envelope, calculated in 44-sample
 blocks, peaked near 16.7 Hz. The light material uses that amplitude pulse for
 ±4% brightness variation. At the crest, the blue light blends 25% toward
-white. The saber core stays white and the other light colors keep their hue.
-
+white. The other point-light colors keep their hue.
 
 First person uses a camera-relative copy of the animated hilt, with a raised
 grip and an inward cant. The blade and its trail follow that pose. Collision,
 damage and the light source still use the third-person hand socket. The
 presented blade also clips against walls in the first-person view.
+
+The saber blade reuses the fixture-halo falloff across its width. Narrow
+core and edge layers give way to a wider, dimmer colored halo. The swing
+trail joins sampled poses with trapezoidal sections. The newest portion keeps
+a near-white center and a narrow colored rim. Older sections fade through the
+blade color within 20 ms. The beam and fresh trail blend their bright core
+20% toward the blade color. Kejim Post captures checked the ready blade and
+swings in both camera modes.
+
+Kyle's saber color can be previewed live through the archived
+jkx_saberColor console setting. It accepts blue, green, red, orange, yellow,
+purple and default. The default uses the player's authored color, with blue
+as the fallback. The same palette drives the beam, tip, trail and point light.

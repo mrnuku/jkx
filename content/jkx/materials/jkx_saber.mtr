@@ -1,22 +1,15 @@
-jkx/saber/hot_edge
+jkx/saber/blade_gradient
 {
     translucent
     noShadows
     twoSided
     {
         blend add
-        map _white
+        clamp
+        map _quadratic
+        // The fixture halo falloff runs along S. The beam is wide along T.
+        rotate 0.25
         colored
-    }
-}
-jkx/saber/hot_core
-{
-    translucent
-    noShadows
-    twoSided
-    {
-        blend add
-        map _white
     }
 }
 jkx/saber/hot_tip
@@ -28,6 +21,7 @@ jkx/saber/hot_tip
         blend add
         clamp
         map gfx/lights/round.tga
+        colored
     }
 }
 jkx/saber/hot_trail
@@ -38,6 +32,7 @@ jkx/saber/hot_trail
     {
         blend add
         map _white
+        rgb 1.1
         vertexColor
     }
 }
