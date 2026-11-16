@@ -349,7 +349,14 @@ public:
 	
 	// joints from models
 	qhandle_t jkxChargeSprite = -1;
+	qhandle_t	  jkxChargeLightHandle	= -1;
+	renderLight_t jkxChargeLight		= { };
+	bool		  jkxChargeLightClipped = false;
+	void ClearJKXChargeLight( );
+	void ClearJKXChargePresentation( );
 	void PresentJKXCharge( );
+	void PresentJKXChargeLight( const idVec3 &muzzle, bool firstPerson, int start, int fullChargeTime,
+								const idVec3 &color );
 	jointHandle_t					barrelJointView;
 	jointHandle_t					flashJointView;
 	jointHandle_t					ejectJointView;
