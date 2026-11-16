@@ -536,7 +536,10 @@ int MaterialFixtures( ) {
 		"textures/reset {{map tint.tga rgbGen const (1 0 0) rgbGen identity alphaGen const .25 alphaGen identity}}\n"
 		"textures/invalid {{map a.tga blendFunc gl_one gl_dst_color}}\n"
 		"textures/badcolor {{map a.tga rgbGen const ( 1 nan 0 )}}\n"
-		"textures/envonly {{map a.tga tcGen environment}}\n";
+		"textures/envonly {{map a.tga tcGen environment}}\n"
+		"textures/kejim/newfloor_kej {\n{map $lightmap}\n{map floor.tga blendFunc filter}\n"
+		"{map textures/kejim/env_newfloor_kej blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen const .25 tcGen "
+		"environment}\n}\n";
 	Check( source.Open( effects, sizeof( effects ) ), "effects source invalid" );
 	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.translucent && plan.noShadows &&
 			   plan.stages.Num( ) == 2 && plan.stages[ 0 ].blend == MATERIAL_CUSTOM && plan.nativeSpecular &&
@@ -565,6 +568,21 @@ int MaterialFixtures( ) {
 		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
 			   "invalid blend/color or environment-only material accepted" );
 	}
+	Check( PlanMaterial( source, 7, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].diffuse && plan.replacedEnvironmentStages == 0 &&
+			   strcmp( plan.nativeReflectionImage, "textures/kejim/env_newfloor_kej" ) == 0 &&
+			   plan.nativeReflectionGain == 63.0f / 255.0f,
+		   "Kejim floor did not retain its source reflection image and gain" );
+	const char	  *floorImages[] = { "textures/test/floor.tga", "textures/test/cube" };
+	materialFile_t floor;
+	Check( WriteMaterial( source, plan, "textures/test/floor", floorImages, 2, floor, settings, diagnostic ),
+		   "Kejim floor cubemap material did not export" );
+	floor.bytes.Append( 0 );
+	const char *floorText = reinterpret_cast<const char *>( floor.bytes.Ptr( ) );
+	Check( strstr( floorText, "blend diffusemap" ) != NULL &&
+			   strstr( floorText, "blend add\ntexgen reflect\ncubeMap \"textures/test/cube\"" ) != NULL &&
+			   strstr( floorText, "blend specularmap" ) == NULL,
+		   "Kejim floor cubemap stage replaced the lit base or retained the white specular approximation" );
 	const unsigned char numbers[] = "numbers { values +.25 -2e-1 1e128 nan 1e+ 0x1 1,2 . }";
 	Check( source.Open( numbers, sizeof( numbers ) ), "numeric source invalid" );
 	const int firstNumber = source.Directive( 0 )->firstToken + 1;

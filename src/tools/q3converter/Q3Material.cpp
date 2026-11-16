@@ -753,6 +753,8 @@ void materialPlan_t::Clear( ) {
 	for ( int i = 0; i < 3; ++i ) {
 		specularColor[ i ] = 0.1f;
 	}
+	nativeReflectionImage[ 0 ] = '\0';
+	nativeReflectionGain	   = 0;
 	replacedEnvironmentStages = 0;
 	enabledDetailStages		  = 0;
 	surface					 = nativeSurfaceProfile_t( );
@@ -802,7 +804,9 @@ static bool IsKejimPuzzleOverlay( const shaderView_t &source, int nameToken ) {
 	const char *const colors[] = { "red", "green", "blue" };
 	for ( const char *color : colors ) {
 		for ( int digit = 1; digit <= 3; ++digit ) {
-			if ( source.Equal( nameToken, va( "textures/kejim/%s_puzzle0%d", color, digit ) ) ) {
+			char shaderName[ 64 ];
+			idStr::snPrintf( shaderName, sizeof( shaderName ), "textures/kejim/%s_puzzle0%d", color, digit );
+			if ( source.Equal( nameToken, shaderName ) ) {
 				return true;
 			}
 		}
@@ -1153,7 +1157,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( stage.environment && stage.blend == MATERIAL_ADD && stage.modifierCount == 0 && !stage.animated &&
 			 !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE &&
 			 source.Equal( record->nameToken, "textures/tests/glass_security_border" ) &&
-			 idStr::Cmp( stage.image, "textures/tests/glass2" ) == 0 ) {
+			 strcmp( stage.image, "textures/tests/glass2" ) == 0 ) {
 			// Keep the faint reflection between glass attenuation and the printed alpha border.
 			// Native reflection texgen needs a cubemap, so sample the retail image with the pane UVs.
 			stage.environment = false;
@@ -1162,6 +1166,20 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				stage.color[ channel ] *= 0.8f;
 			}
 			++plan.approximations;
+		}
+		if ( stage.environment && kept > 0 && plan.nativeReflectionImage[ 0 ] == '\0' &&
+			 source.Equal( record->nameToken, "textures/kejim/newfloor_kej" ) &&
+			 idStr::Icmp( stage.image, "textures/kejim/env_newfloor_kej" ) == 0 && stage.blend == MATERIAL_ALPHA_ADD &&
+			 stage.constantAlpha && !stage.constantRgb && stage.frameCount == 1 && stage.modifierCount == 0 &&
+			 !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.vertexColor &&
+			 !stage.inverseVertexColor && !stage.glow && stage.alphaWave.kind == materialWave_t::NONE &&
+			 stage.rgbWave.kind == materialWave_t::NONE ) {
+			// Approximate the horizontal floor's 2D environment stage with a native reflection cubemap.
+			memcpy( plan.nativeReflectionImage, stage.image, strlen( stage.image ) + 1 );
+			plan.nativeReflectionGain = stage.color[ 3 ];
+			plan.nativeSpecular		  = false;
+			++plan.approximations;
+			continue;
 		}
 		if ( stage.environment ) {
 			if ( plan.sourceSprite || kept == 0 || stage.frameCount != 1 || plan.replacedEnvironmentStages != 0 ||
@@ -1363,8 +1381,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	diagnostic = materialDiagnostic_t( );
 	char checked[ 512 ];
 	const int imageCount = plan.sourceSky ? 6 : MaterialImageCount( plan );
+	const bool reflection = plan.nativeReflectionImage[ 0 ] != '\0';
 	if ( ( plan.sourceSprite && ( plan.sourceSky || plan.sourceWaveDeform || plan.implicitImage ) ) || imageCount < 0 ||
-		 resolvedCount < imageCount || !plan.valid ||
+		 resolvedCount < imageCount + int( reflection ) || !plan.valid ||
 		 ( plan.sourceSky ? plan.stages.Num( ) != 0 || settings.maximumStages < 1
 						  : !plan.sourcePortal && plan.stages.Num( ) < 1 ) ||
 		 ( plan.sourcePortal && ( !settings.boundWorldMirror || plan.sourceSky || plan.implicitImage ) ) ||
@@ -1373,6 +1392,10 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		 ( !plan.implicitImage && source.Shader( plan.sourceShader ) == NULL ) ||
 		 ( plan.implicitImage && ( plan.sourceShader != -1 || plan.stages.Num( ) != 1 ) ) ||
 		 !archiveView_t::Normalize( nativeName, checked ) ) {
+		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
+	}
+	if ( reflection && ( plan.sourceSky || resolvedImages[ imageCount ] == NULL ||
+						 !archiveView_t::Normalize( resolvedImages[ imageCount ], checked ) ) ) {
 		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 	}
 	char cubeRoot[ 512 ] = { 0 };
@@ -1873,6 +1896,11 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 			out.Text( resolvedImages[ imageOffset++ ] );
 			out.Text( invertCutout ? "\" )\n}\n" : "\"\n}\n" );
 		}
+	}
+	if ( reflection ) {
+		out.Text( "{\nblend add\ntexgen reflect\ncubeMap \"" );
+		out.Text( resolvedImages[ imageCount ] );
+		out.Text( "\"\n}\n" );
 	}
 	if ( settings.actorFill && plan.mountedGlowImage[ 0 ] == '\0' && !plan.translucent && !plan.sourceSprite &&
 		 !plan.sourceWaveDeform ) {

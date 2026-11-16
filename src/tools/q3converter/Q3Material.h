@@ -149,7 +149,9 @@ struct materialPlan_t {
 	float					sourceTessellationSize	  = -1;
 	bool					nativeSpecular			  = false;
 	float					specularColor[ 3 ]		  = { 0.1f, 0.1f, 0.1f };
-	int						replacedEnvironmentStages = 0;
+	char					nativeReflectionImage[ 512 ] = { 0 };
+	float					nativeReflectionGain		 = 0;
+	int						replacedEnvironmentStages	 = 0;
 	int						enabledDetailStages		  = 0;
 	idList<materialStage_t> stages;
 	nativeSurfaceProfile_t	surface;
