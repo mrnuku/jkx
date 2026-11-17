@@ -18,7 +18,7 @@
 #include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
-#include "src/game/JKXArsenalPickupPolicy.h"
+#include "src/game/ArsenalPickupPolicy.h"
 #include <math.h>
 
 using namespace q3converter;
@@ -799,8 +799,7 @@ static void TestNavigationObstacle( ) {
 	output.bytes.Append( 0 );
 	const char *map		 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *obstacle = strstr( map, "\"classname\" \"func_aas_obstacle\"\n\"name\" \"q3_navigation_obstacle_48\"" );
-	Check( obstacle != NULL &&
-			   strstr( obstacle, "\"start_on\" \"0\"\n\"jkx_source_targetname\" \"block_jan\"" ) != NULL &&
+	Check( obstacle != NULL && strstr( obstacle, "\"start_on\" \"0\"\n\"source_targetname\" \"block_jan\"" ) != NULL &&
 			   strstr( obstacle, "\"textures/editor/aasobstacle\"" ) != NULL,
 		   "navigation obstacle lost its source alias, inactive state or routing material" );
 
@@ -824,12 +823,12 @@ static void TestNavigationObstacle( ) {
 	const char *skin	= strstr( hallMap, "\"name\" \"q3_breakable_1772\"\n" );
 	Check( walkway != NULL && skin != NULL && walkway < skin &&
 			   strstr( walkway, "\"clipmodel\" \"q3_usable_clip_1\"" ) != NULL &&
-			   strstr( walkway, "\"solid\" \"1\"\n\"jkx_breakable\" \"1\"\n\"health\" \"0\"" ) != NULL &&
-			   strstr( walkway, "\"jkx_source_targetname\" \"walkway2\"" ) != NULL &&
+			   strstr( walkway, "\"solid\" \"1\"\n\"breakable\" \"1\"\n\"health\" \"0\"" ) != NULL &&
+			   strstr( walkway, "\"source_targetname\" \"walkway2\"" ) != NULL &&
 			   strstr( skin, "\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1\"\n"
-							 "\"jkx_breakable\" \"1\"\n\"health\" \"0\"" ) != NULL &&
-			   strstr( skin, "\"jkx_source_targetname\" \"bhall_brake\"" ) != NULL &&
-			   strstr( skin, "q3_usable_clip_1772" ) == NULL && strstr( walkway, "jkx_breakable_splash" ) == NULL,
+							 "\"breakable\" \"1\"\n\"health\" \"0\"" ) != NULL &&
+			   strstr( skin, "\"source_targetname\" \"bhall_brake\"" ) != NULL &&
+			   strstr( skin, "q3_usable_clip_1772" ) == NULL && strstr( walkway, "breakable_splash" ) == NULL,
 		   "hall collapse support aliases, activation-only health or independent collision changed" );
 	hallSupports[ 1 ].breakableHealth = 1;
 	testFile_t invalidHallOutput;
@@ -844,8 +843,8 @@ static void TestNavigationObstacle( ) {
 	Check( WriteCollisionMap( bsp, 0, glassOutput, settings, report ), "breakable glass export failed" );
 	glassOutput.bytes.Append( 0 );
 	const char *glassMap = reinterpret_cast<const char *>( glassOutput.bytes.Ptr( ) );
-	Check( strstr( glassMap, "\"fx_jkx_break\" \"effects/ambient/glass_shatter.fx\"" ) != NULL &&
-			   strstr( glassMap, "\"fx_jkx_break\" \"effects/explosions/surface/medium.fx\"" ) == NULL,
+	Check( strstr( glassMap, "\"fx_break\" \"effects/ambient/glass_shatter.fx\"" ) != NULL &&
+			   strstr( glassMap, "\"fx_break\" \"effects/explosions/surface/medium.fx\"" ) == NULL,
 		   "breakable glass lost its separate visual shatter effect" );
 
 	mapScriptRunner_t nondrawFloor = { };
@@ -858,8 +857,8 @@ static void TestNavigationObstacle( ) {
 	Check( WriteCollisionMap( bsp, 0, nondrawOutput, settings, report ), "nondraw floor receiver export failed" );
 	nondrawOutput.bytes.Append( 0 );
 	const char *nondraw	 = reinterpret_cast<const char *>( nondrawOutput.bytes.Ptr( ) );
-	const char *receiver = strstr( nondraw, "\"classname\" \"jkx_breakable\"\n\"name\" \"q3_breakable_1785\"" );
-	Check( receiver != NULL && strstr( receiver, "\"jkx_source_targetname\" \"hall_floor1\"" ) != NULL &&
+	const char *receiver = strstr( nondraw, "\"classname\" \"breakable\"\n\"name\" \"q3_breakable_1785\"" );
+	Check( receiver != NULL && strstr( receiver, "\"source_targetname\" \"hall_floor1\"" ) != NULL &&
 			   strstr( receiver, "\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"KeepContents\" \"1\"" ) != NULL &&
 			   strstr( receiver, "\"health\" \"0\"" ) != NULL && strstr( receiver, "\"model\"" ) == NULL &&
 			   strstr( receiver, "\"clipmodel\"" ) == NULL,
@@ -883,8 +882,8 @@ static void TestNavigationObstacle( ) {
 	const char *pipe	= strstr( pipeMap, "\"classname\" \"func_static\"\n\"name\" \"q3_usable_13\"\n"
 										   "\"model\" \"q3_usable_13\"\n\"q3_source_entity\" \"13\"\n" );
 	Check( pipe != NULL &&
-			   strstr( pipe, "\"jkx_source_targetname\" \"broken_pipes\"\n\"solid\" \"0\"\n"
-							 "\"jkx_toggle_actor_clip\" \"1\"\n\"hide\" \"1\"" ) != NULL &&
+			   strstr( pipe, "\"source_targetname\" \"broken_pipes\"\n\"solid\" \"0\"\n"
+							 "\"toggle_actor_clip\" \"1\"\n\"hide\" \"1\"" ) != NULL &&
 			   strstr( pipe, "/filtered_3\"" ) != NULL && strstr( pipe, "/opaque\"" ) == NULL,
 		   "broken pipes support lost source alias, start-off state or actor-only contents" );
 	pipeClip.toggleActorClipModel = 2;
@@ -905,7 +904,7 @@ static void TestNavigationObstacle( ) {
 	aimOutput.bytes.Append( 0 );
 	const char *aimMap = reinterpret_cast<const char *>( aimOutput.bytes.Ptr( ) );
 	Check( strstr( aimMap, "\"classname\" \"func_static\"\n\"name\" \"q3_aim_prop_138\"" ) != NULL &&
-			   strstr( aimMap, "\"jkx_source_targetname\" \"aim_at_door\"\n\"hide\" \"1\"\n\"solid\" \"0\"" ) != NULL &&
+			   strstr( aimMap, "\"source_targetname\" \"aim_at_door\"\n\"hide\" \"1\"\n\"solid\" \"0\"" ) != NULL &&
 			   strstr( aimMap, "\"origin\" \"344 -480 92\"" ) != NULL,
 		   "door aim marker lost its invisible non-solid alias or authored origin" );
 }
@@ -1020,8 +1019,8 @@ static void TestBaseCoolantHurt( ) {
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_133\"" ) != NULL &&
-			   strstr( map, "\"jkx_source_targetname\" \"c_hurt\"" ) != NULL &&
-			   strstr( map, "\"on\" \"1\"\n\"delay\" \"1\"\n\"def_damage\" \"jkx_damage_coolant\"" ) != NULL &&
+			   strstr( map, "\"source_targetname\" \"c_hurt\"" ) != NULL &&
+			   strstr( map, "\"on\" \"1\"\n\"delay\" \"1\"\n\"def_damage\" \"damage_coolant\"" ) != NULL &&
 			   strstr( map, "\"textures/common/trigmulti\"" ) != NULL,
 		   "Base coolant hazard must keep its alias, one-second damage interval and source brush" );
 
@@ -1034,12 +1033,12 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, generatorOutput, settings, report ), "Base generator hazard map export failed" );
 	generatorOutput.bytes.Append( 0 );
 	const char *generatorMap = reinterpret_cast<const char *>( generatorOutput.bytes.Ptr( ) );
-	Check( strstr( generatorMap, "\"jkx_source_targetname\" \"gen_hurt\"" ) != NULL &&
+	Check( strstr( generatorMap, "\"source_targetname\" \"gen_hurt\"" ) != NULL &&
 			   strstr( generatorMap,
-					   "\"delay\" \"0.5\"\n\"playerOnly\" \"1\"\n\"def_damage\" \"jkx_damage_generator_25\"" ) != NULL,
+					   "\"delay\" \"0.5\"\n\"playerOnly\" \"1\"\n\"def_damage\" \"damage_generator_25\"" ) != NULL,
 		   "Base generator hazard must retain its damage, cooldown and player-only filtering" );
 
-	Check( strstr( map, "jkx_walkway_hurt" ) == NULL && strstr( generatorMap, "jkx_walkway_hurt" ) == NULL &&
+	Check( strstr( map, "walkway_hurt" ) == NULL && strstr( generatorMap, "walkway_hurt" ) == NULL &&
 			   strstr( generatorMap, "\"on\" \"1\"" ) != NULL,
 		   "ordinary coolant or generator acquired the walkway-specific mode" );
 
@@ -1058,14 +1057,14 @@ static void TestBaseCoolantHurt( ) {
 	walkwayOutput.bytes.Append( 0 );
 	const char *walkwayMap	= reinterpret_cast<const char *>( walkwayOutput.bytes.Ptr( ) );
 	const char *first		= strstr( walkwayMap, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_19\"\n"
-												  "\"model\" \"q3_trigger_19\"\n\"jkx_brush_trigger\" \"1\"\n"
+												  "\"model\" \"q3_trigger_19\"\n\"brush_trigger\" \"1\"\n"
 												  "\"q3_source_entity\" \"19\"\n" );
 	const char *second		= strstr( walkwayMap, "\"classname\" \"trigger_hurt\"\n\"name\" \"q3_trigger_33\"\n"
-												  "\"model\" \"q3_trigger_33\"\n\"jkx_brush_trigger\" \"1\"\n"
+												  "\"model\" \"q3_trigger_33\"\n\"brush_trigger\" \"1\"\n"
 												  "\"q3_source_entity\" \"33\"\n" );
-	const char *policy		= "\"jkx_source_targetname\" \"ww_death\"\n\"jkx_source_script_targetname\" \"\"\n"
-							  "\"jkx_coolant_hurt\" \"1\"\n\"jkx_walkway_hurt\" \"1\"\n\"on\" \"0\"\n"
-							  "\"delay\" \"0\"\n\"def_damage\" \"jkx_damage_walkway\"\n";
+	const char *policy		= "\"source_targetname\" \"ww_death\"\n\"source_script_targetname\" \"\"\n"
+							  "\"coolant_hurt\" \"1\"\n\"walkway_hurt\" \"1\"\n\"on\" \"0\"\n"
+							  "\"delay\" \"0\"\n\"def_damage\" \"damage_walkway\"\n";
 	const char *firstPolicy = first != NULL ? strstr( first, policy ) : NULL;
 	const char *firstPlane	= first != NULL ? strstr( first, "( 1 0 0 -16 )" ) : NULL;
 	Check( first != NULL && second != NULL && first < second && firstPolicy != NULL && firstPolicy < second &&
@@ -1126,8 +1125,8 @@ static void TestBaseCoolantHurt( ) {
 				   "\"name\" \"q3_sun_0\"\n\"parallel\" \"1\"\n\"texture\" \"textures/jk2/sky_fixture/sun\"" ) !=
 				   NULL &&
 			   strstr( skyEntities, "\"name\" \"q3_sky_fill_17\"\n\"parallel\" \"1\"\n"
-									"\"texture\" \"lights/jk2/sky_fixture/jkx_surface_light_sky\"" ) != NULL &&
-			   strstr( skyDecl, "lights/jk2/sky_fixture/jkx_surface_light_sky\n{\nlightFalloffImage _white" ) != NULL,
+									"\"texture\" \"lights/jk2/sky_fixture/surface_light_sky\"" ) != NULL &&
+			   strstr( skyDecl, "lights/jk2/sky_fixture/surface_light_sky\n{\nlightFalloffImage _white" ) != NULL,
 		   "parallel sky fill changed the sun contract or lost its surface-light filter identity" );
 	skyWork = 2;
 	Check( !BuildSkySurfaceFill( sky, skyWorld, 510, skyRgb, settings.geometry.limits, skyWork, duplicate ),
@@ -1168,9 +1167,9 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, boundOutput, settings, report ), "bound surface projector export failed" );
 	boundOutput.bytes.Append( 0 );
 	const char *boundMap = reinterpret_cast<const char *>( boundOutput.bytes.Ptr( ) );
-	Check( strstr( boundMap, "\"damage\" \"25\"\n\"def_jkx_crush\" \"jkx_damage_tower_crush\"" ) != NULL,
+	Check( strstr( boundMap, "\"damage\" \"25\"\n\"def_crush\" \"damage_tower_crush\"" ) != NULL,
 		   "scripted tower mover lost its authored crush damage" );
-	Check( strstr( boundMap, "\"snd_jkx_move_start\" \"sound/fixture/start\"\n"
+	Check( strstr( boundMap, "\"snd_move_start\" \"sound/fixture/start\"\n"
 							 "\"snd_move\" \"sound/fixture/loop\"\n\"snd_stopped\" \"sound/fixture/stop\"" ) != NULL,
 		   "scripted mover lost its start, loop or stop sound" );
 	Check( strstr( boundMap, "\"name\" \"q3_surface_light_13414\"" ) != NULL &&
@@ -1220,8 +1219,8 @@ static void TestBaseCoolantHurt( ) {
 				   NULL &&
 			   strstr( instanceMap, "\"bind\" \"q3_mover_13\"\n\"noPrelight\" \"1\"\n\"origin\" \"42 576 -648\"" ) !=
 				   NULL &&
-			   strstr( instanceDecl, "jkx_surface_light_14_owner_12_xy.tga" ) != NULL &&
-			   strstr( instanceDecl, "jkx_surface_light_14_owner_13_z.tga" ) != NULL,
+			   strstr( instanceDecl, "surface_light_14_owner_12_xy.tga" ) != NULL &&
+			   strstr( instanceDecl, "surface_light_14_owner_13_z.tga" ) != NULL,
 		   "repeated emitter instance lost identity, bind, position or attenuation" );
 	mapSurfaceLight_t rampPair[ 2 ]		 = { light, light };
 	rampPair[ 1 ].sourceSurface			 = 13420;
@@ -1239,8 +1238,8 @@ static void TestBaseCoolantHurt( ) {
 	const char *firstBinding = strstr( refreshedMap, binding );
 	Check( secondLight != NULL && firstBinding != NULL && firstBinding < secondLight &&
 			   strstr( secondLight, binding ) != NULL &&
-			   strstr( refreshedMap, "lights/jk2/refresh_fixture/jkx_surface_light_13414" ) != NULL &&
-			   strstr( secondLight, "lights/jk2/refresh_fixture/jkx_surface_light_13420" ) != NULL,
+			   strstr( refreshedMap, "lights/jk2/refresh_fixture/surface_light_13414" ) != NULL &&
+			   strstr( secondLight, "lights/jk2/refresh_fixture/surface_light_13420" ) != NULL,
 		   "surface refresh lost the ordered pair, binding or namespaced materials" );
 	refreshedSettings.scriptRunnerCount = 0;
 	testFile_t orphanedLights;
@@ -1248,9 +1247,9 @@ static void TestBaseCoolantHurt( ) {
 		   "surface refresh accepted mover-bound projectors without a mover" );
 	testFile_t	 fullMaterials;
 	testFile_t	 surfaceMaterials;
-	const char	*expectedMaterial = "lights/jk2/fixture/jkx_surface_light_13414\n{\nzeroclamp\nlightFalloffImage "
-									"lights/jk2/fixture/jkx_surface_light_13414_z.tga\n{\nmap "
-									"lights/jk2/fixture/jkx_surface_light_13414_xy.tga\nzeroclamp\ncolored\n}\n}\n";
+	const char	*expectedMaterial = "lights/jk2/fixture/surface_light_13414\n{\nzeroclamp\nlightFalloffImage "
+									"lights/jk2/fixture/surface_light_13414_z.tga\n{\nmap "
+									"lights/jk2/fixture/surface_light_13414_xy.tga\nzeroclamp\ncolored\n}\n}\n";
 	const size_t expectedSize	  = strlen( expectedMaterial );
 	Check( WriteCollisionMaterials( fullMaterials, settings, report ) &&
 			   WriteSurfaceLightMaterials( surfaceMaterials, settings, report ) &&
@@ -1264,7 +1263,7 @@ static void TestBaseCoolantHurt( ) {
 	testFile_t	provisionalMap;
 	testFile_t	provisionalMaterial;
 	testFile_t	provisionalFullMaterials;
-	const char *expectedProvisional = "lights/jk2/fixture/jkx_surface_light_13414\n{\n"
+	const char *expectedProvisional = "lights/jk2/fixture/surface_light_13414\n{\n"
 									  "description \"JKX provisional surface projector\"\nzeroclamp\n"
 									  "lightFalloffImage _white\n{\nmap _white\nzeroclamp\ncolored\n}\n}\n";
 	const int	provisionalSize		= int( strlen( expectedProvisional ) );
@@ -1325,13 +1324,12 @@ static void TestBaseCoolantHurt( ) {
 	const char *dangerMap = reinterpret_cast<const char *>( dangerOutput.bytes.Ptr( ) );
 	Check( strstr( dangerMap, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_1392\"" ) != NULL &&
 			   strstr( dangerMap, "\"name\" \"q3_usable_clip_1392\"" ) != NULL &&
-			   strstr( dangerMap, "\"jkx_source_origin\" \"5288 576 -648\"" ) != NULL &&
-			   strstr( dangerMap, "\"jkx_mover_use_function\" \"jkx_icarus_danger_block_move\"" ) != NULL &&
-			   strstr( dangerMap,
-					   "\"jkx_source_parm1\" \"-16\"\n\"jkx_source_parm2\" \"0\"\n\"jkx_source_parm3\" \"32\"" ) !=
+			   strstr( dangerMap, "\"source_origin\" \"5288 576 -648\"" ) != NULL &&
+			   strstr( dangerMap, "\"mover_use_function\" \"icarus_danger_block_move\"" ) != NULL &&
+			   strstr( dangerMap, "\"source_parm1\" \"-16\"\n\"source_parm2\" \"0\"\n\"source_parm3\" \"32\"" ) !=
 				   NULL &&
-			   strstr( dangerMap, "\"jkx_source_targetname\" \"scenario1\"" ) != NULL &&
-			   strstr( dangerMap, "\"jkx_source_parm1\" \"1\"" ) != NULL,
+			   strstr( dangerMap, "\"source_targetname\" \"scenario1\"" ) != NULL &&
+			   strstr( dangerMap, "\"source_parm1\" \"1\"" ) != NULL,
 		   "danger-room source mover lost collision, immutable origin, callback or parameters" );
 	settings.scriptRunnerCount = 1;
 
@@ -1347,7 +1345,7 @@ static void TestBaseCoolantHurt( ) {
 		door.doorLip			= 8;
 		door.wait				= -1;
 		memcpy( door.targetName, "smalldoor", sizeof( "smalldoor" ) );
-		memcpy( door.doorTeam, "jkx_base_coolant_smalldoor", sizeof( "jkx_base_coolant_smalldoor" ) );
+		memcpy( door.doorTeam, "base_coolant_smalldoor", sizeof( "base_coolant_smalldoor" ) );
 	}
 	settings.scriptRunners	   = coolantDoors;
 	settings.scriptRunnerCount = 2;
@@ -1359,13 +1357,11 @@ static void TestBaseCoolantHurt( ) {
 	const char *member	   = strstr( coolantMap, "\"name\" \"q3_door_287\"" );
 	Check(
 		master != NULL && member != NULL && master < member && strstr( master, "\"movedir\" \"360\"" ) != NULL &&
-			strstr( master, "\"team\" \"jkx_base_coolant_smalldoor\"\n\"jkx_source_targetname\" \"smalldoor\"" ) !=
-				NULL &&
+			strstr( master, "\"team\" \"base_coolant_smalldoor\"\n\"source_targetname\" \"smalldoor\"" ) != NULL &&
 			strstr( member, "\"movedir\" \"180\"" ) != NULL && strstr( member, "\"wait\" \"-1\"" ) != NULL &&
-			strstr( member,
-					"\"no_touch\" \"1\"\n\"team\" \"jkx_base_coolant_smalldoor\"\n\"jkx_source_targetname\" \"\"" ) !=
+			strstr( member, "\"no_touch\" \"1\"\n\"team\" \"base_coolant_smalldoor\"\n\"source_targetname\" \"\"" ) !=
 				NULL &&
-			strstr( member, "\"jkx_source_targetname\" \"smalldoor\"" ) == NULL,
+			strstr( member, "\"source_targetname\" \"smalldoor\"" ) == NULL,
 		"coolant door halves must share a native team and expose the authored alias only on the master" );
 	settings.scriptRunnerCount = 1;
 
@@ -1387,7 +1383,7 @@ static void TestBaseCoolantHurt( ) {
 	Check( strstr( shutterMap, "\"classname\" \"func_door\"\n\"name\" \"q3_door_1515\"" ) != NULL &&
 			   strstr( shutterMap, "\"movedir\" \"-1\"\n\"speed\" \"20\"" ) != NULL &&
 			   strstr( shutterMap, "\"wait\" \"0\"\n\"toggle\" \"1\"\n\"locked\" \"0\"" ) != NULL &&
-			   strstr( shutterMap, "\"no_touch\" \"1\"\n\"jkx_source_targetname\" \"danger_turret_2\"" ) != NULL,
+			   strstr( shutterMap, "\"no_touch\" \"1\"\n\"source_targetname\" \"danger_turret_2\"" ) != NULL,
 		   "Base danger shutter lost its native toggle, direction, speed or activation alias" );
 
 	mapScriptRunner_t turrets[ 7 ] = { };
@@ -1433,32 +1429,30 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, turretOutput, settings, report ), "Base ceiling turret map export failed" );
 	turretOutput.bytes.Append( 0 );
 	const char *turretMap = reinterpret_cast<const char *>( turretOutput.bytes.Ptr( ) );
-	Check(
-		strstr( turretMap, "\"classname\" \"jkx_ceiling_turret\"\n\"name\" \"q3_ceiling_turret_1514\"" ) != NULL &&
-			strstr(
-				turretMap,
-				"\"jkx_source_targetname\" \"danger_turret_2\"\n\"jkx_turret_start_off\" \"1\"\n\"angle\" \"90\"" ) !=
-				NULL &&
-			strstr( turretMap, "\"classname\" \"jkx_ceiling_turret\"\n\"name\" \"q3_ceiling_turret_1528\"" ) != NULL &&
-			strstr( turretMap, "\"jkx_source_targetname\" \"danger_turret_3\"\n\"jkx_turret_start_off\" "
-							   "\"1\"\n\"angle\" \"270\"\n\"jkx_turret_radius\" \"1024\"" ) != NULL,
-		"Base ceiling turret groups lost original aliases, start state, radius or orientation" );
-	Check( strstr( turretMap, "\"classname\" \"jkx_ceiling_turret\"\n\"name\" \"q3_ceiling_turret_631\"" ) != NULL &&
-			   strstr( turretMap, "\"jkx_source_targetname\" \"turret2\"\n\"jkx_turret_start_off\" \"1\"\n"
-								  "\"angle\" \"90\"\n\"jkx_turret_radius\" \"825\"" ) != NULL,
+	Check( strstr( turretMap, "\"classname\" \"ceiling_turret\"\n\"name\" \"q3_ceiling_turret_1514\"" ) != NULL &&
+			   strstr( turretMap,
+					   "\"source_targetname\" \"danger_turret_2\"\n\"turret_start_off\" \"1\"\n\"angle\" \"90\"" ) !=
+				   NULL &&
+			   strstr( turretMap, "\"classname\" \"ceiling_turret\"\n\"name\" \"q3_ceiling_turret_1528\"" ) != NULL &&
+			   strstr( turretMap, "\"source_targetname\" \"danger_turret_3\"\n\"turret_start_off\" "
+								  "\"1\"\n\"angle\" \"270\"\n\"turret_radius\" \"1024\"" ) != NULL,
+		   "Base ceiling turret groups lost original aliases, start state, radius or orientation" );
+	Check( strstr( turretMap, "\"classname\" \"ceiling_turret\"\n\"name\" \"q3_ceiling_turret_631\"" ) != NULL &&
+			   strstr( turretMap, "\"source_targetname\" \"turret2\"\n\"turret_start_off\" \"1\"\n"
+								  "\"angle\" \"90\"\n\"turret_radius\" \"825\"" ) != NULL,
 		   "Base passage turret lost its delayed relay alias or authored radius" );
 	Check( strstr( turretMap, "\"name\" \"q3_ceiling_turret_1511\"" ) != NULL &&
-			   strstr( turretMap, "\"jkx_source_targetname\" \"\"\n\"jkx_turret_start_off\" \"0\"\n"
-								  "\"angle\" \"315\"\n\"jkx_turret_radius\" \"1024\"\n"
-								  "\"jkx_turret_protected_team\" \"-1\"" ) != NULL,
+			   strstr( turretMap, "\"source_targetname\" \"\"\n\"turret_start_off\" \"0\"\n"
+								  "\"angle\" \"315\"\n\"turret_radius\" \"1024\"\n"
+								  "\"turret_protected_team\" \"-1\"" ) != NULL,
 		   "Base neutral turret lost its initial state or neutral target policy" );
 	Check( strstr( turretMap, "\"name\" \"q3_ceiling_turret_268\"" ) != NULL &&
-			   strstr( turretMap, "\"jkx_source_targetname\" \"hall_turret\"\n\"jkx_turret_start_off\" \"0\"" ) != NULL,
+			   strstr( turretMap, "\"source_targetname\" \"hall_turret\"\n\"turret_start_off\" \"0\"" ) != NULL,
 		   "Base hall turret lost its initial state or switch alias" );
 	Check( strstr( turretMap, "\"name\" \"q3_ceiling_turret_275\"" ) != NULL &&
-			   strstr( turretMap, "\"jkx_turret_radius\" \"512\"\n\"jkx_spawn_excluded_skills\" \"1\"" ) != NULL &&
+			   strstr( turretMap, "\"turret_radius\" \"512\"\n\"spawn_excluded_skills\" \"1\"" ) != NULL &&
 			   strstr( turretMap, "\"name\" \"q3_usable_167\"" ) != NULL &&
-			   strstr( turretMap, "\"jkx_anim_end\" \"0\"\n\"jkx_source_targetname\" \"sec3_turrets\"" ) != NULL,
+			   strstr( turretMap, "\"anim_end\" \"0\"\n\"source_targetname\" \"sec3_turrets\"" ) != NULL,
 		   "Post turret lost its skill exclusion or displaced a separate alias recipient" );
 	settings.scriptRunnerCount = 1;
 
@@ -1471,23 +1465,22 @@ static void TestBaseCoolantHurt( ) {
 	crystalGuard.origin[ 1 ]			  = -1076;
 	crystalGuard.origin[ 2 ]			  = -168;
 	memcpy( crystalGuard.targetName, "crystal_enemies", sizeof( "crystal_enemies" ) );
-	memcpy( crystalGuard.actorSpawnDef, "jkx_stormtrooper", sizeof( "jkx_stormtrooper" ) );
-	memcpy( crystalGuard.actorAngerFunction, "jkx_icarus_test_anger", sizeof( "jkx_icarus_test_anger" ) );
+	memcpy( crystalGuard.actorSpawnDef, "stormtrooper", sizeof( "stormtrooper" ) );
+	memcpy( crystalGuard.actorAngerFunction, "icarus_test_anger", sizeof( "icarus_test_anger" ) );
 	settings.scriptRunners = &crystalGuard;
 	testFile_t crystalGuardOutput;
 	Check( WriteCollisionMap( bsp, 0, crystalGuardOutput, settings, report ), "Base crystal guard export failed" );
 	crystalGuardOutput.bytes.Append( 0 );
 	const char *crystalGuardMap = reinterpret_cast<const char *>( crystalGuardOutput.bytes.Ptr( ) );
 	Check( strstr( crystalGuardMap,
-				   "\"classname\" \"jkx_combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_190\"" ) != NULL &&
+				   "\"classname\" \"combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_190\"" ) != NULL &&
 			   strstr( crystalGuardMap,
-					   "\"jkx_source_targetname\" \"crystal_enemies\"\n\"jkx_spawn_excluded_skills\" \"2\"" ) != NULL &&
-			   strstr( crystalGuardMap,
-					   "\"def_jkx_spawn_actor\" \"jkx_stormtrooper\"\n"
-					   "\"jkx_anger_function\" \"jkx_icarus_test_anger\"\n\"angle\" \"360\"" ) != NULL &&
-			   strstr( crystalGuardMap,
-					   "\"jkx_source_origin\" \"-4284 -1076 -168\"\n\"origin\" \"-4284 -1076 -192\"" ) != NULL &&
-			   strstr( crystalGuardMap, "\"jkx_spawn_actor_alias\"" ) == NULL,
+					   "\"source_targetname\" \"crystal_enemies\"\n\"spawn_excluded_skills\" \"2\"" ) != NULL &&
+			   strstr( crystalGuardMap, "\"def_spawn_actor\" \"stormtrooper\"\n"
+										"\"anger_function\" \"icarus_test_anger\"\n\"angle\" \"360\"" ) != NULL &&
+			   strstr( crystalGuardMap, "\"source_origin\" \"-4284 -1076 -168\"\n\"origin\" \"-4284 -1076 -192\"" ) !=
+				   NULL &&
+			   strstr( crystalGuardMap, "\"spawn_actor_alias\"" ) == NULL,
 		   "Base crystal guard lost source identity, difficulty gating, or native feet offset" );
 
 	mapScriptRunner_t parameterGuard = { };
@@ -1497,7 +1490,7 @@ static void TestBaseCoolantHurt( ) {
 	parameterGuard.actorSpawnPatrol	 = true;
 	parameterGuard.numericParmCount	 = 3;
 	parameterGuard.numericParms[ 2 ] = 0;
-	memcpy( parameterGuard.actorSpawnDef, "jkx_stormtrooper", sizeof( "jkx_stormtrooper" ) );
+	memcpy( parameterGuard.actorSpawnDef, "stormtrooper", sizeof( "stormtrooper" ) );
 	memcpy( parameterGuard.actorNavParameter, "investigate_upper", sizeof( "investigate_upper" ) );
 	memcpy( parameterGuard.actorSecondNavParameter, "investigate_upper1", sizeof( "investigate_upper1" ) );
 	memcpy( parameterGuard.relayTarget, "test_death_counter", sizeof( "test_death_counter" ) );
@@ -1506,20 +1499,20 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, parameterOutput, settings, report ), "parameter guard export failed" );
 	parameterOutput.bytes.Append( 0 );
 	const char *parameterMap = reinterpret_cast<const char *>( parameterOutput.bytes.Ptr( ) );
-	Check( strstr( parameterMap, "\"jkx_source_parm1\" \"investigate_upper\"" ) != NULL &&
-			   strstr( parameterMap, "\"jkx_source_parm2\" \"investigate_upper1\"" ) != NULL &&
-			   strstr( parameterMap, "\"jkx_source_parm3\" \"0\"" ) != NULL &&
-			   strstr( parameterMap, "\"jkx_spawn_on_start\" \"1\"\n\"jkx_spawn_patrol\" \"1\"\n" ) != NULL &&
-			   strstr( parameterMap, "\"jkx_source_death_target\" \"test_death_counter\"" ) != NULL &&
-			   strstr( parameterMap, "\"jkx_actor_use_function\"" ) == NULL,
+	Check( strstr( parameterMap, "\"source_parm1\" \"investigate_upper\"" ) != NULL &&
+			   strstr( parameterMap, "\"source_parm2\" \"investigate_upper1\"" ) != NULL &&
+			   strstr( parameterMap, "\"source_parm3\" \"0\"" ) != NULL &&
+			   strstr( parameterMap, "\"spawn_on_start\" \"1\"\n\"spawn_patrol\" \"1\"\n" ) != NULL &&
+			   strstr( parameterMap, "\"source_death_target\" \"test_death_counter\"" ) != NULL &&
+			   strstr( parameterMap, "\"actor_use_function\"" ) == NULL,
 		   "actor spawn without use callback lost its nav, explicit zero wait, or death target" );
 	parameterGuard.numericParms[ 2 ] = 2000;
 	testFile_t twoGoalOutput;
 	Check( WriteCollisionMap( bsp, 0, twoGoalOutput, settings, report ), "two-goal reinforcement export failed" );
 	twoGoalOutput.bytes.Append( 0 );
 	const char *twoGoalMap = reinterpret_cast<const char *>( twoGoalOutput.bytes.Ptr( ) );
-	Check( strstr( twoGoalMap, "\"jkx_source_parm2\" \"investigate_upper1\"" ) != NULL &&
-			   strstr( twoGoalMap, "\"jkx_source_parm3\" \"2000\"" ) != NULL,
+	Check( strstr( twoGoalMap, "\"source_parm2\" \"investigate_upper1\"" ) != NULL &&
+			   strstr( twoGoalMap, "\"source_parm3\" \"2000\"" ) != NULL,
 		   "two-goal reinforcement lost its second goal or authored delay" );
 
 	memcpy( parameterGuard.actorThirdNavParameter, "investigate_upper2", sizeof( "investigate_upper2" ) );
@@ -1529,8 +1522,8 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, threeGoalOutput, settings, report ), "three-goal patrol export failed" );
 	threeGoalOutput.bytes.Append( 0 );
 	const char *threeGoalMap = reinterpret_cast<const char *>( threeGoalOutput.bytes.Ptr( ) );
-	Check( strstr( threeGoalMap, "\"jkx_source_parm3\" \"investigate_upper2\"" ) != NULL &&
-			   strstr( threeGoalMap, "\"jkx_source_parm4\" \"4000\"" ) != NULL,
+	Check( strstr( threeGoalMap, "\"source_parm3\" \"investigate_upper2\"" ) != NULL &&
+			   strstr( threeGoalMap, "\"source_parm4\" \"4000\"" ) != NULL,
 		   "three-goal patrol lost its final goal or fourth parameter" );
 	parameterGuard.actorThirdNavParameter[ 0 ]	= '\0';
 	parameterGuard.actorSecondNavParameter[ 0 ] = '\0';
@@ -1541,9 +1534,9 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, oneGoalOutput, settings, report ), "one-goal reinforcement export failed" );
 	oneGoalOutput.bytes.Append( 0 );
 	const char *oneGoalMap = reinterpret_cast<const char *>( oneGoalOutput.bytes.Ptr( ) );
-	Check( strstr( oneGoalMap, "\"jkx_spawn_excluded_skills\" \"3\"" ) != NULL &&
-			   strstr( oneGoalMap, "\"jkx_source_parm2\" \"3250\"" ) != NULL &&
-			   strstr( oneGoalMap, "\"jkx_source_parm3\"" ) == NULL,
+	Check( strstr( oneGoalMap, "\"spawn_excluded_skills\" \"3\"" ) != NULL &&
+			   strstr( oneGoalMap, "\"source_parm2\" \"3250\"" ) != NULL &&
+			   strstr( oneGoalMap, "\"source_parm3\"" ) == NULL,
 		   "one-goal reinforcement lost its skill mask or moved its delay to the wrong slot" );
 
 	mapScriptRunner_t labMiner = { };
@@ -1551,9 +1544,8 @@ static void TestBaseCoolantHurt( ) {
 	labMiner.actorSpawnCombat  = true;
 	memcpy( labMiner.targetName, "lab_miners", sizeof( "lab_miners" ) );
 	memcpy( labMiner.scriptTargetName, "miner2", sizeof( "miner2" ) );
-	memcpy( labMiner.actorSpawnDef, "jkx_base_lab_miner", sizeof( "jkx_base_lab_miner" ) );
-	memcpy( labMiner.actorSpawnFunction, "jkx_icarus_base_lab_miner_crouch",
-			sizeof( "jkx_icarus_base_lab_miner_crouch" ) );
+	memcpy( labMiner.actorSpawnDef, "base_lab_miner", sizeof( "base_lab_miner" ) );
+	memcpy( labMiner.actorSpawnFunction, "icarus_base_lab_miner_crouch", sizeof( "icarus_base_lab_miner_crouch" ) );
 	memcpy( labMiner.sourceScript, "scripts/kejim_base/ambush_crouch.ibi",
 			sizeof( "scripts/kejim_base/ambush_crouch.ibi" ) );
 	settings.scriptRunners = &labMiner;
@@ -1561,9 +1553,9 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, labMinerOutput, settings, report ), "Base lab miner export failed" );
 	labMinerOutput.bytes.Append( 0 );
 	const char *labMinerMap = reinterpret_cast<const char *>( labMinerOutput.bytes.Ptr( ) );
-	Check( strstr( labMinerMap, "\"jkx_source_targetname\" \"lab_miners\"" ) != NULL &&
-			   strstr( labMinerMap, "\"jkx_spawn_actor_alias\" \"miner2\"" ) != NULL &&
-			   strstr( labMinerMap, "\"jkx_spawn_function\" \"jkx_icarus_base_lab_miner_crouch\"" ) != NULL,
+	Check( strstr( labMinerMap, "\"source_targetname\" \"lab_miners\"" ) != NULL &&
+			   strstr( labMinerMap, "\"spawn_actor_alias\" \"miner2\"" ) != NULL &&
+			   strstr( labMinerMap, "\"spawn_function\" \"icarus_base_lab_miner_crouch\"" ) != NULL,
 		   "Base lab miner lost source dispatch, spawned actor alias or authored callback" );
 
 	mapScriptRunner_t bridgeCrate = { };
@@ -1573,8 +1565,8 @@ static void TestBaseCoolantHurt( ) {
 	bridgeCrate.origin[ 0 ]		  = -620;
 	bridgeCrate.origin[ 1 ]		  = -1876;
 	bridgeCrate.origin[ 2 ]		  = 136;
-	memcpy( bridgeCrate.breakableModel, "models/jk2/jkx_base_bridge_crate.lwo",
-			sizeof( "models/jk2/jkx_base_bridge_crate.lwo" ) );
+	memcpy( bridgeCrate.breakableModel, "models/jk2/base_bridge_crate.lwo",
+			sizeof( "models/jk2/base_bridge_crate.lwo" ) );
 	memcpy( bridgeCrate.relayTarget, "t360", sizeof( "t360" ) );
 	memcpy( bridgeCrate.breakableSound, "sound/jk2/crate_cue", sizeof( "sound/jk2/crate_cue" ) );
 	settings.scriptRunners = &bridgeCrate;
@@ -1584,9 +1576,9 @@ static void TestBaseCoolantHurt( ) {
 	const char *crateMap = reinterpret_cast<const char *>( crateOutput.bytes.Ptr( ) );
 	Check( strstr( crateMap, "\"name\" \"q3_breakable_83\"" ) != NULL &&
 			   strstr( crateMap, "\"health\" \"40\"" ) != NULL &&
-			   strstr( crateMap, "\"jkx_breakable_splash\" \"jkx_damage_bridge_crate\"" ) != NULL &&
-			   strstr( crateMap, "\"fx_jkx_break\" \"effects/explosions/surface/medium.fx\"" ) != NULL &&
-			   strstr( crateMap, "\"jkx_source_target\" \"t360\"" ) != NULL &&
+			   strstr( crateMap, "\"breakable_splash\" \"damage_bridge_crate\"" ) != NULL &&
+			   strstr( crateMap, "\"fx_break\" \"effects/explosions/surface/medium.fx\"" ) != NULL &&
+			   strstr( crateMap, "\"source_target\" \"t360\"" ) != NULL &&
 			   strstr( crateMap, "\"mins\" \"-24 -24 0\"\n\"maxs\" \"24 24 64\"" ) != NULL,
 		   "Base bridge crate lost target, authored collision or damage settings" );
 
@@ -1599,8 +1591,8 @@ static void TestBaseCoolantHurt( ) {
 	fuelOutput.bytes.Append( 0 );
 	const char *fuelMap = reinterpret_cast<const char *>( fuelOutput.bytes.Ptr( ) );
 	Check( strstr( fuelMap, "\"name\" \"q3_breakable_171\"" ) != NULL &&
-			   strstr( fuelMap, "\"jkx_source_targetname\" \"fuel_tank1\"\n\"solid\" \"1\"" ) != NULL &&
-			   strstr( fuelMap, "\"health\" \"0\"\n\"jkx_breakable_splash\" \"jkx_damage_bridge_crate\"" ) != NULL,
+			   strstr( fuelMap, "\"source_targetname\" \"fuel_tank1\"\n\"solid\" \"1\"" ) != NULL &&
+			   strstr( fuelMap, "\"health\" \"0\"\n\"breakable_splash\" \"damage_bridge_crate\"" ) != NULL,
 		   "Post fuel crate lost activation-only health, solidity, source alias or splash" );
 
 	mapScriptRunner_t bridgeRelay = { };
@@ -1615,8 +1607,8 @@ static void TestBaseCoolantHurt( ) {
 	relayOutput.bytes.Append( 0 );
 	const char *relayMap = reinterpret_cast<const char *>( relayOutput.bytes.Ptr( ) );
 	Check( strstr( relayMap, "\"name\" \"q3_usable_279\"" ) != NULL &&
-			   strstr( relayMap, "\"jkx_toggle_brush_output\" \"1\"\n\"jkx_source_target\" \"od\"" ) != NULL &&
-			   strstr( relayMap, "\"jkx_source_targetname\" \"t360\"" ) != NULL,
+			   strstr( relayMap, "\"toggle_brush_output\" \"1\"\n\"source_target\" \"od\"" ) != NULL &&
+			   strstr( relayMap, "\"source_targetname\" \"t360\"" ) != NULL,
 		   "Base bridge relay lost its authored toggle and target chain" );
 
 	mapScriptRunner_t generator = { };
@@ -1624,8 +1616,7 @@ static void TestBaseCoolantHurt( ) {
 	generator.staticFrameModel	= true;
 	generator.staticFrameYaw	= 90;
 	generator.shaderEndFrame	= 1;
-	memcpy( generator.scriptedModel, "models/jk2/jkx_base_generator.lwo",
-			sizeof( "models/jk2/jkx_base_generator.lwo" ) );
+	memcpy( generator.scriptedModel, "models/jk2/base_generator.lwo", sizeof( "models/jk2/base_generator.lwo" ) );
 	memcpy( generator.scriptTargetName, "gen1", sizeof( "gen1" ) );
 	settings.scriptRunners = &generator;
 	testFile_t frameModelOutput;
@@ -1633,8 +1624,8 @@ static void TestBaseCoolantHurt( ) {
 	frameModelOutput.bytes.Append( 0 );
 	const char *frameModelMap = reinterpret_cast<const char *>( frameModelOutput.bytes.Ptr( ) );
 	Check( strstr( frameModelMap, "\"name\" \"q3_frame_model_667\"" ) != NULL &&
-			   strstr( frameModelMap, "\"jkx_source_script_targetname\" \"gen1\"" ) != NULL &&
-			   strstr( frameModelMap, "\"jkx_shader_frames\" \"1\"\n\"jkx_anim_end\" \"1\"" ) != NULL &&
+			   strstr( frameModelMap, "\"source_script_targetname\" \"gen1\"" ) != NULL &&
+			   strstr( frameModelMap, "\"shader_frames\" \"1\"\n\"anim_end\" \"1\"" ) != NULL &&
 			   strstr( frameModelMap, "\"angle\" \"90\"" ) != NULL,
 		   "generator alias, angle or shader frame range lost" );
 
@@ -1653,8 +1644,8 @@ static void TestBaseCoolantHurt( ) {
 	cutterOutput.bytes.Append( 0 );
 	const char *cutterMap = reinterpret_cast<const char *>( cutterOutput.bytes.Ptr( ) );
 	Check( strstr( cutterMap, "\"classname\" \"func_static\"\n\"name\" \"q3_model_toggle_146\"" ) != NULL &&
-			   strstr( cutterMap, "\"jkx_source_targetname\" \"crystal_cutter\"\n\"solid\" \"0\"" ) != NULL &&
-			   strstr( cutterMap, "\"model\" \"models/jk2/cutter.lwo\"\n\"model_jkx_alternate\" "
+			   strstr( cutterMap, "\"source_targetname\" \"crystal_cutter\"\n\"solid\" \"0\"" ) != NULL &&
+			   strstr( cutterMap, "\"model\" \"models/jk2/cutter.lwo\"\n\"model_alternate\" "
 								  "\"models/jk2/cutter_used.lwo\"" ) != NULL &&
 			   strstr( cutterMap, "\"origin\" \"-3968 -2016 -56\"" ) != NULL &&
 			   strstr( cutterMap, "q3_usable_clip_146" ) == NULL,
@@ -1671,8 +1662,8 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, actorOutput, settings, report ), "Base actor trigger map export failed" );
 	actorOutput.bytes.Append( 0 );
 	const char *actorMap = reinterpret_cast<const char *>( actorOutput.bytes.Ptr( ) );
-	Check( strstr( actorMap, "\"jkx_source_target\" \"cinematic2_spawner\"\n\"wait\" \"-1\"" ) != NULL &&
-			   strstr( actorMap, "\"anyTouch\" \"1\"\n\"jkx_actor_touch\" \"1\"" ) != NULL &&
+	Check( strstr( actorMap, "\"source_target\" \"cinematic2_spawner\"\n\"wait\" \"-1\"" ) != NULL &&
+			   strstr( actorMap, "\"anyTouch\" \"1\"\n\"actor_touch\" \"1\"" ) != NULL &&
 			   strstr( actorMap, "\"noClient\"" ) == NULL,
 		   "Flagless Base trigger must accept players and NPCs and retain one-shot dispatch" );
 
@@ -1689,9 +1680,9 @@ static void TestBaseCoolantHurt( ) {
 	confirmOutput.bytes.Append( 0 );
 	const char *confirmMap = reinterpret_cast<const char *>( confirmOutput.bytes.Ptr( ) );
 	Check( strstr( confirmMap, "\"classname\" \"func_static\"\n\"name\" \"q3_confirm_panel_266\"" ) != NULL &&
-			   strstr( confirmMap, "\"jkx_use_cooldown_ms\" \"300\"" ) != NULL &&
-			   strstr( confirmMap, "\"jkx_source_targetname\" \"red_code_panel\"" ) != NULL &&
-			   strstr( confirmMap, "\"jkx_source_target\" \"run_red_combo\"" ) != NULL &&
+			   strstr( confirmMap, "\"use_cooldown_ms\" \"300\"" ) != NULL &&
+			   strstr( confirmMap, "\"source_targetname\" \"red_code_panel\"" ) != NULL &&
+			   strstr( confirmMap, "\"source_target\" \"run_red_combo\"" ) != NULL &&
 			   strstr( confirmMap, "/solid_translucent\"" ) != NULL,
 		   "Post confirmation brush must retain its aliases, cooldown and invisible solid hull" );
 
@@ -1712,9 +1703,9 @@ static void TestBaseCoolantHurt( ) {
 	exitFieldOutput.bytes.Append( 0 );
 	const char *fieldMap = reinterpret_cast<const char *>( exitFieldOutput.bytes.Ptr( ) );
 	Check( strstr( fieldMap, "\"name\" \"q3_usable_281\"\n\"clipmodel\" \"q3_usable_clip_281\"" ) != NULL &&
-			   strstr( fieldMap, "\"hide\" \"0\"\n\"jkx_source_targetname\" \"exit_force_field\"" ) != NULL &&
+			   strstr( fieldMap, "\"hide\" \"0\"\n\"source_targetname\" \"exit_force_field\"" ) != NULL &&
 			   strstr( fieldMap, "\"name\" \"q3_stage_speaker_1845\"" ) != NULL &&
-			   strstr( fieldMap, "\"jkx_source_targetname\" \"exit_force_field\"\n\"s_shader\" "
+			   strstr( fieldMap, "\"source_targetname\" \"exit_force_field\"\n\"s_shader\" "
 								 "\"sound/jk2/field_loop\"\n\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"" ) != NULL,
 		   "Post exit force field and its autostart speaker must share the authored toggle alias" );
 	exitField[ 0 ].sourceEntity = 310;
@@ -1725,7 +1716,7 @@ static void TestBaseCoolantHurt( ) {
 	coreFieldOutput.bytes.Append( 0 );
 	const char *coreFieldMap = reinterpret_cast<const char *>( coreFieldOutput.bytes.Ptr( ) );
 	Check( strstr( coreFieldMap, "\"name\" \"q3_usable_310\"\n\"clipmodel\" \"q3_usable_clip_310\"" ) != NULL &&
-			   strstr( coreFieldMap, "\"hide\" \"0\"\n\"jkx_source_targetname\" \"core_control_shield\"" ) != NULL,
+			   strstr( coreFieldMap, "\"hide\" \"0\"\n\"source_targetname\" \"core_control_shield\"" ) != NULL,
 		   "Post core shield lost its separate collision hull, visible start or toggle alias" );
 
 	mapScriptRunner_t alarm = { };
@@ -1744,9 +1735,9 @@ static void TestBaseCoolantHurt( ) {
 	const char *alarmMap = reinterpret_cast<const char *>( alarmOutput.bytes.Ptr( ) );
 	Check( strstr( alarmMap,
 				   "\"classname\" \"speaker\"\n\"name\" \"q3_stage_speaker_326\"\n\"q3_source_entity\" \"326\"\n"
-				   "\"jkx_source_targetname\" \"defense_alarm_sound\"\n\"s_shader\" \"sound/jk2/perimeter_alarm\"\n"
+				   "\"source_targetname\" \"defense_alarm_sound\"\n\"s_shader\" \"sound/jk2/perimeter_alarm\"\n"
 				   "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
-				   "\"jkx_cinematic_speaker_loop\" \"1\"\n\"origin\" \"56 160 472\"" ) != NULL,
+				   "\"cinematic_speaker_loop\" \"1\"\n\"origin\" \"56 160 472\"" ) != NULL,
 		   "Post perimeter alarm must be positional, loop on activation and start silent" );
 	alarm.sourceEntity		   = 49;
 	alarm.cinematicAudio	   = false;
@@ -1758,9 +1749,9 @@ static void TestBaseCoolantHurt( ) {
 	armSoundOutput.bytes.Append( 0 );
 	const char *armSoundMap = reinterpret_cast<const char *>( armSoundOutput.bytes.Ptr( ) );
 	Check( strstr( armSoundMap, "\"classname\" \"speaker\"\n\"name\" \"q3_source_speaker_49\"" ) != NULL &&
-			   strstr( armSoundMap, "\"jkx_source_targetname\" \"rotate_sound\"" ) != NULL &&
+			   strstr( armSoundMap, "\"source_targetname\" \"rotate_sound\"" ) != NULL &&
 			   strstr( armSoundMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"" ) != NULL &&
-			   strstr( armSoundMap, "\"jkx_cinematic_speaker_loop\"" ) == NULL,
+			   strstr( armSoundMap, "\"cinematic_speaker_loop\"" ) == NULL,
 		   "Base arm speaker must be a triggered positional one-shot" );
 
 	alarm.sourceEntity		  = 1779;
@@ -1771,7 +1762,7 @@ static void TestBaseCoolantHurt( ) {
 	walkwayCue.bytes.Append( 0 );
 	const char *walkwayCueMap = reinterpret_cast<const char *>( walkwayCue.bytes.Ptr( ) );
 	Check( strstr( walkwayCueMap, "\"name\" \"q3_source_speaker_1779\"" ) != NULL &&
-			   strstr( walkwayCueMap, "\"jkx_source_targetname\" \"sound1\"" ) != NULL &&
+			   strstr( walkwayCueMap, "\"source_targetname\" \"sound1\"" ) != NULL &&
 			   strstr( walkwayCueMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"1\"" ) != NULL,
 		   "Post walkway cue must be a triggered global one-shot" );
 
@@ -1785,8 +1776,8 @@ static void TestBaseCoolantHurt( ) {
 	const char *fieldCueMap = reinterpret_cast<const char *>( fieldCue.bytes.Ptr( ) );
 	Check( strstr( fieldCueMap, "\"name\" \"q3_source_speaker_1843\"" ) != NULL &&
 			   strstr( fieldCueMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"" ) != NULL &&
-			   strstr( fieldCueMap, "\"jkx_speaker_on_activator\" \"1\"" ) != NULL &&
-			   strstr( fieldCueMap, "\"jkx_cinematic_speaker_loop\"" ) == NULL,
+			   strstr( fieldCueMap, "\"speaker_on_activator\" \"1\"" ) != NULL &&
+			   strstr( fieldCueMap, "\"cinematic_speaker_loop\"" ) == NULL,
 		   "Post force field cue must play once on the activator" );
 
 	mapScriptRunner_t hallTrail	   = { };
@@ -1798,31 +1789,30 @@ static void TestBaseCoolantHurt( ) {
 	hallTrail.walkwayTrailAim[ 0 ] = 356;
 	hallTrail.walkwayTrailAim[ 1 ] = 2992;
 	hallTrail.walkwayTrailAim[ 2 ] = -548;
-	hallTrail.walkwayTrailEffect   = "effects/jk2/jkx_post_hall_trail";
+	hallTrail.walkwayTrailEffect   = "effects/jk2/post_hall_trail";
 	memcpy( hallTrail.targetName, "hall_trail", sizeof( "hall_trail" ) );
 	settings.scriptRunners = &hallTrail;
 	testFile_t hallTrailOutput;
 	Check( WriteCollisionMap( bsp, 0, hallTrailOutput, settings, report ), "Post hall trail export failed" );
 	hallTrailOutput.bytes.Append( 0 );
 	const char *hallTrailMap = reinterpret_cast<const char *>( hallTrailOutput.bytes.Ptr( ) );
-	Check( strstr( hallTrailMap, "\"classname\" \"jkx_post_hall_trail\"\n\"name\" \"q3_hall_trail_1770\"" ) != NULL &&
-			   strstr( hallTrailMap, "\"jkx_source_targetname\" \"hall_trail\"\n\"origin\" \"1596 2372 -544\"\n"
-									 "\"jkx_trail_aim\" \"356 2992 -548\"" ) != NULL &&
-			   strstr( hallTrailMap, "\"fx_trail_pulse\" \"effects/jk2/jkx_post_hall_trail\"" ) != NULL,
+	Check( strstr( hallTrailMap, "\"classname\" \"post_hall_trail\"\n\"name\" \"q3_hall_trail_1770\"" ) != NULL &&
+			   strstr( hallTrailMap, "\"source_targetname\" \"hall_trail\"\n\"origin\" \"1596 2372 -544\"\n"
+									 "\"trail_aim\" \"356 2992 -548\"" ) != NULL &&
+			   strstr( hallTrailMap, "\"fx_trail_pulse\" \"effects/jk2/post_hall_trail\"" ) != NULL,
 		   "Post hall trail lost source alias, origin or independent aim point" );
 
 	mapScriptRunner_t hallExplosion = { };
 	hallExplosion.sourceEntity		= 1810;
 	memcpy( hallExplosion.targetName, "hall_floor2", sizeof( "hall_floor2" ) );
-	memcpy( hallExplosion.walkwayExplosion, "effects/jk2/jkx_post_hall_huge",
-			sizeof( "effects/jk2/jkx_post_hall_huge" ) );
+	memcpy( hallExplosion.walkwayExplosion, "effects/jk2/post_hall_huge", sizeof( "effects/jk2/post_hall_huge" ) );
 	settings.scriptRunners = &hallExplosion;
 	testFile_t explosionOutput;
 	Check( WriteCollisionMap( bsp, 0, explosionOutput, settings, report ), "Post hall explosion export failed" );
 	explosionOutput.bytes.Append( 0 );
 	const char *explosionMap = reinterpret_cast<const char *>( explosionOutput.bytes.Ptr( ) );
 	Check( strstr( explosionMap, "\"name\" \"q3_hall_explosion_1810\"" ) != NULL &&
-			   strstr( explosionMap, "\"jkx_source_targetname\" \"hall_floor2\"\n\"loop\" \"0\"\n"
+			   strstr( explosionMap, "\"source_targetname\" \"hall_floor2\"\n\"loop\" \"0\"\n"
 									 "\"retriggerOneShot\" \"1\"" ) != NULL &&
 			   strstr( explosionMap, "\"start_on\" \"0\"" ) != NULL && strstr( explosionMap, "def_damage" ) == NULL,
 		   "Post hall explosion lost authored immediate repeat-use or introduced damage" );
@@ -1841,9 +1831,9 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, hintOutput, settings, report ), "sound-only trigger export failed" );
 	hintOutput.bytes.Append( 0 );
 	const char *hintMap = reinterpret_cast<const char *>( hintOutput.bytes.Ptr( ) );
-	Check( strstr( hintMap, "\"jkx_source_targetname\" \"locked_trigger\"" ) != NULL &&
-			   strstr( hintMap, "\"jkx_source_target\" \"\"\n\"wait\" \"2\"" ) != NULL &&
-			   strstr( hintMap, "\"jkx_require_use\" \"1\"\n\"snd_jkx_trigger\" \"sound/jk2/locked_cue\"" ) != NULL &&
+	Check( strstr( hintMap, "\"source_targetname\" \"locked_trigger\"" ) != NULL &&
+			   strstr( hintMap, "\"source_target\" \"\"\n\"wait\" \"2\"" ) != NULL &&
+			   strstr( hintMap, "\"require_use\" \"1\"\n\"snd_trigger\" \"sound/jk2/locked_cue\"" ) != NULL &&
 			   strstr( hintMap, "\"angleLimit\" \"60\"\n\"angleFacing\" \"360\"" ) != NULL,
 		   "sound-only trigger lost its alias, cue, Use, facing or cooldown" );
 
@@ -1866,12 +1856,12 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteCollisionMap( bsp, 0, mouseOutput, settings, report ), "Base mouse circuit export failed" );
 	mouseOutput.bytes.Append( 0 );
 	const char *mouseMap = reinterpret_cast<const char *>( mouseOutput.bytes.Ptr( ) );
-	Check( strstr( mouseMap, "\"classname\" \"jkx_mouse_spawner\"\n\"name\" \"q3_mouse_spawner_644\"" ) != NULL &&
-			   strstr( mouseMap, "\"jkx_source_targetname\" \"nextmouse\"\n\"jkx_mouse_alias\" \"mouse\"" ) != NULL &&
-			   strstr( mouseMap, "\"jkx_spawn_function\" \"jkx_icarus_base_mouse_spawn\"" ) != NULL &&
+	Check( strstr( mouseMap, "\"classname\" \"mouse_spawner\"\n\"name\" \"q3_mouse_spawner_644\"" ) != NULL &&
+			   strstr( mouseMap, "\"source_targetname\" \"nextmouse\"\n\"mouse_alias\" \"mouse\"" ) != NULL &&
+			   strstr( mouseMap, "\"spawn_function\" \"icarus_base_mouse_spawn\"" ) != NULL &&
 			   strstr( mouseMap, "\"name\" \"q3_trigger_645\"" ) != NULL &&
-			   strstr( mouseMap, "\"jkx_source_target\" \"mouse_door2\"\n\"wait\" \"4\"" ) != NULL &&
-			   strstr( mouseMap, "\"noClient\" \"1\"\n\"jkx_npc_touch\" \"1\"" ) != NULL,
+			   strstr( mouseMap, "\"source_target\" \"mouse_door2\"\n\"wait\" \"4\"" ) != NULL &&
+			   strstr( mouseMap, "\"noClient\" \"1\"\n\"npc_touch\" \"1\"" ) != NULL,
 		   "Base mouse circuit lost its actor alias, respawn callback or NPC-only door trigger" );
 }
 
@@ -1902,16 +1892,15 @@ static void TestBaseSecurityBinding( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Base security map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check(
-		strstr( map, "\"classname\" \"jkx_base_security_panel\"\n\"name\" \"q3_base_security_panel_228\"" ) != NULL &&
-			strstr( map, "\"jkx_security_key\" \"key1\"\n\"jkx_source_target\" \"keydoor1\"" ) != NULL &&
-			strstr( map, "\"origin\" \"64 80 40\"" ) != NULL &&
-			strstr( map, "\"classname\" \"jkx_base_security_officer\"\n\"name\" \"q3_base_security_officer_229\"" ) !=
-				NULL &&
-			strstr( map, "\"jkx_source_script_targetname\" \"ambush_io\"" ) != NULL &&
-			strstr( map, "\"def_jkx_security_key\" \"jkx_base_security_key\"" ) != NULL &&
-			strstr( map, "\"jkx_source_origin\" \"132 148 24\"\n\"origin\" \"132 148 0\"" ) != NULL,
-		"Base security export must preserve the panel, door, officer and key identities" );
+	Check( strstr( map, "\"classname\" \"base_security_panel\"\n\"name\" \"q3_base_security_panel_228\"" ) != NULL &&
+			   strstr( map, "\"security_key\" \"key1\"\n\"source_target\" \"keydoor1\"" ) != NULL &&
+			   strstr( map, "\"origin\" \"64 80 40\"" ) != NULL &&
+			   strstr( map, "\"classname\" \"base_security_officer\"\n\"name\" \"q3_base_security_officer_229\"" ) !=
+				   NULL &&
+			   strstr( map, "\"source_script_targetname\" \"ambush_io\"" ) != NULL &&
+			   strstr( map, "\"def_security_key\" \"base_security_key\"" ) != NULL &&
+			   strstr( map, "\"source_origin\" \"132 148 24\"\n\"origin\" \"132 148 0\"" ) != NULL,
+		   "Base security export must preserve the panel, door, officer and key identities" );
 }
 
 static void TestAdditionalBaseKeys( ) {
@@ -1941,13 +1930,13 @@ static void TestAdditionalBaseKeys( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Base additional-key map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"jkx_security_key\" \"key2\"\n\"jkx_security_inventory_name\" \"#str_981109\""
-						"\n\"jkx_source_target\" \"keydoor2\"" ) != NULL &&
-			   strstr( map, "\"def_jkx_security_key\" \"jkx_base_security_key3\"\n\"hide\" \"1\"" ) != NULL &&
-			   strstr( map, "\"jkx_source_targetname\" \"lab_enemies\"" ) != NULL &&
-			   strstr( map, "\"classname\" \"jkx_base_security_key4\"" ) != NULL &&
-			   strstr( map, "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"jkx_show_on_release\" \"1\""
-							"\n\"jkx_source_targetname\" \"explosion_victims\"" ) != NULL,
+	Check( strstr( map, "\"security_key\" \"key2\"\n\"security_inventory_name\" \"#str_981109\""
+						"\n\"source_target\" \"keydoor2\"" ) != NULL &&
+			   strstr( map, "\"def_security_key\" \"base_security_key3\"\n\"hide\" \"1\"" ) != NULL &&
+			   strstr( map, "\"source_targetname\" \"lab_enemies\"" ) != NULL &&
+			   strstr( map, "\"classname\" \"base_security_key4\"" ) != NULL &&
+			   strstr( map, "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\""
+							"\n\"source_targetname\" \"explosion_victims\"" ) != NULL,
 		   "Base security conversion lost key identity or authored acquisition gates" );
 }
 
@@ -1959,8 +1948,8 @@ static void TestScriptedCrystalModel( ) {
 	mapScriptRunner_t runner = { };
 	runner.sourceEntity		 = 149;
 	runner.scriptedMover	 = true;
-	memcpy( runner.scriptedModel, "models/jk2/jkx_base_cutter_crystal.lwo",
-			sizeof( "models/jk2/jkx_base_cutter_crystal.lwo" ) );
+	memcpy( runner.scriptedModel, "models/jk2/base_cutter_crystal.lwo",
+			sizeof( "models/jk2/base_cutter_crystal.lwo" ) );
 	memcpy( runner.scriptTargetName, "cutter_crystal", sizeof( "cutter_crystal" ) );
 	memcpy( runner.scriptedModelParms[ 0 ], "crystal_in", sizeof( "crystal_in" ) );
 	memcpy( runner.scriptedModelParms[ 1 ], "crystal_out", sizeof( "crystal_out" ) );
@@ -1978,9 +1967,9 @@ static void TestScriptedCrystalModel( ) {
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_149\"" ) != NULL &&
-			   strstr( map, "\"jkx_scripted_mover\" \"1\"\n\"solid\" \"1\"" ) != NULL &&
-			   strstr( map, "\"jkx_source_script_targetname\" \"cutter_crystal\"" ) != NULL &&
-			   strstr( map, "\"jkx_source_parm1\" \"crystal_in\"\n\"jkx_source_parm2\" \"crystal_out\"" ) != NULL &&
+			   strstr( map, "\"scripted_mover\" \"1\"\n\"solid\" \"1\"" ) != NULL &&
+			   strstr( map, "\"source_script_targetname\" \"cutter_crystal\"" ) != NULL &&
+			   strstr( map, "\"source_parm1\" \"crystal_in\"\n\"source_parm2\" \"crystal_out\"" ) != NULL &&
 			   strstr( map, "\"origin\" \"-3968 -2016 -28\"\n\"mins\" \"-12 -13 1\"\n\"maxs\" \"12 12 258\"" ) != NULL,
 		   "cutter crystal export lost mover bounds, source alias or parameter tags" );
 
@@ -1999,12 +1988,12 @@ static void TestScriptedCrystalModel( ) {
 	Check( WriteCollisionMap( bsp, 0, sequenceOutput, settings, report ), "crystal sequence map export failed" );
 	sequenceOutput.bytes.Append( 0 );
 	const char *sequenceMap = reinterpret_cast<const char *>( sequenceOutput.bytes.Ptr( ) );
-	Check( strstr( sequenceMap, "\"jkx_source_script_targetname\" \"cry01\"" ) != NULL &&
-			   strstr( sequenceMap, "\"jkx_source_mover_speed\" \"15\"\n\"health\" \"20\"" ) != NULL &&
-			   strstr( sequenceMap, "\"jkx_mover_death_damage\" \"jkx_damage_crystal_pod\"" ) != NULL &&
-			   strstr( sequenceMap, "\"jkx_allow_use_script_switch\" \"1\"\n"
-									"\"jkx_alternate_use_script\" \"jkx_icarus_base_crystals_up\"\n"
-									"\"jkx_spawn_excluded_skills\" \"6\"" ) != NULL,
+	Check( strstr( sequenceMap, "\"source_script_targetname\" \"cry01\"" ) != NULL &&
+			   strstr( sequenceMap, "\"source_mover_speed\" \"15\"\n\"health\" \"20\"" ) != NULL &&
+			   strstr( sequenceMap, "\"mover_death_damage\" \"damage_crystal_pod\"" ) != NULL &&
+			   strstr( sequenceMap, "\"allow_use_script_switch\" \"1\"\n"
+									"\"alternate_use_script\" \"icarus_base_crystals_up\"\n"
+									"\"spawn_excluded_skills\" \"6\"" ) != NULL,
 		   "crystal pod or alternate callback lost its native binding" );
 }
 
@@ -2030,9 +2019,8 @@ static void TestShotSwitch( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "shot switch map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"classname\" \"jkx_breakable\"\n\"name\" \"q3_shot_switch_189\"" ) != NULL &&
-			   strstr( map, "\"jkx_shot_switch\" \"1\"\n\"health\" \"1\"\n\"jkx_source_target\" \"trig_field2\"" ) !=
-				   NULL &&
+	Check( strstr( map, "\"classname\" \"breakable\"\n\"name\" \"q3_shot_switch_189\"" ) != NULL &&
+			   strstr( map, "\"shot_switch\" \"1\"\n\"health\" \"1\"\n\"source_target\" \"trig_field2\"" ) != NULL &&
 			   strstr( map, "\"origin\" \"-640 -828 -28\"\n\"mins\" \"-64 -4 -68\"\n\"maxs\" \"64 4 68\"" ) != NULL,
 		   "shot switch lost its exact clip bounds, one-hit health or target" );
 }
@@ -2061,9 +2049,9 @@ static void TestCoolantSteam( ) {
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"func_fx\"\n\"name\" \"q3_coolant_steam_545\"" ) != NULL &&
-			   strstr( map, "\"jkx_source_targetname\" \"coolant\"\n\"loop\" \"1\"" ) != NULL &&
-			   strstr( map, "\"fx\" \"effects/jk2/jkx_base_coolant\"\n\"start_on\" \"0\"" ) != NULL &&
-			   strstr( map, "\"fx\" \"effects/jk2/jkx_base_pressurized_steam\"\n\"start_on\" \"1\"" ) != NULL &&
+			   strstr( map, "\"source_targetname\" \"coolant\"\n\"loop\" \"1\"" ) != NULL &&
+			   strstr( map, "\"fx\" \"effects/jk2/base_coolant\"\n\"start_on\" \"0\"" ) != NULL &&
+			   strstr( map, "\"fx\" \"effects/jk2/base_pressurized_steam\"\n\"start_on\" \"1\"" ) != NULL &&
 			   strstr( map, "\"rotation\" \"0 1 0 -1 0 0 0 0 1\"" ) != NULL,
 		   "coolant steam export lost native class, activation alias, start states or axis" );
 }
@@ -2114,15 +2102,15 @@ static void TestPostFuelPulseWriter( ) {
 		char		identity[ 192 ];
 		idStr::snPrintf( identity, sizeof( identity ),
 						 "\"classname\" \"func_fx\"\n\"name\" \"q3_fuel_pulse_%d\"\n\"q3_source_entity\" \"%d\"\n"
-						 "\"jkx_source_targetname\" \"%s\"\n",
+						 "\"source_targetname\" \"%s\"\n",
 						 source.entity, source.entity, source.alias );
 		char cadence[ 128 ];
 		idStr::snPrintf( cadence, sizeof( cadence ),
-						 "\"jkx_fuel_pulse\" \"1\"\n\"jkx_fuel_delay\" \"%d\"\n\"jkx_fuel_jitter\" \"%d\"\n",
-						 source.delay, source.jitter );
-		const char *effect		   = source.large ? "\"fx\" \"effects/jk2/jkx_post_fuel_jet_large\""
-												  : "\"fx\" \"effects/jk2/jkx_post_fuel_jet\"";
-		const bool	positionalLoop = strstr( text, "\"snd_jkx_fuel_loop\" \"sound/jk2/flame_loop\"" ) != NULL;
+						 "\"fuel_pulse\" \"1\"\n\"fuel_delay\" \"%d\"\n\"fuel_jitter\" \"%d\"\n", source.delay,
+						 source.jitter );
+		const char *effect =
+			source.large ? "\"fx\" \"effects/jk2/post_fuel_jet_large\"" : "\"fx\" \"effects/jk2/post_fuel_jet\"";
+		const bool positionalLoop = strstr( text, "\"snd_fuel_loop\" \"sound/jk2/flame_loop\"" ) != NULL;
 		Check( strstr( text, identity ) != NULL && strstr( text, cadence ) != NULL && strstr( text, effect ) != NULL &&
 				   positionalLoop == ( source.jitter == 0 ) &&
 				   strstr( text, "\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
@@ -2158,14 +2146,13 @@ static void TestPostFuelPulseWriter( ) {
 		smoke.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( smoke.bytes.Ptr( ) );
 		char		identity[ 96 ];
-		snprintf( identity, sizeof( identity ), "\"q3_source_entity\" \"%d\"\n\"jkx_source_targetname\" \"fuel_smoke\"",
+		snprintf( identity, sizeof( identity ), "\"q3_source_entity\" \"%d\"\n\"source_targetname\" \"fuel_smoke\"",
 				  source );
 		Check( strstr( text, identity ) != NULL &&
 				   strstr( text, "\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
-				   strstr( text, "\"fx\" \"effects/jk2/jkx_post_fuel_smoke\"\n\"jkx_fuel_visual_only\" \"1\"" ) !=
-					   NULL &&
-				   strstr( text, "\"jkx_fuel_delay\" \"200\"\n\"jkx_fuel_jitter\" \"0\"" ) != NULL &&
-				   strstr( text, "\"snd_jkx_fuel_loop\"" ) == NULL,
+				   strstr( text, "\"fx\" \"effects/jk2/post_fuel_smoke\"\n\"fuel_visual_only\" \"1\"" ) != NULL &&
+				   strstr( text, "\"fuel_delay\" \"200\"\n\"fuel_jitter\" \"0\"" ) != NULL &&
+				   strstr( text, "\"snd_fuel_loop\"" ) == NULL,
 			   "Post fuel smoke lost silent visual-only cadence or receiver identity" );
 	}
 	fuel.sourceEntity = 1554;
@@ -2197,11 +2184,11 @@ static void TestFixedTargetBeam( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "fixed beam map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"classname\" \"jkx_fixed_beam\"\n\"name\" \"q3_fixed_beam_1207\"" ) != NULL &&
-			   strstr( map, "\"jkx_source_targetname\" \"lasers_bad\"" ) != NULL &&
-			   strstr( map, "\"jkx_beam_damage\" \"20\"\n\"jkx_beam_wait_ms\" \"600\"" ) != NULL &&
-			   strstr( map, "\"jkx_beam_random_ms\" \"300\"" ) != NULL &&
-			   strstr( map, "\"jkx_beam_endpoint\" \"-3880 -1788 40\"" ) != NULL,
+	Check( strstr( map, "\"classname\" \"fixed_beam\"\n\"name\" \"q3_fixed_beam_1207\"" ) != NULL &&
+			   strstr( map, "\"source_targetname\" \"lasers_bad\"" ) != NULL &&
+			   strstr( map, "\"beam_damage\" \"20\"\n\"beam_wait_ms\" \"600\"" ) != NULL &&
+			   strstr( map, "\"beam_random_ms\" \"300\"" ) != NULL &&
+			   strstr( map, "\"beam_endpoint\" \"-3880 -1788 40\"" ) != NULL,
 		   "fixed beam export lost its activation group, endpoint or authored timing" );
 
 	beam.sourceEntity			= 76;
@@ -2220,13 +2207,13 @@ static void TestFixedTargetBeam( ) {
 	const char *coreMap = reinterpret_cast<const char *>( core.bytes.Ptr( ) );
 	const char *inner	= strstr( coreMap, "\"name\" \"q3_core_beam_76\"\n\"q3_source_entity\" \"76\"" );
 	const char *outer	= strstr( coreMap, "\"name\" \"q3_core_beam_76_halo\"\n\"q3_source_parent_entity\" \"76\"" );
-	const char *policy	= "\"jkx_source_targetname\" \"info_beam_one\"\n\"jkx_beam_visual_trace\" \"1\"\n"
-						  "\"jkx_beam_damage\" \"0\"\n\"jkx_beam_wait_ms\" \"200\"";
+	const char *policy		= "\"source_targetname\" \"info_beam_one\"\n\"beam_visual_trace\" \"1\"\n"
+							  "\"beam_damage\" \"0\"\n\"beam_wait_ms\" \"200\"";
 	const char *innerPolicy = inner != NULL ? strstr( inner, policy ) : NULL;
 	Check( inner != NULL && outer != NULL && innerPolicy != NULL && innerPolicy < outer &&
 			   strstr( outer, policy ) != NULL &&
-			   strstr( inner, "\"origin\" \"4413 578 -608\"\n\"jkx_beam_endpoint\" \"4413 578 130464\"" ) != NULL &&
-			   strstr( outer, "\"origin\" \"4413 578 -628\"\n\"jkx_beam_endpoint\" \"4413 578 130444\"" ) != NULL,
+			   strstr( inner, "\"origin\" \"4413 578 -608\"\n\"beam_endpoint\" \"4413 578 130464\"" ) != NULL &&
+			   strstr( outer, "\"origin\" \"4413 578 -628\"\n\"beam_endpoint\" \"4413 578 130444\"" ) != NULL,
 		   "core beam lost its shared toggle, visual trace, 20-unit halo offset, or zero-damage policy" );
 }
 
@@ -2258,14 +2245,13 @@ static void TestMovingTargetBeam( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "moving beam map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"classname\" \"jkx_moving_beam_target\"\n\"name\" \"q3_beam_target_moving_laser_end2\"" ) !=
+	Check( strstr( map, "\"classname\" \"moving_beam_target\"\n\"name\" \"q3_beam_target_moving_laser_end2\"" ) !=
 				   NULL &&
-			   strstr( map, "\"jkx_train_count\" \"2\"\n\"jkx_train_loop\" \"0\"\n\"jkx_train_start_on\" \"0\"" ) !=
-				   NULL &&
-			   strstr( map, "\"jkx_train_speed_0\" \"30\"\n\"jkx_train_fire_0\" \"door_corner\"" ) != NULL &&
-			   strstr( map, "\"jkx_train_corner_1\" \"32 0 0\"\n\"jkx_train_speed_1\" \"10\"" ) != NULL &&
-			   strstr( map, "\"jkx_beam_target_alias\" \"moving_laser_end2\"" ) != NULL &&
-			   strstr( map, "\"jkx_train_fire_1\"" ) == NULL && strstr( map, "\"jkx_beam_endpoint\"" ) == NULL,
+			   strstr( map, "\"train_count\" \"2\"\n\"train_loop\" \"0\"\n\"train_start_on\" \"0\"" ) != NULL &&
+			   strstr( map, "\"train_speed_0\" \"30\"\n\"train_fire_0\" \"door_corner\"" ) != NULL &&
+			   strstr( map, "\"train_corner_1\" \"32 0 0\"\n\"train_speed_1\" \"10\"" ) != NULL &&
+			   strstr( map, "\"beam_target_alias\" \"moving_laser_end2\"" ) != NULL &&
+			   strstr( map, "\"train_fire_1\"" ) == NULL && strstr( map, "\"beam_endpoint\"" ) == NULL,
 		   "moving beam lost path order, departure outputs or live endpoint alias" );
 }
 
@@ -2288,8 +2274,7 @@ static void TestKejimJanBoothModel( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "Post booth Jan export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"name\" \"q3_jan_347\"" ) != NULL &&
-			   strstr( map, "\"model\" \"jkx_jan_booth_model\"" ) != NULL &&
+	Check( strstr( map, "\"name\" \"q3_jan_347\"" ) != NULL && strstr( map, "\"model\" \"jan_booth_model\"" ) != NULL &&
 			   strstr( map, "\"action_rangedAttack_anim\" \"ranged_attack\"" ) != NULL,
 		   "Post booth animations must extend Jan's armed actor model" );
 }
@@ -2331,8 +2316,8 @@ static void TestKejimPostExit( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "authored Post exit native map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"classname\" \"jkx_post_exit\"\n\"name\" \"q3_exit_278\"" ) != NULL &&
-			   strstr( map, "\"jkx_source_targetname\" \"to_kejim_base\"" ) != NULL &&
+	Check( strstr( map, "\"classname\" \"post_exit\"\n\"name\" \"q3_exit_278\"" ) != NULL &&
+			   strstr( map, "\"source_targetname\" \"to_kejim_base\"" ) != NULL &&
 			   strstr( map, "\"nextMap\" \"q3convert/explicit_base\"" ) != NULL && strstr( map, "artus_mine" ) == NULL,
 		   "Post exit lost its explicit native destination or source identity" );
 }
@@ -2359,7 +2344,7 @@ static void TestCockpitSpeaker( ) {
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_1742\"" ) != NULL &&
-			   strstr( map, "\"jkx_source_targetname\" \"cin1_sound1\"" ) != NULL &&
+			   strstr( map, "\"source_targetname\" \"cin1_sound1\"" ) != NULL &&
 			   strstr( map, "\"s_shader\" \"sound/jk2/fixture_cue_0\"" ) != NULL &&
 			   strstr( map, "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"" ) != NULL &&
 			   strstr( map, "\"origin\" \"4092 -1764 58\"" ) != NULL,
@@ -2393,7 +2378,7 @@ static void TestCinematic2Audio( ) {
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	for ( int i = 0; i < 4; ++i ) {
 		const char *namePrefix = i < 2 ? "q3_cinematic_music_" : "q3_cinematic_speaker_";
-		const char *classname  = i < 2 ? "jkx_cinematic_music" : "speaker";
+		const char *classname  = i < 2 ? "cinematic_music" : "speaker";
 		char		header[ 128 ];
 		snprintf( header, sizeof( header ), "\"classname\" \"%s\"\n\"name\" \"%s%d\"", classname, namePrefix,
 				  sourceIds[ i ] );
@@ -2411,7 +2396,7 @@ static void TestCinematic2Audio( ) {
 		memcpy( body, entity, end - entity );
 		body[ end - entity ] = '\0';
 		char alias[ 128 ];
-		snprintf( alias, sizeof( alias ), "\"jkx_source_targetname\" \"%s\"", aliases[ i ] );
+		snprintf( alias, sizeof( alias ), "\"source_targetname\" \"%s\"", aliases[ i ] );
 		char sound[ 128 ];
 		snprintf( sound, sizeof( sound ), "\"s_shader\" \"sound/jk2/audio_%d\"", i );
 		Check( strstr( body, alias ) != NULL && strstr( body, sound ) != NULL &&
@@ -2419,8 +2404,8 @@ static void TestCinematic2Audio( ) {
 				   strstr( body, "\"cinematic\" \"1\"" ) != NULL &&
 				   ( strstr( body, "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"" ) != NULL ) ==
 					   ( i >= 2 ) &&
-				   ( strstr( body, "\"jkx_cinematic_speaker_loop\" \"1\"" ) != NULL ) == ( i >= 2 ) &&
-				   ( strstr( body, "\"jkx_speaker_on_activator\" \"1\"" ) != NULL ) == ( i == 2 ),
+				   ( strstr( body, "\"cinematic_speaker_loop\" \"1\"" ) != NULL ) == ( i >= 2 ) &&
+				   ( strstr( body, "\"speaker_on_activator\" \"1\"" ) != NULL ) == ( i == 2 ),
 			   "cinematic2 audio must preserve exact alias, trigger state and activator mode" );
 	}
 }
@@ -2448,8 +2433,8 @@ static void TestCinematicLookPoint( ) {
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"func_static\"\n\"name\" \"q3_look_point_1399\"" ) != NULL &&
 			   strstr( map, "\"hide\" \"1\"\n\"solid\" \"0\"" ) != NULL &&
-			   strstr( map, "\"jkx_source_targetname\" \"kyle_focus1\"" ) != NULL &&
-			   strstr( map, "\"origin\" \"4134 -1730 26\"" ) != NULL && strstr( map, "\"jkx_ref_tag\"" ) == NULL,
+			   strstr( map, "\"source_targetname\" \"kyle_focus1\"" ) != NULL &&
+			   strstr( map, "\"origin\" \"4134 -1730 26\"" ) != NULL && strstr( map, "\"ref_tag\"" ) == NULL,
 		   "look point must preserve its alias and position as a hidden non-solid receiver" );
 }
 
@@ -2476,8 +2461,7 @@ static void TestCombatPointMap( ) {
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"classname\" \"func_static\"\n\"name\" \"q3_combat_point_42\"" ) != NULL &&
 			   strstr( map, "\"hide\" \"1\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
-			   strstr( map, "\"q3_source_entity\" \"42\"\n\"jkx_combat_point\" \"1\"\n\"jkx_spawnflags\" \"1\"" ) !=
-				   NULL &&
+			   strstr( map, "\"q3_source_entity\" \"42\"\n\"combat_point\" \"1\"\n\"spawnflags\" \"1\"" ) != NULL &&
 			   strstr( map, "\"origin\" \"24 -10 16\"" ) != NULL,
 		   "combat point must retain source identity, authored coordinates and duck flag without collision" );
 }
@@ -2554,7 +2538,7 @@ static void TestPlacedModelMap( ) {
 	const char *mover = reinterpret_cast<const char *>( moverOutput.bytes.Ptr( ) );
 	Check( strstr( mover, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_44\"\n"
 						  "\"clipmodel\" \"q3_usable_clip_44\"\n\"model\" \"models/jk2/examiner.lwo\"" ) != NULL &&
-			   strstr( mover, "\"jkx_source_script_targetname\" \"bed1_model\"" ) != NULL &&
+			   strstr( mover, "\"source_script_targetname\" \"bed1_model\"" ) != NULL &&
 			   strstr( mover, "\"name\" \"q3_usable_clip_44\"\n\"model\" \"q3_usable_clip_44\"" ) != NULL &&
 			   strstr( mover, "q3_placed_model_44" ) == NULL && strstr( mover, "_b1.lwo" ) == NULL,
 		   "placed brush mover lost its native movement, visual model, or source brush collision" );
@@ -2608,10 +2592,10 @@ static void TestRackMap( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "ammo rack export failed" );
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( text, "\"jkx_source_class\" \"misc_model_ammo_rack\"" ) != NULL &&
-			   strstr( text, "\"classname\" \"jkx_rack_energy\"\n\"name\" \"q3_rack_item_63_0\"" ) != NULL &&
-			   strstr( text, "\"classname\" \"jkx_rack_energy_hard\"\n\"name\" \"q3_rack_item_63_0_hard\"" ) != NULL &&
-			   strstr( text, "\"classname\" \"jkx_rack_medpac\"\n\"name\" \"q3_rack_item_63_3\"" ) != NULL &&
+	Check( strstr( text, "\"source_class\" \"misc_model_ammo_rack\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"rack_energy\"\n\"name\" \"q3_rack_item_63_0\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"rack_energy_hard\"\n\"name\" \"q3_rack_item_63_0_hard\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"rack_medpac\"\n\"name\" \"q3_rack_item_63_3\"" ) != NULL &&
 			   strstr( text, "q3_rack_item_63_1" ) == NULL && strstr( text, "q3_rack_item_63_2" ) == NULL,
 		   "no-fill rack must export only the first energy slot and its top-shelf medpac" );
 	Check( strstr( text, "\"origin\" \"0 -8 7\"\n\"rotation\" \"1 0 0 0 1 0 0 0 1\"\n"
@@ -2642,11 +2626,11 @@ static void TestCargoMap( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "cargo export failed" );
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( text, "\"classname\" \"jkx_cargo\"\n\"name\" \"q3_cargo_1640\"" ) != NULL &&
-			   strstr( text, "\"jkx_source_target\" \"q3_cargo_release_1640\"" ) != NULL &&
+	Check( strstr( text, "\"classname\" \"cargo\"\n\"name\" \"q3_cargo_1640\"" ) != NULL &&
+			   strstr( text, "\"source_target\" \"q3_cargo_release_1640\"" ) != NULL &&
 			   strstr( text, "\"maxs\" \"0 0 73\"\n\"not_medium\" \"1\"\n\"not_hard\" \"1\"" ) != NULL &&
-			   strstr( text, "\"classname\" \"jkx_cargo_battery\"\n\"name\" \"q3_cargo_drop_1640_3\"" ) != NULL &&
-			   strstr( text, "\"jkx_source_targetname\" \"q3_cargo_release_1640\"\n\"start_off\" \"1\"" ) != NULL &&
+			   strstr( text, "\"classname\" \"cargo_battery\"\n\"name\" \"q3_cargo_drop_1640_3\"" ) != NULL &&
+			   strstr( text, "\"source_targetname\" \"q3_cargo_release_1640\"\n\"start_off\" \"1\"" ) != NULL &&
 			   strstr( text, "\"origin\" \"16 -16 16\"\n\"not_medium\" \"1\"\n\"not_hard\" \"1\"" ) != NULL &&
 			   strstr( text, "q3_cargo_drop_1640_0" ) == NULL,
 		   "cargo hull, release alias, skill exclusions or battery position changed" );
@@ -4394,11 +4378,11 @@ static void TestRetainedLights( ) {
 			   strstr( map, "\"light_target\" \"0 0 -100\"" ) != NULL &&
 			   strstr( map, "\"q3_source_light_target\" \"8\"" ) != NULL &&
 			   strstr( map, "\"start_off\" \"1\"" ) != NULL &&
-			   strstr( map, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL &&
-			   strstr( map, "lights/jk2/fixture/spot/jkx_sublight_fit" ) != NULL &&
+			   strstr( map, "\"parent_light\" \"q3_light_1\"" ) != NULL &&
+			   strstr( map, "lights/jk2/fixture/spot/sublight_fit" ) != NULL &&
 			   strstr( map, "\"q3_parent_overlap\" \"1\"" ) != NULL,
 		   "native map lost light state, source target or projector orientation" );
-	Check( strstr( map, "jkx_bake_point" ) == NULL, "ordinary export tagged a live point for bake only" );
+	Check( strstr( map, "bake_point" ) == NULL, "ordinary export tagged a live point for bake only" );
 	mapSettings.bakeOnlyPoints = true;
 	testFile_t bakeOnly;
 	Check( WriteCollisionMap( bsp, 0, bakeOnly, mapSettings, report ) && report.bakeOnlyPointLights == 3 &&
@@ -4406,8 +4390,8 @@ static void TestRetainedLights( ) {
 		   "bake-only classification changed retained or protected lights" );
 	bakeOnly.bytes.Append( 0 );
 	const char *bakedMap = reinterpret_cast<const char *>( bakeOnly.bytes.Ptr( ) );
-	Check( strstr( bakedMap, "/jkx_bake_point\"\n\"jkx_bake_only\" \"1\"" ) != NULL &&
-			   strstr( bakedMap, "\"jkx_parent_light\" \"q3_light_1\"" ) != NULL,
+	Check( strstr( bakedMap, "/bake_point\"\n\"bake_only\" \"1\"" ) != NULL &&
+			   strstr( bakedMap, "\"parent_light\" \"q3_light_1\"" ) != NULL,
 		   "bake-only role did not preserve grouping provenance" );
 	const char *const fullMaps[] = { map, bakedMap };
 	for ( int i = 0; i < 2; ++i ) {
@@ -4864,7 +4848,7 @@ static void TestIcarusActorFlush( ) {
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *flush  = strstr( script, "owner.jkxFlushActor();" );
-	Check( flush != NULL && strstr( flush, "owner.setKey( \"jkx_anger_function\", \"\" );" ) != NULL,
+	Check( flush != NULL && strstr( flush, "owner.setKey( \"anger_function\", \"\" );" ) != NULL,
 		   "ICARUS flush must precede clearing the actor callback" );
 
 	bytes[ 16 ] = 1;
@@ -4982,9 +4966,9 @@ static void TestIcarusFollowLeader( ) {
 	output.bytes.Append( 0 );
 	const char *script	 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *mode	 = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 2 )" );
-	const char *leader	 = strstr( script, "owner.jkxSetLeader( \"kyle\" )" );
+	const char *leader	 = strstr( script, "owner.setNamedLeader( \"kyle\" )" );
 	const char *distance = strstr( script, "owner.jkxSetActor( \"SET_FOLLOWDIST\", 200 )" );
-	Check( strstr( script, "scriptEvent float jkxSetLeader( string target );" ) != NULL && mode != NULL &&
+	Check( strstr( script, "scriptEvent float setNamedLeader( string target );" ) != NULL && mode != NULL &&
 			   leader != NULL && distance != NULL && mode < leader && leader < distance,
 		   "ICARUS did not preserve the follow mode, named leader and authored distance in order" );
 	PutFloat( bytes + distanceValue, -1.0f );
@@ -5044,7 +5028,7 @@ static void TestIcarusVoiceMode( const char *channel, icarusSoundMode_t mode, bo
 	const char *completion =
 		silent ? "if ( !jkxWaitVoice ) { return 0; }" : "return owner.startSoundShader( \"sound/jk2/jan_cue\", 1 )";
 	Check( strstr( script, completion ) != NULL &&
-			   strstr( script, "jkxVoiceEnd8 = sys.getTime() + jkx_icarus_voice_mode_task_8( owner, 0 )" ) != NULL &&
+			   strstr( script, "jkxVoiceEnd8 = sys.getTime() + icarus_voice_mode_task_8( owner, 0 )" ) != NULL &&
 			   strstr( script, "sys.wait( jkxVoiceEnd8 - sys.getTime() )" ) != NULL,
 		   "ICARUS voice changed task startup or duration-based join" );
 }
@@ -5091,14 +5075,14 @@ static void TestIcarusNamedNavGoal( ) {
 	output.bytes.Append( 0 );
 	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( \"post\" )" );
-	const char *midway	= strstr( script, "owner.jkxUse( \"midway\"" );
+	const char *midway	= strstr( script, "owner.useNamedTarget( \"midway\"" );
 	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, \"post\", jkxNavStatus8 )" );
-	const char *arrived = strstr( script, "owner.jkxUse( \"arrived\"" );
+	const char *arrived = strstr( script, "owner.useNamedTarget( \"arrived\"" );
 	Check( start != NULL && midway != NULL && join != NULL && arrived != NULL && start < midway && midway < join &&
 			   join < arrived &&
 			   strstr( start + sizeof( "jkxNavStatus8 = owner.jkxStartNavGoal( \"post\" )" ) - 1,
 					   "owner.jkxStartNavGoal(" ) == NULL &&
-			   strstr( script, "thread jkx_" ) == NULL &&
+			   strstr( script, "thread " ) == NULL &&
 			   strstr( script, "if ( jkxNavStatus8 < 0 ) { return; }" ) != NULL &&
 			   strstr( script, "status = owner.jkxNavGoalStatus( goal )" ) != NULL &&
 			   strstr( script, "return status > 0;" ) != NULL,
@@ -5274,9 +5258,9 @@ static void TestIcarusEnemy( ) {
 		   "ICARUS authored enemy assignment and clear did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "scriptEvent float jkxSetEnemy( string target );" ) != NULL &&
-			   strstr( script, "owner.jkxSetEnemy( \"kyle\" )" ) != NULL &&
-			   strstr( script, "owner.jkxSetEnemy( \"NULL\" )" ) != NULL,
+	Check( strstr( script, "scriptEvent float setNamedEnemy( string target );" ) != NULL &&
+			   strstr( script, "owner.setNamedEnemy( \"kyle\" )" ) != NULL &&
+			   strstr( script, "owner.setNamedEnemy( \"NULL\" )" ) != NULL,
 		   "ICARUS enemy assignment lost the authored target or clear operation" );
 }
 
@@ -5336,10 +5320,10 @@ static void TestIcarusRunClosure( ) {
 		   "literal RUN closure did not link and deduplicate the canonical dependency" );
 	output.bytes.Append( 0 );
 	const char *script		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *childFunction = strstr( script, "void jkx_icarus_start_run_1( entity owner )" );
+	const char *childFunction = strstr( script, "void icarus_start_run_1( entity owner )" );
 	const char *wait		  = strstr( script, "sys.wait( 2.000000000 );" );
 	const char *before		  = strstr( script, "sys.println( \"before\" )" );
-	const char *call		  = strstr( script, "jkx_icarus_start_run_1( owner );" );
+	const char *call		  = strstr( script, "icarus_start_run_1( owner );" );
 	const char *after		  = strstr( script, "sys.println( \"after\" )" );
 	Check( childFunction != NULL && wait != NULL && before != NULL && call != NULL && after != NULL &&
 			   childFunction < wait && wait < before && before < call && call < after &&
@@ -5410,7 +5394,7 @@ static void TestIcarusLiteralLoop( ) {
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	char		call[ 96 ];
-	idStr::snPrintf( call, sizeof( call ), "jkx_icarus_loop_task_%d( owner, 1 )", task );
+	idStr::snPrintf( call, sizeof( call ), "icarus_loop_task_%d( owner, 1 )", task );
 	const char *loop  = strstr( script, "while ( !!owner ) {" );
 	const char *yield = loop != NULL ? strstr( loop, "sys.waitFrame();" ) : NULL;
 	const char *join  = strstr( script, call );
@@ -5456,10 +5440,10 @@ static void TestIcarusTimedUseCycle( ) {
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *wait   = strstr( script, "sys.wait( 3.000000000 );" );
-	const char *guard  = wait != NULL ? strstr( wait, "owner.getFloatKey( \"jkx_inactive\" )" ) : NULL;
-	const char *on	   = guard != NULL ? strstr( guard, "owner.jkxUse( \"c_on\"" ) : NULL;
+	const char *guard  = wait != NULL ? strstr( wait, "owner.getFloatKey( \"inactive\" )" ) : NULL;
+	const char *on	   = guard != NULL ? strstr( guard, "owner.useNamedTarget( \"c_on\"" ) : NULL;
 	const char *next   = on != NULL ? strstr( on, "sys.wait( 3.000000000 );" ) : NULL;
-	Check( next != NULL && strstr( next, "owner.jkxUse( \"c_off\"" ) != NULL,
+	Check( next != NULL && strstr( next, "owner.useNamedTarget( \"c_off\"" ) != NULL,
 		   "ICARUS timed USE cycle changed wait, cancellation or phase order" );
 	PutFloat( bytes + firstWait + 8, 0.0f );
 	Check( view.Open( bytes, offset ) && !WriteIcarusTimedUseCycle( view, 1563, NULL, result ),
@@ -5491,14 +5475,14 @@ static void TestIcarusUseBeforeWaitCycle( ) {
 		   "ICARUS USE-before-WAIT cycle did not translate" );
 	output.bytes.Append( 0 );
 	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *on		= strstr( script, "owner.jkxUse( \"mousebolt\"" );
+	const char *on		= strstr( script, "owner.useNamedTarget( \"mousebolt\"" );
 	const char *waitOn	= on != NULL ? strstr( on, "sys.wait( 3.500000000 );" ) : NULL;
-	const char *off		= waitOn != NULL ? strstr( waitOn, "owner.jkxUse( \"mousebolt\"" ) : NULL;
+	const char *off		= waitOn != NULL ? strstr( waitOn, "owner.useNamedTarget( \"mousebolt\"" ) : NULL;
 	const char *waitOff = off != NULL ? strstr( off, "sys.wait( 2.000000000 );" ) : NULL;
 	Check( waitOff != NULL && strstr( on, "Source target \"mousebolton\" has no receiver" ) != NULL &&
 			   strstr( off, "Source target \"mouseboltoff\" has no receiver" ) != NULL &&
-			   strstr( script, "owner.jkxUse( \"mousebolton\"" ) == NULL &&
-			   strstr( script, "owner.jkxUse( \"mouseboltoff\"" ) == NULL,
+			   strstr( script, "owner.useNamedTarget( \"mousebolton\"" ) == NULL &&
+			   strstr( script, "owner.useNamedTarget( \"mouseboltoff\"" ) == NULL,
 		   "ICARUS USE-before-WAIT cycle changed phase order or bound absent targets" );
 }
 
@@ -5672,7 +5656,7 @@ static void TestIcarusPresentationInsert( ) {
 		   "ICARUS presentation INSERT failed to translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "owner.jkxInsertAffect( \"jan\", \"jkx_icarus_insert_affect_8\"" ) != NULL &&
+	Check( strstr( script, "owner.jkxInsertAffect( \"jan\", \"icarus_insert_affect_8\"" ) != NULL &&
 			   strstr( script, "owner.jkxViewTarget( \"kyle\" )" ) != NULL,
 		   "ICARUS presentation INSERT lost the actor or action" );
 	bytes[ field + 8 ] = 'X';
@@ -5721,7 +5705,7 @@ static void TestIcarusPresentationCounterInsert( ) {
 	output.bytes.Append( 0 );
 	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *counter = strstr( script, "owner.jkxFloatVar( \"counter\", 2, 1 )" );
-	Check( counter != NULL && strstr( counter, "jkx_icarus_count_voice_task_" ) != NULL &&
+	Check( counter != NULL && strstr( counter, "icarus_count_voice_task_" ) != NULL &&
 			   strstr( script, "owner.jkxTestFloatVar( \"counter\", 17, 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxInsertAffect( \"kyle\"" ) != NULL,
 		   "ICARUS INSERT lost the condition, counter mutation, or joined cue" );
@@ -5760,8 +5744,8 @@ static void TestIcarusPresentationTailInsert( ) {
 		   "ICARUS tail-nested voice INSERT did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *parent = strstr( script, "void jkx_icarus_conversation_affect_8(" );
-	const char *task   = parent != NULL ? strstr( parent, "jkx_icarus_conversation_task_" ) : NULL;
+	const char *parent = strstr( script, "void icarus_conversation_affect_8(" );
+	const char *task   = parent != NULL ? strstr( parent, "icarus_conversation_task_" ) : NULL;
 	Check( task != NULL && strstr( task, "owner.jkxInsertAffect( \"guard_second\"" ) != NULL &&
 			   strstr( script, "owner.jkxInsertAffect( \"guard_first\"" ) != NULL,
 		   "ICARUS nested conversation lost the joined first line or its receiver handoff" );
@@ -5796,7 +5780,7 @@ static void TestIcarusWalkwaySafetyInsert( ) {
 	const char *script	   = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *protection = strstr( script, "owner.jkxSetActor( \"SET_INVINCIBLE\", 1 )" );
 	const char *lock	   = strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" );
-	Check( strstr( script, "owner.jkxInsertAffect( \"kyle\", \"jkx_icarus_walkway_affect_8\"" ) != NULL &&
+	Check( strstr( script, "owner.jkxInsertAffect( \"kyle\", \"icarus_walkway_affect_8\"" ) != NULL &&
 			   protection != NULL && lock != NULL && protection < lock,
 		   "ICARUS walkway safety lost insertion or changed safety-command order" );
 	memcpy( bytes + receiver + 8, "test", 4 );
@@ -5830,7 +5814,7 @@ static void TestIcarusTaggedOrigin( ) {
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "jkxIcarusSetTaggedOrigin( owner, \"jan_in_trouble\" )" ) != NULL &&
-			   strstr( script, "marker.getFloatKey( \"jkx_ref_tag\" )" ) != NULL &&
+			   strstr( script, "marker.getFloatKey( \"ref_tag\" )" ) != NULL &&
 			   strstr( script, "owner.setOrigin( marker.getOrigin() - '0 0 24' )" ) != NULL,
 		   "tagged actor placement lost the marker guard or feet-relative origin" );
 	PutFloat( bytes + selector + 8, 55.0f );
@@ -5937,8 +5921,7 @@ static void TestIcarusCombatPointCondition( ) {
 		output.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		char		expression[ 96 ];
-		snprintf( expression, sizeof( expression ), "owner.getFloatKey( \"jkx_cover_nearest\" ) %s 1",
-				  comparisons[ i ] );
+		snprintf( expression, sizeof( expression ), "owner.getFloatKey( \"cover_nearest\" ) %s 1", comparisons[ i ] );
 		Check( strstr( script, "owner.jkxSetActor( \"SET_USE_CP_NEAREST\", 1 )" ) != NULL &&
 				   strstr( script, expression ) != NULL && strstr( script, "owner.jkxTestFloatVar(" ) == NULL,
 			   "actor policy GET must read the same actor field as SET without a map variable" );
@@ -6017,7 +6000,7 @@ static void TestIcarusMusicState( ) {
 	const char *translated = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	for ( int i = 0; i < int( sizeof( policies ) / sizeof( policies[ 0 ] ) ); ++i ) {
 		char field[ 96 ];
-		snprintf( field, sizeof( field ), ".setKey( \"jkx_music_request\", \"%s\" )", policies[ i ] );
+		snprintf( field, sizeof( field ), ".setKey( \"music_request\", \"%s\" )", policies[ i ] );
 		Check( strstr( translated, field ) != NULL, "ICARUS score lost a native policy" );
 	}
 	Check( strstr( translated, "string jkxIcarusMusicState( entity score )" ) != NULL &&
@@ -6063,8 +6046,8 @@ static void TestIcarusSourceParmSets( ) {
 		   "retail scalar parameter GET failed to translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "owner.getKey( \"jkx_source_parm1\" )" ) != NULL &&
-			   strstr( script, "owner.getKey( \"jkx_source_parm3\" )" ) != NULL &&
+	Check( strstr( script, "owner.getKey( \"source_parm1\" )" ) != NULL &&
+			   strstr( script, "owner.getKey( \"source_parm3\" )" ) != NULL &&
 			   strstr( script, "owner.jkxFloatVar( \"dangerset\", 1," ) != NULL &&
 			   strstr( script, "owner.jkxSetMoverZOffset(" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_AIM\", sys.strToFloat(" ) != NULL &&
@@ -6141,7 +6124,7 @@ static void TestIcarusNamedParameterNavGoal( char slot ) {
 	output.bytes.Append( 0 );
 	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	char		keyRead[ 48 ];
-	idStr::snPrintf( keyRead, sizeof( keyRead ), "owner.getKey( \"jkx_source_parm%c\" )", slot );
+	idStr::snPrintf( keyRead, sizeof( keyRead ), "owner.getKey( \"source_parm%c\" )", slot );
 	const char *capture = strstr( script, keyRead );
 	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( jkxNavGoal8 )" );
 	const char *delay	= strstr( script, "sys.wait( 0.750000000 );" );
@@ -6150,7 +6133,7 @@ static void TestIcarusNamedParameterNavGoal( char slot ) {
 			   delay < join && strstr( capture + 1, "owner.getKey(" ) == NULL &&
 			   strstr( start + sizeof( "jkxNavStatus8 = owner.jkxStartNavGoal(" ) - 1, "owner.jkxStartNavGoal(" ) ==
 				   NULL &&
-			   strstr( script, "jkx_icarus_named_parm_nav_task_8" ) == NULL,
+			   strstr( script, "icarus_named_parm_nav_task_8" ) == NULL,
 		   "named movement must resolve once at DO, preserve the intervening delay and join the same movement" );
 
 	unsigned char direct[ 128 ];
@@ -6349,9 +6332,9 @@ static void TestIcarusNestedDoorInsert( ) {
 		   "nested door INSERT and trigger inactive failed to translate" );
 	file.bytes.Append( 0 );
 	const char *output	= reinterpret_cast<const char *>( file.bytes.Ptr( ) );
-	const char *remove	= strstr( output, "owner.jkxRemove( \"finish_check\"" );
-	const char *door	= strstr( output, "owner.jkxUse( \"tower_door\"" );
-	const char *spawn	= strstr( output, "owner.jkxUse( \"spawn_tower_troops1\"" );
+	const char *remove	= strstr( output, "owner.removeNamedTarget( \"finish_check\"" );
+	const char *door	= strstr( output, "owner.useNamedTarget( \"tower_door\"" );
+	const char *spawn	= strstr( output, "owner.useNamedTarget( \"spawn_tower_troops1\"" );
 	const char *jan		= strstr( output, "owner.jkxInsertAffect( \"jan\"" );
 	const char *trigger = strstr( output, "owner.jkxAffect( \"inactive_trig\"" );
 	Check( remove != NULL && door != NULL && spawn != NULL && jan != NULL && trigger != NULL && remove < door &&
@@ -6449,7 +6432,7 @@ static void TestIcarusThreePointPatrol( ) {
 	output.bytes.Append( 0 );
 	const char *native = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *loop   = strstr( native, "while ( !!owner && owner.getHealth() > 0 )" );
-	Check( loop != NULL && strstr( loop, "jkx_source_parm3" ) != NULL && strstr( loop, "jkxGetWaitParm( 4 )" ) != NULL,
+	Check( loop != NULL && strstr( loop, "source_parm3" ) != NULL && strstr( loop, "jkxGetWaitParm( 4 )" ) != NULL,
 		   "Gonk patrol lost its third authored leg or delay" );
 }
 
@@ -6842,14 +6825,14 @@ static void TestFirstWalkwayJoinedRoff( ) {
 	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 	char		expected[ 96 ];
-	snprintf( expected, sizeof( expected ), "jkx_icarus_walkway_join_task_%d( owner, 1 )", task );
+	snprintf( expected, sizeof( expected ), "icarus_walkway_join_task_%d( owner, 1 )", task );
 	const char *join   = strstr( script, expected );
-	const char *action = strstr( script, "owner.jkxUse( \"hall2b\"" );
+	const char *action = strstr( script, "owner.useNamedTarget( \"hall2b\"" );
 	Check( join != NULL && action != NULL && join < action && strstr( script, "owner.jkxStartRoff( 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxRoffStatus(" ) != NULL,
 		   "hall2b activation was emitted before the guarded ROFF completion" );
 	for ( int i = 1; i < 4 && action != NULL; ++i ) {
-		snprintf( expected, sizeof( expected ), "owner.jkxUse( \"%s\"", uses[ i ] );
+		snprintf( expected, sizeof( expected ), "owner.useNamedTarget( \"%s\"", uses[ i ] );
 		action = strstr( action + 1, expected );
 		Check( action != NULL, "hall2b lost authored post-join effects order" );
 	}
@@ -6880,7 +6863,7 @@ static void TestIcarusRoff( ) {
 	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 	Check( strstr( script, "owner.jkxStartRoff( 1 )" ) != NULL &&
-			   strstr( script, "jkx_icarus_roff_task_8( owner, 0 )" ) != NULL &&
+			   strstr( script, "icarus_roff_task_8( owner, 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxRoffStatus(" ) != NULL,
 		   "ICARUS lost ROFF playback token or detached task semantics" );
 	bytes[ path + 8 ] = 'x';
@@ -6952,7 +6935,7 @@ static void TestIcarusAffectEntryFlush( ) {
 		   "ICARUS affected actor could not flush its previous callbacks on entry" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *affect = strstr( script, "void jkx_icarus_affect_entry_affect_8" );
+	const char *affect = strstr( script, "void icarus_affect_entry_affect_8" );
 	Check( affect != NULL && strstr( affect, "owner.jkxFlushActor();" ) != NULL,
 		   "ICARUS affect did not emit the flush in the affected actor function" );
 }
@@ -6974,7 +6957,7 @@ static void TestIcarusTimedBodyHold( ) {
 		   "ICARUS timed body animation pair did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "owner.jkxPlayAnim( \"BOTH_CONSOLE1\" ) || !owner.jkxSetActor( "
+	Check( strstr( script, "owner.playBodyAnim( \"BOTH_CONSOLE1\" ) || !owner.jkxSetActor( "
 						   "\"SET_ANIM_HOLDTIME_BOTH\", 6000 )" ) != NULL &&
 			   strstr( script, "while ( !!owner" ) == NULL,
 		   "ICARUS timed body animation must set its duration without blocking subsequent commands" );
@@ -7072,13 +7055,13 @@ static void TestIcarusArmMoverDispatchTasks( ) {
 		const char *claw	  = strstr( generated, "owner.jkxAffect( \"claw\"" );
 		const char *arm		  = strstr( generated, "owner.jkxAffect( \"arm\"" );
 		Check( claw != NULL && ( !rotate || ( arm != NULL && arm < claw ) ) &&
-				   strstr( generated, "jkx_icarus_arm_test_task_8( owner, 1 )" ) != NULL &&
+				   strstr( generated, "icarus_arm_test_task_8( owner, 1 )" ) != NULL &&
 				   strstr( generated, rotate ? "jkxRotateMover( '0 180000 0', 4.000 )"
 											 : "jkxMoveToTag( \"pod2_grab\", 2.000 )" ) != NULL,
 			   "arm task preserves mover command and authored dispatch order" );
 		if ( rotate ) {
 			const char *wait	   = strstr( generated, "sys.wait( 0.200000000 );" );
-			const char *activation = strstr( generated, "owner.jkxUse( \"trigger_extend\"" );
+			const char *activation = strstr( generated, "owner.useNamedTarget( \"trigger_extend\"" );
 			Check( strstr( generated, "owner.jkxInsertAffect( \"kyle\"" ) != NULL && wait != NULL &&
 					   activation != NULL && wait < activation && voice.calls == 1,
 				   "Kyle continuation preserves the wait before enabling the extension trigger" );
@@ -7162,8 +7145,8 @@ static void TestIcarusView( ) {
 		   "supported ICARUS script could not translate" );
 	nativeScript.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( nativeScript.bytes.Ptr( ) );
-	Check( strstr( text, "owner.jkxUse( \"mouse_door\", \"simple:8\" );" ) != NULL &&
-			   strstr( text, "scriptEvent void jkxUse( string target, string source );" ) != NULL &&
+	Check( strstr( text, "owner.useNamedTarget( \"mouse_door\", \"simple:8\" );" ) != NULL &&
+			   strstr( text, "scriptEvent void useNamedTarget( string target, string source );" ) != NULL &&
 			   strstr( text, "sys.wait( 1.250000000 );" ) != NULL,
 		   "translated USE target, source offset or WAIT units changed" );
 	testFile_t unsupported;
@@ -7289,7 +7272,7 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 		   "MD5 root motion clip failed export" );
 	locomotion.bytes.Append( 0 );
 	const char *moving = reinterpret_cast<const char *>( locomotion.bytes.Ptr( ) );
-	Check( strstr( moving, "numAnimatedComponents 7" ) != NULL && strstr( moving, "\"jkx_origin\" -1 1 0" ) != NULL &&
+	Check( strstr( moving, "numAnimatedComponents 7" ) != NULL && strstr( moving, "\"origin\" -1 1 0" ) != NULL &&
 			   strstr( moving, "\"root\" 0 63 1" ) != NULL,
 		   "MD5 root translation overlapped the source joint components" );
 	testFile_t invalidClip;
@@ -7530,7 +7513,7 @@ static void TestJK2ArsenalPickupMap( ) {
 		char expectedSource[ 128 ];
 		char expectedIdentity[ 64 ];
 		snprintf( expectedClass, sizeof( expectedClass ), "\"classname\" \"%s\"", row->nativeClass );
-		snprintf( expectedSource, sizeof( expectedSource ), "\"jkx_source_class\" \"%s\"", row->sourceClass );
+		snprintf( expectedSource, sizeof( expectedSource ), "\"source_class\" \"%s\"", row->sourceClass );
 		snprintf( expectedIdentity, sizeof( expectedIdentity ), "\"q3_source_entity\" \"%d\"", 42 + index );
 		Check( strstr( text, expectedClass ) != NULL && strstr( text, expectedSource ) != NULL &&
 				   strstr( text, expectedIdentity ) != NULL,
@@ -7539,10 +7522,10 @@ static void TestJK2ArsenalPickupMap( ) {
 		const jk2ArsenalPickup_t *parsed	= classname != NULL ? JK2ArsenalPickup( entities, *classname ) : NULL;
 		Check( parsed == row, "source classname and native slot table differ" );
 	}
-	Check( strstr( text, "\"count\" \"7\"" ) != NULL && strstr( text, "\"jkx_spawnflags\" \"1280\"" ) != NULL &&
-			   strstr( text, "\"jkx_source_targetname\" \"supply_gate\"" ) != NULL &&
+	Check( strstr( text, "\"count\" \"7\"" ) != NULL && strstr( text, "\"spawnflags\" \"1280\"" ) != NULL &&
+			   strstr( text, "\"source_targetname\" \"supply_gate\"" ) != NULL &&
 			   strstr( text, "\"start_off\" \"1\"" ) != NULL &&
-			   strstr( text, "\"jkx_pickup_target\" \"pickup_feedback\"" ) != NULL,
+			   strstr( text, "\"pickup_target\" \"pickup_feedback\"" ) != NULL,
 		   "source count, difficulty, activation or acquisition target lost" );
 	runners[ 0 ].arsenalPickupSlot = 2;
 	testFile_t invalid;
@@ -7563,39 +7546,37 @@ static void TestJK2ArsenalPickupMap( ) {
 
 static void TestJKXArsenalPickupPolicy( ) {
 	for ( int slot = 3; slot <= 12; ++slot ) {
-		const jkxArsenalPickupPolicy_t *policy = JKX_ArsenalPickupPolicy( slot );
+		const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( slot );
 		Check( policy != NULL && policy->slot == slot, "missing historical arsenal pickup policy" );
 		if ( policy == NULL ) {
 			continue;
 		}
 		int amount = -1;
-		Check( JKX_PlanArsenalPickup( *policy, false, 0, false, 0, amount ) &&
+		Check( PlanArsenalPickup( *policy, false, 0, false, 0, amount ) &&
 				   amount == ( policy->maximum < 50 ? policy->maximum : 50 ),
 			   "new source weapon must register and grant bounded default50" );
-		Check( !JKX_PlanArsenalPickup( *policy, false, 0, true, policy->maximum, amount ),
+		Check( !PlanArsenalPickup( *policy, false, 0, true, policy->maximum, amount ),
 			   "owned full weapon pickup must remain available" );
-		Check( !JKX_PlanArsenalPickup( *policy, false, -1, false, 0, amount ) &&
-				   !JKX_PlanArsenalPickup( *policy, false, 1000001, false, 0, amount ),
+		Check( !PlanArsenalPickup( *policy, false, -1, false, 0, amount ) &&
+				   !PlanArsenalPickup( *policy, false, 1000001, false, 0, amount ),
 			   "malformed source pickup count was accepted" );
 		if ( policy->maximum > 0 ) {
-			Check( JKX_PlanArsenalPickup( *policy, false, 1000000, true, policy->maximum - 1, amount ) && amount == 1,
+			Check( PlanArsenalPickup( *policy, false, 1000000, true, policy->maximum - 1, amount ) && amount == 1,
 				   "source count must clamp without overflow" );
 		}
 		if ( slot >= 8 && slot <= 11 ) {
-			Check( JKX_PlanArsenalPickup( *policy, true, 0, false, 0, amount ) && amount == ( slot == 9 ? 4 : 3 ),
+			Check( PlanArsenalPickup( *policy, true, 0, false, 0, amount ) && amount == ( slot == 9 ? 4 : 3 ),
 				   "ammo-only default must be4Thermal or3others without requiring ownership" );
-			Check( JKX_PlanArsenalPickup( *policy, true, 2, false, 0, amount ) && amount == 2,
+			Check( PlanArsenalPickup( *policy, true, 2, false, 0, amount ) && amount == 2,
 				   "explicit ammo count must survive" );
 		} else {
-			Check( !JKX_PlanArsenalPickup( *policy, true, 0, false, 0, amount ),
-				   "unsupported ammo-only slot accepted" );
+			Check( !PlanArsenalPickup( *policy, true, 0, false, 0, amount ), "unsupported ammo-only slot accepted" );
 		}
 	}
-	Check( JKX_ArsenalPickupPolicy( 2 ) == NULL && JKX_ArsenalPickupPolicy( 13 ) == NULL,
+	Check( ArsenalPickupPolicy( 2 ) == NULL && ArsenalPickupPolicy( 13 ) == NULL,
 		   "invalid source pickup slot accepted" );
-	Check( JKX_ArsenalPickupExcluded( 256, 0 ) && !JKX_ArsenalPickupExcluded( 256, 1 ) &&
-			   JKX_ArsenalPickupExcluded( 512, 1 ) && JKX_ArsenalPickupExcluded( 1024, 2 ) &&
-			   JKX_ArsenalPickupExcluded( 1024, 3 ),
+	Check( ArsenalPickupExcluded( 256, 0 ) && !ArsenalPickupExcluded( 256, 1 ) && ArsenalPickupExcluded( 512, 1 ) &&
+			   ArsenalPickupExcluded( 1024, 2 ) && ArsenalPickupExcluded( 1024, 3 ),
 		   "source pickup difficulty mask differs" );
 }
 

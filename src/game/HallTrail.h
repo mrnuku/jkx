@@ -1,8 +1,8 @@
 #pragma once
 
-class idTarget_JKXHallTrail : public idTarget {
+class jkxHallTrail : public idTarget {
 public:
-	CLASS_PROTOTYPE( idTarget_JKXHallTrail );
+	CLASS_PROTOTYPE( jkxHallTrail );
 
 private:
 	void Event_Activate( idEntity *activator );

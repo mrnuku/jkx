@@ -1,8 +1,8 @@
 #pragma once
 
-class idJKXFloorStation : public idEntity {
+class jkxFloorStation : public idEntity {
 public:
-	CLASS_PROTOTYPE( idJKXFloorStation );
+	CLASS_PROTOTYPE( jkxFloorStation );
 	void Spawn( );
 
 private:

@@ -104,13 +104,13 @@ private:
 	void						Event_Random( float range ) const;
 	void						Event_GetTime( void );
 	void						Event_KillThread( const char *name );
-	void Event_JKXRegisterCinematicSkip( const char *sourceScript );
-	void Event_JKXVideoPlay( const char *name );
-	void Event_JKXVideoFade( const char *direction, float enabled );
-	int jkxCinematicScope = 0;
-	int jkxActorOwner		  = 0;
-	int jkxInterruptedThread  = 0;
-	int jkxInterruptingThread = 0;
+	void Event_RegisterCinematicSkip( const char *sourceScript );
+	void Event_VideoPlay( const char *name );
+	void Event_VideoFade( const char *direction, float enabled );
+	int cinematicScope	   = 0;
+	int actorOwner		   = 0;
+	int interruptedThread  = 0;
+	int interruptingThread = 0;
 	void						Event_GetEntity( const char *name );
 	void						Event_Spawn( const char *classname );
 	void						Event_CopySpawnArgs( idEntity *ent );
@@ -137,16 +137,16 @@ private:
 	void						Event_OnSignal( int signal, idEntity *ent, const char *func );
 	void						Event_ClearSignalThread( int signal, idEntity *ent );
 	void						Event_SetCamera( idEntity *ent );
-	void Event_JKXCameraCut( const char *tag );
-	void Event_JKXCameraBegin( const char *tag, float angle );
-	void Event_JKXCameraZoom( float angle, float seconds );
-	void Event_JKXCameraShake( float amplitude, float milliseconds );
-	void Event_JKXCameraMove( const char *tag, float seconds );
-	void Event_JKXCameraPan( const char *tag, float seconds );
-	void Event_JKXCameraGroup( idEntity *owner, const char *group );
-	void Event_JKXCameraFollow( const char *group, float speed, float initialLerp );
-	void Event_JKXCameraFollowOffset( float offset );
-	void Event_JKXCameraTrack( const char *corner, float speed, float initialLerp );
+	void Event_CameraCut( const char *tag );
+	void Event_CameraBegin( const char *tag, float angle );
+	void Event_CameraZoom( float angle, float seconds );
+	void Event_CameraShake( float amplitude, float milliseconds );
+	void Event_CameraMove( const char *tag, float seconds );
+	void Event_CameraPan( const char *tag, float seconds );
+	void Event_CameraGroup( idEntity *owner, const char *group );
+	void Event_CameraFollow( const char *group, float speed, float initialLerp );
+	void Event_CameraFollowOffset( float offset );
+	void Event_CameraTrack( const char *corner, float speed, float initialLerp );
 	void						Event_FirstPerson( void );
 	void						Event_Trace( const idVec3 &start, const idVec3 &end, const idVec3 &mins, const idVec3 &maxs, int contents_mask, idEntity *passEntity );
 	void						Event_TracePoint( const idVec3 &start, const idVec3 &end, int contents_mask, idEntity *passEntity );
@@ -282,17 +282,17 @@ public:
 	void						End( void );
 	static void					KillThread( const char *name );
 	static void					KillThread( int num );
-	static void CancelJKXCinematicScope( int scope );
-	void SetJKXActorOwner( int spawnId, bool insert );
-	static void CancelJKXAffectThread( int spawnId, int scope );
-	static void FlushJKXActorCallbacks( int spawnId );
+	static void CancelCinematicScope( int scope );
+	void SetActorOwner( int spawnId, bool insert );
+	static void CancelAffectThread( int spawnId, int scope );
+	static void FlushActorCallbacks( int spawnId );
 
-	int GetJKXCinematicScope( ) const {
-		return jkxCinematicScope;
+	int GetCinematicScope( ) const {
+		return cinematicScope;
 	}
 
-	void SetJKXCinematicScope( int scope ) {
-		jkxCinematicScope = scope;
+	void SetCinematicScope( int scope ) {
+		cinematicScope = scope;
 	}
 	bool						Execute( void );
 	void						ManualControl( void ) { manualControl = true; CancelEvents( &EV_Thread_Execute ); };

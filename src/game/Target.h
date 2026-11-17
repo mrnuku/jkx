@@ -19,10 +19,10 @@ public:
 	CLASS_PROTOTYPE( idTarget );
 };
 
-extern const idEventDef EV_JKXSetUseScript;
+extern const idEventDef EV_SetUseScript;
 
-const function_t *FindJKXTargetScript( const char *name, const idEntity &target );
-idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target );
+const function_t *FindTargetScript( const char *name, const idEntity &target );
+idThread *StartTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target );
 
 
 /*
@@ -711,6 +711,6 @@ private:
 #include "Relay.h"
 #include "ScriptRunner.h"
 
-bool JKXTargetExcludedOnSkill( const idDict &args );
+bool TargetExcludedOnSkill( const idDict &args );
 
 #endif /* !__GAME_TARGET_H__ */

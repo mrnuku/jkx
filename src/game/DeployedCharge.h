@@ -1,9 +1,9 @@
 #pragma once
 
-class idJKXDeployedCharge : public idProjectile {
+class jkxDeployedCharge : public idProjectile {
 public:
-	CLASS_PROTOTYPE( idJKXDeployedCharge );
-	~idJKXDeployedCharge( ) override;
+	CLASS_PROTOTYPE( jkxDeployedCharge );
+	~jkxDeployedCharge( ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	bool Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) override;

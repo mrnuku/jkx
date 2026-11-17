@@ -1,21 +1,21 @@
 #pragma once
 
-enum jkxScoreState_t {
-	JKX_SCORE_START,
-	JKX_SCORE_EXPLORE,
-	JKX_SCORE_ACTION,
-	JKX_SCORE_TRANSITION,
-	JKX_SCORE_SILENCE,
-	JKX_SCORE_OVERRIDE,
-	JKX_SCORE_DEATH,
-	JKX_SCORE_DEAD_SILENCE
+enum scoreState_t {
+	SCORE_START,
+	SCORE_EXPLORE,
+	SCORE_ACTION,
+	SCORE_TRANSITION,
+	SCORE_SILENCE,
+	SCORE_OVERRIDE,
+	SCORE_DEATH,
+	SCORE_DEAD_SILENCE
 };
 
-class idJKXScore : public idEntity {
+class jkxScore : public idEntity {
 public:
-	CLASS_PROTOTYPE( idJKXScore );
+	CLASS_PROTOTYPE( jkxScore );
 
-	~idJKXScore( ) override;
+	~jkxScore( ) override;
 	void Spawn( );
 	void Think( ) override;
 	void Save( idSaveGame *savefile ) const;
@@ -23,7 +23,7 @@ public:
 	void SetCinematicCue( const char *cue, bool restart );
 
 private:
-	jkxScoreState_t state		   = JKX_SCORE_START;
+	scoreState_t	state		   = SCORE_START;
 	int				nextCheck	   = 0;
 	int				nextThreat	   = 0;
 	int				phaseStart	   = 0;
@@ -41,11 +41,11 @@ private:
 	static s_channelType Channel( int index );
 	void FadeCurrent( );
 	bool Play( const char *name, int duration, int offset );
-	bool PlayLoop( const char *cue, int duration, int offset, jkxScoreState_t nextState );
+	bool PlayLoop( const char *cue, int duration, int offset, scoreState_t nextState );
 	bool HostileThreat( const idPlayer &player ) const;
 	int PassedExit( const idDict &profile, const char *track ) const;
 	void ChooseScore( const idDict &profile, const idPlayer &player );
 	void Publish( );
 };
 
-idJKXScore *FindJKXScore( );
+jkxScore *FindScore( );

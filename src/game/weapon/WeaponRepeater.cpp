@@ -5,19 +5,19 @@
 #include "WeaponE11.h"
 
 
-CLASS_DECLARATION( rvWeaponJKXE11, rvWeaponJKXRepeater )
+CLASS_DECLARATION( jkxWeaponE11, jkxWeaponRepeater )
 END_CLASS
 
-rvWeaponJKXE11::fireProfile_t rvWeaponJKXRepeater::FireProfile( bool alternate ) const {
+jkxWeaponE11::fireProfile_t jkxWeaponRepeater::FireProfile( bool alternate ) const {
 	return alternate ? fireProfile_t{ 0.0f, 800, 8 } : fireProfile_t{ 1.4f, 50, 1 };
 }
 
-void rvWeaponJKXRepeater::OnLaunchProjectile( idProjectile *projectile ) {
-	rvWeaponJKXE11::OnLaunchProjectile( projectile );
+void jkxWeaponRepeater::OnLaunchProjectile( idProjectile *projectile ) {
+	jkxWeaponE11::OnLaunchProjectile( projectile );
 	if ( projectile == NULL ) {
 		return;
 	}
-	const bool alternate = projectile->spawnArgs.GetBool( "jkx_repeater_alt" );
+	const bool alternate = projectile->spawnArgs.GetBool( "repeater_alt" );
 	idVec3	   velocity	 = projectile->GetPhysics( )->GetLinearVelocity( );
 	if ( alternate ) {
 		velocity.z += 40.0f;

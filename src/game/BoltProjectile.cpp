@@ -4,14 +4,14 @@
 #include "spawner.h"
 #include "BoltProjectile.h"
 
-CLASS_DECLARATION( idProjectile, idJKXBoltProjectile )
+CLASS_DECLARATION( idProjectile, jkxBoltProjectile )
 END_CLASS
 
-idJKXBoltProjectile::~idJKXBoltProjectile( ) {
+jkxBoltProjectile::~jkxBoltProjectile( ) {
 	FreeLayers( );
 }
 
-void idJKXBoltProjectile::FreeLayers( ) {
+void jkxBoltProjectile::FreeLayers( ) {
 	for ( int index = 0; index < layerCount; ++index ) {
 		boltLayer_t &layer = layers[ index ];
 		if ( layer.handle != -1 ) {
@@ -21,9 +21,9 @@ void idJKXBoltProjectile::FreeLayers( ) {
 	}
 }
 
-void idJKXBoltProjectile::ReadLayers( ) {
+void jkxBoltProjectile::ReadLayers( ) {
 	layerCount				 = 0;
-	const char	 *profileKey = spawnArgs.GetBool( "jkx_bolt_charged" ) ? "def_jkx_bolt_charged" : "def_jkx_bolt";
+	const char	 *profileKey = spawnArgs.GetBool( "bolt_charged" ) ? "def_bolt_charged" : "def_bolt";
 	const idDict *profile	 = gameLocal.FindEntityDefDict( spawnArgs.GetString( profileKey ), false );
 	const int	  count		 = profile == NULL ? 0 : profile->GetInt( "layers" );
 	if ( count < 1 || count > MAX_BOLT_LAYERS ) {
@@ -46,20 +46,19 @@ void idJKXBoltProjectile::ReadLayers( ) {
 	layerCount = count;
 }
 
-void idJKXBoltProjectile::Hide( ) {
+void jkxBoltProjectile::Hide( ) {
 	idProjectile::Hide( );
 	FreeLayers( );
 }
 
-void idJKXBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, const idVec3 &pushVelocity,
-								  float timeSinceFire, float damagePower ) {
-	spawnArgs.SetInt( "jkx_bolt_birth", gameLocal.time - SEC2MS( timeSinceFire ) );
-	spawnArgs.SetBool( "jkx_bolt_charged",
-					   damagePower > 1.0f && spawnArgs.GetString( "def_jkx_bolt_charged" )[ 0 ] != '\0' );
+void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, const idVec3 &pushVelocity,
+								float timeSinceFire, float damagePower ) {
+	spawnArgs.SetInt( "bolt_birth", gameLocal.time - SEC2MS( timeSinceFire ) );
+	spawnArgs.SetBool( "bolt_charged", damagePower > 1.0f && spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0' );
 	idProjectile::Launch( start, direction, pushVelocity, timeSinceFire, damagePower );
 }
 
-void idJKXBoltProjectile::Present( ) {
+void jkxBoltProjectile::Present( ) {
 	idProjectile::Present( );
 	if ( state != LAUNCHED || IsHidden( ) ) {
 		FreeLayers( );
@@ -73,7 +72,7 @@ void idJKXBoltProjectile::Present( ) {
 		FreeLayers( );
 		return;
 	}
-	const int	 age	= gameLocal.time - spawnArgs.GetInt( "jkx_bolt_birth" );
+	const int	 age	= gameLocal.time - spawnArgs.GetInt( "bolt_birth" );
 	const float	 scale	= idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
 	const idVec3 origin = GetPhysics( )->GetOrigin( );
 	for ( int index = 0; index < layerCount; ++index ) {

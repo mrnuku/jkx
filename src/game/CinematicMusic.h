@@ -1,8 +1,8 @@
 #pragma once
 
-class idJKXCinematicMusic : public idEntity {
+class jkxCinematicMusic : public idEntity {
 public:
-	CLASS_PROTOTYPE( idJKXCinematicMusic );
+	CLASS_PROTOTYPE( jkxCinematicMusic );
 
 private:
 	void Event_Activate( idEntity *activator );

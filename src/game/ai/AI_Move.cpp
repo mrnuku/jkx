@@ -19,9 +19,9 @@ further changes to the system possible.
 #include "AI_Util.h"
 #include "AAS_Find.h"
 
-static void ApplyJKXDuelistForceSpeed( const idAI &actor, idVec3 &delta ) {
-	if ( gameLocal.time < actor.spawnArgs.GetInt( "jkx_force_speed_until" ) ) {
-		const float	  scale	  = actor.spawnArgs.GetFloat( "jkx_npc_force_speed_scale", "1" );
+static void ApplyDuelistForceSpeed( const idAI &actor, idVec3 &delta ) {
+	if ( gameLocal.time < actor.spawnArgs.GetInt( "force_speed_until" ) ) {
+		const float	  scale	  = actor.spawnArgs.GetFloat( "npc_force_speed_scale", "1" );
 		const idVec3 &gravity = actor.GetPhysics( )->GetGravityNormal( );
 		delta += ( delta - gravity * ( delta * gravity ) ) * ( scale - 1.0f );
 	}
@@ -1110,7 +1110,7 @@ idAI::MoveToEnemy
 =====================
 */
 bool idAI::MoveToEnemy( void ) {
-	if ( spawnArgs.GetBool( "jkx_no_enemy_chase" ) ) {
+	if ( spawnArgs.GetBool( "no_enemy_chase" ) ) {
 		return false;
 	}
 	int			areaNum;
@@ -1302,14 +1302,14 @@ bool idAI::MoveTo ( const idVec3 &pos, float range ) {
 
 // The SDK already serializes entity spawnargs and movement goals. Use checked
 // spawn IDs in those fields for claims, avoiding a second save schema.
-void idAI::SetJKXCombatPointCrouch( bool enabled ) {
+void idAI::SetCombatPointCrouch( bool enabled ) {
 	if ( aifl.dead ) {
 		return;
 	}
 	if ( enabled ) {
-		spawnArgs.Delete( "jkx_crouch_pending_stand" );
+		spawnArgs.Delete( "crouch_pending_stand" );
 	}
-	const bool applied = spawnArgs.GetBool( "jkx_crouch_hull_applied" );
+	const bool applied = spawnArgs.GetBool( "crouch_hull_applied" );
 	if ( enabled == applied && enabled == move.fl.crouching ) {
 		return;
 	}
@@ -1317,11 +1317,11 @@ void idAI::SetJKXCombatPointCrouch( bool enabled ) {
 	// animation flags alone do not establish that its physical crouch was applied.
 	if ( enabled != applied ) {
 		if ( enabled ) {
-			spawnArgs.SetFloat( "jkx_standing_height", physicsObj.GetBounds( )[ 1 ].z );
-			spawnArgs.SetFloat( "jkx_standing_eye", EyeHeight( ) );
+			spawnArgs.SetFloat( "standing_height", physicsObj.GetBounds( )[ 1 ].z );
+			spawnArgs.SetFloat( "standing_eye", EyeHeight( ) );
 		}
-		const float standingHeight = spawnArgs.GetFloat( "jkx_standing_height" );
-		const float standingEye	   = spawnArgs.GetFloat( "jkx_standing_eye" );
+		const float standingHeight = spawnArgs.GetFloat( "standing_height" );
+		const float standingEye	   = spawnArgs.GetFloat( "standing_eye" );
 		idBounds	bounds		   = physicsObj.GetBounds( );
 		bounds[ 1 ].z			   = standingHeight - ( enabled ? 24.0f : 0.0f );
 		idClipModel *clip		   = physicsObj.GetClipModel( );
@@ -1335,7 +1335,7 @@ void idAI::SetJKXCombatPointCrouch( bool enabled ) {
 		// Keep the request pending until the standing hull has native solid clearance.
 		if ( !enabled && gameLocal.Contents( this, physicsObj.GetOrigin( ) + idVec3( 0.0f, 0.0f, CM_CLIP_EPSILON ),
 											 &probe, physicsObj.GetAxis( ), MASK_MONSTERSOLID, this ) != 0 ) {
-			spawnArgs.SetBool( "jkx_crouch_pending_stand", true );
+			spawnArgs.SetBool( "crouch_pending_stand", true );
 			return;
 		}
 		const int contents = clip->GetContents( );
@@ -1345,44 +1345,44 @@ void idAI::SetJKXCombatPointCrouch( bool enabled ) {
 		clip->Link( this, 0, physicsObj.GetOrigin( ), physicsObj.GetAxis( ) );
 		if ( enabled && eyeOffsetJoint != INVALID_JOINT ) {
 			// Actor animation normally refreshes joint-derived eye offsets each frame.
-			spawnArgs.SetInt( "jkx_standing_eye_joint", eyeOffsetJoint );
+			spawnArgs.SetInt( "standing_eye_joint", eyeOffsetJoint );
 			eyeOffsetJoint = INVALID_JOINT;
-		} else if ( !enabled && spawnArgs.FindKey( "jkx_standing_eye_joint" ) != NULL ) {
-			eyeOffsetJoint = static_cast<jointHandle_t>( spawnArgs.GetInt( "jkx_standing_eye_joint" ) );
-			spawnArgs.Delete( "jkx_standing_eye_joint" );
+		} else if ( !enabled && spawnArgs.FindKey( "standing_eye_joint" ) != NULL ) {
+			eyeOffsetJoint = static_cast<jointHandle_t>( spawnArgs.GetInt( "standing_eye_joint" ) );
+			spawnArgs.Delete( "standing_eye_joint" );
 		}
 		SetEyeHeight( standingEye - ( enabled ? 24.0f : 0.0f ) );
-		spawnArgs.SetBool( "jkx_crouch_hull_applied", enabled );
+		spawnArgs.SetBool( "crouch_hull_applied", enabled );
 	}
-	spawnArgs.Delete( "jkx_crouch_pending_stand" );
-	spawnArgs.SetBool( "jkx_crouched", enabled );
+	spawnArgs.Delete( "crouch_pending_stand" );
+	spawnArgs.SetBool( "crouched", enabled );
 	move.fl.crouching = enabled;
 	if ( !aifl.scripted && !aifl.action && !legsAnim.Disabled( ) ) {
 		SetAnimState( ANIMCHANNEL_LEGS, move.fl.moving && CanMove( ) ? "Legs_Move" : "Legs_Idle", 4 );
 	}
 }
 
-void idAI::ReleaseJKXCombatPoint( ) {
+void idAI::ReleaseCombatPoint( ) {
 	idEntityPtr<idEntity> reference;
-	if ( reference.SetSpawnId( spawnArgs.GetInt( "jkx_cp_point" ) ) ) {
+	if ( reference.SetSpawnId( spawnArgs.GetInt( "cp_point" ) ) ) {
 		idEntity *point = reference.GetEntity( );
-		if ( point != NULL && point->spawnArgs.GetInt( "jkx_cp_occupant" ) == gameLocal.GetSpawnId( this ) ) {
-			point->spawnArgs.Delete( "jkx_cp_occupant" );
+		if ( point != NULL && point->spawnArgs.GetInt( "cp_occupant" ) == gameLocal.GetSpawnId( this ) ) {
+			point->spawnArgs.Delete( "cp_occupant" );
 			if ( move.goalEntity.GetEntity( ) == point && move.fl.moving ) {
 				StopMove( MOVE_STATUS_DONE );
 			}
 		}
 	}
-	spawnArgs.Delete( "jkx_cp_point" );
-	spawnArgs.Delete( "jkx_cp_enemy" );
-	spawnArgs.Delete( "jkx_cp_retry" );
-	if ( spawnArgs.GetBool( "jkx_cp_crouched" ) ) {
-		spawnArgs.Delete( "jkx_cp_crouched" );
-		SetJKXCombatPointCrouch( false );
+	spawnArgs.Delete( "cp_point" );
+	spawnArgs.Delete( "cp_enemy" );
+	spawnArgs.Delete( "cp_retry" );
+	if ( spawnArgs.GetBool( "cp_crouched" ) ) {
+		spawnArgs.Delete( "cp_crouched" );
+		SetCombatPointCrouch( false );
 	}
 }
 
-bool idAI::JKXCombatPointDestination( const idEntity &point, idVec3 &destination ) {
+bool idAI::CombatPointDestination( const idEntity &point, idVec3 &destination ) {
 	// Source markers are placed at hull origin rather than at the feet.
 	const idVec3 origin = point.GetPhysics( )->GetOrigin( ) + idVec3( 0.0f, 0.0f, 0.125f );
 	trace_t		 floor;
@@ -1392,9 +1392,9 @@ bool idAI::JKXCombatPointDestination( const idEntity &point, idVec3 &destination
 	return floor.fraction > 0.0f && floor.fraction < 1.0f;
 }
 
-bool idAI::EvaluateJKXCombatPoint( idEntity &point, const idEntity &target, int &cost ) {
+bool idAI::EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) {
 	idEntityPtr<idEntity> reference;
-	if ( reference.SetSpawnId( point.spawnArgs.GetInt( "jkx_cp_occupant" ) ) ) {
+	if ( reference.SetSpawnId( point.spawnArgs.GetInt( "cp_occupant" ) ) ) {
 		const idEntity *occupant = reference.GetEntity( );
 		if ( occupant != NULL && occupant != this && occupant->health > 0 && !occupant->IsHidden( ) ) {
 			return false;
@@ -1402,17 +1402,17 @@ bool idAI::EvaluateJKXCombatPoint( idEntity &point, const idEntity &target, int 
 	}
 	// Raven's authored marker lift and enemy-centered collection radius.
 	const idVec3 origin = point.GetPhysics( )->GetOrigin( ) + idVec3( 0.0f, 0.0f, 0.125f );
-	const bool	 duck	= ( point.spawnArgs.GetInt( "jkx_spawnflags" ) & 1 ) != 0;
+	const bool	 duck	= ( point.spawnArgs.GetInt( "spawnflags" ) & 1 ) != 0;
 	if ( ( origin - target.GetPhysics( )->GetOrigin( ) ).LengthSqr( ) >= 512.0f * 512.0f ||
 		 ( duck && ( !HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) || !HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) ) ) {
 		return false;
 	}
 	idVec3 destination;
-	if ( !JKXCombatPointDestination( point, destination ) ) {
+	if ( !CombatPointDestination( point, destination ) ) {
 		return false;
 	}
 	const idVec3 targetOrigin = target.GetPhysics( )->GetOrigin( );
-	if ( !spawnArgs.GetBool( "jkx_cover_nearest" ) && !ReachedPos( destination, MOVE_TO_POSITION, 12.0f ) ) {
+	if ( !spawnArgs.GetBool( "cover_nearest" ) && !ReachedPos( destination, MOVE_TO_POSITION, 12.0f ) ) {
 		// Retail stormtroopers can advance to a clear combat point nearer the enemy.
 		const float moveCloser = 32.0f;
 		if ( DistanceTo( targetOrigin ) - ( destination - targetOrigin ).Length( ) < moveCloser ) {
@@ -1427,12 +1427,12 @@ bool idAI::EvaluateJKXCombatPoint( idEntity &point, const idEntity &target, int 
 		   aas->RouteToGoalArea( from, physicsObj.GetOrigin( ), to, move.travelFlags, cost, &reach );
 }
 
-idEntity *idAI::FindJKXCombatPoint( const idEntity &target, int &cost ) {
+idEntity *idAI::FindCombatPoint( const idEntity &target, int &cost ) {
 	int		  count		   = 0;
 	idEntity *best		   = NULL;
 	float	  bestDistance = 0.0f;
 	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
-		if ( !entity->spawnArgs.GetBool( "jkx_combat_point" ) ) {
+		if ( !entity->spawnArgs.GetBool( "combat_point" ) ) {
 			continue;
 		}
 		if ( ++count > 1024 ) {
@@ -1440,7 +1440,7 @@ idEntity *idAI::FindJKXCombatPoint( const idEntity &target, int &cost ) {
 			return NULL;
 		}
 		int candidateCost = 0;
-		if ( !EvaluateJKXCombatPoint( *entity, target, candidateCost ) ) {
+		if ( !EvaluateCombatPoint( *entity, target, candidateCost ) ) {
 			continue;
 		}
 		const float distance = ( entity->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
@@ -1457,41 +1457,40 @@ idEntity *idAI::FindJKXCombatPoint( const idEntity &target, int &cost ) {
 	return best;
 }
 
-bool idAI::UpdateJKXCombatPoint( ) {
+bool idAI::UpdateCombatPoint( ) {
 	idEntity *target = enemy.ent;
-	const bool nearest	= spawnArgs.GetBool( "jkx_cover_nearest" );
+	const bool nearest	= spawnArgs.GetBool( "cover_nearest" );
 	const bool approach = target != NULL && IsEnemyVisible( ) &&
-						  spawnArgs.GetInt( "jkx_script_enemy" ) == gameLocal.GetSpawnId( target ) &&
-						  spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
-						  !spawnArgs.GetBool( "jkx_weapon_none" );
+						  spawnArgs.GetInt( "script_enemy" ) == gameLocal.GetSpawnId( target ) &&
+						  spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' && !spawnArgs.GetBool( "weapon_none" );
 	if ( ( !nearest && !approach ) || target == NULL || target->health <= 0 || target->IsHidden( ) || aifl.dead ||
 		 aifl.scripted || cinematic || gameLocal.inCinematic || leader != NULL || move.fl.disabled ||
-		 move.moveType == MOVETYPE_STATIC || combat.fl.ignoreEnemies || spawnArgs.GetBool( "jkx_no_enemy_chase" ) ||
+		 move.moveType == MOVETYPE_STATIC || combat.fl.ignoreEnemies || spawnArgs.GetBool( "no_enemy_chase" ) ||
 		 aas == NULL || gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
-		ReleaseJKXCombatPoint( );
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
+		ReleaseCombatPoint( );
 		return false;
 	}
 	const int targetId = gameLocal.GetSpawnId( target );
-	if ( targetId != spawnArgs.GetInt( "jkx_cp_enemy" ) ) {
-		ReleaseJKXCombatPoint( );
-		spawnArgs.SetInt( "jkx_cp_enemy", targetId );
+	if ( targetId != spawnArgs.GetInt( "cp_enemy" ) ) {
+		ReleaseCombatPoint( );
+		spawnArgs.SetInt( "cp_enemy", targetId );
 	}
 	idEntityPtr<idEntity> reference;
-	idEntity *point = reference.SetSpawnId( spawnArgs.GetInt( "jkx_cp_point" ) ) ? reference.GetEntity( ) : NULL;
-	if ( gameLocal.time >= spawnArgs.GetInt( "jkx_cp_retry" ) ) {
+	idEntity *point = reference.SetSpawnId( spawnArgs.GetInt( "cp_point" ) ) ? reference.GetEntity( ) : NULL;
+	if ( gameLocal.time >= spawnArgs.GetInt( "cp_retry" ) ) {
 		int cost = 0;
-		if ( point != NULL && !EvaluateJKXCombatPoint( *point, *target, cost ) ) {
-			ReleaseJKXCombatPoint( );
-			spawnArgs.SetInt( "jkx_cp_enemy", targetId );
+		if ( point != NULL && !EvaluateCombatPoint( *point, *target, cost ) ) {
+			ReleaseCombatPoint( );
+			spawnArgs.SetInt( "cp_enemy", targetId );
 			point = NULL;
 		}
-		spawnArgs.SetInt( "jkx_cp_retry", gameLocal.time + 500 );
+		spawnArgs.SetInt( "cp_retry", gameLocal.time + 500 );
 		if ( point == NULL ) {
-			point = FindJKXCombatPoint( *target, cost );
+			point = FindCombatPoint( *target, cost );
 			if ( point != NULL ) {
-				point->spawnArgs.SetInt( "jkx_cp_occupant", gameLocal.GetSpawnId( this ) );
-				spawnArgs.SetInt( "jkx_cp_point", gameLocal.GetSpawnId( point ) );
+				point->spawnArgs.SetInt( "cp_occupant", gameLocal.GetSpawnId( this ) );
+				spawnArgs.SetInt( "cp_point", gameLocal.GetSpawnId( point ) );
 				if ( cvarSystem->GetCVarBool( "developer" ) ) {
 					gameLocal.Printf( "JKX_COMBAT_POINT actor=%s point=%s source=%d route=%d\n", GetName( ),
 									  point->GetName( ), point->spawnArgs.GetInt( "q3_source_entity" ), cost );
@@ -1503,25 +1502,25 @@ bool idAI::UpdateJKXCombatPoint( ) {
 		return false;
 	}
 	idVec3 destination;
-	if ( !JKXCombatPointDestination( *point, destination ) ) {
-		ReleaseJKXCombatPoint( );
+	if ( !CombatPointDestination( *point, destination ) ) {
+		ReleaseCombatPoint( );
 		return false;
 	}
 	if ( ReachedPos( destination, MOVE_TO_POSITION, 12.0f ) ) {
 		if ( move.fl.moving ) {
 			StopMove( MOVE_STATUS_DONE );
 		}
-		if ( ( point->spawnArgs.GetInt( "jkx_spawnflags" ) & 1 ) != 0 && !move.fl.crouching ) {
-			spawnArgs.SetBool( "jkx_cp_crouched", true );
-			SetJKXCombatPointCrouch( true );
+		if ( ( point->spawnArgs.GetInt( "spawnflags" ) & 1 ) != 0 && !move.fl.crouching ) {
+			spawnArgs.SetBool( "cp_crouched", true );
+			SetCombatPointCrouch( true );
 		}
 	} else if ( move.goalEntity.GetEntity( ) != point || !move.fl.moving ) {
 		const int destinationArea = PointReachableAreaNum( destination );
 		if ( destinationArea == 0 ||
 			 !StartMove( MOVE_TO_POSITION, destination, destinationArea, point, NULL, 12.0f ) ) {
-			ReleaseJKXCombatPoint( );
-			spawnArgs.SetInt( "jkx_cp_enemy", targetId );
-			spawnArgs.SetInt( "jkx_cp_retry", gameLocal.time + 500 );
+			ReleaseCombatPoint( );
+			spawnArgs.SetInt( "cp_enemy", targetId );
+			spawnArgs.SetInt( "cp_retry", gameLocal.time + 500 );
 			return false;
 		}
 	}
@@ -2100,7 +2099,7 @@ bool idAI::DirectionalTurnToward ( const idVec3 &pos ) {
 		0.0f, 180.0f, -90.0f, 90.0f
 	};
 
-	if ( spawnArgs.GetBool( "jkx_face_move_direction" ) ) {
+	if ( spawnArgs.GetBool( "face_move_direction" ) ) {
 		move.idealDirection = MOVEDIR_FORWARD;
 		return TurnToward( pos );
 	}
@@ -2152,8 +2151,8 @@ idAI::Turn
 =====================
 */
 void idAI::Turn( void ) {
-	if ( spawnArgs.GetBool( "jkx_yaw_locked" ) ) {
-		move.current_yaw = spawnArgs.GetFloat( "jkx_lock_yaw" );
+	if ( spawnArgs.GetBool( "yaw_locked" ) ) {
+		move.current_yaw = spawnArgs.GetFloat( "lock_yaw" );
 		move.ideal_yaw	 = move.current_yaw;
 		move.turnVel	 = 0.0f;
 		viewAxis		 = idAngles( 0.0f, move.current_yaw, 0.0f ).ToMat3( );
@@ -2195,14 +2194,14 @@ void idAI::Turn( void ) {
 		move.current_yaw = idMath::AngleNormalize180( move.anim_turn_yaw + rotateAxis[ 0 ].ToYaw() );
 	} else {
 		idVec3 watchPoint;
-		if ( GetJKXWatchPoint( watchPoint ) ) {
+		if ( GetWatchPoint( watchPoint ) ) {
 			idVec3 direction;
 			physicsObj.GetGravityAxis( ).ProjectVector( watchPoint - GetEyePosition( ), direction );
 			if ( Square( direction.x ) + Square( direction.y ) > 0.0f ) {
 				move.ideal_yaw = idMath::AngleNormalize180( direction.ToYaw( ) );
 			}
-		} else if ( spawnArgs.GetBool( "jkx_track_ranged_target" ) && IsEnemyVisible( ) && !combat.fl.ignoreEnemies &&
-					!aifl.scripted && !spawnArgs.GetBool( "jkx_force_fire" ) && !spawnArgs.GetBool( "noFaceEnemy" ) ) {
+		} else if ( spawnArgs.GetBool( "track_ranged_target" ) && IsEnemyVisible( ) && !combat.fl.ignoreEnemies &&
+					!aifl.scripted && !spawnArgs.GetBool( "force_fire" ) && !spawnArgs.GetBool( "noFaceEnemy" ) ) {
 			TurnToward( enemy.lastKnownPosition );
 		}
 		diff = idMath::AngleNormalize180( move.ideal_yaw - move.current_yaw );
@@ -2566,7 +2565,7 @@ idAI::DeadMove
 */
 void idAI::DeadMove( void ) {
 	// UpdateStates can transfer the death pose before movement in this same tick.
-	if ( af.IsActive( ) && spawnArgs.GetInt( "jkx_death_af_start", "-1" ) == gameLocal.time ) {
+	if ( af.IsActive( ) && spawnArgs.GetInt( "death_af_start", "-1" ) == gameLocal.time ) {
 		return;
 	}
 
@@ -3159,13 +3158,13 @@ void idAI::SlideMove( void ) {
 	}
 }
 
-void idAI::ApplyJKXScriptMoveSpeed( idVec3 &delta ) const {
+void idAI::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	const idEntity *goal = move.goalEntity.GetEntity( );
-	if ( !aifl.scripted || goal == NULL || goal->spawnArgs.GetString( "jkx_navgoal_name" )[ 0 ] == '\0' ) {
+	if ( !aifl.scripted || goal == NULL || goal->spawnArgs.GetString( "navgoal_name" )[ 0 ] == '\0' ) {
 		return;
 	}
 	const bool	running = !move.fl.noRun && ( move.fl.noWalk || move.fl.running );
-	const char *key		= running ? "jkx_script_run_speed" : "jkx_script_walk_speed";
+	const char *key		= running ? "script_run_speed" : "script_walk_speed";
 	float		speed;
 	if ( !spawnArgs.GetFloat( key, "0", speed ) ) {
 		return;
@@ -3227,7 +3226,7 @@ void idAI::AnimMove( void ) {
 			if ( move.moveCommand == MOVE_TO_POSITION_DIRECT ) {
 				move.seekPos = move.moveDest;
 				DirectionalTurnToward( move.seekPos );
-			} else if ( ( !aifl.simpleThink || ( aifl.scripted && spawnArgs.GetBool( "jkx_navgoal_combat" ) ) ) &&
+			} else if ( ( !aifl.simpleThink || ( aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) ) ) &&
 						GetMovePos( move.goalPos, &goalReach ) ) {
 				if ( move.moveCommand != MOVE_WANDER ) {
 					CheckObstacleAvoidance( move.goalPos, move.seekPos, goalReach );
@@ -3259,10 +3258,10 @@ void idAI::AnimMove( void ) {
 		}
 	} else if ( move.fl.allowAnimMove ) {
 		GetAnimMoveDelta( oldaxis, viewAxis, delta );
-		ApplyJKXScriptMoveSpeed( delta );
+		ApplyScriptMoveSpeed( delta );
 	} else if ( move.fl.allowPrevAnimMove ) {
 		GetAnimMoveDelta( oldaxis, viewAxis, delta );
-		ApplyJKXScriptMoveSpeed( delta );
+		ApplyScriptMoveSpeed( delta );
 		float speed = delta.LengthFast();
 		delta = goalDelta;
 		delta.Normalize();
@@ -3271,7 +3270,7 @@ void idAI::AnimMove( void ) {
 		delta.Zero();
 	}
 	if ( move.moveCommand > NUM_NONMOVING_COMMANDS && gameLocal.world != NULL &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
 		 move.currentDirection == MOVEDIR_BACKWARD ) {
 		const idAnim *back = animator.GetAnim( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) );
 		if ( back != NULL && back->IsLibraryAnim( ) ) {
@@ -3292,8 +3291,8 @@ void idAI::AnimMove( void ) {
 		}
 	}
 
-	ApplyJKXDuelistForceSpeed( *this, delta );
-	physicsObj.SetDelta( IsJKXHoldingPosition( ) ? vec3_origin : delta );
+	ApplyDuelistForceSpeed( *this, delta );
+	physicsObj.SetDelta( IsHoldingPosition( ) ? vec3_origin : delta );
 	physicsObj.ForceDeltaMove( move.fl.noGravity );
 
 	RunPhysics();
@@ -5089,7 +5088,7 @@ void idAI::RVMasterMove( void ) {
 		if ( move.fl.allowAnimMove || move.fl.allowPrevAnimMove ) {
 			GetAnimMoveDelta( myAxis, viewAxis, moveDelta );
 			if ( seekMove ) {
-				ApplyJKXScriptMoveSpeed( moveDelta );
+				ApplyScriptMoveSpeed( moveDelta );
 			}
 		} else {
 			moveDelta.Zero();
@@ -5119,8 +5118,8 @@ void idAI::RVMasterMove( void ) {
 	//   Now we need to get the instantanious velocity vector, which will
 	//   usually come right from the animation
 	//====================================================================
-	ApplyJKXDuelistForceSpeed( *this, moveDelta );
-	physicsObj.SetDelta( IsJKXHoldingPosition( ) ? vec3_origin : moveDelta );
+	ApplyDuelistForceSpeed( *this, moveDelta );
+	physicsObj.SetDelta( IsHoldingPosition( ) ? vec3_origin : moveDelta );
 	physicsObj.ForceDeltaMove( move.fl.noGravity );
 	RunPhysics();
 
@@ -5200,11 +5199,11 @@ idAI::Move
 void idAI::Move	( void ) {
 	// Releasing a duck point can precede leaving its low ceiling. Retry even
 	// after nearest-point selection is disabled; spawnargs already serialize it.
-	if ( spawnArgs.GetBool( "jkx_crouch_pending_stand" ) ) {
-		SetJKXCombatPointCrouch( false );
-	} else if ( spawnArgs.GetBool( "jkx_initial_crouch" ) && move.fl.crouching &&
-				!spawnArgs.FindKey( "jkx_standing_height" ) ) {
-		SetJKXCombatPointCrouch( true );
+	if ( spawnArgs.GetBool( "crouch_pending_stand" ) ) {
+		SetCombatPointCrouch( false );
+	} else if ( spawnArgs.GetBool( "initial_crouch" ) && move.fl.crouching &&
+				!spawnArgs.FindKey( "standing_height" ) ) {
+		SetCombatPointCrouch( true );
 	}
 	if ( ai_speeds.GetBool ( ) ) {
 		aiManager.timerMove.Start ( );

@@ -2,9 +2,9 @@
 
 #include "VehicleStatic.h"
 
-class rvWeaponJKXEmplaced : public rvVehicleWeapon {
+class jkxWeaponEmplaced : public rvVehicleWeapon {
 public:
-	CLASS_PROTOTYPE( rvWeaponJKXEmplaced );
+	CLASS_PROTOTYPE( jkxWeaponEmplaced );
 
 	void Spawn( );
 	void RunPostPhysics( ) override;

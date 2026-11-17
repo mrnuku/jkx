@@ -302,23 +302,23 @@ idAI::CheckAction_RangedAttack
 ================
 */
 bool idAI::CheckAction_RangedAttack ( rvAIAction* action, int animNum ) {
-	if ( action == &actionRangedAttack && spawnArgs.GetBool( "jkx_weapon_none" ) ) {
+	if ( action == &actionRangedAttack && spawnArgs.GetBool( "weapon_none" ) ) {
 		return false;
 	}
-	if ( !enemy.ent || !enemy.fl.inFov || enemy.ent->spawnArgs.GetBool( "jkx_no_npc_shots" ) ) {
+	if ( !enemy.ent || !enemy.fl.inFov || enemy.ent->spawnArgs.GetBool( "no_npc_shots" ) ) {
 		return false;
 	}
 	if ( !IsEnemyRecentlyVisible ( ) || enemy.ent->DistanceTo ( enemy.lastKnownPosition ) > 128.0f ) {
 		return false;
 	}
 	if ( action == &actionRangedAttack && enemy.ent->IsType( idActor::Type ) &&
-		 spawnArgs.GetBool( "jkx_crouch_weapon_spine" ) && !spawnArgs.GetBool( "jkx_force_fire" ) ) {
+		 spawnArgs.GetBool( "crouch_weapon_spine" ) && !spawnArgs.GetBool( "force_fire" ) ) {
 		idVec3 muzzle;
 		idMat3 axis;
-		if ( !GetJKXAttachedMuzzle( "e11", muzzle, axis ) ) {
+		if ( !GetAttachedMuzzle( "e11", muzzle, axis ) ) {
 			muzzle = GetEyePosition( );
 		}
-		if ( !HasJKXRifleShot( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), muzzle ) ) {
+		if ( !HasRifleShot( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), muzzle ) ) {
 			return false;
 		}
 	}
@@ -411,12 +411,12 @@ bool idAI::CheckActions ( void ) {
 		return true;
 	}
 
-	if ( spawnArgs.GetBool( "jkx_force_fire" ) ) {
-		return ( !enemy.ent || !enemy.ent->spawnArgs.GetBool( "jkx_no_npc_shots" ) ) &&
+	if ( spawnArgs.GetBool( "force_fire" ) ) {
+		return ( !enemy.ent || !enemy.ent->spawnArgs.GetBool( "no_npc_shots" ) ) &&
 			   PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
 	}
 
-	if ( IsJKXHoldingPosition( ) ) {
+	if ( IsHoldingPosition( ) ) {
 		return PerformAction( &actionRangedAttack, ( checkAction_t )&idAI::CheckAction_RangedAttack,
 							  &actionTimerRangedAttack );
 	}
@@ -499,8 +499,8 @@ void idAI::PerformAction ( const char* stateName, int blendFrames, bool noPain )
 }
 
 bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIAction*,int), rvAIActionTimer* timer ) {
-	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "jkx_force_fire" );
-	const bool altE11Burst	= action == &actionRangedAttack && spawnArgs.GetBool( "jkx_e11_alt_fire" ) &&
+	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "force_fire" );
+	const bool altE11Burst	= action == &actionRangedAttack && spawnArgs.GetBool( "e11_alt_fire" ) &&
 							  spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0';
 	// If we arent ignoring simple think then dont perform this action on a simple think frame
 	if ( !authoredFire && !action->fl.noSimpleThink && aifl.simpleThink ) {
@@ -514,7 +514,7 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 	}
 	
 	// Action timers still running?
-	if ( altE11Burst ? gameLocal.time < spawnArgs.GetInt( "jkx_authored_e11_next" )
+	if ( altE11Burst ? gameLocal.time < spawnArgs.GetInt( "authored_e11_next" )
 					 : !action->timer.IsDone( actionTime ) ) {
 		action->status = rvAIAction::STATUS_FAIL_TIMER;
 		return false;
@@ -625,7 +625,7 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 	// JK2 keeps updating combat facing while the rifle animation plays.
 	const bool trackRangedTarget = action == &actionRangedAttack && !authoredFire && enemy.ent != NULL &&
 								   !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-								   idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+								   idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
 	if ( action->fl.noTurn && !trackRangedTarget ) {
 		OverrideFlag( AIFLAGOVERRIDE_NOTURN, true );
 	}
@@ -633,10 +633,10 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 	// Perform the raw action
 	PerformAction ( action->state, action->blendFrames, action->fl.noPain );
 	if ( authoredFire ) {
-		spawnArgs.SetBool( "jkx_force_fire_action", true );
+		spawnArgs.SetBool( "force_fire_action", true );
 	}
 	if ( trackRangedTarget ) {
-		spawnArgs.SetBool( "jkx_track_ranged_target", true );
+		spawnArgs.SetBool( "track_ranged_target", true );
 	}
 
 	// Override legs for this state?

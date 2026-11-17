@@ -2,9 +2,9 @@
 
 #include "WeaponE11.h"
 
-class rvWeaponJKXRocket : public rvWeaponJKXE11 {
+class jkxWeaponRocket : public jkxWeaponE11 {
 public:
-	CLASS_PROTOTYPE( rvWeaponJKXRocket );
+	CLASS_PROTOTYPE( jkxWeaponRocket );
 
 	void Think( ) override;
 	void Save( idSaveGame *savefile ) const;

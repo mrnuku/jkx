@@ -686,11 +686,11 @@ static bool SoundChannelSubtitle( idSoundWorldLocal* world, idSoundEmitterLocal*
 			cursor = sample->LengthInMsec() - 1;
 		}
 	}
-	const bool jkxVoice = channel->logicalChannel == SCHANNEL_ONE &&
-						  !idStr::Icmpn( sample->GetName(), "sound/jk2/", 10 );
-	if( sample->IsDefault() || sample->LengthInMsec() <= 0 ||
-		!SoundIsDialogue( SoundUsesMusicVolume( channel->parms ),
-			jkxVoice || ( flags & ( SSF_IS_VO | SSF_VO_FOR_PLAYER ) ) != 0, sample->GetName() ) ) return false;
+	const bool voice = channel->logicalChannel == SCHANNEL_ONE && !idStr::Icmpn( sample->GetName( ), "sound/jk2/", 10 );
+	if ( sample->IsDefault( ) || sample->LengthInMsec( ) <= 0 ||
+		 !SoundIsDialogue( SoundUsesMusicVolume( channel->parms ),
+						   voice || ( flags & ( SSF_IS_VO | SSF_VO_FOR_PLAYER ) ) != 0, sample->GetName( ) ) )
+		return false;
 	float audible = channel->parms.volume * channel->volumeFade.GetVolume( now );
 	if( channel->parms.soundClass >= 0 && channel->parms.soundClass < SOUND_MAX_CLASSES )
 		audible *= world->soundClassFade[channel->parms.soundClass].GetVolume( now );
@@ -702,7 +702,8 @@ static bool SoundChannelSubtitle( idSoundWorldLocal* world, idSoundEmitterLocal*
 	if( !std::isfinite( audible ) || audible <= SOUND_WORLD_VOLUME_EPSILON ) return false;
 	SoundTranscript transcript = SoundTranscript::Undeclared;
 	const char* text = SoundTranscriptText( channel->soundShader, sample, sample == channel->leadinSample, &transcript );
-	if ( jkxVoice && text == NULL ) return false;
+	if ( voice && text == NULL )
+		return false;
 	cue = { text, channel->soundShader->GetName(), emitter->Index(), emitter->emitterId,
 		channel->startTime, cursor, sample->LengthInMsec(), IsRadioChatterChannel( channel ),
 		text != NULL, transcript == SoundTranscript::Authored };

@@ -3,13 +3,13 @@
 #include "awakening/PrisonAlarms.h"
 #include "CinematicMusic.h"
 
-CLASS_DECLARATION( idEntity, idJKXCinematicMusic )
-EVENT( EV_Activate, idJKXCinematicMusic::Event_Activate )
+CLASS_DECLARATION( idEntity, jkxCinematicMusic )
+EVENT( EV_Activate, jkxCinematicMusic::Event_Activate )
 END_CLASS
 
-void idJKXCinematicMusic::Event_Activate( idEntity * ) {
+void jkxCinematicMusic::Event_Activate( idEntity * ) {
 	if ( gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return;
 	}
 	const char *shaderName = spawnArgs.GetString( "s_shader" );
@@ -17,8 +17,8 @@ void idJKXCinematicMusic::Event_Activate( idEntity * ) {
 		gameLocal.Warning( "JKX cinematic music target '%s' has no sound shader '%s'", name.c_str( ), shaderName );
 		return;
 	}
-	if ( idJKXScore *score = FindJKXScore( ) ) {
-		const bool restart = idStr::Icmp( spawnArgs.GetString( "jkx_source_targetname" ), "restart_music02" ) == 0;
+	if ( jkxScore *score = FindScore( ) ) {
+		const bool restart = idStr::Icmp( spawnArgs.GetString( "source_targetname" ), "restart_music02" ) == 0;
 		score->SetCinematicCue( shaderName, restart );
 		return;
 	}

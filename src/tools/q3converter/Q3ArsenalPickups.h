@@ -12,20 +12,20 @@ struct jk2ArsenalPickup_t {
 };
 
 inline const jk2ArsenalPickup_t *JK2ArsenalPickup( int slot, bool ammoOnly ) {
-	static const jk2ArsenalPickup_t rows[] = { { "weapon_disruptor", "jkx_source_weapon_disruptor", 3, false },
-											   { "weapon_bowcaster", "jkx_source_weapon_bowcaster", 4, false },
-											   { "weapon_repeater", "jkx_source_weapon_repeater", 5, false },
-											   { "weapon_demp2", "jkx_source_weapon_demp2", 6, false },
-											   { "weapon_flechette", "jkx_source_weapon_flechette", 7, false },
-											   { "weapon_rocket_launcher", "jkx_source_weapon_rocket", 8, false },
-											   { "weapon_thermal", "jkx_source_weapon_thermal", 9, false },
-											   { "weapon_trip_mine", "jkx_source_weapon_tripmine", 10, false },
-											   { "weapon_det_pack", "jkx_source_weapon_detpack", 11, false },
-											   { "weapon_stun_baton", "jkx_source_weapon_baton", 12, false },
-											   { "ammo_rockets", "jkx_source_ammo_rockets", 8, true },
-											   { "ammo_thermal", "jkx_source_ammo_thermal", 9, true },
-											   { "ammo_tripmine", "jkx_source_ammo_tripmine", 10, true },
-											   { "ammo_detpack", "jkx_source_ammo_detpack", 11, true } };
+	static const jk2ArsenalPickup_t rows[] = { { "weapon_disruptor", "source_weapon_disruptor", 3, false },
+											   { "weapon_bowcaster", "source_weapon_bowcaster", 4, false },
+											   { "weapon_repeater", "source_weapon_repeater", 5, false },
+											   { "weapon_demp2", "source_weapon_demp2", 6, false },
+											   { "weapon_flechette", "source_weapon_flechette", 7, false },
+											   { "weapon_rocket_launcher", "source_weapon_rocket", 8, false },
+											   { "weapon_thermal", "source_weapon_thermal", 9, false },
+											   { "weapon_trip_mine", "source_weapon_tripmine", 10, false },
+											   { "weapon_det_pack", "source_weapon_detpack", 11, false },
+											   { "weapon_stun_baton", "source_weapon_baton", 12, false },
+											   { "ammo_rockets", "source_ammo_rockets", 8, true },
+											   { "ammo_thermal", "source_ammo_thermal", 9, true },
+											   { "ammo_tripmine", "source_ammo_tripmine", 10, true },
+											   { "ammo_detpack", "source_ammo_detpack", 11, true } };
 	for ( int index = 0; index < 14; ++index ) {
 		if ( rows[ index ].slot == slot && rows[ index ].ammoOnly == ammoOnly ) {
 			return &rows[ index ];

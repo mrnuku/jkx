@@ -1,8 +1,8 @@
 #pragma once
 
-class rvWeaponJKXBaton : public rvWeapon {
+class jkxWeaponBaton : public rvWeapon {
 public:
-	CLASS_PROTOTYPE( rvWeaponJKXBaton );
+	CLASS_PROTOTYPE( jkxWeaponBaton );
 
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
@@ -13,7 +13,7 @@ private:
 	stateResult_t State_Raise( const stateParms_t &parms );
 	stateResult_t State_Lower( const stateParms_t &parms );
 	stateResult_t State_Idle( const stateParms_t &parms );
-	CLASS_STATES_PROTOTYPE( rvWeaponJKXBaton );
+	CLASS_STATES_PROTOTYPE( jkxWeaponBaton );
 
 	bool shotAnimating = false;
 };

@@ -1,8 +1,8 @@
 #pragma once
 
-class idJKXMovingBeamTarget : public idEntity {
+class jkxMovingBeamTarget : public idEntity {
 public:
-	CLASS_PROTOTYPE( idJKXMovingBeamTarget );
+	CLASS_PROTOTYPE( jkxMovingBeamTarget );
 
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;

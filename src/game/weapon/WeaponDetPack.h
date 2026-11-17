@@ -2,9 +2,9 @@
 
 #include "WeaponTripMine.h"
 
-class rvWeaponJKXDetPack : public rvWeaponJKXTripMine {
+class jkxWeaponDetPack : public jkxWeaponTripMine {
 public:
-	CLASS_PROTOTYPE( rvWeaponJKXDetPack );
+	CLASS_PROTOTYPE( jkxWeaponDetPack );
 
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );

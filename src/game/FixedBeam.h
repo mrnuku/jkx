@@ -1,8 +1,8 @@
 #pragma once
 
-class idJKXFixedBeam : public idBeam {
+class jkxFixedBeam : public idBeam {
 public:
-	CLASS_PROTOTYPE( idJKXFixedBeam );
+	CLASS_PROTOTYPE( jkxFixedBeam );
 
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;

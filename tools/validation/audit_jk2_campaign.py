@@ -84,7 +84,7 @@ def inspect(retail, converted):
                 found[path] = {"sha256": hashlib.sha256(data).hexdigest(), "references": sorted(refs)}
                 queue.extend(sorted(refs - found.keys(), reverse=True))
 
-            native = converted / f"jkx_campaign_{name}.map"
+            native = converted / f"campaign_{name}.map"
             reports[name] = {
                 "bspSha256": hashlib.sha256(bsp).hexdigest(),
                 "entities": len(rows),

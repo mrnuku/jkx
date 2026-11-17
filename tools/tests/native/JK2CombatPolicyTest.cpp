@@ -14,11 +14,10 @@ static bool CheckShieldDamage( int damage, int shield, int maxHealth, int expect
 }
 
 static bool CheckWeaponNumbers( ) {
-	const char *const expected[] = { "weapon_jkx_saber",	 "weapon_jkx_bryar",	 "weapon_jkx_e11",
-									 "weapon_jkx_disruptor", "weapon_jkx_bowcaster", "weapon_jkx_repeater",
-									 "weapon_jkx_demp2",	 "weapon_jkx_flechette", "weapon_jkx_rocket",
-									 "weapon_jkx_thermal",	 "weapon_jkx_tripmine",	 "weapon_jkx_detpack",
-									 "weapon_jkx_baton" };
+	const char *const expected[] = { "weapon_saber",	 "weapon_bryar",	"weapon_e11",	   "weapon_disruptor",
+									 "weapon_bowcaster", "weapon_repeater", "weapon_demp2",	   "weapon_flechette",
+									 "weapon_rocket",	 "weapon_thermal",	"weapon_tripmine", "weapon_detpack",
+									 "weapon_baton" };
 	for ( int number = 1; number <= int( sizeof( expected ) / sizeof( expected[ 0 ] ) ); ++number ) {
 		const char *name = jk2::GiveWeaponName( number );
 		if ( name == nullptr || std::strcmp( name, expected[ number - 1 ] ) != 0 ) {

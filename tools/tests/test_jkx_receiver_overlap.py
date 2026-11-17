@@ -5,7 +5,7 @@ from pathlib import Path
 import unittest
 import zipfile
 
-import jkx_receiver_overlap as overlap
+import receiver_overlap as overlap
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,10 +21,10 @@ model { /* name = */ "_area0" /* numSurfaces = */ 1 /* sky */ 0
 MAP = b'''Version 2
 { "classname" "worldspawn" }
 { "classname" "light" "name" "primary" "light_radius" "4 6 8" }
-{ "classname" "light" "name" "surface" "light_radius" "2 2 2" "jkx_surface_light" "1" "noshadows" "1" }
+{ "classname" "light" "name" "surface" "light_radius" "2 2 2" "surface_light" "1" "noshadows" "1" }
 { "classname" "light" "name" "off" "start_off" "1" }
-{ "classname" "light" "name" "bake" "jkx_bake_only" "1" }
-{ "classname" "light" "name" "sub" "jkx_light_group" "sub" }
+{ "classname" "light" "name" "bake" "bake_only" "1" }
+{ "classname" "light" "name" "sub" "light_group" "sub" }
 '''
 
 

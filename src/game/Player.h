@@ -604,7 +604,7 @@ public:
 	void					UpdateMultiplayerVisibilityEffects( renderEntity_t *headRenderEnt );
 	void					UpdateZoomGuiViewState( void );
 	void					DrawHUD( idUserInterface *hud );
-	void DrawJKXReticle( const renderView_t &view );
+	void DrawReticle( const renderView_t &view );
 	void					StartRadioChatter ( void );
 	void					StopRadioChatter ( void );
 
@@ -671,8 +671,8 @@ public:
 
 	// Wrist computer
 	void					GiveObjective				( const char *title, const char *text, const char *screenshot );
-	bool SetJKXObjective( const char *id, int action );
-	void RefreshJKXObjectives( );
+	bool SetObjective( const char *id, int action );
+	void RefreshObjectives( );
 	void					CompleteObjective			( const char *title );
 	void					FailObjective				( const char *title );
 	void					GiveDatabaseEntry			( const idDict* dbEntry, bool hudPopup = true );
@@ -786,9 +786,9 @@ public:
 	idCamera *				GetPrivateCameraView( void ) const { return privateCameraView;
 	}
 
-	void ClearJKXRemoteMouse( );
-	bool BeginJKXSecurityCamera( class idJKXSecurityCamera *camera );
-	void ClearJKXSecurityCamera( bool notify = true );
+	void ClearRemoteMouse( );
+	bool BeginSecurityCamera( class jkxSecurityViewCamera *camera );
+	void ClearSecurityCamera( bool notify = true );
 	void					StartFxFov( float duration  );
  	void					UpdateHudWeapon( int displayWeapon=-1 );
 	// openQ4: a weapon key that changed nothing (the Remastered strip's refusal).
@@ -883,11 +883,11 @@ public:
 
 	rvViewWeapon*			GetWeaponViewModel	( void ) const;
 	idAnimatedEntity*		GetWeaponWorldModel ( void ) const;
-	bool TryJKXSaberGuard( const idVec3 &incoming, idVec3 &outgoing );
-	bool TryJKXSaberMeleeParry( idActor &attacker );
-	void StartJKXUsePose( );
-	bool StartJKXSaberAttackPose( int animation, int blendMsec = 0, bool fullBody = false, int previousAttack = 0 );
-	void StopJKXSaberAttackPose( int animation );
+	bool TrySaberGuard( const idVec3 &incoming, idVec3 &outgoing );
+	bool TrySaberMeleeParry( idActor &attacker );
+	void StartUsePose( );
+	bool StartSaberAttackPose( int animation, int blendMsec = 0, bool fullBody = false, int previousAttack = 0 );
+	void StopSaberAttackPose( int animation );
 	int						GetCurrentWeapon	( void ) const;
 
 	bool					IsGibbed			( void ) const;
@@ -949,7 +949,7 @@ public:
 	idUserInterface*		GetCursorGUI( void );
 
 	bool					CanFire( void ) const;
-	bool GetJKXHeldWeaponInput( bool &alternate );
+	bool GetHeldWeaponInput( bool &alternate );
 
 	bool					AllowedVoiceDest( int from );
 
@@ -1083,10 +1083,10 @@ private:
  	const idDeclSkin *		influenceSkin;
 
 	idCamera *				privateCameraView;
-	bool PrepareJKXReticle( );
-	int			   jkxReticleVariant = -1;
-	idStr		   jkxReticlePath;
-	idList<idVec3> jkxReticleVertices;
+	bool PrepareReticle( );
+	int			   reticleVariant = -1;
+	idStr		   reticlePath;
+	idList<idVec3> reticleVertices;
 
 	static const int		NUM_LOGGED_VIEW_ANGLES = 64;		// for weapon turning angle offsets
 	idAngles				loggedViewAngles[NUM_LOGGED_VIEW_ANGLES];	// [gameLocal.framenum&(LOGGED_VIEW_ANGLES-1)]
@@ -1226,14 +1226,14 @@ private:
 	void					CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity );
 	void					BobCycle( const idVec3 &pushVelocity );
 	void					EvaluateControls( void );
-	void ApplyJKXRemoteMouseInput( );
-	void ApplyJKXSecurityCameraInput( );
+	void ApplyRemoteMouseInput( );
+	void ApplySecurityCameraInput( );
 	void					AdjustSpeed( void );
 	float					OpenQ4_SwimSpeed( void );		// openQ4: swimming is its own gait
 	void UpdateAnimState( void );
-	const char *JKXBodyLegClip( void ) const;
-	const char *UpdateJKXUsePose( );
-	const char *UpdateJKXForcePose( );
+	const char *BodyLegClip( void ) const;
+	const char *UpdateUsePose( );
+	const char *UpdateForcePose( );
 	void					AdjustBodyAngles( void );
 	void					Move( void );
 	void					SetSpectateOrigin( void );
@@ -1316,9 +1316,9 @@ private:
 	void UseJK2ForceSelf( bool heal );
 	void TriggerJK2ForceBinding( int selected );
 	void UpdateJK2ForceBinding( );
-	int	 jkxForceHeldBinding	= -1;
-	int	 jkxForceConsoleBinding = -1;
-	bool jkxForceJumpRequested	= false;
+	int	 forceHeldBinding	 = -1;
+	int	 forceConsoleBinding = -1;
+	bool forceJumpRequested	 = false;
 	void UpdateJK2ForceHeal( );
 	void UpdateJK2ForceGrip( );
 	void UseJK2MindTrick( );
@@ -1328,9 +1328,9 @@ private:
 	void FreeJK2ForceLightning( );
 	qhandle_t jk2ForceLightningHandle;
 	void StopJK2ForceGrip( );
-	void Event_JKXSetActor( const char *field, float value );
-	void Event_JKXGetArmor( );
-	void Event_JKXSetViewEntity( const char *target );
+	void Event_SetActor( const char *field, float value );
+	void Event_GetArmor( );
+	void Event_SetViewEntity( const char *target );
 
 	void					Event_SetExtraProjPassEntity( idEntity* _extraProjPassEntity );
 	void					Event_DamageEffect			( const char *damageDefName, idEntity* _damageFromEnt  );
@@ -1340,8 +1340,8 @@ private:
 	void					Event_DisableObjectives		( void );
 
 	//  mekberg: don't supress showing new objectives anymore
-	void Event_JKXCloseObjectiveNotice( );
-	void Event_JKXCloseCompletedNotice( );
+	void Event_CloseObjectiveNotice( );
+	void Event_CloseCompletedNotice( );
 	void					Event_AllowNewObjectives	( void );
 
 	// twhitaker: death shader

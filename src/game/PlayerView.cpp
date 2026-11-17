@@ -15,12 +15,12 @@
 #include "../sys/xenon/ProfilingSupport.h"
 #endif
 
-void idPlayerView::ShowJKXSecretNotice( ) {
-	jkxSecretNoticeUntil = gameLocal.time + 3000;
+void idPlayerView::ShowSecretNotice( ) {
+	secretNoticeUntil = gameLocal.time + 3000;
 }
 
-void idPlayerView::DrawJKXSecretNotice( ) const {
-	if ( jkxSecretNoticeUntil <= gameLocal.time ) {
+void idPlayerView::DrawSecretNotice( ) const {
+	if ( secretNoticeUntil <= gameLocal.time ) {
 		return;
 	}
 	const char		 *text		  = common->GetLocalizedString( "#str_981153" );
@@ -235,7 +235,7 @@ idPlayerView::ClearEffects
 ==============
 */
 void idPlayerView::ClearEffects() {
-	jkxSecretNoticeUntil = 0;
+	secretNoticeUntil = 0;
 	pauseSceneValid = false;
 	ResetRetainedViewEffects();
 	lastDamageTime = MS2SEC( gameLocal.time - 99999 );
@@ -246,7 +246,7 @@ void idPlayerView::ClearEffects() {
 	kickFinishTime = ( gameLocal.time - 99999 );
 	shakeFinishTime = gameLocal.time;
 	if ( player != NULL ) {
-		player->spawnArgs.Delete( "jkx_camera_shake_duration" );
+		player->spawnArgs.Delete( "camera_shake_duration" );
 	}
 
 	for ( int i = 0 ; i < MAX_SCREEN_BLOBS ; i++ ) {
@@ -643,10 +643,10 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	}
 
 	const bool firstPersonEffects = !pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( );
-	const bool jkxThirdPersonHud =
-		pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( ) && hud != NULL && !gameLocal.isMultiplayer &&
-		!gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && player->GetPrivateCameraView( ) == NULL &&
-		gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+	const bool thirdPersonHud = pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( ) && hud != NULL &&
+								!gameLocal.isMultiplayer && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
+								player->GetPrivateCameraView( ) == NULL && gameLocal.world != NULL &&
+								idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
 
 	// draw screen blobs
 	if ( firstPersonEffects ) {
@@ -702,7 +702,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 */
 	}
 
-	if ( firstPersonEffects || jkxThirdPersonHud ) {
+	if ( firstPersonEffects || thirdPersonHud ) {
 		renderSystem->SetUseUIViewportFor2D( true );
 		player->DrawHUD( hud );
 
@@ -716,12 +716,12 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	}
 
 	if ( hud != NULL ) {
-		player->DrawJKXReticle( *view );
+		player->DrawReticle( *view );
 	}
 
 	// Dialogue subtitles sit above the HUD and below debug post-process tests.
 	DrawSubtitles();
-	DrawJKXSecretNotice( );
+	DrawSecretNotice( );
 
 	// test a single material drawn over everything
 	if ( g_testPostProcess.GetString()[0] ) {
@@ -1207,20 +1207,20 @@ void idPlayerView::DrawPausedScene( idUserInterface *hud, const renderView_t *vi
 	}
 }
 
-void idPlayerView::StartJKXCameraShake( float amplitude, int milliseconds ) {
-	player->spawnArgs.SetFloat( "jkx_camera_shake_amplitude", Min( amplitude, 16.0f ) );
-	player->spawnArgs.SetInt( "jkx_camera_shake_start", gameLocal.time );
-	player->spawnArgs.SetInt( "jkx_camera_shake_duration", milliseconds );
+void idPlayerView::StartCameraShake( float amplitude, int milliseconds ) {
+	player->spawnArgs.SetFloat( "camera_shake_amplitude", Min( amplitude, 16.0f ) );
+	player->spawnArgs.SetInt( "camera_shake_start", gameLocal.time );
+	player->spawnArgs.SetInt( "camera_shake_duration", milliseconds );
 }
 
-bool idPlayerView::ApplyJKXCameraShake( const renderView_t &source, renderView_t &destination ) const {
-	const int duration = player->spawnArgs.GetInt( "jkx_camera_shake_duration" );
-	const int start	   = player->spawnArgs.GetInt( "jkx_camera_shake_start" );
+bool idPlayerView::ApplyCameraShake( const renderView_t &source, renderView_t &destination ) const {
+	const int duration = player->spawnArgs.GetInt( "camera_shake_duration" );
+	const int start	   = player->spawnArgs.GetInt( "camera_shake_start" );
 	const int elapsed  = gameLocal.time - start;
 	if ( duration <= 0 || elapsed < 0 || elapsed > duration ) {
 		return false;
 	}
-	const float amplitude = player->spawnArgs.GetFloat( "jkx_camera_shake_amplitude" );
+	const float amplitude = player->spawnArgs.GetFloat( "camera_shake_amplitude" );
 	const float strength  = amplitude * ( 1.0f - ( float( elapsed ) / duration ) * ( source.fov_x / 90.0f ) );
 	// A local sample keeps render-rate jitter out of the gameplay random stream.
 	idRandom2 random( static_cast<unsigned int>( source.time ) ^ static_cast<unsigned int>( start ) * 16777619u );
@@ -1287,7 +1287,7 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 // openQ4 END
 
 	renderView_t shakenView;
-	if ( !menuPaused && !g_skipViewEffects.GetBool( ) && ApplyJKXCameraShake( *view, shakenView ) ) {
+	if ( !menuPaused && !g_skipViewEffects.GetBool( ) && ApplyCameraShake( *view, shakenView ) ) {
 		view = &shakenView;
 	}
 

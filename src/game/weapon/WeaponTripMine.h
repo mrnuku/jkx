@@ -2,9 +2,9 @@
 
 #include "WeaponE11.h"
 
-class rvWeaponJKXTripMine : public rvWeaponJKXE11 {
+class jkxWeaponTripMine : public jkxWeaponE11 {
 public:
-	CLASS_PROTOTYPE( rvWeaponJKXTripMine );
+	CLASS_PROTOTYPE( jkxWeaponTripMine );
 
 protected:
 	fireProfile_t FireProfile( bool alternate ) const override;

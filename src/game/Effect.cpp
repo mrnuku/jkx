@@ -4,11 +4,11 @@
 
 const idEventDef EV_LookAtTarget( "lookAtTarget", NULL );
 const idEventDef EV_Attenuate( "attenuate", "f" );
-static const idEventDef EV_JKXFuelPulse( "<jkxFuelPulse>", NULL );
+static const idEventDef EV_FuelPulse( "<jkxFuelPulse>", NULL );
 
 CLASS_DECLARATION( idEntity, rvEffect )
 	EVENT( EV_Activate,				rvEffect::Event_Activate )
-	EVENT( EV_JKXFuelPulse, rvEffect::Event_JKXFuelPulse )
+	EVENT( EV_FuelPulse, rvEffect::Event_FuelPulse )
 	EVENT( EV_LookAtTarget,			rvEffect::Event_LookAtTarget )
 	EVENT( EV_Earthquake,			rvEffect::Event_EarthQuake )
 	EVENT( EV_Camera_Start,			rvEffect::Event_Start )
@@ -343,30 +343,30 @@ void rvEffect::Event_Stop ( void ) {
 rvEffect::Event_Activate
 =================
 */
-void rvEffect::RetireJKXFuelPulses( ) {
-	spawnArgs.SetBool( "jkx_fuel_active", false );
-	spawnArgs.SetBool( "jkx_fuel_retired", true );
-	CancelEvents( &EV_JKXFuelPulse );
+void rvEffect::RetireFuelPulses( ) {
+	spawnArgs.SetBool( "fuel_active", false );
+	spawnArgs.SetBool( "fuel_retired", true );
+	CancelEvents( &EV_FuelPulse );
 	StopSound( SND_CHANNEL_BODY, false );
 }
 
-void rvEffect::Event_JKXFuelPulse( ) {
-	if ( !spawnArgs.GetBool( "jkx_fuel_active" ) || spawnArgs.GetBool( "jkx_fuel_retired" ) ) {
+void rvEffect::Event_FuelPulse( ) {
+	if ( !spawnArgs.GetBool( "fuel_active" ) || spawnArgs.GetBool( "fuel_retired" ) ) {
 		return;
 	}
-	const int delay	 = spawnArgs.GetInt( "jkx_fuel_delay" );
-	const int jitter = spawnArgs.GetInt( "jkx_fuel_jitter" );
+	const int delay	 = spawnArgs.GetInt( "fuel_delay" );
+	const int jitter = spawnArgs.GetInt( "fuel_jitter" );
 	if ( effect == NULL || !( ( delay == 200 && jitter == 0 ) || ( delay == 2500 && jitter == 750 ) ||
 							  ( delay == 3100 && jitter == 500 ) ) ) {
 		gameLocal.Warning( "JKX_FUEL_PULSE_INVALID on '%s'", GetName( ) );
-		RetireJKXFuelPulses( );
+		RetireFuelPulses( );
 		return;
 	}
 	const idVec3 origin = GetPhysics( )->GetOrigin( );
 	gameLocal.PlayEffect( effect, origin, GetPhysics( )->GetAxis( ), false, endOrigin );
 	// Queue before damage dispatch. An authored REMOVE or toggle during damage cancels this event.
-	PostEventMS( &EV_JKXFuelPulse, delay + ( jitter > 0 ? gameLocal.random.RandomInt( jitter ) : 0 ) );
-	if ( spawnArgs.GetBool( "jkx_fuel_visual_only" ) ) {
+	PostEventMS( &EV_FuelPulse, delay + ( jitter > 0 ? gameLocal.random.RandomInt( jitter ) : 0 ) );
+	if ( spawnArgs.GetBool( "fuel_visual_only" ) ) {
 		return;
 	}
 	constexpr float radius = 16.0f;
@@ -392,32 +392,32 @@ void rvEffect::Event_JKXFuelPulse( ) {
 			continue;
 		}
 		idVec3	  direction;
-		const int damage = gameLocal.JKXRadiusDamagePoints( origin, this, *victim, radius, 5, direction );
+		const int damage = gameLocal.RadiusDamagePoints( origin, this, *victim, radius, 5, direction );
 		if ( damage <= 0 ) {
 			continue;
 		}
-		victim->Damage( this, this, direction, "jkx_damage_fuel_pulse", float( damage ), INVALID_JOINT );
-		if ( self.GetEntity( ) == NULL || !spawnArgs.GetBool( "jkx_fuel_active" ) ) {
+		victim->Damage( this, this, direction, "damage_fuel_pulse", float( damage ), INVALID_JOINT );
+		if ( self.GetEntity( ) == NULL || !spawnArgs.GetBool( "fuel_active" ) ) {
 			return;
 		}
 	}
 }
 
 void rvEffect::Event_Activate( idEntity *activator ) {
-	if ( spawnArgs.GetBool( "jkx_fuel_pulse" ) ) {
-		if ( gameLocal.world == NULL || gameLocal.isMultiplayer || spawnArgs.GetBool( "jkx_fuel_retired" ) ||
-			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+	if ( spawnArgs.GetBool( "fuel_pulse" ) ) {
+		if ( gameLocal.world == NULL || gameLocal.isMultiplayer || spawnArgs.GetBool( "fuel_retired" ) ||
+			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 			return;
 		}
-		const bool enabled = !spawnArgs.GetBool( "jkx_fuel_active" );
-		spawnArgs.SetBool( "jkx_fuel_active", enabled );
+		const bool enabled = !spawnArgs.GetBool( "fuel_active" );
+		spawnArgs.SetBool( "fuel_active", enabled );
 		if ( enabled ) {
-			if ( spawnArgs.GetString( "snd_jkx_fuel_loop" )[ 0 ] != '\0' ) {
-				StartSound( "snd_jkx_fuel_loop", SND_CHANNEL_BODY, SSF_LOOPING, false, NULL );
+			if ( spawnArgs.GetString( "snd_fuel_loop" )[ 0 ] != '\0' ) {
+				StartSound( "snd_fuel_loop", SND_CHANNEL_BODY, SSF_LOOPING, false, NULL );
 			}
-			Event_JKXFuelPulse( );
+			Event_FuelPulse( );
 		} else {
-			CancelEvents( &EV_JKXFuelPulse );
+			CancelEvents( &EV_FuelPulse );
 			StopSound( SND_CHANNEL_BODY, false );
 		}
 		return;

@@ -743,3 +743,64 @@ sources moved in a content-identical commit before extraction. Shared helpers
 retain their implementations; declarations now expose required cross-file
 dependencies. The Release module built and staged successfully before class or
 runtime naming changes. No gameplay or numerical lighting changes are intended.
+
+
+### Naming and class ownership refactor
+
+All 39 mod-owned classes use the jkx prefix in independent neutral-named
+headers/implementations. The SDK SecurityCamera filename remains untouched;
+the mod view camera is jkxSecurityViewCamera in SecurityViewCamera.h/.cpp.
+The ten dedicated source moves were committed at 100% similarity before
+extraction. Git blame with copy detection traces the extracted duelist class
+back to JKXSaberDuelist.cpp and its earlier JKXTavion.cpp origin; trivial shared
+lines remain subject to Git's heuristic attribution.
+
+The versioned naming inventory records class, source-symbol, runtime and path
+mappings. Native event collisions use playBodyAnim, setNamedEnemy,
+setNamedLeader, useNamedTarget and removeNamedTarget rather than replacing SDK
+events. Entities now use plain names such as luke and tavion. The converter
+command is jkxQ3Convert; its classes and namespace retain their original names.
+The mod/package, shared namespaces and localization identity remain JKX.
+
+The stable .install tree was refreshed in place: 7,812 files required naming
+or reference changes. Atomic replacement preserves old hard-linked cache
+inputs. LWO changes are restricted to TAGS/SURF names, preserving geometry and
+surface parameters. Checks retained 2,351 numerical geometry/animation/light
+identities and all four grid payloads byte-for-byte. A second refresh found
+zero changes. No geometry conversion, dmap rebuild or lighting bake was needed.
+The existing base-map q3convert namespace is preserved in this naming pass;
+its asset leaf names and declarations use the same canonical mappings.
+
+Windowed 1080p quiet Release checks loaded Pit and Kejim Post, verified Force
+Push, spawned luke, and exercised Luke/Tavion combat. Tavion parried Kyle twice
+and resumed attacks and Force use afterward. A new-format Pit save reloaded.
+The opening in-game cinematic rendered Kyle and Jan with captions; ROQs stayed
+skipped. Kejim Post loaded the existing 14-area / 42-chunk grid. Surface and
+untagged lights remained enabled; sublights remained disabled by default.
+No missing material/image or game/script initialization errors were observed.
+The game was closed after testing.
+
+Save layout advanced to 0x4a4b5803 with no migration or old-name aliases.
+Removed 203 incompatible JKX saves and their associated save previews (463
+files); ordinary captures, OpenJK and retail installations were untouched.
+Obsolete settings/bindings were removed from 30 interactive CFG files;
+unrelated settings remain. Launchers regenerate the canonical control CFGs.
+Full campaign parity remains open. Supporting runtime reports and captures
+remain local under the existing scratch/profile directories.
+
+The renamed converter command also parsed Kejim Post and reported all 301
+retained lights (22 targeted); invoking q3Convert was rejected as unknown.
+Fresh clangd diagnostics for SaberDuelist and WeaponSaber reported no errors
+or warnings. Native saber/combat fixtures, naming/LWO/hard-link/collision
+fixtures, incremental staging tests and repository path checks passed.
+
+The final infix-name pass also removes weapon_jkx_* / def_jkx_* branding
+(22 additional staged reference rewrites). Proposed definition names were
+checked against 2,248 stock Q4 definitions without a collision. Localization
+identifiers and caption/objective language filenames remain unchanged.
+
+The renamed converter command also parsed Kejim Post and reported all 301
+retained lights (22 targeted); invoking q3Convert was rejected as unknown.
+Fresh clangd diagnostics for SaberDuelist and WeaponSaber reported no errors
+or warnings. Native saber/combat fixtures, naming/LWO/hard-link/collision
+fixtures, incremental staging tests and repository path checks passed.

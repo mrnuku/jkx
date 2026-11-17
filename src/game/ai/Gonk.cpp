@@ -5,22 +5,22 @@
 
 
 // Raven JK2 NPC_Begin and Add_Batteries use a separate equipment charge pool.
-static const int JKX_GONK_BATTERY_CAPACITY = 2500;
+static const int GONK_BATTERY_CAPACITY = 2500;
 
 
-CLASS_DECLARATION( idAI, idJKXGonk )
-EVENT( EV_Activate, idJKXGonk::Event_Charge )
+CLASS_DECLARATION( idAI, jkxGonk )
+EVENT( EV_Activate, jkxGonk::Event_Charge )
 END_CLASS
 
-void idJKXGonk::Spawn( ) {
+void jkxGonk::Spawn( ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
 	const int reserves[] = { 2000, 1875, 1250 };
 	const int skill		 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	spawnArgs.SetInt( "jkx_battery_charge", reserves[ skill ] );
+	spawnArgs.SetInt( "battery_charge", reserves[ skill ] );
 	fl.usable				= true;
 	fl.notarget				= true;
 	combat.fl.ignoreEnemies = true;
@@ -28,26 +28,26 @@ void idJKXGonk::Spawn( ) {
 	allowEyeFocus			= false;
 }
 
-bool idJKXGonk::CheckActions( ) {
+bool jkxGonk::CheckActions( ) {
 	return false;
 }
 
-bool idJKXGonk::Pain( idEntity *, idEntity *, int damage, const idVec3 &, int ) {
-	if ( damage > 0 && health > 0 && !spawnArgs.GetBool( "jkx_ignore_pain" ) ) {
+bool jkxGonk::Pain( idEntity *, idEntity *, int damage, const idVec3 &, int ) {
+	if ( damage > 0 && health > 0 && !spawnArgs.GetBool( "ignore_pain" ) ) {
 		StartSound( "snd_chatter", SND_CHANNEL_VOICE, 0, false, NULL );
 	}
 	return damage > 0;
 }
 
-void idJKXGonk::Postthink( ) {
+void jkxGonk::Postthink( ) {
 	idAI::Postthink( );
-	if ( !aifl.dead && move.fl.moving && gameLocal.time >= spawnArgs.GetInt( "jkx_gonk_noise_until" ) ) {
+	if ( !aifl.dead && move.fl.moving && gameLocal.time >= spawnArgs.GetInt( "gonk_noise_until" ) ) {
 		StartSound( "snd_chatter", SND_CHANNEL_VOICE, 0, false, NULL );
-		spawnArgs.SetInt( "jkx_gonk_noise_until", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
+		spawnArgs.SetInt( "gonk_noise_until", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
 	}
 }
 
-void idJKXGonk::OnDeath( ) {
+void jkxGonk::OnDeath( ) {
 	idAI::OnDeath( );
 	fl.usable = false;
 	GetPhysics( )->SetContents( 0 );
@@ -60,19 +60,19 @@ void idJKXGonk::OnDeath( ) {
 	PostEventMS( &EV_Remove, Max( 1000, soundLength ) );
 }
 
-void idJKXGonk::Event_Charge( idEntity *activator ) {
+void jkxGonk::Event_Charge( idEntity *activator ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player == NULL || activator != player || player->health <= 0 || health <= 0 ||
-		 spawnArgs.GetBool( "jkx_inactive" ) ) {
+		 spawnArgs.GetBool( "inactive" ) ) {
 		return;
 	}
-	const int charge  = player->spawnArgs.GetInt( "jkx_battery_charge", "2500" );
-	const int reserve = spawnArgs.GetInt( "jkx_battery_charge" );
-	if ( charge < 0 || charge > JKX_GONK_BATTERY_CAPACITY || reserve < 0 || reserve > JKX_GONK_BATTERY_CAPACITY ) {
+	const int charge  = player->spawnArgs.GetInt( "battery_charge", "2500" );
+	const int reserve = spawnArgs.GetInt( "battery_charge" );
+	if ( charge < 0 || charge > GONK_BATTERY_CAPACITY || reserve < 0 || reserve > GONK_BATTERY_CAPACITY ) {
 		gameLocal.Warning( "JKX: invalid equipment charge on Gonk '%s'", GetName( ) );
 		return;
 	}
-	const int amount = Min( reserve, JKX_GONK_BATTERY_CAPACITY - charge );
+	const int amount = Min( reserve, GONK_BATTERY_CAPACITY - charge );
 	if ( amount == 0 ) {
 		return;
 	}
@@ -81,9 +81,9 @@ void idJKXGonk::Event_Charge( idEntity *activator ) {
 		gameLocal.Warning( "JKX: missing Gonk charging cue on '%s'", GetName( ) );
 		return;
 	}
-	player->spawnArgs.SetInt( "jkx_battery_charge", charge + amount );
-	player->spawnArgs.SetInt( "jkx_battery_charge_until", gameLocal.time + 3000 );
-	spawnArgs.SetInt( "jkx_battery_charge", reserve - amount );
+	player->spawnArgs.SetInt( "battery_charge", charge + amount );
+	player->spawnArgs.SetInt( "battery_charge_until", gameLocal.time + 3000 );
+	spawnArgs.SetInt( "battery_charge", reserve - amount );
 	player->StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
 	gameLocal.Printf( "JKX_GONK_TRANSFER actor=%s amount=%d player=%d reserve=%d\n", GetName( ), amount,
 					  charge + amount, reserve - amount );

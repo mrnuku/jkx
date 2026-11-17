@@ -1,8 +1,8 @@
 #pragma once
 
-class idJKXSentry : public idAI {
+class jkxSentry : public idAI {
 public:
-	CLASS_PROTOTYPE( idJKXSentry );
+	CLASS_PROTOTYPE( jkxSentry );
 
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;

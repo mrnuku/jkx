@@ -5972,7 +5972,7 @@ controls in their owning converter/engine/mod components. Retain source identity
 and each original qualification limitation. Carry experimental choices as explicit
 profiles where appropriate; no wholesale merge or unmeasured lighting reset.
 
-The native converter can inspect Raven's original light grid with `q3Convert
+The native converter can inspect Raven's original light grid with `jkxQ3Convert
 grid-info <BSP> <x> <y> <z>`. It reports raw time-zero ambient and direct RGB
 and valid interpolation weight. The native fixture covers palette indirection,
 light styles, sparse cells, and resource limits. Source-grid inspection is
@@ -5980,7 +5980,7 @@ read-only and independent of native rebakes. Release probes at the retail
 Kejim spawn points matched independent BSP decoding. Post ambient RGB was
 `(0.035418, 0.035418, 0.039114)` and Base was
 `(0.202390, 0.202788, 0.206970)`, both at full valid interpolation weight.
-The opt-in `q3Convert grid-write` command publishes loose native v8 ambient
+The opt-in `jkxQ3Convert grid-write` command publishes loose native v8 ambient
 atlases for matching converted maps with populated renderer area bounds.
 It uses neutral visibility and relocation data and keeps the original direct
 lighting separate. A Release fixture verified the two-area output bytes and
@@ -6038,10 +6038,11 @@ and a packed source-grid writer remain open.
   structural scenes. Normal gameplay and mod-content packaging remain open.
   See [mod evidence](jkx-mod-separation.md).
 - [ ] **JKX-R05 - P1, incremental port rebuild.** Reintroduce converter,
-  Naming/class-layout follow-up: apply `docs/dev/jkx-naming.json`, extract all
-  mod-owned classes, adopt retail-first runtime names, refresh staged assets,
-  and validate Kejim Post/Pit without gameplay or lighting changes. Retain the
-  package/localization identity; incompatible JKX saves have no migration.
+  Naming/class-layout follow-up completed: `docs/dev/jkx-naming.json` records
+  the 39 class extractions/renames and retail-first runtime mappings. Kejim
+  Post/Pit Release checks passed with existing numerical lighting and grids.
+  Package/localization identity remains unchanged; incompatible JKX saves
+  were removed without migration. See the existing SP parity evidence.
 
   gameplay and presentation in bounded reviewed components with explicit types,
   consistent formatting, diagnostics, builds and relevant behavior evidence.
@@ -6065,7 +6066,7 @@ and a packed source-grid writer remain open.
   original staging run stopped on an unresolved OpenAL package. Subsequent
   Release builds resolved the dependency and staged matching binaries under
   `builddir`; quiet native Kejim runs have used the non-activating option.
-  The native `q3Convert light-overlap` command reimplements the map generator
+  The native `jkxQ3Convert light-overlap` command reimplements the map generator
   from `c18ea1ef3`, `8c5c3930e` and `0c08fff9f`. It writes one variant per call
   with 0–25 identical lights and the historical shadow and radius choices.
   The fixture map supplies spawn origin and yaw, emitter origin and material.
@@ -6074,11 +6075,11 @@ and a packed source-grid writer remain open.
   counts and existing output paths. The source fixture remained byte-identical.
   The existing Artus Mine area 10 prefab also generated the 0-, 12- and
   25-light controls in an isolated profile. In a console CFG the command is
-  `q3Convert "light-overlap" <fixture> <output> <count> <on|off> "<fraction>"`.
+  `jkxQ3Convert "light-overlap" <fixture> <output> <count> <on|off> "<fraction>"`.
   Native `dmap savePath shadowOpt 1 noAAS` compiled all three controls.
   Their PROC hashes match (`f4ad60f2c4801a3e3766d8eb5d9be63731b01adcbb99c9ba4b339fc14cc0f7db`),
   and their collision hashes match (`d5062009ca546476758dafb98c94ba73cf14e03b533721ce199e6cf975764bcb`).
-  The source prefab was preserved. The Python `tools/tests/jkx_overlap_sweep.py`
+  The source prefab was preserved. The Python `tools/tests/overlap_sweep.py`
   runner prepares and verifies a fixed-camera CPU timing sweep. One Windows
   Release session at actual 1920×1080, 8× MSAA and SMAA medium submitted 0,
   12 and 25 lights at the expected pose. Across 128 samples per case, mean
@@ -6439,7 +6440,7 @@ and a packed source-grid writer remain open.
   damage for one round, 42 charged damage for three rounds, unchanged
   FOV, and save restoration without an extra shot. The full campaign
   route and authored transition remain unqualified.
-  The optional `exec jkx_controls.cfg` preset binds P to the native
+  The optional `exec controls.cfg` preset binds P to the native
   third-person toggle. JK2 gameplay retains its HUD and objectives in
   third person. Cinematics and private cameras still own their views.
   A Release fixture verified the loaded binding, an 80-unit change in
@@ -6448,7 +6449,7 @@ and a packed source-grid writer remain open.
   now reuses the converted retail Kyle mesh and walk clip, adds the
   gameplay locomotion and weapon clips, and resolves the retail
   right-hand attachment. A Release model fixture resolved 19 clips
-  with the same 73-joint hierarchy. The opt-in `jkx_player_kyle`
+  with the same 73-joint hierarchy. The opt-in `player_kyle`
   definition now uses the SDK player and its Bryar/E-11 inventory.
   A Release fixture reported idle, crouch, run and both firing poses
   and submitted the Kyle body and E-11 world models. The fixture
@@ -6591,7 +6592,7 @@ and a packed source-grid writer remain open.
   and reports literal script dependencies. Windows Release decoded all 177
   scripts under the two retail Kejim directories, totaling 3,044 blocks.
   The engine command resolved the literal crystals-up callback in the
-  archive. `q3Convert icarus-map-info` walks the literal closure from
+  archive. `jkxQ3Convert icarus-map-info` walks the literal closure from
   archived map entity callbacks, with edge and missing-path diagnostics.
   Retail Post has 119 unique roots and 120 reachable scripts (2,726 blocks).
   Base has 76 roots and 79 reachable scripts (1,578 blocks). Neither walk
@@ -6608,7 +6609,7 @@ and a packed source-grid writer remain open.
   both closures, 192 references resolve to MP3 and five to WAV. Post's
   `code_sound` requests `switch2.wav` and resolves to the shipped MP3.
   The literal `sound/chars/st3/misc/30st3047.mp3` in `all_clear` remains
-  unresolved. `q3Convert sound` now exports a named retail sample to an
+  unresolved. `jkxQ3Convert sound` now exports a named retail sample to an
   isolated native WAV, using the same archive lookup as the closure audit.
   The offline MP3 decoder is [minimp3](https://github.com/lieff/minimp3)
   under CC0-1.0, pinned at `ea99364f61c14656440e8d77e9c233ccf3124633`.
@@ -6626,7 +6627,7 @@ and a packed source-grid writer remain open.
   the sound engine. Authored puzzle activation, audible mix, broadcast
   and attenuated channels, subtitles, and interruption-driven task
   completion remain open.
-  `q3Convert icarus-translate` now emits native functions for straight-line
+  `jkxQ3Convert icarus-translate` now emits native functions for straight-line
   literal USE and PRINT, and numeric or literal randomized WAIT. It rejects
   unsupported instructions before promoting output. Windows Release translated
   retail `scenario2` and `mousie1`, and reported an unsupported opcode
@@ -6659,7 +6660,7 @@ and a packed source-grid writer remain open.
   the NPC SET operations in `jan_fight` remain open.
   The input command `_use` carries a held-use bit in native user commands
   and can be bound with `bind e _use`. A native JK2 single-player trigger
-  marked `jkx_require_use` checks the held bit on player touch. Scene
+  marked `require_use` checks the held bit on player touch. Scene
   export converts supported player-only `trigger_once` and
   `trigger_multiple` inline brush models to native trigger volumes with
   source aliases, timing, facing, held Use and translated use callbacks.
@@ -7323,7 +7324,7 @@ and a packed source-grid writer remain open.
   speakers for playback. Neither loop started on load. Activating level 1
   started only its loop, the level 2 sequence stopped level 1 and started
   level 2, and the next activation restarted level 1.
-  Export `q3Convert jk2-base-tube-effects <retail base directory>` before
+  Export `jkxQ3Convert jk2-base-tube-effects <retail base directory>` before
   converting Base to bind all twelve `tube_level*` runners. A Release
   conversion fixture checked the three native declarations and preserved
   each source ID, origin, alias and initially off looping state. Native
@@ -7382,14 +7383,14 @@ and a packed source-grid writer remain open.
   After diagnostic placement at panel 195, normal Use changed door 456's
   lock from 2 to 0 using the collected key. The continuous return walk
   from the officer to the panel remains unverified.
-  Export `q3Convert jk2-shield-pickups <retail base directory>` before
+  Export `jkxQ3Convert jk2-shield-pickups <retail base directory>` before
   converting either Kejim map. A Release fixture exported all nine
   authored shield records with their original models and acquisition cue.
   The isolated room verified +25 and +50 armor, the 100-point cap,
   availability at full armor, and the release of Post shield 22 through
   `spawn_radar_probes`. It used relocated items and diagnostic placement.
   The shields beyond the Base elevator still need retail-route testing.
-  Export `q3Convert jk2-bacta <retail base directory>` before converting
+  Export `jkxQ3Convert jk2-bacta <retail base directory>` before converting
   either Kejim map. The converter retains all 19 canisters, including
   Post's radar-probe release and its two Easy-only placements. The
   authored scrolling coolant and alpha shell keep their stage order.
@@ -7454,7 +7455,7 @@ and a packed source-grid writer remain open.
   the existing Base security officer model and combat setup without a key
   drop. Their retail combat, the two scripted guards and the sentry droids
   remain open.
-  `q3Convert jk2-sentry-model` exports the retail sentry mesh, embedded
+  `jkxQ3Convert jk2-sentry-model` exports the retail sentry mesh, embedded
   material bindings and six authored clips into a native model declaration.
   The Release converter produced all six clips with matching joints, frame
   counts and rates. The shield clip's six exported poses match the power-up
@@ -7462,7 +7463,7 @@ and a packed source-grid writer remain open.
   bundle also resolves retail muzzle tags `*flash1`, `*flash2` and
   `*flash03` to the three `Bone_muzzel` joints and their local offsets.
   The Release export verified all three joints against the MD5 mesh.
-  `q3Convert jk2-sentry-sounds` exports nine retail cues with two native
+  `jkxQ3Convert jk2-sentry-sounds` exports nine retail cues with two native
   hover loops and one three-sample chatter declaration. The three 8-bit
   chatter clips are expanded to signed 16-bit PCM for OpenAL. Release
   checks verified exact expanded sample values, unchanged frame counts
@@ -7526,7 +7527,7 @@ and a packed source-grid writer remain open.
   three, six and nine seconds after dispatch. A second dispatch did
   not start another thread, and shutdown removed the test receiver and
   stopped later dispatch. The fixture used a stand-in hazard receiver.
-  Export `q3Convert jk2-base-coolant-steam` before the Base scene to
+  Export `jkxQ3Convert jk2-base-coolant-steam` before the Base scene to
   provide the retail steam sprite and two native BSE declarations. The
   converter binds all five source emitters with their original aim markers
   and mixed starting states. BSE approximates the randomized spawn delays
@@ -7579,13 +7580,13 @@ and a packed source-grid writer remain open.
   triggers and used the generator normally. All 14 pods reached both endpoints
   and blocked solid-only traces there. The one-shot trigger stayed spent.
   Normal-route traversal remains open. Export the pod break assets with
-  `q3Convert jk2-base-crystal-break`. A Release diagnostic lowered the retail
+  `jkxQ3Convert jk2-base-crystal-break`. A Release diagnostic lowered the retail
   pods through the authored sequence, damaged one with the native radius
   damage path, and verified that both byte-identical retail WAVs started
   once after the lethal hit. The unbound glass flash outlived the removed
   pod. Distributed bursts and bouncing metal debris remain unported.
   The cutter shutdown now has a nonsolid native model-switch target for source
-  entity 146. Export both retail states with `q3Convert jk2-base-cutter-machine`
+  entity 146. Export both retail states with `jkxQ3Convert jk2-base-cutter-machine`
   before converting Base. A Release diagnostic added the emitted point entity
   to the existing compiled retail scene. Placing Kyle inside the authored
   touch brush switched to the used model. After saving, a diagnostic use
@@ -7646,7 +7647,7 @@ and a packed source-grid writer remain open.
   exported both miner lines. The translated sequence waits for the first
   line, starts the second, delays 100 ms, opens the lab door and calls the
   upper-body grip animation. Native global playback approximates Raven's
-  stereo panning. Export `q3Convert jk2-base-lab-miners` after the shuttle
+  stereo panning. Export `jkxQ3Convert jk2-base-lab-miners` after the shuttle
   guard bundle to add the lab miner model and grip clip. Kejim Base binds
   source actors 210 and 1031 with their authored aliases and crouch/stand
   callbacks. A fresh Release retail export contained both spawners and
@@ -7713,7 +7714,7 @@ and a packed source-grid writer remain open.
   missing generator aliases (`gen1`–`gen11`, `real_gen1`–`real_gen3`). All
   14 resolve to retail `misc_model_breakable` props using the same single-frame
   generator MD3 and a shader with animated stages. The startup script sets
-  their frame range to 0–1. `q3Convert jk2-base-generator` exports the shared
+  their frame range to 0–1. `jkxQ3Convert jk2-base-generator` exports the shared
   model and its material before scene conversion. The converter binds each
   authored alias, yaw and solid bounds to the native frame event. The material
   preserves the three lightning layers and the final alpha-masked shell in
@@ -7858,7 +7859,7 @@ and a packed source-grid writer remain open.
   passed, and OpenAL started Kyle's first authored cue. The test profile
   lacked Jan's skeletal bundle, and `patroling1` was unresolved. Jan's ride,
   the remaining dialogue and the uninterrupted route remain open.
-  `q3Convert jk2-jan-lift <retail base directory>` extends an existing
+  `jkxQ3Convert jk2-jan-lift <retail base directory>` extends an existing
   Jan locomotion and crouch bundle with `BOTH_HEADNOD` (31 frames at
   20 fps). The lift model explicitly separates torso and leg joints and
   keeps the existing locomotion clips. A Release probe temporarily assigned
@@ -7888,7 +7889,7 @@ and a packed source-grid writer remain open.
   the room camera, unlocked both retail monitor-room doors (505 and 506)
   and returned to player view. The complete Jan sequence still needs
   route validation.
-  `q3Convert jk2-jan-booth <retail base directory>` extends the existing
+  `jkxQ3Convert jk2-jan-booth <retail base directory>` extends the existing
   armed Jan bundle with `BOTH_CONSOLE1`, `BOTH_TALKGESTURE1` and
   `BOTH_TALKGESTURE4`. The scene exporter selects the extension for Jan
   only when the declaration and all three clips exist. Release exported
@@ -8120,7 +8121,7 @@ and a packed source-grid writer remain open.
   as one-shot native spawners. Guards 814 and 815 retain their authored
   anger callbacks. The receiver's `anger_warehouse.ibi` now translates all
   49 emitted instructions, including Jan's `SET_WEAPON WP_BLASTER`.
-  `q3Convert jk2-jan-armed` combines the Jan lift and shuttle guard
+  `jkxQ3Convert jk2-jan-armed` combines the Jan lift and shuttle guard
   bundles. Gameplay Jan starts with an E-11, matching Raven's default
   loadout for Jan. The script command can reattach it and enable native
   ranged attack. Jan uses the
@@ -8136,7 +8137,7 @@ and a packed source-grid writer remain open.
   referenced at byte 107. Conversion warns and gives that voice task a
   zero-duration completion. The patrol's navigation and actor commands
   still translate. The second `patroling1` member is the retail Imperial
-  officer (source 335). `q3Convert jk2-post-booth` extends the Base security
+  officer (source 335). `jkxQ3Convert jk2-post-booth` extends the Base security
   bundle with his Supply Key drop. It reuses the retail key model and cue
   but keeps a distinct inventory name. A fresh Release Post export
   verified both actors on `patroling1` and the officer's spawn and anger
@@ -8266,7 +8267,7 @@ and a packed source-grid writer remain open.
 - [ ] **JKX-R06 - P1, reusable Q3-family converter.** On feature/q3-converter, rebuild
   conversion under src/tools/q3converter/ as a native engine tool, using idTech library
   classes and the existing tool-command registration pattern. Proposed command:
-  q3Convert. Separate shared conversion from explicit game/format adapters;
+  jkxQ3Convert. Separate shared conversion from explicit game/format adapters;
   initial reference scope is Raven JK2/JK3. Qualify each additional title or BSP
   variant independently instead of assuming all Q3 derivatives are compatible.
   Share native compiler functionality with dmap directly; do not put
@@ -8293,7 +8294,7 @@ and a packed source-grid writer remain open.
   Fixtures and all 102 installed-map decode checks pass. Native scene-file
   serialization and dmap/runtime qualification remain open; see
   [geometry evidence](q3-converter-native-geometry.md).
-  The native `q3Convert model` command now serializes bounded LWO2 output through
+  The native `jkxQ3Convert model` command now serializes bounded LWO2 output through
   the engine filesystem. Writer fixtures and a hidden engine export/load check
   pass with accepted JKX metadata and quiet CFG. Scene/collision serialization,
   materials and converted-map gameplay remain open; see
@@ -8438,7 +8439,7 @@ and a packed source-grid writer remain open.
   Cross-portal diagnostic blending remains open.
   The native retained-light writer can emit light entities independently of
   world geometry. Release fixtures verify byte-identical light output with and
-  without bake-only points. `q3Convert light-refresh` checks the source BSP
+  without bake-only points. `jkxQ3Convert light-refresh` checks the source BSP
   hash and replaces retained lights by source entity ID in a separate
   candidate MAP. A Release fixture verified byte preservation around
   retained entities and rejected duplicate, missing and foreign IDs,
@@ -8478,7 +8479,7 @@ and a packed source-grid writer remain open.
   160 × 144 × 208 in area 11 under the per-area limit. Two area 11 samples
   returned nonzero irradiance, and toggling the grid changed the frozen
   1080p view. The bake stays in the isolated test profile. Map-wide lighting
-  quality remains open. The point diagnostic `q3Convert "grid-sample"`
+  quality remains open. The point diagnostic `jkxQ3Convert "grid-sample"`
   accepts an optional `neighbors` argument after the coordinates and
   normal. It reports the owner sample and the nearest eligible open
   portal blend. Kejim startup queries at the tested portal positions
@@ -8495,16 +8496,16 @@ and a packed source-grid writer remain open.
   and across a fresh packed reload. The bake produced 2,064 valid of
   4,105 probes across 15 areas and reloaded all 45 atlas chunks.
   The renderer
-  recognizes the experimental `jkx_live_direct` material role. These lights
+  recognizes the experimental `live_direct` material role. These lights
   obey the untagged-light control during play, appear in diagnostic sweeps,
   and are excluded from grid capture even during a sweep. The native policy
-  fixture passed. `q3Convert light-layout-check` reads explicit historical
+  fixture passed. `jkxQ3Convert light-layout-check` reads explicit historical
   Bespin profiles with `idLexer` and checks them against the installed retail
   BSP hash and its 370 retained lights. A Release invocation accepted a
   grouped row with two source IDs, independent radii and an emitter offset.
   It rejected a duplicate source ID, a mismatched hash, an invalid number,
   a trailing comment and a recipe. The explicit-profile check writes no map.
-  `q3Convert light-layout-recipe-check` validates historical grouping, budget,
+  `jkxQ3Convert light-layout-recipe-check` validates historical grouping, budget,
   coverage and shadowless settings separately. Release accepted all 12
   historical recipes against the installed BSP and rejected duplicate and
   unknown fields, invalid budget and coverage, and a mismatched hash.
@@ -8530,7 +8531,7 @@ and a packed source-grid writer remain open.
   that an opaque triangle blocks grouping across a brush-clear path and a
   non-opaque triangle leaves the pair eligible. Retail grouping counts above
   describe the earlier brush-only pass.
-  `q3Convert light-layout-recipe-refresh` publishes grouped, ranked and shaped
+  `jkxQ3Convert light-layout-recipe-refresh` publishes grouped, ranked and shaped
   candidates. The retail 128-unit grouping and 48-light recipe with 97% sample
   coverage produced 48 independent XYZ volumes and 48 emitter offsets while
   preserving the original MAP bytes and all 370 bake contributors. Release
@@ -8539,7 +8540,7 @@ and a packed source-grid writer remain open.
   reshaping. After rescoring the new attenuation, the candidate retained about
   59% of the original predicted contribution. Visual quality and frame time
   remain unqualified.
-  `q3Convert light-layout-refresh` requires a matching baseline built with
+  `jkxQ3Convert light-layout-refresh` requires a matching baseline built with
   `bake-only-points`. It validates the original light roles, preserves the
   source MAP bytes, and appends replacements using a separate direct-only
   material. The Release export kept all 370 retail bake lights and added a
@@ -8560,7 +8561,7 @@ and a packed source-grid writer remain open.
   client-only builds had loaded a stale DLL, which admitted the direct light
   into the capture. A retail full-map bake, matched visual
   comparison and the Bespin performance target remain open.
-  `q3Convert surface-refresh` regenerates world projectors and attenuation
+  `jkxQ3Convert surface-refresh` regenerates world projectors and attenuation
   textures by BSP surface ID in a separate candidate namespace. A Release
   fixture verified unchanged geometry and source assets, matching no-trim
   attenuation bytes, and rollback on an unknown surface ID. The command
@@ -8644,7 +8645,7 @@ and a packed source-grid writer remain open.
   Both full export and surface refresh rejected the empty-area Kejim Post
   PROC before writing outputs. A matching populated inline PROC passed
   surface refresh and trimmed 103 of 403 projectors.
-  `tools/tests/jkx_area_sweep.py` prepares a single-load rotating camera
+  `tools/tests/area_sweep.py` prepares a single-load rotating camera
   CFG and summarizes the engine timing traces. The manifest records
   `map`, `area_count`, `proc_sha256`, and one `{area, eye, angles}` view
   for each native area. Use `--proc` with `--write-cfg` to prepare the CFG
@@ -8673,7 +8674,7 @@ and a packed source-grid writer remain open.
   nine NPCs, six attachments and 35 spawners, reported zero remaining
   NPCs, and wrote one zero-light baseline row and one per-light row.
   The smoke used a fixed diagnostic pose. The portable
-  `tools/tests/jkx_light_sweep.py` prepares the fixed-camera CFG and checks
+  `tools/tests/light_sweep.py` prepares the fixed-camera CFG and checks
   the run log and CSV together. Use `write-cfg` with the map, output CFG,
   and `--pose X Y Z PITCH YAW ROLL`. After a quiet, isolated Release launch,
   use `verify <log> --expect-lights <count>`. The validator requires a
@@ -8691,7 +8692,7 @@ and a packed source-grid writer remain open.
   light `q3_light_466` submitted 64 interactions and `q3_light_582`
   submitted 4,817 shadow triangles, the respective peaks at that view.
   Rotation with frozen game time remains a separate check.
-  In an interactive JKX profile, `exec jkx_lighting.cfg` installs the
+  In an interactive JKX profile, `exec lighting.cfg` installs the
   reference lighting keys. F1, F2 and F5 toggle the three light groups.
   F3 and F4 cycle light counts and volumes. F7 cycles the documented
   debug HUD pages, F8 records the view and screenshot, and F10 toggles

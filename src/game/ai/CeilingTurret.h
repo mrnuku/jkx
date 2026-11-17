@@ -1,8 +1,8 @@
 #pragma once
 
-class idJKXCeilingTurret : public idAnimatedEntity {
+class jkxCeilingTurret : public idAnimatedEntity {
 public:
-	CLASS_PROTOTYPE( idJKXCeilingTurret );
+	CLASS_PROTOTYPE( jkxCeilingTurret );
 
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;

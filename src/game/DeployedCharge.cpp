@@ -4,35 +4,35 @@
 #include "spawner.h"
 #include "DeployedCharge.h"
 
-static constexpr float JKX_TRIPWIRE_EMITTER_OFFSET = 6.6f;
+static constexpr float TRIPWIRE_EMITTER_OFFSET = 6.6f;
 
 
-CLASS_DECLARATION( idProjectile, idJKXDeployedCharge )
+CLASS_DECLARATION( idProjectile, jkxDeployedCharge )
 END_CLASS
 
-idJKXDeployedCharge::~idJKXDeployedCharge( ) {
+jkxDeployedCharge::~jkxDeployedCharge( ) {
 	ClearBeam( );
 }
 
-void idJKXDeployedCharge::Save( idSaveGame *savefile ) const {
+void jkxDeployedCharge::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( armedAt );
 }
 
-void idJKXDeployedCharge::Restore( idRestoreGame *savefile ) {
+void jkxDeployedCharge::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( armedAt );
 	beamValid = false;
 }
 
-bool idJKXDeployedCharge::ActiveDeployment( ) const {
+bool jkxDeployedCharge::ActiveDeployment( ) const {
 	return !IsHidden( ) && ( state == LAUNCHED || state == STUCK );
 }
 
-int idJKXDeployedCharge::CountOwned( const idEntity *source ) {
+int jkxDeployedCharge::CountOwned( const idEntity *source ) {
 	int count = 0;
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity != NULL && entity->IsType( idJKXDeployedCharge::Type ) ) {
-			idJKXDeployedCharge *charge = static_cast<idJKXDeployedCharge *>( entity );
+		if ( entity != NULL && entity->IsType( jkxDeployedCharge::Type ) ) {
+			jkxDeployedCharge *charge = static_cast<jkxDeployedCharge *>( entity );
 			if ( charge->GetOwner( ) == source && charge->ActiveDeployment( ) ) {
 				++count;
 			}
@@ -41,27 +41,27 @@ int idJKXDeployedCharge::CountOwned( const idEntity *source ) {
 	return count;
 }
 
-int idJKXDeployedCharge::DetonateOwned( idEntity *source ) {
-	idStaticList<idEntityPtr<idJKXDeployedCharge>, 16> charges;
+int jkxDeployedCharge::DetonateOwned( idEntity *source ) {
+	idStaticList<idEntityPtr<jkxDeployedCharge>, 16> charges;
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity == NULL || !entity->IsType( idJKXDeployedCharge::Type ) ) {
+		if ( entity == NULL || !entity->IsType( jkxDeployedCharge::Type ) ) {
 			continue;
 		}
-		idJKXDeployedCharge *charge = static_cast<idJKXDeployedCharge *>( entity );
-		if ( charge->GetOwner( ) == source && charge->spawnArgs.GetInt( "jkx_deploy" ) == 2 &&
+		jkxDeployedCharge *charge = static_cast<jkxDeployedCharge *>( entity );
+		if ( charge->GetOwner( ) == source && charge->spawnArgs.GetInt( "deploy" ) == 2 &&
 			 charge->ActiveDeployment( ) ) {
 			if ( charges.Num( ) == charges.Max( ) ) {
 				gameLocal.Warning( "JKX remote charge count exceeds the native deployment limit" );
 				return 0;
 			}
-			idEntityPtr<idJKXDeployedCharge> pointer;
+			idEntityPtr<jkxDeployedCharge> pointer;
 			pointer = charge;
 			charges.Append( pointer );
 		}
 	}
 	for ( int i = 0; i < charges.Num( ); ++i ) {
-		idJKXDeployedCharge *charge = charges[ i ].GetEntity( );
+		jkxDeployedCharge *charge = charges[ i ].GetEntity( );
 		if ( charge != NULL && charge->ActiveDeployment( ) ) {
 			charge->Explode( NULL, true );
 		}
@@ -69,7 +69,7 @@ int idJKXDeployedCharge::DetonateOwned( idEntity *source ) {
 	return charges.Num( );
 }
 
-bool idJKXDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) {
+bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) {
 	idEntity *hit = collision.c.entityNum >= 0 && collision.c.entityNum < ENTITYNUM_MAX_NORMAL
 						? gameLocal.entities[ collision.c.entityNum ]
 						: NULL;
@@ -79,7 +79,7 @@ bool idJKXDeployedCharge::Collide( const trace_t &collision, const idVec3 &veloc
 		idVec3		 tangent = idMath::Fabs( normal.x ) < 0.9f ? idVec3( 1, 0, 0 ) : idVec3( 0, 1, 0 );
 		tangent -= normal * ( tangent * normal );
 		tangent.Normalize( );
-		const bool	 tripMine = spawnArgs.GetInt( "jkx_deploy" ) == 1;
+		const bool	 tripMine = spawnArgs.GetInt( "deploy" ) == 1;
 		const idMat3 mount	  = tripMine ? normal.ToMat3( ) : idMat3( tangent, normal.Cross( tangent ), normal );
 		GetPhysics( )->SetAxis( mount );
 		applyRotation	= false;
@@ -92,13 +92,13 @@ bool idJKXDeployedCharge::Collide( const trace_t &collision, const idVec3 &veloc
 			GetPhysics( )->GetClipModel( )->SetOwner( this );
 		}
 		GetPhysics( )->LinkClip( );
-		health		  = spawnArgs.GetInt( "jkx_deploy" ) == 1 ? 15 : 5;
+		health		  = spawnArgs.GetInt( "deploy" ) == 1 ? 15 : 5;
 		fl.takedamage = true;
 		BecomeActive( TH_THINK );
 		hitTeleporter = false;
 		if ( cvarSystem->GetCVarBool( "developer" ) ) {
 			gameLocal.Printf( "JKX_DEPLOY_STUCK name=%s role=%d proximity=%d armed=%d normal=(%s) origin=(%s)\n",
-							  GetName( ), spawnArgs.GetInt( "jkx_deploy" ), int( spawnArgs.GetBool( "jkx_proximity" ) ),
+							  GetName( ), spawnArgs.GetInt( "deploy" ), int( spawnArgs.GetBool( "proximity" ) ),
 							  armedAt, normal.ToString( 3 ), GetPhysics( )->GetOrigin( ).ToString( 3 ) );
 		}
 		return true;
@@ -106,8 +106,8 @@ bool idJKXDeployedCharge::Collide( const trace_t &collision, const idVec3 &veloc
 	return idProjectile::Collide( collision, velocity, hitTeleporter );
 }
 
-bool idJKXDeployedCharge::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
-	if ( state != STUCK || spawnArgs.GetInt( "jkx_deploy" ) != 1 ) {
+bool jkxDeployedCharge::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
+	if ( state != STUCK || spawnArgs.GetInt( "deploy" ) != 1 ) {
 		return idProjectile::GetPhysicsToVisualTransform( origin, axis );
 	}
 	// The static mine model points along local +X, like the beam.
@@ -116,30 +116,30 @@ bool idJKXDeployedCharge::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &a
 	return true;
 }
 
-void idJKXDeployedCharge::ClearBeam( ) {
+void jkxDeployedCharge::ClearBeam( ) {
 	if ( beamHandle != -1 ) {
 		gameRenderWorld->FreeEntityDef( beamHandle );
 		beamHandle = -1;
 	}
 }
 
-void idJKXDeployedCharge::Hide( ) {
+void jkxDeployedCharge::Hide( ) {
 	idProjectile::Hide( );
 	ClearBeam( );
 }
 
-void idJKXDeployedCharge::Think( ) {
+void jkxDeployedCharge::Think( ) {
 	idProjectile::Think( );
 	beamValid = false;
-	if ( state != STUCK || IsHidden( ) || spawnArgs.GetInt( "jkx_deploy" ) != 1 || gameLocal.time < armedAt ) {
+	if ( state != STUCK || IsHidden( ) || spawnArgs.GetInt( "deploy" ) != 1 || gameLocal.time < armedAt ) {
 		ClearBeam( );
 		return;
 	}
-	const idVec3 start	   = GetPhysics( )->GetOrigin( ) + GetPhysics( )->GetAxis( )[ 0 ] * JKX_TRIPWIRE_EMITTER_OFFSET;
+	const idVec3 start	   = GetPhysics( )->GetOrigin( ) + GetPhysics( )->GetAxis( )[ 0 ] * TRIPWIRE_EMITTER_OFFSET;
 	bool		 tripped   = false;
-	const bool	 proximity = spawnArgs.GetBool( "jkx_proximity" );
+	const bool	 proximity = spawnArgs.GetBool( "proximity" );
 	if ( proximity ) {
-		const int detonateAt = spawnArgs.GetInt( "jkx_proximity_detonate_at" );
+		const int detonateAt = spawnArgs.GetInt( "proximity_detonate_at" );
 		if ( detonateAt != 0 ) {
 			if ( gameLocal.time >= detonateAt ) {
 				Explode( NULL, true );
@@ -174,10 +174,10 @@ void idJKXDeployedCharge::Think( ) {
 	if ( tripped ) {
 		if ( cvarSystem->GetCVarBool( "developer" ) ) {
 			gameLocal.Printf( "JKX_DEPLOY_TRIGGER name=%s proximity=%d\n", GetName( ),
-							  int( spawnArgs.GetBool( "jkx_proximity" ) ) );
+							  int( spawnArgs.GetBool( "proximity" ) ) );
 		}
 		if ( proximity ) {
-			spawnArgs.SetInt( "jkx_proximity_detonate_at", gameLocal.time + 200 );
+			spawnArgs.SetInt( "proximity_detonate_at", gameLocal.time + 200 );
 		} else {
 			Explode( NULL, true );
 		}
@@ -187,13 +187,13 @@ void idJKXDeployedCharge::Think( ) {
 	Present( );
 }
 
-void idJKXDeployedCharge::Present( ) {
+void jkxDeployedCharge::Present( ) {
 	idProjectile::Present( );
 	if ( !beamValid || !ActiveDeployment( ) ) {
 		ClearBeam( );
 		return;
 	}
-	const idMaterial *material = declManager->FindMaterial( spawnArgs.GetString( "mtr_jkx_trip_beam" ), false );
+	const idMaterial *material = declManager->FindMaterial( spawnArgs.GetString( "mtr_trip_beam" ), false );
 	if ( material == NULL ) {
 		ClearBeam( );
 		return;
@@ -201,7 +201,7 @@ void idJKXDeployedCharge::Present( ) {
 	renderEntity_t beam;
 	memset( &beam, 0, sizeof( beam ) );
 	beam.entityNum	  = entityNumber;
-	beam.origin		  = GetPhysics( )->GetOrigin( ) + GetPhysics( )->GetAxis( )[ 0 ] * JKX_TRIPWIRE_EMITTER_OFFSET;
+	beam.origin		  = GetPhysics( )->GetOrigin( ) + GetPhysics( )->GetAxis( )[ 0 ] * TRIPWIRE_EMITTER_OFFSET;
 	beam.axis		  = mat3_identity;
 	beam.hModel		  = renderModelManager->FindModel( "_beam" );
 	beam.customShader = material;

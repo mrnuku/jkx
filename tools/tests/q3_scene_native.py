@@ -281,7 +281,7 @@ def main() -> int:
         if path.is_symlink() or not path.resolve().is_relative_to(ROOT / ".tmp"):
             raise ValueError("Unexpected fixture output directory")
     light_assets = game / f"lights/jk2/{STEM}"
-    for path in light_assets.glob("jkx_surface_light_*"):
+    for path in light_assets.glob("surface_light_*"):
         if path.is_file() and path.resolve().is_relative_to(game):
             path.unlink()
     stems = [STEM, "q3_bound_missing", "q3_bound_unsupported", "q3_bound_existing", "q3_bound_implicit",
@@ -555,25 +555,25 @@ def main() -> int:
             "+exec", "q3_scene_test.cfg"]
     commands = []
     for source, stem in zip(inputs[:3]+inputs[:1]+inputs[3:5], stems[:6]):
-        commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
+        commands += ["+jkxQ3Convert", "scene", str(source), "0", stem, str(scratch)]
         if stem == STEM:
             commands += ["surface-lights"]
-    commands += ["+q3Convert", "lights-info", str(inputs[0])]
-    commands += ["+q3Convert", "icarus-map-info", str(scratch), "maps/icarus_fixture.bsp"]
-    commands += ["+q3Convert", "scene", str(runner_source), "0", "q3_bound_runners", str(scratch), "jk2-runners"]
-    commands += ["+rendererMaterialImageInfo", f"lights/jk2/{STEM}/jkx_surface_light_0", "0"]
-    commands += ["+q3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
+    commands += ["+jkxQ3Convert", "lights-info", str(inputs[0])]
+    commands += ["+jkxQ3Convert", "icarus-map-info", str(scratch), "maps/icarus_fixture.bsp"]
+    commands += ["+jkxQ3Convert", "scene", str(runner_source), "0", "q3_bound_runners", str(scratch), "jk2-runners"]
+    commands += ["+rendererMaterialImageInfo", f"lights/jk2/{STEM}/surface_light_0", "0"]
+    commands += ["+jkxQ3Convert", "material", str(scratch), "-", "textures/panel", "q3_implicit_direct"]
     for effect in ("glass", "floor", "constant", "motion", "rotate", "turb", "stretch", "stretch_order", "wave", "noise", "random", "random_limits", "square", "triangle", "saw", "inverse", "force", "water"):
-        commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
+        commands += ["+jkxQ3Convert", "material", str(scratch), "-", "textures/fixture/"+effect, "q3_effect_"+effect]
     for kind in STRETCH_WAVES:
-        commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/stretch_"+kind, "q3_effect_stretch_"+kind]
+        commands += ["+jkxQ3Convert", "material", str(scratch), "-", "textures/fixture/stretch_"+kind, "q3_effect_stretch_"+kind]
     for kind in (*ANIMATIONS, "missing"):
-        commands += ["+q3Convert", "material", str(scratch), "-", "textures/fixture/animation_"+kind, "q3_animation_"+kind]
+        commands += ["+jkxQ3Convert", "material", str(scratch), "-", "textures/fixture/animation_"+kind, "q3_animation_"+kind]
     for name in ("day", "sparse", "missing", "nonsquare", "corrupt"):
         shader = "textures/fixture/sky" + ("" if name == "day" else "_"+name)
-        commands += ["+q3Convert", "material", str(scratch), "-", shader, "q3_sky_"+name]
+        commands += ["+jkxQ3Convert", "material", str(scratch), "-", shader, "q3_sky_"+name]
     for source, stem in zip(sky_inputs, ("q3_bound_sky", "q3_bound_sky_implicit")):
-        commands += ["+q3Convert", "scene", str(source), "0", stem, str(scratch)]
+        commands += ["+jkxQ3Convert", "scene", str(source), "0", stem, str(scratch)]
     for stem in ("q3_sky_day", "q3_sky_sparse", "q3_bound_sky_m1"):
         commands += ["+rendererMaterialImageInfo", f"textures/jk2/{stem}/material", "0"]
     uv_cases = [("motion", 1, .25, .5, 0, 0), ("motion", -1, .25, .5, -2, 0),
@@ -645,8 +645,8 @@ def main() -> int:
                              str(first_stage+frame), "0", "0", "0", "1", str(manual_frame)]
     for frame in range(3):
         commands += ["+rendererMaterialImageInfo", "textures/jk2/q3_animation_once/material", str(frame)]
-    commands += ["+q3Convert", "scene", str(sprite_source), "0", "q3_bound_sprite", str(scratch)]
-    commands += ["+q3Convert", "scene", str(fog_source), "0", "q3_bound_fog", str(scratch)]
+    commands += ["+jkxQ3Convert", "scene", str(sprite_source), "0", "q3_bound_sprite", str(scratch)]
+    commands += ["+jkxQ3Convert", "scene", str(fog_source), "0", "q3_bound_fog", str(scratch)]
     for stem in (STEM, "q3_bound_implicit", "q3_bound_feedback", "q3_bound_sprite"):
         commands += ["+touchModel", f"models/jk2/{stem}.lwo", "+printModel", f"models/jk2/{stem}.lwo"]
     commands += ["+quit"]
@@ -662,44 +662,44 @@ def main() -> int:
     runner_script = runner_map.with_suffix(".script").read_text()
     if 'sys.strToFloat( sys.getcvar( "g_skill" ) ) == 0' not in runner_script:
         raise AssertionError("Authored SET_SKILL must read the native difficulty")
-    child = re.search(r'void (jkx_icarus_runner_\d+_run_1)\( entity owner \) \{\s*'
+    child = re.search(r'void (icarus_runner_\d+_run_1)\( entity owner \) \{\s*'
                       r'sys\.wait\( 0\.100000000 \);\s*sys\.println\( "JKX_RUN_CHILD_FINISHED" \);', runner_script)
     if child is None or not re.search(re.escape(child[1]) + r'\( owner \);\s*'
                                      r'sys\.println\( "JKX_RUN_PARENT_CONTINUED" \);', runner_script):
         raise AssertionError("Campaign RUN lost the child's wait or the parent's continuation")
-    if (runner_text.count('"classname" "jkx_script_runner"') != 19
-            or runner_text.count('"classname" "jkx_relay"') != 6
+    if (runner_text.count('"classname" "script_runner"') != 19
+            or runner_text.count('"classname" "relay"') != 6
             or 'prepared 6 native JK2 point relays, 0 deferred' not in text
-            or '"jkx_set_active" "1"' not in runner_text or '"jkx_set_active" "0"' not in runner_text
-            or '"jkx_counter_remaining" "7"' not in runner_text or '"jkx_counter_target2" "progress"' not in runner_text
-            or '"jkx_source_targetname" "callback_counter"' not in runner_text
+            or '"set_active" "1"' not in runner_text or '"set_active" "0"' not in runner_text
+            or '"counter_remaining" "7"' not in runner_text or '"counter_target2" "progress"' not in runner_text
+            or '"source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
             or 'prepared 19 native JK2 script runners, 2 deferred' not in text
-            or any(key not in runner_text for key in ('"jkx_title" "jk2"', '"delay" "0.125"', '"count" "2"',
-                                                      '"jkx_inactive" "1"', '"jkx_run_on_activator" "1"',
-                                                      '"jkx_source_targetname" "fixture_runner"',
-                                                      '"jkx_source_target" "fixture_runner"', '"wait" "-1"'))
-            or 'owner.jkxUse( "fixture_target"' not in runner_script):
+            or any(key not in runner_text for key in ('"title" "jk2"', '"delay" "0.125"', '"count" "2"',
+                                                      '"inactive" "1"', '"run_on_activator" "1"',
+                                                      '"source_targetname" "fixture_runner"',
+                                                      '"source_target" "fixture_runner"', '"wait" "-1"'))
+            or 'owner.useNamedTarget( "fixture_target"' not in runner_script):
         raise AssertionError("Native runner export lost source identity, policy or callback")
     trigger = re.search(r'"classname" "trigger_multiple"\n"name" "(q3_trigger_\d+)"\n"model" "\1"(.*?)trigmulti',
                         runner_text, re.S)
     if (trigger is None or any(key not in trigger[2] for key in
-                              ('"jkx_require_use" "1"', '"angleFacing" "270"', '"angleLimit" "60"', '"call" '))):
+                              ('"require_use" "1"', '"angleFacing" "270"', '"angleLimit" "60"', '"call" '))):
         raise AssertionError("Native trigger lost its inline model, callback or authored touch conditions")
-    if '"jkx_spawn_target" "level_start"' not in runner_text:
+    if '"spawn_target" "level_start"' not in runner_text:
         raise AssertionError("Native player start lost its authored output")
     usable = re.findall(r'"name" "q3_usable_(\d+)"\n"clipmodel" "q3_usable_clip_\1"\n"model" "[^"]+_b1\.lwo"'
                         r'\n"solid" "1"\n"hide" "([01])"', runner_text)
-    pipe = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_script_targetname" "fixture_pipe"[^}]*)}', runner_text)
-    render_pipe = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_script_targetname" "fixture_render_pipe"[^}]*)}', runner_text)
+    pipe = re.search(r'"name" "(q3_usable_\d+)"([^}]*"source_script_targetname" "fixture_pipe"[^}]*)}', runner_text)
+    render_pipe = re.search(r'"name" "(q3_usable_\d+)"([^}]*"source_script_targetname" "fixture_render_pipe"[^}]*)}', runner_text)
     if render_pipe is None or '"solid" "0"' not in render_pipe[2] or '"clipmodel"' in render_pipe[2]:
         raise AssertionError("Render-only pipe must not acquire a collision model")
-    if pipe is None or '"jkx_anim_end" "2"' not in pipe[2] or '"shaderParm8" "1"' not in pipe[2]:
+    if pipe is None or '"anim_end" "2"' not in pipe[2] or '"shaderParm8" "1"' not in pipe[2]:
         raise AssertionError("The script-only usable lost its shader frame state")
-    code_panel = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_targetname" "fixture_code_panel"[^}]*)}', runner_text)
-    code_display = re.search(r'"name" "(q3_usable_\d+)"([^}]*"jkx_source_targetname" "fixture_code_display"[^}]*)}', runner_text)
-    if (code_panel is None or code_display is None or '"jkx_function" "jkx_icarus_runner_' not in code_panel[2]
-            or '"jkx_source_target" "fixture_code_display"' not in code_panel[2]):
+    code_panel = re.search(r'"name" "(q3_usable_\d+)"([^}]*"source_targetname" "fixture_code_panel"[^}]*)}', runner_text)
+    code_display = re.search(r'"name" "(q3_usable_\d+)"([^}]*"source_targetname" "fixture_code_display"[^}]*)}', runner_text)
+    if (code_panel is None or code_display is None or '"function" "icarus_runner_' not in code_panel[2]
+            or '"source_target" "fixture_code_display"' not in code_panel[2]):
         raise AssertionError("The usable panel lost its callback or display output")
     if len(usable) != 3 or {state for _, state in usable} != {"0", "1"}:
         raise AssertionError("The paired usable brush states did not share a native render model")
@@ -707,11 +707,11 @@ def main() -> int:
         raise AssertionError("The usable brush render asset is missing")
     door = re.search(r'"classname" "func_door"\n"name" "(q3_door_\d+)"(.*?)\n}', runner_text, re.S)
     if door is None or any(key not in door[2] for key in
-                           ('"jkx_unpadded_travel" "1"', '"movedir" "-1"', '"lip" "-8"', '"locked" "2"',
+                           ('"unpadded_travel" "1"', '"movedir" "-1"', '"lip" "-8"', '"locked" "2"',
                             '"crusher" "1"', '"wait" "2"')):
         raise AssertionError("The sliding door lost its travel or unlock-only initial state")
     door_cues = dict(re.findall(r'"(snd_\w+)" "(sound/jk2/[^"]+)"', door[2]))
-    if (set(door_cues) != {"snd_open", "snd_close", "snd_jkx_move", "snd_opened", "snd_closed"}
+    if (set(door_cues) != {"snd_open", "snd_close", "snd_move", "snd_opened", "snd_closed"}
             or door_cues["snd_open"] != door_cues["snd_close"]
             or door_cues["snd_opened"] != door_cues["snd_closed"]
             or len(set(door_cues.values())) != 3
@@ -723,22 +723,22 @@ def main() -> int:
             or (game / (callback_cues[0] + ".wav")).read_bytes() != wav):
         raise AssertionError("Map-bound runner did not share its exported native sound sample")
     npc_triggers = re.findall(r'"name" "(q3_trigger_\d+)"\n"model" "\1"([^{]+)', runner_text)
-    npc_trigger = next((args for _, args in npc_triggers if '"jkx_npc_touch" "1"' in args), "")
-    if any(key not in npc_trigger for key in ('"jkx_npc_touch_name" "fixture_jan"', '"noClient" "1"')):
+    npc_trigger = next((args for _, args in npc_triggers if '"npc_touch" "1"' in args), "")
+    if any(key not in npc_trigger for key in ('"npc_touch_name" "fixture_jan"', '"noClient" "1"')):
         raise AssertionError("NPC-only trigger lost the authored script identity")
     goals = {label: (native, data) for native, label, data in re.findall(
         r'"name" "(q3_navgoal_\d+)"\n"hide" "1"\n"solid" "0".*?'
-        r'"jkx_navgoal_name" "([^"]+)"(.*?)\n}', runner_text, re.S)}
+        r'"navgoal_name" "([^"]+)"(.*?)\n}', runner_text, re.S)}
     if (set(goals) != {"leave_lift", "control"} or "prepared 2 native JK2 navigation goals" not in text
             or not all(key in goals["leave_lift"][1] for key in
-                       ('"jkx_navgoal_half_width" "4"', '"jkx_navgoal_solid_ok" "1"', '"origin" "-88 24 3"'))
-            or '"jkx_navgoal_radius" "48"' not in goals["control"][1]):
+                       ('"navgoal_half_width" "4"', '"navgoal_solid_ok" "1"', '"origin" "-88 24 3"'))
+            or '"navgoal_radius" "48"' not in goals["control"][1]):
         raise AssertionError("Native marker lost source navigation goal identity or shape")
     nav_runner = next(name for name, fields in re.findall(r'"name" "(q3_runner_\d+)"(.*?)\n}', runner_text, re.S)
-                      if '"jkx_source_targetname" "nav_runner"' in fields)
-    breakable = re.search(r'"classname" "jkx_breakable"\n"name" "(q3_breakable_\d+)"(.*?)\n}', runner_text, re.S)
+                      if '"source_targetname" "nav_runner"' in fields)
+    breakable = re.search(r'"classname" "breakable"\n"name" "(q3_breakable_\d+)"(.*?)\n}', runner_text, re.S)
     if not breakable or any(key not in breakable[2] for key in
-                           ('"health" "10"', '"damage_filter" "jkx_heavy"', '"jkx_source_target" "breakable_done"')):
+                           ('"health" "10"', '"damage_filter" "heavy"', '"source_target" "breakable_done"')):
         raise AssertionError("The heavy breakable lost its damage policy or authored target")
     (scratch / "export.log").write_text(text, encoding="utf-8")
     if "lit scene bound 2 native materials" not in text or "lit scene failed" not in text:
@@ -932,11 +932,11 @@ def main() -> int:
         raise AssertionError("Authored emitting surface did not export a projector")
     emitter = dict(re.findall(r'^"([^"]+)" "([^"]+)"$', match[1], flags=re.M))
     rgb = [float(value) for value in emitter["_color"].split()]
-    if (emitter.get("jkx_surface_light") != "1" or emitter["light_origin"] == emitter["origin"]
+    if (emitter.get("surface_light") != "1" or emitter["light_origin"] == emitter["origin"]
             or len(rgb) != 3 or any(abs(value - channel * 80 / (255 * 510)) > 1e-6
                                     for value, channel in zip(rgb, (180, 50, 20)))):
         raise AssertionError("Surface projector lost its tag, offset apex or source image color")
-    light_material = f"lights/jk2/{STEM}/jkx_surface_light_0"
+    light_material = f"lights/jk2/{STEM}/surface_light_0"
     material_text = (game / f"materials/jk2/{STEM}.mtr").read_text()
     if (emitter.get("texture") != light_material or
             f"lightFalloffImage {light_material}_z.tga" not in material_text or
@@ -969,14 +969,14 @@ def main() -> int:
     fog_proc.unlink(missing_ok=True)
     # Seed the compiler with the same native actor class the fixture will route.
     with runner_map.open("a", encoding="utf-8") as output:
-        output.write('\n{\n"classname" "char_marine"\n"name" "jkx_fixture_routed_actor"\n'
+        output.write('\n{\n"classname" "char_marine"\n"name" "fixture_routed_actor"\n'
                      '"origin" "-88 -72 32"\n"ignoreEnemies" "1"\n}\n')
         # Map spawning keeps an empty entity slot for each inhibited object.
         for i in range(64):
-            output.write(f'\n{{\n"classname" "func_static"\n"name" "jkx_fixture_inhibited_{i}"\n'
+            output.write(f'\n{{\n"classname" "func_static"\n"name" "fixture_inhibited_{i}"\n'
                          '"not_easy" "1"\n"not_medium" "1"\n"not_hard" "1"\n}\n')
-        output.write('\n{\n"classname" "func_static"\n"name" "jkx_fixture_late_navgoal"\n'
-                     '"jkx_navgoal_name" "late_fixture_goal"\n"jkx_navgoal_half_width" "4"\n'
+        output.write('\n{\n"classname" "func_static"\n"name" "fixture_late_navgoal"\n'
+                     '"navgoal_name" "late_fixture_goal"\n"navgoal_half_width" "4"\n'
                      '"hide" "1"\n"solid" "0"\n"origin" "-88 24 3"\n}\n')
     text = run(base+["+dmap", "shadowOpt", "1", f"maps/q3convert/{STEM}",
                      "+dmap", "shadowOpt", "1", "maps/q3convert/q3_bound_fog",
@@ -1019,7 +1019,7 @@ void main() {{
     sys.println("JKX_AUTHORED_LEVEL_START_RETRY");
     fixtureSpawnPoint.activateTargets($player1);
     if (pipe.getShaderParm(8) == 0 && pipe.getShaderParm(9) == 1 &&
-        pipe.getFloatKey("jkx_anim_end") == 1) {{
+        pipe.getFloatKey("anim_end") == 1) {{
         sys.println("JKX_PIPE_AUTHORED_FRAME");
     }}
     // Ignore the other brush at the same coordinates to isolate the pipe's solid collision.
@@ -1049,11 +1049,11 @@ void main() {{
     sys.setSpawnArg("origin", "-80 88 2");
     sys.setSpawnArg("ignoreEnemies", "1");
     sys.setSpawnArg("use_aas", "aas48");
-    sys.setSpawnArg("jkx_source_script_targetname", "other_npc");
+    sys.setSpawnArg("source_script_targetname", "other_npc");
     entity npc = sys.spawn("char_marine");
     sys.wait(0.3);
     sys.println("JKX_NPC_MATCH_NEXT");
-    npc.setKey("jkx_source_script_targetname", "FIXTURE_JAN");
+    npc.setKey("source_script_targetname", "FIXTURE_JAN");
     npc.setOrigin('-80 88 24');
     sys.wait(0.5);
     if (npc.jkxStartNavGoal("missing") < 0 && npc.jkxStartNavGoal("leave_lift") < 0) {{
@@ -1072,20 +1072,20 @@ void main() {{
         sys.println("JKX_NAVGOAL_AFTER_INHIBITED_ENTITIES");
     }}
     sys.wait(0.2);
-    if (npc.getHealth() == 78 && npc.getKey("jkx_no_enemy_chase") == "1" &&
-        npc.getKey("jkx_no_ranged_fire") == "1" && npc.getKey("jkx_ignore_alerts") == "1" &&
-        npc.getKey("jkx_no_combat_talk") == "1" && npc.getFloatKey("jkx_vis_range") == 512.5 &&
-        npc.getFloatKey("earRange") == 256 && npc.getFloatKey("jkx_attack_accuracy") == 4) {{
+    if (npc.getHealth() == 78 && npc.getKey("no_enemy_chase") == "1" &&
+        npc.getKey("no_ranged_fire") == "1" && npc.getKey("ignore_alerts") == "1" &&
+        npc.getKey("no_combat_talk") == "1" && npc.getFloatKey("vis_range") == 512.5 &&
+        npc.getFloatKey("earRange") == 256 && npc.getFloatKey("attack_accuracy") == 4) {{
         sys.println("JKX_ICARUS_ACTOR_SET_APPLIED");
     }}
     entity panel = sys.getEntity("{code_panel[1]}");
     entity display = sys.getEntity("{code_display[1]}");
     if ($player1.jkxFloatVar("fixture_code_uses", 0, 0)) {{
-        $player1.jkxUse("fixture_code_panel", "fixture:code_panel");
+        $player1.useNamedTarget("fixture_code_panel", "fixture:code_panel");
         sys.waitFrame();
         if (panel.getShaderParm(9) == 1 && display.getShaderParm(9) == 1 &&
             $player1.jkxGetFloatVar("fixture_code_uses") == 1) {{
-            $player1.jkxUse("fixture_code_panel", "fixture:code_panel");
+            $player1.useNamedTarget("fixture_code_panel", "fixture:code_panel");
             sys.waitFrame();
             if (panel.getShaderParm(9) == 0 && display.getShaderParm(9) == 0 &&
                 !panel.isHidden() && !display.isHidden() && $player1.jkxGetFloatVar("fixture_code_uses") == 2) {{
@@ -1099,26 +1099,26 @@ void main() {{
     string originalSkill = sys.getcvar("g_skill");
     sys.setcvar("g_skill", "2");
     $player1.setArmor(17);
-    $player1.jkxUse("fixture_armor", "fixture:armor");
+    $player1.useNamedTarget("fixture_armor", "fixture:armor");
     sys.wait(0.1);
     if ($player1.jkxGetArmor() == 17) {{
         sys.println("JKX_HARD_ARMOR_UNCHANGED");
     }}
     sys.setcvar("g_skill", "1");
-    $player1.jkxUse("fixture_armor", "fixture:armor");
+    $player1.useNamedTarget("fixture_armor", "fixture:armor");
     sys.wait(0.1);
     if ($player1.jkxGetArmor() == 50) {{
         sys.println("JKX_MEDIUM_ARMOR_50");
     }}
     sys.setcvar("g_skill", "0");
-    $player1.jkxUse("fixture_armor", "fixture:armor");
+    $player1.useNamedTarget("fixture_armor", "fixture:armor");
     sys.wait(0.1);
     if ($player1.jkxGetArmor() == 100) {{
         sys.println("JKX_EASY_ARMOR_100");
     }}
     sys.setcvar("g_skill", originalSkill);
     npc.setOrigin('80 -64 3');
-    entity jkxRoutedActor = sys.getEntity("jkx_fixture_routed_actor");
+    entity jkxRoutedActor = sys.getEntity("fixture_routed_actor");
     float jkxRouteStatus = jkxRoutedActor.jkxStartNavGoal("leave_lift");
     if (jkxRouteStatus == 0) {{
         sys.println("JKX_NAVGOAL_ROUTE_STARTED");
@@ -1130,102 +1130,102 @@ void main() {{
             vector jkxRoutedOrigin = jkxRoutedActor.getOrigin();
             if (jkxRoutedOrigin_y > 0) {{
                 sys.println("JKX_NAVGOAL_ROUTE_ARRIVED");
-                $player1.jkxUse("fixture_checkpoint", "fixture:checkpoint");
+                $player1.useNamedTarget("fixture_checkpoint", "fixture:checkpoint");
             }}
         }}
     }}
     $player1.setOrigin('0 -88 2');
     $player1.setLinearVelocity('0 0 0');
-    while (sys.getcvar("jkx_fixture_force_phase") == "wait") {{
+    while (sys.getcvar("fixture_force_phase") == "wait") {{
         sys.waitFrame();
     }}
-    $player1.jkxUse("fixture_force_boost", "fixture:force");
+    $player1.useNamedTarget("fixture_force_boost", "fixture:force");
     float boostVelocity = 0;
     float lowestEnergy = 100;
-    while (sys.getcvar("jkx_fixture_force_phase") == "boost") {{
+    while (sys.getcvar("fixture_force_phase") == "boost") {{
         vector velocity = $player1.getLinearVelocity();
         if (velocity_z > boostVelocity) {{
             boostVelocity = velocity_z;
         }}
-        float energy = $player1.getFloatKey("jkx_force_energy");
+        float energy = $player1.getFloatKey("force_energy");
         if (energy < lowestEnergy) {{
             lowestEnergy = energy;
         }}
         sys.waitFrame();
     }}
-    if ($player1.getFloatKey("jkx_force_jump_level") == 2 && lowestEnergy == 90) {{
+    if ($player1.getFloatKey("force_jump_level") == 2 && lowestEnergy == 90) {{
         sys.println("JKX_FORCE_JUMP_BOOST_COST");
     }}
-    $player1.jkxUse("fixture_force_reset", "fixture:force");
+    $player1.useNamedTarget("fixture_force_reset", "fixture:force");
     float resetVelocity = 0;
-    while (sys.getcvar("jkx_fixture_force_phase") == "reset") {{
+    while (sys.getcvar("fixture_force_phase") == "reset") {{
         vector resetSample = $player1.getLinearVelocity();
         if (resetSample_z > resetVelocity) {{
             resetVelocity = resetSample_z;
         }}
         sys.waitFrame();
     }}
-    if ($player1.getFloatKey("jkx_force_jump_level") == 0 && resetVelocity > 0 &&
+    if ($player1.getFloatKey("force_jump_level") == 0 && resetVelocity > 0 &&
         boostVelocity > resetVelocity * 2) {{
         sys.println("JKX_FORCE_JUMP_NATIVE_RESET");
     }}
-    while (sys.getcvar("jkx_fixture_force_phase") == "done") {{
+    while (sys.getcvar("fixture_force_phase") == "done") {{
         sys.waitFrame();
     }}
     $player1.setOrigin('-96 -96 2');
     $player1.setLinearVelocity('0 0 0');
-    sys.setSpawnArg("name", "jkx_force_fixture_barrel");
+    sys.setSpawnArg("name", "force_fixture_barrel");
     sys.setSpawnArg("origin", "0 64 2");
     entity forceBarrel = sys.spawn("moveable_barrel_medium1a");
-    $player1.jkxUse("fixture_throw_grant", "fixture:force");
-    while (sys.getcvar("jkx_fixture_force_phase") == "blocked") {{
+    $player1.useNamedTarget("fixture_throw_grant", "fixture:force");
+    while (sys.getcvar("fixture_force_phase") == "blocked") {{
         sys.waitFrame();
     }}
     vector blockedOrigin = forceBarrel.getWorldOrigin();
-    if (blockedOrigin_y > 62 && blockedOrigin_y < 66 && $player1.getFloatKey("jkx_force_energy") == 100) {{
+    if (blockedOrigin_y > 62 && blockedOrigin_y < 66 && $player1.getFloatKey("force_energy") == 100) {{
         sys.println("JKX_FORCE_THROW_BLOCKED");
     }}
     forceBarrel.setOrigin('-96 -36 2');
     forceBarrel.setLinearVelocity('0 0 0');
     float pushPeak = 0;
-    while (sys.getcvar("jkx_fixture_force_phase") == "push") {{
+    while (sys.getcvar("fixture_force_phase") == "push") {{
         vector pushSample = forceBarrel.getLinearVelocity();
         if (pushSample_y > pushPeak) {{
             pushPeak = pushSample_y;
         }}
         sys.waitFrame();
     }}
-    if (pushPeak > 100 && $player1.getFloatKey("jkx_force_energy") < 90) {{
+    if (pushPeak > 100 && $player1.getFloatKey("force_energy") < 90) {{
         sys.println("JKX_FORCE_THROW_PUSH");
     }}
     forceBarrel.setOrigin('-96 -36 2');
     forceBarrel.setLinearVelocity('0 0 0');
     float pullPeak = 0;
-    while (sys.getcvar("jkx_fixture_force_phase") == "pull") {{
+    while (sys.getcvar("fixture_force_phase") == "pull") {{
         vector pullSample = forceBarrel.getLinearVelocity();
         if (pullSample_y < pullPeak) {{
             pullPeak = pullSample_y;
         }}
         sys.waitFrame();
     }}
-    if (pullPeak < -25 && $player1.getFloatKey("jkx_force_energy") < 78) {{
+    if (pullPeak < -25 && $player1.getFloatKey("force_energy") < 78) {{
         sys.println("JKX_FORCE_THROW_PULL");
     }}
-    $player1.jkxUse("fixture_throw_clear", "fixture:force");
+    $player1.useNamedTarget("fixture_throw_clear", "fixture:force");
     sys.wait(0.1);
-    if ($player1.getFloatKey("jkx_force_push_level") == 0 &&
-        $player1.getFloatKey("jkx_force_pull_level") == 0) {{
+    if ($player1.getFloatKey("force_push_level") == 0 &&
+        $player1.getFloatKey("force_pull_level") == 0) {{
         sys.println("JKX_FORCE_THROW_RANKS_RESET");
     }}
     forceBarrel.remove();
     $player1.setOrigin('-96 -96 2');
     $player1.setLinearVelocity('0 0 0');
-    $player1.jkxUse("fixture_self_grant", "fixture:force");
-    while (sys.getcvar("jkx_fixture_force_phase") == "complete") {{
+    $player1.useNamedTarget("fixture_self_grant", "fixture:force");
+    while (sys.getcvar("fixture_force_phase") == "complete") {{
         sys.waitFrame();
     }}
     float baseSpeedSquared = 0;
-    while (sys.getcvar("jkx_fixture_force_phase") == "run_base") {{
+    while (sys.getcvar("fixture_force_phase") == "run_base") {{
         vector baseRun = $player1.getLinearVelocity();
         float baseXY = baseRun_x * baseRun_x + baseRun_y * baseRun_y;
         if (baseXY > baseSpeedSquared) {{
@@ -1235,9 +1235,9 @@ void main() {{
     }}
     $player1.setOrigin('-96 -96 2');
     $player1.setLinearVelocity('0 0 0');
-    float energyBeforeSpeed = $player1.getFloatKey("jkx_force_energy");
+    float energyBeforeSpeed = $player1.getFloatKey("force_energy");
     float boostSpeedSquared = 0;
-    while (sys.getcvar("jkx_fixture_force_phase") == "run_boost") {{
+    while (sys.getcvar("fixture_force_phase") == "run_boost") {{
         vector boostRun = $player1.getLinearVelocity();
         float boostXY = boostRun_x * boostRun_x + boostRun_y * boostRun_y;
         if (boostXY > boostSpeedSquared) {{
@@ -1246,46 +1246,46 @@ void main() {{
         sys.waitFrame();
     }}
     if (baseSpeedSquared > 0 && boostSpeedSquared > baseSpeedSquared * 1.3 &&
-        $player1.getFloatKey("jkx_force_energy") <= energyBeforeSpeed - 48) {{
+        $player1.getFloatKey("force_energy") <= energyBeforeSpeed - 48) {{
         sys.println("JKX_FORCE_SPEED_NATIVE");
     }}
     $player1.setHealth(50);
-    float energyBeforeHeal = $player1.getFloatKey("jkx_force_energy");
-    while (sys.getcvar("jkx_fixture_force_phase") == "heal") {{
+    float energyBeforeHeal = $player1.getFloatKey("force_energy");
+    while (sys.getcvar("fixture_force_phase") == "heal") {{
         sys.waitFrame();
     }}
-    if ($player1.getHealth() > 50 && $player1.getFloatKey("jkx_force_energy") < energyBeforeHeal) {{
+    if ($player1.getHealth() > 50 && $player1.getFloatKey("force_energy") < energyBeforeHeal) {{
         sys.println("JKX_FORCE_HEAL_NATIVE");
     }}
-    $player1.jkxUse("fixture_self_clear", "fixture:force");
+    $player1.useNamedTarget("fixture_self_clear", "fixture:force");
     sys.wait(0.1);
     float stoppedHealth = $player1.getHealth();
     sys.wait(0.4);
-    if ($player1.getFloatKey("jkx_force_speed_level") == 0 &&
-        $player1.getFloatKey("jkx_force_speed_until") == 0 &&
-        $player1.getFloatKey("jkx_force_heal_level") == 0 &&
+    if ($player1.getFloatKey("force_speed_level") == 0 &&
+        $player1.getFloatKey("force_speed_until") == 0 &&
+        $player1.getFloatKey("force_heal_level") == 0 &&
         $player1.getHealth() == stoppedHealth) {{
         sys.println("JKX_FORCE_SELF_RANKS_RESET");
     }}
-    while (sys.getcvar("jkx_fixture_force_phase") == "stop_heal") {{
+    while (sys.getcvar("fixture_force_phase") == "stop_heal") {{
         sys.waitFrame();
     }}
     npc.remove();
     jkxRoutedActor.remove();
     $player1.setOrigin('-96 -96 2');
     $player1.setLinearVelocity('0 0 0');
-    sys.setSpawnArg("name", "jkx_fixture_grip_target");
+    sys.setSpawnArg("name", "fixture_grip_target");
     sys.setSpawnArg("origin", "-96 -36 2");
     sys.setSpawnArg("health", "100");
     sys.setSpawnArg("team", "1");
     sys.setSpawnArg("ignoreEnemies", "1");
-    sys.setSpawnArg("jkx_force_grippable", "1");
+    sys.setSpawnArg("force_grippable", "1");
     entity gripTarget = sys.spawn("char_marine");
-    $player1.jkxUse("fixture_grip_grant", "fixture:force");
+    $player1.useNamedTarget("fixture_grip_grant", "fixture:force");
     float gripHeight = 0;
     float gripHealth = gripTarget.getHealth();
-    float energyBeforeGrip = $player1.getFloatKey("jkx_force_energy");
-    while (sys.getcvar("jkx_fixture_force_phase") == "grip") {{
+    float energyBeforeGrip = $player1.getFloatKey("force_energy");
+    while (sys.getcvar("fixture_force_phase") == "grip") {{
         vector gripOrigin = gripTarget.getWorldOrigin();
         if (gripOrigin_z > gripHeight) {{
             gripHeight = gripOrigin_z;
@@ -1293,23 +1293,23 @@ void main() {{
         sys.waitFrame();
     }}
     if (gripHeight > 24 && gripTarget.getHealth() < gripHealth &&
-        $player1.getFloatKey("jkx_force_energy") <= energyBeforeGrip - 20) {{
+        $player1.getFloatKey("force_energy") <= energyBeforeGrip - 20) {{
         sys.println("JKX_FORCE_GRIP_LIFT_AND_DAMAGE");
     }}
-    $player1.jkxUse("fixture_grip_clear", "fixture:force");
+    $player1.useNamedTarget("fixture_grip_clear", "fixture:force");
     sys.wait(0.1);
-    if ($player1.getFloatKey("jkx_force_grip_level") == 0 &&
-        $player1.getFloatKey("jkx_force_grip_target") == 0 &&
-        gripTarget.getFloatKey("jkx_force_grip_until") == 0) {{
+    if ($player1.getFloatKey("force_grip_level") == 0 &&
+        $player1.getFloatKey("force_grip_target") == 0 &&
+        gripTarget.getFloatKey("force_grip_until") == 0) {{
         sys.println("JKX_FORCE_GRIP_RESET_RELEASE");
     }}
-    while (sys.getcvar("jkx_fixture_force_phase") == "clear_grip") {{
+    while (sys.getcvar("fixture_force_phase") == "clear_grip") {{
         sys.waitFrame();
     }}
-    $player1.setKey("jkx_force_energy", "100");
+    $player1.setKey("force_energy", "100");
     gripTarget.setOrigin('-96 -36 2');
     gripTarget.setLinearVelocity('0 0 0');
-    gripTarget.setKey("jkx_mind_trickable", "1");
+    gripTarget.setKey("mind_trickable", "1");
     gripTarget.jkxSetActor("SET_DONTFIRE", 1);
     gripTarget.jkxSetActor("SET_CHASE_ENEMIES", 0);
     gripTarget.setEnemy($player1);
@@ -1317,43 +1317,43 @@ void main() {{
     if (gripTarget.getEnemy() == $player1) {{
         establishedEnemy = 1;
     }}
-    $player1.jkxUse("fixture_light_mind_grant", "fixture:force");
-    while (sys.getcvar("jkx_fixture_force_phase") == "mind") {{
+    $player1.useNamedTarget("fixture_light_mind_grant", "fixture:force");
+    while (sys.getcvar("fixture_force_phase") == "mind") {{
         sys.waitFrame();
     }}
     gripTarget.setEnemy($player1);
     if (establishedEnemy && gripTarget.getEnemy() != $player1 &&
-        gripTarget.getFloatKey("jkx_mind_trick_until") > 0 &&
-        $player1.getFloatKey("jkx_force_energy") == 80) {{
+        gripTarget.getFloatKey("mind_trick_until") > 0 &&
+        $player1.getFloatKey("force_energy") == 80) {{
         sys.println("JKX_MIND_TRICK_NATIVE");
     }}
     float healthBeforeLightning = gripTarget.getHealth();
-    float energyBeforeLightning = $player1.getFloatKey("jkx_force_energy");
-    while (sys.getcvar("jkx_fixture_force_phase") == "lightning") {{
+    float energyBeforeLightning = $player1.getFloatKey("force_energy");
+    while (sys.getcvar("fixture_force_phase") == "lightning") {{
         sys.waitFrame();
     }}
     if (gripTarget.getHealth() < healthBeforeLightning &&
-        $player1.getFloatKey("jkx_force_energy") < energyBeforeLightning &&
-        gripTarget.getFloatKey("jkx_mind_trick_until") == 0) {{
+        $player1.getFloatKey("force_energy") < energyBeforeLightning &&
+        gripTarget.getFloatKey("mind_trick_until") == 0) {{
         sys.println("JKX_LIGHTNING_NATIVE");
     }}
-    $player1.jkxUse("fixture_light_mind_clear", "fixture:force");
+    $player1.useNamedTarget("fixture_light_mind_clear", "fixture:force");
     sys.wait(0.1);
     gripTarget.setEnemy($player1);
     if (gripTarget.getEnemy() == $player1 &&
-        $player1.getFloatKey("jkx_force_mindtrick_level") == 0 &&
-        $player1.getFloatKey("jkx_force_lightning_level") == 0 &&
-        $player1.getFloatKey("jkx_force_lightning_until") == 0) {{
+        $player1.getFloatKey("force_mindtrick_level") == 0 &&
+        $player1.getFloatKey("force_lightning_level") == 0 &&
+        $player1.getFloatKey("force_lightning_until") == 0) {{
         sys.println("JKX_LIGHT_MIND_RANKS_RESET");
     }}
 }}
 ''')
     fixture_def = game / "def/q3convert/fixture_breakable.def"
     fixture_def.parent.mkdir(parents=True, exist_ok=True)
-    fixture_def.write_text('entityDef damage_fixture_heavy { "damage" "30" "filter_jkx_heavy" "1" }\n',
+    fixture_def.write_text('entityDef damage_fixture_heavy { "damage" "30" "filter_heavy" "1" }\n',
                            encoding="ascii")
     trigger_commands = ["+set", "com_skipLoadingContinue", "1", "+set", "s_showStartSound", "1",
-                            "+set", "jkx_fixture_force_phase", "wait",
+                            "+set", "fixture_force_phase", "wait",
                             "+map", "q3convert/q3_bound_runners",
                             "+setviewpos", "0", "0", "105", "90", "+trigger", trigger[1], "+wait", "10",
                             "+echo", "JKX_TRIGGER_CORRECT_FACING",
@@ -1361,39 +1361,39 @@ void main() {{
                             "+damage", breakable[1], "100", "damage_moverCrush", "+wait", "10",
                             "+echo", "JKX_HEAVY_BREAKABLE_HIT", "+damage", breakable[1], "1", "damage_fixture_heavy",
                             "+wait", "10", "+damage", breakable[1], "1", "damage_fixture_heavy",
-                            "+wait", "520", "+set", "jkx_fixture_force_phase", "boost", "+wait", "15",
+                            "+wait", "520", "+set", "fixture_force_phase", "boost", "+wait", "15",
                             "+openq4_testInput", "100", "jump", "+wait", "65",
-                            "+set", "jkx_fixture_force_phase", "reset", "+wait", "15",
+                            "+set", "fixture_force_phase", "reset", "+wait", "15",
                             "+openq4_testInput", "100", "jump", "+wait", "65",
-                            "+set", "jkx_fixture_force_phase", "done", "+wait", "130",
-                            "+set", "jkx_fixture_force_phase", "blocked", "+wait", "15",
-                            "+openq4_testInput", "200", "aim", "jkx_force_fixture_barrel", "+wait", "8",
-                            "+openq4_testInput", "100", "impulse", "54", "aim", "jkx_force_fixture_barrel",
-                            "+wait", "44", "+set", "jkx_fixture_force_phase", "push", "+wait", "15",
-                            "+openq4_testInput", "200", "aim", "jkx_force_fixture_barrel", "+wait", "8",
-                            "+openq4_testInput", "100", "impulse", "54", "aim", "jkx_force_fixture_barrel",
-                            "+wait", "44", "+set", "jkx_fixture_force_phase", "pull", "+wait", "15",
-                            "+openq4_testInput", "200", "aim", "jkx_force_fixture_barrel", "+wait", "8",
-                            "+openq4_testInput", "100", "impulse", "55", "aim", "jkx_force_fixture_barrel",
-                            "+wait", "44", "+set", "jkx_fixture_force_phase", "complete", "+wait", "90",
-                            "+set", "jkx_fixture_force_phase", "run_base", "+wait", "12",
+                            "+set", "fixture_force_phase", "done", "+wait", "130",
+                            "+set", "fixture_force_phase", "blocked", "+wait", "15",
+                            "+openq4_testInput", "200", "aim", "force_fixture_barrel", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "54", "aim", "force_fixture_barrel",
+                            "+wait", "44", "+set", "fixture_force_phase", "push", "+wait", "15",
+                            "+openq4_testInput", "200", "aim", "force_fixture_barrel", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "54", "aim", "force_fixture_barrel",
+                            "+wait", "44", "+set", "fixture_force_phase", "pull", "+wait", "15",
+                            "+openq4_testInput", "200", "aim", "force_fixture_barrel", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "55", "aim", "force_fixture_barrel",
+                            "+wait", "44", "+set", "fixture_force_phase", "complete", "+wait", "90",
+                            "+set", "fixture_force_phase", "run_base", "+wait", "12",
                             "+openq4_testInput", "350", "forward", "127", "+wait", "30",
-                            "+set", "jkx_fixture_force_phase", "run_boost", "+wait", "12",
+                            "+set", "fixture_force_phase", "run_boost", "+wait", "12",
                             "+openq4_testInput", "100", "impulse", "56", "+wait", "7",
                             "+openq4_testInput", "350", "forward", "127", "+wait", "30",
-                            "+set", "jkx_fixture_force_phase", "heal", "+wait", "12",
+                            "+set", "fixture_force_phase", "heal", "+wait", "12",
                             "+openq4_testInput", "100", "impulse", "57", "+wait", "31",
-                            "+set", "jkx_fixture_force_phase", "stop_heal", "+wait", "320",
-                            "+set", "jkx_fixture_force_phase", "grip", "+wait", "15",
-                            "+openq4_testInput", "250", "aim", "jkx_fixture_grip_target", "+wait", "8",
-                            "+openq4_testInput", "1200", "forcegrip", "aim", "jkx_fixture_grip_target",
-                            "+wait", "53", "+set", "jkx_fixture_force_phase", "clear_grip", "+wait", "40",
-                            "+set", "jkx_fixture_force_phase", "mind", "+wait", "15",
-                            "+openq4_testInput", "250", "aim", "jkx_fixture_grip_target", "+wait", "8",
-                            "+openq4_testInput", "100", "impulse", "58", "aim", "jkx_fixture_grip_target", "+wait", "18",
-                            "+set", "jkx_fixture_force_phase", "lightning", "+wait", "10",
-                            "+openq4_testInput", "650", "forcelightning", "aim", "jkx_fixture_grip_target", "+wait", "24",
-                            "+set", "jkx_fixture_force_phase", "clear_light_mind", "+wait", "25", "+quit"]
+                            "+set", "fixture_force_phase", "stop_heal", "+wait", "320",
+                            "+set", "fixture_force_phase", "grip", "+wait", "15",
+                            "+openq4_testInput", "250", "aim", "fixture_grip_target", "+wait", "8",
+                            "+openq4_testInput", "1200", "forcegrip", "aim", "fixture_grip_target",
+                            "+wait", "53", "+set", "fixture_force_phase", "clear_grip", "+wait", "40",
+                            "+set", "fixture_force_phase", "mind", "+wait", "15",
+                            "+openq4_testInput", "250", "aim", "fixture_grip_target", "+wait", "8",
+                            "+openq4_testInput", "100", "impulse", "58", "aim", "fixture_grip_target", "+wait", "18",
+                            "+set", "fixture_force_phase", "lightning", "+wait", "10",
+                            "+openq4_testInput", "650", "forcelightning", "aim", "fixture_grip_target", "+wait", "24",
+                            "+set", "fixture_force_phase", "clear_light_mind", "+wait", "25", "+quit"]
     trigger_cfg = game / "q3_scene_trigger.cfg"
     try:
         write_commands(trigger_cfg, trigger_commands)
@@ -1469,7 +1469,7 @@ void main() {{
     voice_name = f"sound/jk2/{voice_cue.stem}"
     if not re.search(r"Playing " + re.escape(voice_name) + r"(?:\.wav)? @", trigger_log):
         raise AssertionError("Unjoined task failed to start its voice sample")
-    for cue_key in ("snd_open", "snd_jkx_move", "snd_opened"):
+    for cue_key in ("snd_open", "snd_move", "snd_opened"):
         if not re.search(r"Playing " + re.escape(door_cues[cue_key]) + r"(?:\.wav)? @", trigger_log):
             raise AssertionError(f"The native mover did not play {cue_key}")
     (scratch / "dmap.log").write_text(text, encoding="utf-8")

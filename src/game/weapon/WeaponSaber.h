@@ -1,17 +1,17 @@
-#include "JKXSaberOffense.h"
-#include "JKXSaberBlade.h"
+#include "SaberOffense.h"
+#include "SaberBlade.h"
 #pragma once
 
-class rvWeaponJKXSaber : public rvWeapon {
+class jkxWeaponSaber : public rvWeapon {
 public:
-	CLASS_PROTOTYPE( rvWeaponJKXSaber );
+	CLASS_PROTOTYPE( jkxWeaponSaber );
 
-	~rvWeaponJKXSaber( ) override;
+	~jkxWeaponSaber( ) override;
 	void Spawn( );
 	void Think( ) override;
 	void CleanupWeapon( ) override;
-	bool GuardJKXBolt( ) override;
-	bool ToggleJKXSaber( ) override;
+	bool GuardBolt( ) override;
+	bool ToggleSaber( ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 
@@ -63,7 +63,7 @@ private:
 	stateResult_t State_Lower( const stateParms_t &parms );
 	stateResult_t State_Idle( const stateParms_t &parms );
 	stateResult_t State_Fire( const stateParms_t &parms );
-	CLASS_STATES_PROTOTYPE( rvWeaponJKXSaber );
+	CLASS_STATES_PROTOTYPE( jkxWeaponSaber );
 
 	enum flight_t {
 		FLIGHT_HELD,
@@ -79,7 +79,7 @@ private:
 	idVec3	  flightOldTip	   = vec3_origin;
 
 	struct flightSweep_t {
-		rvWeaponJKXSaber &weapon;
+		jkxWeaponSaber &weapon;
 		bool operator( )( const idVec3 &base, const idVec3 &tip ) const;
 	};
 

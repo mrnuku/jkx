@@ -2,9 +2,9 @@
 
 #include "WeaponE11.h"
 
-class rvWeaponJKXDisruptor : public rvWeaponJKXE11 {
+class jkxWeaponDisruptor : public jkxWeaponE11 {
 public:
-	CLASS_PROTOTYPE( rvWeaponJKXDisruptor );
+	CLASS_PROTOTYPE( jkxWeaponDisruptor );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 

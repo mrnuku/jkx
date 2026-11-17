@@ -10,7 +10,7 @@ AI.cpp
 
 
 #include "../Game_local.h"
-#include "../weapon/JKXSaberSweep.h"
+#include "../weapon/SaberSweep.h"
 
 #include "AI.h"
 #include "AI_Manager.h"
@@ -730,7 +730,7 @@ void idAI::Restore( idRestoreGame *savefile ) {
 
 	// The animation save records that the death pose is held, but does not
 	// serialize the frame weights. Rebuild the final pose from the authored clip.
-	const int deathAnim = spawnArgs.GetInt( "jkx_death_anim_index" );
+	const int deathAnim = spawnArgs.GetInt( "death_anim_index" );
 	if ( aifl.dead && !af.IsActive( ) && deathAnim > 0 ) {
 		const idAnimBlend *fall = animator.CurrentAnim( ANIMCHANNEL_ALL );
 		const idAnim	  *clip = animator.GetAnim( deathAnim );
@@ -776,10 +776,10 @@ void idAI::InitNonPersistentSpawnArgs ( void ) {
 
 // Raven JK2 cg_players.cpp and AI_Stormtrooper.cpp use different retail
 // voice channels. The converter supplies only named, bounded NPC profiles.
-void idAI::BindJKXVoiceProfile( ) {
-	const char *profile = spawnArgs.GetString( "jkx_voice_profile" );
+void idAI::BindVoiceProfile( ) {
+	const char *profile = spawnArgs.GetString( "voice_profile" );
 	if ( profile[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return;
 	}
 	const char *const profiles[] = { "stormtrooper", "stofficer", "stcommander", "imperial", "jan" };
@@ -794,7 +794,7 @@ void idAI::BindJKXVoiceProfile( ) {
 		gameLocal.Warning( "JKX: unknown NPC voice profile '%s' on '%s'", profile, GetName( ) );
 		return;
 	}
-	const idDict *voice = gameLocal.FindEntityDefDict( va( "jkx_voice_%s", profile ), false );
+	const idDict *voice = gameLocal.FindEntityDefDict( va( "voice_%s", profile ), false );
 	if ( voice == NULL ) {
 		return;
 	}
@@ -805,31 +805,31 @@ void idAI::BindJKXVoiceProfile( ) {
 	};
 
 	static const binding_t bindings[] = {
-		{ "pain100", "snd_pain_small" },  { "pain75", "snd_pain_medium" },		 { "pain50", "snd_pain_large" },
-		{ "pain25", "snd_pain_huge" },	  { "death", "snd_jkx_profile_death" },	 { "battle", "snd_jkx_battle" },
-		{ "falling", "snd_jkx_falling" }, { "chase", "snd_jkx_chase" },			 { "cover", "snd_jkx_cover" },
-		{ "lost", "snd_jkx_lost" },		  { "suspicious", "snd_jkx_suspicious" } };
+		{ "pain100", "snd_pain_small" }, { "pain75", "snd_pain_medium" },	{ "pain50", "snd_pain_large" },
+		{ "pain25", "snd_pain_huge" },	 { "death", "snd_profile_death" },	{ "battle", "snd_battle" },
+		{ "falling", "snd_falling" },	 { "chase", "snd_chase" },			{ "cover", "snd_cover" },
+		{ "lost", "snd_lost" },			 { "suspicious", "snd_suspicious" } };
 	for ( const binding_t &binding : bindings ) {
 		const char *sound = voice->GetString( binding.cue );
 		if ( sound[ 0 ] != '\0' ) {
 			spawnArgs.Set( binding.key, sound );
 		}
 	}
-	spawnArgs.SetBool( "jkx_voice_ready", true );
+	spawnArgs.SetBool( "voice_ready", true );
 }
 
-void idAI::PlayJKXCombatVoice( const char *cue ) {
-	if ( !spawnArgs.GetBool( "jkx_voice_ready" ) || aifl.dead || health <= 0 || IsHidden( ) || combat.fl.noChatter ||
-		 spawnArgs.GetBool( "jkx_no_combat_talk" ) || cinematic || gameLocal.inCinematic ||
+void idAI::PlayCombatVoice( const char *cue ) {
+	if ( !spawnArgs.GetBool( "voice_ready" ) || aifl.dead || health <= 0 || IsHidden( ) || combat.fl.noChatter ||
+		 spawnArgs.GetBool( "no_combat_talk" ) || cinematic || gameLocal.inCinematic ||
 		 gameLocal.GetCamera( ) != NULL || gameLocal.world == NULL || team < 0 || team > 31 || IsSpeaking( ) ||
-		 gameLocal.time < spawnArgs.GetInt( "jkx_voice_next" ) ) {
+		 gameLocal.time < spawnArgs.GetInt( "voice_next" ) ) {
 		return;
 	}
-	const idStr key = idStr( "snd_jkx_" ) + cue;
+	const idStr key = idStr( "snd_" ) + cue;
 	if ( spawnArgs.GetString( key.c_str( ) )[ 0 ] == '\0' ) {
 		return;
 	}
-	const idStr teamKey = va( "jkx_voice_team%d_next", team );
+	const idStr teamKey = va( "voice_team%d_next", team );
 	if ( gameLocal.time < gameLocal.world->spawnArgs.GetInt( teamKey.c_str( ) ) ) {
 		return;
 	}
@@ -841,9 +841,9 @@ void idAI::PlayJKXCombatVoice( const char *cue ) {
 	}
 	int length = 0;
 	if ( StartSound( key.c_str( ), SND_CHANNEL_VOICE, SSF_IS_VO, false, &length ) && length > 0 ) {
-		spawnArgs.SetInt( "jkx_voice_next", gameLocal.time + 10000 + gameLocal.random.RandomInt( 5001 ) );
+		spawnArgs.SetInt( "voice_next", gameLocal.time + 10000 + gameLocal.random.RandomInt( 5001 ) );
 		gameLocal.world->spawnArgs.SetInt( teamKey.c_str( ), gameLocal.time + Max( 4000, length ) );
-		spawnArgs.SetInt( "jkx_voice_count", spawnArgs.GetInt( "jkx_voice_count" ) + 1 );
+		spawnArgs.SetInt( "voice_count", spawnArgs.GetInt( "voice_count" ) + 1 );
 		if ( cvarSystem->GetCVarBool( "developer" ) ) {
 			gameLocal.Printf( "JKX_COMBAT_VOICE %s %s %s %d\n", GetName( ), cue, spawnArgs.GetString( key.c_str( ) ),
 							  length );
@@ -857,7 +857,7 @@ idAI::Spawn
 =====================
 */
 void idAI::Spawn( void ) {
-	BindJKXVoiceProfile( );
+	BindVoiceProfile( );
 	// openQ4 BEGIN
 	liquidCanBreathe	= spawnArgs.GetBool( "canBreatheLiquid", "0" );
 	liquidImmune		= spawnArgs.GetBool( "liquidImmune", "0" );
@@ -908,8 +908,8 @@ void idAI::Spawn( void ) {
 
 	// Setup Move Data
 	move.Spawn( spawnArgs );
-	if ( spawnArgs.GetBool( "jkx_initial_crouch" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+	if ( spawnArgs.GetBool( "initial_crouch" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		move.fl.crouching = HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) && HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" );
 		if ( !move.fl.crouching ) {
 			gameLocal.Warning( "JKX_CROUCH_ANIMATION_UNAVAILABLE on '%s'", GetName( ) );
@@ -1526,19 +1526,19 @@ void idAI::UpdateLiquid( void ) {
 
 // Raven JK2 CG_G2PlayerHeadAnims uses the talker's voice level to
 // choose FACE_TALK1 through FACE_TALK4 on its separate face bone.
-void idAI::UpdateJKXFace( ) {
+void idAI::UpdateFace( ) {
 	const idDeclModelDef *model = animator.ModelDef( );
 	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || IsHidden( ) || head.GetEntity( ) != NULL ||
 		 model == NULL || model->NumJointsOnChannel( ANIMCHANNEL_HEAD ) == 0 ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return;
 	}
 	const jointHandle_t face = animator.GetJointHandle( "face" );
 	if ( face == INVALID_JOINT || animator.GetChannelForJoint( face ) != ANIMCHANNEL_HEAD ||
-		 animator.GetAnim( "FACE_TALK1" ) == 0 || gameLocal.time < spawnArgs.GetInt( "jkx_face_next" ) ) {
+		 animator.GetAnim( "FACE_TALK1" ) == 0 || gameLocal.time < spawnArgs.GetInt( "face_next" ) ) {
 		return;
 	}
-	spawnArgs.SetInt( "jkx_face_next", gameLocal.time + 50 );
+	spawnArgs.SetInt( "face_next", gameLocal.time + 50 );
 	float peak	= 0.0f;
 	int	  level = 0;
 	if ( aifl.dead || health <= 0 ) {
@@ -1554,8 +1554,8 @@ void idAI::UpdateJKXFace( ) {
 			}
 		}
 	}
-	const int		   previousLevel = spawnArgs.GetInt( "jkx_face_level" );
-	const int		   previousClip	 = spawnArgs.GetInt( "jkx_face_clip" );
+	const int		   previousLevel = spawnArgs.GetInt( "face_level" );
+	const int		   previousClip	 = spawnArgs.GetInt( "face_clip" );
 	const idAnimBlend *headPose		 = animator.CurrentAnim( ANIMCHANNEL_HEAD );
 	const int		   activeClip	 = headPose != NULL ? headPose->AnimNum( ) : 0;
 	if ( level == 0 ) {
@@ -1566,7 +1566,7 @@ void idAI::UpdateJKXFace( ) {
 			// A held frame on the exclusive head channel must release to the base pose.
 			animator.Clear( ANIMCHANNEL_HEAD, gameLocal.time, 0 );
 		}
-		spawnArgs.SetInt( "jkx_face_clip", 0 );
+		spawnArgs.SetInt( "face_clip", 0 );
 	} else {
 		const char *pose = level < 0 ? "FACE_DEAD" : va( "FACE_TALK%d", level );
 		const int	clip = animator.GetAnim( pose );
@@ -1575,9 +1575,9 @@ void idAI::UpdateJKXFace( ) {
 		}
 		const frameBlend_t first = { 0, 0, 0, 1.0f, 0.0f };
 		animator.SetFrame( ANIMCHANNEL_HEAD, clip, first );
-		spawnArgs.SetInt( "jkx_face_clip", clip );
+		spawnArgs.SetInt( "face_clip", clip );
 	}
-	spawnArgs.SetInt( "jkx_face_level", level );
+	spawnArgs.SetInt( "face_level", level );
 	if ( previousLevel != level && cvarSystem->GetCVarBool( "developer" ) ) {
 		const idAnimBlend *torsoPose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 		const idAnimBlend *legsPose	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
@@ -1595,7 +1595,7 @@ void idAI::UpdateJKXFace( ) {
 }
 
 // Predict a descending actor's path into an authored falling-death volume.
-static bool JKXHeadsIntoFatalFall( idAI &actor ) {
+static bool HeadsIntoFatalFall( idAI &actor ) {
 	idPhysics	 *physics  = actor.GetPhysics( );
 	const idVec3 &origin   = physics->GetOrigin( );
 	idVec3		  velocity = physics->GetLinearVelocity( );
@@ -1618,21 +1618,20 @@ static bool JKXHeadsIntoFatalFall( idAI &actor ) {
 	gameLocal.Translation( &actor, trigger, origin, solid.endpos, physics->GetClipModel( ), physics->GetAxis( ),
 						   CONTENTS_TRIGGER, &actor );
 	const idEntity *volume = trigger.fraction < 1.0f ? gameLocal.GetTraceEntity( trigger ) : NULL;
-	return volume != NULL && volume->IsType( idTrigger_Hurt::Type ) && volume->spawnArgs.GetBool( "jkx_falling_hurt" );
+	return volume != NULL && volume->IsType( idTrigger_Hurt::Type ) && volume->spawnArgs.GetBool( "falling_hurt" );
 }
 
 void idAI::Think( void ) {
 	if ( !aifl.dead && GetPhysics( ) == &physicsObj && eyeOffsetJoint == INVALID_JOINT && EyeHeight( ) <= 0.0f &&
-		 gameLocal.world != NULL && idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
+		 gameLocal.world != NULL && idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
 		 animator.GetJointHandle( "leye" ) != INVALID_JOINT ) {
 		const jointHandle_t chest = animator.GetJointHandle( "thoracic" );
 		if ( chest != INVALID_JOINT ) {
 			// Raven's NPC eye is four units below the standing or crouched hull top.
 			const float viewHeightOffset = 4.0f;
 			SetEyeHeight( physicsObj.GetBounds( )[ 1 ].z - viewHeightOffset );
-			if ( spawnArgs.GetBool( "jkx_crouch_hull_applied" ) ) {
-				spawnArgs.SetFloat( "jkx_standing_eye",
-									spawnArgs.GetFloat( "jkx_standing_height" ) - viewHeightOffset );
+			if ( spawnArgs.GetBool( "crouch_hull_applied" ) ) {
+				spawnArgs.SetFloat( "standing_eye", spawnArgs.GetFloat( "standing_height" ) - viewHeightOffset );
 			}
 			if ( chestOffsetJoint == INVALID_JOINT && chestOffset == vec3_origin ) {
 				chestOffsetJoint = chest;
@@ -1646,10 +1645,10 @@ void idAI::Think( void ) {
 		}
 	}
 
-	if ( spawnArgs.FindKey( "jkx_cp_point" ) != NULL &&
+	if ( spawnArgs.FindKey( "cp_point" ) != NULL &&
 		 ( aifl.dead || aifl.scripted || cinematic || IsHidden( ) || leader != NULL || combat.fl.ignoreEnemies ||
-		   spawnArgs.GetBool( "jkx_no_enemy_chase" ) ) ) {
-		ReleaseJKXCombatPoint( );
+		   spawnArgs.GetBool( "no_enemy_chase" ) ) ) {
+		ReleaseCombatPoint( );
 	}
 
 	// Status lifetimes continue outside the player's PVS.
@@ -1675,10 +1674,10 @@ void idAI::Think( void ) {
 		aiManager.timerThink.Start ( );
 	}
 
-	if ( !aifl.dead && GetPhysics( ) == &physicsObj && gameLocal.time < spawnArgs.GetInt( "jkx_force_grip_until" ) ) {
+	if ( !aifl.dead && GetPhysics( ) == &physicsObj && gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		// Suspend AI actions while holding. Sweep the native collision model before moving it.
 		const idVec3 origin = physicsObj.GetOrigin( );
-		idVec3		 delta	= spawnArgs.GetVector( "jkx_force_grip_goal" ) - origin;
+		idVec3		 delta	= spawnArgs.GetVector( "force_grip_goal" ) - origin;
 		delta.Truncate( 200.0f * MS2SEC( gameLocal.msec ) );
 		trace_t trace;
 		gameLocal.Translation( this, trace, origin, origin + delta, physicsObj.GetClipModel( ), physicsObj.GetAxis( ),
@@ -1687,23 +1686,23 @@ void idAI::Think( void ) {
 		physicsObj.SetLinearVelocity( vec3_zero );
 	} else if ( !aifl.dead && GetPhysics( ) == &physicsObj && move.moveType == MOVETYPE_ANIM && CanTakeDamage( ) &&
 				!aifl.undying && !cinematic && !IsHidden( ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-				idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
-				( spawnArgs.GetBool( "jkx_falling_to_death" ) || JKXHeadsIntoFatalFall( *this ) ) ) {
-		if ( !spawnArgs.GetBool( "jkx_falling_to_death" ) ) {
-			spawnArgs.SetBool( "jkx_falling_to_death", true );
+				idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
+				( spawnArgs.GetBool( "falling_to_death" ) || HeadsIntoFatalFall( *this ) ) ) {
+		if ( !spawnArgs.GetBool( "falling_to_death" ) ) {
+			spawnArgs.SetBool( "falling_to_death", true );
 			const char *pose = HasAnim( ANIMCHANNEL_TORSO, "BOTH_FALLDEATH1INAIR" ) ? "BOTH_FALLDEATH1INAIR" : "death1";
 			if ( HasAnim( ANIMCHANNEL_TORSO, pose ) ) {
 				ScriptedAnim( pose, 2, true, false );
 			}
-			StartSound( "snd_jkx_falling", SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
+			StartSound( "snd_falling", SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
 		}
 		physicsObj.UseVelocityMove( true );
 		physicsObj.ForceDeltaMove( false );
 		RunPhysics( );
 		TouchTriggers( idTrigger_Hurt::Type );
 		if ( !aifl.dead && physicsObj.HasGroundContacts( ) ) {
-			spawnArgs.Delete( "jkx_falling_to_death" );
-			Damage( gameLocal.world, gameLocal.world, vec3_origin, "jkx_damage_fall", 1.0f, INVALID_JOINT );
+			spawnArgs.Delete( "falling_to_death" );
+			Damage( gameLocal.world, gameLocal.world, vec3_origin, "damage_fall", 1.0f, INVALID_JOINT );
 		}
 	} else if ( ( thinkFlags & TH_THINK ) && !IsFrozenSolid( ) ) {
 		// clear out the enemy when he dies or is hidden
@@ -1810,7 +1809,7 @@ void idAI::Think( void ) {
 	UpdateLiquid();
 // openQ4 END
 
-	UpdateJKXFace( );
+	UpdateFace( );
 	UpdateAnimation();
 	Present();
 	LinkCombat();
@@ -1826,19 +1825,19 @@ void idAI::Think( void ) {
 idAI::UpdateFocus
 ============
 */
-bool idAI::GetJKXWatchPoint( idVec3 &point ) {
+bool idAI::GetWatchPoint( idVec3 &point ) {
 	// The authored cinematic behavior uses the watch target for facing. In
 	// ordinary combat the target stays assigned while native aim takes priority.
 	if ( !cinematic || !spawnArgs.GetBool( "passive" ) || aifl.dead ) {
 		return false;
 	}
-	const int spawnId = spawnArgs.GetInt( "jkx_watch_target_id" );
+	const int spawnId = spawnArgs.GetInt( "watch_target_id" );
 	if ( spawnId == 0 ) {
 		return false;
 	}
 	idEntityPtr<idEntity> reference;
 	if ( !reference.SetSpawnId( spawnId ) ) {
-		spawnArgs.Delete( "jkx_watch_target_id" );
+		spawnArgs.Delete( "watch_target_id" );
 		return false;
 	}
 	idEntity *target = reference.GetEntity( );
@@ -1854,7 +1853,7 @@ bool idAI::GetJKXWatchPoint( idVec3 &point ) {
 
 void idAI::UpdateFocus( const idMat3 &orientationAxis ) {
 	idVec3 watchPoint;
-	if ( allowJointMod && allowEyeFocus && !lookTarget && GetJKXWatchPoint( watchPoint ) ) {
+	if ( allowJointMod && allowEyeFocus && !lookTarget && GetWatchPoint( watchPoint ) ) {
 		SetFocus( AIFOCUS_NONE, 0 );
 		currentFocusPos = watchPoint;
 		return;
@@ -1931,7 +1930,7 @@ void idAI::UpdateFocus( const idMat3 &orientationAxis ) {
 	if ( focusType == AIFOCUS_NONE ) {
 		currentFocusPos = GetEyePosition() + orientationAxis[ 0 ] * 64.0f;
 		float authoredPitch;
-		if ( allowJointMod && allowEyeFocus && spawnArgs.GetFloat( "jkx_view_pitch", "0", authoredPitch ) ) {
+		if ( allowJointMod && allowEyeFocus && spawnArgs.GetFloat( "view_pitch", "0", authoredPitch ) ) {
 			float sine;
 			float cosine;
 			idMath::SinCos( DEG2RAD( authoredPitch ), sine, cosine );
@@ -2387,8 +2386,8 @@ bool idAI::IsAllowedTarget( const idEntity *ent ) const {
 	if ( ent == NULL ) {
 		return true;
 	}
-	if ( gameLocal.time < spawnArgs.GetInt( "jkx_mind_trick_until" ) &&
-		 spawnArgs.GetInt( "jkx_mind_trick_owner" ) == gameLocal.GetSpawnId( ent ) ) {
+	if ( gameLocal.time < spawnArgs.GetInt( "mind_trick_until" ) &&
+		 spawnArgs.GetInt( "mind_trick_owner" ) == gameLocal.GetSpawnId( ent ) ) {
 		return false;
 	}
 	if ( ignorePlayer && ent->IsType( idPlayer::GetClassType() ) ) {
@@ -2406,22 +2405,22 @@ bool idAI::IsAllowedTarget( const idEntity *ent ) const {
 	return false;
 }
 
-static void StartJKXActorCallback( idAI &actor, const char *key ) {
+static void StartActorCallback( idAI &actor, const char *key ) {
 	const idStr name = actor.spawnArgs.GetString( key );
 	if ( name.IsEmpty( ) || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return;
 	}
-	const function_t *function = FindJKXTargetScript( name, actor );
+	const function_t *function = FindTargetScript( name, actor );
 	if ( function != NULL ) {
 		// A shared use/pain callback retires both slots before its deferred thread starts.
-		if ( ( strcmp( key, "jkx_actor_use_function" ) == 0 || strcmp( key, "jkx_actor_pain_function" ) == 0 ) &&
-			 name == actor.spawnArgs.GetString( "jkx_actor_use_function" ) &&
-			 name == actor.spawnArgs.GetString( "jkx_actor_pain_function" ) ) {
-			actor.spawnArgs.Delete( "jkx_actor_use_function" );
-			actor.spawnArgs.Delete( "jkx_actor_pain_function" );
+		if ( ( strcmp( key, "actor_use_function" ) == 0 || strcmp( key, "actor_pain_function" ) == 0 ) &&
+			 name == actor.spawnArgs.GetString( "actor_use_function" ) &&
+			 name == actor.spawnArgs.GetString( "actor_pain_function" ) ) {
+			actor.spawnArgs.Delete( "actor_use_function" );
+			actor.spawnArgs.Delete( "actor_pain_function" );
 		}
-		StartJKXTargetScript( function, &actor, name, actor );
+		StartTargetScript( function, &actor, name, actor );
 	}
 }
 
@@ -2431,11 +2430,11 @@ idAI::Pain
 =====================
 */
 bool idAI::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	const bool ignorePain = spawnArgs.GetBool( "jkx_ignore_pain" );
+	const bool ignorePain = spawnArgs.GetBool( "ignore_pain" );
 	aifl.pain			  = !ignorePain && idActor::Pain( inflictor, attacker, damage, dir, location );
 	aifl.damage = true;
 	if ( damage > 0 && health > 0 && !aifl.dead ) {
-		StartJKXActorCallback( *this, "jkx_actor_pain_function" );
+		StartActorCallback( *this, "actor_pain_function" );
 	}
 
 	// force a blink
@@ -2454,9 +2453,9 @@ bool idAI::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVe
 */
 
 	// A hit from the caster exposes them to the victim again.
-	if ( attacker != NULL && gameLocal.time < spawnArgs.GetInt( "jkx_mind_trick_until" ) &&
-		 spawnArgs.GetInt( "jkx_mind_trick_owner" ) == gameLocal.GetSpawnId( attacker ) ) {
-		spawnArgs.SetInt( "jkx_mind_trick_until", 0 );
+	if ( attacker != NULL && gameLocal.time < spawnArgs.GetInt( "mind_trick_until" ) &&
+		 spawnArgs.GetInt( "mind_trick_owner" ) == gameLocal.GetSpawnId( attacker ) ) {
+		spawnArgs.SetInt( "mind_trick_until", 0 );
 	}
 	if ( ignorePain ) {
 		return false;
@@ -2536,10 +2535,10 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	}
 
 	aifl.dead = true;
-	StartJKXActorCallback( *this, "jkx_death_function" );
-	const char *keyDrop = spawnArgs.GetString( "def_jkx_security_key" );
+	StartActorCallback( *this, "death_function" );
+	const char *keyDrop = spawnArgs.GetString( "def_security_key" );
 	if ( keyDrop[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		idDict keyArgs;
 		keyArgs.Set( "classname", keyDrop );
 		keyArgs.SetVector( "origin", physicsObj.GetOrigin( ) + idVec3( 0.0f, 0.0f, 8.0f ) );
@@ -2608,14 +2607,14 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	physicsObj.GetClipModel()->Unlink();
 
 	Unbind();
-	const char *authoredDeath = spawnArgs.GetString( "jkx_death_anim" );
+	const char *authoredDeath = spawnArgs.GetString( "death_anim" );
 	int			deathAnim	  = 0;
 	if ( authoredDeath[ 0 ] != '\0' && !fl.quickBurn && !IsHidden( ) && !g_perfTest_aiNoRagdoll.GetBool( ) &&
 		 gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
-		if ( spawnArgs.GetBool( "jkx_death_full_set" ) && idStr::Icmp( authoredDeath, "death" ) == 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		if ( spawnArgs.GetBool( "death_full_set" ) && idStr::Icmp( authoredDeath, "death" ) == 0 ) {
 			const idDeclModelDef *model	   = animator.ModelDef( );
-			const char			 *expected = spawnArgs.GetString( "jkx_death_af_model" );
+			const char			 *expected = spawnArgs.GetString( "death_af_model" );
 			if ( model != NULL && ( expected[ 0 ] == '\0' || idStr::Icmp( model->GetName( ), expected ) == 0 ) ) {
 				if ( move.fl.crouching ) {
 					deathAnim = animator.GetAnim( "death_crouched" );
@@ -2640,11 +2639,11 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 			gameLocal.Warning( "JKX_DEATH_ANIMATION_UNAVAILABLE on '%s' (clip '%s')", GetName( ), authoredDeath );
 		}
 	}
-	const bool profileDeath = spawnArgs.GetBool( "jkx_voice_ready" ) && !IsHidden( ) && !cinematic &&
+	const bool profileDeath = spawnArgs.GetBool( "voice_ready" ) && !IsHidden( ) && !cinematic &&
 							  !spawnArgs.MatchPrefix( "lipsync_death" ) &&
-							  StartSound( "snd_jkx_profile_death", SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
+							  StartSound( "snd_profile_death", SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
 	if ( deathAnim != 0 ) {
-		spawnArgs.SetInt( "jkx_death_anim_index", deathAnim );
+		spawnArgs.SetInt( "death_anim_index", deathAnim );
 		if ( !profileDeath ) {
 			StartSound( "snd_death", SND_CHANNEL_VOICE, 0, false, NULL );
 		}
@@ -2697,12 +2696,12 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 
 	SetState ( "State_Killed" );
 
-	if ( spawnArgs.GetBool( "jkx_e11_drop" ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+	if ( spawnArgs.GetBool( "e11_drop" ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		idPlayer *player = gameLocal.GetLocalPlayer( );
-		if ( player != NULL && player->SlotForWeapon( "weapon_jkx_e11" ) >= 0 &&
-			 gameLocal.FindEntityDefDict( "jkx_item_e11", false ) != NULL ) {
-			spawnArgs.Set( "def_dropsItemE11", "jkx_item_e11" );
+		if ( player != NULL && player->SlotForWeapon( "weapon_e11" ) >= 0 &&
+			 gameLocal.FindEntityDefDict( "item_e11", false ) != NULL ) {
+			spawnArgs.Set( "def_dropsItemE11", "item_e11" );
 		}
 	}
 
@@ -2726,10 +2725,10 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 		}
 		kv = spawnArgs.MatchPrefix( "def_drops", kv );
 	}
-	const char *deathTarget = spawnArgs.GetString( "jkx_source_death_target" );
+	const char *deathTarget = spawnArgs.GetString( "source_death_target" );
 	if ( deathTarget[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
-		ActivateJKXNamedTargets( deathTarget, GetName( ), this );
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		ActivateNamedTargets( deathTarget, GetName( ), this );
 	}
 }
 
@@ -2763,9 +2762,9 @@ void idAI::Activate( idEntity *activator ) {
 	dormantStart = 0;
 
 	aifl.activated = true;
-	if ( spawnArgs.GetString( "jkx_actor_use_function" )[ 0 ] != '\0' && gameLocal.world != NULL &&
-		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
-		StartJKXActorCallback( *this, "jkx_actor_use_function" );
+	if ( spawnArgs.GetString( "actor_use_function" )[ 0 ] != '\0' && gameLocal.world != NULL &&
+		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		StartActorCallback( *this, "actor_use_function" );
 		return;
 	}
 	if ( !activator || !activator->IsType( idPlayer::GetClassType() ) ) {
@@ -2917,8 +2916,8 @@ idAI::ClearEnemy
 =====================
 */
 void idAI::ClearEnemy( bool dead ) {
-	spawnArgs.Delete( "jkx_script_enemy" );
-	spawnArgs.Delete( "jkx_locked_enemy" );
+	spawnArgs.Delete( "script_enemy" );
+	spawnArgs.Delete( "locked_enemy" );
 	// Dont bother if we dont have an enemy
 	if ( !enemy.ent ) {
 		return;
@@ -2944,7 +2943,7 @@ void idAI::ClearEnemy( bool dead ) {
 	enemy.fl.dead		= dead;	
 	combat.fl.seenEnemyDirectly = false;
 	if ( !dead ) {
-		PlayJKXCombatVoice( "lost" );
+		PlayCombatVoice( "lost" );
 	}
 
 	UpdateHelper ( );
@@ -2955,12 +2954,12 @@ void idAI::ClearEnemy( bool dead ) {
 idAI::UpdateEnemyPosition
 =====================
 */
-bool idAI::IsJKXHoldingPosition( ) const {
-	return !aifl.scripted && leader.GetEntity( ) == NULL && spawnArgs.GetBool( "jkx_hold_disable_enemy_proximity" );
+bool idAI::IsHoldingPosition( ) const {
+	return !aifl.scripted && leader.GetEntity( ) == NULL && spawnArgs.GetBool( "hold_disable_enemy_proximity" );
 }
 
 float idAI::EnemyProximityRange( ) const {
-	return IsJKXHoldingPosition( ) ? 0.0f : combat.awareRange;
+	return IsHoldingPosition( ) ? 0.0f : combat.awareRange;
 }
 
 void idAI::UpdateEnemyPosition ( bool forceUpdate ) {
@@ -3183,7 +3182,7 @@ bool idAI::SetEnemy( idEntity *newEnemy, bool authored ) {
 	// Keep an authored target against autonomous replacement while it remains valid.
 	const idEntity *currentEnemy = enemy.ent.GetEntity( );
 	if ( !authored && newEnemy != NULL && currentEnemy != NULL && currentEnemy->health > 0 &&
-		 !currentEnemy->fl.notarget && spawnArgs.GetBool( "jkx_locked_enemy" ) ) {
+		 !currentEnemy->fl.notarget && spawnArgs.GetBool( "locked_enemy" ) ) {
 		return false;
 	}
 
@@ -3219,12 +3218,12 @@ bool idAI::SetEnemy( idEntity *newEnemy, bool authored ) {
 	if ( enemy.ent != oldEnemy ) {
 		OnEnemyChange ( oldEnemy );
 		if ( enemy.ent != NULL ) {
-			PlayJKXCombatVoice( "battle" );
+			PlayCombatVoice( "battle" );
 		} else if ( oldEnemy != NULL ) {
-			PlayJKXCombatVoice( "lost" );
+			PlayCombatVoice( "lost" );
 		}
 		if ( oldEnemy == NULL && enemy.ent != NULL ) {
-			StartJKXActorCallback( *this, "jkx_anger_function" );
+			StartActorCallback( *this, "anger_function" );
 		}
 	}
 	
@@ -3520,14 +3519,14 @@ idProjectile* idAI::AttackRanged (
 	const idVec3&	pushVelocity 
 	)	 
 {
-	const bool authoredFire = spawnArgs.GetBool( "jkx_force_fire" );
+	const bool authoredFire = spawnArgs.GetBool( "force_fire" );
 	// A scripted actor can become inactive after an attack animation was selected.
-	if ( !authoredFire && aifl.scripted && spawnArgs.GetBool( "jkx_navgoal_combat" ) && !AllowJKXNavGoalCombat( ) ) {
+	if ( !authoredFire && aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) && !AllowNavGoalCombat( ) ) {
 		return NULL;
 	}
 	// A target can become protected after an attack animation was selected.
-	if ( ( target != NULL && target->spawnArgs.GetBool( "jkx_no_npc_shots" ) ) ||
-		 ( !authoredFire && spawnArgs.GetBool( "jkx_no_ranged_fire" ) ) || spawnArgs.GetBool( "jkx_weapon_none" ) ) {
+	if ( ( target != NULL && target->spawnArgs.GetBool( "no_npc_shots" ) ) ||
+		 ( !authoredFire && spawnArgs.GetBool( "no_ranged_fire" ) ) || spawnArgs.GetBool( "weapon_none" ) ) {
 		return NULL;
 	}
 	float				attack_accuracy;
@@ -3549,10 +3548,10 @@ idProjectile* idAI::AttackRanged (
 	
 	// Generic attack properties
 	attack_accuracy		= spawnArgs.GetFloat ( va("attack_%s_accuracy", attackName ), "7" );
-	if ( spawnArgs.FindKey( "jkx_attack_accuracy" ) != NULL ) {
-		attack_accuracy = spawnArgs.GetFloat( "jkx_attack_accuracy" );
+	if ( spawnArgs.FindKey( "attack_accuracy" ) != NULL ) {
+		attack_accuracy = spawnArgs.GetFloat( "attack_accuracy" );
 	}
-	if ( spawnArgs.GetBool( "jkx_e11_alt_fire" ) && idStr::Icmp( attackName, "e11" ) == 0 ) {
+	if ( spawnArgs.GetBool( "e11_alt_fire" ) && idStr::Icmp( attackName, "e11" ) == 0 ) {
 		// Retail alternate fire uses the same NPC missile and a wider, fixed aim cone.
 		attack_accuracy = 1.5f;
 	}
@@ -3563,12 +3562,12 @@ idProjectile* idAI::AttackRanged (
 	attack_predict		= spawnArgs.GetFloat ( va("attack_%s_predict", attackName ), "0" );
 	attack_pullback		= spawnArgs.GetFloat ( va("attack_%s_pullback", attackName ), "0" );
 
-	if ( spawnArgs.GetBool( "jkx_crouch_weapon_spine" ) || spawnArgs.GetBool( "jkx_weapon_spine_applied" ) ) {
-		UpdateJKXAimSpine( );
+	if ( spawnArgs.GetBool( "crouch_weapon_spine" ) || spawnArgs.GetBool( "weapon_spine_applied" ) ) {
+		UpdateAimSpine( );
 	}
 
 	// Get the muzzle origin and axis from the given launch joint
-	if ( !GetJKXAttachedMuzzle( attackName, muzzleOrigin, muzzleAxis ) ) {
+	if ( !GetAttachedMuzzle( attackName, muzzleOrigin, muzzleAxis ) ) {
 		GetMuzzle( joint, muzzleOrigin, muzzleAxis );
 	}
 	if ( attack_pullback )
@@ -3577,8 +3576,8 @@ idProjectile* idAI::AttackRanged (
 	}
 
 	if ( !authoredFire && target != NULL && target->IsType( idActor::Type ) &&
-		 spawnArgs.GetBool( "jkx_crouch_weapon_spine" ) && idStr::Icmp( attackName, "e11" ) == 0 &&
-		 !HasJKXRifleShot( *static_cast<idActor *>( target ), muzzleOrigin ) ) {
+		 spawnArgs.GetBool( "crouch_weapon_spine" ) && idStr::Icmp( attackName, "e11" ) == 0 &&
+		 !HasRifleShot( *static_cast<idActor *>( target ), muzzleOrigin ) ) {
 		return NULL;
 	}
 
@@ -3586,11 +3585,11 @@ idProjectile* idAI::AttackRanged (
 	bool	   calcAim		= !authoredFire;
 	if ( authoredFire ) {
 		idVec3 aimPoint;
-		if ( spawnArgs.GetVector( "jkx_view_aim_point", NULL, aimPoint ) &&
+		if ( spawnArgs.GetVector( "view_aim_point", NULL, aimPoint ) &&
 			 ( aimPoint - muzzleOrigin ).LengthSqr( ) > 0.0f ) {
 			dir = aimPoint - muzzleOrigin;
 		} else {
-			const float pitch = spawnArgs.GetFloat( "jkx_view_pitch" );
+			const float pitch = spawnArgs.GetFloat( "view_pitch" );
 			dir				  = idAngles( -pitch, move.current_yaw, 0.0f ).ToForward( ) * physicsObj.GetGravityAxis( );
 		}
 	}
@@ -3700,7 +3699,7 @@ idProjectile* idAI::AttackRanged (
 			lastProjectile = projectile.GetEntity();
 			lastProjectile->Launch( muzzleOrigin, dir, pushVelocity, 0.0f, combat.aggressiveScale );
 
-			if ( DebugActions( ) && idStr::Cmp( attackName, "e11" ) == 0 && spawnArgs.GetBool( "jkx_e11_alt_fire" ) ) {
+			if ( DebugActions( ) && idStr::Cmp( attackName, "e11" ) == 0 && spawnArgs.GetBool( "e11_alt_fire" ) ) {
 				gameLocal.Printf( "%d %s: E-11 alt bolt from (%s) toward (%s)\n", gameLocal.time, GetName( ),
 								  muzzleOrigin.ToString( 3 ), dir.ToString( 5 ) );
 			}
@@ -3715,7 +3714,7 @@ idProjectile* idAI::AttackRanged (
 	if ( lastProjectile != NULL || ( attack_hitscan && attack_count > 0 ) ) {
 		const char *fireSound = attackDict->GetString( "snd_attack" );
 		const char *altSound  = attackDict->GetString( "snd_attack_alt" );
-		if ( altSound[ 0 ] != '\0' && spawnArgs.GetBool( "jkx_e11_alt_fire" ) ) {
+		if ( altSound[ 0 ] != '\0' && spawnArgs.GetBool( "e11_alt_fire" ) ) {
 			fireSound = altSound;
 		}
 		if ( fireSound[ 0 ] != '\0' ) {
@@ -3758,29 +3757,29 @@ kickDir is specified in the monster's coordinate system, and gives the direction
 that the view kick and knockback should go
 =====================
 */
-bool idAI::TryJKXSaberMeleeParry( idActor &attacker ) {
+bool idAI::TrySaberMeleeParry( idActor &attacker ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.inCinematic || cinematic ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || health <= 0 || IsHidden( ) ||
-		 aifl.action || aifl.scripted || team == attacker.team || !spawnArgs.GetBool( "jkx_saber_equipped" ) ||
-		 !spawnArgs.GetBool( "jkx_saber_active" ) || gameLocal.time < spawnArgs.GetInt( "jkx_saber_stagger_until" ) ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || health <= 0 || IsHidden( ) ||
+		 aifl.action || aifl.scripted || team == attacker.team || !spawnArgs.GetBool( "saber_equipped" ) ||
+		 !spawnArgs.GetBool( "saber_active" ) || gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ||
 		 animator.GetAnim( jkx::SABER_PARRY_ANIM ) == 0 ) {
 		return false;
 	}
 	idVec3 source = attacker.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
 	source.z	  = 0.0f;
 	if ( source.Normalize( ) == 0.0f || !( viewAxis[ 0 ] * source > 0.2f ) ||
-		 !PlayJKXAnimation( jkx::SABER_PARRY_ANIM, true ) ) {
+		 !PlayAnimation( jkx::SABER_PARRY_ANIM, true ) ) {
 		return false;
 	}
 	// This is a combat reaction, not an authored pose to remain parked in.
 	// Let State_ScriptedStop resume native tactical movement after the parry.
 	aifl.scriptedEndWithIdle = true;
 	StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
-	attacker.spawnArgs.SetInt( "jkx_saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
+	attacker.spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_SABER_PARRY %s %s %d %d\n", GetName( ), attacker.GetName( ),
 						  gameLocal.time + animator.AnimLength( animator.GetAnim( jkx::SABER_PARRY_ANIM ) ),
-						  attacker.spawnArgs.GetInt( "jkx_saber_stagger_until" ) );
+						  attacker.spawnArgs.GetInt( "saber_stagger_until" ) );
 	}
 	return true;
 }
@@ -3795,7 +3794,7 @@ void idAI::DirectDamage( const char *meleeDefName, idEntity *ent ) {
 		gameLocal.Error( "Unknown damage def '%s' on '%s'", meleeDefName, name.c_str() );
 	}
 
-	if ( meleeDef->GetBool( "jkx_saber_melee" ) && gameLocal.time < spawnArgs.GetInt( "jkx_saber_stagger_until" ) ) {
+	if ( meleeDef->GetBool( "saber_melee" ) && gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ) {
 		return;
 	}
 
@@ -3892,7 +3891,7 @@ bool idAI::AttackMelee ( const char *attackName, const idDict* meleeDict ) {
 	const char*				p;
 	const idSoundShader*	shader;
 
-	if ( meleeDict->GetBool( "jkx_saber_melee" ) && gameLocal.time < spawnArgs.GetInt( "jkx_saber_stagger_until" ) ) {
+	if ( meleeDict->GetBool( "saber_melee" ) && gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ) {
 		return false;
 	}
 
@@ -4042,7 +4041,7 @@ void idAI::PushWithAF( void ) {
 idAI::GetMuzzle
 ================
 */
-bool idAI::HasJKXRifleShot( idActor &target, const idVec3 &muzzle ) {
+bool idAI::HasRifleShot( idActor &target, const idVec3 &muzzle ) {
 	trace_t trace;
 	gameLocal.TracePoint( this, trace, muzzle, target.GetEyePosition( ), MASK_SHOT_BOUNDINGBOX, this );
 	if ( trace.fraction >= 1.0f ) {
@@ -4062,23 +4061,23 @@ bool idAI::HasJKXRifleShot( idActor &target, const idVec3 &muzzle ) {
 								( trace.c.material != NULL && trace.c.material->GetSurfaceType( ) == SURFTYPE_GLASS ) );
 }
 
-bool idAI::GetJKXAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis ) {
+bool idAI::GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return false;
 	}
 	for ( int i = 0; i < attachments.Num( ); ++i ) {
 		idEntity *weapon = attachments[ i ].ent.GetEntity( );
 		if ( weapon == NULL || weapon->IsHidden( ) || weapon->GetBindMaster( ) != this ||
 			 weapon->GetBindJoint( ) == INVALID_JOINT ||
-			 idStr::Cmp( weapon->spawnArgs.GetString( "jkx_muzzle_attack" ), attackName ) != 0 ) {
+			 idStr::Cmp( weapon->spawnArgs.GetString( "muzzle_attack" ), attackName ) != 0 ) {
 			continue;
 		}
 		idVec3 muzzleOffset;
 		idVec3 jointOffset;
 		idVec3 jointOrigin;
 		idMat3 jointAxis;
-		if ( !weapon->spawnArgs.GetVector( "jkx_muzzle_offset", NULL, muzzleOffset ) ||
+		if ( !weapon->spawnArgs.GetVector( "muzzle_offset", NULL, muzzleOffset ) ||
 			 !weapon->spawnArgs.GetVector( "joint_local_offset", NULL, jointOffset ) ||
 			 !weapon->GetMasterPosition( jointOrigin, jointAxis ) ) {
 			return false;
@@ -4194,11 +4193,11 @@ idAI::UpdateChatter
 =====================
 */
 void idAI::UpdateChatter ( void ) {
-	if ( spawnArgs.GetBool( "jkx_voice_ready" ) && aifl.awake ) {
+	if ( spawnArgs.GetBool( "voice_ready" ) && aifl.awake ) {
 		if ( enemy.ent != NULL ) {
-			PlayJKXCombatVoice( move.fl.crouching || IsBehindCover( ) ? "cover" : "chase" );
+			PlayCombatVoice( move.fl.crouching || IsBehindCover( ) ? "cover" : "chase" );
 		} else if ( combat.fl.aware && !spawnArgs.GetBool( "no_idle_chatter" ) ) {
-			PlayJKXCombatVoice( "suspicious" );
+			PlayCombatVoice( "suspicious" );
 		}
 	}
 
@@ -4217,7 +4216,7 @@ void idAI::UpdateChatter ( void ) {
 	
 	// Skip first chatter
 	if ( enemy.ent ) {
-		if ( spawnArgs.GetBool( "jkx_no_combat_talk" ) ) {
+		if ( spawnArgs.GetBool( "no_combat_talk" ) ) {
 			return;
 		}
 		chatter		= "lipsync_chatter_combat";
@@ -4247,7 +4246,7 @@ idAI::HeardSound
 =====================
 */
 idEntity *idAI::HeardSound( int ignore_team ){
-	if ( spawnArgs.GetBool( "jkx_ignore_alerts" ) ) {
+	if ( spawnArgs.GetBool( "ignore_alerts" ) ) {
 		return NULL;
 	}
 	// check if we heard any sounds in the last frame
@@ -4298,7 +4297,7 @@ void idAI::SetLeader ( idEntity *newLeader ) {
 	}
 
 	if ( newLeader != NULL ) {
-		spawnArgs.Delete( "jkx_hold_disable_enemy_proximity" );
+		spawnArgs.Delete( "hold_disable_enemy_proximity" );
 	}
 	if ( oldLeader != leader ) {
 		OnLeaderChange ( oldLeader );
@@ -4318,17 +4317,17 @@ void idAI::SetLeader ( idEntity *newLeader ) {
 idAI::UpdateAnimationControllers
 ================
 */
-void idAI::UpdateJKXAimSpine( ) {
-	const bool applied = spawnArgs.GetBool( "jkx_weapon_spine_applied" );
+void idAI::UpdateAimSpine( ) {
+	const bool applied = spawnArgs.GetBool( "weapon_spine_applied" );
 	const bool jk2	   = gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-						 idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+						 idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
 	if ( !applied && !jk2 ) {
 		return;
 	}
 
 	const idAnimBlend *torso	 = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const int		   torsoClip = torso->AnimNum( );
-	const bool scriptedFire = spawnArgs.GetBool( "jkx_force_fire_action" ) || spawnArgs.GetBool( "jkx_force_fire" );
+	const bool		   scriptedFire = spawnArgs.GetBool( "force_fire_action" ) || spawnArgs.GetBool( "force_fire" );
 	const bool firing =
 		torsoClip > 0 && torsoClip == animator.GetAnim( "ranged_attack" ) && !torso->IsDone( gameLocal.time );
 	const bool ready  = torsoClip > 0 && !aifl.scripted &&
@@ -4336,7 +4335,7 @@ void idAI::UpdateJKXAimSpine( ) {
 						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY3" ) ||
 						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY4" ) );
 	const bool active = jk2 && health > 0 && !aifl.dead && !gameLocal.inCinematic && !cinematic &&
-						!spawnArgs.GetBool( "jkx_weapon_none" ) && ( firing || ready );
+						!spawnArgs.GetBool( "weapon_none" ) && ( firing || ready );
 	if ( !active && !applied ) {
 		return;
 	}
@@ -4355,14 +4354,14 @@ void idAI::UpdateJKXAimSpine( ) {
 					animator.SetJointAxis( joints[ i ], JOINTMOD_NONE, mat3_identity );
 				}
 			}
-			spawnArgs.Delete( "jkx_weapon_spine_applied" );
+			spawnArgs.Delete( "weapon_spine_applied" );
 		}
 		return;
 	}
 
 	idAngles aim = ang_zero;
 	if ( scriptedFire ) {
-		aim.pitch = -0.5f * spawnArgs.GetFloat( "jkx_view_pitch" );
+		aim.pitch = -0.5f * spawnArgs.GetFloat( "view_pitch" );
 	} else if ( enemy.ent != NULL && enemy.fl.visible ) {
 		idVec3		 localAim;
 		const idMat3 actorAxis = viewAxis * physicsObj.GetGravityAxis( );
@@ -4405,11 +4404,11 @@ void idAI::UpdateJKXAimSpine( ) {
 							  correction.roll * turnWeight[ i ] );
 		animator.SetJointAxis( joints[ i ], JOINTMOD_WORLD, angle.ToMat3( ) );
 	}
-	spawnArgs.SetBool( "jkx_weapon_spine_applied", true );
+	spawnArgs.SetBool( "weapon_spine_applied", true );
 }
 
 bool idAI::UpdateAnimationControllers( void ) {
-	UpdateJKXAimSpine( );
+	UpdateAimSpine( );
 	idVec3		left;
 	idVec3 		dir;
 	idVec3 		orientationJointPos;
@@ -5465,7 +5464,7 @@ idEntity *idAI::FindEnemy ( bool inFov, bool forceNearest, float maxDistSqr ){
 	awareRangeSqr			   = Square( EnemyProximityRange( ) );
 	enemyRangeSqr	 = enemy.ent ? Square ( enemy.range ) : Square ( combat.attackRange[1] );
 	origin			 = GetEyePosition ( );
-	const bool jkxLimitedSight = spawnArgs.FindKey( "jkx_vis_range" ) != NULL;
+	const bool limitedSight	   = spawnArgs.FindKey( "vis_range" ) != NULL;
 
 	// Iterate through the enemy team
 	for( actor = aiManager.GetEnemyTeam ( (aiTeam_t)team ); actor; actor = actor->teamNode.Next() ) {
@@ -5483,7 +5482,7 @@ idEntity *idAI::FindEnemy ( bool inFov, bool forceNearest, float maxDistSqr ){
 		// Calculate the distance between ourselves and our potential enemy
 		delta   = physicsObj.GetOrigin() - actor->GetPhysics()->GetOrigin();
 		distSqr = delta.LengthSqr();
-		if ( jkxLimitedSight && distSqr > Square( combat.visRange ) ) {
+		if ( limitedSight && distSqr > Square( combat.visRange ) ) {
 			continue;
 		}
 
@@ -5582,7 +5581,7 @@ bool idAI::CheckForTeammateEnemy( void ) {
 	idEntity*	teammateEnemy;
 
 	// Not looking for a new enemy.
-	if ( combat.fl.ignoreEnemies || spawnArgs.GetBool( "jkx_ignore_alerts" ) ) {
+	if ( combat.fl.ignoreEnemies || spawnArgs.GetBool( "ignore_alerts" ) ) {
 		return false;
 	}
 
@@ -5908,12 +5907,12 @@ bool idAI::ScriptedBegin ( bool endWithIdle, bool allowDormant ) {
 		return false;
 	}
 
-	spawnArgs.Delete( "jkx_navgoal_combat" );
-	spawnArgs.Delete( "jkx_navgoal_riding_goal" );
-	spawnArgs.Delete( "jkx_navgoal_platform" );
-	spawnArgs.Delete( "jkx_navgoal_landing_retry" );
-	spawnArgs.Delete( "jkx_navgoal_riding_until" );
-	spawnArgs.Delete( "jkx_anim_hold_until" );
+	spawnArgs.Delete( "navgoal_combat" );
+	spawnArgs.Delete( "navgoal_riding_goal" );
+	spawnArgs.Delete( "navgoal_platform" );
+	spawnArgs.Delete( "navgoal_landing_retry" );
+	spawnArgs.Delete( "navgoal_riding_until" );
+	spawnArgs.Delete( "anim_hold_until" );
 	// Wakeup if not awake already
 	WakeUp ( );
 		
@@ -5947,11 +5946,11 @@ idAI::ScriptedEnd
 */
 void idAI::ScriptedEnd ( void ) {
 
-	spawnArgs.Delete( "jkx_navgoal_combat" );
-	spawnArgs.Delete( "jkx_navgoal_riding_goal" );
-	spawnArgs.Delete( "jkx_navgoal_platform" );
-	spawnArgs.Delete( "jkx_navgoal_landing_retry" );
-	spawnArgs.Delete( "jkx_navgoal_riding_until" );
+	spawnArgs.Delete( "navgoal_combat" );
+	spawnArgs.Delete( "navgoal_riding_goal" );
+	spawnArgs.Delete( "navgoal_platform" );
+	spawnArgs.Delete( "navgoal_landing_retry" );
+	spawnArgs.Delete( "navgoal_riding_until" );
 	dormantStart = 0;
 	aifl.scripted = false;
 }
@@ -5963,10 +5962,10 @@ idAI::ScriptedStop
 */
 void idAI::ScriptedStop ( void ) {
 
-	spawnArgs.Delete( "jkx_navgoal_riding_goal" );
-	spawnArgs.Delete( "jkx_navgoal_platform" );
-	spawnArgs.Delete( "jkx_navgoal_landing_retry" );
-	spawnArgs.Delete( "jkx_navgoal_riding_until" );
+	spawnArgs.Delete( "navgoal_riding_goal" );
+	spawnArgs.Delete( "navgoal_platform" );
+	spawnArgs.Delete( "navgoal_landing_retry" );
+	spawnArgs.Delete( "navgoal_riding_until" );
 	if ( !aifl.scripted ) {
 		return;
 	}
@@ -5980,15 +5979,15 @@ void idAI::ScriptedStop ( void ) {
 idAI::ScriptedMove
 ================
 */
-void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowJKXFallback ) {
+void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, bool allowFallback ) {
 	if ( !ScriptedBegin ( endWithIdle ) ) {
 		return;
 	}
 
 	// Only the native JK2 NAVGOAL entry point opts into concurrent combat.
-	if ( allowJKXFallback && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
-		spawnArgs.SetBool( "jkx_navgoal_combat", true );
+	if ( allowFallback && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		spawnArgs.SetBool( "navgoal_combat", true );
 	}
 
 	//disable all temporary blocked reachabilities due to teammate obstacle avoidance
@@ -5998,12 +5997,12 @@ void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, boo
 	//re-enable all temporary blocked reachabilities due to teammate obstacle avoidance
 	aiManager.ReMarkAllReachBlocked();
 
-	if ( !moveStarted && allowJKXFallback && destEnt != NULL ) {
+	if ( !moveStarted && allowFallback && destEnt != NULL ) {
 		idVec3 destination;
 		int	   destinationArea;
-		if ( JKXNavGoalOverlapDestination( *destEnt, destination, destinationArea ) ) {
+		if ( NavGoalOverlapDestination( *destEnt, destination, destinationArea ) ) {
 			moveStarted = StartMove( MOVE_TO_POSITION, destination, destinationArea, destEnt, NULL, minDist );
-		} else if ( JKXDirectNavGoalDestination( *destEnt, destination ) ) {
+		} else if ( DirectNavGoalDestination( *destEnt, destination ) ) {
 			moveStarted = StartMove( MOVE_TO_POSITION_DIRECT, destination, 0, destEnt, NULL, minDist );
 		}
 	}

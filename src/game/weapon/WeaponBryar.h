@@ -1,10 +1,10 @@
 #pragma once
 
-class rvWeaponJKXBryar : public rvWeapon {
+class jkxWeaponBryar : public rvWeapon {
 public:
-	CLASS_PROTOTYPE( rvWeaponJKXBryar );
+	CLASS_PROTOTYPE( jkxWeaponBryar );
 
-	int JKXChargeStart( ) const override {
+	int ChargeStart( ) const override {
 		return chargeStart;
 	}
 
@@ -19,7 +19,7 @@ private:
 	stateResult_t State_Raise( const stateParms_t &parms );
 	stateResult_t State_Lower( const stateParms_t &parms );
 	stateResult_t State_Idle( const stateParms_t &parms );
-	CLASS_STATES_PROTOTYPE( rvWeaponJKXBryar );
+	CLASS_STATES_PROTOTYPE( jkxWeaponBryar );
 
 	int	 chargeStart	   = -1;
 	bool requireAltRelease = false;

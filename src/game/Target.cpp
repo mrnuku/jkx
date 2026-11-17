@@ -24,9 +24,9 @@ idTarget
 CLASS_DECLARATION( idEntity, idTarget )
 END_CLASS
 
-const idEventDef EV_JKXSetUseScript( "jkxSetUseScript", "f", 'f' );
+const idEventDef EV_SetUseScript( "jkxSetUseScript", "f", 'f' );
 
-const function_t *FindJKXTargetScript( const char *name, const idEntity &target ) {
+const function_t *FindTargetScript( const char *name, const idEntity &target ) {
 	const function_t *function = gameLocal.program.FindFunction( name );
 	if ( function == NULL || function->eventdef != NULL || function->type->ReturnType( ) != &type_void ||
 		 function->type->NumParameters( ) != 1 || function->type->GetParmType( 0 ) != &type_entity ) {
@@ -36,17 +36,15 @@ const function_t *FindJKXTargetScript( const char *name, const idEntity &target 
 	return function;
 }
 
-idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name,
-								const idEntity &target ) {
+idThread *StartTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target ) {
 	idThread *thread = new idThread;
 	thread->ClearStack( );
 	thread->PushEntity( owner );
 	thread->CallFunction( function, false );
 	if ( owner != NULL && owner->IsType( idAI::Type ) ) {
-		thread->SetJKXActorOwner( gameLocal.GetSpawnId( owner ), false );
-		const bool	patrol	 = target.IsType( idTarget_JKXCinematicSpawner::Type ) &&
-							   target.spawnArgs.GetBool( "jkx_combat_spawn" ) &&
-							   target.spawnArgs.GetBool( "jkx_spawn_patrol" );
+		thread->SetActorOwner( gameLocal.GetSpawnId( owner ), false );
+		const bool	patrol = target.IsType( jkxCinematicSpawner::Type ) && target.spawnArgs.GetBool( "combat_spawn" ) &&
+							 target.spawnArgs.GetBool( "spawn_patrol" );
 		const char *category = patrol ? "jkx-patrol" : "jkx-actor";
 		thread->SetThreadName( va( "%s:%d:%s:%s", category, gameLocal.GetSpawnId( owner ), target.GetName( ), name ) );
 	} else {
@@ -56,10 +54,10 @@ idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, con
 	return thread;
 }
 
-bool JKXTargetExcludedOnSkill( const idDict &args ) {
+bool TargetExcludedOnSkill( const idDict &args ) {
 	// Raven's three difficulty categories map the native harder settings to Hard.
 	const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	return ( args.GetInt( "jkx_spawn_excluded_skills" ) & ( 1 << skill ) ) != 0;
+	return ( args.GetInt( "spawn_excluded_skills" ) & ( 1 << skill ) ) != 0;
 }
 
 
@@ -225,28 +223,27 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 		return;
 	}
 
-	if ( spawnArgs.GetBool( "jkx_campaign_boundary" ) ) {
+	if ( spawnArgs.GetBool( "campaign_boundary" ) ) {
 		if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
 			 idStr::Icmp( nextMap, "artus_mine" ) != 0 || activator == NULL ||
-			 ( !activator->IsType( idPlayer::Type ) &&
-			   ( !activator->IsType( idTarget_JKXScriptRunner::Type ) ||
-				 idStr::Icmp( activator->spawnArgs.GetString( "jkx_source_script" ),
-							  "scripts/cinematics/cinematic3.ibi" ) != 0 ) ) ) {
+			 ( !activator->IsType( idPlayer::Type ) && ( !activator->IsType( jkxScriptRunner::Type ) ||
+														 idStr::Icmp( activator->spawnArgs.GetString( "source_script" ),
+																	  "scripts/cinematics/cinematic3.ibi" ) != 0 ) ) ) {
 			return;
 		}
-		if ( !spawnArgs.GetBool( "jkx_campaign_boundary_reached" ) ) {
-			spawnArgs.SetBool( "jkx_campaign_boundary_reached", true );
+		if ( !spawnArgs.GetBool( "campaign_boundary_reached" ) ) {
+			spawnArgs.SetBool( "campaign_boundary_reached", true );
 			gameLocal.Printf( "JKX_CAMPAIGN_BOUNDARY: Kejim Base complete. Artus Mine is outside this milestone.\n" );
 		}
 		return;
 	}
 
-	if ( spawnArgs.GetBool( "jkx_require_compiled_nextmap" ) ) {
+	if ( spawnArgs.GetBool( "require_compiled_nextmap" ) ) {
 		const char	prefix[] = "q3convert/";
 		const idStr path	 = idStr( "maps/" ) + nextMap;
 		if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 || !activator ||
+			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || !activator ||
 			 !activator->IsType( idPlayer::Type ) || idStr::Cmpn( nextMap, prefix, sizeof( prefix ) - 1 ) != 0 ||
 			 !idGameDirPolicy::IsPortableSegment( nextMap.c_str( ) + sizeof( prefix ) - 1 ) ||
 			 fileSystem->ReadFile( path + ".map", NULL ) <= 0 || fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
@@ -1610,13 +1607,13 @@ void rvTarget_SecretArea::Event_Activate( idEntity *activator ) {
 	idPlayer *player = gameLocal.GetLocalPlayer();
 	if ( player ) { 
 		player->DiscoverSecretArea( spawnArgs.GetString ( "description" ));
-		if ( spawnArgs.GetBool( "jkx_secret" ) ) {
+		if ( spawnArgs.GetBool( "secret" ) ) {
 			const idSoundShader *sound = declManager->FindSound( spawnArgs.GetString( "snd_secret" ), false );
 			if ( sound != NULL ) {
 				idEntity *emitter = activator != NULL ? activator : this;
 				emitter->StartSoundShader( sound, SND_CHANNEL_ANY, 0, false, NULL );
 			}
-			player->playerView.ShowJKXSecretNotice( );
+			player->playerView.ShowSecretNotice( );
 		}
 	}
 }

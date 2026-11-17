@@ -5,20 +5,20 @@
 // Copyright (C) 2026 DarkMatter Productions
 
 
-CLASS_DECLARATION( idAI, idJKXSentry )
+CLASS_DECLARATION( idAI, jkxSentry )
 END_CLASS
 
-void idJKXSentry::ResolveMuzzles( ) {
+void jkxSentry::ResolveMuzzles( ) {
 	for ( int i = 0; i < 3; ++i ) {
 		muzzleJoints[ i ] =
-			GetAnimator( )->GetJointHandle( spawnArgs.GetString( va( "jkx_sentry_muzzle_joint_%d", i + 1 ) ) );
-		spawnArgs.GetVector( va( "jkx_sentry_muzzle_offset_%d", i + 1 ), "0 0 0", muzzleOffsets[ i ] );
+			GetAnimator( )->GetJointHandle( spawnArgs.GetString( va( "sentry_muzzle_joint_%d", i + 1 ) ) );
+		spawnArgs.GetVector( va( "sentry_muzzle_offset_%d", i + 1 ), "0 0 0", muzzleOffsets[ i ] );
 	}
 }
 
-void idJKXSentry::Spawn( ) {
+void jkxSentry::Spawn( ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
@@ -32,7 +32,7 @@ void idJKXSentry::Spawn( ) {
 	StartSound( "snd_hover_idle", SND_CHANNEL_BODY, 0, false, NULL );
 }
 
-void idJKXSentry::Save( idSaveGame *savefile ) const {
+void jkxSentry::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( phase );
 	savefile->WriteInt( nextAction );
 	savefile->WriteInt( burstShots );
@@ -40,7 +40,7 @@ void idJKXSentry::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( skill );
 }
 
-void idJKXSentry::Restore( idRestoreGame *savefile ) {
+void jkxSentry::Restore( idRestoreGame *savefile ) {
 	int savedPhase;
 	savefile->ReadInt( savedPhase );
 	phase = static_cast<phase_t>( savedPhase );
@@ -51,7 +51,7 @@ void idJKXSentry::Restore( idRestoreGame *savefile ) {
 	ResolveMuzzles( );
 }
 
-void idJKXSentry::PlayClip( const char *name, bool loop ) {
+void jkxSentry::PlayClip( const char *name, bool loop ) {
 	idAnimator *animator = GetAnimator( );
 	const int	clip	 = animator->GetAnim( name );
 	if ( loop ) {
@@ -61,14 +61,14 @@ void idJKXSentry::PlayClip( const char *name, bool loop ) {
 	}
 }
 
-void idJKXSentry::SetPhase( phase_t next, int duration ) {
+void jkxSentry::SetPhase( phase_t next, int duration ) {
 	phase	   = next;
 	nextAction = gameLocal.time + duration;
-	spawnArgs.SetInt( "jkx_sentry_phase", phase );
-	spawnArgs.SetBool( "jkx_sentry_shielded", phase == SHIELDED );
+	spawnArgs.SetInt( "sentry_phase", phase );
+	spawnArgs.SetBool( "sentry_shielded", phase == SHIELDED );
 }
 
-bool idJKXSentry::FireBolt( idActor &target ) {
+bool jkxSentry::FireBolt( idActor &target ) {
 	const int muzzle = burstShots % 3;
 	idVec3	  position;
 	idMat3	  axis;
@@ -87,7 +87,7 @@ bool idJKXSentry::FireBolt( idActor &target ) {
 	if ( trace.fraction < 1.0f && trace.c.entityNum != target.entityNumber ) {
 		return false;
 	}
-	const idDict *definition = gameLocal.FindEntityDefDict( va( "jkx_sentry_bolt_%d", skill ), false );
+	const idDict *definition = gameLocal.FindEntityDefDict( va( "sentry_bolt_%d", skill ), false );
 	idEntity	 *entity	 = NULL;
 	if ( definition == NULL || !gameLocal.SpawnEntityDef( *definition, &entity ) || entity == NULL ||
 		 !entity->IsType( idProjectile::Type ) ) {
@@ -99,11 +99,11 @@ bool idJKXSentry::FireBolt( idActor &target ) {
 	idProjectile *bolt = static_cast<idProjectile *>( entity );
 	bolt->Create( this, position, direction );
 	bolt->Launch( position, direction, vec3_origin );
-	spawnArgs.SetInt( "jkx_sentry_shots", ++totalShots );
+	spawnArgs.SetInt( "sentry_shots", ++totalShots );
 	return true;
 }
 
-void idJKXSentry::Think( ) {
+void jkxSentry::Think( ) {
 	idAI::Think( );
 	if ( health <= 0 || gameLocal.time < nextAction ) {
 		return;
@@ -145,15 +145,15 @@ void idJKXSentry::Think( ) {
 	}
 }
 
-void idJKXSentry::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
-						  float damageScale, int location ) {
+void jkxSentry::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+						float damageScale, int location ) {
 	const int previousHealth = health;
 	idAI::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 	if ( health <= 0 || health >= previousHealth ) {
 		return;
 	}
 	const idDict *damage = gameLocal.FindEntityDefDict( damageDefName, false );
-	if ( damage == NULL || !damage->GetBool( "jkx_demp" ) ) {
+	if ( damage == NULL || !damage->GetBool( "demp" ) ) {
 		return;
 	}
 	burstShots = 0;
@@ -163,10 +163,10 @@ void idJKXSentry::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 
 	StartSound( "snd_hover_idle", SND_CHANNEL_BODY, 0, false, NULL );
 }
 
-void idJKXSentry::OnDeath( ) {
+void jkxSentry::OnDeath( ) {
 	idAI::OnDeath( );
 	StopSound( SND_CHANNEL_BODY, false );
-	spawnArgs.SetBool( "jkx_sentry_shielded", false );
+	spawnArgs.SetBool( "sentry_shielded", false );
 	const idVec3 center = GetPhysics( )->GetAbsBounds( ).GetCenter( );
 	gameLocal.PlayEffect( spawnArgs, "fx_sentry_death", center, GetPhysics( )->GetAxis( ) );
 	int soundLength = 0;

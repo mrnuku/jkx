@@ -4,50 +4,50 @@
 #include "vehicle/VehicleStatic.h"
 #include "CinematicSpawner.h"
 
-CLASS_DECLARATION( idTarget, idTarget_JKXCinematicSpawner )
-EVENT( EV_Activate, idTarget_JKXCinematicSpawner::Event_Activate )
+CLASS_DECLARATION( idTarget, jkxCinematicSpawner )
+EVENT( EV_Activate, jkxCinematicSpawner::Event_Activate )
 END_CLASS
 
-void idTarget_JKXCinematicSpawner::Spawn( ) {
+void jkxCinematicSpawner::Spawn( ) {
 	spawned = false;
-	if ( spawnArgs.GetBool( "jkx_combat_spawn" ) && JKXTargetExcludedOnSkill( spawnArgs ) ) {
-		spawnArgs.Delete( "jkx_source_targetname" );
+	if ( spawnArgs.GetBool( "combat_spawn" ) && TargetExcludedOnSkill( spawnArgs ) ) {
+		spawnArgs.Delete( "source_targetname" );
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
-	if ( spawnArgs.GetBool( "jkx_combat_spawn" ) && spawnArgs.GetBool( "jkx_spawn_on_start" ) ) {
+	if ( spawnArgs.GetBool( "combat_spawn" ) && spawnArgs.GetBool( "spawn_on_start" ) ) {
 		PostEventMS( &EV_Activate, 50, this );
 	}
 }
 
-void idTarget_JKXCinematicSpawner::Save( idSaveGame *savefile ) const {
+void jkxCinematicSpawner::Save( idSaveGame *savefile ) const {
 	savefile->WriteBool( spawned );
 }
 
-void idTarget_JKXCinematicSpawner::Restore( idRestoreGame *savefile ) {
+void jkxCinematicSpawner::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( spawned );
 }
 
-void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
+void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 	if ( spawned || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return;
 	}
-	const char *actorDef	= spawnArgs.GetString( "def_jkx_spawn_actor" );
-	const char *alias		= spawnArgs.GetString( "jkx_spawn_actor_alias" );
-	const char *callback	= spawnArgs.GetString( "jkx_spawn_function" );
-	const bool	combatSpawn = spawnArgs.GetBool( "jkx_combat_spawn" );
+	const char *actorDef	= spawnArgs.GetString( "def_spawn_actor" );
+	const char *alias		= spawnArgs.GetString( "spawn_actor_alias" );
+	const char *callback	= spawnArgs.GetString( "spawn_function" );
+	const bool	combatSpawn = spawnArgs.GetBool( "combat_spawn" );
 	if ( actorDef[ 0 ] == '\0' || ( !combatSpawn && alias[ 0 ] == '\0' ) ) {
 		gameLocal.Warning( "JKX actor spawner '%s' lacks an actor definition or required alias", GetName( ) );
 		return;
 	}
-	if ( spawnArgs.GetBool( "jkx_spawn_patrol" ) && ( !combatSpawn || callback[ 0 ] == '\0' ) ) {
+	if ( spawnArgs.GetBool( "spawn_patrol" ) && ( !combatSpawn || callback[ 0 ] == '\0' ) ) {
 		gameLocal.Warning( "JKX patrol spawner '%s' requires a combat actor callback", GetName( ) );
 		return;
 	}
 	const function_t *function = NULL;
 	if ( callback[ 0 ] != '\0' ) {
-		function = FindJKXTargetScript( callback, *this );
+		function = FindTargetScript( callback, *this );
 		if ( function == NULL ) {
 			return;
 		}
@@ -57,41 +57,41 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	if ( combatSpawn ) {
 		args.Set( "name", va( "%s_actor", GetName( ) ) );
 		args.Set( "q3_source_entity", spawnArgs.GetString( "q3_source_entity" ) );
-		const idKeyValue *deathTarget = spawnArgs.FindKey( "jkx_source_death_target" );
+		const idKeyValue *deathTarget = spawnArgs.FindKey( "source_death_target" );
 		if ( deathTarget != NULL ) {
-			args.Set( "jkx_source_death_target", deathTarget->GetValue( ) );
+			args.Set( "source_death_target", deathTarget->GetValue( ) );
 		}
 	}
 	if ( alias[ 0 ] != '\0' ) {
-		args.Set( "jkx_source_script_targetname", alias );
-		args.Set( "jkx_source_targetname", alias );
+		args.Set( "source_script_targetname", alias );
+		args.Set( "source_targetname", alias );
 	}
 	if ( !combatSpawn && alias[ 0 ] == '\0' ) {
-		args.Set( "jkx_source_targetname", spawnArgs.GetString( "jkx_source_targetname" ) );
+		args.Set( "source_targetname", spawnArgs.GetString( "source_targetname" ) );
 	}
 	for ( int slot = 1; slot <= 16; ++slot ) {
 		char key[ 24 ];
-		idStr::snPrintf( key, sizeof( key ), "jkx_source_parm%d", slot );
+		idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
 		const idKeyValue *parameter = spawnArgs.FindKey( key );
 		if ( parameter != NULL ) {
 			args.Set( key, parameter->GetValue( ) );
 		}
 	}
-	const char *useFunction = spawnArgs.GetString( "jkx_actor_use_function" );
+	const char *useFunction = spawnArgs.GetString( "actor_use_function" );
 	if ( useFunction[ 0 ] != '\0' ) {
-		args.Set( "jkx_actor_use_function", useFunction );
+		args.Set( "actor_use_function", useFunction );
 	}
-	const char *painFunction = spawnArgs.GetString( "jkx_actor_pain_function" );
+	const char *painFunction = spawnArgs.GetString( "actor_pain_function" );
 	if ( painFunction[ 0 ] != '\0' ) {
-		args.Set( "jkx_actor_pain_function", painFunction );
+		args.Set( "actor_pain_function", painFunction );
 	}
-	const char *angerFunction = spawnArgs.GetString( "jkx_anger_function" );
+	const char *angerFunction = spawnArgs.GetString( "anger_function" );
 	if ( angerFunction[ 0 ] != '\0' ) {
-		args.Set( "jkx_anger_function", angerFunction );
+		args.Set( "anger_function", angerFunction );
 	}
-	const char *deathFunction = spawnArgs.GetString( "jkx_death_function" );
+	const char *deathFunction = spawnArgs.GetString( "death_function" );
 	if ( deathFunction[ 0 ] != '\0' ) {
-		args.Set( "jkx_death_function", deathFunction );
+		args.Set( "death_function", deathFunction );
 	}
 	args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
 	args.SetFloat( "angle", spawnArgs.GetFloat( "angle" ) );
@@ -105,8 +105,8 @@ void idTarget_JKXCinematicSpawner::Event_Activate( idEntity *activator ) {
 	}
 	spawned = true;
 	// A one-shot spawner retires its dispatch alias. Cinematic actors inherit it above.
-	spawnArgs.Delete( "jkx_source_targetname" );
+	spawnArgs.Delete( "source_targetname" );
 	if ( function != NULL ) {
-		StartJKXTargetScript( function, actor, callback, *this );
+		StartTargetScript( function, actor, callback, *this );
 	}
 }

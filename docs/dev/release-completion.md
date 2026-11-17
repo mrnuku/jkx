@@ -4234,15 +4234,15 @@ Kyle uses his original saber walk and run poses. His three saber styles play
 their own windups, swings and recoveries.
 The blade has a soft-edged bright core, a luminous tapered swing trail and a
 wide halo that brightens during swings. The saber tip can cast a short
-horizontal flare when it points toward the camera. Use jkx_saberHaloSize and
-jkx_saberStreakSize to resize each effect. A size of 0 turns that effect off.
+horizontal flare when it points toward the camera. Use saberHaloSize and
+saberStreakSize to resize each effect. A size of 0 turns that effect off.
 The blade extends and retracts smoothly and follows the hilt during swings.
 Attacking with the saber switched off lights it and starts the swing.
 Standing cuts now move Kyle's whole body. A steep aim uses an overhead cut.
 At full extension, it lights nearby surfaces within 400 units and pulses gently
 to the saber hum. Dragging the blade along solid surfaces leaves a glowing cut that cools to
 a dark scorch mark. Wall contact plays the original Outcast sounds. The saber update changes the
-JKX save format and requires a new game. Use the jkx_saberColor console setting
+JKX save format and requires a new game. Use the saberColor console setting
 to try any of the six Outcast blade colors.
 Bryar, E-11 and turret shots throw sparks when they hit walls and doors.
 The Repeater's primary shot leaves a brief spark at the point of impact.
@@ -10153,3 +10153,8 @@ state and older implementation boundaries do not override the current roadmap.
 
 - JKX: saber NPCs resume combat after a melee parry instead of remaining in
   the completed blocking pose.
+
+- JKX: gameplay controls and converted assets now use canonical, unprefixed
+  names; the converter command is `jkxQ3Convert`. Launch helpers restore the
+  updated bindings. Start a fresh game: earlier JKX saves are incompatible
+  and have been removed locally. Lighting and grid data are preserved.

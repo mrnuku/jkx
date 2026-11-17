@@ -11,19 +11,19 @@ import convert_kejim_campaign as campaign
 # The existing bundle predates per-model provenance. This list describes its
 # authored mesh bindings, including variants used only in cutscenes.
 HUMANOIDS = {
-    "jkx_cinematic_jan": ("jan", False),
-    "jkx_cinematic_kyle": ("kyle", False),
-    "jkx_cinematic2_galak": ("galak", False),
-    "jkx_cinematic2_imperial": ("imperial", False),
-    "jkx_cinematic2_kyle": ("kyle", False),
-    "jkx_cinematic3_jan": ("jan", False),
-    "jkx_cinematic3_kyle": ("kyle", False),
-    "jkx_cinematic3_mon_mothma": ("monmothma", False),
-    "jkx_base_security_officer": ("imperial", True),
-    "jkx_default_imperial": ("imperial", True),
-    "jkx_jan": ("jan", True),
-    "jkx_stormtrooper": ("stormtrooper", False),
-    "jkx_stormtrooper_af": ("stormtrooper", True),
+    "cinematic_jan": ("jan", False),
+    "cinematic_kyle": ("kyle", False),
+    "cinematic2_galak": ("galak", False),
+    "cinematic2_imperial": ("imperial", False),
+    "cinematic2_kyle": ("kyle", False),
+    "cinematic3_jan": ("jan", False),
+    "cinematic3_kyle": ("kyle", False),
+    "cinematic3_mon_mothma": ("monmothma", False),
+    "base_security_officer": ("imperial", True),
+    "default_imperial": ("imperial", True),
+    "jan": ("jan", True),
+    "stormtrooper": ("stormtrooper", False),
+    "stormtrooper_af": ("stormtrooper", True),
 }
 DROIDS = ("gonk", "interrogator", "probe", "sentry")
 
@@ -40,7 +40,7 @@ def refresh(runtime: Path, overlay: Path, retail: Path, destination: Path) -> No
     command = []
     expected = {}
     bindings = dict(HUMANOIDS)
-    bindings.update({f"jkx_{droid}": (droid, False) for droid in DROIDS})
+    bindings.update({f"{droid}": (droid, False) for droid in DROIDS})
     for stem, (actor, anatomical) in sorted(bindings.items()):
         if not (target / model_dir / f"{stem}.md5mesh").is_file():
             raise RuntimeError(f"Existing Kejim mesh is missing for {stem}")
@@ -49,7 +49,7 @@ def refresh(runtime: Path, overlay: Path, retail: Path, destination: Path) -> No
             if actor in DROIDS
             else "models/players/_humanoid/_humanoid.gla"
         )
-        args = ["+q3Convert", "jk2-npc-animations", str(retail), f"models/players/{actor}/model.glm", skeleton, stem]
+        args = ["+jkxQ3Convert", "jk2-npc-animations", str(retail), f"models/players/{actor}/model.glm", skeleton, stem]
         if anatomical:
             args.append("anatomical")
         command.extend(args)
