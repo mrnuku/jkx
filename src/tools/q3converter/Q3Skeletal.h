@@ -136,11 +136,19 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 struct md3TagPose_t;
 struct surfaceMesh_t;
 
+// Optional rigid pieces bind to independent hand-space tracks, one per trailing mesh.
+struct md3WeaponPart_t {
+	const char		   *joint;
+	const md3TagPose_t *poses;
+};
+
 // Rigid weapon with fixed origin, animated tag_weapon and a local tag_flash.
 bool WriteMd5TaggedWeaponMesh( idFile &file, const surfaceMesh_t *meshes, int meshCount, const char *const *materials,
-							   const md3TagPose_t &weapon, const md3TagPose_t &flash, const bspSettings_t &limits );
+							   const md3TagPose_t &weapon, const md3TagPose_t &flash, const bspSettings_t &limits,
+							   const md3WeaponPart_t *parts = NULL, int partCount = 0 );
 bool WriteMd5TaggedWeaponAnim( idFile &file, const surfaceMesh_t *meshes, int meshCount, const md3TagPose_t *weapon,
-							   int count, const md3TagPose_t &flash, int frameRate, const bspSettings_t &limits );
+							   int count, const md3TagPose_t &flash, int frameRate, const bspSettings_t &limits,
+							   const md3WeaponPart_t *parts = NULL, int partCount = 0 );
 
 } // namespace q3converter
 
