@@ -468,3 +468,21 @@ fades in when the blade points within about 30 degrees of the eye, peaks
 within about 8 degrees, and is blocked by solid geometry. The effect uses
 the selected saber color. The archived jkx_saberStreakSize setting ranges
 from 0 (off) to 2.5, with 1 as the default.
+
+Outcast's ready-saber movement uses BOTH_RUN2 for both animation channels
+while Kyle runs forward and BOTH_WALK1 on both while he walks forward. The
+saber-wielding NPC walk uses BOTH_WALK2. JKX synchronizes Kyle's torso and
+legs to the same gait while he holds a ready saber and selects his style
+stance when he stops.
+
+Outcast sets saberActive as it accepts an attack with the hilt in hand.
+JKX now starts extension and the attack windup together on that input. A
+quick press commits the swing, and an attack during retraction reverses the
+blade from its current length.
+
+Outcast's grounded saber attacks with neutral input drive both animation
+channels. JKX now uses the same rule for windup, strike and recovery, and
+returns the legs to locomotion when the next move starts with movement input.
+A neutral attack looking more than 30 degrees up or down uses the overhead
+cut. Holding attack without directional input recovers before starting another
+strike. Outcast's target-selected attack directions remain a separate gap.
