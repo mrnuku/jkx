@@ -49,6 +49,7 @@ private:
 	float CurrentBladeLength( ) const;
 	void SetBladeTravel( bool extend, bool playPose = true );
 	bool TraceBlade( idVec3 &base, idVec3 &tip, trace_t &trace );
+	void PresentScorch( const trace_t &solid, bool bladeExposed );
 	void PresentContact( const idVec3 &base, const idVec3 &tip, const trace_t &trace, bool striking );
 	void ClearTrail( );
 	void PresentTrail( const idVec3 &base, const idVec3 &tip, const idMaterial *material, const idVec3 &tint );
@@ -100,6 +101,10 @@ private:
 	int					 lastStationaryTime = -1000;
 	int					 chainCount			= 0;
 	int					 nextContactTime	= 0;
+	idVec3				 scorchPoint		= vec3_origin;
+	idVec3				 scorchNormal		= vec3_origin;
+	int					 scorchFrame		= -1;
+	int					 scorchEntity		= ENTITYNUM_NONE;
 	int					 travelStart		= 0;
 	int					 travelDuration		= 1;
 	float				 travelLength		= 0.0f;
@@ -308,6 +313,7 @@ void rvWeaponJKXSaber::ClearBladeLight( ) {
 
 void rvWeaponJKXSaber::ClearBlade( bool playOff ) {
 	ClearTrail( );
+	scorchFrame = -1;
 	ClearBladeHalo( );
 	ClearBladeStreak( );
 	ClearBladeLight( );
@@ -436,10 +442,14 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 	trace_t solid;
 	idVec3	tip;
 	if ( !TraceBlade( base, tip, solid ) ) {
+		scorchFrame = -1;
 		ClearTrail( );
 		ClearBladeHalo( );
 		ClearBladeStreak( );
 		return;
+	}
+	if ( gameLocal.isNewFrame ) {
+		PresentScorch( solid, bladeExtending && ( tip - base ).LengthSqr( ) > 0.0001f );
 	}
 	if ( bladeExtending && length > 0.0f && gameLocal.isNewFrame ) {
 		PresentContact( base, tip, solid, phase == PHASE_STRIKE || phase == PHASE_SPECIAL );
@@ -764,6 +774,98 @@ bool rvWeaponJKXSaber::TraceBlade( idVec3 &base, idVec3 &tip, trace_t &trace ) {
 	return true;
 }
 
+void rvWeaponJKXSaber::PresentScorch( const trace_t &solid, bool bladeExposed ) {
+	if ( !g_decals.GetBool( ) || !bladeExposed || solid.fraction >= 1.0f ) {
+		scorchFrame = -1;
+		return;
+	}
+	const idMaterial *collision = solid.c.material;
+	if ( collision != NULL && collision->IsDrawn( ) && ( collision->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
+		scorchFrame = -1;
+		return;
+	}
+	const int  entityNumber = solid.c.entityNum;
+	const bool world		= entityNumber == ENTITYNUM_WORLD;
+	qhandle_t  handle		= -1;
+	idVec3	   origin		= vec3_origin;
+	idMat3	   axis			= mat3_identity;
+	if ( !world ) {
+		idEntity *entity =
+			entityNumber >= 0 && entityNumber < ENTITYNUM_WORLD ? gameLocal.entities[ entityNumber ] : NULL;
+		// Project onto architectural brush entities as well as the world.
+		if ( entity == NULL || !( entity->IsType( idStaticEntity::Type ) || entity->IsType( idMover::Type ) ||
+								  entity->IsType( idMover_Binary::Type ) ) ) {
+			scorchFrame = -1;
+			return;
+		}
+		const renderEntity_t *render = entity->GetRenderEntity( );
+		handle						 = entity->GetModelDefHandle( );
+		if ( handle < 0 || render == NULL || render->hModel == NULL ||
+			 render->hModel->IsDynamicModel( ) != DM_STATIC ) {
+			scorchFrame = -1;
+			return;
+		}
+		origin = render->origin;
+		axis   = render->axis;
+	}
+
+	const idMat3 local		 = axis.Transpose( );
+	const idVec3 point		 = ( solid.endpos - origin ) * local;
+	const idVec3 normal		 = solid.c.normal * local;
+	idVec3		 along		 = point - scorchPoint;
+	const float	 planeOffset = along * normal;
+	along -= normal * planeOffset;
+	const float distance   = along.Normalize( );
+	const bool	continuous = scorchFrame == gameLocal.framenum - 1 && scorchEntity == entityNumber &&
+							 normal * scorchNormal >= 0.97f && idMath::Fabs( planeOffset ) <= 0.9f && distance <= 48.0f;
+	scorchFrame			   = gameLocal.framenum;
+	scorchEntity		   = entityNumber;
+	if ( continuous && distance < 0.45f ) {
+		return;
+	}
+	scorchPoint	 = point;
+	scorchNormal = normal;
+	if ( !continuous ) {
+		return;
+	}
+
+	const idVec3 outward   = normal * axis;
+	const idVec3 direction = along * axis;
+	const idVec3 across	   = direction.Cross( outward );
+	const idVec3 current   = solid.endpos;
+	// Include a shallow margin for imported visual surfaces behind clip brushes.
+	constexpr float depth			 = 4.0f;
+	const idVec3	end				 = current + direction * 0.18f - outward * depth;
+	const idVec3	start			 = current - direction * ( distance + 0.18f ) - outward * depth;
+	const idVec3	projectionOrigin = current + outward * depth;
+
+	struct scorchLayer_t {
+		const char *name;
+		float		halfWidth;
+	};
+
+	static const scorchLayer_t layers[] = { { "jkx/saber/scorch", 1.30f }, { "jkx/saber/scorch_heat", 4.55f } };
+	for ( const scorchLayer_t &layer : layers ) {
+		const idVec3   side = across * layer.halfWidth;
+		idFixedWinding winding;
+		winding += idVec5( start - side, idVec2( 0, 0 ) );
+		winding += idVec5( end - side, idVec2( 0, 1 ) );
+		winding += idVec5( end + side, idVec2( 1, 1 ) );
+		winding += idVec5( start + side, idVec2( 1, 0 ) );
+		const idMaterial *mark = declManager->FindMaterial( layer.name );
+		if ( world ) {
+			gameRenderWorld->ProjectDecalOntoWorld( winding, projectionOrigin, true, 1.0f, mark, gameLocal.time );
+		} else {
+			gameRenderWorld->ProjectDecal( handle, winding, projectionOrigin, true, 1.0f, mark, gameLocal.time );
+		}
+	}
+	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_SABER_SCORCH entity=%d distance=%.2f point=%s material=%s\n", entityNumber,
+						  double( distance ), current.ToString( 2 ),
+						  collision != NULL ? collision->GetName( ) : "<none>" );
+	}
+}
+
 void rvWeaponJKXSaber::PresentContact( const idVec3 &base, const idVec3 &tip, const trace_t &solid, bool striking ) {
 	if ( gameLocal.time < nextContactTime ) {
 		return;
@@ -786,11 +888,6 @@ void rvWeaponJKXSaber::PresentContact( const idVec3 &base, const idVec3 &tip, co
 		const idVec4 tint  = flesh ? idVec4( 1, 0.35f, 0.24f, 1 ) : vec4_one;
 		gameLocal.PlayEffect( effect, hit.endpos, hit.c.normal.ToMat3( ), false, vec3_origin, false, false, EC_IGNORE,
 							  tint );
-	}
-	if ( worldImpact &&
-		 ( hit.c.material == NULL ||
-		   ( hit.c.material->AllowOverlays( ) && ( hit.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) == 0 ) ) ) {
-		gameLocal.ProjectDecal( hit.endpos, -hit.c.normal, 2.0f, true, 3.0f, "jkx/saber/scorch" );
 	}
 	const idSoundShader *sound = declManager->FindSound( worldImpact ? "jkx_saberhitwall" : "jkx_saberhit", false );
 	idAnimatedEntity	*hilt  = GetWorldModel( );

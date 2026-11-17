@@ -486,3 +486,12 @@ returns the legs to locomotion when the next move starts with movement input.
 A neutral attack looking more than 30 degrees up or down uses the overhead
 cut. Holding attack without directional input recovers before starting another
 strike. Outcast's target-selected attack directions remain a separate gap.
+
+Outcast's CG_CreateSaberMarks joins consecutive blade contacts on solid
+architecture. JKX now projects that path as a 2.6-unit-wide dark scorch. A
+pale hot core and a wider amber halo fade to transparent over six seconds
+as the dark mark fades in. The projector
+clips against world surfaces and inline brush models and restarts the path
+at a break in contact or a sharp
+change of surface. In Kejim Post, the path was visible on a world wall and
+a separate door brush after the glow cooled.
