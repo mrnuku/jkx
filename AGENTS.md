@@ -68,6 +68,14 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Use `.tmp/` directory in repository for any temporary files required for tasks.
 - Always consider cross-platform compatibility for any changes.
 
+**JKX Names and Class Ownership**
+- All mod-owned classes use the `jkx` prefix: `jkxSaberDuelist`, `jkxWeaponSaber`, `jkxMouseDroid`. Do not use `idJKX`, `rvJKX`, `rvWeaponJKX`, or `idTarget_JKX`. Preserve inherited SDK and converter class names.
+- Give every mod-owned class a separate neutral-named header and implementation in its existing subsystem folder, for example `ai/SaberDuelist.h/.cpp`. Extract mod classes from shared SDK files; do not rename inherited SDK files.
+- Prefer verified retail JK2 names for runtime variables, commands, cvars, entity keys and authored animation names. Otherwise use descriptive names without redundant JKX branding, retaining meaningful native prefixes such as `r_`, `g_` and `cg_`.
+- Keep `fs_game jkx`, `jkx.pk4`, shared `jkx/` asset namespaces and localization identity. Use plain entity names such as `luke`, title-qualified asset paths under `jk2/` and `jk3/`, and unbranded asset leaf names. Detect case-insensitive path and declaration collisions before publishing.
+- The converter command is `jkxQ3Convert`; converter classes and namespaces remain unchanged. Update active runtime, converter, scripts, tests, packaging and documentation references together. Do not retain obsolete-name aliases or add save migration for this refactor.
+- Preserve provenance through separate structural extraction/move and naming commits. Review Git rename/copy detection and blame; do not rewrite existing commit history or combine unrelated behavior changes with mechanical moves.
+
 **JKX Rebuild: C/C++ Style**
 - Prefer `idLexer` for parsing standalone text definitions. Reuse an existing `idParser` path when the format relies on its preprocessing or expression handling.
 - Follow the root `.clang-format` and `docs/dev/cpp-style.md` for new and rebuilt JKX C/C++ code. Use clang-format 22.x (initial qualification: 22.1.3); validate profile compatibility before changing major versions.
