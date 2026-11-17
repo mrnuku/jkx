@@ -1848,6 +1848,9 @@ idProjectile::DefaultDamageEffect
 =================
 */
 void idProjectile::DefaultDamageEffect( const trace_t &tr, const idVec3 &velocity, const char *damageDefName ) {
+	if ( spawnArgs.GetBool( "detonate_fx_only" ) ) {
+		return;
+	}
 	idEntity* ent;
 	idMat3	  axis;
 	ent = gameLocal.entities[ tr.c.entityNum ];	
@@ -2008,7 +2011,18 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 	StopSound( SND_CHANNEL_BODY, false );
 	StartSound( sndExplode, SND_CHANNEL_BODY, 0, false, NULL );
 
-	if ( showExplodeFX ) {
+	if ( spawnArgs.GetBool( "detonate_fx_only" ) ) {
+		idVec3	  outward	 = collision != NULL ? collision->c.normal : -physicsObj.GetGravityNormal( );
+		const int deployment = spawnArgs.GetInt( "jkx_deploy" );
+		if ( collision == NULL && state == STUCK && deployment != 0 ) {
+			// Trip mines mount along local X and DetPacks rest on local Z.
+			outward = physicsObj.GetAxis( )[ deployment == 1 ? 0 : 2 ];
+		}
+		if ( outward.Normalize( ) == 0.0f ) {
+			outward.Set( 0.0f, 0.0f, 1.0f );
+		}
+		PlayDetonateEffect( endpos + outward * 4.0f, outward.ToMat3( ) );
+	} else if ( showExplodeFX ) {
 		idVec3 fxDir;
 		if ( physicsObj.GetGravityNormal( ) != vec3_zero ) {
 			fxDir = -physicsObj.GetGravityNormal( );
@@ -2144,7 +2158,7 @@ void idProjectile::PlayDetonateEffect( const idVec3& origin, const idMat3& axis 
 	G_ClassicExplosionFlash( spawnArgs, origin );
 // openQ4 END
 
-	if( physicsObj.HasGroundContacts() ) {
+	if ( !spawnArgs.GetBool( "detonate_fx_only" ) && physicsObj.HasGroundContacts( ) ) {
 		if ( spawnArgs.GetBool( "detonateTestGroundMaterial" ) ) {
 			trace_t tr;
 			idVec3 down;
