@@ -10659,8 +10659,8 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		int			count;
 	};
 
-	// The Raven torso-to-weapon mapping uses frame 0 for ready, frames 1–6
-	// for firing, 6–10 for dropping and 11–14 for raising.
+	// The Raven torso-to-weapon mapping uses frame 0 for ready, frames 1â€“6
+	// for firing, 6â€“10 for dropping and 11â€“14 for raising.
 	const clip_t clips[]   = { { va( "models/jk2/%s_idle.md5anim", stem ), 0, 1 },
 							   { va( "models/jk2/%s_fire.md5anim", stem ), 1, 6 },
 							   { va( "models/jk2/%s_putaway.md5anim", stem ), 6, 5 },
@@ -16728,20 +16728,22 @@ static void ExportJK2SaberContacts( const char *base ) {
 	common->Warning( "q3Convert: could not export JK2 saber contact sounds" );
 }
 
-static void ExportJK2Tavion( const char *base ) {
-	const char	   *model	 = "models/players/tavion/model.glm";
-	const char	   *skin	 = "models/players/tavion/model_default.skin";
+static void ExportJK2Duelist( const char *base, bool luke ) {
+	const char	   *actor	 = luke ? "luke" : "tavion";
+	const idStr		stem	 = idStr( "jkx_" ) + actor;
+	const idStr		model	 = idStr( "models/players/" ) + actor + "/model.glm";
+	const idStr		skin	 = idStr( "models/players/" ) + actor + "/model_default.skin";
 	const char	   *skeleton = "models/players/_humanoid/_humanoid.gla";
 	assetSet_t		assets;
 	idStr			joint;
 	ravenRigidTag_t hand;
-	if ( !OpenSources( base, assets ) || !ReadJK2SaberTag( assets, model, "*r_hand", joint, hand ) ) {
-		common->Warning( "q3Convert: missing Tavion's retail saber hand tag" );
+	if ( !OpenSources( base, assets ) || !ReadJK2SaberTag( assets, model.c_str( ), "*r_hand", joint, hand ) ) {
+		common->Warning( "q3Convert: missing the retail saber hand tag for %s", actor );
 		return;
 	}
 	idList<idStr> owned;
-	ExportSkeletal( base, model, skeleton, "jkx_tavion", NULL, NULL, skin, 0.0f, false, &owned, NULL, NULL, NULL, 1,
-					false, NULL, true );
+	ExportSkeletal( base, model.c_str( ), skeleton, stem.c_str( ), NULL, NULL, skin.c_str( ), 0.0f, false, &owned, NULL,
+					NULL, NULL, 1, false, NULL, true );
 	if ( owned.Num( ) == 0 ) {
 		return;
 	}
@@ -16757,26 +16759,32 @@ static void ExportJK2Tavion( const char *base ) {
 									{ "run", "BOTH_RUN2", 200.0f },
 									{ "pain", "BOTH_PAIN1", 0.0f },
 									{ "death", "BOTH_DEATH1", 0.0f } };
-	idStr definition			= "model jkx_tavion_model\n{\nmesh models/jk2/jkx_tavion.md5mesh\noffset ( 0 0 24 )\n";
+	idStr				definition =
+		va( "model %s_model\n{\nmesh models/jk2/%s.md5mesh\noffset ( 0 0 24 )\n", stem.c_str( ), stem.c_str( ) );
 	AppendJK2ActorChannels( definition, true );
 	bool success = true;
 	for ( const gait_t &gait : gaits ) {
-		const idStr stem   = idStr( "jkx_tavion_" ) + gait.alias;
+		const idStr clipStem = stem + "_" + gait.alias;
 		const int	before = owned.Num( );
-		ExportSkeletal( base, model, skeleton, stem, NULL, gait.clip, NULL, gait.speed, false, &owned, NULL, NULL, NULL,
-						1, false, NULL, true );
+		ExportSkeletal( base, model.c_str( ), skeleton, clipStem.c_str( ), NULL, gait.clip, NULL, gait.speed, false,
+						&owned, NULL, NULL, NULL, 1, false, NULL, true );
 		if ( before == owned.Num( ) ) {
 			success = false;
 			break;
 		}
-		definition += va( "anim %s models/jk2/%s.md5anim\n", gait.alias, stem.c_str( ) );
+		definition += va( "anim %s models/jk2/%s.md5anim\n", gait.alias, clipStem.c_str( ) );
 	}
-	definition += "}\nentityDef jkx_tavion\n{\n"
-				  "\"spawnclass\" \"idJKXTavion\"\n\"model\" \"jkx_tavion_model\"\n\"health\" \"300\"\n"
-				  "\"team\" \"1\"\n\"fov\" \"160\"\n\"turn_rate\" \"120\"\n\"use_aas\" \"aas32\"\n"
+	definition += va( "}\nentityDef %s\n{\n\"inherit\" \"jkx_humanoid_death\"\n"
+					  "\"spawnclass\" \"idJKXSaberDuelist\"\n\"model\" \"%s_model\"\n"
+					  "\"health\" \"%d\"\n\"team\" \"%d\"\n\"turn_rate\" \"%d\"\n"
+					  "\"jkx_saber_style\" \"%d\"\n\"jkx_saber_butterfly\" \"%d\"\n"
+					  "\"jkx_saber_tint\" \"%s\"\n\"def_saber_damage\" \"jkx_damage_%s_saber\"\n",
+					  stem.c_str( ), stem.c_str( ), luke ? 200 : 300, luke ? 0 : 1, luke ? 140 : 120, luke ? 0 : 5,
+					  luke ? 0 : 1, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
+	definition += "\"fov\" \"160\"\n\"use_aas\" \"aas32\"\n"
 				  "\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n\"melee_range\" \"76\"\n"
-				  "\"attackRange\" \"0 76\"\n\"tactical_rush\" \"1\"\n\"eye_height\" \"54\"\n\"jkx_saber_equipped\" "
-				  "\"1\"\n\"snd_swing\" \"jkx_saber_swing\"\n"
+				  "\"attackRange\" \"0 76\"\n\"tactical_rush\" \"1\"\n\"eye_height\" \"54\"\n"
+				  "\"jkx_saber_equipped\" \"1\"\n\"snd_swing\" \"jkx_saber_swing\"\n"
 				  "\"snd_saber_block\" \"jkx_saber_block\"\n\"snd_saber_on\" \"jkx_saber_on\"\n";
 	definition += va( "\"jkx_saber_hand\" \"%s\"\n", joint.c_str( ) );
 	definition += va( "\"jkx_saber_hand_origin\" \"%.9g %.9g %.9g\"\n", double( hand.origin[ 0 ] ),
@@ -16786,19 +16794,23 @@ static void ExportJK2Tavion( const char *base ) {
 		definition += va( "%s%.9g %.9g %.9g", row == 0 ? "" : " ", double( hand.axis[ row ][ 0 ] ),
 						  double( hand.axis[ row ][ 1 ] ), double( hand.axis[ row ][ 2 ] ) );
 	}
-	definition += "\"\n}\nentityDef jkx_player_pit\n{\n\"inherit\" \"jkx_player_kyle_saber\"\n"
-				  "\"weapon_bits\" \"4\"\n\"current_weapon\" \"2\"\n"
-				  "\"jkx_saber_offense\" \"3\"\n\"jkx_saber_defense\" \"3\"\n"
-				  "\"jkx_force_jump_level\" \"3\"\n}\n"
-				  "entityDef jkx_damage_tavion_saber\n{\n\"damage\" \"30\"\n\"jkx_saber_melee\" \"1\"\n}\n";
-	if ( success && PublishGeneratedFile( "def/jkx_tavion.def", definition.c_str( ), definition.Length( ) ) ) {
-		common->Printf( "q3Convert: exported Tavion and her retail attack library\n" );
+	definition +=
+		va( "\"\n}\nentityDef jkx_damage_%s_saber\n{\n\"damage\" \"30\"\n\"jkx_saber_melee\" \"1\"\n}\n", actor );
+	if ( !luke ) {
+		definition += "entityDef jkx_player_pit\n{\n\"inherit\" \"jkx_player_kyle_saber\"\n"
+					  "\"weapon_bits\" \"4\"\n\"current_weapon\" \"2\"\n"
+					  "\"jkx_saber_offense\" \"3\"\n\"jkx_saber_defense\" \"3\"\n"
+					  "\"jkx_force_jump_level\" \"3\"\n}\n";
+	}
+	const idStr output = idStr( "def/" ) + stem + ".def";
+	if ( success && PublishGeneratedFile( output.c_str( ), definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported %s and the retail attack library\n", actor );
 		return;
 	}
 	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
 		fileSystem->RemoveFileChecked( owned[ i ].c_str( ) );
 	}
-	common->Warning( "q3Convert: Tavion export failed" );
+	common->Warning( "q3Convert: %s export failed", actor );
 }
 
 static void ExportJK2PlayerSaber( const char *base ) {
@@ -18793,9 +18805,12 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_BATON );
 		return;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-tavion" ) == 0 ) {
-		ExportJK2Tavion( args.Argv( 2 ) );
-		return;
+	if ( args.Argc( ) == 3 ) {
+		const bool luke = idStr::Icmp( args.Argv( 1 ), "jk2-luke" ) == 0;
+		if ( luke || idStr::Icmp( args.Argv( 1 ), "jk2-tavion" ) == 0 ) {
+			ExportJK2Duelist( args.Argv( 2 ), luke );
+			return;
+		}
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-baton" ) == 0 ) {
 		ExportJK2PlayerBaton( args.Argv( 2 ) );

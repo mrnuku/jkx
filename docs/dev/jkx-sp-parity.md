@@ -599,3 +599,24 @@ or teleport. Kyle fires one Bryar shot and switches back to his lit saber.
 Tavion deflects the shot, lands on the ledge, tracks Kyle and kills him. The
 12-second capture includes the native third-person death camera at 1080p and
 30 FPS. The capture itself stays local.
+
+### Luke versus Tavion
+
+`q3Convert jk2-luke <retail-base>` exports Luke's retail model, default skin,
+hand attachment and full 989-clip humanoid table. The converter shares the
+animation library with Tavion. Luke uses his authored green saber, player
+team, 200 health, walk and run speeds, and turn rate. Spawn him on the arena
+floor with `spawn jkx_luke` in a cheat-enabled Pit session.
+
+Luke and Tavion use the same native duelist controller on opposing teams.
+Luke selects from Outcast's three regular saber styles. The current selection
+is randomized per attack. Tavion retains her dedicated level-five set. A
+Release spectator run spawned Luke on the arena floor and recorded both NPCs
+landing saber hits and parrying before Tavion defeated Luke. Luke's broader
+Force behavior and Outcast's style-switching heuristics remain open.
+
+Both converted duelists inherit the existing JKX humanoid death definition.
+Luke stayed in the arena after Tavion's killing strike. A separate diagnostic
+then applied lethal damage to Tavion. Both completed their retail death clip,
+entered ragdoll from frame 40, and remained visible. The largest joint-position
+change measured at either handoff was 0.233 units.
