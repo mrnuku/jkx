@@ -1,0 +1,41 @@
+#pragma once
+
+class idJKXSentry : public idAI {
+public:
+	CLASS_PROTOTYPE( idJKXSentry );
+
+	void Spawn( );
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+	void Think( ) override;
+	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+				 float damageScale, int location ) override;
+
+protected:
+	bool CheckActions( ) override {
+		return false;
+	}
+
+	void OnDeath( ) override;
+
+private:
+	enum phase_t {
+		SHIELDED,
+		POWERUP,
+		BURST,
+		EXPOSED
+	};
+
+	void SetPhase( phase_t next, int duration );
+	void PlayClip( const char *name, bool loop );
+	bool FireBolt( idActor &target );
+	void ResolveMuzzles( );
+
+	phase_t		  phase		 = SHIELDED;
+	int			  nextAction = 0;
+	int			  burstShots = 0;
+	int			  totalShots = 0;
+	int			  skill		 = 1;
+	jointHandle_t muzzleJoints[ 3 ];
+	idVec3		  muzzleOffsets[ 3 ];
+};

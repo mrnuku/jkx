@@ -1,26 +1,12 @@
-// Copyright (C) 2026 DarkMatter Productions
 #include "../Game_local.h"
 #include "../Projectile.h"
+#include "Probe.h"
+
+// Copyright (C) 2026 DarkMatter Productions
 
 // Raven/OpenJK AI_ImperialProbe.cpp and NPC_spawn.cpp at 260c59c2907187af555a676fe0cc798893bf7757.
 // Source behavior attribution: Raven Software, Activision and OpenJK contributors.
-class idJKXProbe : public idAI {
-public:
-	CLASS_PROTOTYPE( idJKXProbe );
 
-	void Spawn( );
-	void Think( ) override;
-	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
-
-protected:
-	bool CheckActions( ) override;
-	void OnEnemyChange( idEntity *oldEnemy ) override;
-	void OnDeath( ) override;
-
-private:
-	void SetFlightClip( const char *clip );
-	bool FireBolt( idActor &target, int skill );
-};
 
 CLASS_DECLARATION( idAI, idJKXProbe )
 END_CLASS

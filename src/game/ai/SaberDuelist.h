@@ -1,0 +1,99 @@
+#include "../weapon/JKXSaberBlade.h"
+#pragma once
+
+class idJKXSaberDuelist : public idAI {
+public:
+	CLASS_PROTOTYPE( idJKXSaberDuelist );
+
+	~idJKXSaberDuelist( ) override;
+	void Spawn( );
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+	void Think( ) override;
+	bool TryJKXSaberMeleeParry( idActor &attacker ) override;
+	bool TryJKXSaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
+							   idVec3 &outgoing ) override;
+
+protected:
+	void OnDeath( ) override;
+
+private:
+	enum phase_t {
+		READY,
+		WINDUP,
+		STRIKE,
+		RECOVER,
+		BUTTERFLY,
+		JUMP_CHASE,
+		FORCE_CAST,
+		SABER_FLIGHT
+	};
+
+	struct move_t {
+		const char *start;
+		const char *attack;
+		const char *recover;
+		const char *bounce;
+	};
+
+	static const move_t moves[];
+
+	enum forcePower_t {
+		FORCE_PUSH,
+		FORCE_PULL,
+		FORCE_SPEED,
+		FORCE_GRIP,
+		FORCE_LIGHTNING,
+		FORCE_SABER_THROW,
+		FORCE_POWER_COUNT
+	};
+
+	struct forceMove_t {
+		const char *rankKey;
+		const char *cue;
+		const char *clip;
+		float		minRange;
+		float		maxRange;
+		int			cost;
+	};
+
+	static const forceMove_t forceMoves[ FORCE_POWER_COUNT ];
+	bool StartPhase( phase_t phase, const char *clip, bool loop = false );
+	void TryForcePower( );
+	bool StartForcePower( forcePower_t power, idActor &target, int rank );
+	void UpdateForcePower( );
+	void EndForceChannel( bool playRelease );
+	bool ForceTrace( const idActor &target, float range ) const;
+	void UpdateThrownSaber( );
+	void ClearThrownSaber( );
+	void PresentBlade( const idVec3 &base, const idVec3 &tip, bool showTip );
+	bool StartMove( phase_t phase, const char *pattern );
+	bool CanStrike( const idEntity &target ) const;
+	void TryAttack( );
+	void TryJumpChase( );
+	void UpdatePhase( );
+	void UpdateBlade( );
+	bool ReadBlade( idVec3 &base, trace_t &trace );
+
+	struct sweep_t {
+		idJKXSaberDuelist &owner;
+		bool operator( )( const idVec3 &base, const idVec3 &tip ) const;
+	};
+
+	idEntityPtr<idAnimatedEntity> hilt;
+	idEntityPtr<idEntity>		  rangedThreat;
+	qhandle_t					  forceArcHandle						 = -1;
+	qhandle_t					  thrownHiltHandle						 = -1;
+	qhandle_t					  bladeHandles[ jkx::SABER_BLADE_PARTS ] = { -1, -1, -1, -1 };
+	phase_t						  phase									 = READY;
+	int							  moveIndex								 = 0;
+	int							  attackStyle							 = 5;
+	int							  phaseStart							 = 0;
+	int							  phaseEnd								 = 0;
+	int							  nextAttack							 = 0;
+	bool						  counter								 = false;
+	bool						  hit									 = false;
+	bool						  previousBlade							 = false;
+	idVec3						  oldBase								 = vec3_origin;
+	idVec3						  oldTip								 = vec3_origin;
+};
