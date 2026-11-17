@@ -533,3 +533,11 @@ prongs retain both of Outcast's additive scrolling field layers. Native
 material conversion approximates the source spatial turbulence with
 animated UV scroll. The staged Kejim Post build showed the field in idle
 and the pieces opening during the strike before returning to ready.
+
+JKX rockets, thermal detonators, player trip mines, DetPacks and flechette
+grenades play the native Q4 medium surface explosion used on Kejim's
+explosive crates. Their projectile definitions request the burst at
+detonation. Contact placement and bounces leave it quiet. The Kejim Post
+Release checks recorded one burst per rocket, detonator, mine and pack,
+and two for the flechette pair when their individual fuses expired. The
+standard and alternate rocket shots hit the test door.
