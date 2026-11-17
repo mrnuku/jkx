@@ -525,3 +525,11 @@ and damage paths, including hits between sampled swing poses. Kejim Post
 checks covered a stormtrooper
 and a turret. With particle-count variation disabled, the expanded burst
 produced 7 streaks and 40 small embers on the stormtrooper.
+
+The Outcast first-person stun baton attaches three separate pieces to
+the hand model's barrel tags. The converter binds each piece to its
+original track in the native idle, attack, raise and putaway clips. The
+prongs retain both of Outcast's additive scrolling field layers. Native
+material conversion approximates the source spatial turbulence with
+animated UV scroll. The staged Kejim Post build showed the field in idle
+and the pieces opening during the strike before returning to ready.

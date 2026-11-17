@@ -4249,6 +4249,7 @@ The Repeater's primary shot leaves a brief spark at the point of impact.
 Impact marks glow hot, cool into dark scorch marks, and then fade away.
 A fully charged Bryar shot throws twice as many sparks on impact.
 Saber hits on characters and props scatter long sparks and small embers.
+The first-person stun baton shows its moving strike parts and electric field.
 Jan uses her E-11 alternate-fire burst at the Kejim Post entrance door.
 Kejim's mission panel opens with Tab or M, shows the original clearance
 pictures and localized objectives, and remembers objective progress in saves.

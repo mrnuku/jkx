@@ -10690,6 +10690,32 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		common->Warning( "q3Convert: invalid tagged weapon mesh, muzzle tag or 15-frame hand track" );
 		return false;
 	}
+	// Raven attaches each baton piece directly to an independently animated hand tag.
+	static const char *const batonJoints[] = { "tag_barrel", "tag_barrel2", "tag_barrel3" };
+	static const char *const batonModels[] = { "models/weapons2/stun_baton/baton_barrel.md3",
+											   "models/weapons2/stun_baton/baton_barrel2.md3",
+											   "models/weapons2/stun_baton/baton_barrel3.md3" };
+	constexpr int			 maxParts	   = sizeof( batonJoints ) / sizeof( batonJoints[ 0 ] );
+	const int				 partCount	   = profile == JK2_VIEW_BATON ? maxParts : 0;
+	idList<md3TagPose_t>	 partPoses[ maxParts ];
+	md3WeaponPart_t			 parts[ maxParts ];
+	for ( int part = 0; part < partCount; ++part ) {
+		if ( !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), batonJoints[ part ], true, limits, partPoses[ part ] ) ||
+			 partPoses[ part ].Num( ) != weapon.Num( ) ) {
+			common->Warning( "q3Convert: invalid stun baton hand track '%s'", batonJoints[ part ] );
+			return false;
+		}
+		parts[ part ] = { batonJoints[ part ], partPoses[ part ].Ptr( ) };
+	}
+	for ( int part = 0; part < partCount; ++part ) {
+		idList<surfaceMesh_t> partMesh;
+		if ( !assets.Find( batonModels[ part ], reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+			 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, partMesh ) || partMesh.Num( ) != 1 ) {
+			common->Warning( "q3Convert: invalid stun baton piece '%s'", batonModels[ part ] );
+			return false;
+		}
+		meshes.Append( partMesh[ 0 ] );
+	}
 	if ( profile == JK2_VIEW_DISRUPTOR ) {
 		idList<surfaceMesh_t> barrel;
 		if ( !assets.Find( "models/weapons2/disruptor/disruptor_barrel.md3", reference ) ||
@@ -10703,6 +10729,9 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 	}
 	uint64_t held = uint64_t( meshes.NumAllocated( ) ) * sizeof( surfaceMesh_t ) + uint64_t( bytes.NumAllocated( ) ) +
 					uint64_t( flash.NumAllocated( ) + weapon.NumAllocated( ) ) * sizeof( md3TagPose_t );
+	for ( int part = 0; part < partCount; ++part ) {
+		held += uint64_t( partPoses[ part ].NumAllocated( ) ) * sizeof( md3TagPose_t );
+	}
 	for ( int i = 0; i < meshes.Num( ); ++i ) {
 		const surfaceMesh_t &mesh = meshes[ i ];
 		held += uint64_t( mesh.vertices.NumAllocated( ) ) * sizeof( meshVertex_t ) +
@@ -10721,7 +10750,7 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		BindStaticMd3Materials( assets, meshes, stem, held, native, materials, owned, work, outputBudget, NULL ) &&
 		materials.Num( ) == meshes.Num( ) &&
 		WriteMd5TaggedWeaponMesh( generated, meshes.Ptr( ), meshes.Num( ), materials.Ptr( ), weapon[ 0 ], flash[ 0 ],
-								  limits ) &&
+								  limits, parts, partCount ) &&
 		PublishGeneratedFile( meshPath, generated.GetDataPtr( ), generated.Length( ) );
 	if ( success ) {
 		owned.Append( meshPath );
@@ -10731,8 +10760,11 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 			break;
 		}
 		generated.Clear( false );
+		for ( int part = 0; part < partCount; ++part ) {
+			parts[ part ].poses = partPoses[ part ].Ptr( ) + clip.first;
+		}
 		success = WriteMd5TaggedWeaponAnim( generated, meshes.Ptr( ), meshes.Num( ), weapon.Ptr( ) + clip.first,
-											clip.count, flash[ 0 ], 20, limits ) &&
+											clip.count, flash[ 0 ], 20, limits, parts, partCount ) &&
 				  PublishGeneratedFile( clip.path, generated.GetDataPtr( ), generated.Length( ) );
 		if ( success ) {
 			owned.Append( clip.path );
@@ -10749,7 +10781,9 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 			}
 			bundle->Append( defPath );
 		}
-		common->Printf( "q3Convert: exported %s mesh, 15 retail hand poses and tag_flash\n", stem );
+		common->Printf(
+			"q3Convert: exported %s mesh, 15 retail hand poses, tag_flash and %d independently animated pieces\n", stem,
+			partCount );
 		return true;
 	}
 	for ( int index = owned.Num( ) - 1; index >= 0; --index ) {
@@ -18678,6 +18712,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2PlayerRepeater( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-baton-view" ) == 0 ) {
+		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_BATON );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-baton" ) == 0 ) {
 		ExportJK2PlayerBaton( args.Argv( 2 ) );
 		return;
@@ -19225,6 +19263,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "q3Convert jk2-player-bryar <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-e11 <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-baton <retail base directory>\n" );
+		common->Printf( "q3Convert jk2-baton-view <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-bowcaster <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-disruptor <retail base directory>\n" );
 		common->Printf( "q3Convert jk2-player-tripmine <retail base directory>\n" );
