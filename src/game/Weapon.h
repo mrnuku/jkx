@@ -232,7 +232,8 @@ public:
 
 	// Attack
 	bool				PerformAttack				( idVec3& muzzleOrigin, idMat3& muzzleAxis, float dmgPower );
-	void				LaunchProjectiles			( idDict& dict, const idVec3& muzzleOrigin, const idMat3& muzzleAxis, int num_projectiles, float spread, float fuseOffset, float power );
+	void LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, const idMat3 &muzzleAxis, int num_projectiles,
+							float spread, float fuseOffset, float power, float impactCharge );
 	void				Hitscan						( const idDict& dict, const idVec3& muzzleOrigin, const idMat3& muzzleAxis, int num_hitscans, float spread, float power );
 	void				AlertMonsters				( void );
 
@@ -320,7 +321,7 @@ public:
 	bool JKXUsesMetalBoltAmmo( ) const;
 	const char *JKXReserveKey( int &maximum ) const;
 	bool AttackWithAmmoCost( bool altAttack, int numAttacks, float spread, float fuseOffset, float power, int ammoCost,
-							 bool explicitAltFlash );
+							 bool explicitAltFlash, float impactCharge = 0.0f );
 
 	// Script state management
 	struct weaponStateFlags_s {

@@ -1,4 +1,4 @@
-effect effects/jkx/saber_contact
+effect effects/jkx_saber_contact
 {
 size 64
 spawner "contact"

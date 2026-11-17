@@ -43,6 +43,7 @@ void rvClientEffect::Init ( const idDecl *effect ) {
 	renderEffect.startTime	= -1.0f;
 	renderEffect.inConnectedArea = true;
 	renderEffect.referenceSoundHandle = -1;
+	renderEffect.attenuation		  = 1.0f;
 	// Keep effect color/brightness sane even on paths that defer/skip Play().
 	renderEffect.shaderParms[SHADERPARM_RED] = 1.0f;
 	renderEffect.shaderParms[SHADERPARM_GREEN] = 1.0f;
@@ -165,7 +166,6 @@ void rvClientEffect::Think ( void ) {
 		if( renderEffect.startTime >= 0.0f ) {
 			// Make sure our origins are all straight before starting the effect
 			UpdateBind();
-			renderEffect.attenuation = 1.0f;
 			
 			// if the rendereffect needs sound give it an emitter.
 			if( renderEffect.referenceSoundHandle <= 0 )	{ 

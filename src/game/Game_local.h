@@ -936,7 +936,7 @@ public:
 	void					RadiusPushClipModel( idEntity* inflictor, const idVec3 &origin, const float push, const idClipModel *clipModel );
 // RAVEN END
 
-	void JKXWallImpact( const idDict &attack, const trace_t &trace, bool hasEffect );
+	const idDecl *WeaponImpactEffect( const idDict &attack, const trace_t &trace, float &particleAttenuation );
 	void					ProjectDecal( const idVec3 &origin, const idVec3 &dir, float depth, bool parallel, float size, const char *material, float angle = 0 );
 // RAVEN BEGIN
 // ddynerman: multiple collision worlds

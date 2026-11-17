@@ -5,6 +5,28 @@
 
 namespace jkx {
 
+inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &target, const idVec3 &bladeDirection ) {
+	if ( contact.c.material != NULL && ( contact.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
+		return;
+	}
+	const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/jkx_saber_entity_sparks", false );
+	if ( effect == NULL ) {
+		return;
+	}
+	idVec3 normal = contact.c.normal;
+	if ( normal.Normalize( ) == 0.0f ) {
+		normal = -bladeDirection.ToNormal( );
+		if ( normal.LengthSqr( ) == 0.0f ) {
+			return;
+		}
+	}
+	const bool	 flesh = ( contact.c.material != NULL && contact.c.material->GetSurfaceType( ) == SURFTYPE_FLESH ) ||
+						 target.spawnArgs.GetBool( "bleed" );
+	const idVec4 tint  = flesh ? idVec4( 1.0f, 0.55f, 0.37f, 1.0f ) : vec4_one;
+	gameLocal.PlayEffect( effect, contact.c.point, normal.ToMat3( ), false, vec3_origin, false, false, EC_IMPACT,
+						  tint );
+}
+
 // The weapon owns this state and calls Sample once per authoritative frame
 // from the *flash socket on its bound world hilt. The damage window comes from
 // the length of the attack animation played by the weapon.
@@ -129,6 +151,7 @@ private:
 				swing.Cancel( );
 				return false;
 			}
+			PlaySaberEntitySparks( contact, *target, tip - base );
 			target->Damage( &owner, &owner, ( tip - base ).ToNormal( ), damage, damageScale, INVALID_JOINT );
 			return true;
 		}

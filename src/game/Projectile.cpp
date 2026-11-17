@@ -1876,14 +1876,18 @@ void idProjectile::DefaultDamageEffect( const trace_t &tr, const idVec3 &velocit
 		axis = tr.c.normal.ToMat3();
 	}
 
-	const idDecl *impact = gameLocal.GetEffect( spawnArgs, "fx_impact", tr.c.materialType );
-	gameLocal.JKXWallImpact( spawnArgs, tr, impact != NULL );
+	float		  particleAttenuation;
+	const idDecl *impact = gameLocal.WeaponImpactEffect( spawnArgs, tr, particleAttenuation );
 
 	// Play an impact effect on the entity that got hit
-	if ( ent->IsType( idMover::GetClassType ( ) ) ) {
-		ent->PlayEffect( impact, tr.c.point, axis, false, vec3_origin, true );
+	rvClientEffect *effect;
+	if ( ent->IsType( idMover::GetClassType( ) ) ) {
+		effect = ent->PlayEffect( impact, tr.c.point, axis, false, vec3_origin, true );
 	} else {
-		gameLocal.PlayEffect( impact, tr.c.point, axis, false, vec3_origin, true );
+		effect = gameLocal.PlayEffect( impact, tr.c.point, axis, false, vec3_origin, true );
+	}
+	if ( effect != NULL && particleAttenuation != 1.0f ) {
+		effect->Attenuate( particleAttenuation );
 	}
 }
 

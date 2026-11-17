@@ -495,3 +495,33 @@ clips against world surfaces and inline brush models and restarts the path
 at a break in contact or a sharp
 change of surface. In Kejim Post, the path was visible on a world wall and
 a separate door brush after the glow cooled.
+
+Outcast's Bryar primary and E-11 call the same blaster spark effect on wall
+hits. JKX combines a short contact fan with longer flying streaks and small embers. Turret
+and mounted-blaster impacts use the same spark family. The Repeater
+primary uses its own small contact spark. The effect can play on native
+door brushes and on invisible structural collision independently of decal
+eligibility. In the Kejim Post Release test, captures showed the Bryar
+and E-11 bursts on the same door. The log confirmed the Repeater contact
+effect and the existing rocket explosion at that door. Turret impacts,
+charged Bryar tiers and retail spark audio were outside this check.
+
+Weapon marks project onto the visible architecture through a shallow
+collision margin. A single decal carries the bright core, ember halo and
+char, with an eased three-second crossfade and an eased fade before the
+ten-second lifetime ends. Static door marks stay with the render model.
+The Kejim Post door capture uses an isolated test light to show the char
+on the dark panel.
+
+The Bryar adds wall-impact particles in direct proportion to its one-second
+charge, up to twice the normal count. The bolt carries the charge at release.
+In Kejim Post, a deterministic BSE count pass produced 22 particles uncharged,
+33 at half charge and 44 at full charge. A primary shot after full charge and
+an E-11 shot each still produced 22.
+
+The saber emits long streaks and small, motion-aligned flecks on entity hits.
+Both use a tapered filament texture. The effect uses the existing contact
+and damage paths, including hits between sampled swing poses. Kejim Post
+checks covered a stormtrooper
+and a turret. With particle-count variation disabled, the expanded burst
+produced 7 streaks and 40 small embers on the stormtrooper.

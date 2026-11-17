@@ -881,13 +881,14 @@ void rvWeaponJKXSaber::PresentContact( const idVec3 &base, const idVec3 &tip, co
 		hit.c.entityNum >= 0 && hit.c.entityNum < ENTITYNUM_WORLD ? gameLocal.entities[ hit.c.entityNum ] : NULL;
 	const bool	  actor		  = hitEntity != NULL && hitEntity->IsType( idActor::Type );
 	const bool	  worldImpact = !actor && ( hitEntity == NULL || !hitEntity->fl.takedamage );
-	const idDecl *effect	  = declManager->FindType( DECL_EFFECT, "effects/jkx/saber_contact.fx", false );
-	if ( effect != NULL ) {
-		const bool	 flesh = ( hit.c.material != NULL && hit.c.material->GetSurfaceType( ) == SURFTYPE_FLESH ) ||
-							 ( actor && hitEntity->spawnArgs.GetBool( "bleed" ) );
-		const idVec4 tint  = flesh ? idVec4( 1, 0.35f, 0.24f, 1 ) : vec4_one;
-		gameLocal.PlayEffect( effect, hit.endpos, hit.c.normal.ToMat3( ), false, vec3_origin, false, false, EC_IGNORE,
-							  tint );
+	if ( hitEntity != NULL ) {
+		// Damageable targets in a swing emit from the swept hit, including hits between poses.
+		if ( !swing.IsActive( ) || !hitEntity->fl.takedamage || contact.fraction >= 1.0f ) {
+			jkx::PlaySaberEntitySparks( hit, *hitEntity, tip - base );
+		}
+	} else {
+		const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/jkx_saber_contact", false );
+		gameLocal.PlayEffect( effect, hit.c.point, hit.c.normal.ToMat3( ) );
 	}
 	const idSoundShader *sound = declManager->FindSound( worldImpact ? "jkx_saberhitwall" : "jkx_saberhit", false );
 	idAnimatedEntity	*hilt  = GetWorldModel( );
