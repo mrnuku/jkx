@@ -6038,6 +6038,11 @@ and a packed source-grid writer remain open.
   structural scenes. Normal gameplay and mod-content packaging remain open.
   See [mod evidence](jkx-mod-separation.md).
 - [ ] **JKX-R05 - P1, incremental port rebuild.** Reintroduce converter,
+  Naming/class-layout follow-up: apply `docs/dev/jkx-naming.json`, extract all
+  mod-owned classes, adopt retail-first runtime names, refresh staged assets,
+  and validate Kejim Post/Pit without gameplay or lighting changes. Retain the
+  package/localization identity; incompatible JKX saves have no migration.
+
   gameplay and presentation in bounded reviewed components with explicit types,
   consistent formatting, diagnostics, builds and relevant behavior evidence.
   The rebuilt game module must contain no STL use in game-owned code; use the
