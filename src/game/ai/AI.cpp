@@ -782,20 +782,9 @@ void idAI::BindVoiceProfile( ) {
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return;
 	}
-	const char *const profiles[] = { "stormtrooper", "stofficer", "stcommander", "imperial", "jan" };
-	bool			  valid		 = false;
-	for ( const char *name : profiles ) {
-		if ( idStr::Cmp( profile, name ) == 0 ) {
-			valid = true;
-			break;
-		}
-	}
-	if ( !valid ) {
-		gameLocal.Warning( "JKX: unknown NPC voice profile '%s' on '%s'", profile, GetName( ) );
-		return;
-	}
 	const idDict *voice = gameLocal.FindEntityDefDict( va( "voice_%s", profile ), false );
 	if ( voice == NULL ) {
+		gameLocal.Warning( "JKX: unknown NPC voice profile '%s' on '%s'", profile, GetName( ) );
 		return;
 	}
 
@@ -805,16 +794,24 @@ void idAI::BindVoiceProfile( ) {
 	};
 
 	static const binding_t bindings[] = {
-		{ "pain100", "snd_pain_small" }, { "pain75", "snd_pain_medium" },	{ "pain50", "snd_pain_large" },
-		{ "pain25", "snd_pain_huge" },	 { "death", "snd_profile_death" },	{ "battle", "snd_battle" },
-		{ "falling", "snd_falling" },	 { "chase", "snd_chase" },			{ "cover", "snd_cover" },
-		{ "lost", "snd_lost" },			 { "suspicious", "snd_suspicious" } };
+		{ "pain100", "snd_pain_small" }, { "pain75", "snd_pain_medium" },	 { "pain50", "snd_pain_large" },
+		{ "pain25", "snd_pain_huge" },	 { "death", "snd_profile_death" },	 { "battle", "snd_battle" },
+		{ "falling", "snd_falling" },	 { "chase", "snd_chase" },			 { "cover", "snd_cover" },
+		{ "lost", "snd_lost" },			 { "suspicious", "snd_suspicious" }, { "taunt", "snd_taunt" },
+		{ "combat", "snd_combat" },		 { "deflect", "snd_deflect" },		 { "victory", "snd_victory" },
+		{ "pushed", "snd_pushed" },		 { "confuse", "snd_confuse" },		 { "jump", "snd_jump" },
+		{ "land", "snd_land" },			 { "choke", "snd_choke" },			 { "gasp", "snd_gasp" },
+		{ "pushfail", "snd_pushfail" } };
 	for ( const binding_t &binding : bindings ) {
 		const char *sound = voice->GetString( binding.cue );
 		if ( sound[ 0 ] != '\0' ) {
 			spawnArgs.Set( binding.key, sound );
 		}
 	}
+	spawnArgs.SetInt( "voice_debounce_min", voice->GetInt( "debounce_min", "10000" ) );
+	spawnArgs.SetInt( "voice_debounce_max", voice->GetInt( "debounce_max", "15000" ) );
+	spawnArgs.SetInt( "voice_team_debounce", voice->GetInt( "team_debounce", "4000" ) );
+	spawnArgs.Set( "voice_combat_chatter", voice->GetString( "combat_chatter" ) );
 	spawnArgs.SetBool( "voice_ready", true );
 }
 
@@ -841,8 +838,12 @@ void idAI::PlayCombatVoice( const char *cue ) {
 	}
 	int length = 0;
 	if ( StartSound( key.c_str( ), SND_CHANNEL_VOICE, SSF_IS_VO, false, &length ) && length > 0 ) {
-		spawnArgs.SetInt( "voice_next", gameLocal.time + 10000 + gameLocal.random.RandomInt( 5001 ) );
-		gameLocal.world->spawnArgs.SetInt( teamKey.c_str( ), gameLocal.time + Max( 4000, length ) );
+		const int minimum = Max( 1000, spawnArgs.GetInt( "voice_debounce_min", "10000" ) );
+		const int maximum = Max( minimum, spawnArgs.GetInt( "voice_debounce_max", "15000" ) );
+		spawnArgs.SetInt( "voice_next",
+						  gameLocal.time + minimum + gameLocal.random.RandomInt( maximum - minimum + 1 ) );
+		gameLocal.world->spawnArgs.SetInt(
+			teamKey.c_str( ), gameLocal.time + Max( spawnArgs.GetInt( "voice_team_debounce", "4000" ), length ) );
 		spawnArgs.SetInt( "voice_count", spawnArgs.GetInt( "voice_count" ) + 1 );
 		if ( cvarSystem->GetCVarBool( "developer" ) ) {
 			gameLocal.Printf( "JKX_COMBAT_VOICE %s %s %s %d\n", GetName( ), cue, spawnArgs.GetString( key.c_str( ) ),
@@ -2639,9 +2640,14 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 			gameLocal.Warning( "JKX_DEATH_ANIMATION_UNAVAILABLE on '%s' (clip '%s')", GetName( ), authoredDeath );
 		}
 	}
+	int		   deathVoiceLength = 0;
 	const bool profileDeath = spawnArgs.GetBool( "voice_ready" ) && !IsHidden( ) && !cinematic &&
 							  !spawnArgs.MatchPrefix( "lipsync_death" ) &&
-							  StartSound( "snd_profile_death", SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
+							  StartSound( "snd_profile_death", SND_CHANNEL_VOICE, SSF_IS_VO, false, &deathVoiceLength );
+	if ( profileDeath && developer.GetBool( ) ) {
+		gameLocal.Printf( "JKX_DEATH_VOICE %s %s %d\n", GetName( ), spawnArgs.GetString( "snd_profile_death" ),
+						  deathVoiceLength );
+	}
 	if ( deathAnim != 0 ) {
 		spawnArgs.SetInt( "death_anim_index", deathAnim );
 		if ( !profileDeath ) {
@@ -2938,6 +2944,9 @@ void idAI::ClearEnemy( bool dead ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
 
+	if ( dead ) {
+		PlayCombatVoice( "victory" );
+	}
 	enemyNode.Remove();
 	enemy.ent			= NULL;
 	enemy.fl.dead		= dead;	
@@ -4195,7 +4204,9 @@ idAI::UpdateChatter
 void idAI::UpdateChatter ( void ) {
 	if ( spawnArgs.GetBool( "voice_ready" ) && aifl.awake ) {
 		if ( enemy.ent != NULL ) {
-			PlayCombatVoice( move.fl.crouching || IsBehindCover( ) ? "cover" : "chase" );
+			const char *fallback = move.fl.crouching || IsBehindCover( ) ? "cover" : "chase";
+			const char *cue		 = spawnArgs.GetString( "voice_combat_chatter" );
+			PlayCombatVoice( cue[ 0 ] != '\0' ? cue : fallback );
 		} else if ( combat.fl.aware && !spawnArgs.GetBool( "no_idle_chatter" ) ) {
 			PlayCombatVoice( "suspicious" );
 		}

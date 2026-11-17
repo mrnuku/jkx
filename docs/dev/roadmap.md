@@ -7795,6 +7795,10 @@ and a packed source-grid writer remain open.
   Pit now provides a standalone native duel against Tavion. Pursuit and
   level-five strikes passed the Release check. See the [Pit duel evidence](jkx-sp-parity.md#pit-and-tavion)
   for pending defense, Force, combo and save checks.
+  Tavion and Luke now bind retail voice profiles, including taunts, pain and
+  death samples. Windowed Pit checks confirmed both taunts and death playback;
+  generic soldier chase chatter no longer starves duelist taunts. Exact Jedi
+  speech-decision parity remains open; see the existing SP parity evidence.
   Frame-enabled usable brushes now run
   translated activation callbacks and dispatch their linked output. The
   Release fixture activated a panel twice and verified callback counts,
