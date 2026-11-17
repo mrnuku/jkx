@@ -875,7 +875,8 @@ bool WriteBespinDirectLights( idFile &entities, idFile &material, const bespinLi
 }
 
 static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, const pointLightBounds_t &bounds,
-								const lightProjector_t *projector, const char *lightPrefix, bool bakeOnly ) {
+								const lightProjector_t *projector, const char *lightPrefix, bool bakeOnly,
+								float exposure ) {
 	out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_light_" );
 	out.Integer( light.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -884,8 +885,13 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, 
 	out.Integer( light.style );
 	out.Text( "\"\n" );
 	out.VectorKey( "origin", bounds.trimmed ? bounds.origin : light.origin );
-	const float black[ 3 ] = { 0, 0, 0 };
-	out.VectorKey( "_color", light.subtractive ? black : light.timeZeroColor );
+	float color[ 3 ] = { };
+	if ( !light.subtractive ) {
+		for ( int component = 0; component < 3; ++component ) {
+			color[ component ] = light.timeZeroColor[ component ] * exposure;
+		}
+	}
+	out.VectorKey( "_color", color );
 	if ( light.subtractive ) {
 		out.Text( "\"q3_subtractive\" \"1\"\n" );
 	}
@@ -1038,8 +1044,11 @@ static bool WriteRetainedLights( const bspView_t &bsp, const bspModel_t &model, 
 		}
 		const bool bakeOnly =
 			settings.bakeOnlyPoints && light.targetEntity < 0 && !light.protectedSource && !light.zeroContribution;
+		// The test arena's six scale-4 bulbs were authored for a baked lightmap.
+		// Attenuate their native preview exposure while preserving the authored light positions.
+		const float exposure = settings.jk2TavionDuel ? 1.0f / 16.0f : 1.0f;
 		if ( !WriteRetainedLight( out, light, bounds, light.targetEntity >= 0 ? &projector : NULL,
-								  settings.surfaceLightPrefix, bakeOnly ) ) {
+								  settings.surfaceLightPrefix, bakeOnly, exposure ) ) {
 			return false;
 		}
 		++report.retainedLights;
@@ -1239,7 +1248,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n\"q3_source_model\" \"" );
 	out.Integer( modelIndex );
 	out.Text( "\"\n" );
-	if ( settings.jk2Campaign ) {
+	if ( settings.jk2Campaign || settings.jk2TavionDuel ) {
 		out.Text( "\"jkx_title\" \"jk2\"\n" );
 		if ( settings.jk2PlayerDefinition != NULL ) {
 			out.Text( "\"player\" \"" );
@@ -3100,6 +3109,34 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "}\n" );
 	}
 	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
+	if ( settings.jk2TavionDuel ) {
+		int tavion = -1;
+		for ( int i = 0; i < report.sourceEntities; ++i ) {
+			const entityString_t *name = settings.entities->Find( i, "classname" );
+			if ( name != NULL && settings.entities->Equal( *name, "NPC_Tavion" ) ) {
+				if ( tavion >= 0 ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
+				tavion = i;
+			}
+		}
+		float origin[ 3 ];
+		float angle = 0.0f;
+		bool  found;
+		if ( tavion < 0 || !settings.entities->Vector( tavion, "origin", origin, found ) || !found ||
+			 !settings.entities->Scalar( tavion, "angle", angle, found ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"jkx_tavion\"\n\"name\" \"tavion\"\n\"q3_source_entity\" \"" );
+		out.Integer( tavion );
+		out.Text( "\"\n\"angle\" \"" );
+		out.Scalar( angle );
+		out.Text( "\"\n" );
+		out.VectorKey( "origin", origin );
+		out.Text( "}\n" );
+	}
 	for ( int i = 0; i < settings.startCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
 			return false;

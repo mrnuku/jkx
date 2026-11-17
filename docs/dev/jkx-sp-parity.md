@@ -541,3 +541,61 @@ detonation. Contact placement and bounces leave it quiet. The Kejim Post
 Release checks recorded one burst per rocket, detonator, mine and pack,
 and two for the flechette pair when their individual fuses expired. The
 standard and alternate rocket shots hit the test door.
+
+## Pit and Tavion
+
+The retail `maps/pit.bsp` has one NPC, `NPC_Tavion` (source entity 5).
+JKX keeps Tavion's authored spawn and converts her retail model, skin, and
+saber attachment. The shared humanoid export contains all 989 authored clips.
+Outcast's `npcs.cfg`, `AI_Jedi.cpp`, `bg_pmove.cpp`, and `wp_saber.cpp` supply
+the movement settings, 300 health, red blade, and level-five saber sequences.
+The native encounter starts Kyle with an active saber loadout for duel testing.
+
+Convert the actor with `q3Convert jk2-tavion <retail-base>` and the arena with
+`q3Convert --namespace jk2 scene <pit.bsp> 0 pit <retail-base> inline-world`,
+then compile the staged map with `dmap shadowOpt 1 maps/jk2/pit`. The Release
+build compiled one render area and 446 reachable AAS32 areas without a leak.
+The Pit preview scales the six retained lamps to one sixteenth of the default
+native intensity to keep the authored scale-four lamps from washing out the
+arena. The encounter uses no newly baked grid.
+
+On the normal spawn route, Tavion pursued Kyle around the ring, played retail
+level-five windups, strikes, and recoveries, and registered swept blade hits.
+God mode prolonged that route. A separate close-range diagnostic with damage
+enabled recorded three 28-point hits. Parry ripostes and butterfly evasion
+have native paths and remain unqualified in game. Retail Force use, saber locks,
+directional combo chaining, and mid-duel save restoration remain open.
+
+Tavion shares Kyle's layered blade rendering, including the bright core and
+tip cap, with the red blade tint. A staged Release run in Pit captured both
+blades during level-five strikes and confirmed blade hits still register.
+
+Outcast enables automatic saber blocking by default. JKX's passive guard
+accepted only defense rank one, which excluded Pit's rank-three loadout.
+The staged Release check confirmed front parries, Tavion's authored level-five
+bounce animations, and a damaging hit after Kyle turned away. JKX still uses
+its native facing check and top-block pose. Outcast's directional block
+selection, blade collision volumes and saber locks remain open.
+
+Outcast's missile scan acquires the hostile shooter, activates Tavion's blade,
+and selects a block. A muted OpenJO ledge comparison also showed Tavion
+starting a pursuit jump after the Bryar shots. JKX handles the direct bolt
+before impact damage, selects an authored block clip, and sends the bolt back
+at its original speed. An elevated ranged threat can then trigger a checked
+jump to a nearby support surface using the native collision hull. JKX reacts
+at bolt contact and does not yet reproduce Outcast's pre-impact evasion scan
+or the difficulty-dependent reflection probabilities.
+In the staged Release rerun, the first Bryar bolt triggered Tavion and was
+reflected at 1,800 units per second. Tavion landed on Kyle's spawn ledge,
+224 units above her starting floor. One later shot dealt 14 damage during the
+sequence. Kyle fired from his authored spawn without movement input or a
+teleport. His position changed after Tavion reached him.
+
+Tavion's native windup and strike states now use the SDK's continuous enemy
+facing command. At the end of a windup, she checks the target's angle, melee
+range and line of sight before committing to the authored swing.
+The final Release capture starts on Kyle's normal ledge with no movement input
+or teleport. Kyle fires one Bryar shot and switches back to his lit saber.
+Tavion deflects the shot, lands on the ledge, tracks Kyle and kills him. The
+12-second capture includes the native third-person death camera at 1080p and
+30 FPS. The capture itself stays local.

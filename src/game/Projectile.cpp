@@ -1276,28 +1276,29 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		damageDefName = spawnArgs.GetString ( "def_damage" );
 	}
 
-	// The historical JKX saber guard redirects an incoming light bolt before
-	// any impact impulse, explosion or damage. Keep the normal bolt runtime.
-	if ( !gameLocal.isClient && canDamage && ent->IsType( idPlayer::GetClassType( ) ) &&
-		 IsType( idJKXBoltProjectile::GetClassType( ) ) && spawnArgs.GetBool( "jkx_shield_reflectable" ) &&
+	// Redirect direct bolts before impact, retaining explicit exclusions on the projectile.
+	const bool playerSaberGuard = ent->IsType( idPlayer::Type );
+	if ( !gameLocal.isClient && canDamage && IsType( idJKXBoltProjectile::Type ) &&
+		 spawnArgs.GetBool( "jkx_shield_reflectable", playerSaberGuard ? "0" : "1" ) &&
 		 spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' && spawnArgs.GetInt( "jkx_saber_reflections" ) < 16 ) {
 		const float	 speedSquared = velocity.LengthSqr( );
 		idVec3		 outgoing;
 		idClipModel *clipModel = physicsObj.GetClipModel( );
-		idPlayer	*guard	   = static_cast<idPlayer *>( ent );
 		if ( clipModel != NULL && speedSquared > 0.0f && speedSquared < idMath::INFINITY &&
-			 guard->TryJKXSaberGuard( dir, outgoing ) ) {
+			 ( ( playerSaberGuard && static_cast<idPlayer *>( ent )->TryJKXSaberGuard( dir, outgoing ) ) ||
+			   ( ent->IsType( idAI::Type ) &&
+				 static_cast<idAI *>( ent )->TryJKXSaberBoltParry( GetOwner( ), collision, dir, outgoing ) ) ) ) {
 			const idMat3 axis		 = outgoing.ToMat3( );
 			const idQuat orientation = axis.ToQuat( );
-			SetOwner( guard );
-			clipModel->SetOwner( guard );
+			SetOwner( ent );
+			clipModel->SetOwner( ent );
 			physicsObj.SetOrigin( collision.endpos + outgoing * CM_CLIP_EPSILON );
 			physicsObj.SetLinearVelocity( outgoing * idMath::Sqrt( speedSquared ) );
 			physicsObj.SetAxis( axis );
 			rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
 			spawnArgs.SetInt( "jkx_saber_reflections", spawnArgs.GetInt( "jkx_saber_reflections" ) + 1 );
 			if ( cvarSystem->GetCVarBool( "developer" ) ) {
-				gameLocal.Printf( "JKX_SABER_DEFLECT %s %s %.2f\n", GetName( ), guard->GetName( ),
+				gameLocal.Printf( "JKX_SABER_DEFLECT %s %s %.2f\n", GetName( ), ent->GetName( ),
 								  physicsObj.GetLinearVelocity( ).Length( ) );
 			}
 			return false;

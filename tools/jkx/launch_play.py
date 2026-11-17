@@ -20,7 +20,9 @@ CAMPAIGN_MAPS = {
 }
 CAMPAIGN_GRID_SUFFIXES = ("lightgrid", "lightgridpack")
 LEGACY_MAPS = {"bespin": "jkx/jk2/ffa_bespin", "lighting-lab": "jkx/labs/imperial_prefab_lab"}
+STANDALONE_JKX_MAPS = {"pit": "jk2/pit"}
 WRAPPERS = {
+    "Start-Pit.cmd": "pit",
     "Start-Kejim.cmd": "kejim",
     "Start-Bespin.cmd": "bespin",
     "Start-Lighting-Lab.cmd": "lighting-lab",
@@ -225,7 +227,7 @@ def generate_wrappers(destination: Path, overwrite: bool) -> list[str]:
 
 def launch_plan(args: argparse.Namespace) -> dict:
     campaign_map = args.mode in ("kejim", "base")
-    game = "jkx" if campaign_map or args.mode == "menu" else "baseoq4"
+    game = "jkx" if campaign_map or args.mode == "menu" or args.mode in STANDALONE_JKX_MAPS else "baseoq4"
     runtime = require_directory(args.runtime or ROOT / ".install")
     client_name, module_name = platform_filenames()
     client = require_file(runtime / client_name, runtime)
@@ -236,7 +238,7 @@ def launch_plan(args: argparse.Namespace) -> dict:
         raise ValueError("Select the retail Quake 4 installation with --q4")
     q4 = require_directory(args.q4)
     require_file(q4 / "q4base/pak001.pk4", q4)
-    profile_name = "kejim" if game == "jkx" else args.mode
+    profile_name = "kejim" if campaign_map or args.mode == "menu" else args.mode
     if args.mode in LEGACY_PROFILES:
         default_profile = SCRATCH / LEGACY_PROFILES[args.mode]
     else:
@@ -253,7 +255,7 @@ def launch_plan(args: argparse.Namespace) -> dict:
     writable_path(cache / game / "generated")
     save = find_quicksave(profile, game, args.quicksave) if args.quicksave else None
 
-    map_name = LEGACY_MAPS.get(args.mode)
+    map_name = STANDALONE_JKX_MAPS.get(args.mode) or LEGACY_MAPS.get(args.mode)
     base_path = q4
     if game == "jkx":
         require_file(runtime / "jkx/mod.json", runtime)
@@ -285,7 +287,8 @@ def launch_plan(args: argparse.Namespace) -> dict:
             create_overlay(overlay, q4, campaign)
         base_path = check_overlay(overlay, q4, campaign)
     elif map_name:
-        for suffix in ("map", "proc", "cm"):
+        suffixes = ("map", "proc", "cm", "aas32") if args.mode in STANDALONE_JKX_MAPS else ("map", "proc", "cm")
+        for suffix in suffixes:
             require_file(runtime / game / f"maps/{map_name}.{suffix}", runtime)
 
     if campaign_map:
@@ -360,7 +363,7 @@ def main() -> None:
         epilog="Use --validate-only to inspect paths and arguments before starting the game. "
         "To refresh existing Windows shortcuts explicitly, pass --generate-wrappers .install --overwrite-wrappers.",
     )
-    parser.add_argument("mode", nargs="?", default="kejim", choices=("kejim", "base", "menu", *LEGACY_MAPS))
+    parser.add_argument("mode", nargs="?", default="kejim", choices=("kejim", "base", "menu", *LEGACY_MAPS, *STANDALONE_JKX_MAPS))
     parser.add_argument("--q4", type=Path, default=DEFAULT_Q4, help="retail Quake 4 installation")
     parser.add_argument("--runtime", type=Path, help="existing staged runtime (default: .install)")
     parser.add_argument("--campaign-profile", type=Path, help="explicit alternate campaign conversion under .tmp/jkx/test-profiles")

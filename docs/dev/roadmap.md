@@ -7786,6 +7786,9 @@ and a packed source-grid writer remain open.
   The saber presentation update uses authored windups, strike transitions
   and returns across all three styles. See the [Kejim saber qualification](jkx-sp-parity.md#kejim-saber-combat-and-presentation)
   for the tested moves and remaining campaign and damage checks.
+  Pit now provides a standalone native duel against Tavion. Pursuit and
+  level-five strikes passed the Release check. See the [Pit duel evidence](jkx-sp-parity.md#pit-and-tavion)
+  for pending defense, Force, combo and save checks.
   Frame-enabled usable brushes now run
   translated activation callbacks and dispatch their linked output. The
   Release fixture activated a panel twice and verified callback counts,

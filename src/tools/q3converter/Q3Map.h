@@ -353,6 +353,7 @@ struct mapSettings_t {
 	bool					  groupPoints		 = false;
 	const mapScriptRunner_t	 *scriptRunners		 = NULL;
 	int						  scriptRunnerCount	 = 0;
+	bool						jk2TavionDuel		 = false;
 	bool					  jk2Campaign		 = false;
 };
 
