@@ -1,28 +1,17 @@
-// Copyright (C) 2026 DarkMatter Productions
 #include "../Game_local.h"
+#include "Interrogator.h"
+
+// Copyright (C) 2026 DarkMatter Productions
 
 // Raven/OpenJK AI_Interrogator.cpp and NPC_spawn.cpp at 260c59c2907187af555a676fe0cc798893bf7757.
 // Source behavior attribution: Raven Software, Activision and OpenJK contributors.
-class idJKXInterrogator : public idAI {
-public:
-	CLASS_PROTOTYPE( idJKXInterrogator );
 
-	void Spawn( );
-	void Think( ) override;
 
-protected:
-	bool CheckActions( ) override;
-	void OnEnemyChange( idEntity *oldEnemy ) override;
-	void OnDeath( ) override;
+static const float JKX_INTERROGATOR_REACH = 64.0f;
 
-private:
-	void SeekEnemy( const idVec3 &origin, idEntity &target, const idVec3 &targetOrigin, bool inRange );
-};
 
 CLASS_DECLARATION( idAI, idJKXInterrogator )
 END_CLASS
-
-static const float JKX_INTERROGATOR_REACH = 64.0f;
 
 void idJKXInterrogator::Spawn( ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||

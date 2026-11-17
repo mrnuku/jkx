@@ -10,11 +10,11 @@
       "implementation": "src/game/MouseCamera.cpp"
     },
     "idJKXSecurityCamera": {
-      "new": "jkxSecurityCamera",
+      "new": "jkxSecurityViewCamera",
       "source": "src/game/Camera.h",
       "base": "idCamera",
-      "header": "src/game/SecurityCamera.h",
-      "implementation": "src/game/SecurityCamera.cpp"
+      "header": "src/game/SecurityViewCamera.h",
+      "implementation": "src/game/SecurityViewCamera.cpp"
     },
     "idJKXArsenalPickup": {
       "new": "jkxArsenalPickup",

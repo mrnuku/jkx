@@ -750,120 +750,6 @@ private:
 
 class idRenderModelLiquid;
 
-class idJKXMovingBeamTarget : public idEntity {
-public:
-	CLASS_PROTOTYPE( idJKXMovingBeamTarget );
-
-	void Spawn( );
-	void Save( idSaveGame *savefile ) const;
-	void Restore( idRestoreGame *savefile );
-	void Think( ) override;
-	idVec3 BeamOrigin( ) const;
-
-private:
-	void Event_Start( );
-	void Event_Activate( idEntity *activator );
-	void BeginLeg( );
-	bool ValidatePath( ) const;
-	int FollowingCorner( int corner ) const;
-	idVec3 CornerOrigin( int corner ) const;
-	int CornerDuration( int from, int to ) const;
-
-	int	   nextCorner  = 0;
-	int	   legStart	   = 0;
-	int	   legDuration = 0;
-	idVec3 legFrom	   = vec3_origin;
-	idVec3 legTo	   = vec3_origin;
-	bool   dispatching = false;
-};
-
-class idJKXFixedBeam : public idBeam {
-public:
-	CLASS_PROTOTYPE( idJKXFixedBeam );
-
-	void Spawn( );
-	void Save( idSaveGame *savefile ) const;
-	void Restore( idRestoreGame *savefile );
-	void Think( ) override;
-
-private:
-	void Event_Toggle( idEntity *activator );
-
-	bool				  enabled	   = false;
-	int					  nextFire	   = 0;
-	int					  visibleUntil = 0;
-	idEntityPtr<idEntity> damageOwner;
-};
-
-class idJKXMouseDroid : public idEntity {
-public:
-	CLASS_PROTOTYPE( idJKXMouseDroid );
-
-	idJKXMouseDroid( );
-	void Spawn( );
-	void Save( idSaveGame *savefile ) const;
-	void Restore( idRestoreGame *savefile );
-	void Think( ) override;
-	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
-	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
-	void SetRemoteCommand( float yaw, float forward, float right, bool run );
-	void ClearRemoteCommand( );
-
-private:
-	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
-
-	void Event_Touch( idEntity *other, trace_t *trace );
-	void Event_StartNavGoal( const char *goalName );
-	void Event_NavGoalStatus( const char *goalName );
-	void Event_JKXSetActor( const char *field, float value );
-
-	idEntityPtr<idEntity> navGoal;
-	idPhysics_Monster physicsObj;
-	idVec3			  remoteVelocity;
-	float			  walkSpeed;
-	float			  runSpeed;
-	int				  remoteCommandTime;
-	bool				  motorPlaying;
-	int					  backAwayUntil = 0;
-};
-
-class idJKXMouseSpawner : public idEntity {
-public:
-	CLASS_PROTOTYPE( idJKXMouseSpawner );
-
-	void Spawn( );
-	void Save( idSaveGame *savefile ) const;
-	void Restore( idRestoreGame *savefile );
-
-private:
-	void Event_Activate( idEntity *activator );
-
-	idEntityPtr<idJKXMouseDroid> liveMouse;
-};
-
-class idJKXTripMine : public idEntity {
-public:
-	CLASS_PROTOTYPE( idJKXTripMine );
-
-	idJKXTripMine( );
-	void Spawn( );
-	void Save( idSaveGame *savefile ) const;
-	void Restore( idRestoreGame *savefile );
-	void Think( ) override;
-	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
-
-private:
-	void Event_Mount( );
-	void Event_Toggle( idEntity *activator );
-	void SetArmed( bool enabled );
-	void Detonate( bool shotByPlayer );
-
-	idVec3				beamStart;
-	idEntityPtr<idBeam> beam;
-	bool				mounted;
-	bool				armed;
-	int					nextTrace;
-};
 
 class idLiquid : public idEntity {
 public:
@@ -1123,5 +1009,10 @@ public:
 private:
 };
 
+#include "MovingBeamTarget.h"
+#include "FixedBeam.h"
+#include "MouseDroid.h"
+#include "MouseSpawner.h"
+#include "TripMine.h"
 
 #endif /* !__GAME_MISC_H__ */

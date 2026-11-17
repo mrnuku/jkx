@@ -735,3 +735,11 @@ attacks/recovery and Grip. A follow-up player-attack run continued combat until
 Tavion died; it did not explicitly isolate a second Tavion melee parry. Matched
 before/after captures confirm the stopped parry versus resumed casting. The
 original interactive save is preserved. Changes remain uncommitted.
+
+
+Naming refactor structural baseline: all 39 mod-owned classes now have separate
+headers and implementations in their existing subsystem folders. Dedicated
+sources moved in a content-identical commit before extraction. Shared helpers
+retain their implementations; declarations now expose required cross-file
+dependencies. The Release module built and staged successfully before class or
+runtime naming changes. No gameplay or numerical lighting changes are intended.

@@ -24,55 +24,6 @@ extern const idEventDef EV_JKXSetUseScript;
 const function_t *FindJKXTargetScript( const char *name, const idEntity &target );
 idThread *StartJKXTargetScript( const function_t *function, idEntity *owner, const char *name, const idEntity &target );
 
-class idTarget_JKXCinematicSpawner : public idTarget {
-public:
-	CLASS_PROTOTYPE( idTarget_JKXCinematicSpawner );
-
-	void Spawn( );
-	void Save( idSaveGame *savefile ) const;
-	void Restore( idRestoreGame *savefile );
-
-private:
-	void Event_Activate( idEntity *activator );
-
-	bool spawned;
-};
-
-class idTarget_JKXRelay : public idTarget {
-public:
-	CLASS_PROTOTYPE( idTarget_JKXRelay );
-
-	void Spawn( );
-	void Save( idSaveGame *savefile ) const;
-	void Restore( idRestoreGame *savefile );
-
-private:
-	int	 nextUse;
-	bool firing;
-
-	void Event_Activate( idEntity *activator );
-	void Event_Relay( idEntity *activator );
-};
-
-class idTarget_JKXScriptRunner : public idTarget {
-public:
-	CLASS_PROTOTYPE( idTarget_JKXScriptRunner );
-
-	void Spawn( );
-	void Save( idSaveGame *savefile ) const;
-	void Restore( idRestoreGame *savefile );
-
-private:
-	int	 remaining;
-	int	 nextUse;
-	bool pending;
-	int	 useScriptSelection;
-
-	void Event_Activate( idEntity *activator );
-	void Event_Run( idEntity *activator );
-	void Event_SetUseScript( float selection );
-};
-
 
 /*
 ===============================================================================
@@ -755,4 +706,11 @@ public:
 private:
 	void				Event_Activate( idEntity *activator );
 };
+
+#include "CinematicSpawner.h"
+#include "Relay.h"
+#include "ScriptRunner.h"
+
+bool JKXTargetExcludedOnSkill( const idDict &args );
+
 #endif /* !__GAME_TARGET_H__ */

@@ -1,28 +1,16 @@
-// Copyright (C) 2026 DarkMatter Productions
 #include "../Game_local.h"
+#include "Gonk.h"
 
-class idJKXGonk : public idAI {
-public:
-	CLASS_PROTOTYPE( idJKXGonk );
+// Copyright (C) 2026 DarkMatter Productions
 
-	void Spawn( );
-	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
-protected:
-	bool CheckActions( ) override;
-	void Postthink( ) override;
-	void OnDeath( ) override;
+// Raven JK2 NPC_Begin and Add_Batteries use a separate equipment charge pool.
+static const int JKX_GONK_BATTERY_CAPACITY = 2500;
 
-private:
-	void Event_Charge( idEntity *activator );
-};
 
 CLASS_DECLARATION( idAI, idJKXGonk )
 EVENT( EV_Activate, idJKXGonk::Event_Charge )
 END_CLASS
-
-// Raven JK2 NPC_Begin and Add_Batteries use a separate equipment charge pool.
-static const int JKX_GONK_BATTERY_CAPACITY = 2500;
 
 void idJKXGonk::Spawn( ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
