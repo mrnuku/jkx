@@ -225,6 +225,7 @@ bool jkxSaberDuelist::TrySaberBoltParry( idEntity *attacker, const trace_t &cont
 		outgoing = -incoming;
 	}
 	StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
+	PlayCombatVoice( "deflect" );
 	jkx::PlaySaberEntitySparks( contact, *this, incoming );
 	return true;
 }
@@ -566,6 +567,7 @@ void jkxSaberDuelist::TryJumpChase( ) {
 			TurnToward( landing );
 			physics->SetLinearVelocity( launch );
 			jkx::PlayForceCue( *this, "snd_jump" );
+			PlayCombatVoice( "jump" );
 			return;
 		}
 	}

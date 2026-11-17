@@ -804,3 +804,36 @@ retained lights (22 targeted); invoking q3Convert was rejected as unknown.
 Fresh clangd diagnostics for SaberDuelist and WeaponSaber reported no errors
 or warnings. Native saber/combat fixtures, naming/LWO/hard-link/collision
 fixtures, incremental staging tests and repository path checks passed.
+
+
+### Tavion and Luke retail voices
+
+The converter now reads sndjedi alongside snd/sndcombat/sndextra through the
+existing idLexer NPC metadata path. The seven-profile bundle includes Tavion
+and Luke: regular pain/death/falling samples plus available Jedi combat cues.
+Tavion uses the numbered taunt set. Luke has no numbered Jedi taunts; his
+retail unnumbered taunt supplies that cue. Missing optional groups are reported
+and omitted, rather than referencing nonexistent sound files. The batch
+exported 178 unique native WAV samples across the seven profiles.
+
+Both duelist definitions assign their voice_profile. Shared AI binding resolves
+any provided voice definition instead of hardcoding five actor names. Duelist
+profiles choose taunt as their combat chatter and use five-to-ten-second actor
+and six-second team debounce. Other profiles retain their prior timing and
+cover/chase selection. This fixes generic chase barks consuming Tavion's voice
+budget before a taunt could play. The native pain/death path is retained;
+victory notification and available deflect/jump cues use the shared voice path.
+Exact reproduction of every retail Jedi speech decision remains unqualified.
+
+A quiet windowed 1080p Pit fixture ran Luke and Tavion with extended health for
+22 seconds, then applied diagnostic damage and lethal hits. Playback events
+confirmed Tavion's battle cue and three taunts, Luke's three taunts, and both
+death groups. Selected death lengths were 2,586 ms and 731 ms. Decoded pain,
+taunt and death WAVs have valid nonzero PCM durations. Visible combat/death
+captures were inspected; this is not an external audio loopback recording.
+
+Only changed audio/declarations and the two actor voice bindings were staged
+into the existing .install runtime (62 files initially, then one chatter
+metadata update). Maps, animation bundles and lighting/grids were not rebuilt.
+Full future duelist exports include the same voice binding. Use a fresh Pit
+spawn to receive the new actor defaults; no save migration is supplied.

@@ -14523,6 +14523,7 @@ enum npcVoiceSource_t {
 	NPC_VOICE_REGULAR,
 	NPC_VOICE_COMBAT,
 	NPC_VOICE_EXTRA,
+	NPC_VOICE_JEDI,
 	NPC_VOICE_SOURCE_COUNT
 };
 
@@ -14531,6 +14532,7 @@ struct npcVoiceCue_t {
 	const char		*sample;
 	npcVoiceSource_t source;
 	bool			 numbered;
+	bool			 unnumberedFallback = false;
 };
 
 static bool ReadNpcVoiceDirectories( const idList<unsigned char> &bytes, const char *profile,
@@ -14557,7 +14559,7 @@ static bool ReadNpcVoiceDirectories( const idList<unsigned char> &bytes, const c
 	if ( !found ) {
 		return false;
 	}
-	const char *const keys[ NPC_VOICE_SOURCE_COUNT ] = { "snd", "sndcombat", "sndextra" };
+	const char *const keys[ NPC_VOICE_SOURCE_COUNT ] = { "snd", "sndcombat", "sndextra", "sndjedi" };
 	while ( lexer.ReadToken( &token ) ) {
 		if ( token == "}" ) {
 			if ( directories[ NPC_VOICE_COMBAT ].IsEmpty( ) ) {
@@ -14588,9 +14590,14 @@ static bool ExportNpcVoiceCue( assetSet_t &assets, const char *profile, const np
 							   uint64_t &output, uint64_t &work ) {
 	idStr	  waves;
 	const int variants = cue.numbered ? 5 : 1;
-	for ( int variant = 1; !directory.IsEmpty( ) && variant <= variants; ++variant ) {
+	for ( int index = 0; !directory.IsEmpty( ) && index < variants + int( cue.unnumberedFallback ); ++index ) {
+		const int  variant	= index + 1;
+		const bool fallback = index == variants;
+		if ( fallback && !waves.IsEmpty( ) ) {
+			break;
+		}
 		idStr sample = cue.sample;
-		if ( cue.numbered ) {
+		if ( cue.numbered && !fallback ) {
 			sample += va( "%d", variant );
 		}
 		const idStr		 member = idStr( "sound/chars/" ) + directory + "/misc/" + sample;
@@ -14609,7 +14616,7 @@ static bool ExportNpcVoiceCue( assetSet_t &assets, const char *profile, const np
 		waves += wave + "\n";
 	}
 	if ( waves.IsEmpty( ) ) {
-		common->Warning( "jkxQ3Convert: no retail NPC voice samples for %s/%s", profile, cue.category );
+		common->Printf( "jkxQ3Convert: optional retail NPC voice absent: %s/%s\n", profile, cue.category );
 		return true;
 	}
 	const idStr shader = idStr( "jkx/npc/" ) + profile + "/" + cue.category;
@@ -14639,7 +14646,7 @@ static void ExportJK2NpcVoices( const char *base ) {
 	HashSourceBytes( metadata, hash );
 	metadata.Append( 0 );
 	// Source channels from JK2 cgame cg_players.cpp and game AI_Stormtrooper.cpp.
-	const char *const	profiles[] = { "stormtrooper", "stofficer", "stcommander", "imperial", "jan" };
+	const char *const profiles[] = { "stormtrooper", "stofficer", "stcommander", "imperial", "jan", "tavion", "luke" };
 	const npcVoiceCue_t cues[]	   = {
 		{ "pain25", "pain25", NPC_VOICE_REGULAR, false },	  { "pain50", "pain50", NPC_VOICE_REGULAR, false },
 		{ "pain75", "pain75", NPC_VOICE_REGULAR, false },	  { "pain100", "pain100", NPC_VOICE_REGULAR, false },
@@ -14647,6 +14654,17 @@ static void ExportJK2NpcVoices( const char *base ) {
 		{ "battle", "anger", NPC_VOICE_COMBAT, true },		  { "chase", "chase", NPC_VOICE_EXTRA, true },
 		{ "cover", "cover", NPC_VOICE_EXTRA, true },		  { "lost", "lost", NPC_VOICE_EXTRA, true },
 		{ "suspicious", "suspicious", NPC_VOICE_EXTRA, true } };
+	const npcVoiceCue_t duelistCues[] = {
+		{ "pain25", "pain25", NPC_VOICE_REGULAR, false },	 { "pain50", "pain50", NPC_VOICE_REGULAR, false },
+		{ "pain75", "pain75", NPC_VOICE_REGULAR, false },	 { "pain100", "pain100", NPC_VOICE_REGULAR, false },
+		{ "falling", "falling1", NPC_VOICE_REGULAR, false }, { "death", "death", NPC_VOICE_REGULAR, true },
+		{ "taunt", "taunt", NPC_VOICE_JEDI, true, true },	 { "battle", "jdetected", NPC_VOICE_JEDI, true },
+		{ "chase", "jchase", NPC_VOICE_JEDI, true },		 { "lost", "jlost", NPC_VOICE_JEDI, true },
+		{ "combat", "combat", NPC_VOICE_JEDI, true },		 { "deflect", "deflect", NPC_VOICE_JEDI, true },
+		{ "confuse", "confuse", NPC_VOICE_JEDI, true },		 { "victory", "victory", NPC_VOICE_COMBAT, true },
+		{ "pushed", "pushed", NPC_VOICE_COMBAT, true },		 { "jump", "jump1", NPC_VOICE_REGULAR, false },
+		{ "land", "land1", NPC_VOICE_REGULAR, false },		 { "choke", "choke", NPC_VOICE_REGULAR, true },
+		{ "gasp", "gasp", NPC_VOICE_REGULAR, false },		 { "pushfail", "pushfail", NPC_VOICE_JEDI, false } };
 	idStr		  defs = va( "// Retail ext_data/npcs.cfg SHA-256 %s\n", hash );
 	idStr		  declarations;
 	idList<idStr> owned;
@@ -14661,7 +14679,16 @@ static void ExportJK2NpcVoices( const char *base ) {
 			break;
 		}
 		defs += va( "entityDef voice_%s\n{\n", profile );
-		for ( const npcVoiceCue_t &cue : cues ) {
+		const bool duelist = idStr::Cmp( profile, "tavion" ) == 0 || idStr::Cmp( profile, "luke" ) == 0;
+		if ( duelist ) {
+			defs += "\"combat_chatter\" \"taunt\"\n";
+			defs += "\"debounce_min\" \"5000\"\n\"debounce_max\" \"10000\"\n\"team_debounce\" \"6000\"\n";
+		}
+		const npcVoiceCue_t *selectedCues = duelist ? duelistCues : cues;
+		const int			 cueCount	  = duelist ? int( sizeof( duelistCues ) / sizeof( duelistCues[ 0 ] ) )
+													: int( sizeof( cues ) / sizeof( cues[ 0 ] ) );
+		for ( int cueIndex = 0; cueIndex < cueCount; ++cueIndex ) {
+			const npcVoiceCue_t &cue = selectedCues[ cueIndex ];
 			if ( !ExportNpcVoiceCue( assets, profile, cue, directories[ cue.source ], defs, declarations, owned, output,
 									 work ) ) {
 				success = false;
@@ -14678,8 +14705,8 @@ static void ExportJK2NpcVoices( const char *base ) {
 		const int samples = owned.Num( );
 		owned.Append( sounds );
 		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
-			common->Printf( "jkxQ3Convert: exported five native JK2 NPC voice profiles and %d retail samples\n",
-							samples );
+			common->Printf( "jkxQ3Convert: exported %d native JK2 NPC voice profiles and %d retail samples\n",
+							int( sizeof( profiles ) / sizeof( profiles[ 0 ] ) ), samples );
 			return;
 		}
 	}
@@ -16795,6 +16822,7 @@ static void ExportJK2Duelist( const char *base, bool luke ) {
 					  "\"saber_tint\" \"%s\"\n\"def_saber_damage\" \"damage_%s_saber\"\n",
 					  stem.c_str( ), stem.c_str( ), luke ? 200 : 300, luke ? 0 : 1, luke ? 140 : 120, luke ? 0 : 5,
 					  luke ? 0 : 1, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
+	definition += va( "\"voice_profile\" \"%s\"\n", actor );
 	definition += "\"fov\" \"160\"\n\"use_aas\" \"aas32\"\n"
 				  "\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n\"melee_range\" \"76\"\n"
 				  "\"attackRange\" \"0 76\"\n\"tactical_rush\" \"1\"\n\"eye_height\" \"54\"\n"

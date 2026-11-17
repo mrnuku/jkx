@@ -10158,3 +10158,6 @@ state and older implementation boundaries do not override the current roadmap.
   names; the converter command is `jkxQ3Convert`. Launch helpers restore the
   updated bindings. Start a fresh game: earlier JKX saves are incompatible
   and have been removed locally. Lighting and grid data are preserved.
+
+- JKX: Tavion and Luke now use their retail taunts, pain and death sounds, with
+  duelist chatter timing. Freshly spawned actors receive the new voice profiles.
