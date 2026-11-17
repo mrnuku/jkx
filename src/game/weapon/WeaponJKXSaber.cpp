@@ -2,7 +2,7 @@
 #include "../Weapon.h"
 #include "JKXSaberOffense.h"
 
-static constexpr float SABER_CORE_TINT = 0.20f;
+#include "JKXSaberBlade.h"
 
 static idCVar jkx_saberStyle( "jkx_saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 							  "JK2 saber stance: 1 fast, 2 medium, 3 strong", 1, 3 );
@@ -78,7 +78,7 @@ private:
 	bool				handMountReady = false;
 	int					 ignitionPose		   = 0;
 	bool				bladeAudible	  = false;
-	qhandle_t			 bladeHandles[ 4 ]	   = { -1, -1, -1, -1 };
+	qhandle_t			 bladeHandles[ jkx::SABER_BLADE_PARTS ] = { -1, -1, -1, -1 };
 	qhandle_t			 firstPersonHiltHandle = -1;
 	qhandle_t			 bladeLightHandle	   = -1;
 	idRenderModel		*haloModel			   = NULL;
@@ -319,12 +319,7 @@ void rvWeaponJKXSaber::ClearBlade( bool playOff ) {
 	ClearBladeLight( );
 	bladeExtending = false;
 	travelLength   = 0.0f;
-	for ( int i = 0; i < 4; ++i ) {
-		if ( bladeHandles[ i ] != -1 ) {
-			gameRenderWorld->FreeEntityDef( bladeHandles[ i ] );
-			bladeHandles[ i ] = -1;
-		}
-	}
+	jkx::ClearSaberBlade( bladeHandles );
 	if ( bladeAudible ) {
 		StopSound( SND_CHANNEL_BODY3, false );
 		if ( playOff ) {
@@ -407,10 +402,12 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 		idVec3		tint;
 	};
 
-	static const saberColor_t palette[] = {
-		{ "blue", idVec3( 0.20f, 0.50f, 1.0f ) },	{ "green", idVec3( 0.25f, 1.0f, 0.25f ) },
-		{ "red", idVec3( 1.0f, 0.25f, 0.20f ) },	{ "orange", idVec3( 1.0f, 0.40f, 0.09f ) },
-		{ "yellow", idVec3( 1.0f, 0.84f, 0.16f ) }, { "purple", idVec3( 0.70f, 0.30f, 1.0f ) } };
+	static const saberColor_t palette[] = { { "blue", idVec3( 0.20f, 0.50f, 1.0f ) },
+											{ "green", idVec3( 0.25f, 1.0f, 0.25f ) },
+											{ "red", jkx::SABER_RED_TINT },
+											{ "orange", idVec3( 1.0f, 0.40f, 0.09f ) },
+											{ "yellow", idVec3( 1.0f, 0.84f, 0.16f ) },
+											{ "purple", idVec3( 0.70f, 0.30f, 1.0f ) } };
 	const char *name = jkx_saberColor.GetString( );
 	if ( idStr::Icmp( name, "default" ) == 0 ) {
 		name = owner->spawnArgs.GetString( "jkx_saber_color", "blue" );
@@ -479,71 +476,12 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 		ClearBladeHalo( );
 		ClearBladeStreak( );
 		ClearTrail( );
-		for ( int i = 0; i < 4; ++i ) {
-			if ( bladeHandles[ i ] != -1 ) {
-				gameRenderWorld->FreeEntityDef( bladeHandles[ i ] );
-				bladeHandles[ i ] = -1;
-			}
-		}
+		jkx::ClearSaberBlade( bladeHandles );
 		return;
 	}
-	const idVec3 white( 1.0f, 1.0f, 1.0f );
-	const idVec3 core	  = white + ( tint - white ) * SABER_CORE_TINT;
-	const float	 widths[] = { 7.0f, 4.0f, 2.2f };
-	const idVec3 colors[] = { tint * 0.18f, tint * 0.65f, core };
-	for ( int i = 0; i < 3; ++i ) {
-		renderEntity_t beam			 = { };
-		beam.allowSurfaceInViewID	 = viewID;
-		beam.weaponDepthHackInViewID = viewID;
-		beam.entityNum	  = owner->entityNumber;
-		beam.origin		  = base;
-		beam.axis		  = mat3_identity;
-		beam.hModel		  = renderModelManager->FindModel( "_beam" );
-		beam.customShader			 = gradient;
-		beam.noShadow	  = true;
-		beam.noSelfShadow = true;
-		beam.bounds		  = idBounds( vec3_origin );
-		beam.bounds.AddPoint( tip - base );
-		beam.bounds.ExpandSelf( 4.0f );
-		for ( int component = 0; component < 3; ++component ) {
-			beam.shaderParms[ component ]						  = colors[ i ][ component ];
-			beam.shaderParms[ SHADERPARM_BEAM_END_X + component ] = tip[ component ];
-		}
-		beam.shaderParms[ SHADERPARM_ALPHA ]	  = 1.0f;
-		beam.shaderParms[ SHADERPARM_BEAM_WIDTH ] = widths[ i ];
-		if ( bladeHandles[ i ] == -1 ) {
-			bladeHandles[ i ] = gameRenderWorld->AddEntityDef( &beam );
-		} else {
-			gameRenderWorld->UpdateEntityDef( bladeHandles[ i ], &beam );
-		}
-	}
-	const idMaterial   *tipMaterial = declManager->FindMaterial( "jkx/saber/hot_tip", false );
-	const renderView_t *view		= owner->GetRenderView( );
-	if ( tipMaterial != NULL && view != NULL && solid.fraction >= 1.0f ) {
-		renderEntity_t cap							= { };
-		cap.allowSurfaceInViewID					= viewID;
-		cap.weaponDepthHackInViewID					= viewID;
-		cap.entityNum								= owner->entityNumber;
-		cap.origin									= tip;
-		cap.axis									= view->viewaxis;
-		cap.hModel									= renderModelManager->FindModel( "_sprite" );
-		cap.customShader							= tipMaterial;
-		cap.noShadow								= true;
-		cap.bounds									= idBounds( vec3_origin ).Expand( 2.0f );
-		cap.shaderParms[ SHADERPARM_SPRITE_WIDTH ]	= 1.7f;
-		cap.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = 1.7f;
-		cap.shaderParms[ SHADERPARM_RED ]			= core.x;
-		cap.shaderParms[ SHADERPARM_GREEN ]			= core.y;
-		cap.shaderParms[ SHADERPARM_BLUE ]			= core.z;
-		if ( bladeHandles[ 3 ] == -1 ) {
-			bladeHandles[ 3 ] = gameRenderWorld->AddEntityDef( &cap );
-		} else {
-			gameRenderWorld->UpdateEntityDef( bladeHandles[ 3 ], &cap );
-		}
-	} else if ( bladeHandles[ 3 ] != -1 ) {
-		gameRenderWorld->FreeEntityDef( bladeHandles[ 3 ] );
-		bladeHandles[ 3 ] = -1;
-	}
+	const renderView_t *view = owner->GetRenderView( );
+	jkx::PresentSaberBlade( bladeHandles, owner->entityNumber, viewID, base, tip, tint, gradient,
+							solid.fraction >= 1.0f ? view : NULL );
 	if ( bladeExtending && gameLocal.isNewFrame ) {
 		PresentTrail( base, tip, trailMaterial, tint );
 	}
@@ -960,7 +898,7 @@ void rvWeaponJKXSaber::PresentTrail( const idVec3 &base, const idVec3 &tip, cons
 		const float	 decay		= idMath::ClampFloat( 0.0f, 1.0f, ( age - 0.32f ) / 0.68f );
 		const float	 brightness = 1.0f - Square( decay ) * ( 3.0f - 2.0f * decay );
 		const idVec3 center =
-			tint + ( idVec3( 1.0f, 1.0f, 1.0f ) - tint ) * ( ( 1.0f - SABER_CORE_TINT ) * brightness );
+			tint + ( idVec3( 1.0f, 1.0f, 1.0f ) - tint ) * ( ( 1.0f - jkx::SABER_CORE_TINT ) * brightness );
 		for ( int j = 0; j < columns; ++j ) {
 			const float	 along	= inner + ( outer - inner ) * across[ j ];
 			const idVec3 color	= ( j == 0 || j == columns - 1 ) ? tint : center;

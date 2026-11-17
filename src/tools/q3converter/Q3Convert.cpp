@@ -7405,6 +7405,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	outputs[ 2 ] = idStr( "maps/" ) + base + ".entities.json";
 	outputs[ 3 ] = outputNamespace.Assets( "models" ) + stem + ".lwo";
 	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
+	if ( campaign == NULL && idStr::Icmp( stem, "pit" ) == 0 && idStr::Icmp( outputNamespace.maps, "jk2" ) == 0 ) {
+		settings.jk2TavionDuel		 = true;
+		settings.jk2PlayerDefinition = "jkx_player_pit";
+	}
 	if ( campaign != NULL ) {
 		if ( campaign->playerDefinition != NULL &&
 			 strcmp( sourceHash, "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6" ) != 0 &&
@@ -16724,6 +16728,79 @@ static void ExportJK2SaberContacts( const char *base ) {
 	common->Warning( "q3Convert: could not export JK2 saber contact sounds" );
 }
 
+static void ExportJK2Tavion( const char *base ) {
+	const char	   *model	 = "models/players/tavion/model.glm";
+	const char	   *skin	 = "models/players/tavion/model_default.skin";
+	const char	   *skeleton = "models/players/_humanoid/_humanoid.gla";
+	assetSet_t		assets;
+	idStr			joint;
+	ravenRigidTag_t hand;
+	if ( !OpenSources( base, assets ) || !ReadJK2SaberTag( assets, model, "*r_hand", joint, hand ) ) {
+		common->Warning( "q3Convert: missing Tavion's retail saber hand tag" );
+		return;
+	}
+	idList<idStr> owned;
+	ExportSkeletal( base, model, skeleton, "jkx_tavion", NULL, NULL, skin, 0.0f, false, &owned, NULL, NULL, NULL, 1,
+					false, NULL, true );
+	if ( owned.Num( ) == 0 ) {
+		return;
+	}
+
+	struct gait_t {
+		const char *alias;
+		const char *clip;
+		float		speed;
+	};
+
+	static const gait_t gaits[] = { { "idle", "BOTH_SABERFAST_STANCE", 0.0f },
+									{ "walk", "BOTH_WALK2", 55.0f },
+									{ "run", "BOTH_RUN2", 200.0f },
+									{ "pain", "BOTH_PAIN1", 0.0f },
+									{ "death", "BOTH_DEATH1", 0.0f } };
+	idStr definition			= "model jkx_tavion_model\n{\nmesh models/jk2/jkx_tavion.md5mesh\noffset ( 0 0 24 )\n";
+	AppendJK2ActorChannels( definition, true );
+	bool success = true;
+	for ( const gait_t &gait : gaits ) {
+		const idStr stem   = idStr( "jkx_tavion_" ) + gait.alias;
+		const int	before = owned.Num( );
+		ExportSkeletal( base, model, skeleton, stem, NULL, gait.clip, NULL, gait.speed, false, &owned, NULL, NULL, NULL,
+						1, false, NULL, true );
+		if ( before == owned.Num( ) ) {
+			success = false;
+			break;
+		}
+		definition += va( "anim %s models/jk2/%s.md5anim\n", gait.alias, stem.c_str( ) );
+	}
+	definition += "}\nentityDef jkx_tavion\n{\n"
+				  "\"spawnclass\" \"idJKXTavion\"\n\"model\" \"jkx_tavion_model\"\n\"health\" \"300\"\n"
+				  "\"team\" \"1\"\n\"fov\" \"160\"\n\"turn_rate\" \"120\"\n\"use_aas\" \"aas32\"\n"
+				  "\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n\"melee_range\" \"76\"\n"
+				  "\"attackRange\" \"0 76\"\n\"tactical_rush\" \"1\"\n\"eye_height\" \"54\"\n\"jkx_saber_equipped\" "
+				  "\"1\"\n\"snd_swing\" \"jkx_saber_swing\"\n"
+				  "\"snd_saber_block\" \"jkx_saber_block\"\n\"snd_saber_on\" \"jkx_saber_on\"\n";
+	definition += va( "\"jkx_saber_hand\" \"%s\"\n", joint.c_str( ) );
+	definition += va( "\"jkx_saber_hand_origin\" \"%.9g %.9g %.9g\"\n", double( hand.origin[ 0 ] ),
+					  double( hand.origin[ 1 ] ), double( hand.origin[ 2 ] ) );
+	definition += "\"jkx_saber_hand_axis\" \"";
+	for ( int row = 0; row < 3; ++row ) {
+		definition += va( "%s%.9g %.9g %.9g", row == 0 ? "" : " ", double( hand.axis[ row ][ 0 ] ),
+						  double( hand.axis[ row ][ 1 ] ), double( hand.axis[ row ][ 2 ] ) );
+	}
+	definition += "\"\n}\nentityDef jkx_player_pit\n{\n\"inherit\" \"jkx_player_kyle_saber\"\n"
+				  "\"weapon_bits\" \"4\"\n\"current_weapon\" \"2\"\n"
+				  "\"jkx_saber_offense\" \"3\"\n\"jkx_saber_defense\" \"3\"\n"
+				  "\"jkx_force_jump_level\" \"3\"\n}\n"
+				  "entityDef jkx_damage_tavion_saber\n{\n\"damage\" \"30\"\n\"jkx_saber_melee\" \"1\"\n}\n";
+	if ( success && PublishGeneratedFile( "def/jkx_tavion.def", definition.c_str( ), definition.Length( ) ) ) {
+		common->Printf( "q3Convert: exported Tavion and her retail attack library\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ].c_str( ) );
+	}
+	common->Warning( "q3Convert: Tavion export failed" );
+}
+
 static void ExportJK2PlayerSaber( const char *base ) {
 	const idStr output		 = "def/jkx_player_saber.def";
 	const idStr soundsPath	 = "sound/jkx_player_saber.sndshd";
@@ -18714,6 +18791,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-baton-view" ) == 0 ) {
 		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_BATON );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-tavion" ) == 0 ) {
+		ExportJK2Tavion( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-baton" ) == 0 ) {

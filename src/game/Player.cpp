@@ -15856,7 +15856,7 @@ void idPlayer::PresentJK2ForceLightning( ) {
 bool idPlayer::TryJKXSaberGuard( const idVec3 &incoming, idVec3 &outgoing ) {
 	if ( !IsJK2ForceWorld( ) || health <= 0 || noclip || IsInVehicle( ) || privateCameraView ||
 		 gameLocal.GetCamera( ) != NULL || gameLocal.inCinematic || GuiActive( ) || !CanFire( ) || !weaponEnabled ||
-		 hiddenWeapon || weapon == NULL || spawnArgs.GetInt( "jkx_saber_defense" ) != 1 ||
+		 hiddenWeapon || weapon == NULL || spawnArgs.GetInt( "jkx_saber_defense" ) < 1 ||
 		 spawnArgs.GetBool( "jkx_script_unarmed" ) || spawnArgs.GetBool( "jkx_script_player_locked" ) ) {
 		return false;
 	}

@@ -434,7 +434,11 @@ friend class idAASFindAttackPosition;
 public:
 	CLASS_PROTOTYPE( idAI );
 
-	bool TryJKXSaberMeleeParry( idActor &attacker );
+	virtual bool TryJKXSaberMeleeParry( idActor &attacker );
+
+	virtual bool TryJKXSaberBoltParry( idEntity *, const trace_t &, const idVec3 &, idVec3 & ) {
+		return false;
+	}
 
 	idAI( );
 	~idAI( );
