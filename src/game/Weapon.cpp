@@ -3505,7 +3505,7 @@ void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuse
 }
 
 bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread, float fuseOffset, float power,
-								   int ammoCost, bool explicitAltFlash ) {
+								   int ammoCost, bool explicitAltFlash, float impactCharge ) {
 	idVec3 muzzleOrigin;
 	idMat3 muzzleAxis;
 	
@@ -3623,7 +3623,7 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 			Hitscan( dict, muzzleOrigin, muzzleAxis, num_attacks, spread, power );
 		} else {
 			power *= owner->PowerUpModifier( PMOD_PROJECTILE_DAMAGE );
-			LaunchProjectiles( dict, muzzleOrigin, muzzleAxis, num_attacks, spread, fuseOffset, power );
+			LaunchProjectiles( dict, muzzleOrigin, muzzleAxis, num_attacks, spread, fuseOffset, power, impactCharge );
 		}
 		//asalmon:  changed to keep stats even in single player 
 		statManager->WeaponFired( owner, weaponIndex, num_attacks );
@@ -3637,7 +3637,9 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 rvWeapon::LaunchProjectiles
 ================
 */
-void rvWeapon::LaunchProjectiles ( idDict& dict, const idVec3& muzzleOrigin, const idMat3& muzzleAxis, int num_projectiles, float spread, float fuseOffset, float power ) {
+void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, const idMat3 &muzzleAxis,
+								  int num_projectiles, float spread, float fuseOffset, float power,
+								  float impactCharge ) {
 	idProjectile*	proj;
 	idEntity*		ent;
 	int				i;
@@ -3751,6 +3753,9 @@ void rvWeapon::LaunchProjectiles ( idDict& dict, const idVec3& muzzleOrigin, con
 			proj->spawnArgs.SetFloat( "speed", 950.0f + gameLocal.random.RandomFloat( ) * 700.0f );
 		} else if ( flechette ) {
 			proj->spawnArgs.SetInt( "bounce_count", 1 + gameLocal.random.RandomInt( 2 ) );
+		}
+		if ( impactCharge > 0.0f ) {
+			proj->spawnArgs.SetFloat( "jkx_impact_charge", impactCharge );
 		}
 		// Launch the actual projectile
 		proj->Launch( muzzle_pos + startOffset, dir, pushVelocity, fuseOffset, power );

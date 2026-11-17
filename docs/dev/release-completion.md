@@ -4244,6 +4244,11 @@ to the saber hum. Dragging the blade along solid surfaces leaves a glowing cut t
 a dark scorch mark. Wall contact plays the original Outcast sounds. The saber update changes the
 JKX save format and requires a new game. Use the jkx_saberColor console setting
 to try any of the six Outcast blade colors.
+Bryar, E-11 and turret shots throw sparks when they hit walls and doors.
+The Repeater's primary shot leaves a brief spark at the point of impact.
+Impact marks glow hot, cool into dark scorch marks, and then fade away.
+A fully charged Bryar shot throws twice as many sparks on impact.
+Saber hits on characters and props scatter long sparks and small embers.
 Jan uses her E-11 alternate-fire burst at the Kejim Post entrance door.
 Kejim's mission panel opens with Tab or M, shows the original clearance
 pictures and localized objectives, and remembers objective progress in saves.

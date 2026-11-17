@@ -16,7 +16,7 @@ public:
 
 private:
 	void CancelCharge( );
-	void FireShot( bool alternate, int charge );
+	void FireShot( bool alternate, int charge, float impactCharge = 0.0f );
 	stateResult_t State_Raise( const stateParms_t &parms );
 	stateResult_t State_Lower( const stateParms_t &parms );
 	stateResult_t State_Idle( const stateParms_t &parms );
@@ -67,8 +67,9 @@ void rvWeaponJKXBryar::Restore( idRestoreGame *savefile ) {
 	resumeCharge = chargeStart >= 0;
 }
 
-void rvWeaponJKXBryar::FireShot( bool alternate, int charge ) {
-	AttackWithAmmoCost( alternate, 1, 0.0f, 0.0f, float( charge ), charge, true );
+void rvWeaponJKXBryar::FireShot( bool alternate, int charge, float impactCharge ) {
+	// The projectile carries visual charge separately from its stepped damage.
+	AttackWithAmmoCost( alternate, 1, 0.0f, 0.0f, float( charge ), charge, true, impactCharge );
 	nextAttackTime = gameLocal.time + 400;
 	StartSound( alternate ? "snd_alt_fire" : "snd_fire", SND_CHANNEL_WEAPON, 0, false, NULL );
 	PlayAnim( ANIMCHANNEL_ALL, alternate ? "altfire" : "fire", 0 );
@@ -155,10 +156,16 @@ stateResult_t rvWeaponJKXBryar::State_Idle( const stateParms_t &parms ) {
 		return SRESULT_WAIT;
 	}
 	if ( chargeStart >= 0 ) {
-		const int level = idMath::ClampInt( 1, 5, ( gameLocal.time - chargeStart ) / 200 );
+		constexpr int chargeStep = 200;
+		constexpr int maxCharge	 = 5;
+		const int	  held		 = gameLocal.time - chargeStart;
+		const int	  level		 = idMath::ClampInt( 1, maxCharge, held / chargeStep );
 		CancelCharge( );
 		if ( ammo != 0 ) {
-			FireShot( true, ammo < 0 ? level : Min( ammo, level ) );
+			const int	availableCharge = ammo < 0 ? maxCharge : Min( ammo, maxCharge );
+			const float visualCharge	= idMath::ClampFloat( 0.0f, float( availableCharge ) / maxCharge,
+															  float( held ) / ( chargeStep * maxCharge ) );
+			FireShot( true, Min( level, availableCharge ), visualCharge );
 		}
 		return SRESULT_WAIT;
 	}

@@ -155,3 +155,19 @@ lights/jkx_saber
         blue parm2 * jkxSaberHumFlicker[ time * 16.7 ]
     }
 }
+
+// A narrow, bright leading edge with a tapered tail along the particle's motion.
+jkx/saber/spark_filament
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        zeroClamp
+        nopicmip
+        forceHighQuality
+        map textures/effects/jkx_saber_filament.tga
+        vertexColor
+    }
+}

@@ -7857,51 +7857,114 @@ void idGameLocal::RadiusPushClipModel( idEntity* inflictor, const idVec3 &origin
 	}
 }
 
+// Project through collision-only brushes onto the surface that is actually drawn.
+static void ProjectJKXWeaponMark( const trace_t &trace, idEntity *hit, float diameter ) {
+	if ( !g_decals.GetBool( ) ) {
+		return;
+	}
+
+	const bool worldHit = trace.c.entityNum == ENTITYNUM_WORLD;
+	qhandle_t  handle	= -1;
+	if ( !worldHit ) {
+		const renderEntity_t *render = hit->GetRenderEntity( );
+		handle						 = hit->GetModelDefHandle( );
+		if ( handle < 0 || render == NULL || render->hModel == NULL ||
+			 render->hModel->IsDynamicModel( ) != DM_STATIC ) {
+			return;
+		}
+	}
+
+	constexpr float depth	= 4.0f;
+	const idVec3   &outward = trace.c.normal;
+	const idMat3	axis	= outward.ToMat3( );
+	const idVec3	center	= trace.c.point - outward * depth;
+	const idVec3	side	= axis[ 1 ] * ( diameter * 0.5f );
+	const idVec3	top		= axis[ 2 ] * ( diameter * 0.5f );
+	idFixedWinding	winding;
+	winding += idVec5( center - side - top, idVec2( 0, 0 ) );
+	winding += idVec5( center - side + top, idVec2( 0, 1 ) );
+	winding += idVec5( center + side + top, idVec2( 1, 1 ) );
+	winding += idVec5( center + side - top, idVec2( 1, 0 ) );
+	const idVec3	  projectionOrigin = trace.c.point + outward * depth;
+	const idMaterial *mark			   = declManager->FindMaterial( "jkx/impact/cooling_scorch" );
+	if ( worldHit ) {
+		gameRenderWorld->ProjectDecalOntoWorld( winding, projectionOrigin, true, 1.0f, mark, gameLocal.time );
+	} else {
+		gameRenderWorld->ProjectDecal( handle, winding, projectionOrigin, true, 1.0f, mark, gameLocal.time );
+	}
+}
+
 /*
 ===============
-idGameLocal::ProjectDecal
+idGameLocal::WeaponImpactEffect
 ===============
 */
-void idGameLocal::JKXWallImpact( const idDict &attack, const trace_t &trace, bool hasEffect ) {
-	if ( trace.c.entityNum != ENTITYNUM_WORLD || trace.c.material == NULL || !trace.c.material->AllowOverlays( ) ||
-		 ( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 || world == NULL ||
-		 idStr::Icmp( world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
-		return;
+const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace_t &trace,
+											   float &particleAttenuation ) {
+	particleAttenuation = 1.0f;
+	if ( world == NULL || idStr::Icmp( world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 trace.c.material == NULL || ( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
+		return GetEffect( attack, "fx_impact", trace.c.materialType );
+	}
+
+	idEntity *hit = GetTraceEntity( trace );
+	if ( trace.c.entityNum != ENTITYNUM_WORLD &&
+		 ( hit == NULL ||
+		   !( hit->IsType( idStaticEntity::GetClassType( ) ) || hit->IsType( idMover::GetClassType( ) ) ||
+			  hit->IsType( idMover_Binary::GetClassType( ) ) || hit->IsType( idDamagable::GetClassType( ) ) ) ) ) {
+		return GetEffect( attack, "fx_impact", trace.c.materialType );
 	}
 
 	struct impact_t {
 		const char *definition;
 		float		diameter;
+		const char *wallEffect;
+		bool		chargeScaledSparks;
 	};
 
-	static const impact_t impacts[] = { { "jkx_bryar", 12.5f },
-										{ "jkx_e11", 12.5f },
-										{ "jkx_projectile_e11", 12.5f },
-										{ "jkx_ceiling_turret_projectile", 12.5f },
-										{ "jkx_emplaced", 20.0f },
-										{ "jkx_bowcaster", 12.5f },
-										{ "jkx_repeater_primary", 7.5f },
-										{ "jkx_repeater_alt", 32.0f },
-										{ "jkx_disruptor", 23.0f },
-										{ "jkx_demp2", 33.5f },
-										{ "jkx_flechette_pellet", 12.5f },
-										{ "jkx_flechette_grenade", 50.0f },
-										{ "jkx_rocket", 50.0f },
-										{ "jkx_thermal", 54.5f } };
-	const char			 *name		= attack.GetString( "classname" );
+	static const impact_t impacts[] = {
+		{ "jkx_bryar", 12.5f, "effects/jkx_blaster_wall_sparks", true },
+		{ "jkx_e11", 12.5f, "effects/jkx_blaster_wall_sparks", true },
+		{ "jkx_projectile_e11", 12.5f, "effects/jkx_blaster_wall_sparks", true },
+		{ "jkx_ceiling_turret_projectile", 12.5f, "effects/jkx_blaster_wall_sparks", true },
+		{ "jkx_ceiling_retail_projectile", 12.5f, "effects/jkx_blaster_wall_sparks", true },
+		{ "jkx_emplaced", 20.0f, "effects/jkx_blaster_wall_sparks", true },
+		{ "jkx_bowcaster", 12.5f, NULL },
+		{ "jkx_repeater_primary", 7.5f, "effects/jkx_repeater_wall_spark" },
+		{ "jkx_repeater_alt", 32.0f, NULL },
+		{ "jkx_disruptor", 23.0f, NULL },
+		{ "jkx_demp2", 33.5f, NULL },
+		{ "jkx_flechette_pellet", 12.5f, NULL },
+		{ "jkx_flechette_grenade", 50.0f, NULL },
+		{ "jkx_rocket", 50.0f, NULL },
+		{ "jkx_thermal", 54.5f, NULL } };
+	const char *name = attack.GetString( "classname" );
 	for ( const impact_t &impact : impacts ) {
 		if ( idStr::Icmpn( name, impact.definition, strlen( impact.definition ) ) != 0 ) {
 			continue;
 		}
-		ProjectDecal( trace.c.point, -trace.c.normal, 2.0f, true, impact.diameter, "jkx/impact/burn" );
-		if ( !hasEffect ) {
-			PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/jkx_bryar_impact.fx", false ), trace.c.point,
-						trace.c.normal.ToMat3( ) );
+		ProjectJKXWeaponMark( trace, hit, impact.diameter );
+		if ( impact.wallEffect != NULL ) {
+			const idDecl *wallEffect = declManager->FindType( DECL_EFFECT, impact.wallEffect, false );
+			if ( wallEffect != NULL ) {
+				if ( impact.chargeScaledSparks ) {
+					// The BSE declaration reserves the full-charge count.
+					const float charge	= idMath::ClampFloat( 0.0f, 1.0f, attack.GetFloat( "jkx_impact_charge" ) );
+					particleAttenuation = 0.5f + 0.5f * charge;
+				}
+				return wallEffect;
+			}
 		}
 		break;
 	}
+	return GetEffect( attack, "fx_impact", trace.c.materialType );
 }
 
+/*
+===============
+idGameLocal::ProjectDecal
+===============
+*/
 void idGameLocal::ProjectDecal( const idVec3 &origin, const idVec3 &dir, float depth, bool parallel, float size, const char *material, float angle ) {
 	float s, c;
 	idMat3 axis, axistemp;
@@ -10552,8 +10615,6 @@ idEntity* idGameLocal::HitScan(
 
 				if ( !g_perfTest_weaponNoFX.GetBool() ) {
 					if ( ent->CanPlayImpactEffect( owner, ent ) ) {
-						JKXWallImpact( hitscanDict, tr,
-									   GetEffect( hitscanDict, "fx_impact", tr.c.materialType ) != NULL );
 						if ( ent->IsType( idMover::GetClassType( ) ) ) {
 							ent->PlayEffect( GetEffect( hitscanDict, "fx_impact", tr.c.materialType ), collisionPoint, tr.c.normal.ToMat3(), false, vec3_origin, false, EC_IMPACT, hitscanTint );
 						} else {
@@ -10702,10 +10763,18 @@ idEntity* idGameLocal::HitScan(
 			
 			if ( !g_perfTest_weaponNoFX.GetBool() ) {
 				if ( ent->CanPlayImpactEffect( owner, ent ) ) {
+					float			particleAttenuation;
+					const idDecl   *impact = WeaponImpactEffect( hitscanDict, tr, particleAttenuation );
+					rvClientEffect *effect;
 					if ( ent->IsType( idMover::GetClassType( ) ) ) {
-						ent->PlayEffect( GetEffect( hitscanDict, "fx_impact", tr.c.materialType ), collisionPoint, axis, false, vec3_origin, false, EC_IMPACT, hitscanTint );					
+						effect = ent->PlayEffect( impact, collisionPoint, axis, false, vec3_origin, false, EC_IMPACT,
+												  hitscanTint );
 					} else {
-						gameLocal.PlayEffect( GetEffect( hitscanDict, "fx_impact", tr.c.materialType ), collisionPoint, axis, false, vec3_origin, false, false, EC_IMPACT, hitscanTint );
+						effect = gameLocal.PlayEffect( impact, collisionPoint, axis, false, vec3_origin, false, false,
+													   EC_IMPACT, hitscanTint );
+					}
+					if ( effect != NULL && particleAttenuation != 1.0f ) {
+						effect->Attenuate( particleAttenuation );
 					}
 				}
 			}
