@@ -1,15 +1,15 @@
 // Source behavior reference: Raven Software's Outcast AI_Jedi.cpp and bg_pmove.cpp.
-// Native SDK choreography for Tavion's level-five saber set.
+// Native SDK choreography for Outcast saber duelists.
 #include "../Game_local.h"
 #include "../weapon/JKXSaberBlade.h"
 #include "../weapon/JKXSaberOffense.h"
 #include "../weapon/JKXSaberSweep.h"
 
-class idJKXTavion : public idAI {
+class idJKXSaberDuelist : public idAI {
 public:
-	CLASS_PROTOTYPE( idJKXTavion );
+	CLASS_PROTOTYPE( idJKXSaberDuelist );
 
-	~idJKXTavion( ) override;
+	~idJKXSaberDuelist( ) override;
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
@@ -40,6 +40,7 @@ private:
 
 	static const move_t moves[];
 	bool StartPhase( phase_t phase, const char *clip );
+	bool StartMove( phase_t phase, const char *pattern );
 	bool CanStrike( const idEntity &target ) const;
 	void TryAttack( );
 	void TryJumpChase( );
@@ -48,7 +49,7 @@ private:
 	bool ReadBlade( idVec3 &base, trace_t &trace );
 
 	struct sweep_t {
-		idJKXTavion &owner;
+		idJKXSaberDuelist &owner;
 		bool operator( )( const idVec3 &base, const idVec3 &tip ) const;
 	};
 
@@ -57,6 +58,7 @@ private:
 	qhandle_t					  bladeHandles[ jkx::SABER_BLADE_PARTS ] = { -1, -1, -1, -1 };
 	phase_t						  phase									 = READY;
 	int							  moveIndex								 = 0;
+	int							  attackStyle							 = 5;
 	int							  phaseStart							 = 0;
 	int							  phaseEnd								 = 0;
 	int							  nextAttack							 = 0;
@@ -67,21 +69,21 @@ private:
 	idVec3						  oldTip								 = vec3_origin;
 };
 
-CLASS_DECLARATION( idAI, idJKXTavion )
+CLASS_DECLARATION( idAI, idJKXSaberDuelist )
 END_CLASS
 
-const idJKXTavion::move_t idJKXTavion::moves[] = {
-	{ "BOTH_S5_S1_T_", "BOTH_A5_T__B_", "BOTH_R5_B__S1", "BOTH_B5_T____" },
-	{ "BOTH_S5_S1__L", "BOTH_A5__L__R", "BOTH_R5__R_S1", "BOTH_B5__L___" },
-	{ "BOTH_S5_S1__R", "BOTH_A5__R__L", "BOTH_R5__L_S1", "BOTH_B5__R___" },
-	{ "BOTH_S5_S1_TL", "BOTH_A5_TL_BR", "BOTH_R5_BR_S1", "BOTH_B5_TL___" },
-	{ "BOTH_S5_S1_BR", "BOTH_A5_BR_TL", "BOTH_R5_TL_S1", "BOTH_B5_BR___" },
-	{ "BOTH_S5_S1_BL", "BOTH_A5_BL_TR", "BOTH_R5_TR_S1", "BOTH_B5_BL___" },
-	{ "BOTH_S5_S1_TR", "BOTH_A5_TR_BL", "BOTH_R5_BL_S1", "BOTH_B5_TR___" } };
+const idJKXSaberDuelist::move_t idJKXSaberDuelist::moves[] = {
+	{ "BOTH_S%d_S1_T_", "BOTH_A%d_T__B_", "BOTH_R%d_B__S1", "BOTH_B%d_T____" },
+	{ "BOTH_S%d_S1__L", "BOTH_A%d__L__R", "BOTH_R%d__R_S1", "BOTH_B%d__L___" },
+	{ "BOTH_S%d_S1__R", "BOTH_A%d__R__L", "BOTH_R%d__L_S1", "BOTH_B%d__R___" },
+	{ "BOTH_S%d_S1_TL", "BOTH_A%d_TL_BR", "BOTH_R%d_BR_S1", "BOTH_B%d_TL___" },
+	{ "BOTH_S%d_S1_BR", "BOTH_A%d_BR_TL", "BOTH_R%d_TL_S1", "BOTH_B%d_BR___" },
+	{ "BOTH_S%d_S1_BL", "BOTH_A%d_BL_TR", "BOTH_R%d_TR_S1", "BOTH_B%d_BL___" },
+	{ "BOTH_S%d_S1_TR", "BOTH_A%d_TR_BL", "BOTH_R%d_BL_S1", "BOTH_B%d_TR___" } };
 
-void idJKXTavion::Spawn( ) {
+void idJKXSaberDuelist::Spawn( ) {
 	idDict args;
-	args.Set( "classname", "jkx_tavion_hilt" );
+	args.Set( "classname", "jkx_duelist_hilt" );
 	args.Set( "spawnclass", "idAnimatedEntity" );
 	args.Set( "model", "jkx_saber_hilt_model" );
 	idEntity *entity = NULL;
@@ -96,15 +98,16 @@ void idJKXTavion::Spawn( ) {
 	}
 }
 
-idJKXTavion::~idJKXTavion( ) {
+idJKXSaberDuelist::~idJKXSaberDuelist( ) {
 	jkx::ClearSaberBlade( bladeHandles );
 }
 
-void idJKXTavion::Save( idSaveGame *out ) const {
+void idJKXSaberDuelist::Save( idSaveGame *out ) const {
 	hilt.Save( out );
 	rangedThreat.Save( out );
 	out->WriteInt( phase );
 	out->WriteInt( moveIndex );
+	out->WriteInt( attackStyle );
 	out->WriteInt( phaseStart );
 	out->WriteInt( phaseEnd );
 	out->WriteInt( nextAttack );
@@ -112,34 +115,35 @@ void idJKXTavion::Save( idSaveGame *out ) const {
 	out->WriteBool( hit );
 }
 
-void idJKXTavion::Restore( idRestoreGame *in ) {
+void idJKXSaberDuelist::Restore( idRestoreGame *in ) {
 	hilt.Restore( in );
 	rangedThreat.Restore( in );
 	int savedPhase;
 	in->ReadInt( savedPhase );
 	in->ReadInt( moveIndex );
+	in->ReadInt( attackStyle );
 	in->ReadInt( phaseStart );
 	in->ReadInt( phaseEnd );
 	in->ReadInt( nextAttack );
 	in->ReadBool( counter );
 	in->ReadBool( hit );
-	if ( savedPhase < READY || savedPhase > JUMP_CHASE || moveIndex < 0 ||
+	if ( savedPhase < READY || savedPhase > JUMP_CHASE || attackStyle < 1 || attackStyle > 5 || moveIndex < 0 ||
 		 moveIndex >= int( sizeof( moves ) / sizeof( moves[ 0 ] ) ) ) {
-		in->Error( "Invalid Tavion saber sequence" );
+		in->Error( "Invalid JKX duelist saber sequence" );
 		return;
 	}
 	phase		  = static_cast<phase_t>( savedPhase );
 	previousBlade = false;
 }
 
-void idJKXTavion::OnDeath( ) {
+void idJKXSaberDuelist::OnDeath( ) {
 	jkx::ClearSaberBlade( bladeHandles );
 	idAI::OnDeath( );
 }
 
-bool idJKXTavion::StartPhase( phase_t requested, const char *clip ) {
+bool idJKXSaberDuelist::StartPhase( phase_t requested, const char *clip ) {
 	if ( GetAnim( ANIMCHANNEL_TORSO, clip ) == 0 ) {
-		gameLocal.Warning( "Missing Tavion animation %s", clip );
+		gameLocal.Warning( "Missing saber animation %s on %s", clip, GetName( ) );
 		return false;
 	}
 	ScriptedAnim( clip, 0, false, true );
@@ -158,12 +162,18 @@ bool idJKXTavion::StartPhase( phase_t requested, const char *clip ) {
 		StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
 	if ( developer.GetBool( ) ) {
-		gameLocal.Printf( "JKX_TAVION %s %s origin %s\n", GetName( ), clip, GetPhysics( )->GetOrigin( ).ToString( 2 ) );
+		gameLocal.Printf( "JKX_DUELIST %s %s origin %s\n", GetName( ), clip,
+						  GetPhysics( )->GetOrigin( ).ToString( 2 ) );
 	}
 	return true;
 }
 
-bool idJKXTavion::CanStrike( const idEntity &target ) const {
+bool idJKXSaberDuelist::StartMove( phase_t requested, const char *pattern ) {
+	const idStr clip = va( pattern, attackStyle );
+	return StartPhase( requested, clip.c_str( ) );
+}
+
+bool idJKXSaberDuelist::CanStrike( const idEntity &target ) const {
 	const idVec3 delta			 = target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
 	const float	 strikeHalfAngle = 30.0f;
 	return delta.LengthSqr( ) < Square( combat.meleeRange ) &&
@@ -171,26 +181,30 @@ bool idJKXTavion::CanStrike( const idEntity &target ) const {
 		   CanSee( &target, false );
 }
 
-void idJKXTavion::TryAttack( ) {
+void idJKXSaberDuelist::TryAttack( ) {
 	idEntity *target = GetEnemy( );
 	if ( phase != READY || aifl.scripted || gameLocal.time < spawnArgs.GetInt( "jkx_saber_stagger_until" ) ) {
 		return;
 	}
 	if ( gameLocal.time >= nextAttack && target != NULL && CanStrike( *target ) ) {
 		moveIndex		   = gameLocal.random.RandomInt( int( sizeof( moves ) / sizeof( moves[ 0 ] ) ) );
+		const int fixedStyle = spawnArgs.GetInt( "jkx_saber_style", "5" );
+		// Luke can cycle the three normal Outcast styles. Tavion has a fixed style.
+		attackStyle = fixedStyle == 0 ? 1 + gameLocal.random.RandomInt( 3 ) : idMath::ClampInt( 1, 5, fixedStyle );
 		const bool riposte = counter;
 		counter			   = false;
 		if ( riposte ) {
-			StartPhase( STRIKE, moves[ moveIndex ].attack );
+			StartMove( STRIKE, moves[ moveIndex ].attack );
 		} else {
-			StartPhase( WINDUP, moves[ moveIndex ].start );
+			StartMove( WINDUP, moves[ moveIndex ].start );
 		}
 	}
 }
 
-bool idJKXTavion::TryJKXSaberMeleeParry( idActor &attacker ) {
+bool idJKXSaberDuelist::TryJKXSaberMeleeParry( idActor &attacker ) {
 	if ( phase == READY && !aifl.scripted && health > 0 && spawnArgs.GetBool( "jkx_saber_active" ) &&
-		 gameLocal.random.RandomInt( 3 ) == 0 && GetPhysics( )->HasGroundContacts( ) ) {
+		 spawnArgs.GetBool( "jkx_saber_butterfly", "1" ) && gameLocal.random.RandomInt( 3 ) == 0 &&
+		 GetPhysics( )->HasGroundContacts( ) ) {
 		const bool	 left		 = gameLocal.random.RandomInt( 2 ) == 0;
 		const idVec3 origin		 = GetPhysics( )->GetOrigin( );
 		const idVec3 destination = origin + viewAxis[ 1 ] * ( left ? 48.0f : -48.0f );
@@ -213,8 +227,8 @@ bool idJKXTavion::TryJKXSaberMeleeParry( idActor &attacker ) {
 	return true;
 }
 
-bool idJKXTavion::TryJKXSaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
-										idVec3 &outgoing ) {
+bool idJKXSaberDuelist::TryJKXSaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
+											  idVec3 &outgoing ) {
 	if ( health <= 0 || IsHidden( ) ) {
 		return false;
 	}
@@ -225,7 +239,7 @@ bool idJKXTavion::TryJKXSaberBoltParry( idEntity *attacker, const trace_t &conta
 	if ( attacker != NULL && GetEnemy( ) == attacker && rangedThreat.GetEntity( ) != attacker ) {
 		rangedThreat = attacker;
 		if ( developer.GetBool( ) ) {
-			gameLocal.Printf( "JKX_TAVION_BOLT_ALERT %s\n", attacker->GetName( ) );
+			gameLocal.Printf( "JKX_DUELIST_BOLT_ALERT %s %s\n", GetName( ), attacker->GetName( ) );
 		}
 	}
 	const float reflectCone = 0.2f; // Outcast's SABER_REFLECT_MISSILE_CONE.
@@ -255,7 +269,7 @@ bool idJKXTavion::TryJKXSaberBoltParry( idEntity *attacker, const trace_t &conta
 	return true;
 }
 
-void idJKXTavion::UpdatePhase( ) {
+void idJKXSaberDuelist::UpdatePhase( ) {
 	if ( phase == JUMP_CHASE ) {
 		if ( gameLocal.time - phaseStart >= 150 && GetPhysics( )->HasGroundContacts( ) ) {
 			phase	   = READY;
@@ -269,17 +283,17 @@ void idJKXTavion::UpdatePhase( ) {
 	const phase_t completed = phase;
 	phase					= READY;
 	if ( const idEntity *target = GetEnemy( ) ) {
-		if ( completed == WINDUP && CanStrike( *target ) && StartPhase( STRIKE, moves[ moveIndex ].attack ) ) {
+		if ( completed == WINDUP && CanStrike( *target ) && StartMove( STRIKE, moves[ moveIndex ].attack ) ) {
 			return;
 		}
-		if ( completed == STRIKE && StartPhase( RECOVER, moves[ moveIndex ].recover ) ) {
+		if ( completed == STRIKE && StartMove( RECOVER, moves[ moveIndex ].recover ) ) {
 			return;
 		}
 	}
 	nextAttack = gameLocal.time + 150;
 }
 
-void idJKXTavion::TryJumpChase( ) {
+void idJKXSaberDuelist::TryJumpChase( ) {
 	idEntity *target = GetEnemy( );
 	if ( phase != READY || aifl.scripted || target == NULL || target != rangedThreat.GetEntity( ) ||
 		 !IsEnemyVisible( ) || gameLocal.time < nextAttack || !GetPhysics( )->HasGroundContacts( ) ||
@@ -341,7 +355,7 @@ void idJKXTavion::TryJumpChase( ) {
 	}
 }
 
-bool idJKXTavion::ReadBlade( idVec3 &base, trace_t &trace ) {
+bool idJKXSaberDuelist::ReadBlade( idVec3 &base, trace_t &trace ) {
 	idAnimatedEntity *weapon = hilt.GetEntity( );
 	const idDict	 *def	 = gameLocal.FindEntityDefDict( "weapon_jkx_saber", false );
 	if ( weapon == NULL || def == NULL ) {
@@ -360,7 +374,7 @@ bool idJKXTavion::ReadBlade( idVec3 &base, trace_t &trace ) {
 	return true;
 }
 
-bool idJKXTavion::sweep_t::operator( )( const idVec3 &base, const idVec3 &tip ) const {
+bool idJKXSaberDuelist::sweep_t::operator( )( const idVec3 &base, const idVec3 &tip ) const {
 	trace_t trace;
 	gameLocal.TracePoint( &owner, trace, base, tip, MASK_SHOT_RENDERMODEL | CONTENTS_BODY, &owner );
 	if ( trace.fraction >= 1.0f ) {
@@ -370,16 +384,21 @@ bool idJKXTavion::sweep_t::operator( )( const idVec3 &base, const idVec3 &tip ) 
 	if ( enemy == NULL || gameLocal.GetTraceEntity( trace ) != enemy || !enemy->fl.takedamage ) {
 		return true;
 	}
-	const int previousHealth = enemy->health;
-	enemy->Damage( &owner, &owner, ( tip - base ).ToNormal( ), "jkx_damage_tavion_saber", 1.0f, INVALID_JOINT );
 	owner.hit = true;
+	if ( enemy->IsType( idAI::Type ) && static_cast<idAI *>( enemy )->TryJKXSaberMeleeParry( owner ) ) {
+		jkx::PlaySaberEntitySparks( trace, *enemy, tip - base );
+		return false;
+	}
+	const int previousHealth = enemy->health;
+	enemy->Damage( &owner, &owner, ( tip - base ).ToNormal( ), owner.spawnArgs.GetString( "def_saber_damage" ), 1.0f,
+				   INVALID_JOINT );
 	if ( developer.GetBool( ) && enemy->health < previousHealth ) {
-		gameLocal.Printf( "JKX_TAVION_HIT %s %d\n", enemy->GetName( ), enemy->health );
+		gameLocal.Printf( "JKX_DUELIST_HIT %s %s %d\n", owner.GetName( ), enemy->GetName( ), enemy->health );
 	}
 	return false;
 }
 
-void idJKXTavion::UpdateBlade( ) {
+void idJKXSaberDuelist::UpdateBlade( ) {
 	idVec3	base;
 	trace_t trace;
 	if ( !spawnArgs.GetBool( "jkx_saber_active" ) || !ReadBlade( base, trace ) ) {
@@ -392,7 +411,8 @@ void idJKXTavion::UpdateBlade( ) {
 	if ( gradient != NULL && !gradient->TestMaterialFlag( MF_DEFAULTED ) && ( tip - base ).LengthSqr( ) >= 0.0001f ) {
 		idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
 		const renderView_t *view   = viewer != NULL && trace.fraction >= 1.0f ? viewer->GetRenderView( ) : NULL;
-		jkx::PresentSaberBlade( bladeHandles, entityNumber, 0, base, tip, jkx::SABER_RED_TINT, gradient, view );
+		const idVec3		tint   = spawnArgs.GetVector( "jkx_saber_tint", "1 0.25 0.20" );
+		jkx::PresentSaberBlade( bladeHandles, entityNumber, 0, base, tip, tint, gradient, view );
 	} else {
 		jkx::ClearSaberBlade( bladeHandles );
 	}
@@ -406,7 +426,7 @@ void idJKXTavion::UpdateBlade( ) {
 	previousBlade = true;
 }
 
-void idJKXTavion::Think( ) {
+void idJKXSaberDuelist::Think( ) {
 	idAI::Think( );
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
 		return;
@@ -424,6 +444,6 @@ void idJKXTavion::Think( ) {
 	TryAttack( );
 	UpdateBlade( );
 	if ( phase == STRIKE && gameLocal.time < spawnArgs.GetInt( "jkx_saber_stagger_until" ) ) {
-		StartPhase( RECOVER, moves[ moveIndex ].bounce );
+		StartMove( RECOVER, moves[ moveIndex ].bounce );
 	}
 }
