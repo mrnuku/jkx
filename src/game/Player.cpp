@@ -9,6 +9,7 @@
 #include "Game_local.h"
 #include "JK2CombatPolicy.h"
 #include "weapon/JKXSaberSweep.h"
+#include "weapon/JKXForcePresentation.h"
 
 #include "ai/AI.h"
 #include "ai/AI_Manager.h"
@@ -126,20 +127,6 @@ static int JK2ForceRegenTime( const idDict &args ) {
 
 static const char *const JK2_FORCE_ASSETS = "jkx_force_assets";
 
-static void PlayJK2ForceCue( idPlayer *player, const char *key ) {
-	if ( !gameLocal.isNewFrame ) {
-		return;
-	}
-	const idDict *assets = gameLocal.FindEntityDefDict( JK2_FORCE_ASSETS, false );
-	const char	 *name	 = assets != NULL ? assets->GetString( key ) : "";
-	if ( name[ 0 ] != '\0' ) {
-		const idSoundShader *shader = declManager->FindSound( name, false );
-		if ( shader != NULL ) {
-			player->StartSoundShader( shader, SND_CHANNEL_BODY3, 0, false, NULL );
-		}
-	}
-}
-
 static bool IsJK2ForceMoveable( const idEntity *entity ) {
 	return entity != NULL && entity->IsType( idMoveable::Type ) && !entity->IsHidden( ) &&
 		   entity->GetBindMaster( ) == NULL && !entity->spawnArgs.GetBool( "jkx_force_immune" );
@@ -167,6 +154,12 @@ static bool CanUseJK2Force( idPlayer *player ) {
 	return player->health > 0 && !player->noclip && !player->spectating && !player->IsHidden( ) &&
 		   !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && player->GetPrivateCameraView( ) == NULL &&
 		   !player->GuiActive( ) && !player->IsInVehicle( );
+}
+
+static void StartJK2ForceGesture( idPlayer &player, const char *clip, int weaponHold ) {
+	player.spawnArgs.Set( "jkx_force_pose", clip );
+	player.spawnArgs.SetInt( "jkx_force_pose_start", gameLocal.time );
+	player.spawnArgs.SetInt( "jkx_force_weapon_until", gameLocal.time + weaponHold );
 }
 
 static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
@@ -220,11 +213,13 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 			}
 		}
 	}
-	if ( moved > 0 ) {
+	// Retail starts the cast even when there is no eligible receiver.
+	StartJK2ForceGesture( *player, pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH", pull ? 200 : 650 );
+	{
 		player->spawnArgs.SetInt( "jkx_force_energy", energy - JK2_FORCE_THROW_COST );
 		player->spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 		player->spawnArgs.SetInt( "jkx_force_throw_ready", gameLocal.time + JK2_FORCE_THROW_COOLDOWN );
-		PlayJK2ForceCue( player, pull ? "snd_pull" : "snd_push" );
+		jkx::PlayForceCue( *player, pull ? "snd_pull" : "snd_push" );
 	}
 }
 
@@ -11288,6 +11283,59 @@ const char *idPlayer::UpdateJKXUsePose( ) {
 	return NULL;
 }
 
+const char *idPlayer::UpdateJKXForcePose( ) {
+	if ( !CanUseJK2Force( this ) || gameLocal.time < spawnArgs.GetInt( "jkx_roll_until" ) ) {
+		spawnArgs.Delete( "jkx_force_pose" );
+		spawnArgs.Delete( "jkx_force_pose_active" );
+		return NULL;
+	}
+	const char *clip = spawnArgs.GetString( "jkx_force_pose" );
+	bool		loop = false;
+	if ( spawnArgs.GetInt( "jkx_force_grip_target" ) != 0 ) {
+		clip = "BOTH_FORCEGRIP_HOLD";
+		loop = true;
+	} else if ( gameLocal.time < spawnArgs.GetInt( "jkx_force_lightning_until" ) ) {
+		clip =
+			spawnArgs.GetInt( "jkx_force_lightning_level" ) == 1 ? "BOTH_FORCELIGHTNING" : "BOTH_FORCELIGHTNING_START";
+		const idAnimBlend *pose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+		if ( spawnArgs.GetInt( "jkx_force_lightning_level" ) > 1 &&
+			 ( idStr::Cmp( spawnArgs.GetString( "jkx_force_pose_active" ), "BOTH_FORCELIGHTNING_HOLD" ) == 0 ||
+			   ( pose->AnimNum( ) == animator.GetAnim( clip ) && pose->IsDone( gameLocal.time ) ) ) ) {
+			clip = "BOTH_FORCELIGHTNING_HOLD";
+			loop = true;
+		}
+	} else if ( idStr::Cmp( spawnArgs.GetString( "jkx_force_pose_active" ), "BOTH_FORCEGRIP_HOLD" ) == 0 ) {
+		StartJK2ForceGesture( *this, "BOTH_FORCEGRIP_RELEASE", 0 );
+		clip = spawnArgs.GetString( "jkx_force_pose" );
+	} else if ( idStr::FindText( spawnArgs.GetString( "jkx_force_pose_active" ), "BOTH_FORCELIGHTNING" ) == 0 &&
+				idStr::Cmp( spawnArgs.GetString( "jkx_force_pose_active" ), "BOTH_FORCELIGHTNING_RELEASE" ) != 0 ) {
+		StartJK2ForceGesture( *this, "BOTH_FORCELIGHTNING_RELEASE", 0 );
+		clip = spawnArgs.GetString( "jkx_force_pose" );
+	}
+	const int animation = animator.GetAnim( clip );
+	if ( animation == 0 || torsoAnim.Disabled( ) ) {
+		return NULL;
+	}
+	const int  started = spawnArgs.GetInt( "jkx_force_pose_start" );
+	const bool restart = idStr::Cmp( spawnArgs.GetString( "jkx_force_pose_active" ), clip ) != 0 ||
+						 started != spawnArgs.GetInt( "jkx_force_pose_played", "-1" );
+	if ( !loop && !restart && animator.CurrentAnim( ANIMCHANNEL_TORSO )->IsDone( gameLocal.time ) ) {
+		spawnArgs.Delete( "jkx_force_pose" );
+		spawnArgs.Delete( "jkx_force_pose_active" );
+		return NULL;
+	}
+	if ( restart ) {
+		if ( loop ) {
+			animator.CycleAnim( ANIMCHANNEL_TORSO, animation, gameLocal.time, 100 );
+		} else {
+			animator.PlayAnim( ANIMCHANNEL_TORSO, animation, gameLocal.time, 100 );
+		}
+		spawnArgs.Set( "jkx_force_pose_active", clip );
+		spawnArgs.SetInt( "jkx_force_pose_played", started );
+	}
+	return spawnArgs.GetString( "jkx_force_pose_active" );
+}
+
 void idPlayer::UpdateAnimState( ) {
 	const int parryUntil = spawnArgs.GetInt( "jkx_saber_parry_until" );
 	if ( parryUntil > 0 && gameLocal.time >= parryUntil ) {
@@ -11328,10 +11376,16 @@ void idPlayer::UpdateAnimState( ) {
 	const bool sameWeaponShot = shotTime >= 0 && spawnArgs.GetInt( "jkx_body_shot_weapon", "-1" ) == currentWeapon;
 	const bool firing =
 		armed && !saber && sameWeaponShot && shotAge < animator.AnimLength( animator.GetAnim( fireClip ) );
-	const char *legs  = JKXBodyLegClip( );
+	const char *forcePose = UpdateJKXForcePose( );
+	const bool	forceFullBody =
+		forcePose != NULL &&
+		( idStr::Cmp( forcePose, "BOTH_FORCEPUSH" ) == 0 || idStr::Cmp( forcePose, "BOTH_FORCEPULL" ) == 0 ) &&
+		physicsObj.HasGroundContacts( ) && !physicsObj.IsCrouching( ) &&
+		physicsObj.GetLinearVelocity( ).LengthSqr( ) < 1.0f;
+	const char *legs		  = forceFullBody ? forcePose : JKXBodyLegClip( );
 	const char *torso = legs;
 	const bool	rolling		  = gameLocal.time < spawnArgs.GetInt( "jkx_roll_until" );
-	const bool	legTransition = rolling || gameLocal.time < spawnArgs.GetInt( "jkx_takeoff_until" ) ||
+	const bool	legTransition = forceFullBody || rolling || gameLocal.time < spawnArgs.GetInt( "jkx_takeoff_until" ) ||
 								gameLocal.time < spawnArgs.GetInt( "jkx_landing_until" );
 	if ( rolling ) {
 		torso = legs;
@@ -11369,7 +11423,7 @@ void idPlayer::UpdateAnimState( ) {
 			}
 		}
 	}
-	const char		 *usePose	   = firing || rolling ? NULL : UpdateJKXUsePose( );
+	const char		 *usePose	   = forcePose != NULL ? forcePose : firing || rolling ? NULL : UpdateJKXUsePose( );
 	const bool		  thermalReady = idStr::Cmp( torso, "BOTH_THERMAL_READY" ) == 0;
 	const int		  channels[] = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
 	const char *const clips[]	 = { legs, torso };
@@ -11738,7 +11792,7 @@ void idPlayer::Move( void ) {
 				if ( height > jumpHeight && gameLocal.isNewFrame &&
 					 gameLocal.time >= spawnArgs.GetInt( "jkx_jump_drain_at" ) ) {
 					if ( !spawnArgs.GetBool( "jkx_jump_played_cue" ) ) {
-						PlayJK2ForceCue( this, "snd_jump" );
+						jkx::PlayForceCue( *this, "snd_jump" );
 						spawnArgs.SetBool( "jkx_jump_played_cue", true );
 					}
 					spawnArgs.SetInt( "jkx_force_energy", forceJumpEnergy - JK2_JUMP_ENERGY_COST );
@@ -11810,6 +11864,16 @@ void idPlayer::Move( void ) {
 			moveInput.rightmove			= right[ direction ];
 			moveInput.upmove			= -127;
 		}
+	}
+	if ( jk2 && health > 0 && !noclip && !spectating && gameLocal.time < spawnArgs.GetInt( "jkx_force_grip_until" ) ) {
+		moveInput.forwardmove = 0;
+		moveInput.rightmove	  = 0;
+		moveInput.upmove	  = 0;
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		const idVec3 goal	  = spawnArgs.GetVector( "jkx_force_grip_goal" );
+		idVec3		 velocity = ( goal - physicsObj.GetOrigin( ) ) * 8.0f;
+		velocity.Truncate( 200.0f );
+		physicsObj.SetLinearVelocity( velocity );
 	}
 	physicsObj.SetPlayerInput( moveInput, viewAngles );
 
@@ -15486,6 +15550,10 @@ void idPlayer::UpdateJK2ForceBinding( ) {
 			usercmd.buttons |= JK2_FORCE_BINDINGS[ selected ].heldButton;
 		}
 	}
+	if ( gameLocal.time < spawnArgs.GetInt( "jkx_force_weapon_until" ) ||
+		 spawnArgs.GetInt( "jkx_force_grip_target" ) != 0 ) {
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	}
 	if ( jkxForceJumpRequested ) {
 		jkxForceJumpRequested = false;
 		usercmd.upmove		  = 127;
@@ -15511,7 +15579,7 @@ void idPlayer::UseJK2ForceSelf( bool heal ) {
 		spawnArgs.SetInt( "jkx_force_energy", energy - JK2_FORCE_SPEED_COST );
 		spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 		spawnArgs.SetInt( "jkx_force_speed_until", gameLocal.time + JK2_FORCE_SPEED_DURATION );
-		PlayJK2ForceCue( this, "snd_speed" );
+		jkx::PlayForceCue( *this, "snd_speed" );
 	}
 }
 
@@ -15532,7 +15600,7 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "jkx_force_heal_next" ) ) {
 		if ( remaining == JK2_FORCE_HEAL_MAX_POINTS ) {
-			PlayJK2ForceCue( this, "snd_heal" );
+			jkx::PlayForceCue( *this, "snd_heal" );
 		}
 		++health;
 		spawnArgs.SetInt( "jkx_force_heal_remaining", remaining - 1 );
@@ -15627,7 +15695,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		target->spawnArgs.SetInt( "jkx_force_grip_owner", ownerId );
 		energy -= JK2_FORCE_GRIP_START_COST;
 		spawnArgs.SetInt( "jkx_force_energy", energy );
-		PlayJK2ForceCue( this, "snd_grip" );
+		jkx::PlayForceCue( *this, "snd_grip" );
 	}
 	if ( rank > 1 && gameLocal.time >= spawnArgs.GetInt( "jkx_force_grip_tick" ) ) {
 		if ( energy < JK2_FORCE_GRIP_TICK_COST ) {
@@ -15701,7 +15769,8 @@ void idPlayer::UseJK2MindTrick( ) {
 	spawnArgs.SetInt( "jkx_mind_trick_target", gameLocal.GetSpawnId( target ) );
 	spawnArgs.SetInt( "jkx_force_energy", energy - JK2_MIND_TRICK_COST );
 	spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
-	PlayJK2ForceCue( this, "snd_mindtrick" );
+	StartJK2ForceGesture( *this, "BOTH_MINDTRICK1", 1000 );
+	jkx::PlayForceCue( *this, "snd_mindtrick" );
 	idAI *actor = static_cast<idAI *>( target );
 	if ( actor->GetEnemy( ) == this ) {
 		actor->ClearEnemy( );
@@ -15724,7 +15793,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 		until = gameLocal.time + ( rank == 1 ? 300 : 3000 );
 		spawnArgs.SetInt( "jkx_force_lightning_until", until );
 		spawnArgs.SetInt( "jkx_force_lightning_tick", gameLocal.time );
-		PlayJK2ForceCue( this, "snd_lightning" );
+		jkx::PlayForceCue( *this, "snd_lightning" );
 	}
 	if ( gameLocal.time >= until ) {
 		return;
@@ -15781,10 +15850,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 }
 
 void idPlayer::FreeJK2ForceLightning( ) {
-	if ( jk2ForceLightningHandle != -1 ) {
-		gameRenderWorld->FreeEntityDef( jk2ForceLightningHandle );
-		jk2ForceLightningHandle = -1;
-	}
+	jkx::ClearForceArc( jk2ForceLightningHandle );
 }
 
 void idPlayer::PresentJK2ForceLightning( ) {
@@ -15793,12 +15859,6 @@ void idPlayer::PresentJK2ForceLightning( ) {
 		FreeJK2ForceLightning( );
 		return;
 	}
-	const idMaterial *material = declManager->FindMaterial( "jkx/force/lightning", false );
-	if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ) {
-		FreeJK2ForceLightning( );
-		return;
-	}
-
 	const idVec3 eye	 = GetEyePosition( );
 	const idMat3 aimAxis = viewAngles.ToMat3( );
 	const float	 range	 = spawnArgs.GetInt( "jkx_force_lightning_level" ) >= 3 ? 512.0f : 2048.0f;
@@ -15822,35 +15882,7 @@ void idPlayer::PresentJK2ForceLightning( ) {
 	start = offset.endpos;
 	trace_t arc;
 	gameLocal.TracePoint( this, arc, start, aim.endpos, MASK_SHOT_BOUNDINGBOX, this );
-	if ( ( arc.endpos - start ).LengthSqr( ) < 1.0f ) {
-		FreeJK2ForceLightning( );
-		return;
-	}
-
-	renderEntity_t beam;
-	memset( &beam, 0, sizeof( beam ) );
-	beam.entityNum	  = entityNumber;
-	beam.origin		  = start;
-	beam.axis		  = mat3_identity;
-	beam.hModel		  = renderModelManager->FindModel( "_beam" );
-	beam.customShader = material;
-	beam.noShadow	  = true;
-	beam.noSelfShadow = true;
-	beam.bounds		  = idBounds( vec3_origin );
-	beam.bounds.AddPoint( arc.endpos - start );
-	beam.bounds.ExpandSelf( 8.0f );
-	for ( int component = 0; component < 4; ++component ) {
-		beam.shaderParms[ component ] = 1.0f;
-	}
-	for ( int axis = 0; axis < 3; ++axis ) {
-		beam.shaderParms[ SHADERPARM_BEAM_END_X + axis ] = arc.endpos[ axis ];
-	}
-	beam.shaderParms[ SHADERPARM_BEAM_WIDTH ] = 6.0f;
-	if ( jk2ForceLightningHandle == -1 ) {
-		jk2ForceLightningHandle = gameRenderWorld->AddEntityDef( &beam );
-	} else {
-		gameRenderWorld->UpdateEntityDef( jk2ForceLightningHandle, &beam );
-	}
+	jkx::PresentForceArc( jk2ForceLightningHandle, entityNumber, start, arc.endpos );
 }
 
 bool idPlayer::TryJKXSaberGuard( const idVec3 &incoming, idVec3 &outgoing ) {
@@ -15950,22 +15982,19 @@ void idPlayer::Event_JKXSetActor( const char *field, float value ) {
 			return;
 		}
 	}
-	// Kejim clears these ranks. Only grounded offense and basic bolt defense are implemented.
-	const char *saberResetKey = NULL;
-	if ( idStr::Icmp( field, "SET_SABER_THROW" ) == 0 ) {
-		saberResetKey = "jkx_saber_throw";
-	}
-	if ( saberResetKey != NULL && value == 0.0f ) {
-		spawnArgs.SetInt( saberResetKey, 0 );
+	if ( idStr::Icmp( field, "SET_SABER_THROW" ) == 0 && value >= 0.0f && value <= 3.0f && value == int( value ) ) {
+		spawnArgs.SetInt( "jkx_saber_throw", int( value ) );
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	if ( idStr::Icmp( field, "SET_SABER_DEFENSE" ) == 0 && ( value == 0.0f || value == 1.0f ) ) {
+	if ( idStr::Icmp( field, "SET_SABER_DEFENSE" ) == 0 &&
+		 ( value >= 0.0f && value <= 3.0f && value == int( value ) ) ) {
 		spawnArgs.SetInt( "jkx_saber_defense", int( value ) );
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	if ( idStr::Icmp( field, "SET_SABER_OFFENSE" ) == 0 && ( value == 0.0f || value == 1.0f ) ) {
+	if ( idStr::Icmp( field, "SET_SABER_OFFENSE" ) == 0 &&
+		 ( value >= 0.0f && value <= 3.0f && value == int( value ) ) ) {
 		spawnArgs.SetInt( "jkx_saber_offense", int( value ) );
 		if ( value > 0.0f ) {
 			const int baton = GetWeaponIndex( "weapon_jkx_baton" );

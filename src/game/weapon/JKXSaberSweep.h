@@ -14,7 +14,7 @@ constexpr int  SABER_STAGGER_MSEC = 250;
 constexpr char SABER_PARRY_ANIM[] = "BOTH_P1_S1_T_";
 
 inline bool SaberOffenseSupported( int rank ) {
-	return rank == 1;
+	return rank >= 1 && rank <= 3;
 }
 
 inline int SaberStyleIndex( int style ) {

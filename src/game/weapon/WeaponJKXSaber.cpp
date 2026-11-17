@@ -16,6 +16,32 @@ static idCVar jkx_saberHaloSize( "jkx_saberHaloSize", "1", CVAR_GAME | CVAR_ARCH
 static idCVar jkx_saberStreakSize( "jkx_saberStreakSize", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT,
 								   "scale the saber's horizontal flare: 0 off, 1 default", 0.0f, 2.5f );
 
+static idVec3 JKXSaberTint( const idPlayer &player ) {
+	struct saberColor_t {
+		const char *name;
+		idVec3		tint;
+	};
+
+	static const saberColor_t palette[] = { { "blue", idVec3( 0.20f, 0.50f, 1.0f ) },
+											{ "green", idVec3( 0.25f, 1.0f, 0.25f ) },
+											{ "red", jkx::SABER_RED_TINT },
+											{ "orange", idVec3( 1.0f, 0.40f, 0.09f ) },
+											{ "yellow", idVec3( 1.0f, 0.84f, 0.16f ) },
+											{ "purple", idVec3( 0.70f, 0.30f, 1.0f ) } };
+	const char				 *name		= jkx_saberColor.GetString( );
+	if ( idStr::Icmp( name, "default" ) == 0 ) {
+		name = player.spawnArgs.GetString( "jkx_saber_color", "blue" );
+	}
+	const saberColor_t *color = &palette[ 0 ];
+	for ( const saberColor_t &candidate : palette ) {
+		if ( idStr::Icmp( name, candidate.name ) == 0 ) {
+			color = &candidate;
+			break;
+		}
+	}
+	return color->tint;
+}
+
 class rvWeaponJKXSaber : public rvWeapon {
 public:
 	CLASS_PROTOTYPE( rvWeaponJKXSaber );
@@ -35,6 +61,12 @@ private:
 	bool UpdateHandMount( );
 	void StopSwing( );
 	void PresentBlade( );
+	bool StartThrow( );
+	void UpdateThrow( );
+	void ClearThrow( );
+	void ReturnThrow( );
+	bool ThrowContact( const trace_t &trace, const idVec3 &direction );
+	idVec3 ThrowTarget( int rank ) const;
 	bool PresentFirstPersonHilt( idVec3 &base, idMat3 &socket );
 	void ClearFirstPersonHilt( );
 	void PresentBladeLight( const idVec3 &origin, float extension, const idVec3 &tint, bool blue );
@@ -71,6 +103,24 @@ private:
 	stateResult_t State_Idle( const stateParms_t &parms );
 	stateResult_t State_Fire( const stateParms_t &parms );
 	CLASS_STATES_PROTOTYPE( rvWeaponJKXSaber );
+
+	enum flight_t {
+		FLIGHT_HELD,
+		FLIGHT_OUTBOUND,
+		FLIGHT_RETURNING
+	};
+
+	flight_t  flight		   = FLIGHT_HELD;
+	qhandle_t thrownHiltHandle = -1;
+	bool	  altHeld		   = false;
+	bool	  flightPrevious   = false;
+	idVec3	  flightOldBase	   = vec3_origin;
+	idVec3	  flightOldTip	   = vec3_origin;
+
+	struct flightSweep_t {
+		rvWeaponJKXSaber &weapon;
+		bool operator( )( const idVec3 &base, const idVec3 &tip ) const;
+	};
 
 	jkx::saberOffense_t swing;
 	int					actorAttack	   = 0;
@@ -127,6 +177,7 @@ STATE( "Fire", rvWeaponJKXSaber::State_Fire )
 END_CLASS_STATES
 
 rvWeaponJKXSaber::~rvWeaponJKXSaber( ) {
+	ClearThrow( );
 	ClearFirstPersonHilt( );
 	ClearBlade( false );
 	if ( trailModel != NULL ) {
@@ -143,6 +194,7 @@ void rvWeaponJKXSaber::Spawn( ) {
 }
 
 void rvWeaponJKXSaber::CleanupWeapon( ) {
+	ClearThrow( );
 	ClearFirstPersonHilt( );
 	ClearBlade( true );
 	StopSwing( );
@@ -164,10 +216,21 @@ void rvWeaponJKXSaber::Think( ) {
 		}
 	}
 	rvWeapon::Think( );
-	PresentBlade( );
+	if ( flight != FLIGHT_HELD ) {
+		UpdateThrow( );
+	} else {
+		PresentBlade( );
+	}
+	if ( owner != NULL && gameLocal.isNewFrame ) {
+		altHeld = ( owner->usercmd.buttons & BUTTON_ZOOM ) != 0;
+	}
 }
 
 bool rvWeaponJKXSaber::ToggleJKXSaber( ) {
+	if ( flight != FLIGHT_HELD ) {
+		ReturnThrow( );
+		return true;
+	}
 	if ( owner == NULL || owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
 		return false;
@@ -186,13 +249,279 @@ bool rvWeaponJKXSaber::ToggleJKXSaber( ) {
 }
 
 bool rvWeaponJKXSaber::GuardJKXBolt( ) {
-	if ( owner == NULL || !owner->spawnArgs.GetBool( "jkx_saber_active", "1" ) || !handMountReady || !IsReady( ) ||
-		 IsHidden( ) || wfl.disabled || wsfl.lowerWeapon || CurrentBladeLength( ) < 0.5f || phase != PHASE_NONE ||
-		 swing.IsActive( ) ) {
+	if ( flight != FLIGHT_HELD || owner == NULL || !owner->spawnArgs.GetBool( "jkx_saber_active", "1" ) ||
+		 !handMountReady || !IsReady( ) || IsHidden( ) || wfl.disabled || wsfl.lowerWeapon ||
+		 CurrentBladeLength( ) < 0.5f || phase != PHASE_NONE || swing.IsActive( ) ) {
 		return false;
 	}
 	StartSound( "snd_block", SND_CHANNEL_WEAPON, 0, false, NULL );
 	return true;
+}
+
+bool rvWeaponJKXSaber::StartThrow( ) {
+	if ( owner == NULL || OffenseRank( ) <= 0 || !handMountReady || !IsReady( ) || phase != PHASE_NONE ||
+		 wfl.disabled || IsHidden( ) || owner->IsZoomed( ) || gameLocal.inCinematic ||
+		 owner->spawnArgs.GetBool( "jkx_script_unarmed" ) || owner->spawnArgs.GetBool( "jkx_script_player_locked" ) ) {
+		return false;
+	}
+	const int rank			= idMath::ClampInt( 0, 3, owner->spawnArgs.GetInt( "jkx_saber_throw" ) );
+	const int energy		= owner->spawnArgs.GetInt( "jkx_force_energy", "100" );
+	const int minimumEnergy = rank == 3 ? 20 : 10;
+	idVec3	  base;
+	idMat3	  socket;
+	if ( rank == 0 || energy < minimumEnergy || !ReadBladeSocket( base, socket ) ) {
+		return false;
+	}
+	trace_t clearance;
+	gameLocal.TraceBounds( owner, clearance, base, base, idBounds( vec3_origin ).Expand( 3.0f ), MASK_SOLID, owner );
+	if ( clearance.fraction < 1.0f ) {
+		return false;
+	}
+	gameLocal.TracePoint( owner, clearance, owner->GetEyePosition( ), base, MASK_SOLID, owner );
+	if ( clearance.fraction < 1.0f ) {
+		return false;
+	}
+	StopSwing( );
+	ClearFirstPersonHilt( );
+	ClearTrail( );
+	ClearBladeHalo( );
+	ClearBladeStreak( );
+	ClearBladeLight( );
+	if ( ignitionPose != 0 ) {
+		owner->StopJKXSaberAttackPose( ignitionPose );
+		ignitionPose = 0;
+	}
+	owner->spawnArgs.SetBool( "jkx_saber_active", true );
+	SetBladeTravel( true, false );
+	owner->spawnArgs.SetInt( "jkx_force_energy", energy - 10 );
+	owner->spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + 1000 );
+	spawnArgs.SetVector( "jkx_throw_position", base );
+	spawnArgs.SetVector( "jkx_throw_forward", owner->viewAngles.ToForward( ) );
+	spawnArgs.SetInt( "jkx_throw_rank", rank );
+	spawnArgs.SetInt( "jkx_throw_started", gameLocal.time );
+	spawnArgs.SetInt( "jkx_throw_drain", gameLocal.time + 100 );
+	spawnArgs.SetInt( "jkx_throw_blocked_since", 0 );
+	spawnArgs.SetBool( "jkx_throw_inflight", true );
+	owner->spawnArgs.SetBool( "jkx_saber_inflight", true );
+	flight		   = FLIGHT_OUTBOUND;
+	flightPrevious = false;
+	const int pose = owner->GetAnimator( )->GetAnim( "BOTH_SABERPULL" );
+	if ( owner->StartJKXSaberAttackPose( pose, 80 ) ) {
+		actorAttack = pose;
+	}
+	StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
+	if ( developer.GetBool( ) ) {
+		gameLocal.Printf( "JKX_PLAYER_SABER_THROW rank=%d origin=%s\n", rank, base.ToString( 2 ) );
+	}
+	return true;
+}
+
+void rvWeaponJKXSaber::ReturnThrow( ) {
+	if ( flight == FLIGHT_OUTBOUND ) {
+		flight = FLIGHT_RETURNING;
+		if ( developer.GetBool( ) ) {
+			gameLocal.Printf( "JKX_PLAYER_SABER_RETURN\n" );
+		}
+	}
+}
+
+void rvWeaponJKXSaber::ClearThrow( ) {
+	if ( flight != FLIGHT_HELD && developer.GetBool( ) ) {
+		gameLocal.Printf( "JKX_PLAYER_SABER_CLEAR flight=%d status=%d lower=%d disabled=%d\n", int( flight ),
+						  int( status ), int( wsfl.lowerWeapon ), int( wfl.disabled ) );
+	}
+	if ( thrownHiltHandle != -1 ) {
+		gameRenderWorld->FreeEntityDef( thrownHiltHandle );
+		thrownHiltHandle = -1;
+	}
+	if ( flight != FLIGHT_HELD ) {
+		idAnimatedEntity *hilt = GetWorldModel( );
+		if ( hilt != NULL ) {
+			hilt->Show( );
+		}
+		if ( owner != NULL ) {
+			owner->spawnArgs.SetBool( "jkx_saber_inflight", false );
+			if ( actorAttack != 0 ) {
+				owner->StopJKXSaberAttackPose( actorAttack );
+				actorAttack = 0;
+			}
+		}
+	}
+	flight		   = FLIGHT_HELD;
+	flightPrevious = false;
+	ClearTrail( );
+	spawnArgs.Delete( "jkx_throw_inflight" );
+}
+
+idVec3 rvWeaponJKXSaber::ThrowTarget( int rank ) const {
+	static const float ranges[] = { 0, 256, 400, 400 };
+	const idVec3	   eye		= owner->GetEyePosition( );
+	const idVec3 forward = rank == 1 ? spawnArgs.GetVector( "jkx_throw_forward" ) : owner->viewAngles.ToForward( );
+	idVec3		 goal	 = eye + forward * ranges[ rank ];
+	if ( rank != 3 ) {
+		return goal;
+	}
+	const idVec3 position  = spawnArgs.GetVector( "jkx_throw_position" );
+	float		 bestScore = 0.0f;
+	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
+		if ( !entity->IsType( idActor::Type ) || entity == owner || entity->health <= 0 || entity->IsHidden( ) ||
+			 entity->fl.notarget || static_cast<idActor *>( entity )->team == owner->team ) {
+			continue;
+		}
+		const idVec3 center	   = entity->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		idVec3		 direction = center - eye;
+		const float	 distance  = direction.Normalize( );
+		const float	 score	   = direction * forward - distance / 1600.0f;
+		if ( distance > ranges[ rank ] || ( center - position ).LengthSqr( ) > Square( 400.0f ) ||
+			 direction * forward < 0.3f || score <= bestScore ) {
+			continue;
+		}
+		trace_t trace;
+		gameLocal.TracePoint( owner, trace, eye, center, MASK_SHOT_BOUNDINGBOX, owner );
+		if ( trace.fraction < 1.0f && gameLocal.GetTraceEntity( trace ) != entity ) {
+			continue;
+		}
+		bestScore = score;
+		goal	  = center;
+	}
+	return goal;
+}
+
+bool rvWeaponJKXSaber::ThrowContact( const trace_t &trace, const idVec3 &direction ) {
+	idEntity *target = gameLocal.GetTraceEntity( trace );
+	if ( target == NULL || target == owner || !target->fl.takedamage ) {
+		return false;
+	}
+	const idStr key = va( "jkx_throw_hit_%d", owner->entityNumber );
+	if ( gameLocal.time < target->spawnArgs.GetInt( key ) ) {
+		return false;
+	}
+	target->spawnArgs.SetInt( key, gameLocal.time + 300 );
+	const bool blocked = target->IsType( idAI::Type ) && static_cast<idAI *>( target )->TryJKXSaberMeleeParry( *owner );
+	if ( !blocked ) {
+		target->Damage( owner, owner, direction, "jkx_damage_saber_2", 1.0f, INVALID_JOINT );
+	}
+	jkx::PlaySaberEntitySparks( trace, *target, direction );
+	StartSound( blocked ? "snd_block" : "snd_hit", SND_CHANNEL_WEAPON, 0, false, NULL );
+	if ( developer.GetBool( ) ) {
+		gameLocal.Printf( "JKX_PLAYER_SABER_THROW_HIT %s blocked=%d health=%d\n", target->GetName( ), int( blocked ),
+						  target->health );
+	}
+	return blocked;
+}
+
+bool rvWeaponJKXSaber::flightSweep_t::operator( )( const idVec3 &base, const idVec3 &tip ) const {
+	trace_t contact;
+	gameLocal.TracePoint( weapon.owner, contact, base, tip, MASK_SHOT_RENDERMODEL | CONTENTS_BODY, weapon.owner );
+	if ( contact.fraction < 1.0f && weapon.ThrowContact( contact, ( tip - base ).ToNormal( ) ) ) {
+		weapon.ReturnThrow( );
+	}
+	return true;
+}
+
+void rvWeaponJKXSaber::UpdateThrow( ) {
+	if ( !gameLocal.isNewFrame ) {
+		return;
+	}
+	if ( owner == NULL || owner->health <= 0 || wsfl.lowerWeapon || wfl.disabled || status == WP_HOLSTERED ||
+		 gameLocal.inCinematic || owner->GetPrivateCameraView( ) != NULL ) {
+		ClearThrow( );
+		jkx::ClearSaberBlade( bladeHandles );
+		return;
+	}
+	idVec3			  hand;
+	idMat3			  socket;
+	idAnimatedEntity *hilt = GetWorldModel( );
+	if ( hilt == NULL || !ReadBladeSocket( hand, socket ) ) {
+		ClearThrow( );
+		return;
+	}
+	const int  rank = spawnArgs.GetInt( "jkx_throw_rank", "1" );
+	const int  age	= gameLocal.time - spawnArgs.GetInt( "jkx_throw_started" );
+	const bool held = ( owner->usercmd.buttons & BUTTON_ZOOM ) != 0;
+	if ( ( !held && age >= 1000 ) || ( rank < 3 && age >= 3000 ) ) {
+		ReturnThrow( );
+	}
+	if ( rank == 3 && flight == FLIGHT_OUTBOUND && gameLocal.time >= spawnArgs.GetInt( "jkx_throw_drain" ) ) {
+		const int energy = owner->spawnArgs.GetInt( "jkx_force_energy", "100" );
+		if ( energy <= 0 ) {
+			ReturnThrow( );
+		} else {
+			owner->spawnArgs.SetInt( "jkx_force_energy", energy - 1 );
+			owner->spawnArgs.SetInt( "jkx_force_regen_at", gameLocal.time + 1000 );
+			spawnArgs.SetInt( "jkx_throw_drain", gameLocal.time + 100 );
+		}
+	}
+	idVec3		 position  = spawnArgs.GetVector( "jkx_throw_position" );
+	const bool	 returning = flight == FLIGHT_RETURNING;
+	const idVec3 goal	   = returning ? hand : ThrowTarget( rank );
+	idVec3		 direction = goal - position;
+	const float	 distance  = direction.Normalize( );
+	const float	 step	   = 500.0f * MS2SEC( gameLocal.msec );
+	if ( returning && distance <= 16.0f ) {
+		trace_t catchTrace;
+		gameLocal.TracePoint( owner, catchTrace, position, hand, MASK_SOLID, owner );
+		if ( catchTrace.fraction >= 1.0f ) {
+			ClearThrow( );
+			nextAttackTime = gameLocal.time + 200;
+			if ( developer.GetBool( ) ) {
+				gameLocal.Printf( "JKX_PLAYER_SABER_CATCH\n" );
+			}
+			return;
+		}
+	}
+	trace_t trace;
+	gameLocal.TraceBounds( owner, trace, position, position + direction * Min( distance, step ),
+						   idBounds( vec3_origin ).Expand( 3.0f ), returning ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX,
+						   owner );
+	position = trace.endpos;
+	if ( trace.fraction < 1.0f ) {
+		ThrowContact( trace, direction );
+		ReturnThrow( );
+		if ( trace.c.normal.LengthSqr( ) > 0.5f ) {
+			position += trace.c.normal * CM_CLIP_EPSILON;
+		}
+	}
+	if ( rank == 1 && !returning && ( position - hand ).LengthSqr( ) >= Square( 256.0f ) ) {
+		ReturnThrow( );
+	}
+	spawnArgs.SetVector( "jkx_throw_position", position );
+	const idDict  *definition = gameLocal.FindEntityDefDict( "weapon_jkx_saber", false );
+	renderEntity_t model;
+	idVec3		   base;
+	idMat3		   axis;
+	const float	   spin[] = { 0.0f, 600.0f, 800.0f, 1200.0f };
+	if ( definition == NULL ||
+		 !jkx::SaberFlightModel( *hilt, *definition, position, MS2SEC( age ) * spin[ rank ], model, base, axis ) ) {
+		ClearThrow( );
+		return;
+	}
+	hilt->Hide( );
+	ClearFirstPersonHilt( );
+	ClearBladeHalo( );
+	ClearBladeStreak( );
+	model.entityNum = owner->entityNumber;
+	if ( thrownHiltHandle == -1 ) {
+		thrownHiltHandle = gameRenderWorld->AddEntityDef( &model );
+	} else {
+		gameRenderWorld->UpdateEntityDef( thrownHiltHandle, &model );
+	}
+	const idVec3 end = base - axis[ 0 ] * jkx::SABER_BLADE_LENGTH;
+	trace_t		 blade;
+	gameLocal.TracePoint( owner, blade, base, end, MASK_SOLID, owner );
+	const idVec3	  tint	   = JKXSaberTint( *owner );
+	const idMaterial *gradient = declManager->FindMaterial( "jkx/saber/blade_gradient", false );
+	if ( gradient != NULL ) {
+		jkx::PresentSaberBlade( bladeHandles, owner->entityNumber, 0, base, blade.endpos, tint, gradient,
+								owner->GetRenderView( ) );
+	}
+	PresentTrail( base, blade.endpos, declManager->FindMaterial( "jkx/saber/hot_trail", false ), tint );
+	PresentBladeLight( ( base + blade.endpos ) * 0.5f, 1.0f, tint, tint == idVec3( 0.20f, 0.50f, 1.0f ) );
+	flightSweep_t sweep = { *this };
+	jkx::TraceSaberSweep( base, blade.endpos, flightOldBase, flightOldTip, flightPrevious, sweep );
+	flightOldBase  = base;
+	flightOldTip   = blade.endpos;
+	flightPrevious = true;
 }
 
 void rvWeaponJKXSaber::StopSwing( ) {
@@ -206,6 +535,8 @@ void rvWeaponJKXSaber::StopSwing( ) {
 }
 
 void rvWeaponJKXSaber::Save( idSaveGame *savefile ) const {
+	savefile->WriteInt( int( flight ) );
+	savefile->WriteBool( altHeld );
 	savefile->WriteInt( ignitionPose );
 	savefile->WriteBool( bladeAudible );
 	swing.Save( *savefile );
@@ -228,6 +559,14 @@ void rvWeaponJKXSaber::Save( idSaveGame *savefile ) const {
 }
 
 void rvWeaponJKXSaber::Restore( idRestoreGame *savefile ) {
+	int savedFlight;
+	savefile->ReadInt( savedFlight );
+	savefile->ReadBool( altHeld );
+	if ( savedFlight < FLIGHT_HELD || savedFlight > FLIGHT_RETURNING ) {
+		savefile->Error( "Invalid saved JKX saber flight state" );
+		return;
+	}
+	flight = static_cast<flight_t>( savedFlight );
 	savefile->ReadInt( ignitionPose );
 	savefile->ReadBool( bladeAudible );
 	swing.Restore( *savefile );
@@ -357,25 +696,15 @@ bool rvWeaponJKXSaber::PresentFirstPersonHilt( idVec3 &base, idMat3 &socket ) {
 		return false;
 	}
 
-	// Carry the hand animation into the camera's pitch, then cant the hilt
-	// toward screen center. Keep the world socket for combat and lighting.
-	const idMat3  &camera			= owner->firstPersonViewAxis;
-	const idVec3  &eye				= owner->firstPersonViewOrigin;
-	const idMat3   yaw				= idAngles( 0.0f, camera.ToAngles( ).yaw, 0.0f ).ToMat3( );
-	const idMat3   pitch			= yaw.Transpose( ) * camera;
-	const idMat3   cant				= camera.Transpose( ) * idAngles( 0.0f, 0.0f, -46.0f ).ToMat3( ) * camera;
-	const idMat3   rotation			= pitch * cant;
+	// Outcast's first-person saber follows the animated character hand.
+	// Keep that world pose while allowing its hilt in the local camera view.
 	renderEntity_t overlay			= source;
-	overlay.origin					= eye + ( source.origin - eye ) * pitch - camera[ 1 ] * 7.0f + camera[ 2 ] * 13.0f;
-	overlay.axis					= source.axis * rotation;
 	overlay.allowSurfaceInViewID	= owner->entityNumber + 1;
 	overlay.suppressSurfaceInViewID = 0;
 	overlay.weaponDepthHackInViewID = overlay.allowSurfaceInViewID;
 	overlay.noShadow				= true;
 	overlay.callback				= NULL;
 	overlay.callbackData			= NULL;
-	base							= overlay.origin + ( base - source.origin ) * rotation;
-	socket *= rotation;
 	if ( firstPersonHiltHandle == -1 ) {
 		ClearTrail( );
 		firstPersonHiltHandle = gameRenderWorld->AddEntityDef( &overlay );
@@ -397,29 +726,7 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 		return;
 	}
 
-	struct saberColor_t {
-		const char *name;
-		idVec3		tint;
-	};
-
-	static const saberColor_t palette[] = { { "blue", idVec3( 0.20f, 0.50f, 1.0f ) },
-											{ "green", idVec3( 0.25f, 1.0f, 0.25f ) },
-											{ "red", jkx::SABER_RED_TINT },
-											{ "orange", idVec3( 1.0f, 0.40f, 0.09f ) },
-											{ "yellow", idVec3( 1.0f, 0.84f, 0.16f ) },
-											{ "purple", idVec3( 0.70f, 0.30f, 1.0f ) } };
-	const char *name = jkx_saberColor.GetString( );
-	if ( idStr::Icmp( name, "default" ) == 0 ) {
-		name = owner->spawnArgs.GetString( "jkx_saber_color", "blue" );
-	}
-	const saberColor_t *color = &palette[ 0 ];
-	for ( const saberColor_t &candidate : palette ) {
-		if ( idStr::Icmp( name, candidate.name ) == 0 ) {
-			color = &candidate;
-			break;
-		}
-	}
-	const idVec3	 &tint			= color->tint;
+	const idVec3	  tint			= JKXSaberTint( *owner );
 	const idMaterial *gradient		= declManager->FindMaterial( "jkx/saber/blade_gradient", false );
 	const idMaterial *trailMaterial = declManager->FindMaterial( "jkx/saber/hot_trail", false );
 	if ( gradient == NULL || gradient->TestMaterialFlag( MF_DEFAULTED ) ) {
@@ -493,7 +800,7 @@ void rvWeaponJKXSaber::PresentBlade( ) {
 		ClearBladeHalo( );
 		ClearBladeStreak( );
 	}
-	PresentBladeLight( lightOrigin, length / jkx::SABER_BLADE_LENGTH, tint, color == &palette[ 0 ] );
+	PresentBladeLight( lightOrigin, length / jkx::SABER_BLADE_LENGTH, tint, tint == idVec3( 0.20f, 0.50f, 1.0f ) );
 	owner->spawnArgs.SetBool( "jkx_saber_rendered", true );
 	if ( cvarSystem->GetCVarBool( "developer" ) && firstSubmission ) {
 		gameLocal.Printf( "JKX_SABER_PRESENTATION active=1 glow=%d core=%d length=%.4f\n", bladeHandles[ 0 ],
@@ -839,7 +1146,7 @@ void rvWeaponJKXSaber::PresentContact( const idVec3 &base, const idVec3 &tip, co
 
 void rvWeaponJKXSaber::PresentTrail( const idVec3 &base, const idVec3 &tip, const idMaterial *material,
 									 const idVec3 &tint ) {
-	if ( material == NULL || phase == PHASE_NONE || phase == PHASE_START ) {
+	if ( material == NULL || ( flight == FLIGHT_HELD && ( phase == PHASE_NONE || phase == PHASE_START ) ) ) {
 		ClearTrail( );
 		return;
 	}
@@ -975,8 +1282,8 @@ bool rvWeaponJKXSaber::UpdateHandMount( ) {
 
 bool rvWeaponJKXSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis ) {
 	idAnimatedEntity *hilt = GetWorldModel( );
-	if ( !handMountReady || hilt == NULL || hilt->GetBindMaster( ) != owner || hilt->IsHidden( ) ||
-		 worldAnimator == NULL ) {
+	if ( !handMountReady || hilt == NULL || hilt->GetBindMaster( ) != owner ||
+		 ( hilt->IsHidden( ) && flight == FLIGHT_HELD ) || worldAnimator == NULL ) {
 		return false;
 	}
 	const char		   *socket = spawnArgs.GetString( "saber_flash_joint" );
@@ -1029,6 +1336,12 @@ stateResult_t rvWeaponJKXSaber::State_Idle( const stateParms_t &parms ) {
 	if ( wsfl.lowerWeapon ) {
 		SetState( "Lower", 0 );
 		return SRESULT_DONE;
+	}
+	if ( flight != FLIGHT_HELD ) {
+		return SRESULT_WAIT;
+	}
+	if ( owner != NULL && ( owner->usercmd.buttons & BUTTON_ZOOM ) != 0 && !altHeld && StartThrow( ) ) {
+		return SRESULT_WAIT;
 	}
 	if ( !wsfl.attack || !jkx::SaberOffenseSupported( OffenseRank( ) ) || !handMountReady || IsHidden( ) ||
 		 wfl.disabled || gameLocal.time < nextAttackTime ||

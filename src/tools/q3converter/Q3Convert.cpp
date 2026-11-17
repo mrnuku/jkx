@@ -16786,6 +16786,12 @@ static void ExportJK2Duelist( const char *base, bool luke ) {
 				  "\"attackRange\" \"0 76\"\n\"tactical_rush\" \"1\"\n\"eye_height\" \"54\"\n"
 				  "\"jkx_saber_equipped\" \"1\"\n\"snd_swing\" \"jkx_saber_swing\"\n"
 				  "\"snd_saber_block\" \"jkx_saber_block\"\n\"snd_saber_on\" \"jkx_saber_on\"\n";
+	definition += "\"jkx_force_push_level\" \"3\"\n\"jkx_force_speed_level\" \"3\"\n"
+				  "\"jkx_force_saber_throw_level\" \"3\"\n";
+	definition += va( "\"jkx_force_pull_level\" \"%d\"\n", luke ? 3 : 2 );
+	if ( !luke ) {
+		definition += "\"jkx_force_grip_level\" \"2\"\n\"jkx_force_lightning_level\" \"2\"\n";
+	}
 	definition += va( "\"jkx_saber_hand\" \"%s\"\n", joint.c_str( ) );
 	definition += va( "\"jkx_saber_hand_origin\" \"%.9g %.9g %.9g\"\n", double( hand.origin[ 0 ] ),
 					  double( hand.origin[ 1 ] ), double( hand.origin[ 2 ] ) );
@@ -16800,7 +16806,12 @@ static void ExportJK2Duelist( const char *base, bool luke ) {
 		definition += "entityDef jkx_player_pit\n{\n\"inherit\" \"jkx_player_kyle_saber\"\n"
 					  "\"weapon_bits\" \"4\"\n\"current_weapon\" \"2\"\n"
 					  "\"jkx_saber_offense\" \"3\"\n\"jkx_saber_defense\" \"3\"\n"
-					  "\"jkx_force_jump_level\" \"3\"\n}\n";
+					  // Outcast WP_InitForcePowers player defaults for a standalone map.
+					  "\"jkx_force_energy\" \"100\"\n\"jkx_force_jump_level\" \"2\"\n"
+					  "\"jkx_saber_throw\" \"2\"\n\"jkx_force_heal_level\" \"2\"\n"
+					  "\"jkx_force_push_level\" \"1\"\n\"jkx_force_pull_level\" \"1\"\n"
+					  "\"jkx_force_speed_level\" \"2\"\n\"jkx_force_mindtrick_level\" \"2\"\n"
+					  "\"jkx_force_grip_level\" \"2\"\n\"jkx_force_lightning_level\" \"1\"\n}\n";
 	}
 	const idStr output = idStr( "def/" ) + stem + ".def";
 	if ( success && PublishGeneratedFile( output.c_str( ), definition.c_str( ), definition.Length( ) ) ) {

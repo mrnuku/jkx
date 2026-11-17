@@ -19,6 +19,14 @@ further changes to the system possible.
 #include "AI_Util.h"
 #include "AAS_Find.h"
 
+static void ApplyJKXDuelistForceSpeed( const idAI &actor, idVec3 &delta ) {
+	if ( gameLocal.time < actor.spawnArgs.GetInt( "jkx_force_speed_until" ) ) {
+		const float	  scale	  = actor.spawnArgs.GetFloat( "jkx_npc_force_speed_scale", "1" );
+		const idVec3 &gravity = actor.GetPhysics( )->GetGravityNormal( );
+		delta += ( delta - gravity * ( delta * gravity ) ) * ( scale - 1.0f );
+	}
+}
+
 /*
 ===============================================================================
 
@@ -3284,6 +3292,7 @@ void idAI::AnimMove( void ) {
 		}
 	}
 
+	ApplyJKXDuelistForceSpeed( *this, delta );
 	physicsObj.SetDelta( IsJKXHoldingPosition( ) ? vec3_origin : delta );
 	physicsObj.ForceDeltaMove( move.fl.noGravity );
 
@@ -5110,6 +5119,7 @@ void idAI::RVMasterMove( void ) {
 	//   Now we need to get the instantanious velocity vector, which will
 	//   usually come right from the animation
 	//====================================================================
+	ApplyJKXDuelistForceSpeed( *this, moveDelta );
 	physicsObj.SetDelta( IsJKXHoldingPosition( ) ? vec3_origin : moveDelta );
 	physicsObj.ForceDeltaMove( move.fl.noGravity );
 	RunPhysics();

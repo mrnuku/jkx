@@ -2,6 +2,7 @@
 // Native SDK choreography for Outcast saber duelists.
 #include "../Game_local.h"
 #include "../weapon/JKXSaberBlade.h"
+#include "../weapon/JKXForcePresentation.h"
 #include "../weapon/JKXSaberOffense.h"
 #include "../weapon/JKXSaberSweep.h"
 
@@ -28,7 +29,9 @@ private:
 		STRIKE,
 		RECOVER,
 		BUTTERFLY,
-		JUMP_CHASE
+		JUMP_CHASE,
+		FORCE_CAST,
+		SABER_FLIGHT
 	};
 
 	struct move_t {
@@ -39,7 +42,36 @@ private:
 	};
 
 	static const move_t moves[];
-	bool StartPhase( phase_t phase, const char *clip );
+
+	enum forcePower_t {
+		FORCE_PUSH,
+		FORCE_PULL,
+		FORCE_SPEED,
+		FORCE_GRIP,
+		FORCE_LIGHTNING,
+		FORCE_SABER_THROW,
+		FORCE_POWER_COUNT
+	};
+
+	struct forceMove_t {
+		const char *rankKey;
+		const char *cue;
+		const char *clip;
+		float		minRange;
+		float		maxRange;
+		int			cost;
+	};
+
+	static const forceMove_t forceMoves[ FORCE_POWER_COUNT ];
+	bool StartPhase( phase_t phase, const char *clip, bool loop = false );
+	void TryForcePower( );
+	bool StartForcePower( forcePower_t power, idActor &target, int rank );
+	void UpdateForcePower( );
+	void EndForceChannel( bool playRelease );
+	bool ForceTrace( const idActor &target, float range ) const;
+	void UpdateThrownSaber( );
+	void ClearThrownSaber( );
+	void PresentBlade( const idVec3 &base, const idVec3 &tip, bool showTip );
 	bool StartMove( phase_t phase, const char *pattern );
 	bool CanStrike( const idEntity &target ) const;
 	void TryAttack( );
@@ -55,6 +87,8 @@ private:
 
 	idEntityPtr<idAnimatedEntity> hilt;
 	idEntityPtr<idEntity>		  rangedThreat;
+	qhandle_t					  forceArcHandle						 = -1;
+	qhandle_t					  thrownHiltHandle						 = -1;
 	qhandle_t					  bladeHandles[ jkx::SABER_BLADE_PARTS ] = { -1, -1, -1, -1 };
 	phase_t						  phase									 = READY;
 	int							  moveIndex								 = 0;
@@ -81,6 +115,16 @@ const idJKXSaberDuelist::move_t idJKXSaberDuelist::moves[] = {
 	{ "BOTH_S%d_S1_BL", "BOTH_A%d_BL_TR", "BOTH_R%d_TR_S1", "BOTH_B%d_BL___" },
 	{ "BOTH_S%d_S1_TR", "BOTH_A%d_TR_BL", "BOTH_R%d_BL_S1", "BOTH_B%d_TR___" } };
 
+// Powers and ranks are supplied by the retail actor definitions. The combat
+// scheduler adapts Outcast's distance and availability checks to SDK AI.
+const idJKXSaberDuelist::forceMove_t idJKXSaberDuelist::forceMoves[ FORCE_POWER_COUNT ] = {
+	{ "jkx_force_push_level", "snd_push", "BOTH_FORCEPUSH", 36.0f, 512.0f, 15 },
+	{ "jkx_force_pull_level", "snd_pull", "BOTH_FORCEPULL", 75.0f, 448.0f, 15 },
+	{ "jkx_force_speed_level", "snd_speed", NULL, 48.0f, 550.0f, 50 },
+	{ "jkx_force_grip_level", "snd_grip", "BOTH_FORCEGRIP_HOLD", 52.0f, 512.0f, 20 },
+	{ "jkx_force_lightning_level", "snd_lightning", "BOTH_FORCELIGHTNING_HOLD", 56.0f, 512.0f, 12 },
+	{ "jkx_force_saber_throw_level", NULL, "BOTH_SABERTHROW1START", 68.0f, 512.0f, 20 } };
+
 void idJKXSaberDuelist::Spawn( ) {
 	idDict args;
 	args.Set( "classname", "jkx_duelist_hilt" );
@@ -99,6 +143,8 @@ void idJKXSaberDuelist::Spawn( ) {
 }
 
 idJKXSaberDuelist::~idJKXSaberDuelist( ) {
+	ClearThrownSaber( );
+	jkx::ClearForceArc( forceArcHandle );
 	jkx::ClearSaberBlade( bladeHandles );
 }
 
@@ -127,7 +173,7 @@ void idJKXSaberDuelist::Restore( idRestoreGame *in ) {
 	in->ReadInt( nextAttack );
 	in->ReadBool( counter );
 	in->ReadBool( hit );
-	if ( savedPhase < READY || savedPhase > JUMP_CHASE || attackStyle < 1 || attackStyle > 5 || moveIndex < 0 ||
+	if ( savedPhase < READY || savedPhase > SABER_FLIGHT || attackStyle < 1 || attackStyle > 5 || moveIndex < 0 ||
 		 moveIndex >= int( sizeof( moves ) / sizeof( moves[ 0 ] ) ) ) {
 		in->Error( "Invalid JKX duelist saber sequence" );
 		return;
@@ -137,16 +183,18 @@ void idJKXSaberDuelist::Restore( idRestoreGame *in ) {
 }
 
 void idJKXSaberDuelist::OnDeath( ) {
+	EndForceChannel( false );
+	ClearThrownSaber( );
 	jkx::ClearSaberBlade( bladeHandles );
 	idAI::OnDeath( );
 }
 
-bool idJKXSaberDuelist::StartPhase( phase_t requested, const char *clip ) {
+bool idJKXSaberDuelist::StartPhase( phase_t requested, const char *clip, bool loop ) {
 	if ( GetAnim( ANIMCHANNEL_TORSO, clip ) == 0 ) {
 		gameLocal.Warning( "Missing saber animation %s on %s", clip, GetName( ) );
 		return false;
 	}
-	ScriptedAnim( clip, 0, false, true );
+	ScriptedAnim( clip, 0, loop, true );
 	if ( !aifl.scripted ) {
 		return false;
 	}
@@ -155,7 +203,7 @@ bool idJKXSaberDuelist::StartPhase( phase_t requested, const char *clip ) {
 	phaseEnd	  = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
 	previousBlade = false;
 	hit			  = false;
-	if ( phase == WINDUP || phase == STRIKE ) {
+	if ( phase == WINDUP || phase == STRIKE || phase == FORCE_CAST ) {
 		FaceEnemy( );
 	}
 	if ( phase == STRIKE || phase == BUTTERFLY ) {
@@ -202,6 +250,9 @@ void idJKXSaberDuelist::TryAttack( ) {
 }
 
 bool idJKXSaberDuelist::TryJKXSaberMeleeParry( idActor &attacker ) {
+	if ( phase == SABER_FLIGHT || gameLocal.time < spawnArgs.GetInt( "jkx_force_grip_until" ) ) {
+		return false;
+	}
 	if ( phase == READY && !aifl.scripted && health > 0 && spawnArgs.GetBool( "jkx_saber_active" ) &&
 		 spawnArgs.GetBool( "jkx_saber_butterfly", "1" ) && gameLocal.random.RandomInt( 3 ) == 0 &&
 		 GetPhysics( )->HasGroundContacts( ) ) {
@@ -243,7 +294,8 @@ bool idJKXSaberDuelist::TryJKXSaberBoltParry( idEntity *attacker, const trace_t 
 		}
 	}
 	const float reflectCone = 0.2f; // Outcast's SABER_REFLECT_MISSILE_CONE.
-	if ( phase != READY || aifl.scripted || GetEnemy( ) == NULL || viewAxis[ 0 ] * -incoming <= reflectCone ) {
+	if ( phase != READY || aifl.scripted || GetEnemy( ) == NULL || viewAxis[ 0 ] * -incoming <= reflectCone ||
+		 gameLocal.time < spawnArgs.GetInt( "jkx_force_grip_until" ) ) {
 		return false;
 	}
 	const idVec3 offset = contact.endpos - GetPhysics( )->GetAbsBounds( ).GetCenter( );
@@ -277,7 +329,7 @@ void idJKXSaberDuelist::UpdatePhase( ) {
 		}
 		return;
 	}
-	if ( phase == READY || gameLocal.time < phaseEnd ) {
+	if ( phase == READY || phase == FORCE_CAST || phase == SABER_FLIGHT || gameLocal.time < phaseEnd ) {
 		return;
 	}
 	const phase_t completed = phase;
@@ -291,6 +343,262 @@ void idJKXSaberDuelist::UpdatePhase( ) {
 		}
 	}
 	nextAttack = gameLocal.time + 150;
+}
+
+bool idJKXSaberDuelist::ForceTrace( const idActor &target, float range ) const {
+	const idVec3 start = GetEyePosition( );
+	const idVec3 end   = target.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	if ( ( end - start ).LengthSqr( ) > Square( range ) ) {
+		return false;
+	}
+	trace_t trace;
+	gameLocal.TracePoint( this, trace, start, end, MASK_SHOT_BOUNDINGBOX, this );
+	return trace.fraction >= 1.0f || gameLocal.GetTraceEntity( trace ) == &target;
+}
+
+void idJKXSaberDuelist::TryForcePower( ) {
+	idEntity *enemy = GetEnemy( );
+	if ( phase != READY || aifl.scripted || enemy == NULL || enemy->health <= 0 || enemy->IsHidden( ) ||
+		 !enemy->IsType( idActor::Type ) || !IsEnemyVisible( ) ||
+		 gameLocal.time < spawnArgs.GetInt( "jkx_npc_force_decision" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "jkx_saber_stagger_until" ) || !GetPhysics( )->HasGroundContacts( ) ||
+		 enemy->spawnArgs.GetBool( "jkx_force_immune" ) ||
+		 enemy->spawnArgs.GetInt( "jkx_force_grip_until" ) > gameLocal.time ) {
+		return;
+	}
+	idActor		&target		= *static_cast<idActor *>( enemy );
+	const idVec3 separation = target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+	const float	 distance	= separation.Length( );
+	if ( idMath::Fabs( separation.z ) > 96.0f ||
+		 idMath::Fabs( idMath::AngleDelta( separation.ToYaw( ), viewAxis[ 0 ].ToYaw( ) ) ) > 55.0f ) {
+		return;
+	}
+	const int									  energy = spawnArgs.GetInt( "jkx_force_energy", "100" );
+	idStaticList<forcePower_t, FORCE_POWER_COUNT> candidates;
+	for ( int i = 0; i < FORCE_POWER_COUNT; ++i ) {
+		const forceMove_t &power = forceMoves[ i ];
+		if ( spawnArgs.GetInt( power.rankKey ) <= 0 || energy < power.cost || distance < power.minRange ||
+			 distance > power.maxRange ) {
+			continue;
+		}
+		if ( i == FORCE_SPEED && gameLocal.time < spawnArgs.GetInt( "jkx_force_speed_until" ) ) {
+			continue;
+		}
+		candidates.Append( static_cast<forcePower_t>( i ) );
+	}
+	spawnArgs.SetInt( "jkx_npc_force_decision", gameLocal.time + 400 );
+	if ( candidates.Num( ) == 0 || !ForceTrace( target, 550.0f ) ) {
+		return;
+	}
+	const forcePower_t power = candidates[ gameLocal.random.RandomInt( candidates.Num( ) ) ];
+	if ( StartForcePower( power, target, idMath::ClampInt( 1, 3, spawnArgs.GetInt( forceMoves[ power ].rankKey ) ) ) ) {
+		spawnArgs.SetInt( "jkx_npc_force_decision", gameLocal.time + 2100 + gameLocal.random.RandomInt( 1000 ) );
+	}
+}
+
+bool idJKXSaberDuelist::StartForcePower( forcePower_t power, idActor &target, int rank ) {
+	const forceMove_t &powerDef = forceMoves[ power ];
+	const int		   now		= gameLocal.time;
+	const bool		   channel	= power == FORCE_GRIP || power == FORCE_LIGHTNING;
+	const phase_t	   next		= channel ? FORCE_CAST : ( power == FORCE_SABER_THROW ? SABER_FLIGHT : RECOVER );
+	idVec3			   saberStart;
+	if ( power == FORCE_SABER_THROW ) {
+		trace_t blade;
+		if ( hilt.GetEntity( ) == NULL || !ReadBlade( saberStart, blade ) ) {
+			return false;
+		}
+	}
+	if ( powerDef.clip != NULL && !StartPhase( next, powerDef.clip, channel ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "jkx_force_energy", spawnArgs.GetInt( "jkx_force_energy", "100" ) - powerDef.cost );
+	spawnArgs.SetInt( "jkx_npc_force_regen", now + 750 );
+	if ( channel ) {
+		move.fl.allowAnimMove	  = false;
+		move.fl.allowPrevAnimMove = false;
+		phaseEnd				  = now + ( power == FORCE_GRIP ? 1800 : 850 );
+		spawnArgs.SetInt( "jkx_npc_force_channel", power );
+		spawnArgs.SetInt( "jkx_npc_force_target", gameLocal.GetSpawnId( &target ) );
+		spawnArgs.SetInt( "jkx_npc_force_tick", now );
+		spawnArgs.SetInt( "jkx_npc_force_health", health );
+		if ( power == FORCE_GRIP ) {
+			const idVec3 anchor = target.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 48 );
+			target.spawnArgs.SetVector( "jkx_force_grip_goal", anchor );
+			target.spawnArgs.SetInt( "jkx_force_grip_owner", gameLocal.GetSpawnId( this ) );
+			target.spawnArgs.SetInt( "jkx_force_grip_until", now + 100 );
+		}
+	} else if ( power == FORCE_PUSH || power == FORCE_PULL ) {
+		const bool	 pull	   = power == FORCE_PULL;
+		const idVec3 origin	   = GetPhysics( )->GetOrigin( );
+		idPhysics	*physics   = target.GetPhysics( );
+		idVec3		 direction = physics->GetOrigin( ) - origin;
+		direction.z			   = 0.0f;
+		const float	 distance  = direction.Normalize( );
+		const float	 speed	   = pull ? Min( distance * 2.0f, 160.0f + 60.0f * rank ) : 210.0f + 65.0f * rank;
+		const idVec3 velocity  = direction * ( pull ? -speed : speed ) + idVec3( 0, 0, pull ? 96.0f : 125.0f );
+		// Native damage impulses from one actor to another are filtered out.
+		// Force knockback supplies launch velocity to the ordinary collision solver.
+		physics->SetLinearVelocity( velocity );
+	} else if ( power == FORCE_SPEED ) {
+		spawnArgs.SetInt( "jkx_force_speed_until", now + 10000 );
+		spawnArgs.SetFloat( "jkx_npc_force_speed_scale", 1.0f + 0.25f * rank );
+	} else if ( power == FORCE_SABER_THROW ) {
+		spawnArgs.SetVector( "jkx_npc_saber_position", saberStart );
+		spawnArgs.SetVector( "jkx_npc_saber_aim", target.GetPhysics( )->GetAbsBounds( ).GetCenter( ) );
+		spawnArgs.SetBool( "jkx_npc_saber_return", false );
+		phaseEnd = now + 2800;
+		StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
+	}
+	if ( powerDef.cue != NULL ) {
+		jkx::PlayForceCue( *this, powerDef.cue );
+	}
+	if ( developer.GetBool( ) ) {
+		gameLocal.Printf( "JKX_DUELIST_FORCE %s %s rank=%d target=%s\n", GetName( ), powerDef.rankKey, rank,
+						  target.GetName( ) );
+	}
+	return true;
+}
+
+void idJKXSaberDuelist::EndForceChannel( bool playRelease ) {
+	jkx::ClearForceArc( forceArcHandle );
+	if ( phase != FORCE_CAST ) {
+		return;
+	}
+	idEntityPtr<idEntity> reference;
+	reference.SetSpawnId( spawnArgs.GetInt( "jkx_npc_force_target" ) );
+	idEntity  *target = reference.GetEntity( );
+	const bool grip	  = spawnArgs.GetInt( "jkx_npc_force_channel" ) == FORCE_GRIP;
+	if ( grip && target != NULL &&
+		 target->spawnArgs.GetInt( "jkx_force_grip_owner" ) == gameLocal.GetSpawnId( this ) ) {
+		target->spawnArgs.Delete( "jkx_force_grip_owner" );
+		target->spawnArgs.Delete( "jkx_force_grip_until" );
+	}
+	spawnArgs.Delete( "jkx_npc_force_target" );
+	phase = READY;
+	if ( playRelease && !StartPhase( RECOVER, grip ? "BOTH_FORCEGRIP_RELEASE" : "BOTH_FORCELIGHTNING_RELEASE" ) ) {
+		ProcessEvent( &AI_ScriptedStop );
+	}
+}
+
+void idJKXSaberDuelist::UpdateForcePower( ) {
+	const int now	 = gameLocal.time;
+	const int energy = spawnArgs.GetInt( "jkx_force_energy", "100" );
+	if ( phase != FORCE_CAST ) {
+		if ( energy < 100 && now >= spawnArgs.GetInt( "jkx_npc_force_regen" ) ) {
+			spawnArgs.SetInt( "jkx_force_energy", energy + 1 );
+			spawnArgs.SetInt( "jkx_npc_force_regen", now + 100 );
+		}
+		return;
+	}
+
+	idEntityPtr<idActor> reference;
+	reference.SetSpawnId( spawnArgs.GetInt( "jkx_npc_force_target" ) );
+	idActor	  *target = reference.GetEntity( );
+	const bool grip	  = spawnArgs.GetInt( "jkx_npc_force_channel" ) == FORCE_GRIP;
+	const int  cost	  = grip ? 3 : 2;
+	if ( target == NULL || target->health <= 0 || target->IsHidden( ) || now >= phaseEnd || energy < cost ||
+		 health < spawnArgs.GetInt( "jkx_npc_force_health" ) || now < spawnArgs.GetInt( "jkx_force_grip_until" ) ||
+		 !ForceTrace( *target, 512.0f ) ) {
+		EndForceChannel( true );
+		return;
+	}
+	if ( grip ) {
+		target->spawnArgs.SetInt( "jkx_force_grip_until", now + 100 );
+	} else {
+		idVec3				wrist = GetEyePosition( );
+		idMat3				axis;
+		const jointHandle_t hand = animator.GetJointHandle( "lhand" );
+		if ( hand != INVALID_JOINT ) {
+			GetJointWorldTransform( hand, now, wrist, axis );
+		}
+		trace_t arc;
+		gameLocal.TracePoint( this, arc, wrist, target->GetPhysics( )->GetAbsBounds( ).GetCenter( ),
+							  MASK_SHOT_BOUNDINGBOX, this );
+		jkx::PresentForceArc( forceArcHandle, entityNumber, wrist, arc.endpos );
+	}
+	if ( now >= spawnArgs.GetInt( "jkx_npc_force_tick" ) ) {
+		const idVec3 direction = ( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).ToNormal( );
+		target->Damage( this, this, direction, grip ? "jkx_damage_force_grip" : "jkx_damage_force_lightning",
+						grip ? 1.0f : 2.0f, INVALID_JOINT );
+		spawnArgs.SetInt( "jkx_force_energy", energy - cost );
+		spawnArgs.SetInt( "jkx_npc_force_tick", now + ( grip ? 500 : 100 ) );
+		spawnArgs.SetInt( "jkx_npc_force_regen", now + 750 );
+	}
+}
+
+void idJKXSaberDuelist::ClearThrownSaber( ) {
+	if ( thrownHiltHandle != -1 ) {
+		gameRenderWorld->FreeEntityDef( thrownHiltHandle );
+		thrownHiltHandle = -1;
+	}
+}
+
+void idJKXSaberDuelist::UpdateThrownSaber( ) {
+	idAnimatedEntity *weapon = hilt.GetEntity( );
+	idVec3			  hand;
+	trace_t			  mountedBlade;
+	if ( weapon == NULL || !ReadBlade( hand, mountedBlade ) ) {
+		ClearThrownSaber( );
+		jkx::ClearSaberBlade( bladeHandles );
+		phase = READY;
+		return;
+	}
+	idVec3		 position	 = spawnArgs.GetVector( "jkx_npc_saber_position" );
+	const bool	 returning	 = spawnArgs.GetBool( "jkx_npc_saber_return" );
+	const idVec3 destination = returning ? hand : spawnArgs.GetVector( "jkx_npc_saber_aim" );
+	idVec3		 travel		 = destination - position;
+	const float	 distance	 = travel.Normalize( );
+	const float	 stride		 = ( returning ? 950.0f : 730.0f ) * MS2SEC( gameLocal.msec );
+	if ( ( returning && distance <= stride + 4.0f ) || gameLocal.time >= phaseEnd ) {
+		ClearThrownSaber( );
+		weapon->Show( );
+		if ( !StartPhase( RECOVER, "BOTH_SABERTHROW1STOP" ) ) {
+			phase = READY;
+		}
+		return;
+	}
+	trace_t trace;
+	gameLocal.TraceBounds( this, trace, position, position + travel * Min( stride, distance ),
+						   idBounds( vec3_origin ).Expand( 9.0f ), returning ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX,
+						   this );
+	position = trace.endpos;
+	spawnArgs.SetVector( "jkx_npc_saber_position", position );
+	if ( !returning && ( trace.fraction < 1.0f || distance <= stride + 4.0f ) ) {
+		spawnArgs.SetBool( "jkx_npc_saber_return", true );
+		idEntity *enemy = GetEnemy( );
+		if ( trace.fraction < 1.0f && enemy != NULL && gameLocal.GetTraceEntity( trace ) == enemy &&
+			 enemy->fl.takedamage ) {
+			const bool blocked =
+				enemy->IsType( idAI::Type ) && static_cast<idAI *>( enemy )->TryJKXSaberMeleeParry( *this );
+			if ( !blocked ) {
+				enemy->Damage( this, this, travel, spawnArgs.GetString( "def_saber_damage" ), 1.0f, INVALID_JOINT );
+			}
+			jkx::PlaySaberEntitySparks( trace, *enemy, travel );
+		}
+	}
+	const idDict  *definition = gameLocal.FindEntityDefDict( "weapon_jkx_saber", false );
+	renderEntity_t model;
+	idVec3		   bladeBase;
+	idMat3		   bladeAxis;
+	const float	   rotation = MS2SEC( gameLocal.time - phaseStart ) * 1200.0f;
+	if ( definition == NULL ||
+		 !jkx::SaberFlightModel( *weapon, *definition, position, rotation, model, bladeBase, bladeAxis ) ) {
+		ClearThrownSaber( );
+		weapon->Show( );
+		phase = READY;
+		return;
+	}
+	weapon->Hide( );
+	model.entityNum = entityNumber;
+	if ( thrownHiltHandle == -1 ) {
+		thrownHiltHandle = gameRenderWorld->AddEntityDef( &model );
+	} else {
+		gameRenderWorld->UpdateEntityDef( thrownHiltHandle, &model );
+	}
+	const idVec3 endpoint = bladeBase - bladeAxis[ 0 ] * jkx::SABER_BLADE_LENGTH;
+	trace_t		 blade;
+	gameLocal.TracePoint( this, blade, bladeBase, endpoint, MASK_SOLID, this );
+	PresentBlade( bladeBase, blade.endpos, blade.fraction >= 1.0f );
 }
 
 void idJKXSaberDuelist::TryJumpChase( ) {
@@ -350,6 +658,7 @@ void idJKXSaberDuelist::TryJumpChase( ) {
 		if ( clear && StartPhase( JUMP_CHASE, "BOTH_FLIP_F" ) ) {
 			TurnToward( landing );
 			physics->SetLinearVelocity( launch );
+			jkx::PlayForceCue( *this, "snd_jump" );
 			return;
 		}
 	}
@@ -398,6 +707,18 @@ bool idJKXSaberDuelist::sweep_t::operator( )( const idVec3 &base, const idVec3 &
 	return false;
 }
 
+void idJKXSaberDuelist::PresentBlade( const idVec3 &base, const idVec3 &tip, bool showTip ) {
+	const idMaterial *gradient = declManager->FindMaterial( "jkx/saber/blade_gradient", false );
+	if ( gradient == NULL || gradient->TestMaterialFlag( MF_DEFAULTED ) || ( tip - base ).LengthSqr( ) < 0.0001f ) {
+		jkx::ClearSaberBlade( bladeHandles );
+		return;
+	}
+	idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
+	const renderView_t *view   = viewer != NULL && showTip ? viewer->GetRenderView( ) : NULL;
+	const idVec3		tint   = spawnArgs.GetVector( "jkx_saber_tint", "1 0.25 0.20" );
+	jkx::PresentSaberBlade( bladeHandles, entityNumber, 0, base, tip, tint, gradient, view );
+}
+
 void idJKXSaberDuelist::UpdateBlade( ) {
 	idVec3	base;
 	trace_t trace;
@@ -407,15 +728,7 @@ void idJKXSaberDuelist::UpdateBlade( ) {
 		return;
 	}
 	const idVec3	 &tip	   = trace.endpos;
-	const idMaterial *gradient = declManager->FindMaterial( "jkx/saber/blade_gradient", false );
-	if ( gradient != NULL && !gradient->TestMaterialFlag( MF_DEFAULTED ) && ( tip - base ).LengthSqr( ) >= 0.0001f ) {
-		idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
-		const renderView_t *view   = viewer != NULL && trace.fraction >= 1.0f ? viewer->GetRenderView( ) : NULL;
-		const idVec3		tint   = spawnArgs.GetVector( "jkx_saber_tint", "1 0.25 0.20" );
-		jkx::PresentSaberBlade( bladeHandles, entityNumber, 0, base, tip, tint, gradient, view );
-	} else {
-		jkx::ClearSaberBlade( bladeHandles );
-	}
+	PresentBlade( base, tip, trace.fraction >= 1.0f );
 	if ( ( phase == STRIKE || phase == BUTTERFLY ) && !hit &&
 		 jkx::SaberDamageWindow( gameLocal.time - phaseStart, phaseEnd - phaseStart ) ) {
 		sweep_t sweep = { *this };
@@ -427,6 +740,16 @@ void idJKXSaberDuelist::UpdateBlade( ) {
 }
 
 void idJKXSaberDuelist::Think( ) {
+	// READY returns movement ownership to native tactics. A completed combat
+	// reaction must not leave this controller parked like a cinematic actor.
+	if ( health > 0 && phase == READY && !aifl.scripted && stateThread.IsIdle( ) && GetEnemy( ) != NULL &&
+		 !aifl.scriptedEndWithIdle ) {
+		aifl.scriptedEndWithIdle = true;
+		if ( developer.GetBool( ) ) {
+			gameLocal.Printf( "JKX_DUELIST_RESUME %s completed=%s\n", GetName( ),
+							  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ) );
+		}
+	}
 	idAI::Think( );
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
 		return;
@@ -439,10 +762,19 @@ void idJKXSaberDuelist::Think( ) {
 		StartSound( "snd_saber_on", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
 	spawnArgs.SetBool( "jkx_saber_active", active );
+	UpdateForcePower( );
+	if ( gameLocal.time < spawnArgs.GetInt( "jkx_force_grip_until" ) ) {
+		return;
+	}
 	UpdatePhase( );
 	TryJumpChase( );
+	TryForcePower( );
 	TryAttack( );
-	UpdateBlade( );
+	if ( phase == SABER_FLIGHT ) {
+		UpdateThrownSaber( );
+	} else {
+		UpdateBlade( );
+	}
 	if ( phase == STRIKE && gameLocal.time < spawnArgs.GetInt( "jkx_saber_stagger_until" ) ) {
 		StartMove( RECOVER, moves[ moveIndex ].bounce );
 	}

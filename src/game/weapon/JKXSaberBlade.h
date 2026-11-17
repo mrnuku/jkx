@@ -2,6 +2,32 @@
 
 namespace jkx {
 
+// Spin the authored blade socket in the horizontal plane. The raw hilt mesh
+// may store its blade along any model axis.
+inline bool SaberFlightModel( idAnimatedEntity &hilt, const idDict &definition, const idVec3 &position, float angle,
+							  renderEntity_t &model, idVec3 &base, idMat3 &bladeAxis ) {
+	const jointHandle_t joint = hilt.GetAnimator( )->GetJointHandle( definition.GetString( "saber_flash_joint" ) );
+	idVec3				local;
+	idMat3				localAxis;
+	if ( joint == INVALID_JOINT ||
+		 !hilt.GetAnimator( )->GetJointTransform( joint, gameLocal.time, local, localAxis ) ) {
+		return false;
+	}
+	idMat3 flash;
+	definition.GetMatrix( "saber_flash_axis", NULL, flash );
+	const idMat3 socket			  = flash * localAxis;
+	bladeAxis					  = idAngles( 0.0f, angle, 0.0f ).ToMat3( );
+	model						  = *hilt.GetRenderEntity( );
+	model.axis					  = socket.Transpose( ) * bladeAxis;
+	const idVec3 socketOffset	  = local + definition.GetVector( "saber_flash_origin" ) * localAxis;
+	model.origin				  = position - socketOffset * model.axis;
+	model.suppressSurfaceInViewID = 0;
+	model.allowSurfaceInViewID	  = 0;
+	model.weaponDepthHackInViewID = 0;
+	base						  = position;
+	return true;
+}
+
 constexpr float SABER_CORE_TINT	  = 0.20f;
 constexpr int	SABER_BLADE_PARTS = 4;
 const idVec3	SABER_RED_TINT( 1.0f, 0.25f, 0.20f );

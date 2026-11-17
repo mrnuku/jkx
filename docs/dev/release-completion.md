@@ -4254,6 +4254,11 @@ The standalone JK2 Pit arena now hosts Tavion with her red saber and retail
 level-five strike animations. The local staged launcher is `Start-Pit.cmd`.
 Converted Luke can fight Tavion in Pit with his green saber and three regular
 saber styles. In a cheat-enabled session, use `spawn jkx_luke` on the arena floor.
+Both duelists can use Force Push, Pull, Speed, and Saber Throw in combat.
+Tavion can also use Grip and Lightning.
+Kyle can throw his saber with alternate fire, steer it at higher ranks, and
+release the button to recall it. Pit starts with Outcast's retail player Force
+ranks, including rank-two Heal and Saber Throw.
 Rockets, mines and other explosive weapons use the same explosion effect as Kejim's explosive crates.
 Jan uses her E-11 alternate-fire burst at the Kejim Post entrance door.
 Kejim's mission panel opens with Tab or M, shows the original clearance
@@ -10142,3 +10147,9 @@ state and older implementation boundaries do not override the current roadmap.
 - Added archived `ui_weaponWheelOffset` (default 27; 0 centered; −40..40) and a localized Game settings control; safety fitting preserves the preference on narrow views. Classic remains selectable.
 - Wheel scene focus uses an eased 8 dp Gaussian pass before the HUD in both SP and MP, covering wide/tall views and respecting the opaque-backing option.
 - Evidence and boundaries: [weapon wheels](ui/weapon-wheels.md). Full wheel/quick-chat product acceptance remains open.
+
+- JKX: Kyle now plays Force Push/Pull casting gestures and Grip/Lightning
+  channeling animations instead of remaining in his weapon-ready pose.
+
+- JKX: saber NPCs resume combat after a melee parry instead of remaining in
+  the completed blocking pose.

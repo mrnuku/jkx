@@ -985,6 +985,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 	}
 	if ( force ) {
 		player.spawnArgs.SetInt( "jkx_force_energy", 100 );
+		player.spawnArgs.SetInt( "jkx_saber_throw", 3 );
 	}
 	if ( ammo ) {
 		// Retail Outcast ext_data/weapons.dat (assets2.pk3) ammo maxima.
