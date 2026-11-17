@@ -3772,6 +3772,9 @@ bool idAI::TryJKXSaberMeleeParry( idActor &attacker ) {
 		 !PlayJKXAnimation( jkx::SABER_PARRY_ANIM, true ) ) {
 		return false;
 	}
+	// This is a combat reaction, not an authored pose to remain parked in.
+	// Let State_ScriptedStop resume native tactical movement after the parry.
+	aifl.scriptedEndWithIdle = true;
 	StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
 	attacker.spawnArgs.SetInt( "jkx_saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {

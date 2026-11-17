@@ -613,10 +613,125 @@ Luke selects from Outcast's three regular saber styles. The current selection
 is randomized per attack. Tavion retains her dedicated level-five set. A
 Release spectator run spawned Luke on the arena floor and recorded both NPCs
 landing saber hits and parrying before Tavion defeated Luke. Luke's broader
-Force behavior and Outcast's style-switching heuristics remain open.
+behavior and Outcast's style-switching heuristics remain open.
 
 Both converted duelists inherit the existing JKX humanoid death definition.
 Luke stayed in the arena after Tavion's killing strike. A separate diagnostic
 then applied lethal damage to Tavion. Both completed their retail death clip,
 entered ragdoll from frame 40, and remained visible. The largest joint-position
 change measured at either handoff was 0.233 units.
+
+### NPC Force powers
+
+The duelist AI uses the power ranks in Outcast's `WP_InitForcePowers`.
+Luke has rank-three Push, Pull, Speed and Saber Throw. Tavion has rank-three
+Push, Speed and Saber Throw, rank-two Pull, and rank-two Grip and Lightning.
+The earlier jump-pursuit behavior remains available.
+
+The shared saber offense gate now accepts the three retail ranks. Its old
+rank-one-only condition prevented Pit's rank-three Kyle from attacking. A
+Release run from the normal Pit spawn completed windup, strike and recovery
+for all three saber styles. The sweep fixture rejects ranks below one and
+above three while accepting ranks one through three.
+
+The native combat scheduler chooses among powers by range, facing, line of
+sight, energy and cooldown. Push and Pull displace opponents through native
+collision. Speed accelerates ground movement. Saber Throw sweeps the spinning
+hilt out and back, with one attack contact per throw. Tavion's Grip lifts and
+holds a target, and her Lightning damages it while a clear line remains.
+Force sounds and the Lightning beam share the existing player presentation.
+
+Focused Release checks exercised all six powers. Push and Pull moved the
+opponent in opposite directions, Grip lifted the opponent 48 units, Lightning
+dealt repeated damage, and an opponent parried a thrown saber before it returned.
+In an ordinary Pit duel without forced power selections, Tavion used Push and
+Grip and Luke used Speed and Push. Outcast's exact tactical choices, cooldowns
+and resistance rules remain approximations alongside the existing jump logic.
+
+### Kyle's controlled saber throw
+
+Alternate fire launches Kyle's saber. Releasing the button recalls it after
+the retail one-second minimum. Rank one travels straight up to 256 units and
+returns at range. Rank two follows view direction at a 400-unit range. Rank
+three adds visible hostile-target seeking within that range, requires 20 Force
+to launch, spends 10 at launch, and drains one point every 100 ms while held.
+Lower ranks return after three seconds. Blade and hilt spin together using the
+authored socket at the retail 600, 800 and 1,200 degrees per second. The blade
+uses the same colors and layered core as the held saber, with its motion trail.
+
+Pit grants retail rank-two throw. `give force` grants rank three, and translated
+`SET_SABER_THROW` accepts ranks zero through three. The flight state is stored
+with the weapon. The player cannot guard or swing while the saber is away.
+The existing NPC throw uses the same corrected spinning model transform.
+
+Release checks confirmed disabled rank zero, launch/return/catch for ranks
+one through three, view steering at rank two, a hit on Tavion, first-person
+flight, and catch after a solid obstruction. The local 1080p clip shows a
+rank-two throw, camera steering and catch. Weapon switching and cinematic
+interruption reset the current flight. Retail dropped-saber recovery, exact
+swept-cut damage and mid-flight save restoration qualification remain open.
+
+Pit uses Outcast's `WP_InitForcePowers` player defaults, including Heal, Jump,
+Speed, Mind Trick, Grip and Saber Throw at rank two, Push, Pull and Lightning
+at rank one, and saber offense and defense at rank three. The earlier export
+omitted several powers. H resolves to `jkx_force heal`. The rank-two Release
+check starts with 50 health and restores 25 points over five seconds at four
+Force per point.
+
+First-person saber placement now follows the animated character hand, as in
+Outcast. Removed the additional 46-degree cant and seven-unit right/thirteen-unit
+up displacement. Release captures compared all three styles with muted OpenJK2
+after five seconds of settling, with multiple idle frames and a downward view.
+Retail cycles Medium/yellow, Strong/red, then Fast/blue. The settled blade
+directions now correspond across the styles. JKX retains its enhanced blade
+rendering; the retail first-person arm skin remains an outstanding difference.
+
+
+Player Force presentation now gives Push and Pull their retail casting clips,
+even without a moved receiver. The native body controller retains the gesture
+until completion instead of replacing it with a ready stance. Stationary,
+standing casts use both channels; movement and crouching keep their leg gait.
+Grip selects its hold and release clips. Lightning uses the rank-one gesture
+or the higher-rank start/hold/release sequence. Successful actor Mind Trick uses
+BOTH_MINDTRICK1; BOTH_MINDTRICK2 belongs to the separate distraction behavior.
+Push/Pull weapon lockouts use the retail 650/200 ms durations.
+
+Windowed 1080p quiet Release checks in Pit confirmed Push, Pull, rank-one
+Lightning and higher-rank Lightning hold/release, followed by stance recovery.
+Captures show the casting arm. Grip and Mind Trick are wired from source but
+still need target-based runtime qualification. Rank-two/three Heal deliberately
+has no gesture in retail; rank-one meditation remains an animation parity gap.
+The staged module is updated; interactive saves and profiles are unchanged.
+
+
+Target-based Force animation check: the current staged Release module was run
+windowed at 1920x1080 with the quiet profile in Pit. A diagnostic stormtrooper
+fixture used native AI, 300 health, and explicit grippable/mind-trickable flags.
+Rank-two Grip selected BOTH_FORCEGRIP_HOLD, raised the actor from Z -31.75 to
+16.25 (48 units), and reduced health to 288. Releasing cleared both ownership
+and the player target, selected BOTH_FORCEGRIP_RELEASE, and restored the saber
+stance. Rank-two Mind Trick selected BOTH_MINDTRICK1, assigned the caster and
+a ten-second confusion deadline, then restored the saber stance. These are
+controlled target checks, not ordinary encounter/AI-behavior qualification.
+The held actor still displays a standing pose rather than a choking reaction.
+The initially apparent early Grip release was asynchronous script reporting;
+yielding one frame after each report confirmed ownership remained live while
+held. No gameplay changes were required for these checks. The temporary script
+override was removed; interactive profiles and saves were not changed.
+
+
+Tavion combat-parry stall: the interactive Pit Quicksave1 reproduced a live,
+visible 95-health enemy left in BOTH_P1_S1_T_ more than eight seconds after its
+end, with no movement goal. The JKX melee-parry helper used the authored pose
+path with scriptedEndWithIdle false, which intentionally leaves the native
+AI state thread parked. Combat parries now request normal tactical resumption.
+The duelist READY controller also returns an idle, non-scripted enemy-bearing
+state thread to native tactics; it does not interrupt an active script or
+reaction. No save layout, navigation, map, or lighting changes were made.
+
+The staged Release module loaded a byte-identical copy of that save in the
+existing windowed 1080p quiet profile. It resumed pursuit, Lightning, saber
+attacks/recovery and Grip. A follow-up player-attack run continued combat until
+Tavion died; it did not explicitly isolate a second Tavion melee parry. Matched
+before/after captures confirm the stopped parry versus resumed casting. The
+original interactive save is preserved. Changes remain uncommitted.

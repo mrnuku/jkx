@@ -63,7 +63,8 @@ int main( ) {
 		 std::strcmp( jkx::SaberStyleDamageDef( 4 ), "jkx_damage_saber_1" ) != 0 ) {
 		return 8;
 	}
-	if ( jkx::SaberOffenseSupported( 0 ) || !jkx::SaberOffenseSupported( 1 ) || jkx::SaberOffenseSupported( 2 ) ||
+	if ( jkx::SaberOffenseSupported( -1 ) || jkx::SaberOffenseSupported( 0 ) || !jkx::SaberOffenseSupported( 1 ) ||
+		 !jkx::SaberOffenseSupported( 2 ) || !jkx::SaberOffenseSupported( 3 ) || jkx::SaberOffenseSupported( 4 ) ||
 		 jkx::SaberDamageWindow( 14, 100 ) || !jkx::SaberDamageWindow( 15, 100 ) ||
 		 !jkx::SaberDamageWindow( 85, 100 ) || jkx::SaberDamageWindow( 86, 100 ) || jkx::SaberDamageWindow( 0, 0 ) ||
 		 jkx::SaberDamageWindow( 300, 2001 ) || !jkx::SaberDamageWindow( 301, 2000 ) ) {

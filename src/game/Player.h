@@ -1233,6 +1233,7 @@ private:
 	void UpdateAnimState( void );
 	const char *JKXBodyLegClip( void ) const;
 	const char *UpdateJKXUsePose( );
+	const char *UpdateJKXForcePose( );
 	void					AdjustBodyAngles( void );
 	void					Move( void );
 	void					SetSpectateOrigin( void );
