@@ -2,14 +2,14 @@
 #include "ai/AI.h"
 #include "MouseDroid.h"
 
-CLASS_DECLARATION( idEntity, idJKXMouseDroid )
-EVENT( EV_Touch, idJKXMouseDroid::Event_Touch )
-EVENT( AI_JKXSetActor, idJKXMouseDroid::Event_JKXSetActor )
-EVENT( AI_JKXStartNavGoal, idJKXMouseDroid::Event_StartNavGoal )
-EVENT( AI_JKXNavGoalStatus, idJKXMouseDroid::Event_NavGoalStatus )
+CLASS_DECLARATION( idEntity, jkxMouseDroid )
+EVENT( EV_Touch, jkxMouseDroid::Event_Touch )
+EVENT( AI_SetActor, jkxMouseDroid::Event_SetActor )
+EVENT( AI_StartNavGoal, jkxMouseDroid::Event_StartNavGoal )
+EVENT( AI_NavGoalStatus, jkxMouseDroid::Event_NavGoalStatus )
 END_CLASS
 
-idJKXMouseDroid::idJKXMouseDroid( ) {
+jkxMouseDroid::jkxMouseDroid( ) {
 	remoteVelocity.Zero( );
 	walkSpeed		  = 180.0f;
 	runSpeed		  = 300.0f;
@@ -17,10 +17,10 @@ idJKXMouseDroid::idJKXMouseDroid( ) {
 	motorPlaying	  = false;
 }
 
-void idJKXMouseDroid::Spawn( ) {
+void jkxMouseDroid::Spawn( ) {
 	const idClipModel *clip = GetPhysics( )->GetClipModel( );
 	if ( clip == NULL || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
@@ -42,7 +42,7 @@ void idJKXMouseDroid::Spawn( ) {
 	BecomeActive( TH_THINK | TH_PHYSICS );
 }
 
-bool idJKXMouseDroid::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
+bool jkxMouseDroid::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 	// The retail mesh is centered at the NPC origin (24 units above its feet).
 	// This droid's physics origin is at the bottom of its hull.
 	origin.Set( 0.0f, 0.0f, 24.0f );
@@ -50,21 +50,21 @@ bool idJKXMouseDroid::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis 
 	return true;
 }
 
-void idJKXMouseDroid::Save( idSaveGame *savefile ) const {
+void jkxMouseDroid::Save( idSaveGame *savefile ) const {
 	savefile->WriteStaticObject( physicsObj );
 	savefile->WriteFloat( walkSpeed );
 	savefile->WriteFloat( runSpeed );
-	if ( spawnArgs.GetBool( "jkx_mouse_scripted" ) ) {
+	if ( spawnArgs.GetBool( "mouse_scripted" ) ) {
 		navGoal.Save( savefile );
 	}
 }
 
-void idJKXMouseDroid::Restore( idRestoreGame *savefile ) {
+void jkxMouseDroid::Restore( idRestoreGame *savefile ) {
 	savefile->ReadStaticObject( physicsObj );
 	RestorePhysics( &physicsObj );
 	savefile->ReadFloat( walkSpeed );
 	savefile->ReadFloat( runSpeed );
-	if ( spawnArgs.GetBool( "jkx_mouse_scripted" ) ) {
+	if ( spawnArgs.GetBool( "mouse_scripted" ) ) {
 		navGoal.Restore( savefile );
 	}
 	ClearRemoteCommand( );
@@ -72,7 +72,7 @@ void idJKXMouseDroid::Restore( idRestoreGame *savefile ) {
 	motorPlaying = false;
 }
 
-void idJKXMouseDroid::SetRemoteCommand( float yaw, float forward, float right, bool run ) {
+void jkxMouseDroid::SetRemoteCommand( float yaw, float forward, float right, bool run ) {
 	idVec3 direction( forward, -right, 0.0f );
 	if ( direction.LengthSqr( ) > 1.0f ) {
 		direction.Normalize( );
@@ -85,12 +85,12 @@ void idJKXMouseDroid::SetRemoteCommand( float yaw, float forward, float right, b
 	UpdateVisuals( );
 }
 
-void idJKXMouseDroid::ClearRemoteCommand( ) {
+void jkxMouseDroid::ClearRemoteCommand( ) {
 	remoteVelocity.Zero( );
 	remoteCommandTime = -1;
 }
 
-void idJKXMouseDroid::Think( ) {
+void jkxMouseDroid::Think( ) {
 	if ( health > 0 ) {
 		const bool		commanded = remoteCommandTime >= 0 && gameLocal.time - remoteCommandTime <= gameLocal.msec;
 		idVec3			delta	  = commanded ? remoteVelocity * MS2SEC( gameLocal.msec ) : vec3_origin;
@@ -143,7 +143,7 @@ void idJKXMouseDroid::Think( ) {
 		RunPhysics( );
 		const bool moving = before.Dist2XY( physicsObj.GetOrigin( ) ) > Square( 0.1f );
 		if ( moving && !motorPlaying ) {
-			const idSoundShader *motor = declManager->FindSound( "jkx_mouse_motor", false );
+			const idSoundShader *motor = declManager->FindSound( "mouse_motor", false );
 			if ( motor != NULL ) {
 				StartSoundShader( motor, SND_CHANNEL_BODY, 0, false, NULL );
 				motorPlaying = true;
@@ -157,7 +157,7 @@ void idJKXMouseDroid::Think( ) {
 	Present( );
 }
 
-void idJKXMouseDroid::Event_Touch( idEntity *other, trace_t *trace ) {
+void jkxMouseDroid::Event_Touch( idEntity *other, trace_t *trace ) {
 	const float walkableNormal = 0.7f;
 	if ( other->IsType( idPlayer::Type ) && other->health > 0 && health > 0 && physicsObj.HasGroundContacts( ) &&
 		 trace->c.normal * -physicsObj.GetGravityNormal( ) >= walkableNormal ) {
@@ -166,17 +166,17 @@ void idJKXMouseDroid::Event_Touch( idEntity *other, trace_t *trace ) {
 	}
 }
 
-bool idJKXMouseDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+bool jkxMouseDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	backAwayUntil = gameLocal.time + 100;
 	return true;
 }
 
-void idJKXMouseDroid::Event_StartNavGoal( const char *goalName ) {
+void jkxMouseDroid::Event_StartNavGoal( const char *goalName ) {
 	navGoal = NULL;
 	if ( health > 0 && goalName[ 0 ] != '\0' ) {
 		for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL;
 			  entity		   = entity->spawnNode.Next( ) ) {
-			if ( idStr::Icmp( goalName, entity->spawnArgs.GetString( "jkx_navgoal_name" ) ) == 0 ) {
+			if ( idStr::Icmp( goalName, entity->spawnArgs.GetString( "navgoal_name" ) ) == 0 ) {
 				navGoal = entity;
 				break;
 			}
@@ -190,18 +190,18 @@ void idJKXMouseDroid::Event_StartNavGoal( const char *goalName ) {
 	Event_NavGoalStatus( goalName );
 }
 
-void idJKXMouseDroid::Event_NavGoalStatus( const char *goalName ) {
+void jkxMouseDroid::Event_NavGoalStatus( const char *goalName ) {
 	const idEntity *goal = navGoal.GetEntity( );
 	if ( health <= 0 ) {
 		idThread::ReturnInt( -1 );
 	} else if ( goal == NULL ) {
 		idThread::ReturnInt( 1 );
 	} else {
-		idThread::ReturnInt( idStr::Icmp( goalName, goal->spawnArgs.GetString( "jkx_navgoal_name" ) ) == 0 ? 0 : -1 );
+		idThread::ReturnInt( idStr::Icmp( goalName, goal->spawnArgs.GetString( "navgoal_name" ) ) == 0 ? 0 : -1 );
 	}
 }
 
-void idJKXMouseDroid::Event_JKXSetActor( const char *field, float value ) {
+void jkxMouseDroid::Event_SetActor( const char *field, float value ) {
 	if ( health <= 0 || !( value > 0.0f && value <= 4096.0f ) ) {
 		idThread::ReturnInt( 0 );
 		return;
@@ -211,13 +211,13 @@ void idJKXMouseDroid::Event_JKXSetActor( const char *field, float value ) {
 	} else if ( idStr::Icmp( field, "SET_RUNSPEED" ) == 0 ) {
 		runSpeed = value;
 	} else {
-		Event_JKXSetActorUnsupported( field, value );
+		Event_SetActorUnsupported( field, value );
 		return;
 	}
 	idThread::ReturnInt( 1 );
 }
 
-void idJKXMouseDroid::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+void jkxMouseDroid::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	if ( !fl.takedamage ) {
 		return;
 	}
@@ -229,10 +229,10 @@ void idJKXMouseDroid::Killed( idEntity *inflictor, idEntity *attacker, int damag
 	GetPhysics( )->SetContents( 0 );
 	GetPhysics( )->DisableClip( );
 	Hide( );
-	spawnArgs.Delete( "jkx_source_script_targetname" );
-	const char *target = spawnArgs.GetString( "jkx_mouse_respawn_target" );
+	spawnArgs.Delete( "source_script_targetname" );
+	const char *target = spawnArgs.GetString( "mouse_respawn_target" );
 	if ( target[ 0 ] != '\0' ) {
-		ActivateJKXNamedTargets( target, GetName( ), this );
+		ActivateNamedTargets( target, GetName( ), this );
 	}
 	PostEventMS( &EV_Remove, 0 );
 }

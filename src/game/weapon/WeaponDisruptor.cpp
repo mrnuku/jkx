@@ -5,23 +5,23 @@
 #include "WeaponE11.h"
 
 
-CLASS_DECLARATION( rvWeaponJKXE11, rvWeaponJKXDisruptor )
+CLASS_DECLARATION( jkxWeaponE11, jkxWeaponDisruptor )
 END_CLASS
 
-void rvWeaponJKXDisruptor::Save( idSaveGame *savefile ) const {
+void jkxWeaponDisruptor::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( chargeStart );
 }
 
-void rvWeaponJKXDisruptor::Restore( idRestoreGame *savefile ) {
+void jkxWeaponDisruptor::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( chargeStart );
 	chargeStart = idMath::ClampInt( -1, gameLocal.time, chargeStart );
 }
 
-rvWeaponJKXE11::fireProfile_t rvWeaponJKXDisruptor::FireProfile( bool alternate ) const {
+jkxWeaponE11::fireProfile_t jkxWeaponDisruptor::FireProfile( bool alternate ) const {
 	return alternate ? fireProfile_t{ 0.0f, 1300, 3 } : fireProfile_t{ 0.0f, 600, 3 };
 }
 
-void rvWeaponJKXDisruptor::ProcessTrigger( bool alternate ) {
+void jkxWeaponDisruptor::ProcessTrigger( bool alternate ) {
 	if ( chargeStart >= 0 ) {
 		if ( !wsfl.attack ) {
 			ReleaseCharge( );
@@ -45,7 +45,7 @@ void rvWeaponJKXDisruptor::ProcessTrigger( bool alternate ) {
 	}
 }
 
-void rvWeaponJKXDisruptor::ReleaseCharge( ) {
+void jkxWeaponDisruptor::ReleaseCharge( ) {
 	const int units = idMath::ClampInt( 1, 10, 1 + ( gameLocal.time - chargeStart ) / 150 );
 	CancelTrigger( );
 	fireProfile_t profile = FireProfile( true );
@@ -63,7 +63,7 @@ void rvWeaponJKXDisruptor::ReleaseCharge( ) {
 	}
 }
 
-void rvWeaponJKXDisruptor::CancelTrigger( ) {
+void jkxWeaponDisruptor::CancelTrigger( ) {
 	if ( chargeStart >= 0 ) {
 		chargeStart = -1;
 		StopSound( SND_CHANNEL_WEAPON, false );

@@ -1,8 +1,8 @@
 #pragma once
 
-class idTarget_JKXScriptRunner : public idTarget {
+class jkxScriptRunner : public idTarget {
 public:
-	CLASS_PROTOTYPE( idTarget_JKXScriptRunner );
+	CLASS_PROTOTYPE( jkxScriptRunner );
 
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;

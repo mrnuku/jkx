@@ -1,10 +1,10 @@
 #pragma once
 
-class idJKXMouseDroid : public idEntity {
+class jkxMouseDroid : public idEntity {
 public:
-	CLASS_PROTOTYPE( idJKXMouseDroid );
+	CLASS_PROTOTYPE( jkxMouseDroid );
 
-	idJKXMouseDroid( );
+	jkxMouseDroid( );
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
@@ -20,7 +20,7 @@ private:
 	void Event_Touch( idEntity *other, trace_t *trace );
 	void Event_StartNavGoal( const char *goalName );
 	void Event_NavGoalStatus( const char *goalName );
-	void Event_JKXSetActor( const char *field, float value );
+	void Event_SetActor( const char *field, float value );
 
 	idEntityPtr<idEntity> navGoal;
 	idPhysics_Monster	  physicsObj;

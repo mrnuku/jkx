@@ -1,41 +1,41 @@
-model jkx_jan_model {
-	inherit jkx_jan_gameplay_media
+model jan_model {
+	inherit jan_gameplay_media
 }
 
-entityDef jkx_humanoid_death {
-	"jkx_death_anim" "death"
-	"jkx_death_full_set" "1"
-	"jkx_death_af" "jkx_jk2_humanoid"
-	"jkx_death_af_base_joint" "pelvis"
+entityDef humanoid_death {
+	"death_anim" "death"
+	"death_full_set" "1"
+	"death_af" "jk2_humanoid"
+	"death_af_base_joint" "pelvis"
 	"removeDelay" "-1"
-	"jkx_af_hinge_joint_left_forearm_joint" "lradius"
-	"jkx_af_hinge_upper_left_forearm_joint" "lhumerus"
-	"jkx_af_hinge_end_left_forearm_joint" "lhand"
-	"jkx_af_hinge_joint_right_forearm_joint" "rradius"
-	"jkx_af_hinge_upper_right_forearm_joint" "rhumerus"
-	"jkx_af_hinge_end_right_forearm_joint" "rhand"
-	"jkx_af_hinge_joint_left_calf_joint" "ltibia"
-	"jkx_af_hinge_upper_left_calf_joint" "lfemurYZ"
-	"jkx_af_hinge_end_left_calf_joint" "ltalus"
-	"jkx_af_hinge_joint_right_calf_joint" "rtibia"
-	"jkx_af_hinge_upper_right_calf_joint" "rfemurYZ"
-	"jkx_af_hinge_end_right_calf_joint" "rtalus"
+	"af_hinge_joint_left_forearm_joint" "lradius"
+	"af_hinge_upper_left_forearm_joint" "lhumerus"
+	"af_hinge_end_left_forearm_joint" "lhand"
+	"af_hinge_joint_right_forearm_joint" "rradius"
+	"af_hinge_upper_right_forearm_joint" "rhumerus"
+	"af_hinge_end_right_forearm_joint" "rhand"
+	"af_hinge_joint_left_calf_joint" "ltibia"
+	"af_hinge_upper_left_calf_joint" "lfemurYZ"
+	"af_hinge_end_left_calf_joint" "ltalus"
+	"af_hinge_joint_right_calf_joint" "rtibia"
+	"af_hinge_upper_right_calf_joint" "rfemurYZ"
+	"af_hinge_end_right_calf_joint" "rtalus"
 }
 
-entityDef jkx_jan {
-	"inherit" "jkx_humanoid_death"
+entityDef jan {
+	"inherit" "humanoid_death"
 	"spawnclass" "idAI"
-	"jkx_voice_profile" "jan"
+	"voice_profile" "jan"
 	"look_joint cervical" "0.35 0.35 0"
 	"look_joint cranium" "0.65 0.65 0"
-	"jkx_e11_alt_fire" "1"
-	"snd_footstep" "jkx_footstep_boot"
-	"model" "jkx_jan_model"
+	"e11_alt_fire" "1"
+	"snd_footstep" "footstep_boot"
+	"model" "jan_model"
 	"use_aas" "aas32"
 	"health" "100"
 	"team" "0"
 	"mins" "-16 -16 0"
 	"maxs" "16 16 64"
 	"ignoreEnemies" "1"
-	"jkx_crouch_weapon_spine" "1"
+	"crouch_weapon_spine" "1"
 }

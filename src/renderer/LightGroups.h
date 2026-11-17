@@ -1,0 +1,75 @@
+#ifndef __LIGHT_GROUPS_H__
+#define __LIGHT_GROUPS_H__
+
+#include <string.h>
+
+enum lightGroup_t {
+	LIGHT_UNTAGGED,
+	LIGHT_SURFACE,
+	LIGHT_SUBGROUP,
+	LIGHT_BAKE_POINT,
+	LIGHT_LIVE_DIRECT
+};
+
+static inline bool LightPrefix( const char *text, const char *prefix ) {
+	while ( *prefix != '\0' ) {
+		char value = *text++;
+		if ( value >= 'A' && value <= 'Z' ) {
+			value = char( value + 'a' - 'A' );
+		}
+		if ( value != *prefix++ ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static inline bool GeneratedLight( const char *material ) {
+	return material != NULL && ( LightPrefix( material, "lights/jk2/" ) || LightPrefix( material, "lights/jk3/" ) ||
+								 LightPrefix( material, "lights/jkx/" ) );
+}
+
+static inline lightGroup_t ClassifyLight( const char *material ) {
+	if ( !GeneratedLight( material ) ) {
+		return LIGHT_UNTAGGED;
+	}
+	const char *leaf = strrchr( material, '/' ) + 1;
+	if ( LightPrefix( leaf, "surface_light_" ) ) {
+		return LIGHT_SURFACE;
+	}
+	if ( strlen( leaf ) == 16 && LightPrefix( leaf, "sublight_fit" ) ) {
+		return LIGHT_SUBGROUP;
+	}
+	if ( strlen( leaf ) == 14 && LightPrefix( leaf, "bake_point" ) ) {
+		return LIGHT_BAKE_POINT;
+	}
+	if ( strlen( leaf ) == 15 && LightPrefix( leaf, "live_direct" ) ) {
+		return LIGHT_LIVE_DIRECT;
+	}
+	return LIGHT_UNTAGGED;
+}
+
+static inline bool LightVisible( lightGroup_t group, bool surface, bool untagged, bool subgroup, bool bake,
+								 bool sweep = false ) {
+	if ( group == LIGHT_LIVE_DIRECT ) {
+		return !bake && ( sweep || untagged );
+	}
+	if ( sweep ) {
+		return true;
+	}
+	if ( group == LIGHT_BAKE_POINT ) {
+		return bake;
+	}
+	if ( bake ) {
+		return true;
+	}
+	if ( group == LIGHT_SURFACE ) {
+		return surface;
+	}
+	if ( group == LIGHT_SUBGROUP ) {
+		return subgroup;
+	}
+	return untagged;
+}
+
+#endif

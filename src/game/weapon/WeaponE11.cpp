@@ -27,34 +27,34 @@
 // the zoom button itself only controls the SDK's normal zoom state.
 
 
-CLASS_DECLARATION( rvWeapon, rvWeaponJKXE11 )
+CLASS_DECLARATION( rvWeapon, jkxWeaponE11 )
 END_CLASS
 
-CLASS_STATES_DECLARATION( rvWeaponJKXE11 )
-STATE( "Raise", rvWeaponJKXE11::State_Raise )
-STATE( "Lower", rvWeaponJKXE11::State_Lower )
-STATE( "Idle", rvWeaponJKXE11::State_Idle )
+CLASS_STATES_DECLARATION( jkxWeaponE11 )
+STATE( "Raise", jkxWeaponE11::State_Raise )
+STATE( "Lower", jkxWeaponE11::State_Lower )
+STATE( "Idle", jkxWeaponE11::State_Idle )
 END_CLASS_STATES
 
-void rvWeaponJKXE11::Spawn( ) {
+void jkxWeaponE11::Spawn( ) {
 	SetState( "Raise", 0 );
 }
 
-void rvWeaponJKXE11::Save( idSaveGame *savefile ) const {
+void jkxWeaponE11::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( nextAttackTime );
 	savefile->WriteBool( shotAnimating );
 }
 
-void rvWeaponJKXE11::Restore( idRestoreGame *savefile ) {
+void jkxWeaponE11::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( nextAttackTime );
 	savefile->ReadBool( shotAnimating );
 }
 
-rvWeaponJKXE11::fireProfile_t rvWeaponJKXE11::FireProfile( bool alternate ) const {
+jkxWeaponE11::fireProfile_t jkxWeaponE11::FireProfile( bool alternate ) const {
 	return alternate ? fireProfile_t{ 1.5f, 150, 2 } : fireProfile_t{ 0.5f, 350, 1 };
 }
 
-void rvWeaponJKXE11::FireShot( bool alternate, const fireProfile_t &profile, float power ) {
+void jkxWeaponE11::FireShot( bool alternate, const fireProfile_t &profile, float power ) {
 	if ( !AttackWithAmmoCost( alternate, profile.projectiles, profile.spread, 0.0f, power, profile.cost, true ) ) {
 		return;
 	}
@@ -64,7 +64,7 @@ void rvWeaponJKXE11::FireShot( bool alternate, const fireProfile_t &profile, flo
 	shotAnimating = true;
 }
 
-stateResult_t rvWeaponJKXE11::State_Raise( const stateParms_t &parms ) {
+stateResult_t jkxWeaponE11::State_Raise( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		SetStatus( WP_RISING );
 		PlayAnim( ANIMCHANNEL_ALL, "raise", parms.blendFrames );
@@ -81,7 +81,7 @@ stateResult_t rvWeaponJKXE11::State_Raise( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
-stateResult_t rvWeaponJKXE11::State_Lower( const stateParms_t &parms ) {
+stateResult_t jkxWeaponE11::State_Lower( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		shotAnimating = false;
 		SetStatus( WP_LOWERING );
@@ -102,7 +102,7 @@ stateResult_t rvWeaponJKXE11::State_Lower( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
-stateResult_t rvWeaponJKXE11::State_Idle( const stateParms_t &parms ) {
+stateResult_t jkxWeaponE11::State_Idle( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		SetStatus( WP_READY );
 		PlayCycle( ANIMCHANNEL_ALL, "idle", parms.blendFrames );
@@ -123,7 +123,7 @@ stateResult_t rvWeaponJKXE11::State_Idle( const stateParms_t &parms ) {
 		CancelTrigger( );
 		return SRESULT_WAIT;
 	}
-	if ( !owner->GetJKXHeldWeaponInput( alternate ) ) {
+	if ( !owner->GetHeldWeaponInput( alternate ) ) {
 		CancelTrigger( );
 		return SRESULT_WAIT;
 	}
@@ -131,7 +131,7 @@ stateResult_t rvWeaponJKXE11::State_Idle( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
-void rvWeaponJKXE11::ProcessTrigger( bool alternate ) {
+void jkxWeaponE11::ProcessTrigger( bool alternate ) {
 	if ( gameLocal.time < nextAttackTime || ( !alternate && !wsfl.attack ) ) {
 		return;
 	}

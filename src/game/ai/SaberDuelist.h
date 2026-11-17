@@ -1,18 +1,18 @@
-#include "../weapon/JKXSaberBlade.h"
+#include "../weapon/SaberBlade.h"
 #pragma once
 
-class idJKXSaberDuelist : public idAI {
+class jkxSaberDuelist : public idAI {
 public:
-	CLASS_PROTOTYPE( idJKXSaberDuelist );
+	CLASS_PROTOTYPE( jkxSaberDuelist );
 
-	~idJKXSaberDuelist( ) override;
+	~jkxSaberDuelist( ) override;
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	void Think( ) override;
-	bool TryJKXSaberMeleeParry( idActor &attacker ) override;
-	bool TryJKXSaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
-							   idVec3 &outgoing ) override;
+	bool TrySaberMeleeParry( idActor &attacker ) override;
+	bool TrySaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
+							idVec3 &outgoing ) override;
 
 protected:
 	void OnDeath( ) override;
@@ -76,7 +76,7 @@ private:
 	bool ReadBlade( idVec3 &base, trace_t &trace );
 
 	struct sweep_t {
-		idJKXSaberDuelist &owner;
+		jkxSaberDuelist &owner;
 		bool operator( )( const idVec3 &base, const idVec3 &tip ) const;
 	};
 

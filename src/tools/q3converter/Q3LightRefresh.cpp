@@ -190,18 +190,18 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 					}
 					sourceId	= value;
 					hasSourceId = true;
-				} else if ( token.Icmp( "jkx_bake_only" ) == 0 ) {
+				} else if ( token.Icmp( "bake_only" ) == 0 ) {
 					if ( requiredBakeMaterial != NULL && ( hasBakeOnlyKey || value != "1" ) ) {
 						return false;
 					}
 					hasBakeOnlyKey = true;
 					bakeOnly = true;
-				} else if ( token.Icmp( "jkx_live_direct" ) == 0 ) {
+				} else if ( token.Icmp( "live_direct" ) == 0 ) {
 					directTag = true;
-				} else if ( token.Icmp( "jkx_light_group" ) == 0 || token.Icmp( "jkx_parent_light" ) == 0 ||
+				} else if ( token.Icmp( "light_group" ) == 0 || token.Icmp( "parent_light" ) == 0 ||
 							token.Icmp( "q3_parent_overlap" ) == 0 ) {
 					grouped = true;
-				} else if ( surfaces && token.Icmp( "jkx_surface_light" ) == 0 ) {
+				} else if ( surfaces && token.Icmp( "surface_light" ) == 0 ) {
 					if ( hasSurfaceTag ) {
 						return false;
 					}
@@ -223,9 +223,9 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 					model = value;
 				} else if ( surfaces && token.Icmp( "origin" ) == 0 ) {
 					origin = value;
-				} else if ( surfaces && token.Icmp( "jkx_source_script_targetname" ) == 0 ) {
+				} else if ( surfaces && token.Icmp( "source_script_targetname" ) == 0 ) {
 					scriptAlias = value;
-				} else if ( surfaces && token.Icmp( "jkx_scripted_mover" ) == 0 ) {
+				} else if ( surfaces && token.Icmp( "scripted_mover" ) == 0 ) {
 					scriptedMover = value == "1";
 				} else if ( token.Icmp( "texture" ) == 0 ) {
 					if ( surfaces || requiredBakeMaterial != NULL ) {
@@ -238,14 +238,14 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 					const char *textureName = value.c_str( );
 					const char *separator	= strrchr( textureName, '/' );
 					const char *leaf		= separator != NULL ? separator + 1 : textureName;
-					bakeOnly |= idStr::Icmp( leaf, "jkx_bake_point" ) == 0;
-					directTag |= idStr::Icmp( leaf, "jkx_live_direct" ) == 0;
-					grouped |= idStr::Icmp( leaf, "jkx_sublight_fit" ) == 0;
+					bakeOnly |= idStr::Icmp( leaf, "bake_point" ) == 0;
+					directTag |= idStr::Icmp( leaf, "live_direct" ) == 0;
+					grouped |= idStr::Icmp( leaf, "sublight_fit" ) == 0;
 				}
 			}
 		}
 		++entityCount;
-		if ( requiredBakeMaterial != NULL && ( directTag || name.Icmpn( "jkx_direct_", 11 ) == 0 ) ) {
+		if ( requiredBakeMaterial != NULL && ( directTag || name.Icmpn( "direct_", 11 ) == 0 ) ) {
 			return false;
 		}
 		if ( completeMap && entityCount == 1 && classname.Icmp( "worldspawn" ) != 0 ) {
@@ -286,7 +286,7 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 		}
 		if ( surfaces && completeMap && mover == NULL && ( hasBind || hasNoPrelight ) ) {
 			const char *leaf	 = strrchr( texture.c_str( ), '/' );
-			const idStr expected = va( "/jkx_surface_light_%d", id );
+			const idStr expected = va( "/surface_light_%d", id );
 			const int	rampBit	 = id == 13414 ? 1 : ( id == 13420 ? 2 : 0 );
 			if ( !surfaceTag || hasSourceId ||
 				 ( texture.Cmpn( "lights/jk2/", 11 ) != 0 && texture.Cmpn( "lights/jk3/", 11 ) != 0 &&
@@ -305,7 +305,7 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 		}
 		if ( surfaces ) {
 			const char *leaf	 = strrchr( texture.c_str( ), '/' );
-			const idStr expected = va( "/jkx_surface_light_%d", id );
+			const idStr expected = va( "/surface_light_%d", id );
 			if ( !surfaceTag || hasSourceId ||
 				 ( texture.Cmpn( "lights/jk2/", 11 ) != 0 && texture.Cmpn( "lights/jk3/", 11 ) != 0 &&
 				   texture.Cmpn( "lights/jkx/", 11 ) != 0 ) ||
@@ -440,7 +440,7 @@ bool ValidateBespinBakeMap( const char *source, int size, const mapSettings_t &s
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
-	const idStr			   material = idStr( settings.surfaceLightPrefix ) + "/jkx_bake_point";
+	const idStr			   material = idStr( settings.surfaceLightPrefix ) + "/bake_point";
 	idList<retainedSpan_t> spans;
 	idList<int>			   lookup;
 	return ReadLightSpans( source, size, true, false, NULL, settings.retainedLights->Count( ), settings, report, spans,

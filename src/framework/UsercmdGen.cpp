@@ -1301,8 +1301,8 @@ void idUsercmdGenLocal::CmdButtons( void ) {
 	if ( ButtonState( UB_QUICKCHAT ) ) {
 		cmd.buttons |= BUTTON_QUICKCHAT;
 	}
-	const bool jkxInput = idStr::Icmp( fileSystem->GetActiveGameDir(), "jkx" ) == 0;
-	if ( jkxInput ) {
+	const bool input = idStr::Icmp( fileSystem->GetActiveGameDir( ), "jkx" ) == 0;
+	if ( input ) {
 		if ( ButtonState( UB_USE ) ) {
 			cmd.buttons |= BUTTON_USE;
 		}

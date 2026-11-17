@@ -3,30 +3,30 @@
 #include "WeaponBaton.h"
 
 
-CLASS_DECLARATION( rvWeapon, rvWeaponJKXBaton )
+CLASS_DECLARATION( rvWeapon, jkxWeaponBaton )
 END_CLASS
 
-CLASS_STATES_DECLARATION( rvWeaponJKXBaton )
-STATE( "Raise", rvWeaponJKXBaton::State_Raise )
-STATE( "Lower", rvWeaponJKXBaton::State_Lower )
-STATE( "Idle", rvWeaponJKXBaton::State_Idle )
+CLASS_STATES_DECLARATION( jkxWeaponBaton )
+STATE( "Raise", jkxWeaponBaton::State_Raise )
+STATE( "Lower", jkxWeaponBaton::State_Lower )
+STATE( "Idle", jkxWeaponBaton::State_Idle )
 END_CLASS_STATES
 
-void rvWeaponJKXBaton::Spawn( ) {
+void jkxWeaponBaton::Spawn( ) {
 	SetState( "Raise", 0 );
 }
 
-void rvWeaponJKXBaton::Save( idSaveGame *savefile ) const {
+void jkxWeaponBaton::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( nextAttackTime );
 	savefile->WriteBool( shotAnimating );
 }
 
-void rvWeaponJKXBaton::Restore( idRestoreGame *savefile ) {
+void jkxWeaponBaton::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( nextAttackTime );
 	savefile->ReadBool( shotAnimating );
 }
 
-void rvWeaponJKXBaton::Strike( ) {
+void jkxWeaponBaton::Strike( ) {
 	// Both historical JK2 fire modes use the same short, ammo-free strike.
 	const idVec3 start	   = owner->GetEyePosition( );
 	const idVec3 direction = owner->viewAngles.ToForward( );
@@ -35,7 +35,7 @@ void rvWeaponJKXBaton::Strike( ) {
 	if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL ) {
 		idEntity *victim = gameLocal.entities[ trace.c.entityNum ];
 		if ( victim != NULL && victim->fl.takedamage ) {
-			victim->Damage( owner, owner, direction, "jkx_damage_baton", 1.0f, INVALID_JOINT );
+			victim->Damage( owner, owner, direction, "damage_baton", 1.0f, INVALID_JOINT );
 			StartSound( "snd_hit", SND_CHANNEL_ITEM, 0, false, NULL );
 		}
 	}
@@ -46,7 +46,7 @@ void rvWeaponJKXBaton::Strike( ) {
 	shotAnimating = true;
 }
 
-stateResult_t rvWeaponJKXBaton::State_Raise( const stateParms_t &parms ) {
+stateResult_t jkxWeaponBaton::State_Raise( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		SetStatus( WP_RISING );
 		PlayAnim( ANIMCHANNEL_ALL, "raise", parms.blendFrames );
@@ -63,7 +63,7 @@ stateResult_t rvWeaponJKXBaton::State_Raise( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
-stateResult_t rvWeaponJKXBaton::State_Lower( const stateParms_t &parms ) {
+stateResult_t jkxWeaponBaton::State_Lower( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		shotAnimating = false;
 		SetStatus( WP_LOWERING );
@@ -84,7 +84,7 @@ stateResult_t rvWeaponJKXBaton::State_Lower( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
-stateResult_t rvWeaponJKXBaton::State_Idle( const stateParms_t &parms ) {
+stateResult_t jkxWeaponBaton::State_Idle( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		SetStatus( WP_READY );
 		PlayCycle( ANIMCHANNEL_ALL, "idle", parms.blendFrames );
@@ -99,7 +99,7 @@ stateResult_t rvWeaponJKXBaton::State_Idle( const stateParms_t &parms ) {
 		shotAnimating = false;
 	}
 	bool alternate = false;
-	if ( owner == NULL || wfl.disabled || IsHidden( ) || !owner->GetJKXHeldWeaponInput( alternate ) ||
+	if ( owner == NULL || wfl.disabled || IsHidden( ) || !owner->GetHeldWeaponInput( alternate ) ||
 		 gameLocal.time < nextAttackTime || ( !alternate && !wsfl.attack ) ) {
 		return SRESULT_WAIT;
 	}

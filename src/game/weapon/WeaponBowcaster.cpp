@@ -5,30 +5,30 @@
 #include "WeaponE11.h"
 
 
-CLASS_DECLARATION( rvWeaponJKXE11, rvWeaponJKXBowcaster )
+CLASS_DECLARATION( jkxWeaponE11, jkxWeaponBowcaster )
 END_CLASS
 
-void rvWeaponJKXBowcaster::CancelTrigger( ) {
+void jkxWeaponBowcaster::CancelTrigger( ) {
 	if ( chargeStart >= 0 ) {
 		StopSound( SND_CHANNEL_ITEM, false );
 		chargeStart = -1;
 	}
 }
 
-void rvWeaponJKXBowcaster::CleanupWeapon( ) {
+void jkxWeaponBowcaster::CleanupWeapon( ) {
 	CancelTrigger( );
 }
 
-void rvWeaponJKXBowcaster::Save( idSaveGame *savefile ) const {
+void jkxWeaponBowcaster::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( chargeStart );
 }
 
-void rvWeaponJKXBowcaster::Restore( idRestoreGame *savefile ) {
+void jkxWeaponBowcaster::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( chargeStart );
 	resumeCharge = chargeStart >= 0;
 }
 
-void rvWeaponJKXBowcaster::ProcessTrigger( bool alternate ) {
+void jkxWeaponBowcaster::ProcessTrigger( bool alternate ) {
 	if ( resumeCharge ) {
 		resumeCharge = false;
 		if ( !wsfl.attack || alternate ) {
@@ -63,15 +63,14 @@ void rvWeaponJKXBowcaster::ProcessTrigger( bool alternate ) {
 	}
 }
 
-void rvWeaponJKXBowcaster::OnLaunchProjectile( idProjectile *projectile ) {
-	rvWeaponJKXE11::OnLaunchProjectile( projectile );
+void jkxWeaponBowcaster::OnLaunchProjectile( idProjectile *projectile ) {
+	jkxWeaponE11::OnLaunchProjectile( projectile );
 	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
 		const idVec3 velocity  = projectile->GetPhysics( )->GetLinearVelocity( );
 		idVec3		 direction = velocity;
 		direction.Normalize( );
 		gameLocal.Printf( "JKX_BOWCASTER_PROJECTILE time=%d alt=%d ammo=%d speed=%.2f direction=%.6f %.6f %.6f\n",
-						  gameLocal.time, int( projectile->spawnArgs.GetBool( "jkx_bowcaster_alt" ) ),
-						  TotalAmmoCount( ), velocity.Length( ), double( direction.x ), double( direction.y ),
-						  double( direction.z ) );
+						  gameLocal.time, int( projectile->spawnArgs.GetBool( "bowcaster_alt" ) ), TotalAmmoCount( ),
+						  velocity.Length( ), double( direction.x ), double( direction.y ), double( direction.z ) );
 	}
 }

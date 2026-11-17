@@ -1,10 +1,10 @@
 #include "Projectile.h"
 #pragma once
 
-class idJKXBoltProjectile : public idProjectile {
+class jkxBoltProjectile : public idProjectile {
 public:
-	CLASS_PROTOTYPE( idJKXBoltProjectile );
-	~idJKXBoltProjectile( ) override;
+	CLASS_PROTOTYPE( jkxBoltProjectile );
+	~jkxBoltProjectile( ) override;
 	void Hide( ) override;
 	void Present( ) override;
 	void Launch( const idVec3 &start, const idVec3 &direction, const idVec3 &pushVelocity, float timeSinceFire,

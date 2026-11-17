@@ -1,7 +1,7 @@
-entityDef jkx_sentry {
-	"inherit" "jkx_sentry_muzzles"
-	"spawnclass" "idJKXSentry"
-	"model" "jkx_sentry_model"
+entityDef sentry {
+	"inherit" "sentry_muzzles"
+	"spawnclass" "jkxSentry"
+	"model" "sentry_model"
 	"flying" "1"
 	// Retail droids do not bank in response to flight velocity.
 	"fly_pitch_max" "0"
@@ -17,34 +17,34 @@ entityDef jkx_sentry {
 	"fov" "120"
 	"use_aas" "aas48"
 	"use_combat_bbox" "1"
-	"snd_hover_idle" "jkx_sentry_hover_idle"
-	"snd_hover_combat" "jkx_sentry_hover_combat"
-	"snd_shield_open" "jkx_sentry_shield_open"
-	"snd_shield_close" "jkx_sentry_shield_close"
-	"snd_pain" "jkx_sentry_pain"
-	"snd_death" "jkx_sentry_death"
+	"snd_hover_idle" "sentry_hover_idle"
+	"snd_hover_combat" "sentry_hover_combat"
+	"snd_shield_open" "sentry_shield_open"
+	"snd_shield_close" "sentry_shield_close"
+	"snd_pain" "sentry_pain"
+	"snd_death" "sentry_death"
 	"fx_sentry_death" "effects/weapons/grenadelauncher/detonate.fx"
 }
 
-entityDef jkx_sentry_bolt_0 {
-	"jkx_shield_reflectable" "1"
+entityDef sentry_bolt_0 {
+	"shield_reflectable" "1"
 	"inherit" "projectile_blaster"
 	"velocity" "1600 0 0"
 	"fuse" "10"
-	"def_damage" "jkx_sentry_damage_0"
+	"def_damage" "sentry_damage_0"
 }
 
-entityDef jkx_sentry_bolt_1 {
-	"inherit" "jkx_sentry_bolt_0"
-	"def_damage" "jkx_sentry_damage_1"
+entityDef sentry_bolt_1 {
+	"inherit" "sentry_bolt_0"
+	"def_damage" "sentry_damage_1"
 }
 
-entityDef jkx_sentry_bolt_2 {
-	"inherit" "jkx_sentry_bolt_0"
-	"def_damage" "jkx_sentry_damage_2"
+entityDef sentry_bolt_2 {
+	"inherit" "sentry_bolt_0"
+	"def_damage" "sentry_damage_2"
 }
 
-entityDef jkx_sentry_damage_0 {
+entityDef sentry_damage_0 {
 	"inherit" "damage_blaster"
 	"damage" "1"
 	"knockback" "0"
@@ -52,12 +52,12 @@ entityDef jkx_sentry_damage_0 {
 	"noDynamicProtection" "1"
 }
 
-entityDef jkx_sentry_damage_1 {
-	"inherit" "jkx_sentry_damage_0"
+entityDef sentry_damage_1 {
+	"inherit" "sentry_damage_0"
 	"damage" "3"
 }
 
-entityDef jkx_sentry_damage_2 {
-	"inherit" "jkx_sentry_damage_0"
+entityDef sentry_damage_2 {
+	"inherit" "sentry_damage_0"
 	"damage" "5"
 }

@@ -6243,7 +6243,7 @@ void idCommonLocal::InitCommands( void ) {
 	cmdSystem->AddCommand( "netIPv6SelfTest", Com_NetIPv6SelfTest_f, CMD_FL_SYSTEM, "validates IPv6 parsing and UDP loopback transport" );
 
 	cmdSystem->AddCommand("dmap", Dmap_f, CMD_FL_TOOL, "compiles a map", idCmdSystem::ArgCompletion_MapName);
-	cmdSystem->AddCommand( "q3Convert", q3converter::Convert_f, CMD_FL_TOOL,
+	cmdSystem->AddCommand( "jkxQ3Convert", q3converter::Convert_f, CMD_FL_TOOL,
 						   "converts supported Q3-family source assets into native formats" );
 	// The AAS compiler ships with dmap rather than the optional editor tools, so
 	// map authors can rebuild navigation without an ID_ALLOW_TOOLS build.

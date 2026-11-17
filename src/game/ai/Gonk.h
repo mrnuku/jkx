@@ -1,8 +1,8 @@
 #pragma once
 
-class idJKXGonk : public idAI {
+class jkxGonk : public idAI {
 public:
-	CLASS_PROTOTYPE( idJKXGonk );
+	CLASS_PROTOTYPE( jkxGonk );
 
 	void Spawn( );
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;

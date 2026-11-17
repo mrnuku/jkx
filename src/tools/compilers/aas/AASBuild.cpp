@@ -595,8 +595,8 @@ bool idAASBuild::CheckForEntities( const idMapFile *mapFile, idList<int> &entity
 	for ( int i = 1; i < mapFile->GetNumEntities( ); ++i ) {
 		const idDict &epairs	= mapFile->GetEntity( i )->epairs;
 		const char	 *classname = epairs.GetString( "classname" );
-		if ( idStr::Icmp( classname, "jkx_combat_actor_spawner" ) == 0 ) {
-			classname = epairs.GetString( "def_jkx_spawn_actor" );
+		if ( idStr::Icmp( classname, "combat_actor_spawner" ) == 0 ) {
+			classname = epairs.GetString( "def_spawn_actor" );
 		}
 		if ( classname[ 0 ] != '\0' && aasSettings->ValidEntity( classname ) ) {
 			entityIndices.Append( i );

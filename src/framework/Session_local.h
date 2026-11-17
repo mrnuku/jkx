@@ -29,7 +29,7 @@ If you have questions concerning this license or the applicable additional terms
 #ifndef __SESSIONLOCAL_H__
 #define __SESSIONLOCAL_H__
 #include "NativeInputPublications.h"
-#include "JKXMovieTransport.h"
+#include "MovieTransport.h"
 #include "PresentationPacing.h"
 
 /*
@@ -951,7 +951,7 @@ public:
 	int					emptyDrawCount;				// watchdog to force the main menu to restart
 #endif
 
-	struct jkxMovie_t {
+	struct movie_t {
 		idStr			  name;
 		idStr			  audio;
 		const idMaterial *video	   = NULL;
@@ -964,17 +964,17 @@ public:
 		bool			  fadeOut  = false;
 	};
 
-	jkxMovie_t	  jkxMovies[ jkx::MAX_MOVIE_REQUESTS ];
-	int			  jkxMovieCount		 = 0;
-	int			  jkxMovieIndex		 = 0;
-	unsigned int  jkxMovieStart		 = 0;
-	bool		  jkxMoviePausedGame = false;
-	idSoundWorld *jkxMovieSoundWorld = NULL;
+	movie_t		  movies[ jkx::MAX_MOVIE_REQUESTS ];
+	int			  movieCount	  = 0;
+	int			  movieIndex	  = 0;
+	unsigned int  movieStart	  = 0;
+	bool		  moviePausedGame = false;
+	idSoundWorld *movieSoundWorld = NULL;
 
-	void StartJKXMovies( const idCmdArgs &args );
-	void StartJKXMovie( );
-	void StopJKXMovie( const char *reason, bool advance );
-	void DrawJKXMovie( );
+	void StartMovies( const idCmdArgs &args );
+	void StartMovie( );
+	void StopMovie( const char *reason, bool advance );
+	void DrawMovie( );
 
 	//=====================================
 	void				Clear();

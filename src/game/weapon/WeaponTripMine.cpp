@@ -7,24 +7,24 @@
 #include "WeaponDetPack.h"
 
 
-CLASS_DECLARATION( rvWeaponJKXE11, rvWeaponJKXTripMine )
+CLASS_DECLARATION( jkxWeaponE11, jkxWeaponTripMine )
 END_CLASS
 
-rvWeaponJKXE11::fireProfile_t rvWeaponJKXTripMine::FireProfile( bool alternate ) const {
+jkxWeaponE11::fireProfile_t jkxWeaponTripMine::FireProfile( bool alternate ) const {
 	return alternate ? fireProfile_t{ 0.0f, 400, 1 } : fireProfile_t{ 0.0f, 800, 1 };
 }
 
-void rvWeaponJKXTripMine::ProcessTrigger( bool alternate ) {
-	if ( idJKXDeployedCharge::CountOwned( owner ) < 16 ) {
-		rvWeaponJKXE11::ProcessTrigger( alternate );
+void jkxWeaponTripMine::ProcessTrigger( bool alternate ) {
+	if ( jkxDeployedCharge::CountOwned( owner ) < 16 ) {
+		jkxWeaponE11::ProcessTrigger( alternate );
 	}
 }
 
-void rvWeaponJKXTripMine::OnLaunchProjectile( idProjectile *projectile ) {
-	rvWeaponJKXE11::OnLaunchProjectile( projectile );
+void jkxWeaponTripMine::OnLaunchProjectile( idProjectile *projectile ) {
+	jkxWeaponE11::OnLaunchProjectile( projectile );
 	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_DEPLOY_SHOT name=%s role=%d proximity=%d ammo=%d\n", projectile->GetName( ),
-						  projectile->spawnArgs.GetInt( "jkx_deploy" ),
-						  int( projectile->spawnArgs.GetBool( "jkx_proximity" ) ), TotalAmmoCount( ) );
+						  projectile->spawnArgs.GetInt( "deploy" ), int( projectile->spawnArgs.GetBool( "proximity" ) ),
+						  TotalAmmoCount( ) );
 	}
 }

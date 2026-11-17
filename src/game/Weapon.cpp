@@ -20,16 +20,16 @@ static bool OpenQ4_TurboWeaponReloadsDisabled( void ) {
 	return OpenQ4_TurboModeActive();
 }
 
-static idCVar g_jkxChargeLight( "g_jkxChargeLight", "1", CVAR_GAME | CVAR_BOOL,
-								"cast a dynamic light while charging supported JKX weapons" );
+static idCVar g_chargeLight( "g_chargeLight", "1", CVAR_GAME | CVAR_BOOL,
+							 "cast a dynamic light while charging supported JKX weapons" );
 
 int rvWeapon::GetFirstPersonShadowSuppressLightId( void ) const {
 	if ( owner == NULL ) {
 		return 0;
 	}
 
-	if ( jkxChargeLightHandle != -1 && !pm_thirdPerson.GetBool( ) ) {
-		return jkxChargeLight.lightId;
+	if ( chargeLightHandle != -1 && !pm_thirdPerson.GetBool( ) ) {
+		return chargeLight.lightId;
 	}
 
 	const bool flashlightHandleActive =
@@ -662,7 +662,7 @@ rvWeapon::~rvWeapon
 ================
 */
 rvWeapon::~rvWeapon( void ) {
-	ClearJKXChargePresentation( );
+	ClearChargePresentation( );
 	if ( zoomGui && zoomGui->IsUniqued() ) uiManager->DeAlloc( zoomGui );
 	int i;
 	
@@ -1499,12 +1499,12 @@ void rvWeapon::UpdatePresentationEffects( void ) {
 	if ( owner->GetVRWeaponTransform( vrOrigin, vrAxis, true ) ) {
 		return;
 	}
-	if ( jkxChargeLightHandle != -1 && jkxChargeLight.allowLightInViewID != 0 && !jkxChargeLightClipped ) {
+	if ( chargeLightHandle != -1 && chargeLight.allowLightInViewID != 0 && !chargeLightClipped ) {
 		idVec3 origin;
 		idMat3 axis;
 		if ( GetGlobalJointTransform( true, flashJointView, origin, axis ) ) {
-			jkxChargeLight.origin = origin;
-			gameRenderWorld->UpdateLightDef( jkxChargeLightHandle, &jkxChargeLight );
+			chargeLight.origin = origin;
+			gameRenderWorld->UpdateLightDef( chargeLightHandle, &chargeLight );
 		}
 	}
 	if ( lightHandles[ WPLIGHT_MUZZLEFLASH ] != -1 ) {
@@ -1549,33 +1549,33 @@ void rvWeapon::GetPresentationEye( idVec3 &origin, idMat3 &axis ) const {
 
 /*
 ================
-rvWeapon::PresentJKXCharge
+rvWeapon::PresentCharge
 ================
 */
-void rvWeapon::ClearJKXChargeLight( ) {
-	if ( jkxChargeLightHandle != -1 ) {
-		gameRenderWorld->FreeLightDef( jkxChargeLightHandle );
-		jkxChargeLightHandle = -1;
+void rvWeapon::ClearChargeLight( ) {
+	if ( chargeLightHandle != -1 ) {
+		gameRenderWorld->FreeLightDef( chargeLightHandle );
+		chargeLightHandle = -1;
 	}
 }
 
-void rvWeapon::ClearJKXChargePresentation( ) {
-	ClearJKXChargeLight( );
-	if ( jkxChargeSprite != -1 ) {
-		gameRenderWorld->FreeEntityDef( jkxChargeSprite );
-		jkxChargeSprite = -1;
+void rvWeapon::ClearChargePresentation( ) {
+	ClearChargeLight( );
+	if ( chargeSprite != -1 ) {
+		gameRenderWorld->FreeEntityDef( chargeSprite );
+		chargeSprite = -1;
 	}
 }
 
-void rvWeapon::PresentJKXChargeLight( const idVec3 &muzzle, bool firstPerson, int start, int fullChargeTime,
-									  const idVec3 &color ) {
-	if ( !g_jkxChargeLight.GetBool( ) || g_perfTest_weaponNoFX.GetBool( ) ) {
-		ClearJKXChargeLight( );
+void rvWeapon::PresentChargeLight( const idVec3 &muzzle, bool firstPerson, int start, int fullChargeTime,
+								   const idVec3 &color ) {
+	if ( !g_chargeLight.GetBool( ) || g_perfTest_weaponNoFX.GetBool( ) ) {
+		ClearChargeLight( );
 		return;
 	}
-	const idMaterial *shader = declManager->FindMaterial( "lights/jkx_charge", false );
+	const idMaterial *shader = declManager->FindMaterial( "lights/charge", false );
 	if ( shader == NULL || shader->TestMaterialFlag( MF_DEFAULTED ) ) {
-		ClearJKXChargeLight( );
+		ClearChargeLight( );
 		return;
 	}
 	const float	 progress	= idMath::ClampFloat( 0.0f, 1.0f, float( gameLocal.time - start ) / fullChargeTime );
@@ -1584,45 +1584,44 @@ void rvWeapon::PresentJKXChargeLight( const idVec3 &muzzle, bool firstPerson, in
 	trace_t		 trace;
 	const idVec3 eye = owner->firstPersonViewOrigin;
 	gameLocal.TracePoint( owner, trace, eye, muzzle, MASK_SOLID, owner );
-	jkxChargeLightClipped = trace.fraction < 1.0f;
+	chargeLightClipped	  = trace.fraction < 1.0f;
 	idVec3 origin		  = muzzle;
-	if ( jkxChargeLightClipped ) {
+	if ( chargeLightClipped ) {
 		idVec3		ray		 = muzzle - eye;
 		const float distance = ray.Normalize( );
 		origin				 = eye + ray * Max( 0.0f, trace.fraction * distance - 2.0f );
 	}
 
-	jkxChargeLight.origin	   = origin;
-	jkxChargeLight.axis		   = mat3_identity;
-	jkxChargeLight.pointLight  = true;
-	jkxChargeLight.detailLevel = DEFAULT_LIGHT_DETAIL_LEVEL;
-	jkxChargeLight.lightRadius.Set( radius, radius, radius );
-	jkxChargeLight.shader = shader;
+	chargeLight.origin		= origin;
+	chargeLight.axis		= mat3_identity;
+	chargeLight.pointLight	= true;
+	chargeLight.detailLevel = DEFAULT_LIGHT_DETAIL_LEVEL;
+	chargeLight.lightRadius.Set( radius, radius, radius );
+	chargeLight.shader = shader;
 	// Keep the ID outside the saved native weapon-light slots.
-	jkxChargeLight.lightId								= ( WPLIGHT_MAX + 1 ) * 100 + owner->entityNumber;
-	jkxChargeLight.allowLightInViewID					= firstPerson ? owner->entityNumber + 1 : 0;
-	jkxChargeLight.shaderParms[ SHADERPARM_RED ]		= color.x * brightness;
-	jkxChargeLight.shaderParms[ SHADERPARM_GREEN ]		= color.y * brightness;
-	jkxChargeLight.shaderParms[ SHADERPARM_BLUE ]		= color.z * brightness;
-	jkxChargeLight.shaderParms[ SHADERPARM_TIMESCALE ]	= 1.0f;
-	jkxChargeLight.shaderParms[ SHADERPARM_TIMEOFFSET ] = -MS2SEC( start );
-	if ( jkxChargeLightHandle == -1 ) {
-		jkxChargeLightHandle = gameRenderWorld->AddLightDef( &jkxChargeLight );
+	chargeLight.lightId								 = ( WPLIGHT_MAX + 1 ) * 100 + owner->entityNumber;
+	chargeLight.allowLightInViewID					 = firstPerson ? owner->entityNumber + 1 : 0;
+	chargeLight.shaderParms[ SHADERPARM_RED ]		 = color.x * brightness;
+	chargeLight.shaderParms[ SHADERPARM_GREEN ]		 = color.y * brightness;
+	chargeLight.shaderParms[ SHADERPARM_BLUE ]		 = color.z * brightness;
+	chargeLight.shaderParms[ SHADERPARM_TIMESCALE ]	 = 1.0f;
+	chargeLight.shaderParms[ SHADERPARM_TIMEOFFSET ] = -MS2SEC( start );
+	if ( chargeLightHandle == -1 ) {
+		chargeLightHandle = gameRenderWorld->AddLightDef( &chargeLight );
 	} else {
-		gameRenderWorld->UpdateLightDef( jkxChargeLightHandle, &jkxChargeLight );
+		gameRenderWorld->UpdateLightDef( chargeLightHandle, &chargeLight );
 	}
 }
 
-void rvWeapon::PresentJKXCharge( ) {
-	const int	start		 = JKXChargeStart( );
+void rvWeapon::PresentCharge( ) {
+	const int	start		   = ChargeStart( );
 	const char *materialName = "jkx/charge/bryar";
 	int			fullChargeTime = 1000;
 	idVec3		fallbackColor( 0.85f, 0.65f, 0.10f );
-	if ( spawnArgs.GetBool( "jkx_demp2" ) ||
-		 idStr::Icmp( spawnArgs.GetString( "classname" ), "weapon_jkx_demp2" ) == 0 ) {
+	if ( spawnArgs.GetBool( "demp2" ) || idStr::Icmp( spawnArgs.GetString( "classname" ), "weapon_demp2" ) == 0 ) {
 		materialName = "jkx/charge/demp2";
 		fallbackColor.Set( 0.60f, 0.60f, 1.0f );
-	} else if ( idStr::Icmp( spawnArgs.GetString( "classname" ), "weapon_jkx_bowcaster" ) == 0 ) {
+	} else if ( idStr::Icmp( spawnArgs.GetString( "classname" ), "weapon_bowcaster" ) == 0 ) {
 		materialName = "jkx/charge/bowcaster";
 		fullChargeTime = 800;
 		fallbackColor.Set( 0.10f, 0.80f, 0.10f );
@@ -1632,20 +1631,20 @@ void rvWeapon::PresentJKXCharge( ) {
 	const bool firstPerson = !pm_thirdPerson.GetBool( );
 	if ( start < 0 || owner == NULL || owner->health <= 0 || owner->spectating || gameLocal.inCinematic ||
 		 owner->GetPrivateCameraView( ) != NULL || IsHidden( ) || wsfl.lowerWeapon || wfl.hide ) {
-		ClearJKXChargePresentation( );
+		ClearChargePresentation( );
 		return;
 	}
 	if ( !GetGlobalJointTransform( firstPerson, firstPerson ? flashJointView : flashJointWorld, origin, axis ) ) {
 		const renderEntity_t *worldEntity = worldModel != NULL ? worldModel->GetRenderEntity( ) : NULL;
 		if ( firstPerson || worldEntity == NULL || worldEntity->hModel == NULL || worldModel->IsHidden( ) ) {
-			ClearJKXChargePresentation( );
+			ClearChargePresentation( );
 			return;
 		}
 		// The converted GLM world models face +X and some have no muzzle joint.
 		// Use their local front extent in the live weapon attachment transform.
 		const idBounds bounds = worldEntity->hModel->Bounds( worldEntity );
 		if ( bounds.IsCleared( ) ) {
-			ClearJKXChargePresentation( );
+			ClearChargePresentation( );
 			return;
 		}
 		idVec3 tip				 = bounds.GetCenter( );
@@ -1657,7 +1656,7 @@ void rvWeapon::PresentJKXCharge( ) {
 	if ( spawnArgs.GetVec4( "flashColor", "0 0 0 0", flashColor ) && flashColor.ToVec3( ).LengthSqr( ) > 0.0f ) {
 		fallbackColor = flashColor.ToVec3( );
 	}
-	PresentJKXChargeLight( origin, firstPerson, start, fullChargeTime, fallbackColor );
+	PresentChargeLight( origin, firstPerson, start, fullChargeTime, fallbackColor );
 	const float progress = idMath::ClampFloat( 0.0f, 1.0f, MS2SEC( gameLocal.time - start ) );
 	const float size =
 		( 1.5f + 6.0f * progress ) * ( idStr::Icmp( materialName, "jkx/charge/demp2" ) == 0 ? 1.75f : 1.0f );
@@ -1669,9 +1668,9 @@ void rvWeapon::PresentJKXCharge( ) {
 	sprite.hModel			 = renderModelManager->FindModel( "_sprite" );
 	sprite.customShader		 = declManager->FindMaterial( materialName, false );
 	if ( sprite.customShader == NULL ) {
-		if ( jkxChargeSprite != -1 ) {
-			gameRenderWorld->FreeEntityDef( jkxChargeSprite );
-			jkxChargeSprite = -1;
+		if ( chargeSprite != -1 ) {
+			gameRenderWorld->FreeEntityDef( chargeSprite );
+			chargeSprite = -1;
 		}
 		return;
 	}
@@ -1684,10 +1683,10 @@ void rvWeapon::PresentJKXCharge( ) {
 	sprite.shaderParms[ SHADERPARM_ALPHA ]		   = 0.7f;
 	sprite.shaderParms[ SHADERPARM_SPRITE_WIDTH ]  = size;
 	sprite.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = size;
-	if ( jkxChargeSprite == -1 ) {
-		jkxChargeSprite = gameRenderWorld->AddEntityDef( &sprite );
+	if ( chargeSprite == -1 ) {
+		chargeSprite = gameRenderWorld->AddEntityDef( &sprite );
 	} else {
-		gameRenderWorld->UpdateEntityDef( jkxChargeSprite, &sprite );
+		gameRenderWorld->UpdateEntityDef( chargeSprite, &sprite );
 	}
 }
 
@@ -1735,8 +1734,8 @@ void rvWeapon::Think ( void ) {
 		}
 	}
 
-	if ( jkxChargeSprite != -1 || jkxChargeLightHandle != -1 || JKXChargeStart( ) >= 0 ) {
-		PresentJKXCharge( );
+	if ( chargeSprite != -1 || chargeLightHandle != -1 || ChargeStart( ) >= 0 ) {
+		PresentCharge( );
 	}
 
 	// Clear reload and flashlight flags
@@ -1825,15 +1824,15 @@ void rvWeapon::InitWorldModel( void ) {
 
 	const char *model = spawnArgs.GetString( "model_world" );
 	const char *attach = spawnArgs.GetString( "joint_attach" );
-	const bool	jkxBody		 = !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-							   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
-							   owner->spawnArgs.GetBool( "jkx_player_body" );
+	const bool	body		 = !gameLocal.isMultiplayer && gameLocal.world != NULL &&
+							   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
+							   owner->spawnArgs.GetBool( "player_body" );
 	idVec3		attachOffset = vec3_origin;
 	idVec3		attachAngles = vec3_origin;
-	if ( jkxBody ) {
-		attach = owner->spawnArgs.GetString( "jkx_weapon_joint" );
-		owner->spawnArgs.GetVector( "jkx_weapon_offset", "0 0 0", attachOffset );
-		owner->spawnArgs.GetVector( "jkx_weapon_angles", "0 0 0", attachAngles );
+	if ( body ) {
+		attach = owner->spawnArgs.GetString( "weapon_joint" );
+		owner->spawnArgs.GetVector( "weapon_offset", "0 0 0", attachOffset );
+		owner->spawnArgs.GetVector( "weapon_angles", "0 0 0", attachAngles );
 	}
 
 	renderEntity_t *worldModelRenderEntity = ent->GetRenderEntity();
@@ -1856,7 +1855,7 @@ void rvWeapon::InitWorldModel( void ) {
 		if ( worldModelRenderEntity ) {
 			worldModelRenderEntity->suppressSurfaceInViewID = owner->entityNumber+1;
 			worldModelRenderEntity->suppressShadowInViewID	= owner->entityNumber + 1;
-			if ( jkxBody ) {
+			if ( body ) {
 				worldModelRenderEntity->noSelfShadow = true;
 			}
 			worldModelRenderEntity->suppressShadowInLightID = GetFirstPersonShadowSuppressLightId();
@@ -2400,7 +2399,7 @@ rvWeapon::Hide
 ================
 */
 void rvWeapon::Hide( void ) {
-	ClearJKXChargePresentation( );
+	ClearChargePresentation( );
 	muzzleFlashEnd = 0;
 
 	if ( viewModel ) {
@@ -2468,7 +2467,7 @@ rvWeapon::LowerWeapon
 ================
 */
 void rvWeapon::LowerWeapon( void ) {
-	ClearJKXChargePresentation( );
+	ClearChargePresentation( );
 	if ( !wfl.hide ) {
 		hideStart	= 0.0f;
 		hideEnd		= hideDistance;
@@ -2717,7 +2716,7 @@ rvWeapon::OwnerDied
 ================
 */
 void rvWeapon::OwnerDied( void ) {
-	ClearJKXChargePresentation( );
+	ClearChargePresentation( );
 
 	CleanupWeapon();
 
@@ -3256,42 +3255,42 @@ const char* rvWeapon::GetAmmoNameForIndex( int index ) {
 rvWeapon::TotalAmmoCount
 ================
 */
-bool rvWeapon::JKXUsesMetalBoltAmmo( ) const {
-	return owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "jkx_metal_bolt_ammo" );
+bool rvWeapon::UsesMetalBoltAmmo( ) const {
+	return owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "metal_bolt_ammo" );
 }
 
 // The authored stations and campaign persistence already own these
 // reserves. Weapon spending and HUD queries use the same live dictionary.
-const char *rvWeapon::JKXReserveKey( int &maximum ) const {
+const char *rvWeapon::ReserveKey( int &maximum ) const {
 	maximum = 0;
 	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) ) {
-		if ( spawnArgs.GetBool( "jkx_tripmine_ammo" ) ) {
+		if ( spawnArgs.GetBool( "tripmine_ammo" ) ) {
 			maximum = 10;
-			return "jkx_ammo_tripmine";
+			return "ammo_tripmine";
 		}
-		if ( spawnArgs.GetBool( "jkx_detpack_ammo" ) ) {
+		if ( spawnArgs.GetBool( "detpack_ammo" ) ) {
 			maximum = 10;
-			return "jkx_ammo_detpack";
+			return "ammo_detpack";
 		}
 	}
-	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "jkx_thermal_ammo" ) ) {
+	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "thermal_ammo" ) ) {
 		maximum = 10;
-		return "jkx_ammo_thermal";
+		return "ammo_thermal";
 	}
-	if ( JKXUsesMetalBoltAmmo( ) ) {
+	if ( UsesMetalBoltAmmo( ) ) {
 		maximum = 400;
-		return "jkx_ammo_metal_bolts";
+		return "ammo_metal_bolts";
 	}
-	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "jkx_power_cell_ammo" ) ) {
+	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) && spawnArgs.GetBool( "power_cell_ammo" ) ) {
 		maximum = 300;
-		return "jkx_ammo_powercell";
+		return "ammo_powercell";
 	}
 	return NULL;
 }
 
 int rvWeapon::TotalAmmoCount( void ) const {
 	int			maximum;
-	const char *key = JKXReserveKey( maximum );
+	const char *key = ReserveKey( maximum );
 	if ( key != NULL ) {
 		return idMath::ClampInt( 0, maximum, owner->spawnArgs.GetInt( key ) );
 	}
@@ -3305,7 +3304,7 @@ rvWeapon::AmmoAvailable
 */
 int rvWeapon::AmmoAvailable( void ) const {
 	int maximum;
-	if ( JKXReserveKey( maximum ) != NULL ) {
+	if ( ReserveKey( maximum ) != NULL ) {
 		return TotalAmmoCount( );
 	}
 	if ( owner ) {
@@ -3523,7 +3522,7 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		// check if we're out of ammo or the clip is empty
 		const bool noReload = OpenQ4_TurboWeaponReloadsDisabled();
 		int			maximum;
-		const char *reserveKey = JKXReserveKey( maximum );
+		const char *reserveKey = ReserveKey( maximum );
 		const int	required   = reserveKey != NULL ? ammoCost : ammoRequired * ammoCost;
 		const int	reserve =
 			reserveKey != NULL ? idMath::ClampInt( 0, maximum, owner->spawnArgs.GetInt( reserveKey ) ) : 0;
@@ -3572,8 +3571,8 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 	// add the muzzleflash
 	idVec3 flashColor;
 	int	   maximum;
-	if ( JKXReserveKey( maximum ) != NULL &&
-		 spawnArgs.GetVector( altAttack ? "jkx_alt_flash_color" : "jkx_primary_flash_color", NULL, flashColor ) ) {
+	if ( ReserveKey( maximum ) != NULL &&
+		 spawnArgs.GetVector( altAttack ? "alt_flash_color" : "primary_flash_color", NULL, flashColor ) ) {
 		for ( int channel = 0; channel < 3; ++channel ) {
 			lights[ WPLIGHT_MUZZLEFLASH ].shaderParms[ SHADERPARM_RED + channel ]		= flashColor[ channel ];
 			lights[ WPLIGHT_MUZZLEFLASH_WORLD ].shaderParms[ SHADERPARM_RED + channel ] = flashColor[ channel ];
@@ -3665,8 +3664,8 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 	spawnArgs.GetVector( "dirOffset", "0 0 0", dirOffset );
 	spawnArgs.GetVector( "startOffset", "0 0 0", startOffset );
 
-	const bool flechette		= spawnArgs.GetBool( "jkx_flechette" ) && JKXUsesMetalBoltAmmo( );
-	const bool flechetteGrenade = flechette && dict.GetBool( "jkx_flechette_grenade" );
+	const bool flechette		= spawnArgs.GetBool( "flechette" ) && UsesMetalBoltAmmo( );
+	const bool flechetteGrenade = flechette && dict.GetBool( "flechette_grenade" );
 	idVec3	   muzzle_pos;
 	for( i = 0; i < num_projectiles; i++ ) {
 		float	 ang;
@@ -3755,7 +3754,7 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 			proj->spawnArgs.SetInt( "bounce_count", 1 + gameLocal.random.RandomInt( 2 ) );
 		}
 		if ( impactCharge > 0.0f ) {
-			proj->spawnArgs.SetFloat( "jkx_impact_charge", impactCharge );
+			proj->spawnArgs.SetFloat( "impact_charge", impactCharge );
 		}
 		// Launch the actual projectile
 		proj->Launch( muzzle_pos + startOffset, dir, pushVelocity, fuseOffset, power );
@@ -3901,9 +3900,9 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 		// Native HitScan applies the owner powerup modifier itself. Preserve the
 		// original SDK scale for other weapons; Raven charged Disruptor shots
 		// additionally carry their authored charge units through this boundary.
-		const bool chargedDisruptor = spawnArgs.GetBool( "jkx_disruptor" ) && !gameLocal.isMultiplayer &&
+		const bool chargedDisruptor = spawnArgs.GetBool( "disruptor" ) && !gameLocal.isMultiplayer &&
 									  gameLocal.world != NULL &&
-									  idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+									  idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
 		gameLocal.HitScan( dict, muzzleOrigin, dir, fxOrigin, owner, false, chargedDisruptor ? power : 1.0f, NULL,
 						   areas );
 

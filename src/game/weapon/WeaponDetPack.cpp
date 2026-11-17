@@ -6,25 +6,25 @@
 #include "WeaponTripMine.h"
 
 
-CLASS_DECLARATION( rvWeaponJKXTripMine, rvWeaponJKXDetPack )
+CLASS_DECLARATION( jkxWeaponTripMine, jkxWeaponDetPack )
 END_CLASS
 
-void rvWeaponJKXDetPack::Save( idSaveGame *savefile ) const {
+void jkxWeaponDetPack::Save( idSaveGame *savefile ) const {
 	savefile->WriteBool( remoteAnimating );
 }
 
-void rvWeaponJKXDetPack::Restore( idRestoreGame *savefile ) {
+void jkxWeaponDetPack::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( remoteAnimating );
 }
 
-void rvWeaponJKXDetPack::ProcessTrigger( bool alternate ) {
+void jkxWeaponDetPack::ProcessTrigger( bool alternate ) {
 	if ( remoteAnimating && AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
 		PlayCycle( ANIMCHANNEL_ALL, "idle", 0 );
 		remoteAnimating = false;
 	}
 	if ( alternate ) {
 		if ( gameLocal.time >= nextAttackTime ) {
-			const int count = idJKXDeployedCharge::DetonateOwned( owner );
+			const int count = jkxDeployedCharge::DetonateOwned( owner );
 			nextAttackTime	= gameLocal.time + 400;
 			StartSound( "snd_alt_fire", SND_CHANNEL_WEAPON, 0, false, NULL );
 			PlayAnim( ANIMCHANNEL_ALL, "altfire", 0 );
@@ -35,5 +35,5 @@ void rvWeaponJKXDetPack::ProcessTrigger( bool alternate ) {
 		}
 		return;
 	}
-	rvWeaponJKXTripMine::ProcessTrigger( false );
+	jkxWeaponTripMine::ProcessTrigger( false );
 }

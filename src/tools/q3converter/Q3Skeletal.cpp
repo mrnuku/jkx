@@ -685,7 +685,7 @@ bool PrepareMd5Joints( const glaView_t &skeleton, md5Joint_t *joints, int *nativ
 	const int bones = skeleton.BoneCount( );
 	for ( int i = 0; i < bones; ++i ) {
 		if ( !skeleton.ReadBone( i, joints[ i ].source ) || !RigidBind( joints[ i ] ) ||
-			 SameBoneName( joints[ i ].source.name, "jkx_origin" ) ) {
+			 SameBoneName( joints[ i ].source.name, "origin" ) ) {
 			return false;
 		}
 		parents[ i ] = joints[ i ].source.parent;
@@ -814,7 +814,7 @@ bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *
 	bones.SetNum( skeleton.BoneCount( ) );
 	for ( int i = 0; i < bones.Num( ); ++i ) {
 		if ( !skeleton.ReadBone( i, bones[ i ] ) || !IsAFJointName( bones[ i ].name ) ||
-			 SameBoneName( bones[ i ].name, "jkx_origin" ) ) {
+			 SameBoneName( bones[ i ].name, "origin" ) ) {
 			return false;
 		}
 	}
@@ -866,7 +866,7 @@ bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *
 						 "model bone( joint(\"%s\"), joint(\"%s\"), %d )\norigin bonecenter(\"%s\",\"%s\")\n"
 						 "density 1\ncontainedjoints \"%s",
 						 part.name, i == 0 ? "origin" : part.joint, i == 0 ? "both" : "orientation", part.start,
-						 part.end, part.width, part.start, part.end, i == 0 ? "jkx_origin " : "" ) ) {
+						 part.end, part.width, part.start, part.end, i == 0 ? "origin " : "" ) ) {
 			return false;
 		}
 		for ( int joint = 0; joint < bones.Num( ); ++joint ) {
@@ -1075,7 +1075,7 @@ bool WriteMd5Mesh( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	if ( surfaces == 0 || work > limits.maximumReferences ||
 		 !out.Print( false,
 					 "MD5Version 10\ncommandline \"Raven GLM conversion\"\nnumJoints %d\nnumMeshes %d\n"
-					 "joints {\n\"jkx_origin\" -1 ( 0 0 0 ) ( 0 0 0 )\n",
+					 "joints {\n\"origin\" -1 ( 0 0 0 ) ( 0 0 0 )\n",
 					 bones + 1, surfaces ) ) {
 		return false;
 	}
@@ -1293,7 +1293,7 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	md5Writer_t out( file );
 	if ( !out.Print( false,
 					 "MD5Version 10\ncommandline \"Raven GLA conversion\"\nnumFrames %d\nnumJoints %d\n"
-					 "frameRate %d\nnumAnimatedComponents %d\nhierarchy {\n\"jkx_origin\" -1 %d 0\n",
+					 "frameRate %d\nnumAnimatedComponents %d\nhierarchy {\n\"origin\" -1 %d 0\n",
 					 count, bones + 1, fps, bones * 6 + rootComponents, rootComponents ) ) {
 		return false;
 	}

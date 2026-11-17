@@ -413,14 +413,14 @@ idAI::State_CombatRanged
 Move towards enemy until within firing range then continue to shoot at the enemy
 ================
 */
-static bool JKXRangedChaseEnabled( const idDict &args ) {
-	return !args.GetBool( "jkx_no_enemy_chase" ) && gameLocal.world != NULL &&
-		   idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+static bool RangedChaseEnabled( const idDict &args ) {
+	return !args.GetBool( "no_enemy_chase" ) && gameLocal.world != NULL &&
+		   idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
 }
 
 stateResult_t idAI::State_CombatRanged ( const stateParms_t& parms ) {
-	if ( ( spawnArgs.GetBool( "jkx_cover_nearest" ) || spawnArgs.FindKey( "jkx_script_enemy" ) != NULL ) &&
-		 UpdateJKXCombatPoint( ) ) {
+	if ( ( spawnArgs.GetBool( "cover_nearest" ) || spawnArgs.FindKey( "script_enemy" ) != NULL ) &&
+		 UpdateCombatPoint( ) ) {
 		if ( !move.fl.moving && enemy.ent != NULL ) {
 			TurnToward( enemy.lastKnownPosition );
 		}
@@ -451,8 +451,7 @@ stateResult_t idAI::State_CombatRanged ( const stateParms_t& parms ) {
 			if ( !move.fl.noRangedInterrupt && !aifl.simpleThink && enemy.fl.visible &&
 				 gameLocal.time - enemy.lastVisibleChangeTime > 500 && enemy.range >= combat.attackRange[ 0 ] &&
 				 enemy.range <= combat.attackRange[ 1 ] &&
-				 ( !JKXRangedChaseEnabled( spawnArgs ) ||
-				   CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) &&
+				 ( !RangedChaseEnabled( spawnArgs ) || CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) &&
 				 ( DistanceTo( move.moveDest ) < DistanceTo( move.lastMoveOrigin ) ) &&
 				 ( !tether || tether->ValidateDestination( this, physicsObj.GetOrigin( ) ) ) &&
 				 aiManager.ValidateDestination( this, physicsObj.GetOrigin( ) ) ) {
@@ -495,7 +494,7 @@ Stay put and shoot at the enemy when nearby
 ================
 */
 stateResult_t idAI::State_CombatTurret ( const stateParms_t& parms ) {
-	if ( spawnArgs.FindKey( "jkx_script_enemy" ) != NULL && UpdateJKXCombatPoint( ) ) {
+	if ( spawnArgs.FindKey( "script_enemy" ) != NULL && UpdateCombatPoint( ) ) {
 		if ( !move.fl.moving ) {
 			TurnToward( enemy.lastKnownPosition );
 		}
@@ -653,13 +652,12 @@ stateResult_t idAI::State_MoveTether ( const stateParms_t& parms ) {
 idAI::State_MoveFollow
 ================
 */
-static float JKXFollowDistance( const idDict &args ) {
-	if ( gameLocal.world == NULL || idStr::Cmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+static float FollowDistance( const idDict &args ) {
+	if ( gameLocal.world == NULL || idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return 0.0f;
 	}
-	if ( args.FindKey( "jkx_follow_distance" ) != NULL ||
-		 idStr::Icmp( args.GetString( "jkx_voice_profile" ), "jan" ) == 0 ) {
-		return args.GetFloat( "jkx_follow_distance", "96" );
+	if ( args.FindKey( "follow_distance" ) != NULL || idStr::Icmp( args.GetString( "voice_profile" ), "jan" ) == 0 ) {
+		return args.GetFloat( "follow_distance", "96" );
 	}
 	return 0.0f;
 }
@@ -675,7 +673,7 @@ stateResult_t idAI::State_MoveFollow ( const stateParms_t& parms ) {
 			// If we lost our leader we are done
 			if ( !leader ) {
 				move.fl.done = true;
-			} else if ( const float followDistance = JKXFollowDistance( spawnArgs ) ) {
+			} else if ( const float followDistance = FollowDistance( spawnArgs ) ) {
 				const float separation	   = DistanceTo( leader );
 				const float backupDistance = followDistance * 0.5f;
 				if ( move.moveCommand == MOVE_OUT_OF_RANGE ) {
@@ -769,7 +767,7 @@ stateResult_t idAI::State_Killed ( const stateParms_t& parms ) {
 		STAGE_WAIT_AUTHORED_DEATH = 1
 	};
 
-	const int deathAnim = spawnArgs.GetInt( "jkx_death_anim_index" );
+	const int deathAnim = spawnArgs.GetInt( "death_anim_index" );
 	if ( parms.stage == STAGE_WAIT_AUTHORED_DEATH ) {
 		const idAnimBlend *fall = animator.CurrentAnim( ANIMCHANNEL_ALL );
 		if ( fall != NULL && fall->AnimNum( ) == deathAnim && gameLocal.time < fall->GetEndTime( ) ) {
@@ -781,14 +779,13 @@ stateResult_t idAI::State_Killed ( const stateParms_t& parms ) {
 			const frameBlend_t frame = { 0, last, last, 1.0f, 0.0f };
 			animator.SetFrame( ANIMCHANNEL_ALL, deathAnim, frame );
 
-			const char			 *ragdollModel = spawnArgs.GetString( "jkx_death_af_model" );
+			const char			 *ragdollModel = spawnArgs.GetString( "death_af_model" );
 			const idDeclModelDef *deathModel   = animator.ModelDef( );
 			const bool			  supportedModel =
 				ragdollModel[ 0 ] == '\0' ||
 				( deathModel != NULL && idStr::Icmp( deathModel->GetName( ), ragdollModel ) == 0 );
-			if ( !spawnArgs.GetBool( "jkx_authored_kill" ) && supportedModel &&
-				 !spawnArgs.GetBool( "remove_on_death" ) && spawnArgs.GetString( "jkx_death_af" )[ 0 ] != '\0' &&
-				 !StartAuthoredDeathRagdoll( deathAnim, last ) ) {
+			if ( !spawnArgs.GetBool( "authored_kill" ) && supportedModel && !spawnArgs.GetBool( "remove_on_death" ) &&
+				 spawnArgs.GetString( "death_af" )[ 0 ] != '\0' && !StartAuthoredDeathRagdoll( deathAnim, last ) ) {
 				gameLocal.Warning( "JKX could not start authored death ragdoll on '%s'", GetName( ) );
 			}
 		}
@@ -1035,7 +1032,7 @@ idAI::State_Torso_ScriptedAnim
 ================
 */
 stateResult_t idAI::State_Torso_ScriptedAnim ( const stateParms_t& parms ) {
-	const int holdUntil = spawnArgs.GetInt( "jkx_anim_hold_until" );
+	const int holdUntil = spawnArgs.GetInt( "anim_hold_until" );
 	if ( holdUntil > gameLocal.time ) {
 		const idAnimBlend *animation = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 		if ( animation != NULL && animation->AnimNum( ) > 0 && animation->NumFrames( ) > 0 &&
@@ -1051,7 +1048,7 @@ stateResult_t idAI::State_Torso_ScriptedAnim ( const stateParms_t& parms ) {
 		return SRESULT_WAIT;
 	}
 	if ( holdUntil != 0 || AnimDone( ANIMCHANNEL_TORSO, parms.blendFrames ) ) {
-		spawnArgs.Delete( "jkx_anim_hold_until" );
+		spawnArgs.Delete( "anim_hold_until" );
 		aifl.scripted = false;
 		return SRESULT_DONE;
 	}
@@ -1060,19 +1057,18 @@ stateResult_t idAI::State_Torso_ScriptedAnim ( const stateParms_t& parms ) {
 
 // Historical 379d78966 lets an active humanoid defend itself during an
 // authored NAVGOAL task. Movement ownership and completion stay native.
-bool idAI::AllowJKXNavGoalCombat( ) const {
-	const char *behavior = spawnArgs.GetString( "jkx_behavior", "bs_default" );
-	return aifl.scripted && !aifl.dead && health > 0 && !IsHidden( ) && spawnArgs.GetBool( "jkx_navgoal_combat" ) &&
+bool idAI::AllowNavGoalCombat( ) const {
+	const char *behavior = spawnArgs.GetString( "behavior", "bs_default" );
+	return aifl.scripted && !aifl.dead && health > 0 && !IsHidden( ) && spawnArgs.GetBool( "navgoal_combat" ) &&
 		   !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 && !cinematic &&
-		   !gameLocal.inCinematic && !spawnArgs.GetBool( "jkx_inactive" ) && !spawnArgs.GetBool( "passive" ) &&
-		   !spawnArgs.GetBool( "jkx_no_ranged_fire" ) && !spawnArgs.GetBool( "jkx_weapon_none" ) &&
-		   !combat.fl.ignoreEnemies && idStr::Icmp( behavior, "bs_cinematic" ) != 0 &&
-		   idStr::Icmp( behavior, "bs_wait" ) != 0;
+		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 && !cinematic &&
+		   !gameLocal.inCinematic && !spawnArgs.GetBool( "inactive" ) && !spawnArgs.GetBool( "passive" ) &&
+		   !spawnArgs.GetBool( "no_ranged_fire" ) && !spawnArgs.GetBool( "weapon_none" ) && !combat.fl.ignoreEnemies &&
+		   idStr::Icmp( behavior, "bs_cinematic" ) != 0 && idStr::Icmp( behavior, "bs_wait" ) != 0;
 }
 
-void idAI::UpdateJKXNavGoalCombat( ) {
-	if ( !AllowJKXNavGoalCombat( ) || aifl.action ) {
+void idAI::UpdateNavGoalCombat( ) {
+	if ( !AllowNavGoalCombat( ) || aifl.action ) {
 		return;
 	}
 	if ( enemy.ent == NULL && gameLocal.time - enemy.checkTime >= 250 ) {
@@ -1096,7 +1092,7 @@ stateResult_t idAI::State_ScriptedMove ( const stateParms_t& parms ) {
 		return SRESULT_DONE;
 	}
 
-	UpdateJKXNavGoalCombat( );
+	UpdateNavGoalCombat( );
 
 	// Map scripts drive marines with aiScriptedMoveWait(), which spins on
 	// scriptedDone() with no timeout. If the move can never complete - no AAS,
@@ -1202,9 +1198,8 @@ stateResult_t idAI::State_Torso_Idle ( const stateParms_t& parms ) {
 	}
 
 	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer && !gameLocal.inCinematic && !aifl.scripted &&
-		 !aifl.dead && !spawnArgs.GetBool( "jkx_weapon_none" ) &&
-		 spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		 !aifl.dead && !spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		const bool ready =
 			enemy.ent != NULL || move.fl.crouching || ( lastAttackTime > 0 && gameLocal.time - lastAttackTime < 3000 );
 		const char *pose = ready ? "TORSO_WEAPONREADY3" : "TORSO_WEAPONIDLE3";
@@ -1554,7 +1549,7 @@ stateResult_t idAI::State_Torso_Action ( const stateParms_t& parms ) {
 	}
 
 	const bool rifle =
-		spawnArgs.GetBool( "jkx_crouch_weapon_spine" ) && actionAnimNum == animator.GetAnim( "ranged_attack" );
+		spawnArgs.GetBool( "crouch_weapon_spine" ) && actionAnimNum == animator.GetAnim( "ranged_attack" );
 	int blendFrames = parms.blendFrames;
 	if ( rifle ) {
 		// The six-frame Raven rifle clip fires on frame two. Keep the legs
@@ -1579,11 +1574,11 @@ idAI::State_Torso_FinishAction
 ================
 */
 stateResult_t idAI::State_Torso_FinishAction ( const stateParms_t& parms ) {
-	if ( spawnArgs.GetBool( "jkx_force_fire_action" ) ) {
-		spawnArgs.Delete( "jkx_force_fire_action" );
+	if ( spawnArgs.GetBool( "force_fire_action" ) ) {
+		spawnArgs.Delete( "force_fire_action" );
 	}
 
-	spawnArgs.Delete( "jkx_track_ranged_target" );
+	spawnArgs.Delete( "track_ranged_target" );
 	RestoreFlag ( AIFLAGOVERRIDE_DISABLEPAIN );
 	RestoreFlag ( AIFLAGOVERRIDE_DAMAGE );
 	RestoreFlag ( AIFLAGOVERRIDE_NOTURN );
@@ -1706,15 +1701,15 @@ stateResult_t idAI::State_Legs_Idle ( const stateParms_t& parms ) {
 			const char* idleAnim;
 			move.fl.allowAnimMove = false;
 			idleAnim = GetIdleAnimName ( );
-			const bool jk2		  = gameLocal.world != NULL &&
-									idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+			const bool jk2 =
+				gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
 			if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) ) {
 				if ( jk2 ) {
 					PlayCycle( ANIMCHANNEL_LEGS, "crouch_idle", parms.blendFrames );
 					return SRESULT_STAGE( STAGE_WAIT );
 				}
 				idleAnim = "crouch_idle";
-			} else if ( jk2 && !aifl.scripted && !spawnArgs.GetBool( "jkx_weapon_none" ) &&
+			} else if ( jk2 && !aifl.scripted && !spawnArgs.GetBool( "weapon_none" ) &&
 						spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
 						HasAnim( ANIMCHANNEL_LEGS, "BOTH_STAND3" ) ) {
 				PlayCycle( ANIMCHANNEL_LEGS, "BOTH_STAND3", parms.blendFrames );
@@ -1830,8 +1825,8 @@ stateResult_t idAI::State_Legs_Move ( const stateParms_t& parms ) {
 			animName = "crouch_walk_backwards";
 		}
 	}
-	if ( gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
-		 spawnArgs.GetString( "jkx_voice_profile" )[ 0 ] != '\0' && !HasAnim( ANIMCHANNEL_LEGS, animName ) ) {
+	if ( gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
+		 spawnArgs.GetString( "voice_profile" )[ 0 ] != '\0' && !HasAnim( ANIMCHANNEL_LEGS, animName ) ) {
 		const char *back = move.fl.running ? "BOTH_RUNBACK1" : "BOTH_WALKBACK1";
 		if ( move.idealDirection == MOVEDIR_BACKWARD && HasAnim( ANIMCHANNEL_LEGS, back ) ) {
 			animName = back;
@@ -1901,14 +1896,14 @@ idAI::UpdateRunStatus
 ================
 */
 bool idAI::UpdateRunStatus ( void ) {
-	const float jkxFollow =
-		combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && leader ? JKXFollowDistance( spawnArgs ) : 0.0f;
+	const float follow =
+		combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && leader ? FollowDistance( spawnArgs ) : 0.0f;
 	// Get new run status
 	if ( move.fl.crouching || !move.fl.moving || !CanMove( ) ) {
 		move.fl.idealRunning = false;
-	} else if ( jkxFollow > 0.0f && !move.fl.noRun && !move.fl.noWalk && !IsTethered( ) ) {
-		move.fl.idealRunning = !CanSee( leader, false ) || DistanceTo( leader ) >= jkxFollow * 1.33f;
-	} else if ( aifl.scripted && spawnArgs.GetBool( "jkx_navgoal_combat" ) && !IsTethered( ) ) {
+	} else if ( follow > 0.0f && !move.fl.noRun && !move.fl.noWalk && !IsTethered( ) ) {
+		move.fl.idealRunning = !CanSee( leader, false ) || DistanceTo( leader ) >= follow * 1.33f;
+	} else if ( aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) && !IsTethered( ) ) {
 		// JK2 walks to ordinary authored goals unless ICARUS requests a run.
 		move.fl.idealRunning = move.fl.noWalk && !move.fl.noRun;
 	} else if ( move.walkRange && !ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_ENEMY &&
@@ -1987,7 +1982,7 @@ bool idAI::UpdateTactical ( int delay ) {
 	}
 
 	// Authored JK2 combat points are available even on maps without SDK cover features.
-	if ( spawnArgs.GetBool( "jkx_cover_nearest" ) && UpdateJKXCombatPoint( ) ) {
+	if ( spawnArgs.GetBool( "cover_nearest" ) && UpdateCombatPoint( ) ) {
 		if ( combat.tacticalCurrent != AITACTICAL_RANGED ) {
 			combat.tacticalCurrent	  = AITACTICAL_RANGED;
 			combat.tacticalMaskUpdate = 0;
@@ -2112,7 +2107,7 @@ bool idAI::UpdateTactical_r ( void ) {
 				break;
 
 			case AITACTICAL_MOVE_FOLLOW: {
-				const float followDistance = JKXFollowDistance( spawnArgs );
+				const float followDistance = FollowDistance( spawnArgs );
 				if ( followDistance > 0.0f && leader ) {
 					const float backupDistance = followDistance * 0.5f;
 					result					   = DistanceTo( leader ) < backupDistance
@@ -2140,14 +2135,13 @@ bool idAI::UpdateTactical_r ( void ) {
 				break;				
 				
 			case AITACTICAL_RANGED:
-				if ( enemy.ent && enemy.fl.sighted && !enemy.fl.visible && !tether &&
-					 JKXRangedChaseEnabled( spawnArgs ) &&
+				if ( enemy.ent && enemy.fl.sighted && !enemy.fl.visible && !tether && RangedChaseEnabled( spawnArgs ) &&
 					 !ReachedPos( enemy.lastKnownPosition, MOVE_TO_POSITION, 24.0f ) &&
 					 MoveTo( enemy.lastKnownPosition, 24.0f ) ) {
 					// Follow the last observed position when the enemy breaks line of sight.
 					break;
 				}
-				if ( enemy.ent && enemy.fl.visible && !tether && JKXRangedChaseEnabled( spawnArgs ) &&
+				if ( enemy.ent && enemy.fl.visible && !tether && RangedChaseEnabled( spawnArgs ) &&
 					 ( enemy.range > combat.attackRange[ 1 ] ||
 					   ( enemy.fl.inFov && !CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) ) ) {
 					// Raven advances on a visible enemy while a shot is unavailable. Keep
@@ -2262,20 +2256,20 @@ Filters out tactical types from the given available list.
 ================
 */
 int idAI::FilterTactical ( int availableTactical ) {
-	if ( IsJKXHoldingPosition( ) ) {
+	if ( IsHoldingPosition( ) ) {
 		return AITACTICAL_TURRET_BIT;
 	}
-	if ( spawnArgs.GetBool( "jkx_cover_nearest" ) ) {
+	if ( spawnArgs.GetBool( "cover_nearest" ) ) {
 		availableTactical &= ~( AITACTICAL_COVER_FLANK_BIT | AITACTICAL_COVER_ADVANCE_BIT );
 	}
-	if ( spawnArgs.GetBool( "jkx_no_flee" ) ) {
+	if ( spawnArgs.GetBool( "no_flee" ) ) {
 		availableTactical &= ~( AITACTICAL_COVER_RETREAT_BIT | AITACTICAL_HIDE_BIT );
 	}
-	if ( spawnArgs.GetBool( "jkx_no_enemy_chase" ) ) {
+	if ( spawnArgs.GetBool( "no_enemy_chase" ) ) {
 		availableTactical &=
 			~( AITACTICAL_MELEE_BIT | AITACTICAL_RANGED_BITS | AITACTICAL_COVER_BITS | AITACTICAL_HIDE_BIT );
-	} else if ( JKXRangedChaseEnabled( spawnArgs ) && !aifl.scripted && !actionRangedAttack.fl.disabled &&
-				!spawnArgs.GetBool( "jkx_weapon_none" ) ) {
+	} else if ( RangedChaseEnabled( spawnArgs ) && !aifl.scripted && !actionRangedAttack.fl.disabled &&
+				!spawnArgs.GetBool( "weapon_none" ) ) {
 		// Raven stormtroopers pursue by default. An explicit script can also
 		// grant another ranged actor permission to leave its firing position.
 		availableTactical |= AITACTICAL_RANGED_BIT;
@@ -2346,7 +2340,7 @@ int idAI::FilterTactical ( int availableTactical ) {
 		availableTactical &= ~(AITACTICAL_MOVE_TETHER_BIT);
 
 		// JK2 followers can fire from the follow or turret state while keeping their leader as the move goal.
-		if ( leader && ( availableTactical & AITACTICAL_MOVE_FOLLOW_BIT ) && JKXFollowDistance( spawnArgs ) > 0.0f ) {
+		if ( leader && ( availableTactical & AITACTICAL_MOVE_FOLLOW_BIT ) && FollowDistance( spawnArgs ) > 0.0f ) {
 			availableTactical &=
 				~( AITACTICAL_MELEE_BIT | AITACTICAL_RANGED_BIT | AITACTICAL_COVER_BITS | AITACTICAL_HIDE_BIT );
 		} else if ( !leader || ( enemy.ent && IsEnemyVisible( ) && enemy.range < move.followRange[ 1 ] * 2.0f ) ) {
@@ -2431,7 +2425,7 @@ aiCTResult_t idAI::CheckTactical ( aiTactical_t tactical ) {
 	
 	switch ( tactical ) {
 		case AITACTICAL_MOVE_FOLLOW:
-			if ( const float followDistance = JKXFollowDistance( spawnArgs ); followDistance > 0.0f && leader ) {
+			if ( const float followDistance = FollowDistance( spawnArgs ); followDistance > 0.0f && leader ) {
 				const float separation = DistanceTo( leader );
 				if ( separation < followDistance * 0.5f ) {
 					return move.fl.moving && move.moveCommand == MOVE_OUT_OF_RANGE && move.goalEntity == leader
@@ -2491,7 +2485,7 @@ aiCTResult_t idAI::CheckTactical ( aiTactical_t tactical ) {
 				if ( enemy.range > combat.attackRange[1] || enemy.range < combat.attackRange[0] ) {
 					return AICTRESULT_OK;
 				}
-				if ( enemy.fl.inFov && JKXRangedChaseEnabled( spawnArgs ) &&
+				if ( enemy.fl.inFov && RangedChaseEnabled( spawnArgs ) &&
 					 !CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) {
 					return AICTRESULT_OK;
 				}

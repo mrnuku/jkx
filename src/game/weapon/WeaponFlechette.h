@@ -2,9 +2,9 @@
 
 #include "WeaponE11.h"
 
-class rvWeaponJKXFlechette : public rvWeaponJKXE11 {
+class jkxWeaponFlechette : public jkxWeaponE11 {
 public:
-	CLASS_PROTOTYPE( rvWeaponJKXFlechette );
+	CLASS_PROTOTYPE( jkxWeaponFlechette );
 
 protected:
 	fireProfile_t FireProfile( bool alternate ) const override;

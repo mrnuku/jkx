@@ -1,9 +1,9 @@
 #pragma once
 
-class idJKXSecurityCamera : public idCamera {
+class jkxSecurityViewCamera : public idCamera {
 public:
-	CLASS_PROTOTYPE( idJKXSecurityCamera );
-	~idJKXSecurityCamera( ) override;
+	CLASS_PROTOTYPE( jkxSecurityViewCamera );
+	~jkxSecurityViewCamera( ) override;
 
 	void Spawn( );
 	void Think( ) override;
@@ -13,7 +13,7 @@ public:
 
 	bool IsAvailable( ) const;
 	int UseDelay( ) const;
-	idJKXSecurityCamera *NextCamera( ) const;
+	jkxSecurityViewCamera *NextCamera( ) const;
 	void NotifyView( idPlayer *player, bool enabled );
 
 private:

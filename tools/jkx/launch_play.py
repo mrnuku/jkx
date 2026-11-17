@@ -35,7 +35,7 @@ CAMPAIGN_ASSET_DIRS = (
     "af", "def", "effects", "env", "guis", "lights", "lipsync", "maps", "materials", "models", "scripts",
     "skins", "sound", "strings", "textures", "video",
 )
-INTERACTIVE_CFG = "configs/jkx_interactive_launcher.cfg"
+INTERACTIVE_CFG = "configs/interactive_launcher.cfg"
 QUICKSAVE = re.compile(r"quicksave[a-z0-9_.-]{0,100}", re.IGNORECASE | re.ASCII)
 
 
@@ -306,11 +306,11 @@ def launch_plan(args: argparse.Namespace) -> dict:
         "r_useShadowMap": 0, "r_shadows": 1, "r_usePortals": 1, "r_swapInterval": 0,
         "r_useLightGrid": int(args.mode != "lighting-lab"), "r_showLightOrigins": 0, "g_showDebugHud": 0,
         "com_showFPS": 1, "com_showLightCount": 1, "s_volume": f"{args.volume / 100:.2f}",
-        "com_skipJKXVideos": 0, "g_autoSkipCinematics": 0, "logFile": 2, "logFileName": "logs/interactive.log",
+        "com_skipModVideos": 0, "g_autoSkipCinematics": 0, "logFile": 2, "logFileName": "logs/interactive.log",
     }
     if args.skip_roqs:
         settings["com_skipLogoVideos"] = 1
-        settings["com_skipJKXVideos"] = 1
+        settings["com_skipModVideos"] = 1
     command = [str(client)]
     for key, value in settings.items():
         command.extend(("+set", key, str(value)))
@@ -332,7 +332,7 @@ def write_config(plan: dict) -> None:
         'bind F8 "echo JKX_POSITION_CAPTURE; viewpos; r_viewLightCount; screenshot"\n'
     )
     if plan["game"] == "jkx":
-        content = "exec jkx_controls.cfg\nexec jkx_force_controls.cfg\nexec jkx_lighting.cfg\n" + content
+        content = "exec controls.cfg\nexec force_controls.cfg\nexec lighting.cfg\n" + content
     if target.exists():
         if not target.is_file() or target.read_text(encoding="utf-8") != content:
             raise ValueError(f"Refusing to replace an existing interactive config: {target}")

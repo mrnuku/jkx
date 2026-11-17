@@ -1,0 +1,173 @@
+jkx/saber/blade_gradient
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        clamp
+        map _quadratic
+        // The fixture halo falloff runs along S. The beam is wide along T.
+        rotate 0.25
+        colored
+    }
+}
+jkx/saber/blade_halo
+{
+    sort far
+    noShadows
+    translucent
+    nonsolid
+    deform flare parm3
+    {
+        blend add
+        map _quadratic
+        red parm0
+        green parm1
+        blue parm2
+        vertexColor
+    }
+}
+jkx/saber/blade_streak
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        zeroClamp
+        map gfx/lights/round.tga
+        red parm0 * 0.45
+        green parm1 * 0.45
+        blue parm2 * 0.45
+    }
+    {
+        blend add
+        zeroClamp
+        map gfx/lights/round.tga
+        centerScale 1, 4
+        colored
+    }
+}
+jkx/saber/hot_tip
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        clamp
+        map gfx/lights/round.tga
+        colored
+    }
+}
+jkx/saber/hot_trail
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        map _white
+        rgb 1.1
+        vertexColor
+    }
+}
+jkx/saber/contact_glow
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        clamp
+        map gfx/lights/round.tga
+        colored
+    }
+}
+table jkxSaberScorchOpacity {
+    clamp { 1, 0.98, 0.89, 0.72, 0.49, 0.24, 0.07, 0 }
+}
+
+table jkxSaberScorchPersistence {
+    clamp { 1, 1, 1, 1, 1, 1, 1, 0.72, 0 }
+}
+
+jkx/saber/scorch
+{
+    decal_macro
+    noShadows
+    decalInfo 10, 0.5
+    {
+        blend gl_zero, gl_one_minus_src_color
+        clamp
+        map _quadratic
+        // Match the six-second heat curve within the ten-second mark lifetime.
+        rgb 0.94 * ( 1 - jkxSaberScorchOpacity[ DecalLife * ( 10 / 6 ) ] ) * jkxSaberScorchPersistence[ DecalLife ]
+        vertexColor
+    }
+}
+
+jkx/saber/scorch_heat
+{
+    decal_macro
+    noShadows
+    decalInfo 6, 0.5
+    {
+        blend gl_src_alpha, gl_one
+        zeroClamp
+        map _quadratic
+        red 0.55
+        green 0.23
+        blue 0.045
+        alpha jkxSaberScorchOpacity[ DecalLife ]
+        vertexColor
+    }
+    {
+        blend gl_src_alpha, gl_one
+        zeroClamp
+        map _quadratic
+        centerScale 2.8, 1
+        red 1
+        green 0.84 - 0.51 * DecalLife
+        blue 0.70 - 0.64 * DecalLife
+        alpha jkxSaberScorchOpacity[ DecalLife ]
+        vertexColor
+    }
+}
+
+// The retail saber hum's RMS envelope peaks at roughly 16.7 Hz.
+table jkxSaberHumFlicker {
+    { 1, 1.028, 1.04, 1.028, 1, 0.972, 0.96, 0.972 }
+}
+
+table jkxSaberHumCrest {
+    { 0, 0.707, 1, 0.707, 0, 0, 0, 0 }
+}
+
+lights/saber
+{
+    {
+        map gfx/lights/round.tga
+        zeroClamp
+        red ( parm0 + ( parm2 - parm0 ) * parm5 * jkxSaberHumCrest[ time * 16.7 ] ) * jkxSaberHumFlicker[ time * 16.7 ]
+        green ( parm1 + ( parm2 - parm1 ) * parm5 * jkxSaberHumCrest[ time * 16.7 ] ) * jkxSaberHumFlicker[ time * 16.7 ]
+        blue parm2 * jkxSaberHumFlicker[ time * 16.7 ]
+    }
+}
+
+// A narrow, bright leading edge with a tapered tail along the particle's motion.
+jkx/saber/spark_filament
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        zeroClamp
+        nopicmip
+        forceHighQuality
+        map textures/effects/saber_filament.tga
+        vertexColor
+    }
+}

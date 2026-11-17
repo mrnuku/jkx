@@ -3,7 +3,7 @@
 
 
 #include "../Game_local.h"
-#include "../../framework/JKXMovieTransport.h"
+#include "../../framework/MovieTransport.h"
 #include "../awakening/ScriptEvents.h"
 
 const idEventDef EV_Thread_Execute( "<execute>", NULL );
@@ -26,9 +26,9 @@ const idEventDef EV_Thread_GetCvar( "getcvar", "s", 's' );
 const idEventDef EV_Thread_Random( "random", "f", 'f' );
 const idEventDef EV_Thread_GetTime( "getTime", NULL, 'f' );
 const idEventDef EV_Thread_KillThread( "killthread", "s" );
-static const idEventDef EV_Thread_JKXRegisterCinematicSkip( "jkxRegisterCinematicSkip", "s", 'd' );
-static const idEventDef EV_Thread_JKXVideoPlay( "jkxVideoPlay", "s", 'd' );
-static const idEventDef EV_Thread_JKXVideoFade( "jkxVideoFade", "sf", 'd' );
+static const idEventDef EV_Thread_RegisterCinematicSkip( "jkxRegisterCinematicSkip", "s", 'd' );
+static const idEventDef EV_Thread_VideoPlay( "jkxVideoPlay", "s", 'd' );
+static const idEventDef EV_Thread_VideoFade( "jkxVideoFade", "sf", 'd' );
 const idEventDef EV_Thread_SetThreadName( "threadname", "s" );
 const idEventDef EV_Thread_GetEntity( "getEntity", "s", 'e' );
 const idEventDef EV_Thread_Spawn( "spawn", "s", 'e' );
@@ -56,16 +56,16 @@ const idEventDef EV_Thread_VecToAngles( "VecToAngles", "v", 'v' );
 const idEventDef EV_Thread_OnSignal( "onSignal", "des" );
 const idEventDef EV_Thread_ClearSignal( "clearSignalThread", "de" );
 const idEventDef EV_Thread_SetCamera( "setCamera", "e" );
-static const idEventDef EV_Thread_JKXCameraCut( "jkxCameraCut", "s", 'd' );
-static const idEventDef EV_Thread_JKXCameraBegin( "jkxCameraBegin", "sf", 'd' );
-static const idEventDef EV_Thread_JKXCameraMove( "jkxCameraMove", "sf", 'd' );
-static const idEventDef EV_Thread_JKXCameraPan( "jkxCameraPan", "sf", 'd' );
-static const idEventDef EV_Thread_JKXCameraZoom( "jkxCameraZoom", "ff", 'd' );
-static const idEventDef EV_Thread_JKXCameraShake( "jkxCameraShake", "ff", 'd' );
-static const idEventDef EV_Thread_JKXCameraGroup( "jkxCameraGroup", "Es", 'd' );
-static const idEventDef EV_Thread_JKXCameraFollow( "jkxCameraFollow", "sff", 'd' );
-static const idEventDef EV_Thread_JKXCameraFollowOffset( "jkxCameraFollowOffset", "f", 'd' );
-static const idEventDef EV_Thread_JKXCameraTrack( "jkxCameraTrack", "sff", 'd' );
+static const idEventDef EV_Thread_CameraCut( "jkxCameraCut", "s", 'd' );
+static const idEventDef EV_Thread_CameraBegin( "jkxCameraBegin", "sf", 'd' );
+static const idEventDef EV_Thread_CameraMove( "jkxCameraMove", "sf", 'd' );
+static const idEventDef EV_Thread_CameraPan( "jkxCameraPan", "sf", 'd' );
+static const idEventDef EV_Thread_CameraZoom( "jkxCameraZoom", "ff", 'd' );
+static const idEventDef EV_Thread_CameraShake( "jkxCameraShake", "ff", 'd' );
+static const idEventDef EV_Thread_CameraGroup( "jkxCameraGroup", "Es", 'd' );
+static const idEventDef EV_Thread_CameraFollow( "jkxCameraFollow", "sff", 'd' );
+static const idEventDef EV_Thread_CameraFollowOffset( "jkxCameraFollowOffset", "f", 'd' );
+static const idEventDef EV_Thread_CameraTrack( "jkxCameraTrack", "sff", 'd' );
 const idEventDef EV_Thread_FirstPerson( "firstPerson", NULL );
 const idEventDef EV_Thread_Trace( "trace", "vvvvde", 'f' );
 const idEventDef EV_Thread_TracePoint( "tracePoint", "vvde", 'f' );
@@ -153,9 +153,9 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_Random,				idThread::Event_Random )
 	EVENT( EV_Thread_GetTime,				idThread::Event_GetTime )
 	EVENT( EV_Thread_KillThread,			idThread::Event_KillThread )
-	EVENT( EV_Thread_JKXRegisterCinematicSkip, idThread::Event_JKXRegisterCinematicSkip )
-	EVENT( EV_Thread_JKXVideoPlay, idThread::Event_JKXVideoPlay )
-	EVENT( EV_Thread_JKXVideoFade, idThread::Event_JKXVideoFade )
+	EVENT( EV_Thread_RegisterCinematicSkip, idThread::Event_RegisterCinematicSkip )
+	EVENT( EV_Thread_VideoPlay, idThread::Event_VideoPlay )
+	EVENT( EV_Thread_VideoFade, idThread::Event_VideoFade )
 	EVENT( EV_Thread_SetThreadName,			idThread::Event_SetThreadName )
 	EVENT( EV_Thread_GetEntity,				idThread::Event_GetEntity )
 	EVENT( EV_Thread_Spawn,					idThread::Event_Spawn )
@@ -183,16 +183,16 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_OnSignal,				idThread::Event_OnSignal )
 	EVENT( EV_Thread_ClearSignal,			idThread::Event_ClearSignalThread )
 	EVENT( EV_Thread_SetCamera,				idThread::Event_SetCamera )
-	EVENT( EV_Thread_JKXCameraCut, idThread::Event_JKXCameraCut )
-	EVENT( EV_Thread_JKXCameraBegin, idThread::Event_JKXCameraBegin )
-	EVENT( EV_Thread_JKXCameraZoom, idThread::Event_JKXCameraZoom )
-	EVENT( EV_Thread_JKXCameraShake, idThread::Event_JKXCameraShake )
-	EVENT( EV_Thread_JKXCameraMove, idThread::Event_JKXCameraMove )
-	EVENT( EV_Thread_JKXCameraPan, idThread::Event_JKXCameraPan )
-	EVENT( EV_Thread_JKXCameraGroup, idThread::Event_JKXCameraGroup )
-	EVENT( EV_Thread_JKXCameraFollow, idThread::Event_JKXCameraFollow )
-	EVENT( EV_Thread_JKXCameraFollowOffset, idThread::Event_JKXCameraFollowOffset )
-	EVENT( EV_Thread_JKXCameraTrack, idThread::Event_JKXCameraTrack )
+	EVENT( EV_Thread_CameraCut, idThread::Event_CameraCut )
+	EVENT( EV_Thread_CameraBegin, idThread::Event_CameraBegin )
+	EVENT( EV_Thread_CameraZoom, idThread::Event_CameraZoom )
+	EVENT( EV_Thread_CameraShake, idThread::Event_CameraShake )
+	EVENT( EV_Thread_CameraMove, idThread::Event_CameraMove )
+	EVENT( EV_Thread_CameraPan, idThread::Event_CameraPan )
+	EVENT( EV_Thread_CameraGroup, idThread::Event_CameraGroup )
+	EVENT( EV_Thread_CameraFollow, idThread::Event_CameraFollow )
+	EVENT( EV_Thread_CameraFollowOffset, idThread::Event_CameraFollowOffset )
+	EVENT( EV_Thread_CameraTrack, idThread::Event_CameraTrack )
 	EVENT( EV_Thread_FirstPerson,			idThread::Event_FirstPerson )
 	EVENT( EV_Thread_Trace,					idThread::Event_Trace )
 	EVENT( EV_Thread_TracePoint,			idThread::Event_TracePoint )
@@ -367,7 +367,7 @@ idThread::idThread
 idThread::idThread( idInterpreter *source, const function_t *func, int args ) {
 	Init();
 	const idThread *parent = source->GetThread( );
-	jkxCinematicScope	   = parent != NULL ? parent->GetJKXCinematicScope( ) : 0;
+	cinematicScope		   = parent != NULL ? parent->GetCinematicScope( ) : 0;
 	interpreter.ThreadCall( source, func, args );
 	if ( g_debugScript.GetBool() ) {
 		gameLocal.Printf( "%d: create thread (%d) '%s'\n", gameLocal.time, threadNum, threadName.c_str() );
@@ -384,7 +384,7 @@ idThread::idThread( idInterpreter *source, idEntity *self, const function_t *fun
 
 	Init();
 	const idThread *parent = source->GetThread( );
-	jkxCinematicScope	   = parent != NULL ? parent->GetJKXCinematicScope( ) : 0;
+	cinematicScope		   = parent != NULL ? parent->GetCinematicScope( ) : 0;
 	SetThreadName( self->name );
 	interpreter.ThreadCall( source, func, args );
 	if ( g_debugScript.GetBool() ) {
@@ -406,9 +406,9 @@ idThread::~idThread() {
 		gameLocal.Printf( "%d: end thread (%d) '%s'\n", gameLocal.time, threadNum, threadName.c_str() );
 	}
 	threadList.Remove( this );
-	idThread *interrupted = jkxInterruptedThread != 0 ? GetThread( jkxInterruptedThread ) : NULL;
-	if ( interrupted != NULL && interrupted->jkxInterruptingThread == threadNum ) {
-		interrupted->jkxInterruptingThread = 0;
+	idThread *interrupted = interruptedThread != 0 ? GetThread( interruptedThread ) : NULL;
+	if ( interrupted != NULL && interrupted->interruptingThread == threadNum ) {
+		interrupted->interruptingThread = 0;
 		if ( gameLocal.GameState( ) == GAMESTATE_ACTIVE && !interrupted->interpreter.threadDying &&
 			 interrupted->waitingForThread == NULL && interrupted->waitingFor == ENTITYNUM_NONE ) {
 			interrupted->DelayedStart( Max( 0, interrupted->waitingUntil - gameLocal.time ) );
@@ -461,10 +461,10 @@ void idThread::Save( idSaveGame *savefile ) const {
 
 	savefile->WriteInt( threadIndex );
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
-		savefile->WriteInt( jkxCinematicScope );
-		savefile->WriteInt( jkxActorOwner );
-		savefile->WriteInt( jkxInterruptedThread );
-		savefile->WriteInt( jkxInterruptingThread );
+		savefile->WriteInt( cinematicScope );
+		savefile->WriteInt( actorOwner );
+		savefile->WriteInt( interruptedThread );
+		savefile->WriteInt( interruptingThread );
 	}
 }
 
@@ -517,14 +517,14 @@ void idThread::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( manualControl );
 
 	savefile->ReadInt( threadIndex );
-	jkxCinematicScope = 0;
+	cinematicScope = 0;
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
-		savefile->ReadInt( jkxCinematicScope );
-		savefile->ReadInt( jkxActorOwner );
-		savefile->ReadInt( jkxInterruptedThread );
-		savefile->ReadInt( jkxInterruptingThread );
+		savefile->ReadInt( cinematicScope );
+		savefile->ReadInt( actorOwner );
+		savefile->ReadInt( interruptedThread );
+		savefile->ReadInt( interruptingThread );
 	}
-	if ( jkxCinematicScope < 0 || ( jkxCinematicScope != 0 && ( manualControl || !interpreter.terminateOnExit ) ) ) {
+	if ( cinematicScope < 0 || ( cinematicScope != 0 && ( manualControl || !interpreter.terminateOnExit ) ) ) {
 		savefile->Error( "Invalid saved JKX cinematic thread ownership" );
 	}
 }
@@ -768,20 +768,20 @@ void idThread::KillThread( int num ) {
 	}
 }
 
-void idThread::CancelJKXCinematicScope( int scope ) {
+void idThread::CancelCinematicScope( int scope ) {
 	if ( scope == 0 ) {
 		return;
 	}
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity != NULL && entity->spawnArgs.GetBool( "jkx_roff_mover" ) &&
+		if ( entity != NULL && entity->spawnArgs.GetBool( "roff_mover" ) &&
 			 entity->IsType( idMover::GetClassType( ) ) ) {
-			static_cast<idMover *>( entity )->CancelJKXRoff( scope );
+			static_cast<idMover *>( entity )->CancelRoff( scope );
 		}
 	}
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
-		if ( thread->jkxCinematicScope == scope ) {
+		if ( thread->cinematicScope == scope ) {
 			thread->End( );
 			thread->CancelEvents( &EV_Thread_Execute );
 			thread->PostEventMS( &EV_Remove, 0 );
@@ -789,10 +789,10 @@ void idThread::CancelJKXCinematicScope( int scope ) {
 	}
 }
 
-void idThread::CancelJKXAffectThread( int spawnId, int scope ) {
+void idThread::CancelAffectThread( int spawnId, int scope ) {
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
-		if ( thread != currentThread && thread->jkxActorOwner == spawnId && thread->jkxCinematicScope == scope ) {
+		if ( thread != currentThread && thread->actorOwner == spawnId && thread->cinematicScope == scope ) {
 			thread->End( );
 			thread->CancelEvents( &EV_Thread_Execute );
 			thread->PostEventMS( &EV_Remove, 0 );
@@ -800,27 +800,27 @@ void idThread::CancelJKXAffectThread( int spawnId, int scope ) {
 	}
 }
 
-void idThread::SetJKXActorOwner( int spawnId, bool insert ) {
-	jkxActorOwner = spawnId;
+void idThread::SetActorOwner( int spawnId, bool insert ) {
+	actorOwner = spawnId;
 	if ( !insert || spawnId == 0 ) {
 		return;
 	}
 	for ( int i = threadList.Num( ) - 1; i >= 0; --i ) {
 		idThread *thread = threadList[ i ];
-		if ( thread != this && thread->jkxActorOwner == spawnId && !thread->interpreter.threadDying &&
-			 thread->jkxInterruptingThread == 0 ) {
-			jkxInterruptedThread		  = thread->threadNum;
-			thread->jkxInterruptingThread = threadNum;
+		if ( thread != this && thread->actorOwner == spawnId && !thread->interpreter.threadDying &&
+			 thread->interruptingThread == 0 ) {
+			interruptedThread		   = thread->threadNum;
+			thread->interruptingThread = threadNum;
 			thread->CancelEvents( &EV_Thread_Execute );
 			break;
 		}
 	}
 }
 
-void idThread::FlushJKXActorCallbacks( int spawnId ) {
+void idThread::FlushActorCallbacks( int spawnId ) {
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];
-		if ( thread != currentThread && thread->jkxActorOwner == spawnId ) {
+		if ( thread != currentThread && thread->actorOwner == spawnId ) {
 			thread->End( );
 			thread->CancelEvents( &EV_Thread_Execute );
 			thread->PostEventMS( &EV_Remove, 0 );
@@ -834,7 +834,7 @@ idThread::Execute
 ================
 */
 bool idThread::Execute( void ) {
-	if ( jkxInterruptingThread != 0 ) {
+	if ( interruptingThread != 0 ) {
 		return false;
 	}
 	gameLocal.NotePresentationGameplay( "idThread::Execute" );
@@ -856,7 +856,7 @@ bool idThread::Execute( void ) {
 		if ( interpreter.terminateOnExit ) {
 			PostEventMS( &EV_Remove, 0 );
 		}
-	} else if ( !manualControl && jkxInterruptingThread == 0 ) {
+	} else if ( !manualControl && interruptingThread == 0 ) {
 		if ( waitingUntil > lastExecuteTime ) {
 			PostEventMS( &EV_Thread_Execute, waitingUntil - lastExecuteTime );
 		} else if ( interpreter.MultiFrameEventInProgress() ) {
@@ -1408,16 +1408,16 @@ void idThread::Event_GetTime( void ) {
 idThread::Event_KillThread
 ================
 */
-void idThread::Event_JKXRegisterCinematicSkip( const char *sourceScript ) {
-	ReturnInt( gameLocal.RegisterJKXCinematicSkip( sourceScript, *this ) );
+void idThread::Event_RegisterCinematicSkip( const char *sourceScript ) {
+	ReturnInt( gameLocal.RegisterCinematicSkip( sourceScript, *this ) );
 }
 
-static bool JKXMovieWorld( ) {
+static bool MovieWorld( ) {
 	return gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
 }
 
-static int ReadPendingJKXMovies( const idStr &command, idCmdArgs &args ) {
+static int ReadPendingMovies( const idStr &command, idCmdArgs &args ) {
 	if ( command.IsEmpty( ) ) {
 		return 0;
 	}
@@ -1438,10 +1438,10 @@ static int ReadPendingJKXMovies( const idStr &command, idCmdArgs &args ) {
 	return count;
 }
 
-void idThread::Event_JKXVideoPlay( const char *name ) {
+void idThread::Event_VideoPlay( const char *name ) {
 	idCmdArgs pending;
-	const int count = ReadPendingJKXMovies( gameLocal.sessionCommand, pending );
-	if ( !JKXMovieWorld( ) || !jkx::IsMovieName( name ) || count < 0 || count >= jkx::MAX_MOVIE_REQUESTS ) {
+	const int count = ReadPendingMovies( gameLocal.sessionCommand, pending );
+	if ( !MovieWorld( ) || !jkx::IsMovieName( name ) || count < 0 || count >= jkx::MAX_MOVIE_REQUESTS ) {
 		gameLocal.Warning( "Rejected JKX mission movie request '%s'", name );
 		ReturnInt( 0 );
 		return;
@@ -1450,29 +1450,28 @@ void idThread::Event_JKXVideoPlay( const char *name ) {
 		gameLocal.sessionCommand = "jkxVideoSequence";
 	}
 	const idDict &state = gameLocal.world->spawnArgs;
-	gameLocal.sessionCommand += va( " %s %d %d", name, state.GetBool( "jkx_video_fade_in" ) ? 1 : 0,
-									state.GetBool( "jkx_video_fade_out" ) ? 1 : 0 );
+	gameLocal.sessionCommand +=
+		va( " %s %d %d", name, state.GetBool( "video_fade_in" ) ? 1 : 0, state.GetBool( "video_fade_out" ) ? 1 : 0 );
 	ReturnInt( 1 );
 }
 
-void idThread::Event_JKXVideoFade( const char *direction, float enabled ) {
+void idThread::Event_VideoFade( const char *direction, float enabled ) {
 	const bool fadeIn = strcmp( direction, "in" ) == 0;
-	if ( !JKXMovieWorld( ) || ( !fadeIn && strcmp( direction, "out" ) != 0 ) ||
-		 ( enabled != 0.0f && enabled != 1.0f ) ) {
+	if ( !MovieWorld( ) || ( !fadeIn && strcmp( direction, "out" ) != 0 ) || ( enabled != 0.0f && enabled != 1.0f ) ) {
 		gameLocal.Warning( "Rejected JKX mission movie fade '%s'", direction );
 		ReturnInt( 0 );
 		return;
 	}
 	idDict &state = gameLocal.world->spawnArgs;
-	state.SetBool( fadeIn ? "jkx_video_fade_in" : "jkx_video_fade_out", enabled == 1.0f );
+	state.SetBool( fadeIn ? "video_fade_in" : "video_fade_out", enabled == 1.0f );
 
 	// The native session consumes its command after this game tic returns.
 	// A fade immediately after PLAY therefore still updates queued clips.
 	idCmdArgs pending;
-	const int count = ReadPendingJKXMovies( gameLocal.sessionCommand, pending );
+	const int count = ReadPendingMovies( gameLocal.sessionCommand, pending );
 	if ( count > 0 ) {
-		const int in			 = state.GetBool( "jkx_video_fade_in" ) ? 1 : 0;
-		const int out			 = state.GetBool( "jkx_video_fade_out" ) ? 1 : 0;
+		const int in			 = state.GetBool( "video_fade_in" ) ? 1 : 0;
+		const int out			 = state.GetBool( "video_fade_out" ) ? 1 : 0;
 		gameLocal.sessionCommand = "jkxVideoSequence";
 		for ( int i = 0; i < count; ++i ) {
 			gameLocal.sessionCommand += va( " %s %d %d", pending.Argv( 1 + i * 3 ), in, out );
@@ -1879,114 +1878,114 @@ void idThread::Event_SetCamera( idEntity *ent ) {
 idThread::Event_FirstPerson
 ================
 */
-static idCameraView *JKXTagCamera( idEntity *entity ) {
-	if ( entity != NULL && entity->IsType( idCameraView::Type ) && entity->spawnArgs.GetBool( "jkx_ref_tag" ) ) {
+static idCameraView *TagCamera( idEntity *entity ) {
+	if ( entity != NULL && entity->IsType( idCameraView::Type ) && entity->spawnArgs.GetBool( "ref_tag" ) ) {
 		return static_cast<idCameraView *>( entity );
 	}
 	return NULL;
 }
 
-static bool SetJKXTaggedCamera( const char *tag, float openingFov ) {
-	idCameraView *camera = JKXTagCamera( gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) ) );
+static bool SetTaggedCamera( const char *tag, float openingFov ) {
+	idCameraView *camera = TagCamera( gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) ) );
 	if ( camera == NULL ) {
 		gameLocal.Warning( "JKX_CAMERA_TAG_INVALID '%s'", tag );
 		return false;
 	}
-	camera->PrepareJKXCut( openingFov != 0.0f ? NULL : JKXTagCamera( gameLocal.GetCamera( ) ) );
+	camera->PrepareCut( openingFov != 0.0f ? NULL : TagCamera( gameLocal.GetCamera( ) ) );
 	if ( openingFov != 0.0f ) {
-		camera->SetJKXZoom( openingFov, 0.0f );
+		camera->SetZoom( openingFov, 0.0f );
 	}
 	// SetCamera can auto-skip and terminate the calling cinematic thread.
 	gameLocal.SetCamera( camera );
 	return gameLocal.GetCamera( ) == camera;
 }
 
-void idThread::Event_JKXCameraCut( const char *tag ) {
-	ReturnInt( SetJKXTaggedCamera( tag, 0.0f ) );
+void idThread::Event_CameraCut( const char *tag ) {
+	ReturnInt( SetTaggedCamera( tag, 0.0f ) );
 }
 
-void idThread::Event_JKXCameraBegin( const char *tag, float angle ) {
+void idThread::Event_CameraBegin( const char *tag, float angle ) {
 	if ( !( angle >= 1.0f && angle <= 179.0f ) ) {
 		gameLocal.Warning( "JKX_CAMERA_BEGIN_INVALID (tag '%s', FOV %g)", tag, angle );
 		ReturnInt( 0 );
 		return;
 	}
-	ReturnInt( SetJKXTaggedCamera( tag, angle ) );
+	ReturnInt( SetTaggedCamera( tag, angle ) );
 }
 
-void idThread::Event_JKXCameraPan( const char *tag, float seconds ) {
-	idCameraView	   *camera		= JKXTagCamera( gameLocal.GetCamera( ) );
-	const idCameraView *destination = JKXTagCamera( gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) ) );
+void idThread::Event_CameraPan( const char *tag, float seconds ) {
+	idCameraView	   *camera		= TagCamera( gameLocal.GetCamera( ) );
+	const idCameraView *destination = TagCamera( gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) ) );
 	if ( camera == NULL || destination == NULL || !( seconds == 0.0f || ( seconds >= 0.001f && seconds <= 600.0f ) ) ) {
 		gameLocal.Warning( "JKX_CAMERA_PAN_INVALID (tag '%s', duration %g)", tag, seconds );
 		ReturnInt( 0 );
 		return;
 	}
-	camera->StartJKXPan( destination->GetPhysics( )->GetAxis( ), SEC2MS( seconds ) );
+	camera->StartPan( destination->GetPhysics( )->GetAxis( ), SEC2MS( seconds ) );
 	ReturnInt( 1 );
 }
 
-void idThread::Event_JKXCameraMove( const char *tag, float seconds ) {
-	idCameraView   *camera		= JKXTagCamera( gameLocal.GetCamera( ) );
+void idThread::Event_CameraMove( const char *tag, float seconds ) {
+	idCameraView   *camera		= TagCamera( gameLocal.GetCamera( ) );
 	const idEntity *destination = gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) );
-	if ( camera == NULL || destination == NULL || !destination->spawnArgs.GetBool( "jkx_ref_tag" ) ||
+	if ( camera == NULL || destination == NULL || !destination->spawnArgs.GetBool( "ref_tag" ) ||
 		 !( seconds == 0.0f || ( seconds >= 0.001f && seconds <= 600.0f ) ) ) {
 		gameLocal.Warning( "JKX_CAMERA_MOVE_INVALID (tag '%s', duration %g)", tag, seconds );
 		ReturnInt( 0 );
 		return;
 	}
-	camera->StartJKXMove( destination->GetPhysics( )->GetOrigin( ), SEC2MS( seconds ) );
+	camera->StartMove( destination->GetPhysics( )->GetOrigin( ), SEC2MS( seconds ) );
 	ReturnInt( 1 );
 }
 
-void idThread::Event_JKXCameraShake( float amplitude, float milliseconds ) {
+void idThread::Event_CameraShake( float amplitude, float milliseconds ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || player == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
 		 !( amplitude >= 0.0f && amplitude <= 65536.0f && milliseconds >= 0.0f && milliseconds <= 600000.0f ) ||
 		 milliseconds != float( int( milliseconds ) ) ) {
 		gameLocal.Warning( "JKX_CAMERA_SHAKE_INVALID (amplitude %g, duration %g ms)", amplitude, milliseconds );
 		ReturnInt( 0 );
 		return;
 	}
-	player->playerView.StartJKXCameraShake( amplitude, int( milliseconds ) );
+	player->playerView.StartCameraShake( amplitude, int( milliseconds ) );
 	ReturnInt( 1 );
 }
 
-void idThread::Event_JKXCameraZoom( float angle, float seconds ) {
-	idCameraView *camera = JKXTagCamera( gameLocal.GetCamera( ) );
+void idThread::Event_CameraZoom( float angle, float seconds ) {
+	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
 	if ( camera == NULL || !( angle >= 1.0f && angle <= 179.0f && seconds >= 0.0f && seconds <= 600.0f ) ) {
 		gameLocal.Warning( "JKX_CAMERA_ZOOM_INVALID (FOV %g, duration %g)", angle, seconds );
 		ReturnInt( 0 );
 		return;
 	}
-	camera->SetJKXZoom( angle, seconds );
+	camera->SetZoom( angle, seconds );
 	ReturnInt( 1 );
 }
 
-static bool IsJKXCameraFollowScene( ) {
+static bool IsCameraFollowScene( ) {
 	return gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0;
+		   idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
 }
 
-void idThread::Event_JKXCameraGroup( idEntity *owner, const char *group ) {
-	if ( !IsJKXCameraFollowScene( ) || owner == NULL || group[ 0 ] == '\0' || strlen( group ) >= 128 ) {
+void idThread::Event_CameraGroup( idEntity *owner, const char *group ) {
+	if ( !IsCameraFollowScene( ) || owner == NULL || group[ 0 ] == '\0' || strlen( group ) >= 128 ) {
 		ReturnInt( 0 );
 		return;
 	}
 	if ( idStr::Icmp( group, "null" ) == 0 || idStr::Icmp( group, "none" ) == 0 ) {
-		owner->spawnArgs.Delete( "jkx_camera_group" );
+		owner->spawnArgs.Delete( "camera_group" );
 	} else {
-		owner->spawnArgs.Set( "jkx_camera_group", group );
+		owner->spawnArgs.Set( "camera_group", group );
 	}
 	ReturnInt( 1 );
 }
 
-void idThread::Event_JKXCameraFollow( const char *group, float speed, float initialLerp ) {
-	idCameraView *camera = JKXTagCamera( gameLocal.GetCamera( ) );
-	if ( !IsJKXCameraFollowScene( ) || camera == NULL || group[ 0 ] == '\0' || strlen( group ) >= 128 ||
+void idThread::Event_CameraFollow( const char *group, float speed, float initialLerp ) {
+	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
+	if ( !IsCameraFollowScene( ) || camera == NULL || group[ 0 ] == '\0' || strlen( group ) >= 128 ||
 		 !( speed >= 0.0f && speed <= 1000.0f ) || ( initialLerp != 0.0f && initialLerp != 1.0f ) ||
-		 !camera->StartJKXFollow( group, speed, initialLerp != 0.0f ) ) {
+		 !camera->StartFollow( group, speed, initialLerp != 0.0f ) ) {
 		gameLocal.Warning( "JKX_CAMERA_FOLLOW_INVALID (group '%s', speed %g, initial lerp %g)", group, speed,
 						   initialLerp );
 		ReturnInt( 0 );
@@ -1995,21 +1994,21 @@ void idThread::Event_JKXCameraFollow( const char *group, float speed, float init
 	ReturnInt( 1 );
 }
 
-void idThread::Event_JKXCameraFollowOffset( float offset ) {
-	idCameraView *camera = JKXTagCamera( gameLocal.GetCamera( ) );
-	if ( !IsJKXCameraFollowScene( ) || camera == NULL || !( offset >= -4096.0f && offset <= 4096.0f ) ) {
+void idThread::Event_CameraFollowOffset( float offset ) {
+	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
+	if ( !IsCameraFollowScene( ) || camera == NULL || !( offset >= -4096.0f && offset <= 4096.0f ) ) {
 		ReturnInt( 0 );
 		return;
 	}
-	camera->SetJKXFollowOffset( offset );
+	camera->SetFollowOffset( offset );
 	ReturnInt( 1 );
 }
 
-void idThread::Event_JKXCameraTrack( const char *corner, float speed, float initialLerp ) {
-	idCameraView *camera = JKXTagCamera( gameLocal.GetCamera( ) );
-	if ( !IsJKXCameraFollowScene( ) || camera == NULL || corner[ 0 ] == '\0' || strlen( corner ) >= 128 ||
+void idThread::Event_CameraTrack( const char *corner, float speed, float initialLerp ) {
+	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
+	if ( !IsCameraFollowScene( ) || camera == NULL || corner[ 0 ] == '\0' || strlen( corner ) >= 128 ||
 		 !( speed >= 0.0f && speed <= 1000.0f ) || ( initialLerp != 0.0f && initialLerp != 1.0f ) ||
-		 !camera->StartJKXTrack( corner, speed, initialLerp != 0.0f ) ) {
+		 !camera->StartTrack( corner, speed, initialLerp != 0.0f ) ) {
 		gameLocal.Warning( "JKX_CAMERA_TRACK_INVALID (corner '%s', speed %g, initial lerp %g)", corner, speed,
 						   initialLerp );
 		ReturnInt( 0 );
@@ -2019,11 +2018,11 @@ void idThread::Event_JKXCameraTrack( const char *corner, float speed, float init
 }
 
 void idThread::Event_FirstPerson( void ) {
-	idCameraView *camera = JKXTagCamera( gameLocal.GetCamera( ) );
+	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
 	if ( camera != NULL ) {
-		camera->ClearJKXFollow( );
-		camera->ClearJKXTrack( );
-		camera->ClearJKXPan( );
+		camera->ClearFollow( );
+		camera->ClearTrack( );
+		camera->ClearPan( );
 	}
 	gameLocal.SetCamera( NULL );
 }

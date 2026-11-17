@@ -2,21 +2,21 @@
 #include "ai/AI.h"
 #include "TripMine.h"
 
-CLASS_DECLARATION( idEntity, idJKXTripMine )
-EVENT( EV_PostSpawn, idJKXTripMine::Event_Mount )
-EVENT( EV_Activate, idJKXTripMine::Event_Toggle )
+CLASS_DECLARATION( idEntity, jkxTripMine )
+EVENT( EV_PostSpawn, jkxTripMine::Event_Mount )
+EVENT( EV_Activate, jkxTripMine::Event_Toggle )
 END_CLASS
 
-idJKXTripMine::idJKXTripMine( ) {
+jkxTripMine::jkxTripMine( ) {
 	beamStart.Zero( );
 	mounted	  = false;
 	armed	  = false;
 	nextTrace = 0;
 }
 
-void idJKXTripMine::Spawn( ) {
+void jkxTripMine::Spawn( ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
@@ -27,7 +27,7 @@ void idJKXTripMine::Spawn( ) {
 	PostEventMS( &EV_PostSpawn, 0 );
 }
 
-void idJKXTripMine::Save( idSaveGame *savefile ) const {
+void jkxTripMine::Save( idSaveGame *savefile ) const {
 	savefile->WriteVec3( beamStart );
 	beam.Save( savefile );
 	savefile->WriteBool( mounted );
@@ -35,7 +35,7 @@ void idJKXTripMine::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( nextTrace );
 }
 
-void idJKXTripMine::Restore( idRestoreGame *savefile ) {
+void jkxTripMine::Restore( idRestoreGame *savefile ) {
 	savefile->ReadVec3( beamStart );
 	beam.Restore( savefile );
 	savefile->ReadBool( mounted );
@@ -43,7 +43,7 @@ void idJKXTripMine::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( nextTrace );
 }
 
-void idJKXTripMine::Event_Mount( ) {
+void jkxTripMine::Event_Mount( ) {
 	const idVec3 origin	 = GetPhysics( )->GetOrigin( );
 	const idVec3 forward = GetPhysics( )->GetAxis( )[ 0 ];
 	trace_t		 mount;
@@ -65,16 +65,16 @@ void idJKXTripMine::Event_Mount( ) {
 	GetPhysics( )->SetContents( CONTENTS_PROJECTILECLIP );
 	fl.takedamage = true;
 	mounted		  = true;
-	SetArmed( spawnArgs.GetBool( "jkx_tripmine_start_on" ) );
+	SetArmed( spawnArgs.GetBool( "tripmine_start_on" ) );
 }
 
-void idJKXTripMine::Event_Toggle( idEntity *activator ) {
+void jkxTripMine::Event_Toggle( idEntity *activator ) {
 	if ( mounted ) {
 		SetArmed( !armed );
 	}
 }
 
-void idJKXTripMine::SetArmed( bool enabled ) {
+void jkxTripMine::SetArmed( bool enabled ) {
 	if ( armed == enabled ) {
 		return;
 	}
@@ -91,7 +91,7 @@ void idJKXTripMine::SetArmed( bool enabled ) {
 	const char *shader = spawnArgs.GetString( "beamShader" );
 	if ( beam.GetEntity( ) == NULL && shader[ 0 ] != '\0' ) {
 		idDict args;
-		args.Set( "classname", "jkx_tripmine_beam" );
+		args.Set( "classname", "tripmine_beam" );
 		args.Set( "shader", shader );
 		args.SetVector( "origin", beamStart );
 		idEntity *entity = NULL;
@@ -107,7 +107,7 @@ void idJKXTripMine::SetArmed( bool enabled ) {
 	BecomeActive( TH_THINK );
 }
 
-void idJKXTripMine::Think( ) {
+void jkxTripMine::Think( ) {
 	if ( armed && gameLocal.time >= nextTrace ) {
 		const idVec3   normal = GetPhysics( )->GetAxis( )[ 0 ];
 		const idBounds bounds = idBounds( vec3_origin ).Expand( 4.0f );
@@ -133,11 +133,11 @@ void idJKXTripMine::Think( ) {
 	Present( );
 }
 
-void idJKXTripMine::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+void jkxTripMine::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	Detonate( attacker != NULL && attacker->IsType( idPlayer::Type ) );
 }
 
-void idJKXTripMine::Detonate( bool shotByPlayer ) {
+void jkxTripMine::Detonate( bool shotByPlayer ) {
 	if ( !mounted ) {
 		return;
 	}
@@ -152,11 +152,11 @@ void idJKXTripMine::Detonate( bool shotByPlayer ) {
 	// The world effect owns the flash and sound after this mine is removed.
 	gameLocal.PlayEffect( spawnArgs, "fx_explode", outwardOrigin, axis );
 	gameLocal.RadiusDamage( outwardOrigin, this, this, this, this,
-							shotByPlayer ? "jkx_damage_tripmine_player_shot" : "jkx_damage_tripmine" );
+							shotByPlayer ? "damage_tripmine_player_shot" : "damage_tripmine" );
 	Hide( );
 	PostEventMS( &EV_Remove, 50 );
-	const char *target = spawnArgs.GetString( "jkx_source_target" );
+	const char *target = spawnArgs.GetString( "source_target" );
 	if ( target[ 0 ] != '\0' ) {
-		ActivateJKXNamedTargets( target, GetName( ), this );
+		ActivateNamedTargets( target, GetName( ), this );
 	}
 }

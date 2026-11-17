@@ -1361,9 +1361,9 @@ def validate_windows_runtime_staging_guards() -> None:
         raise AssertionError("renderer backup changed Windows runtime architecture detection")
     if backup in WINDOWS_RUNTIME.collect_runtime_binaries(mixed_root) or backup.read_bytes() != b"saved renderer\n":
         raise AssertionError("renderer backup was selected for staging or modified")
-    jkx_module = mixed_root / "jkx" / "game-sp_x64.dll"
-    write_file(jkx_module, b"MZ\n")
-    if jkx_module not in WINDOWS_RUNTIME.collect_runtime_binaries(mixed_root):
+    module = mixed_root / "jkx" / "game-sp_x64.dll"
+    write_file(module, b"MZ\n")
+    if module not in WINDOWS_RUNTIME.collect_runtime_binaries(mixed_root):
         raise AssertionError("loader-facing JKX game module was skipped by runtime validation")
     write_file(mixed_root / "baseoq4" / "game-sp_arm64.dll", b"MZ\n")
     expect_runtime_error(

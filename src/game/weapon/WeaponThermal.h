@@ -2,9 +2,9 @@
 
 #include "WeaponE11.h"
 
-class rvWeaponJKXThermal : public rvWeaponJKXE11 {
+class jkxWeaponThermal : public jkxWeaponE11 {
 public:
-	CLASS_PROTOTYPE( rvWeaponJKXThermal );
+	CLASS_PROTOTYPE( jkxWeaponThermal );
 
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );

@@ -1,8 +1,8 @@
 #pragma once
 
-class idTarget_JKXCinematicSpawner : public idTarget {
+class jkxCinematicSpawner : public idTarget {
 public:
-	CLASS_PROTOTYPE( idTarget_JKXCinematicSpawner );
+	CLASS_PROTOTYPE( jkxCinematicSpawner );
 
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;

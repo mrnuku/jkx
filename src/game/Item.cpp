@@ -7,7 +7,7 @@
 
 
 #include "Game_local.h"
-#include "JKXArsenalPickupPolicy.h"
+#include "ArsenalPickupPolicy.h"
 
 
 /*
@@ -672,9 +672,9 @@ void idItem::Spawn( void ) {
 
 	const idClipModel *sourceClip	  = GetPhysics( )->GetClipModel( );
 	const char		  *itemClass	  = spawnArgs.GetString( "classname" );
-	const bool		   jk2FloorPickup = idStr::Icmp( itemClass, "jkx_cargo_battery" ) == 0 ||
-										idStr::Icmp( itemClass, "jkx_rack_energy" ) == 0 ||
-										idStr::Icmp( itemClass, "jkx_rack_energy_hard" ) == 0;
+	const bool		   jk2FloorPickup = idStr::Icmp( itemClass, "cargo_battery" ) == 0 ||
+										idStr::Icmp( itemClass, "rack_energy" ) == 0 ||
+										idStr::Icmp( itemClass, "rack_energy_hard" ) == 0;
 	if ( jk2FloorPickup && ( sourceClip == NULL || !sourceClip->IsTraceModel( ) ) ) {
 		// Raven settles loose pickups with an ITEM_RADIUS box.
 		constexpr float ITEM_RADIUS = 15.0f;
@@ -850,16 +850,16 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		return false;
 	}
 
-	const int battery = spawnArgs.GetInt( "jkx_battery_pickup" );
+	const int battery = spawnArgs.GetInt( "battery_pickup" );
 	if ( battery > 0 && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		const int maximum = 2500;
-		const int charge  = idMath::ClampInt( 0, maximum, player->spawnArgs.GetInt( "jkx_battery_charge", "2500" ) );
+		const int charge  = idMath::ClampInt( 0, maximum, player->spawnArgs.GetInt( "battery_charge", "2500" ) );
 		if ( charge == maximum ) {
 			return false;
 		}
-		player->spawnArgs.SetInt( "jkx_battery_charge", charge + Min( battery, maximum - charge ) );
-		player->spawnArgs.SetInt( "jkx_battery_charge_until", gameLocal.time + 3000 );
+		player->spawnArgs.SetInt( "battery_charge", charge + Min( battery, maximum - charge ) );
+		player->spawnArgs.SetInt( "battery_charge_until", gameLocal.time + 3000 );
 		return true;
 	}
 
@@ -1254,11 +1254,11 @@ idItem::Event_Trigger
 ================
 */
 void idItem::Event_Trigger( idEntity *activator ) {
-	if ( spawnArgs.GetBool( "jkx_show_on_release" ) && spawnArgs.GetBool( "triggerFirst" ) ) {
+	if ( spawnArgs.GetBool( "show_on_release" ) && spawnArgs.GetBool( "triggerFirst" ) ) {
 		if ( !canPickUp ) {
 			canPickUp = true;
 			Show( );
-			if ( spawnArgs.GetBool( "jkx_drop_on_release" ) ) {
+			if ( spawnArgs.GetBool( "drop_on_release" ) ) {
 				PostEventMS( &EV_DropToFloor, 0 );
 			}
 		}
@@ -1790,8 +1790,8 @@ void idMoveableItem::Spawn( void ) {
 	spawnArgs.GetString( "itemclipmodel", "", clipModelName );
 	bool hasTraceModel = clipModelName[ 0 ] != '\0' &&
 						 collisionModelManager->TrmFromModel( gameLocal.GetMapName( ), clipModelName, trm );
-	if ( clipModelName[ 0 ] == '\0' && spawnArgs.GetBool( "jkx_weapon_physics" ) && gameLocal.world != NULL &&
-		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+	if ( clipModelName[ 0 ] == '\0' && spawnArgs.GetBool( "weapon_physics" ) && gameLocal.world != NULL &&
+		 !gameLocal.isMultiplayer && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		// Match the rendered pickup while keeping the independent pickup trigger generous.
 		const idRenderModel *model = renderEntity.hModel;
 		if ( model != NULL && !model->IsDefaultModel( ) ) {

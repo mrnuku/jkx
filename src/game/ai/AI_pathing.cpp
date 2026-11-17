@@ -359,13 +359,13 @@ int GetObstacles( const idActor* owner, const idPhysics *physics, const idAAS *a
 		// structural geometry. Include their bounds in local steering.
 		const bool placedProp =
 			obEnt != NULL && obEnt->IsType( idStaticEntity::Type ) && obEnt->spawnArgs.GetBool( "solid" ) &&
-			obEnt->spawnArgs.FindKey( "jkx_source_model" ) != NULL && obEnt->spawnArgs.FindKey( "mins" ) != NULL &&
+			obEnt->spawnArgs.FindKey( "source_model" ) != NULL && obEnt->spawnArgs.FindKey( "mins" ) != NULL &&
 			obEnt->spawnArgs.FindKey( "maxs" ) != NULL;
 		// JKX crates use damageable collision models that disappear when broken.
-		const bool breakableProp =
-			obEnt != NULL && obEnt->IsType( idDamagable::Type ) && obEnt->spawnArgs.GetBool( "jkx_breakable" ) &&
-			obEnt->spawnArgs.FindKey( "mins" ) != NULL && obEnt->spawnArgs.FindKey( "maxs" ) != NULL &&
-			!obEnt->spawnArgs.GetBool( "jkx_broken" );
+		const bool breakableProp = obEnt != NULL && obEnt->IsType( idDamagable::Type ) &&
+								   obEnt->spawnArgs.GetBool( "breakable" ) &&
+								   obEnt->spawnArgs.FindKey( "mins" ) != NULL &&
+								   obEnt->spawnArgs.FindKey( "maxs" ) != NULL && !obEnt->spawnArgs.GetBool( "broken" );
 		if ( obEnt == NULL || ( !clipModel->IsTraceModel( ) && !placedProp && !breakableProp ) ) {
 			continue;
 		}

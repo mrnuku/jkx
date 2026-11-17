@@ -2,11 +2,11 @@
 
 #include "WeaponE11.h"
 
-class rvWeaponJKXBowcaster : public rvWeaponJKXE11 {
+class jkxWeaponBowcaster : public jkxWeaponE11 {
 public:
-	CLASS_PROTOTYPE( rvWeaponJKXBowcaster );
+	CLASS_PROTOTYPE( jkxWeaponBowcaster );
 
-	int JKXChargeStart( ) const override {
+	int ChargeStart( ) const override {
 		return chargeStart;
 	}
 

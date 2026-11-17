@@ -4,28 +4,28 @@
 #include "vehicle/VehicleStatic.h"
 #include "HallTrailPulse.h"
 
-static const idEventDef EV_JKXHallTrailTick( "<jkxHallTrailTick>", NULL );
+static const idEventDef EV_HallTrailTick( "<jkxHallTrailTick>", NULL );
 
 
-CLASS_DECLARATION( idEntity, idJKXHallTrailPulse )
-EVENT( EV_JKXHallTrailTick, idJKXHallTrailPulse::Event_Tick )
+CLASS_DECLARATION( idEntity, jkxHallTrailPulse )
+EVENT( EV_HallTrailTick, jkxHallTrailPulse::Event_Tick )
 END_CLASS
 
-void idJKXHallTrailPulse::Start( idEntity *source, const idVec3 &origin, const idVec3 &heading ) {
+void jkxHallTrailPulse::Start( idEntity *source, const idVec3 &origin, const idVec3 &heading ) {
 	emitter	  = source;
 	start	  = origin;
 	previous  = origin;
 	direction = heading;
 	startTime = gameLocal.time;
 	SetOrigin( origin );
-	PostEventMS( &EV_JKXHallTrailTick, nextSample );
+	PostEventMS( &EV_HallTrailTick, nextSample );
 }
 
-bool idJKXHallTrailPulse::BelongsTo( const idEntity *source ) const {
+bool jkxHallTrailPulse::BelongsTo( const idEntity *source ) const {
 	return emitter.GetEntity( ) == source;
 }
 
-void idJKXHallTrailPulse::Save( idSaveGame *savefile ) const {
+void jkxHallTrailPulse::Save( idSaveGame *savefile ) const {
 	emitter.Save( savefile );
 	savefile->WriteVec3( start );
 	savefile->WriteVec3( direction );
@@ -34,7 +34,7 @@ void idJKXHallTrailPulse::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( nextSample );
 }
 
-void idJKXHallTrailPulse::Restore( idRestoreGame *savefile ) {
+void jkxHallTrailPulse::Restore( idRestoreGame *savefile ) {
 	emitter.Restore( savefile );
 	savefile->ReadVec3( start );
 	savefile->ReadVec3( direction );
@@ -44,7 +44,7 @@ void idJKXHallTrailPulse::Restore( idRestoreGame *savefile ) {
 	// The native event queue restores the pending sample with the same map clock.
 }
 
-void idJKXHallTrailPulse::DamageAt( const idVec3 &position ) {
+void jkxHallTrailPulse::DamageAt( const idVec3 &position ) {
 	constexpr float radius = 128.0f;
 	idEntity	   *found[ MAX_GENTITIES ];
 	const int		count =
@@ -57,17 +57,17 @@ void idJKXHallTrailPulse::DamageAt( const idVec3 &position ) {
 			*victims.Alloc( ) = victim;
 		}
 	}
-	idEntityPtr<idJKXHallTrailPulse> self( this );
+	idEntityPtr<jkxHallTrailPulse> self( this );
 	for ( int i = 0; i < victims.Num( ); ++i ) {
 		idEntity *victim = victims[ i ].GetEntity( );
 		if ( victim == NULL ) {
 			continue;
 		}
 		idVec3	  push;
-		const int damage = gameLocal.JKXRadiusDamagePoints( position, this, *victim, radius, 128, push );
+		const int damage = gameLocal.RadiusDamagePoints( position, this, *victim, radius, 128, push );
 		if ( damage > 0 ) {
 			// The travelling pulse owns damage attribution. The map emitter only owns the travel trace.
-			victim->Damage( gameLocal.world, this, push, "jkx_damage_post_hall_trail", float( damage ), INVALID_JOINT );
+			victim->Damage( gameLocal.world, this, push, "damage_post_hall_trail", float( damage ), INVALID_JOINT );
 			if ( self.GetEntity( ) == NULL ) {
 				return;
 			}
@@ -75,7 +75,7 @@ void idJKXHallTrailPulse::DamageAt( const idVec3 &position ) {
 	}
 }
 
-void idJKXHallTrailPulse::Event_Tick( ) {
+void jkxHallTrailPulse::Event_Tick( ) {
 	static const int interval	   = 50;
 	static const int traceMask	   = MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE | CONTENTS_PROJECTILECLIP;
 	static const int maxTravelTime = 51200;
@@ -95,7 +95,7 @@ void idJKXHallTrailPulse::Event_Tick( ) {
 		}
 		previous = position;
 		SetOrigin( position );
-		idEntityPtr<idJKXHallTrailPulse> self( this );
+		idEntityPtr<jkxHallTrailPulse> self( this );
 		DamageAt( position );
 		if ( self.GetEntity( ) == NULL ) {
 			return;
@@ -106,5 +106,5 @@ void idJKXHallTrailPulse::Event_Tick( ) {
 		}
 		nextSample += interval;
 	}
-	PostEventMS( &EV_JKXHallTrailTick, Max( 1, nextSample - elapsed ) );
+	PostEventMS( &EV_HallTrailTick, Max( 1, nextSample - elapsed ) );
 }

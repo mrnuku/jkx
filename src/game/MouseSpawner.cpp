@@ -4,55 +4,55 @@
 #include "MouseDroid.h"
 
 
-CLASS_DECLARATION( idEntity, idJKXMouseSpawner )
-EVENT( EV_Activate, idJKXMouseSpawner::Event_Activate )
+CLASS_DECLARATION( idEntity, jkxMouseSpawner )
+EVENT( EV_Activate, jkxMouseSpawner::Event_Activate )
 END_CLASS
 
-void idJKXMouseSpawner::Spawn( ) {
+void jkxMouseSpawner::Spawn( ) {
 	GetPhysics( )->SetContents( 0 );
 }
 
-void idJKXMouseSpawner::Save( idSaveGame *savefile ) const {
+void jkxMouseSpawner::Save( idSaveGame *savefile ) const {
 	liveMouse.Save( savefile );
 }
 
-void idJKXMouseSpawner::Restore( idRestoreGame *savefile ) {
+void jkxMouseSpawner::Restore( idRestoreGame *savefile ) {
 	liveMouse.Restore( savefile );
 }
 
-void idJKXMouseSpawner::Event_Activate( idEntity *activator ) {
+void jkxMouseSpawner::Event_Activate( idEntity *activator ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
 		 ( liveMouse.GetEntity( ) != NULL && liveMouse.GetEntity( )->health > 0 ) ) {
 		return;
 	}
-	const char		 *alias	   = spawnArgs.GetString( "jkx_mouse_alias" );
-	const char		 *callback = spawnArgs.GetString( "jkx_spawn_function" );
-	const function_t *function = callback[ 0 ] != '\0' ? FindJKXTargetScript( callback, *this ) : NULL;
+	const char		 *alias	   = spawnArgs.GetString( "mouse_alias" );
+	const char		 *callback = spawnArgs.GetString( "spawn_function" );
+	const function_t *function = callback[ 0 ] != '\0' ? FindTargetScript( callback, *this ) : NULL;
 	if ( alias[ 0 ] == '\0' || function == NULL ) {
 		gameLocal.Warning( "JKX_MOUSE_SPAWN_UNBOUND on '%s'", GetName( ) );
 		return;
 	}
 	idDict args;
-	args.Set( "classname", "jkx_mouse_droid" );
-	args.Set( "jkx_source_script_targetname", alias );
-	args.Set( "jkx_source_targetname", alias );
-	const bool oneShot = spawnArgs.GetBool( "jkx_mouse_one_shot" );
+	args.Set( "classname", "mouse_droid" );
+	args.Set( "source_script_targetname", alias );
+	args.Set( "source_targetname", alias );
+	const bool oneShot = spawnArgs.GetBool( "mouse_one_shot" );
 	if ( oneShot ) {
-		args.SetBool( "jkx_mouse_scripted", true );
+		args.SetBool( "mouse_scripted", true );
 	} else {
-		args.Set( "jkx_mouse_respawn_target", spawnArgs.GetString( "jkx_source_targetname" ) );
+		args.Set( "mouse_respawn_target", spawnArgs.GetString( "source_targetname" ) );
 	}
 	args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
 	args.SetMatrix( "rotation", GetPhysics( )->GetAxis( ) );
 	idEntity *mouse = NULL;
-	if ( !gameLocal.SpawnEntityDef( args, &mouse ) || mouse == NULL || !mouse->IsType( idJKXMouseDroid::Type ) ) {
+	if ( !gameLocal.SpawnEntityDef( args, &mouse ) || mouse == NULL || !mouse->IsType( jkxMouseDroid::Type ) ) {
 		gameLocal.Warning( "JKX_MOUSE_SPAWN_FAILED on '%s'", GetName( ) );
 		return;
 	}
-	liveMouse = static_cast<idJKXMouseDroid *>( mouse );
+	liveMouse = static_cast<jkxMouseDroid *>( mouse );
 	if ( oneShot ) {
-		spawnArgs.Delete( "jkx_source_targetname" );
+		spawnArgs.Delete( "source_targetname" );
 	}
-	StartJKXTargetScript( function, mouse, callback, *this );
+	StartTargetScript( function, mouse, callback, *this );
 }

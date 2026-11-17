@@ -336,7 +336,7 @@ const idEventDef AI_HasEnemies( "hasEnemies", NULL, 'd' );
 const idEventDef AI_NextEnemy( "nextEnemy", "E", 'e' );
 const idEventDef AI_ClosestEnemyToPoint( "closestEnemyToPoint", "v", 'e' );
 const idEventDef AI_GetHead( "getHead", NULL, 'e' );
-static const idEventDef EV_Actor_JKXCinematicHandProp( "jkxCinematicHandProp", "ds", 'd' );
+static const idEventDef EV_Actor_CinematicHandProp( "jkxCinematicHandProp", "ds", 'd' );
 
 
 // RAVEN BEGIN
@@ -383,7 +383,7 @@ CLASS_DECLARATION( idAFEntity_Gibbable, idActor )
 	EVENT( AI_ClosestEnemyToPoint,		idActor::Event_ClosestEnemyToPoint )
 	EVENT( EV_StopSound,				idActor::Event_StopSound )
 	EVENT( AI_GetHead,					idActor::Event_GetHead )
-	EVENT( EV_Actor_JKXCinematicHandProp, idActor::Event_JKXCinematicHandProp )
+	EVENT( EV_Actor_CinematicHandProp, idActor::Event_CinematicHandProp )
 
 	// RAVEN BEGIN
 	// bdube: added
@@ -530,7 +530,7 @@ idActor::~idActor( void ) {
 idActor::Spawn
 =====================
 */
-static bool JKXCinematicPropModelAvailable( const char *model ) {
+static bool CinematicPropModelAvailable( const char *model ) {
 	if ( model[ 0 ] == '\0' ) {
 		return false;
 	}
@@ -583,11 +583,11 @@ void idActor::Spawn( void ) {
 	animator.SetFrame( ANIMCHANNEL_ALL, animator.GetAnim( IK_ANIM ), frameBlend );
 // RAVEN END
 
-	if ( cinematic && spawnArgs.GetBool( "jkx_cinematic_hand_props" ) ) {
-		const char *const modelKeys[] = { "jkx_cinematic_comlink_model", "jkx_cinematic_crystal_model" };
+	if ( cinematic && spawnArgs.GetBool( "cinematic_hand_props" ) ) {
+		const char *const modelKeys[] = { "cinematic_comlink_model", "cinematic_crystal_model" };
 		for ( int i = 0; i < 2; ++i ) {
 			const char *model = spawnArgs.GetString( modelKeys[ i ] );
-			if ( model[ 0 ] != '\0' && !JKXCinematicPropModelAvailable( model ) ) {
+			if ( model[ 0 ] != '\0' && !CinematicPropModelAvailable( model ) ) {
 				gameLocal.Warning( "JKX_CINEMATIC_PROP_ASSET_MISSING '%s' on '%s'", model, GetName( ) );
 			}
 		}
@@ -1955,7 +1955,7 @@ bool idActor::StartRagdoll( void ) {
 }
 
 bool idActor::StartAuthoredDeathRagdoll( int animation, int frame ) {
-	const char	 *figure = spawnArgs.GetString( "jkx_death_af" );
+	const char	 *figure = spawnArgs.GetString( "death_af" );
 	const idAnim *clip	 = animator.GetAnim( animation );
 	if ( figure[ 0 ] == '\0' || health > 0 || af.IsActive( ) || clip == NULL || frame < 0 ||
 		 frame >= clip->NumFrames( ) ) {
@@ -1964,12 +1964,12 @@ bool idActor::StartAuthoredDeathRagdoll( int animation, int frame ) {
 
 	// These keys are serialized with the entity, so native AF restore can reconstruct
 	// its declaration from the same reference without another save format field.
-	spawnArgs.Set( "jkx_af_reference_anim", clip->FullName( ) );
-	spawnArgs.SetInt( "jkx_af_reference_frame", frame );
+	spawnArgs.Set( "af_reference_anim", clip->FullName( ) );
+	spawnArgs.SetInt( "af_reference_frame", frame );
 	af.SetAnimator( &animator );
 	if ( !af.Load( this, figure, true ) ) {
-		spawnArgs.Delete( "jkx_af_reference_anim" );
-		spawnArgs.Delete( "jkx_af_reference_frame" );
+		spawnArgs.Delete( "af_reference_anim" );
+		spawnArgs.Delete( "af_reference_frame" );
 		return false;
 	}
 
@@ -1993,7 +1993,7 @@ bool idActor::StartAuthoredDeathRagdoll( int animation, int frame ) {
 	if ( !StartRagdoll( ) ) {
 		return false;
 	}
-	spawnArgs.SetInt( "jkx_death_af_start", gameLocal.time );
+	spawnArgs.SetInt( "death_af_start", gameLocal.time );
 	UpdateModelTransform( );
 	if ( previous.Num( ) > 0 ) {
 		float positionError = 0.0f;
@@ -2133,7 +2133,7 @@ void idActor::Attach( idEntity *ent ) {
 	ent->cinematic = cinematic;
 }
 
-static bool ReadJKXCinematicPropVector( const idDict &args, const char *key, idVec3 &result ) {
+static bool ReadCinematicPropVector( const idDict &args, const char *key, idVec3 &result ) {
 	const char *text = args.GetString( key );
 	char		extra;
 	if ( sscanf( text, "%f %f %f %c", &result.x, &result.y, &result.z, &extra ) != 3 ) {
@@ -2147,13 +2147,13 @@ static bool ReadJKXCinematicPropVector( const idDict &args, const char *key, idV
 	return true;
 }
 
-void idActor::Event_JKXCinematicHandProp( int hand, const char *prop ) {
+void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 	const bool remove  = idStr::Icmp( prop, "none" ) == 0;
 	const bool comlink = hand == 0 && idStr::Icmp( prop, "comlink" ) == 0;
 	const bool crystal = hand == 1 && idStr::Icmp( prop, "crystal" ) == 0;
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || health <= 0 || !cinematic ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
-		 !spawnArgs.GetBool( "jkx_cinematic_hand_props" ) || ( hand != 0 && hand != 1 ) ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+		 !spawnArgs.GetBool( "cinematic_hand_props" ) || ( hand != 0 && hand != 1 ) ||
 		 ( !remove && !comlink && !crystal ) ) {
 		gameLocal.Warning( "JKX_CINEMATIC_PROP_INVALID on '%s' (hand %d, prop '%s')", GetName( ), hand, prop );
 		idThread::ReturnInt( 0 );
@@ -2164,31 +2164,30 @@ void idActor::Event_JKXCinematicHandProp( int hand, const char *prop ) {
 	for ( int i = 0; i < attachments.Num( ); ++i ) {
 		idEntity *attachment = attachments[ i ].ent.GetEntity( );
 		if ( attachment != NULL && attachment->GetBindMaster( ) == this &&
-			 attachment->spawnArgs.GetInt( "jkx_cinematic_prop_hand", "-1" ) == hand ) {
+			 attachment->spawnArgs.GetInt( "cinematic_prop_hand", "-1" ) == hand ) {
 			previous	  = attachment;
 			previousIndex = i;
 			break;
 		}
 	}
 	if ( !remove ) {
-		const char *model =
-			spawnArgs.GetString( comlink ? "jkx_cinematic_comlink_model" : "jkx_cinematic_crystal_model" );
+		const char *model = spawnArgs.GetString( comlink ? "cinematic_comlink_model" : "cinematic_crystal_model" );
 		const char		   *side	  = hand == 0 ? "left" : "right";
-		const char		   *jointName = spawnArgs.GetString( va( "jkx_cinematic_hand_%s_joint", side ) );
+		const char		   *jointName = spawnArgs.GetString( va( "cinematic_hand_%s_joint", side ) );
 		const jointHandle_t joint	  = animator.GetJointHandle( jointName );
 		idVec3				offset;
 		idVec3				angles;
 		idVec3				worldOrigin;
 		idMat3				worldAxis;
 		if ( joint == INVALID_JOINT ||
-			 !ReadJKXCinematicPropVector( spawnArgs, va( "jkx_cinematic_hand_%s_offset", side ), offset ) ||
-			 !ReadJKXCinematicPropVector( spawnArgs, va( "jkx_cinematic_hand_%s_angles", side ), angles ) ||
+			 !ReadCinematicPropVector( spawnArgs, va( "cinematic_hand_%s_offset", side ), offset ) ||
+			 !ReadCinematicPropVector( spawnArgs, va( "cinematic_hand_%s_angles", side ), angles ) ||
 			 !GetJointWorldTransform( joint, gameLocal.time, worldOrigin, worldAxis ) ) {
 			gameLocal.Warning( "JKX_CINEMATIC_PROP_BOLT_MISSING '%s' on '%s' (%s hand)", prop, GetName( ), side );
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		if ( !JKXCinematicPropModelAvailable( model ) ) {
+		if ( !CinematicPropModelAvailable( model ) ) {
 			gameLocal.Warning( "JKX_CINEMATIC_PROP_ASSET_MISSING '%s' on '%s'", model, GetName( ) );
 			idThread::ReturnInt( 0 );
 			return;
@@ -2198,11 +2197,11 @@ void idActor::Event_JKXCinematicHandProp( int hand, const char *prop ) {
 			return;
 		}
 		idDict args;
-		args.Set( "classname", "jkx_cinematic_hand_prop" );
+		args.Set( "classname", "cinematic_hand_prop" );
 		args.Set( "model", model );
 		args.Set( "remove", "1" );
 		args.Set( "joint", jointName );
-		args.SetInt( "jkx_cinematic_prop_hand", hand );
+		args.SetInt( "cinematic_prop_hand", hand );
 		args.SetVector( "joint_local_offset", offset );
 		args.SetAngles( "angles", idAngles( angles.x, angles.y, angles.z ) );
 		idEntity *attachment = NULL;
@@ -2691,9 +2690,9 @@ calls Damage()
 */
 void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, 
 					  const char *damageDefName, const float damageScale, const int location ) {
-	if ( !fl.takedamage || ( spawnArgs.GetBool( "jkx_actor_invincible" ) &&
-							 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "jkx_walkway_hurt" ) &&
-								idStr::Icmp( damageDefName, "jkx_damage_walkway" ) == 0 ) ) ) {
+	if ( !fl.takedamage || ( spawnArgs.GetBool( "actor_invincible" ) &&
+							 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "walkway_hurt" ) &&
+								idStr::Icmp( damageDefName, "damage_walkway" ) == 0 ) ) ) {
 		return;
 	}
 
@@ -2896,7 +2895,7 @@ and picks its pain animation from whatever SetPainType last chose.
 ============
 */
 void idActor::ApplyDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, int damage, int location ) {
-	if ( !fl.takedamage || damage <= 0 || spawnArgs.GetBool( "jkx_actor_invincible" ) ) {
+	if ( !fl.takedamage || damage <= 0 || spawnArgs.GetBool( "actor_invincible" ) ) {
 		return;
 	}
 

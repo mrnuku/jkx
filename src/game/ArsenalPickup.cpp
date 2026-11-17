@@ -1,39 +1,39 @@
 #include "Game_local.h"
-#include "JKXArsenalPickupPolicy.h"
+#include "ArsenalPickupPolicy.h"
 #include "ArsenalPickup.h"
 
-CLASS_DECLARATION( idItem, idJKXArsenalPickup )
+CLASS_DECLARATION( idItem, jkxArsenalPickup )
 END_CLASS
 
-void idJKXArsenalPickup::Spawn( ) {
-	const int slot	= spawnArgs.GetInt( "jkx_arsenal_slot" );
+void jkxArsenalPickup::Spawn( ) {
+	const int slot	= spawnArgs.GetInt( "arsenal_slot" );
 	const int count = spawnArgs.GetInt( "count" );
-	const int flags = spawnArgs.GetInt( "jkx_spawnflags" );
-	if ( JKX_ArsenalPickupPolicy( slot ) == NULL || count < 0 || count > 1000000 || flags < 0 ||
-		 ( spawnArgs.GetBool( "jkx_arsenal_ammo_only" ) && ( slot < 8 || slot > 11 ) ) ) {
+	const int flags = spawnArgs.GetInt( "spawnflags" );
+	if ( ArsenalPickupPolicy( slot ) == NULL || count < 0 || count > 1000000 || flags < 0 ||
+		 ( spawnArgs.GetBool( "arsenal_ammo_only" ) && ( slot < 8 || slot > 11 ) ) ) {
 		gameLocal.Error( "Invalid JKX arsenal pickup '%s'", GetName( ) );
 		return;
 	}
 	spin = false;
 	if ( gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
-		 JKX_ArsenalPickupExcluded( flags, g_skill.GetInteger( ) ) ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
+		 ArsenalPickupExcluded( flags, g_skill.GetInteger( ) ) ) {
 		Hide( );
 		PostEventMS( &EV_Remove, 0 );
 	}
 }
 
-bool idJKXArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
+bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 	if ( player == NULL || player->health <= 0 || player->spectating || IsHidden( ) || pickedUp ||
 		 gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return false;
 	}
-	const jkxArsenalPickupPolicy_t *policy = JKX_ArsenalPickupPolicy( spawnArgs.GetInt( "jkx_arsenal_slot" ) );
+	const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( spawnArgs.GetInt( "arsenal_slot" ) );
 	if ( policy == NULL ) {
 		return false;
 	}
-	const bool ammoOnly = spawnArgs.GetBool( "jkx_arsenal_ammo_only" );
+	const bool ammoOnly = spawnArgs.GetBool( "arsenal_ammo_only" );
 	// In JK2 the deployable ammo is also the weapon. Rockets only replenish ammo.
 	const bool grantsWeapon	 = !ammoOnly || policy->slot > 8;
 	const int  weaponsBefore = player->inventory.weapons;
@@ -51,7 +51,7 @@ bool idJKXArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 	}
 	current	   = idMath::ClampInt( 0, policy->maximum, current );
 	int amount = 0;
-	if ( !JKX_PlanArsenalPickup( *policy, ammoOnly, spawnArgs.GetInt( "count" ), owned, current, amount ) ||
+	if ( !PlanArsenalPickup( *policy, ammoOnly, spawnArgs.GetInt( "count" ), owned, current, amount ) ||
 		 gameLocal.FindEntityDefDict( policy->weapon, false ) == NULL ) {
 		return false;
 	}
@@ -90,13 +90,13 @@ bool idJKXArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 	return true;
 }
 
-bool idJKXArsenalPickup::Pickup( idPlayer *player ) {
+bool jkxArsenalPickup::Pickup( idPlayer *player ) {
 	if ( !idItem::Pickup( player ) ) {
 		return false;
 	}
-	const char *target = spawnArgs.GetString( "jkx_pickup_target" );
+	const char *target = spawnArgs.GetString( "pickup_target" );
 	if ( target[ 0 ] != '\0' ) {
-		ActivateJKXNamedTargets( target, GetName( ), player );
+		ActivateNamedTargets( target, GetName( ), player );
 	}
 	return true;
 }

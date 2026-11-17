@@ -24,31 +24,31 @@ enum class weapon_t {
 inline const char *GiveWeaponName( int number ) {
 	switch ( static_cast<weapon_t>( number ) ) {
 		case weapon_t::WP_SABER:
-			return "weapon_jkx_saber";
+			return "weapon_saber";
 		case weapon_t::WP_BRYAR_PISTOL:
-			return "weapon_jkx_bryar";
+			return "weapon_bryar";
 		case weapon_t::WP_BLASTER:
-			return "weapon_jkx_e11";
+			return "weapon_e11";
 		case weapon_t::WP_DISRUPTOR:
-			return "weapon_jkx_disruptor";
+			return "weapon_disruptor";
 		case weapon_t::WP_BOWCASTER:
-			return "weapon_jkx_bowcaster";
+			return "weapon_bowcaster";
 		case weapon_t::WP_REPEATER:
-			return "weapon_jkx_repeater";
+			return "weapon_repeater";
 		case weapon_t::WP_DEMP2:
-			return "weapon_jkx_demp2";
+			return "weapon_demp2";
 		case weapon_t::WP_FLECHETTE:
-			return "weapon_jkx_flechette";
+			return "weapon_flechette";
 		case weapon_t::WP_ROCKET_LAUNCHER:
-			return "weapon_jkx_rocket";
+			return "weapon_rocket";
 		case weapon_t::WP_THERMAL:
-			return "weapon_jkx_thermal";
+			return "weapon_thermal";
 		case weapon_t::WP_TRIP_MINE:
-			return "weapon_jkx_tripmine";
+			return "weapon_tripmine";
 		case weapon_t::WP_DET_PACK:
-			return "weapon_jkx_detpack";
+			return "weapon_detpack";
 		case weapon_t::WP_STUN_BATON:
-			return "weapon_jkx_baton";
+			return "weapon_baton";
 		default:
 			return nullptr;
 	}

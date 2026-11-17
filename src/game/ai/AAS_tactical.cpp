@@ -1352,7 +1352,7 @@ void rvAASTacticalSensorLocal::Search( bool coverSearch ) {
 	}
 
 
-	const bool	  nearestCover = coverSearch && mOwnerAI != NULL && mOwnerAI->spawnArgs.GetBool( "jkx_cover_nearest" );
+	const bool	  nearestCover	  = coverSearch && mOwnerAI != NULL && mOwnerAI->spawnArgs.GetBool( "cover_nearest" );
 	aasFeature_t *nearestFeature  = NULL;
 	float		  nearestDistance = 0.0f;
 

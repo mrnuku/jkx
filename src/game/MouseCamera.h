@@ -1,8 +1,8 @@
 #pragma once
 
-class idJKXMouseCamera : public idCamera {
+class jkxMouseCamera : public idCamera {
 public:
-	CLASS_PROTOTYPE( idJKXMouseCamera );
+	CLASS_PROTOTYPE( jkxMouseCamera );
 
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );

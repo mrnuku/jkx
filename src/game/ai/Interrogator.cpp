@@ -7,15 +7,15 @@
 // Source behavior attribution: Raven Software, Activision and OpenJK contributors.
 
 
-static const float JKX_INTERROGATOR_REACH = 64.0f;
+static const float INTERROGATOR_REACH = 64.0f;
 
 
-CLASS_DECLARATION( idAI, idJKXInterrogator )
+CLASS_DECLARATION( idAI, jkxInterrogator )
 END_CLASS
 
-void idJKXInterrogator::Spawn( ) {
+void jkxInterrogator::Spawn( ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
@@ -31,19 +31,19 @@ void idJKXInterrogator::Spawn( ) {
 	StartSound( "snd_interrogator_hover", SND_CHANNEL_BODY, 0, false, NULL );
 }
 
-bool idJKXInterrogator::CheckActions( ) {
+bool jkxInterrogator::CheckActions( ) {
 	return false;
 }
 
-void idJKXInterrogator::OnEnemyChange( idEntity *oldEnemy ) {
+void jkxInterrogator::OnEnemyChange( idEntity *oldEnemy ) {
 	idAI::OnEnemyChange( oldEnemy );
 	if ( GetEnemy( ) != NULL && GetEnemy( ) != oldEnemy ) {
 		StartSound( "snd_interrogator_anger", SND_CHANNEL_VOICE, 0, false, NULL );
-		spawnArgs.SetInt( "jkx_interrogator_chatter_at", gameLocal.time + 4000 );
+		spawnArgs.SetInt( "interrogator_chatter_at", gameLocal.time + 4000 );
 	}
 }
 
-void idJKXInterrogator::SeekEnemy( const idVec3 &origin, idEntity &target, const idVec3 &targetOrigin, bool inRange ) {
+void jkxInterrogator::SeekEnemy( const idVec3 &origin, idEntity &target, const idVec3 &targetOrigin, bool inRange ) {
 	idVec3 destination = targetOrigin;
 	destination.z += 32.0f;
 	if ( inRange ) {
@@ -68,15 +68,15 @@ void idJKXInterrogator::SeekEnemy( const idVec3 &origin, idEntity &target, const
 	}
 }
 
-void idJKXInterrogator::Think( ) {
+void jkxInterrogator::Think( ) {
 	idAI::Think( );
 	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || aifl.scripted || move.moveType != MOVETYPE_FLY ) {
 		return;
 	}
-	if ( !combat.fl.noChatter && gameLocal.time >= spawnArgs.GetInt( "jkx_interrogator_chatter_at" ) ) {
+	if ( !combat.fl.noChatter && gameLocal.time >= spawnArgs.GetInt( "interrogator_chatter_at" ) ) {
 		const int cue = 1 + gameLocal.random.RandomInt( 3 );
 		StartSound( va( "snd_interrogator_talk%d", cue ), SND_CHANNEL_VOICE, 0, false, NULL );
-		spawnArgs.SetInt( "jkx_interrogator_chatter_at", gameLocal.time + 4000 + gameLocal.random.RandomInt( 6001 ) );
+		spawnArgs.SetInt( "interrogator_chatter_at", gameLocal.time + 4000 + gameLocal.random.RandomInt( 6001 ) );
 	}
 	idEntity *target = GetEnemy( );
 	if ( target == NULL || target->health <= 0 || !target->IsType( idActor::Type ) || combat.fl.ignoreEnemies ) {
@@ -88,17 +88,16 @@ void idJKXInterrogator::Think( ) {
 	const idVec3 origin		  = physicsObj.GetOrigin( );
 	const idVec3 targetOrigin = target->GetPhysics( )->GetOrigin( );
 	TurnToward( targetOrigin );
-	const bool inRange =
-		( targetOrigin - origin ).ToVec2( ).LengthSqr( ) <= JKX_INTERROGATOR_REACH * JKX_INTERROGATOR_REACH;
+	const bool inRange	  = ( targetOrigin - origin ).ToVec2( ).LengthSqr( ) <= INTERROGATOR_REACH * INTERROGATOR_REACH;
 	const idBounds bounds = target->GetPhysics( )->GetAbsBounds( );
 	const bool inHeight	  = origin.z >= bounds[ 0 ].z && origin.z + physicsObj.GetBounds( )[ 0 ].z + 8 < bounds[ 1 ].z;
-	if ( !spawnArgs.GetBool( "jkx_no_enemy_chase" ) && ( !inRange || !inHeight ) && IsEnemyVisible( ) ) {
+	if ( !spawnArgs.GetBool( "no_enemy_chase" ) && ( !inRange || !inHeight ) && IsEnemyVisible( ) ) {
 		SeekEnemy( origin, *target, targetOrigin, inRange );
 	} else if ( move.moveCommand == MOVE_TO_POSITION ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
-	if ( !inRange || !inHeight || spawnArgs.GetBool( "jkx_no_ranged_fire" ) ||
-		 gameLocal.time < spawnArgs.GetInt( "jkx_interrogator_attack_at" ) ) {
+	if ( !inRange || !inHeight || spawnArgs.GetBool( "no_ranged_fire" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "interrogator_attack_at" ) ) {
 		return;
 	}
 	trace_t trace;
@@ -107,12 +106,12 @@ void idJKXInterrogator::Think( ) {
 	if ( trace.fraction < 1.0f && trace.c.entityNum != target->entityNumber ) {
 		return;
 	}
-	spawnArgs.SetInt( "jkx_interrogator_attack_at", gameLocal.time + 500 + gameLocal.random.RandomInt( 2501 ) );
+	spawnArgs.SetInt( "interrogator_attack_at", gameLocal.time + 500 + gameLocal.random.RandomInt( 2501 ) );
 	StartSound( "snd_interrogator_inject", SND_CHANNEL_WEAPON, 0, false, NULL );
-	target->JKXApplyInterrogatorInjection( this );
+	target->ApplyInterrogatorInjection( this );
 }
 
-void idJKXInterrogator::OnDeath( ) {
+void jkxInterrogator::OnDeath( ) {
 	idAI::OnDeath( );
 	StopSound( SND_CHANNEL_BODY, false );
 	StopSound( SND_CHANNEL_VOICE, false );

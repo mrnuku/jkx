@@ -1,10 +1,10 @@
 #pragma once
 
-class idJKXTripMine : public idEntity {
+class jkxTripMine : public idEntity {
 public:
-	CLASS_PROTOTYPE( idJKXTripMine );
+	CLASS_PROTOTYPE( jkxTripMine );
 
-	idJKXTripMine( );
+	jkxTripMine( );
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );

@@ -38,11 +38,11 @@ public:
 	void				SetPlayerEntity( class idPlayer *playerEnt );
 
 	void				ClearEffects( void );
-	void ShowJKXSecretNotice( );
+	void ShowSecretNotice( );
 
 private:
-	int jkxSecretNoticeUntil = 0;
-	void DrawJKXSecretNotice( ) const;
+	int secretNoticeUntil = 0;
+	void DrawSecretNotice( ) const;
 
 public:
 
@@ -58,7 +58,7 @@ public:
 // RAVEN BEGIN
 // jnewquist: Controller rumble
 	float				CalculateShake( idAngles &shakeAngleOffset ) const;
-	void StartJKXCameraShake( float amplitude, int milliseconds );
+	void StartCameraShake( float amplitude, int milliseconds );
 	// RAVEN END
 
 	// RAVEN BEGIN
@@ -90,7 +90,7 @@ public:
 // RAVEN END
 
 private:
-	bool ApplyJKXCameraShake( const renderView_t &source, renderView_t &destination ) const;
+	bool ApplyCameraShake( const renderView_t &source, renderView_t &destination ) const;
 #include "gamesys/SubtitleState.h"
 	void DrawPausedScene( idUserInterface *hud, const renderView_t *view, bool menuPaused );
 	bool pauseSceneValid = false;

@@ -658,11 +658,11 @@ void idGameLocal::Clear( void ) {
 	cinematicSkipTime = 0;
 	cinematicStopTime = 0;
 	cinematicMaxSkipTime = 0;
-	jkxCinematicSkipRunner	= NULL;
-	jkxCinematicScopeSerial = 0;
-	jkxCinematicActiveScope = 0;
-	jkxCinematicSkipThread	= 0;
-	jkxCinematicCameraOwned = false;
+	cinematicSkipRunner	 = NULL;
+	cinematicScopeSerial = 0;
+	cinematicActiveScope = 0;
+	cinematicSkipThread	 = 0;
+	cinematicCameraOwned = false;
 	framenum = 0;
 	previousTime = 0;
 	time = 0;
@@ -1227,7 +1227,7 @@ the session may have written some data to the file already
 // RAVEN BEGIN
 // mekberg: added saveTypes
 // Checked before any JKX object state is decoded.
-static const int JKX_SAVE_LAYOUT = 0x4a4b5802;
+static const int SAVE_LAYOUT = 0x4a4b5803;
 
 void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 // RAVEN END
@@ -1257,7 +1257,7 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 
 	savegame.WriteBuildNumber( BUILD_NUMBER );
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
-		savegame.WriteInt( JKX_SAVE_LAYOUT );
+		savegame.WriteInt( SAVE_LAYOUT );
 	}
 
 	// go through all entities and threads and add them to the object list
@@ -1416,11 +1416,11 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 	savegame.WriteBool( inCinematic );
 	savegame.WriteBool( skipCinematic );
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
-		jkxCinematicSkipRunner.Save( &savegame );
-		savegame.WriteInt( jkxCinematicScopeSerial );
-		savegame.WriteInt( jkxCinematicActiveScope );
-		savegame.WriteBool( jkxCinematicCameraOwned );
-		savegame.WriteInt( IsJKXCinematicSkipRunning( ) ? jkxCinematicSkipThread : 0 );
+		cinematicSkipRunner.Save( &savegame );
+		savegame.WriteInt( cinematicScopeSerial );
+		savegame.WriteInt( cinematicActiveScope );
+		savegame.WriteBool( cinematicCameraOwned );
+		savegame.WriteInt( IsCinematicSkipRunning( ) ? cinematicSkipThread : 0 );
 	}
 
 	savegame.WriteBool( isMultiplayer );
@@ -2000,11 +2000,11 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	cinematicSkipTime = 0;
 	cinematicStopTime = 0;
 	cinematicMaxSkipTime = 0;
-	jkxCinematicSkipRunner	= NULL;
-	jkxCinematicScopeSerial = 0;
-	jkxCinematicActiveScope = 0;
-	jkxCinematicSkipThread	= 0;
-	jkxCinematicCameraOwned = false;
+	cinematicSkipRunner	 = NULL;
+	cinematicScopeSerial = 0;
+	cinematicActiveScope = 0;
+	cinematicSkipThread	 = 0;
+	cinematicCameraOwned = false;
 
 	// RAVEN BEGIN
 	// ddynerman: main world instance
@@ -2692,7 +2692,7 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
 		int layout;
 		savegame.ReadInt( layout );
-		if ( layout != JKX_SAVE_LAYOUT ) {
+		if ( layout != SAVE_LAYOUT ) {
 			Warning( "This JKX save has an unsupported layout. Start a new mission." );
 			program.Restart( );
 			return false;
@@ -2856,16 +2856,16 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 	savegame.ReadBool( inCinematic );
 	savegame.ReadBool( skipCinematic );
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
-		jkxCinematicSkipRunner.Restore( &savegame );
-		savegame.ReadInt( jkxCinematicScopeSerial );
-		savegame.ReadInt( jkxCinematicActiveScope );
-		savegame.ReadBool( jkxCinematicCameraOwned );
-		savegame.ReadInt( jkxCinematicSkipThread );
-		if ( jkxCinematicScopeSerial < 0 || jkxCinematicActiveScope < 0 || jkxCinematicSkipThread < 0 ||
-			 jkxCinematicActiveScope > jkxCinematicScopeSerial ||
-			 ( jkxCinematicCameraOwned && ( !inCinematic || jkxCinematicActiveScope == 0 ) ) ||
-			 ( jkxCinematicActiveScope != 0 ) != ( jkxCinematicSkipRunner.GetSpawnId( ) != 0 ) ||
-			 ( jkxCinematicActiveScope != 0 && jkxCinematicSkipThread != 0 ) ) {
+		cinematicSkipRunner.Restore( &savegame );
+		savegame.ReadInt( cinematicScopeSerial );
+		savegame.ReadInt( cinematicActiveScope );
+		savegame.ReadBool( cinematicCameraOwned );
+		savegame.ReadInt( cinematicSkipThread );
+		if ( cinematicScopeSerial < 0 || cinematicActiveScope < 0 || cinematicSkipThread < 0 ||
+			 cinematicActiveScope > cinematicScopeSerial ||
+			 ( cinematicCameraOwned && ( !inCinematic || cinematicActiveScope == 0 ) ) ||
+			 ( cinematicActiveScope != 0 ) != ( cinematicSkipRunner.GetSpawnId( ) != 0 ) ||
+			 ( cinematicActiveScope != 0 && cinematicSkipThread != 0 ) ) {
 			savegame.Error( "Invalid saved JKX cinematic skip state" );
 		}
 	}
@@ -2953,16 +2953,16 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 
 	// call the restore functions to read out all the data from the entities
 	savegame.RestoreObjects();
-	if ( jkxCinematicActiveScope != 0 ) {
-		const idEntity *runner = jkxCinematicSkipRunner.GetEntity( );
-		if ( runner == NULL || !runner->IsType( idTarget_JKXScriptRunner::Type ) ||
-			 FindJKXTargetScript( runner->spawnArgs.GetString( "jkx_function" ), *runner ) == NULL ) {
+	if ( cinematicActiveScope != 0 ) {
+		const idEntity *runner = cinematicSkipRunner.GetEntity( );
+		if ( runner == NULL || !runner->IsType( jkxScriptRunner::Type ) ||
+			 FindTargetScript( runner->spawnArgs.GetString( "function" ), *runner ) == NULL ) {
 			savegame.Error( "Invalid restored JKX cinematic skip callback" );
 		}
 	}
-	if ( jkxCinematicSkipThread != 0 ) {
-		const idThread *thread = idThread::GetThread( jkxCinematicSkipThread );
-		if ( thread == NULL || thread->GetJKXCinematicScope( ) != 0 ) {
+	if ( cinematicSkipThread != 0 ) {
+		const idThread *thread = idThread::GetThread( cinematicSkipThread );
+		if ( thread == NULL || thread->GetCinematicScope( ) != 0 ) {
 			savegame.Error( "Invalid restored JKX cinematic skip cleanup thread" );
 		}
 	}
@@ -5789,8 +5789,8 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 		// the ones the player holds (a given objective's entity removes
 		// itself, so after a savegame load only the inventory names it).
 		int images = 0;
-		if ( world != NULL && idStr::Icmp( world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
-			const idDict *presentation = FindEntityDefDict( "jkx_jk2_presentation", false );
+		if ( world != NULL && idStr::Icmp( world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+			const idDict *presentation = FindEntityDefDict( "jk2_presentation", false );
 			if ( presentation != NULL ) {
 				for ( const idKeyValue *image = presentation->MatchPrefix( "image_" ); image != NULL;
 					  image					  = presentation->MatchPrefix( "image_", image ) ) {
@@ -7153,8 +7153,8 @@ idEntity *idGameLocal::GetTraceEntity( const trace_t &trace ) const {
 	return entities[ trace.c.entityNum ];
 }
 
-int idGameLocal::JKXRadiusDamagePoints( const idVec3 &origin, const idEntity *traceOwner, idEntity &victim,
-										float radius, int maximum, idVec3 &push ) {
+int idGameLocal::RadiusDamagePoints( const idVec3 &origin, const idEntity *traceOwner, idEntity &victim, float radius,
+									 int maximum, idVec3 &push ) {
 	const idPhysics *physics = victim.GetPhysics( );
 	const idBounds	&bounds	 = physics->GetAbsBounds( );
 	idVec3			 distance;
@@ -7618,13 +7618,13 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 		idPhysics_AF *combatAF		   = NULL;
 		float		  impulseThreshold = 0.0f;
 		const bool	  nativeCorpse	   = ent->GetPhysics( )->IsType( idPhysics_AF::GetClassType( ) );
-		const bool	  weaponBody	   = ent->spawnArgs.GetBool( "jkx_weapon_physics" ) &&
+		const bool	  weaponBody	   = ent->spawnArgs.GetBool( "weapon_physics" ) &&
 										 ent->GetPhysics( )->IsType( idPhysics_RigidBody::GetClassType( ) );
-		const bool	  combatPush = world != NULL && !isMultiplayer &&
-								   idStr::Icmp( world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 &&
-								   damageDef->FindKey( "jkx_blast_push" ) != NULL && ( nativeCorpse || weaponBody );
+		const bool	  combatPush	   = world != NULL && !isMultiplayer &&
+										 idStr::Icmp( world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
+										 damageDef->FindKey( "blast_push" ) != NULL && ( nativeCorpse || weaponBody );
 		if ( combatPush ) {
-			const float authoredPush = damageDef->GetFloat( "jkx_blast_push" );
+			const float authoredPush = damageDef->GetFloat( "blast_push" );
 			objectPush				 = authoredPush > 0.0f && authoredPush <= 1000000.0f
 										   ? authoredPush * dmgPower * Max( 0.0f, 1.0f - dist / radius )
 										   : 0.0f;
@@ -7645,12 +7645,12 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 			combatAF->SetImpulseThreshold( impulseThreshold );
 		}
 		if ( combatPush && physicalCombatClip && objectPush > 0.0f && cvarSystem->GetCVarBool( "developer" ) &&
-			 ent->spawnArgs.GetBool( "jkx_af_probe" ) ) {
+			 ent->spawnArgs.GetBool( "af_probe" ) ) {
 			gameLocal.Printf( "JKX_COMBAT_BLAST time=%d target=%s source=%s body=%d bodies=%d distance=%.6f radius=%d "
 							  "authored=%.6f power=%.6f push=%.6f before=%.6f after=%.6f\n",
 							  time, ent->GetName( ), inflictor != NULL ? inflictor->GetName( ) : "<null>",
 							  clipModel->GetId( ), combatAF != NULL ? combatAF->GetNumBodies( ) : 1, double( dist ),
-							  radius, double( damageDef->GetFloat( "jkx_blast_push" ) ), double( dmgPower ),
+							  radius, double( damageDef->GetFloat( "blast_push" ) ), double( dmgPower ),
 							  double( objectPush ), double( impulseThreshold ),
 							  double( combatAF != NULL ? combatAF->GetImpulseThreshold( ) : 0.0f ) );
 		}
@@ -7858,7 +7858,7 @@ void idGameLocal::RadiusPushClipModel( idEntity* inflictor, const idVec3 &origin
 }
 
 // Project through collision-only brushes onto the surface that is actually drawn.
-static void ProjectJKXWeaponMark( const trace_t &trace, idEntity *hit, float diameter ) {
+static void ProjectWeaponMark( const trace_t &trace, idEntity *hit, float diameter ) {
 	if ( !g_decals.GetBool( ) ) {
 		return;
 	}
@@ -7902,7 +7902,7 @@ idGameLocal::WeaponImpactEffect
 const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace_t &trace,
 											   float &particleAttenuation ) {
 	particleAttenuation = 1.0f;
-	if ( world == NULL || idStr::Icmp( world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ||
+	if ( world == NULL || idStr::Icmp( world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
 		 trace.c.material == NULL || ( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
 		return GetEffect( attack, "fx_impact", trace.c.materialType );
 	}
@@ -7922,34 +7922,33 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 		bool		chargeScaledSparks;
 	};
 
-	static const impact_t impacts[] = {
-		{ "jkx_bryar", 12.5f, "effects/jkx_blaster_wall_sparks", true },
-		{ "jkx_e11", 12.5f, "effects/jkx_blaster_wall_sparks", true },
-		{ "jkx_projectile_e11", 12.5f, "effects/jkx_blaster_wall_sparks", true },
-		{ "jkx_ceiling_turret_projectile", 12.5f, "effects/jkx_blaster_wall_sparks", true },
-		{ "jkx_ceiling_retail_projectile", 12.5f, "effects/jkx_blaster_wall_sparks", true },
-		{ "jkx_emplaced", 20.0f, "effects/jkx_blaster_wall_sparks", true },
-		{ "jkx_bowcaster", 12.5f, NULL },
-		{ "jkx_repeater_primary", 7.5f, "effects/jkx_repeater_wall_spark" },
-		{ "jkx_repeater_alt", 32.0f, NULL },
-		{ "jkx_disruptor", 23.0f, NULL },
-		{ "jkx_demp2", 33.5f, NULL },
-		{ "jkx_flechette_pellet", 12.5f, NULL },
-		{ "jkx_flechette_grenade", 50.0f, NULL },
-		{ "jkx_rocket", 50.0f, NULL },
-		{ "jkx_thermal", 54.5f, NULL } };
+	static const impact_t impacts[] = { { "bryar", 12.5f, "effects/blaster_wall_sparks", true },
+										{ "e11", 12.5f, "effects/blaster_wall_sparks", true },
+										{ "projectile_e11", 12.5f, "effects/blaster_wall_sparks", true },
+										{ "ceiling_turret_projectile", 12.5f, "effects/blaster_wall_sparks", true },
+										{ "ceiling_retail_projectile", 12.5f, "effects/blaster_wall_sparks", true },
+										{ "emplaced", 20.0f, "effects/blaster_wall_sparks", true },
+										{ "bowcaster", 12.5f, NULL },
+										{ "repeater_primary", 7.5f, "effects/repeater_wall_spark" },
+										{ "repeater_alt", 32.0f, NULL },
+										{ "disruptor", 23.0f, NULL },
+										{ "demp2", 33.5f, NULL },
+										{ "flechette_pellet", 12.5f, NULL },
+										{ "flechette_grenade", 50.0f, NULL },
+										{ "rocket", 50.0f, NULL },
+										{ "thermal", 54.5f, NULL } };
 	const char *name = attack.GetString( "classname" );
 	for ( const impact_t &impact : impacts ) {
 		if ( idStr::Icmpn( name, impact.definition, strlen( impact.definition ) ) != 0 ) {
 			continue;
 		}
-		ProjectJKXWeaponMark( trace, hit, impact.diameter );
+		ProjectWeaponMark( trace, hit, impact.diameter );
 		if ( impact.wallEffect != NULL ) {
 			const idDecl *wallEffect = declManager->FindType( DECL_EFFECT, impact.wallEffect, false );
 			if ( wallEffect != NULL ) {
 				if ( impact.chargeScaledSparks ) {
 					// The BSE declaration reserves the full-charge count.
-					const float charge	= idMath::ClampFloat( 0.0f, 1.0f, attack.GetFloat( "jkx_impact_charge" ) );
+					const float charge	= idMath::ClampFloat( 0.0f, 1.0f, attack.GetFloat( "impact_charge" ) );
 					particleAttenuation = 0.5f + 0.5f * charge;
 				}
 				return wallEffect;
@@ -8071,13 +8070,13 @@ void idGameLocal::SetCamera( idCamera *cam ) {
 	}
 
 	const idThread *cameraThread = idThread::CurrentThread( );
-	const bool		owned = cam != NULL && cam->spawnArgs.GetBool( "jkx_ref_tag" ) && jkxCinematicActiveScope != 0 &&
-							cameraThread != NULL && cameraThread->GetJKXCinematicScope( ) == jkxCinematicActiveScope;
-	if ( jkxCinematicCameraOwned && !owned ) {
-		jkxCinematicActiveScope = 0;
-		jkxCinematicSkipRunner	= NULL;
+	const bool		owned		 = cam != NULL && cam->spawnArgs.GetBool( "ref_tag" ) && cinematicActiveScope != 0 &&
+								   cameraThread != NULL && cameraThread->GetCinematicScope( ) == cinematicActiveScope;
+	if ( cinematicCameraOwned && !owned ) {
+		cinematicActiveScope = 0;
+		cinematicSkipRunner	 = NULL;
 	}
-	jkxCinematicCameraOwned = owned;
+	cinematicCameraOwned = owned;
 	camera = cam;
 	if ( camera ) {
 // RAVEN BEGIN
@@ -8193,28 +8192,27 @@ idCamera *idGameLocal::GetCamera( void ) const {
 	return camera;
 }
 
-bool idGameLocal::RegisterJKXCinematicSkip( const char *sourceScript, idThread &thread ) {
-	if ( world == NULL || isMultiplayer || idStr::Icmp( world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+bool idGameLocal::RegisterCinematicSkip( const char *sourceScript, idThread &thread ) {
+	if ( world == NULL || isMultiplayer || idStr::Icmp( world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		return false;
 	}
 	if ( sourceScript[ 0 ] == '\0' ) {
-		if ( thread.GetJKXCinematicScope( ) == jkxCinematicActiveScope ||
-			 thread.GetThreadNum( ) == jkxCinematicSkipThread ) {
-			jkxCinematicSkipRunner	= NULL;
-			jkxCinematicActiveScope = 0;
-			jkxCinematicCameraOwned = false;
+		if ( thread.GetCinematicScope( ) == cinematicActiveScope || thread.GetThreadNum( ) == cinematicSkipThread ) {
+			cinematicSkipRunner	 = NULL;
+			cinematicActiveScope = 0;
+			cinematicCameraOwned = false;
 			return true;
 		}
 		return false;
 	}
-	if ( jkxCinematicActiveScope != 0 || IsJKXCinematicSkipRunning( ) || jkxCinematicScopeSerial == 0x7fffffff ) {
+	if ( cinematicActiveScope != 0 || IsCinematicSkipRunning( ) || cinematicScopeSerial == 0x7fffffff ) {
 		return false;
 	}
 	idEntity *runner = NULL;
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = entities[ i ];
-		if ( entity != NULL && entity->IsType( idTarget_JKXScriptRunner::Type ) &&
-			 idStr::Icmp( sourceScript, entity->spawnArgs.GetString( "jkx_source_script" ) ) == 0 ) {
+		if ( entity != NULL && entity->IsType( jkxScriptRunner::Type ) &&
+			 idStr::Icmp( sourceScript, entity->spawnArgs.GetString( "source_script" ) ) == 0 ) {
 			if ( runner != NULL ) {
 				Warning( "Ambiguous JKX cinematic skip script '%s'", sourceScript );
 				return false;
@@ -8222,20 +8220,20 @@ bool idGameLocal::RegisterJKXCinematicSkip( const char *sourceScript, idThread &
 			runner = entity;
 		}
 	}
-	if ( runner == NULL || FindJKXTargetScript( runner->spawnArgs.GetString( "jkx_function" ), *runner ) == NULL ) {
+	if ( runner == NULL || FindTargetScript( runner->spawnArgs.GetString( "function" ), *runner ) == NULL ) {
 		Warning( "Missing JKX cinematic skip script '%s'", sourceScript );
 		return false;
 	}
 	// A finished skip can queue the next cinematic before its removal event runs.
-	jkxCinematicSkipThread	= 0;
-	jkxCinematicSkipRunner	= runner;
-	jkxCinematicActiveScope = ++jkxCinematicScopeSerial;
-	thread.SetJKXCinematicScope( jkxCinematicActiveScope );
+	cinematicSkipThread	 = 0;
+	cinematicSkipRunner	 = runner;
+	cinematicActiveScope = ++cinematicScopeSerial;
+	thread.SetCinematicScope( cinematicActiveScope );
 	return true;
 }
 
-bool idGameLocal::IsJKXCinematicSkipRunning( ) const {
-	idThread *thread = jkxCinematicSkipThread != 0 ? idThread::GetThread( jkxCinematicSkipThread ) : NULL;
+bool idGameLocal::IsCinematicSkipRunning( ) const {
+	idThread *thread = cinematicSkipThread != 0 ? idThread::GetThread( cinematicSkipThread ) : NULL;
 	return thread != NULL && !thread->IsDying( );
 }
 
@@ -8243,27 +8241,27 @@ bool idGameLocal::IsJKXCinematicSkipRunning( ) const {
 ======idGameLocal::SkipCinematic
 ======*/
 bool idGameLocal::SkipCinematic( void ) {
-	if ( IsJKXCinematicSkipRunning( ) ) {
+	if ( IsCinematicSkipRunning( ) ) {
 		return true;
 	}
-	if ( inCinematic && jkxCinematicCameraOwned && jkxCinematicActiveScope != 0 ) {
-		idEntity *runner = jkxCinematicSkipRunner.GetEntity( );
+	if ( inCinematic && cinematicCameraOwned && cinematicActiveScope != 0 ) {
+		idEntity *runner = cinematicSkipRunner.GetEntity( );
 		idPlayer *player = GetLocalPlayer( );
 		if ( runner == NULL || player == NULL ) {
 			Warning( "JKX cinematic skip lost its callback or player" );
 			return true;
 		}
-		const char		 *name	   = runner->spawnArgs.GetString( "jkx_function" );
-		const function_t *callback = FindJKXTargetScript( name, *runner );
+		const char		 *name	   = runner->spawnArgs.GetString( "function" );
+		const function_t *callback = FindTargetScript( name, *runner );
 		if ( callback == NULL ) {
 			return true;
 		}
-		const int scope			= jkxCinematicActiveScope;
-		jkxCinematicActiveScope = 0;
-		jkxCinematicSkipRunner	= NULL;
-		jkxCinematicCameraOwned = false;
-		idThread::CancelJKXCinematicScope( scope );
-		jkxCinematicSkipThread = StartJKXTargetScript( callback, player, name, *runner )->GetThreadNum( );
+		const int scope		 = cinematicActiveScope;
+		cinematicActiveScope = 0;
+		cinematicSkipRunner	 = NULL;
+		cinematicCameraOwned = false;
+		idThread::CancelCinematicScope( scope );
+		cinematicSkipThread = StartTargetScript( callback, player, name, *runner )->GetThreadNum( );
 		return true;
 	}
 	if ( camera ) {
@@ -10682,7 +10680,7 @@ idEntity* idGameLocal::HitScan(
 						inflictedDamage = true;
 						++damagedEntities;
 						if ( hideKilled && ent->health <= 0 ) {
-							ent->spawnArgs.SetBool( "jkx_disintegrated", true );
+							ent->spawnArgs.SetBool( "disintegrated", true );
 							ent->Hide( );
 						}
 					}

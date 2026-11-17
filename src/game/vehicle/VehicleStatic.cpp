@@ -118,10 +118,10 @@ void rvVehicleStatic::Event_ScriptedStop( void ) {
 	}
 }
 
-bool JKXEmplacedMuzzleRay( rvVehicle &gun, int barrel, idVec3 &muzzle, idVec3 &forward ) {
-	const char *const	boneKeys[]	 = { "jkx_muzzle1_bone", "jkx_muzzle2_bone" };
-	const char *const	offsetKeys[] = { "jkx_muzzle1_offset", "jkx_muzzle2_offset" };
-	const char *const	axisKeys[]	 = { "jkx_muzzle1_axis", "jkx_muzzle2_axis" };
+bool EmplacedMuzzleRay( rvVehicle &gun, int barrel, idVec3 &muzzle, idVec3 &forward ) {
+	const char *const	boneKeys[]	 = { "muzzle1_bone", "muzzle2_bone" };
+	const char *const	offsetKeys[] = { "muzzle1_offset", "muzzle2_offset" };
+	const char *const	axisKeys[]	 = { "muzzle1_axis", "muzzle2_axis" };
 	const jointHandle_t joint = gun.GetAnimator( )->GetJointHandle( gun.spawnArgs.GetString( boneKeys[ barrel ] ) );
 	idVec3				offset;
 	idMat3				tagAxis;

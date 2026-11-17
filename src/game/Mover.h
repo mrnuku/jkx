@@ -48,7 +48,7 @@ public:
 // RAVEN BEGIN
 // mekberg: added
 	void					Think( void );
-	void CancelJKXRoff( int scope );
+	void CancelRoff( int scope );
 	// RAVEN END
 
 	void					Save( idSaveGame *savefile ) const;
@@ -193,14 +193,14 @@ private:
 	void					Event_SetAccellerationTime( float time );
 	void					Event_MoveTo( idEntity *ent );
 	void					Event_MoveToPos( idVec3 &pos );
-	void Event_JKXMoveToTag( const char *tag, float seconds );
-	void Event_JKXRotateMover( const idVec3 &milliDegrees, float seconds );
-	void Event_JKXSetMoverZOffset( float offset );
-	void Event_JKXMoveToTagZeroAngles( const char *tag, float seconds );
-	void UpdateJKXRoff( );
-	void Event_JKXStartRoff( int clip );
-	void Event_JKXRoffStatus( int token );
-	void Event_JKXMoveToTagParameter( int parameter, float seconds );
+	void Event_MoveToTag( const char *tag, float seconds );
+	void Event_RotateMover( const idVec3 &milliDegrees, float seconds );
+	void Event_SetMoverZOffset( float offset );
+	void Event_MoveToTagZeroAngles( const char *tag, float seconds );
+	void UpdateRoff( );
+	void Event_StartRoff( int clip );
+	void Event_RoffStatus( int token );
+	void Event_MoveToTagParameter( int parameter, float seconds );
 	void					Event_MoveDir( float angle, float distance );
 	void					Event_MoveAccelerateTo( float speed, float time );
 	void					Event_MoveDecelerateTo( float speed, float time );

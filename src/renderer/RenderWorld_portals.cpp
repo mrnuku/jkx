@@ -30,15 +30,14 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
-#include "JKXLightGroups.h"
+#include "LightGroups.h"
 #include "../sound/sound.h"
 
-static idCVar r_jkxSurfaceLights( "r_jkxSurfaceLights", "1", CVAR_RENDERER | CVAR_BOOL,
-								  "show live JKX surface projectors" );
-static idCVar r_jkxUntaggedLights( "r_jkxUntaggedLights", "1", CVAR_RENDERER | CVAR_BOOL,
-								   "show live lights outside the JKX surface and subgroup tags" );
-static idCVar r_jkxSubLights( "r_jkxSubLights", "0", CVAR_RENDERER | CVAR_BOOL,
-							  "show the JKX retained-light subgroup in live views" );
+static idCVar r_surfaceLights( "r_surfaceLights", "1", CVAR_RENDERER | CVAR_BOOL, "show live JKX surface projectors" );
+static idCVar r_untaggedLights( "r_untaggedLights", "1", CVAR_RENDERER | CVAR_BOOL,
+								"show live lights outside the JKX surface and subgroup tags" );
+static idCVar r_subLights( "r_subLights", "0", CVAR_RENDERER | CVAR_BOOL,
+						   "show the JKX retained-light subgroup in live views" );
 
 static ID_INLINE idSoundEmitter *R_GetPortalShaderSoundEmitter( int soundEmitterHandle ) {
 	if ( soundEmitterHandle == 0 || soundSystem == NULL ) {
@@ -940,9 +939,9 @@ void idRenderWorldLocal::AddAreaLightRefs( int areaNum, const portalStack_t *ps 
 	viewLight_t			*vLight;
 
 	area = &portalAreas[ areaNum ];
-	const bool surface	= r_jkxSurfaceLights.GetBool( );
-	const bool untagged = r_jkxUntaggedLights.GetBool( );
-	const bool subgroup = r_jkxSubLights.GetBool( );
+	const bool surface	= r_surfaceLights.GetBool( );
+	const bool untagged = r_untaggedLights.GetBool( );
+	const bool subgroup = r_subLights.GetBool( );
 	const bool baking	= R_IsLightGridProbeCapture( this );
 	const bool sweep	= R_IsLightSweepWorld( this );
 
@@ -951,8 +950,8 @@ void idRenderWorldLocal::AddAreaLightRefs( int areaNum, const portalStack_t *ps 
 		if ( R_LightGridBakeExcludesLight( light ) ) {
 			continue;
 		}
-		if ( !JKXLightVisible( JKXClassifyLight( light->lightShader->GetName( ) ), surface, untagged, subgroup, baking,
-							   sweep ) ) {
+		if ( !LightVisible( ClassifyLight( light->lightShader->GetName( ) ), surface, untagged, subgroup, baking,
+							sweep ) ) {
 			continue;
 		}
 

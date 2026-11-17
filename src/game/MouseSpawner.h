@@ -1,8 +1,8 @@
 #pragma once
 
-class idJKXMouseSpawner : public idEntity {
+class jkxMouseSpawner : public idEntity {
 public:
-	CLASS_PROTOTYPE( idJKXMouseSpawner );
+	CLASS_PROTOTYPE( jkxMouseSpawner );
 
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
@@ -11,5 +11,5 @@ public:
 private:
 	void Event_Activate( idEntity *activator );
 
-	idEntityPtr<idJKXMouseDroid> liveMouse;
+	idEntityPtr<jkxMouseDroid> liveMouse;
 };

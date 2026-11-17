@@ -106,7 +106,7 @@ static idCVar com_saveGameProfile( "com_saveGameProfile", "0", CVAR_SYSTEM | CVA
 static idCVar com_saveGameCommitOnWorker( "com_saveGameCommitOnWorker", "0", CVAR_SYSTEM | CVAR_BOOL, "experimental checkpoint file transaction on a worker; frame-time qualification pending" );
 static idCVar com_saveGameCopyOnWorker( "com_saveGameCopyOnWorker", "0", CVAR_SYSTEM | CVAR_BOOL, "experimental checkpoint copy on storage worker; overall frame-time qualification pending" );
 idCVar	com_skipLogoVideos( "com_skipLogoVideos", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "skip startup logo videos and go straight to the main menu" );
-static idCVar com_skipJKXVideos( "com_skipJKXVideos", "0", CVAR_SYSTEM | CVAR_BOOL,
+static idCVar com_skipModVideos( "com_skipModVideos", "0", CVAR_SYSTEM | CVAR_BOOL,
 								 "skip JKX full-screen mission movies" );
 idCVar	com_showLevelshotBounds( "com_showLevelshotBounds", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "draw a centered 4:3 frame guide for levelshot composition" );
 idCVar	s_muteUnfocused( "s_muteUnfocused", "1", CVAR_ARCHIVE | CVAR_BOOL, "mute all audio when the application is out of focus" );
@@ -6595,7 +6595,7 @@ Exits with mapSpawned = false
 ===============
 */
 void idSessionLocal::UnloadMap() {
-	StopJKXMovie( "map unload", false );
+	StopMovie( "map unload", false );
 	FinishPendingSave( true );
 	RetainedUI_Close();
 	// Parses a level's loads never took.
@@ -8881,7 +8881,7 @@ idSessionLocal::SaveGame
 ===============
 */
 bool idSessionLocal::SaveGame( const char *saveName, saveType_t saveType ) {
-	if ( jkxMovieCount != 0 ) {
+	if ( movieCount != 0 ) {
 		common->Printf( "Can't save during a mission movie.\n" );
 		return false;
 	}
@@ -9691,13 +9691,13 @@ bool idSessionLocal::IsGUIActive() const {
 	return guiActive != NULL || guiTest != NULL || RetainedUI_IsOpen();
 }
 
-void idSessionLocal::StartJKXMovies( const idCmdArgs &args ) {
+void idSessionLocal::StartMovies( const idCmdArgs &args ) {
 	const bool sequence = idStr::Cmp( args.Argv( 0 ), "jkxVideoSequence" ) == 0;
 	const int  count	= ( args.Argc( ) - 1 ) / 3;
 	if ( ( args.Argc( ) - 1 ) % 3 != 0 || count < 1 || count > jkx::MAX_MOVIE_REQUESTS || ( !sequence && count != 1 ) ||
 		 !mapSpawned || IsMultiplayer( ) || idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) != 0 ||
 		 guiActive != NULL || guiTest != NULL || RetainedUI_IsOpen( ) || readDemo || writeDemo || aviCaptureMode ||
-		 jkxMovieCount != 0 ) {
+		 movieCount != 0 ) {
 		common->Warning( "Invalid JKX mission movie request or session state" );
 		return;
 	}
@@ -9711,46 +9711,46 @@ void idSessionLocal::StartJKXMovies( const idCmdArgs &args ) {
 			common->Warning( "Invalid JKX mission movie identity or fade flags" );
 			return;
 		}
-		if ( com_skipJKXVideos.GetBool( ) ) {
-			common->Printf( "JKX_VIDEO_SKIPPED name=%s reason=com_skipJKXVideos\n", name );
+		if ( com_skipModVideos.GetBool( ) ) {
+			common->Printf( "JKX_VIDEO_SKIPPED name=%s reason=com_skipModVideos\n", name );
 			continue;
 		}
-		jkxMovie_t &movie				  = jkxMovies[ i ];
-		movie							  = jkxMovie_t( );
+		movie_t &movie					  = movies[ i ];
+		movie							  = movie_t( );
 		movie.name						  = name;
 		movie.fadeIn					  = fadeIn[ 0 ] == '1';
 		movie.fadeOut					  = fadeOut[ 0 ] == '1';
 		const idDeclEntityDef *definition = static_cast<const idDeclEntityDef *>(
-			declManager->FindType( DECL_ENTITYDEF, va( "jkx_video_%s", name ), false ) );
-		const char *material = definition != NULL ? definition->dict.GetString( "jkx_video_material" ) : "";
+			declManager->FindType( DECL_ENTITYDEF, va( "video_%s", name ), false ) );
+		const char *material = definition != NULL ? definition->dict.GetString( "video_material" ) : "";
 		movie.video			 = material[ 0 ] != '\0' ? declManager->FindMaterial( material, false ) : NULL;
 		if ( definition == NULL || movie.video == NULL || movie.video->CinematicLength( ) <= 0 ) {
 			common->Warning( "Missing JKX mission movie '%s'", name );
 			return;
 		}
 		const idDict &metadata		= definition->dict;
-		const int	  videoDuration = metadata.GetInt( "jkx_video_ms" );
-		movie.duration				= metadata.GetInt( "jkx_duration_ms", va( "%d", videoDuration ) );
+		const int	  videoDuration = metadata.GetInt( "video_ms" );
+		movie.duration				= metadata.GetInt( "duration_ms", va( "%d", videoDuration ) );
 		if ( videoDuration <= 0 || movie.duration < videoDuration || movie.duration > 600000 ) {
 			common->Warning( "Invalid JKX mission movie duration for '%s'", name );
 			return;
 		}
-		if ( metadata.GetBool( "jkx_has_audio" ) ) {
-			movie.audio = metadata.GetString( "jkx_audio", material );
+		if ( metadata.GetBool( "has_audio" ) ) {
+			movie.audio = metadata.GetString( "audio", material );
 			if ( declManager->FindSound( movie.audio.c_str( ), false ) == NULL ) {
 				common->Warning( "Missing JKX mission movie sound '%s'", movie.audio.c_str( ) );
 				return;
 			}
 			audio = true;
 		}
-		if ( metadata.GetBool( "jkx_crawl" ) ) {
+		if ( metadata.GetBool( "crawl" ) ) {
 			const char *language = cvarSystem->GetCVarString( "sys_lang" );
-			const char *fallback = metadata.GetString( "jkx_crawl_english" );
-			const char *overlay	 = metadata.GetString( va( "jkx_crawl_%s", language ), fallback );
+			const char *fallback = metadata.GetString( "crawl_english" );
+			const char *overlay	 = metadata.GetString( va( "crawl_%s", language ), fallback );
 			movie.crawl			 = declManager->FindMaterial( overlay, false );
-			movie.crawlStart	 = metadata.GetInt( "jkx_crawl_start_ms" );
-			movie.crawlFade		 = metadata.GetInt( "jkx_crawl_fade_ms" );
-			movie.crawlRate		 = metadata.GetFloat( "jkx_crawl_uv_per_ms" );
+			movie.crawlStart	 = metadata.GetInt( "crawl_start_ms" );
+			movie.crawlFade		 = metadata.GetInt( "crawl_fade_ms" );
+			movie.crawlRate		 = metadata.GetFloat( "crawl_uv_per_ms" );
 			if ( movie.crawlStart < 0 || movie.crawlStart >= movie.duration || movie.crawlFade <= 0 ||
 				 movie.crawlFade > movie.duration - movie.crawlStart ||
 				 !( movie.crawlRate > 0 && movie.crawlRate <= 0.01f ) || movie.crawl == NULL ||
@@ -9760,34 +9760,34 @@ void idSessionLocal::StartJKXMovies( const idCmdArgs &args ) {
 			}
 		}
 	}
-	if ( com_skipJKXVideos.GetBool( ) ) {
+	if ( com_skipModVideos.GetBool( ) ) {
 		return;
 	}
-	jkxMovieCount = count;
-	jkxMovieIndex = 0;
+	movieCount = count;
+	movieIndex = 0;
 	if ( audio ) {
-		jkxMovieSoundWorld = soundSystem->AllocSoundWorld( rw );
-		if ( jkxMovieSoundWorld == NULL ) {
-			StopJKXMovie( "sound world allocation failed", false );
+		movieSoundWorld = soundSystem->AllocSoundWorld( rw );
+		if ( movieSoundWorld == NULL ) {
+			StopMovie( "sound world allocation failed", false );
 			common->Warning( "Could not allocate JKX mission movie sound world" );
 			return;
 		}
 	}
 	if ( sw != NULL && !sw->IsPaused( ) ) {
-		jkxMoviePausedGame = true;
+		moviePausedGame = true;
 		sw->Pause( );
 	}
-	SetPlayingSoundWorld( jkxMovieSoundWorld );
-	StartJKXMovie( );
+	SetPlayingSoundWorld( movieSoundWorld );
+	StartMovie( );
 }
 
-void idSessionLocal::StartJKXMovie( ) {
-	const jkxMovie_t &movie = jkxMovies[ jkxMovieIndex ];
+void idSessionLocal::StartMovie( ) {
+	const movie_t &movie = movies[ movieIndex ];
 	if ( movie.audio.Length( ) != 0 ) {
-		jkxMovieSoundWorld->PlayShaderDirectly( movie.audio.c_str( ) );
+		movieSoundWorld->PlayShaderDirectly( movie.audio.c_str( ) );
 	}
 	const int now = eventLoop->Milliseconds( );
-	jkxMovieStart = static_cast<unsigned int>( now );
+	movieStart	  = static_cast<unsigned int>( now );
 	movie.video->ResetCinematicTime( now );
 	console->Close( );
 	usercmdGen->Clear( );
@@ -9796,40 +9796,39 @@ void idSessionLocal::StartJKXMovie( ) {
 					movie.fadeOut ? 1 : 0 );
 }
 
-void idSessionLocal::StopJKXMovie( const char *reason, bool advance ) {
-	if ( jkxMovieCount == 0 ) {
+void idSessionLocal::StopMovie( const char *reason, bool advance ) {
+	if ( movieCount == 0 ) {
 		return;
 	}
-	const unsigned int elapsed = static_cast<unsigned int>( eventLoop->Milliseconds( ) ) - jkxMovieStart;
-	common->Printf( "JKX_VIDEO_STOP name=%s reason=%s elapsed_ms=%u game_time=%d\n",
-					jkxMovies[ jkxMovieIndex ].name.c_str( ), reason, elapsed,
-					gameEdit != NULL ? gameEdit->GetGameTime( ) : -1 );
-	if ( jkxMovieSoundWorld != NULL ) {
-		jkxMovieSoundWorld->StopAllSounds( );
+	const unsigned int elapsed = static_cast<unsigned int>( eventLoop->Milliseconds( ) ) - movieStart;
+	common->Printf( "JKX_VIDEO_STOP name=%s reason=%s elapsed_ms=%u game_time=%d\n", movies[ movieIndex ].name.c_str( ),
+					reason, elapsed, gameEdit != NULL ? gameEdit->GetGameTime( ) : -1 );
+	if ( movieSoundWorld != NULL ) {
+		movieSoundWorld->StopAllSounds( );
 	}
-	if ( advance && jkxMovieIndex + 1 < jkxMovieCount ) {
-		++jkxMovieIndex;
-		StartJKXMovie( );
+	if ( advance && movieIndex + 1 < movieCount ) {
+		++movieIndex;
+		StartMovie( );
 		return;
 	}
-	jkxMovieCount = 0;
-	jkxMovieIndex = 0;
+	movieCount = 0;
+	movieIndex = 0;
 	SetPlayingSoundWorld( );
-	if ( jkxMovieSoundWorld != NULL ) {
-		soundSystem->FreeSoundWorld( jkxMovieSoundWorld );
-		jkxMovieSoundWorld = NULL;
+	if ( movieSoundWorld != NULL ) {
+		soundSystem->FreeSoundWorld( movieSoundWorld );
+		movieSoundWorld = NULL;
 	}
-	if ( jkxMoviePausedGame && sw != NULL ) {
+	if ( moviePausedGame && sw != NULL ) {
 		sw->UnPause( );
 	}
-	jkxMoviePausedGame = false;
+	moviePausedGame = false;
 	lastGameTic = latchedTicNumber = com_ticNumber;
 	usercmdGen->Clear( );
 }
 
-void idSessionLocal::DrawJKXMovie( ) {
-	const jkxMovie_t  &movie   = jkxMovies[ jkxMovieIndex ];
-	const unsigned int elapsed = static_cast<unsigned int>( eventLoop->Milliseconds( ) ) - jkxMovieStart;
+void idSessionLocal::DrawMovie( ) {
+	const movie_t	  &movie   = movies[ movieIndex ];
+	const unsigned int elapsed = static_cast<unsigned int>( eventLoop->Milliseconds( ) ) - movieStart;
 	const int		   ramp	   = Min( 1000, movie.duration / 2 );
 	float			   opacity = 1.0f;
 	if ( ramp > 0 ) {
@@ -9888,12 +9887,12 @@ void idSessionLocal::DrawJKXMovie( ) {
 
 bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
     if (!NativeInput_SessionCurrent()) return false;
-	if ( jkxMovieCount != 0 ) {
-		const unsigned int elapsed = static_cast<unsigned int>( eventLoop->Milliseconds( ) ) - jkxMovieStart;
+	if ( movieCount != 0 ) {
+		const unsigned int elapsed = static_cast<unsigned int>( eventLoop->Milliseconds( ) ) - movieStart;
 		if ( event->evType == SE_KEY && event->evValue2 == 1 && elapsed >= 1200 &&
 			 ( event->evValue == K_ESCAPE || event->evValue == K_SPACE || event->evValue == K_MOUSE1 ||
 			   event->evValue == K_JOY1 ) ) {
-			StopJKXMovie( "skip", true );
+			StopMovie( "skip", true );
 		}
 		return true;
 	}
@@ -10439,8 +10438,8 @@ idSessionLocal::Draw
 void idSessionLocal::Draw() {
 	// a recording tells consecutive gameplay frames from ones a menu or a load came between
 	renderDemoDrawSerial++;
-	if ( jkxMovieCount != 0 ) {
-		DrawJKXMovie( );
+	if ( movieCount != 0 ) {
+		DrawMovie( );
 		return;
 	}
 	if ( guiActive != NULL || mapSpawned ) RetainedUI_EndInitialization();
@@ -10750,7 +10749,7 @@ void idSessionLocal::HandleAppResume( bool afterMapLoad ) {
 	if ( !Sys_SDL_ConsumeAppSuspension() ) return;
 	// Do this outside SDL's event watch: the renderer is current again, and
 	// opening the menu switches off the gameplay sound world before unmuting.
-	if ( !afterMapLoad && mapSpawned && !insideExecuteMapChange && !IsGUIActive( ) && jkxMovieCount == 0 && !readDemo &&
+	if ( !afterMapLoad && mapSpawned && !insideExecuteMapChange && !IsGUIActive( ) && movieCount == 0 && !readDemo &&
 		 !com_editorActive && !idAsyncNetwork::IsActive( ) ) {
 		StartMenu();
 	}
@@ -10790,12 +10789,12 @@ void idSessionLocal::Frame() {
 
 	soundSystem->Render();
 
-	if ( jkxMovieCount != 0 ) {
-		const unsigned int elapsed = static_cast<unsigned int>( eventLoop->Milliseconds( ) ) - jkxMovieStart;
-		if ( com_skipJKXVideos.GetBool( ) ) {
-			StopJKXMovie( "disabled by test config", false );
-		} else if ( elapsed >= static_cast<unsigned int>( jkxMovies[ jkxMovieIndex ].duration ) ) {
-			StopJKXMovie( "complete", true );
+	if ( movieCount != 0 ) {
+		const unsigned int elapsed = static_cast<unsigned int>( eventLoop->Milliseconds( ) ) - movieStart;
+		if ( com_skipModVideos.GetBool( ) ) {
+			StopMovie( "disabled by test config", false );
+		} else if ( elapsed >= static_cast<unsigned int>( movies[ movieIndex ].duration ) ) {
+			StopMovie( "complete", true );
 		}
 		lastGameTic = latchedTicNumber = com_ticNumber;
 		return;
@@ -10986,7 +10985,7 @@ void idSessionLocal::Frame() {
 	int i;
 	for ( i = 0 ; i < gameTicsToRun ; i++ ) {
 		RunGameTic();
-		if ( jkxMovieCount != 0 ) {
+		if ( movieCount != 0 ) {
 			lastGameTic = latchedTicNumber;
 			break;
 		}
@@ -11098,7 +11097,7 @@ void idSessionLocal::RunGameTic() {
 
 		if ( !idStr::Cmp( args.Argv( 0 ), "jkxVideo" ) || !idStr::Cmp( args.Argv( 0 ), "jkxVideoSequence" ) ) {
 			args.TokenizeString( ret.sessionCommand, true );
-			StartJKXMovies( args );
+			StartMovies( args );
 		} else if ( !idStr::Icmp( args.Argv( 0 ), "map" ) ) {
 			idStr commandMap;
 			idStr commandEntityFilter;
@@ -11429,8 +11428,8 @@ void idSessionLocal::UpdateSoundWorldFocus() {
 }
 
 void idSessionLocal::SetPlayingSoundWorld() {
-	if ( jkxMovieCount != 0 ) {
-		SetPlayingSoundWorld( jkxMovieSoundWorld );
+	if ( movieCount != 0 ) {
+		SetPlayingSoundWorld( movieSoundWorld );
 		return;
 	}
 	const bool systemMenuActive = guiSystem != NULL &&

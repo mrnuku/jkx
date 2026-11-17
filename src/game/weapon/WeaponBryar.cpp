@@ -3,38 +3,38 @@
 #include "WeaponBryar.h"
 
 
-CLASS_DECLARATION( rvWeapon, rvWeaponJKXBryar )
+CLASS_DECLARATION( rvWeapon, jkxWeaponBryar )
 END_CLASS
 
-CLASS_STATES_DECLARATION( rvWeaponJKXBryar )
-STATE( "Raise", rvWeaponJKXBryar::State_Raise )
-STATE( "Lower", rvWeaponJKXBryar::State_Lower )
-STATE( "Idle", rvWeaponJKXBryar::State_Idle )
+CLASS_STATES_DECLARATION( jkxWeaponBryar )
+STATE( "Raise", jkxWeaponBryar::State_Raise )
+STATE( "Lower", jkxWeaponBryar::State_Lower )
+STATE( "Idle", jkxWeaponBryar::State_Idle )
 END_CLASS_STATES
 
-void rvWeaponJKXBryar::Spawn( ) {
+void jkxWeaponBryar::Spawn( ) {
 	SetState( "Raise", 0 );
 }
 
-void rvWeaponJKXBryar::CancelCharge( ) {
+void jkxWeaponBryar::CancelCharge( ) {
 	if ( chargeStart >= 0 ) {
 		StopSound( SND_CHANNEL_ITEM, false );
 		chargeStart = -1;
 	}
 }
 
-void rvWeaponJKXBryar::CleanupWeapon( ) {
+void jkxWeaponBryar::CleanupWeapon( ) {
 	CancelCharge( );
 }
 
-void rvWeaponJKXBryar::Save( idSaveGame *savefile ) const {
+void jkxWeaponBryar::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( nextAttackTime );
 	savefile->WriteInt( chargeStart );
 	savefile->WriteBool( requireAltRelease );
 	savefile->WriteBool( shotAnimating );
 }
 
-void rvWeaponJKXBryar::Restore( idRestoreGame *savefile ) {
+void jkxWeaponBryar::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( nextAttackTime );
 	savefile->ReadInt( chargeStart );
 	savefile->ReadBool( requireAltRelease );
@@ -42,7 +42,7 @@ void rvWeaponJKXBryar::Restore( idRestoreGame *savefile ) {
 	resumeCharge = chargeStart >= 0;
 }
 
-void rvWeaponJKXBryar::FireShot( bool alternate, int charge, float impactCharge ) {
+void jkxWeaponBryar::FireShot( bool alternate, int charge, float impactCharge ) {
 	// The projectile carries visual charge separately from its stepped damage.
 	AttackWithAmmoCost( alternate, 1, 0.0f, 0.0f, float( charge ), charge, true, impactCharge );
 	nextAttackTime = gameLocal.time + 400;
@@ -51,7 +51,7 @@ void rvWeaponJKXBryar::FireShot( bool alternate, int charge, float impactCharge 
 	shotAnimating = true;
 }
 
-stateResult_t rvWeaponJKXBryar::State_Raise( const stateParms_t &parms ) {
+stateResult_t jkxWeaponBryar::State_Raise( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		SetStatus( WP_RISING );
 		PlayAnim( ANIMCHANNEL_ALL, "raise", parms.blendFrames );
@@ -68,7 +68,7 @@ stateResult_t rvWeaponJKXBryar::State_Raise( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
-stateResult_t rvWeaponJKXBryar::State_Lower( const stateParms_t &parms ) {
+stateResult_t jkxWeaponBryar::State_Lower( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		CancelCharge( );
 		shotAnimating = false;
@@ -90,7 +90,7 @@ stateResult_t rvWeaponJKXBryar::State_Lower( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
-stateResult_t rvWeaponJKXBryar::State_Idle( const stateParms_t &parms ) {
+stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		SetStatus( WP_READY );
 		PlayCycle( ANIMCHANNEL_ALL, "idle", parms.blendFrames );
@@ -101,7 +101,7 @@ stateResult_t rvWeaponJKXBryar::State_Idle( const stateParms_t &parms ) {
 		return SRESULT_DONE;
 	}
 	bool alternate = false;
-	if ( owner == NULL || !owner->GetJKXHeldWeaponInput( alternate ) ) {
+	if ( owner == NULL || !owner->GetHeldWeaponInput( alternate ) ) {
 		CancelCharge( );
 		resumeCharge	  = false;
 		requireAltRelease = alternate;

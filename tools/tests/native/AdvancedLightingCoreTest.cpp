@@ -2,7 +2,7 @@
 //
 
 #include "src/renderer/AdvancedLightingCore.h"
-#include "src/renderer/JKXLightGroups.h"
+#include "src/renderer/LightGroups.h"
 #include "src/renderer/LightGridCpuSample.h"
 
 #include <cstdio>
@@ -106,35 +106,31 @@ static void TestCpuLightGridSample( ) {
 
 int main() {
 	TestCpuLightGridSample( );
-	const jkxLightGroup_t surface  = JKXClassifyLight( "Lights/JK2/test/JKX_SURFACE_LIGHT_12" );
-	const jkxLightGroup_t subgroup = JKXClassifyLight( "lights/jk2/test/jkx_sublight_fit" );
-	Check( surface == JKX_LIGHT_SURFACE && subgroup == JKX_LIGHT_SUBGROUP &&
-			   JKXClassifyLight( "lights/defaultProjectedLight" ) == JKX_LIGHT_UNTAGGED &&
-			   JKXClassifyLight( "lights/jk2/test/jkx_sublight_fit_extra" ) == JKX_LIGHT_UNTAGGED,
+	const lightGroup_t surface	= ClassifyLight( "Lights/JK2/test/JKX_SURFACE_LIGHT_12" );
+	const lightGroup_t subgroup = ClassifyLight( "lights/jk2/test/sublight_fit" );
+	Check( surface == LIGHT_SURFACE && subgroup == LIGHT_SUBGROUP &&
+			   ClassifyLight( "lights/defaultProjectedLight" ) == LIGHT_UNTAGGED &&
+			   ClassifyLight( "lights/jk2/test/sublight_fit_extra" ) == LIGHT_UNTAGGED,
 		   "JKX material tag classification changed" );
-	Check( JKXLightVisible( surface, true, true, false, false ) &&
-			   !JKXLightVisible( subgroup, true, true, false, false ) &&
-			   !JKXLightVisible( JKX_LIGHT_UNTAGGED, true, false, true, false ) &&
-			   JKXLightVisible( subgroup, false, false, false, true ),
+	Check( LightVisible( surface, true, true, false, false ) && !LightVisible( subgroup, true, true, false, false ) &&
+			   !LightVisible( LIGHT_UNTAGGED, true, false, true, false ) &&
+			   LightVisible( subgroup, false, false, false, true ),
 		   "live light groups or probe-capture bypass changed" );
-	const jkxLightGroup_t sky = JKXClassifyLight( "lights/jk2/sky_fixture/jkx_surface_light_sky" );
-	Check( sky == JKX_LIGHT_SURFACE && JKXLightVisible( sky, true, false, false, false ) &&
-			   !JKXLightVisible( sky, false, true, false, false ) &&
-			   JKXLightVisible( sky, false, false, false, true ) &&
-			   JKXClassifyLight( "textures/jk2/sky_fixture/sun" ) == JKX_LIGHT_UNTAGGED,
+	const lightGroup_t sky = ClassifyLight( "lights/jk2/sky_fixture/surface_light_sky" );
+	Check( sky == LIGHT_SURFACE && LightVisible( sky, true, false, false, false ) &&
+			   !LightVisible( sky, false, true, false, false ) && LightVisible( sky, false, false, false, true ) &&
+			   ClassifyLight( "textures/jk2/sky_fixture/sun" ) == LIGHT_UNTAGGED,
 		   "parallel sky fill must use the surface light toggle independently of authored sun" );
-	const jkxLightGroup_t direct = JKXClassifyLight( "lights/jk2/test/jkx_live_direct" );
-	Check( direct == JKX_LIGHT_LIVE_DIRECT &&
-			   JKXClassifyLight( "lights/jk2/test/jkx_live_direct_extra" ) == JKX_LIGHT_UNTAGGED &&
-			   JKXLightVisible( direct, false, true, false, false ) &&
-			   !JKXLightVisible( direct, true, false, true, false ) &&
-			   !JKXLightVisible( direct, true, true, true, true ) &&
-			   JKXLightVisible( direct, false, false, false, false, true ) &&
-			   !JKXLightVisible( direct, false, false, false, true, true ),
+	const lightGroup_t direct = ClassifyLight( "lights/jk2/test/live_direct" );
+	Check( direct == LIGHT_LIVE_DIRECT && ClassifyLight( "lights/jk2/test/live_direct_extra" ) == LIGHT_UNTAGGED &&
+			   LightVisible( direct, false, true, false, false ) && !LightVisible( direct, true, false, true, false ) &&
+			   !LightVisible( direct, true, true, true, true ) &&
+			   LightVisible( direct, false, false, false, false, true ) &&
+			   !LightVisible( direct, false, false, false, true, true ),
 		   "direct-only lights honor runtime groups and sweeps but never enter a grid capture" );
-	const jkxLightGroup_t bakePoint = JKXClassifyLight( "lights/jk2/test/jkx_bake_point" );
-	Check( bakePoint == JKX_LIGHT_BAKE_POINT && !JKXLightVisible( bakePoint, true, true, true, false ) &&
-			   JKXLightVisible( bakePoint, false, false, false, true ),
+	const lightGroup_t bakePoint = ClassifyLight( "lights/jk2/test/bake_point" );
+	Check( bakePoint == LIGHT_BAKE_POINT && !LightVisible( bakePoint, true, true, true, false ) &&
+			   LightVisible( bakePoint, false, false, false, true ),
 		   "bake-only point light escaped its capture phase" );
 	advancedLightingTransaction_t transaction;
 	AdvancedLightingCore_Begin( transaction, true, 7, 2, 1, 4 );

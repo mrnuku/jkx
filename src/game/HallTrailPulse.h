@@ -1,8 +1,8 @@
 #pragma once
 
-class idJKXHallTrailPulse : public idEntity {
+class jkxHallTrailPulse : public idEntity {
 public:
-	CLASS_PROTOTYPE( idJKXHallTrailPulse );
+	CLASS_PROTOTYPE( jkxHallTrailPulse );
 
 	void Start( idEntity *source, const idVec3 &origin, const idVec3 &heading );
 	bool BelongsTo( const idEntity *source ) const;

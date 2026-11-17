@@ -1,8 +1,8 @@
 #pragma once
 
-class idTarget_JKXRelay : public idTarget {
+class jkxRelay : public idTarget {
 public:
-	CLASS_PROTOTYPE( idTarget_JKXRelay );
+	CLASS_PROTOTYPE( jkxRelay );
 
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;

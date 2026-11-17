@@ -732,10 +732,10 @@ static bool IsLightSweepNpc( const idEntity *entity ) {
 	return entity->IsType( idActor::GetClassType( ) ) && !entity->IsType( idPlayer::GetClassType( ) );
 }
 
-static void Cmd_JKXPrepareLightSweep_f( const idCmdArgs &args ) {
+static void Cmd_PrepareLightSweep_f( const idCmdArgs &args ) {
 	if ( gameLocal.GetLocalPlayer( ) == NULL || gameLocal.isMultiplayer || !gameLocal.CheatsOk( false ) ||
 		 gameLocal.world == NULL ||
-		 ( gameLocal.world->spawnArgs.GetString( "jkx_title" )[ 0 ] == '\0' &&
+		 ( gameLocal.world->spawnArgs.GetString( "title" )[ 0 ] == '\0' &&
 		   idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) != 0 ) ) {
 		return;
 	}
@@ -751,8 +751,8 @@ static void Cmd_JKXPrepareLightSweep_f( const idCmdArgs &args ) {
 		}
 		const bool npc		  = IsLightSweepNpc( entity );
 		const bool projectile = entity->IsType( idProjectile::GetClassType( ) );
-		const bool spawner	  = entity->IsType( rvSpawner::GetClassType( ) ) ||
-								entity->IsType( idTarget_JKXCinematicSpawner::GetClassType( ) );
+		const bool spawner =
+			entity->IsType( rvSpawner::GetClassType( ) ) || entity->IsType( jkxCinematicSpawner::GetClassType( ) );
 		bool	   attachment = false;
 		for ( const idEntity *parent = entity->GetBindMaster( ); parent != NULL; parent = parent->GetBindMaster( ) ) {
 			if ( IsLightSweepNpc( parent ) ) {
@@ -943,7 +943,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 			const idStr slotKey		 = va( "def_weapon%d", slot );
 			const int	existingSlot = player.GetWeaponIndex( weaponName );
 			if ( ( selectedWeapon == NULL || idStr::Icmp( selectedWeapon, weaponName ) == 0 ) &&
-				 idStr::Icmpn( player.spawnArgs.GetString( slotKey ), "weapon_jkx_", 11 ) != 0 &&
+				 idStr::Icmpn( player.spawnArgs.GetString( slotKey ), "weapon_", 11 ) != 0 &&
 				 idStr::Icmp( player.spawnArgs.GetString( va( "def_weapon%d", existingSlot ) ), weaponName ) != 0 &&
 				 gameLocal.FindEntityDef( weaponName, false ) != NULL ) {
 				player.spawnArgs.Set( slotKey, weaponName );
@@ -951,7 +951,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		}
 		for ( int slot = 0; slot < MAX_WEAPONS; ++slot ) {
 			const char *weaponName = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
-			if ( idStr::Icmpn( weaponName, "weapon_jkx_", 11 ) != 0 ||
+			if ( idStr::Icmpn( weaponName, "weapon_", 11 ) != 0 ||
 				 ( selectedWeapon != NULL && idStr::Icmp( weaponName, selectedWeapon ) != 0 ) ) {
 				continue;
 			}
@@ -961,12 +961,11 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 			}
 			player.inventory.weapons |= 1u << slot;
 			player.spawnArgs.SetBool( va( "weapon%d_cycle", slot ), true );
-			if ( idStr::Icmp( weaponName, "weapon_jkx_detpack" ) == 0 ) {
+			if ( idStr::Icmp( weaponName, "weapon_detpack" ) == 0 ) {
 				player.spawnArgs.SetBool( va( "weapon%d_allowempty", slot ), true );
 			}
-			if ( idStr::Icmp( weaponName, "weapon_jkx_saber" ) == 0 &&
-				 player.spawnArgs.GetInt( "jkx_saber_offense" ) == 0 ) {
-				player.spawnArgs.SetInt( "jkx_saber_offense", 1 );
+			if ( idStr::Icmp( weaponName, "weapon_saber" ) == 0 && player.spawnArgs.GetInt( "saber_offense" ) == 0 ) {
+				player.spawnArgs.SetInt( "saber_offense", 1 );
 			}
 			grantedWeapon = true;
 		}
@@ -984,24 +983,24 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		player.inventory.armor = explicitAmount ? amount : player.inventory.maxHealth;
 	}
 	if ( force ) {
-		player.spawnArgs.SetInt( "jkx_force_energy", 100 );
-		player.spawnArgs.SetInt( "jkx_saber_throw", 3 );
+		player.spawnArgs.SetInt( "force_energy", 100 );
+		player.spawnArgs.SetInt( "saber_throw", 3 );
 	}
 	if ( ammo ) {
 		// Retail Outcast ext_data/weapons.dat (assets2.pk3) ammo maxima.
 		player.inventory.ammo[ rvWeapon::GetAmmoIndexForName( "ammo_blaster" ) ]		= 300;
 		player.inventory.ammo[ rvWeapon::GetAmmoIndexForName( "ammo_rocketlauncher" ) ] = 10;
-		player.spawnArgs.SetInt( "jkx_ammo_powercell", 300 );
-		player.spawnArgs.SetInt( "jkx_ammo_metal_bolts", 400 );
-		player.spawnArgs.SetInt( "jkx_ammo_thermal", 10 );
-		player.spawnArgs.SetInt( "jkx_ammo_tripmine", 5 );
-		player.spawnArgs.SetInt( "jkx_ammo_detpack", 5 );
+		player.spawnArgs.SetInt( "ammo_powercell", 300 );
+		player.spawnArgs.SetInt( "ammo_metal_bolts", 400 );
+		player.spawnArgs.SetInt( "ammo_thermal", 10 );
+		player.spawnArgs.SetInt( "ammo_tripmine", 5 );
+		player.spawnArgs.SetInt( "ammo_detpack", 5 );
 	}
 	if ( batteries ) {
-		player.spawnArgs.SetInt( "jkx_battery_charge", explicitAmount ? amount : 2500 );
+		player.spawnArgs.SetInt( "battery_charge", explicitAmount ? amount : 2500 );
 	}
 	if ( items ) {
-		const idDict *bacta = gameLocal.FindEntityDefDict( "jkx_bacta", false );
+		const idDict *bacta = gameLocal.FindEntityDefDict( "bacta", false );
 		if ( bacta != NULL ) {
 			idDict attributes;
 			for ( const idKeyValue *kv = bacta->MatchPrefix( "inv_" ); kv != NULL;
@@ -1010,7 +1009,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 			}
 			int count = 0;
 			for ( int i = 0; i < player.inventory.items.Num( ); ++i ) {
-				count += player.inventory.items[ i ]->GetBool( "inv_jkx_bacta" ) ? 1 : 0;
+				count += player.inventory.items[ i ]->GetBool( "inv_bacta" ) ? 1 : 0;
 			}
 			for ( ; count < 5; ++count ) {
 				player.GiveInventoryItem( &attributes, false );
@@ -1166,17 +1165,17 @@ void GiveStuffToPlayer( idPlayer* player, const char* name, const char* value )
 
 static void Cmd_UseBacta_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( player == NULL || player->health <= 0 || gameLocal.inCinematic || gameLocal.IsJKXCinematicSkipRunning( ) ||
+	if ( player == NULL || player->health <= 0 || gameLocal.inCinematic || gameLocal.IsCinematicSkipRunning( ) ||
 		 !idPlayer::UsesJK2MovementBounds( ) ) {
 		return;
 	}
 	idDict *item = player->FindInventoryItem( "#str_981113" );
-	if ( item == NULL || !item->GetBool( "inv_jkx_bacta" ) || !player->Give( "health", "25" ) ) {
+	if ( item == NULL || !item->GetBool( "inv_bacta" ) || !player->Give( "health", "25" ) ) {
 		return;
 	}
 	player->RemoveInventoryItem( item );
 	const int			 sample = 1 + gameLocal.random.RandomInt( 4 );
-	const idSoundShader *sound	= declManager->FindSound( va( "sound/jk2/jkx_bacta_heal%d", sample ) );
+	const idSoundShader *sound	= declManager->FindSound( va( "sound/jk2/bacta_heal%d", sample ) );
 	player->StartSoundShader( sound, SND_CHANNEL_ITEM, 0, false, NULL );
 }
 
@@ -5057,22 +5056,22 @@ Let the system know about all of our commands
 so it can perform tab completion
 =================
 */
-static void Cmd_JKXForceBinding_f( const idCmdArgs &args ) {
+static void Cmd_ForceBinding_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player == NULL ) {
 		return;
 	}
 	const char *command = args.Argv( 0 );
-	if ( idStr::Icmp( command, "jkx_force" ) == 0 ) {
+	if ( idStr::Icmp( command, "force" ) == 0 ) {
 		if ( args.Argc( ) > 2 ) {
-			gameLocal.Printf( "usage: jkx_force [power]\n" );
+			gameLocal.Printf( "usage: force [power]\n" );
 			return;
 		}
 		player->UseJK2ForceBinding( args.Argv( 1 ) );
-	} else if ( idStr::Icmp( command, "jkx_forceStop" ) == 0 ) {
+	} else if ( idStr::Icmp( command, "forceStop" ) == 0 ) {
 		player->ReleaseJK2ForceBinding( );
 	} else {
-		player->CycleJK2ForceSelection( idStr::Icmp( command, "jkx_forcePrev" ) == 0 );
+		player->CycleJK2ForceSelection( idStr::Icmp( command, "forcePrev" ) == 0 );
 	}
 }
 
@@ -5084,8 +5083,8 @@ static void Cmd_OpenQ4AFBodyProbe_f( const idCmdArgs &args ) {
 	}
 	idEntity *entity = gameLocal.FindEntity( args.Argv( 1 ) );
 	if ( entity == NULL || !entity->IsType( idActor::Type ) || entity->health > 0 ||
-		 !entity->spawnArgs.GetBool( "jkx_af_probe" ) ) {
-		gameLocal.Warning( "AF body probe requires a dead isolated actor with jkx_af_probe enabled" );
+		 !entity->spawnArgs.GetBool( "af_probe" ) ) {
+		gameLocal.Warning( "AF body probe requires a dead isolated actor with af_probe enabled" );
 		return;
 	}
 	idActor		 *actor	  = static_cast<idActor *>( entity );
@@ -5145,11 +5144,10 @@ static void Cmd_OpenQ4AFBodyProbe_f( const idCmdArgs &args ) {
 }
 
 void idGameLocal::InitConsoleCommands( void ) {
-	cmdSystem->AddCommand( "jkx_force", Cmd_JKXForceBinding_f, CMD_FL_GAME, "use a JK2 Force power" );
-	cmdSystem->AddCommand( "jkx_forceStop", Cmd_JKXForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );
-	cmdSystem->AddCommand( "jkx_forceNext", Cmd_JKXForceBinding_f, CMD_FL_GAME,
-						   "select the next unlocked JK2 Force power" );
-	cmdSystem->AddCommand( "jkx_forcePrev", Cmd_JKXForceBinding_f, CMD_FL_GAME,
+	cmdSystem->AddCommand( "force", Cmd_ForceBinding_f, CMD_FL_GAME, "use a JK2 Force power" );
+	cmdSystem->AddCommand( "forceStop", Cmd_ForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );
+	cmdSystem->AddCommand( "forceNext", Cmd_ForceBinding_f, CMD_FL_GAME, "select the next unlocked JK2 Force power" );
+	cmdSystem->AddCommand( "forcePrev", Cmd_ForceBinding_f, CMD_FL_GAME,
 						   "select the previous unlocked JK2 Force power" );
 	// RAVEN BEGIN
 	// jscott: typeinfo gone - didn't work, it was unfinished
@@ -5206,7 +5204,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "openq4_viewReport",	Cmd_OpenQ4ViewReport_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"prints the local player's view, field of view and god mode for headless tests" );
 	cmdSystem->AddCommand( "remove",				Cmd_Remove_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"removes an entity", idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand(
-		"jkxPrepareLightSweep", Cmd_JKXPrepareLightSweep_f, CMD_FL_GAME | CMD_FL_CHEAT,
+		"jkxPrepareLightSweep", Cmd_PrepareLightSweep_f, CMD_FL_GAME | CMD_FL_CHEAT,
 		"remove NPCs, attachments, spawners and projectiles, then freeze this JKX diagnostic session" );
 	cmdSystem->AddCommand( "killMonsters",			Cmd_KillMonsters_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"removes all monsters" );
 	cmdSystem->AddCommand( "killMoveables",			Cmd_KillMovables_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"removes all moveables" );

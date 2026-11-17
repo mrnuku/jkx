@@ -26,7 +26,7 @@ public:
 	bool			Play						( void );
 	void			Stop						( bool destroyParticles = false );			
 	void			Restart						( void );
-	void RetireJKXFuelPulses( );
+	void RetireFuelPulses( );
 
 	void			Attenuate					( float attenuation );
 			
@@ -54,7 +54,7 @@ protected:
 private:
 
 	void			Event_Activate		( idEntity *activator );
-	void Event_JKXFuelPulse( );
+	void Event_FuelPulse( );
 	void			Event_LookAtTarget	( void );
 	void			Event_EarthQuake	( float requiresLOS );
 	

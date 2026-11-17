@@ -19,7 +19,7 @@ MEMBER = re.compile(r"maps/([a-z0-9_]+)\.bsp")
 MAPS = Path("jkx/maps/q3convert")
 MULTIPLAYER_PREFIXES = ("ffa_", "duel_", "ctf_")
 BATCH_END = "JKX_OFFLINE_MAP_END"
-WARNING = re.compile(r"(?i)warning:.*q3Convert:|\berror:|\bfatal:|\bleaked\b|exceeds|unsupported")
+WARNING = re.compile(r"(?i)warning:.*jkxQ3Convert:|\berror:|\bfatal:|\bleaked\b|exceeds|unsupported")
 PROC_WORLD_AREA = re.compile(r'^model\s*\{\s*/\* name = \*/\s*"_area(\d+)"')
 COMPILED_ONE_AREA = re.compile(r"(?m)^\s*1 areas[ \t]*$")
 
@@ -276,7 +276,7 @@ def main() -> None:
                     raise ValueError(f"Retail BSP changed since the first conversion: {name}")
                 for root in (runtime, q4, profile):
                     verify_empty_slots(root, entry["stem"])
-            commands = [(name, f'q3Convert scene {cfg_path(inputs / (entry["stem"] + ".bsp"))} '
+            commands = [(name, f'jkxQ3Convert scene {cfg_path(inputs / (entry["stem"] + ".bsp"))} '
                                f'0 {entry["stem"]} {cfg_path(retail)} "inline-world"') for name, entry in batch]
             label = f"{label_prefix}-{index:02d}"
             results = run_batch(run, profile, label, commands)

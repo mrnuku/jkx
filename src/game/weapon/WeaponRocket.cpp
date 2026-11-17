@@ -5,28 +5,28 @@
 #include "WeaponE11.h"
 
 
-CLASS_DECLARATION( rvWeaponJKXE11, rvWeaponJKXRocket )
+CLASS_DECLARATION( jkxWeaponE11, jkxWeaponRocket )
 END_CLASS
 
-rvWeaponJKXE11::fireProfile_t rvWeaponJKXRocket::FireProfile( bool alternate ) const {
+jkxWeaponE11::fireProfile_t jkxWeaponRocket::FireProfile( bool alternate ) const {
 	// Retail ext_data/weapons.dat, WP_ROCKET_LAUNCHER.
 	return alternate ? fireProfile_t{ 0.0f, 1000, 1 } : fireProfile_t{ 0.0f, 600, 1 };
 }
 
-void rvWeaponJKXRocket::Save( idSaveGame *savefile ) const {
+void jkxWeaponRocket::Save( idSaveGame *savefile ) const {
 	lockTarget.Save( savefile );
 	savefile->WriteInt( lockMsec );
 	savefile->WriteInt( lockSeenTime );
 }
 
-void rvWeaponJKXRocket::Restore( idRestoreGame *savefile ) {
+void jkxWeaponRocket::Restore( idRestoreGame *savefile ) {
 	lockTarget.Restore( savefile );
 	savefile->ReadInt( lockMsec );
 	savefile->ReadInt( lockSeenTime );
 	lockMsec = idMath::ClampInt( 0, LOCK_FULL_MSEC, lockMsec );
 }
 
-bool rvWeaponJKXRocket::IsLockCandidate( const idEntity *target ) const {
+bool jkxWeaponRocket::IsLockCandidate( const idEntity *target ) const {
 	if ( target == NULL || target == owner || target->health <= 0 || target->fl.notarget || target->IsHidden( ) ||
 		 !target->IsType( idActor::GetClassType( ) ) ) {
 		return false;
@@ -34,15 +34,15 @@ bool rvWeaponJKXRocket::IsLockCandidate( const idEntity *target ) const {
 	return static_cast<const idActor *>( target )->team != owner->team;
 }
 
-void rvWeaponJKXRocket::ClearLock( ) {
+void jkxWeaponRocket::ClearLock( ) {
 	lockTarget	 = NULL;
 	lockMsec	 = 0;
 	lockSeenTime = 0;
 }
 
-void rvWeaponJKXRocket::UpdateLock( ) {
+void jkxWeaponRocket::UpdateLock( ) {
 	bool alternate = false;
-	if ( owner == NULL || wfl.disabled || IsHidden( ) || !IsReady( ) || !owner->GetJKXHeldWeaponInput( alternate ) ) {
+	if ( owner == NULL || wfl.disabled || IsHidden( ) || !IsReady( ) || !owner->GetHeldWeaponInput( alternate ) ) {
 		ClearLock( );
 		return;
 	}
@@ -73,15 +73,15 @@ void rvWeaponJKXRocket::UpdateLock( ) {
 	lockSeenTime = gameLocal.time;
 }
 
-void rvWeaponJKXRocket::Think( ) {
+void jkxWeaponRocket::Think( ) {
 	if ( gameLocal.isNewFrame ) {
 		UpdateLock( );
 	}
-	rvWeaponJKXE11::Think( );
+	jkxWeaponE11::Think( );
 }
 
-void rvWeaponJKXRocket::OnLaunchProjectile( idProjectile *projectile ) {
-	rvWeaponJKXE11::OnLaunchProjectile( projectile );
+void jkxWeaponRocket::OnLaunchProjectile( idProjectile *projectile ) {
+	jkxWeaponE11::OnLaunchProjectile( projectile );
 	if ( projectile == NULL ) {
 		return;
 	}

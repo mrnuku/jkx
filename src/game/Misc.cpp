@@ -68,18 +68,17 @@ idPlayerStart::idPlayerStart( void ) {
 }
 
 void idPlayerStart::Event_ActivateSpawnTargets( idEntity *activator ) {
-	const char *target = spawnArgs.GetString( "jkx_spawn_target" );
+	const char *target = spawnArgs.GetString( "spawn_target" );
 	if ( target[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		ActivateTargets( activator );
 		return;
 	}
-	if ( activator == NULL || activator != gameLocal.GetLocalPlayer( ) ||
-		 spawnArgs.GetBool( "jkx_spawn_target_fired" ) ) {
+	if ( activator == NULL || activator != gameLocal.GetLocalPlayer( ) || spawnArgs.GetBool( "spawn_target_fired" ) ) {
 		return;
 	}
-	spawnArgs.SetBool( "jkx_spawn_target_fired", true );
-	ActivateJKXNamedTargets( target, GetName( ), activator );
+	spawnArgs.SetBool( "spawn_target_fired", true );
+	ActivateNamedTargets( target, GetName( ), activator );
 }
 
 /*
@@ -627,12 +626,12 @@ void idDamagable::Spawn( void ) {
 
 // RAVEN BEGIN
 // bdube: turn take damage off if it has no health
-	fl.takedamage = health > 0 && !spawnArgs.GetBool( "jkx_unlock_damage_on_use" );
+	fl.takedamage = health > 0 && !spawnArgs.GetBool( "unlock_damage_on_use" );
 	// RAVEN END
 
 	keepContents = spawnArgs.GetBool( "KeepContents" );
 
-	if ( spawnArgs.GetBool( "jkx_shot_switch" ) || spawnArgs.GetBool( "jkx_shot_only" ) ) {
+	if ( spawnArgs.GetBool( "shot_switch" ) || spawnArgs.GetBool( "shot_only" ) ) {
 		GetPhysics( )->SetContents( CONTENTS_PROJECTILECLIP | CONTENTS_RENDERMODEL );
 	} else if ( keepContents ) {
 		// do nothing, keep the contents from the model
@@ -647,41 +646,40 @@ idDamagable::BecomeBroken
 ================
 */
 void idDamagable::BecomeBroken( idEntity *activator ) {
-	if ( spawnArgs.GetBool( "jkx_breakable" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
-		if ( spawnArgs.GetBool( "jkx_broken" ) ) {
+	if ( spawnArgs.GetBool( "breakable" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		if ( spawnArgs.GetBool( "broken" ) ) {
 			return;
 		}
-		spawnArgs.SetBool( "jkx_broken", true );
-		if ( spawnArgs.GetString( "snd_jkx_break" )[ 0 ] != '\0' ) {
-			StartSound( "snd_jkx_break", SND_CHANNEL_ANY, 0, false, NULL );
+		spawnArgs.SetBool( "broken", true );
+		if ( spawnArgs.GetString( "snd_break" )[ 0 ] != '\0' ) {
+			StartSound( "snd_break", SND_CHANNEL_ANY, 0, false, NULL );
 		}
 		const idVec3 breakCenter = GetPhysics( )->GetAbsBounds( ).GetCenter( );
-		if ( spawnArgs.GetString( "fx_jkx_break" )[ 0 ] != '\0' ) {
+		if ( spawnArgs.GetString( "fx_break" )[ 0 ] != '\0' ) {
 			idVec3 direction = activator != NULL ? breakCenter - activator->GetPhysics( )->GetOrigin( )
 												 : -GetPhysics( )->GetGravityNormal( );
 			if ( direction.Normalize( ) == 0.0f ) {
 				direction.Set( 0.0f, 0.0f, 1.0f );
 			}
-			gameLocal.PlayEffect( spawnArgs, "fx_jkx_break", breakCenter, direction.ToMat3( ), false, vec3_origin,
-								  true );
+			gameLocal.PlayEffect( spawnArgs, "fx_break", breakCenter, direction.ToMat3( ), false, vec3_origin, true );
 		}
 		fl.takedamage = false;
 		idVec3 splashOrigin				= GetPhysics( )->GetOrigin( );
 		splashOrigin.z					= breakCenter.z;
-		const idStr				 splash = spawnArgs.GetString( "jkx_breakable_splash" );
+		const idStr				 splash = spawnArgs.GetString( "breakable_splash" );
 		idEntityPtr<idDamagable> self( this );
 		GetPhysics( )->SetContents( 0 );
 		GetPhysics( )->DisableClip( );
-		const char *wreck = spawnArgs.GetString( "jkx_broken_model" );
+		const char *wreck = spawnArgs.GetString( "broken_model" );
 		if ( wreck[ 0 ] != '\0' ) {
 			SetModel( wreck );
 		} else {
 			Hide( );
 		}
-		const char *target = spawnArgs.GetString( "jkx_source_target" );
+		const char *target = spawnArgs.GetString( "source_target" );
 		if ( target[ 0 ] != '\0' ) {
-			ActivateJKXNamedTargets( target, GetName( ), activator );
+			ActivateNamedTargets( target, GetName( ), activator );
 		}
 		if ( !splash.IsEmpty( ) && self.GetEntity( ) != NULL ) {
 			gameLocal.RadiusDamage( splashOrigin, this, this, this, this, splash.c_str( ) );
@@ -784,9 +782,9 @@ void idDamagable::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 
 
 	const int previousHealth = health;
 	idEntity::Damage ( inflictor, attacker, dir, damageDefName, damageScale, location );
-	const char *painTarget = spawnArgs.GetString( "jkx_paintarget" );
+	const char *painTarget = spawnArgs.GetString( "paintarget" );
 	if ( health > 0 && health < previousHealth && painTarget[ 0 ] != '\0' ) {
-		ActivateJKXNamedTargets( painTarget, GetName( ), attacker );
+		ActivateNamedTargets( painTarget, GetName( ), attacker );
 	}
 
 	// Force a stage update so impact effects will be correct
@@ -1017,11 +1015,11 @@ idDamagable::Event_BecomeBroken
 ================
 */
 void idDamagable::Event_BecomeBroken( idEntity *activator ) {
-	if ( spawnArgs.GetBool( "jkx_unlock_damage_on_use" ) ) {
-		fl.takedamage = health > 0 && !spawnArgs.GetBool( "jkx_broken" );
+	if ( spawnArgs.GetBool( "unlock_damage_on_use" ) ) {
+		fl.takedamage = health > 0 && !spawnArgs.GetBool( "broken" );
 		return;
 	}
-	if ( spawnArgs.GetBool( "jkx_shot_switch" ) ) {
+	if ( spawnArgs.GetBool( "shot_switch" ) ) {
 		return;
 	}
 	BecomeBroken( activator );
@@ -2417,7 +2415,7 @@ idStaticEntity::idStaticEntity
 ===============
 */
 idStaticEntity::idStaticEntity( void ) {
-	jkxUsableFiring = false;
+	usableFiring = false;
 	spawnTime = 0;
 	active = false;
 	fadeFrom.Set( 1, 1, 1, 1 );
@@ -2521,7 +2519,7 @@ void idStaticEntity::Spawn( void ) {
 	hidden = spawnArgs.GetBool( "hide" );
 	keepContents = spawnArgs.GetBool( "KeepContents" );
 
-	if ( spawnArgs.GetBool( "jkx_toggle_actor_clip" ) ) {
+	if ( spawnArgs.GetBool( "toggle_actor_clip" ) ) {
 		GetPhysics( )->SetContents( hidden ? 0 : CONTENTS_PLAYERCLIP | CONTENTS_MONSTERCLIP );
 	} else if ( keepContents ) {
 		// do nothing, keep the contents from the model
@@ -2629,7 +2627,7 @@ idStaticEntity::Show
 void idStaticEntity::Show( void ) {
 	MccLandingSyncBorkedLiftToElevator( this );
 	idEntity::Show();
-	if ( spawnArgs.GetBool( "jkx_toggle_actor_clip" ) ) {
+	if ( spawnArgs.GetBool( "toggle_actor_clip" ) ) {
 		GetPhysics( )->SetContents( CONTENTS_PLAYERCLIP | CONTENTS_MONSTERCLIP );
 	} else if ( spawnArgs.GetBool( "solid" ) ) {
 		GetPhysics()->SetContents( CONTENTS_SOLID );
@@ -2642,9 +2640,9 @@ idStaticEntity::Event_Activate
 ================
 */
 void idStaticEntity::Event_Activate( idEntity *activator ) {
-	const char *alternate = spawnArgs.GetString( "model_jkx_alternate" );
+	const char *alternate = spawnArgs.GetString( "model_alternate" );
 	if ( alternate[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		// Native entity saves already persist the current render model.
 		const bool usingAlternate =
 			renderEntity.hModel != NULL && idStr::Icmp( renderEntity.hModel->Name( ), alternate ) == 0;
@@ -2656,15 +2654,15 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 		SetModel( next );
 		return;
 	}
-	const char *securityKey = spawnArgs.GetString( "jkx_security_key" );
+	const char *securityKey = spawnArgs.GetString( "security_key" );
 	if ( securityKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
-		if ( !fl.usable || spawnArgs.GetBool( "jkx_inactive" ) || activator == NULL ||
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		if ( !fl.usable || spawnArgs.GetBool( "inactive" ) || activator == NULL ||
 			 !activator->IsType( idPlayer::Type ) ) {
 			return;
 		}
 		idPlayer   *player		  = static_cast<idPlayer *>( activator );
-		const char *inventoryName = spawnArgs.GetString( "jkx_security_inventory_name" );
+		const char *inventoryName = spawnArgs.GetString( "security_inventory_name" );
 		idDict	   *item		  = inventoryName[ 0 ] != '\0' ? player->FindInventoryItem( inventoryName ) : NULL;
 		if ( item == NULL ) {
 			StartSound( "snd_fail", SND_CHANNEL_ANY, 0, false, NULL );
@@ -2673,16 +2671,16 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 		fl.usable = false;
 		player->RemoveInventoryItem( item );
 		StartSound( "snd_pass", SND_CHANNEL_ANY, 0, false, NULL );
-		ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), player );
+		ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), player );
 		return;
 	}
-	if ( spawnArgs.GetBool( "jkx_player_use_brush" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
-		const int cooldown = spawnArgs.GetInt( "jkx_use_cooldown_ms" );
+	if ( spawnArgs.GetBool( "player_use_brush" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		const int cooldown = spawnArgs.GetInt( "use_cooldown_ms" );
 		if ( cooldown > 0 ) {
-			if ( !IsHidden( ) && gameLocal.time >= spawnArgs.GetInt( "jkx_use_ready_at" ) ) {
-				spawnArgs.SetInt( "jkx_use_ready_at", gameLocal.time + cooldown );
-				ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), activator );
+			if ( !IsHidden( ) && gameLocal.time >= spawnArgs.GetInt( "use_ready_at" ) ) {
+				spawnArgs.SetInt( "use_ready_at", gameLocal.time + cooldown );
+				ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), activator );
 			}
 			return;
 		}
@@ -2691,15 +2689,15 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 			return;
 		}
 		Hide( );
-		const char *target = spawnArgs.GetString( "jkx_source_target" );
+		const char *target = spawnArgs.GetString( "source_target" );
 		if ( target[ 0 ] != '\0' ) {
-			ActivateJKXNamedTargets( target, GetName( ), activator );
+			ActivateNamedTargets( target, GetName( ), activator );
 		}
 		return;
 	}
-	if ( spawnArgs.GetBool( "jkx_toggle_brush_output" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
-		if ( jkxUsableFiring ) {
+	if ( spawnArgs.GetBool( "toggle_brush_output" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		if ( usableFiring ) {
 			return;
 		}
 		if ( IsHidden( ) ) {
@@ -2708,39 +2706,39 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 		}
 		Hide( );
 		idEntityPtr<idStaticEntity> self( this );
-		jkxUsableFiring = true;
-		ActivateJKXNamedTargets( spawnArgs.GetString( "jkx_source_target" ), GetName( ), activator );
+		usableFiring = true;
+		ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), activator );
 		idStaticEntity *remaining = self.GetEntity( );
 		if ( remaining != NULL ) {
-			remaining->jkxUsableFiring = false;
+			remaining->usableFiring = false;
 		}
 		return;
 	}
-	const char *visibilityGroup = spawnArgs.GetString( "jkx_visibility_group" );
+	const char *visibilityGroup = spawnArgs.GetString( "visibility_group" );
 	if ( visibilityGroup[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		for ( idEntity *other = gameLocal.spawnedEntities.Next( ); other != NULL; other = other->spawnNode.Next( ) ) {
 			if ( other != this &&
-				 idStr::Cmp( other->spawnArgs.GetString( "jkx_visibility_group" ), visibilityGroup ) == 0 ) {
+				 idStr::Cmp( other->spawnArgs.GetString( "visibility_group" ), visibilityGroup ) == 0 ) {
 				other->Hide( );
 			}
 		}
 		Show( );
 		return;
 	}
-	const int endFrame = spawnArgs.GetInt( "jkx_anim_end" );
-	if ( spawnArgs.GetBool( "jkx_shader_frames" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) == 0 ) {
-		if ( jkxUsableFiring ) {
+	const int endFrame = spawnArgs.GetInt( "anim_end" );
+	if ( spawnArgs.GetBool( "shader_frames" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
+		if ( usableFiring ) {
 			return;
 		}
-		const char *callback = spawnArgs.GetString( "jkx_function" );
+		const char *callback = spawnArgs.GetString( "function" );
 		if ( callback[ 0 ] != '\0' ) {
-			const function_t *function = FindJKXTargetScript( callback, *this );
+			const function_t *function = FindTargetScript( callback, *this );
 			if ( function == NULL ) {
 				return;
 			}
-			StartJKXTargetScript( function, this, callback, *this );
+			StartTargetScript( function, this, callback, *this );
 		}
 		const bool manual = endFrame > 0 && renderEntity.shaderParms[ 8 ] != 0.0f;
 		const bool solid  = !IsHidden( );
@@ -2752,14 +2750,14 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 		} else {
 			Show( );
 		}
-		const char *target = spawnArgs.GetString( "jkx_source_target" );
+		const char *target = spawnArgs.GetString( "source_target" );
 		if ( ( manual || solid ) && target[ 0 ] != '\0' ) {
 			idEntityPtr<idStaticEntity> self( this );
-			jkxUsableFiring = true;
-			ActivateJKXNamedTargets( target, GetName( ), activator );
+			usableFiring = true;
+			ActivateNamedTargets( target, GetName( ), activator );
 			idStaticEntity *remaining = self.GetEntity( );
 			if ( remaining != NULL ) {
-				remaining->jkxUsableFiring = false;
+				remaining->usableFiring = false;
 			}
 		}
 		return;
@@ -3566,7 +3564,7 @@ idBeam::Think
 void idBeam::Think( void ) {
 	idBeam *masterEnt;
 
-	if ( !IsHidden( ) && !target.GetEntity( ) && !spawnArgs.GetBool( "jkx_external_beam_target" ) ) {
+	if ( !IsHidden( ) && !target.GetEntity( ) && !spawnArgs.GetBool( "external_beam_target" ) ) {
 		// hide if our target is removed
 		Hide();
 	}

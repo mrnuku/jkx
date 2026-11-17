@@ -5,13 +5,13 @@
 #include "WeaponEmplaced.h"
 
 
-CLASS_DECLARATION( rvVehicleStatic, rvJKXEmplaced )
-EVENT( EV_Activate, rvJKXEmplaced::Event_Mount )
+CLASS_DECLARATION( rvVehicleStatic, jkxEmplaced )
+EVENT( EV_Activate, jkxEmplaced::Event_Mount )
 END_CLASS
 
-void rvJKXEmplaced::Spawn( ) {
+void jkxEmplaced::Spawn( ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "jkx_title" ), "jk2" ) != 0 ) {
+		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
@@ -20,8 +20,8 @@ void rvJKXEmplaced::Spawn( ) {
 		return;
 	}
 	rvVehiclePosition *seat = GetPosition( 0 );
-	seat->mDriverJoint		= animator.GetJointHandle( spawnArgs.GetString( "jkx_seat_bone" ) );
-	if ( seat->mDriverJoint == INVALID_JOINT || !spawnArgs.GetVector( "jkx_seat_offset", NULL, seat->mDriverOffset ) ) {
+	seat->mDriverJoint		= animator.GetJointHandle( spawnArgs.GetString( "seat_bone" ) );
+	if ( seat->mDriverJoint == INVALID_JOINT || !spawnArgs.GetVector( "seat_offset", NULL, seat->mDriverOffset ) ) {
 		gameLocal.Error( "JKX: mounted gun '%s' has no converted seat", GetName( ) );
 		return;
 	}
@@ -35,28 +35,28 @@ void rvJKXEmplaced::Spawn( ) {
 	idVec3 neutralForward;
 	idMat3 neutralSwivel;
 	if ( !animator.GetJointTransform( seat->mDriverJoint, gameLocal.time, neutralOrigin, neutralSwivel ) ||
-		 !JKXEmplacedMuzzleRay( *this, 0, neutralOrigin, neutralForward ) ) {
+		 !EmplacedMuzzleRay( *this, 0, neutralOrigin, neutralForward ) ) {
 		gameLocal.Error( "JKX: mounted gun '%s' has no converted aim basis", GetName( ) );
 		return;
 	}
-	spawnArgs.SetMatrix( "jkx_emplaced_rest_swivel", neutralSwivel );
-	spawnArgs.SetVector( "jkx_emplaced_rest_forward", neutralForward * GetPhysics( )->GetAxis( ).Transpose( ) );
-	spawnArgs.SetAngles( "jkx_emplaced_start_aim", GetPhysics( )->GetAxis( ).ToAngles( ) );
+	spawnArgs.SetMatrix( "emplaced_rest_swivel", neutralSwivel );
+	spawnArgs.SetVector( "emplaced_rest_forward", neutralForward * GetPhysics( )->GetAxis( ).Transpose( ) );
+	spawnArgs.SetAngles( "emplaced_start_aim", GetPhysics( )->GetAxis( ).ToAngles( ) );
 	GetPhysics( )->SetClipBox( idBounds( idVec3( -30, -30, -5 ), idVec3( 30, 30, 60 ) ), 1 );
 	GetPhysics( )->SetContents( CONTENTS_BODY | CONTENTS_RENDERMODEL );
 	fl.usable	  = true;
-	fl.takedamage = health > 0 && spawnArgs.GetBool( "jkx_emplaced_vulnerable" );
-	SetJKXPowered( !spawnArgs.GetBool( "jkx_inactive" ) );
+	fl.takedamage = health > 0 && spawnArgs.GetBool( "emplaced_vulnerable" );
+	SetPowered( !spawnArgs.GetBool( "inactive" ) );
 }
 
-void rvJKXEmplaced::SetJKXPowered( bool powered ) {
-	spawnArgs.SetBool( "jkx_inactive", !powered );
+void jkxEmplaced::SetPowered( bool powered ) {
+	spawnArgs.SetBool( "inactive", !powered );
 	SetShaderParm( 10, powered && health > 0 ? 0.0f : 1.0f );
 }
 
-int rvJKXEmplaced::AddDriver( int position, idActor *driver ) {
+int jkxEmplaced::AddDriver( int position, idActor *driver ) {
 	if ( position != 0 || driver == NULL || driver != gameLocal.GetLocalPlayer( ) || driver->health <= 0 ||
-		 health <= 0 || spawnArgs.GetBool( "jkx_inactive" ) ) {
+		 health <= 0 || spawnArgs.GetBool( "inactive" ) ) {
 		return -1;
 	}
 	const int added = rvVehicleStatic::AddDriver( position, driver );
@@ -71,22 +71,22 @@ int rvJKXEmplaced::AddDriver( int position, idActor *driver ) {
 			driverAnimator->ClearAllAnims( gameLocal.time, 0 );
 			driverAnimator->CycleAnim( ANIMCHANNEL_ALL, sit, gameLocal.time, 0 );
 		}
-		static_cast<idPlayer *>( driver )->SetViewAngles( spawnArgs.GetAngles( "jkx_emplaced_start_aim", "0 0 0" ) );
+		static_cast<idPlayer *>( driver )->SetViewAngles( spawnArgs.GetAngles( "emplaced_start_aim", "0 0 0" ) );
 	}
 	return added;
 }
 
-void rvJKXEmplaced::SetInput( int position, const usercmd_t &cmd, const idAngles &angles ) {
+void jkxEmplaced::SetInput( int position, const usercmd_t &cmd, const idAngles &angles ) {
 	const rvVehiclePosition *seat = GetPosition( position );
 	if ( !seat->fl.inputValid || seat->mInputAngles != angles ) {
 		// Raven applies yaw to the chair and pitch to its authored swivel.
-		const idVec3 neutralForward = spawnArgs.GetVector( "jkx_emplaced_rest_forward", "1 0 0" );
+		const idVec3 neutralForward = spawnArgs.GetVector( "emplaced_rest_forward", "1 0 0" );
 		const float	 neutralYaw		= neutralForward.ToYaw( );
 		const idMat3 chairAxis		= idAngles( 0.0f, angles.yaw - neutralYaw, 0.0f ).ToMat3( );
 		SetAxis( chairAxis );
 		const idMat3 modelAim	   = angles.ToMat3( ) * chairAxis.Transpose( );
 		const idMat3 neutralAim	   = neutralForward.ToMat3( );
-		const idMat3 neutralSwivel = spawnArgs.GetMatrix( "jkx_emplaced_rest_swivel" );
+		const idMat3 neutralSwivel = spawnArgs.GetMatrix( "emplaced_rest_swivel" );
 		animator.SetJointAxis( seat->mDriverJoint, JOINTMOD_WORLD_OVERRIDE,
 							   neutralSwivel * ( neutralAim.Transpose( ) * modelAim ) );
 		animator.ForceUpdate( );
@@ -95,7 +95,7 @@ void rvJKXEmplaced::SetInput( int position, const usercmd_t &cmd, const idAngles
 	rvVehicleStatic::SetInput( position, cmd, angles );
 }
 
-void rvJKXEmplaced::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
+void jkxEmplaced::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	const rvVehiclePosition *seat = GetPosition( position );
 	if ( !GetJointWorldTransform( seat->mDriverJoint, gameLocal.time, origin, axis ) ) {
 		rvVehicleStatic::GetEyePosition( position, origin, axis );
@@ -104,7 +104,7 @@ void rvJKXEmplaced::GetEyePosition( int position, idVec3 &origin, idMat3 &axis )
 	origin += seat->mDriverOffset * axis;
 	const idMat3 aim = seat->fl.inputValid ? seat->mInputAngles.ToMat3( ) : GetPhysics( )->GetAxis( );
 	idMat3		 seatTag;
-	if ( spawnArgs.GetMatrix( "jkx_seat_axis", NULL, seatTag ) ) {
+	if ( spawnArgs.GetMatrix( "seat_axis", NULL, seatTag ) ) {
 		const idMat3 seatWorld = seatTag * axis;
 		origin -= seatWorld[ 1 ] * 20.0f + seatWorld[ 2 ] * 35.0f;
 	} else {
@@ -114,14 +114,14 @@ void rvJKXEmplaced::GetEyePosition( int position, idVec3 &origin, idMat3 &axis )
 	axis = aim;
 }
 
-bool rvJKXEmplaced::GetNominalShotRay( idVec3 &origin, idVec3 &forward ) {
+bool jkxEmplaced::GetNominalShotRay( idVec3 &origin, idVec3 &forward ) {
 	rvVehicleWeapon *active = GetPosition( 0 )->GetActiveWeapon( );
-	return active != NULL && active->IsType( rvWeaponJKXEmplaced::Type ) &&
-		   static_cast<rvWeaponJKXEmplaced *>( active )->GetNominalShotRay( origin, forward );
+	return active != NULL && active->IsType( jkxWeaponEmplaced::Type ) &&
+		   static_cast<jkxWeaponEmplaced *>( active )->GetNominalShotRay( origin, forward );
 }
 
-void rvJKXEmplaced::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
-							float damageScale, int location ) {
+void jkxEmplaced::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+						  float damageScale, int location ) {
 	if ( !fl.takedamage ) {
 		return;
 	}
@@ -133,7 +133,7 @@ void rvJKXEmplaced::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 	idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 }
 
-void rvJKXEmplaced::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+void jkxEmplaced::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	fl.takedamage = false;
 	SetShaderParm( 10, 1.0f );
 	idActor *driver = GetPosition( 0 )->GetDriver( );
@@ -145,7 +145,7 @@ void rvJKXEmplaced::Killed( idEntity *inflictor, idEntity *attacker, int damage,
 	rvVehicleStatic::Killed( inflictor, attacker, damage, dir, location );
 }
 
-void rvJKXEmplaced::Event_Mount( idEntity *activator ) {
+void jkxEmplaced::Event_Mount( idEntity *activator ) {
 	if ( activator != NULL && activator == gameLocal.GetLocalPlayer( ) ) {
 		static_cast<idPlayer *>( activator )->EnterVehicle( this );
 	}

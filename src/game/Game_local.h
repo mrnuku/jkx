@@ -511,11 +511,11 @@ public:
 	int						cinematicMaxSkipTime;	// time to end cinematic when skipping.  there's a possibility of an infinite loop if the map isn't set up right.
 	bool					inCinematic;			// game is playing cinematic (player controls frozen)
 	bool					skipCinematic;
-	idEntityPtr<idEntity>	jkxCinematicSkipRunner;
-	int						jkxCinematicScopeSerial = 0;
-	int						jkxCinematicActiveScope = 0;
-	bool					jkxCinematicCameraOwned = false;
-	int						jkxCinematicSkipThread	= 0;
+	idEntityPtr<idEntity>	cinematicSkipRunner;
+	int						cinematicScopeSerial = 0;
+	int						cinematicActiveScope = 0;
+	bool					cinematicCameraOwned = false;
+	int						cinematicSkipThread	 = 0;
 
 	// are kept up to date with changes to serverInfo
 	int						framenum;
@@ -893,8 +893,8 @@ public:
 	void					SetCamera( idCamera *cam );
 	idCamera *				GetCamera( void ) const;
 	bool					SkipCinematic( void );
-	bool RegisterJKXCinematicSkip( const char *sourceScript, idThread &thread );
-	bool IsJKXCinematicSkipRunning( ) const;
+	bool RegisterCinematicSkip( const char *sourceScript, idThread &thread );
+	bool IsCinematicSkipRunning( ) const;
 
 	// RAVEN BEGIN
 	// jscott: for portal skies
@@ -912,8 +912,8 @@ public:
 							// returns the master entity of a trace.  for example, if the trace entity is the player's head, it will return the player.
 	idEntity *				GetTraceEntity( const trace_t &trace ) const;
 
-	int JKXRadiusDamagePoints( const idVec3 &origin, const idEntity *traceOwner, idEntity &victim, float radius,
-							   int maximum, idVec3 &push );
+	int RadiusDamagePoints( const idVec3 &origin, const idEntity *traceOwner, idEntity &victim, float radius,
+							int maximum, idVec3 &push );
 	static void				ArgCompletion_EntityName( const idCmdArgs &args, void(*callback)( const char *s ) );
 	idEntity *				FindTraceEntity( idVec3 start, idVec3 end, const idTypeInfo &c, const idEntity *skip ) const;
 	static void				ArgCompletion_AIName( const idCmdArgs &args, void(*callback)( const char *s ) );

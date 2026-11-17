@@ -2,7 +2,7 @@
 #include "Q3Icarus.h"
 #include "Q3Roff.h"
 #include "../../framework/GameDirPolicy.h"
-#include "../../framework/JKXMovieTransport.h"
+#include "../../framework/MovieTransport.h"
 #include "../../idlib/Endian.h"
 #include <cmath>
 
@@ -805,7 +805,7 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 	const int	byteOffset	= instruction.offset;
 	const char *returnValue = taskBody ? " 0" : "";
 	const int	written		= idStr::snPrintf( line, sizeof( line ),
-											   "\tstring jkxParm%d = owner.getKey( \"jkx_source_parm%d\" );\n"
+											   "\tstring jkxParm%d = owner.getKey( \"source_parm%d\" );\n"
 											   "\tif ( jkxParm%d == \"\" ) { return%s; }\n",
 											   byteOffset, slot, byteOffset, returnValue );
 	if ( written < 0 || written >= int( sizeof( line ) ) ) {
@@ -857,9 +857,9 @@ static bool FormatActorCallbackClear( const icarusView_t &script, const icarusIn
 	}
 	const char *key = NULL;
 	if ( AsciiEqual( field, "set_painscript" ) ) {
-		key = "jkx_actor_pain_function";
+		key = "actor_pain_function";
 	} else if ( AsciiEqual( field, "set_angerscript" ) ) {
-		key = "jkx_anger_function";
+		key = "anger_function";
 	}
 	if ( key == NULL ) {
 		return false;
@@ -1060,7 +1060,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			if ( !ScriptText( text ) || text[ 0 ] == '\0' ) {
 				return false;
 			}
-			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetEnemy( \"%s\" ) ) { return%s; }\n", text,
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.setNamedEnemy( \"%s\" ) ) { return%s; }\n", text,
 							 taskBody ? " 0" : "" );
 			return true;
 		}
@@ -1077,7 +1077,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				if ( !ScriptText( text ) || text[ 0 ] == '\0' ) {
 					return false;
 				}
-				idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetLeader( \"%s\" ) ) { return%s; }\n", text,
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.setNamedLeader( \"%s\" ) ) { return%s; }\n", text,
 								 taskBody ? " 0" : "" );
 				return true;
 			}
@@ -1405,7 +1405,7 @@ static bool FormatTimedBodyAnimation( const icarusView_t &script, const icarusIn
 		return false;
 	}
 	idStr::snPrintf( line, sizeof( line ),
-					 "\tif ( !owner.jkxPlayAnim( \"%s\" ) || !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", %d ) ) "
+					 "\tif ( !owner.playBodyAnim( \"%s\" ) || !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", %d ) ) "
 					 "{ return%s; }\n",
 					 clip, milliseconds, taskBody ? " 0" : "" );
 	offset = hold.nextOffset;
@@ -1428,7 +1428,7 @@ static bool FormatAnimation( const icarusView_t &script, const icarusInstruction
 	idStr::snPrintf( line, sizeof( line ),
 					 "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n"
 					 "\twhile ( !!owner && !owner.scriptedDone() ) { sys.waitFrame(); }\n",
-					 upperClip != NULL ? "jkxPlayUpperAnim" : "jkxPlayAnim", clip, taskBody ? " 0" : "" );
+					 upperClip != NULL ? "jkxPlayUpperAnim" : "playBodyAnim", clip, taskBody ? " 0" : "" );
 	return true;
 }
 
@@ -1827,9 +1827,9 @@ static bool FormatMusicStateSet( const icarusView_t &script, const icarusInstruc
 		return false;
 	}
 	idStr::snPrintf( line, sizeof( line ),
-					 "\tentity jkxMusic%d = sys.getEntity( \"jkx_music_controller\" );\n"
+					 "\tentity jkxMusic%d = sys.getEntity( \"music_controller\" );\n"
 					 "\tif ( !jkxMusic%d ) { sys.println( \"JKX_MUSIC_CONTROLLER_MISSING at %d\" ); return%s; }\n"
-					 "\tjkxMusic%d.setKey( \"jkx_music_request\", \"%s\" );\n",
+					 "\tjkxMusic%d.setKey( \"music_request\", \"%s\" );\n",
 					 instruction.offset, instruction.offset, instruction.offset, taskBody ? " 0" : "",
 					 instruction.offset, policy );
 	return true;
@@ -1900,7 +1900,7 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 			return false;
 		}
 		idStr::snPrintf( line, sizeof( line ),
-						 "\tentity jkxMusic%d = sys.getEntity( \"jkx_music_controller\" );\n"
+						 "\tentity jkxMusic%d = sys.getEntity( \"music_controller\" );\n"
 						 "\tif ( !jkxMusic%d ) { sys.println( \"JKX_MUSIC_CONTROLLER_MISSING at %d\" ); return%s; }\n"
 						 "\tif ( jkxIcarusMusicState( jkxMusic%d ) %s \"%s\" ) {\n",
 						 instruction.offset, instruction.offset, instruction.offset, taskBody ? " 0" : "",
@@ -1941,7 +1941,7 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 	// Keep it outside the map's user-defined float-variable namespace.
 	if ( AsciiEqual( args[ 2 ].Text( ), "set_use_cp_nearest" ) ) {
 		const char *const comparisons[] = { ">", "<", "==", "!=" };
-		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.getFloatKey( \"jkx_cover_nearest\" ) %s %s ) {\n",
+		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.getFloatKey( \"cover_nearest\" ) %s %s ) {\n",
 						 comparisons[ args[ 3 ].type - TK_GREATER_THAN ], number );
 		return true;
 	}
@@ -2134,7 +2134,7 @@ static bool FormatParameterNavGoal( const icarusView_t &script, const icarusInst
 	const int written = idStr::snPrintf(
 		line, sizeof( line ),
 		"\tif ( !owner ) { return%s; }\n"
-		"\tstring jkxNavGoal%d = owner.getKey( \"jkx_source_parm%d\" );\n"
+		"\tstring jkxNavGoal%d = owner.getKey( \"source_parm%d\" );\n"
 		"\tif ( jkxNavGoal%d == \"\" || !jkxIcarusWaitForNavGoal( owner, jkxNavGoal%d ) ) { return%s; }\n",
 		taskBody ? " 0" : "", offset, parameter, offset, offset, taskBody ? " 0" : "" );
 	return written > 0 && written < int( sizeof( line ) );
@@ -2328,8 +2328,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( !owner.jkxInsertLoopClear( \"%s\", \"%s:%d\" ) ) { return%s; }\n", block.name,
 								 stem, block.offset, taskBody ? " 0" : "" );
 			} else {
-				idStr::snPrintf( line, sizeof( line ),
-								 "\towner.%s( \"%s\", \"jkx_icarus_%s_affect_%d\", \"%s:%d\" );\n",
+				idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\", \"icarus_%s_affect_%d\", \"%s:%d\" );\n",
 								 block.insertPresentation ? "jkxInsertAffect" : "jkxAffect", block.name, stem,
 								 block.offset, stem, block.offset );
 			}
@@ -2356,7 +2355,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				const char *failureValue = taskBody ? " 0" : "";
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !owner ) { return%s; }\n"
-								 "\tjkxNavGoal%d = owner.getKey( \"jkx_source_parm%d\" );\n"
+								 "\tjkxNavGoal%d = owner.getKey( \"source_parm%d\" );\n"
 								 "\tif ( jkxNavGoal%d == \"\" ) { return%s; }\n"
 								 "\tjkxNavStatus%d = owner.jkxStartNavGoal( jkxNavGoal%d );\n"
 								 "\tif ( jkxNavStatus%d < 0 ) { return%s; }\n",
@@ -2371,25 +2370,24 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				// A named WAIT joins the native movement without starting it again.
 			} else if ( voiceOnly ) {
 				idStr::snPrintf( line, sizeof( line ),
-								 "\tjkxVoiceEnd%d = sys.getTime() + jkx_icarus_%s_task_%d( owner, 0 );\n",
-								 taskBlock.offset, stem, taskBlock.offset );
+								 "\tjkxVoiceEnd%d = sys.getTime() + icarus_%s_task_%d( owner, 0 );\n", taskBlock.offset,
+								 stem, taskBlock.offset );
 				// Let the ordinary WAIT path consume both adjacent and delayed joins.
 			} else if ( joined ) {
 				if ( clip != NULL ) {
-					idStr::snPrintf(
-						line, sizeof( line ),
-						"\tif ( !jkx_icarus_%s_task_%d( owner, 1 ) ) { return; }\n\tjkxAnimThread%d = 0;\n", stem,
-						taskBlock.offset, taskBlock.offset );
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tif ( !icarus_%s_task_%d( owner, 1 ) ) { return; }\n\tjkxAnimThread%d = 0;\n",
+									 stem, taskBlock.offset, taskBlock.offset );
 				} else {
-					idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner, 1 ) ) { return; }\n",
+					idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 1 ) ) { return; }\n",
 									 stem, taskBlock.offset );
 				}
 				offset = wait.nextOffset;
 			} else if ( IsSingleRoffTask( script, taskBlock, blocks, count ) ) {
-				idStr::snPrintf( line, sizeof( line ), "\tif ( !jkx_icarus_%s_task_%d( owner, 0 ) ) { return; }\n",
-								 stem, taskBlock.offset );
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return; }\n", stem,
+								 taskBlock.offset );
 			} else if ( IsVoiceThenLoopTask( script, taskBlock ) ) {
-				idStr::snPrintf( line, sizeof( line ), "\tthread jkx_icarus_%s_task_%d( owner, 1 );\n", stem,
+				idStr::snPrintf( line, sizeof( line ), "\tthread icarus_%s_task_%d( owner, 1 );\n", stem,
 								 taskBlock.offset );
 			} else {
 				icarusInstruction_t hold;
@@ -2404,8 +2402,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					offset = hold.nextOffset;
 				} else {
 					idStr::snPrintf( line, sizeof( line ),
-									 "\tjkxAnimThread%d = thread jkx_icarus_%s_task_%d( owner, 1 );\n",
-									 taskBlock.offset, stem, taskBlock.offset );
+									 "\tjkxAnimThread%d = thread icarus_%s_task_%d( owner, 1 );\n", taskBlock.offset,
+									 stem, taskBlock.offset );
 				}
 			}
 		} else if ( instruction.opcode == ID_PLAY ) {
@@ -2682,8 +2680,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					return false;
 				}
 				const char *event = instruction.opcode == ID_USE
-										? "jkxUse"
-										: ( instruction.opcode == ID_KILL ? "jkxKill" : "jkxRemove" );
+										? "useNamedTarget"
+										: ( instruction.opcode == ID_KILL ? "jkxKill" : "removeNamedTarget" );
 				idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\", \"%s:%d\" );\n", event, member.Text( ),
 								 stem, instruction.offset );
 			} else {
@@ -2781,7 +2779,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_LOOP_SOUND_EVENT\n#define JKX_NATIVE_LOOP_SOUND_EVENT\n"
 					   "scriptEvent float jkxLoopSound( string sample );\n#endif\n"
 					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
-					   "scriptEvent void jkxUse( string target, string source );\n#endif\n"
+					   "scriptEvent void useNamedTarget( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_MOVER_EVENT\n#define JKX_NATIVE_MOVER_EVENT\n"
 					   "scriptEvent float jkxMoveToTag( string tag, float seconds );\n"
 					   "scriptEvent float jkxRotateMover( vector milliDegrees, float seconds );\n"
@@ -2796,7 +2794,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_USE_SCRIPT_EVENT\n#define JKX_NATIVE_USE_SCRIPT_EVENT\n"
 					   "scriptEvent float jkxSetUseScript( float selection );\n#endif\n"
 					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
-					   "scriptEvent void jkxRemove( string target, string source );\n#endif\n"
+					   "scriptEvent void removeNamedTarget( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_KILL_EVENT\n#define JKX_NATIVE_KILL_EVENT\n"
 					   "scriptEvent void jkxKill( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"
@@ -2809,26 +2807,26 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_TRIGGER_INACTIVE\n#define JKX_NATIVE_TRIGGER_INACTIVE\n"
 					   "scriptEvent float jkxSetTriggerInactive( float inactive );\n#endif\n"
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
-					   "scriptEvent float jkxSetEnemy( string target );\n"
+					   "scriptEvent float setNamedEnemy( string target );\n"
 					   "scriptEvent float jkxSetActor( string field, float value );\n"
-					   "scriptEvent float jkxSetLeader( string target );\n"
+					   "scriptEvent float setNamedLeader( string target );\n"
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
 					   "#ifndef JKX_NATIVE_TAGGED_ORIGIN\n#define JKX_NATIVE_TAGGED_ORIGIN\n"
 					   "float jkxIcarusSetTaggedOrigin( entity owner, string tag ) {\n"
 					   "\tentity marker = sys.getEntity( \"q3_ref_tag_\" + tag );\n"
-					   "\tif ( !owner || !marker || !marker.getFloatKey( \"jkx_ref_tag\" ) ) {\n"
+					   "\tif ( !owner || !marker || !marker.getFloatKey( \"ref_tag\" ) ) {\n"
 					   "\t\tsys.println( \"JKX_TAGGED_ORIGIN_INVALID: \" + tag );\n"
 					   "\t\treturn 0;\n\t}\n"
 					   "\towner.setOrigin( marker.getOrigin() - '0 0 24' );\n"
 					   "\treturn 1;\n}\n#endif\n"
 					   "#ifndef JKX_NATIVE_ANIM_EVENT\n#define JKX_NATIVE_ANIM_EVENT\n"
-					   "scriptEvent float jkxPlayAnim( string clip );\n"
+					   "scriptEvent float playBodyAnim( string clip );\n"
 					   "scriptEvent float jkxPlayUpperAnim( string clip );\n"
 					   "scriptEvent float jkxHoldAnim();\n"
 					   "scriptEvent float jkxHoldUpperAnim();\n"
 					   "scriptEvent float scriptedDone();\n"
 					   "void jkxIcarusPlayAndHold( entity actor, string clip ) {\n"
-					   "\tif ( !actor || !actor.jkxPlayAnim( clip ) ) { return; }\n"
+					   "\tif ( !actor || !actor.playBodyAnim( clip ) ) { return; }\n"
 					   "\twhile ( !!actor && !actor.scriptedDone() ) { sys.waitFrame(); }\n"
 					   "\tif ( !!actor ) { actor.jkxHoldAnim(); }\n"
 					   "}\n#endif\n"
@@ -2850,13 +2848,13 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			 file,
 			 "#ifndef JKX_NATIVE_MUSIC_STATE\n#define JKX_NATIVE_MUSIC_STATE\n"
 			 "string jkxIcarusMusicState( entity score ) {\n"
-			 "\tstring requested = score.getKey( \"jkx_music_request\" );\n"
+			 "\tstring requested = score.getKey( \"music_request\" );\n"
 			 "\tif ( requested == \"DM_EXPLORE\" || requested == \"dm_explore\" ) { return \"DM_EXPLORE\"; }\n"
 			 "\tif ( requested == \"DM_ACTION\" || requested == \"dm_action\" ) { return \"DM_ACTION\"; }\n"
 			 "\tif ( requested == \"DM_SILENCE\" || requested == \"dm_silence\" ) { return \"DM_SILENCE\"; }\n"
 			 "\tif ( requested == \"DM_BOSS\" || requested == \"dm_boss\" ) { return \"DM_BOSS\"; }\n"
 			 "\tif ( requested == \"DM_DEATH\" || requested == \"dm_death\" ) { return \"DM_DEATH\"; }\n"
-			 "\tstring state = score.getKey( \"jkx_music_state\" );\n"
+			 "\tstring state = score.getKey( \"music_state\" );\n"
 			 "\tif ( state == \"action\" ) { return \"DM_ACTION\"; }\n"
 			 "\tif ( state == \"silence\" ) { return \"DM_SILENCE\"; }\n"
 			 "\tif ( state == \"death\" || state == \"dead_silence\" ) { return \"DM_DEATH\"; }\n"
@@ -2918,7 +2916,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			continue;
 		}
 		const bool task = block.opcode == ID_TASK;
-		idStr::snPrintf( line, sizeof( line ), "%s jkx_icarus_%s_%s_%d( entity owner%s ) {\n", task ? "float" : "void",
+		idStr::snPrintf( line, sizeof( line ), "%s icarus_%s_%s_%d( entity owner%s ) {\n", task ? "float" : "void",
 						 stem, task ? "task" : "affect", block.offset, task ? ", float jkxWaitVoice" : "" );
 		if ( !ScriptWrite( file, line, result ) ||
 			 !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, block.begin, block.end, false,
@@ -2926,7 +2924,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			return false;
 		}
 	}
-	idStr::snPrintf( line, sizeof( line ), "void jkx_icarus_%s( entity owner ) {\n", stem );
+	idStr::snPrintf( line, sizeof( line ), "void icarus_%s( entity owner ) {\n", stem );
 	return ScriptWrite( file, line, result ) &&
 		   WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, icarusView_t::FIRST_INSTRUCTION,
 							end, true, false, runs, false, actorPatrol );
@@ -3000,9 +2998,9 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 	char line[ 384 ];
 	idStr::snPrintf( line, sizeof( line ),
 					 "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
-					 "scriptEvent void jkxUse( string target, string source );\n#endif\n"
-					 "void jkx_icarus_runner_%d( entity owner ) {\n"
-					 "\twhile ( !!owner && !owner.getFloatKey( \"jkx_inactive\" ) ) {\n",
+					 "scriptEvent void useNamedTarget( string target, string source );\n#endif\n"
+					 "void icarus_runner_%d( entity owner ) {\n"
+					 "\twhile ( !!owner && !owner.getFloatKey( \"inactive\" ) ) {\n",
 					 runner );
 	if ( !ScriptWrite( file, line, result ) ) {
 		return false;
@@ -3029,7 +3027,7 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 			 WaitSeconds( script, instruction, 0, seconds ) && seconds > 0 ) {
 			idStr::snPrintf( line, sizeof( line ),
 							 "\t\tsys.wait( %.9f );\n"
-							 "\t\tif ( !owner || owner.getFloatKey( \"jkx_inactive\" ) ) { return; }\n",
+							 "\t\tif ( !owner || owner.getFloatKey( \"inactive\" ) ) { return; }\n",
 							 seconds );
 			for ( char *at = line; *at != '\0'; ++at ) {
 				if ( *at == ',' ) {
@@ -3049,7 +3047,7 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 				idStr::snPrintf( line, sizeof( line ), "\t\t// Source target \"%s\" has no receiver.\n",
 								 target.Text( ) );
 			} else {
-				idStr::snPrintf( line, sizeof( line ), "\t\towner.jkxUse( \"%s\", \"runner_%d:%d\" );\n",
+				idStr::snPrintf( line, sizeof( line ), "\t\towner.useNamedTarget( \"%s\", \"runner_%d:%d\" );\n",
 								 target.Text( ), runner, offset );
 			}
 			used = true;

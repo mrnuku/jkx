@@ -139,7 +139,7 @@ public:
 	void				Spawn						( void );
 	virtual void Think( void );
 
-	virtual int JKXChargeStart( ) const {
+	virtual int ChargeStart( ) const {
 		return -1;
 	}
 	virtual void		CleanupWeapon				( void ) {}
@@ -190,11 +190,11 @@ public:
 	void				EndAttack					( void );
 	bool IsReady( void ) const;
 
-	virtual bool ToggleJKXSaber( ) {
+	virtual bool ToggleSaber( ) {
 		return false;
 	}
 
-	virtual bool GuardJKXBolt( ) {
+	virtual bool GuardBolt( ) {
 		return false;
 	}
 	bool				IsReloading					( void ) const;
@@ -318,8 +318,8 @@ public:
 
 	void GetAttackMuzzle( idVec3 &origin, idMat3 &axis );
 	const idMat3 &GetAttackAimAxis( const idMat3 &muzzleAxis ) const;
-	bool JKXUsesMetalBoltAmmo( ) const;
-	const char *JKXReserveKey( int &maximum ) const;
+	bool UsesMetalBoltAmmo( ) const;
+	const char *ReserveKey( int &maximum ) const;
 	bool AttackWithAmmoCost( bool altAttack, int numAttacks, float spread, float fuseOffset, float power, int ammoCost,
 							 bool explicitAltFlash, float impactCharge = 0.0f );
 
@@ -349,15 +349,15 @@ public:
 	} wfl;
 	
 	// joints from models
-	qhandle_t jkxChargeSprite = -1;
-	qhandle_t	  jkxChargeLightHandle	= -1;
-	renderLight_t jkxChargeLight		= { };
-	bool		  jkxChargeLightClipped = false;
-	void ClearJKXChargeLight( );
-	void ClearJKXChargePresentation( );
-	void PresentJKXCharge( );
-	void PresentJKXChargeLight( const idVec3 &muzzle, bool firstPerson, int start, int fullChargeTime,
-								const idVec3 &color );
+	qhandle_t	  chargeSprite		 = -1;
+	qhandle_t	  chargeLightHandle	 = -1;
+	renderLight_t chargeLight		 = { };
+	bool		  chargeLightClipped = false;
+	void ClearChargeLight( );
+	void ClearChargePresentation( );
+	void PresentCharge( );
+	void PresentChargeLight( const idVec3 &muzzle, bool firstPerson, int start, int fullChargeTime,
+							 const idVec3 &color );
 	jointHandle_t					barrelJointView;
 	jointHandle_t					flashJointView;
 	jointHandle_t					ejectJointView;

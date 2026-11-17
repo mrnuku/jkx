@@ -1,8 +1,8 @@
 #pragma once
 
-class idJKXInterrogator : public idAI {
+class jkxInterrogator : public idAI {
 public:
-	CLASS_PROTOTYPE( idJKXInterrogator );
+	CLASS_PROTOTYPE( jkxInterrogator );
 
 	void Spawn( );
 	void Think( ) override;

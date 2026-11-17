@@ -34,6 +34,6 @@ public:
 
 #include "Emplaced.h"
 
-bool JKXEmplacedMuzzleRay( rvVehicle &gun, int barrel, idVec3 &muzzle, idVec3 &forward );
+bool EmplacedMuzzleRay( rvVehicle &gun, int barrel, idVec3 &muzzle, idVec3 &forward );
 
 #endif // __GAME_VEHICLESTATIC_H__

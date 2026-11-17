@@ -57,7 +57,7 @@ private:
 
 };
 
-void JKXStartMapScore( );
+void StartMapScore( );
 
 
 #include "CinematicMusic.h"
