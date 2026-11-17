@@ -11338,10 +11338,16 @@ void idPlayer::UpdateAnimState( ) {
 	} else if ( firing ) {
 		torso = fireClip;
 	} else if ( saber && spawnArgs.GetBool( "jkx_saber_active", "1" ) && physicsObj.HasGroundContacts( ) ) {
-		const int style = cvarSystem->GetCVarInteger( "jkx_saberStyle" );
-		torso			= style == 1 ? "BOTH_SABERFAST_STANCE" : style == 3 ? "BOTH_SABERSLOW_STANCE" : "BOTH_STAND2";
-		if ( idStr::Cmp( legs, "BOTH_STAND1" ) == 0 ) {
-			legs = torso;
+		// JK2's ready saber follows the locomotion clip on both channels.
+		// Kyle uses WALK1; WALK2 is selected for saber-wielding NPCs.
+		if ( idStr::Cmp( legs, "BOTH_RUN2" ) == 0 || idStr::Cmp( legs, "BOTH_WALK1" ) == 0 ) {
+			torso = legs;
+		} else {
+			const int style = cvarSystem->GetCVarInteger( "jkx_saberStyle" );
+			torso = style == 1 ? "BOTH_SABERFAST_STANCE" : style == 3 ? "BOTH_SABERSLOW_STANCE" : "BOTH_STAND2";
+			if ( idStr::Cmp( legs, "BOTH_STAND1" ) == 0 ) {
+				legs = torso;
+			}
 		}
 	} else if ( armed && !saber ) {
 		const bool attackInput = ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) != 0;
@@ -15902,6 +15908,9 @@ bool idPlayer::StartJKXSaberAttackPose( int animation, int blendMsec, bool fullB
 	if ( fullBody ) {
 		legsAnim.Disable( );
 		animator.PlayAnim( ANIMCHANNEL_LEGS, animation, gameLocal.time, blendMsec );
+	} else if ( previousAttack != 0 && legsAnim.Disabled( ) &&
+				animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) == previousAttack ) {
+		legsAnim.Enable( 2 );
 	}
 	return true;
 }

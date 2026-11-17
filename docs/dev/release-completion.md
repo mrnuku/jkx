@@ -4230,12 +4230,15 @@ the separate native-fullscreen 150 FPS floor.
 Converted Kejim NPCs can use their complete retail animation libraries.
 Armed humanoids retain separate ready and relaxed rifle poses, and Kyle
 can use the saber run and directional third-person crouch rolls.
-Kyle's three saber styles now play their own windups, swings and recoveries.
+Kyle uses his original saber walk and run poses. His three saber styles play
+their own windups, swings and recoveries.
 The blade has a soft-edged bright core, a luminous tapered swing trail and a
 wide halo that brightens during swings. The saber tip can cast a short
 horizontal flare when it points toward the camera. Use jkx_saberHaloSize and
 jkx_saberStreakSize to resize each effect. A size of 0 turns that effect off.
 The blade extends and retracts smoothly and follows the hilt during swings.
+Attacking with the saber switched off lights it and starts the swing.
+Standing cuts now move Kyle's whole body. A steep aim uses an overhead cut.
 At full extension, it lights nearby surfaces within 400 units and pulses gently
 to the saber hum. Contact with walls can leave scorch marks and play the
 original Outcast sounds. The saber update changes the
