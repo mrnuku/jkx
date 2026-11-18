@@ -1,4 +1,4 @@
-"""Export and compile the two Kejim maps in a new isolated profile."""
+"""Convert Kejim into an isolated profile or refresh its stable staged runtime."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ MAP_HASHES = {
     "base": "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6",
     "post": "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48",
 }
-MAP_DIR = Path("jkx/maps/q3convert")
+MAP_DIR = Path("jkx/maps/jk2")
 POST_MAP_DIR = Path("jkx/maps/jk2")
 ASSET_NAMESPACE = "jk2"
 COMPILED_SUFFIXES = {"base": (".proc", ".cm", ".aas32"),
@@ -142,7 +142,7 @@ GRID_SUFFIXES = (".lightgrid", ".lightgridpack")
 GRID_PROBE_BUDGET = 8192
 PROC_AREA_COUNT = re.compile(r"interAreaPortals\s*\{\s*/\* numAreas = \*/\s*(\d+)")
 ASSET_BUNDLE_VERSION = 1
-ASSET_DIRECTORIES = ("af", "def", "effects", "env", "guis", "lights", "materials", "models",
+ASSET_DIRECTORIES = ("af", "def", "effects", "env", "guis", "lights", "lipsync", "materials", "models",
                      "scripts", "skins", "sound", "source", "strings", "textures", "video")
 
 
@@ -328,7 +328,7 @@ def campaign_map_dir(kind: str) -> Path:
 def map_slots(root: Path, stem: str) -> list[Path]:
     slots = []
     for game in ("jkx", "baseoq4", "q4base", "q4xbase"):
-        for relative in (MAP_DIR, POST_MAP_DIR):
+        for relative in (MAP_DIR, Path("jkx/maps/q3convert")):
             directory = root / game / relative.relative_to("jkx")
             if directory.is_dir():
                 resolved_root(directory)
@@ -486,8 +486,7 @@ def export_assets(run, game: Path, retail: Path) -> None:
 def scene_arguments(retail: Path, kind: str, source: Path, lighting: str) -> list[str]:
     stem = STEMS[kind]
     command = ["+jkxQ3Convert"]
-    if kind == "post":
-        command.extend(("--namespace", ASSET_NAMESPACE))
+    command.extend(("--namespace", ASSET_NAMESPACE))
     command.extend(("scene", str(source), "0", stem, str(retail)))
     if lighting in ("raycast-all-live", GROUPED_GRID_LIGHTING):
         command.extend(("trim-lights", "8", "64", "surface-lights"))
@@ -557,7 +556,7 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
                                               or '"light_group" "sub"' not in mapped):
         raise ValueError(f"Grouped native scene is missing authored surface or subgroup lights: {kind}")
     if kind == "post":
-        if f'"nextMap" "q3convert/{STEMS["base"]}"' not in mapped:
+        if f'"nextMap" "jk2/{STEMS["base"]}"' not in mapped:
             raise ValueError("Post scene is missing its verified transition to Base")
         radar_movers = {fields.get("source_script_targetname"): fields
                         for fields in native_entities.values() if fields.get("classname") == "func_mover"}
@@ -601,8 +600,7 @@ def fit_surface_lights(run, profile: Path, retail: Path, kind: str, source: Path
     fitted = stem + "_fitted"
     maps = profile / campaign_map_dir(kind)
     command = ["+jkxQ3Convert"]
-    if kind == "post":
-        command.extend(("--namespace", ASSET_NAMESPACE))
+    command.extend(("--namespace", ASSET_NAMESPACE))
     command.extend(("surface-refresh", str(source), stem, fitted, str(retail),
                "trim-depth", "8", "64", "trim-area-sides", "trim-world-triangles", "trim-static-models"))
     if kind == "post":
@@ -678,6 +676,206 @@ def bake_scene_grid(run, profile: Path, kind: str) -> dict:
     return {"settings": settings, "areas": areas, "bakedAreas": baked, "probes": total, "validProbes": valid}
 
 
+
+def refresh_staged(args: argparse.Namespace) -> None:
+    """Rebuild maps in one scratch profile, reusing staged asset directories."""
+    from stage_jkx_runtime import stage
+    from stage_direct_run_game_module import atomic_write_text
+
+    sys.path.insert(0, str(ROOT / "tools/jkx"))
+    from launch_play import CAMPAIGN_ASSET_DIRS, make_directory_link
+
+    runtime = resolved_root(ROOT / "builddir")
+    installed = resolved_root(ROOT / ".install")
+    retail = resolved_root(args.retail_base)
+    q4 = resolved_root(args.q4_basepath)
+    scratch = ROOT / ".tmp/jkx/converter-scratch"
+    scratch.mkdir(parents=True, exist_ok=True)
+    scratch = resolved_root(scratch)
+    game = scratch / "jkx"
+    game.mkdir(exist_ok=True)
+    (game / "logs").mkdir(exist_ok=True)
+    (game / "configs").mkdir(exist_ok=True)
+    cache = resolved_root(ROOT / ".tmp/jkx/runtime-cache")
+    client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
+    require_file(client)
+    manifest_path = installed / "campaign.json"
+    prior_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if (prior_manifest.get("title"), prior_manifest.get("campaign")) != ("jk2", "kejim"):
+        raise ValueError("Staged content does not identify the Kejim campaign")
+    owned_path = scratch / "kejim_refresh_owned.json"
+    if owned_path.exists():
+        previous = json.loads(owned_path.read_text(encoding="utf-8"))
+        for relative, expected in previous.items():
+            target = scratch / relative
+            if target.resolve() != target or not target.is_relative_to(game):
+                raise ValueError(f"Invalid owned converter output: {relative}")
+            if target.exists():
+                if sha256_file(target) != expected:
+                    raise ValueError(f"Owned converter output changed: {target}")
+                target.unlink()
+        owned_path.unlink()
+
+    # The normal installed runtime remains intact until publication. The build
+    # runtime sees shared assets through links, but cannot see the old maps.
+    overlay = scratch / "content"
+    overlay.mkdir(exist_ok=True)
+    overlay_game = overlay / "jkx"
+    overlay_game.mkdir(exist_ok=True)
+    def asset_lookup(source: Path, destination: Path, *, expand: bool = False) -> None:
+        if any(stem in source.name for stem in STEMS.values()):
+            if destination.is_file():
+                if not os.path.samefile(source, destination):
+                    raise ValueError(f"Unexpected scoped converter asset: {destination}")
+                destination.unlink()
+            return
+        if source.is_file():
+            if destination.exists():
+                if not os.path.samefile(source, destination):
+                    raise ValueError(f"Unexpected converter asset file: {destination}")
+            else:
+                os.link(source, destination)
+            return
+        if not expand:
+            if destination.exists() or destination.is_symlink():
+                if destination.resolve() != source.resolve():
+                    raise ValueError(f"Unexpected converter asset link: {destination}")
+            else:
+                make_directory_link(destination, source)
+            return
+        if destination.exists() and destination.resolve() != destination:
+            if destination.resolve() != source.resolve():
+                raise ValueError(f"Unexpected converter asset directory: {destination}")
+            if destination.is_symlink():
+                destination.unlink()
+            else:
+                destination.rmdir()  # Remove this junction, never its target.
+        destination.mkdir(exist_ok=True)
+        for child in source.iterdir():
+            asset_lookup(child, destination / child.name,
+                         expand=child.is_dir() and child.name in ("jk2", "q3convert", "material"))
+
+    asset_lookup(q4 / "q4base", overlay / "q4base")
+    for name in CAMPAIGN_ASSET_DIRS:
+        source = installed / "jkx" / name
+        if name != "maps" and source.is_dir():
+            asset_lookup(source, overlay_game / name, expand=True)
+    for kind, stem in STEMS.items():
+        verify_empty_slots(runtime, stem)
+        for suffix in (".map", ".proc", ".script", *GRID_SUFFIXES):
+            if (game / "maps/jk2" / (stem + suffix)).exists():
+                raise ValueError(f"Unowned scratch output already exists: {stem}{suffix}")
+
+    before = {path.relative_to(scratch).as_posix(): (path.stat().st_size, path.stat().st_mtime_ns)
+              for path in game.rglob("*") if path.is_file()}
+    sources = scratch / "input"
+    sources.mkdir(exist_ok=True)
+    for kind, stem in STEMS.items():
+        path = sources / (stem + ".bsp")
+        if path.exists():
+            if sha256_file(path) != MAP_HASHES[kind]:
+                raise ValueError(f"Unexpected scratch BSP: {path}")
+            path.unlink()
+    lock = ROOT / ".tmp/jkx-kejim-campaign.lock"
+    lock.mkdir()
+    try:
+        def run(label: str, command: list[str]) -> str:
+            label = "refresh-" + label
+            (scratch / (label + "-process.log")).unlink(missing_ok=True)
+            print(f"Kejim refresh phase {label}", flush=True)
+            return native_run(client, runtime, overlay, scratch, cache, label, command, args.timeout)
+
+        preflight = run("filesystem-preflight", ["+dmap"])
+        module = selected_game_module(preflight, runtime)
+        engine_hash = sha256_file(client)
+        module_hash = sha256_file(module)
+        bsps, identity = extract_bsps(retail, sources)
+        grids = {}
+        surfaces = {}
+        for kind in ("base", "post"):
+            export_scene(run, scratch, retail, kind, bsps[kind], args.lighting)
+            compile_scene(run, runtime, scratch, kind)
+            scene = f"jk2/{STEMS[kind]}"
+            checked = run(f"{kind}-load-check", [
+                "+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
+                "+set", "r_useLightGrid", "0", "+devmap", scene,
+                "+waitMsec", "100", "+echo", "KEJIM_LOAD_CHECK_DONE",
+            ])
+            if "ERROR:" in checked or "FATAL:" in checked or "KEJIM_LOAD_CHECK_DONE" not in checked:
+                raise RuntimeError(f"Fresh Kejim script/map failed to initialize: {kind}")
+        # Both scripts must initialize before spending time on any grid bake.
+        for kind in ("base", "post"):
+            if args.lighting != "retained":
+                surfaces[kind] = fit_surface_lights(run, scratch, retail, kind, bsps[kind])
+                compile_scene(run, runtime, scratch, kind, fitted=True)
+            if args.lighting == GROUPED_GRID_LIGHTING:
+                grids[kind] = bake_scene_grid(run, scratch, kind)
+            bsps[kind].unlink()
+        sources.rmdir()
+        if sha256_file(client) != engine_hash or sha256_file(module) != module_hash:
+            raise RuntimeError("Build runtime changed during Kejim conversion")
+        receipts = {}
+        for kind, stem in STEMS.items():
+            suffixes = (".map", ".script", ".entities.json", *COMPILED_SUFFIXES[kind])
+            if kind in grids:
+                suffixes += GRID_SUFFIXES
+            for suffix in suffixes:
+                relative = campaign_map_dir(kind) / (stem + suffix)
+                receipts[relative.as_posix()] = sha256_file(scratch / relative)
+        manifest = {
+            "schemaVersion": 1, "title": "jk2", "campaign": "kejim", "sourceBsp": identity,
+            "maps": {kind: f"jk2/{stem}" for kind, stem in STEMS.items()},
+            "compiler": ["dmap", "savePath", "shadowOpt", "1"], "assetPhases": PHASES,
+            "lighting": args.lighting, "engineSha256": engine_hash, "gameModuleSha256": module_hash,
+            "outputSha256": receipts, "surfaceVolumesTrimmed": surfaces, "gridBakes": grids,
+            "qualification": "Fresh conversion/compilation/bake; full gameplay remains unqualified.",
+            "assetReuse": "Existing .install/jkx assets through a read-only lookup overlay.",
+        }
+        atomic_write_text(scratch / "campaign.json", json.dumps(manifest, indent=2) + "\n")
+        entries = []
+        for path in game.rglob("*"):
+            if not path.is_file():
+                continue
+            relative = path.relative_to(scratch).as_posix()
+            old = before.get(relative)
+            if path.relative_to(game).parts[0] in CAMPAIGN_ASSET_DIRS and old != (path.stat().st_size, path.stat().st_mtime_ns):
+                entries.append((str(path), relative))
+        entries.append((str(scratch / "campaign.json"), "campaign.json"))
+        changed = stage(installed, scratch / "kejim_refresh_stage.json", entries)
+        print(f"Published {len(changed)} changed runtime files", flush=True)
+        # Retire only the old campaign manifest's superseded map paths.
+        for relative in prior_manifest.get("outputSha256", {}):
+            if relative not in receipts and relative.startswith("jkx/maps/q3convert/kejim_base."):
+                target = installed / relative
+                if target.resolve() != target or not target.is_relative_to(installed / "jkx/maps"):
+                    raise ValueError(f"Unexpected legacy campaign path: {target}")
+                target.unlink(missing_ok=True)
+        # Older builds produced additional navigation hulls outside the
+        # manifest. They belong to this retired scene, not to a backup tree.
+        for target in (installed / "jkx/maps/q3convert").glob("kejim_base.*"):
+            if target.resolve() != target or not target.is_file():
+                raise ValueError(f"Unexpected legacy campaign path: {target}")
+            target.unlink()
+        published = {relative for _, relative in entries}
+        for directory, pattern in (("sound", r"q3convert_kejim_(post|base)_(cue|ambient)_\d+\.sndshd"),
+                                   ("sound/jk2", r"kejim_(post|base)_cue_\d+\.wav")):
+            for target in (installed / "jkx" / directory).iterdir():
+                if re.fullmatch(pattern, target.name) and target.relative_to(installed).as_posix() not in published:
+                    if target.resolve() != target or not target.is_file():
+                        raise ValueError(f"Unexpected legacy campaign sound: {target}")
+                    target.unlink()
+        print("Fresh Kejim campaign staged under jk2/", flush=True)
+    finally:
+        owned = {}
+        for path in game.rglob("*"):
+            if path.is_file():
+                relative = path.relative_to(scratch).as_posix()
+                if path.relative_to(game).parts[0] in (*ASSET_DIRECTORIES, "maps") and before.get(relative) != (path.stat().st_size, path.stat().st_mtime_ns):
+                    owned[relative] = sha256_file(path)
+        atomic_write_text(owned_path, json.dumps(owned, indent=2) + "\n")
+        lock.rmdir()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campaign", required=True, choices=("kejim",))
@@ -686,11 +884,18 @@ def main() -> None:
     parser.add_argument("--q4-basepath", type=Path, required=True)
     parser.add_argument("--lighting", choices=("retained", "raycast-all-live", GROUPED_GRID_LIGHTING), default="retained",
                         help="use retained lights, ray-trimmed surface lights, or grouped lights with native grids")
-    parser.add_argument("--output", type=Path, required=True, help="fresh profile path inside this workspace's .tmp")
+    parser.add_argument("--output", type=Path, help="fresh profile path inside this workspace's .tmp")
+    parser.add_argument("--refresh-staged", action="store_true", help="reconvert staged maps using existing assets and one reusable scratch profile")
     parser.add_argument("--timeout", type=int, default=900, help="seconds per native phase")
     args = parser.parse_args()
     if sys.platform not in ("win32", "linux") or args.timeout < 1:
         parser.error("Requires the Windows/Linux staged client and a positive timeout")
+
+    if args.refresh_staged:
+        refresh_staged(args)
+        return
+    if args.output is None:
+        parser.error("--output is required unless --refresh-staged is selected")
 
     scratch = resolved_root(ROOT / ".tmp")
     cache = scratch / "jkx/runtime-cache"
@@ -771,7 +976,7 @@ def main() -> None:
         verify_asset_links(pending / "jkx", published_bundle)
         manifest = {
             "schemaVersion": 1, "title": "jk2", "campaign": "kejim", "sourceBsp": identity,
-            "maps": {"base": f'q3convert/{STEMS["base"]}', "post": f"jk2/{STEMS['post']}"},
+            "maps": {"base": f'jk2/{STEMS["base"]}', "post": f"jk2/{STEMS['post']}"},
             "compiler": ["dmap", "savePath", "shadowOpt", "1"], "assetPhases": PHASES,
             "assetBundle": asset_bundle,
             "lighting": args.lighting,

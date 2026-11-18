@@ -2663,7 +2663,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( target < 0 || !( *runs )[ target ].complete ) {
 				return false;
 			}
-			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\tjkx_icarus_%s( owner );\n",
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\ticarus_%s( owner );\n",
 							 ( *runs )[ target ].stem );
 		} else if ( instruction.opcode == ID_PRINT || instruction.opcode == ID_USE || instruction.opcode == ID_KILL ||
 					instruction.opcode == ID_REMOVE ) {

@@ -1392,7 +1392,7 @@ static bool ExportLocalAmbience( const bspView_t &bsp, assetSet_t &assets, const
 			continue;
 		}
 		localSoundSet_t &set  = sets[ index ];
-		const idStr		 name = va( "q3convert_%s_ambient_%d", stem, index );
+		const idStr		 name = va( "%s_ambient_%d", stem, index );
 		if ( !set.exported ) {
 			if ( set.radius <= 0 || set.radius > 8192 || set.minimumWait < 0 || set.maximumWait < set.minimumWait ||
 				 set.maximumWait > 600 || set.minimumVolume < 0 || set.maximumVolume < set.minimumVolume ||
@@ -1667,7 +1667,7 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 		hash[ i * 2 + 1 ] = digits[ digest[ i ] & 15 ];
 	}
 	hash[ sizeof( digest ) * 2 ] = '\0';
-	const idStr path			 = idStr( "maps/q3convert/" ) + stem;
+	const idStr path			 = outputNamespace.Map( stem );
 	idStr		alternateProc	 = path;
 	alternateProc.SetFileExtension( MD5R_PROC_FILE_EXT );
 	if ( fileSystem->ReadFile( alternateProc, NULL ) >= 0 ||
@@ -1717,7 +1717,7 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 		common->Warning( "jkxQ3Convert: inline Base destination '%s' has an empty area PROC; recompile the map", stem );
 		return false;
 	}
-	nextMap = idStr( "q3convert/" ) + stem;
+	nextMap = idStr( outputNamespace.maps ) + "/" + stem;
 	return true;
 }
 
@@ -6902,7 +6902,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			static const char shutdownWrapper[] =
 				"void icarus_runner_557( entity owner ) {\n"
 				"\tif ( $q3_runner_1563 ) { $q3_runner_1563.setKey( \"inactive\", \"1\" ); }\n"
-				"\tjkx_icarus_runner_557_source( owner );\n"
+				"\ticarus_runner_557_source( owner );\n"
 				"}\n";
 			if ( translated.Write( shutdownWrapper, sizeof( shutdownWrapper ) - 1 ) != sizeof( shutdownWrapper ) - 1 ) {
 				return false;
@@ -10078,7 +10078,7 @@ static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_
 	idStr basename = shader;
 	basename.StripPath( );
 	// Native sound declarations are discovered only at the top level of sound/.
-	output = idStr( "sound/q3convert_" ) + basename + ".sndshd";
+	output = idStr( "sound/" ) + outputNamespace.assets + "_" + basename + ".sndshd";
 	// Raven starts attenuation at 256 * 1.35 units and drops to zero after another 1 / 0.004 units.
 	// The native sound curve uses the same endpoints with its own interpolation and occlusion.
 	const char *parameters = music ? "\tglobal\n\tlooping\n\tnoRandomStart\n\tsoundClass 3\n"

@@ -18,6 +18,18 @@ LAUNCH = runpy.run_path(str(LAUNCHER))
 
 
 class LauncherTest(unittest.TestCase):
+    def test_campaign_uses_title_paths(self):
+        self.assertEqual(LAUNCH["CAMPAIGN_MAPS"], {
+            "post": "jk2/kejim_post", "base": "jk2/kejim_base",
+        })
+        converter = runpy.run_path(str(ROOT / "tools/build/convert_kejim_campaign.py"))
+        for kind in ("base", "post"):
+            self.assertEqual(converter["campaign_map_dir"](kind), Path("jkx/maps/jk2"))
+            arguments = converter["scene_arguments"](
+                Path("retail"), kind, Path("input.bsp"), "raycast-grouped-grid")
+            index = arguments.index("--namespace")
+            self.assertEqual(arguments[index + 1], "jk2")
+
     def test_content_overlay_plan_and_quicksave(self):
         scratch = ROOT / ".tmp/jkx"
         scratch.mkdir(parents=True, exist_ok=True)
