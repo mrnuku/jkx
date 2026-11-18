@@ -171,3 +171,15 @@ jkx/saber/spark_filament
         vertexColor
     }
 }
+
+jkx/saber/flesh_smoke
+{
+    translucent
+    noShadows
+    twoSided
+    {
+        blend gl_zero, gl_one_minus_src_color
+        map gfx/effects/smoke/blacksmokepuff.tga
+        vertexColor
+    }
+}

@@ -5,7 +5,8 @@
 
 namespace jkx {
 
-inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &target, const idVec3 &bladeDirection ) {
+inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &target, const idVec3 &bladeDirection,
+								   bool fleshContact = true ) {
 	if ( contact.c.material != NULL && ( contact.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
 		return;
 	}
@@ -20,11 +21,21 @@ inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &targe
 			return;
 		}
 	}
-	const bool	 flesh = ( contact.c.material != NULL && contact.c.material->GetSurfaceType( ) == SURFTYPE_FLESH ) ||
-						 target.spawnArgs.GetBool( "bleed" );
-	const idVec4 tint  = flesh ? idVec4( 1.0f, 0.55f, 0.37f, 1.0f ) : vec4_one;
+	const char *defaultBleed = idStr::Icmp( target.spawnArgs.GetString( "death_af" ), "jk2_humanoid" ) == 0 ? "1" : "0";
+	const bool	flesh = target.IsType( idPlayer::Type ) ||
+						( contact.c.material != NULL && contact.c.material->GetSurfaceType( ) == SURFTYPE_FLESH ) ||
+						target.spawnArgs.GetBool( "bleed", defaultBleed );
+	const idVec4 tint = flesh ? idVec4( 1.0f, 0.55f, 0.37f, 1.0f ) : vec4_one;
 	gameLocal.PlayEffect( effect, contact.c.point, normal.ToMat3( ), false, vec3_origin, false, false, EC_IMPACT,
 						  tint );
+	// Retail blood_sparks invokes blaster/flesh_impact on living actors.
+	// Blade parries and mechanical targets keep their spark-only contact.
+	if ( fleshContact && flesh && target.IsType( idActor::Type ) ) {
+		const idDecl *smoke = declManager->FindType( DECL_EFFECT, "effects/saber_flesh_smoke", false );
+		if ( smoke != NULL ) {
+			gameLocal.PlayEffect( smoke, contact.c.point, normal.ToMat3( ) );
+		}
+	}
 }
 
 // The weapon owns this state and calls Sample once per authoritative frame

@@ -934,3 +934,33 @@ published into the existing `.install` tree. Models, textures, maps and light
 grids were reused. Converter output templates contain the same inheritance
 and generic callback changes. Release compilation, fresh clangd checks and
 whitespace checks passed; changes remain uncommitted for review.
+
+## Saber flesh-contact smoke, 18 November 2026
+
+Retail `code/game/wp_saber.cpp` selects `blood_sparks` for organic character
+hits and `saber_cut` for mechanical targets. Installed `effects/blood_sparks.efx`
+invokes `blaster/flesh_impact`, whose smoke component emits 4-5 particles for
+800-1200 ms, grows from 2-6 to 6-10 units and drifts outward/upward.
+
+The shared native saber contact helper now adds that smoke component to hits
+on players and organic actors. Existing converted humanoid ragdoll identity
+supplies the default when no explicit `bleed` key exists; explicit overrides
+remain honored. Parry/deflection callers suppress flesh smoke. Ordinary NPC
+melee strikes now invoke the same contact helper as player and thrown sabers.
+The original spark budgets and damage rules remain unchanged.
+
+`effects/saber_flesh_smoke` uses Q4's existing blacksmokepuff image with its
+native inverse-color filter blend. RGB fades to black so the filtered smoke
+dissolves without an opaque sprite square. This is a native approximation,
+not a new renderer or an exact retail particle conversion.
+
+Release module/package compilation and incremental staging passed.
+`tools/tests/saber_contact_runtime.py` exercised actual Pit saber contacts in
+both directions: the stationary stormtrooper lost 63 health, and Tavion's
+confirmed melee hits reduced Kyle to 17 health. Inspected quiet background
+1920x1080 captures show sparks and smoke without the initial rejected blend
+artifact. No map conversion or grid bake was needed. The original interactive
+saves were untouched and the runtime was closed. Local current evidence is
+`.tmp/jkx/saber-smoke-verification.log` and the `saber-smoke-*.png` captures in
+the existing `charge-light` test profile. The matching module and package
+are staged in `.install`.

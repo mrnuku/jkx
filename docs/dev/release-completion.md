@@ -7,6 +7,11 @@ later entries are unreleased development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX saber-contact smoke, 18 November 2026
+
+Unreleased JKX: saber hits on living characters now release dark smoke with
+their sparks, including NPC saber attacks. Blade parries stay spark-only.
+
 ## PNG textures and PNG screenshots, 14 November 2026
 
 - **Textures can be PNG files, and screenshots can be saved as PNG.** A
