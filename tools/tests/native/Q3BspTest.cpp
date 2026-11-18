@@ -4338,6 +4338,35 @@ static void TestBespinLightGroups( ) {
 		   "failed grouping exposed a partial layout" );
 }
 
+static void TestAuthoredLightGroupProtection( ) {
+	const char *text =
+		"{\"classname\" \"worldspawn\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"400\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"100\" \"scale\" \".1\" \"_color\" \".5 .5 .5\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"200\" \"_color\" \"1 0 0\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"100\" \"_color\" \".5 0 0\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"50\" \"_color\" \"0 1 0\"}\n"
+		"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"300\" \"target\" \"aim\"}\n"
+		"{\"classname\" \"info_null\" \"origin\" \"0 0 -100\" \"targetname\" \"aim\"}\n";
+	retainedLightSet_t lights;
+	if ( !DecodeLightText( text, lights ) || lights.Count( ) != 6 ) {
+		Check( false, "protected light grouping fixture failed to decode" );
+		return;
+	}
+	idList<pointLightBounds_t> bounds;
+	idList<lightProjector_t>   projectors;
+	bounds.SetNum( lights.Count( ) );
+	projectors.SetNum( lights.Count( ) );
+	bspSettings_t limits;
+	uint64_t	  work = limits.maximumReferences;
+	Check( GroupAuthoredLights( lights, projectors, bounds, limits, work ), "protected light grouping failed" );
+	Check( bounds[ 0 ].parentEntity == -1 && bounds[ 1 ].parentEntity == 1,
+		   "same-colored point lights with different brightness stopped grouping" );
+	Check( bounds[ 2 ].parentEntity == -1 && bounds[ 3 ].parentEntity == 3 && bounds[ 4 ].parentEntity == -1,
+		   "different colors were excluded as sublights of the white parent" );
+	Check( bounds[ 5 ].parentEntity == -1, "an overlapping spotlight was excluded as a sublight" );
+}
+
 static void TestRetainedLights( ) {
 	const char *text =
 		"{\"classname\" \"worldspawn\" \"ls_2r\" \"a\" \"ls_2g\" \"gm\" \"ls_2b\" \"ma\"}\n"
@@ -4370,7 +4399,7 @@ static void TestRetainedLights( ) {
 	mapReport_t report;
 	testFile_t	output;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && WriteCollisionMap( bsp, 0, output, mapSettings, report ) &&
-			   report.retainedLights == lights.Count( ) && report.groupedAuthoredLights == 5,
+			   report.retainedLights == lights.Count( ) && report.groupedAuthoredLights == 2,
 		   "native map lost retained light entities" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
@@ -4379,7 +4408,7 @@ static void TestRetainedLights( ) {
 			   strstr( map, "\"q3_source_light_target\" \"8\"" ) != NULL &&
 			   strstr( map, "\"start_off\" \"1\"" ) != NULL &&
 			   strstr( map, "\"parent_light\" \"q3_light_1\"" ) != NULL &&
-			   strstr( map, "lights/jk2/fixture/spot/sublight_fit" ) != NULL &&
+			   strstr( map, "lights/jk2/fixture/spot/sublight_fit" ) == NULL &&
 			   strstr( map, "\"q3_parent_overlap\" \"1\"" ) != NULL,
 		   "native map lost light state, source target or projector orientation" );
 	Check( strstr( map, "bake_point" ) == NULL, "ordinary export tagged a live point for bake only" );
@@ -4399,7 +4428,7 @@ static void TestRetainedLights( ) {
 		testFile_t	lightOnly;
 		const char *fullLightTail = strstr( fullMaps[ i ], "{\n\"classname\" \"light\"\n\"name\" \"q3_light_1\"\n" );
 		Check( WriteRetainedMapLights( bsp, lightOnly, mapSettings, report ) &&
-				   report.retainedLights == lights.Count( ) && report.groupedAuthoredLights == 5 &&
+				   report.retainedLights == lights.Count( ) && report.groupedAuthoredLights == 2 &&
 				   report.bakeOnlyPointLights == ( i == 0 ? 0 : 3 ) &&
 				   report.bytesWritten == uint64_t( lightOnly.bytes.Num( ) ) && fullLightTail != NULL &&
 				   strlen( fullLightTail ) == size_t( lightOnly.bytes.Num( ) ) &&
@@ -7718,6 +7747,7 @@ int main( int argc, char **argv ) {
 	TestEntities( );
 	TestSourceGrid( );
 	TestAuthoredLightOverlapVolumes( );
+	TestAuthoredLightGroupProtection( );
 	TestRetainedLights( );
 	TestAmbientLight( );
 	TestShaderRecords( );

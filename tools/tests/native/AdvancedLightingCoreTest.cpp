@@ -106,7 +106,7 @@ static void TestCpuLightGridSample( ) {
 
 int main() {
 	TestCpuLightGridSample( );
-	const lightGroup_t surface	= ClassifyLight( "Lights/JK2/test/JKX_SURFACE_LIGHT_12" );
+	const lightGroup_t surface	= ClassifyLight( "Lights/JK2/test/SURFACE_LIGHT_12" );
 	const lightGroup_t subgroup = ClassifyLight( "lights/jk2/test/sublight_fit" );
 	Check( surface == LIGHT_SURFACE && subgroup == LIGHT_SUBGROUP &&
 			   ClassifyLight( "lights/defaultProjectedLight" ) == LIGHT_UNTAGGED &&

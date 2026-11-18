@@ -1411,6 +1411,21 @@ static int CompareLightVolumes( const lightOverlap_t *a, const lightOverlap_t *b
 	}
 	return a->entity - b->entity;
 }
+
+static bool SameAuthoredLightColor( const retainedLight_t &parent, const retainedLight_t &child ) {
+	const float parentPeak =
+		fmaxf( parent.sourceColor[ 0 ], fmaxf( parent.sourceColor[ 1 ], parent.sourceColor[ 2 ] ) );
+	const float childPeak = fmaxf( child.sourceColor[ 0 ], fmaxf( child.sourceColor[ 1 ], child.sourceColor[ 2 ] ) );
+	if ( parentPeak <= 0 || childPeak <= 0 ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( fabsf( parent.sourceColor[ axis ] / parentPeak - child.sourceColor[ axis ] / childPeak ) > 0.00001f ) {
+			return false;
+		}
+	}
+	return true;
+}
 } // namespace
 
 bool GroupAuthoredLights( const retainedLightSet_t &lights, const idList<lightProjector_t> &projectors,
@@ -1429,13 +1444,13 @@ bool GroupAuthoredLights( const retainedLightSet_t &lights, const idList<lightPr
 	for ( int i = 0; i < count; ++i ) {
 		const retainedLight_t	 &light = *lights.Light( i );
 		const pointLightBounds_t &box	= bounds[ i ];
-		if ( light.protectedSource || light.zeroContribution || light.subtractive ) {
+		if ( light.protectedSource || light.zeroContribution || light.subtractive || light.targetEntity >= 0 ) {
 			continue;
 		}
 		lightOverlap_t shape;
-		shape.index	 = i;
-		shape.entity = light.sourceEntity;
-		shape.volume = 1;
+		shape.index		= i;
+		shape.entity	= light.sourceEntity;
+		shape.volume	= 1;
 		shape.projected = light.targetEntity >= 0;
 		if ( shape.projected ) {
 			const double footprint[ 4 ] = { -1, 1, -1, 1 };
@@ -1484,7 +1499,8 @@ bool GroupAuthoredLights( const retainedLightSet_t &lights, const idList<lightPr
 		for ( int j = i + 1; j < sorted.Num( ); ++j ) {
 			const lightOverlap_t &child = sorted[ j ];
 			pointLightBounds_t	 &link	= bounds[ child.index ];
-			if ( link.parentEntity >= 0 ) {
+			if ( link.parentEntity >= 0 ||
+				 !SameAuthoredLightColor( *lights.Light( parent.index ), *lights.Light( child.index ) ) ) {
 				continue;
 			}
 			double shared = 1;

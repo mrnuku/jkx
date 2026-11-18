@@ -37,13 +37,13 @@ static inline lightGroup_t ClassifyLight( const char *material ) {
 	if ( LightPrefix( leaf, "surface_light_" ) ) {
 		return LIGHT_SURFACE;
 	}
-	if ( strlen( leaf ) == 16 && LightPrefix( leaf, "sublight_fit" ) ) {
+	if ( strlen( leaf ) == sizeof( "sublight_fit" ) - 1 && LightPrefix( leaf, "sublight_fit" ) ) {
 		return LIGHT_SUBGROUP;
 	}
-	if ( strlen( leaf ) == 14 && LightPrefix( leaf, "bake_point" ) ) {
+	if ( strlen( leaf ) == sizeof( "bake_point" ) - 1 && LightPrefix( leaf, "bake_point" ) ) {
 		return LIGHT_BAKE_POINT;
 	}
-	if ( strlen( leaf ) == 15 && LightPrefix( leaf, "live_direct" ) ) {
+	if ( strlen( leaf ) == sizeof( "live_direct" ) - 1 && LightPrefix( leaf, "live_direct" ) ) {
 		return LIGHT_LIVE_DIRECT;
 	}
 	return LIGHT_UNTAGGED;
