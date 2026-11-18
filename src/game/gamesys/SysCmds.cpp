@@ -943,7 +943,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 			const idStr slotKey		 = va( "def_weapon%d", slot );
 			const int	existingSlot = player.GetWeaponIndex( weaponName );
 			if ( ( selectedWeapon == NULL || idStr::Icmp( selectedWeapon, weaponName ) == 0 ) &&
-				 idStr::Icmpn( player.spawnArgs.GetString( slotKey ), "weapon_", 11 ) != 0 &&
+				 jkxWeaponFire::FromDefinition( player.spawnArgs.GetString( slotKey ) ) == jk2::weapon_t::WP_NONE &&
 				 idStr::Icmp( player.spawnArgs.GetString( va( "def_weapon%d", existingSlot ) ), weaponName ) != 0 &&
 				 gameLocal.FindEntityDef( weaponName, false ) != NULL ) {
 				player.spawnArgs.Set( slotKey, weaponName );
@@ -951,7 +951,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		}
 		for ( int slot = 0; slot < MAX_WEAPONS; ++slot ) {
 			const char *weaponName = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
-			if ( idStr::Icmpn( weaponName, "weapon_", 11 ) != 0 ||
+			if ( jkxWeaponFire::FromDefinition( weaponName ) == jk2::weapon_t::WP_NONE ||
 				 ( selectedWeapon != NULL && idStr::Icmp( weaponName, selectedWeapon ) != 0 ) ) {
 				continue;
 			}

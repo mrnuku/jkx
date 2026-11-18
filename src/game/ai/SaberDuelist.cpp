@@ -53,7 +53,7 @@ void jkxSaberDuelist::Spawn( ) {
 jkxSaberDuelist::~jkxSaberDuelist( ) {
 	ClearThrownSaber( );
 	jkx::ClearForceArc( forceArcHandle );
-	jkx::ClearSaberBlade( bladeHandles );
+	presentation.Clear( );
 }
 
 void jkxSaberDuelist::Save( idSaveGame *out ) const {
@@ -93,7 +93,7 @@ void jkxSaberDuelist::Restore( idRestoreGame *in ) {
 void jkxSaberDuelist::OnDeath( ) {
 	EndForceChannel( false );
 	ClearThrownSaber( );
-	jkx::ClearSaberBlade( bladeHandles );
+	presentation.Clear( );
 	idAI::OnDeath( );
 }
 
@@ -447,7 +447,7 @@ void jkxSaberDuelist::UpdateThrownSaber( ) {
 	trace_t			  mountedBlade;
 	if ( weapon == NULL || !ReadBlade( hand, mountedBlade ) ) {
 		ClearThrownSaber( );
-		jkx::ClearSaberBlade( bladeHandles );
+		presentation.Clear( );
 		phase = READY;
 		return;
 	}
@@ -506,7 +506,7 @@ void jkxSaberDuelist::UpdateThrownSaber( ) {
 	const idVec3 endpoint = bladeBase - bladeAxis[ 0 ] * jkx::SABER_BLADE_LENGTH;
 	trace_t		 blade;
 	gameLocal.TracePoint( this, blade, bladeBase, endpoint, MASK_SOLID, this );
-	PresentBlade( bladeBase, blade.endpos, blade.fraction >= 1.0f );
+	PresentBlade( bladeBase, blade );
 }
 
 void jkxSaberDuelist::TryJumpChase( ) {
@@ -616,28 +616,26 @@ bool jkxSaberDuelist::sweep_t::operator( )( const idVec3 &base, const idVec3 &ti
 	return false;
 }
 
-void jkxSaberDuelist::PresentBlade( const idVec3 &base, const idVec3 &tip, bool showTip ) {
-	const idMaterial *gradient = declManager->FindMaterial( "jkx/saber/blade_gradient", false );
-	if ( gradient == NULL || gradient->TestMaterialFlag( MF_DEFAULTED ) || ( tip - base ).LengthSqr( ) < 0.0001f ) {
-		jkx::ClearSaberBlade( bladeHandles );
-		return;
-	}
+void jkxSaberDuelist::PresentBlade( const idVec3 &base, const trace_t &solid ) {
+	const idVec3 &tip = solid.endpos;
+	presentation.PresentScorch( *this, solid, ( tip - base ).LengthSqr( ) > 0.0001f );
 	idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
-	const renderView_t *view   = viewer != NULL && showTip ? viewer->GetRenderView( ) : NULL;
+	const renderView_t *view   = viewer != NULL ? viewer->GetRenderView( ) : NULL;
 	const idVec3		tint   = spawnArgs.GetVector( "saber_tint", "1 0.25 0.20" );
-	jkx::PresentSaberBlade( bladeHandles, entityNumber, 0, base, tip, tint, gradient, view );
+	presentation.Present( *this, base, tip, tint, 1.0f, 0, view, solid.fraction >= 1.0f,
+						  phase == STRIKE || phase == BUTTERFLY || phase == SABER_FLIGHT, true );
 }
 
 void jkxSaberDuelist::UpdateBlade( ) {
 	idVec3	base;
 	trace_t trace;
 	if ( !spawnArgs.GetBool( "saber_active" ) || !ReadBlade( base, trace ) ) {
-		jkx::ClearSaberBlade( bladeHandles );
+		presentation.Clear( );
 		previousBlade = false;
 		return;
 	}
 	const idVec3	 &tip	   = trace.endpos;
-	PresentBlade( base, tip, trace.fraction >= 1.0f );
+	PresentBlade( base, trace );
 	if ( ( phase == STRIKE || phase == BUTTERFLY ) && !hit &&
 		 jkx::SaberDamageWindow( gameLocal.time - phaseStart, phaseEnd - phaseStart ) ) {
 		sweep_t sweep = { *this };

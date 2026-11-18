@@ -10161,3 +10161,11 @@ state and older implementation boundaries do not override the current roadmap.
 
 - JKX: Tavion and Luke now use their retail taunts, pain and death sounds, with
   duelist chatter timing. Freshly spawned actors receive the new voice profiles.
+
+- JKX: Luke and Tavion now share Kyle's saber glow, camera-facing flare, motion
+  trail, colored local lighting and heated surface cuts. Saber visual-size
+  controls apply consistently to player and NPC blades.
+
+- JKX: Player and NPC weapons now share firing rules, charging and muzzle effects,
+  with equipped-weapon animation callbacks. NPC pistol shots retain the converted
+  weapon effects, and `give all` correctly recognizes the JK2 arsenal.

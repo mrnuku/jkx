@@ -18,9 +18,7 @@ void jkxWeaponDEMP2::Restore( idRestoreGame *savefile ) {
 }
 
 jkxWeaponE11::fireProfile_t jkxWeaponDEMP2::FireProfile( bool alternate ) const {
-	// Retail ext_data/weapons.dat; the historical alternate spent one
-	// ten-cell packet per admitted charge stage.
-	return alternate ? fireProfile_t{ 0.0f, 1200, 10 } : fireProfile_t{ 0.0f, 450, 8 };
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_DEMP2, alternate );
 }
 
 void jkxWeaponDEMP2::ProcessTrigger( bool alternate ) {
@@ -28,7 +26,7 @@ void jkxWeaponDEMP2::ProcessTrigger( bool alternate ) {
 		if ( alternate ) {
 			return;
 		}
-		const int charge = idMath::ClampInt( 1, 3, 1 + ( gameLocal.time - chargeStart ) / 500 );
+		const int charge = jkxWeaponFire::Profile( jk2::weapon_t::WP_DEMP2, true, gameLocal.time - chargeStart ).charge;
 		CancelTrigger( );
 		fireProfile_t profile = FireProfile( true );
 		profile.cost *= charge;

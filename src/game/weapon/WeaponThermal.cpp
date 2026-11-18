@@ -20,7 +20,7 @@ void jkxWeaponThermal::Restore( idRestoreGame *savefile ) {
 }
 
 jkxWeaponE11::fireProfile_t jkxWeaponThermal::FireProfile( bool alternate ) const {
-	return alternate ? fireProfile_t{ 0.0f, 400, 1 } : fireProfile_t{ 0.0f, 800, 1 };
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_THERMAL, alternate );
 }
 
 void jkxWeaponThermal::ProcessTrigger( bool alternate ) {
@@ -39,7 +39,8 @@ void jkxWeaponThermal::ProcessTrigger( bool alternate ) {
 }
 
 void jkxWeaponThermal::Throw( ) {
-	const int  units	 = idMath::ClampInt( 1, 3, 1 + ( gameLocal.time - chargeStart ) / 150 );
+	const int units =
+		jkxWeaponFire::Profile( jk2::weapon_t::WP_THERMAL, chargeAlternate, gameLocal.time - chargeStart ).charge;
 	const bool alternate = chargeAlternate;
 	CancelTrigger( );
 	firingUnits = units;
@@ -59,10 +60,8 @@ void jkxWeaponThermal::OnLaunchProjectile( idProjectile *projectile ) {
 	if ( projectile == NULL ) {
 		return;
 	}
-	idVec3 velocity = projectile->GetPhysics( )->GetLinearVelocity( );
-	velocity *= float( firingUnits ) / 3.0f;
-	velocity.z += 100.0f;
-	projectile->GetPhysics( )->SetLinearVelocity( velocity );
+	jkxWeaponFire::FinishProjectile( *projectile, firingUnits );
+	const idVec3 velocity = projectile->GetPhysics( )->GetLinearVelocity( );
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_THERMAL_SHOT %d %d %d %d %.2f %.2f\n", gameLocal.time,
 						  int( projectile->spawnArgs.GetBool( "thermal_alt" ) ), firingUnits, TotalAmmoCount( ),

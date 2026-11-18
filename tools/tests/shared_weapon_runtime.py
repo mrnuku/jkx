@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Exercise shared player/NPC weapon paths in the native JK2 Pit runtime."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+WEAPONS = (
+    "e11", "bryar", "bowcaster", "repeater", "flechette", "demp2",
+    "rocket", "disruptor", "thermal", "tripmine", "detpack", "baton",
+)
+LABEL = "shared-weapons"
+
+# Diagnostic positions belong to this fixture, never to gameplay/conversion.
+SETUP_SCRIPT = '''scriptEvent void attack( string attackName, string jointName );
+void setupWeapons() {
+    $tavion.remove();
+    $player1.setOrigin( '700 -1300 -31.75' );
+    $player1.setViewAngles( '0 60 0' );
+    sys.setSpawnArg( "name", "weapon_actor" );
+    sys.setSpawnArg( "origin", "800 -1150 -31.75" );
+    sys.setSpawnArg( "action_rangedAttack", "0" );
+    sys.setSpawnArg( "health", "100000" );
+    sys.setSpawnArg( "team", "0" );
+    sys.setSpawnArg( "force_fire", "1" );
+    sys.setSpawnArg( "view_aim_point", "1100 -1150 10" );
+    entity actor = sys.spawn( "stormtrooper" );
+    actor.setAngles( '0 0 0' );
+    actor.activate( $player1 );
+}
+void automaticRepeater() {
+    sys.setSpawnArg( "name", "automatic_actor" );
+    sys.setSpawnArg( "origin", "800 -1150 -31.75" );
+    sys.setSpawnArg( "health", "100000" );
+    sys.setSpawnArg( "team", "0" );
+    sys.setSpawnArg( "force_fire", "1" );
+    sys.setSpawnArg( "view_aim_point", "1100 -1150 10" );
+    sys.setSpawnArg( "action_rangedAttack", "1" );
+    sys.setSpawnArg( "weapon_attack", "repeater" );
+    entity actor = sys.spawn( "stormtrooper" );
+    actor.setAngles( '0 0 0' );
+    actor.activate( $player1 );
+}
+'''
+
+
+def charge_time( weapon: str, alternate: bool ) -> int:
+    if weapon in ("bryar", "demp2") and alternate:
+        return 1000
+    if weapon == "bowcaster" and not alternate:
+        return 800
+    if weapon == "disruptor" and alternate:
+        return 1350
+    return 300 if weapon == "thermal" else 0
+
+
+def fixture() -> tuple[str, str]:
+    script = SETUP_SCRIPT
+    commands = [
+        "devmap jk2/pit", "waitMsec 1800", "god", "notarget", "give all",
+        "testMission call setupWeapons", "testWeaponScope weapon_bryar", "waitMsec 800",
+    ]
+    for weapon in WEAPONS:
+        for alternate in (False, True):
+            mode = int(alternate)
+            function = f"fire_{weapon}_{mode}"
+            held = charge_time(weapon, alternate)
+            script += f'''void {function}() {{
+    entity actor = sys.getEntity( "weapon_actor" );
+    actor.setHealth( 100000 );
+    actor.setKey( "attack_{weapon}_altfire", "{mode}" );
+    actor.setKey( "attack_{weapon}_charge_time", "{held}" );
+    actor.attack( "{weapon}", "rhand" );
+}}
+'''
+            commands += [f"echo SHARED_CASE_NPC_{weapon}_{mode}", f"testMission call {function}"]
+            if held > 500:
+                commands += [
+                    f"waitMsec {held - 150}",
+                    f'screenshot "screenshots/shared-npc-{weapon}-{mode}-charge.tga"',
+                    "waitMsec 180",
+                ]
+            else:
+                commands.append(f"waitMsec {held + 32}")
+            if weapon in ("e11", "bryar", "repeater", "flechette", "disruptor"):
+                commands.append(f'screenshot "screenshots/shared-npc-{weapon}-{mode}.tga"')
+            commands.append("waitMsec 1400")
+    commands += ["echo SHARED_NPC_DONE", "remove weapon_actor", "give all", "pm_thirdPerson 0"]
+    for weapon in WEAPONS:
+        for alternate in (False, True):
+            mode = int(alternate)
+            commands += [
+                f"echo SHARED_CASE_PLAYER_{weapon}_{mode}",
+                f"testWeaponScope weapon_{weapon}", "waitMsec 800",
+            ]
+            if weapon == "disruptor":
+                commands += (
+                    ["openq4_testInput 80 zoom", "waitMsec 200", "openq4_testInput 1450 attack"]
+                    if alternate else ["openq4_testInput 100 attack"]
+                )
+            elif weapon == "bowcaster" and not alternate:
+                commands.append("openq4_testInput 850 attack")
+            else:
+                held = 1100 if alternate and weapon in ("bryar", "demp2") else 350 if weapon == "thermal" else 100
+                commands.append(f"openq4_testInput {held} {'zoom' if alternate else 'attack'}")
+            commands.append("waitMsec 80")
+            if weapon in ("e11", "bryar", "bowcaster", "flechette", "disruptor"):
+                commands.append(f'screenshot "screenshots/shared-player-{weapon}-{mode}.tga"')
+            commands += ["waitMsec 1500", "give all"]
+    commands += [
+        "echo SHARED_AUTOMATIC_BEGIN", "testMission call automaticRepeater", "waitMsec 2400",
+        'screenshot "screenshots/shared-npc-automatic-repeater.tga"',
+        "echo SHARED_AUTOMATIC_END", "remove automatic_actor", "echo SHARED_WEAPONS_DONE",
+    ]
+    return script, "\n".join(commands) + "\n"
+
+
+def verify_log( text: str ) -> dict:
+    if "ERROR:" in text or "FATAL:" in text or "SHARED_WEAPONS_DONE" not in text:
+        raise RuntimeError("Native weapon fixture failed; inspect shared-weapons.log")
+    cases = []
+    for role, actor in (("NPC", "weapon_actor"), ("PLAYER", "player1")):
+        for weapon in WEAPONS:
+            for mode in (0, 1):
+                marker = f"SHARED_CASE_{role}_{weapon}_{mode}"
+                section = text.split(marker, 1)[1].split("SHARED_CASE_", 1)[0].split("SHARED_AUTOMATIC_BEGIN", 1)[0]
+                effective_mode = 0 if weapon == "baton" else mode
+                cue = f"WEAPON_CUE actor={actor} weapon=weapon_{weapon} alt={effective_mode} "
+                if cue not in section:
+                    raise RuntimeError(f"Missing expected native fire cue: {marker}")
+                cases.append({"role": role, "weapon": weapon, "alternate": bool(mode), "cue_verified": True})
+    automatic = text.split("SHARED_AUTOMATIC_BEGIN", 1)[1].split("SHARED_AUTOMATIC_END", 1)[0]
+    if "weapon=weapon_repeater" not in automatic or "weapon=weapon_e11" in automatic:
+        raise RuntimeError("Animation callbacks did not retain the equipped Repeater")
+    for weapon in ("bryar", "bowcaster", "demp2"):
+        if f"WEAPON_CHARGE actor=weapon_actor weapon=weapon_{weapon} " not in text:
+            raise RuntimeError(f"Missing NPC charge presentation: {weapon}")
+    return {"cases": cases, "automatic_repeater": True}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--q4", type=Path, required=True)
+    args = parser.parse_args()
+    root = args.root.resolve()
+    profile = root / ".tmp/jkx/test-profiles/charge-light"
+    game = profile / "jkx"
+    sys.path.insert(0, str(root / "tools/build"))
+    from convert_kejim_campaign import native_run
+
+    script, config = fixture()
+    (game / "configs").mkdir(parents=True, exist_ok=True)
+    (game / "configs" / f"{LABEL}.cfg").write_text(config, encoding="ascii")
+    (profile / f"{LABEL}-process.log").unlink(missing_ok=True)
+    override = game / "maps/jk2/pit.script"
+    if override.exists():
+        raise RuntimeError(f"Refusing to overwrite an existing script override: {override}")
+    override.parent.mkdir(parents=True, exist_ok=True)
+    settings = {
+        "r_mode": "-1", "r_windowWidth": "1920", "r_windowHeight": "1080",
+        "r_borderless": "0", "r_borderlessDefaultMigrated": "1", "r_screen": "0",
+        "r_hiddenWindow": "0", "r_screenFraction": "100", "developer": "1",
+        "com_showFPS": "1", "com_showLightCount": "1",
+        "com_skipLoadingContinue": "1", "com_loadingContinueAutoAdvance": "1",
+    }
+    arguments = [part for key, value in settings.items() for part in ("+set", key, value)]
+    try:
+        override.write_text(script, encoding="ascii")
+        native_run(
+            root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
+            profile, root / ".tmp/jkx/runtime-cache", LABEL,
+            arguments + ["+exec", f"configs/{LABEL}.cfg"], 230,
+        )
+    finally:
+        override.unlink(missing_ok=True)
+    text = (game / "logs" / f"{LABEL}.log").read_text(encoding="utf-8", errors="replace")
+    report = verify_log(text)
+    (root / ".tmp/jkx/shared-weapons-report.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8",
+    )
+    print("Verified 48 player/NPC mode cases, charging effects and generic animation callbacks.")
+
+
+if __name__ == "__main__":
+    main()

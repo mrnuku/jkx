@@ -1,5 +1,5 @@
 #include "SaberOffense.h"
-#include "SaberBlade.h"
+#include "SaberPresentation.h"
 #pragma once
 
 class jkxWeaponSaber : public rvWeapon {
@@ -29,22 +29,12 @@ private:
 	idVec3 ThrowTarget( int rank ) const;
 	bool PresentFirstPersonHilt( idVec3 &base, idMat3 &socket );
 	void ClearFirstPersonHilt( );
-	void PresentBladeLight( const idVec3 &origin, float extension, const idVec3 &tint, bool blue );
-	void ClearBladeLight( );
-	void PresentBladeHalo( const idVec3 &base, const idVec3 &tip, const idVec3 &tint, const renderView_t &view,
-						   bool firstPerson );
-	void ClearBladeHalo( );
-	void PresentBladeStreak( const idVec3 &base, const idVec3 &tip, const idVec3 &tint, const renderView_t &view,
-							 bool firstPerson );
-	void ClearBladeStreak( );
+
 	void ClearBlade( bool playOff );
 	float CurrentBladeLength( ) const;
 	void SetBladeTravel( bool extend, bool playPose = true );
 	bool TraceBlade( idVec3 &base, idVec3 &tip, trace_t &trace );
-	void PresentScorch( const trace_t &solid, bool bladeExposed );
 	void PresentContact( const idVec3 &base, const idVec3 &tip, const trace_t &trace, bool striking );
-	void ClearTrail( );
-	void PresentTrail( const idVec3 &base, const idVec3 &tip, const idMaterial *material, const idVec3 &tint );
 	const char *SelectSpecial( int style, idVec3 &velocity ) const;
 	bool StartSpecial( const char *clip, const idVec3 &velocity, int rank );
 	bool StartMove( const char *clip, int blendMsec, bool fullBody );
@@ -89,33 +79,12 @@ private:
 	bool				 handMountReady							= false;
 	int					 ignitionPose							= 0;
 	bool				 bladeAudible							= false;
-	qhandle_t			 bladeHandles[ jkx::SABER_BLADE_PARTS ] = { -1, -1, -1, -1 };
-	qhandle_t			 firstPersonHiltHandle					= -1;
-	qhandle_t			 bladeLightHandle						= -1;
-	idRenderModel		*haloModel								= NULL;
-	float				 haloModelScale							= 0.0f;
-	qhandle_t			 haloHandle								= -1;
-	qhandle_t			 streakHandle							= -1;
-	static constexpr int TRAIL_SAMPLES							= 6;
-
-	struct trailPose_t {
-		idVec3 base;
-		idVec3 tip;
-		int	   time = 0;
-	};
-
-	trailPose_t			 trail[ TRAIL_SAMPLES ];
-	idRenderModel		*trailModel			= NULL;
-	qhandle_t			 trailHandle		= -1;
-	int					 trailCount			= 0;
+	jkxSaberPresentation presentation;
+	qhandle_t			 firstPersonHiltHandle = -1;
 	int					 lastGroundTime		= -1000;
 	int					 lastStationaryTime = -1000;
 	int					 chainCount			= 0;
-	int					 nextContactTime	= 0;
-	idVec3				 scorchPoint		= vec3_origin;
-	idVec3				 scorchNormal		= vec3_origin;
-	int					 scorchFrame		= -1;
-	int					 scorchEntity		= ENTITYNUM_NONE;
+	int					 nextContactTime	   = 0;
 	int					 travelStart		= 0;
 	int					 travelDuration		= 1;
 	float				 travelLength		= 0.0f;

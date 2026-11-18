@@ -6,6 +6,8 @@
 #ifndef __GAME_WEAPON_H__
 #define __GAME_WEAPON_H__
 
+#include "weapon/WeaponPresentation.h"
+
 /*
 ===============================================================================
 
@@ -349,15 +351,8 @@ public:
 	} wfl;
 	
 	// joints from models
-	qhandle_t	  chargeSprite		 = -1;
-	qhandle_t	  chargeLightHandle	 = -1;
-	renderLight_t chargeLight		 = { };
-	bool		  chargeLightClipped = false;
-	void ClearChargeLight( );
-	void ClearChargePresentation( );
+	jkxWeaponPresentation weaponPresentation;
 	void PresentCharge( );
-	void PresentChargeLight( const idVec3 &muzzle, bool firstPerson, int start, int fullChargeTime,
-							 const idVec3 &color );
 	jointHandle_t					barrelJointView;
 	jointHandle_t					flashJointView;
 	jointHandle_t					ejectJointView;

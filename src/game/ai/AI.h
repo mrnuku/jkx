@@ -9,6 +9,8 @@ AI.h
 #ifndef __AI_H__
 #define __AI_H__
 
+#include "../weapon/WeaponPresentation.h"
+
 // moved all motion related code to AI_Move.h
 #ifndef __AI_MOVE_H__
 	#include "AI_Move.h"
@@ -1180,6 +1182,11 @@ private:
 	void					Event_Attack						( const char* attackName, const char* jointName );
 	void Event_ScriptedE11Shot( const char *jointName );
 	void Event_CombatE11Shot( const char *jointName, int targetSpawnId );
+	void Event_WeaponChargeFire( const char *attackName, const char *jointName, int targetSpawnId );
+	void UpdateWeaponPresentation( );
+	void CancelWeaponCharge( );
+	bool EnsureWeaponAttachment( const char *attackName );
+	jkxWeaponPresentation weaponPresentation;
 	void					Event_AttackMelee					( const char *meleeDefName );
 
 	void					Event_DirectDamage					( idEntity *damageTarget, const char *damageDefName );

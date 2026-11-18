@@ -25,8 +25,9 @@ void jkxWeaponDetPack::ProcessTrigger( bool alternate ) {
 	if ( alternate ) {
 		if ( gameLocal.time >= nextAttackTime ) {
 			const int count = jkxDeployedCharge::DetonateOwned( owner );
-			nextAttackTime	= gameLocal.time + 400;
-			StartSound( "snd_alt_fire", SND_CHANNEL_WEAPON, 0, false, NULL );
+			nextAttackTime	= gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_DET_PACK, true ).cadence;
+			weaponPresentation.Fired( *owner, spawnArgs, true, owner->GetEyePosition( ), owner->viewAngles.ToMat3( ),
+									  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
 			PlayAnim( ANIMCHANNEL_ALL, "altfire", 0 );
 			remoteAnimating = true;
 			if ( cvarSystem->GetCVarBool( "developer" ) ) {
