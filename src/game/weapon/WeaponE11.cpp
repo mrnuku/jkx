@@ -51,7 +51,7 @@ void jkxWeaponE11::Restore( idRestoreGame *savefile ) {
 }
 
 jkxWeaponE11::fireProfile_t jkxWeaponE11::FireProfile( bool alternate ) const {
-	return alternate ? fireProfile_t{ 1.5f, 150, 2 } : fireProfile_t{ 0.5f, 350, 1 };
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_BLASTER, alternate );
 }
 
 void jkxWeaponE11::FireShot( bool alternate, const fireProfile_t &profile, float power ) {
@@ -59,7 +59,6 @@ void jkxWeaponE11::FireShot( bool alternate, const fireProfile_t &profile, float
 		return;
 	}
 	nextAttackTime = gameLocal.time + profile.cadence;
-	StartSound( alternate ? "snd_alt_fire" : "snd_fire", SND_CHANNEL_WEAPON, 0, false, NULL );
 	PlayAnim( ANIMCHANNEL_ALL, alternate ? "altfire" : "fire", 0 );
 	shotAnimating = true;
 }

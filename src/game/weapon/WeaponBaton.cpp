@@ -1,6 +1,7 @@
 #include "../Game_local.h"
 #include "../Weapon.h"
 #include "WeaponBaton.h"
+#include "WeaponFire.h"
 
 
 CLASS_DECLARATION( rvWeapon, jkxWeaponBaton )
@@ -30,18 +31,11 @@ void jkxWeaponBaton::Strike( ) {
 	// Both historical JK2 fire modes use the same short, ammo-free strike.
 	const idVec3 start	   = owner->GetEyePosition( );
 	const idVec3 direction = owner->viewAngles.ToForward( );
-	trace_t		 trace;
-	gameLocal.TracePoint( owner, trace, start, start + 64.0f * direction, MASK_SHOT_BOUNDINGBOX, owner );
-	if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL ) {
-		idEntity *victim = gameLocal.entities[ trace.c.entityNum ];
-		if ( victim != NULL && victim->fl.takedamage ) {
-			victim->Damage( owner, owner, direction, "damage_baton", 1.0f, INVALID_JOINT );
-			StartSound( "snd_hit", SND_CHANNEL_ITEM, 0, false, NULL );
-		}
-	}
+	jkxWeaponFire::StrikeBaton( *owner, start, direction );
 	gameLocal.AlertAI( owner );
-	nextAttackTime = gameLocal.time + 400;
-	StartSound( "snd_fire", SND_CHANNEL_WEAPON, 0, false, NULL );
+	nextAttackTime = gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_STUN_BATON, false ).cadence;
+	weaponPresentation.Fired( *owner, spawnArgs, false, start, owner->viewAngles.ToMat3( ),
+							  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
 	PlayAnim( ANIMCHANNEL_ALL, "fire", 0 );
 	shotAnimating = true;
 }

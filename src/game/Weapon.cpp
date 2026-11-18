@@ -7,6 +7,8 @@
 
 
 #include "Game_local.h"
+#include "weapon/WeaponFire.h"
+#include "weapon/WeaponPresentation.h"
 
 #include "Weapon.h"
 #include "Projectile.h"
@@ -20,16 +22,14 @@ static bool OpenQ4_TurboWeaponReloadsDisabled( void ) {
 	return OpenQ4_TurboModeActive();
 }
 
-static idCVar g_chargeLight( "g_chargeLight", "1", CVAR_GAME | CVAR_BOOL,
-							 "cast a dynamic light while charging supported JKX weapons" );
 
 int rvWeapon::GetFirstPersonShadowSuppressLightId( void ) const {
 	if ( owner == NULL ) {
 		return 0;
 	}
 
-	if ( chargeLightHandle != -1 && !pm_thirdPerson.GetBool( ) ) {
-		return chargeLight.lightId;
+	if ( !pm_thirdPerson.GetBool( ) && weaponPresentation.LightId( ) != 0 ) {
+		return weaponPresentation.LightId( );
 	}
 
 	const bool flashlightHandleActive =
@@ -662,7 +662,7 @@ rvWeapon::~rvWeapon
 ================
 */
 rvWeapon::~rvWeapon( void ) {
-	ClearChargePresentation( );
+	weaponPresentation.Clear( );
 	if ( zoomGui && zoomGui->IsUniqued() ) uiManager->DeAlloc( zoomGui );
 	int i;
 	
@@ -1499,14 +1499,12 @@ void rvWeapon::UpdatePresentationEffects( void ) {
 	if ( owner->GetVRWeaponTransform( vrOrigin, vrAxis, true ) ) {
 		return;
 	}
-	if ( chargeLightHandle != -1 && chargeLight.allowLightInViewID != 0 && !chargeLightClipped ) {
-		idVec3 origin;
-		idMat3 axis;
-		if ( GetGlobalJointTransform( true, flashJointView, origin, axis ) ) {
-			chargeLight.origin = origin;
-			gameRenderWorld->UpdateLightDef( chargeLightHandle, &chargeLight );
-		}
+	idVec3 origin;
+	idMat3 axis;
+	if ( GetGlobalJointTransform( true, flashJointView, origin, axis ) ) {
+		weaponPresentation.MoveViewCharge( origin );
 	}
+
 	if ( lightHandles[ WPLIGHT_MUZZLEFLASH ] != -1 ) {
 		idVec3 eyeOrigin;
 		idMat3 eyeAxis;
@@ -1552,99 +1550,28 @@ void rvWeapon::GetPresentationEye( idVec3 &origin, idMat3 &axis ) const {
 rvWeapon::PresentCharge
 ================
 */
-void rvWeapon::ClearChargeLight( ) {
-	if ( chargeLightHandle != -1 ) {
-		gameRenderWorld->FreeLightDef( chargeLightHandle );
-		chargeLightHandle = -1;
-	}
-}
-
-void rvWeapon::ClearChargePresentation( ) {
-	ClearChargeLight( );
-	if ( chargeSprite != -1 ) {
-		gameRenderWorld->FreeEntityDef( chargeSprite );
-		chargeSprite = -1;
-	}
-}
-
-void rvWeapon::PresentChargeLight( const idVec3 &muzzle, bool firstPerson, int start, int fullChargeTime,
-								   const idVec3 &color ) {
-	if ( !g_chargeLight.GetBool( ) || g_perfTest_weaponNoFX.GetBool( ) ) {
-		ClearChargeLight( );
-		return;
-	}
-	const idMaterial *shader = declManager->FindMaterial( "lights/charge", false );
-	if ( shader == NULL || shader->TestMaterialFlag( MF_DEFAULTED ) ) {
-		ClearChargeLight( );
-		return;
-	}
-	const float	 progress	= idMath::ClampFloat( 0.0f, 1.0f, float( gameLocal.time - start ) / fullChargeTime );
-	const float	 radius		= 32.0f + 268.0f * progress;
-	const float	 brightness = 0.15f + 0.50f * progress;
-	trace_t		 trace;
-	const idVec3 eye = owner->firstPersonViewOrigin;
-	gameLocal.TracePoint( owner, trace, eye, muzzle, MASK_SOLID, owner );
-	chargeLightClipped	  = trace.fraction < 1.0f;
-	idVec3 origin		  = muzzle;
-	if ( chargeLightClipped ) {
-		idVec3		ray		 = muzzle - eye;
-		const float distance = ray.Normalize( );
-		origin				 = eye + ray * Max( 0.0f, trace.fraction * distance - 2.0f );
-	}
-
-	chargeLight.origin		= origin;
-	chargeLight.axis		= mat3_identity;
-	chargeLight.pointLight	= true;
-	chargeLight.detailLevel = DEFAULT_LIGHT_DETAIL_LEVEL;
-	chargeLight.lightRadius.Set( radius, radius, radius );
-	chargeLight.shader = shader;
-	// Keep the ID outside the saved native weapon-light slots.
-	chargeLight.lightId								 = ( WPLIGHT_MAX + 1 ) * 100 + owner->entityNumber;
-	chargeLight.allowLightInViewID					 = firstPerson ? owner->entityNumber + 1 : 0;
-	chargeLight.shaderParms[ SHADERPARM_RED ]		 = color.x * brightness;
-	chargeLight.shaderParms[ SHADERPARM_GREEN ]		 = color.y * brightness;
-	chargeLight.shaderParms[ SHADERPARM_BLUE ]		 = color.z * brightness;
-	chargeLight.shaderParms[ SHADERPARM_TIMESCALE ]	 = 1.0f;
-	chargeLight.shaderParms[ SHADERPARM_TIMEOFFSET ] = -MS2SEC( start );
-	if ( chargeLightHandle == -1 ) {
-		chargeLightHandle = gameRenderWorld->AddLightDef( &chargeLight );
-	} else {
-		gameRenderWorld->UpdateLightDef( chargeLightHandle, &chargeLight );
-	}
-}
 
 void rvWeapon::PresentCharge( ) {
-	const int	start		   = ChargeStart( );
-	const char *materialName = "jkx/charge/bryar";
-	int			fullChargeTime = 1000;
-	idVec3		fallbackColor( 0.85f, 0.65f, 0.10f );
-	if ( spawnArgs.GetBool( "demp2" ) || idStr::Icmp( spawnArgs.GetString( "classname" ), "weapon_demp2" ) == 0 ) {
-		materialName = "jkx/charge/demp2";
-		fallbackColor.Set( 0.60f, 0.60f, 1.0f );
-	} else if ( idStr::Icmp( spawnArgs.GetString( "classname" ), "weapon_bowcaster" ) == 0 ) {
-		materialName = "jkx/charge/bowcaster";
-		fullChargeTime = 800;
-		fallbackColor.Set( 0.10f, 0.80f, 0.10f );
-	}
+	const int  start = ChargeStart( );
 	idVec3	   origin;
 	idMat3	   axis;
 	const bool firstPerson = !pm_thirdPerson.GetBool( );
 	if ( start < 0 || owner == NULL || owner->health <= 0 || owner->spectating || gameLocal.inCinematic ||
 		 owner->GetPrivateCameraView( ) != NULL || IsHidden( ) || wsfl.lowerWeapon || wfl.hide ) {
-		ClearChargePresentation( );
+		weaponPresentation.Clear( );
 		return;
 	}
 	if ( !GetGlobalJointTransform( firstPerson, firstPerson ? flashJointView : flashJointWorld, origin, axis ) ) {
 		const renderEntity_t *worldEntity = worldModel != NULL ? worldModel->GetRenderEntity( ) : NULL;
 		if ( firstPerson || worldEntity == NULL || worldEntity->hModel == NULL || worldModel->IsHidden( ) ) {
-			ClearChargePresentation( );
+			weaponPresentation.Clear( );
 			return;
 		}
 		// The converted GLM world models face +X and some have no muzzle joint.
 		// Use their local front extent in the live weapon attachment transform.
 		const idBounds bounds = worldEntity->hModel->Bounds( worldEntity );
 		if ( bounds.IsCleared( ) ) {
-			ClearChargePresentation( );
+			weaponPresentation.Clear( );
 			return;
 		}
 		idVec3 tip				 = bounds.GetCenter( );
@@ -1652,42 +1579,9 @@ void rvWeapon::PresentCharge( ) {
 		const idPhysics *physics = worldModel->GetPhysics( );
 		origin					 = physics->GetOrigin( ) + tip * physics->GetAxis( );
 	}
-	idVec4 flashColor;
-	if ( spawnArgs.GetVec4( "flashColor", "0 0 0 0", flashColor ) && flashColor.ToVec3( ).LengthSqr( ) > 0.0f ) {
-		fallbackColor = flashColor.ToVec3( );
-	}
-	PresentChargeLight( origin, firstPerson, start, fullChargeTime, fallbackColor );
-	const float progress = idMath::ClampFloat( 0.0f, 1.0f, MS2SEC( gameLocal.time - start ) );
-	const float size =
-		( 1.5f + 6.0f * progress ) * ( idStr::Icmp( materialName, "jkx/charge/demp2" ) == 0 ? 1.75f : 1.0f );
-	renderEntity_t sprite	 = { };
-	sprite.entityNum		 = owner->entityNumber;
-	sprite.origin			 = origin;
-	const renderView_t *view = owner->GetRenderView( );
-	sprite.axis				 = firstPerson || view == NULL ? playerViewAxis : view->viewaxis;
-	sprite.hModel			 = renderModelManager->FindModel( "_sprite" );
-	sprite.customShader		 = declManager->FindMaterial( materialName, false );
-	if ( sprite.customShader == NULL ) {
-		if ( chargeSprite != -1 ) {
-			gameRenderWorld->FreeEntityDef( chargeSprite );
-			chargeSprite = -1;
-		}
-		return;
-	}
-	sprite.noShadow								   = true;
-	sprite.weaponDepthHackInViewID				   = firstPerson ? owner->entityNumber + 1 : 0;
-	sprite.bounds								   = idBounds( vec3_origin ).Expand( size );
-	sprite.shaderParms[ SHADERPARM_RED ]		   = 0.7f;
-	sprite.shaderParms[ SHADERPARM_GREEN ]		   = 0.7f;
-	sprite.shaderParms[ SHADERPARM_BLUE ]		   = 0.7f;
-	sprite.shaderParms[ SHADERPARM_ALPHA ]		   = 0.7f;
-	sprite.shaderParms[ SHADERPARM_SPRITE_WIDTH ]  = size;
-	sprite.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = size;
-	if ( chargeSprite == -1 ) {
-		chargeSprite = gameRenderWorld->AddEntityDef( &sprite );
-	} else {
-		gameRenderWorld->UpdateEntityDef( chargeSprite, &sprite );
-	}
+	weaponPresentation.PresentCharge( *owner, jkxWeaponFire::FromClass( spawnArgs.GetString( "weaponclass" ) ),
+									  spawnArgs, origin, owner->GetRenderView( ),
+									  firstPerson ? owner->entityNumber + 1 : 0, start );
 }
 
 void rvWeapon::Think ( void ) {
@@ -1734,9 +1628,14 @@ void rvWeapon::Think ( void ) {
 		}
 	}
 
-	if ( chargeSprite != -1 || chargeLightHandle != -1 || ChargeStart( ) >= 0 ) {
+	if ( weaponPresentation.HasCharge( ) || ChargeStart( ) >= 0 ) {
 		PresentCharge( );
 	}
+
+	idVec3 sharedMuzzle;
+	idMat3 sharedAxis;
+	GetAttackMuzzle( sharedMuzzle, sharedAxis );
+	weaponPresentation.UpdateMuzzle( sharedMuzzle );
 
 	// Clear reload and flashlight flags
 	wsfl.reload		= false;
@@ -2399,7 +2298,7 @@ rvWeapon::Hide
 ================
 */
 void rvWeapon::Hide( void ) {
-	ClearChargePresentation( );
+	weaponPresentation.Clear( );
 	muzzleFlashEnd = 0;
 
 	if ( viewModel ) {
@@ -2467,7 +2366,7 @@ rvWeapon::LowerWeapon
 ================
 */
 void rvWeapon::LowerWeapon( void ) {
-	ClearChargePresentation( );
+	weaponPresentation.Clear( );
 	if ( !wfl.hide ) {
 		hideStart	= 0.0f;
 		hideEnd		= hideDistance;
@@ -2716,7 +2615,7 @@ rvWeapon::OwnerDied
 ================
 */
 void rvWeapon::OwnerDied( void ) {
-	ClearChargePresentation( );
+	weaponPresentation.Clear( );
 
 	CleanupWeapon();
 
@@ -3549,12 +3448,10 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 
 	// set the shader parm to the time of last projectile firing,
 	// which the gun material shaders can reference for single shot barrel glows, etc
-	viewModel->SetShaderParm ( SHADERPARM_DIVERSITY, gameLocal.random.CRandomFloat() );
-	viewModel->SetShaderParm ( SHADERPARM_TIMEOFFSET, -MS2SEC( gameLocal.realClientTime ) );
-
-	if ( worldModel.GetEntity() ) {
-		worldModel->SetShaderParm( SHADERPARM_DIVERSITY, viewModel->GetRenderEntity()->shaderParms[ SHADERPARM_DIVERSITY ] );
-		worldModel->SetShaderParm( SHADERPARM_TIMEOFFSET, viewModel->GetRenderEntity()->shaderParms[ SHADERPARM_TIMEOFFSET ] );
+	jkxWeaponFire::ShotShaderParms( *viewModel, gameLocal.random.CRandomFloat( ) );
+	if ( worldModel.GetEntity( ) != NULL ) {
+		jkxWeaponFire::ShotShaderParms( *worldModel.GetEntity( ),
+										viewModel->GetRenderEntity( )->shaderParms[ SHADERPARM_DIVERSITY ] );
 	}
 
 	GetAttackMuzzle( muzzleOrigin, muzzleAxis );
@@ -3568,17 +3465,23 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		kick_endtime = gameLocal.realClientTime + muzzle_kick_maxtime;
 	}
 
-	// add the muzzleflash
-	idVec3 flashColor;
-	int	   maximum;
-	if ( ReserveKey( maximum ) != NULL &&
-		 spawnArgs.GetVector( altAttack ? "alt_flash_color" : "primary_flash_color", NULL, flashColor ) ) {
-		for ( int channel = 0; channel < 3; ++channel ) {
-			lights[ WPLIGHT_MUZZLEFLASH ].shaderParms[ SHADERPARM_RED + channel ]		= flashColor[ channel ];
-			lights[ WPLIGHT_MUZZLEFLASH_WORLD ].shaderParms[ SHADERPARM_RED + channel ] = flashColor[ channel ];
+	const jk2::weapon_t sharedWeapon = jkxWeaponFire::FromClass( spawnArgs.GetString( "weaponclass" ) );
+	if ( sharedWeapon != jk2::weapon_t::WP_NONE && sharedWeapon != jk2::weapon_t::WP_SABER ) {
+		weaponPresentation.Fired( *owner, weaponDef->dict, altAttack, muzzleOrigin, muzzleAxis,
+								  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
+	} else {
+		// add the muzzleflash
+		idVec3 flashColor;
+		int	   maximum;
+		if ( ReserveKey( maximum ) != NULL &&
+			 spawnArgs.GetVector( altAttack ? "alt_flash_color" : "primary_flash_color", NULL, flashColor ) ) {
+			for ( int channel = 0; channel < 3; ++channel ) {
+				lights[ WPLIGHT_MUZZLEFLASH ].shaderParms[ SHADERPARM_RED + channel ]		= flashColor[ channel ];
+				lights[ WPLIGHT_MUZZLEFLASH_WORLD ].shaderParms[ SHADERPARM_RED + channel ] = flashColor[ channel ];
+			}
 		}
+		MuzzleFlash( );
 	}
-	MuzzleFlash();
 
 	// openQ4 VR: each shot kicks the weapon hand, a spread of pellets harder
 	owner->VRVibrate( true, false, Min( 1.0f, 0.5f + 0.05f * static_cast<float>( num_attacks ) ), 40 );
@@ -3588,23 +3491,29 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		viewModel->StartSound( "snd_quaddamage", SND_CHANNEL_VOICE, 0, false, NULL );
 	}
 
-	// Muzzle flash effect
-	// openQ4: a zoomed (alternate) attack uses "fx_altmuzzleflash" when the weapon
-	// has one, as The Awakening's game code did: its goob gun's flamethrower mod
-	// fires unseen projectiles and the flame is this effect
-	const bool	alternateFlash = explicitAltFlash ? altAttack : wsfl.zoom;
-	const char *flashKey	   = ( alternateFlash && weaponDef->dict.GetString( "fx_altmuzzleflash" )[ 0 ] )
-									 ? "fx_altmuzzleflash"
-									 : "fx_muzzleflash";
-	const char *worldFlashKey  = ( alternateFlash && weaponDef->dict.GetString( "fx_altmuzzleflash_world" )[ 0 ] )
-									 ? "fx_altmuzzleflash_world"
-									 : "fx_muzzleflash_world";
-	bool muzzleTint = spawnArgs.GetBool( "muzzleTint" );
-	rvClientEffect* muzzleFlashEffect = viewModel->PlayEffect( flashKey, flashJointView, false, vec3_origin, false, EC_IGNORE, muzzleTint ? owner->GetHitscanTint() : vec4_one );
-	DisableViewEffectWeaponDepthHack( muzzleFlashEffect );
+	if ( sharedWeapon == jk2::weapon_t::WP_NONE || sharedWeapon == jk2::weapon_t::WP_SABER ) {
+		// Muzzle flash effect
+		// openQ4: a zoomed (alternate) attack uses "fx_altmuzzleflash" when the weapon
+		// has one, as The Awakening's game code did: its goob gun's flamethrower mod
+		// fires unseen projectiles and the flame is this effect
+		const bool	alternateFlash = explicitAltFlash ? altAttack : wsfl.zoom;
+		const char *flashKey	   = ( alternateFlash && weaponDef->dict.GetString( "fx_altmuzzleflash" )[ 0 ] )
+										 ? "fx_altmuzzleflash"
+										 : "fx_muzzleflash";
+		const char *worldFlashKey  = ( alternateFlash && weaponDef->dict.GetString( "fx_altmuzzleflash_world" )[ 0 ] )
+										 ? "fx_altmuzzleflash_world"
+										 : "fx_muzzleflash_world";
+		bool		muzzleTint	   = spawnArgs.GetBool( "muzzleTint" );
+		rvClientEffect *muzzleFlashEffect =
+			viewModel->PlayEffect( flashKey, flashJointView, false, vec3_origin, false, EC_IGNORE,
+								   muzzleTint ? owner->GetHitscanTint( ) : vec4_one );
+		DisableViewEffectWeaponDepthHack( muzzleFlashEffect );
 
-	if ( worldModel && flashJointWorld != INVALID_JOINT ) {
-		worldModel->PlayEffect( gameLocal.GetEffect( weaponDef->dict, worldFlashKey ), flashJointWorld, vec3_origin, mat3_identity, false, vec3_origin, false, EC_IGNORE, muzzleTint ? owner->GetHitscanTint() : vec4_one );
+		if ( worldModel && flashJointWorld != INVALID_JOINT ) {
+			worldModel->PlayEffect( gameLocal.GetEffect( weaponDef->dict, worldFlashKey ), flashJointWorld, vec3_origin,
+									mat3_identity, false, vec3_origin, false, EC_IGNORE,
+									muzzleTint ? owner->GetHitscanTint( ) : vec4_one );
+		}
 	}
 
 	owner->WeaponFireFeedback( &weaponDef->dict );
@@ -3679,19 +3588,9 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 		const idMat3 &aim = GetAttackAimAxis( muzzleAxis );
 		dir = aim[ 0 ] + aim[ 2 ] * ( ang * idMath::Sin( spin ) ) - aim[ 1 ] * ( ang * idMath::Cos( spin ) );
 		dir += dirOffset;
-		dir.Normalize();
-		// Raven: the first pellet follows the crosshair, the other five
-		// scatter by independent yaw/pitch. Both grenades launch upwards.
+		dir.Normalize( );
 		if ( flechette ) {
-			idAngles angles = aim[ 0 ].ToAngles( );
-			if ( flechetteGrenade ) {
-				angles.pitch -= 8.0f + gameLocal.random.RandomFloat( ) * 4.0f;
-				angles.yaw += gameLocal.random.CRandomFloat( ) * 2.0f;
-			} else if ( i != 0 ) {
-				angles.pitch += gameLocal.random.CRandomFloat( ) * 4.0f;
-				angles.yaw += gameLocal.random.CRandomFloat( ) * 4.0f;
-			}
-			dir = angles.ToForward( );
+			dir = jkxWeaponFire::Direction( aim, spread, true, flechetteGrenade, i );
 		}
 
 		// If a projectile entity has already been created then use that one, otherwise
@@ -3748,14 +3647,7 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 			muzzle_pos = tr.endpos;
 		}
 
-		if ( flechetteGrenade ) {
-			proj->spawnArgs.SetFloat( "speed", 950.0f + gameLocal.random.RandomFloat( ) * 700.0f );
-		} else if ( flechette ) {
-			proj->spawnArgs.SetInt( "bounce_count", 1 + gameLocal.random.RandomInt( 2 ) );
-		}
-		if ( impactCharge > 0.0f ) {
-			proj->spawnArgs.SetFloat( "impact_charge", impactCharge );
-		}
+		jkxWeaponFire::PrepareProjectile( *proj, flechette, impactCharge );
 		// Launch the actual projectile
 		proj->Launch( muzzle_pos + startOffset, dir, pushVelocity, fuseOffset, power );
 		

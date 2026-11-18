@@ -837,3 +837,100 @@ into the existing .install runtime (62 files initially, then one chatter
 metadata update). Maps, animation bundles and lighting/grids were not rebuilt.
 Full future duelist exports include the same voice binding. Use a fresh Pit
 spawn to receive the new actor defaults; no save migration is supplied.
+
+
+### Shared player and NPC saber presentation
+
+Kyle, Tavion and Luke now use `jkxSaberPresentation` in the weapon subsystem.
+The component owns the blade render handles, 20-ms swept ribbon, optical halo,
+view-aligned horizontal flare, local omni light and surface-scorch history.
+Player input and NPC attack selection remain separate native controllers;
+held and thrown blades submit their live poses through the shared visual path.
+The existing `saberHaloSize` and `saberStreakSize` controls apply to all three.
+The flare still requires an unobstructed blade tip aimed toward the camera.
+
+The missing NPC effects came from incomplete reuse: NPCs submitted the common
+blade geometry, but the extra presentation and scorch code lived only in the
+player weapon. The shared owner frees its render definitions on deactivation,
+death, removal and destruction. Dynamic models remain per-instance and are
+freed with that owner. These are transient visuals; no save fields or migration
+were added. Native scorch projection retains the player widths, surface
+exclusions and heated-to-cooled crossfade, and now runs for NPCs and throws.
+
+Light settings remain 400 units at full extension, RGB `tint * 0.65`, the same
+hum modulation, and no shadows. Kyle already submitted that light in Pit;
+normal-map-view contrast was weak compared with the bright map lighting.
+An isolated-light capture with the grid disabled confirmed illumination on the
+nearby floor as well as the central hole. The hole walls face the source more
+directly than distant horizontal floor receivers. No map materials, ambient,
+grid, range or brightness were changed to amplify the comparison.
+
+The quiet background 1920x1080 Pit check used fresh actors and the same profile,
+cache and staged runtime. Native light inventories reported three saber lights,
+zero with weapon FX disabled, three after restoration, one after both NPC deaths,
+and zero after Kyle completed retraction. Both NPCs produced halo, trail and
+camera-aligned flare submissions. Natural duel contacts produced shared scorch
+segments for Tavion (about 15 units) and Luke (about 7-10 units); inspected
+captures show colored receiver illumination and the blade effects. Camera and
+actor positions remain in ignored test inputs, not game code. Release builds,
+fresh shared-component clangd diagnostics and whitespace checks passed.
+
+
+### Shared JK2 arsenal firing and effects
+
+`jkxWeaponFire` now supplies the implemented JK2 arsenal's primary/alternate
+cadence, ammunition costs, spread, projectile counts and charge quantization.
+It reuses the existing retail `jk2::weapon_t` IDs and canonical definition-name
+mapping. Both native controllers use its Flechette scatter/bounces, Repeater
+lob kick, Thermal throw scaling, charged Disruptor penetration and rocket
+lock-resolution helper. Baton strikes share the same range/damage trace.
+Trip mines and DetPacks continue using the same native deployed-charge class;
+remote detonation remains available independently of remaining ammunition.
+
+`jkxWeaponPresentation` owns charging sprites/lights, muzzle lights, effects
+and fire cues for player and NPC shots. The three charging-light profiles retain
+their previous dimensions/colors, with no charging light for Disruptor or
+Thermal. Muzzle lights retain the SDK's no-shadow policy. Weapon shader shot
+parameters use the same helper on held models. First-person view restrictions
+and model placement remain adapters around those common effects.
+
+NPC fire events now resolve the equipped canonical weapon and its primary or
+alternate attack definition. Existing explicit NPC E-11/pistol damage and speed
+tuning stays in `def_npcprojectile`/`def_npcaltprojectile` overrides. Those
+variants inherit the player projectile definitions, so their body, light,
+impact effects and wall marks cannot drift into Q4 defaults. Actor accuracy,
+burst decisions, target selection and inventory policy remain controller-owned;
+this does not qualify all campaign NPC tactics or remove deliberate tuning.
+Scripted charge requests use bounded native events, cancel on weapon change,
+hiding or death, and retain target spawn identity until release.
+
+Humanoid animation fire callbacks now request `weapon`, resolved through the
+actor's equipped weapon, rather than hardcoding E-11 or Bryar. Existing authored
+attachments are retained. Other supported held models reuse the actor's hand
+mount, their canonical world model and muzzle joint; models without that joint
+use the same native front-bound fallback already used by player charge effects.
+A separate test confirmed automatic animation callbacks keep a Repeater equipped
+and fire its projectiles without reverting to E-11. Per-model hand/animation
+fidelity across the rest of the campaign remains unqualified.
+
+The full quiet background 1920x1080 Pit fixture exercised 48 actor/mode cases:
+12 implemented non-saber weapons, primary and alternate, through player and NPC
+entry points. Each produced its expected common fire cue. NPC Bryar, Bowcaster
+and DEMP2 submitted visible charging presentation; captures were inspected.
+A targeted interrupted-charge check switched an NPC to E-11 before release:
+no late Bryar projectile or lingering charge light remained. This is a diagnostic
+firing/presentation check, not a damage-balance, navigation or campaign-route
+qualification. Native sound requests were checked, without external loopback.
+
+The sweep also caught the give-command's obsolete prefix-length check. Grants
+now recognize canonical JK2 identities, so Q4 weapon names cannot prevent the
+intended arsenal from being installed. The reusable fixture is
+`tools/tests/shared_weapon_runtime.py --q4 <retail Quake 4 directory>`.
+It preserves interactive saves, uses the existing profile/cache and rejects
+wrong weapon cues or an E-11 fallback during the automatic Repeater check.
+
+Only matching binaries and seven changed actor/weapon definition files were
+published into the existing `.install` tree. Models, textures, maps and light
+grids were reused. Converter output templates contain the same inheritance
+and generic callback changes. Release compilation, fresh clangd checks and
+whitespace checks passed; changes remain uncommitted for review.

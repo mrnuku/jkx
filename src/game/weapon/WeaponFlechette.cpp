@@ -9,7 +9,7 @@ CLASS_DECLARATION( jkxWeaponE11, jkxWeaponFlechette )
 END_CLASS
 
 jkxWeaponE11::fireProfile_t jkxWeaponFlechette::FireProfile( bool alternate ) const {
-	return alternate ? fireProfile_t{ 0.0f, 400, 8, 2 } : fireProfile_t{ 0.0f, 550, 8, 6 };
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_FLECHETTE, alternate );
 }
 
 void jkxWeaponFlechette::OnLaunchProjectile( idProjectile *projectile ) {

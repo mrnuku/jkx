@@ -1,3 +1,4 @@
+#include "WeaponFire.h"
 #pragma once
 
 class jkxWeaponE11 : public rvWeapon {
@@ -9,12 +10,7 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 protected:
-	struct fireProfile_t {
-		float spread;
-		int	  cadence;
-		int	  cost;
-		int	  projectiles = 1;
-	};
+	using fireProfile_t = jkx::weaponFireProfile_t;
 
 	virtual fireProfile_t FireProfile( bool alternate ) const;
 	virtual void ProcessTrigger( bool alternate );

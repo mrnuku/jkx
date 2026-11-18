@@ -1,6 +1,7 @@
 #include "../Game_local.h"
 #include "../Weapon.h"
 #include "WeaponBryar.h"
+#include "WeaponFire.h"
 
 
 CLASS_DECLARATION( rvWeapon, jkxWeaponBryar )
@@ -45,8 +46,7 @@ void jkxWeaponBryar::Restore( idRestoreGame *savefile ) {
 void jkxWeaponBryar::FireShot( bool alternate, int charge, float impactCharge ) {
 	// The projectile carries visual charge separately from its stepped damage.
 	AttackWithAmmoCost( alternate, 1, 0.0f, 0.0f, float( charge ), charge, true, impactCharge );
-	nextAttackTime = gameLocal.time + 400;
-	StartSound( alternate ? "snd_alt_fire" : "snd_fire", SND_CHANNEL_WEAPON, 0, false, NULL );
+	nextAttackTime = gameLocal.time + jkxWeaponFire::Profile( jk2::weapon_t::WP_BRYAR_PISTOL, alternate ).cadence;
 	PlayAnim( ANIMCHANNEL_ALL, alternate ? "altfire" : "fire", 0 );
 	shotAnimating = true;
 }
@@ -134,7 +134,7 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		constexpr int chargeStep = 200;
 		constexpr int maxCharge	 = 5;
 		const int	  held		 = gameLocal.time - chargeStart;
-		const int	  level		 = idMath::ClampInt( 1, maxCharge, held / chargeStep );
+		const int	  level		 = jkxWeaponFire::Profile( jk2::weapon_t::WP_BRYAR_PISTOL, true, held ).charge;
 		CancelCharge( );
 		if ( ammo != 0 ) {
 			const int	availableCharge = ammo < 0 ? maxCharge : Min( ammo, maxCharge );

@@ -11961,7 +11961,7 @@ static void ExportJK2JanArmed( const char *base ) {
 					&owned, NULL, NULL, NULL, 1, false, NULL, true );
 	idStr definition = "model jan_armed_model\n{\ninherit jan_lift_model\n"
 					   "anim ranged_attack models/jk2/jan_ranged_attack.md5anim\n"
-					   "{\nframe 2 ai_attack e11 rhand\n}\n}\n"
+					   "{\nframe 2 ai_attack weapon rhand\n}\n}\n"
 					   "entityDef jan_e11_held\n{\n\"inherit\" \"e11_held\"\n";
 	definition += va( "\"joint\" \"%s\"\n\"joint_local_offset\" \"%.9g %.9g %.9g\"\n\"angles\" \"%.9g %.9g %.9g\"\n}\n",
 					  hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ), double( hand.offset.z ),
@@ -12113,7 +12113,7 @@ static bool ExportJK2StormtrooperClips( const char *base, const char *mesh, cons
 			definitions += va( "anim %s models/jk2/%s.md5anim\n", aliases[ i ], clipStem.c_str( ) );
 		}
 		if ( idStr::Icmp( aliases[ i ], "ranged_attack" ) == 0 ) {
-			definitions += "{\nframe 2 ai_attack e11 rhand\n}\n";
+			definitions += "{\nframe 2 ai_attack weapon rhand\n}\n";
 		}
 	}
 	// Raven's standing deaths and its dedicated crouched death share the same skeleton.
@@ -12306,7 +12306,7 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 		"\"snd_pain_large\" \"shuttle_guard_pain75\"\n"
 		"\"snd_pain_huge\" \"shuttle_guard_pain100\"\n"
 		"\"snd_death\" \"shuttle_guard_death\"\n}\n"
-		"entityDef projectile_e11_guard\n{\n\"inherit\" \"e11_bolt_projectile\"\n"
+		"entityDef projectile_e11_guard\n{\n\"inherit\" \"e11_player_projectile\"\n"
 		"\"snd_attack\" \"e11_player_fire\"\n\"snd_attack_alt\" \"e11_player_alt_fire\"\n"
 		"\"death_only_player_impulse\" \"1\"\n"
 		"\"def_damage\" \"damage_e11_guard\"\n\"velocity\" \"1150 0 0\"\n"
@@ -13145,7 +13145,7 @@ static void ExportJK2BaseSecurity( const char *base ) {
 			definitions += va( "anim %s models/jk2/%s.md5anim\n", aliases[ i ], clipStem.c_str( ) );
 		}
 		if ( idStr::Icmp( aliases[ i ], "ranged_attack" ) == 0 ) {
-			definitions += "{\nframe 2 ai_attack e11 rhand\n}\n";
+			definitions += "{\nframe 2 ai_attack weapon rhand\n}\n";
 		}
 	}
 	success = success && AppendJK2WalkRunFootsteps( base, "imperial", "boot", "base_security_officer_walk",
@@ -13290,7 +13290,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 		AppendJK2ActorChannels( definition );
 		definition += "anim idle models/jk2/default_imperial_idle.md5anim\n"
 					  "anim ranged_attack models/jk2/default_imperial_attack.md5anim\n"
-					  "{\nframe 2 ai_attack bryar rhand\n}\n}\n"
+					  "{\nframe 2 ai_attack weapon rhand\n}\n}\n"
 					  "entityDef default_imperial\n{\n\"inherit\" \"humanoid_death\"\n"
 					  "\"spawnclass\" \"idAI\"\n\"voice_profile\" \"imperial\"\n"
 					  "\"snd_footstep\" \"footstep_boot\"\n"
@@ -13313,7 +13313,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 				double( hand.angles.pitch ), double( hand.angles.yaw ), double( hand.angles.roll ),
 				double( pistolMuzzle.x ), double( pistolMuzzle.y ), double( pistolMuzzle.z ) );
 		definition +=
-			"entityDef bryar_imperial_projectile\n{\n\"inherit\" \"projectile_blaster\"\n"
+			"entityDef bryar_imperial_projectile\n{\n\"inherit\" \"bryar_player_projectile\"\n"
 			"\"snd_attack\" \"bryar_primary\"\n"
 			"\"def_damage\" \"damage_bryar_imperial\"\n\"velocity\" \"1800 0 0\"\n\"fuse\" \"10\"\n\"snd_fly\" "
 			"\"\"\n\"snd_tracer\" \"\"\n"
@@ -16186,6 +16186,7 @@ static void ExportJK2PlayerBryar( const char *base ) {
 		"\"ammoType\" \"ammo_blaster\"\n\"ammoRequired\" \"1\"\n\"fireRate\" \"0.4\"\n\"altFireRate\" \"0.4\"\n"
 		"\"def_projectile\" \"bryar_player_projectile\"\n"
 		"\"def_altprojectile\" \"bryar_player_projectile_alt\"\n"
+		"\"def_npcprojectile\" \"bryar_imperial_projectile\"\n"
 		"\"snd_fire\" \"bryar_primary\"\n\"snd_alt_fire\" \"bryar_player_alt_fire\"\n"
 		"\"snd_charge\" \"bryar_player_charge\"\n\"inv_icon\" \"textures/jk2/bryar_icon\"\n"
 		"\"fx_muzzleflash\" \"effects/jk2/bryar_flash.fx\"\n"
@@ -17222,6 +17223,7 @@ static void ExportJK2PlayerE11( const char *base ) {
 		"\"fireRate\" \"0.35\"\n\"altFireRate\" \"0.15\"\n\"spread\" \"0.5\"\n\"altSpread\" \"1.5\"\n"
 		"\"def_hitscan\" \"\"\n\"def_projectile\" \"e11_player_projectile\"\n"
 		"\"def_altprojectile\" \"e11_player_projectile\"\n"
+		"\"def_npcprojectile\" \"projectile_e11_guard\"\n\"def_npcaltprojectile\" \"projectile_e11_guard\"\n"
 		"\"snd_fire\" \"e11_player_fire\"\n\"snd_alt_fire\" \"e11_player_alt_fire\"\n"
 		"\"snd_raise\" \"e11_player_select\"\n"
 		"\"fx_muzzleflash\" \"effects/jk2/e11_flash.fx\"\n"

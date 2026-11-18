@@ -16,6 +16,7 @@ AI.cpp
 #include "AI_Manager.h"
 #include "AI_Util.h"
 #include "../Projectile.h"
+#include "../DeployedCharge.h"
 #include "../spawner.h"
 #include "AI_Tactical.h"
 
@@ -174,6 +175,7 @@ idAI::~idAI
 =====================
 */
 idAI::~idAI() {
+	weaponPresentation.Clear( );
 	// Make sure we arent stuck in the simple think list
 	simpleThinkNode.Remove ( );
 
@@ -1812,6 +1814,7 @@ void idAI::Think( void ) {
 
 	UpdateFace( );
 	UpdateAnimation();
+	UpdateWeaponPresentation( );
 	Present();
 	LinkCombat();
 
@@ -2520,6 +2523,8 @@ idAI::Killed
 */
 
 void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	weaponPresentation.Clear( );
+	CancelWeaponCharge( );
 	idAngles			ang;
 	const char*			modelDeath;
 	const idKeyValue*	kv;
@@ -3499,11 +3504,38 @@ bool idAI::Attack ( const char* attackName, jointHandle_t joint, idEntity* targe
 			joint != INVALID_JOINT ? animator.GetJointName ( joint ) : "-", target ? target->GetName ( ) : "-" );
 	}
 
-	// Get the attack dictionary
-	const idDict* attackDict;
-	attackDict = gameLocal.FindEntityDefDict ( spawnArgs.GetString ( va("def_attack_%s", attackName ) ), false );
-	if ( !attackDict ) {
-		gameLocal.Error ( "could not find attack entityDef 'def_attack_%s (%s)' on AI entity %s", attackName, spawnArgs.GetString ( va("def_attack_%s", attackName ) ), GetName ( ) );
+	const bool jk2 =
+		gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+	const jk2::weapon_t weapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jk2::weapon_t::WP_NONE;
+	const idDict	   *attackDict =
+		gameLocal.FindEntityDefDict( spawnArgs.GetString( va( "def_attack_%s", attackName ) ), false );
+	if ( attackDict == NULL && weapon != jk2::weapon_t::WP_NONE ) {
+		const idDict *definition = jkxWeaponFire::Definition( weapon );
+		if ( definition != NULL ) {
+			const bool	alternate = spawnArgs.GetBool( va( "attack_%s_altfire", attackName ) );
+			const char *key		  = definition->GetString( alternate ? "def_altprojectile" : "def_projectile" );
+			if ( key[ 0 ] == '\0' ) {
+				key = definition->GetString( alternate ? "def_althitscan" : "def_hitscan" );
+			}
+			attackDict = gameLocal.FindEntityDefDict( key, false );
+		}
+	}
+	if ( weapon == jk2::weapon_t::WP_STUN_BATON ) {
+		if ( gameLocal.time < spawnArgs.GetInt( "weapon_next_baton" ) ) {
+			return false;
+		}
+		EnsureWeaponAttachment( attackName );
+		const bool	  hit		 = jkxWeaponFire::StrikeBaton( *this, GetEyePosition( ), viewAxis[ 0 ] );
+		const idDict *definition = jkxWeaponFire::Definition( weapon );
+		if ( definition != NULL ) {
+			weaponPresentation.Fired( *this, *definition, false, GetEyePosition( ), viewAxis );
+		}
+		spawnArgs.SetInt( "weapon_next_baton", gameLocal.time + jkxWeaponFire::Profile( weapon, false ).cadence );
+		return hit;
+	}
+	if ( attackDict == NULL ) {
+		gameLocal.Error( "could not find attack definition for '%s' on AI entity %s", attackName, GetName( ) );
+		return false;
 	}
 
 	// Melee Attack?
@@ -3511,8 +3543,9 @@ bool idAI::Attack ( const char* attackName, jointHandle_t joint, idEntity* targe
 		return AttackMelee ( attackName, attackDict );
 	}
 
-	// Ranged attack (hitscan or projectile)?
-	return ( AttackRanged ( attackName, attackDict, joint, target, pushVelocity ) != NULL );
+	const int	  previousShots = spawnArgs.GetInt( "weapon_shots" );
+	idProjectile *result		= AttackRanged( attackName, attackDict, joint, target, pushVelocity );
+	return weapon != jk2::weapon_t::WP_NONE ? spawnArgs.GetInt( "weapon_shots" ) > previousShots : result != NULL;
 }
 
 /*
@@ -3538,6 +3571,50 @@ idProjectile* idAI::AttackRanged (
 		 ( !authoredFire && spawnArgs.GetBool( "no_ranged_fire" ) ) || spawnArgs.GetBool( "weapon_none" ) ) {
 		return NULL;
 	}
+	const bool jk2 =
+		gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
+	const jk2::weapon_t sharedWeapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jk2::weapon_t::WP_NONE;
+	const bool alternate = spawnArgs.GetBool( va( "attack_%s_altfire", attackName ) ) ||
+						   ( sharedWeapon == jk2::weapon_t::WP_BLASTER && spawnArgs.GetBool( "e11_alt_fire" ) );
+	const int  held		 = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
+	const jkx::weaponFireProfile_t profile = jkxWeaponFire::Profile( sharedWeapon, alternate, held );
+	const idDict				  *weaponDefinition =
+		sharedWeapon != jk2::weapon_t::WP_NONE ? jkxWeaponFire::Definition( sharedWeapon ) : NULL;
+	idDict sharedAttack;
+	bool   sharedHitscan = false;
+	if ( sharedWeapon != jk2::weapon_t::WP_NONE ) {
+		if ( weaponDefinition == NULL || gameLocal.time < spawnArgs.GetInt( va( "weapon_next_%s", attackName ) ) ) {
+			return NULL;
+		}
+		if ( sharedWeapon == jk2::weapon_t::WP_DET_PACK && alternate ) {
+			jkxDeployedCharge::DetonateOwned( this );
+			weaponPresentation.Fired( *this, *weaponDefinition, true, GetEyePosition( ), viewAxis );
+			spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.cadence );
+			spawnArgs.SetInt( "weapon_shots", spawnArgs.GetInt( "weapon_shots" ) + 1 );
+			return NULL;
+		}
+		if ( ( sharedWeapon == jk2::weapon_t::WP_TRIP_MINE || sharedWeapon == jk2::weapon_t::WP_DET_PACK ) &&
+			 jkxDeployedCharge::CountOwned( this ) >= 16 ) {
+			return NULL;
+		}
+		const char *name = weaponDefinition->GetString( alternate ? "def_althitscan" : "def_hitscan" );
+		sharedHitscan	 = name[ 0 ] != '\0';
+		if ( !sharedHitscan ) {
+			name = weaponDefinition->GetString( alternate ? "def_altprojectile" : "def_projectile" );
+		}
+		const char *variant = weaponDefinition->GetString( alternate ? "def_npcaltprojectile" : "def_npcprojectile" );
+		if ( !sharedHitscan && variant[ 0 ] != '\0' ) {
+			name = variant;
+		}
+		const idDict *definition = gameLocal.FindEntityDefDict( name, false );
+		if ( definition == NULL ) {
+			gameLocal.Warning( "No native weapon attack '%s' for %s", name, attackName );
+			return NULL;
+		}
+		sharedAttack = *definition;
+		jkxWeaponFire::PrepareHitscan( sharedAttack, sharedWeapon, alternate, profile.charge );
+		attackDict = &sharedAttack;
+	}
 	float				attack_accuracy;
 	float				attack_cone;
 	float				attack_spread;
@@ -3561,8 +3638,8 @@ idProjectile* idAI::AttackRanged (
 		attack_accuracy = spawnArgs.GetFloat( "attack_accuracy" );
 	}
 	if ( spawnArgs.GetBool( "e11_alt_fire" ) && idStr::Icmp( attackName, "e11" ) == 0 ) {
-		// Retail alternate fire uses the same NPC missile and a wider, fixed aim cone.
-		attack_accuracy = 1.5f;
+		// The shared weapon spread supplies the retail 1.5-degree cone.
+		attack_accuracy = 0.0f;
 	}
 	attack_cone			= spawnArgs.GetFloat ( va("attack_%s_cone", attackName ), "75" );
 	attack_spread		= DEG2RAD ( spawnArgs.GetFloat ( va("attack_%s_spread", attackName ), "0" ) );
@@ -3571,11 +3648,19 @@ idProjectile* idAI::AttackRanged (
 	attack_predict		= spawnArgs.GetFloat ( va("attack_%s_predict", attackName ), "0" );
 	attack_pullback		= spawnArgs.GetFloat ( va("attack_%s_pullback", attackName ), "0" );
 
+	if ( weaponDefinition != NULL ) {
+		attack_spread  = DEG2RAD( profile.spread );
+		attack_count   = profile.projectiles;
+		attack_hitscan = sharedHitscan;
+	}
 	if ( spawnArgs.GetBool( "crouch_weapon_spine" ) || spawnArgs.GetBool( "weapon_spine_applied" ) ) {
 		UpdateAimSpine( );
 	}
 
 	// Get the muzzle origin and axis from the given launch joint
+	if ( weaponDefinition != NULL ) {
+		EnsureWeaponAttachment( attackName );
+	}
 	if ( !GetAttachedMuzzle( attackName, muzzleOrigin, muzzleAxis ) ) {
 		GetMuzzle( joint, muzzleOrigin, muzzleAxis );
 	}
@@ -3697,16 +3782,35 @@ idProjectile* idAI::AttackRanged (
 		spin = (float)DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat();
 		dir = axis[ 0 ] + axis[ 2 ] * ( angle * idMath::Sin( spin ) ) - axis[ 1 ] * ( angle * idMath::Cos( spin ) );
 		dir.Normalize();
+		if ( weaponDefinition != NULL ) {
+			dir = jkxWeaponFire::Direction( axis, profile.spread, sharedWeapon == jk2::weapon_t::WP_FLECHETTE,
+											attackDict->GetBool( "flechette_grenade" ), i );
+		}
+
 
 		if ( attack_hitscan ) {
-			gameLocal.HitScan( *attackDict, muzzleOrigin, dir, muzzleOrigin, this, false, combat.aggressiveScale );		
+			gameLocal.HitScan( *attackDict, muzzleOrigin, dir, muzzleOrigin, this, false,
+							   weaponDefinition != NULL ? profile.power : combat.aggressiveScale );
 		} else {
 			// launch the projectile
 			if ( !projectile.GetEntity() ) {
 				CreateProjectile( attackDict, muzzleOrigin, dir );
 			}
 			lastProjectile = projectile.GetEntity();
-			lastProjectile->Launch( muzzleOrigin, dir, pushVelocity, 0.0f, combat.aggressiveScale );
+			if ( weaponDefinition != NULL ) {
+				jkxWeaponFire::PrepareProjectile( *lastProjectile, sharedWeapon == jk2::weapon_t::WP_FLECHETTE,
+												  profile.impactCharge );
+			}
+			lastProjectile->Launch( muzzleOrigin, dir, pushVelocity, 0.0f,
+									weaponDefinition != NULL ? profile.power : combat.aggressiveScale );
+			if ( weaponDefinition != NULL ) {
+				jkxWeaponFire::FinishProjectile( *lastProjectile, profile.charge );
+			}
+			if ( sharedWeapon == jk2::weapon_t::WP_ROCKET_LAUNCHER && alternate &&
+				 spawnArgs.GetInt( "attack_rocket_lock_time" ) > 0 ) {
+				jkxWeaponFire::GuideRocket( *lastProjectile, target, spawnArgs.GetInt( "attack_rocket_lock_time" ) );
+			}
+
 
 			if ( DebugActions( ) && idStr::Cmp( attackName, "e11" ) == 0 && spawnArgs.GetBool( "e11_alt_fire" ) ) {
 				gameLocal.Printf( "%d %s: E-11 alt bolt from (%s) toward (%s)\n", gameLocal.time, GetName( ),
@@ -3721,13 +3825,33 @@ idProjectile* idAI::AttackRanged (
 	}
 
 	if ( lastProjectile != NULL || ( attack_hitscan && attack_count > 0 ) ) {
-		const char *fireSound = attackDict->GetString( "snd_attack" );
-		const char *altSound  = attackDict->GetString( "snd_attack_alt" );
-		if ( altSound[ 0 ] != '\0' && spawnArgs.GetBool( "e11_alt_fire" ) ) {
-			fireSound = altSound;
-		}
-		if ( fireSound[ 0 ] != '\0' ) {
-			StartSoundShader( declManager->FindSound( fireSound, false ), SND_CHANNEL_WEAPON, 0, false, NULL );
+		if ( weaponDefinition != NULL ) {
+			const float diversity = gameLocal.random.CRandomFloat( );
+			for ( int attachment = 0; attachment < attachments.Num( ); ++attachment ) {
+				idEntity *model = attachments[ attachment ].ent.GetEntity( );
+				if ( model != NULL && !model->IsHidden( ) &&
+					 idStr::Cmp( model->spawnArgs.GetString( "muzzle_attack" ), attackName ) == 0 ) {
+					jkxWeaponFire::ShotShaderParms( *model, diversity );
+				}
+			}
+			weaponPresentation.Fired( *this, *weaponDefinition, alternate, muzzleOrigin, muzzleAxis );
+			spawnArgs.Set( "weapon_effect_attack", attackName );
+			spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.cadence );
+			spawnArgs.SetInt( "weapon_shots", spawnArgs.GetInt( "weapon_shots" ) + 1 );
+			if ( developer.GetBool( ) ) {
+				gameLocal.Printf( "WEAPON_SHOT actor=%s weapon=%s alt=%d count=%d charge=%d attack=%s\n", GetName( ),
+								  jkxWeaponFire::DefinitionName( sharedWeapon ), int( alternate ), profile.projectiles,
+								  profile.charge, attackDict->GetString( "classname" ) );
+			}
+		} else {
+			const char *fireSound = attackDict->GetString( "snd_attack" );
+			const char *altSound  = attackDict->GetString( "snd_attack_alt" );
+			if ( altSound[ 0 ] != '\0' && spawnArgs.GetBool( "e11_alt_fire" ) ) {
+				fireSound = altSound;
+			}
+			if ( fireSound[ 0 ] != '\0' ) {
+				StartSoundShader( declManager->FindSound( fireSound, false ), SND_CHANNEL_WEAPON, 0, false, NULL );
+			}
 		}
 	}
 	lastAttackTime = gameLocal.time;
@@ -4050,6 +4174,115 @@ void idAI::PushWithAF( void ) {
 idAI::GetMuzzle
 ================
 */
+bool idAI::EnsureWeaponAttachment( const char *attackName ) {
+	const jk2::weapon_t kind = jkxWeaponFire::FromAttack( attackName );
+	if ( kind == jk2::weapon_t::WP_NONE || kind == jk2::weapon_t::WP_SABER ) {
+		return false;
+	}
+	idEntity *selected = NULL;
+	idEntity *mount	   = NULL;
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *item = attachments[ i ].ent.GetEntity( );
+		if ( item == NULL || !item->spawnArgs.GetBool( "weapon_attachment" ) ) {
+			continue;
+		}
+		if ( mount == NULL ) {
+			mount = item;
+		}
+		if ( idStr::Cmp( item->spawnArgs.GetString( "muzzle_attack" ), attackName ) == 0 ) {
+			selected = item;
+		}
+	}
+	if ( selected == NULL && mount != NULL ) {
+		const idDict *definition = jkxWeaponFire::Definition( kind );
+		if ( definition == NULL || definition->GetString( "model_world" )[ 0 ] == '\0' ) {
+			return false;
+		}
+		idDict args;
+		args.Set( "classname", "held_weapon" );
+		args.Set( "spawnclass", "idAnimatedEntity" );
+		args.Set( "model", definition->GetString( "model_world" ) );
+		args.Set( "joint", mount->spawnArgs.GetString( "joint" ) );
+		args.Set( "joint_local_offset", mount->spawnArgs.GetString( "joint_local_offset" ) );
+		args.Set( "angles", mount->spawnArgs.GetString( "angles" ) );
+		args.SetBool( "weapon_attachment", true );
+		args.SetBool( "remove", true );
+		args.SetBool( "noclipmodel", true );
+		args.Set( "muzzle_attack", attackName );
+		if ( !gameLocal.SpawnEntityDef( args, &selected, false ) || selected == NULL ) {
+			return false;
+		}
+		idAnimatedEntity   *model  = static_cast<idAnimatedEntity *>( selected );
+		idVec3				muzzle = vec3_origin;
+		idMat3				axis;
+		const jointHandle_t joint =
+			model->GetAnimator( )->GetJointHandle( definition->GetString( "joint_world_flash", "tag_flash" ) );
+		if ( joint == INVALID_JOINT ||
+			 !model->GetAnimator( )->GetJointTransform( joint, gameLocal.time, muzzle, axis ) ) {
+			const renderEntity_t *render = model->GetRenderEntity( );
+			if ( render->hModel == NULL ) {
+				selected->PostEventMS( &EV_Remove, 0 );
+				return false;
+			}
+			const idBounds bounds = render->hModel->Bounds( render );
+			if ( bounds.IsCleared( ) ) {
+				selected->PostEventMS( &EV_Remove, 0 );
+				return false;
+			}
+			muzzle	 = bounds.GetCenter( );
+			muzzle.x = bounds[ 1 ].x;
+		}
+		selected->spawnArgs.SetVector( "muzzle_offset", muzzle );
+		Attach( selected );
+	}
+	if ( selected == NULL ) {
+		return false;
+	}
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *item = attachments[ i ].ent.GetEntity( );
+		if ( item != NULL && item->spawnArgs.GetBool( "weapon_attachment" ) ) {
+			if ( item == selected ) {
+				item->Show( );
+			} else {
+				item->Hide( );
+			}
+		}
+	}
+	return true;
+}
+
+void idAI::UpdateWeaponPresentation( ) {
+	if ( health <= 0 || IsHidden( ) ||
+		 ( spawnArgs.GetBool( "weapon_none" ) || spawnArgs.GetBool( "no_ranged_fire" ) ) ) {
+		CancelWeaponCharge( );
+		weaponPresentation.Clear( );
+		return;
+	}
+	const char *charging = spawnArgs.GetString( "weapon_charge_attack" );
+	const char *attack	 = charging[ 0 ] != '\0' ? charging : spawnArgs.GetString( "weapon_effect_attack" );
+	if ( attack[ 0 ] == '\0' ) {
+		return;
+	}
+	idVec3 origin;
+	idMat3 axis;
+	if ( !GetAttachedMuzzle( attack, origin, axis ) ) {
+		GetMuzzle( INVALID_JOINT, origin, axis );
+	}
+	weaponPresentation.UpdateMuzzle( origin );
+	if ( charging[ 0 ] != '\0' ) {
+		const jk2::weapon_t weapon	   = jkxWeaponFire::FromAttack( charging );
+		const idDict	   *definition = jkxWeaponFire::Definition( weapon );
+		idPlayer		   *viewer	   = gameLocal.GetLocalPlayer( );
+		if ( definition != NULL ) {
+			weaponPresentation.PresentCharge( *this, weapon, *definition, origin,
+											  viewer != NULL ? viewer->GetRenderView( ) : NULL, 0,
+											  spawnArgs.GetInt( "weapon_charge_start" ) );
+		}
+	} else {
+		weaponPresentation.ClearChargePresentation( );
+	}
+}
+
 bool idAI::HasRifleShot( idActor &target, const idVec3 &muzzle ) {
 	trace_t trace;
 	gameLocal.TracePoint( this, trace, muzzle, target.GetEyePosition( ), MASK_SHOT_BOUNDINGBOX, this );
@@ -4136,6 +4369,8 @@ idAI::Hide
 ================
 */
 void idAI::Hide( void ) {
+	weaponPresentation.Clear( );
+	CancelWeaponCharge( );
 	idActor::Hide();
 	fl.takedamage = false;
 	physicsObj.SetContents( 0 );

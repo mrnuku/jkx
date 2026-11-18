@@ -7799,6 +7799,20 @@ and a packed source-grid writer remain open.
   death samples. Windowed Pit checks confirmed both taunts and death playback;
   generic soldier chase chatter no longer starves duelist taunts. Exact Jedi
   speech-decision parity remains open; see the existing SP parity evidence.
+  Player and NPC sabers now share blade, halo, flare, trail, omni-light and
+  scorch presentation, including throws. Pit checks confirmed all three light
+  lifecycles and both NPCs' contact marks; see the shared-presentation evidence.
+  The implemented non-saber arsenal now shares firing profiles, charging/muzzle
+  presentation and projectile adjustments between player and NPC controllers.
+  Forty-eight native mode checks and generic animation callbacks passed; full
+  campaign tactics and per-model animation fidelity remain open in SP evidence.
+  Player and NPC sabers now share blade, halo, flare, trail, omni-light and
+  scorch presentation, including throws. Pit checks confirmed all three light
+  lifecycles and both NPCs' contact marks; see the shared-presentation evidence.
+  The implemented non-saber arsenal now shares firing profiles, charging/muzzle
+  presentation and projectile adjustments between player and NPC controllers.
+  Forty-eight native mode checks and generic animation callbacks passed; full
+  campaign tactics and per-model animation fidelity remain open in SP evidence.
   Frame-enabled usable brushes now run
   translated activation callbacks and dispatch their linked output. The
   Release fixture activated a panel twice and verified callback counts,

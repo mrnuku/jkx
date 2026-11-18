@@ -11,7 +11,7 @@ CLASS_DECLARATION( jkxWeaponE11, jkxWeaponTripMine )
 END_CLASS
 
 jkxWeaponE11::fireProfile_t jkxWeaponTripMine::FireProfile( bool alternate ) const {
-	return alternate ? fireProfile_t{ 0.0f, 400, 1 } : fireProfile_t{ 0.0f, 800, 1 };
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_TRIP_MINE, alternate );
 }
 
 void jkxWeaponTripMine::ProcessTrigger( bool alternate ) {

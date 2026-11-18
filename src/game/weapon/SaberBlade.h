@@ -28,6 +28,51 @@ inline bool SaberFlightModel( idAnimatedEntity &hilt, const idDict &definition, 
 	return true;
 }
 
+// Player and NPC blades share the same local illumination, including throws.
+inline void ClearSaberLight( qhandle_t &handle ) {
+	if ( handle != -1 ) {
+		gameRenderWorld->FreeLightDef( handle );
+		handle = -1;
+	}
+}
+
+inline void PresentSaberLight( qhandle_t &handle, const idVec3 &base, const idVec3 &tip, float extension,
+							   const idVec3 &tint, int viewID = 0 ) {
+	const float		  amount = idMath::ClampFloat( 0.0f, 1.0f, extension );
+	const idMaterial *shader = declManager->FindMaterial( "lights/saber", false );
+	if ( g_perfTest_weaponNoFX.GetBool( ) || amount <= 0.0f || ( tip - base ).LengthSqr( ) < 0.0001f ||
+		 shader == NULL || shader->TestMaterialFlag( MF_DEFAULTED ) ) {
+		ClearSaberLight( handle );
+		return;
+	}
+	const float	  radius = 32.0f + 368.0f * amount;
+	const idVec3  rgb	 = tint * ( 0.65f * amount );
+	renderLight_t light	 = { };
+	light.origin		 = ( base + tip ) * 0.5f;
+	light.axis			 = mat3_identity;
+	light.noShadows		 = true;
+	light.pointLight	 = true;
+	light.detailLevel	 = DEFAULT_LIGHT_DETAIL_LEVEL;
+	light.shader		 = shader;
+	light.lightRadius.Set( radius, radius, radius );
+	light.allowLightInViewID				  = viewID;
+	light.shaderParms[ SHADERPARM_RED ]		  = rgb.x;
+	light.shaderParms[ SHADERPARM_GREEN ]	  = rgb.y;
+	light.shaderParms[ SHADERPARM_BLUE ]	  = rgb.z;
+	light.shaderParms[ SHADERPARM_TIMESCALE ] = 1.0f;
+	// Only the blue blade has a pale crest in the shared hum cycle.
+	light.shaderParms[ SHADERPARM_DIVERSITY ] = tint == idVec3( 0.20f, 0.50f, 1.0f ) ? 0.25f : 0.0f;
+	if ( handle == -1 ) {
+		handle = gameRenderWorld->AddLightDef( &light );
+		if ( developer.GetBool( ) ) {
+			gameLocal.Printf( "SABER_LIGHT handle=%d origin=%s radius=%.1f tint=%s view=%d\n", handle,
+							  light.origin.ToString( ), double( radius ), tint.ToString( ), viewID );
+		}
+	} else {
+		gameRenderWorld->UpdateLightDef( handle, &light );
+	}
+}
+
 constexpr float SABER_CORE_TINT	  = 0.20f;
 constexpr int	SABER_BLADE_PARTS = 4;
 const idVec3	SABER_RED_TINT( 1.0f, 0.25f, 0.20f );

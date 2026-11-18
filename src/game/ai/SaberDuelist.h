@@ -1,4 +1,4 @@
-#include "../weapon/SaberBlade.h"
+#include "../weapon/SaberPresentation.h"
 #pragma once
 
 class jkxSaberDuelist : public idAI {
@@ -66,7 +66,7 @@ private:
 	bool ForceTrace( const idActor &target, float range ) const;
 	void UpdateThrownSaber( );
 	void ClearThrownSaber( );
-	void PresentBlade( const idVec3 &base, const idVec3 &tip, bool showTip );
+	void PresentBlade( const idVec3 &base, const trace_t &solid );
 	bool StartMove( phase_t phase, const char *pattern );
 	bool CanStrike( const idEntity &target ) const;
 	void TryAttack( );
@@ -80,11 +80,11 @@ private:
 		bool operator( )( const idVec3 &base, const idVec3 &tip ) const;
 	};
 
+	jkxSaberPresentation		  presentation;
 	idEntityPtr<idAnimatedEntity> hilt;
 	idEntityPtr<idEntity>		  rangedThreat;
 	qhandle_t					  forceArcHandle						 = -1;
 	qhandle_t					  thrownHiltHandle						 = -1;
-	qhandle_t					  bladeHandles[ jkx::SABER_BLADE_PARTS ] = { -1, -1, -1, -1 };
 	phase_t						  phase									 = READY;
 	int							  moveIndex								 = 0;
 	int							  attackStyle							 = 5;

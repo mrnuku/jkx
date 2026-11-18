@@ -18,7 +18,7 @@ void jkxWeaponDisruptor::Restore( idRestoreGame *savefile ) {
 }
 
 jkxWeaponE11::fireProfile_t jkxWeaponDisruptor::FireProfile( bool alternate ) const {
-	return alternate ? fireProfile_t{ 0.0f, 1300, 3 } : fireProfile_t{ 0.0f, 600, 3 };
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_DISRUPTOR, alternate );
 }
 
 void jkxWeaponDisruptor::ProcessTrigger( bool alternate ) {
@@ -46,16 +46,11 @@ void jkxWeaponDisruptor::ProcessTrigger( bool alternate ) {
 }
 
 void jkxWeaponDisruptor::ReleaseCharge( ) {
-	const int units = idMath::ClampInt( 1, 10, 1 + ( gameLocal.time - chargeStart ) / 150 );
+	const int units = jkxWeaponFire::Profile( jk2::weapon_t::WP_DISRUPTOR, true, gameLocal.time - chargeStart ).charge;
 	CancelTrigger( );
 	fireProfile_t profile = FireProfile( true );
 	profile.cost *= units;
-	const bool full = units == 10;
-	// The mutable attack dictionary is selected only for this synchronous shot.
-	attackAltDict.SetFloat( "penetrate", full ? 1.0f : 0.0f );
-	attackAltDict.SetBool( "penetrate_damageable", full );
-	attackAltDict.SetInt( "penetrate_max_hits", full ? 3 : 0 );
-	attackAltDict.SetBool( "hide_killed", full );
+	jkxWeaponFire::PrepareHitscan( attackAltDict, jk2::weapon_t::WP_DISRUPTOR, true, units );
 	const int before = AmmoAvailable( );
 	FireShot( true, profile, float( units ) );
 	if ( AmmoAvailable( ) < before && cvarSystem->GetCVarBool( "developer" ) ) {

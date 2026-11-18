@@ -9,8 +9,7 @@ CLASS_DECLARATION( jkxWeaponE11, jkxWeaponRocket )
 END_CLASS
 
 jkxWeaponE11::fireProfile_t jkxWeaponRocket::FireProfile( bool alternate ) const {
-	// Retail ext_data/weapons.dat, WP_ROCKET_LAUNCHER.
-	return alternate ? fireProfile_t{ 0.0f, 1000, 1 } : fireProfile_t{ 0.0f, 600, 1 };
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_ROCKET_LAUNCHER, alternate );
 }
 
 void jkxWeaponRocket::Save( idSaveGame *savefile ) const {
@@ -91,12 +90,7 @@ void jkxWeaponRocket::OnLaunchProjectile( idProjectile *projectile ) {
 	if ( alternate && IsLockCandidate( target ) ) {
 		// Retail code/game/g_weapon.cpp: eight 150 ms wedges, with a
 		// partial-lock chance and a guaranteed fully acquired target.
-		const int wedges = lockMsec / LOCK_WEDGE_MSEC;
-		guided			 = wedges == 8 || gameLocal.random.RandomFloat( ) * float( wedges ) > 2.0f ||
-						   gameLocal.random.RandomFloat( ) > 0.97f;
-		if ( guided ) {
-			static_cast<idGuidedProjectile *>( projectile )->GuideTo( target );
-		}
+		guided = jkxWeaponFire::GuideRocket( *projectile, target, lockMsec );
 	}
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_ROCKET_SHOT %d %d %d %.2f %d %s\n", gameLocal.time, int( alternate ), TotalAmmoCount( ),
