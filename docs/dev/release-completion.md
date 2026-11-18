@@ -12,6 +12,13 @@ does not restore the withdrawn release. See
 Unreleased JKX: saber hits on living characters now release dark smoke with
 their sparks, including NPC saber attacks. Blade parries stay spark-only.
 
+## JKX Kejim launcher refresh, 18 November 2026
+
+Unreleased JKX: the Kejim launcher now uses a freshly rebuilt campaign with
+consistent `jk2/` map paths and new light grids. Refreshing replaces only
+changed staged content and retires obsolete generated files without creating
+backup runtimes; player saves and captures are preserved.
+
 ## PNG textures and PNG screenshots, 14 November 2026
 
 - **Textures can be PNG files, and screenshots can be saved as PNG.** A

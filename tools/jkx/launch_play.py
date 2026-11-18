@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRATCH = ROOT / ".tmp/jkx"
 DEFAULT_Q4 = Path("D:/games/steam/steamapps/common/Quake 4") if os.name == "nt" else None
 CAMPAIGN_MAPS = {
-    "base": "q3convert/kejim_base",
+    "base": "jk2/kejim_base",
     "post": "jk2/kejim_post",
 }
 CAMPAIGN_GRID_SUFFIXES = ("lightgrid", "lightgridpack")

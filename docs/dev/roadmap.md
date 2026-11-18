@@ -5939,6 +5939,14 @@ damage in both directions and supplies inspected 1080p captures. Parries
 remain spark-only; the native smoke material is an approximation of retail
 `blood_sparks` → `blaster/flesh_impact`. See [parity evidence](jkx-sp-parity.md).
 
+Kejim's stable staged campaign now uses `jk2/kejim_post` and
+`jk2/kejim_base` throughout export, compilation, transition and launch.
+The incremental refresh reuses shared actor/weapon assets, validates both
+fresh scripts before baking, and replaces superseded scene files without
+keeping backups. Both packed grids were freshly baked and loaded in the
+staged runtime; this closes the stale launcher-manifest repair, not the
+normal-route campaign acceptance gate. See [parity evidence](jkx-sp-parity.md).
+
 The [Jedi Outcast offline conversion evidence](jkx-jk2-offline-conversion.md)
 tracks the retail BSP inventory, native export and compiler receipts, and
 remaining campaign binding gaps. Offline geometry coverage and playable

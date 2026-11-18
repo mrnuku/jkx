@@ -935,6 +935,35 @@ grids were reused. Converter output templates contain the same inheritance
 and generic callback changes. Release compilation, fresh clangd checks and
 whitespace checks passed; changes remain uncommitted for review.
 
+## Fresh stable Kejim refresh, 18 November 2026
+
+`Start-Kejim.cmd` and its windowed variant now validate the freshly generated
+campaign at `jk2/kejim_post` and `jk2/kejim_base`. The converter resolves the
+Base destination through the selected namespace. Fresh ICARUS RUN calls and
+the coolant shutdown wrapper use their generated function names. Generated
+sound declarations remain at the native top-level discovery location, with
+title-qualified filenames.
+
+The refresh uses `.tmp/jkx/converter-scratch`, the shared image cache, and
+read-only lookups of existing staged actor/weapon assets. Both new map scripts
+initialized before either bake began. Native `shadowOpt 1` compilation and
+the existing surface-volume ray trims were retained; no lighting parameters,
+geometry rules or visibility settings were changed. There are 14 areas per
+map. At `size64 samples64 blends1 bounce1 limit585 grid (64 64 128)`, Base has
+5,968 probes (2,841 valid), and Post has 4,729 probes (2,335 valid).
+
+The existing `.install` tree received changed files only. Old Base map paths,
+extra navigation hulls and superseded Kejim sound files were removed without
+backup copies. Interactive saves and captures were preserved. Both canonical
+maps initialized in the reusable quiet, hidden windowed 1920×1080 profile and
+loaded their new packed grids. Spawn captures were inspected and the runtime
+closed. Base's spawn capture still contains conspicuous transparent geometry;
+startup checks do not qualify that visual defect or the campaign route.
+Local evidence is `kejim-refresh.log`, `kejim-stage-verification.log` and the
+`refresh-kejim_*.png` captures in the existing test profile. Launcher and asset
+cache tests pass (six checks), as do the Release client build and whitespace
+check. The matching fresh campaign is staged in `.install`.
+
 ## Saber flesh-contact smoke, 18 November 2026
 
 Retail `code/game/wp_saber.cpp` selects `blood_sparks` for organic character
