@@ -226,7 +226,7 @@ bool jkxSaberDuelist::TrySaberBoltParry( idEntity *attacker, const trace_t &cont
 	}
 	StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
 	PlayCombatVoice( "deflect" );
-	jkx::PlaySaberEntitySparks( contact, *this, incoming );
+	jkx::PlaySaberEntitySparks( contact, *this, incoming, false );
 	return true;
 }
 
@@ -481,7 +481,7 @@ void jkxSaberDuelist::UpdateThrownSaber( ) {
 			if ( !blocked ) {
 				enemy->Damage( this, this, travel, spawnArgs.GetString( "def_saber_damage" ), 1.0f, INVALID_JOINT );
 			}
-			jkx::PlaySaberEntitySparks( trace, *enemy, travel );
+			jkx::PlaySaberEntitySparks( trace, *enemy, travel, !blocked );
 		}
 	}
 	const idDict  *definition = gameLocal.FindEntityDefDict( "weapon_saber", false );
@@ -604,10 +604,11 @@ bool jkxSaberDuelist::sweep_t::operator( )( const idVec3 &base, const idVec3 &ti
 	}
 	owner.hit = true;
 	if ( enemy->IsType( idAI::Type ) && static_cast<idAI *>( enemy )->TrySaberMeleeParry( owner ) ) {
-		jkx::PlaySaberEntitySparks( trace, *enemy, tip - base );
+		jkx::PlaySaberEntitySparks( trace, *enemy, tip - base, false );
 		return false;
 	}
 	const int previousHealth = enemy->health;
+	jkx::PlaySaberEntitySparks( trace, *enemy, tip - base );
 	enemy->Damage( &owner, &owner, ( tip - base ).ToNormal( ), owner.spawnArgs.GetString( "def_saber_damage" ), 1.0f,
 				   INVALID_JOINT );
 	if ( developer.GetBool( ) && enemy->health < previousHealth ) {

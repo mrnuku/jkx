@@ -77,6 +77,7 @@ runtime_data = [
   ['textures/effects', 'saber_filament.tga'],
   ['effects', 'saber_contact.fx'],
   ['effects', 'saber_entity_sparks.fx'],
+  ['effects', 'saber_flesh_smoke.fx'],
   ['effects', 'blaster_wall_sparks.fx'],
   ['effects', 'repeater_wall_spark.fx'],
   ['materials', 'wall_sparks.mtr'],

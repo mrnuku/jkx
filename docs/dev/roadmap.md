@@ -5933,6 +5933,12 @@ Completion order for the selected release:
 
 ## JKX rebuild from the upstream baseline
 
+Saber flesh contacts now add the retail smoke emission alongside the shared
+sparks for player and NPC attacks. The Pit contact fixture confirms actual
+damage in both directions and supplies inspected 1080p captures. Parries
+remain spark-only; the native smoke material is an approximation of retail
+`blood_sparks` → `blaster/flesh_impact`. See [parity evidence](jkx-sp-parity.md).
+
 The [Jedi Outcast offline conversion evidence](jkx-jk2-offline-conversion.md)
 tracks the retail BSP inventory, native export and compiler receipts, and
 remaining campaign binding gaps. Offline geometry coverage and playable
