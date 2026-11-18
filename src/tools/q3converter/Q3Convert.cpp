@@ -9311,6 +9311,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				success = false;
 				break;
 			}
+			if ( !ClearSurfaceLightHousing( light ) ) {
+				common->Warning( "jkxQ3Convert: housing clearance exceeds projector for surface %d",
+								 mesh.sourceSurface );
+				success = false;
+				break;
+			}
 			if ( !skipProvisionalRamps &&
 				 !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput, remainingImageWork ) ) {
 				common->Warning( "jkxQ3Convert: surface attenuation output failed for surface %d", mesh.sourceSurface );

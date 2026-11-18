@@ -336,6 +336,52 @@ bool WidenSurfaceLightProjector( mapSurfaceLight_t &light, float spreadDegrees )
 	return true;
 }
 
+bool ClearSurfaceLightHousing( mapSurfaceLight_t &light ) {
+	if ( light.fixtureFlare == NULL ) {
+		return true;
+	}
+	lightProjector_t &spot = light.projector;
+	double			  capAxis[ 3 ];
+	double			  lengthSquared = 0;
+	double			  axial			= 0;
+	double			  current		= 0;
+	double			  required		= 0;
+	double			  right			= 0;
+	double			  up			= 0;
+	if ( !bspView_t::FloatIsFinite( light.flareOffset ) || light.flareOffset < 0 ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		capAxis[ axis ] = double( spot.end[ axis ] ) - spot.start[ axis ];
+		lengthSquared += capAxis[ axis ] * capAxis[ axis ];
+		axial += capAxis[ axis ] * spot.direction[ axis ];
+		current += capAxis[ axis ] * spot.start[ axis ];
+		required += capAxis[ axis ] * ( double( light.flareCenter[ axis ] ) - spot.origin[ axis ] +
+										double( spot.direction[ axis ] ) * light.flareOffset );
+		right += capAxis[ axis ] * light.flareRight[ axis ];
+		up += capAxis[ axis ] * light.flareUp[ axis ];
+	}
+	// Clear the entire housing aperture when the fitted caps are tilted.
+	required += fabs( right ) + fabs( up );
+	if ( !( lengthSquared > 0 && axial > 0 ) ) {
+		return false;
+	}
+	const double advance = required - current;
+	if ( advance <= 0 ) {
+		return true;
+	}
+	if ( !( advance < lengthSquared && spot.nearDepth + advance / axial < spot.farDepth ) ) {
+		return false;
+	}
+	// Keep the cap axis parallel: Q4 derives both cap normals from end-start.
+	// Only the start plane moves; the emitter, sides and far plane stay fixed.
+	for ( int axis = 0; axis < 3; ++axis ) {
+		spot.start[ axis ] += float( capAxis[ axis ] * advance / lengthSquared );
+	}
+	spot.nearDepth += float( advance / axial );
+	return true;
+}
+
 static bool ProjectorStartInSourceSpace( const bspView_t &bsp, const double point[ 3 ], const bspSettings_t &limits,
 										 uint64_t &work, bool &inside ) {
 	if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {

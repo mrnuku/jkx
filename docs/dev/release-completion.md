@@ -10190,3 +10190,6 @@ state and older implementation boundaries do not override the current roadmap.
 
 - JKX: differently colored lights and authored spotlights remain independent
   when light subgroups are disabled; subgroup controls recognize current material names.
+
+- JKX: recessed ceiling lamps no longer brightly illuminate their own housing;
+  projector starts use the same measured clearance as their halos.

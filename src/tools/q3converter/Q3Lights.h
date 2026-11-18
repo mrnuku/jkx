@@ -130,6 +130,7 @@ struct surfaceLightSettings_t {
 
 const surfaceLightSettings_t &FindSurfaceLightSettings( const char *sourceMaterial );
 bool WidenSurfaceLightProjector( mapSurfaceLight_t &light, float spreadDegrees );
+bool ClearSurfaceLightHousing( mapSurfaceLight_t &light );
 
 // The decoded BSP inline surface is mover-local; serialize world spawn origins.
 bool PlaceBoundSurfaceLight( mapSurfaceLight_t &light, int moverEntity, const float origin[ 3 ] );
