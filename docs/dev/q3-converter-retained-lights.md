@@ -554,3 +554,31 @@ isolated. The reported right-hand fixture has not yet been conclusively matched
 to a source entity. Diagnostic shader/shadow overrides were session-local and
 were never published. The same runtime and scratch/profile locations were
 reused, and the runtime is closed.
+
+### Surface-projector housing clearance
+
+Surface projectors for configured fixture materials now reuse the halo's
+geometry-derived recess and clearance. After ray fitting and widening, only the
+start cap advances past the housing aperture. This uses the surface normal and
+the fitted cap normal, including rotated fixtures and tilted caps. The virtual
+emitter, side planes, far plane, RGB, halo settings and subgroup rules remain
+unchanged. Materials without a fixture profile receive no added clearance.
+Invalid clearance that would cross the far cap fails conversion explicitly.
+
+Kejim Post surface-only refresh preserved all 405 projector identities and
+advanced 245 start caps. Its existing fixture offsets are 4.875 units (107
+fixtures) and 8.875 units (138 fixtures), including the 0.875-unit halo clearance.
+The 8-unit halo spread is separate. All non-surface-light MAP content and all
+other serialized projector parameters compare unchanged. The native compiler
+rebuilt precomputed shadows with `shadowOpt 1`; collision and navigation files
+were retained. Changed assets replaced the existing canonical staged files.
+
+Matched background 1920x1080 corridor captures confirm removal of the bright
+housing rims while retaining visible floor lighting, with 26 submitted lights
+in both views. The existing grid was deliberately held fixed for this direct-light
+comparison and loaded all 14 areas; no rebake or performance result is claimed.
+Native fixtures cover signed axis rotations, tilted caps, aperture clearance,
+repeat application, unconfigured materials and rejection without mutation.
+Release compilation, native fixtures, fresh clangd diagnostics and whitespace
+checks passed. Local before/current captures remain in the existing light-sweep
+profile. The runtime was closed after validation.

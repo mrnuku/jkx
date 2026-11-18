@@ -8814,3 +8814,11 @@ Keep new work in this roadmap. Put implementation contracts, investigations and
 validation evidence in the relevant technical reference, linked from the task.
 Add newly discovered gaps here with a stable ID and acceptance condition instead
 of starting another competing plan.
+
+JKX-02/JKX-05 lighting follow-up: configured surface projectors reuse measured
+fixture-halo housing clearance for their start caps. Kejim Post refreshed 245
+of 405 projector starts and native shadows, preserving other lighting parameters,
+geometry, collision and navigation. Matched corridor views retain floor lighting
+and remove bright housing rims. The 14-area grid was held fixed for comparison;
+no new bake, performance gate or campaign qualification is claimed. See
+`q3-converter-retained-lights.md` for validation. Experimental fixture work remains separate.

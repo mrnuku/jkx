@@ -2871,6 +2871,61 @@ static void TestSurfaceLightSettings( ) {
 		   "widened projector lost its aperture, cap depths or falloff range" );
 }
 
+static void TestSurfaceLightHousing( ) {
+	const fixtureFlareSettings_t &fixture = FindSurfaceLightSettings( "textures/kejim/flatwhite" ).flare;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		for ( int sign = -1; sign <= 1; sign += 2 ) {
+			for ( int tilted = 0; tilted < 2; ++tilted ) {
+				mapSurfaceLight_t light					  = { };
+				light.fixtureFlare						  = &fixture;
+				light.flareOffset						  = 12.875f;
+				light.flareCenter[ axis ]				  = 200;
+				light.flareRight[ ( axis + 1 ) % 3 ]	  = 4;
+				light.flareUp[ ( axis + 2 ) % 3 ]		  = 8;
+				light.projector.origin[ axis ]			  = 200 - sign * 10;
+				light.projector.direction[ axis ]		  = float( sign );
+				light.projector.start[ axis ]			  = float( sign * 11 );
+				light.projector.end[ axis ]				  = float( sign * 100 );
+				light.projector.start[ ( axis + 1 ) % 3 ] = float( tilted * 5 );
+				light.projector.end[ ( axis + 1 ) % 3 ]	  = float( tilted * 20 );
+				light.projector.nearDepth				  = 11;
+				light.projector.farDepth				  = 100;
+				const lightProjector_t before			  = light.projector;
+				Check( ClearSurfaceLightHousing( light ), "rotated housing clearance failed" );
+				double minimum = 1e30;
+				for ( int r = -1; r <= 1; r += 2 ) {
+					for ( int u = -1; u <= 1; u += 2 ) {
+						double distance = 0;
+						for ( int component = 0; component < 3; ++component ) {
+							const double normal = before.end[ component ] - before.start[ component ];
+							distance += normal * ( light.projector.start[ component ] + before.origin[ component ] -
+												   light.flareCenter[ component ] -
+												   light.flareOffset * before.direction[ component ] -
+												   r * light.flareRight[ component ] - u * light.flareUp[ component ] );
+						}
+						minimum = fmin( minimum, distance );
+					}
+				}
+				Check( fabs( minimum ) < 0.01 && memcmp( before.end, light.projector.end, sizeof( before.end ) ) == 0 &&
+						   memcmp( before.origin, light.projector.origin, sizeof( before.origin ) ) == 0 &&
+						   memcmp( before.target, light.projector.target, sizeof( before.target ) ) == 0,
+					   "housing start cap did not clear aperture or moved the projection" );
+				const lightProjector_t cleared = light.projector;
+				Check( ClearSurfaceLightHousing( light ) &&
+						   fabsf( light.projector.nearDepth - cleared.nearDepth ) < 0.0001f,
+					   "housing clearance accumulated on repeated application" );
+				light.flareOffset = 200;
+				Check( !ClearSurfaceLightHousing( light ) &&
+						   memcmp( &cleared, &light.projector, sizeof( cleared ) ) == 0,
+					   "housing clearance crossed the far cap or changed a rejected projector" );
+			}
+		}
+	}
+	mapSurfaceLight_t plain = { };
+	Check( ClearSurfaceLightHousing( plain ) && plain.projector.nearDepth == 0,
+		   "unconfigured material gained housing clearance" );
+}
+
 static void TestProjectorAreaSides( ) {
 	idList<procAreaNode_t> nodes;
 	const procAreaNode_t   portal = { { 0, 1, 0, -3 }, { -2, -1 } };
@@ -7716,6 +7771,7 @@ int main( int argc, char **argv ) {
 	TestProcAreas( );
 	TestProcVolume( );
 	TestSurfaceLightSettings( );
+	TestSurfaceLightHousing( );
 	TestProjectorAreaSides( );
 	TestProjectorSourceWalls( );
 	TestWorldTriangleOcclusion( );
