@@ -483,3 +483,74 @@ issued a privilege warning and produced no CSV for the isolated process,
 so displayed frame rate and GPU-active time remain unqualified. The local
 timing log SHA-256 is
 `6a21c2466cc2948b6f119bc500666b89f20980bfd544461a602bdffdb7b7d050`.
+
+## Spotlight and color protection, 18 November 2026
+
+`GroupAuthoredLights` now excludes authored spotlights from both parent and
+child selection. Point lights can become sublights only when their authored
+RGB, normalized by the largest channel, matches the parent's within 1e-5 per
+channel. Brightness, scale and uniformly scaled RGB do not change that hue
+comparison. Existing scripted, disabled and subtractive-source protections
+remain intact. No light is physically moved by this grouping operation.
+
+Native fixtures verify overlapping white lights with different brightness,
+independent red/green lights, same-hue red grouping and protected spotlights.
+Existing retained-light fixtures now expect two point sublights rather than
+five point/projected sublights. The native RBSP suite passed.
+
+Runtime verification also exposed stale literal name lengths in `LightGroups.h`
+after the prior identifier refactor. Exact canonical `sublight_fit`,
+`bake_point` and `live_direct` leaf recognition now uses each literal's actual
+size. The native advanced-lighting suite passed with current canonical surface
+names; no old-name aliases were added.
+
+The native lighting-only refresh was applied to both staged Kejim maps. It
+verified identical retained-light IDs and exact numerical light parameters,
+plus unchanged non-retained map content and gameplay companions. Subgroup
+counts changed from 264 to 231 out of 301 retained Post lights, and from 350
+to 295 out of 385 Base lights. Twenty-one previously grouped spotlights were
+restored in each map; all authored spotlights are now independent. Rebuilding
+the same-color hierarchy can also select previously independent point lights
+as children, so the net count change differs from the restored-light count.
+
+Only the two MAP files and their campaign receipt changed. Existing PROC,
+collision, navigation and packed grids were reused because light volumes,
+shadow flags and all-live illumination inputs stayed unchanged. Both grids
+loaded successfully. The fixed hilltop diagnostic, with portals disabled and
+NPCs removed, confirms 449 visible lights with sublights off and 680 with them
+on. The matched 1920x1080 captures were inspected. Screenshot FPS values are
+not a new timed benchmark; the earlier minute-long all-live baseline remains
+separate evidence.
+
+Release builds, fresh clangd diagnostics and whitespace checks passed. Current
+local reports and captures use the existing `.tmp/jkx/light-sweep` and
+`test-profiles/light-sweep` locations. The runtime was closed after validation.
+
+### Control-tower red parent identification
+
+The control tower's front red illumination is suppressed by another red light,
+not by a white parent. With the requested spotlight/color rule, source light
+379 remains independent and red sources 699, 700 and 701 become its sublights.
+The normalized authored RGB is (1, 0, 0) for all four, so color protection does
+not separate them. Source 379's authored emitter is (-32, 160, 576); its trimmed
+volume origin is (-32, 160, 428.5), radius (320, 320, 172.5), and light_center
+(0, 0, 147.5). Its exported RGB intensity is (0.333333343, 0, 0).
+
+Isolated runtime captures distinguish light 379 from front light 701: the
+parent alone does not reproduce 701's front-panel and floor illumination.
+Direct opaque-world segment checks between the four emitters found no BSP
+obstruction; a claim that a solid cabin wall alone explains this is unsupported.
+The emitters and their trimmed coverage differ, even though their colors match.
+
+A temporary full-containment restriction restored the front lights but also
+changed grouping across the entire map. It was rejected by the user and removed
+from code, fixtures and staged maps. The active rule remains point-only,
+matching normalized RGB, with the original overlap test. There is no tower
+exception, forced red light, new brightness value or modified range. The
+retained-color subgroup totals are again 231 for Post and 295 for Base.
+
+Both authored entrance projectors 942/943 produce floor footprints when
+isolated. The reported right-hand fixture has not yet been conclusively matched
+to a source entity. Diagnostic shader/shadow overrides were session-local and
+were never published. The same runtime and scratch/profile locations were
+reused, and the runtime is closed.

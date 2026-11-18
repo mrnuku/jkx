@@ -5933,6 +5933,13 @@ Completion order for the selected release:
 
 ## JKX rebuild from the upstream baseline
 
+Authored-light subgroups now admit only overlapping point lights with matching
+normalized source RGB. Spotlights remain independent. Canonical material-role
+recognition was also corrected after the naming refactor, restoring the
+non-persistent F5 subgroup filter. Both staged Kejim maps were refreshed
+without changing light bounds or rebaking their grids. See
+[retained-light evidence](q3-converter-retained-lights.md).
+
 Saber flesh contacts now add the retail smoke emission alongside the shared
 sparks for player and NPC attacks. The Pit contact fixture confirms actual
 damage in both directions and supplies inspected 1080p captures. Parries

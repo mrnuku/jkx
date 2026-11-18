@@ -7,6 +7,12 @@ later entries are unreleased development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX protected light groups, 18 November 2026
+
+Unreleased JKX lighting: sublight exclusion now preserves spotlights and lights
+whose color differs from the parent. The subgroup toggle recognizes the current
+material names again. Kejim's light positions, colors and ranges are unchanged.
+
 ## JKX saber-contact smoke, 18 November 2026
 
 Unreleased JKX: saber hits on living characters now release dark smoke with
@@ -10181,3 +10187,6 @@ state and older implementation boundaries do not override the current roadmap.
 - JKX: Player and NPC weapons now share firing rules, charging and muzzle effects,
   with equipped-weapon animation callbacks. NPC pistol shots retain the converted
   weapon effects, and `give all` correctly recognizes the JK2 arsenal.
+
+- JKX: differently colored lights and authored spotlights remain independent
+  when light subgroups are disabled; subgroup controls recognize current material names.
