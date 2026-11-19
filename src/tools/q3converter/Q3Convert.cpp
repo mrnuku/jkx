@@ -8189,7 +8189,236 @@ static bool BuildSurfaceLight( const surfaceMesh_t &mesh, const surfaceEmission_
 	return true;
 }
 
-static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool depth, const bspSettings_t &limits ) {
+struct surfaceOffsetOverride_t {
+	int	  surface;
+	float distance;
+	bool  wallWash;
+	bool  applied;
+};
+
+static bool ReadSurfaceOffsetOverrides( const char *sourceBsp, const bspView_t &bsp, const unsigned char *bytes,
+										idList<surfaceOffsetOverride_t> &overrides ) {
+	if ( sourceBsp == NULL ) {
+		return true;
+	}
+	idStr source( sourceBsp );
+	idStr basename;
+	source.ExtractFileBase( basename );
+	const idStr path = outputNamespace.Assets( "lights" ) + "surface_offsets/" + basename + ".txt";
+	idFileLocal file( fileSystem->OpenFileRead( path, false ) );
+	if ( static_cast<idFile *>( file ) == NULL ) {
+		return true;
+	}
+	const int length = file->Length( );
+	if ( length <= 0 || length > 65536 ) {
+		return false;
+	}
+	idList<char> text;
+	text.SetNum( length + 1 );
+	if ( file->Read( text.Ptr( ), length ) != length ) {
+		return false;
+	}
+	text[ length ] = '\0';
+	idLexer lexer( LEXFL_NOERRORS | LEXFL_NOWARNINGS );
+	idToken hash;
+	if ( !lexer.LoadMemory( text.Ptr( ), length, path ) || !lexer.ExpectTokenString( "sha256" ) ||
+		 !lexer.ReadToken( &hash ) || hash.Length( ) != 64 ) {
+		return false;
+	}
+	unsigned char digest[ idCrypto::SHA256_DIGEST_BYTES ];
+	idCrypto::SHA256( bytes, size_t( bsp.FileBytes( ) ), digest );
+	const char hex[] = "0123456789abcdef";
+	for ( int i = 0; i < idCrypto::SHA256_DIGEST_BYTES; ++i ) {
+		if ( hash[ i * 2 ] != hex[ digest[ i ] >> 4 ] || hash[ i * 2 + 1 ] != hex[ digest[ i ] & 15 ] ) {
+			return false;
+		}
+	}
+	const int surfaceCount = bsp.RecordCount( LUMP_SURFACES );
+	idToken	  token;
+	while ( lexer.ReadToken( &token ) ) {
+		const bool wallWash = token == "wallWash";
+		if ( ( token != "surface" && !wallWash ) || overrides.Num( ) >= 1024 ) {
+			return false;
+		}
+		surfaceOffsetOverride_t entry = { lexer.ParseInt( ), 0, wallWash, false };
+		entry.distance				  = lexer.ParseFloat( );
+		if ( lexer.HadError( ) || entry.surface < 0 || entry.surface >= surfaceCount ||
+			 !bspView_t::FloatIsFinite( entry.distance ) || entry.distance < 0 || entry.distance > 10000 ) {
+			return false;
+		}
+		for ( int i = 0; i < overrides.Num( ); ++i ) {
+			if ( overrides[ i ].surface == entry.surface ) {
+				return false;
+			}
+		}
+		overrides.Append( entry );
+	}
+	return !lexer.HadError( );
+}
+
+static bool AimSurfaceLightAtAdjacentWall( const mapSurfaceLight_t &light, const surfaceLightSettings_t &profile,
+										   const bspView_t &bsp, const bspModel_t &model,
+										   const worldTriangleTrace_t *triangles, const bspSettings_t &limits,
+										   uint64_t &work, float aim[ 3 ], float &padding ) {
+	const idVec3 right( light.flareRight[ 0 ], light.flareRight[ 1 ], light.flareRight[ 2 ] );
+	const idVec3 up( light.flareUp[ 0 ], light.flareUp[ 1 ], light.flareUp[ 2 ] );
+	const float	 shortWidth = fminf( right.Length( ), up.Length( ) );
+	if ( shortWidth <= 0 || fmaxf( right.Length( ), up.Length( ) ) < 3 * shortWidth ) {
+		return true;
+	}
+	const idVec3 side	 = ( right.LengthSqr( ) < up.LengthSqr( ) ? right : up ) / shortWidth;
+	const float	 reach	 = shortWidth + 12;
+	double		 closest = 1;
+	for ( int sign = -1; sign <= 1; sign += 2 ) {
+		double start[ 3 ];
+		double end[ 3 ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			start[ axis ] = light.origin[ axis ] + light.projector.direction[ axis ] * 16;
+			end[ axis ]	  = start[ axis ] + side[ axis ] * reach * sign;
+		}
+		double fraction;
+		if ( triangles != NULL ) {
+			worldTriangleHit_t hit;
+			if ( !triangles->Trace( start, end, light.sourceSurface, limits, work, hit ) ) {
+				return false;
+			}
+			fraction = hit.fraction;
+		} else {
+			worldRay_t hit;
+			if ( !TraceWorldRay( bsp, model, start, end, limits, work, hit ) ) {
+				return false;
+			}
+			fraction = hit.startSolid ? 1 : hit.fraction;
+		}
+		if ( fraction > 0 && fraction < closest ) {
+			closest = fraction;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				aim[ axis ] = side[ axis ] * sign * profile.wallAimSlope;
+			}
+			padding = profile.wallAperturePadding;
+		}
+	}
+	return true;
+}
+
+struct surfaceMaskImage_t {
+	const emissionMaskSettings_t *profile = NULL;
+	idList<byte>				  pixels;
+	int							  width	 = 0;
+	int							  height = 0;
+};
+
+static float ChooseSurfaceMaskStrip( const surfaceMaskImage_t &mask, const float uv[ 2 ][ 3 ], int shortAxis ) {
+	// Prefer the center, then try nearby offsets if a frame or seam occupies it.
+	const float positions[]	 = { .5f, .45f, .55f, .4f, .6f, .35f, .65f, .3f, .7f };
+	float		bestPosition = positions[ 0 ];
+	int			best		 = 0;
+	for ( const float position : positions ) {
+		int brightness = 0;
+		for ( int i = 0; i < 64; ++i ) {
+			const float along = ( i + .5f ) / 64;
+			const float u	  = uv[ 0 ][ 2 ] + uv[ 0 ][ shortAxis ] * position + uv[ 0 ][ 1 - shortAxis ] * along;
+			const float v	  = uv[ 1 ][ 2 ] + uv[ 1 ][ shortAxis ] * position + uv[ 1 ][ 1 - shortAxis ] * along;
+			const int	x	  = Min( mask.width - 1, int( ( u - floorf( u ) ) * mask.width ) );
+			const int	y	  = Min( mask.height - 1, int( ( v - floorf( v ) ) * mask.height ) );
+			brightness += mask.pixels[ ( y * mask.width + x ) * 4 ];
+		}
+		if ( brightness > best ) {
+			best		 = brightness;
+			bestPosition = position;
+			if ( position == .5f && best >= 64 * 64 ) {
+				break;
+			}
+		}
+	}
+	return bestPosition;
+}
+
+static void RestoreWallWashAperture( mapSurfaceLight_t &light ) {
+	lightProjector_t &spot = light.projector;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		spot.right[ axis ] = light.flareRight[ axis ] * spot.targetDepth / light.apexOffset;
+		spot.up[ axis ]	   = light.flareUp[ axis ] * spot.targetDepth / light.apexOffset;
+	}
+}
+
+static bool SurfaceMaskUV( const surfaceMesh_t &mesh, const mapSurfaceLight_t &light, float uv[ 2 ][ 3 ] ) {
+	const lightProjector_t &spot = light.projector;
+	const idVec3			origin( spot.origin[ 0 ], spot.origin[ 1 ], spot.origin[ 2 ] );
+	const idVec3			forward( spot.direction[ 0 ], spot.direction[ 1 ], spot.direction[ 2 ] );
+	const idVec3			right( spot.right[ 0 ], spot.right[ 1 ], spot.right[ 2 ] );
+	const idVec3			up( spot.up[ 0 ], spot.up[ 1 ], spot.up[ 2 ] );
+	const idVec3			target( spot.target[ 0 ], spot.target[ 1 ], spot.target[ 2 ] );
+	const float				targetDepth = target * forward;
+	if ( targetDepth <= 0 ) {
+		return false;
+	}
+
+	// Solve the authored affine UV basis from the largest source triangle.
+	float largestArea = 0;
+	int	  triangle	  = -1;
+	for ( int i = 0; i < mesh.indices.Num( ); i += 3 ) {
+		const float *aXYZ = mesh.vertices[ mesh.indices[ i ] ].xyz;
+		const idVec3 a( aXYZ[ 0 ], aXYZ[ 1 ], aXYZ[ 2 ] );
+		const float *bXYZ = mesh.vertices[ mesh.indices[ i + 1 ] ].xyz;
+		const idVec3 b( bXYZ[ 0 ], bXYZ[ 1 ], bXYZ[ 2 ] );
+		const float *cXYZ = mesh.vertices[ mesh.indices[ i + 2 ] ].xyz;
+		const idVec3 c( cXYZ[ 0 ], cXYZ[ 1 ], cXYZ[ 2 ] );
+		const float	 area = ( b - a ).Cross( c - a ).LengthSqr( );
+		if ( area > largestArea ) {
+			triangle	= i;
+			largestArea = area;
+		}
+	}
+	if ( triangle < 0 ) {
+		return false;
+	}
+	const meshVertex_t &first  = mesh.vertices[ mesh.indices[ triangle ] ];
+	const meshVertex_t &second = mesh.vertices[ mesh.indices[ triangle + 1 ] ];
+	const meshVertex_t &third  = mesh.vertices[ mesh.indices[ triangle + 2 ] ];
+	const idVec3		a( first.xyz[ 0 ], first.xyz[ 1 ], first.xyz[ 2 ] );
+	const idVec3		ab			= idVec3( second.xyz[ 0 ], second.xyz[ 1 ], second.xyz[ 2 ] ) - a;
+	const idVec3		ac			= idVec3( third.xyz[ 0 ], third.xyz[ 1 ], third.xyz[ 2 ] ) - a;
+	const idVec3		normal		= ab.Cross( ac );
+	const idVec3		gradientB	= ac.Cross( normal ) / largestArea;
+	const idVec3		gradientC	= normal.Cross( ab ) / largestArea;
+	const float			sourceDepth = ( a - origin ) * forward;
+	if ( sourceDepth <= 0 ) {
+		return false;
+	}
+
+	// Sample the projection on the emitting plane, before the cone widens.
+	// The renderer flips the projection's T axis relative to light_up.
+	const float	 scale	= sourceDepth / targetDepth;
+	const idVec3 corner = origin + ( target - right + up ) * scale;
+	for ( int axis = 0; axis < 2; ++axis ) {
+		const idVec3 gradient =
+			gradientB * ( second.st[ axis ] - first.st[ axis ] ) + gradientC * ( third.st[ axis ] - first.st[ axis ] );
+		uv[ axis ][ 0 ] = 2 * scale * ( gradient * right );
+		uv[ axis ][ 1 ] = -2 * scale * ( gradient * up );
+		uv[ axis ][ 2 ] = first.st[ axis ] + gradient * ( corner - a );
+	}
+	for ( int i = 0; i < mesh.vertices.Num( ); ++i ) {
+		const meshVertex_t &vertex = mesh.vertices[ i ];
+		const idVec3		point( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] );
+		if ( fabsf( ( point - a ) * forward ) > .01f ) {
+			return false;
+		}
+		for ( int axis = 0; axis < 2; ++axis ) {
+			const float uvValue = first.st[ axis ] +
+								  ( ( point - a ) * gradientB ) * ( second.st[ axis ] - first.st[ axis ] ) +
+								  ( ( point - a ) * gradientC ) * ( third.st[ axis ] - first.st[ axis ] );
+			if ( fabsf( uvValue - vertex.st[ axis ] ) > .01f ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool depth, const bspSettings_t &limits,
+							  const surfaceMaskImage_t *mask, const float uv[ 2 ][ 3 ], uint64_t &imageWork,
+							  int fadeAxis ) {
 	const int size		   = 256;
 	const int rows		   = depth ? 1 : size;
 	byte	  header[ 18 ] = { };
@@ -8216,10 +8445,22 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 	const double areaRadiusSquared = double( light.emittingArea ) / 3.141592653589793;
 	const double halfWidth		   = right.Length( );
 	const double halfHeight		   = up.Length( );
-	const idVec3 target( spot.target[ 0 ], spot.target[ 1 ], spot.target[ 2 ] );
+	idVec3		 target( spot.target[ 0 ], spot.target[ 1 ], spot.target[ 2 ] );
+	if ( light.sourceOffsetApplied ) {
+		// The virtual source sets direction. Keep falloff relative to the fixture.
+		target += idVec3( spot.origin[ 0 ] - light.origin[ 0 ], spot.origin[ 1 ] - light.origin[ 1 ],
+						  spot.origin[ 2 ] - light.origin[ 2 ] );
+	}
 	const double centerRight = halfWidth > 0 ? double( target * right ) / halfWidth : 0;
 	const double centerUp	 = halfHeight > 0 ? double( target * up ) / halfHeight : 0;
 	byte		 row[ size * 3 ];
+	idList<byte> ramp;
+	if ( mask != NULL ) {
+		if ( uint64_t( size * size * 4 ) + mask->pixels.NumAllocated( ) > limits.memoryLimit ) {
+			return false;
+		}
+		ramp.SetNum( size * size * 4 );
+	}
 	for ( int y = 0; y < rows; ++y ) {
 		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
 			return false;
@@ -8235,21 +8476,52 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 				const double response = depth
 											? areaRadiusSquared / ( areaRadiusSquared + dz * dz )
 											: pow( areaRadiusSquared / ( areaRadiusSquared + dx * dx + dy * dy ), 1.5 );
-				value				  = byte( response * 255 + 0.5 );
+				double		 sideFade = 1;
+				if ( fadeAxis >= 0 ) {
+					const double coordinate = fadeAxis == 0 ? u : v;
+					const double edge		= fmin( 1, fmin( coordinate, 1 - coordinate ) / .14 );
+					sideFade				= edge * edge * ( 3 - 2 * edge );
+				}
+				value = byte( ( fadeAxis >= 0 ? 1 : response ) * sideFade * 255 + 0.5 );
 			}
 			row[ x * 3 ]	 = value;
 			row[ x * 3 + 1 ] = value;
 			row[ x * 3 + 2 ] = value;
+			if ( mask != NULL ) {
+				const int pixel	  = ( y * size + x ) * 4;
+				ramp[ pixel ]	  = value;
+				ramp[ pixel + 1 ] = value;
+				ramp[ pixel + 2 ] = value;
+				ramp[ pixel + 3 ] = 255;
+			}
 		}
-		if ( file.Write( row, sizeof( row ) ) != sizeof( row ) ) {
+		if ( mask == NULL && file.Write( row, sizeof( row ) ) != sizeof( row ) ) {
 			return false;
+		}
+	}
+	if ( mask != NULL ) {
+		if ( !ComposeEmissionProjection( mask->pixels, mask->width, mask->height, ramp, size, size, uv, limits,
+										 imageWork ) ) {
+			return false;
+		}
+		for ( int y = 0; y < size; ++y ) {
+			for ( int x = 0; x < size; ++x ) {
+				const byte value = ramp[ ( y * size + x ) * 4 ];
+				row[ x * 3 ]	 = value;
+				row[ x * 3 + 1 ] = value;
+				row[ x * 3 + 2 ] = value;
+			}
+			if ( file.Write( row, sizeof( row ) ) != sizeof( row ) ) {
+				return false;
+			}
 		}
 	}
 	return true;
 }
 
 static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light, const bspSettings_t &limits,
-								idList<idStr> &owned, uint64_t &output, uint64_t &imageWork ) {
+								idList<idStr> &owned, uint64_t &output, uint64_t &imageWork,
+								const surfaceMaskImage_t *mask, const float uv[ 2 ][ 3 ], int fadeAxis ) {
 	idStr prefix = outputNamespace.Assets( "lights" ) + stem + va( "/surface_light_%d", light.sourceSurface );
 	if ( light.scopedToOwner ) {
 		prefix += va( "_owner_%d", light.boundMoverEntity );
@@ -8259,14 +8531,16 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 		const uint64_t bytes  = pixels * 3 + 18;
 		const idStr	   path	  = prefix + ( i == 0 ? "_xy.tga" : "_z.tga" );
 		const idStr	   staged = path + ".pending";
-		if ( output < bytes || imageWork < pixels || fileSystem->ReadFile( path, NULL ) >= 0 ||
-			 fileSystem->ReadFile( staged, NULL ) >= 0 ) {
+		if ( output < bytes || imageWork < pixels * ( i == 0 && mask != NULL ? 6 : 1 ) ||
+			 fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( staged, NULL ) >= 0 ) {
 			return false;
 		}
 		bool written;
 		{
 			idFileLocal file( fileSystem->OpenFileWrite( staged ) );
-			written = static_cast<idFile *>( file ) != NULL && WriteSurfaceRamp( *file, light, i != 0, limits ) &&
+			written = static_cast<idFile *>( file ) != NULL &&
+					  WriteSurfaceRamp( *file, light, i != 0, limits, i == 0 ? mask : NULL, uv, imageWork,
+										i == 0 ? fadeAxis : -1 ) &&
 					  file->Sync( );
 		}
 		if ( !written || !fileSystem->PromoteFile( staged, path ) ) {
@@ -8855,6 +9129,17 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<surfaceEmission_t> skyEmissions;
 	bool					  hasSkyEmission = false;
 	idList<mapSurfaceLight_t> surfaceLights;
+	idList<surfaceOffsetOverride_t> surfaceOffsets;
+	int								areaLimitedSetbacks	  = 0;
+	int								setbackSurfaceCount	  = 0;
+	int								wallAimedSurfaceCount = 0;
+	if ( emitSurfaces && !skipProvisionalRamps &&
+		 !ReadSurfaceOffsetOverrides( sourceBsp, bsp, bytes, surfaceOffsets ) ) {
+		common->Warning( "jkxQ3Convert: invalid surface offset overrides for %s", sourceBsp );
+		return;
+	}
+	int						  maskedSurfaceCount = 0;
+	surfaceMaskImage_t		  surfaceMask;
 	campaignRunners_t		  campaign;
 	if ( emitSurfaces ) {
 		emissions.SetNum( shaderCount );
@@ -9174,6 +9459,39 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
 		}
+		if ( success && emitSurfaces && !skipProvisionalRamps ) {
+			for ( int i = 0; i < shaderCount; ++i ) {
+				bspShader_t shader;
+				bsp.ReadShader( i, shader );
+				const emissionMaskSettings_t *profile = FindEmissionMaskSettings( shader.name );
+				if ( profile == NULL || emissions[ i ].intensity <= 0 ) {
+					continue;
+				}
+				assetReference_t   reference;
+				idList<byte>	   encoded;
+				uint64_t		   peak = 0;
+				materialSettings_t settings;
+				settings.limits		= limits;
+				const uint64_t held = assets.MemoryBytes( ) + baseHeld + PathMemory( owned ) + exportTableBudget +
+									  nameStorage + keyStorage + library.MemoryBytes( );
+				success = held < limits.memoryLimit && assets.Image( profile->sourceImage, reference ) &&
+						  ReadSourcePixels( assets, reference, limits.memoryLimit - held, encoded, surfaceMask.pixels,
+											surfaceMask.width, surfaceMask.height, remainingWork, peak,
+											remainingImageWork, settings );
+				if ( success && held + encoded.NumAllocated( ) < limits.memoryLimit ) {
+					settings.limits.memoryLimit -= size_t( held + encoded.NumAllocated( ) );
+					success = GenerateEmissionMask( surfaceMask.pixels, surfaceMask.width, surfaceMask.height, *profile,
+													settings.limits, remainingImageWork );
+				} else {
+					success = false;
+				}
+				if ( !success ) {
+					common->Warning( "jkxQ3Convert: cannot load source emission mask for %s", shader.name );
+				}
+				surfaceMask.profile = profile;
+				break;
+			}
+		}
 	}
 	const int explicitSunCount = suns.Num( );
 	for ( int index = 0; success && hasSkyEmission && index < model.surfaceCount; ++index ) {
@@ -9432,8 +9750,83 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				success = false;
 				break;
 			}
-			if ( !skipProvisionalRamps &&
-				 !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput, remainingImageWork ) ) {
+			float offset   = profile.sourceOffset;
+			bool  wallWash = false;
+			for ( int j = 0; j < surfaceOffsets.Num( ); ++j ) {
+				surfaceOffsetOverride_t &override = surfaceOffsets[ j ];
+				if ( override.surface == mesh.sourceSurface ) {
+					offset			 = override.distance;
+					wallWash		 = override.wallWash;
+					override.applied = true;
+					break;
+				}
+			}
+			float padding = 0;
+			if ( offset > 0 ) {
+				float aim[ 3 ] = { };
+				if ( wallWash && profile.wallAimSlope > 0 && !bound &&
+					 !AimSurfaceLightAtAdjacentWall( light, profile, bsp, model, triangleTrace, geometry.limits,
+													 remainingWork, aim, padding ) ) {
+					success = false;
+					break;
+				}
+				if ( padding > 0 ) {
+					RestoreWallWashAperture( light );
+				}
+				float	   applied = offset;
+				const bool fitted  = !bound && projectorProc != NULL
+										 ? FitSurfaceLightSourceOffset( light, offset, aim, padding, projectorAreas,
+																		geometry.limits, remainingWork, applied )
+										 : SetSurfaceLightSourceOffset( light, offset, aim, padding );
+				if ( !fitted ) {
+					common->Warning( "jkxQ3Convert: invalid source offset for surface %d", mesh.sourceSurface );
+					success = false;
+					break;
+				}
+				if ( applied < offset ) {
+					++areaLimitedSetbacks;
+					common->Printf( "jkxQ3Convert: surface %d source offset limited from %.1f to %.1f units\n",
+									mesh.sourceSurface, double( offset ), double( applied ) );
+				}
+				if ( applied == 0 ) {
+					padding = 0;
+				}
+				if ( padding > 0 ) {
+					for ( int axis = 0; axis < 3; ++axis ) {
+						light.color[ axis ] *= profile.wallBrightnessScale;
+					}
+				}
+				++setbackSurfaceCount;
+				wallAimedSurfaceCount += padding > 0;
+			}
+			int						  fadeAxis		   = -1;
+			const surfaceMaskImage_t *mask			   = NULL;
+			float					  maskUV[ 2 ][ 3 ] = { };
+			if ( surfaceMask.profile != NULL &&
+				 idStr::Icmp( surfaceMask.profile->sourceMaterial, emitterShader.name ) == 0 ) {
+				if ( !SurfaceMaskUV( mesh, light, maskUV ) ) {
+					common->Warning( "jkxQ3Convert: no planar emission mask UVs for surface %d", mesh.sourceSurface );
+					success = false;
+					break;
+				}
+				if ( padding > 0 ) {
+					// A wall-wash reaches outside the housing across the row.
+					// Preserve its long-axis repeats and extend the central strip
+					// across the padded width, without repeating the short axis.
+					const idVec3 right( light.flareRight[ 0 ], light.flareRight[ 1 ], light.flareRight[ 2 ] );
+					const idVec3 up( light.flareUp[ 0 ], light.flareUp[ 1 ], light.flareUp[ 2 ] );
+					fadeAxis				  = right.LengthSqr( ) < up.LengthSqr( ) ? 0 : 1;
+					const float stripPosition = ChooseSurfaceMaskStrip( surfaceMask, maskUV, fadeAxis );
+					for ( int axis = 0; axis < 2; ++axis ) {
+						maskUV[ axis ][ 2 ] += stripPosition * maskUV[ axis ][ fadeAxis ];
+						maskUV[ axis ][ fadeAxis ] = 0;
+					}
+				}
+				mask = &surfaceMask;
+				++maskedSurfaceCount;
+			}
+			if ( !skipProvisionalRamps && !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput,
+															   remainingImageWork, mask, maskUV, fadeAxis ) ) {
 				common->Warning( "jkxQ3Convert: surface attenuation output failed for surface %d", mesh.sourceSurface );
 				success = false;
 				break;
@@ -9444,6 +9837,24 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	if ( success && exitRamp != NULL && boundSurfaceCount != 2 ) {
 		common->Warning( "jkxQ3Convert: expected two bound Kejim exit ramp projectors, got %d", boundSurfaceCount );
 		success = false;
+	}
+	for ( int i = 0; success && i < surfaceOffsets.Num( ); ++i ) {
+		if ( !surfaceOffsets[ i ].applied ) {
+			common->Warning( "jkxQ3Convert: surface offset refers to non-emitting surface %d",
+							 surfaceOffsets[ i ].surface );
+			success = false;
+		}
+	}
+	if ( success && emitSurfaces ) {
+		common->Printf( "jkxQ3Convert: set source offset on %d surface lights (%d aimed toward adjacent walls)\n",
+						setbackSurfaceCount, wallAimedSurfaceCount );
+	}
+	if ( success && areaLimitedSetbacks > 0 ) {
+		common->Printf( "jkxQ3Convert: area-limited source offsets on %d surface lights\n", areaLimitedSetbacks );
+	}
+	if ( success && maskedSurfaceCount > 0 ) {
+		common->Printf( "jkxQ3Convert: aligned emission masks to source UVs on %d surface lights\n",
+						maskedSurfaceCount );
 	}
 	emissions.Clear( );
 	if ( refreshMap != NULL ) {
@@ -16967,7 +17378,8 @@ static void RefreshSurfaceLighting( const idCmdArgs &args, const bspView_t &bsp,
 	}
 	ExportLitScene( bsp, source.Ptr( ), 0, outputStem, args.Argv( 5 ), NULL, trimDepth ? &trim : NULL, true, false,
 					false, trimAreas ? proc.c_str( ) : NULL, crc, inlineWorld, false, NULL, trimTriangles, &original,
-					kejimPost, inputBase.c_str( ), trimStaticModels ? &native : NULL, nativeBytes, refreshRamp );
+					kejimPost, inputBase.c_str( ), trimStaticModels ? &native : NULL, nativeBytes, refreshRamp, NULL,
+					false, args.Argv( 2 ) );
 }
 
 static const char *const playerBryarRequired[] = {

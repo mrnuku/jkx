@@ -8952,8 +8952,10 @@ checked with its original 16x2 UV repetition. Ordinary materials are restored
 after testing. Finite composition now preserves the original XY falloff and eliminates the
 triangle-boundary spill in the corridor probe. The user-requested Kejim Post
 application now replaces all 146 matching projection images in the stable runtime.
-The grid is now rebaked for these inputs (14/14 areas verified). Automatic
-full-conversion integration remains open; see `q3-converter-retained-lights.md`.
+Surface conversion and refresh now derive the mask UV transform from each
+emitting BSP face. Kejim Post uses the ordinary projector origins with zero
+extra offset. BSP-pinned per-surface tuning remains available. See
+`q3-converter-retained-lights.md`.
 
 JKX-02/JKX-05 native body material policy: a source-material composite exclusion
 list now routes compwall01 computers and the dish through ordinary native

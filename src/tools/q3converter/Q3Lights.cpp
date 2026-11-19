@@ -485,7 +485,14 @@ const surfaceLightSettings_t &FindSurfaceLightSettings( const char *sourceMateri
 	static const surfaceLightSettings_t defaultSettings = { NULL, 30.0f, { } };
 	static const surfaceLightSettings_t fixtures[]		= { { "textures/kejim/flatwhite",
 															  defaultSettings.projectorSpreadDegrees,
-															  { "fixture_flare", 8.0f, 0.25f, 0.875f, 4.0f, true } } };
+															  { "fixture_flare", 8.0f, 0.25f, 0.875f, 4.0f, true } },
+															{ "textures/impdetention/light_white",
+															  defaultSettings.projectorSpreadDegrees,
+															  { },
+															  0.0f,
+															  0.65f,
+															  18.0f,
+															  0.40f } };
 	for ( const surfaceLightSettings_t &fixture : fixtures ) {
 		if ( idStr::Icmp( sourceMaterial, fixture.sourceMaterial ) == 0 ) {
 			return fixture;
@@ -542,6 +549,47 @@ lightProjector_t SpotlightProjector( const retainedLight_t &light ) {
 
 static double ProjectorDot( const float a[ 3 ], const float b[ 3 ] ) {
 	return double( a[ 0 ] ) * b[ 0 ] + double( a[ 1 ] ) * b[ 1 ] + double( a[ 2 ] ) * b[ 2 ];
+}
+
+bool SetSurfaceLightSourceOffset( mapSurfaceLight_t &light, float distance, const float wallAim[ 3 ],
+								  float wallAperturePadding ) {
+	lightProjector_t &spot		  = light.projector;
+	const double	  oldDepth	  = ProjectorDot( spot.target, spot.direction );
+	const double	  sourceDepth = light.apexOffset;
+	if ( !( distance > 0 && distance <= 10000 && sourceDepth > 0 && oldDepth > 0 ) ) {
+		return false;
+	}
+	float aim[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		aim[ axis ] = spot.direction[ axis ] + wallAim[ axis ];
+	}
+	const double aimLength = sqrt( ProjectorDot( aim, aim ) );
+	const bool	 padRight  = ProjectorDot( spot.right, spot.right ) < ProjectorDot( spot.up, spot.up );
+	const double shortLength =
+		sqrt( padRight ? ProjectorDot( spot.right, spot.right ) : ProjectorDot( spot.up, spot.up ) );
+	if ( !( aimLength > 0 && shortLength > 0 ) ) {
+		return false;
+	}
+	const double scale		  = sourceDepth / oldDepth;
+	const double paddingScale = 1 + wallAperturePadding / ( shortLength * scale );
+	float		 move[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const float target = float( distance * aim[ axis ] / aimLength );
+		move[ axis ]	   = target - float( spot.target[ axis ] * scale );
+		spot.origin[ axis ] -= move[ axis ];
+		spot.target[ axis ] = target;
+		spot.start[ axis ] += move[ axis ];
+		spot.end[ axis ] += move[ axis ];
+		spot.right[ axis ] *= float( scale * ( padRight ? paddingScale : 1 ) );
+		spot.up[ axis ] *= float( scale * ( padRight ? 1 : paddingScale ) );
+	}
+	const float change = float( ProjectorDot( move, spot.direction ) );
+	spot.targetDepth   = float( ProjectorDot( spot.target, spot.direction ) );
+	spot.nearDepth += change;
+	spot.farDepth += change;
+	light.apexOffset += change;
+	light.sourceOffsetApplied = true;
+	return spot.targetDepth > 0 && spot.nearDepth > 0 && spot.farDepth > spot.nearDepth;
 }
 
 bool WidenSurfaceLightProjector( mapSurfaceLight_t &light, float spreadDegrees ) {
@@ -1355,6 +1403,69 @@ static bool ProjectorInsideSideWalls( const double corners[ 8 ][ 3 ], const proj
 			}
 		}
 	}
+	return true;
+}
+
+bool FitSurfaceLightSourceOffset( mapSurfaceLight_t &light, float requested, const float wallAim[ 3 ], float padding,
+								  const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &work,
+								  float &applied ) {
+	applied							 = requested;
+	const mapSurfaceLight_t original = light;
+	if ( !SetSurfaceLightSourceOffset( light, requested, wallAim, padding ) ) {
+		return false;
+	}
+	if ( areas.AreaCount( ) <= 1 ) {
+		return true;
+	}
+
+	const double center[ 4 ] = { 0, 0, 0, 0 };
+	double		 corners[ 8 ][ 3 ];
+	if ( !ProjectorCorners( light.projector, center, corners ) ) {
+		return false;
+	}
+	int			 owner		 = procAreaView_t::SOLID;
+	const double fractions[] = { 0.02, 0.125, 0.25, 0.5 };
+	for ( const double fraction : fractions ) {
+		double point[ 3 ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			point[ axis ] = corners[ 0 ][ axis ] + fraction * ( corners[ 4 ][ axis ] - corners[ 0 ][ axis ] );
+		}
+		owner = areas.AreaAt( point );
+		if ( owner >= 0 ) {
+			break;
+		}
+	}
+	const double requestedOrigin[ 3 ] = { light.projector.origin[ 0 ], light.projector.origin[ 1 ],
+										  light.projector.origin[ 2 ] };
+	const int	 sourceArea			  = areas.AreaAt( requestedOrigin );
+	if ( owner < 0 || sourceArea == owner || sourceArea == procAreaView_t::SOLID ) {
+		return true;
+	}
+
+	// The renderer uses the apex for area culling. Walk back toward the
+	// emitter until the source lands in its own area or in solid housing.
+	const double direction[ 3 ] = { light.projector.target[ 0 ] / requested, light.projector.target[ 1 ] / requested,
+									light.projector.target[ 2 ] / requested };
+	const double sampleStep		= 4;
+	for ( double advance = sampleStep; advance < requested - 2; advance += sampleStep ) {
+		if ( work < 128 || ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+			return false;
+		}
+		work -= 128;
+		double point[ 3 ];
+		for ( int axis = 0; axis < 3; ++axis ) {
+			point[ axis ] = requestedOrigin[ axis ] + advance * direction[ axis ];
+		}
+		const int area = areas.AreaAt( point );
+		if ( area == owner || area == procAreaView_t::SOLID ) {
+			applied = float( requested - advance );
+			light	= original;
+			return SetSurfaceLightSourceOffset( light, applied, wallAim, padding );
+		}
+	}
+	// Keep the existing local projector when there is no safe virtual origin.
+	applied = 0;
+	light	= original;
 	return true;
 }
 
