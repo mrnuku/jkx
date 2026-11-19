@@ -993,3 +993,36 @@ saves were untouched and the runtime was closed. Local current evidence is
 `.tmp/jkx/saber-smoke-verification.log` and the `saber-smoke-*.png` captures in
 the existing `charge-light` test profile. The matching module and package
 are staged in `.install`.
+
+
+## Rifle-ready locomotion regression (#91, 2026-11-19)
+
+Retail `bg_panimate.cpp` drives the Motion bone with lower_lumbar's torso clip.
+`CG_G2ClientSpineAngles` in `cg_players.cpp` samples that live bone whenever
+torso and leg clips differ, not only while firing. JKX left Motion on the leg
+channel and compensated only the isolated firing clip. Consequently the ready
+torso inherited the running pelvis lean/twist without the proper reference.
+
+All six converter humanoid-channel emission sites now assign Motion to the
+torso and exclude it from the legs, retaining face-channel ownership. The NPC
+spine controller samples the live blended Motion joint in ready and firing
+states. Existing correction limits, target visibility checks, script/cinematic
+gates and death cleanup are unchanged. Eleven existing generated model
+declaration files were refreshed with precisely those channel substitutions;
+no animation payload, model mesh, map, grid or save was regenerated. Local
+before/after hashes are in `light-sweep/humanoid-channel-refresh.json`.
+
+Background quiet windowed 1080p Kejim Post check uses a stormtrooper with native
+rush tactics, a real player enemy and the unchanged authored rifle-ready clip.
+It moved from X=1400 to about X=1531 toward the player, with move status 1 and
+`TORSO_WEAPONREADY3` active. Captures at two points show the corrected upper body
+and helmet facing the player. A removable test-only point light makes the final
+pose visible; delivered map lighting is unchanged. An earlier stationary setup
+with no movement tactic was not treated as a running qualification. Final
+evidence is `npc-running-final.log` and `npc-running-final[-2].png` in the reused
+light-sweep test profile. Other refreshed humanoid declarations load, but their
+individual run/cinematic behaviors were not separately qualified in this check.
+
+Release module and client builds pass; native RBSP fixtures pass. Fresh clangd
+checks have no errors (AI.cpp retains existing unrelated warnings). Runtime is
+closed and the changes remain uncommitted and unstaged.

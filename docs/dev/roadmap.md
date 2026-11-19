@@ -8923,3 +8923,13 @@ Local evidence: light-sweep profile `actor-impact-check.log`,
 `actor-impact-alive.png`, and `actor-impact-corpse.png`. Fresh clangd reports no
 errors; existing unrelated warnings remain. No maps, lighting, saves or retail
 files changed. Changes remain uncommitted and unstaged.
+
+
+JKX-05 #91 rifle-ready running regression: restore retail torso ownership of
+the Motion reference bone across generated humanoid declarations, and use its
+live blended transform for NPC ready/firing spine compensation. Refreshed only
+11 existing model declaration files. Native rushing-stormtrooper checks confirm
+movement toward the player with the rifle-ready torso and corrected posture;
+bright final captures and source comparison are recorded in `jkx-sp-parity.md`.
+Release builds, native RBSP fixtures and fresh diagnostics checked. Other actor
+behaviors remain outside this targeted qualification. Uncommitted/unstaged.

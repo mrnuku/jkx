@@ -4626,11 +4626,12 @@ void idAI::UpdateAimSpine( ) {
 
 	idAngles  correction = aim;
 	const int legsClip	 = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( );
-	if ( firing && legsClip != torsoClip ) {
+	if ( legsClip != torsoClip ) {
 		idVec3 motionOrigin;
 		idMat3 motionAxis;
-		if ( GetJointTransformForAnim( motion, torsoClip, torso->AnimTime( gameLocal.time ), motionOrigin,
-									   motionAxis ) ) {
+		// JK2 compensates the live Motion bone whenever the torso and legs differ,
+		// including rifle-ready locomotion, rather than sampling the torso alone.
+		if ( animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis ) ) {
 			const idAngles forward = ( -motionAxis[ 1 ] ).ToAngles( );
 			const float	   roll	   = -( -motionAxis[ 0 ] ).ToAngles( ).pitch;
 			correction.pitch	   = idMath::AngleNormalize180( aim.pitch - forward.pitch );

@@ -11333,12 +11333,14 @@ static void AppendJK2ActorChannels( idStr &definition, bool anatomical = false )
 			break;
 		}
 	}
+	// Retail drives Motion with lower_lumbar; it is the spine compensation reference.
 	if ( !hasFaceClips ) {
-		definition += "channel torso ( *lower_lumbar )\nchannel legs ( *origin -*lower_lumbar )\n";
+		definition += "channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n";
 		return;
 	}
 	// The native decl assigns each joint to its first channel, including descendants.
-	definition += "channel torso ( *lower_lumbar -*face )\nchannel legs ( *origin -*lower_lumbar -*face )\n";
+	definition +=
+		"channel torso ( *lower_lumbar *Motion -*face )\nchannel legs ( *origin -*lower_lumbar -*Motion -*face )\n";
 	definition += "channel head ( *face )\n";
 	for ( const char *pose : jk2FaceClips ) {
 		const idStr stem = JK2FaceClipStem( pose, anatomical );
@@ -12157,7 +12159,7 @@ static void ExportJK2AnatomicalStormtrooper( const char *base ) {
 	const char	 *skin	   = "models/players/stormtrooper/model_default.skin";
 	idStr		  definitions = "// JKX anatomical guard profile 2\nmodel stormtrooper_af_model\n{\nmesh "
 								"models/jk2/stormtrooper_af.md5mesh\noffset ( 0 0 24 )\n"
-								"channel torso ( *lower_lumbar )\nchannel legs ( *origin -*lower_lumbar )\n";
+								"channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n";
 	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, skin, 0.0f, true, &owned, NULL, NULL, NULL, 1, false, NULL,
 					true );
 	if ( owned.Num( ) > 0 && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, true, owned, definitions ) ) {
@@ -12293,7 +12295,7 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 		success = owned.Num( ) > beforeRifle;
 	}
 	idStr definitions = "model stormtrooper_model\n{\nmesh models/jk2/stormtrooper.md5mesh\n"
-						"channel torso ( *lower_lumbar )\nchannel legs ( *origin -*lower_lumbar )\n";
+						"channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n";
 	success = success && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, false, owned, definitions );
 	// Raven's default hfov is 90 degrees on each side. The SDK takes the full angle.
 	definitions +=
@@ -13123,7 +13125,7 @@ static void ExportJK2BaseSecurity( const char *base ) {
 	idStr			  definitions  = "model base_security_officer_model\n{\n"
 									 "mesh models/jk2/base_security_officer.md5mesh\n"
 									 "offset ( 0 0 24 )\n"
-									 "channel torso ( *lower_lumbar )\nchannel legs ( *origin -*lower_lumbar )\n";
+									 "channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n";
 	const char *const clips[]	   = { "BOTH_STAND3",		  "BOTH_WALK1",			 "BOTH_RUN1",	 "BOTH_PAIN1",
 									   "BOTH_DEATH1",		  "BOTH_DEATH2",		 "BOTH_DEATH3",	 "BOTH_ATTACK3",
 									   "BOTH_CROUCH1IDLE",	  "BOTH_CROUCH1WALK",	 "BOTH_BUTTON2", "BOTH_CONSOLE1",
@@ -17715,10 +17717,10 @@ static void ExportJK2KylePresentation( const char *base ) {
 									 "BOTH_ROLL_B",
 									 "BOTH_ROLL_L",
 									 "BOTH_ROLL_R" };
-	idStr			  definition = va( "model kyle_gameplay_model\n{\nmesh %s\n"
-									   "channel torso ( *lower_lumbar )\nchannel legs ( *origin -*lower_lumbar )\n"
-									   "anim idle models/jk2/kyle_both_stand1.md5anim\n",
-									   nativeMesh );
+	idStr definition = va( "model kyle_gameplay_model\n{\nmesh %s\n"
+						   "channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n"
+						   "anim idle models/jk2/kyle_both_stand1.md5anim\n",
+						   nativeMesh );
 	AppendJK2FootstepAnimation( definition, stepClips[ 0 ], walk, stepFrames[ 0 ] );
 	idList<idStr> owned;
 	bool		  success = true;
