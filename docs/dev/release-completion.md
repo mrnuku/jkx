@@ -10230,3 +10230,7 @@ state and older implementation boundaries do not override the current roadmap.
 
 - JKX: shooting NPCs and their bodies now uses the converted weapon impact
   effects without the extra Quake 4 plasma cloud.
+
+
+- JKX: armed humanoids keep their upper body aligned while running toward a
+  target, correcting the broken-back appearance in rifle-ready movement.
