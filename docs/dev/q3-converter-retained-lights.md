@@ -1147,8 +1147,13 @@ jkxQ3Convert "emission-mask" "<retail GameData/base>" "textures/impdetention/lig
 Quote the hyphenated operation in CFG files. The native command refuses existing
 or invalid output paths, respects archive precedence, bounds decoding and work,
 supports cancellation, and publishes a grayscale RGBA TGA atomically in one image
-write. This is an explicit operation; ordinary surface conversion does not yet
-apply these experimental masks automatically.
+write. Ordinary surface conversion and surface refresh also apply the
+material profile when they export attenuation ramps. They decode the shared
+mask once per scene, fit a projector-to-diffuse UV transform at the emitting
+plane, and reject inconsistent planar UVs with the source surface number. The
+fit preserves repeat count, offsets and orientation, including mirrored UVs.
+Projector geometry and color remain governed by the existing surface-light
+profile.
 
 Native fixtures cover profile selection, thresholds, soft edges, invalid ranges,
 malformed RGBA, memory/work limits and cancellation. Kejim Post face 4803 was
@@ -1182,8 +1187,46 @@ coefficients, work, memory and cancellation. Kejim face 4803 was recaptured at
 the same corridor camera; the diagonal wall split and extra repeat are absent.
 Native/prototype output agrees to at most one byte. Captures and the detailed
 report remain local (`panel-finite-native-corridor.png`, `finite-panel-result.json`).
-Each probe restores the ordinary staged material byte-for-byte. Automatic full
-scene adoption remains unqualified; no map/shadow/grid bake or performance claim.
+The manual probes restored the ordinary staged material byte-for-byte. The
+subsequent automatic surface refresh generated all 146 Kejim Post masks,
+including two mover-bound fixtures. The 128-unit fixture at capture #94
+repeats its diffuse image eight times along its long axis. The extra source
+offset defaults to zero. Kejim Post uses the converter's ordinary projector
+origins and retains the diffuse-UV masks. The 250-unit wall-wash experiment
+is opt-in through per-surface data.
+
+To tune an individual light, place a map-specific file at
+`lights/<namespace>/surface_offsets/<source BSP basename>.txt` in the active
+mod or conversion profile. For example, the following file at
+`lights/jk2/surface_offsets/kejim_post.txt` sets source surface 7712 to 400
+units when that retail BSP is converted or refreshed.
+
+```text
+sha256 "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48"
+surface 7712 400
+```
+
+Each entry takes a BSP surface index and a distance in units from the emitting
+plane to the projector source. Zero selects the ordinary surface projection.
+Entries range from 0 to 10,000. Duplicate, unknown, and non-emitting surface IDs
+or a mismatched BSP hash fail conversion. Recompile native shadows and rebake
+the light grid after adjusting a surface offset.
+
+Use the maintained campaign refresh to regenerate and publish the converted
+lights and their matching shadows and grid into `.install`. Build and stage
+the current engine, OpenGL renderer, JKX game module and JKX pack first. Run
+the following from the repository
+root with the two retail paths for the machine.
+
+```text
+python tools/build/convert_kejim_campaign.py --campaign kejim --title jk2 --refresh-staged-post-surfaces --retail-base "<Jedi Outcast>/GameData/base" --q4-basepath "<Quake 4>"
+```
+
+The refresh runs the staged executable and reads the staged content. It
+writes temporary outputs and engine settings to the reusable converter
+profile before publishing changed assets to `.install`. The campaign manifest
+records the generated surface-light declarations and each XY and depth ramp
+alongside the map and grid hashes.
 
 The user-requested global Kejim Post application replaces all 146 matching
 `impdetention/light_white` projection images in the active `.install/jkx` tree,

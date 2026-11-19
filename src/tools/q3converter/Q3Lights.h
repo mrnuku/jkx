@@ -15,6 +15,7 @@ struct ambientLight_t {
 bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, ambientLight_t &out );
 
 struct surfaceMesh_t;
+class procAreaView_t;
 
 struct sunLight_t {
 	int	  sourceSkySurface = -1;
@@ -182,6 +183,7 @@ struct mapSurfaceLight_t {
 	float								 color[ 3 ];
 	float								 emittingArea;
 	float								 apexOffset;
+	bool								 sourceOffsetApplied = false;
 	float								 flareCenter[ 3 ] = { };
 	float								 flareRight[ 3 ]  = { };
 	float								 flareUp[ 3 ]	  = { };
@@ -202,6 +204,10 @@ struct surfaceLightSettings_t {
 	const char			  *sourceMaterial;
 	float				   projectorSpreadDegrees;
 	fixtureFlareSettings_t flare;
+	float				   sourceOffset		   = 0;
+	float				   wallAimSlope		   = 0;
+	float				   wallAperturePadding = 0;
+	float				   wallBrightnessScale = 1;
 };
 
 // Image-space emission only: dark housings remain black independently of face UV tiling.
@@ -223,6 +229,11 @@ bool ComposeEmissionProjection( const idList<unsigned char> &mask, int maskWidth
 								const bspSettings_t &limits, uint64_t &work );
 
 const surfaceLightSettings_t &FindSurfaceLightSettings( const char *sourceMaterial );
+bool SetSurfaceLightSourceOffset( mapSurfaceLight_t &light, float distance, const float wallAim[ 3 ],
+								  float wallAperturePadding );
+bool FitSurfaceLightSourceOffset( mapSurfaceLight_t &light, float requested, const float wallAim[ 3 ], float padding,
+								  const procAreaView_t &areas, const bspSettings_t &limits, uint64_t &work,
+								  float &applied );
 bool WidenSurfaceLightProjector( mapSurfaceLight_t &light, float spreadDegrees );
 bool ClearSurfaceLightHousing( mapSurfaceLight_t &light );
 
@@ -243,7 +254,6 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 						 projectorTrim_t &out, const worldTriangleTrace_t *triangles = NULL, int ignoredSurface = -1,
 						 float emitterApexOffset = 0 );
 
-class procAreaView_t;
 
 // Keep the apex fixed. Fit side planes within the owning render area,
 // clipping the center ray's depth caps if the original span crosses it. Optional

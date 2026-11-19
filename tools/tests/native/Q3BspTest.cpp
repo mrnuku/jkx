@@ -2999,6 +2999,33 @@ static void TestSurfaceLightSettings( ) {
 			   spot.up[ 2 ] == 20 && spot.right[ 0 ] * spot.farDepth / spot.targetDepth > 15 &&
 			   fabs( spot.farDepth - light.apexOffset - 50 ) < 1e-4,
 		   "widened projector lost its aperture, cap depths or falloff range" );
+	mapSurfaceLight_t			  fitted		 = light;
+	const surfaceLightSettings_t &row			 = FindSurfaceLightSettings( "textures/impdetention/light_white" );
+	const float					  aim[]			 = { .65f, 0, 0 };
+	const float					  beforeNear	 = spot.origin[ 1 ] + spot.start[ 1 ];
+	const float					  beforeFar		 = spot.origin[ 1 ] + spot.end[ 1 ];
+	const float					  beforeAperture = spot.right[ 0 ] * light.apexOffset / spot.targetDepth;
+	Check( row.sourceOffset == 0 && SetSurfaceLightSourceOffset( light, 250, aim, 18 ) &&
+			   fabs( sqrt( spot.target[ 0 ] * spot.target[ 0 ] + spot.target[ 1 ] * spot.target[ 1 ] ) - 250 ) < 1e-4 &&
+			   fabs( spot.origin[ 1 ] + spot.start[ 1 ] - beforeNear ) < 1e-4 &&
+			   fabs( spot.origin[ 1 ] + spot.end[ 1 ] - beforeFar ) < 1e-4 &&
+			   fabs( spot.right[ 0 ] - beforeAperture - 18 ) < 1e-4 &&
+			   spot.right[ 0 ] * spot.farDepth / spot.targetDepth > spot.right[ 0 ],
+		   "surface setback did not preserve world cap positions or perspective widening" );
+	idList<procAreaNode_t> nodes;
+	const procAreaNode_t   split = { { 0, 1, 0, 80 }, { -1, -2 } };
+	nodes.Append( split );
+	procAreaView_t		 areas;
+	procAreaDiagnostic_t diagnostic;
+	bspSettings_t		 limits;
+	uint64_t			 work		= limits.maximumReferences;
+	const float			 straight[] = { 0, 0, 0 };
+	float				 applied	= 0;
+	Check( areas.Adopt( nodes, 2, limits, work, diagnostic ) &&
+			   FitSurfaceLightSourceOffset( fitted, 250, straight, 0, areas, limits, work, applied ) && applied > 60 &&
+			   applied < 80 && fitted.projector.origin[ 1 ] > -80 &&
+			   fabs( fitted.projector.origin[ 1 ] + fitted.projector.end[ 1 ] - beforeFar ) < 1e-4,
+		   "surface setback in a foreign render area was not capped before the split" );
 }
 
 static void TestMapLightRemovalTable( ) {
