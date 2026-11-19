@@ -163,6 +163,7 @@ struct materialPlan_t {
 	bool					sourceDetail			 = false;
 	bool					sourceNoDynamicLight	 = false;
 	bool					implicitImage		   = false;
+	bool					nativeBodyOverride		 = false;
 	bool					valid				   = false;
 	bool					translucent			   = false;
 	bool					twoSided			   = false;

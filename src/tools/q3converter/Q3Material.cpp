@@ -766,6 +766,7 @@ void materialPlan_t::Clear( ) {
 	sourceDetail			 = false;
 	sourceNoDynamicLight	 = false;
 	implicitImage		   = false;
+	nativeBodyOverride		   = false;
 	valid				   = false;
 	translucent			   = false;
 	twoSided			   = false;
@@ -814,6 +815,18 @@ static bool IsKejimPuzzleOverlay( const shaderView_t &source, int nameToken ) {
 	return false;
 }
 
+struct compositeShaderExclusion_t {
+	const char	   *sourceMaterial;
+	const char	   *bodyImage;
+	materialAlpha_t alphaTest;
+};
+
+// Explicit native-body policy, keyed by source material rather than map/entity identity.
+// These entries intentionally omit the composite's animated/unlit passes.
+static const compositeShaderExclusion_t compositeShaderExclusions[] = {
+	{ "textures/kejim/compwall01", "textures/kejim/compwall01", MATERIAL_ALPHA_NONE },
+	{ "models/map_objects/kejim/dish", "models/map_objects/kejim/dish", MATERIAL_ALPHA_GE128 } };
+
 bool PlanMaterial( const shaderView_t &source, int shader, const materialSettings_t &settings, materialPlan_t &plan,
 				   materialDiagnostic_t &diagnostic ) {
 	plan.Clear( );
@@ -832,6 +845,38 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 	}
 	if ( !Poll( source, settings, diagnostic, record->nameToken ) ) {
 		return false;
+	}
+	for ( const compositeShaderExclusion_t &excluded : compositeShaderExclusions ) {
+		if ( !source.Equal( record->nameToken, excluded.sourceMaterial ) ) {
+			continue;
+		}
+		bool foundBody = false;
+		for ( int i = record->firstDirective; i < record->firstDirective + record->directiveCount; ++i ) {
+			const shaderDirective_t *directive = source.Directive( i );
+			if ( !Poll( source, settings, diagnostic, directive->firstToken ) ) {
+				return false;
+			}
+			foundBody = foundBody || ( directive->stage >= 0 && directive->tokenCount == 2 &&
+									   ( source.Equal( directive->firstToken, "map" ) ||
+										 source.Equal( directive->firstToken, "clampmap" ) ) &&
+									   source.Equal( directive->firstToken + 1, excluded.bodyImage ) );
+		}
+		if ( !foundBody ) {
+			return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, record->nameToken );
+		}
+		const uint64_t references = diagnostic.references;
+		if ( references >= settings.limits.maximumReferences ) {
+			return Fail( source, diagnostic, MATERIAL_WORK_LIMIT, record->nameToken );
+		}
+		materialSettings_t bodySettings = settings;
+		bodySettings.limits.maximumReferences -= references;
+		if ( !PlanImplicitMaterial( excluded.bodyImage, bodySettings, plan, diagnostic ) ) {
+			return false;
+		}
+		diagnostic.references += references;
+		plan.stages[ 0 ].alphaTest = excluded.alphaTest;
+		plan.nativeBodyOverride	   = true;
+		return true;
 	}
 	// The projected symbol sits on the same plane as the console's world screen.
 	plan.sourcePolygonOffset = IsKejimPuzzleOverlay( source, record->nameToken );
@@ -1214,6 +1259,14 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			kept = 0;
 		}
 		if ( kept == 0 && plan.sourceSprite ) {
+			// The retail mine lamp uses a JPEG with implicit opaque alpha. Its Raven GE128
+			// test is a no-op, but native alpha testing makes the sprite a depth-writing quad.
+			if ( stage.alphaTest == MATERIAL_ALPHA_GE128 && stage.sourceFactor == FACTOR_ONE &&
+				 stage.destinationFactor == FACTOR_ONE_MINUS_SRC_COLOR &&
+				 source.Equal( record->nameToken, "textures/imp_mine/light" ) &&
+				 strcmp( stage.image, "textures/imp_mine/light" ) == 0 ) {
+				stage.alphaTest = MATERIAL_ALPHA_NONE;
+			}
 			plan.translucent = stage.blend != MATERIAL_OPAQUE;
 			plan.noShadows	 = true;
 		} else if ( kept == 0 ) {
