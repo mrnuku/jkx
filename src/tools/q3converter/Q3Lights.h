@@ -191,6 +191,15 @@ struct mapSurfaceLight_t {
 	const struct fixtureFlareSettings_t *fixtureFlare	  = NULL;
 };
 
+struct surfaceRectangleMask_t {
+	static constexpr int SIZE = 256;
+	int					 bounds[ 2 ][ 2 ];
+	unsigned char		 coverage[ 2 ][ SIZE ];
+};
+
+bool SurfaceRectangleMaskBounds( const mapSurfaceLight_t &light, int bounds[ 2 ][ 2 ] );
+void GenerateSurfaceRectangleMask( surfaceRectangleMask_t &mask );
+
 struct fixtureFlareSettings_t {
 	const char *materialSuffix;
 	float		spread;

@@ -8416,10 +8416,32 @@ static bool SurfaceMaskUV( const surfaceMesh_t &mesh, const mapSurfaceLight_t &l
 	return true;
 }
 
+static const surfaceRectangleMask_t *FindSurfaceRectangleMask( const mapSurfaceLight_t		  &light,
+															   idList<surfaceRectangleMask_t> &cache,
+															   const bspSettings_t &limits, uint64_t &work ) {
+	surfaceRectangleMask_t mask;
+	if ( !SurfaceRectangleMaskBounds( light, mask.bounds ) ) {
+		return NULL;
+	}
+	for ( int i = 0; i < cache.Num( ); ++i ) {
+		if ( memcmp( cache[ i ].bounds, mask.bounds, sizeof( mask.bounds ) ) == 0 ) {
+			return &cache[ i ];
+		}
+	}
+	const uint64_t cost = 2 * surfaceRectangleMask_t::SIZE * 13;
+	if ( work < cost || uint64_t( cache.Num( ) + 16 ) * sizeof( mask ) > limits.memoryLimit ||
+		 ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+		return NULL;
+	}
+	work -= cost;
+	GenerateSurfaceRectangleMask( mask );
+	return &cache[ cache.Append( mask ) ];
+}
+
 static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool depth, const bspSettings_t &limits,
 							  const surfaceMaskImage_t *mask, const float uv[ 2 ][ 3 ], uint64_t &imageWork,
-							  int fadeAxis ) {
-	const int size		   = 256;
+							  int fadeAxis, const surfaceRectangleMask_t *rectangle ) {
+	const int size		   = surfaceRectangleMask_t::SIZE;
 	const int rows		   = depth ? 1 : size;
 	byte	  header[ 18 ] = { };
 	header[ 2 ]			   = 2;
@@ -8482,6 +8504,9 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 					const double edge		= fmin( 1, fmin( coordinate, 1 - coordinate ) / .14 );
 					sideFade				= edge * edge * ( 3 - 2 * edge );
 				}
+				if ( rectangle != NULL ) {
+					sideFade = double( rectangle->coverage[ 0 ][ x ] ) * rectangle->coverage[ 1 ][ y ] / ( 255 * 255 );
+				}
 				value = byte( ( fadeAxis >= 0 ? 1 : response ) * sideFade * 255 + 0.5 );
 			}
 			row[ x * 3 ]	 = value;
@@ -8521,7 +8546,8 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 
 static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light, const bspSettings_t &limits,
 								idList<idStr> &owned, uint64_t &output, uint64_t &imageWork,
-								const surfaceMaskImage_t *mask, const float uv[ 2 ][ 3 ], int fadeAxis ) {
+								const surfaceMaskImage_t *mask, const float uv[ 2 ][ 3 ], int fadeAxis,
+								const surfaceRectangleMask_t *rectangle ) {
 	idStr prefix = outputNamespace.Assets( "lights" ) + stem + va( "/surface_light_%d", light.sourceSurface );
 	if ( light.scopedToOwner ) {
 		prefix += va( "_owner_%d", light.boundMoverEntity );
@@ -8540,7 +8566,7 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 			idFileLocal file( fileSystem->OpenFileWrite( staged ) );
 			written = static_cast<idFile *>( file ) != NULL &&
 					  WriteSurfaceRamp( *file, light, i != 0, limits, i == 0 ? mask : NULL, uv, imageWork,
-										i == 0 ? fadeAxis : -1 ) &&
+										i == 0 ? fadeAxis : -1, i == 0 ? rectangle : NULL ) &&
 					  file->Sync( );
 		}
 		if ( !written || !fileSystem->PromoteFile( staged, path ) ) {
@@ -9140,6 +9166,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	}
 	int						  maskedSurfaceCount = 0;
 	surfaceMaskImage_t		  surfaceMask;
+	idList<surfaceRectangleMask_t> rectangleMasks;
+	int							   rectangleLightCount = 0;
 	campaignRunners_t		  campaign;
 	if ( emitSurfaces ) {
 		emissions.SetNum( shaderCount );
@@ -9825,8 +9853,19 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				mask = &surfaceMask;
 				++maskedSurfaceCount;
 			}
-			if ( !skipProvisionalRamps && !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput,
-															   remainingImageWork, mask, maskUV, fadeAxis ) ) {
+			const surfaceRectangleMask_t *rectangle = NULL;
+			if ( !skipProvisionalRamps && idStr::Icmp( emitterShader.name, "textures/kejim/flatwhite" ) == 0 ) {
+				rectangle = FindSurfaceRectangleMask( light, rectangleMasks, geometry.limits, remainingImageWork );
+				if ( rectangle == NULL ) {
+					common->Warning( "jkxQ3Convert: invalid rectangle mask for surface %d", mesh.sourceSurface );
+					success = false;
+					break;
+				}
+				++rectangleLightCount;
+			}
+			if ( !skipProvisionalRamps &&
+				 !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput, remainingImageWork, mask,
+									  maskUV, fadeAxis, rectangle ) ) {
 				common->Warning( "jkxQ3Convert: surface attenuation output failed for surface %d", mesh.sourceSurface );
 				success = false;
 				break;
@@ -9851,6 +9890,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	}
 	if ( success && areaLimitedSetbacks > 0 ) {
 		common->Printf( "jkxQ3Convert: area-limited source offsets on %d surface lights\n", areaLimitedSetbacks );
+	}
+	if ( success && rectangleLightCount > 0 ) {
+		common->Printf( "jkxQ3Convert: %d flatwhite surface lights used %d rectangular masks\n", rectangleLightCount,
+						rectangleMasks.Num( ) );
 	}
 	if ( success && maskedSurfaceCount > 0 ) {
 		common->Printf( "jkxQ3Convert: aligned emission masks to source UVs on %d surface lights\n",

@@ -1126,6 +1126,16 @@ source-ray and native-volume reports and current grid hashes. Published scratch
 duplicates were removed after hash verification. All authored changes remain
 uncommitted and unstaged.
 
+### Flatwhite rectangular emission masks
+
+The converter projects the fitted geometry of `textures/kejim/flatwhite`
+onto the light texture, insets the white rectangle by three percent per side,
+and blurs its edge with a two-texel Gaussian. The outer texel stays black.
+Fixtures with the same rectangle in projection space reuse its cached
+coverage. The converter multiplies that coverage into each light's existing
+XY attenuation. Depth falloff, projector placement and fixture halo are
+preserved.
+
 ### Shared emission-mask profiles (2026-11-19 experiment)
 
 `FindEmissionMaskSettings` in `Q3Lights.cpp` holds material-keyed profiles with

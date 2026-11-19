@@ -551,6 +551,72 @@ static double ProjectorDot( const float a[ 3 ], const float b[ 3 ] ) {
 	return double( a[ 0 ] ) * b[ 0 ] + double( a[ 1 ] ) * b[ 1 ] + double( a[ 2 ] ) * b[ 2 ];
 }
 
+bool SurfaceRectangleMaskBounds( const mapSurfaceLight_t &light, int bounds[ 2 ][ 2 ] ) {
+	const lightProjector_t &spot = light.projector;
+	float					relative[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		relative[ axis ] = light.flareCenter[ axis ] - spot.origin[ axis ];
+	}
+	const double faceDepth	 = ProjectorDot( relative, spot.direction );
+	const double targetDepth = ProjectorDot( spot.target, spot.direction );
+	if ( !( faceDepth > 0 && targetDepth > 0 ) ) {
+		return false;
+	}
+	const double scale	= targetDepth / faceDepth;
+	const float *axes[] = { spot.right, spot.up };
+	for ( int axis = 0; axis < 2; ++axis ) {
+		const float *basis			 = axes[ axis ];
+		const double diameterSquared = 2 * ProjectorDot( basis, basis );
+		if ( !( diameterSquared > 0 ) ) {
+			return false;
+		}
+		const double sign = axis == 0 ? 1 : -1;
+		const double center =
+			.5 +
+			sign * ( scale * ProjectorDot( relative, basis ) - ProjectorDot( spot.target, basis ) ) / diameterSquared;
+		const double halfSpan =
+			scale * ( fabs( ProjectorDot( light.flareRight, basis ) ) + fabs( ProjectorDot( light.flareUp, basis ) ) ) /
+			diameterSquared;
+		const double low  = fmax( 0, center - halfSpan );
+		const double high = fmin( 1, center + halfSpan );
+		if ( !( high - low >= 4.0 / surfaceRectangleMask_t::SIZE ) ) {
+			return false;
+		}
+		const int begin = int( ceil( low * surfaceRectangleMask_t::SIZE ) );
+		const int end	= int( floor( high * surfaceRectangleMask_t::SIZE ) );
+		// Inset by three percent on each side, with at least a one-texel border.
+		const int border	= Max( 1, int( ( end - begin ) * .03 + .5 ) );
+		bounds[ axis ][ 0 ] = begin + border;
+		bounds[ axis ][ 1 ] = end - border;
+	}
+	return true;
+}
+
+void GenerateSurfaceRectangleMask( surfaceRectangleMask_t &mask ) {
+	// The Gaussian blur of a rectangle is separable. Cache the horizontal
+	// and vertical coverage instead of storing a full image for every shape.
+	constexpr int	radius = 6;
+	constexpr float sigma  = 2;
+	float			weights[ 2 * radius + 1 ];
+	float			normalization = 0;
+	for ( int offset = -radius; offset <= radius; ++offset ) {
+		const float weight		   = expf( -float( offset * offset ) / ( 2 * sigma * sigma ) );
+		weights[ offset + radius ] = weight;
+		normalization += weight;
+	}
+	for ( int axis = 0; axis < 2; ++axis ) {
+		for ( int x = 0; x < surfaceRectangleMask_t::SIZE; ++x ) {
+			float sum = 0;
+			for ( int offset = -radius; offset <= radius; ++offset ) {
+				if ( x + offset >= mask.bounds[ axis ][ 0 ] && x + offset < mask.bounds[ axis ][ 1 ] ) {
+					sum += weights[ offset + radius ];
+				}
+			}
+			mask.coverage[ axis ][ x ] = static_cast<unsigned char>( sum * 255 / normalization + .5f );
+		}
+	}
+}
+
 bool SetSurfaceLightSourceOffset( mapSurfaceLight_t &light, float distance, const float wallAim[ 3 ],
 								  float wallAperturePadding ) {
 	lightProjector_t &spot		  = light.projector;
