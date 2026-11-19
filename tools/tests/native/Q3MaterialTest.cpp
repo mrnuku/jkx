@@ -244,7 +244,49 @@ static void MountedGlowFixture( ) {
 		   "cancelled inverse-alpha mask wrote output" );
 }
 
+static void TestCompositeShaderExclusions( ) {
+	const char	 text[] = "textures/kejim/compwall01 { { map textures/impdetention/light_fx } "
+						  "{ map textures/kejim/compwall01\n blendFunc GL_ONE GL_SRC_ALPHA } "
+						  "{ map $lightmap\n blendFunc GL_DST_COLOR GL_SRC_COLOR } }\n"
+						  "models/map_objects/kejim/dish { q3map_nolightmap\n q3map_onlyvertexlighting\n"
+						  "{ map models/map_objects/imp_mine/psgunlight } "
+						  "{ map models/map_objects/kejim/dish\n alphaFunc GE128\n rgbGen lightingDiffuse } }\n"
+						  "textures/test/plain { { map textures/test/plain } }\n";
+	shaderView_t source;
+	Check( source.Open( reinterpret_cast<const unsigned char *>( text ), sizeof( text ) - 1 ),
+		   "native body exclusion fixture did not parse" );
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	materialPlan_t		 plan;
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.nativeBodyOverride && plan.implicitImage &&
+			   plan.nativeSpecular && !plan.translucent && !plan.noShadows && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].diffuse && strcmp( plan.stages[ 0 ].image, "textures/kejim/compwall01" ) == 0 &&
+			   plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE,
+		   "computer composite exclusion did not produce a single opaque native-lit body" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.nativeBodyOverride &&
+			   plan.stages.Num( ) == 1 && plan.stages[ 0 ].diffuse && plan.nativeSpecular && !plan.noShadows &&
+			   !plan.translucent && plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_GE128,
+		   "dish composite exclusion lost native lighting or authored cutout coverage" );
+	materialFile_t output;
+	const char	  *images[] = { "textures/test/dish.tga" };
+	Check( WriteMaterial( source, plan, "test/dish", images, 1, output, settings, diagnostic ),
+		   "native-lit cutout body declaration failed" );
+	output.bytes.Append( 0 );
+	const char *declaration = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( declaration, "blend diffusemap" ) != NULL && strstr( declaration, "alphaTest 0.5" ) != NULL &&
+			   strstr( declaration, "blend add" ) == NULL,
+		   "excluded composite reintroduced an unlit/additive body stage" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && !plan.nativeBodyOverride,
+		   "composite exclusions changed an unrelated material or retained stale override state" );
+	const char	 missing[] = "models/map_objects/kejim/dish { { map unrelated/image } }";
+	shaderView_t bad;
+	Check( bad.Open( reinterpret_cast<const unsigned char *>( missing ), sizeof( missing ) - 1 ) &&
+			   !PlanMaterial( bad, 0, settings, plan, diagnostic ),
+		   "composite exclusion silently accepted a source without the expected body image" );
+}
+
 int MaterialFixtures( ) {
+	TestCompositeShaderExclusions( );
 	KejimDomeFixture( );
 	ViewWeaponShadowFixture( );
 	AuthoredGlowFixtures( );
@@ -950,6 +992,13 @@ int MaterialFixtures( ) {
 	spriteOutput.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( spriteOutput.bytes.Ptr( ) ), "discrete\ndeform sprite" ) != NULL,
 		   "native discrete sprite deformation missing" );
+	const unsigned char lampShader[] =
+		"textures/imp_mine/light {\ndeformVertexes autoSprite\n"
+		"{\nmap textures/imp_mine/light\nalphaFunc GE128\nblendFunc GL_ONE GL_ONE_MINUS_SRC_COLOR\n}\n}\n";
+	Check( source.Open( lampShader, sizeof( lampShader ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceSprite && plan.translucent && plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE &&
+			   plan.stages[ 0 ].destinationFactor == FACTOR_ONE_MINUS_SRC_COLOR,
+		   "mine-lamp sprite kept a depth-writing alpha test or lost its screen blend" );
 	const unsigned char fluids[] =
 		"textures/force {\nsurfaceparm forcefield\n{map a.tga}\n}\n"
 		"textures/water {\nsurfaceparm water\nq3map_novertexshadows\nsort seeThrough\n"

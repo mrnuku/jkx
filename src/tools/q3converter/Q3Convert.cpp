@@ -735,6 +735,9 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 		common->Printf( "jkxQ3Convert: implicit image material %s (native relighting approximation)\n",
 						plan.stages[ 0 ].image );
 	}
+	if ( plan.nativeBodyOverride ) {
+		common->Printf( "jkxQ3Convert: composite shader excluded; native lit body uses %s\n", plan.stages[ 0 ].image );
+	}
 	if ( plan.sourceSky ) {
 		return ExportSkyMaterial( assets, source, shaderBytes, plan, otherHeld, stem, nativeName, owned, remainingWork,
 								  remainingOutput, remainingImageWork, settings );
