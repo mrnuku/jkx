@@ -1125,3 +1125,146 @@ Local evidence uses the existing light-sweep profile: `rectangular-fixture-92.pn
 source-ray and native-volume reports and current grid hashes. Published scratch
 duplicates were removed after hash verification. All authored changes remain
 uncommitted and unstaged.
+
+### Shared emission-mask profiles (2026-11-19 experiment)
+
+`FindEmissionMaskSettings` in `Q3Lights.cpp` holds material-keyed profiles with
+separate source-image selection, black/white luminance levels and exponent.
+`textures/impdetention/light_white` uses its visible image because its retail
+shader has no separate glow image. Values <= 0.40 become exactly black, values
+>= 0.50 become white, with smoothstep and configurable exponent between them.
+Alpha gates emission. Before filtering, gray housing and dark dividers are zero.
+The profile now applies a separable normalized Gaussian after thresholding:
+`blurSigma = 1.25` source-mask texels, with a three-sigma kernel. Zero disables
+filtering; allowed sigma is bounded to 0-4. Sampling wraps both axes to preserve
+UV-repeat seams. Soft transitions extend into adjacent dark texels as a blur
+should; the broad frame remains dark. This does not add a runtime blur pass.
+
+```text
+jkxQ3Convert "emission-mask" "<retail GameData/base>" "textures/impdetention/light_white" "textures/jk2/experiments/white_panel_emission.tga"
+```
+
+Quote the hyphenated operation in CFG files. The native command refuses existing
+or invalid output paths, respects archive precedence, bounds decoding and work,
+supports cancellation, and publishes a grayscale RGBA TGA atomically in one image
+write. This is an explicit operation; ordinary surface conversion does not yet
+apply these experimental masks automatically.
+
+Native fixtures cover profile selection, thresholds, soft edges, invalid ranges,
+malformed RGBA, memory/work limits and cancellation. Kejim Post face 4803 was
+checked in background windowed 1080p using the existing light-sweep profile,
+source RGB, projector dimensions, depth ramp, and grid. Its source UVs repeat
+16x2. The initial 0.55/0.90 profile was too circular. The more tolerant 0.40/0.50
+profile retains the rectangular panel corners while suppressing its dark frame.
+Pre-filter pixel checks verify that source pixels under the cutoff emit zero.
+Native filter fixtures additionally cover wrap symmetry, normalized energy,
+constant white images, scratch memory/work reservation and bounded sigma. The floor and far wall show separate bright lens
+shapes in `panel-emission-corridor.png`. Reproduction and pixel report are local
+under `.tmp/jkx/light-sweep/`.
+
+Direct native repeating sampling spilled on receiver triangles crossing the
+aperture and replaced the original XY falloff. The finite composition experiment
+now fixes both issues: source-mask tiling is evaluated offline through the
+authored UV transform, multiplied into the original native XY ramp, and published
+with a black outer texel border. The material uses `zeroclamp` without a runtime
+texture transform. The shared source mask remains reusable; the runtime
+projection image is specific to the light aperture. No renderer changes.
+
+The optional finite projection form is:
+
+```text
+jkxQ3Convert "emission-mask" "<retail base>" "<source material>" "textures/output.tga" "lights/existing_xy.tga" "uS uT uOffset vS vT vOffset"
+```
+
+The coefficient list is parsed with idLexer. Native fixtures cover finite black
+borders, preservation of ramp intensity, two repeated rows, dimensions, bounded
+coefficients, work, memory and cancellation. Kejim face 4803 was recaptured at
+the same corridor camera; the diagonal wall split and extra repeat are absent.
+Native/prototype output agrees to at most one byte. Captures and the detailed
+report remain local (`panel-finite-native-corridor.png`, `finite-panel-result.json`).
+Each probe restores the ordinary staged material byte-for-byte. Automatic full
+scene adoption remains unqualified; no map/shadow/grid bake or performance claim.
+
+The user-requested global Kejim Post application replaces all 146 matching
+`impdetention/light_white` projection images in the active `.install/jkx` tree,
+including two bound exit-ramp emitters. Every face is planar; native projection
+UV reconstruction was checked against its source vertices (maximum error
+6.1e-6 UV units). Native generation completed in one 15-second batch; only the
+146 changed images were published in place, without retaining runtime duplicates.
+
+Map/proc/collision/script, entity light parameters, materials and native grid
+files retain their prior hashes. Normal-lighting recaptures are
+`post-emission-global-first.png`, `post-emission-global-corridor.png`, and
+`post-emission-global-square-bank.png` in the light-sweep profile. The ordinary
+scene now keeps these masks; this supersedes the earlier temporary probe restore.
+The grid has NOT been rebaked for masked direct illumination. Its coherence gate
+remains open. Local source/output identities and every changed image hash are in
+`post-emission-applied.json`; source UV mappings are in `post-emission-layout.json`.
+Automatic mask adoption in future full-scene conversions remains a separate
+integration gate: do not compound masks by reusing a masked image as the original
+falloff input. No performance claim or runtime overlap/layout change.
+
+### Composite-shader exclusions: ordinary native-lit bodies
+
+`compositeShaderExclusions` in `Q3Material.cpp` is a source-material table, with
+explicit body-image selection and coverage. `textures/kejim/compwall01` becomes
+an opaque native diffuse/specular material; `models/map_objects/kejim/dish`
+becomes a native diffuse/specular material with the authored GE128 cutout. Their
+animated/unlit composite passes are deliberately omitted. This is a native-style
+approximation, not preservation of the original animated display/electrical
+composition. The table has no entity IDs or map coordinates. A missing expected
+body image fails conversion; unrelated materials retain the existing pipeline.
+
+Native conversion refreshed only three active Post declarations: the world and
+computer-bay compwall variants, plus the dish. Existing identical body images
+were reused without copying textures, models or maps. Material fixtures cover
+opaque and cutout bodies, native diffuse/specular output, state reset, unaffected
+materials and missing-body rejection. Release build and fresh clangd pass.
+
+Matched quiet background 1080p captures show fullbright bodies becoming dark
+under the existing low illumination, then responding to a temporary point light
+with directional diffuse/specular response and shadows. These diagnostic lights
+exist only in the test session and were not staged or saved. Evidence is local:
+`native-body-{dish,computers}-{after,response}.png`,
+`native-body-materials-applied.json`, `native-body-comparison.png`. All 146 masked
+Post projection images and map/proc/collision/script/grid hashes remain unchanged.
+The runtime is closed; authored changes remain uncommitted and unstaged.
+
+Kejim Post's grid was subsequently force-rebaked against the 146 masked
+projections and native computer/dish materials using the existing preset:
+`size64 samples64 blends1 bounce1 limit585 grid (64 64 128)`. It completed in
+68.24 seconds, with 4729 probes (2335 valid, 1280 relocated, 2394 invalid),
+unchanged layout and spacing. New pack SHA-256:
+`32ecbe7eff01f48a9da2a796a106248c263652546f93d22ff6e0a01ab969de95`.
+The staged runtime preloads all 14/14 areas. Metadata, pack and only affected
+manifest identities were published; no unrelated asset tree was copied or hashed.
+
+The computer front still has low illumination after rebaking: the center sample
+returns RGB (0.0424126, 0.0527667, 0.0429494), valid weight 1. The prior grid gave
+(0.0456342, 0.0530771, 0.0482544). This closes stale-grid coherence for the current
+inputs, not the lighting-quality issue. Source attenuation/intensity are unchanged.
+Current captures are `post-rebaked-{computers,corridor,dish}.png`; the active
+input hashes and qualification are in `current-fixture-grid-report.json`.
+
+Kejim Post F8 #96 exposed a black quad around the retail
+`textures/imp_mine/light` autosprite. The converted JPEG has implicit opaque
+alpha, so the source GE128 test is redundant. Native alpha testing made the
+sprite perforated and let its depth quad obscure the background. The converter
+now drops the redundant test for the matching source stage and keeps its
+screen blend and wave. A matched capture at #96 confirms the halo blends into
+the background. The staged material and its manifest hash were updated.
+
+F8 #93 confirms an opening to the sky near the exterior door. The center ray
+intersects source BSP surfaces 13005 (trim05) and 2821 (rock_color), and both
+intersections are present in the exported world LWO. The equivalent ray in
+the compiled area geometry reaches the sky without hitting either face.
+The dmap loss remains open.
+
+The November 12 archived compile hits the trim at 364.37 units along
+the #93 capture ray. The November 16 archive and the active compile first
+hit the sky at 1948.26 units. The same map and current compiler recover
+the trim when the diagnostic copy opts out of the Q3Raven bevel filter
+introduced by feffaefa1. Restricting removal to planes whose signed
+difference is nonpositive over the axial bounds still drops the trim.
+That candidate was discarded. The bevel filter stays active while a fix
+that preserves both doorways is unresolved.
