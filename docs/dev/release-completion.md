@@ -10239,3 +10239,11 @@ state and older implementation boundaries do not override the current roadmap.
 - JKX enhancement (experimental): Kejim Post's rectangular ceiling fixtures
   cast shaped light through masks derived from their grille texture, keeping
   the formerly washed-out room readable. Matching indirect lighting is rebaked.
+
+- Developer experiment: native converter material profiles can generate reusable
+  emission masks excluding dark lamp housings, with adjustable soft edges. Existing map lighting stays
+  unchanged unless the generated mask is explicitly selected.
+
+- JKX: selected computer and satellite-dish bodies now respond to native lighting
+  instead of remaining fully lit in dark areas. Their legacy composite effects
+  are intentionally omitted by the converter's explicit source-material policy.

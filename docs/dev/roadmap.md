@@ -8943,3 +8943,26 @@ and Release builds pass; matching shadows/grid refreshed in `.install` and
 #92 verified with `r_showLights 3`, with a readable room capture. Detailed source
 mapping, settings and evidence are in `q3-converter-retained-lights.md`. This
 enhancement remains uncommitted/unstaged; no performance gate is claimed.
+
+JKX-02/JKX-05 emission-mask experiment: native C++ material profiles export a
+shared mask with source-image selection, black/white levels, exponent and
+seamless Gaussian smoothing (1.25 source texels for this panel). The
+`impdetention/light_white` profile removes gray housing; the corridor bank was
+checked with its original 16x2 UV repetition. Ordinary materials are restored
+after testing. Finite composition now preserves the original XY falloff and eliminates the
+triangle-boundary spill in the corridor probe. The user-requested Kejim Post
+application now replaces all 146 matching projection images in the stable runtime.
+The grid is now rebaked for these inputs (14/14 areas verified). Automatic
+full-conversion integration remains open; see `q3-converter-retained-lights.md`.
+
+JKX-02/JKX-05 native body material policy: a source-material composite exclusion
+list now routes compwall01 computers and the dish through ordinary native
+diffuse/specular conversion, retaining dish cutouts while intentionally omitting
+their composite effects. Three Post material declarations refreshed with reused
+images; matched dark/light response checked. Existing masks and grid unchanged.
+See `q3-converter-retained-lights.md`; uncommitted/unstaged.
+
+JKX-02/JKX-05 current-input grid coherence: Post rebaked in 68.24 seconds using
+the prior 4729-probe layout and one-bounce settings. Staged 14/14-area loading
+and current input hashes verified; camera captures refreshed. The computer
+lighting remains weak; no attenuation or intensity adjustment was made.
