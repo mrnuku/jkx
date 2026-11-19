@@ -7908,7 +7908,9 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 	}
 
 	idEntity *hit = GetTraceEntity( trace );
-	if ( trace.c.entityNum != ENTITYNUM_WORLD &&
+	const bool actorImpact =
+		hit != NULL && ( hit->IsType( idActor::GetClassType( ) ) || hit->IsType( idAFAttachment::GetClassType( ) ) );
+	if ( !actorImpact && trace.c.entityNum != ENTITYNUM_WORLD &&
 		 ( hit == NULL ||
 		   !( hit->IsType( idStaticEntity::GetClassType( ) ) || hit->IsType( idMover::GetClassType( ) ) ||
 			  hit->IsType( idMover_Binary::GetClassType( ) ) || hit->IsType( idDamagable::GetClassType( ) ) ) ) ) {
@@ -7942,7 +7944,9 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 		if ( idStr::Icmpn( name, impact.definition, strlen( impact.definition ) ) != 0 ) {
 			continue;
 		}
-		ProjectWeaponMark( trace, hit, impact.diameter );
+		if ( !actorImpact ) {
+			ProjectWeaponMark( trace, hit, impact.diameter );
+		}
 		if ( impact.wallEffect != NULL ) {
 			const idDecl *wallEffect = declManager->FindType( DECL_EFFECT, impact.wallEffect, false );
 			if ( wallEffect != NULL ) {
@@ -7953,6 +7957,11 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 				}
 				return wallEffect;
 			}
+		}
+		// Converted attacks own their impact effect. Material-specific defaults inherited
+		// from Q4 must not replace it on living actors or their ragdolls.
+		if ( actorImpact ) {
+			return GetEffect( attack, "fx_impact" );
 		}
 		break;
 	}

@@ -10226,3 +10226,7 @@ state and older implementation boundaries do not override the current roadmap.
 - JKX enhancement (experimental): Kejim Post's replacement wall lamps no longer
   stack with two explicitly identified original doorway spotlights. The converter
   validates this map-specific exception and refreshes matching indirect lighting.
+
+
+- JKX: shooting NPCs and their bodies now uses the converted weapon impact
+  effects without the extra Quake 4 plasma cloud.
