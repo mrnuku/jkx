@@ -1658,6 +1658,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	if ( plan.noShadows ) {
 		out.Text( "noShadows\n" );
 	}
+	if ( settings.noSelfShadow ) {
+		out.Text( "noSelfShadow\n" );
+	}
 	if ( plan.twoSided ) {
 		out.Text( "twoSided\n" );
 	}

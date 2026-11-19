@@ -4488,23 +4488,22 @@ idPlayer::DrawShadow
 void idPlayer::DrawShadow( renderEntity_t *headRenderEnt ) {
 	if ( gameLocal.isMultiplayer && g_skipPlayerShadowsMP.GetBool() ) {
 		// Disable all player shadows for the local client
-		renderEntity.suppressShadowInViewID	= gameLocal.localClientNum+1;
- 		if ( headRenderEnt ) {
- 			headRenderEnt->suppressShadowInViewID = gameLocal.localClientNum+1;
-   		}
-	} else if ( gameLocal.isMultiplayer || pm_thirdPerson.GetBool( ) ||
-				( !IsJK2ForceWorld( ) && g_showPlayerShadow.GetBool( ) ) ) {
+		renderEntity.suppressShadowInViewID = gameLocal.localClientNum + 1;
+		if ( headRenderEnt ) {
+			headRenderEnt->suppressShadowInViewID = gameLocal.localClientNum + 1;
+		}
+	} else if ( gameLocal.isMultiplayer || g_showPlayerShadow.GetBool( ) || pm_thirdPerson.GetBool( ) ) {
 		// Show all player shadows
-		renderEntity.suppressShadowInViewID	= 0;
- 		if ( headRenderEnt ) {
+		renderEntity.suppressShadowInViewID = 0;
+		if ( headRenderEnt ) {
 			headRenderEnt->suppressShadowInViewID = 0;
 		}
 	} else {
-		// Keep the owner's body shadow out of the first-person view.
-		renderEntity.suppressShadowInViewID	= entityNumber+1;
- 		if ( headRenderEnt ) {
- 			headRenderEnt->suppressShadowInViewID = entityNumber+1;
-   		}
+		// Only show player shadows for other clients.
+		renderEntity.suppressShadowInViewID = entityNumber + 1;
+		if ( headRenderEnt ) {
+			headRenderEnt->suppressShadowInViewID = entityNumber + 1;
+		}
 	}
 }
 

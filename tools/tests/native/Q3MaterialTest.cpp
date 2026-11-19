@@ -36,6 +36,29 @@ static bool Cancel( void * ) {
 	return true;
 }
 
+static void ViewWeaponShadowFixture( ) {
+	shaderView_t		 source;
+	materialSettings_t	 settings;
+	materialPlan_t		 plan;
+	materialDiagnostic_t diagnostic;
+	const char			*images[] = { "textures/test/weapon.tga" };
+	Check( PlanImplicitMaterial( "weapon.tga", settings, plan, diagnostic ), "weapon fixture planning failed" );
+	materialFile_t world;
+	Check( WriteMaterial( source, plan, "textures/test/world", images, 1, world, settings, diagnostic ),
+		   "world receiver fixture failed" );
+	world.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( world.bytes.Ptr( ) ), "noSelfShadow" ) == NULL,
+		   "ordinary material acquired weapon shadow suppression" );
+	settings.noSelfShadow = true;
+	materialFile_t view;
+	Check( WriteMaterial( source, plan, "textures/test/view", images, 1, view, settings, diagnostic ),
+		   "view weapon receiver fixture failed" );
+	view.bytes.Append( 0 );
+	const char *text = reinterpret_cast<const char *>( view.bytes.Ptr( ) );
+	Check( strstr( text, "noSelfShadow\n" ) != NULL && strstr( text, "noShadows\n" ) == NULL,
+		   "weapon material suppressed world shadows instead of local receiver shadows" );
+}
+
 static void KejimDomeFixture( ) {
 	const char			 authored[] = "textures/impdetention/512_512lights {\n"
 									  "{ map light_fx.jpg\ntcMod rotate 5\ntcMod scroll 0.1 0.3\n}\n"
@@ -223,6 +246,7 @@ static void MountedGlowFixture( ) {
 
 int MaterialFixtures( ) {
 	KejimDomeFixture( );
+	ViewWeaponShadowFixture( );
 	AuthoredGlowFixtures( );
 	MountedGlowFixture( );
 	const char generatorText[] =

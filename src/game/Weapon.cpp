@@ -1653,18 +1653,17 @@ void rvWeapon::Think ( void ) {
 			worldModel->GetRenderEntity()->suppressLOD = 0;
 		}
 
-		if ( gameLocal.IsMultiplayer() && g_skipPlayerShadowsMP.GetBool() ) {
+		if ( gameLocal.IsMultiplayer( ) && g_skipPlayerShadowsMP.GetBool( ) ) {
 			// Disable all weapon shadows for the local client
-			worldModel->GetRenderEntity()->suppressShadowInViewID	= gameLocal.localClientNum+1;
-			worldModel->GetRenderEntity()->suppressShadowInLightID = suppressShadowLightId;
-		} else if ( gameLocal.isMultiplayer || pm_thirdPerson.GetBool( ) ||
-					( !idPlayer::UsesJK2MovementBounds( ) && g_showPlayerShadow.GetBool( ) ) ) {
+			worldModel->GetRenderEntity( )->suppressShadowInViewID	= gameLocal.localClientNum + 1;
+			worldModel->GetRenderEntity( )->suppressShadowInLightID = suppressShadowLightId;
+		} else if ( gameLocal.isMultiplayer || g_showPlayerShadow.GetBool( ) || pm_thirdPerson.GetBool( ) ) {
 			// Show all weapon shadows
-			worldModel->GetRenderEntity()->suppressShadowInViewID	= 0;
-			worldModel->GetRenderEntity()->suppressShadowInLightID = suppressShadowLightId;
+			worldModel->GetRenderEntity( )->suppressShadowInViewID	= 0;
+			worldModel->GetRenderEntity( )->suppressShadowInLightID = suppressShadowLightId;
 		} else {
-			worldModel->GetRenderEntity()->suppressShadowInViewID	= owner->entityNumber+1;
-			worldModel->GetRenderEntity()->suppressShadowInLightID = suppressShadowLightId;
+			worldModel->GetRenderEntity( )->suppressShadowInViewID	= owner->entityNumber + 1;
+			worldModel->GetRenderEntity( )->suppressShadowInLightID = suppressShadowLightId;
 		}
 	}
 
@@ -1750,14 +1749,14 @@ void rvWeapon::InitWorldModel( void ) {
 		ent->GetPhysics( )->SetAxis( idAngles( attachAngles.x, attachAngles.y, attachAngles.z ).ToMat3( ) );
 
 		// supress model in player views, but allow it in mirrors and remote views
-		worldModelRenderEntity = ent->GetRenderEntity();
+		worldModelRenderEntity = ent->GetRenderEntity( );
 		if ( worldModelRenderEntity ) {
-			worldModelRenderEntity->suppressSurfaceInViewID = owner->entityNumber+1;
-			worldModelRenderEntity->suppressShadowInViewID	= owner->entityNumber + 1;
+			worldModelRenderEntity->suppressSurfaceInViewID = owner->entityNumber + 1;
+			worldModelRenderEntity->suppressShadowInViewID	= body ? 0 : owner->entityNumber + 1;
 			if ( body ) {
 				worldModelRenderEntity->noSelfShadow = true;
 			}
-			worldModelRenderEntity->suppressShadowInLightID = GetFirstPersonShadowSuppressLightId();
+			worldModelRenderEntity->suppressShadowInLightID = GetFirstPersonShadowSuppressLightId( );
 			if ( gameLocal.isMultiplayer ) {
 				idItem::ResolveFlatDiffuseColor( spawnArgs, worldModelRenderEntity->flatDiffuseColor );
 			}

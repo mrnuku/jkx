@@ -582,3 +582,491 @@ repeat application, unconfigured materials and rejection without mutation.
 Release compilation, native fixtures, fresh clangd diagnostics and whitespace
 checks passed. Local before/current captures remain in the existing light-sweep
 profile. The runtime was closed after validation.
+
+### Photographed exterior floor lamps (captures 81 and 82)
+
+The photographed freestanding fixtures correspond to source models 940/941,
+`models/map_objects/cairn/floorlight.md3`, at (-604,-670,0) and (-605,-101,0).
+Their seven source mesh surfaces share three converted material groups; the
+housing, luminous faces and additive beam remain visible. The shaders have no
+`q3map_surfacelight` directive. Their nearby retained lights 1023/1024 are ordinary
+white point lights (light 200, no target), so spotlight grouping protection does
+not apply.
+
+1023 is a sublight of 1024 with parent-volume overlap 0.336766094. The authored
+emitters are 568 units apart in Y. Parent 1024 has Y radius 452.54834, so its
+volume does not reach the other emitter or its immediate floor patch. This is
+another example where nonzero volume overlap does not establish replacement
+of useful receiver illumination. It is not evidence of a dropped brush or mesh.
+
+A matched background 1920x1080 run at the first fixture, without NPCs and with
+the same grid, confirms that enabling sublights restores its local floor,
+housing and pole lighting. The photographs are preserved; diagnostic off/on
+captures use the existing light-sweep profile. The test toggled the whole
+subgroup, so its frame-rate values are not an isolated-light performance result.
+No fixture-specific override or additional grouping change was applied.
+
+### Feasibility of model-derived floor-lamp projectors
+
+The point-entity diagnosis does not imply an omnidirectional fixture. The retail
+floorlight model has two luminous surfaces (`lights`, `lights01`) and two tapered
+additive beam shells (`box01`, `box11`). Both are present in the source MD3 and
+converted static model. Each shell contains four side quads. The existing static
+MD3 decoder already retains the geometry and transforms needed for extraction.
+
+An offline four-side-plane least-squares analysis finds near-identical mirrored
+beams, approximately 42.5 degrees horizontally and 26.4 degrees vertically for a
+conservative rectangular envelope of their vertices. At the fixtures' authored
+270-degree rotation their inferred axes are approximately (0.8394, +/-0.5247,
+-0.1415): forward, splayed to either side and tilted about 8.1 degrees downward.
+The fitted side-plane intersection residual is about 1.26 units, so the shell
+is not an exact native projector. Lens surface normals tilt down about 16.6
+degrees instead; decorative shell shape and optical normal are not identical.
+A conservative envelope and runtime inspection must choose the approximation.
+
+This is feasible as a model-profile-driven replacement of the associated
+retained point lights, not recovery of missing target metadata. A verified model
+profile can identify the luminous faces and beam shells, derive local geometry
+once, apply each instance's complete transform and emit two native projectors.
+Resolve nearby retained-light association uniquely and report ambiguity; avoid
+source entity IDs and map positions as conversion rules. Original source IDs,
+RGB/style and source-to-two-head mapping belong in provenance. Do not leave the
+original omni active alongside its replacements. Existing projector grouping
+protection and shared depth/side ray trimming can be reused.
+
+The shell's near/far axial depths are roughly 22.8/87.7 units from the fitted
+apex; these define the visible effect, not an authored illumination range.
+Useful range must derive from the retained light's existing radius and scene
+occlusion, while intensity allocation across two heads needs calibration.
+Neither shader declares q3map_surfacelight. No automatic new emitter, decorative
+beam-depth range, full-intensity duplication or 120-degree surface-light widening
+should be inferred. This section records feasibility only; no native projector
+replacement has been implemented or qualified.
+
+### Implemented model-shaped floor-lamp projectors
+
+`jkxQ3Convert --namespace jk2 fixture-refresh <BSP> <input stem> <output stem>
+<retail base>` now replaces supported fixture omnis without rewriting world,
+collision, actors or campaign scripts. The Kejim refresh helper runs this native
+phase after surface fitting and before final shadow compilation/grid baking.
+Its explicit asset profile identifies `models/map_objects/cairn/floorlight.md3`
+and the two `minelamp_on` beam shells. The model is decoded once per operation;
+instance scale and the same complete rotation used by static-model export are
+applied before fitting. No map positions or numbered entity exceptions select
+lights. Association requires a unique nearby forward-facing, untargeted,
+unscripted retained source; ambiguity or a reused source fails publication.
+
+Each shell's four side planes determine a least-squares virtual apex. The near
+ring supplies its roll and aperture, and all eight corners bound the rectangular
+native projector. Non-projective shell residuals remain reported. Existing world
+ray depth fitting and native-area side fitting constrain the final volumes.
+Original luminous-face/beam artwork is unchanged.
+
+Distance uses the Q3/Raven compiler envelope: `photons = light * 7500`, inverse
+square by default, minimum attenuation distance 16, and a one-lightmap-unit
+cutoff. Linear sources use `photons / 8000 - distance`. JK2's own light entity
+documentation specifies inverse-square versus linear flags and brightness-only
+`scale`. The installed Raven sof2map binary contains both the 7500 coefficient
+and 1/8000 constant. The corresponding public compiler equations are in
+[id Software's q3map light.c](https://github.com/id-Software/Quake-III-Arena/blob/master/q3map/light.c).
+This is an explicit native conversion, not proof of the original retail bake's
+command-line settings or exposure. For `light 200`, the initial distance is
+1224.74487 units, independent of brightness scale and head count, before ray
+trimming. It is not the previous 452.548-unit Q4-radius approximation or the
+roughly 88-unit decorative beam length.
+
+Native brightness is preserved as the retained time-zero RGB divided between
+two heads. Generated falloff normalizes the source attenuation at the authored
+point's displacement from the model-derived emitter; an angular correction
+texture accounts for off-axis distance. These are bounded 8-bit native light
+textures, not a renderer change. An initial direct lightmap-byte-to-Q4 brightness
+mapping was visually too dim and was superseded. Splitting brightness does not
+shrink the distance envelope. Exact JK2 baked exposure is not claimed.
+
+Kejim Post has three instances of this profile (source models 940, 941, 1015),
+associated with source lights 1023, 1024, 1016. Three retained point lights become
+six protected, shadow-casting projectors. The 301 source identities remain in
+provenance, with 304 native retained-light entities after the split. Retained
+spotlights increase from 22 to 28; the 405 surface projectors are unchanged,
+for 433 projectors in total. Seventeen former sublights whose omni parent was
+replaced are released without changing their numerical light parameters: a
+projector cannot continue representing its former omni children. Other grouping
+relationships and the default disabled sublight setting remain unchanged.
+
+The MAP splice preserves all non-light bytes; scripts and entity provenance
+compare byte-for-byte, and collision/navigation are retained. Native `dmap
+shadowOpt 1` rebuilt shadows. The refreshed grid uses the same 14 areas, 4729
+probes and 2335 valid probes, with `size64 samples64 blends1 bounce1 limit585
+grid (64 64 128)`. Background 1080p checks remove NPCs, use the quiet test
+configuration, keep sublights off and load every grid area. Captures and compact
+native reports remain in the existing light-sweep locations. No frame-rate
+qualification is inferred from screenshot counters.
+
+Native fixtures cover beam/apex recovery, transformed poses, inverse-square
+and linear distance, brightness/head-count range independence, malformed indices,
+work/memory limits and cancellation. Release build, fresh clangd diagnostics,
+Python syntax and whitespace checks pass. Saves are preserved; a fresh map load
+is required to instantiate additional heads absent from an older save. Changes
+remain unstaged and uncommitted.
+
+Final capture note: the two photographed fixtures are present and the replacement
+projectors are submitted with sublights disabled. Their floor response remains
+subtle at the preserved native intensity; matching original JK2 exposure remains
+an open visual-quality gate. No global gain or ambient boost was introduced.
+
+### Matched OpenJK2 comparison: projector visual gate failed
+
+A subsequent user-requested comparison captured both photographed floor lamps
+and a wider view in muted OpenJK2 and the current staged JKX. Eye positions and
+yaw match, pitch is zero, both render 1920x1080 with a 90-degree 4:3 base FOV
+adapted to 16:9. OpenJK2 sound initialization is disabled; logos and the opening
+camera are skipped. The existing gallery reference and light-sweep profiles are
+reused. The retained camera log confirms reference eyes (-150,-1050,160),
+(-150,-450,180) and (-180,-1050,230). Reference NPCs remain outside or partly in
+the wider scene; this is a visual comparison, not a performance benchmark.
+
+The reference has clear pools on the floor in front of both fixtures. JKX lacks
+those pools and is darker overall. The replacement cannot be accepted as merely
+subtle illumination: eight floor samples along the first fixture's central row
+from x=-604 through x=0 at y=-670,z=0 are outside both native projectors. The
+model's splayed decorative beam shells do not describe the actual baked floor
+illumination. This coverage error is independent of a global brightness gain;
+raising intensity cannot illuminate receivers outside the volumes. Other scene
+lighting differences also remain, so a whole-image brightness difference is not
+attributed solely to the six replacements.
+
+Matched side-by-side images and the numerical coverage diagnostic are retained
+under the existing capture-review directory. This comparison changes no scene,
+material, grid or engine code. The current model-only footprint approach fails
+the visual gate; subsequent fitting must account for useful source-lit receiver
+coverage rather than treating decorative shells as sufficient optical evidence.
+Both runtimes are closed. No commit or Git staging was performed.
+
+
+### JKX enhancement: tunable model-fixture lighting
+
+The subsequent direction deliberately replaces JK2 exposure matching with a
+consistent native fixture profile. `FindModelLightSettings` in `Q3Lights.cpp`
+is the shared configuration table, parallel to the surface-light table. Its
+floorlight profile identifies the model, beam and lens materials, head count,
+point-association search distance, maximum range, half cone angle, per-head
+RGB/intensity, shadow setting and pulse frequency/fraction/phase. Unknown models
+receive no replacement. All three Kejim Post instances use the same profile;
+source brightness, scale and point-to-model displacement are provenance rather
+than inputs to their new intensity/falloff. Authored off-state is preserved.
+
+Initial values: two white heads, intensity 1 per head, 1024-unit untrimmed reach,
+30-degree half-angle (60-degree full cone), shadows enabled, 256-unit association
+search. Geometry still supplies each head's orientation and aperture; the profile
+sets cone spread and the maximum reach before shared ray/area clipping. Each
+instance can therefore have a different clipped volume in its local surroundings.
+Falloff is a smooth quadratic depth envelope times a quadratic circular projected
+footprint. The earlier source inverse-square range/brightness experiment is
+superseded; its unused attenuation helpers and fixtures were removed. Nearby
+point association remains the guarded inference described above, followed by
+replacement of the exact source entity ID. This does not replace arbitrary
+neighbouring lights or alter the accepted surface-light layout.
+
+Retail `assets0.pk3`, `shaders/models.shader` defines the lens glow as
+`rgbGen wave sin 0.5 0.005 0 50` for `models/map_objects/cairn/lightfaces`.
+It gives 50 cycles/second with a relative amplitude of 0.005/0.5 = 1 percent.
+The decorative `minelamp_on` beam is also 50 Hz but has 10-percent relative
+amplitude (`sin 0.5 0.05 0 50`). The native light uses the lens timing:
+`parmN * (1 + 0.01 * sinTable[time * 50])`, evaluated by the existing renderer
+material system, with matching phase zero. No per-frame game event is introduced.
+The existing visible model glow is preserved, rather than being multiplied by
+the pulse a second time. Native fixtures verify period, amplitude, rotation,
+profile lookup, fixed reach/spread and rejection without projector mutation.
+
+Release/native RBSP checks and fresh clangd diagnostics pass. A lighting-only
+refresh converted three source identities to six heads, rebuilt native shadows
+with `shadowOpt 1`, and published only changed files into `.install/jkx`. All
+other MAP content compares unchanged modulo whitespace, and campaign scripts,
+collision and navigation were preserved. Matched background 1920x1080 quiet
+captures without NPCs confirm native direct illumination and occluder shadows;
+separate direct-off/on captures isolate the new heads. Native diagnostics submit
+all six light materials, without fixture-material or expression-parser errors.
+A static screenshot cannot establish perceived 50 Hz flicker; the expression
+and numerical fixtures establish its configured timing.
+
+The existing 14-area grid loads but remains fixed from the previous fixture
+bake; indirect lighting has not been requalified for this changed profile.
+Captures and compact reports reuse the existing light-sweep locations. No FPS
+claim is made. The runtime is closed, saves are preserved, scratch asset copies
+were removed after publication, and enhancement changes remain unstaged and
+uncommitted.
+
+
+### Model lamp clearance and lens projection mask
+
+User captures 85/87 showed abrupt lighting bands from the new fixture lights.
+Matched background captures with `r_shadows 0` removed the bands. Hiding only
+models 940/941/1015 also removed them with shadows enabled. The decorative beam
+material already exports translucent/additive `noShadows`, so its brightness
+wave is not the blocker. Opaque housing/lens geometry occluded the virtual apex.
+These diagnostics changed only the isolated test session.
+
+The native converter now advances each emitter beyond the foremost solid model
+vertex along its head axis, plus the profile's `emitterClearance` (initially one
+unit). Decorative beam shells are excluded. Projection starts are rebuilt in
+the corrected emitter frame, before ordinary depth/side fitting. No caster or
+renderer shadow algorithm was disabled. Kejim's two heads advance 36.6708 and
+36.9618 units; the rotated third instance produces the same values within float
+precision. Head directions, 1024-unit maximum reach, 60-degree cone settings,
+base RGB, shadow flags and 50 Hz / 1% pulse remain the profile defaults.
+
+`maskImage` selects the original `models/map_objects/cairn/lightfacesglow` image.
+Its effective archive payload SHA-256 is
+`b0232a77230b172a8f6eabfdb988ac1c0b51d9e17c294e0a72ec80187ad850b9`.
+The source has bright lens panels and dark dividers. The matching lens mesh is
+selected per head; triangle UV interpolation maps the luminance pattern to the
+native XY projection. This preserves rotations and asymmetric lens geometry
+instead of assuming that source texture axes match world axes. Bilinear samples,
+peak normalization, configurable `maskContrast` (initially one) and the existing
+soft radial falloff produce the generated 256x256 native mask. The final fitted
+projector frame is used so trimming cannot arbitrarily slide the pattern. The
+mask is derived locally from retail content; no new hand-made mask was needed
+in `jkx.pk4`. Work/cancellation and image decoding use existing bounded paths.
+
+Native fixtures cover housing clearance, lens selection, UV center/orientation,
+outside-aperture rejection, exhausted work and cancellation. Release/RBSP checks
+pass; fresh clangd diagnostics report no errors or warnings in the changed
+lighting/converter units. The lighting-only refresh replaced only the six
+fixture-light entities and their masks/report, and rebuilt native precomputed
+shadows. Geometry, scripts, other light entities and gameplay companions compare
+unchanged. Changed files replace the stable `.install/jkx` content, and published
+scratch duplicates are removed. Native 1080p captures at 85/87 confirm removal
+of the former broad housing-shadow bands with shadows enabled; the new patterned
+light remains visible. Baseline/final captures are retained in the existing
+light-sweep/capture-review directories. No FPS qualification is inferred.
+
+The grid is intentionally still the prior 14-area bake, not a rebake of these
+new masks/positions. On the next bake the lights and their mask participate in
+probe capture. `RenderWorld_lightgrid.cpp` copies `tr.primaryRenderView` once and
+changes origin/axis for the probe faces, keeping its time fixed. Thus the grid
+records one pulse phase, not animated indirect illumination or a temporal mean.
+The direct light continues its native material animation during ordinary play.
+No runtime was left running and changes remain unstaged/uncommitted.
+
+
+### Pulse strength adjustment
+
+The model-fixture profile now enhances the 50 Hz modulation from authored
+relative +/-1% to +/-5% (0.95-1.05 multiplier, mean one). Only the six native
+light-material wave amplitudes change; lens art, geometry, bounds, masks,
+base colors and shadows remain fixed. The shared table drives future refreshes
+and the current staged material/report were updated in place. Native pulse
+extrema/period fixtures pass. The grid was not rebaked; existing captures still
+document the same projection geometry, not the stronger temporal modulation.
+
+
+### Wall-mounted twin-head fixtures
+
+Capture 86 identifies `models/map_objects/cairn/light.md3`, the wall-mounted
+variant of the floorlight. The installed effective JK2 BSP entity inventory is:
+
+| Map | Wall-mounted | Floor-mounted |
+| --- | ---: | ---: |
+| cairn_assembly | 2 | 24 |
+| cairn_bay | 30 | 0 |
+| cairn_dock1 | 17 | 32 |
+| kejim_post | 5 | 3 |
+
+Only Kejim Post is refreshed in this increment. The native per-model profile
+also recognizes the wall model for future explicit fixture-refresh operations;
+the campaign helper's presence check recognizes both variants. Other models,
+Cairn scenes and JK3 are not regenerated by this work.
+
+Post wall-model associations are 261 -> light 716; 1027 -> 1029; 1028 -> 209;
+1065 -> 1064; and 1067 -> 1066. These are report evidence, not converter exceptions.
+The same guarded nearest-forward point association selects them, and the
+original point entities are replaced by two protected projectors apiece. No
+original direct point remains alongside its replacements. The original source
+identity labels remain. The wall model has different head geometry/directions
+but shares the lens texture/UV-mask process and 50 Hz / +/-5% modulation. The
+solid-geometry clearance advances its heads 19.1639 and 18.8379 units from their
+virtual apex, including one unit of clearance. Range is 1024, full cone 60 degrees
+and final intensity one per head, in a separate tunable profile row.
+
+The authored wall beam shells deviate from a common apex by about 1.647 units
+at a 14.07-unit aperture depth. Their explicit profile residual allowance is
+15 percent, while the floor model retains its 10-percent limit. Reconstruction
+still rejects degenerate geometry and larger errors; the native profile owns
+this tolerance instead of globally weakening geometric validation.
+
+Refreshing several selected lights exposed an ordering issue: a selected child
+could be released as another selected light's old sublight before its own
+replacement was found. The native splice now resolves replacement identity
+first and only releases unselected children afterward. Real-map conversion
+qualifies all eight identities and sixteen heads. Four additional old sublights
+of the new wall parents are released without changing their numerical values.
+The scene has 309 native retained-light entities for 301 original source lights,
+38 retained projectors and 405 unchanged surface projectors (443 total).
+
+All non-light MAP content, campaign scripts, collision and navigation are
+preserved. Floor-fixture light parameters/masks remain unchanged. Native
+`shadowOpt 1` shadows were regenerated for the added volumes. The grid remains
+the previous bake. Release/native RBSP checks and fresh converter/lighting
+clangd diagnostics pass. Background windowed 1080p checks remove NPCs and inspect
+entrance, lower and rotated fixtures. All sixteen native head materials are
+submitted, without new fixture-material or expression errors. These diagnostic
+poses are test inputs and do not qualify normal mission traversal.
+
+An initial doorway image suggested excessive wall-light brightness; isolation
+showed its saturated floor patch remains with both new heads off. The temporary
+quarter-intensity experiment was therefore reversed; no unrelated light was
+changed to conceal that separate hotspot. Direct-off/on evidence, source
+inventory and final captures reuse the existing light-sweep locations. Published
+scratch duplicates were removed, saves preserved and runtime closed. Changes
+remain unstaged/uncommitted.
+
+
+### Current wall/floor fixture grid rebake
+
+The user's brightness-only clarification preserves each model's aiming and
+mount orientation. Both wall and standing profiles already match at per-head
+RGB (1,1,1), intensity one, 50 Hz and +/-5% modulation. The staging preflight
+asserts matching settings for all eight fixtures; no MAP, PROC, script,
+collision or fixture-report bytes change during this rebake.
+
+The current Post scene was rebaked in the existing converter-scratch profile
+with `size64 samples64 blends1 bounce1 limit585 grid (64 64 128)`. All light
+groups were available to capture, including the sixteen replacement heads and
+all source surface lights; old live point entities remain replaced. NPCs and
+transient actors were removed through the established bake filter/test helper.
+The baker finished in 64.76 seconds: 14/14 areas, 4729 total probes, 2335 valid,
+2394 invalid and 1280 relocated valid probes. Total count stays below 8192.
+This replaces the old grid rather than layering another indirect solution.
+
+The current MAP SHA-256 is
+`03fbf58083c20c4121ce075e1bda07dc5a9ad3a07e3d579c0cd3ba7bbd8bdf64`.
+Grid metadata SHA-256 is
+`3257550cba293e1304813b084185f35b6d0d5c3c1fbbd5b38e8e0e007e8737ca`;
+packed grid SHA-256 is
+`2139745b1f22903fae152f23bb2dbf96da92eff1a4d1aa1c6f69fab35362ca44`.
+Both are published into the stable `.install/jkx/maps/jk2` scene and campaign
+identities are refreshed. Duplicate packed/metadata scratch outputs were removed
+after identity checks. No runtime scene, save or capture was replaced by a new
+test directory.
+
+A fresh background 1920x1080 run loads all fourteen areas from the published
+grid. Standing-lamp and wall-lamp captures were inspected, with no fatal/map-load
+errors. The saturated doorway patch remains after the fresh bake and when the
+new wall heads are switched off; stale old fixture-grid illumination does not
+explain it. No unrelated direct light was altered. General lighting coverage
+and performance gates are not closed by this rebake. The runtime is closed and
+all authored changes remain unstaged/uncommitted.
+
+
+### Doorway hotspot isolated to retained spotlights 942/943
+
+A post-rebake bounds investigation identifies the authored pair 942/943 at the
+wall fixture, separate from the replaced point 716. Retail records have
+`light 600`, `radius 32`, origins (212,340,160)/(236,340,160), and explicit targets
+`doorlight1` at (208,396,-8) and `doorlight2` at (240,396,-8). Their native RGB
+is (2,2,2) per light. The new fixture operation replaced point 716 with masked
+heads but excluded authored spotlights from proximity association, leaving
+these two existing lights in addition to that new pair.
+
+Fresh diagnostic handles are 221/222, verified against source-name receipts.
+Isolated `r_singleLight` / `r_showLights 3` captures show both volumes falling
+on the saturated doorway patch. Switching only 942/943 off removes that patch,
+with the new model heads and current grid still enabled. This establishes a
+live-light cause rather than stale grid residue. All overrides were isolated
+and reverted by closing the test runtime; no scene/light settings were changed.
+
+Frustum-derived world AABBs (not a geometric overlap-volume estimate):
+
+| Source | Minimum XYZ | Maximum XYZ | Span XYZ |
+| --- | --- | --- | --- |
+| 942 | 171.231, 340, -9 | 240.537, 434.803, 160 | 69.306, 94.803, 169 |
+| 943 | 207.463, 340, -9 | 276.769, 434.803, 160 | 69.306, 94.803, 169 |
+
+The next correction must account for already-authored head spotlights when
+associating a model profile, rather than treating replacement of a nearby point
+as the complete fixture conversion. Do not remove unrelated lights by position
+or add a numbered source exception. This investigation records the issue;
+source association policy and the accepted lighting outputs remain unchanged.
+Native captures and compact bounds data are local in the established light-sweep
+and capture-review directories. No runtime is left running.
+
+
+### Installed JK2 fixture/spotlight association audit
+
+Before changing any replacement policy, the source audit checks all 113 instances
+of the two supported MD3 models across the effective installed JK2 BSPs: 59
+standing `floorlight.md3` and 54 mounted `light.md3`. Model frame-zero lens centers
+are transformed using each entity's angles and scale. Targeted light origins
+are assigned to the uniquely closest lens within 64 world units; target names
+are resolved case-insensitively, and aim vectors, distance, source brightness,
+scale, cone radius and flags are recorded. This is geometric/provenance evidence,
+not an authored ownership link or permission to delete every nearby light.
+
+| Map | Standing fixtures | Wall fixtures | Wall fixtures with complete resolved pairs | Other nearby unresolved references |
+| --- | ---: | ---: | ---: | ---: |
+| cairn_assembly | 24 | 2 | 2 | 0 |
+| cairn_bay | 0 | 30 | 3 | 2 |
+| cairn_dock1 | 32 | 17 | 1 | 0 |
+| kejim_post | 3 | 5 | 1 | 0 |
+
+No standing fixture has a nearby targeted spotlight. The nearest targeted-light
+origin to any standing lens in each applicable map is 479.55 units in Assembly,
+464.51 in Dock1 and 448.10 in Post, well beyond the 64-unit association radius.
+The seven resolved mounted pairs comprise fourteen source spotlights. Their
+origins are 6.11-42.02 units from their closest lens, with no nearest-head ties.
+Authored aiming differs from the decorative/model head normals; this audit does
+not force those vectors to match or alter the accepted model-derived directions.
+
+Resolved pairs (fixture -> head light IDs): Assembly 815 -> 819/817 and
+821 -> 825/823; Bay 628 -> 491/493, 629 -> 495/497 and 630 -> 499/501;
+Dock1 659 -> 661/663; Post 261 -> 942/943. Assembly/Dock1 records use authored
+light 2000, radius 64. Bay pairs use light 200, scale 3, radius 64. Post uses
+light 600, radius 32. Those differing strengths are evidence only; no lighting
+settings were changed by this audit.
+
+Bay fixtures 622 and 626 each have one nearby target-bearing light, 1837 and
+1835 respectively, about 55.02 units from the nearest lens. Targets `t549` and
+`t547` are absent from the effective BSP entity list, including case-insensitive
+lookup. Their aiming/cone cannot be qualified; they remain explicitly unresolved,
+not classified as complete spotlight pairs. The other 45 mounted fixtures have
+no nearby targeted-light origins.
+
+For current Post content this isolates the duplicate-head issue to model 261.
+Standing models 940/941/1015 and mounted models 1027/1028/1065/1067 have no such
+source spotlight pairs; their nearby original point lights are separately
+recorded. The reusable report retains every fixture/head, candidate, target
+resolution, transformed pose, source entity-lump SHA-256 and model hash under
+`.tmp/jkx/light-sweep/authored-fixture-spot-audit.json`. No converter/runtime
+lighting, grid or game process was changed for this source-only audit.
+
+
+### Explicit per-map fixture light removals (2026-11-18)
+
+The user-selected map exception table now lives in `Q3Lights.cpp`, exposed by
+`FindMapLightRemovals`. This supersedes the earlier investigation-only decision
+not to add source exceptions. The first entry is `jk2/kejim_post`, pinned to BSP
+SHA-256 `7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48`.
+It lists source lights 942 (`doorlight1`) and 943 (`doorlight2`), with fixture 261
+as their required replacement. The fixture refresh validates the source hash,
+light class, target and replacement presence before removing their native
+entities. Unknown maps have no removals. Selection uses explicit source IDs,
+not proximity or world coordinates; ordinary scenes without the replacement
+fixture refresh are unchanged. Each removal and its reason appear in the
+fixture report. No other installed-map exceptions were added.
+
+The native refresh removed exactly two entities, leaving 307 retained-light
+entities and all 16 masked fixture heads. Native shadow compilation and the
+matching grid rebake completed: 14 areas, 4729 probes, 2335 valid / 2394 invalid,
+using `size64 samples64 blends1 bounce1 limit585 grid (64 64 128)`.
+The current hashes are recorded locally in
+`.tmp/jkx/light-sweep/current-fixture-grid-report.json` and the staged campaign
+manifest. No geometry, collision or script changes were needed.
+
+Native RBSP tests pass, and fresh clangd diagnostics for Q3Lights.cpp and
+Q3Convert.cpp contain no diagnostics. A background quiet windowed 1080p load
+confirmed all 14 grids loaded. The matched doorway capture no longer has the
+bright rectangle caused by the two authored spots; the doorway remains dark,
+so this is duplicate-light removal evidence rather than a general illumination
+quality claim. The standing and wall captures remain in the existing light-sweep
+profile as `rebaked-grid-standing.png` and `rebaked-grid-wall.png`. The runtime
+is closed. Authored changes remain uncommitted and unstaged.

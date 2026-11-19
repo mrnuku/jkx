@@ -595,6 +595,44 @@ def compile_scene(run, runtime: Path, profile: Path, kind: str, *, fitted: bool 
         raise ValueError(f"Compiler produced an unsupported binary PROC: {kind}")
 
 
+def refresh_model_fixture_lights(run, profile: Path, retail: Path, kind: str, source: Path) -> int:
+    """Replace supported model-fixture omnis through the native converter."""
+    stem = STEMS[kind]
+    maps = profile / campaign_map_dir(kind)
+    provenance = json.loads((maps / (stem + ".entities.json")).read_text(encoding="utf-8"))
+    supported_models = {"models/map_objects/cairn/floorlight.md3", "models/map_objects/cairn/light.md3"}
+    if not any(dict(entity["pairs"]).get("model", "").casefold() in supported_models
+               for entity in provenance["entities"]):
+        return 0
+    output = stem + "_fixtures"
+    log = run(f"{kind}-model-fixtures", ["+jkxQ3Convert", "--namespace", ASSET_NAMESPACE,
+              "fixture-refresh", str(source), stem, output, str(retail)])
+    match = re.search(r"fixture-refresh converted (\d+) source lights into (\d+) model-shaped projectors", log)
+    if match is None or "ERROR:" in log or "fixture-refresh failed" in log:
+        raise RuntimeError(f"Model fixture conversion failed: {kind}")
+    for suffix in (".script", ".entities.json"):
+        companion = maps / (output + suffix)
+        if sha256_file(companion) != sha256_file(maps / (stem + suffix)):
+            raise ValueError(f"Model fixture conversion changed campaign data: {companion}")
+        companion.unlink()
+    candidate = maps / (output + ".map")
+    candidate.write_text(candidate.read_text(encoding="utf-8").replace(
+        f"lights/{ASSET_NAMESPACE}/{output}/", f"lights/{ASSET_NAMESPACE}/{stem}/"), encoding="utf-8")
+    candidate.replace(maps / (stem + ".map"))
+    (maps / (output + ".fixtures.json")).replace(maps / (stem + ".fixtures.json"))
+    materials = profile / "jkx/materials" / ASSET_NAMESPACE
+    material = materials / (output + "_fixtures.mtr")
+    material.write_text(material.read_text(encoding="utf-8").replace(
+        f"lights/{ASSET_NAMESPACE}/{output}/", f"lights/{ASSET_NAMESPACE}/{stem}/"), encoding="utf-8")
+    material.replace(materials / (stem + "_fixtures.mtr"))
+    lights = profile / "jkx/lights" / ASSET_NAMESPACE
+    (lights / stem).mkdir(exist_ok=True)
+    for ramp in (lights / output).iterdir():
+        ramp.replace(lights / stem / ramp.name)
+    (lights / output).rmdir()
+    return int(match[2])
+
+
 def fit_surface_lights(run, profile: Path, retail: Path, kind: str, source: Path) -> int:
     stem = STEMS[kind]
     fitted = stem + "_fitted"
@@ -620,6 +658,7 @@ def fit_surface_lights(run, profile: Path, retail: Path, kind: str, source: Path
     # Only the light entities change. Preserve the canonical mission name and
     # regenerate the PROC and collision data before running the grid baker.
     replacement.replace(maps / (stem + ".map"))
+    refresh_model_fixture_lights(run, profile, retail, kind, source)
     for path in [maps / (stem + suffix) for suffix in (".proc", ".cm")] + list(maps.glob(stem + ".aas*")):
         path.unlink()
     return int(match[1])
@@ -817,6 +856,8 @@ def refresh_staged(args: argparse.Namespace) -> None:
         receipts = {}
         for kind, stem in STEMS.items():
             suffixes = (".map", ".script", ".entities.json", *COMPILED_SUFFIXES[kind])
+            if (scratch / campaign_map_dir(kind) / (stem + ".fixtures.json")).exists():
+                suffixes += (".fixtures.json",)
             if kind in grids:
                 suffixes += GRID_SUFFIXES
             for suffix in suffixes:

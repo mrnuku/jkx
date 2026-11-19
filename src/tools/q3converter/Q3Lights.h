@@ -97,15 +97,83 @@ struct lightProjector_t {
 	float farDepth;
 };
 
+// Model-derived fixture orientation and aperture.
+struct fixtureBeam_t {
+	lightProjector_t projector	   = { };
+	float			 planeResidual = 0;
+};
+
+bool BuildFixtureBeam( const surfaceMesh_t &mesh, const bspSettings_t &limits, uint64_t &work, fixtureBeam_t &out,
+					   float maximumResidualFraction = 0.1f );
+
+// Enhancement profiles describe the fixture, independently of nearby authored brightness.
+struct modelLightSettings_t {
+	const char *sourceModel;
+	const char *beamMaterial;
+	const char *glowMaterial;
+	int			headCount;
+	float		associationDistance;
+	float		range;
+	float		halfAngleDegrees;
+	float		intensity;
+	float		color[ 3 ];
+	bool		shadows;
+	float		pulseHz;
+	float		pulseFraction;
+	float		pulsePhase;
+	const char *maskImage;
+	float		emitterClearance;
+	float		maskContrast;
+	float		maximumBeamResidualFraction;
+};
+
+const modelLightSettings_t *FindModelLightSettings( const char *sourceModel );
+bool ApplyModelLightSettings( const modelLightSettings_t &settings, lightProjector_t &spot );
+float ModelLightPulse( const modelLightSettings_t &settings, float seconds );
+
+// Explicit, reviewed map exceptions; never selected by proximity or world coordinates.
+struct mapLightRemoval_t {
+	int			sourceEntity;
+	int			replacementFixture;
+	const char *expectedTarget;
+	const char *reason;
+};
+
+struct mapLightRemovalSettings_t {
+	const char				*title;
+	const char				*map;
+	const char				*sourceBspSha256;
+	const mapLightRemoval_t *lights;
+	int						 count;
+};
+
+const mapLightRemovalSettings_t *FindMapLightRemovals( const char *title, const char *map );
+
+struct fixtureLens_t {
+	int	  mesh			 = -1;
+	float right[ 3 ]	 = { };
+	float up[ 3 ]		 = { };
+	float minimum[ 2 ]	 = { };
+	float maximum[ 2 ]	 = { };
+	float tangent		 = 0;
+	float emitterAdvance = 0;
+};
+
+bool PlaceModelFixtureEmitter( const idList<surfaceMesh_t> &meshes, const modelLightSettings_t &settings,
+							   const bspSettings_t &limits, uint64_t &work, lightProjector_t &spot,
+							   fixtureLens_t &lens );
+bool FixtureLensUv( const surfaceMesh_t &mesh, const fixtureLens_t &lens, const lightProjector_t &spot, float s,
+					float t, float uv[ 2 ] );
+
 struct mapSurfaceLight_t {
-	int				 sourceSurface;
-	int				 boundMoverEntity = -1;
-	bool			 scopedToOwner	  = false;
-	float			 origin[ 3 ];
-	lightProjector_t projector;
-	float			 color[ 3 ];
-	float			 emittingArea;
-	float			 apexOffset;
+	int									 sourceSurface;
+	int									 boundMoverEntity = -1;
+	bool								 scopedToOwner	  = false;
+	float								 origin[ 3 ];
+	lightProjector_t					 projector;
+	float								 color[ 3 ];
+	float								 emittingArea;
+	float								 apexOffset;
 	float								 flareCenter[ 3 ] = { };
 	float								 flareRight[ 3 ]  = { };
 	float								 flareUp[ 3 ]	  = { };
