@@ -3028,6 +3028,34 @@ static void TestSurfaceLightSettings( ) {
 		   "surface setback in a foreign render area was not capped before the split" );
 }
 
+static void TestSurfaceRectangleMask( ) {
+	mapSurfaceLight_t light		   = { };
+	light.projector.direction[ 2 ] = 1;
+	light.projector.origin[ 2 ]	   = -10;
+	light.projector.target[ 2 ]	   = 10;
+	light.projector.right[ 0 ]	   = 8;
+	light.projector.up[ 1 ]		   = 16;
+	light.flareRight[ 0 ]		   = 8;
+	light.flareUp[ 1 ]			   = 16;
+	surfaceRectangleMask_t mask;
+	Check( SurfaceRectangleMaskBounds( light, mask.bounds ) && mask.bounds[ 0 ][ 0 ] == 8 &&
+			   mask.bounds[ 0 ][ 1 ] == 248 && mask.bounds[ 1 ][ 0 ] == 8 && mask.bounds[ 1 ][ 1 ] == 248,
+		   "rectangle mask lost its fixture border" );
+	GenerateSurfaceRectangleMask( mask );
+	Check( mask.coverage[ 0 ][ 0 ] == 0 && mask.coverage[ 0 ][ 255 ] == 0 && mask.coverage[ 0 ][ 128 ] == 255 &&
+			   mask.coverage[ 0 ][ 6 ] > 0 && mask.coverage[ 0 ][ 6 ] < mask.coverage[ 0 ][ 8 ] &&
+			   mask.coverage[ 0 ][ 8 ] < mask.coverage[ 0 ][ 12 ] &&
+			   mask.coverage[ 0 ][ 8 ] == mask.coverage[ 1 ][ 247 ],
+		   "rectangle mask border must blur symmetrically without dimming its center" );
+	light.projector.origin[ 0 ] = 300;
+	light.flareCenter[ 0 ]		= 300;
+	int translated[ 2 ][ 2 ];
+	Check( SurfaceRectangleMaskBounds( light, translated ) && translated[ 0 ][ 0 ] == mask.bounds[ 0 ][ 0 ] &&
+			   translated[ 0 ][ 1 ] == mask.bounds[ 0 ][ 1 ] && translated[ 1 ][ 0 ] == mask.bounds[ 1 ][ 0 ] &&
+			   translated[ 1 ][ 1 ] == mask.bounds[ 1 ][ 1 ],
+		   "translation changed the rectangle mask cache key" );
+}
+
 static void TestMapLightRemovalTable( ) {
 	const mapLightRemovalSettings_t *settings = FindMapLightRemovals( "JK2", "KEJIM_POST" );
 	Check( settings != NULL && settings->count == 2 && strlen( settings->sourceBspSha256 ) == 64,
@@ -8169,6 +8197,7 @@ int main( int argc, char **argv ) {
 	TestProcAreas( );
 	TestProcVolume( );
 	TestSurfaceLightSettings( );
+	TestSurfaceRectangleMask( );
 	TestEmissionMask( );
 	TestEmissionMaskSmoothing( );
 	TestFiniteEmissionProjection( );

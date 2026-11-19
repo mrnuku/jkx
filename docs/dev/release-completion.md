@@ -10239,7 +10239,8 @@ state and older implementation boundaries do not override the current roadmap.
   the formerly washed-out room readable. Matching indirect lighting is rebaked.
 
 - JKX: masked Kejim Post fixtures project the patterns in their source
-  textures using the original converted projector placement.
+  textures. Flatwhite ceiling panels have softly blurred rectangular light
+  edges shaped to each fixture.
 
 - JKX: selected computer and satellite-dish bodies now respond to native lighting
   instead of remaining fully lit in dark areas. Their legacy composite effects

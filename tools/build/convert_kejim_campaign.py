@@ -787,6 +787,7 @@ def refresh_staged_post_surfaces(args: argparse.Namespace) -> None:
             "trim-world-triangles", "trim-static-models", "refresh-movers",
         ])
         match = re.search(r"set source offset on (\d+) surface lights \((\d+) aimed toward adjacent walls\)", log)
+        rectangles = re.search(r"(\d+) flatwhite surface lights used (\d+) rectangular masks", log)
         if not match or "attenuation ramps" not in log:
             raise RuntimeError("Staged Post surface conversion did not complete")
         pattern = re.compile(
@@ -846,6 +847,8 @@ def refresh_staged_post_surfaces(args: argparse.Namespace) -> None:
                 raise RuntimeError(f"Post surface refresh loaded a renderer outside .install: {renderer_path}")
             manifest["rendererModuleSha256"] = sha256_file(renderer_path)
         manifest["surfaceOffsets"] = {"post": {"projectors": int(match[1]), "wallWash": int(match[2])}}
+        if rectangles:
+            manifest["flatwhiteMasks"] = {"post": {"projectors": int(rectangles[1]), "uniqueMasks": int(rectangles[2])}}
         atomic_write_text(manifest_path, json.dumps(manifest, indent=2) + "\n")
         print(f"Published {match[1]} offset surface lights, {match[2]} authored wall wash, and rebuilt grid", flush=True)
     except BaseException:
