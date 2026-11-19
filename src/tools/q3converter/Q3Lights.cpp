@@ -329,6 +329,158 @@ bool ApplyModelLightSettings( const modelLightSettings_t &settings, lightProject
 	return true;
 }
 
+const emissionMaskSettings_t *FindEmissionMaskSettings( const char *sourceMaterial ) {
+	static const emissionMaskSettings_t profiles[] = {
+		{ "textures/impdetention/light_white", "textures/impdetention/light_white", 0.40f, 0.50f, 1.0f, 1.25f } };
+	if ( sourceMaterial != NULL ) {
+		for ( const emissionMaskSettings_t &profile : profiles ) {
+			if ( idStr::Icmp( sourceMaterial, profile.sourceMaterial ) == 0 ) {
+				return &profile;
+			}
+		}
+	}
+	return NULL;
+}
+
+bool GenerateEmissionMask( idList<unsigned char> &rgba, int width, int height, const emissionMaskSettings_t &settings,
+						   const bspSettings_t &limits, uint64_t &work ) {
+	if ( width <= 0 || height <= 0 || uint64_t( width ) * height * 4 != uint64_t( rgba.Num( ) ) ||
+		 size_t( rgba.Num( ) ) > limits.memoryLimit || !bspView_t::FloatIsFinite( settings.blackLevel ) ||
+		 !bspView_t::FloatIsFinite( settings.whiteLevel ) || !bspView_t::FloatIsFinite( settings.exponent ) ||
+		 !bspView_t::FloatIsFinite( settings.blurSigma ) || settings.blurSigma < 0 || settings.blurSigma > 4 ||
+		 settings.blackLevel < 0 || settings.whiteLevel > 1 || settings.blackLevel >= settings.whiteLevel ||
+		 settings.exponent <= 0 ) {
+		return false;
+	}
+	const int	   radius = int( ceilf( settings.blurSigma * 3 ) );
+	const int	   count  = rgba.Num( ) / 4;
+	const uint64_t cost	  = uint64_t( count ) * ( radius > 0 ? 1 + 2 * ( radius * 2 + 1 ) : 1 );
+	if ( cost > work || ( radius > 0 && uint64_t( rgba.NumAllocated( ) ) + uint64_t( count ) * sizeof( float ) >
+											limits.memoryLimit ) ) {
+		return false;
+	}
+	for ( int i = 0; i < rgba.Num( ); i += 4 ) {
+		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+			return false;
+		}
+		--work;
+		const float luminance = ( .2126f * rgba[ i ] + .7152f * rgba[ i + 1 ] + .0722f * rgba[ i + 2 ] ) / 255.0f;
+		const float level =
+			fminf( 1, fmaxf( 0, ( luminance - settings.blackLevel ) / ( settings.whiteLevel - settings.blackLevel ) ) );
+		const float			smooth = level * level * ( 3 - 2 * level );
+		const unsigned char value =
+			static_cast<unsigned char>( powf( smooth, settings.exponent ) * rgba[ i + 3 ] + .5f );
+		rgba[ i ]	  = value;
+		rgba[ i + 1 ] = value;
+		rgba[ i + 2 ] = value;
+		rgba[ i + 3 ] = 255;
+	}
+	if ( radius == 0 ) {
+		return true;
+	}
+	float		weights[ 25 ];
+	float		sum		 = 0;
+	const float variance = fmaxf( .0001f, settings.blurSigma * settings.blurSigma );
+	for ( int offset = -radius; offset <= radius; ++offset ) {
+		const float weight		   = expf( -float( offset * offset ) / ( 2 * variance ) );
+		weights[ offset + radius ] = weight;
+		sum += weight;
+	}
+	for ( int i = 0; i <= 2 * radius; ++i ) {
+		weights[ i ] /= sum;
+	}
+	idList<float> horizontal;
+	horizontal.SetNum( count );
+	for ( int pass = 0; pass < 2; ++pass ) {
+		for ( int y = 0; y < height; ++y ) {
+			if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+				return false;
+			}
+			for ( int x = 0; x < width; ++x ) {
+				float value = 0;
+				for ( int offset = -radius; offset <= radius; ++offset ) {
+					// Periodic filtering keeps the shared tile seamless under native UV repeat.
+					int sx = pass == 0 ? ( x + offset ) % width : x;
+					int sy = pass == 0 ? y : ( y + offset ) % height;
+					if ( sx < 0 ) {
+						sx += width;
+					}
+					if ( sy < 0 ) {
+						sy += height;
+					}
+					const float source = pass == 0 ? rgba[ ( sy * width + sx ) * 4 ] : horizontal[ sy * width + sx ];
+					value += source * weights[ offset + radius ];
+					--work;
+				}
+				if ( pass == 0 ) {
+					horizontal[ y * width + x ] = value;
+				} else {
+					const unsigned char filtered = static_cast<unsigned char>( fminf( 255, fmaxf( 0, value ) ) + .5f );
+					const int			pixel	 = ( y * width + x ) * 4;
+					rgba[ pixel ]				 = filtered;
+					rgba[ pixel + 1 ]			 = filtered;
+					rgba[ pixel + 2 ]			 = filtered;
+				}
+			}
+		}
+	}
+	return true;
+}
+
+bool ComposeEmissionProjection( const idList<unsigned char> &mask, int maskWidth, int maskHeight,
+								idList<unsigned char> &ramp, int width, int height, const float uv[ 2 ][ 3 ],
+								const bspSettings_t &limits, uint64_t &work ) {
+	if ( width <= 0 || height <= 0 || maskWidth <= 0 || maskHeight <= 0 || uv == NULL ||
+		 uint64_t( width ) * height * 4 != uint64_t( ramp.Num( ) ) ||
+		 uint64_t( maskWidth ) * maskHeight * 4 != uint64_t( mask.Num( ) ) ||
+		 uint64_t( ramp.NumAllocated( ) ) + mask.NumAllocated( ) > limits.memoryLimit ||
+		 uint64_t( width ) * height * 5 > work || &mask == &ramp ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 2; ++axis ) {
+		for ( int term = 0; term < 3; ++term ) {
+			if ( !bspView_t::FloatIsFinite( uv[ axis ][ term ] ) || fabsf( uv[ axis ][ term ] ) > 65536 ) {
+				return false;
+			}
+		}
+	}
+	for ( int y = 0; y < height; ++y ) {
+		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
+			return false;
+		}
+		for ( int x = 0; x < width; ++x ) {
+			work -= 5;
+			const double s	   = ( x + .5 ) / width;
+			const double t	   = ( y + .5 ) / height;
+			const double u	   = uv[ 0 ][ 0 ] * s + uv[ 0 ][ 1 ] * t + uv[ 0 ][ 2 ];
+			const double v	   = uv[ 1 ][ 0 ] * s + uv[ 1 ][ 1 ] * t + uv[ 1 ][ 2 ];
+			const double px	   = ( u - floor( u ) ) * maskWidth - .5;
+			const double py	   = ( v - floor( v ) ) * maskHeight - .5;
+			const int	 ix	   = int( floor( px ) );
+			const int	 iy	   = int( floor( py ) );
+			const double fx	   = px - ix;
+			const double fy	   = py - iy;
+			double		 value = 0;
+			for ( int row = 0; row < 2; ++row ) {
+				for ( int col = 0; col < 2; ++col ) {
+					const int sx = ( ix + col + maskWidth ) % maskWidth;
+					const int sy = ( iy + row + maskHeight ) % maskHeight;
+					value += mask[ ( sy * maskWidth + sx ) * 4 ] / 255.0 * ( col == 0 ? 1 - fx : fx ) *
+							 ( row == 0 ? 1 - fy : fy );
+				}
+			}
+			if ( x == 0 || y == 0 || x == width - 1 || y == height - 1 ) {
+				value = 0;
+			}
+			const int pixel = ( y * width + x ) * 4;
+			for ( int channel = 0; channel < 3; ++channel ) {
+				ramp[ pixel + channel ] = static_cast<unsigned char>( ramp[ pixel + channel ] * value + .5 );
+			}
+		}
+	}
+	return true;
+}
+
 const surfaceLightSettings_t &FindSurfaceLightSettings( const char *sourceMaterial ) {
 	static const surfaceLightSettings_t defaultSettings = { NULL, 30.0f, { } };
 	static const surfaceLightSettings_t fixtures[]		= { { "textures/kejim/flatwhite",
