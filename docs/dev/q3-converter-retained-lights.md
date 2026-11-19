@@ -1070,3 +1070,58 @@ so this is duplicate-light removal evidence rather than a general illumination
 quality claim. The standing and wall captures remain in the existing light-sweep
 profile as `rebaked-grid-standing.png` and `rebaked-grid-wall.png`. The runtime
 is closed. Authored changes remain uncommitted and unstaged.
+
+
+### Rectangular brush-panel fixture profile (#90/#92, 2026-11-19)
+
+The ceiling lamps are BSP brush faces using the image-only material
+`textures/impdetention/deathconlight`, not MD3 models or authored surface emitters.
+Four source faces already have nearby targeted lights: 4997 -> 445, 5022 -> 448,
+5057 -> 454, and 5082 -> 451. Their 48-by-about-65.97-unit faces tilt about
+14 degrees. Original source lights use `light 1000`, target radius 256 and
+spawnflags 2, with their origins eight units beneath the panel center. The
+small neighboring point fills 443/446/449/452 are retained unchanged.
+
+`FindSurfaceFixtureSettings` supplies the adjustable enhancement profile: nominal
+60-degree short-axis cone, rectangular aspect, white RGB gain 1, maximum depth
+1024, one-unit near-cap clearance, shadows, no added pulse. The gain is an
+explicit native enhancement setting, replacing the older retained-light native
+brightness approximation for these four sources. The projector apex is behind
+the panel; its start plane is one unit in front. Depth and side constraints use
+the shared existing ray/area fitting. FixtureLensUv now permits independent
+axis tangents, retaining the rectangle and arbitrary rotation through trimming.
+
+The mask is generated from the original JPEG (SHA-256
+`f80d6ac6c476fabb72062445b15b9294f0f2c64ea58ed3e960e32834b8d5d5e0`),
+using the face's authored, repeated UVs, normalized luminance and a soft
+rectangular edge envelope. No new hand-painted or runtime shader asset is
+needed. Other uses of this texture remain decorative unless a uniquely nearby,
+forward-facing, unprotected authored spotlight is resolved. Ambiguous ownership
+fails explicitly; no numbered map positions or light IDs are hardcoded in the
+new converter path.
+
+The existing fixture refresh now reports 12 replaced source lights and 20 heads
+(eight twin-head model fixtures plus four rectangular brush fixtures). No lights
+were added: native retained-entity count remains 307. Source scripts, collision
+and all non-light map content are preserved. Matching `shadowOpt 1` compilation
+and a fresh grid bake completed in the same staging tree: 14 areas, 4729 probes,
+2335 valid / 2394 invalid, preset `size64 samples64 blends1 bounce1 limit585
+grid (64 64 128)`. The mask's rectangular edge envelope was corrected before
+final qualification; an earlier circular-envelope bake was superseded in place.
+
+Native fixtures cover rectangle orientation, independent aspect/UV sampling,
+apex/start placement, nonplanar and invalid-index rejection, work/memory limits
+and cancellation. Release build, native RBSP fixtures and fresh converter clangd
+checks pass. A quiet background windowed 1080p check exactly reproduces #92's
+camera. `r_singleLight` identifies source 454, and `r_showLights 3` shows its
+volume opening at the tilted panel. The room view has readable floor and wall
+detail rather than the reported white wash. All 14 grids preload. This is visual
+qualification, not an FPS benchmark. Runtime is closed; interactive saves and
+captures are preserved.
+
+Local evidence uses the existing light-sweep profile: `rectangular-fixture-92.png`,
+`rectangular-fixture-92-volume.png`, `rectangular-fixture-room.png`, and
+`rectangular-fixture-check.log`. The reusable light-sweep directory holds the
+source-ray and native-volume reports and current grid hashes. Published scratch
+duplicates were removed after hash verification. All authored changes remain
+uncommitted and unstaged.

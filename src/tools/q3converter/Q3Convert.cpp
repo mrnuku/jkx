@@ -15990,7 +15990,9 @@ static bool ExportFixtureRamp( const idStr &path, const modelLightSettings_t &pr
 			} else {
 				const float sx		  = 2 * u - 1;
 				const float sy		  = 2 * v - 1;
-				const float remaining = Max( 0.0f, 1.0f - sx * sx - sy * sy );
+				const float remaining = profile.rectangularMask
+											? Max( 0.0f, 1.0f - sx * sx ) * Max( 0.0f, 1.0f - sy * sy )
+											: Max( 0.0f, 1.0f - sx * sx - sy * sy );
 				value				  = remaining * remaining;
 				float		   uv[ 2 ];
 				const uint64_t cost = lensMesh != NULL ? uint64_t( lensMesh->indices.Num( ) ) + 4 : 4;
@@ -16002,6 +16004,10 @@ static bool ExportFixtureRamp( const idStr &path, const modelLightSettings_t &pr
 				if ( !FixtureLensUv( *lensMesh, *lens, spot, u, v, uv ) ) {
 					value = 0;
 				} else {
+					if ( profile.repeatMask ) {
+						uv[ 0 ] -= floorf( uv[ 0 ] );
+						uv[ 1 ] -= floorf( uv[ 1 ] );
+					}
 					const float px = idMath::ClampFloat( 0, float( maskWidth - 1 ), uv[ 0 ] * maskWidth - .5f );
 					const float py = idMath::ClampFloat( 0, float( maskHeight - 1 ), uv[ 1 ] * maskHeight - .5f );
 					const int	ix = int( px );
@@ -16029,6 +16035,178 @@ static bool ExportFixtureRamp( const idStr &path, const modelLightSettings_t &pr
 		}
 	}
 	return PublishGeneratedFile( path, image.Ptr( ), image.Num( ) );
+}
+
+static bool AppendSurfaceFixtureLights( const bspView_t &bsp, retainedLightSet_t &lights, assetSet_t &assets,
+										const procAreaView_t &areas, const char *outputStem,
+										const bspSettings_t &limits, uint64_t &work,
+										idList<fixtureReplacement_t> &replacements, idStrList &owned, idStr &materials,
+										idStr &report, int &heads ) {
+	bspModel_t world;
+	if ( !bsp.ReadModel( 0, world ) ) {
+		return false;
+	}
+	for ( int si = world.firstSurface; si < world.firstSurface + world.surfaceCount; ++si ) {
+		if ( work == 0 || ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+			return false;
+		}
+		--work;
+		bspSurface_t surface;
+		bspShader_t	 shader;
+		if ( !bsp.ReadSurface( si, surface ) || !bsp.ReadShader( surface.shader, shader ) ) {
+			return false;
+		}
+		const modelLightSettings_t *profile = FindSurfaceFixtureSettings( shader.name );
+		if ( profile == NULL || surface.type != MST_PLANAR ) {
+			continue;
+		}
+		surfaceMesh_t	   mesh;
+		geometrySettings_t geometry;
+		geometry.limits = limits;
+		geometryDiagnostic_t diagnostic;
+		if ( !DecodeSurface( bsp, si, geometry, mesh, diagnostic ) ) {
+			return false;
+		}
+		idVec3 center = vec3_origin;
+		idVec3 normal = vec3_origin;
+		if ( mesh.vertices.Num( ) == 0 ) {
+			continue;
+		}
+		for ( int v = 0; v < mesh.vertices.Num( ); ++v ) {
+			const meshVertex_t &vertex = mesh.vertices[ v ];
+			center += idVec3( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] ) / mesh.vertices.Num( );
+			normal += idVec3( vertex.normal[ 0 ], vertex.normal[ 1 ], vertex.normal[ 2 ] );
+		}
+		if ( normal.Normalize( ) < .001f ) {
+			continue;
+		}
+		const retainedLight_t *source = NULL;
+		float				   best	  = profile->associationDistance;
+		float				   second = best;
+		for ( int l = 0; l < lights.Count( ); ++l ) {
+			if ( work == 0 ) {
+				return false;
+			}
+			--work;
+			const retainedLight_t &candidate = *lights.Light( l );
+			if ( candidate.targetEntity < 0 || candidate.protectedSource || candidate.intensity <= 0 ) {
+				continue;
+			}
+			const idVec3 delta = idVec3( candidate.origin[ 0 ], candidate.origin[ 1 ], candidate.origin[ 2 ] ) - center;
+			const idVec3 direction( candidate.direction[ 0 ], candidate.direction[ 1 ], candidate.direction[ 2 ] );
+			if ( delta * normal <= 0 || direction * normal < .707f ) {
+				continue;
+			}
+			const float distance = delta.Length( );
+			if ( distance < best ) {
+				second = best;
+				best   = distance;
+				source = &candidate;
+			} else if ( distance < second ) {
+				second = distance;
+			}
+		}
+		// The image is also used as decorative trim. It becomes a fixture only with
+		// a uniquely associated authored spotlight, never by material alone.
+		if ( source == NULL ) {
+			continue;
+		}
+		if ( second <= best * 1.1f || replacements.Num( ) >= 256 ) {
+			return false;
+		}
+		for ( int j = 0; j < replacements.Num( ); ++j ) {
+			if ( replacements[ j ].sourceEntity == source->sourceEntity ) {
+				return false;
+			}
+		}
+		lightProjector_t spot = { };
+		fixtureLens_t	 lens;
+		if ( !BuildSurfaceFixtureProjector( mesh, *profile, limits, work, spot, lens ) ) {
+			common->Warning( "jkxQ3Convert: rectangular fixture surface %d aperture is invalid", si );
+			return false;
+		}
+		projectorTrim_t trim;
+		bool			sides;
+		if ( !TrimProjectorDepth( bsp, world, lightRaySettings_t( ), limits, work, spot, trim, NULL, si,
+								  spot.nearDepth - profile->emitterClearance ) ||
+			 !FitProjectorAreaSides( areas, limits, work, spot, sides, &bsp, &world, NULL, si, trim.trimmed ) ) {
+			return false;
+		}
+		assetReference_t	  reference;
+		idList<unsigned char> encoded;
+		idList<byte>		  pixels;
+		int					  width		 = 0;
+		int					  height	 = 0;
+		uint64_t			  peakMemory = 0;
+		uint64_t			  imageWork	 = work;
+		materialSettings_t	  imageSettings;
+		imageSettings.limits = limits;
+		if ( !assets.Image( profile->maskImage, reference ) ||
+			 !ReadSourcePixels( assets, reference, limits.memoryLimit, encoded, pixels, width, height, work, peakMemory,
+								imageWork, imageSettings ) ) {
+			return false;
+		}
+		work	   = Min( work, imageWork );
+		float peak = 0;
+		for ( int pixel = 0; pixel < pixels.Num( ); pixel += 4 ) {
+			peak = Max( peak, .2126f * pixels[ pixel ] + .7152f * pixels[ pixel + 1 ] + .0722f * pixels[ pixel + 2 ] );
+		}
+		if ( peak <= 0 ) {
+			return false;
+		}
+		char hash[ 65 ];
+		HashSourceBytes( encoded, hash );
+		const idStr material =
+			outputNamespace.Assets( "lights" ) + outputStem + va( "/fixture_%d_0", source->sourceEntity );
+		const idStr zPath  = material + "_z.tga";
+		const idStr xyPath = material + "_xy.tga";
+		if ( !ExportFixtureRamp( zPath, *profile, spot, true, &mesh, &lens, pixels, width, height, peak, limits,
+								 work ) ) {
+			return false;
+		}
+		owned.Append( zPath );
+		if ( !ExportFixtureRamp( xyPath, *profile, spot, false, &mesh, &lens, pixels, width, height, peak, limits,
+								 work ) ) {
+			return false;
+		}
+		owned.Append( xyPath );
+		materials.Append( material + "\n{\nzeroclamp\nlightFalloffImage " + zPath + "\n{\nmap " + xyPath +
+						  "\nzeroclamp\ncolored\n}\n}\n" );
+		fixtureReplacement_t replacement;
+		replacement.sourceEntity  = source->sourceEntity;
+		replacement.fixtureEntity = -si - 1;
+		replacement.text		  = va(
+			"{\n\"classname\" \"light\"\n\"name\" \"q3_light_%d\"\n\"q3_source_entity\" \"%d\"\n\"q3_fixture_surface\" "
+			"\"%d\"\n\"q3_light_style\" \"%d\"\n\"texture\" \"%s\"\n\"q3_light_protected\" \"1\"\n",
+			source->sourceEntity, source->sourceEntity, si, source->style, material.c_str( ) );
+		AppendFixtureVector( replacement.text, "origin", spot.origin );
+		float color[ 3 ];
+		for ( int a = 0; a < 3; ++a ) {
+			color[ a ] = profile->color[ a ] * profile->intensity;
+		}
+		AppendFixtureVector( replacement.text, "_color", color );
+		AppendFixtureVector( replacement.text, "light_target", spot.target );
+		AppendFixtureVector( replacement.text, "light_right", spot.right );
+		AppendFixtureVector( replacement.text, "light_up", spot.up );
+		AppendFixtureVector( replacement.text, "light_start", spot.start );
+		AppendFixtureVector( replacement.text, "light_end", spot.end );
+		if ( source->startOff ) {
+			replacement.text.Append( "\"start_off\" \"1\"\n" );
+		}
+		replacement.text.Append( "}\n" );
+		if ( replacements.Num( ) != 0 ) {
+			report.Append( "," );
+		}
+		report.Append( va( "\n{\"sourceSurface\":%d,\"sourceLight\":%d,\"heads\":1,\"profile\":\"%s\","
+						   "\"halfAngleDegrees\":%.9g,\"intensityPerHead\":%.9g,\"attenuationRange\":%.9g,"
+						   "\"maskImage\":\"%s\",\"maskSha256\":\"%s\",\"sourceIntensity\":%.9g}",
+						   si, source->sourceEntity, shader.name, double( profile->halfAngleDegrees ),
+						   double( profile->intensity ), double( profile->range ), profile->maskImage, hash,
+						   double( source->intensity ) ) );
+		replacements.Append( replacement );
+		++heads;
+	}
+	return true;
 }
 
 static void RefreshFixtureLighting( const idCmdArgs &args, const bspView_t &bsp, const idList<unsigned char> &source ) {
@@ -16338,6 +16516,11 @@ static void RefreshFixtureLighting( const idCmdArgs &args, const bspView_t &bsp,
 						   double( lenses[ 1 ].emitterAdvance ) ) );
 		replacements.Append( replacement );
 	}
+	if ( success && !AppendSurfaceFixtureLights( bsp, lights, assets, areas, outputStem, limits, work, replacements,
+												 owned, materials, report, heads ) ) {
+		common->Warning( "jkxQ3Convert: surface fixture refresh failed" );
+		success = false;
+	}
 	idList<int>						 removedSources;
 	const mapLightRemovalSettings_t *removalSettings = FindMapLightRemovals( outputNamespace.assets, inputStem );
 	if ( success && removalSettings != NULL ) {
@@ -16408,7 +16591,7 @@ static void RefreshFixtureLighting( const idCmdArgs &args, const bspView_t &bsp,
 		common->Warning( "jkxQ3Convert: fixture-refresh failed; no replacement scene published" );
 		return;
 	}
-	common->Printf( "jkxQ3Convert: fixture-refresh converted %d source lights into %d model-shaped projectors in "
+	common->Printf( "jkxQ3Convert: fixture-refresh converted %d source lights into %d fixture projectors in "
 					"%s.map; removed %d listed map lights\n",
 					replacements.Num( ), heads, output.c_str( ), removedCount );
 }

@@ -8933,3 +8933,13 @@ movement toward the player with the rifle-ready torso and corrected posture;
 bright final captures and source comparison are recorded in `jkx-sp-parity.md`.
 Release builds, native RBSP fixtures and fresh diagnostics checked. Other actor
 behaviors remain outside this targeted qualification. Uncommitted/unstaged.
+
+
+JKX-02/JKX-05 rectangular ceiling fixtures (#90/#92): identify four existing
+authored spotlights associated with `impdetention/deathconlight` brush panels
+and replace their volumes with orientation-aware rectangular, texture-masked
+projectors. Keep the light count and neighboring fills unchanged. Native tests
+and Release builds pass; matching shadows/grid refreshed in `.install` and
+#92 verified with `r_showLights 3`, with a readable room capture. Detailed source
+mapping, settings and evidence are in `q3-converter-retained-lights.md`. This
+enhancement remains uncommitted/unstaged; no performance gate is claimed.
