@@ -10234,3 +10234,8 @@ state and older implementation boundaries do not override the current roadmap.
 
 - JKX: armed humanoids keep their upper body aligned while running toward a
   target, correcting the broken-back appearance in rifle-ready movement.
+
+
+- JKX enhancement (experimental): Kejim Post's rectangular ceiling fixtures
+  cast shaped light through masks derived from their grille texture, keeping
+  the formerly washed-out room readable. Matching indirect lighting is rebaked.

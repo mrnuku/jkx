@@ -607,7 +607,7 @@ def refresh_model_fixture_lights(run, profile: Path, retail: Path, kind: str, so
     output = stem + "_fixtures"
     log = run(f"{kind}-model-fixtures", ["+jkxQ3Convert", "--namespace", ASSET_NAMESPACE,
               "fixture-refresh", str(source), stem, output, str(retail)])
-    match = re.search(r"fixture-refresh converted (\d+) source lights into (\d+) model-shaped projectors", log)
+    match = re.search(r"fixture-refresh converted (\d+) source lights into (\d+) fixture projectors", log)
     if match is None or "ERROR:" in log or "fixture-refresh failed" in log:
         raise RuntimeError(f"Model fixture conversion failed: {kind}")
     for suffix in (".script", ".entities.json"):

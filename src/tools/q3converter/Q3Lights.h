@@ -125,9 +125,12 @@ struct modelLightSettings_t {
 	float		emitterClearance;
 	float		maskContrast;
 	float		maximumBeamResidualFraction;
+	bool		repeatMask		= false;
+	bool		rectangularMask = false;
 };
 
 const modelLightSettings_t *FindModelLightSettings( const char *sourceModel );
+const modelLightSettings_t *FindSurfaceFixtureSettings( const char *sourceMaterial );
 bool ApplyModelLightSettings( const modelLightSettings_t &settings, lightProjector_t &spot );
 float ModelLightPulse( const modelLightSettings_t &settings, float seconds );
 
@@ -156,12 +159,17 @@ struct fixtureLens_t {
 	float minimum[ 2 ]	 = { };
 	float maximum[ 2 ]	 = { };
 	float tangent		 = 0;
+	float upTangent		 = 0;
 	float emitterAdvance = 0;
 };
 
 bool PlaceModelFixtureEmitter( const idList<surfaceMesh_t> &meshes, const modelLightSettings_t &settings,
 							   const bspSettings_t &limits, uint64_t &work, lightProjector_t &spot,
 							   fixtureLens_t &lens );
+bool BuildSurfaceFixtureProjector( const surfaceMesh_t &mesh, const modelLightSettings_t &settings,
+								   const bspSettings_t &limits, uint64_t &work, lightProjector_t &spot,
+								   fixtureLens_t &lens );
+
 bool FixtureLensUv( const surfaceMesh_t &mesh, const fixtureLens_t &lens, const lightProjector_t &spot, float s,
 					float t, float uv[ 2 ] );
 

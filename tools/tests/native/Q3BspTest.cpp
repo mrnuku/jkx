@@ -2930,6 +2930,72 @@ static void TestModelLightProfile( ) {
 	}
 }
 
+static void TestSurfaceFixtureProjector( ) {
+	const modelLightSettings_t *profile = FindSurfaceFixtureSettings( "TEXTURES/IMPDETENTION/DEATHCONLIGHT" );
+	Check( profile != NULL && profile->repeatMask && profile->rectangularMask &&
+			   FindSurfaceFixtureSettings( NULL ) == NULL && FindSurfaceFixtureSettings( "other" ) == NULL,
+		   "rectangular fixture material selection failed" );
+	if ( profile == NULL ) {
+		return;
+	}
+	surfaceMesh_t mesh;
+	mesh.vertices.SetNum( 4 );
+	mesh.indices.SetNum( 6 );
+	const float xy[ 4 ][ 2 ] = { { -24, -32 }, { 24, -32 }, { 24, 32 }, { -24, 32 } };
+	const int	indices[ 6 ] = { 0, 1, 2, 0, 2, 3 };
+	for ( int i = 0; i < 6; ++i ) {
+		mesh.indices[ i ] = indices[ i ];
+	}
+	for ( int rotation = 0; rotation < 3; ++rotation ) {
+		for ( int v = 0; v < 4; ++v ) {
+			meshVertex_t &vertex				  = mesh.vertices[ v ];
+			vertex								  = meshVertex_t( );
+			vertex.xyz[ rotation ]				  = xy[ v ][ 0 ];
+			vertex.xyz[ ( rotation + 1 ) % 3 ]	  = xy[ v ][ 1 ];
+			vertex.xyz[ ( rotation + 2 ) % 3 ]	  = 100;
+			vertex.normal[ ( rotation + 2 ) % 3 ] = -1;
+			vertex.st[ 0 ]						  = ( xy[ v ][ 0 ] + 24 ) / 48;
+			vertex.st[ 1 ]						  = ( xy[ v ][ 1 ] + 32 ) / 64;
+		}
+		bspSettings_t	 limits;
+		uint64_t		 work = 1000;
+		lightProjector_t spot = { };
+		fixtureLens_t	 lens;
+		Check( BuildSurfaceFixtureProjector( mesh, *profile, limits, work, spot, lens ),
+			   "rotated rectangular aperture failed" );
+		const float depth = 24 / tanf( 30 * 0.017453292519943295f );
+		Check( fabsf( spot.nearDepth - depth - 1 ) < .001f && spot.farDepth == 1024 &&
+				   spot.origin[ ( rotation + 2 ) % 3 ] > 100,
+			   "rectangular fixture did not keep apex behind panel and near cap ahead" );
+		float uv[ 2 ];
+		Check( FixtureLensUv( mesh, lens, spot, .25f, .75f, uv ) && fabsf( uv[ 0 ] - .25f ) < .001f &&
+				   fabsf( uv[ 1 ] - .75f ) < .001f,
+			   "rectangular aperture mask aspect or UV orientation is wrong" );
+		work = 0;
+		Check( !BuildSurfaceFixtureProjector( mesh, *profile, limits, work, spot, lens ),
+			   "fixture ignored work limit" );
+		work			   = 1000;
+		limits.memoryLimit = 1;
+		Check( !BuildSurfaceFixtureProjector( mesh, *profile, limits, work, spot, lens ),
+			   "fixture ignored memory limit" );
+		limits			 = bspSettings_t( );
+		int remaining	 = 1;
+		limits.cancelled = Cancel;
+		limits.context	 = &remaining;
+		Check( !BuildSurfaceFixtureProjector( mesh, *profile, limits, work, spot, lens ),
+			   "fixture ignored cancellation" );
+		limits			  = bspSettings_t( );
+		mesh.indices[ 0 ] = 4;
+		Check( !BuildSurfaceFixtureProjector( mesh, *profile, limits, work, spot, lens ),
+			   "fixture accepted invalid triangle index" );
+		mesh.indices[ 0 ] = 0;
+		work			  = 1000;
+		mesh.vertices[ 0 ].xyz[ ( rotation + 2 ) % 3 ] += 1;
+		Check( !BuildSurfaceFixtureProjector( mesh, *profile, limits, work, spot, lens ),
+			   "nonplanar fixture was accepted" );
+	}
+}
+
 static void TestModelFixtureLens( ) {
 	const modelLightSettings_t *profile = FindModelLightSettings( "models/map_objects/cairn/floorlight.md3" );
 	Check( profile != NULL, "lens fixture profile missing" );
@@ -7951,6 +8017,7 @@ int main( int argc, char **argv ) {
 	TestModelLightProfile( );
 	TestMapLightRemovalTable( );
 	TestModelFixtureLens( );
+	TestSurfaceFixtureProjector( );
 	TestProjectorAreaSides( );
 	TestProjectorSourceWalls( );
 	TestWorldTriangleOcclusion( );
