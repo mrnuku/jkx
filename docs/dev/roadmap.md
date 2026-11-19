@@ -8904,3 +8904,22 @@ reports exactly two removals and retains all 16 masked heads. Shadows and the
 bright patch is gone, with overall doorway lighting still dark. Native tests
 and fresh converter diagnostics pass. Evidence is in
 `q3-converter-retained-lights.md`; changes remain uncommitted and unstaged.
+
+
+JKX-05 actor/corpse impact regression (#88/#89, 2026-11-19): the shared JK2
+weapon-impact resolver now includes actors and actor attachments, so blaster
+and repeater sparks replace inherited Q4 material impacts there as they already
+do on world receivers. Actor hits do not project wall scorch marks. Other
+converted attacks select their own base impact rather than inherited Q4 flesh
+or armor overrides. The ordinary Q4 resolver remains unchanged.
+
+Release JKX module rebuilt and incrementally staged into the existing `.install`
+with matching package/manifest checks. Background quiet windowed 1080p Kejim Post
+checks launched real E-11 bolts against a living stormtrooper (health 10000 to
+9980) and its settled ragdoll after a Bryar kill. Both captures show sparks
+without the Q4 plasma cloud. Initial frozen-actor setup did not update collision
+and was rejected; the accepted run leaves AI ticking with player notarget.
+Local evidence: light-sweep profile `actor-impact-check.log`,
+`actor-impact-alive.png`, and `actor-impact-corpse.png`. Fresh clangd reports no
+errors; existing unrelated warnings remain. No maps, lighting, saves or retail
+files changed. Changes remain uncommitted and unstaged.
