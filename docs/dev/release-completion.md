@@ -4463,8 +4463,6 @@ toggles surface lights.
 Converted ceiling lights can reach lower stair treads while retaining their
 native shadows and render-area limits.
 
-Restored the missing wall panels below two overhead supports in Kejim Post.
-
 Converted surface lights spread farther across walls and floors. Visible glow
 remains enabled only for configured fixtures.
 
