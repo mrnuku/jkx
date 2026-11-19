@@ -106,3 +106,35 @@ Each was read once on creation, and `reloadFile` reread only the requested file.
 A separate Kejim Base retail conversion emitted the same 170 material records
 and 21 fixed beams as the prior run. The retail runs used different log verbosity,
 so their elapsed times do not establish a controlled speedup.
+
+
+## First-person weapon shadow receivers, 18 November 2026
+
+Interactive captures 83/84 showed Kyle casting a floor shadow in third person
+but none in first person. Commit `46813b1cf` suppressed the entire owner body and
+world weapon in a JK2 first-person view, ignoring `g_showPlayerShadow`. Restore
+the SDK control for those casters. Keep shadow-receiver suppression on the
+separate first-person weapon materials instead: `materialSettings_t::noSelfShadow`
+emits native `noSelfShadow` only when the tagged view-weapon exporter explicitly
+requests it. Static/world/NPC binding callers retain the default false setting.
+This is not `noShadows`, a player-body visibility override or a renderer change.
+
+Twenty staged dedicated view materials were refreshed in `.install/jkx`, without
+changing shared world/NPC materials, texture pixels, meshes, map lighting or grids.
+Matching client and game DLL were staged and campaign hashes refreshed. The DLL
+was taken from the actual Meson target (`builddir/content/jkx/game-sp_x64.dll`),
+not the stale direct-run copy under `builddir/jkx` encountered during the first
+verification. No saves were changed and no game was left running.
+
+Native material fixtures verify explicit receiver suppression and its absence
+from ordinary materials; native RBSP fixtures and Release builds pass. Fresh
+game diagnostics contain existing warnings, with no errors. Background windowed
+1920x1080 checks reuse the light-sweep profile, skip cinematics and remove NPCs.
+The removal helper freezes time, so the capture driver explicitly resumes it
+before switching view modes. The script view-angle event takes roll/yaw/pitch;
+recorded `viewpos` pitch/yaw/roll and camera-eye height are converted accordingly.
+Final checked captures show Kyle's complete floor shadow in first person and
+unchanged body/weapon presentation and shadow in third person. The first-person
+held E-11 remains lit, without actor-shadow interference. Evidence is local at
+`first-person-shadow-restored.png` and `third-person-shadow-preserved.png` in the
+existing light-sweep screenshots directory. Changes remain uncommitted.

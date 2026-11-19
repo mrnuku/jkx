@@ -10193,3 +10193,36 @@ state and older implementation boundaries do not override the current roadmap.
 
 - JKX: recessed ceiling lamps no longer brightly illuminate their own housing;
   projector starts use the same measured clearance as their halos.
+
+- JKX enhancement (experimental): model-derived floor-lamp projectors remain
+  unqualified after the matched JK2 lighting comparison. This is not a release claim.
+
+- JKX enhancement (experimental): floor-lamp models now share tunable native
+  projector settings and subtle animation derived from their authored lens glow.
+  The updated direct-light profile is available locally; its grid remains the
+  prior bake pending further tuning.
+
+- JKX: Kyle's ground shadow is visible again in first person. Dedicated view-gun
+  materials suppress local actor-shadow interference while third-person and NPC
+  weapon materials keep their existing behavior.
+
+- JKX enhancement (experimental): floor-lamp projectors now clear their housing
+  and project a softly fading mask derived from the original lens panels.
+  Their subtle authored-frequency pulse remains active; indirect grid refresh
+  is still pending.
+
+- JKX enhancement (experimental): model floodlights now use a more visible
+  five-percent brightness pulse, retaining the same frequency and mean output.
+
+- JKX enhancement (experimental): Kejim Post's wall-mounted twin-head lamps now
+  cast native masked, subtly pulsing spotlights using their actual mounting
+  direction. Their original direct point lights are replaced, not doubled.
+
+- JKX enhancement (experimental): Kejim Post's indirect lighting is freshly
+  baked for the masked floor and wall lamps, using matching brightness while
+  retaining each model's mounting direction.
+
+
+- JKX enhancement (experimental): Kejim Post's replacement wall lamps no longer
+  stack with two explicitly identified original doorway spotlights. The converter
+  validates this map-specific exception and refreshes matching indirect lighting.

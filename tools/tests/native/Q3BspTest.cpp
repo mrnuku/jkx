@@ -2671,7 +2671,7 @@ static void TestProcAreas( ) {
 	procAreaBounds_t bounds;
 	const float		 first[ 3 ]			= { -12, 3, 4 };
 	const float		 second[ 3 ]		= { 7, -5, 4 };
-	const float		 invalidVertex[ 3 ] = { -20, HUGE_VALF, 8 };
+	const float		 invalidVertex[ 3 ] = { -20, strtof( "inf", NULL ), 8 };
 	Check( !bounds.hasVertices && bounds.AddVertex( first ) && bounds.AddVertex( second ) &&
 			   !bounds.AddVertex( invalidVertex ) && bounds.hasVertices && bounds.minimum[ 0 ] == -12 &&
 			   bounds.minimum[ 1 ] == -5 && bounds.minimum[ 2 ] == 4 && bounds.maximum[ 0 ] == 7 &&
@@ -2869,6 +2869,181 @@ static void TestSurfaceLightSettings( ) {
 			   spot.up[ 2 ] == 20 && spot.right[ 0 ] * spot.farDepth / spot.targetDepth > 15 &&
 			   fabs( spot.farDepth - light.apexOffset - 50 ) < 1e-4,
 		   "widened projector lost its aperture, cap depths or falloff range" );
+}
+
+static void TestMapLightRemovalTable( ) {
+	const mapLightRemovalSettings_t *settings = FindMapLightRemovals( "JK2", "KEJIM_POST" );
+	Check( settings != NULL && settings->count == 2 && strlen( settings->sourceBspSha256 ) == 64,
+		   "map light exceptions lost their map or source identity" );
+	if ( settings != NULL ) {
+		Check( settings->lights[ 0 ].sourceEntity == 942 && settings->lights[ 1 ].sourceEntity == 943 &&
+				   settings->lights[ 0 ].replacementFixture == 261 &&
+				   strcmp( settings->lights[ 1 ].expectedTarget, "doorlight2" ) == 0,
+			   "Kejim explicit duplicate spotlight entries changed" );
+	}
+	Check( FindMapLightRemovals( "jk2", "kejim_base" ) == NULL && FindMapLightRemovals( "jk3", "kejim_post" ) == NULL &&
+			   FindMapLightRemovals( NULL, "kejim_post" ) == NULL && FindMapLightRemovals( "jk2", NULL ) == NULL,
+		   "map light removal leaked to another map/title" );
+}
+
+static void TestModelLightProfile( ) {
+	const modelLightSettings_t *profile = FindModelLightSettings( "MODELS/MAP_OBJECTS/CAIRN/FLOORLIGHT.MD3" );
+	Check( profile != NULL && FindModelLightSettings( "unknown.md3" ) == NULL && FindModelLightSettings( NULL ) == NULL,
+		   "model fixture profile lookup failed" );
+	if ( profile == NULL ) {
+		return;
+	}
+	const modelLightSettings_t *wall = FindModelLightSettings( "models/map_objects/cairn/light.md3" );
+	Check( wall != NULL && wall != profile && wall->headCount == 2 && wall->range == profile->range &&
+			   wall->pulseFraction == profile->pulseFraction && strcmp( wall->maskImage, profile->maskImage ) == 0,
+		   "wall fixture did not receive its independent matching lens-light profile" );
+	Check( profile->headCount == 2 && profile->range == 1024 && profile->pulseHz == 50 &&
+			   profile->pulseFraction == .05f,
+		   "floorlight profile differs from its documented defaults" );
+	Check( fabsf( ModelLightPulse( *profile, .005f ) - 1.05f ) < .00001f &&
+			   fabsf( ModelLightPulse( *profile, .015f ) - .95f ) < .00001f &&
+			   fabsf( ModelLightPulse( *profile, .02f ) - 1 ) < .00001f,
+		   "fixture glow frequency or relative amplitude differs from the enhanced lens profile" );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		for ( int sign = -1; sign <= 1; sign += 2 ) {
+			lightProjector_t spot		   = { };
+			spot.direction[ axis ]		   = float( sign );
+			spot.target[ axis ]			   = float( sign * 64 );
+			spot.right[ ( axis + 1 ) % 3 ] = 4;
+			spot.up[ ( axis + 2 ) % 3 ]	   = 8;
+			spot.targetDepth			   = 64;
+			spot.nearDepth				   = 8;
+			spot.start[ axis ]			   = float( sign * 8 );
+			const lightProjector_t before  = spot;
+			Check( ApplyModelLightSettings( *profile, spot ) && spot.farDepth == 1024 &&
+					   fabsf( spot.right[ ( axis + 1 ) % 3 ] - 36.950417f ) < .0001f &&
+					   spot.end[ axis ] == sign * 1024 &&
+					   memcmp( spot.origin, before.origin, sizeof( spot.origin ) ) == 0 &&
+					   memcmp( spot.start, before.start, sizeof( spot.start ) ) == 0,
+				   "model profile did not retain pose and set the rotated cone consistently" );
+			modelLightSettings_t invalid = *profile;
+			invalid.range				 = 1;
+			const lightProjector_t valid = spot;
+			Check( !ApplyModelLightSettings( invalid, spot ) && memcmp( &valid, &spot, sizeof( spot ) ) == 0,
+				   "invalid model fixture profile modified the projector" );
+		}
+	}
+}
+
+static void TestModelFixtureLens( ) {
+	const modelLightSettings_t *profile = FindModelLightSettings( "models/map_objects/cairn/floorlight.md3" );
+	Check( profile != NULL, "lens fixture profile missing" );
+	if ( profile == NULL ) {
+		return;
+	}
+	idList<surfaceMesh_t> meshes;
+	meshes.SetNum( 2 );
+	strcpy( meshes[ 0 ].shader.name, "models/map_objects/cairn/lightfaces.tga" );
+	strcpy( meshes[ 1 ].shader.name, "housing" );
+	meshes[ 0 ].vertices.SetNum( 4 );
+	meshes[ 0 ].indices.SetNum( 6 );
+	const float xy[ 4 ][ 2 ] = { { -2, -2 }, { 2, -2 }, { 2, 2 }, { -2, 2 } };
+	const int	indices[ 6 ] = { 0, 1, 2, 0, 2, 3 };
+	for ( int i = 0; i < 4; ++i ) {
+		meshVertex_t &v = meshes[ 0 ].vertices[ i ];
+		v				= meshVertex_t( );
+		v.xyz[ 0 ]		= xy[ i ][ 0 ];
+		v.xyz[ 1 ]		= xy[ i ][ 1 ];
+		v.xyz[ 2 ]		= 10;
+		v.st[ 0 ]		= ( xy[ i ][ 0 ] + 2 ) / 4;
+		v.st[ 1 ]		= ( xy[ i ][ 1 ] + 2 ) / 4;
+	}
+	for ( int i = 0; i < 6; ++i ) {
+		meshes[ 0 ].indices[ i ] = indices[ i ];
+	}
+	meshes[ 1 ].vertices.SetNum( 1 );
+	meshes[ 1 ].vertices[ 0 ]		   = meshVertex_t( );
+	meshes[ 1 ].vertices[ 0 ].xyz[ 2 ] = 12;
+	lightProjector_t spot			   = { };
+	spot.direction[ 2 ]				   = 1;
+	spot.targetDepth				   = 64;
+	spot.nearDepth					   = 4;
+	spot.right[ 0 ]					   = 1;
+	spot.up[ 1 ]					   = 1;
+	Check( ApplyModelLightSettings( *profile, spot ), "lens profile application failed" );
+	bspSettings_t limits;
+	uint64_t	  work = 1000;
+	fixtureLens_t lens;
+	Check( PlaceModelFixtureEmitter( meshes, *profile, limits, work, spot, lens ) && lens.mesh == 0 &&
+			   spot.origin[ 2 ] == 13 && spot.nearDepth == 1 && spot.start[ 2 ] == 1 && spot.end[ 2 ] == 1024,
+		   "fixture emitter did not clear all solid housing geometry" );
+	float uv[ 2 ];
+	Check( FixtureLensUv( meshes[ 0 ], lens, spot, .5f, .5f, uv ) && fabsf( uv[ 0 ] - .5f ) < .00001f &&
+			   fabsf( uv[ 1 ] - .5f ) < .00001f,
+		   "lens mask center did not follow authored UVs" );
+	Check( FixtureLensUv( meshes[ 0 ], lens, spot, .25f, .75f, uv ) && fabsf( uv[ 0 ] - .25f ) < .00001f &&
+			   fabsf( uv[ 1 ] - .75f ) < .00001f,
+		   "lens mask orientation or UV interpolation failed" );
+	Check( !FixtureLensUv( meshes[ 0 ], lens, spot, 2, .5f, uv ), "outside aperture did not become black" );
+	const lightProjector_t before = spot;
+	work						  = 0;
+	Check( !PlaceModelFixtureEmitter( meshes, *profile, limits, work, spot, lens ) &&
+			   memcmp( &before, &spot, sizeof( spot ) ) == 0,
+		   "exhausted lens placement mutated its projector" );
+	work			 = 1000;
+	int cancellation = 1;
+	limits.context	 = &cancellation;
+	limits.cancelled = Cancel;
+	Check( !PlaceModelFixtureEmitter( meshes, *profile, limits, work, spot, lens ),
+		   "lens placement ignored cancellation" );
+}
+
+static void TestFixtureBeam( ) {
+	bspSettings_t limits;
+	surfaceMesh_t mesh;
+	mesh.vertices.SetNum( 16 );
+	mesh.indices.SetNum( 24 );
+	const float corners[ 4 ][ 2 ] = { { -1, -0.5f }, { 1, -0.5f }, { 1, 0.5f }, { -1, 0.5f } };
+	for ( int face = 0; face < 4; ++face ) {
+		const int next = ( face + 1 ) % 4;
+		for ( int j = 0; j < 4; ++j ) {
+			const int	  corner = j == 0 || j == 3 ? face : next;
+			const float	  scale	 = j < 2 ? 1.0f : 10.0f;
+			meshVertex_t &v		 = mesh.vertices[ face * 4 + j ];
+			v					 = meshVertex_t( );
+			v.xyz[ 0 ]			 = corners[ corner ][ 0 ] * scale;
+			v.xyz[ 1 ]			 = corners[ corner ][ 1 ] * scale;
+			v.xyz[ 2 ]			 = 10 * scale;
+		}
+		const int indices[ 6 ] = { 0, 1, 2, 0, 2, 3 };
+		for ( int j = 0; j < 6; ++j ) {
+			mesh.indices[ face * 6 + j ] = face * 4 + indices[ j ];
+		}
+	}
+	fixtureBeam_t beam;
+	uint64_t	  work = 1024;
+	Check( BuildFixtureBeam( mesh, limits, work, beam ) && beam.planeResidual < 0.0001f &&
+			   fabsf( beam.projector.direction[ 2 ] - 1 ) < 0.0001f &&
+			   fabsf( beam.projector.nearDepth - 11 ) < 0.0001f && fabsf( beam.projector.farDepth - 100 ) < 0.0001f,
+		   "fixture shell did not recover its apex, axis and near aperture" );
+	for ( int vertex = 0; vertex < mesh.vertices.Num( ); ++vertex ) {
+		meshVertex_t &v = mesh.vertices[ vertex ];
+		const float	  x = v.xyz[ 0 ];
+		v.xyz[ 0 ]		= v.xyz[ 2 ] + 100;
+		v.xyz[ 2 ]		= -x + 50;
+	}
+	Check( BuildFixtureBeam( mesh, limits, work, beam ) && fabsf( beam.projector.direction[ 0 ] - 1 ) < 0.0001f &&
+			   fabsf( beam.projector.origin[ 0 ] - 100 ) < 0.0001f &&
+			   fabsf( beam.projector.origin[ 2 ] - 50 ) < 0.0001f,
+		   "fixture fitting lost a rotated and translated pose" );
+	work = 63;
+	Check( !BuildFixtureBeam( mesh, limits, work, beam ), "fixture fitting ignored exhausted work" );
+	work			  = 1024;
+	mesh.indices[ 0 ] = 100;
+	Check( !BuildFixtureBeam( mesh, limits, work, beam ), "fixture fitting accepted an invalid vertex index" );
+	mesh.indices[ 0 ]  = 0;
+	limits.memoryLimit = 1;
+	Check( !BuildFixtureBeam( mesh, limits, work, beam ), "fixture fitting ignored its memory budget" );
+	limits			 = bspSettings_t( );
+	int cancellation = 1;
+	limits.cancelled = Cancel;
+	limits.context	 = &cancellation;
+	Check( !BuildFixtureBeam( mesh, limits, work, beam ), "fixture fitting ignored cancellation" );
 }
 
 static void TestSurfaceLightHousing( ) {
@@ -7772,6 +7947,10 @@ int main( int argc, char **argv ) {
 	TestProcVolume( );
 	TestSurfaceLightSettings( );
 	TestSurfaceLightHousing( );
+	TestFixtureBeam( );
+	TestModelLightProfile( );
+	TestMapLightRemovalTable( );
+	TestModelFixtureLens( );
 	TestProjectorAreaSides( );
 	TestProjectorSourceWalls( );
 	TestWorldTriangleOcclusion( );

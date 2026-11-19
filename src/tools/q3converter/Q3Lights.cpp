@@ -216,6 +216,112 @@ bool DecodeAmbientLight( const entityView_t &source, const bspModel_t &world, am
 	return true;
 }
 
+const modelLightSettings_t *FindModelLightSettings( const char *sourceModel ) {
+	// lightfaces: rgbGen wave sin 0.5 0.005 0 50 (shaders/models.shader).
+	// Authored relative modulation is one percent; enhance it to five percent at the same 50 Hz.
+	static const modelLightSettings_t fixtures[] = { { "models/map_objects/cairn/floorlight.md3",
+													   "models/map_objects/imp_mine/minelamp_on.tga",
+													   "models/map_objects/cairn/lightfaces",
+													   2,
+													   256,
+													   1024,
+													   30,
+													   1,
+													   { 1, 1, 1 },
+													   true,
+													   50,
+													   0.05f,
+													   0,
+													   "models/map_objects/cairn/lightfacesglow",
+													   1.0f,
+													   1.0f,
+													   0.1f },
+													 { "models/map_objects/cairn/light.md3",
+													   "models/map_objects/imp_mine/minelamp_on.tga",
+													   "models/map_objects/cairn/lightfaces",
+													   2,
+													   256,
+													   1024,
+													   30,
+													   1,
+													   { 1, 1, 1 },
+													   true,
+													   50,
+													   0.05f,
+													   0,
+													   "models/map_objects/cairn/lightfacesglow",
+													   1.0f,
+													   1.0f,
+													   0.15f } };
+
+	if ( sourceModel == NULL ) {
+		return NULL;
+	}
+	for ( const modelLightSettings_t &fixture : fixtures ) {
+		if ( idStr::Icmp( sourceModel, fixture.sourceModel ) == 0 ) {
+			return &fixture;
+		}
+	}
+	return NULL;
+}
+
+const mapLightRemovalSettings_t *FindMapLightRemovals( const char *title, const char *map ) {
+	static const mapLightRemoval_t kejimPost[] = {
+		{ 942, 261, "doorlight1", "Authored doorway spot duplicates the masked wall-fixture heads" },
+		{ 943, 261, "doorlight2", "Authored doorway spot duplicates the masked wall-fixture heads" } };
+	static const mapLightRemovalSettings_t maps[] = {
+		{ "jk2", "kejim_post", "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48", kejimPost,
+		  sizeof( kejimPost ) / sizeof( kejimPost[ 0 ] ) } };
+	if ( title == NULL || map == NULL ) {
+		return NULL;
+	}
+	for ( const mapLightRemovalSettings_t &settings : maps ) {
+		if ( idStr::Icmp( title, settings.title ) == 0 && idStr::Icmp( map, settings.map ) == 0 ) {
+			return &settings;
+		}
+	}
+	return NULL;
+}
+
+float ModelLightPulse( const modelLightSettings_t &settings, float seconds ) {
+	return 1 + settings.pulseFraction * sinf( 6.28318530718f * ( settings.pulsePhase + seconds * settings.pulseHz ) );
+}
+
+bool ApplyModelLightSettings( const modelLightSettings_t &settings, lightProjector_t &spot ) {
+	if ( !bspView_t::FloatIsFinite( settings.range ) || settings.range <= spot.nearDepth ||
+		 !bspView_t::FloatIsFinite( settings.halfAngleDegrees ) || settings.halfAngleDegrees <= 0 ||
+		 settings.halfAngleDegrees >= 85 || !bspView_t::FloatIsFinite( settings.intensity ) || settings.intensity < 0 ||
+		 !bspView_t::FloatIsFinite( settings.pulseHz ) || settings.pulseHz < 0 ||
+		 !bspView_t::FloatIsFinite( settings.pulseFraction ) || settings.pulseFraction < 0 ||
+		 settings.pulseFraction > 1 || !bspView_t::FloatIsFinite( settings.pulsePhase ) || !( spot.targetDepth > 0 ) ) {
+		return false;
+	}
+	lightProjector_t adjusted	 = spot;
+	const double	 extent		 = spot.targetDepth * tan( settings.halfAngleDegrees * 0.017453292519943295 );
+	double			 rightLength = 0;
+	double			 upLength	 = 0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		rightLength += double( spot.right[ axis ] ) * spot.right[ axis ];
+		upLength += double( spot.up[ axis ] ) * spot.up[ axis ];
+	}
+	rightLength = sqrt( rightLength );
+	upLength	= sqrt( upLength );
+	if ( !( rightLength > 0 && upLength > 0 ) ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( !bspView_t::FloatIsFinite( settings.color[ axis ] ) || settings.color[ axis ] < 0 ) {
+			return false;
+		}
+		adjusted.right[ axis ] *= float( extent / rightLength );
+		adjusted.up[ axis ] *= float( extent / upLength );
+		adjusted.end[ axis ] = adjusted.direction[ axis ] * settings.range;
+	}
+	adjusted.farDepth = settings.range;
+	spot			  = adjusted;
+	return true;
+}
+
 const surfaceLightSettings_t &FindSurfaceLightSettings( const char *sourceMaterial ) {
 	static const surfaceLightSettings_t defaultSettings = { NULL, 30.0f, { } };
 	static const surfaceLightSettings_t fixtures[]		= { { "textures/kejim/flatwhite",
@@ -334,6 +440,385 @@ bool WidenSurfaceLightProjector( mapSurfaceLight_t &light, float spreadDegrees )
 	spot.farDepth -= float( apexShift );
 	light.apexOffset -= float( apexShift );
 	return true;
+}
+
+static double FixtureLengthSquared( const float point[ 3 ], const float origin[ 3 ] ) {
+	double length = 0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const double delta = double( point[ axis ] ) - origin[ axis ];
+		length += delta * delta;
+	}
+	return length;
+}
+
+static float NormalizeFixtureAxis( float axis[ 3 ] ) {
+	const double length = sqrt( ProjectorDot( axis, axis ) );
+	if ( length > 0 ) {
+		for ( int component = 0; component < 3; ++component ) {
+			axis[ component ] = float( axis[ component ] / length );
+		}
+	}
+	return float( length );
+}
+
+bool BuildFixtureBeam( const surfaceMesh_t &mesh, const bspSettings_t &limits, uint64_t &work, fixtureBeam_t &out,
+					   float maximumResidualFraction ) {
+	if ( !bspView_t::FloatIsFinite( maximumResidualFraction ) || maximumResidualFraction <= 0 ||
+		 maximumResidualFraction > .25f || mesh.vertices.Num( ) != 16 || mesh.indices.Num( ) != 24 ||
+		 uint64_t( mesh.vertices.Num( ) ) * sizeof( meshVertex_t ) > limits.memoryLimit || work < 64 ||
+		 ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+		return false;
+	}
+	work -= 64;
+	float corners[ 8 ][ 3 ];
+	int	  count = 0;
+	for ( int index = 0; index < mesh.vertices.Num( ); ++index ) {
+		const meshVertex_t &vertex = mesh.vertices[ index ];
+		const float		   *point  = vertex.xyz;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			if ( !bspView_t::FloatIsFinite( point[ axis ] ) ) {
+				return false;
+			}
+		}
+		int found = 0;
+		while ( found < count && FixtureLengthSquared( corners[ found ], point ) > 0.000001f ) {
+			++found;
+		}
+		if ( found == count ) {
+			if ( count == 8 ) {
+				return false;
+			}
+			memcpy( corners[ count++ ], point, sizeof( corners[ 0 ] ) );
+		}
+	}
+	if ( count != 8 ) {
+		return false;
+	}
+	double equations[ 3 ][ 4 ] = { };
+	float  normals[ 4 ][ 3 ];
+	double distances[ 4 ];
+	for ( int face = 0; face < 4; ++face ) {
+		float triangle[ 3 ][ 3 ];
+		for ( int j = 0; j < 6; ++j ) {
+			const int index = mesh.indices[ face * 6 + j ];
+			if ( index < 0 || index >= mesh.vertices.Num( ) ) {
+				return false;
+			}
+			if ( j < 3 ) {
+				const meshVertex_t &vertex = mesh.vertices[ index ];
+				memcpy( triangle[ j ], vertex.xyz, sizeof( triangle[ j ] ) );
+			}
+		}
+		for ( int k = 0; k < 3; ++k ) {
+			const int next = ( k + 1 ) % 3;
+			const int last = ( k + 2 ) % 3;
+			normals[ face ][ k ] =
+				( triangle[ 1 ][ next ] - triangle[ 0 ][ next ] ) * ( triangle[ 2 ][ last ] - triangle[ 0 ][ last ] ) -
+				( triangle[ 1 ][ last ] - triangle[ 0 ][ last ] ) * ( triangle[ 2 ][ next ] - triangle[ 0 ][ next ] );
+		}
+		if ( NormalizeFixtureAxis( normals[ face ] ) < 0.0001f ) {
+			return false;
+		}
+		distances[ face ] = ProjectorDot( normals[ face ], triangle[ 0 ] );
+		for ( int row = 0; row < 3; ++row ) {
+			for ( int col = 0; col < 3; ++col ) {
+				equations[ row ][ col ] += double( normals[ face ][ row ] ) * normals[ face ][ col ];
+			}
+			equations[ row ][ 3 ] += normals[ face ][ row ] * distances[ face ];
+		}
+	}
+	for ( int col = 0; col < 3; ++col ) {
+		int pivot = col;
+		for ( int row = col + 1; row < 3; ++row ) {
+			if ( fabs( equations[ row ][ col ] ) > fabs( equations[ pivot ][ col ] ) ) {
+				pivot = row;
+			}
+		}
+		if ( fabs( equations[ pivot ][ col ] ) < 0.00000001 ) {
+			return false;
+		}
+		for ( int j = col; j < 4; ++j ) {
+			const double value		= equations[ col ][ j ];
+			equations[ col ][ j ]	= equations[ pivot ][ j ];
+			equations[ pivot ][ j ] = value;
+		}
+		const double divisor = equations[ col ][ col ];
+		for ( int j = col; j < 4; ++j ) {
+			equations[ col ][ j ] /= divisor;
+		}
+		for ( int row = 0; row < 3; ++row ) {
+			if ( row == col ) {
+				continue;
+			}
+			const double factor = equations[ row ][ col ];
+			for ( int j = col; j < 4; ++j ) {
+				equations[ row ][ j ] -= factor * equations[ col ][ j ];
+			}
+		}
+	}
+	const float apex[ 3 ] = { float( equations[ 0 ][ 3 ] ), float( equations[ 1 ][ 3 ] ),
+							  float( equations[ 2 ][ 3 ] ) };
+	for ( int i = 0; i < 8; ++i ) {
+		for ( int j = i + 1; j < 8; ++j ) {
+			if ( FixtureLengthSquared( corners[ j ], apex ) < FixtureLengthSquared( corners[ i ], apex ) ) {
+				float point[ 3 ];
+				memcpy( point, corners[ i ], sizeof( point ) );
+				memcpy( corners[ i ], corners[ j ], sizeof( point ) );
+				memcpy( corners[ j ], point, sizeof( point ) );
+			}
+		}
+	}
+	float direction[ 3 ];
+	for ( int k = 0; k < 3; ++k ) {
+		direction[ k ] =
+			( corners[ 0 ][ k ] + corners[ 1 ][ k ] + corners[ 2 ][ k ] + corners[ 3 ][ k ] ) * 0.25f - apex[ k ];
+	}
+	const float depth = NormalizeFixtureAxis( direction );
+	if ( depth <= 0.01f ) {
+		return false;
+	}
+	// The longest aperture edge supplies roll, independent of world axes.
+	float right[ 3 ]  = { };
+	float longestEdge = 0;
+	for ( int i = 1; i < 4; ++i ) {
+		float edge[ 3 ];
+		for ( int k = 0; k < 3; ++k ) {
+			edge[ k ] = corners[ i ][ k ] - corners[ 0 ][ k ];
+		}
+		const double axial = ProjectorDot( edge, direction );
+		for ( int k = 0; k < 3; ++k ) {
+			edge[ k ] -= float( direction[ k ] * axial );
+		}
+		if ( ProjectorDot( edge, edge ) > longestEdge ) {
+			longestEdge = ProjectorDot( edge, edge );
+		}
+	}
+	for ( int i = 1; i < 4; ++i ) {
+		float edge[ 3 ];
+		for ( int k = 0; k < 3; ++k ) {
+			edge[ k ] = corners[ i ][ k ] - corners[ 0 ][ k ];
+		}
+		const double axial = ProjectorDot( edge, direction );
+		for ( int k = 0; k < 3; ++k ) {
+			edge[ k ] -= float( direction[ k ] * axial );
+		}
+		if ( ProjectorDot( edge, edge ) < longestEdge && ProjectorDot( edge, edge ) > ProjectorDot( right, right ) ) {
+			memcpy( right, edge, sizeof( right ) );
+		}
+	}
+	if ( NormalizeFixtureAxis( right ) <= 0.01f ) {
+		return false;
+	}
+	float up[ 3 ];
+	for ( int k = 0; k < 3; ++k ) {
+		up[ k ] =
+			right[ ( k + 1 ) % 3 ] * direction[ ( k + 2 ) % 3 ] - right[ ( k + 2 ) % 3 ] * direction[ ( k + 1 ) % 3 ];
+	}
+	double lo[ 2 ]	 = { 1e30, 1e30 };
+	double hi[ 2 ]	 = { -1e30, -1e30 };
+	float  nearDepth = 0;
+	float  farDepth	 = 0;
+	for ( int i = 0; i < 8; ++i ) {
+		float delta[ 3 ];
+		for ( int k = 0; k < 3; ++k ) {
+			delta[ k ] = corners[ i ][ k ] - apex[ k ];
+		}
+		const double axial = ProjectorDot( delta, direction );
+		if ( axial <= 0.01 ) {
+			return false;
+		}
+		if ( i < 4 ) {
+			nearDepth = fmaxf( nearDepth, float( axial ) );
+		}
+		farDepth				= fmaxf( farDepth, float( axial ) );
+		const double slope[ 2 ] = { ProjectorDot( delta, right ) / axial, ProjectorDot( delta, up ) / axial };
+		for ( int j = 0; j < 2; ++j ) {
+			lo[ j ] = fmin( lo[ j ], slope[ j ] );
+			hi[ j ] = fmax( hi[ j ], slope[ j ] );
+		}
+	}
+	fixtureBeam_t candidate;
+	double		  residual = 0;
+	for ( int face = 0; face < 4; ++face ) {
+		const double error = ProjectorDot( normals[ face ], apex ) - distances[ face ];
+		residual += error * error;
+	}
+	candidate.planeResidual = float( sqrt( residual / 4 ) );
+	if ( candidate.planeResidual > depth * maximumResidualFraction || nearDepth + 1 >= farDepth ) {
+		return false;
+	}
+	candidate.projector.nearDepth	= nearDepth + 1;
+	candidate.projector.targetDepth = depth;
+	candidate.projector.farDepth	= farDepth;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		candidate.projector.origin[ axis ]	  = apex[ axis ];
+		candidate.projector.direction[ axis ] = direction[ axis ];
+		candidate.projector.target[ axis ] =
+			float( depth * ( direction[ axis ] + right[ axis ] * ( hi[ 0 ] + lo[ 0 ] ) * 0.5 +
+							 up[ axis ] * ( hi[ 1 ] + lo[ 1 ] ) * 0.5 ) );
+		candidate.projector.right[ axis ] = float( depth * right[ axis ] * ( hi[ 0 ] - lo[ 0 ] ) * 0.5 );
+		candidate.projector.up[ axis ]	  = float( depth * up[ axis ] * ( hi[ 1 ] - lo[ 1 ] ) * 0.5 );
+		candidate.projector.start[ axis ] = direction[ axis ] * candidate.projector.nearDepth;
+		candidate.projector.end[ axis ]	  = direction[ axis ] * farDepth;
+	}
+	out = candidate;
+	return true;
+}
+
+static bool FixtureMaterialMatches( const char *material, const char *expected ) {
+	if ( material == NULL || expected == NULL || strlen( material ) >= 512 || strlen( expected ) >= 512 ) {
+		return false;
+	}
+	char first[ 512 ];
+	char second[ 512 ];
+	memcpy( first, material, strlen( material ) + 1 );
+	memcpy( second, expected, strlen( expected ) + 1 );
+	char *extension = strrchr( first, '.' );
+	if ( extension != NULL && strchr( extension, '/' ) == NULL ) {
+		*extension = 0;
+	}
+	extension = strrchr( second, '.' );
+	if ( extension != NULL && strchr( extension, '/' ) == NULL ) {
+		*extension = 0;
+	}
+	return idStr::Icmp( first, second ) == 0;
+}
+
+bool PlaceModelFixtureEmitter( const idList<surfaceMesh_t> &meshes, const modelLightSettings_t &settings,
+							   const bspSettings_t &limits, uint64_t &work, lightProjector_t &spot,
+							   fixtureLens_t &out ) {
+	if ( !bspView_t::FloatIsFinite( settings.emitterClearance ) || settings.emitterClearance <= 0 ||
+		 !( spot.targetDepth > 0 ) ) {
+		return false;
+	}
+	fixtureLens_t lens;
+	double		  nearest = 1e30;
+	double		  advance = 0;
+	for ( int m = 0; m < meshes.Num( ); ++m ) {
+		const surfaceMesh_t &mesh = meshes[ m ];
+		if ( FixtureMaterialMatches( mesh.shader.name, settings.beamMaterial ) ) {
+			continue;
+		}
+		float center[ 3 ] = { };
+		for ( int v = 0; v < mesh.vertices.Num( ); ++v ) {
+			if ( work == 0 || ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+				return false;
+			}
+			--work;
+			double depth = 0;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				const float coordinate = mesh.vertices[ v ].xyz[ axis ];
+				if ( !bspView_t::FloatIsFinite( coordinate ) ) {
+					return false;
+				}
+				center[ axis ] += coordinate / mesh.vertices.Num( );
+				depth += ( double( coordinate ) - spot.origin[ axis ] ) * spot.direction[ axis ];
+			}
+			advance = fmax( advance, depth );
+		}
+		if ( mesh.vertices.Num( ) > 0 && FixtureMaterialMatches( mesh.shader.name, settings.glowMaterial ) ) {
+			double distance = 0;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				const double delta = center[ axis ] - spot.origin[ axis ] - spot.start[ axis ];
+				distance += delta * delta;
+			}
+			if ( distance < nearest ) {
+				nearest	  = distance;
+				lens.mesh = m;
+			}
+		}
+	}
+	if ( lens.mesh < 0 || !( advance + settings.emitterClearance < settings.range ) ) {
+		return false;
+	}
+	lens.tangent			 = float( tan( settings.halfAngleDegrees * 0.017453292519943295 ) );
+	lens.emitterAdvance		 = float( advance + settings.emitterClearance );
+	const double rightLength = sqrt( ProjectorDot( spot.right, spot.right ) );
+	const double upLength	 = sqrt( ProjectorDot( spot.up, spot.up ) );
+	if ( !( rightLength > 0 && upLength > 0 && lens.tangent > 0 ) ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		lens.right[ axis ] = float( spot.right[ axis ] / rightLength );
+		lens.up[ axis ]	   = float( spot.up[ axis ] / upLength );
+	}
+	for ( int axis = 0; axis < 2; ++axis ) {
+		lens.minimum[ axis ] = FLT_MAX;
+		lens.maximum[ axis ] = -FLT_MAX;
+	}
+	const surfaceMesh_t &mesh = meshes[ lens.mesh ];
+	for ( int v = 0; v < mesh.vertices.Num( ); ++v ) {
+		const double point[ 2 ] = { ProjectorDot( mesh.vertices[ v ].xyz, lens.right ),
+									ProjectorDot( mesh.vertices[ v ].xyz, lens.up ) };
+		for ( int axis = 0; axis < 2; ++axis ) {
+			lens.minimum[ axis ] = fminf( lens.minimum[ axis ], float( point[ axis ] ) );
+			lens.maximum[ axis ] = fmaxf( lens.maximum[ axis ], float( point[ axis ] ) );
+		}
+	}
+	if ( lens.maximum[ 0 ] - lens.minimum[ 0 ] < .01f || lens.maximum[ 1 ] - lens.minimum[ 1 ] < .01f ) {
+		return false;
+	}
+	lightProjector_t placed = spot;
+	placed.nearDepth		= settings.emitterClearance;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		placed.origin[ axis ] += spot.direction[ axis ] * lens.emitterAdvance;
+		placed.start[ axis ]  = spot.direction[ axis ] * placed.nearDepth;
+		placed.target[ axis ] = spot.direction[ axis ] * placed.targetDepth;
+	}
+	spot = placed;
+	out	 = lens;
+	return true;
+}
+
+bool FixtureLensUv( const surfaceMesh_t &mesh, const fixtureLens_t &lens, const lightProjector_t &spot, float s,
+					float t, float uv[ 2 ] ) {
+	float ray[ 3 ];
+	for ( int axis = 0; axis < 3; ++axis ) {
+		ray[ axis ] = spot.target[ axis ] + ( 2 * s - 1 ) * spot.right[ axis ] + ( 2 * t - 1 ) * spot.up[ axis ];
+	}
+	const double depth = ProjectorDot( ray, spot.direction ) * lens.tangent;
+	if ( !( depth > .00001 ) ) {
+		return false;
+	}
+	const double position[ 2 ] = {
+		.5 * ( lens.minimum[ 0 ] + lens.maximum[ 0 ] ) +
+			ProjectorDot( ray, lens.right ) / depth * .5 * ( lens.maximum[ 0 ] - lens.minimum[ 0 ] ),
+		.5 * ( lens.minimum[ 1 ] + lens.maximum[ 1 ] ) +
+			ProjectorDot( ray, lens.up ) / depth * .5 * ( lens.maximum[ 1 ] - lens.minimum[ 1 ] ) };
+	for ( int i = 0; i + 2 < mesh.indices.Num( ); i += 3 ) {
+		double points[ 3 ][ 2 ];
+		for ( int j = 0; j < 3; ++j ) {
+			const int index = mesh.indices[ i + j ];
+			if ( index < 0 || index >= mesh.vertices.Num( ) ) {
+				return false;
+			}
+			points[ j ][ 0 ] = ProjectorDot( mesh.vertices[ index ].xyz, lens.right );
+			points[ j ][ 1 ] = ProjectorDot( mesh.vertices[ index ].xyz, lens.up );
+		}
+		const double determinant = ( points[ 1 ][ 1 ] - points[ 2 ][ 1 ] ) * ( points[ 0 ][ 0 ] - points[ 2 ][ 0 ] ) +
+								   ( points[ 2 ][ 0 ] - points[ 1 ][ 0 ] ) * ( points[ 0 ][ 1 ] - points[ 2 ][ 1 ] );
+		if ( fabs( determinant ) < 1e-10 ) {
+			continue;
+		}
+		const double weights[ 3 ] = {
+			( ( points[ 1 ][ 1 ] - points[ 2 ][ 1 ] ) * ( position[ 0 ] - points[ 2 ][ 0 ] ) +
+			  ( points[ 2 ][ 0 ] - points[ 1 ][ 0 ] ) * ( position[ 1 ] - points[ 2 ][ 1 ] ) ) /
+				determinant,
+			( ( points[ 2 ][ 1 ] - points[ 0 ][ 1 ] ) * ( position[ 0 ] - points[ 2 ][ 0 ] ) +
+			  ( points[ 0 ][ 0 ] - points[ 2 ][ 0 ] ) * ( position[ 1 ] - points[ 2 ][ 1 ] ) ) /
+				determinant,
+			0 };
+		if ( weights[ 0 ] >= -.00001 && weights[ 1 ] >= -.00001 && weights[ 0 ] + weights[ 1 ] <= 1.00001 ) {
+			for ( int axis = 0; axis < 2; ++axis ) {
+				uv[ axis ] =
+					float( weights[ 0 ] * mesh.vertices[ mesh.indices[ i ] ].st[ axis ] +
+						   weights[ 1 ] * mesh.vertices[ mesh.indices[ i + 1 ] ].st[ axis ] +
+						   ( 1 - weights[ 0 ] - weights[ 1 ] ) * mesh.vertices[ mesh.indices[ i + 2 ] ].st[ axis ] );
+			}
+			return true;
+		}
+	}
+	return false;
 }
 
 bool ClearSurfaceLightHousing( mapSurfaceLight_t &light ) {

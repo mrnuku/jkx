@@ -8822,3 +8822,85 @@ geometry, collision and navigation. Matched corridor views retain floor lighting
 and remove bright housing rims. The 14-area grid was held fixed for comparison;
 no new bake, performance gate or campaign qualification is claimed. See
 `q3-converter-retained-lights.md` for validation. Experimental fixture work remains separate.
+
+JKX enhancement (experimental), JKX-02/JKX-05 model-fixture lighting follow-up: native fixture refresh derives
+floorlight projectors from transformed model beam shells and source-attenuation
+distance. Kejim Post converts three retained point lights into six heads (28
+retained spotlights, plus 405 unchanged surface projectors). Matching native
+shadows and the 4729-probe grid are regenerated in the stable staging tree;
+source gameplay, collision and navigation are preserved. Supporting evidence
+and approximation limits are in `q3-converter-retained-lights.md`. This does not
+close campaign parity or lighting/performance quality gates; changes are uncommitted.
+
+
+JKX enhancement, JKX-02/JKX-05: model-fixture lighting now uses a shared per-model
+profile rather than source-point exposure matching. Floorlight instances share
+range, spread, color, intensity, shadows and a lens-derived 50 Hz / 1% native
+material pulse. Three Post fixtures refresh to six heads with matching native
+shadows; unchanged campaign geometry/scripts and direct-light captures are
+checked. The prior grid is held fixed; indirect relighting and visual tuning
+remain open. See `q3-converter-retained-lights.md`. Changes remain uncommitted.
+
+
+JKX-02/JKX-05 first-person shadow regression: restore the SDK player-shadow
+control and scope receiver suppression to dedicated view-weapon materials.
+Twenty declarations refreshed in place; world/NPC materials and lighting/grid
+assets unchanged. Native checks and matched first/third-person Kejim captures
+pass; supporting evidence is in `q3-converter-native-materials.md`. Uncommitted.
+
+
+JKX enhancement, JKX-02/JKX-05 model fixtures: emitter placement clears solid
+housing, and native masks derive from the original lens image/UVs. Matched
+captures 85/87 no longer show the broad housing-shadow cutoff. Three fixtures,
+six heads, native tests/Release and fresh converter diagnostics checked. The
+existing grid is held fixed; a matching indirect rebake remains open. See
+`q3-converter-retained-lights.md`. Work remains uncommitted.
+
+
+JKX model-fixture enhancement: pulse strength increased to +/-5% at 50 Hz,
+with unchanged mean brightness and projection geometry. Current runtime and
+converter profile match; native checks pass. Changes remain uncommitted.
+
+
+JKX enhancement, JKX-02/JKX-05: wall-mounted Cairn twin-head models now share
+the model-fixture mask/clearance/pulse path with their own tuning row. All five
+Post instances replace their five point sources with ten heads; combined scene
+has eight fixtures/sixteen heads and matching native shadows. Installed JK2
+inventory records 54 wall fixtures across four maps. Only Post is refreshed;
+matching indirect rebake and the separate doorway hotspot remain open. See
+`q3-converter-retained-lights.md`; work remains uncommitted.
+
+
+JKX-02/JKX-05 current model-fixture grid: wall/standing brightness confirmed
+identical without direction changes. Fresh Post bake completed and replaced the
+prior grid: 14 areas, 4729 total / 2335 valid probes, 64.76 seconds. A fresh native
+load confirms 14/14 areas. The previously pending matching fixture rebake is
+complete; the separate doorway hotspot persists and remains open. Evidence and
+artifact hashes are in `q3-converter-retained-lights.md`. No commit requested.
+
+
+JKX-02/JKX-05 fixture association finding: the doorway hotspot is isolated to
+retained authored spots 942/943, which remain beside the new masked heads after
+point 716 replacement. Single-light volumes and pair-off captures confirm the
+cause. Correct association of existing authored head lights remains open;
+geometry/bounds evidence is in `q3-converter-retained-lights.md`. No lighting
+output changes were made by this investigation.
+
+
+JKX-02/JKX-05 fixture association audit: all 113 installed supported JK2 fixtures
+checked before changing policy. Seven of 54 wall fixtures have resolved authored
+spot pairs; two further wall cases have missing BSP targets. None of 59 standing
+fixtures has nearby authored spots. Post duplicates are confined to fixture 261
+(942/943); the other seven Post fixtures have no equivalent pair. Supporting
+source evidence is in `q3-converter-retained-lights.md`; replacement policy and
+runtime assets remain unchanged by this audit.
+
+
+JKX-02/JKX-05 explicit map-light removal table implemented: the user-approved
+`jk2/kejim_post` entries remove source spots 942/943 only after validating the
+pinned BSP, expected source targets and replacement fixture 261. Native refresh
+reports exactly two removals and retains all 16 masked heads. Shadows and the
+14-area grid were rebuilt; the matched doorway capture confirms the duplicate
+bright patch is gone, with overall doorway lighting still dark. Native tests
+and fresh converter diagnostics pass. Evidence is in
+`q3-converter-retained-lights.md`; changes remain uncommitted and unstaged.
