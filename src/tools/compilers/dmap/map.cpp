@@ -251,46 +251,6 @@ static bool RemoveDuplicateBrushPlanes( uBrush_t * b ) {
 	return true;
 }
 
-// Q3Raven collision hulls can carry almost coplanar bevels. When their
-// separation stays below dmap's plane tolerance over the entire brush, using
-// both planes can create an oversized opaque fragment during BSP filtering.
-static bool IsRedundantQ3RavenBrushPlane( const idPlane &plane, const idBounds &bounds, const uBrush_t &brush ) {
-	for ( int side = 0; side < brush.numsides; ++side ) {
-		const idPlane &other = dmapGlobals.mapPlanes[ brush.sides[ side ].planenum ];
-		if ( plane.Normal( ) * other.Normal( ) < 0.999999f ) {
-			continue;
-		}
-		double minimum = double( plane[ 3 ] ) - other[ 3 ];
-		double maximum = minimum;
-		for ( int axis = 0; axis < 3; ++axis ) {
-			const double delta = double( plane[ axis ] ) - other[ axis ];
-			minimum += delta * bounds[ delta < 0 ? 1 : 0 ][ axis ];
-			maximum += delta * bounds[ delta < 0 ? 0 : 1 ][ axis ];
-		}
-		if ( minimum > -DIST_EPSILON && maximum < DIST_EPSILON ) {
-			return true;
-		}
-	}
-	return false;
-}
-
-static bool Q3RavenBrushAxialBounds( const idMapBrush &brush, idBounds &bounds ) {
-	bounds[ 0 ].Set( -idMath::INFINITY, -idMath::INFINITY, -idMath::INFINITY );
-	bounds[ 1 ].Set( idMath::INFINITY, idMath::INFINITY, idMath::INFINITY );
-	for ( int side = 0; side < brush.GetNumSides( ); ++side ) {
-		const idPlane &plane = brush.GetSide( side )->GetPlane( );
-		const int	   type	 = plane.Type( );
-		if ( type < PLANETYPE_NEGX ) {
-			bounds[ 1 ][ type ] = Min( bounds[ 1 ][ type ], plane.Dist( ) );
-		} else if ( type < PLANETYPE_TRUEAXIAL ) {
-			const int axis		= type - PLANETYPE_NEGX;
-			bounds[ 0 ][ axis ] = Max( bounds[ 0 ][ axis ], -plane.Dist( ) );
-		}
-	}
-	return bounds[ 0 ].x >= MIN_WORLD_COORD && bounds[ 0 ].y >= MIN_WORLD_COORD && bounds[ 0 ].z >= MIN_WORLD_COORD &&
-		   bounds[ 1 ].x <= MAX_WORLD_COORD && bounds[ 1 ].y <= MAX_WORLD_COORD && bounds[ 1 ].z <= MAX_WORLD_COORD &&
-		   bounds[ 0 ].x < bounds[ 1 ].x && bounds[ 0 ].y < bounds[ 1 ].y && bounds[ 0 ].z < bounds[ 1 ].z;
-}
 
 /*
 =================
@@ -306,21 +266,13 @@ static void ParseBrush( const idMapBrush *mapBrush, int primitiveNum ) {
 
 	buildBrush->entitynum = dmapGlobals.num_entities-1;
 	buildBrush->brushnum = entityPrimitive;
-	idBounds   axialBounds;
-	const bool q3RavenBrush = buildBrush->entitynum == 0 &&
-							  uEntity->mapEntity->epairs.FindKey( "q3_source_model" ) != NULL &&
-							  Q3RavenBrushAxialBounds( *mapBrush, axialBounds );
-	buildBrush->numsides	= 0;
-	for ( i = 0; i < mapBrush->GetNumSides( ); ++i ) {
-		ms					 = mapBrush->GetSide( i );
-		const idPlane &plane = ms->GetPlane( );
-		if ( q3RavenBrush && plane.Type( ) >= PLANETYPE_TRUEAXIAL &&
-			 IsRedundantQ3RavenBrushPlane( plane, axialBounds, *buildBrush ) ) {
-			continue;
-		}
-		s = &buildBrush->sides[ buildBrush->numsides++ ];
+	buildBrush->numsides  = mapBrush->GetNumSides( );
+	for ( i = 0; i < mapBrush->GetNumSides( ); i++ ) {
+		s  = &buildBrush->sides[ i ];
+		ms = mapBrush->GetSide( i );
+
 		memset( s, 0, sizeof( *s ) );
-		s->planenum = FindFloatPlane( plane, &fixedDegeneracies );
+		s->planenum = FindFloatPlane( ms->GetPlane( ), &fixedDegeneracies );
 		s->material = declManager->FindMaterial( ms->GetMaterial() );
 		ms->GetTextureVectors( s->texVec.v );
 		// remove any integral shift, which will help with grouping

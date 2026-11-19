@@ -1268,3 +1268,9 @@ introduced by feffaefa1. Restricting removal to planes whose signed
 difference is nonpositive over the axial bounds still drops the trim.
 That candidate was discarded. The bevel filter stays active while a fix
 that preserves both doorways is unresolved.
+
+The bevel filter was subsequently reverted. The staged Release compile restored
+the exterior trim at #93 and kept 14 render areas and 24 portals. The rebaked
+grid loaded all 14 areas. The matched capture is
+`capture-93-bevel-reverted.png`. The two sloped-support walls addressed by the
+original filter were outside this validation.
