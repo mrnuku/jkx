@@ -204,6 +204,24 @@ struct surfaceLightSettings_t {
 	fixtureFlareSettings_t flare;
 };
 
+// Image-space emission only: dark housings remain black independently of face UV tiling.
+struct emissionMaskSettings_t {
+	const char *sourceMaterial;
+	const char *sourceImage;
+	float		blackLevel;
+	float		whiteLevel;
+	float		exponent;
+	float		blurSigma = 0; // Source-mask texels; zero disables smoothing.
+};
+
+const emissionMaskSettings_t *FindEmissionMaskSettings( const char *sourceMaterial );
+bool GenerateEmissionMask( idList<unsigned char> &rgba, int width, int height, const emissionMaskSettings_t &settings,
+						   const bspSettings_t &limits, uint64_t &work );
+// Bake repeated source UVs into a finite, black-bordered native projection.
+bool ComposeEmissionProjection( const idList<unsigned char> &mask, int maskWidth, int maskHeight,
+								idList<unsigned char> &ramp, int width, int height, const float uv[ 2 ][ 3 ],
+								const bspSettings_t &limits, uint64_t &work );
+
 const surfaceLightSettings_t &FindSurfaceLightSettings( const char *sourceMaterial );
 bool WidenSurfaceLightProjector( mapSurfaceLight_t &light, float spreadDegrees );
 bool ClearSurfaceLightHousing( mapSurfaceLight_t &light );

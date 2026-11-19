@@ -157,6 +157,116 @@ static bool ReadSourcePixels( assetSet_t &assets, const assetReference_t &refere
 	return decoded;
 }
 
+static bool ExportEmissionMask( const char *base, const char *material, const char *output, const char *rampName = NULL,
+								const float uv[ 2 ][ 3 ] = NULL ) {
+	const emissionMaskSettings_t *profile = FindEmissionMaskSettings( material );
+	char						  normalized[ 512 ];
+	if ( profile == NULL || !archiveView_t::Normalize( output, normalized ) || strcmp( output, normalized ) != 0 ||
+		 idStr::Cmpn( output, "textures/", 9 ) != 0 || !idStr( output ).CheckExtension( "tga" ) ||
+		 fileSystem->ReadFile( output, NULL ) >= 0 ||
+		 fileSystem->ReadFile( idStr( output ) + ".pending", NULL ) >= 0 ) {
+		common->Warning( "jkxQ3Convert: emission-mask requires a known profile and a new textures/*.tga output" );
+		return false;
+	}
+	materialSettings_t	  settings;
+	assetSet_t			  assets;
+	assetReference_t	  reference;
+	idList<unsigned char> encoded;
+	idList<byte>		  pixels;
+	int					  width		= 0;
+	int					  height	= 0;
+	uint64_t			  work		= settings.limits.maximumReferences;
+	uint64_t			  imageWork = work;
+	uint64_t			  peak		= 0;
+	if ( !OpenSources( base, assets, settings.limits ) || assets.MemoryBytes( ) >= settings.limits.memoryLimit ||
+		 !assets.Image( profile->sourceImage, reference ) ||
+		 !ReadSourcePixels( assets, reference, settings.limits.memoryLimit - assets.MemoryBytes( ), encoded, pixels,
+							width, height, work, peak, imageWork, settings ) ||
+		 width <= 0 || height <= 0 || width > 65535 || height > 65535 ) {
+		return false;
+	}
+	work					  = Min( work, imageWork );
+	bspSettings_t  maskLimits = settings.limits;
+	const uint64_t held		  = assets.MemoryBytes( ) + encoded.NumAllocated( );
+	if ( held >= maskLimits.memoryLimit ) {
+		return false;
+	}
+	maskLimits.memoryLimit -= size_t( held );
+	if ( !GenerateEmissionMask( pixels, width, height, *profile, maskLimits, work ) ) {
+		common->Warning( "jkxQ3Convert: emission mask generation failed or exhausted its budget" );
+		return false;
+	}
+	if ( rampName != NULL ) {
+		if ( !archiveView_t::Normalize( rampName, normalized ) || strcmp( rampName, normalized ) != 0 ||
+			 !idStr( rampName ).CheckExtension( "tga" ) ) {
+			return false;
+		}
+		idFileLocal input( fileSystem->OpenFileRead( rampName, false ) );
+		if ( static_cast<idFile *>( input ) == NULL || input->Length( ) <= 0 || input->Length( ) > 64 * 1024 * 1024 ) {
+			return false;
+		}
+		const uint64_t imageHeld = held + pixels.NumAllocated( ) + input->Length( );
+		if ( imageHeld >= settings.limits.memoryLimit ) {
+			return false;
+		}
+		idList<byte> encodedRamp;
+		encodedRamp.SetNum( input->Length( ) );
+		if ( input->Read( encodedRamp.Ptr( ), encodedRamp.Num( ) ) != encodedRamp.Num( ) ) {
+			return false;
+		}
+		imageDecodeSettings_t decode;
+		decode.memoryLimit = size_t( settings.limits.memoryLimit - imageHeld );
+		decode.maximumWork = work;
+		decode.cancelled   = settings.limits.cancelled;
+		decode.context	   = settings.limits.context;
+		imageDecodeDiagnostic_t diagnostic;
+		idList<byte>			ramp;
+		int						rampWidth  = 0;
+		int						rampHeight = 0;
+		if ( !R_DecodeTgaMemory( encodedRamp.Ptr( ), encodedRamp.Num( ), ramp, rampWidth, rampHeight, decode,
+								 diagnostic ) ||
+			 diagnostic.work > work ) {
+			return false;
+		}
+		work -= diagnostic.work;
+		if ( held + encodedRamp.NumAllocated( ) >= settings.limits.memoryLimit ) {
+			return false;
+		}
+		maskLimits.memoryLimit = size_t( settings.limits.memoryLimit - held - encodedRamp.NumAllocated( ) );
+		if ( !ComposeEmissionProjection( pixels, width, height, ramp, rampWidth, rampHeight, uv, maskLimits, work ) ) {
+			return false;
+		}
+		pixels.Swap( ramp );
+		width  = rampWidth;
+		height = rampHeight;
+	}
+	byte header[ 18 ]	= { };
+	header[ 2 ]			= 2;
+	header[ 12 ]		= byte( width & 255 );
+	header[ 13 ]		= byte( width >> 8 );
+	header[ 14 ]		= byte( height & 255 );
+	header[ 15 ]		= byte( height >> 8 );
+	header[ 16 ]		= 32;
+	header[ 17 ]		= 40;
+	const idStr pending = idStr( output ) + ".pending";
+	bool		success;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		success = static_cast<idFile *>( file ) != NULL && file->Write( header, sizeof( header ) ) == sizeof( header );
+		// Grayscale RGB is also valid BGR; publish the whole image in one write.
+		success = success && file->Write( pixels.Ptr( ), pixels.Num( ) ) == pixels.Num( );
+		success = success && file->Sync( );
+	}
+	if ( !success || !fileSystem->PromoteFile( pending, output ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		return false;
+	}
+	common->Printf(
+		"jkxQ3Convert: emission mask %s: %dx%d, black <= %.3f, white >= %.3f, exponent %.3f, blur %.3f texels\n",
+		output, width, height, profile->blackLevel, profile->whiteLevel, profile->exponent, profile->blurSigma );
+	return true;
+}
+
 static bool ReadSkyImage( assetSet_t &assets, const assetReference_t &reference, uint64_t available,
 						  idList<unsigned char> &encoded, idList<byte> &pixels, int &edge, uint64_t &work,
 						  uint64_t &peak, uint64_t &imageWork, const materialSettings_t &settings ) {
@@ -20575,6 +20685,34 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 }
 
 void Convert_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) >= 2 && idStr::Icmp( args.Argv( 1 ), "emission-mask" ) == 0 ) {
+		if ( args.Argc( ) != 5 && args.Argc( ) != 7 ) {
+			common->Printf( "jkxQ3Convert emission-mask <retail-base> <source-material> <textures/output.tga> "
+							"[<finite-ramp.tga> \"uS uT uOffset vS vT vOffset\"]\n" );
+			return;
+		}
+		float uv[ 2 ][ 3 ] = { };
+		if ( args.Argc( ) == 7 ) {
+			idLexer lexer;
+			lexer.SetFlags( LEXFL_NOFATALERRORS );
+			lexer.LoadMemory( args.Argv( 6 ), int( strlen( args.Argv( 6 ) ) ), "emission projection UV" );
+			for ( int axis = 0; axis < 2; ++axis ) {
+				for ( int term = 0; term < 3; ++term ) {
+					uv[ axis ][ term ] = lexer.ParseFloat( );
+				}
+			}
+			idToken extra;
+			if ( lexer.HadError( ) || lexer.ReadToken( &extra ) ) {
+				common->Warning( "jkxQ3Convert: expected exactly six projection UV coefficients" );
+				return;
+			}
+		}
+		if ( !ExportEmissionMask( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ),
+								  args.Argc( ) == 7 ? args.Argv( 5 ) : NULL, uv ) ) {
+			common->Warning( "jkxQ3Convert: emission mask export failed; no completed output published" );
+		}
+		return;
+	}
 	if ( args.Argc( ) < 2 || idStr::Cmp( args.Argv( 1 ), "--namespace" ) != 0 ) {
 		ConvertWithNamespace( args );
 		return;

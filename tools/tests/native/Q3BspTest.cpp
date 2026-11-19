@@ -2839,6 +2839,136 @@ static void TestProcVolume( ) {
 		   "native PROC containment ignored cancellation" );
 }
 
+static bool CancelEmissionMask( void * ) {
+	return true;
+}
+
+static void TestEmissionMask( ) {
+	const emissionMaskSettings_t *profile = FindEmissionMaskSettings( "TEXTURES/IMPDETENTION/LIGHT_WHITE" );
+	Check( profile != NULL && FindEmissionMaskSettings( NULL ) == NULL &&
+			   FindEmissionMaskSettings( "textures/test/unprofiled" ) == NULL,
+		   "emission mask profile must select only the configured source material" );
+	if ( profile == NULL ) {
+		return;
+	}
+	emissionMaskSettings_t unfiltered = *profile;
+	unfiltered.blurSigma			  = 0;
+	idList<unsigned char> pixels;
+	pixels.SetNum( 6 * 4 );
+	const unsigned char levels[] = { 0, 80, 102, 115, 128, 255 };
+	for ( int i = 0; i < 6; ++i ) {
+		pixels[ i * 4 ]		= levels[ i ];
+		pixels[ i * 4 + 1 ] = levels[ i ];
+		pixels[ i * 4 + 2 ] = levels[ i ];
+		pixels[ i * 4 + 3 ] = 255;
+	}
+	bspSettings_t limits;
+	uint64_t	  work = 6;
+	Check( GenerateEmissionMask( pixels, 6, 1, unfiltered, limits, work ) && work == 0 && pixels[ 0 ] == 0 &&
+			   pixels[ 4 ] == 0 && pixels[ 8 ] == 0 && pixels[ 12 ] > 0 && pixels[ 12 ] < 255 && pixels[ 16 ] == 255 &&
+			   pixels[ 20 ] == 255,
+		   "mask must remove gray/black housings and retain a smooth white lens" );
+	work = 5;
+	Check( !GenerateEmissionMask( pixels, 6, 1, unfiltered, limits, work ) && work == 5,
+		   "mask generation accepted an insufficient work budget" );
+	work			   = 6;
+	limits.memoryLimit = 23;
+	Check( !GenerateEmissionMask( pixels, 6, 1, unfiltered, limits, work ), "mask ignored memory limit" );
+	limits			 = bspSettings_t( );
+	limits.cancelled = CancelEmissionMask;
+	Check( !GenerateEmissionMask( pixels, 6, 1, unfiltered, limits, work ) && work == 6, "mask ignored cancellation" );
+	limits						   = bspSettings_t( );
+	emissionMaskSettings_t invalid = *profile;
+	invalid.whiteLevel			   = invalid.blackLevel;
+	Check( !GenerateEmissionMask( pixels, 6, 1, invalid, limits, work ), "mask accepted a degenerate threshold range" );
+	pixels.SetNum( 3 );
+	Check( !GenerateEmissionMask( pixels, 6, 1, unfiltered, limits, work ), "mask accepted a malformed RGBA image" );
+}
+
+static void TestEmissionMaskSmoothing( ) {
+	emissionMaskSettings_t profile = *FindEmissionMaskSettings( "textures/impdetention/light_white" );
+	idList<unsigned char>  pixels;
+	pixels.SetNum( 7 * 5 * 4 );
+	memset( pixels.Ptr( ), 0, pixels.Num( ) );
+	for ( int i = 0; i < 35; ++i ) {
+		pixels[ i * 4 + 3 ] = 255;
+	}
+	pixels[ 14 * 4 ]	 = 255;
+	pixels[ 14 * 4 + 1 ] = 255;
+	pixels[ 14 * 4 + 2 ] = 255;
+	bspSettings_t limits;
+	uint64_t	  work = 10000;
+	Check( GenerateEmissionMask( pixels, 7, 5, profile, limits, work ) && pixels[ 14 * 4 ] > 0 &&
+			   pixels[ 14 * 4 ] < 255 && pixels[ 15 * 4 ] > 0 && pixels[ 15 * 4 ] == pixels[ 20 * 4 ],
+		   "Gaussian mask must soften edges symmetrically across the repeated tile seam" );
+	int energy = 0;
+	for ( int i = 0; i < 35; ++i ) {
+		energy += pixels[ i * 4 ];
+	}
+	Check( abs( energy - 255 ) <= 18, "normalized smoothing changed mask energy beyond byte rounding" );
+	memset( pixels.Ptr( ), 255, pixels.Num( ) );
+	work = 10000;
+	Check( GenerateEmissionMask( pixels, 7, 5, profile, limits, work ) && pixels[ 0 ] == 255 && pixels[ 136 ] == 255,
+		   "normalized Gaussian smoothing dimmed a constant white mask" );
+	work			   = 10000;
+	limits.memoryLimit = pixels.NumAllocated( ) + 35 * sizeof( float ) - 1;
+	Check( !GenerateEmissionMask( pixels, 7, 5, profile, limits, work ) && work == 10000,
+		   "smoothing failed to budget its scratch buffer" );
+	limits = bspSettings_t( );
+	work   = 35;
+	Check( !GenerateEmissionMask( pixels, 7, 5, profile, limits, work ) && work == 35,
+		   "smoothing failed to reserve filter work" );
+	work			  = 10000;
+	profile.blurSigma = 5;
+	Check( !GenerateEmissionMask( pixels, 7, 5, profile, limits, work ), "unbounded blur radius accepted" );
+}
+
+static void TestFiniteEmissionProjection( ) {
+	idList<unsigned char> mask;
+	mask.SetNum( 8 );
+	memset( mask.Ptr( ), 255, 4 );
+	memset( mask.Ptr( ) + 4, 0, 4 );
+	idList<unsigned char> ramp;
+	ramp.SetNum( 7 * 16 * 4 );
+	memset( ramp.Ptr( ), 128, ramp.Num( ) );
+	const float	  uv[ 2 ][ 3 ] = { { 1, 0, 0 }, { 0, 2, 0 } };
+	bspSettings_t limits;
+	uint64_t	  work = 7 * 16 * 5;
+	Check( ComposeEmissionProjection( mask, 1, 2, ramp, 7, 16, uv, limits, work ) && work == 0,
+		   "finite emission projection failed to compose a repeated shared mask" );
+	for ( int y = 0; y < 16; ++y ) {
+		for ( int x = 0; x < 7; ++x ) {
+			const int pixel = ( y * 7 + x ) * 4;
+			Check( ramp[ pixel ] <= 128, "mask composition amplified the original attenuation" );
+			if ( x == 0 || x == 6 || y == 0 || y == 15 ) {
+				Check( ramp[ pixel ] == 0 && ramp[ pixel + 1 ] == 0 && ramp[ pixel + 2 ] == 0,
+					   "finite projection leaked across its native texture border" );
+			}
+		}
+	}
+	Check( ramp[ ( 2 * 7 + 3 ) * 4 ] == ramp[ ( 10 * 7 + 3 ) * 4 ] &&
+			   ramp[ ( 2 * 7 + 3 ) * 4 ] > ramp[ ( 6 * 7 + 3 ) * 4 ],
+		   "finite projection lost the two authored repeated rows" );
+	work = 1;
+	Check( !ComposeEmissionProjection( mask, 1, 2, ramp, 7, 16, uv, limits, work ) && work == 1,
+		   "finite projection ignored its work budget" );
+	work			 = 10000;
+	limits.cancelled = CancelEmissionMask;
+	Check( !ComposeEmissionProjection( mask, 1, 2, ramp, 7, 16, uv, limits, work ) && work == 10000,
+		   "finite projection ignored cancellation" );
+	limits			   = bspSettings_t( );
+	limits.memoryLimit = 1;
+	Check( !ComposeEmissionProjection( mask, 1, 2, ramp, 7, 16, uv, limits, work ),
+		   "finite projection ignored resident image memory" );
+	limits					= bspSettings_t( );
+	float invalid[ 2 ][ 3 ] = { { 1, 0, 0 }, { 0, 2, 0 } };
+	invalid[ 1 ][ 2 ]		= 65537;
+	Check( !ComposeEmissionProjection( mask, 1, 2, ramp, 7, 16, invalid, limits, work ),
+		   "finite projection accepted an unbounded UV transform" );
+	Check( !ComposeEmissionProjection( mask, 1, 3, ramp, 7, 16, uv, limits, work ),
+		   "finite projection accepted malformed mask dimensions" );
+}
+
 static void TestSurfaceLightSettings( ) {
 	const surfaceLightSettings_t &defaults = FindSurfaceLightSettings( "textures/test/panel" );
 	const surfaceLightSettings_t &fixture  = FindSurfaceLightSettings( "TEXTURES/KEJIM/FLATWHITE" );
@@ -8012,6 +8142,9 @@ int main( int argc, char **argv ) {
 	TestProcAreas( );
 	TestProcVolume( );
 	TestSurfaceLightSettings( );
+	TestEmissionMask( );
+	TestEmissionMaskSmoothing( );
+	TestFiniteEmissionProjection( );
 	TestSurfaceLightHousing( );
 	TestFixtureBeam( );
 	TestModelLightProfile( );
