@@ -331,7 +331,20 @@ bool ApplyModelLightSettings( const modelLightSettings_t &settings, lightProject
 
 const emissionMaskSettings_t *FindEmissionMaskSettings( const char *sourceMaterial ) {
 	static const emissionMaskSettings_t profiles[] = {
-		{ "textures/impdetention/light_white", "textures/impdetention/light_white", 0.40f, 0.50f, 1.0f, 1.25f } };
+		{ "textures/impdetention/light_white", "textures/impdetention/light_white", 0.40f, 0.50f, 1.0f, 1.25f },
+		{ "textures/impdetention/light_blue", "textures/impdetention/light_blue", 0.45f, 0.65f, 1.0f, 1.25f, true },
+		{ "textures/impdetention/light_red", "textures/impdetention/light_red", 0.45f, 0.65f, 1.0f, 1.25f, true },
+		{ "textures/impdetention/doortrim01", "textures/impdetention/doortrim01", 0.42f, 0.70f, 1.0f, 1.25f },
+		{ "textures/doomgiver/light_whited", "textures/doomgiver/light_whited_glow", 0.35f, 0.60f, 1.0f, 1.25f, true,
+		  160 },
+		{ "textures/kejim/bluelights", "textures/kejim/bluelightsglow", 0.32f, 0.55f, 1.0f, 1.25f, true, 90 },
+		{ "textures/kejim/greenlights", "textures/kejim/greenlightsglow", 0.32f, 0.55f, 1.0f, 1.25f, true, 90 },
+		{ "textures/kejim/redlights", "textures/kejim/redlightsglow", 0.32f, 0.55f, 1.0f, 1.25f, true, 90 },
+		{ "textures/kejim/kej_lights", "textures/kejim/kej_lights_glow", 0.30f, 0.55f, 1.0f, 1.25f, true, 120, 2 },
+		{ "textures/kejim/lightpanel", "textures/kejim/lightpanelglow", 0.35f, 0.60f, 1.0f, 1.25f, true, 120, 2 },
+		{ "textures/kejim/lightpanel02", "textures/kejim/lightpanel02glow", 0.35f, 0.60f, 1.0f, 1.25f, true, 120, 2 },
+		{ "textures/kejim/strutlight", "textures/kejim/strutlightglow", 0.35f, 0.60f, 1.0f, 1.25f, true, 100, 2 },
+		{ "textures/imp_mine/lights1", "textures/imp_mine/lights1", 0.47f, 0.68f, 1.0f, 1.25f, true, 90 } };
 	if ( sourceMaterial != NULL ) {
 		for ( const emissionMaskSettings_t &profile : profiles ) {
 			if ( idStr::Icmp( sourceMaterial, profile.sourceMaterial ) == 0 ) {
@@ -343,7 +356,7 @@ const emissionMaskSettings_t *FindEmissionMaskSettings( const char *sourceMateri
 }
 
 bool GenerateEmissionMask( idList<unsigned char> &rgba, int width, int height, const emissionMaskSettings_t &settings,
-						   const bspSettings_t &limits, uint64_t &work ) {
+						   const bspSettings_t &limits, uint64_t &work, float tint[ 3 ] ) {
 	if ( width <= 0 || height <= 0 || uint64_t( width ) * height * 4 != uint64_t( rgba.Num( ) ) ||
 		 size_t( rgba.Num( ) ) > limits.memoryLimit || !bspView_t::FloatIsFinite( settings.blackLevel ) ||
 		 !bspView_t::FloatIsFinite( settings.whiteLevel ) || !bspView_t::FloatIsFinite( settings.exponent ) ||
@@ -359,21 +372,40 @@ bool GenerateEmissionMask( idList<unsigned char> &rgba, int width, int height, c
 											limits.memoryLimit ) ) {
 		return false;
 	}
+	uint64_t tintSum[ 3 ] = { };
 	for ( int i = 0; i < rgba.Num( ); i += 4 ) {
 		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
 			return false;
 		}
 		--work;
-		const float luminance = ( .2126f * rgba[ i ] + .7152f * rgba[ i + 1 ] + .0722f * rgba[ i + 2 ] ) / 255.0f;
-		const float level =
-			fminf( 1, fmaxf( 0, ( luminance - settings.blackLevel ) / ( settings.whiteLevel - settings.blackLevel ) ) );
+		// Saturated panels can be bright even when perceptual luminance is low.
+		const float levelSource =
+			( settings.usePeakChannel ? Max( rgba[ i ], Max( rgba[ i + 1 ], rgba[ i + 2 ] ) )
+									  : .2126f * rgba[ i ] + .7152f * rgba[ i + 1 ] + .0722f * rgba[ i + 2 ] ) /
+			255.0f;
+		const float level = fminf(
+			1, fmaxf( 0, ( levelSource - settings.blackLevel ) / ( settings.whiteLevel - settings.blackLevel ) ) );
 		const float			smooth = level * level * ( 3 - 2 * level );
 		const unsigned char value =
 			static_cast<unsigned char>( powf( smooth, settings.exponent ) * rgba[ i + 3 ] + .5f );
+		if ( tint != NULL ) {
+			for ( int channel = 0; channel < 3; ++channel ) {
+				tintSum[ channel ] += uint64_t( rgba[ i + channel ] ) * value;
+			}
+		}
 		rgba[ i ]	  = value;
 		rgba[ i + 1 ] = value;
 		rgba[ i + 2 ] = value;
 		rgba[ i + 3 ] = 255;
+	}
+	if ( tint != NULL ) {
+		const uint64_t brightest = Max( tintSum[ 0 ], Max( tintSum[ 1 ], tintSum[ 2 ] ) );
+		if ( brightest == 0 ) {
+			return false;
+		}
+		for ( int channel = 0; channel < 3; ++channel ) {
+			tint[ channel ] = float( double( tintSum[ channel ] ) / double( brightest ) );
+		}
 	}
 	if ( radius == 0 ) {
 		return true;
@@ -483,16 +515,20 @@ bool ComposeEmissionProjection( const idList<unsigned char> &mask, int maskWidth
 
 const surfaceLightSettings_t &FindSurfaceLightSettings( const char *sourceMaterial ) {
 	static const surfaceLightSettings_t defaultSettings = { NULL, 30.0f, { } };
-	static const surfaceLightSettings_t fixtures[]		= { { "textures/kejim/flatwhite",
-															  defaultSettings.projectorSpreadDegrees,
-															  { "fixture_flare", 8.0f, 0.25f, 0.875f, 4.0f, true } },
-															{ "textures/impdetention/light_white",
-															  defaultSettings.projectorSpreadDegrees,
-															  { },
-															  0.0f,
-															  0.65f,
-															  18.0f,
-															  0.40f } };
+	static const surfaceLightSettings_t fixtures[]		= {
+		{ "textures/kejim/flatwhite",
+		  defaultSettings.projectorSpreadDegrees,
+		  { "fixture_flare", 8.0f, 0.25f, 0.875f, 4.0f, true } },
+		{ "textures/kejim/flatwhite_half",
+		  defaultSettings.projectorSpreadDegrees,
+		  { "fixture_flare_half", 8.0f, 0.25f / 3.0f, 0.875f, 4.0f, true } },
+		{ "textures/impdetention/light_white",
+		  defaultSettings.projectorSpreadDegrees,
+		  { },
+		  0.0f,
+		  0.65f,
+		  18.0f,
+		  0.40f } };
 	for ( const surfaceLightSettings_t &fixture : fixtures ) {
 		if ( idStr::Icmp( sourceMaterial, fixture.sourceMaterial ) == 0 ) {
 			return fixture;
@@ -681,7 +717,10 @@ bool WidenSurfaceLightProjector( mapSurfaceLight_t &light, float spreadDegrees )
 	if ( angle >= 3.14159265358979323846 * 0.5 ) {
 		return false;
 	}
-	const double apexShift = spot.nearDepth - halfWidth / tan( angle );
+	// Recess clearance can place the near cap well in front of the lens.
+	// The projection apex still needs to remain behind the source texture.
+	const double apexShift =
+		fmin( spot.nearDepth - halfWidth / tan( angle ), fmax( 0, double( light.apexOffset ) - 1 ) );
 	double		 capAxis[ 3 ];
 	double		 capLengthSquared = 0;
 	double		 capAxial		  = 0;

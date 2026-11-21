@@ -8968,3 +8968,39 @@ JKX-02/JKX-05 current-input grid coherence: Post rebaked in 68.24 seconds using
 the prior 4729-probe layout and one-bounce settings. Staged 14/14-area loading
 and current input hashes verified; camera captures refreshed. The computer
 lighting remains weak; no attenuation or intensity adjustment was made.
+
+JKX-02/JKX-05 Kejim fixture masks: apply the existing UV-aligned or soft
+rectangular projection to all seven authored emitting materials. Add masked
+projectors to nine supplemental fixture materials across Post and Base.
+Their thresholds are material-specific, and colored projectors sample only
+pixels admitted by the mask. Supplemental projectors apply to static world
+geometry with a usable UV fit. Curved panels retain their visual glow.
+Grates, 512_512lights, gen_glow, glass effect stages and crystal fixtures
+are outside this pass. Recessed emitters start the receiver trace past the
+housing, and spread keeps the virtual apex behind the source texture.
+Refresh matching native shadow data and grids in .install with
+`convert_kejim_campaign.py --refresh-staged-surfaces both`.
+
+The staged maps preserve the 405 Post and 707 Base authored projectors and add
+294 Post and 247 Base fixture projectors. 119 faces keep their source visual
+glow because one planar projector cannot preserve their UVs. The new fixture
+lighting is an authored approximation with per-material strengths. Performance
+and final brightness remain open for play review.
+
+The Release native BSP fixtures passed. Background 1920x1080 smoke captures
+loaded all 14 areas of each rebuilt grid. The local Kejim light-material
+gallery records coverage by source material and map.
+
+The halo patches enter the SDK map checksum even though they use a non-solid
+material. A render-only refresh left the staged collision and navigation files
+with older checksums. Both maps now have matching PROC, CM, and AAS files, and
+the surface refresh validates and publishes all three together. The grid bake
+also rejects stale collision or navigation. Both map launches accepted the
+compiled files without generating a collision fallback in the test profile.
+
+F2 cycles the live Kejim light detail from Off through levels 1, 2, and 3.
+Level 1 starts with the original surface projectors and fixture spotlights.
+Level 2 adds lightpanel, lightpanel02, stair strips, and strut lights. Level 3
+adds the remaining supplemental fixtures. The current default is level 1.
+The baked grid includes every tier, and the bake and light sweep ignore the
+live filter. F1 and F5 still control the separate retained-light groups.

@@ -107,15 +107,19 @@ static bool OpenSources( const char *base, assetSet_t &assets, const bspSettings
 	return true;
 }
 
-static void HashSourceBytes( const idList<unsigned char> &bytes, char hash[ 65 ] ) {
+static void HashSourceBytes( const unsigned char *bytes, size_t length, char hash[ 65 ] ) {
 	unsigned char digest[ 32 ];
-	idCrypto::SHA256( bytes.Ptr( ), size_t( bytes.Num( ) ), digest );
+	idCrypto::SHA256( bytes, length, digest );
 	const char *hex = "0123456789abcdef";
 	for ( int i = 0; i < 32; ++i ) {
 		hash[ i * 2 ]	  = hex[ digest[ i ] >> 4 ];
 		hash[ i * 2 + 1 ] = hex[ digest[ i ] & 15 ];
 	}
 	hash[ 64 ] = '\0';
+}
+
+static void HashSourceBytes( const idList<unsigned char> &bytes, char hash[ 65 ] ) {
+	HashSourceBytes( bytes.Ptr( ), bytes.Num( ), hash );
 }
 
 static bool ReadSourcePixels( assetSet_t &assets, const assetReference_t &reference, uint64_t available,
@@ -7870,6 +7874,8 @@ static const int MAX_SURFACE_LIGHTS = 8192;
 struct surfaceEmission_t {
 	float  intensity = 0;
 	idVec3 color	 = idVec3( 1, 1, 1 );
+	bool   supplementalGlow = false;
+	int	   detail			= 1;
 };
 
 static bool ReadSurfaceEmission( assetSet_t &assets, const shaderView_t &shader, int index, const char *name,
@@ -8302,7 +8308,9 @@ static bool AimSurfaceLightAtAdjacentWall( const mapSurfaceLight_t &light, const
 }
 
 struct surfaceMaskImage_t {
-	const emissionMaskSettings_t *profile = NULL;
+	int							  shader		 = -1;
+	int							  projectors	 = 0;
+	int							  nonAffineFaces = 0;
 	idList<byte>				  pixels;
 	int							  width	 = 0;
 	int							  height = 0;
@@ -8343,6 +8351,8 @@ static void RestoreWallWashAperture( mapSurfaceLight_t &light ) {
 }
 
 static bool SurfaceMaskUV( const surfaceMesh_t &mesh, const mapSurfaceLight_t &light, float uv[ 2 ][ 3 ] ) {
+	// Some compiled light panels have vertices snapped independently to the BSP grid.
+	const float				planeTolerance = light.supplementalGlow && mesh.source.type == MST_PLANAR ? 0.125f : 0.01f;
 	const lightProjector_t &spot = light.projector;
 	const idVec3			origin( spot.origin[ 0 ], spot.origin[ 1 ], spot.origin[ 2 ] );
 	const idVec3			forward( spot.direction[ 0 ], spot.direction[ 1 ], spot.direction[ 2 ] );
@@ -8401,7 +8411,7 @@ static bool SurfaceMaskUV( const surfaceMesh_t &mesh, const mapSurfaceLight_t &l
 	for ( int i = 0; i < mesh.vertices.Num( ); ++i ) {
 		const meshVertex_t &vertex = mesh.vertices[ i ];
 		const idVec3		point( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] );
-		if ( fabsf( ( point - a ) * forward ) > .01f ) {
+		if ( fabsf( ( point - a ) * forward ) > planeTolerance ) {
 			return false;
 		}
 		for ( int axis = 0; axis < 2; ++axis ) {
@@ -9165,7 +9175,19 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		return;
 	}
 	int						  maskedSurfaceCount = 0;
-	surfaceMaskImage_t		  surfaceMask;
+	idList<surfaceMaskImage_t> surfaceMasks;
+	uint64_t				   surfaceMaskBytes = 0;
+	bool					   kejimGlow		= false;
+	if ( emitSurfaces && sourceBsp != NULL && outputNamespace.Assets( "lights" ) == "lights/jk2/" ) {
+		idStr level;
+		idStr( sourceBsp ).ExtractFileBase( level );
+		if ( level.Icmp( "kejim_post" ) == 0 || level.Icmp( "kejim_base" ) == 0 ) {
+			char hash[ 65 ];
+			HashSourceBytes( bytes, bsp.FileBytes( ), hash );
+			kejimGlow = strcmp( hash, "7758dd300182c96fc99bba3aa65ef2fba48daacf77d10a66af3c98429725fa48" ) == 0 ||
+						strcmp( hash, "fc08f6e381a374b6df84a6613392b93b5c944dafb75accce9b0d09fd5a023ee6" ) == 0;
+		}
+	}
 	idList<surfaceRectangleMask_t> rectangleMasks;
 	int							   rectangleLightCount = 0;
 	campaignRunners_t		  campaign;
@@ -9487,40 +9509,61 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
 		}
-		if ( success && emitSurfaces && !skipProvisionalRamps ) {
-			for ( int i = 0; i < shaderCount; ++i ) {
+		if ( success && emitSurfaces ) {
+			for ( int i = 0; i < shaderCount && success; ++i ) {
+				if ( used[ i ] != 1 ) {
+					continue;
+				}
 				bspShader_t shader;
 				bsp.ReadShader( i, shader );
 				const emissionMaskSettings_t *profile = FindEmissionMaskSettings( shader.name );
-				if ( profile == NULL || emissions[ i ].intensity <= 0 ) {
+				surfaceEmission_t			 &emission = emissions[ i ];
+				if ( profile == NULL ||
+					 ( emission.intensity <= 0 && ( !kejimGlow || profile->supplementalIntensity <= 0 ) ) ) {
 					continue;
 				}
+				if ( emission.intensity <= 0 ) {
+					emission.intensity		  = profile->supplementalIntensity;
+					emission.supplementalGlow = true;
+					emission.detail			  = profile->surfaceDetail;
+				}
+				if ( skipProvisionalRamps ) {
+					continue;
+				}
+				surfaceMaskImage_t &mask = surfaceMasks.Alloc( );
+				mask.shader				 = i;
 				assetReference_t   reference;
 				idList<byte>	   encoded;
 				uint64_t		   peak = 0;
 				materialSettings_t settings;
 				settings.limits		= limits;
 				const uint64_t held = assets.MemoryBytes( ) + baseHeld + PathMemory( owned ) + exportTableBudget +
-									  nameStorage + keyStorage + library.MemoryBytes( );
-				success = held < limits.memoryLimit && assets.Image( profile->sourceImage, reference ) &&
-						  ReadSourcePixels( assets, reference, limits.memoryLimit - held, encoded, surfaceMask.pixels,
-											surfaceMask.width, surfaceMask.height, remainingWork, peak,
-											remainingImageWork, settings );
+									  nameStorage + keyStorage + library.MemoryBytes( ) + surfaceMaskBytes;
+				success =
+					held < limits.memoryLimit && assets.Image( profile->sourceImage, reference ) &&
+					ReadSourcePixels( assets, reference, limits.memoryLimit - held, encoded, mask.pixels, mask.width,
+									  mask.height, remainingWork, peak, remainingImageWork, settings );
 				if ( success && held + encoded.NumAllocated( ) < limits.memoryLimit ) {
 					settings.limits.memoryLimit -= size_t( held + encoded.NumAllocated( ) );
-					success = GenerateEmissionMask( surfaceMask.pixels, surfaceMask.width, surfaceMask.height, *profile,
-													settings.limits, remainingImageWork );
+					idVec3 tint;
+					success =
+						GenerateEmissionMask( mask.pixels, mask.width, mask.height, *profile, settings.limits,
+											  remainingImageWork, profile->usePeakChannel ? tint.ToFloatPtr( ) : NULL );
+					if ( success && profile->usePeakChannel ) {
+						const float peakColor = Max( emission.color.x, Max( emission.color.y, emission.color.z ) );
+						emission.color		  = tint * peakColor;
+					}
+					surfaceMaskBytes += mask.pixels.NumAllocated( );
 				} else {
 					success = false;
 				}
 				if ( !success ) {
 					common->Warning( "jkxQ3Convert: cannot load source emission mask for %s", shader.name );
 				}
-				surfaceMask.profile = profile;
-				break;
 			}
 		}
 	}
+
 	const int explicitSunCount = suns.Num( );
 	for ( int index = 0; success && hasSkyEmission && index < model.surfaceCount; ++index ) {
 		bspSurface_t surface;
@@ -9669,8 +9712,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				break;
 			}
 			--remainingWork;
-			if ( surface.type == MST_FLARE || used[ surface.shader ] != 1 ||
-				 emissions[ surface.shader ].intensity == 0 ) {
+			const surfaceEmission_t &emission = emissions[ surface.shader ];
+			if ( surface.type == MST_FLARE || used[ surface.shader ] != 1 || emission.intensity == 0 ||
+				 ( bound && emission.supplementalGlow ) ) {
 				continue;
 			}
 			bspShader_t emitterShader;
@@ -9682,8 +9726,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				 ( surface.type != MST_PATCH && surface.indexCount == 0 ) ) {
 				continue;
 			}
-			const uint64_t	   held = baseHeld + PathMemory( owned ) + nameStorage + keyStorage +
-									  projectorAreas.StorageBytes( ) + worldTriangles.MemoryBytes( ) + staticModelBytes;
+			const uint64_t held = baseHeld + PathMemory( owned ) + nameStorage + keyStorage +
+								  projectorAreas.StorageBytes( ) + worldTriangles.MemoryBytes( ) + staticModelBytes +
+								  surfaceMaskBytes;
 			geometrySettings_t geometry;
 			if ( held >= geometry.limits.memoryLimit || surfaceLights.Num( ) >= MAX_SURFACE_LIGHTS ) {
 				common->Warning( "jkxQ3Convert: surface emitter memory or count limit exceeded" );
@@ -9707,11 +9752,13 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			remainingWork -= footprintWork;
 			mapSurfaceLight_t light;
-			if ( !BuildSurfaceLight( mesh, emissions[ surface.shader ], light ) ) {
+			if ( !BuildSurfaceLight( mesh, emission, light ) ) {
 				common->Warning( "jkxQ3Convert: cannot fit emitting surface %d", mesh.sourceSurface );
 				success = false;
 				break;
 			}
+			light.supplementalGlow				  = emission.supplementalGlow;
+			light.surfaceDetail					  = emission.detail;
 			const surfaceLightSettings_t &profile = FindSurfaceLightSettings( emitterShader.name );
 			light.fixtureFlare		  = !bound && profile.flare.materialSuffix != NULL ? &profile.flare : NULL;
 			const uint64_t indexCount = mesh.indices.Num( );
@@ -9731,6 +9778,13 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					break;
 				}
 			}
+			// Trace from the exposed aperture so a recessed fixture cannot
+			// mistake its own lip for the far receiver.
+			if ( !ClearSurfaceLightHousing( light ) ) {
+				common->Warning( "jkxQ3Convert: invalid source housing clearance for surface %d", mesh.sourceSurface );
+				success = false;
+				break;
+			}
 			if ( bound ) {
 				if ( ( legacyRamp && ( ( mesh.sourceSurface != 13414 && mesh.sourceSurface != 13420 ) ||
 									   strcmp( emitterShader.name, "textures/impdetention/light_white" ) != 0 ) ) ||
@@ -9747,9 +9801,23 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			projectorTrim_t trim;
 			if ( !bound && spotTrim != NULL ) {
-				if ( !TrimProjectorDepth( bsp, model, *spotTrim, geometry.limits, remainingWork, light.projector, trim,
+				lightRaySettings_t sampling = *spotTrim;
+				if ( light.supplementalGlow ) {
+					// Long tiled strips still use the same depth fitter. Bound their initial
+					// sampling grid so its adaptive second pass can refine within the ray budget.
+					const lightProjector_t &spot = light.projector;
+					const idVec3			right( spot.right[ 0 ], spot.right[ 1 ], spot.right[ 2 ] );
+					const idVec3			up( spot.up[ 0 ], spot.up[ 1 ], spot.up[ 2 ] );
+					const double			expansion =
+						Max( double( spot.nearDepth ), light.apexOffset + sampling.referenceDepth ) / spot.targetDepth;
+					sampling.spacing =
+						Max( sampling.spacing, 2.0 * Max( right.Length( ), up.Length( ) ) * expansion / 64.0 );
+				}
+				if ( !TrimProjectorDepth( bsp, model, sampling, geometry.limits, remainingWork, light.projector, trim,
 										  triangleTrace, mesh.sourceSurface, light.apexOffset ) ) {
-					common->Warning( "jkxQ3Convert: surface trim trace failed for surface %d", mesh.sourceSurface );
+					common->Warning( "jkxQ3Convert: surface trim trace failed for surface %d (%s, %llu work remaining)",
+									 mesh.sourceSurface, emitterShader.name,
+									 static_cast<unsigned long long>( remainingWork ) );
 					success = false;
 					break;
 				}
@@ -9828,12 +9896,24 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				wallAimedSurfaceCount += padding > 0;
 			}
 			int						  fadeAxis		   = -1;
-			const surfaceMaskImage_t *mask			   = NULL;
+			surfaceMaskImage_t		 *mask			   = NULL;
 			float					  maskUV[ 2 ][ 3 ] = { };
-			if ( surfaceMask.profile != NULL &&
-				 idStr::Icmp( surfaceMask.profile->sourceMaterial, emitterShader.name ) == 0 ) {
+			for ( int j = 0; j < surfaceMasks.Num( ); ++j ) {
+				if ( surfaceMasks[ j ].shader == surface.shader ) {
+					mask = &surfaceMasks[ j ];
+					break;
+				}
+			}
+			if ( mask != NULL ) {
 				if ( !SurfaceMaskUV( mesh, light, maskUV ) ) {
-					common->Warning( "jkxQ3Convert: no planar emission mask UVs for surface %d", mesh.sourceSurface );
+					// A single projector cannot reproduce non-affine source UVs.
+					// Keep the authored visual glow on these supplemental fixtures.
+					if ( emission.supplementalGlow ) {
+						++mask->nonAffineFaces;
+						continue;
+					}
+					common->Warning( "jkxQ3Convert: no planar emission mask UVs for surface %d (%s)",
+									 mesh.sourceSurface, emitterShader.name );
 					success = false;
 					break;
 				}
@@ -9844,17 +9924,19 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					const idVec3 right( light.flareRight[ 0 ], light.flareRight[ 1 ], light.flareRight[ 2 ] );
 					const idVec3 up( light.flareUp[ 0 ], light.flareUp[ 1 ], light.flareUp[ 2 ] );
 					fadeAxis				  = right.LengthSqr( ) < up.LengthSqr( ) ? 0 : 1;
-					const float stripPosition = ChooseSurfaceMaskStrip( surfaceMask, maskUV, fadeAxis );
+					const float stripPosition = ChooseSurfaceMaskStrip( *mask, maskUV, fadeAxis );
 					for ( int axis = 0; axis < 2; ++axis ) {
 						maskUV[ axis ][ 2 ] += stripPosition * maskUV[ axis ][ fadeAxis ];
 						maskUV[ axis ][ fadeAxis ] = 0;
 					}
 				}
-				mask = &surfaceMask;
+				++mask->projectors;
 				++maskedSurfaceCount;
 			}
 			const surfaceRectangleMask_t *rectangle = NULL;
-			if ( !skipProvisionalRamps && idStr::Icmp( emitterShader.name, "textures/kejim/flatwhite" ) == 0 ) {
+			if ( !skipProvisionalRamps && ( idStr::Icmp( emitterShader.name, "textures/kejim/flatwhite" ) == 0 ||
+											idStr::Icmp( emitterShader.name, "textures/kejim/flatwhite_half" ) == 0 ||
+											idStr::Icmp( emitterShader.name, "textures/kejim/flatblue" ) == 0 ) ) {
 				rectangle = FindSurfaceRectangleMask( light, rectangleMasks, geometry.limits, remainingImageWork );
 				if ( rectangle == NULL ) {
 					common->Warning( "jkxQ3Convert: invalid rectangle mask for surface %d", mesh.sourceSurface );
@@ -9892,13 +9974,25 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		common->Printf( "jkxQ3Convert: area-limited source offsets on %d surface lights\n", areaLimitedSetbacks );
 	}
 	if ( success && rectangleLightCount > 0 ) {
-		common->Printf( "jkxQ3Convert: %d flatwhite surface lights used %d rectangular masks\n", rectangleLightCount,
+		common->Printf( "jkxQ3Convert: %d flat-panel surface lights used %d rectangular masks\n", rectangleLightCount,
 						rectangleMasks.Num( ) );
 	}
 	if ( success && maskedSurfaceCount > 0 ) {
 		common->Printf( "jkxQ3Convert: aligned emission masks to source UVs on %d surface lights\n",
 						maskedSurfaceCount );
 	}
+	for ( int i = 0; success && i < surfaceMasks.Num( ); ++i ) {
+		const surfaceMaskImage_t &mask = surfaceMasks[ i ];
+		bspShader_t				  shader;
+		bsp.ReadShader( mask.shader, shader );
+		common->Printf( "jkxQ3Convert: %s emission mask on %d projectors%s\n", shader.name, mask.projectors,
+						emissions[ mask.shader ].supplementalGlow ? " (supplemental)" : "" );
+		if ( mask.nonAffineFaces > 0 ) {
+			common->Printf( "jkxQ3Convert: %s retained visual glow on %d faces without affine UVs\n", shader.name,
+							mask.nonAffineFaces );
+		}
+	}
+	surfaceMasks.Clear( );
 	emissions.Clear( );
 	if ( refreshMap != NULL ) {
 		const uint64_t held		   = uint64_t( bsp.FileBytes( ) ) + PathMemory( owned ) + staticMapBytes +

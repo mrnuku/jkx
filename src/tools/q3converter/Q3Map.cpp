@@ -3287,7 +3287,13 @@ static bool WriteSurfaceMaterialDeclarations( mapWriter_t &out, const mapSetting
 			out.Text( "/surface_light_" );
 			WriteSurfaceLightIdentity( out, light );
 			if ( field == 0 ) {
-				out.Text( "\n{\nzeroclamp\nlightFalloffImage " );
+				out.Text( "\n{\n" );
+				if ( light.surfaceDetail > 1 ) {
+					out.Text( "description \"JKX surface detail " );
+					out.Integer( light.surfaceDetail );
+					out.Text( "\"\n" );
+				}
+				out.Text( "zeroclamp\nlightFalloffImage " );
 			} else if ( field == 1 ) {
 				out.Text( "_z.tga\n{\nmap " );
 			} else {

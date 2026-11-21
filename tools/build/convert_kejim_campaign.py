@@ -717,6 +717,8 @@ def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None
             or f"LightGrid setup for maps/{scene} found no baked assets" not in log
             or "another copy comes first" in log):
         raise RuntimeError(f"Native campaign grid lacks a fresh isolated bake receipt: {kind}")
+    if re.search(rf"{re.escape(scene)}\.(?:cm|aas\w*)['\"]? is out of date", log, re.I):
+        raise RuntimeError(f"Native campaign grid loaded stale collision or navigation: {kind}")
     for suffix in GRID_SUFFIXES:
         require_file(maps / (stem + suffix))
     metadata = (maps / (stem + GRID_SUFFIXES[0])).read_text(encoding="utf-8")
@@ -733,8 +735,31 @@ def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None
 
 
 
-def refresh_staged_post_surfaces(args: argparse.Namespace) -> None:
-    """Refresh the staged Post surface lights, prelight and grid in place."""
+def read_emission_masks(log: str) -> dict[str, dict[str, int | bool]]:
+    masks = {
+        name: {"projectors": int(count), "supplemental": bool(supplemental)}
+        for name, count, supplemental in re.findall(
+            r"jkxQ3Convert: (textures/\S+) emission mask on (\d+) projectors( \(supplemental\))?", log
+        )
+    }
+    for name, count in re.findall(
+        r"jkxQ3Convert: (textures/\S+) retained visual glow on (\d+) faces without affine UVs", log
+    ):
+        masks[name]["visualOnlyFaces"] = int(count)
+    return masks
+
+
+def compiled_geometry_crc(path: Path) -> int:
+    with path.open("rb") as stream:
+        fields = stream.read(96).split(maxsplit=3)
+    if (len(fields) < 3 or fields[0] not in (b"PROC", b"CM", b"DewmAAS")
+            or not fields[2].isdigit()):
+        raise ValueError(f"Missing native geometry checksum in {path}")
+    return int(fields[2])
+
+
+def refresh_staged_surfaces(args: argparse.Namespace, kind: str) -> None:
+    """Refresh one staged Kejim map's surface lights, compiled geometry and grid in place."""
     from stage_direct_run_game_module import atomic_write_text
     from stage_jkx_runtime import stage
 
@@ -744,13 +769,13 @@ def refresh_staged_post_surfaces(args: argparse.Namespace) -> None:
     cache = resolved_root(ROOT / ".tmp/jkx/runtime-cache")
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
     require_file(client)
-    stem = STEMS["post"]
+    stem = STEMS[kind]
     fitted = stem + "_fitted"
     output = stem + "_surface_refresh"
-    maps = runtime / campaign_map_dir("post")
+    maps = runtime / campaign_map_dir(kind)
     profile = resolved_root(ROOT / ".tmp/jkx/converter-scratch")
     game = profile / "jkx"
-    profile_maps = profile / campaign_map_dir("post")
+    profile_maps = profile / campaign_map_dir(kind)
     (game / "logs").mkdir(parents=True, exist_ok=True)
     ramp_output = game / "lights" / ASSET_NAMESPACE / output
     material = game / "materials" / ASSET_NAMESPACE / (output + "_surface_lights.mtr")
@@ -760,8 +785,12 @@ def refresh_staged_post_surfaces(args: argparse.Namespace) -> None:
     grid_paths = [maps / (stem + suffix) for suffix in GRID_SUFFIXES]
     baked_paths = [profile_maps / (stem + suffix) for suffix in GRID_SUFFIXES]
     if any(path.exists() for path in baked_paths):
-        raise FileExistsError("Resolve existing converter grid outputs before refreshing Post")
-    compiled_output = profile_maps / proc.name
+        raise FileExistsError("Resolve existing converter grid outputs before refreshing Kejim")
+    native_paths = [proc, maps / f"{stem}.cm", *sorted(maps.glob(f"{stem}.aas*"))]
+    minimum = {stem + suffix for suffix in COMPILED_SUFFIXES[kind]}
+    if not minimum.issubset(path.name for path in native_paths):
+        raise ValueError(f"Missing staged collision or navigation for {stem}")
+    compiled_paths = [profile_maps / path.name for path in native_paths]
     manifest_path = runtime / "campaign.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if (manifest.get("title"), manifest.get("campaign")) != ("jk2", "kejim"):
@@ -771,36 +800,39 @@ def refresh_staged_post_surfaces(args: argparse.Namespace) -> None:
     transaction = runtime / ".kejim-surface-refresh"
     transaction.mkdir()
     backups = []
-    preserve_proc = False
+    new_paths = []
+    preserved_scratch = []
     rollback_complete = True
     try:
         def run(label: str, command: list[str]) -> str:
             name = "surface-refresh-" + label
             (profile / f"{name}-process.log").unlink(missing_ok=True)
-            print(f"Kejim Post surface refresh {label}", flush=True)
+            print(f"{stem} surface refresh {label}", flush=True)
             return native_run(client, runtime, q4, profile, cache, name, command, args.timeout)
 
         bsps, _ = extract_bsps(retail, transaction)
         log = run("convert", [
-            "+jkxQ3Convert", "--namespace", ASSET_NAMESPACE, "surface-refresh", str(bsps["post"]), stem,
+            "+jkxQ3Convert", "--namespace", ASSET_NAMESPACE, "surface-refresh", str(bsps[kind]), stem,
             output, str(retail), "trim-depth", "8", "64", "trim-area-sides",
-            "trim-world-triangles", "trim-static-models", "refresh-movers",
+            "trim-world-triangles", "trim-static-models",
+            *(["refresh-movers"] if kind == "post" else []),
         ])
         match = re.search(r"set source offset on (\d+) surface lights \((\d+) aimed toward adjacent walls\)", log)
-        rectangles = re.search(r"(\d+) flatwhite surface lights used (\d+) rectangular masks", log)
+        rectangles = re.search(r"(\d+) flat-panel surface lights used (\d+) rectangular masks", log)
+        emission_masks = read_emission_masks(log)
         if not match or "attenuation ramps" not in log:
-            raise RuntimeError("Staged Post surface conversion did not complete")
-        pattern = re.compile(
-            rb'(?m)^\{\r?\n"classname" "light"\r?\n"name" "(q3_surface_light_[^"]+)"\r?\n[^{}]*\}')
+            raise RuntimeError("Staged Kejim surface conversion did not complete")
+        path_prefix = f"lights/{ASSET_NAMESPACE}/{output}/"
+        fitted_prefix = f"lights/{ASSET_NAMESPACE}/{fitted}/"
         original_data = original.read_bytes()
-        converted = {m[1]: m[0].replace(output.encode(), fitted.encode())
-                     for m in pattern.finditer(temporary[0].read_bytes())}
-        existing = [m[1] for m in pattern.finditer(original_data)]
-        if len(existing) != len(converted) or set(existing) != converted.keys():
-            raise ValueError("Surface refresh changed the staged light identities")
         replacement = transaction / original.name
-        replacement.write_bytes(pattern.sub(lambda m: converted[m[1]], original_data))
-        targets = [(replacement, original)]
+        replacement.write_bytes(temporary[0].read_bytes().replace(path_prefix.encode(), fitted_prefix.encode()))
+        replacement_material = transaction / (fitted + "_surface_lights.mtr")
+        replacement_material.write_bytes(material.read_bytes().replace(path_prefix.encode(), fitted_prefix.encode()))
+        targets = [
+            (replacement, original),
+            (replacement_material, runtime / material.relative_to(profile).with_name(replacement_material.name)),
+        ]
         for source in sorted(ramp_output.iterdir()):
             if not re.fullmatch(r"surface_light_\d+(?:_owner_\d+)?_(?:xy|z)\.tga", source.name):
                 raise ValueError(f"Unexpected fitted ramp {source}")
@@ -808,60 +840,84 @@ def refresh_staged_post_surfaces(args: argparse.Namespace) -> None:
 
         before_areas = PROC_AREA_COUNT.search(proc.read_text(encoding="utf-8"))
         if before_areas is None:
-            raise ValueError("Staged Post PROC has no area count")
-        for path in [dest for _, dest in targets] + [proc, *grid_paths, manifest_path]:
+            raise ValueError("Staged Kejim PROC has no area count")
+        for path in [dest for _, dest in targets] + [*native_paths, *grid_paths, manifest_path]:
+            if not path.exists() and path not in (original, proc, *grid_paths, manifest_path):
+                new_paths.append(path)
+                continue
             require_file(path)
-            backup = transaction / path.relative_to(runtime)
+            backup = transaction / "backup" / path.relative_to(runtime)
             backup.parent.mkdir(parents=True, exist_ok=True)
             backup.hardlink_to(path)
             backups.append((str(backup), path.relative_to(runtime).as_posix()))
         stage(runtime, transaction / "surface-stage.json",
               [(str(src), dest.relative_to(runtime).as_posix()) for src, dest in targets])
-        if replacement.read_bytes() != original_data:
-            if compiled_output.exists():
-                compiled_output.replace(transaction / "previous-scratch.proc")
-                preserve_proc = True
-            temporary.append(compiled_output)
-            log = run("compile", ["+dmap", "savePath", "noCM", "noAAS", "shadowOpt", "1", f"maps/jk2/{stem}"])
-            require_file(compiled_output)
-            after_areas = PROC_AREA_COUNT.search(compiled_output.read_text(encoding="utf-8"))
-            if "shadowOpt = 1" not in log or "LEAKED" in log or not after_areas or after_areas[1] != before_areas[1]:
-                raise RuntimeError("Staged Post shadow compilation changed area count or leaked")
-            stage(runtime, transaction / "proc-stage.json", [(str(compiled_output), proc.relative_to(runtime).as_posix())])
+        current_crc = compiled_geometry_crc(proc)
+        if replacement.read_bytes() != original_data or any(
+            compiled_geometry_crc(path) != current_crc for path in native_paths
+        ):
+            for path in compiled_paths:
+                if path.exists():
+                    saved = transaction / ("previous-scratch-" + path.name)
+                    path.replace(saved)
+                    preserved_scratch.append((saved, path))
+                temporary.append(path)
+            # Fixture halos are non-solid patches, but their geometry still
+            # enters the shared PROC/CM/AAS map checksum.
+            log = run("compile", ["+dmap", "savePath", "shadowOpt", "1", f"maps/jk2/{stem}"])
+            for path in compiled_paths:
+                require_file(path)
+            after_areas = PROC_AREA_COUNT.search(compiled_paths[0].read_text(encoding="utf-8"))
+            if ("shadowOpt = 1" not in log or "seconds to create AAS" not in log
+                    or re.search(r"\*{3,}\s+leaked|AAS navigation for .* was not fully rebuilt", log, re.I)
+                    or not after_areas or after_areas[1] != before_areas[1]):
+                raise RuntimeError(f"Staged Kejim map did not compile cleanly: {stem}")
+            if len({compiled_geometry_crc(path) for path in compiled_paths}) != 1:
+                raise RuntimeError(f"Collision or navigation checksum differs from compiled PROC: {stem}")
+            stage(runtime, transaction / "compiled-stage.json", [
+                (str(src), dest.relative_to(runtime).as_posix())
+                for src, dest in zip(compiled_paths, native_paths)
+            ])
         for path in grid_paths:
             path.unlink()
         temporary.extend(baked_paths)
-        manifest.setdefault("gridBakes", {})["post"] = bake_scene_grid(run, profile, "post", compiled_proc=proc)
+        manifest.setdefault("gridBakes", {})[kind] = bake_scene_grid(run, profile, kind, compiled_proc=proc)
         stage(runtime, transaction / "grid-stage.json",
               [(str(src), dest.relative_to(runtime).as_posix()) for src, dest in zip(baked_paths, grid_paths)])
         hashes = manifest["outputSha256"]
-        for path in (original, proc, *grid_paths):
+        for path in (original, *native_paths, *grid_paths):
             hashes[path.relative_to(runtime).as_posix()] = sha256_file(path)
-        record_surface_light_outputs(runtime, "post", hashes)
+        record_surface_light_outputs(runtime, kind, hashes)
         manifest["engineSha256"] = sha256_file(client)
         manifest["gameModuleSha256"] = sha256_file(selected_game_module(log, runtime))
         renderer = re.search(r"Loading renderer module: api='gl' path='([^']+)'", log)
         if renderer:
             renderer_path = Path(renderer[1]).resolve(strict=True)
             if renderer_path.parent != runtime:
-                raise RuntimeError(f"Post surface refresh loaded a renderer outside .install: {renderer_path}")
+                raise RuntimeError(f"Kejim surface refresh loaded a renderer outside .install: {renderer_path}")
             manifest["rendererModuleSha256"] = sha256_file(renderer_path)
-        manifest["surfaceOffsets"] = {"post": {"projectors": int(match[1]), "wallWash": int(match[2])}}
+        manifest.setdefault("surfaceOffsets", {})[kind] = {"projectors": int(match[1]), "wallWash": int(match[2])}
         if rectangles:
-            manifest["flatwhiteMasks"] = {"post": {"projectors": int(rectangles[1]), "uniqueMasks": int(rectangles[2])}}
+            manifest.setdefault("flatPanelMasks", {})[kind] = {
+                "projectors": int(rectangles[1]), "uniqueMasks": int(rectangles[2]),
+            }
+        manifest.pop("flatwhiteMasks", None)
+        manifest.setdefault("emissionMasks", {})[kind] = emission_masks
         atomic_write_text(manifest_path, json.dumps(manifest, indent=2) + "\n")
-        print(f"Published {match[1]} offset surface lights, {match[2]} authored wall wash, and rebuilt grid", flush=True)
+        print(f"Published {stem} surface lights and a rebuilt grid", flush=True)
     except BaseException:
         if backups:
             rollback_complete = False
             stage(runtime, transaction / "rollback.json", backups)
+            for path in new_paths:
+                path.unlink(missing_ok=True)
             rollback_complete = True
         raise
     finally:
         for path in (*temporary, material):
             path.unlink(missing_ok=True)
-        if preserve_proc:
-            (transaction / "previous-scratch.proc").replace(compiled_output)
+        for saved, path in preserved_scratch:
+            saved.replace(path)
         if ramp_output.is_dir() and ramp_output.resolve() == ramp_output and ramp_output.is_relative_to(profile):
             shutil.rmtree(ramp_output)
         if rollback_complete and transaction.resolve() == transaction and transaction.is_relative_to(runtime):
@@ -1081,6 +1137,8 @@ def main() -> None:
                         help="use retained lights, ray-trimmed surface lights, or grouped lights with native grids")
     parser.add_argument("--output", type=Path, help="fresh profile path inside this workspace's .tmp")
     parser.add_argument("--refresh-staged", action="store_true", help="reconvert staged maps using existing assets and one reusable scratch profile")
+    parser.add_argument("--refresh-staged-surfaces", choices=("post", "base", "both"),
+                        help="refresh the selected staged surface lights and grids in .install")
     parser.add_argument("--refresh-staged-post-surfaces", action="store_true",
                         help="refresh only the current Kejim Post surface lights and grid in .install")
     parser.add_argument("--timeout", type=int, default=900, help="seconds per native phase")
@@ -1088,10 +1146,14 @@ def main() -> None:
     if sys.platform not in ("win32", "linux") or args.timeout < 1:
         parser.error("Requires the Windows/Linux staged client and a positive timeout")
 
-    if args.refresh_staged_post_surfaces:
-        if args.refresh_staged or args.output is not None:
+    if args.refresh_staged_post_surfaces or args.refresh_staged_surfaces:
+        if args.refresh_staged or args.output is not None or (
+            args.refresh_staged_post_surfaces and args.refresh_staged_surfaces
+        ):
             parser.error("Choose one campaign output mode")
-        refresh_staged_post_surfaces(args)
+        selection = args.refresh_staged_surfaces or "post"
+        for kind in (("post", "base") if selection == "both" else (selection,)):
+            refresh_staged_surfaces(args, kind)
         return
 
     if args.refresh_staged:
