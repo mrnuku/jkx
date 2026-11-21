@@ -177,6 +177,8 @@ bool FixtureLensUv( const surfaceMesh_t &mesh, const fixtureLens_t &lens, const 
 struct mapSurfaceLight_t {
 	int									 sourceSurface;
 	int									 boundMoverEntity = -1;
+	bool								 supplementalGlow = false;
+	int									 surfaceDetail	  = 1;
 	bool								 scopedToOwner	  = false;
 	float								 origin[ 3 ];
 	lightProjector_t					 projector;
@@ -226,12 +228,15 @@ struct emissionMaskSettings_t {
 	float		blackLevel;
 	float		whiteLevel;
 	float		exponent;
-	float		blurSigma = 0; // Source-mask texels; zero disables smoothing.
+	float		blurSigma			  = 0; // Source-mask texels; zero disables smoothing.
+	bool		usePeakChannel		  = false;
+	float		supplementalIntensity = 0; // Art-directed light for a visible lamp with no q3map_surfacelight.
+	int			surfaceDetail		  = 3;
 };
 
 const emissionMaskSettings_t *FindEmissionMaskSettings( const char *sourceMaterial );
 bool GenerateEmissionMask( idList<unsigned char> &rgba, int width, int height, const emissionMaskSettings_t &settings,
-						   const bspSettings_t &limits, uint64_t &work );
+						   const bspSettings_t &limits, uint64_t &work, float tint[ 3 ] = NULL );
 // Bake repeated source UVs into a finite, black-bordered native projection.
 bool ComposeEmissionProjection( const idList<unsigned char> &mask, int maskWidth, int maskHeight,
 								idList<unsigned char> &ramp, int width, int height, const float uv[ 2 ][ 3 ],

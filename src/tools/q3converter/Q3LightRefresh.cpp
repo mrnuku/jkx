@@ -123,8 +123,8 @@ static bool ReadLightSpans( const char *text, int size, bool completeMap, bool s
 	while ( ReadRefreshToken( lexer, token, settings, report ) ) {
 		const int begin = lexer.GetLastWhiteSpaceEnd( );
 		if ( begin >= size ) {
-			return begin == size + 1 && token == "q3RefreshInputEnd" && lightCount == count &&
-				   ( !completeMap || entityCount > 0 ) &&
+			return begin == size + 1 && token == "q3RefreshInputEnd" &&
+				   ( lightCount == count || ( surfaces && completeMap ) ) && ( !completeMap || entityCount > 0 ) &&
 				   ( !completeMap ||
 					 ( mover != NULL ? hasRampOwner : ( rampLights == 0 || ( rampLights == 3 && hasRampOwner ) ) ) );
 		}
@@ -401,6 +401,17 @@ static bool SpliceLightSpans( const char *original, int originalSize, const char
 			resultSize += updated.end - updated.begin;
 		}
 	}
+	for ( int i = 0; i < count && surfaces; ++i ) {
+		if ( sourceLookup[ i ] >= 0 ) {
+			continue;
+		}
+		if ( !settings.surfaceLights[ i ].supplementalGlow ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		const retainedSpan_t &added = replacementSpans[ lookup[ i ] ];
+		resultSize += added.end - added.begin + 2;
+	}
 	if ( resultSize > settings.outputLimit ) {
 		report.error = MAP_OUTPUT_LIMIT;
 		return false;
@@ -426,9 +437,23 @@ static bool SpliceLightSpans( const char *original, int originalSize, const char
 			++report.retainedLights;
 		}
 	}
-	return RefreshPoll( settings, report ) &&
-		   WriteRefreshBytes( output, original + cursor, originalSize - cursor, report ) &&
-		   ( !surfaces || WriteSurfaceMapFlares( output, settings, report ) );
+	if ( !RefreshPoll( settings, report ) ||
+		 !WriteRefreshBytes( output, original + cursor, originalSize - cursor, report ) ) {
+		return false;
+	}
+	for ( int i = 0; i < count && surfaces; ++i ) {
+		if ( sourceLookup[ i ] >= 0 ) {
+			continue;
+		}
+		const retainedSpan_t &added = replacementSpans[ lookup[ i ] ];
+		if ( !RefreshPoll( settings, report ) || !WriteRefreshBytes( output, "\n", 1, report ) ||
+			 !WriteRefreshBytes( output, replacement + added.begin, added.end - added.begin, report ) ||
+			 !WriteRefreshBytes( output, "\n", 1, report ) ) {
+			return false;
+		}
+		++report.surfaceLightsRefreshed;
+	}
+	return !surfaces || WriteSurfaceMapFlares( output, settings, report );
 }
 } // namespace
 

@@ -2881,6 +2881,16 @@ static void TestEmissionMask( ) {
 	emissionMaskSettings_t invalid = *profile;
 	invalid.whiteLevel			   = invalid.blackLevel;
 	Check( !GenerateEmissionMask( pixels, 6, 1, invalid, limits, work ), "mask accepted a degenerate threshold range" );
+	const unsigned char sample[] = { 8, 15, 240, 255, 45, 45, 45, 255 };
+	pixels.SetNum( sizeof( sample ) );
+	memcpy( pixels.Ptr( ), sample, sizeof( sample ) );
+	unfiltered.usePeakChannel = true;
+	float tint[ 3 ];
+	work = 2;
+	Check( GenerateEmissionMask( pixels, 2, 1, unfiltered, limits, work, tint ) && pixels[ 0 ] == 255 &&
+			   pixels[ 4 ] == 0 && fabsf( tint[ 0 ] - 8.0f / 240 ) < .001f &&
+			   fabsf( tint[ 1 ] - 15.0f / 240 ) < .001f && tint[ 2 ] == 1,
+		   "colored panel mask must keep a saturated blue lens and exclude the dark housing from its tint" );
 	pixels.SetNum( 3 );
 	Check( !GenerateEmissionMask( pixels, 6, 1, unfiltered, limits, work ), "mask accepted a malformed RGBA image" );
 }
@@ -2990,6 +3000,14 @@ static void TestSurfaceLightSettings( ) {
 	light.projector.targetDepth	   = 100;
 	light.projector.nearDepth	   = 100;
 	light.projector.farDepth	   = 150;
+	mapSurfaceLight_t recessed	   = light;
+	recessed.projector.nearDepth   = 110;
+	recessed.projector.start[ 1 ]  = 110;
+	recessed.projector.right[ 0 ]  = 2;
+	Check( WidenSurfaceLightProjector( recessed, defaults.projectorSpreadDegrees ) && recessed.apexOffset >= 1 &&
+			   recessed.projector.origin[ 1 ] < 0 &&
+			   fabsf( recessed.projector.origin[ 1 ] + recessed.projector.start[ 1 ] - 10 ) < .0001f,
+		   "widening a recessed lamp moved the apex past the source mask or shifted the cap" );
 	Check( WidenSurfaceLightProjector( light, defaults.projectorSpreadDegrees ),
 		   "surface projector spread rejected a rotated, asymmetric beam" );
 	const lightProjector_t &spot	 = light.projector;

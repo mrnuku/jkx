@@ -116,6 +116,17 @@ int main() {
 			   !LightVisible( LIGHT_UNTAGGED, true, false, true, false ) &&
 			   LightVisible( subgroup, false, false, false, true ),
 		   "live light groups or probe-capture bypass changed" );
+	const lightGroup_t fixture = ClassifyLight( "lights/jk2/kejim_post/fixture_716_0" );
+	const lightGroup_t panels = ClassifyLight( "lights/jk2/kejim_post_fitted/surface_light_1", "JKX surface detail 2" );
+	const lightGroup_t accents =
+		ClassifyLight( "lights/jk2/kejim_post_fitted/surface_light_2", "JKX surface detail 3" );
+	Check( fixture == LIGHT_SURFACE && !LightVisible( fixture, 0, true, false, false ) &&
+			   LightVisible( fixture, 1, false, false, false ) && panels == LIGHT_SURFACE_DETAIL_2 &&
+			   !LightVisible( panels, 1, true, false, false ) && LightVisible( panels, 2, false, false, false ) &&
+			   LightVisible( panels, 3, false, false, false ) && accents == LIGHT_SURFACE_DETAIL_3 &&
+			   !LightVisible( accents, 2, true, false, false ) && LightVisible( accents, 3, false, false, false ) &&
+			   LightVisible( accents, 0, false, false, true ) && LightVisible( accents, 0, false, false, false, true ),
+		   "JKX generated light detail must be cumulative and bypassed during bake and light sweeps" );
 	const lightGroup_t sky = ClassifyLight( "lights/jk2/sky_fixture/surface_light_sky" );
 	Check( sky == LIGHT_SURFACE && LightVisible( sky, true, false, false, false ) &&
 			   !LightVisible( sky, false, true, false, false ) && LightVisible( sky, false, false, false, true ) &&
