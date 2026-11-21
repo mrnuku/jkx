@@ -303,7 +303,7 @@ def launch_plan(args: argparse.Namespace) -> dict:
         "r_borderlessDefaultMigrated": 1,
         "r_mode": -1, "r_customWidth": 1920, "r_customHeight": 1080,
         "r_windowWidth": 1920, "r_windowHeight": 1080, "r_multiSamples": 8, "r_postAA": 1,
-        "r_useShadowMap": 0, "r_shadows": 1, "r_usePortals": 1, "r_swapInterval": 0,
+        "r_useShadowMap": 0, "r_shadows": 1, "r_usePortals": 1,
         "r_useLightGrid": int(args.mode != "lighting-lab"), "r_showLightOrigins": 0, "g_showDebugHud": 0,
         "com_showFPS": 1, "com_showLightCount": 1, "s_volume": f"{args.volume / 100:.2f}",
         "com_skipModVideos": 0, "g_autoSkipCinematics": 0, "logFile": 2, "logFileName": "logs/interactive.log",
