@@ -100,6 +100,7 @@ class LauncherTest(unittest.TestCase):
                             for i, argument in enumerate(arguments) if argument == "+set"}
                 self.assertEqual(settings["r_fullscreen"], "0")
                 self.assertEqual(settings["r_borderless"], "1")
+                self.assertTrue({"sensitivity", "com_maxfps", "r_swapInterval"}.isdisjoint(settings))
                 self.assertEqual(settings["com_skipModVideos"], "0")
                 self.assertEqual(settings["g_autoSkipCinematics"], "0")
                 quiet_video_plan = json.loads(subprocess.check_output(
