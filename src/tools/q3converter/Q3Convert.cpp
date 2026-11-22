@@ -12702,8 +12702,11 @@ static bool ReadJK2FootstepFrames( const char *base, const char *actor, const ch
 }
 
 static void AppendJK2FootstepAnimation( idStr &definition, const char *alias, const char *path,
-										const idList<int> &frames ) {
+										const idList<int> &frames, bool syncCycle = false ) {
 	definition += va( "anim %s %s\n{\n", alias, path );
+	if ( syncCycle ) {
+		definition += "sync_cycle\n";
+	}
 	for ( int eventIndex = 0; eventIndex < frames.Num( ); ++eventIndex ) {
 		definition += va( "frame %d footstep\n", frames[ eventIndex ] );
 	}
@@ -12711,14 +12714,14 @@ static void AppendJK2FootstepAnimation( idStr &definition, const char *alias, co
 }
 
 static bool AppendJK2WalkRunFootsteps( const char *base, const char *actor, const char *cue, const char *walk,
-									   const char *run, idStr &definition ) {
+									   const char *run, idStr &definition, bool syncCycle = false ) {
 	const char *const sourceClips[] = { "BOTH_WALK1", "BOTH_RUN1" };
 	idList<int>		  frames[ 2 ];
 	if ( !ReadJK2FootstepFrames( base, actor, cue, sourceClips, 2, frames ) ) {
 		return false;
 	}
-	AppendJK2FootstepAnimation( definition, "walk", va( "models/jk2/%s.md5anim", walk ), frames[ 0 ] );
-	AppendJK2FootstepAnimation( definition, "run", va( "models/jk2/%s.md5anim", run ), frames[ 1 ] );
+	AppendJK2FootstepAnimation( definition, "walk", va( "models/jk2/%s.md5anim", walk ), frames[ 0 ], syncCycle );
+	AppendJK2FootstepAnimation( definition, "run", va( "models/jk2/%s.md5anim", run ), frames[ 1 ], syncCycle );
 	return true;
 }
 
@@ -12833,7 +12836,7 @@ static void ExportJK2JanCrouch( const char *base ) {
 		}
 		definition += va( "anim %s models/jk2/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
 	}
-	const bool footsteps = AppendJK2WalkRunFootsteps( base, "jan", "boot", "jan_walk", "jan_run", definition );
+	const bool footsteps = AppendJK2WalkRunFootsteps( base, "jan", "boot", "jan_walk", "jan_run", definition, true );
 	definition += "}\n";
 	if ( footsteps && owned.Num( ) == 3 && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported three JK2 Jan crouch clips\n" );
@@ -12864,7 +12867,7 @@ static void ExportJK2JanLift( const char *base ) {
 							"anim crouch_walk models/jk2/jan_crouch_walk.md5anim\n"
 							"anim crouch_walk_backwards models/jk2/jan_crouch_walk_backwards.md5anim\n"
 							"anim BOTH_HEADNOD models/jk2/jan_both_headnod.md5anim\n";
-	const bool footsteps  = AppendJK2WalkRunFootsteps( base, "jan", "boot", "jan_walk", "jan_run", definition );
+	const bool footsteps = AppendJK2WalkRunFootsteps( base, "jan", "boot", "jan_walk", "jan_run", definition, true );
 	definition += "}\n";
 	if ( footsteps && owned.Num( ) == 1 && PublishGeneratedFile( output, definition.c_str( ), definition.Length( ) ) ) {
 		if ( DeclManager_RegisterFile( output, DECL_ENTITYDEF ) ) {
@@ -18772,7 +18775,7 @@ static void ExportJK2KylePresentation( const char *base ) {
 		common->Warning( "jkxQ3Convert: export jk2-npc-footsteps before jk2-kyle-presentation" );
 		return;
 	}
-	const char *const stepClips[]	= { "BOTH_WALK1", "BOTH_RUN1", "BOTH_WALKBACK1", "BOTH_RUNBACK1" };
+	const char *const stepClips[]	= { "BOTH_WALK1", "BOTH_RUN1", "BOTH_RUN2", "BOTH_WALKBACK1", "BOTH_RUNBACK1" };
 	const int		  stepClipCount = sizeof( stepClips ) / sizeof( stepClips[ 0 ] );
 	idList<int>		  stepFrames[ stepClipCount ];
 	if ( !ReadJK2FootstepFrames( base, "kyle", "boot", stepClips, stepClipCount, stepFrames ) ) {

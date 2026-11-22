@@ -1091,6 +1091,11 @@ stateResult_t idAI::State_ScriptedMove ( const stateParms_t& parms ) {
 	if ( !aifl.scripted || move.fl.done ) {
 		return SRESULT_DONE;
 	}
+	// A wander has no destination entity and cannot complete an ICARUS NAVGOAL.
+	if ( move.moveCommand == MOVE_WANDER && spawnArgs.GetBool( "navgoal_combat" ) ) {
+		StopMove( MOVE_STATUS_DEST_UNREACHABLE );
+		return SRESULT_DONE;
+	}
 
 	UpdateNavGoalCombat( );
 
@@ -1197,8 +1202,9 @@ stateResult_t idAI::State_Torso_Idle ( const stateParms_t& parms ) {
 		return SRESULT_DONE;
 	}
 
-	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer && !gameLocal.inCinematic && !aifl.scripted &&
-		 !aifl.dead && !spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
+	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer && !gameLocal.inCinematic &&
+		 ( !aifl.scripted || ( enemy.ent != NULL && AllowNavGoalCombat( ) ) ) && !aifl.dead &&
+		 !spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
 		const bool ready =
 			enemy.ent != NULL || move.fl.crouching || ( lastAttackTime > 0 && gameLocal.time - lastAttackTime < 3000 );
@@ -1904,8 +1910,9 @@ bool idAI::UpdateRunStatus ( void ) {
 	} else if ( follow > 0.0f && !move.fl.noRun && !move.fl.noWalk && !IsTethered( ) ) {
 		move.fl.idealRunning = !CanSee( leader, false ) || DistanceTo( leader ) >= follow * 1.33f;
 	} else if ( aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) && !IsTethered( ) ) {
-		// JK2 walks to ordinary authored goals unless ICARUS requests a run.
-		move.fl.idealRunning = move.fl.noWalk && !move.fl.noRun;
+		// Keep the authored destination while an alerted guard runs and fires.
+		const bool combatMove = enemy.ent != NULL && enemy.fl.visible && AllowNavGoalCombat( );
+		move.fl.idealRunning  = !move.fl.noRun && ( move.fl.noWalk || combatMove );
 	} else if ( move.walkRange && !ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_ENEMY &&
 				( DistanceTo( move.moveDest ) - move.range ) < move.walkRange ) {
 		move.fl.idealRunning = false;
