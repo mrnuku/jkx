@@ -240,12 +240,14 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 	}
 
 	if ( spawnArgs.GetBool( "require_compiled_nextmap" ) ) {
-		const char	prefix[] = "q3convert/";
-		const idStr path	 = idStr( "maps/" ) + nextMap;
+		idStr directory = gameLocal.GetMapName( );
+		directory.StripFilename( );
+		directory += "/";
+		const idStr path = idStr( "maps/" ) + nextMap;
 		if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || !activator ||
-			 !activator->IsType( idPlayer::Type ) || idStr::Cmpn( nextMap, prefix, sizeof( prefix ) - 1 ) != 0 ||
-			 !idGameDirPolicy::IsPortableSegment( nextMap.c_str( ) + sizeof( prefix ) - 1 ) ||
+			 !activator->IsType( idPlayer::Type ) || path.Cmpn( directory, directory.Length( ) ) != 0 ||
+			 !idGameDirPolicy::IsPortableSegment( path.c_str( ) + directory.Length( ) ) ||
 			 fileSystem->ReadFile( path + ".map", NULL ) <= 0 || fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
 			gameLocal.Warning( "JKX exit cannot enter the configured compiled map '%s'", nextMap.c_str( ) );
 			return;

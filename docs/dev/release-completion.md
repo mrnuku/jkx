@@ -7,6 +7,20 @@ later entries are unreleased development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX campaign transition, 22 November 2026
+
+Finishing Kejim Post now carries Kyle into Kejim Base when the campaign is
+installed under its current `jk2/` map directory.
+
+## JKX movement and saber combat, 22 November 2026
+
+Kyle's active-saber run now plays both boot contacts. His hips turn up to
+60 degrees into a strafe while his torso tracks the aim direction. Holding
+attack at rest in fast style can chain alternating horizontal cuts. Strong
+style uses the direction of the previous cut to determine whether it can chain.
+Jan keeps her place in the stride when she switches between walking and
+running to follow Kyle.
+
 ## JKX protected light groups, 18 November 2026
 
 Unreleased JKX lighting: sublight exclusion now preserves spotlights and lights
