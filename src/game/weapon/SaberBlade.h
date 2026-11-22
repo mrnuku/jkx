@@ -50,7 +50,6 @@ inline void PresentSaberLight( qhandle_t &handle, const idVec3 &base, const idVe
 	renderLight_t light	 = { };
 	light.origin		 = ( base + tip ) * 0.5f;
 	light.axis			 = mat3_identity;
-	light.noShadows		 = true;
 	light.pointLight	 = true;
 	light.detailLevel	 = DEFAULT_LIGHT_DETAIL_LEVEL;
 	light.shader		 = shader;

@@ -4257,9 +4257,10 @@ saberStreakSize to resize each effect. A size of 0 turns that effect off.
 The blade extends and retracts smoothly and follows the hilt during swings.
 Attacking with the saber switched off lights it and starts the swing.
 Standing cuts now move Kyle's whole body. A steep aim uses an overhead cut.
-At full extension, it lights nearby surfaces within 400 units and pulses gently
-to the saber hum. Dragging the blade along solid surfaces leaves a glowing cut that cools to
-a dark scorch mark. Wall contact plays the original Outcast sounds. The saber update changes the
+At full extension, it lights nearby surfaces within 400 units, casts shadows,
+and pulses more subtly to the saber hum. Dragging the blade along solid surfaces
+leaves a glowing cut that cools to a dark scorch mark. Wall contact plays the
+original Outcast sounds. The saber update changes the
 JKX save format and requires a new game. Use the saberColor console setting
 to try any of the six Outcast blade colors.
 Bryar, E-11 and turret shots throw sparks when they hit walls and doors.
