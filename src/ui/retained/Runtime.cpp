@@ -1941,7 +1941,6 @@ struct Runtime::Impl {
 	}
 	// Immutable, JSON-escaped identity, rebuilt with each document replacement.
 	// HUD source can be several MiB; checkpoints must not escape it every time.
-	std::string snapshotDocumentIdentity;
 	Motion motion;
 	State state;
 	struct StateSource { std::string id, cvar, view; size_t type; };
@@ -1958,7 +1957,18 @@ struct Runtime::Impl {
 	std::vector<Rml::Vector2f> focusLayout;
 	bool focusLayoutVisible = false;
 	std::vector<std::string> controls;
+	// Every control but a button: their views paint what a state change
+	// changed, and a shown one rules out replaying a recorded frame.
 	std::vector<Rml::Element*> layoutWidgets;
+	std::uint64_t valuePaintRevision = ~std::uint64_t{0}; // The state revision the value widgets last checked.
+	double rmlUpdateDue = 0; // When RmlUi last asked to be updated again (runtime seconds).
+	// Whether the focused control is a number field being edited.
+	bool NumberEditing() const {
+		const auto& id=interaction.Focused();
+		if (id.empty()) return false;
+		const auto view=interaction.Widget(id);
+		return view && view->number && view->number->active;
+	}
 	float pointerX = 0, pointerY = 0;
 	float windowPointerX = 0, windowPointerY = 0;
 	bool pointerPresent = false;
@@ -2082,6 +2092,10 @@ struct Runtime::Impl {
 	struct InteractionBranch {
 		const Node* node=nullptr;
 		Rml::Element* element=nullptr;
+		// The presented properties every interaction update reads, keyed once,
+		// and whether they let input through (display and pointer-events).
+		PropertyKey display,pointerEvents;
+		bool presented=true;
 		std::vector<InteractionBranch> children;
 	};
 	InteractionBranch inputBranches,modalBranches;
@@ -2098,6 +2112,8 @@ struct Runtime::Impl {
 		}
 		if ((modals ? bool(node.modal) : bool(node.control)) || !result.children.empty()) {
 			result.node=&node;
+			result.display={node.id,"display"};
+			if (!modals) result.pointerEvents={node.id,"pointer-events"};
 			interactionAncestors.insert(CanonicalElement(node.id));
 			if (!modals && (node.control || node.mask)) {
 				result.element=CanonicalElement(node.id);
@@ -2235,11 +2251,22 @@ struct Runtime::Impl {
 		if (!stateError.empty()) { error = stateError; return false; }
 		return UpdateInteraction(seconds,false,true);
 	}
+    // A semantic decision (focus this control, open that list) reads its
+    // target's computed visibility and projection. A quiet page takes no
+    // layout pass a frame, so a style changed since (a display, a transform)
+    // is applied before the decision rather than on the next layout.
+    void RefreshStylesForDecision() {
+        if (!context || !document || viewport.width <= 0 || viewport.height <= 0) return;
+        ContextClock clock(*services,time,strictPreparation?&preparationFailed:nullptr);
+        ApplyMotion(); context->Update();
+        context->GetRootElement()->UpdateGeometryForProjection();
+    }
     bool PrepareChoicePopup(double seconds) {
         if (!canonical || !document || viewport.width <= 0 || viewport.height <= 0 ||
             !std::isfinite(seconds) || seconds < 0) return false;
         ReadStateSources();
         if (!stateError.empty()) return false;
+        RefreshStylesForDecision();
         return UpdateInteraction(seconds,false,true);
     }
 	bool RefreshNumberFocusLayout(std::string& error) {
@@ -2261,6 +2288,13 @@ struct Runtime::Impl {
 		return animated == motion.Values().end() ? std::nullopt : std::optional<Value>(animated->second);
 	}
 	std::optional<Value> PresentedProperty(const PropertyKey& key) const { return Property(state,motion,key); }
+	// The presented value without a copy; valid until the state or motion changes.
+	static const Value* PropertyPointer(const State& state, const Motion& motion, const PropertyKey& key) {
+		const auto bound = state.Properties().find(key);
+		if (bound != state.Properties().end()) return &bound->second;
+		const auto animated = motion.Values().find(key);
+		return animated == motion.Values().end() ? nullptr : &animated->second;
+	}
 	bool VisibleModals(const State& state, const Motion& motion, std::vector<std::string>& roots, std::string& error) const {
 		roots.clear(); error.clear();
 		if (!canonical || !interaction.HasAuthoredModals()) return true;
@@ -2268,7 +2302,7 @@ struct Runtime::Impl {
 		std::function<void(const InteractionBranch&,bool,const std::string&)> visit = [&](const InteractionBranch& branch, bool inherited, const std::string& parent) {
 			if (!branch.node) return;
 			const auto& node=*branch.node;
-			const auto display = Property(state,motion,{node.id,"display"});
+			const auto* display = PropertyPointer(state,motion,branch.display);
 			const bool visible = inherited && (!display || display->text != "none");
 			std::string scope = parent;
 			if (visible && node.modal) {
@@ -2311,16 +2345,32 @@ struct Runtime::Impl {
 		}
 	}
 	std::vector<std::string> openModals;
-	void CollectInputEligibility(const InteractionBranch& branch, bool inherited = true) {
+	// openQ4: a branch's display and pointer-events are presented values, so
+	// they change only with the state or the motion: an update at the same
+	// revisions (the settling passes of one frame, an event's refresh) reuses
+	// them instead of searching both tables for every branch again. A mask's
+	// area follows layout and is read on every update.
+	std::uint64_t eligibilityStateRevision=0,eligibilityMotionRevision=0;
+	bool eligibilityCached=false;
+	void CollectInputEligibility() {
+		const bool reread=!eligibilityCached || eligibilityStateRevision!=state.Revision() || eligibilityMotionRevision!=motion.Revision();
+		CollectInputEligibility(inputBranches,true,reread);
+		eligibilityCached=true; eligibilityStateRevision=state.Revision(); eligibilityMotionRevision=motion.Revision();
+	}
+	void CollectInputEligibility(InteractionBranch& branch, bool inherited, bool reread) {
 		if (!branch.node) return;
 		const auto& node=*branch.node;
-		const auto display = PresentedProperty({node.id,"display"});
-		const auto events = PresentedProperty({node.id,"pointer-events"});
+		if (reread) {
+			const auto* display = PropertyPointer(state,motion,branch.display);
+			const auto* events = PropertyPointer(state,motion,branch.pointerEvents);
+			branch.presented = (!display || display->text != "none") && (!events || events->text != "none");
+		}
 		auto* element = branch.element;
 		const bool maskArea = !node.mask || (element && static_cast<VectorElement*>(element)->HasMaskArea());
-		const bool allowed = inherited && maskArea && (!display || display->text != "none") && (!events || events->text != "none");
+		const bool allowed = inherited && maskArea && branch.presented;
+		// A load fixes the branches, so each update overwrites the same entries.
 		if (node.control) inputAllowed[node.id] = allowed;
-		for (const auto& child : branch.children) CollectInputEligibility(child,allowed);
+		for (auto& child : branch.children) CollectInputEligibility(child,allowed,reread);
 	}
 	void ApplyControlBindings() {
 		SyncModals(); // Capture the opener before enabled/readback changes clear it.
@@ -2833,6 +2883,10 @@ struct Runtime::Impl {
 		const Rml::Vector2f point(pointerX,pointerY);
 		std::map<Rml::Element*,bool> checked;
 		const auto allowed = [&](Rml::Element* element) {
+			// A prompt-bar entry (an unfocusable button) outside the input scope,
+			// or faded out, lets the pointer through: a bar left under a page or
+			// a dialog never covers that page's own controls.
+			bool prompt = false, scoped = true; float opacity = 1;
 			for (auto* ancestor = element; ancestor && ancestor != document; ancestor = ancestor->GetParentNode()) {
 				if (ancestor->GetTagName() != "q4-node" && ancestor->GetTagName() != "q4-vector") continue;
 				// Popup parts have live visibility owned by the widget view; their
@@ -2842,8 +2896,13 @@ struct Runtime::Impl {
 				auto [entry,inserted] = checked.emplace(ancestor,false);
 				if (inserted) entry->second = static_cast<VectorElement*>(ancestor)->AllowsMaskedPoint(point);
 				if (!entry->second) return false;
+				opacity *= ancestor->GetComputedValues().opacity();
+				if (!prompt && canonical) {
+					const auto* node = canonical->Model().FindNode(ancestor->GetId());
+					if (node && node->control && !node->control->focusable) { prompt = true; scoped = interaction.AllowsNode(node->id); }
+				}
 			}
-			return true;
+			return !prompt || (scoped && opacity > .01f);
 		};
 		return context->GetElementAtPoint(point,nullptr,document,allowed);
 	}
@@ -2898,7 +2957,7 @@ struct Runtime::Impl {
 			if (freshLayout) interactionLayoutDirty=false;
 			return true;
 		}
-		inputAllowed.clear(); CollectInputEligibility(inputBranches);
+		CollectInputEligibility();
         // Publish scrollbar metrics and projected bounds as one eligibility update.
         // Restored focus must never be tested against this instance's old bounds.
         std::string scrollError;scrollLayoutDirty|=scrollView.Sync(interaction,viewport.DpRatio(),freshLayout,scrollError,true);
@@ -3375,11 +3434,11 @@ void Runtime::Shutdown() {
 	impl->ReleaseModelScenes();
 	impl->canonicalElements.clear();
 	impl->boundsElements.clear();
-	impl->inputBranches={}; impl->modalBranches={}; impl->interactionAncestors.clear(); impl->elementIndex.clear(); impl->layoutWidgets.clear();
+	impl->inputBranches={}; impl->modalBranches={}; impl->inputAllowed.clear(); impl->eligibilityCached=false; impl->interactionAncestors.clear(); impl->elementIndex.clear(); impl->layoutWidgets.clear(); impl->valuePaintRevision=~std::uint64_t{0}; impl->rmlUpdateDue=0;
 	impl->hud = nullptr;
 	impl->paintDirty=true;
 	impl->changedProjections.clear();
-	impl->canonical.reset(); impl->snapshotDocumentIdentity.clear(); impl->documentFontCss.clear(); impl->inlineAuthored=false; impl->inlineOverridden.clear();
+	impl->canonical.reset(); impl->documentFontCss.clear(); impl->inlineAuthored=false; impl->inlineOverridden.clear();
 	impl->appliedInputs.clear(); impl->deferredInputs.clear(); impl->inputKeys.clear(); impl->indexedKeys = nullptr; impl->motion.Reset(DocumentModel{});
 	impl->state = {}; impl->stateSources.clear(); impl->appliedStateRevision = 0; impl->stateError.clear();
 	impl->interaction.Reset({}); impl->controls.clear(); impl->pointerPresent = impl->pointerNavigation = false;
@@ -3397,7 +3456,7 @@ void Runtime::CloseDocument() {
 
 	impl->sourcePath.clear();
 	impl->boundsElements.clear();
-	impl->inputBranches={}; impl->modalBranches={}; impl->interactionAncestors.clear(); impl->elementIndex.clear(); impl->layoutWidgets.clear();
+	impl->inputBranches={}; impl->modalBranches={}; impl->inputAllowed.clear(); impl->eligibilityCached=false; impl->interactionAncestors.clear(); impl->elementIndex.clear(); impl->layoutWidgets.clear(); impl->valuePaintRevision=~std::uint64_t{0}; impl->rmlUpdateDue=0;
 	impl->hud = nullptr;
 	impl->valueView.Reset();
 	impl->scrollView.Reset();impl->scrollLayoutDirty=impl->preserveRestoredScroll=false;
@@ -3406,7 +3465,7 @@ void Runtime::CloseDocument() {
 	if (impl->backend) impl->backend->renderer.InvalidateFrame();
 	impl->paintDirty=true;
 	impl->changedProjections.clear();
-	impl->canonical.reset(); impl->snapshotDocumentIdentity.clear(); impl->documentFontCss.clear(); impl->inlineAuthored=false; impl->inlineOverridden.clear();
+	impl->canonical.reset(); impl->documentFontCss.clear(); impl->inlineAuthored=false; impl->inlineOverridden.clear();
 	impl->appliedInputs.clear(); impl->deferredInputs.clear(); impl->inputKeys.clear(); impl->indexedKeys = nullptr; impl->motion.Reset(DocumentModel{});
 	impl->state = {}; impl->stateSources.clear(); impl->appliedStateRevision = 0; impl->stateError.clear();
 	impl->interaction.Reset({}); impl->controls.clear(); impl->pointerPresent = impl->pointerNavigation = false;
@@ -3449,11 +3508,9 @@ bool Runtime::LoadDocument(const Document& document, const std::string& sourcePa
 }
 bool Runtime::LoadCanonical(std::unique_ptr<Document> candidate, const std::string& sourcePath, std::vector<Diagnostic>& diagnostics) {
 	if (!Mutate() || !Initialize()) return false;
-	Json::Value identity(Json::objectValue);
-	identity["version"] = 1; identity["id"] = candidate->Model().id;
-	identity["path"] = sourcePath; identity["source"] = candidate->Source();
-	Json::StreamWriterBuilder identityWriter; identityWriter["indentation"] = ""; identityWriter["precision"] = 17;
-	std::string snapshotIdentity = Json::writeString(identityWriter,identity);
+	// Encoded at load, as always (a prefetched document's worker already did),
+	// so a later save never pays for it.
+	candidate->SnapshotIdentity(sourcePath);
 	{
 		ContextClock clock(*impl->services,impl->time,impl->strictPreparation?&impl->preparationFailed:nullptr);
 		// The document is built from the model, each node's element with its
@@ -3478,7 +3535,6 @@ bool Runtime::LoadCanonical(std::unique_ptr<Document> candidate, const std::stri
 		impl->stateSources.push_back({id,declaration.cvar,declaration.view,declaration.initial.index()});
 	impl->canonical = std::move(candidate);
 	impl->sourcePath = sourcePath;
-	impl->snapshotDocumentIdentity = std::move(snapshotIdentity);
 	// The build mapped every node to its element, so the load resolves each
 	// node without a search.
 	std::vector<const Node*> nodes{&impl->canonical->Model().root};
@@ -3516,6 +3572,7 @@ bool Runtime::LoadCanonical(std::unique_ptr<Document> candidate, const std::stri
 		[owner=impl.get()](const std::string& id) { return owner->CanonicalElement(id); })) {
 		diagnostics.push_back({"/root",stateError}); CloseDocument(); return false;
 	}
+	impl->inputAllowed.clear(); impl->eligibilityCached=false;
 	impl->inputBranches=impl->BuildInteractionBranch(impl->canonical->Model().root,false);
 	impl->modalBranches=impl->BuildInteractionBranch(impl->canonical->Model().root,true);
 	impl->ReadStateSources(); impl->Feedback(impl->time);
@@ -3682,7 +3739,7 @@ bool Runtime::SaveSnapshot(std::string& snapshot, std::string& error, double sec
 		}
 		Json::StreamWriterBuilder writer; writer["indentation"] = ""; writer["precision"] = 17;
 		const std::string dynamic = Json::writeString(writer,root);
-		const auto& identity = impl->snapshotDocumentIdentity;
+		const auto& identity = impl->canonical->SnapshotIdentity(impl->sourcePath);
 		constexpr std::size_t prefixBytes = sizeof("{\"document\":")-1;
 		if (identity.size() > MaxSnapshotBytes-prefixBytes || dynamic.size() > MaxSnapshotBytes-prefixBytes-identity.size()) {
 			error = "Instance snapshot exceeds the 128 MiB limit"; return false;
@@ -4047,13 +4104,40 @@ bool Runtime::Layout(const Viewport& viewport,double seconds) {
 	// just like HUD artwork. A resting button menu has no native CSS animation
 	// or editor caret that requires a style/layout walk on every frame. Keep
 	// interaction and widget settling below independent of this decision.
-	const bool explicitLayout=impl->canonical && std::none_of(impl->layoutWidgets.begin(),impl->layoutWidgets.end(),
-		[](const auto* element){return element->IsVisible(true);});
-	const bool layoutUpdated=!explicitLayout || viewportChanged || impl->presentationDirty;
+	// A settings page at rest is such a menu too: its toggles, sliders, lists
+	// and number fields change only with the state, so after a state change
+	// their views paint what changed (a value, a list's rows, a field's text)
+	// and only then does the frame take a layout pass. A scrollbar moves with
+	// input, focus and layout, which settle below, or with RmlUi's own scroll
+	// motion, which asks for its next update. Pointer, focus and an opened
+	// list settle below as before. Only a number field being edited (its
+	// caret, its typing) and a held pointer (a drag) keep a layout pass a
+	// frame. (Painting the views on
+	// every pass instead repainted each closed list whenever decoration moved.)
+	const auto shown=[](const auto* element){return element->IsVisible(true);};
+	const bool rmlDue=impl->canonical && impl->time>=impl->rmlUpdateDue;
+	const bool explicitLayout=impl->canonical && !impl->NumberEditing() && !impl->interaction.PointerHeld();
+	bool layoutUpdated=!explicitLayout || viewportChanged || impl->presentationDirty || rmlDue;
 	if (layoutUpdated) {
 		++impl->Stats().layoutUpdates;
 		impl->context->Update(explicitLayout); impl->presentationDirty=false;
 		impl->paintDirty=true;
+	} else if (impl->state.Revision()!=std::exchange(impl->valuePaintRevision,impl->state.Revision()) &&
+		std::any_of(impl->layoutWidgets.begin(),impl->layoutWidgets.end(),shown)) {
+		bool painted=impl->valueView.Paint(impl->interaction,impl->state.ControlValues(),viewport.width,viewport.height,viewport.DpRatio(),
+			[&](const std::string& id) { const auto value = impl->PresentedProperty({id,"opacity"}); return value ? value->data[0] : 1.0; },
+			impl->presentationPass);
+		painted|=impl->numberView.Paint(impl->interaction,viewport.DpRatio(),impl->time,impl->motion.ReducedMotion());
+		if (painted) {
+			++impl->Stats().layoutUpdates; layoutUpdated=true;
+			impl->context->Update(explicitLayout);
+			impl->paintDirty=true;
+		}
+	}
+	if (layoutUpdated) {
+		// RmlUi's own motion (a smooth scroll) asks for its next update.
+		const double delay=impl->context->GetNextUpdateDelay();
+		impl->rmlUpdateDue=std::isfinite(delay) ? impl->time+std::max(0.0,delay) : std::numeric_limits<double>::infinity();
 	}
 	// Owned widget wrappers remain derived layout. Bounded settling lets a
 	// newly opened popup measure its authored rows before its first rendering,
@@ -4247,6 +4331,8 @@ bool Runtime::SetText(const std::string& id, const std::string& text) {
 	return true;
 }
 bool Runtime::IsLoaded() const { return impl->document != nullptr; }
+void Runtime::InvalidatePaint() { impl->paintDirty = true; }
+void Runtime::InvalidateLayout() { impl->presentationDirty = true; impl->paintDirty = true; }
 RuntimeStatistics Runtime::Statistics() const {
 	auto statistics = impl->Stats();
 	if (impl->services) {
@@ -4365,6 +4451,7 @@ bool Runtime::FocusControl(const std::string& id, double seconds) {
     if(!Mutate())return false;
 
 	impl->SetPointerNavigation(false); impl->pendingFocus.clear(); impl->fling = {}; impl->detailPin.clear();
+	if (impl->canonical) impl->RefreshStylesForDecision();
 	if(!impl->UpdateInteraction(seconds,false,true))return false; const bool result = impl->interaction.Focus(id);
 	if (result) impl->RevealFocus();
 	impl->Feedback(seconds); return result;

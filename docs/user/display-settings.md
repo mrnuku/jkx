@@ -1,6 +1,6 @@
 # Display settings
 
-> This guide matches openQ4 0.14.1. Anything added since is marked **Not in 0.14.1**. See [release status](release-status.md) for what each download includes.
+> This guide matches openQ4 0.15.0. Anything new in 0.15.0 is marked **New in 0.15.0**. See [release status](release-status.md) for what each download includes.
 
 This guide covers how openQ4 looks and how smoothly it runs: performance presets, fullscreen and windowed play, multiple monitors, resolution scale, anti-aliasing, V-Sync and frame rate, and choosing a renderer and graphics card. Almost everything here is on **Settings → Display** (the classic menus call this page **System**). Console settings come after the menu route in each section, and the [console reference](#console-reference) at the end lists the rest.
 
@@ -10,13 +10,16 @@ This guide covers how openQ4 looks and how smoothly it runs: performance presets
 - **Fullscreen or window.** Press `Alt+Enter` to switch at any time, or set it on **Settings → Display → Screen**.
 - **Changes apply straight away.** You don't need to restart the game; only a new renderer or graphics card needs **Restart Renderer**. Resolution, window, fullscreen, monitor and MSAA changes ask you to keep or revert them; if you don't answer, your previous display comes back.
 
-The Display page has three tabs:
+The Display page has four tabs (in 0.14.1, three: MSAA was on **Screen**, and the lighting and effects rows were on **Image Quality**):
 
 | Tab | What it holds |
 |---|---|
 | **Graphics** | Performance Preset, Auto-Detect, Rendering Backend, Rendering Device, Restart Renderer, UI Scale, Text Size, UI Aspect |
-| **Screen** | Display Device, Expand Across Displays, Fullscreen, Borderless Window, Fullscreen Policy, MSAA, V-Sync, window size, Display Resolution, custom fullscreen size, Refresh Rate |
-| **Image Quality** | Brightness, Resolution Scale, shadows, specular, bump maps, detailed sky, Bloom, SSAO, HDR Tonemap, Post AA Mode, ambient light, CRT Emulation, Irradiance Volumes, Preload Light Grids |
+| **Screen** | Display Device, Expand Across Displays, Fullscreen, Borderless Window, Fullscreen Policy, V-Sync, Frame Rate Cap, window size, Display Resolution, custom fullscreen size, Refresh Rate |
+| **Image Quality** | Brightness, Resolution Scale, MSAA, Post AA Mode, Anisotropic Filtering, specular, bump maps, detailed sky, ambient light |
+| **Effects** | Lighting: shadows, Shadow Maps, character self-shadows, Irradiance Volumes, Preload Light Grids. Post-processing: Bloom, Ambient Occlusion, HDR Tonemap, Motion Blur, CRT Emulation |
+
+**Frame Rate Cap**, **Anisotropic Filtering**, **Shadow Maps** and **Motion Blur** are not in 0.14.1, where only the presets and the console set them. Choosing a preset still sets all four; change one afterwards and the rest of the preset stays as it was.
 
 ## Performance presets
 
@@ -30,15 +33,17 @@ A preset sets resolution scale, anti-aliasing, shadows, effects, texture sizes, 
 | `performance` | Modest desktops, laptops and handhelds such as the Steam Deck | 85% scale, SMAA medium, original shadows, full-size textures, 60 FPS cap |
 | `balanced` | Most desktops; the default | Full resolution, 2x MSAA with SMAA medium, original shadows, 120 FPS cap |
 | `enhanced` | High-refresh play with modern effects | Full resolution, SMAA high, shadow maps for spotlights and sunlight (other lights keep the original shadows), bloom, SSAO, tone mapping, 144 FPS cap |
-| `quality` | Soft shadow maps on every light | Full resolution, 2x MSAA with SMAA high, soft shadow maps for every light, bloom, SSAO, tone mapping, 144 FPS cap |
+| `quality` | Soft shadow maps on every light | Full resolution, 2x MSAA with SMAA high, soft shadow maps for every light with cascaded sun shadows (not in 0.14.1), bloom, SSAO, tone mapping, 144 FPS cap |
 | `ultra` | The best image that still plays smoothly on a strong graphics card | Full resolution, 4x MSAA with SMAA ultra, larger and softer shadow maps, more SSAO detail, 240 FPS cap |
-| `maximum` | Everything on, with no frame-rate target | As Ultra, plus 8x MSAA (not in 0.14.1, which asks for 16x), the largest shadow maps, cascaded sun shadows and motion blur |
+| `maximum` | Everything on, with no frame-rate target | As Ultra, plus 8x MSAA (not in 0.14.1, which asks for 16x), the largest shadow maps, cascades for spotlights as well as sunlight, and motion blur |
 
 What the effects are:
 
 - **Shadow maps** give soft, detailed shadows; see [Shadow mapping](shadow-mapping.md). Low, Performance and Balanced keep the original game's sharp-edged shadows. Minimum and Low Power draw no shadows at all; on integrated graphics that saves about as much as lowering the render scale from 75% to 50%.
+- **Light grids** add openQ4's bounced light to maps that ship one. **New in 0.15.0:** Minimum and Low Power turn them off and use the original game's lighting, and their 30 FPS cap stretches the reduced scene instead of rebuilding it with [temporal upscaling](temporal-presentation.md#automatic-upscaling-default).
 - **Bloom** adds a glow around bright lights. **SSAO** (ambient occlusion) adds soft shading in corners and creases. **Tone mapping** balances very bright and dark areas. Presets below Enhanced leave these off.
 - Ultra and Maximum draw SSAO at full resolution. Enhanced and Quality draw it at half resolution, which is cheaper and looks the same in play. On OpenGL, half resolution is not in 0.14.1: there, 0.14.1 draws it at full resolution on every preset.
+- **New in 0.15.0:** SSAO's shading is smooth instead of grainy on every preset. **Settings → Display → Effects → Ambient Occlusion** picks **Off**, **SSAO**, **HBAO** or **GTAO** (the console's `r_ssao` and `r_ssaoMethod`). HBAO (`r_ssaoMethod 1`) is horizon-based ambient occlusion, the familiar look of many games, about as accurate as SSAO with a different character. GTAO (`r_ssaoMethod 2`) is ground-truth ambient occlusion, the most physically accurate: corners shade more like real light does, edges around objects stay clean, and PBR surfaces get coloured bounce light and reflections that dim in creases. Both cost about the same as SSAO, or less on the higher presets. The presets turn ambient occlusion on or off and keep the kind you picked.
 - The flashlight casts shadows on every preset that draws shadows. Lights carried by projectiles cast them only from Quality up, as on the original game's top setting.
 
 Brightness, exposure, CRT emulation and the experimental rendering modes are separate controls that presets leave alone. Choosing a lower preset restores all of its values, including those for effects you have switched off.
@@ -69,7 +74,7 @@ Maximum has no target. Faster or slower hardware, other resolutions and heavier 
 
 Choose the preset on **Settings → Display → Graphics** and press **Apply Changes**:
 
-- Effects switch at once, and textures reload in place, which takes a moment. No preset restarts the renderer.
+- Effects switch at once. Textures that the preset changes update over the next moments while the game keeps running, a few each frame, so nothing freezes. No preset restarts the renderer.
 - A preset that changes MSAA asks you to keep or revert. When OpenGL draws MSAA into the window itself (the default on macOS, or with `r_glWindowMultisample 1`), an MSAA change restarts the renderer.
 - The sound device restarts when the speaker layout or reverb setting changes. The per-sound sample limit only changes fully when the game next starts; the page tells you when that applies.
 - Anisotropic filtering (which keeps textures sharp at an angle) and MSAA are capped at what your graphics card supports.
@@ -89,6 +94,7 @@ Typical results:
 - **Low:** a PC at the minimum requirements, with 4 GB of RAM or less, or a graphics card with 1 GB of memory or less.
 - **Low Power:** a Raspberry Pi, or when you set the environment variable `OPENQ4_LOWPOWER=1` or `OPENQ4_RASPBERRYPI=1`.
 - **Performance:** a Steam Deck, or a graphics driver that doesn't report its memory. Fewer than four CPU threads also limit any recommendation to Performance.
+- **ARM boards (New in 0.15.0):** at most Performance on any ARM64 Linux board without a separate graphics card, such as Rockchip, Orange Pi, Radxa or NVIDIA Jetson boards, because openQ4 cannot tell how fast their graphics are. A Raspberry Pi still gets Low Power. Apple Silicon, including Asahi Linux, and Windows on ARM are not limited this way.
 - **Phones and tablets:** at most Performance. Phones with about 12 GB of RAM or more render a 1080p-class scene, smaller ones a 720p-class scene, and those with 4 GB or less get Low Power.
 - **Integrated graphics, including Apple Silicon:** up to Balanced at 1080p-class resolutions with enough memory. On Apple's older OpenGL 2.1 mode, Auto-Detect leaves SMAA off because it cannot run there.
 - **Graphics cards with their own memory:** by memory and resolution, when the system has 16 GB of RAM and the renderer can run the modern effects:
@@ -104,7 +110,7 @@ Typical results:
 
 Auto-Detect also:
 
-- **Caps the frame rate at your display's refresh rate**, rounded to whole hertz (a 59.94 Hz display caps at 60), so a fresh installation doesn't draw frames the display can't show. If the rate is unknown or outside 30 to 1000 Hz, the preset's own cap applies. Phones, the Steam Deck, a Raspberry Pi and low-power requests never go above their preset's cap. Choosing a preset by name always uses the table cap.
+- **Caps the frame rate at your display's refresh rate**, rounded to whole hertz (a 59.94 Hz display caps at 60), so a fresh installation doesn't draw frames the display can't show. If the rate is unknown or outside 30 to 1000 Hz, the preset's own cap applies. Phones, the Steam Deck, a Raspberry Pi, other ARM boards (not in 0.14.1) and low-power requests never go above their preset's cap. Choosing a preset by name always uses the table cap.
 - **May lower the render scale on large displays.** For example, integrated graphics at 1440p get Performance at 75%, and at 4K Performance at 50% (a 1080p scene). The window and menus stay at full resolution, and the scale never goes above the preset's own. Choosing a preset by name restores its table value. VR has its own [headset scale](vr.md).
 
 On a fresh installation openQ4 starts with a small profile, detects your hardware once the renderer is running and applies the recommendation before you play. The console's `Quality profile:` line reports the result, including the video memory it found. A preset you name at launch takes precedence, and existing settings are kept.
@@ -121,7 +127,7 @@ The classic menus' four quality choices use the same recipes: Low is Low, Medium
   - **Custom FS Width** and **Custom FS Height** set a custom size; editing them selects Custom.
   - **Refresh Rate** offers Auto plus the rates your display reports for that resolution. Auto keeps your desktop's refresh rate, or the nearest rate that resolution offers, and openQ4 picks the same rate every time. Leave it on Auto unless you need a specific rate. On macOS, Auto uses the desktop rate rather than the display's highest; this has not yet been confirmed on a Mac.
 - On Windows, fullscreen minimizes when you switch away, so Alt+Tab and the Snipping Tool can come to the front cleanly. `PrintScreen` opens the Windows snipping tool; press `F12` for an openQ4 screenshot, or set `win_printScreenToSystemTool 0` to bind `PrintScreen` in game.
-- **Not in 0.14.1:** set `r_screenshotFormat 1` to save screenshots as PNG instead of TGA. PNG files open in any image viewer or browser and usually take under a third of the space. `image_pngCompressionLevel` (0 to 9, default 4) trades file size for the time a capture takes: the default takes about a twentieth of a second for a 1280x720 frame, while 9 saves another tenth of the space but can take seconds. `screenshot <name>.png` always writes a PNG, whatever the setting. Screenshots go to `screenshots/` in your openQ4 save folder.
+- **New in 0.15.0:** choose **Settings → Game Options → General → Screenshot Format → PNG** (or set `r_screenshotFormat 1`) to save screenshots as PNG instead of TGA. It applies from the next screenshot and is remembered. PNG files open in any image viewer or browser and usually take under a third of the space. `image_pngCompressionLevel` (0 to 9, default 4) trades file size for the time a capture takes: the default takes about a twentieth of a second for a 1280x720 frame, while 9 saves another tenth of the space but can take seconds. `screenshot <name>.png` always writes a PNG, whatever the setting. Screenshots go to `screenshots/` in your openQ4 save folder.
 
 ### Windowed and borderless
 
@@ -129,7 +135,7 @@ The classic menus' four quality choices use the same recipes: Low is Low, Medium
 - **Borderless Window** is on by default on Windows, because bordered OpenGL windows can stutter there. Turn it off for a normal, resizable window. Resizing a bordered window updates its saved size; hold `Shift` while resizing to snap to common shapes such as 4:3, 16:9, 16:10 and 21:9.
 - openQ4 remembers the window's position. Leaving fullscreen brings back your window size rather than a fullscreen-sized window, and a window you take out of fullscreen or borderless from the Display page is centred on its display.
 - If you unplug or rearrange monitors and the saved position ends up off-screen, openQ4 moves the whole window back onto a display.
-- On Linux desktops that use Wayland, the desktop decides where windows go, so openQ4 doesn't save a position there.
+- On Linux desktops that use Wayland, the desktop decides where windows go, so openQ4 doesn't save a position there. Windowed and borderless play stay on the monitor the desktop chose; to move the game to another monitor there, use fullscreen.
 
 ### Multiple monitors
 
@@ -165,7 +171,7 @@ Temporal AA works with modes 1 and 2; modes 0 and 3 keep their own look. With th
 
 Anti-aliasing smooths jagged edges. openQ4 offers three kinds, which you can combine:
 
-- **MSAA** (multisample anti-aliasing, on **Settings → Display → Screen → MSAA**) smooths the edges of geometry. Each step costs frame time:
+- **MSAA** (multisample anti-aliasing, on **Settings → Display → Image Quality → MSAA**; on **Screen** in 0.14.1) smooths the edges of geometry. Each step costs frame time:
   - **2x** is a cheap improvement for modest graphics cards.
   - **4x** is a good balance; Ultra uses it with SMAA.
   - **8x** looks better again and costs noticeably more. It is the most the Vulkan renderer draws, and what Maximum uses (not in 0.14.1).
@@ -188,7 +194,7 @@ Notes:
 
 **Settings → Display → Screen → V-Sync** locks frames to your display's refresh to stop tearing. It applies as soon as you press **Apply Changes**, with no restart and no keep-or-revert question.
 
-Each preset sets a **frame-rate cap**; there is no menu control for it. In the console, `com_maxfps` sets the cap (`0` removes it). With V-Sync on and a variable-refresh display (G-Sync, FreeSync), cap a few frames under the refresh rate, for example `com_maxfps 237` on a 240 Hz display, so frames never wait for the next refresh. A minimized or hidden window draws at most 60 frames a second.
+Each preset sets a **frame-rate cap**. Change it on **Settings → Display → Screen → Frame Rate Cap** (not in 0.14.1): 30 to 360 frames a second, or **Unlimited**. In the console, `com_maxfps` sets any cap (`0` removes it); the menu shows no choice for a cap it doesn't list. With V-Sync on and a variable-refresh display (G-Sync, FreeSync), cap a few frames under the refresh rate, for example `com_maxfps 237` on a 240 Hz display, so frames never wait for the next refresh. A minimized or hidden window draws at most 60 frames a second.
 
 On a Steam Deck, openQ4 applies a Deck-friendly cap while `com_maxfps` is still at its default of 240; any other value you set is kept. See the [Steam Deck guide](steam-deck.md#performance).
 
@@ -212,7 +218,7 @@ On **Settings → Display → Graphics**:
 
 - **Rendering Backend** chooses **Automatic**, **OpenGL** or **Vulkan** (**OpenGL ES** on Android). Automatic tries Vulkan first and falls back to OpenGL if Vulkan can't start. It uses OpenGL while PC [VR](vr.md) is on; choose Vulkan yourself to play VR on Vulkan. A renderer you chose earlier stays chosen.
 - **Rendering Device** chooses **Automatic (high performance)**, which prefers a compatible dedicated graphics card over integrated and software ones, or a named graphics card. Choosing a named card also selects Vulkan, because OpenGL leaves the choice of card to the operating system and driver. A saved card that is no longer present is shown as unavailable, and unsupported cards can't be chosen. When two dedicated cards qualify, Automatic picks the one with more memory; that is not a speed test.
-- **Restart Renderer** applies the change. At the main menu it restarts the renderer at once. During a single-player game it saves, restarts the renderer and puts you back where you were, which takes about as long as loading a save; the save stays in the Load list as Restart Renderer and is replaced next time. In multiplayer, during a cinematic or after dying, return to the main menu first.
+- **Restart Renderer** applies the change. At the main menu it restarts the renderer at once; the loading screen stays up for the few seconds this takes. During a single-player game it saves, restarts the renderer and puts you back where you were, which takes about as long as loading a save; the save stays in the Load list as Restart Renderer and is replaced next time. In multiplayer, during a cinematic or after dying, return to the main menu first.
 
 The page shows the renderer and card in use while a change waits for the restart. Auto-Detect becomes available once the chosen hardware is running. A restart from this page replaces renderer choices given on the command line for this session, but a launcher that passes them again next time still wins.
 
@@ -269,7 +275,7 @@ Presets set texture sizes for you. Two console settings let you trade texture de
 | `image_downSizeBump` / `image_downSizeBumpLimit` | `0` / `256` | A separate ceiling for normal maps. |
 | `image_downSizeSpecular` / `image_downSizeSpecularLimit` | `0` / `64` | A separate ceiling for specular maps. |
 
-The ceiling applies first and `image_picmip` reduces from there, so raising `image_picmip` always halves the result. A material that declares `nopicmip` opts out of both. Textures reload by themselves when you change these settings; no `vid_restart` is needed.
+The ceiling applies first and `image_picmip` reduces from there, so raising `image_picmip` always halves the result. A material that declares `nopicmip` opts out of both. Textures reload by themselves when you change these settings; no `vid_restart` is needed. Only the textures a change affects reload, a few each frame (`image_reloadFrameMsec`, default `4` milliseconds a frame; `0` reloads them all at once, in one pause). Textures decoded from their source files are decoded on background threads (`image_reloadWorkers`, default `2`; `0` decodes them on the main thread).
 
 For example, this halves world and model colour textures twice while leaving lighting detail, the HUD and menus untouched:
 
@@ -279,6 +285,12 @@ image_picmipFilter 3
 ```
 
 [Texture replacement packs](texture-replacements.md) in DDS format can only shrink by dropping detail levels the file already contains, so a `.dds` saved without a full set of smaller versions stays larger than requested. `image_showPrecompressedTextures 1` names any replacement that couldn't reach the requested size.
+
+### When textures don't fit in video memory
+
+An OpenGL driver quietly moves textures that don't fit on the graphics card into system memory. Vulkan leaves that to the game, so the Vulkan renderer watches how full the card's memory is while textures load. Once it passes 80% of the space it allows itself, new textures load at a lower resolution, a step at a time as the card fills up, rather than overfilling the card until the driver resets. The console then shows one warning saying so, and `rendererVulkanMemoryInfo` counts the reduced textures. Menus, fonts, the HUD and any material marked `nopicmip` are never reduced.
+
+You'd normally only see this with a high-resolution texture pack loaded uncompressed. Usually the cause is `image_usePrecompressedTextures 0`, or a pack that ships only `.tga` files. A pack's DDS files take about a quarter of the memory, so set `image_usePrecompressedTextures 1` (the default). Otherwise lower texture sizes yourself with `image_downSize` or `image_picmip`. `r_vkTextureMemoryLimit` changes how much video memory Vulkan lets itself fill, in MiB. At `0`, the default, that's 90% of what the driver says the game may use.
 
 ### Texture filtering
 
@@ -303,7 +315,7 @@ The pixelated modes skip anisotropic filtering so that `image_anisotropy` can't 
 
 ## Motion blur
 
-Motion blur (`r_motionBlur 1`, on in the Maximum preset) smears the scene along its own motion: the camera turning or moving, and moving characters, vehicles and objects. It works with or without temporal AA, resolution scaling, MSAA, bloom, tone mapping and SSAO, on OpenGL and Vulkan.
+Motion blur (**Settings → Display → Effects → Motion Blur**, not in 0.14.1; `r_motionBlur 1`, on in the Maximum preset) smears the scene along its own motion: the camera turning or moving, and moving characters, vehicles and objects. It works with or without temporal AA, resolution scaling, MSAA, bloom, tone mapping and SSAO, on OpenGL and Vulkan.
 
 - **The same blur at any frame rate.** By default the blur matches the motion of one 60 Hz frame (`r_motionBlurShutterMsec 16.667`), so 144 Hz and uncapped play look like 60 Hz play. `r_motionBlurShutterMsec 0` restores the original behaviour, where blur shrinks as the frame rate rises.
 - **Your weapon stays sharp.** It blurs only with its own animation (sway, recoil, reloads), never because you turn. Characters blur with their animation as well as their movement. `r_motionBlurObjectVectors 0` blurs by camera motion alone.
@@ -355,7 +367,7 @@ seta gui_textBackgroundPadding 2
 
 ## View weapon position and field of view
 
-These settings move and frame the weapon you hold on screen. They only change what you see, never gameplay. They are on **Settings → Game Options → General**, under **View Weapon**.
+These settings move and frame the weapon you hold on screen. They only change what you see, never gameplay. They are on **Settings → Game Options → View Weapon**, with **Show Gun** and **Gun Position** (in 0.14.1, on the **General** tab).
 
 | Setting | Default | What it does |
 |---|---:|---|
@@ -433,6 +445,7 @@ Flat styles change only an item's colour layer; its lighting detail, effects and
 - **MSAA seems to do nothing.** Check the note under MSAA on the Display page, or run `gfxInfo` to compare the requested and actual counts. Vulkan draws at most 8x, and on a Mac in OpenGL's 2.1 mode most post-processing effects turn MSAA off.
 - **Post AA turns the 3D view black.** Set `r_postAA 0` and report it with `openq4.log` and the output of `gfxInfo`.
 - **Vulkan won't start.** openQ4 falls back to OpenGL by itself; `gfxInfo` explains why. Update your graphics driver and try again.
+- **The game stops at startup with "Settings display recovery failed" or "Settings startup recovery failed".** A display change didn't finish, and openQ4 keeps trying to undo it at every start. Update openQ4 first: 0.14.1 and earlier hit this after choosing Borderless Window, or any window change, on Linux desktops that use Wayland. If it still stops, delete the `ui-settings-recovery.dat` file the message names (in your `baseoq4` save folder, `~/.local/share/openq4/baseoq4/` on Linux and Steam Deck). openQ4 then starts with your last saved settings.
 - **Stutter or uneven frames.** `com_showFramePacing 1` shows what limits the frame rate. On Windows with OpenGL, a borderless window paces better than a bordered one.
 
 When reporting a display problem, include `openq4.log`, the output of `gfxInfo`, and your graphics card and driver version.
@@ -476,7 +489,7 @@ Settings ("console variables") can be typed in the console or added to your conf
 | Setting | Default | What it does |
 |---|---:|---|
 | `r_multiSamples` | `0` | MSAA samples: `0` off, `2`, `4`, `8` or `16`. Other values round up to the next step, and `1` means off. |
-| `r_multiSamplesEffective` | (read-only) | **Not in 0.14.1:** the MSAA count the 3D scene last drew with. |
+| `r_multiSamplesEffective` | (read-only) | **New in 0.15.0:** the MSAA count the 3D scene last drew with. |
 | `r_postAA` | `0` | Post AA mode; see the values below. |
 | `r_msaaAlphaToCoverage` | `1` | Smoother fences and foliage when MSAA is on. |
 | `r_msaaResolveDepth` | `0` | Also resolves depth with MSAA. Leave off unless asked to test it. |
@@ -485,6 +498,8 @@ Settings ("console variables") can be typed in the console or added to your conf
 | `r_resolutionScaleMode` | `1` | How a scene below 100% is stretched; see [Resolution scale](#resolution-scale). |
 | `r_resolutionScaleSharpness` | `0.4` | Sharpening for scale mode `2` (`0` to `1.5`). |
 | `r_ssaoResolution` | `0` | SSAO resolution: `0` automatic (full at the highest SSAO sample count, as on Ultra and Maximum, half below), `1` full, `2` half. On OpenGL, not in 0.14.1. |
+| `r_ssaoMethod` | `0` | **New in 0.15.0:** how ambient occlusion is computed when SSAO is on: `0` SSAO, `1` HBAO (horizon-based ambient occlusion), `2` GTAO (ground-truth ambient occlusion: physically based, slightly softer, and PBR surfaces get coloured bounce light and shinier reflections in creases), `3` a very slow reference image for comparisons. `r_ssaoIntensity` and `r_ssaoPower` set the strength of SSAO and HBAO; GTAO is physically based and ignores them. |
+| `r_ssaoMultiBounceAlbedo` | `0.3` | **New in 0.15.0:** with GTAO, how much light the surfaces of the original game bounce back into creases (`0` off, up to `1`). |
 
 `r_postAA` values:
 
@@ -517,6 +532,7 @@ Settings ("console variables") can be typed in the console or added to your conf
 | `r_actualRenderApi` | (read-only) | The renderer that actually started; `gl` after a fallback from Vulkan. |
 | `r_vkDevice` | | A temporary graphics card number for testing. Remove it before using the menu's card choice. |
 | `r_vkPresentationRecoveries` | `3` | How many times a session Vulkan restarts itself after a driver reset. |
+| `r_vkTextureMemoryLimit` | `0` | MiB of video memory Vulkan fills before it loads textures at a lower resolution. `0` uses 90% of the driver's budget. See [when textures don't fit](#when-textures-dont-fit-in-video-memory). |
 | `r_vkRenderThread` | `0` | Experimental Vulkan render thread mode (`0` to `2`). |
 | `rendererDevices` | | Lists graphics cards and their IDs. |
 | `gfxInfo` | | Prints the renderer, graphics card, anti-aliasing state and any fallback reason. |

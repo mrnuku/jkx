@@ -1687,6 +1687,569 @@ lever above that.
   time; Ultra uses 4x with SMAA; Vulkan draws at most 8x) and, where the renderer draws fewer
   samples than applied, a line naming the count it draws, in all twelve languages.
 
+## 14. The Awakening's outdoor battle (FPS-08 evidence), 17 November 2026
+
+The first Awakening mission's landing-zone battle (`m01_stranarus_trench1`,
+reached with `g_autoSkipCinematics 1` and a teleport to 160 160) was reported as
+very slow. Hidden-window probes on the reference laptop, `.tmp/m01-polish/`:
+
+- **Ultra, 2560x1440, GL:** about 27 ms a frame (frame interval 29-47 ms,
+  spikes near 90 ms): about 7 ms game, 20 ms drawing (`profileFrameWork`,
+  developer off). Ultra's class (75/45) is not met; this scene is not in the suite.
+- **With the AI frozen** (`ai_freeze 1`) the same view takes about 16 ms with
+  shadows on or off, and the point-cube cache size makes no measurable
+  difference: the battle, not the map, costs the frame. 476 light definitions
+  and 44,259 interactions; 80-90 lights in view in the open trench. The share
+  of shadow-casting lights matches retail outdoor maps (35% `noshadows` against
+  22-44% in airdefense1, convoy1, mcc_landing and hub1).
+- **Shadows are not the battle's cost:** about 35 shadowed lights a view,
+  about 26 of them cache hits; about ten fresh passes at 0.1-0.15 ms of GPU each.
+- **CPU samples** (Visual Studio collector, xperf): drawing about 33% of the
+  process, game 22%, the OpenGL driver 17%. In the game module,
+  `idClip::ClipModelsTouchingBounds` and `idClipModel::Unlink` took about 48%.
+  Interaction creation for animated models (`R_CreateLightTris`,
+  `R_CalcInteractionCullBits`) took about 12% of the process.
+
+Three changes with the same results, each with a switch to compare (`g_clipFastQueries 0` for the
+first two):
+
+1. `idClip::Contents` gathered every clip model (`-1`) and filtered by its
+   content mask afterwards, defeating the sector contents test for every point
+   query: openQ4's liquid probes for each projectile, physics particle and AI,
+   every frame. It now gathers by the mask. Its share of trace gathering fell
+   from about 58% to 8%.
+2. `idClipModel::Unlink` rescanned every link in a sector for each sector a
+   moving model left. It now marks the sector's contents summary stale (still a
+   superset), and a query that would scan the sector refreshes it first.
+   `Unlink` fell from about 516k samples to 13k (plus 86k of refreshes).
+
+3. `R_CalcInteractionCullBits` tested each vertex of a surface against every
+   light-frustum plane crossing it in a separate `Dot` + `CmpLT` pass, so an
+   animated character in a light's corner was read up to six times per light,
+   every frame. On x64, while the SSE2 SIMD processor is active, the kernel in
+   `src/rendergeo/InteractionCullBits.h` reads each vertex once and evaluates
+   the same planes with the same arithmetic in the same order: the bits are
+   identical. `tools/tests/interaction_cull_bits_test.py` compiles the engine's
+   own `Dot` and `CmpLT` code as the reference and compares 2.49 million
+   vertices over every skip mask and vertex counts 0-52, including vertices
+   placed on the epsilon (a one-rounding change to the sum order fails it).
+   In the battle the cull-bit work fell from 25.3% to about 17% of the
+   renderer's samples. `r_cullBitsOnePass 0` restores the per-plane passes.
+
+Changes 1 and 2 cut about 10% of game-module time in the battle. Wall-clock A/B windows
+were not usable: with `notarget` the spawners keep adding enemies nobody kills,
+and other sessions loaded the machine to 100%, so the evidence is CPU-sample
+shares from two runs. The remaining clip cost is ordinary movement traces
+(projectile and monster slide moves, ground contacts). Not done: animated
+models still rebuild every light interaction every frame (`R_CreateLightTris`
+about 4% of the process after change 3), the driver's submission cost, and the
+4-5% spent in OpenAL mixing.
+
+## 15. CPU profile of the stock combat and hub2 scenes (FPS-08 evidence), 18 November 2026
+
+A round of CPU sampling on the current build, to rank what the main thread
+spends a frame on. Hidden 1280x720 windows on the reference laptop, OpenGL,
+the Quality preset, the suite's `combat_airdefense1` wave and `indoor_hub2`
+view with `benchmarkViewSweep`; 20 s of samples from the Visual Studio
+collector, exported with `xperf -a dumper` and symbolized with
+`llvm-symbolizer` against the build's PDBs (the collector's traces carry no
+image debug identities, so `xperf -symbols` cannot name openQ4's frames). A
+hidden window paces at 60 Hz, so shares are per frame of work, not frame
+rates; other sessions kept the machine at 40-60% load, which ruled out
+wall-clock A/Bs, so changes were judged by sample ratios inside one profile.
+
+In the combat scene the main thread holds 94% of the samples. Shares of all
+samples:
+
+| Work | Share | Notes |
+| --- | --- | --- |
+| OpenGL driver | 28% | 11 points of it under draw submission (`RB_DrawElementsWithCounters`) |
+| BSE effects (`R_AddEffectSurfaces`) | 10.6% | sprite particles 3.2, the per-frame walk of each segment's particle list 2.9 (cache misses on `mEndTime`) |
+| Point-light shadow cube faces | 2.7% | the driver's cost of switching render target six times a cube |
+| Depth copies for soft particles and SSAO | 2.2% | `CopyDepthbuffer`, mostly driver |
+| Posed MD5 bounds | 2.0% | every animated model is skinned twice more a frame for its bounds: once in the game tic, once for the presentation pose |
+| Static buffers re-specified for per-frame geometry | 1.8% | animated meshes and effects get a `glBufferData` each frame through `R_CreateAmbientCache` |
+| Faded-decal pass | 1.0% | fixed, below |
+| OpenAL (its own thread) | 4.5% | |
+
+**Fixed: the faded-decal pass.** Every view, every decal on every entity in
+view zeroed its vertex map, copied each vertex onto itself and remapped its
+indexes, though a decal only changes when a triangle reaches its stay time or
+a winding is added. A decal now records whether every vertex is referenced
+(set by the pass, cleared by any addition) and its oldest triangle's start
+time; while both say nothing can go, the pass returns at once. The pass it
+skips would keep every triangle, move no vertex and leave the geometry flags
+alone, so the result is exact. In the combat scene the pass fell from 4.9% to
+0.9% of the scene front end (`RenderScene`), and per decal drawn it is 8.8
+times cheaper. `r_decalFadeEarlyOut 0` runs the full pass on every decal.
+
+**Measured and set aside: a framebuffer per cube face.** Giving each face of
+a cube target its own framebuffer, attached once, made a face a bind instead
+of a re-attachment. With the static cache off in hub2 (every cube redrawn
+every frame) binding cost 0.62 of the caster drawing with it and 0.46
+without: NVIDIA's driver charges for the render-target switch itself, and
+six switches a cube remain. The change was reverted. The way to recover the
+2.7% is fewer switches: all six faces in one target (layered rendering or a
+cube atlas).
+
+**Fixed: one render target per point cube.** OpenGL now attaches a point
+shadow cube's colour and depth as one layered target, and the caster vertex
+shader names each face through `gl_Layer`, which
+`ARB_shader_viewport_layer_array` (or `AMD_vertex_shader_layer`) allows
+outside a geometry shader. The CPU still walks the six faces with their own
+matrices and per-face caster culling, so every face draws exactly the casters
+it drew before; only the target switches go. One clear covers the six faces,
+and a compose copies the cached cube into the scratch cube with
+`glCopyImageSubData`, one call per image, where it used to bind both cubes and
+blit each face. A cube now costs one bind of it and one back to the scene
+target, where it took one bind a face (two composing) besides those. Without the extensions, or when the
+two cubes' images differ, the faces are drawn one at a time as before, and
+`r_shadowMapPointLayered 0` forces that for comparison. Shadows are
+bit-identical: hub2 with `ai_freeze 1` and `g_stopTime 1`, five views with
+the static cache off and five with it on, and four views of the combat wave
+(composing over cached cubes), each captured layered, face by face and
+layered again in one session, differ only where two layered captures also
+differ (the animated HUD and one pixel of the battle). CPU samples, one build
+toggled by the cvar:
+
+| Scene | Cube pass, share of all samples | Binding / caster drawing | Non-drawing cube work / caster drawing |
+| --- | --- | --- | --- |
+| hub2, static cache off (every cube redrawn), face by face | 10.8% | 0.42 | 0.80 |
+| hub2, static cache off, layered | 9.5% | 0.25 | 0.49 |
+| Combat wave (cubes composed), face by face | 7.8% | 1.61 | 3.26 |
+| Combat wave, layered | 2.6% | 0.56 | 1.11 |
+
+Caster drawing itself did not grow (6.0% and 6.4% of hub2's samples), so the
+driver did not move the switch cost into the draws. The combat wave varies
+from run to run in how many cubes it composes; an earlier pair, taken while a
+second probe overlapped it, gave 3.1% and 2.2% with the same direction in
+every ratio. What remains is the one bind to each cube and the one back to
+the scene target, about equal in cost: drawing all of a view's cubes before
+its scene target is bound would take most of the rest. The opt-in shared
+interaction stream (`RB_SharedWorldInteractionGLRenderPointMap`) still draws
+face by face.
+
+**Audio.** Per-thread CPU in hub2: the OpenAL mixer takes about 12% of a core
+with a still camera and 16% while the view turns, 6% with
+`s_useEAXReverb 0`. The four reverb slots run on silence too (the scene had
+no audible voices), and turning re-sends each slot's panning every frame. Off
+the main thread, so not a frame-rate cost on this machine, but a power and
+low-core-count one.
+
+Follow-ups, in order of measured share: the BSE particle walk and sprite
+evaluation; the two render-target switches each point cube still makes
+(down from one or two a face, above); the per-frame static
+buffers for geometry that lives one frame; the double skinning for posed
+bounds; the depth-copy framebuffer attach and detach; idle reverb slots
+(done, below).
+
+### Follow-up: idle reverb slots and the turning view
+
+OpenAL Soft 1.25.1 runs every effect slot that holds a reverb on every mixer
+update, whether or not a source feeds it, and each new set of slot
+parameters makes it recompute every playing source as well (read from its
+`alu.cpp` and `effects/reverb.cpp`). openQ4 kept all four area slots bound
+and, while the view turned, sent every slot all 23 parameters each frame
+because its panning had moved a fraction of a degree.
+
+**What changed.** A slot that no playing voice has fed for longer than its
+reverb rings now holds the null effect, which the mixer skips. The hold is
+the reflection and late delays plus 1.5 times the slowest band's decay time
+(90 dB down) plus a quarter second, from the slot's current preset: 2.5 s for
+Generic, 15.4 s for Hangar. A voice wakes the slot before it attaches a send
+or starts playing. The wake is published at once, because the frame's
+deferred updates would otherwise reach the mixer after a source that
+`alSourcePlay` started immediately. Before a slot goes idle, the sweep checks
+that no playing source still sends to it. While a slot's requested
+parameters keep changing in panning alone, the panning is resent only after
+it has moved 0.05 (about 3 degrees). Once the view stops, the exact value is
+sent.
+`s_reverbIdleSlots 0` keeps all four reverbs running and
+`s_reverbPanStep 0` resends every change. With both at 0 the old behaviour
+returns exactly. `listReverbs` marks idle slots.
+
+**Mixer cost, measured precisely.** The machine sat at 100% load from other
+sessions, so the game's thread CPU moved by up to 3 points between two
+identical windows (`s_useEAXReverb 0`, where the cvars do nothing). The cost
+was therefore measured with a loopback benchmark: the shipped OpenAL32.dll
+1.25.1 renders as fast as it can, with HRTF, 48 kHz, 480-sample updates as
+the device uses, four EAX reverb slots holding Stone Corridor, Stone Corridor,
+Bathroom and Hangar, and the view turning at 24 degrees a second as in
+`benchmarkViewSweep 720 30000`. Figures are the minimum of 9 interleaved
+6-second runs, in ms of mixing per second of audio:
+
+| Scene | Before | After | No reverb slots |
+| --- | ---: | ---: | ---: |
+| No voices, still | 15.6 | 4.1 (idle slots) | 3.9 |
+| No voices, turning | 15.7 (median 19.3) | 4.1 (idle slots) | 3.9 |
+| 16 voices feeding the slots, still | 28.1 | 28.1 | 15.6 |
+| 16 voices, turning | 30.8 (median 34.0) | 28.2 (median 31.5) | 15.6 |
+
+With no voices, idle slots remove the whole reverb cost of the mix, about
+three quarters of it. With voices playing, the slots must run. Resending the
+panning every frame then cost about 9% more than a still view, and the
+0.05 step brings that back to the still cost, cutting slot updates from 240 to
+26 a second. On the main thread those updates took 0.27 ms of AL calls a
+second, falling to 0.06.
+
+**In game** (hub2, Quality, hidden window; per-thread CPU over 10 s windows
+in one process, switching the cvars between windows, so the threads and
+device stay the same): the mixer thread went from 4.5% to 3.1% of a core
+with a still view (three windows each) and from 7.3% to 3.1% while turning
+(two each). `s_reverbIdleSlots 1` alone gave 3.1% turning, and
+`s_reverbPanStep 0.05` alone left it at 7.3%, since the scene had no voices.
+The parent round's 12% and 16% were read under different load, and the
+kit's thread tagging (start addresses in msvcrt.dll) read back as 0 in this
+session. These figures show the direction; the loopback table gives the
+size.
+
+**The sound is unchanged.** OpenAL's wave writer recorded hub2 with 9 voices
+playing, then `s_volume 0` for 18 s, then sound again, once with each
+behaviour. The reverb tails after the stop match within 0.9 dB per 250 ms
+block from -48 dB down to -151 dB, 118 dB below the playing level. At that
+point the new build's slots went idle and the old one rang on inaudibly. The
+level 0.5-4.5 s after sound resumed is -32.8 dB before and -32.7 dB after.
+`SoundReverbCoreTest` covers the hold for every retail preset and the pan
+step rules, and `sound_settings.py` passes its 35 mutants. The checked
+settings path accepts slot 0 parked on the null effect while it still owns
+its reverb.
+
+## 16. The BSE particle runtime (FPS-08), 18 November 2026
+
+Section 15 put BSE effects at 10.6% of the combat scene's samples under
+`R_AddEffectSurfaces`. Counted with the game tic's own servicing of client
+effects (`idRenderWorldLocal::UpdateEffectDef` from `rvClientEffect::Think`,
+another 3.6%), effects took 12.8% of all samples. The wave keeps about 3,100
+live particles in about 190 effects and 860 segments each frame
+(`bse_speeds 1`).
+
+**Where it went.** `rvSegment::UpdateSimpleParticles` was 3.6% of all
+samples, 3.3 of them on one line: the load of each particle's `mEndTime`
+while walking the segment's used list. Particles are objects several cache
+lines long reached through `mNext`, so every particle was a cache miss every frame, only
+to be counted as live. The walk ran for every serviced effect, drawn or not.
+Drawing the same particles then missed again on the virtual `Render` call of
+each one.
+
+**What changed** (`src/bse/`):
+
+- **Expiry stops at the first live particle** (`bse_particleListEarlyOut`).
+  A simple segment's list is already in end-time order. Spawning inserts by
+  end time, and only complex segments (constant, physics, timeout effects,
+  electricity, lights) push to the front. So the expired particles are the
+  ones at the head, and every particle after the first live one is live. The
+  segment now keeps its list's tail, length and first and last end times
+  through every change to the list. A frame with nothing to retire touches no
+  particle; retiring takes them off the head in the old order. The live count
+  the walk used to sum is the list's length, because only electricity
+  overrides `Update` and its segments are complex. Spawning appends at the
+  tail when the new particle ends strictly later than it, which is where the
+  old walk would have put it. An equal end time still walks, so ties keep
+  their order. Constant segments push their particles' end times on as they
+  draw, so their tail is re-read before each insertion.
+- **The next particle is fetched while one is drawn or updated**
+  (`bse_particlePrefetch`), and each segment's first particle is fetched
+  while the previous segment draws.
+- **Two small exact skips without a cvar.** `ServiceEffect` looks the effect's
+  decl name up only when `bse_singleEffect` is set, the only filter that can
+  drop an effect there (`EC_IGNORE` is never rate limited). A sprite with zero
+  rotation takes sin(±0) = ±0 and cos(±0) = 1 instead of calling `sinf` and
+  `cosf`. Both are too small to resolve on their own in these profiles.
+
+**Exactness.** Neither cvar changes a particle, vertex, bound or free-list
+order. A validation build (not committed) checked, after every expiry pass,
+that the list was in end-time order and its kept length, tail and end times
+matched a full walk. It checked every generic pass the same way and every
+fast-path insertion's tail end time against the tail particle. In the combat
+wave and hub2 it ran 9.4 million list checks, 1.4 million generic passes and
+0.5 million insertions without a mismatch. `bse_lifecycle_runtime.py` (start,
+stop, restart, delete, save and restore of a stock effect) and
+`bse_retail_parity.py` pass.
+
+**Measured** with the method of section 15, but inside one profile: the probe
+flips the cvars every 1.5 s for 60 s, and a `listCvars` or `listCmds` burst
+marks which state each window is in. 150 ms around every burst is dropped.
+Each cost is divided by the rest of the frame's tic and scene work
+(`idGameLocal::RunFrame` plus `idRenderWorldLocal::RenderScene`, less BSE),
+which the change does not touch, so frame-rate drift between windows cancels.
+Combat wave, Quality, OpenGL, both cvars off against on (four profiles: 0.74,
+0.74, 0.76 with prefetch held on, 0.77 on the final build):
+
+| BSE work per frame, relative to the rest of the frame | Off | On | On / off |
+| --- | ---: | ---: | ---: |
+| All effects (service and draw) | 0.505 | 0.390 | 0.77 |
+| Servicing | 0.227 | 0.097 | 0.43 |
+| Expiry walk (`UpdateSimpleParticles`) | 0.130 | 0.005 | 0.03 |
+| Spawning (`Check`) | 0.039 | 0.034 | 0.87 |
+| Drawing (`RenderEffect`) | 0.278 | 0.293 | 1.05 |
+
+Effects fell from 9.4% to 7.5% of all samples in that profile, and from
+13.3% to 9.8% in the first. Drawing rises a little because the misses the
+walk used to take now land on the first touch in the draw, for effects in
+view. Off-screen effects no longer pay them at all. Prefetching on its own,
+with the early-out held on, took drawing to 0.86 and 0.96 of its cost in two
+profiles. The virtual-call miss fell from 1.45% to 0.21% of samples, part of
+it moving to the next field read. In hub2, where most effects are serviced
+but few are in view, effects cost 0.47 of their former per-frame work
+(servicing 0.32).
+
+**Measured and set aside.** Bounding a particle surface as each particle
+writes its vertices, instead of reading them back afterwards, cost more
+(0.60% + 0.95% of samples in the per-particle bounds step, against 1.36% for
+the pass it replaced). Fetching two particles ahead, by following the
+already-requested next particle's link, waited on that link and drew at 1.07
+of one-ahead.
+
+What remains in effects, about 7.5% of the combat scene: sprite and line
+evaluation (envelope table lookups, positions, `sinf`/`cosf`), the per-model
+vertex-cache release in `rvBSE::Render`, and per-frame owner updates.
+
+## 17. What GPU particles could save (FPS-08), 21 November 2026
+
+The question was whether moving BSE particles to the GPU would pay. Stock
+effects are small for a GPU (the combat wave keeps about 3,100 live
+particles, section 16), so the gain can only be CPU time. This section
+measures its upper bound: the CPU cost of drawing every effect.
+
+**Why only part of BSE could move.** A particle's position is a closed form
+of its age (`rvParticle::EvaluatePosition`: start position, velocity,
+acceleration, friction and offset envelopes), with no state carried between
+frames. Sprites, lines and oriented quads could therefore be written once at
+spawn and positioned by a vertex shader. Physics particles could not: they
+trace the world and render models (`game->Translation` with
+`CONTENTS_SOLID | CONTENTS_RENDERMODEL`), start impact effects and bounce, and
+a depth-buffer collision would see only what is on screen. Light, decal,
+model, debris, electricity and linked-trail segments also stay on the CPU.
+
+**Method.** The combat wave of section 15 (`game/airdefense1`, Quality,
+1280x720, hidden window, `benchmarkViewSweep`) alternated `bse_render 0` and
+`1` in 24 windows in ABBA order. Each window waited 400 ms and then captured
+60 frames with `profileFrameWork`. `bse_render 0` makes `rvBSE::Render`
+return before building any geometry and stops effect decals. Effect lights are
+presented during servicing (`rvSegment::Handle`), so they stay on and the
+difference is the drawing work alone. Each on window was compared with its
+neighbouring off windows on the median frame work (total less wait). One
+further run attached the sampler (section 15's method, with the same
+`listCvars`/`listCmds` markers) to split the difference. Other sessions held
+the machine at about 95% CPU throughout, so the absolute milliseconds are
+inflated; the shares are the steadier result.
+
+| Run | Off-window median work (ms) | Drawing effects, paired median (ms) | Range over pairs (ms) |
+| --- | ---: | ---: | --- |
+| OpenGL 1 (8 pairs, 90-frame windows) | 12.97 | +3.77 | +0.90 to +6.94 |
+| OpenGL 2 | 12.40 | +2.97 | -0.21 to +7.32 |
+| OpenGL 3 | 9.93 | +1.93 | -4.03 to +11.98 |
+| Vulkan 1 | 7.21 | +2.50 | -1.32 to +4.60 |
+| Vulkan 2 | 10.14 | +2.60 | -0.83 to +5.23 |
+
+Drawing effects costs about 2-4 ms of main-thread work per frame in this
+scene, 20-30% of it. Nearly all of it is in the draw phase; the session phase
+moves by under 0.2 ms.
+
+**Where it goes** (OpenGL, sampled; each cost over the game tic less BSE
+servicing, which `bse_render` does not change):
+
+| Work | Off | On | Share of the difference |
+| --- | ---: | ---: | ---: |
+| Main thread (tic, scene and backend) | 5.781 | 6.812 | 100% |
+| Front end, `R_AddEffectSurfaces` | 0.094 | 0.718 | 61% |
+| CPU particle geometry, `rvBSEManagerLocal::RenderEffect` | 0.002 | 0.472 | 46% |
+| of it: sprites / lines / envelope evaluation / vertex-cache release | | | 20 / 7 / 8 / 3% |
+| Backend, `RB_ExecuteBackEndCommands` | 3.312 | 3.818 | 49% |
+| of it: the soft-particle stage | 0.001 | 0.447 | 43% |
+| OpenGL driver (all callers) | 2.804 | 3.178 | 36% |
+
+Inside the soft-particle stage, 38% is the draws themselves, 30% the
+once-per-view depth copy (`backEnd.currentDepthCopied` already limits it to
+one), and 21% driver state. Vertex upload (`R_CreateAmbientCache`), BSE
+servicing and decals do not move. The front-end and backend rows overlap
+the driver row, so the shares do not add up to 100%.
+
+**What GPU particles would remove.** The CPU geometry row: about 46% of the
+drawing cost, roughly 1-1.3 ms per frame here, and less in quieter scenes
+(hub2 services most of its effects off screen, section 16). Particles would
+still be drawn and still need scene depth, so the backend half stays. Fewer,
+instanced draws could reduce it, but so could batching the soft-particle
+draws in the existing path. A full GPU simulation like DOOM (2016)'s, with
+depth-buffer collision and its own particle lighting, would also change how
+stock effects behave and look, which the stock-asset goal rules out. A
+vertex-shader path for simple sprite and line segments is the only form worth
+a prototype, judged against this bound. The Vulkan split was not sampled.
+
+Runtime: the staged `.install` of 21 November 15:09 (client
+`8b150828cba27f9d05a5d50c971d8a57e4ce44a05a3b664af37cfc6d35233088`,
+renderer-gl `442ea68d...`, renderer-vk `acc6f425...`), built from `main` at
+30f05fa50 or later; `src/bse` and `tr_light.cpp` are unchanged from there to
+7045268b4. The scenario and scripts are in `.tmp/gpu-particles/`
+(`combat_bse_render.cfg`, `ab.py`, `phases_render.py`); the raw runs were not
+kept.
+
+## 18. The retained HUD's composition (FPS-06), 22 November 2026
+
+Section 6 attributed storage2's equal-settings difference to the retained HUD: 17
+two-dimensional views and 34 render-target commands a frame against the classic HUD's 7
+and 17. This section finds what composed them, removes it, and records what was and was
+not measured.
+
+**What it was.** A trace of every composition target the retained renderer allocates
+(`AllocateSlot` in `src/ui/retained/Runtime.cpp`) showed six a frame in storage2, all from
+one element, twice: the static grain on the Strogg gauges. Storage 2 comes after the
+player's conversion, so its HUD is the Strogg one, which is why the Marine scenes of the
+suite never showed the cost. The grain was authored as a sheet of ten translated tiles
+(two columns by five rows of the installed `s_static` texture) under each gauge's fill
+mask. A moving textured sheet under a mask can be neither cached nor drawn directly, so
+each visible gauge took the general path every frame: a target for the tiles, a scratch
+copy, a target for the mask, the mask applied and the result composited, which is five
+target switches, three clears and five flushed 2D batches per gauge. The moving transform
+also kept the whole Strogg HUD document from replaying its settled frame, so RmlUi
+traversed and resubmitted it every frame.
+
+**The change.** The grain is now authored as the EKG already was: one stationary quad
+over the gauge whose repeating texture coordinates scroll (`image-offset-x` 0 to 1 and
+`image-offset-y` 0 to -4 over the same two seconds; `tools/ui/remastered_hud_status.py`,
+which regenerates `remastered_strogg.rui` and `remastered_strogg_awakening.rui`). A single
+additive image that covers its mask is textured straight through the mask's cells with
+no target, and a scrolling texture coordinate advances inside a replayed frame. No engine
+code changed.
+
+**Counts.** Hidden-window launches at the 0.13.2 settings on OpenGL, `r_rendererMetrics 2`,
+most frequent per-frame value in a 2.5 s window:
+
+| Scene | 2D views / target commands, retained HUD | classic HUD (`ui_retained 0`) |
+|---|---:|---:|
+| indoor_storage2, before | 17 / 34 | 7 / 17 |
+| indoor_storage2 | 7 / 18 | 7 / 17 |
+| indoor_hub2 | 7 / 18 | 7 / 17 |
+| outdoor_airdefense1 | 7 / 18 | 7 / 17 |
+| outdoor_convoy1 | 7 / 18 | 7 / 17 |
+| combat_airdefense1 | 7 / 18 | 7 / 17 |
+| effects_airdefense1 | 7 / 18 | 7 / 17 |
+| vehicle_walker | 7 / 18 | 7 / 17 |
+
+The retained HUD now adds no 2D view in any suite scene. Its one extra target command is
+the root's own bind of the window before it draws; no batch is pending there, so it
+flushes no view.
+
+**The HUD's own main-thread time.** `ui_retainedProfile 30` in storage2 with the grain
+moving, three hidden-window launches of each runtime (the same engine build; only the two
+documents differ):
+
+| | before | after |
+|---|---:|---:|
+| Retained HUD submission, median per frame | 0.37, 0.84, 0.94 ms | 0.19, 0.30, 0.33 ms |
+| The Strogg HUD document alone, mean per frame | 0.38, 0.82, 1.07 ms | 0.21, 0.23, 0.25 ms |
+| HUD documents replayed from their settled frame | 2.8-3.0 of 4 | 3.9-4.0 of 4 |
+
+These are self-timed sections of the main thread, taken while other work shared the
+machine, so the spread between launches is contention; the ordering held in every pair.
+They cover the retained front end only. The backend's share of the ten extra views and
+sixteen target commands, and the GPU's on Vulkan, are on top of it and were not measured.
+
+**Pictures.** With reduced motion holding the grain at its rest position and the game
+stopped (`g_stopTime 1`, `ui_retainedReplay 0`), the ammo gauge, whose only moving part is
+the grain, was compared over 61,600 pixels at 2538x1312 without MSAA. The old and new
+documents differ in 15,170 of them, 12,974 by one level of 255 and none by more than
+seven: the single quad sits a fraction of a pixel from where RmlUi snapped each tile.
+OpenGL and Vulkan draw identical pixels for each document. With motion on, two shots a few
+frames apart show the grain moving 5 px left and 18-19 px down in 46-56 ms on the new
+document and 5-6 px left and 19-22 px down in 53-69 ms on the old one: the same four rows
+down and one column left every two seconds.
+
+**Set aside: cutting the mask to each tile in the engine.** The first attempt kept the
+tiles and taught the direct path to texture, for each tile, the mask cells inside it, cut
+along the tile's edges. It removed the targets (7 views and 18 target commands, pictures
+within one level of the general path on both backends) but cut and resubmitted about
+10,000 vertices every frame, and the HUD's own time rose from 0.6-0.9 ms to 1.0-1.7 ms.
+With the grain re-authored nothing in the HUD needs it, so it was not kept. The Strogg
+pause menu's level block still tiles the same grain under a mask; it is a menu, outside
+this category's frame-rate scenes, and can take the same re-authoring.
+
+**Not measured.** Frame times. The suite's fullscreen launches need the machine and its
+display to themselves, and neither was available: other sessions were building and
+running clients throughout, and a hidden-window GPU ladder attempted alongside them
+moved by more than a millisecond between identical windows. FPS-06's closure test (within
+3% average and 10% p99 of 0.13.2 on every suite scene on both backends) is therefore still
+open for storage2. The Vulkan soft-particle depth capture is section 19.
+
+Runtimes: a worktree build of `main` at 590f2a20e (`debugoptimized`, `b_ndebug=true`,
+client `137d167db54f59af...` with the documents as committed there and
+`bb8e051175a7ed0f...` with the regenerated ones; the client embeds its pack's hash, so
+the two differ by that alone). Scripts and raw runs: `.tmp/fps06/` (`phases.py`,
+`pictures2.py`, `final.sh`, `final/`).
+
+## 19. The Vulkan depth capture (FPS-06), 22 November 2026
+
+Section 3.3 put 1.3 ms of the Vulkan backend's airdefense1 share on the soft-particle
+depth capture, four times OpenGL's cost for the same effect. This section finds where
+that time went and removes most of it.
+
+**Where it went.** Two timing phases around the first depth capture of a frame
+(`feedbackDepthResolve` and `feedbackDepthCopy` in `r_vkGpuPhaseProfile`) split it: at
+the 0.13.2 settings (8 samples) the multisample resolve took 0.60 ms and the flipping copy
+into `_currentDepth` 0.04 ms. A trace of the callers found two captures a frame in the
+outdoor scenes, both for soft particles and both needed: one in the portal-sky view and
+one in the main view, each against its own depth. Two captures of 0.64 ms are the 1.3 ms.
+
+The resolve itself was not the cost. After the resolve pass, `VK_Exec_DepthResolveBarrier`
+moved the multisampled depth target to the sampled layout, and the capture then moved it
+straight back to the attachment layout to resume rendering; nothing sampled it in between.
+On the reference GPU a multisampled depth image leaving its attachment layout costs a pass
+over every sample.
+
+**The change.** A depth capture (`VK_Exec_CopyRender`) now leaves a multisampled source
+in its attachment layout: the barrier after the resolve synchronizes it without changing
+the layout. The resolve, its sample-zero mode, the scratch image and the copy are
+unchanged, so the captured depth is the same. `r_vkDepthCaptureLayoutReference 1` restores
+the two transitions for comparison. Every depth capture takes the path: soft particles,
+the heat haze's depth test, depth-reading post materials and the SSAO and cel-ink world
+depth copies.
+
+**Cost.** Hidden-window launches on Vulkan, 300 profiled frames per window while the view
+turns once, mean GPU time; `reference` is `r_vkDepthCaptureLayoutReference 1` in the same
+launch, and the two windows of each setting agreed within 0.03 ms on the resolve:
+
+| Scene, 0.13.2 settings (8 samples) | captures a frame | resolve, reference | resolve, now | portal-sky view | main view's post-fog pass |
+|---|---:|---:|---:|---:|---:|
+| outdoor_airdefense1 | 2 | 0.60 ms | 0.12 ms | 1.25 to 0.67-0.71 ms | 0.79 to 0.24-0.25 ms |
+| combat_airdefense1 | 2 | 0.60 ms | 0.12 ms | 1.25 to 0.64 ms | 0.98-1.05 to 0.30 ms |
+| effects_airdefense1 | 2 | 0.60 ms | 0.12 ms | 1.25 to 0.64 ms | 0.98 to 0.34 ms |
+| outdoor_convoy1 | 2 | not captured | 0.13 ms | 0.77 ms now | 0.40-0.45 ms now |
+| vehicle_walker | 2 | 0.63 ms | 0.15 ms | 1.66 to 1.13-1.20 ms | 0.85 to 0.29-0.31 ms |
+| indoor_hub2 | 1 | 0.58 ms | 0.14 ms | none | 0.89-1.01 to 0.31 ms |
+| indoor_storage2 | 1 | 0.84-0.85 ms | 0.18-0.21 ms | none | 0.64-0.77 to 0.24-0.38 ms |
+
+Each capture is 0.44 to 0.65 ms cheaper, so a frame with a portal sky saves about 1 ms of
+GPU time and an indoor frame about 0.5 ms. In airdefense1 the two views together went from
+5.0 ms to 4.2-4.3 ms. The capture that was 1.3 ms a frame is now about 0.33 ms (two
+resolves of 0.12 ms and two copies of 0.04 ms).
+
+At today's Ultra preset (4 samples), which takes three depth captures a frame in the
+airdefense1 scenes (SSAO's world depth among them), the resolve fell from 0.31 ms to
+0.08 ms, the main view from 4.53-4.55 ms to 4.16-4.17 ms in outdoor_airdefense1 and the
+portal-sky view from 0.88 ms to 0.62 ms. So the change reaches every multisampled preset,
+not only the 0.13.2 comparison.
+
+**Pictures and validation.** With the game stopped, shots with the change and with the
+reference in one launch are identical in outdoor_airdefense1, effects_airdefense1,
+indoor_hub2 and vehicle_walker outside the HUD's scrolling EKG (zero differing pixels of
+3.3 million; the EKG box differs equally between two shots of the same setting). The
+Vulkan validation layer reported nothing in those scenes or in indoor_storage2.
+
+**Also priced.** A third phase, `feedbackColor`, times the frame's first colour copy out of
+the active target: 0.15-0.23 ms at 8 samples and 0.12-0.13 ms at 4 where a scene takes
+one. It is a resolve of the colour target and shows no comparable waste.
+
+**Not measured.** Frame times: these are GPU phase timings from hidden windows on a
+machine other sessions were using, which the per-phase means tolerated (windows of one
+setting repeat within 0.03 ms) but which say nothing about fullscreen frame rate. OpenGL's
+cost for the same capture was not re-measured here. FPS-06's closure test against 0.13.2
+remains open.
+
+Runtime: a worktree build of `main` at 1848bdde8 plus this change (`debugoptimized`,
+`b_ndebug=true`; client `3bbc1a30b7432647...`, renderer-vk `758a6a723ea91992...`).
+Scripts and raw runs: `.tmp/fps06/` (`vkphase.py`, `vkpic.py`, `vksurvey.sh`, `vksurvey/`,
+`vkpic1/`, `vkpic2/`).
+
 ## Appendix: artifacts
 
 Everything below lives in the repository's ignored `.tmp/` tree on the measurement machine;

@@ -72,8 +72,24 @@ typedef enum {
 typedef enum {
 	CF_2D,			// not a cube map
 	CF_NATIVE,		// _px, _nx, _py, etc, directly sent to GL
-	CF_CAMERA		// _forward, _back, etc, rotated and flipped as needed before sending to GL
+	CF_CAMERA,		// _forward, _back, etc, rotated and flipped as needed before sending to GL
+	// Not cube maps. A material asks for a volume (`volumeMap`) or a 2D
+	// texture array (`arrayMap`) for a GLSL program's sampler3D or
+	// sampler2DArray. The stock image sources supply neither: a request no
+	// loader answers gets a black stand-in of its type (MakeLayeredDefault),
+	// so the loader's `cubeFiles != CF_2D` cube paths never see these.
+	CF_VOLUME,
+	CF_ARRAY
 } cubeFiles_t;
+
+ID_INLINE bool R_CubeFilesIsCube( cubeFiles_t cubeFiles ) {
+	return cubeFiles == CF_NATIVE || cubeFiles == CF_CAMERA;
+}
+
+// Whether this renderer can hold `format` in a TT_3D
+// image. OpenGL gives GL_TEXTURE_3D only BPTC among the block formats (RGTC
+// and S3TC are 2D block formats there); Vulkan asks the device.
+bool R_ImageFormatAllowedInVolume( textureFormat_t format );
 
 static const unsigned int IMAGEFLAG_NOMIPS = BIT( 0 );
 static const unsigned int IMAGEFLAG_FILTER_NEUTRAL_ALPHA = BIT( 1 );
@@ -151,6 +167,11 @@ imageFilterState_t R_GetDefaultImageFilterState();
 
 #include "ImageOpts.h"
 #include "../imagetools/BinaryImage.h"
+#include "../imagetools/ImageTools.h"
+#include <atomic>
+#include <memory>
+
+struct imageDecodeJob_t;
 
 #define	MAX_IMAGE_NAME	256
 
@@ -178,6 +199,11 @@ public:
 	// automatically enables or disables cube mapping
 	// May perform file loading if the image was not preloaded.
 	void		Bind();
+	// Makes this image active on a texture image unit past the units
+	// backEnd.glState tracks (MAX_MULTITEXTURE_UNITS), for GLSL samplers
+	// only: no fixed-function enable and no tracker entry, and the active
+	// unit is left as the tracker has it.
+	void		BindUntracked( int texUnit );
 
 	// Should be called at least once
 	void		SetSamplerState(textureFilter_t tf, textureRepeat_t tr);
@@ -199,8 +225,10 @@ public:
 
 	void		UploadScratch(const byte* pic, int width, int height);
 
-	// estimates size of the GL image based on dimensions and storage type
-	int			StorageSize() const;
+	// bytes of the GPU storage: every allocated level, compressed levels in
+	// whole blocks, all six faces of a cube and every MSAA sample. 64-bit: one
+	// 8K RGBA8 texture with mips already passes 2^31 bits on the way.
+	int64		StorageSize() const;
 
 	// print a one line summary of the image
 	void		Print() const;
@@ -225,6 +253,24 @@ public:
 	// from the image's source. A pure lock reloads such images (see
 	// idImageManager::ReloadGeneratedCacheImages).
 	bool		HoldsGeneratedCacheContent() const { return generatedCacheContent && IsLoaded(); }
+	// The reduction settings (downsize/picmip policy, decoded block format and
+	// the precompressed-texture switch) this image would be built under now
+	// differ from the ones its last load was built under. Unknown counts as
+	// changed. idImageManager::CheckCvars reloads only these images.
+	bool		ReductionInputsChanged() const;
+
+	// The settings reload's worker route (idImageManager::ContinueReductionReloads).
+	// ReloadOrDefer reloads the image as Reload( true ) would, except that a load
+	// which reaches the decode of a 2D source stops there: the image keeps its
+	// current texture untouched, the files the decode reads are recorded into a
+	// job for an image worker, and the call returns true. PublishDecodeJob then
+	// reloads the image with the worker's result standing in for that decode.
+	// A result that no longer fits the load (other settings, another source)
+	// is ignored and the load decodes inline, so the outcome is always the one
+	// Reload( true ) gives.
+	bool		ReloadOrDefer( std::shared_ptr<imageDecodeJob_t> &job );
+	// true when the worker's result was used, false when the load decoded inline
+	bool		PublishDecodeJob( const std::shared_ptr<imageDecodeJob_t> &job );
 
 	void		SetReferencedOutsideLevelLoad() { referencedOutsideLevelLoad = true; }
 	bool		IsReferencedOutsideLevelLoad() const { return referencedOutsideLevelLoad; }
@@ -235,6 +281,7 @@ public:
 	void		AddUseCount( int count ) { useCount += count; }
 	int			GetUseCount() const { return useCount; }
 	void		ActuallyLoadImage(bool fromBackEnd);
+	void		MakeLayeredDefault( cubeFiles_t request );
 	// The DDS file ActuallyLoadImage will read whole, when it reads one, so a
 	// level load can fetch it ahead. A wrong guess costs only that read.
 	bool		PredictDirectDDSPayload(idStr& path) const;
@@ -285,7 +332,7 @@ public:
 	// every block-compressed format: gates the compressed upload path, the
 	// 4-pixel alignment asserts and the block-size arithmetic
 	bool		IsCompressed() const {
-		return ( opts.format == FMT_DXT1 || opts.format == FMT_DXT5 || opts.format == FMT_BC7 ||
+		return ( opts.format == FMT_DXT1 || opts.format == FMT_DXT5 || IsBPTCFormat( opts.format ) ||
 				 opts.format == FMT_ETC2_RGB8 || opts.format == FMT_ETC2_RGBA8 || opts.format == FMT_EAC_RG11 );
 	}
 
@@ -300,6 +347,13 @@ public:
 	// Explicit diagnostic readback of mip zero. Only single-sample RGBA8 2D
 	// images are accepted; rows are bottom-up, with no filtering or color transfer.
 	bool		ReadPixelsRGBA8( idList<byte> &pixels );
+	// One level of a TT_3D or TT_2D_ARRAY image as the GPU holds it,
+	// unconverted: every slice or layer in order, rows in upload order, texels
+	// as they were uploaded, whole 4x4 blocks for a block format; for
+	// comparing a texture with its source.
+	// With decodeRGBA8, a block-format level comes back decoded by the driver
+	// to RGBA8 instead (OpenGL only), to check a CPU decode against.
+	bool		ReadLevelBytes( int level, idList<byte> &bytes, bool decodeRGBA8 = false );
 	uint64_t	GetStorageGeneration() const { return storageGeneration; }
 
 	// _policyName is the logical image name the downsize policy is classified
@@ -355,6 +409,22 @@ private:
 	uint64_t consumedLoadRevision = 0;
 	const uint64_t		imagePolicyIdentity;
 	bool				generatedCacheContent = false;	// set by the last ActuallyLoadImage that uploaded content
+	// What ActuallyLoadImage built the image under; see ReductionInputsChanged.
+	struct reductionKey_t {
+		imageDownsizePolicy_t	policy;
+		int						decodedFormat = 0;	// R_DecodedImageCompression's answer
+		int						decodedColor = 0;
+		int						usePrecompressed = 0;
+		bool					known = false;
+		bool operator==( const reductionKey_t &other ) const {
+			return known && other.known && policy.maxDimension == other.policy.maxDimension
+				&& policy.mipShift == other.policy.mipShift && policy.minDimension == other.policy.minDimension
+				&& decodedFormat == other.decodedFormat && decodedColor == other.decodedColor
+				&& usePrecompressed == other.usePrecompressed;
+		}
+	};
+	reductionKey_t		CurrentReductionKey() const;
+	reductionKey_t		loadedReductionKey;
 
 
 };
@@ -424,6 +494,48 @@ bool	R_WritePNG(const char* filename, const byte* data, int width, int height, i
 bool	R_WriteImageFile(const char* filename, const byte* data, int width, int height, bool flipVertical = false, const char* basePath = "fs_savepath");
 
 
+/*
+================================================
+imageDecodeJob_t
+
+One 2D source decode for an image worker: the inputs the load had resolved
+when it reached the decode, the recorded file reads, and what the decode,
+downsize, mip derivation and block compression produced. Nothing here points at
+the idImage; the main thread matches the result to the load again when it
+publishes it.
+================================================
+*/
+struct imageDecodeJob_t {
+	// set on the main thread when the load is deferred
+	idStr					imageName;
+	idStr					sourceName;
+	idStr					generatedName;
+	textureUsage_t			usage = TD_DEFAULT;
+	textureFilter_t			filter = TF_DEFAULT;
+	unsigned int			flags = 0;
+	bool					allowDownSize = true;
+	imageDownsizePolicy_t	policy;
+	idImageOpts				opts;				// derived before the decode
+	idImageFileTape			tape;
+
+	// set by the worker; read by the main thread once state is DONE
+	enum { QUEUED = 0, RUNNING = 1, DONE = 2 };
+	std::atomic<int>		state{ QUEUED };
+	bool					decoded = false;
+	textureUsage_t			resultUsage = TD_DEFAULT;	// an image program may infer TD_BUMP
+	ID_TIME_T				sourceFileTime = FILE_NOT_FOUND_TIMESTAMP;
+	imageReductionResult_t	reduction;
+	bool					exactReduction = false;
+	idImageOpts				resultOpts;
+	std::unique_ptr<idBinaryImage> image;
+	double					workerMsec = 0.0;
+};
+
+// Runs on an image worker: decodes job.sourceName from the job's tape, applies
+// the policy, derives the levels and compresses. False when the replay missed,
+// the source did not decode or anything threw; the main thread then loads the
+// image inline.
+bool R_RunImageDecodeJob( imageDecodeJob_t &job );
 
 class idImageManager {
 public:
@@ -481,8 +593,18 @@ public:
 	bool				ReloadGeneratedCacheImages();
 	void ClearCheckedImagePolicyChanges(); // Only after an exact checked restart.
 
-	// reloads every image when a texture reduction cvar changed this frame
+	// reloads the images a texture reduction cvar change reaches, and
+	// reapplies samplers when a sampling cvar changed
 	void				CheckCvars();
+	// Queues the resident images a reduction change reaches; CheckCvars then
+	// reloads them within image_reloadFrameMsec a frame. Returns the count.
+	int					ReloadReductionChangedImages();
+	// Reloads queued images until the queue is empty or, when budgetMsec is
+	// above zero, that much time has passed (at least one image either way).
+	// True while images are still queued.
+	bool				ContinueReductionReloads( double budgetMsec );
+	// queued images plus those an image worker is decoding
+	int					PendingReductionReloads() const;
 
 	// swallows the born-modified state of those cvars during startup
 	void				PrimeCvars();
@@ -548,6 +670,29 @@ public:
 	idHashIndex			imageHash;
 
 	bool				insideLevelLoad;			// don't actually load images now
+
+	// The images a reduction change still has to reload, in name order, and
+	// the totals the completion line reports. Cleared at shutdown and by
+	// PurgeAllImages, whose reload rebuilds everything.
+	struct reductionReloadStats_t {
+		double	startMsec = 0.0;
+		double	workMsec = 0.0;
+		double	longestFrameMsec = 0.0;
+		int		frames = 0;
+		int		reloaded = 0;
+		int		skipped = 0;
+		int		unaffected = 0;
+		int		deferred = 0;			// handed to an image worker
+		int		workerDecoded = 0;		// decoded by a worker
+		int		workerPublished = 0;	// published from a worker's result
+		double	workerMsec = 0.0;
+		double	longestWorkerMsec = 0.0;
+	};
+	idList<idImage*>	reductionReloads;
+	int					reductionReloadNext = 0;
+	reductionReloadStats_t reductionReloadStats;
+	void				ClearReductionReloads();
+	void				ApplyPendingImageCvars( bool finishReloads );
 	bool				preloadingMapImages;		// unless this is set
 };
 
@@ -610,7 +755,13 @@ IMAGEFILES
 
 void R_LoadImage(const char* name, byte** pic, int* width, int* height, ID_TIME_T* timestamp, bool makePowerOf2);
 void R_LoadImageForUsage(const char* name, byte** pic, int* width, int* height, ID_TIME_T* timestamp, bool makePowerOf2, textureUsage_t usage);
-bool R_ResolvePreferredDDSImageSource(const char* name, idStr& ddsName, ID_TIME_T* timestamp, bool allowPrecompressedDDS, bool* precompressedDDS);
+// retailResultSuperseded: set when Quake 4's own progimg/ result was passed over
+// because one of the program's inputs comes from outside the shipped packs.
+bool R_ResolvePreferredDDSImageSource(const char* name, idStr& ddsName, ID_TIME_T* timestamp, bool allowPrecompressedDDS, bool* precompressedDDS, bool* retailResultSuperseded = NULL);
+// The full OS paths of the loose files (outside any pk4) an image or image
+// program reads, comma-separated; returns how many it found. Diagnostics only:
+// it opens every input.
+int R_DescribeLooseImageSources(const char* imageProgram, idStr& paths);
 // enables per-candidate DDS probe memoization for the duration of a level
 // load; disabling also clears all memoized probe results
 void R_SetDDSProbeCacheActive(bool active);

@@ -1,6 +1,6 @@
 # Getting started with openQ4
 
-> This guide matches openQ4 0.14.1. Anything added since is marked **Not in 0.14.1**. See [release status](release-status.md) for what each download includes.
+> This guide matches openQ4 0.15.0. Anything new in 0.15.0 is marked **New in 0.15.0**. See [release status](release-status.md) for what each download includes.
 
 This guide gets you from download to playing. It covers what you need, installing, where openQ4 looks for Quake 4, updating, and notes for each platform.
 
@@ -63,6 +63,18 @@ Point it at the folder above `q4base`, never at `q4base` or `baseoq4` themselves
 
 ## Updating openQ4
 
+### From the game
+
+openQ4 looks for a new release when it starts and whenever you choose **Updates** on the main menu. If one is out, it tells you the version and how much it needs to download, and asks first.
+
+- **Windows (the `.zip`, or the installer in its default per-user folder) and Linux (the `.tar.xz`)**: choose **Yes**. openQ4 downloads the update, checks it against the release's signature, closes, installs it and starts again. Usually only the update archive is downloaded, about 60 MB; a release that changed the light grids or loading screens adds that pack. If anything goes wrong, your installed version stays exactly as it was, and openQ4 tells you when it next starts.
+- **macOS, the AppImage, Android, and copies in a folder you cannot write to** (such as one under Program Files): openQ4 offers to open the release page so you can download the update yourself. The AppImage can also update itself with AppImageUpdate.
+- **Development builds** never replace themselves. They only tell you whether a newer release exists.
+
+To stop the check at startup, enter `com_updateCheck 0` in the console; the **Updates** button keeps working. The check is an ordinary web request to github.com for the release information; it sends nothing about you, your settings or your game.
+
+### By hand
+
 openQ4's own content comes in three packs in `baseoq4/`:
 
 | Pack | What's in it | Size |
@@ -77,6 +89,8 @@ The light grids and loading screens rarely change, and each release's notes say 
 2. Extract it **into your existing openQ4 folder**, replacing files. It has no folder of its own inside.
 
 If a release did change `pak1.pk4` or `pak2.pk4`, download that file from the release page too and save it in `baseoq4/` under the same name, or install the full package instead. If a pack is missing or out of date, openQ4 tells you which one and where to get it when it starts.
+
+Keep openQ4's packs in `baseoq4/` only. Don't copy them into a mod's folder: a mod's files take priority over openQ4's, so the copy would hide the next update's menus and text.
 
 The Windows installer and the Linux AppImage always update as whole downloads. Windows debugging files (`.pdb`) are not in the player package; they are published separately as `openq4-<version>-windows-<arch>-symbols.zip` for anyone analysing a crash.
 
@@ -101,7 +115,7 @@ The Windows installer and the Linux AppImage always update as whole downloads. W
 
 - Launch `openQ4-steamdeck` from the Linux archive. It turns on the Deck's controls and settings (it sets `OPENQ4_STEAMDECK=1`).
 - Direct launches of `openQ4-client_x64` on a Steam Deck or SteamOS also auto-select the Deck profile, unless you've already chosen another one.
-- Tune the controls under **Settings → Game Options → Controller**: gyro, touchpad, touchscreen and the low-battery rumble limit.
+- Tune the controls under **Settings → Controls → Controller** (in 0.14.1, **Settings → Game Options → Controller**): gyro, touchpad, touchscreen and the low-battery rumble limit.
 - If the game window has trouble starting, set `OPENQ4_FORCE_X11=1` to run it through the older X11 display system instead of Wayland.
 - When reporting a controller problem, run `listControllers` in the console and include what it prints.
 - The [Steam Deck guide](steam-deck.md) has the details.
@@ -161,10 +175,13 @@ Reproduce the problem, quit, and find `openq4.log` in the `baseoq4/logs` folder 
 
 Attach the log to a new [issue](https://github.com/themuffinator/openQ4/issues) with your system, graphics card and the openQ4 version. After a Windows crash, also attach the files from the `crashes/` folder. On a Mac, follow [macOS Support Data](macos-support-data.md).
 
+**If openQ4 stops with an error window on Windows**, you don't need to capture a log first: the game saves the error and its startup log to `fatal.log` in the same `baseoq4\logs` folder, and the window shows the full path. Attach that file.
+
 ## Next steps
 
 - Find your way around the menus: [Client Settings](client-settings.md).
 - Tune graphics and screen options: [Display Settings](display-settings.md).
 - Set up keys, mouse or controller: [Input Settings](input-settings.md).
 - Choose a campaign or install The Awakening: [Campaigns](campaigns.md).
+- Play online or against bots: [Multiplayer](multiplayer.md).
 - Host a game: [Server Setup](server-setup.md).

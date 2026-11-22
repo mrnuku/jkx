@@ -1,7 +1,7 @@
 project(
   'openQ4',
   ['c', 'cpp'],
-  version: '0.14.1',
+  version: '0.15.0',
   meson_version: '>=1.6.0',
   default_options: ['c_std=c11', 'cpp_std=c++20', 'b_vscrt=static_from_buildtype'],
 )
@@ -131,6 +131,7 @@ version_iteration = get_option('version_iteration').strip()
 version_base_override = get_option('version_base_override').strip()
 openal_root_override = get_option('openal_root_override').strip()
 generated_version_header_path = meson.current_build_dir() / 'openq4_version_generated.h'
+generated_build_id_header_path = meson.current_build_dir() / 'openq4_build_id_generated.h'
 version_metadata_command = [
   py,
   meson.project_source_root() / 'tools' / 'build' / 'openq4_version.py',
@@ -150,19 +151,31 @@ if version_iteration != ''
   version_metadata_command += ['--iteration', version_iteration]
 endif
 version_metadata_result = run_command(
-  version_metadata_command + ['--header-out', generated_version_header_path],
+  version_metadata_command + [
+    '--header-out', generated_version_header_path,
+    '--build-id-header-out', generated_build_id_header_path,
+  ],
   check: true,
 )
 
 # Git metadata changes whenever HEAD or the worktree changes, without changing
 # meson.build. Re-run the lightweight generator for every build invocation;
-# write_if_changed keeps downstream recompilation limited to real version
-# changes. The configure-time invocation above ensures the header also exists
-# before a backend performs its first dependency scan.
+# write_if_changed keeps downstream recompilation limited to real changes. The
+# configure-time invocation above ensures both headers also exist before a
+# backend performs its first dependency scan.
+#
+# The output is split so a commit does not recompile the whole tree:
+# openq4_version_generated.h holds only the release version and is safe to
+# include everywhere (licensee.h, precompiled.h); openq4_build_id_generated.h
+# holds the Git SHA, dirty flag, commit count and date, and only the few files
+# that print or compare those include it.
 generated_version_header = custom_target(
   'openq4_version_generated',
-  output: 'openq4_version_generated.h',
-  command: version_metadata_command + ['--header-out', '@OUTPUT@'],
+  output: ['openq4_version_generated.h', 'openq4_build_id_generated.h'],
+  command: version_metadata_command + [
+    '--header-out', '@OUTPUT0@',
+    '--build-id-header-out', '@OUTPUT1@',
+  ],
   depend_files: files('tools/build/openq4_version.py'),
   build_always_stale: true,
   build_by_default: true,
@@ -345,6 +358,36 @@ if get_option('build_native_tests')
   test('openq4-png-codec', py,
     args: [files('tools/tests/png_codec.py'), '--run', openq4_png_codec_test, meson.project_build_root() / 'png-codec-test'],
     depends: openq4_png_codec_test, timeout: 300)
+
+  # BC7 decoder: seeded blocks for every mode against digests from two
+  # independent decoders (tools/tests/bc7_reference.py)
+  openq4_bc7_codec_test = executable(
+    'openq4-bc7-codec-test', files('tools/tests/native/Bc7CodecTest.cpp'),
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-bc7-codec', openq4_bc7_codec_test, timeout: 60)
+
+  # BC6H codec: seeded blocks for every mode, UF16 and SF16, against digests
+  # the GPU decoded (tools/tests/native/Bc6hGpuReference.cpp), and the encoder's
+  # error on synthetic HDR images at every quality level
+  openq4_bc6h_codec_test = executable(
+    'openq4-bc6h-codec-test', files('tools/tests/native/Bc6hCodecTest.cpp'),
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-bc6h-codec', openq4_bc6h_codec_test, timeout: 120)
+
+  # Render demo block container: the codec, the stream of blocks cut at any
+  # byte or damaged anywhere, and the timeline its headers alone give.
+  # Most of its time is the 2264 truncations, each replaying the recording
+  # from its start. In a debug build that costs 40-90 s with libstdc++ (the
+  # Linux runners, ASan+UBSan included) but about 420 s with libc++ on the
+  # same host, whose unoptimised vector code runs per element: the macOS
+  # runners overran 300 s. The bound is a hang guard for every host.
+  openq4_demo_block_codec_test = executable(
+    'openq4-demo-block-codec-test', files('tools/tests/native/DemoBlockCodecTest.cpp'),
+    include_directories: root_include_dir, install: false,
+  )
+  test('openq4-demo-block-codec', openq4_demo_block_codec_test, timeout: 1200)
 
   openq4_save_dict_under_test = custom_target(
     'openq4-save-dict-under-test', input: files('src/game/gamesys/SaveGame.cpp', 'src/mpgame/gamesys/SaveGame.cpp'),
@@ -1277,6 +1320,15 @@ if build_engine or get_option('build_native_tests')
     endif
   endif
   if get_option('build_native_tests')
+    # The in-game updater's core: versions, the signed manifest, asset names,
+    # the plan hand-off, hashing and zip extraction (fixtures from
+    # tools/tests/update_core_fixtures.py).
+    openq4_update_core_test = executable('openq4-update-core-test',
+      files('tools/tests/native/UpdateCoreTest.cpp'),
+      include_directories: root_include_dir,
+      dependencies: jsoncpp_project.get_variable('jsoncpp_dep'), install: false)
+    test('openq4-update-core', openq4_update_core_test,
+      args: [meson.project_build_root() / 'update-core-test'], timeout: 60)
     openq4_ui_scroll_geometry_test = executable('openq4-ui-scroll-geometry-test',
       files('tools/tests/native/UiScrollGeometryTest.cpp'),
       dependencies: openq4_retained_dep, install: false)
@@ -1545,9 +1597,10 @@ if build_engine or get_option('build_native_tests')
     test('openq4-ui-input-disposition', py,
       args: [meson.project_source_root() / 'tools/tests/sdl3_input_disposition.py',
         '--compiler', ui_test_cpp.cmd_array()[-1], '--no-mutations'], timeout: 120)
+    # 47 s on Linux ARM64, 98-180+ s on the loaded macOS Intel runner.
     test('openq4-ui-settings-effect-journal', py,
       args: [meson.project_source_root() / 'tools/tests/ui_settings_effect_journal.py',
-        '--compiler', ui_test_cpp.cmd_array()[-1], '--no-mutations'], timeout: 180)
+        '--compiler', ui_test_cpp.cmd_array()[-1], '--no-mutations'], timeout: 480)
     openq4_ui_performance_presets_test = executable(
       'openq4-ui-performance-presets-test',
       files('tools/tests/native/UiPerformancePresetTest.cpp', 'src/framework/PerformancePreset.cpp'),
@@ -1693,7 +1746,9 @@ if build_engine or get_option('build_native_tests')
     # The two full page matrices cost 43-57 s on the fastest hosted runner and
     # 100-175 s on the slowest (macOS Intel, Windows) and under ASan+UBSan, at
     # an unchanged case count, so their bound is a hang guard for every host.
-    retained_screens_groups = {'menus': 120, 'pause': 120, 'strogg-pause': 120, 'loading-hud': 120, 'pages': 300, 'strogg-pages': 120, 'mp-pages': 300, 'mp-card': 120,
+    # 'menus' grew to 48-58 s on the fast runners with November's menu work and
+    # overran 120 s on macOS Intel, so it shares the page matrices' bound.
+    retained_screens_groups = {'menus': 300, 'pause': 120, 'strogg-pause': 120, 'loading-hud': 120, 'pages': 300, 'strogg-pages': 120, 'mp-pages': 300, 'mp-card': 120,
       'mp-vote-match': 120, 'mp-admin': 120, 'mp-settings-welcome': 120, 'pointer-reach': 120, 'optics': 240}
     foreach group, timeout : retained_screens_groups
       test('openq4-ui-retained-screens-' + group, openq4_ui_retained_screens_test,
@@ -2687,6 +2742,8 @@ if build_engine
   client_deps += jsoncpp_project.get_variable('jsoncpp_dep')
   if host_system == 'windows'
     client_deps += openq4_windows_text_store_dep
+    # The updater's HTTPS transport (sys/win32/win_update.cpp).
+    client_deps += cc.find_library('winhttp', required: true)
   endif
 endif
 
@@ -3189,6 +3246,14 @@ if build_engine
     client_engine_cpp_args += ['-DOPENQ4_OPENXR=1']
   endif
 
+  # The in-game updater (manifest, verification, staging and its HTTPS
+  # transport) is client-only too; win_update.cpp, globbed for both, compiles
+  # to nothing in the dedicated server.
+  openq4_engine_sources += files('src/updater/UpdateCore.cpp')
+  if host_system != 'windows'
+    openq4_engine_sources += files('src/sys/posix/posix_update.cpp')
+  endif
+
   bse_library = static_library(
     'openq4_bse',
     bse_sources,
@@ -3343,6 +3408,40 @@ if build_engine
       install: true,
       install_dir: install_root_dir,
     )
+  endif
+
+  # openQ4-updater swaps in an update the client downloaded and staged, once
+  # the client has exited (Windows cannot replace a running program), then
+  # starts the client again. It has no network access and links nothing from
+  # the engine. macOS and Android packages are updated as a whole instead.
+  if host_system in ['windows', 'linux']
+    updater_helper_deps = []
+    updater_helper_cpp_args = []
+    updater_helper_link_args = []
+    if host_system == 'windows'
+      updater_helper_deps += windows_shell_dep
+    else
+      # The same hardening the release verifier requires of every shipped binary.
+      updater_helper_cpp_args += linux_compile_hardening_args
+      updater_helper_link_args += linux_link_hardening_args
+    endif
+    updater_helper_exe = executable(
+      meson.project_name() + '-updater_' + binary_arch,
+      files('src/updater/UpdateHelper.cpp'),
+      dependencies: updater_helper_deps,
+      cpp_args: updater_helper_cpp_args,
+      link_args: updater_helper_link_args,
+      pie: linux_executable_pie,
+      win_subsystem: 'windows',
+      install: true,
+      install_dir: install_root_dir,
+    )
+    if get_option('build_native_tests')
+      test('openq4-updater-helper-apply', py,
+        args: [files('tools/tests/updater_helper_apply.py'), '--helper', updater_helper_exe,
+          '--scratch', meson.project_build_root() / 'updater-helper-test'],
+        depends: updater_helper_exe, timeout: 300)
+    endif
   endif
 
   dedicated_engine_cpp_args = engine_cpp_args

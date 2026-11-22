@@ -59,7 +59,11 @@ struct ScreenHost final : Host {
 		{"ui_hudOpacity",1.0},{"ui_hudDamageDirection",true},{"ui_hudPickups",true},{"ui_hudWeaponStrip",true},
 		{"ui_reducedFlashing",false},
 		// Join Game's list view: rows.
-		{"ui_browserView",0.0}};
+		{"ui_browserView",0.0},
+		// The multiplayer HUD's options and spectating at their defaults
+		// (Player Setup's HUD tab, the card's Settings page).
+		{"hud_hitSound",1.0},{"hud_crosshairNames",1.0},{"hud_crosshairAmmo",false},{"hud_itemTimers",true},{"hud_teamLocations",true},
+		{"hud_localClock",0.0},{"ui_spectatorSpeed",100.0},{"g_spectatorFollowView",0.0}};
 	bool ReadCVar(const std::string& name, size_t type, StateValue& value) override {
 		if (type == 2 && name == "sys_lang") { value = language; return true; }
 		if (const auto found = cvars.find(name); found != cvars.end()) {
@@ -277,25 +281,31 @@ static const std::set<std::string> SessionCommands = {"continue","singlePlayer",
 	"joinClearSort","joinSortFavorite","joinSortLocked","joinSortName","joinSortPing","joinSortPlayers","joinSortGameType","joinSortMap",
 	"joinSortDedicated","joinSortRepeater","joinFavorite","joinModPrevious","joinModNext","joinFilterFull","joinFilterEmpty","joinFilterPassword","joinGameTypePrevious","joinGameTypeNext","joinClearFilters","noticeAction0","noticeAction1","noticeAction2","audioBack","gameBack","controlsBind","controlsClear","controlsBack","controlsTouchLayout","settingsBack","settingsControls","settingsGame","settingsDisplay","settingsAudio","settingsDefaults","joinConnect","joinSearch","joinSearchClear","joinSortNext",
 	"mpClose","mpMainMenu","mpDisconnect","mpStockPage","mpTeamAction","mpSelectPlayer","mpMute","mpFriend","mpWelcomeAction",
-	"mpVoteYes","mpVoteNo","mpCallVote","mpRail","mpSettingsControls","mpSettingsGame","mpSettingsSystem","mpMatch","mpMatchSelect",
+	"mpVoteYes","mpVoteNo","mpCallVote","mpRail","mpSettingsControls","mpSettingsGame","mpSettingsSystem","mpSettingsAudio","weaponOrderOpen","weaponOrderPick",
+		"weaponOrderReset","mpMatch","mpMatchSelect",
 	"mpSummaryChat","mpAdminPass","mpAdminSelect","mpAdminKick","mpAdminBan","mpAdminSwitch","mpAdminBans","mpAdminBanPick","mpAdminUnban",
 	"mpAdminApply","mpAdminConsole","mpRefereeLogin","mpSettingsName","mpSettingsClan","mpBuy"};
 // The value controls' verbs, which carry the control's new value.
 static const std::set<std::string> SessionValueCommands = {"mpVoteMap","mpVoteGameType","mpVoteTimeLimit","mpVoteFragLimit",
-	"mpVoteCaptureLimit","mpVoteTourneyLimit","mpVoteControlTime","mpVoteBalance","mpVoteShuffle","mpVoteRestart","mpVoteBuying","mpVoteKick",
+	"mpVoteCaptureLimit","mpVoteTourneyLimit","mpVoteControlTime","mpVoteBalance","mpVoteShuffle","mpVoteRestart","mpVoteBuying","mpVoteKick","mpVoteNextMap","mpVoteRandomMap","mpVoteRoundLimit","mpVoteOvertime","mpVoteRuleset",
+		"mpVoteInstagib","mpVoteReadyAll","mpVoteCoinToss",
 	"mpModelSelf","mpModelEnemy","mpModelTeam","mpCrosshair","mpMatchRole","mpMatchScope","mpMatchRuleValue",
 	"mpMatchSeriesProfile","mpAdminMap","mpAdminGameType","mpAdminTimeLimit","mpAdminFragLimit","mpAdminCaptureLimit","mpAdminTourneyLimit",
 	"mpAdminControlTime","mpAdminBalance","mpAdminShuffle","mpAdminRestart","mpAdminBuying",
-	"createGameType","createLan","createDedicated","createAutoBalance","createFragLimit","createCaptureLimit","createControlTime",
+	"createGameType","createRuleset","createGrapple","createInstagib","createLan","createDedicated","createAutoBalance","createFragLimit","createCaptureLimit","createControlTime",
 	"createTimeLimit","createMaxPlayers","createMinPlayers","createVoting","createTeamDamage","createTourneyLimit","createUsePass",
 	"createServerMods","createWeaponStay","createPure","createRate","createReady","createSpectators","createWarmup","createVoice",
 	"createBuying","createBots","createBotSkill","createShuffle","createOvertime","createMercy","createRoundLimit",
+	"createQuadHog","createVampiric","createFrenzy","createWeaponArena","createPowerups","createSelfDamage","createKnockback",
+	"createFallDamage","createWeaponRespawn","createPreset","createMapRotation","createMapQueue","createItemTimers",
+		"createTimeouts","createSpectatorLock","createInactivity","createMaxBrightskin","createForcedModels","weaponOrderEnable",
 	"audioVolume","audioMusic","audioDialogue","audioBackend","audioDevice","audioEax","audioSpeakers","audioHrtf",
 	"audioSubtitles","audioSubtitleSize","audioSubtitleBackground","audioSubtitleSpeakers","audioSubtitleUntranscribed",
 	"gameGunPosition","gameForceModel","gameCrosshair","gameCorpseTime","gameLanguage"};
 // The player settings the multiplayer card's Settings and Voice pages and the
 // GAME OPTIONS page change.
-static const std::set<std::string> PlayerSettings = {"ui_handicap","cl_player_outline_enemy","cl_player_outline_team",
+static const std::set<std::string> PlayerSettings = {"ui_handicap","hud_hitSound","hud_crosshairNames","hud_crosshairAmmo","hud_itemTimers",
+	"hud_teamLocations","hud_localClock","ui_spectatorSpeed","g_spectatorFollowView","cl_player_outline_enemy","cl_player_outline_team",
 	"cl_player_rimlight_enemy","cl_player_rimlight_team","cl_player_visibility_enemy_color","cl_player_visibility_team_color",
 	"cl_player_brightskin_enemy","cl_player_brightskin_team","cl_player_brightskin_enemy_color","cl_player_brightskin_team_color",
 	"cl_player_outline_width","s_voiceChatSend","s_voiceChatReceive","s_voiceChatEcho","s_voiceVolume","s_micInputLevel",
@@ -308,10 +318,10 @@ static const std::set<std::string> PlayerSettings = {"ui_handicap","cl_player_ou
 	"in_touchscreen","in_joystickLowBatteryRumbleThreshold","in_joystickLowBatteryRumbleScale","in_promptStyle","in_swapConfirmBack",
 	"g_crosshairCustom","g_crosshairSize","g_crosshairColor","hud_hitMarker","hud_crosshairAnimated","ui_hudLayout","ui_hudScale","ui_hudWidth",
 	"ui_hudSafeInset","g_objectivesToggle","ui_hudOpacity","ui_hudDamageDirection","ui_hudPickups","ui_hudWeaponStrip",
-	"ui_reducedFlashing","ui_retainedOpaqueBacking","g_corpseSink","con_allowConsole","g_autoSkipCinematics","ui_cinematicShake","cl_gunfov","cl_gunfov_adjust","cl_gun_x",
-	"cl_gun_y","cl_gun_z","g_weaponMuzzleKick","vr_enable","vr_aimMode","vr_leftHanded","vr_turnMode","vr_snapTurnAngle",
+	"ui_reducedFlashing","ui_retainedOpaqueBacking","g_corpseSink","con_allowConsole","r_screenshotFormat","g_autoSkipCinematics","ui_cinematicShake","g_screenShake","g_enhancedPhysics","cl_gunfov","cl_gunfov_adjust","cl_gun_x",
+	"cl_gun_y","cl_gun_z","g_weaponMuzzleKick","g_viewKick","vr_enable","vr_aimMode","vr_leftHanded","vr_turnMode","vr_snapTurnAngle",
 	"vr_moveDirection","vr_roomScale","vr_aimLaser","vr_hapticStrength","vr_twoHanded","vr_comfortVignette","vr_physicalCrouch",
-	"vr_playSpace"};
+	"vr_playSpace","vr_body"};
 
 static void CheckSessionActions(const Document& document) {
 	for (const auto& [id,action] : document.Model().actions) {
@@ -787,11 +797,14 @@ static void CheckVote(ScreenHost& host, const char* path) {
 		{"mp.vote.balance",true},{"mp.vote.shuffle",false},{"mp.vote.restart",false},{"mp.vote.buying",0.0},
 		{"mp.vote.kick_catalog",std::string("0,1:4097,2:4098")},{"mp.vote.kick_count",3.0},{"mp.vote.kick0",std::string("Anderson")},{"mp.vote.kick1",std::string("Rhodes")},{"mp.vote.kick",-1.0},
 		{"mp.vote.locked",true}};
-	const char* const keys[] = {"map","gametype","timelimit","fraglimit","capturelimit","tourneylimit","controltime","balance","shuffle",
-		"restart","buying","kick"};
+	// The page's order: the map and the ways to leave it, the game type and
+	// its limits, the rules, the teams, then the one-off calls.
+	const char* const keys[] = {"map","nextmap","randommap","restart","gametype","timelimit","fraglimit","capturelimit","tourneylimit",
+		"controltime","roundlimit","overtime","ruleset","instagib","buying","balance","shuffle","readyall","cointoss","kick"};
 	for (const char* key : keys) {
 		const std::string field = key;
-		page["mp.vote."+field+".row_shown"] = field != "capturelimit" && field != "tourneylimit" && field != "controltime";
+		page["mp.vote."+field+".row_shown"] = field != "capturelimit" && field != "tourneylimit" && field != "controltime" &&
+			field != "roundlimit" && field != "readyall";
 		page["mp.vote."+field+".row_allowed"] = field != "buying";
 	}
 	Check(runtime.SetState(page,error,1),"publish the Vote page");
@@ -814,7 +827,9 @@ static void CheckVote(ScreenHost& host, const char* path) {
 		Check(text(row,"display") == "block" && Near(box.height,26,.01f) && (!shown || Near(box.y,previous,.01f)),"shown rows stack");
 		previous = box.y+box.height; ++shown;
 	}
-	Check(shown == 9 && previous <= bounds("vote-call-slot").y+.5f,"nine rows fit above Call Vote");
+	const auto rows = bounds("vote-rows");
+	Check(shown == 15 && Near(rows.height,9*26,.01f) && rows.y+rows.height <= bounds("vote-call-slot").y+.5f && previous > rows.y+rows.height &&
+		text("vote-rows","overflow") == "auto","nine rows show above Call Vote and the column scrolls through the rest");
 	Check(Near(number("vote-row-buying","opacity"),.38f,.001f) && text("vote-row-buying-lock","display") == "block" &&
 		Near(number("vote-row-map","opacity"),1,.001f) && text("vote-row-map-lock","display") == "none","a locked row dims with its lock");
 	Check(text("vote-locked","display") == "block" && !runtime.FocusControl("vote-row-buying",1.41),"it says why and takes no focus");
@@ -1676,9 +1691,12 @@ static void CheckSettings(ScreenHost& host, const char* escapePath, const char* 
 			Check(Near(box.y,previous+26,.01f) && Near(box.height,26,.01f),"the player's rows stack");
 			previous = box.y;
 		}
-		const auto system = bounds("settings-mpSettingsSystem"), pageBox = bounds("page-settings");
-		Check(bounds("settings-mpSettingsControls").y >= previous+26 && system.y+system.height <= pageBox.y+pageBox.height+.5f,
-			"Controls, Game Options and System follow inside the page");
+		// Controls, Game Options, Display and Audio stand beside them, inside the page.
+		const auto audio = bounds("settings-mpSettingsAudio"), pageBox = bounds("page-settings"), name = bounds("settings-name");
+		Check(bounds("settings-mpSettingsControls").x >= name.x+name.width && audio.y+audio.height <= pageBox.y+pageBox.height+.5f &&
+			audio.y > bounds("settings-mpSettingsSystem").y,"Controls, Game Options, Display and Audio stand beside the player's rows");
+		Check(text("settings-section-appearance","display") == "none" && text("settings-section-hud","display") == "none",
+			"PLAYER shows its section alone");
 		// Name and clan are the card's own fields: Enter sets each.
 		Check(runtime.RunEvent("settings_name_entered",1.5,effects,error) && effects.actions.size() == 1 &&
 			std::get<std::string>(effects.actions[0].arguments.at("command")) == "mpSettingsName","Enter sets the name");
@@ -1696,6 +1714,10 @@ static void CheckSettings(ScreenHost& host, const char* escapePath, const char* 
 		auto invocation = taken(runtime,"set.ui_handicap");
 		Check(invocation.operation == "settings.player.set" && std::get<std::string>(invocation.arguments.at("cvar")) == "ui_handicap" &&
 			std::get<double>(invocation.arguments.at("value")) == 99,"Left lowers the handicap");
+		// The triggers step to APPEARANCE, the opponents' and teammates' table.
+		Check(runtime.RunEvent("onSectionNext",1.75,effects,error) && runtime.FocusedControl() == "settings-tab-appearance","the trigger shows APPEARANCE");
+		runtime.Frame(viewport,1.78);
+		Check(text("settings-section-appearance","display") == "block" && text("settings-section-player","display") == "none","APPEARANCE shows its table");
 		Check(runtime.FocusControl("settings-row-1-opponents",1.8) && runtime.OpenChoicePopup("settings-row-1-opponents",1.8),"the opponents' outline unfolds");
 		runtime.Frame(viewport,1.85);
 		press(runtime,MenuInput::Down,1.9);
@@ -1716,10 +1738,48 @@ static void CheckSettings(ScreenHost& host, const char* escapePath, const char* 
 		Check(text("settings-row-1-teammates","display") == "none" && text("settings-heading-teammates","display") == "none" &&
 			text("settings-team-note","display") == "block" && !runtime.FocusControl("settings-row-0-teammates",2.31),
 			"outside team modes only the opponents' column shows");
-		// System leaves for the main menu's page.
-		Check(runtime.FocusControl("settings-mpSettingsSystem",2.4),"focus System");
+		// HUD: the multiplayer HUD's options and spectating, each its setting.
+		Check(runtime.RunEvent("settings_section_hud",2.32,effects,error),"the HUD section");
+		runtime.Frame(viewport,2.33);
+		Check(text("settings-section-hud","display") == "block" && runtime.FocusControl("settings-hud-crosshairammo",2.34),"focus Crosshair Ammo");
+		press(runtime,MenuInput::Accept,2.35);
+		invocation = taken(runtime,"set.hud_crosshairAmmo");
+		Check(invocation.operation == "settings.player.set" && std::get<bool>(invocation.arguments.at("value")),"a HUD option sets its setting");
+		const auto speed = bounds("settings-hud-spectatorspeed"), hit = bounds("settings-hud-hitsound");
+		Check(speed.x > hit.x+hit.width && Near(speed.y,hit.y,.01f),"spectating stands beside the HUD's options");
+		// Display and Audio leave for the main menu's pages.
+		Check(runtime.RunEvent("settings_section_player",2.38,effects,error),"back to PLAYER");
+		runtime.Frame(viewport,2.39);
+		Check(runtime.FocusControl("settings-mpSettingsSystem",2.4),"focus Display");
 		press(runtime,MenuInput::Accept,2.41);
-		Check(taken(runtime,"mpSettingsSystem").operation == "session.menu","System leaves for the main menu's page");
+		Check(taken(runtime,"mpSettingsSystem").operation == "session.menu","Display leaves for the main menu's page");
+		Check(runtime.FocusControl("settings-mpSettingsAudio",2.42),"focus Audio");
+		press(runtime,MenuInput::Accept,2.43);
+		Check(taken(runtime,"mpSettingsAudio").operation == "session.menu","Audio leaves for the main menu's page");
+		// WEAPON ORDER: the row under the handicap asks the session for the
+		// order and opens the dialog; a row's Accept names its row to the
+		// session, which lights the picked one; the rows wait for an order.
+		Check(Near(bounds("settings-weaponorder").y,bounds("settings-handicap").y+26,.01f),"Weapon Order follows the handicap");
+		Check(runtime.RunEvent("weaponOrderShow",2.44,effects,error) && effects.actions.size() == 1 &&
+			effects.actions[0].action == "weaponOrderOpen","Weapon Order asks the session for the order");
+		runtime.Frame(viewport,2.65);
+		Check(text("weaponOrderModal","display") == "block" && runtime.GetControlState("order-row-0") == ControlState::Disabled,
+			"the dialog opens, its rows waiting for an order");
+		Check(runtime.SetState({{"order.on",true},{"order.row0",std::string("Railgun")},{"order.row1",std::string("Rocket Launcher")}},error,2.651),
+			"the session publishes an order");
+		runtime.Frame(viewport,2.652);
+		Check(text("order-row-1-name","text") == "Rocket Launcher" && runtime.GetControlState("order-row-1") != ControlState::Disabled,
+			"the weapons stand by rank");
+		Check(runtime.RunEvent("orderRow1",2.653,effects,error) && effects.actions.size() == 1 && effects.actions[0].action == "weaponOrderPick" &&
+			std::get<double>(runtime.GetState().at("order.pick")) == 1,"a row's Accept names its row to the session");
+		Check(runtime.SetState({{"order.picked",1.0}},error,2.654),"the session picks it");
+		runtime.Frame(viewport,2.655);
+		Check(text("order-row-1-selected","display") == "block" && text("order-row-0-selected","display") == "none","the picked weapon is lit");
+		Check(runtime.RunEvent("weaponOrderResetPressed",2.656,effects,error) && effects.actions.size() == 1 &&
+			effects.actions[0].action == "weaponOrderReset","RESET asks for the default order");
+		Check(runtime.RunEvent("weaponOrderModalHide",2.657,effects,error),"CLOSE");
+		runtime.Frame(viewport,2.99);
+		Check(text("weaponOrderModal","display") == "none","the dialog closes");
 		// The Voice page: its toggles and sliders set their settings; the
 		// push-to-talk key shows when bound; testing requires separate consent.
 		Check(runtime.RunEvent("tab_voice",3,effects,error),"to the Voice tab");
@@ -3895,9 +3955,9 @@ static void CheckJoinGamePage(ScreenHost& host, const char* path) {
 // control asks the session with its own verb; the game type picks the limit
 // row and the slot under Allow Voting and locks Auto Balance and Team Damage
 // outside team modes; the map list shows the maps the session publishes, the
-// chosen one lit; ADVANCED OPTIONS opens the stock popup's options as a dialog.
+// chosen one lit; the settings stand under MATCH, RULES, MODIFIERS and SERVER.
 // PLAYER BAN LIST: VIEW LOCAL SERVER BAN LIST asks for the list and opens it
-// over ADVANCED OPTIONS, nested in its scope; a row's first Accept chooses
+// over the page; a row's first Accept chooses
 // its ban, REMOVE BAN (enabled once one is chosen) removes it, and closing the
 // list returns the focus to the row that opened it.
 static void CheckCreateServerBanList(ScreenHost& host, const char* path) {
@@ -3912,17 +3972,17 @@ static void CheckCreateServerBanList(ScreenHost& host, const char* path) {
 	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a ban list node is laid out"); return b; };
 	Check(runtime.RunEvent("onActivate",0.5,effects,error),"the page arrives");
 	runtime.Frame(viewport,0.7);
-	Check(runtime.RunEvent("advancedModalShow",0.8,effects,error),"ADVANCED OPTIONS opens");
+	Check(runtime.RunEvent("tab_server",0.8,effects,error),"the SERVER tab");
 	runtime.Frame(viewport,1.05);
-	// VIEW LOCAL SERVER BAN LIST is the dialog's last row, after the map cycle.
-	Check(Near(bounds("create-banlist").y,bounds("create-mapcycle").y+36,1) && runtime.FocusControl("create-banlist",1.1),
-		"VIEW LOCAL SERVER BAN LIST follows the map cycle on the row pitch");
+	// VIEW LOCAL SERVER BAN LIST is SERVER's last row, on the row pitch.
+	Check(Near(bounds("create-banlist").y,bounds("create-rate").y+36,1) && runtime.FocusControl("create-banlist",1.1),
+		"VIEW LOCAL SERVER BAN LIST follows Max Rate on the row pitch");
 	Check(runtime.RunEvent("banListOpen",1.2,effects,error) && effects.actions.size() == 1 && effects.actions[0].action == "createBanList",
 		"the row asks the session for the list");
 	runtime.Frame(viewport,1.45);
 	Check(text("banModal","display") == "block" && text("banModal-contents","display") == "block" && runtime.FocusedControl() == "banModal_no",
-		"the list opens over the dialog on CLOSE");
-	Check(!runtime.FocusControl("create-usepass",1.46),"the dialog beneath takes no focus while the list stands over it");
+		"the list opens over the page on CLOSE");
+	Check(!runtime.FocusControl("create-usepass",1.46),"the page beneath takes no focus while the list stands over it");
 	Check(text("ban-empty","display") == "block" && text("ban-row-0","display") == "none" &&
 		runtime.GetControlState("banModal_yes") == ControlState::Disabled,"an empty list says so, with nothing to remove");
 	Check(runtime.SetState({{"create.ban_count",2.0},{"create.ban0.name",std::string("Griefer")},{"create.ban0.guid",std::string("ABCDEFGHIJK")},
@@ -3944,8 +4004,8 @@ static void CheckCreateServerBanList(ScreenHost& host, const char* path) {
 	Check(text("banModal","display") == "block","REMOVE BAN keeps the list open");
 	Check(runtime.RunEvent("banModalHide",1.9,effects,error),"CLOSE");
 	runtime.Frame(viewport,2.3);
-	Check(text("banModal","display") == "none" && text("advancedModal","display") == "block" && runtime.FocusedControl() == "create-banlist",
-		"closing the list returns to the row that opened it, the dialog still open");
+	Check(text("banModal","display") == "none" && runtime.FocusedControl() == "create-banlist",
+		"closing the list returns to the row that opened it");
 }
 
 // A menu level stands in its column in a portrait view its column fills at
@@ -3992,7 +4052,7 @@ static void CheckListTextScale(ScreenHost& host, const char* path, const char* n
 			Check(Near(box.height,row.height,.6f),"a row's cells and lights grow with it");
 		}
 		const auto overflow = runtime.PresentedValue(document.Model().FindNode("row-0")->children.back().id,"text-overflow");
-		Check(overflow && overflow->text == (text > 1 ? "ellipsis" : "clip"),"above 100 % a cell's value past its column ends in an ellipsis");
+		Check(overflow && overflow->text == "ellipsis","at every text size a cell's value past its column ends in an ellipsis");
 		// The details: in order, each on its own line, above the first plate,
 		// under the picture, which keeps its aspect.
 		const auto shot = bounds(picture);
@@ -4667,10 +4727,39 @@ static void CheckSettingsTextScale(ScreenHost& host, Runtime& runtime, const Doc
 	Check(right.x > left.x+left.width && Near(left.width,landscape.width),"100% text sets the columns side by side again");
 }
 
+// The one action a control queued, resolved through its descriptor; a
+// proposal the control made is acknowledged.
+static ActionInvocation TakeOneAction(Runtime& runtime, const char* action) {
+	const auto actions = runtime.TakeActions();
+	if (actions.size() != 1 || actions[0].action != action) {
+		std::fprintf(stderr,"Expected action %s; received %zu",action,actions.size());
+		for (const auto& pending : actions) std::fprintf(stderr," %s",pending.action.c_str());
+		std::fprintf(stderr,"\n");
+	}
+	Check(actions.size() == 1 && actions[0].action == action,"a control requests its action");
+	ActionInvocation invocation; std::string error;
+	const StateValue* input = actions.size() == 1 && actions[0].proposal ? &*actions[0].proposal : nullptr;
+	Check(!actions.empty() && runtime.ResolveAction(actions[0].action,invocation,error,input),"the action resolves");
+	if (!actions.empty() && actions[0].proposalToken) runtime.AcknowledgeControlProposal(actions[0].node,actions[0].proposalToken,true);
+	return invocation;
+}
+
+// Each of a settings page's CVar rows sets its own CVar with settings.player.set.
+static void CheckCvarRows(const Document& document, std::initializer_list<std::pair<const char*,const char*>> rows) {
+	for (const auto& [control, cvar] : rows) {
+		const auto* node = document.Model().FindNode(control);
+		const auto found = document.Model().actions.find(std::string("set.")+cvar);
+		Check(node && node->control && node->control->action == std::string("set.")+cvar && found != document.Model().actions.end() &&
+			found->second.operation == "settings.player.set" && std::get<std::string>(found->second.arguments.at("cvar").literal) == cvar,
+			"a setting row sets its own CVar");
+	}
+}
+
 // The retained CONTROLS page (tools/ui/retained_controls.py): the stock tabs
 // as the page's tabs, each in two columns; each row shows the keys the
 // session publishes for its action; Accept asks the session to wait for a
-// key, the west face button to clear the focused row.
+// key, the west face button to clear the focused row. MOUSE and CONTROLLER
+// follow with the stock GAME OPTIONS page's device rows (issue #220).
 static void CheckControlsPage(ScreenHost& host, const char* path) {
 	const auto source = Read(path);
 	Document document; std::vector<Diagnostic> diagnostics;
@@ -4678,13 +4767,25 @@ static void CheckControlsPage(ScreenHost& host, const char* path) {
 	Check(diagnostics.empty() && document.Model().id == "openq4.controls" && document.Model().canvasHeight == 720,
 		"the CONTROLS page validates on the 4:3 canvas");
 	CheckSessionActions(document);
-	for (int row = 0; row < 50; ++row) {
+	for (int row = 0; row < 51; ++row) {
 		const auto* node = document.Model().FindNode("controls_bind_"+std::to_string(row));
 		Check(node && node->control && node->control->role == ControlRole::Button && node->control->action == "controlsBind",
 			"each binding row asks the session to wait for a key");
 	}
-	Check(!document.Model().FindNode("controls_bind_50"),"the stock page's 49 bindings and the Classic ruleset's hook, no more");
-	for (const char* tab : {"tab-move","tab-weapons","tab-attack","tab-other"}) Check(document.Model().FindNode(tab) != nullptr,"the stock tabs");
+	Check(!document.Model().FindNode("controls_bind_51"),"the stock page's 49 bindings, the Classic ruleset's hook and Last Weapon, no more");
+	for (const char* tab : {"tab-move","tab-weapons","tab-attack","tab-other","tab-mouse","tab-controller"})
+		Check(document.Model().FindNode(tab) != nullptr,"the stock tabs, then the devices'");
+	CheckCvarRows(document,{{"controls_freelook","in_freeLook"},{"controls_togglezoom","in_toggleZoom"},
+		{"controls_scopesensitivity","pm_zoomedSlow"},{"controls_msensitivity","sensitivity"},{"controls_invertmouse","m_pitch"},
+		{"controls_controller","in_joystick"},{"controls_promptstyle","in_promptStyle"},{"controls_swapconfirm","in_swapConfirmBack"}});
+	Check(document.Model().FindNode("controls-move-note") && document.Model().FindNode("controls-other-note") &&
+		!document.Model().FindNode("controls-mouse-note") && !document.Model().FindNode("controls-controller-note"),
+		"the key hint stands on the binding tabs alone");
+	// Every device row's CVar, at its type's initial value but for these.
+	const auto saved = host.cvars;
+	host.cvars.insert({{"in_freeLook",true},{"sensitivity",5.0},{"m_pitch",std::string("0.022")},{"in_promptStyle",0.0}});
+	for (const auto& [name, declaration] : document.Model().state)
+		if (!declaration.cvar.empty()) host.cvars.emplace(declaration.cvar,declaration.initial);
 	Runtime runtime(host);
 	Check(runtime.Initialize() && runtime.LoadDocument(source,"guis/menu/settings/controls.rui",diagnostics),"the page loads into a runtime");
 	auto viewport = SettingsViewport(document); std::string error; Runtime::EventEffects effects;
@@ -4693,13 +4794,14 @@ static void CheckControlsPage(ScreenHost& host, const char* path) {
 		const auto found = runtime.PresentedValue(node,property); return found ? found->text : std::string("?");
 	};
 	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a CONTROLS page node is laid out"); return b; };
+	const auto tab = [&]() { return std::get<double>(runtime.GetState().at("page.tab")); };
 	// Move Forward's keys as the adapter publishes them, a slot each: W, the
 	// up arrow and a controller's A; the last row's V.
 	Check(runtime.SetState({{"controls.0.keys.key0",std::string("W")},{"controls.0.keys.key0.glyph",0.0},
 		{"controls.0.keys.key1",std::string("UPARROW")},{"controls.0.keys.key1.glyph",0.0},{"controls.0.keys.key1.arrow",1.0},
 		{"controls.0.keys.keyCount",2.0},{"controls.0.keys.pad0",std::string("A")},{"controls.0.keys.pad0.glyph",1.0},
 		{"controls.0.keys.padCount",1.0},{"controls.0.keys.more",std::string("+1")},
-		{"controls.48.keys.key0",std::string("V")},{"controls.48.keys.keyCount",1.0}},error,0.1),
+		{"controls.50.keys.key0",std::string("V")},{"controls.50.keys.keyCount",1.0}},error,0.1),
 		"the session publishes the keys");
 	Check(runtime.RunEvent("onActivate",0.2,effects,error),"the page arrives");
 	runtime.Frame(viewport,0.5);
@@ -4759,9 +4861,11 @@ static void CheckControlsPage(ScreenHost& host, const char* path) {
 	Check(!runtime.FocusControl("controls_bind_0",0.77),"another tab's rows take no focus");
 	Check(runtime.RunEvent("onTabPrevious",0.78,effects,error) && runtime.RunEvent("onTabPrevious",0.79,effects,error),"back past the first tab");
 	runtime.Frame(viewport,0.8);
-	Check(std::get<double>(runtime.GetState().at("page.tab")) == 3 && runtime.FocusedControl() == "controls_bind_36",
-		"the tabs wrap to the last");
-	Check(text("controls_bind_48-key0-cap-name","text") == "V" && text("controls_bind_48-key0","display") == "flex",
+	Check(tab() == 5 && runtime.FocusedControl() == "controls_controller","the tabs wrap to the last, CONTROLLER");
+	Check(runtime.RunEvent("tab_other",0.801,effects,error),"choose OTHER");
+	runtime.Frame(viewport,0.811);
+	Check(tab() == 3 && runtime.FocusedControl() == "controls_bind_38","OTHER opens on its first binding");
+	Check(text("controls_bind_50-key0-cap-name","text") == "V" && text("controls_bind_50-key0","display") == "flex",
 		"the last tab shows its keys");
 	// TOUCH LAYOUT closes the Other tab only where the session reports the
 	// built-in touch controls (Android); it asks for the layout editor.
@@ -4774,7 +4878,7 @@ static void CheckControlsPage(ScreenHost& host, const char* path) {
 		Check(runtime.SetState({{"controls.touchLayout",true}},error,0.82),"the session reports the touch controls");
 		runtime.Frame(viewport,0.83);
 		Check(text("controls_touch_layout","display") == "block","TOUCH LAYOUT shows with the touch controls");
-		const auto last = bounds("controls_bind_48"), touchRow = bounds("controls_touch_layout");
+		const auto last = bounds("controls_bind_50"), touchRow = bounds("controls_touch_layout");
 		Check(std::abs(touchRow.x-last.x) < .5f && touchRow.y > last.y,"TOUCH LAYOUT follows the last binding in its column");
 		Check(runtime.FocusControl("controls_touch_layout",0.84),"TOUCH LAYOUT takes focus");
 		runtime.TakeActions();
@@ -4783,21 +4887,87 @@ static void CheckControlsPage(ScreenHost& host, const char* path) {
 		Check(actions.size() == 1 && actions[0].action == "controlsTouchLayout","Accept on TOUCH LAYOUT asks for the editor");
 		Check(runtime.SetState({{"controls.touchLayout",false}},error,0.86),"the touch controls go");
 		runtime.Frame(viewport,0.87);
-		Check(runtime.FocusControl("controls_bind_36",0.88),"focus returns to the tab");
+		Check(runtime.FocusControl("controls_bind_38",0.88),"focus returns to the tab");
 	}
-	Check(runtime.RunEvent("onBack",0.9,effects,error) && effects.actions.size() == 1 &&
+	// MOUSE: AIM and MOUSE INPUT, then ACCELERATION beside them; a setting row
+	// sets its CVar, Free Look off.
+	Check(runtime.RunEvent("onTabNext",0.89,effects,error),"the next tab");
+	runtime.Frame(viewport,0.9);
+	Check(tab() == 4 && runtime.FocusedControl() == "controls_freelook","MOUSE opens on Free Look");
+	Check(!runtime.FocusControl("controls_bind_38",0.91),"the bindings rest while MOUSE is current");
+	runtime.TakeActions();
+	press(MenuInput::Accept,0.92);
+	auto invocation = TakeOneAction(runtime,"set.in_freeLook");
+	Check(std::get<std::string>(invocation.arguments.at("cvar")) == "in_freeLook" && !std::get<bool>(invocation.arguments.at("value")),
+		"Accept turns Free Look off");
+	Check(runtime.FocusControl("controls_msensitivity",0.95),"focus the mouse sensitivity");
+	press(MenuInput::Right,0.96);
+	Check(std::abs(std::get<double>(TakeOneAction(runtime,"set.sensitivity").arguments.at("value"))-5.01) < 1e-9,
+		"Right raises the sensitivity a step");
+	// Its typed number follows it: a third decimal place is refused, a value
+	// to the slider's places sets the CVar, and it settles once the CVar
+	// reads it back, as the adapter waits for it.
+	press(MenuInput::Down,0.97);
+	Check(runtime.FocusedControl() == "controls_msensitivity_number","the typed sensitivity follows its slider");
+	const auto entry = [&]() { return runtime.GetWidgetState("controls_msensitivity_number")->number->identity; };
+	const auto typed = [&](const char* value, double at) {
+		const auto size = runtime.GetWidgetState("controls_msensitivity_number")->number->state.text.size();
+		return runtime.SetNumberSelection("controls_msensitivity_number",entry(),0,size,error,at) &&
+			runtime.ReplaceNumberSelection("controls_msensitivity_number",entry(),value,error,at);
+	};
+	Check(runtime.BeginNumberEdit("controls_msensitivity_number",error,0.98) && typed("7.255",0.981) &&
+		!runtime.CommitNumberEdit("controls_msensitivity_number",entry(),error,0.981) && runtime.TakeActions().empty(),
+		"a third decimal place asks nothing");
+	Check(typed("7.25",0.982) && runtime.CommitNumberEdit("controls_msensitivity_number",entry(),error,0.982),"type 7.25 and commit it");
+	{
+		const auto actions = runtime.TakeActions();
+		ActionInvocation typedInvocation;
+		Check(actions.size() == 1 && actions[0].action == "set.sensitivity" && actions[0].proposal && actions[0].proposalToken &&
+			runtime.ResolveAction(actions[0].action,typedInvocation,error,&*actions[0].proposal) &&
+			std::get<double>(typedInvocation.arguments.at("value")) == 7.25,"the typed value sets the sensitivity");
+		host.cvars["sensitivity"] = 7.25;
+		runtime.Frame(viewport,0.983);
+		Check(runtime.AcknowledgeControlProposal(actions[0].node,actions[0].proposalToken,true),"the read-back value is acknowledged");
+		const auto settled = runtime.GetWidgetState("controls_msensitivity_number");
+		Check(settled && std::get<double>(settled->accepted) == 7.25 && (!settled->number || !settled->number->conflict),
+			"and the field settles on it without a conflict");
+	}
+	// CPI follows the sensitivity it scales; ACCELERATION stands beside.
+	press(MenuInput::Down,0.984);
+	Check(runtime.FocusedControl() == "controls_mcpi","Down goes on to the CPI under the sensitivity");
+	const auto aim = bounds("controls_freelook"), sensitivity = bounds("controls_msensitivity"), cpi = bounds("controls_mcpi");
+	const auto accel = bounds("controls_maccel");
+	Check(std::abs(cpi.x-sensitivity.x) < .5f && cpi.y > sensitivity.y,"CPI stands under the sensitivity");
+	Check(accel.x > aim.x+aim.width && std::abs(accel.y-aim.y) < .5f,"the mouse's rows stand in two columns");
+	// CONTROLLER: its first row, and its prompt style a list of the stock values.
+	Check(runtime.RunEvent("onTabNext",0.99,effects,error),"the next tab");
+	runtime.Frame(viewport,1.0);
+	Check(tab() == 5 && runtime.FocusedControl() == "controls_controller","CONTROLLER opens on Controller");
+	Check(!runtime.FocusControl("controls_freelook",1.01),"MOUSE's rows rest while CONTROLLER is current");
+	const auto sticks = bounds("controls_controller"), trigger = bounds("controls_trigger"), gyro = bounds("controls_gyro");
+	Check(trigger.x > sticks.x+sticks.width && std::abs(trigger.y-sticks.y) < .5f && std::abs(gyro.x-trigger.x) < .5f &&
+		gyro.y > trigger.y,"STICKS beside TRIGGERS AND RUMBLE, GYRO AND TOUCH under them");
+	Check(runtime.FocusControl("controls_promptstyle",1.02),"focus the prompt style");
+	runtime.TakeActions();
+	press(MenuInput::Right,1.03);
+	Check(std::get<double>(TakeOneAction(runtime,"set.in_promptStyle").arguments.at("value")) == 1,"Right offers the next prompt style");
+	Check(runtime.RunEvent("tab_other",1.05,effects,error),"back to OTHER");
+	runtime.Frame(viewport,1.06);
+	Check(runtime.RunEvent("onBack",1.1,effects,error) && effects.actions.size() == 1 &&
 		std::get<std::string>(effects.actions[0].arguments.at("command")) == "controlsBack","Back asks the session to return");
 	const auto portrait = SettingsViewport(document,540,960);
-	runtime.Frame(portrait,1.0);
-	const auto panel = bounds("controls-panel"), row = bounds("controls_bind_48");
+	runtime.Frame(portrait,1.2);
+	const auto panel = bounds("controls-panel"), row = bounds("controls_bind_50");
 	Check(panel.x >= -.5f && panel.x+panel.width <= 540.5f && panel.y+panel.height <= 960.5f && row.x+row.width <= 540.5f,
 		"the panel fits a portrait view");
-	CheckSettingsPortrait(runtime,document,"controls_bind_42","controls_bind_43","controls_bind_48","controls-other-rows",1.1);
-	CheckSettingsTextScale(host,runtime,document,"controls-other","controls_bind_42","controls_bind_43","controls_bind_48",1.2);
+	CheckSettingsPortrait(runtime,document,"controls_bind_44","controls_bind_45","controls_bind_50","controls-other-rows",1.3);
+	CheckSettingsTextScale(host,runtime,document,"controls-other","controls_bind_44","controls_bind_45","controls_bind_50",1.4);
+	host.cvars = saved;
 }
 
 // The retained GAME OPTIONS page (tools/ui/retained_game.py): five tabs of
-// at most two columns; a row naming a CVar reads it back and sets it with
+// at most two columns (GENERAL, HUD, VIEW WEAPON, ACCESSIBILITY, VIRTUAL
+// REALITY), the mouse and controller rows now on CONTROLS; a row naming a CVar reads it back and sets it with
 // settings.player.set; the rows the stock page computes ask the session; the
 // custom crosshair follows Crosshair's setting.
 static void CheckGamePage(ScreenHost& host, const char* path) {
@@ -4807,16 +4977,13 @@ static void CheckGamePage(ScreenHost& host, const char* path) {
 	Check(diagnostics.empty() && document.Model().id == "openq4.game" && document.Model().canvasHeight == 720,
 		"the GAME page validates on the 4:3 canvas");
 	CheckSessionActions(document);
-	const std::pair<const char*,const char*> settings[] = {{"game_freelook","in_freeLook"},{"game_msensitivity","sensitivity"},
-		{"game_invertmouse","m_pitch"},{"game_promptstyle","in_promptStyle"},{"game_crosshaircolor","g_crosshairColor"},
-		{"game_hudscale","ui_hudScale"},{"game_console","con_allowConsole"},{"game_vrsnap","vr_snapTurnAngle"}};
-	for (const auto& [control, cvar] : settings) {
-		const auto* node = document.Model().FindNode(control);
-		const auto found = document.Model().actions.find(std::string("set.")+cvar);
-		Check(node && node->control && node->control->action == std::string("set.")+cvar && found != document.Model().actions.end() &&
-			found->second.operation == "settings.player.set" && std::get<std::string>(found->second.arguments.at("cvar").literal) == cvar,
-			"a setting row sets its own CVar");
-	}
+	CheckCvarRows(document,{{"game_autoreload","ui_autoReload"},{"game_gunfov","cl_gunfov"},{"game_weaponkick","g_weaponMuzzleKick"},
+		{"game_crosshaircolor","g_crosshairColor"},{"game_hudscale","ui_hudScale"},{"game_console","con_allowConsole"},
+		{"game_vrsnap","vr_snapTurnAngle"},{"game_viewkick","g_viewKick"},{"game_vr","vr_enable"},{"game_vrcrouch","vr_physicalCrouch"}});
+	for (const char* moved : {"game_freelook","game_togglezoom","game_scopesensitivity","game_msensitivity","game_controller","game_promptstyle"})
+		Check(!document.Model().FindNode(moved),"the mouse, controller and aim rows are on CONTROLS");
+	for (const char* setting : {"set.in_freeLook","set.sensitivity","set.in_joystick"})
+		Check(!document.Model().actions.contains(setting),"and their settings with them");
 	for (const char* verb : {"gameGunPosition","gameForceModel","gameCrosshair","gameCorpseTime","gameLanguage"}) {
 		const auto found = document.Model().actions.find(verb);
 		Check(found != document.Model().actions.end() && found->second.operation == "session.menuValue" &&
@@ -4826,8 +4993,8 @@ static void CheckGamePage(ScreenHost& host, const char* path) {
 	Check(!document.Model().FindNode("game_section"),"tabs take the Section row's place");
 	// Every row's CVar, at its type's initial value but for these.
 	const auto saved = host.cvars;
-	host.cvars.insert({{"in_freeLook",true},{"sensitivity",5.0},{"m_pitch",std::string("0.022")},{"g_crosshairCustom",std::string("0")},
-		{"g_crosshairSize",32.0},{"g_crosshairColor",std::string("1 0 0 1")},{"in_promptStyle",0.0}});
+	host.cvars.insert({{"ui_autoReload",true},{"g_crosshairCustom",std::string("0")},{"g_crosshairSize",32.0},
+		{"g_crosshairColor",std::string("1 0 0 1")}});
 	for (const auto& [name, declaration] : document.Model().state)
 		if (!declaration.cvar.empty()) host.cvars.emplace(declaration.cvar,declaration.initial);
 	Runtime runtime(host);
@@ -4836,87 +5003,40 @@ static void CheckGamePage(ScreenHost& host, const char* path) {
 	const auto press = [&](MenuInput input, double at) { runtime.MenuAction(input,true,at); runtime.MenuAction(input,false,at+.01); };
 	const auto bounds = [&](const std::string& id) { Bounds b; Check(runtime.GetBounds(id,b),"a GAME page node is laid out"); return b; };
 	const auto tab = [&]() { return std::get<double>(runtime.GetState().at("page.tab")); };
-	// The one action a control queued, resolved through its descriptor.
-	const auto taken = [&](const char* action) {
-		const auto actions = runtime.TakeActions();
-		if (actions.size() != 1 || actions[0].action != action) {
-			std::fprintf(stderr,"Expected action %s; received %zu",action,actions.size());
-			for (const auto& pending : actions) std::fprintf(stderr," %s",pending.action.c_str());
-			std::fprintf(stderr,"\n");
-		}
-		Check(actions.size() == 1 && actions[0].action == action,"a control requests its action");
-		ActionInvocation invocation;
-		const StateValue* input = actions.size() == 1 && actions[0].proposal ? &*actions[0].proposal : nullptr;
-		Check(!actions.empty() && runtime.ResolveAction(actions[0].action,invocation,error,input),"the action resolves");
-		if (!actions.empty() && actions[0].proposalToken) runtime.AcknowledgeControlProposal(actions[0].node,actions[0].proposalToken,true);
-		return invocation;
-	};
+	const auto taken = [&](const char* action) { return TakeOneAction(runtime,action); };
 	Check(runtime.SetState({{"game.gunPosition",0.0},{"game.forceModel",false},{"game.crosshair",3.0},
 		{"game.crosshairImage",std::string("gfx/guis/crosshairs/crosshair_blaster.tga")},{"game.corpseTime",6.0},{"game.language",0.0}},error,0.1),
 		"the session publishes the computed rows");
 	Check(runtime.RunEvent("onActivate",0.2,effects,error),"the page arrives");
 	runtime.Frame(viewport,0.5);
-	Check(tab() == 0 && runtime.FocusedControl() == "game_freelook","the page opens on GENERAL's first row");
-	// GENERAL: its own rows in the first column, GAMEPLAY and VIEW WEAPON in
-	// the second; Down from the first column's last row goes on to the second,
-	// and Up from the first row reaches the tab.
-	const auto general = bounds("game_freelook"), gameplay = bounds("game_corpsesink");
-	Check(gameplay.x > general.x+general.width,"the sections stand in two columns");
-	Check(runtime.FocusControl("game_forcemodel",0.51),"focus the first column's last row");
+	Check(tab() == 0 && runtime.FocusedControl() == "game_autoreload","the page opens on GENERAL's first row");
+	// GENERAL: GAMEPLAY in the first column, INTERFACE and ITEMS AND PLAYERS
+	// in the second; Down from the first column's last row goes on to the
+	// second, and Up from the first row reaches the tab.
+	const auto gameplay = bounds("game_autoreload"), interface = bounds("game_language"), players = bounds("game_simpleitems");
+	Check(interface.x > gameplay.x+gameplay.width,"the sections stand in two columns");
+	Check(std::abs(players.x-interface.x) < .5f && players.y > interface.y,"ITEMS AND PLAYERS follows INTERFACE");
+	Check(runtime.FocusControl("game_skipcinematics",0.51),"focus the first column's last row");
 	press(MenuInput::Down,0.52);
-	Check(runtime.FocusedControl() == "game_corpsesink","Down goes on to the second column");
-	Check(runtime.FocusControl("game_freelook",0.53),"focus the first row");
+	Check(runtime.FocusedControl() == "game_language","Down goes on to the second column");
+	Check(runtime.FocusControl("game_autoreload",0.53),"focus the first row");
 	press(MenuInput::Up,0.54);
 	Check(runtime.FocusedControl() == "tab-general","Up from the first row reaches the tab");
-	// A setting row sets its CVar: Free Look off.
-	Check(runtime.FocusControl("game_freelook",0.55),"focus Free Look");
+	// A setting row sets its CVar: Auto Reload off.
+	Check(runtime.FocusControl("game_autoreload",0.55),"focus Auto Reload");
 	press(MenuInput::Accept,0.56);
-	auto invocation = taken("set.in_freeLook");
-	Check(std::get<std::string>(invocation.arguments.at("cvar")) == "in_freeLook" && !std::get<bool>(invocation.arguments.at("value")),
-		"Accept turns Free Look off");
-	// MOUSE INPUT: a sensitivity step.
-	Check(runtime.RunEvent("onTabNext",0.6,effects,error),"the next tab");
-	runtime.Frame(viewport,0.61);
-	Check(tab() == 1 && runtime.FocusedControl() == "game_invertmouse","MOUSE INPUT opens on its first row");
-	Check(!runtime.FocusControl("game_freelook",0.62),"GENERAL's rows rest while another tab is current");
-	Check(runtime.FocusControl("game_msensitivity",1.2),"focus the mouse sensitivity");
-	press(MenuInput::Right,1.21);
-	Check(std::abs(std::get<double>(taken("set.sensitivity").arguments.at("value"))-5.01) < 1e-9,"Right raises the sensitivity a step");
-	// Its typed number follows it: a third decimal place is refused, a value
-	// to the slider's places sets the CVar, and it settles once the CVar
-	// reads it back, as the adapter waits for it.
-	press(MenuInput::Down,1.215);
-	Check(runtime.FocusedControl() == "game_msensitivity_number","the typed sensitivity follows its slider");
-	const auto entry = [&]() { return runtime.GetWidgetState("game_msensitivity_number")->number->identity; };
-	const auto typed = [&](const char* value, double at) {
-		const auto size = runtime.GetWidgetState("game_msensitivity_number")->number->state.text.size();
-		return runtime.SetNumberSelection("game_msensitivity_number",entry(),0,size,error,at) &&
-			runtime.ReplaceNumberSelection("game_msensitivity_number",entry(),value,error,at);
-	};
-	Check(runtime.BeginNumberEdit("game_msensitivity_number",error,1.216) && typed("7.255",1.217) &&
-		!runtime.CommitNumberEdit("game_msensitivity_number",entry(),error,1.217) && runtime.TakeActions().empty(),
-		"a third decimal place asks nothing");
-	Check(typed("7.25",1.218) && runtime.CommitNumberEdit("game_msensitivity_number",entry(),error,1.218),"type 7.25 and commit it");
-	{
-		const auto actions = runtime.TakeActions();
-		ActionInvocation invocation;
-		Check(actions.size() == 1 && actions[0].action == "set.sensitivity" && actions[0].proposal && actions[0].proposalToken &&
-			runtime.ResolveAction(actions[0].action,invocation,error,&*actions[0].proposal) &&
-			std::get<double>(invocation.arguments.at("value")) == 7.25,"the typed value sets the sensitivity");
-		host.cvars["sensitivity"] = 7.25;
-		runtime.Frame(viewport,1.219);
-		Check(runtime.AcknowledgeControlProposal(actions[0].node,actions[0].proposalToken,true),"the read-back value is acknowledged");
-		const auto settled = runtime.GetWidgetState("game_msensitivity_number");
-		Check(settled && std::get<double>(settled->accepted) == 7.25 && (!settled->number || !settled->number->conflict),
-			"and the field settles on it without a conflict");
-	}
-	press(MenuInput::Down,1.2195);
-	Check(runtime.FocusedControl() == "game_mcpi","Down goes on to the next row");
+	auto invocation = taken("set.ui_autoReload");
+	Check(std::get<std::string>(invocation.arguments.at("cvar")) == "ui_autoReload" && !std::get<bool>(invocation.arguments.at("value")),
+		"Accept turns Auto Reload off");
 	// HUD: the crosshair colour list reads g_crosshairColor and offers the
 	// next colour.
-	Check(runtime.RunEvent("tab_hud",1.25,effects,error),"choose the HUD tab");
+	Check(runtime.RunEvent("onTabNext",1.25,effects,error),"the next tab");
 	runtime.Frame(viewport,1.26);
-	Check(tab() == 3 && runtime.FocusedControl() == "game_hudlayout","HUD opens on its first row");
+	Check(tab() == 1 && runtime.FocusedControl() == "game_hudlayout","HUD follows GENERAL, on its first row");
+	Check(!runtime.FocusControl("game_autoreload",1.27),"GENERAL's rows rest while another tab is current");
+	// CROSSHAIR stands beside HUD; VIEW WEAPON has its own tab.
+	const auto hud = bounds("game_hudlayout"), crosshair = bounds("game_customcrosshair");
+	Check(crosshair.x > hud.x+hud.width,"CROSSHAIR stands in HUD's second column");
 	Check(runtime.FocusControl("game_crosshaircolor",1.3),"focus the crosshair colour");
 	press(MenuInput::Accept,1.31); runtime.Frame(viewport,1.35);
 	press(MenuInput::Down,1.4); press(MenuInput::Accept,1.45);
@@ -4929,6 +5049,25 @@ static void CheckGamePage(ScreenHost& host, const char* path) {
 	Check(runtime.FocusControl("game_crosshair",1.61),"the custom crosshair unlocks");
 	press(MenuInput::Right,1.62);
 	Check(std::get<double>(taken("gameCrosshair").arguments.at("value")) == 4,"Right asks the session for the next crosshair");
+	// VIEW WEAPON: where the weapon stands, then how it is viewed.
+	Check(runtime.RunEvent("onTabNext",1.63,effects,error),"the next tab");
+	runtime.Frame(viewport,1.631);
+	Check(tab() == 2 && runtime.FocusedControl() == "game_showgun","VIEW WEAPON follows HUD, on Show Gun");
+	const auto showgun = bounds("game_showgun"), gunz = bounds("game_gunz"), gunfov = bounds("game_gunfov_row");
+	Check(std::abs(gunz.x-showgun.x) < .5f && gunz.y > showgun.y && gunfov.x > showgun.x+showgun.width,
+		"the offsets stand under Show Gun, the field of view beside them");
+	// ACCESSIBILITY: the motion settings beside the visibility ones.
+	Check(runtime.RunEvent("onTabNext",1.635,effects,error),"the next tab");
+	runtime.Frame(viewport,1.636);
+	Check(tab() == 3 && runtime.FocusedControl() == "game_viewkick","ACCESSIBILITY follows VIEW WEAPON, on View Kick");
+	const auto kick = bounds("game_viewkick"), flashing = bounds("game_reducedflashing");
+	Check(flashing.x > kick.x+kick.width && bounds("game_cinematicshake").y > kick.y,"MOTION and VISIBILITY stand in two columns");
+	// VIRTUAL REALITY: an on and off setting is a toggle.
+	Check(runtime.RunEvent("onTabNext",1.64,effects,error),"the next tab");
+	runtime.Frame(viewport,1.641);
+	Check(tab() == 4 && runtime.FocusedControl() == "game_vr","VIRTUAL REALITY follows ACCESSIBILITY, on VR Mode");
+	press(MenuInput::Accept,1.642);
+	Check(std::get<bool>(taken("set.vr_enable").arguments.at("value")),"Accept turns VR Mode on as a toggle");
 	// Corpse Time shows Custom but never offers it.
 	Check(runtime.RunEvent("tab_general",1.65,effects,error),"back to GENERAL");
 	runtime.Frame(viewport,1.66);
@@ -4949,11 +5088,11 @@ static void CheckGamePage(ScreenHost& host, const char* path) {
 		std::get<std::string>(effects.actions[0].arguments.at("command")) == "gameBack","Back asks the session to return");
 	const auto portrait = SettingsViewport(document,540,960);
 	runtime.Frame(portrait,2.1);
-	const auto panel = bounds("game-panel"), row = bounds("game_weaponkick");
+	const auto panel = bounds("game-panel"), row = bounds("game_enhancedphysics");
 	Check(panel.x >= -.5f && panel.x+panel.width <= 540.5f && panel.y+panel.height <= 960.5f && row.x+row.width <= 540.5f,
 		"the panel fits a portrait view");
-	CheckSettingsPortrait(runtime,document,"game_forcemodel","game_corpsesink","game_weaponkick","game-general-rows",2.2);
-	CheckSettingsTextScale(host,runtime,document,"game-general","game_forcemodel","game_corpsesink","game_weaponkick",2.3);
+	CheckSettingsPortrait(runtime,document,"game_skipcinematics","game_language","game_forcemodel","game-general-rows",2.2);
+	CheckSettingsTextScale(host,runtime,document,"game-general","game_skipcinematics","game_language","game_forcemodel",2.3);
 	host.cvars = saved;
 }
 
@@ -5004,9 +5143,9 @@ static void CheckAudioPage(ScreenHost& host, const char* path) {
 		if (!actions.empty() && actions[0].proposalToken) runtime.AcknowledgeControlProposal(actions[0].node,actions[0].proposalToken,true);
 		return invocation;
 	};
-	// The session's readback: 70% volume, the second of three devices, EAX on,
+	// The session's readback: 140% volume (of the stock 0 to 200%), the second of three devices, EAX on,
 	// 5.1 speakers and the subtitles at 150%.
-	Check(runtime.SetState({{"audio.volume",70.0},{"audio.music",40.0},{"audio.dialogue",100.0},{"audio.backend",1.0},
+	Check(runtime.SetState({{"audio.volume",140.0},{"audio.music",40.0},{"audio.dialogue",100.0},{"audio.backend",1.0},
 		{"audio.device.count",3.0},{"audio.device.0.label",std::string("Default device")},{"audio.device.1.label",std::string("Speakers")},
 		{"audio.device.2.label",std::string("Headset")},{"audio.device",1.0},{"audio.eax",true},{"audio.speakers",2.0},{"audio.hrtf",0.0},
 		{"audio.subtitles",true},{"audio.subtitleSize",150.0},{"audio.subtitleBackground",30.0},{"audio.subtitleSpeakers",false},
@@ -5016,7 +5155,7 @@ static void CheckAudioPage(ScreenHost& host, const char* path) {
 	runtime.Frame(viewport,0.5);
 	Check(runtime.FocusedControl() == "audio_volume","the first row takes the focus");
 	const auto track = bounds("audio_volume-track"), fill = bounds("audio_volume-fill");
-	Check(fill.width > track.width*.6f && fill.width < track.width*.8f,"the volume's fill runs to 70%");
+	Check(fill.width > track.width*.6f && fill.width < track.width*.8f,"140% of 200% fills 70% of the track");
 	// LEVELS and DEVICES lead; EFFECTS stands in the second column.
 	const auto volume = bounds("audio_volume"), eax = bounds("audio_eax");
 	Check(eax.x > volume.x+volume.width && std::abs(eax.y-volume.y) < .5f,"EFFECTS stands beside LEVELS");
@@ -5028,12 +5167,12 @@ static void CheckAudioPage(ScreenHost& host, const char* path) {
 	press(MenuInput::Back,0.56); runtime.Frame(viewport,0.58);
 	Check(!runtime.GetWidgetState("audio_device")->popupOpen && runtime.TakeActions().empty(),"Back folds the list without a request");
 	Check(runtime.FocusControl("audio_volume",0.59),"focus the volume again");
-	// A step to the right asks for 80%.
+	// A step to the right asks for 150%.
 	runtime.TakeActions();
 	press(MenuInput::Right,0.6);
 	auto invocation = taken("audioVolume");
 	Check(invocation.operation == "session.menuValue" && std::get<std::string>(invocation.arguments.at("command")) == "audioVolume" &&
-		std::get<double>(invocation.arguments.at("value")) == 80,"Right asks the session for 80%");
+		std::get<double>(invocation.arguments.at("value")) == 150,"Right asks the session for 150%");
 	// The check box asks for the other setting.
 	Check(runtime.FocusControl("audio_eax",0.7),"focus EAX");
 	press(MenuInput::Accept,0.71);
@@ -5077,7 +5216,9 @@ static void CheckCreateServerPage(ScreenHost& host, const char* path) {
 	const char* const verbs[] = {"createLan","createDedicated","createGameType","createAutoBalance","createFragLimit","createCaptureLimit",
 		"createControlTime","createTimeLimit","createMaxPlayers","createMinPlayers","createVoting","createTeamDamage","createTourneyLimit",
 		"createUsePass","createServerMods","createWeaponStay","createPure","createRate","createReady","createSpectators","createWarmup",
-		"createVoice","createBuying","createBots","createBotSkill","createShuffle","createOvertime","createMercy","createRoundLimit"};
+		"createVoice","createBuying","createBots","createBotSkill","createShuffle","createOvertime","createMercy","createRoundLimit",
+		"createMapRotation","createMapQueue","createItemTimers","createTimeouts","createSpectatorLock","createInactivity",
+		"createMaxBrightskin","createForcedModels"};
 	for (const char* verb : verbs) {
 		const auto found = document.Model().actions.find(verb);
 		Check(found != document.Model().actions.end() && found->second.operation == "session.menuValue" &&
@@ -5128,74 +5269,103 @@ static void CheckCreateServerPage(ScreenHost& host, const char* path) {
 	runtime.Frame(viewport,0.7);
 	// The 4:3 canvas at 1280x720: x = 160 dp, 1 u = 1.5 dp.
 	const float x0 = 160, u = 1.5f;
-	const auto shot = bounds("create-shot-back"), list = bounds("maps-list"), name = bounds("create-name"), start = bounds("create_start");
+	const auto shot = bounds("create-shot-back"), list = bounds("maps-list"), gametype = bounds("create-gametype"), start = bounds("create_start");
 	Check(Near(shot.x,x0+45*u,1) && Near(shot.y,75*u,1) && Near(shot.width,183*u,1) && Near(list.x,x0+42*u,1) && Near(list.y,219*u,1),
 		"the levelshot and the map list stand where the stock page's do");
-	Check(Near(name.x,x0+228*u,1) && Near(name.y,73*u,1) && Near(name.height,24*u,.5f) && Near(start.x,x0+244*u,1) && Near(start.y,397*u,1),
-		"the options start at 228,73 u on the 24 u pitch and CREATE SERVER stands at 244,397 u");
-	const auto lan = bounds("create-lan"), frag = bounds("create-fraglimit");
-	Check(Near(lan.y,(73+24)*u,1) && Near(frag.y,(73+24*5)*u,1),"each option takes the next 24 u row");
+	Check(Near(gametype.x,x0+228*u,1) && Near(gametype.y,73*u,1) && Near(gametype.height,24*u,.5f) && Near(start.x,x0+244*u,1) &&
+		Near(start.y,397*u,1),"MATCH starts with the game type at 228,73 u on the 24 u pitch and CREATE SERVER stands at 244,397 u");
+	const auto strip = bounds("tab-match");
+	Check(strip.y+strip.height <= 73*u+.5f && strip.x >= x0+228*u-.5f,"the tab strip stands over the settings column");
+	const auto frag = bounds("create-fraglimit"), time = bounds("create-timelimit");
+	Check(Near(frag.y,(73+24)*u,1) && Near(time.y,(73+48)*u,1),"each setting takes the next 24 u row");
+	Check(text("create-name","display") == "none" && text("create-usepass","display") == "none" && text("create-bots","display") == "block" &&
+		text("create-ruleset","display") == "none" && text("create-maprotation","display") == "block","MATCH shows the match's rows alone");
 	Check(text("map-1-name","text") == "SANDSTORM" && text("map-1-selected","display") == "block" && text("map-0-selected","display") == "none" &&
 		text("map-3","display") == "none","the published maps fill the list with the chosen one lit");
 	Check(text("crumb","text") == "#str_200002" && text("title","text") == "#str_200026" && Near(bounds("title").x,x0+136*u,1),
 		"MULTIPLAYER is the crumb and CREATE SERVER titles the sub-page at the step's foot");
 	Check(Near(value("band-top","transform",0),(323+97)*u,.05f),"the top band stands one notch on");
-	// The game type picks the rows: DM shows Frag Limit and Team Damage,
-	// locked with Auto Balance; CTF shows Capture Limit, unlocked; DeadZone
-	// Control Time; Tourney its round limit in Team Damage's place.
+	// The game type picks the limit row: DM Frag Limit, CTF Capture Limit,
+	// DeadZone Control Time, Tourney its round limit too. The map cycle
+	// script's name shows only while Map Rotation runs it.
 	Check(text("create-fraglimit","display") == "block" && text("create-capturelimit","display") == "none" &&
-		text("create-teamdamage","display") == "block" && text("create-tourneylimit","display") == "none" &&
-		runtime.GetControlState("create-autobalance") == ControlState::Disabled &&
-		runtime.GetControlState("create-teamdamage") == ControlState::Disabled,"Deathmatch: Frag Limit, and the team settings locked");
+		text("create-tourneylimit","display") == "none" && text("create-mapcycle","display") == "none",
+		"Deathmatch: Frag Limit, no tournament rounds, no map cycle script");
 	Check(runtime.SetState({{"create.gametype",3.0}},error,0.8),"CTF");
 	runtime.Frame(viewport,0.85);
-	Check(text("create-fraglimit","display") == "none" && text("create-capturelimit","display") == "block" &&
-		runtime.GetControlState("create-autobalance") != ControlState::Disabled,"CTF: Capture Limit, and Auto Balance applies");
+	Check(text("create-fraglimit","display") == "none" && text("create-capturelimit","display") == "block","CTF: Capture Limit");
 	Check(runtime.SetState({{"create.gametype",5.0}},error,0.9),"DeadZone");
 	runtime.Frame(viewport,0.95);
 	Check(text("create-controltime","display") == "block" && text("create-capturelimit","display") == "none","DeadZone: Control Time");
-	Check(runtime.SetState({{"create.gametype",1.0}},error,1.0),"Tourney");
+	Check(runtime.SetState({{"create.gametype",1.0},{"create.maprotation",3.0}},error,1.0),"Tourney, and the map cycle script");
 	runtime.Frame(viewport,1.05);
-	Check(text("create-tourneylimit","display") == "block" && text("create-teamdamage","display") == "none" &&
-		text("create-fraglimit","display") == "block","Tourney: its round limit in Team Damage's place");
+	Check(text("create-tourneylimit","display") == "block" && text("create-fraglimit","display") == "block" &&
+		text("create-mapcycle","display") == "block","Tourney: its round limit; the script rotation names its script");
 	// A map row's first Accept asks for its map; Accept on the chosen one moves
 	// on to CREATE SERVER.
 	Check(runtime.RunEvent("mapRow2",1.1,effects,error) && effects.actions.size() == 1 && effects.actions[0].action == "createMap",
 		"a map row asks for its map");
 	Check(runtime.RunEvent("mapRow1",1.2,effects,error) && effects.actions.empty() && runtime.FocusedControl() == "create_start",
 		"Accept on the chosen map moves on to CREATE SERVER");
-	// ADVANCED OPTIONS opens the stock popup's options, its contents at 200 ms.
-	Check(runtime.RunEvent("advancedModalShow",1.3,effects,error),"ADVANCED OPTIONS opens its dialog");
+	// The tabs: E steps MATCH to RULES and takes the focus to the tab shown,
+	// Q steps back, and from MATCH Q wraps to SERVER.
+	Check(runtime.RunEvent("onTabNext",1.3,effects,error) && runtime.FocusedControl() == "tab-rules","E shows RULES");
+	runtime.Frame(viewport,1.35);
+	Check(text("create-ruleset","display") == "block" && text("create-gametype","display") == "none" && Near(bounds("create-ruleset").y,73*u,1),
+		"RULES shows the rules' rows from the column's top");
+	// Outside team modes the team rows lock (Tourney here); the grappling
+	// hook acts under the Classic ruleset alone; the spectator lock needs
+	// spectators.
+	Check(runtime.GetControlState("create-autobalance") == ControlState::Disabled && runtime.GetControlState("create-shuffle") == ControlState::Disabled &&
+		runtime.GetControlState("create-teamdamage") == ControlState::Disabled && runtime.GetControlState("create-timeouts") == ControlState::Disabled &&
+		runtime.GetControlState("create-grapple") == ControlState::Disabled && runtime.GetControlState("create-spectatorlock") == ControlState::Disabled,
+		"Tourney under Quake 4's rules with no spectators: the team rows, the hook and the lock are locked");
+	Check(runtime.SetState({{"create.gametype",3.0},{"create.ruleset",1.0},{"create.spectators",true}},error,1.4),"Classic CTF with spectators");
+	runtime.Frame(viewport,1.45);
+	Check(runtime.GetControlState("create-autobalance") != ControlState::Disabled && runtime.GetControlState("create-timeouts") != ControlState::Disabled &&
+		runtime.GetControlState("create-grapple") != ControlState::Disabled && runtime.GetControlState("create-spectatorlock") != ControlState::Disabled,
+		"in a team mode under the Classic rules every row there applies");
+	Check(text("create-maxbrightskin","display") == "block" && text("create-forcedmodels","display") == "block",
+		"RULES holds what players may show each other");
+	Check(runtime.RunEvent("onTabPrevious",1.5,effects,error) && runtime.RunEvent("onTabPrevious",1.51,effects,error) &&
+		runtime.FocusedControl() == "tab-server","Q from MATCH wraps to SERVER");
 	runtime.Frame(viewport,1.55);
-	Check(text("advancedModal","display") == "block" && text("advancedModal-contents","display") == "block" &&
-		text("create-usepass","display") == "block" && text("create-mapcycle","display") == "block" &&
-		text("create-bots","display") == "none" && text("create-overtime","display") == "none",
-		"the dialog shows the advanced options' SERVER tab");
+	Check(text("create-name","display") == "block" && Near(bounds("create-name").y,73*u,1) && text("create-ruleset","display") == "none",
+		"SERVER starts with the server's name");
 	// The password rows follow Use password, as the stock popup's do; Set
 	// password dims and hides its text while Use password is off.
 	const auto usepass = bounds("create-usepass"), password = bounds("create-password"), rcon = bounds("create-rconpassword");
-	Check(Near(password.y,usepass.y+24*u,1) && Near(rcon.y,usepass.y+48*u,1) && Near(bounds("create-pure").y,usepass.y+72*u,1),
-		"Set password and the remote console password follow Use password");
-	// MATCH and RULES show their own rows, and each opening starts on SERVER.
-	Check(runtime.RunEvent("advancedTab1",1.552,effects,error),"the MATCH tab");
-	runtime.Frame(viewport,1.554);
-	Check(text("create-bots","display") == "block" && text("create-shuffle","display") == "block" && text("create-usepass","display") == "none",
-		"MATCH shows the match's rows");
-	Check(runtime.RunEvent("advancedTab2",1.556,effects,error),"the RULES tab");
-	runtime.Frame(viewport,1.558);
-	Check(text("create-overtime","display") == "block" && text("create-roundlimit","display") == "block" && text("create-bots","display") == "none",
-		"RULES shows the rules' rows");
-	Check(runtime.RunEvent("advancedTab0",1.559,effects,error),"the SERVER tab");
-	runtime.Frame(viewport,1.5595);
+	Check(Near(password.y,usepass.y+24*u,1) && Near(rcon.y,usepass.y+48*u,1),"Set password and the remote console password follow Use password");
 	Check(runtime.GetControlState("create-password") == ControlState::Disabled && text("create-password-viewport","display") == "none" &&
 		runtime.GetControlState("create-rconpassword") != ControlState::Disabled,"without Use password, Set password is locked and its text hidden");
 	Check(runtime.SetState({{"create.usepass",true}},error,1.56),"Use password");
 	runtime.Frame(viewport,1.57);
 	Check(runtime.GetControlState("create-password") != ControlState::Disabled && text("create-password-viewport","display") == "block",
 		"with Use password, Set password takes its text");
-	Check(runtime.RunEvent("advancedModalHide",1.6,effects,error),"CLOSE ADVANCED OPTIONS");
+	// MODIFIERS holds the preset, the modifier layer and the percentages.
+	// Instagib locks the rules it overrides, and Quad Hog is a Deathmatch rule.
+	Check(runtime.RunEvent("tab_modifiers",1.58,effects,error),"the MODIFIERS tab");
+	runtime.Frame(viewport,1.59);
+	Check(text("create-preset","display") == "block" && text("create-instagib","display") == "block" &&
+		text("create-selfdamage","display") == "block" && text("create-name","display") == "none",
+		"MODIFIERS shows the preset, the modifiers and the scales");
+	Check(runtime.GetControlState("create-vampiric") != ControlState::Disabled && runtime.GetControlState("create-frenzy") != ControlState::Disabled &&
+		runtime.GetControlState("create-quadhog") == ControlState::Disabled,"Quad Hog is locked outside Deathmatch");
+	Check(runtime.SetState({{"create.instagib",true}},error,1.6),"Instagib");
+	runtime.Frame(viewport,1.61);
+	Check(runtime.GetControlState("create-vampiric") == ControlState::Disabled && runtime.GetControlState("create-frenzy") == ControlState::Disabled &&
+		runtime.GetControlState("create-weaponarena") == ControlState::Disabled && runtime.GetControlState("create-powerups") == ControlState::Disabled,
+		"Instagib locks the rules it overrides");
+	Check(runtime.SetState({{"create.instagib",false},{"create.weaponarena",6.0}},error,1.62),"a weapon arena");
+	runtime.Frame(viewport,1.63);
+	Check(runtime.GetControlState("create-frenzy") == ControlState::Disabled && runtime.GetControlState("create-vampiric") != ControlState::Disabled,
+		"a weapon arena locks Weapons Frenzy and nothing else here");
+	Check(runtime.SetState({{"create.weaponarena",0.0}},error,1.64),"no arena");
+	// Each arrival starts on MATCH with CREATE SERVER focused.
+	Check(runtime.RunEvent("onActivate",1.7,effects,error),"the page arrives again");
 	runtime.Frame(viewport,2.0);
-	Check(text("advancedModal","display") == "none","the dialog closes");
+	Check(text("create-gametype","display") == "block" && text("create-preset","display") == "none" && runtime.FocusedControl() == "create_start",
+		"an arrival shows MATCH");
 	Check(runtime.RunEvent("onBack",2.1,effects,error) && effects.actions.size() == 1 && effects.actions[0].action == "back","Back asks to climb out");
 	// Back: the title drops at once and the band steps back while the crumb
 	// holds; the crumb returns over the last 150 ms; the page sweeps out.
@@ -5367,20 +5537,36 @@ static void CheckPagePrompts(ScreenHost& host, const char* path, const char* nam
 	}
 	Check(runtime.SetState({{"prompt.glyphs",0.0}},error,now += .1),"back to the keyboard");
 	runtime.Frame(viewport,now += .1);
-	if (back.empty()) {
-		Check(!runtime.CanActivateControl("prompts-back",now) && !runtime.CanActivateControl("prompt-230045-glyph",now),"the legends take no input");
-		return;
-	}
-	// The pointer over SELECT lights nothing; over Back it lights Back, and a
-	// click runs the page's Back.
+	runtime.TakeActions();
+	// The pointer lights SELECT, and a click on it is Accept for the focused
+	// control: it never takes the focus itself (section 13.4).
 	if (select) {
-		const auto legend = bounds("prompt-231042-verb");
+		const auto lead = bounds(bar+"-lead"), legend = bounds("prompt-231042-verb");
+		Check(lead.x <= legend.x && lead.x+lead.width >= legend.x+legend.width && Near(lead.height,45,.5f),"SELECT's target is 45 dp around it");
+		const auto focused = runtime.FocusedControl();
 		runtime.PointerMove(legend.x+legend.width/2,legend.y+legend.height/2,now += .1);
 		runtime.Frame(viewport,now += .1);
-		Check(runtime.GetControlState(back) == ControlState::Default,"SELECT is a legend");
+		Check(runtime.GetControlState(bar+"-lead") == ControlState::Hover,"the pointer lights SELECT");
 		runtime.PointerButton(true,now); runtime.PointerButton(false,now += .02);
-		Check(runtime.TakeActions().empty(),"a click on SELECT does nothing");
+		const auto accepted = runtime.TakeActions();
+		Check(runtime.FocusedControl() == focused,"a click on SELECT leaves the focus where it stood");
+		Check(std::all_of(accepted.begin(),accepted.end(),[&](const ControlAction& taken) {
+			return taken.kind == ControlAction::Kind::Activate && taken.node == focused; }) && accepted.size() <= (focused.empty() ? 0u : 1u),
+			"a click on SELECT acts only on the focused control, as Accept does");
 	}
+	if (back.empty()) {
+		// The page's own BACK is in its content: this one is Back's key.
+		const auto target = bounds(bar+"-back");
+		Check(Near(target.height,45,.5f) && target.x <= bounds(glyphId+"-glyph").x,"BACK's target is 45 dp around it");
+		runtime.PointerMove(target.x+target.width-3,target.y+target.height-3,now += .1);
+		runtime.Frame(viewport,now += .1);
+		Check(runtime.GetControlState(bar+"-back") == ControlState::Hover,"the pointer lights BACK");
+		runtime.PointerButton(true,now); runtime.PointerButton(false,now += .02);
+		const auto actions = runtime.TakeActions();
+		Check(actions.size() == 1 && actions[0].kind == ControlAction::Kind::Back,"a click on BACK is Back, as its key is");
+		return;
+	}
+	// Over Back the pointer lights Back, and a click runs the page's Back.
 	const auto target = bounds(back);
 	runtime.PointerMove(target.x+target.width-3,target.y+target.height-3,now += .1);
 	runtime.Frame(viewport,now += .1);
@@ -5497,6 +5683,7 @@ static std::set<std::string> CheckPointerReach(ScreenHost& host, const char* pat
 // so that their rows show and their plates are enabled, and the probe must
 // reach the plates a later full-size group once covered: Load Game's, Restart
 // Level's, Demos' and Save Game's.
+static std::string Sibling(const char* path, const char* name);
 static void CheckMenusPointerReach(ScreenHost& host, char** argv) {
 	host.recordDraws = false;
 	const auto probed = [](const std::set<std::string>& reached, std::initializer_list<const char*> ids) {
@@ -5541,6 +5728,17 @@ static void CheckMenusPointerReach(ScreenHost& host, char** argv) {
 	CheckPointerReach(host,argv[4],"guis/menu/pause_strogg.rui",{},"open");
 	CheckPointerReach(host,argv[5],"guis/menu/singleplayer.rui",{},"onActivate");
 	CheckPointerReach(host,argv[6],"guis/menu/campaigns.rui",{},"onActivate");
+	CheckPointerReach(host,argv[6],"guis/menu/campaigns.rui",{{"awakening_ready",true},{"awakening_present",true}},"onActivate");
+	// The campaign's fourth-level pages: their titles stand over the content
+	// in the page's full box, and once took every hit meant for the tiles,
+	// rows and plates under them.
+	Check(probed(CheckPointerReach(host,argv[13],"guis/menu/campaign_skill.rui",{{"skill",1.0}},"onActivate"),
+		{"skill0","skill1","skill2","skill3","skill4","turbo","start","back"}),
+		"the difficulty page's ranks, TURBO MODE, START GAME and BACK take the pointer");
+	StateValues chapters{{"chapter.count",3.0},{"chapter.first",0.0},{"chapter.selected",0.0},{"chapter.open",true}};
+	for (int row = 0; row < 3; ++row) chapters["chapter.row"+std::to_string(row)+".open"] = true;
+	Check(probed(CheckPointerReach(host,Sibling(argv[13],"chapters.rui").c_str(),"guis/menu/chapters.rui",chapters,"onActivate"),
+		{"row-0","row-2","chapter_start","chapter_back"}),"CHAPTERS' levels, START CHAPTER and BACK take the pointer");
 	CheckPointerReach(host,argv[7],"guis/menu/mp_escape.rui",{{"mp.action0.shown",true},{"mp.action0.available",true},
 		{"mp.action1.shown",true},{"mp.action1.available",true}},"open",1);
 	CheckPointerReach(host,argv[8],"guis/menu/mp_welcome.rui",{},"open");
@@ -5959,21 +6157,21 @@ static void CheckMenusTextScale(ScreenHost& host, char** argv) {
 		{{"objectives-empty-text","objectives-empty"}},{"objectives-list","objectives_back"},{.827f,.827f,.827f}});
 }
 
-// The multiplayer pages' remaining text scale: Create Server's options and
-// its advanced dialog, Join Game's status, empty state and entry dialogs,
+// The multiplayer pages' remaining text scale: Create Server's MATCH and
+// SERVER tabs, Join Game's status, empty state and entry dialogs,
 // and Player Setup, whose value stands under its label above 100 %.
 static void CheckMultiplayerTextScale(ScreenHost& host, char** argv) {
 	StateValues create{{"create.map_count",3.0},{"create.map_first",0.0},{"create.map_selected",0.0},{"create.gametype",0.0}};
 	CheckTextScaleCase(host,{argv[27],"guis/menu/createserver.rui",create,{"onActivate"},
-		{{{"create-gametype-head","create-gametype-value"},1},{{"create-name-head","create-name-viewport"},1},
-		 {{"create-dedicated-head","create-dedicated-box"},1},{{"create-fraglimit-head","create-fraglimit-viewport"},1}},
-		{{"create-gametype-value","create-gametype"},{"create-gametype-chevron","create-gametype"},{"create-dedicated-box","create-dedicated"},
-		 {"create-fraglimit-viewport","create-fraglimit"},{"create-name-viewport","create-name"},{"create-name-head","create-name"}},
-		{"create_start","create_advanced","create_back","create-options"}});
-	CheckTextScaleCase(host,{argv[27],"guis/menu/createserver.rui",create,{"onActivate","advancedModalShow"},
-		{{{"advanced-rows","advancedModal_close"}},{{"create-rate-head","create-rate-value"},1}},
+		{{{"create-gametype-head","create-gametype-value"},1},{{"create-warmup-head","create-warmup-box"},1},
+		 {{"create-fraglimit-head","create-fraglimit-viewport"},1}},
+		{{"create-gametype-value","create-gametype"},{"create-gametype-chevron","create-gametype"},{"create-warmup-box","create-warmup"},
+		 {"create-fraglimit-viewport","create-fraglimit"},{"create-gametype-head","create-gametype"}},
+		{"create_start","create_back","create-options"}});
+	CheckTextScaleCase(host,{argv[27],"guis/menu/createserver.rui",create,{"onActivate","tab_server"},
+		{{{"create-name-head","create-name-viewport"},1},{{"create-rate-head","create-rate-value"},1}},
 		{{"create-rate-value","create-rate"},{"create-banlist-label","create-banlist"},{"create-banlist-chevron","create-banlist"},
-		 {"advanced-rows","advancedModal-dialog"},{"create-mapcycle-viewport","create-mapcycle"}},{"advancedModal_close"}});
+		 {"create-name-viewport","create-name"},{"create-name-head","create-name"}},{"create_start","create_back","create-options"}});
 	StateValues join{{"join.count",0.0},{"join.listed",0.0},{"join.scanning",false},{"join.status",std::string("No servers found")}};
 	CheckTextScaleCase(host,{argv[28],"guis/menu/joingame.rui",join,{"onActivate"},
 		{{{"servers-list","join-gametype-value","join-status"},0,1},{{"join-empty-heading","join-empty","join_emptynew"}}},
@@ -6399,7 +6597,7 @@ int main(int argc, char** argv) {
 			runtime.Frame(viewport,18.8); host.glitched.clear();
 			runtime.Frame(viewport,18.85);
 			bool absent = true;
-			for (const char* layer : {"field-signal","field-burst","field-dither"}) {
+			for (const char* layer : {"field-signal","field-burst"}) {
 				const auto display = runtime.PresentedValue(layer,"display");
 				absent = absent && display && display->text == "none";
 			}
@@ -6427,10 +6625,9 @@ int main(int argc, char** argv) {
 				const auto strength = runtime.PresentedValue("field-signal","backdrop-glitch");
 				const auto phase = runtime.PresentedValue("field-signal","backdrop-glitch-phase");
 				const auto found = passes();
-				if (!strength || !phase || !found.dither || !found.ordered || found.faults.size() > 1) { counted = false; break; }
-				dithered = dithered && Near(found.dither->dither,.6f,.001f);
-				for (const auto* drawn : {found.dither}) whole = whole && drawn->region.x <= 0 && drawn->region.y <= 0 &&
-					drawn->region.x+drawn->region.width >= 1920 && drawn->region.y+drawn->region.height >= 1080;
+				if (!strength || !phase || found.dither || !found.ordered || found.faults.size() > 1) { counted = false; break; }
+				dithered = dithered && !found.dither;
+				whole = whole && !runtime.PresentedValue("field-dither","display");
 				const float value = static_cast<float>(strength->data[0]);
 				live = live && (value > 0 ? found.faults.size() == 1 && Near(found.faults[0]->strength,value,.001f) &&
 					Near(found.faults[0]->phase,static_cast<float>(phase->data[0]),.001f) : found.faults.empty());
@@ -6439,7 +6636,7 @@ int main(int argc, char** argv) {
 				if (value > 0) { ++faulting; arrangements.insert(static_cast<int>(phase->data[0])); if (value < .31f) slip = std::max(slip,value); }
 				else ++resting;
 			}
-			Check(counted && dithered && whole,"the dither covers the whole view at 0.60, once a frame and last");
+			Check(counted && dithered && whole,"the title draws no dither pass");
 			Check(live,"a fault draws beneath it at its live strength and phase, and a resting one draws nothing");
 			Check(peak > .8f && peak <= .851f && arrangements.size() >= 40,"each picture change faults to 0.85 through its arrangements");
 			Check(faulting >= 100 && faulting <= 180 && resting >= 800 && slip > .1f,"between changes the signal rests, but for a slip");
@@ -6486,7 +6683,7 @@ int main(int argc, char** argv) {
 				const auto found = passes(); faults += found.faults.size(); dithers += found.dither != nullptr;
 			}
 			const auto gone = runtime.PresentedValue("field-signal","display");
-			Check(faults == 0 && dithers == 220 && gone && gone->text == "none","reduced flashing keeps the dither and draws no fault");
+			Check(faults == 0 && dithers == 0 && gone && gone->text == "none","reduced flashing draws no fault");
 			host.cvars["ui_reducedFlashing"] = false;
 			// Reduced motion holds no fault either.
 			host.reducedMotion = true; runtime.SetReducedMotion(true,52.6);
@@ -6497,7 +6694,7 @@ int main(int argc, char** argv) {
 				runtime.Frame(viewport,53.0+frame*.025);
 				const auto found = passes(); faults += found.faults.size(); dithers += found.dither != nullptr;
 			}
-			Check(faults == 0 && dithers == 220,"reduced motion keeps the dither and draws no fault");
+			Check(faults == 0 && dithers == 0,"reduced motion draws no fault");
 			host.reducedMotion = false; runtime.SetReducedMotion(false,58.6);
 			host.softFocus = false;
 		}
@@ -7225,18 +7422,54 @@ int main(int argc, char** argv) {
 		Check(runtime.RunEvent("present",11.5,effects,error),"present plays");
 		runtime.Frame(viewport,11.51);
 		Check(Near(opacity(),1,.001f),"whole again for the next load");
+		// The framing entrance (section 14.17): present parks the bands and
+		// their furniture past the view's edges, and frameIn, which the
+		// session plays once the first frame is up, scrolls them in.
+		const auto shift = [&](const char* node) {
+			const auto value = runtime.PresentedValue(node,"transform");
+			Check(value.has_value(),"a framing transform");
+			return value ? static_cast<float>(value->data[1]) : 0.f;
+		};
+		const auto fade = [&](const char* node) {
+			const auto value = runtime.PresentedValue(node,"opacity");
+			Check(value.has_value(),"a framing opacity");
+			return value ? static_cast<float>(value->data[0]) : -1.f;
+		};
+		Check(Near(shift("frame-top-band"),-180,.5f) && Near(shift("frame-top"),-180,.5f) && Near(shift("frame-bottom-band"),210,.5f) &&
+			Near(shift("frame-bottom"),210,.5f) && Near(fade("objectives"),0,.001f) && Near(fade("server-card"),0,.001f),
+			"the screen presents with its framing parked and its cards hidden");
+		Check(runtime.RunEvent("frameIn",11.6,effects,error),"frameIn plays");
+		runtime.Frame(viewport,11.75);
+		Check(shift("frame-top-band") > -60 && shift("frame-top-band") < 0 && shift("frame-top") < shift("frame-top-band") - 20 &&
+			shift("frame-bottom-band") > 0 && shift("frame-bottom-band") < 60 && shift("frame-bottom") > shift("frame-bottom-band") + 20,
+			"the bands decelerate in and their furniture trails them");
+		runtime.Frame(viewport,11.891);
+		Check(Near(fade("load-top-flare"),1,.02f) && Near(fade("load-bottom-flare"),.33f,.05f),"the top edge lights as it arrives, the bottom's after it");
+		runtime.Frame(viewport,11.901);
+		Check(Near(shift("frame-top-band"),3.75f,.05f),"the top band passes its seat by 2.5 u");
+		runtime.Frame(viewport,12.25);
+		Check(Near(shift("frame-top-band"),0,.001f) && Near(shift("frame-bottom-band"),0,.001f) && Near(shift("frame-top"),0,.001f) &&
+			Near(shift("frame-bottom"),0,.001f) && Near(fade("load-top-flare"),0,.001f) && Near(fade("load-bottom-flare"),0,.001f) &&
+			Near(fade("objectives"),1,.001f) && Near(fade("server-card"),1,.001f),"the framing locks in its seat and the edges cool");
 		host.reducedMotion = true;
-		runtime.SetReducedMotion(true,12);
-		Check(runtime.RunEvent("handoff",12,effects,error),"handoff under reduced motion");
-		runtime.Frame(viewport,12.04);
+		runtime.SetReducedMotion(true,13);
+		Check(runtime.RunEvent("handoff",13,effects,error),"handoff under reduced motion");
+		runtime.Frame(viewport,13.04);
 		Check(opacity() > .3f && opacity() < .7f,"half way after 40 ms");
-		runtime.Frame(viewport,12.09);
+		runtime.Frame(viewport,13.09);
 		Check(Near(opacity(),0,.001f),"handed off within 80 ms");
-		Check(runtime.RunEvent("present",12.2,effects,error),"present under reduced motion");
-		runtime.Frame(viewport,12.21);
+		Check(runtime.RunEvent("present",13.2,effects,error),"present under reduced motion");
+		runtime.Frame(viewport,13.21);
 		Check(Near(opacity(),1,.001f),"whole again");
+		Check(Near(shift("frame-top-band"),-180,.5f) && Near(shift("frame-bottom"),210,.5f),"parked under reduced motion too");
+		Check(runtime.RunEvent("frameIn",13.22,effects,error),"frameIn under reduced motion");
+		runtime.Frame(viewport,13.23);
+		Check(Near(shift("frame-top-band"),0,.001f) && Near(shift("frame-bottom-band"),0,.001f) && Near(shift("frame-top"),0,.001f) &&
+			Near(shift("frame-bottom"),0,.001f) && fade("load-top-flare") < .001f,"reduced motion seats the framing at once, unlit");
+		runtime.Frame(viewport,13.31);
+		Check(Near(fade("objectives"),1,.001f),"and the cards are in within 80 ms");
 		host.reducedMotion = false;
-		runtime.SetReducedMotion(false,12.3);
+		runtime.SetReducedMotion(false,13.4);
 	}
 	// The Single Player page and its Campaign sub-page (sections 8 and 9, the
 	// sub-page level of 1.10): their rest states, going deeper and Back.

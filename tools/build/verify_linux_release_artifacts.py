@@ -109,6 +109,8 @@ def expected_runtime_binaries(runtime_root: Path, arch: str) -> list[tuple[Path,
     for name in packaged_layer_dirs(runtime_root):
         expected.append((runtime_root / name / f"game-sp_{arch}.so", "game-sp", True))
         expected.append((runtime_root / name / f"game-mp_{arch}.so", "game-mp", True))
+    # the in-game updater's file-swapping helper ships hardened like the engine
+    expected.append((runtime_root / f"openQ4-updater_{arch}", "openQ4-updater", False))
     return expected
 
 
@@ -134,6 +136,7 @@ def reject_unexpected_binary_variants(
     game_dir = runtime_root / "baseoq4"
     candidates = set(runtime_root.glob("openQ4-client_*"))
     candidates.update(runtime_root.glob("openQ4-ded_*"))
+    candidates.update(runtime_root.glob("openQ4-updater_*"))
     for module_dir in (game_dir, *(runtime_root / name for name in packaged_layer_dirs(runtime_root))):
         candidates.update(module_dir.glob("game-sp_*"))
         candidates.update(module_dir.glob("game-mp_*"))

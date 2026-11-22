@@ -1,8 +1,11 @@
 # openQ4 development roadmap
 
-> **Development status:** This document describes the current source tree and its evidence, not the contents of the latest available 0.14.1 package. The 0.14.0 release was withdrawn. See [release status](../user/release-status.md).
+> **Development status:** This document describes the current source tree and its evidence, not the contents of the latest available 0.15.0 package. The 0.14.0 release was withdrawn. See [release status](../user/release-status.md).
 
-Updated 8 November 2026 with the frame-rate recovery category (FPS). The progress
+Updated 8 November 2026 with the frame-rate recovery category (FPS),
+21 November 2026 with the controller experience category (PAD) and a staged
+splitscreen plan (MP-25), and 22 November 2026 with a gap review of the
+ray-tracing category (RT). The progress
 review below otherwise dates from 4 November and uses the integrated source and
 recorded evidence through `c09500893cea22bd7becd7a1b6ece5439c408cde`. The MP-02
 closeout and task counts additionally include its later integrated safety
@@ -20,15 +23,15 @@ multiplayer and audio are furthest along among the unfinished workstreams. Full
 campaign progression, physical-device qualification, rendering performance and the
 UI toolkit/editor/corpus remain major completion gates.
 
-| Progress measure, 8 November 2026 | Current result | Meaning |
+| Progress measure, 15 November 2026 | Current result | Meaning |
 | --- | --- | --- |
-| Formally closed roadmap tasks | **40 / 125 (32.0%)** | **85 remain open**. Counts all stable top-level task checkboxes, including Q4-01 through Q4-09 and FPS-01 through FPS-09, not partial substeps. |
-| Estimated category progress | **19 categories: 3 at 100%, 14 partial, 2 at 0%** | Governance (GOV), engine loading (CORE) and developer map tools (TOOL) are complete; the detailed estimates follow. |
+| Formally closed roadmap tasks | **45 / 163 (27.6%)** | **118 remain open**. Counts all stable top-level task checkboxes, including Q4-01 through Q4-09, FPS-01 through FPS-09 and PAD-01 through PAD-10, not partial substeps. |
+| Estimated category progress | **21 categories: 3 at 100%, 16 partial, 2 at 0%** | Governance (GOV), engine loading (CORE) and developer map tools (TOOL) are complete; the detailed estimates follow. |
 | UI active requirements | **0 / 312 verified; 117 partial, 195 pending** | Excludes 40 superseded rows from the 352-row register. |
 | UI corpus and final gates | **0 / 358 migration variants accepted; 0 / 7 final gates accepted** | Working screens and passing checkpoint validators do not grant product acceptance. |
 | Quality frame-time reference | **Gate still failing** | Recorded Vulkan reference: 8.76 ms mean, 13.80 ms p99, 24.08 ms maximum against **every frame <=6.67 ms**. Later prototype runs do not close it. |
 | Ultra frame rate at 2560x1440 | **91-188 fps on GL, 96-188 fps on Vulkan, on the reference laptop; every tier meets its refresh class** | FPS-02 re-tiered the presets to refresh classes (Enhanced 144/90, Quality 100/60, Ultra 75/45 average/1% low) and all three meet them in every scene on both backends; the previous everything-on Ultra (19-58 fps on GL) is now the Maximum preset with no frame-rate target. Budgets are in [`performance-budgets.json`](performance-budgets.json). See the FPS category and the [performance report](performance-report.md). |
-| Release acceptance | **0 / 4 REL tasks closed** | 0.14.1 (November 2026) is the available release. It shipped ahead of these gates, which stay open for final-package acceptance; later source progress is unreleased. |
+| Release acceptance | **0 / 4 REL tasks closed** | 0.15.0 (November 2026) is the available release. It shipped ahead of these gates, which stay open for final-package acceptance; later source progress is unreleased. |
 
 ### Category completion estimates
 
@@ -51,17 +54,19 @@ exact; the estimate column is deliberately approximate.
 | --- | ---: | ---: | --- |
 | [Governance and baseline evidence](#governance-and-baseline-evidence) — GOV | **100%** | 3 / 3 | Maintain evidence/default alignment as later changes land. |
 | [High refresh presentation and input](#high-refresh-presentation-and-input) — HF | **80%** | 6 / 8 | Reference pacing, physical latency and visual motion review. |
-| [Vulkan rendering](#vulkan-rendering) — VK | **70%** | 1 / 7 | Driver breadth, visible pacing, material/HDR/capture combinations and resource soaks. |
-| [Modern rendering engine](#modern-rendering-engine) — REN | **60%** | 2 / 8 | Aggregate lighting ownership, combined-effect/performance qualification and platform breadth. |
-| [Frame-rate recovery and performance budgets](#frame-rate-recovery-and-performance-budgets) — FPS | **30%** | 2 / 9 | Preset re-tiering, shadow-map/post/MSAA cost, equal-settings regressions, hitches and the release gate. |
+| [Vulkan rendering](#vulkan-rendering) — VK | **60%** | 1 / 8 | Driver breadth, visible pacing, material/HDR/capture combinations and resource soaks; HDR display output (VK-08, not started). |
+| [Vulkan ray tracing](#vulkan-ray-tracing) — RT | **0%** | 0 / 7 | Scope, budget and licence decisions, acceleration structures, hybrid effects, path tracing, denoising and qualification. |
+| [Modern rendering engine](#modern-rendering-engine) — REN | **60%** | 4 / 11 | Aggregate lighting ownership, combined-effect/performance qualification and platform breadth; shadowed volumetrics (REN-09, partial). GTAO (REN-10) and parallax occlusion mapping (REN-11) closed 21 November 2026. |
+| [Frame-rate recovery and performance budgets](#frame-rate-recovery-and-performance-budgets) — FPS | **40%** | 4 / 9 | Shadow-map cost, equal-settings regressions (the retained HUD's composition and most of the Vulkan depth capture removed 22 November, unmeasured in fullscreen), hitches, front-end cost and the release gate. |
 | [Virtual reality](#virtual-reality) — VR | **75%** | 4 / 6 | Real-headset gameplay, comfort and frame budgets; standalone Quest needs a headset (AND-05). |
 | [Android and mobile rendering](#android-and-mobile-rendering) — AND | **70%** | 1 / 5 | Device/lifecycle breadth, setup upgrades, mobile UI qualification and Quest on a headset. |
 | [iOS, iPadOS and visionOS](#ios-ipados-and-visionos) — IOS | **5%** | 0 / 6 | Adoption decisions, patch integration, platform builds and hardware acceptance. |
 | [New user interface](#new-user-interface) — UI | **30%** | 1 / 11 | Production toolkit/editor, full source-bound migration, input/accessibility and seven gates. |
 | [Retail compatibility and campaigns](#retail-quake-4-compatibility-and-campaigns) — Q4 | **75%** | 1 / 9 | Full playthroughs, effect parity, broader restore graphs, platform/save evidence and campaign-demo breadth. |
-| [Enhanced rigid-body and ragdoll physics](#rigid-body-and-ragdoll-physics) — PHYS | **0%** | 0 / 6 | Measured baseline, enhanced solvers, behavior preservation and integration. |
-| [Multiplayer, bots, Arena and demos](#multiplayer-bots-arena-and-demos) — MP | **80%** | 3 / 11 | Human play, physical workflows and deferred peer qualification; retain MP-02's accepted timing caveat. |
+| [Enhanced rigid-body and ragdoll physics](#rigid-body-and-ragdoll-physics) — PHYS | **90%** | 3 / 6 | CPU overruns on two of five workloads per platform (bounds proposed as exceptions, not accepted; `sp-ragdolls` on Linux now 65 %); the full Linux pass repeated on the build with exact math (cut short on 17 November); a windowed review in motion and the default decision. |
+| [Multiplayer, bots, Arena and demos](#multiplayer-bots-arena-and-demos) — MP | **55%** | 3 / 26 | Human play, physical workflows and deferred peer qualification; the 15 November reference-parity items (casual match flow, pools, modifiers, HUD, spectating, identity, moderation, discovery, movement), the demo container, workflow, storage and robustness items, MP-25 splitscreen and MP-26 Horde; retain MP-02's accepted timing caveat. |
 | [Audio and voice](#audio-and-voice) — AUD | **80%** | 0 / 7 | Listening/microphone/device checks, mobile memory and dialogue/subtitle coverage. |
+| [Controller experience](#controller-experience) — PAD | **35%** | 0 / 10 | The active controller chosen by use, modern stick aim, aim assistance, standalone gyro, on-screen keyboard, a complete layout, setup panel, trigger and light feedback, and physical family qualification; PAD-10 optional. |
 | [Desktop platforms](#desktop-platforms-and-packaging) — PLAT | **55%** | 0 / 5 | Deck/ARM64/macOS physical signoff and package/device lifecycle breadth. |
 | [Packaging improvements](#pkg-completion-checkpoints) — PKG | **10%** | 0 / 6 | Update archives, pack split/trim, overlays and delta delivery. |
 | [Steam integration](#steam-integration) — STEAM | **0%** | 0 / 6 | Identity/licence/distribution decisions before implementation. |
@@ -179,7 +184,9 @@ The #209 entry was separately refreshed from GitHub and its supplied maps on
 | [#185: GOG offline installation on macOS](https://github.com/themuffinator/openQ4/issues/185) | PLAT-04/REL-01: provide extraction/path guidance and qualify the reporter's installer/package combination; do not imply that openQ4 imports Windows installers. |
 | [#186: subtitles](https://github.com/themuffinator/openQ4/issues/186) | AUD-07/UI-02/UI-04: define supported dialogue text, timing, localization and accessible display coverage. |
 | [#187: dialogue volume](https://github.com/themuffinator/openQ4/issues/187) | AUD-06/UI-01: independent spoken-dialogue gain with real mixer classification and persistent settings. |
-| [#173: high-DPI menu cursor PR](https://github.com/themuffinator/openQ4/pull/173) | UI-02/PLAT-05: preserve controller-to-mouse handoff and console ownership; requalify against current routing. |
+| [#220: mouse and controller settings under Controls](https://github.com/themuffinator/openQ4/issues/220) | UI-01/PAD-06: the Mouse and Controller tabs, with Free Look, Toggle Zoom and Scope Sensitivity, moved to Settings > Controls in the development tree; not in 0.14.1. Close once a published build carries it. |
+| [#244: rumble missing from weapon fire](https://github.com/themuffinator/openQ4/issues/244) | PAD-08: per-shot pulses, the lightning gun and gauntlet hum and damage thumps, mixed with sound-driven rumble, are in the development tree, as the issue's triage reply says. Await the reporter's retest on an Elite Series 2. |
+| [#173: high-DPI menu cursor PR](https://github.com/themuffinator/openQ4/pull/173) | UI-02/PLAT-05: the widescreen clamp half landed on main on 16 November, credited to the contributor: a menu's cursor bounds no longer depend on the aspect mode of the GUI drawn last. The absolute-position routing was not taken: it conflicts with #207 and its zero-delta motion breaks the controller-to-mouse handoff. Remaining: requalify Retina sticking against current routing, keeping a non-zero motion signal and explicit console ownership. |
 | [#180: GUI save migration PR](https://github.com/themuffinator/openQ4/pull/180) | Q4-05/Q4-07/UI-09: landed on main in `2677fb87b` (29 October) and closed on 31 October; main's push verification at `b9c663758` passed on every platform. Contributor Linux restore/update evidence is retained; Windows, macOS and ARM64 historical-save qualification remains a distinct gate. |
 | [#189: medic approach watchdog PR](https://github.com/themuffinator/openQ4/pull/189) | Q4-02: bounded stall recovery, SP/MP parity, restore behavior and normal heal/progression regression; does not by itself prove #184 resolved. Merged on 31 October in `fcaaeb198`, with the `release-completion.md` conflict resolved by keeping both entries. The SP and MP objects compile cleanly on Windows, the watchdog contract passes, and main's push verification at `f0a86b0ec` passed all eight jobs. |
 | [#190: numeric clipboard harness PR](https://github.com/themuffinator/openQ4/pull/190) | CORE-04/GOV-02: mock-interface fix merged; the subsequent atlas math-include fix passes locally. Complete fresh CI without suppressing checks; neither fixture fix alone qualifies the full product. |
@@ -190,6 +197,7 @@ The #209 entry was separately refreshed from GitHub and its supplied maps on
 | [#203: complete push-payload history](https://github.com/themuffinator/openQ4/pull/203) / [#205: packaged saves rejected as build 1](https://github.com/themuffinator/openQ4/issues/205) | REL-01/Q4-05/GOV-02: source review approved at `e178a61b`; the exact build-history regression and all three shallow-checkout negative controls pass on Windows. Main's payloads at `b9c663758` passed CI but still used a single-commit checkout, so they also report build 1 (the real count is 1905). #203 merged on 31 October in `18117f896`. #205 closed on 31 October: the Windows x64 payload from push verification at `f0a86b0ec` (artifact 13033914500) reports build 1920. In SP on `game/airdefense1`, its save committed with header build 1920, format 4, and loaded back into gameplay in a fresh profile. The replacement was linked from #168, #170, #183, #184 and #192. The Linux, macOS and Windows ARM64 payloads were not loaded. |
 | [#204: missing music in signed macOS 0.14.000](https://github.com/themuffinator/openQ4/issues/204) | PLAT-04/AUD-01: the report uses MacSourcePorts' signed build of withdrawn 0.14.0. The reporter recalls music and console ambience also missing in 0.13.2; their log has been requested. Their Hannibal opaque-window report matches the portal fade-distance fix `d361e62ea`, and the briefing-hologram decal report is to be filed separately. Signing does not establish a later engine revision. Preserve saves and package separation in any comparison; 0.13.2 cannot read format-4 saves. |
 | [#209: airdefense1/core1 excessive compile time](https://github.com/themuffinator/openQ4/issues/209) | CORE-05: the compile-time fix is on `main` since 6 November but in no Windows test build yet. Profiling the supplied maps against the retail packages found passes that scanned per-plane curve groups, crowded vertex bins or growing triangle lists once per triangle. With indexes and tails, the supplied `airdefense1` compiles in 4-5 minutes and `core1` in about 3, and six stock maps give byte-identical `.proc` and AAS output. The rebuilt `airdefense1` loads, renders and navigates in SP. The reporter's later logs predate that fix (their `walker` 4,046 s and `putra` 12,376 s of dmap; current source 83 s and 370 s). Their `walker` road streaks, reproduced on stock `walker`, were seams between consecutive patches welded by optimize grouping; fixed locally on 9 November, not yet published. A black sky (likely an `hidef2kbc72` cube map) and a slow `putra` load await reporter details. Keep open for confirmation on a published build. Separate from #181. See [compile time on dense patches](dmap-compilation.md#compile-time-on-dense-patches-6-november-2026) and [texture seams](dmap-compilation.md#texture-seams-between-consecutive-patches-9-november-2026). |
+| [#217: hidef2k mod black helmets](https://github.com/themuffinator/openQ4/issues/217) | Q4-01: two causes. On the reporter's `J:` install, loose source textures make about 1,050 packed replacements look stale, so `airdefense1` loads 17.5 GB uncompressed against 3.5 GB from a copy of the same packs on `M:`; the reporter is finding them. On main since 17 November, BC7 files feed image programs (CPU decode, bit-exact against two reference decoders over 32,000 blocks) and `downsize(x, N)` takes `x`'s own DDS ahead of the stock `progimg/` result, so a pack's character, weapon and monster textures show; checked on GL and Vulkan with a BC7 test pack. Also on main since 17 November (render API 36): Quake 4's `progimg/` result is set aside when any input of the program resolves outside the shipped packs (`idFileSystem::GetFileOrigin`: retail PK4s by checksum, openQ4's own packs), and the rebuilt bump map is stored as DXT5 RXGB rather than RGBA8. A stock `airdefense1` load sets aside none of its 270 bump maps; with the test pack only the helmet's, whose cached DXT5 decodes to the pack's normal (X in alpha, Z in blue). Since 18 November, a reporter-side option for that 17.5 GB case: `image_useCompression 1` / `image_useNormalCompression 2` (Quake 4's names, default 0) block-compress textures the engine decodes (DXT1 when opaque, DXT5, RXGB bumps; cached under a `c1` name), and DX10-header BC1/BC3, BC4/BC5 and uncompressed DDS files load (BC4/BC5 decoded; BC5 rebuilds Z). Decodes are bit-exact against reference decoders in a GPU readback on GL; both options and the formats checked in `airdefense1` on GL and Vulkan. See [texture replacements](../user/texture-replacements.md#formats). |
 | [rebelancap/openQ4-ios: iPhone, iPad and Apple Vision Pro port](https://github.com/rebelancap/openQ4-ios) | IOS-01 through IOS-06: a tested external port (v1.1.0), pinned to withdrawn `v0.14.000` as patches over a pristine upstream; porting from it is preferred. Integrate shared fixes on main first, then the Apple targets, crediting its author. Its user reports do not qualify the integrated build. |
 | [26 October main verification](https://github.com/themuffinator/openQ4/actions/runs/40277373140) | GOV-02/CORE-04/PLAT-04: Windows x64, Linux x64/ARM64 and three macOS jobs passed. Windows ARM64 has the failures above; macOS Intel Metal timed out in renderer-foundation self-tests. The Windows payload subsequently proved unable to save because its shallow checkout produced build 1 (#205). Preserve those failures; passing CI did not qualify packaged save/load or the failed targets. |
 | [29 October main verification](https://github.com/themuffinator/openQ4/actions/runs/40951670759) | GOV-02/CORE-04/PLAT-04: all eight push-verification jobs passed at `b9c663758`, including Windows ARM64 (305/305 native tests) and the Intel macOS OpenGL route. Its payloads still report build 1 (#205), so this run does not qualify packaged save/load. |
@@ -208,7 +216,7 @@ The #209 entry was separately refreshed from GitHub and its supplied maps on
 | Android | Experimental ARM64/API 24+ GLES3 client, SDLActivity host, in-tree game modules, signed APK/release verification and dependency licensing are implemented. Onboarding/import/export, touch, the per-orientation touch layout editor, the background suspension save and multiplayer resume are integrated with scoped S25/emulator evidence. A Meta Quest flavor (OpenXR on the GLES renderer) is integrated with emulator evidence only. Physical device/lifecycle breadth stays open under AND-01 through AND-05. |
 | UI | Many retained screens and HUDs now run by default. The register preserves 352 rows, 312 active requirements and 40 superseded rows. UI-10 reconciled retail/base/Awakening mounts to 358 source/include-bound variants; all remain unaccepted for migration. Historical hashes and invalidated inventory acceptance are preserved. |
 | Retail and Awakening | Canonical SP/MP sources and BSE are in-tree. Awakening is additive SP content under `q4xbase`, not a separate multiplayer module. Retail decl/BSE audits, stock transition chains and selected Awakening-state probes have scoped evidence; full playthroughs remain open. Saves now write portable v5 with Windows/Linux cross-load evidence while retaining legacy readers; other target qualification remains Q4-06/Q4-07. |
-| Multiplayer | Dual-stack networking, pure asset checks and bounded rcon2 exist. Actual MP defaults are `net_mpLagCompensation 0` and `net_mpPredictMode 0`. Clients advertise bounded remote extrapolation, and server rewind subtracts it from the displayed pose age; the coupled implementation and remaining peer qualification are recorded under MP-07. Retail 2.85 interoperability is outside the current openQ4 2.41 protocol contract. |
+| Multiplayer | Dual-stack networking, pure asset checks and bounded rcon2 exist. Actual MP defaults are `net_mpLagCompensation 0` and `net_mpPredictMode 0`. Clients advertise bounded remote extrapolation, and server rewind subtracts it from the displayed pose age; the coupled implementation and remaining peer qualification are recorded under MP-07. Retail 2.85 interoperability is outside the current openQ4 2.42 protocol contract. |
 | Platforms | Windows x64 and Linux x64/Steam Deck are first-class platform targets; macOS arm64 and Linux ARM64 are previews; Windows ARM64 and Android are experimental. iOS, iPadOS and visionOS run only in an external port pinned to withdrawn `v0.14.000`; integration is IOS-01 through IOS-06. Renderer tiers are separate from platform tiers. |
 | Foundations and tools | The bounded job service, worker DDS prefetch, generated-cache experiments, native dmap/AAS commands, save-format compatibility readers and experimental map workspace already exist. Their remaining scope is defined below. |
 
@@ -217,10 +225,10 @@ The #209 entry was separately refreshed from GitHub and its supplied maps on
 | Stage | Work to conduct | Exit condition |
 | --- | --- | --- |
 | 1. Establish the current baseline — complete | GOV-01 through GOV-03, HF-01/HF-02, Q4-01, UI-10; scope/recovery review for VR-01/VR-06 and AND-01 | Current-source ownership, clocks, compatibility inventory, tests and evidence identities agree. [Closure evidence](baseline-evidence.md) retains reproduced failures and later-stage qualification limits. |
-| 2. Close product gaps — in progress | UI-01/UI-02 plus the first UI-06 editor round trip, UI-07 measurements and UI-09 toolkit work, then UI-03/UI-04 at accepted scope; Q4-02 through Q4-05/Q4-07/Q4-08, MP-01 through MP-09 and AUD-01 through AUD-07; selected VR-01 and AND-01/AND-03 scope; preserve completed VR-06 | Required player flows work through the intended UI and runtime; remaining unsupported cases are explicit and fail safely. |
+| 2. Close product gaps — in progress | UI-01/UI-02 plus the first UI-06 editor round trip, UI-07 measurements and UI-09 toolkit work, then UI-03/UI-04 at accepted scope; Q4-02 through Q4-05/Q4-07/Q4-08, MP-01 through MP-09, MP-12, MP-17 through MP-22, MP-24, AUD-01 through AUD-07, PAD-01 through PAD-03, PAD-05 and PAD-06; selected VR-01 and AND-01/AND-03 scope; preserve completed VR-06 | Required player flows work through the intended UI and runtime; remaining unsupported cases are explicit and fail safely. |
 | 3. Improve motion and rendering — in progress | Preserve closed HF-03 through HF-06 and VK-03; finish HF-07/HF-08, remaining VK-01 through VK-07 scope, REN-01 through REN-08 and FPS-01 through FPS-09 | Visible gameplay meets declared correctness, latency and frame-time budgets with rollback paths intact. |
-| 4. Complete tools and broader quality | Remaining UI-06 scope, CORE-01 through CORE-06, PHYS-01 through PHYS-06, STEAM-01 through STEAM-05, IOS-01 through IOS-04, remaining P2 items (TOOL-01 through TOOL-04 closed 6 November 2026) | Authoring and runtime workloads meet their stated completion gates; optimizations are justified by measurements. |
-| 5. Qualify packages and promote scope | PLAT-01 through PLAT-05, PKG-01 through PKG-05, STEAM-06, IOS-05/IOS-06, REL-01 through REL-04, UI-07/UI-08/UI-11, VR-02, AND-02 and selected AND-05 scope | Exact release packages pass the selected platform, device, gameplay, visual and human acceptance matrix. |
+| 4. Complete tools and broader quality | Remaining UI-06 scope, CORE-01 through CORE-06, PHYS-01 through PHYS-06, STEAM-01 through STEAM-05, IOS-01 through IOS-04, remaining P2 items, including MP-10, MP-11, MP-13 through MP-16, MP-23, MP-25, MP-26, PAD-04, PAD-07, PAD-08, PAD-10, VK-08, REN-09, REN-10 and RT-01 through RT-06 (TOOL-01 through TOOL-04 closed 6 November 2026, REN-11 on 21 November 2026) | Authoring and runtime workloads meet their stated completion gates; optimizations are justified by measurements. |
+| 5. Qualify packages and promote scope | PLAT-01 through PLAT-05, PKG-01 through PKG-05, STEAM-06, IOS-05/IOS-06, REL-01 through REL-04, UI-07/UI-08/UI-11, VR-02, RT-07, PAD-09, AND-02 and selected AND-05 scope | Exact release packages pass the selected platform, device, gameplay, visual and human acceptance matrix. |
 
 Independent workstreams may proceed together. GPU/renderer optimization depends on
 the current timing and workload baseline; UI cutover depends on its complete
@@ -244,6 +252,15 @@ to a final project-wide phase. Important dependencies are:
 | Steam integration (STEAM-02 through STEAM-06) | STEAM-01's app-identity, licence and distribution decision first. Joining and invites use MP-08's interoperability contract and the existing MP join flow. Steam absent or disabled always runs the unchanged path. |
 | iOS and visionOS (IOS-02 through IOS-06) | IOS-01's patch inventory and build, layout and distribution decisions first. Shared fixes land through IOS-02, with regression evidence on the existing platforms, before the Apple targets build on them. visionOS stereo shares the VR stereo front end (VR-01/VR-06). Device qualification needs Apple hardware this project does not have. |
 | Portable saves (Q4-06) | Q4-05's restore validation and Q4-07's historical readers stay authoritative for existing saves. Cross-platform qualification on a target follows that target's platform evidence (PLAT/AND), and the stages run in their listed order. |
+| Casual match flow, moderation and ranking (MP-12, MP-17, MP-18) | MP-17's identity decision before bans keyed to identity, reconnect restoration and ratings; casual timeouts and votes reuse the managed `MatchTime()` pause and proposal pipeline rather than a second one. Address bans, flood control and the inactivity policy need no identity. |
+| Demo container, workflow, storage and robustness (MP-21 through MP-24) | MP-21's container and registry before MP-22's client recording and MP-23's MVD compression; MP-24's fixtures accompany every format change. MP-05 stays closed at its selected scope, and every version a release wrote keeps its reader. |
+| Multiplayer splitscreen (MP-25) | Multiplayer only: the single-player game and the Awakening campaign never gain local players. Each local player is an ordinary client on the wire, so MP-08's protocol, MP-17's identity, MP-18's per-client caps and MP-22's client recording apply per player without a second path. Per-viewport HUD and menus build on the retained interface (UI-03/UI-04/UI-09); per-viewport cost is measured against FPS-01's budgets before any preset enables effects in splitscreen. Seats build on PAD-01's device layer, and chat entry on PAD-05's keyboard. Stages 1 to 5 (listen server) need no protocol change. Stage 6's remote transport (decision D1) follows MP-08's packet budget and MP-21's registry. |
+| Horde (MP-26) | Monster snapshot state is a protocol change: it follows MP-08's packet budget and MP-21's registry and keeps every older demo playable. Wildcard waves reuse MP-14's modifier layer, maps and presets go through MP-13 and MP-14, bots as fighters build on MP-09, and Horde stays unranked under MP-17. The stock Quake 4 roster only; Awakening content stays scoped to its campaign. |
+| Vulkan ray tracing (RT-02 through RT-07) | RT-01's hardware, budget, licence and translation decisions first. Ray tracing builds on VK-03 admission, VK-06 resource counters and the existing TAAU, motion vectors and GPU skinning paths; RT-06 follows the VK-05/VK-07/VK-08 capture and HDR work and VR-01 stereo. `r_rayTracing 0` always runs the unchanged Vulkan path, and no other renderer depends on it. |
+| Shadowed volumetrics, GTAO and parallax occlusion (REN-09 through REN-11) | REN-10 and REN-11 closed 21 November 2026. REN-09 samples the REN-03 shadow maps and replaces the REN-06 froxel leaf; REN-10 keeps SSAO and its REN-05 controls as the fallback and comparison. Each is default-off with exact rollback, and FPS-01's budgets price every tier before a preset enables it; a new preset setting carries the SYSTEM catalog ripple. |
+| HDR display output (VK-08) | VK-05's exposure domain and tone curves first. The 6 November display-referred decision for stock content stands, so VK-08 changes the output transform and interface composition, not scene composition. Vulkan only: OpenGL, GLES and VR stay SDR and report it, and HDR output off always presents the unchanged SDR path. A new display setting carries the SYSTEM catalog ripple; qualification needs a physical HDR display. |
+| Server discovery (MP-19) | A decision on a project-controlled master or list service before the Internet source can be qualified on a fresh install; Steam lobbies and matchmaking remain STEAM/OPT-09. |
+| Controller experience (PAD-01 through PAD-10) | PAD-01's every-pad device layer is the one MP-25's seats use, and PAD-08's player LEDs follow those seats. PAD-02 and PAD-04 share one look transform with HF-03's late look. PAD-03's input-source flag and multiplayer setting follow MP-08's protocol and MP-21's demo registry, and stay off in the competitive rulesets. PAD-05's keyboard is the fallback STEAM-05 defers to Steam's keyboard where it reaches it. PAD-09 is the controller record UI-02, the PLAT signoffs, AND-02 and the MP human checks cite. Mouse and keyboard behavior never changes. |
 
 ## Governance and baseline evidence
 
@@ -620,7 +637,7 @@ Sources: [Vulkan gap history](archive/2026-10-18/plans/2026-09-20-vulkan-gap-clo
 
 ### VK completion checkpoints
 
-**Estimate: 70%; 1/7 tasks closed.** Windows NVIDIA/Intel qualification and bounded
+**Estimate: 60%; 1/8 tasks closed.** Windows NVIDIA/Intel qualification and bounded
 laboratory results earn implementation credit. Failed strict image/pacing checks
 and untested drivers remain open, with no tolerance or support-tier change.
 
@@ -633,6 +650,7 @@ and untested drivers remain open, with no tolerance or support-tier change.
 | VK-05 — Partial | Exposure-domain changes, late-failure cleanup and in-frame HDR cubemap fixes pass scoped GPU controls; classic stock stages stay display-referred by decision, with a byte-identical, qualified fallback. | Tiled/out-of-frame captures and authored-post combinations of admitted (PBR) views. |
 | VK-06 — Partial | Resource counters and measured deferral decisions exist; image reload residency is fixed; five-cycle NVIDIA/Intel/GL soaks pass, with residual image growth attributed to bounded front-end pools. | Improved frame-time tails from a promoted optimization on a declared workload; preserve ordering and restart lifetimes before promotion. |
 | VK-07 — Partial | Failed-write handling, MSAA resize/restart/cubemap comparisons, 50–200% depth/intensity views, nested/legacy-cropped remote views, cropped `envshot` faces and multisampled window views (GUI `renderDef`, remote captures), stencil shadow/light-count views and prints, and the weapon depth hack pass on NVIDIA. Tiled (larger-than-window) captures, direct and through the game-owned post target, pass on OpenGL and on Vulkan with NVIDIA and Intel. | Multisampled lit-geometry edges (4x) and Intel/other-vendor MSAA edge parity, other clipping combinations and bounded deferred resources across the broader matrix. |
+| VK-08 — Not started | Only an 8-bit sRGB swapchain; the RGBA16F scene, stock and PBR tone curves and automatic exposure exist (VK-05). | HDR10/scRGB swapchain and metadata, SDL3 display state with live switching, a peak-targeted output transform, paper-white interface composition, settings and calibration, SDR captures, and review on a physical HDR display. |
 
 ### VK task evidence and acceptance
 
@@ -657,6 +675,18 @@ and untested drivers remain open, with no tolerance or support-tier change.
   layers logged nothing in any of the 102 Vulkan runs. This does not cover
   later Vulkan back-end commits on main, AMD, VK-02 pacing or the VK-04 image
   gates.
+  Progress, 16 November: device loss under video-memory pressure (#217, #231:
+  an uncompressed 16 GB texture pack on a 12 GB NVIDIA card) now degrades
+  instead of wedging. Mipmapped material textures give up top levels as the
+  device-local heap passes 80/90/97% of `r_vkTextureMemoryLimit` (default 90%
+  of the `VK_EXT_memory_budget` budget), and retry one level smaller on an
+  out-of-memory result. A blocked device takes no new images or staging,
+  refused staging is freed at once, and a level load stops decoding until the
+  queued restart. Verified on the RTX 4060 laptop with a 7.8 GB test pack under
+  `r_vkTextureMemoryLimit 2500` and with the presentation-failure drill during
+  a load, through to the next-launch OpenGL fallback. The NVIDIA desktop loss
+  itself and an unlimited oversubscription run were not reproduced; reporter
+  confirmation on the original hardware remains open.
 - [ ] **VK-02 — P1, investigation and qualification: visible presentation pacing.**
   Reproduce the hybrid-adapter/power-state conditions using current foreground
   windowed workloads and unchanged budgets. Separate host scheduling, fence waits,
@@ -763,7 +793,7 @@ and untested drivers remain open, with no tolerance or support-tier change.
   portal, capture, nested and authored-post combinations. Verify radiance, alpha,
   image orientation, exposure, reset and whole-view fallback. Current production
   PBR is display-referred; internal linear HDR and HDR monitor output are separate
-  capabilities. Share temporal/shadow acceptance with REN-03/REN-04 and HF-06.
+  capabilities (HDR monitor output is VK-08). Share temporal/shadow acceptance with REN-03/REN-04 and HF-06.
   Progress, 23 October: [domain changes and late failures](vulkan-hdr.md#domain-changes-settling-and-admission-counts-23-october-2026-vk-05)
   now keep per-domain exposure, invalidate temporal history on a flip, settle a
   linear view that missed its output, and release the accumulation after a failed
@@ -900,6 +930,251 @@ and untested drivers remain open, with no tolerance or support-tier change.
   light-count images and their printed overdraw then match exactly at 0x and
   4x, and the weapon depth hack's depth view is within one level. At 4x, lit
   geometry edges still differ in up to 20 pixels, by up to 8 levels.
+- [ ] **VK-08 — P2, implementation: HDR display output.** Present on HDR10 and
+  scRGB displays. Today the swapchain is always 8-bit sRGB
+  (`VK_COLOR_SPACE_SRGB_NONLINEAR_KHR`) and both tone curves end at SDR white,
+  so the RGBA16F scene of VK-05 never reaches the display as HDR.
+  Swapchain: enable `VK_EXT_swapchain_colorspace` where present and choose HDR10
+  (10-bit, `HDR10_ST2084`) or scRGB (FP16, `EXTENDED_SRGB_LINEAR`) from what the
+  surface reports, with `VK_EXT_hdr_metadata` where the device offers it; every
+  other surface keeps the SDR swapchain. Display state: read SDL3's HDR state,
+  SDR white level and headroom for the window's display, and follow changes
+  (the operating system's HDR switch, a move to another monitor) by recreating
+  the swapchain, without `vid_restart` or an application restart.
+  Output transform: retarget the stock and PBR filmic curves to the display's
+  peak instead of 1.0, convert Rec.709 to Rec.2020 and PQ-encode for HDR10, and
+  scale scRGB so paper white lands where the user set it. The 6 November
+  decision stands: stock content stays display-referred, and its added range
+  comes from the curve's shoulder, not from re-blending classic stages in linear
+  light. Exposure, auto exposure, bloom and TAA keep their scene-domain
+  behaviour. Composition: authored post effects, SMAA, the HUD, menus and the
+  retained interface, subtitles, cinematics and loading screens stay SDR and are
+  placed at a paper-white level in the output pass; no SDR element exceeds it.
+  Settings: HDR output (automatic or off), peak brightness, paper white and a
+  calibration screen, following the [UI visual design](ui-visual-design.md) with
+  `#str_*` entries in every language table, and requested and effective state
+  with the reason for any fallback in `gfxInfo` and `rendererVulkanHDRInfo`.
+  Captures: screenshots, levelshots, save previews, `envshot` and light-grid and
+  probe bakes stay SDR and match the SDR presentation; an HDR capture format is
+  a separate decision. Boundaries: OpenGL, GLES and Apple GL stay SDR and say
+  so; VR presents SDR through OpenXR; MoltenVK, Linux and Steam Deck OLED
+  (gamescope) qualify only where their Vulkan surfaces report HDR colour
+  spaces, and otherwise fall back. Acceptance: on a physical HDR10 monitor
+  under Windows, and on the scRGB path, stock `airdefense1` and a PBR laboratory
+  scene show highlights above paper white without clipping or hue shifts; the
+  interface at paper white matches its SDR appearance; switching HDR in the
+  operating system and moving between SDR and HDR monitors recover cleanly with
+  no stale swapchain; HDR output off is byte-identical to the current SDR
+  presentation; captures are unchanged; and the output pass is priced under
+  FPS-01. Qualification needs an HDR display and the owner's review.
+
+## Vulkan ray tracing
+
+Sources: [Vulkan device selection](vulkan-device-selection.md),
+[authored programs](vulkan-material-programs.md), [HDR](vulkan-hdr.md),
+[GPU skinning](gpu-skinning-modernization.md), [capability matrix](engine-capability-matrix.md),
+`src/renderer/Vulkan/` (`VulkanBringup.cpp`, `vk_Backend.cpp`, `vk_Interactions.cpp`,
+`vk_ShadowMap.cpp`, `vk_PostProcess.cpp`) and the Quake II RTX (Q2RTX) renderer as
+the external design reference.
+
+Requested 15 November 2026. Quake II RTX showed that a classic id Tech game can be
+rendered with real-time ray-traced lighting, shadows, reflections, refraction and
+indirect light from its original assets. This work brings that class of rendering
+to openQ4's Vulkan renderer: first ray-traced effects on top of the existing
+rasterized frame, then a full path-traced mode. The current Vulkan baseline
+(Vulkan 1.3 with dynamic rendering, synchronization2, timeline semaphores and
+VMA) enables descriptor indexing and buffer device addresses at device creation
+but uses neither yet; the
+[gap review](#what-quake-ii-rtx-does-and-what-id-tech-4-changes) below lists what
+ray tracing still needs. Every item honors six product rules:
+
+1. **Gated behind a CVar.** The archived CVar `r_rayTracing` (`0` off, `1` hybrid
+   effects, `2` path tracing; default `0`) is the only switch, with localized
+   Settings rows in the retained and stock interfaces. Nothing turns it on
+   implicitly: presets leave it at `0` unless RT-07 decides otherwise. Value `0` runs the
+   current Vulkan renderer unchanged, with byte-identical captures. OpenGL, GLES,
+   dedicated servers and devices without the required extensions are never
+   affected; they show the rows as unavailable instead of failing.
+2. **Stock assets only.** The ray tracer reads shipped Quake 4 materials, lights,
+   models and maps as authored. Emitters, roughness and translucency are derived
+   from existing material stages, light shaders and textures by engine rules, not
+   from replacement or per-map content. Authored PBR materials keep their
+   meaning. Any table of derived material properties ships with the executable.
+3. **Presentation only.** Ray tracing never changes simulation, collision,
+   network protocol, pure checks, saves or demos. Multiplayer clients may use it
+   freely; a server never needs it, and render demos replay identically with it
+   on or off apart from the image.
+4. **Capability-gated and recoverable.** Ray tracing requires
+   `VK_KHR_acceleration_structure` with `VK_KHR_ray_query` (hybrid) and, where
+   chosen, `VK_KHR_ray_tracing_pipeline`. Missing extensions, allocation
+   failure, device loss or a driver refusal fall back to the rasterized path for
+   that session with one log line, following VK-03's bounded admission and
+   cleanup rules. Platforms whose drivers lack these extensions (current
+   MoltenVK, most Android GPUs) are out of scope until they gain them.
+5. **Measured and licensed.** Each mode declares its reference hardware and
+   frame-time budget before promotion, using the FPS suite. Q2RTX and any
+   NVIDIA, AMD or Intel denoiser, light-sampling or upscaling SDK are reviewed
+   file by file for GPLv3 compatibility before code is ported; incompatible code
+   is reimplemented from published techniques, and proprietary SDKs stay
+   optional decisions. Credits follow the attribution rules.
+6. **Faithful to the authored lighting.** Required 22 November 2026. A level
+   must read as it does in the classic renderer. Each light's authored color,
+   intensity, projection, falloff and bounds stay the direct term, and what ray
+   tracing adds (traced shadows, bounce light, emitters, soft penumbrae) is
+   calibrated so that no area becomes drastically darker or brighter than the
+   original. The engine derives that calibration from each level's own lights
+   and materials when the map loads, never from hand-written per-map tables.
+   Fidelity is measured as well as reviewed: at fixed viewpoints and the classic
+   exposure, with automatic exposure off, the ray-traced frame's luminance is
+   compared with the classic capture as a whole and by screen region, against
+   the tolerances RT-01 records.
+
+### What Quake II RTX does and what id Tech 4 changes
+
+Reviewed 22 November 2026 against Q2RTX's `src/refresh/vkpt/` and openQ4's Vulkan
+backend at `e2c580b29`. Q2RTX path-traces a game whose lighting was baked, so it
+derives its emitters from textures and keeps the whole map on the GPU. Quake 4
+lights every surface from authored dynamic lights through scripted materials, and
+its renderer builds only what the view can see. Those differences, more than the
+path tracer itself, are the work. This table feeds RT-01; it records gaps, not
+decisions.
+
+| Area | Quake II RTX | openQ4 today | Needed (task) |
+| --- | --- | --- | --- |
+| Look | Relights the game with new physically based textures, a physical sky and automatic exposure. Matching the original brightness was not a goal. | The authored lighting is the product, and stock views stay display-referred (6 November decision). | Rule 6: authored lights as the direct term, calibrated additions and a luminance comparison against classic (RT-01, RT-03, RT-04, RT-07). |
+| Geometry on the device | The static world sits in one device buffer and a compute pass writes animated models into a per-frame buffer. Static and per-frame bottom-level structures feed one top-level structure a frame. | The Vulkan module keeps the vertex cache in CPU memory and copies each frame's drawn surfaces into per-frame rings (96 MiB of vertices, 8 MiB of indexes). No geometry persists on the device, no buffer has a device address and VMA is created without its device-address flag. | Persistent device geometry for static world and model surfaces; a per-frame buffer for skinned, deformed and generated surfaces with their previous positions; build-input usage on both (RT-02). |
+| Scene extent | The whole map and every entity are in the structure, so geometry behind the camera casts shadows and shows in reflections. | The front end instantiates dynamic models and runs entity callbacks only for entities the view's portal walk, or a light visible in it, reaches. | A ray-tracing scene set that reaches beyond the view, bounded by area connectivity and distance, with its CPU cost priced (RT-02). |
+| Textures and materials | Every image is in one global texture array (8,192 slots) with one material record per surface. Physically based properties come from replacement textures NVIDIA ships. | Descriptor sets are bound per draw; nothing is bindless. Materials are multi-stage scripts with per-entity expression registers, texture matrices, vertex color, alpha-test thresholds, authored programs and deforms. | A bindless image array and a per-frame material table holding evaluated registers (RT-02). Rules that derive roughness, metalness and emission from stock stages, since replacement textures are excluded (RT-01). |
+| Lights | Emissive map polygons listed per visibility cluster, up to 32 dynamic sphere lights, a sun and a physical sky. The map's own light entities were baked and are not used. | Authored point and projected lights with projection and falloff images, animated light shaders and box-bounded falloff that is not inverse-square. Fog, blend and ambient lights. Glow stages accompany a light instead of replacing it, and fill lights imitate bounce light. | A device light table that samples the authored images, with light lists per portal area or cluster (RT-02, RT-05). Decisions on double counting, light size and falloff bounds (RT-01). |
+| Shadow rules | Every opaque triangle occludes. | `noShadows` materials, lights and entities, `noSelfShadow`, shadow-only hull surfaces, and per-view suppression of the player's body and view weapon. | Instance masks and ray flags that reproduce those rules, including the view a ray belongs to (RT-01, RT-03). |
+| Primary visibility | Primary rays write a visibility buffer and everything is shaded from hits. | Decals, model overlays, coplanar polygon-offset surfaces, deforms, the weapon depth hack and authored vertex programs depend on rasterization. | A decision between rasterized primary visibility feeding traced lighting, and traced primary rays with those cases rebuilt (RT-01, then RT-03 and RT-04). |
+| Screens in the world | Security-camera monitors are traced. | Interactive GUIs, video maps, remote cameras and mirrors are surfaces redrawn every frame. | Render them to textures before tracing so rays see them as emitters; mirrors become reflection rays (RT-04, RT-06). |
+| Effects | Particles, beams, sprites and explosions get their own structures and any-hit shaders. | BSE effects, particle models, beams and sprite deforms are built on the CPU facing one view. | Composite from the raster path first; separate masked instances only where reflections need them (RT-04). |
+| Denoising and reconstruction | A-SVGF over separate diffuse and specular signals, temporal upscaling and FSR 1. | TAAU, rigid, skinned and view-weapon motion vectors and reactive coverage exist. No per-signal denoiser. | A denoiser fed by the existing vectors, with last frame's surface identity for disocclusion (RT-05). |
+| Ground truth | A reference mode accumulates frames into a converged image. | Laboratory maps and deterministic capture exist, with nothing converged to compare against. | The same accumulation as the oracle for sampling and denoising, as REN-10's brute-force reference is for ambient occlusion (RT-04, RT-05). |
+| Shaders | GLSL ray-generation, hit and miss stages compiled at build time; ray pipelines or ray queries chosen at startup. | SPIR-V ships in committed headers pinned by `vk_shader_header_pin.py`, so builds need no shader compiler. No ray-tracing stage exists. | Ray-tracing stages in the generator and its pin; RT-01 chooses ray queries, ray pipelines or both (RT-02). |
+| Licence | In the reviewed checkout, 40 of 41 `vkpt` C sources and 69 of 70 shaders state GPL version 2 or any later version. FSR 1 is MIT. Bundled media has separate terms. | GPLv3 engine. | The headers permit porting in principle. RT-01 still reviews each file and embedded table before any is taken. |
+| Hardware | Not applicable. | The development laptop's RTX 4060 (8 GB) is the only ray-tracing device available; its Intel Iris Xe lacks the extensions. | RT-01 sets budgets for an 8 GB card. RT-07's second vendor needs hardware this project does not have. |
+
+### RT completion checkpoints
+
+**Estimate: 0%; 0/7 tasks closed (22 November 2026).** Scope and a gap review
+only; no ray-tracing code exists. The Vulkan 1.3 device baseline, motion vectors,
+TAAU, HDR scene targets and GPU skinning compute paths are existing dependencies,
+not credited RT progress.
+
+| Task / state | Completed points and evidence | Remaining completion subpoints |
+| --- | --- | --- |
+| RT-01 — Decision pending | Product rules, mode CVar and capability gate proposed. Gap review against Q2RTX and the Vulkan backend recorded (22 November). | Reference hardware and budgets, Q2RTX/SDK licence review, material/light translation rules, the primary-visibility, double-counting and ray-interface decisions, rule 6's luminance measure, tolerances and load-time calibration, Settings contract and reference scenes. |
+| RT-02 — Not started | Vulkan 1.3 baseline with VMA exists; descriptor indexing and buffer device addresses are enabled but unused. | Extension admission and fallback; persistent device geometry, a bindless image array, material and light tables and a scene set beyond the view; BLAS/TLAS for world, entities, skinned and deformed surfaces; memory budgets and lifetime across map change, restart and device loss. |
+| RT-03 — Not started | Shadow maps, stencil shadows and SSAO provide the rasterized references. | Ray-traced shadows for interaction lights, ambient occlusion and reflections on the raster frame, each with its own fallback. |
+| RT-04 — Not started | Specified only. | Path-traced mode: id Tech 4 lights and derived emitters, sky, indirect bounces, translucency, water and glass, in-world screens as textures, raster overlays for GUIs, particles and the view weapon, and a converged reference mode. |
+| RT-05 — Not started | TAAU, motion vectors and reactive coverage exist. | Light sampling, temporal and spatial denoising checked against the converged reference, reconstruction with TAAU and dynamic resolution, and an open upscaler. |
+| RT-06 — Not started | Specified only. | Captures, HDR, subviews and mirrors, VR stereo, render demos, BSE, MP and the Settings UI in all language tables. |
+| RT-07 — Not started | Specified only. | Budgets on reference hardware from at least two vendors, the luminance comparison on every stock map, image review against classic, SP/Awakening/MP coverage, Linux, soaks and the availability decision. |
+
+### RT task evidence and acceptance
+
+- [ ] **RT-01 — P2, decision: scope, budgets and translation contract.** Choose
+  the reference ray-tracing hardware (at least one NVIDIA RTX device and one AMD
+  RDNA 2 or later or Intel Arc device), the reference SP and MP scenes and the
+  frame-time budget for each mode at declared resolutions. Record the minimum
+  extension and feature set. Review Q2RTX and every candidate SDK for licence
+  compatibility and record what may be ported, what must be reimplemented and
+  the credits owed. Define the rules that translate stock content: interaction
+  stages (diffuse, bump, specular) to a physically based approximation, light
+  shaders with projection and falloff images, fog and blend lights, `noShadows`
+  and suppression flags, alpha-tested and translucent stages, additive and glow
+  stages as emitters, and the sky. Decide what the
+  [gap review](#what-quake-ii-rtx-does-and-what-id-tech-4-changes) leaves open:
+  rasterized or traced primary visibility; ray queries, ray pipelines or both;
+  how a glow surface and the light beside it, and fill and ambient lights, avoid
+  double counting once bounce light is traced; whether lights gain a size for
+  soft shadows while keeping their authored bounds; and how shadow flags and
+  per-view suppression map to instance masks. Budgets assume the 8 GB reference
+  card. Define rule 6's fidelity measure: the reference viewpoints for each map,
+  the statistic (proposed: mean log luminance of the frame and of each cell of
+  an 8 by 8 grid), the tolerances (proposed: the frame within a third of a stop
+  and every cell within one stop of classic, each exception recorded with its
+  cause) and the load-time calibration that keeps bounce light and emitters
+  inside them. Define the CVar and Settings contract and
+  where hybrid effects replace rather than add to raster ones. Close when the
+  contract is recorded in a ray-tracing reference doc and the reference scenes
+  have classic captures.
+- [ ] **RT-02 — P2, implementation: device admission, ray-tracing scene and
+  acceleration structures.** Admit the RT-01 extensions without changing device
+  choice for `r_rayTracing 0`, and fall back cleanly when any step fails. Keep
+  static world and model geometry in persistent device buffers with device
+  addresses, and write skinned, deformed and generated surfaces, with their
+  previous positions, to a per-frame buffer. Publish every loaded image through
+  one bindless array, and each frame a material table of evaluated registers and
+  a light table. Build a scene set that reaches beyond the view, bounded by area
+  connectivity and distance, which instantiates off-screen dynamic models
+  without changing game state. Ray-tracing shader stages join the committed
+  SPIR-V headers and their pin. Build bottom-level
+  structures for the world (per area or per model), static and moving entities,
+  skinned meshes (reusing the GPU skinning compute output, or CPU-skinned
+  vertices when it refuses) and deformed or animated surfaces, with refit or
+  rebuild chosen per surface, and a top-level structure per view. Bound memory
+  with compaction and budgets reported through VK-06's resource counters.
+  Structures survive or rebuild correctly across map change, `vid_restart`,
+  renderer reload and device loss. Gate: the stock maps build without failures
+  or leaks across a five-cycle soak, the scene set's CPU time and device memory
+  are reported per map, and `r_rayTracing 0` captures stay byte-identical.
+- [ ] **RT-03 — P2, implementation: hybrid ray-traced effects.** In mode `1`,
+  using ray queries from the rasterized frame: ray-traced shadows for
+  interaction lights that honor light projection, falloff, shadow flags,
+  per-view suppression of the player's body and view weapon, and alpha-tested
+  casters; ray-traced ambient occlusion; and reflections on
+  surfaces the RT-01 rules mark reflective, including authored PBR materials.
+  Each effect has a developer CVar and falls back to its raster equivalent.
+  Gate: the reference scenes show no missing, detached or light-leaking shadows
+  against the classic reference, view-weapon and subview cases included, within
+  the RT-01 budget, and every reference viewpoint stays inside the RT-01
+  luminance tolerances.
+- [ ] **RT-04 — P3, implementation: path-traced mode.** In mode `2`, replace
+  rasterized lighting with a path tracer in the manner of Q2RTX: primary
+  visibility, direct light from every id Tech 4 light type and from derived
+  emissive surfaces, sky and environment light, a bounded number of indirect
+  bounces, and refraction and reflection through glass, water and other
+  translucent materials. Material expressions, scrolling and animated stages
+  and remote-camera textures evaluate as in the raster path. Interactive GUIs,
+  video maps and remote cameras render to textures before tracing, so they
+  light the scene and show in reflections. Full-screen GUIs, BSE
+  particles, decals, the view weapon's depth hack and post effects that the
+  path tracer cannot own are composited from the raster path with correct
+  depth. A reference mode accumulates frames into a converged image for
+  comparison. Gate: every stock SP and MP map renders without missing surfaces,
+  black materials or uncovered pixels on the reference hardware, the
+  reference mode converges on the reference scenes, and every reference
+  viewpoint stays inside the RT-01 luminance tolerances.
+- [ ] **RT-05 — P2, implementation: sampling, denoising and reconstruction.**
+  Importance sampling for many lights and emitters (for example a ReSTIR-style
+  reservoir scheme), a temporal and spatial denoiser that separates direct,
+  indirect and specular signals, and reconstruction through the existing TAAU,
+  motion vectors and dynamic resolution. Provide at least one upscaler with a
+  GPLv3-compatible licence; vendor upscalers remain optional decisions. Gate:
+  the reference scenes meet the RT-01 budget without visible smearing, ghosting
+  on moving actors and the view weapon, or fireflies, in windowed review at play
+  speed, and the denoised image's difference from RT-04's converged reference is
+  recorded for each scene.
+- [ ] **RT-06 — P2, integration: the rest of the renderer and the product.**
+  Screenshots, `envshot`, tiled and multisampled captures (VK-07), HDR output
+  and exposure (VK-05, VK-08), mirrors and remote cameras, VR stereo with per-eye cost
+  (VR-01), render demos and capture determinism, BSE effects, light-grid packs
+  and multiplayer views work in each mode or fall back explicitly. Settings rows
+  follow the [UI visual design](ui-visual-design.md), use `#str_*` entries in
+  every language table and report why a mode is unavailable. The capability
+  matrix and player documentation describe the modes and their requirements.
+- [ ] **RT-07 — P2, qualification and decision: availability.** On the RT-01
+  reference hardware, under Windows x64 and Linux x64, run the FPS suite, the
+  reference scenes, stock SP progression samples including Awakening `q4xbase`,
+  MP with bots, and a long-session soak in each mode. Run the rule 6 luminance
+  comparison on every stock map and review images against classic at play
+  speed. Decide whether each mode is offered as experimental or
+  supported, and whether any preset enables mode `1`; `0` stays the default and
+  a supported fallback. Update the capability matrix, platform support and
+  release notes with the decision.
 
 ## Modern rendering engine
 
@@ -911,7 +1186,7 @@ Sources: [modernization history](archive/2026-10-18/idtech5-modernization-roadma
 
 ### REN completion checkpoints
 
-**Estimate: 60%; 2/8 tasks closed.** PBR, temporal features and qualified shared
+**Estimate: 50%; 2/11 tasks closed.** PBR, temporal features and qualified shared
 rendering domains exist (REN-01). Aggregate modern lighting still has
 `MODERN_LIGHTING_PARITY_PROVEN_DOMAINS=0`; neither feature presence nor domain
 diagnostics establish whole-frame ownership or production performance.
@@ -920,12 +1195,15 @@ diagnostics establish whole-frame ownership or production performance.
 | --- | --- | --- |
 | REN-01 — Closed | All nine shared classic domains own stock (and, for subview forms stock content never authors, validation-room) views on a fresh GL/Vulkan package under the default preset, with 4x MSAA and with the post chain off: byte-identical to classic, visible content controls, named zero-commit rollback. They now draw into the scene target the classic walker uses. Defaults stay off. | Human appearance review of the retained captures and physical Linux/macOS/Android runs belong to platform qualification; default promotion is a separate owner decision. |
 | REN-02 — Partial | Shared material/light contracts and corridors provide foundations; the remaining decline reasons are inventoried. | Inventory remaining semantics; finish coherent lit-frame composition, visible ownership, full fallback and measured benefit before parity promotion. |
-| REN-03 — Partial | Point/projected/CSM and hybrid shadow paths, caches and Vulkan translucent moments exist. A continuous-motion stock tour passes at default, cascaded and constrained budgets on GL/Vulkan with bounded slots and retained light; receivers after motion match a fresh render, as do moving doors, cutout and translucent casters under camera motion; static/live composition and cutout-alpha audits done (GL now falls back to stencil like Vulkan). The 9 November [stencil-parity audit](shadowmapping-audit-2026-11-09.md) fixed prelight-only (`noDynamicShadows`) lights losing their shadows, `noSelfShadow` world geometry no longer shadowing `noSelfShadow` receivers under prelit lights, the one-sided five-tap kernel and the packed-depth wrap at the far envelope. | Physical platforms; the audit's open parity items (casters outside an off-centre light's box, cascade range end, images for the two fixed rules). |
+| REN-03 — Partial | Point/projected/CSM and hybrid shadow paths, caches and Vulkan translucent moments exist. A continuous-motion stock tour passes at default, cascaded and constrained budgets on GL/Vulkan with bounded slots and retained light; receivers after motion match a fresh render, as do moving doors, cutout and translucent casters under camera motion; static/live composition and cutout-alpha audits done (GL now falls back to stencil like Vulkan). The opt-in modern OpenGL receivers filter projected shadows with the classic kernel and PCSS-lite blocker search since 17 November; a widened PCSS radius now softens the same pixels as the classic receivers (84% overlap), where before it changed none. The 9 November [stencil-parity audit](shadowmapping-audit-2026-11-09.md) fixed prelight-only (`noDynamicShadows`) lights losing their shadows, `noSelfShadow` world geometry no longer shadowing `noSelfShadow` receivers under prelit lights, the one-sided five-tap kernel and the packed-depth wrap at the far envelope. | Physical platforms; the audit's open parity items (casters outside an off-centre light's box, images for the two fixed rules). The cascade range end is closed (19 November, whole-light last cascade). |
 | REN-04 — Partial | Exact vectors, TAAU and dynamic resolution; cumulative resolve counters and a GL/Vulkan runtime gate (cuts, capture, pause, restart, failed presents, mirrors, stale timing, scale recovery, SMAA rollback). Mirror/remote-view, withheld-present and capture-depth gaps fixed. | Human review of visual stability; physical Linux/macOS/Android. |
 | REN-05 — Partial | Authored PBR, animated/MD5R models, box probes and indirect-only SSAO have scoped evidence. SSAO parity controls repaired after half-resolution SSAO, with a matched half-resolution control; the Intel residual is reproduced and explicitly bounded; skin substitutions and a mixed PBR/classic model on packed MD5R match CPU skinning. | lavapipe residual, mods authored outside the laboratory, physical Linux/Apple fallback. |
 | REN-06 — Partial | Probe admission decided (RGBA8/sRGB/generated RGBA16F; compressed, oversized and authored HDR excluded); cold misses filter on a background job and publish within the 4 ms budget on both backends; froxel/SSR/SSGI pass individually and together with byte-exact master-off rollback on GL/Vulkan. | Re-bake of the cropped bundled grids (owner decision); broader authored scenes. |
 | REN-07 — Partial | Device-aware presets, measured culling/HUD improvements and opt-in Vulkan render-thread stage 1 exist. | Stage-2 ownership work; matched benefit without tail regression; quality parity, 100 resize/scale cycles and sustained resource bounds. |
 | REN-08 — Closed | Motion blur coexists with TAA, owns exact skinned/weapon vectors, is frame-rate independent and reports requested/effective state; 41 GL/Vulkan combination cases pass. | Physical Linux/macOS/Android and appearance review belong to platform qualification. |
+| REN-09 — Partial | Per-light shadowed scattering replaces the REN-06 leaf on GL and Vulkan: falloff/projection images, point, projected and cascaded-sun maps, stencil-light policy (none by default), composite before fog and translucents, status reporting, exact rollback; frozen outdoor/indoor captures pass under TAA and 4x MSAA. | Moving-flashlight and moving-caster review in play, dynamic resolution, mirrors/remote views and VR runs, a visual tuning review, per-tier cost against FPS-01 on a quiet machine. |
+| REN-10 — Closed | HBAO (`r_ssaoMethod 1`), GTAO (`2`) and a brute-force reference (`3`) beside SSAO on GL and Vulkan, sharing SSAO's occlusion target, separable filter, resolve and indirect-only PBR field; native PBR's multi-bounce and specular occlusion; classic multi-bounce; temporal pattern turn under TAA. GTAO closer to the reference than SSAO with fewer halos, HBAO as close as SSAO; backend parity, exact rollback, cost at or near SSAO ([evidence](presentation-owners.md#ground-truth-ambient-occlusion-ren-10-21-november-2026)). | VR headset and GLES/mobile hardware runs; a preset decision. |
+| REN-11 — Closed | Ray-marched parallax occlusion for the PBR `heightMap` keyword on GL and Vulkan: one shared kernel, refinement, distance fade, gradient-correct sampling, optional self-shadow; every lighting pass traces the same ray (per-light, shadow-mapped, ambient, environment, probes, grids, diagnostics). The retail `Parallaxbump` stage upgrades on Vulkan. Default off with byte-identical rollback; backend parity within the flat-surface noise; cost priced at 2560x1440 ([evidence](parallax-occlusion.md#qualification-21-november-2026)). Stock content has no parallax surface. | Linux (Mesa GL and Vulkan) and the Android emulator (GLES declines cleanly) pass. VR headset confirmation and physical Linux GPUs, macOS and Android devices belong to platform qualification; a preset decision waits for authored content. |
 
 ### REN task evidence and acceptance
 
@@ -946,9 +1224,13 @@ diagnostics establish whole-frame ownership or production performance.
   byte-identical to classic (alone and with every domain on), a visible
   content control and a named zero-commit rollback. The final run, from a
   fresh package built from the change set, passed 98 of 99 domain checks in 87
-  runs (RTX 4060 Laptop GPU). The one failure is classic flicker: OpenGL
-  stencil shadows under 4x MSAA flip isolated pixels between two classic
-  frames, so that combination is excluded. OpenGL render-demo playback under
+  runs (RTX 4060 Laptop GPU). The one failure was classic flicker: OpenGL
+  stencil shadows under 4x MSAA flipped isolated pixels between two classic
+  frames. The cause is NVIDIA's OpenGL driver, which shades overlapping draws
+  into a 4x or 8x multisampled target slightly differently from frame to
+  frame with an identical command stream; the harness now serializes classic
+  OpenGL draws (`r_glSerializeDraws`, validation only) and the combination
+  passes. OpenGL render-demo playback under
   the default preset, left out of that run, now passes: the renderer's scene
   target starts every frame cleared, so uncovered pixels no longer carry the
   last frame's bloom.
@@ -1052,7 +1334,37 @@ diagnostics establish whole-frame ownership or production performance.
   turns. The gameplay benchmark's `shadow-translucent-medlabs` candidate
   remains unusable (it falls back for shadow geometry before translucent
   moments, stationary too). See [movers, cutouts and translucents](renderer-validation-matrix.md#continuous-motion-shadow-tour-6-november-2026-ren-03).
-  Remaining: physical-platform breadth.
+  Weapon lights, 17 November (#235, #236): muzzle flashes, classic flashes and
+  the light segments of weapon, monster and vehicle effects now follow
+  `g_dynamicLightShadows` (on from Quality up), and explosion effects with no
+  light of their own get a classic flash. The firer's body and gun, a
+  projectile's own model and whatever an explosion starts inside are kept out
+  of those shadows. A storage2 probe shows them mapped on both backends and
+  drawn by the stencil path on Balanced, with no self-occlusion. See
+  [weapon-light shadows](release-completion.md#weapon-fire-and-explosions-cast-shadows-235-236-17-november-2026).
+  Character self-shadows, 17 November (#238): `r_shadowMapCharacterSelfShadow`
+  (off by default) lets skinned models ignore noSelfShadow ownership under
+  shadow-mapped lights; verified on both backends, stencil unchanged. See
+  [character self-shadows](release-completion.md#characters-can-shadow-themselves-238-17-november-2026).
+  Remaining: physical-platform breadth; combat-crowd cost of weapon-light
+  shadows on Quality (FPS-03). The DISPLAY page's IMAGE QUALITY tab has a
+  Character Self-Shadows row (17 November).
+  Outdoor sunlight, 19 November (#239): Quality and Ultra cascade sunlight and
+  distant sources (spotlights keep one map; Maximum still cascades them), and
+  the last cascade holds the light's whole map so shadows continue past the
+  reach, chosen per pixel where the last fitted crop ends. On ten frozen Air
+  Defense 1 poses the share of stencil's shadow kept rises from 27.7% (single
+  map) to 96.4% on both backends. See
+  [cascaded sunlight](shadowmapping-outdoor-terrain.md#cascaded-sunlight-on-quality-and-ultra-19-november-2026-239).
+  OpenGL keeps the whole-light slot's still scenery cached and draws only
+  moving casters over it (296 caster draws a frame against 359 for the old
+  four-cascade layout). Distant lights now size each receiver's normal offset
+  by the texel at its depth (`r_shadowMapDistantNormalOffsetDepth`): 96.4% to
+  97.0% with cascades, 27.6% to 29.0% with one map, and fewer falsely darkened
+  pixels on both backends. See
+  [depth-sized offset](shadowmapping-outdoor-terrain.md#normal-offset-sized-at-each-receivers-depth-for-distant-lights-19-november-2026).
+  Remaining: re-measure the FPS-02 Quality/Ultra budgets with cascades on, on
+  a quiet reference machine.
 - [ ] **REN-04 — P1, qualification: temporal AA and dynamic resolution.** Exercise
   existing rigid/skinned/weapon exact vectors and reactive surfaces through
   interpolation, disocclusion, pause, cuts, failed presents, capture, multiple
@@ -1113,6 +1425,12 @@ diagnostics establish whole-frame ownership or production performance.
   Remaining: lavapipe's one-byte difference (a WSL lavapipe run, blocked by
   free space on C:, where the WSL disk lives), mods authored outside the
   laboratory, and physical Linux/Apple.
+  Progress, 21 November: SSAO's dither is gone. Both renderers draw the raw
+  AO into an occlusion target (full or half resolution) with sixteen
+  interleaved sample patterns and resolve it with a depth-plane-aware tent
+  that cancels them; native PBR's field filters the same target, so its
+  classic pixels still match a classic-only frame and it now follows
+  `r_ssaoResolution`. See [filtered SSAO occlusion](presentation-owners.md#filtered-ssao-occlusion-21-november-2026).
 - [ ] **REN-06 — P2, qualification: probes, baked data and advanced effects.**
   Qualify probe capture orientation, generated-grid provenance and whether existing
   baked grids need regeneration after capture fixes. Broaden authored probe/decal
@@ -1525,6 +1843,128 @@ diagnostics establish whole-frame ownership or production performance.
   [motion blur qualification](temporal-presentation.md#motion-blur-qualification-6-november-2026).
   Physical Linux/macOS/Android runs and appearance review remain with platform
   qualification (PLAT).
+- [ ] **REN-09 — P2, implementation: shadowed volumetric lighting.** The REN-06
+  froxel leaf is an unshadowed screen-space depth fog. Replace it with a
+  view-frustum froxel volume that injects scattering from interaction lights,
+  honours each light's falloff and projection images and samples the REN-03
+  shadow maps (point, projected and the cascaded sunlight), so beams and shafts
+  stop at their casters. Lights drawn with stencil shadows have no map to
+  sample: decide per light whether they scatter unshadowed or not at all, and
+  report the choice. Derive the medium from stock data and global settings:
+  stock fog and blend lights keep their classic look, and no material, decl or
+  map edits are required. Integrate front to back, reproject the volume with the
+  TAA jitter and history resets, and composite before translucents so glass,
+  particles and BSE effects sit correctly in the medium. Cover OpenGL and
+  Vulkan, MSAA, dynamic resolution, mirrors and remote views, VR stereo, and the
+  GLES/Apple GL 2.1 limits (decline cleanly where unsupported). Acceptance: a
+  stock corridor, an outdoor sunlit map and a moving flashlight show shadowed
+  shafts that follow their casters without temporal smear or light leaking;
+  byte-identical rollback with the leaf off; requested and effective state
+  reported; per-tier cost measured against the FPS-01 budgets before any preset
+  enables it.
+  Progress, 21 November 2026: implemented on both backends as per-light ray
+  marching rather than a 3D froxel grid, because OpenGL keeps only the current
+  light's shadow state (the march runs right after each light's GLOBAL receiver
+  pass) and Vulkan's maps are resident only until the next view: each admitted
+  light stage marches the view, jittered, through its world-space falloff and
+  projection images and its own shadow map (point cube; projected atlas tile;
+  cascaded sunlight, with the PCSS GLOBAL/LOCAL block pair on Vulkan) into a
+  half-resolution RGBA16F scattering target, then a depth-aware 3x3 filter
+  upsamples it and composites scene x transmittance + scattering before fog,
+  blend lights and translucent surfaces. Fog, blend and ambient lights never
+  scatter; stencil-shadowed lights add nothing unless
+  `r_volumetricStencilLights 1`, and a shadow-casting light with neither a map
+  nor volumes is skipped rather than leak. Sun-class lights (parallel, global,
+  distant point) take `r_volumetricSunIntensity`. Temporal handling is the TAA
+  history: the march offset turns per frame under a jittered view, and a
+  volumetric setting change resets the history. `rendererVolumetricStatus` (and
+  `gfxInfo`) reports requested and effective state per backend with each
+  light's outcome; GLSL 1.20/Apple GL 2.1, the shared interaction stream, the
+  HDR laboratory scene and GLES decline. `renderer_volumetric_lighting.py`
+  (opt-in, hardware-bound) passes on GL and Vulkan for Air Defense 1 outdoors (5
+  shadow-mapped lights), its swinging-light corridor (23 or 24, moving, so
+  effect and status only) and Process 1 (8), with the Quality shadow
+  configuration: frozen baselines identical, leaf-on master-off byte-identical
+  to master-off, GL/Vulkan mean change within 0.6 of each other on the frozen
+  scenes; it also passes with TAA and with 4x MSAA. Open: a moving flashlight
+  and moving casters in play, dynamic resolution, mirrors and remote views, VR
+  stereo, a visual review of the defaults (indoor beams are subtle at
+  `r_volumetricIntensity 12`), and cost: the GPU timings were taken beside three
+  other clients and are not budget evidence.
+- [x] **REN-10 — P2, implementation: ground-truth ambient occlusion (GTAO).**
+  Closed 21 November 2026. `r_ssaoMethod` selects the kernel of SSAO's
+  occlusion pass: `0` SSAO (default), `1` HBAO (horizon rises above the
+  tangent plane, evenly weighted per direction, strength from
+  `r_ssaoIntensity`/`r_ssaoPower`; added at the owner's request), `2` GTAO
+  (per-slice horizon search and the analytic cosine-weighted visible arc;
+  slices turn evenly about the view direction), `3` a brute-force reference
+  (256 cosine-weighted rays per pixel through the depth buffer, full
+  resolution, unfiltered). The `r_ssao*` names stay: every method is
+  screen-space ambient occlusion. All four share the
+  occlusion target, separable filter, resolve and native PBR field, so the
+  indirect-only application, resolution policy, MSAA, dynamic resolution,
+  subviews, the view weapon and both backends are common. Native PBR folds
+  GTAO's visibility through its coloured multi-bounce and specular occlusion;
+  classic surfaces bounce with `r_ssaoMultiBounceAlbedo`. Under temporal AA
+  HBAO's and GTAO's patterns turn a quarter pattern per frame. Evidence:
+  [GTAO](presentation-owners.md#ground-truth-ambient-occlusion-ren-10-21-november-2026)
+  and `tools/tests/renderer_ao_reference.py`: on three stock poses GTAO is
+  15-50% closer to the reference than SSAO at Quality and Ultra, darkens
+  silhouettes a third to a half as much and crawls no more under motion;
+  OpenGL and Vulkan agree to 0.001-0.01 levels; SSAO after GTAO is
+  byte-identical; the PBR laboratory's `hbao-*` and `gtao-*` controls pass
+  20/20 on OpenGL, the native owner and Vulkan. GTAO costs the same as SSAO
+  or up to a third less at each tier on both backends; HBAO is as accurate as
+  SSAO and costs between the two (within 0.2 ms of SSAO at Quality on OpenGL). VR headsets, GLES/mobile hardware and
+  the temporal turn (screenshot frames carry no jitter) were not observed;
+  whether presets move to GTAO is the owner's decision.
+  Original scope: add GTAO beside the current SSAO: horizon search over the depth buffer,
+  cosine-weighted visibility, a multi-bounce colour approximation and a
+  specular occlusion term for PBR surfaces. Run at half or full resolution with
+  depth-aware upsampling, and accumulate over frames through the TAA jitter and
+  history where TAA is on. Keep SSAO's indirect-only application (REN-05), so
+  direct interaction lighting is never darkened, and keep SSAO available with its
+  laboratory controls. Cover OpenGL and Vulkan, MSAA, dynamic resolution,
+  subviews, the view weapon, VR stereo and the mobile tiers. Acceptance: on
+  stock scenes GTAO is measurably closer than SSAO to a high-sample brute-force
+  reference, with no haloing at depth discontinuities or crawl under motion;
+  both backends agree within the REN-05 SSAO parity tolerances; rollback is
+  exact; and its cost at each tier is priced against SSAO under FPS-01 before
+  the owner decides whether presets move to it.
+- [x] **REN-11 — P2, implementation: parallax occlusion mapping.** Closed 21
+  November 2026. Stock content turned out to have no parallax surface: two
+  pak002 test materials and nine Awakening-drop test materials name a
+  `parallax_bump` guide that no shipped guide defines, and no pak ships
+  `glsl/Parallaxbump.glsl`, so only Vulkan's native translation of that
+  program ever drew it and OpenGL skips the stage. The production height
+  source is therefore the new PBR `heightMap` keyword (`heightScale`,
+  `heightReference`), carried in the ORM alpha (`packORMH`). One kernel,
+  `src/renderer/ParallaxOcclusion.h`, serves both backends: a march whose
+  sample count scales with view angle and distance, secant refinement,
+  gradient-correct sampling of every map, a distance fade back to the flat
+  surface and an optional self-shadow ray toward each light. The shared
+  admission decides once per surface, so every pass that lights it (each
+  interaction, shadow-mapped receivers, ambient lights, environment, probes,
+  baked grids, diagnostics) traces the same ray; cutouts and emissive
+  materials draw flat, depth is never changed. The retail stage upgrades on
+  Vulkan with its own scale and bias. `r_parallaxOcclusion` (default 0),
+  `r_parallaxSamples`, `r_parallaxDistance`, `r_parallaxShadows`; `gfxInfo`
+  reports requested and effective state. Evidence:
+  [parallax occlusion](parallax-occlusion.md#qualification-21-november-2026):
+  the laboratory (`renderer_parallax_occlusion.py`) passes on GL and Vulkan,
+  traced specimens change while their flat controls stay byte-identical,
+  backends agree within the flat-surface noise, and the PBR laboratory is
+  byte-identical to an unmodified build in 12/12 captures on both backends,
+  with the feature off and on. Cost at 2560x1440 with a traced surface filling
+  the frame: +1.3 ms (GL) and +1.5 ms (Vulkan) for the default ray, measured
+  against FPS-01's Ultra budgets; no stock scenario or preset is affected.
+  Linux (Mesa llvmpipe GL and lavapipe Vulkan, WSL) passes the same
+  laboratory with the same figures; on the Android x86_64 emulator the GLES
+  renderer, which has no native PBR owner, declines cleanly
+  (`android_emulator_smoke.py --mode parallax`: identical frames off and on, no
+  parallax draws, no warnings). VR stereo was not run on a headset, and physical
+  Linux GPUs, macOS and Android devices belong to platform qualification
+  (PLAT/AND); a preset decision waits for authored content.
 
 ## Frame-rate recovery and performance budgets
 
@@ -1559,18 +1999,20 @@ cost attribution and the declared per-scenario budgets exist on the reference ma
 meet them on both backends; the previous Ultra is the Maximum preset. Structural work has
 started: FPS-03 is partial, FPS-04 closed the post-processing chain with declared
 per-scene budgets on both backends, and FPS-05 fixed one MSAA policy that draws the same
-image on both backends.
+image on both backends. FPS-06 removed the retained HUD's offscreen composition
+and most of the Vulkan depth capture's cost (22 November); frame times against 0.13.2
+are not yet measured.
 
 | Task / state | Completed points and evidence | Remaining subpoints / closure boundary |
 | --- | --- | --- |
 | FPS-01 — Closed | Suite (nine scripted stock-map scenarios, per-frame traces, cold/warm passes, toggle ladders, attribution, hitch events, transitions, idle-launch retry), 0.13.2 and current baselines on both backends, report with the settings/code split; the RTX 4060 Laptop named the reference machine; 42 budgets (7 scenarios x Ultra/Quality/Enhanced x OpenGL/Vulkan, warm mean and p99) declared from 126 launches of 94e0b14ec in `docs/dev/performance-budgets.json` and report section 10; `budgets` and `check` subcommands. | Budgets redeclared by FPS-02 (report section 11); the gate itself is FPS-09. |
 | FPS-02 — Closed | Refresh classes declared at 2560x1440 on the reference machine (Enhanced 144/90, Quality 100/60, Ultra 75/45 fps average/1% low); candidates screened on both backends; the three recipes rebuilt (point cubes 512 or stencil, MSAA 0/2/4, no cascades or motion blur below Maximum); `maximum` added as the everything-on preset without a frame-rate claim; detected starts capped at the display refresh; the startup banner reports the bootstrap and the detected profile with corrected video memory; Vulkan point-policy admission fixed; 42 budgets redeclared from 126 launches, every tier inside its class in every scene. | Closed. |
-| FPS-03 — Partial | Point-light cube maps identified as the dominant shadow cost; static caching and importance budgets already exist. FPS-02 sized the tiers around them: 512 cubes at Quality and Ultra, stencil point shadows at Enhanced, 2048 only at Maximum. The Vulkan light scan no longer keeps the stencil volumes of non-prelit mapped lights, including lights with an interaction left unbuilt in the view (identical images, CPU-neutral on the stock scenes). The point cube cache holds a whole view on both backends (64 slots within a memory bound, no eviction of cubes in use); OpenGL composes moving and cutout casters over cached static cubes; the default nine-tap point filter reads its sixteen texels once; receivers skip unlit fragments; the OpenGL timer queries run only for the report. In hub2 at Quality on OpenGL the shadow-mapped frame fell from 12.0 to 6.6 ms of GPU and 11.8 to 5.2 ms of CPU (hidden-window probe). Since then (10 November): Vulkan composes over cached cubes too, mapped lights shed their stencil front-end work, each projected light takes a tile size that lets a crowded view fit, the projected cache is bounded by memory, OpenGL cubes are depth only, cutouts that cannot change are cached, and Vulkan reads unchanged projected maps where they live. | Fullscreen tier budgets, including whether Enhanced can map point lights; one static cube for both ownerships of a composed Vulkan light; static-world volumes, still built once per mapped light. Per-face cube culling was measured and set aside. |
+| FPS-03 — Partial | Point-light cube maps identified as the dominant shadow cost; static caching and importance budgets already exist. FPS-02 sized the tiers around them: 512 cubes at Quality and Ultra, stencil point shadows at Enhanced, 2048 only at Maximum. The Vulkan light scan no longer keeps the stencil volumes of non-prelit mapped lights, including lights with an interaction left unbuilt in the view (identical images, CPU-neutral on the stock scenes). The point cube cache holds a whole view on both backends (64 slots within a memory bound, no eviction of cubes in use); OpenGL composes moving and cutout casters over cached static cubes; the default nine-tap point filter reads its sixteen texels once; receivers skip unlit fragments; the OpenGL timer queries run only for the report. In hub2 at Quality on OpenGL the shadow-mapped frame fell from 12.0 to 6.6 ms of GPU and 11.8 to 5.2 ms of CPU (hidden-window probe). Since then (10 November): Vulkan composes over cached cubes too, mapped lights shed their stencil front-end work, each projected light takes a tile size that lets a crowded view fit, the projected cache is bounded by memory, OpenGL cubes are depth only, cutouts that cannot change are cached, and Vulkan reads unchanged projected maps where they live. | Fullscreen tier budgets, including whether Enhanced can map point lights; one static cube for both ownerships of a composed Vulkan light; static-world volumes, still built once per mapped light. Per-face cube culling was measured and set aside. On OpenGL a cube is one layered render target, not six (FPS-08). |
 | FPS-04 — Closed | OpenGL now draws SSAO at half resolution below 32 samples (Quality, Enhanced) with Vulkan's two passes, blends it into the multisampled scene instead of copying the scene, and reads the scene once for bloom and the tone map; at Ultra it resolves the scene twice a frame instead of four times, like Vulkan. Hidden-window GPU ladders in five scenes on both backends: the OpenGL Ultra frame 0.4-0.7 ms shorter and its chain 0.7-1.1 ms cheaper, OpenGL Quality SSAO 0.4-0.55 ms cheaper; per-scene Ultra chain budgets (1.5-5.0 ms) and per-pass shares of the 13.3 ms Ultra frame declared and met on both backends, where four of five old OpenGL chains were over. Pictures unchanged within one level; PBR laboratory SSAO controls 10/10 on both. [Report section 12](performance-report.md#12-post-processing-chain-fps-04). | Closed. Outside the gate: bloom's full-resolution first level and Ultra's SSAO resolution, a user decision. OpenGL's SSAO depth copies were cut afterwards ([report section 12.8](performance-report.md#128-opengls-ssao-depth-copies-follow-up): hub2 and storage2 0.6-1.05 ms faster on OpenGL, pictures unchanged). |
 | FPS-05 — Closed | Sample counts 0/2/4/8/16, the LDR target and SMAA/TAA alternatives priced at Ultra on both backends in five scenes (hidden-window GPU ladders): 16x on OpenGL costs 6.0-10.9 ms over 4x and Vulkan never draws more than 8, 8x costs 0.75-2.5 ms over 4x, 4x + SMAA is within -0.7..+0.3 ms of SMAA alone on OpenGL and 0.6-1.6 ms on Vulkan. Policy: Ultra 4x + SMAA ultra (confirmed), Quality 2x, Enhanced none, Maximum 8x instead of a 16x request, so every preset draws one image on both renderers; no preset asks for more than 8 (self-test); the count does not change with resolution. `gfxInfo` names the Vulkan clamp and the resolves per frame, `r_multiSamplesEffective` holds the drawn count, and the settings menu's MSAA row names the trade-off and the clamp in twelve languages. [Report section 13](performance-report.md#13-msaa-and-the-hdr-scene-target-fps-05). | Closed. |
-| FPS-06 — Not started | Equal-settings deltas attributed: in storage2 the retained HUD's layer composition (17 two-dimensional views and 34 render-target commands per frame against the classic HUD's 7 and 17; about 0.4 ms of main-thread time); on Vulkan the soft-particle depth capture (1.3 ms in airdefense1). The 2 October build equals 0.13.2 and the 15 October build carries the storage2 step, bracketing the 8 October retained-HUD commit (bisection); interpolation, light grid, reverb, portal cull and the five new Vulkan backend features cost nothing measurable. | Bisection pass 2 for the remainder, the retained HUD composed in one pass, the Vulkan soft-particle capture made cheap, closure within 3% average and 10% p99 of 0.13.2 on every suite scene on both backends. |
-| FPS-07 — Not started | Hitch classes recorded: 2-3 s cold draw stalls at Ultra, periodic 100 ms hub2 frames, a 393 ms storage2 frame, first-use events. | Attribution per class, fixes or declared budgets, clean first-use catalog on both backends. |
-| FPS-08 — Not started | HF-07 attribution: the Quality frame is CPU-bound on one thread; Vulkan render-thread stage 1 landed and gains nothing at the GPU-bound Ultra (within 0.4 ms, longer tails). Constant material registers restored on both renderers (they were never marked constant, so every surface evaluated its registers every view): 69-87% of register set-ups now take the parse-time block, saving 5-22 µs per frame in hub2, convoy2 and the airdefense1 arena, which whole-frame timings cannot resolve; see [Constant material registers](material-constant-registers.md). | Front-end and submission cost, stage 2 overlap, game-tic cost; shared with HF-07 and REN-07. |
+| FPS-06 — Partial | Equal-settings deltas attributed: in storage2 the retained HUD's layer composition (17 two-dimensional views and 34 render-target commands per frame against the classic HUD's 7 and 17; about 0.4 ms of main-thread time); on Vulkan the soft-particle depth capture (1.3 ms in airdefense1). The 2 October build equals 0.13.2 and the 15 October build carries the storage2 step, bracketing the 8 October retained-HUD commit (bisection); interpolation, light grid, reverb, portal cull and the five new Vulkan backend features cost nothing measurable. 22 November: the composition is gone. It was the Strogg gauges' static grain, a sheet of ten translated tiles under each fill mask, which took six offscreen targets a frame and kept the Strogg HUD from replaying; it is now one stationary quad with scrolling texture coordinates, as the EKG is. Storage2 carries 7 two-dimensional views and 18 render-target commands with the retained HUD (17 and 34 before; the classic HUD 7 and 17), every suite scene reads the same, and the HUD's own main-thread time fell from 0.4-0.9 to 0.2-0.3 ms a frame in a hidden-window profile; pictures within seven levels of 255, identical on OpenGL and Vulkan ([report section 18](performance-report.md#18-the-retained-huds-composition-fps-06-22-november-2026)). The Vulkan depth capture cost 0.64 ms each, two a frame outdoors (portal sky and main view), because the multisampled depth target was moved to the sampled layout and back around every capture; it now stays an attachment, and the resolve is 0.12 ms instead of 0.60 at 8 samples and 0.08 instead of 0.31 at 4, about 1 ms of GPU time a frame outdoors and 0.5 ms indoors at the 0.13.2 settings, with identical pictures and a clean validation layer ([report section 19](performance-report.md#19-the-vulkan-depth-capture-fps-06-22-november-2026)). | Fullscreen frame times of both changes against 0.13.2 (not measured: the machine was shared); the rest of the Vulkan difference (more draws in the airdefense1 scenes, the storage2 share); bisection pass 2 for the remainder; closure within 3% average and 10% p99 of 0.13.2 on every suite scene on both backends. |
+| FPS-07 — Partial | Hitch classes recorded: 2-3 s cold draw stalls at Ultra, periodic 100 ms hub2 frames, a 393 ms storage2 frame, first-use events. Level loads and startup: one display-rate pacer, checkpoints in every long stretch and the stall sampler behind `com_loadingFrameTrace 2`; Air Defense 1 now loads at a 16.7 ms median, worst 54-60 ms against 1.6-2.3 s ([loading presentation](loading-presentation.md)). | Attribution per class, fixes or declared budgets, clean first-use catalog on both backends; for loads, retained document builds and the hand-off into the level (start-of-level autosave flush, first-frame program loads). |
+| FPS-08 — Not started | The Awakening's outdoor battle ([report section 14](performance-report.md#14-the-awakenings-outdoor-battle-fps-08-evidence-17-november-2026)): game 22% and drawing 33% of the process; two exact clip-world fixes (contents gathered by mask, sector contents refreshed lazily) cut about 10% of game time, and one-pass light-interaction cull bits (bit-identical, natively tested) cut that renderer work by about 30%. HF-07 attribution: the Quality frame is CPU-bound on one thread; Vulkan render-thread stage 1 landed and gains nothing at the GPU-bound Ultra (within 0.4 ms, longer tails). Constant material registers restored on both renderers (they were never marked constant, so every surface evaluated its registers every view): 69-87% of register set-ups now take the parse-time block, saving 5-22 µs per frame in hub2, convoy2 and the airdefense1 arena, which whole-frame timings cannot resolve; see [Constant material registers](material-constant-registers.md). | Front-end and submission cost, stage 2 overlap, game-tic cost; shared with HF-07 and REN-07. |
 | FPS-09 — Not started | Prevention plan written (report section 9). | Suite in the release checklist, budgets as gates, cvar-default diff and attribution checks in CI. |
 
 ### FPS task evidence and acceptance
@@ -1654,6 +2096,11 @@ image on both backends.
   on Quality and Ultra by memory and resolution class (Maximum stays manual).
   The reference laptop still detects Enhanced. The larger classes are policy
   derived from this item's measurements, not measured on such cards.
+  Follow-up, 17 November (#233): ARM64 Linux boards without a discrete or Apple
+  GPU are capped at Performance, as the Steam Deck is, and Minimum and Low Power
+  drop the light grid and, through their 30 Hz cap, automatic temporal AA; see
+  [ARM boards and the low-power floor](ui/performance-presets.md#arm-boards-and-the-low-power-floor-17-november-2026).
+  Model-suite coverage only: no ARM board ran it.
 - [ ] **FPS-03 — P1, implementation: shadow-map cost.** In hub2 the shadow maps are 33 of
   the current Ultra's 54 ms per frame and 30 ms of that is point lights: a point light
   with any moving caster in range re-renders all six cube faces every frame, because
@@ -1951,6 +2398,41 @@ image on both backends.
   composition is the fix to verify; then fix or document each remaining component. Close when the current build at the 0.13.2
   settings is within 3% average and 10% p99 of 0.13.2 on every suite scene on both
   backends.
+  Progress, 22 November: the storage2 composition was the Strogg gauges' static grain (the
+  level follows the player's conversion, so its HUD is the Strogg one). Ten translated
+  tiles of the installed `s_static` texture under each gauge's fill mask took the general
+  masked path every frame, six offscreen targets in all, and the moving transform kept the
+  Strogg HUD document from replaying. The grain is now one stationary quad with scrolling
+  repeating texture coordinates, the EKG's own construction
+  (`tools/ui/remastered_hud_status.py`; no engine change). Hidden-window counts at the
+  0.13.2 settings: storage2 7 two-dimensional views and 18 render-target commands with the
+  retained HUD against 17 and 34 before and the classic HUD's 7 and 17, and the same 7 and
+  18 in all seven suite scenes. The retained HUD's own main-thread time fell from 0.37-0.94
+  to 0.19-0.33 ms a frame (median of 30 frames, three launches each, on a shared machine).
+  At rest the gauge differs from the tiled sheet in a quarter of its pixels, mostly by one
+  level of 255 and by seven at most, identically on OpenGL and Vulkan; in motion it scrolls
+  at the same rate. An engine path that cut the mask to each tile was tried first and set
+  aside: it removed the targets but raised the HUD's own time. Still open: the fullscreen
+  frame times of this change against 0.13.2, which need the machine and its display to
+  themselves; bisection pass 2. See
+  [report section 18](performance-report.md#18-the-retained-huds-composition-fps-06-22-november-2026).
+  The Vulkan depth capture, the same day: two timing phases (`feedbackDepthResolve`,
+  `feedbackDepthCopy`) put 0.60 ms of each capture in the multisample resolve and 0.04 ms
+  in the copy, and the outdoor scenes take two captures a frame, one in the portal-sky
+  view and one in the main view, both for soft particles and both needed. The resolve was
+  not the cost: after it the multisampled depth target was moved to the sampled layout and
+  straight back to the attachment layout, which on the reference GPU costs a pass over
+  every sample. A depth capture now leaves the target an attachment
+  (`r_vkDepthCaptureLayoutReference 1` restores the transitions). At the 0.13.2 settings
+  the resolve is 0.12-0.15 ms where it was 0.58-0.64 ms in five scenes (0.18-0.21 from 0.85
+  in storage2), a frame with a portal sky saves about 1 ms of GPU time and an indoor frame
+  about 0.5 ms; at today's Ultra (4 samples, three captures a frame in airdefense1) it is
+  0.08 ms from 0.31 ms. Pictures are identical with the game stopped in four scenes and
+  the validation layer is silent in five. The capture is the same resolve into the same
+  image, so this is not the prepass-depth read the original plan named; that read is no
+  longer needed for the cost. Still open on Vulkan: the 7-15% more draws in the
+  airdefense1 scenes and the remainder in storage2, and fullscreen frame times. See
+  [report section 19](performance-report.md#19-the-vulkan-depth-capture-fps-06-22-november-2026).
 - [ ] **FPS-07 — P1, implementation: hitch catalog.** Attribute and remove the stalls the
   matrices recorded: 2.0 s and 3.0 s draw stalls in a cold convoy1 pass at the current
   Ultra, periodic 100-124 ms draw frames in hub2 at the same sweep direction every turn,
@@ -1959,6 +2441,48 @@ image on both backends.
   and the level transition. Close when each class is attributed in the report, fixed or
   given a declared budget, and the hitch scenario shows no frame above a declared ceiling
   outside level loads on both backends.
+  Progress, 17 November (multiplayer): a player or bot arriving with a model
+  nobody had used yet had its declaration, head, skin and images read from
+  disk mid-match, on the server and on every client that could see them, and
+  the first fall of a match read its damage definition the same way. A
+  six-bot match logged 53 such loads; it now logs none, with every player
+  model loaded with the map (`g_precachePlayerModels`) at no measurable cost
+  in load time ([measured](mp-audit-2026-11-17.md#measured)).
+  Second round, 17 November ([second round](mp-audit-2026-11-17.md#second-round)): multiplayer
+  `FindEntityDef` answers from a per-map cache; item timers collect their
+  items once a send instead of three passes over every entity slot a
+  recipient; an item whose model does not move keeps its PVS areas instead of
+  dropping them every tic; the local HUD is published once a frame, not once
+  a prediction pass; entities that are neither networked nor map entities
+  skip the snapshot PVS test. None of these was measured.
+  Level loads and startup, 21 November ([loading presentation](loading-presentation.md)):
+  the startup and loading screens presented only when the work offered a
+  frame, through two pacers that held them near 30 and 60 Hz, so an Air
+  Defense 1 load showed 157 frames in 6.5 s (a 22 ms median between frames,
+  p95 93 ms) with a freeze of up to 2.8 s while the opening cinematic was
+  skipped, and startup a 25 ms median (p95 65 ms). One pacer
+  (`LoadingFramePacer`) now presents both at the display's refresh or a whole
+  divisor of it of at most 90 Hz, holding presentation under 40% of the time;
+  `idCommon::LoadingCheckpoint` offers frames between the items of every long
+  stretch the stall sampler named (declarations, map entities, the cinematic
+  skip, script statements, stock menus, `.proc` and collision parsing, image
+  headers, zip seeks); waits for worker parses keep presenting; paced frames
+  skip the frame limiter's sleep; and the hit-material search, the script
+  compiler's constant lookup and font atlas rasterisation that filled the gaps
+  are indexed or parallel, with identical results. The same load now shows
+  389 frames at a 16.7 ms median (p95 22-23 ms, worst 54-60 ms) in the same
+  time, and startup a 17 ms median (p95 30-33 ms), on both renderers.
+  `com_loadingFrameTrace 1` reports each period, `2` the call path behind each
+  gap. The hand-off into a single-player level, 200-380 ms with the last
+  loading frame on screen, now has no gap over about 50 ms: the Windows working-set
+  trim after each load is gone (100-130 ms, and most of multiplayer's 720 ms),
+  the start-of-level autosave writes on the checkpoint storage worker, and the
+  level's first view is drawn once, unseen, behind the loading screen
+  (`LOADING_HANDOFF` in the trace). A `+map` launch hands the startup view
+  straight to the loading screen instead of fading to black and holding black
+  (longest gap 23-43 ms, Cryofac included). Still open in this class: building a
+  retained document (50-80 ms, not divisible), single large reads and
+  animations (40-60 ms), and a multiplayer client's first frame (120-240 ms).
 - [ ] **FPS-08 — P2, implementation: CPU-side renderer and game cost.** The HF-07
   attribution found the Quality frame CPU-bound on one thread (tic, scene front end and
   Vulkan recording in turn); the render-thread prototype's first stage gained 0.5 ms
@@ -1968,6 +2492,30 @@ image on both backends.
   game tic per scene from the attribution runs, land the stage-2 overlap under REN-07,
   and reduce the front-end and tic work the attribution names. Close when the CPU-bound
   scenes meet their declared budgets with the GPU as the limit; shared with HF-07.
+  Progress, 18 November ([report section 15](performance-report.md#15-cpu-profile-of-the-stock-combat-and-hub2-scenes-fps-08-evidence-18-november-2026)):
+  a CPU profile of the stock combat and hub2 scenes ranks the main thread's
+  work: BSE effects 10.6%, point-cube render-target switches 2.7%, depth copies
+  2.2%, posed MD5 bounds 2.0%, per-frame static buffers 1.8%. The faded-decal
+  pass now skips decals with nothing to remove (exact; 4.9% to 0.9% of the
+  combat front end, `r_decalFadeEarlyOut`). A framebuffer per cube face was
+  measured and reverted: the driver charges for the switch, not the attachment.
+  OpenGL point cubes are now drawn into one layered target, the vertex shader
+  naming each face (`r_shadowMapPointLayered`, bit-identical): non-drawing cube
+  work fell from 0.80 to 0.49 of caster drawing in hub2 with the cache off and
+  from 3.26 to 1.11 in the composing combat wave. Each cube still makes two
+  switches, to it and back to the scene target.
+  BSE particles ([report section 16](performance-report.md#16-the-bse-particle-runtime-fps-08-18-november-2026)):
+  expiry stops at the first live particle of an end-time-ordered list and
+  spawning appends at its tail (`bse_particleListEarlyOut`), and the next
+  particle is fetched while one is drawn (`bse_particlePrefetch`); both exact.
+  Effects' per-frame work fell to 0.77 of before in the combat wave (servicing
+  0.43, the expiry walk 0.03) and to 0.47 in hub2. Fused surface bounds and
+  two-ahead prefetching were measured slower and dropped.
+  GPU particles, 21 November ([report section 17](performance-report.md#17-what-gpu-particles-could-save-fps-08-21-november-2026)):
+  drawing effects costs 2-4 ms of the combat wave's CPU frame (`bse_render`
+  A/B on both renderers). GPU evaluation would remove only the CPU particle
+  geometry, 46% of that or about 1-1.3 ms; the soft-particle draws and depth
+  copy stay. Physics particles must stay on the CPU for stock behavior.
 - [ ] **FPS-09 — P1, qualification: regression gate.** Put the suite in the release
   checklist (`docs/dev/release-completion.md`, the manual release workflow): the core
   scenarios on the reference machine before every release and on every renderer,
@@ -1995,10 +2543,10 @@ and AND-05.
 | Task / state | Completed points and evidence | Remaining completion subpoints |
 | --- | --- | --- |
 | VR-01 — Closed (PC scope) | Vulkan (runtime-created device), desktop-independent submission, Wayland EGL and SP world-GUI pointing integrated at render API 32 with VR-06's guarantees; GL/Vulkan SP/MP/menu smokes, the Vulkan fault matrix and Linux Wayland/X11 bindings pass on the simulated runtime. | Quest standalone moved to AND-05 by decision; physical headsets are VR-02. |
-| VR-02 — Partial | GL and Vulkan stereo, tracking/input, room scale, play spaces, aiming, haptics, world GUIs, per-eye TAA and comfort controls provide the testable implementation; the [headset checklist](vr-headset-qualification.md) is ready to run. | Run the checklist on each available PC runtime/headset: combat, refresh/latency, controls, collision, vehicles, HUD/world-GUI readability and recovery. |
+| VR-02 — Partial | GL and Vulkan stereo, tracking/input, room scale, play spaces, aiming, haptics, world GUIs, per-eye TAA, comfort controls and (17 November) the player's own body with arms that reach the hands (`vr_body`) provide the testable implementation; the [headset checklist](vr-headset-qualification.md) is ready to run. | Run the checklist on each available PC runtime/headset: combat, refresh/latency, controls, collision, vehicles, HUD/world-GUI readability and recovery. |
 | VR-03 — Closed | STAGE/LOCAL_FLOOR/LOCAL selection with warned fallback, floor-referenced standing height, recentering, calibration and live seated/standing changes pass natively and on the simulated runtime (GL/Vulkan). | Physical body alignment is checklist section 4 (VR-02). |
 | VR-04 — Partial | `openxr_vr_stereo_cost.py` records flat/stereo/warm-stereo CPU, build, submit and GPU tails, now at a chosen preset (`--preset quality`); the simulated baselines on this GPU are recorded below. Uploads, dynamic geometry, remote cameras, cached static shadow maps and (8 November) world-GUI quads are shared between the eyes; culling, lights, draws, mirror/reflection/refraction/x-ray maps and dynamic shadow composition stay per eye. `openxr_vr_stereo_share_smoke.py` proves both by work count on OpenGL and Vulkan. | Headset tails against the refresh budgets (checklist 2.2), and sharing work where those tails show a view-independent cost. |
-| VR-05 — Closed (approved scope) | Decision: per-eye TAA only. Each eye has its own view identity, history images, motion vectors and resets in the SP game chain and both backends' own temporal scenes; dynamic resolution stays off in VR. SP/MP GL/Vulkan pass the simulated-runtime smoke. | Headset comfort is checklist section 7; hand presence and physical-object interaction need their own designs. |
+| VR-05 — Closed (approved scope) | Decision: per-eye TAA only. Each eye has its own view identity, history images, motion vectors and resets in the SP game chain and both backends' own temporal scenes; dynamic resolution stays off in VR. SP/MP GL/Vulkan pass the simulated-runtime smoke. | Headset comfort is checklist section 7. Hand presence arrived with the body (VR-02, 17 November); physical-object interaction needs its own design. |
 | VR-06 — Closed | Active GL teardown/ownership repair passes native failure cases and simulated-runtime SP/MP gameplay. | Carry guarantees into VR-01 backends; physical controller/headset validation remains VR-02. |
 
 ### VR task evidence and acceptance
@@ -2070,6 +2618,79 @@ and AND-05.
   layer, as Vulkan; the test runtime's `imageFill:<n>:unbound` fault breaks
   the screen's images for `openxr_lifecycle_runtime.py`, which failed before
   the fix.
+  17 November: the player's own body in the headset, and a third audit
+  ([release record](release-completion.md#your-own-body-in-vr-and-a-headset-audit-17-november-2026)).
+  `vr_body` (default 2) draws a second render entity of the player model in
+  the player's own view only, posed on every draw by `src/framework/VRBody.h`
+  in both game modules: the model's rest-pose trunk, scaled to the game's eye
+  height, hangs from the neck under the tracked head and turns after the
+  head's heading in the tracking space; the legs keep the animation's feet
+  and bend to the pelvis; each arm meets the view weapon's own forearm at an
+  elbow solved from shoulder to wrist, so the gun keeps Raven's hands, and the
+  support hand follows its controller except in the two-handed grip and while
+  the weapon is busy. The stock view models and The Awakening's two new ones
+  share one arm rig (checked by reading every model's joints; the expansion's
+  were not probed in game). The audit, three independent readings of the
+  engine, game and renderer sides, led to these fixes: a held gun no longer
+  depth-hacked over the world; facing resets and VR's takeover of an untracked
+  view face the head, not the weapon hand; frozen views no longer re-anchor
+  the world to the hand; turns pivot about the head; input released when the
+  runtime stops a session; Valve Index grip bound to its force; recentre from
+  the controller, on first focus and at each level, with no standing height
+  learned below a metre; head-aimed shots and the water line taken at the
+  tracked head; a comfort vignette fixed to the lens under zoom and open
+  while paused; the fallback liquid wash drawn into the eyes; motion blur off
+  in eye views; per-frame flashlight placement in the hand; and haptics for
+  the lightning gun and gauntlet. `vr_bodyAhead` stands the body ahead of the
+  player for inspection. Audit leads left open, none blocking the checklist:
+  missing buttons on Vive wand, Index and WMR profiles (no flashlight or
+  jump on some); the comfort vignette centred on each eye's own axis, which
+  canted displays would not fuse; one 100 ms swapchain wait ending the
+  session, and any `XR_ERROR_RUNTIME_FAILURE` from an optional call stopping
+  VR until `vr_restart` (both pinned by the fault matrix); the third-person
+  model's yaw spinning while the gun points near the vertical (mirrors and
+  shadows only, now that the body in the eyes has its own heading); the
+  projectile launch clearance assuming a muzzle inside the body's box; a
+  room-scale catch-up walked in one tic after a pause; multiplayer facing
+  resets, which the server sets from the hand's usercmd; no body in vehicle
+  seats; and a left-handed hold that uses the model's simpler hands. The
+  setting is **Your Body** on the Virtual Reality tab, in all twelve
+  language tables, on the stock and the retained pages.
+  The same day a second round took those leads
+  ([release record](release-completion.md#vr-controllers-with-fewer-buttons-steadier-sessions-and-the-audits-other-leads-17-november-2026)):
+  Index's left trackpad force is the flashlight, and Vive wands and Windows
+  Mixed Reality controllers press their touchpads by region
+  (`VR_TrackpadRegion`), proven per profile by
+  `openxr_vr_controller_profiles_smoke.py` (the test runtime reports a chosen
+  profile, `OPENQ4_XR_TEST_PROFILE`); a swapchain wait that times out is made
+  again for up to a second; optional calls (haptics, the profile's name,
+  refresh rate, performance levels, thread hints) go through `CheckOptional`,
+  so a runtime failure there no longer stops VR; the comfort vignette centres
+  on the head's forward in both eyes; the third-person model holds its heading
+  past 55 degrees of aim pitch (`VR_ModelYawFollow`); a hand-held muzzle and a
+  projectile's way are cleared from the hand; a single-player room-scale
+  catch-up walks at no more than 5 m/s (`VR_RoomScaleCatchUp`); a multiplayer
+  client turns its body onto a facing the server set from the hand
+  (`idVRSystem::TurnBody`, game API 60), and the server holds a VR client's
+  delta through frozen views as the client does; and an exposed seat shows the
+  seat's own pose under the head (`vrBodySeated`). The model heading others
+  see still comes from the aim, held near the vertical, not from the head,
+  which the server never learns.
+  Left-handed hold, 17 November 2026: the view model's own arms now hold a
+  gun in the left hand, drawn by an entity of their own as the mirror image
+  of the right-handed hold across the gun's upright barrel plane
+  (`rvWeapon::GetVRArmsMirror`, `VRBody_MirrorPlacement`); the gun stays as
+  modelled and sits in the left hand by the mirrored grip. The earlier
+  attempt mirrored partner joints by name, which only the machinegun's rig
+  allows: the other rigs hang the left wrist on the gun or number their
+  fingers differently, and an offline skinning check stretched their arms up
+  to 24 times. A reflected model winds the other way round on screen, which
+  the legacy GL passes (`RB_SetSurfaceWinding`, at each surface-space change)
+  and the Vulkan per-surface passes (`vkSurfaceWinding_t`) now honour, as the
+  modern GL executor did by `negativeScale`; before, both drew such a model
+  inside out. `openxr_vr_hold_closeup.py` frames every gun's hold close up,
+  right- and left-handed, through the test runtime's new `lens` command, and
+  sets each left-handed capture, flipped back, beside the right-handed one.
 - [x] **VR-03 — P2, implementation: standing space and floor calibration.** Define
   LOCAL/STAGE/floor behavior, recentering, seated/standing transitions and safe
   fallback when a runtime lacks stage space. Validate crouch/body alignment and
@@ -2546,7 +3167,7 @@ seven final gates remain pending.
 
 | Task / state | Completed points and evidence | Remaining completion subpoints |
 | --- | --- | --- |
-| UI-01 — Partial | Settings hub, GAME/CONTROLS/AUDIO, Load Defaults, DISPLAY (with presets applied there) and Player Setup exist; current scaling/tall layouts and effect/readback increments recorded. | Complete settings transactions/failure/restart/capability matrix; real-font/state coverage; production SYSTEM editor round trip and device/platform acceptance. |
+| UI-01 — Partial | Settings hub, GAME/CONTROLS/AUDIO, Load Defaults, DISPLAY (with presets applied there) and Player Setup exist; current scaling/tall layouts and effect/readback increments recorded. Settings tree audit (20 November 2026): tabs and sections grouped by what each row changes, GAME OPTIONS' VIEW WEAPON and ACCESSIBILITY tabs, DISPLAY's EFFECTS tab, and Frame Rate Cap, Anisotropic Filtering, Shadow Maps and Motion Blur rows ([retained screens](ui/retained-screens.md#the-settings-tree-audit-20-november-2026)). | Complete settings transactions/failure/restart/capability matrix; real-font/state coverage; production SYSTEM editor round trip and device/platform acceptance. |
 | UI-02 — Partial | Binding capture, contextual prompts, controller navigation, touch scrolling and right-stick detail/preview handling exist. | Production native IME wiring, shaping/fallback/graphemes, accessibility exposure; physical controller families, composition/focus/hotplug and locale/layout matrix. |
 | UI-03 — Partial | Roster scrolling/identity guards, save-browser/details, Strogg confirmations, server focus/empty states and objective markers have scoped evidence. | Tourney/watch and Match Control flows, catalogs beyond 128, remaining target-identity/role operations, handoffs and actual task/failure completion. |
 | UI-04 — Partial | Retained menus/HUDs and specific implant/vehicle/cinematic surfaces have implementation or captures. | Accept every required source/include variant's behavior and artwork; world terminals, script/timeline provenance, per-instance state and exactly-once commands. |
@@ -2738,6 +3359,22 @@ Completion must advance through the existing dependencies:
   (both directions between OpenGL and Vulkan ran in Air Defense 1). A GPU
   change, the Awakening campaign and multiplayer were not run; multiplayer
   is not carried.
+  Stage 7, 21 November: a texture setting reloads only the images it reaches
+  (each load keeps the reduction key it was built under), through the level
+  load's file prefetch, and leaves generated and persistent images alone. A
+  change during a level load is no longer lost for the images the load kept.
+  Stage 8, the same day: the reload runs a few milliseconds each frame
+  (`image_reloadFrameMsec`, default 4) instead of in one pause, and finishes
+  behind the loading screen when a level load interrupts it. A normal-map
+  change in Air Defense 1 went from one 1.2 to 1.4 s frame to 145 frames of
+  at most 33 ms.
+  Stage 9, the same day: a texture that decodes from its source (precompressed
+  textures off, image programs) is decoded, resampled and compressed on image
+  workers (`image_reloadWorkers`, default 2) from file reads the main thread
+  recorded, with byte-identical results. With precompressed textures off the
+  main thread's share fell from 15.5 to 27 s to 9 to 14 s, cache lookups aside.
+  Left: the file work itself (cache lookups, source reads, cache writes) stays
+  on the main thread, because the file system cannot open files off it.
 - [ ] **UI-02 — P1, implementation and qualification: text, input and accessibility.**
   Finish in-field IME/composition, shaping/kerning/fallback/styles, grapheme editing,
   caret/candidate placement, binding capture, accessibility exposure and contextual
@@ -2919,6 +3556,15 @@ Completion must advance through the existing dependencies:
   bound, and the stock menus step their focus as a page reads and scroll a
   settings page to it ([key glyphs and focus](ui/key-bind-glyphs.md)). This
   does not migrate or accept a GUI either.
+  Progress, 17 November: while The Awakening runs, the retained pause and its
+  Load Game, Save Game and Restart Level pages take the expansion's own family
+  (visual specification 1.40 to 1.45): horned, frosted bands that close in as
+  the menu opens and glide between levels, blade-ended plates with the lens,
+  snow and haze ([The Awakening's pause](ui/retained-screens.md#17-november-2026-the-awakenings-pause),
+  `FLOW-071`), and so do its SETTINGS page and the CONTROLS, GAME OPTIONS,
+  DISPLAY and AUDIO categories. Remaining: the objectives display's frames,
+  tab and list scrolling, a page scrolling out on Back, the high-contrast and
+  power-saving variants, and acceptance captures.
 - [ ] **UI-05 — P1, decision and qualification: resolve visual policy conflicts.**
   Reconcile SP/MP hit-marker defaults with visual specification section 14.7 and
   other recorded deviations before acceptance. Preserve editable vector framing,
@@ -2952,6 +3598,31 @@ Completion must advance through the existing dependencies:
   bounded-resource checks. Keep whole-frame and isolated UI measurements separate.
   Begin with the SYSTEM/editor vertical slice; do not defer architecture/cost
   decisions until all screens have been converted.
+  Progress, 20 November: [menus in motion](ui/menu-frame-costs.md) were
+  measured with their opening animations playing. The Awakening pages'
+  drifting snow recompiled every frame (9.9-12.7 ms of CPU, about 2,100 draws a
+  frame) and an open dialog tessellated its glow's turning mask and relaid out
+  the page behind it every frame. A sliding vector now compiles at half-pixel
+  phases its cache holds, many-path vectors draw as one or two geometries, each
+  glow pulse turns under a GPU linear mask and a vector leaf's fade skips the
+  layout pass: the Awakening pause fell to 0.24 ms and 167 draws. A shown
+  toggle, slider or list no longer lays the page out every frame (GAME
+  OPTIONS, DISPLAY, AUDIO at rest): its view repaints after a state change, so
+  the settings pages, Awakening's included, take 0.05-0.3 ms a frame; number
+  fields and scrollbars at rest do the same (Create Server 0.79 to 0.05 ms,
+  Join Game 0.48 to 0.07 ms). Only an edited field or a held pointer lays out
+  every frame. Open: the Awakening documents' 2.3 MB of snow and frost.
+  Progress, 21 November: [event costs](ui/event-costs.md) were measured with
+  a new `--event` benchmark mode. An event copied the document's whole state
+  several times (Join Game's row focus 1.5 ms, a CONTROLS tab 2.5 ms, the
+  Escape card's opening 4.2 ms on a quiet machine, up to twice that under
+  load) and every interaction update searched the page's property tables for
+  each input branch. State tables are now shared by copies until written,
+  input eligibility is read once per state and motion revision and list rows
+  compare RmlUi values: those events take 0.04, 0.11 and 0.34 ms and the
+  HUD's events about 0.01 ms. A motion now holds only the values written
+  over its authored ones, so an animated page no longer keeps a second copy
+  of them (the Escape card 15 MB less). Open: the view build's spread-out cost.
   Progress, 4 November: [moving weapon scopes](ui/runtime-performance.md#moving-weapon-scopes-4-november-2026)
   retain local meshes for their faint animated furniture. At 1080p the isolated
   rail/nail scope CPU medians fall from 6.99/8.80 ms to 0.018/0.037 ms; continuous
@@ -3121,7 +3792,7 @@ historical saves and recovering safely from damage.
 | Q4-06 — Partial; optional P3 | Raw inventory and field codecs restored; v5 portable stamp/encoding implemented; Windows/Linux bidirectional stock/Awakening cross-loads pass. | Confirm outstanding CI/Apple codec runs; macOS and another ARM64 runtime cross-load/resave directions; publish player migration guidance with accepted scope. |
 | Q4-07 — Partial | Original-writer Windows corpus substantially qualified; v2 stamp reporting repaired; exact HiDef fixture investigated. | Resolve #123 against the reporter's actual GUI/content; other ABIs; recover/reproduce absent stage-two artifacts before claiming independently reviewable acceptance. |
 | Q4-08 — Partial | Durable commit/recovery implemented; 56 process-interruption points, locked-file failure and NTFS/ext4/WSL 9p checks recorded. | APFS result, removable/network filesystems and actual power-cut behavior; retain measured CRC/sync costs and last-valid-save preservation. |
-| Q4-09 — Partial | Render demo v11: one recording spans levels, save loads, death reloads and restarts as self-contained segments; gameplay-only frames; level loads, continuous timeline and level markers in playback; campaign-aware library and gate; whole retained HUD and in-world screens recorded. Render demo v12 predicts animated-entity joints exactly, a quarter smaller. Render demo v13 records every frame at the played frame rate instead of 30 Hz. Windows checks pass with stock and Awakening content: GL recording, GL and Vulkan playback. | Vulkan recording, Linux and macOS, a long multi-level session with seek timing and file size, the 2D, sound and effect records that now dominate the size, the masked retained HUD groups that replay unmasked, and local sounds already playing at a segment start. |
+| Q4-09 — Partial | Render demo v11: one recording spans levels, save loads, death reloads and restarts as self-contained segments; gameplay-only frames; level loads, continuous timeline and level markers in playback; campaign-aware library and gate; whole retained HUD and in-world screens recorded. Render demo v12 predicts animated-entity joints exactly, a quarter smaller. Render demo v13 records every frame at the played frame rate instead of 30 Hz. Render demo v14 carries the stream in checked, packed blocks with keyframes: 40% of v13's size, files past 2 GiB, seeks in about a second, and playback of what is intact of a cut or damaged file. Windows checks pass with stock and Awakening content: GL recording, GL and Vulkan playback. | Vulkan recording, Linux and macOS, a session that is really hours long, a multiplayer recording in the block container, a listening pass, a smaller exact joint coding (joints are now most of a recording), the masked retained HUD groups that replay unmasked, and local sounds already playing at a segment start. |
 
 Completion substeps must keep three forms of evidence distinct:
 
@@ -3220,6 +3891,13 @@ Completion substeps must keep three forms of evidence distinct:
   v1/v2 script statements remain unchanged.
   Focused encounter and restore evidence belongs there; full traversal remains
   part of this gate.
+  Progress, 18 November: the menu switch between Quake 4 and The Awakening
+  remounts in place (`idCommonLocal::RemountCampaign`) instead of reloading the
+  engine; decl fingerprints after a switch match fresh starts in both
+  directions, and m01/airdefense1 play after a switch. A switch from a running
+  level and MP entry from The Awakening keep the engine reload; Linux and
+  macOS runs of the in-place switch, with and without a mod over the
+  expansion, remain to qualify here.
   Progress, 2 November: freeze persistence passes one save/restore case. On
   `game/m01_stranarus_trench2` a spawned Strogg marine hit by the freeze gun
   reports "frozen solid" at 5888 ms, the game saves and restores, the marine
@@ -3325,6 +4003,8 @@ Completion substeps must keep three forms of evidence distinct:
   occupied marine cover. Script checks now report failures in release builds.
   A third pass replaces M04's constant global siren and computer alarm loops
   with quieter, localized reminders, preserving console shutoff and old saves.
+  Its pacing revision 2 (17 November) restores a steady siren rhythm after
+  playtesting found the reminders too sparse and faint.
   A fourth pass makes the security override one-time and prevents late camera
   destruction from starting an early or duplicate turret-room door hack.
   Fitted camera bounds remove the upper cell door overlap that blocked startup.
@@ -3379,6 +4059,40 @@ Completion substeps must keep three forms of evidence distinct:
   [late-mission audit and runtime limits](awakening-missions.md#m08-cryofac-and-m09-valkaryne--4-november-2026).
   Normal combat, complete traversal and timed extraction remain qualification
   requirements; focused script callbacks do not close this work item.
+  Silent names, 14 November: content that names a dialogue key, radio sound or
+  joint which does not exist fails without a warning, so the earlier reviews did
+  not reach it. Seventeen scripted lines now play the recordings their scripts
+  meant, the nine radio calls of the M06 cannon defence among them; the Tank and
+  the Retch see from their heads, where they saw from their feet; the Tank's
+  rockets flash and the opening dropships light both thrusters. The tables,
+  evidence and limits are in the
+  [mission audit](awakening-missions.md#silent-names--14-november-2026). Hidden
+  input-free probes measure each correction against `g_awakeningContentRepairs 0`.
+  Scene timing with the restored lines and the look of the two effects have not
+  been reviewed by ear or eye, and the playthroughs remain.
+  A second pass the same day sorted the 376 recorded lines the alpha never plays
+  (most are earlier takes of lines that do play) and restored what has a
+  provable place: Cryofac's three music cues, which named tracks under the wrong
+  mission number, Navajas's six charge-setting lines there, whose sound
+  declarations name a folder that does not exist, the radio marine's reply in
+  M06's Renner scene, three more replies from M04's Fox marines, and three
+  replies in Cryofac through script revision 4. The races' unused chatter has
+  no recoverable placement and stays out. See [the second pass](awakening-missions.md#replies-the-scenes-stop-short-of--14-november-2026).
+  Missing voice lines, 16 November: the Pain Lord's three tube marines play
+  stand-in screams from installed recordings, and Darnell's undeclared m08 radio
+  line no longer beeps (both m08 lines are recorded and still to be restored, as
+  are m01's 23 "+use" replies a key slip turns into beeps). m01's 29 draft radio calls (words known, no audio,
+  draft script runs nowhere) are placed at the shipped battle's scenes through
+  `m01_radio.script`, gated on their content. Open: voicing them (25 anonymous
+  squad lines, 3 Markswell), and the 100 draft lines whose scenes the shipped
+  maps lack. See the [register](awakening-missing-voice-lines.md) and the
+  [voice generation breakdown](voice-generation-breakdown.md).
+  M09 frost, 21 November (hidden, input-free, Normal, OpenGL): all three
+  freezing-fog slabs move on the map's schedule, hurt once they reach head height,
+  ignore armour, and respond to their second-stage triggers; crouching clears the
+  finale's resting slab. A descent made against it with player movement, the
+  other skills and the other platforms remain. See
+  [M09 frost hazard](awakening-missions.md#m09-frost-hazard--21-november-2026).
 - [ ] **Q4-05 — P1, decision and implementation: save failure recovery.** Preserve
   approved v2/v3/v4 compatibility readers, the v5 portable reader and corruption
   checks. Explicit recovery after semantic object-restore failure is implemented
@@ -3776,11 +4490,31 @@ Completion substeps must keep three forms of evidence distinct:
   animated entity took a freed handle with the same joint count (v12 too);
   playback now starts a fresh joint history at every raw record, and both
   reproductions play in full.
-  Remaining: Vulkan recording, Linux and macOS, a long session with measured seek
-  times (rewinds replay from the start) and size, the 2D model, sound and effect
-  records that now make up most of a recording, the retained HUD's masked
-  groups, which replay without their masks, and local sounds already playing when
-  a segment starts.
+  Render demo v14 (14 November 2026) replaces the single LZW stream with a
+  container of checked blocks
+  ([block container](multiview-demos.md#block-container-keyframes-and-large-files-v14-14-november-2026)).
+  Each block carries its own checksums and its place on the timeline and is
+  packed in two stages, long-range matches against the last 2 MiB and then
+  DEFLATE, on a worker thread. An 82-second, two-level recording at 60 frames a
+  second is 56.9 MB where the same stream as LZW is 140.0 MB. A keyframe every
+  ten seconds gives each level further ways in, which playback in order skips:
+  seeks that took 1.7 to 5.1 s by replay take 0.6 to 1.1 s, and none loads a
+  level it does not land in. A recording killed mid-flight plays every frame
+  that reached the disk and is listed with its length; one flipped bit costs
+  the frames up to the next keyframe (83 of 4,913 in the test) instead of the
+  rest of the file; a recording ends itself cleanly before the disk fills or
+  at a size limit; and a 2.35 GiB test file opens, lists and seeks beyond the
+  2 GiB mark, where no demo could be opened before. Effects that playback
+  learns of late are now shown in full flow rather than from their opening
+  burst. A native test runs the container without the engine (2,264
+  truncations, 400 bit flips, hostile payloads), and the v11 to v13 recordings
+  still play every frame on OpenGL and Vulkan.
+  Remaining: Vulkan recording, Linux and macOS, a session that is really hours
+  long (the 2 GiB check used a synthetic file), a multiplayer recording in the
+  block container, a listening pass (every run was silent), a smaller exact
+  coding of animated entities' joints, which are now most of a recording, the
+  retained HUD's masked groups, which replay without their masks, and local
+  sounds already playing when a segment starts.
 
 ## Rigid-body and ragdoll physics
 
@@ -3812,22 +4546,54 @@ is also cheaper to run. Every item honors three product rules:
 
 ### PHYS completion checkpoints
 
-**Estimate: 0%; 0/6 tasks closed.** The legacy physics engine, recent AF restore
-hardening and presentation interpolation are not implementation of the proposed
-enhanced solver. The product rules below are requirements, not current features.
+**Estimate: 90%; 3/6 tasks closed (17 November 2026).** PHYS-01, PHYS-04 and
+PHYS-05 are closed. The enhanced solver is implemented behind
+`g_enhancedPhysics` (default `0`) with its Settings row, telemetry, workloads
+and harnesses, and legacy mode still replays the pre-solver binary's workload
+digests exactly.
+
+The third round (16 November) ended with the same build passing on Windows
+and failing three checks on Linux. The fourth (17 November) found that
+neither was the enhanced solver. **The Linux and macOS builds of idlib
+compiled approximate square roots and trigonometry (`_FAST_MATH`) where
+Windows compiles the exact ones.** A one-unit difference in the last place of
+an animation quaternion moved the right knee joint by 5e-7, which flipped the
+frame the ragdoll's thigh bone gets at load by a quarter turn, which pointed
+the knee's limit sideways against every pose a map stores: placed ragdolls
+blew apart at up to 1,600 units/s when a level started, in legacy mode too.
+`_FAST_MATH` is now off everywhere and a CI test holds it off. The third
+failure, a rocket splash on resting corpses, was the test's staging: each
+mode had killed and settled its own corpses, and enhanced ones lay closer to
+the blast. The envelope now hits both modes from one saved scene. With both
+changes the three Linux checks pass, and the rigid-body stack workloads
+produce the same state digests on Linux and Windows in both modes.
+
+**What keeps PHYS-02 and PHYS-03 open is processor time.** With the map's own
+ragdolls at rest enhanced costs more than legacy on two of the five
+single-player workloads on each platform: 3 % and 24 % on Windows, 65 % and
+34 % on Linux (2 to 54 ms over a workload), and less or the same on the
+others (75 % less on the sloped stacks). Bounds that would cover the third
+round's figures are written into the [physics reference's
+budgets](physics-reference.md#budgets-and-tolerances) as proposed exceptions
+for the project owner; they are not accepted, and the Linux ragdoll figure has
+since grown past its proposed bound. **The default stays `0`.** The user asked
+for the round to be wrapped up before the full Linux pass had been repeated on
+the corrected build, so that repeat is open too. Each open point is in the
+[physics reference](physics-reference.md#known-defects-and-what-was-tried);
+the evidence is in [its Evidence section](physics-reference.md#evidence).
 
 | Task / state | Completed points and evidence | Remaining completion subpoints |
 | --- | --- | --- |
-| PHYS-01 — Not started | Proposed workloads and preservation rules specified. | Record legacy CPU distributions, defect reproductions and impulse envelope; set budgets/tolerances and the CVar/localized UI contract. |
-| PHYS-02 — Not started | Legacy rigid-body code available as baseline. | Semi-implicit integration, persistent contacts/warm starting, friction, island sleeping and selective swept collision; prove budgets and stable energy. |
-| PHYS-03 — Not started | Legacy AF code/stock definitions available as baseline. | Warm-started constraint solver, stable limits/penetration recovery, authored self-collision/sleeping and animation-velocity handoff. |
-| PHYS-04 — Not started | No accepted enhanced-mode behavior envelope or runtime evidence. | Executable impulse guards and telemetry; light/heavy hit tests; stock/Awakening actors, moveables and scripted progression without behavior breakage. |
-| PHYS-05 — Not started | Existing save/network/demo/presentation contracts constrain integration. | Cross-mode saves, server-authoritative mode, demo parity, transient/versioned state and dedicated-safe interpolation. |
-| PHYS-06 — Not started | Default remains legacy; no promotion evidence. | Windows/Linux and one ARM64 matched workloads, worst-frame/visual acceptance, explicit default decision and upgrade-preserved fallback. |
+| PHYS-01 — Closed (16 November 2026) | Contract recorded: one archived option with a localized Settings row on both interfaces (12 languages), committed at map load, servers publish `si_enhancedPhysics`. Legacy CPU distributions on the reference workloads with a per-frame noise floor, the legacy impulse envelope per damage path, and the budgets and tolerances (pooled stagings, the joint-stretch rule) in the [physics reference](physics-reference.md). `physics_defects.py` stages all seven defect classes in stock maps in both modes: legacy shows resting jitter (1,767 sleeps and 1,757 wakes on the sloped stacks) and joint stretch (85 units, visible for 42 frames); twitching, sliding corpses, limbs stuck in walls and tunnelling up to 9,000 units/s did not reproduce as legacy defects and are recorded as such. | None. New repros belong to the item whose gate they test. |
+| PHYS-02 — Partial | Semi-implicit rigid bodies with persistent warm-started contacts, sleeping after a ten-step quiet window and selective sweeps. Contact gaps come exactly from the collision model's contact features. Friction is calibrated against legacy on flat-floor shoves (three times the authored contact friction); impacts are frictionless and rebound by the body's bouncyness, on a contact the body already had only against fixed geometry. A body that has not moved since it was created rests by the legacy test, so placed pickups stay put (Network 1, Core 2 and Storage 2). Legacy replay identical. Native test: no energy gain, settled stacks, no tunnelling through a 2-unit wall, impacts slide and rebound; no tunnelling in 18 map launches. Blasted and shoved crates and barrels pass every class on the crater and on a flat floor (on Linux too, on the third round's build); shoves of 4,000 to 40,000 on a flat floor end 0.7x to 1.2x as far as legacy's. From 17 November the stack workloads give the same state digests and step counts on Linux and Windows in both modes. CPU with the map's own ragdolls at rest: 75 to 78 % below legacy on the sloped stacks on both platforms (1,667 wakes against 11). Stills of the stacks reviewed side by side. | CPU budget: `sp-flatstacks` costs 24 % (2.8 ms) more than legacy on Windows and 34 % (4.1 ms) on Linux, because legacy rests a placed stack on its first step (164 moving steps against 425 on both platforms); `sp-explosion` costs 3 % (2.2 ms) more on Windows with a first-step frame 0.9 ms worse, and the same as legacy on Linux. Either fix these or have the proposed exceptions accepted. Visible inside the gates: a body knocked loose on the crater's slope travels about half as far as legacy's, and which sloped stack survives a knock differs. A windowed review in motion. |
+| PHYS-03 — Partial | Warm-started PGS on the legacy constraint matrix with an exact-LCP fallback (0.6 ms of a 58 ms workload), bounded recovery, quiet-figure sleeping, death-pose velocity inheritance, an energy guard that keeps the figure's momentum, frictionless impacts and no figure bounce (as legacy). Round two: joints pulled apart close by position only through the tree solve, the surface that stops a body joins its contacts, and position-only motion is solved against every contact and swept on its own. Round three: exact contact gaps, so an edge-on-edge contact acts at the ledge and not at the limb's end; bodies a map places inside static geometry are not pushed out of it; a slow body is swept along a two-unit chord every eight steps. All seven defect repros pass on Windows: joints 37 units apart for 22 frames after a Dark Matter splash against legacy's 85 for 42; no joint pierced in 18 corpses killed against a wall; the placed marine lying across a ledge edge sinks 1.0 unit with no joint pierced (7.9 units and two joints before). On Linux, on the build with exact math, the three repros that were repeated pass with Windows's numbers: the placed marine sinks 1.0 unit and stays on its ledge, joints are 33 units apart for 12 frames against legacy's 58 for 28, and the sloped stacks sleep 22 times and wake 11 against 1,768 and 1,757. Windows ragdoll CPU 15 % below legacy on the noise floor. Stills of ragdolls at play distance reviewed side by side. | CPU budget on Linux x64: `sp-ragdolls` costs 65 % (54 ms) more than legacy on the build with exact math. The three staged corpses take 534 moving steps to settle against legacy's 336 there, and 340 against 332 on Windows; why enhanced settles so differently on the two platforms when legacy no longer does is not found. The `mp-frags` bot round cost 24 % more than legacy on Linux before the math fix and was not repeated after it. The other four defect repros were not repeated on Linux after the fix. A windowed review in motion. |
+| PHYS-04 — Closed (17 November 2026) | Impulse guard and telemetry. `physics_envelope.py`, both modes hit from one saved scene, passes momentum and all ten hit classes on Strogg marine corpses (rocket and grenade splash median 141 / 110 units, Dark Matter splash 211 / 183, largest 526 / 525) and, each mode from its own start and judged on the bodies the blast reached, on The Awakening's `m01_stranarus_trench2`; crates and barrels pass all nine classes on Air Defense 1's crater and on Hangar Perimeter's flat floor, and six flat-floor shoves; multiplayer player corpses pass ten of eleven classes at three repeats and the eleventh at six (a still-falling class decided by which mode draws a spawn point where the corpse tumbles down the map). `physics_coverage.py` passes all nine cases: Air Defense 1's six hanging lights, Putra's 21 and client debris. `physics_campaign.py`: the 31-stage stock campaign chain completes in both modes on the retail packs (62 of 62 loads, a save and a load on every map, no errors, 1,675 bodies, 11 pierced joints after settling in each mode) and six scripted set pieces match legacy. The three checks that failed on Linux on 16 November pass there on the build with exact math: the placed marine stays on its ledge (sinks 1.0 unit; legacy 0), the rocket splash on resting corpses reads 150 / 125 units at the median and the Dark Matter splash 222 / 293, and Putra's lights stretch 1.3 units against 0.8, as on Windows. | None open. Recorded limits: the debris sample is one piece; vehicles keep the legacy step by design and were exercised only by the chain; the multiplayer scene has to run on an otherwise idle machine and was last run on the third round's build; on Linux only the three failed checks have run since the math fix (PHYS-06). |
+| PHYS-05 — Closed (16 November 2026) | `physics_integration.py` passes all seven checks on Windows x64 and Linux x64: saves load across modes both ways and in their own mode; clients follow a listen server's mode both ways; an MVD recorded on an enhanced server plays to its end in enhanced mode on a legacy client; a legacy client follows an enhanced dedicated server. A Linux x64 dedicated server and an AArch64 one under emulation run a seven-bot round in both modes without a renderer and without errors. The campaign chain saves and loads on all 31 stock maps in each mode. `presentation_look_runtime.py` at 240 Hz passes ragdoll, debris and death-camera interpolation in both modes (97-100 % of posed figure frames blended between steps in enhanced, 94-96 % in legacy, on the third round's build); both steps still run once per game tic. The first run found offline MVD playback failing in 0.14.1 (`spawn_entnum 4095 out of range`), fixed in `RegisterEntity`. | None. A physical 240/360 Hz display remains HF-07/HF-08's gate, not this item's. |
+| PHYS-06 — Partial | Reference workloads repeated in both modes on Windows x64 (five runs, per-frame noise floor, third round's build) and Linux x64 (three runs, on the build with exact math), with the map's own ragdolls at rest, with CPU distributions, worst frames, step counts and failures recorded; the solver test passes on six x64 and AArch64 builds, and an AArch64 dedicated server ran the bot round in both modes under `qemu-aarch64` (third round). The envelope, defect, coverage, set-piece and campaign harnesses ran on Windows on current sources and the retail packs. The fourth round found and removed the cause of every Linux-only failure (approximate math in the Linux and macOS builds of idlib). Stills of combat, explosions and stacks were reviewed side by side. **Decision, 17 November 2026: `g_enhancedPhysics` stays `0`**, because the CPU budget is missed on two workloads per platform and no windowed review in motion has been made. `0` remains the supported fallback, an upgraded profile keeps its saved choice, and the [capability matrix](engine-capability-matrix.md), user guide and release notes record the decision. | Repeat the decision once PHYS-02 and PHYS-03 close, and accept or reject the proposed CPU exceptions. In-game, windowed visual checks of combat, explosions and set pieces in motion (every round so far reviewed stills). Repeat the full Linux pass on the build with exact math: only the rested CPU workloads and three targeted checks ran before the round was wrapped up. Re-measure the Windows CPU tables and the campaign walk's timings on current sources (the walk's timings of 17 November were taken on an oversubscribed machine and are not usable). macOS and Android after the math change. ARM64 beyond an emulated dedicated server. |
 
 ### PHYS task evidence and acceptance
 
-- [ ] **PHYS-01 — P2, investigation and decision: legacy baseline and enhanced
+- [x] **PHYS-01 — P2, investigation and decision: legacy baseline and enhanced
   contract.** Measure legacy rigid-body and AF costs (`af_showTimings`,
   `rb_showTimings`, the CPU sampler) on fixed workloads: a combat-heavy SP scene
   with several ragdolls, an explosion clearing moveables and debris, an MP
@@ -3858,7 +4624,7 @@ enhanced solver. The product rules below are requirements, not current features.
   motion. Keep reading stock AF defs as authored: masses, limits and contact
   friction keep their meaning, with no replacement assets. Gate on the PHYS-01
   ragdoll workloads meeting their CPU budgets and the defect repros resolved.
-- [ ] **PHYS-04 — P1 for promotion, qualification: behavior preservation and
+- [x] **PHYS-04 — P1 for promotion, qualification: behavior preservation and
   the impulse guard.** Prove enhanced mode keeps the PHYS-01 envelope. Every
   external impulse delivers the same linear momentum as legacy, distributed
   over the bodies it hits by their masses. A per-hit velocity change is
@@ -3873,7 +4639,7 @@ enhanced solver. The product rules below are requirements, not current features.
   constrained bodies, moveables, debris, and Awakening `q4xbase` content.
   Scripted AF set pieces, vehicles and trigger-driven moveables must complete
   their progression in the Q4-02 campaign chain with the switch on.
-- [ ] **PHYS-05 — P1 for promotion, integration: saves, multiplayer, demos and
+- [x] **PHYS-05 — P1 for promotion, integration: saves, multiplayer, demos and
   presentation.** Saves load in either mode and survive switching between
   them. Enhanced-only state is either rebuilt on load or written in a
   versioned block that legacy reads ignore, coordinated with Q4-05/Q4-06. In
@@ -3915,10 +4681,23 @@ networks and bot difficulty. They follow the
 fixtures never synthesize input. Each such gate stays open until its checklist
 result is recorded.
 
+Reference comparison, 15 November: the multiplayer offering was compared with
+Quake II Rerelease and Muff Mode, CPMA and Q4MAX
+([record](competitive-match-reference-audit.md#reference-comparison-against-quake-ii-rerelease-muff-mode-cpma-and-q4max-15-november-2026)). MP-12 through MP-20 take the
+gaps in features and play experience; MP-21 through MP-24 take the demo
+format's standardization, backward compatibility, robustness and storage
+efficiency. They add scope. They close nothing and reopen nothing that MP-01
+through MP-11 recorded, and casual servers keep their current behaviour until
+an option is turned on.
+
 ### MP completion checkpoints
 
-**Estimate: 80%; 3/11 tasks closed.** Most systems work and have substantial local
-evidence. MP-02's final long-match/catalog safety checks pass, with its timing
+**Estimate: 55%; 3/26 tasks closed.** The eleven original tasks stand where
+they were (80% against their own scope); the 15 November comparison added
+thirteen items that are mostly unstarted, MP-25 (splitscreen, added the
+same day, with a staged plan since 21 November) and MP-26 (Horde, added the
+same day) are not started. Most shipped systems work and have
+substantial local evidence. MP-02's final long-match/catalog safety checks pass, with its timing
 contention caveat accepted for closeout; controlled timing remains unqualified.
 Simulated networking does not close physical peers. The 28 October
 WAN/cross-architecture deferral remains in effect and does not promote
@@ -3932,11 +4711,26 @@ prediction/rewind defaults.
 | MP-04 — Partial | Arena audio pause/result persistence, in-place restart and ceremony disconnect/quit preservation checked. | Physical navigation and endpoint loss/return ([checklist](mp-human-qualification.md#mp-04-arena-by-hand)); retain failure-path and UI/audio dependencies. |
 | MP-05 — Closed at selected scope | Seek repairs, quota/retention policy and MVD 1.3 markers/keyframes/late-join identity/autotracking pass selected runtime checks. | Reverse scrub, timedemo, AVI, thumbnails and named list remain deferred; 1.3 Vulkan/Linux/macOS playback breadth belongs to release qualification. |
 | MP-06 — Partial | Static-liquid compiler output, bot swimming, remote air/HUD/demo state, muffle and projectile crossings checked; player swimming, climbing out, drowning and the wade sound pass under `in_movementProbe` on OpenGL and Vulkan after the floor-slide and lava/slime haze fixes. | Real keys/controller, hearing the sounds and a by-eye pass at play distance ([checklist](mp-human-qualification.md#mp-06-swimming-and-liquid-effects-by-eye)); swimming as a remote client (prediction) is unexercised. Captured splash/bubble presentation passes after the slime/lava splash fix. Swimming monsters, new animations and moving volumes remain deferred. |
-| MP-07 — Partial | Coupled pose-age/rewind, signed timing controller, impairment simulation and weapon geometry fixes tested; the firing player's own hit-scan shots are predicted on the fire frame and pass loopback, impaired and Vulkan captures; the weapon for a new life raises with the server's, so a burst held through a respawn stays on the server's frames; defaults remain off. | By-eye pass with real input, teleporters and a moving gauntlet target ([checklist](mp-human-qualification.md#mp-07-weapon-visuals-under-prediction)); remote weapon play passes from spectator captures after the casual follow fix; real WAN and default promotion only when selected and qualified. |
-| MP-08 — Partial | Local IPv4/IPv6 pure/discovery/reconnect/content checks, family fallback and fragment repair pass; Windows/Linux peer evidence exists. A 12-player match holds over a simulated 1280-byte path on IPv4 and IPv6, and over IPv6 even when the path drops IP fragments (connection replies fit one packet). | IPv4 over a fragment-dropping path (1,300-byte channel fragments); physical MTU/multi-record DNS, cross-machine load and the elevated retail-binary run ([checklist](mp-human-qualification.md#mp-08-real-network-conditions)); deferred WAN/other-architecture peers. No interoperability claim. |
+| MP-07 — Partial | Coupled pose-age/rewind, signed timing controller, impairment simulation and weapon geometry fixes tested; the firing player's own hit-scan shots are predicted on the fire frame and pass loopback, impaired and Vulkan captures; the weapon for a new life raises with the server's, so a burst held through a respawn stays on the server's frames, also when jitter drops the snapshot before or after the respawn; the server's aim stays with the client's after a client stall (one HUD artwork parse a level, HUD views built at spawn, a controller that recovers from hitches); long client frames no longer make commands late (a prediction margin from the client's frame times, whole bursts per packet); a snapshot read between tics is replayed before it is drawn and a resync starts from the target (14 November audit); defaults remain off. | By-eye pass with real input, teleporters and a moving gauntlet target ([checklist](mp-human-qualification.md#mp-07-weapon-visuals-under-prediction)); remote weapon play passes from spectator captures after the casual follow fix; real WAN and default promotion only when selected and qualified. |
+| MP-08 — Partial | Local IPv4/IPv6 pure/discovery/reconnect/content checks, family fallback and fragment repair pass; Windows/Linux peer evidence exists. A 12-player match holds over a simulated 1280-byte path on IPv4 and IPv6, and over IPv6 even when the path drops IP fragments (connection replies fit one packet). The 14 November audit fixed the channel, server, client and replication defects that need no new network format, and protocol 2.42 (15 November) made the ones that did: keyed channel packets, a hit-confirm counter, 16-bit velocity and direction fields, one fragment size for both families (1,132 bytes) and a command-slack report; 2.41 demos still play. | Physical MTU/multi-record DNS, a real NAT64 or fragment-dropping IPv4 path, cross-machine load and the elevated retail-binary run ([checklist](mp-human-qualification.md#mp-08-real-network-conditions)); deferred WAN/other-architecture peers; the snapshot base still travels by reliable message. No interoperability claim. |
 | MP-09 — Partial | Aim/turn/trigger fixes and five-level combat ladder measured over a round robin. | People verify skill 1 accessibility and skill 5 difficulty/fairness ([checklist](mp-human-qualification.md#mp-09-bot-difficulty-against-people)); retune from that evidence. |
 | MP-10 — Partial | Buying offers Quake 4's or The Awakening's rules as one server option; the catalog, prices, awards, mods (networked and carried over a death) and the retained buy card pass contract, native and gate checks and OpenGL and Vulkan gameplay captures, including a remote client; CTF buying matches start again. | Play with real keys and a controller and judge the four mods in play by eye; UI register acceptance for FLOW-010 and a visual-spec record of the card. |
 | MP-11 — Partial | Classic ruleset (`si_ruleset 1`): definition overlay, blaster start, tiered armour, Quake 2 health and mega health, Quake 2 weapon/ammo numbers, stair double jump, Threewave CTF scoring and the grappling hook, with Create Server and Controls rows; host, bot and predicted remote-client runs pass. Bots use the hook as a route shortcut; the hook rides movers and lets go on teleport. | Real-input play (hook feel, double jump on stairs, weapon balance on the stock maps), Classic pickup names. |
+| MP-12 — Partial | `callvote`/`cv`/`vote` with eleven new vote words, `g_votePercent`, `g_voteLimit` and `si_spectatorVote`; casual team timeouts (`si_timeouts`, `timeout`/`timein`) and a console `pause`; `si_spectatorLock`, `g_inactivity` and `g_pauseOnDisconnect`; contract, electorate harness and a hidden listen-server smoke pass on OpenGL. 20 November: the in-match Vote page offers the casual votes (next map, random map, round limit, overtime, ruleset, Instagib, ready all, coin toss) and Create Server sets the timeouts, the spectator lock and the idle timeout. | Casual team locks, a console forfeit, the intermission awards reel and next-map announcement, `mute`/`modifier`/`preset` votes once MP-18 and MP-14 land, Duel casual timeouts; Vulkan, dedicated, remote-client and real-input runs. |
+| MP-13 — Partial | One map database in the game module (`mapdb.txt` over discovered mapDefs): player bounds, modes, per-map settings applied at load and reverted after; the rotation, the player queue (`mymap`), the end-of-match pick (`mappick`), `si_nextMap`; votes, the Vote and Admin pages, the series pool, `PickMap` and the server card read it. Contract, core harness and a dedicated-server smoke with bots pass. | Create Server's catalogue and levelshot list (engine side, still its own mapDef filter) and its map-cycle field; a retained page for the queue and the pick (Create Server sets `g_mapRotation` and `g_mapQueue` since 20 November); a browser map filter; play by people; other platforms. |
+| MP-14 — Partial | One modifier layer latched with the game type on every peer: Instagib, Quad Hog, Vampiric Damage, Weapons Frenzy, ten single-weapon arenas, a powerup switch, self-damage, knockback and fall-damage percentages and a weapon respawn time; eleven built-in presets and server-authored `presets/<name>.cfg` behind an allow list; Create Server's Modifiers tab, the match title, the loading card and the browser's rows and details card show them; contract and scripted bot and remote-client runs pass. | Votes through MP-12's `callvote`; match-rules fields so a managed match's digest records them; Last Man Standing; a hog marker; Vulkan, dedicated-server and real-input passes for each modifier, and the percentages in play; the UI register's record of the Modifiers tab and its caption size. |
+| MP-15 — Partial | Crosshair options, hit marker and damage numbers, brightskins/outlines/rimlights, forced models, lagometer, speed and input displays, four layouts, awards. Landed 15 November: chat tokens (`#h #a #w #l #n`) expanded on the sender, with place names taken from the map's own landmarks; hit sounds by damage (`hud_hitSound`, two tone sets made from Quake 4's own hit sounds, armour variant kept); a weapon preference order (`ui_weaponOrder`) for pickups and the empty-weapon fallback; ammunition beside the crosshair and a crosshair-name option; team info sent to team mates, so the Competitive team list is right across the map and names where each player is; a server item-timer policy (`si_itemTimers`: nobody, spectators, everyone) enforced where the list is sent, with the timer list and the time of day in all four layouts; `si_maxBrightskin` and `si_forcedModels`. The cores have a native test, the wiring is pinned, and a two-client smoke passes on OpenGL and Vulkan. Landed 17 November: smart weapon switching after WORR's (`ui_autoSwitch` 0 never, 1 always, 2 smart and the default, with a one-time move of profiles on the old default `1`; core `MPSmartSwitchAllows` in `mp/WeaponOrder.h`, natively tested), a three-way Auto Weapon Switch row in both interfaces, a Last Weapon Controls row (`_impulse51`, now live in single player too) and Quake Live-informed default keys (`G` last weapon, `Mouse4` grappling hook). | A person judging smart switching in a live match; A person judging hit tones and tokens in play; (menu rows landed 20 November: the HUD options on Player Setup's HUD tab and the in-match Settings page's HUD section, Weapon Order's dialog on both PLAYER pages, and Item Timers, Highlight Limit and Allow Forced Models on Create Server); UI-11 register rows and visual-spec text for the timer list, crosshair ammunition and team locations; 4:3 captures; a team list outside the Competitive layout and in the stock interface; the empty-weapon fallback in a live match; team info and held-timer states in demo playback; cosmetic limits beyond the player's own game module; editor placement (UI-06). The frag line and match clock were already Quake 4's. |
+| MP-16 — Partial | Follow by slot or name with a named list; live auto-follow in five modes (killer, action, leader, powerup, flag) with manual override; first-person, third-person and chase follow views and a death camera; a free-camera speed setting; a casual caster view (`g_casterAccess`, `caster on`) with both sides' vitals; a typed live event stream on servers and clients (`g_matchEventStream`) with a sample overlay; a notice when spectator chat is kept from players. Casual spectators are neutral, a broadcaster who joins the game loses the role, and follow requests are no longer lost between frames. Three contracts and a two-client live smoke pass on OpenGL and Vulkan. | The `spectatorchat` vote (waits for MP-12's vote set, bit 22 reserved); a caster HUD panel of its own and the named list as a menu page (UI-11; Spectator Speed and Follow View are menu rows since 20 November); the three new camera modes in MVD playback; play by people with real input; other platforms; multi-POV and delay stay OPT-04. |
+| MP-17 — Not started | The managed roster restores team and score to a reconnecting player; per-weapon stats and awards within a match; schema-v2 reports in managed matches. | Identity decision and key-based implementation, reconnect restoration everywhere, profile and history, per-gametype rating, awards reel, casual exports; nothing uploaded. |
+| MP-18 — Partial | rcon2, the Admin page's kick/ban/switch, PBKDF2 referee, voice mute, `si_motd`. 22 November: bans by address and range with an expiry and a reason (`ban`, `unban`, `banlist`, a text `banlist.txt` that takes over Quake 4's binary one; the Admin page's Ban now bans), a text mute that follows the address (`mute`, `unmute`), the chat flood window (`g_chatFlood*`), the name policy (`g_reservedNames`), `net_serverMaxClientsPerAddress`, `status` with addresses and the NDJSON admin log; then the `mute` vote (`callvote mute`, `g_voteMuteMinutes`), graceful shutdown (`serverShutdown match|now|time|cancel`) and the engine's own `kick` in the log; then the match log (`g_matchLog`, the live event stream's events appended to `logs/match.ndjson`) and an atomic write of `banlist.txt`; then the admin role (`net_serverAdminPassword`, `admin`: the referee's challenge and response with a second password, then kick, mute and capped bans of connected players from the admin's own console, `g_adminMaxBanMinutes`). The core has a native test, the commands and call sites are pinned, and a dedicated-server smoke passes on Windows over loopback ([record](mp-moderation.md)). | Bans by identity and an identity in `status` (MP-17); a ban's reason and expiry on the Admin page, a mute row on the Vote page and a menu for admins; an admin login that survives a map change; Linux, macOS and a real remote address. |
+| MP-19 — Not started | Browser with favourites, filters, find player and tiles; LAN scan; the default master is id's host. | A discovery service the project controls with a list fallback, recent servers, region sorting; a fresh install on each platform finds a server. |
+| MP-20 — Not started | Stock Quake 4 physics; Classic double jump and hook; `pm_jumpheight`, `pm_slidevelocity` and `pm_powerslide` synced. | Retail 1.4.2 movement parity evidence on the stock maps at 30, 60 and 90 tics; an optional ProMode-style movement ruleset the bots use. |
+| MP-21 — Partial | Render v14 block container with keyframes, 64-bit files and `compressDemo`; MVD 1.3 records with CRCs and readers for 1.0 to 1.2; the update policy. | One container for every stream, `demoConvert`, the format registry, per-version golden fixtures, byte-identical cross-platform reads in CI. |
+| MP-22 — Not started | Server MVDs with markers, keyframes and auto-tracking; render demos record the local view; a deck with pause, speed, step, seek and follow. | Client-side recording on any server, autoaction, named list, reverse scrub, `timeDemo` for MVD, video and image export, thumbnails and metadata; the retail-demo decision. |
+| MP-23 — Partial | The render container packs its stream 4.78:1; joints are predicted (v12). | MVD compression and field encodings, 2D/sound/effect encodings, `demoStats`, budgets and targets met byte-exact. |
+| MP-24 — Partial | Native codec flips, truncations and hostile payloads; MVD cut points and recovery; damaged render files play on. | One fuzz corpus for every reader; MVD worker-thread, 64-bit and hours-long recordings; cheats-off, under-load, Vulkan/Linux/macOS/ARM64 recording and playback; cross-platform determinism; a listening check. |
+| MP-25 — Not started; staged plan 21 November | Survey: the server already runs networkless local clients (bots through `InitLocalClient`), and `Draw( clientNum )` and `renderView_t`'s viewport rectangle exist. One human local client, one command generator, one open gamepad, one listener and one active GUI; `src/mpgame/` asks who is local on about 730 lines; whole-target post passes; temporal history slotted only for VR eyes. | Decisions D1-D6 (remote transport, seat identity, stock-interface policy, listener model, keyboard seat, automated seats); then the stages: seats and input, listen-server seats, split views, HUD and menus, audio, remote servers, spectating and demos, cost and qualification. |
+| MP-26 — Not started | The multiplayer module compiles Quake 4's AI, AAS and monster classes; `idAI` and `idActor` write no snapshot state and no mode spawns monsters. | Monsters networked within MP-08's budget; a wave director with scaling, champions, themes and boss waves; spawn anchors and the map decision; crowd targeting and pursuit; lives, rallies and rewards; HUD, Create Server and localized text; demo playback; play by people together. |
 
 Completion substeps:
 
@@ -3946,6 +4740,11 @@ Completion substeps:
   outcomes, including interruption and slot reuse, rather than only command paths.
 - **Peer breadth:** retain current local results; reopen deferred WAN/architecture
   qualification only within selected scope and preserve explicit unsupported cases.
+- **Reference parity:** land the casual match flow, map pools, modifiers, HUD
+  options, live spectating, identity, moderation and discovery items in their
+  dependency order; each keeps casual defaults unchanged until enabled.
+- **Demo format:** one container and its registry first, then client recording
+  and compression, with the robustness fixtures carried through every change.
 
 ### MP task evidence and acceptance
 
@@ -4620,11 +5419,79 @@ Completion substeps:
   `mp_predicted_hitscan_state.py`. `mp_firing_view_capture.py` gained a
   rejoin step. It holds the respawn and rejoin bursts to same-frame matching,
   and it fails a new life's raise that is caught up or off the server's frame.
-  Open: under 80 ms ±20, the server's aim drifted from the client's in two of
-  four rejoin bursts, about a second after the join. One burst drifted 56°
-  over two shots. The other drifted 119°, with the server's fire four frames
-  behind, where snapshots were lost. The raise matched in every run, and no
-  respawn burst drifted.
+  Later on 13 November: [the server's aim after a client stall](mp-network-qualification.md#the-servers-aim-after-a-client-stall-13-november-2026)
+  no longer drifts. Two rejoin bursts under 80 ms ±20 had drifted because the
+  client's frame stalled about 200 ms at its first hit on a bot. Every retained
+  HUD, the first damage number's included, parsed the 8.4 MB HUD artwork again
+  on its first draw. A client sends no commands while its frame stalls, so the
+  server repeated its last one: its aim stood still, and after 25 repeats it
+  dropped the attack. The artwork now parses once a level, on a worker. The
+  local player builds its crosshair, hit marker and damage number views as it
+  spawns. Deliberate stalls then exposed a second defect. Each hitch over
+  100 ms under latency left the prediction controller's catch-up higher until
+  its clamp held it. From then on every command reached the server late, and
+  the server never fired again. The frame residual now joins the catch-up.
+  `mp_firing_view_capture.py` holds the rejoin's directions under latency too,
+  adds a hitch step before the respawn and fails a HUD view built mid-burst.
+  `mp_client_prediction_state.py` adds a hitch loop and two failing controls,
+  and `ui_hud_catalog_state.py` executes the catalog and the spawn precache
+  with 20 failing controls. Every rejoin burst in four impaired runs and on
+  loopback fell on the server's frames with its directions. Open: a respawn
+  snapshot that follows a snapshot jitter dropped still catches the new
+  weapon up, and a long client frame can still make a command late (both
+  fixed later the same day, below), so the impaired harness did not pass
+  dependably then.
+  Later on 13 November: [commands stay on time through long client frames](mp-network-qualification.md#commands-on-time-through-long-client-frames-13-november-2026).
+  The controller steps its target to the median of the server's
+  `aheadOfServer` report, which covers a client frame of about two tics. A
+  longer frame held its commands back until the server had run their frames,
+  and a client below 30 fps did that on every frame. Measured in the fixture
+  over 80 ms ±20, lateness starts at frames about 20 ms longer than a tic and
+  reaches 0.7 late commands per long frame at 56 ms and 3.0 at 96 ms.
+  Decision: a client-side margin from the client's own frame times
+  (`src/framework/async/PredictionMargin.h`, `net_clientPredictionMargin`,
+  default 1). The target gains the longest recent frame less the two tics the
+  median covers. Each long frame holds its own length for 10 s and then decays
+  at 4 ms a second, so one spike at a join does not hold a large margin while
+  milder long frames continue. A frame cut by the 100 ms `UpdateTime` clamp is
+  a hitch and is left out. The cost is extra server-side wait equal to the
+  margin while it lasts, for example 24 ms after 56 ms frames and 44 ms after
+  76 ms frames. Smooth clients pay nothing. Tracking the server's worst
+  `aheadOfServer` dips was rejected. Those samples sit on a 16 ms lattice
+  33 ms apart, so a floor that caught tails also added 13-16 ms to every clean
+  connection in the model, and it needed windup protection. A second defect
+  lost commands outright: a long frame's burst of one-command packets
+  reorders on a jittery link, and the channel discards the older ones. Each
+  packet of a burst now carries the whole burst. The server counts the frames
+  it runs on a repeated command (`com_showAsyncStats`), and
+  `mp_firing_view_capture.py` reports them (`late_commands`), the shooter's
+  frame-time tail and the margin's rises. `mp_client_prediction_state.py` adds
+  long-frame, slow-client, spike, random-tail and cost loops, a measurement
+  table and six failing controls (12 in all). Six interleaved impaired runs,
+  four with the margin and two without, all passed with every server shot on
+  the client's frame and direction. Long frames left 7 late frames over 253
+  frames of 36 ms or more with the margin. Without it they left 42 over 303,
+  counting two margin-off runs on intermediate builds. The ones left are each
+  first long frame of a new length and stalls past the clamp.
+  Later on 13 November: [a respawn read across a dropped snapshot](mp-network-qualification.md#a-respawn-read-across-a-dropped-snapshot-13-november-2026)
+  raises with the server's. Under 80 ms ±20 the shooter's channel loses a
+  snapshot whenever one client frame reads two at once and the jitter swaps
+  them: 6-16 single losses a minute on a quiet machine (0.3-0.9% of
+  snapshots), nearly one in ten on a busy one. Across such a loss the
+  spawn's knockback now places the server's raise, when the last snapshot
+  read is at most 96 ms old and so the knockback must be the spawn's; a
+  longer loss still catches up. The snapshot after a respawn names the
+  weapon `Init()` cleared, and read across a loss that no longer counts as a
+  missed weapon swap. `net_clientSnapshotDropProbe` (development) discards
+  every Nth snapshot, and `mp_firing_view_capture.py --drop-respawn-snapshot`
+  uses it to put every respawn behind one; every run now counts the
+  channel's losses. In four probe runs and two natural runs at 80 ms ±20,
+  five on a quiet machine kept every respawn and rejoin shot on the server's
+  frames with its directions, each raise exact; the control with the old rule
+  caught the weapon up (9 of 34 respawn shots on the frame). The sixth run,
+  on a busy machine, raised exactly but lost shots to stale commands, the long
+  client frame problem fixed in the same round (above). `mp_predicted_hitscan_state.py`
+  fails 42 single-reversal controls (nine new).
 - [ ] **MP-08 — P1, qualification and decision: network and content interoperability.**
   Qualify real cross-platform/architecture peers over IPv4 and IPv6, fragmentation/
   MTU/rate limits, congestion, high player counts, discovery and reconnect. Preserve
@@ -4635,7 +5502,7 @@ Completion substeps:
   distinct from cryptographic module verification or anti-cheat; standard builds
   do not enable direct asset downloading. Document clear rejection of unsupported
   protocols: retail 2.85 interoperability is a separate future scope decision,
-  not a version-number change to openQ4 2.41 or a prerequisite for retail assets.
+  not a version-number change to openQ4 2.42 or a prerequisite for retail assets.
   Progress, 18 October: fixed command-argument ownership during list growth and
   reload replay, which dropped the baseline client's `connect` command. The
   [retail ledger](retail-baseline-ledger.md#stage-two-connection-regression)
@@ -4763,6 +5630,58 @@ Completion substeps:
   bytes; IPv4 still cannot, because its channel fragments are 1,300 bytes
   ([evidence](mp-network-qualification.md#connection-replies-that-fit-one-packet-13-november-2026)).
   The physical-MTU row stays open.
+  Progress, 14 November: [netcode audit](mp-network-qualification.md#netcode-audit-14-november-2026).
+  A read of the channel, server, client, replication and prediction code,
+  each finding re-read against the source before it was changed. Fixed with
+  no change to the network format: a snapshot read between tics was drawn
+  without being replayed; a stall's queued snapshots wound the catch-up up;
+  unreadable server data left the map running with no connection; a client in
+  the game could be begun twice; user info and reliable game messages had no
+  budget; snapshots were paced on a millisecond boundary and fragments left one
+  a frame; a full reliable queue wedged the channel; entity ids broke after
+  524,288 spawns on one map load; broadcast sounds were aged against the
+  predicted clock; one missed snapshot hid a death or a hit. The three MP-07
+  branches of 13 November are merged with it. `network_channel_backlog_state.py`
+  executes the channel with six failing controls, and `network_security.py`
+  pins the rest. Measured on loopback: interpolated frames 50.2 to 60.0 a
+  second on a 60 fps client behind 40 ms, snapshots from a 24-30 mix to 30 a
+  second; the reconnect smoke, the 12-player fragmenting-path soak and the
+  impaired firing-view capture pass.
+  Progress, 15 November: the user chose one new network format for them, and
+  [protocol 2.42](mp-network-qualification.md#network-protocol-242-15-november-2026)
+  makes them: a keyed tag in every channel packet, a hit-confirm counter in
+  place of the one-snapshot bit, 16-bit velocity for other players with the
+  exact value for the owner, a 48-bit projectile launch direction, one-byte
+  snapshot tags, a command-slack report in the snapshot header (logged, not
+  steered by yet) and one fragment size for both address families. Older
+  openQ4 builds are refused like retail; 2.41 multiview demos still play.
+  Still open as decisions: predicting jump pads for the local player, a
+  per-address connection limit, a private salt for the hit-scan spread, and
+  carrying the snapshot base in the header.
+  Progress, 17 November: [multiplayer audit](mp-audit-2026-11-17.md#engine-network-layer).
+  Six fixes with no change to the network format: the 2.42 packet tag is
+  written unsigned (every tag with its top bit set logged a value-overflow
+  warning); an out-of-band bad-challenge notice or denial is obeyed only
+  during the handshake that draws it (one forged packet, or a late duplicate
+  `connect`, used to end an in-game session); `auth` and runt packets print
+  nothing outside developer mode; an rcon lockout is carried across a map
+  change instead of lasting the new map's length; a master lookup that failed
+  is tried again at each forced heartbeat instead of being reported as a
+  success; an oversize datagram no longer ends the frame's packet drain.
+  The network contracts pass with the changed lines. Left open: the global
+  challenge budget and IPv6 per-source keying, rcon limiter eviction, a
+  staged join burst, dropping a client that sends malformed packets, and
+  names containing byte 0xFF.
+  Second round, 17 November ([second round](mp-audit-2026-11-17.md#second-round)): all six closed.
+  By the owner's decision a `connect` that proves its challenge is no longer
+  charged to the reply budget, and rate limits key an IPv6 source on its /64.
+  An rcon entry holding failures is never evicted (a new source is refused
+  while every entry holds some), and its windows survive a map change. A join
+  sends the other clients' user info as the joiner's reliable queue frees
+  room. Eight unreadable packets in ten seconds drop a client, silently
+  unless `net_channelShowDrop` is set. Byte 255 is sent as `.`. Covered by
+  `network_security.py` and the channel fixtures; not run against a hostile
+  client or a full server.
 - [ ] **MP-09 — P1, implementation and qualification: bot combat strength.**
   Each skill level fights as [its description](mp-bots.md#what-each-skill-level-feels-like)
   says, and skill 5 threatens a strong player. Gates: on the plain skill curve,
@@ -4799,6 +5718,22 @@ Completion substeps:
   rules' buying mask now covers the four CTF modes, which had kept a buying
   CTF match in warmup. Remaining: hands-on play and the UI register's FLOW-010
   acceptance with a visual-spec record of the card's detail-column reasons.
+  Progress, 17 November ([audit](mp-audit-2026-11-17.md#gameplay)): a buy
+  from a bind or the buy card is no longer lost on a remote client (it went
+  through the event path that drops outside a new frame); the Chain Lightning
+  Mod chains in multiplayer, to opponents in play and never to its owner or
+  team mates; FC Armor Regen no longer ends with a burst of lost armour; the
+  Ammo Regen rune leaves a weapon arena's unlimited ammunition alone. None of
+  these was run in play. Still open: the Bounce Shot and Burst Fire
+  projectiles are single-player definitions with no physics sync, so a remote
+  client draws them flying straight; and Classic armour bought at 100 points
+  costs credits for nothing.
+  Second round, 17 November ([second round](mp-audit-2026-11-17.md#second-round)): both closed.
+  `projectile_hyperblaster_bounce1_mp` and `projectile_rocket_homing_mp` send
+  their physics with the weapons' multiplayer tuning, and a Classic armour
+  purchase that would add nothing is refused before it is charged (bots value
+  Classic armour by what it adds, MP-11). A remote-client capture of each mod
+  is still owed.
 - [ ] **MP-11 — P2, implementation and qualification: Classic multiplayer ruleset.**
   A Quake 2 inspired ruleset over the stock maps and weapons
   ([player guide](../user/classic-ruleset.md)), selected by `si_ruleset` and
@@ -4845,6 +5780,712 @@ Completion substeps:
   walkways give the hook nothing to hold, so it planned two rescues and made
   no pulls there.
 
+- [ ] **MP-12 — P1, implementation: casual match flow and voting parity.** Bring
+  to every server what exists today only inside a managed match, or not at all,
+  measured against Muff Mode, CPMA and Q4MAX
+  ([comparison](competitive-match-reference-audit.md#reference-comparison-against-quake-ii-rerelease-muff-mode-cpma-and-q4max-15-november-2026)).
+  Team timeouts and a technical pause on casual Duel, Team DM, CTF and round
+  servers through the managed `MatchTime()` primitive, with a per-side budget
+  and a resume countdown; captain and operator team locks; a spectator lock
+  (`g_spectatorLock`); pause on a player's disconnect (`g_pauseOnDisconnect`);
+  an inactivity policy that warns, moves to spectators and then drops, and
+  never fires in a paused match; an intermission that shows the final
+  scoreboard, an awards reel and the next map before the cycle advances; and a
+  forfeit from the console. One vote surface with the names Quake players type
+  (`callvote`/`cv`): `map`, `nextmap`, `restart`, `gametype`, `ruleset`,
+  `modifier`, `preset`, `timelimit`, `scorelimit`, `roundlimit`, `overtime`,
+  `shuffle`, `balance`, `cointoss`, `random`, `kick`, `mute`, `readyall` and
+  `timeout`, each a typed operation through the managed pipeline's validation,
+  with a pass percentage, a per-map vote limit, a spectator-vote policy and the
+  existing cooldown, each disableable from `si_voteFlags`. Casual behaviour is
+  unchanged until a server turns an option on. Gates: asset-free contracts for
+  every new operation and vote, a live smoke with three humans on OpenGL and
+  Vulkan (timeout, pause on disconnect, inactivity, intermission, each vote),
+  the Create Server and Match Control rows localized in every language, and the
+  [competitive matches guide](../user/competitive-matches.md) and
+  [server setup guide](../user/server-setup.md) updated.
+  Progress, 15 November: the first implementation round. Votes: `callvote`,
+  `cv` and `vote yes|no` reach the inherited packed vote, which gains
+  `nextmap`, `shuffle`, `balance`, `scorelimit` (the limit the mode scores
+  by), `roundlimit`, `ruleset q4|classic`, `instagib`, `overtime`,
+  `cointoss`, `random` (a map that supports the mode, drawn when the vote
+  passes) and `readyall` (only in a warmup that waits for ready players);
+  the flag word is a long on all three vote messages. `g_votePercent` (51,
+  the inherited majority) decides the pass, and a vote fails as soon as the
+  undecided could not carry it; `g_voteLimit` caps a connection's calls per
+  map; `si_spectatorVote` admits spectators, never bots. Timeouts: the
+  rules core no longer confines a timeout budget to managed matches, the
+  casual import takes `si_timeouts`/`si_timeoutLength` in team modes, an
+  active human on a side may call and end its own timeout through the
+  typed operation path (`timeout`, `timein`), the host, a referee or the
+  dedicated console may `pause`, a casual server announces the pause and
+  the resumption in the centre of the screen, and clients now move their
+  HUD clock origin with a frozen frame, which managed pauses needed too.
+  Policies, all off by default: `si_spectatorLock` (1 keeps spectators out
+  of live play, 2 keeps players in), `g_inactivity` (warn at half time, then
+  spectators, or a drop when the server has none; bots and paused play
+  never count) and `g_pauseOnDisconnect` (a technical pause with an expiry
+  when a playing human leaves a live team match; the abort check runs when
+  it ends). `mp_casual_match_flow_contract.py` pins all of it, the vote
+  security and electorate contracts and the player-targets fixture follow
+  the wider flag word, and `mp_casual_flow_smoke.py` plays it on a hidden
+  listen server: on 15 November (OpenGL, q4dm1, two paused bots) it passed all eleven checkpoints: a coin-toss vote, a team timeout that expired into the resume countdown and back to play, a second ended early by `timein`, a refused third with the server reason printed at the console, a `roundlimit 5` vote once the cooldown (game time, which the pauses hold) had passed, `si_spectatorLock 2` holding the host in play, and `g_inactivity` moving it to spectators, which ended the match as abandoned with no human left. Deferred to the next round: casual team locks
+  (locks are lobby-only and casual servers have no captains), the console
+  forfeit (it needs a side-consent transport), the intermission awards reel
+  and next-map announcement, the `mute` vote's row on the Vote page (the vote
+  itself landed with MP-18 on 22 November) and the
+  `modifier`/`preset`/`arena` votes (MP-14's layer) and MP-16's
+  `spectatorchat` vote (`si_voteFlags` bits from 20 are reserved for them), Duel
+  casual timeouts, and Vulkan, dedicated, remote-client and real-input runs.
+  Progress, 17 November ([audit](mp-audit-2026-11-17.md#match-flow-votes-and-pauses)):
+  nine defects fixed. The idle drop no longer deletes a player inside its own
+  think; a casual server keeps a limit changed by a vote, at the console or
+  by hosting again (the rules import laid the first values back at every map
+  start), and a joining client's own settings are left alone; a player who is
+  eliminated or on the scoreboard can vote; `si_spectatorLock` holds someone
+  who connects with `ui_autoJoin`; `g_pauseOnDisconnect` is one pause a side
+  a match, ends when the player is back, lets them back in under the lock and
+  ignores kicks and idle drops; the stock vote menu obeys `g_voteLimit` and
+  the next-map switch. The idle drop, the kept limit and the client's
+  settings were [run](mp-audit-2026-11-17.md#checked); the electorate, the
+  lock and the disconnect pause are covered by their contracts only.
+- [ ] **MP-13 — P2, implementation: map pools, rotation and the player queue.**
+  Replace the `si_mapCycle` string and `mapcycle.scriptcfg` with one structured
+  map database (Muff Mode `mapdb.json`, CPMA `map_cfgdir`): for each stock or
+  installed map, the modes it supports, its player-count bounds and an optional
+  per-map configuration applied at load and reverted at unload; maps discovered
+  rather than listed. A rotation that respects the bounds and the current
+  player count; a player queue (`mymap`, one entry a player, consumed at the
+  next change); an end-of-match pick from three candidates or a next-map vote;
+  and the series pool, the Create Server catalogue, the Vote and Admin pages,
+  the browser filters and the bots' map checks read the same database. Gates:
+  a contract that every menu, filter and vote enumerates the database and
+  nothing else; a dedicated-server rotation smoke over bounds, queue and pick
+  with bots; the [server setup guide](../user/server-setup.md) updated.
+  Progress, 15 November: the database and everything in the game module that
+  lists maps. `mpMapDatabase` (`src/mpgame/mp/MapDatabase.*`) is a bounded core
+  with no engine dependency: entries discovered from mapDefs (none listed),
+  gametype masks, player bounds (a mapDef's `minPlayers`/`maxPlayers`, else
+  two to four for tourney arenas and four or more for maps with no
+  free-for-all mode), rotation/vote/queue flags and up to sixteen settings a
+  map. The server's `mapdb.txt` (`g_mapDatabase`) overrides them and may list
+  the rotation; a file with an error is refused whole, by line. The rotation
+  (`g_mapRotation`: stay, in order, shuffled, or the legacy `g_mapCycle`
+  script) passes over maps outside their bounds and ignores the bounds rather
+  than stall; `si_mapCycle` remains the rotation's list. The queue (`mymap`,
+  one entry a player, `g_mapQueue`) is played first, then the end-of-match
+  pick from three candidates (`mappick`, `g_mapPick`), then the rotation. The
+  engine asks the game before it reads the server info for a map change
+  (`idGame::ValidateServerSettings`, unused until now), so a map's settings
+  are in force from its first frame and the previous map's are back; a map
+  may not set the map, gametype, pool, purity, slots, name or a password. A
+  casual session imports its rules from the settings once and mirrors them
+  back at every map start, which overwrote a map's own frag limit in the
+  first live run; the database now has that import repeated whenever it
+  changed a setting (`InvalidateCasualRulesImport`), and managed matches take
+  no per-map settings. The
+  server publishes `si_nextMap` and `si_mapPick`. Map votes (both forms), the
+  retained Vote and Admin pages, the stock map lists, the implicit series
+  pool, `PickMap`, the server card's next map and rotation and
+  `MultiplayerResolveMapDecl` read the database; nothing in `src/mpgame`
+  enumerates map decls outside it except the developer levelshot helper.
+  `GAME_RELIABLE_MESSAGE_MAPDB` carries the two player requests, flood-gated
+  to one a second. `mp_map_database_contract.py` pins all of it and executes
+  the core alone (tokens, bounds, rotation, shuffle, queue, pick, nineteen
+  malformed override files, a full database); `mp_map_rotation_smoke.py`
+  runs a pure dedicated server with two bots and one client through bounds,
+  per-map settings, a refused vote, the queue and the pick (44 checks, pass
+  on Windows x64)
+  ([release record](release-completion.md#one-list-of-maps-a-rotation-that-fits-the-server-a-map-queue-and-a-pick-15-november-2026)).
+  Bots have no per-map list to convert: the navmesh is built from collision
+  on any map. Remaining: the Create Server catalogue, its levelshot list and
+  its map-cycle field are engine code with their own mapDef filter
+  (`Session_menu.cpp`), and the gametype table they would need lives in the
+  game module; the queue and the pick are chat and console only, with no
+  retained page and no row in the UI register; the server card's wording in
+  the hash-bound menus specification still says `si_mapCycle`; the browser
+  has no map filter to convert; shuffle and the legacy script mode are
+  covered by the core harness and by reading, not by a live run; nobody has
+  played it, and only Windows x64 has run the smoke.
+  Progress, 17 November ([audit](mp-audit-2026-11-17.md#rulesets-the-map-database-presets-and-buying)):
+  the rotation, the prediction and the pick use the game type set for the
+  next map; a player who was a client and then hosts gets their `mapdb.txt`
+  on the first map; map votes ask the database, so a `modes` override counts;
+  the shuffle's recent window follows the rotation's size; a queued map is
+  not taken twice by a slow frame; a quit puts a map's own settings back
+  before the configuration is saved; a byte order mark no longer fails the
+  file. Covered by the map database contract, not by a run. Open: the
+  database's publish still does a full `rescanSI`, and `ServerAdvance` is not
+  gated for managed matches.
+  Second round, 17 November ([second round](mp-audit-2026-11-17.md#second-round)): both closed. The
+  database publishes its two keys with the new engine command `publishSI`,
+  and a managed match stays on its map at the end of its review instead of
+  having the rotation rewrite `si_map`. `mp_map_rotation_smoke.py` passes on
+  the build, the client reading the next map and the pick from the server info.
+- [ ] **MP-14 — P2, decision and implementation: rulesets, modifiers and presets.**
+  Muff Mode layers Instagib, Quad Hog, Vampiric Damage, Weapons Frenzy and
+  NadeFest over any mode and names 58 presets; CPMA composes modes from
+  `modes/*.cfg`. openQ4 has `si_instagib` over any mode, `si_ruleset` (stock or
+  Classic) and eight managed profiles. Define one modifier layer in the rules
+  core, each modifier a replicated flag with its own HUD and browser label:
+  Quad Hog (one quad, the carrier scores), Vampiric Damage, Weapons Frenzy
+  (fast respawns and regenerating ammo), a single-weapon arena family built
+  from Quake 4's own weapons, a Last Man Standing round mode on the Clan Arena
+  state, and self-damage, knockback and fall-damage scales with weapon-respawn
+  and powerup switches. Named presets (`si_preset`: a compiled table plus
+  `presets/<name>.cfg`) set gametype, ruleset, modifiers and limits atomically
+  at a match boundary, votable and selectable in Create Server. OPT-05 kept
+  factories and rulesets outside scope; MP-11 has since shipped a ruleset, so
+  this item records the decision in its place. Overload, Harvester, Domination
+  and Attack & Defend stay reserved under OPT-05. Gates: each modifier has a
+  contract, a bot run and a predicted remote-client run on OpenGL and Vulkan;
+  presets round-trip through vote, Create Server and `si_matchRules`; the
+  browser and join card show the active modifiers; a person plays each
+  modifier once with real input.
+  Progress, 15 November: the layer, the scales and the presets are built
+  ([reference](mp-modifiers.md), [player guide](../user/server-setup.md#modifiers-and-presets)).
+  Decision recorded there: modifiers are rows of one table latched in
+  `idMultiplayerGame::SetGameType` on every peer, never game types, and a
+  preset is allow-listed typed data that is parsed and never executed.
+  Instagib moved into the layer unchanged. New: Quad Hog (Deathmatch, one
+  server-spawned quad, only frags by or on its carrier score), Vampiric
+  Damage, Weapons Frenzy, ten weapon arenas, `si_powerups`, `si_selfDamage`,
+  `si_knockback`, `si_fallDamage`, `si_weaponRespawn`, `si_preset` with eleven
+  built-in presets and `presets/<name>.cfg`, the `modifier`, `weaponArena`,
+  `preset` and `listPresets` commands, `si_modifiers` for the browser, and
+  Create Server's Modifiers tab in twelve languages.
+  Evidence (Windows, OpenGL, hidden listen servers on stock maps with skill-4
+  bots, `mp_modifiers_smoke.py`): Quad Hog on `mp/q4dm1` spawned two quads, bots
+  took the quad five times, once from where the hog fell, and a quad nobody
+  reached was taken back after 20 s; of 23 frags the 12 by or on the hog scored,
+  and the final scores add up to those 12. Vampiric Team Deathmatch: 130 hits
+  healed their attacker for 975 health in all, none across a team, the highest
+  health was 166 of the 200 cap, and the map had no health pickup.
+  `preset rocketarena` restarted the match with all four players holding the
+  rocket launcher and gauntlet with unlimited ammo, no weapon, ammo or powerup
+  pickups and the stock health and armour; `si_instagib 1` set by hand cleared
+  `si_preset`; `preset standard` brought the stock pickups back; under Weapons
+  Frenzy an idle player's machinegun ammo went from 100 to 300; a preset file
+  with a forbidden setting was refused whole with its line number, and
+  `presets/friday.cfg` loaded as "Vampiric Team Deathmatch (Lightning Gun)".
+  `preset instactf` on `mp/q4ctf1` kept both flags, left no pickups and held its
+  capture limit of 8 through the restart. A second client joining a Vampiric
+  rocket arena without powerups, and one joining Quad Hog, latched the same
+  modifiers and title as the host, populated the same pickups, saw every
+  player's loadout and saw the Quad Damage on the hog; neither log reported an
+  entity disagreement. `mp_modifiers_contract.py` runs the shipped
+  `Modifiers.cpp` and `Presets.cpp` against doubles (the resolve rules, token
+  round trips over every combination, preset drift, preset files and the
+  commands), and `server_browser_contract.py` reads a modified server's reply,
+  hostile text included. In a capture of Create Server the Modifiers tab dimmed Quad Hog outside
+  Deathmatch; choosing Rocket Arena set `si_preset`, the arena, `si_powerups 0`
+  and both percentages and dimmed Weapons Frenzy, and Standard put them back;
+  the native retained-screens test passes its multiplayer pages with the tab's
+  checks. Not exercised in play: the three
+  percentages and `si_weaponRespawn` (contract only), Vulkan, a dedicated
+  server, the browser against a live modified server, and real input.
+  Remaining: `callvote modifier` and `callvote preset` (MP-12 owns the vote
+  surface and builds on this item's validators); match-rules fields for the
+  ruleset, modifiers and scales, so presets round-trip through
+  `si_matchRules`; Last Man Standing on the Clan Arena state; a scoreboard
+  marker for the hog; the Modifiers tab's caption size and its UI register
+  record; Vulkan and dedicated-server runs, the percentages in play, and a
+  person playing each modifier with real input.
+  Progress, 17 November ([audit](mp-audit-2026-11-17.md#rulesets-the-map-database-presets-and-buying)):
+  changing `si_ruleset` on a running map (a passed ruleset vote, `preset
+  classic`) hung the server in a restart loop; it now loads the map again
+  once, which was run. A preset whose game type the map cannot play moves to
+  a map that can, or is refused when none is installed.
+- [ ] **MP-15 — P2, implementation: competitive HUD and client options.** CPMA's
+  SuperHUD, Q4MAX's HUD scripts and Muff Mode's client commands set the
+  expectation. openQ4 already has crosshair size, colour, custom art, animation
+  and hit flash, the hit marker and damage numbers under `g_hitFeedback`,
+  brightskins with outlines and rimlights, forced models, the lagometer, the
+  speed and input displays, four HUD layouts and the stock awards. Add: chat
+  tokens expanded on the sender (`#h`, `#a`, `#w`, `#l`, `#n`: health, armour,
+  weapon and ammo, location, nearby teammates); hit sounds by damage bucket
+  from a selectable set, with the armour variant kept; a weapon preference
+  order for auto-switch and empty-weapon fallback; the ammo count beside the
+  crosshair; the target's name and status under the crosshair for teammates; a
+  team overlay with location names and the weapon carried (the Competitive
+  layout shows health and armour only); a server item-timer policy with a
+  third state that lets players see the timers; a frag line and match/local
+  clocks; and a cosmetic-parity policy for what a server may restrict
+  (brightskin intensity, forced models), enforced where the snapshot is
+  written. Element placement goes through the retained HUD and its editor
+  (UI-06), not a second scripting format. Gates: every element in the
+  Remastered, Minimal, Competitive and Classic layouts with register rows under
+  UI-11, captures on OpenGL and Vulkan at 4:3 and 16:9, localization, and a
+  person judging hit sounds and tokens in play.
+  *State, 15 November 2026:* the game side of every item above is in, with
+  the timer list, crosshair ammunition and time of day drawn in all four
+  layouts and team locations in the Competitive list
+  ([player guide](../user/multiplayer-client-options.md),
+  [record](release-completion.md#chat-tokens-hit-tones-a-weapon-order-item-timers-and-team-locations-mp-15-15-november-2026)).
+  Cosmetic limits are applied by each client's game module on the server's
+  instruction: a snapshot carries nothing cosmetic to withhold, so the
+  item-timer list and team info are what is enforced where the message is
+  written. The frag line and the match clock were already stock. Still open:
+  the human judgement, menu rows, register rows and spec text, 4:3 captures,
+  a team list outside Competitive, and editor placement under UI-06.
+  Progress, 17 November ([audit](mp-audit-2026-11-17.md#client-options-chat-and-spectating)):
+  item timers clear with the restart in place at a match's start and at each
+  round; `say_team` tokens are not expanded when the line will go to
+  everyone; a long `say` is cut instead of ending the client; a player cannot
+  be named `server`; the team list gives an eliminated player their own team
+  only. Contracts only; not run.
+  Second round, 17 November ([second round](mp-audit-2026-11-17.md#second-round)): item timers build
+  their list once a send.
+- [ ] **MP-16 — P2, implementation: live spectating and casting.** Give live
+  spectators what MVD playback already has: follow by name from a named list,
+  auto-follow of the killer, the leader, a powerup carrier or a flag carrier
+  with manual override, first- and third-person follow views and a chase camera
+  (also offered as the death camera), and a free-camera speed setting; a
+  casual broadcaster role (both teams' vitals and timers) without a managed
+  profile; a typed live event stream (the match journal's events as they
+  happen) for overlay tools; and a votable spectator chat policy
+  (`g_spectatorChat`, mute spectators). Multi-POV live views, delayed
+  broadcast and relay transport remain OPT-04 decisions. Gates: recipient
+  filtering holds for every new camera (byte-level checks as in MP-01), a live
+  smoke on OpenGL and Vulkan, the event stream consumed by a sample overlay in
+  `tools/`, and the [competitive matches guide](../user/competitive-matches.md)
+  updated.
+  Progress, 15 November: everything but the vote. *Follow:* `follow <name>`
+  resolves a name to a slot on the client (the wire still carries slot and
+  spawn id), `followlist` prints the list, and `follow auto <mode>` asks the
+  server to move the camera. The server keeps one chooser per spectator
+  (`mpDemoAutoTrack`, now shared with MVD playback and extended with leader,
+  powerup and flag modes) and offers it only players `CanSpectatorFollow`
+  allows that spectator that frame, so auto-follow reaches nobody a manual
+  choice could not; a manual choice, attack or jump hands the camera back.
+  *Views:* `g_spectatorFollowView` (first, third, chase), `g_chaseCameraRange`
+  and `g_chaseCameraHeight`, and `g_deathCamera`, are presentation on the
+  client: a following spectator's snapshot is built from the followed
+  player's position whichever view draws it. `ui_spectatorSpeed` (25 to 300
+  percent) travels in userinfo so the predicted free camera and the server's
+  agree. *Caster:* with `g_casterAccess 1` outside a managed match a
+  spectator takes the broadcaster's audience with `caster on`
+  (`ServerRequestCasterRole`, the operator path's own target rule); it is
+  withdrawn when the policy goes off, a managed match begins, the caster
+  joins the game or the slot changes hands. It adds no disclosure rule: the
+  grant is `MPMatchDisclosureBuildGrant`'s broadcaster branch, without item
+  timing outside managed matches (casual spectators, casters included, get
+  item timers from MP-15's `si_itemTimers`). The client shows the disclosed
+  team-vital rows in the match
+  panel. *Stream:* `g_matchEventStream 1` writes one JSON object a line to
+  `match-events/live.ndjson` ([reference](mp-live-event-stream.md)); the match
+  journal is managed-only and has no kill, flag or score events, so the
+  stream is built from scoreboard state on whichever end writes it, and
+  `tools/overlay/match_overlay.py` consumes it. *Chat:* a spectator whose
+  all-chat is kept from players (`g_spectatorChat 0`, live play) is told so,
+  once a minute at most. Three defects found on the way are fixed: a casual
+  spectator carried the side of their last `ui_team`, so in team modes they
+  could follow only that team; a broadcaster who joined a casual game stayed
+  an inactive broadcaster in the session and kept both sides' vitals while
+  playing; and a follow request made between frames was dropped whenever
+  the last prediction pass was a re-run (`idEntity::ClientSendRequestEvent`).
+  Evidence: `mp_match_spectator_follow_contract.py` (production follow,
+  auto-follow and caster request paths against the real disclosure policy),
+  `mp_spectator_casting_contract.py` (grant and every withdrawal against the
+  real session, eight failing controls), `mp_live_event_stream_contract.py`
+  (schema, overlay replay, ten failing controls), `mvd_navigation_contract.py`
+  (the new modes), and `mp_spectator_casting_smoke.py`: a host, three bots
+  and a remote spectator in a live Team DM match, read from both ends, on
+  OpenGL and Vulkan. Recipient filtering is checked on the wire there: the
+  remote client's accepted match view holds no vitals before the grant, four
+  after it and none after withdrawal, and every camera it holds is one the
+  server reports as allowed. Remaining: the `spectatorchat` vote, which
+  waits for MP-12's vote set (bit 22 is reserved for it); a caster HUD panel
+  and a menu page for the named list under UI-11 (the vitals reuse the
+  managed context panel's rows); the three new modes in MVD playback's
+  `demo_autoTrack`; real-input play; other platforms.
+  Progress, 17 November ([audit](mp-audit-2026-11-17.md#client-options-chat-and-spectating)):
+  an eliminated team member is no longer sent every opponent's position and
+  vitals, and can follow their own team mates (they could follow nobody); a
+  free camera with nobody to follow stays where it is instead of jumping to a
+  spawn point; team chat reaches the whole team and spectator-only chat only
+  those who chose to watch. Contracts only; the spectator smoke was not
+  re-run. Open: the chase and death cameras' clip trace.
+  Second round, 17 November ([second round](mp-audit-2026-11-17.md#second-round)): the chase and death
+  cameras clip their raised focus before pulling back, so a low ceiling no
+  longer holds the camera inside it. Not yet looked at by eye.
+- [ ] **MP-17 — P1, decision and implementation: player identity, persistence
+  and ranking.** `com_guid` is read-only and never written, so GUID bans do
+  nothing and no feature can recognise a returning player; the archived plan
+  rejected counterfeit identity from names or addresses. Decide and build an
+  opt-in identity: a client-generated key pair whose public key signs a server
+  challenge, no account and no network service, optionally bound to a Steam
+  identity under STEAM-02; the server stores a hash and a player can reset the
+  key. On it: reconnect restoration on every server (team, score, seat, Duel
+  queue place and, in round modes, the round's inventory; Muff Mode restores by
+  social id and offers `ghost <code>` as the fallback); working bans (MP-18); a
+  local player profile with match history; a per-gametype skill rating (Muff
+  Mode uses Elo with K 48 for a player's first 20 rated matches, then 32); an
+  awards reel and a `stats` command with accuracy at the end of any match;
+  casual-server match exports in the managed schema-v2 JSON plus a readable
+  summary and a catalogue; and an opt-in local ranking table on the server.
+  Nothing is uploaded. Gates: the key protocol reviewed against replay and
+  slot-reuse (the MP-01 identity guards), rating fixtures against a known
+  sequence, reconnect smokes across every mode, privacy notes in the
+  [server security guide](../user/server-security.md).
+- [ ] **MP-18 — P1, implementation: server administration and moderation.**
+  openQ4 has rcon2, the Admin page's kick, ban and team switch, the PBKDF2
+  referee, voice mute and `si_motd`; its bans are keyed to a GUID that is never
+  sent, and there is no address ban, text mute, flood control, inactivity
+  policy or admin log. Add: bans by identity (MP-17) and by address with prefix
+  lengths for IPv4 and IPv6, with expiry and reasons, migrating `banlist.txt`;
+  text-chat mute by slot and by vote; chat and command flood protection; the
+  per-address connection cap left open by the netcode audit; a name policy
+  (reserved names, length, control characters, a name already in use by a
+  connected player); a kick/ban log and an NDJSON match log for casual
+  servers; an admin role between referee and rcon for a listen host or a
+  trusted admin (Muff Mode `admin <password>`), using the match pipeline's
+  capabilities and never the file system; graceful shutdown (announce, finish
+  the match, stop); and `status` output that shows identity and address.
+  Gates: `network_security.py` pins the caps and policies, an asset-free
+  contract per command, a dedicated smoke over ban, mute, flood and shutdown,
+  and the [server security guide](../user/server-security.md) updated.
+  Progress, 22 November 2026: address and range bans with expiry and
+  reasons, the `banlist.txt` migration, the text mute by slot (kept by
+  address across a reconnect), the chat flood window, the per-address
+  connection limit (off by default, as the audit's decision stood), the name
+  policy, the kick/ban log and `status` with addresses are implemented;
+  `network_security.py` pins the caps, `mp_moderation.py` is the asset-free
+  contract for each command, `mp_moderation_smoke.py` covers ban, mute, flood
+  and the limit on a pure dedicated server (Windows, loopback), and the
+  guide is updated ([record](mp-moderation.md)). The same day: the mute vote
+  (the kick vote's target plus one flag, so the packed vote's layout is
+  unchanged), graceful shutdown (`serverShutdown`: announce, finish the
+  match or wait out a time, say goodbye, stop) with its smoke, and the
+  engine's own `kick` in the log through `net_serverLastDrop`, without a new
+  game-interface slot. Then the NDJSON match log (`g_matchLog`: the live
+  event stream's typed events appended on a server, one format for both)
+  and `banlist.txt` written through a staged file and one atomic replace.
+  Then the admin role, on the user's decision of what an admin may do: a
+  second password (`net_serverAdminPassword`) through the referee's challenge and
+  response, answered by its own authentication service; the grant belongs to
+  the connection and lasts one map; a logged-in admin's `gameKick`, `mute`,
+  `unmute` and `ban` travel as one typed request for a connected player, the
+  ban cut to `g_adminMaxBanMinutes`; lifting bans, addresses, ranges and
+  shutdown stay with the console and rcon; an admin who is watching is a
+  referee as well. `mp_moderation_smoke.py` covers it with a second loopback
+  address (104 checks). The admin passwords and the referee's
+  `g_refPassword` are private cvars declared in the engine, so none of them
+  reaches the console history or the log whichever game module is loaded.
+  Still open: identity bans and identity in `status` (MP-17), command flood
+  beyond the engine's existing reliable-message budget, the menu rows for a
+  ban's reason and for the mute vote, a menu for admins, an admin login that
+  survives a map change, and other platforms.
+- [ ] **MP-19 — P1, decision and implementation: server discovery.** `net_master0`
+  defaults to id's `q4master.idsoftware.com:27650`; the name resolves today,
+  but no openQ4 evidence shows it listing openQ4 servers and the project does
+  not control it. Decide and provide a discovery path the project controls: an
+  openQ4 master (heartbeat and query protocol documented, IPv4 and IPv6,
+  several masters, operator-run instances) with an HTTPS server-list fallback
+  the browser can read; the browser adds recent servers, region/ping sorting
+  and persistence; friends and recent-player lists stay local. Steam lobbies
+  remain STEAM/OPT-09. Gates: a fresh install on Windows, Linux and macOS lists
+  a test server from the Internet source; a master outage falls back and says
+  so; `server-setup.md` and `multiplayer-networking.md` updated.
+- [ ] **MP-20 — P1, qualification and implementation: movement parity and a
+  ProMode-style option.** Qualify openQ4's player movement against retail 1.4.2
+  on the stock multiplayer maps (strafe jumps, crouch slides, ramp and jump-pad
+  flights, stairs and the known trick jumps), frame-exact at `si_fps 30` and
+  bounded at 60 and 90 with HF-01's clocks, through `in_movementProbe` scripts
+  and the retail binary on the same inputs
+  (the [retail baseline ledger](retail-baseline-ledger.md) records the retail runs). Then an optional
+  movement ruleset in the MP-14 layer: air control, double jumps everywhere,
+  ramp-jump boost, faster weapon switches and an armour-system choice (CPMA's
+  CPM lineage), as `pm_` server cvars the bots read (MP-09). Gates: a recorded
+  parity table per map and tick rate with any divergence named and fixed or
+  accepted; the option's physics predicted on a remote client without
+  corrections; a person plays both rulesets with real input.
+- [ ] **MP-21 — P1, decision and implementation: one demo container and a
+  compatibility registry.** Two streams, two containers today: MVD 1.3 writes
+  CRC-checked records with no compression and its own index and keyframe
+  directory; render demos v14 write the `OQ4B` block container (long-range
+  matches and DEFLATE, a CRC per block, a timeline from headers alone, 64-bit
+  files; [design](multiview-demos.md#block-container-keyframes-and-large-files-v14-14-november-2026)).
+  Standardize on the block container for every stream (MVD, render and
+  MP-22's client network demo) with one header, trailer, timeline and keyframe
+  directory; one `demoConvert` that turns any readable historical file into the
+  current container without changing its playback, replacing `compressDemo`;
+  and one format registry document listing every version a release has
+  written with its reader status. Backward compatibility: every version a
+  shipped release wrote keeps its reader and golden fixtures (complete,
+  interrupted, truncated, corrupt, unknown optional, unknown required, older
+  and newer minor), forward compatibility by optional records, and the
+  [update policy](multiview-demos.md#update-policy) as written; MVD 1.0 to 1.3
+  stay readable. Cross-platform byte-identical reads of every fixture on
+  Windows, Linux, macOS and ARM64 in CI. MP-05 stays closed at its selected
+  scope. Gates: the registry, the fixtures in `tools/tests`, the converter
+  round-tripping each fixture, and a play-through of a converted file of each
+  kind on OpenGL and Vulkan.
+- [ ] **MP-22 — P1, implementation: the player's demo workflow.** A player who
+  is not hosting cannot record a match today; only the server writes an MVD,
+  and a render demo keeps the local view at ten times the size. Add
+  client-side recording on any server: a network demo (received snapshots and
+  the player's own commands) in the MP-21 container, started by `record`, by
+  autoaction (`ui_autoAction demo ss stats`, driven by the countdown-to-live
+  edge, stopped at the result) or by a server's `si_autoAction`, named by
+  `MPBuildMatchBasename`; playback from the recorded point of view with the
+  same deck as MVD and follow of what the recording carried. Complete the
+  deck: a named player list, reverse scrubbing from keyframes, frame-accurate
+  stepping, `timeDemo` for MVD and network demos (benchmark and determinism
+  checks the FPS items can use), video and image export (a PNG sequence with
+  WAV, optional pipe to an external encoder) in place of the unfinished AVI
+  path, generated thumbnails and library metadata (players, map, mode, result,
+  markers; searchable), and a content-mismatch message that names the pak.
+  Retail `.demo` and `.netdemo` files stay Legacy unless a reader is decided
+  here. Gates: a client records on a cheats-off dedicated server and plays it
+  back on OpenGL and Vulkan, the deck features each have a fixture, export
+  verified frame-exact against captures, and the
+  [demos guide](../user/multiview-demos.md) updated.
+- [ ] **MP-23 — P2, measured optimization: demo storage efficiency.** MVD is
+  written uncompressed; the render container reaches 4.78:1 on its stream and
+  the v12 joint predictor cut 24.5%. Budgets first: MVD bytes a minute for a
+  12-player CTF match and a Duel, render demo MB/s at 60 frames a second on a
+  busy and a quiet level, with a `demoStats` command reporting the split by
+  record category. Then MVD through the block codec; field encodings in the
+  snapshot (varint and zigzag deltas against the baseline as v12 does for
+  joints, packed PVS words); keyframe cost held under 2% of the file; render
+  demo 2D, sound and effect encodings (28%, 21% and 13% of the uncompressed
+  stream); window and anchor tuning; ratios compared with xz as the ceiling;
+  and the recording thread's CPU per block held so that recording adds no
+  measurable frame time (HF-02's budget). Targets: MVD at least 3:1 against
+  today's 1.3 bytes, render demos at most 0.5 MB/s on the busy level at 60
+  frames a second, both byte-exact against uncompressed playback. Gates: the
+  measurements recorded in [multiview demos](multiview-demos.md), the native
+  codec test extended to each encoding, and `compressDemo`/`demoConvert`
+  reproducing the ratios on the fixtures.
+  Noted 17 November: MVD snapshots are paced in milliseconds against the
+  16 ms game clock, which gives 15 a second where the default asks for 20.
+  Matching the request makes recordings about a third larger, so it is a
+  decision for this item ([audit](mp-audit-2026-11-17.md#engine-network-layer)).
+  Decided 17 November: record the 20 a second asked for. Snapshots are paced
+  on the frames' real times; recordings grow by about a third
+  ([second round](mp-audit-2026-11-17.md#second-round)).
+- [ ] **MP-24 — P1, qualification: demo robustness and platform breadth.** The
+  render container has native coverage of 416 header flips, 2,264 truncations
+  and hostile payloads; MVD has 2,032 cut points through `mvdRecover` and a
+  CRC per record. Close the gaps with one fuzz and mutation harness for every
+  reader (both containers, every record type, hostile lengths, duplicate and
+  out-of-order records, directories that lie about offsets) under time and
+  memory bounds: playback never crashes or fatals, always reports the offset,
+  and keeps a hostile-file corpus under `tools/tests`. Give MVD what render
+  demos have: worker-thread writing with at most half a second lost to a
+  crash, 64-bit files past 2 GiB (revisit the 1,024 MB default), and a real
+  hours-long recording of each kind. Qualify recording and playback on a
+  cheats-off dedicated server, under CPU load with no frame-time hitch
+  (measured), on Vulkan, Linux, macOS and ARM64 for both kinds, the same file
+  played on two platforms giving identical state checksums (the float-text and
+  FP-flag traps), and a person listening to a recorded demo once. Gates: the
+  harness in CI, the recordings and checksums recorded in
+  [multiview demos](multiview-demos.md), and the platform rows in the
+  [capability matrix](engine-capability-matrix.md).
+- [ ] **MP-25 — P2, implementation: multiplayer splitscreen for up to four
+  local players.** Multiplayer only; the single-player game, the Awakening
+  campaign and SP Arena gain no local players. Deliver a splitscreen that
+  plays as well as a single view, on a listen server, against bots, and
+  joining a remote or dedicated server.
+
+  **Where the source stands (survey, 21 November 2026).** Each point names
+  the single-view assumption a stage below removes.
+  - **Server:** `idAsyncServer` already runs clients that have no network
+    connection. Bots enter through `InitLocalClient( clientNum, true )` on an
+    `NA_BOT` channel and take commands from `ServerSetBotUserCommand`; the one
+    human local client (`localClientNum`) takes
+    `usercmdGen->GetDirectUsercmd()` in `LocalClientInput`. A second human on
+    a listen server is that bot path fed by a seat's own command source, so
+    it needs no protocol change.
+  - **Game module:** `idGame::Draw( clientNum )` and
+    `idMultiplayerGame::Draw( clientNum )` already draw for a named client,
+    but `src/mpgame/` asks who is local on nearly 580 lines through
+    `GetLocalPlayer()` and on 156 through `localClientNum` (62 in
+    `MultiplayerGame.cpp`, 28 in `Player.cpp`). Those lines cover HUD
+    updates, private sounds, the view weapon, hit feedback, item timers, team
+    info and prediction.
+  - **Remote client:** `idAsyncClient` holds one `clientNum`, one channel and
+    one prediction (`ClientPrediction( clientNum, ... )`). Each snapshot
+    carries one player's private state, built from that player's PVS.
+  - **Input:** one `idUsercmdGen`, one key-binding table and global
+    `in_*`/`m_*`/`joy_*` settings. The SDL3 backend keeps one open gamepad,
+    and PAD-01 opens every pad.
+  - **Renderer:** `renderView_t` already carries an `x, y, width, height`
+    viewport. Temporal history already has slots (`temporalHistorySlot`: 0,
+    or 1 for a VR right eye, VR-05). The post chain runs whole-target passes
+    (`RB_BeginFullscreenPostProcessPass`). Resolution scale, dynamic
+    resolution, auto-exposure and HF-03's late look each keep one view's
+    state.
+  - **Sound and menus:** the game places one listener per frame, and its
+    `listenerId` (entity number + 1) also gates `SCHANNEL_PRIVATE` sounds.
+    The session holds one active GUI (`guiActive`).
+
+  **Decisions, settled and recorded before stage 2 starts:**
+  - **D1, remote transport.** Recommended: one connection carries every
+    seat. The server sends one snapshot built from the union of the seats'
+    PVS, with a private block per seat, and each client packet carries every
+    seat's commands. This is a protocol bump with an MP-21 registry entry.
+    The alternative is one connection per seat. It needs no protocol change,
+    but the client would hold several snapshot streams of one world at
+    different frames. Price four seats against MP-08's packet budget either
+    way.
+  - **D2, seat identity.** Each seat is a full server client slot with its
+    own client number, user info, name, model, team and score. Seats count
+    against the server's player limit, and per-address limits count them
+    correctly. A server option refuses or caps guests. A guest's identity and
+    stats follow MP-17.
+  - **D3, interface.** Recommended: splitscreen runs on the retained
+    interface only, and the stock interface refuses it with a localized
+    notice. The alternative is a scaled stock HUD per viewport, accepted only
+    if a measured capture shows it readable.
+  - **D4, audio.** Recommended: for each emitter, the nearest seat's listener
+    sets spatialization and gain, so shared world sounds never double. The
+    alternative is summed listeners with gain limits.
+  - **D5, keyboard and mouse.** Keyboard and mouse together form one seat.
+    Steam Deck's built-in controls are one seat.
+  - **D6, automated seats.** Automated runs drive extra seats with bots and
+    cheat-gated, seat-addressed in-engine probes in the manner of
+    `in_movementProbe`. They never synthesize device input.
+
+  **Stages.** Each stage closes on its own exit evidence. Stages 1 to 5
+  deliver listen-server splitscreen without a protocol change; stage 6 adds
+  remote servers.
+  1. **Seats and input.** A seat table maps each seat to its device, profile
+     and client number. It uses PAD-01's every-pad layer (SDL3 instance ids),
+     with a press-a-button-to-join lobby that binds a device to a seat.
+     Hot-plug and reconnect keep the seat. Each seat has its own command
+     source (one `idUsercmdGen` state per seat). Bindings, sensitivity,
+     inversion, aim assist and rumble become per-seat profile namespaces over
+     the global settings. Guest profiles are saved with the host's, and
+     PAD-08's player LEDs show the seat. Exit: an asset-free contract for
+     assignment, hot-plug, reconnect and profile namespaces, and two virtual
+     pads in PAD-01's harness bound to two seats.
+  2. **Listen-server seats.** Extra seats join as local clients through the
+     bot path, and `LocalClientInput` fills each seat's command. Classify
+     every `GetLocalPlayer()` and `localClientNum` use in `src/mpgame/` as
+     per seat (view, HUD, private sounds, view weapon, hit feedback), any
+     local seat, or host only. Route the per-seat uses through a current-seat
+     context that `Draw` and the HUD set. Scoreboards, votes, chat and team
+     balance treat each seat as a player. Exit: a game-module contract over
+     the classified call sites, and two to four seats playing against bots
+     on a listen server. A debug seat switch shows each seat full screen in
+     turn.
+  3. **Split views.** Layouts are viewport rectangles, each with its own safe
+     area: full, two-way (horizontal or vertical, chosen by aspect and
+     resolution), three-way and a four-way grid. Field of view is corrected
+     for each viewport's aspect. Each seat has one render view with its own
+     subviews (mirrors, remote cameras), view weapon, view effects, and
+     damage and death views. Post passes stay inside the seat's rectangle on
+     OpenGL and Vulkan. Temporal history, motion vectors, auto-exposure and
+     dynamic resolution are kept per seat, by widening the history slot to
+     seat times eye. Late look runs per seat or is off in splitscreen.
+     Culling, shadow and light caches are shared across seats where it is
+     safe. Exit: a native test of per-viewport views and confined post
+     passes, captures of each layout at 16:9, 21:9 and 4:3 on both backends,
+     and each seat's image matching its full-screen capture within a stated
+     tolerance.
+  4. **HUD, menus and text.** The retained HUD is laid out per viewport at a
+     readable minimum scale: crosshair, ammunition, chat, centerprints, kill
+     feed, hit markers, item timers, and the follow and spectator panels. A
+     pause or settings menu belongs to the seat that opened it, while the
+     other seats keep playing. Each seat enters chat through PAD-05's
+     on-screen keyboard. The scoreboard and intermission are shared, and
+     notices go to their seat. Every new label is localized, and D3's
+     interface policy applies. Exit: UI register rows, captures for each
+     layout, and passing retained-document validators.
+  5. **Audio.** D4's listener model with per-seat private channels for the
+     announcer, hit tones and pickups. Voice chat is routed per seat. Exit:
+     a native test of listener choice and gain, and a listening check in the
+     human checklist entry.
+  6. **Remote and dedicated servers.** D1's transport with per-seat
+     prediction, rewind (MP-07) and private snapshot state, plus D2's guest
+     caps and identity. Exit: clients with two to four seats join a dedicated
+     server under MP-08's simulated impairment, with bandwidth recorded
+     against the budget. Single-seat clients and older demos are unaffected.
+  7. **Spectating and demos.** A seat can spectate or follow while the others
+     play. MVD and MP-22 client demos record each seat and play back one
+     viewport or the whole layout, with MP-24 fixtures for any new record.
+  8. **Cost and qualification.** Record per-layout frame-time budgets against
+     FPS-01 on the reference machine. Choose per-layout resolution scale and
+     effect presets so four seats hold the refresh class FPS-02 sets for the
+     active tier, measured, not assumed. Run on Windows, Linux and Steam
+     Deck. People play each layout with real controllers through a
+     [human qualification checklist](mp-human-qualification.md) entry.
+     Publish a splitscreen player guide in `docs/user/` and release notes.
+  Close MP-25 when every stage exit holds on one build. That build must pass
+  two-, three- and four-seat smokes against bots on a listen server and
+  joining a dedicated server, on OpenGL and Vulkan.
+- [ ] **MP-26 — P2, implementation: Horde, a co-operative wave mode against
+  Quake 4's Strogg.** Reference: Muff Mode's Horde for the Quake II Rerelease
+  (MMREX, `DarkMatter-Productions/MuffMode`: `mm_horde*`, the
+  configuration reference's Horde sections, the level design guide's spawn
+  anchors and `horde-nav-format-design.md`), adapted to Quake 4 rather than
+  copied. Today the multiplayer module compiles Quake 4's AI, AAS and monster
+  classes (`src/mpgame/ai/`, registered in `Class.cpp`), but `idAI` and
+  `idActor` write no snapshot state, so a client never sees a monster, and no
+  multiplayer mode spawns one. Deliver Horde as a new multiplayer mode in
+  `game_mp`, not a single-player co-op path:
+  - **Monsters on the wire:** decide and implement how a monster reaches a
+    client (snapshot state for position, animation, health, attachments,
+    effects and death; ragdolls and gibs as client-side presentation; monster
+    projectiles through the existing projectile path), within MP-08's packet
+    budget and a protocol bump that keeps older demos playable. Derive the
+    live-monster cap from a measured snapshot cost instead of a guess (Muff
+    Mode caps its alive count to keep client buffers from overflowing).
+    Monsters need lag compensation for hit-scan (MP-07's rewind) and stay out
+    of client prediction.
+  - **Wave director:** a point budget per wave that grows, then tapers past a
+    content peak; scaling by fighter count and map size; spawn pacing with
+    bursts and rests; an alive cap; unlock waves for each Strogg type with
+    featured first spawns; roster variety that widens over the run;
+    champions (health, damage and speed multipliers with a visible marker);
+    themed waves; scheduled boss waves from named profiles (Quake 4's large
+    Strogg: Gladiator, Heavy Hover Tank, Harvester, Network Guardian and the
+    like, chosen for what fits a multiplayer arena); optional wildcard waves
+    that reuse MP-14's modifier layer where they overlap; finite runs set by
+    the round limit and an endless run.
+  - **Where monsters come from:** typed spawn anchors (`info_horde_spawn`,
+    flying and boss variants) with wave range, weight, cooldown and an
+    optional class key, a minimum distance from fighters, and fallbacks to
+    player spawns; a decision, made here with a measured check, on whether
+    single-player maps can host Horde (their monster placements reused as
+    anchors, as Muff Mode does) or Horde stays on multiplayer maps and
+    community maps. Every map the mode lists has the AAS sizes its roster
+    needs; a map without them is refused or limited to the types it can
+    path, never run with monsters stuck in place.
+  - **AI for a crowd of players:** target choice spread across fighters
+    (load, threat, finishability and reachability), periodic retargeting,
+    pursuit that does not give up when sight is lost, stall recovery that
+    retargets and then relocates a stranded monster, medics and other
+    support roles kept, and per-frame budgets for path and reachability
+    queries.
+  - **Players, lives and rewards:** lives per wave, eliminated players
+    spectating until a rally (kills earn a team mate back with brief
+    protection) or the next wave; defeat when every fighter is down or the
+    server empties; drops from kills with richer drops from champions and
+    bosses; kill-streak momentum and a flawless-wave bonus; slower non-weapon
+    item respawns; powerup timers paused between waves; bots (MP-09) as
+    fighters that target monsters and survive waves.
+  - **Presentation and hosting:** a wave and remaining-monster readout and
+    end-of-wave notices in the retained HUD and the stock HUD, a marker on
+    the last few monsters, a Horde scoreboard and intermission, the mode in
+    Create Server with its options, localized strings for every new label,
+    and announcer lines. Horde is unranked (no MP-17 rating, no awards reel)
+    and gets its own MP-13 map-database entries and an MP-14 preset; the
+    managed competitive pipeline does not offer it.
+  - **Demos:** MVD and MP-22 client demos record and play back waves,
+    monsters and bosses, with MP-24 fixtures for the new records.
+  Gates: an asset-free contract for the director (budgets, unlocks, scaling,
+  boss schedule, endless taper) with fixed seeds; a native test of monster
+  snapshot encoding and the alive cap against MP-08's budget; a dedicated
+  smoke where bots clear a finite run and lose an endless one on two stock
+  maps, with a remote client seeing every monster, on OpenGL and Vulkan; a
+  measured frame-time and bandwidth record at the alive cap; MVD playback of
+  a boss wave; Windows and Linux runs; people playing a run together with
+  real input through a [human qualification checklist](mp-human-qualification.md)
+  entry; and a Horde section in a player guide and the server setup guide.
+
 ## Audio and voice
 
 Sources: [audio implementation and remaining limits](audio-modernization.md),
@@ -4855,9 +6496,10 @@ Sources: [audio implementation and remaining limits](audio-modernization.md),
 **Estimate: 80%; 0/7 tasks closed.** Open checkboxes here predominantly reflect
 qualification debt rather than missing core implementations. However, mobile
 memory bounds are substantive outstanding scope, not automatically satisfied by
-a listening pass. Subtitle coverage beyond the installed transcripts depends on
-caption packs, which openQ4 supports but does not ship; untranscribed speech is
-marked for players rather than counted as covered.
+a listening pass. Subtitles now cover nearly every campaign line from installed data
+(lip-sync transcripts, helmet-radio copies and shader script lines); caption
+packs, which openQ4 supports but does not ship, correct or translate them, and
+the non-verbal remainder is marked for players rather than counted as covered.
 
 | Task / state | Completed points and evidence | Remaining completion subpoints |
 | --- | --- | --- |
@@ -4867,7 +6509,7 @@ marked for players rather than counted as covered.
 | AUD-04 — Partial | Center routing, HRTF/stereo fallback, live layout changes and mod wet-send rolloff measured with loopback audio; real-device harness passes on real stereo endpoints, including a forced layout and a mid-line device switch. | Run `audio_surround_endpoint.py` on a real 5.1/7.1 endpoint and listen on speakers; preserve positional mix and stock zero-rolloff behavior. |
 | AUD-05 — Partial | Consent/PTT/capture pipeline, codec/transport/moderation and bounded playback pass multi-process Windows/Linux and clock/loss tests. | Physical microphone/capture hotplug, independent-machine clocks and OS/device breadth. Existing 1:59:29 run is not a two-hour pass; cancelled rerun is not silently reinstated. |
 | AUD-06 — Partial | Localized dialogue gain, complete installed-reference routing audit, extensive scripted-scene mute/save checks and a 42-map progression sweep with fights (1,052 kills, no mute leak) exist. | Ordered human play, including `walker` past the step where the probe player dies, and physical listening/device checks; retain effects/music separation. |
-| AUD-07 — Partial | Implementation complete: playback-driven captions, fallback/mapping policy, authored caption-pack declarations, an optional marker for untranscribed speech, a reading hold after a line ends, portrait overlap, real save/load checks and the fight-gated scene corpus (1,546 distinct lines across retained reports, no untranscribed cue). | Qualification only: ordered human play and physical stereo-HUD readability. Installed transcripts are English only and cover about seven lines in ten; the rest show the marker unless a caption pack supplies text. |
+| AUD-07 — Partial | Implementation complete: playback-driven captions, fallback/mapping policy, authored caption-pack declarations, an optional marker for untranscribed speech, a reading hold after a line ends, portrait overlap, real save/load checks and the fight-gated scene corpus (1,546 distinct lines across retained reports, no untranscribed cue). | Qualification only: ordered human play and physical stereo-HUD readability. Installed text is English only. Lines without a lip-sync transcript show their shader's script line, and helmet-radio copies their dry line's transcript (#221); only non-verbal sounds and multiplayer announcers show the marker unless a caption pack supplies text. |
 
 ### AUD task evidence and acceptance
 
@@ -5286,6 +6928,248 @@ marked for players rather than counted as covered.
   pass. Ordered human play and physical stereo-HUD placement remain the only
   open AUD-07 work.
   [Caption-pack evidence](audio-voice-evidence.md#caption-packs-untranscribed-speech-and-held-captions-13-november-2026).
+  November 17 (#221): the 13 November inventory missed two installed sources.
+  Every stock voice shader without lip-sync text carries its script line as its
+  description, and every one of the 692 helmet-radio `_h` copies replays a dry
+  recording that has a transcript. Lines without lip-sync text of their own now
+  take the dry transcript, then the cleaned script line (`source=script`),
+  after caption packs and installed text. 1,329 of the 1,340 campaign gaps,
+  including all 249 untranscribed radio lines, now show text; the eleven left
+  are screams, laughter and pain, and the 64 multiplayer announcers stay
+  uncaptioned.
+  [Script-line evidence](audio-voice-evidence.md#script-lines-and-helmet-radio-captions-17-november-2026).
+
+## Controller experience
+
+Sources: [input settings](../user/input-settings.md), [Steam Deck guide](../user/steam-deck.md),
+[Deck QA](steam-deck-qa.md), [input key matrix](input-key-matrix.md),
+[input routing](ui/input-routing.md), `src/sys/sdl3/sdl3_backend.cpp`,
+`src/framework/UsercmdGen.cpp`, `src/sys/sys_local.cpp` (rumble mixing) and
+`content/baseoq4/pak0/default.cfg`.
+
+Reviewed 21 November 2026 from the point of view of a player who uses only a
+controller. The SDL3 layer is broad: HIDAPI drivers for Xbox, PlayStation,
+Switch, Steam and Deck controllers, a stable `JOY1`-`JOY32` button mapping,
+hotplug, a radial dead zone with move and look curves, Southpaw, trigger
+hysteresis, the retained menus' full controller navigation, per-family button
+prompts with Confirm/Back swapping, the weapon and quick-chat wheels, motor
+rumble with strength and low-battery caps, gyro and touchpad input, the Steam
+Deck profile and a "Controller disconnected" notice in the menus. What it lacks
+is mostly what makes a pad feel first-class in a modern shooter: the right
+controller taking charge, stick aim that reaches full speed and turns quickly,
+assistance, gyro that does not borrow the mouse settings, typing without a
+keyboard, a complete default layout and setup tools, and evidence from real
+controllers. Every item honors five rules:
+
+1. **Mouse and keyboard unchanged.** Nothing here changes mouse or keyboard
+   input, their settings or their bindings.
+2. **Existing profiles keep their feel.** New defaults reach fresh profiles
+   only. Archived values and binds are never rewritten except by an explicit
+   preset, reset or a migration that recognizes untouched shipped values.
+3. **One look path.** The usercmd and the HF-03 late-look presentation use one
+   stick and gyro transform, so the drawn view never disagrees with the aim.
+4. **Contained and localized.** SDL3 stays the platform layer and game modules
+   see input only through usercmds and the engine interface. New text uses
+   `#str_*` entries in every language table; new rows follow the
+   [UI visual design](ui-visual-design.md) and the settings-row checklist, and
+   appear in the stock menus wherever those already have the setting's page.
+5. **Asset-free tests first.** SDL3 virtual joysticks (`SDL_AttachVirtualJoystick`,
+   with sensors and touchpads) drive contracts and gameplay harnesses without
+   hardware; physical acceptance is PAD-09 and is never inferred from them.
+
+### PAD completion checkpoints
+
+**Estimate: 35%; 0/10 tasks closed.** The device layer, menus and prompts are
+substantial, working implementation; the open tasks are missing player-facing
+behavior plus physical qualification, and PAD-10 is optional.
+
+| Task / state | Completed points and evidence | Remaining completion subpoints |
+| --- | --- | --- |
+| PAD-01 — Partial | Hotplug, gamepads preferred over plain joysticks, held state released on disconnect, the menus' persistent disconnect notice and `listControllers`. | Every pad open with the active one chosen by use, a device choice, pause on loss in single-player gameplay, a HUD notice in multiplayer and low-battery notices. |
+| PAD-02 — Partial | Radial inner dead zone, move and look curves, Southpaw, invert, zoom scaling and the wheel's own sensitivity. | Outer and per-stick dead zones, separate horizontal and vertical speed in degrees per second, turn boost, walk-independent turning, presets and a shared usercmd/late-look transform. |
+| PAD-03 — Not started | Raven's Xbox assistance exists in source but compiles only for `_XENON`/`_XBOX`. | Decision on forms and inputs, single-player assistance including world-GUI controls, and a multiplayer server policy. |
+| PAD-04 — Partial | Gyro reaches play as mouse counts with a dead zone, axis choice, inversion and the Deck profile's values. | Own sensitivity in real-world units, turning spaces, calibration, activation and ratchet, smoothing and menu rows. |
+| PAD-05 — Not started | Text fields accept a system on-screen keyboard where SDL shows one (Deck through Steam, Android, touch devices). | A retained on-screen keyboard for every text field when no system keyboard exists. |
+| PAD-06 — Partial | Two controller buttons per action, family glyphs on the Controls page and the Controller tab under Controls (#220). | Controller reach for every multiplayer and save action, layout presets, separate resets and menu rows for console-only settings. |
+| PAD-07 — Not started | Console `listControllers`; Android setup has a live look-speed test. | A desktop test and setup panel, first-connection guidance and a Steam Input hint. |
+| PAD-08 — Partial | Motor rumble from screen-shaking sounds plus (development tree, #244) per-shot pulses, held-weapon hum and damage thumps. | Trigger motors, DualSense adaptive triggers, lightbar and player LEDs, directional damage and per-feature switches. |
+| PAD-09 — Not started | The [Deck QA checklist](steam-deck-qa.md) lists Deck items; no physical controller run is recorded. | One controller checklist run per family and platform through menus, SP and MP play. |
+| PAD-10 — Not started (optional) | None. | Decide flick stick, co-pilot and HD haptics before any implementation. |
+
+### PAD task evidence and acceptance
+
+- [ ] **PAD-01 — P1, implementation: the controller in your hands is the one in
+  charge.** Today `SDL3_OpenFirstController` opens the first gamepad, and a
+  gamepad that connects while one is open is ignored until the first is
+  removed; only a plain joystick yields to a new gamepad. A Steam Deck with an
+  external pad, a wired and a Bluetooth pad, or a remapper (Steam Input,
+  DS4Windows, reWASD) presenting a virtual pad beside the physical one can leave
+  the wrong device active, so the player's presses do nothing or the prompts
+  show the wrong buttons, and turning `in_joystick` off and on is the only way
+  out. Deliver: open every gamepad and make the active one the last to press a
+  button or move a stick past its dead zone; prompts, the glyph family,
+  Confirm/Back, rumble, gyro, touchpad and battery follow it, and the outgoing
+  device's held buttons and axes release on handover. Add an archived device
+  choice (Automatic, or a saved device chosen from the connected list) as a
+  Controller row, and list every device in `listControllers` with the active
+  one marked. This device layer is the one MP-25's seats build on, not a
+  second implementation. When the active controller goes away during
+  single-player gameplay and no other controller takes over, open the pause
+  menu with the existing notice; reconnecting never resumes play by itself.
+  In multiplayer, show the notice on the HUD and do not pause. Show one notice
+  when the active controller's battery reaches the low-battery threshold
+  (SDL's battery events) and another when it starts charging. Gates: a virtual
+  joystick contract with two pads (connect, use-to-switch, release on handover,
+  loss of the inactive and the active pad, reconnect keeping the choice); an SP
+  gameplay harness pausing on loss; an MP HUD notice capture; a battery notice
+  from the virtual device's power state; physical runs under PAD-09.
+- [ ] **PAD-02 — P1, implementation: stick aim that reaches full speed and
+  turns quickly.** Today both sticks share one radial inner dead zone (`0.18`)
+  with no outer dead zone, so a worn stick that never reports full deflection
+  never reaches full speed. One look sensitivity covers both axes. Full-stick
+  turning is `in_yawspeed` × Look Sensitivity × the run scale, about 158°/s with
+  defaults and always-run, and clicking the stick to walk drops it to about
+  105°/s because the run state (`in_anglespeedkey`) scales stick turning as it
+  does the keyboard turn keys. Without turn acceleration a 180° turn takes more
+  than a second. Deliver: inner and outer dead zones per stick (radial, with an
+  axial option for movement); horizontal and vertical look speed shown in
+  degrees per second; an optional turn boost that adds yaw after the stick
+  holds near full deflection for a short ramp, off while zoomed; stick turning
+  independent of walk and run (the keyboard turn keys keep retail scaling); and
+  response presets (Classic, today's values; Precise; Dynamic) that set curve,
+  dead zones and boost together and show Custom after any edit. Zoom scaling
+  (`pm_zoomedSlow`) and the wheels' routing stay. `JoystickMove` and the late-look
+  path in `UsercmdGen.cpp` repeat the same look arithmetic today; replace both
+  with one function. Classic stays for existing profiles; whether fresh profiles
+  get another preset is decided after a human feel review. Gates: asset-free
+  transform tests (dead zones, outer clamp, boost ramp, walk independence,
+  late look equal to the usercmd); a virtual-joystick turn-rate measurement in
+  SP gameplay; a feel review on two controller families.
+- [ ] **PAD-03 — P1, decision and implementation: aim assistance for
+  controllers.** Raven's Xbox assistance (`pm_AimAssist*`: a target frustum,
+  turn slowdown over an enemy and a muzzle bend) compiles only under
+  `_XENON`/`_XBOX`, so PC controller players have none, while the archived
+  `pm_AimAssist` (default `2`) does nothing. Decide first: reuse or replace that
+  code; which forms (slowdown near a target, light pull while the stick moves,
+  never a snap to the target); which inputs receive it (sticks; gyro off by
+  default; never the mouse); how the input source reaches the game so saves,
+  demos and the server see the same decision (a usercmd flag is a protocol and
+  demo change under MP-08 and MP-21); and the multiplayer policy. Deliver in
+  single-player and SP Arena: Off, Low, Standard and High on the Controller
+  tab; applied to live enemies in range and in sight, never allies, corpses or
+  scripted actors; and slowdown over interactive world-GUI controls while the
+  crosshair is the cursor, for Quake 4's terminals and lift panels. In
+  multiplayer: a server setting (off, or allowed up to a cap), off in the
+  competitive rulesets, shown in the server details and the browser, and
+  unaffected bots. Gates: the recorded decision; game-side contracts (no effect
+  from mouse or gyro, strength bounds, nothing through walls); campaign and
+  Arena runs with a controller harness; the server cap replicated and enforced;
+  existing demos playing back unchanged.
+- [ ] **PAD-04 — P2, implementation: gyro aiming on its own terms.** Today gyro
+  motion becomes mouse counts and joins the mouse path, so Mouse Sensitivity,
+  Mouse CPI, Smooth Mouse, View Filter and mouse acceleration all change gyro
+  aim. It reads one sensor axis for turning (local yaw, which feels wrong when
+  the controller is tilted), has no calibration for controllers SDL does not
+  calibrate, and cannot be paused (ratchet) or limited to zooming. Inversion and
+  axes are console-only, and gyro does not move the menu pointer. Deliver: gyro
+  input into the shared look transform with its own sensitivity in real-world
+  terms (degrees of view per degree of turn, optionally separate vertically),
+  independent of every mouse setting; Yaw, Roll and Player Space turning; a
+  hold-still calibration stored per controller, with slow bias correction at
+  rest; activation choices (always; off while a bound button is held, or on
+  only while held; while zoomed) and a `_gyro` binding; small-motion smoothing
+  and tightening below a threshold; rows for all of it; and an optional gyro
+  menu pointer. Migrate the Deck profile's values to the new units only where
+  they are still the shipped ones. Gates: sensor traces replayed through SDL
+  virtual sensors giving the expected view change while the mouse settings vary;
+  calibration removing an injected bias; activation and ratchet tests; review on
+  DualSense, Switch Pro and Deck.
+- [ ] **PAD-05 — P1, implementation: typing with only a controller.** Text
+  fields (save names, player name, chat, the server address, password and
+  filter, Create Server's name, the console) take text only from a keyboard or
+  a system keyboard where SDL shows one: Deck game mode through Steam, Android
+  and touch tablets. A desktop player on a couch, or any non-Steam install,
+  cannot name a save or join a password-protected server. STEAM-05 covers
+  Steam's keyboard and waits on STEAM-01. Deliver: a retained on-screen keyboard
+  (vector art to the UI specification, controller and touch operation, layouts
+  covering every shipped language's characters, shift, accents and symbols,
+  with face-button shortcuts for backspace and space), shown when a text field
+  takes focus by controller and `SDL_HasScreenKeyboardSupport` reports no
+  system keyboard; and field defaults that save typing (a prefilled save name,
+  recent server addresses). STEAM-05 later prefers Steam's keyboard where it
+  reaches it. The stock interface either uses the same keyboard or is
+  documented as keyboard-only. Gates: UI register rows; a harness naming a
+  save, setting a player name and joining a password-protected local server
+  with controller events only; captures in each shipped language; Deck game
+  mode still showing Steam's keyboard.
+- [ ] **PAD-06 — P1, implementation: a complete layout and settings.** Today the
+  default controller layout gives multiplayer Vote Yes and No, Ready, chat, team
+  chat, voice chat, the buy menu, spectating and quick save and load no button
+  (they sit on `F1`-`F9`, `T`, `Y` and `B`), so the vote notice and Ready prompt
+  name keys a pad player cannot press. Scores and objectives take three inputs
+  (View, D-pad up and the touchpad), and D-pad right selects the previous weapon.
+  Toggle Crouch, Toggle Run, Always Run, Move Curve and the gyro inversion and
+  axes are console settings only, and Load Defaults resets keyboard and
+  controller bindings together. Deliver: context actions that put those
+  commands on the controller without spending buttons permanently (for example
+  the D-pad votes while a vote is open, Ready and Spectate on the held
+  scoreboard, and voice chat on a free input in multiplayer), with prompts
+  naming those buttons; a decision on D-pad weapon direction for fresh
+  profiles; layout presets on the Controller tab (Classic, today's layout, and
+  at least one bumper-jump and one one-handed accessibility layout), applied
+  only when chosen; Reset Controller and Reset Keyboard and Mouse beside Load
+  Defaults; and rows for the console-only settings above, with hold or toggle
+  choices for zoom, crouch and run. Gates: fresh-profile binding contracts;
+  existing configs left untouched; votes, Ready, buying, chat and quick
+  save/load reached with controller events in SP and MP harnesses; localized
+  rows in every shipped language.
+- [ ] **PAD-07 — P2, implementation: controller setup and test panel.** Add a
+  Test panel to Controls > Controller: both sticks with their dead zones and
+  outer limits drawn, trigger travel against Trigger Press, buttons lit as the
+  active family's glyphs, the gyro trace and calibration state, a rumble test
+  for each motor present, battery and connection, matching the Android setup's
+  live look-speed test. The first connection of a controller family shows a
+  one-time notice naming Prompt Style and Swap Confirm and Back. When SDL
+  reports a Steam Input virtual pad (`SDL_GetGamepadSteamHandle`) and the gyro
+  or touchpad is not reaching the game, say so and point to the Steam Deck
+  guide. Gates: UI register rows; virtual-joystick state reaching the panel;
+  captures of each family's glyph set.
+- [ ] **PAD-08 — P2, implementation: haptics and lights.** Motor rumble comes
+  from screen-shaking sounds plus, in the development tree, per-shot pulses,
+  the lightning gun and gauntlet hum and damage thumps (#244), mixed in
+  `sys_local.cpp` under the Rumble, strength and low-battery settings. Add, where
+  SDL reports the capability: Xbox trigger motors (`SDL_RumbleGamepadTriggers`)
+  for firing; DualSense adaptive trigger resistance per weapon through
+  `SDL_SendGamepadEffect`; lightbar or LED colour (team colour in multiplayer,
+  a health or fixed colour in single-player, `SDL_SetGamepadLED`); player-number
+  LEDs (`SDL_SetGamepadPlayerIndex`, shared with MP-25's seats); and left/right
+  motor balance from the direction of damage. Each has its own switch under the
+  existing Rumble master; menus, pause, suspend and loss stop everything.
+  Gates: capability-gated contracts (devices without the feature unchanged); a
+  virtual device receiving the expected calls; the #244 reporter's retest on an
+  Elite Series 2; physical DualSense and Xbox review under PAD-09.
+- [ ] **PAD-09 — P1, qualification: controller families on real hardware.**
+  Write one controller checklist in `docs/dev/` that UI-02, the platform signoffs,
+  AND-02 and the multiplayer human checks cite instead of repeating. Families:
+  Xbox Series and One (USB, Bluetooth, wireless adapter) and Elite paddles,
+  DualShock 4, DualSense and Edge, Switch Pro and a Joy-Con pair, a generic
+  XInput pad, Steam Deck controls, a Steam Input virtual pad and one flight
+  stick on the raw-joystick path. Platforms: Windows x64, Linux x64, Deck game
+  and desktop modes, and the macOS preview. For each: detection, hotplug and
+  handover, prompts and Confirm/Back, menus with `ui_retained 1` and `0`,
+  rumble, triggers and lights, gyro and touchpad, and battery; then SP play
+  through combat, a hovertank and a walker section, world terminals, the weapon
+  wheel and naming a save, an MP match with voting, Ready, chat, buying and the
+  quick-chat wheel, and SP Arena. Bind each record to its build per GOV-03.
+  Close when each first-class platform has a recorded pass for the Xbox,
+  PlayStation and Nintendo or Deck families and every failure links to an
+  issue or task.
+- [ ] **PAD-10 — P3, decision: advanced and assistive input.** Decide whether to
+  offer flick stick (the right stick points the view's direction, then turns
+  with rotation), co-pilot play (two controllers driving one player, for
+  assisted play) and HD haptics on DualSense and Switch controllers, each with
+  its dependencies on PAD-02, PAD-04 and PAD-08. No implementation is credited
+  before the decision.
 
 ## Desktop platforms and packaging
 
@@ -5344,11 +7228,13 @@ remain narrower than final-package physical-device signoff.
 
 ### PKG completion checkpoints
 
-**Estimate: 85%; 4/6 tasks closed (6 November 2026).** PKG-01 to PKG-04 are
+**Estimate: 92%; 4/6 tasks closed (16 November 2026).** PKG-01 to PKG-04 are
 implemented and proven on local candidates; their release-workflow steps first
-run with the next release. PKG-05 needs that release's measurements; PKG-06 is
-decided as a planned updater not yet started. Evidence:
-[implementation status](content-pack-distribution.md#implementation-status-6-november-2026).
+run with the next release. PKG-05 needs that release's measurements; PKG-06's
+updater is implemented (#227), its key generated and the signing secret set;
+it waits for an in-place update between two signed releases. Evidence:
+[implementation status](content-pack-distribution.md#implementation-status-6-november-2026),
+[updater](content-pack-distribution.md#implementation-16-november-2026).
 
 | Task / state | Completed points and evidence | Remaining completion subpoints |
 | --- | --- | --- |
@@ -5357,7 +7243,7 @@ decided as a planned updater not yet started. Evidence:
 | PKG-03 — Complete | Software DXT decode for renderers without S3TC; 51/51 packs accepted with every area resident on GL, GL software decode and Vulkan; atlases and `core2` metadata trimmed (pak1 267.5 → 96.4 MB); `waste` re-baked; loadscreen format decided: keep TGA + DDS. | None. |
 | PKG-04 — Complete | Content generations, overlays pak3–pak9 rebuilt from changed files with the base kept byte-identical from the generation's blobs, size budget, generation bump folding; one-file fix shipped as a verified 153 KB overlay. | None. |
 | PKG-05 — Implemented, measurement open | Installer downloads only missing or different bulk packs, SHA-256 and release URL compiled in; AppImages embed `gh-releases-zsync` information and publish `.zsync`; itch.io declined. | Measure update downloads for each channel on the next release (maintainer decision, 6 November). |
-| PKG-06 — Decided: plan an updater; optional P3 | Constraints recorded: signed manifest, compiled release URL, platform HTTPS client, helper-process replacement, per-user installs, Sparkle for macOS, whole-APK Android. | Implement the updater under those constraints. |
+| PKG-06 — Implemented, first in-place update open | In-game updater under the recorded constraints (#227): Ed25519-signed `openq4-update.json` with the key compiled in, compiled release URL, WinHTTP / system libcurl, staged `.update/` swapped by `openQ4-updater` after exit with backup and rollback, per-user installs only; macOS, AppImage, Flatpak, Snap, Android and development builds get the release page. Native, helper and manifest-tool tests. | Key generated and `OPENQ4_UPDATE_SIGNING_KEY` set (16 November). Update the first signed release in place to the next one on Windows and Linux (only builds carrying the key trust it). |
 
 ### PKG task evidence and acceptance
 
@@ -5408,8 +7294,15 @@ decided as a planned updater not yet started. Evidence:
   6 November 2026: plan an in-game updater, built under the recorded
   constraints (signed manifest and compiled release URL, platform HTTPS client,
   helper-process replacement, per-user installs, Sparkle deltas on macOS,
-  whole-APK Android). Bulk sources stay in Git with this decision. Remaining:
-  the updater implementation.
+  whole-APK Android). Bulk sources stay in Git with this decision. Implemented
+  16 November 2026 for #227 ([design](content-pack-distribution.md#implementation-16-november-2026)):
+  the Updates button and a startup check in release builds read the latest
+  release's signed manifest; Windows and Linux installs download, verify, stage
+  and hand over to `openQ4-updater`, which swaps the files after the game exits
+  and restarts it. The key was generated and its workflow secret set on
+  16 November. Remaining exit: updating the first signed release in place to
+  the next one on Windows and Linux, since only builds carrying the key trust
+  its signatures.
 
 ## Steam integration
 
@@ -5859,9 +7752,9 @@ do not establish an accepted delivery scope for these ambitions. To advance one:
 | --- | --- |
 | OPT-01 | Higher authoritative simulation rates: separate physics/script/prediction/demo/content design after HF-01 through HF-07; do not change tick rate to claim higher FPS. |
 | OPT-02 | GPU skinning promotion for animation-heavy content: batch GL dispatches/persist source buffers and prove benefit. Current stock workloads did not justify default promotion. |
-| OPT-03 | True HDR10/scRGB output, sparse/virtual textures, broad GPU-driven/async-compute work, background shader compilation, shadowed light-injected volumetrics and world-space GI: require measured need, target content/hardware and classic rollback. |
-| OPT-04 | Live relay/delayed broadcast, multi-POV/multi-window audio, compression/export, persistent competitive identity/web/brackets: separate security, capacity, backpressure and reconnect designs. Forced client screenshots remain rejected. |
-| OPT-05 | Overload/Harvester/Domination/Attack and Defend: keep unavailable until authoritative objectives/scoring, networking, bots and UI exist. Race/factories/rulesets remain outside accepted current scope. |
+| OPT-03 | Sparse/virtual textures, broad GPU-driven/async-compute work, background shader compilation and raster world-space GI: require measured need, target content/hardware and classic rollback. Ray-traced shadows, reflections, indirect light and path tracing moved to RT-01 through RT-07 on 15 November 2026; shadowed volumetrics moved to REN-09, and HDR10/scRGB output to VK-08, on 21 November 2026. |
+| OPT-04 | Live relay/delayed broadcast, multi-POV/multi-window audio and web/brackets: separate security, capacity, backpressure and reconnect designs. Forced client screenshots remain rejected. Demo compression and export moved to MP-23/MP-22 and persistent identity to MP-17 on 15 November 2026. |
+| OPT-05 | Overload/Harvester/Domination/Attack and Defend: keep unavailable until authoritative objectives/scoring, networking, bots and UI exist. Race remains outside accepted scope; rulesets, modifiers and presets moved to MP-11/MP-14 on 15 November 2026. |
 | OPT-06 | Awakening's unreachable grapple/concussion/tether/gravgun/compass content: explicit content-completion project, not a blocker for the integrated SP campaign. No expansion multiplayer module. |
 | OPT-07 | HDR audio, ducking, geometric obstruction and reverb editing: optional authored-mix changes after retail audio qualification. |
 | OPT-08 | Additional idTech titles, wholesale SP/MP source unification, broad third-party feature ports and extra cosmetic color syntax: require a product/maintenance decision, source/license review and concrete benefit; the old TODO is not an implementation mandate. |
@@ -5923,7 +7816,8 @@ Completion order for the selected release:
   in the shared release-status policy, player status page and historical notes;
   exclude them from version/changelog baselines without deleting evidence.
   Reconciliation on 23 October 2026 restores 0.13.2 as latest and marks 0.14.0
-  withdrawn; 0.14.1 replaced 0.13.2 as the latest release in November 2026. Update
+  withdrawn; 0.14.1 replaced 0.13.2 as the latest release in November 2026, and 0.15.0 replaced
+  0.14.1 later that month. Update
   this roadmap, UI acceptance registers, support/capability matrices and curated
   release notes together. State hardware/backend exclusions, upgrade/reinstall
   requirements and opt-in defaults. Use the existing renderer promotion token,

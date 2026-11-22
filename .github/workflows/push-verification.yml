@@ -119,6 +119,7 @@ jobs:
             tools/tests/chat_gameplay_smoke.py \
             tools/tests/chat_history.py \
             tools/tests/filesystem_find_file_contract.py \
+            tools/tests/filesystem_duplicate_pak_contract.py \
             tools/tests/filesystem_length_probe_contract.py \
             tools/tests/generated_image_pak_content_stamp.py \
             tools/tests/pure_image_cache_eviction_contract.py \
@@ -135,6 +136,7 @@ jobs:
             tools/tests/mp_duel_queue_smoke.py \
             tools/tests/mp_match_control_team_join_smoke.py \
             tools/tests/mp_match_flow_smoke.py \
+            tools/tests/mp_modifiers_smoke.py \
             tools/tests/mp_bot_gameplay_smoke.py \
             tools/tests/mp_bot_audit.py \
             tools/tests/mp_bot_skill_ladder.py \
@@ -256,6 +258,7 @@ jobs:
             tools/tests/arena_sound_runtime.py \
             tools/tests/mp_wsl_peer_smoke.py \
             tools/tests/mp_lan_reconnect_smoke.py \
+            tools/tests/mp_map_rotation_smoke.py \
             tools/tests/mp_path_mtu_soak.py \
             tools/tests/content_pack_split_smoke.py \
             tools/tests/content_pack_status_smoke.py \
@@ -279,9 +282,19 @@ jobs:
             tools/tests/awakening_ci_contract.py \
             tools/tests/awakening_speeder_physics_contract.py \
             tools/tests/awakening_gameplay_contract.py \
+            tools/tests/awakening_content_repairs.py \
             tools/tests/mp_buying_rules_contract.py \
             tools/tests/mp_classic_grapple_contract.py \
+            tools/tests/mp_casual_match_flow_contract.py \
+            tools/tests/mp_client_options.py \
+            tools/tests/mp_moderation.py \
+            tools/tests/mp_moderation_smoke.py \
             tools/tests/awakening_turret_skin_contract.py \
+            tools/tests/awakening_m01_dropship_contract.py \
+            tools/tests/awakening_m01_retch_contract.py \
+            tools/tests/awakening_m02_squad_contract.py \
+            tools/tests/clip_query_fast_path_contract.py \
+            tools/tests/interaction_cull_bits_test.py \
             tools/tests/awakening_status_behavior.py \
             tools/tests/clip_owner_behavior.py \
             tools/tests/clip_empty_model_behavior.py \
@@ -340,6 +353,7 @@ jobs:
             tools/tests/loading_wipe_capture_crop_contract.py \
             tools/tests/retained_view_effects.py \
             tools/tests/ui_hud_coverage.py \
+            tools/tests/ui_hud_catalog_state.py \
             tools/tests/ui_retained_scopes.py \
             tools/tests/choice_gui_value_contract.py \
             tools/tests/mp_mvd_smoke.py \
@@ -392,6 +406,8 @@ jobs:
             tools/tests/mp_bot_recovery_traffic.py \
             tools/tests/mp_bot_server_menu.py \
             tools/tests/mp_instagib_contract.py \
+            tools/tests/mp_modifiers_contract.py \
+            tools/tests/mp_map_database_contract.py \
             tools/tests/mp_bot_team_balance.py \
             tools/tests/mp_bot_team_orders.py \
             tools/tests/mp_bot_hazards.py \
@@ -406,6 +422,10 @@ jobs:
             tools/tests/multiview_demo.py \
             tools/tests/mvd_server_api_contract.py \
             tools/tests/mvd_navigation_contract.py \
+            tools/tests/mp_live_event_stream_contract.py \
+            tools/tests/mp_spectator_casting_contract.py \
+            tools/tests/mp_spectator_casting_smoke.py \
+            tools/overlay/match_overlay.py \
             tools/tests/mvd_recording_failure_contract.py \
             tools/tests/mvd_recovery_contract.py \
             tools/tests/mvd_start_state_contract.py \
@@ -420,6 +440,10 @@ jobs:
             tools/tests/untrusted_file_bounds.py \
             tools/tests/openurl_security.py \
             tools/tests/openq4_pure_pack.py \
+            tools/tests/update_manifest_tool.py \
+            tools/tests/update_core_fixtures.py \
+            tools/tests/updater_helper_apply.py \
+            tools/build/update_manifest.py \
             tools/tests/p0_governance_evidence.py \
             tools/tests/packaging_safety.py \
             tools/tests/content_pack_release_tests.py \
@@ -447,11 +471,13 @@ jobs:
             tools/tests/renderer_temporal_qualification.py \
             tools/tests/renderer_temporal_stability.py \
             tools/tests/renderer_screen_space_effects_qualification.py \
+            tools/tests/renderer_volumetric_lighting.py \
             tools/tests/renderer_shared_domain_qualification.py \
             tools/tests/renderer_shadow_motion_qualification.py \
             tools/tests/renderer_native_ui_output.py \
             tools/tests/renderer_mp_flat_items.py \
             tools/tests/renderer_pbr_materials.py \
+            tools/tests/parallax_occlusion_contract.py \
             tools/tests/material_constant_registers_contract.py \
             tools/tests/material_quality_reparse_contract.py \
             tools/tests/renderer_gl_window_view_contract.py \
@@ -484,6 +510,7 @@ jobs:
             tools/tests/renderer_shared_domain_targets.py \
             tools/tests/rigid_body_recovery_diagnostics.py \
             tools/tests/ai_medic_approach_watchdog.py \
+            tools/tests/ai_medic_combat_stance_restore.py \
             tools/tests/savegame_corruption_contract.py \
             tools/tests/savegame_gui_layout_contract.py \
             tools/tests/weapon_gui_event_queue_contract.py \
@@ -539,6 +566,7 @@ jobs:
             tools/tests/sound_distance_retail.py \
             tools/tests/sound_distance_retail_compare.py \
             tools/tests/sound_retail_reverb_contract.py \
+            tools/tests/sound_volume_retail_contract.py \
             tools/tests/sound_screen_shake.py \
             tools/tests/audio_asset_inventory.py \
             tools/tests/audio_center.py \
@@ -555,6 +583,13 @@ jobs:
             tools/tests/audio_stream_budget.py \
             tools/tests/audio_streaming.py \
             tools/tests/audio_subtitles.py \
+            tools/tests/physics_enhanced_solver.py \
+            tools/tests/physics_workloads.py \
+            tools/tests/physics_envelope.py \
+            tools/tests/physics_integration.py \
+            tools/tests/physics_defects.py \
+            tools/tests/physics_coverage.py \
+            tools/tests/physics_campaign.py \
             tools/tests/audio_subtitles_runtime.py \
             tools/tests/voice_capture_lifecycle.py \
             tools/tests/voice_chat_runtime.py \
@@ -594,6 +629,7 @@ jobs:
             tools/tests/ui_player_identity.py \
             tools/tests/mp_match_artifact_io_state.py \
             tools/tests/network_fragment_state.py \
+            tools/tests/network_channel_backlog_state.py \
             tools/tests/savegame_restore_resources.py \
             tools/tests/renderer_vulkan_material_cache.py \
             tools/tests/renderer_vulkan_presentation.py \
@@ -653,6 +689,8 @@ jobs:
             tools/tests/openxr_objective_markers.py \
             tools/tests/openxr_vr_menu_smoke.py \
             tools/tests/openxr_vr_mp_smoke.py \
+            tools/tests/openxr_vr_controller_profiles_smoke.py \
+            tools/tests/openxr_vr_hold_closeup.py \
             tools/tests/renderer_display_presentation.py \
             tools/tests/renderer_debug_readback.py \
             tools/tests/renderer_image_residency.py \
@@ -732,6 +770,7 @@ jobs:
           python tools/tests/aas_settings_contract.py
           python tools/tests/chat_history.py
           python tools/tests/filesystem_find_file_contract.py
+          python tools/tests/filesystem_duplicate_pak_contract.py --sanitize
           python tools/tests/filesystem_length_probe_contract.py
           python tools/tests/generated_image_pak_content_stamp.py
           python tools/tests/pure_image_cache_eviction_contract.py
@@ -843,9 +882,18 @@ jobs:
           python tools/tests/awakening_ci_contract.py
           python tools/tests/awakening_speeder_physics_contract.py
           python tools/tests/awakening_gameplay_contract.py
+          python tools/tests/awakening_content_repairs.py
           python tools/tests/mp_buying_rules_contract.py
           python tools/tests/mp_classic_grapple_contract.py
+          python tools/tests/mp_casual_match_flow_contract.py
+          python tools/tests/mp_client_options.py
+          python tools/tests/mp_moderation.py
           python tools/tests/awakening_turret_skin_contract.py
+          python tools/tests/awakening_m01_dropship_contract.py
+          python tools/tests/awakening_m01_retch_contract.py
+          python tools/tests/awakening_m02_squad_contract.py
+          python tools/tests/clip_query_fast_path_contract.py
+          python tools/tests/interaction_cull_bits_test.py
           python tools/tests/awakening_status_behavior.py
           python tools/tests/clip_owner_behavior.py
           python tools/tests/clip_empty_model_behavior.py
@@ -898,6 +946,7 @@ jobs:
           python tools/tests/loading_wipe_capture_crop_contract.py
           python tools/tests/retained_view_effects.py
           python tools/tests/ui_hud_coverage.py
+          python tools/tests/ui_hud_catalog_state.py
           python tools/tests/ui_retained_scopes.py
           python tools/tests/choice_gui_value_contract.py
           python tools/tests/map_entity_strings.py
@@ -950,6 +999,8 @@ jobs:
           python tools/tests/mp_bot_recovery_traffic.py
           python tools/tests/mp_bot_server_menu.py
           python tools/tests/mp_instagib_contract.py
+          python tools/tests/mp_modifiers_contract.py
+          python tools/tests/mp_map_database_contract.py
           python tools/tests/mp_bot_team_balance.py
           python tools/tests/mp_bot_team_orders.py
           python tools/tests/mp_bot_hazards.py
@@ -964,6 +1015,8 @@ jobs:
           python tools/tests/multiview_demo.py
           python tools/tests/mvd_server_api_contract.py
           python tools/tests/mvd_navigation_contract.py
+          python tools/tests/mp_live_event_stream_contract.py
+          python tools/tests/mp_spectator_casting_contract.py
           python tools/tests/mvd_recording_failure_contract.py
           python tools/tests/mvd_recovery_contract.py
           python tools/tests/mvd_start_state_contract.py
@@ -978,6 +1031,7 @@ jobs:
           python tools/tests/untrusted_file_bounds.py
           python tools/tests/openurl_security.py
           python tools/tests/openq4_pure_pack.py
+          python tools/tests/update_manifest_tool.py
           python tools/tests/p0_governance_evidence.py
           python tools/tests/packaging_safety.py
           python tools/tests/content_pack_release_tests.py
@@ -1004,6 +1058,7 @@ jobs:
           python tools/tests/renderer_native_ui_output.py
           python tools/tests/renderer_mp_flat_items.py
           python tools/tests/renderer_pbr_materials.py
+          python tools/tests/parallax_occlusion_contract.py
           python tools/tests/material_constant_registers_contract.py
           python tools/tests/material_quality_reparse_contract.py
           python tools/tests/renderer_gl_window_view_contract.py
@@ -1033,6 +1088,7 @@ jobs:
           python tools/tests/renderer_shared_domain_targets.py
           python tools/tests/rigid_body_recovery_diagnostics.py
           python tools/tests/ai_medic_approach_watchdog.py
+          python tools/tests/ai_medic_combat_stance_restore.py
           python tools/tests/savegame_corruption_contract.py
           python tools/tests/savegame_gui_layout_contract.py
           python tools/tests/weapon_gui_event_queue_contract.py
@@ -1075,11 +1131,13 @@ jobs:
           python tools/tests/sound_distance.py
           python tools/tests/sound_distance_retail.py
           python tools/tests/sound_retail_reverb_contract.py
+          python tools/tests/sound_volume_retail_contract.py
           python tools/tests/sound_screen_shake.py
           python tools/tests/audio_decode_budget.py
           python tools/tests/audio_memory.py
           python tools/tests/audio_stream_budget.py
           python tools/tests/audio_subtitles.py
+          python tools/tests/physics_enhanced_solver.py
           python tools/tests/audio_scene_audit_contract.py
           python tools/tests/voice_capture_lifecycle.py
           python tools/tests/voice_transport.py
@@ -1108,6 +1166,7 @@ jobs:
           python tools/tests/ui_player_identity.py
           python tools/tests/mp_match_artifact_io_state.py
           python tools/tests/network_fragment_state.py
+          python tools/tests/network_channel_backlog_state.py
           python tools/tests/savegame_restore_resources.py
           python tools/tests/renderer_vulkan_material_cache.py
           python tools/tests/renderer_vulkan_presentation.py --self-test
@@ -1225,6 +1284,7 @@ jobs:
     timeout-minutes: 150
     env:
       OPENQ4_GAMELIBS_REPO: ${{ github.workspace }}
+      OPENQ4_MESON_TEST_TIMEOUT_MULTIPLIER: ${{ matrix.test_timeout_multiplier }}
     strategy:
       fail-fast: false
       matrix:
@@ -1266,6 +1326,11 @@ jobs:
             python_tests: false
             macos_graphics_bridge: opengl
             macos_openal_provider: system
+            # The Intel image runs the UI matrices 2-4x slower than the
+            # arm64 macOS runners, and which ones overran their bound
+            # changed from run to run (menus, pointer reach, mp pages,
+            # settings journals), so every bound is scaled here.
+            test_timeout_multiplier: "3"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1476,6 +1541,17 @@ jobs:
     timeout-minutes: 150
     env:
       OPENQ4_GAMELIBS_REPO: ${{ github.workspace }}
+      # The VS 2026 image pairs the MSVC 14.52 STL, which refuses Clang older
+      # than 22 (STL1000), with LLVM 20. The Python checks compile their
+      # fixtures with clang++ against that STL, so every one of them failed to
+      # build. The driver override adds the STL's own escape hatch to every
+      # clang invocation; the leading '#' keeps clang from echoing the edit.
+      # Remove it once the image ships Clang 22 or newer.
+      CCC_OVERRIDE_OPTIONS: "# +-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
+      # The x64 debug build runs the UI tests about twice as slowly as the
+      # other lanes (scrollbar runtime 15 s against 6-12 s), and a loaded
+      # runner pushed it past its 30 s bound; every bound is doubled here.
+      OPENQ4_MESON_TEST_TIMEOUT_MULTIPLIER: "2"
     steps:
       - name: Checkout
         uses: actions/checkout@v7

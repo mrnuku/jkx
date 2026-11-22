@@ -22,6 +22,18 @@ encounter activation are part of that choreography, not decorative markers.
 
 ### Corrections
 
+- 16 November (#230): no fighter wave could end. Every Strogg ship gets the
+  death callback `stroggKilledFeedback( entity self, entity killer )`, which
+  counts kills where `killer == $player1` and decrements the live-ship count
+  each wave waits on. The stock SDK's `idAI::OnDeath` passes only the dying
+  AI, so every call was refused (`Parm '' doesn't match expected type
+  'entity'`): the player's kills stayed at zero and the live count only grew.
+  The alpha's own game code evidently passed the killer too. With The Awakening
+  active, a death callback that declares exactly a second entity parameter and
+  was given none now receives the attacker from `idAI::Killed`, or the world
+  when there is none. No other Awakening death callback (map `script_death`
+  keys or script `setScript( "death" )`) declares one.
+
 - Both M03 cockpit screens had shared GUI instances. The idle turret could
   overwrite the active one's heat, weapon selection and rocket status. Each
   cockpit now owns unique, normally serialized screens. Event-only screen
@@ -73,16 +85,26 @@ encounter activation are part of that choreography, not decorative markers.
   upgrade is not granted in its place.
 - The security alarm's 1.5-second recording was both global and looping,
   repeating at full gain throughout the prison. It now plays locally at
-  -12 dB, immediately on activation and then every 12–16 seconds. Its 96/1400
-  unit distance range keeps the alert around the security encounter. The
-  flashing lights and original objective/console callbacks remain intact.
-  A pulse finishes naturally when disabled; no new pulse starts afterward,
-  including when the console is used during a quiet interval.
-- Three computer alarms also looped four-second recordings continuously.
-  They now play the same installed samples at -18 dB within 360 units,
-  every 19–29 seconds. They remain local machinery ambience rather than an
-  additional level-wide security warning. These timings and levels are an
-  editorial refinement inferred from the security sequence and dialogue.
+  -6 dB, immediately on activation and then every 5–6 seconds. Its 320/2000
+  unit distance range holds full level across the security room and its
+  approach and keeps the alert around the security encounter. The flashing
+  lights and original objective/console callbacks remain intact. A pulse
+  finishes naturally when disabled; no new pulse starts afterward, including
+  when the console is used during a quiet interval.
+- Three computer alarms also looped four-second recordings continuously at
+  -7/-9 dB within 140/612 units. They now play the same installed samples at
+  -12 dB within 96/560 units, every 9–15 seconds. They remain local machinery
+  ambience below the siren rather than an additional level-wide security
+  warning. These timings and levels are an editorial refinement inferred from
+  the security sequence and dialogue.
+- Pacing revision 1 (4 November) used a -12 dB siren every 12–16 seconds with
+  a 96/1400 range, and -18 dB computers within 40/360 units every 19–29
+  seconds. Playtesting found it too sparse and barely audible: with linear
+  falloff the siren was near -17 dB a corridor away, before occlusion, and
+  sounded for about a tenth of the time. Revision 2 (17 November) doubles the
+  siren's amplitude, widens its full-level radius and gives it a steady
+  alarm rhythm of about one pulse in four, while staying well below the
+  alpha's constant full-gain loop.
 - The security override console now completes once and then becomes
   noninteractive. Its reusable relay previously moved both shutters another
   120 units and toggled the disabled alarm back on with every additional press.
@@ -124,8 +146,11 @@ changes or expansion multiplayer module are introduced.
 Alarm pacing also applies when loading an existing M04 save. The migration
 matches the exact map, original console function, speaker names and shaders,
 and leaves custom pacing alone. It replaces the old emitter and preserves
-whether it was on or off. Revised saves keep the existing speaker timer,
-including its pending reminder during a quiet interval. No script statements
+whether it was on or off. The speaker's `oq4_prisonAlarm` spawn arg records
+the pacing revision, so a save made under revision 1 (whose computers already
+use the one-shot samples) is re-paced the same way; a revision-1 alarm that
+was on starts a pulse at load. Saves at the current revision keep the existing
+speaker timer, including its pending reminder during a quiet interval. No script statements
 or serialized fields are added for this change. Computer samples use implicit
 one-shot declarations: setting `s_looping 0` alone cannot clear a loop flag
 inside the original sound declaration.
@@ -218,6 +243,25 @@ from declaration-name filtering, inaudible distant one-shots, and placing the
 listener inside console dressing. Their reports are not acceptance results;
 the saved gap/off checkpoints used by restore probes remain regression fixtures.
 
+Pacing revision 2 (17 November) was qualified the same way, from the fixed
+`.tmp/runtime/awakening-alarm/` runtime because other tests held `.install`.
+The probe now follows the 5–6 second cadence, shuts the siren off both at an
+arbitrary point and inside a guaranteed gap, and adds a listener about 620
+units out in the approach corridor. Evidence is under `.tmp/awakening-alarm/`:
+
+| Evidence directory | Result |
+| --- | --- |
+| `rev1-baseline/` | Revision-1 binary writes active/off regression saves. |
+| `rev2-fresh/` | Siren mixer gain 0.325 at the speaker and 0.238 in the corridor, silent gaps, a reminder 5–6 s later, console shutoff, silence at the bridge; all three computers play at 0.16 and finish their one-shots. |
+| `rev2-rev1-active/`, `rev2-rev1-off/` | Revision-1 saves re-pace to revision 2 and keep their on/off state. |
+| `rev2-gap/`, `rev2-new-off/` | Revision-2 saves keep a pending reminder through a quiet gap, and keep an inactive alarm off. |
+
+At the same mixer scaling, revision 1 would have given about 0.16 at the
+speaker and 0.10 in the corridor (derived from its -12 dB gain and 96/1400
+falloff, not measured), so the corridor level is about 2.4 times higher and
+the siren sounds for about a quarter of the time instead of a tenth. As
+before, these checks establish gain, timing and state, not a listening test.
+
 `round3-lock-gl/` passes M03 acquisition, locked save/load, five/one-rocket
 volleys, empty-magazine rejection and lock clearing on the new build. A custom
 110-degree FOV remains 110 through entry, restore and exit; the existing script
@@ -297,6 +341,17 @@ be invented or re-enabled.
   Damage contribution is capped at remaining health and the radius is clamped
   without per-hit integer rounding. Shared lights retain their `fireCount`
   contribution. Each stage also reapplies its authored `fxtarget` direction.
+- **Heat-exchanger jets (17 November 2026):** M04's four `func_fire_volume`
+  vents are the only fires that set `fxtarget`, and none of their flames could
+  be seen. `riFireFX::Event_LookAtTarget` built the effect axis from the raw
+  vector to the target; `idVec3::ToMat3()` keeps that vector's length, so the
+  roughly 100-unit aim scaled each jet about a hundredfold and scattered its
+  particles outside the tunnel. The direction is now normalised, and a target
+  at the vent's own origin is skipped. Each pair of jets now meets under its
+  ceiling grate, and the small-flame and smoke stages follow the same aim.
+  Damage, collision and lights were unaffected. Loading a save re-aims the
+  running effect, so existing saves show the jets too.
+  `awakening_chapter_behavior.py` checks the axis is unit length.
 - **M02 repair bots:** all six threads attempted to bind the nonexistent
   `repbot_1`. Each now binds its own bot to its own repair station.
 - **M02 generator defence:** the six-bot death counter points at deleted
@@ -354,6 +409,102 @@ be invented or re-enabled.
   also guards older post-introduction saves; neither their scripts nor their
   save layout changes.
 
+## Retch ambush, m01 part 2 — 17 November 2026
+
+`m04_building_unit2_seq_5` is redirected to `oq4_m01_retch::ambush`
+(`scripts/openq4/awakening/m01_retch.script`, `src/game/awakening/M01Retch.inl`)
+on a fresh start, while the trigger and the scene's nine named entities match;
+`g_awakeningM01Retch 0` keeps the alpha's function.
+
+The writers' VO notes give the scene: Atlas Marine 6 meets Falcon ("You're Falcon
+squad, good. The entire walker unit was wiped out... some spider-legged Strogg
+piece of shit is tearing them apart", 9.3 s), dies screaming ("Arrrghh!"), Tak:
+"What the hell is that thing?!", Navajas: "Kill it!". The marine and the Retch
+share `st_retch_intro` (151 frames): the Retch waits 116 units back, behind the
+door, until frame 88 (3.67 s), lunges, lifts him and throws him down by frame
+144. The marine's loop (`st_retch_intro_loop`, scene frames 1-113) and held end
+pose (`st_retch_intro_end_idle`) were authored but the dead pose was never used.
+
+| Alpha | openQ4 |
+| --- | --- |
+| Hard cut to the camera and back. | Short fades in and out. |
+| The kill starts after the briefing ends; the door opens 4 s into it, 0.3 s after the Retch has passed through it. | The kill starts 3.67 s before the briefing ends; the door opens 0.45 s before the lunge. |
+| The death scream plays after the kill has finished. | The scream starts on the grab; Tak reacts as the marine is thrown. |
+| The camera holds an idle Retch for 6 s. | Control returns as Navajas finishes "Kill it!". |
+| The marine stands back up into his idle before he is killed. | He holds the authored dead pose, then dies where he fell. |
+| The door closes as the camera ends. | It closes once the Retch is clear of the doorway (or after 8 s); seq_6 still reopens it after the Retch and the light tank die. |
+| The Retch stays in its scripted entrance. | It is released to its AI with the player as its enemy, facing them. |
+
+The trigger can fire twice when a teleport lands on it; the scene runs once.
+Evidence: `.tmp/m01-polish/retch-base/` (alpha) and `retch-new/` (openQ4),
+hidden OpenGL probes with engine screenshots every 0.25 s. Not verified: the
+fight itself in normal play. In the probes the Retch stays in turret mode
+because the map's `m04_building_unit2_seq_5_retch_blocker` AAS obstacle
+surrounds it until the fight is won; it never saw the probe player, who had
+come to rest behind a wall.
+
+## M02 squad sequences — 17 November 2026
+
+Four reported problems in `m02_trianfac`, fixed as script version 3
+(`maps/game/m02_trianfac.openq4-v3.script`). Each was reproduced on the v2
+program and checked on v3 with hidden, input-free probes (see below).
+
+- **Gray at the generator.** Stepping off the generator lift runs
+  `TeamToGeneratorRoom` at once (`trigger_once_151` is just outside the gate).
+  The lift's own arrival code was still sending Tak, Markswell and then Gray back
+  to their lift marks one at a time, so Gray was ordered back to the lift after
+  the generator room had sent him to the console. He ended up working the
+  console from beside the lift and dying far from the Retch dropped onto the
+  console. On v2 the probe shows him turning back to `razor1_pos_27` beside the
+  lift. The lift now gives its orders only if the generator room has not started.
+  On v3 he walks straight to the console, works it there and dies beside the
+  Retch's landing point (Gray at (-427, 1955), Retch at (-447, 1958)).
+- **The extra marine in the Tank fight.** `BringOnTheTank` ends by moving its
+  stand-in Dekard to `dekard_ending_pos_4`, still visible. That mark is past the
+  arena's north gate, which the scene leaves open, so a second "Dekard" stood in
+  view for the whole fight. He is now hidden there and shown again when
+  `BossKilled` starts the ending walk. Ruled out on the way: the player is hidden
+  during the cinematic, the Strogg marine released by `trigger_once_154` is
+  removed when the camera starts, and Tak stays at the momentary-door console
+  even with a follow order.
+- **The spike gun handoff.** Tak only faced the gun on the crate, played the
+  empty-handed `player_gift2` set and the gun vanished. He now kneels
+  (`stand_to_crouch`) and picks it up. The world model is bound to his
+  `MG_stock_joint`, the joint his own machinegun is skinned to, and his
+  machinegun surface is hidden while he holds it. He stands, turns to the player
+  and examines it (`weapon_check_1`, then `weapon_check_2` while still talking).
+  He then offers it with the armed `player_gift` set, held for at least 1.5 s
+  and until his line ends. The weapon is given at the handoff, and his machinegun
+  comes back after `player_gift_end`.
+- **The stuck door.** `stuck_door` was spawned non-solid. A player could walk
+  through it before Darnell and Mitchell lifted it, and reaching
+  `trigger_once_2` dropped it 48 units into the floor while they were still
+  lifting. Their hold animations also played once and stopped. The door now
+  blocks players and projectiles only (`CONTENTS_PLAYERCLIP |
+  CONTENTS_PROJECTILECLIP`). The squad's marks stand inside its bounds, and Tak
+  still ducks through the first 32-unit opening. The full 48-unit lift leaves
+  about 45 units, enough for a crouching player. Darnell and Mitchell are placed
+  exactly on their marks on arrival. Their scripted moves stop anywhere within
+  8 units, which could leave less than a player's width between them. Each hold
+  repeats one cycle at a time from where its lift animation put them, because
+  the cycles' root motion walked Darnell into the gap. A hold ends with its
+  stage, so nothing takes the pose again after the drop. The drop waits until
+  the door is fully raised, and the urging lines stop once the player is through.
+  The closed door is then fully solid, and Darnell and Mitchell lose any follow
+  order, since they stay behind.
+
+Probe traps: `setviewpos` onto a live `trigger_once` touches it twice before its
+removal runs, starting the trigger's function twice. Fire such triggers with
+`trigger <name>` or walk into them with `openq4_testInput`. `s_noSound 1` makes
+spoken and radio lines end at once, which shortens every wait on them.
+`g_autoSkipCinematics 1` skips `BringOnTheTank` and the ending entirely.
+
+Evidence: `.tmp/m02fix/runs/` (`gray2-v3`, `door2-v2`/`door2-v3`,
+`cannon-v3`, `dekard2-v2`/`dekard3-v3`, `nexus3-v3`, `save-*`/`load-*`), runtime
+`.tmp/runtime/awakening-m02/`. `tools/tests/awakening_m02_squad_contract.py`
+pins the correction table and, with the expansion installed, the SHA-256 of
+every version's program.
+
 ## Script identity and asset ownership
 
 The original expansion remains external. `MissionScripts.inl` applies bounded
@@ -363,17 +514,25 @@ installed behaviour with a warning. The reviewed installed script has SHA-256
 `52f91083b62daf55c64cce1ced7b61a502b7748110a96b8a9ce3eccdd50746fa`.
 
 Fresh corrected maps compile as
-`maps/game/m02_trianfac.openq4-v2.script`. Saves record that virtual source name,
+`maps/game/m02_trianfac.openq4-v3.script`. Saves record that virtual source name,
 so restore reconstructs the same corrected program. Older saves still compile
 `maps/game/m02_trianfac.script` unchanged. Restart M02 to adopt its script
 corrections; do not reinterpret an old suspended script with new statements.
 The v1 transformations remain unchanged for existing corrected saves. Version 2
-adds only the extraction-actor correction. No save payload layout changed.
+adds only the extraction-actor correction; version 3 adds the
+[squad sequences](#m02-squad-sequences--17-november-2026). Each correction
+records the version that introduced it, and a version applies its own and every
+earlier one. No save payload layout changed.
 
 The authored M01 cinematic likewise keeps its original program as
 `scripts/openq4/awakening/m01_dropship.script`; the route-qualified lighting
-revision uses `m01_dropship-v2.script`. The separately qualified dramatic-feedback
-pass now selects v3 for fresh starts; see the [M01 audit](m01-interior-feedback-audit.md).
+revision uses `m01_dropship-v2.script`, and the dramatic-feedback pass
+`m01_dropship-v3.script`. v4 also directs the hangar walk-on and adds the
+squad's nameplates, the damaged cabin's harnesses and the rope approach; v5
+shows the landing zone during the descent. Fresh starts now select v6, which
+keeps Markswell's entrance, briefing and sit in one movement; see the
+[M01 audit](m01-interior-feedback-audit.md#revision-4-17-november-2026) and the
+revisions that follow it.
 The short-lived
 unversioned lighting snapshot (`42200dc6f`) did not distinguish its changed
 program in saves. M01 saves written with that snapshot can require restarting
@@ -701,7 +860,8 @@ The following recovered-content gaps remain distinct from verified code fixes:
 - Complete physical traversal, normal weapon balance, the cold hazard
   sequence, escape timing, extraction framing/audio, and cross-platform runtime
   qualification remain Q4-04 gates. Focused callbacks and forced damage cannot
-  establish those results.
+  establish those results. The frost's timing and damage were later confirmed
+  at runtime; see [M09 frost hazard](#m09-frost-hazard--21-november-2026).
 - The Vulkan boss restore reported an unrelated renderer fallback for light
   498 (`lights/round`): a required shadow resource was unavailable and its
   receivers rendered without that shadow. This audit does not qualify Vulkan
@@ -1047,3 +1207,506 @@ indexed by `.tmp/m08-m09-refinement/validation-summary.json`. Existing recovered
 content still emits unrelated duplicate-declaration, embedded-item and empty ASE
 mesh warnings. The isolated freezer setup also emits a medic-follow warning;
 that is distinct from the scripted route, which completes successfully.
+
+## Silent names — 14 November 2026
+
+A round on one class of alpha defect: content that names something which does
+not exist, beside something that does and is plainly what was meant. The engine
+fails all of these without a word. `idAI::Speak` returns when its key is absent,
+a radio entity shows its HUD over a sound that is not there, an effect on a
+missing joint is skipped, and an actor with no eye joint and no `eye_height`
+keeps a zero eye offset. A boot of all thirteen maps therefore shows none of
+them as errors, and earlier mission reviews, which followed warnings and
+callbacks, did not reach them.
+
+The corrections live in `src/game/awakening/ContentRepairs.inl`, one table row
+per name. They apply only in The Awakening's single player, only while the
+written name is still missing, and nothing is matched by spelling at run time.
+`g_awakeningContentRepairs 0` leaves every name as the alpha has it. No script
+is changed, so no mission script gains a revision and saved programs are
+untouched.
+
+### How the intended names were found
+
+- **Dialogue.** The content ships ten generated `scripts/maps/*_vo.script`
+  files that nothing loads. Each wraps one recorded line and keeps the writers'
+  text in a comment (speaker, context, words). A static pass resolved every
+  `aiSpeak`/`aiSpeakWait` call of the campaign's scripts against its speaker's
+  definition chain (`inherit1`/`inherit2` included) and every
+  `radioChatterPlay` against the sound declarations. Thirty-nine calls name nothing.
+  The writers' text and, on m06, the mission script's own comments identify the
+  surviving recording for seventeen of them.
+- **Joints.** A second pass checked every `fx` and `ai_attack` frame command of
+  the expansion's model declarations, and every joint key of its entity
+  definitions, against the joints of the mesh.
+
+### Dialogue restored
+
+| Map | Speaker | Script names | Plays | Evidence |
+| --- | --- | --- | --- | --- |
+| m01 (both parts) | Navajas | `lipsync_tak_strg1` | `vo_nava_strgg1` | The line is "Strogg!". The script hands Navajas Tak's take; his own take of the same word is recorded. |
+| m04 | Tak | `tak_pris_door2` | `vo_tak_pris_door2` | The key lost its `lipsync_` prefix. |
+| m04 | Darnell | `vo_darn_aboveus` | `vo_darn_aboveus` | The script passes the sound's name where the key `lipsync_darn_aboveus` belongs. |
+| m04 | Private Hoff (`insane_marine`) | `lipsync_insane1_mumble` | `vo_insane1_mumble` | He is placed as a generic unarmed marine, without the dialogue definition that carries the key. |
+| m08 | Navajas | `lipsync_nava_smrttak` | `vo_nava_smarttak` | Misspelt. "You're a smart man, there, Tak, but your priorities are a bit out of whack." |
+| m08 | Navajas | `lipsync_nava_whathll` | `vo_nava_whathellgo` | Misspelt. "What the hell is going on?", as the cryocene floods in. |
+| m08 | Tak | `lipsync_tak_deathscrm` | `vo_tak_die` | Renamed in the recording pass; played as the Valkaryne kills him. |
+| m08 | radio | `vo_darn_dir` | `vo_darn_die` | Misspelt. Darnell's death cry. |
+| m06 invasion | radio | `vo_7_13_11`, `_18`, `_2`, `_6`, `_12`, `_5`, `_1`, `_9`, `_3` | `vo_marine6_theydroppte`, `vo_marine1_gotcnt3`, `vo_marine1_thereact`, `vo_marine3_panthersq`, `vo_marine6_thatnegpan`, `vo_marine3_nexassalms`, `vo_marine1_contaceng`, `vo_marine5_igotthreemen`, `vo_marine2_thecomport` | The script comments each call with its words ("they're dropping teleporters!", "panther squad requesting support on deck 12", ...). The lines were re-recorded under speaker names and the script kept the scene numbers, so the cannon defence's whole radio backdrop was silent. |
+
+Dialogue keys are added to the speaker's spawn arguments when the map spawns
+(`Awakening_RestoreDialogueKeys`, after the definition's defaults). Radio names
+are translated when the radio entity plays (`Awakening_RecordedLine`). A key or
+sound the content does supply is never replaced.
+
+**Never recorded (16 November).** Twenty `vo_4_*` radio calls with no
+recording sit in `m04_stranarus_trench_intro.script`, a draft whose namespace
+no map calls: neither m01 map has its radio entity or the marines it directs.
+Their words are known: openQ4 places them, with nine more of the draft's
+radio lines, at the matching scenes of the shipped battle, and they play once
+they are voiced (`scripts/openq4/awakening/m01_radio.script`). The two m08 names (`lipsync_nava_herightsrg`,
+`vo_darn_dntwrryct`) are absent from the writers' dialogue list, which holds the
+rest of that exchange, but both are recorded (`sound/vo_english/m08_cryo/`)
+without declarations. Darnell's played the missing-sample tone over the radio;
+it is now silent. The
+[missing voice lines register](awakening-missing-voice-lines.md) lists every
+line with the pieces it lacks and its resolution. About 250 recorded lines are also named by no script or map
+(race chatter, further squad conversation). The
+[second pass](#replies-the-scenes-stop-short-of--14-november-2026) counts them
+strictly, sorts them by kind and places the seven whose scene is provable.
+
+### Eyes at the feet
+
+`monster_q4x_tank` sets `joint_eyeOffset` to `rt_up_lid`; its mesh has
+`l_uplid` and `r_uplid`. `monster_q4x_retch` sets it to `jaw`; its skull is the
+single joint `head`. Neither sets `eye_height`, so both kept a zero eye offset:
+every sight check started at the floor between their feet, and anything knee
+high between them and the player hid the player. The joints resolve to
+`r_uplid` and `head` (`Awakening_IntendedJoint`, from `idActor`'s setup).
+Saves made earlier hold no eye joint for these two; `idActor::Restore` resolves
+it when the actor has no `eye_height` and no separate head.
+
+This changes combat as the definitions intended: both now keep sight of a
+player behind low cover. Their attacks, ranges and damage are unchanged.
+
+### Effects
+
+- **Tank rocket flash.** Its `rocket_attack` frame commands are the retail
+  Iron Maiden's (`ai_attack rocket gunBarrelReal`, `fx fx_rocket_flash
+  gunBarrelReal`) with the attack moved to `tube1`. The flash kept the Maiden's
+  joint, which the Tank lacks, and the Tank's definition never received an
+  `fx_rocket_flash` key; no Tank rocket flash exists in the content. The flash
+  now plays on `tube1` with the Maiden's `effects/monsters/iron_maiden/
+  muzzleflash.fx`, the effect those frame commands were written for and one
+  every installation has. This is the one place the round supplies a name the
+  Tank's own files never held. The four launches still leave `tube1`, as
+  authored.
+- **Opening dropships (m01).** Each of the three ships lights `fx_thrusters` on
+  `engine_righ` and then `engine_left`. Retail's dropship mesh has
+  `engine_left` and `engine_center` but never had a right engine joint (its
+  export list names one; retail's own animations use only the other two). The
+  right plume is placed by reflecting `engine_left` through the plane midway
+  between `gun_left_01` and `gun_right_01`, attached to `engine_left` so it
+  follows the animation.
+
+**Left alone: never played.** The Strogg marine's `teleport_fail` animation
+(`r_wrist`, `head` for `rWrist`, `head_1`) and the fuel mixer's `blowup`
+(`base_pivot` for `base`) carry the same kind of slip, but no script or code
+plays either. The spike gun's `charging` animation is core-cannon residue.
+Retail's dispersal harvester (m01) fails its own muzzle effects as it does in
+retail. None is corrected without a way to see the result.
+
+### Validation
+
+`tools/tests/awakening_content_repairs.py` checks the tables, the call sites and
+the single-player scope from the sources. With the content available it also
+proves every row against it: the script speaks the written name, the name is
+absent, the replacement exists with its recording or joint, and the Iron Maiden
+still plays the borrowed flash from the same frame command. A row whose written
+name later appears in the content fails as obsolete.
+
+Runtime, Windows x64 OpenGL, hidden window, no input, the staged client with
+the rebuilt single-player module, sound device open at zero volume. The cheat
+command `openq4_testSpeak <entity> <key or sound>` makes the call a mission
+script makes and reports a missing line; `aiDumpState` now prints each AI's eye
+height.
+
+| Probe | Alpha names (`g_awakeningContentRepairs 0`) | Corrected |
+| --- | --- | --- |
+| m08 dialogue | — | Navajas 3343 ms and 1323 ms, Tak 940 ms: the lengths of the three recordings. Darnell's cry resolves. The two unrecorded lines still report missing. |
+| m04 dialogue | — | Tak 917 ms, Darnell 847 ms, Hoff 4549 ms. |
+| m01 dialogue, both parts | — | Navajas 1201 ms. |
+| m06 radio | — | All nine calls play their recorded line. |
+| Tank and Retch eye height | 0.0 and 0.0 | 124.6 and 67.3 units above the origin. |
+| Tank rocket volley | Four "Failed to play effect" per volley | None; the flash plays on `tube1`, loaded with the map. |
+| m01 dropship thrusters | Four failures in the first 30 s | None; the right plume sits 154.7 units from `engine_left`, the figure the bind pose gives by hand. |
+
+Restore: a save made with `g_awakeningContentRepairs 0` holds a Tank and a
+Retch at eye height 0.0. Loaded in a fresh process with the corrections on,
+they report 125.2 and 57.2 (the Retch mid-animation). An AI that has not
+animated yet, such as a hidden one, reports 0 in any campaign; that is the
+retail behaviour. A stock run (`game/airdefense1` on `baseoq4`) prints no
+correction and loads as before.
+
+A boot of all thirteen maps before the round (25 s each, developer mode) logged
+no error; the same boot on the final
+module logs none either, with identical warning counts on twelve maps and four
+fewer on m01 part 1 (the thruster failures).
+
+Limits. The lines were started by the tester command and the effects by spawned
+actors, not by playing each scene, so scene timing with the restored lines
+(overlap with neighbouring dialogue, lip sync on screen) has not been watched or
+heard. The Tank's flash and the dropship's right plume are confirmed as played
+and placed, not judged by eye. Sight over low cover follows from the measured
+eye heights; no encounter was replayed to compare difficulty. Linux and macOS
+were not run.
+
+## Replies the scenes stop short of — 14 November 2026
+
+A second pass on the same day, on recorded lines nothing plays. The first pass
+counted about 250; that count let a generated copy of a line's key in a
+hand-written definition stand for a use. Counted strictly (a script speaks the
+key, or a map or definition binds the line to a talk, busy or speaker key),
+the alpha plays 981 of the 1,357 lines in its nine current voice-over files and
+leaves 376 unplayed. The two passes restore thirty lines, six of which the
+alpha does speak, silently.
+
+### Reading the writers' order
+
+Each generated `<mission>_vo.script` lists its lines in the order of the
+writers' document, and every line carries its text. Laid beside the calls that
+do play (`.tmp/awakening-round/voorder.py`), the unused lines fall into four
+kinds:
+
+- **Earlier takes.** Most of them. "Walkers nearly functional, Sir." sits next
+  to the played "Walker number one nearly functional, Sir."; "Our last two
+  walkers" next to "Our last walker". The script plays the rewrite. Nothing is
+  missing.
+- **Talk replies beyond the first set.** A marine's replies when the player
+  uses him. The maps bind two or three per character and the writers wrote more
+  for later phases of a level (m02 has fourteen). Which phase each belongs to
+  would have to be invented.
+- **Ambient pools.** The races' radio chatter, below.
+- **Replies with a scene.** A line the writers placed directly after one the
+  script speaks, where the scene ends on the line before or holds a silent wait
+  there. These are the ones restored.
+
+The rule for restoring a line: it directly follows a played line in the
+writers' order, the script has exactly one place for it, and nothing else in the
+scene has to be retimed. A line that needs a new trigger, a new wait loop or a
+choice between two scenes stays out.
+
+### Sounds a map names wrongly
+
+`Awakening_CorrectEntitySounds` replaces a map entity's sound key at spawn and
+in both precache passes, from the table `awakeningEntitySounds`. A second audit
+(`.tmp/awakening-round/mapsoundaudit.py`) checked every sound key of every
+campaign map entity against the declarations and samples of the expansion and
+of retail.
+
+| Map | Entity | Map has | Plays | Evidence |
+| --- | --- | --- | --- | --- |
+| m08 | `music_intro`, `music_cryo_cue`, `music_cryo_exit` | `sound/music/m8_cryo_intro.ogg`, `..._cue.ogg`, `..._exit.ogg` | `sound/music/m9_cryo_*.ogg` | The three files do not exist. The tracks are on disk as `m9_cryo_intro`, `m9_cryo_cue` and `m9_cryo_exit`, declared in `music.sndshd` under "M9 Cryo": Cryofac was mission 9 when its music was delivered. The level played no music at its start, at its cue or at its exit. |
+| m06 | `talkRichards_1` | `vo_1_1_11_360_2` | `vo_marine_noideawe` | Renner asks a pinned-down squad "What is your position?". The reply's speaker still holds the retail MCC line it was copied with ("But a Strogg unit is headed directly for Cougar squad."). Its twin `talkRichards_2` holds the recorded second reply, and the script's commented-out call beside the trigger names the first: `vo_marine_noideawe`. This row replaces a sound that does play, because it is another scene's line. |
+| m04 | `sq2_marine_2`, `sq2_marine_3` | `lipsync_talk_loop_1` | read as `lipsync_talk_loop1` | `idAI::TalkTo` builds `lipsync_talk_loop1`, the spelling of every retail map. Only this map has the underscore, so Meakim and Pappas went silent after two replies. Their third replies, `vo_fox2_roughrider` and `vo_fox3_makesnerv`, are added under the key the game reads (the dialogue-key table of the first pass). |
+
+A sound declaration the engine makes up for a name it was asked for no longer
+counts as "the content supplies it": the checks use `idDecl::IsImplicit`, so a
+stale name stays corrected after something has looked it up.
+
+### Declarations that cannot reach their recording
+
+A line can have its key, its lip-sync declaration and its recording and still
+be silent, because its sound declaration asks for a sample path that does not
+exist. A third audit (`.tmp/awakening-round/sampleaudit.py`) checked every
+voice declaration's sample against the disk: seventeen reach nothing, and
+seven of those have their recording elsewhere.
+
+| Map | Line | Declaration asks for | Recording | Evidence |
+| --- | --- | --- | --- | --- |
+| m08 | Navajas sets and blows the charges: `vo_nava_herewegset2`, `_seconchrg2`, `_thatsit2`, `_demvawaychrg2`, `_thosechrglive2`, `_detonat2` | `sound/vo/M08-Cryo/...` | `sound/vo/m08_cryo/...` | These six alone spell the mission's folder with a hyphen (every other m08 line has `M08_Cryo`), and the hyphen also ends the path for the declaration parser. The script speaks all six; each played the default 185 ms blank. |
+| m04 | Private Pappas's second reply, `vo_fox3_prismed` | `sound/vo/M04_Prison/fox_prismed.wav`, under the name `vo_fox_prismed` | `fox3_prismed.wav` | The map and the definitions name `vo_fox3_prismed`; the generated declaration and lip-sync data dropped the 3, and the sample name it asks for does not exist either. |
+
+`Awakening_SpeechNames` is asked where a line starts
+(`idAFAttachment::StartLipSyncing`, and `idAI::Speak` for a speaker without a
+head). For these rows it starts the line under the lip-sync declaration that
+carries its mouth shapes and plays the recording by its path, so the lip
+movement is kept. The recordings are preloaded with their map, and a
+declaration that does reach a sample is left alone.
+
+Ten declarations have no recording under any name. The Pain Lord's three tube
+marines' screams (`vo_marine1_agony1` to `vo_marine3_agony1`, spoken by
+m05's script) now play stand-in screams through the same table (16 November):
+the expansion's unused `scrmar4_pain` take for the first, and two of retail
+Quake 4's medical-lab Stroggification screams for the others, so the three men
+do not share one voice. The screams have no words, and each line keeps its own
+caption. The other seven are two m01 lines nothing calls and five empty
+generated entries in m06, duplicates of the recorded `vo_7_6_2` to `vo_7_6_5`.
+See the [register](awakening-missing-voice-lines.md).
+
+### Three replies in Cryofac
+
+Fresh starts of m08 compile `maps/game/m08_cryofac.openq4-v4.script`. Revisions
+1 to 3 are unchanged, and a save keeps the revision it was made with.
+
+| Scene | The script speaks | Added | Evidence |
+| --- | --- | --- | --- |
+| First cave (`FirstCave2`) | Navajas: "Then why is this place so poorly defended?" | Tak: "Good question.." | Next line in the writers' order; the scene moves on to the walk directly after. |
+| After the freezer (`TurnOffFreeze`) | Navajas: "I'm sorry, Sarge. Darnell. He was a good soldier..." | Tak: "Good soldier? Darnell was a good man. Falcon Squad won't be the same without him." | Next line in the writers' order, and an answer to Navajas's own words. The alpha has this call commented out one scene earlier, before Darnell dies. |
+| Tak's death (`FinalValkaryne`) | Tak's death cry; the Valkaryne's "Your race dies here" | Navajas: "Tak! That Strogg bitch! She's gonna pay. Dekard, let's go..." | Next line in the writers' order after Tak's death. It plays once the Valkaryne has gone and before Navajas turns for the ladder, so it talks over nothing, and "let's go" is what he then does. |
+
+### Not placed
+
+- **The races (m07), all twenty-one unused lines.** Each race script holds an
+  ambient radio thread (`miscRadioChatterThread`): a random line every 6 to 25
+  seconds, each once. It is commented out whole, names thirty-eight `vo_8_3_*`
+  sounds that no longer exist, and does not compile as written. Its start is
+  marked in the second and third maps only. Sixteen marine lines survive that
+  could be its pool, but nothing says which map each belongs to, and the lines
+  are not interchangeable: six are about the Hannibal ("The Hannibal can't take
+  this kind of punishment"), which blows up partway through the first map, and
+  two are about a ridge. The six Hannibal lines also sit, in the writers'
+  order, inside the opening cinematic, whose shots leave one second where they
+  would need seven. Tak's two lock warnings mirror Darnell's in the second map,
+  as the boost calls swap speakers between maps, but the third map's only
+  gate-locking function is never called. "Harvester!" and the two "Look out!"
+  lines each have more than one event they could answer.
+- **Cryofac.** Tak's "I wonder how they maintain the temperature differential"
+  and Navajas's answer lie between two scenes with no scene of their own. The
+  Valkaryne's two further monitor lines would take 13.9 seconds in a scene that
+  holds the screen for nine. "Everybody, over here! Look!" has two plausible
+  scenes. Navajas's three hurry-up lines after Tak's death need a loop that
+  waits for the player, which the scene does not have.
+- **Two that pass the rule but were not done.** m02's ending: Darnell's
+  "Allright! Vansen's back..." between Vansen's hail and Markswell's reply.
+  m01: Darnell's "Yes sir." between two of Markswell's lines. Both sit in
+  cinematics whose camera timing has to be watched with the line in, and
+  neither scene can be reached without playing its level.
+
+### Validation
+
+`tools/tests/awakening_content_repairs.py` covers the new table and the script
+revision: each written sound is missing (or is the retail line the row says),
+each intended one is on disk, and each added reply has one anchor in the
+installed script, follows its anchor in the writers' order, is not already
+spoken, and is a key its speaker has with its recording. Seven negative
+controls (a reply out of order, one already spoken, an obsolete sound row, a
+leftover that is not a retail line, a talk key the game never reads, a declared
+radio line, a present joint) were each rejected.
+
+Runtime, as for the first pass (Windows x64 OpenGL, hidden, no input, sound
+device open at zero volume; `fas_debug 1` prints each lip-synced line as it
+starts and `s_showStartSound 1` each sound):
+
+| Probe | Result |
+| --- | --- |
+| m08 start | "mission corrections v4 enabled". The three speakers name `m9_cryo_*`; `sound/music/m9_cryo_intro` starts 5.0 s into the level. Before, the same run starts no music. |
+| m08 replies | Tak 981 ms and 4078 ms, Navajas 6107 ms, the lengths of the recordings. |
+| m08 `FirstCave2`, through its own trigger | `vo_tak_maynotknw`, `vo_tak_lookathis`, `vo_nava_whyisplc`, `vo_tak_goodquest`, in that order. |
+| m06 `rennerChatter` | `vo_renner_whatpos`, the speaker plays `marine_noideawe`, `vo_renner_yousigisnt`, the second speaker plays `marine_ifwemovedie`. |
+| m04 Fox marines | Pappas: 3624 ms, 2849 ms (the restored second reply, started under its lip-sync data), 4241 ms. Meakim's third reply: 3778 ms. |
+| m08 charge lines | With `g_awakeningContentRepairs 0` the first line lasts 185 ms, the default blank. Corrected: 1602, 1834, 2275, 1703, 1741 and 696 ms, the lengths of the six recordings. |
+| m08 saved on revision 4 and restored in a fresh process | The restore compiles `m08_cryofac.openq4-v4.script`; `FirstCave2` then speaks the added reply in order. |
+
+A boot of all thirteen maps on the final module logs no error. Twelve maps
+have the warning counts they had before the pass; m01 part 1 has one more, a
+ragdoll contact warning for a marine whose other leg warned before.
+
+Limits. The freezer reply and Navajas's outburst were proved by the script
+revision compiling (each edit must match the installed script exactly once, or
+the revision is refused) and by their keys playing, not by running those two
+scenes: both sit behind the level's cold-damage and Valkaryne sequences. No
+scene was watched or heard, so the pacing of the three added replies and the
+level of Cryofac's music against its ambience are unreviewed. Linux and macOS
+were not run.
+
+## Cryofac's opening, door seals and second ice wall — 18 November 2026
+
+Three faults a player reported in m08. All three are entity repairs on the
+recovered map, applied when Cryofac runs a corrected program
+(`g_awakeningLateMissions 1`, the default) and only where the map still has its
+recovered values. The mission script is unchanged, so no new script revision
+was needed and saves of every revision load as before.
+
+- **The squad starts inside the parked speeders.** Three speeders stand where
+  the opening places Tak and Navajas. Both marines spawned inside a bike's
+  collision and were pushed up onto it (z 799 and 791 on the first frame
+  against a floor at 768). Navajas's first mark, `navajas_intropos_1`, lies 22
+  units inside the third bike: he walked into its flank, never arrived, and
+  `Intro()` waited on him until the 30-second scripted-move watchdog gave up.
+  Tak, with his own move finished, wandered off to follow the player in the
+  meantime. `tak` moves to `-2224 -6480 768`, `navajas` to `-2096 -6470 768`
+  and `navajas_intropos_1` to `-2120 -6408 768`: the nearest clear floor beside
+  the same bikes, measured against each bike's rotated collision. Facings and
+  the rest of the route are unchanged.
+- **The cryodoor seals answer the player.** The six `cryodoor_N_panel` seals
+  (`generic_seal.gui`) target nothing. The doors open from script when Tak
+  works the console (`TakOpenDoor`) or, for cryodoor 4, on approach. A
+  player's press still played the seal's open animation beside a door that
+  stayed shut. They now spawn `gui_noninteractive`, so the crosshair does not
+  take them. Tak's lift panel (`tak_elevA_panel`) has the same lack of target,
+  but no probe placement could focus it with the corrections off, so it was
+  left alone.
+- **Napalm on most of the second ice wall did nothing.** The wall is two ice
+  meshes (`door_ice_2a`, `door_ice_2b`) over one napalm-only damage box
+  (`door_ice_damage_2`, `damage_filter goob`). A grid of shot traces from the
+  approach shows the box exposed only in a strip down the middle (x -2080 to
+  -1760, z 840 to 900). Shots on the western third, the bottom row and the top
+  edge strike the meshes, which take no damage. Glob splash usually reaches the
+  box anyway, which hid it; the flamethrower mod has no splash and never
+  melted the wall from the west. After the map spawns, both meshes forward
+  their damage to the box (`SetDamageEntity`), so the box's filter and health
+  decide as before. `RemoveDoorIce2` still removes all three. The first ice
+  door needs nothing: its box fills the doorway and the melting model has no
+  collision.
+
+### Validation
+
+Windows x64 OpenGL, hidden, no input, `developer 1`, the user-supplied alpha
+content, `.tmp/runtime/awakening-missions` (the client, renderers and packs of
+the current build, with the rebuilt single-player module).
+
+| Probe | Before | After |
+| --- | --- | --- |
+| Marine positions every 2 s from map start | Spawn at z 799/791; Navajas stuck 35.4 units from `navajas_intropos_1`; watchdog abandons the move at 30 s; both reach `intropos_2` after about 34 s | Spawn on the floor (768.25); both reach `intropos_2` within 6 s and `intropos_3` within 14 s; no watchdog warning |
+| `openq4_viewReport` focus, aimed at each seal from its walkway | With `g_awakeningLateMissions 0`: all six seals take focus | `focus none` for all six; the lift call panel `elevator7_call_2` still takes focus |
+| Flamethrower, 2.5 s from the west of the ice wall (x -2260) | Wall stands | Wall removed |
+| Rocket at the same spot, then the flamethrower | — | The rocket leaves the wall; the flamethrower removes it |
+| Saved on the new module, restored in a fresh process, flamethrower from the west | — | Wall removed: the forwarding is saved state |
+
+`openq4_viewReport` now ends with `focus <entity>` (the entity whose
+interactive GUI the crosshair is on, or `none`).
+`tools/tests/awakening_content_repairs.py` pins the three repairs.
+
+Limits. Saves made in Cryofac before this change keep their own entity state:
+their marines are wherever the save left them, their seals stay focusable and
+the west of the ice wall stays inert until the map is restarted. No scene was
+watched with a player moving; Linux and macOS were not run.
+
+## Tak ignores enemies after an interrupted repair — 21 November 2026
+
+Reported by the user: across the campaign Tak wanders while monsters attack
+and never returns fire, while every other marine fights.
+
+Tak is the squad's tech: `char_q4x_marine_tech` takes `spawnclass rvAIMedic`
+from `char_marine_tech_extras` but, unlike stock's unarmed techs, inherits
+`char_q4x_marine`'s machinegun (m01, m02, m04 and m08; m03's Tak is a plain
+marine). `rvAIMedic::TakePatient` makes the healer `becomePassive( 1 )`: not
+aware, ignoring enemies, enemy cleared. It remembered the stance from before,
+but the stock code handed it back only from `DropPatient` while the healer was
+unscripted. Two ordinary ways for a heal to end skipped that:
+
+- a scripted move (`aiScriptedMove`) starts a move, `OnStartMoving` calls
+  `DropPatient`, and the healer is already scripted;
+- a scripted face or animation calls `SetState`, and `OnStateThreadClear`
+  forgot the patient without calling `DropPatient` at all.
+
+The healer then stayed passive and blind to enemies for good. It also meant
+`SituationAllowsPatient` always passed (it returns true while ignoring
+enemies), so the next armour repair remembered the leaked stance as the one to
+restore. The Awakening's scripts move Tak constantly and repair armour at 35 or
+less, so a repair interrupted by the next scene was routine. Stock never showed
+it: its medics and techs carry no weapon.
+
+The fix (`src/game/ai/AI_Medic.cpp`, mirrored in `src/mpgame/`):
+
+- `patientPassive` records that the current passivity is the heal's.
+  `RestorePatientCombatFlags` gives the remembered awareness and ignore-enemies
+  back once; `DropPatient` calls it scripted or not, and `OnStateThreadClear`
+  calls it when another state takes the healer from its patient.
+- A script's or `trigger_ai`'s own `becomePassive`/`becomeAggressive` clears
+  the flag (rvAIMedic overrides both events and chains to idAI), so a scene
+  that makes Tak passive during a heal, as m01's trench script does, stays in
+  control.
+- A heal taken over another keeps the stance from before the first.
+- The flag is not saved: `Restore` derives it from the patient, so the save
+  payload is unchanged.
+
+### Validation
+
+Windows x64 OpenGL, hidden, no input, `developer 1`, the user-supplied alpha
+content, m02 Trianfac 12 s after the start with god and notarget. Each probe
+spawns a Strogg marine in clear view about 260 units from Tak and samples
+`$tak.getEnemy()` every 0.5 s. Before: the staged `.install` build. After:
+`.tmp/runtime/awakening-missions` (client, GL renderer and single-player module
+built from one tree, with `.install`'s packs).
+
+| Probe | Before | After |
+| --- | --- | --- |
+| No repair (control) | Enemy after 3 s; the Strogg dies | — |
+| `takePatient`, then `scriptedFace` 1.5 s later | Never an enemy in 12 s; the other marines kill the Strogg | Enemy at once; Tak kills it within 3 s |
+| `takePatient`, then `scriptedMove` to a mark | — | Enemy throughout (the scripted move holds his fire, as it does without a repair) |
+| `takePatient` left to finish, armour 0 | — | Enemy at once after the repair; the Strogg dies within 4 s |
+
+`tools/tests/ai_medic_combat_stance_restore.py` pins the fix in both trees.
+
+Limits. A save made while Tak already ignored enemies keeps that stance until a
+script makes him aggressive (m01's trench script does; m02, m04 and m08 never
+do), so restart the level or load an earlier save. The armour a full repair
+gives was not read back, and no level was played through with a player moving;
+Linux and macOS were not run.
+
+## M09 frost hazard — 21 November 2026
+
+The user asked what M09's strategy is meant to be. The recovered map and script
+answer it: the level's pressure is a freezing fog that follows the player down
+each descent and then times the boss fight. It is three slabs, `fog01_hurt`,
+`fog02_hurt` and `fog03_hurt`, each a `trigger_hurt` 1,296 units square and 512
+thick, bound with its fog light to a mover (`mvr_fog01`–`03`). The damage def
+is `damage_triggerhurt_toxin`: 5 points a tick, `noArmor`. A slab is a band,
+not a fill: once it has passed, the space above it is safe again.
+
+| Stage | Started by | Movement | Then |
+| --- | --- | --- | --- |
+| First shaft | `main` (`moveIceCubeDown` → `navajasPlantsBomb`) | Lower edge 1,808 → 904 over 120 s | `trigger_once_99` (z 632) takes it down to 344 over another 120 s |
+| Second shaft | `animateNavajas`, after Navajas falls | Lower edge 584 → −448 over 120 s | `trigger_once_100` (z −640) takes it to −1,392, the floor's level, over 120 s; the exit door unlocks at `trigger_once_105` |
+| Finale | `initValk` | Lower edge −4,072 → −4,736 over 180 s | Stops 64 units above the −4,800 arena floor; the script's comment calls it the three minutes allowed for the boss |
+
+The first shaft's floors are about 256 units apart (z 1,408, 1,152, 896, 640,
+320). With the player's fall thresholds (`soft`/`hard`/`fatal_fall_delta` 30,
+45 and 65; delta is 0.2132 per unit dropped at the default gravity), a drop of
+more than about 141 units costs 10, more than 211 costs 30 and more than 305
+kills. One floor straight down is a hard fall and the 320-unit last drop is
+fatal, so the descent is the beam, pipe and machinery route recorded above, not
+a staircase. Nothing in the map signposts it.
+
+### Validation
+
+Windows x64 OpenGL, hidden, no input, `developer 1`, the user-supplied alpha
+content, default skill, `notarget`. The staged `.install` client, single-player
+module and GL renderer had the same hashes before and after the runs
+(`e36d2210…`, `51e7863c…`, `560e659b…`). One console script per run teleports
+the player onto static world floor inside the slab's footprint, fires the map's
+own triggers, and samples the mover's origin and the player's health every
+second; `g_debugDamage` logs each hit. The first shaft starts naturally. The
+second starts from `trigger_once_9`, the egg sequence that ends in Navajas's
+death, and the finale from its two intro triggers.
+
+| Check | Expected from the map | Observed |
+| --- | --- | --- |
+| First shaft, starting floor | Hurt once the lower edge reaches head height (feet + 77) | Moves at 7.7 units/s from about 2 s in; damage from about 42 s |
+| First shaft, z 640 floor | Safe while the slab rests at its first stop | No damage until `trigger_once_99`; it then moves at 4.7 units/s, with damage about 40 s later |
+| Second shaft, z 64 floor | Hurt about 52 s after the fog starts | Fog starts about 33 s into the egg sequence, moves at 8.7 units/s; damage about 52 s later |
+| Second shaft, bottom floor | Hurt about 110 s after `trigger_once_100` | Moves at 7.9 units/s; damage about 110 s later, and it stays |
+| Finale, main floor standing | Hurt about three minutes in | Starts about 12 s after the intro; damage from about 186 s |
+| Finale, crouching (`openq4_testInput … crouch`) | Below the slab | No damage for the 15 s crouch; it resumes on standing |
+| Finale, entrance ledge (−3,808, 736, −4,672) | Outside the footprint, though inside the band's height | No damage |
+
+Each hit cost 4 health and no armour. The fog's trigger is not the world, so
+`CalcDamagePoints` applies the skill scale (none on Normal), and on Easy and
+Normal `g_useDynamicProtection` then scales player damage down from 1.0. By the
+same code Hard multiplies it by 1.7 and turns dynamic protection off: about 8 a
+tick, not measured. Logs: `.tmp/awk/runs/m09frost_s1`, `m09frost_s2` and
+`m09frost_fin`.
+
+Two failed attempts are not results. Two probes sharing one savepath raced on
+the settings-recovery file lease and the second exited with a fatal error
+(OS error 32), so the runs were made one at a time. A first second-shaft spot at
+(−2,584, −112, 140) was not static floor and the player fell to z −2,617; the
+rerun used the cryo floor at (−2,688, −440, 64). Starting the second shaft early
+also logs a null `$mover_icecube` warning from the first shaft's still-running
+opening thread; that is the probe's shortcut, not a map fault.
+
+Limits. This confirms the hazard's timing, reach and damage, not a descent made
+with player movement against it, the Valkaryne's attacks, or balance. Hard and
+Nightmare were not run, and neither were Vulkan, Linux or macOS.

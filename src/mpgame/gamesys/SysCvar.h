@@ -96,6 +96,7 @@ extern idCVar	g_showActiveEntities;
 extern idCVar	g_showEnemies;
 extern idCVar	g_presentationInterpolation;
 extern idCVar	g_frametime;
+extern idCVar	g_clipFastQueries;
 extern idCVar	g_timeentities;
 
 // RAVEN BEGIN
@@ -189,6 +190,12 @@ extern idCVar	hud_hitMarker;
 extern idCVar	hud_hitMarkerScale;
 extern idCVar	hud_crosshairHitFlash;
 extern idCVar	hud_crosshairAnimated;
+extern idCVar	hud_hitSound;
+extern idCVar	hud_crosshairAmmo;
+extern idCVar	hud_crosshairNames;
+extern idCVar	hud_itemTimers;
+extern idCVar	hud_teamLocations;
+extern idCVar	hud_localClock;
 // openQ4 END
 
 extern idCVar	ik_enable;
@@ -224,6 +231,51 @@ extern idCVar	af_showInertia;
 extern idCVar	af_showVelocity;
 extern idCVar	af_showActive;
 extern idCVar	af_testSolid;
+extern idCVar	g_enhancedPhysics;
+extern idCVar	rb_enhancedIterations;
+extern idCVar	rb_enhancedMargin;
+extern idCVar	rb_enhancedFrictionScale;
+extern idCVar	rb_enhancedImpactFrictionScale;
+extern idCVar	rb_enhancedBounceResting;
+extern idCVar	rb_enhancedFeatureGaps;
+extern idCVar	rb_enhancedRollingFriction;
+extern idCVar	rb_enhancedSpinningFriction;
+extern idCVar	rb_enhancedRotationSweep;
+extern idCVar	rb_enhancedPersistFrames;
+extern idCVar	rb_enhancedSleepSpeed;
+extern idCVar	rb_enhancedSleepAngularSpeed;
+extern idCVar	rb_enhancedSleepFrames;
+extern idCVar	rb_enhancedRestTest;
+extern idCVar	rb_enhancedDebug;
+extern idCVar	af_enhancedIterations;
+extern idCVar	af_enhancedTolerance;
+extern idCVar	af_enhancedEmbeddedSweep;
+extern idCVar	af_enhancedAuditFrames;
+extern idCVar	af_enhancedFallbackError;
+extern idCVar	af_enhancedWarmStart;
+extern idCVar	af_enhancedMargin;
+extern idCVar	af_enhancedFeatureGaps;
+extern idCVar	af_enhancedSlop;
+extern idCVar	af_enhancedRecoveryRate;
+extern idCVar	af_enhancedMaxRecovery;
+extern idCVar	af_enhancedMaxJointCorrection;
+extern idCVar	af_enhancedMaxJointRecovery;
+extern idCVar	af_enhancedJointStretch;
+extern idCVar	af_enhancedCollisionContacts;
+extern idCVar	af_enhancedImpactFrictionScale;
+extern idCVar	af_enhancedRecoverySweep;
+extern idCVar	af_enhancedRotationSweep;
+extern idCVar	af_enhancedPersistFrames;
+extern idCVar	af_enhancedSleepSpeed;
+extern idCVar	af_enhancedSleepAngularSpeed;
+extern idCVar	af_enhancedSleepFrames;
+extern idCVar	af_enhancedImpulseGuard;
+extern idCVar	af_enhancedImpactFriction;
+extern idCVar	af_enhancedBounce;
+extern idCVar	af_enhancedInheritTime;
+extern idCVar	af_enhancedMaxInheritSpeed;
+extern idCVar	af_enhancedDebug;
+extern idCVar	si_enhancedPhysics;
 
 extern idCVar	rb_showTimings;
 extern idCVar	rb_showBodies;
@@ -272,6 +324,11 @@ extern idCVar	pm_thirdPersonAngle;
 extern idCVar	pm_thirdPersonClip;
 extern idCVar	pm_thirdPerson;
 extern idCVar	pm_thirdPersonDeath;
+extern idCVar	g_spectatorFollowView;
+extern idCVar	g_chaseCameraRange;
+extern idCVar	g_chaseCameraHeight;
+extern idCVar	g_deathCamera;
+extern idCVar	ui_spectatorSpeed;
 extern idCVar	pm_modelView;
 extern idCVar	pm_airTics;
 
@@ -305,6 +362,7 @@ extern idCVar	g_showPlayerShadow;
 extern idCVar	g_showPresentationPose;
 extern idCVar	g_presentationClockCapture;
 extern idCVar	g_dynamicLightShadows;
+extern idCVar	g_flashlightBeam;
 
 // projectile light shadow gate (SysCvar.cpp)
 bool G_DynamicLightShadowsEnabled( void );
@@ -343,6 +401,8 @@ extern idCVar	cl_gun_y;
 extern idCVar	cl_gun_z;
 extern idCVar	g_weaponFovEffect;
 extern idCVar	g_weaponMuzzleKick;
+extern idCVar	g_viewKick;
+extern idCVar	g_screenShake;
 // RAVEN BEGIN
 // bdube: cvar for messing with foreshortening
 extern idCVar	g_gun_pitch;
@@ -409,6 +469,21 @@ extern idCVar	aas_showRevReach;
 extern idCVar	net_clientPredictGUI;
 
 extern idCVar	si_voteFlags;
+extern idCVar	g_votePercent;
+extern idCVar	g_voteLimit;
+extern idCVar	si_spectatorVote;
+extern idCVar	si_timeouts;
+extern idCVar	si_timeoutLength;
+extern idCVar	si_spectatorLock;
+extern idCVar	g_inactivity;
+extern idCVar	g_pauseOnDisconnect;
+extern idCVar	g_chatFloodMessages;
+extern idCVar	g_chatFloodSeconds;
+extern idCVar	g_chatFloodWait;
+extern idCVar	g_adminLog;
+extern idCVar	g_voteMuteMinutes;
+extern idCVar	g_adminMaxBanMinutes;
+extern idCVar	g_reservedNames;
 extern idCVar	g_mapCycle;
 // RAVEN BEGIN
 // shouchard:  g_balanceTDM->g_balanceTeams so we can also use it for CTF
@@ -464,6 +539,18 @@ extern idCVar	si_teamSizeMin;
 extern idCVar	si_teamForcePresent;
 extern idCVar	si_warmupWeapons;
 extern idCVar	si_instagib;
+extern idCVar	si_quadHog;
+extern idCVar	si_vampiric;
+extern idCVar	si_weaponsFrenzy;
+extern idCVar	si_weaponArena;
+extern idCVar	si_powerups;
+extern idCVar	si_selfDamage;
+extern idCVar	si_knockback;
+extern idCVar	si_fallDamage;
+extern idCVar	si_weaponRespawn;
+extern idCVar	si_preset;
+extern idCVar	si_modifiers;
+extern idCVar	g_vampiricPercent;
 extern idCVar	si_warmupScoring;
 extern idCVar	si_autoShuffle;
 extern idCVar	si_shuffleDelay;
@@ -480,6 +567,10 @@ extern idCVar	si_domCaptureTime;
 extern idCVar	si_domScoreRate;
 extern idCVar	si_ruleset;
 extern idCVar	si_classicGrapple;
+extern idCVar	si_itemTimers;
+extern idCVar	si_maxBrightskin;
+extern idCVar	si_forcedModels;
+extern idCVar	ui_weaponOrder;
 extern idCVar	g_hitFeedback;
 // openQ4 END
 
@@ -496,6 +587,7 @@ extern idCVar g_perfTest_aiNoObstacleAvoid;
 extern idCVar g_perfTest_aiUndying;
 extern idCVar g_perfTest_aiNoVisTrace;
 extern idCVar g_perfTest_noJointTransform;
+extern idCVar g_precachePlayerModels;
 extern idCVar g_perfTest_noPlayerFocus;
 extern idCVar g_perfTest_noProjectiles;
 

@@ -1,9 +1,10 @@
 # openQ4 release completion and evidence record
 
-**Release status, 11 November 2026:** 0.14.1 is the latest available release,
-replacing 0.13.2. 0.14.0 (`v0.14.000`) was published and then withdrawn because
-it was broken. Entries below dated up to 11 November 2026 shipped in 0.14.1;
-later entries are unreleased development work. Historical CI/publication success
+**Release status, November 2026:** 0.15.0, the Multiplayer Edition, is the
+latest available release, replacing 0.14.1, which replaced 0.13.2. 0.14.0 (`v0.14.000`) was published and then withdrawn because
+it was broken. Entries below dated up to 11 November 2026 shipped in 0.14.1, and
+entries up to 21 November 2026 in 0.15.0; later entries are unreleased
+development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
@@ -38,6 +39,2345 @@ Unreleased JKX: the Kejim launcher now uses a freshly rebuilt campaign with
 consistent `jk2/` map paths and new light grids. Refreshing replaces only
 changed staged content and retires obsolete generated files without creating
 backup runtimes; player saves and captures are preserved.
+**0.15.0, the Multiplayer Edition:** a minor version, because network
+protocol 2.42 and render demo v14 do not interoperate with 0.14.1. Its
+player-facing notes are [releases/v0.15.0.md](releases/v0.15.0.md).
+
+## Vulkan depth captures cost a quarter of what they did, 22 November 2026
+
+- **Smoke, haze and SSAO are cheaper on Vulkan with MSAA on.** Soft particles,
+  the heat haze's depth test, SSAO and the cel ink all read a copy of the
+  scene's depth. Each copy moved the multisampled depth buffer out of the
+  layout it is rendered in and straight back, which on the reference GPU cost
+  far more than the copy itself. The buffer now stays where it is.
+- **What it changes.** GPU time per frame on the reference laptop, hidden
+  window, 2538x1312. At 8 samples (the 0.13.2 Ultra settings) each capture's
+  resolve fell from 0.60 ms to 0.12 ms; outdoor scenes take two a frame (the
+  sky and the main view), so about 1 ms a frame, and indoor scenes about
+  0.5 ms. At today's Ultra (4 samples) it fell from 0.31 ms to 0.08 ms, three
+  times a frame in Air Defense 1. The picture is identical, pixel for pixel,
+  in the four scenes compared.
+- **What is not shown yet.** Frame rates. No fullscreen comparison against
+  0.13.2 has been run, so no frame-rate figure is claimed. OpenGL is
+  unchanged.
+- **For comparison.** `r_vkDepthCaptureLayoutReference 1` restores the old
+  behaviour, and `r_vkGpuPhaseProfile` now reports `feedbackDepthResolve`,
+  `feedbackDepthCopy` and `feedbackColor`.
+- **Checks.** The Vulkan validation layer reports nothing in five scenes; the
+  GPU frame timing contract pins the new phases and the kept layout.
+- **Developer detail:** [performance report, section 19](performance-report.md#19-the-vulkan-depth-capture-fps-06-22-november-2026)
+  and FPS-06 in the [roadmap](roadmap.md).
+
+## The Strogg HUD draws without offscreen passes, 22 November 2026
+
+- **The static on the Strogg gauges costs far less to draw.** After the
+  player's conversion, the HUD's ammo, health and armor gauges carry a moving
+  grain. It was built as a sheet of ten sliding tiles under each gauge's
+  outline, which made the HUD render every gauge through three offscreen
+  targets each frame and rebuild itself every frame. It is now one fixed
+  panel whose texture scrolls, as the heartbeat trace already was. The picture
+  and its motion are the same.
+- **What it changes.** In Storage Terminal 2 a frame with the new HUD now
+  carries 7 two-dimensional views and 18 render-target commands, against 17
+  and 34 before and the classic HUD's 7 and 17; the Marine HUD was already
+  there. The HUD's own share of the main thread fell from 0.37-0.94 ms to
+  0.19-0.33 ms a frame in a hidden-window profile on a shared machine.
+- **What is not shown yet.** Frame rates. The fullscreen comparison against
+  0.13.2 that FPS-06 closes on needs the measurement machine to itself and
+  has not been run, so no frame-rate figure is claimed.
+- **Checks.** The Remastered HUD document test covers the grain's rectangle,
+  texture, tint, scroll rate and reduced-motion rest on both Strogg documents;
+  captures on OpenGL and Vulkan agree with each other pixel for pixel and with
+  the tiled sheet within seven levels of 255.
+- **Developer detail:** [performance report, section 18](performance-report.md#18-the-retained-huds-composition-fps-06-22-november-2026)
+  and FPS-06 in the [roadmap](roadmap.md).
+
+## Server bans that work, mutes and chat limits, 22 November 2026
+
+- **A ban now keeps the player out.** In Quake 4, and in openQ4 up to 0.15.0,
+  the ban list stored an ID the game never sends, and the Admin page's **Ban**
+  button only kicked. `ban` now bans a player's network address, or a whole
+  range of addresses, for a set time or for good, with a reason. The player is
+  removed, and their next connection is refused with "You have been banned
+  from this server." `unban` and `banlist` manage the list, and the Admin
+  page's **Ban** does the same as the command.
+- **Mute a player instead of removing them.** `mute` stops a player's text
+  chat and voice-menu lines reaching anyone, for a set time or until `unmute`.
+  The player is told, can keep playing, and stays muted if they leave and
+  join again. Players can do it themselves with `callvote mute <name>`, for
+  ten minutes by default (`g_voteMuteMinutes`), even on a server that
+  forbids kick votes.
+- **Stop a server without cutting a match short.** `serverShutdown match`
+  tells the players, waits for the match to end, says goodbye and stops the
+  server; `serverShutdown 5m` does the same after a time, with reminders,
+  and `serverShutdown cancel` calls it off. A dedicated server's program
+  exits, so a script can update and restart it.
+- **Chat flooding stops itself.** A player may send four chat lines in any
+  four seconds; one more silences them for ten seconds, and they are told
+  why. `g_chatFloodMessages`, `g_chatFloodSeconds` and `g_chatFloodWait`
+  change the numbers, and `g_chatFloodMessages 0` turns the limit off.
+- **Names that cannot mislead.** Nobody can take `admin`, `console`, `referee`
+  or any name in `g_reservedNames`, whatever colours they add. A name can no
+  longer copy another player's by changing its colours, hold control
+  characters, or show more than 32 characters.
+- **See who is connected.** `status` lists each player's slot, ping, address,
+  and whether they are muted.
+- **A record of every action.** Kicks, bans, lifted bans, mutes, chat-limit
+  silences, refused connections and shutdowns are written to
+  `logs/admin.ndjson` in the server's save folder, one line of JSON each.
+  `g_adminLog 0` turns it off.
+- **A record of every match, if you want one.** `g_matchLog 1` makes the
+  server keep who joined and left, every kill, the scores and the final
+  standings in `logs/match.ndjson`, in the format the broadcast overlay
+  stream already uses. It is off by default and holds no network addresses.
+- **The ban list survives a crash.** It is written to a second file and
+  swapped into place in one step, so an interrupted write cannot leave a
+  list cut short.
+- **An optional limit on players from one address.**
+  `net_serverMaxClientsPerAddress` stops one address filling the server. It is
+  off by default, because players behind one router share an address.
+- **Admins: trusted players who can moderate without rcon.** Give the server
+  a second password (`net_serverAdminPassword`) and a player who knows it can
+  log in with `admin`, then kick, mute and ban connected players from their own
+  console. An admin's ban lasts a day at most (`g_adminMaxBanMinutes`), and
+  an admin cannot lift bans, see addresses, ban a range or stop the server.
+  The password is never sent over the network, and everything an admin does
+  is in the admin log beside their name.
+- **The referee password stays private.** `g_refPassword` is now kept out of
+  the console history and the server's log, as the rcon password already
+  was. Before, a password typed at a console was saved in the history file,
+  and one given on the command line could appear in the log.
+- **What to do.** Server hosts need to change nothing. Bans made before this
+  never worked; a ban list left by Quake 4 is kept as comment lines in the new
+  `banlist.txt`. Run the commands at the server's console, as the host of a
+  server started from the game, or with `rcon` in front. Players will notice
+  only the chat limit.
+- **Limits.** A ban follows the address, not the person: a changed address
+  gets back in, and a shared address bans everyone behind it. Bans tied to the
+  player wait for player identity. The mute vote is typed at the console: the
+  Vote page has no row for it yet, and players still on 0.15.0 do not see it.
+  An admin role below rcon is still to come. Checked on Windows over loopback
+  only.
+- **Guide:** [bans, mutes and chat limits](../user/server-security.md#bans-mutes-and-chat-limits).
+- **Evidence:** `tools/tests/mp_moderation.py` compiles and runs the
+  engine-free core (addresses and ranges, the ban list and its file lines,
+  mutes, the flood window, names, log lines) and pins each command and call
+  site; `network_security.py` pins the caps. `mp_moderation_smoke.py` ran a
+  pure dedicated server with two bots and five hidden clients in turn on
+  Windows: 77 checks, all passing, ending with the server waiting for
+  its match and exiting by itself. `mp_map_rotation_smoke.py` still passes
+  on the same build (44 checks).
+- **Developer detail:** [server administration and moderation](mp-moderation.md).
+
+## The mouse works on the campaign's difficulty and CHAPTERS pages again, 22 November 2026
+
+- **You can click the difficulty, TURBO MODE, START GAME and BACK again.**
+  Since the campaign's NEW GAME and CHAPTERS became pages of their own (0.15.0),
+  the mouse lit and clicked nothing on them; only the keyboard and controllers
+  worked. The page's title sat over the whole page and caught every click.
+  CHAPTERS' levels, START CHAPTER and BACK had the same fault and work again
+  too, in both Quake 4 and The Awakening.
+- **What to do.** Nothing.
+- **Developer detail:** the fourth-level frame's `titles` group ignores the
+  pointer, and `UiRetainedScreensTest`'s pointer-reach group now probes both
+  pages and the Campaign page with The Awakening available.
+
+## Volume settings that match Quake 4, 22 November 2026
+
+- **Master volume goes up to 2 again.** Quake 4's own slider runs from 0 to 2,
+  but openQ4 stopped at 1, so anyone who had turned the game up past that lost
+  the extra loudness. Both openQ4 menus now offer the full range. The retained
+  menu shows it as 0 to 200%, and the default is still 0.5 (50%).
+- **Ambient drones sound as they did in Quake 4.** The low musical drones in
+  levels such as Hub 1, Tram 1, Dispersal and the Waste Facility were treated as
+  music. They played 6 dB quieter than in the original, followed the Music
+  slider and ignored slow motion. They are level sounds again, as in Quake 4.
+  The score itself still follows the Music slider.
+- **What to do.** Nothing, unless you want it louder: openQ4 had already
+  saved any higher setting as 1, so raise it again in the Audio settings.
+  Players who type `s_volume_dB` in the console: it never did anything in
+  openQ4 and is gone; use `s_volume`.
+- **Developer detail:** [audio volume parity](audio-volume-parity.md).
+
+## Texture recovery keeps every setting it watches, 21 November 2026
+
+- **No more out-of-bounds write when textures reload.** Texture recovery
+  remembers the image settings that were in force so it can tell whether a
+  restart may reuse them. `f2fe81753` (18 November) added two settings to
+  that list (`image_useCompression` and `image_useNormalCompression`, 13 in
+  all), but the record kept room for 11, so preparing a recovery wrote two
+  entries past its end. The record now holds all 13, and a compile-time check
+  fails the build if the list and the record drift apart again. No release
+  shipped the overrun.
+- **What to do.** Nothing. A recovery record left by an earlier development
+  build no longer decodes, and the renderer then loads textures from scratch.
+- Found by the address sanitizer in `renderer_image_recovery_owner.py`, whose
+  fixture had been failing to compile since `735878f06`.
+
+## Smooth startup and loading screens, 21 November 2026
+
+- **The startup and loading screens no longer stutter.** While the game
+  starts and while a level loads, both screens now animate at your display's
+  refresh rate (60 frames a second on a 60 Hz display, 72 on a 144 Hz one) in
+  even steps. They used to manage about 25 frames a second on average, with
+  pauses, and loading Air Defense 1 froze the screen for up to three seconds
+  while the level's opening cinematic was skipped; it now keeps moving
+  throughout. On a slow computer the screens drop to half the rate rather
+  than slow the load down.
+- **No black screen between startup and the first level.** Starting the game
+  straight into a level (a shortcut or launcher with `+map`) used to fade the
+  startup screen to black and hold black for up to half a second before the
+  loading screen appeared. The startup screen now stays up and animating until
+  the loading screen takes over.
+- **No pause between the loading screen and the level.** The last loading
+  frame used to hold for a quarter to a third of a second before the level
+  faded in, longer in multiplayer. The fade now starts at once: the game no
+  longer empties its memory working set after a load, the level's opening
+  autosave is written in the background, and the level's first view is drawn
+  once, unseen, before the loading screen hands over.
+- **No slower to start or load.** Drawing more frames takes time, so work
+  the screens used to wait on is quicker now: the game's scripts compile in
+  about half the time, fonts are drawn on all processor cores, and the maps of
+  which material a shot hits no longer search every material for every pixel.
+  Startup and level loads take about as long as before.
+- **What to do.** Nothing. If a load still stutters for you,
+  `com_loadingFrameTrace 1` writes how smoothly each load presented to the
+  console and log, which helps with a bug report.
+
+## The game no longer vanishes while it starts, 21 November 2026
+
+- **The splash stays until the game has something to show (Windows).** When the game
+  opened its window it closed the splash at once, but drew nothing in the new
+  window for a second or more while the renderer finished loading. For that
+  moment the game looked as if it had disappeared, or another program came to
+  the front, before the startup screen appeared. The splash now stays above the
+  game window until the startup screen's first frame is on screen, and the game
+  window keeps the focus it had when you launched it.
+- **What to do.** Nothing.
+
+## A smooth glow on the loading screen's bands, 21 November 2026
+
+- **No more stripes under the loading bands.** On the new interface
+  (`ui_retained 1`), the green light that spills from the top and bottom bands
+  into the level picture now fades evenly, instead of in a stack of visible
+  steps. It keeps the same colour and brightness at the edge and is gone at the
+  same distance, and it takes less drawing than before.
+- **What to do.** Nothing.
+
+## Shadowed volumetric lighting, 21 November 2026
+
+- **Light shafts that stop at their shadows.** With the experimental
+  volumetric lighting on (`r_rendererFroxelVolumetrics 1`), every light in view
+  lights the haze with its own colour, shape and fall-off, and with shadow maps
+  on its beams are blocked by what blocks its light: a pillar leaves a dark
+  shaft behind it and the sun's haze follows the buildings. It replaces the
+  plain haze, is drawn before glass, smoke and fire, and works on OpenGL and
+  Vulkan.
+- **What to do.** Nothing: it stays off by default, and turning it off leaves
+  the picture exactly as before. Try it with the Quality or Ultra preset, which
+  turn shadow maps on.
+- Details: [advanced screen-space lighting](../user/advanced-screen-space-lighting.md#volumetric-lighting),
+  [roadmap REN-09](roadmap.md#ren-task-evidence-and-acceptance).
+## One place to start for multiplayer, 21 November 2026
+
+- **A multiplayer guide.** The new [multiplayer guide](../user/multiplayer.md)
+  is the front door for players and hosts: what everyone needs before playing,
+  joining, bot matches, hosting for friends, the twelve game types, the
+  in-match menu's tabs, match rules, spectating, voting, timeouts, bot orders,
+  troubleshooting and a list of every multiplayer guide by task.
+- **Each topic lives in one place.** Casual spectating, voting, timeouts and
+  match rules moved out of the competitive guide, and bot orders out of the
+  server guide, so the competitive guide is about managed matches only. The
+  version and retail-compatibility rules are stated once, and every
+  multiplayer guide links back to the new one.
+- **What to do.** Nothing. Old links to the moved sections land on the guides
+  they came from, which point to the new places.
+
+## Height maps that give PBR surfaces real depth, 21 November 2026
+
+- **Parallax occlusion for mod materials.** A PBR material can now carry a
+  `heightMap`: with `r_parallaxOcclusion 1`, raised parts of a flat surface
+  hide what lies behind them at grazing angles, tiles sink into their grooves,
+  and with `r_parallaxShadows 1` the relief shadows itself from each light.
+  Lights, reflections and shadows stay on the relief, on OpenGL and Vulkan
+  alike.
+- **Tunable cost.** `r_parallaxSamples` trades smoothness for speed, and the
+  relief fades back to the flat surface by `r_parallaxDistance`, where it
+  costs almost nothing.
+- **Nothing changes unless you ask.** It is off by default, and off draws every
+  material exactly as before. No shipped Quake 4 or Awakening map uses height
+  maps, so the stock campaigns look and run the same either way.
+- **What to do.** Nothing, unless you make materials: see
+  [height and parallax](../user/pbr-materials.md#height-and-parallax).
+- Evidence: [parallax occlusion](parallax-occlusion.md#qualification-21-november-2026).
+
+## Quicker texture setting changes, 21 November 2026
+
+- **Texture settings apply without freezing the game.** Changing texture
+  quality on the Display page, through a Performance Preset or from the
+  console used to stop the picture for 4 to 7 seconds in Air Defense 1 while
+  every texture reloaded. Now only the textures the change affects reload
+  (318 of 1,942 for a normal-map change), a few each frame, so the game and
+  the menu keep running and the new textures appear over a few seconds. The
+  menus, the HUD and their fonts are no longer reloaded by a texture-quality
+  change at all. To have it all in one pause instead, set
+  `image_reloadFrameMsec 0`.
+- **Decoded textures load on other cores.** With precompressed textures off,
+  or for textures the game builds from several images, the decoding and
+  compression now run on two background threads, so the main thread does about
+  half the work it did and the game stays smoother while they load. The
+  textures come out exactly as before. `image_reloadWorkers 0` turns this off.
+- **A change made while a level loads is no longer lost.** Textures kept from
+  before the load, such as the interface and your own models, used to keep
+  their old size or compression until the renderer restarted; they now follow
+  the new setting as soon as the load ends.
+- **What to do.** Nothing: update openQ4 as usual.
+- Details: [applying display settings without a device restart](ui/settings-live-apply.md#stage-7-reload-only-what-a-texture-change-reaches).
+
+## Quicker menu responses, 21 November 2026
+
+- **Menus answer a press sooner.** Moving along a list, switching a tab or
+  opening a dialog in the new interface did milliseconds of work before the
+  next frame, more on the larger pages: 1.5 to 3 ms for each step down Join
+  Game's server list, 2.5 to 5 ms for a Controls tab and 4 to 9 ms to open
+  the multiplayer Escape card. The same steps now take a tenth of a
+  millisecond or less, a third of one on the Escape card, so holding an
+  arrow key or a stick through a long list stays smooth.
+- **The new HUD is lighter in a match.** The Remastered HUD's updates (health,
+  voice transmit, the scoreboard) cost a tenth to a twentieth of what they did.
+- **Large menus use less memory.** An animated page no longer keeps a second
+  copy of its artwork's settings once it starts moving: the multiplayer
+  Escape card holds about 15 MB less, the match summary 10 MB less.
+- **What to do.** Nothing: update openQ4 as usual.
+- Details: [event costs](ui/event-costs.md).
+
+## Smooth ambient occlusion instead of dither, 21 November 2026
+
+- **SSAO no longer shows a dither pattern.** The soft shading SSAO adds in
+  corners and creases had turned into a visible grain, worst on the Quality
+  and Enhanced presets where it is drawn at half resolution. It is now
+  filtered so the shading is smooth, at every preset and on both OpenGL and
+  Vulkan, while keeping crisp edges where a wall meets a floor or a model
+  stands in front of a wall. The overall strength of the shading is
+  unchanged.
+- **PBR surfaces on Quality and Enhanced use the cheaper half-resolution
+  SSAO too**, like everything else on those presets.
+- **New: two more kinds of ambient occlusion, picked in the menu.**
+  **Settings → Display → Effects → Ambient Occlusion** now offers **Off**,
+  **SSAO**, **HBAO** and **GTAO** (the console's `r_ssao` and `r_ssaoMethod`).
+  GTAO (ground-truth ambient occlusion) follows how light
+  really reaches a surface: it is measurably closer to a brute-force
+  reference than SSAO, keeps the outlines of objects free of dark halos, and
+  gives PBR surfaces coloured bounce light and reflections that dim in
+  creases. HBAO (horizon-based ambient occlusion) is the familiar look of
+  many games, about as accurate as SSAO. Both cost about the same as SSAO, or
+  less on the higher presets. SSAO stays the default, and the presets turn
+  ambient occlusion on or off while keeping the kind you picked.
+- **What to do.** Nothing: update openQ4 as usual; your settings are kept.
+- Details: [filtered SSAO occlusion](presentation-owners.md#filtered-ssao-occlusion-21-november-2026),
+  [GTAO](presentation-owners.md#ground-truth-ambient-occlusion-ren-10-21-november-2026).
+
+## Smoother menus, especially The Awakening's, 20 November 2026
+
+- **The Awakening's menus no longer cost a frame's worth of processor time.**
+  The falling snow behind The Awakening's pause and settings menus was
+  redrawn from scratch on almost every frame, about 10 ms of processor time
+  each. It now costs well under a millisecond, so those menus run at your
+  full frame rate and the paused game behind them stays light. The snow
+  falls as before.
+- **The settings and server pages are lighter too.** Game Options, Display,
+  Audio, Create Server, Join Game, Demos and Load/Save rebuilt their whole
+  layout on every frame while you looked at them; they now do so only when
+  something on them changes.
+- **Dialogs are lighter.** A confirmation box (Quit, Exit Game, a warning)
+  no longer rebuilds its pulsing glow and lays out the page behind it on
+  every frame; the glow looks the same.
+- **Long names end in "…" instead of being cut mid-letter.** A long sound
+  device name no longer runs under its list's arrow, and a long map or save
+  name in the Demos, Load and Save lists ends in an ellipsis.
+- **What to do.** Nothing: update openQ4 as usual; your settings are kept.
+- Details: [menu frame costs](ui/menu-frame-costs.md).
+
+## Multiplayer menus that show everything in one place, 20 November 2026
+
+- **Create Server has no hidden second page.** Every server setting is now on
+  the page in four tabs, **Match**, **Rules**, **Modifiers** and **Server**,
+  instead of a few rows plus an **Advanced Server Options** pop-up. The game
+  type comes first, the bots sit beside the player counts, and a setting the
+  chosen game type can't use dims or steps aside. Time limit, player counts,
+  round limit and team timeouts are sliders, so a controller no longer needs
+  the on-screen keyboard for them.
+- **Host settings you could only type in the console are in the menu:** Map
+  Rotation (same map, in order, shuffled or your map cycle script), Map
+  Requests (`mymap`), Item Timers, Timeouts per Team, Spectator Lock and an
+  Idle Timeout that moves inactive players to the spectators. Overtime and
+  Round Limit now show the game's real defaults before you first host.
+- **Player Setup has a HUD tab** for the multiplayer HUD and spectating:
+  Hit Sound, Crosshair Names, Crosshair Ammo, Item Timers, Team Locations,
+  Local Clock, Spectator Speed and Follow View. In a match, the in-match
+  menu's **Settings** page has the same rows under **HUD**, beside
+  **Player** and **Appearance**.
+- **Rank your weapons in the menus.** **Player Setup → Player → Weapon
+  Order** (and the in-match **Settings → Player**) lists the weapons by rank:
+  pick one, then pick where it goes. A pickup switches only to a weapon you
+  rank above the one in your hands. Hosts get **Highlight Limit** and **Allow
+  Forced Models** on **Create Server → Rules**, which cap what players may
+  put on each other's screens.
+- **The in-match menu reaches Audio.** Its Settings page offers Controls,
+  Game Options, **Display** (it said System) and **Audio**, which it couldn't
+  reach before.
+- **Vote for more from the menu:** skip to the next map, a random map, the
+  round limit, the overtime period, the ruleset, Instagib, readying everyone
+  and a coin toss, grouped with the other votes by what they change.
+- **The Server page names the rules** a match is played by, the ruleset and
+  any modifiers, and Match Control's lock reasons line up with their rows.
+- **What to do.** Nothing: your settings are kept. The classic menus
+  (`ui_retained 0`) keep their original layout.
+
+## Settings that are easier to find, 20 November 2026
+
+- **Every setting sits with the ones it works with.** The new interface's
+  settings pages were reorganised after a review of every option:
+  - **Game Options** has five tabs: **General** (gameplay, interface, and
+    pickup and opponent looks), **HUD** (the HUD beside the crosshair),
+    **View Weapon** (Show Gun and Gun Position now beside the offsets and
+    weapon field of view) and a new **Accessibility** tab for View Kick,
+    Screen Shake, Cinematic Shake, Reduced Flashing and Opaque Menu Backing,
+    which used to be spread over three sections. **Virtual Reality** follows.
+  - **Display** gains an **Effects** tab for lighting and post-processing, and
+    both anti-aliasing settings (MSAA and Post AA) now share **Image Quality**.
+  - **Controls → Mouse** and **Controller** have headings (Aim, Mouse Input,
+    Acceleration; Sticks, Triggers and Rumble, Gyro and Touch, Prompts), and
+    sensitivity now sits next to CPI. **Audio** gives subtitles their own
+    heading.
+- **Four settings you could only reach through a preset or the console are
+  now in the menu:** **Frame Rate Cap** (Display → Screen), **Anisotropic
+  Filtering** (Display → Image Quality), **Shadow Maps** and **Motion Blur**
+  (Display → Effects). A preset still sets all four; change one afterwards and
+  the rest of the preset is kept.
+- **VR on/off options are switches.** VR Mode, Room Scale, Two-Handed Grip and
+  Physical Crouch use the same on/off switch as every other on/off setting.
+- **What to do.** Nothing: your settings are kept. The classic menus
+  (`ui_retained 0`) keep their original layout.
+
+## Servers that find the same pak twice let players in again, 19 November 2026
+
+- **You can join a server whose Quake 4 paks are installed twice.** A package
+  that ships the 1.4.2 patch paks in its own `q4base`, run against a full
+  retail install that has them too, mounted every patch pak twice. The server's
+  pure list then named those paks twice, and every client refused it and kept
+  retrying, so nobody could get past connecting. An identical second copy of a
+  pak is now ignored, and file lookups resolve exactly as before.
+- **A warning for real conflicts.** Two paks with the same name in the same game
+  folder but different contents are both still used, the higher-priority one
+  winning as before, and the console now says which two files disagree.
+- **What to do.** Nothing. Replace the client and the dedicated server; a server
+  needs the update for players to join it in this setup.
+
+## A renderer switch no longer turns the screen white, 19 November 2026
+
+- **The game keeps responding while it restarts the renderer.** **Restart
+  Renderer**, for example to switch between Vulkan and OpenGL, reloads the game
+  for several seconds. During that reload the game stopped answering Windows, so
+  after five seconds Windows marked it Not Responding and covered it with a
+  blank window: in fullscreen, a white screen until the load finished. The
+  loading screen now stays up throughout.
+- **Starting the game is quicker too.** The Arena campaign no longer opens every
+  Arena map file while the game loads, which added about six seconds to the
+  first start or to the first renderer restart.
+- **What to do.** Nothing. A white screen after a renderer switch was the game
+  still loading, not a crash.
+
+## Russian gameplay text, 19 November 2026
+
+- **More of the game in Russian.** HUD and multiplayer messages, key names,
+  objectives and in-world terminals are now translated, not only the menus.
+  Russian matches German and the other fully translated languages.
+- **Names stay as they are.** Multiplayer map names and key names such as
+  JOY1 keep their original spelling, as in every other language.
+- **Subtitles.** Campaign subtitles are still English, unless your copy of
+  Quake 4 includes its own Russian subtitles.
+- **What to do.** Nothing. Choose **Русский** under Settings → Game Options.
+
+## Sunlight shadows stay attached to nearby objects, 19 November 2026
+
+- **Shadows from sunlight sit closer to what casts them.** To avoid speckles,
+  shadow maps look up each surface's shadow slightly off the surface. For
+  sunlight and other distant lights that nudge was sized for the far end of
+  the whole outdoor area, about 30% too large near you, so small and close
+  shadows came loose or vanished. It is now sized for each surface's own
+  distance from the light. On nine outdoor views of Air Defense 1, the share
+  of the original game's shadow that appears rose from 96.4% to 97.0% on
+  Quality, and fewer surfaces are wrongly darkened, on OpenGL and Vulkan
+  alike.
+- **What to do.** Nothing. `r_shadowMapDistantNormalOffsetDepth 0` restores
+  the old size.
+
+## Sharp character and object shadows outdoors on Quality and Ultra (#239), 19 November 2026
+
+- **Your own shadow, other characters' and nearby objects' shadows now show
+  up outdoors.** Quake 4 lights its outdoor areas with a few enormous lights.
+  On Quality and Ultra each of them had one shadow map stretched over the
+  whole area, about 25 game units per shadow pixel around you on Air Defense
+  1, so characters were two pixels wide and most nearby shadows vanished.
+  Quality and Ultra now give sunlight and other distant lights cascades: the
+  sharpest shadow map covers the area around you. Indoor spotlights keep one
+  map each, as before; Maximum still cascades those too. On ten outdoor views
+  of Air Defense 1, the share of the original game's shadow that appears went
+  from about 28% to 96%, on OpenGL and Vulkan alike.
+- **Distant shadows no longer stop at the edge of the cascades.** With
+  cascades on, shadows used to end about 1,500 units from you. The last
+  cascade now holds the light's whole shadow map, and anything farther away
+  that the nearer cascades still cover keeps their sharper shadow.
+  `r_shadowMapCascadeFarMap 0` restores the old behaviour.
+- **What to do.** Nothing, if you use the Quality or Ultra preset. Players on
+  an earlier preset version see the graphics check once at startup, because
+  the presets changed. If you set shadows yourself, `r_shadowMapCSM 1` turns
+  cascades on.
+- **Cost.** The extra shadow work is small: on Vulkan the sunlight's shadow
+  maps take about 0.15 ms more per frame at 2560 x 1440. On OpenGL the
+  distant part of the sunlight's shadow is kept between frames, so only
+  moving characters are redrawn into it, and the cascades draw 18% fewer
+  objects than Maximum's did before.
+
+## Your controller rumbles when you fire and when you are hit (#244), 19 November 2026
+
+- **Every shot and every hit now rumbles a gamepad.** Rumble used to come
+  only from loud sounds such as explosions, and the next quiet frame cut off
+  anything else, so your own weapons never rumbled. Now each shot gives a
+  short kick, harder for a shotgun blast, the lightning gun and gauntlet hum
+  while they run, and taking damage thumps both motors, harder for bigger
+  hits. Explosions and other loud sounds rumble as before, and the stronger
+  of the two wins. Works in single-player, The Awakening and multiplayer.
+- **What to do.** Replace the game executable and both game modules
+  together. The **Rumble** setting under **Controls** (`in_joystickRumble`)
+  still turns all of it off, and **Rumble Strength** scales it.
+  `in_joystickRumbleLog 1` prints each pulse to the console.
+- For mod authors: the game API is now 61 (`idSys::ControllerRumblePulse`),
+  so game modules built for 60 do not load.
+- Evidence: hidden clients from `.install`, private save paths, no OS input
+  (`in_presentationViewProbeAttack` held fire, the `damage` cheat dealt the
+  hits), `in_joystickRumbleLog 1`. In `game/airdefense1` and on an `mp/q4dm1`
+  listen server, every shotgun blast pulsed 0.50/1.00 for 40 ms, every
+  machine-gun round 0.28/0.55, and 10 and 40 points of damage pulsed both
+  motors at 0.50 and 1.00 for 90 ms; with `in_joystickRumble 0` the same
+  pulses were held back. No controller was attached, so the motors
+  themselves were not felt.
+
+## Smoke, sparks and muzzle flashes cost less to run, 18 November 2026
+
+- **Less processor time per frame in fights.** Every frame the effects system
+  stepped through every live particle of every effect, including effects out
+  of view, only to find out which ones had burnt out. It now checks just the
+  oldest particles, adds new ones without searching the list, and asks for
+  the next particle's memory while it draws the current one. In a busy stock battle effects take about three quarters of the work
+  they did, and about half in a quiet hub full of off-screen effects. Effects
+  look, move and fade exactly as before.
+- **What to do.** Replace the game executable. `bse_particleListEarlyOut 0`
+  and `bse_particlePrefetch 0` bring back the old work, for comparison.
+- Details: [performance report, section 16](performance-report.md#16-the-bse-particle-runtime-fps-08-18-november-2026).
+
+## Switching between Quake 4 and The Awakening without restarting, 18 November 2026
+
+- **Picking the other campaign no longer restarts the game.** Choosing
+  **New Game** for The Awakening, or for Quake 4 again from it, closed down
+  and rebuilt the whole engine: the window froze for 6 to 22 seconds, the
+  page transition stopped half way, the menu music went silent until you
+  returned to the title, and the other campaign's own startup scripts and
+  settings file replaced the settings you had. Now the campaign's difficulty
+  page slides in straight away, the game swaps the campaign's files in behind
+  it in two to four seconds while the page holds still, and the menu music
+  starts again. The window, the menus and the renderer stay up throughout.
+- **Your settings carry across.** The settings you switch with are written to
+  both campaigns' folders, so key bindings and video settings no longer differ
+  between the campaigns.
+- **What to do.** Nothing. From a level, a demo or multiplayer, openQ4 still
+  restarts its engine to change campaigns. `com_campaignRemount 0` brings back
+  the old restart for every switch.
+- How it works: the switch unloads the single-player game module, mounts the
+  other campaign's search path (`fs_game`, `fs_game_base`), detaches every
+  decl from its file and registers the decl folders again so the new files
+  claim them exactly as at startup (decls in use are parsed again; decls the
+  campaign no longer defines become implicit and are hidden from lookups that
+  would not create them), reloads the language strings and the game module,
+  and reloads images, models, legacy GUIs and sound samples the new search
+  path resolves to other files (`idCommonLocal::RemountCampaign`,
+  `DeclManager_BeginRemount`/`FinishRemount`). The retained text relayout runs
+  only when the strings actually changed. Models and legacy GUIs now compare
+  pk4 content stamps for identity, as images already did, so a file that
+  moves between a pk4 and a loose copy is reloaded in both directions. The
+  first switch into The Awakening on a new install still checks openQ4's
+  packs once (about a second), as the engine reload did.
+- Verified on Windows with the retained Campaign page's own controls (no
+  device input), GL and Vulkan: Quake 4 → The Awakening → Quake 4, twice in a
+  row, walking Back to the title after each switch; the classic menus
+  (`ui_retained 0`); m01 and airdefense1 start and play after a switch, and a
+  save made in m01 after three switches loads back. `openq4_declFingerprint`
+  (new) wrote the same 22,441 Awakening and 17,210 Quake 4 decls, with the
+  same files, lines and text checksums, after every switch as after a fresh
+  start in that campaign; m01 logs the same missing content after a switch as
+  after a fresh start. `campaign_selection_runtime.py` passes its switch,
+  multiplayer, Arena and mod cases, and now requires the in-place switch.
+  On a machine shared with other builds the switch took 2.4 to 3.8 s, against
+  5.6 to 8.8 s for the engine reload it replaces, and 22 s for the reload's
+  first entry into The Awakening.
+
+## Tak fights again in The Awakening, 21 November 2026
+
+- **Tak returns fire.** After repairing (or setting off to repair) your armour,
+  Tak could stop fighting for the rest of the level: he followed you through
+  firefights without shooting while every other marine fought on. A repair
+  that a scene interrupted, by sending him somewhere or playing an animation,
+  never gave back the "ignore enemies" stance a repair puts him in. Every way
+  a repair ends now gives it back, and a scene that deliberately keeps him out
+  of a fight still does.
+- **What to do.** Replace the single-player game module. A save made while
+  Tak was already ignoring enemies keeps him that way until the level's script
+  next sends him into combat; load an earlier save or restart the level.
+- Details: [Tak ignores enemies after an interrupted repair](awakening-missions.md#tak-ignores-enemies-after-an-interrupted-repair--21-november-2026).
+
+## The Awakening's Cryofac opening, door seals and ice wall, 18 November 2026
+
+- **The squad starts on its feet.** At the start of Cryofac, Tak and Navajas
+  spawned inside two of the parked speeders, and Navajas's first mark was
+  inside a third bike: he walked into it for half a minute before the
+  introduction moved on, while Tak wandered off. They now start beside the
+  bikes and reach the ice door in a few seconds.
+- **The door seals no longer pretend to work.** The panels beside the cryodoors
+  showed a usable cursor and played their unlock animation when pressed, but
+  only Tak can open those doors. You can no longer use them.
+- **Napalm melts the whole second ice wall.** Only shots near the middle of the
+  wall counted; napalm on its left side, bottom or top edge did nothing, which
+  the flamethrower made obvious. Any napalm on the ice now counts. Other
+  weapons still cannot melt it.
+- **What to do.** Replace the single-player game module and start the level
+  again; a save made inside Cryofac keeps the old behaviour.
+- Details: [Cryofac's opening, door seals and second ice wall](awakening-missions.md#cryofacs-opening-door-seals-and-second-ice-wall--18-november-2026).
+
+## Room reverb costs less when nothing is playing into it, 18 November 2026
+
+- **Less audio work in quiet places.** The game keeps up to four room reverbs
+  running around you. Until now all four kept running even when no sound was
+  feeding them. A reverb now stops once nothing has played into it for longer
+  than its echo lasts, and starts again before the next sound reaches it. In
+  a quiet room this cuts the audio mixer's work by about three quarters, to
+  what it costs with reverb turned off. When you turn on the spot, the game
+  also stops updating each reverb's direction for every fraction of a degree,
+  which takes away the extra mixing that turning added while sounds play.
+- **It sounds the same.** Echoes still fade out in full: a reverb stops only
+  once its tail is far below hearing. Recordings with the old and new
+  behaviour match within a decibel.
+- **What to do.** Replace the game executable. `s_reverbIdleSlots 0` and
+  `s_reverbPanStep 0` bring back the old behaviour, for comparison.
+- Details: [performance report, section 15](performance-report.md#follow-up-idle-reverb-slots-and-the-turning-view).
+
+## Point-light shadows cost less processor time on OpenGL, 18 November 2026
+
+- **Less work for every shadowed lamp.** A point light's shadow has six faces,
+  and the game used to switch drawing target for each one, which the graphics
+  driver charges for. Where the driver supports it, all six faces now go into
+  one target. In a busy stock battle the shadow pass's own overhead, apart
+  from drawing the shadow casters, fell to about a third. Shadows look exactly
+  as before.
+- **What to do.** Replace the renderer modules and the `baseoq4` packs.
+  `r_shadowMapPointLayered 0` draws the faces one at a time, for comparison.
+  Drivers without the needed feature keep the old path by themselves.
+- Details: [performance report, section 15](performance-report.md#15-cpu-profile-of-the-stock-combat-and-hub2-scenes-fps-08-evidence-18-november-2026).
+
+## Bullet holes and blood splats cost less to keep, 18 November 2026
+
+- **Less work per frame in long fights.** Every frame, each decal in view
+  (bullet holes, scorch marks, blood) was checked for faded triangles and
+  rebuilt even when nothing had faded. A decal now skips that until its oldest
+  part is due to fade or something is added to it. In a busy stock battle this
+  took the check from about a twentieth of the scene's setup work to under a
+  hundredth. Decals look and fade exactly as before.
+- **What to do.** Replace the renderer modules. `r_decalFadeEarlyOut 0` runs
+  the old check on every decal, for comparison.
+- Details: [performance report, section 15](performance-report.md#15-cpu-profile-of-the-stock-combat-and-hub2-scenes-fps-08-evidence-18-november-2026).
+
+## The Awakening's turret alarms stop, and the title menu's descriptions switch cleanly (#230, #228), 18 November 2026
+
+- **The dropship turret's lock alarm stops when it should.** In The
+  Awakening's air assault, the missile launcher's seek and lock tones and the
+  pulse cannon's overheat alarm are looping sounds, but they were started like
+  gunshots and never stopped. Every target you locked on to and every jam
+  added another copy that played forever, until they filled the turret's
+  sound slots: the alarm droned over the fight and your own guns went quiet,
+  firing only now and then. Each tone now plays once and follows the lock:
+  seeking, then locked, then silent when the target is gone or you switch
+  weapons. The overheat alarm sounds only while the cannon is jammed and you
+  are in the seat, and starts as soon as sustained fire leaves it room.
+- **Menu descriptions switch at once and stay readable.** The line under the
+  title menu that explains the highlighted item faded out over 300 ms while
+  the next one appeared, so sweeping down the menu stacked half-faded
+  sentences. It now switches instantly and sits on a dark backing, so it
+  reads over every backdrop scene.
+- **What to do.** Nothing. Replace the client and the single-player game
+  module together.
+- Evidence: headless m03 probes (`g_debugVehicle 1`, `s_showStartSound 1`,
+  muted): across three lock cycles the seek tone starts on one vehicle
+  channel, the lock tone replaces it, and it stops when the target is removed
+  and when the pulse cannon is selected; through two bursts of sustained fire
+  every jam starts the alarm on its own channel and every cool-down stops it,
+  and a jam that met a full emitter started the alarm once a slot freed.
+  Leaving the seat stops both through `ActivateParts( false )`, checked in
+  code, not in a probe. Title captures 40 ms and 120 ms after a focus change
+  show only the new item's sentence. `openq4-ui-retained-screens-menus`,
+  `-pointer-reach` and `-optics` pass.
+
+## HDR textures in BC6H, 18 November 2026
+
+- **BC6H texture files load.** BC6H stores high dynamic range colour, such as
+  a bright sky or a light's glow, at the size of a BC7 file instead of eight
+  times that. DDS files in BC6H (unsigned or signed, as `texconv`, NVTT and
+  Compressonator write them) now go to the graphics card as they are wherever
+  BC7 works, on OpenGL, OpenGL ES and Vulkan.
+- **No BC6H support, no lost range.** On graphics without BC7/BC6H, every Mac
+  with OpenGL among them, BC6H files are decoded to 16-bit floating point, so
+  they look the same and only use more video memory.
+- **Light-grid packs can carry HDR lighting.** A light-grid pack may store its
+  lighting atlases as BC6H, decoded where the graphics cannot take them.
+- **What to do.** Nothing. See [the formats table](../user/texture-replacements.md#formats)
+  if you make texture packs.
+- Evidence: the decoder matches an Intel Iris Xe and an NVIDIA RTX 4060
+  bit for bit on 4,096 random blocks of each of the 14 modes, the four
+  reserved modes, unsigned and signed (`openq4-bc6h-codec` test; digests
+  regenerated by `tools/tests/native/Bc6hGpuReference.cpp`). The codec also
+  carries an encoder (`BC6H_EncodeImage`) whose error on synthetic HDR content
+  is pinned by the same test; nothing in the engine encodes BC6H at runtime yet.
+
+## More texture pack formats, and an option to keep big packs in memory, 18 November 2026
+
+- **More DDS files load.** BC1 and BC3 (DXT1/DXT5) files saved with a DX10
+  header, which is what `texconv` writes for sRGB formats, now load instead of
+  being skipped, and so do BC4 and BC5 files (common for normal maps and masks)
+  and uncompressed DDS files. BC5 normal maps get their Z channel rebuilt.
+  [The formats table](../user/texture-replacements.md#formats) lists them all.
+- **Compress textures that are not DDS.** A pack of TGA or PNG files, or loose
+  originals that make a pack look out of date, can multiply a map's video
+  memory. `image_useCompression 1` and `image_useNormalCompression 2`, Quake
+  4's own settings, now store such textures compressed: DXT1 when the image has
+  no transparency, DXT5 when it has, and bump maps in Quake 4's normal-map
+  layout. Both are off by default, so nothing changes unless you turn them on.
+  Quake 4's own DDS textures, sky boxes and menu art are never re-encoded.
+- **First loads that compress are faster.** Compressing a texture is now spread
+  across processor cores, which shortens the first load after installing a
+  pack. The same applies to Android devices that compress to ETC2, and with
+  `image_useETC2 2` or higher they now store opaque colour textures at half the
+  size (not yet checked on a device).
+- **Correct memory figures.** `listImages` counted large texture packs wrongly:
+  its total turned negative past 2 GB, a single 8K texture could read as
+  negative, and each size was an estimate. It now adds up the mipmap levels
+  actually stored, and names every format.
+- **What to do.** Nothing. Replace the client and both renderers together.
+
+## Flashlights that stop at walls, 17 November 2026
+
+- **Your flashlight lights the wall in front of you.** Held against a wall, a
+  door or a thin panel, the gun reached through it and the flashlight was placed
+  on the far side: the room behind lit up and the wall you faced stayed dark.
+  The light is now kept on your side of anything between your eyes and the gun,
+  and at least 8 units from it. The same applies to the flashlight other views
+  see and to the marines' flashlights. It costs no more than before: one point
+  trace per light per game frame.
+- **Marines' flashlight beams cone out and stop at walls.** The original beam
+  was a thin bundle of lines about 100 units long that went straight through
+  any wall in front of it. It now leaves the flashlight itself, mounted under
+  the barrel, rather than the muzzle, and widens at the flashlight's authored
+  angle (`flashlightAngle`) out to its reach (`flashlightRadius`). It fades
+  with distance like the light and ends at the first wall or character in its
+  way. It is drawn with Quake 4's own soft glow, so no texture streaks stretch
+  along it. `g_flashlightBeam 0` brings back the original effect.
+- **What to do.** Nothing. Replace the client, both renderers and both game
+  modules together.
+
+## VR: the gun's own hands in your left hand, 17 November 2026
+
+- **Left-handed players see real hands on the gun.** With **Weapon Hand** set to
+  Left (`vr_leftHanded 1`), each gun is now held by its own modelled hands,
+  mirrored: a left hand on the grip and the right hand supporting it or
+  following your controller. Before, your character's simpler hands held it.
+  The gun itself is not mirrored, so ammunition counters and markings still
+  read the right way round. It works with or without the VR body.
+- **Mirrored models draw the right way out.** OpenGL and Vulkan both drew a
+  mirrored model inside out in some passes; they now face it correctly.
+- **What to do.** Nothing. Replace the client, both renderers and both game
+  modules together.
+
+## Smart weapon switching, a Last Weapon key and Quake Live-style defaults, 17 November 2026
+
+- **Pickups no longer pull your weapon away mid-fight.** Auto Weapon Switch
+  (`ui_autoSwitch`) gains a third choice, **Smart**, and it is the new default.
+  In multiplayer a pickup takes over only from the gauntlet, the machinegun you
+  spawn with, a weapon that needs no ammunition (the Classic ruleset's blaster)
+  or a weapon that has run dry. With the railgun up, running over a shotgun
+  keeps the railgun. In single player you still switch to each weapon the first
+  time you get it. **Always** is Quake 4's old behaviour and **Off** never
+  switches. A [weapon preference order](../user/multiplayer-client-options.md#weapon-preference-order)
+  still has to agree before a switch, and buying still switches. The
+  [gameplay guide](../user/gameplay-settings.md#weapon-switching) explains it.
+- **Last Weapon.** A new key switches back to the weapon you held before, on
+  `G` by default and on the controller's right bumper as before. The bumper used
+  to do nothing in single player; it now works in both modes. Find it under
+  **Settings → Controls → Weapons → Last Weapon**.
+- **Defaults checked against Quake Live.** Quake Live keeps each number key on
+  its own weapon slot and the wheel on next and previous weapon, which openQ4
+  already does, so the number keys keep Quake 4's slot order. From Quake Live's
+  layout openQ4 takes the weapon toggle (here `G`, because `F` is the
+  flashlight) and puts the grappling hook on `Mouse4`.
+- **What to do.** Nothing for the switch: a profile still on Quake 4's default
+  (`ui_autoSwitch 1`) moves to Smart once, and `0` stays off. The new keys reach
+  new profiles and a reset of the controls to their defaults; an existing profile keeps its own
+  bindings, so bind Last Weapon and the hook yourself if you want them. Replace
+  the client, both game modules and pak0 together. Servers decide the switch
+  from each player's setting, so on an older server Smart behaves as Always.
+
+## Multiplayer: the rest of the 17 November audit, 17 November 2026
+
+- **Bounce Shot and Burst Fire look right online.** Other players now see a
+  Bounce Shot bolt bounce and a Burst Fire rocket steer, where they saw both
+  fly straight to an impact that never happened. Both fly at their weapon's
+  normal multiplayer speed.
+- **Classic armour: no paying for nothing.** Under the Classic ruleset, an
+  armour purchase that would add nothing is refused before any credits are
+  spent, and bots go for Classic armour, which they used to ignore.
+- **Multiview demos record 20 snapshots a second.** That is what the default
+  setting always asked for; recordings took 15. Expect files about a third
+  larger than before.
+- **Busier servers join cleanly.** A player joining a full server whose
+  players all have long settings no longer gets disconnected on arrival:
+  the other players' details are sent as fast as the connection takes them.
+- **Server hardening.** A player who has proved their connection is never
+  turned away by the server's flood limits, and an IPv6 host counts as one
+  source however many addresses it uses. Wrong rcon passwords keep counting
+  however many other addresses ask the server for a challenge, and over a
+  map change. A client that keeps sending broken packets is disconnected
+  instead of filling the log, and a name containing one particular invalid
+  byte no longer scrambles that player's settings.
+- **Map rotation and managed matches.** Announcing the next map no longer
+  applies other settings you have typed for the next map early, and a
+  refereed or series match no longer has its next map replaced by the
+  rotation.
+- **Smaller fixes.** Under Quad Hog, a frag made by the hog's last rocket
+  still scores when the same blast kills the hog. The chase and death
+  cameras stay out of low ceilings, bodies sink at the same speed on every
+  screen, and item timers, bot definition lookups and resting items cost the
+  server less each frame.
+
+## Animated crosshairs cost a fraction of what they did, 17 November 2026
+
+- **Less frame time while the crosshair moves.** A moving animated crosshair
+  used to take 1.2 to 4 ms of CPU every frame it changed, which is every frame
+  you fire, spin up or reload. It now takes 0.25 to 1.2 ms. Measured at
+  1920x1080 per drawn frame, before and after (mean of two runs each): spinning
+  hyperblaster 2.62 to 1.08 ms, lightning gun firing 3.65 to 0.25 ms, nailgun
+  spinning 1.42 to 0.36 ms, rocket launcher reloading 2.46 to 1.20 ms,
+  machinegun reloading 2.24 to 1.06 ms, grenade launcher reloading 1.72 to
+  0.95 ms, gauntlet 0.88 to 0.30 ms. A still crosshair drops from 0.12 to
+  0.07 ms.
+- **Smoother edges on the crosshair's strokes.** Arcs, ticks, bars and dots now
+  keep their edge pixels, so rings read rounder and thin strokes no longer lose
+  their soft edge at an angle. The pieces cut from the original art (grenade
+  launcher, nailgun, lightning gun, napalm launcher, vehicle cannon) draw
+  exactly as before.
+- **How.** The game's moving pieces are covered directly instead of going
+  through the general path compiler and a clip; a piece cut from a design
+  compiles only the paths it can show; a piece that only moved reuses its
+  compiled coverage at a whole-pixel offset (placed to a quarter pixel); and
+  the pieces draw as a few batched geometries, settled ones apart from moving
+  ones, instead of one geometry each. The stock HUD's own drawing is unchanged.
+- **For developers.** `testCrosshair profile [frames]` prints the CPU cost of
+  the next drawn frames (`XH_PROFILE`, game part and interface part). Replace
+  the client and both game modules together.
+- Evidence: `openq4-ui-vector` (`CoverConvexPolygon` matches the path compiler
+  per pixel in both windings), `crosshair_cvar_refresh_contract.py`,
+  `ui_hud_catalog_state.py`, `ui_manager_lifecycle.py`; nine held crosshair
+  states profiled with `testCrosshair profile 360` on `game/airdefense1`, and
+  thirteen held states captured before and after.
+
+## VR: controllers with fewer buttons, steadier sessions, and the audit's other leads, 17 November 2026
+
+- **Every action on every controller.** Valve Index gets the flashlight:
+  squeeze the left trackpad firmly. HTC Vive wands and Windows Mixed Reality
+  controllers press their touchpads as buttons by where your thumb is, so
+  jumping, crouching, reloading and the flashlight all have a place. On a Vive
+  wand a thumb resting on the right pad no longer turns you or changes weapon;
+  press left or right to turn. The [VR guide](../user/vr.md#controls) has the
+  layouts.
+- **A hitch is not the end of VR.** When the headset's software stalls for a
+  moment, openQ4 waits up to a second for it instead of dropping back to the
+  desktop. A failure in something VR can do without, such as vibration or a
+  headset's refresh-rate setting, is reported in the console and VR carries on;
+  it used to stop VR until `vr_restart`.
+- **Facing the right way in multiplayer.** After a respawn or a teleporter your
+  head faces where the game sends you, as in single player; before, your gun
+  did, wherever your hand hung.
+- **Smaller fixes.** Your character in mirrors, in your shadow and to other
+  players no longer spins on the spot while you point the gun straight up or
+  down. A gun held against a wall no longer shoots through it. The comfort
+  vignette is centred where your head looks in both eyes, so headsets with
+  angled displays see one clear centre. Walking about your room while the game
+  is paused no longer moves your character the whole way in one jump when you
+  resume. At an open gun or turret you see your body at the controls.
+- **What to do.** Replace the client, both game modules (game module API 60)
+  and pak0 together. Everything here was checked on openQ4's simulated headset
+  only; the [headset checklist](vr-headset-qualification.md) rows 1.9, 3.15 to
+  3.18, 5.6 and 5.7 are for real headsets.
+- **Still open.** Holding the weapon in your left hand still uses your
+  character's simpler hands: a version with the gun's own hands mirrored was
+  built and taken out again because its hands did not sit on the grip.
+- Details and evidence:
+  [design and evidence](platform-recovery-review.md#the-audits-leads-second-round-17-november-2026)
+  and the roadmap's VR-02 entry.
+
+## The Awakening's freeze gun recharges, 17 November 2026
+
+- **A battery that refills.** The freeze gun's charge now tops itself back up
+  to 35 a second after you stop spraying, whether you are holding it or not.
+  A long spray still drains it, and ammo pickups can still carry you past 35.
+  Before, a drained freeze gun stayed empty until you found a pickup.
+- **See the charge on the gun.** The glowing coolant tubes dim as the battery
+  drains and brighten as it refills, so you can read the charge without the
+  HUD.
+- **What to do.** Replace the single-player game module and openQ4's pak0.
+  Saves need nothing.
+- Details: [status targeting](awakening-status-targeting.md#remaining-content-questions).
+
+## Bodies lying in levels no longer blow apart on Linux, 17 November 2026
+
+- **Corpses and wounded marines that a level places for you to find now lie
+  still when it starts on Linux.** Before, they could jerk violently, with
+  limbs pulled apart, and end up somewhere else: in Air Defense Bunker the
+  marine lying across a ledge often fell off it. Windows was never affected.
+- **Linux now does its arithmetic the way Windows does.** The Linux and macOS
+  builds used faster, slightly less exact square roots and trigonometry than
+  the Windows build, which the game was made on. The answers differed only in
+  the last digit, but that was enough to turn a ragdoll's knee the wrong way
+  for the pose its level stored. Animation, collision and bot navigation on
+  Linux now get the same results as on Windows too, and stacks of crates
+  simulate identically, step for step, on both.
+- **macOS and Android** take the same change. It has not been run there yet.
+- **Nothing to do.** Saves load as before. A body that had already been thrown
+  out of place in a save stays where that save has it.
+- How it works: `src/idlib/math/Math.h` no longer defines `_FAST_MATH` on any
+  platform, so `idMath::Sqrt`, `InvSqrt` and the 16-bit trigonometry are the
+  exact library calls everywhere. A ragdoll's thigh bone gets its frame from
+  whether the hip and knee joints share a coordinate exactly; with the table
+  square root the knee was off by 5e-7 on Linux and the frame turned a quarter
+  turn. `tools/tests/physics_enhanced_solver.py` fails if the define returns.
+  Details and the trace that found it:
+  [physics reference](physics-reference.md#the-linux-build-was-running-on-approximate-math-fourth-round).
+- Evidence: on the Linux build the placed ragdolls of Air Defense Bunker and
+  Air Defense Trenches read 16 and 13 units/s with joints under one unit apart
+  on their first frames after the change (up to 835 units/s and 21 units
+  before; 14 and 13 units/s on Windows), and the rigid-body stack workloads produce the same
+  state hashes as Windows in both physics modes. The three physics checks that failed on Linux the day before pass (the ledge marine stays put, a rocket blast throws resting corpses 0.83x as far as the original's at the median, the hanging lights in Putra match Windows to the digit).
+  Not run: macOS, Android, ARM64 Linux, and a full Linux play session.
+
+## Multiplayer: servers that keep your settings, fairer rounds and fewer hitches, 17 November 2026
+
+- **A server keeps the limits you set.** A frag, time or capture limit changed
+  by a passed vote, at the console or by hosting again with other settings now
+  stays for the maps that follow. A casual server used to put its first
+  values back at every map start, and a `buying` vote did nothing. Joining
+  someone else's server no longer overwrites your own hosting settings.
+- **No more hung server on a ruleset change.** Voting in the Classic ruleset,
+  or typing `preset classic`, on a running map loads the map again once. It
+  used to lock the server in a restart loop. A preset for a game type the
+  current map cannot play moves to a map that can.
+- **Out for the round is not the same as spectating.** An eliminated player
+  sees what their team sees and no more: the server no longer sends them
+  every opponent's position and health. They can follow their own team mates
+  (they could follow nobody), hear and use team chat, and vote. Players on the
+  end-of-match scoreboard can vote too.
+- **No hitch when someone joins.** Every player model is loaded with the map,
+  so a player or bot arriving with a model nobody had used yet no longer
+  stalls the match while it loads. `g_precachePlayerModels 0` turns that off
+  on a machine short of memory.
+- **Steadier matches.** An idle player dropped by `g_inactivity` can no longer
+  crash the server. `g_pauseOnDisconnect` gives each side one pause a match,
+  ends as soon as the player is back and lets them back in past
+  `si_spectatorLock`; a kick does not pause the match. The lock also holds
+  someone who connects mid-match. A listen-server host's mouse no longer slows
+  down when another player uses a scope.
+- **Smaller fixes.** Buying from a bind or the buy card is not lost on a busy
+  connection. The Chain Lightning Mod chains in multiplayer. The Ammo Regen
+  rune no longer empties a weapon arena's unlimited ammunition, and FC Armor
+  Regen no longer ends with a burst of lost armour. Item timers reset when the
+  match starts. A very long chat line is cut instead of closing the game. A
+  spectator alone on a server no longer jumps to a spawn point on every
+  attack press. The map rotation honours a game type set for the next map,
+  and no longer alternates between two maps of a short list. `mapdb.txt` and
+  preset files saved with a byte order mark load.
+- **Server security.** A forged packet can no longer disconnect a player who
+  is in a match, a modified client can no longer ask the server for unlimited
+  weapon drops, nobody can take the name `server`, and a wrong rcon password
+  late in a long map no longer locks an address out for the next map's whole
+  length.
+- **What to do.** Replace the engine and the multiplayer game module on the
+  server and on clients. The network protocol is unchanged (2.42).
+- Guides: [multiplayer guide](../user/multiplayer.md#vote)
+  and [server setup](../user/server-setup.md#server-settings).
+- Evidence and what is still open: [multiplayer audit, 17 November](mp-audit-2026-11-17.md).
+  The 125 static multiplayer tests pass; the kept limit, the ruleset change,
+  the idle drop and a joining client's settings were run on a listen server.
+  The spectating, chat, voting, disconnect-pause, rotation and weapon fixes
+  are checked by their contracts and by reading only: they were not played.
+## Your own body in VR, and a headset audit, 17 November 2026
+
+- **Look down and you are there.** In the headset you now have a chest, legs
+  and feet standing where you stand, and arms from your shoulders to your
+  hands. The body turns with your torso instead of your gun, and its knees
+  bend when you duck or crouch.
+- **Hands that do what yours do.** Your weapon hand stays on the gun's grip
+  with the arm bending to reach it. Your other hand follows its controller,
+  and returns to the gun for the two-handed grip and for reloads.
+- **A gun that sits in the world.** A gun in your hand is hidden by whatever
+  your hand is behind, instead of always being drawn on top.
+- **Easier to get comfortable.** Hold the weapon-hand stick in for a second to
+  recentre. openQ4 also recentres when your headset first hands it the
+  controllers and at the start of each level, and no longer learns your height
+  from a headset lying on the desk. Turns pivot about your head.
+- **Facing the right way.** Levels, loaded saves and teleporters leave you
+  facing where the game intends, wherever your gun hand hangs, and a cinematic
+  no longer leaves the world turned.
+- **Valve Index.** Holding the controllers no longer switches weapons or opens
+  the weapon wheel; the grip takes a squeeze.
+- **Also fixed.** Head-aimed shots leave from your head; the comfort vignette
+  holds while zoomed and clears when paused; the lightning gun and gauntlet
+  vibrate; the flashlight keeps up with the gun; controls let go when the
+  headset's software stops the session.
+- **What to do.** Replace the client and both game modules together (game
+  module API 59) and pak0. **Your Body** on the Virtual Reality settings tab
+  (`vr_body`) chooses With Arms, Legs and Torso, or Off. Everything here has
+  been checked on openQ4's simulated headset only: please report how it sits
+  on a real one.
+- Details: [VR guide](../user/vr.md#your-body),
+  [design and evidence](platform-recovery-review.md#the-players-own-body-in-the-headset-17-november-2026),
+  [headset checklist](vr-headset-qualification.md) rows 3.9-3.14 and 4.9-4.14,
+  and the roadmap's VR-02 entry for the audit leads left open.
+
+## The Awakening's Trianthinide facility squad scenes, 17 November 2026
+
+- **Gray dies where the Retch lands.** After the generator lift, Corporal Gray
+  goes straight to the generator console, works it there, and is killed by the
+  Retch that drops onto it. He no longer wanders back to the lift and works the
+  console from across the room.
+- **Tak really hands you the spike gun.** He picks it up from the crate,
+  turns to you, looks it over while he works out how to fire it, and holds it
+  out to you. Before, he gestured empty-handed while the gun vanished.
+- **The stuck door works as a door.** You can no longer walk through it before
+  Darnell and Mitchell lift it, which used to drop it into the floor. They hold
+  it up until you crouch underneath, then let it fall shut behind you.
+- **No second Dekard in the Tank fight.** The stand-in from the Tank's
+  introduction no longer stands in view at the far end of the arena; he
+  reappears only for the walk to the dropship.
+- **What to do.** Replace the single-player game module, then start the mission
+  again; saves keep the version of the mission they were made with.
+- Details: [M02 squad sequences](awakening-missions.md#m02-squad-sequences--17-november-2026).
+
+## The Awakening's prison alarm is easy to hear again, 17 November 2026
+
+- **The alarm sounds like an alarm.** In the prison mission, the security
+  alarm Tak keeps telling you to shut off now sounds a siren pulse every five
+  to six seconds, loud enough to follow through the security wing. The
+  earlier quiet pass left one faint pulse every 12 to 16 seconds, which was
+  easy to miss. It is still well below the alpha's constant full-volume loop,
+  with gaps between pulses so dialogue stays clear. The computer alarms nearby
+  sound more often and carry a little farther, staying below the siren.
+- **What to do.** Replace the single-player game module. Existing saves pick
+  up the new pacing when loaded; the security console still switches the
+  alarm off.
+- Details: [prison alarm pacing](awakening-missions.md#corrections).
+
+## Busy battles spend less time on collision checks, 17 November 2026
+
+- **Smoother big fights.** Each frame of a large battle does less collision
+  bookkeeping: the game no longer re-checks a whole area of the world every
+  time something moves out of it, and its liquid checks for every projectile
+  and piece of debris skip everything that cannot be water. In The Awakening's
+  first battle this cuts about a tenth of the game's own work per frame. What
+  happens in the game is unchanged.
+- **Lighting crowds costs less.** Working out which part of an animated
+  character each light reaches now takes one pass over it instead of up to
+  six, with exactly the same result.
+- **What to do.** Replace the game and renderer modules. `g_clipFastQueries 0`
+  and `r_cullBitsOnePass 0` restore the previous behaviour for comparison.
+- Details: [performance report, section 14](performance-report.md#14-the-awakenings-outdoor-battle-fps-08-evidence-17-november-2026).
+
+## The Awakening's prison heat exhausts burn again, 17 November 2026
+
+- **You can see what the cold cannon is for.** In the prison mission, the
+  high-temperature exhausts in the heat-exchanger tunnel Darnell warns you
+  about now shoot visible jets of flame. Before, the vents still burned you,
+  but nothing showed. Freezing a jet shrinks it, then leaves smoke.
+- **What to do.** Replace the single-player game module. Existing saves show
+  the jets once loaded.
+- Details: [heat-exchanger jets](awakening-missions.md#corrections).
+
+## Markswell's briefing in The Awakening's opening, 17 November 2026
+
+- **The lieutenant's briefing plays as one performance.** In the first
+  mission's dropship, Markswell walks in, briefs the squad and, when the ship
+  is hit, stumbles into his own seat. He no longer stops in a rifle stance
+  before speaking or sits down in the middle of the aisle.
+- **What to do.** Replace the single-player game module and pak0, then start
+  the mission afresh; saves keep the scene they were made with.
+- Details: [M01 audit, revision 6](m01-interior-feedback-audit.md#revision-6-17-november-2026).
+
+## The Awakening's landing zone and Retch ambush, 17 November 2026
+
+- **The squad is there when you land.** As you rappel out of the dropship,
+  Darnell, Tak and the Atlas fire team are already on the ground below instead
+  of popping into view when you touch down.
+- **A Retch ambush worth watching.** In the second part of the first mission
+  the Atlas survivor finishes telling the squad what happened before the Retch
+  bursts through the door behind him. The door opens as it lunges, his scream
+  lands as it grabs him, and the scene ends as soon as Tak and Navajas react,
+  instead of holding on the creature for six seconds. Short fades lead in and
+  out, and the Retch comes for you afterwards.
+- **What to do.** Replace the single-player game module and pak0, then start
+  the mission afresh; saves keep the scene they were made with.
+  `g_awakeningM01Retch 0` plays the alpha's version of the ambush.
+- Details: [M01 audit, revision 5](m01-interior-feedback-audit.md#revision-5-17-november-2026)
+  and [the Retch ambush](awakening-missions.md#retch-ambush-m01-part-2--17-november-2026).
+
+## A loading screen for every level of The Awakening, 17 November 2026
+
+- **Thirteen new loading pictures.** Each campaign level of The Awakening now
+  has its own full-width picture: the walker over the Stranarus trench, the
+  crystal cavern of the Trian facility, dropships over the mesas, the
+  cellblock, the fortress, the MCC, the race tracks, the cryo tubes and the
+  Valkaryne's crater. The alpha's pictures were development captures, one with
+  a frame counter and one with the gunner's HUD, and three levels borrowed
+  another map's picture.
+- **Everywhere the level is shown.** The loading screen, the pause and save
+  pictures and the chapter list use them. A mod that names its own loading
+  picture keeps it.
+- **Cleaner levelshots.** A levelshot no longer draws scenery from areas the
+  camera cannot see, which put a black box over The Awakening's final skyline.
+- **What to do.** The pictures ship in a new loadscreen pack (pak2,
+  content generation 2), which the next release publishes alongside the
+  binaries: replace pak2 when you update. The installer and the in-game
+  updater fetch it; a manual update that keeps the old pak2 stops at startup
+  and names the pack to replace.
+- Cameras, method and traps:
+  [levelshot capture](levelshot-capture.md#the-awakening-campaign-sets).
+
+## The Awakening's opening dropship scene, tidied, 17 November 2026
+
+- **A natural walk to the dropship.** The squad runs onto the ramp in a smooth
+  curve instead of snapping round a right angle at its foot.
+- **A quiet flight until the first hit.** The seated marines no longer shake
+  while the briefing is still routine; the turbulence starts when the ship is
+  hit.
+- **The harnesses are there.** After the hull breach the surviving seats keep
+  their shoulder harnesses. Each lifts as its marine stands, and Tak's cutting
+  frees Mitchell's and Dekard's.
+- **The Falcon squad's names on the seats.** The plates above the seats name
+  Tak, Darnell, Navajas, Dekard, Townsend, Atkins, Mitchell and Markswell
+  instead of Quake 4's squad. Quake 4's own campaign is unchanged.
+- **Hands on the rope.** Each marine steps up to the line and takes hold of it
+  before rappelling down.
+- **What to do.** Replace the single-player game module and pak0, then start
+  the first mission afresh; a save from inside the opening keeps the scene it
+  was made with. `g_awakeningM01Cinematic 0` still plays the alpha's own
+  direction.
+- How it works and what was tested: scene revision 4
+  ([M01 audit](m01-interior-feedback-audit.md#revision-4-17-november-2026)).
+
+## The Awakening's pause menu in its own style, 17 November 2026
+
+- **A pause menu made for the expansion.** With the new interface, pausing
+  The Awakening's campaign opens its own pause menu: black frames with horns
+  after the Valkaryne, a glacial rim and frost, snow behind the menu, and an
+  orange lens around the control you are on. Save Game, Load Game, Restart
+  Level, the quit and exit questions and the settings pages (Controls, Game
+  Options, Display and Audio) share the look.
+- **Smoother frames.** The frames close in as the menu opens, glide to a page
+  and back on one smooth curve, the lower frame leading, and the menu
+  scrolls back into place as you return.
+- **What to do.** Nothing. Quake 4's campaign keeps the Marine menus, a
+  stroggified player keeps the Strogg pause, and the stock interface is
+  unchanged. Settings opened from the title keep the Marine look.
+
+## Texture packs reach characters, weapons and monsters, 17 November 2026
+
+- **BC7 packs now replace character, weapon and monster textures.** Quake 4
+  builds most of these through a `downsize()` step, and openQ4 used to pass
+  over a pack's file for them and show Quake 4's own half-size texture. A
+  file named after the texture, such as a hi-def marine helmet, is now used,
+  and it stays compressed (#217).
+- **Leftover loose textures no longer hide a pack.** A loose copy of an
+  original texture, such as an old extracted `.tga` in `q4base`, used to make
+  a pack's BC7 file look out of date, so the original loaded uncompressed. The
+  pack's file now wins. When `image_showPrecompressedTextures 1` reports a
+  pack file set aside, the log line names the loose file on disk (#217).
+- **BC7 files work wherever DXT files do.** A BC7 replacement that feeds a
+  texture openQ4 builds itself, such as a bump map's inputs, is now decoded
+  instead of skipped. On graphics without BC7 support, every Mac with OpenGL
+  among them, BC7 files now load uncompressed instead of being ignored.
+- **Packs' bump maps show too.** Quake 4 ships most bump maps precomputed, and
+  openQ4 kept using those even when a pack replaced the textures they are
+  built from. It now rebuilds a bump map from the pack's files and stores it
+  compressed, the way Quake 4 stores its own. The first load of a map after
+  installing a pack takes longer while they are built; later loads reuse them.
+  Without a pack, nothing changes: all 270 bump maps on `airdefense1` still
+  come from Quake 4's files.
+- **Quake 4's own textures.** A dozen stock textures that ship their own DDS
+  file next to a precomputed half-size copy now load the full-size file.
+- **What to do.** Nothing. Pack authors: see
+  [DDS texture replacements](../user/texture-replacements.md#bump-maps-and-other-image-programs),
+  which also explains why loose copies of original textures make a packed
+  replacement look out of date.
+
+## The chat bubble stays off dead players, 17 November 2026
+
+- **No more chat bubble blinking over a body.** Multiplayer hides the
+  "typing" bubble while a player is dead, but the check read the ragdoll as
+  if it were the player's movement and came out at random. A bot killed while
+  it was still typing its line flashed the bubble over its corpse until it
+  respawned. The bubble now stays off until the player is back on their feet.
+- **What to do.** Nothing.
+- Evidence (17 November, listen server, six bots at `bot_chat 2`, `mp/q4dm1`,
+  traced and since removed): before the fix, icons over dead bots were created
+  and freed dozens of times per death; after it, none in 19 icons. The same
+  traces found no delay in turning the bubble off: on the host, on a second
+  client, in the stock and retained HUDs, and in what OpenGL and Vulkan drew,
+  every bubble went off within one frame of its line being sent. The fix is
+  in `IconManager.cpp`, in both game trees.
+
+## Helmets and masked reflections keep their colour, 17 November 2026
+
+- **The bright marine's helmet matches its suit again.** In multiplayer the
+  bright helmeted marine's helmet looked washed out and paler than the body.
+  It now has the same strong colour, and the visor keeps its reflection.
+- **The same fix reaches every surface with a masked reflection.** Helmets,
+  glass, items, vehicles and some walls use the same reflection trick, and all
+  of them were washed out wherever the map's baked lighting reached them.
+  This applies to the OpenGL and Vulkan renderers.
+- **What to do.** Nothing.
+- How it works: the baked light-grid pass lights each surface by every opaque
+  ambient stage it takes for albedo. A `maskcolor` stage writes only
+  destination alpha for a later `GL_DST_ALPHA` reflection, and its
+  `makealpha(...)` texture is white RGB. It was being taken as a second,
+  white albedo, which added a white indirect layer. Stages that mask colour
+  writes are no longer albedo sources, in the GL backend, the scene-packet
+  planner and the Vulkan light-grid pass alike.
+- Evidence: third-person captures of `model_player_marine_helmeted_bright` on
+  stock `mp/q4dm1`. An all-black mask still washed the helmet out, which
+  ruled out the reflection, and `r_useLightGrid 0` restored the colour. With
+  the fix, GL and Vulkan both show a saturated helmet with the visor
+  reflection intact, and the logs gain no new warnings.
+
+## Loading screens scroll their frame into view, 17 November 2026
+
+- **The loading screen opens with a quick scroll.** In the new interface each
+  level's loading screen shows its picture first, then the top and bottom
+  bands sweep in from beyond the screen's edges and lock into place, the level
+  name, brackets and progress riding in just behind them. Their inner edges
+  flash orange as they seat, and the mission objectives or server card fade in
+  after. It takes about half a second and plays while the level loads, so
+  loading takes no longer.
+- **Reduced motion.** With reduced motion on, the frame is in place at once,
+  without the flash.
+- **What to do.** Nothing. The classic interface's loading screens are
+  unchanged.
+
+## Arena introductions and results framed by the menu's bands, 17 November 2026
+
+- **The Arena ceremony now wears the main menu's frame.** The fighter
+  introductions, the countdown card and the final tableau are framed by the
+  same notched top and bottom bands as the menus, with their rim light, in
+  place of plain black letterbox bars. This applies to both the Classic and
+  the Remastered HUD.
+- **The frame moves.** The bands sweep in diagonally from the leading side,
+  orange accents draw along their edges as each card appears (again for every
+  fighter introduced), and when the countdown ends the accents draw back and
+  the bands sweep out across the shot toward the other side, just as Fight
+  sounds.
+- **Every screen shape.** Widescreen and wider displays show the bands exactly
+  as the menus dock them; narrower and tall screens push them in toward a
+  16:9 picture without covering the match card's text.
+- **What to do.** Nothing.
+- Details: [Arena ceremony design, framing bands](arena-campaign-ceremony.md#framing-bands-17-november-2026).
+
+## Better first-launch settings on ARM boards, and a lighter Low Power (#233), 17 November 2026
+
+- **ARM boards other than the Raspberry Pi start on sensible settings.**
+  Rockchip, Orange Pi, Radxa, NVIDIA Jetson and other ARM64 Linux boards
+  without a separate graphics card used to get the Balanced preset at full
+  resolution when they had 16 GB of memory. Auto-Detect now starts them on
+  Performance with a 60 FPS cap, as it does a Steam Deck. A Raspberry Pi still
+  gets Low Power. Apple Silicon, on macOS or Asahi Linux, and Windows on ARM
+  are not affected.
+- **Low Power and Minimum do less work.** Both presets now turn off light
+  grids and use the original game's lighting. Their 30 FPS cap also leaves
+  automatic temporal upscaling off: the 75% (or 50%) scene is stretched to the
+  screen, which costs less on the small boards, phones and battery-limited
+  machines these presets are for. Any frame cap of 30 or lower does the same;
+  `r_temporalAA 1` turns temporal AA back on.
+- **What to do.** Nothing for a new install. Because the presets changed,
+  an existing configuration sees the System Check once at its next start and
+  can apply the new recommendation or keep its settings. To get the lighter
+  Low Power or Minimum on a configuration you keep, choose the preset again.
+- How it works: an ARM board is an arm64 Linux host (not Android) whose
+  active GPU is neither discrete nor named as Apple's. The rule depends on
+  the platform, not on a list of GPU names, so a board openQ4 has never seen
+  is still covered. The preset system version moves from `1.6c792296` to
+  `1.f3cd9be4`. The Linux log line `guess failed, using conservative modern
+  VRAM setting` was checked and does not feed preset detection, which reads
+  only the active graphics device's own memory. See
+  [performance presets](ui/performance-presets.md#arm-boards-and-the-low-power-floor-17-november-2026).
+- Evidence: `ui_performance_presets.py --mutations` passes, with 549,949 model
+  checks and all 32 mutations rejected, three of them new. New cases cover the
+  #233 Pi 5, RK3588 boards from 8 to 32 GB, Apple Silicon on macOS and Asahi,
+  Windows on ARM, an ARM workstation with a discrete card, and Android.
+  `performance_preset_check.py`, `renderer_temporal_presentation.py`,
+  `linux_gui_presentation_defaults.py` and `ui_system_presets.py` pass. The
+  Windows build is clean and the Meson preset and temporal suites pass. The
+  staged client's `performancePresetSelfTest`, which now includes a board, a
+  Pi and Apple Silicon, passes. In `game/airdefense1` on Vulkan, Low Power
+  drew its 75% scene with temporal AA off, and turned it on at a 60 FPS cap.
+  Not run: any ARM board, Pi or Asahi machine. What the light grid and
+  temporal AA cost on a Pi is not measured.
+
+## Speaker Names shows who is talking (#226), 17 November 2026
+
+- **Subtitles name the character speaking.** With **Settings > Audio >
+  Speaker Names** on, a line now starts with the character's name, for
+  example *Medic Anderson: There. He's stabilized for the moment.* Before,
+  the setting only ever showed **Radio** on radio lines, because characters
+  speak through their head and the name is kept on their body. Radio lines
+  whose speaker is unknown still read **Radio**.
+- Nothing to do: the setting is on by default.
+- How it works:
+  [speaker names on characters](audio-voice-evidence.md#speaker-names-on-characters-17-november-2026).
+- Evidence: `audio_subtitles_runtime.py` on stock `game/airdefense1` passes
+  all 27 checks, including the new `npc_speaker_name` (Anderson's own intro
+  line, labelled `Medic Anderson`). With the previous overlay built, that
+  check fails with an empty label. `audio_subtitles.py` passes.
+
+## Screenshots from the pause menu, and tidier emotion cues in subtitles (#224, #225), 17 November 2026
+
+- **F12 takes a screenshot from the pause menu and the title screen again.**
+  The original menus let F1 to F12 run their key bindings, and the new
+  interface's title and pause screens took every key themselves. A function
+  key either screen does not use now runs its binding, as over the classic
+  menus and the multiplayer card (#224).
+- **Subtitles show the actors' emotion cues as stage directions.** Quake 4's
+  dialogue text carries the facial-animation cues its lip-sync system reads,
+  about 690 lines of them, some mid-sentence, and subtitles printed them raw:
+  `{furrow}Shit. Okay, let's...`. They now read `(Furrow) Shit. Okay,
+  let's...`; the neutral `{idle}` cue is left out and the stock lines' double
+  spaces close up (#225). The cue words are the game's own English names, as
+  the stock dialogue text is English.
+- Evidence: `audio_subtitles.py` (cue formatting cases in
+  `SubtitlePagingTest`; all 688 tagged stock lines formatted with no brace
+  left) pass, and `native_input_driver.py --mutations` passes the new
+  title/pause function-key case on both platform projections and rejects
+  its mutation. Hidden OpenGL client in
+  `game/airdefense1`, private save path, no OS input: radio line
+  `vo_1_1_2_12_1` captioned `(Furrow) Let's not lose focus here...`, a
+  fixture line showed mid-sentence cues with `{idle}` dropped, and
+  `screenshot` over the retained pause screen captured it.
+
+## Mouse and controller settings are under Controls (#220), 17 November 2026
+
+- **Find your mouse and controller settings with your key bindings.**
+  **Settings > Controls** gains **Mouse** and **Controller** tabs after the
+  binding tabs. Mouse starts with **Free Look**, **Toggle Zoom** and **Scope
+  Sensitivity**, followed by every mouse setting; Controller holds the stick,
+  rumble, gyro, touchpad and prompt settings. **Game Options** keeps General,
+  HUD and Virtual Reality, and its **View Weapon** settings move to the HUD
+  tab beside the crosshair.
+- **Nothing to do.** Your settings carry over; only their place in the menu
+  changes. The classic menus (`ui_retained 0`) keep the original layout.
+- Typing a value into a mouse or controller number field on Controls accepts
+  Delete and Backspace as text. On a key-binding row they still clear the
+  binding.
+- How it works:
+  [MOUSE and CONTROLLER on CONTROLS](ui/retained-screens.md#mouse-and-controller-on-controls-17-november-2026).
+  New string `#str_231777` (MOUSE) in all twelve languages.
+- Evidence: `openq4-ui-retained-controls` and `openq4-ui-retained-game` pass.
+  The CONTROLS test was failing before this change: it named OTHER's rows 36
+  to 48 after the Classic ruleset's hook moved them to 37 to 49.
+  `ui_retained_gate.py` passes its settings-page assertions, then stops on a
+  later failure this change does not touch: its Create Server doubles do not
+  compile against MP-14's weapon-arena presets. In the staged client over a
+  paused `game/airdefense1` (capture scenario `controls-pause`, no OS input),
+  CONTROLS opened from the pause menu's SETTINGS, the Mouse tab's sensitivity
+  stepped from 5 to 5.01 through `settings.player.set`, and Back returned to
+  SETTINGS. From the title (`settings-subpages`), the Mouse tab's typed
+  number showed its range message for 7.255, and Game Options showed its
+  three tabs with View Weapon under Crosshair.
+
+## Radio chatter and helmet-radio squad lines have subtitles (#221, AUD-07), 17 November 2026
+
+- **Radio transmissions are captioned.** 249 of the 333 radio lines the stock
+  maps play, and about 390 other campaign lines, have no lip-sync transcript.
+  Each of them carries its line as written in the game's script, in its sound
+  shader's description, and subtitles now show that instead of
+  **[untranscribed speech]**. Stage directions, speaker tags and notes are left
+  out; the text is converted from Windows-1252, so apostrophes and dashes draw
+  correctly in every menu language. A recorded take is sometimes shorter than
+  the script line.
+- **Helmet-radio squad lines share their transcript.** The 692 marine lines
+  heard over the helmet radio are processed copies of lines that do have a
+  transcript; each now shows its dry line's text.
+- Installed lip-sync text and caption packs still come first. Only screams,
+  laughter, pain sounds and multiplayer announcers keep the marker.
+- `listSubtitles` reports script-line captions as `script`, and the speech
+  audit's `transcript=` status adds `script` and `helmet`.
+
+## A copy of openQ4's own pack in a mod's folder no longer hides the new menus (#219), 17 November 2026
+
+- **Menus stay current when openQ4's pack was copied into a mod's folder.** A
+  copy of openQ4's `pak0.pk4` from an older build sitting in a mod's folder,
+  next to a texture pack for example, used to take priority over the installed
+  one. Its old menus, text and shaders then hid every newer one, and new pages
+  showed raw `#str_` codes (#219). openQ4 now skips such a copy at startup,
+  says so in the log, and uses its own pack from `baseoq4/`.
+- **Worth a tidy-up.** The copy can be deleted: openQ4's packs belong only in
+  `baseoq4/`. Copies of `pak1.pk4` or `pak2.pk4` (light grids and loading
+  screens) are not detected, since mods can carry those for their own maps, so
+  delete those too if you copied them.
+- How it works: in any folder other than `baseoq4`, a `pak0.pk4`-`pak9.pk4`
+  that carries both `openq4_defaults.cfg` at its root and
+  `strings/english_openq4.lang`, as every openQ4 core pack has, is not
+  mounted. A mod pack carrying only one of the two still mounts.
+- Evidence: `content_pack_status_smoke` gains a case that starts the client
+  with a mod whose folder holds an old core-pack copy as `pak0.pk4` and a
+  `pak1.pk4` carrying only `openq4_defaults.cfg`. Against this build the copy
+  is reported as ignored and not mounted, the mod's own pack mounts and startup
+  completes; the 0.14.1-based build staged before the change mounts the copy
+  and fails the case. The four existing cases still pass.
+
+## Choose PNG screenshots in the Settings menu (#223), 17 November 2026
+
+- **Save screenshots as PNG from the menu.** **Settings > Game Options >
+  General > Screenshot Format** now offers TGA or PNG, in the new interface
+  and on the classic page. PNG files open in any image viewer or browser and
+  can be uploaded to most sites, which TGA files often cannot. The choice
+  applies from the next screenshot and is remembered.
+- **Nothing to do.** TGA stays the default; the console setting behind the menu
+  is `r_screenshotFormat` (`0` TGA, `1` PNG), and `screenshot <name>.png`
+  still writes a PNG whatever the setting.
+- How it works: the classic page inserts the row after Console Access (scroll
+  range 82, content height 2282, the View Weapon and Virtual Reality section
+  jumps one step down); the retained page lists it in the GAMEPLAY column.
+  Strings `#str_231775`-`231776` in all twelve languages; the retained
+  adapter accepts `r_screenshotFormat` 0 or 1.
+- Evidence: `settings_menu_coverage`, `choice_gui_value_contract`,
+  `gui_clipping_contract`, `menu_controller_navigation` and
+  `lang_table_encoding` pass. In a hidden OpenGL client with a private save
+  path and no OS input, the classic page in `game/airdefense1` showed the row
+  on the grid reading TGA, then PNG once the setting changed; automatically
+  named screenshots were written as `shot00001.png` at PNG and `.tga` at TGA.
+  In the new interface, choosing PNG on the row through the semantic menu
+  input set `r_screenshotFormat 1`, and the next screenshot was a PNG.
+
+## Turn off the camera kick when you fire (#234), 17 November 2026
+
+- **A steady view while you shoot.** **Settings > Game Options > General >
+  View Kick** (`g_viewKick`, `0` to `1`, default `1`) scales the camera kick
+  every single-player weapon gives when it fires, the lightning gun's shake
+  while its beam runs, and the kick and shake of vehicle guns. Turned down, the
+  view stays still; shots still go where the crosshair points, and spread,
+  damage and rate of fire are unchanged. **Weapon Kick** still moves only the
+  gun on screen.
+- **Screen shake has its own setting.** **Screen Shake** (`g_screenShake`)
+  beside it scales the shake from explosions (your own rockets and grenades
+  included), machinery, loud sounds and The Awakening's speeder bike, so you
+  can keep big blasts shaking while firing stays steady, or calm both.
+- **What to do.** Nothing; both default to the original feel. Multiplayer is
+  unchanged: its weapons have no view kick and it never shakes the screen.
+- Development: the stock `weapon_*` defs set `recoilTime` and `recoilAngles`
+  (for example the machinegun -1 pitch over 145 ms, the shotgun -0.25 over
+  600 ms), which `idPlayerView::WeaponFireFeedback` turns into `kickAngles`;
+  every `weapon_*_mp` def sets `recoilTime 0`. `g_viewKick` scales those angles
+  and skips the kick at `0`, which leaves a damage kick in progress alone. The
+  kick feeds `GetViewPos` and so the firing axis, so shots follow the camera
+  either way; with the kick off the machinegun's next shot no longer starts
+  about 0.2 degrees high. Explosion shake reaches the view through a different
+  path (BSE `shake` segments -> `StartViewEffect(VIEWEFFECT_SHAKE)`, sound
+  shaders' shakes in `CalculateShake`, scripted and vehicle `SetShakeParms`),
+  is single-player only (`ShakeOffsets` returns in multiplayer) and is not
+  caused by the player's trigger, hence the second cvar. `SetShakeParms` takes
+  `fromFiring` for the lightning gun loop and vehicle `shakeTime`, which follow
+  `g_viewKick`; at `0` a request is dropped so it cannot cut short another
+  shake. `CalculateShake` scales after its `gameLocal.random` draws, so the
+  setting never moves the game's random sequence. A multiplayer server keeps
+  the full kick for remote players. Both cvars are archived and defined in
+  both game trees. The stock page's General section gains two rows after Force
+  Model (scroll range 81, content height 2258, every later section jump two
+  steps down), and Weapon Kick's hover now sits on its own row instead of
+  Weapon X Offset's. Strings `#str_231773` and `#str_231774` in all twelve
+  languages.
+
+## Characters can shadow themselves (#238), 17 November 2026
+
+- **Optional character self-shadows.** With `r_shadowMapCharacterSelfShadow 1`,
+  monsters, marines and other animated characters shadow themselves under
+  lights drawn with shadow maps: an arm shades the chest behind it, a shoulder
+  pad's underside falls into shade. They also shadow each other and the props
+  that used to stay clear of their shadows (#237). Quake 4 marked these
+  materials to keep out of each other's shadows, because its stencil shadows
+  drew faceted bands across low-polygon bodies; shadow maps' filtered edges
+  don't.
+- **What to do.** Nothing; it is off by default, so the game looks as it always
+  did. To try it, turn on **Character Self-Shadows** under Settings > Display >
+  Image Quality and apply. It needs shadow maps (Enhanced and up), leaves the
+  original stencil shadows and the players' own bodies and weapons alone, and
+  takes effect at once.
+- Menu row: `settings_character_self_shadow` sits under Enable Shadows on the
+  DISPLAY page's IMAGE QUALITY tab and is greyed out while shadows are off. The
+  switch joins the SYSTEM settings catalog as an immediate setting, which makes
+  that catalog 77 keys: `SettingsEffectCatalogV6` is V5 plus this key, plans
+  built on it name version 6, and a schema-1 recovery journal written against
+  V4/V5's 76 keys still decodes and takes the new key from the live value.
+  Presets and Auto-Detect leave it alone.
+- Development: `R_InteractionMaterialNoSelfShadow` in `Interaction.cpp`
+  decides both ownership sites of `idInteraction::AddActiveInteraction`, the
+  receiver list (local or global interactions) and the caster chain (shadow
+  receiver mask), so stencil, OpenGL and Vulkan read one decision. A skinned
+  entity (`parms.joints`) without the entity-level `noSelfShadow` is treated as
+  ordinary under a light with `shadowMapCasterPolicyActive`.
+- Evidence (17 November, Windows x64, hub2, a posed Strogg marine under a
+  `testLight` spotlight, viewed from the side, no OS input): on Quality the
+  light's noSelfShadow casters/receivers fall from 43/37 to 11/9 with the cvar
+  on and return with it off, in two cycles; OpenGL and Vulkan frames show the
+  marine's soft self-shadow with no acne; Balanced (stencil) frames are
+  unchanged. No errors in the logs.
+
+## Weapon fire and explosions cast shadows (#235, #236), 17 November 2026
+
+- **Gunfire throws shadows.** On Quality, Ultra and Maximum, muzzle flashes
+  (yours and enemies'), glowing projectiles and explosion flashes now cast
+  shadows, so a firefight in a dark corridor throws the shooters' silhouettes
+  across the walls. Quake 4 left these lights shadowless to save the cost of
+  its original stencil shadows; shadow maps make them affordable on the top
+  presets. The gun that fired, a projectile's own model and whatever blew up
+  never shadow their own flash.
+- **More explosions light the room.** Explosions that only play an effect
+  (dying turrets, flyers and tanks, vehicles, harvester parts and the scripted
+  explosions in the levels) now flash their surroundings like rockets and
+  barrels already did. Gore bursts, electrical deaths and smoke trails are left
+  alone, and effects that carry their own light keep it.
+- **What to do.** Nothing. `g_dynamicLightShadows` still decides: `-1` follows
+  the preset, `0` turns these shadows off, and `1` turns them on with any
+  preset that draws shadows, including the original stencil shadows on
+  Balanced and below. Multiplayer follows the same rule.
+- Development: `rvWeapon::MuzzleFlashCastsShadows` gates the view, world and
+  classic muzzle flashes; all three carry the muzzle-flash light id that the
+  firer's body, head and world weapon already suppress, and stay shadowless
+  while a shadow-casting flashlight holds that slot. Classic explosion flashes
+  get their own light id per pool slot and suppress the shadows of the
+  non-static entities their origin starts inside. Projectiles with a
+  shadow-casting light suppress their own model in it. BSE light segments in
+  `effects/weapons/`, `effects/monsters/` and `effects/vehicles/` follow the
+  cvar (`BSE_CombatLightCastsShadows`). `G_ClassicEffectFlash`, called from
+  `idGameLocal::PlayEffect` and both `idEntity::PlayEffect` overloads,
+  classifies an effect once per decl (explosion/detonate/death/destroy name or
+  `effects/explosions/`, a `gfx/effects/fire/` material, no light segment) and
+  merges with a projectile or barrel flash raised for the same blast. SP and
+  MP game trees carry the same change.
+- Evidence (17 November, Windows x64, Quality unless noted, storage2 with a
+  Strogg marine, no OS input): with `g_dynamicLightShadows 1` the shadow report
+  shows the weapon's `lights/muzzleflash` and the classic `lights/round` flashes
+  mapped on OpenGL and Vulkan, the marine's own muzzle light and its bolt's
+  classic light mapped, and a `func_fx` of `effects/explosions/surface/medium`
+  classified as an explosion with a mapped flash; with `0` the same lights
+  report `noShadows-flag`. Frames show the marine's shadow from the flash and
+  no self-occlusion on either backend, and Balanced draws the same flashes
+  with stencil shadows. No shadow-pass failures or errors in the logs.
+  Not covered: a multiplayer match (the MP module builds with the same
+  change but was not run) and combat-crowd cost on Quality.
+
+## Updates are found, and install from the game (#227), 16 November 2026
+
+- **The Updates button finds openQ4 releases.** It used to ask Quake 4's old
+  id Software master server, which knows nothing about openQ4, and said "up to
+  date" whenever that server stayed silent, so it never reported 0.14.1. It now
+  reads the latest openQ4 release on GitHub and says which version is current,
+  or that it could not check.
+- **Update without leaving the game.** On Windows (the `.zip`, or the
+  installer's default per-user folder) and Linux (the `.tar.xz`), openQ4 offers
+  to download the new release, checks it against the release's signature,
+  closes, installs it and starts again. A release that keeps the light grids
+  and loading screens downloads only its update archive, about 60 MB. If
+  anything fails, the installed version stays exactly as it was and openQ4 says
+  so when it next starts. macOS, the AppImage, Android and copies in a folder
+  you cannot write to get a link to the release page instead. Release builds
+  also check once at startup; `com_updateCheck 0` turns that off.
+- **What to do.** Nothing. This release installs the way you install now; the
+  ones after it can be installed from the game.
+- Development: see [PKG-06](content-pack-distribution.md#implementation-16-november-2026).
+  The release publishes `openq4-update.json` (each platform's update archive
+  and the content packs, with SHA-256) and, when the `OPENQ4_UPDATE_SIGNING_KEY`
+  secret is set, its Ed25519 signature; the public key is compiled from
+  `src/updater/UpdateSigningKey.h`. HTTPS goes through WinHTTP, or the system
+  libcurl loaded at run time on Linux and macOS. The game stages the update in
+  `<install>/.update/` and hands it to the new `openQ4-updater_<arch>` helper,
+  which swaps the files after the game exits, keeps backups until every move
+  succeeds, undoes them otherwise, and restarts the game. Messages are new in
+  all twelve languages (`#str_232501` to `#str_232512`). The master-server
+  version query is removed.
+- Evidence (16 November, Windows x64, main `ab98696da` plus this change built
+  in a clean worktree): `updateCheck` in the game reached GitHub through
+  WinHTTP and, as no release has a manifest yet, got HTTP 404 and showed the
+  localised "could not check" box instead of "up to date". Planted helper
+  results showed the "updated to 0.15.0" and "could not be installed" boxes,
+  and `.update/` was gone before the next start. The real helper swapped the
+  runtime's binaries, retired a stray `pak7.pk4` and restarted the real client
+  with its original command line, which reported the update. WinHTTP and the
+  system libcurl (WSL Ubuntu) both followed the `releases/latest/download/`
+  redirect, refused plain HTTP and enforced the size cap. `openq4-update-core`
+  and `openq4-updater-helper-apply` pass with MSVC, clang and Linux g++; the
+  engine files pass a Linux g++ and an Android API 24 compile check.
+- Open: the signing key was generated on 16 November, its public half is
+  compiled in, and the `OPENQ4_UPDATE_SIGNING_KEY` secret is set, so the next
+  release publishes a signed manifest. Only builds that carry the key trust
+  it, so the first in-place update is from that release to the one after. It
+  cannot be run before then. Not run: a full Linux engine build and runtime, macOS.
+
+## The Awakening's Falcon defence ends its waves again (#230), 16 November 2026
+
+- **The gunship fight in the Falcon mission (m03) can be won.** Each fighter
+  wave ends once you have shot down enough of its ships from the turrets, but
+  openQ4 never counted your kills, so the waves kept coming until the Falcon was
+  destroyed. This affected every earlier openQ4 release. Your kills now count,
+  and each wave moves on to the next stage of the mission.
+- Development: the mission's ship death callback takes the killer as a second
+  entity, which the stock SDK never passed, so every call was refused. With The
+  Awakening active, `idAI::OnDeath` now hands the attacker to a death callback
+  that declares exactly that parameter. `awakening_gameplay_contract.py` pins it.
+- Evidence (16 November, `game/m03_airassault`, input-free probe firing from
+  the bottom gun through `openq4_testInput`): before, every ship death logged
+  `Parm '' doesn't match expected type 'entity'`, the player's wave-1 kills
+  stayed at 0 and the live-ship count only grew (11, 24, 31). After, no call was
+  refused, the live count rose and fell (9, 7, 5), and the turret's kills
+  counted (7 in one run). Starting wave 1 at 11 counted kills, one turret kill
+  made 12, the remaining ships drained to 0, the neighbouring dropship went down
+  and wave 2 began. Sound was off in the probe, so the report's silent guns and
+  looping lock alarm were not checked.
+
+## Vulkan copes with texture packs bigger than video memory (#217, #231), 16 November 2026
+
+- **High-resolution texture packs no longer freeze Vulkan at the end of a map
+  load.** A pack loaded uncompressed (here 16 GB of textures on a 12 GB card)
+  used to overfill video memory until the driver reset, after which the game
+  kept loading for minutes and could not recover. Vulkan now watches how full
+  the card is while textures load and, once it passes 80% of the memory it
+  allows itself, loads new world and model textures at a lower resolution, a
+  step at a time. The console prints one warning when that starts. Menus, the
+  HUD, fonts and `nopicmip` materials keep their full size.
+- **A driver reset during a load is shorter and recovers.** Once the device is
+  lost, the load stops decoding and uploading textures. The automatic renderer
+  restart loads them instead. Before, every refused upload kept its staging
+  memory until that restart, so a long load filled system memory too, down to
+  4-byte allocations.
+- Players with a texture pack: keep `image_usePrecompressedTextures 1` (the
+  default) so the pack's DDS files are used. They take a quarter of the memory
+  and load far faster. `r_vkTextureMemoryLimit` sets how much video memory
+  Vulkan fills before it reduces textures. See
+  [when textures don't fit](../user/display-settings.md#when-textures-dont-fit-in-video-memory).
+- Development: Vulkan now enables `VK_EXT_memory_budget` where the driver has
+  it, so the limit follows the driver's real budget. `rendererVulkanMemoryInfo`
+  reports which budget is in use and how many textures were reduced.
+  `renderer_image_policy_boundaries.py` covers the reduction, the retry after an
+  out-of-memory result and the blocked-device refusals.
+- Evidence (16 November, RTX 4060 Laptop, driver 591.74, `game/airdefense1`
+  with 1,103 stock textures replaced by 2048x2048 TGAs, 7.8 GB requested): under
+  `r_vkTextureMemoryLimit 2500` the map loaded into play with one warning at
+  2,005 MiB and 716 textures reduced (6,311 MiB requested, 223 MiB stored).
+  With the presentation-failure drill latched during a level load
+  (`game/airdefense2`), the old module still decoded and uploaded all 1,385
+  images into the dead device (peak 5.05 GB private). The new one deferred them
+  (`1385 level images left for the renderer restart to load`, peak 4.3 GB), and
+  the restart reloaded them into play. With `r_vkPresentationRecoveries 1`, a
+  second failure reached the fatal error in 28 s, reset `r_renderApi` to `gl`,
+  and the next launch started OpenGL. Not reproduced: the NVIDIA desktop device
+  loss itself, and an unlimited oversubscription run (the shared machine had no
+  commit headroom for one).
+
+## A mod's old copy of openQ4's text no longer blanks the new menus, 16 November 2026
+
+- **Menus keep their words under texture and content mods.** A mod that
+  carries its own copy of one of openQ4's string tables, such as
+  `strings/english_openq4.lang` copied from an older build, used to replace
+  openQ4's table entirely. Every string added since that copy was made then
+  showed as a raw `#str_` code (#219). openQ4 now reads the mod's table on top
+  of its own, so the mod's text still wins wherever it has a string, and
+  everything else comes from openQ4 and Quake 4 as usual.
+- Mod authors: there's no need to ship openQ4's own `*_openq4.lang` files.
+  Ship only the strings your mod adds or changes.
+
+## The menu cursor reaches the edges of a widescreen menu, 16 November 2026
+
+- **On a widescreen display, the cursor in the classic menus now reaches all
+  the way to the sides.** It could stop at the edge of the old 4:3 area,
+  leaving controls on the outer edges of the screen out of reach. This was
+  reported on macOS. Thanks to John-Michael Mulesa (jm2), who found and fixed
+  it in [#173](https://github.com/themuffinator/openQ4/pull/173).
+
+## Casual servers get the votes, timeouts and policies players expect (MP-12), 15 November 2026
+
+- **Call votes the way Quake players type them.** `callvote` (or `cv`) and
+  `vote yes|no` work on every server with voting on, beside the Vote page.
+  New votes: `nextmap`, `shuffle`, `balance`, `scorelimit`, `roundlimit`,
+  `ruleset q4|classic`, `instagib`, `overtime`, `cointoss`, `random` (a
+  random map for the current game type) and `readyall`.
+- **Operators choose the rules of voting.** `g_votePercent` (51 by default,
+  a plain majority), `g_voteLimit` (votes one player may call on a map) and
+  `si_spectatorVote` (whether spectators vote). A vote now fails as soon as
+  the players who have not voted could no longer carry it.
+- **Team timeouts on casual servers.** Set `si_timeouts` and
+  `si_timeoutLength`; any player on a team types `timeout` to pause the match
+  for their side and `timein` to end it early. Everyone sees who called it
+  and when play resumes. The host, a referee or the dedicated console can
+  `pause` without spending a timeout.
+- **Idle players, spectators and disconnects.** `g_inactivity` moves a player
+  who sends no input to spectators after a warning; `si_spectatorLock` keeps
+  spectators out of a live match (and, at 2, players in); `g_pauseOnDisconnect`
+  pauses a live team match when a player disconnects so they can reconnect.
+  All three are off unless the operator turns them on.
+- **Fix:** the HUD clock on a client no longer runs on through a timeout or
+  pause; it stops with the match, as the host's did.
+- Guides: [multiplayer guide](../user/multiplayer.md#vote)
+  and [server setup](../user/server-setup.md#server-settings).
+- Evidence: on 15 November (OpenGL, q4dm1, two paused bots) it passed all eleven checkpoints: a coin-toss vote, a team timeout that expired into the resume countdown and back to play, a second ended early by `timein`, a refused third with the server reason printed at the console, a `roundlimit 5` vote once the cooldown (game time, which the pauses hold) had passed, `si_spectatorLock 2` holding the host in play, and `g_inactivity` moving it to spectators, which ended the match as abandoned with no human left. Contracts: `mp_casual_match_flow_contract.py`,
+  `mp_vote_security_contract.py`, `mp_match_vote_electorate_contract.py`,
+  `ui_player_targets.py` and the `mp_match_*` rule, operation, pause and
+  session contracts pass. Not run: Vulkan, a dedicated server, a remote
+  client and real input; managed matches keep their Match Control path.
+
+## Quad Hog, Vampiric Damage, Weapons Frenzy, weapon arenas and presets (MP-14), 15 November 2026
+
+- **Four more ways to play any map.** Beside Instagib, a server can now run
+  **Quad Hog** (Deathmatch: one Quad Damage is in play, whoever takes it
+  keeps it until they die, and only frags by or on the hog score),
+  **Vampiric Damage** (hurting an enemy heals you, and the map has no health
+  pickups), **Weapons Frenzy** (weapons and ammo come back in a quarter of
+  the time and carried ammo regenerates) and a **Weapon Arena** (everyone
+  carries one weapon of the server's choice with ammo that never runs out,
+  from the machinegun to the Dark Matter Gun). They work over Team
+  Deathmatch, Capture the Flag and the other game types, and the match name
+  says what is on: "Quad Hog Deathmatch", "Deathmatch (Rocket Launcher)".
+- **Presets set a whole match in one step.** **Preset** on Create Server's
+  new **Modifiers** tab, or `preset <name>` on a server, sets the game type,
+  ruleset, modifiers and limits together: `rocketarena`, `railarena`,
+  `nadefest`, `instagib`, `instactf`, `quadhog`, `vampiric`, `frenzy`,
+  `classic`, `classicctf` and `standard`, which puts everything back. A
+  server can add its own as a short text file in `baseoq4/presets`.
+- **Finer control for server operators.** `si_selfDamage`, `si_knockback`
+  and `si_fallDamage` are percentages (self damage 0 makes rocket jumps
+  free), `si_powerups 0` removes the map's powerups, and `si_weaponRespawn`
+  sets how long a picked-up weapon stays gone.
+- **You can see it before you join.** The server browser names a modified
+  match in its list and adds a Modifiers line to the details card; the
+  loading screen, scoreboard and in-game menu use the same name, in all
+  twelve languages.
+- Nothing changes on a server that turns none of this on, and the
+  single-player Arena campaign ignores all of it. **Instagib** moved from
+  the Rules tab to the Modifiers tab. See the
+  [server setup guide](../user/server-setup.md#modifiers-and-presets).
+- How it works: every modifier is a row of one table
+  ([reference](mp-modifiers.md)), resolved from the server info by a pure
+  function and latched with the game type on every peer before the map is
+  populated, so the pickups each peer leaves out agree; a change restarts
+  the match. A preset is a list of allow-listed settings that is parsed and
+  never executed, and `si_preset` is cleared once a setting it vouches for
+  has been changed by hand.
+- Evidence (Windows, OpenGL, hidden listen servers on stock maps with skill-4
+  bots, `mp_modifiers_smoke.py`): Quad Hog on `mp/q4dm1` spawned two quads, bots
+  took the quad five times, once from where the hog fell, and a quad nobody
+  reached was taken back after 20 s; of 23 frags the 12 by or on the hog scored,
+  and the final scores add up to those 12. Vampiric Team Deathmatch: 130 hits
+  healed their attacker for 975 health in all, none across a team, the highest
+  health was 166 of the 200 cap, and the map had no health pickup.
+  `preset rocketarena` restarted the match with all four players holding the
+  rocket launcher and gauntlet with unlimited ammo, no weapon, ammo or powerup
+  pickups and the stock health and armour; `si_instagib 1` set by hand cleared
+  `si_preset`; `preset standard` brought the stock pickups back; under Weapons
+  Frenzy an idle player's machinegun ammo went from 100 to 300; a preset file
+  with a forbidden setting was refused whole with its line number, and
+  `presets/friday.cfg` loaded as "Vampiric Team Deathmatch (Lightning Gun)".
+  `preset instactf` on `mp/q4ctf1` kept both flags, left no pickups and held its
+  capture limit of 8 through the restart. A second client joining a Vampiric
+  rocket arena without powerups, and one joining Quad Hog, latched the same
+  modifiers and title as the host, populated the same pickups, saw every
+  player's loadout and saw the Quad Damage on the hog; neither log reported an
+  entity disagreement. `mp_modifiers_contract.py` runs the shipped
+  `Modifiers.cpp` and `Presets.cpp` against doubles (the resolve rules, token
+  round trips over every combination, preset drift, preset files and the
+  commands), and `server_browser_contract.py` reads a modified server's reply,
+  hostile text included. In a capture of Create Server the Modifiers tab dimmed Quad Hog outside
+  Deathmatch; choosing Rocket Arena set `si_preset`, the arena, `si_powerups 0`
+  and both percentages and dimmed Weapons Frenzy, and Standard put them back;
+  the native retained-screens test passes its multiplayer pages with the tab's
+  checks. Not exercised in play: the three
+  percentages and `si_weaponRespawn` (contract only), Vulkan, a dedicated
+  server, the browser against a live modified server, and real input.
+- Open: no vote yet (`callvote modifier` and `callvote preset` arrive with
+  the casual vote work, MP-12); a managed competitive match does not record
+  the modifiers in its rules digest, and refuses the commands; Last Man
+  Standing is not built; the Modifiers tab's caption is sized to its longest
+  translation and draws smaller than the other tabs.
+
+## Spectating that keeps up with the match, and a feed for broadcast overlays (MP-16), 15 November 2026
+
+- **Follow a player by name.** `follow <name>` takes any part of a name that
+  only one player matches, and `followlist` shows who you can follow with
+  their slot, team and score. Slots still work.
+- **Let the camera find the action.** `follow auto <killer|action|leader|powerup|flag>`
+  hands the camera to the server: it follows whoever killed the player you
+  were watching, the most interesting player, the leader, a powerup carrier or
+  a flag carrier, and holds each for at least three seconds. Picking a player
+  yourself, or pressing attack or jump, takes the camera back. Multi-view demo
+  playback already had the first two modes; live spectators now have all five.
+- **Three ways to watch.** `followview <first|third|chase>` shows the player
+  you follow through their eyes, from behind them, or from a chase camera you
+  circle with the mouse. `g_deathCamera 1` uses the same camera for your own
+  death, facing your killer.
+- **Set your own free-camera speed.** `ui_spectatorSpeed` runs from 25 to 300
+  percent of the server's speed.
+- **Spectators on casual servers can follow both teams.** A spectator used to
+  be held to whichever team their settings last named, so in team modes half
+  the players could not be followed.
+- **Follow commands no longer go missing.** A follow command typed on a remote
+  server was sometimes dropped without a word, depending on what the game
+  happened to be doing that instant. Every request now reaches the server.
+- **Cast a casual match.** With `g_casterAccess 1` on the server, a spectator
+  types `caster on` to see both teams' health and armour in the match panel,
+  without anyone setting up a managed match. It is off by default, is never
+  given to a player, and is withdrawn the moment the caster joins a team.
+- **A broadcaster who joins the game stops being one.** Before, a broadcaster
+  who joined a casual match kept seeing both teams' health while playing.
+- **Feed an overlay.** `g_matchEventStream 1`, on a server or on a spectating
+  client, writes the match's events (scores, kills, flags, powerups, joins and
+  phase changes) to `match-events/live.ndjson` as they happen. A sample overlay
+  in `tools/overlay/match_overlay.py` turns it into a transparent page for
+  broadcast software or a text feed. The stream holds only what the scoreboard
+  and kill feed already show.
+- **Spectators are told when players cannot hear them.** While a match is live
+  and the server keeps spectator chat among spectators, the server now says so.
+- Players: nothing to reinstall or rebind. The new commands are listed in the
+  [multiplayer guide](../user/multiplayer.md#spectate).
+- Development: `mp_match_spectator_follow_contract.py` runs the production
+  follow, auto-follow and caster request paths against the real disclosure
+  policy; `mp_spectator_casting_contract.py` runs the caster grant and every
+  withdrawal against the real match session with eight failing controls;
+  `mp_live_event_stream_contract.py` validates a sample stream and replays it
+  through the overlay with ten failing controls; `mvd_navigation_contract.py`
+  covers the three new camera modes. `mp_spectator_casting_smoke.py` plays a
+  live team match with a host, three bots and a remote spectator.
+## Chat tokens, hit tones, a weapon order, item timers and team locations (MP-15), 15 November 2026
+
+- **Say where you are and what you have without typing it.** Write `#h`, `#a`,
+  `#w`, `#l` or `#n` in a chat line and it becomes your health, armour, weapon
+  and ammunition, location or nearby team mates as the line is sent:
+  `say_team need help at #l, #h/#a` reads "need help at Quad Damage, 87/50".
+  It works in the chat box, the console and key bindings, and everyone reads
+  the result whatever they run. Places are named after the nearest weapon,
+  powerup, armour, mega health or flag, because Quake 4's maps name no areas.
+- **Hear how hard you hit.** `hud_hitSound 2` or `3` plays Quake 4's hit sound
+  at one of four pitches by the damage dealt, falling or rising; a hit on
+  armour keeps its armour sound. `1` is Quake 4's single sound and stays the
+  default, `0` is silence.
+- **Keep the weapon you want.** `ui_weaponOrder "rg rl lg hb ng gl sg mg"`
+  lists your weapons best first. Picking one up switches to it only when it
+  ranks above the one in your hands, and an empty weapon falls back to the
+  best one on your list that still has ammunition. Leave it empty for Quake
+  4's behaviour.
+- **See your ammunition at the crosshair** with `hud_crosshairAmmo 1`, and
+  choose whose names appear under it with `hud_crosshairNames` (everyone, team
+  mates only, or nobody).
+- **Know where your team is.** The Competitive layout's team list now names
+  each team mate's location, and its health, armour and weapon are right for
+  team mates on the far side of the map.
+- **Item timers, when the server allows them.** `si_itemTimers` lets a server
+  show the powerup, mega health and armour timers to nobody, to spectators
+  (the default) or to everyone. Allowed players see up to six timers at the
+  right edge of the screen in every HUD layout; `hud_itemTimers 0` hides them.
+  `hud_localClock` adds the time of day.
+- **Servers can limit brightskins and forced models** with `si_maxBrightskin`
+  and `si_forcedModels`.
+- Guide: [Multiplayer Client Options](../user/multiplayer-client-options.md).
+- How it works: each rule is a small engine-free core under `src/mpgame/mp/`
+  (`ChatTokens.h`, `WeaponOrder.h`, `HitSounds.h`, `Locations.h`, `TeamInfo.h`,
+  `ItemTimers.h`) with an adapter beside it. Tokens are expanded in the say
+  command on the sender, so nothing new crosses the network for them. The
+  weapon order travels in the user info, because the server makes both weapon
+  decisions. Two unreliable messages are appended to protocol 2.42, which has
+  not shipped: team info goes to a team member alone, twice a second, with
+  only their own team in it, and is neither forwarded to whoever follows them
+  nor recorded; the item-timer list goes once a second only to the clients
+  the policy admits, and a recording carries one copy for its viewers. A tone
+  is the stock hit sound at a pitch on the one play, since the engine does
+  not apply a sound shader's own frequency shift. The hit pulse in the
+  snapshot waits 60 ms for the message that names the amount and sounds
+  Quake 4's cue when none comes.
+- Evidence: `tools/tests/mp_client_options.py` compiles and runs
+  `MpClientOptionsTest.cpp` over the six cores and pins the call sites and who
+  each message is sent to. `tools/tests/mp_client_options_smoke.py` ran a
+  listen server, a second client on the host's team and a paused bot on the
+  other on `mp/q4dm1`, on OpenGL and on Vulkan, with engine commands only: 19
+  of 19 checks passed on each. The weapon order switched machine gun to
+  rocket launcher to railgun and then kept the railgun over a shotgun; chat
+  lines typed as console words, quoted, and sent by the remote client arrived
+  expanded; the client read the host's health, weapon and position from the
+  team-info record and the bot's from its own snapshot; under `si_itemTimers 1`
+  the client held no timers, under `2` it held the list with the Quad counting
+  down from the host's pickup, and back at `1` the list stopped; the HUD state
+  carried the ammunition, the time of day and the timer rows; and 14 hits
+  through the attack probe played 14 tones on the remote client. Captures
+  show the timer list, crosshair ammunition, time of day and team locations
+  in the Remastered, Minimal, Competitive and Classic layouts at 16:9. The
+  native Remastered HUD checks pass over the regenerated document.
+- Open: nobody has listened to the tones or used the tokens in play. The new
+  options have no Settings or Create Server rows yet. The timer list,
+  crosshair ammunition and team locations have no UI register rows or
+  visual-spec text, and no 4:3 captures. The team list exists only in the
+  Competitive layout of the retained interface. The empty-weapon fallback is
+  covered by the native test and a source pin, not by a live match. The
+  timer list is written into recordings, but no recording was played back.
+  The cosmetic limits are applied by each player's own game module.
+- Noticed while testing, not changed here: with a remote client connected, a
+  developer build logs `idBitMsg::WriteBits: value overflow ... -16` for each
+  channel packet, from the packet tag protocol 2.42 writes as a signed short.
+
+## Borderless and window changes on Wayland no longer stop the game starting, 15 November 2026
+
+- **Linux on Wayland: choosing Borderless Window no longer leaves openQ4
+  unable to start.** The desktop places windows on Wayland, and openQ4 counted
+  its refusal to move a window as a failed display change. Any window change
+  from the Display page failed, undoing it failed the same way, and every
+  later start stopped with "Settings display recovery failed" (reinstalling
+  doesn't help, because the record lives in your save folder). This build
+  undoes the stuck change by itself on the next start and keeps your previous
+  display settings, and Borderless Window, windowed sizes and fullscreen now
+  apply on Wayland. A borderless window on Wayland can also be changed again
+  afterwards, which the Display page used to refuse.
+- **When a display change can't be recovered, the message says what to do.**
+  It now names the `ui-settings-recovery.dat` file to delete; openQ4 then
+  starts with your last saved settings.
+- Windowed and borderless play on Wayland stay on the monitor the desktop
+  chose; picking another monitor there needs fullscreen.
+
+## One list of maps: a rotation that fits the server, a map queue and a pick, 15 November 2026
+
+- **The rotation fits the number of players.** Each map can have a smallest
+  and a largest player count, and the server passes over maps it is too
+  empty or too full for. Out of the box the tourney arenas take two to four
+  players and maps with no free-for-all mode, such as the Capture the Flag
+  maps, need four; everything else plays at any size. If no map fits, the
+  rotation carries on in order rather than stop.
+- **Players can ask for a map.** `mymap q4dm3` in the console queues a map
+  for the next change; `mymap` shows the queue and `mymap clear` gives your
+  place up. Everyone has one place, queued maps are played in order before
+  the rotation continues, and the server tells everyone who queued what.
+- **Or pick from three.** With `g_mapPick 1` the server offers three maps
+  when a match ends. Type `mappick 1`, `2` or `3` while the scoreboard is
+  up; the most picked map is next.
+- **Map packs need no listing.** The server finds every installed
+  multiplayer map by itself. Votes, the in-game Vote and Admin pages and the
+  rotation all read the same list, so a map is either offered everywhere or
+  nowhere.
+- **The server card shows the real next map.** It used to read the next
+  entry of the map list; it now shows what the server will load, counting
+  queued maps, the pick and the player bounds.
+- **Upgrade note for server operators: the default rotation changed.** A
+  server with no `si_mapCycle` list used to run Quake 4's map cycle script.
+  It now plays every installed map that suits the game type, in order. Set
+  `g_mapRotation 3` to keep your script; `0` replays the same map and `2`
+  shuffles. A `si_mapCycle` list works as before, except that a map named
+  twice now takes one place (the second used to trap the rotation between
+  the maps before it) and a map that is not installed is left out with a
+  warning.
+- Server operators: an optional `mapdb.txt` in the server's `baseoq4` folder
+  sets, for each map, its player bounds, the game types it plays, whether it
+  is in the rotation, in votes and in the queue, and settings of its own
+  such as a frag limit. Those settings apply while the map is played and go
+  back afterwards. `mapdb check` reports a mistake by line, and a file with a
+  mistake is ignored whole. `g_mapQueue 0` turns the queue off. See
+  [Maps, rotation and the map queue](../user/server-setup.md#maps-rotation-and-the-map-queue).
+- Not yet: Create Server still lists maps by its own rule and its map cycle
+  field still names the script; the queue and the pick have no menu page.
+- Development: `mp_map_database_contract.py` (static pins and the core
+  compiled alone) and `mp_map_rotation_smoke.py` (a pure dedicated server,
+  two bots and one client over loopback: bounds, per-map settings, a refused
+  vote, the queue, the pick; 44 checks) pass on Windows x64. The first live
+  run found a map's own frag limit overwritten at map start by the casual
+  rules mirror; the rules are now imported again when the database changed a
+  setting. Open under MP-13: the engine-side Create Server catalogue, a
+  retained page, play by people.
+
+## One network format for what the audit left (protocol 2.42), 15 November 2026
+
+- **Upgrade note: everyone in a match needs this build.** openQ4 now speaks
+  network protocol 2.42; 0.14.1 and earlier speak 2.41. A server on this build
+  tells an older client `server uses protocol 2.42`, an older server shows this
+  build's client **Network protocol mismatch**, and the server list leaves the
+  other version out, as it does retail servers. Recordings you made with an
+  older build still play.
+- **Nobody can knock you off a server by forging packets.** Every packet of
+  your connection now carries a tag made from a secret both ends got when you
+  joined. Someone who could put your address on packets used to be able to end
+  your connection with at most 32,767 of them, or with one forged "disconnect"
+  in the server's name. Both are ignored now. A disconnect without the tag
+  counts only once the server has been silent for three seconds, so a server
+  that restarted still sends you back to the menu.
+- **Every hit you land is confirmed.** The hit sound, crosshair flash and hit
+  marker used to ride in a single update; when that one update was lost or
+  refused, the hit stayed silent. Updates now carry a count of your hits,
+  repeated until your game has seen it.
+- **Rockets, nails and bolts fly where the server flies them.** A projectile's
+  launch direction reached you rounded to about 0.3 degrees, so your game drew
+  it up to 5 units off its true path per 1,000 of flight. It now arrives all
+  but exact.
+- **Smaller updates on busy servers.** Other players' speed now takes about
+  half the bytes it did (your own stays exact, since your prediction starts
+  from it), and each entity's consistency check takes one byte instead of
+  four.
+- **Joining through NAT64, and over IPv4 paths that drop large packets.** Both
+  ends now split large messages the same way whatever kind of address each
+  sees. Before, a player who saw the server over IPv6 while the server saw them
+  over IPv4 never got a large message, and an IPv4 path that dropped split
+  packets lost every one.
+- Server operators: nothing to configure. `net_verbose 1` now also logs how
+  early each player's commands arrive (the "received snapshot" line); nothing
+  acts on it yet.
+- Development: `network_security.py` pins the format; `network_fragment_state.py`
+  executes the production channel with the tag and the one fragment size
+  (1,132 bytes), with three new failing controls; a demo recorded with 2.41
+  plays in the 2.42 build; the reconnect smoke, the 12-player fragmenting-path
+  soak and the impaired firing-view capture (133 of 133 shots on the frame)
+  pass ([record](mp-network-qualification.md#network-protocol-242-15-november-2026)).
+  Still open under MP-08: the snapshot base still travels by reliable message,
+  and no real NAT64 or fragment-dropping IPv4 path has been crossed.
+
+## Recordings less than half the size, that seek in a second and survive a crash, 14 November 2026
+
+- **A recording takes about 40% of the space.** A busy level at 60 frames per
+  second now costs about 0.7 MB per second (roughly 2.5 GB an hour) instead
+  of 1.7 MB. The picture, sound and frame rate recorded are exactly the same.
+- **Recordings can be as long as you like.** A recording larger than 2 GB
+  could not be opened at all before, which was about twenty minutes of busy
+  play. The limit is gone.
+- **Seeking takes about a second.** Rewinding used to replay the recording
+  from its first frame, loading every level on the way. A recording now
+  stores a keyframe every ten seconds, and a seek, backwards or forwards,
+  starts from the nearest one and loads only the level it lands in.
+- **A crash no longer costs the recording.** Everything up to about half a
+  second before a crash or power cut plays back, and the Demos list shows
+  such a recording's length and level markers like any other.
+- **A damaged file plays on.** Every piece of a recording is checked as it
+  plays. If part of the file is damaged, playback skips ahead to the next
+  keyframe or level, at most ten seconds later, and says in the console how
+  much was lost, instead of ending there.
+- **A recording never fills your disk.** It stops by itself, as a complete
+  demo, when less than 256 MB is free where your saves are kept, so the game
+  can still save.
+- **Recording costs the game less.** The packing runs on its own processor
+  thread.
+- **Smoke and fire no longer start over.** A long-running effect that
+  playback meets partway, after a seek or as it first comes into view, now
+  appears as it stood instead of beginning again from its first burst.
+- **Older recordings still play**, every frame of them. To shrink one, enter
+  `compressDemo <name>`: it writes `<name>_compressed.demo` in the new format
+  and leaves the original alone. Only recordings made by this version seek
+  quickly.
+- **This version's recordings do not play in openQ4 0.14.1 or earlier**, which
+  report that they could not open the file.
+- New settings: `demo_recordKeyframeSeconds` (10; 0 records no keyframes),
+  `demo_recordMinFreeMB` (256), `demo_recordMaxSizeMB` (0, no limit).
+  `com_compressDemos` now means 1 packed (the default), 0 stored unpacked for
+  tools.
+- How it works: render demo v14 carries its stream in blocks, each with its
+  own checksums and its place on the timeline, packed by a long-range match
+  stage and then DEFLATE. See
+  [the block container](multiview-demos.md#block-container-keyframes-and-large-files-v14-14-november-2026).
+- Evidence (staged Windows client, hidden window, no input): an 82-second,
+  two-level recording at 60 frames per second is 56.9 MB where the same stream
+  in the old format is 140.0 MB, and all 4,913 frames play on OpenGL and
+  Vulkan; seeks that took 1.7 to 5.1 s by replay take 0.6 to 1.1 s; a frame
+  reached through a keyframe matches the same frame reached by replay; a
+  recording killed at 35 s played its 2,093 frames; one flipped bit lost 83
+  frames, not the rest of the file; a 2.35 GiB file lists, opens and seeks
+  beyond the 2 GiB mark; the v11, v12 and v13 recordings play in full. The
+  container has a native test that needs no engine: 2,264 truncations, 400
+  bit flips and hostile payloads. Not run: recording on Vulkan, Linux or
+  macOS; a multiplayer recording; a recording that is really hours long (the
+  large file was built for the test); and nobody has listened to one, since
+  every run was silent.
+
+## Smoother, steadier and harder-to-break online play (netcode audit), 14 November 2026
+
+- **Online play is smoother, most of all above 60 fps.** When an update from the
+  server arrived between two game ticks, your game drew the next frame or two
+  from the server's older picture of the world, with your own view pulled back
+  by the whole prediction lead, and camera smoothing switched off for those
+  frames. Your game now catches up to its own time before it draws. Nothing to
+  change in your settings.
+- **Updates arrive evenly.** A server sent its 30 updates a second in an uneven
+  mix of 33 and 50 ms gaps, and a large update (a busy fight, 12 or more
+  players) left the server a piece per frame, so it reached you up to 33 ms
+  late. Updates now leave on an even beat, and a large one leaves at once when
+  your connection's rate allows.
+- **A hitch no longer costs a second one.** After your game stalled for more
+  than a tenth of a second it predicted far ahead in one burst and then stood
+  still while it unwound. It now resumes at its usual lead.
+- **Players with high ping hear the match.** From about 250 ms of ping, sounds
+  the server broadcasts to every player were thrown away as too old. They play
+  now.
+- **A lost update no longer hides a kill or a hit.** When your connection lost
+  the one update that carried a death or a hit, the death was silent with no
+  falling body, and a hit on you gave no pain sound, view kick or damage
+  direction. Those show unless the player was really out of view.
+- **Servers stay up and fair for longer.** A server that kept one map running
+  for hours (restarting it, not reloading it) broke weapons and events for
+  everyone after about half a million spawned entities and stopped at a
+  million; that limit is gone. A modified client can no longer spawn copies of
+  itself, disconnect the other players by flooding name changes, fill the
+  server's log, or hold the server still with remote console packets. A full
+  reliable queue no longer silences a connection until it times out, and a
+  player dropped for it is told why at once.
+- **Clients fail safely.** A server sending unreadable data ends the session
+  and returns to the menu; it used to leave the map running with no connection.
+  A server that goes silent right after accepting a connection now times out.
+- **Classic ruleset:** the grappling hook's reel sound plays for your own hook
+  on a server.
+- **Server operators:** `net_serverSnapshotDelay` now rounds to whole game
+  frames (33 is two frames at 60 Hz, as before; 50 is three). A client's user
+  info may hold 2,048 bytes (it was 4,096; a normal client uses about 500).
+  Clients and servers with and without these fixes play together: the network
+  format is unchanged.
+- Development: five reviewers read the channel, server, client, replication and
+  prediction code; every finding was re-read against the source before it was
+  changed. The three MP-07 fixes of 13 November below, which were still on
+  separate branches, are merged here.
+  `network_channel_backlog_state.py` (new, six failing controls) executes the
+  production channel; `network_security.py` pins the server, client and game
+  changes. On a hidden 60 fps client behind 40 ms of simulated delay, frames
+  drawn with the interpolated camera rose from 50.2 to 60.0 a second and
+  steady-state snapshots from a 24-30 mix to 30 a second. The reconnect smoke,
+  the 12-player fragmenting-path soak and, on a quiet machine, the impaired
+  firing-view capture (151 of 151 shots on the frame) pass
+  ([record](mp-network-qualification.md#netcode-audit-14-november-2026)).
+- The findings that needed a new network format were made the next day as
+  [protocol 2.42](#one-network-format-for-what-the-audit-left-protocol-242-15-november-2026).
+  Open (MP-08): presentation above 60 fps and real connections are not measured.
+
+## Multiview demos play again (0.14.1 regression), 14 November 2026
+
+- **Watching a multiview demo from the menu works again.** In 0.14.1, playing
+  a recorded match without being connected to a server stopped at the map
+  load with "idGameLocal::RegisterEntity: spawn_entnum 4095 out of range".
+  A safety check added late in 0.14.1 rejected the slot the game uses for the
+  demo's own viewer.
+- **Nothing to do.** Demos recorded with 0.14.1 are fine; only playback was
+  affected.
+- How it works: `RegisterEntity` now accepts any slot inside the entity
+  table, the viewer's `ENTITYNUM_NONE` included, in both game modules.
+  `mp_match_demo_follow_contract.py` checks both trees.
+- Evidence: found by the PHYS-05 integration run, which plays a demo
+  recorded on a listen server from a freshly started client. On the fixed
+  build the same playback ran its 742 frames to the end of the demo without
+  an error. Not run: playback from the Demos menu by hand, Linux and macOS.
+
+## An Enhanced Physics option for ragdolls, debris and moveables (PHYS), 14 November 2026
+
+Updated 16 November 2026 after a second and a third round of fixes and wider
+testing.
+
+- **New option: Settings > Game Options > Gameplay > Enhanced Physics.** It
+  switches corpses, crates, barrels, debris and other loose objects to a new
+  simulation. Stacks stand and settle instead of jittering, bodies come to
+  rest instead of waking and settling over and over, and a ragdoll falls on
+  from its last motion instead of stopping dead. A blast no longer leaves a
+  corpse with a limb stretched out for a second or more: where the original
+  showed a stretched limb for 42 frames after a Dark Matter blast, the option
+  shows one for 22, stretched less than half as far.
+- **It is off by default, and stays off for now.** It passes its behaviour
+  tests on Windows, and the ones that failed on Linux pass there now that
+  Linux does its arithmetic as Windows does (17 November), but in a few
+  scenes it costs more than the original and nobody has yet watched it in
+  play. With the option off, the
+  game runs the original physics code unchanged, and saves and demos are byte
+  for byte what they were. A change applies from the next map or loaded save,
+  never under bodies in mid-air. In multiplayer everyone follows the server's
+  choice, so a client's own setting never changes what it sees in an online
+  match, and a multiview demo plays back with the setting it was recorded
+  with.
+- **What to expect with it on.** Every shot, blast and death push delivers
+  the momentum it always did, and a light hit can no longer fling a limb
+  across the room. A blast throws corpses, crates and barrels about as far
+  as the original does; a crate or barrel shoved across a flat floor ends
+  within about a quarter of the original's distance. On a slope a loose
+  crate or barrel comes to rest about half as far away, because the original
+  cannot stop a body on a slope and the option can, and a few corpses slide
+  further down one than any did before. Cost: a fifth of the original's
+  where piles of objects used to keep waking each other, about the same
+  elsewhere, and in two of the five scenes measured on each system a few
+  milliseconds more over the whole scene.
+- **Fixed since the first version of the option (16 November):** corpses
+  killed against a wall no longer come to rest with an elbow or knee inside
+  it, and ammunition placed on ledges in Network 1, Core 2 and Storage 2 no
+  longer tips off before you get there. Crates and barrels thrown by a blast
+  no longer stop at a third of the distance, and corpses thrown off the
+  ground no longer land short on Windows. A body lying across the edge of a
+  ledge no longer sinks into it. The hanging lights in Putra no longer swing
+  loose after a hard push.
+- **Nothing to do.** Existing settings and saves are untouched, and a save
+  loads whichever way the option is set. The row is in both the new and the
+  classic interface, in all twelve languages.
+- How it works: `g_enhancedPhysics` (archived, default `0`) is committed when
+  a map loads; servers publish it as `si_enhancedPhysics`. Rigid bodies get a
+  semi-implicit step with persistent, warm-started contacts, friction,
+  sleeping and swept motion only where needed; articulated figures get a
+  warm-started iterative constraint solve with bounded recovery, contact
+  distances taken from the collision model's own contact features, joints that
+  close by position without adding energy, an energy guard that keeps the
+  figure's momentum, and an impulse guard that spreads a hit on a light limb
+  over the figure. See the [physics reference](physics-reference.md).
+- Evidence (hidden-window runs; Windows x64 unless said): with the option
+  off, five single-player scenes repeat the pre-solver build's body states
+  exactly. The stock campaign's 31 maps were walked in order in both modes,
+  with a save and a load on each, and six scripted set pieces (a thrown
+  marine, falling barrels, knocked grates) end as they do in the original.
+  The hit test drives machinegun, gauntlet, small and large splash, rockets,
+  grenades, Dark Matter and a vehicle-sized bump into resting and falling
+  corpses: every class stays within the legacy envelope for Strogg marines,
+  player corpses in multiplayer, crates and barrels on a slope and on a flat
+  floor, and The Awakening's grunts. The hanging lights of Air Defense 1 and
+  Putra move as the original's do. Saves made in either mode load in
+  the other; clients took the server's mode both ways round; a demo recorded
+  on a server with the option on plays to its end; a client joined a
+  dedicated server with the option on, on Windows and on Linux; ragdolls and
+  debris stay smooth at 240 Hz in both modes. On Linux x64 the same seven save, client, demo and dedicated-server checks pass, the hit test passes for crates and barrels and for nine of its eleven classes on Strogg marines, and an ARM64 dedicated server ran a bot match in both modes under emulation. Details:
+  [physics reference](physics-reference.md#evidence).
+- Open: on both systems two of five measured scenes cost more than the
+  original over the whole scene (a few milliseconds on Windows; on Linux a
+  ring of three ragdolls takes 65 % longer to come to rest); the full Linux
+  test pass has to be repeated on the corrected build; a review in motion by
+  eye (every round so far compared stills); and with those the decision on
+  turning the option on by default. Tracked as PHYS-02, PHYS-03 and PHYS-06
+  in the
+  [roadmap](roadmap.md#rigid-body-and-ragdoll-physics).
+
+## Click the key prompts in the new menus, 14 November 2026
+
+- **The key prompts at the bottom of every new menu now work with the
+  mouse.** Hover over one and it lights up. Click it and it does what its
+  key does. **Select** (Enter) acts on the item you last chose or moved to.
+  **Back**, **Exit** or **Resume** (Escape) goes back. This covers the main
+  menu, the pause menus, every page (Load, Save, Demos, Settings, Create
+  Server, Join Game and the rest) and the multiplayer cards. On those cards
+  you can also click the Q and E keys to change tabs.
+- **Nothing to do.** Keyboard and controller play are unchanged. A prompt
+  never takes the highlight from the item you are on, so Select still acts on
+  that item. The classic interface is unchanged.
+- How it works: a prompt is a button that cannot take the focus. Its click
+  replays its key's menu input (`"input": "accept"` or `"back"`), or runs
+  the tab event. A prompt that is faded out, or outside an open dialog, lets
+  clicks through to what lies under it. See
+  [prompt controls](ui/interaction.md#prompt-controls).
+- Evidence: `UiModalInteractionTest` covers the semantics: navigation and
+  programs never focus a prompt, a press leaves the focus where it was,
+  Accept reaches the focused control, Back is Back, a held key wins, and
+  malformed prompts are refused. `UiRetainedScreensTest` checks every page's
+  SELECT and BACK targets and the pointer-reach probe over every menu. In a
+  hidden-window run of the staged client on OpenGL, the title's SELECT lit
+  under the cursor and opened Single Player, and that page's BACK returned to
+  the title. The cursor and clicks came from console verbs (`openq4_retainedGui
+  pointer`, and the new `click`), not a physical mouse. Not run: Vulkan,
+  Linux, macOS, Android touch, or a real mouse.
+
+## The Awakening: lost dialogue, enemies that see, two missing effects, 14 November 2026
+
+- **Thirty lines of The Awakening's dialogue play for the first time.**
+  Scripts, maps and sound definitions called most of them by names or folders
+  the recordings do not have,
+  and the game drops a missing line without a word. The largest part is the
+  radio traffic of the MCC cannon defence (m06 invasion), nine calls that left
+  the whole battle silent. The others: Navajas's "Strogg!" at the bunker
+  charge (m01); Tak at the cellblock door, Darnell's "Above us!", Private
+  Hoff's mumbling and more replies from Privates Meakim and Pappas in the
+  prison (m04); the pinned-down marine's answer to Renner on the MCC (m06),
+  where a line from Quake 4's own MCC used to play; and in Cryofac (m08)
+  all six of Navajas's lines as he sets and blows his charges, his reply to
+  Tak, his alarm as the cryocene floods in, Darnell's and Tak's last cries,
+  and three replies their scenes stopped short of.
+- **Cryofac (m08) has its music.** Its three cues asked for tracks under the
+  wrong mission number, so the level played none at its start, its mid-level
+  cue or its exit.
+- **The Tank and the Retch see from their heads.** Both name an eye joint
+  their models do not have, which left their eyes on the floor between their
+  feet, so anything knee-high hid the player from them. Low cover no longer
+  blinds them. Their weapons and damage are unchanged.
+- **Two effects show.** The opening's dropships (m01) light both thrusters,
+  and the Tank's rockets leave its launcher with a muzzle flash.
+- **What to do.** Replace the single-player game module. The dialogue comes
+  back on a fresh start of a map; the sight fix also applies to old saves.
+  `g_awakeningContentRepairs 0`, set before starting a map, keeps the alpha's
+  behaviour.
+- How it works: `src/game/awakening/ContentRepairs.inl` lists each written
+  name beside the surviving one. Dialogue keys are added to the speaker when
+  the map spawns, radio sound names are translated as the radio plays, and
+  joints resolve at the two places that look them up. A map entity's wrong
+  sound name is replaced as it spawns, and a line whose sound definition
+  cannot reach its recording plays the recording by its path, under its own
+  lip-sync data. Cryofac's three added replies are the
+  only script change (revision 4; saves keep the revision they were made
+  with). The Tank's flash is the one borrowed asset: its rocket attack's
+  frame commands are the retail Iron Maiden's, so it plays her rocket flash.
+  The dropship mesh never had a right engine joint; the right plume is the
+  left one mirrored across the hull.
+- Testers get `openq4_testSpeak <entity> <key or sound>`, which reports a
+  missing line, and `aiDumpState` prints each AI's eye height.
+- Evidence: `tools/tests/awakening_content_repairs.py` proves every row
+  against the installed content. Hidden, input-free OpenGL probes measured
+  the lines at the lengths of their recordings, eye heights of 0.0 against
+  124.6 (Tank) and 67.3 (Retch), four failed flashes a volley against none,
+  and four failed thrusters against none. See the
+  [mission audit](awakening-missions.md#silent-names--14-november-2026).
+  The second pass adds the Renner scene run end to end, Cryofac's intro
+  track starting five seconds into the level where nothing started before,
+  and its first-cave scene speaking the added reply in order.
+- Open: scene timing with the restored lines, the level of Cryofac's music
+  and the look of the two effects were not reviewed by ear or eye. Twenty-two
+  scripted lines were never recorded. About 350 recorded lines are still
+  played by nothing: most are earlier takes of lines that do play, and the
+  races' radio chatter has no placement the content can prove.
+
+## The Awakening: the Pain Lord's captives scream, 16 November 2026
+
+- **The three marines in the Pain Lord's machine (m05) scream as it takes
+  them.** Their screams were declared and captioned but never recorded, so the
+  scene was silent. openQ4 plays screams the installed content already has:
+  the expansion's unused take of a screaming marine for the first, and two of
+  Quake 4's medical-lab Stroggification screams for the others.
+- **What to do.** Replace the single-player game module. The screams play on a
+  fresh start of the map; `g_awakeningContentRepairs 0` keeps the silence.
+- **No beep at the end of Darnell's radio intro (m08).** The script calls a
+  radio line that has a recording but no sound definition, and the engine
+  sounds a short tone for a missing sound. The radio now stays silent there
+  until the line is restored.
+- **The opening battle's draft radio traffic is placed (m01).** An early
+  draft of the trench mission wrote 29 radio calls from the squads around
+  Falcon and from Markswell, none recorded, in a script no map runs. openQ4
+  places each at the matching scene of the shipped battle: the landing zone,
+  the Harvester and Razor 16 going down, the push on the turret bunkers, the
+  cave collapse, the supply tunnels and the last trench. The lines wait for the
+  radio to fall quiet, so the story's own calls are never talked over.
+- **Nothing changes yet.** The placement switches on only once the lines have
+  audio (`g_awakeningM01Radio 1`); `g_awakeningM01Radio 2` runs it silently to
+  test the timing. The 100 other draft lines belong to scenes the shipped maps
+  do not have. The
+  [missing voice lines register](awakening-missing-voice-lines.md) lists every
+  line, the pieces it lacks and its resolution.
 
 ## PNG textures and PNG screenshots, 14 November 2026
 
@@ -290,29 +2630,6 @@ backup runtimes; player saves and captures are preserved.
   in CTF all behave; the stock ruleset still spawns with the machinegun. The
   Create Server Rules tab sets both settings. Bots do not use the hook.
 
-## The weapon strip moves, and the Strogg one has its own feel, 13 November 2026
-
-- **The new interface's weapon strip opens and closes smoothly.** It rises
-  into place as you change weapons and sinks away a second later, or fades
-  out quickly as soon as you fire, instead of popping in and out.
-- **The ring follows your choice.** One ring glides from the weapon you had
-  to the one you picked, the gun settles into it and its name slides in from
-  the same side, so scrolling through weapons reads at a glance.
-- **A refused choice now tells you so.** Pressing the key for a weapon you
-  don't carry or that is out of ammunition, or scrolling when there is
-  nothing else to switch to, shakes the ring and flashes it red; an empty
-  gun's crossed-out sign pulses to show why.
-- **A small tick marks your quick-switch weapon,** the one you return to
-  after a change.
-- **After Kane's transformation the Strogg strip has its own character.** It
-  tunes in like a neural link with a scan line, its ring stretches as it
-  travels and sends out a pulse when it lands, and a refusal glitches in hard
-  steps. The Awakening's strips and the multiplayer strip move too.
-- Reduced Motion keeps the strip still apart from short fades, while the red
-  refusal, the empty sign and the tick stay. The classic HUD (`ui_retained 0`)
-  is unchanged. Replace both game modules: they send the new refusal to the
-  HUD.
-
 ## Retail distance comparison (AUD-01), 13 November 2026
 
 - [ ] AUD-01: `sound_distance_retail_compare.py` compares the levels that retail
@@ -353,6 +2670,29 @@ backup runtimes; player saves and captures are preserved.
   or `none`), and the speech audit counts authored text as transcribed.
 - Ordered human play and physical stereo-HUD placement remain open under
   AUD-07.
+
+## The weapon strip moves, and the Strogg one has its own feel, 13 November 2026
+
+- **The new interface's weapon strip opens and closes smoothly.** It rises
+  into place as you change weapons and sinks away a second later, or fades
+  out quickly as soon as you fire, instead of popping in and out.
+- **The ring follows your choice.** One ring glides from the weapon you had
+  to the one you picked, the gun settles into it and its name slides in from
+  the same side, so scrolling through weapons reads at a glance.
+- **A refused choice now tells you so.** Pressing the key for a weapon you
+  don't carry or that is out of ammunition, or scrolling when there is
+  nothing else to switch to, shakes the ring and flashes it red; an empty
+  gun's crossed-out sign pulses to show why.
+- **A small tick marks your quick-switch weapon,** the one you return to
+  after a change.
+- **After Kane's transformation the Strogg strip has its own character.** It
+  tunes in like a neural link with a scan line, its ring stretches as it
+  travels and sends out a pulse when it lands, and a refusal glitches in hard
+  steps. The Awakening's strips and the multiplayer strip move too.
+- Reduced Motion keeps the strip still apart from short fades, while the red
+  refusal, the empty sign and the tick stay. The classic HUD (`ui_retained 0`)
+  is unchanged. Replace both game modules: they send the new refusal to the
+  HUD.
 
 ## Buying by Quake 4's or The Awakening's rules, with a new buy menu, 13 November 2026
 
@@ -478,6 +2818,119 @@ backup runtimes; player saves and captures are preserved.
   `log_write_failure.py` compiles VPrintf's production log block against a
   failing file double; it passes on the fix and aborts on the old code.
 
+## Your weapon comes up on time after a respawn on a jittery connection, 13 November 2026
+
+- **A respawn on a jittery connection no longer draws shots that never
+  happened.** When your connection delivers updates slightly out of order now
+  and then, one can go missing right at your respawn. Your client then treated
+  your new weapon as ready at once while the server was still raising it, so
+  holding fire drew tracers the server never fired and ran the rest of the
+  burst out of step. Your weapon now comes up exactly when the server's does
+  across a single lost update, which is what jitter causes; only a longer
+  loss still brings it straight up. Nothing to change in your settings.
+- MP-07: across a hitch, the spawn's knockback now places the server's raise
+  frame when the last snapshot read is at most 96 ms old, so the knockback
+  must be the spawn's (`spawnClockSpan`, `idPlayer::lastSnapshotTime`). The
+  snapshot after a respawn names the weapon `Init()` cleared; read across a
+  missed snapshot, that change no longer asks for a catch-up while the new
+  life's raise time waits. The client's `MP_WEAPON respawn` and `entities`
+  lines give `missed=` and `age=`. `net_clientSnapshotDropProbe N`, a
+  development probe that requires cheats, discards every Nth snapshot as the
+  channel discards a late one. `mp_firing_view_capture.py
+  --drop-respawn-snapshot` uses it to put the respawn behind one dropped
+  snapshot, and every run now counts the shooter's channel losses
+  (`net_channelShowDrop`, `netImpairment`).
+- How often: at 80 ms ±20 on a quiet machine the shooter lost 6-16 snapshots
+  a minute of play, always one at a time (0.3-0.9% of snapshots), because one
+  client frame read two at once and the jitter swapped them. A busy machine
+  raised that to nearly one in ten.
+- Evidence: in three probe runs and two natural runs at 80 ms ±20 on a quiet
+  machine, every shot of the respawn and rejoin bursts was predicted on the
+  server's frame with its direction, and each new life's raise matched the
+  server's. The control, built with the old rule, caught the weapon up and
+  drew 26 shots the server never fired. `mp_predicted_hitscan_state.py` fails
+  42 single-reversal controls
+  ([record](mp-network-qualification.md#a-respawn-read-across-a-dropped-snapshot-13-november-2026)).
+- A probe run on a busy machine raised its weapon exactly but lost shots in
+  both bursts to late commands from long client frames; the entry below fixes
+  that.
+
+## Your aim and fire reach the server in time after a slow frame, 13 November 2026
+
+- **Online, a slow frame no longer sends your shots where you were aiming a
+  moment before.** Your client sends the server one command each game frame.
+  When one frame of your game took clearly longer than usual (from about 36 ms,
+  or every frame below 30 fps), the commands made after it reached the server
+  too late, and the server reused your previous one. A shot fired then went
+  where you had been aiming, sometimes 10-30 degrees off at a fast turn. After
+  such a frame your client now runs further ahead for a while, so the next one
+  arrives in time. A game that holds its frame rate is unaffected. Nothing to
+  change in your settings; `net_clientPredictionMargin 0` turns it off.
+- **Long frames no longer lose commands outright.** The commands made after a
+  long frame went out in separate packets at once. A connection that delivered
+  them out of order lost the first ones for good, however early they arrived.
+  Each packet now carries the whole group.
+- MP-07: `idPredictionMargin` (`src/framework/async/PredictionMargin.h`) adds the
+  longest recent client frame, less the two tics the median `aheadOfServer`
+  target covers, to the controller's target. Each long frame holds its own
+  length for 10 s and then decays at 4 ms a second, and the margin follows the
+  longest; a shorter long frame does not keep a longer one alive. Frames cut by
+  the 100 ms `UpdateTime` clamp are hitches and are excluded. Each user-command packet of
+  a frame now carries the commands that frame has already sent
+  (`AsyncClient_UsercmdsPerPacket`, at most 11). The server counts the frames
+  it runs on a repeated command per client and logs each run under
+  `com_showAsyncStats`; `net_verbose 1` logs each rise of the margin.
+- Evidence: in the fixture at 80 ms ±20, late commands per long frame fall from
+  0.72 to 0 at 56 ms frames and from 3.0 to 0.07 at 96 ms. Clients at 30 or
+  20 fps lose none. The extra wait at the server equals the margin, so a
+  smooth client pays nothing. Six interleaved `mp_firing_view_capture.py`
+  runs at 80 ms ±20 on a busy machine all passed, four with the margin and two
+  without. Long frames left 7 late frames over 253 frames of 36 ms or more
+  with the margin, against 42 over 303 in all margin-off runs.
+  `mp_client_prediction_state.py`
+  fails all 12 single-reversal controls
+  ([record](mp-network-qualification.md#commands-on-time-through-long-client-frames-13-november-2026)).
+- The respawn snapshot that follows a dropped snapshot, open when this was
+  measured, is fixed in the entry above.
+
+## Your first hit no longer hitches, and a hitch no longer leaves the server behind your aim, 13 November 2026
+
+- **The first hit of a match no longer freezes the game for a moment.** In the
+  default interface, the first damage number of a match (and the first hit
+  marker, when the animated crosshair is off) loaded about 200 ms of HUD
+  artwork on the spot. Online, the server kept using your aim from before the
+  freeze while you turned, so a few shots went where you had been looking. They
+  now load as you spawn, and every HUD shares one copy of the artwork, loaded
+  in the background during the level load.
+- **Online, your shots stay on target after a hitch.** Under latency, each
+  freeze of your game longer than a tenth of a second could leave your client
+  a little further behind the server. After a few, every command you sent
+  arrived late for the rest of the match: the server's copy of your aim lagged,
+  and it stopped firing for you. Your client now recovers from a hitch within
+  a second or two. Nothing to change in your settings.
+- MP-07: each retained HUD read and parsed `guis/hud/artwork.rui` (8.4 MB) on
+  its first draw, about 150 ms to parse and 50 ms to build its view. The
+  catalog is now parsed once a level on a worker and shared by every HUD.
+  `idPlayer::PrecacheHudPresentation` builds the local player's crosshair, hit
+  marker and damage number views as it spawns, in both games, through
+  `idUserInterfaceManager::PrecacheHudPrimitives`. `RETAINED_HUD_LOADED` logs
+  each view built. The client's prediction controller kept each hitch over
+  100 ms as an offset in `clientPredictTime` until its clamp held it; the frame
+  residual now joins the catch-up.
+- Evidence: in four `mp_firing_view_capture.py` runs at 80 ms ±20 and one on
+  loopback, every shot of the burst after a join from spectating fell on the
+  server's frame with the server's direction, and the client recovered from
+  nine 350 ms hitches each time. Against the old build those hitches left the
+  server firing nothing for the rest of the run. `mp_client_prediction_state.py`
+  adds a hitch loop and two failing controls (six in all);
+  `ui_hud_catalog_state.py` fails all 20 single-reversal controls
+  ([record](mp-network-qualification.md#the-servers-aim-after-a-client-stall-13-november-2026)).
+- Open when this was measured, and both fixed later the same day (above):
+  under simulated jitter, a respawn snapshot that follows a dropped snapshot
+  caught the new weapon up, and a long client frame could make one command
+  late. Three of the four impaired runs failed on one of these outside the
+  join.
+
 ## Your weapon comes up with the server's after a respawn, 13 November 2026
 
 - **Holding fire through a respawn no longer draws shots that never happened.**
@@ -505,9 +2958,9 @@ backup runtimes; player saves and captures are preserved.
   shot the server never fired was predicted after a respawn.
   `mp_predicted_hitscan_state.py` fails all 33 single-reversal controls
   ([record](mp-network-qualification.md#the-weapon-for-a-new-life-raises-with-the-servers-13-november-2026)).
-- Open: under simulated latency, the server's aim can drift from the client's
-  a second after a join from spectating (two of four runs). This is separate
-  from the weapon raise and stays with MP-07.
+- The server's aim drifting from the client's a second after a join from
+  spectating, under simulated latency, was a client stall at its first hit on
+  a bot; fixed the same day (entry above).
 
 ## One MSAA policy on both renderers, and a Settings note that says what MSAA costs (FPS-05), 13 November 2026
 

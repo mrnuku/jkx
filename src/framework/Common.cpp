@@ -47,6 +47,8 @@ If you have questions concerning this license or the applicable additional terms
 #include "RenderDoc.h"
 #include "ParallelJobSystem.h"
 #include "LevelEditor.h"
+#include "Updater.h"
+#include "openq4_build_id_generated.h"
 #include "DurableFile.h"
 #include "SettingsPersistence.h"
 #include "PerformancePreset.h"
@@ -54,6 +56,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "SessionPresetCheck.h"
 #include "CVarAssignmentCapture.h"
 #include "InitializationPresentation.h"
+#include "LoadingPresentation.h"
 #include <atomic>
 #include <chrono>
 #include <mutex>
@@ -74,6 +77,8 @@ If you have questions concerning this license or the applicable additional terms
 #include <SDL3/SDL_cpuinfo.h>
 // The refresh of the display the game window is on, 0 when unknown (sdl3_backend.cpp).
 float Sys_SDL_GetWindowRefreshHz( void );
+// Reads the operating system's window messages into SDL's queue during a load (sdl3_backend.cpp).
+void Sys_SDL_KeepWindowResponsive( void );
 #endif
 
 #define	MAX_PRINT_MSG_SIZE	4096
@@ -189,6 +194,7 @@ idCVar com_product_lang_ext( "com_product_lang_ext", "1", CVAR_INTEGER | CVAR_SY
 idCVar r_skipGlowOverlay( "r_skipGlowOverlay", "0", CVAR_ARCHIVE | CVAR_RENDERER, "skip glow overlays when non-zero" );
 static idCVar r_borderlessDefaultMigrated( "r_borderlessDefaultMigrated", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for legacy bordered window defaults" );
 static idCVar net_rateDefaultMigrated( "net_rateDefaultMigrated", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for the legacy 25600 B/s network rate caps" );
+static idCVar ui_autoSwitchDefaultMigrated( "ui_autoSwitchDefaultMigrated", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for the smart weapon switch default" );
 static idCVar vr_weaponOffsetDefaultMigrated( "vr_weaponOffsetDefaultMigrated", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for the VR weapon offsets that held weapons replaced" );
 static idCVar s_audioDefaultsMigrated( "s_audioDefaultsMigrated", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_INTEGER, "number of one-time audio default migrations already applied" );
 
@@ -316,6 +322,28 @@ static void Common_MigrateLegacyVRWeaponOffsets( void ) {
 		cvarSystem->SetCVarFloat( "vr_weaponOffsetZ", 0.0f, CVAR_ARCHIVE );
 	}
 	vr_weaponOffsetDefaultMigrated.SetBool( true );
+}
+
+/*
+==================
+Common_MigrateLegacyAutoSwitchDefault
+
+ui_autoSwitch was Quake 4's on/off switch and every profile archived its
+default, 1, which now means "always switch". Smart switching (2) is the new
+default, so the exact old default moves to it, once. 0 was a deliberate choice
+and is left alone; so is anything set after this runs.
+==================
+*/
+static void Common_MigrateLegacyAutoSwitchDefault( void ) {
+	if ( ui_autoSwitchDefaultMigrated.GetBool() ) {
+		return;
+	}
+	const char *autoSwitch = cvarSystem->GetCVarString( "ui_autoSwitch" );
+	if ( autoSwitch != NULL && idStr::Cmp( autoSwitch, "1" ) == 0 ) {
+		common->Printf( "Migrating legacy weapon switch config: ui_autoSwitch 1 -> 2 (smart)\n" );
+		cvarSystem->SetCVarInteger( "ui_autoSwitch", 2, CVAR_ARCHIVE );
+	}
+	ui_autoSwitchDefaultMigrated.SetBool( true );
 }
 
 /*
@@ -601,6 +629,14 @@ int openQ4_GetRequestedPresentationCap( void ) {
 	return Common_GetRequestedPresentationCap();
 }
 
+float openQ4_GetDisplayRefreshHz( void ) {
+#if defined( USE_SDL3 )
+	return Sys_SDL_GetWindowRefreshHz();
+#else
+	return 0.0f;
+#endif
+}
+
 static void Common_ThrottlePresentationFrame( void ) {
 	const int cap = Common_GetRequestedPresentationCap();
 
@@ -700,11 +736,11 @@ static void Common_ThrottlePresentationFrame( void ) {
 	commonNextPresentationFrameClock += frameClockUnits;
 }
 
-void openQ4_BeginPresentationFrame( void ) {
+static void Common_BeginPresentationFrame( bool throttle ) {
     static std::uint64_t nativeInputPresentation = 0;
     if (nativeInputPresentation != UINT64_MAX) ++nativeInputPresentation;
     NativeInput_BeginFrame(nativeInputPresentation);
-	if ( idAsyncNetwork::serverDedicated.GetInteger() == 1 ) {
+	if ( idAsyncNetwork::serverDedicated.GetInteger() == 1 || !throttle ) {
 		Common_ResetPresentationThrottle();
 	} else {
 		Common_ThrottlePresentationFrame();
@@ -712,6 +748,16 @@ void openQ4_BeginPresentationFrame( void ) {
 
 	com_frameRealTime = Sys_Milliseconds();
 	commonPresentationFrameStartClock = Common_GetPresentationClockNow();
+}
+
+void openQ4_BeginPresentationFrame( void ) {
+	Common_BeginPresentationFrame( true );
+}
+
+void openQ4_BeginPacedPresentationFrame( void ) {
+	// The loading-frame pacer already decided this frame is due; the limiter
+	// keeping its own schedule on top would sleep the load away.
+	Common_BeginPresentationFrame( false );
 }
 
 double openQ4_GetPresentationFrameStartMsec( void ) {
@@ -1108,6 +1154,7 @@ public:
 	virtual void				Printf( const char *fmt, ... ) id_attribute((format(printf,2,3)));
 	virtual void				VPrintf( const char *fmt, va_list arg );
 	virtual void				PrintFramePacingSnapshot( const char *reason );
+	virtual void				LoadingCheckpoint( void );
 	virtual void				DPrintf( const char *fmt, ... ) id_attribute((format(printf,2,3)));
 	virtual void				Warning( const char *fmt, ... ) id_attribute((format(printf,2,3)));
 	virtual void				DWarning( const char *fmt, ...) id_attribute((format(printf,2,3)));
@@ -1179,6 +1226,9 @@ static idStr Common_BuildPlatformProfileConfigName( const char *profileName ) {
 	void						DetachBSE( void );
 	void						LoadGameDLL( void );
 	void						UnloadGameDLL( void );
+public:
+	bool						RemountCampaign( const char *gameDir, const char *gameBase );
+private:
 	void						FilterLangList( idStrList* list, idStr lang );
 
 	bool						com_fullyInitialized;
@@ -1205,6 +1255,8 @@ static idStr Common_BuildPlatformProfileConfigName( const char *profileName ) {
 	bool						gameShutdownAfterDeclsCalled;
 
 	idLangDict					languageDict;
+	uint64_t					languageDictHash = 0;		// content of languageDict when the retained UI last heard of it
+	bool						languageDictHashed = false;
 
 #ifdef ID_WRITE_VERSION
 	idCompressor *				config_compressor;
@@ -1599,6 +1651,19 @@ idCommonLocal::PrintFramePacingSnapshot
 */
 void idCommonLocal::PrintFramePacingSnapshot( const char *reason ) {
 	openQ4_PrintFramePacingSnapshot( reason );
+}
+
+/*
+==================
+idCommonLocal::LoadingCheckpoint
+==================
+*/
+void idCommonLocal::LoadingCheckpoint( void ) {
+	if ( !Common_OnMainThread() || session == NULL ) {
+		return;
+	}
+	// The startup screen is offered first; a level load's screen otherwise.
+	session->PacifierUpdate();
 }
 
 /*
@@ -2035,6 +2100,16 @@ void idCommonLocal::Quit( void ) {
 			WriteConfiguration();
 		}
 #endif
+		// openQ4: a multiplayer map can carry its own settings (mapdb.txt). They go
+		// into archived cvars while the map runs and are taken back when the server
+		// stops, but the configuration is written from the frame loop, and a quit
+		// has no frame after the stop: the file kept the map's values, and the next
+		// launch read them as the operator's own on every map. Stop the server while
+		// the configuration can still be written.
+		if ( idAsyncNetwork::server.IsActive() ) {
+			idAsyncNetwork::server.Kill();
+			WriteConfiguration();
+		}
 		Shutdown();
 	}
 
@@ -3374,7 +3449,10 @@ bool Common_CapturePerformancePresetSignals(openq4::PerformancePresetSignals& ou
  signals.arm64=Common_HostCpuIsArm64();
 #if defined( __ANDROID__ )
  signals.mobile=true;
+#elif defined( __linux__ )
+ signals.linuxHost=true;
 #endif
+ signals.appleGpu=RendererIsAppleGpu(config.renderer_string);
 #if defined( USE_SDL3 )
  // Unlike the legacy platform getters, SDL reports 0 on query failure instead
  // of inventing 512/1024/2048 MiB. Use one observation on all supported hosts.
@@ -3425,6 +3503,7 @@ static bool Common_DetectPerformancePreset( openQ4PerformancePreset_t &preset, i
   case Reason::Shared:policy="shared-memory GPU budget";break;
   case Reason::Resolution:policy="drawable resolution budget";break;
   case Reason::Cpu:policy="limited or unknown CPU concurrency";break;
+  case Reason::ArmBoard:policy="ARM board power budget";break;
   default:break;
  }
  reason=va("%s; GPU=%s, RAM=%d MiB, dedicated VRAM=%d MiB (0=unknown/shared), drawable=%dx%d, CPUs=%d, scene scale=%d%%, post AA=%d, display=%d Hz (0=unknown), frame cap=%d",
@@ -3912,11 +3991,12 @@ static bool Common_ValidatePerformancePresetIntent( const openQ4PerformancePrese
 	// tier maps them, and the stencil tiers keep the inert default.
 	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapPointLights", preset.shadowMapPointLights, Common_PerformancePresetIsNamed( preset, "enhanced" ) ? 0 : 1 );
 	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_crt", preset.crt, 0 );
-	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_useLightGrid", preset.useLightGrid, 1 );
-	// Only the two tiers below the documented minimum hardware draw no shadows;
-	// Low restores the stencil shadows every tier above it keeps.
+	// Only the two tiers below the documented minimum hardware draw no shadows
+	// and skip the light-grid indirect pass; Low restores both, and every tier
+	// above it keeps them.
 	const bool shadowlessTier = Common_PerformancePresetIsNamed( preset, "minimum" ) || Common_PerformancePresetIsNamed( preset, "lowpower" );
 	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadows", preset.shadows, shadowlessTier ? 0 : 1 );
+	passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_useLightGrid", preset.useLightGrid, shadowlessTier ? 0 : 1 );
 
 	if ( shadowlessTier || Common_PerformancePresetIsNamed( preset, "low" ) ) {
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "com_maxfps", preset.maxFps, shadowlessTier ? 30 : 60 );
@@ -3979,7 +4059,9 @@ static bool Common_ValidatePerformancePresetIntent( const openQ4PerformancePrese
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapSize", preset.shadowMapSize, 2048 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapPointSize", preset.shadowMapPointSize, 512 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapFilterMode", preset.shadowMapFilterMode, 2 );
-		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapCSM", preset.shadowMapCSM, 0 );
+		// Sunlight and distant sources are cascaded; spotlights keep one map.
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapCSM", preset.shadowMapCSM, 1 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapProjectedCSM", preset.shadowMapProjectedCSM, 0 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "image_usePrecompressedTextures", preset.usePrecompressedTextures, 1 );
 		passed &= Common_PerformancePresetCheckIntAtLeast( preset, "r_rendererUploadMegs", preset.uploadMegs, 32 );
 		passed &= Common_PerformancePresetCheckRestoredAudio( preset );
@@ -3996,7 +4078,8 @@ static bool Common_ValidatePerformancePresetIntent( const openQ4PerformancePrese
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapFilterTaps", preset.shadowMapFilterTaps, 13 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapFilterMode", preset.shadowMapFilterMode, 2 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapAtlasSize", preset.shadowMapAtlasSize, 8192 );
-		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapCSM", preset.shadowMapCSM, 0 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapCSM", preset.shadowMapCSM, 1 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapProjectedCSM", preset.shadowMapProjectedCSM, 0 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_ssaoSamples", preset.ssaoSamples, 32 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "image_usePrecompressedTextures", preset.usePrecompressedTextures, 1 );
 		passed &= Common_PerformancePresetCheckIntAtLeast( preset, "r_rendererUploadMegs", preset.uploadMegs, 32 );
@@ -4016,6 +4099,7 @@ static bool Common_ValidatePerformancePresetIntent( const openQ4PerformancePrese
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapPointFilterMode", preset.shadowMapPointFilterMode, 1 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapAtlasSize", preset.shadowMapAtlasSize, 16384 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapCSM", preset.shadowMapCSM, 1 );
+		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_shadowMapProjectedCSM", preset.shadowMapProjectedCSM, 1 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_ssaoSamples", preset.ssaoSamples, 32 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_bloomMipCount", preset.bloomMipCount, 5 );
 		passed &= Common_PerformancePresetCheckExpectedInt( preset, "r_motionBlurSamples", preset.motionBlurSamples, 16 );
@@ -4075,6 +4159,7 @@ static bool Common_ValidatePerformancePresetProgression( void ) {
 		passed &= Common_PerformancePresetCheckNonDecreasingBudget( previousPreset, preset, "image_downSizeLimit", previousPreset.downSizeLimit, preset.downSizeLimit );
 		passed &= Common_PerformancePresetCheckNonDecreasingBudget( previousPreset, preset, "s_maxSoundsPerShader", previousPreset.maxSoundsPerShader, preset.maxSoundsPerShader );
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_shadows", previousPreset.shadows, preset.shadows );
+		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_useLightGrid", previousPreset.useLightGrid, preset.useLightGrid );
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_useShadowMap", previousPreset.useShadowMap, preset.useShadowMap );
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_shadowMapSize", previousPreset.shadowMapSize, preset.shadowMapSize );
 		passed &= Common_PerformancePresetCheckNonDecreasingInt( previousPreset, preset, "r_shadowMapPointSize", previousPreset.shadowMapPointSize, preset.shadowMapPointSize );
@@ -4131,6 +4216,7 @@ static bool Common_ValidatePerformancePresetDefinition( const openQ4PerformanceP
 		 preset.shadowMapPointFilterMode < 0 || preset.shadowMapPointFilterMode > 1 ||
 		 preset.shadowMapAtlasSize < 2048 || preset.shadowMapAtlasSize > 16384 ||
 		 preset.shadowMapCSM < 0 || preset.shadowMapCSM > 1 ||
+		 preset.shadowMapProjectedCSM < 0 || preset.shadowMapProjectedCSM > 1 ||
 		 preset.ssaoSamples < 4 || preset.ssaoSamples > 32 ||
 		 preset.bloomMipCount < 1 || preset.bloomMipCount > 5 ||
 		 preset.motionBlurSamples < 1 || preset.motionBlurSamples > 16 ||
@@ -4273,12 +4359,56 @@ static bool Common_ValidatePerformancePresetApplied( const openQ4PerformancePres
 	passed &= Common_CheckPerformancePresetInt( preset.name, "image_picmip", 0 );
 	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapCSM", preset.shadowMapCSM );
 	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapCascadeCount", 4 );
-	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapProjectedCSM", 1 );
+	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapProjectedCSM", preset.shadowMapProjectedCSM );
 	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapCascadeStabilize", 1 );
 	passed &= Common_CheckPerformancePresetInt( preset.name, "r_motionBlurObjectVectors", 1 );
 	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapHashedAlpha", 1 );
 	passed &= Common_CheckPerformancePresetInt( preset.name, "r_shadowMapTranslucentReceivers", 1 );
 	passed &= Common_CheckPerformancePresetTargetsArchived( preset.name );
+	return passed;
+}
+
+// Synthetic machines for the platform ceilings, so a self-test on any host
+// covers the small boards and Apple Silicon it is not running on.
+static bool Common_ValidatePerformancePresetPlatformCeilings( void ) {
+	openq4::PerformancePresetSignals board;
+	board.arm64 = board.linuxHost = true;
+	board.gpuClass = RendererGpuClass::Integrated;
+	board.systemRamMB = 16384;
+	board.modernEffects = board.postAAAvailable = true;
+	board.logicalCpus = 8;
+	board.drawableWidth = 1920;
+	board.drawableHeight = 1080;
+	board.displayRefreshHz = 144;
+	struct platformCase_t {
+		const char *label;
+		openq4::PerformancePresetSignals signals;
+		const char *preset;
+		int maxFps;
+	};
+	platformCase_t cases[] = {
+		{ "16 GiB ARM board", board, "performance", 60 },
+		{ "Raspberry Pi", board, "lowpower", 30 },
+		{ "Apple Silicon on Asahi Linux", board, "balanced", 144 },
+		{ "Apple Silicon on macOS", board, "balanced", 144 },
+		{ "Windows on ARM", board, "balanced", 144 },
+	};
+	cases[1].signals.raspberryPi = true;
+	cases[1].signals.systemRamMB = 8058;
+	cases[1].signals.logicalCpus = 4;
+	cases[2].signals.appleGpu = true;
+	cases[3].signals.appleGpu = true;
+	cases[3].signals.linuxHost = false;
+	cases[4].signals.linuxHost = false;
+	bool passed = true;
+	for ( const platformCase_t &entry : cases ) {
+		const openq4::PerformancePresetDetection detected = openq4::DetectPerformancePreset( entry.signals );
+		if ( detected.preset == NULL || idStr::Icmp( detected.preset->name, entry.preset ) != 0 || detected.maxFps != entry.maxFps ) {
+			common->Printf( "PerformancePreset self-test failed: %s detected '%s' at %d Hz, expected '%s' at %d Hz\n", entry.label,
+				detected.preset != NULL ? detected.preset->name : "", detected.maxFps, entry.preset, entry.maxFps );
+			passed = false;
+		}
+	}
 	return passed;
 }
 
@@ -4324,6 +4454,7 @@ static void Com_PerformancePresetSelfTest_f( const idCmdArgs &args ) {
 		common->Printf( "PerformancePreset self-test failed: memory telemetry sanitizer returned an unexpected value\n" );
 		passed = false;
 	}
+	passed &= Common_ValidatePerformancePresetPlatformCeilings();
 
 	openQ4PerformancePresetCVarBackup_t backups[OPENQ4_PERFORMANCE_PRESET_TOUCHED_CVAR_COUNT];
 	const int savedModifiedFlags = cvarSystem->GetModifiedFlags();
@@ -4646,13 +4777,25 @@ static void Com_NetIPv4SelfTest_f( const idCmdArgs &args ) {
 			static const byte markerPacket[] = { 0x49, 0x50, 0x76, 0x34 };
 			sender.SendPacket( destination, oversizePacket, sizeof( oversizePacket ) );
 			sender.SendPacket( destination, markerPacket, sizeof( markerPacket ) );
-			receivedSize = -1;
-			if ( receiver.GetPacketBlocking( source, exactReceived, receivedSize, sizeof( exactReceived ), 1000 ) || receivedSize != 0 ) {
-				Common_NetIPv4SelfTestFailure( passed, "oversized UDP datagram was not rejected" );
+			// The read that meets an oversized datagram discards it and goes on to the
+			// next one, so it cannot end a server's packet drain. Neither its bytes nor a
+			// truncated copy may reach the caller, and the marker behind it must arrive:
+			// in the same read, or in a second one if it was not yet queued.
+			bool oversizeDelivered = false;
+			bool markerReceived = false;
+			for ( int markerRead = 0; markerRead < 2 && !markerReceived && !oversizeDelivered; ++markerRead ) {
+				receivedSize = -1;
+				if ( !receiver.GetPacketBlocking( source, exactReceived, receivedSize, sizeof( exactReceived ), 1000 ) ) {
+					oversizeDelivered = receivedSize != 0;
+				} else if ( receivedSize != sizeof( markerPacket ) || memcmp( exactReceived, markerPacket, sizeof( markerPacket ) ) != 0 ) {
+					oversizeDelivered = true;
+				} else {
+					markerReceived = true;
+				}
 			}
-			receivedSize = 0;
-			if ( !receiver.GetPacketBlocking( source, exactReceived, receivedSize, sizeof( exactReceived ), 1000 ) ||
-					receivedSize != sizeof( markerPacket ) || memcmp( exactReceived, markerPacket, sizeof( markerPacket ) ) != 0 ) {
+			if ( oversizeDelivered ) {
+				Common_NetIPv4SelfTestFailure( passed, "oversized UDP datagram was not rejected" );
+			} else if ( !markerReceived ) {
 				Common_NetIPv4SelfTestFailure( passed, "packet after oversized UDP datagram was not preserved" );
 			}
 		}
@@ -4964,6 +5107,118 @@ void Com_ReloadEngine_f( const idCmdArgs &args ) {
 		}
 	}
 	fileSystem->SetIsFileLoadingAllowed( false );
+}
+
+// The async thread must not search the global CVar registry while a game DLL is
+// registering its static CVars; see openQ4_ShouldUseSmoothSingleplayerSlowTime.
+static std::atomic<bool> openQ4_singleplayerGameModuleReady( false );
+
+/*
+=================
+idCommonLocal::RemountCampaign
+
+Switches the single-player campaign (Quake 4 and The Awakening, with or without
+a player's mod over it) in place, at the menu, instead of reloading the engine:
+the window, the renderer and its images, the sound device, the interfaces and
+the session stay up. What depends on the game directories is rebuilt:
+
+- the game module is shut down and unloaded, with the decls it allocated;
+- the filesystem mounts the new search path (fs_game, fs_game_base);
+- every decl is detached from its file and the decl folders are registered
+  again, so the new game's files define them exactly as at a fresh start
+  (DeclManager_BeginRemount), and decls in use parse again at once;
+- the language strings load again and the game module loads and initializes
+  (registering and claiming its own decls), then decls no file defines any
+  more are settled (DeclManager_FinishRemount);
+- images, models, interface files and sound samples the new search path
+  resolves differently are loaded again.
+
+Settings carry across: the config is written to the old game directory before
+the switch and to the new one after it, rather than replaying the new game's
+default.cfg and config over the player's current settings.
+
+False when it failed part way; the engine is then in no state to continue and
+the caller must reload it (reloadEngine) to finish the switch.
+=================
+*/
+bool idCommonLocal::RemountCampaign( const char *gameDir, const char *gameBase ) {
+	const idStr toGame = gameDir;
+	const idStr toBase = gameBase;
+	const idStr fromGame = fileSystem->GetActiveGameDir();
+	const int start = Sys_Milliseconds();
+	Printf( "CAMPAIGN_SWITCH begin from=%s to=%s base=%s\n", fromGame.c_str(), toGame.c_str(), toBase.c_str() );
+
+	cvarSystem->SetModifiedFlags( CVAR_ARCHIVE );
+	WriteConfiguration();
+
+	soundSystem->StopAllSounds();
+	Sound_PurgeSamplesForRemount();
+	const bool wasFileLoadingAllowed = fileSystem->GetIsFileLoadingAllowed();
+	fileSystem->SetIsFileLoadingAllowed( true );
+
+	int unloadMsec = 0, mountMsec = 0, declMsec = 0, gameMsec = 0, mediaMsec = 0;
+	try {
+		int phase = Sys_Milliseconds();
+		openQ4_singleplayerGameModuleReady.store( false, std::memory_order_release );
+		SetGameTimeScale( 1.0f );
+		// The one-shot lifecycle of ShutdownGame: the state is published before
+		// crossing into module code.
+		Com_SetGameModuleLoadPhase( GAME_MODULE_PHASE_GAME_SHUTDOWN );
+		if ( game != NULL && !gameShutdownCalled ) { gameShutdownCalled = true; game->Shutdown(); }
+		// cached collision polygons hold material decls, as in ShutdownGame
+		collisionModelManager->Shutdown();
+		// the module's decl objects go while its allocators and vtables exist
+		DeclManager_ReleaseModuleDecls();
+		Com_SetGameModuleLoadPhase( GAME_MODULE_PHASE_GAME_FINALIZE );
+		if ( game != NULL && !gameShutdownAfterDeclsCalled ) { gameShutdownAfterDeclsCalled = true; game->ShutdownAfterDecls(); }
+		UnloadGameDLL();
+		unloadMsec = Sys_Milliseconds() - phase;
+
+		phase = Sys_Milliseconds();
+		cvarSystem->SetCVarString( "fs_game", toGame.c_str() );
+		cvarSystem->SetCVarString( "fs_game_base", toBase.c_str() );
+		cvarSystem->SetCVarString( "com_nextGameModule", "game_sp" );
+		fileSystem->Restart();
+		mountMsec = Sys_Milliseconds() - phase;
+
+		phase = Sys_Milliseconds();
+		DeclManager_BeginRemount();
+		InitLanguageDict( false, false );
+		declMsec = Sys_Milliseconds() - phase;
+
+		phase = Sys_Milliseconds();
+		LoadGameDLL();
+		DeclManager_FinishRemount();
+		gameMsec = Sys_Milliseconds() - phase;
+	}
+	catch ( idException &ex ) {
+		Warning( "The campaign switch to '%s' failed in phase '%s' (%s); reloading the engine to finish it",
+			toGame.c_str(), Com_GameModuleLoadPhaseName( Com_GetGameModuleLoadPhase() ), ex.error );
+		fileSystem->SetIsFileLoadingAllowed( wasFileLoadingAllowed );
+		return false;
+	}
+
+	// Media the new search path resolves to other files: images and models
+	// compare their source stamps, interface files their timestamps.
+	const int phase = Sys_Milliseconds();
+	cmdSystem->BufferCommandText( CMD_EXEC_NOW, "reloadImages\n" );
+	renderModelManager->ReloadModels( false );
+	uiManager->Reload( false );
+	mediaMsec = Sys_Milliseconds() - phase;
+
+	// the settings as they stand, now in the new game directory too
+	cvarSystem->SetModifiedFlags( CVAR_ARCHIVE );
+	WriteConfiguration();
+	fileSystem->SetIsFileLoadingAllowed( wasFileLoadingAllowed );
+
+	Printf( "CAMPAIGN_SWITCH end to=%s awakening=%d msec=%d (unload %d, mount %d, decls %d, game %d, media %d)\n",
+		fileSystem->GetActiveGameDir(), FS_AwakeningActive() ? 1 : 0, Sys_Milliseconds() - start,
+		unloadMsec, mountMsec, declMsec, gameMsec, mediaMsec );
+	return true;
+}
+
+bool Com_RemountCampaign( const char *gameDir, const char *gameBase ) {
+	return commonLocal.RemountCampaign( gameDir, gameBase );
 }
 
 /*
@@ -5433,6 +5688,71 @@ static bool Common_ResolveLanguageSelection( const idStr &requestedLanguage, con
 idCommonLocal::InitLanguageDict
 ===============
 */
+/*
+===============
+Common_LoadLanguageFileLayers
+
+A mod that ships a string table under the same name as one beneath it (a copy of
+english_openq4.lang taken from an older openQ4, say) replaces that whole file in
+the search path, and every string its copy leaves out disappears: newer menus
+then show raw #str_ ids. As idDeclManagerLocal::LoadDeclFileLayers does for decl
+files, the copies the mod shadows are read first, from their own directories
+(retail, the openQ4 runtime, then fs_game_base), and the mod's copy last, so its
+strings win and only the ones it lacks come from below. A table no mod
+directory holds loads as before.
+===============
+*/
+static bool Common_IsLanguageModDir( const char *gameDir ) {
+	return gameDir != NULL && gameDir[0] != '\0' && idStr::Icmp( gameDir, BASE_GAMEDIR ) && idStr::Icmp( gameDir, OPENQ4_GAMEDIR );
+}
+
+static bool Common_DirHoldsLanguageFile( const char *fileName, const char *gameDir ) {
+	idFile *copy = fileSystem->OpenFileRead( fileName, false, gameDir );
+	if ( copy == NULL ) {
+		return false;
+	}
+	fileSystem->CloseFile( copy );
+	return true;
+}
+
+static void Common_LoadLanguageFileLayers( idLangDict &dict, const char *fileName ) {
+	const char *topGameDir = cvarSystem->GetCVarString( "fs_game" );
+	const char *modBaseDir = cvarSystem->GetCVarString( "fs_game_base" );
+	const char *modDir = NULL;
+	if ( Common_IsLanguageModDir( topGameDir ) && Common_DirHoldsLanguageFile( fileName, topGameDir ) ) {
+		modDir = topGameDir;
+	} else if ( Common_IsLanguageModDir( modBaseDir ) && idStr::Icmp( modBaseDir, topGameDir ) &&
+			Common_DirHoldsLanguageFile( fileName, modBaseDir ) ) {
+		// the mod leaves the table to its base; layer beneath the base's copy
+		modDir = modBaseDir;
+		modBaseDir = "";
+	}
+
+	if ( modDir != NULL ) {
+		// lowest first: each later copy's strings take precedence
+		const char *lowerDirs[] = { BASE_GAMEDIR, OPENQ4_GAMEDIR, modBaseDir };
+		const int numLowerDirs = (int)( sizeof( lowerDirs ) / sizeof( lowerDirs[0] ) );
+		for ( int i = 0; i < numLowerDirs; i++ ) {
+			const char *gameDir = lowerDirs[i];
+			if ( gameDir[0] == '\0' || !idStr::Icmp( gameDir, modDir ) ) {
+				continue;
+			}
+			// fs_game_base may name the runtime or retail directory itself
+			bool alreadyLayered = false;
+			for ( int j = 0; j < i; j++ ) {
+				if ( !idStr::Icmp( lowerDirs[j], gameDir ) ) {
+					alreadyLayered = true;
+				}
+			}
+			if ( !alreadyLayered && Common_DirHoldsLanguageFile( fileName, gameDir ) ) {
+				dict.Load( fileName, false, gameDir );
+			}
+		}
+	}
+
+	dict.Load( fileName, false );
+}
+
 void idCommonLocal::InitLanguageDict( bool applyStartupSysLang, bool allowAutoLanguageSelect ) {
 	idStr fileName;
 	languageDict.Clear();
@@ -5513,19 +5833,35 @@ void idCommonLocal::InitLanguageDict( bool applyStartupSysLang, bool allowAutoLa
 		idStrList englishLangList = langList;
 		FilterLangList( &englishLangList, "english" );
 		for ( int i = 0; i < englishLangList.Num(); i++ ) {
-			languageDict.Load( englishLangList[i], false );
+			Common_LoadLanguageFileLayers( languageDict, englishLangList[i] );
 		}
 	}
 
 	for( int i = 0; i < currentLangList.Num(); i++ ) {
-		//common->Printf("%s\n", currentLangList[i].c_str());
-		languageDict.Load( currentLangList[i], false );
+		Common_LoadLanguageFileLayers( languageDict, currentLangList[i] );
 	}
 
 	fileSystem->FreeFileList(langFiles);
 
 	Sys_InitScanTable();
-	RetainedUI_LanguageChanged();
+	// The retained interface lays its text out again for a new dictionary. A
+	// reload that read back the same strings (a campaign switch whose games
+	// share their tables) leaves it as it is: that relayout costs over a second.
+	uint64_t contentHash = 1469598103934665603ull;
+	for ( int i = 0; i < languageDict.GetNumKeyVals(); i++ ) {
+		const idLangKeyValue *kv = languageDict.GetKeyVal( i );
+		for ( const idStr *text : { &kv->key, &kv->value } ) {
+			for ( int c = 0; c <= text->Length(); c++ ) {
+				contentHash = ( contentHash ^ (byte)( *text )[ c ] ) * 1099511628211ull;
+			}
+		}
+	}
+	contentHash ^= idStr::Hash( cvarSystem->GetCVarString( "sys_lang" ) );
+	if ( !languageDictHashed || contentHash != languageDictHash ) {
+		languageDictHashed = true;
+		languageDictHash = contentHash;
+		RetainedUI_LanguageChanged();
+	}
 }
 
 /*
@@ -6312,6 +6648,24 @@ void idCommonLocal::InitCommands( void ) {
 
 /*
 =================
+Common_SettingsRecoveryFatal
+
+A recovery that cannot finish stops every later start the same way. Name the
+journal so a player can delete it: the configuration it guards keeps the last
+saved settings (an unconfirmed choice never reaches it).
+=================
+*/
+static void Common_SettingsRecoveryFatal( const char *stage, const std::string &reason ) {
+	std::string journal, lock, pathError;
+	if ( Common_SettingsPersistencePaths( journal, lock, pathError ) ) {
+		common->FatalError( "Settings %s recovery failed: %s. Recovery data was retained. Delete %s to start with your last saved settings.",
+			stage, reason.c_str(), journal.c_str() );
+	}
+	common->FatalError( "Settings %s recovery failed: %s. Recovery data was retained.", stage, reason.c_str() );
+}
+
+/*
+=================
 idCommonLocal::InitRenderSystem
 =================
 */
@@ -6323,7 +6677,7 @@ void idCommonLocal::InitRenderSystem( void ) {
 	if ( UI_SettingsStartupActive() ) {
 		std::string recoveryError;
 		if ( !UI_SettingsInitializeDisplay( recoveryError ) ) {
-			FatalError( "Settings display recovery failed: %s. Recovery data was retained.", recoveryError.c_str() );
+			Common_SettingsRecoveryFatal( "display", recoveryError );
 			return;
 		}
 	} else renderSystem->InitOpenGL();
@@ -6448,7 +6802,7 @@ namespace {
 thread_local bool initializationActive = false;
 bool initializationDrawing = false;
 idStr initializationMessage;
-openq4::InitializationPresentation initializationPacing;
+openq4::LoadingFramePacer initializationPacing;
 int initializationFrames = 0;
 double initializationLastFrame = 0, initializationMaxGap = 0, initializationDrawMsec = 0;
 // Trace-only: where loading starves presentation, and what each frame costs.
@@ -6460,17 +6814,24 @@ struct InitializationScope {
 	InitializationScope() {
 		initializationMessage.Clear();
 		initializationPacing = {};
+		initializationPacing.Configure( openQ4_GetDisplayRefreshHz(), openQ4_GetRequestedPresentationCap() );
+		initializationPacing.Reset();
 		initializationFrames = 0;
 		initializationLastFrame = initializationMaxGap = initializationDrawMsec = 0;
 		initializationStart = initializationLastHook = InitializationMilliseconds();
 		initializationMaxHookGap = initializationSubmit = 0;
 		initializationActive = true;
+		LoadingPresentation_Begin( "init" );
 	}
 	void Finish() {
 		if ( !initializationActive ) return;
 		initializationActive = false;
+		LoadingPresentation_End();
 		initializationMessage.Clear();
-		RetainedUI_EndInitialization();
+		// The view stays: until the session presents a menu or a level, its
+		// fallback loading screen draws the same view on, the animation
+		// continuous, instead of building a new one in its first frame
+		// (idSessionLocal::Draw ends it, as does the interface's shutdown).
 		if ( cvarSystem->GetCVarBool( "ui_retainedTrace" ) ) {
 			common->Printf( "INITIALIZATION_PRESENTATION frames=%d drawMsec=%.3f maxGapMsec=%.3f maxHookGapMsec=%.3f totalMsec=%.3f\n",
 				initializationFrames, initializationDrawMsec, initializationMaxGap, initializationMaxHookGap,
@@ -6491,9 +6852,15 @@ bool openQ4_UpdateInitialization( void ) {
 		if ( gap > 50 && cvarSystem->GetCVarBool( "ui_retainedTrace" ) ) {
 			common->Printf( "INITIALIZATION_HOOK_GAP msec=%.1f\n", gap );
 		}
+#if defined( USE_SDL3 )
+		// An engine reload shows its new window long before the frame loop
+		// pumps again; a window that reads no messages for five seconds is
+		// ghosted as Not Responding (white, in fullscreen).
+		Sys_SDL_KeepWindowResponsive();
+#endif
 	}
 	if ( initializationDrawing || initializationMessage.IsEmpty() ||
-		!initializationPacing.Due( InitializationMilliseconds(), openQ4_GetRequestedPresentationCap() ) ||
+		!initializationPacing.Due( InitializationMilliseconds() ) ||
 		!RetainedUI_CanUpdateInitialization() ) return true;
 	commonLocal.PrintLoadingMessage( initializationMessage.c_str() );
 	if ( cvarSystem->GetCVarBool( "ui_retainedTrace" ) ) {
@@ -6518,6 +6885,7 @@ void idCommonLocal::PrintLoadingMessage( const char *msg ) {
 				if ( initializationFrames++ ) initializationMaxGap = Max( initializationMaxGap, end - initializationLastFrame );
 				initializationLastFrame = end;
 				initializationDrawMsec += end - start;
+				LoadingPresentation_Presented( start, end );
 				if ( cvarSystem->GetCVarBool( "ui_retainedTrace" ) ) {
 					common->Printf( "INITIALIZATION_FRAME at=%.1f build=%.2f present=%.2f\n", end - initializationStart,
 						( initializationSubmit > start ? initializationSubmit : end ) - start,
@@ -6534,6 +6902,7 @@ void idCommonLocal::PrintLoadingMessage( const char *msg ) {
 		initializationSubmit = InitializationMilliseconds();
 		settingsFrame.Submitting();
 		renderSystem->EndFrame( NULL, NULL );
+		Sys_DestroySplash(); // the game window now has a frame to show
 		settingsFrame.Presented();
 		RetainedUI_FrameSubmitted();
 		UI_SettingsFrame( false );
@@ -6599,6 +6968,7 @@ void idCommonLocal::PrintLoadingMessage( const char *msg ) {
 	renderSystem->SetColor( idVec4( 1.0f, 1.0f, 1.0f, 1.0f ) );
 	settingsFrame.Submitting();
 	renderSystem->EndFrame( NULL, NULL );
+	Sys_DestroySplash(); // the game window now has a frame to show
 	settingsFrame.Presented();
 	RetainedUI_FrameSubmitted();
 	UI_SettingsFrame( false ); // Startup/loading may observe recovery, never perform device or file work.
@@ -6760,6 +7130,8 @@ void idCommonLocal::Frame( void ) {
 		// its listen server is active, idSessionLocal::Frame is intentionally not
 		// called by the ordinary multiplayer branch below.
 		arenaCampaign.Frame();
+		// Report a finished update check or install once the title is idle.
+		Updater_Frame();
 #endif
 		Common_MarkFrameWork(openq4::FrameWorkPhase::Commands);
 
@@ -6930,7 +7302,7 @@ void openQ4_GetAsyncTimingStats( openq4AsyncTimingStats_t &stats, int maxSamples
 // registering its static CVars. Module swaps grow that registry on the main
 // thread and can invalidate an in-flight FindInternal traversal. Publish the
 // only bit of module state needed by the timer after game->Init() completes.
-static std::atomic<bool> openQ4_singleplayerGameModuleReady( false );
+// (declared before idCommonLocal::RemountCampaign, which also clears it)
 
 static bool openQ4_ShouldUseSmoothSingleplayerSlowTime( float effectiveTimeScale ) {
 	if ( !openQ4_singleplayerGameModuleReady.load( std::memory_order_acquire ) ||
@@ -7659,6 +8031,9 @@ void idCommonLocal::Init( int argc, const char **argv, const char *cmdline ) {
 			declManager->WriteDeclFile();
 		}
 
+		// Normally gone with the first presented loading frame.
+		Sys_DestroySplash();
+
 		Printf( "--- Common Initialization Complete ---\n" );
 
 		// print all warnings queued during initialization
@@ -7951,13 +8326,14 @@ void idCommonLocal::InitGame( void ) {
 	Common_MigrateLegacyBorderlessWindowDefault();
 	Common_MigrateLegacyNetworkRateCaps();
 	Common_MigrateLegacyVRWeaponOffsets();
+	Common_MigrateLegacyAutoSwitchDefault();
 	Common_MigrateLegacyAudioDefaults();
 
 	// cvars are initialized, but not the rendering system. Allow preference startup dialog
 	Sys_DoPreferences();
 	std::string settingsRecoveryError;
 	if ( !UI_SettingsStartup( settingsRecoveryError ) ) {
-		FatalError( "Settings startup recovery failed: %s. Recovery data was retained.", settingsRecoveryError.c_str() );
+		Common_SettingsRecoveryFatal( "startup", settingsRecoveryError );
 		return;
 	}
 
@@ -7973,6 +8349,7 @@ void idCommonLocal::InitGame( void ) {
 
 	// init async network
 	idAsyncNetwork::Init();
+	Updater_Init();
 
 #ifdef	ID_DEDICATED
 	idAsyncNetwork::server.InitPort();
@@ -8055,6 +8432,7 @@ idCommonLocal::ShutdownGame
 */
 void idCommonLocal::ShutdownGame( bool reloading ) {
 	UI_SettingsShutdown();
+	languageDictHashed = false;
 	// Stop advertising a ready single-player module before any shutdown work can
 	// race the async thread or mutate game-owned state.
 	openQ4_singleplayerGameModuleReady.store( false, std::memory_order_release );

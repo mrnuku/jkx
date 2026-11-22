@@ -80,6 +80,14 @@ const int SPECTATE_RAISE = 25;
 // frame at a time from the spawn's own frame, so a client reads from what is left how many
 // frames ago the server placed the player (ReadFromSnapshot).
 const int SPAWN_KNOCKBACK_MSEC = 100;
+// openQ4: the longest gap in a player's snapshots that still shows a death or a hit it
+// hid (idPlayer::ReadFromSnapshot): four snapshots at the default 33 ms
+const int FEEDBACK_HITCH_MSEC = 150;
+// openQ4: the hit count a player's snapshots carry (idPlayer::WritePlayerStateToSnapshot),
+// and the longest pause in reading it across which a moved count still sounds a hit
+const int HIT_FEEDBACK_COUNT_BITS = 4;
+const int HIT_FEEDBACK_COUNT_MASK = ( 1 << HIT_FEEDBACK_COUNT_BITS ) - 1;
+const int HIT_FEEDBACK_RESUME_MSEC = 500;
 
 const int	HEALTH_PULSE		= 1000;			// Regen rate and heal leak rate (for health > 100)
 const int	ARMOR_PULSE			= 1000;			// armor ticking down due to being higher than maxarmor
@@ -134,6 +142,22 @@ static bool Player_UseCorpseSink( void ) {
 
 static bool Player_UseCorpseSinkNoRagdoll( void ) {
 	return Player_GetCorpseSinkMode() >= 2;
+}
+
+/*
+================
+Player_ServerVisibilityLimit
+
+openQ4 (MP-15): the strongest brightskin, rimlight or outline the server lets a
+player put on another player. Read from the server info, so every client of a
+server draws under the same limit.
+================
+*/
+static float Player_ServerVisibilityLimit( void ) {
+	if ( !gameLocal.isMultiplayer ) {
+		return 1.0f;
+	}
+	return idMath::ClampFloat( 0.0f, 1.0f, gameLocal.serverInfo.GetFloat( "si_maxBrightskin", "1" ) );
 }
 
 static float Player_ClampedVisibilityCVar( const idCVar &cvar ) {
@@ -211,7 +235,9 @@ a free spectator is exactly who most needs to see everyone.
 ================
 */
 static idPlayer *Player_VisibilityReference( idPlayer *localViewer, bool &spectatorView ) {
-	spectatorView = localViewer->spectating;
+	// A participant in a spectator camera (eliminated, benched) keeps its own
+	// side's view: only someone who chose to watch sees everyone.
+	spectatorView = localViewer->spectating && localViewer->wantSpectate;
 	if ( !spectatorView ) {
 		return localViewer;
 	}
@@ -269,7 +295,9 @@ static float Player_VisibilityStrength( const bool spectatorView, const bool tea
 		return Max( teamValue, enemyValue );
 	}
 
-	return teamColor ? teamValue : enemyValue;
+	// openQ4 (MP-15): a server may cap how strongly its players mark each other
+	// (si_maxBrightskin). Someone watching is not playing and keeps their own setting.
+	return Min( teamColor ? teamValue : enemyValue, Player_ServerVisibilityLimit() );
 }
 
 static bool Player_ParseVisibilityColor( const char *text, idVec3 &color ) {
@@ -325,6 +353,10 @@ static idVec4 Player_BrightSkinColor( const bool teammate, const float alpha ) {
 static const char *Player_ForcedModelCVarString( const idCVar &cvar ) {
 	const char *model = cvar.GetString();
 	if ( model == NULL || model[0] == '\0' || idStr::Icmp( model, "_disabled" ) == 0 ) {
+		return "";
+	}
+	// openQ4 (MP-15): a server may ask that every player is drawn as they chose to be
+	if ( gameLocal.isMultiplayer && !gameLocal.serverInfo.GetBool( "si_forcedModels", "1" ) ) {
 		return "";
 	}
 
@@ -1300,14 +1332,16 @@ bool idInventory::Give( idPlayer *owner, const idDict &spawnArgs, const char *st
 
  			if ( !gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) || ( weaponName == "weapon_fists" ) ) {
  				if ( ( weapons & ( 1 << i ) ) == 0 || gameLocal.isMultiplayer ) {
-					if ( ( owner->GetUserInfo()->GetBool( "ui_autoSwitch" ) 
-						|| ( gameLocal.isMultiplayer && gameLocal.mpGame.IsBuyingAllowedInTheCurrentGameMode() ) )
-						&& idealWeapon && !checkOnly )
+					// openQ4: ui_autoSwitch (Smart by default) and ui_weaponOrder decide
+					// whether a pickup takes over the weapon in hand. Buying always switches.
+					if ( idealWeapon && !checkOnly &&
+						 ( ( gameLocal.isMultiplayer && gameLocal.mpGame.IsBuyingAllowedInTheCurrentGameMode() ) ||
+						   owner->AutoSwitchOnPickup( *idealWeapon, i ) ) )
 					{
 						// client prediction should not get here
 						assert( !gameLocal.isClient );
  						*idealWeapon = i;
- 					} 
+ 					}
  					if ( owner->hud && updateHud && lastGiveTime + 1000 < gameLocal.time && !checkOnly ) {
  						owner->hud->SetStateInt( "newWeapon", i );
  						owner->hud->HandleNamedEvent( "newWeapon" );
@@ -1433,6 +1467,28 @@ idPlayer::idPlayer() {
 	vrRoomScaleOriginValid = false;
 	vrRoomScaleStep.Zero();
 	vrRoomScaleStepTime = -1;
+	memset( &vrBodyRig, 0, sizeof( vrBodyRig ) );
+	vrBodyRigModel = NULL;
+	vrBodyRest = NULL;
+	vrBodyJoints = NULL;
+	vrBodyDefHandle = -1;
+	vrBodyYaw = 0.0f;
+	vrBodyYawTime = -1;
+	vrBodyPosed = false;
+	vrBodyMode = VR_BODY_OFF;
+	vrBodySeated = false;
+	vrModelYaw = 0.0f;
+	vrModelYawValid = false;
+	vrSnapshotDeltaYaw = 0.0f;
+	vrSnapshotDeltaYawValid = false;
+	vrBodyScale = 1.0f;
+	vrBodyOrigin.Zero();
+	vrBodyAxis.Identity();
+	for ( int vrHand = 0; vrHand < VR_NUM_HANDS; vrHand++ ) {
+		vrBodyViewArm[ vrHand ] = false;
+		vrBodyElbow[ vrHand ].Zero();
+		vrBodyWrist[ vrHand ].Zero();
+	}
 
 	alreadyDidTeamAnnouncerSound = false;
 
@@ -1455,6 +1511,9 @@ idPlayer::idPlayer() {
 
 	lastHitFrame			= 0;
 	lastHitArmor			= false;
+	hitFeedbackCount		= 0;
+	netHitFeedbackCount		= -1;
+	netHitFeedbackTime		= 0;
 	lastSavingThrowTime		= 0;
 
 	weapon					= NULL;
@@ -1658,6 +1717,8 @@ idPlayer::idPlayer() {
  	lastSpectateChange		= 0;
 	spectatorFollowSlot		= -1;
 	spectatorFollowSpawnId	= 0;
+	spectatorAutoFollow		= MP_AUTOTRACK_OFF;
+	spectatorSpeedScale		= 1.0f;
 	lastArenaChange			= 0;
  	lastTeleFX				= -9999;
 
@@ -1665,8 +1726,11 @@ idPlayer::idPlayer() {
 	netWeaponRaiseTime		= -1;
 	startupLoadoutDepth		= 0;
  	lastSnapshotSequence	= 0;
+	lastSnapshotTime		= 0;
  
  	aimClientNum			= -1;
+	MPWeaponOrderClear( weaponOrder );
+	weaponOrderParsed		= false;
  
  	spawnedTime				= 0;
  
@@ -1970,6 +2034,8 @@ void idPlayer::Init( void ) {
 	noclip					= false;
 	godmode					= false;
 	godmodeDamage			= 0;
+	inactivityLastInputTime	= gameLocal.time;
+	inactivityWarned		= false;
 	undying					= g_forceUndying.GetBool() ? !gameLocal.isMultiplayer : false;
 
 	oldButtons				= 0;
@@ -1986,6 +2052,7 @@ void idPlayer::Init( void ) {
 
 	lastHitFrame			= 0;
 	lastHitArmor			= false;
+	netHitFeedbackCount		= -1;
 	// openQ4: never carry a live hit marker across a respawn
 	rvHitMarker::Clear();
 
@@ -2191,6 +2258,8 @@ void idPlayer::Init( void ) {
 	lastSpectateChange	= 0;
 	spectatorFollowSlot	= -1;
 	spectatorFollowSpawnId = 0;
+	spectatorAutoFollow	= MP_AUTOTRACK_OFF;
+	spectatorAutoTrack.Reset();
 	lastArenaChange		= 0;
  	lastTeleFX			= -9999;
 
@@ -2589,6 +2658,36 @@ void idPlayer::Spawn( void ) {
 	// level load, so their first use builds nothing.
 	PrecacheWeaponWheelGui();
 	PrecacheQuickChatGui();
+	PrecacheHudPresentation();
+}
+
+/*
+==============
+idPlayer::PrecacheHudPresentation
+
+The crosshair, hit marker and damage numbers the game draws itself
+(rvHudPrimitives) each draw through a retained view of the HUD artwork. A view
+built on its first draw held that frame, so the first damage number of a match
+stalled the client mid-fight. A client sends the server no commands while a
+frame stalls: the server's copy of its aim stood still while it turned, and
+after MAX_USERCMD_DUPLICATION repeated commands the server let go of the
+attack. The local player builds the views as it spawns, inside the level load
+on a listen server (a joining client spawns with its first snapshot). They
+last until the next level load, through respawns and spectating.
+==============
+*/
+void idPlayer::PrecacheHudPresentation( void ) {
+	if ( gameLocal.localClientNum < 0 || entityNumber != gameLocal.localClientNum ) return;
+	if ( !cvarSystem->GetCVarBool( "ui_retained" ) ) return;
+	// The animated crosshair draws the hit marker itself.
+	if ( rvAnimatedCrosshair::Enabled() ) {
+		uiManager->PrecacheHudPrimitives( "native/crosshair" );
+	} else if ( hud_hitMarker.GetBool() ) {
+		uiManager->PrecacheHudPrimitives( "native/hit-marker" );
+	}
+	if ( hud_damageNumbers.GetInteger() > DAMAGENUMBERS_OFF ) {
+		uiManager->PrecacheHudPrimitives( "native/damage-numbers" );
+	}
 }
 
 /*
@@ -2599,6 +2698,13 @@ Release any resources used by the player.
 ==============
 */
 idPlayer::~idPlayer() {
+	FreeVRBody();
+	if ( vrBodyRest != NULL ) {
+		Mem_Free16( vrBodyRest );
+	}
+	if ( vrBodyJoints != NULL ) {
+		Mem_Free16( vrBodyJoints );
+	}
 	FreeClassicHookPresentation();
 	FreeWeaponWheelGui();
 	FreeQuickChatGui();
@@ -3630,16 +3736,19 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 // RITUAL END
 
 // openQ4 BEGIN
-	// Instagib replaces every other loadout, warmup's included: the match is
-	// fought with exactly this from the first spawn to the last.
+	// A fixed loadout - Instagib's railgun, a weapon arena's weapon - replaces
+	// every other loadout, warmup's included: the match is fought with exactly
+	// this from the first spawn to the last.
+	const char *fixedWeapon = gameLocal.isMultiplayer ? gameLocal.mpGame.FixedLoadoutWeapon() : NULL;
+	const bool fixedLoadout = ( fixedWeapon != NULL );
 	const bool instagib = gameLocal.isMultiplayer && gameLocal.mpGame.IsInstagib();
-	if ( instagib && !spectating ) {
-		GiveInstagibLoadout();
+	if ( fixedLoadout && !spectating ) {
+		GiveFixedLoadout( fixedWeapon );
 	}
 
 	// Warmup is for warming up: Quake Live hands out the full arsenal so the
 	// pre-match period is practice rather than a race for the rocket launcher.
-	if ( gameLocal.isMultiplayer && !spectating && !instagib && gameLocal.serverInfo.GetBool( "si_warmupWeapons" ) ) {
+	if ( gameLocal.isMultiplayer && !spectating && !fixedLoadout && gameLocal.serverInfo.GetBool( "si_warmupWeapons" ) ) {
 		mpGameState_t mpState = gameLocal.mpGame.GetGameState()->GetMPGameState();
 
 		if ( mpState == WARMUP || mpState == COUNTDOWN ) {
@@ -3673,9 +3782,13 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 		// without this a player carries last round's part-empty magazines into
 		// a mode whose whole point is that every round starts identical - and
 		// bots, which are built fresh, would get full ones.
-		memset( inventory.clip, -1, sizeof( inventory.clip ) );
-		GiveStuffToPlayer( this, "weapons", "" );
-		GiveStuffToPlayer( this, "ammo", "" );
+		// A weapon arena played over such a mode keeps its one weapon and
+		// still gets the mode's armour and health.
+		if ( !fixedLoadout ) {
+			memset( inventory.clip, -1, sizeof( inventory.clip ) );
+			GiveStuffToPlayer( this, "weapons", "" );
+			GiveStuffToPlayer( this, "ammo", "" );
+		}
 		GiveStuffToPlayer( this, "armor", "" );
 		GiveStuffToPlayer( this, "health", "" );
 	}
@@ -3709,28 +3822,30 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 
 /*
 ===============
-idPlayer::GiveInstagibLoadout
+idPlayer::GiveFixedLoadout
 
-openQ4: the railgun with unlimited slugs, and the gauntlet as the one other
-way to kill. Runs on every spawn, on the server and on each client alike, and
-replaces whatever Init() handed out from the player def.
+openQ4: one weapon that never runs out, and the gauntlet as the one other way
+to kill: Instagib's railgun, or a weapon arena's weapon
+(idMultiplayerGame::FixedLoadoutWeapon). Runs on every spawn, on the server
+and on each client alike, and replaces whatever Init() handed out from the
+player def.
 ===============
 */
-void idPlayer::GiveInstagibLoadout( void ) {
-	const int railgun = SlotForWeapon( "weapon_railgun" );
+void idPlayer::GiveFixedLoadout( const char *weaponDef ) {
+	const int fixed = SlotForWeapon( weaponDef );
 	const int gauntlet = SlotForWeapon( "weapon_gauntlet" );
-	if ( railgun < 0 ) {
-		gameLocal.Warning( "idPlayer::GiveInstagibLoadout: '%s' has no railgun slot", spawnArgs.GetString( "classname" ) );
+	if ( fixed < 0 ) {
+		gameLocal.Warning( "idPlayer::GiveFixedLoadout: '%s' has no %s slot", spawnArgs.GetString( "classname" ), weaponDef );
 		return;
 	}
 
-	inventory.weapons = ( 1 << railgun ) | ( gauntlet >= 0 ? ( 1 << gauntlet ) : 0 );
+	inventory.weapons = ( 1 << fixed ) | ( gauntlet >= 0 ? ( 1 << gauntlet ) : 0 );
 	// A negative count is unlimited: HasAmmo always answers it, UseAmmo never
 	// spends it, and the snapshot carries -1 as a value of its own.
-	inventory.ammo[ inventory.AmmoIndexForWeaponIndex( railgun ) ] = -1;
-	inventory.clip[ railgun ] = -1;
+	inventory.ammo[ inventory.AmmoIndexForWeaponIndex( fixed ) ] = -1;
+	inventory.clip[ fixed ] = -1;
 	CacheWeapons();
-	idealWeapon = railgun;
+	idealWeapon = fixed;
 }
 
 /*
@@ -4020,6 +4135,7 @@ bool idPlayer::UserInfoChanged( void ) {
 
 	if ( IsFakeClient() ) {
 		showWeaponViewModel = cvarSystem->GetCVarBool( "ui_showGun" );
+		spectatorSpeedScale = idMath::ClampFloat( 0.25f, 3.0f, ui_spectatorSpeed.GetInteger() * 0.01f );
 		wantSpectate = true;
 		spectator = this->entityNumber;
 		return false;
@@ -4027,6 +4143,9 @@ bool idPlayer::UserInfoChanged( void ) {
  
  	userInfo = GetUserInfo();
  	showWeaponViewModel = userInfo->GetBool( "ui_showGun" );
+	// openQ4: clamped here on both ends, so the predicted free camera and the
+	// server's agree whatever a client puts in its userinfo
+	spectatorSpeedScale = idMath::ClampFloat( 0.25f, 3.0f, userInfo->GetInt( "ui_spectatorSpeed", "100" ) * 0.01f );
 
 	if ( !gameLocal.isMultiplayer ) {
 		handicap = 1.0f;
@@ -4056,6 +4175,8 @@ bool idPlayer::UserInfoChanged( void ) {
 	}
 
 	spec = ( idStr::Icmp( userInfo->GetString( "ui_spectate" ), "Spectate" ) == 0 );
+	// openQ4: someone whose first join is decided by this call (see the lock below)
+	const bool arriving = !gameLocal.isClient && initialJoinPending && !botManager.IsBot( entityNumber );
 	if ( !gameLocal.isClient && initialJoinPending ) {
 		if ( gameLocal.isServer && managedMatch ) {
 			// Managed userinfo has already been reconciled through the authoritative
@@ -4136,9 +4257,30 @@ bool idPlayer::UserInfoChanged( void ) {
 			SetSpectateOrigin();
 		}
 	} else if ( gameLocal.serverInfo.GetBool( "si_spectators" ) ) {
- 		// never let spectators go back to game while sudden death is on
- 		if ( gameLocal.mpGame.GetGameState()->GetMPGameState() == SUDDENDEATH && !spec && wantSpectate == true ) {
+ 		// never let spectators go back to game while sudden death is on;
+ 		// openQ4 MP-12: si_spectatorLock holds the roster through live play too
+ 		// (1: spectators wait for the match to end, 2: players stay in as well)
+ 		const mpGameState_t liveState = gameLocal.mpGame.GetGameState()->GetMPGameState();
+ 		const bool livePlay = liveState == GAMEON || liveState == SUDDENDEATH;
+ 		const int spectatorLock = gameLocal.serverInfo.GetInt( "si_spectatorLock" );
+ 		// A client that connects with ui_autoJoin has never been in play and its
+ 		// wantSpectate is still false, so the lock, which asked only about
+ 		// spectators coming back, let it straight into a live match or a sudden
+ 		// death: a locked-out spectator had only to reconnect. Bots fill by their
+ 		// own rules. The side a disconnect pause is held for may take its player
+ 		// back (idMultiplayerGame::DisconnectPauseAdmits).
+ 		const bool joiningPlay = !spec && ( wantSpectate == true || arriving );
+ 		const bool heldOpen = livePlay && gameLocal.mpGame.DisconnectPauseAdmits( userInfo->GetString( "ui_team" ) );
+ 		if ( ( liveState == SUDDENDEATH || ( livePlay && spectatorLock >= 1 ) ) && joiningPlay && !heldOpen ) {
  			userInfo->Set( "ui_spectate", "Spectate" );
+ 			modifiedInfo |= true;
+ 			wantSpectate = true;
+ 			if ( arriving && gameLocal.isServer ) {
+ 				// the client asked for nothing it could be answered for: say why it is watching
+ 				gameLocal.ServerSendChatMessage( entityNumber, "server", "#str_42776" );
+ 			}
+ 		} else if ( livePlay && spectatorLock >= 2 && spec && !wantSpectate ) {
+ 			userInfo->Set( "ui_spectate", "Play" );
  			modifiedInfo |= true;
  		} else {
  			if ( spec != wantSpectate && !spec ) {
@@ -5069,8 +5211,9 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 
 	// don't draw main hud in spectator (only mphud)
 	if ( !spectating && !arenaPresentation && !gameDebug.IsHudActive( DBGHUD_ANY ) ) {
-		// weapon targeting crosshair
-		if ( !GuiActive() ) {
+		// weapon targeting crosshair; a third-person, chase or death camera is
+		// not the weapon's line of sight, so it gets neither crosshair nor scope
+		if ( !GuiActive() && FollowCameraMode() == FOLLOW_CAMERA_FIRST ) {
 			// openQ4 VR: the scope picture is head-locked on the HUD, so it would
 			// point where the head looks; while a controller aims, the laser dot
 			// in the magnified eyes is the reticle
@@ -6351,7 +6494,11 @@ void idPlayer::UpdatePowerUps( void ) {
 				int max			= inventory.StartingAmmoForWeaponIndex( i );
 
 				// only regen ammo if lower than starting
-				if( gameLocal.time > nextAmmoRegenPulse[ ammoIndex ] && inventory.ammo[ ammoIndex ] < max ) {
+				// openQ4: and not unlimited. A fixed loadout's ammunition is -1, which is
+				// lower than any start: the Ammo Regen rune in a weapon arena counted it
+				// up from there and left the carrier with none.
+				if( gameLocal.time > nextAmmoRegenPulse[ ammoIndex ] && inventory.ammo[ ammoIndex ] >= 0 &&
+					inventory.ammo[ ammoIndex ] < max ) {
 					int step		= inventory.AmmoRegenStepForWeaponIndex( i );
 					int time		= inventory.AmmoRegenTimeForWeaponIndex( i );
 
@@ -6368,6 +6515,27 @@ void idPlayer::UpdatePowerUps( void ) {
 		}
 	}
 
+	// openQ4: Weapons Frenzy brings carried ammo back, a twentieth of the type's
+	// limit a second. Unlimited ammo (a negative count) is left alone.
+	if ( gameLocal.isServer && gameLocal.isMultiplayer && health > 0 && !spectating &&
+		 gameLocal.mpGame.HasModifier( MPMOD_FRENZY ) ) {
+		for ( int i = 0; i < MAX_WEAPONS; i++ ) {
+			if ( !( inventory.weapons & ( 1 << i ) ) ) {
+				continue;
+			}
+			const int ammoIndex = inventory.AmmoIndexForWeaponIndex( i );
+			if ( ammoIndex <= 0 || ammoIndex >= MAX_AMMO || inventory.ammo[ ammoIndex ] < 0 ||
+				 gameLocal.time <= nextAmmoRegenPulse[ ammoIndex ] ) {
+				continue;
+			}
+			const int limit = inventory.MaxAmmoForAmmoClass( this, rvWeapon::GetAmmoNameForIndex( ammoIndex ) );
+			if ( inventory.ammo[ ammoIndex ] < limit ) {
+				inventory.ammo[ ammoIndex ] = Min( inventory.ammo[ ammoIndex ] + Max( 1, limit / MP_FRENZY_REGEN_DIVISOR ), limit );
+			}
+			nextAmmoRegenPulse[ ammoIndex ] = gameLocal.time + MP_FRENZY_REGEN_PULSE_MS;
+		}
+	}
+
 	// Tick armor down if greater than max armor. FC Armor Regen builds it up
 	// instead, FC_ARMOR_REGEN_STEP a pulse, to FC_ARMOR_REGEN_OVER_MAX past max.
 	if ( !gameLocal.isClient && gameLocal.time > nextArmorPulse ) {
@@ -6375,8 +6543,12 @@ void idPlayer::UpdatePowerUps( void ) {
 			const int armorCap = Min( inventory.maxarmor + FC_ARMOR_REGEN_OVER_MAX, FC_ARMOR_REGEN_WIRE_MAX );
 			if ( inventory.armor < armorCap ) {
 				inventory.armor = Min( inventory.armor + FC_ARMOR_REGEN_STEP, armorCap );
-				nextArmorPulse = gameLocal.time + FC_ARMOR_REGEN_PULSE;
 			}
+			// openQ4: the clock runs for the whole powerup. Left to stand while the
+			// armour sat at its cap, it was up to twenty seconds stale when the
+			// powerup ran out, and the decay below then took a point a frame until
+			// it caught up: twenty armour gone in a third of a second.
+			nextArmorPulse = gameLocal.time + FC_ARMOR_REGEN_PULSE;
 		} else if ( inventory.armor > inventory.maxarmor && !gameLocal.IsClassicRuleset() ) {
 			// openQ4: Classic armour keeps its points; each tier has its own limit
 			nextArmorPulse += ARMOR_PULSE;
@@ -6914,6 +7086,80 @@ void idPlayer::LastWeapon( void ) {
 
 /*
 ===============
+idPlayer::GetWeaponOrder
+
+openQ4 (MP-15): the player's ui_weaponOrder, parsed against this player's own
+weapon slots and kept until the text changes. A bot and single player have
+none, which leaves every decision to Quake 4's rules.
+===============
+*/
+const mpWeaponOrder_t &idPlayer::GetWeaponOrder( void ) {
+	const idDict *userInfo = ( gameLocal.isMultiplayer && !IsFakeClient() ) ? GetUserInfo() : NULL;
+	const char *text = userInfo ? userInfo->GetString( "ui_weaponOrder" ) : "";
+	if ( !weaponOrderParsed || weaponOrderText.Cmp( text ) != 0 ) {
+		const char *names[ MAX_WEAPONS ];
+		for ( int slot = 0; slot < MAX_WEAPONS; slot++ ) {
+			names[ slot ] = spawnArgs.GetString( va( "def_weapon%d", slot ) );
+		}
+		MPWeaponOrderParse( text, names, MAX_WEAPONS, weaponOrder );
+		weaponOrderText = text;
+		weaponOrderParsed = true;
+	}
+	return weaponOrder;
+}
+
+/*
+===============
+idPlayer::SmartSwitchRole
+
+openQ4: how smart switching treats the weapon in a slot (mp/WeaponOrder.h).
+===============
+*/
+int idPlayer::SmartSwitchRole( int slot ) {
+	const char *weap = ( slot >= 0 && slot < MAX_WEAPONS ) ? spawnArgs.GetString( va( "def_weapon%d", slot ) ) : "";
+	if ( !weap[ 0 ] ) {
+		return MP_SWITCH_ROLE_ARMED;
+	}
+	int ammoRequired = 0;
+	const int ammoIndex = inventory.AmmoIndexForWeaponClass( weap, &ammoRequired );
+	return MPSmartSwitchRole( weap, ammoIndex != 0 && ammoRequired != 0 );
+}
+
+/*
+===============
+idPlayer::AutoSwitchOnPickup
+
+openQ4: whether picking up the weapon in slot picked takes the player off held,
+the weapon in hand or being raised. ui_autoSwitch 0 never switches and 1 always
+does, as Quake 4's switch did; 2, Smart and openQ4's default, lets a pickup take
+over only from the gauntlet, the machinegun or an empty weapon. A ui_weaponOrder
+then lets the switch through only upward in the player's order (MP-15).
+===============
+*/
+bool idPlayer::AutoSwitchOnPickup( int held, int picked ) {
+	const idDict *userInfo = GetUserInfo();
+	const int mode = userInfo ? userInfo->GetInt( "ui_autoSwitch" ) : MP_AUTO_SWITCH_NEVER;
+	if ( mode <= MP_AUTO_SWITCH_NEVER ) {
+		return false;
+	}
+	if ( !gameLocal.isMultiplayer ) {
+		return true;
+	}
+	if ( mode >= MP_AUTO_SWITCH_SMART ) {
+		const bool heldOwned = held >= 0 && held < MAX_WEAPONS && ( inventory.weapons & ( 1 << held ) ) != 0;
+		const char *heldWeapon = heldOwned ? spawnArgs.GetString( va( "def_weapon%d", held ) ) : "";
+		const bool heldUsable = heldWeapon[ 0 ] != '\0' && inventory.HasAmmo( heldWeapon ) != 0;
+		if ( !MPSmartSwitchAllows( heldUsable, heldUsable ? SmartSwitchRole( held ) : MP_SWITCH_ROLE_ARMED,
+								   SmartSwitchRole( picked ) ) ) {
+			return false;
+		}
+	}
+	const mpWeaponOrder_t &order = GetWeaponOrder();
+	return !MPWeaponOrderActive( order ) || MPWeaponOrderSwitchOnPickup( order, held, picked );
+}
+
+/*
+===============
 idPlayer::NextBestWeapon
 ===============
 */
@@ -6925,6 +7171,26 @@ void idPlayer::NextBestWeapon( void ) {
  		return;
  	}
  
+	// openQ4 (MP-15): the best weapon the player's own order names that still has
+	// ammunition; Quake 4's choice below when the order names none of them.
+	const mpWeaponOrder_t &order = GetWeaponOrder();
+	if ( MPWeaponOrderActive( order ) ) {
+		unsigned int usable = 0;
+		for ( int slot = 0; slot < MAX_WEAPONS; slot++ ) {
+			weap = spawnArgs.GetString( va( "def_weapon%d", slot ) );
+			if ( weap[ 0 ] && ( inventory.weapons & ( 1 << slot ) ) != 0 && inventory.HasAmmo( weap ) ) {
+				usable |= 1u << slot;
+			}
+		}
+		const int ranked = MPWeaponOrderBest( order, usable );
+		if ( ranked >= 0 ) {
+			idealWeapon = ranked;
+			weaponSwitchTime = gameLocal.time + WEAPON_SWITCH_DELAY;
+			UpdateHudWeapon();
+			return;
+		}
+	}
+
  	while ( w > 0 ) {
 		w--;
 		weap = spawnArgs.GetString( va( "def_weapon%d", w ) );
@@ -7337,9 +7603,10 @@ void idPlayer::DropWeapon( void ) {
 	// with the whole arsenal and full ammo, so a dropped weapon can only ever be
 	// an ammo resupply - which turns an equal-terms round into a corpse-camping
 	// game and is exactly what the fixed loadout exists to prevent.
-	// Instagib likewise: a dropped railgun would be a pickup nobody needs.
+	// Instagib and the weapon arenas likewise: a dropped copy of the one weapon
+	// everybody carries would be a pickup nobody needs.
 	if ( gameLocal.isMultiplayer &&
-		 ( MPGameTypeHasAny( gameLocal.gameType, GTF_FULLARSENAL ) || gameLocal.mpGame.IsInstagib() ) ) {
+		 ( MPGameTypeHasAny( gameLocal.gameType, GTF_FULLARSENAL ) || gameLocal.mpGame.HasFixedLoadout() ) ) {
 		return;
 	}
 
@@ -7872,7 +8139,12 @@ bool idPlayer::CycleSpectatorFollow( int direction ) {
 		candidate->UpdateHudWeapon( candidate->currentWeapon );
 		return true;
 	}
-	SpectateFreeFly( true );
+	// Nobody to follow. Release a followed player; a camera that is already free
+	// stays where it is. SpectateFreeFly with no one followed puts the camera on
+	// a spawn point, so every attack press alone on a server was a teleport.
+	if ( spectator != entityNumber ) {
+		SpectateFreeFly( true );
+	}
 	return false;
 }
 
@@ -7891,6 +8163,13 @@ void idPlayer::RequestSpectatorFollow( spectatorFollow_t operation, int targetSl
 			return;
 		}
 		targetSpawnId = gameLocal.GetSpawnId( target );
+	} else if ( operation == SPECTATOR_FOLLOW_AUTO &&
+		( targetSlot < MP_AUTOTRACK_OFF || targetSlot >= MP_AUTOTRACK_MODE_COUNT ) ) {
+		common->Printf( "%s\n", common->GetLocalizedString( "#str_232206" ) );
+		return;
+	} else if ( operation == SPECTATOR_FOLLOW_CASTER && targetSlot != 0 && targetSlot != 1 ) {
+		common->Printf( "%s\n", common->GetLocalizedString( "#str_232214" ) );
+		return;
 	}
 	if ( gameLocal.isServer ) {
 		ServerSpectatorFollow( operation, targetSlot, targetSpawnId );
@@ -7904,7 +8183,9 @@ void idPlayer::RequestSpectatorFollow( spectatorFollow_t operation, int targetSl
 		request.WriteLong( targetSpawnId );
 		// The existing event envelope proves this player's current spawn and
 		// sender ownership before dispatch. Target identity is checked again.
-		ClientSendEvent( EVENT_SPECTATOR_FOLLOW, &request );
+		// A request, not a simulated event: it must not be lost to the frame
+		// re-run test (idEntity::ClientSendRequestEvent).
+		ClientSendRequestEvent( EVENT_SPECTATOR_FOLLOW, &request );
 	}
 }
 
@@ -7912,9 +8193,12 @@ void idPlayer::ServerSpectatorFollow( int operation, int targetSlot, int targetS
 	if ( !gameLocal.isServer || !gameLocal.isMultiplayer || gameLocal.isRepeater ||
 		SpectatorFollowClient( entityNumber ) != this || botManager.IsBot( entityNumber ) ||
 		!gameLocal.mpGame.IsInGame( entityNumber ) ||
-		operation < SPECTATOR_FOLLOW_NEXT || operation > SPECTATOR_FOLLOW_PLAYER ||
-		( operation != SPECTATOR_FOLLOW_PLAYER && ( targetSlot != -1 || targetSpawnId != 0 ) ) ||
-		( operation == SPECTATOR_FOLLOW_PLAYER && ( targetSlot < 0 || targetSlot >= MAX_CLIENTS ) ) ) {
+		operation < SPECTATOR_FOLLOW_NEXT || operation > SPECTATOR_FOLLOW_CASTER ||
+		( operation < SPECTATOR_FOLLOW_PLAYER && ( targetSlot != -1 || targetSpawnId != 0 ) ) ||
+		( operation == SPECTATOR_FOLLOW_PLAYER && ( targetSlot < 0 || targetSlot >= MAX_CLIENTS ) ) ||
+		( operation == SPECTATOR_FOLLOW_AUTO && ( targetSlot < MP_AUTOTRACK_OFF ||
+			targetSlot >= MP_AUTOTRACK_MODE_COUNT || targetSpawnId != 0 ) ) ||
+		( operation == SPECTATOR_FOLLOW_CASTER && ( ( targetSlot != 0 && targetSlot != 1 ) || targetSpawnId != 0 ) ) ) {
 		return;
 	}
 	// Rate-limit rejected requests as well as successful camera changes.
@@ -7926,8 +8210,27 @@ void idPlayer::ServerSpectatorFollow( int operation, int targetSlot, int targetS
 		gameLocal.ServerSendChatMessage( entityNumber, "server", "#str_42881", "" );
 		return;
 	}
+	if ( operation == SPECTATOR_FOLLOW_CASTER ) {
+		// a view right, not a camera: it moves nothing and leaves auto-follow alone
+		const char *notice = gameLocal.mpGame.ServerRequestCasterRole( entityNumber, targetSlot != 0 );
+		if ( notice != NULL ) {
+			gameLocal.ServerSendChatMessage( entityNumber, "server", notice, "" );
+		}
+		return;
+	}
+	if ( operation == SPECTATOR_FOLLOW_AUTO ) {
+		SetSpectatorAutoFollow( targetSlot );
+		return;
+	}
+	// A camera chosen by hand takes it back from auto-follow.
+	if ( spectatorAutoFollow != MP_AUTOTRACK_OFF ) {
+		SetSpectatorAutoFollow( MP_AUTOTRACK_OFF );
+	}
 	if ( operation == SPECTATOR_FOLLOW_FREE ) {
-		SpectateFreeFly( true );
+		// already free: stay put (see CycleSpectatorFollow)
+		if ( spectator != entityNumber ) {
+			SpectateFreeFly( true );
+		}
 		gameLocal.ServerSendChatMessage( entityNumber, "server", "#str_42884", "" );
 		return;
 	}
@@ -7975,6 +8278,90 @@ void idPlayer::ServerSpectatorFollow( int operation, int targetSlot, int targetS
 
 /*
 ===============
+idPlayer::SetSpectatorAutoFollow
+
+openQ4: the mode is the spectator's own request; the server answers with the
+mode it now runs so the client needs no replicated state to show it.
+===============
+*/
+void idPlayer::SetSpectatorAutoFollow( int mode ) {
+	static const char *const notices[ MP_AUTOTRACK_MODE_COUNT ] = {
+		"#str_232200", "#str_232201", "#str_232202", "#str_232203", "#str_232204", "#str_232205"
+	};
+	if ( mode < MP_AUTOTRACK_OFF || mode >= MP_AUTOTRACK_MODE_COUNT ) {
+		return;
+	}
+	if ( mode != spectatorAutoFollow ) {
+		spectatorAutoTrack.Reset();
+	}
+	spectatorAutoFollow = mode;
+	gameLocal.ServerSendChatMessage( entityNumber, "server", notices[ mode ], "" );
+}
+
+/*
+===============
+idPlayer::UpdateSpectatorAutoFollow
+
+openQ4: moves an auto-following spectator's camera. Every candidate passes the
+same fresh CanSpectatorFollow check as a camera chosen by hand, so auto-follow
+can never reach a player this spectator may not watch. Attack and jump are the
+camera's own controls and hand it back.
+===============
+*/
+void idPlayer::UpdateSpectatorAutoFollow( void ) {
+	if ( spectatorAutoFollow == MP_AUTOTRACK_OFF ) {
+		return;
+	}
+	if ( ( usercmd.buttons & BUTTON_ATTACK ) != 0 || usercmd.upmove > 0 ) {
+		SetSpectatorAutoFollow( MP_AUTOTRACK_OFF );
+		return;
+	}
+	mpAutoTrackPlayer players[ MP_AUTOTRACK_CLIENTS ];
+	for ( int slot = 0; slot < MAX_CLIENTS && slot < MP_AUTOTRACK_CLIENTS; ++slot ) {
+		idPlayer *candidate = SpectatorFollowClient( slot );
+		if ( candidate == NULL || candidate == this ||
+			!gameLocal.mpGame.CanSpectatorFollow( entityNumber, slot ) ) {
+			continue;
+		}
+		// Tourney cameras change arena only by the bracket controls.
+		if ( gameLocal.gameType == GAME_TOURNEY && candidate->GetArena() != GetArena() ) {
+			continue;
+		}
+		gameLocal.FillAutoTrackPlayer( candidate, slot, players[ slot ] );
+	}
+	const int followed = spectator != entityNumber ? spectator : -1;
+	const int target = spectatorAutoTrack.Choose( spectatorAutoFollow, -1, followed, players, gameLocal.time );
+	if ( target < 0 || target == followed ) {
+		return;
+	}
+	idPlayer *chosen = SpectatorFollowClient( target );
+	if ( chosen == NULL ) {
+		return;
+	}
+	spectator = target;
+	chosen->UpdateHudWeapon( chosen->currentWeapon );
+}
+
+/*
+===============
+idPlayer::NoteSpectatorAutoFollowKill
+===============
+*/
+void idPlayer::NoteSpectatorAutoFollowKill( int attackerSlot, int victimSlot ) {
+	for ( int slot = 0; slot < MAX_CLIENTS; ++slot ) {
+		idPlayer *observer = SpectatorFollowClient( slot );
+		if ( observer == NULL || !observer->spectating ) {
+			continue;
+		}
+		// Every spectator's chooser remembers kills, so a mode switched on
+		// later already knows who has been fighting.
+		observer->spectatorAutoTrack.NoteKill( attackerSlot, victimSlot,
+			observer->spectator != slot ? observer->spectator : -1, gameLocal.time );
+	}
+}
+
+/*
+===============
 idPlayer::UpdateSpectating
 ===============
 */
@@ -8015,6 +8402,9 @@ void idPlayer::UpdateSpectating( void ) {
 	} else if ( usercmd.buttons & BUTTON_ATTACK && gameLocal.gameType != GAME_TOURNEY ) {
 		// tourney mode uses seperate cycling
 		SpectateCycle();
+	}
+	if ( gameLocal.isServer ) {
+		UpdateSpectatorAutoFollow();
 	}
 }
 
@@ -8198,7 +8588,16 @@ void idPlayer::UpdateFocus( void ) {
 	}
 
 #ifndef _XENON
-	cvarSystem->SetCVarInteger( "pm_isZoomed", zoomed ? pm_zoomedSlow.GetInteger() : 0 );
+	// openQ4: pm_isZoomed is this process's look-sensitivity scale. Every player's
+	// Think wrote it, so on a listen server the host's mouse slowed whenever the
+	// player who thought last was scoped, and the host's own scope was undone by
+	// anyone who was not.
+	if ( IsLocalClient() ) {
+		const int zoomedSlow = zoomed ? pm_zoomedSlow.GetInteger() : 0;
+		if ( pm_isZoomed.GetInteger() != zoomedSlow ) {
+			pm_isZoomed.SetInteger( zoomedSlow );
+		}
+	}
 #endif
 
 #ifdef _XENON
@@ -8228,7 +8627,13 @@ void idPlayer::UpdateFocus( void ) {
  		idVec3 end = start + viewAngles.ToForward() * 768.0f;
 		gameLocal.TracePoint( this, trace, start, end, MASK_SHOT_BOUNDINGBOX, this );
 		// no aim text if player is invisible
- 		if ( ( trace.fraction < 1.0f ) && ( trace.c.entityNum < MAX_CLIENTS ) && ( !((idPlayer*)gameLocal.entities[ trace.c.entityNum ])->PowerUpActive( POWERUP_INVISIBILITY ) ) ) {
+		// openQ4 (MP-15): hud_crosshairNames 0 names nobody, 2 only team mates
+		bool aimNamed = ( trace.fraction < 1.0f ) && ( trace.c.entityNum < MAX_CLIENTS ) && ( !((idPlayer*)gameLocal.entities[ trace.c.entityNum ])->PowerUpActive( POWERUP_INVISIBILITY ) );
+		if ( aimNamed && hud_crosshairNames.GetInteger() != 1 ) {
+			const idPlayer *aimed = static_cast< const idPlayer * >( gameLocal.entities[ trace.c.entityNum ] );
+			aimNamed = hud_crosshairNames.GetInteger() == 2 && gameLocal.IsTeamGame() && aimed->team == team;
+		}
+ 		if ( aimNamed ) {
 			const char* teammateHealth = "";
 			idPlayer* p = static_cast<idPlayer*>(gameLocal.entities[ trace.c.entityNum ]);			
 			
@@ -8979,6 +9384,12 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity ) {
 		noDamage = true;
 	}
 
+	// openQ4: si_fallDamage scales what a landing costs; at 0 it costs nothing.
+	const float fallDamageScale = rvMPModifiers::FallDamageScale();
+	if ( fallDamageScale <= 0.0f ) {
+		noDamage = true;
+	}
+
 	//jshepard: no falling damage if falling damage is disabled
 	if( pfl.noFallingDamage )	{
 		return;
@@ -9051,7 +9462,7 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity ) {
 		landTime = gameLocal.time;
  		if ( !noDamage ) {
  			pain_debounce_time = gameLocal.time + pain_delay + 1;  // ignore pain since we'll play our landing anim
- 			Damage( NULL, NULL, idVec3( 0, 0, -1 ), "damage_fatalfall", 1.0f, 0 );
+ 			Damage( NULL, NULL, idVec3( 0, 0, -1 ), "damage_fatalfall", fallDamageScale, 0 );
  		}
 	} else if ( delta > hardFallDelta && hardFallDelta > 0.0f ) {
 		pfl.hardLanding = true;
@@ -9059,7 +9470,7 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity ) {
 		landTime	= gameLocal.time;
  		if ( !noDamage ) {
  			pain_debounce_time = gameLocal.time + pain_delay + 1;  // ignore pain since we'll play our landing anim
- 			Damage( NULL, NULL, idVec3( 0, 0, -1 ), "damage_hardfall", 1.0f, 0 );
+ 			Damage( NULL, NULL, idVec3( 0, 0, -1 ), "damage_hardfall", fallDamageScale, 0 );
  		}
 	} else if ( delta > softFallDelta && softFallDelta > 0.0f ) {
 		pfl.softLanding = true;
@@ -9067,7 +9478,7 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity ) {
  		landTime	= gameLocal.time;
  		if ( !noDamage ) {
  			pain_debounce_time = gameLocal.time + pain_delay + 1;  // ignore pain since we'll play our landing anim
- 			Damage( NULL, NULL, idVec3( 0, 0, -1 ), "damage_softfall", 1.0f, 0 );
+ 			Damage( NULL, NULL, idVec3( 0, 0, -1 ), "damage_softfall", fallDamageScale, 0 );
 		}
 	} else if ( delta > noFallDelta && noFallDelta > 0.0f ) {
 		pfl.softLanding = true;
@@ -9257,6 +9668,45 @@ idPlayer::SetViewAngles
 void idPlayer::SetViewAngles( const idAngles &angles ) {
 	UpdateDeltaViewAngles(angles);
 	viewAngles = angles;
+	// a new facing: the model takes it at once, wherever the gun points
+	vrModelYawValid = false;
+	// openQ4 VR: a facing is the head's. The usercmd turns with the weapon hand,
+	// so the facing above points the gun where the player was meant to look,
+	// wherever the hand happens to hang: a teleporter could leave the player
+	// facing a wall with the gun at their side. Turn the tracking space by the
+	// angle between hand and head as well, and the head faces there. A client
+	// does not own its delta: it turns its body when the server's facing
+	// arrives instead (ReadFromSnapshot).
+	float handFromHead;
+	if ( !gameLocal.isClient && ( usercmd.buttons & BUTTON_VRAIM ) != 0 && GetVRHandFromHead( handFromHead ) ) {
+		idAngles delta = deltaViewAngles;
+		delta.yaw = idMath::AngleNormalize180( delta.yaw + handFromHead );
+		SetDeltaViewAngles( delta );
+		viewAngles.yaw = idMath::AngleNormalize180( viewAngles.yaw + handFromHead );
+	}
+}
+
+/*
+================
+idPlayer::GetVRHandFromHead
+
+openQ4 VR: how far the weapon hand's aim is turned from the head's heading,
+degrees, for the local player aiming with a tracked hand.
+================
+*/
+bool idPlayer::GetVRHandFromHead( float &handFromHead ) const {
+	handFromHead = 0.0f;
+	if ( vrSystem == NULL || !vrSystem->IsActive() || gameLocal.GetLocalPlayer() != this ) {
+		return false;
+	}
+	vrFrameState_t frame;
+	vrSystem->GetFrameState( frame );
+	const vrPose_t &aim = frame.aim[ frame.weaponHand == VR_HAND_LEFT ? VR_HAND_LEFT : VR_HAND_RIGHT ];
+	if ( !frame.active || frame.aimMode != VR_AIM_HAND || !frame.head.valid || !aim.valid ) {
+		return false;
+	}
+	handFromHead = idMath::AngleNormalize180( aim.axis[0].ToYaw() - VR_PoseHeading( frame.head ) );
+	return true;
 }
 
 /*
@@ -9265,8 +9715,15 @@ idPlayer::UpdateViewAngles
 ================
 */
 void idPlayer::UpdateViewAngles( void ) {
+	// openQ4 VR: a headset's view is where the head is. Holding the view still
+	// against a tracked weapon hand would turn the tracked world by however far
+	// the hand moved meanwhile, so a frozen view leaves the delta as it is. The
+	// server knows a VR client by its usercmd; the server's delta is the one
+	// every client takes (ReadFromSnapshot), so it must decide the same way.
+	const bool vrTrackedAim = ( usercmd.buttons & BUTTON_VRAIM ) != 0
+		|| ( vrSystem != NULL && vrSystem->IsActive() && gameLocal.GetLocalPlayer() == this );
 	if ( ( weaponWheelActive || ( usercmd.buttons & ( BUTTON_WEAPONWHEEL | BUTTON_QUICKCHAT ) ) != 0 ) && !spectating && health > 0 &&
-		 !( vrSystem != NULL && vrSystem->IsActive() && gameLocal.GetLocalPlayer() == this ) ) {
+		 !vrTrackedAim ) {
 		UpdateDeltaViewAngles( viewAngles );
 		return;
 	}
@@ -9278,14 +9735,18 @@ void idPlayer::UpdateViewAngles( void ) {
 	if ( gameLocal.isMultiplayer && gameLocal.mpGame.ArenaCampaignLocksPlayers() && !arenaFreeLook ) {
 		// The Arena entrance and spawn-in freeze facing as well as movement.
 		// Keep input deltas current so returning to gameplay cannot snap the view.
-		UpdateDeltaViewAngles( viewAngles );
+		if ( !vrTrackedAim ) {
+			UpdateDeltaViewAngles( viewAngles );
+		}
 		return;
 	}
 
 	if ( !noclip && ( gameLocal.inCinematic || privateCameraView || gameLocal.GetCamera() || influenceActive == INFLUENCE_LEVEL2 ) ) {
 		// no view changes at all, but we still want to update the deltas or else when
 		// we get out of this mode, our view will snap to a kind of random angle
-		UpdateDeltaViewAngles( viewAngles );
+		if ( !vrTrackedAim ) {
+			UpdateDeltaViewAngles( viewAngles );
+		}
 		return;
 	}
 
@@ -9349,9 +9810,18 @@ void idPlayer::UpdateViewAngles( void ) {
 	// input still integrates above -- but the bodies stay exactly where the match
 	// ended. Turning the model here would spin the victor on the spot while the
 	// camera circled it.
+	// openQ4 VR: under a tracked aim the model holds its heading while the gun
+	// points near straight up or down, where the hand's yaw is only its roll
+	// (VR_ModelYawFollow); the server and every client turn it alike
+	float modelYaw = viewAngles.yaw;
+	if ( vrAim && vrModelYawValid ) {
+		modelYaw = VR_ModelYawFollow( vrModelYaw, viewAngles.yaw, viewAngles.pitch );
+	}
 	if ( !arenaFreeLook ) {
 		// orient the model towards the direction we're looking
-		SetAngles( idAngles( 0, viewAngles.yaw, 0 ) );
+		SetAngles( idAngles( 0, modelYaw, 0 ) );
+		vrModelYaw = modelYaw;
+		vrModelYawValid = vrAim;
 	}
 
 	// save in the log for analyzing weapon angle offsets
@@ -10051,6 +10521,30 @@ bool idPlayer::CanBuyItem( const char* itemName )
 }
 
 
+/*
+================
+Player_ClassicArmorPurchaseAddsArmor
+
+openQ4: under the Classic ruleset an armour item is a tier (inv_armor_tier), and
+one that adds nothing to what the player wears is not picked up. A purchase
+was charged all the same: 100 combat armour bought combat armour for nothing.
+Always true outside Classic.
+================
+*/
+static bool Player_ClassicArmorPurchaseAddsArmor( const idPlayer *player, const char *itemName ) {
+	if ( !gameLocal.IsClassicRuleset() ) {
+		return true;
+	}
+	const idDict *itemDict = gameLocal.FindEntityDefDict( itemName, false );
+	const char *tier = itemDict != NULL ? itemDict->GetString( "inv_armor_tier", "" ) : "";
+	if ( tier[ 0 ] == '\0' ) {
+		return true;
+	}
+	int newTier;
+	int newArmor;
+	return rvClassicRules::ArmorAfterPickup( player->inventory.armorTier, player->inventory.armor, tier, newTier, newArmor );
+}
+
 itemBuyStatus_t idPlayer::ItemBuyStatus( const char* itemName )
 {
 	idStr itemNameStr = itemName;
@@ -10081,7 +10575,10 @@ itemBuyStatus_t idPlayer::ItemBuyStatus( const char* itemName )
 	}
 	else if( itemNameStr == "item_armor_small" )
 	{
-		if( inventory.armor >= 190 )
+		if( !Player_ClassicArmorPurchaseAddsArmor( this, itemName ) )
+			return IBS_ALREADY_HAVE;
+
+		if( !gameLocal.IsClassicRuleset() && inventory.armor >= 190 )
 			return IBS_ALREADY_HAVE;
 
 		if( inventory.carryOverWeapons & CARRYOVER_FLAG_ARMOR_LIGHT )
@@ -10092,7 +10589,10 @@ itemBuyStatus_t idPlayer::ItemBuyStatus( const char* itemName )
 	}
 	else if( itemNameStr == "item_armor_large" )
 	{
-		if( inventory.armor >= 190 )
+		if( !Player_ClassicArmorPurchaseAddsArmor( this, itemName ) )
+			return IBS_ALREADY_HAVE;
+
+		if( !gameLocal.IsClassicRuleset() && inventory.armor >= 190 )
 			return IBS_ALREADY_HAVE;
 
 		if( inventory.carryOverWeapons & CARRYOVER_FLAG_ARMOR_HEAVY )
@@ -10287,6 +10787,20 @@ void idPlayer::GenerateImpulseForBuyAttempt( const char* itemName ) {
 	int itemBuyImpulse = GetItemBuyImpulse( itemName );
 	if ( itemBuyImpulse == 0 ) {
 		// not an item the buy menu sells; impulse 0 would select weapon 0
+		return;
+	}
+	if ( gameLocal.isClient ) {
+		// openQ4: a buy comes from a bind or a menu button, between frames, and is
+		// made once. PerformImpulse sends through ClientSendEvent, which drops an
+		// event whenever the last prediction pass was a re-run, so the purchase
+		// was lost at random with nothing said. Nothing else in PerformImpulse
+		// acts on a buy impulse on a client: the server does the buying.
+		idBitMsg	msg;
+		byte		msgBuf[MAX_EVENT_PARAM_SIZE];
+		msg.Init( msgBuf, sizeof( msgBuf ) );
+		msg.BeginWriting();
+		msg.WriteBits( itemBuyImpulse, IMPULSE_NUMBER_OF_BITS );
+		ClientSendRequestEvent( EVENT_IMPULSE, &msg );
 		return;
 	}
 	PerformImpulse( itemBuyImpulse );
@@ -10621,7 +11135,7 @@ void idPlayer::AdjustSpeed( void ) {
 	float speed;
 
 	if ( spectating ) {
-		speed = pm_spectatespeed.GetFloat();
+		speed = pm_spectatespeed.GetFloat() * spectatorSpeedScale;
 		bobFrac = 0.0f;
 	} else if ( noclip ) {
 		speed = pm_noclipspeed.GetFloat();
@@ -11195,6 +11709,13 @@ void idPlayer::UpdateDeathSkin( bool state_hitch ) {
 				return;
 			}
 
+			// openQ4: the step is relative, and prediction replays a frame
+			// several times on a client: a corpse sank once a pass, not once a
+			// frame. The server's frames are all new.
+			if ( !gameLocal.isNewFrame ) {
+				return;
+			}
+
 			const float sinkStep = CORPSE_SINK_DISTANCE * MS2SEC( gameLocal.GetMSec() ) / MS2SEC( CORPSE_SINK_TIME_MS );
 			GetPhysics()->Translate( GetPhysics()->GetGravityNormal() * sinkStep );
 			UpdateVisuals();
@@ -11367,6 +11888,7 @@ void idPlayer::Think( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyQuickChatInputMask();
+	CheckInactivity( oldCmd );
 
 	// openQ4: attack lockout.  Quake Live freezes weapons while a round is
 	// being set up or has just been decided; this is the equivalent of its
@@ -11441,7 +11963,9 @@ void idPlayer::Think( void ) {
 #ifdef _XENON
 			usercmdGen->SetSlowJoystick( zoom ? pm_zoomedSlow.GetInteger() : 100 );
 #else
-			cvarSystem->SetCVarInteger( "pm_isZoomed", zoom ? pm_zoomedSlow.GetInteger() : 0 );
+			if ( IsLocalClient() ) {
+				cvarSystem->SetCVarInteger( "pm_isZoomed", zoom ? pm_zoomedSlow.GetInteger() : 0 );
+			}
 #endif
 		}
 
@@ -11696,6 +12220,63 @@ void idPlayer::Think( void ) {
 	}
 }
 
+/*
+==============
+idPlayer::CheckInactivity
+
+openQ4 MP-12: g_inactivity. A playing human whose command has not changed for
+that many seconds is warned ten seconds ahead, then moved to spectators, or
+dropped where the server allows no spectators. Bots, spectators and frozen
+play are never counted; ThinkMatchPaused carries the clock across a pause.
+==============
+*/
+void idPlayer::CheckInactivity( const usercmd_t &oldCmd ) {
+	if ( !gameLocal.isMultiplayer || gameLocal.isClient || IsFakeClient() || spectating || wantSpectate ||
+		botManager.IsBot( entityNumber ) || gameLocal.mpGame.IsArenaCampaignMatch() ) {
+		inactivityLastInputTime = gameLocal.time;
+		inactivityWarned = false;
+		return;
+	}
+	const int limitMsec = g_inactivity.GetInteger() * 1000;
+	const bool changed = usercmd.buttons != oldCmd.buttons || usercmd.forwardmove != oldCmd.forwardmove ||
+		usercmd.rightmove != oldCmd.rightmove || usercmd.upmove != oldCmd.upmove || usercmd.impulse != oldCmd.impulse ||
+		usercmd.angles[ 0 ] != oldCmd.angles[ 0 ] || usercmd.angles[ 1 ] != oldCmd.angles[ 1 ] || usercmd.angles[ 2 ] != oldCmd.angles[ 2 ];
+	if ( limitMsec <= 0 || changed || inactivityLastInputTime <= 0 ) {
+		inactivityLastInputTime = gameLocal.time;
+		inactivityWarned = false;
+		return;
+	}
+	const mpGameState_t state = gameLocal.mpGame.GetGameState() != NULL ?
+		gameLocal.mpGame.GetGameState()->GetMPGameState() : INACTIVE;
+	if ( state == GAMEREVIEW || state == NEXTGAME || state == INACTIVE ) {
+		inactivityLastInputTime = gameLocal.time;
+		return;
+	}
+	const int idleMsec = gameLocal.time - inactivityLastInputTime;
+	const int warnMsec = Max( limitMsec / 2, limitMsec - 10000 );
+	if ( idleMsec >= limitMsec ) {
+		inactivityLastInputTime = gameLocal.time;
+		inactivityWarned = false;
+		if ( gameLocal.serverInfo.GetBool( "si_spectators" ) ) {
+			gameLocal.mpGame.CenterPrint( -1, "#str_42778", idMultiplayerGame::CPARM_CLIENT, entityNumber );
+			// the house idiom for a server-side move: the userinfo path, so
+			// wantSpectate, the team menu and every peer agree
+			GetUserInfo()->Set( "ui_spectate", "Spectate" );
+			wantSpectate = true;
+			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "updateUI %d\n", entityNumber ) );
+		} else {
+			// queued: the drop deletes this player, and this is its own Think
+			gameLocal.mpGame.QueueClientDrop( entityNumber, "#str_42779" );
+		}
+		return;
+	}
+	if ( idleMsec >= warnMsec && !inactivityWarned ) {
+		inactivityWarned = true;
+		gameLocal.mpGame.CenterPrint( entityNumber, "#str_42777", idMultiplayerGame::CPARM_INT,
+			( limitMsec - idleMsec + 999 ) / 1000 );
+	}
+}
+
 void idPlayer::ThinkMatchPaused( int deltaMsec ) {
 	idActor::ThinkMatchPaused( deltaMsec );
 	inventory.ShiftMatchTime( deltaMsec );
@@ -11717,6 +12298,7 @@ void idPlayer::ThinkMatchPaused( int deltaMsec ) {
 		SHIFT_PLAYER_TIME( nextArmorPulse );
 		SHIFT_PLAYER_TIME( forceScoreBoardTime );
 		SHIFT_PLAYER_TIME( spawnedTime );
+		SHIFT_PLAYER_TIME( inactivityLastInputTime );
 		SHIFT_PLAYER_TIME( minRespawnTime );
 		SHIFT_PLAYER_TIME( maxRespawnTime );
 		SHIFT_PLAYER_TIME( lastPickupTime );
@@ -12293,6 +12875,18 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 		armorSave = 0;
 	}
 
+	// openQ4: si_selfDamage scales what a player's own weapons do to them, the
+	// armour's share included. The push is left alone, so a rocket jump at 0
+	// costs nothing and still lifts. A suicide is its own inflictor and is
+	// never scaled.
+	if ( gameLocal.isMultiplayer && attacker == this && inflictor != this && ( damage > 0 || armorSave > 0 ) ) {
+		const float selfDamageScale = rvMPModifiers::SelfDamageScale();
+		if ( selfDamageScale != 1.0f ) {
+			damage = static_cast<int>( damage * selfDamageScale + 0.5f );
+			armorSave = Min( static_cast<int>( armorSave * selfDamageScale + 0.5f ), inventory.armor );
+		}
+	}
+
 	//
 	// determine knockback
 	//
@@ -12319,6 +12913,8 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 
 			kick.Normalize();
  			kick *= g_knockback.GetFloat() * knockback * attackerPushScale / 200.0f;
+			// openQ4: si_knockback, the server's scale over every push a player takes
+			kick *= rvMPModifiers::KnockbackScale();
 			
 			physicsObj.SetLinearVelocity( physicsObj.GetLinearVelocity() + kick );
 			if ( gameLocal.isMultiplayer && botManager.IsBot( entityNumber ) ) {
@@ -12392,6 +12988,11 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 		if ( !gameLocal.isClient && gameLocal.mpGame.GetGameState() != NULL &&
 			 attacker != NULL && attacker->IsType( idPlayer::GetClassType() ) ) {
 			gameLocal.mpGame.GetGameState()->PlayerDamage( static_cast< idPlayer * >( attacker ), this, damage, armorSave );
+		}
+
+		// openQ4: Vampiric Damage hands the attacker a share of the health this hit takes
+		if ( attacker != NULL && attacker->IsType( idPlayer::GetClassType() ) ) {
+			gameLocal.mpGame.ApplyVampiricDamage( static_cast< idPlayer * >( attacker ), this, damage, preDamageHealth );
 		}
 
 		// openQ4: Classic CTF remembers who has been hurting a flag carrier
@@ -13104,6 +13705,88 @@ void idPlayer::OffsetThirdPersonView( float angle, float range, float height, bo
 
 /*
 ===============
+idPlayer::FollowCameraMode
+
+openQ4: the view the local client draws this player with. First person unless
+the local player is a spectator following them with a third-person or chase
+view selected, or this is the local player's own death with g_deathCamera set.
+All of it is presentation: a following spectator's snapshot is built from the
+followed player's position whichever view draws it, and the cameras stay
+within reach of that position, clipped against the world.
+===============
+*/
+idPlayer::followCamera_t idPlayer::FollowCameraMode( void ) const {
+	if ( !gameLocal.isMultiplayer || spectating || IsInVehicle() ) {
+		return FOLLOW_CAMERA_FIRST;
+	}
+	const idPlayer *local = gameLocal.GetLocalPlayer();
+	if ( local == NULL ) {
+		return FOLLOW_CAMERA_FIRST;
+	}
+	if ( local == this ) {
+		return ( health <= 0 && g_deathCamera.GetBool() ) ? FOLLOW_CAMERA_DEATH : FOLLOW_CAMERA_FIRST;
+	}
+	if ( !local->spectating || local->spectator != entityNumber ) {
+		return FOLLOW_CAMERA_FIRST;
+	}
+	switch ( g_spectatorFollowView.GetInteger() ) {
+		case 1:		return FOLLOW_CAMERA_THIRD;
+		case 2:		return FOLLOW_CAMERA_CHASE;
+		default:	return FOLLOW_CAMERA_FIRST;
+	}
+}
+
+/*
+===============
+idPlayer::OffsetChaseCameraView
+
+openQ4: a camera that looks at this player from `range` away along `look`,
+pulled in where the world is in the way. The chase view passes the spectator's
+own view angles, so the spectator orbits the player they follow.
+===============
+*/
+void idPlayer::OffsetChaseCameraView( const idAngles &look, float range, float height ) {
+	const idMat3 &gravityAxis = physicsObj.GetGravityAxis();
+	idVec3 focus = GetEyePosition();
+	if ( health <= 0 ) {
+		// the dead view height sits on the floor; look at the body instead
+		focus += gravityAxis[2] * 16.0f;
+	}
+	focus += gravityAxis[2] * height;
+
+	idAngles angles = look;
+	angles.roll = 0.0f;
+	angles.pitch = idMath::ClampFloat( -80.0f, 80.0f, angles.pitch );
+	const idMat3 axis = angles.ToMat3() * gravityAxis;
+	idVec3 view = focus - axis[0] * range;
+
+	// an 8 unit box keeps the near plane out of whatever stopped the camera
+	trace_t trace;
+	const idBounds bounds( idVec3( -4.0f, -4.0f, -4.0f ), idVec3( 4.0f, 4.0f, 4.0f ) );
+
+	// openQ4: the raised focus is clipped too. The pull-back below started from
+	// it unchecked, so under a low ceiling it began inside the brush and the
+	// camera stayed there. Rise from the middle of the player's own box, which
+	// is clear space, up to the focus.
+	const idVec3 bodyCenter = GetPhysics()->GetAbsBounds().GetCenter();
+	gameLocal.TraceBounds( this, trace, bodyCenter, focus, bounds, MASK_SOLID, this );
+	if ( trace.fraction < 1.0f ) {
+		focus = trace.endpos;
+		view = focus - axis[0] * range;
+	}
+
+	gameLocal.TraceBounds( this, trace, focus, view, bounds, MASK_SOLID, this );
+	if ( trace.fraction < 1.0f ) {
+		view = trace.endpos;
+	}
+
+	renderView->vieworg = view;
+	renderView->viewaxis = axis;
+	renderView->viewID = 0;
+}
+
+/*
+===============
 idPlayer::GetEyePosition
 ===============
 */
@@ -13179,7 +13862,8 @@ bool idPlayer::GetVRView( vrFrameState_t &frame, float &trackingYaw ) const {
 	// screen, and so do the Arena's authored shots: the eyes would show the
 	// locked player's own view instead, turning with the weapon hand
 	if ( gameLocal.GetCamera() != NULL || privateCameraView != NULL || spectating
-			|| pm_thirdPerson.GetBool() || IsInVehicle() || vrPresentationCamera ) {
+			|| pm_thirdPerson.GetBool() || IsInVehicle() || vrPresentationCamera
+			|| ( health <= 0 && ( pm_thirdPersonDeath.GetBool() || g_deathCamera.GetBool() ) ) ) {
 		return false;
 	}
 	vrSystem->GetFrameState( frame );
@@ -13225,7 +13909,7 @@ bool idPlayer::GetVRWeaponTransform( idVec3 &origin, idMat3 &axis, bool presenta
 	// the gun sits in the hand the way its own model holds it
 	idVec3 barrel;
 	idVec3 grip;
-	weapon->GetVRHold( barrel, grip );
+	weapon->GetVRHold( barrel, grip, frame.weaponHand == VR_HAND_LEFT );
 	return VR_WeaponTransform( frame, eyeOrigin, trackingYaw, barrel, grip, origin, axis );
 }
 
@@ -13403,7 +14087,9 @@ made lowers the view as on a flat screen, until the body stands again.
 ===============
 */
 float idPlayer::VRCrouchLift( const vrFrameState_t &frame ) const {
-	if ( usercmd.upmove < 0 ) {
+	// a button pressed while the head itself is down changes nothing the player
+	// sees; latching it dropped the view a second time until they stood up
+	if ( usercmd.upmove < 0 && ( usercmd.buttons & BUTTON_VRCROUCH ) == 0 ) {
 		vrButtonCrouch = true;
 	} else if ( EyeHeight() >= pm_normalviewheight.GetFloat() - 0.5f ) {
 		vrButtonCrouch = false;
@@ -13423,12 +14109,21 @@ float idPlayer::VRCrouchLift( const vrFrameState_t &frame ) const {
 ===============
 idPlayer::VRVibrate
 
-openQ4 VR: a pulse in the local player's controllers. Prediction reruns a
-multiplayer client's frames, so only a new frame pulses.
+openQ4: a pulse in the local player's controllers. Prediction reruns a
+multiplayer client's frames, so only a new frame pulses. Without a headset
+it rumbles a gamepad instead (#244): the weapon hand is the sharp
+high-frequency motor, the other hand the heavy low-frequency one, and
+in_joystickRumble turns it off with the sound-driven rumble.
 ===============
 */
 void idPlayer::VRVibrate( bool weaponHand, bool otherHand, float amplitude, int durationMsec ) const {
-	if ( vrSystem == NULL || !vrSystem->IsActive() || gameLocal.GetLocalPlayer() != this || !gameLocal.isNewFrame ) {
+	if ( gameLocal.GetLocalPlayer() != this || !gameLocal.isNewFrame ) {
+		return;
+	}
+	if ( vrSystem == NULL || !vrSystem->IsActive() ) {
+		const float high = weaponHand ? amplitude : amplitude * 0.5f;
+		const float low = otherHand ? amplitude : amplitude * 0.5f;
+		sys->ControllerRumblePulse( low, high, durationMsec );
 		return;
 	}
 	vrFrameState_t frame;
@@ -13439,6 +14134,334 @@ void idPlayer::VRVibrate( bool weaponHand, bool otherHand, float amplitude, int 
 	}
 	if ( otherHand ) {
 		vrSystem->Vibrate( hand == VR_HAND_LEFT ? VR_HAND_RIGHT : VR_HAND_LEFT, amplitude, durationMsec );
+	}
+}
+
+/*
+===============
+idPlayer::GetVRHeadOrigin
+
+openQ4 VR: where the tracked head is in the world this tic, the point the
+eyes are drawn about. The body's own eye stays under the tracking origin; a
+head that leans, ducks or crouches is somewhere else, and whatever belongs
+to the eyes (a shot aimed by the head, the water line) belongs there.
+False, and origin untouched, outside a headset view.
+===============
+*/
+bool idPlayer::GetVRHeadOrigin( idVec3 &origin ) const {
+	vrFrameState_t frame;
+	float trackingYaw;
+	if ( !GetVRView( frame, trackingYaw ) || !frame.head.valid ) {
+		return false;
+	}
+	idVec3 eyeOrigin = firstPersonViewOrigin;
+	eyeOrigin.z += VRCrouchLift( frame );
+	vrPose_t head = frame.head;
+	head.origin += VR_HeadOffsetCorrection( frame );
+	idMat3 headAxis;
+	VR_PoseToWorld( head, eyeOrigin, trackingYaw, origin, headAxis );
+	return true;
+}
+
+/*
+===============
+idPlayer::GetVRHandPose
+
+openQ4 VR: a controller placed in the world the way this draw places the view
+weapon (GetVRWeaponTransform), so whatever is drawn in a hand meets the gun.
+===============
+*/
+bool idPlayer::GetVRHandPose( int hand, idVec3 &palm, idMat3 &aimAxis ) const {
+	vrFrameState_t frame;
+	float trackingYaw;
+	if ( hand < 0 || hand >= VR_NUM_HANDS || !GetVRView( frame, trackingYaw ) || !frame.aim[ hand ].valid ) {
+		return false;
+	}
+	idVec3 eyeOrigin;
+	idMat3 eyeAxis;
+	GetPresentationViewPos( eyeOrigin, eyeAxis );
+	eyeOrigin.z += VRCrouchLift( frame );
+	const idVec3 correction = VR_HeadOffsetCorrection( frame );
+	vrPose_t pose = frame.aim[ hand ];
+	pose.origin += correction;
+	VR_PoseToWorld( pose, eyeOrigin, trackingYaw, palm, aimAxis );
+	if ( frame.grip[ hand ].valid ) {
+		pose = frame.grip[ hand ];
+		pose.origin += correction;
+		idMat3 gripAxis;
+		VR_PoseToWorld( pose, eyeOrigin, trackingYaw, palm, gripAxis );
+	}
+	return true;
+}
+
+/*
+===============
+idPlayer::FreeVRBody
+===============
+*/
+void idPlayer::FreeVRBody( void ) {
+	vrBodyPosed = false;
+	if ( vrBodyDefHandle != -1 ) {
+		if ( gameRenderWorld != NULL ) {
+			gameRenderWorld->FreeEntityDef( vrBodyDefHandle );
+		}
+		vrBodyDefHandle = -1;
+	}
+}
+
+/*
+===============
+idPlayer::BeginVRBody
+
+openQ4 VR: the trunk and legs of the body the headset shows the player
+(vr_body, VRBody.h), posed for this draw. The body stands on the floor under
+the tracked head, its neck where the head's own neck would be, and faces
+where the torso does: after the head, as far as a neck turns freely, and
+round with the tracking space when the stick turns the player.
+===============
+*/
+void idPlayer::BeginVRBody( void ) {
+	vrBodyPosed = false;
+	vrBodySeated = false;
+	vrBodyViewArm[ VR_HAND_LEFT ] = vrBodyViewArm[ VR_HAND_RIGHT ] = false;
+
+	// a closed vehicle hides its driver (rvVehiclePosition::SetDriver); an
+	// exposed seat shows the driver at its controls, and the body with it
+	vrFrameState_t frame;
+	float trackingYaw;
+	if ( !GetVRView( frame, trackingYaw ) || !frame.stereo || frame.body == VR_BODY_OFF || !frame.head.valid
+			|| health <= 0 || spectating || IsHidden() || renderEntity.hModel == NULL ) {
+		FreeVRBody();
+		vrBodyYawTime = -1;
+		return;
+	}
+
+	// the joints the body is posed by, and the model's rest pose
+	const idRenderModel *model = animator.ModelHandle();
+	const idDeclModelDef *modelDef = animator.ModelDef();
+	const int numJoints = animator.NumJoints();
+	if ( model == NULL || modelDef == NULL || numJoints <= 0 ) {
+		FreeVRBody();
+		return;
+	}
+	if ( model != vrBodyRigModel ) {
+		vrBodyRigModel = model;
+		if ( vrBodyRest != NULL ) {
+			Mem_Free16( vrBodyRest );
+			vrBodyRest = NULL;
+		}
+		if ( vrBodyJoints != NULL ) {
+			Mem_Free16( vrBodyJoints );
+			vrBodyJoints = NULL;
+		}
+		memset( &vrBodyRig, 0, sizeof( vrBodyRig ) );
+		vrBodyRig.pelvis = animator.GetJointHandle( "body" );
+		vrBodyRig.neck = animator.GetJointHandle( "head_channel" );
+		static const char *sides[ VR_NUM_HANDS ] = { "l", "r" };
+		for ( int side = 0; side < VR_NUM_HANDS; side++ ) {
+			vrBodyRig.upperArm[ side ] = animator.GetJointHandle( va( "%s_up_arm", sides[ side ] ) );
+			vrBodyRig.elbow[ side ] = animator.GetJointHandle( va( "%s_elbo", sides[ side ] ) );
+			vrBodyRig.forearm[ side ] = animator.GetJointHandle( va( "%s_forarm", sides[ side ] ) );
+			vrBodyRig.wrist[ side ] = animator.GetJointHandle( va( "%s_wrist", sides[ side ] ) );
+			vrBodyRig.index[ side ] = animator.GetJointHandle( va( "%s_index_01", sides[ side ] ) );
+			vrBodyRig.ring[ side ] = animator.GetJointHandle( va( "%s_ring_01", sides[ side ] ) );
+			vrBodyRig.upperLeg[ side ] = animator.GetJointHandle( va( "%s_upleg", sides[ side ] ) );
+			vrBodyRig.lowerLeg[ side ] = animator.GetJointHandle( va( "%s_loleg", sides[ side ] ) );
+			vrBodyRig.ankle[ side ] = animator.GetJointHandle( va( "%s_ankle", sides[ side ] ) );
+		}
+		const int restAnim = animator.GetAnim( "af_pose" );
+		const idAnim *rest = restAnim ? animator.GetAnim( restAnim ) : NULL;
+		const idMD5Anim *md5 = rest != NULL ? rest->MD5Anim( 0 ) : NULL;
+		if ( md5 != NULL && numJoints == model->NumJoints() && numJoints == md5->NumJoints() ) {
+			vrBodyRig.numJoints = numJoints;
+			vrBodyRest = ( idJointMat * )Mem_Alloc16( numJoints * sizeof( vrBodyRest[0] ), MA_ANIM );
+			vrBodyJoints = ( idJointMat * )Mem_Alloc16( numJoints * sizeof( vrBodyJoints[0] ), MA_ANIM );
+			gameEdit->ANIM_CreateAnimFrame( model, md5, numJoints, vrBodyRest, 0, modelDef->GetVisualOffset(), animator.RemoveOrigin() );
+		}
+		if ( !VRBody_RigValid( vrBodyRig ) ) {
+			gameLocal.DPrintf( "VR body: '%s' lacks the joints or the rest pose it is posed by; none is drawn\n", modelDef->GetName() );
+		}
+	}
+	if ( !VRBody_RigValid( vrBodyRig ) || vrBodyRig.numJoints != numJoints || vrBodyRest == NULL || vrBodyJoints == NULL ) {
+		FreeVRBody();
+		return;
+	}
+
+	// this tic's animation carries the feet
+	animator.CreateFrame( gameLocal.time, false );
+	int animatedCount = 0;
+	idJointMat *animated = NULL;
+	animator.GetJoints( &animatedCount, &animated );
+	if ( animated == NULL || animatedCount != numJoints ) {
+		FreeVRBody();
+		return;
+	}
+
+	// the head as this draw's eyes show it
+	idVec3 eyeOrigin;
+	idMat3 eyeAxis;
+	GetPresentationViewPos( eyeOrigin, eyeAxis );
+	const float floorHeight = eyeOrigin.z - EyeHeight();
+	eyeOrigin.z += VRCrouchLift( frame );
+	vrPose_t head = frame.head;
+	head.origin += VR_HeadOffsetCorrection( frame );
+	idVec3 headOrigin;
+	idMat3 headAxis;
+	VR_PoseToWorld( head, eyeOrigin, trackingYaw, headOrigin, headAxis );
+	const vrVec3_t neckPoint = VR_NeckFromHead( VR_Vec3( headOrigin.x, headOrigin.y, headOrigin.z ),
+		VR_Vec3( headAxis[0].x, headAxis[0].y, headAxis[0].z ), VR_Vec3( headAxis[2].x, headAxis[2].y, headAxis[2].z ), frame.unitsPerMetre );
+
+	if ( IsInVehicle() ) {
+		// An exposed seat: the seat's own animation has the hands on its
+		// controls, so the body is that pose as the world sees it, moved so its
+		// neck sits under the tracked head, set back as a standing body is.
+		vrBodySeated = true;
+		vrBodyMode = VR_BODY_TORSO;
+		vrBodyScale = 1.0f;
+		vrBodyAxis = renderEntity.axis;
+		memcpy( vrBodyJoints, animated, numJoints * sizeof( vrBodyJoints[0] ) );
+		idVec3 back = headAxis[0];
+		back.z = 0.0f;
+		back.Normalize();
+		const float setback = VR_BodySetback( VR_Vec3( headAxis[0].x, headAxis[0].y, headAxis[0].z ) ) * frame.unitsPerMetre;
+		vrBodyOrigin = idVec3( neckPoint.x, neckPoint.y, neckPoint.z ) - animated[ vrBodyRig.neck ].ToVec3() * vrBodyAxis - back * setback;
+		vrBodyPosed = true;
+		return;
+	}
+
+	// The torso's heading is kept in the tracking space, which the stick's
+	// turns carry round with the player. The head's heading is taken from its
+	// forward and up together, so it holds while the player looks at their feet.
+	const float headYaw = VR_PoseHeading( frame.head );
+	const int now = Sys_Milliseconds();
+	if ( vrBodyYawTime < 0 || now - vrBodyYawTime > 500 ) {
+		vrBodyYaw = headYaw;
+	} else {
+		const idVec3 &velocity = physicsObj.GetLinearVelocity();
+		const bool walking = velocity.ToVec2().LengthSqr() > Square( 20.0f );
+		vrBodyYaw = VR_BodyYawFollow( vrBodyYaw, headYaw, 55.0f, walking ? 240.0f : 0.0f, ( now - vrBodyYawTime ) * 0.001f );
+	}
+	vrBodyYawTime = now;
+
+	// The arms reach for hands that hold something: aimed by the head, the gun
+	// rides with the view as on a flat screen, foreshortened and nowhere near
+	// a controller, and keeps the forearms it has there.
+	vrBodyMode = ( frame.body == VR_BODY_FULL && frame.aimMode != VR_AIM_HAND ) ? VR_BODY_TORSO : frame.body;
+	vrBodyScale = VR_BodyScale( pm_normalviewheight.GetFloat() - VR_NECK_BELOW_EYES_METRES * frame.unitsPerMetre,
+		vrBodyRest[ vrBodyRig.neck ].ToVec3().z );
+	vrBodyAxis = VR_TrackingAxis( trackingYaw + vrBodyYaw );
+	const idVec3 restNeck = vrBodyRest[ vrBodyRig.neck ].ToVec3() * vrBodyScale;
+	vrBodyOrigin.Set( neckPoint.x, neckPoint.y, floorHeight );
+	const float setback = VR_BodySetback( VR_Vec3( headAxis[0].x, headAxis[0].y, headAxis[0].z ) ) * frame.unitsPerMetre;
+	vrBodyOrigin -= idVec3( restNeck.x + setback, restNeck.y, 0.0f ) * vrBodyAxis;
+
+	VRBody_PoseTrunk( vrBodyRig, modelDef->JointParents(), vrBodyRest, animated, vrBodyScale, neckPoint.z - floorHeight, vrBodyJoints );
+	vrBodyPosed = true;
+}
+
+/*
+===============
+idPlayer::SolveVRViewArm
+
+openQ4 VR: the view weapon draws this arm's forearm and hand, with its wrist
+at the given place in the world and a forearm of the given length. Returns
+where the body's elbow meets it. hand is the body's arm (vrHand_t).
+===============
+*/
+bool idPlayer::SolveVRViewArm( int hand, const idVec3 &wrist, float forearmLength, idVec3 &elbow ) {
+	if ( !VRBodyHasArms() || hand < 0 || hand >= VR_NUM_HANDS ) {
+		return false;
+	}
+	const idMat3 toBody = vrBodyAxis.Transpose();
+	vrBodyWrist[ hand ] = ( wrist - vrBodyOrigin ) * toBody;
+	vrBodyElbow[ hand ] = VRBody_Elbow( vrBodyRig, vrBodyRest, vrBodyJoints, vrBodyScale, hand, vrBodyWrist[ hand ], forearmLength );
+	vrBodyViewArm[ hand ] = true;
+	elbow = vrBodyOrigin + vrBodyElbow[ hand ] * vrBodyAxis;
+	return true;
+}
+
+/*
+===============
+idPlayer::FinishVRBody
+
+openQ4 VR: the body's arms, and the body itself into the scene. An arm whose
+forearm the view weapon draws ends at its elbow; any other reaches for its
+controller with the model's own forearm and hand, or hangs at the side while
+the controller is not tracked.
+===============
+*/
+void idPlayer::FinishVRBody( void ) {
+	if ( !vrBodyPosed ) {
+		return;
+	}
+	const int *parents = animator.ModelDef()->JointParents();
+	const idMat3 toBody = vrBodyAxis.Transpose();
+	// a seated body keeps its hands on the seat's controls
+	for ( int hand = 0; hand < VR_NUM_HANDS && !vrBodySeated; hand++ ) {
+		if ( vrBodyMode != VR_BODY_FULL ) {
+			VRBody_FoldArm( vrBodyRig, parents, hand, vrBodyJoints );
+			continue;
+		}
+		if ( vrBodyViewArm[ hand ] ) {
+			VRBody_PoseUpperArm( vrBodyRig, parents, vrBodyRest, vrBodyScale, hand, vrBodyElbow[ hand ], vrBodyWrist[ hand ], true, vrBodyJoints );
+			continue;
+		}
+		const float forearmLength = VRBody_ForearmLength( vrBodyRig, vrBodyRest, vrBodyScale, hand );
+		idVec3 palm;
+		idMat3 aimAxis;
+		idVec3 fingers, thumbSide, wrist;
+		if ( GetVRHandPose( hand, palm, aimAxis ) ) {
+			fingers = aimAxis[0] * toBody;
+			thumbSide = aimAxis[2] * toBody;
+			wrist = ( palm - vrBodyOrigin ) * toBody - fingers * VRBody_PalmFromWrist( vrBodyRig, vrBodyRest, vrBodyScale, hand );
+		} else {
+			// at the side, palm in, a little short of straight
+			const idVec3 shoulder = vrBodyJoints[ vrBodyRig.upperArm[ hand ] ].ToVec3();
+			const float upperLength = ( vrBodyRest[ vrBodyRig.elbow[ hand ] ].ToVec3() - vrBodyRest[ vrBodyRig.upperArm[ hand ] ].ToVec3() ).Length() * vrBodyScale;
+			fingers.Set( 0.25f, 0.0f, -1.0f );
+			fingers.Normalize();
+			thumbSide.Set( 1.0f, 0.0f, 0.0f );
+			wrist = shoulder + fingers * ( ( upperLength + forearmLength ) * 0.96f ) + idVec3( 0.0f, hand == VR_HAND_LEFT ? 1.5f : -1.5f, 0.0f );
+		}
+		const idVec3 elbow = VRBody_Elbow( vrBodyRig, vrBodyRest, vrBodyJoints, vrBodyScale, hand, wrist, forearmLength );
+		// a hand out of reach stays on its arm
+		idVec3 along = wrist - elbow;
+		along.Normalize();
+		wrist = elbow + along * forearmLength;
+		VRBody_PoseUpperArm( vrBodyRig, parents, vrBodyRest, vrBodyScale, hand, elbow, wrist, false, vrBodyJoints );
+		VRBody_PoseHand( vrBodyRig, parents, vrBodyRest, vrBodyScale, hand, wrist, fingers, thumbSide, vrBodyJoints );
+	}
+
+	// the player's own view only; the model everyone else sees, mirrors
+	// included, still casts the shadow
+	renderEntity_t body = renderEntity;
+	body.callback = NULL;
+	body.joints = vrBodyJoints;
+	body.numJoints = vrBodyRig.numJoints;
+	body.origin = vrBodyOrigin;
+	body.axis = vrBodyAxis;
+	// vr_bodyAhead stands the body a few steps ahead, to look its pose over
+	body.origin += vrBodyAxis[0] * cvarSystem->GetCVarFloat( "vr_bodyAhead" );
+	body.suppressSurfaceInViewID = 0;
+	body.allowSurfaceInViewID = entityNumber + 1;
+	body.suppressShadowInViewID = 0;
+	body.noShadow = true;
+	body.noSelfShadow = true;
+	body.weaponDepthHackInViewID = 0;
+	body.overlayShader = NULL;
+	if ( !body.hModel->BoundsFromJoints( vrBodyJoints, body.bounds ) ) {
+		body.bounds = renderEntity.bounds;
+	}
+	if ( vrBodyDefHandle == -1 ) {
+		vrBodyDefHandle = gameRenderWorld->AddEntityDef( &body );
+	} else {
+		gameRenderWorld->UpdateEntityDef( vrBodyDefHandle, &body );
+	}
+
+	if ( cvarSystem->GetCVarInteger( "vr_debug" ) >= 2 ) {
+		const idVec3 neck = vrBodyOrigin + vrBodyJoints[ vrBodyRig.neck ].ToVec3() * vrBodyAxis;
+		common->Printf( "VR body neck (%s) yaw %.1f scale %.3f arms %d %d\n", neck.ToString( 2 ), vrBodyAxis[0].ToYaw(), vrBodyScale,
+			vrBodyViewArm[ VR_HAND_LEFT ] ? 1 : 0, vrBodyViewArm[ VR_HAND_RIGHT ] ? 1 : 0 );
 	}
 }
 
@@ -14093,6 +15116,7 @@ void idPlayer::CalculateRenderView( void ) {
 		}
 	} else {
 		bool cameraIsSet = false;
+		const followCamera_t followCamera = FollowCameraMode();
 
 		// First try out any camera views that can possibly fail.
 		if( !cameraIsSet ){
@@ -14105,6 +15129,21 @@ void idPlayer::CalculateRenderView( void ) {
 	 				// allow the right player view weapons
 	 				renderView->viewID = entityNumber + 1;
 	 			}
+			} else if ( followCamera == FOLLOW_CAMERA_THIRD ) {
+				// openQ4: behind the followed player, turning with their view
+				OffsetThirdPersonView( 0.0f, g_chaseCameraRange.GetFloat(), g_chaseCameraHeight.GetFloat(), true );
+				SmoothenRenderView( false );
+				altViewKind = PRESENTATION_ALT_VIEW_THIRD_PERSON;
+			} else if ( followCamera == FOLLOW_CAMERA_CHASE ) {
+				// openQ4: orbiting the followed player on the spectator's own look
+				OffsetChaseCameraView( gameLocal.GetLocalPlayer()->viewAngles, g_chaseCameraRange.GetFloat(), g_chaseCameraHeight.GetFloat() );
+				SmoothenRenderView( false );
+				altViewKind = PRESENTATION_ALT_VIEW_THIRD_PERSON;
+			} else if ( followCamera == FOLLOW_CAMERA_DEATH ) {
+				// openQ4: the view yaw already faces the killer (LookAtKiller)
+				OffsetChaseCameraView( idAngles( 20.0f, viewAngles.yaw, 0.0f ), g_chaseCameraRange.GetFloat(), g_chaseCameraHeight.GetFloat() );
+				SmoothenRenderView( false );
+				altViewKind = PRESENTATION_ALT_VIEW_DEATH;
 			} else if ( pm_thirdPerson.GetBool() && IsInVehicle ( ) ) {
 // RAVEN BEGIN
 // jnewquist: option to avoid clipping against world
@@ -14289,6 +15328,10 @@ void idPlayer::TriggerHitSound( bool armor ) {
 
 	lastHitFrame = gameLocal.framenum;
 	lastHitArmor = armor;
+	if ( !gameLocal.isClient ) {
+		// what the attacker's snapshots carry (WritePlayerStateToSnapshot)
+		hitFeedbackCount++;
+	}
 
 	idUserInterface *cursor		= idPlayer::cursor;
 	bool spectated = false;
@@ -14313,17 +15356,10 @@ void idPlayer::TriggerHitSound( bool armor ) {
 		rvHitMarker::Trigger( HITMARKER_DAMAGE_UNKNOWN, armor ? HITMARKER_ARMOR : 0,
 							  HITMARKER_COARSE );
 
-		const char* sound = NULL;
-
-		if ( armor ) {
-			spawnArgs.GetString( "snd_armorHit", "", &sound );
-		}
-		if ( sound == NULL ) {
-			spawnArgs.GetString( "snd_weaponHit", "", &sound );
-		}
-		if ( sound != NULL ) {
-			soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, sound );
-		}
+		// openQ4 (MP-15): hud_hitSound picks the cue. With a tone set the amount
+		// arrives in the hit-info message, so this pulse waits a moment for it and
+		// sounds Quake 4's cue only when none comes (mp/HitSounds.h).
+		rvHitSounds::OnPulse( this, armor );
 		
 		if ( aimClientNum != -1 ) {
 			if ( mphud ) {
@@ -15040,7 +16076,10 @@ void idPlayer::LocalClientPredictionThink( void ) {
 	}
 // openQ4 END
 
-	UpdateHud();
+	// openQ4: the HUD shows the last pass; each replay pass republished it
+	if ( gameLocal.isLastPredictFrame ) {
+		UpdateHud();
+	}
 
  	if ( gameLocal.isNewFrame ) {
  		UpdatePowerUps();
@@ -15678,7 +16717,20 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
  	} else {
  		stateHitch = false;
  	}
+	// openQ4: the snapshots for this player the client missed (under jitter the channel drops
+	// one that arrives after a later one, so a single miss is routine) and the game time since
+	// it read the last one; see the spawn clock below.
+	const unsigned int missedSnapshots = stateHitch ? static_cast<unsigned int>( snapshotSequence ) - static_cast<unsigned int>( lastSnapshotSequence ) - 1u : 0u;
+	const int snapshotAge = gameLocal.time - lastSnapshotTime;
 	oldHealth = health;
+	// openQ4: what a death or a hit read across a gap shows. A gap in this player's
+	// snapshots once meant it had been out of view, so a death found on its return was
+	// hidden and silent and a hit showed nothing. But a single missed snapshot is a gap
+	// as well, and jitter loses one routinely (above): the death or hit it carried came
+	// with no death sound, the body hidden instead of falling, no pain, no view kick and
+	// no damage direction on the HUD. Only a gap long enough to have been out of view
+	// hides them now.
+	const bool feedbackHitch = stateHitch && ( snapshotAge <= 0 || snapshotAge > FEEDBACK_HITCH_MSEC );
 
 	if ( !physicsObj.DecodeSnapshotState( msg, decodedPhysics ) ) {
 		return;
@@ -15744,6 +16796,7 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 
 	lastSnapshotSequence = snapshotSequence;
+	lastSnapshotTime = gameLocal.time;
 	// A snapshot begins a new replay chain, so the re-simulation budget starts over.  It is
 	// also the only point at which the client's prediction for a frame can be compared with
 	// the server's authoritative state for that same frame.
@@ -15763,6 +16816,24 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	physicsObj.ApplySnapshotState( decodedPhysics );
 	remotePredictedTics = 0;
 	ApplyBindSnapshotInfo( decodedBindInfo );
+	// openQ4 VR: the server set a new facing (a spawn, a teleporter) from this
+	// client's usercmd, which a tracked weapon hand turns: the gun faces where
+	// the player was meant to look. Turn the body by the angle between hand and
+	// head, and the next usercmds face the head there instead.
+	if ( entityNumber == gameLocal.localClientNum && vrSnapshotDeltaYawValid
+			&& idMath::Fabs( idMath::AngleNormalize180( decodedDeltaViewAngles.yaw - vrSnapshotDeltaYaw ) ) > 0.001f ) {
+		float handFromHead;
+		if ( ( usercmd.buttons & BUTTON_VRAIM ) != 0 && GetVRHandFromHead( handFromHead ) ) {
+			vrSystem->TurnBody( handFromHead );
+			if ( cvarSystem->GetCVarInteger( "vr_debug" ) > 0 ) {
+				gameLocal.Printf( "VR facing from the server: %.1f, head turned onto it by %.1f\n",
+					idMath::AngleNormalize180( SHORT2ANGLE( usercmd.angles[ YAW ] ) + decodedDeltaViewAngles.yaw ), handFromHead );
+			}
+		}
+		vrModelYawValid = false;
+	}
+	vrSnapshotDeltaYaw = decodedDeltaViewAngles.yaw;
+	vrSnapshotDeltaYawValid = true;
 	deltaViewAngles = decodedDeltaViewAngles;
 	health = decodedHealth;
 	inventory.armor = decodedArmor;
@@ -15830,7 +16901,12 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 
 	if ( weaponChange ) {
-		if ( stateHitch ) {
+		// openQ4: a change of weapon across a state hitch is a swap the client missed, so the
+		// weapon catches up.  One read while a new life's raise time still waits for its weapon
+		// is not: the respawn's Init() cleared idealWeapon, and this snapshot only names the
+		// weapon that raises from that time.  A snapshot dropped right after the respawn's
+		// used to catch that weapon up as well.
+		if ( stateHitch && netWeaponRaiseTime < 0 ) {
 			weaponCatchup = true;
 		}
 		idealWeapon = newIdealWeapon;
@@ -15850,28 +16926,44 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	// frame or two later (a snapshot goes out every 33 ms): the spawn's knockback, which
 	// the server's physics runs down from that frame, says which, and only when it reads as
 	// that clock is the snapshot's own frame taken instead.
+	//
+	// The knockback reads as that clock only while it must still be running: the spawn fell
+	// after the last snapshot read for this player, and a knockback is refused while another
+	// runs, so if that snapshot is at most spawnClockSpan old nothing but the spawn can have
+	// set it.  Then it places the server's raise across a state hitch too: under jitter the
+	// channel routinely drops one snapshot that arrives after a later one, and catching up
+	// across that drop ran the burst out of step with the server's.  Across a longer loss,
+	// or with no clock to read, the client cannot know the raise frame and still catches up.
 	const int frameMsec = gameLocal.GetMSec();
 	const int spawnElapsed = SPAWN_KNOCKBACK_MSEC - physicsObj.GetKnockBack();
+	const int spawnClockSpan = ( ( SPAWN_KNOCKBACK_MSEC - 1 ) / frameMsec ) * frameMsec;
+	const bool spawnClock = physicsObj.GetKnockBack() > 0 && spawnElapsed >= frameMsec && spawnElapsed % frameMsec == 0 &&
+		snapshotAge > 0 && snapshotAge <= spawnClockSpan;
 	int serverWeaponRaiseTime = gameLocal.time + frameMsec;
 	if ( hasWeaponState ) {
-		const bool spawnClock = physicsObj.GetKnockBack() > 0 && spawnElapsed >= frameMsec && spawnElapsed % frameMsec == 0;
 		serverWeaponRaiseTime = spawnClock ? gameLocal.time + frameMsec - spawnElapsed : gameLocal.time;
 	}
+	const bool serverRaisePlaced = !stateHitch || ( hasWeaponState && spawnClock );
 
 	// Attach the world and view entities  
 	if ( weaponWorldModel.GetSpawnId() != newWeaponWorldSpawnId || weaponViewModel.GetSpawnId() != newWeaponSpawnId ) {
 		SetWeapon( -1 );
 
 		if ( weaponWorldModel.SetSpawnId( newWeaponWorldSpawnId ) && weaponViewModel.SetSpawnId( newWeaponSpawnId ) ) {
-			if ( stateHitch ) {
+			if ( !serverRaisePlaced ) {
 				weaponCatchup = true;
 			} else {
 				netWeaponRaiseTime = serverWeaponRaiseTime;
+				if ( stateHitch ) {
+					// A weapon change read across the same hitch asked for a catch-up
+					// above; the weapon for the new entities raises with the server's.
+					weaponCatchup = false;
+				}
 			}
 			if ( net_mpHitscanDebug.GetBool() ) {
-				gameLocal.Printf( "MP_WEAPON entities client=%d owner=%d local=%d time=%d hitch=%d serverWeapon=%d raise=%d\n",
+				gameLocal.Printf( "MP_WEAPON entities client=%d owner=%d local=%d time=%d hitch=%d serverWeapon=%d raise=%d missed=%u age=%d\n",
 					gameLocal.isClient ? 1 : 0, entityNumber, entityNumber == gameLocal.localClientNum ? 1 : 0,
-					gameLocal.time, stateHitch ? 1 : 0, hasWeaponState ? 1 : 0, netWeaponRaiseTime );
+					gameLocal.time, stateHitch ? 1 : 0, hasWeaponState ? 1 : 0, netWeaponRaiseTime, missedSnapshots, snapshotAge );
 			}
 		}
 	}
@@ -15934,7 +17026,7 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 
 	if ( oldHealth > 0 && health <= 0 ) {
- 		if ( stateHitch ) {
+ 		if ( feedbackHitch ) {
  			// so we just hide and don't show a death skin
  			UpdateDeathSkin( true );
  		}
@@ -15956,7 +17048,7 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		StartRagdoll();
 		physicsObj.SetMovementType( PM_DEAD );
 
-		if ( !stateHitch ) {
+		if ( !feedbackHitch ) {
  			StartSound( "snd_death", SND_CHANNEL_VOICE, 0, false, NULL );
  		}
 		
@@ -15999,22 +17091,23 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		// state hitch, and its change of weapon (Init() also clears idealWeapon) caught the new
 		// weapon straight up to ready while the server's raised: the client fired shots the
 		// server never fired, then the rest of a held burst out of step with it.  Only a
-		// respawn seen across a genuine hitch catches up now; otherwise the new weapon raises
-		// with the server's (serverWeaponRaiseTime above).
+		// respawn seen across a hitch the spawn's clock does not span catches up now; otherwise
+		// the new weapon raises with the server's (serverWeaponRaiseTime above).
 		lastSnapshotSequence = latchSnapshotSequence;
-		weaponCatchup = stateHitch;
-		netWeaponRaiseTime = stateHitch ? -1 : serverWeaponRaiseTime;
+		weaponCatchup = !serverRaisePlaced;
+		netWeaponRaiseTime = serverRaisePlaced ? serverWeaponRaiseTime : -1;
 		if ( net_mpHitscanDebug.GetBool() ) {
-			gameLocal.Printf( "MP_WEAPON respawn client=%d owner=%d local=%d time=%d hitch=%d serverWeapon=%d raise=%d movementTime=%d movementFlags=%d\n",
+			gameLocal.Printf( "MP_WEAPON respawn client=%d owner=%d local=%d time=%d hitch=%d serverWeapon=%d raise=%d movementTime=%d movementFlags=%d missed=%u age=%d\n",
 				gameLocal.isClient ? 1 : 0, entityNumber, entityNumber == gameLocal.localClientNum ? 1 : 0, gameLocal.time,
-				stateHitch ? 1 : 0, hasWeaponState ? 1 : 0, netWeaponRaiseTime, decodedPhysics.movementTime, decodedPhysics.movementFlags );
+				stateHitch ? 1 : 0, hasWeaponState ? 1 : 0, netWeaponRaiseTime, decodedPhysics.movementTime, decodedPhysics.movementFlags,
+				missedSnapshots, snapshotAge );
 		}
 		StopRagdoll();
 		SetPhysics( &physicsObj );
 		physicsObj.EnableClip();
 		SetCombatContents( true );
 	} else if ( oldHealth - health > 2 && health > 0 ) {
- 		if ( stateHitch ) {
+ 		if ( feedbackHitch ) {
 			lastDmgTime = gameLocal.time;
    		} else {
  			// damage feedback
@@ -16047,9 +17140,20 @@ idPlayer::WritePlayerStateToSnapshot
 void idPlayer::WritePlayerStateToSnapshot( int lastSnapshotFrame, idBitMsgDelta &msg ) const {
 	int i;
 
-	// write out a flag if a hit sound was triggered since last snap
-	msg.WriteBits( lastHitFrame > lastSnapshotFrame ? 1 : 0, 1 );
+	// openQ4: a count of the hits that sounded, not a flag for "one since the last
+	// snapshot" (protocol 2.42). The flag was set in one snapshot only, so when that
+	// snapshot was lost, refused by the rate or overflowed, the hit made no sound, no
+	// crosshair flash and no marker, and nothing sent it again. A count that has moved
+	// stays different from the client's until a snapshot that carries it arrives.
+	msg.WriteBits( hitFeedbackCount & HIT_FEEDBACK_COUNT_MASK, HIT_FEEDBACK_COUNT_BITS );
 	msg.WriteBits( lastHitArmor, 1 );
+
+	// the velocity this player's own prediction starts from, exact; the entity state
+	// carries it in 16 bits a component for everyone else (idPhysics_Player::WriteToSnapshot)
+	const idVec3 &exactVelocity = physicsObj.GetLinearVelocity();
+	msg.WriteDeltaFloat( 0.0f, exactVelocity[0] );
+	msg.WriteDeltaFloat( 0.0f, exactVelocity[1] );
+	msg.WriteDeltaFloat( 0.0f, exactVelocity[2] );
 
 	msg.WriteDeltaByte( 0, bobCycle );
 	msg.WriteDeltaLong( 0, stepUpTime );
@@ -16081,10 +17185,32 @@ idPlayer::ReadPlayerStateFromSnapshot
 void idPlayer::ReadPlayerStateFromSnapshot( const idBitMsgDelta &msg ) {
 	int i, ammo;
 
-	bool trigger = ( msg.ReadBits( 1 ) != 0 );
-	bool armor = ( msg.ReadBits( 1 ) != 0 );
-	if ( trigger ) {
-		TriggerHitSound( armor );
+	if ( gameLocal.LegacySnapshotFormat() ) {
+		// a multiview demo recorded before protocol 2.42: the one-snapshot flag
+		bool trigger = ( msg.ReadBits( 1 ) != 0 );
+		bool armor = ( msg.ReadBits( 1 ) != 0 );
+		if ( trigger ) {
+			TriggerHitSound( armor );
+		}
+	} else {
+		const int hitCount = msg.ReadBits( HIT_FEEDBACK_COUNT_BITS );
+		const bool armor = ( msg.ReadBits( 1 ) != 0 );
+		// The count sounds a hit when it moves from the last one read. After a pause in
+		// this player's state (a first read, a new life, a spectator coming back to this
+		// player) the count has moved for hits that are long over, so it only resumes.
+		const int sinceRead = gameLocal.time - netHitFeedbackTime;
+		if ( netHitFeedbackCount >= 0 && sinceRead >= 0 && sinceRead <= HIT_FEEDBACK_RESUME_MSEC &&
+			 hitCount != netHitFeedbackCount ) {
+			TriggerHitSound( armor );
+		}
+		netHitFeedbackCount = hitCount;
+		netHitFeedbackTime = gameLocal.time;
+
+		idVec3 exactVelocity;
+		exactVelocity[0] = msg.ReadDeltaFloat( 0.0f );
+		exactVelocity[1] = msg.ReadDeltaFloat( 0.0f );
+		exactVelocity[2] = msg.ReadDeltaFloat( 0.0f );
+		physicsObj.SetLinearVelocity( exactVelocity );
 	}
 
 	bobCycle = msg.ReadDeltaByte( 0 );
@@ -17313,13 +18439,42 @@ void idPlayer::PrecacheSpawnDecls( void ) {
 		"liquid_openq4",
 		"damage_suicide",
 		"damage_telefrag",
+		"damage_gib",
 		"dmg_shellshock",
 		"dmg_shellshock_nohl",
 	};
 
 	for ( int i = 0; i < (int)( sizeof( spawnDefs ) / sizeof( spawnDefs[ 0 ] ) ); i++ ) {
 		declManager->FindType( DECL_ENTITYDEF, spawnDefs[ i ], false, false );
+		// openQ4: in multiplayer gameLocal.FindEntityDef asks for the "_mp" definition
+		// first, and the falls have one. The plain names cached here were not the
+		// ones used, so the first fall of a match read its definition from disk.
+		if ( gameLocal.isMultiplayer ) {
+			declManager->FindType( DECL_ENTITYDEF, va( "%s_mp", spawnDefs[ i ] ), false, false );
+		}
 	}
+}
+
+/*
+=====================
+idPlayer::PrecachePlayerModel
+
+A playerModel names its model, head and skin in keys the def_ media rule does
+not follow, so they are cached directly; a model the player setup menu already
+parsed would not cache them again either.
+=====================
+*/
+void idPlayer::PrecachePlayerModel( const rvDeclPlayerModel *model ) {
+	if ( model == NULL ) {
+		return;
+	}
+	idDict media;
+	media.Set( "model", model->model.c_str() );
+	media.Set( "def_head", model->head.c_str() );
+	media.Set( "def_head_ui", model->uiHead.c_str() );
+	media.Set( "skin", model->skin.c_str() );
+	media.SetDefaults( &model->sounds );
+	gameLocal.CacheDictionaryMedia( &media );
 }
 
 /*
@@ -17362,17 +18517,19 @@ void idPlayer::PrecacheMultiplayerSpawn( void ) {
 		if ( modelNames[ i ] == NULL || modelNames[ i ][ 0 ] == '\0' ) {
 			continue;
 		}
-		const rvDeclPlayerModel *model = static_cast<const rvDeclPlayerModel *>( declManager->FindType( DECL_PLAYER_MODEL, modelNames[ i ], false ) );
-		if ( model == NULL ) {
-			continue;
+		PrecachePlayerModel( static_cast<const rvDeclPlayerModel *>( declManager->FindType( DECL_PLAYER_MODEL, modelNames[ i ], false ) ) );
+	}
+
+	// Everyone else's. A player or a bot arriving with a model nobody had used yet
+	// had it read from disk in the middle of the match, on the server and on every
+	// client that could see them: the model declaration, the head, the skin and
+	// their images, a visible hitch each time. The models share most of their
+	// meshes and animations, so loading them all costs little next to that.
+	if ( g_precachePlayerModels.GetBool() ) {
+		const int numModels = declManager->GetNumDecls( DECL_PLAYER_MODEL );
+		for ( int i = 0; i < numModels; i++ ) {
+			PrecachePlayerModel( static_cast<const rvDeclPlayerModel *>( declManager->DeclByIndex( DECL_PLAYER_MODEL, i, true ) ) );
 		}
-		idDict media;
-		media.Set( "model", model->model.c_str() );
-		media.Set( "def_head", model->head.c_str() );
-		media.Set( "def_head_ui", model->uiHead.c_str() );
-		media.Set( "skin", model->skin.c_str() );
-		media.SetDefaults( &model->sounds );
-		gameLocal.CacheDictionaryMedia( &media );
 	}
 
 	// The weapons SetupWeaponEntity caches on spawn, the warmup arsenal's included.
@@ -17514,7 +18671,8 @@ void idPlayer::SetEmote( playerEmote_t newEmote ) {
 		if( gameLocal.isServer ) {
 			ServerSendInstanceEvent( EVENT_EMOTE, &msg, false, -1 );
 		} else {
-			ClientSendEvent( EVENT_EMOTE, &msg );
+			// openQ4: asked for from the console, between frames (see ClientSendRequestEvent)
+			ClientSendRequestEvent( EVENT_EMOTE, &msg );
 		}
 	}
 }
@@ -18290,7 +19448,11 @@ void idPlayer::PresentClassicHook( void ) {
 	}
 
 	const bool reeling = ( classicHookState == CLASSIC_HOOK_ATTACHED );
-	if ( reeling != classicHookReelSound ) {
+	// openQ4: a client starts and stops sounds only on a new frame, and this runs on
+	// replayed ones too. When the hook's catch was first seen on a replay the start was
+	// swallowed but remembered as made, so the reel never sounded; a stop first seen on
+	// one left it running. Wait for a frame that can make the change.
+	if ( reeling != classicHookReelSound && ( !gameLocal.isClient || gameLocal.isNewFrame ) ) {
 		if ( reeling ) {
 			StartSoundShader( declManager->FindSound( CLASSIC_HOOK_SND_REEL, false ), SND_CHANNEL_HEART, 0, false, NULL );
 		} else {

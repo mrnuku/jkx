@@ -2399,6 +2399,18 @@ rvClientEffect* idEntity::PlayEffect( const idDecl *effect, jointHandle_t joint,
 		delete clientEffect;
 		return NULL;
 	}
+
+	// openQ4: an explosion effect nothing else lights gets a classic flash
+	if ( !loop ) {
+		idVec3 flashOrigin = renderEntity.origin;
+		idVec3 jointOrigin;
+		idMat3 jointAxis;
+		idAnimator *animator = GetAnimator();
+		if ( animator && animator->GetJointTransform( joint, gameLocal.time, jointOrigin, jointAxis ) ) {
+			flashOrigin = renderEntity.origin + ( jointOrigin + jointAxis * originOffset ) * renderEntity.axis;
+		}
+		G_ClassicEffectFlash( effect, flashOrigin, loop );
+	}
 	
 	clientEffect->GetRenderEffect()->shaderParms[ SHADERPARM_RED ]		= effectTint[ 0 ];
 	clientEffect->GetRenderEffect()->shaderParms[ SHADERPARM_GREEN ]	= effectTint[ 1 ];
@@ -2494,6 +2506,9 @@ rvClientEffect* idEntity::PlayEffect( const idDecl *effect, const idVec3& origin
 		delete clientEffect;
 		return NULL;
 	}
+
+	// openQ4: an explosion effect nothing else lights gets a classic flash
+	G_ClassicEffectFlash( effect, origin, loop );
 	
 	clientEffect->GetRenderEffect()->shaderParms[ SHADERPARM_RED ]		= effectTint[ 0 ];
 	clientEffect->GetRenderEffect()->shaderParms[ SHADERPARM_GREEN ]	= effectTint[ 1 ];
@@ -6642,15 +6657,29 @@ idEntity::ClientSendEvent
 ================
 */
 void idEntity::ClientSendEvent( int eventId, const idBitMsg *msg ) const {
+	// prevent dupe events caused by frame re-runs
+	if ( !gameLocal.isNewFrame ) {
+		return;
+	}
+	ClientSendRequestEvent( eventId, msg );
+}
+
+/*
+================
+idEntity::ClientSendRequestEvent
+
+openQ4: sends the event whatever the prediction pass last left in isNewFrame.
+ClientSendEvent drops events outside a new frame so that a re-run of a frame
+does not repeat what the simulation already sent. A console command or a menu
+button runs between frames and is made once; held to that test it was dropped
+whenever the last pass happened to be a re-run, with nothing said to the player.
+================
+*/
+void idEntity::ClientSendRequestEvent( int eventId, const idBitMsg *msg ) const {
 	idBitMsg	outMsg;
 	byte		msgBuf[MAX_GAME_MESSAGE_SIZE];
 
 	if ( !gameLocal.isClient ) {
-		return;
-	}
-
-	// prevent dupe events caused by frame re-runs
-	if ( !gameLocal.isNewFrame ) {
 		return;
 	}
 
@@ -6698,9 +6727,15 @@ bool idEntity::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 		case EVENT_STARTSOUNDSHADER: {
 			// the sound stuff would early out
 			assert( gameLocal.isNewFrame );
-			if ( time < gameLocal.realClientTime - 300 ) {
+			// openQ4: the event's time is the server's, and its age was taken against this
+			// client's predicted clock, which runs ahead of the server by the round trip
+			// and the prediction lead. From about 250 ms of ping every broadcast sound
+			// started to read as more than 300 ms old, and past 285 ms all of them did,
+			// so those players heard none. Age it against the server's clock as this
+			// client last read it, which leaves only a sound that was really delayed.
+			if ( time < gameLocal.clientSnapshotTime - 300 ) {
 				// too old, skip it
-				common->DPrintf( "ent 0x%x: start sound shader too old (%d ms)\n", entityNumber, gameLocal.realClientTime - time );
+				common->DPrintf( "ent 0x%x: start sound shader too old (%d ms)\n", entityNumber, gameLocal.clientSnapshotTime - time );
 				return true;
 			}
 			shader = static_cast< const idSoundShader* >( idGameLocal::ReadDecl( msg, DECL_SOUND ) );

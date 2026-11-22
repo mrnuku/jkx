@@ -2,10 +2,11 @@
 #pragma hdrstop
 
 #include "Game_local.h"
-#include "../framework/BuildVersion.h"
+#include "../game/physics/PhysicsTelemetry.h"
 
 #include "../idlib/NumericString.h"
 #include "../sys/AutoVersion.h"
+#include "../framework/BuildVersion.h"
 
 struct game_name_s {
 	game_name_s( void ) {
@@ -90,6 +91,31 @@ static bool rvProjectedLightVecFinite( const idVec3 &value ) {
 static bool rvProjectedLightVecUsable( const idVec3 &value ) {
 	static const float VECTOR_EPSILON_SQR = 1.0e-6f;
 	return rvProjectedLightVecFinite( value ) && value.LengthSqr() > VECTOR_EPSILON_SQR;
+}
+
+/*
+================
+rvKeepCarriedLightOnHolderSide
+
+openQ4: a light carried on a gun (a flashlight) is placed at a joint that can
+reach through a wall the holder's eye is still in front of. A light placed past
+that wall lights the room behind it and leaves the wall in front dark. Trace
+from the eye to just past the desired origin along the beam: if anything is in
+the way, the light goes back along that line to `clearance` short of it, which
+also keeps it off a surface right in front of it. Never further back than the
+eye. One point trace.
+================
+*/
+idVec3 rvKeepCarriedLightOnHolderSide( const idEntity *holder, const idVec3 &eye, const idVec3 &desired, const idVec3 &forward, float clearance, int contentMask ) {
+	const idVec3 probe = desired + forward * clearance;
+	trace_t tr;
+	gameLocal.TracePoint( holder, tr, eye, probe, contentMask, holder );
+	if ( tr.fraction >= 1.0f ) {
+		return desired;
+	}
+	idVec3 dir = probe - eye;
+	const float length = dir.Normalize();
+	return eye + dir * Max( 0.0f, length * tr.fraction - clearance );
 }
 
 void rvNormalizeProjectedRenderLight( renderLight_t &light, const char *ownerName, const char *lightName ) {
@@ -446,8 +472,10 @@ void idGameLocal::Clear( void ) {
 	classicRuleset = false;
 	isServer = false;
 	isClient = false;
+	enhancedPhysics = false;
 	isTVClient = false;
 	realClientTime = 0;
+	clientSnapshotTime = 0;
 	isNewFrame = true;
 	clientReplayTics = 0;
 	lastChainReplayTics = 0;
@@ -718,9 +746,22 @@ void idGameLocal::Init( void ) {
 // jnewquist: Tag scope and callees to track allocations using "new".
 	MEM_SCOPED_TAG(tag,MA_RENDER);
 // shouchard:  make sure ban list starts out in a known state
+	modBans = NULL;
 	banListLoaded = false;
 	banListChanged = false;
 	memset( clientGuids, 0, sizeof( clientGuids ) );
+	memset( clientModAddress, 0, sizeof( clientModAddress ) );
+	memset( modTextMuteUntil, 0, sizeof( modTextMuteUntil ) );
+	memset( &modMutes, 0, sizeof( modMutes ) );
+	memset( modChatFlood, 0, sizeof( modChatFlood ) );
+	memset( modNoticeTime, 0, sizeof( modNoticeTime ) );
+	memset( &modLastRefused, 0, sizeof( modLastRefused ) );
+	modLastRefusedTime = 0;
+	modShutdownMode = 0;
+	modActorClient = -1;
+	modShutdownAt = 0;
+	modShutdownNextNotice = -1;
+	modShutdownStopTime = 0;
 // RAVEN END
 
 // RAVEN BEGIN
@@ -815,6 +856,9 @@ void idGameLocal::Shutdown( void ) {
 	mpGame.Shutdown();
 
 	MapShutdown();
+
+	// openQ4: a map's settings never outlive the module that applied them
+	mpMapHost.Shutdown();
 
 	aasList.DeleteContents( true );
 	aasNames.Clear();
@@ -1385,6 +1429,21 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 		// server sanity
 		if ( !isClient ) {
 
+			// openQ4 MP-18: the name policy. No control characters, at most
+			// MP_MOD_NAME_VISIBLE_MAX characters that show, never empty, and none
+			// of the names g_reservedNames keeps for the people who run the server.
+			{
+				char cleanName[ MP_MOD_NAME_BYTES ];
+				if ( MPModCleanName( idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), cleanName, sizeof( cleanName ), MP_MOD_NAME_VISIBLE_MAX ) ) {
+					idGameLocal::userInfo[ clientNum ].Set( "ui_name", cleanName );
+					modifiedInfo = true;
+				}
+				if ( !botManager.IsBot( clientNum ) && MPModNameIsReserved( idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), g_reservedNames.GetString() ) ) {
+					idGameLocal::userInfo[ clientNum ].Set( "ui_name", va( "%s_", idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ) ) );
+					modifiedInfo = true;
+				}
+			}
+
 			// don't let numeric nicknames, it can be exploited to go around kick and ban commands from the server
 			if ( idStr::IsNumeric( this->userInfo[ clientNum ].GetString( "ui_name" ) ) ) {
 #if UI_DEBUG
@@ -1394,7 +1453,15 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 				idGameLocal::userInfo[ clientNum ].Set( "ui_name", va( "%s_", idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ) ) );
 				modifiedInfo = true;
 			}
-		
+
+			// openQ4: "server" signs a dedicated server's own chat lines and notices, and
+			// the chat presentation keys on that name. A player by that name, with or
+			// without colour codes, spoke as the server.
+			if ( idStr::IcmpNoEscape( idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), "server" ) == 0 ) {
+				idGameLocal::userInfo[ clientNum ].Set( "ui_name", va( "%s_", idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ) ) );
+				modifiedInfo = true;
+			}
+
 			// don't allow dupe nicknames
 			for ( i = 0; i < numClients; i++ ) {
 				if ( i == clientNum ) {
@@ -1404,7 +1471,8 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 // jnewquist: Use accessor for static class type 
 				if ( entities[ i ] && entities[ i ]->IsType( idPlayer::GetClassType() ) ) {
 // RAVEN END
-					if ( !idStr::Icmp( idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), idGameLocal::userInfo[ i ].GetString( "ui_name" ) ) ) {
+					// openQ4 MP-18: one name whatever its colours; "^1Bob" used to pass beside "Bob"
+					if ( !idStr::IcmpNoEscape( idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), idGameLocal::userInfo[ i ].GetString( "ui_name" ) ) ) {
 #if UI_DEBUG
 						common->Printf( "SetUserInfo: client %d changed name from %s to %s_ because of client %d\n", 
 							clientNum, idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), i );
@@ -1599,12 +1667,19 @@ void idGameLocal::SetServerInfo( const idDict &_serverInfo ) {
 	UpdateRepeaterInfo( true );
 
 	// openQ4: the ruleset is latched for the life of a map, and clients read the snapshot
-	// layout from it, so a mid-map change restarts the map rather than drifting apart.
-	// MapRestart treats si_ruleset as a full-restart key.
+	// layout from it, so a mid-map change loads the map again rather than drifting apart.
+	// The load is asked for as a session command. This used to queue serverMapRestart,
+	// but by then the new value is already in serverInfo, so MapRestart saw no changed
+	// key, restarted in place, rescanned and came back here with the latch still wrong:
+	// a passed ruleset vote or a `preset classic` hung the server in that loop. The
+	// session command is idempotent, and LoadMap clears it when a load is already under
+	// way (the engine also calls this with the next map's info while this one runs).
 	if ( isServer && isMultiplayer && gamestate == GAMESTATE_ACTIVE &&
 		( rvClassicRules::RulesetFromServerInfo( serverInfo ) == MP_RULESET_CLASSIC ) != classicRuleset ) {
-		Printf( "si_ruleset changed to %s; restarting the map\n", rvClassicRules::RulesetName( rvClassicRules::RulesetFromServerInfo( serverInfo ) ) );
-		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n" );
+		if ( sessionCommand.Icmp( "nextMap" ) != 0 ) {
+			Printf( "si_ruleset changed to %s; loading the map again\n", rvClassicRules::RulesetName( rvClassicRules::RulesetFromServerInfo( serverInfo ) ) );
+		}
+		sessionCommand = "nextMap";
 	}
 
 	if ( isServer ) {
@@ -1617,6 +1692,28 @@ void idGameLocal::SetServerInfo( const idDict &_serverInfo ) {
 		networkSystem->ClientSetServerInfo( gameLocal.serverInfo );
 		isTVClient = ( gameLocal.serverInfo.GetInt( "si_tv" ) == 1 ) ? true : false;
 	}
+}
+
+/*
+===========
+idGameLocal::LatchPhysicsMode
+
+openQ4: the physics mode is fixed for the lifetime of a map. The server (and a
+local game) commits g_enhancedPhysics and publishes it as si_enhancedPhysics;
+clients and MVD playback follow the published value, so every peer simulates
+networked bodies and client-local corpses in the same mode whatever their own
+setting is.
+===========
+*/
+void idGameLocal::LatchPhysicsMode( void ) {
+	if ( isClient ) {
+		enhancedPhysics = serverInfo.GetBool( "si_enhancedPhysics", "0" );
+	} else {
+		enhancedPhysics = g_enhancedPhysics.GetBool();
+		si_enhancedPhysics.SetBool( enhancedPhysics );
+		serverInfo.SetBool( "si_enhancedPhysics", enhancedPhysics );
+	}
+	Printf( "physics: %s simulation%s\n", enhancedPhysics ? "enhanced" : "legacy", isClient ? " (from server)" : "" );
 }
 
 /*
@@ -1715,6 +1812,7 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	MEM_SCOPED_TAG(tag,MA_PARSER);
 // RAVEN END
 	bool sameMap = (mapFile && idStr::Icmp(mapFile->GetName(), mapName) == 0);
+	ClearEntityDefCache();
 	const int loadStartMsec = Sys_Milliseconds();
 	int phaseStartMsec = loadStartMsec;
 	int mapParseMsec = 0;
@@ -1739,6 +1837,9 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	// these can changed based upon sp / mp
 	mHz = common->GetUserCmdHz();
 	msec = common->GetUserCmdMSec();
+
+	// openQ4: commit the physics mode before any entity spawns
+	LatchPhysicsMode();
 
 	if ( !sameMap || ( mapFile && mapFile->NeedsReload() ) ) {
 		// load the .map file
@@ -1999,6 +2100,10 @@ void idGameLocal::LocalMapRestart( int instance ) {
 	InitScriptForMap();
 
 	MapPopulate( instance );
+	// openQ4: every item of the restarted instance is back (rvItemTimers::OnMapRestart)
+	if ( isMultiplayer && !isClient ) {
+		mpGame.itemTimers.OnMapRestart( instance );
+	}
 
 	// once the map is populated, set the spawnCount back to where it was so we don't risk any collision
 	// (note that if there are no players in the game, we could just leave it at it's current value)
@@ -2035,9 +2140,18 @@ void idGameLocal::MapRestart( int instance ) {
 		SetGameType();
 		LocalMapRestart( instance );
 	} else {
+		// openQ4 MP-18: a shutdown that waited for this match takes the place of
+		// whatever map would come next, whether the match ran out, a vote passed
+		// or an operator asked for the next map
+		if ( RunServerShutdown( true ) ) {
+			return;
+		}
 
 		if ( mpGame.PickMap( "", true ) ) {
 			common->Warning( "map %s and gametype %s are incompatible, aborting map change", si_map.GetString(), si_gameType.GetString() );
+			// openQ4: the restart a rules change queued is not going to happen; its
+			// latch stayed set and later modifier changes never restarted the match
+			mpGame.RulesRestartRefused();
 			if ( (++incompatibleMaps) >= 50 ) {
 				common->Warning( "too many incompatible maps for gametype %s; setting gametype to DM.", si_gameType.GetString() );
 				si_gameType.SetString( "DM" );
@@ -2077,13 +2191,19 @@ void idGameLocal::MapRestart( int instance ) {
 				break;
 			}
 		}
+		// openQ4: the loop above compares against serverInfo, which a rescan may already
+		// have brought up to date. The ruleset latch is what the running map was loaded
+		// with, so a ruleset that differs from it needs the full load whatever the keys say.
+		const bool rulesetChanged = isMultiplayer &&
+			( rvClassicRules::RulesetFromServerInfo( newInfo ) == MP_RULESET_CLASSIC ) != classicRuleset;
+
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "rescanSI" " " __FILE__ " " __LINESTR__ );
 
 		SetGameType();
 
 		mpGame.isBuyingAllowedRightNow = false;
 
-		if ( i != newInfo.GetNumKeyVals() ) {
+		if ( i != newInfo.GetNumKeyVals() || rulesetChanged ) {
 			gameLocal.sessionCommand = "nextMap";
 		} else {
 			outMsg.Init( msgBuf, sizeof( msgBuf ) );
@@ -2166,61 +2286,19 @@ bool idGameLocal::NextMap( void ) {
 	idDict				newInfo;
 	const idKeyValue	*keyval, *keyval2;
 	int					i;
-	const char			*mapCycleList, *currentMap;
 
-//RAVEN BEGIN
-//asalmon: pick another map on Xenon
-#ifdef _XENON
-	//Live()->PickMap();
-	return true;
-#endif
-//RAVEN END
-
-// RAVEN BEGIN
-// rjohnson: traditional map cycle
-//		si_mapCycle "mp/q4dm4;mp/q4dm5;mp/q4dm6"
-	mapCycleList = si_mapCycle.GetString();
-	if ( mapCycleList && strlen( mapCycleList ) ) {
-		idLexer src;
-		idToken token, firstFound;
-		int		numMaps = 0;
-		bool	foundMap = false;
-
-		src.FreeSource();
-		src.SetFlags( LEXFL_NOFATALERRORS | LEXFL_ALLOWPATHNAMES | LEXFL_ALLOWMULTICHARLITERALS | LEXFL_ALLOWBACKSLASHSTRINGCONCAT );
-		src.LoadMemory( mapCycleList, idLib::SizeToInt( strlen( mapCycleList ), "idGameLocal::NextMap" ), "idGameLocal::NextMap" );
-		if ( src.IsLoaded() ) {
-
-			currentMap = si_map.GetString();
-			while( src.ReadToken( &token ) ) {
-				if ( token == ";" ) {
-					continue;
-				}
-				numMaps++;
-
-				if ( numMaps == 1 ) {
-					// guarantee that we use a map no matter what ( or when we wrap )
-					firstFound = token;
-				}
-				if ( foundMap ) {
-					firstFound = token;
-					break;
-				}
-				
-				if ( idStr::Icmp( token, currentMap ) == 0 ) {
-					foundMap = true;
-				}
-			}
-
-			if ( firstFound != "" ) {
-				si_map.SetString( firstFound );
-				return true;
-			}
-		}
-
-		return false;
+	// openQ4: the map database chooses the next map: a queued map, then the
+	// end-of-match pick, then the rotation, which respects each map's player
+	// bounds.  A si_mapCycle list is the rotation's order.  The cycle script
+	// below runs only when g_mapRotation asks for it.
+	switch ( mpMapHost.ServerAdvance() ) {
+		case MP_MAP_ADVANCE_CHANGED:
+			return true;
+		case MP_MAP_ADVANCE_STAY:
+			return false;
+		default:
+			break;
 	}
-// RAVEN END
 
 	if ( !g_mapCycle.GetString()[0] ) {
 		Printf( common->GetLocalizedString( "#str_104294" ) );
@@ -2511,6 +2589,13 @@ void idGameLocal::InitFromNewMap( const char *mapName, idRenderWorld *renderWorl
 	phaseStartMsec = Sys_Milliseconds();
 
 	mpGame.Reset();
+
+	// openQ4: the map database follows the map that is now loaded
+	if ( this->isMultiplayer && this->isServer ) {
+		mpMapHost.ServerMapStarted( mapName );
+	} else {
+		mpMapHost.NonServerMapStarted();
+	}
 
 	mpGame.Precache();
 	EndMapMediaPrecache();
@@ -3078,9 +3163,17 @@ idGameLocal::MapShutdown
 */
 void idGameLocal::MapShutdown( void ) {
 	idSaveGame::ClearDictionaryCache();
+	ClearEntityDefCache();
 	Printf( "------------ Game Map Shutdown --------------\n" );
 
 	mpGame.PrepareForMapShutdown();
+	if ( isMultiplayer && isServer ) {
+		// openQ4: a server that stops gives the map's settings back; a change
+		// of map already settled them in ValidateServerSettings
+		mpMapHost.ServerMapShutdown();
+		// openQ4 MP-18: a server that stopped itself (serverShutdown) is gone now
+		ServerShutdownMapEnded();
+	}
 	gamestate = GAMESTATE_SHUTDOWN;
 	idRestoreGame::PrepareMapShutdown();
 
@@ -4367,6 +4460,8 @@ idGameLocal::RunFrame
 */
 // RAVEN BEGIN
 gameReturn_t idGameLocal::RunFrame( const usercmd_t *clientCmds, int activeEditors, bool lastCatchupFrame, int serverGameFrame ) {
+	// openQ4: one physics telemetry sample per game frame (no-op unless physicsStats is recording)
+	OpenQ4Physics::GetTelemetry().FrameTick( framenum + 1 );
 	idEntity *	ent;
 	int			num;
 	float		ms;
@@ -4715,6 +4810,13 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		gameDebug.EndFrame( );
 		gameLogLocal.EndFrame( );
 
+		// openQ4: skipping a cinematic runs thousands of frames in this call
+		// (the settle frames of a level load among them); between two of them
+		// the loading screen keeps presenting.
+		if ( skipCinematic ) {
+			common->LoadingCheckpoint();
+		}
+
 	} while( ( inCinematic || ( time < cinematicStopTime ) ) && skipCinematic );
 
 	ret.syncNextGameFrame = skipCinematic;
@@ -4952,9 +5054,13 @@ void idGameLocal::PreparePlayerSceneForRender( idPlayer *player ) {
 
 	RecordPresentationClockSample();
 
+	// openQ4 VR: the body the headset shows the player (vr_body) is posed with
+	// the view weapon, whose arms reach it
+	player->BeginVRBody();
 	if ( player->weaponViewModel.GetEntity() != NULL ) {
 		player->weaponViewModel->UpdatePresentationWeapon( player->CanShowWeaponViewmodel() );
 	}
+	player->FinishVRBody();
 }
 
 void idGameLocal::EndPresentationSceneForRender( void ) {
@@ -5224,7 +5330,8 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 		// spawns, after the loading screen presents).
 		idDict query;
 		static const char *const keys[] = { "si_gameType", "si_fragLimit", "si_captureLimit", "si_controlTime", "si_roundLimit",
-			"si_scoreLimit", "si_timeLimit", "si_instagib" };
+			"si_scoreLimit", "si_timeLimit", "si_instagib", "si_quadHog", "si_vampiric", "si_weaponsFrenzy", "si_weaponArena",
+			"si_powerups" };
 		for ( int i = 0; i < static_cast<int>( sizeof( keys ) / sizeof( keys[0] ) ); i++ ) {
 			query.Set( keys[ i ], gui->State().GetString( va( "query_%s", keys[ i ] ) ) );
 		}
@@ -5249,12 +5356,15 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 			cvarSystem->GetCVarString( "ui_arenaMatchGameType" ) : "";
 		if ( idStr::Cmpn( arenaGameType, "#str_", 5 ) == 0 ) {
 			gui->SetStateString( "server_gametype", common->GetLocalizedString( arenaGameType ) );
-		} else if ( query.GetBool( "si_instagib" ) ) {
-			// Instagib qualifies the mode, as idMultiplayerGame::LocalizeGametype does in the match.
-			gui->SetStateString( "server_gametype", va( common->GetLocalizedString( "#str_231961" ),
-				common->GetLocalizedString( info->localizedName ) ) );
 		} else {
-			gui->SetStateString( "server_gametype", common->GetLocalizedString( info->localizedName ) );
+			// A modifier qualifies the mode, as idMultiplayerGame::LocalizeGametype does in the
+			// match. Resolved from the server's own switches: this card is drawn before the map
+			// is loaded and anything is latched.
+			mpModifierState_t modifiers;
+			idStr title;
+			rvMPModifiers::Resolve( query, info->type, true, modifiers );
+			rvMPModifiers::Title( modifiers, common->GetLocalizedString( info->localizedName ), title );
+			gui->SetStateString( "server_gametype", title.c_str() );
 		}
 		gui->SetStateString( "server_limit", limits.c_str() );
 		gui->SetStateBool( "server_team_mode", MPGameTypeHasAny( info->type, GTF_TEAM ) );
@@ -5827,8 +5937,12 @@ idGameLocal::RegisterEntity
 void idGameLocal::RegisterEntity( idEntity *ent ) {
 	int spawn_entnum;
 
+	// openQ4: the count shares a packed id with the entity number, and reaching its
+	// 2^20 limit used to end the session. Start again above the numbers the map's own
+	// entities hold, which a map restart hands out afresh from INITIAL_SPAWN_COUNT; an
+	// id only has to tell apart the entities that have used one slot.
 	if ( spawnCount >= ( 1 << ( 32 - GENTITYNUM_BITS ) ) ) {
-		Error( "idGameLocal::RegisterEntity: spawn count overflow" );
+		spawnCount = MAX_GENTITIES;
 	}
 
 	firstFreeIndex = Max( minSpawnIndex, firstFreeIndex );
@@ -5844,8 +5958,9 @@ void idGameLocal::RegisterEntity( idEntity *ent ) {
 	} else {
 		assert( spawn_entnum < MAX_CLIENTS || spawn_entnum >= minSpawnIndex );
 		// openQ4: the number comes from spawn args, which a map or a script can
-		// set, and it indexes entities[] and spawnIds[] below
-		if ( spawn_entnum < 0 || spawn_entnum >= ENTITYNUM_NONE ) {
+		// set, and it indexes entities[] and spawnIds[] below. ENTITYNUM_NONE is
+		// a real slot: the offline demo viewer is spawned there (InitLocalClient)
+		if ( spawn_entnum < 0 || spawn_entnum >= MAX_GENTITIES ) {
 			Error( "idGameLocal::RegisterEntity: spawn_entnum %d out of range", spawn_entnum );
 		}
 	}
@@ -6203,14 +6318,47 @@ idGameLocal::FindEntityDef
 */
 const idDeclEntityDef *idGameLocal::FindEntityDef( const char *name, bool makeDefault ) const {
 	TIME_THIS_SCOPE( __FUNCLINE__);
-	const idDecl *decl = NULL;
-	if ( isMultiplayer ) {
-		decl = declManager->FindType( DECL_ENTITYDEF, va( "%s_mp", name ), false );
+	if ( !isMultiplayer || name == NULL || name[ 0 ] == '\0' ) {
+		return static_cast<const idDeclEntityDef *>( declManager->FindType( DECL_ENTITYDEF, name, makeDefault ) );
 	}
+
+	// openQ4: multiplayer asks for "<name>_mp" first, which cost a formatted name
+	// and a failed lookup ahead of nearly every real one; bots ask several times
+	// a tic. The answer, found or not, holds for the map: decls are purged only
+	// at a level load, when ClearEntityDefCache runs, and reparse in place.
+	const int key = entityDefCacheHash.GenerateKey( name, false );
+	for ( int i = entityDefCacheHash.First( key ); i != -1; i = entityDefCacheHash.Next( i ) ) {
+		if ( entityDefCache[ i ].name.Icmp( name ) == 0 ) {
+			if ( entityDefCache[ i ].decl != NULL || !makeDefault ) {
+				return entityDefCache[ i ].decl;
+			}
+			// a default was asked for where none exists: that is the lookup's job
+			return static_cast<const idDeclEntityDef *>( declManager->FindType( DECL_ENTITYDEF, name, true ) );
+		}
+	}
+
+	const idDecl *decl = declManager->FindType( DECL_ENTITYDEF, va( "%s_mp", name ), false );
 	if ( !decl ) {
-		decl = declManager->FindType( DECL_ENTITYDEF, name, makeDefault );
+		decl = declManager->FindType( DECL_ENTITYDEF, name, false );
+	}
+	entityDefCacheEntry_t entry;
+	entry.name = name;
+	entry.decl = static_cast<const idDeclEntityDef *>( decl );
+	entityDefCacheHash.Add( key, entityDefCache.Append( entry ) );
+	if ( !decl && makeDefault ) {
+		decl = declManager->FindType( DECL_ENTITYDEF, name, true );
 	}
 	return static_cast<const idDeclEntityDef *>( decl );
+}
+
+/*
+================
+idGameLocal::ClearEntityDefCache
+================
+*/
+void idGameLocal::ClearEntityDefCache( void ) const {
+	entityDefCacheHash.Clear();
+	entityDefCache.Clear();
 }
 
 /*
@@ -6307,8 +6455,11 @@ bool idGameLocal::InhibitEntitySpawn( idDict &spawnArgs ) {
 	//
 	// Instagib clears the same spawns, as Quake Live's does: with one shot
 	// killing, armour, health and powerups decide nothing, and a weapon or
-	// ammo pickup would only hand out a gun nobody is meant to carry.
-	if ( isMultiplayer && ( MPGameTypeHasAny( gameType, GTF_FULLARSENAL ) || mpGame.IsInstagib() ) ) {
+	// ammo pickup would only hand out a gun nobody is meant to carry. The
+	// other modifiers each clear their own share: a weapon arena the weapons
+	// and ammo, Vampiric Damage the health, Quad Hog and si_powerups 0 the
+	// powerups (idMultiplayerGame::PickupInhibited).
+	if ( isMultiplayer ) {
 		const char *classname = spawnArgs.GetString( "classname" );
 
 		// An objective is not a pickup.  Attack & Defend also carries
@@ -6320,11 +6471,7 @@ bool idGameLocal::InhibitEntitySpawn( idDict &spawnArgs ) {
 			idStr::Icmp( spawnclass, "rvItemCTFFlag" ) == 0 ||
 			idStr::Icmp( spawnclass, "riDeadZonePowerup" ) == 0;
 
-		if ( !objective &&
-			 ( idStr::FindText( classname, "weapon_" ) == 0 ||
-			   idStr::FindText( classname, "ammo_" ) == 0 ||
-			   idStr::FindText( classname, "item_" ) == 0 ||
-			   idStr::FindText( classname, "powerup_" ) == 0 ) ) {
+		if ( !objective && mpGame.PickupInhibited( classname ) ) {
 			return true;
 		}
 	}
@@ -6473,6 +6620,8 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 	}
 
 	for ( i = 1 ; i < numEntities ; i++ ) {
+		// openQ4: the loading screen keeps presenting between map entities.
+		common->LoadingCheckpoint();
 
 		if ( profileMapSpawn ) {
 			mapCopyTimer.Start();
@@ -9032,6 +9181,11 @@ idGameLocal::ValidateServerSettings
 ============
 */
 bool idGameLocal::ValidateServerSettings( const char* map, const char* gametype ) {
+	// openQ4: the server calls this before it reads the server info for a
+	// change of map.  The settings the map database holds for the map go in
+	// first, and the previous map's go back, so the map starts with them.
+	mpMapHost.ServerPrepareMap( map );
+
 	// PickMap uses si_map directly
 	// PickMap returns wether we would have to change the maps, which means settings are invalid
 	assert( !idStr::Icmp( si_map.GetString(), map ) );
@@ -9569,6 +9723,9 @@ rvClientEffect* idGameLocal::PlayEffect(
 		delete clientEffect;
 		return NULL;
 	}
+
+	// openQ4: an explosion effect nothing else lights gets a classic flash
+	G_ClassicEffectFlash( effect, origin, loop );
 
 	clientEffect->GetRenderEffect()->shaderParms[ SHADERPARM_RED ]		= effectTint[ 0 ];
 	clientEffect->GetRenderEffect()->shaderParms[ SHADERPARM_GREEN ]	= effectTint[ 1 ];
@@ -11073,7 +11230,7 @@ idGameLocal::IsTeamPowerups
 ===============
 */
 bool idGameLocal::IsTeamPowerups( void ) {
-	if ( !serverInfo.GetBool( "si_isBuyingEnabled" ) || mpGame.IsInstagib() ) {
+	if ( !serverInfo.GetBool( "si_isBuyingEnabled" ) || mpGame.HasFixedLoadout() ) {
 		return false;
 	}
 	if ( !IsTeamGameType() ) {

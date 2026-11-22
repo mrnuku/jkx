@@ -43,6 +43,25 @@ int rvWeapon::GetFirstPersonShadowSuppressLightId( void ) const {
 	return ( lightIndex + 1 ) * 100 + owner->entityNumber;
 }
 
+/*
+================
+rvWeapon::MuzzleFlashCastsShadows
+
+openQ4: muzzle flashes follow g_dynamicLightShadows, as projectile lights do;
+retail made them shadowless for stencil-volume cost.  The firer's body, head
+and world weapon suppress their shadows in the muzzle-flash light id, which
+the view, world and classic flashes all carry, so the gun cannot shadow its
+own flash.  A shadow-casting flashlight takes that suppression slot, and the
+flashes then stay shadowless rather than throw the player's own silhouette.
+================
+*/
+bool rvWeapon::MuzzleFlashCastsShadows( void ) const {
+	if ( owner == NULL || !G_DynamicLightShadowsEnabled() ) {
+		return false;
+	}
+	return GetFirstPersonShadowSuppressLightId() == ( WPLIGHT_MUZZLEFLASH + 1 ) * 100 + owner->entityNumber;
+}
+
 /***********************************************************************
 
   rvViewWeapon  
@@ -67,6 +86,7 @@ rvViewWeapon::rvViewWeapon()
 */
 rvViewWeapon::rvViewWeapon() {
 	modelDefHandle		= -1;
+	vrArmsDefHandle		= -1;
 	weapon				= NULL;
 		
 	Clear();
@@ -201,6 +221,19 @@ void rvViewWeapon::Clear( void ) {
  	animator.ClearAllAnims( gameLocal.time, 0 );
 
 	FreeModelDef();
+	FreeVRArmsDef();
+}
+
+/*
+================
+rvViewWeapon::FreeVRArmsDef
+================
+*/
+void rvViewWeapon::FreeVRArmsDef( void ) {
+	if ( vrArmsDefHandle != -1 ) {
+		gameRenderWorld->FreeEntityDef( vrArmsDefHandle );
+		vrArmsDefHandle = -1;
+	}
 }
 
 /*
@@ -367,7 +400,8 @@ void rvViewWeapon::PresentWeapon( bool showViewModel ) {
 	renderEntity.allowSurfaceInViewID = weapon->GetOwner()->entityNumber + 1;
 
 	// crunch the depth range so it never pokes into walls this breaks the machine gun gui
-	renderEntity.weaponDepthHackInViewID = weapon->GetOwner()->entityNumber + 1;
+	// openQ4 VR: a gun in the hand is where the hand is, behind what the hand is behind
+	renderEntity.weaponDepthHackInViewID = weapon->GetOwner()->IsVRHandAiming() ? 0 : weapon->GetOwner()->entityNumber + 1;
 
 	weapon->Think();
 
@@ -376,6 +410,7 @@ void rvViewWeapon::PresentWeapon( bool showViewModel ) {
 		Present();
 	} else {
 		FreeModelDef();
+		FreeVRArmsDef();
 	}
 
 	UpdateSound();
@@ -413,7 +448,7 @@ void rvViewWeapon::UpdatePresentationWeapon( bool showViewModel ) {
 	}
 
 	renderEntity.allowSurfaceInViewID = owner->entityNumber + 1;
-	renderEntity.weaponDepthHackInViewID = owner->entityNumber + 1;
+	renderEntity.weaponDepthHackInViewID = owner->IsVRHandAiming() ? 0 : owner->entityNumber + 1;
 
 	const idVec3 authoritativeOrigin = GetPhysics()->GetOrigin();
 	const idMat3 authoritativeAxis = GetPhysics()->GetAxis();
@@ -423,6 +458,7 @@ void rvViewWeapon::UpdatePresentationWeapon( bool showViewModel ) {
 		UpdatePresentationModel();
 	} else {
 		FreeModelDef();
+		FreeVRArmsDef();
 	}
 
 	weapon->RestoreAuthoritativeViewModelTransform();
@@ -437,6 +473,7 @@ rvViewWeapon::UpdatePresentationModel
 */
 void rvViewWeapon::UpdatePresentationModel( void ) {
 	if ( weapon == NULL || !renderEntity.hModel || IsHidden() ) {
+		FreeVRArmsDef();
 		return;
 	}
 
@@ -463,6 +500,61 @@ void rvViewWeapon::UpdatePresentationModel( void ) {
 	} else {
 		presentationRenderEntity.axis = weapon->ForeshortenAxis( GetPhysics()->GetAxis() );
 		presentationRenderEntity.origin = GetPhysics()->GetOrigin();
+	}
+
+	// openQ4 VR: the arms meet the body the headset shows (vr_body). Held in
+	// the left hand, the arms are drawn by an entity of their own, the mirror
+	// image of the right-handed hold across the gun's barrel plane, so the
+	// right hand on the grip becomes a left one, with or without the body; the
+	// gun itself stays as modelled, its writing readable.
+	renderEntity_t mirroredArms;
+	bool drawMirroredArms = false;
+	idVec3 armsOrigin = presentationRenderEntity.origin;
+	idMat3 armsAxis = presentationRenderEntity.axis;
+	int armSurfaces = 0;
+	const bool mirrored = presentationAnimator != NULL && weapon->GetVRArmsMirror( armsOrigin, armsAxis, armSurfaces );
+	const bool bodyArms = presentationAnimator != NULL && weapon->GetOwner() != NULL && weapon->GetOwner()->VRBodyHasArms();
+	if ( mirrored || bodyArms ) {
+		int armJointCount = presentationRenderEntity.numJoints;
+		idJointMat *armJoints = hasPresentationJoints ? presentationRenderEntity.joints : NULL;
+		if ( armJoints == NULL ) {
+			presentationAnimator->CreateFrame( gameLocal.time, false );
+			presentationAnimator->GetJoints( &armJointCount, &armJoints );
+		}
+		const idJointMat *posed = NULL;
+		if ( bodyArms ) {
+			int hideSurfaces = 0;
+			posed = weapon->PoseVRArms( armJoints, armJointCount, armsOrigin, armsAxis, hideSurfaces );
+			presentationRenderEntity.suppressSurfaceMask |= hideSurfaces;
+		}
+		if ( mirrored && armJoints != NULL ) {
+			const idJointMat *armsPose = posed != NULL ? posed : armJoints;
+			mirroredArms = presentationRenderEntity;
+			mirroredArms.origin = armsOrigin;
+			mirroredArms.axis = armsAxis;
+			mirroredArms.callback = NULL;
+			mirroredArms.numJoints = armJointCount;
+			mirroredArms.joints = const_cast<idJointMat *>( armsPose );
+			mirroredArms.suppressSurfaceMask = presentationRenderEntity.suppressSurfaceMask | ~armSurfaces;
+			mirroredArms.gui[ 0 ] = mirroredArms.gui[ 1 ] = mirroredArms.gui[ 2 ] = NULL;
+			mirroredArms.hModel->BoundsFromJoints( armsPose, mirroredArms.bounds );
+			presentationRenderEntity.suppressSurfaceMask |= armSurfaces;
+			drawMirroredArms = true;
+		} else if ( posed != NULL ) {
+			presentationRenderEntity.callback = NULL;
+			presentationRenderEntity.numJoints = armJointCount;
+			presentationRenderEntity.joints = const_cast<idJointMat *>( posed );
+			presentationRenderEntity.hModel->BoundsFromJoints( posed, presentationRenderEntity.bounds );
+		}
+	}
+	if ( drawMirroredArms ) {
+		if ( vrArmsDefHandle == -1 ) {
+			vrArmsDefHandle = gameRenderWorld->AddEntityDef( &mirroredArms );
+		} else {
+			gameRenderWorld->UpdateEntityDef( vrArmsDefHandle, &mirroredArms );
+		}
+	} else {
+		FreeVRArmsDef();
 	}
 
 	presentationPoseHeld = true;
@@ -653,6 +745,13 @@ rvWeapon::rvWeapon ( void ) {
 	
 	forceGUIReload = false;
 	vrHoldKnown = false;
+	vrArmsMirrorable = false;
+	vrArmsValid = false;
+	vrArmSurfaces = 0;
+	vrArmJoints = NULL;
+	vrArmJointCount = 0;
+	vrOffHandFree = 0.0f;
+	vrOffHandTime = 0;
 	ResetPresentationViewModelState();
 }
 
@@ -663,6 +762,10 @@ rvWeapon::~rvWeapon
 */
 rvWeapon::~rvWeapon( void ) {
 	weaponPresentation.Clear( );
+	if ( vrArmJoints != NULL ) {
+		Mem_Free16( vrArmJoints );
+		vrArmJoints = NULL;
+	}
 	if ( zoomGui && zoomGui->IsUniqued() ) uiManager->DeAlloc( zoomGui );
 	int i;
 	
@@ -940,6 +1043,7 @@ void rvWeapon::InitViewModel( void ) {
 
 	// openQ4 VR: a new view model holds its gun its own way
 	vrHoldKnown = false;
+	vrArmsMirrorable = false;
 
 	// Eject offset
 	spawnArgs.GetVector ( "ejectOffset", "0 0 0", ejectOffset );
@@ -1026,7 +1130,9 @@ void rvWeapon::InitLights ( void ) {
 	light = &lights[WPLIGHT_MUZZLEFLASH_WORLD];
 	light->suppressLightInViewID = owner->entityNumber+1;
 	light->allowLightInViewID = 0;
-	light->lightId = ( WPLIGHT_MUZZLEFLASH_WORLD + 1 ) * 100 + owner->entityNumber;
+	// openQ4: the view flash's id, in which the firer's body and gun suppress
+	// their shadows, so a shadow-casting world flash is never blocked by them
+	light->lightId = ( WPLIGHT_MUZZLEFLASH + 1 ) * 100 + owner->entityNumber;
 
 	// flashlight	
 	light = &lights[WPLIGHT_FLASHLIGHT];
@@ -1407,7 +1513,7 @@ up to 13 degrees off the model's forward axis, toward a crosshair at the
 centre of a flat screen; the hold turns them onto the hand's aim.
 ================
 */
-void rvWeapon::GetVRHold( idVec3 &barrel, idVec3 &grip ) const {
+void rvWeapon::GetVRHold( idVec3 &barrel, idVec3 &grip, bool leftHand ) const {
 	// unmeasured: straight ahead, held where the stock models put the right hand
 	barrel.Set( 1.0f, 0.0f, 0.0f );
 	grip.Set( 13.0f, -5.0f, -5.0f );
@@ -1418,6 +1524,11 @@ void rvWeapon::GetVRHold( idVec3 &barrel, idVec3 &grip ) const {
 		vrHoldKnown = true;
 		vrHoldBarrel = barrel;
 		vrHoldGrip = grip;
+		vrHoldGripLeft = idVec3( grip.x, -grip.y, grip.z );
+		vrHoldMuzzle = vec3_origin;
+		vrArmsMirrorable = false;
+		vrArmsValid = false;
+		vrArmSurfaces = 0;
 		const idRenderModel *model = viewAnimator->ModelHandle();
 		const int idleAnim = viewAnimator->GetAnim( "idle" );
 		const idAnim *idle = idleAnim ? viewAnimator->GetAnim( idleAnim ) : NULL;
@@ -1432,11 +1543,60 @@ void rvWeapon::GetVRHold( idVec3 &barrel, idVec3 &grip ) const {
 			gameEdit->ANIM_CreateAnimFrame( model, md5, numJoints, joints, 0,
 				viewAnimator->ModelDef()->GetVisualOffset(), viewAnimator->RemoveOrigin() );
 			vrHoldGrip = ( joints[ wrist ].ToVec3() + joints[ knuckle ].ToVec3() ) * 0.5f;
+			vrHoldWristOrigin = joints[ wrist ].ToVec3();
+			vrHoldWristAxis = joints[ wrist ].ToMat3();
+			// The arms every stock view model carries: the left forearm hangs from
+			// its elbow end ("lft_shldr") by a joint halfway ("lft_elbo"); the right
+			// is its mirror image on "rt_elbo" alone, its joints' first axis reversed.
+			const jointHandle_t leftWrist = viewAnimator->GetJointHandle( "lft_wrst" );
+			const jointHandle_t leftForearm = viewAnimator->GetJointHandle( "lft_elbo" );
+			const jointHandle_t leftElbow = viewAnimator->GetJointHandle( "lft_shldr" );
+			const jointHandle_t rightForearm = viewAnimator->GetJointHandle( "rt_elbo" );
+			const int *parents = viewAnimator->ModelDef()->JointParents();
+			const idJointQuat *pose = model->GetDefaultPose();
+			if ( pose != NULL && parents != NULL && leftWrist != INVALID_JOINT && leftForearm != INVALID_JOINT && leftElbow != INVALID_JOINT
+					&& rightForearm != INVALID_JOINT && parents[ leftForearm ] == leftElbow ) {
+				// The model's rest pose in its own space. Some guns hang the left wrist
+				// on the gun itself and let the forearm follow it, so nothing is read
+				// from one arm joint's place under another.
+				idMat3 restAxis[ 3 ];
+				idVec3 restOrigin[ 3 ];
+				const int restJoints[ 3 ] = { leftForearm, leftElbow, leftWrist };
+				for ( int i = 0; i < 3; i++ ) {
+					restAxis[ i ] = pose[ restJoints[ i ] ].q.ToMat3();
+					restOrigin[ i ] = pose[ restJoints[ i ] ].t;
+					for ( int parent = parents[ restJoints[ i ] ]; parent >= 0; parent = parents[ parent ] ) {
+						const idMat3 parentAxis = pose[ parent ].q.ToMat3();
+						restOrigin[ i ] = pose[ parent ].t + restOrigin[ i ] * parentAxis;
+						restAxis[ i ] = restAxis[ i ] * parentAxis;
+					}
+				}
+				const idMat3 fromForearm = restAxis[ 0 ].Transpose();
+				vrArms[ 0 ].wrist = leftWrist;
+				vrArms[ 0 ].forearm = leftForearm;
+				vrArms[ 0 ].elbow = leftElbow;
+				vrArms[ 0 ].elbowAxisLocal = restAxis[ 1 ] * fromForearm;
+				vrArms[ 0 ].elbowLocal = ( restOrigin[ 1 ] - restOrigin[ 0 ] ) * fromForearm;
+				vrArms[ 0 ].length = ( restOrigin[ 2 ] - restOrigin[ 1 ] ).Length();
+				vrArms[ 1 ] = vrArms[ 0 ];
+				vrArms[ 1 ].wrist = wrist;
+				vrArms[ 1 ].forearm = rightForearm;
+				vrArms[ 1 ].elbow = INVALID_JOINT;
+				vrArms[ 1 ].elbowLocal.x = -vrArms[ 0 ].elbowLocal.x;
+				vrArmsValid = true;
+			}
+			vrArmSurfaces = model->GetSurfaceMask( "models/characters/marine/inview_arms" )
+				| model->GetSurfaceMask( "models/characters/marine/inview_arms_strogg" );
 			if ( flashJointView != INVALID_JOINT && flashJointView < numJoints ) {
 				idVec3 forward = joints[ flashJointView ].ToMat3()[ 0 ];
 				// a flash joint turned well away from the model's forward axis is no barrel
 				if ( forward.Normalize() > 0.0f && forward.x > 0.8f ) {
 					vrHoldBarrel = forward;
+					// held in the left hand, the arms are mirrored across the
+					// upright plane along the barrel, and so is the grip
+					vrHoldMuzzle = joints[ flashJointView ].ToVec3();
+					vrHoldGripLeft = VRBody_MirrorPoint( vrHoldGrip, vrHoldMuzzle, VRBody_BarrelNormal( vrHoldBarrel ) );
+					vrArmsMirrorable = vrArmsValid && vrArmSurfaces != 0;
 				}
 			}
 		}
@@ -1444,7 +1604,172 @@ void rvWeapon::GetVRHold( idVec3 &barrel, idVec3 &grip ) const {
 			vrHoldBarrel.ToString( 3 ), vrHoldGrip.ToString( 1 ) );
 	}
 	barrel = vrHoldBarrel;
-	grip = vrHoldGrip;
+	grip = leftHand && vrArmsMirrorable ? vrHoldGripLeft : vrHoldGrip;
+}
+
+/*
+================
+rvWeapon::VROffHandBusy
+
+openQ4 VR: the support hand has work on the gun that the animation shows: a
+reload, drawing the gun or putting it away. It then stays where the animation
+puts it instead of following its controller.
+================
+*/
+bool rvWeapon::VROffHandBusy( void ) const {
+	return status != WP_READY && status != WP_OUTOFAMMO;
+}
+
+/*
+================
+rvWeapon::GetVRArmsMirror
+
+openQ4 VR: held in the left hand, the view model's arms are drawn mirrored
+across the upright plane along the gun's barrel, through its muzzle, as the
+hold measured them (GetVRHold). origin and axis come in as the view model's
+placement and leave as the arms' mirrored one; armSurfaces gains the arm
+surfaces. False, leaving them as they are, for a right-handed hold or a model
+that cannot be mirrored.
+================
+*/
+bool rvWeapon::GetVRArmsMirror( idVec3 &origin, idMat3 &axis, int &armSurfaces ) const {
+	if ( owner == NULL || viewAnimator == NULL ) {
+		return false;
+	}
+	vrFrameState_t frame;
+	float trackingYaw;
+	// only a gun in the hand is held by the mirrored grip (GetVRWeaponTransform)
+	if ( !owner->GetVRView( frame, trackingYaw ) || frame.aimMode != VR_AIM_HAND || frame.weaponHand != VR_HAND_LEFT ) {
+		return false;
+	}
+	idVec3 barrel;
+	idVec3 grip;
+	GetVRHold( barrel, grip );
+	if ( !vrArmsMirrorable ) {
+		return false;
+	}
+	VRBody_MirrorPlacement( origin, axis, vrHoldMuzzle, VRBody_BarrelNormal( vrHoldBarrel ), origin, axis );
+	armSurfaces = vrArmSurfaces;
+	return true;
+}
+
+/*
+================
+rvWeapon::PoseVRArms
+
+openQ4 VR: this draw's view model joints with its arms meeting the body the
+headset shows (vr_body, VRBody.h). The weapon hand stays on the grip as
+animated; its forearm swings to the body's elbow. The support hand follows
+the other controller, held the way the weapon hand holds its own, and
+returns to the gun for the two-handed grip and for whatever the animation
+has it do. joints are the model's joints for this draw and origin and axis
+where it is drawn.
+
+Returns the joints to draw, or NULL to draw the model as it is; hideSurfaces
+gains the arm surfaces when the body's own arms take their place.
+================
+*/
+const idJointMat *rvWeapon::PoseVRArms( const idJointMat *joints, int numJoints, const idVec3 &origin, const idMat3 &axis, int &hideSurfaces ) {
+	if ( owner == NULL || joints == NULL || viewAnimator == NULL || !owner->VRBodyHasArms() ) {
+		return NULL;
+	}
+	vrFrameState_t frame;
+	float trackingYaw;
+	if ( !owner->GetVRView( frame, trackingYaw ) ) {
+		return NULL;
+	}
+	// the hold measures the arms with it
+	idVec3 barrel;
+	idVec3 grip;
+	GetVRHold( barrel, grip );
+	const int weaponHand = frame.weaponHand == VR_HAND_LEFT ? VR_HAND_LEFT : VR_HAND_RIGHT;
+	const int offHand = weaponHand == VR_HAND_LEFT ? VR_HAND_RIGHT : VR_HAND_LEFT;
+	// The view model's arms are a right hand on the grip and a left hand in
+	// support. Held in the left hand they are drawn mirrored (GetVRArmsMirror:
+	// origin and axis are then the mirrored placement), the right hand on the
+	// grip becoming a left one; a model that cannot be mirrored leaves the
+	// body's own arms to reach the controllers.
+	const bool mirrored = weaponHand != VR_HAND_RIGHT;
+	if ( mirrored && !vrArmsMirrorable ) {
+		hideSurfaces |= vrArmSurfaces;
+		return NULL;
+	}
+	if ( !vrArmsValid || numJoints != viewAnimator->NumJoints() ) {
+		return NULL;
+	}
+	if ( vrArmJoints == NULL || vrArmJointCount != numJoints ) {
+		if ( vrArmJoints != NULL ) {
+			Mem_Free16( vrArmJoints );
+		}
+		vrArmJoints = ( idJointMat * )Mem_Alloc16( numJoints * sizeof( vrArmJoints[0] ), MA_ANIM );
+		vrArmJointCount = numJoints;
+	}
+	memcpy( vrArmJoints, joints, numJoints * sizeof( vrArmJoints[0] ) );
+	const idMat3 toModel = axis.Transpose();
+	const int *parents = viewAnimator->ModelDef()->JointParents();
+
+	// the weapon hand
+	{
+		const vrViewArm_t &arm = vrArms[ 1 ];
+		idVec3 elbow;
+		if ( owner->SolveVRViewArm( weaponHand, origin + vrArmJoints[ arm.wrist ].ToVec3() * axis, arm.length, elbow ) ) {
+			VRBody_AimViewArm( arm, ( elbow - origin ) * toModel, vrArmJoints );
+		}
+	}
+
+	// the support hand: on the gun, or with its controller
+	{
+		const vrViewArm_t &arm = vrArms[ 0 ];
+		idVec3 palm;
+		idMat3 aimAxis;
+		const bool tracked = owner->GetVRHandPose( offHand, palm, aimAxis );
+		if ( mirrored ) {
+			// Mirrored, the model's left hand supports with the right
+			// controller: its mirror image, a left controller in the arms' own
+			// (mirrored) space.
+			aimAxis[ 1 ] = -aimAxis[ 1 ];
+		}
+		const int now = Sys_Milliseconds();
+		const float seconds = vrOffHandTime > 0 ? idMath::ClampFloat( 0.0f, 0.1f, ( now - vrOffHandTime ) * 0.001f ) : 0.0f;
+		vrOffHandTime = now;
+		const float target = ( tracked && !frame.twoHanded && !VROffHandBusy() ) ? 1.0f : 0.0f;
+		vrOffHandFree += idMath::ClampFloat( -seconds * 6.0f, seconds * 6.0f, target - vrOffHandFree );
+		const float blend = vrOffHandFree * vrOffHandFree * ( 3.0f - 2.0f * vrOffHandFree );
+		if ( tracked && blend > 0.0f ) {
+			// The weapon hand's wrist against its own controller in the hold,
+			// mirrored left for right: the model turns onto the controller's
+			// axes by the turn that lays the barrel along the aim, and the left
+			// arm's joints are the right arm's with their first axis reversed.
+			const idMat3 toController = VRBody_Swing( barrel, idVec3( 1.0f, 0.0f, 0.0f ) );
+			idVec3 held = ( vrHoldWristOrigin - grip ) * toController;
+			idMat3 heldAxis = vrHoldWristAxis * toController;
+			held.y = -held.y;
+			for ( int i = 0; i < 3; i++ ) {
+				heldAxis[i].y = -heldAxis[i].y;
+			}
+			heldAxis[0] = -heldAxis[0];
+			const idVec3 freeOrigin = ( palm + held * aimAxis - origin ) * toModel;
+			const idMat3 freeAxis = heldAxis * aimAxis * toModel;
+
+			const idVec3 animatedOrigin = vrArmJoints[ arm.wrist ].ToVec3();
+			const idMat3 animatedAxis = vrArmJoints[ arm.wrist ].ToMat3();
+			idQuat turned;
+			turned.Slerp( animatedAxis.ToQuat(), freeAxis.ToQuat(), blend );
+			const idMat3 turn = animatedAxis.Transpose() * turned.ToMat3();
+			const idVec3 moved = animatedOrigin + ( freeOrigin - animatedOrigin ) * blend;
+			for ( int i = 0; i < numJoints; i++ ) {
+				if ( i == arm.wrist || i == arm.forearm || i == arm.elbow || VRBody_IsDescendant( parents, i, arm.wrist ) ) {
+					const idJointMat before = vrArmJoints[ i ];
+					VRBody_Carry( vrArmJoints[ i ], before, turn, animatedOrigin, moved );
+				}
+			}
+		}
+		idVec3 elbow;
+		if ( owner->SolveVRViewArm( offHand, origin + vrArmJoints[ arm.wrist ].ToVec3() * axis, arm.length, elbow ) ) {
+			VRBody_AimViewArm( arm, ( elbow - origin ) * toModel, vrArmJoints );
+		}
+	}
+	return vrArmJoints;
 }
 
 /*
@@ -1496,16 +1821,14 @@ void rvWeapon::UpdatePresentationEffects( void ) {
 	// its tracked placement.
 	idVec3 vrOrigin;
 	idMat3 vrAxis;
-	if ( owner->GetVRWeaponTransform( vrOrigin, vrAxis, true ) ) {
-		return;
-	}
+	const bool vrHeld = owner->GetVRWeaponTransform( vrOrigin, vrAxis, true );
 	idVec3 origin;
 	idMat3 axis;
-	if ( GetGlobalJointTransform( true, flashJointView, origin, axis ) ) {
+	if ( !vrHeld && GetGlobalJointTransform( true, flashJointView, origin, axis ) ) {
 		weaponPresentation.MoveViewCharge( origin );
 	}
 
-	if ( lightHandles[ WPLIGHT_MUZZLEFLASH ] != -1 ) {
+	if ( !vrHeld && lightHandles[ WPLIGHT_MUZZLEFLASH ] != -1 ) {
 		idVec3 eyeOrigin;
 		idMat3 eyeAxis;
 		GetPresentationEye( eyeOrigin, eyeAxis );
@@ -1593,8 +1916,12 @@ void rvWeapon::Think ( void ) {
 		playerViewOrigin = owner->firstPersonViewOrigin;
 		playerViewAxis = owner->firstPersonViewAxis;
 		// openQ4 VR: shots leave the tracked weapon hand along its aim, which
-		// the usercmd angles already carry
-		owner->GetVRAimOrigin( playerViewOrigin );
+		// the usercmd angles already carry. Aimed by the head, they leave the
+		// tracked head, where the crosshair is drawn from: from the body's own
+		// eye a shot over cover the player had ducked behind hit the cover.
+		if ( !owner->GetVRAimOrigin( playerViewOrigin ) ) {
+			owner->GetVRHeadOrigin( playerViewOrigin );
+		}
 		CalculateViewModelTransform( playerViewOrigin, playerViewAxis, viewModelOrigin, viewModelAxis );
 		owner->GetVRWeaponTransform( viewModelOrigin, viewModelAxis, false );
 		UpdatePresentationViewModelState( playerViewOrigin, playerViewAxis, viewModelOrigin, viewModelAxis );
@@ -2809,22 +3136,24 @@ void rvWeapon::UpdateFlashlight ( void ) {
 
 	renderLight_t& light	  = lights[WPLIGHT_FLASHLIGHT];
 	renderLight_t& lightWorld = lights[WPLIGHT_FLASHLIGHT_WORLD];
-	trace_t	tr;
 
 	// the flash has an explicit joint for locating it
 	GetGlobalJointTransform( true, flashlightJointView, light.origin, light.axis, flashlightViewOffset );
 	const idVec3 jointOrigin = light.origin;
 
-	// if the desired point is inside or very close to a wall, back it up until it is clear
-	gameLocal.TracePoint( owner, tr, light.origin - playerViewAxis[0] * 8.0f, light.origin, MASK_SHOT_BOUNDINGBOX, owner );
-
-	// be at least 8 units away from a solid
-	light.origin = tr.endpos - (tr.fraction < 1.0f ? (playerViewAxis[0] * 8) : vec3_origin);
+	// openQ4: be at least 8 units in front of a solid, and never past one. Retail
+	// only looked 8 units back from the joint along the view, so a gun held into
+	// a wall, or a thin door or panel beside it, put the light behind the
+	// surface: the far side lit up and the wall in front stayed dark. Trace from
+	// the eye instead, which the player's bounds keep clear of walls.
+	light.origin = rvKeepCarriedLightOnHolderSide( owner, playerViewOrigin, jointOrigin, light.axis[0], 8.0f, MASK_SHOT_BOUNDINGBOX );
 	presentationFlashlightBackoff = light.origin - jointOrigin;
 
-	// put the world muzzle flash on the end of the joint, no matter what
+	// put the world flashlight on the end of the world joint, kept on the same
+	// side of the wall as the player's eye
 	if ( flashlightJointWorld != INVALID_JOINT ) {
 		GetGlobalJointTransform( false, flashlightJointWorld, lightWorld.origin, lightWorld.axis );
+		lightWorld.origin = rvKeepCarriedLightOnHolderSide( owner, playerViewOrigin, lightWorld.origin, lightWorld.axis[0], 8.0f, MASK_SHOT_BOUNDINGBOX );
 	} else {
 		lightWorld.origin = playerViewOrigin + playerViewAxis[0] * 20.0f;
 		lightWorld.axis = playerViewAxis;
@@ -2861,7 +3190,9 @@ void rvWeapon::MuzzleFlash ( void ) {
 		if ( !GetGlobalJointTransform( false, flashJointWorld, classicOrigin, classicAxis ) ) {
 			classicOrigin = playerViewOrigin + playerViewAxis[0] * 16.0f;
 		}
-		G_ClassicMuzzleFlash( spawnArgs, classicOrigin );
+		const bool classicShadows = MuzzleFlashCastsShadows();
+		G_ClassicMuzzleFlash( spawnArgs, classicOrigin,
+			classicShadows ? ( WPLIGHT_MUZZLEFLASH + 1 ) * 100 + owner->entityNumber : 0, classicShadows );
 	}
 // openQ4 END
 
@@ -2873,11 +3204,11 @@ void rvWeapon::MuzzleFlash ( void ) {
 		// these will be different each fire
 		light.shaderParms[ SHADERPARM_TIMEOFFSET ]	= -MS2SEC( gameLocal.time );
 		light.shaderParms[ SHADERPARM_DIVERSITY ]	= viewModel->GetRenderEntity()->shaderParms[ SHADERPARM_DIVERSITY ];
-		light.noShadows = true;
+		light.noShadows = !MuzzleFlashCastsShadows();
 
 		lightWorld.shaderParms[ SHADERPARM_TIMEOFFSET ]	= -MS2SEC( gameLocal.time );
 		lightWorld.shaderParms[ SHADERPARM_DIVERSITY ]	= viewModel->GetRenderEntity()->shaderParms[ SHADERPARM_DIVERSITY ];
-		lightWorld.noShadows = true;
+		lightWorld.noShadows = light.noShadows;
 
 		// the light will be removed at this time
 		muzzleFlashEnd = gameLocal.time + muzzleFlashTime;
@@ -3454,6 +3785,17 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 	}
 
 	GetAttackMuzzle( muzzleOrigin, muzzleAxis );
+	// openQ4 VR: a gun in the hand has its muzzle ahead of the hand, which
+	// may be right up against a wall: a shot from there started on the far
+	// side. The muzzle stays short of whatever lies between it and the hand,
+	// as GetVRAimOrigin keeps the hand short of what lies between it and the eye.
+	if ( owner->IsVRHandAiming() ) {
+		trace_t clearance;
+		gameLocal.TracePoint( owner, clearance, playerViewOrigin, muzzleOrigin, MASK_SHOT_RENDERMODEL, owner );
+		if ( clearance.fraction < 1.0f ) {
+			muzzleOrigin = playerViewOrigin + ( clearance.endpos - playerViewOrigin ) * 0.9f;
+		}
+	}
 
 	// add some to the kick time, incrementally moving repeat firing weapons back
 	if ( kick_endtime < gameLocal.realClientTime ) {
@@ -3638,6 +3980,13 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 //RAVEN END
 			else {
 				start = ownerBounds.GetCenter();
+			}
+			// openQ4 VR: the way to the muzzle is cleared from the body's box, on
+			// the line of the shot, which assumes a muzzle at the eye inside it. A
+			// gun in the hand is anywhere about the body, often outside the box; its
+			// way is cleared from the hand, which is clear of the eye.
+			if ( owner->IsVRHandAiming() ) {
+				start = playerViewOrigin;
 			}
 // RAVEN BEGIN
 // ddynerman: multiple clip worlds

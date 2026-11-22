@@ -542,6 +542,10 @@ void rvGameState::Run( void ) {
 			}
 
 			if ( nextState == INACTIVE ) {
+				// openQ4 MP-18: a shutdown that waited for this match stops the server here
+				if ( gameLocal.RunServerShutdown( true ) ) {
+					return;
+				}
 				// game rotation, new map, gametype etc.
 				// only cycle in tourney if tourneylimit is higher than the specified value
 				if( gameLocal.gameType != GAME_TOURNEY || ((rvTourneyGameState*)this)->GetTourneyCount() >= gameLocal.serverInfo.GetInt( "si_tourneyLimit" ) ) {
@@ -823,6 +827,9 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 				gameLocal.mpGame.OnMatchEnded();
 			}
 			statManager->EndGame();
+			// openQ4: the map database offers the end-of-match pick, if the
+			// server wants one, while the scoreboard is up
+			mpMapHost.ServerMatchEnded();
 
 			//statManager->DebugPrint();
 			nextState = INACTIVE;	// used to abort a game. cancel out any upcoming state change

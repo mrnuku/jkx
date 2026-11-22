@@ -153,6 +153,7 @@ const int MAX_SAVEGAME_ANIMATED_ANIMS					= 256;
 
 void gameError( const char *fmt, ... );
 void rvNormalizeProjectedRenderLight( renderLight_t &light, const char *ownerName, const char *lightName );
+idVec3 rvKeepCarriedLightOnHolderSide( const idEntity *holder, const idVec3 &eye, const idVec3 &desired, const idVec3 &forward, float clearance, int contentMask );
 void gameDebugLogDamage( const char *source, idEntity *victim, idEntity *inflictor, idEntity *attacker,
 	const idDict *damageDef, const char *damageDefName, const idVec3 &dir, float damageScale, int location,
 	int damage, int armorSave, int healthBefore, int healthAfter, int methodOfDeath );
@@ -346,6 +347,16 @@ ID_INLINE int PackEntitySpawnId( const int entitySpawnId, const int entityNumber
 	const unsigned int packed = ( static_cast<unsigned int>( entitySpawnId ) << GENTITYNUM_BITS ) |
 		static_cast<unsigned int>( entityNumber );
 	return static_cast<int>( packed );
+}
+
+// openQ4: the spawn count of a packed id. The id is a signed int and was shifted down
+// as one, so from spawn count 2^19 on - 524,288 entities since the map loaded, a few
+// hours of projectiles on a busy server that restarts its map without reloading it -
+// the sign came down with it and the result matched no slot: every idEntityPtr to a
+// newer entity read as invalid, on the server and its clients alike. A freed slot's -1
+// now matches no id either, so an id made up to name one no longer resolves.
+ID_INLINE int UnpackEntitySpawnId( const int packedId ) {
+	return static_cast<int>( static_cast<unsigned int>( packedId ) >> GENTITYNUM_BITS );
 }
 
 ID_INLINE int PackClientEntitySpawnId( const int entitySpawnId, const int entityNumber ) {
@@ -552,6 +563,9 @@ public:
 	bool					isMultiplayer;			// set if the game is run in multiplayer mode
 	bool					isServer;				// set if the game is run for a dedicated or listen server
 	bool					isClient;				// set if the game is run for a client
+// openQ4: physics mode committed at map load from g_enhancedPhysics; multiplayer
+// clients and demo playback take the server's si_enhancedPhysics instead
+	bool					enhancedPhysics;
 	bool					mpInteractionsGenerated; // true once interactions are generated after the first game frame
 													// discriminates between the RunFrame path and the ClientPrediction path
 													// NOTE: on a listen server, isClient is false
@@ -804,6 +818,8 @@ public:
 
 							// Initializes all map variables common to both save games and spawned games
 	void					LoadMap( const char *mapName, int randseed );
+							// openQ4: commits the physics mode for the map being loaded
+	void					LatchPhysicsMode( void );
 
 	void					LocalMapRestart( int instance = -1 );
 	void					MapRestart( int instance = -1 );
@@ -848,6 +864,8 @@ public:
 	void					RecordPresentationClockSample( void );
 	int						GetPresentationTimeMsec( void ) const;
 	int						GetPresentationAnimationTimeMsec( void ) const { return presentationAnimationTime; }
+	// True while this draw shows a single-player game stopped behind a menu.
+	bool					IsPresentationMenuPaused( void ) const { return presentationMenuPaused; }
 	bool					IsPresentationSceneActive( void ) const { return presentationClockSample >= 0.0f; }
 	void					NotePresentationGameplay( const char *what );
 	void					NotePresentationEffect( void );
@@ -1363,10 +1381,9 @@ public:
 	void					LoadBanList();
 	void					SaveBanList();
 	void					FlushBanList();
-	bool					IsPlayerBanned( const char *name );
 	bool					IsGuidBanned( const char *guid );
-	void					AddGuidToBanList( const char *guid );
 	void					RemoveGuidFromBanList( const char *guid );
+	void					AddGuidToBanList( const char *guid );
 	virtual void			RegisterClientGuid( int clientNum, const char *guid );
 
 	int						GetBanListCount();
@@ -1394,7 +1411,9 @@ private:
 // jmarshall end
 private:
 	char					clientGuids[ MAX_CLIENTS ][ CLIENT_GUID_LENGTH ];
-	idList<mpBanInfo_t>		banList;
+	// openQ4 MP-18: banlist.txt as the multiplayer module keeps it (../mpgame/mp/Moderation.h)
+	mpModBanList_t *		modBans;				// NULL until the list is first needed
+	idStrList				modBanKeptLines;		// lines of banlist.txt that are not bans this build reads
 	bool					banListLoaded;
 	bool					banListChanged;
 // RAVEN END
@@ -1691,7 +1710,7 @@ ID_INLINE bool idEntityPtr<type>::SetSpawnId( int id ) {
 	if ( id == spawnId ) {
 		return false;
 	}
-	if ( ( id >> GENTITYNUM_BITS ) == gameLocal.spawnIds[ id & ( ( 1 << GENTITYNUM_BITS ) - 1 ) ] ) {
+	if ( UnpackEntitySpawnId( id ) == gameLocal.spawnIds[ id & ( ( 1 << GENTITYNUM_BITS ) - 1 ) ] ) {
 		spawnId = id;
 		return true;
 	}
@@ -1700,13 +1719,13 @@ ID_INLINE bool idEntityPtr<type>::SetSpawnId( int id ) {
 
 template< class type >
 ID_INLINE bool idEntityPtr<type>::IsValid( void ) const {
-	return ( gameLocal.spawnIds[ spawnId & ( ( 1 << GENTITYNUM_BITS ) - 1 ) ] == ( spawnId >> GENTITYNUM_BITS ) );
+	return ( gameLocal.spawnIds[ spawnId & ( ( 1 << GENTITYNUM_BITS ) - 1 ) ] == UnpackEntitySpawnId( spawnId ) );
 }
 
 template< class type >
 ID_INLINE type *idEntityPtr<type>::GetEntity( void ) const {
 	int entityNum = spawnId & ( ( 1 << GENTITYNUM_BITS ) - 1 );
-	if ( gameLocal.spawnIds[ entityNum ] == ( spawnId >> GENTITYNUM_BITS ) ) {
+	if ( gameLocal.spawnIds[ entityNum ] == UnpackEntitySpawnId( spawnId ) ) {
 		return static_cast<type *>( gameLocal.entities[ entityNum ] );
 	}
 	return NULL;

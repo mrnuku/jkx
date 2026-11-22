@@ -2,8 +2,10 @@
 
 
 #include "Game_local.h"
-#include "../framework/BuildVersion.h"
+#include "framework/BuildVersion.h"
+#include "physics/PhysicsTelemetry.h"
 #include "awakening/MissionScripts.h"
+#include "awakening/ContentRepairs.h"
 
 // RAVEN BEGIN
 #include "../bse/BSEInterface.h"
@@ -96,6 +98,31 @@ static bool rvProjectedLightVecFinite( const idVec3 &value ) {
 static bool rvProjectedLightVecUsable( const idVec3 &value ) {
 	static const float VECTOR_EPSILON_SQR = 1.0e-6f;
 	return rvProjectedLightVecFinite( value ) && value.LengthSqr() > VECTOR_EPSILON_SQR;
+}
+
+/*
+================
+rvKeepCarriedLightOnHolderSide
+
+openQ4: a light carried on a gun (a flashlight) is placed at a joint that can
+reach through a wall the holder's eye is still in front of. A light placed past
+that wall lights the room behind it and leaves the wall in front dark. Trace
+from the eye to just past the desired origin along the beam: if anything is in
+the way, the light goes back along that line to `clearance` short of it, which
+also keeps it off a surface right in front of it. Never further back than the
+eye. One point trace.
+================
+*/
+idVec3 rvKeepCarriedLightOnHolderSide( const idEntity *holder, const idVec3 &eye, const idVec3 &desired, const idVec3 &forward, float clearance, int contentMask ) {
+	const idVec3 probe = desired + forward * clearance;
+	trace_t tr;
+	gameLocal.TracePoint( holder, tr, eye, probe, contentMask, holder );
+	if ( tr.fraction >= 1.0f ) {
+		return desired;
+	}
+	idVec3 dir = probe - eye;
+	const float length = dir.Normalize();
+	return eye + dir * Max( 0.0f, length * tr.fraction - clearance );
 }
 
 void rvNormalizeProjectedRenderLight( renderLight_t &light, const char *ownerName, const char *lightName ) {
@@ -734,6 +761,7 @@ void idGameLocal::Clear( void ) {
 	isMultiplayer = false;
 	isServer = false;
 	isClient = false;
+	enhancedPhysics = false;
 	mpInteractionsGenerated = false;
 	realClientTime = 0;
 	isNewFrame = true;
@@ -1015,6 +1043,7 @@ void idGameLocal::Init( void ) {
 // jnewquist: Tag scope and callees to track allocations using "new".
 	MEM_SCOPED_TAG(tag,MA_RENDER);
 // shouchard:  make sure ban list starts out in a known state
+	modBans = NULL;
 	banListLoaded = false;
 	banListChanged = false;
 	memset( clientGuids, 0, sizeof( clientGuids ) );
@@ -1804,6 +1833,19 @@ void idGameLocal::SetServerInfo( const idDict &_serverInfo ) {
 }
 
 /*
+===========
+idGameLocal::LatchPhysicsMode
+
+openQ4: the physics mode is fixed for the lifetime of a map, so a change to
+g_enhancedPhysics never switches solvers under bodies that are in motion.
+===========
+*/
+void idGameLocal::LatchPhysicsMode( void ) {
+	enhancedPhysics = g_enhancedPhysics.GetBool();
+	Printf( "physics: %s simulation\n", enhancedPhysics ? "enhanced" : "legacy" );
+}
+
+/*
 ============idGameLocal::LoadMap
 
 Initializes all map variables common to both save games and spawned games.
@@ -1839,6 +1881,9 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	// these can changed based upon sp / mp
 	mHz = common->GetUserCmdHz();
 	msec = common->GetUserCmdMSec();
+
+	// openQ4: commit the physics mode before any entity spawns
+	LatchPhysicsMode();
 
 	if ( !sameMap || ( mapFile && mapFile->NeedsReload() ) ) {
 		// load the .map file
@@ -2721,6 +2766,7 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 
 	// precache any media specified in the map
 	BeginMapMediaPrecache();
+	Awakening_PrecacheContentRepairs();
 	for ( i = 0; i < mapFile->GetNumEntities(); i++ ) {
 		idMapEntity *mapEnt = mapFile->GetEntity( i );
 
@@ -2728,6 +2774,7 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 			idDict mediaArgs = mapEnt->epairs;
 			Awakening_CorrectM05M06Entity( mediaArgs );
 			Awakening_CorrectLateMissionMedia( mediaArgs );
+			Awakening_CorrectEntitySounds( mediaArgs );
 			CacheDictionaryMedia( &mediaArgs );
 			const char *classname = mapEnt->epairs.GetString( "classname" );
 			if ( classname[0] != '\0' ) {
@@ -4455,6 +4502,8 @@ void idGameLocal::MenuFrame( void ) { }
 =========*/
 // RAVEN BEGIN
  gameReturn_t idGameLocal::RunFrame( const usercmd_t *clientCmds, int activeEditors, bool lastCatchupFrame, int serverGameFrame ) {
+	// openQ4: one physics telemetry sample per game frame (no-op unless physicsStats is recording)
+	OpenQ4Physics::GetTelemetry().FrameTick( framenum + 1 );
 	idEntity *	ent;
 	int			num;
 	float		ms;
@@ -5055,6 +5104,13 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		gameDebug.EndFrame( );
 		gameLogLocal.EndFrame( );
 
+		// openQ4: skipping a cinematic runs thousands of frames in this call
+		// (the settle frames of a level load among them); between two of them
+		// the loading screen keeps presenting.
+		if ( skipCinematic ) {
+			common->LoadingCheckpoint();
+		}
+
 	} while( ( inCinematic || ( time < cinematicStopTime ) ) && skipCinematic );
 
 	ret.syncNextGameFrame = skipCinematic;
@@ -5243,9 +5299,13 @@ void idGameLocal::PreparePlayerSceneForRender( idPlayer *player, bool menuPaused
 
 	RecordPresentationClockSample();
 
+	// openQ4 VR: the body the headset shows the player (vr_body) is posed with
+	// the view weapon, whose arms reach it
+	player->BeginVRBody();
 	if ( player->weaponViewModel.GetEntity() != NULL ) {
 		player->weaponViewModel->UpdatePresentationWeapon( player->CanShowWeaponViewmodel() );
 	}
+	player->FinishVRBody();
 }
 
 void idGameLocal::EndPresentationSceneForRender( void ) {
@@ -6297,8 +6357,12 @@ bool idGameLocal::CheatsOk( bool requirePlayer ) {
 void idGameLocal::RegisterEntity( idEntity *ent ) {
 	int spawn_entnum;
 
+	// openQ4: the count shares a packed id with the entity number, and reaching its
+	// 2^20 limit used to end the session. Start again above the numbers the map's own
+	// entities hold, which a map restart hands out afresh from INITIAL_SPAWN_COUNT; an
+	// id only has to tell apart the entities that have used one slot.
 	if ( spawnCount >= ( 1 << ( 32 - GENTITYNUM_BITS ) ) ) {
-		Error( "idGameLocal::RegisterEntity: spawn count overflow" );
+		spawnCount = MAX_GENTITIES;
 	}
 
 	firstFreeIndex = Max( minSpawnIndex, firstFreeIndex );
@@ -6314,8 +6378,9 @@ void idGameLocal::RegisterEntity( idEntity *ent ) {
 	} else {
 		assert( spawn_entnum < MAX_CLIENTS || spawn_entnum >= minSpawnIndex );
 		// openQ4: the number comes from spawn args, which a map or a script can
-		// set, and it indexes entities[] and spawnIds[] below
-		if ( spawn_entnum < 0 || spawn_entnum >= ENTITYNUM_NONE ) {
+		// set, and it indexes entities[] and spawnIds[] below. ENTITYNUM_NONE is
+		// a real slot: the offline demo viewer is spawned there (InitLocalClient)
+		if ( spawn_entnum < 0 || spawn_entnum >= MAX_GENTITIES ) {
 			Error( "idGameLocal::RegisterEntity: spawn_entnum %d out of range", spawn_entnum );
 		}
 	}
@@ -6794,6 +6859,9 @@ Parses textual entity definitions out of an entstring and spawns gentities.
 // ddynerman: multiple game instances
 #include "awakening/M01Cinematic.inl"
 #include "awakening/CampaignRepairs.inl"
+#include "awakening/ContentRepairs.inl"
+#include "awakening/M01Radio.inl"
+#include "awakening/M01Retch.inl"
 #include "awakening/MissionScripts.h"
 
 void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, unsigned short* entityNumOut, int* startSpawnCount ) {
@@ -6888,12 +6956,17 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 
 	// capture spawn count of start of map entities (after we've spawned in the physics ents)
 	const bool directAwakeningM01 = Awakening_PrepareM01Cinematic( mapFile );
+	const bool directAwakeningM01Radio = Awakening_PrepareM01Radio( mapFile );
+	const bool directAwakeningM01Retch = Awakening_PrepareM01Retch( mapFile );
 	const int awakeningChapter = Awakening_PrepareCampaignRepairs( mapFile );
+	Awakening_PrecacheContentRepairs();
 	if ( startSpawnCount ) {
 		(*startSpawnCount) = spawnCount;
 	}
 
 	for ( i = 1 ; i < numEntities ; i++ ) {
+		// openQ4: the loading screen keeps presenting between map entities.
+		common->LoadingCheckpoint();
 
 		if ( profileMapSpawn ) {
 			mapCopyTimer.Start();
@@ -6904,8 +6977,15 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 		if ( directAwakeningM01 ) {
 			Awakening_DirectM01Relay( args );
 		}
+		if ( directAwakeningM01Radio ) {
+			Awakening_DirectM01Radio( args );
+		}
+		if ( directAwakeningM01Retch ) {
+			Awakening_DirectM01Retch( args );
+		}
 		Awakening_DirectLateMissionEntity( args );
 		Awakening_CorrectLateMissionMedia( args );
+		Awakening_CorrectEntitySounds( args );
 		if ( profileMapSpawn ) {
 			mapCopyTimer.Stop();
 			mapDefLookupTimer.Start();
@@ -6927,6 +7007,7 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 		}
 		args.SetDefaults( &(entityDef->dict) );
 		Awakening_CorrectM05M06Entity( args );
+		Awakening_RestoreDialogueKeys( args );
 // RAVEN END
 		if ( profileMapSpawn ) {
 			mapDefaultsTimer.Stop();
@@ -6966,6 +7047,7 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 			idDict mediaArgs = mapEnt->epairs;
 			Awakening_CorrectM05M06Entity( mediaArgs );
 			Awakening_CorrectLateMissionMedia( mediaArgs );
+			Awakening_CorrectEntitySounds( mediaArgs );
 			CacheDictionaryMedia( &mediaArgs );
 			if ( profileMapSpawn ) {
 				mapMediaTimer.Stop();
@@ -10174,6 +10256,9 @@ rvClientEffect* idGameLocal::PlayEffect(
 		delete clientEffect;
 		return NULL;
 	}
+
+	// openQ4: an explosion effect nothing else lights gets a classic flash
+	G_ClassicEffectFlash( effect, origin, loop );
 
 	clientEffect->GetRenderEffect()->shaderParms[ SHADERPARM_RED ]		= effectTint[ 0 ];
 	clientEffect->GetRenderEffect()->shaderParms[ SHADERPARM_GREEN ]	= effectTint[ 1 ];

@@ -9,38 +9,42 @@ static const std::array<PerformancePreset,PerformancePresetCount> Presets{{
 	// The three bottom recipes are for hardware at and below the documented
 	// minimum (4 GiB RAM, a 1 GiB ARB2-class GPU). Lowering resolution alone left
 	// every rendering feature in place, so the two lowest also draw no shadows:
-	// no shadow volumes are built, submitted or filled.
+	// no shadow volumes are built, submitted or filled. They also skip the
+	// light-grid indirect pass, an openQ4 addition to retail lighting that costs a
+	// full-screen pass, a depth copy and the map's grid atlases in shared memory.
+	// Their 30 Hz cap also stands automatic temporal AA down (r_temporalAA 2):
+	// a 75% scene is stretched rather than reconstructed from history.
 	//
 	// Minimum is the floor: software and limited renderers, 2 GiB systems.
 	{ "minimum", 0, "low",
 		50, 0, 0, 30,
 		1, 512, 1, 1, 1, 1,
-		0, 512, 1, 0, 0, 0, 0, 0, 1, 8, 3,
-		0, 1, 24, 512, 1, 1, 0, 0, 2048, 4, 1, 4, 0, 1, 0 },
+		0, 512, 1, 0, 0, 0, 0, 0, 0, 8, 3,
+		0, 1, 24, 512, 1, 1, 0, 0, 2048, 4, 1, 4, 0, 1, 0, 1 },
 	// Low Power is the battery and small-board recipe: Raspberry Pi, low-memory
 	// phones and an explicit power request. No shadows, 30 Hz.
 	{ "lowpower", 0, "low",
 		75, 0, 0, 30,
 		1, 1024, 1, 1, 1, 1,
-		0, 512, 1, 0, 0, 0, 0, 0, 1, 8, 3,
-		0, 1, 32, 512, 1, 1, 0, 0, 2048, 4, 1, 4, 0, 1, 0 },
+		0, 512, 1, 0, 0, 0, 0, 0, 0, 8, 3,
+		0, 1, 32, 512, 1, 1, 0, 0, 2048, 4, 1, 4, 0, 1, 0, 1 },
 	// Low is the documented minimum PC: the original stencil shadows at 60 Hz,
 	// with Low Power's reduced scene and texture sizes.
 	{ "low", 0, "low",
 		75, 0, 0, 60,
 		2, 1024, 1, 1, 1, 1,
 		0, 512, 1, 0, 0, 0, 0, 0, 1, 8, 3,
-		0, 1, 32, 512, 1, 1, 0, 0, 2048, 4, 1, 4, 0, 1, 1 },
+		0, 1, 32, 512, 1, 1, 0, 0, 2048, 4, 1, 4, 0, 1, 1, 1 },
 	{ "performance", 1, "baseline",
 		85, 0, 1, 60,
 		2, 0, 0, 0, 1, 0,
 		0, 1024, 2, 0, 0, 0, 0, 0, 1, 16, 4,
-		0, 1, 40, 512, 5, 5, 0, 0, 2048, 8, 3, 8, 0, 1, 1 },
+		0, 1, 40, 512, 5, 5, 0, 0, 2048, 8, 3, 8, 0, 1, 1, 1 },
 	{ "balanced", 2, "baseline",
 		100, 2, 1, 120,
 		4, 0, 0, 0, 1, 0,
 		0, 1024, 0, 0, 0, 0, 0, 0, 1, 16, 4,
-		0, 1, 48, 512, 5, 5, 0, 0, 2048, 8, 3, 8, 0, 1, 1 },
+		0, 1, 48, 512, 5, 5, 0, 0, 2048, 8, 3, 8, 0, 1, 1, 1 },
 	// The three top recipes are built from measured feature costs to hold a
 	// refresh class on the reference machine (RTX 4060 Laptop, 2560x1440, both
 	// backends, every timed scene; docs/dev/performance-report.md section 11):
@@ -54,14 +58,17 @@ static const std::array<PerformancePreset,PerformancePresetCount> Presets{{
 		100, 0, 2, 144,
 		16, 0, 0, 0, 1, 0,
 		1, 1024, 0, 1, 1, 1, 0, 0, 1, 16, 4,
-		0, 1, 48, 512, 5, 5, 0, 0, 4096, 12, 5, 8, 0, 0, 1 },
+		0, 1, 48, 512, 5, 5, 0, 0, 4096, 12, 5, 8, 0, 0, 1, 1 },
 	// Quality shadow-maps every light class: 2048 projected maps with PCSS and
-	// 512 point cubes, with 2x MSAA under SMAA high.
+	// 512 point cubes, with 2x MSAA under SMAA high. Sunlight and distant
+	// sources are cascaded (spotlights keep one map): Quake 4 lights outdoor
+	// areas with a few huge lights, whose single map is ~25 world units a
+	// texel at the player and loses most near shadows outdoors.
 	{ "quality", 3, "modern",
 		100, 2, 2, 144,
 		16, 0, 0, 0, 1, 0,
 		1, 2048, 0, 1, 1, 1, 0, 0, 1, 32, 4,
-		0, 1, 48, 512, 9, 9, 2, 0, 4096, 20, 5, 8, 0, 1, 1 },
+		0, 1, 48, 512, 9, 9, 2, 0, 4096, 20, 5, 8, 1, 1, 1, 0 },
 	// image_usePrecompressedTextures stays at 1 here even though retail's top
 	// machine spec used 0. In openQ4 that cvar also gates user-supplied DDS
 	// replacement packs, so 0 silently discarded a player's high-resolution BC7
@@ -71,12 +78,13 @@ static const std::array<PerformancePreset,PerformancePresetCount> Presets{{
 	// Ultra is the best image that still holds 75 Hz: 4x MSAA under SMAA ultra,
 	// 4096 projected maps with 13-tap PCSS in an 8192 atlas, and 32 SSAO samples.
 	// Point cubes stay at 512 (larger cubes cost more than every other upgrade
-	// together), and cascades and motion blur are left to Maximum.
+	// together). Sunlight is cascaded as on Quality; spotlight cascades and
+	// motion blur are left to Maximum.
 	{ "ultra", 3, "high-end",
 		100, 4, 3, 240,
 		16, 0, 0, 0, 1, 0,
 		1, 4096, 0, 1, 1, 1, 0, 0, 1, 32, 4,
-		0, 1, 48, 512, 13, 9, 2, 0, 8192, 32, 5, 8, 0, 1, 1 },
+		0, 1, 48, 512, 13, 9, 2, 0, 8192, 32, 5, 8, 1, 1, 1, 0 },
 	// Maximum requests every supported quality maximum and carries no frame-rate
 	// target (FPS-02): it is the choice for players who want everything on.
 	// MSAA is 8 samples, the most the Vulkan renderer draws, so Maximum is one
@@ -88,7 +96,7 @@ static const std::array<PerformancePreset,PerformancePresetCount> Presets{{
 		100, 8, 3, 240,
 		16, 0, 0, 0, 1, 0,
 		1, 4096, 0, 1, 1, 1, 1, 0, 1, 32, 4,
-		0, 1, 48, 2048, 13, 13, 2, 1, 16384, 32, 5, 16, 1, 1, 1 }
+		0, 1, 48, 2048, 13, 13, 2, 1, 16384, 32, 5, 16, 1, 1, 1, 1 }
 }};
 static const std::array<const char*,PerformancePresetTargetCount> Targets{{
 	"com_performancePreset",
@@ -206,7 +214,7 @@ bool ExpandPerformancePreset(const PerformancePreset& preset,PerformancePresetAs
   {"image_picmip",0},
   {"r_shadowMapCSM",preset.shadowMapCSM},
   {"r_shadowMapCascadeCount",4},
-  {"r_shadowMapProjectedCSM",1},
+  {"r_shadowMapProjectedCSM",preset.shadowMapProjectedCSM},
   {"r_shadowMapCascadeStabilize",1},
   {"r_motionBlurObjectVectors",1},
   {"r_shadowMapHashedAlpha",1},
@@ -269,6 +277,12 @@ PerformancePresetDetection DetectPerformancePreset(const PerformancePresetSignal
  if(signals.raspberryPi&&tier>LowPower){tier=LowPower;result.reason=Reason::RaspberryPi;}
  if(signals.steamDeck&&tier>Performance){tier=Performance;result.reason=Reason::SteamDeck;}
  if(signals.mobile&&tier>Performance){tier=Performance;result.reason=Reason::Mobile;}
+ // An ARM board's GPU has no capacity signal and no name list that keeps up
+ // with new boards. RK3588's Mali-G610 is a mid-range phone GPU, the class
+ // phones already get Performance for, so every board gets the handheld ceiling.
+ // The Pi's own hint above is stricter; Apple and discrete GPUs are not boards.
+ const bool armBoard=PerformancePresetIsArmBoard(signals);
+ if(armBoard&&tier>Performance){tier=Performance;result.reason=Reason::ArmBoard;}
  // Reduce the recommendation for the actual drawable, independently of the
  // currently selected render scale. Never change window size or display mode.
  // Each resolution class above 1440p costs one tier, so an 8 GiB card is
@@ -293,7 +307,7 @@ PerformancePresetDetection DetectPerformancePreset(const PerformancePresetSignal
  // 120 Hz phone or a 90 Hz handheld stays at Performance's 60.
  result.maxFps=result.preset->maxFps;
  if(signals.displayRefreshHz>=PerformancePresetMinDisplayRefreshHz&&signals.displayRefreshHz<=PerformancePresetMaxDisplayRefreshHz){
-  const bool powerLimited=signals.explicitLowPower||signals.raspberryPi||signals.steamDeck||signals.mobile;
+  const bool powerLimited=signals.explicitLowPower||signals.raspberryPi||signals.steamDeck||signals.mobile||armBoard;
   if(!powerLimited||signals.displayRefreshHz<result.maxFps)result.maxFps=signals.displayRefreshHz;
  }
  result.postAA=(signals.postAAAvailable||signals.modernEffects)?result.preset->postAA:0;
@@ -369,14 +383,15 @@ template<typename Visit> int VisitFingerprintMachines(Visit&& visit) {
  common[2].gpuClass=RendererGpuClass::Integrated;common[2].systemRamMB=PerformancePresetMobileFlagshipRamMB+2048;
  common[2].drawableWidth=2400;common[2].drawableHeight=1080;
  for(auto& machine:common){machine.logicalCpus=8;machine.modernEffects=machine.postAAAvailable=true;}
- for(int flag=0;flag<6;++flag)for(const auto& machine:common)for(const int hertz:{0,90}){
+ for(int flag=0;flag<7;++flag)for(const auto& machine:common)for(const int hertz:{0,90}){
   auto signals=machine;signals.displayRefreshHz=hertz;
   switch(flag){
    case 0:signals.explicitLowPower=true;break;
    case 1:signals.raspberryPi=true;break;
    case 2:signals.steamDeck=true;break;
-   case 3:signals.arm64=true;break;
+   case 3:signals.arm64=signals.linuxHost=true;break; // An ARM board.
    case 4:signals.legacyRenderer=true;break;
+   case 5:signals.arm64=signals.linuxHost=signals.appleGpu=true;break; // Asahi Linux.
    default:signals.mobile=true;break;
   }
   visit(signals);++machines;

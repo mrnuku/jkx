@@ -109,6 +109,10 @@ private:
 	
 	friend		class rvWeapon;
 	rvWeapon*	weapon;
+
+	// openQ4 VR: the view model's arms drawn mirrored for a left-handed hold
+	int						vrArmsDefHandle;
+	void					FreeVRArmsDef				( void );
 };
 
 class rvWeapon : public idClass {
@@ -309,14 +313,24 @@ public:
 	void				GetCrosshairSignals			( crosshairSignals_t &signals ) const;
 	virtual void		GetCrosshairDetail			( crosshairSignals_t &signals ) const { }
 	int					GetFirstPersonShadowSuppressLightId( void ) const;
+	// openQ4: whether this weapon's muzzle flashes cast shadows (g_dynamicLightShadows)
+	bool				MuzzleFlashCastsShadows( void ) const;
 
 	idMat3				ForeshortenAxis				( const idMat3& axis ) const;
 	// openQ4 VR: the muzzle where this frame draws the view model at the
 	// weapon hand. False outside hand aim or without a flash joint.
 	bool				GetVRMuzzle					( idVec3 &origin ) const;
 	// openQ4 VR: how the view model holds its gun at true scale: the barrel's
-	// direction and the point the right hand grips, in model space.
-	void				GetVRHold					( idVec3 &barrel, idVec3 &grip ) const;
+	// direction and the point the right hand grips, in model space; with
+	// leftHand, where the mirrored arms' hand grips it (GetVRArmsMirror).
+	void				GetVRHold					( idVec3 &barrel, idVec3 &grip, bool leftHand = false ) const;
+	// openQ4 VR: the mirrored placement of the view model's arms for a
+	// left-handed hold; false when the arms are drawn as modelled.
+	bool				GetVRArmsMirror				( idVec3 &origin, idMat3 &axis, int &armSurfaces ) const;
+	// openQ4 VR: this draw's view model joints with its arms meeting the
+	// body the headset shows (vr_body); NULL to draw the model as it is.
+	const idJointMat *	PoseVRArms					( const idJointMat *joints, int numJoints, const idVec3 &origin, const idMat3 &axis, int &hideSurfaces );
+	bool				VROffHandBusy				( void ) const;
 
 	void GetAttackMuzzle( idVec3 &origin, idMat3 &axis );
 	const idMat3 &GetAttackAimAxis( const idMat3 &muzzleAxis ) const;
@@ -488,6 +502,23 @@ protected:
 	mutable bool					vrHoldKnown;
 	mutable idVec3					vrHoldBarrel;
 	mutable idVec3					vrHoldGrip;
+	// openQ4 VR: the muzzle in the hold, where the mirrored left hand grips,
+	// and whether the arms can be mirrored (GetVRArmsMirror)
+	mutable idVec3					vrHoldMuzzle;
+	mutable idVec3					vrHoldGripLeft;
+	mutable bool					vrArmsMirrorable;
+	// openQ4 VR: the view model's own arms, measured with the hold (VRBody.h):
+	// the support hand's and the weapon hand's, the weapon hand's wrist in the
+	// hold, and the surfaces the arms are drawn by
+	mutable bool					vrArmsValid;
+	mutable vrViewArm_t				vrArms[ 2 ];
+	mutable idVec3					vrHoldWristOrigin;
+	mutable idMat3					vrHoldWristAxis;
+	mutable int						vrArmSurfaces;
+	idJointMat *					vrArmJoints;		// this draw's posed joints
+	int								vrArmJointCount;
+	float							vrOffHandFree;		// 0 on the gun as animated, 1 with its controller
+	int								vrOffHandTime;
 
 	rvStateThread					stateThread;
 	int								animDoneTime[ANIM_NumAnimChannels];

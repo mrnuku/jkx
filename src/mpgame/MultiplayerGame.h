@@ -16,9 +16,15 @@
 
 #include "mp/GameTypeIds.h"
 #include "mp/Buying.h"
+#include "mp/Modifiers.h"
 #include "mp/HitFeedback.h"
+#include "mp/HitSounds.h"
+#include "mp/Locations.h"
+#include "mp/TeamInfo.h"
+#include "mp/ItemTimers.h"
 #include "mp/ObjectiveMarkers.h"
 #include "mp/MvdMarkers.h"
+#include "mp/LiveEventStream.h"
 #include "../game/gamesys/HudLines.h"
 #include "mp/match/MatchRules.h"
 #include "mp/match/MatchSeries.h"
@@ -72,6 +78,10 @@ struct voteStruct_t {
 	int				m_buying;
 	int				m_teamBalance;
 	int				m_controlTime;
+	int				m_roundLimit;	// openQ4 MP-12 casual callvote fields
+	int				m_ruleset;
+	int				m_instagib;
+	int				m_overtime;
 	// restart is a flag only
 	// nextmap is a flag only but we don't technically support it (but doom had it so it's here)
 };
@@ -89,9 +99,24 @@ typedef enum {
 	VOTEFLAG_CAPTURELIMIT	= 0x0200,
 	VOTEFLAG_FRAGLIMIT		= 0x0400,
 	VOTEFLAG_CONTROLTIME	= 0x0800,
+	// openQ4 MP-12: the casual callvote surface. Payload-free flags act when
+	// the vote passes; the others carry one typed value.
+	VOTEFLAG_NEXTMAP		= 0x1000,
+	VOTEFLAG_ROUNDLIMIT		= 0x2000,
+	VOTEFLAG_RULESET		= 0x4000,
+	VOTEFLAG_INSTAGIB		= 0x8000,
+	VOTEFLAG_OVERTIME		= 0x10000,
+	VOTEFLAG_COINTOSS		= 0x20000,
+	VOTEFLAG_RANDOMMAP		= 0x40000,
+	VOTEFLAG_READYALL		= 0x80000,
+	// openQ4 MP-18: with VOTEFLAG_KICK, the vote silences the named player's text
+	// chat instead of removing them. It carries no payload of its own: the
+	// player and their identity are the kick field's, so every check on a kick
+	// target covers a mute target. Never valid without VOTEFLAG_KICK.
+	VOTEFLAG_MUTE			= 0x100000,
 } voteFlag_t;
 
-#define NUM_VOTES			12	// VOTEFLAG_CONTROLTIME is bit 11 and must participate in vote masking
+#define NUM_VOTES			21	// VOTEFLAG_MUTE is bit 20 and must participate in vote masking
 #define VOTEFLAG_ALL			( ( 1 << NUM_VOTES ) - 1 )
 #define MAX_PRINT_LEN 128
 
@@ -291,10 +316,14 @@ typedef struct mpChatLine_s {
 	short			fade;			// starts high and decreases, line is removed once reached 0
 } mpChatLine_t;
 
+// openQ4 MP-18: a ban as the menus read it. Quake 4 kept a GUID here that no
+// client sends; guid is now the banned range ("192.0.2.0/24").
+#include "mp/Moderation.h"
 typedef struct mpBanInfo_s {
-	idStr			name;
-	char			guid[ CLIENT_GUID_LENGTH ];
-//	unsigned char	ip[ 15 ];
+	char			name[ MP_MOD_NAME_BYTES ];
+	char			guid[ MP_MOD_RANGE_TEXT_BYTES ];
+	char			reason[ MP_MOD_REASON_BYTES ];
+	mpModTime_t		expires;		// 0 never
 } mpBanInfo_t;
 
 class idPhysics_Player;
@@ -374,6 +403,7 @@ public:
 
 // jshepard: selects a map at random that will run with the current game type
 	bool			PickMap( idStr gameType, bool checkOnly = false );
+	bool			PickRandomMap( const char *gameType, idStr &mapName ) const;
 	void			ClearVote( int clientNum = -1 );
 	void			ResetRconGuiStatus( void );
 
@@ -431,6 +461,11 @@ public:
 	// Resolve both current slot-generation bindings on every attempt.  This is
 	// the authoritative camera gate; recipient views are discovery data only.
 	bool			CanSpectatorFollow( int observerSlot, int targetSlot ) const;
+	// openQ4: the casual caster role (g_casterAccess). Returns the notice for the requester.
+	const char *	ServerRequestCasterRole( int clientNum, bool enabled );
+	bool			IsCasualCaster( int clientNum ) const { return clientNum >= 0 && clientNum < MAX_CLIENTS && casualCaster[ clientNum ]; }
+	// the team-vital rows the server disclosed to this client's accepted match view
+	int				GetClientTeamVitalCount( void ) const { return clientMatchViewValid ? clientMatchView.teamVitalCount : 0; }
 	// Placed, respawning major items report only authoritative lifecycle
 	// transitions.  The registry derives identity and recipient disclosure;
 	// item code never writes client UI or network state directly.
@@ -458,6 +493,15 @@ public:
 	void			ClientReceiveRefereeAuthChallenge( const idBitMsg &msg );
 	bool			SubmitMatchOperation( mpMatchOperationRequest_t &request );
 	bool			RequestRefereeAuthentication( const char *password );
+	// openQ4 (MP-18): admins log in with the server's second password through
+	// the same challenge and response; the grant belongs to the connection.
+	bool			RequestAdminAuthentication( const char *password );
+	bool			IsServerAdmin( int clientNum ) const {
+						return clientNum >= 0 && clientNum < MAX_CLIENTS && matchAdminConnection[ clientNum ] != 0 &&
+							matchAdminConnection[ clientNum ] == matchConnectionId[ clientNum ];
+					}
+	bool			AdminLoginAvailable( void ) const { return matchAdminCredentialIsReal; }
+	bool			ServerAdminLogout( int clientNum );
 
 
 	void			PrintMessageEvent( int to, msg_evt_t evt, int parm1 = -1, int parm2 = -1 );
@@ -481,6 +525,8 @@ public:
 	void			CenterPrint( int to, const char *strId, centerPrintParm_t type1, int parm1, bool persist = false );
 	void			CenterPrint( int to, const char *strId, centerPrintParm_t type1, int parm1, centerPrintParm_t type2, int parm2, bool persist = false );
 	void			CenterPrintTeam( int team, const char *strId, centerPrintParm_t type1 = CPARM_NONE, int parm1 = 0, bool persist = false );
+	// openQ4 MP-12: the client's HUD clock origin follows a frozen frame (Game_network.cpp)
+	void			RebaseClientPauseClock( int deltaMsec );
 	void			CenterPrintTeam( int team, const char *strId, centerPrintParm_t type1, int parm1, centerPrintParm_t type2, int parm2, bool persist = false );
 	void			ReceiveCenterPrint( const idBitMsg &msg );
 
@@ -495,6 +541,9 @@ public:
 	// authoritative ready state, set from the client's reliable ready message
 	void			ServerSetPlayerReady( int clientNum, bool ready );
 	bool			IsManagedMatch( void ) const;
+	// openQ4: the map database changed settings for the map about to load; a
+	// casual session imports its rules from them again when that map starts.
+	void			InvalidateCasualRulesImport( void );
 	bool			RotateManagedDuelQueue( int firstSlot, int secondSlot, int losingSlot );
 	void			RecordManagedDuelResult( mpMatchTransitionReason_t reason,
 						int forfeitingSide, mpParticipantId authorizer );
@@ -515,6 +564,10 @@ public:
 	static void		ForceReady_f( const idCmdArgs &args );
 	static void		SeriesBind_f( const idCmdArgs &args );
 	static void		Broadcaster_f( const idCmdArgs &args );
+	static void		Timeout_f( const idCmdArgs &args );
+	static void		TimeIn_f( const idCmdArgs &args );
+	static void		Pause_f( const idCmdArgs &args );
+	static bool		SubmitConsoleMatchOperation( mpMatchOperationRequest_t &request, const char *command );
 	static void		DropWeapon_f( const idCmdArgs &args );
 	static void		MessageMode_f( const idCmdArgs &args );
 	static void		VoiceChat_f( const idCmdArgs &args );
@@ -806,7 +859,40 @@ public:
 	// from another player kills, falls do no harm, and the map's pickups are
 	// not spawned. It is latched with the game type when a map loads or
 	// restarts, on every peer, so a match never changes rules half way.
-	bool			IsInstagib( void ) const { return instagib; }
+	bool			IsInstagib( void ) const { return HasModifier( MPMOD_INSTAGIB ); }
+	// The modifier layer (mp/Modifiers.h, roadmap MP-14). Instagib is one row
+	// of it; Quad Hog, Vampiric Damage, Weapons Frenzy and the single-weapon
+	// arenas are the others, and all of them are latched together.
+	bool			HasModifier( mpModifier_t modifier ) const { return ( modifiers.mask & MPModifierBit( modifier ) ) != 0; }
+	const mpModifierState_t &	Modifiers( void ) const { return modifiers; }
+	// The one weapon a fixed-loadout rule hands out (Instagib's railgun, a
+	// weapon arena's weapon), or NULL when players arm themselves.
+	const char *	FixedLoadoutWeapon( void ) const;
+	bool			HasFixedLoadout( void ) const { return FixedLoadoutWeapon() != NULL; }
+	// True when the latched rules leave this map pickup out. Runs at map
+	// populate on every peer, so it reads nothing but the latch.
+	bool			PickupInhibited( const char *classname ) const;
+	// A caller that has just written new rules queues the restart that
+	// latches them here, so CheckModifierChange does not queue a second one.
+	void			QueueRulesRestart( void );
+	// openQ4: a drop the server decides on while entities think (g_inactivity) runs
+	// from Run, outside the think loop: dropping a client deletes its player at once
+	void			QueueClientDrop( int clientNum, const char *reason );
+	void			RunQueuedClientDrops( void );
+	// the server is removing this client itself (a kick, an idle drop): not a lost connection
+	void			BeginServerDrop( int clientNum ) { if ( clientNum >= 0 && clientNum < MAX_CLIENTS ) { serverDropInFlight[ clientNum ] = true; } }
+	void			EndServerDrop( int clientNum ) { if ( clientNum >= 0 && clientNum < MAX_CLIENTS ) { serverDropInFlight[ clientNum ] = false; } }
+	bool			ServerDropInFlight( int clientNum ) const { return clientNum >= 0 && clientNum < MAX_CLIENTS && serverDropInFlight[ clientNum ]; }
+	// g_pauseOnDisconnect: the pause is held for this side's player to come back
+	bool			DisconnectPauseAdmits( const char *teamName ) const;
+	void			RulesRestartRefused( void ) { modifierRestartPending = false; }
+	bool			AnyMapPlaysGameType( const char *gameTypeName );
+	// Quad Hog: the client carrying the quad (-1 for none), and whether a
+	// frag scores under its rule.
+	int				QuadHogClient( void ) const { return quadHogClient; }
+	bool			QuadHogFragScores( idPlayer *killer, idPlayer *dead ) const;
+	// Vampiric Damage: an attacker drains the health a hit took.
+	void			ApplyVampiricDamage( idPlayer *attacker, idPlayer *victim, int damage, int healthBefore );
 	bool			ArenaCampaignLocksPlayers( void ) const;
 	bool			ArenaCampaignAllowsFreeLook( void ) const;
 	// The local view is an Arena presentation shot rather than gameplay: the
@@ -917,10 +1003,22 @@ public:
 	static const char*	teamNames[ TEAM_MAX ];
 
 private:
-	bool			instagib;				// si_instagib as latched by SetGameType
-	bool			instagibRestartPending;	// a restart is queued to apply a new si_instagib
-	bool			InstagibWanted( void ) const;
-	void			CheckInstagibChange( void );
+	mpModifierState_t	modifiers;			// the modifier switches as latched by SetGameType
+	bool			modifierRestartPending;	// a restart is queued to latch new modifier switches
+	bool			modifierPublishPending;	// si_modifiers changed and the server info has not been rescanned
+	void			ModifiersWanted( mpModifierState_t &state ) const;
+	void			LatchModifiers( void );
+	void			CheckModifierChange( void );
+
+	int				quadHogClient;			// who carries the quad, -1 for nobody
+	idEntityPtr<idEntity>	quadHogItem;	// the quad while it lies in the world
+	int				quadHogSpawnTime;		// when the next quad is due
+	int				quadHogLooseTime;		// when the quad in the world appeared
+	int				quadHogSpawnCount;		// quads spawned this map; names them openq4_quad_hog_<n>
+	void			ResetQuadHog( void );
+	void			RunQuadHog( void );
+	idEntity *		FindLooseQuad( void ) const;
+	bool			SpawnQuadHogItem( void );
 
 	static const char	*MPGuis[];
 	static const char	*ThrottleVars[];
@@ -960,6 +1058,10 @@ private:
 	mpProposalService matchProposals;
 	mpMatchOperationExecutor matchOperationExecutor;
 	mpRefereeAuthenticationService matchRefereeAuthentication;
+	// openQ4 (MP-18): the admin password's own verifier, challenges and lockout
+	mpRefereeAuthenticationService matchAdminAuthentication;
+	uint64_t		matchAdminConnection[ MAX_CLIENTS ];	// the connection that logged in, or 0
+	int				matchAdminRefusalNotice[ MAX_CLIENTS ];	// game time before which a refused login is not reported again
 	mpMatchEvidence	matchEvidence;
 	mpMatchEvidenceObserver matchEvidenceObserver;
 	mpEvidenceStorageWorkspace matchEvidenceWorkspace;
@@ -977,6 +1079,10 @@ private:
 	uint64_t		clientMatchScoreboardProjectedViewRevision;
 	mpMatchOperationResult_t clientMatchOperationResult;
 	bool			clientMatchOperationResultValid;
+	// openQ4 MP-12: the console command whose typed request awaits the
+	// server's answer; a refusal is printed where the command was typed
+	unsigned int	consoleMatchRequestId;
+	idStr			consoleMatchCommand;
 	mpMatchOperationRequest_t clientPendingMatchConfirmation;
 	bool			clientPendingMatchConfirmationValid;
 	uint64_t		matchViewRevision;
@@ -1009,6 +1115,10 @@ private:
 	uint64_t		nextMatchSessionId;
 	bool			matchRefereeCredentialInitialized;
 	bool			matchRefereeCredentialIsReal;
+	bool			matchAdminCredentialInitialized;
+	bool			matchAdminCredentialIsReal;
+	bool			matchAdminAuthenticationReady;
+	bool			pendingRefereePasswordIsAdmin;	// the pending password answers the admin challenge
 	char			pendingRefereePassword[ MP_REFEREE_AUTH_MAX_PASSWORD_BYTES + 1 ];
 	int			pendingRefereePasswordLength;
 	int			pendingRefereePasswordDeadline;
@@ -1117,7 +1227,18 @@ private:
 	void			MirrorCompetitiveRulesToLegacy( void );
 	void			SynchronizeMatchParticipant( int clientNum );
 	void			SynchronizeAllMatchParticipants( void );
+	// openQ4: slots whose broadcaster role came from their own caster request,
+	// so only those are withdrawn when the policy or their standing changes
+	bool			casualCaster[ MAX_CLIENTS ];
+	// openQ4: when each spectator may next be told their chat is limited to spectators
+	int				spectatorChatNoticeTime[ MAX_CLIENTS ];
+	bool			SetCasualCasterRole( int clientNum, bool enabled );
+	void			ReleaseBroadcasterOnJoin( int clientNum, mpParticipantId participant );
+	void			UpdateCasualCasters( void );
+	void			ProjectCasterVitals( idUserInterface *gui );
 	void			RebaseCompetitivePauseFrame( int deltaMsec );
+	void			AnnounceCasualPauseTransitions( void );
+	bool			BeginDisconnectPause( bool playingHuman, int side );
 	void			AdvanceMatchViewRevision( bool forceClockSample = false );
 	void			InitializeMatchItemTimingObservations( void );
 	bool			BuildMatchItemTimingIdentity( const idItem *item,
@@ -1154,6 +1275,9 @@ private:
 	bool			VoteRateLimitAccepted( int clientNum );
 	void			StampVoteRateLimit( int clientNum );
 	void			ResetVoteCooldownSlot( int clientNum );
+	bool			VoteLimitAccepted( int clientNum );
+	bool			VoteReadyAllAvailable( void ) const;
+	void			CasualVoteLines( const voteStruct_t &data, idStrList &lines ) const;
 	bool			HasRecoveredCompetitionReview( void ) const;
 	void			BuildMatchOperationContext( int clientNum,
 						mpMatchOperationOpcode_t opcode, bool enforceTransportCooldown,
@@ -1167,6 +1291,10 @@ private:
 						mpMatchOperationRequest_t &request,
 						mpOperationExecutionResult_t &execution );
 	bool			InitializeRefereeAuthentication( void );
+	bool			InitializeAdminAuthentication( void );
+	bool			ApplyAdminAuthentication( int clientNum,
+						const mpMatchOperationRequest_t &request,
+						mpOperationExecutionResult_t &execution );
 	bool			SendRefereeAuthChallenge( int clientNum,
 						const mpRefereeAuthChallenge &challenge );
 	bool			CompleteRefereeAuthChallenge( const mpRefereeAuthChallenge &challenge );
@@ -1315,10 +1443,14 @@ private:
 	// that differ from the server's. The map is drafted by its path; its
 	// choice lists the maps the drafted game type plays, and the kick choice
 	// the other players. The session's RETAINED_MP_VOTE_FIELDS and the
-	// document's rows follow this order.
+	// document's rows follow this order. The casual callvote fields (MP-12)
+	// follow the kick, so the Admin page's fields stay the ones before it:
+	// skipping to the next map, a random map, the round limit, the overtime
+	// period, the ruleset, Instagib, readying everyone and a coin toss.
 	enum retainedVoteField_t {
 		RVF_MAP, RVF_GAMETYPE, RVF_TIMELIMIT, RVF_FRAGLIMIT, RVF_CAPTURELIMIT, RVF_TOURNEYLIMIT, RVF_CONTROLTIME,
-		RVF_BALANCE, RVF_SHUFFLE, RVF_RESTART, RVF_BUYING, RVF_KICK, RVF_COUNT
+		RVF_BALANCE, RVF_SHUFFLE, RVF_RESTART, RVF_BUYING, RVF_KICK,
+		RVF_NEXTMAP, RVF_RANDOMMAP, RVF_ROUNDLIMIT, RVF_OVERTIME, RVF_RULESET, RVF_INSTAGIB, RVF_READYALL, RVF_COINTOSS, RVF_COUNT
 	};
 	static const int RETAINED_VOTE_MAPS = 128;
 	static const int RETAINED_VOTE_LINES = 6;
@@ -1471,6 +1603,17 @@ private:
 	// re-issuing on the frame after its own vote resolves
 	int				nextVoteAllowedTime[ MAX_CLIENTS ];
 	int				nextVoteRejectNoticeTime[ MAX_CLIENTS ];
+	int				votesCalledThisMap[ MAX_CLIENTS ];	// g_voteLimit: votes a connection started on this map
+	mpMatchPauseState_t	announcedPauseState;		// the pause state the casual centre print last described
+	int				disconnectPauseSide;		// g_pauseOnDisconnect: the side that lost a player
+	int				disconnectPauseHumans;		// playing humans left on that side when its pause began
+	int				disconnectPauseUsedMask;	// sides that have had their disconnect pause this match
+	int				queuedDropSpawnId[ MAX_CLIENTS ];	// the occupant a server drop is queued for, 0 for none
+	const char *	queuedDropReason[ MAX_CLIENTS ];
+	bool			serverDropInFlight[ MAX_CLIENTS ];
+	int				CountPlayingHumans( int team ) const;
+	void			CheckDisconnectPauseReturn( void );
+	bool			abortCheckAfterPause;		// run CheckAbortGame when that pause ends
 
 	idStr			localisedGametype;
 
@@ -1557,6 +1700,10 @@ private:
 	void			PublishRemasteredNameTags( idUserInterface *_mphud, idPlayer *localPlayer, bool freeCamera );
 	void			PublishRemasteredCompetitive( idUserInterface *_mphud, idPlayer *localPlayer, idPlayer *followed, int limit );
 	void			PublishRemasteredChat( idUserInterface *_mphud, int now );
+	// openQ4 (MP-15): crosshair ammunition, item timers and the time of day, in every layout
+	void			PublishClientOptions( idUserInterface *_mphud, idPlayer *localPlayer );
+	idUserInterface *clientOptionsGui;
+	int				clientOptionsTime;
 
 	// rcon buffer
 	idStr			rconHistory;
@@ -1580,6 +1727,13 @@ public:
 	// openQ4: live damage numbers for the local view.  Client side only, but
 	// a listen server host stages into the same slab.
 	rvDamageNumbers			damageNumbers;
+	// openQ4 (MP-15): landmark place names, team mates beyond the snapshot and
+	// the item timers the server admits this client to
+	rvMapLocations			locations;
+	rvTeamInfo				teamInfo;
+	rvItemTimers			itemTimers;
+	// si_forcedModels as last applied to the player models, -1 before the first look
+	int						cosmeticForcedModels;
 	rvObjectiveMarkers		objectiveMarkers;
 
 private:
@@ -1588,6 +1742,10 @@ private:
 
 	int				lastReadyToggleTime;
 	bool			pureReady;				// defaults to false, set to true once server game is running with pure checksums
+	// openQ4: typed match events for overlay tools (g_matchEventStream)
+	mpLiveEventStream liveEvents;
+	// openQ4 MP-18: the same events appended to a server's match log (g_matchLog)
+	mpLiveEventStream matchLog { mpLiveEventStream::MATCH_LOG };
 	// openQ4: match state last compared for MVD markers; primed while recording
 	mpMVDMarkerState mvdMarkerState;
 	bool			mvdMarkersPrimed;

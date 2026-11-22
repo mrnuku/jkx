@@ -309,6 +309,9 @@ idItem::idItem() {
 	pickedUpByClientNum = -1;
 	classicMegaHolder = NULL;
 	classicMegaRespawn = 0.0f;
+	presentedOrigin.Zero();
+	presentedAxis.Identity();
+	visualsPresented = false;
 }
 
 /*
@@ -580,14 +583,25 @@ void idItem::Think( void ) {
 		return;
 	}
 
-	if ( gameLocal.IsMultiplayer() && g_skipItemShadowsMP.GetBool() ) {
-		renderEntity.suppressShadowInViewID = gameLocal.localClientNum + 1;
-	} else {
-		renderEntity.suppressShadowInViewID = 0;
-	}
+	const int suppressShadowInViewID = ( gameLocal.IsMultiplayer() && g_skipItemShadowsMP.GetBool() ) ? gameLocal.localClientNum + 1 : 0;
+	const bool shadowChanged = renderEntity.suppressShadowInViewID != suppressShadowInViewID;
+	renderEntity.suppressShadowInViewID = suppressShadowInViewID;
 
 	if( !(simpleItem && pickedUp) ) {
-		UpdateVisuals();
+		// openQ4: an item whose model does not move (every item on a dedicated
+		// server, which draws no spin or bob) updated its model every tic all the
+		// same, which also threw away its PVS areas, and every client's snapshot
+		// then worked them out again for every item on the map. Update it when
+		// it moves; Hide, Show, a skin and a respawn update it themselves.
+		const idVec3 &origin = GetPhysics()->GetOrigin();
+		const idMat3 &axis = GetPhysics()->GetAxis();
+		const bool visualMoves = simpleItem || ( spin && !( gameLocal.isServer && !gameLocal.isListenServer ) );
+		if ( visualMoves || shadowChanged || !visualsPresented || origin != presentedOrigin || axis != presentedAxis ) {
+			UpdateVisuals();
+			presentedOrigin = origin;
+			presentedAxis = axis;
+			visualsPresented = true;
+		}
 		Present();
 	}
 }
@@ -1010,6 +1024,20 @@ bool idItem::Pickup( idPlayer *player ) {
 		}
 	}
 
+	// openQ4: the server's weapon respawn time, and Weapons Frenzy, which brings
+	// weapons and ammo back in a quarter of the time. Decided before the bots
+	// and the item timers hear about the pickup, so they see the real delay.
+	if ( gameLocal.isMultiplayer && respawn > 0.0f && !dropped ) {
+		const bool weaponItem = ( spawnArgs.FindKey( "weaponclass" ) != NULL );
+		const bool ammoItem = ( idStr::FindText( spawnArgs.GetString( "classname" ), "ammo_" ) == 0 );
+		if ( weaponItem && rvMPModifiers::WeaponRespawnSeconds() > 0.0f ) {
+			respawn = rvMPModifiers::WeaponRespawnSeconds();
+		}
+		if ( ( weaponItem || ammoItem ) && gameLocal.mpGame.HasModifier( MPMOD_FRENZY ) ) {
+			respawn = Min( respawn, Max( MP_FRENZY_RESPAWN_FLOOR, respawn * MP_FRENZY_RESPAWN_SCALE ) );
+		}
+	}
+
 	// openQ4: bots time the pickups they witness, the way a player does.
 	if ( gameLocal.isMultiplayer && gameLocal.isServer ) {
 		botManager.OnItemPickup( this, player, ( respawn && !dropped && !no_respawn ) ? respawn : 0.0f );
@@ -1021,6 +1049,8 @@ bool idItem::Pickup( idPlayer *player ) {
 		player->StartClassicMegaHealth();
 		classicMegaHolder = player;
 		classicMegaRespawn = respawn;
+		// openQ4 (MP-15): taken, and its timer waits with it
+		gameLocal.mpGame.itemTimers.OnHeld( this );
 		BecomeActive( TH_THINK );
 	} else if ( respawn && !dropped && !no_respawn ) {
 		const char *sfx = spawnArgs.GetString( "fx_Respawn" );

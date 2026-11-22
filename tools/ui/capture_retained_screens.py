@@ -443,6 +443,11 @@ SCENARIOS = {
         'openq4_retainedGui pending loading_detail Corporal', 'openq4_retainedGui pending loading_phase ASSETS',
         'openq4_retainedGui pending loading_count "412/1630"',
         'openq4_retainedGui state map_loading 0.62', 'waitMsec 600', 'screenshot "screenshots/loading.tga"',
+        # The framing entrance (section 14.17): present parks the framing past
+        # the view's edges, and frameIn scrolls it in.
+        'openq4_retainedGui event present', 'waitMsec 300', 'screenshot "screenshots/loading-parked.tga"',
+        'openq4_retainedGui event frameIn', 'waitMsec 60', 'screenshot "screenshots/loading-entrance.tga"',
+        'waitMsec 700', 'screenshot "screenshots/loading-seated.tga"',
         # Pending values commit with the next state operation.
         'openq4_retainedGui pending loading_phase "LOAD TIME"', 'openq4_retainedGui pending loading_count "12.4 s"',
         'openq4_retainedGui event FinishedLoading', 'openq4_retainedGui state map_loading 1', 'waitMsec 600',
@@ -902,9 +907,10 @@ SCENARIOS = {
     # The Create Server sub-page (FLOW-050), the default: CREATE SERVER on the
     # Multiplayer page goes deeper and the sub-page presents at 350 ms under
     # the MULTIPLAYER crumb, the game type's maps listed and the chosen one's
-    # levelshot shown. Choosing CTF lists its maps again, ADVANCED OPTIONS
-    # opens the popup's options (a password typed, the seeded ban list opened
-    # and one ban removed), and BACK climbs out onto CREATE SERVER.
+    # levelshot shown. Choosing CTF lists its maps again, the SERVER tab shows
+    # the server's settings (a password typed, the seeded ban list opened and
+    # one ban removed), RULES and MODIFIERS theirs, and BACK climbs out onto
+    # CREATE SERVER.
     'createserver': (None, [
         'waitMsec 4000',
         'openq4_retainedGui focus nav_multiplayer', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
@@ -918,7 +924,7 @@ SCENARIOS = {
         'openq4_retainedGui menu down 1', 'openq4_retainedGui menu down 0',
         'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 600', 'si_gameType', 'si_map',
         'screenshot "screenshots/createserver-ctf.tga"',
-        'openq4_retainedGui event advancedModalShow', 'waitMsec 500', 'openq4_retainedGui report',
+        'openq4_retainedGui event tab_server', 'waitMsec 500', 'openq4_retainedGui report',
         'screenshot "screenshots/createserver-advanced.tga"',
         # Use password unlocks Set password; a typed password shows as its
         # mask while editing and once the session has taken it.
@@ -937,14 +943,28 @@ SCENARIOS = {
         'screenshot "screenshots/createserver-banlist-removed.tga"',
         'openq4_retainedGui focus banModal_no', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 600',
         'openq4_retainedGui report',
-        # RULES: Instagib turned on sets si_instagib and dims Weapon Stay and
-        # buying, which have nothing to act on under it; turned off again after.
-        'openq4_retainedGui event advancedTab2', 'waitMsec 400', 'openq4_retainedGui focus "create-instagib"',
-        'screenshot "screenshots/createserver-rules.tga"',
+        # RULES, then MODIFIERS: Instagib turned on sets si_instagib and dims the
+        # rules it overrides (and, on RULES, Weapon Stay and buying, which have
+        # nothing to act on under it); turned off again after.
+        'openq4_retainedGui event tab_rules', 'waitMsec 400', 'screenshot "screenshots/createserver-rules.tga"',
+        'openq4_retainedGui event tab_modifiers', 'waitMsec 400', 'openq4_retainedGui focus "create-instagib"',
+        'screenshot "screenshots/createserver-modifiers.tga"',
         'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 400', 'si_instagib',
         'screenshot "screenshots/createserver-instagib.tga"',
         'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 300', 'si_instagib',
-        'openq4_retainedGui event advancedModalHide', 'waitMsec 600',
+        # Preset: Rocket Arena (the seventh choice) sets the arena, the powerups and the
+        # two percentages and names itself; Standard (the second) puts them all back.
+        'openq4_retainedGui focus "create-preset"', 'waitMsec 100', 'openq4_retainedGui choice open "create-preset"', 'waitMsec 400',
+        'screenshot "screenshots/createserver-presets.tga"',
+        'openq4_retainedGui menu down 1', 'openq4_retainedGui menu down 0', 'openq4_retainedGui menu down 1', 'openq4_retainedGui menu down 0', 'openq4_retainedGui menu down 1', 'openq4_retainedGui menu down 0', 'openq4_retainedGui menu down 1', 'openq4_retainedGui menu down 0', 'openq4_retainedGui menu down 1', 'openq4_retainedGui menu down 0', 'openq4_retainedGui menu down 1', 'openq4_retainedGui menu down 0', 
+        'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 600',
+        'si_preset', 'si_weaponArena', 'si_powerups', 'si_selfDamage', 'si_fallDamage', 'openq4_retainedGui report',
+        'screenshot "screenshots/createserver-rocketarena.tga"',
+        'openq4_retainedGui focus "create-preset"', 'waitMsec 100', 'openq4_retainedGui choice open "create-preset"', 'waitMsec 400',
+        'openq4_retainedGui menu home 1', 'openq4_retainedGui menu home 0', 'openq4_retainedGui menu down 1', 'openq4_retainedGui menu down 0', 
+        'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0', 'waitMsec 600',
+        'si_preset', 'si_weaponArena', 'si_powerups', 'si_selfDamage', 'si_fallDamage',
+        'openq4_retainedGui event tab_match', 'waitMsec 600',
         'openq4_retainedGui focus create_back', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 150', 'screenshot "screenshots/createserver-back.tga"', 'waitMsec 1200', 'openq4_retainedGui report',
         'screenshot "screenshots/createserver-returned.tga"',
@@ -1151,7 +1171,7 @@ SCENARIOS = {
     ]),
     # The retained GAME OPTIONS page (UI-01): the GAME OPTIONS button opens it
     # on GENERAL's first row; the HUD tab's custom crosshair turns on and steps
-    # to the next one; the gun position and a mouse row apply; the language
+    # to the next one; VIEW WEAPON's gun position applies; GENERAL's language
     # list switches to German, which reloads the language and the menus; Back
     # returns to the settings screen.
     'game': (None, [
@@ -1161,11 +1181,8 @@ SCENARIOS = {
         'g_crosshairCustom', 'openq4_retainedGui focus game_customcrosshair', *menu_step('accept'), *menu_step('down'),
         *menu_step('accept'), 'g_crosshairCustom', 'openq4_retainedGui focus game_crosshair', *menu_step('right'),
         'g_crosshairCustomFile', 'waitMsec 400', 'screenshot "screenshots/game-crosshair.tga"',
-        'openq4_retainedGui event tab_general', 'waitMsec 400',
+        'openq4_retainedGui event tab_viewweapon', 'waitMsec 400',
         'openq4_retainedGui focus game_gunposition', *menu_step('accept'), *menu_step('down'), *menu_step('accept'), 'g_gunY',
-        'openq4_retainedGui event tab_mouse', 'waitMsec 400',
-        'sensitivity', 'openq4_retainedGui focus game_msensitivity', *menu_step('right'), 'sensitivity',
-        'screenshot "screenshots/game-mouse.tga"',
         'openq4_retainedGui event tab_general', 'waitMsec 400',
         'openq4_retainedGui focus game_language', *menu_step('accept'), *[step for _ in range(6) for step in menu_step('down')],
         *menu_step('accept'), 'waitMsec 3000', 'sys_lang', 'openq4_retainedGui report', 'ui_retainedStatus',
@@ -1191,10 +1208,40 @@ SCENARIOS = {
         'screenshot "screenshots/game-mp-game.tga"', 'openq4_retainedGui event onBack', 'waitMsec 1500', 'openq4_retainedGui report',
         'openq4_guiGet desktop::active', 'openq4_guiGet desktop::curr', 'screenshot "screenshots/game-mp-game-back.tga"',
     ]),
+    # The settings tree (UI-01): every tab of every settings sub-page, as the
+    # settings tree audit of 20 November 2026 laid them out, each reached by
+    # its tab event from the SETTINGS page and left with Back.
+    'settings-tree': (None, [
+        'waitMsec 9000', 'openq4_guiAction main_b_settings', 'waitMsec 2000',
+        *[command for button, page, first, tabs in (
+            ('set_b_controls', 'controls', 'move', ('mouse', 'controller')),
+            ('set_b_gameoptions', 'game', 'general', ('hud', 'viewweapon', 'accessibility', 'vr')),
+            ('set_b_system', 'display', 'graphics', ('screen', 'image', 'effects')),
+            ('set_b_audio', 'audio', 'audio', ()))
+          for command in (f'openq4_guiAction {button}', 'waitMsec 1500', 'openq4_retainedGui report',
+                          f'screenshot "screenshots/tree-{page}-{first}.tga"',
+                          *[part for tab in tabs for part in (f'openq4_retainedGui event tab_{tab}', 'waitMsec 500',
+                                                               f'screenshot "screenshots/tree-{page}-{tab}.tga"')],
+                          'openq4_retainedGui event onBack', 'waitMsec 2500')],
+        'ui_retainedStatus',
+    ]),
+    # The DISPLAY rows the audit added (Frame Rate Cap, Anisotropic Filtering,
+    # Shadow Maps, Motion Blur) edit the draft, and APPLY CHANGES sets their
+    # CVars: each is stepped, applied and read back.
+    'settings-tree-apply': (None, [
+        'waitMsec 15000', 'com_maxfps', 'image_anisotropy', 'r_useShadowMap', 'r_motionBlur',
+        'openq4_guiAction main_b_settings', 'waitMsec 2000', 'openq4_guiAction set_b_system', 'waitMsec 2000',
+        *[command for tab, row, step in (('screen', 'settings_framecap', 'right'), ('image', 'settings_anisotropy', 'left'),
+                                         ('effects', 'settings_shadowmaps', 'accept'), ('effects', 'settings_motionblur', 'accept'))
+          for command in (f'openq4_retainedGui event tab_{tab}', 'waitMsec 500', f'openq4_retainedGui focus {row}',
+                          *menu_step(step), 'waitMsec 400', 'openq4_retainedGui event apply', 'waitMsec 2500')],
+        'screenshot "screenshots/tree-apply.tga"', 'com_maxfps', 'image_anisotropy', 'r_useShadowMap', 'r_motionBlur',
+    ]),
     # The retained CONTROLS page (UI-01): the CONTROLS button opens the page on Move
     # Forward; Accept waits for a key and testControlsKey stands in for F,
     # which joins the row's keys; a second wait ends with Escape, binding
-    # nothing; Delete clears the row; Back returns to the settings screen.
+    # nothing; Delete clears the row. MOUSE (issue #220) steps the sensitivity
+    # and CONTROLLER shows; Back returns to the settings screen.
     'controls': (None, [
         'waitMsec 4000', 'openq4_guiAction main_b_settings', 'waitMsec 1500', 'openq4_guiAction set_b_controls',
         'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/controls.tga"',
@@ -1203,7 +1250,11 @@ SCENARIOS = {
         *menu_step('accept'), 'testControlsKey ESCAPE', 'waitMsec 300', 'bind ESCAPE', 'bind f',
         'testControlsKey DEL', 'waitMsec 400', 'bind f', 'bind w', 'screenshot "screenshots/controls-cleared.tga"',
         'openq4_retainedGui event tab_other', 'waitMsec 400',
-        'openq4_retainedGui focus controls_bind_48', 'waitMsec 400', 'screenshot "screenshots/controls-other.tga"',
+        'openq4_retainedGui focus controls_bind_49', 'waitMsec 400', 'screenshot "screenshots/controls-other.tga"',
+        'openq4_retainedGui event tab_mouse', 'waitMsec 400',
+        'sensitivity', 'openq4_retainedGui focus controls_msensitivity', *menu_step('right'), 'sensitivity',
+        'screenshot "screenshots/controls-mouse.tga"',
+        'openq4_retainedGui event tab_controller', 'waitMsec 400', 'screenshot "screenshots/controls-controller.tga"',
         'openq4_retainedGui event onBack', 'waitMsec 1500', 'ui_retainedStatus', 'openq4_guiGet p_settings_ctrls::visible',
         'screenshot "screenshots/controls-back.tga"',
     ]),
@@ -1237,24 +1288,25 @@ SCENARIOS = {
         'openq4_retainedGui focus game', 'openq4_retainedGui menu accept 1', 'openq4_retainedGui menu accept 0',
         'waitMsec 175', 'screenshot "screenshots/subpages-game-change.tga"', 'waitMsec 1200', 'ui_retainedStatus',
         'openq4_retainedGui report', 'screenshot "screenshots/subpages-game.tga"',
-        *[step for name in ('mouse', 'controller', 'hud', 'vr') for step in (
+        *[step for name in ('hud', 'viewweapon', 'accessibility', 'vr') for step in (
             'openq4_retainedGui event onTabNext', 'waitMsec 400', 'openq4_retainedGui report',
             f'screenshot "screenshots/subpages-game-{name}.tga"')],
         'openq4_retainedGui focus game_vrsnap', 'waitMsec 100', 'openq4_retainedGui choice open game_vrsnap', 'waitMsec 400',
         'screenshot "screenshots/subpages-game-list.tga"', *menu_step('back'),
-        # A typed sensitivity with a third decimal place shows the field's own
-        # range over the row's label; the controller tab's last row scrolls
-        # into a tall view's single column.
-        'openq4_retainedGui event tab_mouse', 'waitMsec 400', 'openq4_retainedGui focus game_msensitivity_number',
-        'openq4_retainedGui number begin game_msensitivity_number', 'openq4_retainedGui number replace game_msensitivity_number "7.255"',
-        'waitMsec 300', 'openq4_retainedGui report', 'screenshot "screenshots/subpages-game-entry.tga"',
-        'openq4_retainedGui number cancel game_msensitivity_number', 'openq4_retainedGui event tab_controller', 'waitMsec 400',
-        'openq4_retainedGui focus game_swapconfirm', 'waitMsec 300', 'screenshot "screenshots/subpages-game-last.tga"',
         'openq4_retainedGui event onBack', 'waitMsec 150', 'screenshot "screenshots/subpages-game-back.tga"', 'waitMsec 1200',
         'openq4_retainedGui report', 'screenshot "screenshots/subpages-returned.tga"',
         'openq4_retainedGui focus controls', *menu_step('accept'), 'waitMsec 1500', 'openq4_retainedGui report',
         'screenshot "screenshots/subpages-controls.tga"',
         'openq4_retainedGui event onTabNext', 'waitMsec 400', 'screenshot "screenshots/subpages-controls-weapons.tga"',
+        # A typed sensitivity with a third decimal place shows the field's own
+        # range over the row's label; the controller tab's last row scrolls
+        # into a tall view's single column.
+        'openq4_retainedGui event tab_mouse', 'waitMsec 400', 'openq4_retainedGui focus controls_msensitivity_number',
+        'openq4_retainedGui number begin controls_msensitivity_number',
+        'openq4_retainedGui number replace controls_msensitivity_number "7.255"',
+        'waitMsec 300', 'openq4_retainedGui report', 'screenshot "screenshots/subpages-controls-entry.tga"',
+        'openq4_retainedGui number cancel controls_msensitivity_number', 'openq4_retainedGui event tab_controller', 'waitMsec 400',
+        'openq4_retainedGui focus controls_swapconfirm', 'waitMsec 300', 'screenshot "screenshots/subpages-controls-last.tga"',
         'openq4_retainedGui event onBack', 'waitMsec 1500',
         'openq4_retainedGui focus audio', *menu_step('accept'), 'waitMsec 1500', 'openq4_retainedGui report',
         'screenshot "screenshots/subpages-audio.tga"',
@@ -1303,6 +1355,31 @@ SCENARIOS = {
         'waitMsec 1200', 'ui_retainedStatus', 'openq4_retainedGui report', 'screenshot "screenshots/settings-pause.tga"',
         'openq4_retainedGui event onBack', 'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui report',
         'screenshot "screenshots/settings-pause-back.tga"',
+    ]),
+    # CONTROLS over the paused game (issue #220): its MOUSE tab steps the
+    # sensitivity and its CONTROLLER tab shows; Back returns to SETTINGS.
+    'controls-pause': ('game/airdefense1', [
+        'openq4_assertMenuActivation 10000', 'waitMsec 1200', 'openq4_retainedGui focus nav_settings', *menu_step('accept'),
+        'waitMsec 1200', 'openq4_retainedGui focus controls', *menu_step('accept'), 'waitMsec 1500', 'ui_retainedStatus',
+        'openq4_retainedGui report', 'screenshot "screenshots/controls-pause.tga"',
+        'openq4_retainedGui event tab_mouse', 'waitMsec 400', 'sensitivity', 'openq4_retainedGui focus controls_msensitivity',
+        *menu_step('right'), 'sensitivity', 'openq4_retainedGui report', 'screenshot "screenshots/controls-pause-mouse.tga"',
+        'openq4_retainedGui event tab_controller', 'waitMsec 400', 'screenshot "screenshots/controls-pause-controller.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'ui_retainedStatus', 'openq4_retainedGui report',
+        'screenshot "screenshots/controls-pause-back.tga"',
+    ]),
+    # The settings tree over the paused game: GAME OPTIONS' ACCESSIBILITY tab,
+    # then DISPLAY's Shadow Maps applied in the level, and play resumed.
+    'settings-tree-pause': ('game/airdefense1', [
+        'openq4_assertMenuActivation 10000', 'waitMsec 1200', 'r_useShadowMap', 'openq4_retainedGui focus nav_settings',
+        *menu_step('accept'), 'waitMsec 1200', 'openq4_retainedGui focus game', *menu_step('accept'), 'waitMsec 1500',
+        'openq4_retainedGui event tab_accessibility', 'waitMsec 500', 'screenshot "screenshots/tree-pause-accessibility.tga"',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'openq4_retainedGui focus display', *menu_step('accept'),
+        'waitMsec 1500', 'openq4_retainedGui event tab_effects', 'waitMsec 500', 'openq4_retainedGui focus settings_shadowmaps',
+        *menu_step('accept'), 'openq4_retainedGui event apply', 'waitMsec 2500', 'r_useShadowMap',
+        'screenshot "screenshots/tree-pause-effects.tga"', 'openq4_retainedGui event onBack', 'waitMsec 1500',
+        'openq4_retainedGui event onBack', 'waitMsec 1500', 'openq4_retainedGui focus nav_resume', *menu_step('accept'),
+        'waitMsec 1500', 'ui_retainedStatus', 'screenshot "screenshots/tree-pause-resumed.tga"',
     ]),
     'settings-strogg': ('game/recomp', [
         'openq4_assertMenuActivation 10000', 'waitMsec 1200', 'openq4_retainedGui focus nav_settings', *menu_step('accept'),

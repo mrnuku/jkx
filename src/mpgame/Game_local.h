@@ -140,6 +140,7 @@ const int MAX_SAVEGAME_ANIMATED_ANIMS					= 256;
 
 void gameError( const char *fmt, ... );
 void rvNormalizeProjectedRenderLight( renderLight_t &light, const char *ownerName, const char *lightName );
+idVec3 rvKeepCarriedLightOnHolderSide( const idEntity *holder, const idVec3 &eye, const idVec3 &desired, const idVec3 &forward, float clearance, int contentMask );
 
 //============================================================================
 
@@ -362,6 +363,12 @@ enum {
 	// Round turnover resets world entities while retaining the live match state.
 	// Keep distinct from RESTART, which may change the gametype and session.
 	GAME_RELIABLE_MESSAGE_ROUNDRESTART,
+	// openQ4: a player's request to the map database, client to server: the
+	// map queue (mymap) and the end-of-match pick (mappick).
+	GAME_RELIABLE_MESSAGE_MAPDB,
+	// openQ4 (MP-18): a logged-in admin's request to kick, mute or ban a
+	// connected player, client to server (mp/Moderation.h).
+	GAME_RELIABLE_MESSAGE_MODERATION,
 	// Insert future wire messages before this sentinel; never serialize COUNT.
 	GAME_RELIABLE_MESSAGE_COUNT,
 };
@@ -373,7 +380,13 @@ enum {
 	GAME_UNRELIABLE_MESSAGE_VOICEDATA_SERVER,
 	// openQ4: attacker only hit feedback.  Append only - these ordinals are
 	// the wire format.
-	GAME_UNRELIABLE_MESSAGE_HITINFO
+	GAME_UNRELIABLE_MESSAGE_HITINFO,
+	// openQ4 (MP-15): a team member's team mates (mp/TeamInfo.h) and the item
+	// timers the server's policy admits the recipient to (mp/ItemTimers.h)
+	GAME_UNRELIABLE_MESSAGE_TEAMINFO,
+	GAME_UNRELIABLE_MESSAGE_ITEMTIMERS,
+
+	GAME_UNRELIABLE_MESSAGE_COUNT
 };
 
 enum {
@@ -401,6 +414,10 @@ typedef enum {
 	RELIABLE_FLOOD_EVENT,
 	// emotes are forwarded to every client in the sender's instance
 	RELIABLE_FLOOD_EMOTE,
+	// a queued map is announced to every client
+	RELIABLE_FLOOD_MAPDB,
+	// an admin's request writes the admin log and can rewrite the ban list
+	RELIABLE_FLOOD_MODERATION,
 
 	RELIABLE_FLOOD_NUM
 } reliableFloodClass_t;
@@ -412,6 +429,8 @@ const int RELIABLE_FLOOD_VCHAT_DELAY	= 500;
 const int RELIABLE_FLOOD_VOTEMAPS_DELAY	= 2000;
 const int RELIABLE_FLOOD_EVENT_DELAY	= 5000;
 const int RELIABLE_FLOOD_EMOTE_DELAY	= 500;
+const int RELIABLE_FLOOD_MAPDB_DELAY	= 1000;
+const int RELIABLE_FLOOD_MODERATION_DELAY	= 500;
 
 // "has never sent one of these".  It cannot be 0: gameLocal.time starts at 0 on
 // every map load, so a zero stamp reads as "sent just now" and swallows each
@@ -480,10 +499,25 @@ private:
 
 //============================================================================
 
+// openQ4: the network protocol minor whose snapshot layout this game writes, and the one
+// older layout it still reads from a multiview demo (idGameLocal::LegacySnapshotFormat)
+const int GAME_SNAPSHOT_PROTOCOL			= 42;
+const int GAME_SNAPSHOT_PROTOCOL_LEGACY		= 41;
+
 ID_INLINE int PackEntitySpawnId( const int entitySpawnId, const int entityNumber ) {
 	const unsigned int packed = ( static_cast<unsigned int>( entitySpawnId ) << GENTITYNUM_BITS ) |
 		static_cast<unsigned int>( entityNumber );
 	return static_cast<int>( packed );
+}
+
+// openQ4: the spawn count of a packed id. The id is a signed int and was shifted down
+// as one, so from spawn count 2^19 on - 524,288 entities since the map loaded, a few
+// hours of projectiles on a busy server that restarts its map without reloading it -
+// the sign came down with it and the result matched no slot: every idEntityPtr to a
+// newer entity read as invalid, on the server and its clients alike. A freed slot's -1
+// now matches no id either, so an id made up to name one no longer resolves.
+ID_INLINE int UnpackEntitySpawnId( const int packedId ) {
+	return static_cast<int>( static_cast<unsigned int>( packedId ) >> GENTITYNUM_BITS );
 }
 
 ID_INLINE int PackClientEntitySpawnId( const int entitySpawnId, const int entityNumber ) {
@@ -535,6 +569,9 @@ class rvGravityArea;
 #include "MultiplayerGame.h"
 // openQ4: gametype descriptor table; drives the IsTeamGame/IsFlagGameType family below
 #include "mp/GameTypes.h"
+// openQ4: the multiplayer map database: every list of maps, the rotation, the
+// player queue and the end-of-match pick
+#include "mp/MapDatabaseHost.h"
 
 //============================================================================
 
@@ -642,6 +679,9 @@ public:
 	bool					classicRuleset;			// openQ4: si_ruleset 1, latched at map load (mp/ClassicRules.h)
 	bool					isServer;				// set if the game is run for a dedicated or listen server
 	bool					isClient;				// set if the game is run for a client
+// openQ4: physics mode committed at map load from g_enhancedPhysics; multiplayer
+// clients and demo playback take the server's si_enhancedPhysics instead
+	bool					enhancedPhysics;
 													// discriminates between the RunFrame path and the ClientPrediction path
 													// NOTE: on a listen server, isClient is false
 	bool					isRepeater;				// set if the game is repeating
@@ -650,6 +690,7 @@ public:
 	int						localClientNum;			// number of the local client. MP: -1 on a dedicated, MAX_CLIENTS when playing a server demo
 	idLinkList<idEntity>	snapshotEntities;		// entities from the last snapshot
 	int						realClientTime;			// real client time
+	int						clientSnapshotTime;		// openQ4: game time of the last snapshot read, the server's clock as this client has it
 	bool					isNewFrame;				// true if this is a new game frame, not a rerun due to prediction
 	// openQ4: replay passes run since the last snapshot, and the count for the chain the last
 	// snapshot closed.  net_mpPredictDebug sets a remote's re-simulated tics against it to report
@@ -838,6 +879,8 @@ public:
 	virtual void			ClientReadRepeaterSnapshot( int sequence, const int gameFrame, const int gameTime, const int aheadOfServer, const idBitMsg &msg );
 
 	virtual int				GetDemoFollowClient( void ) { return IsServerDemoPlaying() ? followPlayer : -1; }
+	// openQ4: what an auto-tracking camera weighs about a player; shared by demo playback and live spectators
+	void					FillAutoTrackPlayer( const idPlayer *candidate, int slot, mpAutoTrackPlayer &row );
 	virtual bool			SetDemoFollowClient( int clientNum );
 
 	virtual void			GetBotInput( int clientNum, usercmd_t &userCmd ) { Error( "Bot input requested\n" ); };
@@ -855,6 +898,8 @@ public:
 
 							// Initializes all map variables common to both save games and spawned games
 	void					LoadMap( const char *mapName, int randseed );
+							// openQ4: commits the physics mode for the map being loaded
+	void					LatchPhysicsMode( void );
 
 	void					LocalMapRestart( int instance = -1 );
 	void					MapRestart( int instance = -1 );
@@ -911,6 +956,18 @@ public:
 
 	const idDeclEntityDef *	FindEntityDef( const char *name, bool makeDefault = true ) const;
 	const idDict *			FindEntityDefDict( const char *name, bool makeDefault = true ) const;
+	void					ClearEntityDefCache( void ) const;
+
+private:
+	// openQ4: multiplayer FindEntityDef answers for the map, found or not
+	struct entityDefCacheEntry_t {
+		idStr					name;
+		const idDeclEntityDef *	decl;
+	};
+	mutable idHashIndex		entityDefCacheHash;
+	mutable idList<entityDefCacheEntry_t> entityDefCache;
+
+public:
 
 	void					RegisterEntity( idEntity *ent );
 	void					UnregisterEntity( idEntity *ent );
@@ -1188,6 +1245,9 @@ public:
 
 	void					QueueUnreliableMessage( int clientNum, const idBitMsg &msg );
 	void					SendUnreliableMessage( const idBitMsg &msg, const int clientNum );
+	// openQ4: puts a message in a recording (and a repeater's stream) for whoever
+	// plays it back, without sending it to any client now
+	void					RecordUnreliableMessage( const idBitMsg &msg );
 	// note: listen server client is always excluded
 	void					SendUnreliableMessagePVS( const idBitMsg &msg, const idEntity *instanceEnt, int area1 = -1, int area2 = -1 );
 
@@ -1217,6 +1277,7 @@ public:
 	static const idDecl*	ReadDecl( const idBitMsgDelta &msg, declType_t type );
 
 	idPlayerStart			*RandomSpawn( void );
+	int						NumSpawnSpots( void ) const { return spawnSpots.Num(); }	// openQ4: RandomSpawn needs one
 
 	int						GetStartingIndexForInstance( int instanceID );
 	void					ClientSetStartingIndex( int i ) { clientInstanceFirstFreeIndex = i; }
@@ -1490,33 +1551,82 @@ public:
 	int						RemoteExtrapolationMS( int clientNum, int leadMS ) const;
 	void					UpdateAdvertisedRemoteExtrapolation( void );
 
+	// openQ4 MP-18: bans are address ranges with an expiry and a reason, kept in
+	// banlist.txt (mp/Moderation.h, mp/ModerationFile.h)
 	void					LoadBanList();
 	void					SaveBanList();
 	void					FlushBanList();
-	bool					IsPlayerBanned( const char *name );
-	bool					IsGuidBanned( const char *guid );
-	void					AddGuidToBanList( const char *guid );
+	const mpModBan_t *		FindBan( const mpModAddress_t &address );
+	int						AddBan( const mpModAddress_t &address, int prefixBits, mpModTime_t durationSeconds, const char *name, const char *reason );
+	bool					RemoveBan( int index );
+	// the menus name a ban by its range text, where Quake 4 passed a GUID
 	void					RemoveGuidFromBanList( const char *guid );
+	void					AddGuidToBanList( const char *guid );
 	virtual void			RegisterClientGuid( int clientNum, const char *guid );
 
 	int						GetBanListCount();
-	const mpBanInfo_t*		GetBanListEntry( int entry );	// returns client name
+	const mpModBan_t *		GetBan( int entry );
+	const mpBanInfo_t*		GetBanListEntry( int entry );	// the row as the menus read it
 	const char*				GetGuidByClientNum( int clientNum );	// returns GUID
-	int						GetClientNumByGuid( const char* );		// returns clientNum
 
-// mekberg: get and send ban list
-	void					ServerSendBanList( int clientNum );
+	// a connected client's address; family 0 for a bot or the listen server's own player
+	const mpModAddress_t &	GetClientModAddress( int clientNum ) const;
+	void					ModerationClientConnect( int clientNum );
+	void					ModerationClientDisconnect( int clientNum );
+	bool					ModerationRefuseBanned( const char *endpoint );
+	int						ServerBan( const mpModAddress_t &address, int prefixBits, mpModTime_t durationSeconds, const char *name, const char *reason, const char *by );
+	bool					IsClientTextMuted( int clientNum );
+	bool					SetClientTextMute( int clientNum, bool mute, mpModTime_t durationSeconds, const char *by );
+	bool					ModerationAllowChat( int clientNum, bool fromNetwork );
+	void					ModerationWriteLog( mpModLogLine_t &line );
+	void					ModerationLogClient( const char *event, const char *by, int clientNum, const char *reason, mpModTime_t seconds );
+	void					ModerationLogBan( const char *event, const char *by, const mpModBan_t &ban );
+	static void				Ban_f( const idCmdArgs &args );
+	static void				Unban_f( const idCmdArgs &args );
+	static void				BanList_f( const idCmdArgs &args );
+	static void				Mute_f( const idCmdArgs &args );
+	// admins (net_serverAdminPassword): the typed request a logged-in client sends
+	void					ServerModerationRequest( int clientNum, const idBitMsg &msg );
+	bool					ClientModerationRequest( int verb, int clientNum, mpModTime_t seconds, const char *reason );
+	static void				Admin_f( const idCmdArgs &args );
+	static void				ClientKick_f( const idCmdArgs &args );
+	static void				Status_f( const idCmdArgs &args );
+	// graceful shutdown: tell the players, let the match end or a time run out, stop
+	void					ScheduleServerShutdown( bool afterMatch, mpModTime_t seconds, const char *reason, const char *by );
+	bool					CancelServerShutdown( const char *by );
+	bool					RunServerShutdown( bool matchEnded );
+	void					ServerShutdownMapEnded( void );
+	void					ModerationLogShutdown( const char *event, const char *by, const char *when, mpModTime_t seconds );
+	static void				Shutdown_f( const idCmdArgs &args );
 
 // jscott: made public
 	pvsHandle_t				GetClientPVS( idPlayer *player, pvsType_t type );
 
 	int						GetCurrentDemoProtocol( void ) { return demo_protocol; }
+	// openQ4: the snapshot being read was recorded before network protocol 2.42 (a
+	// multiview demo made with 2.41), so its players, projectiles and entity tags have
+	// the older layout. Nothing is ever written in it.
+	bool					LegacySnapshotFormat( void ) const { return demoState == DEMO_PLAYING && serverDemo && demo_protocol == GAME_SNAPSHOT_PROTOCOL_LEGACY; }
 
 private:
 	char					clientGuids[ MAX_CLIENTS ][ CLIENT_GUID_LENGTH ];
-	idList<mpBanInfo_t>		banList;
+	mpModBanList_t *		modBans;				// NULL until the list is first needed
+	idStrList				modBanKeptLines;		// lines of banlist.txt that are not bans this build reads
 	bool					banListLoaded;
 	bool					banListChanged;
+	mpModAddress_t			clientModAddress[ MAX_CLIENTS ];
+	mpModTime_t				modTextMuteUntil[ MAX_CLIENTS ];	// 0 not muted, -1 until lifted, else when it ends
+	mpModMuteList_t			modMutes;				// mutes by address, so a reconnect keeps one
+	mpModFlood_t			modChatFlood[ MAX_CLIENTS ];
+	int						modNoticeTime[ MAX_CLIENTS ];	// game time of the next "you are muted" notice
+	int						modActorClient;			// the admin whose request is being carried out, or -1
+	mpModAddress_t			modLastRefused;			// the last banned address the admin log recorded
+	mpModTime_t				modLastRefusedTime;
+	int						modShutdownMode;		// MOD_SHUTDOWN_* in Game_network.cpp
+	mpModTime_t				modShutdownAt;			// when a timed shutdown stops the server
+	int						modShutdownNextNotice;	// seconds left at which players are told again; -1 none
+	int						modShutdownStopTime;	// game time the stop command runs, once the goodbye is sent
+	idStr					modShutdownReason;
 // RAVEN END
 };
 
@@ -1795,7 +1905,7 @@ ID_INLINE idEntityPtr<type> &idEntityPtr<type>::operator=( type *ent ) {
 
 template< class type >
 ID_INLINE bool idEntityPtr<type>::SetSpawnId( int id ) {
-	if ( ( id >> GENTITYNUM_BITS ) == gameLocal.spawnIds[ id & ( ( 1 << GENTITYNUM_BITS ) - 1 ) ] ) {
+	if ( UnpackEntitySpawnId( id ) == gameLocal.spawnIds[ id & ( ( 1 << GENTITYNUM_BITS ) - 1 ) ] ) {
 		spawnId = id;
 		return true;
 	}
@@ -1804,13 +1914,13 @@ ID_INLINE bool idEntityPtr<type>::SetSpawnId( int id ) {
 
 template< class type >
 ID_INLINE bool idEntityPtr<type>::IsValid( void ) const {
-	return ( gameLocal.spawnIds[ spawnId & ( ( 1 << GENTITYNUM_BITS ) - 1 ) ] == ( spawnId >> GENTITYNUM_BITS ) );
+	return ( gameLocal.spawnIds[ spawnId & ( ( 1 << GENTITYNUM_BITS ) - 1 ) ] == UnpackEntitySpawnId( spawnId ) );
 }
 
 template< class type >
 ID_INLINE type *idEntityPtr<type>::GetEntity( void ) const {
 	int entityNum = spawnId & ( ( 1 << GENTITYNUM_BITS ) - 1 );
-	if ( gameLocal.spawnIds[ entityNum ] == ( spawnId >> GENTITYNUM_BITS ) ) {
+	if ( gameLocal.spawnIds[ entityNum ] == UnpackEntitySpawnId( spawnId ) ) {
 		return static_cast<type *>( gameLocal.entities[ entityNum ] );
 	}
 	return NULL;

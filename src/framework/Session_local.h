@@ -31,6 +31,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "NativeInputPublications.h"
 #include "MovieTransport.h"
 #include "PresentationPacing.h"
+#include "LoadingFramePacer.h"
 
 /*
 
@@ -295,7 +296,20 @@ public:
 	// A campaign entered: its game started, its levels (chapters), or else its
 	// difficulty page, after any engine reload into its game directory.
 	void SelectCampaign( const char *campaign, bool start = false, bool chapters = false );
-	bool OpenRetainedCampaignSkill();
+	// A campaign switch in place at the menu (campaignRemount), or, where that
+	// cannot run, the engine reload that carries on into the campaign.
+	void RemountCampaign( const char *campaign, bool start, bool chapters, idUserInterface *page = NULL );
+	void UpdatePendingCampaignRemount();
+	const char *PendingCampaign( const idUserInterface *gui ) const { return gui != NULL && gui == pendingRemountPage ? pendingRemountCampaign.c_str() : NULL; }
+	idUserInterface *pendingRemountPage;	// the difficulty page opened for a campaign not yet mounted
+	idStr pendingRemountCampaign;
+	int pendingRemountAt;
+	bool pendingRemountQueued;	// campaignRemount queued for pendingRemountPage
+	bool CanRemountCampaign() const;
+	void ReloadEngineForCampaign( const char *campaign, const char *gameDir, const char *gameBase, bool start, bool chapters );
+	void CampaignRemounted();
+	bool campaignRemounting;	// SelectCampaign straight after a remount: never switch again
+	bool OpenRetainedCampaignSkill( int awakeningTitle = -1 );
 	bool OpenRetainedCampaignChapters();
 	// The active campaign's chapters: every level in campaign order, each
 	// unlocked once the player reaches it (Session.cpp).
@@ -357,6 +371,10 @@ public:
 	// workers, while the stock menus load.
 	void				PrefetchRetainedScreens();
 	void				PrefetchRetainedNextPages();
+	// Out of sight, while the page on screen rests: loads the pages it leads
+	// to whose parse has finished, then prepares each that has never
+	// presented (UI_RetainedWarm), one step a frame, before the page draws.
+	void				WarmRetainedPages();
 	void				PrepareRetainedLevel( const char *mapPath, bool multiplayer );
 	// As a map change begins, starts parsing the level's retained documents on
 	// the job system's workers: the pages PrepareRetainedLevel loads, and the
@@ -606,6 +624,9 @@ public:
 	// called by Draw when the scene to scene wipe is still running
 	void				DrawWipeModel();
 	void				StartWipe( const char *materialName, bool hold = false);
+	// Draws the level's first view once, unseen, before the loading screen
+	// hands over; returns the milliseconds it took (0 when skipped).
+	int					WarmFirstGameFrame();
 	void				CompleteWipe();
 	void				ClearWipe();
 
@@ -657,10 +678,10 @@ public:
 	// we don't want to redraw the loading screen for every single
 	// console print that happens
 	int					lastPacifierTime;
-	// Measured cost of the last blocking-load redraw. The pacifier interval backs
-	// off to a multiple of this so loading-screen presentation can never consume an
+	// Paces blocking-load redraws on a steady cadence and charges each redraw's
+	// measured cost, so loading-screen presentation can never consume an
 	// unbounded share of the load's wall clock on a slow present path.
-	int					lastPacifierDrawMsec;
+	openq4::LoadingFramePacer	loadingFramePacer;
 	bool				loadingAssetQueueActive;
 	int					loadingAssetQueueTotal;
 	int					loadingAssetQueueLoaded;
@@ -687,6 +708,10 @@ public:
 
 	bool				insideUpdateScreen;	// true while inside ::UpdateScreen() or a capture draw (sessionCaptureDrawGuard_t)
 	bool				insidePacifierUpdate;	// prevents recursive loading/network updates
+	// A map change that started from the startup screen, until its loading
+	// screen takes over: the startup view keeps presenting instead of a fade
+	// to black and a black hold.
+	bool				startupLoadingHandoff;
 
 	bool				loadingSaveGame;	// currently loading map from a SaveGame
 	idFile *			savegameFile;		// this is the savegame file to load from
@@ -740,6 +765,7 @@ public:
 	idUserInterface *	guiRetainedTitle;
 	idUserInterface *	guiRetainedPause;
 	idUserInterface *	guiRetainedPauseStrogg;	// the Strogg family's pause
+	idUserInterface *	guiRetainedPauseAwakening;	// The Awakening's pause, while its campaign runs
 	int					retainedPauseStrogg;	// this level's player is Strogg (-1: not asked yet)
 	ID_TIME_T			retainedNewestSave;		// when the newest save was written (0: none)
 	idUserInterface *	guiRetainedReleasing;	// a closed pause screen releasing the softened view
@@ -756,6 +782,12 @@ public:
 	int                     wipeFadeStarted = 0, wipeFadeDuration = 0;
 	retainedSubpage_t	retainedSubpageKind;	// the sub-page the change goes to or comes back from
 	bool				retainedHomeReturning;
+	// WarmRetainedPages: the page on screen and its focused control when they
+	// last changed, when it counts as resting, and whether its leads are done.
+	const idUserInterface *retainedWarmShown;
+	idStr				retainedWarmFocus;
+	int					retainedWarmFrom;
+	bool				retainedWarmDone;
 	bool				retainedHomeUnderMessage;	// a stock message box covers the presented home
 	bool				retainedJoinReturn;		// a join from Join Game is under way: a return finds its list
 	// The Load Game page: its document (NULL until it first loads), the home
@@ -786,14 +818,27 @@ public:
 	idUserInterface *	guiRetainedLoadStrogg;
 	idUserInterface *	guiRetainedSaveStrogg;
 	idUserInterface *	guiRetainedRestartStrogg;
+	// The same pages in The Awakening's family, which its pause hands off to.
+	idUserInterface *	guiRetainedLoadAwakening;
+	idUserInterface *	guiRetainedSaveAwakening;
+	idUserInterface *	guiRetainedRestartAwakening;
+	// The settings pages in The Awakening's family: the SETTINGS page and its
+	// categories load in it while the Awakening pause is the home behind them
+	// (SyncRetainedSettingsFamily); FindRetainedGui reads the family's copy.
+	bool				retainedSettingsAwakening;
+	void				SyncRetainedSettingsFamily();
+	const char *		RetainedFamilyPath( const char *path ) const;
+	bool				IsRetainedPause( const idUserInterface *gui ) const {
+		return gui != NULL && ( gui == guiRetainedPause || gui == guiRetainedPauseStrogg || gui == guiRetainedPauseAwakening );
+	}
 	bool				IsRetainedLoadPage( const idUserInterface *gui ) const {
-		return gui != NULL && ( gui == guiRetainedLoad || gui == guiRetainedLoadStrogg );
+		return gui != NULL && ( gui == guiRetainedLoad || gui == guiRetainedLoadStrogg || gui == guiRetainedLoadAwakening );
 	}
 	bool				IsRetainedSavePage( const idUserInterface *gui ) const {
-		return gui != NULL && ( gui == guiRetainedSave || gui == guiRetainedSaveStrogg );
+		return gui != NULL && ( gui == guiRetainedSave || gui == guiRetainedSaveStrogg || gui == guiRetainedSaveAwakening );
 	}
 	bool				IsRetainedRestartPage( const idUserInterface *gui ) const {
-		return gui != NULL && ( gui == guiRetainedRestart || gui == guiRetainedRestartStrogg );
+		return gui != NULL && ( gui == guiRetainedRestart || gui == guiRetainedRestartStrogg || gui == guiRetainedRestartAwakening );
 	}
 	// The Demos page (NULL until it first loads): the library entries its
 	// filter shows (indices into demoLibrary, newest first), the first one
@@ -1106,6 +1151,13 @@ public:
 	double				renderDemoRecordLastFrameClockUS;	// when it was drawn, real time
 	int					renderDemoRecordLastFrameDraw;	// renderDemoDrawSerial it was drawn on
 	int					renderDemoDrawSerial;			// counts idSessionLocal::Draw calls
+	// A recording ends itself, with its summary, when a block cannot be
+	// written, the disk runs low (demo_recordMinFreeMB) or it reaches
+	// demo_recordMaxSizeMB.
+	int					renderDemoRecordHealthMsec;		// when the disk was last looked at
+	// Keyframes: every demo_recordKeyframeSeconds of recorded time a level
+	// gains a second way in, so a seek replays seconds, not the level.
+	int64				renderDemoRecordKeyframeUS;		// the timeline at the last level start or keyframe
 
 	// Playback of a v11 recording. Its timeline is the time of its recorded
 	// frames, so it runs on across levels whose game clocks restart: each v13
@@ -1127,6 +1179,15 @@ public:
 	int					renderDemoPlaySegment;		// the segment playing, or -1
 	idStr				renderDemoPlayMap;			// the playing segment's map
 	bool				renderDemoLevelLoadOpen;	// a segment's media load is open
+	// A v14 recording's block headers say where its levels and keyframes
+	// begin, whether or not it was stopped cleanly, so a seek opens the file
+	// at the last of them before its target instead of replaying everything
+	// before it, and playback carries on from the next one after a damaged
+	// block.
+	demoTimeline_t		renderDemoPlayTimeline;
+	bool				renderDemoPlayTimelineValid;
+	int					renderDemoSeekJumpEntry;		// the timeline entry a pending seek opens, or -1
+	int					renderDemoSeekStartedMsec;		// when the seek in progress was asked for
 
 	bool				IsRenderDemoRecording() const { return renderDemoRecordState != RENDER_DEMO_RECORD_IDLE; }
 	bool				OpenRenderDemoRecordFile();
@@ -1145,6 +1206,11 @@ public:
 	double				RenderDemoCaptureStepUS() const;
 	void				EndRenderDemoRecordFrame();
 	bool				SeekRenderDemoSegment( int direction );
+	int					RenderDemoTimelineEntryAt( int timeMS ) const;
+	bool				JumpRenderDemoToEntry( int timelineEntry );
+	bool				ResumeRenderDemoAfterDamage();
+	void				CheckRenderDemoRecordHealth();
+	void				WriteRenderDemoKeyframe();
 	idStr				RenderDemoSegmentLabel() const;
 
 	idUserInterface *	GetActiveMenu();

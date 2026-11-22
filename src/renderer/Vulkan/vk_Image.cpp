@@ -166,6 +166,15 @@ static bool VK_Image_GetFormatInfo( const idImageOpts &opts,
 			info.bytesPerBlock = 16;
 			info.blockDim = 4;
 			break;
+		case FMT_BC6H_UF16:
+		case FMT_BC6H_SF16:
+			// textureCompressionBC covers BC6H with BC7, so the loaders' BPTC
+			// gates (glConfig.bptcTextureCompressionAvailable) apply unchanged;
+			// alpha samples as 1.0, as RGBA16F's opaque alpha does
+			info.format = opts.format == FMT_BC6H_SF16 ? VK_FORMAT_BC6H_SFLOAT_BLOCK : VK_FORMAT_BC6H_UFLOAT_BLOCK;
+			info.bytesPerBlock = 16;
+			info.blockDim = 4;
+			break;
 		case FMT_ALPHA:
 			// alpha in the red channel: RGB=1, A=R
 			info.format = VK_FORMAT_R8_UNORM;
@@ -709,6 +718,16 @@ bool VK_Image_GetRenderTargetAttachments( const idRenderTexture *target, int cub
 	return true;
 }
 
+// Textures reduced to fit video memory on this device (see AllocImage).
+typedef struct vkTextureBudgetStats_s {
+	int			reducedImages;
+	uint64_t	requestedBytes;		// what the reduced textures would have used
+	uint64_t	allocatedBytes;		// what they use
+	bool		warned;				// once per device
+} vkTextureBudgetStats_t;
+
+static vkTextureBudgetStats_t vkTextureBudgetStats;
+
 void VK_Image_ShutdownAll( void ) {
 	R_RenderThread_Sync( "image" );
 	for ( int i = 0; i < VK_MAX_IMAGES; i++ ) {
@@ -730,6 +749,8 @@ void VK_Image_ShutdownAll( void ) {
 	}
 	VK_Image_ReleaseResolveScratch( false );
 	VK_Image_ReleaseDepthResolveScratch( false );
+	// the next device counts its own reductions and warns once again
+	memset( &vkTextureBudgetStats, 0, sizeof( vkTextureBudgetStats ) );
 	for ( int i = 0; i < vkNumSamplers; i++ ) {
 		vkDestroySampler( vkCtx.device, vkSamplers[ i ], NULL );
 	}
@@ -822,6 +843,178 @@ static int VK_Image_SampleCountInteger( VkSampleCountFlagBits samples ) {
 
 /*
 ====================
+Texture video-memory budget (#217, #231)
+
+An OpenGL driver quietly moves textures that do not fit in video memory to
+system memory. Vulkan leaves that to the application: past the device-local
+budget, allocations fail or land in memory the driver must keep paging, and
+an uncompressed high-resolution texture pack (16 GB of textures on a 12 GB
+NVIDIA card) lost the device in the upload batch that followed. So a
+file-backed, mipmapped material texture is allocated without its top levels
+once the device-local heap fills up. The levels it keeps are the lower mips
+the loader decoded anyway, so it is the same texture at a lower resolution;
+SubImageUpload drops the uploads of the levels the image does not hold.
+
+The reduction ramps up with pressure instead of waiting for a full heap. A
+level load allocates hundreds of textures in name order, and leaving the first
+ones whole while cutting the last ones to a few texels would look far worse
+than taking a level or two off many of them.
+====================
+*/
+static idCVar r_vkTextureMemoryLimit( "r_vkTextureMemoryLimit", "0", CVAR_RENDERER | CVAR_INTEGER,
+	"MiB of device-local video memory Vulkan fills before it loads textures at reduced resolution; "
+	"0 uses 90% of the driver's budget", 0, 1048576 );
+
+static VkDeviceSize VK_Image_EstimateBytes( const vkFormatInfo_t &info, int width, int height, int levels, int layers ) {
+	VkDeviceSize bytes = 0;
+	for ( int level = 0; level < levels; level++ ) {
+		const VkDeviceSize blocksWide = (VkDeviceSize)( ( Max( 1, width >> level ) + info.blockDim - 1 ) / info.blockDim );
+		const VkDeviceSize blocksHigh = (VkDeviceSize)( ( Max( 1, height >> level ) + info.blockDim - 1 ) / info.blockDim );
+		bytes += blocksWide * blocksHigh * (VkDeviceSize)info.bytesPerBlock;
+	}
+	return bytes * (VkDeviceSize)layers;
+}
+
+// Top levels to leave out of a texture, given the device-local heap's usage and
+// the limit textures may fill it to. From 80% of the limit a texture loses one
+// level, from 90% two and from 97% three, while it stays at least 256 texels on
+// its longer side; one that would still not fit loses more, down to 64 texels.
+// The last level always stays.
+static int VK_Image_ChooseDroppedLevels( VkDeviceSize usage, VkDeviceSize limit, const vkFormatInfo_t &info,
+		int width, int height, int levels, int layers ) {
+	const int pressureFloor = 256;
+	const int fitFloor = 64;
+	if ( limit == 0 || levels <= 1 ) {
+		return 0;
+	}
+	const double pressure = (double)usage / (double)limit;
+	const int wanted = pressure < 0.80 ? 0 : pressure < 0.90 ? 1 : pressure < 0.97 ? 2 : 3;
+	int dropped = 0;
+	while ( dropped + 1 < levels ) {
+		const int nextDimension = Max( width, height ) >> ( dropped + 1 );
+		const bool fits = usage + VK_Image_EstimateBytes( info, Max( 1, width >> dropped ), Max( 1, height >> dropped ),
+				levels - dropped, layers ) <= limit;
+		if ( !( ( dropped < wanted && nextDimension >= pressureFloor ) || ( !fits && nextDimension >= fitFloor ) ) ) {
+			break;
+		}
+		dropped++;
+	}
+	return dropped;
+}
+
+// The largest device-local heap, which is where VMA places sampled images.
+// With VK_EXT_memory_budget the usage and budget come from the driver and
+// count every allocation the process made; without it VMA reports its own
+// allocations against 80% of the heap.
+static bool VK_Image_DeviceLocalBudget( VkDeviceSize &usage, VkDeviceSize &limit, VkDeviceSize &budget ) {
+	const VkPhysicalDeviceMemoryProperties *properties = NULL;
+	if ( vkCtx.allocator == NULL ) {
+		return false;
+	}
+	vmaGetMemoryProperties( vkCtx.allocator, &properties );
+	if ( properties == NULL ) {
+		return false;
+	}
+	VmaBudget budgets[ VK_MAX_MEMORY_HEAPS ];
+	memset( budgets, 0, sizeof( budgets ) );
+	vmaGetHeapBudgets( vkCtx.allocator, budgets );
+	int heap = -1;
+	for ( uint32_t i = 0; i < properties->memoryHeapCount && i < VK_MAX_MEMORY_HEAPS; i++ ) {
+		if ( ( properties->memoryHeaps[ i ].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT ) != 0
+				&& ( heap < 0 || properties->memoryHeaps[ i ].size > properties->memoryHeaps[ heap ].size ) ) {
+			heap = (int)i;
+		}
+	}
+	if ( heap < 0 ) {
+		return false;
+	}
+	usage = budgets[ heap ].usage;
+	budget = budgets[ heap ].budget;
+	const int limitMiB = r_vkTextureMemoryLimit.GetInteger();
+	limit = limitMiB > 0 ? (VkDeviceSize)limitMiB << 20 : budget / 10 * 9;
+	return true;
+}
+
+static int VK_Image_BudgetDroppedLevels( const vkFormatInfo_t &info, int width, int height, int levels, int layers ) {
+	VkDeviceSize usage = 0, limit = 0, budget = 0;
+	if ( !VK_Image_DeviceLocalBudget( usage, limit, budget ) ) {
+		return 0;
+	}
+	return VK_Image_ChooseDroppedLevels( usage, limit, info, width, height, levels, layers );
+}
+
+static void VK_Image_NoteBudgetReduction( const vkFormatInfo_t &info, int width, int height, int levels,
+		int layers, int droppedLevels ) {
+	vkTextureBudgetStats.reducedImages++;
+	vkTextureBudgetStats.requestedBytes += VK_Image_EstimateBytes( info, width, height, levels, layers );
+	vkTextureBudgetStats.allocatedBytes += VK_Image_EstimateBytes( info, Max( 1, width >> droppedLevels ),
+			Max( 1, height >> droppedLevels ), levels - droppedLevels, layers );
+	if ( vkTextureBudgetStats.warned ) {
+		return;
+	}
+	vkTextureBudgetStats.warned = true;
+	VkDeviceSize usage = 0, limit = 0, budget = 0;
+	VK_Image_DeviceLocalBudget( usage, limit, budget );
+	common->Warning( "Vulkan: textures do not fit in video memory (%u of %u MiB in use); loading them at reduced "
+			"resolution to fit. Compressed textures (image_usePrecompressedTextures 1) or image_downSize avoid this; "
+			"rendererVulkanMemoryInfo counts the reduced textures",
+			(unsigned int)( usage >> 20 ), (unsigned int)( limit >> 20 ) );
+}
+
+void VK_Image_PrintTextureBudget( void ) {
+	VkDeviceSize usage = 0, limit = 0, budget = 0;
+	if ( !VK_Image_DeviceLocalBudget( usage, limit, budget ) ) {
+		return;
+	}
+	common->Printf( "Vulkan textures: device-local %.1f of %.1f MiB limit (%s, budget %.1f MiB); %d reduced to fit "
+			"video memory (%.1f MiB instead of %.1f MiB)\n",
+			(double)usage / ( 1024.0 * 1024.0 ), (double)limit / ( 1024.0 * 1024.0 ),
+			r_vkTextureMemoryLimit.GetInteger() > 0 ? "r_vkTextureMemoryLimit" : "90% of budget",
+			(double)budget / ( 1024.0 * 1024.0 ), vkTextureBudgetStats.reducedImages,
+			(double)vkTextureBudgetStats.allocatedBytes / ( 1024.0 * 1024.0 ),
+			(double)vkTextureBudgetStats.requestedBytes / ( 1024.0 * 1024.0 ) );
+}
+
+// One level of a volume or array, as the GPU holds it.
+bool R_ImageFormatAllowedInVolume( textureFormat_t format ) {
+	if ( !vkCtx.initialized ) {
+		return false;
+	}
+	idImageOpts probe;
+	probe.textureType = TT_3D;
+	probe.format = format;
+	vkFormatInfo_t info;
+	if ( !VK_Image_GetFormatInfo( probe, TD_DEFAULT, info ) ) {
+		return false;
+	}
+	VkImageFormatProperties properties;
+	memset( &properties, 0, sizeof( properties ) );
+	return vkGetPhysicalDeviceImageFormatProperties( vkCtx.physicalDevice, info.format, VK_IMAGE_TYPE_3D, VK_IMAGE_TILING_OPTIMAL,
+			VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, 0, &properties ) == VK_SUCCESS;
+}
+
+bool idImage::ReadLevelBytes( int level, idList<byte> &bytes, bool decodeRGBA8 ) {
+	bytes.Clear();
+	if ( !IsLoaded() || ( opts.textureType != TT_3D && opts.textureType != TT_2D_ARRAY )
+			|| level < 0 || level >= opts.numLevels || decodeRGBA8 ) {
+		return false;
+	}
+	vkFormatInfo_t info;
+	if ( !VK_Image_GetFormatInfo( opts, usage, info ) || info.expandRgb565 ) {
+		return false;
+	}
+	const int width = Max( 1, opts.width >> level ), height = Max( 1, opts.height >> level );
+	const int depth = R_ImageLevelDepth( opts.textureType, opts.depth, level );
+	const int64 levelBytes = (int64)( ( width + info.blockDim - 1 ) / info.blockDim ) *
+			( ( height + info.blockDim - 1 ) / info.blockDim ) * info.bytesPerBlock * depth;
+	if ( levelBytes <= 0 || levelBytes > 0x7fffffff ) {
+		return false;
+	}
+	return VK_Exec_ReadImageLevel( this, level, (int)levelBytes, bytes );
+}
+
+/*
+====================
 idImage::AllocImage
 
 Creates the VkImage + view + sampler from opts. Before the device exists
@@ -840,6 +1033,15 @@ void idImage::AllocImage( void ) {
 	if ( !vkCtx.initialized ) {
 		return;
 	}
+	// A device that failed and waits for its queued renderer restart takes no
+	// new file textures: nothing will draw them, and the restart reloads every
+	// image. A level load that went on for minutes after the device was lost
+	// (#231) otherwise kept filling both heaps until even 4-byte staging failed.
+	// Render targets are few and small, and refusing them only made their
+	// owners report a failed creation the restart then repaired.
+	if ( vkCtx.presentationBlocked && IsFileBacked() ) {
+		return;
+	}
 	if ( opts.width <= 0 || opts.height <= 0 ) {
 		return;
 	}
@@ -850,6 +1052,12 @@ void idImage::AllocImage( void ) {
 	}
 
 	const bool isCube = opts.textureType == TT_CUBIC;
+	// A volume is a 3D image, an array a 2D image with
+	// opts.depth layers; both are sampled only, never rendered to.
+	const bool isVolume = opts.textureType == TT_3D;
+	const bool isArray = opts.textureType == TT_2D_ARRAY;
+	const bool isLayered = isVolume || isArray;
+	const int layeredDepth = isLayered ? Max( 1, opts.depth ) : 1;
 	const bool isDepth = opts.format == FMT_DEPTH || opts.format == FMT_DEPTH_STENCIL;
 	const VkImageAspectFlags sampledAspect = isDepth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
 	const VkImageAspectFlags attachmentAspect = opts.format == FMT_DEPTH_STENCIL
@@ -859,9 +1067,9 @@ void idImage::AllocImage( void ) {
 	memset( &formatProperties, 0, sizeof( formatProperties ) );
 	vkGetPhysicalDeviceFormatProperties( vkCtx.physicalDevice, info.format, &formatProperties );
 	const VkFormatFeatureFlags optimalFeatures = formatProperties.optimalTilingFeatures;
-	const bool attachmentCapable = isDepth
+	const bool attachmentCapable = !isLayered && ( isDepth
 			? ( optimalFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT ) != 0
-			: ( optimalFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT ) != 0;
+			: ( optimalFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT ) != 0 );
 
 	VkImageUsageFlags imageUsage =
 			VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
@@ -883,17 +1091,45 @@ void idImage::AllocImage( void ) {
 	opts.numMSAASamples = VK_Image_SampleCountInteger( samples );
 	const int numMips = samples == VK_SAMPLE_COUNT_1_BIT
 			? ( opts.numLevels > 0 ? opts.numLevels : 1 ) : 1;
+	const int numLayers = isCube ? 6 : isArray ? layeredDepth : 1;
+	if ( isLayered ) {
+		// Block formats in 3D images are optional in Vulkan; ask before creating.
+		VkImageFormatProperties layeredProperties;
+		memset( &layeredProperties, 0, sizeof( layeredProperties ) );
+		const VkResult supported = vkGetPhysicalDeviceImageFormatProperties( vkCtx.physicalDevice, info.format,
+				isVolume ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, imageUsage, 0, &layeredProperties );
+		if ( supported != VK_SUCCESS || layeredProperties.maxMipLevels < (uint32_t)numMips
+				|| layeredProperties.maxExtent.width < (uint32_t)opts.width || layeredProperties.maxExtent.height < (uint32_t)opts.height
+				|| layeredProperties.maxExtent.depth < (uint32_t)( isVolume ? layeredDepth : 1 )
+				|| layeredProperties.maxArrayLayers < (uint32_t)numLayers ) {
+			R_ImagePolicyObserveError( "Requested Vulkan layered image format is unsupported" );
+			common->Warning( "Vulkan: %s: this device has no %dx%dx%d %s of format %d", GetName(), opts.width, opts.height,
+					layeredDepth, isVolume ? "volume" : "array", (int)opts.format );
+			return;
+		}
+	}
+
+	// A mipmapped material texture loaded from a file may give up its top
+	// levels to fit video memory (see VK_Image_ChooseDroppedLevels). Fonts,
+	// lookup tables, lighting data, render targets and anything that opts out
+	// of downsizing (nopicmip, the GUI and font namespaces) keep their size.
+	const bool budgetReducible = IsFileBacked() && allowDownSize && !isDepth && samples == VK_SAMPLE_COUNT_1_BIT
+			&& numMips > 1 && ( opts.textureType == TT_2D || opts.textureType == TT_CUBIC )
+			&& ( usage == TD_DIFFUSE || usage == TD_SPECULAR || usage == TD_BUMP || usage == TD_DEFAULT
+				|| usage == TD_HIGH_QUALITY || usage == TD_PBR_COLOR || usage == TD_MATERIAL_DATA );
+	int droppedLevels = budgetReducible
+			? VK_Image_BudgetDroppedLevels( info, opts.width, opts.height, numMips, numLayers ) : 0;
 
 	VkImageCreateInfo ici;
 	memset( &ici, 0, sizeof( ici ) );
 	ici.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-	ici.imageType = VK_IMAGE_TYPE_2D;
+	ici.imageType = isVolume ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
 	ici.format = info.format;
 	ici.extent.width = (uint32_t)opts.width;
 	ici.extent.height = (uint32_t)opts.height;
-	ici.extent.depth = 1;
+	ici.extent.depth = (uint32_t)( isVolume ? layeredDepth : 1 );
 	ici.mipLevels = (uint32_t)numMips;
-	ici.arrayLayers = isCube ? 6 : 1;
+	ici.arrayLayers = (uint32_t)numLayers;
 	ici.samples = samples;
 	ici.tiling = VK_IMAGE_TILING_OPTIMAL;
 	ici.usage = imageUsage;
@@ -911,7 +1147,24 @@ void idImage::AllocImage( void ) {
 	vkImageEntry_t &entry = vkImages[ slot ];
 	memset( &entry, 0, sizeof( entry ) );
 
-	const VkResult imageResult = vmaCreateImage( vkCtx.allocator, &ici, &vaci, &entry.image, &entry.allocation, NULL );
+	VkResult imageResult;
+	while ( true ) {
+		if ( droppedLevels > 0 ) {
+			// A reduced texture is only ever sampled: it is never a render
+			// target, and a readback of it would not match its declared size.
+			ici.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+			ici.extent.width = (uint32_t)Max( 1, opts.width >> droppedLevels );
+			ici.extent.height = (uint32_t)Max( 1, opts.height >> droppedLevels );
+			ici.mipLevels = (uint32_t)( numMips - droppedLevels );
+		}
+		imageResult = vmaCreateImage( vkCtx.allocator, &ici, &vaci, &entry.image, &entry.allocation, NULL );
+		// Out of memory: a reducible texture tries again one level smaller.
+		if ( imageResult == VK_SUCCESS || !budgetReducible || droppedLevels + 1 >= numMips
+				|| ( imageResult != VK_ERROR_OUT_OF_DEVICE_MEMORY && imageResult != VK_ERROR_OUT_OF_HOST_MEMORY ) ) {
+			break;
+		}
+		droppedLevels++;
+	}
 	if ( imageResult != VK_SUCCESS ) {
 		R_ImagePolicyObserveError( "Vulkan image resource creation failed", imageResult );
 		common->Warning( "Vulkan: image creation failed (%dx%d fmt %d)", opts.width, opts.height, (int)opts.format );
@@ -922,12 +1175,14 @@ void idImage::AllocImage( void ) {
 	memset( &ivci, 0, sizeof( ivci ) );
 	ivci.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
 	ivci.image = entry.image;
-	ivci.viewType = isCube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D;
+	const VkImageViewType viewType = isCube ? VK_IMAGE_VIEW_TYPE_CUBE : isVolume ? VK_IMAGE_VIEW_TYPE_3D
+			: isArray ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
+	ivci.viewType = viewType;
 	ivci.format = info.format;
 	ivci.components = info.swizzle;
 	ivci.subresourceRange.aspectMask = sampledAspect;
-	ivci.subresourceRange.levelCount = (uint32_t)numMips;
-	ivci.subresourceRange.layerCount = isCube ? 6 : 1;
+	ivci.subresourceRange.levelCount = ici.mipLevels;
+	ivci.subresourceRange.layerCount = (uint32_t)numLayers;
 	const VkResult viewResult = vkCreateImageView( vkCtx.device, &ivci, NULL, &entry.view );
 	if ( viewResult != VK_SUCCESS ) {
 		R_ImagePolicyObserveError( "Vulkan image resource creation failed", viewResult );
@@ -956,15 +1211,21 @@ void idImage::AllocImage( void ) {
 	entry.aspectMask = attachmentAspect;
 	entry.layout = VK_IMAGE_LAYOUT_UNDEFINED;
 	entry.samples = samples;
-	entry.width = opts.width;
-	entry.height = opts.height;
-	entry.numMips = numMips;
-	entry.numLayers = isCube ? 6 : 1;
+	entry.width = (int)ici.extent.width;
+	entry.height = (int)ici.extent.height;
+	entry.numMips = (int)ici.mipLevels;
+	entry.droppedLevels = droppedLevels;
+	entry.numLayers = numLayers;
 	entry.isCube = isCube;
+	entry.viewType = viewType;
+	entry.depth = isVolume ? layeredDepth : 1;
 	entry.everUploaded = false;
 	entry.generation = vkImageGenerationCounter++;
-	entry.sampler = VK_Image_GetSampler( filter, repeat, numMips > 1 );
+	entry.sampler = VK_Image_GetSampler( filter, repeat, entry.numMips > 1 );
 	if ( entry.sampler == VK_NULL_HANDLE ) R_ImagePolicyObserveError( "Vulkan image sampler creation failed" );
+	if ( droppedLevels > 0 ) {
+		VK_Image_NoteBudgetReduction( info, opts.width, opts.height, numMips, numLayers, droppedLevels );
+	}
 
 	texnum = (unsigned int)slot;
 
@@ -1092,6 +1353,8 @@ bool VK_Image_MakeDepthCopyTarget( idImage *image, int width, int height,
 	entry->numMips = 1;
 	entry->numLayers = (int)numLayers;
 	entry->isCube = isCube;
+	entry->viewType = isCube ? VK_IMAGE_VIEW_TYPE_CUBE : VK_IMAGE_VIEW_TYPE_2D;
+	entry->depth = 1;
 	entry->everUploaded = false;
 	entry->generation = vkImageGenerationCounter++;
 	return true;
@@ -1110,6 +1373,7 @@ typedef struct vkUploadContext_s {
 	VkBuffer		staging;
 	int				mipLevel;
 	int				layer;
+	int				z;				// a volume's slice; 0 otherwise
 	int				x, y;
 	int				width, height;
 	uint32_t		bufferRowLengthTexels;
@@ -1150,6 +1414,7 @@ static void VK_Image_RecordUpload( VkCommandBuffer cmd, void *user ) {
 	region.imageSubresource.layerCount = 1;
 	region.imageOffset.x = ctx->x;
 	region.imageOffset.y = ctx->y;
+	region.imageOffset.z = ctx->z;
 	region.imageExtent.width = (uint32_t)ctx->width;
 	region.imageExtent.height = (uint32_t)ctx->height;
 	region.imageExtent.depth = 1;
@@ -1180,11 +1445,23 @@ void idImage::SubImageUpload( int mipLevel, int x, int y, int z, int width, int 
 			|| ( entry->aspectMask & VK_IMAGE_ASPECT_COLOR_BIT ) == 0 ) {
 		return;
 	}
+	// A device awaiting its restart takes no uploads (see AllocImage), so no
+	// staging buffer is made for a copy that can never run.
+	if ( vkCtx.presentationBlocked ) return;
+	// Levels AllocImage left out to fit video memory are not stored, and the
+	// kept ones sit that many levels higher in the smaller image.
+	if ( mipLevel < entry->droppedLevels ) {
+		return;
+	}
+	mipLevel -= entry->droppedLevels;
 	// Reject malformed regions before allocating or recording a GPU copy.
 	// In particular, a sixth-face admission bit must never come from a copy
 	// to a nonexistent layer, mip, or a region outside that mip's storage.
+	// A volume's z is a slice of the level, whose slice count halves with it.
+	const int zLimit = entry->viewType == VK_IMAGE_VIEW_TYPE_3D
+			? Max( 1, entry->depth >> Max( 0, mipLevel ) ) : entry->numLayers;
 	if ( mipLevel < 0 || mipLevel >= entry->numMips || mipLevel >= 31
-			|| z < 0 || z >= entry->numLayers || x < 0 || y < 0
+			|| z < 0 || z >= zLimit || x < 0 || y < 0
 			|| pixelPitch < 0 || ( pixelPitch != 0 && pixelPitch < width ) ) {
 		return;
 	}
@@ -1219,17 +1496,18 @@ void idImage::SubImageUpload( int mipLevel, int x, int y, int z, int width, int 
 		return;
 	}
 
-	// data size: compressed rows are block rows padded to block alignment
+	// data size: compressed rows are block rows padded to block alignment.
+	// A pitched source (a rectangle of a larger image) stages only its own
+	// rows, packed: the staging holds width x height texels, and no read
+	// reaches past the rectangle's last pixel.
 	size_t dataBytes;
-	uint32_t rowLengthTexels = 0;
+	const uint32_t rowLengthTexels = 0;
 	if ( info.blockDim > 1 ) {
 		const int blocksWide = ( width + info.blockDim - 1 ) / info.blockDim;
 		const int blocksHigh = ( height + info.blockDim - 1 ) / info.blockDim;
 		dataBytes = (size_t)blocksWide * blocksHigh * info.bytesPerBlock;
 	} else {
-		const int rowTexels = pixelPitch > 0 ? pixelPitch : width;
-		rowLengthTexels = pixelPitch > 0 ? (uint32_t)pixelPitch : 0;
-		dataBytes = (size_t)rowTexels * height * info.bytesPerBlock;
+		dataBytes = (size_t)width * height * info.bytesPerBlock;
 	}
 
 	// transient staging buffer; on success the upload batch takes ownership
@@ -1252,36 +1530,42 @@ void idImage::SubImageUpload( int mipLevel, int x, int y, int z, int width, int 
 		common->Warning( "Vulkan: staging buffer creation failed (%d bytes)", (int)dataBytes );
 		return;
 	}
-	if ( opts.format == FMT_RGB565 && info.expandRgb565 ) {
-		// No packed 16-bit format on this implementation: widen to RGBA8 with
-		// the same big-endian source unpacking, replicating the high bits into
-		// the low ones so full-scale values stay full-scale.
-		const uint8_t *src = (const uint8_t *)pic;
-		uint8_t *dst = (uint8_t *)stagingInfo.pMappedData;
-		const size_t texels = dataBytes / 4;
-		for ( size_t i = 0; i < texels; i++ ) {
-			const uint16_t packed = (uint16_t)( ( (uint16_t)src[ i * 2 + 0 ] << 8 ) | src[ i * 2 + 1 ] );
-			const uint8_t r5 = (uint8_t)( ( packed >> 11 ) & 0x1f );
-			const uint8_t g6 = (uint8_t)( ( packed >> 5 ) & 0x3f );
-			const uint8_t b5 = (uint8_t)( packed & 0x1f );
-			dst[ i * 4 + 0 ] = (uint8_t)( ( r5 << 3 ) | ( r5 >> 2 ) );
-			dst[ i * 4 + 1 ] = (uint8_t)( ( g6 << 2 ) | ( g6 >> 4 ) );
-			dst[ i * 4 + 2 ] = (uint8_t)( ( b5 << 3 ) | ( b5 >> 2 ) );
-			dst[ i * 4 + 3 ] = 0xff;
+	// Uncompressed sources are read row by row at their pitch; compressed ones
+	// (never pitched) are one run of whole blocks.
+	const size_t sourceTexelBytes = opts.format == FMT_RGB565 ? 2 : (size_t)info.bytesPerBlock;
+	const size_t sourcePitch = (size_t)( pixelPitch > 0 ? pixelPitch : width ) * sourceTexelBytes;
+	const int stagedRows = info.blockDim > 1 ? 1 : height;
+	const size_t stagedRowBytes = dataBytes / (size_t)stagedRows;
+	for ( int row = 0; row < stagedRows; row++ ) {
+		const uint8_t *src = (const uint8_t *)pic + row * sourcePitch;
+		uint8_t *dst = (uint8_t *)stagingInfo.pMappedData + row * stagedRowBytes;
+		if ( opts.format == FMT_RGB565 && info.expandRgb565 ) {
+			// No packed 16-bit format on this implementation: widen to RGBA8 with
+			// the same big-endian source unpacking, replicating the high bits into
+			// the low ones so full-scale values stay full-scale.
+			const size_t texels = stagedRowBytes / 4;
+			for ( size_t i = 0; i < texels; i++ ) {
+				const uint16_t packed = (uint16_t)( ( (uint16_t)src[ i * 2 + 0 ] << 8 ) | src[ i * 2 + 1 ] );
+				const uint8_t r5 = (uint8_t)( ( packed >> 11 ) & 0x1f );
+				const uint8_t g6 = (uint8_t)( ( packed >> 5 ) & 0x3f );
+				const uint8_t b5 = (uint8_t)( packed & 0x1f );
+				dst[ i * 4 + 0 ] = (uint8_t)( ( r5 << 3 ) | ( r5 >> 2 ) );
+				dst[ i * 4 + 1 ] = (uint8_t)( ( g6 << 2 ) | ( g6 >> 4 ) );
+				dst[ i * 4 + 2 ] = (uint8_t)( ( b5 << 3 ) | ( b5 >> 2 ) );
+				dst[ i * 4 + 3 ] = 0xff;
+			}
+		} else if ( opts.format == FMT_RGB565 ) {
+			// The CPU-side image path stores RGB565 as big-endian byte pairs;
+			// OpenGL uses GL_UNPACK_SWAP_BYTES. Vulkan has no pixel-store
+			// equivalent, so feed PACK16 native-endian values explicitly.
+			const size_t texels = stagedRowBytes / 2;
+			for ( size_t i = 0; i < texels; i++ ) {
+				dst[ i * 2 + 0 ] = src[ i * 2 + 1 ];
+				dst[ i * 2 + 1 ] = src[ i * 2 + 0 ];
+			}
+		} else {
+			memcpy( dst, src, stagedRowBytes );
 		}
-	} else if ( opts.format == FMT_RGB565 ) {
-		// The CPU-side image path stores RGB565 as big-endian byte pairs;
-		// OpenGL uses GL_UNPACK_SWAP_BYTES. Vulkan has no pixel-store
-		// equivalent, so feed PACK16 native-endian values explicitly.
-		const uint8_t *src = (const uint8_t *)pic;
-		uint8_t *dst = (uint8_t *)stagingInfo.pMappedData;
-		const size_t texels = dataBytes / 2;
-		for ( size_t i = 0; i < texels; i++ ) {
-			dst[ i * 2 + 0 ] = src[ i * 2 + 1 ];
-			dst[ i * 2 + 1 ] = src[ i * 2 + 0 ];
-		}
-	} else {
-		memcpy( stagingInfo.pMappedData, pic, dataBytes );
 	}
 	const VkResult flushResult = vmaFlushAllocation(
 			vkCtx.allocator, stagingAlloc, 0, (VkDeviceSize)dataBytes );
@@ -1298,7 +1582,9 @@ void idImage::SubImageUpload( int mipLevel, int x, int y, int z, int width, int 
 	ctx.entry = entry;
 	ctx.staging = staging;
 	ctx.mipLevel = mipLevel;
-	ctx.layer = entry->isCube ? z : 0;
+	const bool volumeSlice = entry->viewType == VK_IMAGE_VIEW_TYPE_3D;
+	ctx.layer = ( entry->isCube || entry->viewType == VK_IMAGE_VIEW_TYPE_2D_ARRAY ) ? z : 0;
+	ctx.z = volumeSlice ? z : 0;
 	ctx.x = x;
 	ctx.y = y;
 	ctx.width = copyWidth;
@@ -1319,9 +1605,11 @@ void idImage::SubImageUpload( int mipLevel, int x, int y, int z, int width, int 
 		}
 		entry->layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 	} else {
-		// nothing recorded: release the staging buffer through the normal
-		// deferred path, matching the old no-device fallback
-		VK_Device_DeferDestroy( VK_NULL_HANDLE, VK_NULL_HANDLE, staging, stagingAlloc );
+		// Nothing recorded a copy from it, so nothing on the GPU can use it:
+		// release it now. The deferred queue only drains when a frame slot
+		// retires, and none does while presentation is blocked, so every
+		// refused upload's staging buffer used to stay until the restart.
+		vmaDestroyBuffer( vkCtx.allocator, staging, stagingAlloc );
 		return;
 	}
 

@@ -2,10 +2,13 @@
 #pragma once
 #include "Vector.h"
 #include "Hud.h"
+#include "VectorCompile.h"
 #include <RmlUi/Core/Element.h>
 #include <RmlUi/Core/Geometry.h>
 #include <RmlUi/Core/Decorator.h>
 #include <RmlUi/Core/Texture.h>
+#include <cstdint>
+#include <memory>
 
 namespace openq4::ui {
 class Host;
@@ -47,24 +50,35 @@ public:
 	bool HitTest(Rml::Element& element, Rml::Vector2f outputPoint);
 	bool HasHitArea(Rml::Element& element);
 private:
+	friend class VectorCompileBatch;
 	bool PrepareHitGeometry(Rml::Element& element, Rml::Vector2f& origin);
+	// What a deferred compilation names: this geometry while it lives, its
+	// paths as they were, and their generation (a reconfiguration drops it).
+	std::shared_ptr<VectorGeometry*> self;
+	std::shared_ptr<const std::vector<VectorPath>> sharedPaths;
+	std::uint64_t compileGeneration = 0;
 	std::vector<VectorMesh> hitGeometry;
 	std::array<double,6> hitSignature{};
 	bool hitPrepared = false, hitValid = false, hitArea = false;
 	std::vector<VectorPath> paths;
 	// One compiled form of the paths: meshes in output pixels for a
 	// signature (size, transform, sub-pixel phase, cache region), and their
-	// uploaded geometry at one opacity.
+	// uploaded geometry at one opacity. Consecutive meshes that draw the same
+	// way upload as one geometry, so a vector of many paths (a snow layer, a
+	// band's frost) is a draw or two rather than one per path.
 	struct Compilation {
 		std::array<double,12> signature{};
 		std::vector<VectorMesh> meshes;
 		std::vector<PathBlend> blends; // Parallel to meshes.
 		std::vector<Rml::Geometry> geometry;
+		std::vector<bool> multiplied; // Parallel to geometry: drawn with the multiply texture.
 		double opacity = -1;
 	};
 	// Most recent first. A resting element keeps one exact compilation; an
-	// element moving by translation alone keeps a few quarter-pixel phases.
+	// element moving by translation alone keeps a few quarter-pixel phases,
+	// or half-pixel ones once it has kept sliding (SlidingHalfPhaseRenders).
 	std::vector<Compilation> cache;
+	int slidingRenders = 0; // Consecutive renders that moved by translation alone.
 	Rml::Texture multiply, coverage;
 	Host* host = nullptr;
 	LinearMaskInterface* linearMasks = nullptr;
