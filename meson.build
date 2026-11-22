@@ -921,7 +921,7 @@ if get_option('build_native_tests')
   foreach probe : ['string_allocation', 'binary_token_signed_char']
     probe_args = []
     if probe == 'binary_token_signed_char'
-      probe_args = game_probe_cpp.get_id() == 'msvc' ? ['/J', '/DOPENQ4_EXPECT_UNSIGNED_PLAIN_CHAR=1'] : ['-funsigned-char', '-DOPENQ4_EXPECT_UNSIGNED_PLAIN_CHAR=1']
+      probe_args = game_probe_cpp.get_argument_syntax() == 'msvc' ? ['/J', '/DOPENQ4_EXPECT_UNSIGNED_PLAIN_CHAR=1'] : ['-funsigned-char', '-DOPENQ4_EXPECT_UNSIGNED_PLAIN_CHAR=1']
     endif
     probe_exe = executable('openq4-' + probe + '-probe', files('tools/tests/' + probe + '_probe.cpp'),
       cpp_args: probe_args, install: false)
@@ -975,7 +975,8 @@ if get_option('build_native_tests')
       'openq4-aas-tactical-' + game_source + '-test',
       [files('tools/tests/native/AasTacticalTest.cpp'), tactical_under_test],
       include_directories: root_include_dir,
-      cpp_args: ['-DAAS_TACTICAL_TEST_INCLUDE="' + tactical_include + '"'],
+      cpp_args: ['-DAAS_TACTICAL_TEST_INCLUDE="' + tactical_include + '"',
+                 '-DAAS_TACTICAL_SINGLE_PLAYER=' + (game_source == 'game' ? '1' : '0')],
       install: false,
     )
     test('openq4-aas-tactical-' + game_source, tactical_test, timeout: 30)

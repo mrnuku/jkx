@@ -98,6 +98,7 @@ struct Common {bool IsInitialized(){return true;}void Printf(const char*,...){}v
 struct Cvars {bool IsInitialized(){return true;}void SetModifiedFlags(int){}} cvarValue,*cvarSystem=&cvarValue;
 struct Files {bool IsInitialized(){return true;}} fileValue,*fileSystem=&fileValue;
 struct idSessionLocal {
+    int movieCount=0;
     bool mapSpawned=true,insideExecuteMapChange=false,gui=false,readDemo=false;
     bool IsGUIActive(){return gui;}
     void StartMenu(){gui=true;++menus;actions.push_back("menu");}

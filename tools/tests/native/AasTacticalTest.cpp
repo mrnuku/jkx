@@ -40,8 +40,24 @@ struct idAAS {
 	bool WalkPathValid( int, const idVec3 &, int, const idVec3 &, int, idVec3 &, int & ) const { return true; }
 };
 struct Physics { int GetBounds() const { return 0; } };
-struct Entity { Physics physics; Physics *GetPhysics() { return &physics; } const char *GetName() const { return "fixture"; } };
-struct AI : Entity { idAAS *aas = nullptr; int PointReachableAreaNum( const idVec3 & ) { return aas->ownerArea; } };
+struct Entity { Physics physics; Physics *GetPhysics() { return &physics; } const char *GetName() const { return "fixture"; }
+};
+
+struct AI : Entity {
+	struct {
+		bool nearestCover = false;
+
+		bool GetBool( const char *key ) const {
+			return !std::strcmp( key, "cover_nearest" ) && nearestCover;
+		}
+	} spawnArgs;
+
+	idAAS *aas = nullptr;
+
+	int PointReachableAreaNum( const idVec3 & ) {
+		return aas->ownerArea;
+	}
+};
 struct { idAAS *aas = nullptr; idAAS *GetAAS( int ) { return aas; } int GetTime() const { return 0; } } gameLocal;
 struct { int GetInteger() const { return 0; } } ai_showTacticalFeatures;
 struct Common { void Printf( const char *, ... ) {} } commonValue, *common = &commonValue;
@@ -60,7 +76,11 @@ public:
 	float SearchComputeWeightRange( float & ) { return 0; }
 	float SearchComputeWeight() { return 0; }
 	bool TestValid( aasFeature_t *feature, float ) { seen.push_back( feature->id ); return true; }
+#if AAS_TACTICAL_SINGLE_PLAYER
+	void Search( bool coverSearch = false );
+#else
 	void Search();
+#endif
 };
 #ifndef AAS_TACTICAL_TEST_INCLUDE
 #define AAS_TACTICAL_TEST_INCLUDE "AasTacticalUnderTest.inc"

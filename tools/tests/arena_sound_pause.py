@@ -73,7 +73,8 @@ struct idSessionLocal {
     GUI *guiSystem=nullptr,*guiActive=nullptr,*guiMsg=nullptr,*guiMsgRestore=nullptr;
     GUI *guiMainMenu=nullptr,*guiIntro=nullptr,*guiLoading=nullptr;
     bool mapSpawned=true,retainedPage=false;
-    idSoundWorld *sw=nullptr,*menuSoundWorld=nullptr,*selected=nullptr;
+    int movieCount=0;
+    idSoundWorld *sw=nullptr,*menuSoundWorld=nullptr,*movieSoundWorld=nullptr,*selected=nullptr;
     bool RetainedPageActive() const { return retainedPage; }
     bool childPage=false;
     bool RetainedChildPageActive() const { return childPage; }

@@ -60,7 +60,7 @@ void jkxMouseDroid::Save( idSaveGame *savefile ) const {
 }
 
 void jkxMouseDroid::Restore( idRestoreGame *savefile ) {
-	savefile->ReadStaticObject( physicsObj );
+	savefile->ReadPhysicsObject( physicsObj, this );
 	RestorePhysics( &physicsObj );
 	savefile->ReadFloat( walkSpeed );
 	savefile->ReadFloat( runSpeed );
