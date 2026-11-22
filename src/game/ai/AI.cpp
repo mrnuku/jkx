@@ -4512,7 +4512,7 @@ idEntity *idAI::HeardSound( int ignore_team ){
 			} else if ( combat.fl.aware ) {
 				//FIXME: or, maybe find cover/hide/ambush spot and wait to ambush them?
 			//don't have an enemy and not tethered to a position
-			} else if ( !GetEnemy() && !tether ) {
+			} else if ( !GetEnemy( ) && !tether && !( aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) ) ) {
 				//go into search mode
 				WanderAround();
 				move.fl.noRun = false;
@@ -4576,7 +4576,7 @@ void idAI::UpdateAimSpine( ) {
 	const bool		   scriptedFire = spawnArgs.GetBool( "force_fire_action" ) || spawnArgs.GetBool( "force_fire" );
 	const bool firing =
 		torsoClip > 0 && torsoClip == animator.GetAnim( "ranged_attack" ) && !torso->IsDone( gameLocal.time );
-	const bool ready  = torsoClip > 0 && !aifl.scripted &&
+	const bool ready  = torsoClip > 0 && ( !aifl.scripted || AllowNavGoalCombat( ) ) &&
 						( torsoClip == animator.GetAnim( "TORSO_WEAPONREADY2" ) ||
 						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY3" ) ||
 						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY4" ) );

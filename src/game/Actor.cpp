@@ -4136,6 +4136,11 @@ void idActor::GetDebugInfo ( debugInfoProc_t proc, void* userData ) {
 	proc ( "idActor", "legs_state",		legsAnim.GetStateThread().GetState()?legsAnim.GetStateThread().GetState()->state->name:"<none>", userData );
 	proc ( "idActor", "legs_disable",	legsAnim.Disabled()?"true":"false", userData );
 	proc ( "idActor", "legs_anim",		GetAnimator()->CurrentAnim ( ANIMCHANNEL_LEGS ) ? GetAnimator()->CurrentAnim ( ANIMCHANNEL_LEGS )->AnimName ( ) : "<none>", userData );
+	const idAnimBlend *legCycle = GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( legCycle != NULL ) {
+		proc( "idActor", "legs_frame", va( "%d", legCycle->GetFrameNumber( gameLocal.time ) ), userData );
+		proc( "idActor", "legs_start", va( "%d", legCycle->GetStartTime( ) ), userData );
+	}
 
 	proc ( "idActor", "torso_state",	torsoAnim.GetStateThread().GetState()?torsoAnim.GetStateThread().GetState()->state->name:"<none>", userData );
 	proc ( "idActor", "torso_disabled",	torsoAnim.Disabled()?"true":"false", userData );

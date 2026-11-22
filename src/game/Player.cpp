@@ -11461,8 +11461,14 @@ void idPlayer::AdjustBodyAngles( void ) {
 									   privateCameraView == NULL && gameLocal.time >= spawnArgs.GetInt( "roll_until" );
 		float goalYaw = 0.0f;
 		if ( orientToMovement ) {
-			const float movementYaw = velocity.ToYaw( ) + ( usercmd.forwardmove < 0 ? 180.0f : 0.0f );
-			goalYaw = idMath::ClampFloat( -90.0f, 90.0f, idMath::AngleNormalize180( movementYaw - viewAngles.yaw ) );
+			const float movementYaw = idMath::AngleNormalize180( velocity.ToYaw( ) - viewAngles.yaw );
+			// CG_PlayerLegsYawFromMovement faces forward while retreating straight back.
+			if ( idMath::Fabs( movementYaw ) <= 150.0f ) {
+				goalYaw = idMath::ClampFloat( -60.0f, 60.0f, movementYaw );
+				if ( usercmd.forwardmove < 0 ) {
+					goalYaw = -goalYaw;
+				}
+			}
 		}
 		if ( root != INVALID_JOINT ) {
 			const float maxStep = 0.5f * gameLocal.msec;
@@ -11508,10 +11514,12 @@ void idPlayer::AdjustBodyAngles( void ) {
 				continue;
 			}
 			if ( aim ) {
+				// Retail postmultiplies in the animated bone frame. For the lumbar
+				// and thoracic joints G2 maps view pitch, roll, yaw to local Euler angles.
 				const idAngles adjustment( correction.pitch * pitchWeight[ index ],
-										   correction.yaw * turnWeight[ index ],
-										   correction.roll * turnWeight[ index ] );
-				animator.SetJointAxis( joint, JOINTMOD_WORLD, adjustment.ToMat3( ) );
+										   correction.roll * turnWeight[ index ],
+										   correction.yaw * turnWeight[ index ] );
+				animator.SetJointAxis( joint, JOINTMOD_LOCAL, adjustment.ToMat3( ) );
 			} else {
 				animator.ClearJoint( joint );
 			}

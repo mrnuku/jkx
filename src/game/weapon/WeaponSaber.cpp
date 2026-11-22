@@ -1049,21 +1049,33 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 		strikeEnd = jkx::SaberStrikeEnd( strikeStart );
 		clip	  = va( "BOTH_A%d_%s_%s", moveStyle, jkx::SaberQuadrantName( strikeStart ),
 						jkx::SaberQuadrantName( strikeEnd ) );
-	} else if ( phase == PHASE_STRIKE && wsfl.attack && directionalInput && strikeEnd != jkx::SABER_B &&
-				( moveStyle == 1 || chainCount <= ( moveStyle == 2 ? 2 + gameLocal.random.RandomInt( 4 ) : 2 ) ) ) {
-		strikeStart = jkx::SaberStrikeDirection( owner->usercmd.forwardmove, owner->usercmd.rightmove, strikeEnd );
-		if ( strikeStart == strikeEnd ) {
-			strikeEnd = jkx::SaberStrikeEnd( strikeStart );
-			clip	  = va( "BOTH_A%d_%s_%s", moveStyle, jkx::SaberQuadrantName( strikeStart ),
-							jkx::SaberQuadrantName( strikeEnd ) );
-		} else {
-			phase = PHASE_TRANSITION;
-			clip  = va( "BOTH_T%d_%s_%s", moveStyle, jkx::SaberQuadrantName( strikeEnd ),
-						jkx::SaberQuadrantName( strikeStart ) );
-		}
 	} else if ( phase == PHASE_STRIKE ) {
-		phase = PHASE_RETURN;
-		clip  = va( "BOTH_R%d_%s_S1", moveStyle, jkx::SaberQuadrantName( strikeEnd ) );
+		const jkx::saberQuadrant_t next =
+			directionalInput ? jkx::SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, strikeEnd ) : strikeEnd;
+		bool chain = wsfl.attack && strikeEnd != jkx::SABER_B && ( directionalInput || moveStyle == 1 );
+		if ( chain && moveStyle == 2 ) {
+			chain = chainCount <= 2 + gameLocal.random.RandomInt( 4 );
+		} else if ( chain && moveStyle == 3 ) {
+			// PM_SaberKataDone accepts 135, 180 and 215 degrees in the retail
+			// transition table. These are three, four and five quadrant steps.
+			const int steps = idMath::Abs( int( strikeEnd ) - int( next ) );
+			chain			= steps >= 3 && steps <= 5 && chainCount <= ( steps == 4 ? 1 : 2 );
+		}
+		if ( !chain ) {
+			phase = PHASE_RETURN;
+			clip  = va( "BOTH_R%d_%s_S1", moveStyle, jkx::SaberQuadrantName( strikeEnd ) );
+		} else {
+			strikeStart = next;
+			if ( strikeStart == strikeEnd ) {
+				strikeEnd = jkx::SaberStrikeEnd( strikeStart );
+				clip	  = va( "BOTH_A%d_%s_%s", moveStyle, jkx::SaberQuadrantName( strikeStart ),
+								jkx::SaberQuadrantName( strikeEnd ) );
+			} else {
+				phase = PHASE_TRANSITION;
+				clip  = va( "BOTH_T%d_%s_%s", moveStyle, jkx::SaberQuadrantName( strikeEnd ),
+							jkx::SaberQuadrantName( strikeStart ) );
+			}
+		}
 	} else {
 		StopSwing( );
 		SetState( "Idle", 0 );
