@@ -834,10 +834,10 @@ idThread::Execute
 ================
 */
 bool idThread::Execute( void ) {
+	gameLocal.NotePresentationGameplay( "idThread::Execute" );
 	if ( interruptingThread != 0 ) {
 		return false;
 	}
-	gameLocal.NotePresentationGameplay( "idThread::Execute" );
 	idThread	*oldThread;
 	bool		done;
 

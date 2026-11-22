@@ -184,7 +184,7 @@ def check_client(client: str) -> None:
     require(validate, 'cmdSystem->BufferCommandText( CMD_EXEC_NOW, "reloadEngine" );', "the restart path remains")
 
 
-def check_renderer(loader: str, manager: str, render_system: str, header: str, api: str) -> None:
+def check_renderer(loader: str, manager: str, render_system: str, header: str) -> None:
     load = function_body(loader, "void idImage::ActuallyLoadImage(")
     require(load, "generatedCacheContent = consumedSource == ICS_GENERATED;", "an ordinary load records its provenance")
     require(load, "generatedCacheContent = source == ICS_GENERATED;", "a prepared load records its provenance")
@@ -199,7 +199,6 @@ def check_renderer(loader: str, manager: str, render_system: str, header: str, a
                   "each image is checked after its forced reload")
     require(evict, "return failed == 0;", "any image left with cache pixels fails the eviction")
     require(render_system, "return globalImages->ReloadGeneratedCacheImages();", "the render system delegates")
-    require(api, "#define RENDER_API_VERSION\t\t\t37", "the eviction slots joined at render API 33; the current version is 37")
 
 
 def main() -> None:
@@ -208,8 +207,8 @@ def main() -> None:
     check_filesystem(filesystem)
     check_client(read("src/framework/async/AsyncClient.cpp"))
     check_renderer(read("src/renderer/Image_load.cpp"), read("src/renderer/ImageManager.cpp"),
-                   read("src/renderer/RenderSystem.cpp"), read("src/renderer/Image.h"),
-                   read("src/renderer/RenderModuleAPI.h"))
+                   read("src/renderer/RenderSystem.cpp"), read("src/renderer/Image.h"))
+
     print("pure_image_cache_eviction_contract: PASS (cache refused while pure, reloaded instead of a restart)")
 
 

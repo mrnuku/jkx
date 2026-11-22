@@ -51,8 +51,14 @@ def staged_strings(runtime: Path, language: str) -> dict:
     """The language's dictionary as the engine builds it: its tables in load
     order, later definitions winning."""
     table = {}
-    for category in ("code", "guis", "lips", "maps", "mappack", "openq4"):
-        text = read_staged(runtime, f"strings/{language}_{category}.lang")
+    base = runtime / "baseoq4"
+    names = {path.relative_to(base).as_posix() for path in (base / "strings").glob(f"{language}*.lang")}
+    for archive in base.glob("*.pk4"):
+        with zipfile.ZipFile(archive) as package:
+            names.update(name for name in package.namelist()
+                         if name.startswith(f"strings/{language}") and name.endswith(".lang"))
+    for name in sorted(names):
+        text = read_staged(runtime, name)
         if text is not None:
             table.update(ENTRY.findall(text))
     if not table:

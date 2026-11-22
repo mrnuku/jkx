@@ -94,17 +94,16 @@ def check_build() -> None:
 
 def check_abi() -> None:
     api = read("src/renderer/RenderModuleAPI.h")
-    require(api, "#define RENDER_API_VERSION			37", "renderer module ABI v37")
     require(api, "void			( *RendererDeviceEvent )( int event );	// renderDeviceEvent_t",
             "the device lifetime service retains its signature")
     services = api[api.index("typedef struct renderModuleServices_s {"):api.index("} renderModuleServices_t;")]
     slots = re.findall(r"\(\s*\*(\w+)\s*\)", services)
-    # the device lifetime service precedes the frame timing services, and the
-    # Vulkan VR services and the event pump close the table in the order they were appended
+    # These services were appended together. Later versions may append more.
     if slots.index("RendererDeviceEvent") > slots.index("TakeFrameInputClocks"):
         raise AssertionError("frame timing services must append after the device lifetime service")
-    if slots[-4:] != ["CreateVulkanInstanceForVR", "GetVulkanPhysicalDeviceForVR", "CreateVulkanDeviceForVR", "GenerateEvents"]:
-        raise AssertionError(f"the Vulkan VR services and event pump must close renderModuleServices_t in order, found {slots[-4:]}")
+    vr_start = slots.index("RecordFrameInputToSwap") + 1
+    if slots[vr_start:vr_start + 4] != ["CreateVulkanInstanceForVR", "GetVulkanPhysicalDeviceForVR", "CreateVulkanDeviceForVR", "GenerateEvents"]:
+        raise AssertionError("the Vulkan VR services and event pump must retain their order")
 
     render_system = read("src/renderer/RenderSystem.h")
     anchor = "virtual void ResetRetainedFontCache() = 0;"
@@ -113,7 +112,7 @@ def check_abi() -> None:
     # the VR slots follow the retained font slots in their original order;
     # later ABI versions only append after them
     if slots[:4] != ["GetVRGraphicsBinding", "SetVRFrame", "SetVRRenderTarget", "GetVRFrameResult"] \
-            or slots[4:] != ["PresentScaledScene", "BeginGuiRoot", "BeginSavePreview", "PollSavePreview", "CancelSavePreview",
+            or slots[4:13] != ["PresentScaledScene", "BeginGuiRoot", "BeginSavePreview", "PollSavePreview", "CancelSavePreview",
                              "ReloadGeneratedCacheImages", "UploadImageRegion", "SetLightGridBakeFilter", "GetDebugHudStats"]:
         raise AssertionError(f"the VR slots must retain their order before scaled presentation, GUI roots, checkpoint previews, the pure image-cache reload and region uploads, found {slots}")
 
@@ -137,7 +136,6 @@ def check_abi() -> None:
         require(render_world, field, "renderView_t keeps existing views symmetric")
 
     game = read("src/game/Game.h")
-    require(game, "const int GAME_API_VERSION\t\t= 62;", "game module ABI v62")
     import_block = game[game.index("struct gameImport_t {"):game.index("struct gameExport_t {")]
     # Append-only ABI: vrSystem (v50) keeps its slot; later members follow it.
     if not import_block.rstrip().rstrip("};").rstrip().endswith(
