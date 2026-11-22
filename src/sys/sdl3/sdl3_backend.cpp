@@ -44,7 +44,7 @@ along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
 #include "../../framework/Console.h"
 #include "../../framework/FileSystem.h"
 #include "../../framework/licensee.h"
-#include "openq4_version_generated.h"
+#include "openq4_build_id_generated.h"
 #include "../../framework/Session.h"
 #include "../../ui/RetainedUI.h"
 #include "../../ui/Rectangle.h"
@@ -4778,6 +4778,9 @@ static void SDL3_MinimizeOnFullscreenFocusLoss(void) {
 // The SYSTEM page's exclusive rule, defined with the strict window service.
 static bool SDL3_StrictFullscreenMode(SDL_DisplayID display, int width, int height, int refresh, SDL_DisplayMode &selected);
 
+void Sys_SDL_KeepWindowResponsive(void);
+static void *SDL3_NativeWindowForSplash(void);
+
 static bool SDL3_ApplyScreenParms(glimpParms_t parms) {
 	if (!s_sdlWindow) {
 		return false;
@@ -4997,10 +5000,17 @@ static bool SDL3_ApplyScreenParms(glimpParms_t parms) {
 			common->DPrintf("SDL3: failed to hide render window: %s\n", SDL_GetError());
 		}
 	} else {
-		Sys_DestroySplash();
+		// The renderer still has its programs to load before the engine presents
+		// the first frame, and a shown window that has never been drawn reads as
+		// the game vanishing. Show it while the splash still holds the foreground
+		// and keep the splash above it; the first presented frame retires it.
 		if (!SDL_ShowWindow(s_sdlWindow)) {
 			common->DPrintf("SDL3: failed to show render window: %s\n", SDL_GetError());
 		}
+		Sys_KeepSplashAboveWindow(SDL3_NativeWindowForSplash());
+		// Let the window take its first paint now; the renderer reads no
+		// messages until the first frame.
+		Sys_SDL_KeepWindowResponsive();
 	}
 
 	if (!parms.hiddenWindow) {
@@ -5055,6 +5065,24 @@ static void SDL3_InitDesktopMode(void) {
 		win32.desktopWidth = 1920;
 		win32.desktopHeight = 1080;
 	}
+}
+
+// The platform handle the splash is stacked against (Windows only).
+static void *SDL3_NativeWindowForSplash(void) {
+#if defined(OPENQ4_SDL3_POSIX_HOST)
+	return NULL;
+#else
+	const SDL_PropertiesID props = s_sdlWindow ? SDL_GetWindowProperties(s_sdlWindow) : 0;
+	return props != 0 ? SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL) : NULL;
+#endif
+}
+
+// A splash stacked above the game window must be released before that window
+// is destroyed: Windows would destroy it along with its owner.
+static void SDL3_DestroyGameWindow(void) {
+	Sys_KeepSplashAboveWindow(NULL);
+	SDL_DestroyWindow(s_sdlWindow);
+	s_sdlWindow = NULL;
 }
 
 static void SDL3_UpdateNativeWindowHandles(void) {
@@ -5314,6 +5342,29 @@ static bool SDL3_EventTargetsGameWindow(const SDL_Event &event) {
 
 	const SDL_WindowID gameWindowID = s_sdlWindow != NULL ? SDL_GetWindowID(s_sdlWindow) : 0;
 	return gameWindowID != 0 && eventWindowID == gameWindowID;
+}
+
+// A long load on the main thread (an engine reload, such as a renderer switch)
+// runs without the frame loop's pump. Windows calls a window that has read no
+// message for five seconds Not Responding and covers it with a ghost, which on
+// a fullscreen window is a white screen; desktop compositors elsewhere ask to
+// force-quit it. This only moves the operating system's messages into SDL's
+// queue. Nothing reads them here: the frame loop handles every event, in order,
+// once the load ends. Throttled, because the loading hook runs per file read.
+void Sys_SDL_KeepWindowResponsive(void) {
+	static bool pumping = false;
+	static Uint64 lastPumpMsec = 0;
+	if (pumping || !s_sdlVideoReferenceHeld || s_sdlWindow == NULL || !SDL_IsMainThread() || NativeInput_OwnsPump()) {
+		return;
+	}
+	const Uint64 now = SDL_GetTicks();
+	if (now - lastPumpMsec < 50) {
+		return;
+	}
+	lastPumpMsec = now;
+	pumping = true;
+	SDL_PumpEvents();
+	pumping = false;
 }
 
 bool Sys_SDL_PumpEvents(void) {
@@ -7030,8 +7081,7 @@ static bool SDL3_WindowServices_CreateWindowForFramebuffer(const renderFramebuff
 	if (s_sdlWindow != NULL && s_sdlWindowSurfaceKind != requestedSurfaceKind) {
 		common->Printf("SDL3: preserved window is for a different rendering API; recreating\n");
 		SDL3_RetireNativeWindowPublication();
-		SDL_DestroyWindow(s_sdlWindow);
-		s_sdlWindow = NULL;
+		SDL3_DestroyGameWindow();
 	}
 
 	const bool reusePreserved = s_sdlWindow != NULL;
@@ -7093,8 +7143,7 @@ static bool SDL3_WindowServices_CreateWindowForFramebuffer(const renderFramebuff
 static void SDL3_WindowServices_DestroyAttemptWindow(void) {
 	if (s_sdlWindow != NULL) {
 		SDL3_RetireNativeWindowPublication();
-		SDL_DestroyWindow(s_sdlWindow);
-		s_sdlWindow = NULL;
+		SDL3_DestroyGameWindow();
 	}
 }
 
@@ -7142,8 +7191,7 @@ static void SDL3_WindowServices_BeginWindowTeardown(void) {
 static void SDL3_WindowServices_FinishWindowTeardown(void) {
 	if (s_sdlWindow && !s_teardownPreserveWindow) {
 		SDL3_RetireNativeWindowPublication();
-		SDL_DestroyWindow(s_sdlWindow);
-		s_sdlWindow = NULL;
+		SDL3_DestroyGameWindow();
 	}
 
 	if (s_sdlVideoReferenceHeld && !s_teardownPreserveWindow) {
@@ -7628,7 +7676,12 @@ static bool SDL3_WindowServices_ApplyScreenParmsStrict(const renderWindowRequest
 	}
 	if (request->restorePlacement) { x = request->windowX; y = request->windowY; }
 	else if (!SDL3_UseAbsoluteWindowPlacement()) x = y = SDL_WINDOWPOS_CENTERED_DISPLAY(display);
-	if (!SDL_SetWindowPosition(s_sdlWindow,x,y)) return SDL3_StrictWindowFailure("Cannot place the window on the requested display",error,errorSize,true);
+	// Native Wayland refuses to move a toplevel ("cannot position non-popup
+	// windows") after SDL has recorded the requested display, which the next
+	// fullscreen entry uses. The compositor owns windowed placement there, so the
+	// refusal is the expected outcome, not a failed apply.
+	if (!SDL_SetWindowPosition(s_sdlWindow,x,y) && SDL3_UseAbsoluteWindowPlacement())
+		return SDL3_StrictWindowFailure("Cannot place the window on the requested display",error,errorSize,true);
 	if (parms.fullScreen && !spannedDesktop) {
 		if (!SDL_SetWindowFullscreen(s_sdlWindow,true)) return SDL3_StrictWindowFailure("Cannot enter the requested fullscreen mode",error,errorSize,true);
 	} else if (!SDL_SetWindowSize(s_sdlWindow,targetWidth,targetHeight)) {

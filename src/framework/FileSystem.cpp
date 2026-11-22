@@ -1415,7 +1415,7 @@ typedef struct searchpath_s {
 #define BINARY_CONFIG "binary.conf"
 #define ADDON_CONFIG "addon.conf"
 
-// Protocol 2.41 identifies compatible game code with the official 1.4.2
+// openQ4's network protocol identifies compatible game code with the official 1.4.2
 // q4base/game300.pk4 checksum. openQ4 never loads executable code from that
 // archive; the unchanged value is a platform-independent wire token for a
 // module that FindDLL resolved from the trusted package/module roots.
@@ -1567,6 +1567,8 @@ public:
 	virtual bool			GeneratedCacheReadsEnabled( generatedCacheKind_t kind ) const;
 	virtual bool			GeneratedCacheWritesEnabled( generatedCacheKind_t kind ) const;
 	virtual bool			TakePureImageCacheEviction( void );
+	virtual fsFileOrigin_t	GetFileOrigin( const char *relativePath );
+	bool					IsShippedPack( const pack_t *pak ) const;
 	virtual idFile *		GetNewFileMemory( void );
 	virtual idFile *		GetNewFilePermanent( void );
 	virtual idFile *		OpenFileReadFlags( const char *relativePath, int searchFlags, pack_t **foundInPak = NULL, bool allowCopyFiles = true, const char* gamedir = NULL );
@@ -1734,7 +1736,10 @@ private:
 	bool					ValidateConfiguredGameDir( const char *gameDir, idStr *reason = NULL );
 	bool					NormalizeMapPath( const char *mapName, idStr &relativePath ) const;
 	bool					AddonPackProvidesMap( const pack_t *pak, const char *relativeMapPath ) const;
+	bool					PackHasFile( const pack_t *pak, const char *relativePath ) const;
+	bool					IsOpenQ4CorePackCopy( const pack_t *pak ) const;
 	void					FreePack( pack_t *pack ) const;
+	void					DropMountedPakCopies( const pack_t *pak, const char *dir );
 	void					StageStartupAddonPaks( void );
 
 	static size_t			CurlWriteFunction( void *ptr, size_t size, size_t nmemb, void *stream );
@@ -5428,6 +5433,18 @@ void idFileSystemLocal::AddGameDirectory( const char *path, const char *dir ) {
 		if ( !pak ) {
 			continue;
 		}
+		// openQ4's own packs belong only in baseoq4. A copy of its core pack in
+		// any other folder, usually a mod's, outranks the current one and hides
+		// every newer menu, string and shader behind the copy's old ones (#219),
+		// so it is skipped.
+		if ( idStr::Icmp( dir, OPENQ4_GAMEDIR ) && FS_ParseNumberedPakName( pakfiles[ i ].c_str(), numberedPak ) &&
+			 numberedPak.digitCount == 1 && IsOpenQ4CorePackCopy( pak ) ) {
+			common->Warning( "Ignoring %s: it is a copy of openQ4's own content pack, which belongs only in the %s folder. It can be deleted.",
+				pakfile.c_str(), OPENQ4_GAMEDIR );
+			FreePack( pak );
+			continue;
+		}
+		DropMountedPakCopies( pak, dir );
 		// insert the pak after the directory it comes from
 		search = new searchpath_t;
 		search->dir = NULL;
@@ -5435,6 +5452,62 @@ void idFileSystemLocal::AddGameDirectory( const char *path, const char *dir ) {
 		search->next = searchPaths->next;
 		searchPaths->next = search;
 		common->Printf( "Loaded pk4 %s with checksum 0x%x\n", pakfile.c_str(), pak->checksum );
+	}
+}
+
+/*
+================
+idFileSystemLocal::DropMountedPakCopies
+
+  The same pak can be reachable from more than one search root, for example
+  the Quake 4 1.4.2 patch paks shipped in an openQ4 package's own q4base and
+  again in a full retail install under fs_basepath. Mounting both put the
+  pak's checksum in a server's pure list twice, and clients refuse such a
+  list, so nobody could join.
+
+  Called before pak is inserted at the top of the search order. A mounted
+  pak with the same name in the same game folder and the same checksum is an
+  identical copy that can only ever be shadowed by pak, so it is dropped
+  quietly and every file still resolves to the content it did before. The
+  name and folder must match too: required retail paks are looked up by
+  their own name in q4base, so a renamed copy, or one in a mod folder, must
+  not stand in for the canonical entry. Those stay mounted, and
+  UpdatePureServerChecksums lists their checksum once. A pak with the same
+  name in the same game folder but a different checksum is a genuine
+  conflict: warn and keep both, and pak takes precedence as it always has.
+================
+*/
+void idFileSystemLocal::DropMountedPakCopies( const pack_t *pak, const char *dir ) {
+	idStr newName;
+	pak->pakFilename.ExtractFileName( newName );
+
+	// searchPaths is the directory pak comes from; everything below it is
+	// already mounted and ranks lower than pak will.
+	searchpath_t **link = &searchPaths->next;
+	while ( *link ) {
+		searchpath_t *sp = *link;
+		if ( sp->pack == NULL ) {
+			link = &sp->next;
+			continue;
+		}
+		idStr oldName;
+		sp->pack->pakFilename.ExtractFileName( oldName );
+		if ( oldName.Icmp( newName ) || !FS_PakPathIsInGameDir( sp->pack->pakFilename.c_str(), dir ) ) {
+			link = &sp->next;
+			continue;
+		}
+		if ( sp->pack->checksum == pak->checksum ) {
+			if ( fs_debug.GetInteger() ) {
+				common->Printf( "Dropping pk4 %s: identical to %s\n", sp->pack->pakFilename.c_str(), pak->pakFilename.c_str() );
+			}
+			*link = sp->next;
+			FreePack( sp->pack );
+			delete sp;
+			continue;
+		}
+		common->Warning( "%s and %s have the same name but different contents; using %s",
+			sp->pack->pakFilename.c_str(), pak->pakFilename.c_str(), pak->pakFilename.c_str() );
+		link = &sp->next;
 	}
 }
 
@@ -5554,11 +5627,8 @@ bool idFileSystemLocal::AddonPackProvidesMap( const pack_t *pak, const char *rel
 		return false;
 	}
 
-	const int hash = HashFileName( relativeMapPath );
-	for ( const fileInPack_t *pakFile = pak->hashTable[ hash ]; pakFile; pakFile = pakFile->next ) {
-		if ( !FilenameCompare( pakFile->name, relativeMapPath ) ) {
-			return true;
-		}
+	if ( PackHasFile( pak, relativeMapPath ) ) {
+		return true;
 	}
 
 	if ( !pak->addon_info ) {
@@ -5578,6 +5648,39 @@ bool idFileSystemLocal::AddonPackProvidesMap( const pack_t *pak, const char *rel
 	}
 
 	return false;
+}
+
+/*
+================
+idFileSystemLocal::PackHasFile
+================
+*/
+bool idFileSystemLocal::PackHasFile( const pack_t *pak, const char *relativePath ) const {
+	if ( !pak || !relativePath || !relativePath[0] ) {
+		return false;
+	}
+
+	const int hash = HashFileName( relativePath );
+	for ( const fileInPack_t *pakFile = pak->hashTable[ hash ]; pakFile; pakFile = pakFile->next ) {
+		if ( !FilenameCompare( pakFile->name, relativePath ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/*
+================
+idFileSystemLocal::IsOpenQ4CorePackCopy
+
+True for a copy of openQ4's own core pack (pak0.pk4 in baseoq4) from any
+release. Every one carries openQ4's defaults config at its root and openQ4's
+English string table; a mod that overrides one of them has no reason to carry
+both.
+================
+*/
+bool idFileSystemLocal::IsOpenQ4CorePackCopy( const pack_t *pak ) const {
+	return PackHasFile( pak, "openq4_defaults.cfg" ) && PackHasFile( pak, "strings/english_openq4.lang" );
 }
 
 /*
@@ -6842,6 +6945,15 @@ void idFileSystemLocal::SetRestrictions( void ) {
 #endif
 }
 
+static bool PackListHasChecksum( const idList<pack_t *> &paks, int checksum ) {
+	for ( int i = 0; i < paks.Num(); i++ ) {
+		if ( paks[ i ]->checksum == checksum ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /*
 =====================
 idFileSystemLocal::UpdatePureServerChecksums
@@ -6863,6 +6975,12 @@ void idFileSystemLocal::UpdatePureServerChecksums( void ) {
 			continue;
 		}
 		if ( status == PURE_NEUTRAL && !search->pack->referenced ) {
+			continue;
+		}
+		// An identical copy that stayed mounted (a renamed pak, or one in
+		// another game folder) ranks below the copy already listed and can
+		// only be shadowed by it. Clients refuse a list naming a checksum twice.
+		if ( PackListHasChecksum( serverPaks, search->pack->checksum ) ) {
 			continue;
 		}
 		serverPaks.Append( search->pack );
@@ -6897,7 +7015,7 @@ bool idFileSystemLocal::UpdateGamePakChecksums( void ) {
 		return false;
 	}
 
-	// Protocol 2.41 defines Windows, Linux and macOS as OS IDs 0..2. The
+	// The network protocol defines Windows, Linux and macOS as OS IDs 0..2. The
 	// compatibility token is deliberately platform-independent; executable
 	// bytes remain outside the downloadable/pure-PK4 path.
 	for ( int os = 0; os <= 2; ++os ) {
@@ -7019,7 +7137,7 @@ can be:
   wrong order - if the pak order doesn't match, means some stuff could have been loaded from somewhere else
 server referenced files are prepended to the list if possible ( that doesn't break pureness )
 Game code:
-  protocol 2.41 carries the official q4base/game300.pk4 checksum as a
+  the network protocol carries the official q4base/game300.pk4 checksum as a
   compatibility token, but openQ4 resolves executable modules only from its
   trusted package/module roots and never from a server-selected PK4
 =====================
@@ -7158,6 +7276,52 @@ bool idFileSystemLocal::TakePureImageCacheEviction( void ) {
 	// is cleared.
 	loadedImageCacheFromDir = false;
 	return true;
+}
+
+/*
+=====================
+idFileSystemLocal::IsShippedPack
+
+A retail Quake 4 PK4 in the base game directory whose checksum matches the
+official one, or one of openQ4's own runtime packs in its own directory.
+=====================
+*/
+bool idFileSystemLocal::IsShippedPack( const pack_t *pak ) const {
+	if ( pak == NULL ) {
+		return false;
+	}
+	idStr name = pak->pakFilename;
+	name.StripPath();
+	const officialPk4Info_t *official = FindOfficialPk4Info( name.c_str() );
+	if ( official != NULL && (unsigned int)pak->checksum == official->checksum && IsBaseGamePack( pak ) ) {
+		return true;
+	}
+	return FS_FindOpenQ4PackTableEntry( name.c_str() ) != NULL && IsGameDirPack( pak, OPENQ4_GAMEDIR );
+}
+
+/*
+=====================
+idFileSystemLocal::GetFileOrigin
+
+Resolves relativePath exactly as a read would, without reading it or marking
+its pak referenced, and reports whether the winning copy ships with the game.
+=====================
+*/
+fsFileOrigin_t idFileSystemLocal::GetFileOrigin( const char *relativePath ) {
+	if ( !searchPaths || relativePath == NULL || relativePath[0] == '\0' ) {
+		return FS_FILE_ORIGIN_NOT_FOUND;
+	}
+	pack_t *pak = NULL;
+	packMemberProbe_t probe;
+	idFile *loose = OpenFileReadSearch( relativePath, FSFLAG_SEARCH_DIRS | FSFLAG_SEARCH_PAKS | FSFLAG_PURE_NOREF, &pak, false, NULL, &probe );
+	if ( loose != NULL ) {
+		CloseFile( loose );
+		return FS_FILE_ORIGIN_ADDED;
+	}
+	if ( !probe.found || pak == NULL ) {
+		return FS_FILE_ORIGIN_NOT_FOUND;
+	}
+	return IsShippedPack( pak ) ? FS_FILE_ORIGIN_SHIPPED : FS_FILE_ORIGIN_ADDED;
 }
 
 /*

@@ -5,6 +5,8 @@
 #include "../Game_local.h"
 #include "../mp/RoundGameState.h"
 #include "../mp/RoundModes.h"
+#include "../mp/Presets.h"
+#include "../mp/ChatTokens.h"
 // RAVEN BEGIN
 #include "../ai/AI.h"
 #if !defined(__GAME_PROJECTILE_H__)
@@ -900,6 +902,19 @@ static void Cmd_Say( bool team, const idCmdArgs &args ) {
 	text.Replace( "&bsl;", "\\" );
 	text.Replace( "&amp;", "&" );
 
+	// openQ4 (MP-15): #h #a #w #l #n become the sender's health, armour, weapon,
+	// location and nearby team mates here, before the line leaves this client.
+	// A dedicated server's console has no player to speak for.
+	// A team line outside a team game goes to everyone below, so its tokens stay
+	// as typed: a `say_team #w at #l` bind pressed in a duel told the opponent.
+	const bool teamLineToAll = team && !gameLocal.IsTeamGame();
+	if ( !teamLineToAll && ( gameLocal.isClient || cvarSystem->GetCVarInteger( "net_serverDedicated" ) == 0 ) ) {
+		idStr expanded;
+		if ( MPChatExpandForPlayer( gameLocal.GetLocalPlayer(), text.c_str(), args.Argc() > 2, expanded ) > 0 ) {
+			text = expanded;
+		}
+	}
+
 // asalmon: check to see if the text passes the live decency standard
 #ifdef _XENON
 	if(!Sys_VerifyString(text.c_str()))
@@ -917,6 +932,20 @@ static void Cmd_Say( bool team, const idCmdArgs &args ) {
 // RAVEN END
 	if ( text[ text.Length() - 1 ] == '\n' ) {
 		text[ text.Length() - 1 ] = '\0';
+	}
+	// openQ4: the server reads this much of a chat line. A longer one (a paste, a
+	// long bind) overflowed the 256-byte message built below, and a message that
+	// overflows is a fatal error on the client. Cut on a character and not inside
+	// a colour escape.
+	if ( text.Length() > MP_CHAT_TOKEN_TEXT_BYTES - 1 ) {
+		int cut = MP_CHAT_TOKEN_TEXT_BYTES - 1;
+		while ( cut > 0 && ( static_cast<unsigned char>( text[ cut ] ) & 0xC0 ) == 0x80 ) {
+			cut--;
+		}
+		if ( cut > 0 && text[ cut - 1 ] == '^' ) {
+			cut--;
+		}
+		text.CapLength( cut );
 	}
 	name = "player";
 
@@ -952,12 +981,116 @@ static void Cmd_Say( bool team, const idCmdArgs &args ) {
 		byte		msgBuf[ 256 ];
 		outMsg.Init( msgBuf, sizeof( msgBuf ) );
 		outMsg.WriteByte( team ? GAME_RELIABLE_MESSAGE_TCHAT : GAME_RELIABLE_MESSAGE_CHAT );
-		outMsg.WriteString( name );
+		// the server takes the name from its own user info; this one only has to fit
+		outMsg.WriteString( name, 64 );
 		outMsg.WriteString( text );
 		outMsg.WriteString( "" );
 		networkSystem->ClientSendReliableMessage( outMsg );
 	} else {
 		gameLocal.mpGame.ProcessChatMessage( gameLocal.localClientNum, team, name, text, NULL, true );
+	}
+}
+
+/*
+==================
+Cmd_ListLocations_f
+
+openQ4 (MP-15): the landmarks this map names its places by, and the name of
+where the local player stands.
+==================
+*/
+static void Cmd_ListLocations_f( const idCmdArgs &args ) {
+	if ( !gameLocal.isMultiplayer ) {
+		gameLocal.Printf( "listLocations can only be used in a multiplayer game\n" );
+		return;
+	}
+	rvMapLocations &locations = gameLocal.mpGame.locations;
+	const int count = locations.NumLandmarks();
+	for ( int i = 0; i < count; i++ ) {
+		idVec3 origin;
+		idStr name;
+		if ( locations.GetLandmark( i, origin, name ) ) {
+			gameLocal.Printf( "%3d  %-28s  %s\n", i, name.c_str(), origin.ToString( 0 ) );
+		}
+	}
+	gameLocal.Printf( "%d landmarks\n", count );
+	idPlayer *player = gameLocal.GetLocalPlayer();
+	if ( player != NULL ) {
+		const char *here = locations.NameForPoint( player->GetPhysics()->GetOrigin() );
+		gameLocal.Printf( "you are at: %s\n", here[ 0 ] ? here : "-" );
+	}
+}
+
+/*
+==================
+Cmd_OpenQ4ReportClientOptions_f
+
+openQ4 (MP-15) validation: what the competitive client options currently hold
+for the local player, one fact a line, so a smoke can read them from the log
+with no input. Cheat protected, like the other report commands.
+==================
+*/
+static void Cmd_OpenQ4ReportClientOptions_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer();
+	if ( !gameLocal.isMultiplayer || player == NULL ) {
+		gameLocal.Printf( "openq4_reportClientOptions requires multiplayer gameplay\n" );
+		return;
+	}
+	idMultiplayerGame &mp = gameLocal.mpGame;
+	const idVec3 &origin = player->GetPhysics()->GetOrigin();
+	const int weapon = player->GetCurrentWeapon();
+	const mpWeaponOrder_t &order = player->GetWeaponOrder();
+	gameLocal.Printf( "CLIENTOPT player slot=%d team=%d spectating=%d health=%d origin=%.0f,%.0f,%.0f yaw=%.0f\n",
+		player->entityNumber, player->team, player->spectating ? 1 : 0, player->health,
+		origin.x, origin.y, origin.z, player->viewAngles.yaw );
+	gameLocal.Printf( "CLIENTOPT weapon slot=%d def=%s ideal=%d order_listed=%d rank=%d\n", weapon,
+		( weapon >= 0 && weapon < MAX_WEAPONS ) ? player->spawnArgs.GetString( va( "def_weapon%d", weapon ) ) : "",
+		player->GetIdealWeapon(), order.listed, MPWeaponOrderRank( order, weapon ) );
+	gameLocal.Printf( "CLIENTOPT location landmarks=%d name=\"%s\"\n", mp.locations.NumLandmarks(), mp.locations.NameForPoint( origin ) );
+
+	for ( int i = 0; i < Min( gameLocal.numClients, MAX_CLIENTS ); i++ ) {
+		idEntity *ent = gameLocal.entities[ i ];
+		if ( ent == NULL || ent == player || !ent->IsType( idPlayer::GetClassType() ) ) {
+			continue;
+		}
+		idPlayer *other = static_cast< idPlayer * >( ent );
+		if ( other->spectating && other->wantSpectate ) {
+			continue;
+		}
+		mpTeamInfoEntry_t info;
+		mp.teamInfo.Resolve( other, info );
+		gameLocal.Printf( "CLIENTOPT mate slot=%d team=%d source=%s health=%d armor=%d weapon=%d origin=%d,%d,%d location=\"%s\"\n",
+			i, other->team, mp.teamInfo.UsesRecord( other ) ? "record" : "entity", info.health, info.armor, info.weapon,
+			info.origin[ 0 ], info.origin[ 1 ], info.origin[ 2 ],
+			mp.locations.NameForPoint( idVec3( info.origin[ 0 ], info.origin[ 1 ], info.origin[ 2 ] ) ) );
+	}
+
+	itemTimerRow_t rows[ MP_ITEMTIMERS_MAX_ROWS ];
+	const int count = mp.itemTimers.GetRows( rows, MP_ITEMTIMERS_MAX_ROWS );
+	gameLocal.Printf( "CLIENTOPT timers policy=%d count=%d\n", gameLocal.serverInfo.GetInt( "si_itemTimers", "1" ), count );
+	for ( int i = 0; i < count; i++ ) {
+		const idEntity *item = gameLocal.entities[ rows[ i ].entityNumber ];
+		const int left = ( rows[ i ].respawnAt > 0 ) ? Max( 0, rows[ i ].respawnAt - gameLocal.realClientTime ) : rows[ i ].respawnAt;
+		gameLocal.Printf( "CLIENTOPT timer row=%d kind=%d entity=%s left_ms=%d\n", i, rows[ i ].kind,
+			item != NULL ? item->name.c_str() : "?", left );
+	}
+
+	int tones = 0;
+	int stock = 0;
+	float pitch = 0.0f;
+	rvHitSounds::GetCounts( tones, stock, pitch );
+	gameLocal.Printf( "CLIENTOPT hitsound set=%d tones=%d stock=%d last_pitch=%.2f\n", hud_hitSound.GetInteger(), tones, stock, pitch );
+
+	if ( player->mphud != NULL ) {
+		// the crosshair name can hold a line break; the report is one line
+		idStr aimText = idStr( player->mphud->GetStateString( "aim_text" ) ).RemoveEscapes();
+		aimText.Replace( "\n", " " );
+		aimText.Replace( "\r", " " );
+		gameLocal.Printf( "CLIENTOPT hud xhair_ammo=\"%s\" local_clock=\"%s\" it_count=%d it0=\"%s\"/\"%s\" aim=\"%s\" ts0=\"%s\"@\"%s\"\n",
+			player->mphud->GetStateString( "oq4_xhair_ammo" ), player->mphud->GetStateString( "oq4_local_clock" ),
+			player->mphud->GetStateInt( "oq4_it_count" ), player->mphud->GetStateString( "oq4_it_0_name" ),
+			player->mphud->GetStateString( "oq4_it_0_time" ), aimText.c_str(),
+			player->mphud->GetStateString( "oq4_ts0_0_name" ), player->mphud->GetStateString( "oq4_ts0_0_location" ) );
 	}
 }
 
@@ -1002,7 +1135,8 @@ static void Cmd_Kick_f( const idCmdArgs &args ) {
 	}
 
 	if ( gameLocal.isClient ) {
-		gameLocal.Printf( "You have no such power. This is a server command\n" );
+		// openQ4 (MP-18): from a client this is a logged-in admin's request
+		idGameLocal::ClientKick_f( args );
 		return;
 	}
 
@@ -1012,7 +1146,12 @@ static void Cmd_Kick_f( const idCmdArgs &args ) {
 		return;
 	}
 	cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "say kicking out client %d '%s^0'\n", player->entityNumber, gameLocal.userInfo[ player->entityNumber ].GetString( "ui_name" ) ) );
-	cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "kick %d\n", player->entityNumber ) );
+	// the kick deletes the player; a kick is not a lost connection (g_pauseOnDisconnect)
+	const int kickedClient = player->entityNumber;
+	gameLocal.ModerationLogClient( "kick", "console", kickedClient, "", 0 );
+	gameLocal.mpGame.BeginServerDrop( kickedClient );
+	cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "kick %d\n", kickedClient ) );
+	gameLocal.mpGame.EndServerDrop( kickedClient );
 }
 
 /*
@@ -3874,12 +4013,16 @@ static void Cmd_OpenQ4ReportMPState_f( const idCmdArgs &args ) {
 	}
 	const rvRoundGameState *round = MPGameTypeHasAny( gameLocal.gameType, GTF_ROUND ) ?
 		static_cast< const rvRoundGameState * >( state ) : NULL;
-	gameLocal.Printf( "MP_STATE time=%d gametype=%d phase=%d session_phase=%d round=%d round_number=%d marine=%d strogg=%d timelimit=%d session_round=%d round_remaining=%d\n",
+	gameLocal.Printf( "MP_STATE time=%d gametype=%d phase=%d session_phase=%d round=%d round_number=%d marine=%d strogg=%d timelimit=%d session_round=%d round_remaining=%d pause=%d pause_kind=%d timeouts_marine=%d timeouts_strogg=%d roundlimit=%d\n",
 		gameLocal.time, gameLocal.gameType, state->GetMPGameState(), mp.GetMatchSession().GetPhase(),
 		round != NULL ? round->GetRoundState() : RS_INACTIVE, round != NULL ? round->GetRoundNumber() : 0,
 		mp.GetScoreForTeam( TEAM_MARINE ), mp.GetScoreForTeam( TEAM_STROGG ),
 		gameLocal.serverInfo.GetInt( "si_timeLimit" ), mp.GetMatchSession().GetRoundState(),
-		round != NULL && round->GetRoundStateTime() > 0 ? round->GetRoundStateTime() - gameLocal.time : 0 );
+		round != NULL && round->GetRoundStateTime() > 0 ? round->GetRoundStateTime() - gameLocal.time : 0,
+		// openQ4 MP-12: the pause overlay and the casual timeout budgets
+		mp.GetMatchSession().GetPause().state, mp.GetMatchSession().GetPause().kind,
+		mp.GetMatchSession().GetTimeoutBudget( 0 ).remaining, mp.GetMatchSession().GetTimeoutBudget( 1 ).remaining,
+		gameLocal.serverInfo.GetInt( "si_roundLimit" ) );
 	idPlayer *local = gameLocal.GetLocalPlayer();
 	if ( local != NULL ) {
 		gameLocal.Printf( "MP_LOCAL client=%d entity=%d demo=%d serverDemo=%d repeater=%d spectator=%d fake=%d spectating=%d follow0=%d\n",
@@ -3887,6 +4030,27 @@ static void Cmd_OpenQ4ReportMPState_f( const idCmdArgs &args ) {
 			gameLocal.IsServerDemoPlaying(), gameLocal.isRepeater, local->spectator,
 			local->IsFakeClient(), local->spectating,
 			mp.CanSpectatorFollow( local->entityNumber, 0 ) );
+		// openQ4: what this client draws: the follow view in use, the vitals the
+		// server disclosed to it and the caster panel they feed
+		const idPlayer *followed = local->spectating && local->spectator != local->entityNumber ?
+			gameLocal.GetClientByNum( local->spectator ) : NULL;
+		gameLocal.Printf( "MP_VIEW followView=%d camera=%d vitals=%d context=%d sideA=\"%s\" sideB=\"%s\"\n",
+			g_spectatorFollowView.GetInteger(),
+			followed != NULL ? static_cast<int>( followed->FollowCameraMode() ) : static_cast<int>( local->FollowCameraMode() ),
+			mp.GetClientTeamVitalCount(),
+			local->mphud != NULL ? local->mphud->GetStateInt( "match_context_visible" ) : -1,
+			local->mphud != NULL ? local->mphud->GetStateString( "match_context_readiness" ) : "",
+			local->mphud != NULL ? local->mphud->GetStateString( "match_context_timeouts" ) : "" );
+	}
+	{
+		// The latched modifier layer (mp/Modifiers.h) and what the match is called under it.
+		idStr modifierTokens;
+		rvMPModifiers::Tokens( mp.Modifiers(), modifierTokens );
+		gameLocal.Printf( "MP_RULES modifiers='%s' fixedWeapon=%s quadHog=%d preset='%s' selfDamage=%d knockback=%d fallDamage=%d weaponRespawn=%d title='%s'\n",
+			modifierTokens.c_str(), mp.FixedLoadoutWeapon() != NULL ? mp.FixedLoadoutWeapon() : "none", mp.QuadHogClient(),
+			gameLocal.serverInfo.GetString( "si_preset" ), gameLocal.serverInfo.GetInt( "si_selfDamage", "100" ),
+			gameLocal.serverInfo.GetInt( "si_knockback", "100" ), gameLocal.serverInfo.GetInt( "si_fallDamage", "100" ),
+			gameLocal.serverInfo.GetInt( "si_weaponRespawn" ), mp.LocalizeGametype() );
 	}
 	for ( int slot = 0; slot < gameLocal.numClients && slot < MAX_CLIENTS; ++slot ) {
 		idEntity *entity = gameLocal.entities[ slot ];
@@ -3894,6 +4058,13 @@ static void Cmd_OpenQ4ReportMPState_f( const idCmdArgs &args ) {
 			continue;
 		}
 		idPlayer *player = static_cast< idPlayer * >( entity );
+		{
+			const int currentWeapon = player->GetCurrentWeapon();
+			const int ammoIndex = currentWeapon >= 0 ? player->inventory.AmmoIndexForWeaponIndex( currentWeapon ) : 0;
+			gameLocal.Printf( "MP_LOADOUT slot=%d weapons=0x%x current=%d ammo=%d powerups=0x%x armor=%d\n", slot, player->inventory.weapons,
+				currentWeapon, ( ammoIndex > 0 && ammoIndex < MAX_AMMO ) ? player->inventory.ammo[ ammoIndex ] : 0,
+				player->inventory.powerups, player->inventory.armor );
+		}
 		gameLocal.Printf( "MP_PLAYER slot=%d bot=%d team=%d health=%d spectating=%d wantSpectate=%d ingame=%d score=%d teamScore=%d\n",
 			slot, botManager.IsBot( slot ), player->team, player->health, player->spectating,
 			player->wantSpectate, mp.IsInGame( slot ), mp.GetScore( slot ), mp.GetTeamScore( slot ) );
@@ -3905,6 +4076,10 @@ static void Cmd_OpenQ4ReportMPState_f( const idCmdArgs &args ) {
 		gameLocal.Printf( "MP_AIR slot=%d reservoir=%d percent=%d serverTime=%d\n", slot,
 			player->GetAirTics(), player->GetAirReadoutPercent(), player->GetAirReadoutServerTime() );
 		if ( gameLocal.isServer && player->spectating ) {
+			// openQ4: the server's record of each spectator's camera and view rights
+			gameLocal.Printf( "MP_SPECTATE slot=%d following=%d autoFollow=%d speed=%d caster=%d\n",
+				slot, player->spectator != slot ? player->spectator : -1, player->GetSpectatorAutoFollow(),
+				static_cast<int>( player->GetSpectatorSpeedScale() * 100.0f + 0.5f ), mp.IsCasualCaster( slot ) );
 			for ( int target = 0; target < gameLocal.numClients && target < MAX_CLIENTS; ++target ) {
 				// Live follow authority belongs to the server. A remote client's
 				// local permission query intentionally cannot grant a camera.
@@ -4126,23 +4301,93 @@ static void Cmd_ScoreboardScroll_f( const idCmdArgs &args ) {
 	gameLocal.mpGame.ScrollScoreboard( atoi( args.Argv( 1 ) ) );
 }
 
+// openQ4: a player this client could ask to follow. The server decides whether
+// it may; this only keeps spectators and empty slots out of names and lists.
+static const idPlayer *FollowListPlayer( int slot ) {
+	if ( slot < 0 || slot >= MAX_CLIENTS || slot >= gameLocal.numClients || gameLocal.entities[ slot ] == NULL ||
+		!gameLocal.entities[ slot ]->IsType( idPlayer::GetClassType() ) ) {
+		return NULL;
+	}
+	const idPlayer *player = static_cast<const idPlayer *>( gameLocal.entities[ slot ] );
+	if ( player == gameLocal.GetLocalPlayer() || player->IsFakeClient() || player->spectating ||
+		!gameLocal.mpGame.IsInGame( slot ) ) {
+		return NULL;
+	}
+	return player;
+}
+
+// The slot a name selects: -1 when nobody matches, -2 when more than one player
+// does. Colours are ignored and an exact name beats a partial one, so "Kane"
+// still reaches Kane while Kaneda plays.
+static int FollowSlotFromName( const char *name ) {
+	idStr wanted = name;
+	wanted.RemoveColors();
+	if ( wanted.Length() == 0 ) {
+		return -1;
+	}
+	int exact = -1, exactCount = 0, partial = -1, partialCount = 0;
+	for ( int slot = 0; slot < MAX_CLIENTS; ++slot ) {
+		if ( FollowListPlayer( slot ) == NULL ) {
+			continue;
+		}
+		idStr playerName = gameLocal.userInfo[ slot ].GetString( "ui_name" );
+		playerName.RemoveColors();
+		if ( !playerName.Icmp( wanted ) ) {
+			exact = slot;
+			++exactCount;
+		} else if ( idStr::FindText( playerName, wanted, false ) >= 0 ) {
+			partial = slot;
+			++partialCount;
+		}
+	}
+	if ( exactCount != 0 ) {
+		return exactCount == 1 ? exact : -2;
+	}
+	return partialCount == 1 ? partial : ( partialCount == 0 ? -1 : -2 );
+}
+
+// Auto-follow modes by their command words, in MP_AUTOTRACK_* order.
+static const char *const followAutoModes[ MP_AUTOTRACK_MODE_COUNT ] = {
+	"off", "killer", "action", "leader", "powerup", "flag"
+};
+
 // Fixed camera verbs and numeric slots keep the reliable request compact and
-// independent of mutable display names. The server revalidates every target.
+// independent of mutable display names: a name is resolved to a slot here, on
+// the client, and the server revalidates every target.
 static void Cmd_Follow_f( const idCmdArgs &args ) {
 	idPlayer::spectatorFollow_t operation = idPlayer::SPECTATOR_FOLLOW_NEXT;
 	int targetSlot = -1;
 	const char *choice = args.Argv( 1 );
+	const char *autoMode = NULL;
 	if ( !idStr::Icmp( args.Argv( 0 ), "follownext" ) && args.Argc() == 1 ) {
 		choice = "next";
 	} else if ( !idStr::Icmp( args.Argv( 0 ), "followprev" ) && args.Argc() == 1 ) {
 		choice = "prev";
 	} else if ( !idStr::Icmp( args.Argv( 0 ), "followfree" ) && args.Argc() == 1 ) {
 		choice = "free";
+	} else if ( !idStr::Icmp( args.Argv( 0 ), "followauto" ) && args.Argc() <= 2 ) {
+		autoMode = args.Argc() == 2 ? args.Argv( 1 ) : "action";
+	} else if ( !idStr::Icmp( args.Argv( 0 ), "follow" ) && args.Argc() == 3 && !idStr::Icmp( choice, "auto" ) ) {
+		autoMode = args.Argv( 2 );
 	} else if ( idStr::Icmp( args.Argv( 0 ), "follow" ) || args.Argc() != 2 ) {
-		common->Printf( "%s\n", common->GetLocalizedString( "#str_42880" ) );
+		common->Printf( "%s\n", common->GetLocalizedString( "#str_232206" ) );
 		return;
 	}
-	if ( !idStr::Icmp( choice, "next" ) ) {
+	if ( autoMode == NULL && !idStr::Icmp( choice, "auto" ) ) {
+		autoMode = "action";
+	}
+	if ( autoMode != NULL ) {
+		operation = idPlayer::SPECTATOR_FOLLOW_AUTO;
+		for ( int mode = 0; mode < MP_AUTOTRACK_MODE_COUNT; ++mode ) {
+			if ( !idStr::Icmp( autoMode, followAutoModes[ mode ] ) ) {
+				targetSlot = mode;
+			}
+		}
+		if ( targetSlot < 0 ) {
+			common->Printf( "%s\n", common->GetLocalizedString( "#str_232206" ) );
+			return;
+		}
+	} else if ( !idStr::Icmp( choice, "next" ) ) {
 		operation = idPlayer::SPECTATOR_FOLLOW_NEXT;
 	} else if ( !idStr::Icmp( choice, "prev" ) ) {
 		operation = idPlayer::SPECTATOR_FOLLOW_PREV;
@@ -4150,16 +4395,28 @@ static void Cmd_Follow_f( const idCmdArgs &args ) {
 		operation = idPlayer::SPECTATOR_FOLLOW_FREE;
 	} else {
 		operation = idPlayer::SPECTATOR_FOLLOW_PLAYER;
+		bool digits = choice[0] != '\0';
 		targetSlot = 0;
 		for ( int i = 0; choice[i]; ++i ) {
-			if ( choice[i] < '0' || choice[i] > '9' || targetSlot >= MAX_CLIENTS ) {
+			if ( choice[i] < '0' || choice[i] > '9' ) {
+				digits = false;
+				break;
+			}
+			if ( targetSlot >= MAX_CLIENTS ) {
 				targetSlot = -1;
 				break;
 			}
 			targetSlot = targetSlot * 10 + choice[i] - '0';
 		}
-		if ( !choice[0] || targetSlot < 0 || targetSlot >= MAX_CLIENTS ) {
-			common->Printf( "%s\n", common->GetLocalizedString( "#str_42880" ) );
+		if ( !digits ) {
+			// Anything that is not a slot number is a player's name.
+			targetSlot = FollowSlotFromName( choice );
+			if ( targetSlot < 0 ) {
+				common->Printf( "%s\n", common->GetLocalizedString( targetSlot == -2 ? "#str_232208" : "#str_232207" ) );
+				return;
+			}
+		} else if ( targetSlot < 0 || targetSlot >= MAX_CLIENTS ) {
+			common->Printf( "%s\n", common->GetLocalizedString( "#str_232206" ) );
 			return;
 		}
 	}
@@ -4169,6 +4426,63 @@ static void Cmd_Follow_f( const idCmdArgs &args ) {
 		return;
 	}
 	player->RequestSpectatorFollow( operation, targetSlot );
+}
+
+// The named list `follow <name>` and `follow <slot>` choose from.
+static void Cmd_FollowList_f( const idCmdArgs &args ) {
+	common->Printf( "%s\n", common->GetLocalizedString( "#str_232209" ) );
+	for ( int slot = 0; slot < MAX_CLIENTS; ++slot ) {
+		const idPlayer *player = FollowListPlayer( slot );
+		if ( player == NULL ) {
+			continue;
+		}
+		const char *team = "";
+		if ( gameLocal.IsTeamGame() ) {
+			team = common->GetLocalizedString( player->team == TEAM_STROGG ? "#str_42632" : "#str_42631" );
+		}
+		common->Printf( "%2d  %s" S_COLOR_DEFAULT "  %s  %d\n", slot,
+			gameLocal.userInfo[ slot ].GetString( "ui_name" ), team, gameLocal.mpGame.GetScore( slot ) );
+	}
+}
+
+// Asks the server for the caster's view of both sides, or gives it up. The
+// server decides (g_casterAccess); the answer arrives as a server notice.
+static void Cmd_Caster_f( const idCmdArgs &args ) {
+	int enabled = -1;
+	if ( args.Argc() == 2 ) {
+		enabled = !idStr::Icmp( args.Argv( 1 ), "on" ) ? 1 : ( !idStr::Icmp( args.Argv( 1 ), "off" ) ? 0 : -1 );
+	}
+	idPlayer *player = gameLocal.GetLocalPlayer();
+	if ( enabled < 0 || player == NULL ) {
+		common->Printf( "%s\n", common->GetLocalizedString( enabled < 0 ? "#str_232214" : "#str_42881" ) );
+		return;
+	}
+	player->RequestSpectatorFollow( idPlayer::SPECTATOR_FOLLOW_CASTER, enabled );
+}
+
+// How a followed player is shown: through their eyes, from behind them, or
+// from a camera the spectator orbits. A presentation choice of this client's;
+// the server sends the same snapshot for all three.
+static void Cmd_FollowView_f( const idCmdArgs &args ) {
+	static const char *const views[] = { "first", "third", "chase" };
+	static const char *const notices[] = { "#str_232210", "#str_232211", "#str_232212" };
+	int view = idMath::ClampInt( 0, 2, g_spectatorFollowView.GetInteger() );
+	if ( args.Argc() == 1 || ( args.Argc() == 2 && !idStr::Icmp( args.Argv( 1 ), "next" ) ) ) {
+		view = ( view + 1 ) % 3;
+	} else {
+		view = -1;
+		for ( int i = 0; i < 3; ++i ) {
+			if ( !idStr::Icmp( args.Argv( 1 ), views[ i ] ) ) {
+				view = i;
+			}
+		}
+		if ( args.Argc() != 2 || view < 0 ) {
+			common->Printf( "%s\n", common->GetLocalizedString( "#str_232213" ) );
+			return;
+		}
+	}
+	g_spectatorFollowView.SetInteger( view );
+	common->Printf( "%s\n", common->GetLocalizedString( notices[ view ] ) );
 }
 
 static void Cmd_TestStatusBar_f( const idCmdArgs &args ) {
@@ -4200,6 +4514,10 @@ static void Cmd_TestScoreboard_f( const idCmdArgs &args ) {
 	player->forceScoreBoardTime = gameLocal.time + idMath::ClampInt( 1, 60000, atoi( args.Argv( 1 ) ) );
 }
 
+// openQ4: physicsStats / physicsDigest (PHYS-01)
+#include "../../game/physics/PhysicsTelemetry.h"
+#include "../../game/physics/PhysicsCommands.inl"
+
 /*
 =================
 idGameLocal::InitConsoleCommands
@@ -4219,6 +4537,17 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "listClasses",			idClass::ListClasses_f,		CMD_FL_GAME,				"lists game classes" );
 	cmdSystem->AddCommand( "listThreads",			idThread::ListThreads_f,	CMD_FL_GAME|CMD_FL_CHEAT,	"lists script threads" );
 	cmdSystem->AddCommand( "listEntities",			Cmd_EntityList_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"lists game entities" );
+	cmdSystem->AddCommand( "physicsStats",			Cmd_PhysicsStats_f,			CMD_FL_GAME,				"records per-frame physics CPU time: start [label] | stop | report | frames" );
+	cmdSystem->AddCommand( "physicsDigest",			Cmd_PhysicsDigest_f,		CMD_FL_GAME,				"prints a hash of all rigid body and articulated figure states [verbose]" );
+	cmdSystem->AddCommand( "physicsReport",			Cmd_PhysicsReport_f,		CMD_FL_GAME,				"prints mass, centre, momentum and peak speed of entities by name prefix" );
+	cmdSystem->AddCommand( "physicsQuality",		Cmd_PhysicsQuality_f,		CMD_FL_GAME,				"prints joint stretch, pierced joints and embedded bodies of entities by name prefix" );
+	cmdSystem->AddCommand( "physicsWallProbe",		Cmd_PhysicsWallProbe_f,		CMD_FL_GAME,				"prints the distance and thickness of the static surface ahead over a range of yaws" );
+	cmdSystem->AddCommand( "physicsRest",			Cmd_PhysicsRest_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"puts simulated entities to rest by name prefix" );
+	cmdSystem->AddCommand( "physicsLaunch",			Cmd_PhysicsLaunch_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"spawns one entity ahead of the player and launches it along the view" );
+	cmdSystem->AddCommand( "physicsSpawn",			Cmd_PhysicsSpawn_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"spawns physics workload entities around the player" );
+	cmdSystem->AddCommand( "physicsRadiusDamage",	Cmd_PhysicsRadiusDamage_f,	CMD_FL_GAME|CMD_FL_CHEAT,	"radius damage and push ahead of the player" );
+	cmdSystem->AddCommand( "physicsImpulse",		Cmd_PhysicsImpulse_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"applies an impulse to an entity" );
+	cmdSystem->AddCommand( "physicsDamage",			Cmd_PhysicsDamage_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"damages entities by name prefix with a damage def" );
 	cmdSystem->AddCommand( "listClientEntities",	Cmd_ClientEntityList_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"lists client entities" );
 	cmdSystem->AddCommand( "listActiveEntities",	Cmd_ActiveEntityList_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"lists active game entities" );
 	cmdSystem->AddCommand( "listMonsters",			idAI::List_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"lists monsters" );
@@ -4226,6 +4555,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "listMaps",				Cmd_ListMaps_f,				CMD_FL_GAME,				"list the available maps" );
 	cmdSystem->AddCommand( "say",					Cmd_Say_f,					CMD_FL_GAME,				"text chat" );
 	cmdSystem->AddCommand( "sayTeam",				Cmd_SayTeam_f,				CMD_FL_GAME,				"team text chat" );
+	cmdSystem->AddCommand( "listLocations",			Cmd_ListLocations_f,		CMD_FL_GAME,				"lists the landmarks multiplayer place names come from" );
 	cmdSystem->AddCommand( "addChatLine",			Cmd_AddChatLine_f,			CMD_FL_GAME,				"internal use - core to game chat lines" );
 	cmdSystem->AddCommand( "gameKick",				Cmd_Kick_f,					CMD_FL_GAME,				"same as kick, but recognizes player names" );
 	cmdSystem->AddCommand( "give",					Cmd_Give_f,					CMD_FL_GAME|CMD_FL_CHEAT,	"gives one or more items" );
@@ -4330,7 +4660,11 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "messagemode", idMultiplayerGame::MessageMode_f, CMD_FL_GAME, "open all-player chat" );
 	cmdSystem->AddCommand( "messagemode2", idMultiplayerGame::MessageMode_f, CMD_FL_GAME, "open team chat" );
 	cmdSystem->AddCommand( "say_team", Cmd_SayTeam_f, CMD_FL_GAME, "team text chat" );
-	cmdSystem->AddCommand( "follow", Cmd_Follow_f, CMD_FL_GAME, "spectator camera: follow <next|prev|free|client slot>" );
+	cmdSystem->AddCommand( "follow", Cmd_Follow_f, CMD_FL_GAME, "spectator camera: follow <next|prev|free|client slot|name>, or follow auto <off|killer|action|leader|powerup|flag>" );
+	cmdSystem->AddCommand( "followauto", Cmd_Follow_f, CMD_FL_GAME, "let the server move the camera: followauto <off|killer|action|leader|powerup|flag>" );
+	cmdSystem->AddCommand( "followlist", Cmd_FollowList_f, CMD_FL_GAME, "lists the players a spectator can follow by slot or name" );
+	cmdSystem->AddCommand( "followview", Cmd_FollowView_f, CMD_FL_GAME, "how a followed player is shown: followview <first|third|chase|next>" );
+	cmdSystem->AddCommand( "caster", Cmd_Caster_f, CMD_FL_GAME, "as a spectator, take or give up the caster view of both sides where the server allows it: caster <on|off>" );
 	cmdSystem->AddCommand( "follownext", Cmd_Follow_f, CMD_FL_GAME, "follow the next authorized player" );
 	cmdSystem->AddCommand( "followprev", Cmd_Follow_f, CMD_FL_GAME, "follow the previous authorized player" );
 	cmdSystem->AddCommand( "followfree", Cmd_Follow_f, CMD_FL_GAME, "leave player follow for a free spectator camera" );
@@ -4338,6 +4672,10 @@ void idGameLocal::InitConsoleCommands( void ) {
 	// FIXME: implement
 	cmdSystem->AddCommand( "clientVote",			idMultiplayerGame::Vote_f,	CMD_FL_GAME,				"cast your vote: clientVote yes | no" );
 	cmdSystem->AddCommand( "clientCallVote",		idMultiplayerGame::CallVote_f,	CMD_FL_GAME,			"call a vote: clientCallVote si_.. proposed_value" );
+	// openQ4 MP-12: the names Quake players type. All three reach the same vote.
+	cmdSystem->AddCommand( "callvote",				idMultiplayerGame::CallVote_f,	CMD_FL_GAME,			"call a vote: callvote <vote> [value]" );
+	cmdSystem->AddCommand( "cv",					idMultiplayerGame::CallVote_f,	CMD_FL_GAME,			"call a vote: cv <vote> [value]" );
+	cmdSystem->AddCommand( "vote",					idMultiplayerGame::Vote_f,	CMD_FL_GAME,				"cast your vote: vote yes | no" );
 	cmdSystem->AddCommand( "clientVoiceChat",		idMultiplayerGame::VoiceChat_f,	CMD_FL_GAME,			"voice chats: clientVoiceChat <sound shader>" );
 	cmdSystem->AddCommand( "clientVoiceChatTeam",	idMultiplayerGame::VoiceChatTeam_f,	CMD_FL_GAME,		"team voice chats: clientVoiceChat <sound shader>" );
 	cmdSystem->AddCommand( "serverVoiceMute", idMultiplayerGame::ServerVoiceMute_f, CMD_FL_GAME, "silence a voice sender for this connection: <client slot> <0|1>" );
@@ -4346,7 +4684,16 @@ void idGameLocal::InitConsoleCommands( void ) {
 // RAVEN BEGIN
 	// jshepard
 	cmdSystem->AddCommand( "forceTeamChange",				idMultiplayerGame::ForceTeamChange_f,			CMD_FL_GAME,		"force team change: forceTeamChange <id>" );
-	cmdSystem->AddCommand( "removeClientFromBanList",		idMultiplayerGame::RemoveClientFromBanList_f,	CMD_FL_GAME,		"removes a client id from the ban list: removeClientFromBanList <client id>" );
+	cmdSystem->AddCommand( "removeClientFromBanList",		idMultiplayerGame::RemoveClientFromBanList_f,	CMD_FL_GAME,		"lift a ban (the older name of unban): removeClientFromBanList <row of banlist|address[/prefix]>" );
+	// openQ4 MP-18: server moderation (mp/Moderation.h). They run on the server: its console, a listen host, or rcon.
+	cmdSystem->AddCommand( "ban",					idGameLocal::Ban_f,			CMD_FL_GAME,	"ban an address or a range and remove its players: ban <client slot|name|address[/prefix]> [time] [reason]" );
+	cmdSystem->AddCommand( "unban",					idGameLocal::Unban_f,		CMD_FL_GAME,	"lift a ban: unban <row of banlist|address[/prefix]>" );
+	cmdSystem->AddCommand( "banlist",				idGameLocal::BanList_f,		CMD_FL_GAME,	"list the bans; banlist reload reads banlist.txt again" );
+	cmdSystem->AddCommand( "mute",					idGameLocal::Mute_f,		CMD_FL_GAME,	"stop a player's text chat reaching anyone: mute <client slot|name> [time]" );
+	cmdSystem->AddCommand( "unmute",				idGameLocal::Mute_f,		CMD_FL_GAME,	"lift a text mute: unmute <client slot|name>" );
+	cmdSystem->AddCommand( "status",				idGameLocal::Status_f,		CMD_FL_GAME,	"list the connected clients with their address, ping and mute state" );
+	cmdSystem->AddCommand( "admin",					idGameLocal::Admin_f,		CMD_FL_GAME,	"log in to the server as an admin with the password in net_clientAdminPassword; 'admin logout' gives the right up" );
+	cmdSystem->AddCommand( "serverShutdown",		idGameLocal::Shutdown_f,	CMD_FL_GAME,	"stop the server once the players are told: serverShutdown <match|now|time|cancel> [reason]" );
 
 #ifndef _XBOX
 // shouchard:  more voice chat stuff (non-XBOX)
@@ -4357,10 +4704,20 @@ void idGameLocal::InitConsoleCommands( void ) {
 
 	// multiplayer server commands
 	cmdSystem->AddCommand( "verifyServerSettings",	idGameLocal::VerifyServerSettings_f,	CMD_FL_GAME,	"verifies the game type can be played on the map" );
+	// openQ4 MP-14: the modifier layer and presets (mp/Modifiers.h, mp/Presets.h)
+	cmdSystem->AddCommand( "modifier",				MP_Modifier_f,				CMD_FL_GAME,				"turn a match modifier on or off and restart the match: modifier <name> <0|1>", MP_ArgCompletion_Modifier );
+	cmdSystem->AddCommand( "weaponArena",			MP_WeaponArena_f,			CMD_FL_GAME,				"play a single-weapon arena and restart the match: weaponArena <weapon|none>", MP_ArgCompletion_WeaponArena );
+	cmdSystem->AddCommand( "preset",				MP_Preset_f,				CMD_FL_GAME,				"apply a named preset (game type, ruleset, modifiers and limits) and restart the match", MP_ArgCompletion_Preset );
+	cmdSystem->AddCommand( "listPresets",			MP_ListPresets_f,			CMD_FL_GAME,				"list the built-in presets and presets/*.cfg" );
 	cmdSystem->AddCommand( "serverMapRestart",		idGameLocal::MapRestart_f,	CMD_FL_GAME,				"restart the current game" );
 	cmdSystem->AddCommand( "serverForceReady",		idMultiplayerGame::ForceReady_f,CMD_FL_GAME,				"force all players ready" );
 	cmdSystem->AddCommand( "serverNextMap",			idGameLocal::NextMap_f,		CMD_FL_GAME,				"change to the next map" );
 #endif
+
+	// openQ4: the map database (MP-13)
+	cmdSystem->AddCommand( "mymap",					mpMapDatabaseHost::MyMap_f,		CMD_FL_GAME,	"queue a map for the next map change: mymap [map|clear]", mpMapDatabaseHost::ArgCompletion_Map );
+	cmdSystem->AddCommand( "mappick",				mpMapDatabaseHost::MapPick_f,	CMD_FL_GAME,	"choose a map of the end-of-match pick: mappick <1-3>" );
+	cmdSystem->AddCommand( "mapdb",					mpMapDatabaseHost::MapDb_f,		CMD_FL_GAME,	"the multiplayer map database: mapdb [list|rotation|queue|next|settings|check|reload]" );
 
 	cmdSystem->AddCommand( "CheckTeamBalance", idMultiplayerGame::CheckTeamBalance_f, CMD_FL_GAME, "helper for team switching in the guis - <team to switch to> <named event for yes> <named event for no> <named event for same team>" );
 
@@ -4375,7 +4732,13 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "allready",				idMultiplayerGame::ForceReady_f,	CMD_FL_GAME,	"force all players ready" );
 	cmdSystem->AddCommand( "matchSeriesBind",		idMultiplayerGame::SeriesBind_f,	CMD_FL_GAME,	"bind a current Duel connection after series recovery: matchSeriesBind <a|b> <client slot>" );
 	cmdSystem->AddCommand( "matchBroadcaster",		idMultiplayerGame::Broadcaster_f,	CMD_FL_GAME,	"grant or revoke broadcaster observation for a current spectator: matchBroadcaster <client slot> <on|off>" );
+	// openQ4 MP-12: timeouts and pauses from the console, on casual servers too
+	cmdSystem->AddCommand( "timeout",				idMultiplayerGame::Timeout_f,	CMD_FL_GAME,	"call a team timeout for your side (dedicated console: timeout <marine|strogg>)" );
+	cmdSystem->AddCommand( "timein",				idMultiplayerGame::TimeIn_f,	CMD_FL_GAME,	"end the running timeout or pause early" );
+	cmdSystem->AddCommand( "unpause",				idMultiplayerGame::TimeIn_f,	CMD_FL_GAME,	"end the running timeout or pause early" );
+	cmdSystem->AddCommand( "pause",					idMultiplayerGame::Pause_f,		CMD_FL_GAME,	"pause the match (host, referee or dedicated console); timein resumes" );
 	cmdSystem->AddCommand( "openq4_assertMPClientActive", Cmd_OpenQ4AssertMPClientActive_f, CMD_FL_GAME | CMD_FL_CHEAT, "fail validation unless the local multiplayer player is active and not spectating" );
+	cmdSystem->AddCommand( "openq4_reportClientOptions", Cmd_OpenQ4ReportClientOptions_f, CMD_FL_GAME | CMD_FL_CHEAT, "report the local player's competitive client options (weapon order, location, team info, item timers, hit sounds) to the console" );
 	cmdSystem->AddCommand( "openq4_reportMPState", Cmd_OpenQ4ReportMPState_f, CMD_FL_GAME | CMD_FL_CHEAT, "report local multiplayer phases, scores and player state to the console" );
 	cmdSystem->AddCommand( "openq4_reportMPWorld", Cmd_OpenQ4ReportMPWorld_f, CMD_FL_GAME | CMD_FL_CHEAT, "report one multiplayer entity's simulation, animation and powerup state" );
 	cmdSystem->AddCommand( "lagCompStatus", Cmd_LagCompStatus_f, CMD_FL_GAME, "report each client's lag-compensation lead, round trip, advertised remote extrapolation and rewind" );

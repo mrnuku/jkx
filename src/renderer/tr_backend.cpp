@@ -485,6 +485,25 @@ void GL_Cull( int cullType ) {
 
 /*
 ====================
+RB_SetSurfaceWinding
+
+openQ4: a surface placed by a reflection (a model matrix of negative
+determinant, such as the VR view model's mirrored arms for a left-handed
+hold) winds the other way round on screen. GL_Cull swaps the culled face
+for a mirrored view alone, so the legacy passes call this whenever the
+space they draw in changes: the front face turns for a reflected space and
+returns for any other, or for none. The modern executor culls such a
+draw by its negativeScale instead and keeps the default front face.
+====================
+*/
+void RB_SetSurfaceWinding( const viewEntity_t *space ) {
+	// a surface GUI's space carries its texture axes' reflection, which its
+	// quads are wound for: it turns only for a mirrored host
+	R_GLStateCache().SetFrontFace( R_SpaceWindsReflected( space ) ? GL_CW : GL_CCW );
+}
+
+/*
+====================
 GL_TexEnv
 ====================
 */

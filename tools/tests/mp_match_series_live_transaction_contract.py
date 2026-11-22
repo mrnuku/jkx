@@ -528,6 +528,8 @@ struct idRestoreGame { static void PrepareMapShutdown(){} static void DeleteOrph
 struct idSaveGame { static void ClearDictionaryCache(){} };
 // The Classic ruleset's definition overlay comes off at teardown (ClassicRules.cpp).
 struct rvClassicRules { static void RevertDefinitions(){} };
+// A multiplayer server that stops gives its map's database settings back (MapDatabaseHost.cpp).
+struct MapDatabaseHost { int shutdowns=0; void ServerMapShutdown(){++shutdowns;} } mpMapHost;
 struct MapName : std::string { using std::string::operator=; void Clear(){clear();} };
 struct idMultiplayerGame {
     int seals=0; bool succeeds=true;
@@ -546,6 +548,12 @@ struct idGameLocal {
     void MapClear(bool){entitiesAlive=false;}
     void ShutdownInstances(){}
     void ShutdownAsyncNetwork(){isServer=false;}
+    // multiplayer's per-map entityDef lookup cache (55ab256ff) is dropped at teardown
+    mutable int entityDefCacheClears=0;
+    void ClearEntityDefCache() const {++entityDefCacheClears;}
+    // MP-18: a multiplayer server whose map ends forgets a serverShutdown that already stopped it
+    int shutdownMapsEnded=0;
+    void ServerShutdownMapEnded(){++shutdownMapsEnded;}
     void MapShutdown();
 } gameLocal;
 bool idMultiplayerGame::FinalizeMatchEvidence(bool aborted) {
@@ -563,14 +571,19 @@ int main() {
         if(mask&4) gameLocal.mapFileName="mp/q4dm5";
         gameLocal.mpGame.succeeds=(mask&8)!=0;
         const int expected=(mask&7)==7 ? 1:0;
+        const int databaseShutdowns=mpMapHost.shutdowns;
         gameLocal.MapShutdown();
         assert(gameLocal.mpGame.seals==expected);
+        assert(mpMapHost.shutdowns==databaseShutdowns+((mask&3)==3 ? 1:0));
+        assert(gameLocal.shutdownMapsEnded==((mask&3)==3 ? 1:0));
         assert(gameLocal.warnings==((mask==7) ? 1:0));
         assert(!gameLocal.entitiesAlive && gameLocal.mapFileName.empty());
         assert(gameLocal.gamestate==GAMESTATE_NOMAP);
+        assert(gameLocal.entityDefCacheClears==1);
         // Session unload and module shutdown may request teardown twice.
         gameLocal.MapShutdown();
         assert(gameLocal.mpGame.seals==expected);
+        assert(gameLocal.entityDefCacheClears==2);
     }
     puts("map shutdown lifetime: PASS (16 cases)");
 }

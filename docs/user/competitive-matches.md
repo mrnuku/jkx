@@ -1,6 +1,8 @@
 # Competitive matches
 
-> This guide matches openQ4 0.14.1. Anything added since is marked **Not in 0.14.1**. See [release status](release-status.md) for what each download includes.
+> This guide matches openQ4 0.15.0. Anything new in 0.15.0 is marked **New in 0.15.0**. See [release status](release-status.md) for what each download includes.
+
+> Part of the [multiplayer guide](multiplayer.md), which covers joining, game types and match rules and lists every multiplayer guide.
 
 > **Experimental.** Multiplayer is still under active development. Expect rough
 > edges, bugs and behaviour that changes between versions.
@@ -11,8 +13,10 @@ ready-up, team rosters and roles, timeouts, votes, best-of series with map
 vetoes, and a saved match report with a multi-view demo. Players, captains,
 referees and organisers all use it through the in-game **Match Control** page.
 
-This guide starts with what you need as a player, then covers the match roles,
-game rules, and setting up and running a managed server.
+This guide starts with what you need as a player, then covers the match roles
+and setting up and running a managed server. Casual play, including
+spectating, voting, timeouts and the rules of each game type, is in the
+[multiplayer guide](multiplayer.md).
 
 **For leagues:** managed matches are still experimental. Keep your usual way of
 checking results rather than relying on openQ4's report alone.
@@ -67,6 +71,14 @@ forward, and deferring moves you behind the current challengers. When you are
 promoted to play, you still need to ready up. Disconnecting removes you from
 the queue.
 
+### Play a managed Duel
+
+Duel is winner-stays; see [Duel](multiplayer.md#duel). In a managed Duel, a
+forfeit retires the player who forfeited even if they were ahead, and a tie
+sends both finalists back to the queue. Players promoted from the queue must
+ready up. During a best-of series the same two players stay seated between
+maps, and aborting a match keeps both of them and the queue.
+
 ### Take a timeout
 
 In a managed Duel, choose **Request timeout** on **Status** to spend one of your
@@ -83,6 +95,9 @@ While the match is paused:
 
 A timeout is charged once, when the pause starts, however many times it is
 requested. A referee's technical pause does not use either side's timeouts.
+
+Casual team servers can offer timeouts too; see
+[Timeouts](multiplayer.md#timeouts).
 
 ### Vote on proposals
 
@@ -108,24 +123,15 @@ vote count, how many yes votes are needed and your own vote.
   caller's eligibility and the target must still allow it. It runs once, and
   fails if the caller has left.
 
-### Spectate
+### Spectate a managed match
 
-While you spectate, **Status** has **Previous**, **Next** and **Free Camera**
-buttons, or use these console commands:
-
-| Command | What it does |
-| --- | --- |
-| `follow next` or `follownext` | Follow the next player you are allowed to watch. |
-| `follow prev` or `followprev` | Follow the previous player. |
-| `follow free` or `followfree` | Fly freely, if the server allows it. |
-| `follow <client-slot>` | Follow the player now in that numbered slot. |
-
-During a managed match's countdown and live play, ordinary spectators cannot
-follow players. Coaches can follow their own side, and broadcasters and
-referees have their own views. The server checks your permissions each time you
-switch, and never sends information your role may not see. A request to
-follow one player never ends up following someone else who has since taken
-their slot. Bots can be followed. Demo playback has its own camera controls.
+The spectator buttons and `follow` commands are described under
+[Spectate](multiplayer.md#spectate) in the multiplayer guide. A managed match
+limits who may follow whom: during its countdown and live play, ordinary
+spectators cannot follow players. Coaches can follow their own side, and
+broadcasters and referees have their own views. The server checks your
+permissions each time you switch, and never sends information your role may
+not see.
 
 ### See the result
 
@@ -150,7 +156,7 @@ remote console (rcon), ban-list or file access.
 | Player | Anyone playing | Join a side or the Duel queue, ready up, take Duel timeouts, vote, and forfeit for their own side. |
 | Captain | Assigned to the first roster seat of a team | Everything a player can, plus manage their team's roster, readiness and timeouts. |
 | Coach | An observer assigned to one team | Watch their team, including its health and armour, during live play. |
-| Broadcaster | A neutral observer granted by the host | Watch both teams, with item timers. Cannot change the match. |
+| Broadcaster | A neutral observer granted by the host, or on a casual server one who took the caster view | Watch both teams' health and armour, with item timers in managed matches. Cannot change the match. |
 | Referee | A neutral observer with the referee password | Run the match: force ready, pause, change rules, manage rosters, run series, record forfeits and aborts. |
 | Server operator | Whoever runs the server | Choose the profile, set the referee password and map pool, and use a few server-only commands. |
 
@@ -204,6 +210,59 @@ For example, `matchBroadcaster 5 on` makes the person in slot 5 a broadcaster.
 It refuses an active player, bot, roster member, team member, referee, coach or
 an empty slot.
 
+A broadcaster who joins the game stops being one.
+
+#### Cast a casual match
+
+On a server that is not running a managed match, the operator can let
+spectators take the broadcaster's view themselves:
+
+```text
+g_casterAccess 1
+```
+
+A spectator then types `caster on` and sees both sides' health and armour in
+the match panel, updated once a second; `caster off` gives the view up. The
+server answers either command with a notice. The view is for people who have
+not joined the match: it is refused to players, and withdrawn at once if the
+caster joins a team, if the operator sets `g_casterAccess 0`, or when a managed
+match starts. `g_casterAccess` is off by default, because someone watching both
+teams' health could pass it to a player. The operator's `matchBroadcaster`
+command works whatever the setting.
+
+Item timers on a casual server follow the server's
+[`si_itemTimers`](server-setup.md) setting, which by default shows them to
+every spectator, casters included; the caster view adds none of its own.
+
+#### Feed a broadcast overlay
+
+openQ4 can write the match's events to a file as they happen, for overlay and
+statistics tools:
+
+```text
+g_matchEventStream 1
+```
+
+Set it on the server, or on your own client while you spectate: a caster does
+not need to host. The game writes one line of JSON per event (phase changes,
+joins and leaves, scores, kills, flags and powerups) to
+`match-events/live.ndjson` in the game folder under your save path. The file
+starts again with each map. It holds only what the scoreboard and kill feed
+already show; there are no positions, health or timers in it.
+
+A sample overlay ships in the source tree. It needs only Python:
+
+```text
+python tools/overlay/match_overlay.py --file <path to live.ndjson>
+```
+
+Open `http://127.0.0.1:27980/` in a browser, or add that address as a browser
+source in your broadcast software: the page has a transparent background and
+shows the score, the players and a kill feed. `--print` writes a text feed to
+the terminal instead. The page is served to your own computer only unless you
+pass `--host`. The format is described in the
+[live match event stream reference](../dev/mp-live-event-stream.md).
+
 openQ4 does not yet have working Q4TV repeaters, delayed broadcasts or live
 multi-view feeds. To keep a watchable copy of a match, use the server's
 multi-view demo recording.
@@ -227,75 +286,6 @@ A referee can, when the match phase allows:
 
 Choose **Sign out** when you are done. Disconnecting or a new match also signs
 you out.
-
-## Game rules worth knowing
-
-These apply to casual games unless marked as managed.
-
-### Warmup and starting
-
-- With warmup on, `si_minPlayers` counts active humans and bots together, and
-  at least one human must be playing.
-- Only humans count towards the ready percentage (`si_warmupReadyPercentage`).
-  Duel needs both seated players ready; waiting spectators do not count.
-- Team games need players on both sides. With `si_teamForcePresent 1` both
-  teams need `si_teamSizeMin` players; with `0`, one side must reach it. Red
-  Rover handles its own round rosters.
-- `si_useReady 0` starts as soon as there are enough players, and `si_warmup 0`
-  skips warmup for practice. A `si_warmupReadyPercentage` of `0` also turns off
-  the ready percentage outside Duel; Duel still needs both players ready when
-  ready-up is on.
-
-### Ending a match
-
-- A tie at the frag or capture limit goes to sudden death. A tie when the clock
-  runs out gets overtime. If both teams pass the score limit, the leader wins.
-- Losing all the opponents ends live play, even with no time limit. If the last
-  human leaves, the match is aborted and any bots wait for players.
-- Tied scores share a place: `10, 10, 9` is first, first, third.
-
-### Duel
-
-Duel is winner-stays. Only the two seated players are ranked; the queue stays
-in the spectator list. Both finalists stay on the final scoreboard until the
-review ends, then the loser goes to the back of the queue and the next
-challenger takes the seat.
-
-In a managed Duel, a forfeit retires the player who forfeited even if they were
-ahead, and a tie sends both finalists back to the queue. Players promoted from
-the queue must ready up. During a best-of series the same two players stay
-seated between maps, and aborting a match keeps both of them and the queue.
-
-### Voting on casual servers
-
-Turn on option voting with `si_allowVoting 1`. Only active human players call
-and cast votes; bots do not, and they do not raise the number needed to pass.
-Who can vote is fixed until the vote ends, even if players disconnect.
-
-### Round modes
-
-- Clan Arena, Freeze Tag and Red Rover reset the map between rounds while the
-  match carries on.
-- **Freeze Tag:** frozen bodies stay even after heavy damage. Stand within
-  `si_freezeThawRadius` of a frozen teammate, with a clear view of them, for
-  `si_freezeThawTime` seconds to thaw them and score a point. Stepping away
-  undoes some of the progress. `si_freezeThawThroughSurface 1` lets you thaw
-  through walls.
-- **Red Rover (managed):** a defeated player moves to the other side for the
-  rest of the round without counting as a team change. Roster seats and captain
-  roles stay, and the next round puts everyone back on their home side. Team
-  text and voice chat follow the side a player is on now.
-
-### Objective modes
-
-- **DeadZone:** control time counts only during live play. Dead or spectating
-  players, and players without a required token, cannot hold or contest the
-  zone. Any eligible opponent in the zone contests it, whoever entered first.
-- **One Flag** modes can use the original CTF maps. On a map with both team
-  bases but no neutral flag, openQ4 places the neutral flag at the spare pickup
-  spot nearest to both bases. A neutral flag placed by the mapper, or a map's
-  own One Flag layout, always comes first. Check flag placement when you choose
-  a competition map pool.
 
 ## Run a managed server
 
@@ -348,6 +338,11 @@ The **Rules** section separates **Minimum Active Players** (bots included) from
 - The old ways to change server settings, shuffle or kick players and force
   team changes are blocked. Change rules, rosters and players through Match
   Control.
+- The `preset`, `modifier` and `weaponArena` commands are refused
+  (**New in 0.15.0**). A managed match plays under whatever
+  [modifiers](server-setup.md#modifiers-and-presets) the server had when it
+  took over; its rules record does not list them yet, so set them before
+  the match is staged and say so to both sides.
 - Banning and unbanning stay with the normal server administration (rcon); see
   [server security](server-security.md). A profile never grants rcon, exposes
   server files or needs replacement Quake 4 content.
@@ -359,6 +354,11 @@ configuration or at the server's own console before the match starts. The game
 keeps only a check value made from it and clears the setting when the match
 begins. It is not the rcon password; do not reuse your administration password.
 
+After 0.15.0 the setting is private: it stays out of the console history, the
+server's log and its configuration file. In 0.15.0 it does not, so there put
+it in a configuration file only you can read, and do not type it at a console
+or pass it on the command line.
+
 ### Set the map pool for a series
 
 List the maps in `si_mapCycle`, separated by semicolons:
@@ -368,9 +368,14 @@ set si_mapCycle "mp/q4dm1;mp/q4dm3;mp/q4dm5;mp/q4dm7;mp/q4dm9"
 ```
 
 The server removes duplicates and checks that each map is installed and suits
-the game type. If the list is empty, it builds a pool from the installed maps
-that suit the game type. Map-cycle scripts in the game folder can include other
+the game type. If the list is empty, it builds a pool from the maps of the
+server's [rotation](server-setup.md#maps-rotation-and-the-map-queue) that suit
+the game type. Map-cycle scripts in the game folder can include other
 scripts by relative path on every platform.
+
+One Flag modes can use the original CTF maps, where openQ4 places the neutral
+flag itself (see [Objective modes](multiplayer.md#objective-modes)). Check
+flag placement when you choose a competition map pool.
 
 ### Server operator commands
 

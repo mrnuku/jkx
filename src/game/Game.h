@@ -737,8 +737,14 @@ extern rvGameLog *				gameLog;
 // 57: idDict carries a mutation observer; rebuild all modules sharing dictionaries.
 // 58: idGame server-demo baselines for MVD keyframes; idNetworkSystem appends
 //     structured MVD markers.
-// 59: JKX renderer bake filter and debug HUD statistics.
-const int GAME_API_VERSION		= 59;
+// 59: vrFrameState_t appends twoHanded and body (the player's own body in a
+//     headset, vr_body); idVRSystem::GetFrameState fills the caller's copy.
+// 60: idVRSystem appends TurnBody: a multiplayer client turns the tracked head onto
+//     a facing the server set from the weapon hand's usercmd.
+// 61: idSys appends ControllerRumblePulse: the game's weapon fire and hits
+//     rumble a gamepad, mixed with the sound system's rumble.
+// 62: JKX renderer bake filter and debug HUD statistics.
+const int GAME_API_VERSION		= 62;
 
 struct gameImport_t {
 

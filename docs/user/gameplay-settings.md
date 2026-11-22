@@ -1,6 +1,6 @@
 # Gameplay settings
 
-> This guide matches openQ4 0.14.1. Anything added since is marked **Not in 0.14.1**. See [release status](release-status.md) for what each download includes.
+> This guide matches openQ4 0.15.0. Anything new in 0.15.0 is marked **New in 0.15.0**. See [release status](release-status.md) for what each download includes.
 
 This guide covers how the game plays, looks and sounds: difficulty and Turbo Mode, the HUD and crosshair, multiplayer hit feedback, field of view, subtitles and sound, and a few convenience options. For keys, mouse and controllers, see [Input settings](input-settings.md).
 
@@ -11,8 +11,9 @@ This guide covers how the game plays, looks and sounds: difficulty and Turbo Mod
 | Difficulty, Turbo Mode | The **New Game** page; during a campaign, the in-game menu's **Restart Level** | The **New Game** page; during a campaign, the in-game menu's **Difficulty** |
 | HUD layout, size and opacity | **Settings → Game Options → HUD** | Game Options, **HUD** section |
 | Crosshair, hit marker, animated crosshair | **Settings → Game Options → HUD** | Game Options, **Crosshair** section (no animated crosshair) |
-| Skip cinematics, corpses, language, console access | **Settings → Game Options → General** | Game Options, **Gameplay** section |
-| Weapon field of view and position | **Settings → Game Options → General** | Game Options, **View Weapon** section |
+| Auto weapon switch, skip cinematics, corpses, enhanced physics, language, console access, pickup and opponent styles | **Settings → Game Options → General** | Game Options, **Gameplay** section |
+| Weapon field of view and position, Show Gun, Gun Position | **Settings → Game Options → View Weapon** (**General** in 0.14.1) | Game Options, **View Weapon** section |
+| View kick, screen and cinematic shake, reduced flashing, opaque menu backing | **Settings → Game Options → Accessibility** (**General** and **HUD** in 0.14.1) | Game Options, **Gameplay** and **HUD** sections |
 | Volume, room reverb, speakers, subtitles | **Settings → Audio** | **Settings → Audio** |
 
 The classic Game Options page has a **Section** chooser at the top that jumps between its groups. Settings you change are saved automatically.
@@ -63,8 +64,8 @@ The same page also sets:
 - **Safe Area Inset**: moves the HUD in from the screen edges. On a screen with a camera cutout or system bars, the HUD also keeps clear of them.
 - **Toggle Objectives**: Off shows the objectives while you hold the scores button; On opens and closes them with each press.
 - **HUD Opacity**, **Damage Direction**, **Pickup Messages** and **Weapon Strip**. These four work in the Remastered and Minimal layouts.
-- **Reduced Flashing**, which works in every layout. It keeps the damage direction indicator and the vehicle hit glow at 40% at most, dims the white flash of teleporters and multiplayer spawns, and drops the red flash when you die.
-- **Opaque Menu Backing**: draws a solid backing behind menu dialogs instead of softening the screen beneath.
+- **Reduced Flashing** (on the **Accessibility** tab; **HUD** in 0.14.1), which works in every layout. It keeps the damage direction indicator and the vehicle hit glow at 40% at most, dims the white flash of teleporters and multiplayer spawns, and drops the red flash when you die.
+- **Opaque Menu Backing** (also on **Accessibility**): draws a solid backing behind menu dialogs instead of softening the screen beneath.
 
 The classic interface (`ui_retained 0`) uses the same layout with its original artwork. The status bar is centred on the bottom edge, and the weapon strip shows the weapon's name above it. Up to two pickup lines sit over the gauges, and a repeated item counts up on its line ("Armor Shard ×2"). Vehicles get the centred status bar and an Exit prompt in the bottom-right corner. Multiplayer shows your standing and the gap, or the team panels with your team first, the flags and their carriers, with the timer beneath. Tourney shows its bracket strip with your match highlighted, the kill feed sits in the top-right corner, and chat sits at the bottom left, clear of the status bar. Spectators get a card naming the player they follow; a vote shows as a card at the left edge with the Yes and No keys, the tally and the time left; and while you wait to respawn, a prompt names the control. Layout, HUD Size, HUD Opacity, HUD Width, Safe Area Inset, Pickup Messages, Weapon Strip and Damage Direction all work there; Minimal hides the same extras, and Competitive uses the Remastered positions.
 
@@ -169,17 +170,17 @@ seta hud_damageNumberScale 1.25
 
 There is no field-of-view slider in the menus; set it from the console with `g_fov` (default `90`), for example `g_fov 100`. The number is the horizontal angle on a 4:3 screen. On a wider screen openQ4 keeps the same vertical view and shows more at the sides, so you don't need to raise it for widescreen. Multiplayer accepts `90` to `175`. To make sure your value is applied every time, put `set g_fov 100` in your `autoexec.cfg` (see [Input settings](input-settings.md#config-files)).
 
-The weapon on screen has its own controls on **Settings → Game Options → General**: **Weapon FOV** (`0` follows your field of view), **Weapon FOV Aspect**, and **Weapon X/Y/Z Offset**, described in [Display settings](display-settings.md). **Weapon Kick** (`g_weaponMuzzleKick`) makes the weapon kick back when it fires; turn it off to hold the weapon still.
+The weapon on screen has its own controls on **Settings → Game Options → View Weapon** (**General** in 0.14.1): **Weapon FOV** (`0` follows your field of view), **Weapon FOV Aspect**, and **Weapon X/Y/Z Offset**, described in [Display settings](display-settings.md). **Weapon Kick** (`g_weaponMuzzleKick`) makes the weapon kick back when it fires; turn it off to hold the weapon still. To stop the camera itself jerking when you fire, see [Camera kick and screen shake](#camera-kick-and-screen-shake).
 
 ## Dialogue subtitles
 
-Turn on **Settings → Audio → Dialogue Subtitles** (scroll down). Subtitles work in both interfaces, including The Awakening, and stay visible when dialogue or master volume is muted. Up to two speakers appear at once, and long lines advance in pages as the audio plays. When a line finishes, its last words stay up for half a second more, and a short line stays up for at least a second and a half, so you have time to read it; a line that is cut off clears at once. Pausing, saving and loading keep the caption at the current point in the line. **Subtitle Size**, **Subtitle Background**, **Speaker Names** and **Untranscribed Speech** sit beside it.
+Turn on **Settings → Audio → Dialogue Subtitles**, under **Subtitles**. Subtitles work in both interfaces, including The Awakening, and stay visible when dialogue or master volume is muted. Up to two speakers appear at once, and long lines advance in pages as the audio plays. When a line finishes, its last words stay up for half a second more, and a short line stays up for at least a second and a half, so you have time to read it; a line that is cut off clears at once. Pausing, saving and loading keep the caption at the current point in the line. **Subtitle Size**, **Subtitle Background**, **Speaker Names** and **Untranscribed Speech** sit beside it. **Speaker Names** puts the character's name before their line, for example *Medic Anderson: There. He's stabilized for the moment.*, and **Radio** before a radio line whose speaker is unknown. **New in 0.15.0:** in 0.14.1 Speaker Names showed only the radio label, never a character's name. The emotion cues the game's dialogue text carries for its facial animation show as stage directions, for example *(Furrow) Let's not lose focus here.* **New in 0.15.0:** 0.14.1 shows them raw, as `{furrow}`.
 
-The text comes from your installed game's lip-sync transcripts. The Steam release installs these in English only, and The Awakening's are written in English, so other menu languages show English captions. Coverage is incomplete: about three in ten lines heard in the campaigns have no transcript in the installed game. With **Untranscribed Speech** on (the default) such a line shows **[untranscribed speech]**, after the speaker's name when it is known, so you can tell someone is talking; where that does not fit on one line, as in a narrow window at large text sizes, it shortens to **[speech]**. Turn it off to leave those lines blank. Scene descriptions are never used as captions. Voice chat and sound effects are not transcribed. In portrait windows, cinematic captions sit below the picture, clear of title cards; at the largest text sizes they show one line at a time there, with a second speaker above the picture. A speaker name too wide for half the line is left out.
+The text comes from your installed game. Most lines use its lip-sync transcripts. Radio chatter and the other lines that have none show the line as written in the game's script, which its sound files carry; now and then the actor says a shorter or slightly different take. A marine heard over the helmet radio shows the same text as when you hear them face to face. The installed text is English only (the Steam release installs English, and The Awakening's is written in English), so other menu languages show English captions. Screams, laughter, pain sounds and multiplayer announcers have no words to show. With **Untranscribed Speech** on (the default) such a sound, or any other speech without text, shows **[untranscribed speech]**, after the speaker's name when it is known, so you can tell someone is making it; where that does not fit on one line, as in a narrow window at large text sizes, it shortens to **[speech]**. Turn it off to leave those blank. Stage directions in the script, such as *(pain grunt)*, are never shown as captions. Voice chat and sound effects are not transcribed. In portrait windows, cinematic captions sit below the picture, clear of title cards; at the largest text sizes they show one line at a time there, with a second speaker above the picture. A speaker name too wide for half the line is left out.
 
 ### Caption packs
 
-A caption pack is a mod that adds text for lines the installed game has no transcript for, or replaces a line's text, for example with a translation. openQ4 does not ship one: the missing text does not exist in the game's files, and openQ4 does not copy transcripts. Install a pack like any other mod, as a PK4 in your game folder or a mod folder. A pack's text takes priority over the installed transcript for the same line; an entry with no text, or a missing `#str_` key, leaves the installed text in place.
+A caption pack is a mod that replaces a line's text, for example with a translation or an exact transcript where the script line differs from what is said, or adds text for a line that has none. openQ4 does not ship one and copies no transcripts: its captions come from the game you installed. Install a pack like any other mod, as a PK4 in your game folder or a mod folder. A pack's text takes priority over the installed text for the same line; an entry with no text, or a missing `#str_` key, leaves the installed text in place.
 
 For pack authors: a pack is `lipsync/<name>.lipsync` with one entry per line, named `subtitle/` plus either the sound shader's name or the voice file's path without its extension:
 
@@ -190,7 +191,7 @@ lipSync subtitle/sound/vo/airdefense/1_1_1_150_2 { text "Your own words for this
 
 Use the shader name for a sound that has one voice file. A shader that picks one of several files at random needs one entry per file path, because each file is a different line. The text can be literal or a `#str_` key; keys come from the pack's own `strings/<language>_<name>.lang` files, so one pack can carry every language and falls back to English where a language has no entry. These entries are only captions: they do not change lip sync. Publish only text you have the right to publish.
 
-To list the lines without a transcript, run `python tools/tests/audio_asset_inventory.py --assets <game folder> --output report.json --pack-template mypack.lipsync` from an openQ4 source checkout. It writes an empty entry for every such line, about 1,400 for Quake 4 and 70 for The Awakening, with no transcript text. In the console, `listSubtitles` shows each caption's source as `installed`, `authored` (from a pack) or `none`.
+To list the lines without a lip-sync transcript of their own, run `python tools/tests/audio_asset_inventory.py --assets <game folder> --output report.json --pack-template mypack.lipsync` from an openQ4 source checkout. It writes an empty entry for every such line, about 1,400 for Quake 4 and 70 for The Awakening, with no transcript text. Most of them already show a script line or a helmet copy's transcript, which an entry replaces. In the console, `listSubtitles` shows each caption's source as `installed`, `script` (the line as written in the game's script), `authored` (from a pack) or `none`.
 
 ## Sound
 
@@ -239,7 +240,25 @@ These are on by default and rarely need changing. Each takes effect after `s_res
 
 ### Cinematics
 
-**Settings → Game Options → General → Auto Skip Cinematics** (`g_autoSkipCinematics 1`) skips every cinematic as soon as it starts, which is handy for replays and speed runs. It is off by default and affects the next cinematic, not one already playing. **Cinematic Shake** on the same page scales the extra camera movement added to cinematics (`ui_cinematicShake`, `0` none to `1` full); VR always turns it off.
+**Settings → Game Options → General → Auto Skip Cinematics** (`g_autoSkipCinematics 1`) skips every cinematic as soon as it starts, which is handy for replays and speed runs. It is off by default and affects the next cinematic, not one already playing. **Cinematic Shake** (**Settings → Game Options → Accessibility**; **General** in 0.14.1) scales the extra camera movement added to cinematics (`ui_cinematicShake`, `0` none to `1` full); VR always turns it off.
+
+### Camera kick and screen shake
+
+**Settings → Game Options → Accessibility → View Kick** (**General** in 0.14.1; `g_viewKick`) sets how much the camera jerks when you fire: the kick every single-player weapon gives the view, the lightning gun's shake while it fires, and the kick of vehicle guns. `0` keeps the view still and `1` (the default) is the original kick; the new interface's slider goes in tenths, the classic page offers Off, Low and Full. Your weapons behave exactly as before: shots still go where the crosshair points, and spread, damage and rate of fire do not change. **Weapon Kick** moves only the gun on screen, so turn both off for a completely steady view. Being hit still jolts the view.
+
+**Screen Shake** (`g_screenShake`) on the same page sets the shake from explosions, including your own rockets and grenades, from collapsing machinery and loud sounds, and from riding The Awakening's speeder bike, `0` none to `1` full. Both apply at once. Multiplayer weapons and explosions never kick or shake the view, so these settings change nothing there.
+
+### Weapon switching
+
+**New in 0.15.0.** **Settings → Game Options → General → Auto Weapon Switch** (`ui_autoSwitch`) decides what happens when you pick up a weapon:
+
+- **Smart** (`2`, the default) switches only when it helps. In multiplayer a pickup takes over from the gauntlet, from the machinegun you spawn with, from a weapon that needs no ammunition such as the Classic ruleset's blaster, or from a weapon that has run dry, and never pulls a real weapon out of your hands mid-fight: running over a shotgun with the railgun up keeps the railgun. In single player you switch to a weapon the first time you get it, as Quake 4 always did.
+- **Always** (`1`) switches to every weapon you pick up in multiplayer, and to every new weapon in single player: Quake 4's original behaviour.
+- **Off** (`0`) never switches; a weapon handed to you by a character in the campaign is still raised.
+
+Profiles from earlier versions that still had Quake 4's default (`1`) move to Smart once; `0` stays off. If you also set a [weapon preference order](multiplayer-client-options.md#weapon-preference-order), a switch Smart allows still has to go up your order. Buying always switches to what you bought.
+
+**Last weapon** (`G`, or the controller's right bumper) switches back to the weapon you held before, in single player and multiplayer. Rebind it under **Settings → Controls → Weapons → Last Weapon**.
 
 ### Corpses
 
@@ -256,9 +275,19 @@ seta g_corpseRemoveDelaySP -1
 seta g_corpseRemoveDelayMP -1
 ```
 
+### Enhanced physics
+
+**Settings → Game Options → General → Enhanced Physics** (`g_enhancedPhysics 1`) switches corpses, crates, barrels, debris and other loose objects to a newer simulation. Stacks settle and stay put, ragdolls fall on from the motion they had instead of dropping dead on the spot, and limbs no longer stay stretched after a blast. Hits push bodies with the same force as before, and a blast throws corpses, crates and barrels about as far as with the option off. On a slope a loose crate or barrel comes to rest sooner, where the original keeps it sliding. It costs about the same processor time as the original in most scenes and much less where piles of objects used to keep each other awake. In a few scenes it costs somewhat more than the original, most of all on Linux when several ragdolls come to rest at once. The option is off by default until that is settled and it has been reviewed in play.
+
+It is off by default; off runs the original physics exactly. A change takes effect from the next map or loaded save. In multiplayer the server's setting applies to everyone, and a demo plays back with the setting it was recorded with.
+
 ### Classic dynamic lights
 
 `g_classicDynamicLights` (on by default) brings back the Quake II and Quake III habit of lighting the world from the action: muzzle flashes throw a short, wide pool of light, bright projectiles carry their own glow, and explosions flash the surrounding walls. The colours come from the shipped Quake 4 assets. `g_classicDynamicLightScale` scales the radius of all of them from `0.25` to `4`; try lowering it before turning the feature off. See [Classic dynamic lights](classic-dynamic-lights.md) for the per-weapon colours.
+
+### Flashlights
+
+**New in 0.15.0.** Your flashlight stays on your side of the wall. Held hard against a wall, a door or a thin panel, the gun used to reach through it, so the flashlight lit the room behind and left the wall in front of you dark. The marines' flashlight beams now shine from the flashlight under the barrel, widen out to the flashlight's reach as a soft cone, and stop at the first wall or person in the way; the original thin beam passed straight through walls. `g_flashlightBeam 0` brings the original beam back.
 
 ## Settings reference
 
@@ -303,14 +332,19 @@ All of these are saved automatically. Type them in the console, or put them in a
 |---|---:|---|
 | `g_skill` | `1` | Difficulty, `0` Private to `4` Warlord. A saved game brings back its own. |
 | `g_turboMode` | `0` | Turbo Mode (single-player). |
+| `ui_autoSwitch` | `2` | Weapon pickups: `0` never switch, `1` always switch (Quake 4), `2` smart. **New in 0.15.0:** Quake 4's switch was `0` or `1`, default `1`. |
 | `g_fov` | `90` | Field of view, measured on a 4:3 screen. |
 | `g_autoSkipCinematics` | `0` | `1` skips cinematics as they start. |
 | `ui_cinematicShake` | `1` | Extra cinematic camera movement, `0` to `1`. |
+| `g_viewKick` | `1` | Camera kick and shake when you fire, `0` to `1`; aim is unchanged. |
+| `g_screenShake` | `1` | Screen shake from explosions, machinery and vehicles (single-player), `0` to `1`. |
 | `g_corpseRemoveDelaySP` | `0` | Single-player corpse delay in seconds; `0` stock, `-1` never. |
 | `g_corpseRemoveDelayMP` | `0` | Multiplayer corpse delay in seconds; `0` stock, `-1` never. |
 | `g_corpseSink` | `0` | `0` dissolve, `1` sink as a ragdoll, `2` sink without ragdoll. |
+| `g_enhancedPhysics` | `0` | `1` uses the enhanced ragdoll and object physics from the next map; multiplayer follows the server. |
 | `g_classicDynamicLights` | `1` | Dynamic lights on muzzle flashes, bright projectiles and explosions. |
 | `g_classicDynamicLightScale` | `1` | Radius of those lights, `0.25` to `4`. |
+| `g_flashlightBeam` | `1` | Characters' visible flashlight beams: `1` widen to the light's reach and stop at walls, `0` the original thin beam. **New in 0.15.0.** |
 
 ### Sound and subtitles
 

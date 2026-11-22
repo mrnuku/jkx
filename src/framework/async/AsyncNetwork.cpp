@@ -67,13 +67,24 @@ idCVar				idAsyncNetwork::serverMaxClientRate( "net_serverMaxClientRate", "12800
 idCVar				idAsyncNetwork::clientMaxRate( "net_clientMaxRate", "128000", CVAR_SYSTEM | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_NOCHEAT, "maximum rate requested by client from server in bytes/sec" );
 idCVar				idAsyncNetwork::serverMaxUsercmdRelay( "net_serverMaxUsercmdRelay", "5", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "maximum number of usercmds from other clients the server relays to a client", 1, MAX_USERCMD_RELAY, idCmdSystem::ArgCompletion_Integer<1,MAX_USERCMD_RELAY> );
 idCVar				idAsyncNetwork::serverZombieTimeout( "net_serverZombieTimeout", "5", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "disconnected client timeout in seconds" );
+idCVar				idAsyncNetwork::serverMaxClientsPerAddress( "net_serverMaxClientsPerAddress", "0", CVAR_SYSTEM | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_NOCHEAT, "most clients one address may hold on this server; 0 for no limit", 0, MAX_ASYNC_CLIENTS );
+idCVar				idAsyncNetwork::serverLastDrop( "net_serverLastDrop", "", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_ROM, "the client the server last removed and why, as '<slot> <reason>'; the game module's admin log reads it" );
 idCVar				idAsyncNetwork::serverClientTimeout( "net_serverClientTimeout", "40", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "client time out in seconds" );
 idCVar				idAsyncNetwork::clientServerTimeout( "net_clientServerTimeout", "40", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "server time out in seconds" );
 idCVar				idAsyncNetwork::serverDrawClient( "net_serverDrawClient", "-1", CVAR_SYSTEM | CVAR_INTEGER, "number of client for which to draw view on server" );
 idCVar				idAsyncNetwork::serverRemoteConsolePassword( "net_serverRemoteConsolePassword", "", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_PRIVATE | CVAR_CASE_SENSITIVE, "private remote console password (rcon2 requires at least 12 bytes)" );
+// openQ4 (MP-18): the admin password is the game module's to check, and is declared here so
+// it is private from the moment the engine starts: a game cvar is unknown, and so not yet
+// private, while the other game module is loaded (the main menu runs the single-player one).
+idCVar				idAsyncNetwork::serverAdminPassword( "net_serverAdminPassword", "", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_PRIVATE | CVAR_CASE_SENSITIVE, "private password trusted players log in with as admins ('admin'); read when a map starts and then cleared, none leaves admin logins off" );
+// The referee password (competitive matches) is older and keeps its game-cvar name; the game module
+// declares it as well, and reads and clears it. Declared here for the same reason: private from startup.
+idCVar				idAsyncNetwork::serverRefereePassword( "g_refPassword", "", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_PRIVATE | CVAR_CASE_SENSITIVE, "private one-shot server-only referee credential; converted to a verifier and cleared at session start" );
+idCVar				idAsyncNetwork::clientAdminPassword( "net_clientAdminPassword", "", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_PRIVATE | CVAR_CASE_SENSITIVE, "private admin password the 'admin' command logs in to a server with; it is never sent" );
 idCVar				idAsyncNetwork::serverAllowLegacyRcon( "net_serverAllowLegacyRcon", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_NOCHEAT, "allow the insecure legacy plaintext rcon protocol" );
 idCVar				idAsyncNetwork::clientPrediction( "net_clientPrediction", "16", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "additional client side prediction in milliseconds (legacy value 16 follows one exact base tic)" );
 idCVar				idAsyncNetwork::clientMaxPrediction( "net_clientMaxPrediction", "1000", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "maximum number of milliseconds a client can predict ahead of server." );
+idCVar				idAsyncNetwork::clientPredictionMargin( "net_clientPredictionMargin", "1", CVAR_SYSTEM | CVAR_BOOL | CVAR_NOCHEAT, "after a frame longer than net_clientPrediction covers, predict further ahead for a while so commands still reach the server in time (0: the target alone)" );
 idCVar				idAsyncNetwork::clientUsercmdBackup( "net_clientUsercmdBackup", "5", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "number of usercmds to resend" );
 idCVar				idAsyncNetwork::clientRemoteConsoleAddress( "net_clientRemoteConsoleAddress", "localhost", CVAR_SYSTEM | CVAR_NOCHEAT, "remote console address" );
 idCVar				idAsyncNetwork::clientRemoteConsolePassword( "net_clientRemoteConsolePassword", "", CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_PRIVATE | CVAR_CASE_SENSITIVE, "private remote console password" );
@@ -238,8 +249,31 @@ bool idAsyncNetwork::GetMasterAddress( int index, netadr_t &adr ) {
 		}
 		masters[ index ].resolved = true;
 	}
+	// openQ4: a lookup that failed stays failed until RetryMasterAddresses. From the
+	// second call on it used to be handed out as a good address, so a server whose
+	// name service was not up at launch sent "heartbeats" to nowhere until restart.
+	if ( masters[ index ].address.type == NA_BAD ) {
+		return false;
+	}
 	adr = masters[ index ].address;
 	return true;
+}
+
+/*
+==================
+idAsyncNetwork::RetryMasterAddresses
+
+Lets the next GetMasterAddress look up again each master whose lookup failed.
+A lookup can block, and GetMasterAddress runs for every out-of-band packet a
+client reads, so the retry is asked for only where a pause does not show.
+==================
+*/
+void idAsyncNetwork::RetryMasterAddresses( void ) {
+	for ( int index = 0; index < MAX_MASTER_SERVERS; index++ ) {
+		if ( masters[ index ].resolved && masters[ index ].address.type == NA_BAD ) {
+			masters[ index ].resolved = false;
+		}
+	}
 }
 
 /*

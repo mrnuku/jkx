@@ -688,6 +688,8 @@ def validate_validation_wiring() -> None:
     smoke_wiring_allowlist = {
         # Runtime probes require staged binaries/assets; generators feed Meson native tests.
         "airdefense_performance.py",
+        # Regenerates the reference digests in native/Bc7CodecTest.cpp; needs pip packages.
+        "bc7_reference.py",
         "checkpoint_performance.py",
         "generate_capture_resample_test.py",
         "generate_checkpoint_commit_test.py",
@@ -695,6 +697,19 @@ def validate_validation_wiring() -> None:
         "generate_checkpoint_storage_test.py",
         "generate_dict_identity_test.py",
         "generate_save_dict_test.py",
+        # Hidden listen-server smokes and hardware-bound capture harnesses: they
+        # launch the staged client, so the argument-free suite cannot run them.
+        "mp_casual_flow_smoke.py",
+        "mp_client_options_smoke.py",
+        # Generates PngFixtures.inc and runs the openq4-png-codec native test.
+        "png_codec.py",
+        "renderer_ao_reference.py",
+        "renderer_parallax_occlusion.py",
+        "renderer_pbr_showcase.py",
+        # The update core's committed fixtures, and the helper test the
+        # openq4-updater-helper-apply Meson test runs against the built helper.
+        "update_core_fixtures.py",
+        "updater_helper_apply.py",
         "mp_bot_walk_replay.py",
         "mp_liquid_air_smoke.py",
         "mp_mvd_quota_smoke.py",
@@ -713,6 +728,12 @@ def validate_validation_wiring() -> None:
         # LAN discovery, successive reconnects and retail 2.85 refusal launch a
         # staged dedicated server and client (and the retail Quake4Ded.exe).
         "mp_lan_reconnect_smoke.py",
+        # The map database's rotation, queue and pick on a staged dedicated
+        # server with bots and one client; mp_map_database_contract.py is wired.
+        "mp_map_rotation_smoke.py",
+        # Bans, mutes, the chat flood window and the per-address limit on a staged
+        # dedicated server with a bot and two clients; mp_moderation.py is wired.
+        "mp_moderation_smoke.py",
         # A 12-player match over a simulated small path MTU.
         "mp_path_mtu_soak.py",
         "mp_mod_admission_smoke.py",
@@ -808,6 +829,8 @@ def validate_validation_wiring() -> None:
         "mp_remote_weapon_capture.py",
         "mp_firing_view_capture.py",
         "mp_match_flow_smoke.py",
+        "mp_modifiers_smoke.py",
+        "mp_spectator_casting_smoke.py",
         "mp_mvd_smoke.py",
         "mp_pause_lifecycle_smoke.py",
         "mp_pause_world_smoke.py",
@@ -840,6 +863,15 @@ def validate_validation_wiring() -> None:
         # Vulkan support evidence runs need a staged client, a GPU and retail
         # assets.
         "renderer_vulkan_qualification.py",
+        # Enhanced-physics qualification (PHYS): each launches the staged client
+        # or dedicated server on retail assets; physics_enhanced_solver.py runs
+        # the solver kernels natively in CI and the workflows py_compile these.
+        "physics_workloads.py",
+        "physics_envelope.py",
+        "physics_integration.py",
+        "physics_defects.py",
+        "physics_coverage.py",
+        "physics_campaign.py",
         # Campaign runtime checks require user-supplied retail/expansion assets.
         "campaign_runtime.py",
         "campaign_selection_runtime.py",
@@ -908,6 +940,8 @@ def validate_validation_wiring() -> None:
         "mp_bot_hit_recovery_replay.py",
         "mp_bot_pad_traffic_replay.py",
         # Need a staged OpenXR client, the built test runtime and retail assets.
+        "openxr_vr_controller_profiles_smoke.py",
+        "openxr_vr_hold_closeup.py",
         "openxr_vr_playspace_smoke.py",
         "openxr_vr_stereo_cost.py",
         "openxr_vr_stereo_share_smoke.py",
@@ -923,6 +957,7 @@ def validate_validation_wiring() -> None:
         "renderer_hdr_stock_fallback.py",
         "renderer_motion_blur_qualification.py",
         "renderer_screen_space_effects_qualification.py",
+        "renderer_volumetric_lighting.py",
         "renderer_shared_domain_qualification.py",
         "renderer_shadow_motion_qualification.py",
         "renderer_temporal_qualification.py",

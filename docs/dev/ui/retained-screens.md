@@ -9,6 +9,106 @@ adds partial evidence for `FLOW-024`, `FLOW-047`, `FLOW-048`, `ART-030` and
 `REN-014` in the [requirement register](product-requirements.md); the
 remaining screen migrations and the final gates stay open.
 
+## 17 November 2026: The Awakening's pause
+
+While The Awakening is the running campaign (`FS_AwakeningActive()`, with or
+without a mod over it) and the player is not Strogg, the single-player pause
+is `guis/menu/pause_awakening.rui`, and its SAVE GAME, LOAD GAME and RESTART
+LEVEL hand off to `loadgame_awakening.rui`, `savegame_awakening.rui` and
+`restartlevel_awakening.rui` (visual specification 1.40 to 1.45, sections 6,
+8 and 13.7; `FLOW-071`). `tools/ui/retained_awakening.py` builds each from
+the Marine document the generator has just made and carries it into the
+family, so the two pauses never drift apart in layout, bindings or actions.
+
+- **Choosing it.** `UpdateRetainedHome` asks for the Strogg pause first, then
+  the Awakening pause; the Marine pause stands in when neither presents.
+  `BeginRetainedPage` follows the pause that handed off. The level load reads
+  the Awakening pause and starts parsing its three pages on the job workers
+  only while the expansion's campaign is mounted.
+- **Palette.** The section 4 tokens replace the Marine colors everywhere,
+  timelines and bindings included; other olive tints turn to the same hue of
+  ice; `marine.orange` stays the one interaction color, and a done
+  objective's check stays green.
+- **Frames.** The bands are the horned silhouettes with 30-degree flanks,
+  each a group holding its rim-lit art, the fullers, the frost and the rime
+  line. Navigation, section and action plates end in a blade and light the
+  lens about their marker with hover, focus and press. The level block and
+  every confirmation take the horned corner, the confirmations a horn under
+  the chamfer too; the plinth ends in a blade and the level block's foot rule
+  is a needle. The campaign's name follows GAME PAUSED, placed by its
+  measured width in each language and left out of a tall view.
+- **Frost, snow and haze.** Each band holds its frost in a group masked by
+  the band's own silhouette and feathered black over the last 6 u inside its
+  edge; the group carries the band's opposite motion, so the frost stays with
+  the view while the band moves over it. Crystals are seeded across the
+  widest view and, within 200 u of each corner, anchored to that corner, so
+  every aspect gets dense corners. `frost.grow` reveals them in six steps of
+  reach on its 900 ms curve rather than as a continuous front. The prompt
+  bar's slot is carved at home and the title's and BACK's slots on a page.
+  Snow is two layers drawn twice along the artwork's 13-degree line, so one
+  looping transform per layer (80 s far, 34 s near) carries every flake;
+  far flakes are squares under 1.5 dp, and flakes do not sway. The haze lies
+  under the light band.
+- **Motion.** Everything that travelled on `accel(a, d)` takes the glide.
+  `open` closes the bands in from 30 u over 400 ms, the prompt bar with the
+  bottom band, while the frost grows; `depart` docks the bottom band from
+  50 ms and the top band from 90 ms, both arriving at 550 ms; `returnHome`
+  brings the bottom band home from the first frame and the top band 40 ms
+  later, and the home level scrolls in its last 32 u from the trailing side
+  from 450 ms. The rime line swells to 0.90 at the middle of each move. A
+  page's `arrive` scrolls its stage in its last 32 u from the leading side.
+- **Size.** Each copy adds about 2.4 MB of frost and snow geometry to its
+  Marine page: the pause is 3.8 MB against 1.3 MB, CONTROLS 9.5 MB against
+  7.4 MB. The level load reads the pause and starts parsing its pages and
+  SETTINGS on the job workers; the categories load as they open.
+- **Settings.** The pause's SETTINGS opens `settings_awakening.rui`, and its
+  CONTROLS, GAME OPTIONS, DISPLAY and AUDIO open
+  `settings/controls_awakening.rui`, `game_awakening.rui`,
+  `system_awakening.rui` and `audio_awakening.rui`: the Marine pages carried
+  into the family as the pause is, their bands resting at the page or
+  sub-page dock their Marine pages give them, with the crumbs, title and
+  prompt bar carved out of the frost. The copies keep their document ids,
+  which their application contracts name (the SYSTEM page is checked by
+  id). `SyncRetainedSettingsFamily` picks the family as SETTINGS opens: The
+  Awakening's while the Awakening pause is the home behind it, the Marine
+  family from the title, the Marine and Strogg pauses and multiplayer. A
+  change of family drops the cached settings views, and `FindRetainedGui`
+  reads the family's copy of a settings page, the Marine page standing in
+  when the copy is not installed. Wherever a document moves its bands
+  (`frame.step` between SETTINGS and a category, or the pause's dock), the
+  frost takes the opposite motion and the rime line swells.
+- **Notices and narrow views.** The copies carry the session's notices where
+  their Marine pages do (the pause, its pages and SETTINGS), and the bottom
+  band, its frost and its slots measure from the view's foot, as
+  `fit_narrow` anchors the Marine band, so a view narrower than 4:3 keeps
+  them on its edge.
+- **Not yet.** The objectives display keeps the Marine shapes under the
+  Awakening pause; tabs and lists scroll as the Marine ones do; a page
+  leaving on Back still disappears at once rather than scrolling out; and
+  high contrast and power saving do not yet drop the frost, snow and haze.
+
+Checked in game on `m01_stranarus_trench1` (`fs_game q4xbase`) on Vulkan at
+1280x720 and 1680x720 with `openq4_assertMenuActivation` and
+`openq4_retainedGui` only: the pause opening with the frost growing, the dock
+to Save Game with the carried title, Save Game in the family, Back gliding
+home, and the quit confirmation's horns, with no UI warnings in the log;
+then SETTINGS, CONTROLS, Back and DISPLAY in the family, and the pause and
+SETTINGS in a 720x960 view. The
+generator's `--check` holds every document; `ui_retained_pause.py` passes;
+`ui_retained_gate.py` passes its source assertions, including the new
+Awakening selection ones, and then stops compiling its session harness on
+errors already on `main` (Create Server presets and
+`idServerScan::MatchTypeName`).
+
+## 14 November 2026: the title drops its dither
+
+At the user's request the title's backdrop no longer passes through the
+ordered dither: `field-dither` is gone from `title.rui`, so the dimmed
+pictures and their light reach the view as drawn. The dimming, the picture-change
+faults, the menu-move faults and the slips are unchanged, and a settled frame
+now runs no backdrop pass at all. The 13 November entry below records the
+dither as it was. The `backdrop-dither` property stays in the format.
+
 ## 13 November 2026: the title's signal
 
 The title's backdrop now reaches the player as a display signal (user request:
@@ -418,8 +518,7 @@ after editing the script; `--check` fails when an output is stale.
   stays put. Reduced motion (`ui_retainedReducedMotion`) hides the glint and
   keeps the rim. The backdrop, the light and grid, and the framing bands lean
   up to 6 dp away from the pointer, deeper layers further, while the content
-  stays fixed (section 13.8 depth). The pictures are dimmed and reach the
-  view through an ordered dither, and each picture change and each of the
+  stays fixed (section 13.8 depth). The pictures are dimmed, and each picture change and each of the
   menu's moves is a brief signal fault ([the title's signal](#13-november-2026-the-titles-signal)).
   The session publishes the pointer's
   place, or a held look stick's deflection while it leads (menu focus moves
@@ -1526,11 +1625,11 @@ there only `ui_retainedMultiplayer 1` offers the page.
   server spawns.
 - **Fallback.** In game, or where the page is not installed, cannot load or
   stops drawing, CREATE SERVER opens the stock page.
-- **Captures.** `createserver` goes deeper, chooses CTF, opens ADVANCED
-  OPTIONS, turns Use Password on and types a password, which shows as its
+- **Captures.** `createserver` goes deeper, chooses CTF, shows the SERVER
+  tab, turns Use Password on and types a password, which shows as its
   mask while editing and once the session has taken it, opens the seeded
-  ban list, removes the second ban and closes it, closes the dialog and
-  climbs back; `createserverstart` chooses Team DM and starts a listen server
+  ban list, removes the second ban and closes it, shows RULES and MODIFIERS
+  and climbs back; `createserverstart` chooses Team DM and starts a listen server
   on the loopback, following the reloaded module.
 
 ## Spectate on Join Game (3 November 2026)
@@ -2007,7 +2106,8 @@ CONTROLS page built like the other settings pages
 carries the stock page's 49 bindings in its order, its four tabs as the
 page's tabs (MOVEMENT, WEAPONS, ATTACK/LOOK and OTHER); see
 [the settings sub-pages](#the-settings-sub-pages-31-october-2026) for its
-layout. Each row names the action over
+layout. Since 17 November it also holds the mouse and controller settings
+([MOUSE and CONTROLLER on CONTROLS](#mouse-and-controller-on-controls-17-november-2026)). Each row names the action over
 the keys bound to it, which the session publishes as the language names the
 keys and joins a list (`Session_RetainedList`), or the stock page's word for
 none. A hint on the heading line (`#str_231545`, in every language) says
@@ -2054,7 +2154,10 @@ CROSSHAIR, HUD, GAMEPLAY, VIEW WEAPON and VIRTUAL REALITY. The three headings
 the stock page lacked (`#str_231542` to `#str_231544`) are each language's
 own section names from its Section list, in capitals. The sections stand on
 five tabs, which took the place of the Section row on 31 October; see
-[the settings sub-pages](#the-settings-sub-pages-31-october-2026).
+[the settings sub-pages](#the-settings-sub-pages-31-october-2026). On 17
+November MOUSE INPUT, CONTROLLER and the aim rows moved to CONTROLS, leaving
+three tabs
+([MOUSE and CONTROLLER on CONTROLS](#mouse-and-controller-on-controls-17-november-2026)).
 
 The 73 rows that name a CVar read it back through the page's CVar state and
 set it with `settings.player.set`, which the adapter allows for exactly what
@@ -2093,6 +2196,187 @@ one and every CVar row to a stock control and an adapter rule. Captured at
 16:9 in English and Russian and at 9:16, with the fallback; each run switches
 the language to German on the way.
 
+## MOUSE and CONTROLLER on CONTROLS (17 November 2026)
+
+Issue #220: players look for the mouse and controller settings under
+CONTROLS, not GAME OPTIONS, where the stock settings menu kept them beside
+the gameplay options. The retained CONTROLS page now ends with two tabs after
+its four binding tabs:
+
+- **MOUSE** (`#str_231777`, a new string in every shipped language, so that
+  six tabs fit the strip in German) leads with the aim settings that were on
+  GAME OPTIONS' GENERAL tab: Free Look, Toggle Zoom and Scope Sensitivity.
+  Scope Sensitivity and Toggle Zoom act on every device's look, but Free Look
+  is the mouse's, so the three open this tab. The stock MOUSE INPUT rows
+  follow, six rows to a column.
+- **CONTROLLER** is the stock CONTROLLER section, nine rows and eleven.
+
+The rows are the GAME OPTIONS page's, renamed `controls_*`, and still set
+their CVars with `settings.player.set`; the allowlist and its stock ranges
+are unchanged. Their builders moved from `retained_game.py` to
+`retained_settings_rows.py` (`toggle`, `slider`, `choice`, `cvar_row`), which
+both pages share. `rows_value_column` places a page's value column so that
+every label and every fine slider's range message fits in two lines. GAME
+OPTIONS had relied on the long mouse labels for that room, and without them
+German's range message on the gun offsets overflowed.
+
+The key hint (`#str_231545`) stands only on the binding tabs: a settings
+sub-page's `note` may now name its tabs. The session clears a row on Delete
+or Backspace only when the row is a binding
+(`idSessionLocal::RetainedControlsKey`), so the device tabs' typed numbers
+edit as text; the west face button's clear does nothing on them.
+
+GAME OPTIONS keeps GENERAL (general / gameplay), HUD (HUD / crosshair and
+view weapon) and VIRTUAL REALITY. View Weapon moved beside Crosshair because
+Screenshot Format (#223) filled GENERAL's second column past fourteen rows.
+The classic menus (`ui_retained 0`) keep the stock layout. GAME OPTIONS now
+has 49 CVar rows and CONTROLS 32.
+
+`openq4-ui-retained-controls` checks the device tabs: their CVar rows, the
+hint on the binding tabs alone, Free Look's Accept, the sensitivity's step
+and typed value, the columns, and the tabs' wrap. Its OTHER checks now use
+rows 37 to 49: the Classic ruleset's hook (2a36515de) moved them, and the
+test still named 36 to 48. `openq4-ui-retained-game` checks that the moved
+rows and their settings are gone, and that View Weapon stands under Crosshair.
+The gate keeps each stock GAME OPTIONS setting on one page and pins the
+binding-row-only Delete.
+
+## The multiplayer menu tree audit (20 November 2026)
+
+A review of every multiplayer page, its options and their widgets, against
+what multiplayer now offers (MP-12 to MP-16), found settings the console
+alone reached, a second level that hid most of Create Server, and two
+in-match plates that named the wrong pages. The retained pages now read:
+
+- **CREATE SERVER, one level.** The stock page showed eleven settings and
+  kept the rest behind ADVANCED OPTIONS, a dialog that had grown four tabs.
+  Every setting now stands on the page under the multiplayer card's tab
+  strip over the settings column (Q and E, or the shoulder buttons): MATCH
+  (the game type first, its limits, the round limit in the round modes,
+  Max and Min Players, Fill With Bots and Bot Skill, Warmup, Ready Up, Map
+  Rotation and Map Requests), RULES (the ruleset and its hook, the team
+  settings, Weapon Stay, Buying, the overtime period, the mercy lead, Item
+  Timers, Allow Spectators and the Spectator Lock), MODIFIERS (the preset,
+  the modifiers, the arena, powerups, weapon respawn and the three scales)
+  and SERVER (name, type, Dedicated, the passwords, voting, voice, Idle
+  Timeout, Pure, server mods, the rate and the ban list, which opens PLAYER
+  BAN LIST over the page). Thirteen rows show; a longer tab scrolls. Each
+  arrival shows MATCH. Rows dim where they cannot act: the team rows outside
+  team modes, the hook under Quake 4's rules, the spectator lock with no
+  spectators, the rules a fixed loadout overrides; the map cycle script's
+  name shows only while Map Rotation runs it. Time Limit, Max and Min
+  Players, the round limit and Timeouts per Team are sliders (they were
+  typed fields, which a controller could only reach through the on-screen
+  keyboard); the open-ended counts stay fields. New rows: Map Rotation
+  (`g_mapRotation`), Map Requests (`g_mapQueue`), Item Timers
+  (`si_itemTimers`), Timeouts per Team (`si_timeouts`), Spectator Lock
+  (`si_spectatorLock`) and Idle Timeout (`g_inactivity`), declared for the
+  menu with game_mp's defaults (`Session_DeclareMultiplayerMenuGameCVars`)
+  as are `si_overtime`, `si_mercyLimit` and `si_roundLimit`, which read 0 at
+  the menu before. Overtime takes its title-case label, "Overtime Period
+  (Seconds)".
+- **What players may show and the weapon order** (the same day, by user
+  request): Create Server's RULES gains Highlight Limit (`si_maxBrightskin`
+  as Off, Low, Medium or High, the session mapping the levels 0, 0.35, 0.7
+  and 1) and Allow Forced Models (`si_forcedModels`); Player Setup's PLAYER
+  tab and the in-match Settings page's PLAYER section gain Weapon Order,
+  which opens WEAPON ORDER over the page ([multiplayer menus](multiplayer-menus.md#the-settings-page)).
+- **PLAYER SETUP, a HUD tab.** The MP-15 HUD options (Hit Sound, Crosshair
+  Names, Crosshair Ammo, Item Timers, Team Locations, Local Clock) and the
+  MP-16 spectating ones (Spectator Speed, Follow View), which the console
+  alone set, as `settings.player.set` rows. The rows grew to 612 dp from
+  40 dp in so the four tabs fit Brazilian Portuguese, still clear of the
+  preview's bay; a tall view caps their scale at the column's width.
+- **The in-match Settings page, three sections** (PLAYER, APPEARANCE, HUD)
+  on the Match page's inner strip, the triggers stepping them; its plates
+  are Controls, Game Options, Display and Audio (System named the page the
+  main menu calls Display, and Audio had no way there). The Welcome card's
+  Settings page sets the four plates two by two.
+- **The Vote page** offers the casual votes: Skip to Next Map, Random Map,
+  the round limit, the overtime period, the ruleset, Instagib, Ready
+  Everyone and a coin toss, grouped with the stock fields by what they
+  change, in a column that scrolls. The game's `retainedVoteField_t` carries
+  them after the kick, so the Admin page's fields are unchanged.
+- **The Server page** names the rules the match is played by (the ruleset
+  and the modifiers) and hides MAP ROTATION's heading when the server lists
+  no rotation.
+- **The Match page's reasons** stand on their row's middle line; they hung
+  from the row's top.
+
+Considered and left: a fifth Create Server tab for players and access (five
+tabs need 669 dp in Brazilian Portuguese, past the column's 566 dp); moving
+the map list into a tab (the levelshot and list stay beside every tab, so
+the map is never out of sight); folding OPPONENTS and TEAMMATES into one
+table on Player Setup (its 45 dp rows have no room for two columns); and
+votes for modifiers and presets, which have no vote flags yet (MP-12).
+
+Thirty-three strings (`#str_232600` to `#str_232632`) are new in all twelve
+languages. The classic menus (`ui_retained 0`) keep the stock layout.
+`openq4-ui-retained-screens` (`mp-pages`, `mp-vote-match`, `mp-card`,
+`mp-settings-welcome`) checks the tabs, rows, gates, sections and the new
+vote rows; `mp_bot_server_menu.py` checks every menu-declared CVar's default
+against game_mp's.
+
+## The settings tree audit (20 November 2026)
+
+A review of every settings sub-page, its tabs, sections and widget types,
+found rows grouped by when they were added rather than by what they change.
+The retained pages now read:
+
+- **GAME OPTIONS, five tabs.** GENERAL (GAMEPLAY / INTERFACE and ITEMS AND
+  PLAYERS), HUD (HUD / CROSSHAIR), VIEW WEAPON (Show Gun, Gun Position and
+  the X, Y and Z offsets / Weapon FOV, Weapon FOV Aspect, Weapon Kick),
+  ACCESSIBILITY (MOTION: View Kick, Screen Shake, Cinematic Shake /
+  VISIBILITY: Reduced Flashing, Opaque Menu Backing) and VIRTUAL REALITY.
+  Before, GENERAL mixed weapon handling, presentation, multiplayer looks and
+  comfort; its GAMEPLAY section held Language, Console Access and Screenshot
+  Format; Show Gun and Gun Position stood two tabs away from the view weapon's
+  other rows; and the comfort rows were spread over three sections.
+- **VR Mode, Room Scale, Two-Handed Grip and Physical Crouch are toggles**,
+  as every other on/off row is; they were Disabled/Enabled lists. Their
+  `settings.player.set` allowlist entries (`FindPlayerSetting`) are Boolean
+  now, which the toggles' Boolean values need. The stock page keeps its
+  lists.
+- **CONTROLS' device tabs have headings.** MOUSE: AIM (Free Look, Invert
+  Mouse, Toggle Zoom, Scope Sensitivity) and MOUSE INPUT (Sensitivity, CPI,
+  Smoothing, View Filter) / ACCELERATION. CONTROLLER: STICKS and PROMPTS /
+  TRIGGERS AND RUMBLE and GYRO AND TOUCH. Sensitivity and the CPI that scales
+  it had stood in different columns, and the low battery rumble rows were
+  apart from Rumble.
+- **AUDIO's subtitle rows have their own SUBTITLES heading**; under EFFECTS
+  they read as sound effects.
+- **DISPLAY, four tabs.** GRAPHICS (unchanged), SCREEN (DISPLAY with V-Sync
+  and the new Frame Rate Cap / DISPLAY SIZING), IMAGE QUALITY (Brightness,
+  Resolution Scale, MSAA with its notes, Post AA Mode and the new Anisotropic
+  Filtering / RENDERING: the three Enable rows and the ambient light) and
+  EFFECTS (LIGHTING: Enable Shadows, the new Shadow Maps, Character
+  Self-Shadows, Irradiance Volumes, Preload Light Grids / POST-PROCESSING:
+  Bloom, SSAO, HDR Tonemap, the new Motion Blur, CRT Emulation). MSAA had
+  stood on SCREEN while Post AA was on IMAGE QUALITY. The four new rows edit
+  settings the performance presets already set (`com_maxfps`,
+  `image_anisotropy`, `r_useShadowMap`, `r_motionBlur`), which players had
+  reached only through a preset or the console. All four were in the SYSTEM
+  catalog and its EDITS list with the Immediate effect, so the catalog, its
+  effect plan and the journal are unchanged. Shadow Maps acts only while
+  Enable Shadows is on, and Character Self-Shadows only while Shadow Maps is
+  on too, since it acts only under shadow-mapped lights. A frame cap the list
+  lacks (a console value, or Auto-Detect's display refresh on a power-limited
+  device) shows no choice until one is picked.
+
+Considered and left: a seventh CONTROLS tab splitting gyro and touch off
+CONTROLLER (its twenty rows fit two headed columns of eleven, and the strip
+is full in German); tabs on AUDIO (one screen holds it); and an ACCESSIBILITY
+section on the SETTINGS page itself, which would need a fifth sub-page and
+session kind while the subtitle rows belong with the audio they caption.
+
+Twenty strings (`#str_232542` to `#str_232560`) are new in all twelve
+languages. The classic menus (`ui_retained 0`) keep the stock layout.
+`openq4-ui-retained-game`, `openq4-ui-retained-controls` and
+`openq4-ui-system-presets` check the new tabs, columns and gates; the
+CONTROLS check also had stale binding indices from Last Weapon (11-17),
+which made it stop at its first assertion. The capture harness's
+`settings-tree` scenario screenshots every tab of every page.
+
 ## The AUDIO page (25 October 2026)
 
 The settings screen's AUDIO button opens a retained AUDIO page while the
@@ -2104,7 +2388,7 @@ the stock order and with the stock text:
 
 | Section | Rows |
 | --- | --- |
-| LEVELS | Volume, Music Volume and Dialogue Volume, 0 to 100% |
+| LEVELS | Volume, 0 to 200% as the stock slider's 0 to 2; Music Volume and Dialogue Volume, 0 to 100% |
 | DEVICES | Sound System (Default, OpenAL) and Sound Device, the sound system's devices (up to 16) |
 | EFFECTS | EAX ADVANCED HD; Surround Speakers and Headphone HRTF (Auto, Off, On); Dialogue Subtitles; Subtitle Size, 100 to 200%; Subtitle Background, 0 to 100%; Speaker Names; Untranscribed Speech (AUD-07, 13 November 2026) |
 
@@ -2295,9 +2579,11 @@ as Create Server is, and no page shows more than two columns of rows.
 
 | Page | Tabs and columns |
 | --- | --- |
-| CONTROLS | MOVEMENT, WEAPONS, ATTACK/LOOK, OTHER; each tab's bindings split over two columns, the key hint on the heading line |
-| GAME OPTIONS | GENERAL (general / gameplay and view weapon), MOUSE INPUT, CONTROLLER (sticks and look / rumble, gyro, touch and prompts), HUD (HUD / crosshair), VIRTUAL REALITY |
-| AUDIO | No tabs: LEVELS and DEVICES / EFFECTS |
+| CONTROLS | MOVEMENT, WEAPONS, ATTACK/LOOK, OTHER, each tab's bindings split over two columns with the key hint on the heading line; MOUSE (aim and mouse input / acceleration), CONTROLLER (sticks and prompts / triggers and rumble, gyro and touch) |
+| GAME OPTIONS | GENERAL (gameplay / interface, items and players), HUD (HUD / crosshair), VIEW WEAPON (its place / its view), ACCESSIBILITY (motion / visibility), VIRTUAL REALITY |
+| AUDIO | No tabs: LEVELS and DEVICES / EFFECTS and SUBTITLES |
+
+The table is the layout after the settings tree audit of 20 November 2026.
 
 GAME OPTIONS lost its Section row: the tabs do its job. After a language
 reload the page returns to GENERAL, on Language, from whichever tab was
@@ -2383,8 +2669,11 @@ construction CONTROLS, GAME OPTIONS and AUDIO use, generated by
 | Tab | First column | Second column |
 | --- | --- | --- |
 | GRAPHICS | Performance Preset, Auto-Detect, Rendering backend, Rendering device, Renderer Fallback and its fallback line, Restart renderer (while a change waits), the active renderer and the device notice | INTERFACE: UI scale, Text size, UI Aspect, Reset UI sizes and the fit note |
-| SCREEN | DISPLAY: Display Device and Expand Across Displays (with several displays), the span's reason line, Fullscreen, Borderless Window, Fullscreen Policy, MSAA, V-Sync | DISPLAY SIZING: Window Width and Height, Display Resolution, the custom-size hint, Custom FS Width and Height, Refresh Rate |
-| IMAGE QUALITY | IMAGE QUALITY: Brightness, the five Enable rows, Bloom, SSAO, HDR Tonemap, Post AA Mode, Resolution Scale | RENDERING: Force ambient light, Ambient brightness, CRT Emulation, Irradiance Volumes, Preload Light Grids with its help and the map's light-grid status |
+| SCREEN | DISPLAY: Display Device and Expand Across Displays (with several displays), the span's reason line, Fullscreen, Borderless Window, Fullscreen Policy, V-Sync, Frame Rate Cap | DISPLAY SIZING: Window Width and Height, Display Resolution, the custom-size hint, Custom FS Width and Height, Refresh Rate |
+| IMAGE QUALITY | IMAGE QUALITY: Brightness, Resolution Scale, MSAA with its help and clamp lines, Post AA Mode, Anisotropic Filtering | RENDERING: Enable Specular, Enable Bump Maps, Enable Detailed Sky, Force ambient light, Ambient brightness |
+| EFFECTS | LIGHTING: Enable Shadows, Shadow Maps, Character Self-Shadows, Irradiance Volumes, Preload Light Grids with its help and the map's light-grid status | POST-PROCESSING: Bloom, SSAO, HDR Tonemap, Motion Blur, CRT Emulation |
+
+The table is the layout after the settings tree audit of 20 November 2026; MSAA was on SCREEN and EFFECTS' rows on IMAGE QUALITY before it.
 
 - **What it keeps.** Everything the page did is unchanged: the settings
   service's `settings.system.*` operations and its `settings.*` state, the
@@ -3334,16 +3623,21 @@ glyph. Each prompt is the title's construction: the active device's glyph
   control ID (`load_back`, `credits_back` and so on) and the page's Back.
   With the pointer anywhere in its target, its verb turns orange and its
   glyph lights from 0.85 to full; focus also underlines it, and a press
-  insets it 1 dp. SELECT is a legend for Enter or the south button and never
-  takes the pointer: a click would act on a focus that the pointer
-  presentation hides. Credits and the Objectives page show Back alone, since
-  Accept has nothing else to do there. The Strogg Objectives page tints its
-  glyph #FFCC00 and sets BACK in R_Strogg #FCFFC8, turning #FFCC00.
+  insets it 1 dp. SELECT lights and presses the same way, and a click on it
+  is Accept, as Enter or the south button is: it acts on the focused control
+  (the row a click chose, or the one the keys reached) and never takes the
+  focus itself ([prompt controls](interaction.md#prompt-controls); 14 November
+  2026, at the user's request, where SELECT had been a legend because the
+  pointer presentation hides that focus). Credits and the Objectives page
+  show Back alone, since Accept has nothing else to do there. The Strogg
+  Objectives page tints its glyph #FFCC00 and sets BACK in R_Strogg
+  #FCFFC8, turning #FFCC00.
 - **Single Player, Campaign, the campaign difficulty page and Multiplayer**
-  show the same bar in the same place, as legends, since their own BACK is
-  in the content. The bar keeps its place between Multiplayer and Create
-  Server or Join Game. At 21:9 it stays on the raised section, where the
-  view-anchored bar hung past it.
+  show the same bar in the same place. Their own BACK is in the content, so
+  the bar's BACK is a prompt for Back's key: a click is Back, as Escape is.
+  The bar keeps its place between Multiplayer and Create Server or Join
+  Game. At 21:9 it stays on the raised section, where the view-anchored bar
+  hung past it.
 - **Fit.** `check_page_prompts` fails generation unless every shipped
   language's prompts fit, with the wider of each keycap and a controller
   button: Back's verb ends at least 8 dp inside the 4:3 view, and Accept,
@@ -3352,18 +3646,24 @@ glyph. Each prompt is the title's construction: the active device's glyph
   bar begins. German REFRESH did not fit, so the Refresh plates keep SELECT;
   their own labels already name the action.
 - **Pointer.** The bar's box runs from 380 u to the 4:3 view's trailing edge
-  and covers no control of the page's own. Legend bars, the title's and the
-  pauses' included, never take the pointer, so the pause's faded bar cannot
-  cover the Objectives page's Back.
+  and covers no control of the page's own. Every prompt bar answers the
+  mouse, the title's and the pauses' included (Select and Exit or Resume on
+  their keys), and so do the multiplayer cards' (Escape and Enter as one
+  target each, Q and E each a tab). The summary card's typing prompts stay
+  legends, since the chat field owns Enter and Escape. A prompt outside the
+  open dialog or page scope, or faded out, lets the pointer through, and the
+  pause turns its bar's pointer off while the Objectives page shows, so the
+  faded bar cannot cover that page's Back.
 
 Checks:
 
 - The native screens test lays out each page's bar at 16:9 and 21:9 in the
   same canvas place, Back's glyph at every `prompt.glyphs` value and SELECT
-  where it shows. The pointer over SELECT lights nothing and a click there
-  does nothing; anywhere in Back's target the pointer lights Back, and a
-  click runs the page's Back. Single Player's, Campaign's and Multiplayer's
-  legends take no input. On the Load, Save, Demos and Join Game pages it
+  where it shows. The pointer lights SELECT in its 45 dp target, and a click
+  there acts only on the focused control and leaves the focus where it
+  stood. Anywhere in Back's target the pointer lights Back, and a click runs
+  the page's Back. On Single Player, Campaign and Multiplayer it lights the
+  bar's BACK, and a click there is Back. On the Load, Save, Demos and Join Game pages it
   checks each control's Accept verb, and that the bar shows a published
   verb and drops Accept while none is published.
 - The retained runtime test checks `AcceptPrompt` for a named verb, the

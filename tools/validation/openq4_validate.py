@@ -382,7 +382,19 @@ def install_args(build_dir: Path) -> list[str]:
 
 
 def test_args(build_dir: Path) -> list[str]:
-    return ["test", "-C", str(build_dir), "--print-errorlogs"]
+    args = ["test", "-C", str(build_dir), "--print-errorlogs"]
+    # A runner that is slow across the board (the hosted macOS Intel image)
+    # scales every test's hang guard instead of raising them one by one.
+    multiplier = os.environ.get("OPENQ4_MESON_TEST_TIMEOUT_MULTIPLIER", "").strip()
+    if multiplier:
+        try:
+            factor = float(multiplier)
+        except ValueError:
+            raise SystemExit(f"OPENQ4_MESON_TEST_TIMEOUT_MULTIPLIER must be a number, not {multiplier!r}")
+        if factor <= 0:
+            raise SystemExit("OPENQ4_MESON_TEST_TIMEOUT_MULTIPLIER must be greater than zero")
+        args += ["--timeout-multiplier", multiplier]
+    return args
 
 
 def validation_env(args: argparse.Namespace, root: Path) -> dict[str, str]:
@@ -492,6 +504,8 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "async_session_command_contract.py",
         root / "tools" / "tests" / "async_usercmd_window_contract.py",
         root / "tools" / "tests" / "chat_history.py",
+        root / "tools" / "tests" / "mp_client_options.py",
+        root / "tools" / "tests" / "mp_moderation.py",
         root / "tools" / "tests" / "choice_gui_value_contract.py",
         root / "tools" / "tests" / "list_window_selection_contract.py",
         root / "tools" / "tests" / "loading_pacifier_reentry_contract.py",
@@ -582,6 +596,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "repository_path_portability.py",
         root / "tools" / "tests" / "pinned_archive_headers.py",
         root / "tools" / "tests" / "filesystem_find_file_contract.py",
+        root / "tools" / "tests" / "filesystem_duplicate_pak_contract.py",
         root / "tools" / "tests" / "filesystem_length_probe_contract.py",
         root / "tools" / "tests" / "generated_image_pak_content_stamp.py",
         root / "tools" / "tests" / "pure_image_cache_eviction_contract.py",
@@ -598,8 +613,14 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "awakening_ci_contract.py",
         root / "tools" / "tests" / "awakening_speeder_physics_contract.py",
         root / "tools" / "tests" / "awakening_gameplay_contract.py",
+        root / "tools" / "tests" / "awakening_content_repairs.py",
         root / "tools" / "tests" / "mp_buying_rules_contract.py",
         root / "tools" / "tests" / "awakening_turret_skin_contract.py",
+        root / "tools" / "tests" / "awakening_m01_dropship_contract.py",
+        root / "tools" / "tests" / "awakening_m01_retch_contract.py",
+        root / "tools" / "tests" / "awakening_m02_squad_contract.py",
+        root / "tools" / "tests" / "clip_query_fast_path_contract.py",
+        root / "tools" / "tests" / "interaction_cull_bits_test.py",
         root / "tools" / "tests" / "awakening_status_behavior.py",
         root / "tools" / "tests" / "gui_clipping_contract.py",
         root / "tools" / "tests" / "gui_transition_operand_contract.py",
@@ -691,12 +712,17 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "mp_bot_hazards.py",
         root / "tools" / "tests" / "mp_bot_server_menu.py",
         root / "tools" / "tests" / "mp_instagib_contract.py",
+        root / "tools" / "tests" / "mp_casual_match_flow_contract.py",
+        root / "tools" / "tests" / "mp_classic_grapple_contract.py",
+        root / "tools" / "tests" / "mp_modifiers_contract.py",
+        root / "tools" / "tests" / "mp_map_database_contract.py",
         root / "tools" / "tests" / "mp_client_combat_effects.py",
         root / "tools" / "tests" / "bse_retail_parity.py",
         root / "tools" / "tests" / "mp_lag_compensation_contract.py",
         root / "tools" / "tests" / "mp_lag_compensation_state.py",
         root / "tools" / "tests" / "mp_predicted_hitscan_state.py",
         root / "tools" / "tests" / "network_fragment_state.py",
+        root / "tools" / "tests" / "network_channel_backlog_state.py",
         root / "tools" / "tests" / "mp_match_artifact_io_state.py",
         root / "tools" / "tests" / "mp_client_prediction_state.py",
         root / "tools" / "tests" / "mp_runtime_freshness.py",
@@ -704,6 +730,8 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "multiview_demo.py",
         root / "tools" / "tests" / "mvd_server_api_contract.py",
         root / "tools" / "tests" / "mvd_navigation_contract.py",
+        root / "tools" / "tests" / "mp_live_event_stream_contract.py",
+        root / "tools" / "tests" / "mp_spectator_casting_contract.py",
         root / "tools" / "tests" / "mvd_recording_failure_contract.py",
         root / "tools" / "tests" / "mvd_recovery_contract.py",
         root / "tools" / "tests" / "mvd_start_state_contract.py",
@@ -718,6 +746,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "untrusted_file_bounds.py",
         root / "tools" / "tests" / "openurl_security.py",
         root / "tools" / "tests" / "openq4_pure_pack.py",
+        root / "tools" / "tests" / "update_manifest_tool.py",
         root / "tools" / "tests" / "p0_governance_evidence.py",
         root / "tools" / "tests" / "packaging_safety.py",
         root / "tools" / "tests" / "content_pack_release_tests.py",
@@ -740,6 +769,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "renderer_vulkan_gui_upload.py",
         root / "tools" / "tests" / "renderer_mp_flat_items.py",
         root / "tools" / "tests" / "renderer_pbr_materials.py",
+        root / "tools" / "tests" / "parallax_occlusion_contract.py",
         root / "tools" / "tests" / "material_constant_registers_contract.py",
         root / "tools" / "tests" / "material_quality_reparse_contract.py",
         root / "tools" / "tests" / "renderer_gl_window_view_contract.py",
@@ -772,6 +802,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         root / "tools" / "tests" / "renderer_shared_domain_targets.py",
         root / "tools" / "tests" / "rigid_body_recovery_diagnostics.py",
         root / "tools" / "tests" / "ai_medic_approach_watchdog.py",
+        root / "tools" / "tests" / "ai_medic_combat_stance_restore.py",
         root / "tools" / "tests" / "savegame_corruption_contract.py",
         root / "tools" / "tests" / "savegame_gui_layout_contract.py",
         root / "tools" / "tests" / "weapon_gui_event_queue_contract.py",
@@ -811,6 +842,7 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / "remastered_hud_behavior.py", ['--output', str(root / '.tmp/remastered-hud-behavior')]),
         (root / "tools" / "tests" / "retained_view_effects.py", []),
         (root / "tools" / "tests" / "ui_hud_coverage.py", []),
+        (root / "tools" / "tests" / "ui_hud_catalog_state.py", []),
         (root / "tools" / "tests" / "ui_retained_scopes.py", []),
         (root / "tools" / "tests" / "ui_legacy_feedback.py", []),
         (root / "tools" / "tests" / 'renderer_native_ui_output.py', []),
@@ -854,11 +886,13 @@ def run_python_tests(args: argparse.Namespace, root: Path, env: dict[str, str]) 
         (root / "tools" / "tests" / 'sound_distance.py', []),
         (root / "tools" / "tests" / 'sound_distance_retail.py', []),
         (root / "tools" / "tests" / 'sound_retail_reverb_contract.py', []),
+        (root / "tools" / "tests" / 'sound_volume_retail_contract.py', []),
         (root / "tools" / "tests" / 'sound_screen_shake.py', []),
         (root / "tools" / "tests" / 'audio_decode_budget.py', []),
         (root / "tools" / "tests" / 'audio_memory.py', []),
         (root / "tools" / "tests" / 'audio_stream_budget.py', []),
         (root / "tools" / "tests" / 'audio_subtitles.py', []),
+        (root / "tools" / "tests" / 'physics_enhanced_solver.py', []),
         (root / "tools" / "tests" / 'audio_scene_audit_contract.py', []),
         (root / "tools" / "ui" / 'build_subtitles.py', ['--check']),
         (root / "tools" / "tests" / 'voice_capture_lifecycle.py', []),

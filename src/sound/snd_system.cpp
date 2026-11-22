@@ -37,7 +37,9 @@ If you have questions concerning this license or the applicable additional terms
 // cheats resets every other unarchived CVar, which switched a dedicated server's
 // silence (and a player's own s_noSound) back off.
 idCVar s_noSound( "s_noSound", "0", CVAR_SOUND | CVAR_BOOL | CVAR_NOCHEAT, "returns NULL for all sounds loaded and does not update the sound rendering" );
-idCVar s_volume( "s_volume", "0.5", CVAR_ARCHIVE | CVAR_FLOAT, "master volume (0-1)", 0.0f, 1.0f );
+// Unbounded as in retail Quake4.exe 1.4.2, whose own menu slider runs from 0 to 2;
+// the mixer still keeps a channel's gain within its headroom.
+idCVar s_volume( "s_volume", "0.5", CVAR_SOUND | CVAR_ARCHIVE | CVAR_FLOAT, "master volume: 1 is full scale, and the menu goes up to 2 as Quake 4's did" );
 idCVar s_musicVolume( "s_musicVolume", "0.5", CVAR_ARCHIVE | CVAR_FLOAT, "music volume (0-1)", 0.0f, 1.0f );
 idCVar s_dialogueVolume( "s_dialogueVolume", "1", CVAR_ARCHIVE | CVAR_FLOAT, "spoken dialogue volume (0-1), independent of music and multiplayer voice chat", 0.0f, 1.0f );
 idCVar ui_subtitles( "ui_subtitles", "0", CVAR_GUI | CVAR_ARCHIVE | CVAR_BOOL | CVAR_NOCHEAT, "show installed dialogue transcripts during playback" );
@@ -99,22 +101,25 @@ static const int SOUND_RUMBLE_DURATION_MSEC = 120;
 static const float SOUND_RUMBLE_STOP_THRESHOLD = 0.01f;
 static const float SOUND_RUMBLE_HIGH_MOTOR_SCALE = 0.75f;
 
+// The sound's share of the controller rumble; gameplay pulses (weapon fire,
+// hits) are mixed on top by Sys_UpdateJoystickRumble, so a quiet frame no
+// longer cancels them.
 static void Sound_UpdateControllerRumble( float amplitude )
 {
 	if( !s_controllerRumble.GetBool() )
 	{
-		Sys_SetJoystickRumble( 0.0f, 0.0f, 0 );
+		Sys_UpdateJoystickRumble( 0.0f, 0.0f, 0 );
 		return;
 	}
 
 	const float strength = idMath::ClampFloat( 0.0f, 1.0f, amplitude );
 	if( strength <= SOUND_RUMBLE_STOP_THRESHOLD )
 	{
-		Sys_SetJoystickRumble( 0.0f, 0.0f, 0 );
+		Sys_UpdateJoystickRumble( 0.0f, 0.0f, 0 );
 		return;
 	}
 
-	Sys_SetJoystickRumble( strength, strength * SOUND_RUMBLE_HIGH_MOTOR_SCALE, SOUND_RUMBLE_DURATION_MSEC );
+	Sys_UpdateJoystickRumble( strength, strength * SOUND_RUMBLE_HIGH_MOTOR_SCALE, SOUND_RUMBLE_DURATION_MSEC );
 }
 
 /*
@@ -154,6 +159,31 @@ void RestartSound_f( const idCmdArgs& args )
 {
 	idLib::Printf( "Sound System Restart...\n" );
 	soundSystemLocal.Restart();
+}
+
+/*
+========================
+Sound_PurgeSamplesForRemount
+========================
+*/
+void Sound_PurgeSamplesForRemount( void )
+{
+	// A campaign remount changed the search path: a sample of the same name
+	// may now come from another file. Free them all; each loads again from
+	// the new search path when it next plays (idSoundEmitter loads unloaded
+	// samples) or when a level references it.
+	soundSystemLocal.FinishSampleDecodes( true );
+	int purged = 0;
+	for( int i = 0; i < soundSystemLocal.samples.Num(); i++ )
+	{
+		idSoundSample* sample = soundSystemLocal.samples[i];
+		if( sample->IsLoaded() || sample->IsDecoding() )
+		{
+			sample->FreeData();
+			purged++;
+		}
+	}
+	common->Printf( "%d sound samples freed for the campaign switch\n", purged );
 }
 
 /*
@@ -356,12 +386,13 @@ static void ListSubtitles_f( const idCmdArgs& args ) {
 	const int count = world ? world->GetSubtitles(cues, 2) : 0;
 	idLib::Printf("Subtitles: %d\n", count);
 	for (int i = 0; i < count; ++i) {
-		// source: installed lip-sync text, an authored subtitle/ declaration, or none
-		// (speech without a transcript, listed while ui_subtitleUntranscribed is set).
+		// source: installed lip-sync text, an authored subtitle/ declaration, the
+		// installed shader's script line, or none (speech without a transcript,
+		// listed while ui_subtitleUntranscribed is set).
 		idLib::Printf("Subtitle shader=%s emitter=%d speaker=%d time=%d duration=%d radio=%d textBytes=%d source=%s\n",
 			cues[i].shader, cues[i].emitterIndex, cues[i].speakerId, cues[i].timeMsec,
 			cues[i].durationMsec, cues[i].radio ? 1 : 0, cues[i].text ? idStr::Length(cues[i].text) : 0,
-			!cues[i].transcribed ? "none" : cues[i].authored ? "authored" : "installed");
+			!cues[i].transcribed ? "none" : cues[i].authored ? "authored" : cues[i].script ? "script" : "installed");
 	}
 }
 
@@ -2130,7 +2161,8 @@ void idSoundReverb::PrintInfo() const
 	{
 		const int area = slotToArea[slot];
 		const int effect = area >= 0 ? EffectForArea( const_cast<idSoundReverb*>( this ), area ) : -1;
-		common->Printf( "  [%d]%s area %d %s\n", slot, slot == primarySlot ? "*" : " ", area,
-			effect >= 0 ? effects[effect].name.c_str() : "-" );
+		common->Printf( "  [%d]%s area %d %s%s\n", slot, slot == primarySlot ? "*" : " ", area,
+			effect >= 0 ? effects[effect].name.c_str() : "-",
+			soundSystemLocal.hardware.IsReverbSlotIdle( slot ) ? " (idle: no voice feeds it)" : "" );
 	}
 }

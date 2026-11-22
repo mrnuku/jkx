@@ -470,7 +470,8 @@ def test_vulkan_interactions_match_and_generated_payloads_exist():
         )
         reject(sweep, "specular", f"{fragment_name}'s sweep helper must be diffuse-only")
 
-        diffuse_at = fragment.find("vec3 diffuse = texture(")
+        # RetailTexture is texture() unless the retail Parallaxbump ray (REN-11) runs.
+        diffuse_at = fragment.find("vec3 diffuse = RetailTexture(diffuseMap,")
         sweep_at = fragment.find("diffuse = ApplyFlatDiffuseSweep(", diffuse_at)
         specular_at = fragment.find("vec3 specular =", sweep_at)
         assert_true(
@@ -570,7 +571,7 @@ def test_render_entity_render_demo_and_module_abi_are_versioned():
     require(gate, "ent.flatDiffuseFlags", "version 10 demos must restore flat flags")
 
     api = read(RENDERER / "RenderModuleAPI.h")
-    require(api, "#define RENDER_API_VERSION\t\t\t34", "the current renderer ABI must be version 35")
+    require(api, "#define RENDER_API_VERSION\t\t\t37", "the current renderer ABI must be version 37")
 
     loader = read(RENDERER / "RendererModule.cpp")
     require(

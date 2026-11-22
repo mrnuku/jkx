@@ -39,6 +39,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "Model_local.h"
 #include "ShadowMapClassification.h"
 #include "ShadowMapProjected.h"
+#include "VolumetricLighting.h"
 #include "ShadowMapArb2Parity.h"
 #include "ModernShadowPlanner.h"
 #include "ModernShadowMaps.h"
@@ -134,6 +135,9 @@ static const float RB_ARB2_MD5RVertexColorIgnore[4] = { 0.0f, 1.0f, 0.0f, 0.0f }
 static const float RB_ARB2_MD5RVertexColorModulate[4] = { 1.0f, 0.0f, 0.0f, 0.0f };
 static const float RB_ARB2_MD5RVertexColorInverseModulate[4] = { -1.0f, 1.0f, 0.0f, 0.0f };
 static const int ARB2_MD5R_INTERACTION_PARAM_BASE = ARB2_MD5R_MVP_ROW_0;
+
+// tr_render.cpp: r_glSerializeDraws, a validation-only barrier after each classic draw
+void RB_SerializeDrawForValidation( void );
 
 // Value cache for ARB program env parameters set by the interaction loop.
 // Light projection planes, light/view origins, and stage matrices are
@@ -763,6 +767,7 @@ bool RB_ARB2_DrawPreparedPackedMD5RStageBatches( const srfTriangles_t *tri ) {
 			r_singleTriangle.GetBool() ? 3 : primBatchIndexCount,
 			GL_INDEX_TYPE,
 			drawIndexBuffer->indices.Ptr() + primBatch.drawGeoSpec.indexStart );
+		RB_SerializeDrawForValidation();
 
 		transformBase += primBatchTransformCount;
 	}
@@ -808,6 +813,7 @@ bool RB_ARB2_DrawPreparedPackedMD5RDirectBatches( const srfTriangles_t *tri ) {
 			r_singleTriangle.GetBool() ? 3 : primBatchIndexCount,
 			GL_INDEX_TYPE,
 			drawIndexBuffer->indices.Ptr() + primBatch.drawGeoSpec.indexStart );
+		RB_SerializeDrawForValidation();
 
 		transformBase += primBatchTransformCount;
 	}
@@ -892,6 +898,7 @@ static bool RB_ARB2_DrawPackedMD5RInteractionBatches( const drawInteraction_t *d
 					r_singleTriangle.GetBool() ? 3 : batchIndexCount,
 					GL_INDEX_TYPE,
 					batchIndices );
+				RB_SerializeDrawForValidation();
 			}
 
 			batchIndices += batchIndexCount;
@@ -973,6 +980,7 @@ static bool RB_ARB2_DrawPackedMD5RInteractionBatches( const drawInteraction_t *d
 				r_singleTriangle.GetBool() ? 3 : batchIndexCount,
 				GL_INDEX_TYPE,
 				batchIndexes );
+			RB_SerializeDrawForValidation();
 		}
 
 		destVertexBase += primBatch.drawGeoSpec.vertexCount;
@@ -1510,6 +1518,7 @@ static bool RB_ARB2_DrawPackedMD5RShadowBatches( const drawSurf_t *surf, int num
 				r_singleTriangle.GetBool() ? 3 : shadowIndexCount,
 				GL_INDEX_TYPE,
 				indexSource );
+			RB_SerializeDrawForValidation();
 			drewAnything = true;
 		}
 
@@ -1564,6 +1573,7 @@ void RB_ARB2_MD5R_DrawShadowElements( const drawSurf_t *surf, int numIndexes ) {
 			r_singleTriangle.GetBool() ? 3 : numIndexes,
 			GL_INDEX_TYPE,
 			(int *)vertexCache.Position( tri->indexCache ) );
+		RB_SerializeDrawForValidation();
 		backEnd.pc.c_vboIndexes += numIndexes;
 	} else {
 		if ( r_useIndexBuffers.GetBool() ) {
@@ -1573,6 +1583,7 @@ void RB_ARB2_MD5R_DrawShadowElements( const drawSurf_t *surf, int numIndexes ) {
 			r_singleTriangle.GetBool() ? 3 : numIndexes,
 			GL_INDEX_TYPE,
 			tri->indexes );
+		RB_SerializeDrawForValidation();
 	}
 
 	if ( vertexProgramWasEnabled ) {
@@ -1842,6 +1853,7 @@ typedef struct {
 	GLint			shadowCascadeBiasScale;
 	GLint			shadowCascadeCount;
 	GLint			shadowCascadeBlend;
+	GLint			shadowWholeLightCascade;
 	GLint			shadowDebugMode;
 	GLint			shadowReceiverDebugReason;
 	GLint			translucentShadowEnabled;
@@ -2036,7 +2048,9 @@ typedef struct {
 	GLint			pointShadowDepthMode;
 	GLint			casterDepthOffset;
 	GLint			alphaMap;
+	GLint			pointShadowLayer;	// the layered variant's face uniform, -1 otherwise
 	bool			depthCompareMode;
+	bool			layered;
 } pointShadowCasterProgram_t;
 
 typedef struct {
@@ -2126,6 +2140,9 @@ static int		g_shadowMapPBRAttempt = -1;
 static int		g_pointShadowMapPBRAttempt = -1;
 static bool		g_shadowMapPBRAttemptCompare = false;
 static bool		g_pointShadowMapPBRAttemptCompare = false;
+// REN-11: whether the variant was built with parallax occlusion.
+static bool		g_shadowMapPBRAttemptParallax = false;
+static bool		g_pointShadowMapPBRAttemptParallax = false;
 // Set while a PBR variant runs its receiver pass over the owned surfaces.
 static const glPBRReceiverUniforms_t *g_activeReceiverPBRUniforms = NULL;
 static void RB_ShadowMapFreePBRPrograms( void );
@@ -2255,6 +2272,12 @@ typedef struct {
 	int					staticHysteresisPasses;
 	int					pointDepthComparePasses;
 	int					projectedAtlasTilesRendered;
+	// projected caster draws (one per surface per cascade tile) and their indexes
+	int					projectedCasterDraws;
+	int					projectedCasterIndexes;
+	// whole-light cascades served from their cached still scenery / drawn and stored
+	int					wholeLightReuses;
+	int					wholeLightPublishes;
 	int					projectedAtlasTilesAllocated;
 	int					projectedCacheSlotsUsed;
 	int					projectedCacheSlotsTotal;
@@ -3561,7 +3584,7 @@ static int RB_ShadowMapMapNameHash( const viewDef_t *viewDef ) {
 		? idStr::Hash( viewDef->renderWorld->mapName.c_str() ) : 0;
 }
 
-static int RB_ShadowMapBuildPassSignatureForView( const viewLight_t *vLight, const viewDef_t *viewDef, const shadowMapPassKind_t passKind, const bool pointLight ) {
+static int RB_ShadowMapBuildPassSignatureForView( const viewLight_t *vLight, const viewDef_t *viewDef, const shadowMapPassKind_t passKind, const bool pointLight, const bool wholeLightOnly = false ) {
 	int hash = static_cast<int>( 2166136261u );
 	const int cascadeCount = RB_ShadowMapCascadeCountForLight( vLight );
 	const idRenderWorldLocal *renderWorld =
@@ -3609,7 +3632,26 @@ static int RB_ShadowMapBuildPassSignatureForView( const viewLight_t *vLight, con
 		shadowMapProjectedLightState_t projectedState;
 		R_BuildShadowMapProjectedLightState( vLight, viewDef,
 			RB_ShadowMapTileSizeForLight( vLight ), projectedState );
-		hash = R_ShadowMapProjectedStateHash( hash, projectedState );
+		if ( wholeLightOnly ) {
+			// The whole-light cascade depends on the light alone, not on the
+			// view-fitted cascades beside it, so camera motion keeps it.
+			const int whole = projectedState.wholeLightCascade;
+			hash = RB_ShadowMapHashInt( hash, 0x57484c43 );
+			hash = RB_ShadowMapHashInt( hash, whole );
+			hash = RB_ShadowMapHashInt( hash, projectedState.tileSize );
+			if ( whole >= 0 && whole < SHADOWMAP_PROJECTED_MAX_CASCADES ) {
+				for ( int plane = 0; plane < 4; ++plane ) {
+					for ( int component = 0; component < 4; ++component ) {
+						hash = RB_ShadowMapHashFloat( hash, projectedState.clipPlanes[whole][plane][component] );
+					}
+				}
+				hash = RB_ShadowMapHashFloat( hash, projectedState.worldTexelSize[whole] );
+				hash = RB_ShadowMapHashFloat( hash, projectedState.texelDepthBias[whole] );
+				hash = RB_ShadowMapHashFloat( hash, projectedState.depthRange[whole] );
+			}
+		} else {
+			hash = R_ShadowMapProjectedStateHash( hash, projectedState );
+		}
 	}
 	if ( vLight != NULL ) {
 		for ( int i = 0; i < 3; i++ ) {
@@ -5573,6 +5615,7 @@ static const char *programBaseName = "glprogs/shadow_interaction";
 	g_shadowMapProgram.shadowCascadeBiasScale = glGetUniformLocationARB( programObject, "uShadowCascadeBiasScale[0]" );
 	g_shadowMapProgram.shadowCascadeCount = glGetUniformLocationARB( programObject, "uShadowCascadeCount" );
 	g_shadowMapProgram.shadowCascadeBlend = glGetUniformLocationARB( programObject, "uShadowCascadeBlend" );
+	g_shadowMapProgram.shadowWholeLightCascade = glGetUniformLocationARB( programObject, "uShadowWholeLightCascade" );
 	g_shadowMapProgram.shadowDebugMode = glGetUniformLocationARB( programObject, "uShadowDebugMode" );
 	g_shadowMapProgram.shadowReceiverDebugReason = glGetUniformLocationARB( programObject, "uShadowReceiverDebugReason" );
 	g_shadowMapProgram.translucentShadowEnabled = glGetUniformLocationARB( programObject, "uTranslucentShadowEnabled" );
@@ -5982,7 +6025,29 @@ static const char *programBaseName = "glprogs/shadow_point_interaction";
 	return true;
 }
 
-static bool RB_PointShadowMapLoadCasterProgram( void ) {
+// FPS-08: the driver charges for every render-target switch, and a cube drawn
+// face by face makes six (twelve when composing). The layered variant attaches
+// the whole cube once and names each face from the vertex shader through
+// gl_Layer, which only these extensions allow outside a geometry shader.
+static int g_pointShadowLayeredRejectedGeneration = -1;
+
+static const char *RB_PointShadowMapLayerExtension( void ) {
+	if ( GLEW_ARB_shader_viewport_layer_array ) {
+		return "GL_ARB_shader_viewport_layer_array";
+	}
+	if ( GLEW_AMD_vertex_shader_layer ) {
+		return "GL_AMD_vertex_shader_layer";
+	}
+	return NULL;
+}
+
+static bool RB_PointShadowMapLayeredWanted( void ) {
+	return r_shadowMapPointLayered.GetBool() && glFramebufferTexture != NULL
+		&& RB_PointShadowMapLayerExtension() != NULL
+		&& g_pointShadowLayeredRejectedGeneration != tr.videoRestartCount;
+}
+
+static bool RB_PointShadowMapLoadCasterProgramVariant( const bool layered ) {
 static const char *programBaseName = "glprogs/shadow_point_caster";
 
 	if ( !glConfig.GLSLProgramAvailable ) {
@@ -5990,7 +6055,8 @@ static const char *programBaseName = "glprogs/shadow_point_caster";
 	}
 
 	const bool depthCompareMode = RB_PointShadowMapDepthCompareEnabled();
-	if ( g_pointShadowCasterProgram.programObject != 0 && g_pointShadowCasterProgram.programGeneration == tr.videoRestartCount && g_pointShadowCasterProgram.depthCompareMode == depthCompareMode ) {
+	if ( g_pointShadowCasterProgram.programObject != 0 && g_pointShadowCasterProgram.programGeneration == tr.videoRestartCount
+			&& g_pointShadowCasterProgram.depthCompareMode == depthCompareMode && g_pointShadowCasterProgram.layered == layered ) {
 		return g_pointShadowCasterProgram.programValid;
 	}
 
@@ -6016,11 +6082,35 @@ static const char *programBaseName = "glprogs/shadow_point_caster";
 		return false;
 	}
 
+	// An older shader without the layer write would draw every face into the
+	// first; the caller then falls back to drawing face by face.
+	const char *vertexVersionEnd = layered ? strchr( vertexBuffer, '\n' ) : NULL;
+	if ( layered && ( vertexVersionEnd == NULL || strstr( vertexBuffer, "OPENQ4_POINT_SHADOW_LAYERED" ) == NULL ) ) {
+		fileSystem->FreeFile( vertexBuffer );
+		fileSystem->FreeFile( fragmentBuffer );
+		return false;
+	}
+
 	GLhandleARB vertexShader = glCreateShaderObjectARB( GL_VERTEX_SHADER_ARB );
 	GLhandleARB fragmentShader = glCreateShaderObjectARB( GL_FRAGMENT_SHADER_ARB );
 	const GLcharARB *vertexSource = (const GLcharARB *)vertexBuffer;
 	const GLcharARB *fragmentSource = (const GLcharARB *)fragmentBuffer;
-	glShaderSourceARB( vertexShader, 1, &vertexSource, NULL );
+	if ( layered ) {
+		const idStr layerHeader = va( "#extension %s : require\n#define OPENQ4_POINT_SHADOW_LAYERED 1\n", RB_PointShadowMapLayerExtension() );
+		const GLcharARB *vertexSources[3] = {
+			(const GLcharARB *)vertexBuffer,
+			(const GLcharARB *)layerHeader.c_str(),
+			(const GLcharARB *)( vertexVersionEnd + 1 )
+		};
+		const GLint vertexLengths[3] = {
+			static_cast<GLint>( vertexVersionEnd - vertexBuffer + 1 ),
+			static_cast<GLint>( layerHeader.Length() ),
+			-1
+		};
+		glShaderSourceARB( vertexShader, 3, vertexSources, vertexLengths );
+	} else {
+		glShaderSourceARB( vertexShader, 1, &vertexSource, NULL );
+	}
 	if ( depthCompareMode ) {
 		// The compare variant writes radial depth to gl_FragDepth; the default
 		// variant must not reference gl_FragDepth at all so the rasterized
@@ -6113,9 +6203,25 @@ static const char *programBaseName = "glprogs/shadow_point_caster";
 	g_pointShadowCasterProgram.casterDepthOffset = glGetUniformLocationARB( programObject, "uShadowCasterDepthOffset" );
 	g_pointShadowCasterProgram.depthCompareMode = depthCompareMode;
 	g_pointShadowCasterProgram.alphaMap = glGetUniformLocationARB( programObject, "uAlphaMap" );
+	g_pointShadowCasterProgram.layered = layered;
+	g_pointShadowCasterProgram.pointShadowLayer = layered ? glGetUniformLocationARB( programObject, "uPointShadowLayer" ) : -1;
+	if ( layered && g_pointShadowCasterProgram.pointShadowLayer < 0 ) {
+		RB_PointShadowMapFreeCasterProgram();
+		return false;
+	}
 
-	common->Printf( "Loaded GLSL program '%s'\n", programBaseName );
+	common->Printf( "Loaded GLSL program '%s'%s\n", programBaseName, layered ? " (layered cube)" : "" );
 	return true;
+}
+
+static bool RB_PointShadowMapLoadCasterProgram( void ) {
+	const bool layered = RB_PointShadowMapLayeredWanted();
+	if ( RB_PointShadowMapLoadCasterProgramVariant( layered ) || !layered ) {
+		return g_pointShadowCasterProgram.programValid;
+	}
+	common->Warning( "The layered point shadow caster did not build; drawing shadow cube faces one at a time" );
+	g_pointShadowLayeredRejectedGeneration = tr.videoRestartCount;
+	return RB_PointShadowMapLoadCasterProgramVariant( false );
 }
 
 static bool RB_PointTranslucentShadowMapLoadCasterProgram( void ) {
@@ -6981,7 +7087,7 @@ static void RB_ShadowMapStatsReport( void ) {
 	}
 
 	common->Printf(
-		"SM metrics: updates=%d composed=%d subview(updates=%d reuse=%d fallback=%d) translucentReceivers=%d admissionDenied=%d scheduledSkip=%d atlasTiles=%d/%d pointFaces=%d pointHiP=%d pointCmp=%d cpu(render=%.2f mask=%.2f) gpuSync=%.2f gpuQuery=%.2f/%d pending=%d texelWorld=[%.3f %.3f]\n",
+		"SM metrics: updates=%d composed=%d subview(updates=%d reuse=%d fallback=%d) translucentReceivers=%d admissionDenied=%d scheduledSkip=%d atlasTiles=%d/%d pointFaces=%d pointHiP=%d pointCmp=%d cpu(render=%.2f mask=%.2f) gpuSync=%.2f gpuQuery=%.2f/%d pending=%d texelWorld=[%.3f %.3f] casterDraws=%d casterIndexes=%d farSlot=%d/%d\n",
 		g_shadowMapStats.shadowMapUpdates,
 		g_shadowMapStats.composePasses,
 		g_shadowMapStats.subviewUpdates,
@@ -7002,7 +7108,11 @@ static void RB_ShadowMapStatsReport( void ) {
 		g_shadowMapStats.gpuTimerSamples,
 		g_shadowMapStats.gpuTimerPending,
 		g_shadowMapStats.minWorldTexelSize,
-		g_shadowMapStats.maxWorldTexelSize );
+		g_shadowMapStats.maxWorldTexelSize,
+		g_shadowMapStats.projectedCasterDraws,
+		g_shadowMapStats.projectedCasterIndexes,
+		g_shadowMapStats.wholeLightReuses,
+		g_shadowMapStats.wholeLightPublishes );
 	common->Printf(
 		"SM timings: cpu(map=%.2f reuse=%.2f mask=%.2f receiverFallback=%.2f stencilFallback=%.2f) gpuSync(map=%.2f reuse=%.2f mask=%.2f receiverFallback=%.2f stencilFallback=%.2f) gpuQuery(map=%.2f/%d reuse=%.2f/%d mask=%.2f/%d receiverFallback=%.2f/%d stencilFallback=%.2f/%d pending=%d:%d/%d/%d/%d/%d)\n",
 		g_shadowMapStats.cpuPhaseMilliseconds[SHADOWMAP_TIMING_MAP_RENDER],
@@ -7899,12 +8009,15 @@ static bool RB_ShadowMapDrawCasterChain( const drawSurf_t *surf, const int casca
 			// Culled from this tile, not missing from the map.
 			continue;
 		}
+		g_shadowMapStats.projectedCasterDraws++;
+		g_shadowMapStats.projectedCasterIndexes += casterGeo->numIndexes;
 
 		RB_ShadowMapTouchCache( ambientCache );
 		RB_ShadowMapTouchCache( casterGeo->indexCache );
 
 		if ( surf->space != backEnd.currentSpace ) {
 			backEnd.currentSpace = surf->space;
+			RB_SetSurfaceWinding( backEnd.currentSpace );
 			glLoadMatrixf( surf->space->modelMatrix );
 			RB_ShadowMapSetCasterModelRows( surf );
 			RB_ShadowMapSetCasterDepthRow( surf, cascadeIndex );
@@ -7956,6 +8069,7 @@ static void RB_ShadowMapDrawTranslucentCasterChain( const drawSurf_t *surf, cons
 
 		if ( surf->space != backEnd.currentSpace ) {
 			backEnd.currentSpace = surf->space;
+			RB_SetSurfaceWinding( backEnd.currentSpace );
 			glLoadMatrixf( surf->space->modelMatrix );
 			RB_TranslucentShadowMapSetCasterDepthRow( surf, cascadeIndex );
 		}
@@ -8348,6 +8462,7 @@ static bool RB_PointShadowMapDrawCasterChain( const drawSurf_t *surf, const floa
 			float row2[4];
 
 			backEnd.currentSpace = surf->space;
+			RB_SetSurfaceWinding( backEnd.currentSpace );
 			myGlMultMatrix( surf->space->modelMatrix, lightModelViewMatrix, modelViewMatrix );
 			glLoadMatrixf( modelViewMatrix );
 
@@ -8407,6 +8522,7 @@ static void RB_PointShadowMapDrawTranslucentCasterChain( const drawSurf_t *surf,
 			float row2[4];
 
 			backEnd.currentSpace = surf->space;
+			RB_SetSurfaceWinding( backEnd.currentSpace );
 			myGlMultMatrix( surf->space->modelMatrix, lightModelViewMatrix, modelViewMatrix );
 			glLoadMatrixf( modelViewMatrix );
 
@@ -8556,6 +8672,43 @@ static void RB_ShadowMapRestoreViewViewport( void ) {
 	glScissor( x, y, width, height );
 }
 
+// The whole-light cascade of a cascaded light (r_shadowMapCascadeFarMap) is
+// the light's base projection: unlike the view-fitted cascades it does not
+// move with the camera, so its still scenery is cached in an atlas cell of
+// its own and only moving casters are drawn over it each frame, as id Tech 6
+// caches static shadow geometry and composites dynamic casters over it. On
+// Air Defense 1 that slot was 161 of a frame's 439 cascade caster draws.
+// It applies to passes drawn into the scratch target; a cascaded pass that is
+// itself cached (r_shadowMapCacheCSM) keeps its whole block.
+static const int SHADOWMAP_WHOLE_LIGHT_PASS_KIND_OFFSET = 16;
+// cache pass kind of the pass RB_ShadowMapRunPass is drawing fresh, or -1
+static int g_shadowMapWholeLightPassKind = -1;
+
+static bool RB_ShadowMapWholeLightCacheable( const viewLight_t *vLight ) {
+	return r_shadowMapCascadeFarCache.GetBool() && r_shadowMapStaticCache.GetBool()
+		&& vLight != NULL && RB_ShadowMapLightIndex( vLight ) >= 0
+		&& vLight->shadowMapStaticCasterCount > 0
+		&& !R_ShadowMapMovingLightSkipsCache( vLight, backEnd.frameCount )
+		&& g_shadowMapWholeLightPassKind >= 0
+		&& glBlitFramebuffer != NULL
+		&& g_shadowMapAtlasRenderTexture != NULL && g_shadowMapAtlasDepthImage != NULL
+		&& g_shadowMapRenderTexture != NULL && g_shadowMapRenderTexture != g_shadowMapAtlasRenderTexture
+		&& RB_ShadowMapProjectedCacheSlotLimit() > 0;
+}
+
+// Copy one square depth tile between the scratch target and the atlas (blit
+// obeys scissor, so it is disabled around the copy), then rebind the target.
+static void RB_ShadowMapCopyDepthTile( idRenderTexture *from, const int fromX, const int fromY,
+		idRenderTexture *to, const int toX, const int toY, const int size ) {
+	glDisable( GL_SCISSOR_TEST );
+	glBindFramebuffer( GL_READ_FRAMEBUFFER, from->GetDeviceHandle() );
+	glBindFramebuffer( GL_DRAW_FRAMEBUFFER, to->GetDeviceHandle() );
+	glBlitFramebuffer( fromX, fromY, fromX + size, fromY + size,
+		toX, toY, toX + size, toY + size, GL_DEPTH_BUFFER_BIT, GL_NEAREST );
+	glBindFramebuffer( GL_FRAMEBUFFER, g_shadowMapRenderTexture->GetDeviceHandle() );
+	glEnable( GL_SCISSOR_TEST );
+}
+
 static bool RB_RenderShadowMap( const drawSurf_t *primaryCasters, const drawSurf_t *secondaryCasters, const drawSurf_t *tertiaryCasters, const drawSurf_t *quaternaryCasters,
 	const shadowMapRenderMode_t renderMode = SHADOWMAP_RENDER_FULL, const projectedShadowMapCacheEntry_t *composeFrom = NULL ) {
 	if ( !RB_ShadowMapEnsureResources( backEnd.vLight ) ) {
@@ -8657,6 +8810,25 @@ static bool RB_RenderShadowMap( const drawSurf_t *primaryCasters, const drawSurf
 	RB_ShadowMapResetCasterCull();
 	const bool useHashedAlpha = RB_ShadowMapHashedAlphaEnabled();
 
+	// the whole-light cascade's cached still scenery (see RB_ShadowMapWholeLightCacheable)
+	const int wholeLightCascade = g_projectedShadowMapState.wholeLightCascade;
+	projectedShadowMapCacheEntry_t *wholeLightEntry = NULL;
+	bool wholeLightPublish = false;
+	int wholeLightSignature = 0;
+	if ( !composeMode && drawStaticChains && wholeLightCascade >= 0
+			&& RB_ShadowMapWholeLightCacheable( backEnd.vLight ) ) {
+		const shadowMapPassKind_t cacheKind = static_cast<shadowMapPassKind_t>( g_shadowMapWholeLightPassKind );
+		const shadowMapPassKind_t wholeKind = static_cast<shadowMapPassKind_t>(
+			g_shadowMapWholeLightPassKind + SHADOWMAP_WHOLE_LIGHT_PASS_KIND_OFFSET );
+		wholeLightSignature = RB_ShadowMapBuildPassSignatureForView( backEnd.vLight, backEnd.viewDef, cacheKind, false, true );
+		wholeLightEntry = RB_ShadowMapFindProjectedCacheEntry( RB_ShadowMapLightIndex( backEnd.vLight ), wholeKind, wholeLightSignature );
+		if ( wholeLightEntry == NULL ) {
+			wholeLightEntry = RB_ShadowMapAllocProjectedCacheEntry(
+				RB_ShadowMapAtlasSpanForBlock( g_projectedShadowMapState.tileSize ) );
+			wholeLightPublish = wholeLightEntry != NULL;
+		}
+	}
+
 	for ( int cascadeIndex = 0; cascadeIndex < g_projectedShadowMapState.cascadeCount; cascadeIndex++ ) {
 		float clipMatrix[16];
 		// cascade tile offsets are relative to the light's slot in the shared
@@ -8677,9 +8849,43 @@ static bool RB_RenderShadowMap( const drawSurf_t *primaryCasters, const drawSurf
 		glMatrixMode( GL_MODELVIEW );
 
 		backEnd.currentSpace = NULL;
-		if ( drawStaticChains ) {
-			allCastersRendered &= RB_ShadowMapDrawCasterChain( primaryCasters, cascadeIndex, useHashedAlpha );
-			allCastersRendered &= RB_ShadowMapDrawCasterChain( secondaryCasters, cascadeIndex, useHashedAlpha );
+		RB_SetSurfaceWinding( backEnd.currentSpace );
+		const bool wholeLightTile = cascadeIndex == wholeLightCascade && wholeLightEntry != NULL;
+		if ( wholeLightTile && !wholeLightPublish ) {
+			// still scenery from the cache; only moving casters are drawn
+			RB_ShadowMapCopyDepthTile( g_shadowMapAtlasRenderTexture,
+				wholeLightEntry->atlasCellX * g_shadowMapAtlasCellSize,
+				wholeLightEntry->atlasCellY * g_shadowMapAtlasCellSize,
+				g_shadowMapRenderTexture, tileX, tileY, g_projectedShadowMapState.tileSize );
+			wholeLightEntry->lastUsedFrame = tr.frameCount;
+			g_shadowMapStats.wholeLightReuses++;
+		} else if ( drawStaticChains ) {
+			const bool staticOk = RB_ShadowMapDrawCasterChain( primaryCasters, cascadeIndex, useHashedAlpha )
+				& RB_ShadowMapDrawCasterChain( secondaryCasters, cascadeIndex, useHashedAlpha );
+			allCastersRendered &= staticOk;
+			if ( wholeLightTile ) {
+				// store the still scenery before moving casters join it
+				if ( staticOk ) {
+					RB_ShadowMapCopyDepthTile( g_shadowMapRenderTexture, tileX, tileY, g_shadowMapAtlasRenderTexture,
+						wholeLightEntry->atlasCellX * g_shadowMapAtlasCellSize,
+						wholeLightEntry->atlasCellY * g_shadowMapAtlasCellSize, g_projectedShadowMapState.tileSize );
+					wholeLightEntry->valid = true;
+					wholeLightEntry->lightIndex = RB_ShadowMapLightIndex( backEnd.vLight );
+					wholeLightEntry->passKind = g_shadowMapWholeLightPassKind + SHADOWMAP_WHOLE_LIGHT_PASS_KIND_OFFSET;
+					wholeLightEntry->lightClass = static_cast<int>( RB_ShadowMapLightClass( backEnd.vLight ) );
+					wholeLightEntry->signature = wholeLightSignature;
+					wholeLightEntry->tileSize = g_projectedShadowMapState.tileSize;
+					wholeLightEntry->atlasDiv = 1;
+					wholeLightEntry->cascadeCount = 1;
+					wholeLightEntry->lastUsedFrame = tr.frameCount;
+					wholeLightEntry->lastUpdatedFrame = tr.frameCount;
+					wholeLightEntry->atlasStorageGeneration = g_shadowMapAtlasDepthImage->GetStorageGeneration();
+					wholeLightEntry->state = g_projectedShadowMapState;
+					g_shadowMapStats.wholeLightPublishes++;
+				} else {
+					wholeLightEntry->valid = false;
+				}
+			}
 		}
 		if ( drawDynamicChains ) {
 			allCastersRendered &= RB_ShadowMapDrawCasterChain( tertiaryCasters, cascadeIndex, useHashedAlpha );
@@ -8729,6 +8935,7 @@ static bool RB_RenderShadowMap( const drawSurf_t *primaryCasters, const drawSurf
 	}
 
 	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( backEnd.currentSpace );
 	backEnd.currentScissor.Clear();
 	backEnd.glState.currenttmu = -1;
 	GL_ClearStateDelta();
@@ -8737,6 +8944,39 @@ static bool RB_RenderShadowMap( const drawSurf_t *primaryCasters, const drawSurf
 	// One drawable caster cannot stand in for a different missing caster.
 	// This also applies to dynamics composed over valid cached static depth.
 	return allCastersRendered;
+}
+
+// The layered path copies a cached cube into the scratch cube with
+// glCopyImageSubData, all six faces per image in one call, which needs the two
+// cubes' images to match exactly; the per-face blit converts, this does not.
+static bool RB_PointShadowMapCanCopyCube( idRenderTexture *from, idRenderTexture *to ) {
+	if ( glCopyImageSubData == NULL || !( GLEW_ARB_copy_image || GLEW_VERSION_4_3 ) || from == NULL || to == NULL ) {
+		return false;
+	}
+	if ( from->GetNumColorImages() != to->GetNumColorImages() || from->GetDepthImage() == NULL || to->GetDepthImage() == NULL ) {
+		return false;
+	}
+	for ( int i = 0; i < to->GetNumColorImages(); i++ ) {
+		if ( from->GetColorImage( i )->GetOpts().format != to->GetColorImage( i )->GetOpts().format ) {
+			return false;
+		}
+	}
+	return from->GetDepthImage()->GetOpts().format == to->GetDepthImage()->GetOpts().format
+		&& from->GetWidth() == to->GetWidth() && from->GetHeight() == to->GetHeight();
+}
+
+static void RB_PointShadowMapCopyCubeImage( idImage *from, idImage *to, const int width, const int height ) {
+	glCopyImageSubData( from->GetDeviceHandle(), GL_TEXTURE_CUBE_MAP, 0, 0, 0, 0,
+		to->GetDeviceHandle(), GL_TEXTURE_CUBE_MAP, 0, 0, 0, 0, width, height, 6 );
+}
+
+static void RB_PointShadowMapCopyCube( idRenderTexture *from, idRenderTexture *to ) {
+	const int width = to->GetWidth();
+	const int height = to->GetHeight();
+	for ( int i = 0; i < to->GetNumColorImages(); i++ ) {
+		RB_PointShadowMapCopyCubeImage( from->GetColorImage( i ), to->GetColorImage( i ), width, height );
+	}
+	RB_PointShadowMapCopyCubeImage( from->GetDepthImage(), to->GetDepthImage(), width, height );
 }
 
 // The render modes are RB_RenderShadowMap's. A composed cube starts as a copy
@@ -8804,10 +9044,18 @@ static bool RB_RenderPointShadowMap( const drawSurf_t *primaryCasters, const dra
 	const int shadowMapWidth = g_pointShadowMapRenderTexture->GetWidth();
 	const int shadowMapHeight = g_pointShadowMapRenderTexture->GetHeight();
 
+	// One layered bind serves all six faces (and a compose copies the cached
+	// cube in one call per image), instead of a render-target switch per face.
+	bool layered = g_pointShadowCasterProgram.layered && g_pointShadowCasterProgram.pointShadowLayer >= 0
+		&& ( !composeMode || RB_PointShadowMapCanCopyCube( composeFrom->renderTexture, g_pointShadowMapRenderTexture ) );
+
 	// probe framebuffer completeness before touching pass state: an
 	// incomplete point shadow target fails the pass into the stencil
 	// fallback instead of FatalError'ing the whole session
-	g_pointShadowMapRenderTexture->MakeCurrent( 0 );
+	if ( !layered || !g_pointShadowMapRenderTexture->MakeCurrentLayered() ) {
+		layered = false;
+		g_pointShadowMapRenderTexture->MakeCurrent( 0 );
+	}
 	if ( g_pointShadowMapRenderTexture->IsKnownIncomplete() ) {
 		if ( g_pointShadowMapRenderTexture->GetNumColorImages() == 0 ) {
 			// A cube target without a colour attachment should be complete on
@@ -8838,6 +9086,10 @@ static bool RB_RenderPointShadowMap( const drawSurf_t *primaryCasters, const dra
 		glUniform1fARB( g_pointShadowCasterProgram.pointShadowDepthMode, RB_PointShadowMapDepthModeValue() );
 	}
 	RB_ShadowMapSetCasterDepthOffsetUniform( g_pointShadowCasterProgram.casterDepthOffset );
+	if ( g_pointShadowCasterProgram.pointShadowLayer >= 0 ) {
+		// face by face, a layered program's layer write must name the only image
+		glUniform1iARB( g_pointShadowCasterProgram.pointShadowLayer, 0 );
+	}
 	if ( g_pointShadowCasterProgram.alphaMap >= 0 ) {
 		glUniform1iARB( g_pointShadowCasterProgram.alphaMap, 0 );
 	}
@@ -8874,11 +9126,23 @@ static bool RB_RenderPointShadowMap( const drawSurf_t *primaryCasters, const dra
 
 	const GLbitfield composeCopyMask = GL_DEPTH_BUFFER_BIT
 		| ( g_pointShadowMapRenderTexture->GetNumColorImages() > 0 ? GL_COLOR_BUFFER_BIT : 0 );
+	if ( layered ) {
+		glViewport( 0, 0, shadowMapWidth, shadowMapHeight );
+		glScissor( 0, 0, shadowMapWidth, shadowMapHeight );
+		if ( composeMode ) {
+			RB_PointShadowMapCopyCube( composeFrom->renderTexture, g_pointShadowMapRenderTexture );
+		} else {
+			// a layered clear covers every face
+			glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+		}
+	}
 	for ( int cubeFace = 0; cubeFace < 6; cubeFace++ ) {
 		float lightModelViewMatrix[16];
 		RB_PointShadowMapBuildModelViewMatrix( backEnd.vLight->globalLightOrigin, cubeFace, lightModelViewMatrix );
 
-		if ( composeMode ) {
+		if ( layered ) {
+			glUniform1iARB( g_pointShadowCasterProgram.pointShadowLayer, cubeFace );
+		} else if ( composeMode ) {
 			// Attach this face of the cached cube first: binding the scratch
 			// target afterwards leaves it the draw framebuffer.
 			if ( !composeFrom->renderTexture->MakeCurrent( cubeFace ) ) {
@@ -8886,24 +9150,27 @@ static bool RB_RenderPointShadowMap( const drawSurf_t *primaryCasters, const dra
 				break;
 			}
 		}
-		if ( !g_pointShadowMapRenderTexture->MakeCurrent( cubeFace ) ) {
-			allCastersRendered = false;
-			break;
-		}
-		glViewport( 0, 0, shadowMapWidth, shadowMapHeight );
-		glScissor( 0, 0, shadowMapWidth, shadowMapHeight );
-		if ( composeMode ) {
-			// A blit obeys the scissor box, which covers the whole face here.
-			const GLuint scratchHandle = g_pointShadowMapRenderTexture->GetDeviceHandle();
-			glBindFramebuffer( GL_READ_FRAMEBUFFER, composeFrom->renderTexture->GetDeviceHandle() );
-			glBlitFramebuffer( 0, 0, shadowMapWidth, shadowMapHeight,
-				0, 0, shadowMapWidth, shadowMapHeight, composeCopyMask, GL_NEAREST );
-			glBindFramebuffer( GL_READ_FRAMEBUFFER, scratchHandle );
-		} else {
-			glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+		if ( !layered ) {
+			if ( !g_pointShadowMapRenderTexture->MakeCurrent( cubeFace ) ) {
+				allCastersRendered = false;
+				break;
+			}
+			glViewport( 0, 0, shadowMapWidth, shadowMapHeight );
+			glScissor( 0, 0, shadowMapWidth, shadowMapHeight );
+			if ( composeMode ) {
+				// A blit obeys the scissor box, which covers the whole face here.
+				const GLuint scratchHandle = g_pointShadowMapRenderTexture->GetDeviceHandle();
+				glBindFramebuffer( GL_READ_FRAMEBUFFER, composeFrom->renderTexture->GetDeviceHandle() );
+				glBlitFramebuffer( 0, 0, shadowMapWidth, shadowMapHeight,
+					0, 0, shadowMapWidth, shadowMapHeight, composeCopyMask, GL_NEAREST );
+				glBindFramebuffer( GL_READ_FRAMEBUFFER, scratchHandle );
+			} else {
+				glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+			}
 		}
 
 		backEnd.currentSpace = NULL;
+		RB_SetSurfaceWinding( backEnd.currentSpace );
 		if ( drawStaticChains ) {
 			allCastersRendered &= RB_PointShadowMapDrawCasterChain( primaryCasters, lightModelViewMatrix, cubeFace );
 			allCastersRendered &= RB_PointShadowMapDrawCasterChain( secondaryCasters, lightModelViewMatrix, cubeFace );
@@ -8953,6 +9220,7 @@ static bool RB_RenderPointShadowMap( const drawSurf_t *primaryCasters, const dra
 	}
 
 	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( backEnd.currentSpace );
 	backEnd.currentScissor.Clear();
 	backEnd.glState.currenttmu = -1;
 	GL_ClearStateDelta();
@@ -9086,6 +9354,7 @@ bool RB_ModernShadowMapRender( const viewDef_t *view, modernShadowLightDescripto
 	backEnd.vLight = const_cast<viewLight_t *>( light );
 	backEnd.renderTexture = NULL;
 	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( backEnd.currentSpace );
 	glEnableClientState( GL_VERTEX_ARRAY );
 	glEnable( GL_SCISSOR_TEST );
 	glClearDepth( 1.0 );
@@ -9188,6 +9457,7 @@ bool RB_ModernShadowMapRender( const viewDef_t *view, modernShadowLightDescripto
 	g_shadowMapActiveSlotOriginY = savedOriginY;
 	g_projectedShadowMapState = savedProjection;
 	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( backEnd.currentSpace );
 	backEnd.currentScissor.Clear();
 	backEnd.glState.faceCulling = -1;
 	backEnd.glState.currenttmu = -1;
@@ -9279,6 +9549,7 @@ static bool RB_RenderTranslucentShadowMap( const drawSurf_t *primaryCasters, con
 		glMatrixMode( GL_MODELVIEW );
 
 		backEnd.currentSpace = NULL;
+		RB_SetSurfaceWinding( backEnd.currentSpace );
 		RB_ShadowMapDrawTranslucentCasterChain( primaryCasters, cascadeIndex );
 		RB_ShadowMapDrawTranslucentCasterChain( secondaryCasters, cascadeIndex );
 	}
@@ -9326,6 +9597,7 @@ static bool RB_RenderTranslucentShadowMap( const drawSurf_t *primaryCasters, con
 	}
 
 	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( backEnd.currentSpace );
 	backEnd.currentScissor.Clear();
 	backEnd.glState.currenttmu = -1;
 	GL_ClearStateDelta();
@@ -9414,6 +9686,7 @@ static bool RB_RenderPointTranslucentShadowMap( const drawSurf_t *primaryCasters
 		glClear( GL_COLOR_BUFFER_BIT );
 
 		backEnd.currentSpace = NULL;
+		RB_SetSurfaceWinding( backEnd.currentSpace );
 		RB_PointShadowMapDrawTranslucentCasterChain( primaryCasters, lightModelViewMatrix );
 		RB_PointShadowMapDrawTranslucentCasterChain( secondaryCasters, lightModelViewMatrix );
 	}
@@ -9459,6 +9732,7 @@ static bool RB_RenderPointTranslucentShadowMap( const drawSurf_t *primaryCasters
 	}
 
 	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( backEnd.currentSpace );
 	backEnd.currentScissor.Clear();
 	backEnd.glState.currenttmu = -1;
 	GL_ClearStateDelta();
@@ -10923,6 +11197,7 @@ static void RB_ARB2_UploadCustomGLSLShaderParms( const shaderStage_t *stage, con
 		}
 
 		if ( RB_BindGLSLShaderParm( newStage->shaderParmBindings[parmIndex], location, stage, din ) ) {
+			RB_GLSLStageForgetUniform( newStage, location );
 			continue;
 		}
 
@@ -10935,45 +11210,25 @@ static void RB_ARB2_UploadCustomGLSLShaderParms( const shaderStage_t *stage, con
 		for ( int component = 0; component < numRegisters && component < 4; component++ ) {
 			parm[component] = regs[ newStage->shaderParmRegisters[parmIndex][component] ];
 		}
-
-		switch ( numRegisters ) {
-		case 1:
-			glUniform1fvARB( location, 1, parm );
-			break;
-		case 2:
-			glUniform2fvARB( location, 1, parm );
-			break;
-		case 3:
-			glUniform3fvARB( location, 1, parm );
-			break;
-		default:
-			glUniform4fvARB( location, 1, parm );
-			break;
-		}
+		RB_GLSLStageUniform( newStage, location, numRegisters, parm );
 	}
 }
 
 static void RB_ARB2_BindCustomGLSLShaderTextures( const newShaderStage_t *newStage, const drawInteraction_t *din ) {
-	for ( int textureIndex = 0; textureIndex < newStage->numShaderTextures; textureIndex++ ) {
+	for ( int order = 0; order < newStage->numShaderTextures; order++ ) {
+		const int textureIndex = RB_GLSLShaderTextureBindOrder( newStage->numShaderTextures, order );
 		idImage *image = RB_ResolveGLSLShaderTextureImage( newStage, textureIndex, din );
 		if ( image == NULL ) {
 			continue;
 		}
-
-		GL_SelectTextureNoClient( textureIndex );
-		image->SetSamplerState( newStage->shaderTextureFilters[textureIndex], newStage->shaderTextureRepeats[textureIndex] );
-		image->Bind();
-		if ( newStage->shaderTextureLocations[textureIndex] >= 0 ) {
-			glUniform1iARB( newStage->shaderTextureLocations[textureIndex], textureIndex );
-		}
+		RB_BindGLSLShaderTexture( newStage, textureIndex, image, false );
 	}
 }
 
 static void RB_ARB2_UnbindCustomGLSLShaderTextures( const newShaderStage_t *newStage ) {
 	for ( int textureIndex = newStage->numShaderTextures - 1; textureIndex >= 0; textureIndex-- ) {
 		if ( textureIndex == 0 || RB_ResolveGLSLShaderTextureImage( newStage, textureIndex, NULL ) != NULL ) {
-			GL_SelectTextureNoClient( textureIndex );
-			globalImages->BindNull();
+			RB_UnbindGLSLShaderTexture( textureIndex, false );
 		}
 	}
 	GL_SelectTexture( 0 );
@@ -11028,6 +11283,7 @@ static void RB_ARB2_CreateCustomGLSLDrawInteractionsForSurface( const drawSurf_t
 
 	if ( surf->space != backEnd.currentSpace ) {
 		backEnd.currentSpace = surf->space;
+		RB_SetSurfaceWinding( backEnd.currentSpace );
 		glLoadMatrixf( surf->space->modelViewMatrix );
 	}
 
@@ -11397,7 +11653,9 @@ static bool RB_ShadowMapLoadPBRVariant( bool point ) {
 	const bool compare = point ? RB_PointShadowMapDepthCompareEnabled() : RB_ShadowMapDepthCompareEnabled();
 	int &attempt = point ? g_pointShadowMapPBRAttempt : g_shadowMapPBRAttempt;
 	bool &attemptCompare = point ? g_pointShadowMapPBRAttemptCompare : g_shadowMapPBRAttemptCompare;
-	if ( attempt == tr.videoRestartCount && attemptCompare == compare ) {
+	bool &attemptParallax = point ? g_pointShadowMapPBRAttemptParallax : g_shadowMapPBRAttemptParallax;
+	const bool parallax = RB_GLPBR_ParallaxCompiled();
+	if ( attempt == tr.videoRestartCount && attemptCompare == compare && attemptParallax == parallax ) {
 		return point ? g_pointShadowMapPBRProgram.programValid : g_shadowMapPBRProgram.programValid;
 	}
 	g_receiverProgramDefines = RB_GLPBR_ReceiverDefines( false );
@@ -11430,6 +11688,7 @@ static bool RB_ShadowMapLoadPBRVariant( bool point ) {
 	g_receiverProgramFragmentLibrary = NULL;
 	attempt = tr.videoRestartCount;
 	attemptCompare = compare;
+	attemptParallax = parallax;
 	return valid;
 }
 
@@ -11525,10 +11784,13 @@ static bool RB_GLSLShadowMap_CreateDrawInteractions( const drawSurf_t *surf ) {
 		glUniform1fvARB( g_shadowMapProgram.shadowTexelDepthStep, SHADOWMAP_MAX_CASCADES, texelDepthSteps );
 	}
 	if ( g_shadowMapProgram.shadowNormalOffsetWorld >= 0 ) {
+		// < 0: per unit of the receiver's light depth (shadow_interaction.vs)
 		float normalOffsets[SHADOWMAP_MAX_CASCADES];
 		const float normalOffsetScale = Max( 0.0f, r_shadowMapNormalOffsetScale.GetFloat() );
 		for ( int cascadeIndex = 0; cascadeIndex < SHADOWMAP_MAX_CASCADES; cascadeIndex++ ) {
-			normalOffsets[cascadeIndex] = g_projectedShadowMapState.worldTexelSize[cascadeIndex] * normalOffsetScale;
+			normalOffsets[cascadeIndex] = R_ShadowMapProjectedNormalOffsetWorld(
+				g_projectedShadowMapState, cascadeIndex, normalOffsetScale,
+				r_shadowMapDistantNormalOffsetDepth.GetBool() );
 		}
 		glUniform1fvARB( g_shadowMapProgram.shadowNormalOffsetWorld, SHADOWMAP_MAX_CASCADES, normalOffsets );
 	}
@@ -11582,6 +11844,10 @@ static bool RB_GLSLShadowMap_CreateDrawInteractions( const drawSurf_t *surf ) {
 	}
 	if ( g_shadowMapProgram.shadowCascadeBlend >= 0 ) {
 		glUniform1fARB( g_shadowMapProgram.shadowCascadeBlend, idMath::ClampFloat( 0.0f, 0.5f, r_shadowMapCascadeBlend.GetFloat() ) );
+	}
+	if ( g_shadowMapProgram.shadowWholeLightCascade >= 0 ) {
+		glUniform1fARB( g_shadowMapProgram.shadowWholeLightCascade,
+			static_cast<float>( g_projectedShadowMapState.wholeLightCascade + 1 ) );
 	}
 	if ( g_shadowMapProgram.shadowDebugMode >= 0 ) {
 		glUniform1fARB( g_shadowMapProgram.shadowDebugMode, (float)RB_ShadowMapDebugMode() );
@@ -12812,9 +13078,11 @@ static void RB_ShadowMapRunPass( const viewLight_t *vLight, shadowMapPassKind_t 
 
 	shadowMapTimedPhase_t renderTimer;
 	RB_ShadowMapBeginTimedPhase( renderTimer, vLight, passKind, SHADOWMAP_TIMING_MAP_RENDER );
+	g_shadowMapWholeLightPassKind = pointLight ? -1 : static_cast<int>( RB_ShadowMapCachePassKind( vLight, passKind ) );
 	bool renderOk = pointLight
 		? RB_RenderPointShadowMap( primaryCasters, secondaryCasters, tertiaryCasters, quaternaryCasters, freshRenderMode )
 		: RB_RenderShadowMap( primaryCasters, secondaryCasters, tertiaryCasters, quaternaryCasters, freshRenderMode );
+	g_shadowMapWholeLightPassKind = -1;
 	const float renderMilliseconds = RB_ShadowMapEndTimedPhase( renderTimer );
 	g_shadowMapStats.cpuRenderMilliseconds += renderMilliseconds;
 	RB_ShadowMapCompleteCacheUpdate( schedule, vLight, passKind, pointLight, renderOk );
@@ -13319,6 +13587,7 @@ static void RB_ARB2_RestoreInteractionState( const bool recordBypassBreadcrumb )
 
 	glStencilFunc( GL_ALWAYS, 128, 255 );
 	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( backEnd.currentSpace );
 	GL_ClearStateDelta();
 	if ( recordBypassBreadcrumb && !g_arb2InteractionBypassStateBreadcrumb ) {
 		g_arb2InteractionBypassStateBreadcrumb = true;
@@ -13949,6 +14218,7 @@ static void RB_SharedWorldInteractionGLAbortMapTransaction(
 			prepared.mapSavedClearColor[3] );
 	}
 	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( backEnd.currentSpace );
 	backEnd.currentScissor.Clear();
 	backEnd.glState.faceCulling = -1;
 	if ( prepared.mapGLStateCaptured && prepared.mapCullWasEnabled
@@ -16182,6 +16452,7 @@ static void RB_SharedWorldInteractionGLDrawPrimitive(
 	const classicInteractionDomainPrimitive_t &primitive =
 		*preparedPrimitive.primitive;
 	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( backEnd.currentSpace );
 	glLoadMatrixf( primitive.modelViewMatrix );
 	if ( view.useScissor ) {
 		backEnd.currentScissor.x1 = primitive.scissorX1;
@@ -16244,6 +16515,7 @@ static void RB_SharedWorldInteractionGLDrawPrimitive(
 	}
 	glDrawElements( GL_TRIANGLES, preparedPrimitive.indexCount,
 		GL_INDEX_TYPE, preparedPrimitive.indexPointer );
+	RB_SerializeDrawForValidation();
 	if ( primitive.polygonOffsetEnabled ) {
 		glDisable( GL_POLYGON_OFFSET_FILL );
 	}
@@ -16396,10 +16668,12 @@ static void RB_SharedWorldInteractionGLBeginMappedReceiver(
 			texelDepthSteps );
 		glUniform1fvARB( g_shadowMapProgram.shadowTexelDepthStep,
 			SHADOWMAP_MAX_CASCADES, texelDepthSteps );
+		// < 0: per unit of the receiver's light depth (shadow_interaction.vs)
 		float normalOffsets[SHADOWMAP_MAX_CASCADES] = {};
 		for ( int i = 0; i < SHADOWMAP_MAX_CASCADES; ++i ) {
-			normalOffsets[i] = pass.projected.state.worldTexelSize[i]
-				* pass.projected.normalOffsetScale;
+			normalOffsets[i] = R_ShadowMapProjectedNormalOffsetWorld(
+				pass.projected.state, i, pass.projected.normalOffsetScale,
+				pass.projected.distantNormalOffsetDepth );
 		}
 		glUniform1fvARB( g_shadowMapProgram.shadowNormalOffsetWorld,
 			SHADOWMAP_MAX_CASCADES, normalOffsets );
@@ -16441,6 +16715,10 @@ static void RB_SharedWorldInteractionGLBeginMappedReceiver(
 			pass.projected.state.cascadeCount );
 		glUniform1fARB( g_shadowMapProgram.shadowCascadeBlend,
 			pass.projected.cascadeBlend );
+		if ( g_shadowMapProgram.shadowWholeLightCascade >= 0 ) {
+			glUniform1fARB( g_shadowMapProgram.shadowWholeLightCascade,
+				static_cast<float>( pass.projected.state.wholeLightCascade + 1 ) );
+		}
 		glUniform1fARB( g_shadowMapProgram.shadowDebugMode, 0.0f );
 		glUniform1fARB( g_shadowMapProgram.shadowReceiverDebugReason, 0.0f );
 		glUniform1fARB( g_shadowMapProgram.translucentShadowEnabled,
@@ -16606,6 +16884,7 @@ static void RB_SharedWorldInteractionGLDrawMappedPrimitive(
 	}
 	glDrawElements( GL_TRIANGLES, preparedPrimitive.indexCount,
 		GL_INDEX_TYPE, preparedPrimitive.indexPointer );
+	RB_SerializeDrawForValidation();
 	if ( primitive.polygonOffsetEnabled ) {
 		glDisable( GL_POLYGON_OFFSET_FILL );
 	}
@@ -16693,6 +16972,7 @@ static void RB_SharedWorldInteractionGLSubmitShadowElements(
 	}
 	glDrawElements( GL_TRIANGLES, preparedCaster.indexCount, GL_INDEX_TYPE,
 		preparedCaster.indexPointer );
+	RB_SerializeDrawForValidation();
 }
 
 static void RB_SharedWorldInteractionGLDrawShadowCaster(
@@ -16703,6 +16983,7 @@ static void RB_SharedWorldInteractionGLDrawShadowCaster(
 	const classicInteractionDomainShadowCaster_t &caster =
 		*preparedCaster.caster;
 	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( backEnd.currentSpace );
 	glLoadMatrixf( caster.modelViewMatrix );
 	if ( view.useScissor ) {
 		backEnd.currentScissor.x1 = caster.scissorX1;
@@ -16827,6 +17108,7 @@ static void RB_SharedWorldInteractionGLRestoreState( void ) {
 	GL_Cull( CT_FRONT_SIDED );
 	backEnd.depthFunc = GLS_DEPTHFUNC_EQUAL;
 	backEnd.currentSpace = NULL;
+	RB_SetSurfaceWinding( backEnd.currentSpace );
 }
 
 static bool RB_ARB2_DrawSharedInteractionView( const viewDef_t *viewDef,
@@ -17013,6 +17295,61 @@ static bool RB_ARB2_DrawSharedInteractionView( const viewDef_t *viewDef,
 	return true;
 }
 
+/*
+==================
+RB_ShadowMapVolumetricParams
+
+REN-09: the map the light's GLOBAL receiver pass just sampled, in world
+space, for the volumetric march. Valid right after that pass, while its
+state and textures are current; false when it mapped nothing.
+==================
+*/
+static bool RB_ShadowMapVolumetricParams( const viewLight_t *vLight, volumetricShadowParams_t &params ) {
+	memset( &params, 0, sizeof( params ) );
+	if ( g_shadowMapGlobalPassMapped == SHADOWMAP_GLOBAL_MAPPED_POINT ) {
+		const bool depthCube = RB_PointShadowMapDepthCompareEnabled() && g_pointShadowMapDepthImage != NULL;
+		params.image = depthCube ? g_pointShadowMapDepthImage : g_pointShadowMapColorImage;
+		if ( params.image == NULL ) {
+			return false;
+		}
+		const int faceSize = g_pointShadowMapRenderTexture != NULL
+			? Max( 1, g_pointShadowMapRenderTexture->GetWidth() ) : RB_ShadowMapPointSizeValue();
+		const float farDistance = R_ShadowMapPointFarDistance( vLight );
+		const shadowMapPointReceiverSettings_t settings = R_ShadowMapPointStorageAdjustedReceiverSettings(
+			R_ShadowMapPointReceiverSettings( farDistance, faceSize ), farDistance, faceSize,
+			RB_PointShadowMapDepthCompareEnabled(), RB_PointShadowMapHighPrecisionEnabled() );
+		params.kind = VOLUMETRIC_SHADOW_POINT;
+		params.pointFar = Max( 1.0f, farDistance );
+		// A point in the medium has no surface slope: the receiver's constant
+		// and texel terms with the slope at zero.
+		params.pointBias = Max( Max( settings.constantBias, 0.0f ), settings.texelBiasScale / faceSize );
+		params.pointDepthMode = depthCube ? 1.0f : RB_PointShadowMapDepthModeValue();
+		return true;
+	}
+	if ( g_shadowMapGlobalPassMapped != SHADOWMAP_GLOBAL_MAPPED_PROJECTED
+			|| !g_projectedShadowMapState.valid || g_shadowMapDepthImage == NULL || g_shadowMapRenderTexture == NULL ) {
+		return false;
+	}
+	params.image = g_shadowMapDepthImage;
+	// The light's atlas slot composed as RB_GLSLShadowMap_CreateDrawInteractions does.
+	const float invAtlasWidth = 1.0f / Max( 1, g_shadowMapRenderTexture->GetWidth() );
+	const float invAtlasHeight = 1.0f / Max( 1, g_shadowMapRenderTexture->GetHeight() );
+	const float slotU0 = g_shadowMapActiveSlotOriginX * invAtlasWidth;
+	const float slotV0 = g_shadowMapActiveSlotOriginY * invAtlasHeight;
+	const float slotSpanU = ( g_projectedShadowMapState.tileSize * g_projectedShadowMapState.atlasDiv ) * invAtlasWidth;
+	const float slotSpanV = ( g_projectedShadowMapState.tileSize * g_projectedShadowMapState.atlasDiv ) * invAtlasHeight;
+	float composedRects[SHADOWMAP_MAX_CASCADES][4];
+	for ( int c = 0; c < SHADOWMAP_MAX_CASCADES; c++ ) {
+		const idVec4 &rect = g_projectedShadowMapState.atlasRect[c];
+		composedRects[c][0] = slotU0 + rect.x * slotSpanU;
+		composedRects[c][1] = slotV0 + rect.y * slotSpanV;
+		composedRects[c][2] = slotU0 + rect.z * slotSpanU;
+		composedRects[c][3] = slotV0 + rect.w * slotSpanV;
+	}
+	R_Volumetric_FillProjectedShadow( g_projectedShadowMapState, composedRects, params );
+	return true;
+}
+
 void RB_ARB2_DrawInteractions( void ) {
 	viewLight_t		*vLight;
 
@@ -17042,6 +17379,7 @@ void RB_ARB2_DrawInteractions( void ) {
 						*sharedView, sharedFailureDetail ) ) {
 					if ( RB_ARB2_DrawSharedInteractionView(
 							backEnd.viewDef, *sharedView ) ) {
+						RB_Volumetric_GL_DeclineView( "shared-interaction-stream" );
 						return;
 					}
 					// The draw function can reject only before its commit point.
@@ -17069,6 +17407,7 @@ void RB_ARB2_DrawInteractions( void ) {
 			common->Warning( "Apple OpenGL 2.1 compatibility path bypassing ARB2 light interactions to avoid issue #73 startup crash; scene lighting is degraded" );
 		}
 		RB_ARB2_RestoreBypassedInteractionState();
+		RB_Volumetric_GL_DeclineView( "apple-gl21-corridor" );
 		return;
 	}
 
@@ -17172,6 +17511,16 @@ void RB_ARB2_DrawInteractions( void ) {
 				RB_ShadowMapDrawReceiverFallbacks( vLight,
 					SHADOWMAP_PASS_GLOBAL, vLight->globalShadows,
 					vLight->localShadows, vLight->globalInteractions );
+			}
+
+			// REN-09: scatter through the map the GLOBAL receivers just used.
+			// A light with nothing that casts is unshadowed, not unmapped.
+			{
+				volumetricShadowParams_t volumetricShadow;
+				const bool mapped = RB_ShadowMapVolumetricParams( vLight, volumetricShadow );
+				const bool hasCasters = vLight->globalShadows != NULL || vLight->localShadows != NULL
+					|| vLight->shadowMapCasterCount > 0;
+				RB_Volumetric_GL_InjectLight( vLight, mapped ? &volumetricShadow : NULL, false, !mapped && hasCasters );
 			}
 
 			if ( !r_skipTranslucent.GetBool() ) {
@@ -17286,6 +17635,10 @@ void RB_ARB2_DrawInteractions( void ) {
 			RB_StencilShadowPass( vLight->localShadows );
 			RB_DrawMaterialInteractions( vLight->globalInteractions );
 		}
+
+		// REN-09: a stencil-shadowed light has no map to march through.
+		RB_Volumetric_GL_InjectLight( vLight, NULL,
+			r_shadows.GetBool() && ( vLight->globalShadows != NULL || vLight->localShadows != NULL ), false );
 
 		if ( r_skipTranslucent.GetBool() ) {
 			continue;

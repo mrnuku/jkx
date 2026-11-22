@@ -144,6 +144,9 @@ bool VK_Exec_TestReadFloatImage( idImage *image, idList<float> &values );
 bool VK_Exec_ReadLinearScreenshot( idImage *image, idList<float> &values );
 // Raw RGBA8 mip zero, normalized to the image API's bottom-up row order.
 bool VK_Exec_ReadImageScreenshot( idImage *image, idList<byte> &pixels );
+// One level of a volume or array, every slice or layer,
+// `levelBytes` long, as stored (whole blocks for a block format)
+bool VK_Exec_ReadImageLevel( idImage *image, int level, int levelBytes, idList<byte> &bytes );
 void VK_PostProcess_ResetLinearCapture();
 bool VK_PostProcess_LinearScreenshot( const char *fileName );
 void				VK_PostProcess_ConsumeHDRSample( unsigned int generation, int frame, float logLuminance );
@@ -245,5 +248,43 @@ enum vkStencilReadbackMode_t {
 // failure, when given, receives why nothing was queued.
 bool				VK_Exec_QueueStencilReadback( int mode, const char **failure = NULL );
 void				VK_DebugTools_PrintStencilReadback( const byte *stencil, int width, int height, int mode );
+
+/*
+===============================================================================
+
+	Reflected models. A surface whose model is placed by a reflection (a
+	model matrix of negative determinant: the VR view model's mirrored arms
+	for a left-handed hold) winds the other way round on screen. The prepared
+	domain plans refuse such instances (negativeScale), and the legacy
+	per-surface passes cull by the material and the view's mirror swap alone,
+	so for such a surface's draws vkSurfaceWinding_t flips the front face, and
+	restores the pass's canonical one after them.
+
+===============================================================================
+*/
+bool			VK_Exec_SurfaceMirrored( const drawSurf_t *drawSurf );
+VkFrontFace		VK_Exec_CanonicalFrontFace();
+
+class vkSurfaceWinding_t {
+public:
+	vkSurfaceWinding_t( VkCommandBuffer cmd, const drawSurf_t *drawSurf, bool record = true )
+		: cmd( cmd ), flipped( record && cmd != VK_NULL_HANDLE && VK_Exec_SurfaceMirrored( drawSurf ) ) {
+		if ( flipped ) {
+			vkCmdSetFrontFace( cmd, VK_Exec_CanonicalFrontFace() == VK_FRONT_FACE_CLOCKWISE
+				? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE );
+		}
+	}
+	~vkSurfaceWinding_t() {
+		if ( flipped ) {
+			vkCmdSetFrontFace( cmd, VK_Exec_CanonicalFrontFace() );
+		}
+	}
+private:
+	vkSurfaceWinding_t( const vkSurfaceWinding_t & );
+	void			operator=( const vkSurfaceWinding_t & );
+
+	VkCommandBuffer	cmd;
+	bool			flipped;
+};
 
 #endif /* !__VK_EXECUTOR_HOOKS_H__ */

@@ -43,7 +43,7 @@ idCVar g_version(					"g_version",				gameVersion.string,	CVAR_GAME | CVAR_ROM, 
 idCVar gamedate(					"gamedate",					__DATE__,		CVAR_GAME | CVAR_ROM, "" );
 
 // server info
-idCVar si_name(						"si_name",					"Quake 4 Server",	CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_CASE_SENSITIVE | CVAR_SPECIAL_CONCAT, "name of the server" );
+idCVar si_name(						"si_name",					"openQ4 Server",	CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_CASE_SENSITIVE | CVAR_SPECIAL_CONCAT, "name of the server" );
 // openQ4: the server's message on the loading screen's server card, wrapped to three lines (256 bytes)
 idCVar si_motd(						"si_motd",					"",					CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_CASE_SENSITIVE | CVAR_SPECIAL_CONCAT, "server message shown to players while they load the map" );
 // RITUAL BEGIN
@@ -69,7 +69,8 @@ idCVar si_arenaCampaign(				"si_arenaCampaign",			"0",					CVAR_GAME | CVAR_SERV
 idCVar g_matchProfile(				"g_matchProfile",			"casual",				CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE, "typed match-rules profile token" );
 idCVar si_matchRules(				"si_matchRules",			"",					CVAR_GAME | CVAR_SERVERINFO | CVAR_ROM, "committed match-rules profile, schema and digest" );
 idCVar si_managedMatch(			"si_managedMatch",		"0",					CVAR_GAME | CVAR_SERVERINFO | CVAR_ROM | CVAR_BOOL, "committed managed-match state for client participation" );
-idCVar g_refPassword(				"g_refPassword",			"",					CVAR_GAME, "one-shot server-only referee credential; converted to a verifier and cleared at session start" );
+// openQ4 (MP-18): private, and declared in the engine as well (AsyncNetwork.cpp) so that it is private before this module loads
+idCVar g_refPassword(				"g_refPassword",			"",					CVAR_GAME | CVAR_PRIVATE | CVAR_CASE_SENSITIVE, "private one-shot server-only referee credential; converted to a verifier and cleared at session start" );
 idCVar g_matchEvidence(				"g_matchEvidence",			"2",					CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_INTEGER, "competitive match evidence: 0 off, 1 final reports, 2 journal and reports", 0, 2 );
 idCVar g_matchSeriesRecoveryId(		"g_matchSeriesRecoveryId",	"0",					CVAR_GAME | PC_CVAR_ARCHIVE, "server-owned active competition-series recovery identity" );
 // bdube: raise player limit
@@ -116,6 +117,21 @@ idCVar si_teamSizeMin(				"si_teamSizeMin",			"1",			CVAR_GAME | CVAR_SERVERINFO
 idCVar si_teamForcePresent(			"si_teamForcePresent",		"1",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "require both teams to meet si_teamSizeMin, rather than just one" );
 idCVar si_warmupWeapons(			"si_warmupWeapons",			"1",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "hand out every weapon on the map during warmup" );
 idCVar si_instagib(					"si_instagib",				"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "Instagib: everyone carries only an unlimited railgun and the gauntlet, any hit from another player kills, falls do no harm and the map's pickups are removed; a change restarts the match" );
+// openQ4 MP-14: the modifier layer (mp/Modifiers.h) and presets (mp/Presets.h).
+// The switches are latched with the game type when a map loads or restarts;
+// the scales and the weapon respawn time are read live on the server.
+idCVar si_quadHog(					"si_quadHog",				"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "Quad Hog, in Deathmatch: one Quad Damage is in play, its carrier keeps it until killed, and only the carrier's frags and the frag on the carrier score; a change restarts the match" );
+idCVar si_vampiric(					"si_vampiric",				"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "Vampiric Damage: damage dealt to an enemy heals the attacker, and the map's health pickups are removed; a change restarts the match" );
+idCVar si_weaponsFrenzy(			"si_weaponsFrenzy",			"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "Weapons Frenzy: weapon and ammo pickups come back in a quarter of their time and carried ammo regenerates; a change restarts the match" );
+idCVar si_weaponArena(				"si_weaponArena",			"none",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE, "single-weapon arena: none, machinegun, shotgun, hyperblaster, grenadelauncher, nailgun, rocketlauncher, railgun, lightninggun, dmg or napalmgun. Everyone carries that weapon with unlimited ammo and the gauntlet, and weapon and ammo pickups are removed; a change restarts the match" );
+idCVar si_powerups(					"si_powerups",				"1",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "spawn the map's powerups; a change restarts the match" );
+idCVar si_selfDamage(				"si_selfDamage",			"100",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "damage a player's own weapons do to them, as a percentage of normal", 0, 999 );
+idCVar si_knockback(				"si_knockback",				"100",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "knockback players take, as a percentage of normal", 0, 999 );
+idCVar si_fallDamage(				"si_fallDamage",			"100",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "falling damage, as a percentage of normal; 0 turns it off", 0, 999 );
+idCVar si_weaponRespawn(			"si_weaponRespawn",			"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "seconds before a picked-up weapon comes back; 0 for each weapon's own time", 0, 999 );
+idCVar si_preset(					"si_preset",				"",				CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE, "the preset the server last applied with the preset command; cleared at the next map or restart once the settings no longer match it" );
+idCVar si_modifiers(				"si_modifiers",				"",				CVAR_GAME | CVAR_SERVERINFO | CVAR_ROM, "the modifiers latched for the current map, as the server browser and the loading screen read them" );
+idCVar g_vampiricPercent(			"g_vampiricPercent",		"50",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "share of the damage dealt that heals the attacker under Vampiric Damage, in percent", 1, 100 );
 idCVar si_warmupScoring(			"si_warmupScoring",			"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "count frags scored during warmup" );
 idCVar si_autoShuffle(				"si_autoShuffle",			"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "shuffle teams automatically during warmup when they are lopsided" );
 idCVar si_shuffleDelay(				"si_shuffleDelay",			"5",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "countdown before an automatic team shuffle runs, in seconds", 1, 60 );
@@ -140,6 +156,14 @@ idCVar si_domScoreRate(				"si_domScoreRate",			"5",			CVAR_GAME | CVAR_SERVERIN
 // Hit feedback.  Server side permission only - what an attacker actually sees
 // is theirs to choose through the hud_damageNumber* settings below.
 idCVar g_hitFeedback(				"g_hitFeedback",			"2",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "attacker hit feedback permitted by this server: 0 none, 1 announce the hit without the amount, 2 include the damage amount", 0, 2 );
+// openQ4 (MP-15): who may see when the powerups, mega health and armour return on a casual server.
+// Enforced where the list is sent (mp/ItemTimers.cpp); a managed match keeps its own disclosure policy.
+idCVar si_itemTimers(				"si_itemTimers",			"1",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "item respawn timers on a casual server: 0 nobody, 1 spectators only, 2 everyone including the players", 0, 2 );
+// openQ4 (MP-15): what a server lets its players do to how others look. Both are read by every
+// client from the server info; cl_player_brightskin_*, cl_player_rimlight_*, cl_player_outline_* and
+// g_force*Model stay the player's choice inside these limits.
+idCVar si_maxBrightskin(			"si_maxBrightskin",			"1",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_FLOAT, "strongest brightskin, rimlight and outline a player may put on other players: 0 none, 1 no limit", 0.0f, 1.0f );
+idCVar si_forcedModels(				"si_forcedModels",			"1",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "allow players to replace other players' models locally (g_forceModel, g_forceMarineModel, g_forceStroggModel)" );
 // openQ4 END
 idCVar si_fragLimit(				"si_fragLimit",				"10",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "frag limit", 0, MP_PLAYER_MAXFRAGS );
 idCVar si_timeLimit(				"si_timeLimit",				"10",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "time limit in minutes", 0, 60 );
@@ -206,12 +230,16 @@ idCVar ui_model_strogg(				"ui_model_strogg",			"",	CVAR_GAME | CVAR_USERINFO | 
 idCVar ui_clan(						"ui_clan",					"",	CVAR_GAME | CVAR_USERINFO | PC_CVAR_ARCHIVE | CVAR_CASE_SENSITIVE | CVAR_SPECIAL_CONCAT, "player clan" );
 idCVar ui_hitscanTint(				"ui_hitscanTint",			"120.0 0.6 1.0",	CVAR_GAME | CVAR_USERINFO | CVAR_ARCHIVE, "a tint applied to select hitscan effects.  Specified as a value in HSV color space. Hue [0.0-360.0] Saturation [0.0-1.0] Value [0.75-1.0]" );
 // RAVEN END
-idCVar ui_autoSwitch(				"ui_autoSwitch",			"1",			CVAR_GAME | CVAR_USERINFO | CVAR_ARCHIVE | CVAR_BOOL, "auto switch weapon" );
+idCVar ui_autoSwitch(				"ui_autoSwitch",			"2",			CVAR_GAME | CVAR_USERINFO | CVAR_ARCHIVE | CVAR_INTEGER, "switch to a weapon when picking it up: 0 never, 1 always (Quake 4), 2 smart: in multiplayer only from the gauntlet, the machinegun or an empty weapon (single player switches only to weapons not yet carried)", 0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
+// openQ4 (MP-15): mp/WeaponOrder.h. Travels in the user info because the server makes both decisions.
+idCVar ui_weaponOrder(				"ui_weaponOrder",			"",				CVAR_GAME | CVAR_USERINFO | CVAR_ARCHIVE, "weapons you would rather hold, best first, by name, short name or slot (\"rg rl lg hb ng gl sg mg\"): a pickup switches only to a weapon ranked above the one in hand, and an empty weapon falls back to the best ranked one with ammunition; blank leaves pickups to ui_autoSwitch and the fallback to Quake 4" );
 idCVar ui_autoReload(				"ui_autoReload",			"1",			CVAR_GAME | CVAR_USERINFO | CVAR_ARCHIVE | CVAR_BOOL, "auto reload weapon" );
 idCVar ui_showGun(					"ui_showGun",				"1",			CVAR_GAME | CVAR_USERINFO | CVAR_ARCHIVE | CVAR_BOOL, "show gun" );
 idCVar ui_ready(					"ui_ready",				si_readyArgs[ 0 ],	CVAR_GAME | CVAR_USERINFO, "player is ready to start playing", idCmdSystem::ArgCompletion_String<si_readyArgs> );
 idCVar ui_spectate(					"ui_spectate",		si_spectateArgs[ 0 ],	CVAR_GAME | CVAR_USERINFO, "play or spectate", idCmdSystem::ArgCompletion_String<si_spectateArgs> );
 idCVar ui_autoJoin(					"ui_autoJoin",				"0",			CVAR_GAME | CVAR_USERINFO | CVAR_ARCHIVE | CVAR_BOOL, "automatically join multiplayer servers instead of opening the initial join screen" );
+// openQ4: the free spectator camera is predicted, so both ends read the speed from userinfo
+idCVar ui_spectatorSpeed(			"ui_spectatorSpeed",		"100",			CVAR_GAME | CVAR_USERINFO | CVAR_ARCHIVE | CVAR_INTEGER, "free spectator camera speed as a percentage of the server's pm_spectatespeed (25 to 300)", 25, 300 );
 idCVar ui_joined(					"ui_joined",				"0",			CVAR_GAME | CVAR_USERINFO | CVAR_BOOL, "internal multiplayer initial join choice state" );
 idCVar ui_chat(						"ui_chat",					"0",			CVAR_GAME | CVAR_USERINFO | CVAR_BOOL | CVAR_ROM | CVAR_CHEAT, "player is chatting" );
 idCVar ui_handicap(					"ui_handicap",				"100",			CVAR_GAME | CVAR_USERINFO | CVAR_INTEGER | CVAR_ARCHIVE, "player damage output handicap" );
@@ -262,6 +290,13 @@ idCVar hud_crosshairHitFlash(		"hud_crosshairHitFlash",	"0",			CVAR_GAME | CVAR_
 // cycles and stand down while it reloads, and hit feedback docks into the design.
 // Retained interface only: the stock interface keeps the still picture.
 idCVar hud_crosshairAnimated(		"hud_crosshairAnimated",	"1",			CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "animated crosshair: the weapon's crosshair drawn live, answering shots, charge, reload and hits; needs ui_retained 1" );
+// openQ4 (MP-15): competitive HUD options. Multiplayer only, like the hit feedback above.
+idCVar hud_hitSound(				"hud_hitSound",				"1",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "sound on hits you land: 0 off, 1 Quake 4, 2 four tones falling with the damage dealt, 3 four tones rising with it; the tones need a server that reports amounts (g_hitFeedback 2)", 0, 3 );
+idCVar hud_crosshairAmmo(			"hud_crosshairAmmo",		"0",			CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "show the ammunition of the weapon in hand beside the crosshair" );
+idCVar hud_crosshairNames(			"hud_crosshairNames",		"1",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "name the player under the crosshair: 0 off, 1 everyone, 2 team mates only; a team mate also shows health and armour", 0, 2 );
+idCVar hud_itemTimers(				"hud_itemTimers",			"1",			CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "show item respawn timers when the server sends them to you (si_itemTimers)" );
+idCVar hud_teamLocations(			"hud_teamLocations",		"1",			CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "name where each team mate is in the team list" );
+idCVar hud_localClock(				"hud_localClock",			"0",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "show the time of day beside the match clock: 0 off, 1 24-hour, 2 12-hour", 0, 2 );
 // openQ4 END
 
 // change anytime vars
@@ -356,6 +391,7 @@ idCVar g_showEnemies(				"g_showEnemies",			"0",			CVAR_GAME | CVAR_BOOL, "draws
 idCVar g_presentationInterpolation(	"g_presentationInterpolation",	"1",		CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE, "draw movers and everything riding them at the same interpolated presentation time as the first-person camera; 0 puts them back on the 60 Hz simulation clock" );
 
 idCVar g_frametime(					"g_frametime",				"0",			CVAR_GAME | CVAR_BOOL, "displays timing information for each game frame" );
+idCVar g_clipFastQueries(			"g_clipFastQueries",		"1",			CVAR_GAME | CVAR_BOOL, "openQ4: contents queries gather only clip models with the requested contents, and unlinking marks a clip sector's contents for refresh instead of rescanning it; 0 restores the original per-unlink rescan and full gather, for comparison (same results either way)" );
 idCVar g_timeentities(				"g_timeEntities",			"0",			CVAR_GAME | CVAR_FLOAT, "when non-zero, shows entities whose think functions exceeded the # of milliseconds specified" );
 
 // RAVEN BEGIN
@@ -482,6 +518,51 @@ idCVar af_showInertia(				"af_showInertia",			"0",			CVAR_GAME | CVAR_BOOL, "sho
 idCVar af_showVelocity(				"af_showVelocity",			"0",			CVAR_GAME | CVAR_BOOL, "show the velocity of each body" );
 idCVar af_showActive(				"af_showActive",			"0",			CVAR_GAME | CVAR_BOOL, "show tree-like structures of articulated figures not at rest" );
 idCVar af_testSolid(				"af_testSolid",				"1",			CVAR_GAME | CVAR_BOOL, "test for bodies initially stuck in solid" );
+idCVar g_enhancedPhysics(			"g_enhancedPhysics",		"0",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_BOOL, "enhanced rigid-body and ragdoll physics (0 = legacy simulation); applies at the next map load" );
+idCVar rb_enhancedIterations(		"rb_enhancedIterations",	"8",			CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT, "enhanced physics: contact solver iterations per rigid-body step", 1, 64 );
+idCVar rb_enhancedMargin(			"rb_enhancedMargin",		"1",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: speculative contact distance beyond the step's motion" );
+idCVar rb_enhancedFrictionScale(	"rb_enhancedFrictionScale",	"3",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: Coulomb friction per unit of a body's contact friction (clamped to 0.05..1.2)" );
+idCVar rb_enhancedImpactFrictionScale(	"rb_enhancedImpactFrictionScale","0",		CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: share of Coulomb friction a rigid body keeps on an impact (a contact reached within the step above the bounce speed); 0 = frictionless impacts, as the original collision impulse" );
+idCVar rb_enhancedBounceResting(	"rb_enhancedBounceResting",	"1",			CVAR_GAME | CVAR_BOOL | CVAR_CHEAT, "enhanced physics: an impact bounces a rigid body by its bouncyness on a contact it already had, not only on a new touch" );
+idCVar rb_enhancedFeatureGaps(		"rb_enhancedFeatureGaps",	"1",			CVAR_GAME | CVAR_BOOL | CVAR_CHEAT, "enhanced physics: measure a rigid body's contact gaps on the vertex, edge or polygon the collision model reports (0 = estimate from the nearest vertex)" );
+idCVar rb_enhancedRollingFriction(	"rb_enhancedRollingFriction","0.01",		CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: rolling resistance per unit of normal impulse and lever arm" );
+idCVar rb_enhancedSpinningFriction(	"rb_enhancedSpinningFriction","0.02",		CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: resistance to spinning about a contact normal" );
+idCVar rb_enhancedRotationSweep(	"rb_enhancedRotationSweep",	"0.25",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: a step that turns a body's extent by more than this is swept for collisions" );
+idCVar rb_enhancedPersistFrames(	"rb_enhancedPersistFrames",	"8",			CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT, "enhanced physics: steps a static contact stays in the manifold without being swept again", 0, 64 );
+idCVar rb_enhancedSleepSpeed(		"rb_enhancedSleepSpeed",	"1.5",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: linear speed below which a supported body counts as quiet" );
+idCVar rb_enhancedSleepAngularSpeed("rb_enhancedSleepAngularSpeed","0.15",		CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: angular speed below which a supported body counts as quiet" );
+idCVar rb_enhancedSleepFrames(		"rb_enhancedSleepFrames",	"10",			CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT, "enhanced physics: quiet steps before a rigid body sleeps", 1, 600 );
+idCVar rb_enhancedRestTest(		"rb_enhancedRestTest",		"1",			CVAR_GAME | CVAR_BOOL | CVAR_CHEAT, "enhanced physics: a rigid body that has not moved since it was created comes to rest by the original test (three contacts around its centre of mass, almost no motion), as a placed body does on its first step" );
+idCVar rb_enhancedDebug(			"rb_enhancedDebug",			"",				CVAR_GAME | CVAR_CHEAT, "enhanced physics: name of a rigid body whose steps are printed" );
+idCVar af_enhancedIterations(		"af_enhancedIterations",	"12",			CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT, "enhanced physics: Gauss-Seidel iterations over an articulated figure's auxiliary rows", 1, 200 );
+idCVar af_enhancedTolerance(		"af_enhancedTolerance",		"0.0001",		CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: relative change that ends the articulated-figure iterations early" );
+idCVar af_enhancedEmbeddedSweep(	"af_enhancedEmbeddedSweep",	"1",			CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT, "enhanced physics: a body of a figure that is inside static geometry when the figure wakes is 1 = not pushed out of it, 2 = also swept every step as the original simulation sweeps every body (0 = treated like any other)", 0, 2 );
+idCVar af_enhancedAuditFrames(		"af_enhancedAuditFrames",	"8",			CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT, "enhanced physics: steps between audit sweeps of a body of a figure that is not swept otherwise, from the pose it was last swept to (0 = never)", 0, 120 );
+idCVar af_enhancedFallbackError(	"af_enhancedFallbackError",	"0.05",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: relative error above which the exact legacy LCP solves the step instead" );
+idCVar af_enhancedWarmStart(		"af_enhancedWarmStart",		"0.85",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: fraction of last step's multipliers that starts the solve" );
+idCVar af_enhancedMargin(			"af_enhancedMargin",		"1",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: speculative contact reach beyond a body's motion" );
+idCVar af_enhancedFeatureGaps(		"af_enhancedFeatureGaps",	"1",			CVAR_GAME | CVAR_BOOL | CVAR_CHEAT, "enhanced physics: measure a figure's contact gaps on the vertex, edge or polygon the collision model reports (0 = estimate from the nearest vertex)" );
+idCVar af_enhancedSlop(				"af_enhancedSlop",			"0.25",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: overlap or gap treated as touching (units)" );
+idCVar af_enhancedRecoveryRate(		"af_enhancedRecoveryRate",	"0.4",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: fraction of an overlap removed per step" );
+idCVar af_enhancedMaxRecovery(		"af_enhancedMaxRecovery",	"60",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: cap on position-only recovery speed for overlap and violated limits" );
+idCVar af_enhancedMaxJointCorrection("af_enhancedMaxJointCorrection","32",		CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: cap on the joint error correction applied as velocity (legacy allows 256)" );
+idCVar af_enhancedMaxJointRecovery(	"af_enhancedMaxJointRecovery","1024",		CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: cap on joint error correction in all; what exceeds af_enhancedMaxJointCorrection moves bodies by position only" );
+idCVar af_enhancedJointStretch(		"af_enhancedJointStretch",	"8",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: units a joint is pulled apart before its velocity correction reaches legacy's 256 (rising from a quarter of this)" );
+idCVar af_enhancedCollisionContacts(	"af_enhancedCollisionContacts","1",		CVAR_GAME | CVAR_BOOL | CVAR_CHEAT, "enhanced physics: the surface that stops a swept body of a figure is solved as a contact in the next step" );
+idCVar af_enhancedRecoverySweep(	"af_enhancedRecoverySweep",	"0.1",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: position-only recovery that moves a body of a figure by more than this many units in a step is swept on its own (0 = never)" );
+idCVar af_enhancedImpactFrictionScale(	"af_enhancedImpactFrictionScale","0",	CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: share of the resting load that bounds the friction of a fast new touch (0 = frictionless impacts, as legacy)" );
+idCVar af_enhancedRotationSweep(	"af_enhancedRotationSweep",	"2",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: a body that turns its extent by more than this in a step is swept" );
+idCVar af_enhancedPersistFrames(	"af_enhancedPersistFrames",	"8",			CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT, "enhanced physics: steps a static contact stays in a figure's manifold without being swept again", 0, 64 );
+idCVar af_enhancedSleepSpeed(		"af_enhancedSleepSpeed",	"4",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: linear speed below which every body of a figure counts as quiet" );
+idCVar af_enhancedSleepAngularSpeed("af_enhancedSleepAngularSpeed","0.2",		CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: angular speed below which every body of a figure counts as quiet" );
+idCVar af_enhancedSleepFrames(		"af_enhancedSleepFrames",	"30",			CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT, "enhanced physics: quiet steps before a figure that may rest goes to sleep", 1, 600 );
+idCVar af_enhancedImpulseGuard(		"af_enhancedImpulseGuard",	"300",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: largest velocity change one hit gives the struck body before the rest of its momentum is spread over the figure" );
+idCVar af_enhancedImpactFriction(	"af_enhancedImpactFriction",	"1",			CVAR_GAME | CVAR_BOOL | CVAR_CHEAT, "enhanced physics: bound the friction of a fast new touch by a share of the body's resting load instead of by the impact force (legacy resolves impacts without friction)" );
+idCVar af_enhancedBounce(			"af_enhancedBounce",		"0",			CVAR_GAME | CVAR_BOOL | CVAR_CHEAT, "enhanced physics: let a fast new touch bounce an articulated figure by its bouncyness (legacy figures never bounce)" );
+idCVar af_enhancedInheritTime(		"af_enhancedInheritTime",	"32",			CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT, "enhanced physics: ms of animation a new ragdoll takes its joint velocities from (when its def sets no velocityTime)", 0, 500 );
+idCVar af_enhancedMaxInheritSpeed(	"af_enhancedMaxInheritSpeed","400",			CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT, "enhanced physics: cap on the speed a new ragdoll body inherits" );
+idCVar af_enhancedDebug(			"af_enhancedDebug",			"0",			CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT, "enhanced physics: articulated-figure diagnostics (1 print the energy guard, 2 also disable it, 4 print exact-solver fallbacks, 8 print every contact after the solve)" );
+idCVar si_enhancedPhysics(			"si_enhancedPhysics",		"0",			CVAR_GAME | CVAR_SERVERINFO | CVAR_ROM | CVAR_BOOL, "physics mode the server committed for the current map; clients and demo playback follow it" );
 
 idCVar rb_showTimings(				"rb_showTimings",			"0",			CVAR_GAME | CVAR_BOOL, "show rigid body cpu usage" );
 idCVar rb_showBodies(				"rb_showBodies",			"0",			CVAR_GAME | CVAR_BOOL, "show rigid bodies" );
@@ -538,6 +619,12 @@ idCVar pm_thirdPersonAngle(			"pm_thirdPersonAngle",		"0",			CVAR_GAME | CVAR_FL
 idCVar pm_thirdPersonClip(			"pm_thirdPersonClip",		"1",			CVAR_GAME | CVAR_BOOL, "clip third person view into world space" );
 idCVar pm_thirdPerson(				"pm_thirdPerson",			"0",			CVAR_GAME | CVAR_BOOL, "enables third person view" );
 idCVar pm_thirdPersonDeath(			"pm_thirdPersonDeath",		"0",			CVAR_GAME | CVAR_BOOL, "enables third person view when player dies" );
+// openQ4: spectator follow views. Presentation only: the server sends a following
+// spectator the same snapshot whichever view draws it.
+idCVar g_spectatorFollowView(		"g_spectatorFollowView",	"0",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER | CVAR_NOCHEAT, "how a spectator sees the player they follow (0 = first person, 1 = third person, 2 = chase camera steered by the spectator)", 0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
+idCVar g_chaseCameraRange(			"g_chaseCameraRange",		"96",			CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT | CVAR_NOCHEAT, "distance of the third-person follow, chase and death cameras from the player", 32.0f, 256.0f );
+idCVar g_chaseCameraHeight(			"g_chaseCameraHeight",		"12",			CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT | CVAR_NOCHEAT, "height of the third-person follow, chase and death cameras above the player's eyes", -16.0f, 96.0f );
+idCVar g_deathCamera(				"g_deathCamera",			"0",			CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL | CVAR_NOCHEAT, "in multiplayer, watch your own death from the chase camera, facing your killer" );
 idCVar pm_modelView(				"pm_modelView",				"0",			CVAR_GAME | CVAR_NETWORKSYNC | CVAR_INTEGER, "draws camera from POV of player model (1 = always, 2 = when dead)", 0, 2, idCmdSystem::ArgCompletion_Integer<0,2> );
 idCVar pm_airTics(					"pm_air",					"1800",			CVAR_GAME | CVAR_NETWORKSYNC | CVAR_INTEGER, "how many 60Hz frames the player can spend in a vacuum before taking damage" );
 
@@ -621,7 +708,8 @@ idCVar pm_vehicleSoundLerpScale(	"pm_vehicleSoundLerpScale",		"10",		CVAR_GAME |
 idCVar g_showPlayerShadow(			"g_showPlayerShadow",		"1",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_BOOL, "enables shadow of player model" );
 idCVar g_showPresentationPose(		"g_showPresentationPose",	"0",			CVAR_GAME | CVAR_BOOL, "report whether the local player's body reaches the presentation clock" );
 idCVar g_presentationClockCapture(	"g_presentationClockCapture",	"0",		CVAR_GAME | CVAR_INTEGER, "capture this many presentation-clock samples, then dump them once" );
-idCVar g_dynamicLightShadows(		"g_dynamicLightShadows",	"-1",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_INTEGER, "gun flashlight and projectile lights request shadows: -1 = auto (the flashlight wherever shadows are drawn, projectile lights at the highest machine spec as in retail), 0 = never, 1 = always", -1, 1 );
+idCVar g_flashlightBeam(			"g_flashlightBeam",			"1",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_BOOL, "visible flashlight beams on characters' guns: 1 = a beam that widens to the flashlight's reach and stops at the first surface in its way, 0 = the original thin effect, which passes through walls" );
+idCVar g_dynamicLightShadows(		"g_dynamicLightShadows",	"-1",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_INTEGER, "weapon lights request shadows (gun flashlight, muzzle flashes, projectile and explosion lights, and the lights in weapon and monster effects): -1 = auto (the flashlight wherever shadows are drawn, the rest at the highest machine spec: Quality, Ultra and Maximum), 0 = never, 1 = always", -1, 1 );
 
 // Mirrors the single-player gate in src/game/gamesys/SysCvar.cpp.
 bool G_DynamicLightShadowsEnabled( void ) {
@@ -660,6 +748,8 @@ idCVar cl_gun_y(					"cl_gun_y",					"0",			PC_CVAR_ARCHIVE | CVAR_FLOAT | CVAR_
 idCVar cl_gun_z(					"cl_gun_z",					"0",			PC_CVAR_ARCHIVE | CVAR_FLOAT | CVAR_NOCHEAT, "client first-person weapon up offset" );
 idCVar g_weaponFovEffect(			"g_weaponFovEffect",		"0",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_BOOL, "Adjusts the position of the weapon model with increased fov" );
 idCVar g_weaponMuzzleKick(			"g_weaponMuzzleKick",	"1",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_BOOL, "view weapon kicks back when it fires; 0 holds the view model still" );
+idCVar g_viewKick(					"g_viewKick",				"1",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_FLOAT, "scales the camera kick and shake when you fire; 0 keeps the view still, aim still follows the crosshair", 0.0f, 1.0f );
+idCVar g_screenShake(				"g_screenShake",			"1",			CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_FLOAT, "scales single-player screen shake from explosions, machinery and vehicles; 0 turns it off", 0.0f, 1.0f );
 
 idCVar g_viewNodalX(				"g_viewNodalX",				"0",			CVAR_GAME | CVAR_FLOAT, "" );
 idCVar g_viewNodalZ(				"g_viewNodalZ",				"0",			CVAR_GAME | CVAR_FLOAT, "" );
@@ -771,7 +861,39 @@ idCVar si_voteFlags(				"si_voteFlags",				"0",			CVAR_GAME | CVAR_SERVERINFO | 
 																	"bit  8 (+256)  tourney limit\n"
 																	"bit  9 (+512)  capture limit\n"
 																	"bit 10 (+1024) frag limit\n"
-																	"bit 11 (+2048) control time" );
+																	"bit 11 (+2048) control time\n"
+																	"bit 12 (+4096) next map\n"
+																	"bit 13 (+8192) round limit\n"
+																	"bit 14 (+16384) ruleset\n"
+																	"bit 15 (+32768) instagib\n"
+																	"bit 16 (+65536) overtime\n"
+																	"bit 17 (+131072) coin toss\n"
+																	"bit 18 (+262144) random map\n"
+																	"bit 19 (+524288) ready all\n"
+																	"bit 20 (+1048576) mute player" );
+// openQ4 MP-12: casual vote policy. The defaults reproduce the inherited rule
+// (a strict majority of the frozen electorate, no per-map limit, players only).
+idCVar g_votePercent(				"g_votePercent",			"51",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "percentage of the players eligible when a vote starts that must vote yes for it to pass", 1, 100 );
+idCVar g_voteLimit(					"g_voteLimit",				"0",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "most votes one player may call on a map; 0 for no limit", 0, 100 );
+idCVar si_spectatorVote(			"si_spectatorVote",			"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_BOOL, "let spectators call and cast votes" );
+// openQ4 MP-12: casual team timeouts. A managed profile brings its own budget;
+// these give an ordinary team server one too, called from the console with
+// timeout and ended with timein.
+idCVar si_timeouts(					"si_timeouts",				"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "team timeouts each side may call in a casual team match; 0 for none", 0, 10 );
+idCVar si_timeoutLength(			"si_timeoutLength",			"60",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "length of a casual team timeout in seconds", 10, 600 );
+// openQ4 MP-12: casual roster and attendance policies
+idCVar si_spectatorLock(			"si_spectatorLock",			"0",			CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_INTEGER, "during live play: 1 spectators cannot join the game, 2 players cannot leave it either; 0 off", 0, 2 );
+idCVar g_inactivity(				"g_inactivity",				"0",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "seconds a playing human may send no input before being moved to spectators (dropped when spectators are off); 0 off", 0, 3600 );
+idCVar g_pauseOnDisconnect(			"g_pauseOnDisconnect",		"0",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "seconds a casual team match pauses when a playing human disconnects, so they can reconnect; 0 off", 0, 300 );
+// openQ4 MP-18: server moderation (mp/Moderation.h). The flood window is Quake II's
+// flood_msgs, flood_persecond and flood_waitdelay with its defaults.
+idCVar g_chatFloodMessages(		"g_chatFloodMessages",		"4",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "chat lines one player may send within g_chatFloodSeconds before being silenced for g_chatFloodWait; 0 for no limit", 0, 16 );
+idCVar g_chatFloodSeconds(			"g_chatFloodSeconds",		"4",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "length in seconds of the window g_chatFloodMessages counts", 1, 60 );
+idCVar g_chatFloodWait(				"g_chatFloodWait",			"10",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "seconds a player who passed the chat flood window stays silenced", 0, 600 );
+idCVar g_adminLog(					"g_adminLog",				"1",			CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "write kicks, bans, mutes, chat floods and refused connections to logs/admin.ndjson in the save folder" );
+idCVar g_voteMuteMinutes(			"g_voteMuteMinutes",		"10",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "minutes a player stays silenced after a mute vote passes; 0 until unmute or a server restart", 0, 1440 );
+idCVar g_adminMaxBanMinutes(		"g_adminMaxBanMinutes",		"1440",			CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER, "the longest ban, in minutes, a logged-in admin may give a connected player; 0 lets admins ban nobody", 0, 525600 );
+idCVar g_reservedNames(				"g_reservedNames",			"admin;console;referee",	CVAR_GAME | CVAR_ARCHIVE, "player names nobody may take, separated by ';', whatever their case or colours; a player who asks for one gets it with '_' added" );
 
 idCVar g_mapCycle(					"g_mapCycle",				"mapcycle",		CVAR_GAME | CVAR_ARCHIVE, "map cycling script for multiplayer games - see mapcycle.scriptcfg" );
 
@@ -794,6 +916,7 @@ idCVar g_perfTest_aiNoObstacleAvoid(		"g_perfTest_aiNoObstacleAvoid",		"0",			CV
 idCVar g_perfTest_aiUndying(				"g_perfTest_aiUndying",				"0",			CVAR_GAME | CVAR_BOOL, "makes all AI undying" );
 idCVar g_perfTest_aiNoVisTrace(				"g_perfTest_aiNoVisTrace",			"0",			CVAR_GAME | CVAR_BOOL, "ai does no vis traces" );
 idCVar g_perfTest_noJointTransform(			"g_perfTest_noJointTransform",		"0",			CVAR_GAME | CVAR_BOOL, "all joint transforms return origin" );
+idCVar g_precachePlayerModels(			"g_precachePlayerModels",			"1",			CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "load every player model with a multiplayer map, so a player or bot arriving with a model nobody has used yet does not hitch the match; 0 loads only this player's and the defaults" );
 idCVar g_perfTest_noPlayerFocus(			"g_perfTest_noPlayerFocus",			"0",			CVAR_GAME | CVAR_BOOL, "doesn't do player focus traces/logic" );
 idCVar g_perfTest_noProjectiles(			"g_perfTest_noProjectiles",			"0",			CVAR_GAME | CVAR_BOOL, "all projectiles are removed instantly" );
 

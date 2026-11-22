@@ -84,8 +84,12 @@ extern glconfig_t glConfig;
 
 idCVar	idSessionLocal::gui_configServerRate( "gui_configServerRate", "0", CVAR_GUI | CVAR_ARCHIVE | CVAR_ROM | CVAR_INTEGER, "" );
 idCVar gui_set_sys_scroll( "gui_set_sys_scroll", "0", CVAR_GUI | CVAR_INTEGER, "display menu scroll step", 0, 28 );
+// The stock Display page's Ambient Occlusion choice: 0 off, else r_ssaoMethod + 1
+// (SSAO, HBAO, GTAO). SyncMainMenuAmbientOcclusionChoice keeps it in step with
+// r_ssao and r_ssaoMethod, which the presets and the console also change.
+idCVar gui_set_sys_ao( "gui_set_sys_ao", "0", CVAR_GUI | CVAR_INTEGER, "display menu ambient occlusion choice: 0 off, 1 SSAO, 2 HBAO, 3 GTAO", 0, 3 );
 idCVar gui_set_audio_scroll( "gui_set_audio_scroll", "0", CVAR_GUI | CVAR_INTEGER, "audio menu scroll step", 0, 7 );
-idCVar gui_set_game_scroll( "gui_set_game_scroll", "0", CVAR_GUI | CVAR_INTEGER, "game menu scroll step", 0, 78 );
+idCVar gui_set_game_scroll( "gui_set_game_scroll", "0", CVAR_GUI | CVAR_INTEGER, "game menu scroll step", 0, 83 );
 // The opt-ins are unarchived, so each lasts until the player quits, and
 // CVAR_NOCHEAT, because the engine counts any other unarchived CVar as a
 // cheat: joining or hosting a server without cheats resets it to its default,
@@ -183,7 +187,10 @@ static const int RETAINED_MP_TEAM_SLOTS = 3;
 // against its field's rules.
 static const char *const RETAINED_MP_VOTE_FIELDS[] = {
 	"mpVoteMap", "mpVoteGameType", "mpVoteTimeLimit", "mpVoteFragLimit", "mpVoteCaptureLimit", "mpVoteTourneyLimit",
-	"mpVoteControlTime", "mpVoteBalance", "mpVoteShuffle", "mpVoteRestart", "mpVoteBuying", "mpVoteKick"
+	"mpVoteControlTime", "mpVoteBalance", "mpVoteShuffle", "mpVoteRestart", "mpVoteBuying", "mpVoteKick",
+	// The casual callvote fields (MP-12), after the kick as the game orders them.
+	"mpVoteNextMap", "mpVoteRandomMap", "mpVoteRoundLimit", "mpVoteOvertime", "mpVoteRuleset", "mpVoteInstagib",
+	"mpVoteReadyAll", "mpVoteCoinToss"
 };
 // The Admin page's drafted server settings, whose controls request "<verb>
 // <value>", in the order of the game's retainedVoteField_t without the kick;
@@ -375,7 +382,7 @@ static const char *const RETAINED_CONTROLS_GUI = "guis/menu/settings/controls.ru
 static const char *const RETAINED_CONTROLS_BINDINGS[] = {
 	"_forward", "_back", "_moveleft", "_moveright", "_moveUp", "_moveDown", "_left", "_right", "_strafe", "_speed", "_impulse0",
 	"_impulse1", "_impulse2", "_impulse3", "_impulse4", "_impulse5", "_impulse6", "_impulse7", "_impulse8", "_impulse9",
-	"_impulse10", "buymenu", "_quickChat", "_attack", "_impulse15", "_impulse14", "_impulse13", "_lookUp", "_lookDown", "_mlook",
+	"_impulse10", "buymenu", "_quickChat", "_impulse51", "_attack", "_impulse15", "_impulse14", "_impulse13", "_lookUp", "_lookDown", "_mlook",
 	"centerview", "_zoom", "_impulse19", "_impulse50", "screenshot", "_weaponWheel", "_hook", "savegame quick", "loadgame quick",
 	"clientMessageMode", "clientMessageMode 1", "_impulse28", "_impulse29", "_ingamestats", "_impulse17", "emote salute",
 	"emote cheer", "emote taunt", "emote grab_a", "_voicechat"
@@ -504,6 +511,9 @@ static const float MAINMENU_CORPSE_TIME_PRESET_VALUES[] = {
 
 static bool ApplyMainMenuSettingsScrollPage( idUserInterface *gui, const char *pageName, bool requireVisiblePage );
 static void SyncMainMenuSettingsScrollPages( idUserInterface *gui );
+// The stock Display page's last synced Ambient Occlusion choice; -1 before a sync.
+static int mainMenuAmbientOcclusionChoice = -1;
+static void SyncMainMenuAmbientOcclusionChoice( void );
 
 static int MenuControllerAbs( int value ) {
 	return value < 0 ? -value : value;
@@ -2698,7 +2708,8 @@ void idSessionLocal::HandleRetainedAudioRequest( idUserInterface *gui, const cha
 		return;
 	}
 	switch ( field ) {
-		case 0: cvarSystem->SetCVarFloat( "s_volume", idMath::ClampInt( 0, 100, value ) / 100.0f ); break;
+		// 0 to 200%, the stock Quake 4 slider's 0 to 2
+		case 0: cvarSystem->SetCVarFloat( "s_volume", idMath::ClampInt( 0, 200, value ) / 100.0f ); break;
 		case 1: cvarSystem->SetCVarFloat( "s_musicVolume", idMath::ClampInt( 0, 100, value ) / 100.0f ); break;
 		case 2: cvarSystem->SetCVarFloat( "s_dialogueVolume", idMath::ClampInt( 0, 100, value ) / 100.0f ); break;
 		case 3:
@@ -3199,7 +3210,8 @@ While the CONTROLS page waits for a key it takes the next key pressed, as
 the stock binding field does: Escape, Start or Back cancel, Backspace or
 Delete clear the row, any other key joins its keys (at most two of each device
 family, idKeyInput::BindForMenu). The key's release and characters are its own. Out of
-a wait, Delete or Backspace on a row clears it.
+a wait, Delete or Backspace on a binding row clears it; on the device tabs'
+rows they reach the page.
 ===============
 */
 bool idSessionLocal::RetainedControlsKey( const sysEvent_t *event ) {
@@ -3214,12 +3226,13 @@ bool idSessionLocal::RetainedControlsKey( const sysEvent_t *event ) {
 		return true;
 	}
 	if ( retainedControlsCapture < 0 ) {
-		if ( event->evType == SE_KEY && event->evValue2 && ( event->evValue == K_DEL || event->evValue == K_BACKSPACE ) ) {
+		// Only a binding row's: the MOUSE and CONTROLLER rows' typed
+		// numbers take Delete and Backspace as text.
+		if ( event->evType == SE_KEY && event->evValue2 && ( event->evValue == K_DEL || event->evValue == K_BACKSPACE ) &&
+			Session_RetainedControlsRow( guiRetainedControls ) >= 0 ) {
 			// The page never sees this key, so the clear sounds here; the
 			// page sounds its own presses, the controller's clear included.
-			if ( Session_RetainedControlsRow( guiRetainedControls ) >= 0 ) {
-				HandleMainMenuCommands( "play main_menu_selection" );
-			}
+			HandleMainMenuCommands( "play main_menu_selection" );
 			HandleRetainedControlsRequest( guiRetainedControls, "controlsClear" );
 			return true;
 		}
@@ -3956,6 +3969,9 @@ idSessionLocal::SetMainMenuGuiVars
 ===============
 */
 void idSessionLocal::SetMainMenuGuiVars( bool refreshCatalogs ) {
+	// Show the renderer's ambient occlusion state, not a pick from an earlier menu.
+	mainMenuAmbientOcclusionChoice = -1;
+	SyncMainMenuAmbientOcclusionChoice();
 	guiMainMenu->SetStateBool( "retainedSystem", RetainedSystemAvailable() );
 	guiMainMenu->SetStateBool( "retainedAudio", RetainedAudioAvailable() );
 	guiMainMenu->SetStateBool( "retainedGame", RetainedGameAvailable() );
@@ -4431,6 +4447,17 @@ void idSessionLocal::HandleMainMenuCommands( const char *menuCommand ) {
 
 		if ( !idStr::Icmp( cmd, "openRetainedAudio" ) ) {
 			OpenRetainedAudioRoute();
+			return;
+		}
+
+		// The multiplayer menu's AUDIO route: the retained page over the main
+		// menu as it comes up, else the stock AUDIO page.
+		if ( !idStr::Icmp( cmd, "openRetainedAudioFromMp" ) ) {
+			if ( !OpenRetainedAudio() && guiMainMenu != NULL ) {
+				guiMainMenu->SetStateBool( "retainedAudio", false );
+				guiMainMenu->StateChanged( common->GetPresentationTime() );
+				guiMainMenu->HandleNamedEvent( "fromMp_toAudioStock" );
+			}
 			return;
 		}
 
@@ -5442,7 +5469,9 @@ static void Session_SetCampaignPageSkill( idUserInterface *gui, int skill, bool 
 // commands alike: a difficulty, turbo, START, a chapter and its start, and
 // BACK to the campaigns (onto CHAPTERS from the retained CHAPTERS page).
 static void Session_HandleCampaignPageRequest( idSessionLocal &session, idUserInterface *gui, const char *request, bool retained ) {
-    const char *campaign = Session_AwakeningPageActive() ? "awakening" : "quake4";
+    // A page opened ahead of its campaign's switch starts that campaign.
+    const char *pending = session.PendingCampaign( gui );
+    const char *campaign = pending != NULL ? pending : Session_AwakeningPageActive() ? "awakening" : "quake4";
     const bool chaptersBack = !idStr::Icmp( request, "campaignChaptersBack" );
     if ( !idStr::Icmp( request, "campaignSkillBack" ) || chaptersBack ) {
         if ( retained ) session.BeginRetainedCampaignSkill( gui, "", true, chaptersBack ); else session.OpenCampaignSelector( true );
@@ -5696,10 +5725,10 @@ static const mainMenuSettingsScrollPage_t MAINMENU_SETTINGS_SCROLL_PAGES[] = {
 		"game_section_choice",
 		21,
 		0,
-		78,
+		83,
 		-24,
 		-41,
-		2186,
+		2306,
 		24.0f
 	}
 };
@@ -5724,25 +5753,25 @@ static bool MainMenuSetWindowVar( idUserInterface *gui, const char *stateName, c
 
 static int MainMenuSettingsSectionChoiceForScroll( const mainMenuSettingsScrollPage_t &page, int scrollValue ) {
 	if ( idStr::Icmp( page.name, "game" ) == 0 ) {
-		if ( scrollValue < 11 ) {
+		if ( scrollValue < 13 ) {
 			return 0;
 		}
-		if ( scrollValue < 21 ) {
+		if ( scrollValue < 23 ) {
 			return 1;
 		}
-		if ( scrollValue < 41 ) {
+		if ( scrollValue < 43 ) {
 			return 2;
 		}
-		if ( scrollValue < 48 ) {
+		if ( scrollValue < 50 ) {
 			return 3;
 		}
-		if ( scrollValue < 60 ) {
+		if ( scrollValue < 62 ) {
 			return 4;
 		}
-		if ( scrollValue < 65 ) {
+		if ( scrollValue < 69 ) {
 			return 5;
 		}
-		if ( scrollValue < 72 ) {
+		if ( scrollValue < 76 ) {
 			return 6;
 		}
 		return 7;
@@ -6000,7 +6029,37 @@ static void ScrollMainMenuSettingsFocusIntoView( idUserInterface *gui ) {
 	lastFocus.Clear();
 }
 
+/*
+==================
+SyncMainMenuAmbientOcclusionChoice
+
+One choice on the stock Display page stands for two renderer settings: Off is
+r_ssao 0, and SSAO, HBAO and GTAO are r_ssao 1 with r_ssaoMethod 0, 1 or 2. A
+pick the menu wrote since the last sync is applied (Off keeps the method, so
+turning it back on restores it); otherwise the choice follows the renderer
+settings, which a preset, the retained page or the console may have changed.
+The console-only reference (r_ssaoMethod 3) reads as GTAO.
+==================
+*/
+static void SyncMainMenuAmbientOcclusionChoice( void ) {
+	const int live = cvarSystem->GetCVarBool( "r_ssao" ) ? idMath::ClampInt( 0, 2, cvarSystem->GetCVarInteger( "r_ssaoMethod" ) ) + 1 : 0;
+	const int shown = gui_set_sys_ao.GetInteger();
+	if ( mainMenuAmbientOcclusionChoice >= 0 && shown != mainMenuAmbientOcclusionChoice ) {
+		cvarSystem->SetCVarBool( "r_ssao", shown > 0 );
+		if ( shown > 0 ) {
+			cvarSystem->SetCVarInteger( "r_ssaoMethod", shown - 1 );
+		}
+		mainMenuAmbientOcclusionChoice = shown;
+		return;
+	}
+	if ( shown != live ) {
+		gui_set_sys_ao.SetInteger( live );
+	}
+	mainMenuAmbientOcclusionChoice = live;
+}
+
 static void SyncMainMenuSettingsScrollPages( idUserInterface *gui ) {
+	SyncMainMenuAmbientOcclusionChoice();
 	if ( gui == NULL ) {
 		return;
 	}
@@ -6032,9 +6091,13 @@ void idSessionLocal::MenuEvent( const sysEvent_t *event ) {
 		if ( RetainedHomeInputBlocked() ) {
 			return;
 		}
+		// A function key the screen leaves alone runs its binding, as over the
+		// stock menu: F12 takes a screenshot of the title or pause menu (#224).
 		menuCommand = guiRetainedHome->HandleEvent( event, common->GetPresentationTime() );
 		if ( menuCommand && menuCommand[0] ) {
 			DispatchCommand( guiRetainedHome, menuCommand );
+		} else if ( event->evType == SE_KEY && event->evValue2 == 1 && event->evValue >= K_F1 && event->evValue <= K_F12 ) {
+			idKeyInput::ExecKeyBinding( event->evValue );
 		}
 		return;
 	}
@@ -6129,6 +6192,7 @@ void idSessionLocal::GuiFrameEvents() {
 	UpdateRetainedHome();
 	RetainedHomeFrameEvent();
 	UpdateRetainedSubpage();
+	UpdatePendingCampaignRemount();
 	UpdateRetainedPage();
 	UpdateRetainedMultiplayerPage();
 	UpdateRetainedJoinGame();
@@ -6725,6 +6789,9 @@ void idSessionLocal::HandleNoteCommands( const char *menuCommand ) {
 static const char *const RETAINED_TITLE_GUI = "guis/menu/title.rui";
 static const char *const RETAINED_PAUSE_GUI = "guis/menu/pause.rui";
 static const char *const RETAINED_PAUSE_STROGG_GUI = "guis/menu/pause_strogg.rui";
+// The Awakening's pause (visual specification 13.7), presented while the
+// expansion's campaign runs and the player is not Strogg.
+static const char *const RETAINED_PAUSE_AWAKENING_GUI = "guis/menu/pause_awakening.rui";
 static const char *const RETAINED_LOADING_GUI = "guis/loading/loading.rui";
 static const char *const RETAINED_SINGLEPLAYER_GUI = "guis/menu/singleplayer.rui";
 static const char *const RETAINED_CAMPAIGNS_GUI = "guis/menu/campaigns.rui";
@@ -6742,6 +6809,23 @@ static const char *const RETAINED_RESTART_GUI = "guis/menu/restartlevel.rui";
 static const char *const RETAINED_LOADGAME_STROGG_GUI = "guis/menu/loadgame_strogg.rui";
 static const char *const RETAINED_SAVEGAME_STROGG_GUI = "guis/menu/savegame_strogg.rui";
 static const char *const RETAINED_RESTART_STROGG_GUI = "guis/menu/restartlevel_strogg.rui";
+// And in The Awakening's family, which its pause hands off to; they load
+// with the first level of the expansion's campaign.
+static const char *const RETAINED_LOADGAME_AWAKENING_GUI = "guis/menu/loadgame_awakening.rui";
+static const char *const RETAINED_SAVEGAME_AWAKENING_GUI = "guis/menu/savegame_awakening.rui";
+static const char *const RETAINED_RESTART_AWAKENING_GUI = "guis/menu/restartlevel_awakening.rui";
+// The settings pages in The Awakening's family, each beside the page it
+// copies; the Awakening pause's SETTINGS opens them.
+static const struct {
+	const char *marine;
+	const char *awakening;
+} RETAINED_SETTINGS_AWAKENING[] = {
+	{ "guis/menu/settings.rui",				"guis/menu/settings_awakening.rui" },
+	{ "guis/menu/settings/controls.rui",	"guis/menu/settings/controls_awakening.rui" },
+	{ "guis/menu/settings/game.rui",		"guis/menu/settings/game_awakening.rui" },
+	{ "guis/menu/settings/audio.rui",		"guis/menu/settings/audio_awakening.rui" },
+	{ "guis/menu/settings/system.rui",		"guis/menu/settings/system_awakening.rui" },
+};
 // The Demos page, which the title's DEMOS hands off to as LOAD GAME does to
 // its page. Its list holds this many demos at a time (ROWS in
 // tools/ui/retained_demos.py); demos.filter picks one of the legacy
@@ -6818,7 +6902,36 @@ static const retainedCreateSetting_t RETAINED_CREATE_SETTINGS[] = {
 	{ "createRuleset",		"ruleset",		"si_ruleset",				0, 1,	false },
 	{ "createGrapple",		"grapple",		"si_classicGrapple",		0, 2,	false },
 	{ "createInstagib",		"instagib",		"si_instagib",				0, 1,	true },
+	// The modifier layer and presets (the game's mp/Modifiers.h and mp/Presets.h)
+	{ "createQuadHog",		"quadhog",		"si_quadHog",				0, 1,	true },
+	{ "createVampiric",		"vampiric",		"si_vampiric",				0, 1,	true },
+	{ "createFrenzy",		"frenzy",		"si_weaponsFrenzy",			0, 1,	true },
+	{ "createWeaponArena",	"weaponarena",	"si_weaponArena",			0, 10,	false },	// Session_RetainedCreateValue
+	{ "createPowerups",		"powerups",		"si_powerups",				0, 1,	true },
+	{ "createSelfDamage",	"selfdamage",	"si_selfDamage",			0, 999,	false },
+	{ "createKnockback",	"knockback",	"si_knockback",				0, 999,	false },
+	{ "createFallDamage",	"falldamage",	"si_fallDamage",			0, 999,	false },
+	{ "createWeaponRespawn",	"weaponrespawn",	"si_weaponRespawn",		0, 999,	false },
+	{ "createPreset",		"preset",		"si_preset",				0, 11,	false },	// Session_RetainedCreateValue
+	// The host settings the multiplayer menu tree audit (20 November 2026)
+	// brought onto the page from the console: the map database's rotation and
+	// map requests, who sees item timers, casual team timeouts, the spectator
+	// lock and moving idle players to spectators (seconds: the page offers
+	// off, one, two, five and ten minutes).
+	{ "createMapRotation",	"maprotation",	"g_mapRotation",			0, 3,	false },
+	{ "createMapQueue",		"mapqueue",		"g_mapQueue",				0, 1,	true },
+	{ "createItemTimers",	"itemtimers",	"si_itemTimers",			0, 2,	false },
+	{ "createTimeouts",		"timeouts",		"si_timeouts",				0, 10,	false },
+	{ "createSpectatorLock",	"spectatorlock",	"si_spectatorLock",		0, 2,	false },
+	{ "createInactivity",	"inactivity",	"g_inactivity",				0, 600,	false },
+	// What players may show each other (MP-15): the strongest brightskin,
+	// rimlight and outline (si_maxBrightskin, Off, Low, Medium or no limit:
+	// Session_RetainedCreateValue) and forced models.
+	{ "createMaxBrightskin",	"maxbrightskin",	"si_maxBrightskin",		0, 3,	false },	// Session_RetainedCreateValue
+	{ "createForcedModels",	"forcedmodels",	"si_forcedModels",			0, 1,	true },
 };
+// si_maxBrightskin's levels, the appearance rows' Off, Low, Medium and High.
+static const float RETAINED_CREATE_BRIGHTSKIN_LEVELS[] = { 0.0f, 0.35f, 0.7f, 1.0f };
 static const int RETAINED_CREATE_SETTING_COUNT = static_cast<int>( sizeof( RETAINED_CREATE_SETTINGS ) / sizeof( RETAINED_CREATE_SETTINGS[0] ) );
 // The page's text fields: the verb a field asks with once its text is in its
 // page state, that state, the CVar the session writes and the most bytes it
@@ -6846,10 +6959,10 @@ static const int RETAINED_CREATE_BAN_ROWS = 32;
 static const char *const RETAINED_JOIN_GAME_GUI = "guis/menu/joingame.rui";
 static const int RETAINED_JOIN_ROWS = 64;
 // The details card's lines: the stock tooltip's player list holds 11 of its
-// 12 u items, and the scan describes 7 settings (DETAIL_PLAYERS and
-// DETAIL_SETTINGS in the generator).
+// 12 u items, and the scan describes 7 settings and, for a modified match,
+// its modifiers (DETAIL_PLAYERS and DETAIL_SETTINGS in the generator).
 static const int RETAINED_JOIN_DETAIL_PLAYERS = 11;
-static const int RETAINED_JOIN_DETAIL_SETTINGS = 7;
+static const int RETAINED_JOIN_DETAIL_SETTINGS = 8;
 typedef struct retainedJoinSort_s {
 	const char *	verb;
 	serverSort_t	sort;
@@ -7146,6 +7259,12 @@ idUserInterface *idSessionLocal::FindRetainedGui( const char *path, bool shared,
 	if ( retainedStock.FindIndex( path ) >= 0 ) {
 		return NULL;
 	}
+	// A settings page loads in the family of the pause behind it; the Marine
+	// page stands in when its Awakening copy is not installed.
+	const char *family = RetainedFamilyPath( path );
+	if ( family != path && fileSystem->ReadFile( family, NULL, NULL ) > 0 ) {
+		path = family;
+	}
 	idUserInterface *gui = NULL;
 	const char *missingPage = home ? Session_RetainedHomeMissingPage( guiMainMenu ) : NULL;
 	if ( missingPage != NULL ) {
@@ -7166,6 +7285,49 @@ idUserInterface *idSessionLocal::FindRetainedGui( const char *path, bool shared,
 		retainedStock.Append( path );
 	}
 	return gui;
+}
+
+/*
+===============
+idSessionLocal::RetainedFamilyPath
+
+The settings page `path` in the family the settings pages take: its
+Awakening copy while they are in The Awakening's family, else `path`.
+===============
+*/
+const char *idSessionLocal::RetainedFamilyPath( const char *path ) const {
+	if ( retainedSettingsAwakening && path != NULL ) {
+		for ( const auto &page : RETAINED_SETTINGS_AWAKENING ) {
+			if ( !idStr::Icmp( path, page.marine ) ) {
+				return page.awakening;
+			}
+		}
+	}
+	return path;
+}
+
+/*
+===============
+idSessionLocal::SyncRetainedSettingsFamily
+
+Entering the SETTINGS page: it and its categories take The Awakening's
+family when the Awakening pause is the home behind them, and the Marine
+family otherwise (the title, the Marine and Strogg pauses, multiplayer). A
+change of family drops the cached settings views, so each loads again in
+its family; the other family's views stay loaded for when it returns.
+===============
+*/
+void idSessionLocal::SyncRetainedSettingsFamily() {
+	const bool awakening = guiRetainedPauseAwakening != NULL &&
+		( guiRetainedHome == guiRetainedPauseAwakening || retainedPageHome == guiRetainedPauseAwakening );
+	if ( awakening == retainedSettingsAwakening ) {
+		return;
+	}
+	retainedSettingsAwakening = awakening;
+	guiRetainedSettingsPage = NULL;
+	guiRetainedAudio = NULL;
+	guiRetainedGame = NULL;
+	guiRetainedControls = NULL;
 }
 #endif
 
@@ -7248,6 +7410,14 @@ static bool Session_CampaignNeedsReload( const char *game, const char *base ) {
 }
 #endif
 
+static idCVar com_campaignRemount( "com_campaignRemount", "1", CVAR_SYSTEM | CVAR_BOOL,
+    "switch between Quake 4 and The Awakening in place at the menu; 0 reloads the engine for each switch" );
+static idCVar com_campaignSwitchExec( "com_campaignSwitchExec", "", CVAR_SYSTEM,
+    "a cfg executed after each in-place campaign switch, for test harnesses" );
+// How long the difficulty page opened ahead of a switch runs before the switch:
+// its arrival (150 ms) and focus (300 ms) timelines.
+static const int CAMPAIGN_REMOUNT_SETTLE_MSEC = 400;
+
 void idSessionLocal::SelectCampaign( const char *campaign, bool start, bool chapters ) {
 #ifndef ID_DEDICATED
     const bool awakening = !idStr::Icmp( campaign, "awakening" );
@@ -7268,18 +7438,45 @@ void idSessionLocal::SelectCampaign( const char *campaign, bool start, bool chap
     // Consume one-shot command-line overrides before a full engine restart.
     common->StartupVariable( "si_gameType", true );
     if ( Session_CampaignNeedsReload( gameDir, gameBase ) ) {
-        cvarSystem->SetCVarString( "fs_game", gameDir );
-        cvarSystem->SetCVarString( "fs_game_base", gameBase );
+        if ( campaignRemounting ) {
+            // The switch just ran and the mount still differs (the filesystem
+            // refused the directories): stay on this campaign's page rather
+            // than switching again and again.
+            common->Warning( "The %s campaign could not be mounted (fs_game '%s', fs_game_base '%s')", campaign,
+                cvarSystem->GetCVarString( "fs_game" ), cvarSystem->GetCVarString( "fs_game_base" ) );
+            campaignRemounting = false;
+            OpenCampaignSelector( true );
+            return;
+        }
         cvarSystem->SetCVarString( "si_gameType", "singleplayer" );
-        cvarSystem->SetCVarString( "com_nextGameModule", "game_sp" );
-        idCmdArgs continuation;
-        continuation.AppendArg( "campaignSelect" );
-        continuation.AppendArg( campaign );
-        if ( start ) continuation.AppendArg( "start" );
-        else if ( chapters ) continuation.AppendArg( "chapters" );
-        cmdSystem->SetupReloadEngineMenu( continuation );
+        if ( start ) {
+            // START on a page opened ahead of the switch: this request makes it
+            pendingRemountPage = NULL;
+            pendingRemountQueued = false;
+        }
+        if ( CanRemountCampaign() ) {
+            if ( !start && !chapters && !arena && OpenRetainedCampaignSkill( awakening ? 1 : 0 ) ) {
+                // The campaign's difficulty page scrolls in at once, titled for
+                // it, and the switch runs once the page rests
+                // (UpdatePendingCampaignRemount): the brief hold falls on a
+                // still page instead of cutting the transition. The page
+                // holds nothing of the campaign's content; CHAPTERS does, so
+                // that page opens after the switch.
+                pendingRemountPage = guiActive;
+                pendingRemountCampaign = campaign;
+                pendingRemountAt = common->GetPresentationTime() + CAMPAIGN_REMOUNT_SETTLE_MSEC;
+                return;
+            }
+            // In place, between frames: never inside the interface's own
+            // dispatch, whose GUIs the switch may load again.
+            cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "campaignRemount %s%s\n", campaign,
+                start ? " start" : chapters ? " chapters" : "" ) );
+            return;
+        }
+        ReloadEngineForCampaign( campaign, gameDir, gameBase, start, chapters );
         return;
     }
+    campaignRemounting = false;
     common->Printf( "CAMPAIGN_SELECTED id=%s gameDir=%s module=%s\n", campaign, gameDir,
         cvarSystem->GetCVarString( "com_activeGameModule" ) );
     if ( start && !arena ) {
@@ -7314,6 +7511,143 @@ void idSessionLocal::SelectCampaign( const char *campaign, bool start, bool chap
 #endif
 }
 
+/*
+==============
+idSessionLocal::CanRemountCampaign
+
+Whether a campaign switch can change the game directories in place
+(Com_RemountCampaign) rather than reload the engine: single player at the
+menu, with no level, demo, server or connection running. com_campaignRemount 0
+always reloads the engine, as every switch did before.
+==============
+*/
+bool idSessionLocal::CanRemountCampaign() const {
+#ifdef ID_DEDICATED
+    return false;
+#else
+    return com_campaignRemount.GetBool() && game != NULL && !mapSpawned && !insideExecuteMapChange &&
+        !loadingSaveGame && !readDemo && !writeDemo && !IsDemoPlaybackActive() && !com_editorActive &&
+        !idAsyncNetwork::IsActive() && !com_SingleDeclFile.GetBool() &&
+        !idStr::Icmp( cvarSystem->GetCVarString( "com_activeGameModule" ), "game_sp" ) &&
+        !cvarSystem->GetCVarString( "com_nextGameModule" )[0];
+#endif
+}
+
+void idSessionLocal::ReloadEngineForCampaign( const char *campaign, const char *gameDir, const char *gameBase, bool start, bool chapters ) {
+    cvarSystem->SetCVarString( "fs_game", gameDir );
+    cvarSystem->SetCVarString( "fs_game_base", gameBase );
+    cvarSystem->SetCVarString( "si_gameType", "singleplayer" );
+    cvarSystem->SetCVarString( "com_nextGameModule", "game_sp" );
+    idCmdArgs continuation;
+    continuation.AppendArg( "campaignSelect" );
+    continuation.AppendArg( campaign );
+    if ( start ) continuation.AppendArg( "start" );
+    else if ( chapters ) continuation.AppendArg( "chapters" );
+    cmdSystem->SetupReloadEngineMenu( continuation );
+}
+
+/*
+==============
+idSessionLocal::RemountCampaign
+
+The queued half of a campaign switch (campaignRemount): mount the campaign's
+game directories in place, then carry on into its page or its first level as
+SelectCampaign would have. Anything that changed since the request was queued
+takes the engine reload instead.
+==============
+*/
+void idSessionLocal::RemountCampaign( const char *campaign, bool start, bool chapters, idUserInterface *page ) {
+#ifndef ID_DEDICATED
+    const bool awakening = !idStr::Icmp( campaign, "awakening" );
+    const bool arena = !idStr::Icmp( campaign, "arena" );
+    idStr gameDir, gameBase;
+    Session_CampaignGameDirs( awakening, arena, gameDir, gameBase );
+    if ( !Session_CampaignNeedsReload( gameDir, gameBase ) ) {
+        SelectCampaign( campaign, start, chapters );
+        return;
+    }
+    if ( !CanRemountCampaign() ) {
+        ReloadEngineForCampaign( campaign, gameDir, gameBase, start, chapters );
+        return;
+    }
+    cvarSystem->SetCVarString( "si_gameType", "singleplayer" );
+    if ( !Com_RemountCampaign( gameDir, gameBase ) ) {
+        // part way through: the engine reload finishes the switch
+        ReloadEngineForCampaign( campaign, gameDir, gameBase, start, chapters );
+        return;
+    }
+    CampaignRemounted();
+    if ( page != NULL && guiActive == page ) {
+        // the difficulty page already on screen keeps the difficulty and
+        // turbo choice it holds; it only learns the mounted campaign
+        page->SetStateString( "campaign_title", Session_AwakeningPageActive() ? "#str_230040" : "#str_230039" );
+        page->StateChanged( common->GetPresentationTime() );
+        common->Printf( "CAMPAIGN_SELECTED id=%s gameDir=%s module=%s\n", campaign, fileSystem->GetActiveGameDir(),
+            cvarSystem->GetCVarString( "com_activeGameModule" ) );
+    } else {
+        campaignRemounting = true;
+        SelectCampaign( campaign, start, chapters );
+    }
+    if ( com_campaignSwitchExec.GetString()[0] ) {
+        // test harnesses carry on from here, as g_autoExecAfterMapLoad after a load
+        cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "exec %s\n", com_campaignSwitchExec.GetString() ) );
+    }
+#endif
+}
+
+/*
+==============
+idSessionLocal::UpdatePendingCampaignRemount
+
+The difficulty page of a campaign not yet mounted is on screen: once it has
+come to rest, queue the switch (campaignRemount), which fills the page in place.
+Leaving the page first, by Back or anything else, cancels the switch: nothing
+of the other campaign was mounted.
+==============
+*/
+void idSessionLocal::UpdatePendingCampaignRemount() {
+#ifndef ID_DEDICATED
+    if ( pendingRemountPage == NULL || pendingRemountQueued ) {
+        return;
+    }
+    if ( guiActive != pendingRemountPage || retainedSubpageFrom != NULL || mapSpawned ) {
+        if ( cvarSystem->GetCVarBool( "ui_retainedTrace" ) ) {
+            common->Printf( "CAMPAIGN_SWITCH cancelled to=%s: the page was left first\n", pendingRemountCampaign.c_str() );
+        }
+        pendingRemountPage = NULL;
+        pendingRemountCampaign.Clear();
+        return;
+    }
+    if ( common->GetPresentationTime() < pendingRemountAt ) {
+        return;
+    }
+    pendingRemountQueued = true;
+    cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "campaignRemount %s\n", pendingRemountCampaign.c_str() ) );
+#endif
+}
+
+/*
+==============
+idSessionLocal::CampaignRemounted
+
+The session after a campaign remount: the game module, the decls and the
+filesystem are the new campaign's, the open page is still on screen. Forget what
+was worked out for the old campaign and bring the menu music back (the switch
+stopped every sound; the menu's music is now the new campaign's).
+==============
+*/
+void idSessionLocal::CampaignRemounted() {
+#ifndef ID_DEDICATED
+    retainedPauseStrogg = -1;
+    // The main menu's own timeline plays it only while that menu runs; the
+    // page on screen is a sub-page, so start it here as its "music" command
+    // does. The campaign's sound shaders choose the track.
+    if ( menuSoundWorld != NULL && !mapSpawned ) {
+        menuSoundWorld->PlayShaderDirectly( "main_menu", 2 );
+    }
+#endif
+}
+
 // The CHAPTERS page: the active campaign's levels, the chosen one focused.
 bool idSessionLocal::OpenRetainedCampaignChapters() {
 #ifdef ID_DEDICATED
@@ -7329,7 +7663,7 @@ bool idSessionLocal::OpenRetainedCampaignChapters() {
 #endif
 }
 
-bool idSessionLocal::OpenRetainedCampaignSkill() {
+bool idSessionLocal::OpenRetainedCampaignSkill( int awakeningTitle ) {
 #ifdef ID_DEDICATED
     return false;
 #else
@@ -7338,7 +7672,8 @@ bool idSessionLocal::OpenRetainedCampaignSkill() {
     if ( !gui ) return false;
     Session_SetCampaignPageSkill( gui, cvarSystem->GetCVarInteger( "g_skill" ), false );
     gui->SetStateBool( "turbo", false );
-    gui->SetStateString( "campaign_title", Session_AwakeningPageActive() ? "#str_230040" : "#str_230039" );
+    const bool awakening = awakeningTitle < 0 ? Session_AwakeningPageActive() : awakeningTitle != 0;
+    gui->SetStateString( "campaign_title", awakening ? "#str_230040" : "#str_230039" );
     SetGUI( gui, NULL );
     gui->StateChanged( common->GetPresentationTime() );
     return true;
@@ -7438,6 +7773,10 @@ void idSessionLocal::UpdateRetainedHome() {
 			// and the Marine pause stands in when that cannot present.
 			if ( mapSpawned && RetainedPauseIsStrogg() ) {
 				want = RetainedHomeDocument( guiRetainedPauseStrogg, RETAINED_PAUSE_STROGG_GUI );
+			} else if ( mapSpawned && FS_AwakeningActive() ) {
+				// The Awakening's campaign takes its own family; the Marine
+				// pause stands in when that cannot present.
+				want = RetainedHomeDocument( guiRetainedPauseAwakening, RETAINED_PAUSE_AWAKENING_GUI );
 			}
 			if ( want == NULL ) {
 				want = mapSpawned ? RetainedHomeDocument( guiRetainedPause, RETAINED_PAUSE_GUI ) :
@@ -7478,7 +7817,7 @@ void idSessionLocal::UpdateRetainedHome() {
 		// does (section 4): the closed screen keeps drawing only that, over
 		// the running game, without input or cursor.
 		if ( want == NULL && guiActive == NULL && mapSpawned &&
-				( previous == guiRetainedPause || previous == guiRetainedPauseStrogg ) ) {
+				IsRetainedPause( previous ) ) {
 			previous->HandleNamedEvent( "release" );
 			guiRetainedReleasing = previous;
 			retainedReleaseUntil = now + RETAINED_RELEASE_MSEC;
@@ -7486,7 +7825,7 @@ void idSessionLocal::UpdateRetainedHome() {
 		PumpApplicationActions( previous );
 	}
 	if ( want != NULL ) {
-		if ( want == guiRetainedPause || want == guiRetainedPauseStrogg ) {
+		if ( IsRetainedPause( want ) ) {
 			PublishRetainedPauseState( want );
 		} else {
 			Session_PublishRetainedTitleState( want, this );
@@ -7586,7 +7925,7 @@ void idSessionLocal::DrawRetainedHome( int presentationTime ) {
 	// The legacy menu keeps its timelines, music and hand-off choreography
 	// running unseen; only the retained screen reaches the output.
 	UI_RunTimeEvents( guiMainMenu, presentationTime );
-	if ( ( guiRetainedHome == guiRetainedPause || guiRetainedHome == guiRetainedPauseStrogg ) && mapSpawned &&
+	if ( IsRetainedPause( guiRetainedHome ) && mapSpawned &&
 		!com_skipGameDraw.GetBool() && GetLocalClientNum() >= 0 ) {
 		// The paused view stays behind the pause screen, under its scrim.
 		if ( !game->Draw( GetLocalClientNum(), true ) ) {
@@ -8120,6 +8459,10 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 	const bool credits = !idStr::Icmp( request, "credits" );
 	const bool multiplayer = !idStr::Icmp( request, "multiplayer" ), settings = !idStr::Icmp( request, "settings" );
 	const bool strogg = !settings && guiRetainedHome != NULL && guiRetainedHome == guiRetainedPauseStrogg;
+	const bool awakening = !settings && guiRetainedHome != NULL && guiRetainedHome == guiRetainedPauseAwakening;
+	if ( settings && retainedPagePending == NULL ) {
+		SyncRetainedSettingsFamily();
+	}
 	if ( ( !saving && !restarting && !credits && !multiplayer && !settings && idStr::Icmp( request, "loadGame" ) ) ||
 			guiRetainedHome == NULL ||
 			guiActive != guiMainMenu || ( ( credits || multiplayer ) && mapSpawned ) ||
@@ -8133,9 +8476,11 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 	// gate came on after startup. A view that stopped drawing after a renderer
 	// or language change hands the page back to the stock one for good.
 	idUserInterface *&loaded = strogg ? ( saving ? guiRetainedSaveStrogg : restarting ? guiRetainedRestartStrogg : guiRetainedLoadStrogg ) :
+		awakening ? ( saving ? guiRetainedSaveAwakening : restarting ? guiRetainedRestartAwakening : guiRetainedLoadAwakening ) :
 		saving ? guiRetainedSave : restarting ? guiRetainedRestart :
 		credits ? guiRetainedCredits : multiplayer ? guiRetainedMpPage : settings ? guiRetainedSettingsPage : guiRetainedLoad;
 	const char *path = strogg ? ( saving ? RETAINED_SAVEGAME_STROGG_GUI : restarting ? RETAINED_RESTART_STROGG_GUI : RETAINED_LOADGAME_STROGG_GUI ) :
+		awakening ? ( saving ? RETAINED_SAVEGAME_AWAKENING_GUI : restarting ? RETAINED_RESTART_AWAKENING_GUI : RETAINED_LOADGAME_AWAKENING_GUI ) :
 		saving ? RETAINED_SAVEGAME_GUI : restarting ? RETAINED_RESTART_GUI :
 		credits ? RETAINED_CREDITS_GUI : multiplayer ? RETAINED_MPPAGE_GUI : settings ? RETAINED_SETTINGSPAGE_GUI : RETAINED_LOADGAME_GUI;
 	if ( loaded != NULL && UI_RetainedViewFailed( loaded ) ) {
@@ -8924,9 +9269,146 @@ the page and returns to it; BACK returns the title, from the page dock as from
 a stock page. A page or a change of level under way takes no further request.
 ===============
 */
+#ifndef ID_DEDICATED
+// The weapon order dialog (WEAPON ORDER, on Player Setup and the multiplayer
+// card's Settings page): the weapons ui_weaponOrder ranks, by the game's
+// weapon names and their stock labels, in the default order Use Weapon Order
+// starts from (the strongest first). The game reads the setting itself
+// (src/mpgame/mp/WeaponOrder.h); a name or alias it lists that the dialog
+// does not know keeps its place no longer once the dialog moves a weapon.
+// RETAINED_WEAPON_ORDER is WEAPON_ORDER_ROWS in tools/ui/retained_player_setup.py.
+typedef struct retainedWeaponOrder_s {
+	const char *	name;
+	const char *	alias;
+	const char *	label;
+} retainedWeaponOrder_t;
+static const retainedWeaponOrder_t RETAINED_WEAPON_ORDER[] = {
+	{ "dmg",				"bfg",	"#str_200113" },
+	{ "railgun",			"rg",	"#str_200111" },
+	{ "rocketlauncher",		"rl",	"#str_200110" },
+	{ "lightninggun",		"lg",	"#str_200112" },
+	{ "napalmgun",			"nap",	"#str_222001" },
+	{ "hyperblaster",		"hb",	"#str_200107" },
+	{ "nailgun",			"ng",	"#str_200109" },
+	{ "grenadelauncher",	"gl",	"#str_200108" },
+	{ "shotgun",			"sg",	"#str_200105" },
+	{ "machinegun",			"mg",	"#str_200106" },
+};
+static const int RETAINED_WEAPON_ORDER_COUNT = static_cast<int>( sizeof( RETAINED_WEAPON_ORDER ) / sizeof( RETAINED_WEAPON_ORDER[0] ) );
+static int retainedWeaponOrderPicked = -1;
+
+// The order ui_weaponOrder gives, as rows of RETAINED_WEAPON_ORDER: the
+// weapons it names in its order (by name, "weapon_" name, "_mp" name or
+// alias), then the others in the default order. False when it is blank.
+static bool Session_WeaponOrder( int order[ RETAINED_WEAPON_ORDER_COUNT ] ) {
+	const idCmdArgs args( cvarSystem->GetCVarString( "ui_weaponOrder" ), false );
+	bool listed[ RETAINED_WEAPON_ORDER_COUNT ] = {};
+	int count = 0;
+	for ( int token = 0; token < args.Argc(); token++ ) {
+		idStr name = args.Argv( token );
+		name.ToLower();
+		name.StripLeadingOnce( "weapon_" );
+		name.StripTrailingOnce( "_mp" );
+		for ( int i = 0; i < RETAINED_WEAPON_ORDER_COUNT; i++ ) {
+			if ( !listed[ i ] && ( name == RETAINED_WEAPON_ORDER[ i ].name || name == RETAINED_WEAPON_ORDER[ i ].alias ) ) {
+				listed[ i ] = true;
+				order[ count++ ] = i;
+				break;
+			}
+		}
+	}
+	const bool any = args.Argc() > 0;
+	for ( int i = 0; i < RETAINED_WEAPON_ORDER_COUNT; i++ ) {
+		if ( !listed[ i ] ) {
+			order[ count++ ] = i;
+		}
+	}
+	return any;
+}
+
+static void Session_SetWeaponOrder( const int order[ RETAINED_WEAPON_ORDER_COUNT ] ) {
+	idStr text;
+	for ( int i = 0; i < RETAINED_WEAPON_ORDER_COUNT; i++ ) {
+		if ( i > 0 ) {
+			text += " ";
+		}
+		text += RETAINED_WEAPON_ORDER[ order[ i ] ].name;
+	}
+	cvarSystem->SetCVarString( "ui_weaponOrder", text.c_str() );
+}
+
+// The dialog's state: whether an order is set, the weapons by rank and the
+// one picked to move.
+static void Session_PublishWeaponOrder( idUserInterface *gui ) {
+	int order[ RETAINED_WEAPON_ORDER_COUNT ];
+	const bool on = Session_WeaponOrder( order );
+	gui->SetStateBool( "order.on", on );
+	for ( int i = 0; i < RETAINED_WEAPON_ORDER_COUNT; i++ ) {
+		gui->SetStateString( va( "order.row%d", i ), common->GetLocalizedString( RETAINED_WEAPON_ORDER[ order[ i ] ].label ) );
+	}
+	gui->SetStateInt( "order.picked", on ? retainedWeaponOrderPicked : -1 );
+	gui->StateChanged( common->GetPresentationTime() );
+}
+
+// The dialog's requests, on whichever page shows it: weaponOrderOpen
+// publishes it with nothing picked; weaponOrderPick takes the row in
+// order.pick: the first picks it, a second row moves the picked weapon there
+// and the picked row again puts it back; weaponOrderEnable sets an order (the
+// one shown) or clears the setting; weaponOrderReset sets the default order.
+static bool Session_WeaponOrderRequest( idUserInterface *gui, const char *request ) {
+	if ( gui == NULL || request == NULL || idStr::Icmpn( request, "weaponOrder", 11 ) != 0 ) {
+		return false;
+	}
+	int order[ RETAINED_WEAPON_ORDER_COUNT ];
+	const bool on = Session_WeaponOrder( order );
+	if ( !idStr::Icmp( request, "weaponOrderOpen" ) ) {
+		retainedWeaponOrderPicked = -1;
+	} else if ( !idStr::Icmp( request, "weaponOrderPick" ) ) {
+		const int row = gui->State().GetInt( "order.pick", "-1" );
+		if ( on && row >= 0 && row < RETAINED_WEAPON_ORDER_COUNT ) {
+			if ( retainedWeaponOrderPicked < 0 || retainedWeaponOrderPicked >= RETAINED_WEAPON_ORDER_COUNT ) {
+				retainedWeaponOrderPicked = row;
+			} else if ( retainedWeaponOrderPicked == row ) {
+				retainedWeaponOrderPicked = -1;
+			} else {
+				const int moved = order[ retainedWeaponOrderPicked ];
+				const int step = row > retainedWeaponOrderPicked ? 1 : -1;
+				for ( int i = retainedWeaponOrderPicked; i != row; i += step ) {
+					order[ i ] = order[ i + step ];
+				}
+				order[ row ] = moved;
+				retainedWeaponOrderPicked = -1;
+				Session_SetWeaponOrder( order );
+			}
+		}
+	} else if ( !idStr::Icmpn( request, "weaponOrderEnable ", 18 ) ) {
+		retainedWeaponOrderPicked = -1;
+		if ( atoi( request + 18 ) != 0 ) {
+			Session_SetWeaponOrder( order );
+		} else {
+			cvarSystem->SetCVarString( "ui_weaponOrder", "" );
+		}
+	} else if ( !idStr::Icmp( request, "weaponOrderReset" ) ) {
+		retainedWeaponOrderPicked = -1;
+		for ( int i = 0; i < RETAINED_WEAPON_ORDER_COUNT; i++ ) {
+			order[ i ] = i;
+		}
+		Session_SetWeaponOrder( order );
+	} else {
+		return false;
+	}
+	Session_PublishWeaponOrder( gui );
+	return true;
+}
+#endif
+
 void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui, const char *request ) {
 #ifndef ID_DEDICATED
 	if ( retainedMpPageDest != 0 || retainedSubpageFrom != NULL || guiMainMenu == NULL ) {
+		return;
+	}
+	// Player Setup's WEAPON ORDER dialog.
+	if ( Session_WeaponOrderRequest( gui, request ) ) {
 		return;
 	}
 	if ( !idStr::Icmpn(request,openq4::ui::PlayerSetupRequestPrefix,sizeof(openq4::ui::PlayerSetupRequestPrefix)-1) ) {
@@ -9023,6 +9505,10 @@ drawing.
 */
 idUserInterface *idSessionLocal::RetainedSettingsPage() {
 #ifndef ID_DEDICATED
+	// Not while a settings page is up: its family holds until it closes.
+	if ( guiActive == NULL || guiActive == guiMainMenu || IsRetainedPause( guiActive ) || guiActive == guiRetainedTitle ) {
+		SyncRetainedSettingsFamily();
+	}
 	// A view that stopped drawing hands the page back for good.
 	if ( guiRetainedSettingsPage != NULL && UI_RetainedViewFailed( guiRetainedSettingsPage ) ) {
 		common->Warning( "retained UI: '%s' stopped drawing; the stock screen presents instead", RETAINED_SETTINGSPAGE_GUI );
@@ -9272,12 +9758,137 @@ static int Session_RetainedCreateGameType( void ) {
 	return 0;
 }
 
+// Weapon Arena's choices: si_weaponArena's tokens, "none" and then the game's
+// table in its order (mpWeaponArenaTable in src/mpgame/mp/Modifiers.cpp).
+static const char *const RETAINED_CREATE_WEAPON_ARENAS[] = {
+	"none", "machinegun", "shotgun", "hyperblaster", "grenadelauncher", "nailgun", "rocketlauncher", "railgun",
+	"lightninggun", "dmg", "napalmgun"
+};
+static const int RETAINED_CREATE_WEAPON_ARENA_COUNT = static_cast<int>( sizeof( RETAINED_CREATE_WEAPON_ARENAS ) / sizeof( RETAINED_CREATE_WEAPON_ARENAS[0] ) );
+
+// Preset's choices after Custom: the game's built-in presets, row for row
+// (mpPresetTable in src/mpgame/mp/Presets.cpp). The page is also shown while
+// the single-player module is loaded, so the session applies a preset itself:
+// the standard row's settings and then the chosen row's, and si_preset.
+typedef struct retainedCreatePreset_s {
+	const char *	name;
+	const char *	settings;
+} retainedCreatePreset_t;
+static const retainedCreatePreset_t RETAINED_CREATE_PRESETS[] = {
+	{ "standard",		"si_ruleset 0 si_instagib 0 si_quadHog 0 si_vampiric 0 si_weaponsFrenzy 0 si_weaponArena none si_powerups 1 si_selfDamage 100 si_knockback 100 si_fallDamage 100 si_weaponRespawn 0" },
+	{ "instagib",		"si_instagib 1" },
+	{ "quadhog",		"si_gameType DM si_quadHog 1" },
+	{ "vampiric",		"si_vampiric 1" },
+	{ "frenzy",			"si_weaponsFrenzy 1" },
+	{ "rocketarena",	"si_weaponArena rocketlauncher si_powerups 0 si_selfDamage 0 si_fallDamage 0" },
+	{ "railarena",		"si_weaponArena railgun si_powerups 0" },
+	{ "nadefest",		"si_weaponArena grenadelauncher si_selfDamage 50" },
+	{ "classic",		"si_ruleset 1" },
+	{ "instactf",		"si_gameType CTF si_instagib 1 si_captureLimit 8" },
+	{ "classicctf",		"si_gameType CTF si_ruleset 1 si_classicGrapple 1 si_captureLimit 8" },
+};
+static const int RETAINED_CREATE_PRESET_COUNT = static_cast<int>( sizeof( RETAINED_CREATE_PRESETS ) / sizeof( RETAINED_CREATE_PRESETS[0] ) );
+
+// The settings preset `index` resolves to, the standard row's included.
+static void Session_RetainedCreatePresetSettings( int index, idDict &settings ) {
+	settings.Clear();
+	for ( int pass = 0; pass < 2; ++pass ) {
+		idCmdArgs args;
+		args.TokenizeString( RETAINED_CREATE_PRESETS[ pass == 0 ? 0 : index ].settings, false );
+		for ( int i = 0; i + 1 < args.Argc(); i += 2 ) {
+			settings.Set( args.Argv( i ), args.Argv( i + 1 ) );
+		}
+	}
+}
+
+// The settings si_preset vouches for: the standard row's, and the game type.
+static bool Session_RetainedCreatePresetVouchesFor( const char *key ) {
+	if ( !idStr::Icmp( key, "si_gameType" ) ) {
+		return true;
+	}
+	idCmdArgs args;
+	args.TokenizeString( RETAINED_CREATE_PRESETS[0].settings, false );
+	for ( int i = 0; i + 1 < args.Argc(); i += 2 ) {
+		if ( !idStr::Icmp( args.Argv( i ), key ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The preset the settings are, one-based, or 0 (Custom): si_preset names it
+// and every setting it vouches for still holds its value, as the game checks
+// when a map loads (rvMPPresets::Matches).
+static int Session_RetainedCreatePreset( void ) {
+	const char *name = cvarSystem->GetCVarString( "si_preset" );
+	for ( int index = 0; index < RETAINED_CREATE_PRESET_COUNT; ++index ) {
+		if ( idStr::Icmp( name, RETAINED_CREATE_PRESETS[ index ].name ) ) {
+			continue;
+		}
+		idDict settings;
+		Session_RetainedCreatePresetSettings( index, settings );
+		for ( int i = 0; i < settings.GetNumKeyVals(); ++i ) {
+			const idKeyValue *kv = settings.GetKeyVal( i );
+			const char *key = kv->GetKey().c_str();
+			if ( !Session_RetainedCreatePresetVouchesFor( key ) ) {
+				continue;
+			}
+			const char *wanted = kv->GetValue().c_str();
+			const char *actual = cvarSystem->GetCVarString( key );
+			const bool text = !idStr::Icmp( key, "si_gameType" ) || !idStr::Icmp( key, "si_weaponArena" );
+			if ( text ? idStr::Icmp( wanted, actual ) != 0 : atoi( wanted ) != atoi( actual ) ) {
+				return 0;
+			}
+		}
+		return index + 1;
+	}
+	return 0;
+}
+
+static void Session_SetRetainedCreatePreset( int value ) {
+	if ( value <= 0 || value > RETAINED_CREATE_PRESET_COUNT ) {
+		// Custom keeps every setting and only stops naming a preset.
+		cvarSystem->SetCVarString( "si_preset", "" );
+		return;
+	}
+	idDict settings;
+	Session_RetainedCreatePresetSettings( value - 1, settings );
+	for ( int i = 0; i < settings.GetNumKeyVals(); ++i ) {
+		const idKeyValue *kv = settings.GetKeyVal( i );
+		cvarSystem->SetCVarString( kv->GetKey().c_str(), kv->GetValue().c_str() );
+	}
+	cvarSystem->SetCVarString( "si_preset", RETAINED_CREATE_PRESETS[ value - 1 ].name );
+}
+
 // A setting's value as the page offers it. Buying is one choice over two
 // CVars: off, or on with Quake 4's rules or The Awakening's (si_buyingRules,
 // the game's mp/Buying.h).
 static int Session_RetainedCreateValue( const retainedCreateSetting_t &setting ) {
 	if ( !idStr::Icmp( setting.verb, "createBuying" ) ) {
 		return !cvarSystem->GetCVarBool( "si_isBuyingEnabled" ) ? 0 : cvarSystem->GetCVarInteger( "si_buyingRules" ) == 1 ? 2 : 1;
+	}
+	if ( !idStr::Icmp( setting.verb, "createWeaponArena" ) ) {
+		const char *arena = cvarSystem->GetCVarString( "si_weaponArena" );
+		for ( int i = 1; i < RETAINED_CREATE_WEAPON_ARENA_COUNT; ++i ) {
+			if ( !idStr::Icmp( arena, RETAINED_CREATE_WEAPON_ARENAS[ i ] ) ) {
+				return i;
+			}
+		}
+		return 0;
+	}
+	if ( !idStr::Icmp( setting.verb, "createPreset" ) ) {
+		return Session_RetainedCreatePreset();
+	}
+	if ( !idStr::Icmp( setting.verb, "createMaxBrightskin" ) ) {
+		// The nearest level: a console value between two shows the nearer.
+		const float limit = cvarSystem->GetCVarFloat( "si_maxBrightskin" );
+		int nearest = 0;
+		for ( int i = 1; i < 4; ++i ) {
+			if ( idMath::Fabs( limit - RETAINED_CREATE_BRIGHTSKIN_LEVELS[ i ] ) < idMath::Fabs( limit - RETAINED_CREATE_BRIGHTSKIN_LEVELS[ nearest ] ) ) {
+				nearest = i;
+			}
+		}
+		return nearest;
 	}
 	return idMath::ClampInt( setting.minimum, setting.maximum, cvarSystem->GetCVarInteger( setting.cvar ) );
 }
@@ -9289,6 +9900,18 @@ static void Session_SetRetainedCreateValue( const retainedCreateSetting_t &setti
 		if ( value != 0 ) {
 			cvarSystem->SetCVarInteger( "si_buyingRules", value == 2 ? 1 : 0 );
 		}
+		return;
+	}
+	if ( !idStr::Icmp( setting.verb, "createWeaponArena" ) ) {
+		cvarSystem->SetCVarString( "si_weaponArena", RETAINED_CREATE_WEAPON_ARENAS[ idMath::ClampInt( 0, RETAINED_CREATE_WEAPON_ARENA_COUNT - 1, value ) ] );
+		return;
+	}
+	if ( !idStr::Icmp( setting.verb, "createPreset" ) ) {
+		Session_SetRetainedCreatePreset( value );
+		return;
+	}
+	if ( !idStr::Icmp( setting.verb, "createMaxBrightskin" ) ) {
+		cvarSystem->SetCVarFloat( "si_maxBrightskin", RETAINED_CREATE_BRIGHTSKIN_LEVELS[ idMath::ClampInt( 0, 3, value ) ] );
 		return;
 	}
 	cvarSystem->SetCVarInteger( setting.cvar, value );
@@ -9601,7 +10224,14 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 			common->Warning( "retained UI: Create Server asked for %s %d", setting.cvar, value );
 			return;
 		}
+		// A preset may name a game type, and the maps offered follow it.
+		const idStr gameTypeBefore = cvarSystem->GetCVarString( "si_gameType" );
 		Session_SetRetainedCreateValue( setting, value );
+		if ( gameTypeBefore.Icmp( cvarSystem->GetCVarString( "si_gameType" ) ) != 0 ) {
+			PublishRetainedCreateServer( gui );
+			PublishRetainedCreateMaps( gui, true );
+			return;
+		}
 		if ( !idStr::Icmp( setting.cvar, "si_maxPlayers" ) && cvarSystem->GetCVarInteger( "si_minPlayers" ) > value ) {
 			cvarSystem->SetCVarInteger( "si_minPlayers", value );
 		} else if ( !idStr::Icmp( setting.cvar, "si_minPlayers" ) && cvarSystem->GetCVarInteger( "si_maxPlayers" ) < value ) {
@@ -9793,7 +10423,7 @@ void idSessionLocal::PublishRetainedJoinGame( idUserInterface *gui ) {
 			ping = va( "%d", Max( 0, server->ping ) );
 			players = va( "%d/%d", idMath::ClampInt( 0, MAX_ASYNC_CLIENTS, server->clients ),
 				idMath::ClampInt( 0, MAX_ASYNC_CLIENTS, server->serverInfo.GetInt( "si_maxPlayers" ) ) );
-			type = Session_RetainedPlayerText( idServerScan::GameTypeName( server->serverInfo.GetString( "si_gameType" ) ), 64, 1 );
+			type = Session_RetainedPlayerText( idServerScan::MatchTypeName( server->serverInfo ).c_str(), 64, 1 );
 			map = Session_RetainedPlayerText( server->serverInfo.GetString( "si_mapName" ), 64, 1 );
 		}
 		gui->SetStateBool( va( "join.row%d.fav", row ), server != NULL && servers.IsFavoriteServer( retainedJoinServers[ index ] ) );
@@ -9979,8 +10609,7 @@ void idSessionLocal::UpdateRetainedNotices() {
 	if ( gui != retainedNoticesGui ) {
 		// A home screen stays drawn behind a page, as its frame: it drops the
 		// stack the page now shows.
-		if ( retainedNoticesGui != NULL && ( retainedNoticesGui == guiRetainedTitle || retainedNoticesGui == guiRetainedPause ||
-				retainedNoticesGui == guiRetainedPauseStrogg ) ) {
+		if ( retainedNoticesGui != NULL && ( retainedNoticesGui == guiRetainedTitle || IsRetainedPause( retainedNoticesGui ) ) ) {
 			for ( int slot = 0; slot < slots; ++slot ) {
 				retainedNoticesGui->SetStateBool( va( "notice.%d.shown", slot ), false );
 			}
@@ -10731,6 +11360,88 @@ void idSessionLocal::PrefetchRetainedNextPages() {
 #endif
 }
 
+/*
+===============
+idSessionLocal::WarmRetainedPages
+
+A page's first presented frame compiled every vector path it draws (40 to
+140 ms of one frame on a laptop), and a page loaded when first opened also
+built its view then. Once the page on screen has rested (the page and its
+focused control unchanged) for RETAINED_WARM_DELAY_MSEC, each frame takes
+one step for the pages it leads to, before the page draws: a page whose
+parse the shown page started (PrefetchRetainedNextPages) and that has
+finished is loaded, the slower part of opening it; a loaded page that has
+never presented is prepared out of sight, its compilations on the job
+workers (UI_RetainedWarm). Nothing runs during a change of page, under a
+message box or a multiplayer game. Any navigation restarts the wait; a
+compilation in flight is still installed meanwhile. The SYSTEM page is a
+unique instance each open and is left alone.
+===============
+*/
+static const int RETAINED_WARM_DELAY_MSEC = 500;
+void idSessionLocal::WarmRetainedPages() {
+#ifndef ID_DEDICATED
+	static const char *const leads[][5] = {
+		{ RETAINED_TITLE_GUI, RETAINED_SINGLEPLAYER_GUI, RETAINED_SETTINGSPAGE_GUI, RETAINED_MPPAGE_GUI, RETAINED_LOADGAME_GUI },
+		{ RETAINED_PAUSE_GUI, RETAINED_SETTINGSPAGE_GUI, RETAINED_LOADGAME_GUI, NULL, NULL },
+		{ RETAINED_PAUSE_STROGG_GUI, RETAINED_SETTINGSPAGE_GUI, NULL, NULL, NULL },
+		{ RETAINED_SINGLEPLAYER_GUI, RETAINED_CAMPAIGNS_GUI, RETAINED_ARENA_GUI, NULL, NULL },
+		{ RETAINED_CAMPAIGNS_GUI, RETAINED_SKILL_GUI, RETAINED_CHAPTERS_GUI, NULL, NULL },
+		{ RETAINED_SETTINGSPAGE_GUI, RETAINED_CONTROLS_GUI, RETAINED_GAME_GUI, RETAINED_AUDIO_GUI, NULL },
+		{ RETAINED_MPPAGE_GUI, RETAINED_CREATE_SERVER_GUI, RETAINED_JOIN_GAME_GUI, RETAINED_DEMOS_GUI, NULL }
+	};
+	if ( !Session_RetainedScreensEnabled() || guiActive == NULL || guiTest != NULL || insideExecuteMapChange ) {
+		return;
+	}
+	const idUserInterface *shown = guiRetainedHome != NULL && guiActive == guiMainMenu ? guiRetainedHome : guiActive;
+	const int now = Sys_Milliseconds();
+	const idStr focus = UI_RetainedFocusedControl( const_cast<idUserInterface *>( shown ) ).c_str();
+	if ( shown != retainedWarmShown || focus != retainedWarmFocus ) {
+		retainedWarmShown = shown;
+		retainedWarmFocus = focus;
+		retainedWarmFrom = now + RETAINED_WARM_DELAY_MSEC;
+		retainedWarmDone = false;
+	}
+	if ( retainedWarmDone ) {
+		UI_RetainedEndWarm();
+		return;
+	}
+	if ( now < retainedWarmFrom || guiActive == guiMsg || retainedSubpageFrom != NULL || retainedHomeReturning ||
+			common->GetPresentationTime() < retainedHandoffUntil || ( mapSpawned && IsMultiplayer() ) ) {
+		return;
+	}
+	for ( int i = 0; i < static_cast<int>( sizeof( leads ) / sizeof( leads[0] ) ); ++i ) {
+		if ( idStr::Icmp( shown->Name(), leads[ i ][ 0 ] ) != 0 ) {
+			continue;
+		}
+		for ( int next = 1; next < 5; ++next ) {
+			const char *page = leads[ i ][ next ];
+			if ( page == NULL || retainedStock.FindIndex( page ) >= 0 ) {
+				continue;
+			}
+			idUserInterface *gui = UI_RetainedLoaded( page );
+			if ( gui == NULL ) {
+				// Its parse is done: build its view now, rather than in the
+				// frame that opens it. One a frame.
+				if ( UI_RetainedPrefetchReady( page ) ) {
+					const int started = Sys_Milliseconds();
+					FindRetainedGui( page, true, false );
+					common->DPrintf( "retained GUI %s loaded ahead, while %s rested (%d ms)\n", page, shown->Name(), Sys_Milliseconds() - started );
+					return;
+				}
+				continue;
+			}
+			bool finished = false;
+			if ( UI_RetainedWarm( gui, finished ) ) {
+				return;
+			}
+		}
+		break;
+	}
+	retainedWarmDone = true;
+#endif
+}
+
 void idSessionLocal::PreloadRetainedScreens() {
 #ifndef ID_DEDICATED
 	// Loaded with the stock menus, so a document's own pictures resolve
@@ -10848,6 +11559,20 @@ void idSessionLocal::PrepareRetainedLevel( const char *mapPath, bool multiplayer
 	if ( guiRetainedPauseStrogg == NULL ) {
 		guiRetainedPauseStrogg = FindRetainedGui( RETAINED_PAUSE_STROGG_GUI, false, true );
 	}
+	// The Awakening's pause and its pages load only with the expansion's
+	// campaign; the pages parse on the job workers.
+	if ( FS_AwakeningActive() ) {
+		if ( guiRetainedPauseAwakening == NULL ) {
+			guiRetainedPauseAwakening = FindRetainedGui( RETAINED_PAUSE_AWAKENING_GUI, false, true );
+		}
+		const char *const pages[] = {
+			guiRetainedLoadAwakening == NULL ? RETAINED_LOADGAME_AWAKENING_GUI : NULL,
+			guiRetainedSaveAwakening == NULL ? RETAINED_SAVEGAME_AWAKENING_GUI : NULL,
+			guiRetainedRestartAwakening == NULL ? RETAINED_RESTART_AWAKENING_GUI : NULL,
+			RETAINED_SETTINGS_AWAKENING[0].awakening
+		};
+		UI_RetainedPrefetchDocuments( pages, static_cast<int>( sizeof( pages ) / sizeof( pages[0] ) ) );
+	}
 	// The pages only the Marine pause reaches, so its SAVE GAME and RESTART
 	// LEVEL never stall their hand-offs on a load, and the restart screen,
 	// which only a level reaches; each loads with the first level that needs
@@ -10919,6 +11644,9 @@ void idSessionLocal::PrefetchRetainedLevel() {
 		}
 		if ( guiRetainedPauseStrogg == NULL ) {
 			documents.Append( RETAINED_PAUSE_STROGG_GUI );
+		}
+		if ( guiRetainedPauseAwakening == NULL && FS_AwakeningActive() ) {
+			documents.Append( RETAINED_PAUSE_AWAKENING_GUI );
 		}
 		if ( guiRetainedLoad == NULL ) {
 			documents.Append( RETAINED_LOADGAME_GUI );
@@ -11432,6 +12160,10 @@ void idSessionLocal::HandleRetainedMultiplayerRequest( idUserInterface *gui, con
 	if ( gui == NULL || request == NULL || gui != guiRetainedMultiplayer || !RetainedMultiplayerCovers() || game == NULL ) {
 		return;
 	}
+	// The Settings page's WEAPON ORDER dialog.
+	if ( Session_WeaponOrderRequest( gui, request ) ) {
+		return;
+	}
 	if ( !idStr::Icmp( request, "mpSummaryChat" ) ) {
 		// The summary's chat field starts typing, which the session owns.
 		if ( RetainedSummaryCovers() ) {
@@ -11680,6 +12412,8 @@ void idSessionLocal::HandleRetainedMultiplayerRequest( idUserInterface *gui, con
 		command = "mainMenu fromMp_toGameoptions";
 	} else if ( !idStr::Icmp( request, "mpSettingsSystem" ) ) {
 		command = "mainMenu fromMp_toSystem";
+	} else if ( !idStr::Icmp( request, "mpSettingsAudio" ) ) {
+		command = "mainMenu fromMp_toAudio";
 	} else if ( !idStr::Icmp( request, "mpClose" ) ) {
 		command = "close";
 	} else if ( !idStr::Icmp( request, "mpMainMenu" ) ) {

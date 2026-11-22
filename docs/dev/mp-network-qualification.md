@@ -1,5 +1,267 @@
 # Multiplayer network qualification
 
+## Network protocol 2.42, 15 November 2026
+
+The user chose on 15 November to make the [audit's](#found-and-not-changed)
+wire-format findings in one new network format. openQ4 now speaks protocol
+2.42. The number had been 41 since the first commit although snapshot formats
+changed, with game compatibility riding on the pure game-pak checksum. A 2.42
+build refuses a 2.41 one the way both refuse retail 2.85: the server answers
+`server uses protocol 2.42`, the client shows the protocol mismatch with both
+numbers, and the LAN scan leaves the other version out. Multiview demos
+recorded with 2.41 play: `idGameLocal::IsDemoProtocolCompatible` accepts 41
+under 42, and the game reads such a recording's players, projectiles and entity
+tags in their old layout (`idGameLocal::LegacySnapshotFormat`, true only while
+a 2.41 demo plays). Nothing is ever written in the old layout.
+
+### What changed
+
+- **Every channel packet carries a tag**, two bytes after the sequence, made
+  from the sequence and the connect challenge, which both ends hold and no
+  packet carries in the clear (`Net_PacketTag`; `idMsgChannel::Init` takes the
+  key). A packet without the right tag changes nothing: not the port the
+  channel follows, not the rates, not the sequence. Before, a packet was
+  matched on the sender's address without its port and a 15-bit id, so at most
+  32,767 packets with a far-ahead sequence sent in a player's name made every
+  real packet "out of order" and ended the connection. The out-of-band
+  `disconnect` the server sends on a reliable overflow now carries the key; a
+  client that still hears the server ignores one without it, and honours one
+  without it only after three seconds of silence (`UNKEYED_DISCONNECT_SILENCE`),
+  which keeps a restarted server's disconnect working. The tag is a keyed mix,
+  not a cipher: it stops a sender who cannot see the connection's traffic,
+  which is the one who could do this.
+- **One fragment size for both address families**, 1,132 bytes
+  (`FRAGMENT_SIZE`, from the 1,232-byte IPv6 payload). IPv4 used 1,300 bytes,
+  and each end took the size from the family it saw the other end by, so behind
+  NAT64 (the client sees IPv6, the server IPv4) the two disagreed on which
+  fragment was the last and no fragmented message arrived, and over IPv4 a path
+  that drops IP fragments lost every full fragment. The packet header is
+  `PACKET_HEADER_SIZE` (8) bytes.
+- **The snapshot header reports the command slack**: the least time, in
+  milliseconds, by which a command of the client's arrived before the server
+  needed it since the last snapshot, 32,767 for none
+  (`serverClient_t::commandSlack`, held to plus or minus 30,000).
+  `clientAheadTime` is taken when a snapshot is built, right after a game frame
+  on a dedicated server, so it only ever reads whole frames, and the client
+  holds two frames of cover against that. The client reads and logs it
+  (`net_verbose 1`, the "received snapshot" line); nothing steers by it yet.
+- **The hit confirm is a four-bit count** (`idPlayer::hitFeedbackCount`,
+  `WritePlayerStateToSnapshot`), not a flag for "one since the last snapshot".
+  The flag was set in one snapshot only, so when that snapshot was lost,
+  refused by the rate or overflowed, the hit made no sound, no crosshair flash
+  and no marker, and nothing sent it again. The client sounds a hit when the
+  count moves from the last one read; after a pause of more than 500 ms in
+  reading this player's state (a first read, a new life, a spectator coming
+  back) it only resumes (`HIT_FEEDBACK_RESUME_MSEC`).
+- **Other players' velocity in 16 bits a component**
+  (`idPhysics_Player::WriteToSnapshot`, `PLAYER_VELOCITY_*_BITS`, about a
+  thousandth of the value) instead of three full floats, 99 bits whenever it
+  moved. The owner, whose prediction starts from it, gets the exact value in
+  the player state beside the hit count; it is read after the physics state,
+  so it wins.
+- **A projectile's launch direction in 16 bits a component**, 48 bits, instead
+  of `WriteDir( 24 )`, which kept 7 bits a component while the server flew the
+  exact one, so a client drew every rocket, nail and bolt up to 0.3 degrees off
+  its real path, about 5 units in 1,000, for the whole flight.
+- **Entity check tags are one byte** (`SNAPSHOT_ENTITY_TAG_BITS`) instead of
+  four: one byte tells a write and a read that fell out of step apart as well
+  as four did. `ASYNC_WRITE_TAGS` stays on in every build. The tag seed no
+  longer comes from the gameplay random stream, which every snapshot written
+  for every client was moving; it has a generator of its own.
+
+### Evidence
+
+- `network_security.py` (`validate_protocol_2_42`) pins the number; the tag
+  test before the port, the rate and the sequence in `idMsgChannel::Process`;
+  the keyed `Init` on both ends; the keyed overflow disconnect and the
+  unkeyed-disconnect silence; one fragment size; the header field; and the
+  game's layout with its 2.41 readers. `openq4_pure_pack.py` and
+  `network_ipv6_support.py` pin the number and the one size, and the mutation
+  that would put 1,400-byte datagrams on a 1,280-byte path is still refused.
+- `network_fragment_state.py` executes the production channel
+  (`MsgChannelFragmentFixture.cpp`): both families give 1,132; a packet without
+  the connection's tag, or tagged for another connection, delivers nothing and
+  moves neither the sequence nor the port, and the same packet reaches the
+  connection it was tagged for. Three new failing controls: family-specific
+  sizes, a tag that ignores the key, an untagged packet accepted.
+  `async_usercmd_window_contract.py` carries the slack fields.
+- Runtime, on the integration build (`.tmp/netcode-audit`): a multiview demo
+  recorded by the 2.41 build plays in the 2.42 build, seeking included, with
+  no decode errors, and a 2.42 recording plays back (`probe_mvd.py`); live play
+  on 2.42 (`probe_clock.py`); the reconnect smoke and the 12-player
+  fragmenting-path soak pass (`run_runtime.py reconnect mtu-fragment`); on a
+  quiet machine the impaired firing-view capture passes, 133 of 133 server
+  shots on the client's frame and no late commands during the measured steps.
+- The CI static list (483 tests) was swept: the five tests with protocol pins
+  were updated and pass.
+
+### Not covered
+
+A real NAT64 or fragment-dropping IPv4 path; real connections and play by hand
+(MP-07/MP-08); the command slack steers nothing yet; the snapshot base is
+still negotiated by a reliable message for every acknowledged snapshot. The
+decisions stand: predicting jump pads, a per-address connection limit, a
+private hit-scan spread salt, lag-compensation stance and interpolation.
+
+## Netcode audit, 14 November 2026
+
+A read of the whole multiplayer path against the code: the message channel and
+sockets, the server, the client, snapshot replication and the game's prediction
+and lag compensation. Five reviewers read one area each; every finding below was
+then re-read against the source before it was changed, and each fix is pinned by
+a test. None of the fixes changes the wire format, so a fixed build still plays
+with one that lacks them. The findings that need a wire change are listed at
+the end and are not made.
+
+The three MP-07 fixes of 13 November that were still on their own branches
+([the server's aim after a client stall](#the-servers-aim-after-a-client-stall-13-november-2026),
+[a respawn read across a dropped snapshot](#a-respawn-read-across-a-dropped-snapshot-13-november-2026),
+[commands on time through long client frames](#commands-on-time-through-long-client-frames-13-november-2026))
+are merged with this round, so the client holds all three together for the
+first time.
+
+### What was wrong, and what changed
+
+**Client**
+
+| Defect | Effect | Change |
+|---|---|---|
+| A snapshot read on a rendered frame with no tic due was drawn without being replayed. A client polls its socket every rendered frame; the replay ran only inside the tic loop. | The game clock stepped back by the whole prediction lead and every entity, the local player included, sat where the server had it, for a frame or two. The presentation clock re-anchored on the backward step and camera interpolation switched off. Above 60 fps most snapshots land on such a frame. | `idAsyncClient::RunFrame` replays to the client's frame after the tic loop. The frames were due for replay at the next tic, so the work only moves. |
+| After a stall longer than the 100 ms frame clamp, each queued snapshot is a resync and each added a quarter of the target to the catch-up, with no frame run between. | After a 300 ms stall the client predicted 19 frames where 6 were due, sent them with one sample of the player's input, then ran no frame for about 160 ms. | A resync sets the catch-up to the target itself. |
+| A message from the server that could not be read closed the channel but left the map loaded. | The session ran the map as a single-player game on a client game holding one user command, with no message and no menu. | Every such place ends the session and opens the menu (`AsyncClient_StopAfterProtocolError`); the malformed-snapshot path opens the menu as well. |
+| A snapshot's game frame and game time were bounded separately. | A server naming frame 0 beside a current game time made the client replay the whole match's frames on every snapshot. | `AsyncClient_ValidNetworkTiming` requires the time to sit on the frame's tick ladder. |
+| A snapshot, an apply-snapshot message or a game message was accepted in the window after a deferred connect reply, before any map was loaded. | The game read it with no world (a NULL dereference from the wire). | They are ignored until the client has a game. |
+| The server time-out armed only with the first channel packet. | A server that went silent after its connect reply was waited on for good. | The time-out counts from the connect reply. |
+| A voice packet that grew when packed left a fragment unsent. | The next user command ended the session with "called with unsent fragments left". | The voice send flushes, as every other send does. |
+| Five message boxes read the first character of an answer that can be NULL. | A crash when a box was already up or was closed from outside. | The answer is tested first. |
+
+**Server**
+
+| Defect | Effect | Change |
+|---|---|---|
+| A client in the game could report another game (or send a pure message) and be set back to connected; its next ordinary packet began it again. | `ServerClientBegin` spawned a second player over the first, which stayed in the world thinking on the same commands, once per repeat. | The game begins a client once for each connect; a client that asks again is dropped. Game-init resends are paced at 250 ms. |
+| A connect from the address of a client still in its slot took the slot over without the game hearing the old client leave. | The slot's snapshot bases survived, so the new client's first snapshot was a delta against states it never had and ended its session; the old player stayed in the match. | The old client is dropped first. |
+| A joiner dropped by reliable overflow during the join burst was still begun. | A player stayed in the world for a slot the game had been told to disconnect. | The begin is skipped. |
+| User info changes had no limit beyond their size, and each is sent on to every client. | Five 4 KB changes in one packet filled every other client's reliable queue; the server dropped them all, not the sender. | A byte allowance per client (4 KB, refilled at 1 KB a second); a client that overspends is dropped. The user info cap is 2,048 bytes (it was 4,096; a default client sends about 500). |
+| Reliable game messages had no limit. | Thousands fit one packet; each ran game code and several printed a console line. | 60 a second with a burst of 120; the excess is discarded. |
+| `CLIENT_RELIABLE_MESSAGE_PRINT` printed client text to the server console. | About 2,000 arbitrary log lines a packet. No client sends it. | Ignored. |
+| Every remote console packet ended the server frame, accepted or not. | A stream of refused ones kept the server from its game frames. | The frame ends early only when a command ran. |
+| Snapshots were paced by comparing elapsed milliseconds with `net_serverSnapshotDelay`, whose default of 33 sits exactly on two 60 Hz frames. | A pass a millisecond early put the snapshot off a frame: clients got a mix of 33 and 50 ms intervals. | Paced in game frames: the delay rounded to whole frames. |
+| A fragmented message left one fragment a server frame. | A 2.9 KB snapshot reached its client three frames after it was taken; the wait also counted against the next one (20 a second, not 30). | The rest of a message follows at once while its debt stays within 50 ms of the client's rate: four fragments at the default 128,000 B/s, one at 25,600 as before. Every fragment is still charged. |
+| A ping only went out in a pass with no snapshot due; packets were handled with a clock read before the wait for them. | With a snapshot every frame the ping stayed 0, and lag compensation, capped by it, never rewound. On a dedicated server the ping read up to a frame short. | An overdue ping takes the pass; the clock is read before the packet is handled. |
+| A drop for reliable overflow cleared the queue before it queued the disconnect message. | The message restarted the numbering, so the client never read it: it froze for five seconds and then got a disconnect with no reason. | The reason and a disconnect also go outside the channel. |
+| The stats timer was not reset with server time on a map change. | `com_showAsyncStats` printed nothing for as long as the previous map had run. | Reset. |
+
+**Message channel and sockets**
+
+| Defect | Effect | Change |
+|---|---|---|
+| A message was refused once the reliable queue and its data together passed 16,384 bytes. | Above about 15 KiB queued no snapshot could leave; above 16,371 bytes nothing could, not even the empty message that would have delivered the queue, and the connection sat silent until it timed out. | A message carries the longest run of whole reliable messages from the front of the queue that fits; packing growth carries fewer. A single reliable message that fits no packet is refused when it is queued. |
+| A packet's claimed message size was decoded whatever it brought. | Eight bytes claiming 16 KiB cost the receiver about 131,000 bit reads, parsed as an empty message, and never dropped the sender. | A size over four times the packed bytes (the coder's limit) is refused first. |
+| Rate arithmetic in 32 bits; the client's rate taken off the wire unchecked. | A rate over 2,147,483 B/s on both ends stalled the channel; a negative client rate held it to a packet a second. | 64-bit products; a negative rate reads as none given. |
+| `SendMessage` returned the next message's sequence when a fragmented message packed into one short fragment. | A lost game-init was noticed one resend late. | The message's own sequence on every path. |
+| On Windows a connection reset (the ICMP answer to a send to a client that quit) read as "nothing to read". | It ended the frame's drain; on a listen server everything queued behind it waited a rendered frame. | The read continues past up to 16 of them. |
+
+**Game**
+
+| Defect | Effect | Change |
+|---|---|---|
+| A packed entity id was shifted down as a signed int. | From 524,288 entity spawns on one map load (a few hours of projectiles on a busy server that restarts its map without reloading it) every `idEntityPtr` to a newer entity read as invalid, on the server and its clients; at 1,048,576 the session ended with "spawn count overflow". | Ids unpack unsigned and the count wraps, in both game modules. A freed slot no longer matches a made-up id. |
+| A replicated sound's age was taken against the client's predicted clock, which leads the server by the round trip and the prediction lead. | From about 250 ms of ping broadcast sounds began to read as too old, and past 285 ms all of them did. | Aged against the server's clock as the client last read it (`clientSnapshotTime`). |
+| Any gap in a player's snapshots hid a death or a hit it carried. | One missed snapshot, which jitter loses routinely, gave a death with no sound and no falling body, or a hit with no pain, view kick or damage direction. | Only a gap over 150 ms hides them; the weapon logic keeps its own rule. |
+| The client's entity-event drain called through an entity pointer that can be NULL. | A crash from a made-up spawn id. | Tested, as the server's drain does. |
+| The Classic hook's reel sound latched its state on replayed frames, where sounds do not start. | The reel never sounded when the catch was first seen on a replay; a stop first seen on one left it running. | The state changes only on a frame that can make the sound. |
+
+### Evidence
+
+Windows x64, debugoptimized, OpenGL, staged runtime of the integration tree;
+the baseline is the same tree before this round's fixes (main plus the three
+merged MP-07 branches).
+
+- **Static and executed fixtures.** `network_channel_backlog_state.py` (new)
+  runs the production channel functions: the reliable prefix, a 16 KB queue that
+  drains beside a 3 KB payload in three packets, packing growth, the claimed-size
+  bound and the fragment burst at 128,000 and 25,600 B/s; six single-reversal
+  controls fail. `network_security.py` gains
+  `validate_session_lifecycle_and_flood_bounds`, which pins every server, client
+  and game change above. `mp_client_prediction_state.py` (12 controls),
+  `mp_predicted_hitscan_state.py`, `network_fragment_state.py`,
+  `async_client_frame_contract.py`, `async_rcon_verify_contract.py`,
+  `savegame_restore_spawn_refs.py` and the other netcode contracts pass on the
+  changed sources.
+- **Snapshot pacing and frame presentation**, a hidden listen server with five
+  bots on q4dm1 and one hidden remote client at 60 fps behind 40 ms of simulated
+  one-way delay (`net_forceLatency`), two runs each:
+
+  | Build | Snapshots a second in steady play (asked 30) | Drawn frames a second with the camera interpolated (of 60) |
+  |---|---|---|
+  | Before | 24-30, mean 27.3 over the run | 50.2 |
+  | After | 30 (27-31), mean 29.0-29.3 | 60.0 |
+
+  The second column is `g_presentationClockCapture`, which records a sample only
+  for a frame drawn with the interpolated camera: before, one drawn frame in six
+  had lost it. A hidden window presents at no more than 60 fps
+  (`PresentationPacing.h`), so the larger effect above 60 fps is argued from the
+  code, not measured here.
+- **Reconnects.** `mp_lan_reconnect_smoke.py --family ipv4` (a dedicated server,
+  repeated joins and reconnects) passes.
+- **A fragmenting path.** `mp_path_mtu_soak.py --family ipv4 --path fragment`
+  (a pure dedicated server, a 12-player q4ctf1 CTF match held for 120 s over a
+  simulated 1280-byte path) passes: 3,889 datagrams reached the client, 79 of
+  them full fragments, with none refused or malformed.
+- **Shots under delay and jitter.** `mp_firing_view_capture.py --latency 80
+  --jitter 20` passes on a quiet machine: all 151 server shots were predicted on
+  the client's frame with the same direction, through the hitch, respawn and
+  rejoin steps. The machine was shared during this round. Run while other
+  sessions built and captured, the same capture fails on stale commands from
+  long client frames in either build (before: 31 of 175 shots on the frame with
+  209 of 858 frames over 100 ms; after: 161 of 163 and 154 of 154 on the frame,
+  with the directions of the few late ones off), so those runs say nothing
+  either way. `--drop-respawn-snapshot` failed its one run when a natural
+  two-packet loss fell on the probe's dropped snapshot (three missed, 144 ms):
+  a gap the 96 ms rule treats as a catch-up by design.
+- **No false alarms.** No run's server log shows a client dropped or a message
+  discarded by the new limits.
+- **Not covered.** Presentation above 60 fps, real connections, and play by
+  hand; the second and third stay under MP-07 and MP-08.
+
+### Found and not changed
+
+These need a change to the wire format, which openQ4 has not versioned since
+0.14.1, or a decision; they are recorded under MP-08. All but the last were
+made the next day as [protocol 2.42](#network-protocol-242-15-november-2026).
+
+- **Channel packets carry no secret.** A sequenced packet is matched on the
+  sender's address without its port and a 15-bit client id, so at most 32,767
+  spoofed packets from a player's address end that player's connection, and one
+  out-of-band "disconnect" from the server's address ends a client's. A keyed
+  tag from the connect challenge in every sequenced packet closes both.
+- **The hit-confirm is one bit in one snapshot** and is lost with that snapshot
+  or when the snapshot is refused; a small wrapping counter in the player state
+  would be repeated until acknowledged.
+- **Velocity, projectile direction and snapshot tags**: every player's velocity
+  goes to every recipient at full float precision (about 2.7 KB/s a client on a
+  16-player server), a projectile's launch direction is cut to 7 bits a
+  component while the server flies the exact one (up to 0.3 degrees off for the
+  whole flight), and `ASYNC_WRITE_TAGS` adds four random bytes to every written
+  entity.
+- **The prediction lead the server reports is whole tics on a dedicated
+  server**, which is why the client holds a two-tic cover; a sub-tic report
+  would let it hold less.
+- **The fragment size is taken from each side's own view of the address
+  family**, which a NAT64 path breaks (the client sees IPv6, the server IPv4).
+  One size for both, or a capability bit, also covers IPv4 over a path that
+  drops IP fragments.
+- **The snapshot base is negotiated by a reliable message for every
+  acknowledged snapshot**; the header could carry it.
+
+Decisions, not defects: jump pads are not predicted for the local player (as in
+Quake 4, so a pad snaps the view onto its arc at any real ping); the hit-scan
+spread seed is public since shots are predicted, which a modified client could
+use to cancel spread; lag compensation keeps no stance and does not interpolate
+between samples (off by default); one host can hold every slot (no per-address
+limit); the target follows a latency step at about 30 ms a second.
+
 ## Connection replies that fit one packet, 13 November 2026
 
 The [path MTU run](#a-1280-byte-path-mtu-13-november-2026) found that a path
@@ -919,11 +1181,14 @@ LAN discovery across machines and on Linux and macOS, real multi-record DNS,
 and running the retail client binary (its challenge was reproduced instead). The server does not adapt its rate to a congested link
 on its own: a player whose connection is slower than the match needs has to
 lower `net_clientMaxRate`. Whether to adapt automatically is a design decision.
-Over IPv4, a path that drops IP fragments still cannot carry a match: large
-messages travel in 1,300-byte channel fragments
-([connection replies](#connection-replies-that-fit-one-packet-13-november-2026)).
+Since [protocol 2.42](#network-protocol-242-15-november-2026) channel
+fragments fit a 1,280-byte path on IPv4 as well, but no run has crossed a real
+NAT64 or fragment-dropping IPv4 path.
 Simulated conditions do not model route changes, cross-traffic sharing a
 bottleneck, or asymmetric links (the rate applies both ways).
+The [netcode audit](#netcode-audit-14-november-2026) lists the findings that
+needed a change to the wire format; protocol 2.42 makes all of them but the
+snapshot base in the header.
 
 ## The firing player's own shots under prediction, 12 November 2026
 
@@ -1159,17 +1424,496 @@ Report SHA-256s: `evidence-loopback`
   client's raise for it came 160 ms late. It landed in the gaps while the
   connection started, with the knockback clock run out. Late means the client
   fires late, never shots the server does not fire.
-- **Open: aim after a join under latency.** In two of four runs at 80 ms ±20,
-  the server's aim drifted from the client's about a second into the burst
-  after the rejoin. In `r9-impaired-diag` it drifted 119°, with the server's
-  fire four frames behind, and snapshots had been lost there. In
-  `final-impaired` it drifted 56° over two shots, which still fell on the same
-  frames. `r10-impaired-diag` and `evidence-impaired` were clean, and no
-  respawn burst drifted. The weapon raise matched in every run, so the cause
-  lies elsewhere. A likely place is the view angles the server sets on its
-  first think after a spawn (`SetViewAngles( spawnAngles )` from whatever
-  command it has then). The harness reports the rejoin's directions under
-  simulated latency and holds them only without it.
+- **Aim after a join under latency (fixed the same day).** In two of four runs
+  at 80 ms ±20, the server's aim drifted from the client's about a second into
+  the burst after the rejoin: 119° in `r9-impaired-diag`, with the server's
+  fire four frames behind, and 56° over two shots in `final-impaired`. The
+  weapon raise matched in every run. The cause was not the join or the spawn
+  angles but the client's frame stalling at its first hit on a bot
+  ([the server's aim after a client stall](#the-servers-aim-after-a-client-stall-13-november-2026)).
+
+## The server's aim after a client stall, 13 November 2026
+
+The server's copy of a client's aim no longer drifts from the client's after
+the client's frame stalls. Two defects caused the drift seen after a join from
+spectating. The first stalled the frame; the second, in the client's
+prediction controller, made a stall worse, and enough stalls wedged the client
+for good.
+
+**The drift was a stall, not the join.** In both drifting runs
+(`r9-impaired-diag`, `final-impaired`) the burst hit a bot, and the client drew
+the session's first damage number then. The two clean runs hit nothing. Only
+the yaw drifted: the shots matched the server's in pitch exactly, and the
+server's yaw stood still while the client turned. That is the server repeating
+an old command. A client sends no commands while its frame stalls, so the
+server duplicated the last one it had. After `MAX_USERCMD_DUPLICATION` (25)
+repeats it released the attack, and its fire restarted 64 ms behind the
+client's for the rest of the burst. The respawn run `r2-loopback` shows the
+same freeze at its first hit on a bot, on loopback. Spawn angles would leave a
+lasting offset, but here the aims matched again once the stall ended.
+
+**What stalled.** Every retained HUD builds its view from
+`guis/hud/artwork.rui`, 8.4 MB of vector art: each stock HUD GUI, and each
+source the game draws itself (`native/crosshair`, `native/hit-marker`,
+`native/damage-numbers`). Each one read and parsed the file again on its first
+draw. Timed in a diagnostic build, the parse took 145-155 ms and the view
+45-50 ms, so a first draw cost about 200 ms. The first damage number of a match
+drew its first frame mid-fight.
+
+- `idRetainedHud` now keeps one catalog per level: the artwork's parse and the
+  coverage registry. A level load (`idRetainedHud::Precache`) drops the last
+  level's catalog and queues the artwork's parse on a worker. The first HUD
+  takes that parse, and every later HUD builds its view from it. A failure is
+  kept too, so each HUD reports it without reading the files again.
+- The local player builds its crosshair, hit marker and damage number views as
+  it spawns (`idPlayer::PrecacheHudPresentation`, through the new
+  `idUserInterfaceManager::PrecacheHudPrimitives`), only for those its
+  settings show. It does this in both games. The views last until the next
+  level load, through respawns and spectating.
+- `RETAINED_HUD_LOADED <source>` logs each view built, and a developer line
+  gives its time and whether it took the worker's parse or shared it.
+
+In the runs below the views loaded only at the join: the crosshair in 94-101 ms
+(taking the worker's parse), the damage numbers in 48-60 ms and the cursor in
+41-91 ms (sharing it). None loaded during a burst. The first damage number
+drew without loading.
+
+**A stall could wedge the client.** In a diagnostic run, two deliberate
+350 ms stalls (`com_presentationStallProbe`) in the machinegun sweep stopped
+the server firing for the rest of the run (`base-imp1`). `net_verbose 2` showed
+the controller pinned: `clientPrediction` and `clientPredictTime` at 1000,
+`gameTimeResidual` near -980, and every command arriving about 148 ms late.
+The client predicts frames while `gameTimeResidual + clientPredictTime` covers
+the next one. Only the sum matters, and predicting leaves the residual near
+`-clientPredictTime`. A stalled frame gets at most 100 ms
+(`idAsyncClient::UpdateTime( 100 )`), and resyncs move `gameTime`, so the
+catch-up kept each such step as an offset. Every hitch over 100 ms under
+latency left `clientPredictTime` that much higher. Once its clamp held it at
+`net_clientMaxPrediction`, the client could not run ahead of the server again.
+The residual now joins the catch-up at each snapshot, so `clientPredictTime`
+holds only the time the client still owes. Frame generation is unchanged:
+the sum is the same, and only the clamp can no longer be reached by drift.
+
+`mp_client_prediction_state.py` adds a loop with a client stall. The client's
+frame stalls 350 ms nine times at 0 ms and at 80 ms ±20, and 500 ms four times
+at 150 ms ±20. The loop models the 100 ms clamp, the snapshots read in one go
+after a stall, and the channel dropping reordered snapshots. A few seconds
+after the last hitch, every command must reach the server in time. The old
+controller fails both latency cases with 625 late frames of 625 and its
+catch-up at 1000. Two new controls (six in all) restore it and drop the
+residual's reset. The same model with random long frames under 100 ms gives
+identical late counts for both controllers, so steady-state margins are
+unchanged.
+
+**The harness.** `mp_firing_view_capture.py` holds every matched direction,
+the rejoin's included, with or without simulated latency. It gained a hitch
+step before the respawn: the shooter's frame stalls 350 ms once a second,
+nine times, then settles for three seconds. A frame-work trace counts the
+stalls. The respawn and rejoin bursts after it must still fall on the server's
+frames. A retained HUD view built inside a burst fails the run. Against the
+build before the fix (`control-old-imp`), every step before the hitches passed
+and neither later burst got a single server shot.
+
+`ui_hud_catalog_state.py` executes, spliced from production, the catalog,
+`idRetainedHud::Prepare`, the manager's precache and both games'
+`PrecacheHudPresentation` against a fake file system, worker and view
+builder. It checks one parse per level for every HUD, from a worker when there
+is one. A new level reads the artwork again while a kept view keeps its
+parse. Failures and mod-owned HUDs are covered, as is the 16-HUD cap and each
+game's sources. Its 20 single-reversal controls fail, the first restoring
+every HUD's own parse.
+
+The runs below used one staged build (`game-mp_x64.dll` SHA-256
+`11d4aed2373497ba34bdd5e7e5da28a454539922819efe2dd88a3d89dae83dd5`,
+`openQ4-client_x64.exe`
+`3fcb6e782f4b87eb2f9362335893b7a881a6ba3941faa088036e6f8122b886ce`) on OpenGL
+with `--predict-hitscan 1`. Their logs, reports and traces, and those of
+`base-imp1` and `control-old-imp`, are under `.tmp/mp07-aim/`; the captures
+were not kept.
+
+| Run | Server shots, same frame | Rejoin burst | Respawn burst | Hitches seen | Status |
+| --- | --- | --- | --- | --- | --- |
+| `fix-imp1`, 80 ms ±20, enhanced | 141 of 141 | 23 of 23, 0.0° | 31 of 31; last shot 11.5° | 9 | fail |
+| `fix-imp2`, 80 ms ±20, enhanced | 139 of 139 | 23 of 23, 0.0° | 30 of 30, 0.0° | 9 | pass |
+| `fix-imp3`, 80 ms ±20, enhanced | 134 of 155 | 24 of 24, 0.0° | 8 of 29: weapon caught up | 8 | fail |
+| `fix-imp4`, 80 ms ±20, enhanced | 137 of 137 | 23 of 23, 0.0° | 29 of 29, 0.0° | 9 | fail |
+| `fix-loop1`, loopback | 136 of 136 | 22 of 22, 0.0° | 29 of 29, 0.0° | 9 | pass |
+
+Report SHA-256s: `fix-imp1` `170e8ce6…`, `fix-imp2` `c0cbf03c…`, `fix-imp3`
+`f1a5e082…`, `fix-imp4` `b0bda8c4…`, `fix-loop1` `15d89b72…`.
+
+Every rejoin burst fell on the server's frames with the server's directions,
+and the client recovered from every hitch step. The three failures are older
+than this fix and remain open under MP-07:
+
+- **A respawn after a missed snapshot catches the weapon up** (`fix-imp3`).
+  Under 80 ms ±20 jitter reorders snapshots now and then, and the channel drops
+  the older one. The respawn snapshot followed such a gap (`hitch=1`), and the
+  weapon for a new life catches up only across a gap, by design. The burst then
+  ran out of step with the server's. Fixed the same day:
+  [a respawn read across a dropped snapshot](#a-respawn-read-across-a-dropped-snapshot-13-november-2026).
+- **A long client frame can still make one command late** (`fix-imp1`, one
+  shot at the end of the respawn burst; `fix-imp4`, two shots in the
+  machinegun sweep, before the hitch step). Nothing was loading. The
+  controller sets its lead from the typical arrival time of the client's
+  commands. A frame tens of milliseconds longer than usual can push a command
+  past its frame, and the server repeats the last one. The model above shows
+  the same late counts before and after this fix. Fixed in
+  [the next record](#commands-on-time-through-long-client-frames-13-november-2026).
+
+The earlier respawn record's runs saw neither in four impaired runs, but
+three of those four failed elsewhere. Simulated latency does not give this
+harness a dependable pass yet; loopback does.
+
+## A respawn read across a dropped snapshot, 13 November 2026
+
+A client now raises its weapon for a new life with the server's when it reads
+the respawn across a dropped snapshot, as simulated jitter makes it do now and
+then. Before, a respawn read across any missed snapshot (`hitch=1`) caught
+the weapon straight up to ready while the server's was still raising. In
+`fix-imp3` only 8 of 29 server shots around the respawn fell on predicted
+frames, and the client predicted 26 shots after the respawn that the server
+never fired.
+
+**Why snapshots go missing under jitter.** `net_forceJitter 20` delays each
+datagram by a further 0-20 ms. The delay line gives every datagram read from
+the socket in one go the same offer time, and in foreground play a client
+drains its socket once a frame. Snapshots arrive 33 ms apart, so a client frame
+long enough to collect two of them gives the jitter roughly even odds of
+swapping them. The channel then discards the late one (`out of order
+packet`), and the next snapshot reads as a state hitch.
+`mp_firing_view_capture.py` now logs every loss on the shooter
+(`net_channelShowDrop 1`) and the delay line's counts (`netImpairment`). In
+the runs below, all at 80 ms ±20:
+
+| Run | Play | Losses in play | Per minute | Snapshots read after one | Hitch step | Connect and join |
+| --- | --- | --- | --- | --- | --- | --- |
+| `probe-imp2` | 70 s | 19, all single | 16 | 0.9% | 18, longest 9 | 17, longest 6 |
+| `probe-imp3` | 70 s | 15, all single | 13 | 0.7% | 19, longest 10 | 19, longest 6 |
+| `probe-imp4` | 70 s | 14, all single | 12 | 0.7% | 15, longest 11 | 19, longest 6 |
+| `nat-imp1` | 69 s | 12, all single | 10 | 0.6% | 18, longest 11 | 21, longest 6 |
+| `nat-imp2` | 69 s | 9, all single | 8 | 0.4% | 18, longest 10 | 18, longest 6 |
+| `control-imp1` | 70 s | 7, all single | 6 | 0.3% | 14, longest 9 | 18, longest 6 |
+| `v1-imp1`, other sessions building and capturing | 71 s | 35, 33 single | 30 | 1.7% | 19, longest 8 | 26, longest 10 |
+| `probe-imp1`, machine under load | 78 s | 223, 150 single | 172 | 9.6% | 50, longest 14 | 83, longest 38 |
+
+"Play" is the measured steps without the hitch step. On a quiet machine every
+loss in play was a single packet, 6-16 a minute: 0.3-0.9% of snapshots are
+read across one. The respawn snapshot or the one after it (both mattered,
+below) follows one about one or two times in a hundred. Anything that
+lengthens the client's frames makes that more likely: with other sessions
+building and capturing it was 1.7%, and on a busy machine nearly one
+snapshot in ten. Of the nine judged lives in the four earlier impaired runs
+(`fix-imp1` to `fix-imp4`), one was read across a drop: `fix-imp3`'s respawn.
+Each of the hitch step's 350 ms stalls collects about a dozen packets at once,
+and the step lost up to eleven in a row. The connect and join lose several in a row too, while the
+level loads.
+
+**The fix** (`src/mpgame/Player.cpp`):
+
+- The spawn's knockback places the server's raise across a hitch too, when it
+  must still be the spawn's clock. The spawn fell after the last snapshot read
+  for the player, and `SetKnockBack` refuses a knockback while another runs.
+  So if that snapshot is at most 96 ms old (`spawnClockSpan`: the frames the
+  100 ms knockback lasts) and the knockback reads as the clock, it is the
+  spawn's. One dropped snapshot always falls inside that span: two snapshot
+  intervals are 64-96 ms. A longer loss, a knockback that does not read as the
+  clock, or a snapshot without the server's weapon still catches up, and so
+  does a snapshot older than the last one read (a demo seeking back). The
+  player records the game time of each snapshot it reads
+  (`lastSnapshotTime`), which `Init()` leaves alone.
+- The respawn's `Init()` clears `idealWeapon`, so the next snapshot names the
+  weapon again. Read across a dropped snapshot, that change asked for a
+  catch-up as if it were a weapon swap the client had missed, and the
+  catch-up beat the raise time. A weapon change read while a new life's raise
+  time still waits for its weapon no longer asks for one. This also caught the
+  weapon up when the respawn itself arrived cleanly and the snapshot after it
+  was the one dropped. The first probe run found it (`v1-probe-imp1`): the
+  respawn's raise was placed exactly, and the next snapshot caught it up.
+- The client's `MP_WEAPON respawn` and `MP_WEAPON entities` lines now give the
+  snapshots missed (`missed=`) and the game time since the last one read
+  (`age=`).
+
+**A probe that makes it certain.** Jitter puts a respawn behind a dropped
+snapshot only now and then. `net_clientSnapshotDropProbe N` (a development
+probe that requires cheats) discards every Nth snapshot before any of it is
+read, as the channel discards a late one. The next snapshot's delta comes from
+the last one the client acknowledged, as after a real loss.
+`mp_firing_view_capture.py --drop-respawn-snapshot` discards every other
+snapshot from 1.5 s to 3.8 s after the shooter's death. The respawn, and the
+snapshot after it, are then each read across one dropped snapshot, wherever
+the respawn falls. The run fails unless the respawn was read with `missed=1`.
+
+**Tests.** `MpRespawnWeaponRaiseFixture.cpp` adds the respawn read across one
+dropped snapshot over short and long intervals and at the edge of the clock's
+span. It also covers longer losses, a clock that does not read, no server
+weapon, a snapshot older than the last one read, new weapon entities across a
+drop, and a snapshot dropped right after the respawn's. The respawn's sequence
+latch through `Init()` is checked directly: the snapshot after a respawn must
+not read as a hitch. `mp_predicted_hitscan_state.py` now fails 42
+single-reversal controls. The new ones restore the old rule (any hitch catches
+up), let the clock span any loss or read an older snapshot, move its span a
+frame either way, read the clock without the server's weapon, keep a weapon
+change's catch-up for new entities across a drop, and drop the raise-time test
+from the weapon-change block.
+
+The runs used one staged build (`game-mp_x64.dll` SHA-256
+`d6472846dd19c9222135070f43cdad3ef0469ea82aac7f6df01bad1ee13fcc87`,
+`openQ4-client_x64.exe`
+`847963db91333507fad1602ca5a3cf8368c6b1ae1dddf64b30e43ac1377225ff`) on OpenGL
+with `--enhanced --predict-hitscan 1` at 80 ms ±20. The control swapped in a
+game module built with the old rule restored in `Player.cpp` (any hitch
+catches up, and so does a weapon change across one); its SHA-256 is
+`63198ccc12a1140ae98ef109174b6d2e65f53b88c15148949efa9d51adc0922f`.
+
+| Run | Respawn read | New life's raise | Respawn burst, same frame | Rejoin burst | All server shots | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `probe-imp2` | 1 dropped, 64 ms | 91312-92021, both sides | 33 of 33, 0.0° | 22 of 22, 0.0° | 139 of 139 | pass |
+| `probe-imp3` | 1 dropped, 80 ms | 89616-90325, both sides | 33 of 33, 0.0° | 22 of 22, 0.0° | 139 of 139 | pass |
+| `probe-imp4` | 1 dropped, 64 ms | 89136-89845, both sides | 34 of 34, 0.0° | 22 of 22, 0.0° | 140 of 140 | pass |
+| `nat-imp1` | clean, 48 ms | 89136-89845, both sides | 29 of 29, 0.0° | 22 of 22, 0.0° | 136 of 136 | pass |
+| `nat-imp2` | clean, 32 ms | 89040-89749, both sides | 29 of 29, 0.0° | 22 of 22, 0.0° | 135 of 135 | pass |
+| `probe-imp1`, machine under load | 1 dropped, 80 ms | 140368-141077, both sides | 30 of 41: stale commands | 11 of 22: stale commands | 129 of 151 | fail |
+| `control-imp1`, old rule | 1 dropped, 64 ms | caught up; server 88992-89701 | 9 of 34; 26 shots never fired | 22 of 22, 0.0° | 115 of 140 | fail |
+
+Report SHA-256s: `probe-imp2` `d2c3d98b…`, `probe-imp3` `3490b19a…`,
+`probe-imp4` `89fefaac…`, `nat-imp1` `0f0054c4…`, `nat-imp2` `90528aab…`,
+`probe-imp1` `70cf7a4a…`, `control-imp1` `4491e222…`.
+
+On a quiet machine every respawn burst fell on the server's frames with the
+server's directions, whether the respawn was read across a dropped snapshot or
+not, and every new life's raise matched the server's frame for frame. The
+control, with the old rule and the same probe, fails as `fix-imp3` did. The
+loaded run raised its weapon exactly too. Its misses in both bursts are stale
+commands: the server's yaw stood still while the pitch matched, and after 25
+repeats its fire fell out of phase. That is the long client frame problem,
+still open under MP-07, made worse by a machine that also ran another
+session's renderer captures (356 channel losses, runs of up to nine).
+
+Two runs on the first build (`v1-*`) came before the weapon-change fix. In
+`v1-probe-imp1` the respawn's raise was placed exactly across the dropped
+snapshot, and the next snapshot, also read across one, caught it up (8 of 33
+on the frame). In `v1-imp1`, without the probe, the respawn arrived cleanly
+and its burst matched (30 of 30), but one shot had a stale yaw (26.8°).
+
+Logs and reports, for these runs and the `v1-*` ones, are under
+`.tmp/mp07-reorder/` in the main checkout; the captures were not kept.
+
+## Commands on time through long client frames, 13 November 2026
+
+A client frame much longer than usual no longer makes the server repeat the
+client's previous command. Two defects were behind the late commands left
+open above. The controller's target covered only short frames, and a long
+frame's burst of packets could lose commands outright.
+
+**Why a long frame made commands late.** The client makes its commands in
+`idAsyncClient::RunFrame`, once per presented frame, so a frame of N ms holds
+back the commands that fell due during it by up to N. The controller steps
+`clientPrediction` one millisecond per snapshot to keep the median of the
+server's `aheadOfServer` report at `net_clientPrediction`, one tic by
+default. That median covers a frame of about two tics: the target itself,
+plus the tic the median already spans. A longer frame sent its commands after
+the server had run their frames, and the server repeated the last command it
+had. In the failing runs `fix-imp1` and `fix-imp4` the stale server shots sat
+3-6 frames behind the client's aim. In the model a client running steadily
+below 30 fps loses commands all the time: about 25 a minute at 33 ms frames on
+loopback, 69 at 50 ms.
+
+**Measured against the tail.** `mp_client_prediction_state.py` now runs the
+production controller, `PredictionMargin.h` and the per-packet command count
+in a closed loop with long client frames. One long frame comes every one to
+three seconds over 80 ms ±20, with the link reordering bursts. Late commands
+per long frame, with the median target alone and with the margin, and the mean
+time a command waits at the server:
+
+| Client frame | Target alone | With margin | Wait, target alone | Wait, with margin |
+| --- | --- | --- | --- | --- |
+| 21-31 ms | 0.00 | 0.00 | 31-32 ms | 31-32 ms |
+| 36 ms | 0.04 | 0.00 | 31 ms | 47 ms |
+| 46 ms | 0.07 | 0.00 | 32 ms | 47 ms |
+| 56 ms | 0.72 | 0.00 | 31 ms | 62 ms |
+| 66 ms | 1.11 | 0.04 | 32 ms | 77 ms |
+| 76 ms | 1.83 | 0.03 | 32 ms | 77 ms |
+| 96 ms | 3.00 | 0.07 | 32 ms | 93 ms |
+
+The model's server samples fall on a 16 ms lattice, so any margin moves its
+wait by a whole tic (the 36 and 46 ms rows); the engine's samples do not. The
+few late commands left with the margin come from the first long frame of a
+length, before it sets the margin.
+
+**The decision: a margin from the client's own frame times.**
+`idPredictionMargin` (`src/framework/async/PredictionMargin.h`) keeps the
+longest recent client frame. The snapshot block adds its excess over the
+cover (`AsyncClient_PredictionCoverMsec`: the configured target plus one tic,
+about 33 ms at 60 Hz) to the target. When the margin grows, the target takes
+the growth at once, so the next long frame finds it in place; a shrinking
+margin is followed by the one-millisecond steps. Each frame longer than the
+cover holds its own length for 10 s of client time, then decays by 1 ms every
+250 ms, and the margin follows the longest of them (a sliding maximum over up
+to eight frames). A shorter long frame keeps only its own length. A first
+version let any long frame refresh the peak's hold, and in the first capture
+one 82 ms frame at the join then held a 49 ms margin for the whole run, while
+the 36-45 ms frames that kept it alive needed about 12 ms. A frame the 100 ms
+`UpdateTime` clamp cut is a hitch, not a tail. Covering one would hold every
+command back by most of 100 ms for the next ten seconds, so it is left alone,
+and the capture's hitch step raises no margin. `net_clientPredictionMargin 0`
+turns the margin off. The rise counts only the peak's growth: the cover
+follows the exact tic ladder (16, 17, 17 ms), and comparing margins instead
+pushed the target forward on each swing (seen in the same capture).
+
+The cost is wait at the server: while the margin lasts, every command is
+applied that much later than with the target alone. That is about 24 ms after
+56 ms frames, 44 ms after 76 ms frames and 64 ms at most (a 99 ms frame).
+A client that holds its frame rate pays nothing, and neither does a client
+at 60 fps or above whose frames stay under about 33 ms. Alternatives weighed
+in an exploratory model of the same loop:
+
+- **Tracking the worst recent `aheadOfServer` dip.** It sees network jitter as
+  well as frame tails, but the samples come every 33 ms on a 16 ms lattice. A
+  floor tight enough to catch tails held a 6-8 ms margin on clean links
+  (13 ms more wait on loopback, 16 ms at 80 ms ±20 with smooth frames). A
+  floor loose enough to cost nothing there left two to four times the late
+  commands under the same tails. A target raised from samples that show the
+  raise only a round trip later also needs windup protection. A client stall
+  was already gated on local
+  knowledge (frames at the clamp), so the client's frame time is the more
+  direct signal.
+- **A margin from frame-time variance.** A long frame every few seconds
+  barely moves the variance, so a factor large enough to cover it would
+  overprovision dense, mild jitter.
+- **Raising the target on the server's duplicated-command count.** It reacts
+  only after commands are late, and in the model it held 20-50 ms of extra
+  wait with smooth frames.
+
+Network jitter itself stays the median target's job: over a real 80 ms ±20
+link with smooth frames the model has no late commands. The simulated delay
+line releases a datagram only at the client's next socket call, which adds up
+to a frame of delay. With smooth frames it leaves about four late commands a
+minute in the model, with or without the margin.
+
+**Bursts lost commands outright.** A frame longer than a tic makes several
+commands at once, and `SendUsercmdsToServer` sends each in its own packet,
+all in the same instant. A link with jitter delivers them in any order, and
+`idMsgChannel::Process` discards a packet older than the newest it has taken.
+Each packet carried only `net_clientUsercmdBackup` (5) earlier commands. So
+when a burst of more than six arrived newest first, its first commands were
+lost whatever the lead, and the server repeated the command before them. In
+the model this left 76 and 96 ms frames late even with targets of 128 ms. Each
+packet of a frame now also carries the commands that frame has already sent
+(`AsyncClient_UsercmdsPerPacket`, at most `MAX_USERCMD_PACKET_COMMANDS`, 11),
+so whichever arrives first holds the whole burst. Only frames that send more
+than one command carry more.
+
+**Diagnostics.** The server counts, per client, the frames it runs on a
+repeated command because the client's own had not come
+(`idAsyncServer::CountLateUsercmds`). `numDuplicatedUsercmds` also counts
+commands copied ahead of a frame and overwritten in time. With
+`com_showAsyncStats 1` it logs each run, with its frames and game times, and
+adds the count to its per-second line. `net_verbose 1` makes a client log
+each rise of its margin with the frame that caused it, and the `net_verbose 2`
+snapshot line includes the margin.
+
+**The fixture.** `mp_client_prediction_state.py` splices the cover, the
+per-packet count, `MAX_USERCMD_PACKET_COMMANDS` and the whole header as well
+as the snapshot block. It checks that RunFrame still feeds the margin and
+resets the burst count as the fixture's loop does. The new loops require the
+following:
+
+- long frames of 36, 56, 76 and 96 ms leave no late command once the first has
+  set the margin, at 0 ms and at 80 ms ±20, and the target jumps only when
+  the margin first grows;
+- steady 33 and 50 ms frames leave none at all;
+- after one 96 ms frame and then 40 ms frames every few seconds, the margin
+  falls from 64 ms to the 7 ms the 40 ms frames need, with none of them late;
+- random long frames of +20 to +60 ms, twice a second for two minutes, leave a
+  tenth of the late commands the target alone leaves or fewer (2 against 52 and
+  54);
+- smooth 16 and 7 ms frames get no margin and no extra wait;
+- the hitch loops raise no margin.
+
+Six new single-reversal controls (12 in all) fail. They leave the margin out
+of the target, let clamped hitches raise it, drop its hold, let a shorter
+long frame keep a longer one alive, let the rise follow the margin through
+the cover's swings, and send a burst's packets with the backup commands only.
+`async_client_frame_contract.py` stubs the new RunFrame names.
+
+**The harness.** `mp_firing_view_capture.py` sets `com_showAsyncStats 1` on
+the host, and `net_verbose 1` and `net_clientPredictionMargin` on the shooter
+(`--prediction-margin`, default 1). Its report adds three metrics.
+`late_commands` gives the runs of repeated commands, inside the measured steps
+and outside them (the join and the hitch step), and the server shots fired on
+one. Its short runs are those of at most six frames after the first shot and
+more than a second from a longer run: the late commands of long frames, since
+a stall of 100 ms or more makes the longer runs. `frame_tail` comes from
+frame-work traces of the steps before and after the hitch step.
+`prediction_margin` lists each rise and the frame behind it. They are
+reported, not gated: a wrong direction still fails the run.
+
+**Evidence.** Six impaired runs (80 ms ±20, enhanced, OpenGL,
+`--predict-hitscan 1`) used one staged build of this change
+(`openQ4-client_x64.exe`
+`7d1ba6bae96600cbf2d0b11aa36f2f2641a613de3f7b8e66abfae53738712459`,
+`game-mp_x64.dll`
+`cd147ecccb2db524e0465af277a8e61d7f12ae920b3372380fc41a03d15fd1ab`). Four had
+the margin and two did not, interleaved. Other sessions were building and
+running clients on the machine meanwhile, so the shooter's frames ran long on
+their own. The late frames from long frames are the report's short runs.
+
+| Run | Margin | Server shots on the same frame, worst direction | Late frames from long frames (runs) | Late frames in the steps | Server shots on a repeated command | Frames of 36 ms or more, longest | Highest margin | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `m1-f` | 1 | 137 of 137, 0.0° | 1 in 1 | 0 | 0 | 30, longest 69.4 ms | 64 ms | pass |
+| `m0-f` | 0 | 138 of 138, 0.0° | 7 in 6 | 0 | 0 | 63, longest 96.8 ms | 0 ms | pass |
+| `m1-g` | 1 | 135 of 135, 0.0° | 0 in 0 | 16 | 0 | 50, longest 166.2 ms | 57 ms | pass |
+| `m1-h` | 1 | 138 of 138, 0.0° | 6 in 4 | 3 | 1 | 137, longest 135.0 ms | 57 ms | pass |
+| `m0-h` | 0 | 138 of 138, 0.0° | 2 in 2 | 0 | 0 | 46, longest 146.5 ms | 0 ms | pass |
+| `m1-i` | 1 | 134 of 134, 0.0° | 0 in 0 | 0 | 0 | 36, longest 56.0 ms | 61 ms | pass |
+
+Report SHA-256s: `m1-f` `e99a230a…`, `m0-f` `f993d85e…`, `m1-g` `ec456f20…`,
+`m1-h` `3dcd60f7…`, `m0-h` `7807dd91…`, `m1-i` `d8a6f83d…`.
+
+Every run passed: each server shot fell on the client's frame with the
+client's direction. The build before this change failed two of four such runs
+on long-frame late commands (`fix-imp1`, `fix-imp4` above). With the margin,
+long frames left 7 late frames over 253 frames of 36 ms or more. Without it
+they left 9 over 109 here, and 42 over 303 counting two margin-off runs on
+the intermediate builds below. That is 0.03 late frames per long frame with
+the margin against 0.14 without. Six of the 7 came from `m1-h`, the run with the
+heaviest load, and its log places each run. Two follow the first frame of a
+new, longer length: a 77 ms frame after the 86 ms join frame had decayed, and a
+39-60-75 ms cluster. By design the margin rises only after such a frame. The
+other two follow frames past the 100 ms clamp, which the margin leaves to the
+hitch handling. Its server shot on a repeated command fell in a target step,
+where the shooter holds still, so the direction still matched. `m1-g`'s
+16 late frames in the shotgun step are one 166 ms stall. The margin-off runs
+passed too: none of their late frames fell on a fired frame. Both modes carry
+the burst fix, so a handful of runs cannot separate the two changes by pass
+rate. The late-frame counts and the fixture do.
+
+Five earlier runs used intermediate builds. Their margin-off path is the final
+one, because the tracker is cleared every frame. `m1-a` (`95053be3…`), `m1-b`
+(`9e0a2eb7…`) and `m1-d` (`83522c27…`) had the margin and passed. `m1-a` and
+`m1-b` showed the two corrections above: the rise repeated with the cover's
+swings (549 rises), and a join frame held its margin for the whole run. Margin
+off, `m0-b` (`899b8722…`) passed with 2 late frames from long frames over 53
+long frames. `m0-d` (`db8cc846…`) ran while this worktree was compiling. It
+had 141 long frames, which left 31 late frames in 21 runs, and it failed: its
+respawn snapshot followed a dropped one, so the weapon caught up and the
+burst ran out of step (142 of 158 shots on the same frame, every direction
+exact). That is the open respawn defect, not a late command. The logs,
+reports and frame-work traces are under `.tmp/mp07-tail/` in the main
+checkout; the captures were not kept.
+
+`mp_client_prediction_state.py` passes under clang on Windows and under g++
+with `MP_MATCH_TEST_SANITIZERS=1` in WSL (the Windows clang has no ASan
+runtime on its path). `async_client_frame_contract.py` passes with both
+compilers. The 26 other contracts that read the async sources pass, as do
+`repository_path_portability.py`, `docs_link_integrity.py` and the 57 static
+tests that read the four documents changed here.
+
+Still open under MP-07: a respawn snapshot after a dropped one still catches
+the new weapon up (above). The simulated delay line's own release delay
+leaves about four late commands a minute with smooth frames, with or without
+the margin. Network-jitter tails on real links stay with the median target.
 
 ## Remote weapon play and live spectator follows, 5 November 2026
 

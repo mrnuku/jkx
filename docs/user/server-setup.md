@@ -1,22 +1,52 @@
 # Server setup guide
 
-> This guide matches openQ4 0.14.1. Anything added since is marked **Not in 0.14.1**. See [release status](release-status.md) for what each download includes.
+> This guide matches openQ4 0.15.0. Anything new in 0.15.0 is marked **New in 0.15.0**. See [release status](release-status.md) for what each download includes.
+
+> Part of the [multiplayer guide](multiplayer.md), which covers joining, game types and match rules and lists every multiplayer guide.
 
 This guide is for anyone hosting openQ4 multiplayer games, either from the
 game's menus while you play or as a dedicated server that runs on its own.
 Multiplayer is **experimental**: expect rough edges and changes between
 versions.
 
-Everyone on a server must run openQ4, and the same version as the server.
-Retail Quake 4 1.4.2 clients and servers (network protocol 2.85) cannot join
-openQ4 games, and openQ4 cannot join theirs; openQ4 refuses them with an
-explanation instead of leaving anyone waiting. See
-[Retail Quake 4 clients and servers](server-security.md#retail-quake-4-clients-and-servers).
+Everyone on a server must run openQ4, and the same version as the server;
+retail Quake 4 clients cannot join. See
+[Before you play](multiplayer.md#before-you-play) in the multiplayer guide,
+which also covers joining, game types and what players can do in a match.
 
 ## Hosting from the game
 
 Open **Multiplayer → Create Server** to host a listen server: you play on it
-while it serves the other players.
+while it serves the other players. Pick a map on the left; the settings on the
+right are in four tabs (switch with Q and E, or a controller's shoulder
+buttons). Before the 20 November 2026 development build the page showed a few
+of them and kept the rest behind **Advanced Server Options**.
+
+- **Match** starts with the **Gametype**, then its limits, **Max Players** and
+  **Min Players**, **Fill With Bots** and **Bot Skill** (see [Bots](#bots)),
+  **Warmup**, **Ready Up**, and what follows a match: **Map Rotation**
+  (**Same Map**, **In Order**, **Shuffled** or your **Map Cycle Script**) and
+  **Map Requests**, which lets players queue a map with `mymap`. See
+  [Maps, rotation and the map queue](#maps-rotation-and-the-map-queue). **New in 0.15.0**
+- **Rules** holds how the match plays: the **Ruleset** and its grappling hook,
+  the team settings (**Auto Balance**, **Shuffle Teams**, **Team Damage** and
+  **Timeouts per Team**, which dim outside team modes), **Weapon Stay**,
+  **Buying**, the **Overtime Period (Seconds)**, the **Mercy Lead**, **Item
+  Timers** (who sees respawn timers), **Highlight Limit** and **Allow Forced
+  Models** (what players may show each other), **Allow Spectators** and the
+  **Spectator Lock**. **New in 0.15.0**
+- **Modifiers** (**New in 0.15.0**) changes how any game type plays:
+  a **Preset**, **Instagib**, **Quad Hog**, **Vampiric Damage**, **Weapons
+  Frenzy**, a **Weapon Arena**, the **Powerups** switch, weapon respawn and
+  the self-damage, knockback and fall-damage scales. See
+  [Modifiers and presets](#modifiers-and-presets).
+- **Server** holds the server's name, who can join and how it runs, below.
+- **Buying** (**New in 0.15.0**), on the **Rules** tab, replaces the weapon,
+  armour and ammunition pickups with a buy menu: **Off**, **Quake 4**'s rules or
+  **The Awakening**'s, with its prices, weapon mods and FC Armor Regen. See
+  [Buying in multiplayer](buying.md).
+
+On the **Server** tab:
 
 - **Server Type** decides who can join. **Internet** lists the server on the
   master servers and accepts players from anywhere; **LAN** keeps it off the
@@ -26,18 +56,14 @@ while it serves the other players.
   takes its place. Type server commands there, such as `spawnServer mp/q4dm2`,
   `kick` and `quit`, and close the window to stop the server. To play on it
   from the same computer, start openQ4 again and join from the server browser.
-- **Advanced Server Options** holds the match rules and bots. In the new
-  interface its **Match** tab has **Fill With Bots**, **Bot Skill** and
-  **Shuffle Teams**, and its **Rules** tab has **Instagib**, **Overtime**,
-  **Mercy Lead** and **Round Limit**. See [Bots](#bots) and [Instagib](#instagib).
-- **Buying** (**Not in 0.14.1**), on the **Rules** tab, replaces the weapon,
-  armour and ammunition pickups with a buy menu: **Off**, **Quake 4**'s rules or
-  **The Awakening**'s, with its prices, weapon mods and FC Armor Regen. See
-  [Buying in multiplayer](buying.md).
+- **Idle Timeout** (**New in 0.15.0**) moves a player who sends no input for
+  one, two, five or ten minutes to the spectators (`g_inactivity`).
+- The passwords, **Allow Voting**, **Voice Chat**, **Pure Server**, **Max
+  Rate** and **View Local Server Ban List** are here too.
 
 ## Instagib
 
-**Not in 0.14.1.** Instagib works with any game type: Deathmatch, Team Deathmatch, Capture the
+**New in 0.15.0.** Instagib works with any game type: Deathmatch, Team Deathmatch, Capture the
 Flag, Duel, Clan Arena, Freeze Tag and the rest, and with the
 [Classic ruleset](classic-ruleset.md).
 
@@ -52,11 +78,103 @@ Flag, Duel, Clan Arena, Freeze Tag and the rest, and with the
 - Buying is off, and team damage still follows the server's **Team Damage**
   setting.
 
-Turn it on with **Instagib** on the **Rules** tab of **Advanced Server
-Options**, or with `si_instagib 1` on a dedicated server. The match name shows
+Turn it on with **Instagib** on Create Server's **Modifiers** tab, or with `si_instagib 1` on a dedicated server. The match name shows
 it, for example "Instagib Deathmatch". If you change `si_instagib` during a
 match, it takes effect at the next map or restart. Run `rescanSI` to restart
 the match with the new setting straight away.
+
+## Modifiers and presets
+
+**New in 0.15.0.** A modifier changes the rules of whatever game type you are
+playing. Turn them on from Create Server's **Modifiers** tab, with the
+settings below, or with the `modifier` command on a
+running server. The match name shows what is on, for example "Quad Hog
+Deathmatch" or "Deathmatch (Rocket Launcher)", and so do the server browser
+and its details card.
+
+| Modifier | Setting | How it plays |
+|---|---|---|
+| [Instagib](#instagib) | `si_instagib 1` | Railguns only, and one hit kills |
+| Quad Hog | `si_quadHog 1` | Deathmatch only. One Quad Damage is in play. Whoever takes it is the Quad Hog and keeps it until they die; it then lies where they fell. Only the hog's frags, and the frag on the hog, score. A quad nobody reaches for 20 seconds moves somewhere else. The map's other powerups don't spawn |
+| Vampiric Damage | `si_vampiric 1` | Hurting an enemy heals you by half the health you took, up to 200 (100 under the Classic ruleset). The map's health pickups don't spawn, so damage is the only way to heal. `g_vampiricPercent` changes the share |
+| Weapons Frenzy | `si_weaponsFrenzy 1` | Weapons and ammo come back in a quarter of their usual time, and the ammo you carry regenerates |
+| Weapon Arena | `si_weaponArena <weapon>` | Everyone carries that one weapon, with ammo that never runs out, and the gauntlet. Weapon and ammo pickups don't spawn; health, armour and powerups stay. The weapons are `machinegun`, `shotgun`, `hyperblaster`, `grenadelauncher`, `nailgun`, `rocketlauncher`, `railgun`, `lightninggun`, `dmg` and `napalmgun`; `none` turns it off |
+
+Some combinations cannot both mean something, and the server settles them
+the same way every time:
+
+- Instagib switches off the weapon arena, Quad Hog, Vampiric Damage and
+  Weapons Frenzy.
+- Quad Hog only applies in Deathmatch.
+- Weapons Frenzy stands aside for a weapon arena and for Clan Arena, where
+  nobody picks weapons up.
+- Buying is off under Instagib and in a weapon arena.
+
+These settings adjust the match without being modifiers of their own:
+
+| Setting | What it does |
+|---|---|
+| `si_powerups` | `0` removes the map's powerups (**Powerups**). Arena CTF keeps its runes |
+| `si_selfDamage` | Damage your own weapons do to you, as a percentage: `100` is normal, `0` makes rocket jumps free (**Self Damage**) |
+| `si_knockback` | How hard hits push players, as a percentage (**Knockback**) |
+| `si_fallDamage` | Falling damage, as a percentage; `0` turns it off (**Fall Damage**) |
+| `si_weaponRespawn` | Seconds before a picked-up weapon comes back; `0` keeps each weapon's own time (**Weapon Respawn**) |
+
+The modifiers and `si_powerups` change which pickups are on the map, so a
+change restarts the match. The `modifier` and `weaponArena` commands do that
+at once; after setting one directly, such as `si_quadHog 1`, run `rescanSI`.
+The percentages and the weapon respawn time need no restart: they apply from
+the next map, restart or `rescanSI`.
+
+### Presets
+
+A preset sets a game type, the ruleset, modifiers and limits together. Pick
+one with **Preset** on the **Modifiers** tab, or on a running or dedicated
+server with `preset <name>`, which applies it and restarts the match.
+`listPresets` shows them all.
+
+| Preset | What it sets |
+|---|---|
+| `standard` | Quake 4's rules: every modifier off and every percentage at 100 |
+| `instagib` | Instagib over the current game type |
+| `quadhog` | Deathmatch with Quad Hog |
+| `vampiric` | Vampiric Damage over the current game type |
+| `frenzy` | Weapons Frenzy over the current game type |
+| `rocketarena` | Rocket launchers only, no self or fall damage, no powerups |
+| `railarena` | Railguns only with normal damage, no powerups |
+| `nadefest` | Grenade launchers only, half self damage |
+| `classic` | The [Classic ruleset](classic-ruleset.md) over the current game type |
+| `instactf` | Capture the Flag with Instagib, first to 8 captures |
+| `classicctf` | Capture the Flag under the Classic ruleset with the grappling hook, first to 8 captures |
+
+Every preset starts from `standard`, so choosing one clears whatever the last
+one set. `si_preset` shows the preset in force. If you then change one of its
+settings by hand, the server clears `si_preset` at the next map or restart and
+the menu shows **Custom**; changing a limit such as the frag limit does not.
+
+To add your own, put a text file in a `presets` folder inside `baseoq4`, for
+example `baseoq4/presets/friday.cfg`:
+
+```
+// Friday night
+si_gameType "Team DM"
+si_vampiric 1
+si_weaponArena lightninggun
+si_fragLimit 60
+```
+
+Then run `preset friday`. The file name is the preset's name: lower-case
+letters, digits, `-` and `_`. A preset file is read as a list of settings and
+is never run as a script. It may set the game type, the ruleset and grappling
+hook, the modifiers and settings on this page, the limits (`si_fragLimit`,
+`si_timeLimit`, `si_captureLimit`, `si_roundLimit`, `si_roundTimeLimit`,
+`si_scoreLimit`, `si_tourneyLimit`, `si_controlTime`, `si_overtime`,
+`si_mercyLimit`) and `si_teamDamage`, `si_weaponStay`, `si_warmupWeapons`,
+`si_isBuyingEnabled` and `si_buyingRules`. A line that names anything else
+makes the server refuse the whole preset and change nothing.
+
+Presets and the `modifier` command are refused during a
+[managed competitive match](competitive-matches.md), which owns its rules.
 
 ## Running a dedicated server
 
@@ -179,19 +297,9 @@ below. openQ4 does not route games through a proxy: the legacy `net_socks*` CVar
 
 Players on your local network use the server's local address; internet
 players use your public address or a host name. Add the port when the server
-is not on `28004`. Without a port, `28004` is used, and `:0` means the same.
-
-```text
-connect 192.168.1.50:28004
-connect play.example.net:28004
-connect [2001:db8::1]:28004
-connect [fe80::1%12]:28004
-```
-
-Put an IPv6 address in square brackets when a port follows it. A local
-`fe80::` address also needs its interface number after `%`. A host name with
-both IPv4 and IPv6 addresses connects over IPv4; use the bracketed IPv6
-address to force IPv6.
+is not on `28004`. Put an IPv6 address in square brackets when a port follows
+it, for example `connect [2001:db8::1]:28004`. Every address form is under
+[Connect by address](multiplayer-networking.md#connect-by-address).
 
 ## Server settings
 
@@ -208,15 +316,177 @@ address to force IPv6.
 | `si_roundLimit` | Rounds a team must win in a round-based match (**Round Limit**) |
 | `si_mercyLimit` | End a team match early once one team leads by this many points; `0` turns it off (**Mercy Lead**) |
 | `si_overtime` | Length of each overtime period in seconds; `0` uses Quake 4's sudden death (**Overtime**) |
-| `si_ruleset` | `1` plays the [Classic ruleset](classic-ruleset.md), inspired by Quake 2; `0` is Quake 4's (**Ruleset**). It takes effect when the map next loads or restarts (`serverMapRestart`). **Not in 0.14.1** |
-| `si_classicGrapple` | Under the Classic ruleset, where the grappling hook works: `0` nowhere, `1` flag modes (default), `2` every mode (**Grappling Hook**). **Not in 0.14.1** |
+| `si_ruleset` | `1` plays the [Classic ruleset](classic-ruleset.md), inspired by Quake 2; `0` is Quake 4's (**Ruleset**). It takes effect when the map next loads or restarts (`serverMapRestart`). **New in 0.15.0** |
+| `si_classicGrapple` | Under the Classic ruleset, where the grappling hook works: `0` nowhere, `1` flag modes (default), `2` every mode (**Grappling Hook**). **New in 0.15.0** |
 | `si_warmup` | Whether matches start with a warmup |
-| `si_isBuyingEnabled`, `si_buyingRules` | Buying on (`1`) and its rules: `0` Quake 4, `1` The Awakening (**Not in 0.14.1**; see [Buying](buying.md)) |
-| `si_instagib` | `1` plays any game type as [Instagib](#instagib): railguns only, and one hit kills (**Not in 0.14.1**) |
+| `si_isBuyingEnabled`, `si_buyingRules` | Buying on (`1`) and its rules: `0` Quake 4, `1` The Awakening (**New in 0.15.0**; see [Buying](buying.md)) |
+| `si_instagib` | `1` plays any game type as [Instagib](#instagib): railguns only, and one hit kills (**New in 0.15.0**) |
+| `si_quadHog`, `si_vampiric`, `si_weaponsFrenzy`, `si_weaponArena`, `si_powerups` | The other [modifiers](#modifiers-and-presets) (**New in 0.15.0**) |
+| `si_selfDamage`, `si_knockback`, `si_fallDamage`, `si_weaponRespawn` | Damage and push percentages and the weapon respawn time; see [Modifiers and presets](#modifiers-and-presets) (**New in 0.15.0**) |
+| `si_preset` | The [preset](#presets) in force, set by the `preset` command (**New in 0.15.0**) |
 | `si_usePass`, `g_password` | `si_usePass 1` admits only players who give the password set in `g_password` |
-| `g_mapCycle` | Map cycle script |
+| `si_mapCycle` | The rotation's maps, in order, separated by semicolons; see [Maps, rotation and the map queue](#maps-rotation-and-the-map-queue) |
+| `g_mapRotation` | What follows a match: `0` the same map, `1` the rotation (default), `2` a shuffled rotation, `3` the `g_mapCycle` script (**New in 0.15.0**) |
+| `g_mapQueue` | `1` lets players queue maps with `mymap` (default); `0` turns the queue off (**New in 0.15.0**) |
+| `g_mapPick` | `1` offers three maps to pick from when a match ends (**New in 0.15.0**) |
+| `g_mapDatabase` | The file that adjusts the map database, `mapdb.txt` by default (**New in 0.15.0**) |
+| `g_mapCycle` | Map cycle script. In 0.14.1 it runs whenever `si_mapCycle` is empty; from 0.15.0 only with `g_mapRotation 3` |
+| `si_allowVoting`, `si_voteFlags` | `si_allowVoting 1` lets players call votes; `si_voteFlags` is a bit mask of the votes you forbid (type `si_voteFlags` for the bits) |
+| `g_votePercent` | Percentage of the players eligible when a vote starts that must vote yes for it to pass (default 51, a plain majority). **New in 0.15.0** |
+| `g_voteLimit` | Most votes one player may call on a map; `0` for no limit. **New in 0.15.0** |
+| `si_spectatorVote` | `1` lets spectators call and cast votes. A player who is out for the round or on the scoreboard is not a spectator and can always vote. **New in 0.15.0** |
+| `si_timeouts`, `si_timeoutLength` | Team timeouts each side may call in a team match (`0` for none) and how long one lasts, in seconds. See [Timeouts](multiplayer.md#timeouts). **New in 0.15.0** |
+| `si_spectatorLock` | During live play, `1` keeps spectators, and anyone who connects, from joining the game until it ends and `2` keeps players from leaving it too. **New in 0.15.0** |
+| `g_inactivity` | Seconds a playing human may send no input before being moved to spectators (or dropped when `si_spectators` is off); `0` turns it off. **New in 0.15.0** |
+| `g_pauseOnDisconnect` | Seconds a live team match pauses when a playing human loses their connection, so they can reconnect; `0` turns it off. One pause a side a match; it ends when the player is back, and a kick or an idle drop does not start one. **New in 0.15.0** |
+| `g_matchLog` | `1` keeps a record of every match the server runs (joins, kills, scores, standings) in `logs/match.ndjson`; see [the match log](server-security.md#bans-mutes-and-chat-limits). **After 0.15.0** |
+| `g_precachePlayerModels` | `1` (default) loads every player model with a multiplayer map, so a player or bot arriving with a model nobody has used yet does not hitch the match; `0` loads only your own and the defaults, for a machine short of memory. Set on each machine; it is not a server rule. **New in 0.15.0** |
 
 Bot settings are listed under [Bots](#bots).
+
+### What players may see and show
+
+**New in 0.15.0.** `si_itemTimers` chooses who sees item respawn timers (`0` nobody, `1` spectators, `2` everyone),
+`si_maxBrightskin` caps brightskins, rimlights and outlines, and `si_forcedModels 0` turns forced player models off.
+On **Create Server → Rules** they are **Item Timers**, **Highlight Limit** (Off, Low, Medium or High, which is
+no limit) and **Allow Forced Models**.
+See [Multiplayer Client Options](multiplayer-client-options.md#for-server-operators).
+
+## Maps, rotation and the map queue
+
+**New in 0.15.0.** openQ4 keeps one list of the multiplayer maps your server
+can play: the map database. It finds every installed map by itself, so a map
+pack you add needs no listing. The rotation, map votes, the in-game Vote and
+Admin pages, the map queue and the pick at the end of a match all read it.
+
+### What follows a match
+
+`g_mapRotation` decides what the server loads when a match ends:
+
+| Value | What happens |
+|---|---|
+| `0` | The same map again |
+| `1` | The next map of the rotation that suits the game type and the number of players (default) |
+| `2` | A random map of the rotation that suits them, avoiding the maps played most recently |
+| `3` | Quake 4's map cycle script, named by `g_mapCycle` |
+
+Before this, a server with no `si_mapCycle` list ran the map cycle script. If
+you depend on your own script, set `g_mapRotation 3`.
+
+A map a player queued comes first, then the map players picked at the end of
+the match, then the rotation. `serverNextMap` follows the same order.
+
+### The rotation's order
+
+The server takes the first of these that you have set:
+
+1. `si_mapCycle`, a list such as `"mp/q4dm1;mp/q4dm3;mp/q4ctf1"`.
+2. The `rotation` block of `mapdb.txt` (below).
+3. Every installed map, in the order `mapdb list` prints.
+
+Maps that cannot play the current game type are passed over. A listed map
+that is not installed is left out with a warning, and a map listed twice
+takes one place.
+
+### Player bounds
+
+Each map can have a smallest and a largest number of players. The rotation
+passes over a map the server is too empty or too full for. Everyone connected
+counts, bots included. If no map fits, the rotation carries on in order
+rather than stop.
+
+Without anything from you, the tourney arenas (and the `v1` duel cut of a
+larger map) take two to four players, and a map with no free-for-all mode,
+such as a Capture the Flag map, needs four. Every other map has no bounds. A
+map's author can set `minPlayers` and `maxPlayers` in its `mapDef`; your
+`mapdb.txt` overrides both.
+
+### mapdb.txt
+
+Put a text file named `mapdb.txt` in the server's `baseoq4` folder to change
+what the database holds. `g_mapDatabase` names a different file. For example:
+
+```text
+defaults { players 2 12 }
+
+map mp/q4dm1 {
+	players 2 8
+	set si_fragLimit 30
+}
+map mp/q4dm11 {
+	modes "DM, Team DM"
+	vote 0
+}
+map mp/q4tourney1 { queue 0 rotation 0 }
+
+rotation { mp/q4dm1 mp/q4dm2 mp/q4dm3 mp/q4ctf1 }
+```
+
+| Statement | Where | What it does |
+|---|---|---|
+| `players <least> <most>` | `map`, `defaults` | Player bounds, `0` for no bound |
+| `rotation 0` or `1` | `map`, `defaults` | Whether the map takes part when the rotation is every installed map |
+| `vote 0` or `1` | `map`, `defaults` | Whether players may call a vote for the map, and whether the pick offers it |
+| `queue 0` or `1` | `map`, `defaults` | Whether players may queue the map |
+| `modes "<game types>"` | `map` | The game types the map plays, replacing what the map itself says. Use `si_gameType` names, separated by commas |
+| `name "<text>"` | `map` | The name shown in the database's own messages |
+| `set <setting> <value>` | `map` | A setting applied while this map is played (below) |
+| `rotation { ... }` | file | The rotation's maps, in order |
+
+Statements apply in the order you write them, and `defaults` reaches every
+installed map, so put it first. `//` starts a comment.
+
+The server reads the file when it starts and at every change of map, so an
+edit takes effect at the next map. `mapdb check` reads it at once and reports
+without changing anything; `mapdb reload` applies it now. If the file has a
+mistake, the console names the line and the server ignores the whole file
+until you fix it.
+
+### Settings for one map
+
+A `set` line gives a map its own value for a setting. The server applies it
+just before the map loads and puts the old value back when the map ends, so
+it never leaks into the next map. If you change the setting by hand while the
+map is running, your value stays. Quitting on such a map puts the old values
+back before the configuration is saved.
+
+Save `mapdb.txt` and preset files as plain text or UTF-8; a byte order mark,
+which some Windows editors add, is ignored.
+
+A map can set game rules: `si_` and `g_` settings such as `si_fragLimit`,
+`si_timeLimit` or `si_instagib`. It cannot change the map, the game type, the
+rotation, `si_pure`, `si_maxPlayers`, the server's name or any password, and
+it cannot set read-only or cheat settings. `mapdb settings` lists each map's
+settings and says which ones are refused.
+
+### The map queue
+
+Any player can ask for a map with `mymap <map>`, for example `mymap q4dm3`.
+The server plays queued maps in the order they were asked for, before the
+rotation continues. Each player has one place in the queue: asking again
+replaces their map and keeps the place. `mymap` on its own shows the queue
+and `mymap clear` gives the place up. A player who leaves takes their map
+out of the queue.
+
+The map must suit the current game type, and it cannot be the map being
+played or one another player has already queued. Queued maps ignore the
+player bounds: a player asked for them. `g_mapQueue 0` turns the queue off.
+
+### Picking the next map
+
+With `g_mapPick 1`, the server offers three maps in chat when a match ends.
+Players choose with `mappick 1`, `mappick 2` or `mappick 3` while the
+scoreboard is up, and can change their mind. The most picked map is next; a
+tie is settled at random between the leaders, and if nobody picks, the first
+map, which is the rotation's own, is played. Give players time with
+`g_gameReviewPause` (seconds).
+
+The pick is not offered when a map is queued, in Tourney, or when fewer than
+two maps can be offered.
+
+Managed matches and series choose their maps and set their own rules; see
+the [competitive matches guide](competitive-matches.md). While one runs, the
+queue and the pick are off and a map's `set` lines are not applied.
 
 ## Console commands
 
@@ -226,20 +496,34 @@ Bot settings are listed under [Bots](#bots).
 | `disconnect` | Shuts the server down |
 | `serverMapRestart` | Restarts the current map |
 | `serverNextMap` | Moves to the next map |
+| `mapdb` | Lists the map database: `mapdb list`, `rotation`, `queue`, `next`, `settings`, `check`, `reload` (**New in 0.15.0**) |
+| `mymap` | Queues a map for the next change, for the player who types it: `mymap <map>`, `mymap`, `mymap clear` (**New in 0.15.0**) |
+| `mappick` | Chooses a map of the end-of-match pick: `mappick <1-3>` (**New in 0.15.0**) |
 | `kick` | Kicks a player by slot number |
 | `gameKick` | Kicks a player by name |
+| `status`, `ban`, `unban`, `banlist`, `mute`, `unmute` | See who is connected, ban an address and mute a player; see [Bans, mutes and chat limits](server-security.md#bans-mutes-and-chat-limits). **After 0.15.0** |
+| `admin` | Typed by a trusted player: logs them in with the server's admin password so they can kick, mute and ban from their own console; see [Admins](server-security.md#admins). **After 0.15.0** |
+| `serverShutdown <match\|now\|time\|cancel>` | Stops the server after telling the players, at the end of the match or after a time; see [Stopping the server](server-security.md#stopping-the-server). **After 0.15.0** |
 | `addbot` | Adds one bot, optionally by name and skill |
 | `removebot` | Removes one bot, optionally by name |
 | `kickbots` | Removes every bot |
 | `botlist` | Lists the bots and their characters |
+| `callvote <vote> [value]`, `cv` | Calls a vote; `vote yes` or `vote no` casts yours. The votes are listed under [Vote](multiplayer.md#vote). **New in 0.15.0** |
+| `timeout [marine\|strogg]` | Calls a team timeout; players call one for their own side, the dedicated console names the side. **New in 0.15.0** |
+| `timein`, `unpause` | Ends the running timeout or pause early. **New in 0.15.0** |
+| `pause` | Pauses the match with no timeout charged (host, referee or dedicated console); `timein` resumes. **New in 0.15.0** |
+| `modifier <name> <0\|1>` | Turns `instagib`, `quadhog`, `vampiric` or `frenzy` on or off and restarts the match; alone, it lists them (**New in 0.15.0**) |
+| `weaponArena <weapon\|none>` | Starts or ends a [weapon arena](#modifiers-and-presets) and restarts the match (**New in 0.15.0**) |
+| `preset <name>` | Applies a [preset](#presets) and restarts the match (**New in 0.15.0**) |
+| `listPresets` | Lists the built-in presets and your own (**New in 0.15.0**) |
 
 ## Bots
 
 openQ4's bots play any multiplayer map with no per-map setup, so your server
 stays busy when it is quiet. Set **Fill With Bots** (`bot_minPlayers`) to the
 number of players you want and the server adds bots to reach it, freeing a
-slot each time a real player joins. Both bot settings are on
-**Create Server → Advanced Server Options**; **Bot Skill** uses the Arena
+slot each time a real player joins. Both bot settings are on Create Server's
+**Match** tab, beside the player counts; **Bot Skill** uses the Arena
 campaign's names: Training, Rookie, Veteran, Nightmare and Impossible.
 
 Bots run entirely on the server. Players need nothing extra and see them as
@@ -257,33 +541,15 @@ longer lines, and Quake 4's typing icon shows above it until it sends.
 | `bot_characters` | `1` gives bots named characters with their own play style and voice; `0` uses anonymous bots on the plain skill curve |
 | `bot_chat` | Bot chat: `0` silent, `1` normal, `2` chatty |
 | `bot_chatCPM` | Bot typing speed in visible characters per minute (default `900`) |
-| `bot_grapple` | `1` (default) lets bots use the [Classic ruleset](classic-ruleset.md)'s grappling hook wherever the server allows it; `0` keeps them off it. **Not in 0.14.1** |
+| `bot_grapple` | `1` (default) lets bots use the [Classic ruleset](classic-ruleset.md)'s grappling hook wherever the server allows it; `0` keeps them off it. **New in 0.15.0** |
 
 Bot settings are saved with your configuration, so a value you pick in the
 menu or set once in your server config is still there next time. For the full
 command list, the character file format and how to add your own characters,
 see [Multiplayer bots](../dev/mp-bots.md).
 
-### Giving bots orders
-
-In a team game you can tell the bots on your side what to do in team chat.
-Start with a bot's name, or `everyone` for all of them, and follow it with the
-order:
-
-| Type | The bot |
-| --- | --- |
-| `kane follow me` | stays with you and fights beside you |
-| `everyone defend` | holds your team's base in Capture the Flag |
-| `sorg hold here` | holds the area where you are standing |
-| `kane attack` | goes for the enemy flag, or escorts whoever has it |
-| `everyone dismissed` | goes back to playing on its own |
-
-`escort me`, `cover me`, `guard`, `get the flag` and `free` work too, and you
-can name several bots at once: `sorg and bagby defend`. The bots answer in team
-chat so you know the order landed. An order lasts until you give another one or
-dismiss them, and it ends if the bot changes team or the map changes. A bot
-carrying the flag still takes it home, and a badly hurt bot still grabs health
-on the way.
+In team games, players give the bots on their side orders in team chat, such
+as `everyone defend`; see [Give bots orders](multiplayer.md#give-bots-orders).
 
 ## Competitive matches (preview)
 
@@ -296,6 +562,8 @@ for what works today.
 
 ## More information
 
+- [Multiplayer guide](multiplayer.md): joining, game types, match rules,
+  voting, spectating and every other multiplayer guide.
 - [Server and remote-console security](server-security.md): rcon passwords,
   the in-match Admin page, pure servers and mods.
 - [Multiplayer networking](multiplayer-networking.md): connection behaviour,

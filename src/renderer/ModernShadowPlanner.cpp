@@ -9,6 +9,7 @@
 #include "ShadowMapClassification.h"
 #include "ShadowMapProjected.h"
 #include "ShadowMapArb2Parity.h"
+#include <memory>
 
 const int MODERN_SHADOW_PLAN_MAX_LIGHTS = 1024;
 const int MODERN_SHADOW_PLAN_MIN_SIZE = 128;
@@ -858,6 +859,7 @@ static void R_ModernShadowPlanner_ClearDescriptorContract( modernShadowLightDesc
 	}
 	descriptor.projectedFallbackCascade = -1;
 	descriptor.projectedFallbackReason = SHADOWMAP_PROJECTED_FALLBACK_NONE;
+	descriptor.wholeLightCascadeSlot = 0;
 	descriptor.projectedSampleCount = 0;
 	descriptor.projectedValidSampleCount = 0;
 	descriptor.projectedSkippedSampleCount = 0;
@@ -880,6 +882,7 @@ static void R_ModernShadowPlanner_ApplyProjectedContract( modernShadowLightDescr
 	descriptor.projectedCascadeFallback = projectedState.cascadeFallback;
 	descriptor.projectedFallbackCascade = projectedState.fallbackCascade;
 	descriptor.projectedFallbackReason = projectedState.fallbackReason;
+	descriptor.wholeLightCascadeSlot = projectedState.wholeLightCascade + 1;
 	descriptor.requestedCascadeCount = Max( 1, projectedState.requestedCascadeCount );
 	descriptor.cascadeCount = idMath::ClampInt( 1, MODERN_SHADOW_DESCRIPTOR_MAX_CASCADES, projectedState.cascadeCount );
 	descriptor.atlasDiv = Max( 1, projectedState.atlasDiv );
@@ -945,12 +948,12 @@ static void R_ModernShadowPlanner_InitDescriptorContract( modernShadowLightDescr
 	descriptor.compareMode = descriptor.pointLight ? MODERN_SHADOW_COMPARE_MANUAL_PACKED_DEPTH : MODERN_SHADOW_COMPARE_MANUAL_DEPTH;
 	descriptor.biasModel = descriptor.pointLight ? MODERN_SHADOW_BIAS_POINT_VECTOR : ( descriptor.mapType == MODERN_SHADOW_MAP_CASCADE ? MODERN_SHADOW_BIAS_CASCADE_SCALED : MODERN_SHADOW_BIAS_CONSTANT_NORMAL );
 	const shadowMapProjectedFilterSettings_t projectedFilterSettings = R_ShadowMapProjectedFilterSettings( vLight );
-	// Modern receivers filter every pixel with one fixed kernel of this
-	// radius and size their atlas guard from it. Under PCSS-lite the effective
-	// radius is the classic shader's blocker-search and maximum-penumbra bound,
-	// not a blur width: as a fixed kernel it was 8 texels and shadowed grazing
-	// walls that nothing occludes. The modern path has no blocker search, so it
-	// keeps the contact radius.
+	// The contact radius, rounded up: the receiver-guard and diagnostics
+	// figure. Projected receivers filter from the descriptor's own filter
+	// record (rendererModernShadowDescriptor_t::projectedFilter), with the
+	// classic blocker search under PCSS-lite. The effective radius is that
+	// search's bound, not a blur width: as a fixed kernel it was 8 texels and
+	// shadowed grazing walls that nothing occludes.
 	descriptor.pcfKernel = static_cast<int>( idMath::Ceil( descriptor.pointLight
 		? r_shadowMapPointFilterRadius.GetFloat()
 		: projectedFilterSettings.filterRadius ) );
@@ -2431,9 +2434,11 @@ bool RendererShadowPlanner_RunSelfTest( void ) {
 	// before the cvar restores so it runs after them and records user values.
 	struct rendererShadowPlannerSelfTestStateReset_t {
 		~rendererShadowPlannerSelfTestStateReset_t() {
-			idScenePacketFrame emptyFrame;
-			emptyFrame.Clear();
-			R_ModernShadowPlanner_PrepareFrame( emptyFrame, false );
+			// Heap, not stack: this runs while the test's own multi-MB frame is
+			// still live, and two frames outgrow macOS's 8 MB main stack.
+			const std::unique_ptr<idScenePacketFrame> emptyFrame( new idScenePacketFrame );
+			emptyFrame->Clear();
+			R_ModernShadowPlanner_PrepareFrame( *emptyFrame, false );
 			R_ModernShadowPlanner_ResetFairnessHistory();
 			R_ModernShadowPlanner_SetStatus( rg_modernShadowPlannerStats, "selftest-complete" );
 		}
@@ -2471,6 +2476,7 @@ bool RendererShadowPlanner_RunSelfTest( void ) {
 	rendererShadowPlannerBoolCVarRestore_t restoreTranslucent( r_shadowMapTranslucentMoments );
 	rendererShadowPlannerBoolCVarRestore_t restoreStaticCache( r_shadowMapStaticCache );
 	rendererShadowPlannerBoolCVarRestore_t restoreCacheCSM( r_shadowMapCacheCSM );
+	rendererShadowPlannerBoolCVarRestore_t restoreCascadeFarMap( r_shadowMapCascadeFarMap );
 	rendererShadowPlannerIntCVarRestore_t restoreCascadeCount( r_shadowMapCascadeCount );
 	rendererShadowPlannerIntCVarRestore_t restoreShadowMapSize( r_shadowMapSize );
 	rendererShadowPlannerIntCVarRestore_t restoreProjectedCacheSize( r_shadowMapProjectedCacheSize );
@@ -2485,6 +2491,9 @@ bool RendererShadowPlanner_RunSelfTest( void ) {
 	r_shadowMapTranslucentMoments.SetBool( false );
 	r_shadowMapStaticCache.SetBool( true );
 	r_shadowMapCacheCSM.SetBool( false );
+	// The fixtures pin view-fitted cascades; the whole-light last cascade has
+	// its own test (R_ShadowMapCascadeWholeLightSelfTest).
+	r_shadowMapCascadeFarMap.SetBool( false );
 	r_shadowMapCascadeCount.SetInteger( 3 );
 	r_shadowMapSize.SetInteger( 1024 );
 	r_shadowMapProjectionPad.SetFloat( 0.20f );
@@ -2594,7 +2603,8 @@ bool RendererShadowPlanner_RunSelfTest( void ) {
 	view.scissor.x2 = 1279;
 	view.scissor.y2 = 719;
 	view.viewLights = &lights[0];
-	idScenePacketFrame packetFrame;
+	const std::unique_ptr<idScenePacketFrame> packetFrameStorage( new idScenePacketFrame );
+	idScenePacketFrame &packetFrame = *packetFrameStorage;
 	packetFrame.Clear();
 	if ( !packetFrame.AddScene( &view, true ) ) {
 		common->Printf( "RendererShadowPlanner self-test failed: could not add scene\n" );
@@ -3135,6 +3145,14 @@ bool RendererShadowProjectedDiagnostic_RunSelfTest( void ) {
 		common->Printf( "RendererShadowProjectedDiagnostic self-test failed (cascade stability)\n" );
 		return false;
 	}
+	if ( !R_ShadowMapCascadeWholeLightSelfTest() ) {
+		common->Printf( "RendererShadowProjectedDiagnostic self-test failed (whole-light cascade)\n" );
+		return false;
+	}
+	if ( !R_ShadowMapDistantNormalOffsetSelfTest() ) {
+		common->Printf( "RendererShadowProjectedDiagnostic self-test failed (distant normal offset)\n" );
+		return false;
+	}
 
 	if ( !rg_modernShadowPlannerInitialized || !rg_modernShadowPlannerFeatures.scenePackets ) {
 		common->Printf( "RendererShadowProjectedDiagnostic self-test passed (planner unavailable)\n" );
@@ -3184,6 +3202,7 @@ bool RendererShadowProjectedDiagnostic_RunSelfTest( void ) {
 	rendererShadowProjectedDiagnosticBoolCVarRestore_t restoreTranslucent( r_shadowMapTranslucentMoments );
 	rendererShadowProjectedDiagnosticBoolCVarRestore_t restoreStaticCache( r_shadowMapStaticCache );
 	rendererShadowProjectedDiagnosticBoolCVarRestore_t restoreCacheCSM( r_shadowMapCacheCSM );
+	rendererShadowProjectedDiagnosticBoolCVarRestore_t restoreCascadeFarMap( r_shadowMapCascadeFarMap );
 	rendererShadowProjectedDiagnosticBoolCVarRestore_t restoreReceiverPlaneBias( r_shadowMapReceiverPlaneBias );
 	rendererShadowProjectedDiagnosticBoolCVarRestore_t restoreCascadeStabilize( r_shadowMapCascadeStabilize );
 	rendererShadowProjectedDiagnosticIntCVarRestore_t restoreCascadeCount( r_shadowMapCascadeCount );
@@ -3210,6 +3229,7 @@ bool RendererShadowProjectedDiagnostic_RunSelfTest( void ) {
 	r_shadowMapTranslucentMoments.SetBool( false );
 	r_shadowMapStaticCache.SetBool( false );
 	r_shadowMapCacheCSM.SetBool( false );
+	r_shadowMapCascadeFarMap.SetBool( false );
 	r_shadowMapReceiverPlaneBias.SetBool( false );
 	r_shadowMapCascadeStabilize.SetBool( true );
 	r_shadowMapCascadeCount.SetInteger( 3 );

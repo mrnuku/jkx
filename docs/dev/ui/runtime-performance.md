@@ -1827,6 +1827,35 @@ and 6.9-8.1 s after on a shared machine, Q4DM1 1.4-1.9 s before and
 pause pages' loads inside the level fell from about 60 to 10 ms each with
 their parses prefetched.
 
+### The HUD artwork
+
+13 November 2026. The HUD artwork (`guis/hud/artwork.rui`, 8.4 MB) backs a
+view for every retained HUD: each stock HUD GUI the coverage bridge draws, and
+each source the game draws itself through `rvHudPrimitives`
+(`native/crosshair`, `native/hit-marker`, `native/damage-numbers`,
+`native/lagometer` and others). Each `idRetainedHud` read and parsed the file
+on its first draw, and the prefetch above never covered it. A diagnostic
+build timed the parse at 145-155 ms and the view at 45-50 ms. The first damage
+number of a match therefore held a frame for about 200 ms mid-fight. Online
+that froze the server's copy of the player's aim
+([MP-07 record](../mp-network-qualification.md#the-servers-aim-after-a-client-stall-13-november-2026)).
+
+- `idRetainedHud::Precache`, at each level load, drops the last level's
+  catalog and queues the artwork's parse on a worker. The first HUD to load
+  takes that parse, and every other HUD builds its view from it. The catalog
+  is the parse plus the coverage registry, and a HUD that keeps its view keeps
+  its reference.
+- The local player builds the views of the sources its settings show as it
+  spawns (`idPlayer::PrecacheHudPresentation` and
+  `idUserInterfaceManager::PrecacheHudPrimitives`), in both games.
+- `RETAINED_HUD_LOADED <source>` and a developer line with the time, and
+  whether the HUD took the worker's parse or shared it, log each view built.
+
+In multiplayer captures the crosshair's view now loads at the join in
+94-101 ms with the worker's parse. The damage numbers load in 48-60 ms and the
+cursor in 41-91 ms, sharing it. Nothing loads during play.
+`tools/tests/ui_hud_catalog_state.py` executes the catalog and the precache.
+
 ### The view build and the remaining validation
 
 15 October 2026, continued. With the parse and the validator faster, the
@@ -2071,6 +2100,23 @@ failure on different hardware. A separate discrepancy is visible: console
 `applyPerformancePreset` updates the renderer settings, but the already-open
 System page continues to display its old `Balanced` selection. Its binding
 refresh and the full interactive apply flow remain separate work under UI-01.
+
+## Menus in motion, 20 November 2026
+
+Measured with each page's opening animations playing rather than settled
+([menu frame costs](menu-frame-costs.md)): the Awakening pages' drifting
+snow recompiled every frame (about 10 ms of CPU a frame, 2,100 draws), a
+dialog's glow tessellated its turning mask and relaid out the page behind it
+every frame. A vector that keeps sliding now compiles at half-pixel phases
+its cache holds, a vector of 16 paths or more draws its paths as one or two
+geometries, each glow pulse turns under one linear-mask wedge, and a vector
+leaf's fade updates its layer's opacity without a layout pass. The Awakening
+pause fell to 0.24 ms and 167 draws a frame in the benchmark. A shown toggle,
+slider or list no longer forces a style and layout pass every frame: its
+view repaints after a state change, so GAME OPTIONS, DISPLAY and AUDIO take
+none at rest. Number fields and scrollbars at rest take none either (Create
+Server 0.79 to 0.05 ms); only a field being edited, a held pointer or
+RmlUi's own requested update keeps one a frame.
 
 ## Remaining requirements
 

@@ -40,16 +40,68 @@ bool SameCompilation(const std::array<double,12>& current, const std::array<doub
 	return true;
 }
 }
+namespace {
+VectorCompileBatch* deferredCompilations = nullptr;
+// An element that keeps sliding (a looping drift such as falling snow) visits
+// every quarter-pixel phase in both axes, sixteen in all, more than its cache
+// keeps, so it recompiled on nearly every frame. After this many consecutive
+// sliding renders it compiles at half-pixel phases instead: four, which the
+// cache holds, so a steady drift compiles only as it crosses into another
+// cache region. A short move (a step, a settle) keeps quarter-pixel phases.
+constexpr int SlidingHalfPhaseRenders = 8;
+// A vector of this many paths or more (a snow layer, a band's frost, a grid)
+// uploads consecutive meshes that draw alike as one geometry: one draw rather
+// than one per path. A smaller one (a plate of a few overlapping paths) keeps
+// a geometry per path, which is how a layer recognises a compound plate that
+// needs, and may cache, its isolated alpha (Runtime.cpp).
+constexpr size_t MergedGeometryPaths = 16;
+// One RmlUi geometry holds at most this many vertices (Runtime.cpp).
+constexpr size_t MergedGeometryVertices = 262144;
+}
+void DeferVectorCompilations(VectorCompileBatch* batch) { deferredCompilations = batch; }
+size_t VectorCompileBatch::Paths() const {
+	size_t count = 0;
+	for (const auto& request : requests) count += request.paths ? request.paths->size() : 0;
+	return count;
+}
+void VectorCompileBatch::Run(size_t index) {
+	auto& request = requests[index];
+	for (const auto& path : *request.paths) {
+		VectorMesh result; std::string error;
+		if (!TessellatePath(path,request.options,result,error)) { request.errors.push_back("Vector "+request.element+"/"+error); continue; }
+		if (!result.indices.empty()) { request.meshes.push_back(std::move(result)); request.blends.push_back(path.blend); }
+	}
+	request.compiled = true;
+}
+size_t VectorCompileBatch::Install() {
+	size_t installed = 0;
+	for (auto& request : requests) {
+		const auto owner = request.owner.lock();
+		if (!owner || !*owner || !request.compiled) continue;
+		auto& geometry = **owner;
+		// Drawn, compiled or reconfigured since: the element has its own.
+		if (geometry.compileGeneration != request.generation || geometry.valid || geometry.renderReady || !geometry.cache.empty()) continue;
+		if (geometry.host) for (const auto& error : request.errors) geometry.host->Log(true,error);
+		VectorGeometry::Compilation fresh; fresh.signature = request.signature;
+		fresh.meshes = std::move(request.meshes); fresh.blends = std::move(request.blends);
+		geometry.cache.push_back(std::move(fresh));
+		++installed;
+	}
+	requests.clear();
+	return installed;
+}
 void VectorGeometry::Configure(const std::vector<VectorPath>& source, Host& owner, RuntimeStatistics& measurements) {
 	paths = source; host = &owner; statistics = &measurements;
+	sharedPaths.reset(); ++compileGeneration;
 	replayMask.reset();
-	cache.clear(); valid = renderReady = false;
+	cache.clear(); valid = renderReady = false; slidingRenders = 0;
 	hitGeometry.clear(); hitPrepared = hitValid = hitArea = false;
 }
 void VectorGeometry::CopyArtworkFrom(const VectorGeometry& source) {
 	paths = source.paths; host = source.host; statistics = source.statistics; linearMasks=source.linearMasks; multiply = {}; coverage = {};
+	self.reset(); sharedPaths.reset(); ++compileGeneration;
 	replayMask.reset();
-	cache.clear(); valid = renderReady = false;
+	cache.clear(); valid = renderReady = false; slidingRenders = 0;
 	hitGeometry.clear(); hitPrepared = hitValid = hitArea = false;
 }
 void VectorElement::CopyArtworkFrom(const VectorElement& source) {
@@ -121,7 +173,11 @@ bool VectorGeometry::HitTest(Rml::Element& element, Rml::Vector2f point) {
 void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	auto* manager = element.GetRenderManager();
 	if (paths.empty() || !host || !manager || !element.GetContext()) return;
-	++statistics->vectorElements;
+	// A frame drawn out of sight gathers the compilations of elements that have
+	// never drawn; one that has keeps what it has.
+	auto* const deferred = deferredCompilations;
+	if (deferred && (valid || renderReady || !cache.empty())) return;
+	if (!deferred) ++statistics->vectorElements;
 	const float density = element.GetContext()->GetDensityIndependentPixelRatio();
 	const auto size = element.GetBox().GetSize(Rml::BoxArea::Border);
 	if (density <= 0 || size.x <= 0 || size.y <= 0) return;
@@ -129,13 +185,15 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	const auto state = manager->GetState();
 	const auto viewport = manager->GetViewport();
 	const double opacity = inheritOpacity ? std::clamp(static_cast<double>(element.GetComputedValues().opacity()),0.0,1.0) : 1;
-	if (opacity<=0) return;
+	// An element faded out at rest (a focus glow) compiles out of sight too:
+	// its first fade-in then finds its meshes.
+	if (opacity<=0 && !deferred) return;
 	const std::array<float,6> inputs{density,size.x,size.y,offset.x,offset.y,float(opacity)};
 	const auto drawCached=[&] {
 		const auto& entry=cache.front();
 		manager->SetTransform(cachedLocalMesh ? &cachedTransform : nullptr);
 		for (size_t i=0;i<entry.geometry.size();++i) {
-			if (entry.blends[i]==PathBlend::Multiply) entry.geometry[i].Render(cachedTranslation,multiply);
+			if (entry.multiplied[i]) entry.geometry[i].Render(cachedTranslation,multiply);
 			else if (cachedPartition) entry.geometry[i].Render(cachedTranslation,coverage);
 			else entry.geometry[i].Render(cachedTranslation);
 		}
@@ -280,24 +338,40 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	else options.pixelBounds = cachedBounds;
 	// Fully transparent geometry adds nothing under any blend: neither
 	// tessellate nor submit it (a HUD keeps many faded nodes at zero).
-	if (opacity <= 0) return;
+	if (opacity <= 0 && !deferred) return;
 	std::array<double,12> signature{options.widthDp,options.heightDp,options.transform.a,options.transform.b,
 		options.transform.c,options.transform.d,options.transform.tx,options.transform.ty,
 		static_cast<double>(cachedBounds.left),static_cast<double>(cachedBounds.top),static_cast<double>(cachedBounds.right),static_cast<double>(cachedBounds.bottom)};
+	if (deferred) {
+		// The compilation the element's first presented frame makes at rest,
+		// with this signature and these options; nothing is submitted, and the
+		// element keeps the state of one that has never drawn.
+		previousX = previousY = 0; localScale = 0;
+		if (!self) self = std::make_shared<VectorGeometry*>(this);
+		if (!sharedPaths) sharedPaths = std::make_shared<const std::vector<VectorPath>>(paths);
+		VectorCompileBatch::Request request;
+		request.owner = self; request.generation = compileGeneration; request.paths = sharedPaths;
+		request.options = options; request.signature = signature; request.element = element.GetId();
+		deferred->requests.push_back(std::move(request));
+		return;
+	}
 	// An element that moved by translation alone since its last render (a
 	// scrolling trace, a sliding group) would compile for a new sub-pixel phase
-	// every frame. While it moves it compiles at quarter-pixel phases, keeps
-	// the last few, and places the remaining fraction at submission. A resting
-	// element compiles at its exact phase.
+	// every frame. While it moves it compiles at quarter-pixel phases (half-pixel
+	// ones once it has kept sliding), keeps the last few, and places the
+	// remaining fraction at submission. A resting element compiles at its exact
+	// phase.
 	bool moving = false;
 	if (valid) {
 		moving = !SameCompilation(signature,previous);
 		for (size_t i = 0; moving && i < signature.size(); ++i) if (i != 6 && i != 7 && signature[i] != previous[i]) moving = false;
 	}
 	previous = signature; valid = true;
+	slidingRenders = moving ? std::min(slidingRenders+1,SlidingHalfPhaseRenders) : 0;
 	double residualX = 0, residualY = 0;
 	if (moving) {
-		const double phaseX = std::floor(options.transform.tx*4)/4, phaseY = std::floor(options.transform.ty*4)/4;
+		const double steps = slidingRenders >= SlidingHalfPhaseRenders ? 2 : 4;
+		const double phaseX = std::floor(options.transform.tx*steps)/steps, phaseY = std::floor(options.transform.ty*steps)/steps;
 		residualX = options.transform.tx-phaseX; residualY = options.transform.ty-phaseY;
 		options.transform.tx = signature[6] = phaseX; options.transform.ty = signature[7] = phaseY;
 	}
@@ -324,13 +398,32 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 	}
 	for (const auto& mesh : entry->meshes) statistics->visibleVectorCacheBytes += mesh.vertices.capacity()*sizeof(VectorVertex)+mesh.indices.capacity()*sizeof(int);
 	if (opacity != entry->opacity) {
-		entry->geometry.clear(); entry->opacity = opacity;
+		entry->geometry.clear(); entry->multiplied.clear(); entry->opacity = opacity;
+		// Paths paint in source order, and so do the triangles of one draw:
+		// consecutive meshes that draw alike (normal and additive paths alike,
+		// additive light being premultiplied with zero alpha) join one geometry.
+		const bool merge = entry->meshes.size() >= MergedGeometryPaths;
+		Rml::Mesh mesh;
+		bool runMultiplied = false;
+		auto flush = [&] {
+			if (mesh.vertices.empty()) return;
+			const auto upload = statistics->Now();
+			entry->geometry.push_back(manager->MakeGeometry(std::move(mesh)));
+			entry->multiplied.push_back(runMultiplied);
+			mesh = Rml::Mesh();
+			++statistics->vectorUploads;
+			statistics->vectorUploadMilliseconds += std::chrono::duration<double,std::milli>(statistics->Now()-upload).count();
+		};
 		for (size_t index = 0; index < entry->meshes.size(); ++index) {
 			const auto& cached = entry->meshes[index];
 			const auto blend = entry->blends[index];
+			const bool multiplied = blend == PathBlend::Multiply;
+			if (cached.vertices.size() > MergedGeometryVertices) continue; // The runtime refuses it whole, as before.
+			if (!mesh.vertices.empty() && (!merge || multiplied != runMultiplied || mesh.vertices.size()+cached.vertices.size() > MergedGeometryVertices)) flush();
+			runMultiplied = multiplied;
 			const auto upload = statistics->Now();
-			Rml::Mesh mesh;
-			mesh.vertices.reserve(cached.vertices.size());
+			const int base = static_cast<int>(mesh.vertices.size());
+			mesh.vertices.reserve(mesh.vertices.size()+cached.vertices.size());
 			auto channel = [&](double value) { return static_cast<Rml::byte>(std::round(std::clamp(value*opacity,0.0,1.0)*255)); };
 			auto unit = [](double value) { return static_cast<Rml::byte>(std::round(std::clamp(value,0.0,1.0)*255)); };
 			for (const auto& v : cached.vertices) {
@@ -345,11 +438,11 @@ void VectorGeometry::Render(Rml::Element& element, bool inheritOpacity) {
 				}
 				mesh.vertices.push_back({{static_cast<float>(v.x),static_cast<float>(v.y)},colour,{0,0}});
 			}
-			mesh.indices.assign(cached.indices.begin(),cached.indices.end());
-			entry->geometry.push_back(manager->MakeGeometry(std::move(mesh)));
-			++statistics->vectorUploads;
+			mesh.indices.reserve(mesh.indices.size()+cached.indices.size());
+			for (const int i : cached.indices) mesh.indices.push_back(base+i);
 			statistics->vectorUploadMilliseconds += std::chrono::duration<double,std::milli>(statistics->Now()-upload).count();
 		}
+		flush();
 	}
 	const auto& geometryBlends = entry->blends;
 	if (!multiply && std::find(geometryBlends.begin(),geometryBlends.end(),PathBlend::Multiply) != geometryBlends.end())
@@ -591,8 +684,15 @@ void VectorElement::Configure(const Node& node, Host& owner, RuntimeStatistics& 
 	paint.Configure(node.paths,owner,measurements);
 	mask.Configure(node.mask ? *node.mask : std::vector<VectorPath>{},owner,measurements);
 	coordinatesImage=HasImageCoordinates(node);
-	replayOpacity=node.children.empty() && node.paths.empty() && !hasMask && !node.control && (node.type=="text" || node.type=="image" || coordinatesImage) ?
-		std::make_shared<float>(1.f) : nullptr;
+	// A leaf's opacity is its isolated layer's composite, which reads the live
+	// value, so a fade need not restyle and relay out the document. That holds
+	// for a picture (text, an image) and for plain artwork: a vector's paths
+	// draw into the layer at full opacity, overlapping or not (a dialog's
+	// pulsing glow beside its buttons).
+	const bool leaf=node.children.empty() && !hasMask && !node.control;
+	const bool picture=node.paths.empty() && (node.type=="text" || node.type=="image" || coordinatesImage);
+	const bool artwork=node.type=="vector" && !node.paths.empty() && !node.legacyText && !coordinatesImage && !node.properties.contains("image");
+	replayOpacity=leaf && (picture || artwork) ? std::make_shared<float>(1.f) : nullptr;
 	replayText=replayOpacity && node.type=="text" && !node.properties.contains("image");
 	additiveImage=node.properties.contains("image-blend") && node.properties.at("image-blend").text=="additive";
 	imageSource=node.properties.contains("image") ? node.properties.at("image").text : "";

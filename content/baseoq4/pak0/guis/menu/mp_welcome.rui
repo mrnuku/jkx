@@ -67,6 +67,7 @@
   "mp.rule4": {"type": "string", "initial": ""},
   "mp.rule5": {"type": "string", "initial": ""},
   "mp.rule6": {"type": "string", "initial": ""},
+  "mp.rule7": {"type": "string", "initial": ""},
   "mp.rotation0": {"type": "string", "initial": ""},
   "mp.rotation1": {"type": "string", "initial": ""},
   "mp.rotation2": {"type": "string", "initial": ""},
@@ -1523,7 +1524,8 @@
   "mpRail": {"operation": "session.menu", "arguments": {"command": "mpRail"}},
   "mpSettingsControls": {"operation": "session.menu", "arguments": {"command": "mpSettingsControls"}},
   "mpSettingsGame": {"operation": "session.menu", "arguments": {"command": "mpSettingsGame"}},
-  "mpSettingsSystem": {"operation": "session.menu", "arguments": {"command": "mpSettingsSystem"}}
+  "mpSettingsSystem": {"operation": "session.menu", "arguments": {"command": "mpSettingsSystem"}},
+  "mpSettingsAudio": {"operation": "session.menu", "arguments": {"command": "mpSettingsAudio"}}
  },
  "events": {
   "join_slot_0": [
@@ -2351,6 +2353,13 @@
   {"id": "server-rule-4.text", "node": "server-rule-4", "property": "text", "value": {"state": "mp.rule4"}},
   {"id": "server-rule-5.text", "node": "server-rule-5", "property": "text", "value": {"state": "mp.rule5"}},
   {"id": "server-rule-6.text", "node": "server-rule-6", "property": "text", "value": {"state": "mp.rule6"}},
+  {"id": "server-rule-7.text", "node": "server-rule-7", "property": "text", "value": {"state": "mp.rule7"}},
+  {
+   "id": "server-rotation-label.display",
+   "node": "server-rotation-label",
+   "property": "display",
+   "value": {"op": "select", "args": [{"op": ">", "args": [{"state": "mp.rotation_count"}, 0]}, "block", "none"]}
+  },
   {
    "id": "server-rotation-0.text",
    "node": "server-rotation-0",
@@ -16882,6 +16891,12 @@
    "value": {"op": "==", "args": [{"state": "card.tab"}, 3]}
   },
   {
+   "id": "settings-mpSettingsAudio.enabled",
+   "node": "settings-mpSettingsAudio",
+   "property": "enabled",
+   "value": {"op": "==", "args": [{"state": "card.tab"}, 3]}
+  },
+  {
    "id": "page-settings.display",
    "node": "page-settings",
    "property": "display",
@@ -21727,10 +21742,10 @@
      "keys": [
       {
        "atMs": 0,
-       "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]},
+       "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]},
        "easing": [0.16, 1, 0.3, 1]
       },
-      {"atMs": 1, "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]}}
+      {"atMs": 1, "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]}}
      ]
     }
    ]
@@ -21785,10 +21800,10 @@
      "keys": [
       {
        "atMs": 0,
-       "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]},
+       "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]},
        "easing": [0.16, 1, 0.3, 1]
       },
-      {"atMs": 80, "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]}}
+      {"atMs": 80, "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]}}
      ]
     }
    ]
@@ -21843,10 +21858,10 @@
      "keys": [
       {
        "atMs": 0,
-       "value": {"type": "transform", "unit": "dp", "value": [6.55, 1, 1.03, 1.03, 0]},
+       "value": {"type": "transform", "unit": "dp", "value": [6.647, 1, 1.03, 1.03, 0]},
        "easing": [0.16, 1, 0.3, 1]
       },
-      {"atMs": 60, "value": {"type": "transform", "unit": "dp", "value": [6.55, 1, 1.03, 1.03, 0]}}
+      {"atMs": 60, "value": {"type": "transform", "unit": "dp", "value": [6.647, 1, 1.03, 1.03, 0]}}
      ]
     }
    ]
@@ -22007,10 +22022,10 @@
      "keys": [
       {
        "atMs": 0,
-       "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]},
+       "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]},
        "easing": [0.16, 1, 0.3, 1]
       },
-      {"atMs": 1, "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]}}
+      {"atMs": 1, "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]}}
      ]
     }
    ]
@@ -22065,10 +22080,10 @@
      "keys": [
       {
        "atMs": 0,
-       "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]},
+       "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]},
        "easing": [0.16, 1, 0.3, 1]
       },
-      {"atMs": 80, "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]}}
+      {"atMs": 80, "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]}}
      ]
     }
    ]
@@ -22123,10 +22138,10 @@
      "keys": [
       {
        "atMs": 0,
-       "value": {"type": "transform", "unit": "dp", "value": [6.55, 1, 1.03, 1.03, 0]},
+       "value": {"type": "transform", "unit": "dp", "value": [6.647, 1, 1.03, 1.03, 0]},
        "easing": [0.16, 1, 0.3, 1]
       },
-      {"atMs": 60, "value": {"type": "transform", "unit": "dp", "value": [6.55, 1, 1.03, 1.03, 0]}}
+      {"atMs": 60, "value": {"type": "transform", "unit": "dp", "value": [6.647, 1, 1.03, 1.03, 0]}}
      ]
     }
    ]
@@ -22287,10 +22302,10 @@
      "keys": [
       {
        "atMs": 0,
-       "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]},
+       "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]},
        "easing": [0.16, 1, 0.3, 1]
       },
-      {"atMs": 1, "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]}}
+      {"atMs": 1, "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]}}
      ]
     }
    ]
@@ -22345,10 +22360,10 @@
      "keys": [
       {
        "atMs": 0,
-       "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]},
+       "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]},
        "easing": [0.16, 1, 0.3, 1]
       },
-      {"atMs": 80, "value": {"type": "transform", "unit": "dp", "value": [5.55, 0, 1.03, 1.03, 0]}}
+      {"atMs": 80, "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]}}
      ]
     }
    ]
@@ -22403,10 +22418,10 @@
      "keys": [
       {
        "atMs": 0,
-       "value": {"type": "transform", "unit": "dp", "value": [6.55, 1, 1.03, 1.03, 0]},
+       "value": {"type": "transform", "unit": "dp", "value": [6.647, 1, 1.03, 1.03, 0]},
        "easing": [0.16, 1, 0.3, 1]
       },
-      {"atMs": 60, "value": {"type": "transform", "unit": "dp", "value": [6.55, 1, 1.03, 1.03, 0]}}
+      {"atMs": 60, "value": {"type": "transform", "unit": "dp", "value": [6.647, 1, 1.03, 1.03, 0]}}
      ]
     }
    ]
@@ -22457,6 +22472,286 @@
     },
     {
      "node": "settings-mpSettingsSystem-label",
+     "property": "transform",
+     "keys": [
+      {
+       "atMs": 0,
+       "value": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]},
+       "easing": [0.16, 1, 0.3, 1]
+      },
+      {"atMs": 150, "value": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-mpSettingsAudio.default",
+   "durationMs": 300,
+   "tracks": [
+    {
+     "node": "settings-mpSettingsAudio-plate",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.28}},
+      {"atMs": 300, "value": {"type": "number", "value": 0.28}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-marker",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.28}},
+      {"atMs": 300, "value": {"type": "number", "value": 0.28}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-marker-hot",
+     "property": "opacity",
+     "keys": [{"atMs": 0, "value": {"type": "number", "value": 0}}, {"atMs": 300, "value": {"type": "number", "value": 0}}]
+    },
+    {
+     "node": "settings-mpSettingsAudio-focus",
+     "property": "opacity",
+     "keys": [{"atMs": 0, "value": {"type": "number", "value": 0}}, {"atMs": 300, "value": {"type": "number", "value": 0}}]
+    },
+    {
+     "node": "settings-mpSettingsAudio-label",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [1, 1, 1, 0.8]}},
+      {"atMs": 300, "value": {"type": "color", "value": [1, 1, 1, 0.8]}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-label",
+     "property": "transform",
+     "keys": [
+      {"atMs": 0, "value": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}},
+      {"atMs": 300, "value": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-mpSettingsAudio.hover",
+   "durationMs": 1,
+   "tracks": [
+    {
+     "node": "settings-mpSettingsAudio-plate",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.8}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 0.8}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-marker",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 0}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-marker-hot",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-focus",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 0}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-label",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-label",
+     "property": "transform",
+     "keys": [
+      {
+       "atMs": 0,
+       "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]},
+       "easing": [0.16, 1, 0.3, 1]
+      },
+      {"atMs": 1, "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-mpSettingsAudio.focus",
+   "durationMs": 80,
+   "tracks": [
+    {
+     "node": "settings-mpSettingsAudio-plate",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-marker",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 0}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-marker-hot",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-focus",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-label",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-label",
+     "property": "transform",
+     "keys": [
+      {
+       "atMs": 0,
+       "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]},
+       "easing": [0.16, 1, 0.3, 1]
+      },
+      {"atMs": 80, "value": {"type": "transform", "unit": "dp", "value": [5.647, 0, 1.03, 1.03, 0]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-mpSettingsAudio.pressed",
+   "durationMs": 60,
+   "tracks": [
+    {
+     "node": "settings-mpSettingsAudio-plate",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-marker",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 0}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-marker-hot",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-focus",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-label",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-label",
+     "property": "transform",
+     "keys": [
+      {
+       "atMs": 0,
+       "value": {"type": "transform", "unit": "dp", "value": [6.647, 1, 1.03, 1.03, 0]},
+       "easing": [0.16, 1, 0.3, 1]
+      },
+      {"atMs": 60, "value": {"type": "transform", "unit": "dp", "value": [6.647, 1, 1.03, 1.03, 0]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-mpSettingsAudio.disabled",
+   "durationMs": 150,
+   "tracks": [
+    {
+     "node": "settings-mpSettingsAudio-plate",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.28}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0.28}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-marker",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.28}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0.28}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-marker-hot",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-focus",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-label",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [1, 1, 1, 0.8]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "color", "value": [1, 1, 1, 0.8]}}
+     ]
+    },
+    {
+     "node": "settings-mpSettingsAudio-label",
      "property": "transform",
      "keys": [
       {
@@ -23264,6 +23559,526 @@
    ]
   },
   {
+   "id": "prompt-back.default",
+   "durationMs": 300,
+   "tracks": [
+    {
+     "node": "prompt-back-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.85}},
+      {"atMs": 300, "value": {"type": "number", "value": 0.85}}
+     ]
+    },
+    {
+     "node": "prompt-back-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.85}},
+      {"atMs": 300, "value": {"type": "number", "value": 0.85}}
+     ]
+    },
+    {
+     "node": "prompt-back-verb",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [1, 1, 1, 0.8]}},
+      {"atMs": 300, "value": {"type": "color", "value": [1, 1, 1, 0.8]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-back.hover",
+   "durationMs": 1,
+   "tracks": [
+    {
+     "node": "prompt-back-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-back-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-back-verb",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-back.focus",
+   "durationMs": 80,
+   "tracks": [
+    {
+     "node": "prompt-back-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-back-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-back-verb",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-back.pressed",
+   "durationMs": 60,
+   "tracks": [
+    {
+     "node": "prompt-back-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-back-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-back-verb",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-back.disabled",
+   "durationMs": 150,
+   "tracks": [
+    {
+     "node": "prompt-back-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.4}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0.4}}
+     ]
+    },
+    {
+     "node": "prompt-back-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.4}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0.4}}
+     ]
+    },
+    {
+     "node": "prompt-back-verb",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [1, 1, 1, 0.4]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "color", "value": [1, 1, 1, 0.4]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-tabs-0.default",
+   "durationMs": 300,
+   "tracks": [
+    {
+     "node": "prompt-tabs-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.85}},
+      {"atMs": 300, "value": {"type": "number", "value": 0.85}}
+     ]
+    },
+    {
+     "node": "prompt-tabs-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.85}},
+      {"atMs": 300, "value": {"type": "number", "value": 0.85}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-tabs-0.hover",
+   "durationMs": 1,
+   "tracks": [
+    {
+     "node": "prompt-tabs-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-tabs-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 1}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-tabs-0.focus",
+   "durationMs": 80,
+   "tracks": [
+    {
+     "node": "prompt-tabs-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-tabs-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-tabs-0.pressed",
+   "durationMs": 60,
+   "tracks": [
+    {
+     "node": "prompt-tabs-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-tabs-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 1}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-tabs-0.disabled",
+   "durationMs": 150,
+   "tracks": [
+    {
+     "node": "prompt-tabs-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.4}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0.4}}
+     ]
+    },
+    {
+     "node": "prompt-tabs-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.4}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0.4}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-tabs-1.default",
+   "durationMs": 300,
+   "tracks": [
+    {
+     "node": "prompt-tabs-1-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.85}},
+      {"atMs": 300, "value": {"type": "number", "value": 0.85}}
+     ]
+    },
+    {
+     "node": "prompt-tabs-1-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.85}},
+      {"atMs": 300, "value": {"type": "number", "value": 0.85}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-tabs-1.hover",
+   "durationMs": 1,
+   "tracks": [
+    {
+     "node": "prompt-tabs-1-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-tabs-1-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 1}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-tabs-1.focus",
+   "durationMs": 80,
+   "tracks": [
+    {
+     "node": "prompt-tabs-1-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-tabs-1-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-tabs-1.pressed",
+   "durationMs": 60,
+   "tracks": [
+    {
+     "node": "prompt-tabs-1-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-tabs-1-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 1}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-tabs-1.disabled",
+   "durationMs": 150,
+   "tracks": [
+    {
+     "node": "prompt-tabs-1-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.4}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0.4}}
+     ]
+    },
+    {
+     "node": "prompt-tabs-1-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.4}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0.4}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-select.default",
+   "durationMs": 300,
+   "tracks": [
+    {
+     "node": "prompt-select-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.85}},
+      {"atMs": 300, "value": {"type": "number", "value": 0.85}}
+     ]
+    },
+    {
+     "node": "prompt-select-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.85}},
+      {"atMs": 300, "value": {"type": "number", "value": 0.85}}
+     ]
+    },
+    {
+     "node": "prompt-select-verb",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [1, 1, 1, 0.8]}},
+      {"atMs": 300, "value": {"type": "color", "value": [1, 1, 1, 0.8]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-select.hover",
+   "durationMs": 1,
+   "tracks": [
+    {
+     "node": "prompt-select-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-select-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-select-verb",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-select.focus",
+   "durationMs": 80,
+   "tracks": [
+    {
+     "node": "prompt-select-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-select-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-select-verb",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-select.pressed",
+   "durationMs": 60,
+   "tracks": [
+    {
+     "node": "prompt-select-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-select-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "number", "value": 1}}
+     ]
+    },
+    {
+     "node": "prompt-select-verb",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 60, "value": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "prompt-select.disabled",
+   "durationMs": 150,
+   "tracks": [
+    {
+     "node": "prompt-select-0-cap",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.4}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0.4}}
+     ]
+    },
+    {
+     "node": "prompt-select-0-pad",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 0.4}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "number", "value": 0.4}}
+     ]
+    },
+    {
+     "node": "prompt-select-verb",
+     "property": "color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [1, 1, 1, 0.4]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 150, "value": {"type": "color", "value": [1, 1, 1, 0.4]}}
+     ]
+    }
+   ]
+  },
+  {
    "id": "leaveModal_yes.default",
    "durationMs": 300,
    "tracks": [
@@ -23837,6 +24652,22 @@
     },
     {
      "node": "leaveModal-energy-line",
+     "property": "transform",
+     "keys": [
+      {"atMs": 0, "value": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}},
+      {"atMs": 7200.0, "value": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, -360]}}
+     ]
+    },
+    {
+     "node": "leaveModal-energy-run-second",
+     "property": "transform",
+     "keys": [
+      {"atMs": 0, "value": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}},
+      {"atMs": 7200.0, "value": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 360]}}
+     ]
+    },
+    {
+     "node": "leaveModal-energy-line-second",
      "property": "transform",
      "keys": [
       {"atMs": 0, "value": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}},
@@ -28854,6 +29685,41 @@
           }
          },
          {
+          "id": "server-rule-7-label",
+          "type": "text",
+          "properties": {
+           "text": {"type": "text", "value": "#str_232626"},
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": 453.75, "unit": "dp"},
+           "top": {"type": "length", "value": 196, "unit": "dp"},
+           "width": {"type": "length", "value": 157.628, "unit": "dp"},
+           "height": {"type": "length", "value": 22, "unit": "dp"},
+           "font-family": {"type": "font", "value": "lowpixel"},
+           "font-size": {"type": "length", "value": 14, "unit": "dp"},
+           "line-height": {"type": "length", "value": 22, "unit": "dp"},
+           "color": {"type": "color", "value": [0.545, 0.588, 0.294, 1]},
+           "white-space": {"type": "keyword", "value": "nowrap"}
+          }
+         },
+         {
+          "id": "server-rule-7",
+          "type": "text",
+          "properties": {
+           "text": {"type": "text", "value": "#str_230030"},
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": 617.378, "unit": "dp"},
+           "top": {"type": "length", "value": 196, "unit": "dp"},
+           "width": {"type": "length", "value": 207.622, "unit": "dp"},
+           "height": {"type": "length", "value": 22, "unit": "dp"},
+           "font-family": {"type": "font", "value": "lowpixel"},
+           "font-size": {"type": "length", "value": 15, "unit": "dp"},
+           "line-height": {"type": "length", "value": 22, "unit": "dp"},
+           "color": {"type": "color", "value": [1, 1, 1, 0.85]},
+           "white-space": {"type": "keyword", "value": "nowrap"},
+           "overflow": {"type": "keyword", "value": "hidden"}
+          }
+         },
+         {
           "id": "server-rotation-label",
           "type": "text",
           "properties": {
@@ -28867,7 +29733,8 @@
            "font-size": {"type": "length", "value": 14, "unit": "dp"},
            "line-height": {"type": "length", "value": 20, "unit": "dp"},
            "color": {"type": "color", "value": [0.545, 0.588, 0.294, 1]},
-           "white-space": {"type": "keyword", "value": "nowrap"}
+           "white-space": {"type": "keyword", "value": "nowrap"},
+           "display": {"type": "keyword", "value": "none"}
           }
          },
          {
@@ -67996,14 +68863,15 @@
                "position": {"type": "keyword", "value": "absolute"},
                "left": {"type": "length", "value": 139.147, "unit": "dp"},
                "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 234.853, "unit": "dp"},
+               "width": {"type": "length", "value": 232.853, "unit": "dp"},
                "height": {"type": "length", "value": 26.0, "unit": "dp"},
                "font-family": {"type": "font", "value": "lowpixel"},
                "font-size": {"type": "length", "value": 14, "unit": "dp"},
                "line-height": {"type": "length", "value": 26.0, "unit": "dp"},
                "color": {"type": "color", "value": [1.0, 0.7451, 0.1373, 1.0]},
                "white-space": {"type": "keyword", "value": "nowrap"},
-               "overflow": {"type": "keyword", "value": "hidden"}
+               "overflow": {"type": "keyword", "value": "hidden"},
+               "text-overflow": {"type": "keyword", "value": "ellipsis"}
               }
              },
              {
@@ -71618,9 +72486,9 @@
           "type": "group",
           "properties": {
            "position": {"type": "keyword", "value": "absolute"},
-           "left": {"type": "length", "value": 0, "unit": "dp"},
+           "left": {"type": "length", "value": 0.0, "unit": "dp"},
            "top": {"type": "length", "value": 166.0, "unit": "dp"},
-           "width": {"type": "length", "value": 400.0, "unit": "dp"},
+           "width": {"type": "length", "value": 406.5, "unit": "dp"},
            "height": {"type": "length", "value": 45, "unit": "dp"}
           },
           "children": [
@@ -71631,7 +72499,7 @@
              "position": {"type": "keyword", "value": "absolute"},
              "left": {"type": "length", "value": 0, "unit": "dp"},
              "top": {"type": "length", "value": 0, "unit": "dp"},
-             "width": {"type": "length", "value": 400.0, "unit": "dp"},
+             "width": {"type": "length", "value": 406.5, "unit": "dp"},
              "height": {"type": "length", "value": 45, "unit": "dp"},
              "opacity": {"type": "number", "value": 0.28}
             },
@@ -71640,8 +72508,8 @@
               "id": "fill",
               "commands": [
                {"id": "p0", "op": "move", "points": [[0, 5.0]]},
-               {"id": "p1", "op": "line", "points": [[400.0, 5.0]]},
-               {"id": "p2", "op": "line", "points": [[400.0, 40.0]]},
+               {"id": "p1", "op": "line", "points": [[406.5, 5.0]]},
+               {"id": "p2", "op": "line", "points": [[406.5, 40.0]]},
                {"id": "p3", "op": "line", "points": [[20.0, 40.0]]},
                {"id": "p4", "op": "line", "points": [[0, 20.0]]},
                {"id": "close", "op": "close"}
@@ -71649,7 +72517,7 @@
               "fill": {
                "type": "linear",
                "from": [0, 0],
-               "to": [400.0, 0],
+               "to": [406.5, 0],
                "stops": [
                 {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
                 {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
@@ -71663,13 +72531,13 @@
                {"id": "p0", "op": "move", "points": [[0.75, 5.0]]},
                {"id": "p1", "op": "line", "points": [[0.75, 20.0]]},
                {"id": "p2", "op": "line", "points": [[20.0, 39.25]]},
-               {"id": "p3", "op": "line", "points": [[400.0, 39.25]]}
+               {"id": "p3", "op": "line", "points": [[406.5, 39.25]]}
               ],
               "stroke": {
                "paint": {
                 "type": "linear",
                 "from": [0, 0],
-                "to": [400.0, 0],
+                "to": [406.5, 0],
                 "stops": [
                  {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
                  {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
@@ -71691,7 +72559,7 @@
              "position": {"type": "keyword", "value": "absolute"},
              "left": {"type": "length", "value": 0, "unit": "dp"},
              "top": {"type": "length", "value": 0, "unit": "dp"},
-             "width": {"type": "length", "value": 400.0, "unit": "dp"},
+             "width": {"type": "length", "value": 406.5, "unit": "dp"},
              "height": {"type": "length", "value": 45, "unit": "dp"},
              "opacity": {"type": "number", "value": 0}
             },
@@ -71702,7 +72570,7 @@
                {"id": "p0", "op": "move", "points": [[3.5, 8.0]]},
                {"id": "p1", "op": "line", "points": [[3.5, 21.5]]},
                {"id": "p2", "op": "line", "points": [[21.5, 36.5]]},
-               {"id": "p3", "op": "line", "points": [[380.0, 36.5]]}
+               {"id": "p3", "op": "line", "points": [[386.5, 36.5]]}
               ],
               "stroke": {
                "paint": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}},
@@ -71770,7 +72638,7 @@
              "position": {"type": "keyword", "value": "absolute"},
              "left": {"type": "length", "value": 26, "unit": "dp"},
              "top": {"type": "length", "value": 0, "unit": "dp"},
-             "width": {"type": "length", "value": 370.0, "unit": "dp"},
+             "width": {"type": "length", "value": 376.5, "unit": "dp"},
              "height": {"type": "length", "value": 45, "unit": "dp"},
              "font-family": {"type": "font", "value": "marine"},
              "font-size": {"type": "length", "value": 20, "unit": "dp"},
@@ -71799,9 +72667,9 @@
           "type": "group",
           "properties": {
            "position": {"type": "keyword", "value": "absolute"},
-           "left": {"type": "length", "value": 0, "unit": "dp"},
-           "top": {"type": "length", "value": 216.0, "unit": "dp"},
-           "width": {"type": "length", "value": 400.0, "unit": "dp"},
+           "left": {"type": "length", "value": 418.5, "unit": "dp"},
+           "top": {"type": "length", "value": 166.0, "unit": "dp"},
+           "width": {"type": "length", "value": 406.5, "unit": "dp"},
            "height": {"type": "length", "value": 45, "unit": "dp"}
           },
           "children": [
@@ -71812,7 +72680,7 @@
              "position": {"type": "keyword", "value": "absolute"},
              "left": {"type": "length", "value": 0, "unit": "dp"},
              "top": {"type": "length", "value": 0, "unit": "dp"},
-             "width": {"type": "length", "value": 400.0, "unit": "dp"},
+             "width": {"type": "length", "value": 406.5, "unit": "dp"},
              "height": {"type": "length", "value": 45, "unit": "dp"},
              "opacity": {"type": "number", "value": 0.28}
             },
@@ -71821,8 +72689,8 @@
               "id": "fill",
               "commands": [
                {"id": "p0", "op": "move", "points": [[0, 5.0]]},
-               {"id": "p1", "op": "line", "points": [[400.0, 5.0]]},
-               {"id": "p2", "op": "line", "points": [[400.0, 40.0]]},
+               {"id": "p1", "op": "line", "points": [[406.5, 5.0]]},
+               {"id": "p2", "op": "line", "points": [[406.5, 40.0]]},
                {"id": "p3", "op": "line", "points": [[20.0, 40.0]]},
                {"id": "p4", "op": "line", "points": [[0, 20.0]]},
                {"id": "close", "op": "close"}
@@ -71830,7 +72698,7 @@
               "fill": {
                "type": "linear",
                "from": [0, 0],
-               "to": [400.0, 0],
+               "to": [406.5, 0],
                "stops": [
                 {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
                 {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
@@ -71844,13 +72712,13 @@
                {"id": "p0", "op": "move", "points": [[0.75, 5.0]]},
                {"id": "p1", "op": "line", "points": [[0.75, 20.0]]},
                {"id": "p2", "op": "line", "points": [[20.0, 39.25]]},
-               {"id": "p3", "op": "line", "points": [[400.0, 39.25]]}
+               {"id": "p3", "op": "line", "points": [[406.5, 39.25]]}
               ],
               "stroke": {
                "paint": {
                 "type": "linear",
                 "from": [0, 0],
-                "to": [400.0, 0],
+                "to": [406.5, 0],
                 "stops": [
                  {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
                  {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
@@ -71872,7 +72740,7 @@
              "position": {"type": "keyword", "value": "absolute"},
              "left": {"type": "length", "value": 0, "unit": "dp"},
              "top": {"type": "length", "value": 0, "unit": "dp"},
-             "width": {"type": "length", "value": 400.0, "unit": "dp"},
+             "width": {"type": "length", "value": 406.5, "unit": "dp"},
              "height": {"type": "length", "value": 45, "unit": "dp"},
              "opacity": {"type": "number", "value": 0}
             },
@@ -71883,7 +72751,7 @@
                {"id": "p0", "op": "move", "points": [[3.5, 8.0]]},
                {"id": "p1", "op": "line", "points": [[3.5, 21.5]]},
                {"id": "p2", "op": "line", "points": [[21.5, 36.5]]},
-               {"id": "p3", "op": "line", "points": [[380.0, 36.5]]}
+               {"id": "p3", "op": "line", "points": [[386.5, 36.5]]}
               ],
               "stroke": {
                "paint": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}},
@@ -71951,7 +72819,7 @@
              "position": {"type": "keyword", "value": "absolute"},
              "left": {"type": "length", "value": 26, "unit": "dp"},
              "top": {"type": "length", "value": 0, "unit": "dp"},
-             "width": {"type": "length", "value": 370.0, "unit": "dp"},
+             "width": {"type": "length", "value": 376.5, "unit": "dp"},
              "height": {"type": "length", "value": 45, "unit": "dp"},
              "font-family": {"type": "font", "value": "marine"},
              "font-size": {"type": "length", "value": 20, "unit": "dp"},
@@ -71980,9 +72848,9 @@
           "type": "group",
           "properties": {
            "position": {"type": "keyword", "value": "absolute"},
-           "left": {"type": "length", "value": 0, "unit": "dp"},
-           "top": {"type": "length", "value": 266.0, "unit": "dp"},
-           "width": {"type": "length", "value": 400.0, "unit": "dp"},
+           "left": {"type": "length", "value": 0.0, "unit": "dp"},
+           "top": {"type": "length", "value": 216.0, "unit": "dp"},
+           "width": {"type": "length", "value": 406.5, "unit": "dp"},
            "height": {"type": "length", "value": 45, "unit": "dp"}
           },
           "children": [
@@ -71993,7 +72861,7 @@
              "position": {"type": "keyword", "value": "absolute"},
              "left": {"type": "length", "value": 0, "unit": "dp"},
              "top": {"type": "length", "value": 0, "unit": "dp"},
-             "width": {"type": "length", "value": 400.0, "unit": "dp"},
+             "width": {"type": "length", "value": 406.5, "unit": "dp"},
              "height": {"type": "length", "value": 45, "unit": "dp"},
              "opacity": {"type": "number", "value": 0.28}
             },
@@ -72002,8 +72870,8 @@
               "id": "fill",
               "commands": [
                {"id": "p0", "op": "move", "points": [[0, 5.0]]},
-               {"id": "p1", "op": "line", "points": [[400.0, 5.0]]},
-               {"id": "p2", "op": "line", "points": [[400.0, 40.0]]},
+               {"id": "p1", "op": "line", "points": [[406.5, 5.0]]},
+               {"id": "p2", "op": "line", "points": [[406.5, 40.0]]},
                {"id": "p3", "op": "line", "points": [[20.0, 40.0]]},
                {"id": "p4", "op": "line", "points": [[0, 20.0]]},
                {"id": "close", "op": "close"}
@@ -72011,7 +72879,7 @@
               "fill": {
                "type": "linear",
                "from": [0, 0],
-               "to": [400.0, 0],
+               "to": [406.5, 0],
                "stops": [
                 {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
                 {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
@@ -72025,13 +72893,13 @@
                {"id": "p0", "op": "move", "points": [[0.75, 5.0]]},
                {"id": "p1", "op": "line", "points": [[0.75, 20.0]]},
                {"id": "p2", "op": "line", "points": [[20.0, 39.25]]},
-               {"id": "p3", "op": "line", "points": [[400.0, 39.25]]}
+               {"id": "p3", "op": "line", "points": [[406.5, 39.25]]}
               ],
               "stroke": {
                "paint": {
                 "type": "linear",
                 "from": [0, 0],
-                "to": [400.0, 0],
+                "to": [406.5, 0],
                 "stops": [
                  {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
                  {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
@@ -72053,7 +72921,7 @@
              "position": {"type": "keyword", "value": "absolute"},
              "left": {"type": "length", "value": 0, "unit": "dp"},
              "top": {"type": "length", "value": 0, "unit": "dp"},
-             "width": {"type": "length", "value": 400.0, "unit": "dp"},
+             "width": {"type": "length", "value": 406.5, "unit": "dp"},
              "height": {"type": "length", "value": 45, "unit": "dp"},
              "opacity": {"type": "number", "value": 0}
             },
@@ -72064,7 +72932,7 @@
                {"id": "p0", "op": "move", "points": [[3.5, 8.0]]},
                {"id": "p1", "op": "line", "points": [[3.5, 21.5]]},
                {"id": "p2", "op": "line", "points": [[21.5, 36.5]]},
-               {"id": "p3", "op": "line", "points": [[380.0, 36.5]]}
+               {"id": "p3", "op": "line", "points": [[386.5, 36.5]]}
               ],
               "stroke": {
                "paint": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}},
@@ -72128,11 +72996,11 @@
             "id": "settings-mpSettingsSystem-label",
             "type": "text",
             "properties": {
-             "text": {"type": "text", "value": "#str_200085"},
+             "text": {"type": "text", "value": "#str_229900"},
              "position": {"type": "keyword", "value": "absolute"},
              "left": {"type": "length", "value": 26, "unit": "dp"},
              "top": {"type": "length", "value": 0, "unit": "dp"},
-             "width": {"type": "length", "value": 370.0, "unit": "dp"},
+             "width": {"type": "length", "value": 376.5, "unit": "dp"},
              "height": {"type": "length", "value": 45, "unit": "dp"},
              "font-family": {"type": "font", "value": "marine"},
              "font-size": {"type": "length", "value": 20, "unit": "dp"},
@@ -72145,7 +73013,7 @@
           ],
           "control": {
            "role": "button",
-           "label": "#str_200085",
+           "label": "#str_229900",
            "states": {
             "default": "settings-mpSettingsSystem.default",
             "hover": "settings-mpSettingsSystem.hover",
@@ -72154,6 +73022,187 @@
             "disabled": "settings-mpSettingsSystem.disabled"
            },
            "action": "mpSettingsSystem"
+          }
+         },
+         {
+          "id": "settings-mpSettingsAudio",
+          "type": "group",
+          "properties": {
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": 418.5, "unit": "dp"},
+           "top": {"type": "length", "value": 216.0, "unit": "dp"},
+           "width": {"type": "length", "value": 406.5, "unit": "dp"},
+           "height": {"type": "length", "value": 45, "unit": "dp"}
+          },
+          "children": [
+           {
+            "id": "settings-mpSettingsAudio-plate",
+            "type": "vector",
+            "properties": {
+             "position": {"type": "keyword", "value": "absolute"},
+             "left": {"type": "length", "value": 0, "unit": "dp"},
+             "top": {"type": "length", "value": 0, "unit": "dp"},
+             "width": {"type": "length", "value": 406.5, "unit": "dp"},
+             "height": {"type": "length", "value": 45, "unit": "dp"},
+             "opacity": {"type": "number", "value": 0.28}
+            },
+            "paths": [
+             {
+              "id": "fill",
+              "commands": [
+               {"id": "p0", "op": "move", "points": [[0, 5.0]]},
+               {"id": "p1", "op": "line", "points": [[406.5, 5.0]]},
+               {"id": "p2", "op": "line", "points": [[406.5, 40.0]]},
+               {"id": "p3", "op": "line", "points": [[20.0, 40.0]]},
+               {"id": "p4", "op": "line", "points": [[0, 20.0]]},
+               {"id": "close", "op": "close"}
+              ],
+              "fill": {
+               "type": "linear",
+               "from": [0, 0],
+               "to": [406.5, 0],
+               "stops": [
+                {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
+                {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
+                {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
+               ]
+              }
+             },
+             {
+              "id": "rail",
+              "commands": [
+               {"id": "p0", "op": "move", "points": [[0.75, 5.0]]},
+               {"id": "p1", "op": "line", "points": [[0.75, 20.0]]},
+               {"id": "p2", "op": "line", "points": [[20.0, 39.25]]},
+               {"id": "p3", "op": "line", "points": [[406.5, 39.25]]}
+              ],
+              "stroke": {
+               "paint": {
+                "type": "linear",
+                "from": [0, 0],
+                "to": [406.5, 0],
+                "stops": [
+                 {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
+                 {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
+                 {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
+                ]
+               },
+               "widthDp": 1.5,
+               "minimumPixels": 1,
+               "join": "miter",
+               "cap": "butt"
+              }
+             }
+            ]
+           },
+           {
+            "id": "settings-mpSettingsAudio-focus",
+            "type": "vector",
+            "properties": {
+             "position": {"type": "keyword", "value": "absolute"},
+             "left": {"type": "length", "value": 0, "unit": "dp"},
+             "top": {"type": "length", "value": 0, "unit": "dp"},
+             "width": {"type": "length", "value": 406.5, "unit": "dp"},
+             "height": {"type": "length", "value": 45, "unit": "dp"},
+             "opacity": {"type": "number", "value": 0}
+            },
+            "paths": [
+             {
+              "id": "inset",
+              "commands": [
+               {"id": "p0", "op": "move", "points": [[3.5, 8.0]]},
+               {"id": "p1", "op": "line", "points": [[3.5, 21.5]]},
+               {"id": "p2", "op": "line", "points": [[21.5, 36.5]]},
+               {"id": "p3", "op": "line", "points": [[386.5, 36.5]]}
+              ],
+              "stroke": {
+               "paint": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}},
+               "widthDp": 1.2,
+               "minimumPixels": 1,
+               "join": "miter",
+               "cap": "butt"
+              }
+             }
+            ]
+           },
+           {
+            "id": "settings-mpSettingsAudio-marker",
+            "type": "vector",
+            "properties": {
+             "position": {"type": "keyword", "value": "absolute"},
+             "left": {"type": "length", "value": 14, "unit": "dp"},
+             "top": {"type": "length", "value": 14, "unit": "dp"},
+             "width": {"type": "length", "value": 8, "unit": "dp"},
+             "height": {"type": "length", "value": 8, "unit": "dp"},
+             "opacity": {"type": "number", "value": 0.28}
+            },
+            "paths": [
+             {
+              "id": "mark",
+              "commands": [
+               {"id": "p0", "op": "move", "points": [[0, 0]]},
+               {"id": "p1", "op": "line", "points": [[8, 0]]},
+               {"id": "p2", "op": "line", "points": [[8, 8]]},
+               {"id": "close", "op": "close"}
+              ],
+              "fill": {"type": "solid", "color": {"type": "color", "value": [0.5647, 0.6039, 0.2863, 1.0]}}
+             }
+            ]
+           },
+           {
+            "id": "settings-mpSettingsAudio-marker-hot",
+            "type": "vector",
+            "properties": {
+             "position": {"type": "keyword", "value": "absolute"},
+             "left": {"type": "length", "value": 14, "unit": "dp"},
+             "top": {"type": "length", "value": 14, "unit": "dp"},
+             "width": {"type": "length", "value": 8, "unit": "dp"},
+             "height": {"type": "length", "value": 8, "unit": "dp"},
+             "opacity": {"type": "number", "value": 0}
+            },
+            "paths": [
+             {
+              "id": "mark",
+              "commands": [
+               {"id": "p0", "op": "move", "points": [[0, 0]]},
+               {"id": "p1", "op": "line", "points": [[8, 0]]},
+               {"id": "p2", "op": "line", "points": [[8, 8]]},
+               {"id": "close", "op": "close"}
+              ],
+              "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+             }
+            ]
+           },
+           {
+            "id": "settings-mpSettingsAudio-label",
+            "type": "text",
+            "properties": {
+             "text": {"type": "text", "value": "#str_229901"},
+             "position": {"type": "keyword", "value": "absolute"},
+             "left": {"type": "length", "value": 26, "unit": "dp"},
+             "top": {"type": "length", "value": 0, "unit": "dp"},
+             "width": {"type": "length", "value": 376.5, "unit": "dp"},
+             "height": {"type": "length", "value": 45, "unit": "dp"},
+             "font-family": {"type": "font", "value": "marine"},
+             "font-size": {"type": "length", "value": 20, "unit": "dp"},
+             "line-height": {"type": "length", "value": 45, "unit": "dp"},
+             "color": {"type": "color", "value": [1, 1, 1, 0.8]},
+             "white-space": {"type": "keyword", "value": "nowrap"},
+             "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
+            }
+           }
+          ],
+          "control": {
+           "role": "button",
+           "label": "#str_229901",
+           "states": {
+            "default": "settings-mpSettingsAudio.default",
+            "hover": "settings-mpSettingsAudio.hover",
+            "focus": "settings-mpSettingsAudio.focus",
+            "pressed": "settings-mpSettingsAudio.pressed",
+            "disabled": "settings-mpSettingsAudio.disabled"
+           },
+           "action": "mpSettingsAudio"
           }
          }
         ]
@@ -72173,663 +73222,690 @@
         },
         "children": [
          {
-          "id": "prompt-back-0",
+          "id": "prompt-back",
           "type": "group",
           "properties": {
            "position": {"type": "keyword", "value": "relative"},
-           "display": {"type": "keyword", "value": "block"},
+           "display": {"type": "keyword", "value": "flex"},
+           "flex-direction": {"type": "keyword", "value": "row"},
+           "align-items": {"type": "keyword", "value": "center"},
            "height": {"type": "length", "value": 22.0, "unit": "dp"},
-           "margin-right": {"type": "length", "value": 6, "unit": "dp"},
+           "margin-right": {"type": "length", "value": 18, "unit": "dp"},
            "flex-shrink": {"type": "number", "value": 0}
           },
           "children": [
            {
-            "id": "prompt-back-0-cap",
-            "type": "vector",
+            "id": "prompt-back-0",
+            "type": "group",
             "properties": {
              "position": {"type": "keyword", "value": "relative"},
              "display": {"type": "keyword", "value": "block"},
              "height": {"type": "length", "value": 22.0, "unit": "dp"},
-             "padding-left": {"type": "length", "value": 7, "unit": "dp"},
-             "padding-right": {"type": "length", "value": 7, "unit": "dp"},
-             "opacity": {"type": "number", "value": 0.85}
+             "margin-right": {"type": "length", "value": 6, "unit": "dp"},
+             "flex-shrink": {"type": "number", "value": 0}
             },
-            "paths": [
-             {
-              "id": "cap",
-              "commands": [
-               {"id": "p0", "op": "move", "points": [[0, 0]]},
-               {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
-               {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
-               {"id": "p3", "op": "line", "points": [[6, {"fraction": 1}]]},
-               {"id": "p4", "op": "line", "points": [[0, {"fraction": 1, "dp": -6}]]},
-               {"id": "close", "op": "close"}
-              ],
-              "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-             }
-            ],
             "children": [
              {
-              "id": "prompt-back-0-key",
-              "type": "text",
+              "id": "prompt-back-0-cap",
+              "type": "vector",
               "properties": {
-               "text": {"type": "text", "value": "#str_107020"},
                "position": {"type": "keyword", "value": "relative"},
                "display": {"type": "keyword", "value": "block"},
-               "font-family": {"type": "font", "value": "lowpixel"},
-               "font-size": {"type": "length", "value": 13, "unit": "dp"},
-               "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
-               "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]},
-               "white-space": {"type": "keyword", "value": "nowrap"}
-              }
+               "height": {"type": "length", "value": 22.0, "unit": "dp"},
+               "padding-left": {"type": "length", "value": 7, "unit": "dp"},
+               "padding-right": {"type": "length", "value": 7, "unit": "dp"},
+               "opacity": {"type": "number", "value": 0.85}
+              },
+              "paths": [
+               {
+                "id": "cap",
+                "commands": [
+                 {"id": "p0", "op": "move", "points": [[0, 0]]},
+                 {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
+                 {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
+                 {"id": "p3", "op": "line", "points": [[6, {"fraction": 1}]]},
+                 {"id": "p4", "op": "line", "points": [[0, {"fraction": 1, "dp": -6}]]},
+                 {"id": "close", "op": "close"}
+                ],
+                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+               }
+              ],
+              "children": [
+               {
+                "id": "prompt-back-0-key",
+                "type": "text",
+                "properties": {
+                 "text": {"type": "text", "value": "#str_107020"},
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "block"},
+                 "font-family": {"type": "font", "value": "lowpixel"},
+                 "font-size": {"type": "length", "value": 13, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]},
+                 "white-space": {"type": "keyword", "value": "nowrap"}
+                }
+               }
+              ]
+             },
+             {
+              "id": "prompt-back-0-pad",
+              "type": "group",
+              "properties": {
+               "position": {"type": "keyword", "value": "relative"},
+               "height": {"type": "length", "value": 22.0, "unit": "dp"},
+               "display": {"type": "keyword", "value": "none"},
+               "opacity": {"type": "number", "value": 0.85}
+              },
+              "children": [
+               {
+                "id": "prompt-back-0-xbox",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-b1",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
+                   {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
+                   {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
+                   {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
+                   {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-b2",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
+                   {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
+                   {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
+                   {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-back-0-xbox-swapped",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-a1",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
+                   {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
+                   {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-a2",
+                  "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-back-0-playstation",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-o",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[15.5, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[15.5, 13.485], [13.485, 15.5], [11.0, 15.5]]},
+                   {"id": "b", "op": "cubic", "points": [[8.515, 15.5], [6.5, 13.485], [6.5, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[6.5, 8.515], [8.515, 6.5], [11.0, 6.5]]},
+                   {"id": "d", "op": "cubic", "points": [[13.485, 6.5], [15.5, 8.515], [15.5, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-back-0-playstation-swapped",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-x1",
+                  "commands": [{"id": "p0", "op": "move", "points": [[7.3, 7.3]]}, {"id": "p1", "op": "line", "points": [[14.7, 14.7]]}],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-x2",
+                  "commands": [{"id": "p0", "op": "move", "points": [[14.7, 7.3]]}, {"id": "p1", "op": "line", "points": [[7.3, 14.7]]}],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-back-0-nintendo",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-a1",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
+                   {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
+                   {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-a2",
+                  "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-back-0-nintendo-swapped",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-b1",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
+                   {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
+                   {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
+                   {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
+                   {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-b2",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
+                   {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
+                   {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
+                   {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-back-0-steamdeck",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "ring",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[20.9, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[20.9, 16.468], [16.468, 20.9], [11.0, 20.9]]},
+                   {"id": "b", "op": "cubic", "points": [[5.532, 20.9], [1.1, 16.468], [1.1, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[1.1, 5.532], [5.532, 1.1], [11.0, 1.1]]},
+                   {"id": "d", "op": "cubic", "points": [[16.468, 1.1], [20.9, 5.532], [20.9, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.5,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-b1",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
+                   {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
+                   {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
+                   {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
+                   {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-b2",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
+                   {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
+                   {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
+                   {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-back-0-steamdeck-swapped",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "ring",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[20.9, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[20.9, 16.468], [16.468, 20.9], [11.0, 20.9]]},
+                   {"id": "b", "op": "cubic", "points": [[5.532, 20.9], [1.1, 16.468], [1.1, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[1.1, 5.532], [5.532, 1.1], [11.0, 1.1]]},
+                   {"id": "d", "op": "cubic", "points": [[16.468, 1.1], [20.9, 5.532], [20.9, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.5,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-a1",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
+                   {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
+                   {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-a2",
+                  "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-back-0-generic",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "dot-north",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[13.7, 4.3]]},
+                   {"id": "a", "op": "cubic", "points": [[13.7, 5.791], [12.491, 7.0], [11.0, 7.0]]},
+                   {"id": "b", "op": "cubic", "points": [[9.509, 7.0], [8.3, 5.791], [8.3, 4.3]]},
+                   {"id": "c", "op": "cubic", "points": [[8.3, 2.809], [9.509, 1.6], [11.0, 1.6]]},
+                   {"id": "d", "op": "cubic", "points": [[12.491, 1.6], [13.7, 2.809], [13.7, 4.3]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "dot-west",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[7.0, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[7.0, 12.491], [5.791, 13.7], [4.3, 13.7]]},
+                   {"id": "b", "op": "cubic", "points": [[2.809, 13.7], [1.6, 12.491], [1.6, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[1.6, 9.509], [2.809, 8.3], [4.3, 8.3]]},
+                   {"id": "d", "op": "cubic", "points": [[5.791, 8.3], [7.0, 9.509], [7.0, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "dot-east",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.3, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.3, 12.988], [19.688, 14.6], [17.7, 14.6]]},
+                   {"id": "b", "op": "cubic", "points": [[15.712, 14.6], [14.1, 12.988], [14.1, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[14.1, 9.012], [15.712, 7.4], [17.7, 7.4]]},
+                   {"id": "d", "op": "cubic", "points": [[19.688, 7.4], [21.3, 9.012], [21.3, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "dot-south",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[13.7, 17.7]]},
+                   {"id": "a", "op": "cubic", "points": [[13.7, 19.191], [12.491, 20.4], [11.0, 20.4]]},
+                   {"id": "b", "op": "cubic", "points": [[9.509, 20.4], [8.3, 19.191], [8.3, 17.7]]},
+                   {"id": "c", "op": "cubic", "points": [[8.3, 16.209], [9.509, 15.0], [11.0, 15.0]]},
+                   {"id": "d", "op": "cubic", "points": [[12.491, 15.0], [13.7, 16.209], [13.7, 17.7]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-back-0-generic-swapped",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "dot-north",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[13.7, 4.3]]},
+                   {"id": "a", "op": "cubic", "points": [[13.7, 5.791], [12.491, 7.0], [11.0, 7.0]]},
+                   {"id": "b", "op": "cubic", "points": [[9.509, 7.0], [8.3, 5.791], [8.3, 4.3]]},
+                   {"id": "c", "op": "cubic", "points": [[8.3, 2.809], [9.509, 1.6], [11.0, 1.6]]},
+                   {"id": "d", "op": "cubic", "points": [[12.491, 1.6], [13.7, 2.809], [13.7, 4.3]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "dot-west",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[7.0, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[7.0, 12.491], [5.791, 13.7], [4.3, 13.7]]},
+                   {"id": "b", "op": "cubic", "points": [[2.809, 13.7], [1.6, 12.491], [1.6, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[1.6, 9.509], [2.809, 8.3], [4.3, 8.3]]},
+                   {"id": "d", "op": "cubic", "points": [[5.791, 8.3], [7.0, 9.509], [7.0, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "dot-east",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[20.4, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[20.4, 12.491], [19.191, 13.7], [17.7, 13.7]]},
+                   {"id": "b", "op": "cubic", "points": [[16.209, 13.7], [15.0, 12.491], [15.0, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[15.0, 9.509], [16.209, 8.3], [17.7, 8.3]]},
+                   {"id": "d", "op": "cubic", "points": [[19.191, 8.3], [20.4, 9.509], [20.4, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "dot-south",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[14.6, 17.7]]},
+                   {"id": "a", "op": "cubic", "points": [[14.6, 19.688], [12.988, 21.3], [11.0, 21.3]]},
+                   {"id": "b", "op": "cubic", "points": [[9.012, 21.3], [7.4, 19.688], [7.4, 17.7]]},
+                   {"id": "c", "op": "cubic", "points": [[7.4, 15.712], [9.012, 14.1], [11.0, 14.1]]},
+                   {"id": "d", "op": "cubic", "points": [[12.988, 14.1], [14.6, 15.712], [14.6, 17.7]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 }
+                ]
+               }
+              ]
              }
             ]
            },
            {
-            "id": "prompt-back-0-pad",
-            "type": "group",
+            "id": "prompt-back-verb",
+            "type": "text",
             "properties": {
+             "text": {"type": "text", "value": "#str_200195"},
              "position": {"type": "keyword", "value": "relative"},
-             "height": {"type": "length", "value": 22.0, "unit": "dp"},
-             "display": {"type": "keyword", "value": "none"},
-             "opacity": {"type": "number", "value": 0.85}
-            },
-            "children": [
-             {
-              "id": "prompt-back-0-xbox",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-b1",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
-                 {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
-                 {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
-                 {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
-                 {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-b2",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
-                 {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
-                 {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
-                 {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-back-0-xbox-swapped",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-a1",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
-                 {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
-                 {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-a2",
-                "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-back-0-playstation",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-o",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[15.5, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[15.5, 13.485], [13.485, 15.5], [11.0, 15.5]]},
-                 {"id": "b", "op": "cubic", "points": [[8.515, 15.5], [6.5, 13.485], [6.5, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[6.5, 8.515], [8.515, 6.5], [11.0, 6.5]]},
-                 {"id": "d", "op": "cubic", "points": [[13.485, 6.5], [15.5, 8.515], [15.5, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-back-0-playstation-swapped",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-x1",
-                "commands": [{"id": "p0", "op": "move", "points": [[7.3, 7.3]]}, {"id": "p1", "op": "line", "points": [[14.7, 14.7]]}],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-x2",
-                "commands": [{"id": "p0", "op": "move", "points": [[14.7, 7.3]]}, {"id": "p1", "op": "line", "points": [[7.3, 14.7]]}],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-back-0-nintendo",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-a1",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
-                 {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
-                 {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-a2",
-                "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-back-0-nintendo-swapped",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-b1",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
-                 {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
-                 {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
-                 {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
-                 {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-b2",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
-                 {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
-                 {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
-                 {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-back-0-steamdeck",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "ring",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[20.9, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[20.9, 16.468], [16.468, 20.9], [11.0, 20.9]]},
-                 {"id": "b", "op": "cubic", "points": [[5.532, 20.9], [1.1, 16.468], [1.1, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[1.1, 5.532], [5.532, 1.1], [11.0, 1.1]]},
-                 {"id": "d", "op": "cubic", "points": [[16.468, 1.1], [20.9, 5.532], [20.9, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.5,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-b1",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
-                 {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
-                 {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
-                 {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
-                 {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-b2",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
-                 {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
-                 {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
-                 {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-back-0-steamdeck-swapped",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "ring",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[20.9, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[20.9, 16.468], [16.468, 20.9], [11.0, 20.9]]},
-                 {"id": "b", "op": "cubic", "points": [[5.532, 20.9], [1.1, 16.468], [1.1, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[1.1, 5.532], [5.532, 1.1], [11.0, 1.1]]},
-                 {"id": "d", "op": "cubic", "points": [[16.468, 1.1], [20.9, 5.532], [20.9, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.5,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-a1",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
-                 {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
-                 {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-a2",
-                "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-back-0-generic",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "dot-north",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[13.7, 4.3]]},
-                 {"id": "a", "op": "cubic", "points": [[13.7, 5.791], [12.491, 7.0], [11.0, 7.0]]},
-                 {"id": "b", "op": "cubic", "points": [[9.509, 7.0], [8.3, 5.791], [8.3, 4.3]]},
-                 {"id": "c", "op": "cubic", "points": [[8.3, 2.809], [9.509, 1.6], [11.0, 1.6]]},
-                 {"id": "d", "op": "cubic", "points": [[12.491, 1.6], [13.7, 2.809], [13.7, 4.3]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "dot-west",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[7.0, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[7.0, 12.491], [5.791, 13.7], [4.3, 13.7]]},
-                 {"id": "b", "op": "cubic", "points": [[2.809, 13.7], [1.6, 12.491], [1.6, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[1.6, 9.509], [2.809, 8.3], [4.3, 8.3]]},
-                 {"id": "d", "op": "cubic", "points": [[5.791, 8.3], [7.0, 9.509], [7.0, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "dot-east",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.3, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.3, 12.988], [19.688, 14.6], [17.7, 14.6]]},
-                 {"id": "b", "op": "cubic", "points": [[15.712, 14.6], [14.1, 12.988], [14.1, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[14.1, 9.012], [15.712, 7.4], [17.7, 7.4]]},
-                 {"id": "d", "op": "cubic", "points": [[19.688, 7.4], [21.3, 9.012], [21.3, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "dot-south",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[13.7, 17.7]]},
-                 {"id": "a", "op": "cubic", "points": [[13.7, 19.191], [12.491, 20.4], [11.0, 20.4]]},
-                 {"id": "b", "op": "cubic", "points": [[9.509, 20.4], [8.3, 19.191], [8.3, 17.7]]},
-                 {"id": "c", "op": "cubic", "points": [[8.3, 16.209], [9.509, 15.0], [11.0, 15.0]]},
-                 {"id": "d", "op": "cubic", "points": [[12.491, 15.0], [13.7, 16.209], [13.7, 17.7]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-back-0-generic-swapped",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "dot-north",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[13.7, 4.3]]},
-                 {"id": "a", "op": "cubic", "points": [[13.7, 5.791], [12.491, 7.0], [11.0, 7.0]]},
-                 {"id": "b", "op": "cubic", "points": [[9.509, 7.0], [8.3, 5.791], [8.3, 4.3]]},
-                 {"id": "c", "op": "cubic", "points": [[8.3, 2.809], [9.509, 1.6], [11.0, 1.6]]},
-                 {"id": "d", "op": "cubic", "points": [[12.491, 1.6], [13.7, 2.809], [13.7, 4.3]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "dot-west",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[7.0, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[7.0, 12.491], [5.791, 13.7], [4.3, 13.7]]},
-                 {"id": "b", "op": "cubic", "points": [[2.809, 13.7], [1.6, 12.491], [1.6, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[1.6, 9.509], [2.809, 8.3], [4.3, 8.3]]},
-                 {"id": "d", "op": "cubic", "points": [[5.791, 8.3], [7.0, 9.509], [7.0, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "dot-east",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[20.4, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[20.4, 12.491], [19.191, 13.7], [17.7, 13.7]]},
-                 {"id": "b", "op": "cubic", "points": [[16.209, 13.7], [15.0, 12.491], [15.0, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[15.0, 9.509], [16.209, 8.3], [17.7, 8.3]]},
-                 {"id": "d", "op": "cubic", "points": [[19.191, 8.3], [20.4, 9.509], [20.4, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "dot-south",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[14.6, 17.7]]},
-                 {"id": "a", "op": "cubic", "points": [[14.6, 19.688], [12.988, 21.3], [11.0, 21.3]]},
-                 {"id": "b", "op": "cubic", "points": [[9.012, 21.3], [7.4, 19.688], [7.4, 17.7]]},
-                 {"id": "c", "op": "cubic", "points": [[7.4, 15.712], [9.012, 14.1], [11.0, 14.1]]},
-                 {"id": "d", "op": "cubic", "points": [[12.988, 14.1], [14.6, 15.712], [14.6, 17.7]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               }
-              ]
-             }
-            ]
+             "display": {"type": "keyword", "value": "block"},
+             "font-family": {"type": "font", "value": "marine"},
+             "font-size": {"type": "length", "value": 14, "unit": "dp"},
+             "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
+             "color": {"type": "color", "value": [1, 1, 1, 0.8]},
+             "white-space": {"type": "keyword", "value": "nowrap"},
+             "flex-shrink": {"type": "number", "value": 0}
+            }
            }
-          ]
-         },
-         {
-          "id": "prompt-back-verb",
-          "type": "text",
-          "properties": {
-           "text": {"type": "text", "value": "#str_200195"},
-           "position": {"type": "keyword", "value": "relative"},
-           "display": {"type": "keyword", "value": "block"},
-           "margin-right": {"type": "length", "value": 18, "unit": "dp"},
-           "font-family": {"type": "font", "value": "marine"},
-           "font-size": {"type": "length", "value": 14, "unit": "dp"},
-           "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
-           "color": {"type": "color", "value": [1, 1, 1, 0.8]},
-           "white-space": {"type": "keyword", "value": "nowrap"},
-           "flex-shrink": {"type": "number", "value": 0}
+          ],
+          "control": {
+           "role": "button",
+           "label": "#str_200195",
+           "states": {
+            "default": "prompt-back.default",
+            "hover": "prompt-back.hover",
+            "focus": "prompt-back.focus",
+            "pressed": "prompt-back.pressed",
+            "disabled": "prompt-back.disabled"
+           },
+           "input": "back",
+           "focusable": false
           }
          },
          {
@@ -73159,7 +74235,20 @@
              }
             ]
            }
-          ]
+          ],
+          "control": {
+           "role": "button",
+           "label": "#str_231009",
+           "event": "onTabPrevious",
+           "states": {
+            "default": "prompt-tabs-0.default",
+            "hover": "prompt-tabs-0.hover",
+            "focus": "prompt-tabs-0.focus",
+            "pressed": "prompt-tabs-0.pressed",
+            "disabled": "prompt-tabs-0.disabled"
+           },
+           "focusable": false
+          }
          },
          {
           "id": "prompt-tabs-1",
@@ -73504,7 +74593,20 @@
              }
             ]
            }
-          ]
+          ],
+          "control": {
+           "role": "button",
+           "label": "#str_231010",
+           "event": "onTabNext",
+           "states": {
+            "default": "prompt-tabs-1.default",
+            "hover": "prompt-tabs-1.hover",
+            "focus": "prompt-tabs-1.focus",
+            "pressed": "prompt-tabs-1.pressed",
+            "disabled": "prompt-tabs-1.disabled"
+           },
+           "focusable": false
+          }
          },
          {
           "id": "prompt-tabs-verb",
@@ -73513,673 +74615,700 @@
            "text": {"type": "text", "value": "#str_231011"},
            "position": {"type": "keyword", "value": "relative"},
            "display": {"type": "keyword", "value": "block"},
-           "margin-right": {"type": "length", "value": 18, "unit": "dp"},
            "font-family": {"type": "font", "value": "marine"},
            "font-size": {"type": "length", "value": 14, "unit": "dp"},
            "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
            "color": {"type": "color", "value": [1, 1, 1, 0.8]},
            "white-space": {"type": "keyword", "value": "nowrap"},
-           "flex-shrink": {"type": "number", "value": 0}
+           "flex-shrink": {"type": "number", "value": 0},
+           "margin-right": {"type": "length", "value": 18, "unit": "dp"}
           }
          },
          {
-          "id": "prompt-select-0",
+          "id": "prompt-select",
           "type": "group",
           "properties": {
            "position": {"type": "keyword", "value": "relative"},
-           "display": {"type": "keyword", "value": "block"},
+           "display": {"type": "keyword", "value": "flex"},
+           "flex-direction": {"type": "keyword", "value": "row"},
+           "align-items": {"type": "keyword", "value": "center"},
            "height": {"type": "length", "value": 22.0, "unit": "dp"},
-           "margin-right": {"type": "length", "value": 6, "unit": "dp"},
+           "margin-right": {"type": "length", "value": 18, "unit": "dp"},
            "flex-shrink": {"type": "number", "value": 0}
           },
           "children": [
            {
-            "id": "prompt-select-0-cap",
-            "type": "vector",
+            "id": "prompt-select-0",
+            "type": "group",
             "properties": {
              "position": {"type": "keyword", "value": "relative"},
              "display": {"type": "keyword", "value": "block"},
              "height": {"type": "length", "value": 22.0, "unit": "dp"},
-             "padding-left": {"type": "length", "value": 7, "unit": "dp"},
-             "padding-right": {"type": "length", "value": 7, "unit": "dp"},
-             "opacity": {"type": "number", "value": 0.85}
+             "margin-right": {"type": "length", "value": 6, "unit": "dp"},
+             "flex-shrink": {"type": "number", "value": 0}
             },
-            "paths": [
-             {
-              "id": "cap",
-              "commands": [
-               {"id": "p0", "op": "move", "points": [[0, 0]]},
-               {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
-               {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
-               {"id": "p3", "op": "line", "points": [[6, {"fraction": 1}]]},
-               {"id": "p4", "op": "line", "points": [[0, {"fraction": 1, "dp": -6}]]},
-               {"id": "close", "op": "close"}
-              ],
-              "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-             }
-            ],
             "children": [
              {
-              "id": "prompt-select-0-key",
-              "type": "text",
+              "id": "prompt-select-0-cap",
+              "type": "vector",
               "properties": {
-               "text": {"type": "text", "value": "#str_107019"},
                "position": {"type": "keyword", "value": "relative"},
                "display": {"type": "keyword", "value": "block"},
-               "font-family": {"type": "font", "value": "lowpixel"},
-               "font-size": {"type": "length", "value": 13, "unit": "dp"},
-               "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
-               "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]},
-               "white-space": {"type": "keyword", "value": "nowrap"}
-              }
+               "height": {"type": "length", "value": 22.0, "unit": "dp"},
+               "padding-left": {"type": "length", "value": 7, "unit": "dp"},
+               "padding-right": {"type": "length", "value": 7, "unit": "dp"},
+               "opacity": {"type": "number", "value": 0.85}
+              },
+              "paths": [
+               {
+                "id": "cap",
+                "commands": [
+                 {"id": "p0", "op": "move", "points": [[0, 0]]},
+                 {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
+                 {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
+                 {"id": "p3", "op": "line", "points": [[6, {"fraction": 1}]]},
+                 {"id": "p4", "op": "line", "points": [[0, {"fraction": 1, "dp": -6}]]},
+                 {"id": "close", "op": "close"}
+                ],
+                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+               }
+              ],
+              "children": [
+               {
+                "id": "prompt-select-0-key",
+                "type": "text",
+                "properties": {
+                 "text": {"type": "text", "value": "#str_107019"},
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "block"},
+                 "font-family": {"type": "font", "value": "lowpixel"},
+                 "font-size": {"type": "length", "value": 13, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]},
+                 "white-space": {"type": "keyword", "value": "nowrap"}
+                }
+               }
+              ]
+             },
+             {
+              "id": "prompt-select-0-pad",
+              "type": "group",
+              "properties": {
+               "position": {"type": "keyword", "value": "relative"},
+               "height": {"type": "length", "value": 22.0, "unit": "dp"},
+               "display": {"type": "keyword", "value": "none"},
+               "opacity": {"type": "number", "value": 0.85}
+              },
+              "children": [
+               {
+                "id": "prompt-select-0-xbox",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-a1",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
+                   {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
+                   {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-a2",
+                  "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-select-0-xbox-swapped",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-b1",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
+                   {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
+                   {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
+                   {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
+                   {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-b2",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
+                   {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
+                   {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
+                   {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-select-0-playstation",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-x1",
+                  "commands": [{"id": "p0", "op": "move", "points": [[7.3, 7.3]]}, {"id": "p1", "op": "line", "points": [[14.7, 14.7]]}],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-x2",
+                  "commands": [{"id": "p0", "op": "move", "points": [[14.7, 7.3]]}, {"id": "p1", "op": "line", "points": [[7.3, 14.7]]}],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-select-0-playstation-swapped",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-o",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[15.5, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[15.5, 13.485], [13.485, 15.5], [11.0, 15.5]]},
+                   {"id": "b", "op": "cubic", "points": [[8.515, 15.5], [6.5, 13.485], [6.5, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[6.5, 8.515], [8.515, 6.5], [11.0, 6.5]]},
+                   {"id": "d", "op": "cubic", "points": [[13.485, 6.5], [15.5, 8.515], [15.5, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-select-0-nintendo",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-b1",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
+                   {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
+                   {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
+                   {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
+                   {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-b2",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
+                   {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
+                   {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
+                   {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-select-0-nintendo-swapped",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "disc",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
+                   {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
+                   {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "mark-a1",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
+                   {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
+                   {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-a2",
+                  "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-select-0-steamdeck",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "ring",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[20.9, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[20.9, 16.468], [16.468, 20.9], [11.0, 20.9]]},
+                   {"id": "b", "op": "cubic", "points": [[5.532, 20.9], [1.1, 16.468], [1.1, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[1.1, 5.532], [5.532, 1.1], [11.0, 1.1]]},
+                   {"id": "d", "op": "cubic", "points": [[16.468, 1.1], [20.9, 5.532], [20.9, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.5,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-a1",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
+                   {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
+                   {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-a2",
+                  "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-select-0-steamdeck-swapped",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "ring",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[20.9, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[20.9, 16.468], [16.468, 20.9], [11.0, 20.9]]},
+                   {"id": "b", "op": "cubic", "points": [[5.532, 20.9], [1.1, 16.468], [1.1, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[1.1, 5.532], [5.532, 1.1], [11.0, 1.1]]},
+                   {"id": "d", "op": "cubic", "points": [[16.468, 1.1], [20.9, 5.532], [20.9, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.5,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-b1",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
+                   {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
+                   {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
+                   {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
+                   {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "mark-b2",
+                  "commands": [
+                   {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
+                   {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
+                   {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
+                   {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.9,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "prompt-select-0-generic",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "dot-north",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[13.7, 4.3]]},
+                   {"id": "a", "op": "cubic", "points": [[13.7, 5.791], [12.491, 7.0], [11.0, 7.0]]},
+                   {"id": "b", "op": "cubic", "points": [[9.509, 7.0], [8.3, 5.791], [8.3, 4.3]]},
+                   {"id": "c", "op": "cubic", "points": [[8.3, 2.809], [9.509, 1.6], [11.0, 1.6]]},
+                   {"id": "d", "op": "cubic", "points": [[12.491, 1.6], [13.7, 2.809], [13.7, 4.3]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "dot-west",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[7.0, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[7.0, 12.491], [5.791, 13.7], [4.3, 13.7]]},
+                   {"id": "b", "op": "cubic", "points": [[2.809, 13.7], [1.6, 12.491], [1.6, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[1.6, 9.509], [2.809, 8.3], [4.3, 8.3]]},
+                   {"id": "d", "op": "cubic", "points": [[5.791, 8.3], [7.0, 9.509], [7.0, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "dot-east",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[20.4, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[20.4, 12.491], [19.191, 13.7], [17.7, 13.7]]},
+                   {"id": "b", "op": "cubic", "points": [[16.209, 13.7], [15.0, 12.491], [15.0, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[15.0, 9.509], [16.209, 8.3], [17.7, 8.3]]},
+                   {"id": "d", "op": "cubic", "points": [[19.191, 8.3], [20.4, 9.509], [20.4, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "dot-south",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[14.6, 17.7]]},
+                   {"id": "a", "op": "cubic", "points": [[14.6, 19.688], [12.988, 21.3], [11.0, 21.3]]},
+                   {"id": "b", "op": "cubic", "points": [[9.012, 21.3], [7.4, 19.688], [7.4, 17.7]]},
+                   {"id": "c", "op": "cubic", "points": [[7.4, 15.712], [9.012, 14.1], [11.0, 14.1]]},
+                   {"id": "d", "op": "cubic", "points": [[12.988, 14.1], [14.6, 15.712], [14.6, 17.7]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 }
+                ]
+               },
+               {
+                "id": "prompt-select-0-generic-swapped",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "relative"},
+                 "display": {"type": "keyword", "value": "none"},
+                 "width": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 22.0, "unit": "dp"}
+                },
+                "paths": [
+                 {
+                  "id": "dot-north",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[13.7, 4.3]]},
+                   {"id": "a", "op": "cubic", "points": [[13.7, 5.791], [12.491, 7.0], [11.0, 7.0]]},
+                   {"id": "b", "op": "cubic", "points": [[9.509, 7.0], [8.3, 5.791], [8.3, 4.3]]},
+                   {"id": "c", "op": "cubic", "points": [[8.3, 2.809], [9.509, 1.6], [11.0, 1.6]]},
+                   {"id": "d", "op": "cubic", "points": [[12.491, 1.6], [13.7, 2.809], [13.7, 4.3]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "dot-west",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[7.0, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[7.0, 12.491], [5.791, 13.7], [4.3, 13.7]]},
+                   {"id": "b", "op": "cubic", "points": [[2.809, 13.7], [1.6, 12.491], [1.6, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[1.6, 9.509], [2.809, 8.3], [4.3, 8.3]]},
+                   {"id": "d", "op": "cubic", "points": [[5.791, 8.3], [7.0, 9.509], [7.0, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 },
+                 {
+                  "id": "dot-east",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[21.3, 11.0]]},
+                   {"id": "a", "op": "cubic", "points": [[21.3, 12.988], [19.688, 14.6], [17.7, 14.6]]},
+                   {"id": "b", "op": "cubic", "points": [[15.712, 14.6], [14.1, 12.988], [14.1, 11.0]]},
+                   {"id": "c", "op": "cubic", "points": [[14.1, 9.012], [15.712, 7.4], [17.7, 7.4]]},
+                   {"id": "d", "op": "cubic", "points": [[19.688, 7.4], [21.3, 9.012], [21.3, 11.0]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                 },
+                 {
+                  "id": "dot-south",
+                  "commands": [
+                   {"id": "m", "op": "move", "points": [[13.7, 17.7]]},
+                   {"id": "a", "op": "cubic", "points": [[13.7, 19.191], [12.491, 20.4], [11.0, 20.4]]},
+                   {"id": "b", "op": "cubic", "points": [[9.509, 20.4], [8.3, 19.191], [8.3, 17.7]]},
+                   {"id": "c", "op": "cubic", "points": [[8.3, 16.209], [9.509, 15.0], [11.0, 15.0]]},
+                   {"id": "d", "op": "cubic", "points": [[12.491, 15.0], [13.7, 16.209], [13.7, 17.7]]},
+                   {"id": "z", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                   "widthDp": 1.3,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               }
+              ]
              }
             ]
            },
            {
-            "id": "prompt-select-0-pad",
-            "type": "group",
+            "id": "prompt-select-verb",
+            "type": "text",
             "properties": {
+             "text": {"type": "text", "value": "#str_231042"},
              "position": {"type": "keyword", "value": "relative"},
-             "height": {"type": "length", "value": 22.0, "unit": "dp"},
-             "display": {"type": "keyword", "value": "none"},
-             "opacity": {"type": "number", "value": 0.85}
-            },
-            "children": [
-             {
-              "id": "prompt-select-0-xbox",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-a1",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
-                 {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
-                 {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-a2",
-                "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-select-0-xbox-swapped",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-b1",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
-                 {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
-                 {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
-                 {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
-                 {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-b2",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
-                 {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
-                 {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
-                 {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-select-0-playstation",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-x1",
-                "commands": [{"id": "p0", "op": "move", "points": [[7.3, 7.3]]}, {"id": "p1", "op": "line", "points": [[14.7, 14.7]]}],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-x2",
-                "commands": [{"id": "p0", "op": "move", "points": [[14.7, 7.3]]}, {"id": "p1", "op": "line", "points": [[7.3, 14.7]]}],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-select-0-playstation-swapped",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-o",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[15.5, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[15.5, 13.485], [13.485, 15.5], [11.0, 15.5]]},
-                 {"id": "b", "op": "cubic", "points": [[8.515, 15.5], [6.5, 13.485], [6.5, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[6.5, 8.515], [8.515, 6.5], [11.0, 6.5]]},
-                 {"id": "d", "op": "cubic", "points": [[13.485, 6.5], [15.5, 8.515], [15.5, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-select-0-nintendo",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-b1",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
-                 {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
-                 {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
-                 {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
-                 {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-b2",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
-                 {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
-                 {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
-                 {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-select-0-nintendo-swapped",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "disc",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.6, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.6, 16.854], [16.854, 21.6], [11.0, 21.6]]},
-                 {"id": "b", "op": "cubic", "points": [[5.146, 21.6], [0.4, 16.854], [0.4, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[0.4, 5.146], [5.146, 0.4], [11.0, 0.4]]},
-                 {"id": "d", "op": "cubic", "points": [[16.854, 0.4], [21.6, 5.146], [21.6, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "mark-a1",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
-                 {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
-                 {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-a2",
-                "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.04, 0.05, 0.035, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-select-0-steamdeck",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "ring",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[20.9, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[20.9, 16.468], [16.468, 20.9], [11.0, 20.9]]},
-                 {"id": "b", "op": "cubic", "points": [[5.532, 20.9], [1.1, 16.468], [1.1, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[1.1, 5.532], [5.532, 1.1], [11.0, 1.1]]},
-                 {"id": "d", "op": "cubic", "points": [[16.468, 1.1], [20.9, 5.532], [20.9, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.5,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-a1",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[7.4, 15.5]]},
-                 {"id": "p1", "op": "line", "points": [[11.0, 6.5]]},
-                 {"id": "p2", "op": "line", "points": [[14.6, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-a2",
-                "commands": [{"id": "p0", "op": "move", "points": [[8.8, 12.3]]}, {"id": "p1", "op": "line", "points": [[13.2, 12.3]]}],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-select-0-steamdeck-swapped",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "ring",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[20.9, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[20.9, 16.468], [16.468, 20.9], [11.0, 20.9]]},
-                 {"id": "b", "op": "cubic", "points": [[5.532, 20.9], [1.1, 16.468], [1.1, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[1.1, 5.532], [5.532, 1.1], [11.0, 1.1]]},
-                 {"id": "d", "op": "cubic", "points": [[16.468, 1.1], [20.9, 5.532], [20.9, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.5,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-b1",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 15.5]]},
-                 {"id": "c1", "op": "line", "points": [[8.2, 6.5]]},
-                 {"id": "c2", "op": "line", "points": [[11.3, 6.5]]},
-                 {"id": "c3", "op": "cubic", "points": [[13.7, 6.5], [13.7, 10.9], [11.3, 10.9]]},
-                 {"id": "c4", "op": "line", "points": [[8.2, 10.9]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "mark-b2",
-                "commands": [
-                 {"id": "c0", "op": "move", "points": [[8.2, 10.9]]},
-                 {"id": "c1", "op": "line", "points": [[11.8, 10.9]]},
-                 {"id": "c2", "op": "cubic", "points": [[14.5, 10.9], [14.5, 15.5], [11.8, 15.5]]},
-                 {"id": "c3", "op": "line", "points": [[8.2, 15.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.9,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "prompt-select-0-generic",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "dot-north",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[13.7, 4.3]]},
-                 {"id": "a", "op": "cubic", "points": [[13.7, 5.791], [12.491, 7.0], [11.0, 7.0]]},
-                 {"id": "b", "op": "cubic", "points": [[9.509, 7.0], [8.3, 5.791], [8.3, 4.3]]},
-                 {"id": "c", "op": "cubic", "points": [[8.3, 2.809], [9.509, 1.6], [11.0, 1.6]]},
-                 {"id": "d", "op": "cubic", "points": [[12.491, 1.6], [13.7, 2.809], [13.7, 4.3]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "dot-west",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[7.0, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[7.0, 12.491], [5.791, 13.7], [4.3, 13.7]]},
-                 {"id": "b", "op": "cubic", "points": [[2.809, 13.7], [1.6, 12.491], [1.6, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[1.6, 9.509], [2.809, 8.3], [4.3, 8.3]]},
-                 {"id": "d", "op": "cubic", "points": [[5.791, 8.3], [7.0, 9.509], [7.0, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "dot-east",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[20.4, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[20.4, 12.491], [19.191, 13.7], [17.7, 13.7]]},
-                 {"id": "b", "op": "cubic", "points": [[16.209, 13.7], [15.0, 12.491], [15.0, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[15.0, 9.509], [16.209, 8.3], [17.7, 8.3]]},
-                 {"id": "d", "op": "cubic", "points": [[19.191, 8.3], [20.4, 9.509], [20.4, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "dot-south",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[14.6, 17.7]]},
-                 {"id": "a", "op": "cubic", "points": [[14.6, 19.688], [12.988, 21.3], [11.0, 21.3]]},
-                 {"id": "b", "op": "cubic", "points": [[9.012, 21.3], [7.4, 19.688], [7.4, 17.7]]},
-                 {"id": "c", "op": "cubic", "points": [[7.4, 15.712], [9.012, 14.1], [11.0, 14.1]]},
-                 {"id": "d", "op": "cubic", "points": [[12.988, 14.1], [14.6, 15.712], [14.6, 17.7]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               }
-              ]
-             },
-             {
-              "id": "prompt-select-0-generic-swapped",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "none"},
-               "width": {"type": "length", "value": 22.0, "unit": "dp"},
-               "height": {"type": "length", "value": 22.0, "unit": "dp"}
-              },
-              "paths": [
-               {
-                "id": "dot-north",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[13.7, 4.3]]},
-                 {"id": "a", "op": "cubic", "points": [[13.7, 5.791], [12.491, 7.0], [11.0, 7.0]]},
-                 {"id": "b", "op": "cubic", "points": [[9.509, 7.0], [8.3, 5.791], [8.3, 4.3]]},
-                 {"id": "c", "op": "cubic", "points": [[8.3, 2.809], [9.509, 1.6], [11.0, 1.6]]},
-                 {"id": "d", "op": "cubic", "points": [[12.491, 1.6], [13.7, 2.809], [13.7, 4.3]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "dot-west",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[7.0, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[7.0, 12.491], [5.791, 13.7], [4.3, 13.7]]},
-                 {"id": "b", "op": "cubic", "points": [[2.809, 13.7], [1.6, 12.491], [1.6, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[1.6, 9.509], [2.809, 8.3], [4.3, 8.3]]},
-                 {"id": "d", "op": "cubic", "points": [[5.791, 8.3], [7.0, 9.509], [7.0, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               },
-               {
-                "id": "dot-east",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[21.3, 11.0]]},
-                 {"id": "a", "op": "cubic", "points": [[21.3, 12.988], [19.688, 14.6], [17.7, 14.6]]},
-                 {"id": "b", "op": "cubic", "points": [[15.712, 14.6], [14.1, 12.988], [14.1, 11.0]]},
-                 {"id": "c", "op": "cubic", "points": [[14.1, 9.012], [15.712, 7.4], [17.7, 7.4]]},
-                 {"id": "d", "op": "cubic", "points": [[19.688, 7.4], [21.3, 9.012], [21.3, 11.0]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-               },
-               {
-                "id": "dot-south",
-                "commands": [
-                 {"id": "m", "op": "move", "points": [[13.7, 17.7]]},
-                 {"id": "a", "op": "cubic", "points": [[13.7, 19.191], [12.491, 20.4], [11.0, 20.4]]},
-                 {"id": "b", "op": "cubic", "points": [[9.509, 20.4], [8.3, 19.191], [8.3, 17.7]]},
-                 {"id": "c", "op": "cubic", "points": [[8.3, 16.209], [9.509, 15.0], [11.0, 15.0]]},
-                 {"id": "d", "op": "cubic", "points": [[12.491, 15.0], [13.7, 16.209], [13.7, 17.7]]},
-                 {"id": "z", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}},
-                 "widthDp": 1.3,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             }
-            ]
+             "display": {"type": "keyword", "value": "block"},
+             "font-family": {"type": "font", "value": "marine"},
+             "font-size": {"type": "length", "value": 14, "unit": "dp"},
+             "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
+             "color": {"type": "color", "value": [1, 1, 1, 0.8]},
+             "white-space": {"type": "keyword", "value": "nowrap"},
+             "flex-shrink": {"type": "number", "value": 0}
+            }
            }
-          ]
-         },
-         {
-          "id": "prompt-select-verb",
-          "type": "text",
-          "properties": {
-           "text": {"type": "text", "value": "#str_231042"},
-           "position": {"type": "keyword", "value": "relative"},
-           "display": {"type": "keyword", "value": "block"},
-           "margin-right": {"type": "length", "value": 18, "unit": "dp"},
-           "font-family": {"type": "font", "value": "marine"},
-           "font-size": {"type": "length", "value": 14, "unit": "dp"},
-           "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
-           "color": {"type": "color", "value": [1, 1, 1, 0.8]},
-           "white-space": {"type": "keyword", "value": "nowrap"},
-           "flex-shrink": {"type": "number", "value": 0}
+          ],
+          "control": {
+           "role": "button",
+           "label": "#str_231042",
+           "states": {
+            "default": "prompt-select.default",
+            "hover": "prompt-select.hover",
+            "focus": "prompt-select.focus",
+            "pressed": "prompt-select.pressed",
+            "disabled": "prompt-select.disabled"
+           },
+           "input": "accept",
+           "focusable": false
           }
          },
          {
@@ -74721,11 +75850,75 @@
                     "to": [272.776, -16.367],
                     "stops": [
                      {"at": 0, "color": {"type": "color", "value": [1, 1, 1, 0]}},
-                     {"at": 0.72, "color": {"type": "color", "value": [1, 1, 1, 0.5]}},
+                     {"at": 0.72, "color": {"type": "color", "value": [1, 1, 1, 0.5019607843137255]}},
                      {"at": 1, "color": {"type": "color", "value": [1, 1, 1, 1]}}
                     ]
                    }
+                  }
+                 ]
+                }
+               },
+               {
+                "id": "leaveModal-energy-run-second",
+                "type": "group",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": -32.776, "unit": "dp"},
+                 "top": {"type": "length", "value": -170.776, "unit": "dp"},
+                 "width": {"type": "length", "value": 545.552, "unit": "dp"},
+                 "height": {"type": "length", "value": 545.552, "unit": "dp"},
+                 "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
+                },
+                "children": [
+                 {
+                  "id": "leaveModal-energy-line-second",
+                  "type": "vector",
+                  "properties": {
+                   "position": {"type": "keyword", "value": "absolute"},
+                   "left": {"type": "length", "value": 0, "unit": "dp"},
+                   "top": {"type": "length", "value": 0, "unit": "dp"},
+                   "width": {"type": "length", "value": 545.552, "unit": "dp"},
+                   "height": {"type": "length", "value": 545.552, "unit": "dp"},
+                   "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
                   },
+                  "paths": [
+                   {
+                    "id": "line",
+                    "commands": [
+                     {"id": "p0", "op": "move", "points": [[39.338, 174.338]]},
+                     {"id": "p1", "op": "line", "points": [[45.901, 174.338]]},
+                     {"id": "p2", "op": "line", "points": [[62.901, 191.338]]},
+                     {"id": "p3", "op": "line", "points": [[379.526, 191.338]]},
+                     {"id": "p4", "op": "line", "points": [[396.526, 174.338]]},
+                     {"id": "p5", "op": "line", "points": [[493.214, 174.338]]},
+                     {"id": "p6", "op": "line", "points": [[506.214, 187.338]]},
+                     {"id": "p7", "op": "line", "points": [[506.214, 212.338]]},
+                     {"id": "p8", "op": "line", "points": [[510.214, 216.338]]},
+                     {"id": "p9", "op": "line", "points": [[510.214, 264.338]]},
+                     {"id": "p10", "op": "line", "points": [[506.214, 268.338]]},
+                     {"id": "p11", "op": "line", "points": [[506.214, 369.432]]},
+                     {"id": "p12", "op": "line", "points": [[448.214, 369.432]]},
+                     {"id": "p13", "op": "line", "points": [[442.214, 363.432]]},
+                     {"id": "p14", "op": "line", "points": [[366.214, 363.432]]},
+                     {"id": "p15", "op": "line", "points": [[360.214, 369.432]]},
+                     {"id": "p16", "op": "line", "points": [[77.338, 369.432]]},
+                     {"id": "p17", "op": "line", "points": [[39.338, 331.432]]},
+                     {"id": "close", "op": "close"}
+                    ],
+                    "stroke": {
+                     "paint": {"type": "solid", "color": {"type": "color", "value": [0.9333, 0.949, 0.6353, 0.9]}},
+                     "widthDp": 9.0,
+                     "minimumPixels": 1,
+                     "join": "miter",
+                     "cap": "butt"
+                    },
+                    "blend": "additive"
+                   }
+                  ]
+                 }
+                ],
+                "mask": {
+                 "paths": [
                   {
                    "id": "second",
                    "commands": [
@@ -74741,7 +75934,7 @@
                     "to": [272.776, 561.919],
                     "stops": [
                      {"at": 0, "color": {"type": "color", "value": [1, 1, 1, 0]}},
-                     {"at": 0.72, "color": {"type": "color", "value": [1, 1, 1, 0.5]}},
+                     {"at": 0.72, "color": {"type": "color", "value": [1, 1, 1, 0.5019607843137255]}},
                      {"at": 1, "color": {"type": "color", "value": [1, 1, 1, 1]}}
                     ]
                    }
