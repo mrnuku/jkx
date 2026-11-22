@@ -59,16 +59,6 @@ def main() -> int:
     ):
         require(public_header, token, "shared renderer ABI")
 
-    require(
-        read(RENDERER / "RenderModuleAPI.h"),
-        "#define RENDER_API_VERSION\t\t\t37",
-        "renderer ABI v36",
-    )
-    require(
-        read(GAME_ROOT / "src" / "game" / "Game.h"),
-        "const int GAME_API_VERSION\t\t= 62;",
-        "game ABI v55",
-    )
 
     render_init = read(RENDERER / "RenderSystem_init.cpp")
     require(

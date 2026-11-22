@@ -78,16 +78,6 @@ def validate_abi_contract() -> None:
         "virtual bool\t\t\tGeneratedCacheReadsEnabled( generatedCacheKind_t kind ) const = 0;",
         "append-only filesystem slots",
     )
-    require(
-        read(ROOT, "src/renderer/RenderModuleAPI.h"),
-        "#define RENDER_API_VERSION\t\t\t37",
-        "renderer module ABI",
-    )
-    require(
-        read(GAME_ROOT, "src/game/Game.h"),
-        "GAME_API_VERSION\t\t= 62",
-        "game module ABI",
-    )
 
 
 def validate_manifest_and_envelope_contract() -> None:

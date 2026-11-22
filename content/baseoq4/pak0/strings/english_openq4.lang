@@ -1726,7 +1726,6 @@
 	"#str_232025"	"DETECTED HARDWARE"
 	"#str_232026"	"PERFORMANCE PRESET"
 	"#str_232027"	"CONTINUE"
-	"#str_981175"	"lights: %d"
 	"#str_232100"	"Queued for the next map change: "
 	"#str_232101"	"Your queued map was removed."
 	"#str_232102"	"You have no map in the queue."

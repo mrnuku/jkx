@@ -141,7 +141,6 @@ def check_engine(usercmd_h: str, usercmd_cpp: str, game_h: str, common_cpp: str)
     require(console, "if ( Usercmd_ConsumeLatencyFlash() && com_latencyFlash.GetBool() ) {", "latency flash consumed every frame, drawn when enabled")
     require(console, '"latencyFlashTest", Con_LatencyFlashTest_f, CMD_FL_SYSTEM | CMD_FL_CHEAT', "latency flash test is cheat-gated")
 
-    require(game_h, "const int GAME_API_VERSION\t\t= 62;", "game ABI v62")
     require(game_h, "idUsercmdGen *\t\t\t\tusercmdGen;", "gameImport_t carries the generator")
     require(common_cpp, "gameImport.usercmdGen\t\t\t\t= ::usercmdGen;", "engine hands the generator to the game")
 
@@ -478,13 +477,20 @@ def check_tree(tree: str) -> dict[str, str]:
         single = function(read(f"{tree}/PlayerView.cpp"), "void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, int renderFlags )", context)
         require_before(single, "idPresentationRendererScope rendererScope;", "RenderScene(", f"{context} scene work scoped")
 
+    shared_effects = normalized(effects)
+    if tree == "src/game":
+        charge = ("idVec3 origin; idMat3 axis; if ( !vrHeld && GetGlobalJointTransform( true, flashJointView, "
+                  "origin, axis ) ) { weaponPresentation.MoveViewCharge( origin ); }")
+        require(shared_effects, charge, "SP carries the view charge with the drawn weapon")
+        shared_effects = shared_effects.replace(charge + " ", "", 1)
+
     return {
         "look": normalized(look),
         "apply_view": normalized(apply_view),
         "attach": normalized(attach),
         "get_view": normalized(get_view),
         "viewmodel": normalized(viewmodel),
-        "effects": normalized(effects),
+        "effects": shared_effects,
         "eye": normalized(function(weapon, "void rvWeapon::GetPresentationEye( idVec3 &origin, idMat3 &axis ) const", context)),
         "sample": normalized(sample),
         "draw": normalized(draw),

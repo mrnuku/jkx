@@ -309,14 +309,6 @@ def validate_idport_platform_data_mirror() -> None:
     if re.sub(r"\s+", " ", engine_port).strip() != re.sub(r"\s+", " ", companion_port).strip():
         raise AssertionError("Engine and GameLibs idPort layouts are not synchronized")
 
-    game_api = GAME_LIBS_ROOT / "src" / "game" / "Game.h"
-    if game_api.is_file():
-        require(
-            game_api.read_text(encoding="utf-8", errors="strict"),
-            "const int GAME_API_VERSION\t\t= 62;",
-            "idPort-layout game API revision",
-        )
-
 
 def validate_windows_networking() -> None:
     source = read("src/sys/win32/win_net.cpp")

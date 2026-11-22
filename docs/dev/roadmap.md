@@ -10949,3 +10949,20 @@ frame 25 and through the loop. Both profiles retain their original footstep
 commands and byte-identical animation files.
 
 JKX-05 Kejim mission transition. Walking across the Post exit from save 1 loaded jk2/kejim_base. Save 2 had already consumed the trigger. Activating its surviving exit in an isolated copy produced a Base save that reloaded successfully.
+
+JKX upstream integration, 22 November 2026. Reviewed the resolutions of
+eb5689d64 and 1566652b4 against their parents. The latter integrated upstream
+d9fe3dd5e. Both merges conflicted in the same twelve base language tables.
+Moving the light counter into supplemental tables restored all twelve original
+tables byte-for-byte to upstream. The JKX native module test now owns the
+merged game and renderer ABI version checks. Feature tests retain their
+interface and loader checks. Removing a bake-filter slot and swapping two VR
+slots independently failed the renderer contract in negative tests.
+
+The Windows clang-cl Release build including native targets passed and was
+staged in .install. Background 1920x1080 captures showed the localized light
+count in Kejim Post (49) and Air Defense (5). All twelve packaged translations
+matched their previous values and occurred once each. The presentation check
+also exposed an early return ahead of script-thread dispatch instrumentation.
+Its probe now covers that return, and the SP/MP comparison checks the shared
+effect code and the SP-only charge placement separately.
