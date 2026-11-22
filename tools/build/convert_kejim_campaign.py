@@ -707,7 +707,7 @@ def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None
         log = run(f"{kind}-grid-bake", [
             "+set", "developer", "1", "+set", "com_skipLoadingContinue", "1",
             "+set", "r_useLightGrid", "0", "+set", "r_lightGridPreload", "0",
-            "+set", "r_useLightPortalFlow", "1", "+set", "r_surfaceLights", "1",
+            "+set", "r_useLightPortalFlow", "1", "+set", "r_surfaceLights", "3",
             "+set", "r_untaggedLights", "1", "+set", "r_subLights", "1",
             "+set", "r_shadows", "1", "+set", "r_useShadowMap", "0", "+exec", f"configs/{cfg.name}",
         ])

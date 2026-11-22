@@ -31,6 +31,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 - Dedicated server builds keep the disabled BSE manager path unless a change proves they genuinely need the full effect runtime.
 - Keep `baseoq4/` as the single unified game directory; do not split SP/MP into separate mod folders.
 - Keep repo-authored runtime overrides under `content/baseoq4/`; treat `.install/baseoq4/` as staged output rather than an editing target.
+- Make every project change in the active task worktree, including small experiments, their inputs, and generated test outputs. Publish a prototype through reproducible source or tooling in that worktree.
 - Ask the user before implementing or publishing a workaround. Explain the underlying cause and what the workaround would change. Continue diagnosis and direct fixes while waiting for approval.
 - Keep gameplay, rendering, and asset conversion changes reproducible from versioned source, data, or maintained tooling. Implement the rule before publishing its generated results to `.install/`. Treat console experiments and manual asset edits as prototypes. Record the inputs and use the maintained build, converter, bake and staging commands to reproduce the final result.
 - Keep `.install/` as the single playable JKX development runtime. Publish and test the current build and assets there in place. Reuse existing writable profiles and transient converter storage without creating additional playable asset trees. Preserve user saves and captures.

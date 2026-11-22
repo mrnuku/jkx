@@ -8314,6 +8314,7 @@ struct surfaceMaskImage_t {
 	idList<byte>				  pixels;
 	int							  width	 = 0;
 	int							  height = 0;
+	bool						  stripFalloff = false;
 };
 
 static float ChooseSurfaceMaskStrip( const surfaceMaskImage_t &mask, const float uv[ 2 ][ 3 ], int shortAxis ) {
@@ -8426,6 +8427,233 @@ static bool SurfaceMaskUV( const surfaceMesh_t &mesh, const mapSurfaceLight_t &l
 	return true;
 }
 
+static idVec3 SurfacePosition( const meshVertex_t &vertex ) {
+	return idVec3( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] );
+}
+
+static idVec2 ProjectSurfacePosition( const lightProjector_t &spot, const idVec3 &position ) {
+	const idVec3 origin( spot.origin[ 0 ], spot.origin[ 1 ], spot.origin[ 2 ] );
+	const idVec3 direction( spot.direction[ 0 ], spot.direction[ 1 ], spot.direction[ 2 ] );
+	const idVec3 target( spot.target[ 0 ], spot.target[ 1 ], spot.target[ 2 ] );
+	const idVec3 right( spot.right[ 0 ], spot.right[ 1 ], spot.right[ 2 ] );
+	const idVec3 up( spot.up[ 0 ], spot.up[ 1 ], spot.up[ 2 ] );
+	const idVec3 offset = position - origin;
+	const float	 depth	= offset * direction;
+	if ( depth <= 0 || right.LengthSqr( ) <= 0 || up.LengthSqr( ) <= 0 ) {
+		return idVec2( idMath::INFINITY, idMath::INFINITY );
+	}
+	const idVec3 aperture = offset * ( ( target * direction ) / depth ) - target;
+	return idVec2( ( aperture * right ) / right.LengthSqr( ), ( aperture * up ) / up.LengthSqr( ) );
+}
+
+static bool PreservesSurfaceAperture( const surfaceMesh_t &mesh, const lightProjector_t &original,
+									  const lightProjector_t &fitted ) {
+	// Side fitting may remove space beyond an emitter, but must preserve the rays that carry its mask.
+	const float tolerance = .01f;
+	for ( int i = 0; i < mesh.vertices.Num( ); ++i ) {
+		const idVec3 vertex = SurfacePosition( mesh.vertices[ i ] );
+		const idVec2 before = ProjectSurfacePosition( original, vertex );
+		const idVec2 after	= ProjectSurfacePosition( fitted, vertex );
+		for ( int axis = 0; axis < 2; ++axis ) {
+			if ( fabsf( after[ axis ] ) > Max( 1.0f, fabsf( before[ axis ] ) ) + tolerance ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+static bool NeedsCurvedProjection( const surfaceMesh_t &mesh, const mapSurfaceLight_t &light ) {
+	if ( mesh.source.type == MST_PATCH ) {
+		return true;
+	}
+	if ( mesh.source.type == MST_PLANAR ) {
+		return false;
+	}
+	const idVec3 center( light.origin[ 0 ], light.origin[ 1 ], light.origin[ 2 ] );
+	const idVec3 forward( light.projector.direction[ 0 ], light.projector.direction[ 1 ],
+						  light.projector.direction[ 2 ] );
+	for ( int i = 0; i < mesh.vertices.Num( ); ++i ) {
+		if ( fabsf( ( SurfacePosition( mesh.vertices[ i ] ) - center ) * forward ) > .125f ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool FitCurvedSurfaceProjector( const surfaceMesh_t &mesh, int subdivisions, mapSurfaceLight_t &light ) {
+	lightProjector_t &spot = light.projector;
+	idVec3			  center( light.origin[ 0 ], light.origin[ 1 ], light.origin[ 2 ] );
+	idVec3			  forward( spot.direction[ 0 ], spot.direction[ 1 ], spot.direction[ 2 ] );
+	idVec3			  up( spot.up[ 0 ], spot.up[ 1 ], spot.up[ 2 ] );
+	if ( mesh.source.type == MST_PATCH ) {
+		const int columns	 = ( mesh.source.patchWidth - 1 ) / 2;
+		const int rows		 = ( mesh.source.patchHeight - 1 ) / 2;
+		const int stride	 = subdivisions + 1;
+		const int column	 = columns * subdivisions / 2;
+		const int row		 = rows * subdivisions / 2;
+		const int tile		 = ( row / subdivisions ) * columns + column / subdivisions;
+		const int base		 = tile * stride * stride;
+		const int x			 = column % subdivisions;
+		const int y			 = row % subdivisions;
+		center				 = SurfacePosition( mesh.vertices[ base + y * stride + x ] );
+		const idVec3 tangent = SurfacePosition( mesh.vertices[ base + y * stride + x + 1 ] ) -
+							   SurfacePosition( mesh.vertices[ base + y * stride + Max( 0, x - 1 ) ] );
+		up					 = SurfacePosition( mesh.vertices[ base + ( y + 1 ) * stride + x ] ) -
+							   SurfacePosition( mesh.vertices[ base + Max( 0, y - 1 ) * stride + x ] );
+		idVec3 normal		 = tangent.Cross( up );
+		if ( normal.Normalize( ) > .001f ) {
+			forward = normal * forward < 0 ? -normal : normal;
+		}
+	}
+	up -= forward * ( up * forward );
+	if ( up.Normalize( ) < .001f ) {
+		return false;
+	}
+	const idVec3 right = forward.Cross( up );
+	// Keep the virtual apex behind all emitting triangles, including deeper bends.
+	float setback = 32.0f;
+	for ( int i = 0; i < mesh.vertices.Num( ); ++i ) {
+		setback = Max( setback, 4.0f - ( SurfacePosition( mesh.vertices[ i ] ) - center ) * forward );
+	}
+	const idVec3 apex		= center - forward * setback;
+	float		 nearDepth	= setback;
+	float		 halfWidth	= 0;
+	float		 halfHeight = 0;
+	for ( int i = 0; i < mesh.vertices.Num( ); ++i ) {
+		const idVec3 relative = SurfacePosition( mesh.vertices[ i ] ) - apex;
+		const float	 depth	  = relative * forward;
+		const float	 scale	  = setback / depth;
+		nearDepth			  = Max( nearDepth, depth );
+		halfWidth			  = Max( halfWidth, fabsf( relative * right ) * scale );
+		halfHeight			  = Max( halfHeight, fabsf( relative * up ) * scale );
+	}
+	// Curved setup projects the mask from the mesh before clipping the volume.
+	// The tangent cap clears the entire housing so the lens cannot shadow itself.
+	nearDepth += 1.0f;
+	const float sourceRange = spot.farDepth - light.apexOffset;
+	const float farDepth	= nearDepth + Min( sourceRange, 120.0f );
+	light.apexOffset		= setback;
+	spot.nearDepth			= nearDepth;
+	spot.farDepth			= farDepth;
+	spot.targetDepth		= setback;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		light.origin[ axis ]   = center[ axis ];
+		spot.origin[ axis ]	   = apex[ axis ];
+		spot.direction[ axis ] = forward[ axis ];
+		spot.target[ axis ]	   = forward[ axis ] * setback;
+		spot.right[ axis ]	   = right[ axis ] * Max( .5f, halfWidth * 1.12f );
+		spot.up[ axis ]		   = up[ axis ] * Max( .5f, halfHeight * 1.12f );
+		spot.start[ axis ]	   = forward[ axis ] * nearDepth;
+		spot.end[ axis ]	   = forward[ axis ] * farDepth;
+	}
+	return true;
+}
+
+struct projectedSurfaceVertex_t {
+	float x;
+	float y;
+	float inverseDepth;
+};
+
+static bool RasterizeCurvedSurfaceMask( const surfaceMesh_t &mesh, const mapSurfaceLight_t &light,
+										const surfaceMaskImage_t *source, const bspSettings_t &limits, uint64_t &work,
+										idList<byte> &mask ) {
+	constexpr int  size	   = surfaceRectangleMask_t::SIZE;
+	constexpr int  pixels  = size * size;
+	const uint64_t scratch = uint64_t( mesh.vertices.Num( ) ) * sizeof( projectedSurfaceVertex_t ) +
+							 pixels * ( sizeof( float ) + sizeof( byte ) );
+	if ( scratch > limits.memoryLimit || work < uint64_t( mesh.vertices.Num( ) ) + pixels ) {
+		return false;
+	}
+	work -= uint64_t( mesh.vertices.Num( ) ) + pixels;
+	const lightProjector_t			&spot = light.projector;
+	const idVec3					 apex( spot.origin[ 0 ], spot.origin[ 1 ], spot.origin[ 2 ] );
+	const idVec3					 right( spot.right[ 0 ], spot.right[ 1 ], spot.right[ 2 ] );
+	const idVec3					 up( spot.up[ 0 ], spot.up[ 1 ], spot.up[ 2 ] );
+	const idVec3					 forward( spot.direction[ 0 ], spot.direction[ 1 ], spot.direction[ 2 ] );
+	const float						 horizontal = spot.targetDepth / right.LengthSqr( );
+	const float						 vertical	= spot.targetDepth / up.LengthSqr( );
+	idList<projectedSurfaceVertex_t> vertices;
+	vertices.SetNum( mesh.vertices.Num( ) );
+	for ( int i = 0; i < vertices.Num( ); ++i ) {
+		const idVec3 relative = SurfacePosition( mesh.vertices[ i ] ) - apex;
+		const float	 z		  = relative * forward;
+		if ( z <= 0 ) {
+			return false;
+		}
+		vertices[ i ] = { ( .5f + .5f * ( relative * right ) * horizontal / z ) * size,
+						  ( .5f - .5f * ( relative * up ) * vertical / z ) * size, 1.0f / z };
+	}
+	idList<float> depth;
+	depth.SetNum( pixels );
+	mask.SetNum( pixels );
+	memset( depth.Ptr( ), 0, pixels * sizeof( float ) );
+	memset( mask.Ptr( ), 0, pixels );
+	for ( int i = 0; i < mesh.indices.Num( ); i += 3 ) {
+		if ( work == 0 || ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ) {
+			return false;
+		}
+		--work;
+		const int						ia			= mesh.indices[ i ];
+		const int						ib			= mesh.indices[ i + 1 ];
+		const int						ic			= mesh.indices[ i + 2 ];
+		const projectedSurfaceVertex_t &a			= vertices[ ia ];
+		const projectedSurfaceVertex_t &b			= vertices[ ib ];
+		const projectedSurfaceVertex_t &c			= vertices[ ic ];
+		const float						bx			= b.x - a.x;
+		const float						by			= b.y - a.y;
+		const float						cx			= c.x - a.x;
+		const float						cy			= c.y - a.y;
+		const float						determinant = bx * cy - by * cx;
+		if ( fabsf( determinant ) < .0001f ) {
+			continue;
+		}
+		const int left		= Max( 1, int( floorf( Min( a.x, Min( b.x, c.x ) ) ) ) );
+		const int top		= Max( 1, int( floorf( Min( a.y, Min( b.y, c.y ) ) ) ) );
+		const int rightEdge = Min( size - 2, int( ceilf( Max( a.x, Max( b.x, c.x ) ) ) ) );
+		const int bottom	= Min( size - 2, int( ceilf( Max( a.y, Max( b.y, c.y ) ) ) ) );
+		for ( int y = top; y <= bottom; ++y ) {
+			for ( int x = left; x <= rightEdge; ++x ) {
+				if ( work == 0 ) {
+					return false;
+				}
+				--work;
+				const float dx = x + .5f - a.x;
+				const float dy = y + .5f - a.y;
+				const float wb = ( dx * cy - dy * cx ) / determinant;
+				const float wc = ( bx * dy - by * dx ) / determinant;
+				const float wa = 1.0f - wb - wc;
+				if ( Min( wa, Min( wb, wc ) ) < -.00001f ) {
+					continue;
+				}
+				const float pa			 = wa * a.inverseDepth;
+				const float pb			 = wb * b.inverseDepth;
+				const float pc			 = wc * c.inverseDepth;
+				const float inverseDepth = pa + pb + pc;
+				const int	pixel		 = y * size + x;
+				if ( inverseDepth <= depth[ pixel ] ) {
+					continue;
+				}
+				depth[ pixel ] = inverseDepth;
+				byte value	   = 255;
+				if ( source != NULL ) {
+					const float *uvA = mesh.vertices[ ia ].st;
+					const float *uvB = mesh.vertices[ ib ].st;
+					const float *uvC = mesh.vertices[ ic ].st;
+					const float	 u	 = ( pa * uvA[ 0 ] + pb * uvB[ 0 ] + pc * uvC[ 0 ] ) / inverseDepth;
+					const float	 v	 = ( pa * uvA[ 1 ] + pb * uvB[ 1 ] + pc * uvC[ 1 ] ) / inverseDepth;
+					const int	 sx	 = Min( source->width - 1, int( ( u - floorf( u ) ) * source->width ) );
+					const int	 sy	 = Min( source->height - 1, int( ( v - floorf( v ) ) * source->height ) );
+					value			 = source->pixels[ ( sy * source->width + sx ) * 4 ];
+				}
+				mask[ pixel ] = value;
+			}
+		}
+	}
+	return true;
+}
+
 static const surfaceRectangleMask_t *FindSurfaceRectangleMask( const mapSurfaceLight_t		  &light,
 															   idList<surfaceRectangleMask_t> &cache,
 															   const bspSettings_t &limits, uint64_t &work ) {
@@ -8450,7 +8678,7 @@ static const surfaceRectangleMask_t *FindSurfaceRectangleMask( const mapSurfaceL
 
 static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool depth, const bspSettings_t &limits,
 							  const surfaceMaskImage_t *mask, const float uv[ 2 ][ 3 ], uint64_t &imageWork,
-							  int fadeAxis, const surfaceRectangleMask_t *rectangle ) {
+							  int fadeAxis, const surfaceRectangleMask_t *rectangle, const idList<byte> *curvedMask ) {
 	const int size		   = surfaceRectangleMask_t::SIZE;
 	const int rows		   = depth ? 1 : size;
 	byte	  header[ 18 ] = { };
@@ -8477,6 +8705,8 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 	const double areaRadiusSquared = double( light.emittingArea ) / 3.141592653589793;
 	const double halfWidth		   = right.Length( );
 	const double halfHeight		   = up.Length( );
+	const bool	 longWidth		   = mask != NULL && mask->stripFalloff && halfWidth >= 4 * halfHeight;
+	const bool	 longHeight		   = mask != NULL && mask->stripFalloff && halfHeight >= 4 * halfWidth;
 	idVec3		 target( spot.target[ 0 ], spot.target[ 1 ], spot.target[ 2 ] );
 	if ( light.sourceOffsetApplied ) {
 		// The virtual source sets direction. Keep falloff relative to the fixture.
@@ -8503,8 +8733,8 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 				const double u		  = ( x + 0.5 ) / size;
 				const double v		  = ( y + 0.5 ) / size;
 				const double dz		  = nearest + u * ( furthest - nearest );
-				const double dx		  = ( 2 * u - 1 ) * halfWidth + centerRight;
-				const double dy		  = ( 2 * v - 1 ) * halfHeight - centerUp;
+				const double dx		  = longWidth ? 0 : ( 2 * u - 1 ) * halfWidth + centerRight;
+				const double dy		  = longHeight ? 0 : ( 2 * v - 1 ) * halfHeight - centerUp;
 				const double response = depth
 											? areaRadiusSquared / ( areaRadiusSquared + dz * dz )
 											: pow( areaRadiusSquared / ( areaRadiusSquared + dx * dx + dy * dy ), 1.5 );
@@ -8517,7 +8747,8 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 				if ( rectangle != NULL ) {
 					sideFade = double( rectangle->coverage[ 0 ][ x ] ) * rectangle->coverage[ 1 ][ y ] / ( 255 * 255 );
 				}
-				value = byte( ( fadeAxis >= 0 ? 1 : response ) * sideFade * 255 + 0.5 );
+				value = curvedMask != NULL ? ( *curvedMask )[ y * size + x ]
+										   : byte( ( fadeAxis >= 0 ? 1 : response ) * sideFade * 255 + 0.5 );
 			}
 			row[ x * 3 ]	 = value;
 			row[ x * 3 + 1 ] = value;
@@ -8557,7 +8788,7 @@ static bool WriteSurfaceRamp( idFile &file, const mapSurfaceLight_t &light, bool
 static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light, const bspSettings_t &limits,
 								idList<idStr> &owned, uint64_t &output, uint64_t &imageWork,
 								const surfaceMaskImage_t *mask, const float uv[ 2 ][ 3 ], int fadeAxis,
-								const surfaceRectangleMask_t *rectangle ) {
+								const surfaceRectangleMask_t *rectangle, const idList<byte> *curvedMask ) {
 	idStr prefix = outputNamespace.Assets( "lights" ) + stem + va( "/surface_light_%d", light.sourceSurface );
 	if ( light.scopedToOwner ) {
 		prefix += va( "_owner_%d", light.boundMoverEntity );
@@ -8574,10 +8805,11 @@ static bool ExportSurfaceRamps( const char *stem, const mapSurfaceLight_t &light
 		bool written;
 		{
 			idFileLocal file( fileSystem->OpenFileWrite( staged ) );
-			written = static_cast<idFile *>( file ) != NULL &&
-					  WriteSurfaceRamp( *file, light, i != 0, limits, i == 0 ? mask : NULL, uv, imageWork,
-										i == 0 ? fadeAxis : -1, i == 0 ? rectangle : NULL ) &&
-					  file->Sync( );
+			written =
+				static_cast<idFile *>( file ) != NULL &&
+				WriteSurfaceRamp( *file, light, i != 0, limits, i == 0 ? mask : NULL, uv, imageWork,
+								  i == 0 ? fadeAxis : -1, i == 0 ? rectangle : NULL, i == 0 ? curvedMask : NULL ) &&
+				file->Sync( );
 		}
 		if ( !written || !fileSystem->PromoteFile( staged, path ) ) {
 			fileSystem->RemoveFileChecked( staged );
@@ -9174,6 +9406,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		common->Warning( "jkxQ3Convert: invalid surface offset overrides for %s", sourceBsp );
 		return;
 	}
+	int						   curvedSurfaceCount = 0;
 	int						  maskedSurfaceCount = 0;
 	idList<surfaceMaskImage_t> surfaceMasks;
 	uint64_t				   surfaceMaskBytes = 0;
@@ -9532,6 +9765,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 				surfaceMaskImage_t &mask = surfaceMasks.Alloc( );
 				mask.shader				 = i;
+				mask.stripFalloff		 = profile->stripFalloff;
 				assetReference_t   reference;
 				idList<byte>	   encoded;
 				uint64_t		   peak = 0;
@@ -9771,6 +10005,29 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			remainingWork -= footprintFitWork;
 			FitSurfaceLightFootprint( mesh, light );
+			const bool			curved = NeedsCurvedProjection( mesh, light );
+			surfaceMaskImage_t *mask   = NULL;
+			for ( int j = 0; j < surfaceMasks.Num( ); ++j ) {
+				if ( surfaceMasks[ j ].shader == surface.shader ) {
+					mask = &surfaceMasks[ j ];
+					break;
+				}
+			}
+			idList<byte> curvedMask;
+			if ( curved ) {
+				if ( !FitCurvedSurfaceProjector( mesh, geometry.patchSubdivisions, light ) ||
+					 ( !skipProvisionalRamps && !RasterizeCurvedSurfaceMask( mesh, light, mask, geometry.limits,
+																			 remainingImageWork, curvedMask ) ) ) {
+					common->Warning( "jkxQ3Convert: curved emission projection failed for surface %d",
+									 mesh.sourceSurface );
+					success = false;
+					break;
+				}
+				++curvedSurfaceCount;
+				if ( mask != NULL ) {
+					++mask->projectors;
+				}
+			}
 			if ( light.fixtureFlare != NULL ) {
 				if ( !FindFixtureRecess( bsp, emitterModel, mesh, geometry.limits, remainingWork, light ) ) {
 					common->Warning( "jkxQ3Convert: housing detection failed for surface %d", mesh.sourceSurface );
@@ -9814,7 +10071,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 						Max( sampling.spacing, 2.0 * Max( right.Length( ), up.Length( ) ) * expansion / 64.0 );
 				}
 				if ( !TrimProjectorDepth( bsp, model, sampling, geometry.limits, remainingWork, light.projector, trim,
-										  triangleTrace, mesh.sourceSurface, light.apexOffset ) ) {
+										  triangleTrace, mesh.sourceSurface, light.apexOffset, curved ) ) {
 					common->Warning( "jkxQ3Convert: surface trim trace failed for surface %d (%s, %llu work remaining)",
 									 mesh.sourceSurface, emitterShader.name,
 									 static_cast<unsigned long long>( remainingWork ) );
@@ -9822,20 +10079,34 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					break;
 				}
 			}
-			if ( !bound && projectorProc != NULL ) {
+			if ( !curved && !bound && projectorProc != NULL ) {
+				lightProjector_t fitted = light.projector;
 				bool trimmed;
-				if ( !FitProjectorAreaSides( projectorAreas, geometry.limits, remainingWork, light.projector, trimmed,
-											 &bsp, &model, triangleTrace, mesh.sourceSurface, trim.trimmed ) ) {
+				if ( !FitProjectorAreaSides( projectorAreas, geometry.limits, remainingWork, fitted, trimmed, &bsp,
+											 &model, triangleTrace, mesh.sourceSurface, trim.trimmed ) ) {
 					common->Warning( "jkxQ3Convert: native area side fitting failed for surface %d",
 									 mesh.sourceSurface );
 					success = false;
 					break;
 				}
-				areaTrimmedSurfaces += trimmed ? 1 : 0;
+				if ( trimmed && FindEmissionMaskSettings( emitterShader.name ) != NULL ) {
+					const uint64_t apertureWork = 2 * uint64_t( mesh.vertices.Num( ) );
+					if ( apertureWork > remainingWork ) {
+						common->Warning( "jkxQ3Convert: surface aperture check exceeds the work budget" );
+						success = false;
+						break;
+					}
+					remainingWork -= apertureWork;
+					trimmed = PreservesSurfaceAperture( mesh, light.projector, fitted );
+				}
+				if ( trimmed ) {
+					light.projector = fitted;
+					++areaTrimmedSurfaces;
+				}
 			}
 			// Apply the spread after the geometric trim so the fitted cap depths
 			// and fixture opening match the original projection.
-			if ( !WidenSurfaceLightProjector( light, profile.projectorSpreadDegrees ) ) {
+			if ( !curved && !WidenSurfaceLightProjector( light, profile.projectorSpreadDegrees ) ) {
 				common->Warning( "jkxQ3Convert: invalid projector spread for surface %d", mesh.sourceSurface );
 				success = false;
 				break;
@@ -9896,15 +10167,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				wallAimedSurfaceCount += padding > 0;
 			}
 			int						  fadeAxis		   = -1;
-			surfaceMaskImage_t		 *mask			   = NULL;
 			float					  maskUV[ 2 ][ 3 ] = { };
-			for ( int j = 0; j < surfaceMasks.Num( ); ++j ) {
-				if ( surfaceMasks[ j ].shader == surface.shader ) {
-					mask = &surfaceMasks[ j ];
-					break;
-				}
-			}
-			if ( mask != NULL ) {
+			if ( !curved && mask != NULL ) {
 				if ( !SurfaceMaskUV( mesh, light, maskUV ) ) {
 					// A single projector cannot reproduce non-affine source UVs.
 					// Keep the authored visual glow on these supplemental fixtures.
@@ -9934,9 +10198,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				++maskedSurfaceCount;
 			}
 			const surfaceRectangleMask_t *rectangle = NULL;
-			if ( !skipProvisionalRamps && ( idStr::Icmp( emitterShader.name, "textures/kejim/flatwhite" ) == 0 ||
-											idStr::Icmp( emitterShader.name, "textures/kejim/flatwhite_half" ) == 0 ||
-											idStr::Icmp( emitterShader.name, "textures/kejim/flatblue" ) == 0 ) ) {
+			if ( !curved && !skipProvisionalRamps &&
+				 ( idStr::Icmp( emitterShader.name, "textures/kejim/flatwhite" ) == 0 ||
+				   idStr::Icmp( emitterShader.name, "textures/kejim/flatwhite_half" ) == 0 ||
+				   idStr::Icmp( emitterShader.name, "textures/kejim/flatblue" ) == 0 ) ) {
 				rectangle = FindSurfaceRectangleMask( light, rectangleMasks, geometry.limits, remainingImageWork );
 				if ( rectangle == NULL ) {
 					common->Warning( "jkxQ3Convert: invalid rectangle mask for surface %d", mesh.sourceSurface );
@@ -9945,9 +10210,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 				++rectangleLightCount;
 			}
-			if ( !skipProvisionalRamps &&
-				 !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput, remainingImageWork, mask,
-									  maskUV, fadeAxis, rectangle ) ) {
+			if ( !skipProvisionalRamps && !ExportSurfaceRamps( stem, light, geometry.limits, owned, remainingOutput,
+															   remainingImageWork, curved ? NULL : mask, maskUV,
+															   fadeAxis, rectangle, curved ? &curvedMask : NULL ) ) {
 				common->Warning( "jkxQ3Convert: surface attenuation output failed for surface %d", mesh.sourceSurface );
 				success = false;
 				break;
@@ -9976,6 +10241,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	if ( success && rectangleLightCount > 0 ) {
 		common->Printf( "jkxQ3Convert: %d flat-panel surface lights used %d rectangular masks\n", rectangleLightCount,
 						rectangleMasks.Num( ) );
+	}
+	if ( success && curvedSurfaceCount > 0 ) {
+		common->Printf( "jkxQ3Convert: exported %d curved surface light masks\n", curvedSurfaceCount );
 	}
 	if ( success && maskedSurfaceCount > 0 ) {
 		common->Printf( "jkxQ3Convert: aligned emission masks to source UVs on %d surface lights\n",
@@ -11343,8 +11611,8 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		int			count;
 	};
 
-	// The Raven torso-to-weapon mapping uses frame 0 for ready, frames 1â€“6
-	// for firing, 6â€“10 for dropping and 11â€“14 for raising.
+	// The Raven torso-to-weapon mapping uses frame 0 for ready, frames 1Ã¢â‚¬â€œ6
+	// for firing, 6Ã¢â‚¬â€œ10 for dropping and 11Ã¢â‚¬â€œ14 for raising.
 	const clip_t clips[]   = { { va( "models/jk2/%s_idle.md5anim", stem ), 0, 1 },
 							   { va( "models/jk2/%s_fire.md5anim", stem ), 1, 6 },
 							   { va( "models/jk2/%s_putaway.md5anim", stem ), 6, 5 },

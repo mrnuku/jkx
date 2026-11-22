@@ -232,6 +232,7 @@ struct emissionMaskSettings_t {
 	bool		usePeakChannel		  = false;
 	float		supplementalIntensity = 0; // Art-directed light for a visible lamp with no q3map_surfacelight.
 	int			surfaceDetail		  = 3;
+	bool		stripFalloff		  = false; // Keep repeated lamps at equal strength along the long axis.
 };
 
 const emissionMaskSettings_t *FindEmissionMaskSettings( const char *sourceMaterial );
@@ -266,7 +267,7 @@ lightProjector_t SpotlightProjector( const retainedLight_t &light );
 bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
 						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &projector,
 						 projectorTrim_t &out, const worldTriangleTrace_t *triangles = NULL, int ignoredSurface = -1,
-						 float emitterApexOffset = 0 );
+						 float emitterApexOffset = 0, bool keepCapNormal = false );
 
 
 // Keep the apex fixed. Fit side planes within the owning render area,

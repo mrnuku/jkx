@@ -125,6 +125,7 @@ int main() {
 			   !LightVisible( panels, 1, true, false, false ) && LightVisible( panels, 2, false, false, false ) &&
 			   LightVisible( panels, 3, false, false, false ) && accents == LIGHT_SURFACE_DETAIL_3 &&
 			   !LightVisible( accents, 2, true, false, false ) && LightVisible( accents, 3, false, false, false ) &&
+			   LightVisible( fixture, 0, false, false, true ) && LightVisible( panels, 0, false, false, true ) &&
 			   LightVisible( accents, 0, false, false, true ) && LightVisible( accents, 0, false, false, false, true ),
 		   "JKX generated light detail must be cumulative and bypassed during bake and light sweeps" );
 	const lightGroup_t sky = ClassifyLight( "lights/jk2/sky_fixture/surface_light_sky" );

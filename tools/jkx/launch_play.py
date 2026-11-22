@@ -2,11 +2,13 @@
 """Launch a staged game with separate interactive saves and local converted content."""
 
 import argparse
+import errno
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 
@@ -250,7 +252,7 @@ def launch_plan(args: argparse.Namespace) -> dict:
             raise ValueError(f"Writable launch path overlaps runtime or retail content: {destination}")
     if overlap(profile, cache):
         raise ValueError("The interactive profile and image cache need distinct roots")
-    for relative in (INTERACTIVE_CFG, "logs", "savegames", "screenshots"):
+    for relative in (INTERACTIVE_CFG, "logs", "savegames"):
         writable_path(profile / game / relative)
     writable_path(cache / game / "generated")
     save = find_quicksave(profile, game, args.quicksave) if args.quicksave else None
@@ -342,6 +344,49 @@ def write_config(plan: dict) -> None:
         stream.write(content)
 
 
+def prepare_screenshots(plan: dict) -> None:
+    runtime = Path(plan["runtime"])
+    destination = runtime / "screenshots"
+    if destination.resolve() != destination:
+        raise ValueError(f"Screenshot directory must be inside the runtime: {destination}")
+    destination.mkdir(exist_ok=True)
+
+    profile_game = writable_path(Path(plan["profile"]) / plan["game"])
+    source = profile_game / "screenshots"
+    if source.resolve() == destination:
+        return
+    writable_path(source)
+    profile_game.mkdir(parents=True, exist_ok=True)
+    if source.exists():
+        files = sorted(source.iterdir())
+        if any(not path.is_file() or path.resolve(strict=True) != path for path in files):
+            raise ValueError(f"Unexpected entries in screenshot directory: {source}")
+        for path in files:
+            target = destination / path.name
+            duplicate = 1
+            while True:
+                try:
+                    try:
+                        os.link(path, target)
+                    except OSError as error:
+                        if error.errno != errno.EXDEV:
+                            raise
+                        with path.open("rb") as original, target.open("xb") as copy:
+                            try:
+                                shutil.copyfileobj(original, copy)
+                            except BaseException:
+                                copy.close()
+                                target.unlink()
+                                raise
+                    break
+                except FileExistsError:
+                    duplicate += 1
+                    target = destination / f"{path.stem}-{duplicate}{path.suffix}"
+            path.unlink()
+        source.rmdir()
+    make_directory_link(source, destination)
+
+
 def stage_windows_build() -> None:
     from importlib import import_module
 
@@ -402,6 +447,7 @@ def main() -> None:
             print(json.dumps(plan, indent=2))
             return
         write_config(plan)
+        prepare_screenshots(plan)
         Path(plan["cache"]).mkdir(parents=True, exist_ok=True)
         subprocess.Popen(plan["command"], cwd=plan["runtime"])
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
