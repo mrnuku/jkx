@@ -9013,3 +9013,45 @@ Level 2 adds lightpanel, lightpanel02, stair strips, and strut lights. Level 3
 adds the remaining supplemental fixtures. The current default is level 1.
 The baked grid includes every tier, and the bake and light sweep ignore the
 live filter. F1 and F5 still control the separate retained-light groups.
+
+JKX-05 movement and combat comparison, 22 November 2026. The staged Kejim
+Post run selected BOTH_RUN2 on both channels. The recording diagnostic
+logged seven boot sounds on emitter 2 over 1.95 seconds. Source events at
+offsets 8 and 20 in Kyle's animsounds.cfg became native frames 9 and 21.
+E-11 strafe fire selected BOTH_RUN1 and BOTH_ATTACK3. The camera routes
+and encounter timing differed between engines, so these recordings cannot
+establish visual parity. Guard 349 acquired Kyle, held TORSO_WEAPONREADY3,
+fired and died. Neither a persistent patrol goal during pursuit nor the
+first grey officer's gait was reproduced by that check. The scripted move
+path now permits a visible enemy to request running and rifle readiness
+while respecting an explicit walking order. Verify that path, loss of
+sight, Jan, crouch aim and the first officer on a normal route.
+
+Pit played standing fast-style alternating cuts, medium and strong returns,
+and torso attacks during movement. In the controlled Luke encounter each
+duelist acquired and damaged the other. Retail movement rules were compared
+against CG_PlayerLegsYawFromMovement, PM_SaberKataDone, PM_SaberAttackForMovement
+and the authored saber move table. Matched defensive reactions, interruptions,
+damage timing and the distribution of Tavion's choices remain open.
+
+Capture 118 and Quicksave2 isolate two additional issues. In the original
+save replay, st_alert1 ran in place against world collision while scripted
+movement had no goal entity and was issuing wander commands. Enemy sound
+search could replace an active scripted destination. The protected NAVGOAL
+now retains ownership, and a scripted state holding an orphaned wander exits
+to the native combat state loop. On replay without player input the actor
+moved 215 units in 3.4 seconds and targeted Kyle. No geometry or AAS changes
+were needed. Kyle's spine uses the retail Ghoul2 local postmultiply convention
+for the imported joints (view pitch, roll, yaw in local Euler order). With
+the E-11 ready and idle, the grounded third-person capture shows the shoulders
+level at the angle reported in capture 118.
+
+JKX-05 Jan follow stride. Replayed Quicksave0 on Kejim Post with backward
+player input aimed at Jan. Before correction the leg channel repeatedly
+returned to frame 1 or 2 while she closed the distance. The converter now
+emits native sync_cycle on her walking and running aliases. The repeated
+input advanced through walking frames 11, 14, 17, 20 and 23, into running
+frame 25 and through the loop. Both profiles retain their original footstep
+commands and byte-identical animation files.
+
+JKX-05 Kejim mission transition. Walking across the Post exit from save 1 loaded jk2/kejim_base. Save 2 had already consumed the trigger. Activating its surviving exit in an isolated copy produced a Base save that reloaded successfully.
