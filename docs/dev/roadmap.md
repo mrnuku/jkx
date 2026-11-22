@@ -8991,6 +8991,15 @@ The Release native BSP fixtures passed. Background 1920x1080 smoke captures
 loaded all 14 areas of each rebuilt grid. The local Kejim light-material
 gallery records coverage by source material and map.
 
+Follow-up: curved fixtures now project masks generated from their tessellated
+faces. The side fitter preserves the emitting aperture of masked panels, and
+the Kejim grid bake explicitly enables all three fixture levels. In Kejim Post,
+the door frame and four-bar wall panel cast light from their retail glow maps,
+and the long blue strip preserves its lamp intensity along the row. The
+recompiled map and rebaked grid passed matched checks at captures #112–114.
+The aperture fix restored coverage at #110 and #111, where the isolated lights
+still cast faint light. The #110 diagnostic submitted 51 lights, up from 33.
+
 The halo patches enter the SDK map checksum even though they use a non-solid
 material. A render-only refresh left the staged collision and navigation files
 with older checksums. Both maps now have matching PROC, CM, and AAS files, and

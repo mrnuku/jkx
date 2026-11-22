@@ -337,7 +337,10 @@ const emissionMaskSettings_t *FindEmissionMaskSettings( const char *sourceMateri
 		{ "textures/impdetention/doortrim01", "textures/impdetention/doortrim01", 0.42f, 0.70f, 1.0f, 1.25f },
 		{ "textures/doomgiver/light_whited", "textures/doomgiver/light_whited_glow", 0.35f, 0.60f, 1.0f, 1.25f, true,
 		  160 },
-		{ "textures/kejim/bluelights", "textures/kejim/bluelightsglow", 0.32f, 0.55f, 1.0f, 1.25f, true, 90 },
+		{ "textures/kejim/bluelights", "textures/kejim/bluelightsglow", 0.32f, 0.55f, 1.0f, 1.25f, true, 90, 3, true },
+		{ "textures/kejim/wallpanel03", "textures/kejim/wallpanel03glow", 0.32f, 0.55f, 1.0f, 1.25f, true, 90, 3,
+		  true },
+		{ "textures/kejim/metal1", "textures/kejim/metal1glow", 0.35f, 0.60f, 1.0f, 1.25f, true, 120 },
 		{ "textures/kejim/greenlights", "textures/kejim/greenlightsglow", 0.32f, 0.55f, 1.0f, 1.25f, true, 90 },
 		{ "textures/kejim/redlights", "textures/kejim/redlightsglow", 0.32f, 0.55f, 1.0f, 1.25f, true, 90 },
 		{ "textures/kejim/kej_lights", "textures/kejim/kej_lights_glow", 0.30f, 0.55f, 1.0f, 1.25f, true, 120, 2 },
@@ -1313,7 +1316,7 @@ static bool ProjectorStartInSourceSpace( const bspView_t &bsp, const double poin
 bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const lightRaySettings_t &settings,
 						 const bspSettings_t &limits, uint64_t &remainingWork, lightProjector_t &spot,
 						 projectorTrim_t &out, const worldTriangleTrace_t *triangles, int ignoredSurface,
-						 float emitterApexOffset ) {
+						 float emitterApexOffset, bool keepCapNormal ) {
 	out = projectorTrim_t( );
 	if ( !( settings.spacing > 0 && settings.spacing <= FLT_MAX && settings.referenceDepth > 0 &&
 			settings.referenceDepth <= FLT_MAX && spot.targetDepth > 0 && spot.nearDepth >= 0 ) ) {
@@ -1424,7 +1427,7 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 	double		 nearCap = spot.nearDepth;
 	const float *normal	 = spot.direction;
 	float		 receiverNormal[ 3 ];
-	if ( flat ) {
+	if ( flat && !keepCapNormal ) {
 		bspPlane_t plane;
 		if ( !bsp.ReadPlane( commonPlane, plane ) ) {
 			return false;

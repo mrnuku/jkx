@@ -4466,6 +4466,13 @@ native shadows and render-area limits.
 Converted surface lights spread farther across walls and floors. Visible glow
 remains enabled only for configured fixtures.
 
+Kejim Post's curved fixtures, white door frames, and blue wall panels now cast
+light patterns from their fixture textures. Long blue strips retain their blue
+spill along the row.
+
+Interactive screenshots now go to `.install/screenshots`, including existing
+captures moved from the launcher's profile.
+
 Converted static models now deduplicate matching material names reliably,
 avoiding export differences caused by unused memory in name buffers.
 Model conversion also resolves authored shader aliases before treating model
