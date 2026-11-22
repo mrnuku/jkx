@@ -1135,6 +1135,8 @@ void R_MakeShadowFrustums( idRenderLightLocal *light ) {
 
 			frust->numPlanes = 6;
 			frust->planes[5] = backPlane;
+			// Close each clipped subvolume so its stencil enters and exits balance.
+			frust->makeClippedPlanes = true;
 			frust->planes[4] = backPlane;	// we don't really need the extra plane
 
 			// make planes with positive side facing inwards in light local coordinates
@@ -1156,8 +1158,6 @@ void R_MakeShadowFrustums( idRenderLightLocal *light ) {
 						// use this plane instead of the edged plane
 						frust->planes[edge] = sidePlane;
 					}
-					// we can't guarantee a neighbor, so add sill planes at edge
-					light->shadowFrustums[ light->numShadowFrustums ].makeClippedPlanes = true;
 				}
 			}
 			light->numShadowFrustums++;
