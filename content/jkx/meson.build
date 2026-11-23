@@ -73,6 +73,7 @@ runtime_data = [
   ['def', 'interrogator_runtime.def'],
   ['def', 'gonk.def'],
   ['materials', 'charge_light.mtr'],
+  ['materials', 'goggles.mtr'],
   ['materials', 'saber.mtr'],
   ['textures/effects', 'saber_filament.tga'],
   ['effects', 'saber_contact.fx'],

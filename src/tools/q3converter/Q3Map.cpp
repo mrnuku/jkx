@@ -2102,6 +2102,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.targetName );
 				out.Text( "\"\n" );
 			}
+			if ( runner.pickupKind == MAP_PICKUP_GOGGLES && runner.pickupSuspended ) {
+				out.Text( "\"nodrop\" \"1\"\n" );
+			}
 			if ( quantityKey != NULL && runner.pickupCount > 0 ) {
 				out.Text( "\"" );
 				out.Text( quantityKey );

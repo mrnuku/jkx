@@ -1000,6 +1000,12 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		player.spawnArgs.SetInt( "battery_charge", explicitAmount ? amount : 2500 );
 	}
 	if ( items ) {
+		const idDict *goggles = gameLocal.FindEntityDefDict( "light_amp_goggles", false );
+		if ( goggles != NULL && player.FindInventoryItem( "#str_981128" ) == NULL ) {
+			idDict attributes;
+			attributes.Set( "inv_name", goggles->GetString( "inv_name" ) );
+			player.GiveInventoryItem( &attributes, false );
+		}
 		const idDict *bacta = gameLocal.FindEntityDefDict( "bacta", false );
 		if ( bacta != NULL ) {
 			idDict attributes;
@@ -1161,6 +1167,50 @@ void GiveStuffToPlayer( idPlayer* player, const char* name, const char* value )
 	if ( !give_all && !player->Give( name, value ) ) {
 		gameLocal.Printf( "unknown item\n" );
 	}
+}
+
+static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player == NULL || !idPlayer::UsesJK2MovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
+		 gameLocal.GetCamera( ) != NULL || player->GetPrivateCameraView( ) != NULL || player->IsInVehicle( ) ) {
+		return;
+	}
+	idDict	  &state	  = player->spawnArgs;
+	const bool toggle	  = idStr::Icmp( args.Argv( 0 ), "use_electrobinoculars" ) == 0;
+	const bool increase	  = idStr::Icmp( args.Argv( 0 ), "opticsZoomIn" ) == 0;
+	const bool binoculars = state.GetBool( "binoculars_active" );
+	const bool scoped	  = state.GetBool( "disruptor_zoom" );
+	if ( toggle || ( increase && !binoculars && !scoped ) ) {
+		if ( !toggle && player->weapon != NULL && player->weapon->spawnArgs.GetBool( "disruptor" ) ) {
+			state.SetBool( "disruptor_zoom", true );
+		} else {
+			state.SetBool( "binoculars_active", !binoculars );
+			state.SetBool( "disruptor_zoom", false );
+			state.SetInt( "goggles_drain_time", gameLocal.time );
+		}
+		state.SetBool( "goggles_active", false );
+		state.SetFloat( "optics_fov", Min( 40.0f, player->DefaultFov( ) ) );
+		return;
+	}
+	if ( ( binoculars && state.GetInt( "battery_charge", "2500" ) > 0 ) || scoped ) {
+		const float fov = state.GetFloat( "optics_fov", "40" );
+		state.SetFloat( "optics_fov",
+						idMath::ClampFloat( 3.0f, player->DefaultFov( ), fov * ( increase ? 0.5f : 2.0f ) ) );
+	}
+}
+
+static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player == NULL || !idPlayer::UsesJK2MovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
+		 gameLocal.GetCamera( ) != NULL || player->GetPrivateCameraView( ) != NULL || player->IsInVehicle( ) ||
+		 player->FindInventoryItem( "#str_981128" ) == NULL ) {
+		return;
+	}
+	const bool enable = !player->spawnArgs.GetBool( "goggles_active" );
+	player->spawnArgs.SetBool( "binoculars_active", false );
+	player->spawnArgs.SetBool( "disruptor_zoom", false );
+	player->spawnArgs.SetBool( "goggles_active", enable );
+	player->spawnArgs.SetInt( "goggles_drain_time", gameLocal.time );
 }
 
 static void Cmd_UseBacta_f( const idCmdArgs &args ) {
@@ -5258,6 +5308,11 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "spawn",					Cmd_Spawn_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"spawns a game entity", idCmdSystem::ArgCompletion_Decl<DECL_ENTITYDEF> );
 	cmdSystem->AddCommand( "damage",				Cmd_Damage_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"apply damage to an entity", idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand( "openq4_launchTestProjectile", Cmd_OpenQ4LaunchTestProjectile_f, CMD_FL_GAME|CMD_FL_CHEAT, "launch a projectile from the player's eye at an entity, for headless tests" );
+	cmdSystem->AddCommand( "use_electrobinoculars", Cmd_AdjustOptics_f, CMD_FL_GAME, "toggle electrobinoculars" );
+	cmdSystem->AddCommand( "opticsZoomIn", Cmd_AdjustOptics_f, CMD_FL_GAME, "increase optical magnification" );
+	cmdSystem->AddCommand( "opticsZoomOut", Cmd_AdjustOptics_f, CMD_FL_GAME, "decrease optical magnification" );
+	cmdSystem->AddCommand( "use_lightamp_goggles", Cmd_UseLightAmpGoggles_f, CMD_FL_GAME,
+						   "toggle carried light amplification goggles" );
 	cmdSystem->AddCommand( "use_bacta", Cmd_UseBacta_f, CMD_FL_GAME, "use one carried Jedi Outcast bacta canister" );
 	cmdSystem->AddCommand( "openq4_killHostiles",	Cmd_OpenQ4KillHostiles_f,	CMD_FL_GAME|CMD_FL_CHEAT,	"kills the AI fighting the player through ordinary damage, for headless progression tests" );
 	cmdSystem->AddCommand( "openq4_testInput",	Cmd_OpenQ4TestInput_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"holds buttons and movement on the local player for headless tests" );

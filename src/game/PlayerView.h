@@ -39,8 +39,14 @@ public:
 
 	void				ClearEffects( void );
 	void ShowSecretNotice( );
+	void FreeGogglesLight( );
+	void UpdateGogglesBattery( );
 
 private:
+	int gogglesLight = -1;
+	int gogglesFog	 = -1;
+	void PresentGoggles( const renderView_t &view );
+	void DrawGoggles( );
 	int secretNoticeUntil = 0;
 	void DrawSecretNotice( ) const;
 
