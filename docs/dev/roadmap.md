@@ -10981,3 +10981,7 @@ JKX-05 optics check. In a 1920x1080 Kejim Post run, Page Up and Page Down
 changed binocular horizontal FOV from 51.8 to 26.5 degrees and back. The
 disruptor scope accepted the same controls, fired a charged shot and restored
 the normal 92.3-degree view on exit.
+
+JKX-05 Classic HUD. The converter publishes local Outcast HUD images and the JKX package supplies their materials. The gameplay HUD reads current player and weapon state. Kejim Post captures cover half, reference and double scale at 1920×1080, shield and health changes, the Bryar ammo display, and the strong saber style. The extended layout remains future work.
+
+The Classic HUD uses the shared retail static5 scrolling layer on both dials, with static8 and static9 as their respective fixed layers.

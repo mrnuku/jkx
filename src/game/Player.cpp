@@ -2348,6 +2348,7 @@ void idPlayer::Spawn( void ) {
 
 	if ( IsJK2ForceWorld( ) ) {
 		gameLocal.CacheDictionaryMedia( gameLocal.FindEntityDefDict( JK2_FORCE_ASSETS, false ) );
+		gameLocal.CacheDictionaryMedia( gameLocal.FindEntityDefDict( "classic_hud_media", false ) );
 	}
 
 	if ( gameLocal.isMultiplayer ) {
@@ -4913,6 +4914,8 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	}
 }
 
+#include "gamesys/ClassicHud.inl"
+
 void idPlayer::DrawHUD( idUserInterface *_hud ) {
 #ifdef __ANDROID__
 	if ( this == gameLocal.GetLocalPlayer() ) {
@@ -5079,9 +5082,13 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 	// Let the vehicle draw the hud instead
 	if ( vehicleController.IsDriving( ) ) {
 		if ( !gameDebug.IsHudActive( DBGHUD_ANY ) ) {
-			vehicleController.DrawHUD( );
 			const rvVehicle *mounted = vehicleController.GetVehicle( );
 			const bool jk2Emplaced	 = IsJK2ForceWorld( ) && mounted != NULL && mounted->IsType( jkxEmplaced::Type );
+			if ( jk2Emplaced && ClassicHudActive( ) ) {
+				DrawClassicEmplaced( *this, *mounted );
+			} else {
+				vehicleController.DrawHUD( );
+			}
 			if ( !jk2Emplaced && cursor && health > 0 && weaponWheelBlend <= 0.01f ) {
 				// mekberg: adjustable crosshair size.
 				int crossSize = cvarSystem->GetCVarInteger( "g_crosshairSize" );
@@ -5188,8 +5195,15 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 				_hud->SetStateFloat( "bracket_height", focusBrackets->State().GetFloat( "2d_max_y" ) - focusBrackets->State().GetFloat( "2d_min_y" ) );
 				// TODO: Find a way to get bracket text from gui to hud
 			}
-		}		
-		DrawHudWithStatusBar( _hud );
+		}
+		if ( ClassicHudActive( ) ) {
+			if ( health > 0 && !spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "goggles_active" ) &&
+				 !spawnArgs.GetBool( "disruptor_zoom" ) ) {
+				DrawClassicHud( *this, idealWeapon, weaponSwitchTime );
+			}
+		} else {
+			DrawHudWithStatusBar( _hud );
+		}
 		DrawWeaponWheel();
 	}
 
@@ -5754,6 +5768,7 @@ bool idPlayer::GiveItem( idItem *item, bool updateHud ) {
 		idStr langToken = item->spawnArgs.GetString( "inv_name" );
 		hud->SetStateString ( "itemtext", common->GetLocalizedString( langToken ) );
 		hud->SetStateString ( "itemicon", item->spawnArgs.GetString( "inv_icon" ) );
+		hud->SetStateInt( "pickup_until", gameLocal.time + 3000 );
 		hud->HandleNamedEvent ( "itemPickup" );
 	}
 //RITUAL BEGIN
@@ -6689,6 +6704,7 @@ bool idPlayer::GiveInventoryItem( idDict *item, bool updateHud ) {
 		const char *itemName = common->GetLocalizedString( item->GetString( "inv_name" ) );
 		hud->SetStateString ( "itemtext", itemName );
 		hud->SetStateString ( "itemicon", item->GetString( "inv_icon" ) );
+		hud->SetStateInt( "pickup_until", gameLocal.time + 3000 );
 		hud->HandleNamedEvent ( "itemPickup" );
 	}
 	
@@ -15980,6 +15996,9 @@ void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 		const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ candidate ];
 		if ( spawnArgs.GetInt( binding.rank ) > 0 ) {
 			forcePower.SetString( binding.name );
+			if ( GetHud( ) != NULL ) {
+				GetHud( )->SetStateInt( "force_select_until", gameLocal.time + 1400 );
+			}
 			return;
 		}
 	}

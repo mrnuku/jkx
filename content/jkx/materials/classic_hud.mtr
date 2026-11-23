@@ -1,0 +1,498 @@
+table classicHudRamp { { 0.0, 0.0323, 0.0645, 0.0968, 0.129, 0.1613, 0.1935, 0.2258, 0.2581, 0.2903, 0.3226, 0.3548, 0.3871, 0.4194, 0.4516, 0.4839, 0.5161, 0.5484, 0.5806, 0.6129, 0.6452, 0.6774, 0.7097, 0.7419, 0.7742, 0.8065, 0.8387, 0.871, 0.9032, 0.9355, 0.9677, 1.0 } }
+jk2/classic/hudleft
+{
+	{
+		blend add
+		map textures/jk2/classic/static5.jpg
+		scroll 0, time
+		rgb 1.5 * (1 - classicHudRamp[time + 0.4])
+	}
+	{
+		blend add
+		map textures/jk2/classic/static8.jpg
+	}
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/hudleft.tga
+		colored
+	}
+}
+jk2/classic/hudrightframe
+{
+	{
+		blend add
+		map textures/jk2/classic/static5.jpg
+		scroll 0, time
+		rgb 1.5 * (1 - classicHudRamp[time + 0.4])
+	}
+	{
+		blend add
+		map textures/jk2/classic/static9.jpg
+	}
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/hudrightframe.tga
+		colored
+	}
+}
+jk2/classic/hudleft_innerframe
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/hudleft_innerframe.tga
+		colored
+	}
+}
+jk2/classic/hudright_innerframe
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/hudright_innerframe.tga
+		colored
+	}
+}
+jk2/classic/armor1
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/armor1.tga
+		colored
+	}
+}
+jk2/classic/armor2
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/armor2.tga
+		colored
+	}
+}
+jk2/classic/health
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/health.tga
+		colored
+	}
+}
+jk2/classic/health_tic
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/health_tic.tga
+		colored
+	}
+}
+jk2/classic/message_off
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/message_off.tga
+		colored
+	}
+}
+jk2/classic/message_on
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/message_on.tga
+		colored
+	}
+}
+jk2/classic/saber_stylesfast
+{
+	{
+		blend add
+		clamp
+		map textures/jk2/classic/saber_stylesfast.jpg
+		colored
+	}
+}
+jk2/classic/saber_stylesmed
+{
+	{
+		blend add
+		clamp
+		map textures/jk2/classic/saber_stylesmed.jpg
+		colored
+	}
+}
+jk2/classic/saber_stylesstrong
+{
+	{
+		blend add
+		clamp
+		map textures/jk2/classic/saber_stylesstrong.jpg
+		colored
+	}
+}
+jk2/classic/ammo_tick1_l
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick1_l.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick1_r
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick1_r.tga
+		colored
+	}
+}
+jk2/classic/force_tick1
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/force_tick1.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick2_l
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick2_l.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick2_r
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick2_r.tga
+		colored
+	}
+}
+jk2/classic/force_tick2
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/force_tick2.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick3_l
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick3_l.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick3_r
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick3_r.tga
+		colored
+	}
+}
+jk2/classic/force_tick3
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/force_tick3.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick4_l
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick4_l.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick4_r
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick4_r.tga
+		colored
+	}
+}
+jk2/classic/force_tick4
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/force_tick4.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick5_l
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick5_l.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick5_r
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick5_r.tga
+		colored
+	}
+}
+jk2/classic/force_tick5
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/force_tick5.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick6_l
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick6_l.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick6_r
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick6_r.tga
+		colored
+	}
+}
+jk2/classic/force_tick6
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/force_tick6.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick7_l
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick7_l.tga
+		colored
+	}
+}
+jk2/classic/ammo_tick7_r
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/ammo_tick7_r.tga
+		colored
+	}
+}
+jk2/classic/force_tick7
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/force_tick7.tga
+		colored
+	}
+}
+jk2/classic/digit0
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/t_zero.tga
+		colored
+	}
+}
+jk2/classic/digit1
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/t_one.tga
+		colored
+	}
+}
+jk2/classic/digit2
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/t_two.tga
+		colored
+	}
+}
+jk2/classic/digit3
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/t_three.tga
+		colored
+	}
+}
+jk2/classic/digit4
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/t_four.tga
+		colored
+	}
+}
+jk2/classic/digit5
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/t_five.tga
+		colored
+	}
+}
+jk2/classic/digit6
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/t_six.tga
+		colored
+	}
+}
+jk2/classic/digit7
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/t_seven.tga
+		colored
+	}
+}
+jk2/classic/digit8
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/t_eight.tga
+		colored
+	}
+}
+jk2/classic/digit9
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/t_nine.tga
+		colored
+	}
+}
+jk2/classic/battery
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/battery.tga
+		colored
+	}
+}
+jk2/classic/force_heal
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/f_icon_heal.tga
+		colored
+	}
+}
+jk2/classic/force_speed
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/f_icon_speed.tga
+		colored
+	}
+}
+jk2/classic/force_push
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/f_icon_push.tga
+		colored
+	}
+}
+jk2/classic/force_pull
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/f_icon_pull.tga
+		colored
+	}
+}
+jk2/classic/force_telepathy
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/f_icon_telepathy.tga
+		colored
+	}
+}
+jk2/classic/force_grip
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/f_icon_grip.tga
+		colored
+	}
+}
+jk2/classic/force_l1
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/f_icon_l1.tga
+		colored
+	}
+}
+jk2/classic/atst_health_frame
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/classic/atst_health_frame.tga
+		colored
+	}
+}

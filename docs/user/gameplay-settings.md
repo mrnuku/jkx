@@ -376,3 +376,9 @@ All of these are saved automatically. Type them in the console, or put them in a
 - **Music Volume seems to do nothing.** Test where music is actually playing; general ambience and voice-over are not music.
 - **No room reverb on a Mac.** The build is using Apple's own OpenAL, which has no reverb support; openQ4's macOS packages bundle OpenAL Soft instead.
 - **To compare with and without reverb**, `s_muteEAXReverb 1` silences the reverb of the area you are standing in. `listReverbs` lists the reverbs, the current map's areas and those playing around you, and `s_showReverb 1` prints a line whenever they change.
+
+### Jedi Outcast Classic HUD
+
+JKX selects the **Classic** HUD for Outcast single player. The left dial shows health and shields. The right dial shows the current weapon’s ammunition or saber style. Its lower arc shows Force energy once Kyle knows a power.
+
+Use **Settings → Game Options → HUD → HUD Size** or enter `ui_hudScale 1.25` in the console. The range is `0.5` to `2`, with `1` as the reference size. The dials stay round and anchored to the bottom corners on widescreen displays. Use `cg_hudStyle stock` to select the openQ4 gameplay HUD and `cg_hudStyle classic` to switch back.
