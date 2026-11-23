@@ -11575,6 +11575,45 @@ enum jk2WeaponView_t {
 	JK2_VIEW_DETPACK
 };
 
+// Outcast CG_RegisterWeapon reads barrelcount from ext_data/weapons.dat.
+// CG_AddViewWeapon attaches each piece directly to its matching tag on the hand.
+static bool ReadWeaponBarrelCount( assetSet_t &assets, const char *model, int maximum, int &count ) {
+	const char		*path = "ext_data/weapons.dat";
+	assetReference_t reference;
+	idList<byte>	 definition;
+	if ( !assets.Find( path, reference ) || !assets.Read( reference, definition, 256u * 1024u ) ) {
+		return false;
+	}
+	definition.Append( 0 );
+	idLexer lexer( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
+	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( definition.Ptr( ) ), definition.Num( ) - 1, path ) ) {
+		return false;
+	}
+	idToken token;
+	while ( lexer.ReadToken( &token ) ) {
+		if ( token != "{" ) {
+			continue;
+		}
+		idStr weaponModel;
+		int	  barrels = 0;
+		while ( lexer.ReadToken( &token ) && token != "}" ) {
+			if ( token.Icmp( "weaponmodel" ) == 0 ) {
+				if ( !lexer.ReadToken( &token ) ) {
+					return false;
+				}
+				weaponModel = token;
+			} else if ( token.Icmp( "barrelcount" ) == 0 ) {
+				barrels = lexer.ParseInt( );
+			}
+		}
+		if ( weaponModel.Icmp( model ) == 0 ) {
+			count = barrels;
+			return token == "}" && !lexer.HadError( ) && count >= 0 && count <= maximum;
+		}
+	}
+	return false;
+}
+
 static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile, idList<idStr> *bundle = NULL ) {
 	struct weaponViewSource_t {
 		const char *stem;
@@ -11648,42 +11687,34 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 		common->Warning( "jkxQ3Convert: invalid tagged weapon mesh, muzzle tag or 15-frame hand track" );
 		return false;
 	}
-	// Raven attaches each baton piece directly to an independently animated hand tag.
-	static const char *const batonJoints[] = { "tag_barrel", "tag_barrel2", "tag_barrel3" };
-	static const char *const batonModels[] = { "models/weapons2/stun_baton/baton_barrel.md3",
-											   "models/weapons2/stun_baton/baton_barrel2.md3",
-											   "models/weapons2/stun_baton/baton_barrel3.md3" };
-	constexpr int			 maxParts	   = sizeof( batonJoints ) / sizeof( batonJoints[ 0 ] );
-	const int				 partCount	   = profile == JK2_VIEW_BATON ? maxParts : 0;
-	idList<md3TagPose_t>	 partPoses[ maxParts ];
-	md3WeaponPart_t			 parts[ maxParts ];
+	static const char *const joints[] = { "tag_barrel", "tag_barrel2", "tag_barrel3" };
+	constexpr int			 maxParts = sizeof( joints ) / sizeof( joints[ 0 ] );
+	int						 partCount;
+	if ( !ReadWeaponBarrelCount( assets, source.model, maxParts, partCount ) ) {
+		common->Warning( "jkxQ3Convert: invalid or missing weapon definition for '%s'", source.model );
+		return false;
+	}
+	idList<md3TagPose_t> partPoses[ maxParts ];
+	md3WeaponPart_t		 parts[ maxParts ];
 	for ( int part = 0; part < partCount; ++part ) {
-		if ( !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), batonJoints[ part ], true, limits, partPoses[ part ] ) ||
+		if ( !ReadMd3TagTrack( bytes.Ptr( ), bytes.Num( ), joints[ part ], true, limits, partPoses[ part ] ) ||
 			 partPoses[ part ].Num( ) != weapon.Num( ) ) {
-			common->Warning( "jkxQ3Convert: invalid stun baton hand track '%s'", batonJoints[ part ] );
+			common->Warning( "jkxQ3Convert: missing or invalid hand track '%s' in '%s'", joints[ part ], source.hand );
 			return false;
 		}
-		parts[ part ] = { batonJoints[ part ], partPoses[ part ].Ptr( ) };
+		parts[ part ] = { joints[ part ], partPoses[ part ].Ptr( ) };
 	}
 	for ( int part = 0; part < partCount; ++part ) {
+		idStr model = source.model;
+		model.StripFileExtension( );
+		model += part == 0 ? "_barrel.md3" : va( "_barrel%d.md3", part + 1 );
 		idList<surfaceMesh_t> partMesh;
-		if ( !assets.Find( batonModels[ part ], reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
+		if ( !assets.Find( model, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
 			 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, partMesh ) || partMesh.Num( ) != 1 ) {
-			common->Warning( "jkxQ3Convert: invalid stun baton piece '%s'", batonModels[ part ] );
+			common->Warning( "jkxQ3Convert: invalid view weapon part '%s'", model.c_str( ) );
 			return false;
 		}
 		meshes.Append( partMesh[ 0 ] );
-	}
-	if ( profile == JK2_VIEW_DISRUPTOR ) {
-		idList<surfaceMesh_t> barrel;
-		if ( !assets.Find( "models/weapons2/disruptor/disruptor_barrel.md3", reference ) ||
-			 !assets.Read( reference, bytes, 128u * 1024u ) ||
-			 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, barrel ) || barrel.Num( ) != 1 ) {
-			common->Warning( "jkxQ3Convert: invalid disruptor weapon-space barrel mesh" );
-			return false;
-		}
-		// Historical Arsenal appends this Raven barrel in shared weapon space before hand attachment.
-		meshes.Append( barrel[ 0 ] );
 	}
 	uint64_t held = uint64_t( meshes.NumAllocated( ) ) * sizeof( surfaceMesh_t ) + uint64_t( bytes.NumAllocated( ) ) +
 					uint64_t( flash.NumAllocated( ) + weapon.NumAllocated( ) ) * sizeof( md3TagPose_t );
@@ -19647,7 +19678,7 @@ static void ExportJK2PlayerRocket( const char *base ) {
 		"entityDef rocket_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n"
 		"entityDef player_kyle_rocket\n{\n\"inherit\" \"player_kyle_flechette\"\n"
 		"\"def_weapon8\" \"weapon_rocket\"\n\"ammo_rocketlauncher\" \"0\"\n"
-		"\"max_ammo_rocketlauncher\" \"25\"\n}\n"
+		"\"max_ammo_rocketlauncher\" \"10\"\n}\n"
 		"entityDef weapon_rocket\n{\n\"inherit\" \"weapon_blaster\"\n"
 		"\"weaponclass\" \"jkxWeaponRocket\"\n"
 		"\"model_view\" \"rocket_view_model\"\n\"model_view_strogg\" \"rocket_view_model\"\n"
@@ -20643,8 +20674,16 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2PlayerDEMP2( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-rocket-view" ) == 0 ) {
+		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_ROCKET );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-rocket" ) == 0 ) {
 		ExportJK2PlayerRocket( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-flechette-view" ) == 0 ) {
+		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_FLECHETTE );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-flechette" ) == 0 ) {
@@ -20663,12 +20702,20 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2PlayerDeployable( args.Argv( 2 ), true );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-disruptor-view" ) == 0 ) {
+		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_DISRUPTOR );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-disruptor" ) == 0 ) {
 		ExportJK2PlayerDisruptor( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-bowcaster" ) == 0 ) {
 		ExportJK2PlayerBowcaster( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-repeater-view" ) == 0 ) {
+		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_REPEATER );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-repeater" ) == 0 ) {
@@ -21238,12 +21285,16 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-player-baton <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-baton-view <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-bowcaster <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-disruptor-view <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-disruptor <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-tripmine <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-detpack <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-arsenal-pickups <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-repeater-view <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-repeater <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-flechette-view <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-flechette <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-rocket-view <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-rocket <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-demp2 <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-thermal <retail base directory>\n" );

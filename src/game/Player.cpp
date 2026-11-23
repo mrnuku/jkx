@@ -7,6 +7,7 @@
 
 
 #include "Game_local.h"
+#include "ArsenalPickupPolicy.h"
 #include "JK2CombatPolicy.h"
 #include "weapon/SaberSweep.h"
 #include "weapon/ForcePresentation.h"
@@ -966,6 +967,10 @@ idInventory::MaxAmmoForAmmoClass
 ==============
 */
 int idInventory::MaxAmmoForAmmoClass( idPlayer *owner, const char *ammo_classname ) const {
+	// Outcast keeps the rocket capacity even on loadouts that inherit the marine defaults.
+	if ( idPlayer::UsesJK2MovementBounds( ) && idStr::Icmp( ammo_classname, "ammo_rocketlauncher" ) == 0 ) {
+		return ROCKET_AMMO_MAX;
+	}
 	return owner->spawnArgs.GetInt( va( "max_%s", ammo_classname ), "0" );
 }
 
@@ -5549,12 +5554,13 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 	if ( UsesJK2MovementBounds( ) &&
 		 ( idStr::Icmp( statname, "ammo_tripmine" ) == 0 || idStr::Icmp( statname, "ammo_detpack" ) == 0 ) ) {
 		const char *key		  = idStr::Icmp( statname, "ammo_tripmine" ) == 0 ? "ammo_tripmine" : "ammo_detpack";
-		const int	current	  = idMath::ClampInt( 0, 10, spawnArgs.GetInt( key ) );
+		const int	maximum	  = idStr::Icmp( key, "ammo_tripmine" ) == 0 ? TRIPMINE_AMMO_MAX : DETPACK_AMMO_MAX;
+		const int	current	  = idMath::ClampInt( 0, maximum, spawnArgs.GetInt( key ) );
 		const int	requested = atoi( value );
-		if ( requested <= 0 || current == 10 ) {
+		if ( requested <= 0 || current == maximum ) {
 			return false;
 		}
-		spawnArgs.SetInt( key, current + Min( requested, 10 - current ) );
+		spawnArgs.SetInt( key, current + Min( requested, maximum - current ) );
 		return true;
 	}
 

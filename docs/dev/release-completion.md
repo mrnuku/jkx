@@ -8,6 +8,12 @@ development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX first-person weapons
+
+The disruptor barrel now follows its firing animation. The heavy repeater, flechette gun and rocket launcher also show their moving parts in first person.
+
+The Classic HUD ammo dial now fills at 10 rockets, 5 trip mines, or 5 DetPacks. Pickups respect the same limits.
+
 ## JKX Classic HUD
 
 Outcast now displays its original health, shield, ammunition, Force and saber-style gauges. Adjust HUD Size in Game Options to scale the instruments during play.

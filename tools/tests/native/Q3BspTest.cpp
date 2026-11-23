@@ -8073,12 +8073,14 @@ static void TestJK2ArsenalPickupMap( ) {
 }
 
 static void TestJKXArsenalPickupPolicy( ) {
+	static const int retailMaxima[] = { 300, 300, 400, 300, 400, 10, 10, 5, 5, 0 };
 	for ( int slot = 3; slot <= 12; ++slot ) {
 		const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( slot );
 		Check( policy != NULL && policy->slot == slot, "missing historical arsenal pickup policy" );
 		if ( policy == NULL ) {
 			continue;
 		}
+		Check( policy->maximum == retailMaxima[ slot - 3 ], "ammo capacity differs from Outcast weapons.dat" );
 		int amount = -1;
 		Check( PlanArsenalPickup( *policy, false, 0, false, 0, amount ) &&
 				   amount == ( policy->maximum < 50 ? policy->maximum : 50 ),

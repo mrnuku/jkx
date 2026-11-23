@@ -10985,3 +10985,5 @@ the normal 92.3-degree view on exit.
 JKX-05 Classic HUD. The converter publishes local Outcast HUD images and the JKX package supplies their materials. The gameplay HUD reads current player and weapon state. Kejim Post captures cover half, reference and double scale at 1920×1080, shield and health changes, the Bryar ammo display, and the strong saber style. The extended layout remains future work.
 
 The Classic HUD uses the shared retail static5 scrolling layer on both dials, with static8 and static9 as their respective fixed layers.
+
+JKX-05 first-person weapon parts. All twelve tagged weapon views match the retail barrel counts and hand-tag positions across the fifteen source poses. Kejim Post ready and primary-fire captures cover the disruptor, heavy repeater, flechette and rocket launcher. The baton already carries its three animated pieces.

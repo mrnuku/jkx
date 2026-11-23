@@ -3,6 +3,7 @@
 
 
 #include "../Game_local.h"
+#include "../ArsenalPickupPolicy.h"
 #include "../JK2CombatPolicy.h"
 #include "../Target.h"
 
@@ -989,12 +990,12 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 	if ( ammo ) {
 		// Retail Outcast ext_data/weapons.dat (assets2.pk3) ammo maxima.
 		player.inventory.ammo[ rvWeapon::GetAmmoIndexForName( "ammo_blaster" ) ]		= 300;
-		player.inventory.ammo[ rvWeapon::GetAmmoIndexForName( "ammo_rocketlauncher" ) ] = 10;
+		player.inventory.ammo[ rvWeapon::GetAmmoIndexForName( "ammo_rocketlauncher" ) ] = ROCKET_AMMO_MAX;
 		player.spawnArgs.SetInt( "ammo_powercell", 300 );
 		player.spawnArgs.SetInt( "ammo_metal_bolts", 400 );
 		player.spawnArgs.SetInt( "ammo_thermal", 10 );
-		player.spawnArgs.SetInt( "ammo_tripmine", 5 );
-		player.spawnArgs.SetInt( "ammo_detpack", 5 );
+		player.spawnArgs.SetInt( "ammo_tripmine", TRIPMINE_AMMO_MAX );
+		player.spawnArgs.SetInt( "ammo_detpack", DETPACK_AMMO_MAX );
 	}
 	if ( batteries ) {
 		player.spawnArgs.SetInt( "battery_charge", explicitAmount ? amount : 2500 );
