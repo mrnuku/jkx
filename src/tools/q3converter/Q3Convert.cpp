@@ -18229,6 +18229,89 @@ static void ExportJK2TurretAudio( const char *base ) {
 	common->Warning( "jkxQ3Convert: failed to export JK2 turret firing sounds" );
 }
 
+// Local retail media for the classic Outcast HUD. See Raven's CG_RegisterGraphics.
+static void ExportClassicHud( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	static const char *const sources[] = {
+		"gfx/hud/atst_health_frame.tga",
+		"gfx/hud/hudleft.tga",
+		"gfx/hud/hudrightframe.tga",
+		"gfx/hud/hudleft_innerframe.tga",
+		"gfx/hud/hudright_innerframe.tga",
+		"gfx/hud/armor1.tga",
+		"gfx/hud/armor2.tga",
+		"gfx/hud/health.tga",
+		"gfx/hud/health_tic.tga",
+		"gfx/hud/message_off.tga",
+		"gfx/hud/message_on.tga",
+
+		"gfx/hud/static5.jpg",
+		"gfx/hud/static8.jpg",
+		"gfx/hud/static9.jpg",
+		"gfx/hud/saber_stylesfast.jpg",
+		"gfx/hud/saber_stylesmed.jpg",
+		"gfx/hud/saber_stylesstrong.jpg",
+		"gfx/hud/ammo_tick1-l.tga",
+		"gfx/hud/ammo_tick1-r.tga",
+		"gfx/hud/force_tick1.tga",
+		"gfx/hud/ammo_tick2-l.tga",
+		"gfx/hud/ammo_tick2-r.tga",
+		"gfx/hud/force_tick2.tga",
+		"gfx/hud/ammo_tick3-l.tga",
+		"gfx/hud/ammo_tick3-r.tga",
+		"gfx/hud/force_tick3.tga",
+		"gfx/hud/ammo_tick4-l.tga",
+		"gfx/hud/ammo_tick4-r.tga",
+		"gfx/hud/force_tick4.tga",
+		"gfx/hud/ammo_tick5-l.tga",
+		"gfx/hud/ammo_tick5-r.tga",
+		"gfx/hud/force_tick5.tga",
+		"gfx/hud/ammo_tick6-l.tga",
+		"gfx/hud/ammo_tick6-r.tga",
+		"gfx/hud/force_tick6.tga",
+		"gfx/hud/ammo_tick7-l.tga",
+		"gfx/hud/ammo_tick7-r.tga",
+		"gfx/hud/force_tick7.tga",
+		"gfx/2d/numbers/t_zero.tga",
+		"gfx/2d/numbers/t_one.tga",
+		"gfx/2d/numbers/t_two.tga",
+		"gfx/2d/numbers/t_three.tga",
+		"gfx/2d/numbers/t_four.tga",
+		"gfx/2d/numbers/t_five.tga",
+		"gfx/2d/numbers/t_six.tga",
+		"gfx/2d/numbers/t_seven.tga",
+		"gfx/2d/numbers/t_eight.tga",
+		"gfx/2d/numbers/t_nine.tga",
+		"gfx/2d/battery.tga",
+		"gfx/hud/f_icon_heal.tga",
+		"gfx/hud/f_icon_speed.tga",
+		"gfx/hud/f_icon_push.tga",
+		"gfx/hud/f_icon_pull.tga",
+		"gfx/hud/f_icon_telepathy.tga",
+		"gfx/hud/f_icon_grip.tga",
+		"gfx/hud/f_icon_l1.tga",
+	};
+	for ( const char *source : sources ) {
+		idStr output = "textures/jk2/classic/";
+		idStr leaf;
+		idStr( source ).ExtractFileName( leaf );
+		leaf.Replace( "-", "_" );
+		output += leaf;
+		if ( fileSystem->ReadFile( output, NULL ) > 0 ) {
+			continue;
+		}
+		assetReference_t reference;
+		idList<byte>	 bytes;
+		if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 4u * 1024u * 1024u ) ||
+			 !PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Error( "jkxQ3Convert: failed to export classic HUD image %s", source );
+		}
+	}
+}
+
 static void ExportJK2LightAmpGoggles( const char *base ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
@@ -20805,6 +20888,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator_big.md3", "post_generator" );
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator_big_d1.md3", "post_generator_wreck" );
 		ExportGeneratorSparks( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-classic-hud" ) == 0 ) {
+		ExportClassicHud( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-light-amp-goggles" ) == 0 ) {

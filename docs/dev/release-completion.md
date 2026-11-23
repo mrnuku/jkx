@@ -8,6 +8,10 @@ development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX Classic HUD
+
+Outcast now displays its original health, shield, ammunition, Force and saber-style gauges. Adjust HUD Size in Game Options to scale the instruments during play.
+
 ## JKX light amplification goggles, 23 November 2026
 
 Use **G** for electrobinoculars and alternate fire for the disruptor scope. **Page Up** and **Page Down** adjust magnification in either view. Holding alternate fire on scope entry zooms continuously until released.

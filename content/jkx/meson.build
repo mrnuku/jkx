@@ -74,6 +74,8 @@ runtime_data = [
   ['def', 'gonk.def'],
   ['materials', 'charge_light.mtr'],
   ['materials', 'goggles.mtr'],
+  ['materials', 'classic_hud.mtr'],
+  ['def', 'classic_hud.def'],
   ['materials', 'saber.mtr'],
   ['textures/effects', 'saber_filament.tga'],
   ['effects', 'saber_contact.fx'],

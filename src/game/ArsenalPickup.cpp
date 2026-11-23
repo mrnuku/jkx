@@ -78,6 +78,7 @@ bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		player->GetHud( )->SetStateString( "itemtext",
 										   common->GetLocalizedString( spawnArgs.GetString( "inv_name" ) ) );
 		player->GetHud( )->SetStateString( "itemicon", spawnArgs.GetString( "inv_icon" ) );
+		player->GetHud( )->SetStateInt( "pickup_until", gameLocal.time + 3000 );
 		player->GetHud( )->HandleNamedEvent( "itemPickup" );
 	}
 	if ( developer.GetBool( ) ) {
