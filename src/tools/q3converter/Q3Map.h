@@ -263,6 +263,7 @@ struct mapScriptRunner_t {
 	bool				  tripMineStartOn;
 	mapPickupKind_t		 pickupKind;
 	int					  pickupCount;
+	bool				  pickupSuspended;
 	int					  arsenalPickupSlot;
 	bool				  arsenalAmmoOnly;
 	int					  arsenalPickupCount;

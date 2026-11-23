@@ -1,0 +1,75 @@
+lights/jk2/light_amplification
+{
+	ambientLight
+	noShadows
+	lightFalloffImage _white
+	{
+		map _white
+		rgb 0.63
+	}
+}
+lights/jk2/goggles_fog
+{
+	fogLight
+	noPortalFog
+	noShadows
+	lightFalloffImage _noFalloff
+	{
+		map _white
+		red 0.75
+		green 0.4325
+		blue 0.07
+		alpha 900
+	}
+}
+jk2/goggles/window
+{
+	{
+		blend gl_dst_color, gl_src_color
+		map textures/jk2/goggles/lagoggleswindow.jpg
+		scale 3, 2
+		scroll time * 70, time * 45.5
+		vertexColor
+	}
+}
+jk2/goggles/mask
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/goggles/amp_mask.tga
+		vertexColor
+	}
+}
+jk2/optics/binoculars
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/goggles/binmask.tga
+		vertexColor
+	}
+}
+jk2/optics/disruptor
+{
+	{
+		blend gl_dst_color, gl_src_color
+		map textures/jk2/goggles/scanline.jpg
+		scale 1, 10.5
+	}
+	{
+		blend blend
+		clamp
+		map textures/jk2/goggles/cropcircle2.tga
+		vertexColor
+	}
+}
+jk2/optics/insert
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/goggles/cropcircle.tga
+		vertexColor
+	}
+}

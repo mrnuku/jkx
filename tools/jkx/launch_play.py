@@ -5,6 +5,7 @@ import argparse
 import errno
 import hashlib
 import json
+from datetime import datetime
 import os
 from pathlib import Path
 import re
@@ -31,6 +32,7 @@ WRAPPERS = {
     "Start-Menu.cmd": "menu",
     "Start-Menu-Windowed.cmd": "menu --windowed",
     "Start-Kejim-Windowed.cmd": "kejim --windowed",
+    "Start-Kejim-Demo-720p60.cmd": "kejim --record-720p60",
 }
 LEGACY_PROFILES = {"bespin": "bespin-play", "lighting-lab": "lighting-lab-play"}
 CAMPAIGN_ASSET_DIRS = (
@@ -241,6 +243,10 @@ def launch_plan(args: argparse.Namespace) -> dict:
     q4 = require_directory(args.q4)
     require_file(q4 / "q4base/pak001.pk4", q4)
     profile_name = "kejim" if campaign_map or args.mode == "menu" else args.mode
+    if args.record_720p60:
+        if args.mode != "kejim" or args.quicksave or args.profile or args.borderless:
+            raise ValueError("720p60 recording starts fresh in Kejim Post with its own windowed profile")
+        profile_name = "recording"
     if args.mode in LEGACY_PROFILES:
         default_profile = SCRATCH / LEGACY_PROFILES[args.mode]
     else:
@@ -313,6 +319,12 @@ def launch_plan(args: argparse.Namespace) -> dict:
     if args.skip_roqs:
         settings["com_skipLogoVideos"] = 1
         settings["com_skipModVideos"] = 1
+    if args.record_720p60:
+        settings.update(r_borderless=0, r_customWidth=1280, r_customHeight=720,
+                        r_windowWidth=1280, r_windowHeight=720, r_screenFraction=100,
+                        com_maxfps=60, r_swapInterval=0, r_surfaceLights=3, r_untaggedLights=1,
+                        r_subLights=1, com_skipLogoVideos=1, com_skipModVideos=1,
+                        g_autoSkipCinematics=1, com_skipLoadingContinue=1, com_loadingContinueAutoAdvance=1)
     command = [str(client)]
     for key, value in settings.items():
         command.extend(("+set", key, str(value)))
@@ -321,6 +333,8 @@ def launch_plan(args: argparse.Namespace) -> dict:
         command.extend(("+loadGame", save))
     elif map_name:
         command.extend(("+map", map_name))
+    if args.record_720p60:
+        command.extend(("+recordDemo", "kejim_post_" + datetime.now().strftime("%Y%m%d_%H%M%S_%f")))
     return {
         "command": command, "runtime": str(runtime), "module": str(module), "content": str(base_path),
         "profile": str(profile), "cache": str(cache), "game": game, "map": map_name, "quicksave": save,
@@ -425,6 +439,8 @@ def main() -> None:
     display.add_argument("--windowed", action="store_true", help="use a bordered 1080p window")
     display.add_argument("--borderless", action="store_true", help="use a borderless desktop-sized window (default)")
     parser.add_argument("--skip-roqs", action="store_true", help="skip video clips and keep in-engine cinematics")
+    parser.add_argument("--record-720p60", action="store_true",
+                        help="record Kejim Post at 720p with a 60 FPS cap, all light groups and no cinematics")
     parser.add_argument("--volume", type=int, default=25, choices=range(101), metavar="0â€“100")
     args = parser.parse_args()
     if args.overwrite_wrappers and args.generate_wrappers is None:

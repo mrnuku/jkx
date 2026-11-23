@@ -8,6 +8,12 @@ development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX light amplification goggles, 23 November 2026
+
+Use **G** for electrobinoculars and alternate fire for the disruptor scope. **Page Up** and **Page Down** adjust magnification in either view. Holding alternate fire on scope entry zooms continuously until released.
+
+Press **N** after collecting the goggles to see dark rooms in amber. They use the same batteries as other JK2 equipment. Kejim Base now places its suspended pair at the retail pickup position.
+
 ## JKX campaign transition, 22 November 2026
 
 Finishing Kejim Post now carries Kyle into Kejim Base when the campaign is

@@ -2665,6 +2665,7 @@ Release any resources used by the player.
 ==============
 */
 idPlayer::~idPlayer() {
+	playerView.FreeGogglesLight( );
 	FreeJK2ForceLightning( );
 	FreeVRBody();
 	if ( vrBodyRest != NULL ) {
@@ -12348,6 +12349,7 @@ Called every tic for each player
 ==============
 */
 void idPlayer::Think( void ) {
+	playerView.UpdateGogglesBattery( );
 	renderEntity_t *headRenderEnt;
  
 	if ( talkingNPC ) {
@@ -12472,10 +12474,28 @@ void idPlayer::Think( void ) {
 
 	// Disruptor zoom is toggled independently of its primary charge button.
 	const bool disruptorZoom = IsJK2ForceWorld( ) && weapon != NULL && weapon->spawnArgs.GetBool( "disruptor" );
+	const bool binoculars	 = spawnArgs.GetBool( "binoculars_active" );
+	if ( binoculars ) {
+		const int input = usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM );
+		if ( input != 0 && spawnArgs.GetInt( "battery_charge", "2500" ) > 0 ) {
+			const float delta = MS2SEC( gameLocal.msec ) * ( input == BUTTON_ATTACK ? -50.0f : 50.0f );
+			spawnArgs.SetFloat( "optics_fov",
+								idMath::ClampFloat( 3.0f, DefaultFov( ), spawnArgs.GetFloat( "optics_fov" ) + delta ) );
+		}
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	}
 	if ( disruptorZoom && ( usercmd.buttons & BUTTON_ZOOM ) != 0 && ( oldButtons & BUTTON_ZOOM ) == 0 ) {
 		spawnArgs.SetBool( "disruptor_zoom", !spawnArgs.GetBool( "disruptor_zoom" ) );
+		spawnArgs.SetFloat( "optics_fov", Min( 80.0f, DefaultFov( ) ) );
+		spawnArgs.SetBool( "goggles_active", false );
 	}
-	if ( !disruptorZoom || health <= 0 || gameLocal.inCinematic || GuiActive( ) ) {
+	if ( disruptorZoom && spawnArgs.GetBool( "disruptor_zoom" ) && ( usercmd.buttons & BUTTON_ZOOM ) != 0 ) {
+		const float fov = spawnArgs.GetFloat( "optics_fov" ) - 75.0f * MS2SEC( gameLocal.msec );
+		spawnArgs.SetFloat( "optics_fov", Max( 3.0f, fov ) );
+	}
+	if ( !disruptorZoom || binoculars || health <= 0 || gameLocal.inCinematic || GuiActive( ) ||
+		 GetPrivateCameraView( ) != NULL || gameLocal.GetCamera( ) != NULL || IsInVehicle( ) ||
+		 currentWeapon != idealWeapon ) {
 		spawnArgs.SetBool( "disruptor_zoom", false );
 	}
 	const bool requestedZoom =
@@ -13885,6 +13905,14 @@ float idPlayer::CalcFov( bool honorZoom ) {
 
 	if ( influenceFov ) {
 		return influenceFov;
+	}
+
+	if ( honorZoom &&
+		 ( spawnArgs.GetBool( "binoculars_active" ) || ( zoomed && spawnArgs.GetBool( "disruptor_zoom" ) ) ) ) {
+		if ( spawnArgs.GetBool( "binoculars_active" ) && spawnArgs.GetInt( "battery_charge", "2500" ) <= 0 ) {
+			return DefaultFov( );
+		}
+		return spawnArgs.GetFloat( "optics_fov", "40" );
 	}
 
 	if ( vehicleController.IsDriving() ) {
@@ -15799,7 +15827,8 @@ void idPlayer::CalculateRenderView( void ) {
 // RAVEN END
 				SmoothenRenderView( false );
 				altViewKind = PRESENTATION_ALT_VIEW_THIRD_PERSON_VEHICLE;
-			} else if ( pm_thirdPerson.GetBool( ) ) {
+			} else if ( pm_thirdPerson.GetBool( ) && !spawnArgs.GetBool( "goggles_active" ) &&
+						!spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "disruptor_zoom" ) ) {
 				OffsetThirdPersonView( pm_thirdPersonAngle.GetFloat(), pm_thirdPersonRange.GetFloat(), pm_thirdPersonHeight.GetFloat(), pm_thirdPersonClip.GetBool() );
 				SmoothenRenderView( false );
 				altViewKind = PRESENTATION_ALT_VIEW_THIRD_PERSON;
@@ -18490,7 +18519,7 @@ idPlayer::CanShowWeaponViewmodel
 ===============
 */
 bool idPlayer::CanShowWeaponViewmodel( void ) const {
-	return showWeaponViewModel &&
+	return showWeaponViewModel && !spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "disruptor_zoom" ) &&
 		   !( IsJK2ForceWorld( ) && weapon != NULL && weapon->spawnArgs.GetBool( "saber_native_presentation" ) );
 }
 

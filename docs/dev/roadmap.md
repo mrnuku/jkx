@@ -10966,3 +10966,18 @@ matched their previous values and occurred once each. The presentation check
 also exposed an early return ahead of script-thread dispatch instrumentation.
 Its probe now covers that return, and the SP/MP comparison checks the shared
 effect code and the SP-only charge placement separately.
+
+JKX-05 equipment check, 23 November 2026. Kejim Base's suspended light
+amplification goggles retain their retail height and use the N binding. The
+Kejim Post mouse-droid room comparison used a fixed view in both engines.
+In the central crate crop, mean display luma (0–255) went from 1.3 to 109.8
+in OpenJK2 and from 7.3 to 112.5 in JKX. This qualifies the gain at that
+view. Neutral diffuse amplification and separate native fog reproduce the brown
+near wall and amber distance haze. Near/far RGB averages were (90,66,41) and
+(187,109,18) in OpenJK2, and (81,62,44) and (188,110,22) in JKX. The goggles
+fog does not cull portals.
+
+JKX-05 optics check. In a 1920x1080 Kejim Post run, Page Up and Page Down
+changed binocular horizontal FOV from 51.8 to 26.5 degrees and back. The
+disruptor scope accepted the same controls, fired a charged shot and restored
+the normal 92.3-degree view on exit.

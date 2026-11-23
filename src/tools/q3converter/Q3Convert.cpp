@@ -3602,7 +3602,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		if ( goggles ) {
 			constexpr int skillFlags = 256 | 512 | 1024;
-			if ( !hasRunnerOrigin || ( int( flags ) & ~skillFlags ) != 0 ||
+			constexpr int suspended	 = 1;
+			runner.pickupSuspended	 = ( int( flags ) & suspended ) != 0;
+			if ( !hasRunnerOrigin || ( int( flags ) & ~( skillFlags | suspended ) ) != 0 ||
 				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ||
 				 fileSystem->ReadFile( "def/light_amp_goggles.def", NULL ) <= 0 ) {
 				common->Warning( "jkxQ3Convert: deferred JK2 light amp goggles %d (source fields or missing bundle)",
@@ -18228,6 +18230,28 @@ static void ExportJK2TurretAudio( const char *base ) {
 }
 
 static void ExportJK2LightAmpGoggles( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	const char *const optics[] = { "lagoggleswindow.jpg", "amp_mask.tga",	"binmask.tga",
+								   "cropcircle2.tga",	  "cropcircle.tga", "scanline.jpg" };
+	for ( const char *image : optics ) {
+		const idStr output = idStr( "textures/jk2/goggles/" ) + image;
+		if ( fileSystem->ReadFile( output, NULL ) >= 0 ) {
+			continue;
+		}
+		assetReference_t reference;
+		idList<byte>	 bytes;
+		const char		*directory = idStr::Icmp( image, "scanline.jpg" ) == 0 ? "gfx/misc/" : "gfx/2d/";
+		if ( !assets.Find( idStr( directory ) + image, reference ) ||
+			 !assets.Read( reference, bytes, 4u * 1024u * 1024u ) ||
+			 !PublishGeneratedFile( output, bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "jkxQ3Convert: failed to export light amp optics %s", image );
+			return;
+		}
+	}
+
 	const idStr descriptor = "def/light_amp_goggles.def";
 	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 ) {
 		return;

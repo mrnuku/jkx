@@ -9,6 +9,7 @@
 #include "Game_local.h"
 #include "gamesys/RetainedViewEffects.inl"
 #include "gamesys/Subtitles.inl"
+#include "gamesys/LightAmpGoggles.inl"
 #include "awakening/M01Feedback.inl"
 
 #if defined(_XENON) && (defined(_PROFILE) || defined(_DEBUG))
@@ -681,7 +682,8 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		//}
 		//gameRenderWorld->RenderScene( view );
 
-		gameLocal.RenderScene(view, gameRenderWorld, gameLocal.GetPortalSky(), renderFlags);
+PresentGoggles( *view );
+gameLocal.RenderScene( view, gameRenderWorld, gameLocal.GetPortalSky( ), renderFlags );
 // jmarshall end
 	}
 
@@ -766,6 +768,8 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	if ( hud != NULL ) {
 		player->DrawReticle( *view );
 	}
+
+	DrawGoggles( );
 
 	// Dialogue subtitles sit above the HUD and below debug post-process tests.
 	DrawSubtitles();

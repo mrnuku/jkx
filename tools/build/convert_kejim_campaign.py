@@ -465,6 +465,8 @@ def export_assets(run, game: Path, retail: Path) -> None:
             require_file(game / relative)
             if name in ADDITIONAL_OUTPUTS:
                 require_file(game / ADDITIONAL_OUTPUTS[name])
+    for optic in ("lagoggleswindow.jpg", "amp_mask.tga", "binmask.tga", "cropcircle2.tga", "cropcircle.tga", "scanline.jpg"):
+        require_file(game / "textures/jk2/goggles" / optic)
     opening_movies = ("jk0101", "jk0101_sw")
     movie_arguments = []
     for stem in opening_movies:
