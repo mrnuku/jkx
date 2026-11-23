@@ -7,6 +7,7 @@
 
 
 #include "Game_local.h"
+#include "ArsenalPickupPolicy.h"
 #include "weapon/WeaponFire.h"
 #include "weapon/WeaponPresentation.h"
 
@@ -3494,11 +3495,11 @@ const char *rvWeapon::ReserveKey( int &maximum ) const {
 	maximum = 0;
 	if ( owner != NULL && idPlayer::UsesJK2MovementBounds( ) ) {
 		if ( spawnArgs.GetBool( "tripmine_ammo" ) ) {
-			maximum = 10;
+			maximum = TRIPMINE_AMMO_MAX;
 			return "ammo_tripmine";
 		}
 		if ( spawnArgs.GetBool( "detpack_ammo" ) ) {
-			maximum = 10;
+			maximum = DETPACK_AMMO_MAX;
 			return "ammo_detpack";
 		}
 	}

@@ -3,6 +3,11 @@
 #ifndef __GAME_ARSENAL_PICKUP_POLICY_H__
 #define __GAME_ARSENAL_PICKUP_POLICY_H__
 
+// Outcast ext_data/weapons.dat ammo capacities.
+constexpr int ROCKET_AMMO_MAX	= 10;
+constexpr int TRIPMINE_AMMO_MAX = 5;
+constexpr int DETPACK_AMMO_MAX	= 5;
+
 struct arsenalPickupPolicy_t {
 	int			slot;
 	const char *weapon;
@@ -11,12 +16,16 @@ struct arsenalPickupPolicy_t {
 };
 
 inline const arsenalPickupPolicy_t *ArsenalPickupPolicy( int slot ) {
-	static const arsenalPickupPolicy_t policies[] = {
-		{ 3, "weapon_disruptor", "ammo_powercell", 300 },	{ 4, "weapon_bowcaster", "ammo_powercell", 300 },
-		{ 5, "weapon_repeater", "ammo_metal_bolts", 400 },	{ 6, "weapon_demp2", "ammo_powercell", 300 },
-		{ 7, "weapon_flechette", "ammo_metal_bolts", 400 }, { 8, "weapon_rocket", "", 25 },
-		{ 9, "weapon_thermal", "ammo_thermal", 10 },		{ 10, "weapon_tripmine", "ammo_tripmine", 10 },
-		{ 11, "weapon_detpack", "ammo_detpack", 10 },		{ 12, "weapon_baton", "", 0 } };
+	static const arsenalPickupPolicy_t policies[] = { { 3, "weapon_disruptor", "ammo_powercell", 300 },
+													  { 4, "weapon_bowcaster", "ammo_powercell", 300 },
+													  { 5, "weapon_repeater", "ammo_metal_bolts", 400 },
+													  { 6, "weapon_demp2", "ammo_powercell", 300 },
+													  { 7, "weapon_flechette", "ammo_metal_bolts", 400 },
+													  { 8, "weapon_rocket", "", ROCKET_AMMO_MAX },
+													  { 9, "weapon_thermal", "ammo_thermal", 10 },
+													  { 10, "weapon_tripmine", "ammo_tripmine", TRIPMINE_AMMO_MAX },
+													  { 11, "weapon_detpack", "ammo_detpack", DETPACK_AMMO_MAX },
+													  { 12, "weapon_baton", "", 0 } };
 	return slot >= 3 && slot <= 12 ? &policies[ slot - 3 ] : NULL;
 }
 
