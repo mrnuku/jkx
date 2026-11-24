@@ -1,0 +1,97 @@
+"""Publish a converted Pit duelist and its animation library into the existing JKX runtime."""
+
+import argparse
+from pathlib import Path
+import re
+
+from stage_jkx_runtime import stage
+
+
+def publish(root, actor):
+    scratch = root / ".tmp/jkx/converter-scratch"
+    source = scratch / "jkx"
+    runtime = root / ".install/jkx"
+    definition = Path("def", actor + ".def")
+    models = Path("models/jk2")
+    binding = models / (actor + ".q3anims")
+    files = {definition, binding, models / (actor + ".md5mesh")}
+    files.update(models / f"{actor}_{clip}.md5anim" for clip in ("idle", "walk", "run", "pain", "death"))
+    library = Path((source / binding).read_text().strip().strip('"'))
+    if library.parent.parent != models / "anims" or library.name != "clips":
+        raise ValueError(f"Unexpected animation library: {library}")
+    files.add(library)
+    for clip in re.findall(r'^clip "[^"]+" "([^"]+)"', (source / library).read_text(), re.MULTILINE):
+        path = Path(clip)
+        if path.parent != library.parent:
+            raise ValueError(f"Unexpected animation path: {path}")
+        if not (runtime / path).exists() or (source / path).exists():
+            files.add(path)
+    materials = list((source / "materials/jk2").glob(actor + "_skin_*.mtr"))
+    if not materials:
+        raise ValueError(f"Missing skin materials for {actor}")
+    for material in materials:
+        files.add(material.relative_to(source))
+        textures = source / "textures/jk2" / material.stem
+        files.update(path.relative_to(source) for path in textures.rglob("*") if path.is_file())
+    entries = [(str((source / path).resolve(strict=True)), path.as_posix()) for path in sorted(files)]
+    changed = stage(runtime, scratch / f"{actor}-stage.json", entries)
+    print(f"{actor}: {len(changed)} changed runtime files")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("actors", choices=("reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser"), nargs="+")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--refresh-definitions", action="store_true", help="re-read retail actor settings using existing converted skeletons")
+    mode.add_argument("--export", action="store_true", help="generate missing actor bundles from the retail PK3s")
+    parser.add_argument("--retail", type=Path, help="Outcast GameData/base")
+    parser.add_argument("--q4", type=Path, help="Quake 4 installation")
+    parser.add_argument("--build-navigation", action="store_true", help="build Pit navigation for the larger Desann hull")
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[2]
+    if args.refresh_definitions or args.export:
+        if not args.q4 or not args.retail:
+            parser.error("definition refresh requires --retail and --q4")
+        from convert_kejim_campaign import native_run
+
+        runtime = root / ".install"
+        scratch = root / ".tmp/jkx/converter-scratch"
+        label = "duelist-definitions"
+        (scratch / f"{label}-process.log").unlink(missing_ok=True)
+        (scratch / "jkx/logs" / f"{label}.log").unlink(missing_ok=True)
+        commands = []
+        for actor in args.actors:
+            commands.extend(("+jkxQ3Convert", "jk2-" + actor, str(args.retail.resolve(strict=True))))
+            if args.refresh_definitions:
+                commands.append("--definition-only")
+        receipt = native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True), scratch,
+                             root / ".tmp/jkx/runtime-cache", label, commands, 120)
+        for actor in args.actors:
+            if f"jkxQ3Convert: exported {actor} " not in receipt:
+                raise RuntimeError(f"Definition refresh failed for {actor}; see {label}.log")
+    for actor in args.actors:
+        publish(root, actor)
+    if args.build_navigation:
+        if not args.q4:
+            parser.error("navigation compilation requires --q4")
+        from convert_kejim_campaign import native_run
+
+        runtime = root / ".install"
+        scratch = root / ".tmp/jkx/converter-scratch"
+        label = "pit-duelist-navigation"
+        local_map = scratch / "jkx/maps/jk2/pit.map"
+        if local_map.exists() and local_map.read_bytes() != (runtime / "jkx/maps/jk2/pit.map").read_bytes():
+            raise RuntimeError("Pit compiler input differs from the playable map")
+        (scratch / f"{label}-process.log").unlink(missing_ok=True)
+        (scratch / "jkx/logs" / f"{label}.log").unlink(missing_ok=True)
+        receipt = native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True), scratch,
+                             root / ".tmp/jkx/runtime-cache", label,
+                             ["+runAAS", "-type", "aas48", "-playerFlood", "jk2/pit"], 180)
+        relative = "maps/jk2/pit.aas48"
+        output = runtime / "jkx" / relative
+        if f"writing {output}".casefold() not in receipt.casefold():
+            raise RuntimeError("Compiler did not publish the requested Pit navigation file")
+        text = output.read_text()
+        baseline = (runtime / "jkx/maps/jk2/pit.aas32").read_text()
+        if text.splitlines()[2] != baseline.splitlines()[2] or not re.search(r"^areas [1-9]\d+ \{", text, re.M):
+            raise RuntimeError("Pit AAS48 is empty or belongs to a different map")

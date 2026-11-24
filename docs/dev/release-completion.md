@@ -6768,6 +6768,9 @@ Impact marks glow hot, cool into dark scorch marks, and then fade away.
 A fully charged Bryar shot throws twice as many sparks on impact.
 Saber hits on characters and props scatter long sparks and small embers.
 The first-person stun baton shows its moving strike parts and electric field.
+Saber duelists can pursue each other across Pit's raised walkways and launch
+forward into a flip stab or slash. Luke and Tavion can retreat between attacks.
+
 The standalone JK2 Pit arena now hosts Tavion with her red saber and retail
 level-five strike animations. The local staged launcher is `Start-Pit.cmd`.
 Converted Luke can fight Tavion in Pit with his green saber and three regular

@@ -11001,3 +11001,8 @@ map health overrides, two-way saber damage and five matched input intervals.
 The [source comparison and measurements](jkx-sp-parity.md#november-24-implementation-and-measured-results)
 track remaining melee, evasion and ranged NPC behavior differences. Whole-game
 behavior parity remains open.
+
+JKX-05 Pit saber qualification now includes three medium-difficulty spectator
+bouts from each of four Luke placements per engine. Track both ledge
+re-engagement cases, spacing, actor-specific movement, and remaining damage
+and lock differences in the [Pit pursuit evidence](jkx-sp-parity.md#pit-pursuit-and-npc-duel-spacing).

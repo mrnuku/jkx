@@ -949,11 +949,7 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	if ( overhead.fraction < 1.0f ) {
 		return NULL;
 	}
-	velocity   = forward * 150.0f;
-	velocity.z = idMath::ClampFloat( 50.0f, 400.0f,
-									 ( 250.0f / 64.0f ) * ( targetBounds[ 1 ].z - targetBounds[ 0 ].z ) +
-										 1.5f * ( target->GetPhysics( )->GetOrigin( ).z - physics->GetOrigin( ).z ) );
-	return gameLocal.random.RandomInt( 2 ) == 0 ? "BOTH_JUMPFLIPSTABDOWN" : "BOTH_JUMPFLIPSLASHDOWN1";
+	return jkx::FlipOverAttack( *owner, *target, forward, velocity );
 }
 
 bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int rank ) {
@@ -1018,6 +1014,12 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 				}
 			}
 			if ( swing.IsActive( ) ) {
+				const bool flip =
+					phase == PHASE_SPECIAL && ( idStr::Icmp( pose->AnimName( ), "BOTH_JUMPFLIPSTABDOWN" ) == 0 ||
+												idStr::Icmp( pose->AnimName( ), "BOTH_JUMPFLIPSLASHDOWN1" ) == 0 );
+				if ( flip && !jkx::FlipDamageWindow( gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) ) ) {
+					return SRESULT_WAIT;
+				}
 				idVec3	base;
 				idVec3	tip;
 				trace_t solid;

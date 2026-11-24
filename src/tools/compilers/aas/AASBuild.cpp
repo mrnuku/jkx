@@ -1086,6 +1086,25 @@ bool RunAASForMap( const idStr &mapName, const idCmdArgs *optionArgs ) {
 
 	idList<idStr> types;
 	AAS_CollectTypes( *dict, types );
+	if ( optionArgs ) {
+		for ( int i = 1; i < optionArgs->Argc( ) - 1; ++i ) {
+			if ( idStr::Icmp( optionArgs->Argv( i ), "-type" ) != 0 ) {
+				continue;
+			}
+			if ( i + 1 >= optionArgs->Argc( ) - 1 ) {
+				common->Warning( "runAAS -type requires a registered AAS type" );
+				return false;
+			}
+			const idStr requested = optionArgs->Argv( i + 1 );
+			if ( types.FindIndex( requested ) < 0 ) {
+				common->Warning( "Unknown AAS type '%s'", requested.c_str( ) );
+				return false;
+			}
+			types.Clear( );
+			types.Append( requested );
+			break;
+		}
+	}
 	for ( int typeIndex = 0; typeIndex < types.Num( ); ++typeIndex ) {
 		const idStr	 &type		   = types[ typeIndex ];
 		const idDict *settingsDict = AAS_GetSettingsDict( type );
@@ -1128,11 +1147,12 @@ RunAAS_f
 void RunAAS_f( const idCmdArgs &args ) {
 	if ( args.Argc() <= 1 ) {
 		common->Printf( "runAAS [options] <mapfile>\n"
-					"options:\n"
-					"  -usePatches        = use bezier patches for collision detection.\n"
-					"  -writeBrushMap     = write a brush map with the AAS geometry.\n"
-					"  -playerFlood       = use player spawn points as valid AAS positions.\n"
-					"  -noOptimize        = do not optimize the resulting AAS file.\n" );
+						"options:\n"
+						"  -type <name>       = compile only this registered navigation hull.\n"
+						"  -usePatches        = use bezier patches for collision detection.\n"
+						"  -writeBrushMap     = write a brush map with the AAS geometry.\n"
+						"  -playerFlood       = use player spawn points as valid AAS positions.\n"
+						"  -noOptimize        = do not optimize the resulting AAS file.\n" );
 		return;
 	}
 

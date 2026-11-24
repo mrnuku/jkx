@@ -114,6 +114,11 @@ inline float SaberBladeLengthAt( float initial, bool extending, int elapsed, int
 	return initial > delta ? initial - delta : 0.0f;
 }
 
+// PM_PowerLevelForSaberAnim excludes the first and last 300 ms of both flips.
+inline bool FlipDamageWindow( int now, int start, int end ) {
+	return now - start >= 300 && end - now > 300;
+}
+
 inline bool SaberDamageWindow( int elapsed, int duration ) {
 	return duration > 0 && duration <= SABER_MAX_SWING_MSEC && elapsed >= 0 && elapsed <= duration &&
 		   elapsed * 20 >= duration * 3 && elapsed * 20 <= duration * 17;
