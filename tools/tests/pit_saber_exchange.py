@@ -97,6 +97,29 @@ def report_jedi_decisions(trace):
           f"controller rejected {(requests & rejected).total()}, without an outcome {unaccounted.total()}")
     if unaccounted:
         raise RuntimeError(f"Missing playback outcome for {next(iter(unaccounted))}")
+    # Read the actual launch, pose, and native physics samples from each wall evasion.
+    for m in re.finditer(r"^DUEL_WALL t=(\d+) actor=(\w+) clip=(\w+) legsOnly=([01]) fraction=([\d.]+) "
+                         r"side=(-?[\d.]+) velocity=(.*)$", trace, re.M):
+        stamp, actor, clip, legs_only, fraction, side, velocity = m.groups()
+        vx, vy, vz = map(float, velocity.split())
+        if not (0 <= float(fraction) <= 1 and abs(math.hypot(vx, vy) - 150) < 0.03 and
+                abs(vz - 590 / 2.25) < 0.02):
+            raise RuntimeError(f"Incorrect wall flip launch: {m[0]}")
+        pose = re.search(rf"^SABER_POSE t={stamp} actor={actor} .*?torso=(\w+) .*?legs=(\w+)", trace[m.end():], re.M)
+        if not pose or pose[2] != clip or (legs_only == "0" and pose[1] != clip):
+            raise RuntimeError(f"{actor} did not bind the requested {clip} channels at {stamp}")
+        first = re.search(rf"^DUEL_SLOW_FALL t=(\d+) actor={actor} z=([\d.-]+) vz=([\d.-]+) "
+                          rf"ground=([01]) gravity=([\d.-]+)", trace[m.end():], re.M)
+        if not first:
+            raise RuntimeError(f"Missing physics sample after {actor}'s wall flip at {stamp}")
+        tick = int(first[1]) - int(stamp)
+        if not 0 < tick <= 100:
+            raise RuntimeError(f"Missing next movement tick after {actor}'s wall flip at {stamp}")
+        predicted_vz = vz + float(first[5]) * tick / 1000
+        if first[4] == "0" and float(first[3]) > 0 and abs(float(first[3]) - predicted_vz) > 0.1:
+            raise RuntimeError(f"Incorrect airborne velocity after {actor}'s wall flip at {stamp}")
+        print(f"Wall flip: {actor} {clip} at {stamp} ms, probe fraction {fraction}, "
+              f"{'legs only' if legs_only == '1' else 'full body'}, velocity {velocity}")
     for kind in ("pursuit", "evasion"):
         decisions = re.findall(rf"DUEL_JUMP t=\d+ actor=\S+ request={kind} charge=\d+ safe=([01])", trace)
         print(f"{kind.capitalize()} jump clearance: {decisions.count('1')} accepted, {decisions.count('0')} rejected")

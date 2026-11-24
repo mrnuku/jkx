@@ -13,6 +13,7 @@ enum class jediDefense_t {
 	JUMP,
 	JUMP_PARRY,
 	FORCE_JUMP,
+	OTHER,
 	CARTWHEEL,
 	DODGE
 };
@@ -37,6 +38,7 @@ inline int JediParryDelay( Random &random, int skill, jediRank_t rank, bool tavi
 	switch ( defense ) {
 		case jediDefense_t::DUCK:
 		case jediDefense_t::DUCK_PARRY:
+		case jediDefense_t::OTHER:
 		case jediDefense_t::FORCE_JUMP:
 			return delay + 100;
 		case jediDefense_t::JUMP:
@@ -174,6 +176,13 @@ template<class Random> inline int JediLowJump( Random &random, jediRank_t rank, 
 		return 320;
 	}
 	return 225;
+}
+
+// Jedi_CheckFlipEvasions tests the signed 128-unit side probe. The
+// original left and right distance tests are intentionally asymmetric.
+inline bool JediCanPushOffWall( bool botClip, bool nonBrush, float facing, float forwardSpeed,
+								float signedSideDistance ) {
+	return !botClip && ( nonBrush || facing > 0.7f ) && forwardSpeed < 200.0f && signedSideDistance <= 32.0f;
 }
 
 // Jedi_SaberBlockGo rolls Tavion's butterfly before Jedi_CheckFlipEvasions.
