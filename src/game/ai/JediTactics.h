@@ -192,9 +192,40 @@ template<class Random> inline int JediLowJump( Random &random, jediRank_t rank, 
 
 // Jedi_CheckFlipEvasions tests the signed 128-unit side probe. The
 // original left and right distance tests are intentionally asymmetric.
-inline bool JediCanPushOffWall( bool botClip, bool nonBrush, float facing, float forwardSpeed,
-								float signedSideDistance ) {
-	return !botClip && ( nonBrush || facing > 0.7f ) && forwardSpeed < 200.0f && signedSideDistance <= 32.0f;
+inline bool JediCanUseWall( bool botClip, bool nonBrush, float facing, float forwardSpeed ) {
+	return !botClip && ( nonBrush || facing > 0.7f ) && forwardSpeed < 200.0f;
+}
+
+inline bool JediWallFlipWindow( int elapsed, int remaining ) {
+	return elapsed > 400 && remaining > 400;
+}
+
+enum class jediWallMove_t {
+	NONE,
+	FLIP,
+	RUN_LEFT,
+	RUN_RIGHT
+};
+
+inline jediWallMove_t JediWallMove( float probe, float fraction, float oppositeFraction, float forwardSpeed ) {
+	float		side	 = probe;
+	const float opposite = -probe * oppositeFraction;
+	if ( probe * fraction <= 32.0f ) {
+		if ( oppositeFraction >= 1.0f ) {
+			return jediWallMove_t::FLIP;
+		}
+		if ( forwardSpeed < 0.0f ) {
+			return jediWallMove_t::NONE;
+		}
+		if ( opposite <= 32.0f && opposite < probe ) {
+			side = -probe;
+		}
+	} else if ( opposite <= 32.0f ) {
+		side = -probe;
+	} else {
+		return jediWallMove_t::NONE;
+	}
+	return side < 0.0f ? jediWallMove_t::RUN_LEFT : jediWallMove_t::RUN_RIGHT;
 }
 
 // Jedi_SaberBlockGo rolls Tavion's butterfly before Jedi_CheckFlipEvasions.
