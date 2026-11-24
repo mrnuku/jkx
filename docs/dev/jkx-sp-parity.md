@@ -1273,3 +1273,78 @@ individual run/cinematic behaviors were not separately qualified in this check.
 Release module and client builds pass; native RBSP fixtures pass. Fresh clangd
 checks have no errors (AI.cpp retains existing unrelated warnings). Runtime is
 closed and the changes remain uncommitted and unstaged.
+
+## Held saber move controller and Pit playback
+
+The input paths are the human player's `usercmd` and the Jedi NPC's combat decisions. The controlled model supplies its animator and hilt attachment. Raven's Outcast SP `bg_panimate.cpp` supplies the move rows and quadrant transitions. `bg_pmove.cpp` supplies the weapon decision-order reference. The table check compares every field, including animation, blend, blocking and successors, against the local OpenJK2 checkout.
+
+| Staged check | Result |
+| --- | --- |
+| Retail data and converted bindings | 118 complete rows and 64 transitions match. All 420 distinct style-resolved clips exist on each of eight supported presentation libraries. |
+| Player input | All seven medium-style directional cuts advanced through multiple rendered torso frames. Separate authored-start runs exercised player styles 1, 2 and 3. |
+| Same move on different actors | Five medium cuts occurred on all three wielders (player, Luke and Tavion) in the final run, and seven in the preceding run in the normalized-style fixture. Each had the same duration on all three wielders and moving world-space blade tips. The diagonal `BOTH_A2_TL_BR` ran for 360 ms on each. Ordinary bouts kept each NPC's authored styles. |
+| Mid-cut save | A player overhead cut saved at frame 4 resumed at frame 5. Move ID, both channel frames, start/end times (12864/13064 ms) and both blade endpoints matched the uninterrupted timeline at the first resumed tick. |
+| NPC restore and scripted hold | Luke and Tavion each resumed a recoil with the same torso, legs and blade endpoints on the first tick as in uninterrupted playback. Luke yielded to a scripted stand for the sampled 400 ms. |
+| Genuine and missed contact | The native sweep fixture accepts a crossing or in-tolerance pass and rejects a near miss. Pit actor hits reduced health in both player/NPC directions. Actual blade parries, recoil, broken guard and Tavion's flip slash occurred in the NPC traces. |
+| Bridge | 34 ordinary cuts reached their end before the next request, 14 were replaced early following a clash. 680 committed torso samples matched the requested cut and 71 full-body spin samples matched on both channels. |
+| Walkway | 44 ordinary cuts reached their end before the next request, 12 were replaced early following a clash. 679 committed torso samples matched the requested cut and 50 full-body spin samples matched on both channels. |
+
+An additional E-11 fixture fired a real bolt at the standing player. The projectile logged a deflection and the player animator sampled the expected upper reflection clip. Luke's authored hold also takes ownership from aerial saber specials.
+
+The instrumented OpenJK2 module sampled both Ghoul2 channels, fractional frames, clip ranges, playback rate, requested move blend and physical blade endpoints. The bridge trace contains 132 Luke and 177 Tavion AI ticks. On the walkway it contains 754 and 796 respectively. Selected same-clip comparisons are below. Frames are one-based within the clip. Blade turn is the angle between the two observed hilt-to-tip directions. It includes body motion and timing differences between the independently simulated fights.
+
+| Pit placement, actor and move | Frames | OpenJK2 elapsed / turn | JKX elapsed / turn |
+| --- | --- | --- | --- |
+| Bridge, Luke, `BOTH_A1_TR_BL` | 1–5 | 150 ms / 139°, 200 ms / 154° | 208 ms / 158° |
+| Bridge, Tavion, `BOTH_A5_T__B_` | 2–9 | 250 ms / 133–140° | 224 ms / 136° |
+| Walkway, Luke, `BOTH_A3__L__R` | 2–12 | 350 ms / 161° | 320 ms / 162° |
+| Walkway, Tavion, `BOTH_A5_BR_TL` | 2–11 | 300 ms / 117° | 288 ms / 93–114° |
+| Authored start, player, `BOTH_A2__L__R` | 1–15 | 250 ms / 157° | 288 ms / 126° |
+| Authored start, Tavion, `BOTH_A5_T__B_` | 1–10 | 250 ms / 134° | 304 ms / 136° |
+
+The medium-style authored-start run used nine movement and attack intervals. Tavion acquired the player in OpenJK2 and made a right cartwheel. The player's observed left-to-right cut still differs in timing and blade turn. Sampling cadence, facing, locomotion and blend history differ between the runs. These measurements establish a remaining discrepancy without attributing it to one cause.
+
+Both staged JKX and muted OpenJK2 fights ended in Luke's death. Reference death timestamps were 21800 and 86650 ms. Each row above counts only the observed bout. A clash associates a logged event with the subsequent replacement. Counts exclude an unfinished attack at death.
+
+Reproduce with `tools/tests/saber_move_data.py`, `tools/tests/saber_move_restore.py --q4 <retail-Q4>`, the native saber sweep fixture, and `tools/tests/pit_saber_exchange.py --battle bridge` or `--battle walkway` with the installed paths. The latter reports each ordinary cut replaced before its expected end and fails on an unexplained replacement or a wrong sampled torso. The native trace includes game time, actual torso and leg frames and blade endpoints. The sibling OpenJK2 trace records AI decisions and physical pose samples. Pass the instrumented module to collect and compare them. Per-frame cross-engine blend weights and actor-local blade trajectories, all special and guard successors under identical inputs, and restoring after a damaging hit on the same victim remain unqualified. Paired locks and per-victim contact-depth damage are separate parity work.
+
+<details>
+<summary>Early replacements in both native bouts (game milliseconds)</summary>
+
+Bridge
+
+```text
+tavion BOTH_A5_T__B_ -> BOTH_B5_T____: expected end 2974, replaced 2864, event JKX_SABER_PARRY
+tavion BOTH_A5_BR_TL -> BOTH_B5_BR___: expected end 7903, replaced 7760, event JKX_SABER_PARRY
+tavion BOTH_A5_BR_TL -> BOTH_B5_BR___: expected end 9903, replaced 9600, event JKX_SABER_PARRY
+tavion BOTH_A5_BL_TR -> BOTH_B5_BL___: expected end 12347, replaced 12176, event JKX_SABER_PARRY
+luke BOTH_A2__R__L -> BOTH_B2__R___: expected end 12780, replaced 12592, event JKX_SABER_PARRY
+tavion BOTH_A5_BR_TL -> BOTH_B5_BR___: expected end 15215, replaced 14976, event JKX_SABER_PARRY
+luke BOTH_A1_T__B_ -> BOTH_B1_T____: expected end 15530, replaced 15392, event JKX_SABER_PARRY
+tavion BOTH_A5_T__B_ -> BOTH_B5_T____: expected end 15790, replaced 15648, event JKX_SABER_PARRY
+luke BOTH_A2_TR_BL -> BOTH_B2_TR___: expected end 16296, replaced 16080, event JKX_SABER_PARRY
+tavion BOTH_A5__R__L -> BOTH_B5__R___: expected end 16632, replaced 16544, event JKX_SABER_PARRY
+luke BOTH_A1_TL_BR -> BOTH_B1_TL___: expected end 18199, replaced 18112, event JKX_SABER_PARRY
+tavion BOTH_A5_T__B_ -> BOTH_B5_T____: expected end 18510, replaced 18368, event JKX_SABER_PARRY
+tavion BOTH_A5_TR_BL -> BOTH_B5_TR___: expected end 20842, replaced 20736, event JKX_SABER_PARRY
+luke BOTH_A1_T__B_ -> BOTH_B1_T____: expected end 21802, replaced 21648, event JKX_SABER_PARRY
+```
+
+Walkway
+
+```text
+luke BOTH_A2__R__L -> BOTH_B2__R___: expected end 716, replaced 464, event JKX_SABER_PARRY
+tavion BOTH_A5_BL_TR -> BOTH_B5_BL___: expected end 3307, replaced 3088, event JKX_SABER_PARRY
+luke BOTH_A1_TR_BL -> BOTH_B1_TR___: expected end 3706, replaced 3600, event JKX_SABER_PARRY
+luke BOTH_A2__L__R -> BOTH_B2__L___: expected end 4800, replaced 4560, event JKX_SABER_PARRY
+tavion BOTH_A5_BL_TR -> BOTH_B5_BL___: expected end 5851, replaced 5648, event JKX_SABER_PARRY
+tavion BOTH_A5__L__R -> BOTH_B5__L___: expected end 6312, replaced 6208, event JKX_SABER_PARRY
+luke BOTH_A1_TL_BR -> BOTH_B1_TL___: expected end 12759, replaced 12656, event JKX_SABER_PARRY
+tavion BOTH_A5__R__L -> BOTH_B5__R___: expected end 13208, replaced 13056, event JKX_SABER_PARRY
+luke BOTH_A1_TL_BR -> BOTH_B1_TL___: expected end 13639, replaced 13568, event JKX_SABER_PARRY
+tavion BOTH_A5__L__R -> BOTH_B5__L___: expected end 16440, replaced 16368, event JKX_SABER_PARRY
+tavion BOTH_A5_BL_TR -> BOTH_B5_BL___: expected end 23979, replaced 23776, event JKX_SABER_PARRY
+luke BOTH_A1_BR_TL -> BOTH_B1_BR___: expected end 25351, replaced 25264, event JKX_SABER_PARRY
+```
+
+</details>

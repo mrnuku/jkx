@@ -12755,3 +12755,8 @@ state and older implementation boundaries do not override the current roadmap.
 - JKX: selected computer and satellite-dish bodies now respond to native lighting
   instead of remaining fully lit in dark areas. Their legacy composite effects
   are intentionally omitted by the converter's explicit source-material policy.
+
+- JKX saber duelists use Outcast's directional attacks and transitions. Moving
+  cuts can keep the legs free, while spinning transitions carry the whole body.
+  Loading a new save during a swing resumes its animation. This revision
+  requires starting a new JKX save.
