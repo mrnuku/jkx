@@ -1,8 +1,48 @@
 """Drive the seven Outcast cut directions with player usercmds and reload a held cut."""
 import argparse
+from contextlib import contextmanager
 from pathlib import Path
 import re
 import sys
+import threading
+
+
+@contextmanager
+def wait_for_recoil(cfg, log):
+    """Release the command queue on a real NPC bounce, regardless of startup timing."""
+    poll = cfg.parent / "wait_for_saber_recoil.cfg"
+    replacement = poll.with_suffix(".next")
+    with poll.open("x", encoding="ascii") as stream:
+        stream.write("wait 1\nexec configs/" + poll.name + "\n")
+    done = threading.Event()
+
+    def watch():
+        offset = 0
+        tail = b""
+        while not done.wait(0.01):
+            if not log.exists():
+                continue
+            with log.open("rb") as stream:
+                stream.seek(offset)
+                data = stream.read()
+                offset = stream.tell()
+            if not data:
+                continue
+            *lines, tail = (tail + data).split(b"\n")
+            if any(re.match(rb"SABER_BIND actor=(?:luke|tavion) .*?clip=BOTH_B2_", line) for line in lines):
+                replacement.write_text("echo RECOIL_OBSERVED\n", encoding="ascii")
+                replacement.replace(poll)
+                return
+
+    worker = threading.Thread(target=watch)
+    worker.start()
+    try:
+        yield
+    finally:
+        done.set()
+        worker.join()
+        poll.unlink(missing_ok=True)
+        replacement.unlink(missing_ok=True)
 
 
 def main():
@@ -29,12 +69,15 @@ def main():
     commands.extend(['remove tavion', 'wait 2',
                      'spawn tavion name tavion saber_style 2 origin "860 -1092 -8" angle 180',
                      'spawn luke name luke saber_style 2 origin "751 -1092 -10" angle 0',
-                     "waitMsec 470", "echo SAVE_RECOIL", "saveGame saber_recoil_fixture",
+                     "exec configs/wait_for_saber_recoil.cfg", "echo SAVE_RECOIL", "saveGame saber_recoil_fixture",
                      "waitMsec 480", "echo RELOAD_RECOIL", "loadGame saber_recoil_fixture",
                      "waitMsec 15450", "echo CONTROLLED_DUEL_DONE",
                      "testMission call holdDuelist",
                      "echo SCRIPT_HOLD", "waitMsec 400", "echo SCRIPT_HOLD_DONE", "remove luke", "remove tavion",
-                     "testMission call fireTestBolt", "waitMsec 600", "echo REFLECTION_DONE"])
+                     "testMission call fireTestBolt", "waitMsec 600", "echo REFLECTION_DONE",
+                     'spawn tavion name tavion saber_style 2 map_health 2000 origin "860 -1092 -8" angle 180',
+                     'spawn luke name luke saber_style 2 map_health 2000 origin "751 -1092 -10" angle 0',
+                     "waitMsec 30000", "echo CUT_COVERAGE_DONE"])
     cfg.write_text("\n".join(commands)+"\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     (profile / f"jkx/logs/{label}.log").unlink(missing_ok=True)
@@ -56,10 +99,11 @@ void fireTestBolt() {
 }
 ''')
     try:
-        native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
-                   root / ".tmp/jkx/runtime-cache", label, ["+set", "developer", "1", "+set", "d_saberBattleLog", "1",
-                   "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                   "+set", "com_skipLoadingContinue", "1", "+exec", "configs/"+cfg.name], 120)
+        with wait_for_recoil(cfg, profile / f"jkx/logs/{label}.log"):
+            native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(), profile,
+                       root / ".tmp/jkx/runtime-cache", label, ["+set", "com_fixedTic", "1", "+set", "developer", "1", "+set", "d_saberBattleLog", "1",
+                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+                       "+set", "com_skipLoadingContinue", "1", "+exec", "configs/"+cfg.name], 120)
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
@@ -96,12 +140,14 @@ def verify(text):
     recoil_count = 0
     for actor in ("luke", "tavion"):
         actor_pose = re.compile(rf"^SABER_POSE .*?actor={actor} .+$", re.M)
-        saved_pose = actor_pose.findall(saved)[-1]
+        last_bind = re.findall(rf"^SABER_BIND actor={actor} .*?clip=(\w+) .*? start=(\d+) end=(\d+)", saved, re.M)[-1]
         first_tick = actor_pose.search(continued)[0]
-        assert first_tick == actor_pose.search(resumed)[0], (actor, first_tick)
-        if "torso=BOTH_B2_" in saved_pose and "torso=BOTH_B2_" in first_tick:
+        restored_tick = actor_pose.search(resumed)[0]
+        assert first_tick == restored_tick, (actor, first_tick, restored_tick)
+        clip, start, end = last_bind
+        if clip.startswith("BOTH_B2_") and f"torso={clip} " in first_tick and f"start={start} end={end} " in first_tick:
             recoil_count += 1
-    assert recoil_count, "Timed fixture missed the recoil window"
+    assert recoil_count, "Saved after the observed recoil ended"
     hold = resumed.split("\nSCRIPT_HOLD ", 1)[1].split("\nSCRIPT_HOLD_DONE", 1)[0]
     held = re.findall(r"actor=luke move=(\d+) torso=(\w+)", hold)
     first_hold = next(i for i, (_, clip) in enumerate(held) if clip == "BOTH_STAND1")
@@ -118,9 +164,15 @@ def verify(text):
         cuts = re.findall(rf"SABER_POSE t=\d+ actor={actor} move=\d+ torso=(BOTH_A2_\w+) frame=(\d+)", text)
         actors[actor] = {clip for clip, frame in cuts if int(frame) > 1}
     common = sorted(set.intersection(*actors.values()))
-    assert common, actors
+    assert set(common) == {"BOTH_A2_" + direction for direction in expected}, actors
     print("Same medium cuts observed on all three wielders:", ", ".join(common))
+    bindings = re.findall(r"^SABER_BIND actor=(\w+) move=\d+ clip=(\w+) both=[01] blend=(\d+) "
+                          r"rate=([.\d]+) start=(\d+) end=(\d+) event=advance$", text, re.M)
     for clip in common:
+        moves = [(actor, blend, rate, int(end) - int(start))
+                 for actor, name, blend, rate, start, end in bindings if name == clip]
+        assert {actor for actor, *_ in moves} == set(actors), clip
+        assert len({(blend, rate, duration) for _, blend, rate, duration in moves}) == 1, (clip, moves)
         durations = set()
         for actor in actors:
             samples = re.findall(rf"actor={actor} move=\d+ torso={clip} frame=\d+ start=(\d+) end=(\d+)"
