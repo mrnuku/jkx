@@ -40,7 +40,7 @@ def publish(root, actor):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("actors", choices=("reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser"), nargs="+")
+    parser.add_argument("actors", choices=("luke", "tavion", "reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser"), nargs="+")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh-definitions", action="store_true", help="re-read retail actor settings using existing converted skeletons")
     mode.add_argument("--export", action="store_true", help="generate missing actor bundles from the retail PK3s")
@@ -70,7 +70,13 @@ if __name__ == "__main__":
             if f"jkxQ3Convert: exported {actor} " not in receipt:
                 raise RuntimeError(f"Definition refresh failed for {actor}; see {label}.log")
     for actor in args.actors:
-        publish(root, actor)
+        if args.refresh_definitions:
+            from stage_direct_run_game_module import atomic_copy_if_changed
+
+            declaration = Path("jkx/def", actor + ".def")
+            atomic_copy_if_changed(scratch / declaration, runtime / declaration)
+        else:
+            publish(root, actor)
     if args.build_navigation:
         if not args.q4:
             parser.error("navigation compilation requires --q4")

@@ -18803,6 +18803,9 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 					  tavion ? 1 : 0, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
 	definition += va( "\"voice_profile\" \"%s\"\n", npc.GetString( "snd", actor ) );
 	definition += va( "\"aggression\" \"%d\"\n", npc.GetInt( "aggression", "3" ) );
+	const bool seniorRank = boss || idStr::Icmp( rank, "ltcomm" ) == 0 || idStr::Icmp( rank, "commander" ) == 0 ||
+							idStr::Icmp( rank, "captain" ) == 0;
+	definition += va( "\"hard_defense_think_msec\" \"%d\"\n", seniorRank ? 50 : 100 );
 	int chanceScale = 5;
 	if ( desann ) {
 		chanceScale = 1;
