@@ -135,6 +135,8 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 }
 
 void jkxJedi::OnDeath( ) {
+	saberMoves.SetMove( jkx::LS_READY );
+	previousBlade = false;
 	EndForceChannel( false );
 	ClearThrownSaber( );
 	presentation.Clear( );
@@ -731,6 +733,16 @@ bool jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, con
 }
 
 void jkxJedi::UpdatePhase( ) {
+	// A mission script can take the torso during a mobile cut. Relinquish the
+	// strike and its sweep as soon as the animator binds the script's clip.
+	if ( aifl.scripted && ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ) &&
+		 idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ),
+					  saberMoves.Clip( saberMoves.current, attackStyle ) ) != 0 ) {
+		saberMoves.SetMove( jkx::LS_READY );
+		phase		  = READY;
+		previousBlade = false;
+		return;
+	}
 	if ( phase == JUMP_CHASE ) {
 		if ( gameLocal.time - phaseStart >= 150 && GetPhysics( )->HasGroundContacts( ) ) {
 			phase	   = READY;
@@ -758,6 +770,7 @@ void jkxJedi::UpdatePhase( ) {
 			return;
 		}
 	}
+	saberMoves.SetMove( jkx::LS_READY );
 	nextAttack = gameLocal.time + 150;
 }
 
