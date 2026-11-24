@@ -1,4 +1,5 @@
 #include "src/game/ai/JediTactics.h"
+#include "src/idlib/math/RandomInteger.h"
 #include "src/game/JK2CombatPolicy.h"
 
 #include <cstdio>
@@ -26,6 +27,10 @@ struct IdleDraws {
 			return 0;
 		}
 		return values[ count++ ];
+	}
+
+	int operator( )( int bound ) {
+		return RandomInt( bound );
 	}
 };
 
@@ -196,6 +201,16 @@ static bool CheckFlipTargets( ) {
 }
 
 static bool CheckRangedForce( ) {
+	// Outcast irand from seed zero. An accepted hand-power roll and a failed
+	// Pull roll must still allow the following Lightning coin flip to succeed.
+	unsigned int seed		= 0;
+	const int	 bounds[]	= { 2, 3, 2, 2, 3, 2, 2, 3, 2 };
+	const int	 expected[] = { 0, 0, 1, 0, 1, 0, 0, 1, 1 };
+	for ( int i = 0; i < 9; ++i ) {
+		if ( RavenRandomInteger( seed, bounds[ i ] ) != expected[ i ] ) {
+			return false;
+		}
+	}
 	if ( jk2::JediInPowerRange( 50, false ) || !jk2::JediInPowerRange( 51, false ) ||
 		 jk2::JediInPowerRange( 64, true ) || !jk2::JediInPowerRange( 65, true ) ||
 		 !jk2::JediInPowerRange( 256, false ) || jk2::JediInPowerRange( 257, false ) ) {

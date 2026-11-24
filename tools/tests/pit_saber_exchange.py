@@ -219,12 +219,43 @@ def report_jedi_decisions(trace, opponent="tavion"):
             print(f"Elevation difference at timeout: {abs(heights['luke'] - heights[opponent]):.2f} units")
 
 
+def check_npc_lightning(trace, rank):
+    for torso, legs in re.findall(r"^SABER_POSE .*? actor=desann .*?torso=(BOTH_FORCELIGHTNING\w*) .*? legs=(\w+)", trace, re.M):
+        if torso == legs:
+            raise RuntimeError(f"NPC Lightning replaced the leg animation with {torso}")
+    starts = [int(tick) for tick in re.findall(
+        r"^DUEL_FORCE t=(\d+) actor=desann rule=combat_distance request=force_lightning_level started=1 ", trace, re.M)]
+    poses = [(int(tick), clip, int(frame), int(end)) for tick, clip, frame, end in re.findall(
+        r"^SABER_POSE t=(\d+) actor=desann move=\d+ torso=(\w+) frame=(\d+) start=-?\d+ end=(-?\d+)", trace, re.M)]
+    for start, next_start in zip(starts, starts[1:] + [float("inf")]):
+        cast = [p for p in poses if start <= p[0] < next_start]
+        if not cast:
+            continue
+        if rank == 1:
+            burst = [p for p in cast if p[1] == "BOTH_FORCELIGHTNING"]
+            if any(p[1].startswith("BOTH_FORCELIGHTNING_") for p in cast):
+                raise RuntimeError("Short NPC Lightning burst played a sustained-cast clip")
+            if burst and burst[-1][0] >= burst[0][3] - 16 and len({p[2] for p in burst}) > 1:
+                print(f"Desann rank {rank}: short burst {start}–{burst[0][3]} ms")
+                return
+        else:
+            startup = next((p for p in cast if p[1] == "BOTH_FORCELIGHTNING_START"), None)
+            hold = next((p for p in cast if p[1] == "BOTH_FORCELIGHTNING_HOLD"), None)
+            release = next((p for p in cast if p[1] == "BOTH_FORCELIGHTNING_RELEASE"), None)
+            if startup and hold and hold[0] < startup[3]:
+                raise RuntimeError("NPC Lightning advanced before its startup animation ended")
+            if startup and hold and release and startup[0] < hold[0] < release[0]:
+                print(f"Desann rank {rank}: start {startup[0]}, hold {hold[0]}, release {release[0]} ms")
+                return
+    raise RuntimeError(f"No complete rank-{rank} NPC Lightning sequence observed in {len(starts)} casts")
+
+
 def report_attack_playback(trace):
-    power_clips = {"force_saber_throw_level": "BOTH_SABERPULL", "force_pull_level": "BOTH_FORCEPULL",
-                   "force_lightning_level": "BOTH_FORCELIGHTNING_HOLD"}
-    started_powers = {(actor, tick, power_clips[power]): power for tick, actor, power in re.findall(
+    power_clips = {"force_saber_throw_level": ("BOTH_SABERPULL",), "force_pull_level": ("BOTH_FORCEPULL",),
+                   "force_lightning_level": ("BOTH_FORCELIGHTNING", "BOTH_FORCELIGHTNING_START")}
+    started_powers = {(actor, tick, clip): power for tick, actor, power in re.findall(
         r"^DUEL_FORCE t=(\d+) actor=(\S+) rule=(?:combat_distance|gripped_enemy) request=(\S+) started=1 ", trace, re.M)
-        if power in power_clips}
+        for clip in power_clips.get(power, ())}
     previous_bind = {}
     last_pose = {}
     chain_boundaries = 0
@@ -484,6 +515,8 @@ def main():
                         help="grant this Grip rank and aim the actual input at Tavion from the authored start")
     parser.add_argument("--player-lightning", action="store_true",
                         help="grant rank two and hold Force Lightning during the native authored-start defense check")
+    parser.add_argument("--npc-lightning", type=int, choices=(1, 2, 3),
+                        help="observe the specified Lightning rank in a controlled ranged Desann decision fixture")
     parser.add_argument("--clip-ffmpeg", type=Path, help="encode silent spectator footage at one frame per two 16 ms simulation steps")
     parser.add_argument("--opponent", choices=("tavion", "desann", "reborn"), default="tavion")
     engine = parser.add_mutually_exclusive_group()
@@ -493,6 +526,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.npc_lightning and not (args.native_only and args.opponent == "desann" and args.battle == "ranged"):
+        parser.error("--npc-lightning requires --native-only --opponent desann --battle ranged")
     if args.wall_lane and not (args.native_only and args.battle == "walkway"):
         parser.error("--wall-lane requires --native-only --battle walkway")
     if args.player_speed and not args.from_spawn:
@@ -540,6 +575,8 @@ def main():
     if args.wall_lane:
         stem += "_wall_lane"
     label = f"pit-saber-{stem}"
+    if args.npc_lightning:
+        label += f"_lightning{args.npc_lightning}"
     reference = ["wait 100", "cg_thirdPerson 1"]
     native = ["devmap jk2/pit", "waitMsec 1600", "pm_thirdPerson 1"]
     if args.spectator:
@@ -564,6 +601,11 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
+            if args.npc_lightning:
+                native[-1] += (f" force_lightning_level {args.npc_lightning} no_ranged_fire 1"
+                               " no_acrobatics 1 no_enemy_chase 1 force_saber_throw_level 0 force_pull_level 0"
+                               " force_grip_level 0")
+                native.append('script "$luke.becomePassive(1);"')
     elif not args.from_spawn:
         reference.extend(["setviewpos 790 -1092 20 0", "give weaponnum 1", "weapon 1"])
         native.append("setviewpos 790 -1092 20 0 0 0")
@@ -771,6 +813,8 @@ def main():
         if args.spectator:
             report_attack_playback(native_trace)
             report_jedi_decisions(native_trace, args.opponent)
+            if args.npc_lightning:
+                check_npc_lightning(native_trace, args.npc_lightning)
         if args.openjo_trace_module and not args.native_only:
             report_matched_blades(reference_log.read_text(errors="replace"), native_trace)
     if args.battle:
