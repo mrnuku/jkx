@@ -678,17 +678,22 @@ void jkxJedi::ReadIncomingSwing( bool decide ) {
 	}
 	// A predicted threat is not a blade interception. Leave the committed
 	// attack sequence to its animation timer and the contact path below.
-	if ( jkxSaberMoveController::IsPaired( attacker ) || gameLocal.time < spawnArgs.GetInt( "parryTime" ) ||
+	if ( jkxSaberMoveController::IsPaired( attacker ) ||
+		 ( spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( attacker ) &&
+		   static_cast<idActor *>( attacker )->GetPainDebounceTime( ) > gameLocal.time ) ||
 		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) || !IsEnemyVisible( ) ) {
 		return;
 	}
-	if ( observed && continuous && baseDelta.LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) &&
-		 tipDelta.LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) &&
-		 gameLocal.time >= spawnArgs.GetInt( "parryReCalcTime" ) &&
-		 BlockIncomingSwing( *attacker, base, tip, baseDelta, tipDelta ) ) {
+	const bool canReadBlade = observed && continuous && CombatPhase( ) != SABER_FLIGHT &&
+							  baseDelta.LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) &&
+							  tipDelta.LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) &&
+							  gameLocal.time >= spawnArgs.GetInt( "parryReCalcTime" );
+	if ( canReadBlade && BlockIncomingSwing( *attacker, base, tip, baseDelta, tipDelta ) ) {
 		return;
 	}
-	EvadeApproach( *static_cast<idActor *>( attacker ), observed );
+	if ( EvadeApproach( *static_cast<idActor *>( attacker ), observed ) && canReadBlade ) {
+		BlockIncomingSwing( *attacker, base, tip, baseDelta, tipDelta );
+	}
 }
 
 // Jedi_SaberBlock tests the predicted blade first, before Jedi_EvasionSaber
@@ -900,18 +905,46 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 	return true;
 }
 
-void jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
-	const bool lightning = opponent.spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_LIGHTNING &&
-						   opponent.IsType( jkxJedi::Type ) &&
-						   static_cast<jkxJedi &>( opponent ).CombatPhase( ) == FORCE_CAST;
-	const bool throwing	 = opponent.IsType( jkxJedi::Type ) &&
-						   static_cast<jkxJedi &>( opponent ).CombatPhase( ) == SABER_FLIGHT &&
-						   !opponent.spawnArgs.GetBool( "npc_saber_return" );
+void jkxJedi::RequestEvasionPush( idActor &opponent ) {
+	const int level = spawnArgs.GetInt( "force_push_level" );
+	if ( level > 0 && CombatPhase( ) == READY &&
+		 spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_PUSH ].cost &&
+		 ForceTrace( opponent, forceMoves[ FORCE_PUSH ].maxRange ) ) {
+		StartForcePower( FORCE_PUSH, opponent, level );
+	}
+}
+
+bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
+	idVec3 throwPosition  = vec3_zero;
+	idVec3 throwDirection = vec3_zero;
+	bool   lightning	  = false;
+	bool   throwing		  = false;
+	bool   inFlight		  = false;
+	if ( opponent.IsType( idPlayer::Type ) ) {
+		const rvWeapon *weapon = static_cast<idPlayer &>( opponent ).weapon;
+		lightning			   = opponent.spawnArgs.GetInt( "force_lightning_until" ) > gameLocal.time;
+		inFlight			   = opponent.spawnArgs.GetBool( "saber_inflight" );
+		throwing = weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+				   static_cast<const jkxWeaponSaber *>( weapon )->ReadOutboundThrow( throwPosition, throwDirection );
+	} else if ( opponent.IsType( jkxJedi::Type ) ) {
+		const phase_t phase = static_cast<jkxJedi &>( opponent ).CombatPhase( );
+		lightning = phase == FORCE_CAST && opponent.spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_LIGHTNING;
+		inFlight  = phase == SABER_FLIGHT;
+		throwing  = inFlight && !opponent.spawnArgs.GetBool( "npc_saber_return" );
+		if ( throwing ) {
+			throwPosition  = opponent.spawnArgs.GetVector( "npc_saber_position" );
+			throwDirection = opponent.spawnArgs.GetVector( "npc_saber_aim" ) - throwPosition;
+			throwDirection.Normalize( );
+		}
+	}
+	if ( inFlight && gameLocal.time < spawnArgs.GetInt( "taunting" ) ) {
+		spawnArgs.SetInt( "taunting", 0 );
+	}
 	const bool ranged	 = lightning || throwing;
 	if ( !GetPhysics( )->HasGroundContacts( ) || gameLocal.random.RandomInt( 101 ) >= ( lightning	? 50
 																						: attacking ? 90
 																									: 30 ) ) {
-		return;
+		return false;
 	}
 	idVec3 toward = GetPhysics( )->GetOrigin( ) - opponent.GetPhysics( )->GetOrigin( );
 	toward.Normalize( );
@@ -924,21 +957,37 @@ void jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 		heading = axes[ 0 ];
 	}
 	if ( 0.25f + gameLocal.random.RandomFloat( ) * 0.75f >= heading * toward ) {
-		return;
+		return false;
 	}
 	const int	aggression = spawnArgs.GetInt( "aggression", "3" );
 	const float distance   = EnemyDistance( opponent );
 	int			choice	   = 100;
 	if ( saberMoves.Committed( ) || CombatPhase( ) == SABER_FLIGHT ) {
 		if ( gameLocal.random.RandomInt( 11 ) < aggression ) {
-			return;
+			return false;
 		}
-	} else if ( !ranged ) {
-		if ( distance > 80.0f || !attacking ) {
-			if ( !moving || gameLocal.random.RandomInt( 11 ) < aggression ) {
-				return;
+	} else if ( !lightning ) {
+		choice = 0;
+		if ( throwing ) {
+			idVec3		toSelf		  = GetPhysics( )->GetOrigin( ) - throwPosition;
+			const float throwDistance = toSelf.Normalize( );
+			if ( gameLocal.random.RandomInt( 4 ) == 0 ) {
+				AdjustAggression( 1 );
 			}
-		} else {
+			if ( throwDirection * toSelf > 0.5f ) {
+				if ( throwDistance < 100.0f ) {
+					choice = 3 + gameLocal.random.RandomInt( 4 );
+				} else if ( throwDistance < 200.0f ) {
+					choice = gameLocal.random.RandomInt( 9 );
+				}
+			}
+		}
+		if ( choice == 0 && ( distance > 80.0f || !( attacking || throwing ) ) ) {
+			if ( !moving || gameLocal.random.RandomInt( 11 ) < aggression ) {
+				return false;
+			}
+			choice = 100;
+		} else if ( choice == 0 ) {
 			int low	 = 2;
 			int high = 16;
 			if ( viewAxis[ 0 ] * -toward < 0.5f ) {
@@ -951,17 +1000,17 @@ void jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 		}
 	}
 	const jk2::jediRank_t rank = Rank( );
+	spawnArgs.SetInt( "taunting", 0 );
+	spawnArgs.SetInt( "walking", 0 );
 	if ( choice <= 3 ) {
-		const int level = spawnArgs.GetInt( "force_push_level" );
-		if ( ( rank == jk2::RANK_ENSIGN || rank > jk2::RANK_LT_JG ) && level > 0 && CombatPhase( ) == READY &&
-			 spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_PUSH ].cost &&
-			 ForceTrace( opponent, forceMoves[ FORCE_PUSH ].maxRange ) ) {
-			StartForcePower( FORCE_PUSH, opponent, level );
+		if ( ( rank == jk2::RANK_ENSIGN || rank > jk2::RANK_LT_JG ) &&
+			 gameLocal.time >= spawnArgs.GetInt( "parryTime" ) ) {
+			RequestEvasionPush( opponent );
 		}
-		return;
+		return false;
 	}
 	if ( choice <= 12 ) {
-		return;
+		return true;
 	}
 	const bool acrobat =
 		!spawnArgs.GetBool( "no_acrobatics" ) && ( rank == jk2::RANK_CREWMAN || rank > jk2::RANK_LT_JG );
@@ -983,15 +1032,21 @@ void jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 				if ( acrobat && gameLocal.random.RandomInt( 6 ) == 0 ) {
 					JumpWithClearance( 320, side * 100.0f, false );
 				}
-				return;
+				return false;
 			}
 			side = -side;
 		}
 	}
-	if ( ( ranged || distance < 80.0f ) && ( lightning || ( !gameLocal.random.RandomInt( 3 ) && aggression < 4 ) ) &&
-		 acrobat ) {
+	const jk2::jediEvade_t fallback =
+		jk2::JediFailedStrafe( gameLocal.random, lightning, throwing, distance, attacking,
+							   spawnArgs.GetInt( "aggression", "3" ), gameLocal.time >= spawnArgs.GetInt( "parryTime" ),
+							   rank == jk2::RANK_ENSIGN || rank > jk2::RANK_LT_JG, acrobat );
+	if ( fallback == jk2::jediEvade_t::PUSH ) {
+		RequestEvasionPush( opponent );
+	} else if ( fallback == jk2::jediEvade_t::JUMP ) {
 		JumpWithClearance( 480, viewAxis[ 0 ] * ( gameLocal.random.RandomInt( 3 ) ? 100.0f : -100.0f ), false );
 	}
+	return fallback == jk2::jediEvade_t::BLOCK;
 }
 
 bool jkxJedi::CanGuardHeldBlade( ) const {

@@ -211,6 +211,7 @@ bool jkxWeaponSaber::StartThrow( ) {
 	owner->spawnArgs.SetInt( "force_regen_at", gameLocal.time + 1000 );
 	spawnArgs.SetVector( "throw_position", base );
 	spawnArgs.SetVector( "throw_forward", owner->viewAngles.ToForward( ) );
+	spawnArgs.Delete( "throw_direction" );
 	spawnArgs.SetInt( "throw_rank", rank );
 	spawnArgs.SetInt( "throw_started", gameLocal.time );
 	spawnArgs.SetInt( "throw_drain", gameLocal.time + 100 );
@@ -335,6 +336,15 @@ bool jkxWeaponSaber::flightSweep_t::operator( )( const idVec3 &base, const idVec
 	return true;
 }
 
+bool jkxWeaponSaber::ReadOutboundThrow( idVec3 &position, idVec3 &direction ) const {
+	if ( flight != FLIGHT_OUTBOUND ) {
+		return false;
+	}
+	position  = spawnArgs.GetVector( "throw_position" );
+	direction = spawnArgs.GetVector( "throw_direction", spawnArgs.GetString( "throw_forward" ) );
+	return true;
+}
+
 void jkxWeaponSaber::UpdateThrow( ) {
 	if ( !gameLocal.isNewFrame ) {
 		return;
@@ -373,6 +383,7 @@ void jkxWeaponSaber::UpdateThrow( ) {
 	const idVec3 goal	   = returning ? hand : ThrowTarget( rank );
 	idVec3		 direction = goal - position;
 	const float	 distance  = direction.Normalize( );
+	spawnArgs.SetVector( "throw_direction", direction );
 	const float	 step	   = 500.0f * MS2SEC( gameLocal.msec );
 	if ( returning && distance <= 16.0f ) {
 		trace_t catchTrace;

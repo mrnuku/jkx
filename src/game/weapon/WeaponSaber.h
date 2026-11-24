@@ -22,6 +22,7 @@ public:
 	bool PlayBladeReaction( jkx::saberMoveName_t move );
 	bool PlayGuard( const char *clip, bool broken );
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
+	bool ReadOutboundThrow( idVec3 &position, idVec3 &direction ) const;
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	bool ToggleSaber( ) override;
 	static void SaveEquipped( const idPlayer &player, idSaveGame *savefile );

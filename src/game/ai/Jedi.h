@@ -102,7 +102,8 @@ private:
 	void ReadIncomingSwing( bool decide );
 	bool BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const idVec3 &tip, const idVec3 &baseDelta,
 							 const idVec3 &tipDelta );
-	void EvadeApproach( idActor &opponent, bool attacking );
+	bool EvadeApproach( idActor &opponent, bool attacking );
+	void RequestEvasionPush( idActor &opponent );
 	bool JumpWithClearance( int charge, const idVec3 &horizontal, bool chase );
 	bool TryJumpChase( bool blockedGoal );
 	jk2::jediAttack_t CombatDecisions( idEntity &opponent );
