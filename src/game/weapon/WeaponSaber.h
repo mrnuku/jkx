@@ -16,6 +16,9 @@ public:
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	bool ToggleSaber( ) override;
+	static void SaveEquipped( const idPlayer &player, idSaveGame *savefile );
+	static void RestoreEquipped( idPlayer &player, idRestoreGame *savefile );
+	void BindRestoredModels( idPlayer &player );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 

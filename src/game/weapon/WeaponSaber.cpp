@@ -420,6 +420,48 @@ void jkxWeaponSaber::StopSwing( ) {
 	attackFullBody = false;
 }
 
+void jkxWeaponSaber::SaveEquipped( const idPlayer &player, idSaveGame *savefile ) {
+	const bool equipped = player.weapon != NULL && player.weapon->IsType( jkxWeaponSaber::Type );
+	savefile->WriteBool( equipped );
+	if ( equipped ) {
+		static_cast<const jkxWeaponSaber *>( player.weapon )->Save( savefile );
+	}
+}
+
+void jkxWeaponSaber::RestoreEquipped( idPlayer &player, idRestoreGame *savefile ) {
+	bool equipped;
+	savefile->ReadBool( equipped );
+	if ( !equipped ) {
+		return;
+	}
+	const int slot = player.GetCurrentWeapon( );
+	if ( slot < 0 || slot >= MAX_WEAPONS ) {
+		savefile->Error( "Invalid saved saber slot %d", slot );
+		return;
+	}
+	player.weaponDef = player.GetWeaponDef( slot );
+	if ( player.weaponDef == NULL ||
+		 idStr::Icmp( player.weaponDef->dict.GetString( "weaponclass" ), jkxWeaponSaber::Type->classname ) != 0 ) {
+		savefile->Error( "Missing equipped saber definition for slot %d", slot );
+		return;
+	}
+	jkxWeaponSaber *saber = static_cast<jkxWeaponSaber *>( jkxWeaponSaber::Type->CreateInstance( ) );
+	player.weapon		  = saber;
+	saber->Restore( savefile );
+}
+
+void jkxWeaponSaber::BindRestoredModels( idPlayer &player ) {
+	// Both model entities and the actor animator have now decoded their saved state.
+	const weaponStatus_t	 savedStatus = status;
+	const weaponStateFlags_s savedInput	 = wsfl;
+	const idDict			 flightArgs	 = spawnArgs;
+	Init( &player, player.weaponDef, player.GetCurrentWeapon( ), isStrogg );
+	spawnArgs.Copy( flightArgs );
+	rvWeapon::Spawn( );
+	status = savedStatus;
+	wsfl   = savedInput;
+}
+
 void jkxWeaponSaber::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( int( flight ) );
 	savefile->WriteBool( altHeld );
@@ -436,8 +478,24 @@ void jkxWeaponSaber::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( lastGroundTime );
 	savefile->WriteInt( lastStationaryTime );
 	savefile->WriteBool( attackFullBody );
-	if ( spawnArgs.FindKey( "saber_player_attack" ) != NULL ) {
-		savefile->WriteInt( actorAttack );
+	savefile->WriteInt( actorAttack );
+	savefile->WriteInt( status );
+	savefile->WriteBool( isStrogg );
+	savefile->WriteBool( wsfl.attack );
+	savefile->WriteBool( wsfl.raiseWeapon );
+	savefile->WriteBool( wsfl.lowerWeapon );
+	stateThread.Save( savefile );
+	savefile->WriteBool( flightPrevious );
+	savefile->WriteVec3( flightOldBase );
+	savefile->WriteVec3( flightOldTip );
+	savefile->WriteInt( nextContactTime );
+	if ( flight != FLIGHT_HELD ) {
+		idDict			  flightArgs;
+		const idKeyValue *key = NULL;
+		while ( ( key = spawnArgs.MatchPrefix( "throw_", key ) ) != NULL ) {
+			flightArgs.Set( key->GetKey( ), key->GetValue( ) );
+		}
+		savefile->WriteDict( &flightArgs );
 	}
 }
 
@@ -468,8 +526,29 @@ void jkxWeaponSaber::Restore( idRestoreGame *savefile ) {
 		savefile->Error( "Invalid saved JKX saber state" );
 		return;
 	}
-	if ( spawnArgs.FindKey( "saber_player_attack" ) != NULL ) {
-		savefile->ReadInt( actorAttack );
+	savefile->ReadInt( actorAttack );
+	int savedStatus;
+	savefile->ReadInt( savedStatus );
+	savefile->ReadBool( isStrogg );
+	if ( savedStatus < WP_READY || savedStatus > WP_FLASHLIGHT ) {
+		savefile->Error( "Invalid saved saber status %d", savedStatus );
+		return;
+	}
+	status = static_cast<weaponStatus_t>( savedStatus );
+	bool held;
+	savefile->ReadBool( held );
+	wsfl.attack = held;
+	savefile->ReadBool( held );
+	wsfl.raiseWeapon = held;
+	savefile->ReadBool( held );
+	wsfl.lowerWeapon = held;
+	stateThread.Restore( savefile, this );
+	savefile->ReadBool( flightPrevious );
+	savefile->ReadVec3( flightOldBase );
+	savefile->ReadVec3( flightOldTip );
+	savefile->ReadInt( nextContactTime );
+	if ( flight != FLIGHT_HELD ) {
+		savefile->ReadDict( &spawnArgs );
 	}
 }
 
