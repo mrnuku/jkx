@@ -16,6 +16,8 @@ The Classic HUD ammo dial now fills at 10 rockets, 5 trip mines, or 5 DetPacks. 
 
 ## JKX Classic HUD
 
+The depth-aware crosshair uses the original Outcast artwork and follows the rendered aim and barrel position between simulation ticks.
+
 Press **M** or **Tab** in the Classic HUD to open the Outcast datapad in its original frame, with live health, shields and ammo on every page. Use **A/D** to switch between Mission, Weapons, Inventory and Force, and **W/S** to browse the current page. Press either key again to resume.
 
 Outcast now displays its original health, shield, ammunition, Force and saber-style gauges. Switching weapons shows the selected weapon’s name beneath the gold strip, with the original moving static and retracting end pieces. Adjust HUD Size in Game Options to scale the instruments during play.

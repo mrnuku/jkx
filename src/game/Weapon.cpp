@@ -3714,10 +3714,22 @@ bool rvWeapon::GetNominalShotRay( idVec3 &origin, idVec3 &direction ) {
 	if ( IsHidden( ) ) {
 		return false;
 	}
-	idMat3 muzzleAxis;
-	GetAttackMuzzle( origin, muzzleAxis );
-	const idMat3 &aim = GetAttackAimAxis( muzzleAxis );
-	direction		  = aim[ 0 ];
+	// The HUD traces once per rendered frame, between authoritative weapon ticks.
+	idMat3 aim;
+	owner->GetPresentationViewPos( origin, aim );
+	origin += aim[ 0 ] * muzzleOffset;
+	if ( barrelJointView != INVALID_JOINT && viewAnimator != NULL && spawnArgs.GetBool( "launchFromBarrel" ) ) {
+		idVec3 jointOrigin;
+		idMat3 jointAxis;
+		if ( viewAnimator->GetPresentationJointTransform( barrelJointView, jointOrigin, jointAxis ) ||
+			 viewAnimator->GetJointTransform( barrelJointView, gameLocal.time, jointOrigin, jointAxis ) ) {
+			idVec3 modelOrigin;
+			idMat3 modelAxis;
+			GetPresentationViewModelTransform( modelOrigin, modelAxis );
+			origin = modelOrigin + jointOrigin * ForeshortenAxis( modelAxis );
+		}
+	}
+	direction = aim[ 0 ];
 	if ( !( wsfl.zoom ? wfl.attackAltHitscan : wfl.attackHitscan ) ) {
 		idVec3 startOffset;
 		idVec3 dirOffset;

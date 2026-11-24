@@ -14343,153 +14343,20 @@ static void ExportJK2PostBooth( ) {
 	common->Printf( "jkxQ3Convert: exported the JK2 Post booth officer and goodie key\n" );
 }
 
-struct jk2ReticleRect_t {
-	int	   left;
-	int	   top;
-	int	   right;
-	int	   bottom;
-	double opacity;
-};
-
-struct jk2ReticleRun_t {
-	int left;
-	int right;
-	int rectangle;
-};
-
-static constexpr int JK2_RETICLE_MAX_EDGE	   = 512;
-static constexpr int JK2_RETICLE_MAX_TRIANGLES = 8192;
-static constexpr int JK2_RETICLE_MAX_FILE	   = 2 * 1024 * 1024;
-
-static bool AppendJK2ReticleBand( const idList<byte> &rgba, int width, int height, int level, double opacity,
-								  const bspSettings_t &limits, idList<jk2ReticleRect_t> &rectangles ) {
-	idStaticList<jk2ReticleRun_t, JK2_RETICLE_MAX_EDGE / 2> previous;
-	for ( int y = 0; y < height; ++y ) {
-		if ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) {
-			return false;
-		}
-		idStaticList<jk2ReticleRun_t, JK2_RETICLE_MAX_EDGE / 2> current;
-		const byte											   *row	  = rgba.Ptr( ) + 4 * y * width;
-		int														x	  = 0;
-		int														prior = 0;
-		while ( x < width ) {
-			if ( row[ 4 * x + 3 ] < level ) {
-				++x;
-				continue;
-			}
-			const int left = x++;
-			while ( x < width && row[ 4 * x + 3 ] >= level ) {
-				++x;
-			}
-			while ( prior < previous.Num( ) && previous[ prior ].left < left ) {
-				++prior;
-			}
-			int rectangle = 0;
-			if ( prior < previous.Num( ) && previous[ prior ].left == left && previous[ prior ].right == x ) {
-				rectangle					   = previous[ prior ].rectangle;
-				rectangles[ rectangle ].bottom = y + 1;
-			} else {
-				if ( rectangles.Num( ) >= JK2_RETICLE_MAX_TRIANGLES / 2 ) {
-					return false;
-				}
-				const jk2ReticleRect_t rect = { left, y, x, y + 1, opacity };
-				rectangle					= rectangles.Append( rect );
-			}
-			const jk2ReticleRun_t run = { left, x, rectangle };
-			current.Append( run );
-		}
-		previous = current;
-	}
-	return true;
-}
-
-static bool WriteJK2Reticle( const idList<unsigned char> &source, const bspSettings_t &limits, idFile_Memory &output,
-							 int &triangleCount ) {
-	imageDecodeSettings_t decode;
-	decode.maximumDimension = JK2_RETICLE_MAX_EDGE;
-	decode.maximumPixels	= JK2_RETICLE_MAX_EDGE * JK2_RETICLE_MAX_EDGE;
-	decode.memoryLimit		= 6u * 1024u * 1024u;
-	decode.cancelled		= limits.cancelled;
-	decode.context			= limits.context;
-	imageDecodeDiagnostic_t diagnostic;
-	idList<byte>			rgba;
-	int						width  = 0;
-	int						height = 0;
-	if ( !R_DecodeTgaMemory( source.Ptr( ), source.Num( ), rgba, width, height, decode, diagnostic ) ) {
-		return false;
-	}
-	int	 maximum = 0;
-	bool graded	 = false;
-	for ( int i = 3; i < rgba.Num( ); i += 4 ) {
-		const int alpha = rgba[ i ];
-		if ( alpha > 0 ) {
-			graded |= maximum > 0 && alpha != maximum;
-			maximum = Max( maximum, alpha );
-		}
-	}
-	if ( maximum == 0 ) {
-		return false;
-	}
-	// Preserve the historical source alpha thresholds and compose each nested layer once.
-	// Disjoint pixel runs preserve holes without introducing a tessellator dependency.
-	idList<jk2ReticleRect_t> rectangles;
-	const int				 bands	  = graded ? 4 : 1;
-	int						 previous = 0;
-	for ( int band = 1; band <= bands; ++band ) {
-		const int level = ( maximum * band + bands - 1 ) / bands;
-		if ( level == previous ) {
-			continue;
-		}
-		const double opacity = double( level - previous ) / double( 255 - previous );
-		if ( !AppendJK2ReticleBand( rgba, width, height, level, opacity, limits, rectangles ) ) {
-			return false;
-		}
-		previous = level;
-	}
-	triangleCount = rectangles.Num( ) * 2;
-	if ( triangleCount == 0 || output.Printf( "JKX_RETICLE 2 %d\n", triangleCount ) <= 0 ) {
-		return false;
-	}
-	for ( int i = 0; i < rectangles.Num( ); ++i ) {
-		const jk2ReticleRect_t &rect = rectangles[ i ];
-		const double			x0	 = double( rect.left ) / double( width );
-		const double			y0	 = double( rect.top ) / double( height );
-		const double			x1	 = double( rect.right ) / double( width );
-		const double			y1	 = double( rect.bottom ) / double( height );
-		char					pair[ 256 ];
-		const int size = idStr::snPrintf( pair, sizeof( pair ),
-										  "%.10g %.10g %.10g %.10g %.10g %.10g %.10g\n"
-										  "%.10g %.10g %.10g %.10g %.10g %.10g %.10g\n",
-										  rect.opacity, x0, y0, x0, y1, x1, y0, rect.opacity, x1, y0, x0, y1, x1, y1 );
-		if ( size <= 0 || size >= int( sizeof( pair ) ) || output.Length( ) > JK2_RETICLE_MAX_FILE - size ) {
-			return false;
-		}
-		for ( int at = 0; at < size; ++at ) {
-			if ( pair[ at ] == ',' ) {
-				pair[ at ] = '.';
-			}
-		}
-		if ( output.Write( pair, size ) != size ) {
-			return false;
-		}
-	}
-	return true;
-}
-
 static void ExportJK2Reticles( const char *base ) {
 	const char				*definition = "def/crosshairs.def";
-	static const char *const prefix		= "guis/assets/jkx/jk2/crosshairs/crosshair";
+	const char				*materials	= "materials/jk2/crosshairs.mtr";
 	const bspSettings_t		 limits;
 	idStr					 paths[ 10 ];
 	for ( int i = 0; i < 10; ++i ) {
-		paths[ i ] = va( "%s%d.reticle", prefix, i );
+		paths[ i ] = va( "textures/jk2/crosshairs/crosshair%c.tga", 'a' + i );
 		if ( fileSystem->ReadFile( paths[ i ], NULL ) >= 0 ||
 			 fileSystem->ReadFile( paths[ i ] + ".pending", NULL ) >= 0 ) {
 			common->Warning( "jkxQ3Convert: JK2 reticle output already exists: %s", paths[ i ].c_str( ) );
 			return;
 		}
 	}
-	if ( fileSystem->ReadFile( definition, NULL ) >= 0 ||
+	if ( fileSystem->ReadFile( materials, NULL ) >= 0 || fileSystem->ReadFile( definition, NULL ) >= 0 ||
 		 fileSystem->ReadFile( "def/crosshairs.def.pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 reticle declaration already exists" );
 		return;
@@ -14500,6 +14367,7 @@ static void ExportJK2Reticles( const char *base ) {
 	}
 	idList<idStr> written;
 	idFile_Memory decl;
+	idFile_Memory shaders;
 	decl.Printf( "entityDef jk2_crosshairs {\n" );
 	bool complete = true;
 	for ( int i = 0; i < 10; ++i ) {
@@ -14515,23 +14383,37 @@ static void ExportJK2Reticles( const char *base ) {
 			break;
 		}
 		idList<unsigned char> encoded;
-		idFile_Memory		  output;
-		int					  triangles = 0;
+		imageDecodeSettings_t decode;
+		decode.maximumDimension = 512;
+		decode.maximumPixels	= 512 * 512;
+		decode.memoryLimit		= 6u * 1024u * 1024u;
+		decode.cancelled		= limits.cancelled;
+		decode.context			= limits.context;
+		imageDecodeDiagnostic_t diagnostic;
+		idList<byte>			pixels;
+		int						width  = 0;
+		int						height = 0;
 		if ( !assets.Read( reference, encoded, 4u * 1024u * 1024u ) ||
-			 !WriteJK2Reticle( encoded, limits, output, triangles ) ||
-			 !PublishGeneratedFile( paths[ i ], output.GetDataPtr( ), output.Length( ) ) ) {
-			common->Warning( "jkxQ3Convert: failed retail JK2 reticle '%s' (decode, limits or output)",
-							 member.c_str( ) );
+			 !R_DecodeTgaMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, decode, diagnostic ) ||
+			 !PublishGeneratedFile( paths[ i ], encoded.Ptr( ), encoded.Num( ) ) ) {
+			common->Warning( "jkxQ3Convert: failed retail JK2 reticle '%s'", member.c_str( ) );
 			complete = false;
 			break;
 		}
 		written.Append( paths[ i ] );
-		decl.Printf( "\"crosshair_%d\" \"%s\"\n", i, paths[ i ].c_str( ) );
-		char digest[ 65 ];
-		HashSourceBytes( encoded, digest );
-		common->Printf( "jkxQ3Convert: JK2 reticle %c source SHA-256 %s, %d triangles\n", 'a' + i, digest, triangles );
+		const idStr material = va( "jk2/crosshairs/crosshair%c", 'a' + i );
+		shaders.Printf(
+			"%s\n{\n sort gui\n {\n blend blend\n colored\n linear\n clamp\n forceHighQuality\n map %s\n }\n}\n",
+			material.c_str( ), paths[ i ].c_str( ) );
+		decl.Printf( "\"crosshair_%d\" \"%s\"\n", i, material.c_str( ) );
 	}
 	decl.Printf( "}\n" );
+	if ( complete ) {
+		complete = PublishGeneratedFile( materials, shaders.GetDataPtr( ), shaders.Length( ) );
+		if ( complete ) {
+			written.Append( materials );
+		}
+	}
 	if ( complete && PublishGeneratedFile( definition, decl.GetDataPtr( ), decl.Length( ) ) ) {
 		written.Append( definition );
 		if ( DeclManager_RegisterFile( definition, DECL_ENTITYDEF ) ) {
