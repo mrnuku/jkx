@@ -130,6 +130,7 @@ def report_attack_playback(trace):
     observed_cut = {}
     pose_samples = 0
     spin_samples = 0
+    flip_samples = 0
     # PM_SpinningSaberAnim's transitions on all styles, plus the fast-style set.
     spins = {"BR__L", "BR_BL", "_R_BL", "_L_BR", "BL_BR", "BL__R"}
     fast_spins = {"_R__L", "TR_BL", "BR_TL", "TL_BR", "_L__R", "BL_TR"}
@@ -151,7 +152,12 @@ def report_attack_playback(trace):
         binding = re.match(r"SABER_BIND actor=(\w+) .*?clip=(\w+) .*? start=(\d+) end=(\d+) event=(\w+)", line)
         if binding:
             actor, clip, start, end, event = binding.groups()
-            prior, deadline = previous_bind.get(actor, ("", 0))
+            prior, began, deadline = previous_bind.get(actor, ("", 0, 0))
+            if event == "jump_attack" and actor in ("tavion", "luke", "desann", "reborn"):
+                if not (re.fullmatch(r"BOTH_[AT][1-5]_[A-Z_]+", prior) and
+                        0 <= int(start) - began < 500 and int(start) < deadline and
+                        clip in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1")):
+                    raise RuntimeError(f"{actor} started {clip} outside the jump-attack window of {prior}")
             if re.fullmatch(r"BOTH_[ST][1-5]_\w+", prior) and clip.startswith("BOTH_A") and event == "advance":
                 if not 0 <= int(start) - deadline < 16:
                     raise RuntimeError(f"{actor} missed the first simulation tick for {prior} -> {clip}")
@@ -159,7 +165,7 @@ def report_attack_playback(trace):
                 if deadline <= sample <= int(start) and torso not in (prior, clip):
                     raise RuntimeError(f"{actor} passed through {torso} at the boundary of {prior} -> {clip}")
                 chain_boundaries += 1
-            previous_bind[actor] = (clip, int(end))
+            previous_bind[actor] = (clip, int(start), int(end))
         spin = re.search(r"actor=(?:luke|tavion) move=\d+ torso=(BOTH_T([1-5])_([A-Z_]+)) frame=(\d+) "
                          r"start=-?\d+ end=(-?\d+) legs=(\w+) frame=(\d+)", line) if pose else None
         if spin and int(pose[1]) < int(spin[5]) and (spin[3] in spins or
@@ -167,6 +173,12 @@ def report_attack_playback(trace):
             spin_samples += 1
             if spin[1] != spin[6] or spin[4] != spin[7]:
                 raise RuntimeError(f"Full-body saber spin diverged on torso and legs: {line}")
+        if pose and pose[3] in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1"):
+            frames = re.search(r"frame=(\d+) start=-?\d+ end=(-?\d+) legs=(\w+) frame=(\d+)", line)
+            if frames and int(pose[1]) < int(frames[2]):
+                flip_samples += 1
+                if pose[3] != frames[3] or frames[1] != frames[4]:
+                    raise RuntimeError(f"Flip attack diverged on torso and legs: {line}")
         if pose and pose[2] in observed_cut:
             end = pending_attack[pose[2]][1]
             if int(pose[1]) < end:
@@ -199,6 +211,7 @@ def report_attack_playback(trace):
           f"{interrupted_cuts} replaced early by a logged event, {unclassified_cuts} unclassified")
     print(f"Committed torso samples matching the requested cut before its end or clash: {pose_samples}")
     print(f"Full-body spin samples with matching torso and leg frames: {spin_samples}")
+    print(f"Full-body flip attack samples with matching torso and leg frames: {flip_samples}")
     print(f"Windup or transition to cut on the first eligible tick: {chain_boundaries}")
     if unclassified_cuts:
         raise RuntimeError("Unclassified early saber cut replacement")
