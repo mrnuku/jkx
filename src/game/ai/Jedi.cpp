@@ -536,6 +536,30 @@ jk2::jediAttack_t jkxJedi::AttackRequest( idEntity &target ) {
 								   spawnArgs.GetBool( "no_ranged_fire" ) );
 }
 
+bool jkxJedi::CanFlipOver( idEntity &target, const idVec3 &forward ) const {
+	if ( target.health <= 0 || spawnArgs.GetBool( "no_acrobatics" ) || spawnArgs.GetBool( "script_unarmed" ) ||
+		 target.GetPhysics( )->GetBounds( )[ 1 ].z <= 12.0f ) {
+		return false;
+	}
+	idAnimator		  *model = target.GetAnimator( );
+	const idAnimBlend *legs	 = model ? model->CurrentAnim( ANIMCHANNEL_LEGS ) : NULL;
+	if ( legs && legs->AnimNum( ) ) {
+		const char *pose = legs->AnimFullName( );
+		const bool	rising =
+			idStr::Icmpn( pose, "BOTH_GETUP", 10 ) == 0 || idStr::Icmpn( pose, "BOTH_FORCE_GETUP", 16 ) == 0;
+		if ( idStr::Icmpn( pose, "BOTH_KNOCKDOWN", 14 ) == 0 ||
+			 ( rising && gameLocal.time - legs->GetStartTime( ) < 500 ) ) {
+			return false;
+		}
+	}
+	idVec3		toward	 = target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+	const float distance = toward.Length( );
+	toward.z			 = 0.0f;
+	toward.Normalize( );
+	return jk2::JediFlipTarget( attackStyle, Rank( ), spawnArgs.GetInt( "force_jump_level", "3" ), distance,
+								forward * toward );
+}
+
 void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 	idEntity  *target  = GetEnemy( );
 	const bool riposte = request == jk2::jediAttack_t::COUNTER && CanCounter( saberMoves.Current( ) );
@@ -550,14 +574,11 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 		}
 
 		counter			   = false;
-		if ( !riposte && ( attackStyle == 2 || attackStyle == 5 ) && GetPhysics( )->HasGroundContacts( ) &&
-			 !spawnArgs.GetBool( "no_acrobatics" ) && spawnArgs.GetInt( "force_jump_level", "3" ) > 1 &&
-			 target->GetPhysics( )->GetBounds( )[ 1 ].z > 12.0f &&
-			 ( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) < 10000.0f &&
+		const idVec3 forward = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToForward( );
+		if ( !riposte && GetPhysics( )->HasGroundContacts( ) && CanFlipOver( *target, forward ) &&
 			 gameLocal.random.RandomInt( 3 ) == 0 && gameLocal.random.RandomInt( 3 ) == 0 ) {
 			idVec3		velocity;
-			const char *clip = jkx::FlipOverAttack(
-				*this, *target, idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToForward( ), velocity );
+			const char *clip = jkx::FlipOverAttack( *this, *target, forward, velocity );
 			if ( StartPhase( FLIP_ATTACK, clip, false, false, saberMoves.Special( clip ) ) ) {
 				GetPhysics( )->SetLinearVelocity( velocity );
 				jkx::PlayForceCue( *this, "snd_jump" );
@@ -910,18 +931,12 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	return true;
 }
 
-bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase ) {
-	idPhysics	*physics = GetPhysics( );
-	const idVec3 origin	 = physics->GetOrigin( );
-	idVec3		 launch	 = physics->GetLinearVelocity( ) + horizontal;
-	if ( chase ) {
-		launch.z = charge;
-	} else {
-		launch.z += charge;
-	}
+bool jkxJedi::JumpTrajectoryClear( const idVec3 &launch, bool allowOpponent, const char *&reason ) {
+	idPhysics	*physics  = GetPhysics( );
+	const idVec3 origin	  = physics->GetOrigin( );
 	idVec3		previous = origin;
 	bool		safe	 = false;
-	const char *reason	 = "no_landing";
+	reason				  = "no_landing";
 	for ( int ms = 100; ms <= 4000; ms += 100 ) {
 		const float	 t	   = MS2SEC( ms );
 		const idVec3 point = origin + launch * t + physics->GetGravity( ) * ( 0.5f * t * t );
@@ -933,7 +948,7 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 		gameLocal.TraceBounds( this, tr, previous, point, physics->GetBounds( ), MASK_MONSTERSOLID, this );
 		if ( tr.fraction < 1.0f ) {
 			const idEntity *hit		 = gameLocal.GetTraceEntity( tr );
-			const bool		opponent = chase && hit != NULL && hit == GetEnemy( );
+			const bool		opponent = allowOpponent && hit != NULL && hit == GetEnemy( );
 			const bool		floor =
 				point.z < previous.z && tr.c.normal.z >= 0.7f && ( hit == NULL || !hit->IsType( idActor::Type ) );
 			safe = tr.fraction > 0.0f && ( floor || opponent );
@@ -942,6 +957,41 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 			break;
 		}
 		previous = point;
+	}
+	return safe;
+}
+
+bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase ) {
+	idPhysics *physics = GetPhysics( );
+
+	idVec3 launch = physics->GetLinearVelocity( ) + horizontal;
+	if ( chase ) {
+		launch.z = charge;
+	} else {
+		launch.z += charge;
+	}
+	const char *reason;
+	const bool	safe = JumpTrajectoryClear( launch, chase, reason );
+	const char *flip = NULL;
+	if ( safe && charge == 225 && saberMoves.Committed( ) && gameLocal.time - saberMoves.StartTime( ) < 500 &&
+		 ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
+		   saberMoves.Phase( ) == jkxSaberMoveController::PHASE_TRANSITION ) &&
+		 !saberMoves.FullBody( saberMoves.Current( ), attackStyle ) && GetEnemy( ) != NULL &&
+		 animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) ==
+			 GetAnim( ANIMCHANNEL_TORSO, saberMoves.Clip( saberMoves.Current( ), attackStyle ) ) ) {
+		const idVec3 forward = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToForward( );
+		if ( CanFlipOver( *GetEnemy( ), forward ) ) {
+			idVec3 velocity;
+			flip = jkx::FlipOverAttack( *this, *GetEnemy( ), forward, velocity );
+			const char *flipReason;
+			if ( JumpTrajectoryClear( velocity, true, flipReason ) &&
+				 StartPhase( FLIP_ATTACK, flip, false, false, saberMoves.Special( flip ),
+							 jkxSaberMoveController::JUMP_ATTACK ) ) {
+				launch = velocity;
+			} else {
+				flip = NULL;
+			}
+		}
 	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_JUMP t=%d actor=%s request=%s charge=%d safe=%d reason=%s\n", gameLocal.time,
@@ -954,7 +1004,7 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 		return false;
 	}
 	physics->SetLinearVelocity( launch );
-	if ( !chase ) {
+	if ( !chase || flip != NULL ) {
 		jkx::PlayForceCue( *this, "snd_jump" );
 	}
 	return true;

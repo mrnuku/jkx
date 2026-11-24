@@ -42,6 +42,12 @@ inline jediEvade_t JediFailedStrafe( Random &random, bool lightning, bool throwi
 	return attacking || throwing ? jediEvade_t::BLOCK : jediEvade_t::NONE;
 }
 
+// PM_CheckJump and PM_AttackForEnemyPos share the flip-over target gates.
+inline bool JediFlipTarget( int style, jediRank_t rank, int levitation, float distance, float facing ) {
+	return ( style == 2 || style == 5 ) && ( rank == RANK_CREWMAN || rank >= RANK_LT ) && levitation > 1 &&
+		   distance < 100.0f && facing > 0.3f;
+}
+
 inline bool JediInPowerRange( float reach, bool dontFire ) {
 	return reach > ( dontFire ? 64.0f : 50.0f ) && reach <= 256.0f;
 }
