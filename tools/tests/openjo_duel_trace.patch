@@ -50,7 +50,7 @@ index e2a375a2..5a44d60c 100644
 \ No newline at end of file
 +}
 diff --git a/codeJK2/game/g_combat.cpp b/codeJK2/game/g_combat.cpp
-index 3a35dbf4..07c72b15 100644
+index 3a35dbf4..02df2d34 100644
 --- a/codeJK2/game/g_combat.cpp
 +++ b/codeJK2/game/g_combat.cpp
 @@ -3383,6 +3383,11 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
@@ -65,3 +65,24 @@ index 3a35dbf4..07c72b15 100644
  		NPC_FreeCombatPoint( self->NPC->combatPoint );
  		if ( self->NPC->group )
  		{
+@@ -5111,6 +5116,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
+ 		}
+ 	}
+ 
++	const int duelHealthBefore = targ->health;
+ 	// do the damage
+ 	if ( targ->health <= 0 )
+ 	{
+@@ -5291,6 +5297,12 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, vec3_
+ 			g_lastClientDamaged = targ;
+ 		}
+ 
++		if ( mod == MOD_SABER && targ->health < duelHealthBefore && targ->NPC && attacker && attacker->NPC &&
++			 gi.cvar( "d_saberBattleLog", "0", CVAR_CHEAT )->integer )
++		{
++			gi.Printf( "DUEL_HIT t=%d actor=%s victim=%s hp=%d damage=%d location=%d\n", level.time,
++				attacker->NPC_type, targ->NPC_type, targ->health, duelHealthBefore - targ->health, hitLoc );
++		}
+ 		//TEMP HACK FOR PLAYER LOOK AT ENEMY CODE
+ 		//FIXME: move this to a player pain func?
+ 		if ( targ->s.number == 0 )

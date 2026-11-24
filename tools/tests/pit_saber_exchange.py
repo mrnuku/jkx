@@ -75,6 +75,11 @@ def main():
     placements = {"near": (795, -1092), "bridge": (706, -1092), "flank": (810, -1250), "walkway": (751, -1092)}
     mode.add_argument("--battle", choices=placements, help="run a full Pit duel from the selected Luke placement")
     parser.add_argument("--battle-limit", type=int, default=300, help="game seconds before reporting an unfinished fight")
+    parser.add_argument("--trial", type=int, choices=(1, 2, 3), help="retain separate evidence for repeated battles")
+    parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
+    parser.add_argument("--style", type=int, choices=(1, 2, 3), help="Kyle's stance for the authored Pit start")
+    parser.add_argument("--clip-ffmpeg", type=Path, help="encode a six-second silent spectator clip in each engine")
+    parser.add_argument("--opponent", choices=("tavion", "desann", "reborn"), default="tavion")
     engine = parser.add_mutually_exclusive_group()
     engine.add_argument("--native-only", action="store_true", help="repeat the JKX half of an existing battle")
     engine.add_argument("--reference-only", action="store_true",
@@ -82,6 +87,12 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.style and not args.from_spawn:
+        parser.error("--style requires --from-spawn")
+    if args.clip_ffmpeg and not args.spectator:
+        parser.error("--clip-ffmpeg requires --spectator")
+    if args.opponent != "tavion" and not args.spectator:
+        parser.error("--opponent requires --spectator")
     if (args.reference_only or args.native_only) and not args.battle:
         parser.error("single-engine runs require --battle")
     if args.battle:
@@ -98,22 +109,45 @@ def main():
     home = profiles / "saber-parity/openjk"
     profile = profiles / "charge-light"
     stem = "npc_exchange" if args.spectator else "spawn_exchange" if args.from_spawn else "exchange"
+    if args.style:
+        stem += f"_style{args.style}_skill{args.skill}"
+    if args.opponent != "tavion":
+        stem += "_" + args.opponent
     if args.battle:
         stem = "battle_" + args.battle
+        if args.trial:
+            stem += f"_trial{args.trial}"
     label = f"pit-saber-{stem}"
     reference = ["wait 100", "cg_thirdPerson 1"]
     native = ["devmap jk2/pit", "waitMsec 1600", "pm_thirdPerson 1"]
     if args.spectator:
+        native.remove("waitMsec 1600")
+        if args.trial and args.trial > 1:
+            # SP resets idGameLocal::random to zero at map start. Advance its stream
+            # in this diagnostic session before the actors get a simulation frame.
+            draws = (args.trial - 1) * 4096
+            native.append(f'script "float i; for (i = 0; i < {draws}; i++) {{ sys.random(1); }}"')
+            native.append(f"echo DUEL_RNG_OFFSET {draws}")
         x, y = placements[args.battle] if args.battle else (751, -1092)
         reference.extend(["notarget", "noclip", "cg_drawGun 0", "cg_thirdPerson 0", f"setviewpos {x-64} {y} 12 0",
                           "wait 2", "npc spawn luke luke", "setviewpos 806 -1370 4 90"])
         native.extend(["notarget", "noclip", "ui_showGun 0", "pm_thirdPerson 0", "setviewpos 806 -1370 4 0 90 0",
                        f'spawn luke name luke origin "{x} {y} -10" angle 0', "ai_debugActions *"])
+        if args.opponent != "tavion":
+            reference.extend(["npc kill tavion", "setviewpos 924 -1092 12 180", "wait 2",
+                              f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
+            native.extend(['script "$tavion.remove()"', "wait 2",
+                           f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
         if args.openjo_trace_module:
             reference.insert(0, "set d_saberBattleLog 1")
     elif not args.from_spawn:
         reference.extend(["setviewpos 790 -1092 20 0", "give weaponnum 1", "weapon 1"])
         native.append("setviewpos 790 -1092 20 0 0 0")
+    if args.style:
+        reference.extend(["give weaponnum 1", "wait 5", "weapon 1", "wait 60"])
+        # Pit opens in medium. Outcast's attack-cycle order is medium, strong, fast.
+        reference.extend(["saberAttackCycle", "wait 10"] * ((args.style - 2) % 3))
+        native.append(f"saberStyle {args.style}")
     reference.append("wait 60")
     native.append("waitMsec 1000")
     exchanges = [("forward", False, 25), ("moveleft", True, 28), ("back", False, 20),
@@ -123,6 +157,8 @@ def main():
                      ("back", False, 30), ("moveright", True, 40)]
     if args.spectator:
         exchanges = [(None, False, 36)] * 12
+    if args.clip_ffmpeg:
+        exchanges = [(None, False, 6)] * 60
     if args.battle:
         exchanges = [(None, False, 60)] * 6
         native.extend(["testMission player1", "testMission luke", "testMission tavion"])
@@ -154,12 +190,13 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     cfg = home / "OpenJK" / f"{label}.cfg"
-    cfg.write_text("\n".join(reference) + "\n", encoding="ascii")
+    if not args.native_only:
+        cfg.write_text("\n".join(reference) + "\n", encoding="ascii")
     game = args.openjo.resolve().parent
     opts = dict(fs_basepath=str(game), fs_homepath=str(home), fs_game="OpenJK", r_fullscreen="0",
                 r_mode="-1", r_customwidth="1920", r_customheight="1080", s_initsound="0", s_volume="0",
                 s_musicvolume="0", s_volumeVoice="0", in_mouse="0", com_maxfps="60",
-                com_maxfpsUnfocused="60", g_spskill="1", con_notifytime="0")
+                com_maxfpsUnfocused="60", g_spskill=str(args.skill), con_notifytime="0")
     windows = {}
     if sys.platform == "win32":
         startup = subprocess.STARTUPINFO()
@@ -216,13 +253,15 @@ def main():
                       re.compile(r"testMission: name=(?:luke|tavion) health=(?:0\b|-\d+)"), args.battle_limit):
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                      profile, root / ".tmp/jkx/runtime-cache", label,
-                     ["+set", "g_skill", "1", "+set", "developer", "1", "+set", "com_skipLoadingContinue", "1",
+                     ["+set", "g_skill", str(args.skill), "+set", "developer", "1", "+set", "com_skipLoadingContinue", "1",
                       "+set", "com_loadingContinueAutoAdvance", "1", "+set", "r_mode", "-1",
                       "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", f"configs/{cfg.name}"], 150 + (args.battle_limit * 3 if args.battle else 0))
+    if re.search(r"(?m)^(?:FATAL|ERROR):", log):
+        raise RuntimeError(f"Engine error in {engine_log}")
     if "EXCHANGE_DONE" not in log or any(not p.is_file() for p in native_files + ([] if args.native_only else reference_files)):
         raise RuntimeError("Incomplete Pit capture sequence")
-    if args.spectator and not args.battle and any(f"JKX_DUELIST {actor} BOTH_A" not in log for actor in ("luke", "tavion")):
+    if args.spectator and not args.battle and any(f"JKX_DUELIST {actor} BOTH_A" not in log for actor in ("luke", args.opponent)):
         raise RuntimeError("Expected both duelists to attack in the spectator run")
     if args.battle:
         if any(f"testMission: name={actor} health=" not in log for actor in ("luke", "tavion")):
@@ -233,6 +272,17 @@ def main():
         print(f"JKX defeated actor: {defeat[1]}" if defeat else "JKX observation limit reached with no recorded death")
     else:
         print(f"Captured {len(exchanges)} matched input intervals. Inspect the contact and facing in both views.")
+    if args.clip_ffmpeg:
+        encoder_list = subprocess.check_output([str(args.clip_ffmpeg.resolve()), "-hide_banner", "-encoders"],
+                                               text=True, stderr=subprocess.STDOUT)
+        codec = "libx264" if " libx264 " in encoder_list else "libopenh264" if " libopenh264 " in encoder_list else "mpeg4"
+        for engine, frames in (("openjk2", reference_files), ("jkx", native_files)):
+            output = root / ".tmp/jkx" / f"pit-saber-{engine}.mp4"
+            subprocess.run([str(args.clip_ffmpeg.resolve()), "-nostdin", "-loglevel", "error", "-y", "-framerate", "10",
+                            "-i", str(frames[0].parent / f"{stem}_%d.png"), "-frames:v", "60", "-vf", "scale=960:540",
+                            "-c:v", codec, "-b:v", "4M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)], check=True)
+            for path in frames:
+                path.unlink()
 
 
 if __name__ == "__main__":

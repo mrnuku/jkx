@@ -671,6 +671,81 @@ On the walkway they traded damage, then Tavion dropped 80 units below Luke.
 Both reported idle with no movement goal and remained at 140 and 202 health
 respectively through the five-minute limit. Neither observation was a win.
 
+### Pit pursuit and NPC duel spacing
+
+The earlier stalls above were reproduced before changing pursuit. The combat
+logs showed grounded opponents with a live enemy and no movement goal. Waiting
+for an incoming bolt kept either saber fighter from attempting a jump. Native
+visibility could also drop at the lip of the ledge. The duelist now tests its
+walk path and floor support, tries native navigation for an obscured opponent,
+and checks a full-hull ballistic path to a supported landing. Scripted moves
+retain control. A hunt with no native route can try a collision-checked jump;
+that last fallback differs from Outcast's sight test.
+
+Kyle and the duelist share the forward and vertical launch for flip stab and
+flip slash. The full-body NPC move has the retail 300 ms lead-in and trailing
+damage exclusion. The one-sided flip-window and short-animation boundaries
+are covered by the native saber-sweep fixture. Authored jump and damage
+conditions still require independent checks for other acrobatics.
+
+**Matched in source only.** Jedi combat spacing uses predicted saber reach,
+aggression, a 250–1,000 ms backward command, a 500–2,000 ms forward command,
+and a 1–2 second pause when reversing direction. The SDK tracks destinations,
+so a duelist must protect its retreat from an intervening melee chase command.
+See `Jedi_CombatDistance`, `Jedi_DebounceDirectionChanges` and
+`Jedi_CombatTimersUpdate` in Outcast's `AI_Jedi.cpp`. A native path goal and
+Outcast's movement command can still produce different displacements.
+
+**Still open.** JKX resolves one damaging hit per victim per swing. Retail
+accumulates posed body entry and exit distances across traces before applying
+hit-location modifiers and damage limits. The paired lock contest, simultaneous
+clashes, wall-running evasions, complete saber-flight interceptions, unsafe
+landing rejection in a controlled fight and the full player-style matrix remain
+unqualified. The OpenJK2 authored-spawn style capture originally showed Kyle
+holding a pistol. It cannot establish player melee parity. The NPC spectator
+matrix uses no attack input and logs the two opponents separately.
+
+Reproduce the NPC matrix with `--trial 1`, `2` and `3` for each of the four
+placements. Trials two and three advance the native SP random stream before
+spawning the observer's opponent; SP otherwise resets the stream on each load.
+`tools/tests/pit_battle_report.py` reads the two isolated profile logs and prints
+each finish, observed duration, flip entries, health and separation. Close
+means a three-dimensional origin separation of at most 100 units, sampled once
+per observed game second. This is a spacing metric, not a blade contact.
+
+**Verified in Pit, medium.** All twelve JKX bouts and twelve muted OpenJK2
+bouts ended in a death. Observed fight times in game seconds, in trial order:
+
+| Luke placement | OpenJK2 | JKX |
+| --- | --- | --- |
+| Bridge | 30.1 / 29.8 / 36.8 | 28.7 / 35.5 / 33.6 |
+| Walkway | 46.5 / 46.9 / 43.9 | 19.9 / 51.1 / 64.8 |
+| Flank | 21.6 / 6.3 / 33.2 | 100.0 / 40.4 / 31.6 |
+| Near | 52.4 / 20.3 / 71.5 | 48.3 / 40.4 / 37.5 |
+
+Before the directional movement changes, 484 of 539 JKX spacing samples
+(90%) were inside 100 units. Afterward it was 384 of 515 (75%). OpenJK2
+had 186 of 443 (42%). The bridge remains especially crowded: 92 of 93
+JKX samples versus 42 of 98 in OpenJK2. Tavion entered 19 flip stabs or
+slashes in JKX versus 46 in OpenJK2; Luke entered 12 versus 9. Tavion won
+11 JKX bouts and 7 OpenJK2 bouts. These counts describe this matrix, not
+estimated win probabilities. Native entries use move-start logs and retail
+entries use changes in the AI tick's leg clip. The tick can miss a brief clip.
+
+An additional near-placement fight with per-hit logging recorded 17 NPC saber
+damage events in JKX (median 25, range 5–30) and 31 in OpenJK2 (median 7,
+range 2–100). This is one independent fight per engine. JKX logs the health
+delta and the reference logs damage in the retail combat path. The distributions
+point to contact resolution for further comparison, without establishing a
+damage multiplier. No spectator blaster input was used in the 24-fight matrix.
+
+The Pit spawn fixture verified Desann at 500/625/750 health across the three
+difficulties and the ordinary Reborn at 40. Desann uses the larger compiled
+navigation hull. The acrobat, fencer and Force-user Reborn variant bundles
+were staged. The boss variant's torso uses a second alpha-blended
+`alphaGen lightingSpecular` stage that the native material planner rejects.
+That actor remains unqualified.
+
 ## Pit and Tavion
 
 While testing Pit re-engagement, Tavion held a clear line of sight to Kyle with her saber phase ready and her torso playing looping idle. The SDK action remained active past the recorded recovery end and prevented both pursuit and new swings. Mobile saber moves now use their own phase end time for the native torso action and start playback through the actor animation API. The SDK still handles action cleanup and interruptions.

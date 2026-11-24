@@ -34,9 +34,15 @@ def main():
     sys.setSpawnArg("map_health", "71");
     sys.setSpawnArg("origin", "900 -1220 -31.75");
     sys.spawn("tavion");
+    sys.setSpawnArg("name", "test_desann");
+    sys.setSpawnArg("origin", "900 -1340 -31.75");
+    sys.spawn("desann");
+    sys.setSpawnArg("name", "test_reborn");
+    sys.setSpawnArg("origin", "800 -1340 -31.75");
+    sys.spawn("reborn");
 }
 void reportHealth() {
-    sys.println("DUELIST_HEALTH " + $tavion.getHealth() + " " + $test_luke.getHealth() + " " + $test_override.getHealth());
+    sys.println("DUELIST_HEALTH " + $tavion.getHealth() + " " + $test_luke.getHealth() + " " + $test_override.getHealth() + " " + $test_desann.getHealth() + " " + $test_reborn.getHealth());
 }
 ''')
     try:
@@ -47,8 +53,8 @@ void reportHealth() {
                           "+exec", f"configs/{label}.cfg"], 180)
     finally:
         script.unlink()
-    rows = [tuple(map(int, row)) for row in re.findall(r"(?m)^DUELIST_HEALTH (\d+) (\d+) (\d+)", log)]
-    expected = [(300, 200, 71), (375, 250, 71), (450, 300, 71)]
+    rows = [tuple(map(int, row)) for row in re.findall(r"(?m)^DUELIST_HEALTH (\d+) (\d+) (\d+) (\d+) (\d+)", log)]
+    expected = [(300, 200, 71, 500, 40), (375, 250, 71, 625, 40), (450, 300, 71, 750, 40)]
     if rows != expected:
         raise RuntimeError(f"Expected {expected}, observed {rows}")
     print(rows)

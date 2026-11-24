@@ -82,6 +82,11 @@ int main( ) {
 		return 1;
 	}
 	const vector_t oldBase = { 0.0f, 0.0f };
+	if ( jkx::FlipDamageWindow( 1299, 1000, 2000 ) || !jkx::FlipDamageWindow( 1300, 1000, 2000 ) ||
+		 !jkx::FlipDamageWindow( 1699, 1000, 2000 ) || jkx::FlipDamageWindow( 1700, 1000, 2000 ) ||
+		 jkx::FlipDamageWindow( 1300, 1000, 1600 ) ) {
+		return 10;
+	}
 	const vector_t oldTip  = { 0.0f, 40.0f };
 	const vector_t base	   = { 12.0f, 0.0f };
 	const vector_t tip	   = { 12.0f, 40.0f };

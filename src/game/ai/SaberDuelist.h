@@ -32,7 +32,8 @@ private:
 		FORCE_CAST,
 		SABER_FLIGHT,
 		GUARD,
-		TRANSITION
+		TRANSITION,
+		FLIP_ATTACK
 	};
 
 	struct move_t {

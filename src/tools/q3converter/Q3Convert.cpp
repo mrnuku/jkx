@@ -18684,24 +18684,80 @@ static void ExportJK2SaberContacts( const char *base ) {
 	common->Warning( "jkxQ3Convert: could not export JK2 saber contact sounds" );
 }
 
-static void ExportJK2Duelist( const char *base, bool luke ) {
-	const char	   *actor	 = luke ? "luke" : "tavion";
+static bool ReadDuelistDefinition( assetSet_t &assets, const char *actor, idDict &definition ) {
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	if ( !assets.Find( "ext_data/npcs.cfg", reference ) || !assets.Read( reference, bytes, 512u * 1024u ) ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	idLexer lexer;
+	lexer.SetFlags( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS );
+	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, "ext_data/npcs.cfg" ) ) {
+		return false;
+	}
+	idToken name;
+	while ( lexer.ReadToken( &name ) && lexer.ExpectTokenString( "{" ) ) {
+		if ( name.Icmp( actor ) != 0 ) {
+			if ( !lexer.SkipBracedSection( false ) ) {
+				return false;
+			}
+			continue;
+		}
+		idToken key;
+		while ( lexer.ReadToken( &key ) && key != "}" ) {
+			idToken value;
+			if ( !lexer.ReadTokenOnLine( &value ) ) {
+				return false;
+			}
+			definition.Set( key, value );
+		}
+		return key == "}" && !lexer.HadError( ) && definition.GetInt( "health" ) > 0;
+	}
+	return false;
+}
+
+static void ExportJK2Duelist( const char *base, const char *actor, bool definitionOnly ) {
+	const bool luke	  = idStr::Icmp( actor, "luke" ) == 0;
+	const bool tavion = idStr::Icmp( actor, "tavion" ) == 0;
+	const bool desann = idStr::Icmp( actor, "desann" ) == 0;
+	assetSet_t assets;
+	idDict	   npc;
+	if ( !OpenSources( base, assets ) || !ReadDuelistDefinition( assets, actor, npc ) ) {
+		common->Warning( "jkxQ3Convert: missing retail NPC definition for %s", actor );
+		return;
+	}
+	const bool		reborn	  = idStr::Icmp( npc.GetString( "class" ), "reborn" ) == 0;
+	const char	   *rank	  = npc.GetString( "rank", "civilian" );
+	const bool		acrobat	  = idStr::Icmp( rank, "crewman" ) == 0;
+	const bool		forceUser = idStr::Icmp( rank, "ensign" ) == 0;
+	const bool		fencer	  = idStr::Icmp( rank, "ltjg" ) == 0;
+	const bool		boss	  = idStr::Icmp( rank, "lt" ) == 0;
+	const idStr		modelDir  = idStr( "models/players/" ) + npc.GetString( "playerModel" );
 	const idStr		stem	 = idStr( "" ) + actor;
-	const idStr		model	 = idStr( "models/players/" ) + actor + "/model.glm";
-	const idStr		skin	 = idStr( "models/players/" ) + actor + "/model_default.skin";
-	const char	   *skeleton = "models/players/_humanoid/_humanoid.gla";
-	assetSet_t		assets;
+	const idStr		model	  = modelDir + "/model.glm";
+	const idStr		skin	  = modelDir + "/model_" + npc.GetString( "customSkin", "default" ) + ".skin";
+	const char	   *skeleton  = "models/players/_humanoid/_humanoid.gla";
 	idStr			joint;
 	ravenRigidTag_t hand;
-	if ( !OpenSources( base, assets ) || !ReadJK2SaberTag( assets, model.c_str( ), "*r_hand", joint, hand ) ) {
+	if ( !ReadJK2SaberTag( assets, model.c_str( ), "*r_hand", joint, hand ) ) {
 		common->Warning( "jkxQ3Convert: missing the retail saber hand tag for %s", actor );
 		return;
 	}
 	idList<idStr> owned;
-	ExportSkeletal( base, model.c_str( ), skeleton, stem.c_str( ), NULL, NULL, skin.c_str( ), 0.0f, false, &owned, NULL,
-					NULL, NULL, 1, false, NULL, true );
-	if ( owned.Num( ) == 0 ) {
-		return;
+	const idStr	  meshStem = idStr( "models/jk2/" ) + actor;
+	if ( definitionOnly ) {
+		if ( fileSystem->ReadFile( meshStem + ".md5mesh", NULL ) <= 0 ||
+			 fileSystem->ReadFile( meshStem + ".q3anims", NULL ) <= 0 ) {
+			common->Warning( "jkxQ3Convert: missing skeletal bundle for %s", actor );
+			return;
+		}
+	} else {
+		ExportSkeletal( base, model.c_str( ), skeleton, stem.c_str( ), NULL, NULL, skin.c_str( ), 0.0f, false, &owned,
+						NULL, NULL, NULL, 1, false, NULL, true );
+		if ( owned.Num( ) == 0 ) {
+			return;
+		}
 	}
 
 	struct gait_t {
@@ -18710,9 +18766,9 @@ static void ExportJK2Duelist( const char *base, bool luke ) {
 		float		speed;
 	};
 
-	static const gait_t gaits[] = { { "idle", "BOTH_SABERFAST_STANCE", 0.0f },
-									{ "walk", "BOTH_WALK2", 55.0f },
-									{ "run", "BOTH_RUN2", 200.0f },
+	const gait_t		gaits[] = { { "idle", "BOTH_SABERFAST_STANCE", 0.0f },
+									{ "walk", "BOTH_WALK2", npc.GetFloat( "walkSpeed" ) },
+									{ "run", "BOTH_RUN2", npc.GetFloat( "runSpeed" ) },
 									{ "pain", "BOTH_PAIN1", 0.0f },
 									{ "death", "BOTH_DEATH1", 0.0f } };
 	idStr				definition =
@@ -18721,12 +18777,19 @@ static void ExportJK2Duelist( const char *base, bool luke ) {
 	bool success = true;
 	for ( const gait_t &gait : gaits ) {
 		const idStr clipStem = stem + "_" + gait.alias;
-		const int	before = owned.Num( );
-		ExportSkeletal( base, model.c_str( ), skeleton, clipStem.c_str( ), NULL, gait.clip, NULL, gait.speed, false,
-						&owned, NULL, NULL, NULL, 1, false, NULL, true );
-		if ( before == owned.Num( ) ) {
-			success = false;
-			break;
+		if ( definitionOnly ) {
+			if ( fileSystem->ReadFile( meshStem + "_" + gait.alias + ".md5anim", NULL ) <= 0 ) {
+				common->Warning( "jkxQ3Convert: missing %s gait on %s", gait.alias, actor );
+				return;
+			}
+		} else {
+			const int before = owned.Num( );
+			ExportSkeletal( base, model.c_str( ), skeleton, clipStem.c_str( ), NULL, gait.clip, NULL, gait.speed, false,
+							&owned, NULL, NULL, NULL, 1, false, NULL, true );
+			if ( before == owned.Num( ) ) {
+				success = false;
+				break;
+			}
 		}
 		definition += va( "anim %s models/jk2/%s.md5anim\n", gait.alias, clipStem.c_str( ) );
 	}
@@ -18735,19 +18798,58 @@ static void ExportJK2Duelist( const char *base, bool luke ) {
 					  "\"health\" \"%d\"\n\"team\" \"%d\"\n\"turn_rate\" \"%d\"\n"
 					  "\"saber_style\" \"%d\"\n\"saber_butterfly\" \"%d\"\n"
 					  "\"saber_tint\" \"%s\"\n\"def_saber_damage\" \"damage_%s_saber\"\n",
-					  stem.c_str( ), stem.c_str( ), luke ? 200 : 300, luke ? 0 : 1, luke ? 140 : 120, luke ? 0 : 5,
-					  luke ? 0 : 1, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
-	definition += va( "\"voice_profile\" \"%s\"\n", actor );
-	definition += "\"fov\" \"160\"\n\"use_aas\" \"aas32\"\n"
-				  "\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n\"melee_range\" \"76\"\n"
+					  stem.c_str( ), stem.c_str( ), npc.GetInt( "health" ), luke ? 0 : 1, npc.GetInt( "yawSpeed" ),
+					  luke || boss ? 0 : ( tavion ? 5 : ( desann ? 4 : ( acrobat || forceUser ? 2 : 1 ) ) ),
+					  tavion ? 1 : 0, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
+	definition += va( "\"voice_profile\" \"%s\"\n", npc.GetString( "snd", actor ) );
+	definition += va( "\"aggression\" \"%d\"\n", npc.GetInt( "aggression", "3" ) );
+	int chanceScale = 5;
+	if ( desann ) {
+		chanceScale = 1;
+		definition += "\"aggression_min\" \"5\"\n\"aggression_max\" \"20\"\n";
+	} else if ( idStr::Icmp( rank, "ensign" ) == 0 ) {
+		chanceScale = 2;
+	} else if ( idStr::Icmp( rank, "civilian" ) == 0 || idStr::Icmp( rank, "crewman" ) == 0 ) {
+		chanceScale = 0;
+	}
+	definition += va( "\"force_attack_chance_scale\" \"%d\"\n", chanceScale );
+	const int	width	   = npc.GetInt( "width", "16" );
+	const int	height	   = npc.GetInt( "height", "64" );
+	const char *navigation = width > 16 || height > 80 ? "aas48" : "aas32";
+	definition += va( "\"fov\" \"%d\"\n\"use_aas\" \"%s\"\n\"mins\" \"%d %d 0\"\n\"maxs\" \"%d %d %d\"\n",
+					  npc.GetInt( "hfov", "160" ), navigation, -width, -width, width, width, height );
+	definition += "\"melee_range\" \"76\"\n"
 				  "\"attackRange\" \"0 76\"\n\"tactical_rush\" \"1\"\n\"eye_height\" \"54\"\n"
 				  "\"saber_equipped\" \"1\"\n\"snd_swing\" \"saber_swing\"\n"
 				  "\"snd_saber_block\" \"saber_block\"\n\"snd_saber_on\" \"saber_on\"\n";
-	definition += "\"force_push_level\" \"3\"\n\"force_speed_level\" \"3\"\n"
-				  "\"force_saber_throw_level\" \"3\"\n";
-	definition += va( "\"force_pull_level\" \"%d\"\n", luke ? 3 : 2 );
-	if ( !luke ) {
+	if ( reborn ) {
+		// Outcast WP_InitForcePowers and Jedi_AdjustSaberAnimLevel distinguish these ranks.
+		definition += "\"health_per_skill\" \"0\"\n";
+		definition += va( "\"force_jump_level\" \"%d\"\n\"force_speed_level\" \"%d\"\n",
+						  fencer ? 0 : ( boss || acrobat ? 2 : 1 ), boss ? 2 : 1 );
+		definition += va( "\"saber_defense\" \"%d\"\n\"saber_offense\" \"%d\"\n", boss || fencer ? 3 : 1,
+						  boss ? 3 : ( fencer ? 2 : 1 ) );
+		if ( boss || fencer || forceUser ) {
+			definition += "\"force_push_level\" \"2\"\n";
+		}
+		if ( boss || fencer ) {
+			definition += "\"force_saber_throw_level\" \"2\"\n";
+		}
+		if ( boss || forceUser ) {
+			definition += "\"force_pull_level\" \"1\"\n";
+		}
+		if ( boss ) {
+			definition += "\"force_grip_level\" \"2\"\n";
+		}
+	} else {
+		definition += "\"force_push_level\" \"3\"\n\"force_speed_level\" \"3\"\n"
+					  "\"force_saber_throw_level\" \"3\"\n\"force_jump_level\" \"3\"\n";
+		definition += va( "\"force_pull_level\" \"%d\"\n", tavion ? 2 : 3 );
+	}
+	if ( tavion ) {
 		definition += "\"force_grip_level\" \"2\"\n\"force_lightning_level\" \"2\"\n";
+	} else if ( desann ) {
+		definition += "\"force_grip_level\" \"3\"\n\"force_lightning_level\" \"3\"\n";
 	}
 	definition += va( "\"saber_hand\" \"%s\"\n", joint.c_str( ) );
 	definition += va( "\"saber_hand_origin\" \"%.9g %.9g %.9g\"\n", double( hand.origin[ 0 ] ),
@@ -18758,7 +18860,7 @@ static void ExportJK2Duelist( const char *base, bool luke ) {
 						  double( hand.axis[ row ][ 1 ] ), double( hand.axis[ row ][ 2 ] ) );
 	}
 	definition += va( "\"\n}\nentityDef damage_%s_saber\n{\n\"damage\" \"30\"\n\"saber_melee\" \"1\"\n}\n", actor );
-	if ( !luke ) {
+	if ( tavion ) {
 		definition += "entityDef player_pit\n{\n\"inherit\" \"player_kyle_saber\"\n"
 					  "\"weapon_bits\" \"4\"\n\"current_weapon\" \"2\"\n"
 					  "\"saber_offense\" \"3\"\n\"saber_defense\" \"3\"\n"
@@ -20777,11 +20879,14 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_BATON );
 		return;
 	}
-	if ( args.Argc( ) == 3 ) {
-		const bool luke = idStr::Icmp( args.Argv( 1 ), "jk2-luke" ) == 0;
-		if ( luke || idStr::Icmp( args.Argv( 1 ), "jk2-tavion" ) == 0 ) {
-			ExportJK2Duelist( args.Argv( 2 ), luke );
-			return;
+	if ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && idStr::Icmp( args.Argv( 3 ), "--definition-only" ) == 0 ) ) {
+		const char *actors[] = { "luke",		  "tavion",			 "desann",		 "reborn",
+								 "rebornacrobat", "rebornforceuser", "rebornfencer", "rebornboss" };
+		for ( const char *actor : actors ) {
+			if ( idStr::Icmp( args.Argv( 1 ), va( "jk2-%s", actor ) ) == 0 ) {
+				ExportJK2Duelist( args.Argv( 2 ), actor, args.Argc( ) == 4 );
+				return;
+			}
 		}
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-baton" ) == 0 ) {
@@ -21357,6 +21462,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-kyle-presentation <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-saber <retail base directory>\n" );
+		common->Printf(
+			"jkxQ3Convert jk2-<duelist> <retail base directory> [--definition-only]\n"
+			"  duelists: luke, tavion, desann, reborn, rebornacrobat, rebornforceuser, rebornfencer, rebornboss\n" );
 		common->Printf( "jkxQ3Convert jk2-saber-contacts <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-saber-directions <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-saber-styles <retail base directory>\n" );
