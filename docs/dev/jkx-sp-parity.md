@@ -732,6 +732,18 @@ slashes in JKX versus 46 in OpenJK2; Luke entered 12 versus 9. Tavion won
 estimated win probabilities. Native entries use move-start logs and retail
 entries use changes in the AI tick's leg clip. The tick can miss a brief clip.
 
+**Guard animation interruptions.** The medium near-placement fight had 19
+Luke and 15 Tavion guard-to-guard starts less than 100 ms apart. Retail
+`NPC_Think` runs behavior every 100 ms, or every 50 ms for saber users ranked
+above lieutenant junior grade on hard. JKX now observes blade motion each
+physics frame and evaluates its anticipatory guard on the behavior clock.
+Blade interception still runs during combat sweeps. A fresh near-placement
+fight ended with Luke's death. Its 21 Luke and 27 Tavion guard starts had
+a minimum interval of 112 ms for each actor. The regression check rejects
+sub-100 ms anticipatory guard starts on easy and medium. The earlier
+24-fight matrix predates this change. Replacement spectator clips use
+150 distinct captured frames at two fixed simulation steps per frame.
+
 An additional near-placement fight with per-hit logging recorded 17 NPC saber
 damage events in JKX (median 25, range 5–30) and 31 in OpenJK2 (median 7,
 range 2–100). This is one independent fight per engine. JKX logs the health

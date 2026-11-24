@@ -78,7 +78,7 @@ def main():
     parser.add_argument("--trial", type=int, choices=(1, 2, 3), help="retain separate evidence for repeated battles")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--style", type=int, choices=(1, 2, 3), help="Kyle's stance for the authored Pit start")
-    parser.add_argument("--clip-ffmpeg", type=Path, help="encode a six-second silent spectator clip in each engine")
+    parser.add_argument("--clip-ffmpeg", type=Path, help="encode silent spectator footage at one frame per two 16 ms simulation steps")
     parser.add_argument("--opponent", choices=("tavion", "desann", "reborn"), default="tavion")
     engine = parser.add_mutually_exclusive_group()
     engine.add_argument("--native-only", action="store_true", help="repeat the JKX half of an existing battle")
@@ -93,8 +93,8 @@ def main():
         parser.error("--clip-ffmpeg requires --spectator")
     if args.opponent != "tavion" and not args.spectator:
         parser.error("--opponent requires --spectator")
-    if (args.reference_only or args.native_only) and not args.battle:
-        parser.error("single-engine runs require --battle")
+    if (args.reference_only or args.native_only) and not args.battle and not (args.native_only and args.clip_ffmpeg):
+        parser.error("single-engine runs require --battle or a native spectator clip")
     if args.battle:
         if (not args.openjo_trace_module and not args.native_only) or not 10 <= args.battle_limit <= 600:
             parser.error("--battle requires the OpenJK2 trace module and a limit of 10 to 600 seconds")
@@ -158,7 +158,9 @@ def main():
     if args.spectator:
         exchanges = [(None, False, 36)] * 12
     if args.clip_ffmpeg:
-        exchanges = [(None, False, 6)] * 60
+        reference.append("set fixedtime 16")
+        native.append("set com_fixedTic 1")
+        exchanges = [(None, False, 2)] * 150
     if args.battle:
         exchanges = [(None, False, 60)] * 6
         native.extend(["testMission player1", "testMission luke", "testMission tavion"])
@@ -179,7 +181,7 @@ def main():
         if movement:
             direction = movement.removeprefix("move")
             native.append(f"openq4_testInput {ms} {direction} 127" + (" attack" if attack else ""))
-        native.append(f"waitMsec {ms}")
+        native.append(f"wait {frames}" if args.clip_ffmpeg else f"waitMsec {ms}")
         if i in capture_indices:
             native.append(f'screenshot "screenshots/{stem}_{i}.png"')
         if args.battle:
@@ -223,7 +225,7 @@ def main():
                     args.battle_limit):
                 subprocess.run([str(args.openjo.resolve()), *settings, "+devmap", "pit", "+exec", cfg.name],
                                cwd=home, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                               timeout=120 + (args.battle_limit * 3 if args.battle else 0), check=True, **windows)
+                               timeout=120 + (len(exchanges) if args.clip_ffmpeg else 0) + (args.battle_limit * 3 if args.battle else 0), check=True, **windows)
         finally:
             if override:
                 override.unlink()
@@ -263,6 +265,14 @@ def main():
         raise RuntimeError("Incomplete Pit capture sequence")
     if args.spectator and not args.battle and any(f"JKX_DUELIST {actor} BOTH_A" not in log for actor in ("luke", args.opponent)):
         raise RuntimeError("Expected both duelists to attack in the spectator run")
+    if args.spectator and args.skill < 2:
+        last_guard = {}
+        trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        for actor, timestamp in re.findall(r"^JKX_DUELIST (\S+) BOTH_P1_\S+ origin .*? time=(\d+)$", trace, re.M):
+            now = int(timestamp)
+            if actor in last_guard and now - last_guard[actor] < 100:
+                raise RuntimeError(f"{actor} restarted guard after {now - last_guard[actor]} ms")
+            last_guard[actor] = now
     if args.battle:
         if any(f"testMission: name={actor} health=" not in log for actor in ("luke", "tavion")):
             raise RuntimeError("Both duelists must be present for a full battle")
@@ -276,10 +286,11 @@ def main():
         encoder_list = subprocess.check_output([str(args.clip_ffmpeg.resolve()), "-hide_banner", "-encoders"],
                                                text=True, stderr=subprocess.STDOUT)
         codec = "libx264" if " libx264 " in encoder_list else "libopenh264" if " libopenh264 " in encoder_list else "mpeg4"
-        for engine, frames in (("openjk2", reference_files), ("jkx", native_files)):
+        recordings = [("jkx", native_files)] if args.native_only else [("openjk2", reference_files), ("jkx", native_files)]
+        for engine, frames in recordings:
             output = root / ".tmp/jkx" / f"pit-saber-{engine}.mp4"
-            subprocess.run([str(args.clip_ffmpeg.resolve()), "-nostdin", "-loglevel", "error", "-y", "-framerate", "10",
-                            "-i", str(frames[0].parent / f"{stem}_%d.png"), "-frames:v", "60", "-vf", "scale=960:540",
+            subprocess.run([str(args.clip_ffmpeg.resolve()), "-nostdin", "-loglevel", "error", "-y", "-framerate", "125/4",
+                            "-i", str(frames[0].parent / f"{stem}_%d.png"), "-frames:v", str(len(frames)), "-vf", "scale=960:540",
                             "-c:v", codec, "-b:v", "4M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)], check=True)
             for path in frames:
                 path.unlink()

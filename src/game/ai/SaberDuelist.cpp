@@ -505,7 +505,14 @@ void jkxSaberDuelist::ReadIncomingSwing( ) {
 	observedBase			= base;
 	observedTip				= tip;
 	observedAttacker		= attacker;
-	const bool quick		= HasQuickReactions( );
+	// NPC_Think evaluates Jedi defense at its behavior tick. Track the blade
+	// every physics frame so its motion stays valid between decisions.
+	if ( gameLocal.time < spawnArgs.GetInt( "nextDefenseThink" ) ) {
+		return;
+	}
+	const int interval = g_skill.GetInteger( ) >= 2 ? spawnArgs.GetInt( "hard_defense_think_msec", "100" ) : 100;
+	spawnArgs.SetInt( "nextDefenseThink", gameLocal.time + interval );
+	const bool quick = HasQuickReactions( );
 	if ( !continuous ||
 		 ( phase != READY && phase != GUARD && phase != RECOVER && phase != TRANSITION &&
 		   !( quick && ( phase == WINDUP || phase == STRIKE ) ) ) ||
@@ -623,7 +630,8 @@ void jkxSaberDuelist::ReadIncomingSwing( ) {
 		}
 	}
 
-	if ( phase != GUARD || idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ), clip ) != 0 ) {
+	if ( phase != GUARD ||
+		 animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != GetAnim( ANIMCHANNEL_TORSO, clip ) ) {
 		if ( !StartPhase( GUARD, clip, false, true ) ) {
 			return;
 		}
