@@ -41,6 +41,17 @@ enum class jediAttack_t {
 	PRESS_LOCK
 };
 
+// Jedi_AttackDecide draws once from [0,30] after winning a lock.
+inline int JediLockPressChance( int rank, bool lukeOrDesann, bool tavion, bool rebornFencer ) {
+	if ( lukeOrDesann ) {
+		return 20;
+	}
+	if ( tavion ) {
+		return 10;
+	}
+	return rebornFencer ? 5 : rank;
+}
+
 inline jediAttack_t JediAttackRequest( bool lockedEnemy, bool pressLock, bool canCounter, bool inReach, bool parrying,
 									   bool dontFire ) {
 	if ( lockedEnemy ) {
