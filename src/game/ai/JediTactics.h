@@ -116,6 +116,14 @@ template<class Random> inline bool JediChooseHandPower( Random &random, jediRank
 	return ( rank == RANK_ENSIGN || rank > RANK_LT_JG ) && random.RandomInt( 2 ) == 0;
 }
 
+// ForceGrip and ForceLightning check these after the AI requests an available power.
+inline bool JediCanStartChannel( bool grip, bool lightning, int energy, int now, int lightningDebounce ) {
+	if ( grip ) {
+		return energy >= 26;
+	}
+	return !lightning || ( energy >= 25 && now >= lightningDebounce );
+}
+
 // Final enemy-speed response in Outcast Jedi combat processing.
 template<class Random>
 inline bool JediMatchSpeed( Random &random, int skill, jediRank_t rank, bool tavion, bool desann, bool playerUsingSpeed,

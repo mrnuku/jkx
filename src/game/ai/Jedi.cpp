@@ -100,13 +100,12 @@ stateResult_t jkxJedi::State_Torso_SaberMove( const stateParms_t &parms ) {
 	return CombatPhase( ) == READY ? SRESULT_DONE : SRESULT_WAIT;
 }
 
-
 const jkxJedi::forceMove_t jkxJedi::forceMoves[ FORCE_POWER_COUNT ] = {
 	{ "force_push_level", "snd_push", "BOTH_FORCEPUSH", 36.0f, 512.0f, 15 },
 	{ "force_pull_level", "snd_pull", "BOTH_FORCEPULL", 75.0f, 448.0f, 15 },
 	{ "force_speed_level", "snd_speed", NULL, 48.0f, 550.0f, 50 },
-	{ "force_grip_level", "snd_grip", "BOTH_FORCEGRIP_HOLD", 52.0f, 512.0f, 20 },
-	{ "force_lightning_level", "snd_lightning", "BOTH_FORCELIGHTNING_HOLD", 56.0f, 512.0f, 12 },
+	{ "force_grip_level", "snd_grip", "BOTH_FORCEGRIP_HOLD", 52.0f, 512.0f, 1 },
+	{ "force_lightning_level", "snd_lightning", "BOTH_FORCELIGHTNING_HOLD", 56.0f, 512.0f, 1 },
 	{ "force_saber_throw_level", NULL, "BOTH_SABERTHROW1START", 68.0f, 512.0f, 20 } };
 
 static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const trace_t &trace, const idVec3 &direction,
@@ -1265,7 +1264,7 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 void jkxJedi::RequestEvasionPush( idActor &opponent ) {
 	const int level = spawnArgs.GetInt( "force_push_level" );
 	if ( level > 0 && CombatPhase( ) == READY &&
-		 spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_PUSH ].cost &&
+		 spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_PUSH ].energyRequired &&
 		 ForceTrace( opponent, forceMoves[ FORCE_PUSH ].maxRange ) ) {
 		StartForcePower( FORCE_PUSH, opponent, level );
 	}
@@ -1591,7 +1590,7 @@ bool jkxJedi::TryForcePower( ) {
 	bool available[ FORCE_POWER_COUNT ];
 	for ( int i = 0; i < FORCE_POWER_COUNT; ++i ) {
 		const forceMove_t &power = forceMoves[ i ];
-		available[ i ]			 = spawnArgs.GetInt( power.rankKey ) > 0 && energy >= power.cost;
+		available[ i ]			 = energy >= power.energyRequired;
 	}
 	const bool	 speedActive = spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
 	const bool	 gripped	 = target.spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time;
@@ -1629,9 +1628,9 @@ bool jkxJedi::TryForcePower( ) {
 	}
 	const forceMove_t &selected = forceMoves[ power ];
 	const float		   distance = ( target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).Length( );
-	const bool		   clear	= available[ power ] && !( power == FORCE_SABER_THROW && speedActive ) &&
-								  distance >= selected.minRange && distance <= selected.maxRange &&
-								  ForceTrace( target, selected.maxRange );
+	const bool		   clear	= spawnArgs.GetInt( selected.rankKey ) > 0 && available[ power ] &&
+								  !( power == FORCE_SABER_THROW && speedActive ) && distance >= selected.minRange &&
+								  distance <= selected.maxRange && ForceTrace( target, selected.maxRange );
 	const bool		   started =
 		clear && StartForcePower( power, target, idMath::ClampInt( 1, 3, spawnArgs.GetInt( selected.rankKey ) ) );
 	if ( DebugActions( ) ) {
@@ -1646,7 +1645,12 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	const int		   now		= gameLocal.time;
 	const bool		   channel	= power == FORCE_GRIP || power == FORCE_LIGHTNING;
 	const phase_t	   next		= channel ? FORCE_CAST : ( power == FORCE_SABER_THROW ? SABER_FLIGHT : RECOVER );
-	idVec3			   saberStart;
+	const int		   energy	= spawnArgs.GetInt( "force_energy", "100" );
+	if ( !jk2::JediCanStartChannel( power == FORCE_GRIP, power == FORCE_LIGHTNING, energy, now,
+									spawnArgs.GetInt( "lightningDebounce" ) ) ) {
+		return false;
+	}
+	idVec3 saberStart;
 	if ( power == FORCE_SABER_THROW ) {
 		trace_t blade;
 		if ( hilt.GetEntity( ) == NULL || !ReadBlade( saberStart, blade ) ||
@@ -1657,8 +1661,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	if ( powerDef.clip != NULL && !StartPhase( next, powerDef.clip, channel ) ) {
 		return false;
 	}
-	spawnArgs.SetInt( "force_energy", spawnArgs.GetInt( "force_energy", "100" ) - powerDef.cost );
-	spawnArgs.SetInt( "npc_force_regen", now + 750 );
+	// Outcast WP_ForcePowerDrain returns immediately for NPCs.
 	if ( channel ) {
 		move.fl.allowAnimMove	  = false;
 		move.fl.allowPrevAnimMove = false;
@@ -1703,6 +1706,10 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	if ( powerDef.cue != NULL ) {
 		jkx::PlayForceCue( *this, powerDef.cue );
 	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_FORCE_START t=%d actor=%s power=%s energy=%d after=%d\n", now, GetName( ),
+						  powerDef.rankKey, energy, spawnArgs.GetInt( "force_energy", "100" ) );
+	}
 	if ( developer.GetBool( ) ) {
 		gameLocal.Printf( "JKX_DUELIST_FORCE %s %s rank=%d target=%s\n", GetName( ), powerDef.rankKey, rank,
 						  target.GetName( ) );
@@ -1723,6 +1730,10 @@ void jkxJedi::EndForceChannel( bool playRelease ) {
 		target->spawnArgs.Delete( "force_grip_owner" );
 		target->spawnArgs.Delete( "force_grip_until" );
 	}
+	if ( !grip ) {
+		const int delay = spawnArgs.GetInt( "force_lightning_level" ) < 2 ? 3000 : 1000;
+		spawnArgs.SetInt( "lightningDebounce", gameLocal.time + delay );
+	}
 	spawnArgs.Delete( "npc_force_target" );
 	tactic = READY;
 	if ( playRelease && !StartPhase( RECOVER, grip ? "BOTH_FORCEGRIP_RELEASE" : "BOTH_FORCELIGHTNING_RELEASE" ) ) {
@@ -1734,7 +1745,8 @@ void jkxJedi::UpdateForcePower( ) {
 	const int now	 = gameLocal.time;
 	const int energy = spawnArgs.GetInt( "force_energy", "100" );
 	if ( CombatPhase( ) != FORCE_CAST ) {
-		if ( energy < 100 && now >= spawnArgs.GetInt( "npc_force_regen" ) ) {
+		if ( energy < 100 && now > spawnArgs.GetInt( "npc_force_regen" ) &&
+			 now >= spawnArgs.GetInt( "force_speed_until" ) && CombatPhase( ) != SABER_FLIGHT ) {
 			spawnArgs.SetInt( "force_energy", energy + 1 );
 			spawnArgs.SetInt( "npc_force_regen", now + 100 );
 		}
@@ -1745,8 +1757,7 @@ void jkxJedi::UpdateForcePower( ) {
 	reference.SetSpawnId( spawnArgs.GetInt( "npc_force_target" ) );
 	idActor	  *target = reference.GetEntity( );
 	const bool grip	  = spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP;
-	const int  cost	  = grip ? 3 : 2;
-	if ( target == NULL || target->health <= 0 || target->IsHidden( ) || now >= phaseEnd || energy < cost ||
+	if ( target == NULL || target->health <= 0 || target->IsHidden( ) || now >= phaseEnd || energy < 1 ||
 		 health < spawnArgs.GetInt( "npc_force_health" ) || now < spawnArgs.GetInt( "force_grip_until" ) ||
 		 !ForceTrace( *target, 512.0f ) ) {
 		EndForceChannel( true );
@@ -1770,9 +1781,7 @@ void jkxJedi::UpdateForcePower( ) {
 		const idVec3 direction = ( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).ToNormal( );
 		target->Damage( this, this, direction, grip ? "damage_force_grip" : "damage_force_lightning",
 						grip ? 1.0f : 2.0f, INVALID_JOINT );
-		spawnArgs.SetInt( "force_energy", energy - cost );
 		spawnArgs.SetInt( "npc_force_tick", now + ( grip ? 500 : 100 ) );
-		spawnArgs.SetInt( "npc_force_regen", now + 750 );
 	}
 }
 
@@ -2316,7 +2325,7 @@ void jkxJedi::Think( ) {
 								  idStr::Icmp( type, "tavion" ) == 0, idStr::Icmp( type, "desann" ) == 0, playerFast,
 								  fast ) &&
 			 spawnArgs.GetInt( "force_speed_level" ) > 0 &&
-			 spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_SPEED ].cost ) {
+			 spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_SPEED ].energyRequired ) {
 			StartForcePower( FORCE_SPEED, *static_cast<idActor *>( enemy ), spawnArgs.GetInt( "force_speed_level" ) );
 		}
 	}

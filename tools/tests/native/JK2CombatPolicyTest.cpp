@@ -89,6 +89,14 @@ static bool CheckParryDelays( ) {
 		   jk2::JediParryDelay( rolls, 1, jk2::RANK_CIVILIAN, false ) == 300 && rolls.count == 3 && rolls.valid;
 }
 
+static bool CheckChannelStart( ) {
+	return !jk2::JediCanStartChannel( true, false, 25, 1000, 0 ) &&
+		   jk2::JediCanStartChannel( true, false, 26, 1000, 1100 ) &&
+		   !jk2::JediCanStartChannel( false, true, 24, 1000, 0 ) &&
+		   !jk2::JediCanStartChannel( false, true, 25, 999, 1000 ) &&
+		   jk2::JediCanStartChannel( false, true, 25, 1000, 1000 );
+}
+
 static bool CheckJumpFloor( ) {
 	float bottom;
 	return jk2::JediJumpFloorProbe( 100, 125, bottom ) && bottom == -28 &&
@@ -267,7 +275,8 @@ int main( ) {
 	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
 							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
 							   CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) &&
-							   CheckButterfly( ) && CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( );
+							   CheckButterfly( ) && CheckChannelStart( ) && CheckJumpFloor( ) && CheckWallFlip( ) &&
+							   CheckStrongJump( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
