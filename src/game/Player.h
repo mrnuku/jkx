@@ -1130,10 +1130,7 @@ private:
  	const idDeclSkin *		influenceSkin;
 
 	idCamera *				privateCameraView;
-	bool PrepareReticle( );
-	int			   reticleVariant = -1;
-	idStr		   reticlePath;
-	idList<idVec3> reticleVertices;
+
 
 	static const int		NUM_LOGGED_VIEW_ANGLES = 64;		// for weapon turning angle offsets
 	idAngles				loggedViewAngles[NUM_LOGGED_VIEW_ANGLES];	// [gameLocal.framenum&(LOGGED_VIEW_ANGLES-1)]

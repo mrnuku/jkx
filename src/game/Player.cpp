@@ -4735,57 +4735,14 @@ static bool ProjectReticle( const renderView_t &view, const idVec3 &hit, idVec2 
 	return true;
 }
 
-static bool ReadReticle( const char *path, idList<idVec3> &vertices ) {
-	constexpr int maxTriangles = 8192;
-	const int	  length	   = *path ? fileSystem->ReadFile( path, NULL ) : 0;
-	idLexer		  parser( LEXFL_NOERRORS | LEXFL_NOFATALERRORS );
-	if ( length <= 0 || length > 2 * 1024 * 1024 || !parser.LoadFile( path ) ||
-		 !parser.ExpectTokenString( "JKX_RETICLE" ) || parser.ParseInt( ) != 2 ) {
-		return false;
-	}
-	const int triangles = parser.ParseInt( );
-	if ( triangles <= 0 || triangles > maxTriangles ) {
-		return false;
-	}
-	vertices.SetNum( triangles * 3 );
-	for ( int i = 0; i < vertices.Num( ); i += 3 ) {
-		const float alpha = parser.ParseFloat( );
-		if ( !( alpha > 0.0f && alpha <= 1.0f ) ) {
-			return false;
-		}
-		for ( int j = 0; j < 3; ++j ) {
-			const float x = parser.ParseFloat( );
-			const float y = parser.ParseFloat( );
-			if ( !( x >= 0.0f && x <= 1.0f && y >= 0.0f && y <= 1.0f ) ) {
-				return false;
-			}
-			vertices[ i + j ].Set( x, y, alpha );
-		}
-	}
-	idToken trailing;
-	return !parser.ReadToken( &trailing ) && !parser.HadError( );
-}
-
-bool idPlayer::PrepareReticle( ) {
+static const idMaterial *ReticleMaterial( ) {
 	const idDict *definitions = ReticleDef( );
 	if ( definitions == NULL ) {
-		return false;
-	}
-	if ( cg_drawCrosshair.GetInteger( ) == 0 ) {
-		return true;
+		return NULL;
 	}
 	const int	variant = cg_drawCrosshair.GetInteger( ) % 10;
-	const char *path	= definitions->GetString( va( "crosshair_%d", variant ) );
-	if ( variant != reticleVariant || reticlePath.Icmp( path ) != 0 ) {
-		reticleVariant = variant;
-		reticlePath	   = path;
-		reticleVertices.Clear( );
-		if ( !ReadReticle( path, reticleVertices ) ) {
-			reticleVertices.Clear( );
-			gameLocal.Warning( "JKX: missing or invalid reticle %d '%s'", variant, path );
-		}
-	}
-	return reticleVertices.Num( ) != 0;
+	const char *name	= definitions->GetString( va( "crosshair_%d", variant ) );
+	return *name ? declManager->FindMaterial( name, false ) : NULL;
 }
 
 void idPlayer::DrawReticle( const renderView_t &view ) {
@@ -4804,8 +4761,11 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		 GuiActive( ) || privateCameraView || gameLocal.GetCamera( ) || gameLocal.inCinematic || IsVRHandAiming( ) ||
 		 weaponWheelBlend > 0.01f ||
 		 ( mounted == NULL &&
-		   ( vehicleController.IsDriving( ) || zoomed || !weapon || !weaponEnabled || hiddenWeapon ) ) ||
-		 !PrepareReticle( ) ) {
+		   ( vehicleController.IsDriving( ) || zoomed || !weapon || !weaponEnabled || hiddenWeapon ) ) ) {
+		return;
+	}
+	const idMaterial *material = ReticleMaterial( );
+	if ( material == NULL ) {
 		return;
 	}
 	idClip *clip = gameLocal.GetEntityClipWorld( this );
@@ -4888,25 +4848,9 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		height * ( float( SCREEN_WIDTH ) * float( screenHeight ) ) / ( float( SCREEN_HEIGHT ) * float( screenWidth ) );
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	const idMaterial *material = declManager->FindMaterial( "_white" );
-	for ( int i = 0; i < reticleVertices.Num( ); i += 3 ) {
-		idVec2 point[ 3 ];
-		for ( int j = 0; j < 3; ++j ) {
-			const idVec3 &vertex = reticleVertices[ i + j ];
-			point[ j ].Set( screen.x + ( vertex.x - 0.5f ) * width, screen.y + ( vertex.y - 0.5f ) * height );
-		}
-		if ( ( point[ 1 ].x - point[ 0 ].x ) * ( point[ 2 ].y - point[ 0 ].y ) -
-				 ( point[ 1 ].y - point[ 0 ].y ) * ( point[ 2 ].x - point[ 0 ].x ) >
-			 0.0f ) {
-			const idVec2 swap = point[ 1 ];
-			point[ 1 ]		  = point[ 2 ];
-			point[ 2 ]		  = swap;
-		}
-		color.w = reticleVertices[ i ].z;
-		renderSystem->SetColor( color );
-		renderSystem->DrawStretchTri( point[ 0 ], point[ 1 ], point[ 2 ], vec2_origin, vec2_origin, vec2_origin,
-									  material );
-	}
+	renderSystem->SetColor( color );
+	renderSystem->DrawStretchPic( screen.x - width * 0.5f, screen.y - height * 0.5f, width, height, 0, 0, 1, 1,
+								  material );
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 	if ( debug ) {
@@ -5161,7 +5105,8 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 // mekberg: removed check for weapon->ShowCrosshair.
 //			we want to show the crosshair regardless for NPC tags
 			// openQ4 VR: the weapon hand aims, so a screen-centre crosshair would lie
-			if ( cursor && health > 0 && !IsVRHandAiming( ) && !PrepareReticle( ) ) {
+			if ( cursor && health > 0 && !IsVRHandAiming( ) &&
+				 !( ReticleDef( ) && ( cg_drawCrosshair.GetInteger( ) == 0 || ReticleMaterial( ) ) ) ) {
 				// Pass the current weapon to the cursor gui for custom crosshairs
 // mekberg: adjustable crosshair size.
 				int crossSize = cvarSystem->GetCVarInteger( "g_crosshairSize" );
