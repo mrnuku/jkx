@@ -59,6 +59,20 @@ struct shieldDamage_t {
 	int shieldSpent;
 };
 
+// Ordinary held-saber branches of Outcast Jedi_CombatDistance.
+inline int JediDirection( float gap, int aggression, bool lockedEnemy, bool dontFire, bool grounded, bool canAdvance ) {
+	if ( lockedEnemy ) {
+		return gap < 64.0f ? -1 : 0;
+	}
+	if ( ( dontFire && gap <= 64.0f ) || gap <= -16.0f || ( gap <= 50.0f && aggression < 4 ) ) {
+		return -1;
+	}
+	if ( gap > 256.0f ) {
+		return aggression > 0 ? 1 : 0;
+	}
+	return gap > 0.0f && aggression > 5 && grounded && canAdvance && ( gap > 200.0f || !dontFire ) ? 1 : 0;
+}
+
 // Ordinary player shield behavior from Raven's g_combat.cpp CheckArmor.
 inline shieldDamage_t SplitShieldDamage( int damage, int shield, int maxHealth ) {
 	if ( damage <= 0 || shield <= 0 ) {

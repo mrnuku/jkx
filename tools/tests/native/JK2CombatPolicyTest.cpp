@@ -39,6 +39,14 @@ int main( ) {
 							   CheckShieldDamage( 13, 30, 40, 0, 13 ) && CheckShieldDamage( 100, 60, 100, 40, 60 ) &&
 							   CheckShieldDamage( 13, 1, 100, 12, 1 ) && CheckShieldDamage( 1, 60, 100, 1, 1 ) &&
 							   CheckShieldDamage( 1, 1, 100, 1, 1 ) && CheckShieldDamage( 1, 0, 100, 1, 0 );
+	const bool distancePassed = jk2::JediDirection( 64, 9, true, false, true, true ) == 0 &&
+								jk2::JediDirection( 63, 9, true, false, true, true ) == -1 &&
+								jk2::JediDirection( 50, 3, false, false, true, true ) == -1 &&
+								jk2::JediDirection( 65, 6, false, false, true, false ) == 0 &&
+								jk2::JediDirection( 65, 6, false, false, false, true ) == 0 &&
+								jk2::JediDirection( 65, 6, false, false, true, true ) == 1 &&
+								jk2::JediDirection( 256, 2, false, false, true, true ) == 0 &&
+								jk2::JediDirection( 257, 2, false, false, true, true ) == 1;
 	const bool weaponsPassed = CheckWeaponNumbers( );
-	return shieldPassed && weaponsPassed ? 0 : 1;
+	return distancePassed && shieldPassed && weaponsPassed ? 0 : 1;
 }
