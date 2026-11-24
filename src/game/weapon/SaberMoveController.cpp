@@ -625,6 +625,10 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 			continue;
 		}
 		const int	before = victim->health;
+		if ( owner->IsType( jkxJedi::Type ) ) {
+			jkxJedi *duelist = static_cast<jkxJedi *>( owner );
+			duelist->RecordSaberEvent( duelist->GetEnemy( ) == victim ? jk2::SEF_HITENEMY : jk2::SEF_HITOBJECT );
+		}
 		const float scale  = idMath::Ceil( amount ) / nominal;
 		if ( player ) {
 			static_cast<idPlayer *>( victim )->DamageAtContact( owner, owner, sample.direction, damage, scale,
@@ -835,6 +839,12 @@ void jkxSaberMoveController::Discontinuity( idEntity &entity ) {
 		controller->HoldPair( actor, true );
 		controller->ClearBladeHistory( );
 	}
+}
+
+bool jkxSaberMoveController::InKnockaway( idEntity *entity ) {
+	const jkxSaberMoveController *controller =
+		entity && entity->IsType( idActor::Type ) ? HeldController( static_cast<idActor *>( entity ) ) : NULL;
+	return controller && controller->Current( ) >= LS_K1_T_ && controller->Current( ) <= LS_K1_BL;
 }
 
 bool jkxSaberMoveController::IsPaired( idEntity *entity ) {
@@ -1158,6 +1168,9 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		}
 		if ( !reaction.broken ) {
 			attacker->spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + SABER_STAGGER_MSEC );
+			if ( attacker->IsType( jkxJedi::Type ) ) {
+				static_cast<jkxJedi *>( attacker )->RecordSaberEvent( jk2::SEF_BLOCKED );
+			}
 		}
 		if ( i < j && reactions[ i ].attacker == j ) {
 			continue;

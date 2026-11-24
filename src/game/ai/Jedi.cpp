@@ -235,7 +235,13 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 }
 
 bool jkxJedi::StartMove( jkx::saberMoveName_t move, jkxSaberMoveController::event_t event ) {
-	return move > jkx::LS_READY && StartPhase( READY, saberMoves.Clip( move, attackStyle ), false, true, move, event );
+	const int previous = attackStyle;
+	attackStyle		   = spawnArgs.GetInt( "saberAnimLevel", va( "%d", previous ) );
+	if ( move > jkx::LS_READY && StartPhase( READY, saberMoves.Clip( move, attackStyle ), false, true, move, event ) ) {
+		return true;
+	}
+	attackStyle = previous;
+	return false;
 }
 
 // Jedi_SetEnemyInfo predicts the opponent's position 300 ms ahead and measures
@@ -540,7 +546,71 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 void jkxJedi::AdjustSaberStyle( int requested ) {
 	const int authored = spawnArgs.GetInt( "saber_style", "0" );
 	const int offense  = idMath::ClampInt( 1, 3, spawnArgs.GetInt( "saber_offense", "3" ) );
-	attackStyle		   = authored > 0 ? idMath::ClampInt( 1, 5, authored ) : idMath::ClampInt( 1, offense, requested );
+	const int level	   = authored > 0 ? idMath::ClampInt( 1, 5, authored ) : idMath::ClampInt( 1, offense, requested );
+	spawnArgs.SetInt( "saberAnimLevel", level );
+	if ( !saberMoves.Committed( ) ) {
+		attackStyle = level;
+	}
+}
+
+void jkxJedi::RecordSaberEvent( jk2::saberEventFlag_t event ) {
+	spawnArgs.SetInt( "saberEventFlags", spawnArgs.GetInt( "saberEventFlags" ) | event );
+}
+
+void jkxJedi::ConsumeSaberEvents( ) {
+	const int flags = spawnArgs.GetInt( "saberEventFlags" );
+	if ( !flags ) {
+		return;
+	}
+	int pending = 0;
+	if ( flags & jk2::SEF_PARRIED ) {
+		spawnArgs.SetInt( "parryTime", 0 );
+		const bool knockaway = jkxSaberMoveController::InKnockaway( GetEnemy( ) );
+		if ( knockaway ) {
+			AdjustAggression( 1 );
+		} else if ( gameLocal.random.RandomInt( 2 ) == 0 ) {
+			AdjustAggression( -1 );
+		}
+		if ( knockaway || gameLocal.random.RandomInt( 2 ) == 0 ) {
+			AdjustSaberStyle( spawnArgs.GetInt( "saberAnimLevel" ) - 1 );
+		}
+	}
+	if ( flags & jk2::SEF_HITENEMY ) {
+		if ( saberMoves.Committed( ) ) {
+			pending |= jk2::SEF_HITENEMY;
+		} else {
+			if ( gameLocal.random.RandomInt( 2 ) == 0 ) {
+				AdjustAggression( -1 );
+			}
+			if ( gameLocal.random.RandomInt( 3 ) == 0 ) {
+				AdjustSaberStyle( spawnArgs.GetInt( "saberAnimLevel" ) + 1 );
+			}
+		}
+	}
+	if ( flags & jk2::SEF_BLOCKED ) {
+		const jkx::saberMoveName_t move	  = saberMoves.Current( );
+		const bool				   broken = move >= jkx::LS_H1_T_ && move <= jkx::LS_H1_BL;
+		if ( broken ) {
+			AdjustAggression( CombatPhase( ) == SABER_FLIGHT ? -5 : -2 );
+		} else if ( gameLocal.random.RandomInt( 3 ) == 0 ) {
+			AdjustAggression( -1 );
+		}
+		if ( broken || gameLocal.random.RandomInt( 2 ) == 0 ) {
+			AdjustSaberStyle( spawnArgs.GetInt( "saberAnimLevel" ) + 1 );
+		}
+	}
+	if ( ( flags & jk2::SEF_DEFLECTED ) && gameLocal.random.RandomInt( 4 ) == 0 ) {
+		AdjustSaberStyle( spawnArgs.GetInt( "saberAnimLevel" ) - 1 );
+	}
+	if ( ( flags & jk2::SEF_HITOBJECT ) && gameLocal.random.RandomInt( 4 ) == 0 ) {
+		AdjustSaberStyle( spawnArgs.GetInt( "saberAnimLevel" ) - 1 );
+	}
+	if ( DebugActions( ) && pending != flags ) {
+		gameLocal.Printf( "DUEL_EVENTS t=%d actor=%s consumed=%d pending=%d style=%d aggression=%d\n", gameLocal.time,
+						  GetName( ), flags & ~pending, pending, spawnArgs.GetInt( "saberAnimLevel" ),
+						  spawnArgs.GetInt( "aggression" ) );
+	}
+	spawnArgs.SetInt( "saberEventFlags", pending );
 }
 
 void jkxJedi::UpdateSaberStyle( bool attacking ) {
@@ -932,9 +1002,8 @@ bool jkxJedi::PlayBladeReaction( jkx::saberMoveName_t move, bool broken ) {
 	if ( !StartMove( move, jkxSaberMoveController::BLADE_CONTACT ) ) {
 		return false;
 	}
-	if ( broken || gameLocal.random.RandomInt( 2 ) == 0 ) {
-		AdjustAggression( broken ? -2 : -1 );
-	}
+	RecordSaberEvent( broken || ( move >= jkx::LS_B1_BR && move <= jkx::LS_B1_BL ) ? jk2::SEF_BLOCKED
+																				   : jk2::SEF_PARRIED );
 	counter = !broken && CanCounter( move );
 	if ( !broken ) {
 		spawnArgs.SetInt( "parryTime", 0 );
@@ -981,9 +1050,7 @@ bool jkxJedi::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const 
 						  attacker.spawnArgs.GetInt( "saber_stagger_until" ) );
 	}
 	jkx::BladeClashEffect( crossing, contact - start );
-	if ( broken || gameLocal.random.RandomInt( 2 ) == 0 ) {
-		AdjustAggression( broken ? -2 : -1 );
-	}
+	RecordSaberEvent( broken || recoil ? jk2::SEF_BLOCKED : jk2::SEF_PARRIED );
 	counter = !broken && !recoil && CanCounter( saberMoves.Current( ) );
 	if ( !broken ) {
 		spawnArgs.SetInt( "parryTime", 0 );
@@ -1027,6 +1094,7 @@ bool jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, con
 	}
 	StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
 	PlayCombatVoice( "deflect" );
+	RecordSaberEvent( jk2::SEF_DEFLECTED );
 	jkx::PlaySaberEntitySparks( contact, *this, incoming, false );
 	return true;
 }
@@ -1566,6 +1634,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 			AdjustAggression( opponent.spawnArgs.GetBool( "saber_active", "1" ) ? 1 : 2 );
 		}
 	}
+	ConsumeSaberEvents( );
 	// Jedi_CombatDistance keeps the legs working during ordinary torso cuts.
 	// Scripted full-body moves retain control of the movement goal.
 	if ( !counter && !aifl.scripted && gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" ) &&
