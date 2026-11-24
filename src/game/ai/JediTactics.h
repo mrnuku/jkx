@@ -2,6 +2,29 @@
 
 namespace jk2 {
 
+enum class jediEvade_t {
+	NONE,
+	BLOCK,
+	PUSH,
+	JUMP
+};
+
+// Failed strafe in Jedi_EvasionSaber. Preserve short-circuit random draws.
+template<class Random>
+inline jediEvade_t JediFailedStrafe( Random &random, bool lightning, bool throwing, float reach, bool attacking,
+									 int aggression, bool parryDone, bool pushRank, bool acrobat ) {
+	if ( !lightning && !throwing && reach >= 80.0f ) {
+		return jediEvade_t::NONE;
+	}
+	if ( lightning || ( random.RandomInt( 3 ) == 0 && aggression < 4 && parryDone ) ) {
+		if ( pushRank && !lightning && random.RandomInt( 3 ) != 0 ) {
+			return jediEvade_t::PUSH;
+		}
+		return acrobat ? jediEvade_t::JUMP : jediEvade_t::NONE;
+	}
+	return attacking || throwing ? jediEvade_t::BLOCK : jediEvade_t::NONE;
+}
+
 enum class jediIdle_t {
 	NONE,
 	VOICE,

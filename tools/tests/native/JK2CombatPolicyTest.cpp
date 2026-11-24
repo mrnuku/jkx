@@ -73,6 +73,22 @@ static bool CheckWeaponNumbers( ) {
 	return true;
 }
 
+static bool CheckFailedStrafe( ) {
+	using jk2::jediEvade_t;
+	IdleDraws rolls = { { 0, 1, 2 }, { 3, 3, 3 }, 0, true };
+	if ( jk2::JediFailedStrafe( rolls, false, false, 80, true, 3, true, true, true ) != jediEvade_t::NONE ||
+		 jk2::JediFailedStrafe( rolls, true, false, 200, false, 10, false, true, true ) != jediEvade_t::JUMP ||
+		 rolls.count != 0 ) {
+		return false;
+	}
+	if ( jk2::JediFailedStrafe( rolls, false, true, 200, false, 3, true, true, true ) != jediEvade_t::PUSH ||
+		 rolls.count != 2 ) {
+		return false;
+	}
+	return jk2::JediFailedStrafe( rolls, false, false, 79, true, 4, false, true, true ) == jediEvade_t::BLOCK &&
+		   rolls.count == 3 && rolls.valid;
+}
+
 int main( ) {
 	const bool shieldPassed	 = CheckShieldDamage( 0, 60, 100, 0, 0 ) && CheckShieldDamage( 13, 0, 100, 13, 0 ) &&
 							   CheckShieldDamage( 13, 51, 100, 0, 13 ) && CheckShieldDamage( 13, 50, 100, 7, 6 ) &&
@@ -104,7 +120,7 @@ int main( ) {
 		jk2::JediAttackRequest( false, false, false, true, true, false ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, true ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
-	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( );
+	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
