@@ -843,6 +843,8 @@ static void TestNavigationObstacle( ) {
 	Check( WriteCollisionMap( bsp, 0, glassOutput, settings, report ), "breakable glass export failed" );
 	glassOutput.bytes.Append( 0 );
 	const char *glassMap = reinterpret_cast<const char *>( glassOutput.bytes.Ptr( ) );
+	Check( strstr( glassMap, "\"breakable_glass\" \"1\"" ) != NULL,
+		   "Jedi landing probe lost the breakable glass flag" );
 	Check( strstr( glassMap, "\"fx_break\" \"effects/ambient/glass_shatter.fx\"" ) != NULL &&
 			   strstr( glassMap, "\"fx_break\" \"effects/explosions/surface/medium.fx\"" ) == NULL,
 		   "breakable glass lost its separate visual shatter effect" );

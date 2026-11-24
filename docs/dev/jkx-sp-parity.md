@@ -1521,3 +1521,9 @@ Outcast's Jedi_CheckFlipEvasions probes both sides before choosing a wall run. P
 In the staged bridge trial 3 Tavion entered BOTH_WALL_RUN_LEFT at 10368 ms. Her legs continued through a low saber threat at 10480 ms. Loss of wall contact at 10576 ms started the two-channel stop, interrupting a cut due at 10747 ms. Luke died. Of 74 ordinary cuts with successors, 71 finished and all three early replacements had recorded causes. In a separate walkway trial 3 Tavion died.
 
 A controlled walkway with two additional collision walls exercised a two-channel wall run for Tavion at 3408 ms and a legs-only run for Luke at 10480 ms. Luke kept his spin on the torso through the legs-only override. All 57 ordinary cuts with successors finished or had recorded causes. These fixtures establish selection and movement in JKX. A mid-run push-off in ordinary combat and the retail frequency of wall runs remain unverified.
+
+### Evasive jump clearance
+
+Outcast Jedi_CheckJumps accepts a vertical jump immediately. For a moving jump it tests the hull in 500 ms steps, includes botclip on ascent, then checks for support below the first obstruction. The floor probe extends 128 units below the lower of takeoff and contact height. A drop greater than 400 units or an authored breakable glass brush rejects the jump. JKX previously rejected an evasion at its first wall contact without checking for floor support. Pursuit still uses a separate landing test. The converter records the glass brush flag on newly converted assets.
+
+In medium walkway trial 3 Luke's vertical jump at 8864 ms took the vertical branch. His four other evasion requests passed the floor probe. On the bridge all six evasion requests passed. Both encounters reached death and passed the early-replacement check. Native fixtures cover both sides of the 400-unit limit, the upper bound on floor-probe height and export of the glass brush flag. Actual evasions over breakable glass have not been observed in Pit.

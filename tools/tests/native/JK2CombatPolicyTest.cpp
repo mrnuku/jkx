@@ -89,6 +89,13 @@ static bool CheckParryDelays( ) {
 		   jk2::JediParryDelay( rolls, 1, jk2::RANK_CIVILIAN, false ) == 300 && rolls.count == 3 && rolls.valid;
 }
 
+static bool CheckJumpFloor( ) {
+	float bottom;
+	return jk2::JediJumpFloorProbe( 100, 125, bottom ) && bottom == -28 &&
+		   jk2::JediJumpFloorProbe( 100, -300, bottom ) && bottom == -428 &&
+		   !jk2::JediJumpFloorProbe( 100, -301, bottom );
+}
+
 static bool CheckWallFlip( ) {
 	using jk2::jediWallMove_t;
 	return jk2::JediWallFlipWindow( 401, 401 ) && !jk2::JediWallFlipWindow( 400, 401 ) &&
@@ -260,7 +267,7 @@ int main( ) {
 	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
 							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
 							   CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) &&
-							   CheckButterfly( ) && CheckWallFlip( ) && CheckStrongJump( );
+							   CheckButterfly( ) && CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&

@@ -2640,7 +2640,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\"\n\"damage_filter\" \"heavy\"\n"
 							  "\"fx_break\" \"effects/explosions/surface/medium.fx" );
 				} else if ( runner.breakableGlass ) {
-					out.Text( "\"\n\"fx_break\" \"effects/ambient/glass_shatter.fx" );
+					out.Text( "\"\n\"breakable_glass\" \"1\"\n\"fx_break\" \"effects/ambient/glass_shatter.fx" );
 				} else if ( runner.breakableThin ) {
 					out.Text( "\"\n\"fx_break\" \"effects/jk2/bryar_impact.fx" );
 				}
