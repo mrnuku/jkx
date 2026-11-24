@@ -137,6 +137,22 @@ bool jkxWeaponSaber::GuardBolt( ) {
 	return true;
 }
 
+bool jkxWeaponSaber::DeflectBolt( idPlayer &player, const trace_t &impact, const idVec3 &incoming, idVec3 &outgoing ) {
+	if ( player.weapon == NULL || !player.weapon->IsType( jkxWeaponSaber::Type ) ||
+		 !player.TrySaberGuard( incoming, outgoing ) ) {
+		return false;
+	}
+	jkxWeaponSaber			  *saber  = static_cast<jkxWeaponSaber *>( player.weapon );
+	const idVec3			   offset = impact.endpos - player.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	const jkx::saberMoveName_t move	  = saber->saberMoves.Reflect( offset, player.viewAngles.ToMat3( )[ 1 ] );
+	if ( !saber->StartMove( saber->saberMoves.Clip( move, saber->moveStyle ), jkx::saberMoveData[ move ].blendTime,
+							false ) ) {
+		return false;
+	}
+	saber->saberMoves.SetMove( move );
+	return true;
+}
+
 bool jkxWeaponSaber::PlayGuard( const char *clip, bool broken ) {
 	const jkx::saberMoveName_t move = saberMoves.Defense( clip, broken, false );
 	if ( move == jkx::LS_NONE || !StartMove( clip, jkx::saberMoveData[ move ].blendTime, false ) ) {

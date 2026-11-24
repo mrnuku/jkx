@@ -190,6 +190,17 @@ saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t n
 	}
 }
 
+saberMoveName_t jkxSaberMoveController::Reflect( const idVec3 &offset, const idVec3 &left ) {
+	const float side = offset * left;
+	if ( offset.z < 0.0f ) {
+		return side >= 0.0f ? LS_REFLECT_LL : LS_REFLECT_LR;
+	}
+	if ( idMath::Fabs( side ) > 4.0f ) {
+		return side >= 0.0f ? LS_REFLECT_UR : LS_REFLECT_UL;
+	}
+	return LS_REFLECT_UP;
+}
+
 saberMoveName_t jkxSaberMoveController::Defense( const char *clip, bool broken, bool missile ) {
 	const int first = broken ? LS_H1_T_ : ( missile ? LS_REFLECT_UP : LS_PARRY_UP );
 	const int last	= broken ? LS_H1_BL : ( missile ? LS_REFLECT_LL : LS_PARRY_LL );
