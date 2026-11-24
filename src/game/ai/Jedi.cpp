@@ -74,7 +74,10 @@ bool jkxJedi::LateralEvasionActive( ) {
 }
 
 stateResult_t jkxJedi::State_Legs_SaberEvasion( const stateParms_t &parms ) {
-	return LateralEvasionActive( ) && !aifl.scripted ? SRESULT_WAIT : SRESULT_DONE;
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const bool		   wallFlip =
+		idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_FLIP_", 15 ) == 0 && !legs->IsDone( gameLocal.time );
+	return ( wallFlip || LateralEvasionActive( ) ) && !aifl.scripted ? SRESULT_WAIT : SRESULT_DONE;
 }
 
 stateResult_t jkxJedi::State_Legs_SaberSpin( const stateParms_t &parms ) {
@@ -879,13 +882,15 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 		idVec3 velocity = GetPhysics( )->GetLinearVelocity( );
 		velocity.z		= 225.0f;
 		GetPhysics( )->SetLinearVelocity( velocity );
+		spawnArgs.SetBool( "slowMoFall", true );
 		jkx::PlayForceCue( *this, "snd_jump" );
 	}
 	if ( tryLowJump && idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 &&
 		 ( Rank( ) == jk2::RANK_CREWMAN || Rank( ) >= jk2::RANK_LT ) && gameLocal.random.RandomInt( 2 ) != 0 &&
 		 !startedButterfly && !fallen && !rolling && phase != FLIP_ATTACK && phase != BUTTERFLY ) {
 		const bool	 left	 = side >= 0.0f;
-		const idVec3 lateral = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( )[ 1 ] * ( left ? 1.0f : -1.0f );
+		const idMat3 axes	 = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( );
+		const idVec3 lateral = axes[ 1 ] * ( left ? 1.0f : -1.0f );
 		const idVec3 origin	 = GetPhysics( )->GetOrigin( );
 		idBounds	 hull	 = GetPhysics( )->GetBounds( );
 		hull[ 0 ].z			 = 0.0f;
@@ -894,25 +899,59 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 		trace_t clearance;
 		gameLocal.TraceBounds( this, clearance, origin, origin + lateral * 128.0f, hull,
 							   MASK_MONSTERCLIP | CONTENTS_AAS_SOLID, this );
-		if ( clearance.fraction == 1.0f ) {
-			const char *flip   = left ? ( aerial ? "BOTH_ARIAL_LEFT" : "BOTH_CARTWHEEL_LEFT" )
-									  : ( aerial ? "BOTH_ARIAL_RIGHT" : "BOTH_CARTWHEEL_RIGHT" );
-			const bool	legsOnly = phase == WINDUP || phase == STRIKE;
-			const int	anim	 = GetAnim( ANIMCHANNEL_LEGS, flip );
+		const char *flip	 = NULL;
+		bool		legsOnly = false;
+		idVec3		launch;
+		const bool	wall = clearance.fraction < 1.0f;
+		if ( !wall ) {
+			flip	 = left ? ( aerial ? "BOTH_ARIAL_LEFT" : "BOTH_CARTWHEEL_LEFT" )
+							: ( aerial ? "BOTH_ARIAL_RIGHT" : "BOTH_CARTWHEEL_RIGHT" );
+			legsOnly = phase == WINDUP || phase == STRIKE;
+			launch	 = lateral * 200.0f + idVec3( 0, 0, 200 );
+		} else {
+			const idEntity *hit		 = gameLocal.GetTraceEntity( clearance );
+			const bool		nonBrush = hit && hit != gameLocal.world && hit->GetPhysics( )->GetClipModel( ) &&
+									   hit->GetPhysics( )->GetClipModel( )->IsTraceModel( );
+			if ( jk2::JediCanPushOffWall( ( clearance.c.contents & CONTENTS_AAS_SOLID ) != 0, nonBrush,
+										  -clearance.c.normal * lateral,
+										  GetPhysics( )->GetLinearVelocity( ) * axes[ 0 ],
+										  clearance.fraction * ( left ? -128.0f : 128.0f ) ) ) {
+				trace_t opposite;
+				gameLocal.TraceBounds( this, opposite, origin, origin - lateral * 128.0f, hull,
+									   MASK_MONSTERCLIP | CONTENTS_AAS_SOLID, this );
+				if ( opposite.fraction == 1.0f ) {
+					flip	 = side > 0.0f ? "BOTH_WALL_FLIP_LEFT" : "BOTH_WALL_FLIP_RIGHT";
+					legsOnly = saberMoves.Committed( );
+					launch	 = axes[ 1 ] * ( side > 0.0f ? -150.0f : 150.0f );
+					launch.z = 590.0f / 2.25f;
+				}
+			}
+		}
+		if ( flip ) {
+			const int anim = GetAnim( ANIMCHANNEL_LEGS, flip );
 			if ( legsOnly && anim ) {
 				SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberEvasion", 0 );
 				PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
 				animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
-				if ( DebugActions( ) ) {
+				if ( DebugActions( ) && !wall ) {
 					gameLocal.Printf( "DUEL_EVASION t=%d actor=%s legs=%s until=%d torso=%s move=%d\n", gameLocal.time,
 									  GetName( ), flip, animator.CurrentAnim( ANIMCHANNEL_LEGS )->GetEndTime( ),
 									  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), int( moveName ) );
 				}
 			}
 			if ( legsOnly ? anim != 0 : StartPhase( RECOVER, flip ) ) {
-				GetPhysics( )->SetLinearVelocity( lateral * 200.0f + idVec3( 0, 0, 200 ) );
+				GetPhysics( )->SetLinearVelocity( launch );
+				if ( wall ) {
+					spawnArgs.SetBool( "slowMoFall", true );
+				}
+				if ( wall && DebugActions( ) ) {
+					gameLocal.Printf(
+						"DUEL_WALL t=%d actor=%s clip=%s legsOnly=%d fraction=%.3f side=%.3f velocity=%s\n",
+						gameLocal.time, GetName( ), flip, int( legsOnly ), clearance.fraction, side,
+						launch.ToString( 2 ) );
+				}
 				jkx::PlayForceCue( *this, "snd_jump" );
-				SetDefenseTimers( jk2::jediDefense_t::CARTWHEEL );
+				SetDefenseTimers( wall ? jk2::jediDefense_t::OTHER : jk2::jediDefense_t::CARTWHEEL );
 				return true;
 			}
 		}
@@ -1937,7 +1976,24 @@ void jkxJedi::Think( ) {
 							  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ) );
 		}
 	}
+	// PMF_SLOW_MO_FALL applies half gravity during pmove and clears on landing.
+	const bool	 slowFall = spawnArgs.GetBool( "slowMoFall" );
+	const idVec3 gravity  = physicsObj.GetGravity( );
+	if ( slowFall ) {
+		physicsObj.SetGravity( gravity * 0.5f );
+	}
 	idAI::Think( );
+	if ( slowFall ) {
+		physicsObj.SetGravity( gravity );
+		if ( DebugActions( ) && gameLocal.isNewFrame ) {
+			gameLocal.Printf( "DUEL_SLOW_FALL t=%d actor=%s z=%.2f vz=%.2f ground=%d gravity=%.2f\n", gameLocal.time,
+							  GetName( ), physicsObj.GetOrigin( ).z, physicsObj.GetLinearVelocity( ).z,
+							  int( physicsObj.OnGround( ) ), gravity.z * 0.5f );
+		}
+		if ( physicsObj.OnGround( ) || health <= 0 || GetPhysics( ) != &physicsObj ) {
+			spawnArgs.Delete( "slowMoFall" );
+		}
+	}
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
 		return;
 	}
