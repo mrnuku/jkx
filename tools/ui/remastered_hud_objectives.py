@@ -380,6 +380,116 @@ def close_prompt(doc: HudDocument) -> dict:
     return group
 
 
+def classic_mission(doc: HudDocument) -> dict:
+    """Retail datapadmission.menu and MissionInformation_Draw, on their centered 640x480 canvas."""
+    blue = rgb("#829BD8")
+    heading = text_box("mission-heading", "#str_200291", face="lowpixel", size=30, colour=rgb("#FFFFFF"),
+                       baseline=u(77), x=u(96), width=u(450))
+    doc.bind("mission-heading.text", "mission-heading", "text", S(doc.string("datapad_heading")))
+    page = S(doc.number("datapad_page"))
+    heading["properties"]["display"] = ui.keyword("block")
+    doc.show("mission-heading", op("==", page, 0))
+    rows = []
+    for i in range(3):
+        key = f"mission{i}"
+        title = S(doc.string(key + "_title"))
+        shot = S(doc.string(key + "_shot"))
+        complete = S(doc.boolean(key + "_complete"))
+        ink = ui.solid(blue)
+        rim = vec(key + "-rim", [ui.circle_path("ring", 12, 12, 9, line=ui.stroke(ink, 2, minimum=1))],
+                  ui.absolute(left=0, top=2, width=24, height=24))
+        dot = vec(key + "-dot", [ui.circle_path("dot", 12, 12, 5, fill=ink)],
+                  ui.absolute(left=0, top=2, width=24, height=24))
+        doc.show(key + "-dot", complete)
+        label = ui.label(key + "-text", "#str_230007", {"position": ui.keyword("relative"),
+                         "margin-left": ui.length(u(20)), "width": ui.length(u(428)),
+                         **ui.typeface("lowpixel", 24, 27, rgb("#50A4C6")), "white-space": ui.keyword("normal")})
+        doc.bind(key + "-text.text", key + "-text", "text", title)
+        symbol = picture(key + "-symbol", "", {"position": ui.keyword("relative"),
+                         "image-offset-x": num(0), "margin-left": ui.length(u(216)), "width": ui.length(u(32)), "height": ui.length(u(32))}, fit="fill")
+        symbol["properties"]["display"] = ui.keyword("none")
+        doc.bind(key + "-symbol.image", key + "-symbol", "image", shot)
+        doc.show(key + "-symbol", op("!=", shot, ""))
+        row = ui.group(key, {"position": ui.keyword("relative"), "margin-bottom": ui.length(u(8))},
+                       [rim, dot, label, symbol])
+        row["properties"]["display"] = ui.keyword("none")
+        doc.show(key, op("!=", title, ""))
+        rows.append(row)
+    empty = text_box("mission-empty", "#str_200935", face="lowpixel", size=21, colour=blue,
+                     baseline=u(94), x=u(108), width=u(424))
+    empty["properties"]["display"] = ui.keyword("none")
+    doc.bind("mission-empty.text", "mission-empty", "text", S(doc.string("datapad_empty")))
+    doc.show("mission-empty", AND(op("==", page, 0), op("==", S("mission0_title"), "")))
+    listing = ui.group("mission-list", {**ui.absolute(left=u(88), top=u(85), width=u(458)),
+                       "display": ui.keyword("flex"), "flex-direction": ui.keyword("column")}, rows)
+    doc.bind("mission-list.visibility", "mission-list", "display", sel(op("==", page, 0), "flex", "none"))
+    def artwork(key, asset, x, y, width, height, sx=1, sy=1):
+        return picture(key, f"textures/jk2/datapad/{asset}", {
+            **ui.absolute(left=u(x), top=u(y), width=u(width), height=u(height)),
+            "image-offset-x": num(0), "transform": ui.transform(sx=sx, sy=sy)}, fit="fill")
+
+    frame = artwork("datapad-frame", "datapad2", 0, 0, 640, 480)
+    details = []
+    for tab, prong in ((1, "prong_on_w"), (2, "prong_on_i"), (3, "prong_on_f")):
+        key = f"datapad-strip{tab}"
+        details.append(full(key, [
+            artwork(key + "-left", prong, 105, 285, 40, 80),
+            artwork(key + "-right", prong, 496, 285, 40, 80, sx=-1)]))
+        doc.show(key, op("==", page, tab))
+    for i in range(7):
+        size = 80 if i == 3 else 40
+        cx = 320 if i == 3 else 320 + (i - 3) * 48 + (-20 if i < 3 else 20)
+        node = f"datapad-icon{i}"
+        icon = picture(node, "", {**ui.absolute(left=u(cx-size/2), top=u(330-size/2), width=u(size), height=u(size)),
+                                 "image-offset-x": num(0), "display": ui.keyword("none")}, fit="fill")
+        image = S(doc.string(f"datapad_icon{i}"))
+        doc.bind(node + ".image", node, "image", image)
+        doc.show(node, op("!=", image, ""))
+        details.append(icon)
+    descriptions = []
+    for tab, tint in ((1, "#DFB71F"), (2, "#50BF9E"), (3, "#849BDD")):
+        key = f"datapad-description{tab}"
+        description = wrapped(key, "#str_230007", face="lowpixel", size=20, colour=rgb(tint),
+                              x=70, width=500, baseline=67, lines=None)
+        description["properties"]["white-space"] = ui.keyword("pre-line")
+        description["properties"]["display"] = ui.keyword("block")
+        doc.bind(key + ".text", key, "text", S(doc.string("datapad_desc")))
+        doc.show(key, op("==", page, tab))
+        descriptions.append(description)
+    amount = text_box("datapad-amount", "#str_230007", face="lowpixel", size=20, colour=blue,
+                      baseline=u(310), x=u(346), width=u(40))
+    doc.bind("datapad-amount.text", "datapad-amount", "text", S(doc.string("datapad_amount")))
+    content = full("datapad-detail", [*details, *descriptions, amount], display=ui.keyword("none"))
+    doc.show("datapad-detail", op("!=", page, 0))
+    buttons = []
+    for tab, (cx, y) in enumerate(((178, 400), (178, 438), (322, 438), (465, 438), (465, 400))):
+        node = f"datapad-tab{tab}"
+        buttons.append(text_box(node, "#str_230007", face="lowpixel", size=21, colour=blue,
+                                baseline=u(y), center=u(cx), width=u(125)))
+        doc.bind(node + ".text", node, "text", S(doc.string(f"datapad_tab{tab}")))
+    for side, x in (("l", 265), ("r", 344)):
+        mouse_x = S(doc.number("datapad_x"))
+        mouse_y = S(doc.number("datapad_y"))
+        hover = AND(op(">=", mouse_x, x), op("<=", mouse_x, x+32), op(">=", mouse_y, 384), op("<=", mouse_y, 410))
+        node = f"datapad-arrow-{side}"
+        arrow = artwork(node, "dp_arrow_" + side, x, 384, 32, 26)
+        arrow["properties"]["display"] = ui.keyword("block")
+        doc.show(node, op("!=", page, 0))
+        stem = "textures/jk2/datapad/dp_arrow_" + side
+        doc.bind(node + ".asset", node, "image", sel(hover, stem + "on", stem))
+        buttons.append(arrow)
+    cursor = artwork("datapad-pointer", "cursor1", 0, 0, 48, 48)
+    for prop, axis in (("left", "x"), ("top", "y")):
+        doc.bind("datapad-pointer." + prop, "datapad-pointer", prop, op("*", u(1), S(doc.number("datapad_" + axis))))
+    panel = anchor(doc, "cc", [frame, heading, listing, empty, content, *buttons, cursor], scale=1, ident="mission-canvas")
+    # Outcast stretches the complete 640x480 menu across the framebuffer.
+    for binding in doc.bindings:
+        if binding["id"] == "mission-canvas.scale":
+            binding["value"] = [0, 0, op("/", S("hud.width"), 960), op("/", S("hud.height"), 720), 0]
+    group = full("mission-page", [panel])
+    return group
+
+
 def objectives_document(*, strogg: bool, hide_empty_shot: bool = False) -> dict:
     doc = HudDocument(f"openq4.hud.remastered.objectives{'.strogg' if strogg else ''}")
     layout_state(doc)
@@ -390,14 +500,28 @@ def objectives_document(*, strogg: bool, hide_empty_shot: bool = False) -> dict:
     close = close_prompt(doc)
     doc.on("hudJoin", *doc.joins)
     doc.on("onInit", *doc.joins)
-    root = full("objectives-root", [
+    layers = [
         anchor(doc, "cl", [shown]),
         # Minimal (ui_hudLayout 2) drops the notices; the held display and a failure stay.
         anchor(doc, "tl", [beyond_minimal(doc, "tl-full", [new])]),
         anchor(doc, "tr", [beyond_minimal(doc, "tr-full", [done])]),
         anchor(doc, "cc", [failed]),
         anchor(doc, "br", [close]),
-    ])
+    ]
+    if hide_empty_shot:
+        classic = S(doc.boolean("datapad_classic"))
+        mission = classic_mission(doc)
+        doc.show("mission-page", AND(classic, S("oq4.display")))
+        layers = [full("wristcomm-layers", layers, display=ui.keyword("block")), mission]
+        doc.show("wristcomm-layers", NOT(AND(classic, S("oq4.display"))))
+        label = text_box("selector-weapon-name", "#str_230007", face="lowpixel", size=30,
+                         colour=rgb("#DFB71F"), baseline=u(477), center=u(320), width=u(600))
+        name = S(doc.string("selector_weapon_name"))
+        doc.bind("selector-weapon-name.text", "selector-weapon-name", "text", name)
+        label["properties"]["display"] = ui.keyword("none")
+        doc.show("selector-weapon-name", AND(op("!=", name, ""), NOT(S("oq4.display"))))
+        layers.append(anchor(doc, "bc", [label], ident="selector-label-anchor"))
+    root = full("objectives-root", layers)
     return doc.build(root, {"canvas": {"height": 720, "minWidth": 960},
                             "extensions": {"openq4": {"reference": "ui-visual-design.md 14.11",
                                                       "stock": "guis/wristcomm_strogg.gui" if strogg else "guis/wristcomm.gui"}}})

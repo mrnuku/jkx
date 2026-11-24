@@ -496,3 +496,99 @@ jk2/classic/atst_health_frame
 		colored
 	}
 }
+
+// Outcast datapad selection strips alternate the slow passes at 3 Hz.
+table datapadStaticPulse { snap { 1, 0 } }
+
+jk2/datapad/weapons
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/datapad/background.tga
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static_gold.jpg
+		scroll time * 0.3, 0
+		rgb datapadStaticPulse[time * 3 + 0.5]
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static_gold.jpg
+		scroll time * -0.3, 0
+		rgb datapadStaticPulse[time * 3]
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static_gold.jpg
+		scroll time * 1, 0
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static_gold.jpg
+		scroll time * -1, 0
+	}
+}
+
+jk2/datapad/inventory
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/datapad/background_i.tga
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static_green.jpg
+		scroll time * 0.3, 0
+		rgb datapadStaticPulse[time * 3 + 0.5]
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static_green.jpg
+		scroll time * -0.3, 0
+		rgb datapadStaticPulse[time * 3]
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static_green.jpg
+		scroll time * 1, 0
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static_green.jpg
+		scroll time * -1, 0
+	}
+}
+
+jk2/datapad/force
+{
+	{
+		blend blend
+		clamp
+		map textures/jk2/datapad/background_f.tga
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static4.jpg
+		scroll time * 0.3, 0
+		rgb datapadStaticPulse[time * 3 + 0.5]
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static4.jpg
+		scroll time * -0.3, 0
+		rgb datapadStaticPulse[time * 3]
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static4.jpg
+		scroll time * 1, 0
+	}
+	{
+		blend gl_one, gl_one_minus_src_color
+		map textures/jk2/datapad/static4.jpg
+		scroll time * -1, 0
+	}
+}
