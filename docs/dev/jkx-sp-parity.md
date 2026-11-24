@@ -642,6 +642,35 @@ In the medium spectator run Luke played a back-left dodge and Tavion played a
 front-right dodge and a left cartwheel. Twelve capture intervals establish that
 both actors evaded in combat. Retail evasion frequency remains unqualified.
 
+For full medium-difficulty Pit bouts, run `tools/tests/pit_saber_exchange.py`
+with `--openjo` pointing to OpenJO SP, `--q4` pointing to the Q4 installation,
+and `--battle near|flank|walkway|bridge` (one placement per invocation).
+Apply `tools/tests/openjo_duel_trace.patch` to OpenJK revision `260c59c2`,
+build its JK2 SP game module and pass the DLL via `--openjo-trace-module`.
+The patch logs Jedi decisions and deaths. The harness loads it from the
+isolated OpenJK profile for the duration of the run. Kyle observes with
+notarget. JKX samples health, position and AI status about once per game
+second. A death or the simulation-time limit ends the observation.
+
+In one exchange per placement, Tavion defeated Luke from the close start
+in 2.9 seconds in OpenJK2 and about 24 seconds in JKX. From the flank,
+Luke defeated Tavion in 42 seconds in OpenJK2, while Tavion defeated Luke
+in about 25 seconds in JKX. Retail Tavion also won from the bridge start
+in 61 seconds, and Luke won from the walkway start in 39 seconds.
+Times are measured from first observation. These runs use independent
+random decisions and do not establish win rates.
+
+OpenJK2 Tavion entered jumping flip slash, jumping flip stab, butterfly
+and wall-run leg clips during the bridge bout. Counting only defensive
+dodge selections misses part of the movement visible in a retail duel.
+JKX also exhibits a distinct re-engagement issue when the opponents are on
+different floors. The jump-chase gate requires a recorded ranged threat.
+From the JKX bridge start Luke and Tavion stayed 80 units apart vertically
+with their original 250 and 375 health through the 30-second observation.
+On the walkway they traded damage, then Tavion dropped 80 units below Luke.
+Both reported idle with no movement goal and remained at 140 and 202 health
+respectively through the five-minute limit. Neither observation was a win.
+
 ## Pit and Tavion
 
 While testing Pit re-engagement, Tavion held a clear line of sight to Kyle with her saber phase ready and her torso playing looping idle. The SDK action remained active past the recorded recovery end and prevented both pursuit and new swings. Mobile saber moves now use their own phase end time for the native torso action and start playback through the actor animation API. The SDK still handles action cleanup and interruptions.

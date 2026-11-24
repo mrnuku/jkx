@@ -1,0 +1,67 @@
+diff --git a/codeJK2/game/AI_Jedi.cpp b/codeJK2/game/AI_Jedi.cpp
+index e2a375a2..5a44d60c 100644
+--- a/codeJK2/game/AI_Jedi.cpp
++++ b/codeJK2/game/AI_Jedi.cpp
+@@ -27,6 +27,12 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
+ #include "wp_saber.h"
+ #include "../../code/qcommon/tri_coll_test.h"
+ 
++static bool DuelTraceEnabled()
++{
++	static cvar_t *trace = gi.cvar( "d_saberBattleLog", "0", CVAR_CHEAT );
++	return trace->integer != 0;
++}
++
+ extern void CG_DrawAlert( vec3_t origin, float rating );
+ extern void G_AddVoiceEvent( gentity_t *self, int event, int speakDebounceTime );
+ extern qboolean InFront( vec3_t spot, vec3_t from, vec3_t fromAngles, float threshHold = 0.0f );
+@@ -2351,6 +2357,11 @@ evasionType_t Jedi_SaberBlockGo( gentity_t *self, usercmd_t *cmd, vec3_t pHitloc
+ 			self->client->ps.forcePowerDebounce[FP_SABER_DEFENSE] = level.time + parryReCalcTime;
+ 		}
+ 	}
++	if ( DuelTraceEnabled() )
++	{
++		gi.Printf( "DUEL_EVADE t=%d actor=%s id=%d result=%d height=%.2f side=%.2f dist=%.2f dodge=%d\n",
++			level.time, self->NPC_type, self->s.number, (int)evasionType, zdiff, rightdot, dist, dodgeAnim );
++	}
+ 	return evasionType;
+ }
+ 
+@@ -5123,6 +5134,14 @@ static void Jedi_Attack( void )
+ 
+ 	//Track the player and kill them if possible
+ 	Jedi_Combat();
++	if ( DuelTraceEnabled() && NPC->enemy )
++	{
++		gi.Printf( "DUEL_TICK t=%d actor=%s id=%d enemy=%d dist=%.1f hp=%d legs=%s torso=%s fwd=%d side=%d up=%d aggression=%d\n",
++			level.time, NPC->NPC_type, NPC->s.number, NPC->enemy->s.number,
++			Distance( NPC->currentOrigin, NPC->enemy->currentOrigin ), NPC->health,
++			animTable[NPC->client->ps.legsAnim].name, animTable[NPC->client->ps.torsoAnim].name,
++			(int)ucmd.forwardmove, (int)ucmd.rightmove, (int)ucmd.upmove, NPCInfo->stats.aggression );
++	}
+ 
+ 	if ( !(NPCInfo->scriptFlags&SCF_CHASE_ENEMIES) )
+ 	{//this is really stupid, but okay...
+@@ -5240,4 +5259,4 @@ void NPC_BSJedi_Default( void )
+ 			NPCInfo->enemyCheckDebounceTime = level.time + Q_irand( 1000, 3000 );
+ 		}
+ 	}
+-}
+\ No newline at end of file
++}
+diff --git a/codeJK2/game/g_combat.cpp b/codeJK2/game/g_combat.cpp
+index 3a35dbf4..07c72b15 100644
+--- a/codeJK2/game/g_combat.cpp
++++ b/codeJK2/game/g_combat.cpp
+@@ -3383,6 +3383,11 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
+ 		{//ambushing trooper
+ 			self->client->noclip = qfalse;
+ 		}
++		if ( gi.cvar( "d_saberBattleLog", "0", CVAR_CHEAT )->integer && self->NPC_type )
++		{
++			gi.Printf( "DUEL_DEATH t=%d actor=%s id=%d attacker=%d mod=%d hp=%d\n",
++				level.time, self->NPC_type, self->s.number, attacker ? attacker->s.number : -1, meansOfDeath, self->health );
++		}
+ 		NPC_FreeCombatPoint( self->NPC->combatPoint );
+ 		if ( self->NPC->group )
+ 		{
