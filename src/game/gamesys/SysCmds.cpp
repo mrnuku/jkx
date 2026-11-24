@@ -32,6 +32,7 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 // RAVEN END
 
 #include "NoGameTypeInfo.h"
+#include "../weapon/SaberModelTrace.h"
 
 
 /*
@@ -4088,7 +4089,9 @@ static void Cmd_TestWeaponScope_f( const idCmdArgs &args ) {
 static void Cmd_TestHitMaterials_f( const idCmdArgs &args ) {
 	if ( !gameLocal.CheatsOk() || args.Argc() < 2 ) return;
 	idEntity *entity = gameLocal.FindEntity( args.Argv( 1 ) );
-	const idDict *hitscan = gameLocal.FindEntityDefDict( args.Argc() > 2 ? args.Argv( 2 ) : "hitscan_bullet", false );
+	const bool	  intervals = args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 2 ), "saberIntervals" );
+	const idDict *hitscan =
+		gameLocal.FindEntityDefDict( args.Argc( ) > 2 && !intervals ? args.Argv( 2 ) : "hitscan_bullet", false );
 	if ( !entity || !hitscan || entity->GetModelDefHandle() < 0 ) {
 		gameLocal.Printf( "HIT_MATERIALS unavailable entity=%s\n", args.Argv( 1 ) );
 		return;
@@ -4104,6 +4107,36 @@ static void Cmd_TestHitMaterials_f( const idCmdArgs &args ) {
 			start[v] = bounds[0][v] + ( bounds[1][v] - bounds[0][v] ) * ( y + .5f ) / 18;
 			start[axis] = bounds[side][axis] + ( side ? 8 : -8 );
 			end = start; end[axis] = bounds[1-side][axis] + ( side ? -8 : 8 );
+			if ( intervals ) {
+				bool					 openSkin = false;
+				jkx::saberBodyInterval_t spans[ 32 ];
+				const int	n = jkx::TraceSaberBody( *entity, start * render->axis + render->origin,
+													 end * render->axis + render->origin, spans, 32, &openSkin );
+				const char *key =
+					n < 0 ? "overflow"
+						  : ( n == 0 ? "miss" : ( openSkin ? "open" : ( n == 1 ? "single" : "separated" ) ) );
+				counts.SetInt( key, counts.GetInt( key ) + 1 );
+				if ( !openSkin && n > 0 ) {
+					const idVec3 origin	   = start * render->axis + render->origin;
+					const idVec3 direction = ( ( end - start ) * render->axis ).ToNormal( );
+					for ( int j = 0; j < n; ++j ) {
+						const float depth = spans[ j ].exit - spans[ j ].enter;
+						if ( depth < 0.1f ) {
+							continue;
+						}
+						const idVec3			 a = origin + direction * ( spans[ j ].enter + depth * 0.25f );
+						const idVec3			 b = origin + direction * ( spans[ j ].exit - depth * 0.25f );
+						jkx::saberBodyInterval_t inner[ 32 ];
+						const int				 contained = jkx::TraceSaberBody( *entity, a, b, inner, 32 );
+						const bool				 valid	   = contained == 1 && inner[ 0 ].enter < 0.01f &&
+															 idMath::Fabs( inner[ 0 ].exit - depth * 0.5f ) < 0.01f &&
+															 inner[ 0 ].joint >= 0;
+						const char				*result	   = valid ? "contained" : "invalidContained";
+						counts.SetInt( result, counts.GetInt( result ) + 1 );
+					}
+				}
+				continue;
+			}
 			modelTrace_t trace;
 			if ( !gameRenderWorld->ModelTrace( trace, entity->GetModelDefHandle(), start * render->axis + render->origin,
 				end * render->axis + render->origin, 0 ) ) continue;

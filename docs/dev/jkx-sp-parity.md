@@ -1397,3 +1397,9 @@ Reproduce with `tools/tests/saber_move_data.py`,
 `tools/tests/pit_saber_exchange.py --native-only --battle bridge --q4 <retail-q4>`.
 Repeat the last command with `walkway`, or replace `--battle bridge` with
 `--from-spawn --style 2` to drive the player. Ordinary runs produce text only.
+
+### Held-saber contact geometry in Pit
+
+The staged diagnostic `tools/tests/saber_body_intervals.py` samples 1,944 rays per actor on three axes. Tavion had 660 single intervals, 138 rays with separated intervals, 38 open-skin rays and 1,108 misses. The player had 710 single, 200 separated, 76 open and 958 misses. Shortening each closed interval to its middle half produced 934 Tavion and 1,130 player segments with the expected depth (0.01-unit tolerance) and a valid joint. The native sweep fixture also covers a tangent, start inside, two disjoint slabs with distinct joints and bounded output. An open skin contributes to the segment endpoint only when the segment itself crosses it, following Outcast's entry-only or exit-only damage rule.
+
+An initial held-contact run through the staged Pit map ended in Tavion's death at game time 8,736 ms on the bridge and 10,992 ms on the walkway. The bridge trace classified 16 completed cuts and one early replacement. The walkway classified 30 and ten respectively. Every early replacement had a blade-contact event. The authored-start medium-style run recorded a Tavion hit on the player. These are single-run observations. The damage-pass history changes the JKX save layout to 0x4a4b5808.

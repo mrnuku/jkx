@@ -26,6 +26,9 @@ public:
 	}
 
 	void Reset( );
+	void SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style, bool attackWindow );
+	void ClearBladeHistory( );
+	static void ResolveContacts( );
 
 	enum event_t {
 		ADVANCE,
@@ -78,6 +81,10 @@ public:
 	static bool FullBody( jkx::saberMoveName_t move, int style );
 
 private:
+	int	   lastBladeFrame = -1;
+	int	   lastPassTime	  = -1;
+	idVec3 passBase		  = vec3_origin;
+	idVec3 passTip		  = vec3_origin;
 	void SetMove( jkx::saberMoveName_t move );
 	jkx::saberMoveName_t current	= jkx::LS_READY;
 	int					 chainCount = 0;

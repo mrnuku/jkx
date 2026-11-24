@@ -592,6 +592,7 @@ void jkxWeaponSaber::SetBladeTravel( bool extend, bool playPose ) {
 }
 
 void jkxWeaponSaber::ClearBlade( bool playOff ) {
+	saberMoves.ClearBladeHistory( );
 	bladeExtending = false;
 	travelLength   = 0.0f;
 	presentation.Clear( );
@@ -694,6 +695,16 @@ void jkxWeaponSaber::PresentBlade( ) {
 						saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
 							saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL );
 	}
+	if ( flight == FLIGHT_HELD && bladeExtending && length > 1.0f ) {
+		const bool special = saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL;
+		const bool flip = saberMoves.Current( ) == jkx::LS_A_FLIP_STAB || saberMoves.Current( ) == jkx::LS_A_FLIP_SLASH;
+		const bool attack =
+			( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE || special ) && saberMoves.Committed( ) &&
+			( !flip || jkx::FlipDamageWindow( gameLocal.time, saberMoves.StartTime( ), saberMoves.EndTime( ) ) );
+		saberMoves.SubmitBlade( *owner, base, tip, moveStyle, attack );
+	} else {
+		saberMoves.ClearBladeHistory( );
+	}
 	saberMoves.TracePose( *owner, base, tip );
 	owner->spawnArgs.SetVector( "saber_base", base );
 	owner->spawnArgs.SetVector( "saber_tip", tip );
@@ -776,6 +787,9 @@ void jkxWeaponSaber::PresentContact( const idVec3 &base, const idVec3 &tip, cons
 	idEntity	  *hitEntity =
 		hit.c.entityNum >= 0 && hit.c.entityNum < ENTITYNUM_WORLD ? gameLocal.entities[ hit.c.entityNum ] : NULL;
 	const bool	  actor		  = hitEntity != NULL && hitEntity->IsType( idActor::Type );
+	if ( actor ) {
+		return;
+	}
 	const bool	  worldImpact = !actor && ( hitEntity == NULL || !hitEntity->fl.takedamage );
 	if ( hitEntity != NULL ) {
 		// Damageable targets in a swing emit from the swept hit, including hits between poses.
@@ -1057,25 +1071,7 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 					return SRESULT_WAIT;
 				}
 			}
-			if ( swing.IsActive( ) ) {
-				const bool flip = saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL &&
-								  ( idStr::Icmp( pose->AnimName( ), "BOTH_JUMPFLIPSTABDOWN" ) == 0 ||
-									idStr::Icmp( pose->AnimName( ), "BOTH_JUMPFLIPSLASHDOWN1" ) == 0 );
-				if ( flip && !jkx::FlipDamageWindow( gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) ) ) {
-					return SRESULT_WAIT;
-				}
-				idVec3	base;
-				idVec3	tip;
-				trace_t solid;
-				if ( TraceBlade( base, tip, solid ) && ( tip - base ).LengthSqr( ) > 0.01f ) {
-					const float scale = saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
-												saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL
-											? 1.0f
-											: 0.05f;
-					swing.Sample( *owner, rank, base, tip, jkx::SaberStyleDamageDef( moveStyle ), scale, false,
-								  saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL ? 3 : moveStyle );
-				}
-			}
+
 			return SRESULT_WAIT;
 		}
 	}

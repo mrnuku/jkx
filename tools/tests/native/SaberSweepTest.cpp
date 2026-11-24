@@ -1,4 +1,5 @@
 #include "src/game/weapon/SaberSweep.h"
+#include "src/game/weapon/SaberBodyTrace.h"
 
 #include <cstring>
 
@@ -43,7 +44,59 @@ struct tracer_t {
 	}
 };
 
+// Front faces of two disjoint slabs, with a different joint for each slab.
+// The callback has the renderer's nearest-front-face semantics.
+static bool CheckBodyIntervals( ) {
+	jkx::saberBodyInterval_t spans[ 2 ];
+	const float				 faces[] = { -2.0f, 3.0f, 6.0f, 8.0f };
+
+	struct trace_t {
+		const float *faces;
+		int			 count;
+
+		bool operator( )( float from, float to, float &hit, int &joint ) const {
+			const bool forward = to > from;
+			bool	   found   = false;
+			hit				   = to;
+			for ( int i = 0; i < count; ++i ) {
+				if ( ( i % 2 == 0 ) != forward ) {
+					continue;
+				}
+				const float t = faces[ i ];
+				if ( forward ? ( t >= from && t < hit ) : ( t <= from && t > hit ) ) {
+					found = true;
+					hit	  = t;
+					joint = i / 2;
+				}
+			}
+			return found;
+		}
+	};
+
+	const trace_t closed = { faces, 4 };
+	bool		  open	 = true;
+	if ( jkx::SaberBodyIntervals( -4, 12, 10, closed, spans, 2, &open ) != 2 || open || spans[ 0 ].enter != 0 ||
+		 spans[ 0 ].exit != 3 || spans[ 0 ].joint != 0 || spans[ 1 ].enter != 6 || spans[ 1 ].exit != 8 ||
+		 spans[ 1 ].joint != 1 ) {
+		return false;
+	}
+	if ( jkx::SaberBodyIntervals( -4, 12, 2, closed, spans, 2 ) != 1 || spans[ 0 ].exit != 2 ||
+		 jkx::SaberBodyIntervals( -4, 12, 10, closed, spans, 1 ) >= 0 ) {
+		return false;
+	}
+	const float	  tangent[] = { 4.0f, 4.0f };
+	const trace_t graze		= { tangent, 2 };
+	const trace_t openFace	= { tangent, 1 };
+	return jkx::SaberBodyIntervals( -4, 12, 10, graze, spans, 2 ) == 0 &&
+		   jkx::SaberBodyIntervals( -4, 12, 2, openFace, spans, 2 ) == 0 &&
+		   jkx::SaberBodyIntervals( -4, 12, 10, openFace, spans, 2, &open ) == 1 && open && spans[ 0 ].enter == 4 &&
+		   spans[ 0 ].exit == 10;
+}
+
 int main( ) {
+	if ( !CheckBodyIntervals( ) ) {
+		return 11;
+	}
 	using namespace jkx;
 	vector_t	blade;
 	vector_t	axis;
