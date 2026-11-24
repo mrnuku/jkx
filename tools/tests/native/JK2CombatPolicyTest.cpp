@@ -83,6 +83,23 @@ static bool CheckParryDelays( ) {
 		   jk2::JediParryDelay( rolls, 1, jk2::RANK_CIVILIAN, false ) == 300 && rolls.count == 3 && rolls.valid;
 }
 
+static bool CheckDuckDecisions( ) {
+	using jk2::guardSide_t;
+	IdleDraws draws = { { 6, 0, 1000 }, { 7, 5, 1001 }, 0, true };
+	if ( jk2::JediDuckDuration( draws, 10, guardSide_t::UPPER_RIGHT, true, true ) != 0 ||
+		 jk2::JediDuckDuration( draws, -22, guardSide_t::LOWER_LEFT, false, true ) != 0 ||
+		 jk2::JediDuckDuration( draws, -10, guardSide_t::TOP, false, false ) != 0 ||
+		 jk2::JediDuckDuration( draws, -5, guardSide_t::UPPER_RIGHT, false, true ) != 0 ||
+		 jk2::JediDuckDuration( draws, 10, guardSide_t::TOP, false, true ) != 1500 || !draws.valid ||
+		 draws.count != 3 ) {
+		return false;
+	}
+	IdleDraws direct = { { 0, 400, 0 }, { 1001, 1001, 3 }, 0, true };
+	return jk2::JediDuckDuration( direct, 6, guardSide_t::UPPER_LEFT, false, true ) == 500 &&
+		   jk2::JediDuckDuration( direct, -10, guardSide_t::TOP, true, true ) == 900 &&
+		   jk2::JediParryDelay( direct, 1, jk2::RANK_LT, false, true ) == 150 && direct.valid && direct.count == 3;
+}
+
 static bool CheckFailedStrafe( ) {
 	using jk2::jediEvade_t;
 	IdleDraws rolls = { { 0, 1, 2 }, { 3, 3, 3 }, 0, true };
@@ -116,7 +133,9 @@ int main( ) {
 								jk2::JediDirection( 256, 2, false, false, true, true ) == 0 &&
 								jk2::JediDirection( 257, 2, false, false, true, true ) == 1;
 	using jk2::guardSide_t;
-	const bool guardsPassed = jk2::JediGuardSide( 6, 0, 1 ) == guardSide_t::TOP &&
+	const bool guardsPassed = !jk2::JediSwingApproaches( -1.0f ) && !jk2::JediSwingApproaches( 0.19f ) &&
+							  jk2::JediSwingApproaches( 0.2f ) && jk2::JediSwingApproaches( 3.0f ) &&
+							  jk2::JediGuardSide( 6, 0, 1 ) == guardSide_t::TOP &&
 							  jk2::JediGuardSide( 6, 0, 0 ) == guardSide_t::UPPER_RIGHT &&
 							  jk2::JediGuardSide( -5, -4, 1 ) == guardSide_t::UPPER_LEFT &&
 							  jk2::JediGuardSide( -12, 4, 1 ) == guardSide_t::UPPER_RIGHT &&
@@ -130,8 +149,8 @@ int main( ) {
 		jk2::JediAttackRequest( false, false, false, true, true, false ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, true ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
-	const bool weaponsPassed =
-		CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) && CheckParryDelays( );
+	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
+							   CheckParryDelays( ) && CheckDuckDecisions( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
