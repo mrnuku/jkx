@@ -744,6 +744,26 @@ sub-100 ms anticipatory guard starts on easy and medium. The earlier
 24-fight matrix predates this change. Replacement spectator clips use
 150 distinct captured frames at two fixed simulation steps per frame.
 
+**Attack recoil.** Outcast's `PM_WeaponLightsaber` turns a directional
+melee block during an ordinary cut into `BLOCKED_ATK_BOUNCE` and sets
+weapon time from the recoil animation. JKX had played a directional guard
+or treated recoil as interruptible recovery. The duelist now uses its
+current cut's recoil and gives it its own phase. A threat prediction can
+observe an attack through its wind-up, transition and strike. A physical
+interception can interrupt it. This separates JKX's prediction from its
+contact response; exact retail interruption eligibility is still open.
+
+An intermediate run exposed one sampled idle torso pose between Luke's
+two cuts at about 23 seconds. The SDK torso action and the duelist both
+handled the end time in the same tick. The torso action now retains the
+channel until the duelist releases the sequence. In the subsequent
+near-placement medium fight, 31 ordinary cuts reached their end time
+before the next requested move. Six were replaced early following a
+logged clash. The 45 torso samples taken during cuts before a clash or
+the end of the fight showed zero idle poses. Luke died in this run.
+The final cut without a subsequent move is excluded from the timing
+counts. These are sampled torso poses, not a frame-by-frame comparison.
+
 An additional near-placement fight with per-hit logging recorded 17 NPC saber
 damage events in JKX (median 25, range 5–30) and 31 in OpenJK2 (median 7,
 range 2–100). This is one independent fight per engine. JKX logs the health

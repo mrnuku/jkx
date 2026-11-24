@@ -23,8 +23,9 @@ STATE( "Torso_SaberMove", jkxSaberDuelist::State_Torso_SaberMove )
 END_CLASS_STATES
 
 stateResult_t jkxSaberDuelist::State_Torso_SaberMove( const stateParms_t &parms ) {
-	// Locomotion may replace the torso clip. Wait for the saber move's own end time.
-	return gameLocal.time < phaseEnd ? SRESULT_WAIT : SRESULT_DONE;
+	// The SDK evaluates this state before UpdatePhase selects the next clip.
+	// Keep the channel through a chained cut, including its boundary frame.
+	return phase == READY ? SRESULT_DONE : SRESULT_WAIT;
 }
 
 const jkxSaberDuelist::move_t jkxSaberDuelist::moves[] = {
@@ -121,7 +122,7 @@ void jkxSaberDuelist::Restore( idRestoreGame *in ) {
 	in->ReadInt( nextAttack );
 	in->ReadBool( counter );
 	in->ReadBool( hit );
-	if ( savedPhase < READY || savedPhase > FLIP_ATTACK || attackStyle < 1 || attackStyle > 5 || moveIndex < 0 ||
+	if ( savedPhase < READY || savedPhase > ATTACK_BOUNCE || attackStyle < 1 || attackStyle > 5 || moveIndex < 0 ||
 		 moveIndex >= int( sizeof( moves ) / sizeof( moves[ 0 ] ) ) ) {
 		in->Error( "Invalid JKX duelist saber sequence" );
 		return;
@@ -182,8 +183,8 @@ bool jkxSaberDuelist::StartPhase( phase_t requested, const char *clip, bool loop
 		StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
 	if ( developer.GetBool( ) ) {
-		gameLocal.Printf( "JKX_DUELIST %s %s origin %s time=%d\n", GetName( ), clip,
-						  GetPhysics( )->GetOrigin( ).ToString( 2 ), gameLocal.time );
+		gameLocal.Printf( "JKX_DUELIST %s %s origin %s end=%d time=%d\n", GetName( ), clip,
+						  GetPhysics( )->GetOrigin( ).ToString( 2 ), phaseEnd, gameLocal.time );
 	}
 	return true;
 }
@@ -512,10 +513,9 @@ void jkxSaberDuelist::ReadIncomingSwing( ) {
 	}
 	const int interval = g_skill.GetInteger( ) >= 2 ? spawnArgs.GetInt( "hard_defense_think_msec", "100" ) : 100;
 	spawnArgs.SetInt( "nextDefenseThink", gameLocal.time + interval );
-	const bool quick = HasQuickReactions( );
-	if ( !continuous ||
-		 ( phase != READY && phase != GUARD && phase != RECOVER && phase != TRANSITION &&
-		   !( quick && ( phase == WINDUP || phase == STRIKE ) ) ) ||
+	// A predicted threat is not a blade interception. Leave the committed
+	// attack sequence to its animation timer and the contact path below.
+	if ( !continuous || ( phase != READY && phase != GUARD && phase != RECOVER ) ||
 		 baseDelta.LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ||
 		 tipDelta.LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ||
 		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ||
@@ -665,7 +665,9 @@ bool jkxSaberDuelist::TrySaberMeleeParry( idActor &attacker, const idVec3 &start
 		return false;
 	}
 	const bool	broken = jkx::BreaksOrdinaryGuard( attacker, *this );
-	const char *clip   = jkx::MeleeParryClip( GetEyePosition( ), -viewAxis[ 1 ], crossing, broken );
+	const bool	recoil = !broken && phase == STRIKE;
+	const idStr clip   = recoil ? va( moves[ moveIndex ].bounce, attackStyle )
+								: jkx::MeleeParryClip( GetEyePosition( ), -viewAxis[ 1 ], crossing, broken );
 	if ( !PlaySaberMeleeParry( attacker, clip, broken, quickReaction || phase == GUARD ) ) {
 		return false;
 	}
@@ -673,7 +675,7 @@ bool jkxSaberDuelist::TrySaberMeleeParry( idActor &attacker, const idVec3 &start
 	if ( broken || gameLocal.random.RandomInt( 2 ) == 0 ) {
 		AdjustAggression( broken ? -2 : -1 );
 	}
-	counter = !broken && spawnArgs.GetInt( "saber_style" ) == 5;
+	counter = !broken && !recoil && spawnArgs.GetInt( "saber_style" ) == 5;
 	if ( counter ) {
 		// The animation names and authored end quadrants differ for parries.
 		jkx::saberQuadrant_t end = jkx::SABER_T;
@@ -688,7 +690,13 @@ bool jkxSaberDuelist::TrySaberMeleeParry( idActor &attacker, const idVec3 &start
 		}
 		spawnArgs.SetInt( "parry_end_quad", int( end ) );
 	}
-	phase	   = READY;
+	if ( recoil ) {
+		phase	   = ATTACK_BOUNCE;
+		phaseStart = gameLocal.time;
+		phaseEnd   = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
+	} else {
+		phase = READY;
+	}
 	nextAttack = gameLocal.time;
 	return !broken;
 }
@@ -1311,6 +1319,6 @@ void jkxSaberDuelist::Think( ) {
 		UpdateBlade( );
 	}
 	if ( phase == STRIKE && gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ) {
-		StartMove( RECOVER, moves[ moveIndex ].bounce );
+		StartMove( ATTACK_BOUNCE, moves[ moveIndex ].bounce );
 	}
 }

@@ -33,7 +33,8 @@ private:
 		SABER_FLIGHT,
 		GUARD,
 		TRANSITION,
-		FLIP_ATTACK
+		FLIP_ATTACK,
+		ATTACK_BOUNCE
 	};
 
 	struct move_t {
