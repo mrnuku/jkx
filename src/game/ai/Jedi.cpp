@@ -376,7 +376,7 @@ bool jkxJedi::TryFootwork( idEntity &target ) {
 		direction = -1;
 	}
 	spawnArgs.SetInt( "duel_hold_enemy", gameLocal.GetSpawnId( &target ) );
-	spawnArgs.SetInt( "duel_hold_until", direction > 0 ? 0 : now + gameLocal.msec + 1 );
+	spawnArgs.SetInt( "duel_hold_until", direction > 0 ? 0 : spawnArgs.GetInt( "nextDuelThink" ) );
 	if ( direction <= 0 && move.moveCommand == MOVE_TO_ENEMY ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
@@ -544,11 +544,6 @@ void jkxJedi::AdjustSaberStyle( int requested ) {
 }
 
 void jkxJedi::UpdateSaberStyle( bool attacking ) {
-	if ( gameLocal.time < spawnArgs.GetInt( "nextStyleThink" ) ) {
-		return;
-	}
-	const int interval = g_skill.GetInteger( ) >= 2 ? spawnArgs.GetInt( "hard_defense_think_msec", "100" ) : 100;
-	spawnArgs.SetInt( "nextStyleThink", gameLocal.time + interval );
 	if ( attacking || CombatPhase( ) != READY || saberMoves.Committed( ) ) {
 		spawnArgs.SetInt( "saberLevelDebounce", gameLocal.time + 1000 + gameLocal.random.RandomInt( 4001 ) );
 	} else if ( gameLocal.time >= spawnArgs.GetInt( "saberLevelDebounce" ) && gameLocal.random.RandomInt( 11 ) == 0 ) {
@@ -565,7 +560,7 @@ bool jkxJedi::HasQuickReactions( ) const {
 		   ( defense > 1 && skill > 1 ) || ( defense > 2 && skill > 0 );
 }
 
-void jkxJedi::ReadIncomingSwing( ) {
+void jkxJedi::ReadIncomingSwing( bool decide ) {
 	idEntity *attacker = GetEnemy( );
 	idVec3	  base	   = vec3_zero;
 	idVec3	  tip	   = vec3_zero;
@@ -603,11 +598,9 @@ void jkxJedi::ReadIncomingSwing( ) {
 	observedAttacker		= observed ? attacker : NULL;
 	// NPC_Think evaluates Jedi defense at its behavior tick. Track the blade
 	// every physics frame so its motion stays valid between decisions.
-	if ( gameLocal.time < spawnArgs.GetInt( "nextDefenseThink" ) ) {
+	if ( !decide ) {
 		return;
 	}
-	const int interval = g_skill.GetInteger( ) >= 2 ? spawnArgs.GetInt( "hard_defense_think_msec", "100" ) : 100;
-	spawnArgs.SetInt( "nextDefenseThink", gameLocal.time + interval );
 	// A predicted threat is not a blade interception. Leave the committed
 	// attack sequence to its animation timer and the contact path below.
 	if ( jkxSaberMoveController::IsPaired( attacker ) || gameLocal.time < spawnArgs.GetInt( "parryTime" ) ||
@@ -1583,7 +1576,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
 	TryForcePower( );
 	if ( !aifl.scripted && CombatPhase( ) != FORCE_CAST ) {
-		ReadIncomingSwing( );
+		ReadIncomingSwing( true );
 	}
 	return AttackRequest( opponent );
 }
@@ -1630,10 +1623,37 @@ void jkxJedi::Think( ) {
 	if ( gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		return;
 	}
-	const jk2::jediAttack_t request = active && !aifl.scripted ? CombatDecisions( *enemy ) : jk2::jediAttack_t::HOLD;
+	jk2::jediAttack_t request  = jk2::jediAttack_t::HOLD;
+	const bool		  thinking = active && !aifl.scripted;
+	const bool		  decide   = thinking && ( gameLocal.time >= spawnArgs.GetInt( "nextDuelThink" ) ||
+											   gameLocal.GetSpawnId( enemy ) != spawnArgs.GetInt( "duelThinkEnemy" ) );
+	if ( decide ) {
+		const int  interval	 = g_skill.GetInteger( ) >= 2 && Rank( ) > jk2::RANK_LT_JG ? 50 : 100;
+		const int  previous	 = spawnArgs.GetInt( "nextDuelThink" );
+		const bool sameEnemy = spawnArgs.GetInt( "duelThinkEnemy" ) == gameLocal.GetSpawnId( enemy );
+		const int  deadline	 = sameEnemy && gameLocal.time - previous < interval ? previous : gameLocal.time;
+		spawnArgs.SetInt( "nextDuelThink", deadline + interval );
+		spawnArgs.SetInt( "duelThinkEnemy", gameLocal.GetSpawnId( enemy ) );
+		request = CombatDecisions( *enemy );
+		// NPC_ExecuteBState clears attack from last_ucmd on the second 50 ms pmove.
+		spawnArgs.SetInt( "duelAttackUntil", request != jk2::jediAttack_t::HOLD ? gameLocal.time + 50 : 0 );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf(
+				"DUEL_DECIDE t=%d actor=%s request=%d interval=%d due=%d enemy=%d aggression=%d style=%d\n",
+				gameLocal.time, GetName( ), int( request ), interval, deadline, gameLocal.GetSpawnId( enemy ),
+				spawnArgs.GetInt( "aggression" ), attackStyle );
+		}
+	} else if ( thinking ) {
+		ReadIncomingSwing( false );
+		if ( gameLocal.time < spawnArgs.GetInt( "duelAttackUntil" ) ) {
+			request = jk2::jediAttack_t::CUT;
+		}
+	} else {
+		spawnArgs.SetInt( "duelThinkEnemy", 0 );
+	}
 	UpdatePhase( request );
 	TryAttack( request );
-	if ( active && !aifl.scripted ) {
+	if ( decide ) {
 		UpdateSaberStyle( request != jk2::jediAttack_t::HOLD );
 	}
 	if ( CombatPhase( ) == SABER_FLIGHT ) {
