@@ -666,6 +666,30 @@ void jkxJedi::ReadIncomingSwing( ) {
 	spawnArgs.SetInt( "parryReCalcTime", gameLocal.time + gameLocal.random.RandomInt( debounce + 1 ) );
 }
 
+bool jkxJedi::CanGuardHeldBlade( ) const {
+	const phase_t phase = CombatPhase( );
+	return !aifl.scripted && !cinematic && !gameLocal.inCinematic && !IsHidden( ) &&
+		   gameLocal.time >= spawnArgs.GetInt( "force_grip_until" ) &&
+		   gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" ) &&
+		   ( phase == READY || phase == GUARD || phase == TRANSITION || phase == RECOVER ||
+			 ( HasQuickReactions( ) && ( phase == WINDUP || phase == STRIKE ) ) );
+}
+
+bool jkxJedi::PlayBladeReaction( jkx::saberMoveName_t move, bool broken ) {
+	if ( !StartMove( move, jkxSaberMoveController::BLADE_CONTACT ) ) {
+		return false;
+	}
+	if ( broken || gameLocal.random.RandomInt( 2 ) == 0 ) {
+		AdjustAggression( broken ? -2 : -1 );
+	}
+	counter = !broken && move >= jkx::LS_PARRY_UP && spawnArgs.GetInt( "saber_style" ) == 5;
+	if ( counter ) {
+		spawnArgs.SetInt( "parry_end_quad", jkx::saberMoveData[ move ].endQuad );
+	}
+	nextAttack = gameLocal.time;
+	return true;
+}
+
 bool jkxJedi::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const idVec3 &contact ) {
 	if ( CombatPhase( ) == SABER_FLIGHT || gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		return false;

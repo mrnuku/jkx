@@ -16,6 +16,10 @@ public:
 	bool TrySaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
 							idVec3 &outgoing ) override;
 
+public:
+	bool CanGuardHeldBlade( ) const;
+	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );
+
 protected:
 	void OnDeath( ) override;
 	void Event_PostSpawn( ) override;
