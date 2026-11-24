@@ -76,6 +76,7 @@ static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const tra
 }
 
 void jkxJedi::Spawn( ) {
+	AdjustSaberStyle( 1 );
 	move.fl.allowDirectional = true;
 	idDict args;
 	args.Set( "classname", "duelist_hilt" );
@@ -245,14 +246,6 @@ float jkxJedi::EnemyDistance( const idEntity &target ) const {
 	const idVec3	 predicted = other->GetOrigin( ) + other->GetLinearVelocity( ) * 0.3f;
 	return ( predicted - physics->GetOrigin( ) ).Length( ) - jkx::SABER_BLADE_LENGTH -
 		   physics->GetBounds( )[ 1 ].x * 1.5f - 16.0f;
-}
-
-bool jkxJedi::CanStrike( idEntity &target ) const {
-	const idVec3 delta			 = target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
-	const float	 strikeHalfAngle = 30.0f;
-	return !jkxSaberMoveController::IsPaired( &target ) && EnemyDistance( target ) < 64.0f &&
-		   idMath::Fabs( idMath::AngleDelta( delta.ToYaw( ), viewAxis[ 0 ].ToYaw( ) ) ) <= strikeHalfAngle &&
-		   CanSee( &target, false );
 }
 
 // Outcast's Jedi_Aggression bounds for friendly Jedi and ordinary dark Jedi.
@@ -490,14 +483,10 @@ jk2::jediAttack_t jkxJedi::AttackRequest( idEntity &target ) {
 	bool	   press  = false;
 	if ( !locked && spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target ) ) {
 		const char *type   = GetEntityDefName( );
-		int			chance = Rank( );
-		if ( idStr::Icmp( type, "luke" ) == 0 || idStr::Icmp( type, "desann" ) == 0 ) {
-			chance = 20;
-		} else if ( idStr::Icmp( type, "tavion" ) == 0 ) {
-			chance = 10;
-		} else if ( CanCounter( jkx::LS_PARRY_UP ) ) {
-			chance = 5;
-		}
+		const bool	rebornFencer = Rank( ) == jk2::RANK_LT_JG && idStr::Icmpn( type, "reborn", 6 ) == 0;
+		const int	chance =
+			jk2::JediLockPressChance( Rank( ), idStr::Icmp( type, "luke" ) == 0 || idStr::Icmp( type, "desann" ) == 0,
+									  idStr::Icmp( type, "tavion" ) == 0, rebornFencer );
 		if ( gameLocal.random.RandomInt( 31 ) < chance ) {
 			spawnArgs.Delete( "lock_won_enemy" );
 			spawnArgs.SetInt( "noRetreat", gameLocal.time + 500 + gameLocal.random.RandomInt( 1501 ) );
@@ -506,7 +495,7 @@ jk2::jediAttack_t jkxJedi::AttackRequest( idEntity &target ) {
 			press	   = true;
 		}
 	}
-	return jk2::JediAttackRequest( locked, press, CanCounter( saberMoves.Current( ) ), CanStrike( target ),
+	return jk2::JediAttackRequest( locked, press, CanCounter( saberMoves.Current( ) ), EnemyDistance( target ) < 64.0f,
 								   gameLocal.time < spawnArgs.GetInt( "parryTime" ),
 								   spawnArgs.GetBool( "no_ranged_fire" ) );
 }
@@ -520,9 +509,9 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 	}
 	if ( riposte || request == jk2::jediAttack_t::PRESS_LOCK || gameLocal.time >= nextAttack ) {
 		const jkx::saberQuadrant_t start	  = static_cast<jkx::saberQuadrant_t>( gameLocal.random.RandomInt( 7 ) );
-		const int fixedStyle = spawnArgs.GetInt( "saber_style", "5" );
-		// Luke can cycle the three normal Outcast styles. Tavion has a fixed style.
-		attackStyle = fixedStyle == 0 ? 1 + gameLocal.random.RandomInt( 3 ) : idMath::ClampInt( 1, 5, fixedStyle );
+		if ( riposte ) {
+			AdjustSaberStyle( 1 );
+		}
 
 		counter			   = false;
 		if ( !riposte && ( attackStyle == 2 || attackStyle == 5 ) && GetPhysics( )->HasGroundContacts( ) &&
@@ -545,6 +534,26 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 			opening = saberMoves.Successor( true, start, attackStyle );
 		}
 		StartMove( opening, riposte ? jkxSaberMoveController::PARRY_COUNTER : jkxSaberMoveController::ADVANCE );
+	}
+}
+
+void jkxJedi::AdjustSaberStyle( int requested ) {
+	const int authored = spawnArgs.GetInt( "saber_style", "0" );
+	const int offense  = idMath::ClampInt( 1, 3, spawnArgs.GetInt( "saber_offense", "3" ) );
+	attackStyle		   = authored > 0 ? idMath::ClampInt( 1, 5, authored ) : idMath::ClampInt( 1, offense, requested );
+}
+
+void jkxJedi::UpdateSaberStyle( bool attacking ) {
+	if ( gameLocal.time < spawnArgs.GetInt( "nextStyleThink" ) ) {
+		return;
+	}
+	const int interval = g_skill.GetInteger( ) >= 2 ? spawnArgs.GetInt( "hard_defense_think_msec", "100" ) : 100;
+	spawnArgs.SetInt( "nextStyleThink", gameLocal.time + interval );
+	if ( attacking || CombatPhase( ) != READY || saberMoves.Committed( ) ) {
+		spawnArgs.SetInt( "saberLevelDebounce", gameLocal.time + 1000 + gameLocal.random.RandomInt( 4001 ) );
+	} else if ( gameLocal.time >= spawnArgs.GetInt( "saberLevelDebounce" ) && gameLocal.random.RandomInt( 11 ) == 0 ) {
+		AdjustSaberStyle( 1 + gameLocal.random.RandomInt( 3 ) );
+		spawnArgs.SetInt( "saberLevelDebounce", gameLocal.time + 3000 + gameLocal.random.RandomInt( 7001 ) );
 	}
 }
 
@@ -1624,6 +1633,9 @@ void jkxJedi::Think( ) {
 	const jk2::jediAttack_t request = active && !aifl.scripted ? CombatDecisions( *enemy ) : jk2::jediAttack_t::HOLD;
 	UpdatePhase( request );
 	TryAttack( request );
+	if ( active && !aifl.scripted ) {
+		UpdateSaberStyle( request != jk2::jediAttack_t::HOLD );
+	}
 	if ( CombatPhase( ) == SABER_FLIGHT ) {
 		UpdateThrownSaber( );
 	} else {

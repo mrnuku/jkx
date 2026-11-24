@@ -66,5 +66,13 @@ int main( ) {
 		jk2::JediAttackRequest( false, false, false, true, false, true ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
 	const bool weaponsPassed = CheckWeaponNumbers( );
-	return guardsPassed && attacksPassed && dodgePassed && distancePassed && shieldPassed && weaponsPassed ? 0 : 1;
+	const bool lockPressPassed =
+		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
+		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
+		jk2::JediLockPressChance( jk2::RANK_COMMANDER, true, false, false ) == 20 &&
+		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, true, false ) == 10;
+	return lockPressPassed && guardsPassed && attacksPassed && dodgePassed && distancePassed && shieldPassed &&
+				   weaponsPassed
+			   ? 0
+			   : 1;
 }

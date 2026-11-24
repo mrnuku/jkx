@@ -83,11 +83,12 @@ private:
 	bool StartMove( jkx::saberMoveName_t			move,
 					jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	float EnemyDistance( const idEntity &target ) const;
-	bool CanStrike( idEntity &target ) const;
 	bool HasQuickReactions( ) const;
 	stateResult_t State_Legs_SaberSpin( const stateParms_t &parms );
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
 	void AdjustAggression( int change );
+	void AdjustSaberStyle( int requested );
+	void UpdateSaberStyle( bool attacking );
 	void RateEnemy( const idEntity *target );
 	jk2::jediRank_t Rank( ) const;
 	bool TryFootwork( idEntity &target );
