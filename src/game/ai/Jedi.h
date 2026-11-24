@@ -87,11 +87,13 @@ private:
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
 	void AdjustAggression( int change );
 	void RateEnemy( const idEntity *target );
+	bool IsSeniorOfficer( ) const;
 	bool TryFootwork( idEntity &target );
 	void TryAttack( );
 	phase_t CombatPhase( ) const;
 	void ReadIncomingSwing( );
-	void TryJumpChase( );
+	bool TryJumpChase( );
+	void CombatDecisions( idEntity &opponent );
 	void UpdatePhase( );
 	void UpdateBlade( );
 	bool ReadBlade( idVec3 &base, trace_t &trace );

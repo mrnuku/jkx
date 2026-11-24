@@ -1423,3 +1423,7 @@ The authored-start medium-style player route completed nine input intervals. Tav
 Outcast's `Jedi_CombatDistance` requests retreat when a third Jedi is within 64 units of predicted saber reach of a locked enemy. `Jedi_AttackDecide` withholds a new saber attack throughout that lock. JKX now reads the opponent's shared lock state for movement and attack selection, including the decision to chain another cut.
 
 The staged Pit timeout fixture adds a third Reborn after lock entry. The observer acquired the opposing participant, moved away from the pair and started no cut during their 9,504 ms contest. The fixture checks the target, retreat request and attack trace separately.
+
+### Jedi combat decision order
+
+The native combat-policy fixture checks movement requests on the two sides of the 64-unit lock and 256-unit approach boundaries, low aggression, airborne targets, and a held parry. Pursuit now tests the predicted path before choosing distance or defensive tactics. The native jump executor still checks hull clearance and a supported landing.

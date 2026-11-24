@@ -309,6 +309,12 @@ bool jkxJedi::MoveToEnemy( ) {
 	return idAI::MoveToEnemy( );
 }
 
+bool jkxJedi::IsSeniorOfficer( ) const {
+	const char *rank = spawnArgs.GetString( "npc_rank" );
+	return idStr::Icmp( rank, "ltcomm" ) == 0 || idStr::Icmp( rank, "commander" ) == 0 ||
+		   idStr::Icmp( rank, "captain" ) == 0;
+}
+
 bool jkxJedi::TryFootwork( idEntity &target ) {
 	const int now = gameLocal.time;
 	if ( !GetPhysics( )->HasGroundContacts( ) ) {
@@ -327,16 +333,10 @@ bool jkxJedi::TryFootwork( idEntity &target ) {
 	// Jedi_CombatDistance requests a direction; Jedi_DebounceDirectionChanges
 	// can keep the previous direction or pause before a reversal.
 	const int aggression = spawnArgs.GetInt( "aggression", "3" );
-	int		  direction	 = 0;
 	const bool enemyLocked = jkxSaberMoveController::IsPaired( &target );
-	if ( enemyLocked ) {
-		direction = distance < 64.0f ? -1 : 0;
-	} else if ( distance <= -16.0f || ( distance <= 50.0f && aggression < 4 ) ) {
-		direction = -1;
-	} else if ( distance > 256.0f ||
-				( distance > 0.0f && aggression > 5 && target.GetPhysics( )->HasGroundContacts( ) ) ) {
-		direction = 1;
-	}
+	const bool canAdvance  = now >= spawnArgs.GetInt( "parryTime" ) || IsSeniorOfficer( );
+	int		   direction = jk2::JediDirection( distance, aggression, enemyLocked, spawnArgs.GetBool( "no_ranged_fire" ),
+											   target.GetPhysics( )->HasGroundContacts( ), canAdvance );
 	const char *timer	 = direction == 1 ? "moveforward" : "moveback";
 	const char *opposite = direction == 1 ? "moveback" : "moveforward";
 	if ( direction != 0 ) {
@@ -375,8 +375,8 @@ bool jkxJedi::TryFootwork( idEntity &target ) {
 		return false;
 	}
 	if ( !retreat ) {
-		spawnArgs.SetInt( "noStrafe", now + 1000 + gameLocal.random.RandomInt( 2001 ) );
 		if ( gameLocal.random.RandomInt( 5 ) != 0 ) {
+			spawnArgs.SetInt( "noStrafe", now + 1000 + gameLocal.random.RandomInt( 2001 ) );
 			return false;
 		}
 	}
@@ -1139,13 +1139,13 @@ static bool ClearWalkToEnemy( jkxJedi &actor, const idEntity &target, const idVe
 	return true;
 }
 
-void jkxJedi::TryJumpChase( ) {
+bool jkxJedi::TryJumpChase( ) {
 	idEntity *target = GetEnemy( );
 	if ( CombatPhase( ) != READY || aifl.scripted || target == NULL || target->health <= 0 || target->fl.notarget ||
 		 spawnArgs.GetBool( "no_enemy_chase" ) || spawnArgs.GetBool( "no_acrobatics" ) ||
 		 gameLocal.time < spawnArgs.GetInt( "jumpChaseDebounce" ) || !GetPhysics( )->HasGroundContacts( ) ||
 		 !target->GetPhysics( )->HasGroundContacts( ) ) {
-		return;
+		return false;
 	}
 	idPhysics	*physics = GetPhysics( );
 	const idVec3 origin	 = physics->GetOrigin( );
@@ -1156,26 +1156,20 @@ void jkxJedi::TryJumpChase( ) {
 	const float distance = toward.Normalize( );
 	// Outcast only jump-chases targets within 550 horizontal units. The
 	// ordinary native movement path still owns approaches on level ground.
-	if ( idMath::Fabs( rise ) < 32.0f || rise <= -400.0f || distance <= 0.0f || distance >= 550.0f ||
+	if ( rise <= -400.0f || distance <= 0.0f || distance >= 550.0f ||
 		 ( health < 150 && ( rise < -128.0f || ( health < 30 && rise < 0.0f ) ) ) ) {
-		return;
+		return false;
 	}
 	const float gravity = -physics->GetGravity( ).z;
 	if ( gravity <= 0.0f ) {
-		return;
+		return false;
+	}
+	const bool seen =
+		CanSee( target, false ) || ( enemy.lastVisibleTime && gameLocal.time - enemy.lastVisibleTime < 500 );
+	if ( !seen ) {
+		return false;
 	}
 	spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + 450 );
-	const idVec3 predicted = goal + target->GetPhysics( )->GetLinearVelocity( ) * 0.3f;
-	if ( ClearWalkToEnemy( *this, *target, predicted ) ) {
-		MoveToEnemy( );
-		return;
-	}
-	const bool hunt = !CanSee( target, false ) &&
-					  !CanSeeFrom( GetEyePosition( ), target->GetPhysics( )->GetAbsBounds( ).GetCenter( ), false ) &&
-					  ( !enemy.lastVisibleTime || gameLocal.time - enemy.lastVisibleTime >= 500 );
-	if ( hunt && MoveToEnemy( ) && !move.fl.done ) {
-		return;
-	}
 	TurnToward( goal );
 	const idVec3 side( -toward.y, toward.x, 0.0f );
 	const float	 clearance = physics->GetBounds( )[ 1 ].x + target->GetPhysics( )->GetBounds( )[ 1 ].x + 4.0f;
@@ -1215,10 +1209,10 @@ void jkxJedi::TryJumpChase( ) {
 			physics->SetLinearVelocity( launch );
 			jkx::PlayForceCue( *this, "snd_jump" );
 			PlayCombatVoice( "jump" );
-			return;
+			return true;
 		}
 	}
-	MoveToEnemy( );
+	return false;
 }
 
 bool jkxJedi::ReadBlade( idVec3 &base, trace_t &trace ) {
@@ -1276,6 +1270,32 @@ void jkxJedi::UpdateBlade( ) {
 	}
 }
 
+void jkxJedi::CombatDecisions( idEntity &opponent ) {
+	if ( CombatPhase( ) == JUMP_CHASE ) {
+		TryAttack( );
+		return;
+	}
+	const idPhysics *other	   = opponent.GetPhysics( );
+	const idVec3	 predicted = other->GetOrigin( ) + other->GetLinearVelocity( ) * 0.3f;
+	if ( !spawnArgs.GetBool( "no_enemy_chase" ) && GetPhysics( )->HasGroundContacts( ) &&
+		 !ClearWalkToEnemy( *this, opponent, predicted ) ) {
+		if ( TryJumpChase( ) || ( MoveToEnemy( ) && !move.fl.done && !move.fl.blocked ) ) {
+			return;
+		}
+	}
+	// Jedi_CombatDistance keeps the legs working during ordinary torso cuts.
+	// Scripted full-body moves retain control of the movement goal.
+	if ( !counter && !aifl.scripted && gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" ) &&
+		 ( CombatPhase( ) == READY || CombatPhase( ) == WINDUP || CombatPhase( ) == STRIKE ||
+		   CombatPhase( ) == TRANSITION || CombatPhase( ) == GUARD || CombatPhase( ) == RECOVER ) ) {
+		TryFootwork( opponent );
+	}
+	TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
+	ReadIncomingSwing( );
+	TryForcePower( );
+	TryAttack( );
+}
+
 void jkxJedi::Think( ) {
 	// READY returns movement ownership to native tactics. A completed combat
 	// reaction must not leave this controller parked like a cinematic actor.
@@ -1315,18 +1335,9 @@ void jkxJedi::Think( ) {
 		return;
 	}
 	UpdatePhase( );
-	ReadIncomingSwing( );
-	// Jedi_CombatDistance keeps the legs working during ordinary torso cuts.
-	// Scripted full-body moves retain control of the movement goal.
-	if ( enemy != NULL && enemy->health > 0 && !counter && !aifl.scripted &&
-		 gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" ) &&
-		 ( CombatPhase( ) == READY || CombatPhase( ) == WINDUP || CombatPhase( ) == STRIKE ||
-		   CombatPhase( ) == TRANSITION || CombatPhase( ) == GUARD || CombatPhase( ) == RECOVER ) ) {
-		TryFootwork( *enemy );
+	if ( active && !aifl.scripted ) {
+		CombatDecisions( *enemy );
 	}
-	TryJumpChase( );
-	TryForcePower( );
-	TryAttack( );
 	if ( CombatPhase( ) == SABER_FLIGHT ) {
 		UpdateThrownSaber( );
 	} else {
