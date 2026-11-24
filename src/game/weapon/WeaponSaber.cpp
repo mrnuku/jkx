@@ -148,6 +148,18 @@ bool jkxWeaponSaber::DeflectBolt( idPlayer &player, const trace_t &impact, const
 	return saber->StartMove( move, jkxSaberMoveController::BOLT_CONTACT );
 }
 
+bool jkxWeaponSaber::CanGuardHeldBlade( ) const {
+	return owner != NULL && !owner->noclip && !owner->IsInVehicle( ) && owner->GetPrivateCameraView( ) == NULL &&
+		   gameLocal.GetCamera( ) == NULL && !gameLocal.inCinematic && !owner->GuiActive( ) && owner->CanFire( ) &&
+		   owner->spawnArgs.GetInt( "saber_defense" ) > 0 && !owner->spawnArgs.GetBool( "script_player_locked" ) &&
+		   !owner->spawnArgs.GetBool( "script_unarmed" ) && !wfl.disabled && !wsfl.lowerWeapon &&
+		   flight == FLIGHT_HELD && !IsHidden( );
+}
+
+bool jkxWeaponSaber::PlayBladeReaction( jkx::saberMoveName_t move ) {
+	return StartMove( move, jkxSaberMoveController::BLADE_CONTACT );
+}
+
 bool jkxWeaponSaber::PlayGuard( const char *clip, bool broken ) {
 	const jkx::saberMoveName_t move = saberMoves.Defense( clip, broken, false );
 	return StartMove( move, jkxSaberMoveController::BLADE_CONTACT );

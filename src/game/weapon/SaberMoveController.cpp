@@ -2,6 +2,8 @@
 #include "SaberMoveController.h"
 #include "SaberOffense.h"
 #include "SaberModelTrace.h"
+#include "WeaponSaber.h"
+#include "../ai/Jedi.h"
 
 // Decision and playback rules adapted from Outcast SP PM_SetSaberMove,
 // PM_SaberKataDone and PM_SpinningSaberAnim (Raven Software / OpenJK).
@@ -320,6 +322,9 @@ void jkxSaberMoveController::TracePose( idActor &actor, const idVec3 &base, cons
 
 namespace {
 struct heldBlade_t {
+	jkxSaberMoveController *controller;
+	int						style;
+	bool					canGuard;
 	idEntityPtr<idActor> actor;
 	idVec3				 base;
 	idVec3				 tip;
@@ -343,6 +348,7 @@ struct victimContact_t {
 };
 
 struct bladeGuard_t {
+	idVec3 crossing;
 	int	   defender;
 	float  fraction;
 	idVec3 start;
@@ -350,6 +356,7 @@ struct bladeGuard_t {
 };
 
 struct contactPass_t {
+	bool							  broken;
 	idStaticList<victimContact_t, 15> victims;
 	bladeGuard_t					  guard;
 	bool							  blocked;
@@ -437,10 +444,12 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 		}
 		idVec3		cross;
 		idVec3		nearest;
-		const float local	 = jkx::SaberClosestPoints( start, wall.endpos, other.base, other.tip, cross, nearest );
-		const float fraction = local * wall.fraction;
+		const float	 physicalLength = Min( distance, length );
+		const idVec3 physicalEnd	= start + direction * physicalLength;
+		const float	 local	  = jkx::SaberClosestPoints( start, physicalEnd, other.base, other.tip, cross, nearest );
+		const float	 fraction = local * physicalLength / reach;
 		if ( ( cross - nearest ).LengthSqr( ) <= 4.0f && fraction < pass.guard.fraction ) {
-			pass.guard = { i, fraction, start, wall.endpos };
+			pass.guard = { cross, i, fraction, start, wall.endpos };
 		}
 	}
 	idBounds bounds( start );
@@ -477,6 +486,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 void CollectPass( const heldBlade_t &sweep, contactPass_t &pass ) {
 	pass.guard.defender = -1;
 	pass.guard.fraction = 1.0f;
+	pass.broken			= false;
 	pass.blocked		= false;
 	if ( !sweep.due || sweep.actor.GetEntity( ) == NULL ) {
 		return;
@@ -530,7 +540,8 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 	for ( int i = 0; i < pass.victims.Num( ); ++i ) {
 		const victimContact_t &sample = pass.victims[ i ];
 		idEntity			  *victim = sample.entity.GetEntity( );
-		if ( victim == NULL || ( pass.blocked && sample.fraction >= pass.guard.fraction ) ) {
+		if ( victim == NULL ||
+			 !SaberDamageBeforeGuard( sample.fraction, pass.guard.fraction, pass.blocked, pass.broken ) ) {
 			continue;
 		}
 		const bool player = victim->IsType( idPlayer::Type );
@@ -595,6 +606,17 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 							( tip - passTip ).LengthSqr( ) <= jkx::SABER_MAX_POSE_STEP * jkx::SABER_MAX_POSE_STEP;
 	lastBladeFrame		  = gameLocal.framenum;
 	heldBlade_t &blade	  = heldBlades.Alloc( );
+	blade.controller	  = this;
+	blade.style			  = style;
+	blade.canGuard		  = false;
+	if ( actor.IsType( jkxJedi::Type ) ) {
+		blade.canGuard = static_cast<jkxJedi &>( actor ).CanGuardHeldBlade( );
+	} else if ( actor.IsType( idPlayer::Type ) ) {
+		rvWeapon *weapon = static_cast<idPlayer &>( actor ).weapon;
+		blade.canGuard	 = weapon != NULL && weapon->IsType( jkxWeaponSaber::Type ) &&
+						   static_cast<jkxWeaponSaber *>( weapon )->CanGuardHeldBlade( );
+	}
+	blade.canGuard		  = blade.canGuard && Blocking( ) != jkx::BLK_NO;
 	blade.actor			  = &actor;
 	blade.base			  = base;
 	blade.tip			  = tip;
@@ -611,6 +633,62 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	}
 }
 
+namespace {
+struct reaction_t {
+	saberMoveName_t move;
+	int				attacker;
+	bool			blocksOutgoing;
+	bool			carriesThrough;
+	bool			broken;
+};
+
+void DecideGuards( const idList<contactPass_t> &passes, bool reverse, idList<reaction_t> &reactions ) {
+	reactions.SetNum( passes.Num( ) );
+	for ( int i = 0; i < reactions.Num( ); ++i ) {
+		reactions[ i ] = { LS_NONE, -1, false, false, false };
+	}
+	for ( int k = 0; k < heldBlades.Num( ); ++k ) {
+		const int			 i	  = reverse ? heldBlades.Num( ) - k - 1 : k;
+		const contactPass_t &pass = passes[ i ];
+		const int			 j	  = pass.guard.defender;
+		if ( j < 0 || heldBlades[ i ].baseDamage <= 0 || !heldBlades[ j ].canGuard ) {
+			continue;
+		}
+		idActor *attacker = heldBlades[ i ].actor.GetEntity( );
+		idActor *defender = heldBlades[ j ].actor.GetEntity( );
+		if ( attacker == NULL || defender == NULL ) {
+			continue;
+		}
+		idVec3 source		= attacker->GetPhysics( )->GetOrigin( ) - defender->GetPhysics( )->GetOrigin( );
+		source.z			= 0.0f;
+		const idMat3 facing = defender->IsType( idPlayer::Type )
+								  ? static_cast<idPlayer *>( defender )->viewAngles.ToMat3( )
+								  : defender->viewAxis;
+		if ( source.Normalize( ) == 0.0f || source * facing[ 0 ] <= 0.2f ) {
+			continue;
+		}
+		const bool broken = BreaksOrdinaryGuard( *attacker, *defender );
+		const bool recoil =
+			!broken && jkxSaberMoveController::Phase( heldBlades[ j ].move ) == jkxSaberMoveController::PHASE_STRIKE;
+		const char *clip = MeleeParryClip( defender->GetEyePosition( ), -facing[ 1 ], pass.guard.crossing, broken );
+		const saberMoveName_t move =
+			recoil ? heldBlades[ j ].controller->Bounce( ) : jkxSaberMoveController::Defense( clip, broken, false );
+		if ( move == LS_NONE ||
+			 defender->GetAnimator( )->GetAnim( jkxSaberMoveController::Clip( move, heldBlades[ j ].style ) ) == 0 ) {
+			continue;
+		}
+		reactions[ i ].blocksOutgoing = !broken;
+		reactions[ i ].carriesThrough = broken;
+		if ( reactions[ j ].attacker < 0 || ( broken && !reactions[ j ].broken ) ||
+			 ( broken == reactions[ j ].broken && i < reactions[ j ].attacker ) ) {
+			reactions[ j ].move		= move;
+			reactions[ j ].attacker = i;
+			reactions[ j ].broken	= broken;
+		}
+	}
+}
+}
+
 void jkxSaberMoveController::ResolveContacts( ) {
 	if ( heldBlades.Num( ) == 0 ) {
 		return;
@@ -621,16 +699,51 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		CollectPass( heldBlades[ i ], passes[ i ] );
 	}
-	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
-		contactPass_t &pass = passes[ i ];
-		if ( pass.guard.defender < 0 || heldBlades[ i ].baseDamage <= 0 ) {
+	idList<reaction_t> reactions;
+	DecideGuards( passes, false, reactions );
+	if ( d_saberBattleLog.GetBool( ) && heldBlades.Num( ) > 1 ) {
+		idList<reaction_t> reversed;
+		DecideGuards( passes, true, reversed );
+		for ( int j = 0; j < reactions.Num( ); ++j ) {
+			const reaction_t &a = reactions[ j ];
+			const reaction_t &b = reversed[ j ];
+			if ( a.move != b.move || a.attacker != b.attacker || a.broken != b.broken ||
+				 a.blocksOutgoing != b.blocksOutgoing || a.carriesThrough != b.carriesThrough ) {
+				gameLocal.Error( "Reversed held saber exchange disagreed at tick %d", gameLocal.framenum );
+			}
+		}
+	}
+	for ( int j = 0; j < reactions.Num( ); ++j ) {
+		passes[ j ].blocked = reactions[ j ].blocksOutgoing;
+		passes[ j ].broken	= reactions[ j ].carriesThrough;
+	}
+	for ( int j = 0; j < reactions.Num( ); ++j ) {
+		const reaction_t &reaction = reactions[ j ];
+		const int		  i		   = reaction.attacker;
+		if ( i < 0 ) {
 			continue;
 		}
+		idActor	  *defender = heldBlades[ j ].actor.GetEntity( );
 		idActor *attacker = heldBlades[ i ].actor.GetEntity( );
-		idActor *defender = heldBlades[ pass.guard.defender ].actor.GetEntity( );
-		if ( attacker != NULL && defender != NULL ) {
-			pass.blocked = jkx::TryBladeParry( *defender, *attacker, pass.guard.start, pass.guard.end );
+		const bool played =
+			defender->IsType( jkxJedi::Type )
+				? static_cast<jkxJedi *>( defender )->PlayBladeReaction( reaction.move, reaction.broken )
+				: static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( defender )->weapon )
+					  ->PlayBladeReaction( reaction.move );
+		if ( !played ) {
+			passes[ i ].blocked = false;
+			continue;
 		}
+		if ( !reaction.broken ) {
+			attacker->spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + SABER_STAGGER_MSEC );
+		}
+		if ( i < j && reactions[ i ].attacker == j ) {
+			continue;
+		}
+		const bladeGuard_t &guard = passes[ i ].guard;
+		defender->StartSound( defender->IsType( idPlayer::Type ) ? "snd_block" : "snd_saber_block", SND_CHANNEL_WEAPON,
+							  0, false, NULL );
+		BladeClashEffect( guard.crossing, guard.end - guard.start );
 	}
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		ApplyPass( heldBlades[ i ], passes[ i ] );

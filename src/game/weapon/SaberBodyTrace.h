@@ -3,6 +3,12 @@
 
 namespace jkx {
 
+// WP_SaberApplyDamage compares the victim's fraction strictly against the
+// nearest interception. A broken guard allows the cut to carry through.
+inline bool SaberDamageBeforeGuard( float bodyFraction, float guardFraction, bool intercepted, bool broken ) {
+	return broken || bodyFraction < ( intercepted ? guardFraction : 1.0f );
+}
+
 struct saberBodyInterval_t {
 	float enter;
 	float exit;

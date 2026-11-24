@@ -13,6 +13,8 @@ public:
 	void CleanupWeapon( ) override;
 	bool GuardBolt( ) override;
 	static bool DeflectBolt( idPlayer &player, const trace_t &impact, const idVec3 &incoming, idVec3 &outgoing );
+	bool CanGuardHeldBlade( ) const;
+	bool PlayBladeReaction( jkx::saberMoveName_t move );
 	bool PlayGuard( const char *clip, bool broken );
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );

@@ -97,6 +97,13 @@ int main( ) {
 	if ( !CheckBodyIntervals( ) ) {
 		return 11;
 	}
+	if ( jkx::SaberDamageBeforeGuard( 0.6f, 0.4f, true, false ) ||
+		 jkx::SaberDamageBeforeGuard( 0.4f, 0.4f, true, false ) ||
+		 !jkx::SaberDamageBeforeGuard( 0.2f, 0.4f, true, false ) ||
+		 !jkx::SaberDamageBeforeGuard( 0.6f, 0.4f, true, true ) ||
+		 !jkx::SaberDamageBeforeGuard( 0.6f, 0.4f, false, false ) ) {
+		return 12;
+	}
 	using namespace jkx;
 	vector_t	blade;
 	vector_t	axis;
