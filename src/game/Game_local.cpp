@@ -18,6 +18,7 @@
 #include "Item.h"
 #include "Light.h"
 #include "Weapon.h"
+#include "weapon/WeaponSaber.h"
 #include "../game/LightGridBakeFilter.h"
 #include "ai/AI.h"
 #include "ai/AI_Manager.h"
@@ -1256,7 +1257,7 @@ the session may have written some data to the file already
 // RAVEN BEGIN
 // mekberg: added saveTypes
 // Checked before any JKX object state is decoded.
-static const int SAVE_LAYOUT = 0x4a4b5804;
+static const int SAVE_LAYOUT = 0x4a4b5805;
 
 void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 // RAVEN END
@@ -3000,6 +3001,11 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 
 	// call the restore functions to read out all the data from the entities
 	savegame.RestoreObjects();
+	idPlayer *restoredPlayer = GetLocalPlayer( );
+	if ( restoredPlayer != NULL && restoredPlayer->weapon != NULL &&
+		 restoredPlayer->weapon->IsType( jkxWeaponSaber::Type ) ) {
+		static_cast<jkxWeaponSaber *>( restoredPlayer->weapon )->BindRestoredModels( *restoredPlayer );
+	}
 	if ( cinematicActiveScope != 0 ) {
 		const idEntity *runner = cinematicSkipRunner.GetEntity( );
 		if ( runner == NULL || !runner->IsType( jkxScriptRunner::Type ) ||

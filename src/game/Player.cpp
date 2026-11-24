@@ -2978,7 +2978,10 @@ void idPlayer::Save( idSaveGame *savefile ) const {
 	savefile->WriteBool( objectivesEnabled );
 
 	savefile->WriteBool( flagCanFire );
-	
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		jkxWeaponSaber::SaveEquipped( *this, savefile );
+	}
+
 	// TOSAVE: const idDeclEntityDef*	cachedWeaponDefs [ MAX_WEAPONS ];	// cnicholson: Save these?
 	// TOSAVE: const idDeclEntityDef*	cachedPowerupDefs [ POWERUP_MAX ];
 
@@ -3334,6 +3337,9 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( objectivesEnabled );
 
 	savefile->ReadBool( flagCanFire );
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		jkxWeaponSaber::RestoreEquipped( *this, savefile );
+	}
 
 	// set the pm_ cvars
 	const idKeyValue	*kv;
