@@ -96,7 +96,7 @@ private:
 	void TryAttack( jk2::jediAttack_t request );
 	jk2::jediAttack_t AttackRequest( idEntity &target );
 	phase_t CombatPhase( ) const;
-	void ReadIncomingSwing( );
+	void ReadIncomingSwing( bool decide );
 	bool BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const idVec3 &tip, const idVec3 &baseDelta,
 							 const idVec3 &tipDelta );
 	void EvadeApproach( idActor &opponent, bool attacking );

@@ -65,6 +65,18 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit):
 
 def report_jedi_decisions(trace):
     """Separate AI requests, moves that started, and safety vetoes in the staged game."""
+    decision_counts = Counter()
+    last_decision = {}
+    for timestamp, actor, request, interval, due, enemy in re.findall(
+            r"^DUEL_DECIDE t=(\d+) actor=(\S+) request=(\d+) interval=(\d+) due=(\d+) enemy=(\d+)", trace, re.M):
+        now = int(timestamp)
+        key = (actor, enemy)
+        if int(due) > now or (key in last_decision and now < last_decision[key]):
+            raise RuntimeError(f"{actor} reran a duel decision before its behavior deadline at {now}")
+        last_decision[key] = int(due) + int(interval)
+        decision_counts[("hold", "cut", "counter", "press_lock")[int(request)]] += 1
+    if decision_counts:
+        print("Duel decisions: " + ", ".join(f"{key} {value}" for key, value in sorted(decision_counts.items())))
     requests = Counter((actor, int(time), clip) for time, actor, clip in re.findall(
         r"DUEL_REQUEST t=(\d+) actor=(\S+) .*?clip=(\S+)", trace))
     starts = Counter((actor, int(time), clip) for actor, clip, time in re.findall(
@@ -453,10 +465,14 @@ def main():
     if args.spectator and args.skill < 2:
         last_guard = {}
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        deadlines = {(actor, int(now)): int(due) for now, actor, due in re.findall(
+            r"^DUEL_DECIDE t=(\d+) actor=(\S+) .*? due=(\d+) ", trace, re.M)}
         # Jedi_SaberBlock evaluates predicted threats at the AI decision interval.
         # An actual blade impact may legally select a parry between those decisions.
         for actor, timestamp in re.findall(r"^SABER_BIND actor=(\S+) .*? start=(\d+) end=\d+ event=predicted_guard$", trace, re.M):
-            now = int(timestamp)
+            # A 100 ms decision can land 96 or 112 ms after the previous one
+            # when sampled on 16 ms physics frames. Check the actual AI clock.
+            now = deadlines[actor, int(timestamp)] if deadlines else int(timestamp)
             if actor in last_guard and now - last_guard[actor] < 100:
                 raise RuntimeError(f"{actor} restarted predicted guard after {now - last_guard[actor]} ms")
             last_guard[actor] = now
