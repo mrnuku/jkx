@@ -120,6 +120,17 @@ def report_jedi_decisions(trace, opponent="tavion"):
             raise RuntimeError(f"Incorrect airborne velocity after {actor}'s wall flip at {stamp}")
         print(f"Wall flip: {actor} {clip} at {stamp} ms, probe fraction {fraction}, "
               f"{'legs only' if legs_only == '1' else 'full body'}, velocity {velocity}")
+    for run in re.finditer(r"^DUEL_WALL_RUN t=(\d+) actor=(\w+) clip=(\w+) legsOnly=([01]) .*?velocity=(.*)$", trace, re.M):
+        stamp, actor, clip, legs_only, velocity = run.groups()
+        pose = re.search(rf"^SABER_POSE t={stamp} actor={actor} .*?torso=(\w+) .*?legs=(\w+)", trace[run.end():], re.M)
+        if abs(float(velocity.split()[2]) - 590 / 2.25) > 0.02 or not pose or pose[2] != clip or (legs_only == "0" and pose[1] != clip):
+            raise RuntimeError(f"Incorrect wall-run launch or playback: {run[0]}")
+        print(f"Wall run: {actor} {clip} at {stamp} ms")
+    for step in re.finditer(r"^DUEL_WALL_STEP t=(\d+) actor=(\w+) side=(-?1) tangent=(\d+) velocity=([\d. -]+)", trace, re.M):
+        vx, vy, vz = map(float, step[5].split())
+        speed = int(step[4])
+        if speed not in (100, 175, 250) or vz > 295.01 or abs(math.hypot(vx, vy) - math.hypot(speed, 128)) > 0.03:
+            raise RuntimeError(f"Incorrect wall-follow velocity: {step[0]}")
     for kind in ("pursuit", "evasion"):
         decisions = re.findall(rf"DUEL_JUMP t=\d+ actor=\S+ request={kind} charge=\d+ safe=([01])", trace)
         print(f"{kind.capitalize()} jump clearance: {decisions.count('1')} accepted, {decisions.count('0')} rejected")
@@ -160,6 +171,7 @@ def report_attack_playback(trace):
     flip_samples = 0
     wall_legs = {}
     wall_spin_samples = 0
+    wall_stops = {}
     # PM_SpinningSaberAnim's transitions on all styles, plus the fast-style set.
     spins = {"BR__L", "BR_BL", "_R_BL", "_L_BR", "BL_BR", "BL__R"}
     fast_spins = {"_R__L", "TR_BL", "BR_TL", "TL_BR", "_L__R", "BL_TR"}
@@ -167,9 +179,18 @@ def report_attack_playback(trace):
         damage = re.match(r"JKX_DUELIST_HIT \S+ \S+ (-?\d+) ", line)
         if damage and int(damage[1]) <= 0:
             break
-        wall = re.match(r"DUEL_WALL t=(\d+) actor=(\w+) clip=(\w+) legsOnly=1 ", line)
+        wall = re.match(r"DUEL_(?:WALL|WALL_RUN) t=(\d+) actor=(\w+) clip=(\w+) legsOnly=1 ", line)
         if wall:
             wall_legs[wall[2]] = (previous_bind.get(wall[2]), wall[3])
+        lost = re.match(r"DUEL_WALL_LOST t=(\d+) actor=(\w+) side=(-?1) fraction=([\d.]+) normalZ=([-\d.]+) end=(\d+)", line)
+        if lost:
+            stamp, actor, side, fraction, normal_z, end = lost.groups()
+            if float(fraction) < 1 and float(normal_z) == 0:
+                raise RuntimeError(f"{actor} abandoned a vertical wall still in range: {line}")
+            if actor in pending_attack and int(stamp) < pending_attack[actor][1]:
+                if int(end) != pending_attack[actor][1]:
+                    raise RuntimeError(f"Wall stop has the wrong interrupted cut deadline: {line}")
+                wall_stops[actor] = (int(stamp), "BOTH_WALL_RUN_LEFT_STOP" if side == "-1" else "BOTH_WALL_RUN_RIGHT_STOP")
         evasion = re.match(r"DUEL_EVASION t=(\d+) actor=(\S+) legs=(\w+) until=(\d+) torso=(\w+) move=(\d+)", line)
         if evasion:
             now, actor, legs, until, torso, move = evasion.groups()
@@ -264,6 +285,9 @@ def report_attack_playback(trace):
             old_clip, end_time, contacted = pending_attack.pop(actor)
             if int(start) >= end_time:
                 completed_cuts += 1
+            elif wall_stops.pop(actor, None) == (int(start), clip):
+                interrupted_cuts += 1
+                print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, event wall_lost")
             elif contacted:
                 interrupted_cuts += 1
                 print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, event {contacted}")
@@ -281,7 +305,7 @@ def report_attack_playback(trace):
           f"{interrupted_cuts} replaced early by a logged event, {unclassified_cuts} unclassified")
     print(f"Committed torso samples matching the requested cut before its end or clash: {pose_samples}")
     print(f"Full-body spin samples with matching torso and leg frames: {spin_samples}")
-    print(f"Spin samples with an explicit leg-only wall flip: {wall_spin_samples}")
+    print(f"Spin samples with an explicit leg-only wall maneuver: {wall_spin_samples}")
     print(f"Independent torso and lateral evasion samples: {lateral_samples}")
     print(f"Full-body butterfly samples with matching torso and leg frames: {butterfly_samples}")
     print(f"Full-body jump attack samples with matching torso and leg frames: {flip_samples}")
@@ -362,6 +386,8 @@ def main():
     placements = {"near": (795, -1092), "bridge": (706, -1092), "flank": (810, -1250), "walkway": (751, -1092),
                   "ranged": (825, -1359)}
     mode.add_argument("--battle", choices=placements, help="run a full Pit duel from the selected Luke placement")
+    parser.add_argument("--wall-lane", action="store_true",
+                        help="add two solid side walls to the native walkway fight for wall-running diagnostics")
     parser.add_argument("--battle-limit", type=int, default=300, help="game seconds before reporting an unfinished fight")
     parser.add_argument("--trial", type=int, choices=(1, 2, 3), help="retain separate evidence for repeated battles")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
@@ -376,6 +402,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.wall_lane and not (args.native_only and args.battle == "walkway"):
+        parser.error("--wall-lane requires --native-only --battle walkway")
     if args.player_speed and not args.from_spawn:
         parser.error("--player-speed requires --from-spawn")
     if args.style and not args.from_spawn:
@@ -410,6 +438,8 @@ def main():
             stem += f"_trial{args.trial}"
     if args.opponent != "tavion":
         stem += "_" + args.opponent
+    if args.wall_lane:
+        stem += "_wall_lane"
     label = f"pit-saber-{stem}"
     reference = ["wait 100", "cg_thirdPerson 1"]
     native = ["devmap jk2/pit", "waitMsec 1600", "pm_thirdPerson 1"]
@@ -426,6 +456,10 @@ def main():
                           "wait 2", "npc spawn luke luke", "setviewpos 806 -1370 4 90"])
         native.extend(["notarget", "noclip", "ui_showGun 0", "pm_thirdPerson 0", "setviewpos 806 -1370 4 0 90 0",
                        f'spawn luke name luke origin "{x} {y} -10" angle 0', "ai_debugActions *"])
+        if args.wall_lane:
+            for which, offset in (("left", 42), ("right", -42)):
+                native.append(f'spawn func_static name wall_lane_{which} solid 1 origin "{x} {y+offset} -128" '
+                              'mins "-384 -4 0" maxs "384 4 320"')
         if args.opponent != "tavion":
             reference.extend(["npc kill tavion", "setviewpos 924 -1092 12 180", "wait 2",
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])

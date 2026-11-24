@@ -1513,3 +1513,11 @@ In staged medium walkway trial 1, Luke requested a short pursuit jump and replac
 Three bridge and three walkway Luke–Tavion fights reached death. Of the ordinary cuts with successors, 320 finished and 31 had recorded early replacement causes. The verifier now recognizes retail windup names containing S1 and a leg-only wall flip during a spin when the log identifies the exact override and the torso retains its binding. Strong leap execution is established for Luke. Its frequency, Desann's live selection and active-duel wall running remain open.
 
 The controlled Luke–Desann and Luke–Reborn walkway fights also reached death. The authored-start player–Tavion strong-style check completed nine input intervals. These runs exercised the actors without proving every counter or Force choice. Pit tests now show the window without activation; a DPI-aware Win32 check during bridge trial 2 confirmed a visible, unminimized 1920×1080 client while another window retained foreground focus.
+
+### Wall runs during blocked evasions
+
+Outcast's Jedi_CheckFlipEvasions probes both sides before choosing a wall run. PM_AdjustAngleForWallRun follows the wall tangent, clears crouch input during the run and plays the stop animation on losing the wall. The native collision and timing fixture covers the side probes and the mid-run jump window.
+
+In the staged bridge trial 3 Tavion entered BOTH_WALL_RUN_LEFT at 10368 ms. Her legs continued through a low saber threat at 10480 ms. Loss of wall contact at 10576 ms started the two-channel stop, interrupting a cut due at 10747 ms. Luke died. Of 74 ordinary cuts with successors, 71 finished and all three early replacements had recorded causes. In a separate walkway trial 3 Tavion died.
+
+A controlled walkway with two additional collision walls exercised a two-channel wall run for Tavion at 3408 ms and a legs-only run for Luke at 10480 ms. Luke kept his spin on the torso through the legs-only override. All 57 ordinary cuts with successors finished or had recorded causes. These fixtures establish selection and movement in JKX. A mid-run push-off in ordinary combat and the retail frequency of wall runs remain unverified.

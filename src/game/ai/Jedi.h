@@ -73,6 +73,8 @@ private:
 	bool StartPhase( phase_t phase, const char *clip, bool loop = false, bool mobile = false,
 					 jkx::saberMoveName_t			 move  = jkx::LS_NONE,
 					 jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
+	void UpdateWallRun( );
+	bool JumpOffRunningWall( int side, const idAnimBlend &legs );
 	void SetDefenseTimers( jk2::jediDefense_t defense );
 	bool CanFlipOver( idEntity &target, const idVec3 &forward ) const;
 	bool JumpTrajectoryClear( const idVec3 &launch, bool allowOpponent, const char *&reason,

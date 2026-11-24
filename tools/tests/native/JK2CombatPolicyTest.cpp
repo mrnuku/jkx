@@ -90,10 +90,17 @@ static bool CheckParryDelays( ) {
 }
 
 static bool CheckWallFlip( ) {
-	return jk2::JediCanPushOffWall( false, false, 1, 199, 32 ) && jk2::JediCanPushOffWall( false, false, 1, 0, -96 ) &&
-		   !jk2::JediCanPushOffWall( false, false, 1, 0, 33 ) && !jk2::JediCanPushOffWall( true, true, 1, 0, 0 ) &&
-		   !jk2::JediCanPushOffWall( false, false, 0.7f, 0, 0 ) && jk2::JediCanPushOffWall( false, true, 0, 0, 0 ) &&
-		   !jk2::JediCanPushOffWall( false, true, 1, 200, 0 );
+	using jk2::jediWallMove_t;
+	return jk2::JediWallFlipWindow( 401, 401 ) && !jk2::JediWallFlipWindow( 400, 401 ) &&
+		   !jk2::JediWallFlipWindow( 401, 400 ) && jk2::JediCanUseWall( false, false, 1, 199 ) &&
+		   !jk2::JediCanUseWall( true, true, 1, 0 ) && !jk2::JediCanUseWall( false, false, 0.7f, 0 ) &&
+		   jk2::JediCanUseWall( false, true, 0, 0 ) && !jk2::JediCanUseWall( false, true, 1, 200 ) &&
+		   jk2::JediWallMove( 128, 0.25f, 1, -1 ) == jediWallMove_t::FLIP &&
+		   jk2::JediWallMove( -128, 0.75f, 1, 0 ) == jediWallMove_t::FLIP &&
+		   jk2::JediWallMove( -128, 0.75f, 0.5f, -1 ) == jediWallMove_t::NONE &&
+		   jk2::JediWallMove( -128, 0.75f, 0.5f, 0 ) == jediWallMove_t::RUN_LEFT &&
+		   jk2::JediWallMove( 128, 0.25f, 0.5f, 1 ) == jediWallMove_t::RUN_LEFT &&
+		   jk2::JediWallMove( 128, 0.5f, 1, 1 ) == jediWallMove_t::RUN_LEFT;
 }
 
 static bool CheckButterfly( ) {

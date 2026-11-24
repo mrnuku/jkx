@@ -73,11 +73,20 @@ bool jkxJedi::LateralEvasionActive( ) {
 		   !legs->IsDone( gameLocal.time );
 }
 
+static int WallRunSide( const idAnimBlend &legs ) {
+	if ( idStr::Icmp( legs.AnimFullName( ), "BOTH_WALL_RUN_LEFT" ) == 0 ) {
+		return -1;
+	}
+	return idStr::Icmp( legs.AnimFullName( ), "BOTH_WALL_RUN_RIGHT" ) == 0 ? 1 : 0;
+}
+
 stateResult_t jkxJedi::State_Legs_SaberEvasion( const stateParms_t &parms ) {
 	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool		   wallFlip =
 		idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_FLIP_", 15 ) == 0 && !legs->IsDone( gameLocal.time );
-	return ( wallFlip || LateralEvasionActive( ) ) && !aifl.scripted ? SRESULT_WAIT : SRESULT_DONE;
+	const bool wallRun =
+		idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_RUN_", 14 ) == 0 && !legs->IsDone( gameLocal.time );
+	return ( wallFlip || wallRun || LateralEvasionActive( ) ) && !aifl.scripted ? SRESULT_WAIT : SRESULT_DONE;
 }
 
 stateResult_t jkxJedi::State_Legs_SaberSpin( const stateParms_t &parms ) {
@@ -832,7 +841,9 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const idVec3 diff	   = incoming - GetEyePosition( );
 	const float	 height	   = diff.z;
 	const float	 side	   = diff * -viewAxis[ 1 ];
-	const bool	 grounded  = GetPhysics( )->HasGroundContacts( );
+	const idAnimBlend *legPose	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const int		   wallTime	 = WallRunSide( *legPose ) ? legPose->GetEndTime( ) - gameLocal.time : 0;
+	const bool		   grounded	 = wallTime <= 300 && GetPhysics( )->HasGroundContacts( );
 	const bool	 canDodge  = grounded && !move.fl.crouching &&
 							 ( CombatPhase( ) == READY || CombatPhase( ) == GUARD || CombatPhase( ) == RECOVER );
 	const bool			   dodgeEligible = ( distance > 16.0f && ( gameLocal.random.RandomInt( 3 ) != 0 || busy ) ) ||
@@ -847,7 +858,10 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool duckOnly		= ( busy && grounded && height > -22.0f ) || ( lowEvasion && !grounded );
 	const int  duckDuration = duckOnly ? 500 + gameLocal.random.RandomInt( 1001 )
 									   : jk2::JediDuckDuration( gameLocal.random, height, guard, dodge, grounded );
-	if ( duckDuration > 0 && !move.fl.crouching && !aifl.scripted ) {
+	// PM_AdjustAngleForWallRun clears a duck command while keeping wall contact.
+	if ( duckDuration > 0 && wallTime > 500 ) {
+		spawnArgs.SetInt( "saberDuckUntil", gameLocal.time + duckDuration );
+	} else if ( duckDuration > 0 && !move.fl.crouching && !aifl.scripted ) {
 		SetCombatPointCrouch( true );
 		spawnArgs.SetInt( "saberDuckUntil", gameLocal.time + duckDuration );
 		if ( !spin && ( !dodge || guard == jk2::guardSide_t::TOP ) ) {
@@ -938,14 +952,20 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 			const idEntity *hit		 = gameLocal.GetTraceEntity( clearance );
 			const bool		nonBrush = hit && hit != gameLocal.world && hit->GetPhysics( )->GetClipModel( ) &&
 									   hit->GetPhysics( )->GetClipModel( )->IsTraceModel( );
-			if ( jk2::JediCanPushOffWall( ( clearance.c.contents & CONTENTS_AAS_SOLID ) != 0, nonBrush,
-										  -clearance.c.normal * lateral,
-										  GetPhysics( )->GetLinearVelocity( ) * axes[ 0 ],
-										  clearance.fraction * ( left ? -128.0f : 128.0f ) ) ) {
+			const float speed = GetPhysics( )->GetLinearVelocity( ) * axes[ 0 ];
+			if ( jk2::JediCanUseWall( ( clearance.c.contents & CONTENTS_AAS_SOLID ) != 0, nonBrush,
+									  -clearance.c.normal * lateral, speed ) ) {
 				trace_t opposite;
 				gameLocal.TraceBounds( this, opposite, origin, origin - lateral * 128.0f, hull,
 									   MASK_MONSTERCLIP | CONTENTS_AAS_SOLID, this );
-				if ( opposite.fraction == 1.0f ) {
+				const jk2::jediWallMove_t action =
+					jk2::JediWallMove( left ? -128.0f : 128.0f, clearance.fraction, opposite.fraction, speed );
+				if ( action == jk2::jediWallMove_t::RUN_LEFT || action == jk2::jediWallMove_t::RUN_RIGHT ) {
+					flip	 = action == jk2::jediWallMove_t::RUN_LEFT ? "BOTH_WALL_RUN_LEFT" : "BOTH_WALL_RUN_RIGHT";
+					legsOnly = saberMoves.Committed( );
+					launch	 = GetPhysics( )->GetLinearVelocity( );
+					launch.z = 590.0f / 2.25f;
+				} else if ( action == jk2::jediWallMove_t::FLIP ) {
 					flip	 = side > 0.0f ? "BOTH_WALL_FLIP_LEFT" : "BOTH_WALL_FLIP_RIGHT";
 					legsOnly = saberMoves.Committed( );
 					launch	 = axes[ 1 ] * ( side > 0.0f ? -150.0f : 150.0f );
@@ -970,11 +990,14 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 				if ( wall ) {
 					spawnArgs.SetBool( "slowMoFall", true );
 				}
+				const bool wallRun = idStr::Icmpn( flip, "BOTH_WALL_RUN_", 14 ) == 0;
+				if ( wallRun ) {
+					spawnArgs.SetInt( "wallRunSide", idStr::Icmp( flip, "BOTH_WALL_RUN_LEFT" ) == 0 ? -1 : 1 );
+				}
 				if ( wall && DebugActions( ) ) {
-					gameLocal.Printf(
-						"DUEL_WALL t=%d actor=%s clip=%s legsOnly=%d fraction=%.3f side=%.3f velocity=%s\n",
-						gameLocal.time, GetName( ), flip, int( legsOnly ), clearance.fraction, side,
-						launch.ToString( 2 ) );
+					gameLocal.Printf( "%s t=%d actor=%s clip=%s legsOnly=%d fraction=%.3f side=%.3f velocity=%s\n",
+									  wallRun ? "DUEL_WALL_RUN" : "DUEL_WALL", gameLocal.time, GetName( ), flip,
+									  int( legsOnly ), clearance.fraction, side, launch.ToString( 2 ) );
 				}
 				jkx::PlayForceCue( *this, "snd_jump" );
 				SetDefenseTimers( wall ? jk2::jediDefense_t::OTHER : jk2::jediDefense_t::CARTWHEEL );
@@ -1078,8 +1101,59 @@ bool jkxJedi::JumpTrajectoryClear( const idVec3 &launch, bool allowOpponent, con
 	return safe;
 }
 
+bool jkxJedi::JumpOffRunningWall( int side, const idAnimBlend &legs ) {
+	if ( !jk2::JediWallFlipWindow( gameLocal.time - legs.GetStartTime( ), legs.GetEndTime( ) - gameLocal.time ) ||
+		 spawnArgs.GetInt( "force_jump_level", "3" ) <= 0 || spawnArgs.GetBool( "no_acrobatics" ) ) {
+		return false;
+	}
+	const idVec3 origin = physicsObj.GetOrigin( );
+	idBounds	 hull	= physicsObj.GetBounds( );
+	hull[ 0 ].z			= 0;
+	hull[ 1 ].z			= 24;
+	trace_t wall;
+	gameLocal.TraceBounds( this, wall, origin, origin - viewAxis[ 1 ] * ( 16.0f * side ), hull,
+						   CONTENTS_SOLID | CONTENTS_BODY, this );
+	if ( wall.fraction >= 1.0f ) {
+		return false;
+	}
+	const char *clip = side < 0 ? "BOTH_WALL_RUN_LEFT_FLIP" : "BOTH_WALL_RUN_RIGHT_FLIP";
+	const int	anim = GetAnim( ANIMCHANNEL_LEGS, clip );
+	if ( !anim ) {
+		return false;
+	}
+	const bool legsOnly = saberMoves.Committed( );
+	if ( legsOnly ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberEvasion", 0 );
+		PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+		animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
+	} else if ( !StartPhase( RECOVER, clip ) ) {
+		return false;
+	}
+	const idVec3 current = physicsObj.GetLinearVelocity( );
+	idVec3		 launch	 = current * 0.5f + viewAxis[ 1 ] * ( side * 150.0f );
+	launch.z			 = current.z;
+	physicsObj.SetLinearVelocity( launch );
+	spawnArgs.SetBool( "slowMoFall", true );
+	spawnArgs.Delete( "wallRunSide" );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_WALL_RELEASE t=%d actor=%s clip=%s velocity=%s\n", gameLocal.time, GetName( ), clip,
+						  launch.ToString( 2 ) );
+	}
+	return true;
+}
+
 bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase ) {
 	idPhysics *physics = GetPhysics( );
+	const idAnimBlend *legs		= animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const int		   wallSide = spawnArgs.GetInt( "wallRunSide" );
+	if ( charge == 225 && wallSide && WallRunSide( *legs ) == wallSide &&
+		 ( !physicsObj.OnGround( ) || legs->GetEndTime( ) - gameLocal.time > 300 ) ) {
+		const bool released = JumpOffRunningWall( wallSide, *legs );
+		if ( chase && delayChase ) {
+			spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + 2000 + gameLocal.random.RandomInt( 3001 ) );
+		}
+		return released;
+	}
 
 	idVec3 launch = physics->GetLinearVelocity( ) + horizontal;
 	if ( chase ) {
@@ -1752,10 +1826,11 @@ bool jkxJedi::TryJumpChase( bool blockedGoal ) {
 	const phase_t phase		= CombatPhase( );
 	const bool	  mobileCut = ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ) &&
 							  !saberMoves.FullBody( saberMoves.Current( ), attackStyle );
-	if ( ( phase != READY && !mobileCut ) || aifl.scripted || target == NULL || target->health <= 0 ||
+	const bool wallRunning = spawnArgs.GetInt( "wallRunSide" ) != 0;
+	if ( ( phase != READY && !mobileCut && !wallRunning ) || aifl.scripted || target == NULL || target->health <= 0 ||
 		 target->fl.notarget || spawnArgs.GetBool( "no_enemy_chase" ) || spawnArgs.GetBool( "no_acrobatics" ) ||
-		 gameLocal.time < spawnArgs.GetInt( "jumpChaseDebounce" ) || !GetPhysics( )->HasGroundContacts( ) ||
-		 !target->GetPhysics( )->HasGroundContacts( ) ) {
+		 gameLocal.time < spawnArgs.GetInt( "jumpChaseDebounce" ) ||
+		 ( !wallRunning && !GetPhysics( )->HasGroundContacts( ) ) || !target->GetPhysics( )->HasGroundContacts( ) ) {
 		return false;
 	}
 	idPhysics	*physics = GetPhysics( );
@@ -1785,7 +1860,7 @@ bool jkxJedi::TryJumpChase( bool blockedGoal ) {
 	}
 	// A short chase issues forward/up input. A long chase takes both animation
 	// channels, so leave a committed move to its controller.
-	if ( mobileCut ) {
+	if ( mobileCut || wallRunning ) {
 		return false;
 	}
 	const idVec3 side( -toward.y, toward.x, 0.0f );
@@ -1955,7 +2030,8 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	}
 	const idPhysics *other	   = opponent.GetPhysics( );
 	const idVec3	 predicted = other->GetOrigin( ) + other->GetLinearVelocity( ) * 0.3f;
-	if ( !spawnArgs.GetBool( "no_enemy_chase" ) && GetPhysics( )->HasGroundContacts( ) &&
+	if ( !spawnArgs.GetBool( "no_enemy_chase" ) &&
+		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ) &&
 		 !ClearWalkToEnemy( *this, opponent, predicted ) ) {
 		const bool seen = CanSeeFrom( GetEyePosition( ), other->GetAbsBounds( ).GetCenter( ), false ) ||
 						  CanSee( &opponent, false ) ||
@@ -2006,6 +2082,56 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	return request;
 }
 
+// PM_AdjustAngleForWallRun follows a vertical wall until the last 500 ms.
+void jkxJedi::UpdateWallRun( ) {
+	const int side = spawnArgs.GetInt( "wallRunSide" );
+	if ( !side ) {
+		return;
+	}
+	const char		  *clip = side < 0 ? "BOTH_WALL_RUN_LEFT" : "BOTH_WALL_RUN_RIGHT";
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( health <= 0 || GetPhysics( ) != &physicsObj || legs->IsDone( gameLocal.time ) ||
+		 idStr::Icmp( legs->AnimFullName( ), clip ) != 0 || ( aifl.scripted && tactic != RECOVER ) ) {
+		spawnArgs.Delete( "wallRunSide" );
+		return;
+	}
+	if ( legs->GetEndTime( ) - gameLocal.time <= 500 ) {
+		return;
+	}
+	idBounds hull		= physicsObj.GetBounds( );
+	hull[ 0 ].z			= 0;
+	hull[ 1 ].z			= 24;
+	const idVec3 origin = physicsObj.GetOrigin( );
+	trace_t		 wall;
+	gameLocal.TraceBounds( this, wall, origin, origin - viewAxis[ 1 ] * ( 128.0f * side ), hull,
+						   physicsObj.GetClipMask( ), this );
+	if ( wall.fraction == 1.0f || wall.c.normal.z != 0.0f ) {
+		spawnArgs.Delete( "wallRunSide" );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_WALL_LOST t=%d actor=%s side=%d fraction=%.6f normalZ=%.6f end=%d\n",
+							  gameLocal.time, GetName( ), side, wall.fraction, wall.c.normal.z, saberMoves.EndTime( ) );
+		}
+		StartPhase( RECOVER, side < 0 ? "BOTH_WALL_RUN_LEFT_STOP" : "BOTH_WALL_RUN_RIGHT_STOP" );
+		return;
+	}
+	move.current_yaw = wall.c.normal.ToYaw( ) - 90.0f * side;
+	move.ideal_yaw	 = move.current_yaw;
+	viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+	float speed		 = 175.0f;
+	if ( gameLocal.time < spawnArgs.GetInt( "moveback" ) ) {
+		speed = 100.0f;
+	} else if ( move.moveCommand == MOVE_TO_ENEMY || gameLocal.time < spawnArgs.GetInt( "moveforward" ) ) {
+		speed = 250.0f;
+	}
+	idVec3 velocity = viewAxis[ 0 ] * speed - wall.c.normal * 128.0f;
+	velocity.z		= Min( physicsObj.GetLinearVelocity( ).z, 295.0f );
+	physicsObj.SetLinearVelocity( velocity );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_WALL_STEP t=%d actor=%s side=%d tangent=%.0f velocity=%s origin=%s\n", gameLocal.time,
+						  GetName( ), side, speed, velocity.ToString( 2 ), origin.ToString( 2 ) );
+	}
+}
+
 void jkxJedi::Think( ) {
 	// READY returns movement ownership to native tactics. A completed combat
 	// reaction must not leave this controller parked like a cinematic actor.
@@ -2018,6 +2144,7 @@ void jkxJedi::Think( ) {
 		}
 	}
 	// PMF_SLOW_MO_FALL applies half gravity during pmove and clears on landing.
+	UpdateWallRun( );
 	const bool	 slowFall = spawnArgs.GetBool( "slowMoFall" );
 	const idVec3 gravity  = physicsObj.GetGravity( );
 	if ( slowFall ) {
