@@ -5,7 +5,8 @@
 namespace jk2 {
 
 // Ordinary held-blade parry in Outcast Jedi_ReCalcParryTime.
-template<class Random> inline int JediParryDelay( Random &random, int skill, jediRank_t rank, bool tavion ) {
+template<class Random>
+inline int JediParryDelay( Random &random, int skill, jediRank_t rank, bool tavion, bool duck = false ) {
 	if ( skill == 2 || ( skill == 1 && tavion ) ) {
 		return tavion ? 0 : random.RandomInt( 151 );
 	}
@@ -15,7 +16,7 @@ template<class Random> inline int JediParryDelay( Random &random, int skill, jed
 	} else if ( rank < RANK_LT_JG ) {
 		delay *= 1 + random.RandomInt( rank == RANK_CIVILIAN ? 3 : 2 );
 	}
-	return delay;
+	return delay + ( duck ? 100 : 0 );
 }
 
 enum class jediEvade_t {
@@ -73,6 +74,10 @@ enum saberEventFlag_t {
 	SEF_BLOCKED	  = 0x20
 };
 
+inline bool JediSwingApproaches( float displacementTowardActor ) {
+	return displacementTowardActor >= 0.2f;
+}
+
 // Jedi_SaberBlockGo selects the guard from offsets relative to the defender's eyes.
 enum class guardSide_t {
 	TOP,
@@ -81,6 +86,24 @@ enum class guardSide_t {
 	LOWER_RIGHT,
 	LOWER_LEFT
 };
+
+// Grounded branches of Jedi_SaberBlockGo. The middle band ducks even when dodging sideways.
+template<class Random>
+inline int JediDuckDuration( Random &random, float height, guardSide_t guard, bool dodge, bool grounded ) {
+	if ( !grounded || height <= -22.0f ) {
+		return 0;
+	}
+	if ( height >= -5.0f ) {
+		if ( guard == guardSide_t::TOP ) {
+			if ( random.RandomInt( 5 ) != 0 ) {
+				return 0;
+			}
+		} else if ( dodge || ( height <= 5.0f && random.RandomInt( 7 ) != 0 ) ) {
+			return 0;
+		}
+	}
+	return 500 + random.RandomInt( 1001 );
+}
 
 inline guardSide_t JediGuardSide( float height, float side, float verticalMotion ) {
 	if ( height >= -5.0f ) {

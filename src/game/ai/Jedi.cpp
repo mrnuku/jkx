@@ -20,6 +20,7 @@ END_CLASS
 
 CLASS_STATES_DECLARATION( jkxJedi )
 STATE( "Torso_SaberMove", jkxJedi::State_Torso_SaberMove )
+STATE( "Legs_SaberDuck", jkxJedi::State_Legs_SaberDuck )
 STATE( "Legs_SaberSpin", jkxJedi::State_Legs_SaberSpin )
 END_CLASS_STATES
 
@@ -42,6 +43,26 @@ jkxJedi::phase_t jkxJedi::CombatPhase( ) const {
 		default:
 			return tactic;
 	}
+}
+
+stateResult_t jkxJedi::State_Legs_SaberDuck( const stateParms_t &parms ) {
+	if ( !move.fl.crouching || aifl.scripted || !spawnArgs.GetInt( "saberDuckUntil" ) ) {
+		return SRESULT_DONE;
+	}
+	const char *clip = "BOTH_CROUCH1";
+	if ( move.fl.moving ) {
+		clip = ( move.moveDest - GetPhysics( )->GetOrigin( ) ) * viewAxis[ 0 ] < 0.0f ? "BOTH_CROUCH1WALKBACK"
+																					  : "BOTH_CROUCH1WALK";
+	}
+	const int anim = GetAnim( ANIMCHANNEL_LEGS, clip );
+	if ( anim != 0 && animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != anim ) {
+		if ( move.fl.moving ) {
+			PlayCycle( ANIMCHANNEL_LEGS, clip, parms.blendFrames );
+		} else {
+			PlayAnim( ANIMCHANNEL_LEGS, clip, parms.blendFrames );
+		}
+	}
+	return SRESULT_WAIT;
 }
 
 stateResult_t jkxJedi::State_Legs_SaberSpin( const stateParms_t &parms ) {
@@ -177,7 +198,8 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		if ( aifl.scripted ) {
 			return false;
 		}
-		const bool stationary = legsAnim.IsIdle( ) && !this->move.fl.moving && GetPhysics( )->HasGroundContacts( );
+		const bool stationary = !this->move.fl.crouching && legsAnim.IsIdle( ) && !this->move.fl.moving &&
+								GetPhysics( )->HasGroundContacts( );
 		const bool civilian	  = idStr::Icmp( spawnArgs.GetString( "npc_rank" ), "civilian" ) == 0;
 		if ( !saberMoves.Play( *this, move, attackStyle, stationary, civilian, event,
 							   [ this, move ]( int anim, int blend, bool fullBody ) {
@@ -716,23 +738,22 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	idVec3		toward	 = axis - point;
 	const float distance = toward.Normalize( );
 	if ( distance > GetPhysics( )->GetBounds( )[ 1 ].x * 5.0f ) {
+		spawnArgs.SetInt( "parryTime", -1 );
 		return false;
 	}
 	// Jedi_SaberBlock weights base motion by the contact's distance from the hilt.
-	idVec3 motion = baseDelta * fraction + tipDelta * ( 1.0f - fraction );
-	if ( motion.LengthSqr( ) == 0.0f ) {
-		return false;
-	}
+	const idVec3   motion = baseDelta * fraction + tipDelta * ( 1.0f - fraction );
 	const idVec3   end = point + motion * 200.0f;
 	trace_t		   tr;
 	const idBounds bladeWidth( idVec3( -4, -4, -4 ), idVec3( 4, 4, 4 ) );
 	gameLocal.TraceBounds( this, tr, point, end, bladeWidth, CONTENTS_BODY, &attacker );
 	idVec3 incoming;
-	if ( tr.fraction < 1.0f && gameLocal.GetTraceEntity( tr ) == this ) {
+	if ( tr.fraction > 0.0f && tr.fraction < 1.0f ) {
 		incoming = tr.endpos;
 	} else {
-		motion.Normalize( );
-		if ( motion * toward < 0.2f ) {
+		// Outcast compares displacement along the body axis direction, in units per sample.
+		if ( !jk2::JediSwingApproaches( motion * toward ) ) {
+			spawnArgs.SetInt( "parryTime", -1 );
 			return false;
 		}
 		jkx::SaberClosestPoints( point, end, bottom, top, axis, incoming );
@@ -747,7 +768,21 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 		distance > 16.0f && gameLocal.random.RandomInt( 3 ) != 0 && jk2::JediCanDodge( Rank( ) ) && canDodge;
 	const char	*clip	   = "BOTH_P1_S1_T_";
 	const char	*dodgeClip = NULL;
-	switch ( jk2::JediGuardSide( height, side, motion.z ) ) {
+	const jk2::guardSide_t guard		= jk2::JediGuardSide( height, side, motion.z );
+	const int			   duckDuration = jk2::JediDuckDuration( gameLocal.random, height, guard, dodge, grounded );
+	if ( duckDuration > 0 && !move.fl.crouching && !aifl.scripted ) {
+		SetCombatPointCrouch( true );
+		spawnArgs.SetInt( "saberDuckUntil", gameLocal.time + duckDuration );
+		if ( !dodge || guard == jk2::guardSide_t::TOP ) {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberDuck", 2 );
+			PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_DUCK t=%d actor=%s duration=%d height=%.1f hull=%.1f\n", gameLocal.time, GetName( ),
+							  duckDuration, height, GetPhysics( )->GetBounds( )[ 1 ].z );
+		}
+	}
+	switch ( guard ) {
 		case jk2::guardSide_t::UPPER_RIGHT:
 			clip = "BOTH_P1_S1_TR";
 			if ( dodge ) {
@@ -833,9 +868,9 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool			  tavion   = idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0;
 	const jk2::jediRank_t rank	   = Rank( );
 	// SaberBlockGo sets the defense debounce. SaberBlock rolls again for its own rethink timer.
-	const int defenseDelay = jk2::JediParryDelay( gameLocal.random, skill, rank, tavion );
+	const int defenseDelay = jk2::JediParryDelay( gameLocal.random, skill, rank, tavion, duckDuration > 0 );
 	spawnArgs.SetInt( "saberDefenseDebounce", gameLocal.time + defenseDelay );
-	const int debounce = jk2::JediParryDelay( gameLocal.random, skill, rank, tavion );
+	const int debounce = jk2::JediParryDelay( gameLocal.random, skill, rank, tavion, duckDuration > 0 );
 	spawnArgs.SetInt( "parryReCalcTime", gameLocal.time + gameLocal.random.RandomInt( debounce + 1 ) );
 	if ( gameLocal.time >= spawnArgs.GetInt( "parryTime" ) ) {
 		int hold = debounce;
@@ -1777,6 +1812,13 @@ void jkxJedi::Think( ) {
 	idAI::Think( );
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
 		return;
+	}
+	const int duckUntil = spawnArgs.GetInt( "saberDuckUntil" );
+	if ( duckUntil != 0 && gameLocal.time >= duckUntil ) {
+		spawnArgs.Delete( "saberDuckUntil" );
+		if ( !spawnArgs.GetBool( "cp_crouched" ) ) {
+			SetCombatPointCrouch( false );
+		}
 	}
 	if ( saberMoves.HoldPair( *this, IsHidden( ) || aifl.scripted || !spawnArgs.GetBool( "saber_active" ) ) ) {
 		StopMove( MOVE_STATUS_DONE );

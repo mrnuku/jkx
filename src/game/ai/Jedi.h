@@ -85,6 +85,7 @@ private:
 					jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	float EnemyDistance( const idEntity &target ) const;
 	bool HasQuickReactions( ) const;
+	stateResult_t State_Legs_SaberDuck( const stateParms_t &parms );
 	stateResult_t State_Legs_SaberSpin( const stateParms_t &parms );
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
 	void AdjustAggression( int change );

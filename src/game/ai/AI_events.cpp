@@ -1426,6 +1426,7 @@ void idAI::Event_SetActor( const char *field, float value ) {
 				return;
 			}
 			// An explicit script command owns the pose independently of a combat point.
+			spawnArgs.Delete( "saberDuckUntil" );
 			spawnArgs.Delete( "cp_crouched" );
 			SetCombatPointCrouch( enabled );
 		} else if ( idStr::Icmp( field, "SET_HOLD_DISABLE_ENEMY_PROXIMITY" ) == 0 ) {
