@@ -239,10 +239,10 @@ float jkxJedi::EnemyDistance( const idEntity &target ) const {
 		   physics->GetBounds( )[ 1 ].x * 1.5f - 16.0f;
 }
 
-bool jkxJedi::CanStrike( const idEntity &target ) const {
+bool jkxJedi::CanStrike( idEntity &target ) const {
 	const idVec3 delta			 = target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
 	const float	 strikeHalfAngle = 30.0f;
-	return EnemyDistance( target ) < 64.0f &&
+	return !jkxSaberMoveController::IsPaired( &target ) && EnemyDistance( target ) < 64.0f &&
 		   idMath::Fabs( idMath::AngleDelta( delta.ToYaw( ), viewAxis[ 0 ].ToYaw( ) ) ) <= strikeHalfAngle &&
 		   CanSee( &target, false );
 }
@@ -328,7 +328,10 @@ bool jkxJedi::TryFootwork( idEntity &target ) {
 	// can keep the previous direction or pause before a reversal.
 	const int aggression = spawnArgs.GetInt( "aggression", "3" );
 	int		  direction	 = 0;
-	if ( distance <= -16.0f || ( distance <= 50.0f && aggression < 4 ) ) {
+	const bool enemyLocked = jkxSaberMoveController::IsPaired( &target );
+	if ( enemyLocked ) {
+		direction = distance < 64.0f ? -1 : 0;
+	} else if ( distance <= -16.0f || ( distance <= 50.0f && aggression < 4 ) ) {
 		direction = -1;
 	} else if ( distance > 256.0f ||
 				( distance > 0.0f && aggression > 5 && target.GetPhysics( )->HasGroundContacts( ) ) ) {
@@ -348,7 +351,7 @@ bool jkxJedi::TryFootwork( idEntity &target ) {
 				direction > 0 ? 500 + gameLocal.random.RandomInt( 1501 ) : 250 + gameLocal.random.RandomInt( 751 );
 			spawnArgs.SetInt( timer, now + interval );
 		}
-	} else if ( now < spawnArgs.GetInt( "moveforward" ) ) {
+	} else if ( !enemyLocked && now < spawnArgs.GetInt( "moveforward" ) ) {
 		direction = 1;
 	} else if ( now < spawnArgs.GetInt( "moveback" ) ) {
 		direction = -1;
@@ -368,7 +371,7 @@ bool jkxJedi::TryFootwork( idEntity &target ) {
 		return false;
 	}
 	const bool retreat = direction < 0;
-	if ( !retreat && now < spawnArgs.GetInt( "noStrafe" ) ) {
+	if ( !retreat && ( enemyLocked || now < spawnArgs.GetInt( "noStrafe" ) ) ) {
 		return false;
 	}
 	if ( !retreat ) {
@@ -802,7 +805,7 @@ void jkxJedi::UpdatePhase( ) {
 		return;
 	}
 	if ( saberMoves.Current( ) != jkx::LS_READY ) {
-		const idEntity *target = GetEnemy( );
+		idEntity	   *target = GetEnemy( );
 		const bool		attack = target != NULL && target->health > 0 && CanStrike( *target ) && !aifl.scripted &&
 								 !spawnArgs.GetBool( "no_ranged_fire" ) &&
 								 gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" );

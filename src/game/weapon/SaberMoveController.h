@@ -29,6 +29,7 @@ public:
 	void SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style, bool attackWindow );
 	void ClearBladeHistory( );
 
+	static bool IsPaired( idEntity *entity );
 	bool Paired( ) const {
 		return lockPose != jkx::LOCK_NONE;
 	}

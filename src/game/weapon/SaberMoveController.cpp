@@ -833,6 +833,14 @@ void jkxSaberMoveController::Discontinuity( idEntity &entity ) {
 	}
 }
 
+bool jkxSaberMoveController::IsPaired( idEntity *entity ) {
+	if ( entity == NULL || !entity->IsType( idActor::Type ) ) {
+		return false;
+	}
+	const jkxSaberMoveController *controller = HeldController( static_cast<idActor *>( entity ) );
+	return controller != NULL && controller->Paired( );
+}
+
 void jkxSaberMoveController::ShowFrame( idActor &actor ) {
 	idAnimator		  &anim	 = *actor.GetAnimator( );
 	const int		   clip	 = anim.GetAnim( LockClip( lockPose ) );

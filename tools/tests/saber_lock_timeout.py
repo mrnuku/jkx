@@ -21,7 +21,11 @@ def main():
         commands.extend(("devmap jk2/pit", "notarget", "remove tavion", "wait 80",
                          f'spawn reborn name first team 0 saber_offense {offense} origin "772 -1092 -31.75" angle 0',
                          f'spawn reborn name second team 1 saber_offense {offense} origin "820 -1092 -31.75" angle 180',
-                         "wait 4", "testHitMaterials first saberLock second", "wait 625"))
+                         "wait 4", "testHitMaterials first saberLock second"))
+        if offense == 3:
+            commands.extend(('spawn reborn name observer team 0 origin "876 -1092 -31.75" angle 180',
+                             "ai_debugActions observer"))
+        commands.append("wait 625")
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     runtime = root / ".install"
@@ -39,6 +43,11 @@ def main():
         assert 9500 <= int(end) - int(start) < 9516 and result in ("1", "2") and final == frame
         print(f"Timeout at {int(end)-int(start)} ms, result {result}, held frame {frame}")
     assert releases[0][1] == "2"
+    contest = text.rsplit("TEST_SABER_LOCK entered=1", 1)[1].split("SABER_UNLOCK", 1)[0]
+    assert re.search(r"DUEL_STATE .*actor=observer target=second ", contest)
+    assert "observer: saber retreat" in contest
+    assert not re.search(r"SABER_BIND actor=observer .*clip=BOTH_[AS][1-5]_", contest)
+    print("Third Jedi acquired the locked opponent, requested retreat and started no cut during the lock.")
 
 
 if __name__ == "__main__":
