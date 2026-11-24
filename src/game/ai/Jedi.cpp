@@ -302,6 +302,7 @@ void jkxJedi::RateEnemy( const idEntity *target ) {
 	}
 	const int current = spawnArgs.GetInt( "aggression", "3" );
 	AdjustAggression( int( idMath::Ceil( ( healthRating + weaponRating + current ) / 3.0f ) ) - current );
+	spawnArgs.SetInt( "chatter", gameLocal.time + 4000 + gameLocal.random.RandomInt( 3001 ) );
 }
 
 // Outcast's Jedi_CombatDistance backs off inside saber reach. Jedi_Strafe
@@ -335,6 +336,10 @@ jk2::jediRank_t jkxJedi::Rank( ) const {
 
 bool jkxJedi::TryFootwork( idEntity &target ) {
 	const int now = gameLocal.time;
+	if ( now < spawnArgs.GetInt( "taunting" ) ) {
+		move.fl.running = false;
+		return false;
+	}
 	if ( !GetPhysics( )->HasGroundContacts( ) ) {
 		return false;
 	}
@@ -1604,6 +1609,51 @@ void jkxJedi::UpdateBlade( ) {
 	}
 }
 
+void jkxJedi::CombatIdle( idEntity &opponent ) {
+	const int			  now = gameLocal.time;
+	const jk2::jediIdle_t choice =
+		jk2::JediCombatIdle( gameLocal.random, EnemyDistance( opponent ), spawnArgs.GetInt( "aggression" ),
+							 idStr::Icmpn( GetEntityDefName( ), "shadowtrooper", 12 ) == 0, team == TEAM_MARINE,
+							 spawnArgs.GetBool( "saber_active" ), now >= spawnArgs.GetInt( "chatter" ),
+							 now < spawnArgs.GetInt( "parryTime" ), CombatPhase( ) == SABER_FLIGHT );
+	if ( choice == jk2::jediIdle_t::NONE ) {
+		return;
+	}
+	if ( choice != jk2::jediIdle_t::VOICE ) {
+		spawnArgs.SetBool( "saber_active", false );
+		spawnArgs.SetInt( "aggression", 3 );
+		const idDict *weapon = gameLocal.FindEntityDefDict( "weapon_saber", false );
+		if ( weapon ) {
+			StartSoundShader( declManager->FindSound( weapon->GetString( "snd_off" ) ), SND_CHANNEL_WEAPON, 0, false,
+							  NULL );
+		}
+	}
+	if ( choice == jk2::jediIdle_t::LOWER_AND_GESTURE ) {
+		spawnArgs.SetInt( "taunting", now + 5500 );
+		spawnArgs.SetInt( "chatter", now + 5000 + gameLocal.random.RandomInt( 5001 ) );
+		const int gesture = GetAnim( ANIMCHANNEL_TORSO, "BOTH_GESTURE1" );
+		if ( gesture && !saberMoves.Committed( ) ) {
+			animator.PlayAnim( ANIMCHANNEL_TORSO, gesture, now, 0 );
+			animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, now, 0 );
+		}
+	} else {
+		if ( gameLocal.random.RandomInt( 4 ) == 0 ) {
+			const int spoken = spawnArgs.GetInt( "voice_count" );
+			PlayCombatVoice( "taunt" );
+			if ( spoken != spawnArgs.GetInt( "voice_count" ) ) {
+				spawnArgs.SetInt( "chatter", now + 5000 + gameLocal.random.RandomInt( 5001 ) );
+			}
+		}
+		if ( choice == jk2::jediIdle_t::LOWER_AND_VOICE ) {
+			spawnArgs.SetInt( "taunting", now + 5000 + gameLocal.random.RandomInt( 5001 ) );
+		}
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_IDLE t=%d actor=%s choice=%d distance=%.1f active=%d\n", now, GetName( ), int( choice ),
+						  EnemyDistance( opponent ), int( spawnArgs.GetBool( "saber_active" ) ) );
+	}
+}
+
 jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	if ( CombatPhase( ) == JUMP_CHASE ) {
 		return AttackRequest( opponent );
@@ -1647,7 +1697,18 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	if ( !aifl.scripted && CombatPhase( ) != FORCE_CAST ) {
 		ReadIncomingSwing( true );
 	}
-	return AttackRequest( opponent );
+	if ( CombatPhase( ) == SABER_FLIGHT ||
+		 ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP &&
+		   spawnArgs.GetInt( "force_grip_level" ) >= 2 ) ) {
+		return jk2::jediAttack_t::HOLD;
+	}
+	const jk2::jediAttack_t request = AttackRequest( opponent );
+	if ( request == jk2::jediAttack_t::HOLD ) {
+		CombatIdle( opponent );
+	} else {
+		spawnArgs.SetInt( "taunting", 0 );
+	}
+	return request;
 }
 
 void jkxJedi::Think( ) {
@@ -1684,10 +1745,23 @@ void jkxJedi::Think( ) {
 	}
 	RateEnemy( enemy );
 	const bool active = enemy != NULL && enemy->health > 0 && !IsHidden( );
-	if ( active && !spawnArgs.GetBool( "saber_active" ) ) {
-		StartSound( "snd_saber_on", SND_CHANNEL_WEAPON, 0, false, NULL );
+	bool	   taunting = active && gameLocal.time < spawnArgs.GetInt( "taunting" );
+	if ( taunting && EnemyDistance( *enemy ) <= 64.0f ) {
+		taunting = false;
+		spawnArgs.SetInt( "taunting", 0 );
 	}
-	spawnArgs.SetBool( "saber_active", active );
+	const idAnimBlend *torso			= animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	const bool		   finishingGesture = taunting && idStr::Icmp( torso->AnimFullName( ), "BOTH_GESTURE1" ) == 0 &&
+										  torso->GetEndTime( ) - gameLocal.time < 2000;
+	const bool		   bladeActive = active && ( !taunting || finishingGesture || spawnArgs.GetBool( "saber_active" ) );
+	if ( bladeActive && !spawnArgs.GetBool( "saber_active" ) ) {
+		StartSound( "snd_saber_on", SND_CHANNEL_WEAPON, 0, false, NULL );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_IGNITE t=%d actor=%s reach=%.1f gesture=%d\n", gameLocal.time, GetName( ),
+							  EnemyDistance( *enemy ), int( finishingGesture ) );
+		}
+	}
+	spawnArgs.SetBool( "saber_active", bladeActive );
 	UpdateForcePower( );
 	if ( gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		return;

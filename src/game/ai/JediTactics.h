@@ -2,6 +2,29 @@
 
 namespace jk2 {
 
+enum class jediIdle_t {
+	NONE,
+	VOICE,
+	LOWER_AND_VOICE,
+	LOWER_AND_GESTURE
+};
+
+// Jedi_CombatIdle from Outcast SP. RandomInt takes an exclusive upper bound.
+template<class Random>
+inline jediIdle_t JediCombatIdle( Random &random, float distance, int aggression, bool shadowtrooper, bool friendly,
+								  bool bladeActive, bool chatterReady, bool parrying, bool inFlight ) {
+	if ( parrying || inFlight || distance < 64.0f ) {
+		return jediIdle_t::NONE;
+	}
+	if ( 2 + random.RandomInt( shadowtrooper ? 9 : 19 ) >= aggression || !chatterReady ) {
+		return jediIdle_t::NONE;
+	}
+	if ( distance > 200.0f && bladeActive && random.RandomInt( 6 ) == 0 ) {
+		return !friendly && random.RandomInt( 2 ) == 0 ? jediIdle_t::LOWER_AND_GESTURE : jediIdle_t::LOWER_AND_VOICE;
+	}
+	return jediIdle_t::VOICE;
+}
+
 // Outcast wp_saber.h, consumed in Jedi_CombatTimersUpdate.
 enum saberEventFlag_t {
 	SEF_HITENEMY  = 0x01,
