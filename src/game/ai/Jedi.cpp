@@ -605,6 +605,11 @@ bool jkxJedi::CanStrongJump( bool midCut, bool advance ) {
 }
 
 void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
+	// PM_WeaponLightsaber returns after consuming saberBlocked, even if
+	// Jedi_AttackDecide requested a counter on that same movement tick.
+	if ( CombatPhase( ) == GUARD && saberMoves.StartTime( ) == gameLocal.time ) {
+		return;
+	}
 	idEntity  *target  = GetEnemy( );
 	const bool riposte = request == jk2::jediAttack_t::COUNTER && CanCounter( saberMoves.Current( ) );
 	if ( target == NULL || request == jk2::jediAttack_t::HOLD || aifl.scripted || LateralEvasionActive( ) ||
@@ -1423,14 +1428,16 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 	if ( choice <= 12 ) {
 		return true;
 	}
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *pose = legs->AnimFullName( );
+	const bool down = idStr::Icmpn( pose, "BOTH_KNOCKDOWN", 14 ) == 0 ||
+					  ( !legs->IsDone( gameLocal.time ) && ( idStr::Icmpn( pose, "BOTH_GETUP", 10 ) == 0 ||
+															 idStr::Icmpn( pose, "BOTH_FORCE_GETUP", 16 ) == 0 ) );
 	const bool acrobat =
-		!spawnArgs.GetBool( "no_acrobatics" ) && ( rank == jk2::RANK_CREWMAN || rank > jk2::RANK_LT_JG );
+		!down && !spawnArgs.GetBool( "no_acrobatics" ) && ( rank == jk2::RANK_CREWMAN || rank > jk2::RANK_LT_JG );
 	if ( gameLocal.random.RandomInt( 6 ) != 0 && gameLocal.time >= spawnArgs.GetInt( "duel_step_until" ) ) {
 		const int duration = 300 + gameLocal.random.RandomInt( 701 );
-		idVec3	  side	   = viewAxis[ 1 ];
-		if ( gameLocal.random.RandomInt( 2 ) ) {
-			side = -side;
-		}
+		idVec3	  side	   = gameLocal.random.RandomInt( 2 ) ? viewAxis[ 1 ] : -viewAxis[ 1 ];
 		for ( int i = 0; i < 2; ++i ) {
 			const idVec3 dest = GetPhysics( )->GetOrigin( ) + side * 60.0f;
 			trace_t		 floor;
@@ -1455,7 +1462,17 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 	if ( fallback == jk2::jediEvade_t::PUSH ) {
 		RequestEvasionPush( opponent );
 	} else if ( fallback == jk2::jediEvade_t::JUMP ) {
-		JumpWithClearance( 480, viewAxis[ 0 ] * ( gameLocal.random.RandomInt( 3 ) ? 100.0f : -100.0f ), false );
+		const jk2::jediJumpGuard_t intent = jk2::JediJumpGuard( gameLocal.random );
+		spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + intent.chaseDelay );
+		const bool jumped =
+			JumpWithClearance( 480, viewAxis[ 0 ] * ( intent.forward > 0 ? 100.0f : -100.0f ), false, false );
+		const jkx::saberMoveName_t guard	= intent.lowerRight ? jkx::LS_PARRY_LR : jkx::LS_PARRY_LL;
+		const bool				   accepted = StartMove( guard, jkxSaberMoveController::PREDICTED_GUARD );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_JUMP_GUARD t=%d actor=%s forward=%d delay=%d jumped=%d move=%d accepted=%d\n",
+							  gameLocal.time, GetName( ), intent.forward, intent.chaseDelay, int( jumped ),
+							  int( guard ), int( accepted ) );
+		}
 	}
 	return fallback == jk2::jediEvade_t::BLOCK;
 }

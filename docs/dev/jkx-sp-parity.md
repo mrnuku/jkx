@@ -1545,3 +1545,9 @@ The old JKX walkway trace showed Luke running the walk and backward-walk clips a
 The verifier checks the sampled channels, accounting for a subsequent saber bind only when its actor, timestamp, clip and channel mask agree. Replacing a sampled lateral flip with walk makes it fail. These checks cover takeoff and separate torso playback. Landing transitions and the distribution of jump choices still require separate evidence.
 
 All six final medium Luke–Tavion fights (three bridge, three walkway) reached death. Fifty takeoffs matched the sampled leg clip. The six traces recorded 303 ordinary cuts reaching their deadline and 22 early replacements with identified causes. On walkway trial 2 Luke selected both channels for a charged forward flip at 25680 ms, then requested a predicted guard in the same tick. The sampled legs retained BOTH_FLIP_F while the torso played BOTH_P1_S1_BL.
+
+### Lower guard on an evasive Force jump
+
+Outcast's Jedi_EvasionSaber draws the chase delay (2000–5000 ms), forward/backward command and lower guard in that order before testing jump safety. PM_WeaponLightsaber consumes the block and returns for that movement tick. The native policy fixture checks both guard directions and the random draw bounds.
+
+The controlled Pit check grants the player rank-two Lightning through a target_setkeyval and holds the actual input. Before enforcing the block tick, Tavion accepted a lower-right guard at 6448 ms and immediately sampled an attack transition instead. With the correction, the trace recorded a backward takeoff at 11968 ms, BOTH_FLIP_B on the legs and BOTH_P1_S1_BL on the torso. The native harness checks the move and pose on every accepted jump-guard tick. This qualifies the successful takeoff case. A rejected landing retaining its guard still needs runtime evidence.
