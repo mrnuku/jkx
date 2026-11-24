@@ -189,6 +189,9 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 						? saberMoves.BindPose( move, attackStyle, animator,
 											   idStr::Icmp( spawnArgs.GetString( "npc_rank" ), "civilian" ) == 0 )
 						: animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
+	if ( move == jkx::LS_NONE ) {
+		saberMoves.SetMove( jkx::LS_READY );
+	}
 	previousBlade = false;
 	hit			  = false;
 	if ( !mobile && ( phase == WINDUP || phase == STRIKE || phase == FORCE_CAST ) ) {
@@ -727,9 +730,11 @@ bool jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, con
 }
 
 void jkxJedi::UpdatePhase( ) {
-	// A mission script can take the torso during a mobile cut. Relinquish the
-	// strike and its sweep as soon as the animator binds the script's clip.
-	if ( aifl.scripted && ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ) &&
+	// The mission and the combat system may each request a full-body clip.
+	// Once the script binds another clip, the previous blade sweep has ended.
+	if ( aifl.scripted && saberMoves.current != jkx::LS_READY &&
+		 ( phase == WINDUP || phase == STRIKE || phase == TRANSITION || phase == FLIP_ATTACK ||
+		   phase == ATTACK_BOUNCE || phase == GUARD || phase == RECOVER ) &&
 		 idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ),
 					  saberMoves.Clip( saberMoves.current, attackStyle ) ) != 0 ) {
 		saberMoves.SetMove( jkx::LS_READY );
