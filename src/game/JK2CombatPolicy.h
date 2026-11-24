@@ -59,6 +59,21 @@ struct shieldDamage_t {
 	int shieldSpent;
 };
 
+enum jediRank_t {
+	RANK_CIVILIAN,
+	RANK_CREWMAN,
+	RANK_ENSIGN,
+	RANK_LT_JG,
+	RANK_LT,
+	RANK_LT_COMM,
+	RANK_COMMANDER,
+	RANK_CAPTAIN
+};
+
+inline bool JediCanDodge( jediRank_t rank ) {
+	return rank == RANK_CREWMAN || rank >= RANK_LT_JG;
+}
+
 // Ordinary held-saber branches of Outcast Jedi_CombatDistance.
 inline int JediDirection( float gap, int aggression, bool lockedEnemy, bool dontFire, bool grounded, bool canAdvance ) {
 	if ( lockedEnemy ) {

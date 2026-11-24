@@ -164,6 +164,10 @@ void jkxJedi::OnDeath( ) {
 
 bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool mobile, jkx::saberMoveName_t move,
 						  jkxSaberMoveController::event_t event ) {
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_REQUEST t=%d actor=%s phase=%d move=%d event=%d clip=%s\n", gameLocal.time, GetName( ),
+						  int( requested ), int( move ), int( event ), clip );
+	}
 	if ( GetAnim( ANIMCHANNEL_TORSO, clip ) == 0 ) {
 		gameLocal.Warning( "Missing saber animation %s on %s", clip, GetName( ) );
 		return false;
@@ -191,6 +195,10 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 								   }
 								   return true;
 							   } ) ) {
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "DUEL_REJECT t=%d actor=%s clip=%s reason=move_controller\n", gameLocal.time,
+								  GetName( ), clip );
+			}
 			return false;
 		}
 		if ( mobile && GetEnemy( ) != NULL ) {
@@ -309,10 +317,16 @@ bool jkxJedi::MoveToEnemy( ) {
 	return idAI::MoveToEnemy( );
 }
 
-bool jkxJedi::IsSeniorOfficer( ) const {
+jk2::jediRank_t jkxJedi::Rank( ) const {
+	static const char *const names[] = { "civilian", "crewman", "ensign",	 "ltjg",
+										 "lt",		 "ltcomm",	"commander", "captain" };
 	const char *rank = spawnArgs.GetString( "npc_rank" );
-	return idStr::Icmp( rank, "ltcomm" ) == 0 || idStr::Icmp( rank, "commander" ) == 0 ||
-		   idStr::Icmp( rank, "captain" ) == 0;
+	for ( int i = jk2::RANK_CREWMAN; i <= jk2::RANK_CAPTAIN; ++i ) {
+		if ( idStr::Icmp( rank, names[ i ] ) == 0 ) {
+			return static_cast<jk2::jediRank_t>( i );
+		}
+	}
+	return jk2::RANK_CIVILIAN;
 }
 
 bool jkxJedi::TryFootwork( idEntity &target ) {
@@ -334,7 +348,7 @@ bool jkxJedi::TryFootwork( idEntity &target ) {
 	// can keep the previous direction or pause before a reversal.
 	const int aggression = spawnArgs.GetInt( "aggression", "3" );
 	const bool enemyLocked = jkxSaberMoveController::IsPaired( &target );
-	const bool canAdvance  = now >= spawnArgs.GetInt( "parryTime" ) || IsSeniorOfficer( );
+	const bool	canAdvance	= now >= spawnArgs.GetInt( "parryTime" ) || Rank( ) > jk2::RANK_LT;
 	int		   direction = jk2::JediDirection( distance, aggression, enemyLocked, spawnArgs.GetBool( "no_ranged_fire" ),
 											   target.GetPhysics( )->HasGroundContacts( ), canAdvance );
 	const char *timer	 = direction == 1 ? "moveforward" : "moveback";
@@ -532,7 +546,9 @@ void jkxJedi::ReadIncomingSwing( ) {
 	spawnArgs.SetInt( "nextDefenseThink", gameLocal.time + interval );
 	// A predicted threat is not a blade interception. Leave the committed
 	// attack sequence to its animation timer and the contact path below.
-	if ( !continuous || ( saberMoves.Committed( ) && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RECOIL ) ||
+	if ( !continuous || jkxSaberMoveController::IsPaired( attacker ) ||
+		 gameLocal.time < spawnArgs.GetInt( "parryTime" ) ||
+		 ( saberMoves.Committed( ) && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RECOIL ) ||
 		 ( CombatPhase( ) != READY && CombatPhase( ) != GUARD && CombatPhase( ) != RECOVER ) ||
 		 baseDelta.LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ||
 		 tipDelta.LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ||
@@ -577,7 +593,8 @@ void jkxJedi::ReadIncomingSwing( ) {
 	const bool	 grounded  = GetPhysics( )->HasGroundContacts( );
 	const bool	 canDodge  = grounded && !move.fl.crouching &&
 							 ( CombatPhase( ) == READY || CombatPhase( ) == GUARD || CombatPhase( ) == RECOVER );
-	const bool	 dodge	   = canDodge && distance > 16.0f && gameLocal.random.RandomInt( 3 ) != 0;
+	const bool dodge =
+		distance > 16.0f && gameLocal.random.RandomInt( 3 ) != 0 && jk2::JediCanDodge( Rank( ) ) && canDodge;
 	const char	*clip	   = "BOTH_P1_S1_T_";
 	const char	*dodgeClip = NULL;
 	if ( height >= -5.0f ) {
@@ -604,12 +621,17 @@ void jkxJedi::ReadIncomingSwing( ) {
 		clip = side >= 0.0f ? "BOTH_P1_S1_BL" : "BOTH_P1_S1_BR";
 	}
 	if ( dodgeClip != NULL && StartPhase( RECOVER, dodgeClip ) ) {
-		spawnArgs.SetInt( "parryReCalcTime", phaseEnd - 200 );
+		const int until = Rank( ) > jk2::RANK_LT_COMM && idStr::Icmp( GetEntityDefName( ), "desann" ) != 0
+							  ? phaseEnd - 200
+							  : phaseEnd;
+		spawnArgs.SetInt( "parryReCalcTime", until );
+		spawnArgs.SetInt( "parryTime", until );
 		return;
 	}
 	// Jedi_CheckFlipEvasions: clear the low obstacle hull on the side away
 	// from the incoming blade before committing to a lateral aerial.
-	const bool evadeLow = canDodge && height < -36.0f && ( height < -44.0f || gameLocal.random.RandomInt( 3 ) == 0 );
+	const bool evadeLow = canDodge && !spawnArgs.GetBool( "no_acrobatics" ) && height < -36.0f &&
+						  ( height < -44.0f || gameLocal.random.RandomInt( 3 ) == 0 );
 	if ( evadeLow && gameLocal.random.RandomInt( 2 ) != 0 ) {
 		const bool	 left	 = side >= 0.0f;
 		const idVec3 lateral = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( )[ 1 ] * ( left ? 1.0f : -1.0f );
@@ -657,17 +679,30 @@ void jkxJedi::ReadIncomingSwing( ) {
 	}
 	const int skill	   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	int		  debounce = 0;
-	if ( spawnArgs.GetInt( "saber_style" ) == 5 ) {
+	const bool			  tavion   = idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0;
+	const jk2::jediRank_t rank	   = Rank( );
+	if ( tavion ) {
 		debounce = skill == 0 ? 100 : 0;
 	} else if ( skill == 2 ) {
 		debounce = gameLocal.random.RandomInt( 151 );
 	} else {
 		debounce = skill == 0 ? 200 : 100;
-		if ( gameLocal.random.RandomInt( 3 ) == 0 ) {
-			debounce /= 2;
+		if ( rank >= jk2::RANK_LT_JG ) {
+			if ( gameLocal.random.RandomInt( 3 ) == 0 ) {
+				debounce /= 2;
+			}
+		} else {
+			debounce *= 1 + gameLocal.random.RandomInt( rank == jk2::RANK_CIVILIAN ? 3 : 2 );
 		}
 	}
 	spawnArgs.SetInt( "parryReCalcTime", gameLocal.time + gameLocal.random.RandomInt( debounce + 1 ) );
+	int hold = debounce;
+	if ( tavion ) {
+		hold = debounce / 2 + gameLocal.random.RandomInt( 3 * debounce / 2 - debounce / 2 + 1 );
+	} else if ( rank < jk2::RANK_LT_JG ) {
+		hold *= 1 + gameLocal.random.RandomInt( 2 );
+	}
+	spawnArgs.SetInt( "parryTime", gameLocal.time + hold );
 }
 
 bool jkxJedi::CanGuardHeldBlade( ) const {
