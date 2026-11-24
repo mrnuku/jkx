@@ -73,6 +73,16 @@ static bool CheckWeaponNumbers( ) {
 	return true;
 }
 
+static bool CheckParryDelays( ) {
+	IdleDraws rolls = { { 103, 0, 2 }, { 151, 3, 3 }, 0, true };
+	return jk2::JediParryDelay( rolls, 0, jk2::RANK_LT, true ) == 100 &&
+		   jk2::JediParryDelay( rolls, 1, jk2::RANK_LT, true ) == 0 &&
+		   jk2::JediParryDelay( rolls, 2, jk2::RANK_LT, true ) == 0 && rolls.count == 0 &&
+		   jk2::JediParryDelay( rolls, 2, jk2::RANK_LT, false ) == 103 &&
+		   jk2::JediParryDelay( rolls, 1, jk2::RANK_LT, false ) == 50 &&
+		   jk2::JediParryDelay( rolls, 1, jk2::RANK_CIVILIAN, false ) == 300 && rolls.count == 3 && rolls.valid;
+}
+
 static bool CheckFailedStrafe( ) {
 	using jk2::jediEvade_t;
 	IdleDraws rolls = { { 0, 1, 2 }, { 3, 3, 3 }, 0, true };
@@ -120,7 +130,8 @@ int main( ) {
 		jk2::JediAttackRequest( false, false, false, true, true, false ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, true ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
-	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( );
+	const bool weaponsPassed =
+		CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) && CheckParryDelays( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
