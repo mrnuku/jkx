@@ -1,5 +1,5 @@
 #include "../weapon/SaberPresentation.h"
-#include "../weapon/SaberSweep.h"
+#include "../weapon/SaberMoveController.h"
 #pragma once
 
 class jkxJedi : public idAI {
@@ -37,14 +37,7 @@ private:
 		ATTACK_BOUNCE
 	};
 
-	struct move_t {
-		const char *start;
-		const char *attack;
-		const char *recover;
-		const char *bounce;
-	};
-
-	static const move_t moves[];
+	jkxSaberMoveController saberMoves;
 
 	enum forcePower_t {
 		FORCE_PUSH,
@@ -66,7 +59,8 @@ private:
 	};
 
 	static const forceMove_t forceMoves[ FORCE_POWER_COUNT ];
-	bool StartPhase( phase_t phase, const char *clip, bool loop = false, bool mobile = false );
+	bool StartPhase( phase_t phase, const char *clip, bool loop = false, bool mobile = false,
+					 jkx::saberMoveName_t move = jkx::LS_NONE );
 	void TryForcePower( );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );
@@ -75,10 +69,11 @@ private:
 	void UpdateThrownSaber( );
 	void ClearThrownSaber( );
 	void PresentBlade( const idVec3 &base, const trace_t &solid );
-	bool StartMove( phase_t phase, const char *pattern );
+	bool StartMove( phase_t phase, jkx::saberMoveName_t move );
 	float EnemyDistance( const idEntity &target ) const;
 	bool CanStrike( const idEntity &target ) const;
 	bool HasQuickReactions( ) const;
+	stateResult_t State_Legs_SaberSpin( const stateParms_t &parms );
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
 	void AdjustAggression( int change );
 	void RateEnemy( const idEntity *target );
@@ -105,7 +100,6 @@ private:
 	qhandle_t					  forceArcHandle   = -1;
 	qhandle_t					  thrownHiltHandle = -1;
 	phase_t						  phase			   = READY;
-	int							  moveIndex		   = 0;
 	int							  attackStyle	   = 5;
 	int							  phaseStart	   = 0;
 	int							  phaseEnd		   = 0;

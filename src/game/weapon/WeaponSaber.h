@@ -1,5 +1,6 @@
 #include "SaberOffense.h"
 #include "SaberPresentation.h"
+#include "SaberMoveController.h"
 #pragma once
 
 class jkxWeaponSaber : public rvWeapon {
@@ -11,6 +12,7 @@ public:
 	void Think( ) override;
 	void CleanupWeapon( ) override;
 	bool GuardBolt( ) override;
+	bool PlayGuard( const char *clip, bool broken );
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	bool ToggleSaber( ) override;
@@ -42,14 +44,6 @@ private:
 	bool StartMove( const char *clip, int blendMsec, bool fullBody );
 	stateResult_t AdvancePlayerAttack( );
 
-	enum phase_t {
-		PHASE_NONE,
-		PHASE_START,
-		PHASE_STRIKE,
-		PHASE_TRANSITION,
-		PHASE_RETURN,
-		PHASE_SPECIAL
-	};
 
 	stateResult_t State_Raise( const stateParms_t &parms );
 	stateResult_t State_Lower( const stateParms_t &parms );
@@ -85,15 +79,12 @@ private:
 	qhandle_t			 firstPersonHiltHandle = -1;
 	int					 lastGroundTime		= -1000;
 	int					 lastStationaryTime = -1000;
-	int					 chainCount			= 0;
+	jkxSaberMoveController saberMoves;
 	int					 nextContactTime	   = 0;
 	int					 travelStart		= 0;
 	int					 travelDuration		= 1;
 	float				 travelLength		= 0.0f;
-	bool				 bladeExtending		= false;
-	phase_t				 phase				= PHASE_NONE;
-	jkx::saberQuadrant_t strikeStart		= jkx::SABER_R;
-	jkx::saberQuadrant_t strikeEnd			= jkx::SABER_R;
+	bool				   bladeExtending		 = false;
 	int					 moveStyle			= 2;
 	bool				 attackFullBody		= false;
 };

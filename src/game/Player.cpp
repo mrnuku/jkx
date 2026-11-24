@@ -11444,12 +11444,6 @@ const char *idPlayer::UpdateForcePose( ) {
 }
 
 void idPlayer::UpdateAnimState( ) {
-	const int parryUntil = spawnArgs.GetInt( "saber_parry_until" );
-	if ( parryUntil > 0 && gameLocal.time >= parryUntil ) {
-		spawnArgs.Delete( "saber_parry_until" );
-		StopSaberAttackPose( animator.GetAnim( spawnArgs.GetString( "saber_parry_clip", jkx::SABER_PARRY_ANIM ) ) );
-		spawnArgs.Delete( "saber_parry_clip" );
-	}
 	if ( !IsJK2ForceWorld( ) || !spawnArgs.GetBool( "player_body" ) ) {
 		idActor::UpdateAnimState( );
 		return;
@@ -16451,20 +16445,16 @@ bool idPlayer::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const
 	}
 	const idVec3 incoming = GetPhysics( )->GetOrigin( ) - attacker.GetPhysics( )->GetOrigin( );
 	idVec3		 outgoing;
-	if ( !TrySaberGuard( incoming, outgoing ) ) {
+	if ( !TrySaberGuard( incoming, outgoing ) || !static_cast<jkxWeaponSaber *>( weapon )->PlayGuard( clip, broken ) ) {
 		return false;
 	}
 	jkx::BladeClashEffect( crossing, contact - start );
-	torsoAnim.Disable( );
-	animator.PlayAnim( ANIMCHANNEL_TORSO, animation, gameLocal.time, 50 );
-	spawnArgs.Set( "saber_parry_clip", clip );
-	spawnArgs.SetInt( "saber_parry_until", gameLocal.time + jkx::SABER_PARRY_MSEC );
 	if ( !broken ) {
 		attacker.spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
 	}
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_SABER_%s %s %s %d %d\n", broken ? "GUARD_BREAK" : "PARRY", GetName( ),
-						  attacker.GetName( ), spawnArgs.GetInt( "saber_parry_until" ),
+						  attacker.GetName( ), animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ),
 						  attacker.spawnArgs.GetInt( "saber_stagger_until" ) );
 	}
 	return !broken;
