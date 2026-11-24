@@ -270,6 +270,7 @@ def main():
     parser.add_argument("--trial", type=int, choices=(1, 2, 3), help="retain separate evidence for repeated battles")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--style", type=int, choices=(1, 2, 3), help="Kyle's stance for the authored Pit start")
+    parser.add_argument("--player-speed", action="store_true", help="activate Force Speed during the authored Pit exchange")
     parser.add_argument("--clip-ffmpeg", type=Path, help="encode silent spectator footage at one frame per two 16 ms simulation steps")
     parser.add_argument("--opponent", choices=("tavion", "desann", "reborn"), default="tavion")
     engine = parser.add_mutually_exclusive_group()
@@ -279,6 +280,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.player_speed and not args.from_spawn:
+        parser.error("--player-speed requires --from-spawn")
     if args.style and not args.from_spawn:
         parser.error("--style requires --from-spawn")
     if args.clip_ffmpeg and not args.spectator:
@@ -303,6 +306,8 @@ def main():
     stem = "npc_exchange" if args.spectator else "spawn_exchange" if args.from_spawn else "exchange"
     if args.style:
         stem += f"_style{args.style}_skill{args.skill}"
+    if args.player_speed:
+        stem += "_speed"
     if args.opponent != "tavion":
         stem += "_" + args.opponent
     if args.battle:
@@ -359,6 +364,9 @@ def main():
         native.extend(["testMission player1", "testMission luke", "testMission tavion"])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
     for i, (movement, attack, frames) in enumerate(exchanges):
+        if args.player_speed and i == 2:
+            reference.extend(["force_speed", "wait 4"])
+            native.extend(["openq4_testInput 50 impulse 56", "waitMsec 80"])
         if movement:
             reference.append("+" + movement)
         if attack:
@@ -460,6 +468,8 @@ def main():
         raise RuntimeError(f"Engine error in {engine_log}")
     if "EXCHANGE_DONE" not in log or any(not p.is_file() for p in native_files + ([] if args.native_only else reference_files)):
         raise RuntimeError("Incomplete Pit capture sequence")
+    if args.player_speed and "JKX_DUELIST_FORCE tavion force_speed_level" not in log:
+        raise RuntimeError("Tavion did not match the player's Force Speed")
     if args.spectator and not args.battle and any(f"JKX_DUELIST {actor} BOTH_A" not in log for actor in ("luke", args.opponent)):
         raise RuntimeError("Expected both duelists to attack in the spectator run")
     if args.spectator and args.skill < 2:

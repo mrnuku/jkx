@@ -83,6 +83,16 @@ static bool CheckParryDelays( ) {
 		   jk2::JediParryDelay( rolls, 1, jk2::RANK_CIVILIAN, false ) == 300 && rolls.count == 3 && rolls.valid;
 }
 
+static bool CheckSpeedResponse( ) {
+	IdleDraws draws = { { 6, 1, 0 }, { 7, 4, 10 }, 0, true };
+	return !jk2::JediMatchSpeed( draws, 0, jk2::RANK_CAPTAIN, false, true, true, false ) &&
+		   !jk2::JediMatchSpeed( draws, 2, jk2::RANK_CREWMAN, false, false, true, false ) &&
+		   !jk2::JediMatchSpeed( draws, 1, jk2::RANK_CAPTAIN, false, true, true, false ) &&
+		   !jk2::JediMatchSpeed( draws, 0, jk2::RANK_LT, true, false, false, false ) &&
+		   !jk2::JediMatchSpeed( draws, 0, jk2::RANK_LT, true, false, true, true ) &&
+		   jk2::JediMatchSpeed( draws, 0, jk2::RANK_LT, true, false, true, false ) && draws.count == 3 && draws.valid;
+}
+
 static bool CheckLowEvasion( ) {
 	IdleDraws draws = { { 0, 3, 0 }, { 11, 11, 3 }, 0, true };
 	return jk2::JediSaberBusy( false, 301, true, false, false ) &&
@@ -161,7 +171,8 @@ int main( ) {
 		jk2::JediAttackRequest( false, false, false, true, false, true ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
 	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
-							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( );
+							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
+							   CheckSpeedResponse( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
