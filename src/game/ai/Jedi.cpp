@@ -6,6 +6,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/WeaponFire.h"
 #include "Jedi.h"
+#include "../../idlib/math/RandomInteger.h"
 
 // Source behavior reference: Raven Software's Outcast AI_Jedi.cpp and bg_pmove.cpp.
 // Native SDK choreography for Outcast saber duelists.
@@ -114,7 +115,7 @@ const jkxJedi::forceMove_t jkxJedi::forceMoves[ FORCE_POWER_COUNT ] = {
 	{ "force_pull_level", "snd_pull", "BOTH_FORCEPULL", 75.0f, 448.0f, 15 },
 	{ "force_speed_level", "snd_speed", NULL, 48.0f, 550.0f, 50 },
 	{ "force_grip_level", "snd_grip", "BOTH_FORCEGRIP_HOLD", 52.0f, 512.0f, 1 },
-	{ "force_lightning_level", "snd_lightning", "BOTH_FORCELIGHTNING_HOLD", 56.0f, 512.0f, 1 },
+	{ "force_lightning_level", "snd_lightning", "BOTH_FORCELIGHTNING_START", 56.0f, 512.0f, 1 },
 	{ "force_saber_throw_level", NULL, "BOTH_SABERPULL", 68.0f, 512.0f, 20 } };
 
 static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const trace_t &trace, const idVec3 &direction,
@@ -262,6 +263,15 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 				MoveToEnemy( );
 			}
 		}
+	} else if ( mobile ) {
+		if ( aifl.scripted ) {
+			return false;
+		}
+		if ( !aifl.action ) {
+			PerformAction( "Torso_SaberMove", 0, false );
+		}
+		torsoAnim.idleAnim = false;
+		animator.PlayAnim( ANIMCHANNEL_TORSO, GetAnim( ANIMCHANNEL_TORSO, clip ), gameLocal.time, 0 );
 	} else {
 		ScriptedAnim( clip, 0, loop, true );
 		if ( !aifl.scripted ) {
@@ -1720,6 +1730,15 @@ bool jkxJedi::ForceTrace( const idActor &target, float range ) const {
 	return trace.fraction >= 1.0f || gameLocal.GetTraceEntity( trace ) == &target;
 }
 
+// Draw from the saved game stream using the integer distribution used by Outcast.
+static int JediRandomInt( int bound ) {
+	unsigned int seed	  = static_cast<unsigned int>( gameLocal.random.GetSeed( ) );
+	const int	 result	  = RavenRandomInteger( seed, bound );
+	const int	 nextSeed = ( seed & 0x80000000u ) ? -1 - static_cast<int>( ~seed ) : static_cast<int>( seed );
+	gameLocal.random.SetSeed( nextSeed );
+	return result;
+}
+
 bool jkxJedi::TryForcePower( ) {
 	idEntity *enemy = GetEnemy( );
 	if ( tactic == FORCE_CAST || tactic == SABER_FLIGHT || aifl.scripted || enemy == NULL || enemy->health <= 0 ||
@@ -1752,23 +1771,23 @@ bool jkxJedi::TryForcePower( ) {
 	forcePower_t power = FORCE_SABER_THROW;
 	const char	*rule;
 	if ( gripped ) {
-		if ( rank < jk2::RANK_LT_JG || gameLocal.random.RandomInt( 6 ) != 0 ) {
+		if ( rank < jk2::RANK_LT_JG || JediRandomInt( 6 ) != 0 ) {
 			return false;
 		}
 		rule = "gripped_enemy";
-	} else if ( jk2::JediGripThrower( gameLocal.random, inFlight && target.spawnArgs.GetBool( "saber_active", "1" ),
+	} else if ( jk2::JediGripThrower( JediRandomInt, inFlight && target.spawnArgs.GetBool( "saber_active", "1" ),
 									  !weaponBusy, available[ FORCE_GRIP ], g_skill.GetInteger( ), rank ) ) {
 		power = FORCE_GRIP;
 		rule  = "enemy_throw";
 	} else {
-		if ( !jk2::JediRangedOpportunity( gameLocal.random, reach, spawnArgs.GetInt( "force_attack_chance_scale", "5" ),
+		if ( !jk2::JediRangedOpportunity( JediRandomInt, reach, spawnArgs.GetInt( "force_attack_chance_scale", "5" ),
 										  dontFire, EnemyWeapon( target ) == jk2::weapon_t::WP_SABER ) ) {
 			return false;
 		}
-		if ( jk2::JediChooseHandPower( gameLocal.random, rank ) ) {
-			if ( available[ FORCE_PULL ] && gameLocal.random.RandomInt( 3 ) == 0 ) {
+		if ( jk2::JediChooseHandPower( JediRandomInt, rank ) ) {
+			if ( available[ FORCE_PULL ] && JediRandomInt( 3 ) == 0 ) {
 				power = FORCE_PULL;
-			} else if ( available[ FORCE_LIGHTNING ] && gameLocal.random.RandomInt( 2 ) != 0 ) {
+			} else if ( available[ FORCE_LIGHTNING ] && JediRandomInt( 2 ) != 0 ) {
 				power = FORCE_LIGHTNING;
 			} else if ( available[ FORCE_GRIP ] ) {
 				power = FORCE_GRIP;
@@ -1855,18 +1874,21 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			return false;
 		}
 	}
-	if ( powerDef.clip != NULL && !StartPhase( next, powerDef.clip, channel ) ) {
+	const char *clip = power == FORCE_LIGHTNING && rank == 1 ? "BOTH_FORCELIGHTNING" : powerDef.clip;
+	if ( clip != NULL && !StartPhase( next, clip, power == FORCE_GRIP, power == FORCE_LIGHTNING ) ) {
 		return false;
 	}
 	// Outcast WP_ForcePowerDrain returns immediately for NPCs.
 	if ( channel ) {
-		move.fl.allowAnimMove	  = false;
-		move.fl.allowPrevAnimMove = false;
 		if ( power == FORCE_GRIP ) {
+			move.fl.allowAnimMove	  = false;
+			move.fl.allowPrevAnimMove = false;
 			phaseEnd = now + ( rank == 1 ? 5000 : 3000 );
 		} else if ( rank > 1 ) {
 			const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-			phaseEnd		= now + 1000 + gameLocal.random.RandomInt( 2001 + skill * 500 );
+			const int holdUntil = now + 1000 + gameLocal.random.RandomInt( 2001 + skill * 500 );
+			spawnArgs.SetInt( "holdLightning", holdUntil );
+			spawnArgs.SetInt( "lightningStartEnd", phaseEnd );
 		}
 		spawnArgs.SetInt( "npc_force_channel", power );
 		spawnArgs.SetInt( "npc_force_target", gameLocal.GetSpawnId( &target ) );
@@ -1931,11 +1953,22 @@ void jkxJedi::EndForceChannel( bool playRelease ) {
 	if ( !grip ) {
 		const int delay = spawnArgs.GetInt( "force_lightning_level" ) < 2 ? 3000 : 1000;
 		spawnArgs.SetInt( "lightningDebounce", gameLocal.time + delay );
+		spawnArgs.Delete( "holdLightning" );
+		spawnArgs.Delete( "lightningStartEnd" );
 	}
 	spawnArgs.Delete( "npc_force_target" );
 	tactic = READY;
-	if ( playRelease && !StartPhase( RECOVER, grip ? "BOTH_FORCEGRIP_RELEASE" : "BOTH_FORCELIGHTNING_RELEASE" ) ) {
-		ProcessEvent( &AI_ScriptedStop );
+	const char *torsoClip = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	if ( !playRelease ) {
+		return;
+	}
+	if ( grip ) {
+		if ( !StartPhase( RECOVER, "BOTH_FORCEGRIP_RELEASE" ) ) {
+			ProcessEvent( &AI_ScriptedStop );
+		}
+	} else if ( idStr::Icmp( torsoClip, "BOTH_FORCELIGHTNING_START" ) == 0 ||
+				idStr::Icmp( torsoClip, "BOTH_FORCELIGHTNING_HOLD" ) == 0 ) {
+		StartPhase( RECOVER, "BOTH_FORCELIGHTNING_RELEASE", false, true );
 	}
 }
 
@@ -1955,6 +1988,13 @@ void jkxJedi::UpdateForcePower( ) {
 	reference.SetSpawnId( spawnArgs.GetInt( "npc_force_target" ) );
 	idActor	  *target = reference.GetEntity( );
 	const bool grip	  = spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP;
+	if ( !grip && aifl.scripted ) {
+		EndForceChannel( false );
+		return;
+	}
+	if ( !grip && now < spawnArgs.GetInt( "holdLightning" ) ) {
+		phaseEnd = now + 500;
+	}
 	if ( target == NULL || target->health <= 0 || target->IsHidden( ) || now >= phaseEnd || energy < 1 ||
 		 health < spawnArgs.GetInt( "npc_force_health" ) || now < spawnArgs.GetInt( "force_grip_until" ) ||
 		 !ForceTrace( *target, 512.0f ) ) {
@@ -1978,6 +2018,13 @@ void jkxJedi::UpdateForcePower( ) {
 		}
 		target->spawnArgs.SetInt( "force_grip_until", now + 100 );
 	} else {
+		const int startEnd = spawnArgs.GetInt( "lightningStartEnd" );
+		if ( startEnd > 0 && now >= startEnd && now < spawnArgs.GetInt( "holdLightning" ) &&
+			 idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_FORCELIGHTNING_START" ) ==
+				 0 ) {
+			animator.CycleAnim( ANIMCHANNEL_TORSO, GetAnim( ANIMCHANNEL_TORSO, "BOTH_FORCELIGHTNING_HOLD" ), now, 0 );
+			spawnArgs.Delete( "lightningStartEnd" );
+		}
 		idVec3				wrist = GetEyePosition( );
 		idMat3				axis;
 		const jointHandle_t hand = animator.GetJointHandle( "lhand" );

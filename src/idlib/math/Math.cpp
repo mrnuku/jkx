@@ -1,6 +1,4 @@
-
-
-
+#include "RandomInteger.h"
 
 
 const float	idMath::PI				= 3.14159265358979323846f;
@@ -171,13 +169,7 @@ float rvRandom::flrand( const idVec2& v ) {
 
 int rvRandom::irand( int min, int max )
 {
-	int		result;
-
-	max++;
-	mSeed = ( mSeed * 214013u ) + 2531011u;
-	result = mSeed >> 17;
-	result = ( ( result * ( max - min ) ) >> 15 ) + min;
-	return( result );
+	return min + RavenRandomInteger( mSeed, max - min + 1 );
 }
 
 // Try to get a seed independent of the random number system

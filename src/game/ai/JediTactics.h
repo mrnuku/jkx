@@ -125,21 +125,21 @@ inline bool JediRangedOpportunity( Random &random, float reach, int scale, bool 
 	if ( !JediInPowerRange( reach, dontFire ) || scale <= 0 ) {
 		return false;
 	}
-	if ( reach <= 100 + random.RandomInt( 101 ) && !dontFire ) {
+	if ( reach <= 100 + random( 101 ) && !dontFire ) {
 		return false;
 	}
-	return random.RandomInt( scale * 10 + 1 ) < 5 || ( !enemyHasSaber && random.RandomInt( scale + 1 ) == 0 );
+	return random( scale * 10 + 1 ) < 5 || ( !enemyHasSaber && random( scale + 1 ) == 0 );
 }
 
 template<class Random>
 inline bool JediGripThrower( Random &random, bool activeThrow, bool weaponReady, bool gripAvailable, int skill,
 							 jediRank_t rank ) {
-	return activeThrow && weaponReady && gripAvailable && random.RandomInt( 11 ) == 0 &&
-		   random.RandomInt( 7 ) < skill && random.RandomInt( RANK_CAPTAIN + 1 ) < rank;
+	return activeThrow && weaponReady && gripAvailable && random( 11 ) == 0 && random( 7 ) < skill &&
+		   random( RANK_CAPTAIN + 1 ) < rank;
 }
 
 template<class Random> inline bool JediChooseHandPower( Random &random, jediRank_t rank ) {
-	return ( rank == RANK_ENSIGN || rank > RANK_LT_JG ) && random.RandomInt( 2 ) == 0;
+	return ( rank == RANK_ENSIGN || rank > RANK_LT_JG ) && random( 2 ) == 0;
 }
 
 // ForceGrip and ForceLightning check these after the AI requests an available power.
