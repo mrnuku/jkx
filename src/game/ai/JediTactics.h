@@ -1,6 +1,22 @@
 #pragma once
 
+#include "../JK2CombatPolicy.h"
+
 namespace jk2 {
+
+// Ordinary held-blade parry in Outcast Jedi_ReCalcParryTime.
+template<class Random> inline int JediParryDelay( Random &random, int skill, jediRank_t rank, bool tavion ) {
+	if ( skill == 2 || ( skill == 1 && tavion ) ) {
+		return tavion ? 0 : random.RandomInt( 151 );
+	}
+	int delay = skill == 0 ? 200 : 100;
+	if ( tavion || ( rank >= RANK_LT_JG && random.RandomInt( 3 ) == 0 ) ) {
+		delay /= 2;
+	} else if ( rank < RANK_LT_JG ) {
+		delay *= 1 + random.RandomInt( rank == RANK_CIVILIAN ? 3 : 2 );
+	}
+	return delay;
+}
 
 enum class jediEvade_t {
 	NONE,

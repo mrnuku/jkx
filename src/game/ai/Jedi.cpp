@@ -687,7 +687,8 @@ void jkxJedi::ReadIncomingSwing( bool decide ) {
 	const bool canReadBlade = observed && continuous && CombatPhase( ) != SABER_FLIGHT &&
 							  baseDelta.LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) &&
 							  tipDelta.LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) &&
-							  gameLocal.time >= spawnArgs.GetInt( "parryReCalcTime" );
+							  gameLocal.time >= spawnArgs.GetInt( "parryReCalcTime" ) &&
+							  gameLocal.time >= spawnArgs.GetInt( "saberDefenseDebounce" );
 	if ( canReadBlade && BlockIncomingSwing( *attacker, base, tip, baseDelta, tipDelta ) ) {
 		return;
 	}
@@ -829,31 +830,27 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 		}
 	}
 	const int skill	   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	int		  debounce = 0;
 	const bool			  tavion   = idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0;
 	const jk2::jediRank_t rank	   = Rank( );
-	if ( tavion ) {
-		debounce = skill == 0 ? 100 : 0;
-	} else if ( skill == 2 ) {
-		debounce = gameLocal.random.RandomInt( 151 );
-	} else {
-		debounce = skill == 0 ? 200 : 100;
-		if ( rank >= jk2::RANK_LT_JG ) {
-			if ( gameLocal.random.RandomInt( 3 ) == 0 ) {
-				debounce /= 2;
-			}
-		} else {
-			debounce *= 1 + gameLocal.random.RandomInt( rank == jk2::RANK_CIVILIAN ? 3 : 2 );
-		}
-	}
+	// SaberBlockGo sets the defense debounce. SaberBlock rolls again for its own rethink timer.
+	const int defenseDelay = jk2::JediParryDelay( gameLocal.random, skill, rank, tavion );
+	spawnArgs.SetInt( "saberDefenseDebounce", gameLocal.time + defenseDelay );
+	const int debounce = jk2::JediParryDelay( gameLocal.random, skill, rank, tavion );
 	spawnArgs.SetInt( "parryReCalcTime", gameLocal.time + gameLocal.random.RandomInt( debounce + 1 ) );
-	int hold = debounce;
-	if ( tavion ) {
-		hold = debounce / 2 + gameLocal.random.RandomInt( 3 * debounce / 2 - debounce / 2 + 1 );
-	} else if ( rank < jk2::RANK_LT_JG ) {
-		hold *= 1 + gameLocal.random.RandomInt( 2 );
+	if ( gameLocal.time >= spawnArgs.GetInt( "parryTime" ) ) {
+		int hold = debounce;
+		if ( tavion ) {
+			hold = debounce / 2 + gameLocal.random.RandomInt( 3 * debounce / 2 - debounce / 2 + 1 );
+		} else if ( rank < jk2::RANK_LT_JG ) {
+			hold *= 1 + gameLocal.random.RandomInt( 2 );
+		}
+		spawnArgs.SetInt( "parryTime", gameLocal.time + hold );
 	}
-	spawnArgs.SetInt( "parryTime", gameLocal.time + hold );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_PARRY t=%d actor=%s defenseUntil=%d rethinkUntil=%d holdUntil=%d\n", gameLocal.time,
+						  GetName( ), spawnArgs.GetInt( "saberDefenseDebounce" ), spawnArgs.GetInt( "parryReCalcTime" ),
+						  spawnArgs.GetInt( "parryTime" ) );
+	}
 	return true;
 }
 
