@@ -6,7 +6,19 @@ namespace jk2 {
 
 // WP_ForcePowerRun: a saber NPC that knows Push may escape an established Grip.
 template<class Random> inline bool JediBreakGrip( Random &random, int evasion, int skill ) {
-	return random.RandomInt( 101 - 10 * evasion - 10 * skill ) == 0;
+	return random( 101 - 10 * evasion - 10 * skill ) == 0;
+}
+
+// Jedi_CheckFlipEvasions draws once to attempt a flip and again to pick its clip.
+template<class Random>
+inline const char *JediLateralFlip( Random &draw, bool desann, jediRank_t rank, bool occupied, bool left ) {
+	if ( desann || ( rank != RANK_CREWMAN && rank < RANK_LT ) || !draw( 2 ) || occupied ) {
+		return nullptr;
+	}
+	if ( draw( 2 ) ) {
+		return left ? "BOTH_ARIAL_LEFT" : "BOTH_ARIAL_RIGHT";
+	}
+	return left ? "BOTH_CARTWHEEL_LEFT" : "BOTH_CARTWHEEL_RIGHT";
 }
 
 // Jedi_ApplyTimers evaluates the debounced movement command before pmove.
@@ -32,7 +44,7 @@ template<class Random>
 inline int JediParryDelay( Random &random, int skill, jediRank_t rank, bool tavion,
 						   jediDefense_t defense = jediDefense_t::PARRY, int torsoRemaining = 0 ) {
 	if ( skill == 2 || ( skill == 1 && tavion ) ) {
-		return tavion ? 0 : random.RandomInt( 151 );
+		return tavion ? 0 : random( 151 );
 	}
 	if ( defense == jediDefense_t::CARTWHEEL || defense == jediDefense_t::DODGE ) {
 		return torsoRemaining;
@@ -40,10 +52,10 @@ inline int JediParryDelay( Random &random, int skill, jediRank_t rank, bool tavi
 	int delay = skill == 0 ? 200 : 100;
 	const bool parry =
 		defense == jediDefense_t::PARRY || defense == jediDefense_t::DUCK_PARRY || defense == jediDefense_t::JUMP_PARRY;
-	if ( tavion || ( rank >= RANK_LT_JG && random.RandomInt( 3 ) == 0 ) ) {
+	if ( tavion || ( rank >= RANK_LT_JG && random( 3 ) == 0 ) ) {
 		delay /= 2;
 	} else if ( rank < RANK_LT_JG && ( rank != RANK_CREWMAN || parry ) ) {
-		delay *= 1 + random.RandomInt( rank == RANK_CIVILIAN ? 3 : 2 );
+		delay *= 1 + random( rank == RANK_CIVILIAN ? 3 : 2 );
 	}
 	switch ( defense ) {
 		case jediDefense_t::DUCK:
@@ -73,8 +85,8 @@ inline jediEvade_t JediFailedStrafe( Random &random, bool lightning, bool throwi
 	if ( !lightning && !throwing && reach >= 80.0f ) {
 		return jediEvade_t::NONE;
 	}
-	if ( lightning || ( random.RandomInt( 3 ) == 0 && aggression < 4 && parryDone ) ) {
-		if ( pushRank && !lightning && random.RandomInt( 3 ) != 0 ) {
+	if ( lightning || ( random( 3 ) == 0 && aggression < 4 && parryDone ) ) {
+		if ( pushRank && !lightning && random( 3 ) != 0 ) {
 			return jediEvade_t::PUSH;
 		}
 		return acrobat ? jediEvade_t::JUMP : jediEvade_t::NONE;
@@ -91,9 +103,9 @@ struct jediJumpGuard_t {
 
 template<class Random> inline jediJumpGuard_t JediJumpGuard( Random &random ) {
 	jediJumpGuard_t intent;
-	intent.chaseDelay = 2000 + random.RandomInt( 3001 );
-	intent.forward	  = random.RandomInt( 3 ) ? 127 : -127;
-	intent.lowerRight = random.RandomInt( 2 ) != 0;
+	intent.chaseDelay = 2000 + random( 3001 );
+	intent.forward	  = random( 3 ) ? 127 : -127;
+	intent.lowerRight = random( 2 ) != 0;
 	return intent;
 }
 
@@ -105,7 +117,7 @@ inline bool JediStrongJump( Random &random, int style, bool desann, bool midCut,
 	if ( midCut && ( style == 2 || style == 5 ) ) {
 		return false;
 	}
-	return ( style == 3 || ( desann && random.RandomInt( 2 ) == 0 ) ) && advancing && ( !midCut || recentlyStill ) &&
+	return ( style == 3 || ( desann && random( 2 ) == 0 ) ) && advancing && ( !midCut || recentlyStill ) &&
 		   recentlyGrounded && levitation > 1 && !weaponsLocked && ( rank == RANK_CREWMAN || rank >= RANK_LT );
 }
 
@@ -154,15 +166,14 @@ inline bool JediCanStartChannel( bool grip, bool lightning, int energy, int now,
 template<class Random>
 inline bool JediMatchSpeed( Random &random, int skill, jediRank_t rank, bool tavion, bool desann, bool playerUsingSpeed,
 							bool alreadyFast ) {
-	if ( !tavion &&
-		 ( skill == 0 || ( !desann && rank < RANK_CREWMAN + random.RandomInt( RANK_CAPTAIN - RANK_CREWMAN + 1 ) ) ) ) {
+	if ( !tavion && ( skill == 0 || ( !desann && rank < RANK_CREWMAN + random( RANK_CAPTAIN - RANK_CREWMAN + 1 ) ) ) ) {
 		return false;
 	}
 	if ( !playerUsingSpeed || alreadyFast ) {
 		return false;
 	}
 	const int bounds[] = { 10, 4, 2 };
-	return random.RandomInt( bounds[ skill ] ) == 0;
+	return random( bounds[ skill ] ) == 0;
 }
 
 enum class jediIdle_t {
@@ -179,11 +190,11 @@ inline jediIdle_t JediCombatIdle( Random &random, float distance, int aggression
 	if ( parrying || inFlight || distance < 64.0f ) {
 		return jediIdle_t::NONE;
 	}
-	if ( 2 + random.RandomInt( shadowtrooper ? 9 : 19 ) >= aggression || !chatterReady ) {
+	if ( 2 + random( shadowtrooper ? 9 : 19 ) >= aggression || !chatterReady ) {
 		return jediIdle_t::NONE;
 	}
-	if ( distance > 200.0f && bladeActive && random.RandomInt( 6 ) == 0 ) {
-		return !friendly && random.RandomInt( 2 ) == 0 ? jediIdle_t::LOWER_AND_GESTURE : jediIdle_t::LOWER_AND_VOICE;
+	if ( distance > 200.0f && bladeActive && random( 6 ) == 0 ) {
+		return !friendly && random( 2 ) == 0 ? jediIdle_t::LOWER_AND_GESTURE : jediIdle_t::LOWER_AND_VOICE;
 	}
 	return jediIdle_t::VOICE;
 }
@@ -217,8 +228,7 @@ inline bool JediSaberBusy( bool quickReactions, int remaining, bool strongCut, b
 
 // Jedi_SaberBlockGo uses a charged jump for acrobats and senior Jedi on these draws.
 template<class Random> inline int JediLowJump( Random &random, jediRank_t rank, bool moving ) {
-	if ( ( rank == RANK_CREWMAN || rank > RANK_LT_JG ) &&
-		 ( random.RandomInt( 11 ) == 0 || ( random.RandomInt( 3 ) == 0 && moving ) ) ) {
+	if ( ( rank == RANK_CREWMAN || rank > RANK_LT_JG ) && ( random( 11 ) == 0 || ( random( 3 ) == 0 && moving ) ) ) {
 		return 320;
 	}
 	return 225;
@@ -290,10 +300,10 @@ inline jediWallMove_t JediWallMove( float probe, float fraction, float oppositeF
 
 // Jedi_SaberBlockGo rolls Tavion's butterfly before Jedi_CheckFlipEvasions.
 template<class Random> inline const char *JediButterfly( Random &random, bool tavion, int jumpCharge, bool occupied ) {
-	if ( jumpCharge != 225 || !tavion || random.RandomInt( 3 ) != 0 || occupied ) {
+	if ( jumpCharge != 225 || !tavion || random( 3 ) != 0 || occupied ) {
 		return nullptr;
 	}
-	return random.RandomInt( 2 ) ? "BOTH_BUTTERFLY_LEFT" : "BOTH_BUTTERFLY_RIGHT";
+	return random( 2 ) ? "BOTH_BUTTERFLY_LEFT" : "BOTH_BUTTERFLY_RIGHT";
 }
 
 // Grounded branches of Jedi_SaberBlockGo. The middle band ducks even when dodging sideways.
@@ -304,14 +314,14 @@ inline int JediDuckDuration( Random &random, float height, guardSide_t guard, bo
 	}
 	if ( height >= -5.0f ) {
 		if ( guard == guardSide_t::TOP ) {
-			if ( random.RandomInt( 5 ) != 0 ) {
+			if ( random( 5 ) != 0 ) {
 				return 0;
 			}
-		} else if ( dodge || ( height <= 5.0f && random.RandomInt( 7 ) != 0 ) ) {
+		} else if ( dodge || ( height <= 5.0f && random( 7 ) != 0 ) ) {
 			return 0;
 		}
 	}
-	return 500 + random.RandomInt( 1001 );
+	return 500 + random( 1001 );
 }
 
 inline guardSide_t JediGuardSide( float height, float side, float verticalMotion ) {

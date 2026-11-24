@@ -219,6 +219,26 @@ def report_jedi_decisions(trace, opponent="tavion"):
             print(f"Elevation difference at timeout: {abs(heights['luke'] - heights[opponent]):.2f} units")
 
 
+def report_ledge_exchange(trace, placement):
+    lower, upper = ("luke", "tavion") if placement == "bridge" else ("tavion", "luke")
+    heights = {}
+    for tick, actor, z in re.findall(r"^DUEL_STATE t=(\d+) actor=(luke|tavion) .*? grounded=1 z=(-?[\d.]+) ", trace, re.M):
+        heights.setdefault(int(tick), {})[actor] = float(z)
+    hits = [(int(tick), attacker, victim) for attacker, victim, tick in re.findall(
+        r"^JKX_DUELIST_HIT (luke|tavion) (luke|tavion) -?\d+ t=(\d+) damage=[1-9]", trace, re.M) if attacker != victim]
+    for tick, actors in sorted(heights.items()):
+        if not (lower in actors and upper in actors and actors[upper] - actors[lower] >= 79):
+            continue
+        before_first_hit = not hits or tick < hits[0][0]
+        if (placement == "bridge") != before_first_hit:
+            continue
+        hit = next((hit for hit in hits if hit[0] > tick), None)
+        print(f"Grounded ledge at {tick} ms: {lower} below {upper} by {actors[upper] - actors[lower]:.1f} units")
+        print(f"Next saber hit: {hit[1]} hit {hit[2]} at {hit[0]} ms" if hit else "No subsequent saber hit observed")
+        return
+    print("No paired grounded sample of the specified ledge encounter")
+
+
 def check_npc_lightning(trace, rank):
     for torso, legs in re.findall(r"^SABER_POSE .*? actor=desann .*?torso=(BOTH_FORCELIGHTNING\w*) .*? legs=(\w+)", trace, re.M):
         if torso == legs:
@@ -813,6 +833,8 @@ def main():
         if args.spectator:
             report_attack_playback(native_trace)
             report_jedi_decisions(native_trace, args.opponent)
+            if args.opponent == "tavion" and args.battle in ("bridge", "walkway"):
+                report_ledge_exchange(native_trace, args.battle)
             if args.npc_lightning:
                 check_npc_lightning(native_trace, args.npc_lightning)
         if args.openjo_trace_module and not args.native_only:
