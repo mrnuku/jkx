@@ -72,6 +72,18 @@ inline jediEvade_t JediFailedStrafe( Random &random, bool lightning, bool throwi
 	return attacking || throwing ? jediEvade_t::BLOCK : jediEvade_t::NONE;
 }
 
+// PM_CheckJump tests medium/Tavion style first. On an opening attack the
+// strong-style check is independent. Desann draws only when strong is false.
+template<class Random>
+inline bool JediStrongJump( Random &random, int style, bool desann, bool midCut, bool advancing, bool recentlyStill,
+							bool recentlyGrounded, int levitation, bool weaponsLocked, jediRank_t rank ) {
+	if ( midCut && ( style == 2 || style == 5 ) ) {
+		return false;
+	}
+	return ( style == 3 || ( desann && random.RandomInt( 2 ) == 0 ) ) && advancing && ( !midCut || recentlyStill ) &&
+		   recentlyGrounded && levitation > 1 && !weaponsLocked && ( rank == RANK_CREWMAN || rank >= RANK_LT );
+}
+
 // PM_CheckJump and PM_AttackForEnemyPos share the flip-over target gates.
 inline bool JediFlipTarget( int style, jediRank_t rank, int levitation, float distance, float facing ) {
 	return ( style == 2 || style == 5 ) && ( rank == RANK_CREWMAN || rank >= RANK_LT ) && levitation > 1 &&

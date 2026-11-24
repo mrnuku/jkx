@@ -63,7 +63,7 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit):
         clock.unlink(missing_ok=True)
 
 
-def report_jedi_decisions(trace):
+def report_jedi_decisions(trace, opponent="tavion"):
     """Separate AI requests, moves that started, and safety vetoes in the staged game."""
     decision_counts = Counter()
     last_decision = {}
@@ -130,7 +130,7 @@ def report_jedi_decisions(trace):
         hits = re.findall(r"JKX_DUELIST_HIT [^\r\n]+", trace)
         print(f"Last damaging exchange: {hits[-1] if hits else 'none'}")
         heights = {}
-        for actor in ("luke", "tavion"):
+        for actor in ("luke", opponent):
             poses = re.findall(rf"testMission: name={actor} health=(-?\d+) .*?origin=\(([^)]+)\)", trace)
             goals = re.findall(rf"DUEL_STATE t=\d+ actor={actor} .*?goal=([^\r\n]+)", trace)
             if poses and goals:
@@ -138,7 +138,7 @@ def report_jedi_decisions(trace):
                 heights[actor] = float(origin.split()[2])
                 print(f"{actor} at timeout: health {health}, origin {origin}, movement goal {goals[-1]}")
         if len(heights) == 2:
-            print(f"Elevation difference at timeout: {abs(heights['luke'] - heights['tavion']):.2f} units")
+            print(f"Elevation difference at timeout: {abs(heights['luke'] - heights[opponent]):.2f} units")
 
 
 def report_attack_playback(trace):
@@ -158,6 +158,8 @@ def report_attack_playback(trace):
     butterfly_samples = 0
     spin_samples = 0
     flip_samples = 0
+    wall_legs = {}
+    wall_spin_samples = 0
     # PM_SpinningSaberAnim's transitions on all styles, plus the fast-style set.
     spins = {"BR__L", "BR_BL", "_R_BL", "_L_BR", "BL_BR", "BL__R"}
     fast_spins = {"_R__L", "TR_BL", "BR_TL", "TL_BR", "_L__R", "BL_TR"}
@@ -165,10 +167,13 @@ def report_attack_playback(trace):
         damage = re.match(r"JKX_DUELIST_HIT \S+ \S+ (-?\d+) ", line)
         if damage and int(damage[1]) <= 0:
             break
+        wall = re.match(r"DUEL_WALL t=(\d+) actor=(\w+) clip=(\w+) legsOnly=1 ", line)
+        if wall:
+            wall_legs[wall[2]] = (previous_bind.get(wall[2]), wall[3])
         evasion = re.match(r"DUEL_EVASION t=(\d+) actor=(\S+) legs=(\w+) until=(\d+) torso=(\w+) move=(\d+)", line)
         if evasion:
             now, actor, legs, until, torso, move = evasion.groups()
-            if not re.fullmatch(r"BOTH_[AS][1-5]_[A-Z_]+", torso) or int(until) <= int(now):
+            if not re.fullmatch(r"BOTH_(?:A[1-5]_[A-Z_]+|S[1-5]_S1[A-Z_]+)", torso) or int(until) <= int(now):
                 raise RuntimeError(f"Leg-only evasion has no active saber cut or windup: {line}")
             leg_evasions[actor] = (int(now), int(until), torso, legs, int(move))
         replacement = re.match(r"SABER_REPLACE actor=(\S+) .*? end=(\d+) time=(\d+) event=(\S+)", line)
@@ -191,7 +196,7 @@ def report_attack_playback(trace):
             if event == "jump_attack" and actor in ("tavion", "luke", "desann", "reborn"):
                 if not (re.fullmatch(r"BOTH_[AT][1-5]_[A-Z_]+", prior) and
                         0 <= int(start) - began < 500 and int(start) < deadline and
-                        clip in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1")):
+                        clip in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1", "BOTH_FORCELEAP2_T__B_")):
                     raise RuntimeError(f"{actor} started {clip} outside the jump-attack window of {prior}")
             if re.fullmatch(r"BOTH_[ST][1-5]_\w+", prior) and clip.startswith("BOTH_A") and event == "advance":
                 if actor in leg_evasions:
@@ -214,14 +219,20 @@ def report_attack_playback(trace):
                 if not actual or (int(actual[1]), actual[2], actual[3]) != (move, torso, legs):
                     raise RuntimeError(f"{pose[2]} lost its independent saber/leg pose: {line}")
                 lateral_samples += 1
-        spin = re.search(r"actor=(?:luke|tavion) move=\d+ torso=(BOTH_T([1-5])_([A-Z_]+)) frame=(\d+) "
+        spin = re.search(r"actor=(?:luke|tavion|desann|reborn) move=\d+ torso=(BOTH_T([1-5])_([A-Z_]+)) frame=(\d+) "
                          r"start=-?\d+ end=(-?\d+) legs=(\w+) frame=(\d+)", line) if pose else None
         if spin and int(pose[1]) < int(spin[5]) and (spin[3] in spins or
                 (spin[2] in ("1", "5") and spin[3] in fast_spins)):
-            spin_samples += 1
-            if spin[1] != spin[6] or spin[4] != spin[7]:
+            # Jedi_CheckFlipEvasions explicitly overrides the legs while weaponTime is active.
+            # Match the exact requested wall clip and the same uninterrupted torso binding.
+            wall_override = wall_legs.get(pose[2]) == (previous_bind.get(pose[2]), spin[6])
+            if wall_override:
+                wall_spin_samples += 1
+            elif spin[1] == spin[6] and spin[4] == spin[7]:
+                spin_samples += 1
+            else:
                 raise RuntimeError(f"Full-body saber spin diverged on torso and legs: {line}")
-        if pose and pose[3] in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1"):
+        if pose and pose[3] in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1", "BOTH_FORCELEAP2_T__B_"):
             frames = re.search(r"frame=(\d+) start=-?\d+ end=(-?\d+) legs=(\w+) frame=(\d+)", line)
             if frames and int(pose[1]) < int(frames[2]):
                 flip_samples += 1
@@ -270,9 +281,10 @@ def report_attack_playback(trace):
           f"{interrupted_cuts} replaced early by a logged event, {unclassified_cuts} unclassified")
     print(f"Committed torso samples matching the requested cut before its end or clash: {pose_samples}")
     print(f"Full-body spin samples with matching torso and leg frames: {spin_samples}")
+    print(f"Spin samples with an explicit leg-only wall flip: {wall_spin_samples}")
     print(f"Independent torso and lateral evasion samples: {lateral_samples}")
     print(f"Full-body butterfly samples with matching torso and leg frames: {butterfly_samples}")
-    print(f"Full-body flip attack samples with matching torso and leg frames: {flip_samples}")
+    print(f"Full-body jump attack samples with matching torso and leg frames: {flip_samples}")
     print(f"Windup or transition to cut on the first eligible tick: {chain_boundaries}")
     if unclassified_cuts:
         raise RuntimeError("Unclassified early saber cut replacement")
@@ -292,7 +304,7 @@ def blade_intervals(trace, retail):
         t, actor, move, clip, frame, first = pose.groups()
         if actor == "player1":
             actor = "player"
-        if actor not in ("luke", "tavion", "player"):
+        if actor not in ("luke", "tavion", "desann", "reborn", "player"):
             continue
         prev = samples.get(actor)
         if not re.fullmatch(r"BOTH_A[1-5]_[A-Z_]+", clip):
@@ -370,8 +382,8 @@ def main():
         parser.error("--style requires --from-spawn")
     if args.clip_ffmpeg and not args.spectator:
         parser.error("--clip-ffmpeg requires --spectator")
-    if args.opponent != "tavion" and not args.spectator:
-        parser.error("--opponent requires --spectator")
+    if args.opponent != "tavion" and not (args.spectator or args.battle):
+        parser.error("--opponent requires --spectator or --battle")
     if not args.native_only and not args.openjo:
         parser.error("--openjo is required for a reference run")
     if args.battle:
@@ -392,12 +404,12 @@ def main():
         stem += f"_style{args.style}_skill{args.skill}"
     if args.player_speed:
         stem += "_speed"
-    if args.opponent != "tavion":
-        stem += "_" + args.opponent
     if args.battle:
         stem = "battle_" + args.battle
         if args.trial:
             stem += f"_trial{args.trial}"
+    if args.opponent != "tavion":
+        stem += "_" + args.opponent
     label = f"pit-saber-{stem}"
     reference = ["wait 100", "cg_thirdPerson 1"]
     native = ["devmap jk2/pit", "waitMsec 1600", "pm_thirdPerson 1"]
@@ -445,7 +457,7 @@ def main():
         exchanges = [(None, False, 2)] * 150
     if args.battle:
         exchanges = [(None, False, 60)] * 6
-        native.extend(["testMission player1", "testMission luke", "testMission tavion"])
+        native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
     for i, (movement, attack, frames) in enumerate(exchanges):
         if args.player_speed and i == 2:
@@ -470,7 +482,7 @@ def main():
         if i in capture_indices:
             native.append(f'screenshot "screenshots/{stem}_{i}.png"')
         if args.battle:
-            native.extend(["testMission player1", "testMission luke", "testMission tavion"])
+            native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
     if args.battle:
         reference.append('exec "duel_clock.cfg"')
         native.append('exec "configs/duel_clock.cfg"')
@@ -506,7 +518,7 @@ def main():
                     override = destination
                     shutil.copyfileobj(src, dst)
             with reference_log.open("wb") as log, battle_clock(
-                    args.battle, cfg, reference_log, "wait 60", re.compile(r"DUEL_DEATH .*actor=(?:luke|tavion)\b", re.I),
+                    args.battle, cfg, reference_log, "wait 60", re.compile(rf"DUEL_DEATH .*actor=(?:luke|{args.opponent})\b", re.I),
                     args.battle_limit):
                 subprocess.run([str(args.openjo.resolve()), *settings, "+devmap", "pit", "+exec", cfg.name],
                                cwd=home, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
@@ -516,7 +528,7 @@ def main():
                 override.unlink()
         if args.openjo_trace_module:
             trace = reference_log.read_text(encoding="utf-8", errors="replace")
-            for actor in (("luke", "tavion") if args.spectator else ("tavion",)):
+            for actor in (("luke", args.opponent) if args.spectator else (args.opponent,)):
                 ticks = re.findall(rf"DUEL_TICK t=(\d+) actor={actor} .*?legs=(\w+)", trace, re.I)
                 if not ticks:
                     raise RuntimeError(f"Missing instrumented OpenJK2 combat ticks for {actor}")
@@ -540,14 +552,14 @@ def main():
     engine_log = profile / "jkx/logs" / f"{label}.log"
     engine_log.unlink(missing_ok=True)
     with battle_clock(args.battle, native_cfg, engine_log,
-                      "waitMsec 1000\ntestMission player1\ntestMission luke\ntestMission tavion",
-                      re.compile(r"testMission: name=(?:luke|tavion) health=(?:0\b|-\d+)"), args.battle_limit):
+                      f"waitMsec 1000\ntestMission player1\ntestMission luke\ntestMission {args.opponent}",
+                      re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"), args.battle_limit):
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                      profile, root / ".tmp/jkx/runtime-cache", label,
                      ["+set", "g_skill", str(args.skill), "+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "com_skipLoadingContinue", "1",
                       "+set", "com_loadingContinueAutoAdvance", "1", "+set", "r_mode", "-1",
                       "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                      "+exec", f"configs/{cfg.name}"], 150 + (args.battle_limit * 3 if args.battle else 0))
+                      "+exec", f"configs/{cfg.name}"], 150 + (args.battle_limit * 3 if args.battle else 0), visible=True)
     if re.search(r"(?m)^(?:FATAL|ERROR):", log):
         raise RuntimeError(f"Engine error in {engine_log}")
     if "EXCHANGE_DONE" not in log or any(not p.is_file() for p in native_files + ([] if args.native_only else reference_files)):
@@ -574,15 +586,15 @@ def main():
         native_trace = engine_log.read_text(encoding="utf-8", errors="replace")
         if args.spectator:
             report_attack_playback(native_trace)
-            report_jedi_decisions(native_trace)
+            report_jedi_decisions(native_trace, args.opponent)
         if args.openjo_trace_module and not args.native_only:
             report_matched_blades(reference_log.read_text(errors="replace"), native_trace)
     if args.battle:
-        if any(f"testMission: name={actor} health=" not in log for actor in ("luke", "tavion")):
+        if any(f"testMission: name={actor} health=" not in log for actor in ("luke", args.opponent)):
             raise RuntimeError("Both duelists must be present for a full battle")
         if "DUEL_FINISHED_" not in log:
             raise RuntimeError("Battle observation stopped before its terminal condition")
-        defeat = re.search(r"testMission: name=(luke|tavion) health=(0\b|-\d+)", log)
+        defeat = re.search(rf"testMission: name=(luke|{args.opponent}) health=(0\b|-\d+)", log)
         print(f"JKX defeated actor: {defeat[1]}" if defeat else "JKX observation limit reached with no recorded death")
     else:
         print(f"Completed {len(exchanges)} input intervals.")

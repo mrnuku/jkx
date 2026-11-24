@@ -106,6 +106,25 @@ static bool CheckButterfly( ) {
 	return clip && std::strcmp( clip, "BOTH_BUTTERFLY_LEFT" ) == 0 && draws.count == 3 && draws.valid;
 }
 
+static bool CheckStrongJump( ) {
+	IdleDraws draws = { { 1, 0, 0 }, { 2, 2, 2 }, 0, true };
+	if ( !jk2::JediStrongJump( draws, 3, false, true, true, true, true, 2, false, jk2::RANK_LT ) ||
+		 jk2::JediStrongJump( draws, 3, true, true, true, false, true, 2, false, jk2::RANK_LT ) ||
+		 jk2::JediStrongJump( draws, 2, true, true, true, true, true, 2, false, jk2::RANK_LT ) ||
+		 jk2::JediStrongJump( draws, 3, false, false, true, true, false, 2, false, jk2::RANK_LT ) ||
+		 jk2::JediStrongJump( draws, 3, false, false, false, true, true, 2, false, jk2::RANK_LT ) ||
+		 jk2::JediStrongJump( draws, 3, false, false, true, true, true, 1, false, jk2::RANK_LT ) ||
+		 jk2::JediStrongJump( draws, 3, false, false, true, true, true, 2, true, jk2::RANK_LT ) ||
+		 jk2::JediStrongJump( draws, 3, false, false, true, true, true, 2, false, jk2::RANK_LT_JG ) ||
+		 draws.count != 0 ) {
+		return false;
+	}
+	return !jk2::JediStrongJump( draws, 4, true, true, true, true, true, 2, false, jk2::RANK_LT ) &&
+		   jk2::JediStrongJump( draws, 4, true, true, true, true, true, 2, false, jk2::RANK_LT ) &&
+		   jk2::JediStrongJump( draws, 2, true, false, true, false, true, 2, false, jk2::RANK_CREWMAN ) &&
+		   draws.count == 3 && draws.valid;
+}
+
 static bool CheckFlipTargets( ) {
 	return jk2::JediFlipTarget( 5, jk2::RANK_LT, 2, 99, 0.31f ) &&
 		   jk2::JediFlipTarget( 2, jk2::RANK_CREWMAN, 3, 45, 1 ) &&
@@ -234,7 +253,7 @@ int main( ) {
 	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
 							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
 							   CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) &&
-							   CheckButterfly( ) && CheckWallFlip( );
+							   CheckButterfly( ) && CheckWallFlip( ) && CheckStrongJump( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&

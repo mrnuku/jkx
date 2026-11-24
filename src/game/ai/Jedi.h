@@ -75,7 +75,9 @@ private:
 					 jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	void SetDefenseTimers( jk2::jediDefense_t defense );
 	bool CanFlipOver( idEntity &target, const idVec3 &forward ) const;
-	bool JumpTrajectoryClear( const idVec3 &launch, bool allowOpponent, const char *&reason );
+	bool JumpTrajectoryClear( const idVec3 &launch, bool allowOpponent, const char *&reason,
+							  float gravityScale = 1.0f );
+	bool CanStrongJump( bool midCut, bool advance );
 	bool TryForcePower( );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );
