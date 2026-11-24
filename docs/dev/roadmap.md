@@ -10986,6 +10986,8 @@ JKX-05 Classic HUD. The converter publishes local Outcast HUD images and the JKX
 
 The Classic HUD uses the shared retail static5 scrolling layer on both dials, with static8 and static9 as their respective fixed layers.
 
+JKX-05 shield impacts. The personal shield draws two joint-relative impact ripples for up to 500 ms using colors sampled from the retail shield image. Kejim Post diagnostic hits cover the shoulder, chest and overlapping hits. A fresh Pit duel captured Tavion striking Kyle at the head and the shield wave passing his thighs and boots.
+
 JKX-05 reticle appearance. Use the nine installed Outcast crosshair textures with linear filtering and full source alpha at the projected hit point.
 
 JKX-05 Classic datapad. A windowed Kejim Post check at 1920×1080 covered opening the mission page, switching through all four pages with a granted inventory, browsing Force powers and closing the datapad. The equipped Bryar and its ammunition were preserved. Muted OpenJK2 captures on Kejim Post supplied a reference for all four pages. Eight-frame captures confirmed moving static behind the icons on Weapons, Inventory and Force, using the retail gold, green and blue textures. The Classic datapad now shares the gameplay gauges, places them behind the retail frame, stretches the interface across the viewport, and draws the equipment selection strips and metal navigation arrows. Clearance-symbol presentation and localized layouts remain to be checked in play.

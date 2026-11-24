@@ -2671,6 +2671,7 @@ Release any resources used by the player.
 ==============
 */
 idPlayer::~idPlayer() {
+	playerView.FreeShieldShell( );
 	playerView.FreeGogglesLight( );
 	FreeJK2ForceLightning( );
 	FreeVRBody();
@@ -3785,7 +3786,7 @@ void idPlayer::RestorePersistantInfo( void ) {
 	// Authored JK2 startup grants any initial armor. Carried armor comes from the native inventory.
 	if ( !gameLocal.isMultiplayer && gameLocal.world != NULL && persistent.FindKey( "armor" ) == NULL &&
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
-		spawnArgs.SetInt( "armor", 0 );
+		spawnArgs.SetInt( "armor", spawnArgs.GetInt( "start_armor" ) );
 	}
 	inventory.RestoreInventory( this, spawnArgs );
 	if ( IsJK2ForceWorld( ) && gameLocal.FindEntityDef( "weapon_baton", false ) != NULL ) {
@@ -13459,7 +13460,12 @@ inflictor, attacker, dir, and point can be NULL for environmental effects
 */
 void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir,
 					   const char *damageDefName, const float damageScale, int location ) {
- 	idVec3		kick;
+	DamageAtContact( inflictor, attacker, dir, damageDefName, damageScale, location, NULL );
+}
+
+void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+								float damageScale, int location, const idVec3 *contact ) {
+	idVec3		kick;
  	int			damage;
  	int			armorSave;
  	int			knockback;
@@ -13605,6 +13611,30 @@ void idPlayer::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 
 	// give feedback on the player view and audibly when armor is helping
 	inventory.armor -= armorSave;
+	if ( armorSave > 0 && IsJK2ForceWorld( ) ) {
+		idVec3 point;
+		idMat3 jointAxis;
+		if ( contact != NULL ) {
+			point = *contact;
+		} else if ( inflictor->IsType( idProjectile::Type ) && damageDef->dict.GetFloat( "radius" ) == 0.0f ) {
+			// Direct projectiles move to their collision endpoint before dealing damage.
+			point = inflictor->GetPhysics( )->GetOrigin( );
+		} else if ( location < 0 || location >= animator.NumJoints( ) ||
+					!GetJointWorldTransform( static_cast<jointHandle_t>( location ), gameLocal.time, point,
+											 jointAxis ) ) {
+			const idBounds &bounds = physicsObj.GetAbsBounds( );
+			point				   = bounds.GetCenter( );
+			idVec3 incoming		   = dir;
+			if ( incoming.Normalize( ) > 0.0f ) {
+				const idVec3 outside = point - incoming * ( ( bounds[ 1 ] - bounds[ 0 ] ).Length( ) + 1.0f );
+				float		 distance;
+				if ( bounds.RayIntersection( outside, incoming, distance ) ) {
+					point = outside + incoming * distance;
+				}
+			}
+		}
+		playerView.AddShieldHit( point, location );
+	}
 
 	if ( g_debugDamage.GetInteger() ) {
 		gameLocal.Printf( "client:%i health:%i damage:%i armor:%i attacker:%s inflictor:%s def:%s\n", entityNumber,
