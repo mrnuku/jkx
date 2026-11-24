@@ -933,7 +933,7 @@ public:
 	rvViewWeapon*			GetWeaponViewModel	( void ) const;
 	idAnimatedEntity*		GetWeaponWorldModel ( void ) const;
 	bool TrySaberGuard( const idVec3 &incoming, idVec3 &outgoing );
-	bool TrySaberMeleeParry( idActor &attacker );
+	bool TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const idVec3 &contact );
 	void StartUsePose( );
 	bool StartSaberAttackPose( int animation, int blendMsec = 0, bool fullBody = false, int previousAttack = 0 );
 	void StopSaberAttackPose( int animation );

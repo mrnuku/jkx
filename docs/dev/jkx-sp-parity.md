@@ -544,6 +544,17 @@ standard and alternate rocket shots hit the test door.
 
 ## Pit and Tavion
 
+While testing Pit re-engagement, Tavion held a clear line of sight to Kyle with her saber phase ready and her torso playing looping idle. The SDK action remained active past the recorded recovery end and prevented both pursuit and new swings. Mobile saber moves now use their own phase end time for the native torso action and start playback through the actor animation API. The SDK still handles action cleanup and interruptions.
+
+Duelists now try to retreat when predicted separation is at least 16 units inside saber reach. They can also choose a lateral step and back off at lower aggression after exchanges. This adapts Outcast's Jedi_CombatDistance, Jedi_Strafe and saber event rules to short native navigation goals. In the staged Pit exchange, Tavion played BOTH_WALKBACK1 at game times 9104 and 10480, then returned to a style-five attack recovery at 11344. Both combatants dealt damage. These samples verify retreat and renewed attacks. They do not establish retail decision frequencies.
+
+Kyle's melee sweep against a living saber NPC now confirms the posed mesh and uses the nearest skeletal joint to approximate Outcast's per-location damage cap. The November 24 Pit strong-style test traced a hit on Tavion's left upper arm (joint 43) for 19 damage; the previous movement-hull path could award 100. The native game still applies one hit per victim per swing instead of accumulating Ghoul2 entry/exit distances. Retail NPC_Begin also scales Tavion's NPC-defined 300 base health on medium and hard; the current export still grants 300.
+
+November 24 melee checks used a fresh Pit with zero starting armor. In a 1080p background JKX run Kyle approached, strafed, attacked, backed away and guarded. Repeating the same input sequence with strong style produced four broken-guard reactions and one Kyle parry. Kyle landed two 100-point strikes and lighter contacts. Tavion went from 300 health to 85 and landed two hits. With medium style Tavion parried Kyle and survived with 117 health after defeating him. Her opening style-five cut advanced about 54 units from windup through recovery. These are individual exchanges, not a balance target. The native geometry fixture checks the crossing point, separated segments, parallel blades and a collapsed blade.
+
+The muted OpenJK2 Pit reference confirmed Tavion attacking and moving opposite a saber-equipped Kyle. Decision and reaction rules were traced separately in retail `AI_Jedi.cpp` (enemy prediction, attack choice and evasions), `bg_panimate.cpp` (animation power and reactions) and `wp_saber.cpp` (contact ordering and broken parries). Full lock contests, angle-dependent deflection into a new attack, simultaneous offensive clashes, full evasion selection and motion-dependent damage remain open. The input runs do not establish human timing or retail outcome frequencies.
+
+
 The retail `maps/pit.bsp` has one NPC, `NPC_Tavion` (source entity 5).
 JKX keeps Tavion's authored spawn and converts her retail model, skin, and
 saber attachment. The shared humanoid export contains all 989 authored clips.

@@ -11,6 +11,7 @@ public:
 	void Think( ) override;
 	void CleanupWeapon( ) override;
 	bool GuardBolt( ) override;
+	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	bool ToggleSaber( ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
@@ -25,7 +26,7 @@ private:
 	void UpdateThrow( );
 	void ClearThrow( );
 	void ReturnThrow( );
-	bool ThrowContact( const trace_t &trace, const idVec3 &direction );
+	bool ThrowContact( const trace_t &trace, const idVec3 &start, const idVec3 &direction );
 	idVec3 ThrowTarget( int rank ) const;
 	bool PresentFirstPersonHilt( idVec3 &base, idMat3 &socket );
 	void ClearFirstPersonHilt( );

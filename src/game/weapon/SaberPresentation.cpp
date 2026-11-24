@@ -27,12 +27,40 @@ void jkxSaberPresentation::Clear( ) {
 	jkx::ClearSaberBlade( bladeHandles );
 }
 
-void jkxSaberPresentation::Present( idActor &actor, const idVec3 &base, const idVec3 &tip, const idVec3 &tint,
+void jkxSaberPresentation::Present( idActor &actor, const idVec3 &base, const idVec3 &worldTip, const idVec3 &tint,
 									float extension, int viewID, const renderView_t *view, bool showTip,
 									bool trailActive, bool extras ) {
 	const idMaterial *gradient = declManager->FindMaterial( "jkx/saber/blade_gradient", false );
+	idVec3			  tip	   = worldTip;
 	if ( actor.IsHidden( ) || actor.health <= 0 || gradient == NULL || gradient->TestMaterialFlag( MF_DEFAULTED ) ||
 		 extension <= 0.0f || ( tip - base ).LengthSqr( ) < 0.0001f ) {
+		Clear( );
+		return;
+	}
+	// Use the posed mesh for the visible endpoint. A movement hull would stop the
+	// blade in empty space around the shoulders or between the legs.
+	idBounds bounds( base );
+	bounds.AddPoint( worldTip );
+	idEntity *nearby[ MAX_GENTITIES ];
+	const int count = gameLocal.EntitiesTouchingBounds(
+		&actor, bounds, CONTENTS_BODY | CONTENTS_CORPSE | CONTENTS_RENDERMODEL, nearby, MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *target = nearby[ i ];
+		if ( target == &actor || !target->IsType( idActor::Type ) || target->IsHidden( ) ||
+			 target->GetModelDefHandle( ) < 0 ) {
+			continue;
+		}
+		modelTrace_t hit;
+		if ( gameRenderWorld->ModelTrace( hit, target->GetModelDefHandle( ), base, tip, 0.0f ) ) {
+			tip		= hit.point;
+			showTip = false;
+			if ( g_debugDamageDetails.GetBool( ) ) {
+				gameLocal.Printf( "Saber blade contact %s -> %s: %.2f of %.2f units\n", actor.GetName( ),
+								  target->GetName( ), ( tip - base ).Length( ), ( worldTip - base ).Length( ) );
+			}
+		}
+	}
+	if ( ( tip - base ).LengthSqr( ) < 0.0001f ) {
 		Clear( );
 		return;
 	}

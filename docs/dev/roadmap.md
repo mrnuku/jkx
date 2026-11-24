@@ -10986,6 +10986,8 @@ JKX-05 Classic HUD. The converter publishes local Outcast HUD images and the JKX
 
 The Classic HUD uses the shared retail static5 scrolling layer on both dials, with static8 and static9 as their respective fixed layers.
 
+JKX-05 saber defense and Tavion. Held swings now test nearby defending blades before resolving body damage. Clash effects and the five directional parries use the point on the attack segment. Strong style can break ordinary guards. Tavion keeps her style-five clips and can parry during windup, counter a normal parry, or use a butterfly against a low blade. Ordinary cuts use the native torso action with independent movement. Strike decisions use Outcast’s 300 ms prediction and saber reach. Ordinary ranged Force choices for Tavion are evaluated outside melee range; matching Kyle’s Force Speed has its own decision. See the Pit evidence for the measured exchanges and open differences.
+
 JKX-05 shield impacts. The personal shield draws two joint-relative impact ripples for up to 500 ms using colors sampled from the retail shield image. Kejim Post diagnostic hits cover the shoulder, chest and overlapping hits. A fresh Pit duel captured Tavion striking Kyle at the head and the shield wave passing his thighs and boots.
 
 JKX-05 reticle appearance. Use the nine installed Outcast crosshair textures with linear filtering and full source alpha at the projected hit point.

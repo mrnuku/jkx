@@ -112,6 +112,14 @@ bool jkxWeaponSaber::ToggleSaber( ) {
 	return true;
 }
 
+bool jkxWeaponSaber::InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing ) {
+	idVec3	base;
+	idVec3	tip;
+	trace_t solid;
+	return flight == FLIGHT_HELD && TraceBlade( base, tip, solid ) &&
+		   jkx::SaberIntercepts( start, contact, base, tip, jkx::SaberContactTolerance( ), &crossing );
+}
+
 bool jkxWeaponSaber::GuardBolt( ) {
 	if ( flight != FLIGHT_HELD || owner == NULL || !owner->spawnArgs.GetBool( "saber_active", "1" ) ||
 		 !handMountReady || !IsReady( ) || IsHidden( ) || wfl.disabled || wsfl.lowerWeapon ||
@@ -251,7 +259,7 @@ idVec3 jkxWeaponSaber::ThrowTarget( int rank ) const {
 	return goal;
 }
 
-bool jkxWeaponSaber::ThrowContact( const trace_t &trace, const idVec3 &direction ) {
+bool jkxWeaponSaber::ThrowContact( const trace_t &trace, const idVec3 &start, const idVec3 &direction ) {
 	idEntity *target = gameLocal.GetTraceEntity( trace );
 	if ( target == NULL || target == owner || !target->fl.takedamage ) {
 		return false;
@@ -261,11 +269,13 @@ bool jkxWeaponSaber::ThrowContact( const trace_t &trace, const idVec3 &direction
 		return false;
 	}
 	target->spawnArgs.SetInt( key, gameLocal.time + 300 );
-	const bool blocked = target->IsType( idAI::Type ) && static_cast<idAI *>( target )->TrySaberMeleeParry( *owner );
+	const bool blocked = jkx::TryBladeParry( *target, *owner, start, trace.endpos );
 	if ( !blocked ) {
 		target->Damage( owner, owner, direction, "damage_saber_2", 1.0f, INVALID_JOINT );
 	}
-	jkx::PlaySaberEntitySparks( trace, *target, direction );
+	if ( !blocked ) {
+		jkx::PlaySaberEntitySparks( trace, *target, direction );
+	}
 	StartSound( blocked ? "snd_block" : "snd_hit", SND_CHANNEL_WEAPON, 0, false, NULL );
 	if ( developer.GetBool( ) ) {
 		gameLocal.Printf( "JKX_PLAYER_SABER_THROW_HIT %s blocked=%d health=%d\n", target->GetName( ), int( blocked ),
@@ -277,7 +287,7 @@ bool jkxWeaponSaber::ThrowContact( const trace_t &trace, const idVec3 &direction
 bool jkxWeaponSaber::flightSweep_t::operator( )( const idVec3 &base, const idVec3 &tip ) const {
 	trace_t contact;
 	gameLocal.TracePoint( weapon.owner, contact, base, tip, MASK_SHOT_RENDERMODEL | CONTENTS_BODY, weapon.owner );
-	if ( contact.fraction < 1.0f && weapon.ThrowContact( contact, ( tip - base ).ToNormal( ) ) ) {
+	if ( contact.fraction < 1.0f && weapon.ThrowContact( contact, base, ( tip - base ).ToNormal( ) ) ) {
 		weapon.ReturnThrow( );
 	}
 	return true;
@@ -338,9 +348,10 @@ void jkxWeaponSaber::UpdateThrow( ) {
 	gameLocal.TraceBounds( owner, trace, position, position + direction * Min( distance, step ),
 						   idBounds( vec3_origin ).Expand( 3.0f ), returning ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX,
 						   owner );
+	const idVec3 sweepStart = position;
 	position = trace.endpos;
 	if ( trace.fraction < 1.0f ) {
-		ThrowContact( trace, direction );
+		ThrowContact( trace, sweepStart, direction );
 		ReturnThrow( );
 		if ( trace.c.normal.LengthSqr( ) > 0.5f ) {
 			position += trace.c.normal * CM_CLIP_EPSILON;
@@ -853,7 +864,7 @@ stateResult_t jkxWeaponSaber::State_Fire( const stateParms_t &parms ) {
 		return SRESULT_DONE;
 	}
 	const idVec3 tip = origin - axis[ 0 ] * jkx::SABER_BLADE_LENGTH;
-	swing.Sample( *owner, rank, origin, tip, damage, 1.0f, true );
+	swing.Sample( *owner, rank, origin, tip, damage, 1.0f, true, 1 );
 	if ( !swing.IsActive( ) ) {
 		StopSwing( );
 		SetState( "Idle", 0 );
@@ -1005,7 +1016,8 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 				trace_t solid;
 				if ( TraceBlade( base, tip, solid ) && ( tip - base ).LengthSqr( ) > 0.01f ) {
 					const float scale = phase == PHASE_STRIKE || phase == PHASE_SPECIAL ? 1.0f : 0.05f;
-					swing.Sample( *owner, rank, base, tip, jkx::SaberStyleDamageDef( moveStyle ), scale, false );
+					swing.Sample( *owner, rank, base, tip, jkx::SaberStyleDamageDef( moveStyle ), scale, false,
+								  phase == PHASE_SPECIAL ? 3 : moveStyle );
 				}
 			}
 			return SRESULT_WAIT;

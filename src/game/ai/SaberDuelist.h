@@ -4,13 +4,14 @@
 class jkxSaberDuelist : public idAI {
 public:
 	CLASS_PROTOTYPE( jkxSaberDuelist );
+	CLASS_STATES_PROTOTYPE( jkxSaberDuelist );
 
 	~jkxSaberDuelist( ) override;
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	void Think( ) override;
-	bool TrySaberMeleeParry( idActor &attacker ) override;
+	bool TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const idVec3 &contact ) override;
 	bool TrySaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
 							idVec3 &outgoing ) override;
 
@@ -58,7 +59,7 @@ private:
 	};
 
 	static const forceMove_t forceMoves[ FORCE_POWER_COUNT ];
-	bool StartPhase( phase_t phase, const char *clip, bool loop = false );
+	bool StartPhase( phase_t phase, const char *clip, bool loop = false, bool mobile = false );
 	void TryForcePower( );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );
@@ -68,7 +69,11 @@ private:
 	void ClearThrownSaber( );
 	void PresentBlade( const idVec3 &base, const trace_t &solid );
 	bool StartMove( phase_t phase, const char *pattern );
+	float EnemyDistance( const idEntity &target ) const;
 	bool CanStrike( const idEntity &target ) const;
+	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
+	void AdjustAggression( int change );
+	bool TryFootwork( idEntity &target );
 	void TryAttack( );
 	void TryJumpChase( );
 	void UpdatePhase( );

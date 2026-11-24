@@ -13,6 +13,42 @@ constexpr int  SABER_PARRY_MSEC	  = 300;
 constexpr int  SABER_STAGGER_MSEC = 250;
 constexpr char SABER_PARRY_ANIM[] = "BOTH_P1_S1_T_";
 
+inline float SaberClampFraction( float value ) {
+	if ( value < 0.0f ) {
+		return 0.0f;
+	}
+	return value > 1.0f ? 1.0f : value;
+}
+
+template<class Vector>
+bool SaberIntercepts( const Vector &start, const Vector &bodyHit, const Vector &guard, const Vector &guardTip,
+					  float tolerance, Vector *crossing = nullptr ) {
+	const Vector attack = bodyHit - start;
+	const Vector blade	= guardTip - guard;
+	const Vector offset = start - guard;
+	const float	 a		= attack.LengthSqr( );
+	const float	 b		= attack * blade;
+	const float	 c		= blade.LengthSqr( );
+	if ( c < 0.25f ) {
+		return false;
+	}
+	const float d			= attack * offset;
+	const float e			= blade * offset;
+	const float determinant = a * c - b * b;
+	float		s = determinant > 0.000001f * a * c ? SaberClampFraction( ( b * e - c * d ) / determinant ) : 0.0f;
+	const float t = SaberClampFraction( ( b * s + e ) / c );
+	if ( a > 0.0f ) {
+		s = SaberClampFraction( ( b * t - d ) / a );
+	}
+	if ( ( offset + attack * s - blade * t ).LengthSqr( ) > tolerance * tolerance ) {
+		return false;
+	}
+	if ( crossing != nullptr ) {
+		*crossing = start + attack * s;
+	}
+	return true;
+}
+
 inline bool SaberOffenseSupported( int rank ) {
 	return rank >= 1 && rank <= 3;
 }

@@ -21,6 +21,10 @@ struct vector_t {
 	float LengthSqr( ) const {
 		return x * x + y * y;
 	}
+
+	float operator*( const vector_t &other ) const {
+		return x * other.x + y * other.y;
+	}
 };
 
 struct tracer_t {
@@ -74,6 +78,14 @@ int main( ) {
 	const vector_t oldTip  = { 0.0f, 40.0f };
 	const vector_t base	   = { 12.0f, 0.0f };
 	const vector_t tip	   = { 12.0f, 40.0f };
+	vector_t	   crossing;
+	if ( !SaberIntercepts( oldBase, base, vector_t{ 6, -5 }, vector_t{ 6, 5 }, 1, &crossing ) || crossing.x != 6.0f ||
+		 crossing.y != 0.0f || SaberIntercepts( oldBase, base, vector_t{ 14, -5 }, vector_t{ 14, 5 }, 1 ) ||
+		 !SaberIntercepts( oldBase, base, vector_t{ 18, 1 }, vector_t{ 9, 1 }, 1 ) ||
+		 SaberIntercepts( oldBase, base, vector_t{ 9, 2 }, vector_t{ 18, 2 }, 1 ) ||
+		 SaberIntercepts( oldBase, base, oldBase, oldBase, 10 ) ) {
+		return 9;
+	}
 	tracer_t	   trace;
 	jkx::TraceSaberSweep( base, tip, oldBase, oldTip, true, trace );
 	if ( trace.rays != 12 || trace.firstBase != 1.0f || trace.lastTip != 12.0f ) {
