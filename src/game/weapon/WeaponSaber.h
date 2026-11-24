@@ -45,7 +45,8 @@ private:
 	void PresentContact( const idVec3 &base, const idVec3 &tip, const trace_t &trace, bool striking );
 	const char *SelectSpecial( int style, idVec3 &velocity ) const;
 	bool StartSpecial( const char *clip, const idVec3 &velocity, int rank );
-	bool StartMove( const char *clip, int blendMsec, bool fullBody );
+	bool StartMove( jkx::saberMoveName_t			move,
+					jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	stateResult_t AdvancePlayerAttack( );
 
 
@@ -89,6 +90,5 @@ private:
 	int					 travelDuration		= 1;
 	float				 travelLength		= 0.0f;
 	bool				   bladeExtending		 = false;
-	int					 moveStyle			= 2;
-	bool				 attackFullBody		= false;
+	int					   moveStyle			 = 2;
 };

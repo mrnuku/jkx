@@ -18,11 +18,52 @@ public:
 	void TracePose( idActor &actor, const idVec3 &base, const idVec3 &tip ) const;
 	static phase_t Phase( jkx::saberMoveName_t move );
 	static jkx::saberMoveName_t Special( const char *clip );
-	jkx::saberMoveName_t Successor( bool chain, jkx::saberQuadrant_t next, int style ) const;
-	jkx::saberMoveName_t current	= jkx::LS_READY;
-	int					 chainCount = 0;
-	int BindPose( jkx::saberMoveName_t move, int style, idAnimator &animator, bool civilian = false );
-	void SetMove( jkx::saberMoveName_t move );
+	jkx::saberMoveName_t Successor( bool chain, jkx::saberQuadrant_t next, int style,
+									jkx::saberMoveName_t intent = jkx::LS_NONE, bool npc = false ) const;
+
+	jkx::saberMoveName_t Current( ) const {
+		return current;
+	}
+
+	void Reset( );
+
+	enum event_t {
+		ADVANCE,
+		BLADE_CONTACT,
+		BOLT_CONTACT,
+		JUMP_ATTACK,
+		PREDICTED_GUARD
+	};
+
+	int StartTime( ) const {
+		return startTime;
+	}
+
+	int EndTime( ) const {
+		return endTime;
+	}
+
+	bool Committed( ) const;
+
+	jkx::saberBlocking_t Blocking( ) const {
+		return jkx::saberMoveData[ current ].blocking;
+	}
+
+	template<class Binding>
+	bool Play( idActor &actor, jkx::saberMoveName_t move, int style, bool stationary, bool civilian, event_t event,
+			   const Binding &bind ) {
+		if ( !MayStart( move, event ) ) {
+			return false;
+		}
+		const idStr clip = Clip( move, style );
+		const bool	both = stationary || FullBody( move, style );
+		const int	anim = actor.GetAnimator( )->GetAnim( clip );
+		if ( anim == 0 || !bind( anim, jkx::saberMoveData[ move ].blendTime, both ) ) {
+			return false;
+		}
+		BindPose( actor, move, style, civilian, both, event );
+		return true;
+	}
 	void Save( idSaveGame *out ) const;
 	void Restore( idRestoreGame *in );
 	static jkx::saberMoveName_t Cut( jkx::saberQuadrant_t start );
@@ -35,4 +76,13 @@ public:
 	static jkx::saberMoveName_t Defense( const char *clip, bool broken, bool missile );
 	jkx::saberMoveName_t Bounce( ) const;
 	static bool FullBody( jkx::saberMoveName_t move, int style );
+
+private:
+	void SetMove( jkx::saberMoveName_t move );
+	jkx::saberMoveName_t current	= jkx::LS_READY;
+	int					 chainCount = 0;
+	int					 startTime	= 0;
+	int					 endTime	= 0;
+	bool MayStart( jkx::saberMoveName_t move, event_t event ) const;
+	void BindPose( idActor &actor, jkx::saberMoveName_t move, int style, bool civilian, bool both, event_t event );
 };
