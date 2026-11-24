@@ -709,14 +709,8 @@ bool jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, con
 		return false;
 	}
 	const idVec3 offset = contact.endpos - GetPhysics( )->GetAbsBounds( ).GetCenter( );
-	const float	 side	= offset * viewAxis[ 1 ];
-	const char	*clip	= "BOTH_P1_S1_T_";
-	if ( offset.z < 0.0f ) {
-		clip = side >= 0.0f ? "BOTH_P1_S1_BL" : "BOTH_P1_S1_BR";
-	} else if ( idMath::Fabs( side ) > 4.0f ) {
-		clip = side >= 0.0f ? "BOTH_P1_S1_TL" : "BOTH_P1_S1_TR";
-	}
-	if ( !StartPhase( RECOVER, clip, false, false, saberMoves.Defense( clip, false, true ) ) ) {
+	const jkx::saberMoveName_t reflect = saberMoves.Reflect( offset, viewAxis[ 1 ] );
+	if ( !StartPhase( RECOVER, saberMoves.Clip( reflect, attackStyle ), false, false, reflect ) ) {
 		return false;
 	}
 	idEntity	*target = GetEnemy( );

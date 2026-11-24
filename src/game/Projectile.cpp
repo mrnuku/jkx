@@ -10,6 +10,7 @@
 #include "ai/AI_Manager.h"
 #include "Projectile.h"
 #include "BoltProjectile.h"
+#include "weapon/WeaponSaber.h"
 #include "spawner.h"
 
 // Render Raven-style axial bolt layers on the native projectile trajectory.
@@ -947,7 +948,8 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		idVec3		 outgoing;
 		idClipModel *clipModel = physicsObj.GetClipModel( );
 		if ( clipModel != NULL && speedSquared > 0.0f && speedSquared < idMath::INFINITY &&
-			 ( ( playerSaberGuard && static_cast<idPlayer *>( ent )->TrySaberGuard( dir, outgoing ) ) ||
+			 ( ( playerSaberGuard &&
+				 jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), collision, dir, outgoing ) ) ||
 			   ( ent->IsType( idAI::Type ) &&
 				 static_cast<idAI *>( ent )->TrySaberBoltParry( GetOwner( ), collision, dir, outgoing ) ) ) ) {
 			const idMat3 axis		 = outgoing.ToMat3( );
