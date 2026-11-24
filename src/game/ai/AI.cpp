@@ -3901,28 +3901,29 @@ kickDir is specified in the monster's coordinate system, and gives the direction
 that the view kick and knockback should go
 =====================
 */
-bool idAI::TrySaberMeleeParry( idActor &attacker ) {
+bool idAI::PlaySaberMeleeParry( idActor &attacker, const char *clip, bool broken, bool interruptSwing ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.inCinematic || cinematic ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 || health <= 0 || IsHidden( ) ||
-		 aifl.action || aifl.scripted || team == attacker.team || !spawnArgs.GetBool( "saber_equipped" ) ||
-		 !spawnArgs.GetBool( "saber_active" ) || gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ||
-		 animator.GetAnim( jkx::SABER_PARRY_ANIM ) == 0 ) {
+		 ( aifl.action && !interruptSwing ) || aifl.scripted || team == attacker.team ||
+		 !spawnArgs.GetBool( "saber_equipped" ) || !spawnArgs.GetBool( "saber_active" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) || animator.GetAnim( clip ) == 0 ) {
 		return false;
 	}
 	idVec3 source = attacker.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
 	source.z	  = 0.0f;
-	if ( source.Normalize( ) == 0.0f || !( viewAxis[ 0 ] * source > 0.2f ) ||
-		 !PlayAnimation( jkx::SABER_PARRY_ANIM, true ) ) {
+	if ( source.Normalize( ) == 0.0f || !( viewAxis[ 0 ] * source > 0.2f ) || !PlayAnimation( clip, true ) ) {
 		return false;
 	}
 	// This is a combat reaction, not an authored pose to remain parked in.
 	// Let State_ScriptedStop resume native tactical movement after the parry.
 	aifl.scriptedEndWithIdle = true;
 	StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
-	attacker.spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
+	if ( !broken ) {
+		attacker.spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
+	}
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {
-		gameLocal.Printf( "JKX_SABER_PARRY %s %s %d %d\n", GetName( ), attacker.GetName( ),
-						  gameLocal.time + animator.AnimLength( animator.GetAnim( jkx::SABER_PARRY_ANIM ) ),
+		gameLocal.Printf( "JKX_SABER_%s %s %s %d %d\n", broken ? "GUARD_BREAK" : "PARRY", GetName( ),
+						  attacker.GetName( ), gameLocal.time + animator.AnimLength( animator.GetAnim( clip ) ),
 						  attacker.spawnArgs.GetInt( "saber_stagger_until" ) );
 	}
 	return true;

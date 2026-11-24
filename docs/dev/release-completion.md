@@ -8,9 +8,13 @@ development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX saber duels
+
+Kyle and enemy duelists can take frontal saber hits when their guarding blade leaves an opening. Tavion can advance through an ordinary slash and react to low swings with her evasive leap. Kyle can break a normal guard with strong style. Visible saber blades now end at the surface of a character they touch.
+
 ## JKX shield impacts
 
-In third person, hits absorbed by Kyle’s shields send a short violet-blue ripple across his suit. Rapid hits can produce two overlapping ripples. Kyle starts a fresh Pit duel with 100 shield points. A saber strike that spends shield energy places the ripple where the blade touched him.
+In third person, hits absorbed by Kyle’s shields send a short violet-blue ripple across his suit. Rapid hits can produce two overlapping ripples. A saber strike that spends shield energy places the ripple where the blade touched him.
 
 ## JKX first-person weapons
 

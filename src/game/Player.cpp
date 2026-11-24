@@ -15,6 +15,7 @@
 #include "ai/AI.h"
 #include "ai/AI_Manager.h"
 #include "Weapon.h"
+#include "weapon/WeaponSaber.h"
 #include "Projectile.h"
 #include "vehicle/VehicleStatic.h"
 #include "Moveable.h"
@@ -11446,7 +11447,8 @@ void idPlayer::UpdateAnimState( ) {
 	const int parryUntil = spawnArgs.GetInt( "saber_parry_until" );
 	if ( parryUntil > 0 && gameLocal.time >= parryUntil ) {
 		spawnArgs.Delete( "saber_parry_until" );
-		StopSaberAttackPose( animator.GetAnim( jkx::SABER_PARRY_ANIM ) );
+		StopSaberAttackPose( animator.GetAnim( spawnArgs.GetString( "saber_parry_clip", jkx::SABER_PARRY_ANIM ) ) );
+		spawnArgs.Delete( "saber_parry_clip" );
 	}
 	if ( !IsJK2ForceWorld( ) || !spawnArgs.GetBool( "player_body" ) ) {
 		idActor::UpdateAnimState( );
@@ -13547,12 +13549,6 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 	if ( damageDef->dict.GetBool( "ignore_player" ) ) {
 		return;
 	}
-	if ( IsJK2ForceWorld( ) && attacker != this && inflictor == attacker &&
-		 attacker->IsType( idActor::GetClassType( ) ) && damageDef->dict.GetBool( "saber_melee" ) &&
-		 TrySaberMeleeParry( *static_cast<idActor *>( attacker ) ) ) {
-		return;
-	}
-
 	// Killed() runs synchronously below, so publish the current cause before lethal damage can
 	// enter it. Previously environmental deaths inherited the prior hit and became generic dm0.
 	lastDamageDef = damageDef->Index();
@@ -16439,8 +16435,15 @@ bool idPlayer::TrySaberGuard( const idVec3 &incoming, idVec3 &outgoing ) {
 	return true;
 }
 
-bool idPlayer::TrySaberMeleeParry( idActor &attacker ) {
-	const int			  animation = animator.GetAnim( jkx::SABER_PARRY_ANIM );
+bool idPlayer::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const idVec3 &contact ) {
+	idVec3 crossing;
+	if ( weapon == NULL || !weapon->IsType( jkxWeaponSaber::Type ) ||
+		 !static_cast<jkxWeaponSaber *>( weapon )->InterceptsMelee( start, contact, crossing ) ) {
+		return false;
+	}
+	const bool			  broken = jkx::BreaksOrdinaryGuard( attacker, *this );
+	const char			 *clip = jkx::MeleeParryClip( GetEyePosition( ), -viewAngles.ToMat3( )[ 1 ], crossing, broken );
+	const int			  animation = animator.GetAnim( clip );
 	const idDeclModelDef *model		= animator.ModelDef( );
 	if ( animation == 0 || torsoAnim.Disabled( ) || model == NULL ||
 		 model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) == 0 ) {
@@ -16451,16 +16454,20 @@ bool idPlayer::TrySaberMeleeParry( idActor &attacker ) {
 	if ( !TrySaberGuard( incoming, outgoing ) ) {
 		return false;
 	}
+	jkx::BladeClashEffect( crossing, contact - start );
 	torsoAnim.Disable( );
-	const frameBlend_t topBlock = { 0, 1, 1, 1.0f, 0.0f };
-	animator.SetFrame( ANIMCHANNEL_TORSO, animation, topBlock );
+	animator.PlayAnim( ANIMCHANNEL_TORSO, animation, gameLocal.time, 50 );
+	spawnArgs.Set( "saber_parry_clip", clip );
 	spawnArgs.SetInt( "saber_parry_until", gameLocal.time + jkx::SABER_PARRY_MSEC );
-	attacker.spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
-	if ( cvarSystem->GetCVarBool( "developer" ) ) {
-		gameLocal.Printf( "JKX_SABER_PARRY %s %s %d %d\n", GetName( ), attacker.GetName( ),
-						  spawnArgs.GetInt( "saber_parry_until" ), attacker.spawnArgs.GetInt( "saber_stagger_until" ) );
+	if ( !broken ) {
+		attacker.spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
 	}
-	return true;
+	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_SABER_%s %s %s %d %d\n", broken ? "GUARD_BREAK" : "PARRY", GetName( ),
+						  attacker.GetName( ), spawnArgs.GetInt( "saber_parry_until" ),
+						  attacker.spawnArgs.GetInt( "saber_stagger_until" ) );
+	}
+	return !broken;
 }
 
 bool idPlayer::StartSaberAttackPose( int animation, int blendMsec, bool fullBody, int previousAttack ) {
