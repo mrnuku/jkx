@@ -11006,3 +11006,9 @@ JKX-05 Pit saber qualification now includes three medium-difficulty spectator
 bouts from each of four Luke placements per engine. Track both ledge
 re-engagement cases, spacing, actor-specific movement, and remaining damage
 and lock differences in the [Pit pursuit evidence](jkx-sp-parity.md#pit-pursuit-and-npc-duel-spacing).
+
+JKX-05 held saber moves now use the Outcast move table for player input and
+Jedi decisions. The staged Pit bridge and walkway checks track every early
+ordinary-cut replacement and sample both animation channels. Runtime checks
+cover the seven directional inputs and mid-cut restore. Remaining contact and
+animation comparisons are recorded in the [held saber evidence](jkx-sp-parity.md#held-saber-move-controller-and-pit-playback).

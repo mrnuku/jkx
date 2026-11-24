@@ -86,3 +86,37 @@ index 3a35dbf4..02df2d34 100644
  		//TEMP HACK FOR PLAYER LOOK AT ENEMY CODE
  		//FIXME: move this to a player pain func?
  		if ( targ->s.number == 0 )
+diff --git a/codeJK2/game/wp_saber.cpp b/codeJK2/game/wp_saber.cpp
+--- a/codeJK2/game/wp_saber.cpp
++++ b/codeJK2/game/wp_saber.cpp
+@@ -5157,6 +5157,30 @@
+ 		return;
+ 	}
+ 
++	static cvar_t *poseTrace = gi.cvar( "d_saberBattleLog", "0", CVAR_CHEAT );
++	if ( poseTrace->integer && self->playerModel >= 0 && self->ghoul2.size() > self->playerModel &&
++		self->client->ps.saberActive && !self->client->ps.saberInFlight )
++	{
++		const playerState_t &ps = self->client->ps;
++		const int time = cg.time ? cg.time : level.time;
++		int torsoFirst, torsoLast, legFirst, legLast, flags;
++		float torsoFrame, legFrame, torsoSpeed, legSpeed;
++		if ( gi.G2API_GetBoneAnimIndex( &self->ghoul2[self->playerModel], self->lowerLumbarBone, time,
++				&torsoFrame, &torsoFirst, &torsoLast, &flags, &torsoSpeed, NULL ) &&
++			gi.G2API_GetBoneAnimIndex( &self->ghoul2[self->playerModel], self->rootBone, time,
++				&legFrame, &legFirst, &legLast, &flags, &legSpeed, NULL ) )
++		{
++			vec3_t tip;
++			const renderInfo_t &render = self->client->renderInfo;
++			VectorMA( render.muzzlePoint, ps.saberLength, render.muzzleDir, tip );
++			gi.Printf( "DUEL_POSE t=%d actor=%s move=%d torso=%s frame=%.2f range=%d,%d rate=%.3f legs=%s frame=%.2f range=%d,%d rate=%.3f blend=%d base=%.2f %.2f %.2f tip=%.2f %.2f %.2f\n",
++				level.time, self->s.number == 0 ? "player" : (self->NPC_type ? self->NPC_type : "npc"), ps.saberMove,
++				animTable[ps.torsoAnim].name, torsoFrame, torsoFirst, torsoLast, torsoSpeed,
++				animTable[ps.legsAnim].name, legFrame, legFirst, legLast, legSpeed,
++				saberMoveData[ps.saberMove].blendTime, render.muzzlePoint[0], render.muzzlePoint[1], render.muzzlePoint[2], tip[0], tip[1], tip[2] );
++		}
++	}
++
+ 	// Check if we are throwing it, launch it if needed, update position if needed.
+ 	WP_SaberThrow(self, ucmd);
+ 
