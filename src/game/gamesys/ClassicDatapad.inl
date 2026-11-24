@@ -1,0 +1,195 @@
+// Feed the visible part of the Outcast datapad from the same inventory used by saves.
+static void UpdateMissionPage( idPlayer &player, int first ) {
+	idUserInterface &gui	= *player.objectiveSystem;
+	const int		 active = player.inventory.objectiveNames.Num( );
+	const int		 total	= active + player.inventory.completedObjectives.Num( );
+	first					= idMath::ClampInt( 0, Max( 0, total - 3 ), first );
+	gui.SetStateInt( "mission_first", first );
+	for ( int row = 0; row < 3; ++row ) {
+		const int			   index = first + row;
+		const idObjectiveInfo *entry = NULL;
+		if ( index < active ) {
+			entry = &player.inventory.objectiveNames[ index ];
+		} else if ( index < total ) {
+			entry = &player.inventory.completedObjectives[ index - active ];
+		}
+		gui.SetStateString( va( "mission%d_title", row ), entry ? entry->title.c_str( ) : "" );
+		gui.SetStateString( va( "mission%d_shot", row ), entry && !entry->screenshot.IsEmpty( )
+															 ? Game_RetainedObjectiveShot( entry->screenshot ).c_str( )
+															 : "" );
+		gui.SetStateBool( va( "mission%d_complete", row ), entry && index >= active );
+	}
+}
+
+struct datapadEntry_t {
+	idStr title;
+	idStr description;
+	idStr icon;
+	int	  count = 0;
+};
+
+static const char *DatapadText( const idDict &strings, const char *key ) {
+	return common->GetLocalizedString( strings.GetString( key ) );
+}
+
+static void UpdateDatapadSelection( idPlayer &player, int page, int index ) {
+	idUserInterface &gui	 = *player.objectiveSystem;
+	const idDict	*strings = gameLocal.FindEntityDefDict( "classic_datapad_text", false );
+	if ( strings == NULL ) {
+		return;
+	}
+	static const char *const tabs[] = { "DP_MISSION", "WEAPONS", "INVENTORY", "DP_FORCE", "RESUME" };
+	for ( int tab = 0; tab < 5; ++tab ) {
+		gui.SetStateString( va( "datapad_tab%d", tab ), DatapadText( *strings, tabs[ tab ] ) );
+	}
+	gui.SetStateBool( "datapad_classic", ClassicHudActive( ) );
+	gui.SetStateInt( "datapad_page", page );
+	gui.SetStateString( "datapad_heading", DatapadText( *strings, page == 0 ? "OBJECTIVES" : tabs[ page ] ) );
+	gui.SetStateString( "datapad_empty", DatapadText( *strings, "OBJNONE" ) );
+	idList<datapadEntry_t> entries;
+	if ( page == 1 ) {
+		for ( const classicWeaponEntry_t &source : classicWeapons ) {
+			const int slot = player.GetWeaponIndex( source.weapon );
+			if ( slot < 0 || slot >= MAX_WEAPONS || !( player.inventory.weapons & ( 1u << slot ) ) ) {
+				continue;
+			}
+			const idDeclEntityDef *def = player.GetWeaponDef( slot );
+			if ( def != NULL && idStr::Icmp( def->GetName( ), source.weapon ) == 0 ) {
+				datapadEntry_t &entry = entries.Alloc( );
+				entry.title			  = DatapadText( *strings, source.title );
+				entry.icon			  = WeaponHudIcon( def->dict );
+				entry.description	  = DatapadText( *strings, source.description );
+			}
+		}
+	} else if ( page == 2 ) {
+		struct itemEntry_t {
+			const char *item;
+			const char *name;
+			const char *desc;
+			const char *icon;
+		};
+
+		static const itemEntry_t sources[] = {
+			{ "", "ITEM_BINOCULARS", "NEURO_SAAV_DESC", "zoom" },
+			{ "#str_981113", "ITEM_BACTA", "BACTA_DESC", "bacta" },
+			{ "#str_981128", "ITEM_LA_GOGGLES", "LA_GOGGLES_DESC", "goggles" },
+			{ "#str_981114", "ITEM_GOODIE_KEY", "GOODIE_KEY_DESC", "goodie_key" },
+			{ "#str_981108", "ITEM_SECURITY_KEY", "SECURITY_KEY_DP_DESC", "security_key" } };
+		for ( const itemEntry_t &source : sources ) {
+			int count = source.item[ 0 ] == 0 ? 1 : 0;
+			for ( int i = 0; i < player.inventory.items.Num( ); ++i ) {
+				const char *name = player.inventory.items[ i ]->GetString( "inv_name" );
+				if ( source.item[ 0 ] &&
+					 ( idStr::Icmp( source.item, name ) == 0 ||
+					   ( idStr::Icmp( source.name, "ITEM_SECURITY_KEY" ) == 0 &&
+						 ( idStr::Icmp( name, "#str_981109" ) == 0 || idStr::Icmp( name, "#str_981110" ) == 0 ||
+						   idStr::Icmp( name, "#str_981111" ) == 0 ) ) ) ) {
+					++count;
+				}
+			}
+			if ( count > 0 ) {
+				datapadEntry_t &entry = entries.Alloc( );
+				entry.title			  = DatapadText( *strings, source.name );
+				entry.description	  = DatapadText( *strings, source.desc );
+				entry.icon			  = va( "textures/jk2/datapad/i_icon_%s", source.icon );
+				entry.count			  = count;
+			}
+		}
+	} else if ( page == 3 ) {
+		struct powerEntry_t {
+			const char *rank;
+			const char *name;
+			const char *icon;
+		};
+
+		static const powerEntry_t sources[] = { { "force_heal_level", "HEAL", "heal" },
+												{ "force_jump_level", "JUMP", "levitation" },
+												{ "force_speed_level", "SPEED", "speed" },
+												{ "force_push_level", "PUSH", "push" },
+												{ "force_pull_level", "PULL", "pull" },
+												{ "force_mindtrick_level", "MIND_TRICK", "telepathy" },
+												{ "force_grip_level", "GRIP", "grip" },
+												{ "force_lightning_level", "LIGHTNING", "l1" },
+												{ "saber_throw", "SABER_THROW", "saber_throw" },
+												{ "saber_defense", "SABER_DEFENSE", "saber_defend" },
+												{ "saber_offense", "SABER_OFFENSE", "saber_attack" } };
+		for ( const powerEntry_t &source : sources ) {
+			const int rank = idMath::ClampInt( 0, 3, player.spawnArgs.GetInt( source.rank ) );
+			if ( rank > 0 ) {
+				datapadEntry_t &entry = entries.Alloc( );
+				entry.title			  = DatapadText(
+					*strings, va( "%s2", idStr::Icmp( source.name, "MIND_TRICK" ) == 0 ? "MINDTRICK" : source.name ) );
+				entry.description = DatapadText( *strings, va( "FORCE_%s_DESC", source.name ) );
+				entry.description += "\n";
+				entry.description += DatapadText( *strings, va( "FORCE_%s_LVL%d_DESC", source.name, rank ) );
+				entry.icon	= va( "textures/jk2/datapad/f_icon_%s", source.icon );
+				entry.count = rank;
+			}
+		}
+	}
+	index = entries.Num( ) ? ( ( index % entries.Num( ) ) + entries.Num( ) ) % entries.Num( ) : 0;
+	gui.SetStateInt( "datapad_index", index );
+	gui.SetStateString( "datapad_name",
+						entries.Num( ) ? entries[ index ].title.c_str( ) : DatapadText( *strings, "NONE" ) );
+	gui.SetStateString( "datapad_desc", entries.Num( ) ? entries[ index ].description.c_str( ) : "" );
+	const int others = Min( 6, Max( 0, entries.Num( ) - 1 ) );
+	const int left	 = others / 2;
+	for ( int offset = -3; offset <= 3; ++offset ) {
+		const char *icon = "";
+		if ( entries.Num( ) && offset >= -left && offset <= others - left ) {
+			icon = entries[ ( index + offset + entries.Num( ) ) % entries.Num( ) ].icon;
+		}
+		gui.SetStateString( va( "datapad_icon%d", offset + 3 ), icon );
+	}
+	gui.SetStateString( "datapad_amount",
+						entries.Num( ) && entries[ index ].count > 0 ? va( "%d", entries[ index ].count ) : "" );
+}
+
+static void HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, const usercmd_t &previous ) {
+	idUserInterface &gui = *player.objectiveSystem;
+	const int x = idMath::ClampInt( 0, 639, gui.GetStateInt( "datapad_x", "320" ) + short( cmd.mx - previous.mx ) );
+	const int y = idMath::ClampInt( 0, 479, gui.GetStateInt( "datapad_y", "380" ) + short( cmd.my - previous.my ) );
+	gui.SetStateInt( "datapad_x", x );
+	gui.SetStateInt( "datapad_y", y );
+	const int page	   = gui.GetStateInt( "datapad_page" );
+	int		  selected = page;
+	int		  delta	   = 0;
+	if ( cmd.rightmove && !gui.GetStateBool( "datapad_strafing" ) ) {
+		selected = ( page + ( cmd.rightmove > 0 ? 1 : 3 ) ) % 4;
+	}
+	if ( cmd.forwardmove && !gui.GetStateBool( "datapad_moving" ) ) {
+		delta = cmd.forwardmove > 0 ? -1 : 1;
+	}
+	if ( ( cmd.buttons & BUTTON_ATTACK ) && !gui.GetStateBool( "datapad_press" ) ) {
+		if ( y >= 376 && y <= 410 ) {
+			if ( x >= 130 && x <= 225 ) {
+				selected = 0;
+			} else if ( x >= 417 && x <= 512 ) {
+				player.ToggleObjectives( );
+				return;
+			} else if ( x >= 265 && x <= 297 ) {
+				delta = -1;
+			} else if ( x >= 344 && x <= 376 ) {
+				delta = 1;
+			}
+		} else if ( y >= 416 && y <= 451 ) {
+			if ( x >= 130 && x <= 225 ) {
+				selected = 1;
+			} else if ( x >= 274 && x <= 369 ) {
+				selected = 2;
+			} else if ( x >= 417 && x <= 512 ) {
+				selected = 3;
+			}
+		}
+	}
+	gui.SetStateBool( "datapad_strafing", cmd.rightmove != 0 );
+	gui.SetStateBool( "datapad_moving", cmd.forwardmove != 0 );
+	gui.SetStateBool( "datapad_press", ( cmd.buttons & BUTTON_ATTACK ) != 0 );
+	if ( selected != page ) {
+		UpdateDatapadSelection( player, selected, 0 );
+	} else if ( delta != 0 && page == 0 ) {
+		UpdateMissionPage( player, gui.GetStateInt( "mission_first" ) + delta );
+	} else if ( delta != 0 ) {
+		UpdateDatapadSelection( player, page, gui.GetStateInt( "datapad_index" ) + delta );
+	}
+}

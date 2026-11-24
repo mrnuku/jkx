@@ -4922,6 +4922,9 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 #include "gamesys/ClassicHud.inl"
 
 void idPlayer::DrawHUD( idUserInterface *_hud ) {
+	if ( objectiveSystem && IsJK2ForceWorld( ) ) {
+		objectiveSystem->SetStateString( "selector_weapon_name", "" );
+	}
 #ifdef __ANDROID__
 	if ( this == gameLocal.GetLocalPlayer() ) {
 		cvarSystem->SetCVarBool( "ui_touchCanReload", weapon && !spectating && weapon->ClipSize() > 0 );
@@ -5058,6 +5061,11 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 	}
 
 	if ( objectiveSystemOpen ) {
+		if ( ClassicHudActive( ) && cvarSystem->GetCVarBool( "ui_retained" ) &&
+			 cvarSystem->GetCVarInteger( "ui_hudLayout" ) != 0 ) {
+			DrawClassicHud( *this, idealWeapon, weaponSwitchTime, true );
+			return;
+		}
 		if ( !GuiActive() ) {
 			// showing weapon zoom gui when objectives are open because that's the way I'z told to make it werkz
 			// openQ4 VR: the scope picture is head-locked on the HUD, so it would
@@ -6717,6 +6725,8 @@ bool idPlayer::GiveInventoryItem( idDict *item, bool updateHud ) {
 	return true;
 }
 
+#include "gamesys/ClassicDatapad.inl"
+
 /*
 ==============
 idPlayer::UpdateObjectiveInfo
@@ -6762,8 +6772,12 @@ void idPlayer::UpdateObjectiveInfo( void ) {
 		objectiveSystem->SetStateString( va( "oq4_done%d", i ), inventory.completedObjectives[ completed - 1 - i ].title.c_str() );
 	}
 	objectiveSystem->SetStateInt( "oq4_obj_scroll", 0 );
+	if ( IsJK2ForceWorld( ) ) {
+		UpdateMissionPage( *this, 0 );
+		UpdateDatapadSelection( *this, 0, 0 );
+	}
 	// With the toggle, the Remastered display names the control that closes it.
-	objectiveSystem->SetStateBool( "oq4_obj_toggle", g_objectivesToggle.GetBool() );
+	objectiveSystem->SetStateBool( "oq4_obj_toggle", IsJK2ForceWorld( ) || g_objectivesToggle.GetBool( ) );
 	idStr scoresKeys = common->KeysFromBinding( "_impulse19" );
 	if ( scoresKeys.IsEmpty() ) {
 		scoresKeys = common->KeysFromBinding( "_showScores" );
@@ -6785,6 +6799,16 @@ bool idPlayer::ScrollObjectives( int delta ) {
 	if ( !objectiveSystemOpen || objectiveSystem == NULL || gameLocal.isMultiplayer ||
 		!cvarSystem->GetCVarBool( "ui_retained" ) || cvarSystem->GetCVarInteger( "ui_hudLayout" ) == 0 ) {
 		return false;
+	}
+	if ( ClassicHudActive( ) ) {
+		if ( objectiveSystem->GetStateInt( "datapad_page" ) == 0 ) {
+			UpdateMissionPage( *this, objectiveSystem->GetStateInt( "mission_first" ) + delta );
+		} else {
+			UpdateDatapadSelection( *this, objectiveSystem->GetStateInt( "datapad_page" ),
+									objectiveSystem->GetStateInt( "datapad_index" ) + delta );
+		}
+		objectiveSystem->StateChanged( gameLocal.time );
+		return true;
 	}
 	const int items = Min( inventory.objectiveNames.Num(), 8 ) + ( inventory.completedObjectives.Num() > 0 ? 1 : 0 );
 	if ( items <= 3 ) {
@@ -11085,6 +11109,10 @@ idPlayer::HandleESC
 ==============
 */
 bool idPlayer::HandleESC( void ) {
+	if ( objectiveSystemOpen && ClassicHudActive( ) ) {
+		ToggleObjectives( );
+		return true;
+	}
 	if ( gameLocal.IsCinematicSkipRunning( ) ) {
 		return true;
 	}
@@ -11132,7 +11160,7 @@ void idPlayer::HandleObjectiveInput() {
 	// openQ4: with g_objectivesToggle (Settings > Game Options > HUD > Toggle
 	// Objectives) each press of the scores button opens or closes the display,
 	// as the Xbox 360 edition's did; otherwise it shows while the button is held.
-	if ( g_objectivesToggle.GetBool() ) {
+	if ( IsJK2ForceWorld( ) || g_objectivesToggle.GetBool( ) ) {
 		if ( gameLocal.inCinematic ) {
 			if ( objectiveSystemOpen ) {
 				ToggleObjectives ( );
@@ -12443,6 +12471,21 @@ void idPlayer::Think( void ) {
 
 	UpdateObjectiveNotice( *this );
 	HandleObjectiveInput();
+	if ( objectiveSystemOpen && ClassicHudActive( ) && cvarSystem->GetCVarBool( "ui_retained" ) &&
+		 cvarSystem->GetCVarInteger( "ui_hudLayout" ) != 0 ) {
+		HandleDatapadInput( *this, usercmd, oldCmd );
+		SetViewAngles( viewAngles );
+		usercmd.forwardmove = 0;
+		usercmd.rightmove	= 0;
+		usercmd.upmove		= 0;
+		usercmd.buttons &= BUTTON_SCORES;
+		if ( ( usercmd.flags ^ oldFlags ) & UCF_IMPULSE_SEQUENCE ) {
+			if ( usercmd.impulse == IMPULSE_14 || usercmd.impulse == IMPULSE_15 ) {
+				ScrollObjectives( usercmd.impulse == IMPULSE_14 ? 1 : -1 );
+			}
+			oldFlags = usercmd.flags;
+		}
+	}
 	if ( objectiveSystemOpen ) {
 		HandleCheats();
 	} else {

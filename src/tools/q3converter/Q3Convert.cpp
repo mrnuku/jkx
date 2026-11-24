@@ -10708,8 +10708,8 @@ struct jk2ObjectiveText_t {
 	idStr texts[ jk2ObjectiveLanguageCount ];
 };
 
-static bool ReadJK2ObjectiveText( assetSet_t &assets, const char *member,
-								  jk2ObjectiveText_t ( &objectives )[ kejimObjectiveCount ] ) {
+static bool ReadJK2ObjectiveText( assetSet_t &assets, const char *member, jk2ObjectiveText_t *objectives,
+								  const char *const *ids = kejimObjectiveIds, int count = kejimObjectiveCount ) {
 	assetReference_t	  reference;
 	idList<unsigned char> bytes;
 	if ( !assets.Find( member, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) || bytes.Num( ) == 0 ) {
@@ -10750,8 +10750,8 @@ static bool ReadJK2ObjectiveText( assetSet_t &assets, const char *member,
 			if ( !lexer.ReadTokenOnLine( &id ) || package < 0 || package > 255 || index > 255 ) {
 				return false;
 			}
-			for ( int i = 0; i < kejimObjectiveCount; ++i ) {
-				if ( id.Icmp( kejimObjectiveIds[ i ] ) == 0 ) {
+			for ( int i = 0; i < count; ++i ) {
+				if ( id.Icmp( ids[ i ] ) == 0 ) {
 					entry = &objectives[ i ];
 					if ( entry->stringId != 0 ) {
 						return false;
@@ -18261,6 +18261,175 @@ static void ExportJK2TurretAudio( const char *base ) {
 }
 
 // Local retail media for the classic Outcast HUD. See Raven's CG_RegisterGraphics.
+static void ExportClassicDatapad( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	static const char *const ingame[] = { "WEAPON_SABER",
+										  "WEAPON_BRYAR_PISTOL",
+										  "WEAPON_BLASTER",
+										  "WEAPON_DISRUPTOR",
+										  "WEAPON_BOWCASTER",
+										  "WEAPON_REPEATER",
+										  "WEAPON_DEMP2",
+										  "WEAPON_FLECHETTE",
+										  "WEAPON_ROCKET_LAUNCHER",
+										  "WEAPON_THERMAL",
+										  "WEAPON_TRIP_MINE",
+										  "WEAPON_DET_PACK",
+										  "WEAPON_STUN_BATON",
+										  "OBJECTIVES",
+										  "OBJNONE",
+										  "EMPTY_INV",
+										  "NONE",
+										  "ITEM_BINOCULARS",
+										  "ITEM_BACTA",
+										  "ITEM_LA_GOGGLES",
+										  "ITEM_SECURITY_KEY",
+										  "ITEM_GOODIE_KEY",
+										  "NEURO_SAAV_DESC",
+										  "BACTA_DESC",
+										  "LA_GOGGLES_DESC",
+										  "SECURITY_KEY_DP_DESC",
+										  "GOODIE_KEY_DESC",
+										  "SABER_DESC",
+										  "BLASTER_PISTOL_DESC",
+										  "BLASTER_RIFLE_DESC",
+										  "DISRUPTOR_RIFLE_DESC",
+										  "BOWCASTER_DESC",
+										  "HEAVYREPEATER_DESC",
+										  "DEMP2_DESC",
+										  "FLECHETTE_DESC",
+										  "MERR_SONN_DESC",
+										  "THERMAL_DETONATOR_DESC",
+										  "TRIP_MINE_DESC",
+										  "DET_PACK_DESC",
+										  "STUN_BATON_DESC",
+										  "FORCE_HEAL_DESC",
+										  "FORCE_SPEED_DESC",
+										  "FORCE_PUSH_DESC",
+										  "FORCE_PULL_DESC",
+										  "FORCE_MIND_TRICK_DESC",
+										  "FORCE_GRIP_DESC",
+										  "FORCE_LIGHTNING_DESC",
+										  "FORCE_JUMP_DESC",
+										  "FORCE_SABER_OFFENSE_DESC",
+										  "FORCE_SABER_DEFENSE_DESC",
+										  "FORCE_SABER_THROW_DESC",
+										  "HEAL2",
+										  "SPEED2",
+										  "PUSH2",
+										  "PULL2",
+										  "MINDTRICK2",
+										  "GRIP2",
+										  "LIGHTNING2",
+										  "JUMP2",
+										  "SABER_OFFENSE2",
+										  "SABER_DEFENSE2",
+										  "SABER_THROW2",
+										  "FORCE_HEAL_LVL1_DESC",
+										  "FORCE_HEAL_LVL2_DESC",
+										  "FORCE_HEAL_LVL3_DESC",
+										  "FORCE_SPEED_LVL1_DESC",
+										  "FORCE_SPEED_LVL2_DESC",
+										  "FORCE_SPEED_LVL3_DESC",
+										  "FORCE_PUSH_LVL1_DESC",
+										  "FORCE_PUSH_LVL2_DESC",
+										  "FORCE_PUSH_LVL3_DESC",
+										  "FORCE_PULL_LVL1_DESC",
+										  "FORCE_PULL_LVL2_DESC",
+										  "FORCE_PULL_LVL3_DESC",
+										  "FORCE_MIND_TRICK_LVL1_DESC",
+										  "FORCE_MIND_TRICK_LVL2_DESC",
+										  "FORCE_MIND_TRICK_LVL3_DESC",
+										  "FORCE_GRIP_LVL1_DESC",
+										  "FORCE_GRIP_LVL2_DESC",
+										  "FORCE_GRIP_LVL3_DESC",
+										  "FORCE_LIGHTNING_LVL1_DESC",
+										  "FORCE_LIGHTNING_LVL2_DESC",
+										  "FORCE_LIGHTNING_LVL3_DESC",
+										  "FORCE_JUMP_LVL1_DESC",
+										  "FORCE_JUMP_LVL2_DESC",
+										  "FORCE_JUMP_LVL3_DESC",
+										  "FORCE_SABER_OFFENSE_LVL1_DESC",
+										  "FORCE_SABER_OFFENSE_LVL2_DESC",
+										  "FORCE_SABER_OFFENSE_LVL3_DESC",
+										  "FORCE_SABER_DEFENSE_LVL1_DESC",
+										  "FORCE_SABER_DEFENSE_LVL2_DESC",
+										  "FORCE_SABER_DEFENSE_LVL3_DESC",
+										  "FORCE_SABER_THROW_LVL1_DESC",
+										  "FORCE_SABER_THROW_LVL2_DESC",
+										  "FORCE_SABER_THROW_LVL3_DESC" };
+	static const char *const menu0[]  = { "WEAPONS" };
+	static const char *const menu1[]  = { "DP_MISSION", "INVENTORY", "DP_FORCE", "RESUME" };
+
+	struct package_t {
+		const char		  *path;
+		const char *const *keys;
+		int				   count;
+	};
+
+	const package_t packages[] = { { "strip/sp_ingame.sp", ingame, sizeof( ingame ) / sizeof( ingame[ 0 ] ) },
+								   { "strip/menus0.sp", menu0, 1 },
+								   { "strip/menus1.sp", menu1, 4 } };
+	idStr			definition = "entityDef classic_datapad_text\n{\n";
+	idStr			tables[ jk2ObjectiveLanguageCount ];
+	for ( const package_t &package : packages ) {
+		idList<jk2ObjectiveText_t> entries;
+		entries.SetNum( package.count );
+		if ( !ReadJK2ObjectiveText( assets, package.path, entries.Ptr( ), package.keys, package.count ) ) {
+			common->Error( "Cannot parse datapad text from %s", package.path );
+		}
+		for ( int i = 0; i < package.count; ++i ) {
+			const jk2ObjectiveText_t &entry = entries[ i ];
+			if ( entry.texts[ 0 ].IsEmpty( ) ) {
+				common->Error( "Missing datapad text %s in %s", package.keys[ i ], package.path );
+			}
+			definition += va( "\"%s\" \"#str_%d\"\n", package.keys[ i ], entry.stringId );
+			for ( int language = 0; language < jk2ObjectiveLanguageCount; ++language ) {
+				if ( !entry.texts[ language ].IsEmpty( ) ) {
+					AppendJK2ObjectiveString( tables[ language ], entry.stringId, entry.texts[ language ] );
+				}
+			}
+		}
+	}
+	static const char *const icons[] = {
+		"cursor1",			 "dp_arrow_l",			"dp_arrow_lon",		   "dp_arrow_r",
+		"dp_arrow_ron",		 "static_gold",			"static_green",		   "static4",
+		"datapad2",			 "background",			"background_i",		   "background_f",
+		"prong_off",		 "prong_on_w",			"prong_on_i",		   "prong_on_f",
+		"i_icon_zoom",		 "i_icon_bacta",		"i_icon_goggles",	   "i_icon_security_key",
+		"i_icon_goodie_key", "f_icon_heal",			"f_icon_speed",		   "f_icon_push",
+		"f_icon_pull",		 "f_icon_telepathy",	"f_icon_grip",		   "f_icon_l1",
+		"f_icon_levitation", "f_icon_saber_attack", "f_icon_saber_defend", "f_icon_saber_throw" };
+	for ( const char *icon : icons ) {
+		const char *directory =
+			( idStr::Cmpn( icon, "dp_arrow_", 9 ) == 0 || idStr::Cmp( icon, "cursor1" ) == 0 ) ? "menus" : "hud";
+		const char		*extension = idStr::Cmpn( icon, "static", 6 ) == 0 ? "jpg" : "tga";
+		const idStr		 member	   = va( "gfx/%s/%s.%s", directory, icon, extension );
+		const idStr		 dest	   = va( "textures/jk2/datapad/%s.%s", icon, extension );
+		assetReference_t ref;
+		idList<byte>	 bytes;
+		if ( !assets.Find( member, ref ) || !assets.Read( ref, bytes, 8u * 1024u * 1024u ) ||
+			 !PublishGeneratedFile( dest, bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Error( "Cannot export datapad image %s", member.c_str( ) );
+		}
+	}
+	for ( int language = 0; language < jk2ObjectiveLanguageCount; ++language ) {
+		const idStr table = idStr( "{\n" ) + tables[ language ] + "}\n";
+		if ( !PublishGeneratedFile( va( "strings/%s_datapad.lang", jk2ObjectiveLanguages[ language ].language ),
+									table.c_str( ), table.Length( ) ) ) {
+			common->Error( "Cannot export datapad language %s", jk2ObjectiveLanguages[ language ].language );
+		}
+	}
+	definition += "}\n";
+	if ( !PublishGeneratedFile( "def/classic_datapad_text.def", definition.c_str( ), definition.Length( ) ) ) {
+		common->Error( "Cannot export datapad declarations" );
+	}
+	common->Printf( "Exported classic datapad text and icons\n" );
+}
+
 static void ExportClassicHud( const char *base ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
@@ -20935,6 +21104,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator_big.md3", "post_generator" );
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator_big_d1.md3", "post_generator_wreck" );
 		ExportGeneratorSparks( args.Argv( 2 ) );
+		return;
+	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-classic-datapad" ) == 0 ) {
+		ExportClassicDatapad( args.Argv( 2 ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-classic-hud" ) == 0 ) {
