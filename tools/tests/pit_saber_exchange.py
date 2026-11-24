@@ -94,6 +94,22 @@ def report_jedi_decisions(trace, opponent="tavion"):
         steps[result] += 1
     if steps:
         print("Strafe hull tests: " + ", ".join(f"{key} {value}" for key, value in sorted(steps.items())))
+    gait_poses = Counter()
+    leg_poses = {(actor, int(tick)): clip.lower() for tick, actor, clip in re.findall(
+        r"^SABER_POSE t=(\d+) actor=(\S+) .*? legs=(\w+)", trace, re.M)}
+    for tick, actor, forward, until, taunt, run in re.findall(
+            r"^DUEL_GAIT t=(\d+) actor=(\S+) forward=(-?\d+) walking=(\d+) taunt=([01]) run=([01])$", trace, re.M):
+        walking = taunt == "1" or (int(forward) == 0 and int(tick) < int(until))
+        if walking == (run == "1"):
+            raise RuntimeError(f"{actor} used the wrong strafe gait at {tick}")
+        gait = "walk" if walking else "run"
+        # The SDK posts Legs_Move from Legs_MoveThink. Allow the state to run,
+        # and report when a combat clip takes the legs during the same interval.
+        poses = [leg_poses.get((actor, int(tick) + delta), "") for delta in (0, 16, 32)]
+        observed = next((pose for pose in poses if gait in pose), None)
+        gait_poses[gait, observed or (poses[-1] or "unsampled")] += 1
+    for (gait, clip), count in sorted(gait_poses.items()):
+        print(f"Sampled legs within 32 ms of {gait} request: {clip} x{count}")
     powers = Counter()
     for actor, rule, power, started, reach in re.findall(
             r"^DUEL_FORCE t=\d+ actor=(\S+) rule=(\S+) request=(\S+) started=([01]) reach=(-?[\d.]+)", trace, re.M):

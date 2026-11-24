@@ -31,6 +31,7 @@ protected:
 	void OnDeath( ) override;
 	void Event_PostSpawn( ) override;
 	bool MoveToEnemy( ) override;
+	bool UpdateRunStatus( ) override;
 
 private:
 	enum phase_t {

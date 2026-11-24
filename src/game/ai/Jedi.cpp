@@ -376,6 +376,27 @@ bool jkxJedi::MoveToEnemy( ) {
 	return idAI::MoveToEnemy( );
 }
 
+bool jkxJedi::UpdateRunStatus( ) {
+	const int  now	= gameLocal.time;
+	const bool step = move.moveCommand == MOVE_TO_POSITION && now < spawnArgs.GetInt( "duel_step_until" ) &&
+					  GetEnemy( ) && spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( GetEnemy( ) );
+	const int  tauntingUntil = spawnArgs.GetInt( "taunting" );
+	const bool taunt		 = now < tauntingUntil;
+	if ( ( !step && !taunt ) || aifl.scripted || !move.fl.moving || move.fl.crouching || !CanMove( ) || move.fl.noRun ||
+		 move.fl.noWalk || IsTethered( ) ) {
+		return idAI::UpdateRunStatus( );
+	}
+	// Jedi_ApplyTimers adds BUTTON_WALKING to a pure timed strafe, or during a taunt.
+	const int forward	 = spawnArgs.GetInt( "duel_forwardmove" );
+	const int walking	 = spawnArgs.GetInt( "walking" );
+	move.fl.idealRunning = !jk2::JediWalkButton( forward, now, walking, tauntingUntil );
+	if ( DebugActions( ) && move.fl.running != move.fl.idealRunning ) {
+		gameLocal.Printf( "DUEL_GAIT t=%d actor=%s forward=%d walking=%d taunt=%d run=%d\n", now, GetName( ), forward,
+						  walking, int( taunt ), int( move.fl.idealRunning ) );
+	}
+	return move.fl.running != move.fl.idealRunning;
+}
+
 jk2::jediRank_t jkxJedi::Rank( ) const {
 	static const char *const names[] = { "civilian", "crewman", "ensign",	 "ltjg",
 										 "lt",		 "ltcomm",	"commander", "captain" };
@@ -441,7 +462,6 @@ bool jkxJedi::StrafeDestination( int forward, int right, idVec3 &destination ) {
 bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	const int now = gameLocal.time;
 	if ( now < spawnArgs.GetInt( "taunting" ) ) {
-		move.fl.running = false;
 		return false;
 	}
 	if ( !GetPhysics( )->HasGroundContacts( ) ) {
@@ -493,6 +513,7 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	} else if ( now < spawnArgs.GetInt( "moveback" ) ) {
 		direction = -1;
 	}
+	spawnArgs.SetInt( "duel_forwardmove", direction * 127 );
 	spawnArgs.SetInt( "duel_hold_enemy", gameLocal.GetSpawnId( &target ) );
 	spawnArgs.SetInt( "duel_hold_until", direction > 0 ? 0 : spawnArgs.GetInt( "nextDuelThink" ) );
 	if ( direction <= 0 && move.moveCommand == MOVE_TO_ENEMY ) {
@@ -551,6 +572,9 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 		spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &target ) );
 		spawnArgs.SetBool( "duel_step_retreat", index == 0 );
 		if ( index != 0 ) {
+			if ( !retreat ) {
+				spawnArgs.SetInt( "walking", now + duration );
+			}
 			spawnArgs.SetInt( "noStrafe", now + duration + gameLocal.random.RandomInt( 4001 ) );
 		}
 		if ( DebugActions( ) ) {
@@ -1497,6 +1521,7 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 		for ( int i = 0; i < 2; ++i ) {
 			idVec3 dest;
 			if ( StrafeDestination( forward, right, dest ) && MoveTo( dest, 8.0f ) ) {
+				spawnArgs.SetInt( "duel_forwardmove", forward );
 				spawnArgs.SetInt( "duel_step_until", gameLocal.time + duration );
 				spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &opponent ) );
 				spawnArgs.SetBool( "duel_step_retreat", false );

@@ -4,6 +4,11 @@
 
 namespace jk2 {
 
+// Jedi_ApplyTimers evaluates the debounced movement command before pmove.
+inline bool JediWalkButton( int forward, int now, int walkingUntil, int tauntingUntil ) {
+	return now < tauntingUntil || ( forward == 0 && now < walkingUntil );
+}
+
 // Outcast Jedi_ReCalcParryTime uses the executed evasion as well as the actor's rank.
 enum class jediDefense_t {
 	NONE,
