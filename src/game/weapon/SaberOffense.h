@@ -255,6 +255,9 @@ public:
 	void Save( idSaveGame &out ) const {
 		out.WriteInt( started );
 		out.WriteInt( duration );
+		out.WriteBool( previous );
+		out.WriteVec3( oldBase );
+		out.WriteVec3( oldTip );
 		out.WriteInt( hits.Num( ) );
 		for ( int i = 0; i < hits.Num( ); ++i ) {
 			hits[ i ].Save( &out );
@@ -266,6 +269,9 @@ public:
 		int count;
 		in.ReadInt( started );
 		in.ReadInt( duration );
+		in.ReadBool( previous );
+		in.ReadVec3( oldBase );
+		in.ReadVec3( oldTip );
 		in.ReadInt( count );
 		if ( duration < 0 || duration > SABER_MAX_SWING_MSEC || count < 0 || count > MAX_HITS ) {
 			in.Error( "Invalid saved JKX saber swing" );

@@ -20,7 +20,14 @@ END_CLASS
 
 CLASS_STATES_DECLARATION( jkxJedi )
 STATE( "Torso_SaberMove", jkxJedi::State_Torso_SaberMove )
+STATE( "Legs_SaberSpin", jkxJedi::State_Legs_SaberSpin )
 END_CLASS_STATES
+
+stateResult_t jkxJedi::State_Legs_SaberSpin( const stateParms_t &parms ) {
+	return phase == TRANSITION && saberMoves.FullBody( saberMoves.current, attackStyle ) && gameLocal.time < phaseEnd
+			   ? SRESULT_WAIT
+			   : SRESULT_DONE;
+}
 
 stateResult_t jkxJedi::State_Torso_SaberMove( const stateParms_t &parms ) {
 	// The SDK evaluates this state before UpdatePhase selects the next clip.
@@ -28,13 +35,6 @@ stateResult_t jkxJedi::State_Torso_SaberMove( const stateParms_t &parms ) {
 	return phase == READY ? SRESULT_DONE : SRESULT_WAIT;
 }
 
-const jkxJedi::move_t jkxJedi::moves[] = { { "BOTH_S%d_S1_T_", "BOTH_A%d_T__B_", "BOTH_R%d_B__S1", "BOTH_B%d_T____" },
-										   { "BOTH_S%d_S1__L", "BOTH_A%d__L__R", "BOTH_R%d__R_S1", "BOTH_B%d__L___" },
-										   { "BOTH_S%d_S1__R", "BOTH_A%d__R__L", "BOTH_R%d__L_S1", "BOTH_B%d__R___" },
-										   { "BOTH_S%d_S1_TL", "BOTH_A%d_TL_BR", "BOTH_R%d_BR_S1", "BOTH_B%d_TL___" },
-										   { "BOTH_S%d_S1_BR", "BOTH_A%d_BR_TL", "BOTH_R%d_TL_S1", "BOTH_B%d_BR___" },
-										   { "BOTH_S%d_S1_BL", "BOTH_A%d_BL_TR", "BOTH_R%d_TR_S1", "BOTH_B%d_BL___" },
-										   { "BOTH_S%d_S1_TR", "BOTH_A%d_TR_BL", "BOTH_R%d_BL_S1", "BOTH_B%d_TR___" } };
 
 const jkxJedi::forceMove_t jkxJedi::forceMoves[ FORCE_POWER_COUNT ] = {
 	{ "force_push_level", "snd_push", "BOTH_FORCEPUSH", 36.0f, 512.0f, 15 },
@@ -100,13 +100,16 @@ void jkxJedi::Save( idSaveGame *out ) const {
 	hilt.Save( out );
 	rangedThreat.Save( out );
 	out->WriteInt( phase );
-	out->WriteInt( moveIndex );
+	saberMoves.Save( out );
 	out->WriteInt( attackStyle );
 	out->WriteInt( phaseStart );
 	out->WriteInt( phaseEnd );
 	out->WriteInt( nextAttack );
 	out->WriteBool( counter );
 	out->WriteBool( hit );
+	out->WriteBool( previousBlade );
+	out->WriteVec3( oldBase );
+	out->WriteVec3( oldTip );
 }
 
 void jkxJedi::Restore( idRestoreGame *in ) {
@@ -114,20 +117,21 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 	rangedThreat.Restore( in );
 	int savedPhase;
 	in->ReadInt( savedPhase );
-	in->ReadInt( moveIndex );
+	saberMoves.Restore( in );
 	in->ReadInt( attackStyle );
 	in->ReadInt( phaseStart );
 	in->ReadInt( phaseEnd );
 	in->ReadInt( nextAttack );
 	in->ReadBool( counter );
 	in->ReadBool( hit );
-	if ( savedPhase < READY || savedPhase > ATTACK_BOUNCE || attackStyle < 1 || attackStyle > 5 || moveIndex < 0 ||
-		 moveIndex >= int( sizeof( moves ) / sizeof( moves[ 0 ] ) ) ) {
+	in->ReadBool( previousBlade );
+	in->ReadVec3( oldBase );
+	in->ReadVec3( oldTip );
+	if ( savedPhase < READY || savedPhase > ATTACK_BOUNCE || attackStyle < 1 || attackStyle > 5 ) {
 		in->Error( "Invalid JKX duelist saber sequence" );
 		return;
 	}
-	phase		  = static_cast<phase_t>( savedPhase );
-	previousBlade = false;
+	phase = static_cast<phase_t>( savedPhase );
 }
 
 void jkxJedi::OnDeath( ) {
@@ -137,7 +141,7 @@ void jkxJedi::OnDeath( ) {
 	idAI::OnDeath( );
 }
 
-bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool mobile ) {
+bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool mobile, jkx::saberMoveName_t move ) {
 	if ( GetAnim( ANIMCHANNEL_TORSO, clip ) == 0 ) {
 		gameLocal.Warning( "Missing saber animation %s on %s", clip, GetName( ) );
 		return false;
@@ -149,7 +153,22 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		if ( !aifl.action ) {
 			PerformAction( "Torso_SaberMove", 0, false );
 		}
-		PlayAnim( ANIMCHANNEL_TORSO, clip, 2 );
+		if ( move == jkx::LS_NONE ) {
+			PlayAnim( ANIMCHANNEL_TORSO, clip, 2 );
+		} else {
+			const int anim	= GetAnim( ANIMCHANNEL_TORSO, clip );
+			const int blend = jkx::saberMoveData[ move ].blendTime;
+			// The legs may sync an idle torso to locomotion in the SDK actor state.
+			torsoAnim.idleAnim = false;
+			animator.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, blend );
+			if ( saberMoves.FullBody( move, attackStyle ) ) {
+				SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberSpin", 0 );
+				PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+			}
+			if ( saberMoves.FullBody( move, attackStyle ) || legsAnim.IsIdle( ) ) {
+				animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, gameLocal.time, blend );
+			}
+		}
 		if ( GetEnemy( ) != NULL ) {
 			TurnToward( GetEnemy( )->GetPhysics( )->GetOrigin( ) );
 			if ( EnemyDistance( *GetEnemy( ) ) > 0.0f ) {
@@ -164,15 +183,10 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 	}
 	phase	   = requested;
 	phaseStart = gameLocal.time;
-	if ( requested == TRANSITION ) {
-		idAnimBlend *animation = animator.CurrentAnim( ANIMCHANNEL_TORSO );
-		if ( attackStyle == 1 || attackStyle == 5 ) {
-			animation->SetPlaybackRate( phaseStart, animation->GetPlaybackRate( ) * 1.5f );
-		} else if ( attackStyle == 3 ) {
-			animation->SetPlaybackRate( phaseStart, animation->GetPlaybackRate( ) * 0.75f );
-		}
-	}
-	phaseEnd	  = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
+	phaseEnd	  = move != jkx::LS_NONE
+						? saberMoves.BindPose( move, attackStyle, animator,
+											   idStr::Icmp( spawnArgs.GetString( "npc_rank" ), "civilian" ) == 0 )
+						: animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
 	previousBlade = false;
 	hit			  = false;
 	if ( !mobile && ( phase == WINDUP || phase == STRIKE || phase == FORCE_CAST ) ) {
@@ -188,9 +202,8 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 	return true;
 }
 
-bool jkxJedi::StartMove( phase_t requested, const char *pattern ) {
-	const idStr clip = va( pattern, attackStyle );
-	return StartPhase( requested, clip.c_str( ), false, true );
+bool jkxJedi::StartMove( phase_t requested, jkx::saberMoveName_t move ) {
+	return move != jkx::LS_NONE && StartPhase( requested, saberMoves.Clip( move, attackStyle ), false, true, move );
 }
 
 // Jedi_SetEnemyInfo predicts the opponent's position 300 ms ahead and measures
@@ -403,30 +416,13 @@ bool jkxJedi::ContinueCut( jkx::saberQuadrant_t from, bool parry ) {
 	const int			  roll	 = gameLocal.random.RandomInt( from == SABER_T ? 2 : 3 );
 	const choice_t		 &choice = choices[ from ][ roll ];
 	const saberQuadrant_t next	 = starts[ choice.cut ];
-	const int			  count	 = spawnArgs.GetInt( "saber_chain_count" );
-	if ( !parry ) {
-		if ( attackStyle == 2 && count > 2 + gameLocal.random.RandomInt( 4 ) ) {
-			return false;
-		}
-		if ( attackStyle == 3 ) {
-			const int angle = idMath::Abs( int( from ) - int( next ) );
-			if ( angle < 3 || angle > 5 || count > ( angle == 4 ? 1 : 2 ) ) {
-				return false;
-			}
-		}
+	const saberMoveName_t move = parry ? ( choice.transition ? saberMoves.Chain( from, next ) : saberMoves.Cut( next ) )
+									   : saberMoves.Successor( true, next, attackStyle );
+	if ( saberMoves.Phase( move ) == jkxSaberMoveController::PHASE_RETURN ) {
+		return false;
 	}
-	const bool transition = choice.transition || ( !parry && from != next );
-	const bool started =
-		transition
-			? StartPhase( TRANSITION,
-						  va( "BOTH_T%d_%s_%s", attackStyle, SaberQuadrantName( from ), SaberQuadrantName( next ) ),
-						  false, true )
-			: StartMove( STRIKE, moves[ choice.cut ].attack );
-	if ( started ) {
-		moveIndex = choice.cut;
-		spawnArgs.SetInt( "saber_chain_count", count + 1 );
-	}
-	return started;
+	return StartMove( saberMoves.Phase( move ) == jkxSaberMoveController::PHASE_TRANSITION ? TRANSITION : STRIKE,
+					  move );
 }
 
 void jkxJedi::TryAttack( ) {
@@ -437,7 +433,7 @@ void jkxJedi::TryAttack( ) {
 	}
 	if ( gameLocal.time >= nextAttack && target != NULL && CanStrike( *target ) &&
 		 !spawnArgs.GetBool( "no_ranged_fire" ) ) {
-		moveIndex			 = gameLocal.random.RandomInt( int( sizeof( moves ) / sizeof( moves[ 0 ] ) ) );
+		const jkx::saberQuadrant_t start	  = static_cast<jkx::saberQuadrant_t>( gameLocal.random.RandomInt( 7 ) );
 		const int fixedStyle = spawnArgs.GetInt( "saber_style", "5" );
 		// Luke can cycle the three normal Outcast styles. Tavion has a fixed style.
 		attackStyle = fixedStyle == 0 ? 1 + gameLocal.random.RandomInt( 3 ) : idMath::ClampInt( 1, 5, fixedStyle );
@@ -451,19 +447,18 @@ void jkxJedi::TryAttack( ) {
 			idVec3		velocity;
 			const char *clip = jkx::FlipOverAttack(
 				*this, *target, idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToForward( ), velocity );
-			if ( StartPhase( FLIP_ATTACK, clip ) ) {
+			if ( StartPhase( FLIP_ATTACK, clip, false, false, saberMoves.Special( clip ) ) ) {
 				GetPhysics( )->SetLinearVelocity( velocity );
 				jkx::PlayForceCue( *this, "snd_jump" );
 				return;
 			}
 		}
-		spawnArgs.SetInt( "saber_chain_count", 0 );
+		saberMoves.SetMove( jkx::LS_READY );
 		if ( riposte &&
 			 ContinueCut( static_cast<jkx::saberQuadrant_t>( spawnArgs.GetInt( "parry_end_quad" ) ), true ) ) {
 			return;
 		}
-		spawnArgs.SetInt( "saber_chain_count", 1 );
-		StartMove( WINDUP, moves[ moveIndex ].start );
+		StartMove( WINDUP, saberMoves.Start( start ) );
 	}
 }
 
@@ -632,7 +627,7 @@ void jkxJedi::ReadIncomingSwing( ) {
 
 	if ( phase != GUARD ||
 		 animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != GetAnim( ANIMCHANNEL_TORSO, clip ) ) {
-		if ( !StartPhase( GUARD, clip, false, true ) ) {
+		if ( !StartMove( GUARD, saberMoves.Defense( clip, false, false ) ) ) {
 			return;
 		}
 	}
@@ -666,7 +661,7 @@ bool jkxJedi::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const 
 	}
 	const bool	broken = jkx::BreaksOrdinaryGuard( attacker, *this );
 	const bool	recoil = !broken && phase == STRIKE;
-	const idStr clip   = recoil ? va( moves[ moveIndex ].bounce, attackStyle )
+	const idStr clip   = recoil ? saberMoves.Clip( saberMoves.Bounce( ), attackStyle ).c_str( )
 								: jkx::MeleeParryClip( GetEyePosition( ), -viewAxis[ 1 ], crossing, broken );
 	if ( !PlaySaberMeleeParry( attacker, clip, broken, quickReaction || phase == GUARD ) ) {
 		return false;
@@ -676,19 +671,9 @@ bool jkxJedi::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const 
 		AdjustAggression( broken ? -2 : -1 );
 	}
 	counter = !broken && !recoil && spawnArgs.GetInt( "saber_style" ) == 5;
+	saberMoves.SetMove( recoil ? saberMoves.Bounce( ) : saberMoves.Defense( clip, broken, false ) );
 	if ( counter ) {
-		// The animation names and authored end quadrants differ for parries.
-		jkx::saberQuadrant_t end = jkx::SABER_T;
-		if ( idStr::Icmp( clip, "BOTH_P1_S1_TR" ) == 0 ) {
-			end = jkx::SABER_TL;
-		} else if ( idStr::Icmp( clip, "BOTH_P1_S1_TL" ) == 0 ) {
-			end = jkx::SABER_TR;
-		} else if ( idStr::Icmp( clip, "BOTH_P1_S1_BL" ) == 0 ) {
-			end = jkx::SABER_BR;
-		} else if ( idStr::Icmp( clip, "BOTH_P1_S1_BR" ) == 0 ) {
-			end = jkx::SABER_BL;
-		}
-		spawnArgs.SetInt( "parry_end_quad", int( end ) );
+		spawnArgs.SetInt( "parry_end_quad", jkx::saberMoveData[ saberMoves.current ].endQuad );
 	}
 	if ( recoil ) {
 		phase	   = ATTACK_BOUNCE;
@@ -729,7 +714,7 @@ bool jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, con
 	} else if ( idMath::Fabs( side ) > 4.0f ) {
 		clip = side >= 0.0f ? "BOTH_P1_S1_TL" : "BOTH_P1_S1_TR";
 	}
-	if ( !StartPhase( RECOVER, clip ) ) {
+	if ( !StartPhase( RECOVER, clip, false, false, saberMoves.Defense( clip, false, true ) ) ) {
 		return false;
 	}
 	idEntity	*target = GetEnemy( );
@@ -760,18 +745,16 @@ void jkxJedi::UpdatePhase( ) {
 	phase					= READY;
 	if ( const idEntity *target = GetEnemy( ) ) {
 		if ( ( completed == WINDUP || completed == TRANSITION ) && target->health > 0 &&
-			 StartMove( STRIKE, moves[ moveIndex ].attack ) ) {
+			 StartMove( STRIKE, saberMoves.Successor( false, jkx::SABER_R, attackStyle ) ) ) {
 			return;
 		}
 		if ( completed == STRIKE && target->health > 0 && CanStrike( *target ) && !aifl.scripted &&
 			 !spawnArgs.GetBool( "no_ranged_fire" ) && gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" ) ) {
-			static const jkx::saberQuadrant_t ends[] = { jkx::SABER_B,	jkx::SABER_R,  jkx::SABER_L, jkx::SABER_BR,
-														 jkx::SABER_TL, jkx::SABER_TR, jkx::SABER_BL };
-			if ( ContinueCut( ends[ moveIndex ], false ) ) {
+			if ( ContinueCut( jkx::saberMoveData[ saberMoves.current ].endQuad, false ) ) {
 				return;
 			}
 		}
-		if ( completed == STRIKE && StartMove( RECOVER, moves[ moveIndex ].recover ) ) {
+		if ( completed == STRIKE && StartMove( RECOVER, saberMoves.Successor( false, jkx::SABER_R, attackStyle ) ) ) {
 			return;
 		}
 	}
@@ -1253,6 +1236,7 @@ void jkxJedi::UpdateBlade( ) {
 		return;
 	}
 	const idVec3 &tip = trace.endpos;
+	saberMoves.TracePose( *this, base, tip );
 	PresentBlade( base, trace );
 	const bool damaging = phase == FLIP_ATTACK
 							  ? jkx::FlipDamageWindow( gameLocal.time, phaseStart, phaseEnd )
@@ -1319,6 +1303,6 @@ void jkxJedi::Think( ) {
 		UpdateBlade( );
 	}
 	if ( phase == STRIKE && gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ) {
-		StartMove( ATTACK_BOUNCE, moves[ moveIndex ].bounce );
+		StartMove( ATTACK_BOUNCE, saberMoves.Bounce( ) );
 	}
 }

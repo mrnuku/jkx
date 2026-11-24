@@ -79,6 +79,12 @@ void jkxWeaponSaber::Think( ) {
 			ignitionPose = 0;
 		}
 	}
+	if ( owner != NULL && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_GUARD ) {
+		const idAnimBlend *pose = owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+		if ( pose->AnimNum( ) != actorAttack || gameLocal.time >= pose->GetEndTime( ) ) {
+			StopSwing( );
+		}
+	}
 	rvWeapon::Think( );
 	if ( flight != FLIGHT_HELD ) {
 		UpdateThrow( );
@@ -123,17 +129,28 @@ bool jkxWeaponSaber::InterceptsMelee( const idVec3 &start, const idVec3 &contact
 bool jkxWeaponSaber::GuardBolt( ) {
 	if ( flight != FLIGHT_HELD || owner == NULL || !owner->spawnArgs.GetBool( "saber_active", "1" ) ||
 		 !handMountReady || !IsReady( ) || IsHidden( ) || wfl.disabled || wsfl.lowerWeapon ||
-		 CurrentBladeLength( ) < 0.5f || phase != PHASE_NONE || swing.IsActive( ) ) {
+		 CurrentBladeLength( ) < 0.5f || saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE ||
+		 swing.IsActive( ) ) {
 		return false;
 	}
 	StartSound( "snd_block", SND_CHANNEL_WEAPON, 0, false, NULL );
 	return true;
 }
 
+bool jkxWeaponSaber::PlayGuard( const char *clip, bool broken ) {
+	const jkx::saberMoveName_t move = saberMoves.Defense( clip, broken, false );
+	if ( move == jkx::LS_NONE || !StartMove( clip, jkx::saberMoveData[ move ].blendTime, false ) ) {
+		return false;
+	}
+	saberMoves.SetMove( move );
+	return true;
+}
+
 bool jkxWeaponSaber::StartThrow( ) {
-	if ( owner == NULL || OffenseRank( ) <= 0 || !handMountReady || !IsReady( ) || phase != PHASE_NONE ||
-		 wfl.disabled || IsHidden( ) || owner->IsZoomed( ) || gameLocal.inCinematic ||
-		 owner->spawnArgs.GetBool( "script_unarmed" ) || owner->spawnArgs.GetBool( "script_player_locked" ) ) {
+	if ( owner == NULL || OffenseRank( ) <= 0 || !handMountReady || !IsReady( ) ||
+		 saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE || wfl.disabled || IsHidden( ) ||
+		 owner->IsZoomed( ) || gameLocal.inCinematic || owner->spawnArgs.GetBool( "script_unarmed" ) ||
+		 owner->spawnArgs.GetBool( "script_player_locked" ) ) {
 		return false;
 	}
 	const int rank			= idMath::ClampInt( 0, 3, owner->spawnArgs.GetInt( "saber_throw" ) );
@@ -399,7 +416,7 @@ void jkxWeaponSaber::StopSwing( ) {
 		owner->StopSaberAttackPose( actorAttack );
 	}
 	actorAttack = 0;
-	phase		= PHASE_NONE;
+	saberMoves.SetMove( jkx::LS_READY );
 	attackFullBody = false;
 }
 
@@ -414,11 +431,8 @@ void jkxWeaponSaber::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( travelDuration );
 	savefile->WriteFloat( travelLength );
 	savefile->WriteBool( bladeExtending );
-	savefile->WriteInt( int( phase ) );
-	savefile->WriteInt( int( strikeStart ) );
-	savefile->WriteInt( int( strikeEnd ) );
+	saberMoves.Save( savefile );
 	savefile->WriteInt( moveStyle );
-	savefile->WriteInt( chainCount );
 	savefile->WriteInt( lastGroundTime );
 	savefile->WriteInt( lastStationaryTime );
 	savefile->WriteBool( attackFullBody );
@@ -444,26 +458,16 @@ void jkxWeaponSaber::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( travelDuration );
 	savefile->ReadFloat( travelLength );
 	savefile->ReadBool( bladeExtending );
-	int savedPhase;
-	int start;
-	int end;
-	savefile->ReadInt( savedPhase );
-	savefile->ReadInt( start );
-	savefile->ReadInt( end );
+	saberMoves.Restore( savefile );
 	savefile->ReadInt( moveStyle );
-	savefile->ReadInt( chainCount );
 	savefile->ReadInt( lastGroundTime );
 	savefile->ReadInt( lastStationaryTime );
 	savefile->ReadBool( attackFullBody );
-	if ( savedPhase < PHASE_NONE || savedPhase > PHASE_SPECIAL || start < jkx::SABER_BR || start > jkx::SABER_B ||
-		 end < jkx::SABER_BR || end > jkx::SABER_B || moveStyle < 1 || moveStyle > 3 || travelDuration < 1 ||
-		 travelDuration > 1000 || !( travelLength >= 0 && travelLength <= jkx::SABER_BLADE_LENGTH ) ) {
+	if ( moveStyle < 1 || moveStyle > 3 || travelDuration < 1 || travelDuration > 1000 ||
+		 !( travelLength >= 0 && travelLength <= jkx::SABER_BLADE_LENGTH ) ) {
 		savefile->Error( "Invalid saved JKX saber state" );
 		return;
 	}
-	phase		= static_cast<phase_t>( savedPhase );
-	strikeStart = static_cast<jkx::saberQuadrant_t>( start );
-	strikeEnd	= static_cast<jkx::saberQuadrant_t>( end );
 	if ( spawnArgs.FindKey( "saber_player_attack" ) != NULL ) {
 		savefile->ReadInt( actorAttack );
 	}
@@ -603,8 +607,11 @@ void jkxWeaponSaber::PresentBlade( ) {
 		presentation.PresentScorch( *owner, solid, bladeExtending && ( tip - base ).LengthSqr( ) > 0.0001f );
 	}
 	if ( bladeExtending && length > 0.0f && gameLocal.isNewFrame ) {
-		PresentContact( base, tip, solid, phase == PHASE_STRIKE || phase == PHASE_SPECIAL );
+		PresentContact( base, tip, solid,
+						saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
+							saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL );
 	}
+	saberMoves.TracePose( *owner, base, tip );
 	owner->spawnArgs.SetVector( "saber_base", base );
 	owner->spawnArgs.SetVector( "saber_tip", tip );
 	owner->spawnArgs.SetFloat( "saber_length", ( tip - base ).Length( ) );
@@ -630,7 +637,9 @@ void jkxWeaponSaber::PresentBlade( ) {
 	}
 	const bool extras = !owner->spectating && !gameLocal.inCinematic && owner->GetPrivateCameraView( ) == NULL;
 	presentation.Present( *owner, base, tip, tint, length / jkx::SABER_BLADE_LENGTH, viewID, owner->GetRenderView( ),
-						  solid.fraction >= 1.0f, bladeExtending && phase != PHASE_NONE && phase != PHASE_START,
+						  solid.fraction >= 1.0f,
+						  bladeExtending && saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE &&
+							  saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START,
 						  extras );
 	owner->spawnArgs.SetBool( "saber_rendered", true );
 	if ( cvarSystem->GetCVarBool( "developer" ) && firstSubmission ) {
@@ -643,7 +652,10 @@ void jkxWeaponSaber::PresentBlade( ) {
 bool jkxWeaponSaber::ReadAttackingBlade( idVec3 &base, idVec3 &tip ) {
 	trace_t trace;
 	return flight == FLIGHT_HELD &&
-		   ( phase == PHASE_START || phase == PHASE_STRIKE || phase == PHASE_SPECIAL || phase == PHASE_TRANSITION ) &&
+		   ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_START ||
+			 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
+			 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL ||
+			 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_TRANSITION ) &&
 		   TraceBlade( base, tip, trace );
 }
 
@@ -794,7 +806,7 @@ stateResult_t jkxWeaponSaber::State_Idle( const stateParms_t &parms ) {
 	if ( !wsfl.attack || !jkx::SaberOffenseSupported( OffenseRank( ) ) || !handMountReady || IsHidden( ) ||
 		 wfl.disabled || gameLocal.time < nextAttackTime ||
 		 gameLocal.time < owner->spawnArgs.GetInt( "saber_stagger_until" ) ||
-		 gameLocal.time < owner->spawnArgs.GetInt( "saber_parry_until" ) ) {
+		 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_GUARD ) {
 		return SRESULT_WAIT;
 	}
 	if ( !owner->spawnArgs.GetBool( "saber_active", "1" ) ) {
@@ -921,7 +933,7 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 		 ( owner->usercmd.upmove <= 0 && current.z <= 0 ) || gameLocal.time - lastGroundTime > 500 ) {
 		return NULL;
 	}
-	if ( style == 3 && phase != PHASE_NONE && owner->usercmd.upmove > 0 &&
+	if ( style == 3 && saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE && owner->usercmd.upmove > 0 &&
 		 gameLocal.time - lastGroundTime <= USERCMD_MSEC && gameLocal.time - lastStationaryTime <= 500 ) {
 		velocity   = forward * 200.0f;
 		velocity.z = 180.0f;
@@ -953,12 +965,11 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 }
 
 bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int rank ) {
-	const phase_t previousPhase = phase;
-	phase						= PHASE_SPECIAL;
-	if ( !StartMove( clip, 100, true ) ) {
-		phase = previousPhase;
+	const jkx::saberMoveName_t move = saberMoves.Special( clip );
+	if ( move == jkx::LS_NONE || !StartMove( clip, jkx::saberMoveData[ move ].blendTime, true ) ) {
 		return false;
 	}
+	saberMoves.SetMove( move );
 	swing.Cancel( );
 	if ( velocity.LengthSqr( ) > 0.0f ) {
 		owner->GetPhysics( )->SetLinearVelocity( velocity );
@@ -978,17 +989,26 @@ bool jkxWeaponSaber::StartMove( const char *clip, int blendMsec, bool fullBody )
 	}
 	actorAttack = anim;
 	attackFullBody = fullBody;
-	if ( cvarSystem->GetCVarBool( "developer" ) ) {
-		gameLocal.Printf( "JKX_SABER_MOVE %d %s %d fullBody=%d\n", int( phase ), clip, animator->AnimLength( anim ),
-						  int( fullBody ) );
-	}
+
 	return true;
 }
 
 stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 	const int rank = OffenseRank( );
-	if ( !jkx::SaberOffenseSupported( rank ) || !owner->spawnArgs.GetBool( "saber_active", "1" ) || !handMountReady ||
+	if ( !jkx::SaberOffenseSupported( rank ) || !owner->spawnArgs.GetBool( "saber_active", "1" ) || !handMountReady ) {
+		StopSwing( );
+		SetState( "Idle", 0 );
+		return SRESULT_DONE;
+	}
+	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE &&
 		 gameLocal.time < owner->spawnArgs.GetInt( "saber_stagger_until" ) ) {
+		const jkx::saberMoveName_t recoil = saberMoves.Bounce( );
+		swing.Cancel( );
+		if ( StartMove( saberMoves.Clip( recoil, moveStyle ), jkx::saberMoveData[ recoil ].blendTime,
+						attackFullBody ) ) {
+			saberMoves.SetMove( recoil );
+			return SRESULT_WAIT;
+		}
 		StopSwing( );
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
@@ -1004,8 +1024,9 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 			return SRESULT_DONE;
 		}
 		if ( gameLocal.time < pose->GetEndTime( ) ) {
-			if ( ( phase == PHASE_STRIKE || phase == PHASE_TRANSITION ) && moveStyle >= 2 &&
-				 owner->usercmd.upmove > 0 && owner->usercmd.forwardmove > 0 &&
+			if ( ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
+				   saberMoves.Phase( ) == jkxSaberMoveController::PHASE_TRANSITION ) &&
+				 moveStyle >= 2 && owner->usercmd.upmove > 0 && owner->usercmd.forwardmove > 0 &&
 				 gameLocal.time - pose->GetStartTime( ) <= 500 ) {
 				idVec3		velocity;
 				const char *special = SelectSpecial( moveStyle, velocity );
@@ -1014,9 +1035,9 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 				}
 			}
 			if ( swing.IsActive( ) ) {
-				const bool flip =
-					phase == PHASE_SPECIAL && ( idStr::Icmp( pose->AnimName( ), "BOTH_JUMPFLIPSTABDOWN" ) == 0 ||
-												idStr::Icmp( pose->AnimName( ), "BOTH_JUMPFLIPSLASHDOWN1" ) == 0 );
+				const bool flip = saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL &&
+								  ( idStr::Icmp( pose->AnimName( ), "BOTH_JUMPFLIPSTABDOWN" ) == 0 ||
+									idStr::Icmp( pose->AnimName( ), "BOTH_JUMPFLIPSLASHDOWN1" ) == 0 );
 				if ( flip && !jkx::FlipDamageWindow( gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) ) ) {
 					return SRESULT_WAIT;
 				}
@@ -1024,25 +1045,28 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 				idVec3	tip;
 				trace_t solid;
 				if ( TraceBlade( base, tip, solid ) && ( tip - base ).LengthSqr( ) > 0.01f ) {
-					const float scale = phase == PHASE_STRIKE || phase == PHASE_SPECIAL ? 1.0f : 0.05f;
+					const float scale = saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
+												saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL
+											? 1.0f
+											: 0.05f;
 					swing.Sample( *owner, rank, base, tip, jkx::SaberStyleDamageDef( moveStyle ), scale, false,
-								  phase == PHASE_SPECIAL ? 3 : moveStyle );
+								  saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL ? 3 : moveStyle );
 				}
 			}
 			return SRESULT_WAIT;
 		}
-		if ( attackFullBody && phase == PHASE_SPECIAL ) {
+		if ( attackFullBody && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL ) {
 			owner->StopSaberAttackPose( actorAttack );
 			actorAttack = 0;
 		}
 	}
 	swing.Cancel( );
-	const char *clip = NULL;
-	if ( phase == PHASE_NONE ) {
+	jkx::saberMoveName_t nextMove = jkx::LS_NONE;
+	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_NONE ) {
 		moveStyle  = saberStyle.GetInteger( );
-		chainCount = 0;
+		saberMoves.SetMove( jkx::LS_READY );
 		idVec3 velocity;
-		clip = SelectSpecial( moveStyle, velocity );
+		const char *clip = SelectSpecial( moveStyle, velocity );
 		if ( clip != NULL ) {
 			if ( StartSpecial( clip, velocity, rank ) ) {
 				return SRESULT_WAIT;
@@ -1051,7 +1075,7 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 			SetState( "Idle", 0 );
 			return SRESULT_DONE;
 		} else {
-			strikeStart =
+			jkx::saberQuadrant_t strikeStart =
 				jkx::SaberStrikeDirection( owner->usercmd.forwardmove, owner->usercmd.rightmove, jkx::SABER_R );
 			if ( !directionalInput ) {
 				idVec3 eye;
@@ -1062,45 +1086,18 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 					strikeStart = jkx::SABER_T;
 				}
 			}
-			phase = PHASE_START;
-			clip  = va( "BOTH_S%d_S1_%s", moveStyle, jkx::SaberQuadrantName( strikeStart ) );
-		}
-	} else if ( phase == PHASE_START || phase == PHASE_TRANSITION ) {
-		phase	  = PHASE_STRIKE;
-		strikeEnd = jkx::SaberStrikeEnd( strikeStart );
-		clip	  = va( "BOTH_A%d_%s_%s", moveStyle, jkx::SaberQuadrantName( strikeStart ),
-						jkx::SaberQuadrantName( strikeEnd ) );
-	} else if ( phase == PHASE_STRIKE ) {
-		const jkx::saberQuadrant_t next =
-			directionalInput ? jkx::SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, strikeEnd ) : strikeEnd;
-		bool chain = wsfl.attack && strikeEnd != jkx::SABER_B && ( directionalInput || moveStyle == 1 );
-		if ( chain && moveStyle == 2 ) {
-			chain = chainCount <= 2 + gameLocal.random.RandomInt( 4 );
-		} else if ( chain && moveStyle == 3 ) {
-			// PM_SaberKataDone accepts 135, 180 and 215 degrees in the retail
-			// transition table. These are three, four and five quadrant steps.
-			const int steps = idMath::Abs( int( strikeEnd ) - int( next ) );
-			chain			= steps >= 3 && steps <= 5 && chainCount <= ( steps == 4 ? 1 : 2 );
-		}
-		if ( !chain ) {
-			phase = PHASE_RETURN;
-			clip  = va( "BOTH_R%d_%s_S1", moveStyle, jkx::SaberQuadrantName( strikeEnd ) );
-		} else {
-			strikeStart = next;
-			if ( strikeStart == strikeEnd ) {
-				strikeEnd = jkx::SaberStrikeEnd( strikeStart );
-				clip	  = va( "BOTH_A%d_%s_%s", moveStyle, jkx::SaberQuadrantName( strikeStart ),
-								jkx::SaberQuadrantName( strikeEnd ) );
-			} else {
-				phase = PHASE_TRANSITION;
-				clip  = va( "BOTH_T%d_%s_%s", moveStyle, jkx::SaberQuadrantName( strikeEnd ),
-							jkx::SaberQuadrantName( strikeStart ) );
-			}
+			nextMove = saberMoves.Start( strikeStart );
 		}
 	} else {
-		StopSwing( );
-		SetState( "Idle", 0 );
-		return SRESULT_DONE;
+		const jkx::saberQuadrant_t end = jkx::saberMoveData[ saberMoves.current ].endQuad;
+		const jkx::saberQuadrant_t next =
+			directionalInput ? jkx::SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, end ) : end;
+		nextMove = saberMoves.Successor( wsfl.attack && ( directionalInput || moveStyle == 1 ), next, moveStyle );
+		if ( nextMove == jkx::LS_READY ) {
+			StopSwing( );
+			SetState( "Idle", 0 );
+			return SRESULT_DONE;
+		}
 	}
 	// Outcast keeps locomotion on the legs if the player is moving, ducking
 	// or jumping. With neutral grounded input the attack drives both channels.
@@ -1109,14 +1106,19 @@ stateResult_t jkxWeaponSaber::AdvancePlayerAttack( ) {
 						  gameLocal.time >= owner->spawnArgs.GetInt( "roll_until" ) &&
 						  gameLocal.time >= owner->spawnArgs.GetInt( "takeoff_until" ) &&
 						  gameLocal.time >= owner->spawnArgs.GetInt( "landing_until" );
-	if ( !StartMove( clip, 100, fullBody ) ) {
+	if ( !StartMove( saberMoves.Clip( nextMove, moveStyle ), jkx::saberMoveData[ nextMove ].blendTime,
+					 fullBody || saberMoves.FullBody( nextMove, moveStyle ) ) ) {
 		StopSwing( );
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
 	}
-	swing.Begin( rank, gameLocal.time, animator->AnimLength( actorAttack ) );
-	if ( phase == PHASE_STRIKE ) {
-		++chainCount;
+	const int duration = saberMoves.BindPose( nextMove, moveStyle, *animator ) - gameLocal.time;
+	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_SABER_MOVE %d %s %d fullBody=%d\n", int( saberMoves.Phase( ) ),
+						  animator->CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ), duration, int( attackFullBody ) );
+	}
+	swing.Begin( rank, gameLocal.time, duration );
+	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ) {
 		StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
 	return SRESULT_WAIT;
