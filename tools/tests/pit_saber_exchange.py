@@ -10,8 +10,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--openjo", type=Path, required=True)
     parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--from-spawn", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--from-spawn", action="store_true",
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
+    mode.add_argument("--spectator", action="store_true", help="watch Luke fight Tavion with Kyle untargetable")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -20,11 +22,16 @@ def main():
     profiles = root / ".tmp/jkx/test-profiles"
     home = profiles / "saber-parity/openjk"
     profile = profiles / "charge-light"
-    stem = "spawn_exchange" if args.from_spawn else "exchange"
+    stem = "npc_exchange" if args.spectator else "spawn_exchange" if args.from_spawn else "exchange"
     label = f"pit-saber-{stem}"
     reference = ["wait 100", "cg_thirdPerson 1"]
     native = ["devmap jk2/pit", "waitMsec 1600", "pm_thirdPerson 1"]
-    if not args.from_spawn:
+    if args.spectator:
+        reference.extend(["notarget", "noclip", "cg_drawGun 0", "cg_thirdPerson 0", "setviewpos 687 -1092 12 0",
+                          "wait 2", "npc spawn luke luke", "setviewpos 806 -1370 4 90"])
+        native.extend(["notarget", "noclip", "ui_showGun 0", "pm_thirdPerson 0", "setviewpos 806 -1370 4 0 90 0",
+                       'spawn luke name luke origin "751 -1092 -10" angle 0', "ai_debugActions *"])
+    elif not args.from_spawn:
         reference.extend(["setviewpos 790 -1092 20 0", "give weaponnum 1", "weapon 1"])
         native.append("setviewpos 790 -1092 20 0 0 0")
     reference.append("wait 60")
@@ -34,18 +41,24 @@ def main():
     if args.from_spawn:
         exchanges = [("forward", False, 90), ("forward", True, 35), ("moveleft", True, 28),
                      ("back", False, 30), ("moveright", True, 40)]
+    if args.spectator:
+        exchanges = [(None, False, 36)] * 12
     for i, (movement, attack, frames) in enumerate(exchanges):
-        reference.append("+" + movement)
+        if movement:
+            reference.append("+" + movement)
         if attack:
             reference.append("+attack")
-        reference.extend([f"wait {frames}", "-" + movement])
+        reference.append(f"wait {frames}")
+        if movement:
+            reference.append("-" + movement)
         if attack:
             reference.append("-attack")
         reference.append(f"screenshot_png {stem}_{i}")
         ms = round(frames * 1000 / 60)
-        direction = movement.removeprefix("move")
-        native.extend([f"openq4_testInput {ms} {direction} 127" + (" attack" if attack else ""),
-                       f"waitMsec {ms}", f'screenshot "screenshots/{stem}_{i}.png"'])
+        if movement:
+            direction = movement.removeprefix("move")
+            native.append(f"openq4_testInput {ms} {direction} 127" + (" attack" if attack else ""))
+        native.extend([f"waitMsec {ms}", f'screenshot "screenshots/{stem}_{i}.png"'])
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     cfg = home / "OpenJK" / f"{label}.cfg"
@@ -80,6 +93,8 @@ def main():
                       "+exec", f"configs/{cfg.name}"], 150)
     if "EXCHANGE_DONE" not in log or any(not p.is_file() for p in native_files + reference_files):
         raise RuntimeError("Incomplete Pit capture sequence")
+    if args.spectator and any(f"JKX_DUELIST {actor} BOTH_A" not in log for actor in ("luke", "tavion")):
+        raise RuntimeError("Expected both duelists to attack in the spectator run")
     print(f"Captured {len(exchanges)} matched input intervals. Inspect the contact and facing in both views.")
 
 

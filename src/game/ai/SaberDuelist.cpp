@@ -148,9 +148,7 @@ bool jkxSaberDuelist::StartPhase( phase_t requested, const char *clip, bool loop
 		PlayAnim( ANIMCHANNEL_TORSO, clip, 2 );
 		if ( GetEnemy( ) != NULL ) {
 			TurnToward( GetEnemy( )->GetPhysics( )->GetOrigin( ) );
-			const bool stepping = gameLocal.time < spawnArgs.GetInt( "duel_step_until" ) &&
-								  move.moveCommand == MOVE_TO_POSITION && !move.fl.done;
-			if ( !stepping && EnemyDistance( *GetEnemy( ) ) > 0.0f ) {
+			if ( EnemyDistance( *GetEnemy( ) ) > 0.0f ) {
 				MoveToEnemy( );
 			}
 		}
@@ -254,6 +252,15 @@ void jkxSaberDuelist::RateEnemy( const idEntity *target ) {
 
 // Outcast's Jedi_CombatDistance backs off inside saber reach. Jedi_Strafe
 // alternates timed lateral movement with intervals of ordinary combat.
+bool jkxSaberDuelist::MoveToEnemy( ) {
+	if ( GetEnemy( ) != NULL && !aifl.scripted && !spawnArgs.GetBool( "no_enemy_chase" ) &&
+		 gameLocal.time < spawnArgs.GetInt( "duel_step_until" ) && move.moveCommand == MOVE_TO_POSITION &&
+		 !move.fl.done && spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( GetEnemy( ) ) ) {
+		return true;
+	}
+	return idAI::MoveToEnemy( );
+}
+
 bool jkxSaberDuelist::TryFootwork( idEntity &target ) {
 	const int now = gameLocal.time;
 	if ( !GetPhysics( )->HasGroundContacts( ) ) {
@@ -306,6 +313,7 @@ bool jkxSaberDuelist::TryFootwork( idEntity &target ) {
 			continue;
 		}
 		spawnArgs.SetInt( "duel_step_until", now + duration );
+		spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &target ) );
 		if ( index != 0 ) {
 			spawnArgs.SetInt( "noStrafe", now + duration + gameLocal.random.RandomInt( 4001 ) );
 		}
@@ -322,7 +330,6 @@ bool jkxSaberDuelist::TryFootwork( idEntity &target ) {
 // from which its following cut starts. An overhead cut ends at the bottom.
 bool jkxSaberDuelist::ContinueCut( jkx::saberQuadrant_t from, bool parry ) {
 	using namespace jkx;
-
 	struct choice_t {
 		int	 cut;
 		bool transition;
@@ -372,9 +379,6 @@ void jkxSaberDuelist::TryAttack( ) {
 		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ) {
 		return;
 	}
-	if ( target != NULL && target->health > 0 && !counter ) {
-		TryFootwork( *target );
-	}
 	if ( gameLocal.time >= nextAttack && target != NULL && CanStrike( *target ) &&
 		 !spawnArgs.GetBool( "no_ranged_fire" ) ) {
 		moveIndex		   = gameLocal.random.RandomInt( int( sizeof( moves ) / sizeof( moves[ 0 ] ) ) );
@@ -393,6 +397,13 @@ void jkxSaberDuelist::TryAttack( ) {
 	}
 }
 
+bool jkxSaberDuelist::HasQuickReactions( ) const {
+	// WP_InitForcePowers gives both currently supported duelists rank three.
+	const int defense = spawnArgs.GetInt( "saber_defense", "3" );
+	const int skill	  = g_skill.GetInteger( );
+	return spawnArgs.GetInt( "saber_style" ) == 5 || ( defense > 1 && skill > 1 ) || ( defense > 2 && skill > 0 );
+}
+
 void jkxSaberDuelist::ReadIncomingSwing( ) {
 	idEntity *attacker = GetEnemy( );
 	idVec3	  base;
@@ -407,7 +418,8 @@ void jkxSaberDuelist::ReadIncomingSwing( ) {
 		} else if ( attacker->IsType( jkxSaberDuelist::Type ) ) {
 			jkxSaberDuelist *opponent = static_cast<jkxSaberDuelist *>( attacker );
 			trace_t			 blade;
-			if ( ( opponent->phase == WINDUP || opponent->phase == STRIKE || opponent->phase == BUTTERFLY ) &&
+			if ( ( opponent->phase == WINDUP || opponent->phase == STRIKE || opponent->phase == TRANSITION ||
+				   opponent->phase == BUTTERFLY ) &&
 				 opponent->ReadBlade( base, blade ) ) {
 				tip		 = blade.endpos;
 				observed = true;
@@ -424,10 +436,10 @@ void jkxSaberDuelist::ReadIncomingSwing( ) {
 	observedBase			= base;
 	observedTip				= tip;
 	observedAttacker		= attacker;
-	const bool quick		= spawnArgs.GetInt( "saber_style" ) == 5;
+	const bool quick		= HasQuickReactions( );
 	if ( !continuous ||
-		 ( phase != READY && phase != GUARD &&
-		   !( quick && ( phase == WINDUP || phase == STRIKE || phase == RECOVER ) ) ) ||
+		 ( phase != READY && phase != GUARD && phase != RECOVER && phase != TRANSITION &&
+		   !( quick && ( phase == WINDUP || phase == STRIKE ) ) ) ||
 		 baseDelta.LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ||
 		 tipDelta.LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ||
 		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ||
@@ -469,7 +481,7 @@ void jkxSaberDuelist::ReadIncomingSwing( ) {
 	const float	 height	   = diff.z;
 	const float	 side	   = diff * -viewAxis[ 1 ];
 	const bool	 grounded  = GetPhysics( )->HasGroundContacts( );
-	const bool	 canDodge  = grounded && !move.fl.crouching && ( phase == READY || phase == GUARD );
+	const bool	 canDodge  = grounded && !move.fl.crouching && ( phase == READY || phase == GUARD || phase == RECOVER );
 	const bool	 dodge	   = canDodge && distance > 16.0f && gameLocal.random.RandomInt( 3 ) != 0;
 	const char	*clip	   = "BOTH_P1_S1_T_";
 	const char	*dodgeClip = NULL;
@@ -549,7 +561,7 @@ void jkxSaberDuelist::ReadIncomingSwing( ) {
 	}
 	const int skill	   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	int		  debounce = 0;
-	if ( quick ) {
+	if ( spawnArgs.GetInt( "saber_style" ) == 5 ) {
 		debounce = skill == 0 ? 100 : 0;
 	} else if ( skill == 2 ) {
 		debounce = gameLocal.random.RandomInt( 151 );
@@ -570,7 +582,7 @@ bool jkxSaberDuelist::TrySaberMeleeParry( idActor &attacker, const idVec3 &start
 	idVec3	   crossing;
 	trace_t	   solid;
 	const bool quickReaction =
-		spawnArgs.GetInt( "saber_style" ) == 5 && ( phase == WINDUP || phase == STRIKE || phase == RECOVER );
+		phase == TRANSITION || phase == RECOVER || ( HasQuickReactions( ) && ( phase == WINDUP || phase == STRIKE ) );
 	if ( ( phase != READY && phase != GUARD && !quickReaction ) || !ReadBlade( guard, solid ) ||
 		 !jkx::SaberIntercepts( start, contact, guard, solid.endpos, jkx::SaberContactTolerance( ), &crossing ) ) {
 		return false;
@@ -1134,7 +1146,7 @@ void jkxSaberDuelist::Think( ) {
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
 		return;
 	}
-	const idEntity *enemy  = GetEnemy( );
+	idEntity *enemy = GetEnemy( );
 	RateEnemy( enemy );
 	const bool		active = enemy != NULL && !IsHidden( ) &&
 							 ( enemy == rangedThreat.GetEntity( ) ||
@@ -1149,6 +1161,14 @@ void jkxSaberDuelist::Think( ) {
 	}
 	UpdatePhase( );
 	ReadIncomingSwing( );
+	// Jedi_CombatDistance keeps the legs working during ordinary torso cuts.
+	// Scripted full-body moves retain control of the movement goal.
+	if ( enemy != NULL && enemy->health > 0 && !counter && !aifl.scripted &&
+		 gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" ) &&
+		 ( phase == READY || phase == WINDUP || phase == STRIKE || phase == TRANSITION || phase == GUARD ||
+		   phase == RECOVER ) ) {
+		TryFootwork( *enemy );
+	}
 	TryJumpChase( );
 	TryForcePower( );
 	TryAttack( );
