@@ -88,6 +88,7 @@ private:
 	stateResult_t State_Legs_SaberSpin( const stateParms_t &parms );
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
 	void AdjustAggression( int change );
+	void CombatIdle( idEntity &opponent );
 	void ConsumeSaberEvents( );
 	void AdjustSaberStyle( int requested );
 	void UpdateSaberStyle( bool attacking );

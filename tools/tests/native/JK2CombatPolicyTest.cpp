@@ -14,6 +14,45 @@ static bool CheckShieldDamage( int damage, int shield, int maxHealth, int expect
 	return false;
 }
 
+struct IdleDraws {
+	int	 values[ 3 ];
+	int	 bounds[ 3 ];
+	int	 count;
+	bool valid;
+
+	int RandomInt( int bound ) {
+		if ( count >= 3 || bounds[ count ] != bound ) {
+			valid = false;
+			return 0;
+		}
+		return values[ count++ ];
+	}
+};
+
+static bool CheckIdleDecisions( ) {
+	using jk2::jediIdle_t;
+	IdleDraws rolls = { { 0, 0, 0 }, { 19, 6, 2 }, 0, true };
+	if ( jk2::JediCombatIdle( rolls, 63, 10, false, false, true, true, false, false ) != jediIdle_t::NONE ||
+		 jk2::JediCombatIdle( rolls, 300, 10, false, false, true, true, true, false ) != jediIdle_t::NONE ||
+		 jk2::JediCombatIdle( rolls, 300, 10, false, false, true, true, false, true ) != jediIdle_t::NONE ||
+		 rolls.count != 0 ) {
+		return false;
+	}
+	if ( jk2::JediCombatIdle( rolls, 201, 3, false, false, true, true, false, false ) !=
+			 jediIdle_t::LOWER_AND_GESTURE ||
+		 rolls.count != 3 || !rolls.valid ) {
+		return false;
+	}
+	rolls.count = 0;
+	if ( jk2::JediCombatIdle( rolls, 201, 3, false, true, true, true, false, false ) != jediIdle_t::LOWER_AND_VOICE ||
+		 rolls.count != 2 ) {
+		return false;
+	}
+	rolls.count = 0;
+	return jk2::JediCombatIdle( rolls, 200, 3, false, true, true, true, false, false ) == jediIdle_t::VOICE &&
+		   rolls.count == 1 && rolls.valid;
+}
+
 static bool CheckWeaponNumbers( ) {
 	const char *const expected[] = { "weapon_saber",	 "weapon_bryar",	"weapon_e11",	   "weapon_disruptor",
 									 "weapon_bowcaster", "weapon_repeater", "weapon_demp2",	   "weapon_flechette",
@@ -65,7 +104,7 @@ int main( ) {
 		jk2::JediAttackRequest( false, false, false, true, true, false ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, true ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
-	const bool weaponsPassed = CheckWeaponNumbers( );
+	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
