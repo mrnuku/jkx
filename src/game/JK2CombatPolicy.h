@@ -3,6 +3,24 @@
 
 namespace jk2 {
 
+// Outcast wp_saber.cpp: ForceGrip and the FP_GRIP branch of WP_ForcePowerRun.
+inline constexpr int GRIP_MIN_ENERGY = 26;
+
+inline int GripFirstDelay( int rank ) {
+	return rank == 1 ? 250 : 1000;
+}
+
+inline int GripDamage( int rank ) {
+	return rank >= 3 ? 9 : ( rank == 2 ? 6 : 0 );
+}
+
+template<class Random> inline int GripTickDelay( Random &random, int rank, bool playerTarget ) {
+	if ( playerTarget ) {
+		return 100 + random.RandomInt( 501 );
+	}
+	return rank >= 3 ? 150 + random.RandomInt( 601 ) : 250 + random.RandomInt( 751 );
+}
+
 // Raven's SP weapons.h IDs. These are independent of SDK weapon slots and states.
 enum class weapon_t {
 	WP_NONE = 0,

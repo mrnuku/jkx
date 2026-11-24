@@ -1791,6 +1791,22 @@ bool jkxJedi::TryForcePower( ) {
 	return !gripped;
 }
 
+bool jkxJedi::RepelGrip( idActor &caster, int gripRank ) {
+	if ( idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 && ( Rank( ) == jk2::RANK_CIVILIAN || gripRank > 1 ) ) {
+		return false;
+	}
+	const int pushRank = spawnArgs.GetInt( "force_push_level" );
+	PlayCombatVoice( "deflect" );
+	const bool pushed = pushRank > 0 && !aifl.scripted && !saberMoves.Paired( ) &&
+						spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_PUSH ].energyRequired &&
+						StartForcePower( FORCE_PUSH, caster, pushRank );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_GRIP_REPEL t=%d actor=%s caster=%s rank=%d pushed=%d\n", gameLocal.time, GetName( ),
+						  caster.GetName( ), gripRank, int( pushed ) );
+	}
+	return true;
+}
+
 bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	const forceMove_t &powerDef = forceMoves[ power ];
 	const int		   now		= gameLocal.time;
@@ -1802,6 +1818,12 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		return false;
 	}
 	idVec3 saberStart;
+	if ( power == FORCE_GRIP &&
+		 ( target.spawnArgs.GetBool( "force_immune" ) || target.spawnArgs.GetInt( "force_grip_until" ) > now ||
+		   ( target.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( target ).RepelGrip( *this, rank ) ) ||
+		   ( rank == 1 && !target.GetPhysics( )->HasGroundContacts( ) ) ) ) {
+		return false;
+	}
 	if ( power == FORCE_SABER_THROW ) {
 		trace_t blade;
 		if ( hilt.GetEntity( ) == NULL || !ReadBlade( saberStart, blade ) ||
@@ -1817,17 +1839,17 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		move.fl.allowAnimMove	  = false;
 		move.fl.allowPrevAnimMove = false;
 		if ( power == FORCE_GRIP ) {
-			phaseEnd = now + 3000;
+			phaseEnd = now + ( rank == 1 ? 5000 : 3000 );
 		} else if ( rank > 1 ) {
 			const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 			phaseEnd		= now + 1000 + gameLocal.random.RandomInt( 2001 + skill * 500 );
 		}
 		spawnArgs.SetInt( "npc_force_channel", power );
 		spawnArgs.SetInt( "npc_force_target", gameLocal.GetSpawnId( &target ) );
-		spawnArgs.SetInt( "npc_force_tick", now );
+		spawnArgs.SetInt( "npc_force_tick", power == FORCE_GRIP ? now + jk2::GripFirstDelay( rank ) : now );
 		spawnArgs.SetInt( "npc_force_health", health );
 		if ( power == FORCE_GRIP ) {
-			const idVec3 anchor = target.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 48 );
+			const idVec3 anchor = target.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, rank > 1 ? 48 : 0 );
 			target.spawnArgs.SetVector( "force_grip_goal", anchor );
 			target.spawnArgs.SetInt( "force_grip_owner", gameLocal.GetSpawnId( this ) );
 			target.spawnArgs.SetInt( "force_grip_until", now + 100 );
@@ -1915,6 +1937,11 @@ void jkxJedi::UpdateForcePower( ) {
 		return;
 	}
 	if ( grip ) {
+		if ( target->spawnArgs.GetInt( "force_grip_owner" ) != gameLocal.GetSpawnId( this ) ||
+			 ( spawnArgs.GetInt( "force_grip_level" ) == 1 && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
+			EndForceChannel( true );
+			return;
+		}
 		target->spawnArgs.SetInt( "force_grip_until", now + 100 );
 	} else {
 		idVec3				wrist = GetEyePosition( );
@@ -1928,11 +1955,22 @@ void jkxJedi::UpdateForcePower( ) {
 							  MASK_SHOT_BOUNDINGBOX, this );
 		jkx::PresentForceArc( forceArcHandle, entityNumber, wrist, arc.endpos );
 	}
-	if ( now >= spawnArgs.GetInt( "npc_force_tick" ) ) {
+	const int due = spawnArgs.GetInt( "npc_force_tick" );
+	if ( grip ? now > due : now >= due ) {
 		const idVec3 direction = ( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).ToNormal( );
-		target->Damage( this, this, direction, grip ? "damage_force_grip" : "damage_force_lightning",
-						grip ? 1.0f : 2.0f, INVALID_JOINT );
-		spawnArgs.SetInt( "npc_force_tick", now + ( grip ? 500 : 100 ) );
+		const int	 rank		  = spawnArgs.GetInt( "force_grip_level" );
+		const int	 damage		  = grip ? jk2::GripDamage( rank ) : 2;
+		const bool	 playerTarget = target->IsType( idPlayer::Type );
+		if ( damage > 0 ) {
+			target->Damage( this, this, direction, grip ? "damage_force_grip" : "damage_force_lightning", damage,
+							INVALID_JOINT );
+		}
+		const int delay = grip ? jk2::GripTickDelay( gameLocal.random, rank, playerTarget ) : 100;
+		spawnArgs.SetInt( "npc_force_tick", now + delay );
+		if ( grip && DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_GRIP_TICK t=%d actor=%s rank=%d player=%d damage=%d delay=%d\n", now, GetName( ),
+							  rank, int( playerTarget ), damage, delay );
+		}
 	}
 }
 

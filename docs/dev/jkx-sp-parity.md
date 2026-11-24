@@ -1565,3 +1565,11 @@ The six medium clearance trials (three per bridge and walkway) reached death. Th
 Outcast's Jedi_Strafe can arm the walking timer for an ordinary strafe. Jedi_ApplyTimers requests walking while that timer is active and the debounced forward command is zero. A taunt requests walking independently; the evasion decision cancels both timers. The duelist now sends that choice through the native locomotion state. Scripted movement, tethers, crouching and explicit gait restrictions retain SDK ownership.
 
 The native fixture checks pure and diagonal steps, taunts and exact timer expiry. In the staged medium walkway fight Tavion switched to walking at 22384 ms with forward command zero and a walking deadline of 23404 ms. Her legs sampled walk at 22384, 22400 and 22416 ms while the torso continued BOTH_R5_B__S1. Walking selection and simultaneous upper-body recovery were observed. Exact retail ground speed remains unmeasured.
+
+### Force Grip against a Jedi
+
+Retail ForceGrip requires 26 energy before acquisition. Desann repels Grip at every rank. The other named Jedi classes repel rank one above civilian NPC rank. A successful higher-rank Grip on a Jedi is therefore possible. Both player input and AI-selected Grip now ask the defending duelist to resolve repulsion. Rank one holds a grounded target without lifting it. Higher ranks charge the player's energy on damaging pulses; a Jedi caster retains the retail NPC energy exemption.
+
+The first rank-one pulse is due after 250 ms and does zero damage. Higher ranks allow the target 1000 ms before the first damaging pulse, then apply 6 or 9 base damage. The retail debounce is strict. Delays against NPCs are 250–1000 ms at ranks one and two, or 150–750 ms at rank three. Player targets use 100–600 ms. Fixed-draw native fixtures check the shared amounts and bounds. These are requested damage values before ordinary damage processing.
+
+At the authored Pit start, two aimed rank-one player inputs were repelled by Tavion, with both counter-pushes recorded and no held-target sample. A rank-two repeat recorded the held target twice. The controlled Desann–Luke bridge fight reached Luke's death without an observed NPC Grip tick. An escape roll during an established hold, rank-three carrying by NPCs and release recovery still require separate work.

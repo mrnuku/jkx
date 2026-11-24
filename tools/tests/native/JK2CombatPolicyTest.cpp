@@ -113,6 +113,17 @@ static bool CheckWalkButton( ) {
 		   jk2::JediWalkButton( 127, 99, 0, 100 ) && !jk2::JediWalkButton( 127, 100, 0, 100 );
 }
 
+static bool CheckGripTicks( ) {
+	IdleDraws npc	 = { { 0, 750, 600 }, { 751, 751, 601 }, 0, true };
+	IdleDraws player = { { 0, 500, 250 }, { 501, 501, 501 }, 0, true };
+	return jk2::GripFirstDelay( 1 ) == 250 && jk2::GripFirstDelay( 2 ) == 1000 && jk2::GripFirstDelay( 3 ) == 1000 &&
+		   jk2::GripDamage( 1 ) == 0 && jk2::GripDamage( 2 ) == 6 && jk2::GripDamage( 3 ) == 9 &&
+		   jk2::GripTickDelay( npc, 1, false ) == 250 && jk2::GripTickDelay( npc, 2, false ) == 1000 &&
+		   jk2::GripTickDelay( npc, 3, false ) == 750 && jk2::GripTickDelay( player, 1, true ) == 100 &&
+		   jk2::GripTickDelay( player, 2, true ) == 600 && jk2::GripTickDelay( player, 3, true ) == 350 && npc.valid &&
+		   player.valid;
+}
+
 static bool CheckJumpClips( ) {
 	return !std::strcmp( jk2::JediTakeoffClip( 0, 0, true, jk2::RANK_COMMANDER ), "BOTH_JUMP1" ) &&
 		   !std::strcmp( jk2::JediTakeoffClip( 1, -1, true, jk2::RANK_CREWMAN ), "BOTH_FLIP_F" ) &&
@@ -296,11 +307,11 @@ int main( ) {
 		jk2::JediAttackRequest( false, false, false, true, true, false ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, true ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
-	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
-							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
-							   CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) &&
-							   CheckButterfly( ) && CheckChannelStart( ) && CheckJumpGuard( ) && CheckWalkButton( ) &&
-							   CheckJumpClips( ) && CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( );
+	const bool weaponsPassed =
+		CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) && CheckParryDelays( ) &&
+		CheckDuckDecisions( ) && CheckLowEvasion( ) && CheckSpeedResponse( ) && CheckRangedForce( ) &&
+		CheckFlipTargets( ) && CheckButterfly( ) && CheckChannelStart( ) && CheckJumpGuard( ) && CheckWalkButton( ) &&
+		CheckGripTicks( ) && CheckJumpClips( ) && CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&

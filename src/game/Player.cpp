@@ -13,6 +13,7 @@
 #include "weapon/ForcePresentation.h"
 
 #include "ai/AI.h"
+#include "ai/Jedi.h"
 #include "ai/AI_Manager.h"
 #include "Weapon.h"
 #include "weapon/WeaponSaber.h"
@@ -78,7 +79,6 @@ static const int JK2_FORCE_HEAL_MAX_POINTS = 25;
 static const float JK2_FORCE_GRIP_RANGE			= 512.0f;
 static const int   JK2_FORCE_GRIP_START_COST	= 20;
 static const int   JK2_FORCE_GRIP_TICK_COST		= 3;
-static const int   JK2_FORCE_GRIP_TICK_INTERVAL = 500;
 static const int   JK2_FORCE_GRIP_HOLD_MSEC		= 100;
 
 static const int JK2_MIND_TRICK_IMPULSE		= 58;
@@ -16150,7 +16150,8 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 
 static bool CanGripJK2Actor( const idPlayer *player, const idEntity *target ) {
 	return target != NULL && target->IsType( idAI::Type ) && target->health > 0 && target->fl.takedamage &&
-		   !target->IsHidden( ) && target->GetBindMaster( ) == NULL && target->spawnArgs.GetBool( "force_grippable" ) &&
+		   !target->IsHidden( ) && target->GetBindMaster( ) == NULL &&
+		   ( target->IsType( jkxJedi::Type ) || target->spawnArgs.GetBool( "force_grippable" ) ) &&
 		   !target->spawnArgs.GetBool( "force_immune" ) && static_cast<const idActor *>( target )->team != player->team;
 }
 
@@ -16174,7 +16175,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 	const bool pressed = held && !spawnArgs.GetBool( "force_grip_held" );
 	spawnArgs.SetBool( "force_grip_held", held );
 	const int rank = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_grip_level" ) );
-	if ( !held || rank == 0 || !CanUseJK2Force( this ) ) {
+	if ( ( !held && rank > 1 ) || rank == 0 || !CanUseJK2Force( this ) ) {
 		StopJK2ForceGrip( );
 		return;
 	}
@@ -16182,7 +16183,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 	const idVec3 eye	  = GetEyePosition( );
 	const idVec3 forward  = viewAngles.ToForward( );
 	const int	 targetId = spawnArgs.GetInt( "force_grip_target" );
-	if ( targetId != 0 && gameLocal.time >= spawnArgs.GetInt( "force_grip_end" ) ) {
+	if ( targetId != 0 && rank == 1 && gameLocal.time >= spawnArgs.GetInt( "force_grip_end" ) ) {
 		StopJK2ForceGrip( );
 		return;
 	}
@@ -16193,7 +16194,8 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		idEntityPtr<idEntity> reference;
 		reference.SetSpawnId( targetId );
 		target = reference.GetEntity( );
-		if ( !CanGripJK2Actor( this, target ) || target->spawnArgs.GetInt( "force_grip_owner" ) != ownerId ) {
+		if ( !CanGripJK2Actor( this, target ) || target->spawnArgs.GetInt( "force_grip_owner" ) != ownerId ||
+			 ( rank == 1 && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
 			StopJK2ForceGrip( );
 			return;
 		}
@@ -16210,7 +16212,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 			return;
 		}
 	} else {
-		if ( !pressed || energy < JK2_FORCE_GRIP_START_COST ) {
+		if ( !pressed || energy < jk2::GRIP_MIN_ENERGY || jkxSaberMoveController::IsPaired( this ) ) {
 			return;
 		}
 		gameLocal.TracePoint( this, trace, eye, eye + forward * JK2_FORCE_GRIP_RANGE, MASK_SHOT_BOUNDINGBOX, this );
@@ -16221,12 +16223,16 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		if ( !CanGripJK2Actor( this, target ) || target->spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time ) {
 			return;
 		}
+		if ( ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->RepelGrip( *this, rank ) ) ||
+			 ( rank == 1 && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
+			return;
+		}
 		const idVec3 origin	  = target->GetPhysics( )->GetOrigin( );
 		const idVec3 up		  = -physicsObj.GetGravityNormal( );
 		const float	 distance = ( target->GetPhysics( )->GetAbsBounds( ).GetCenter( ) - eye ).Length( );
 		spawnArgs.SetInt( "force_grip_target", gameLocal.GetSpawnId( target ) );
-		spawnArgs.SetInt( "force_grip_end", gameLocal.time + ( rank == 1 ? 1000 : 3000 ) );
-		spawnArgs.SetInt( "force_grip_tick", gameLocal.time + JK2_FORCE_GRIP_TICK_INTERVAL );
+		spawnArgs.SetInt( "force_grip_end", rank == 1 ? gameLocal.time + 5000 : 0 );
+		spawnArgs.SetInt( "force_grip_tick", gameLocal.time + jk2::GripFirstDelay( rank ) );
 		spawnArgs.SetFloat( "force_grip_distance", idMath::ClampFloat( 128.0f, 256.0f, distance ) );
 		spawnArgs.SetVector( "force_grip_anchor", origin + ( rank > 1 ? up * 48.0f : vec3_zero ) );
 		target->spawnArgs.SetInt( "force_grip_owner", ownerId );
@@ -16234,21 +16240,23 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		spawnArgs.SetInt( "force_energy", energy );
 		jkx::PlayForceCue( *this, "snd_grip" );
 	}
-	if ( rank > 1 && gameLocal.time >= spawnArgs.GetInt( "force_grip_tick" ) ) {
-		if ( energy < JK2_FORCE_GRIP_TICK_COST ) {
-			StopJK2ForceGrip( );
-			return;
+	if ( gameLocal.time > spawnArgs.GetInt( "force_grip_tick" ) ) {
+		const int damage = jk2::GripDamage( rank );
+		if ( damage > 0 ) {
+			if ( energy < JK2_FORCE_GRIP_TICK_COST ) {
+				StopJK2ForceGrip( );
+				return;
+			}
+			spawnArgs.SetInt( "force_energy", energy - JK2_FORCE_GRIP_TICK_COST );
+			idEntityPtr<idEntity> damaged( target );
+			target->Damage( this, this, forward, "damage_force_grip", damage, INVALID_JOINT );
+			target = damaged.GetEntity( );
+			if ( target == NULL || target->health <= 0 ) {
+				StopJK2ForceGrip( );
+				return;
+			}
 		}
-		static const float damage[] = { 0.0f, 0.0f, 6.0f, 9.0f };
-		spawnArgs.SetInt( "force_energy", energy - JK2_FORCE_GRIP_TICK_COST );
-		spawnArgs.SetInt( "force_grip_tick", gameLocal.time + JK2_FORCE_GRIP_TICK_INTERVAL );
-		idEntityPtr<idEntity> damaged( target );
-		target->Damage( this, this, forward, "damage_force_grip", damage[ rank ], INVALID_JOINT );
-		target = damaged.GetEntity( );
-		if ( target == NULL || target->health <= 0 ) {
-			StopJK2ForceGrip( );
-			return;
-		}
+		spawnArgs.SetInt( "force_grip_tick", gameLocal.time + jk2::GripTickDelay( gameLocal.random, rank, false ) );
 	}
 	idVec3 goal = spawnArgs.GetVector( "force_grip_anchor" );
 	if ( rank == 3 ) {
