@@ -120,6 +120,28 @@ def report_jedi_decisions(trace, opponent="tavion"):
             raise RuntimeError(f"Incorrect airborne velocity after {actor}'s wall flip at {stamp}")
         print(f"Wall flip: {actor} {clip} at {stamp} ms, probe fraction {fraction}, "
               f"{'legs only' if legs_only == '1' else 'full body'}, velocity {velocity}")
+    takeoffs = Counter()
+    for jump in re.finditer(r"^DUEL_TAKEOFF t=(\d+) actor=(\w+) clip=(\w+) both=([01])", trace, re.M):
+        stamp, actor, clip, both = jump.groups()
+        pose = re.search(rf"^SABER_POSE t={stamp} actor={actor} .*?torso=(\w+) .*?legs=(\w+)", trace[jump.end():], re.M)
+        expected_legs = clip
+        expected_torso = clip if both == "1" else None
+        if pose:
+            intervening = trace[jump.end():jump.end() + pose.start()]
+            for successor, full_body in re.findall(
+                    rf"^SABER_BIND actor={actor} .*?clip=(\w+) both=([01]) .*?start={stamp} ", intervening, re.M):
+                expected_torso = successor
+                if full_body == "1":
+                    expected_legs = successor
+        if not pose or pose[2] != expected_legs or (expected_torso and pose[1] != expected_torso):
+            raise RuntimeError(f"{actor} takeoff {clip} at {stamp} expected legs {expected_legs}, "
+                               f"torso {expected_torso}, observed {pose.groups() if pose else None}")
+        if expected_legs != clip:
+            print(f"{actor} takeoff superseded by full-body {expected_legs} at {stamp}")
+            continue
+        takeoffs[(actor, clip)] += 1
+    for (actor, clip), count in sorted(takeoffs.items()):
+        print(f"Takeoff pose: {actor} {clip} x{count}")
     for run in re.finditer(r"^DUEL_WALL_RUN t=(\d+) actor=(\w+) clip=(\w+) legsOnly=([01]) .*?velocity=(.*)$", trace, re.M):
         stamp, actor, clip, legs_only, velocity = run.groups()
         pose = re.search(rf"^SABER_POSE t={stamp} actor={actor} .*?torso=(\w+) .*?legs=(\w+)", trace[run.end():], re.M)
@@ -169,6 +191,8 @@ def report_attack_playback(trace):
     butterfly_samples = 0
     spin_samples = 0
     flip_samples = 0
+    takeoff_samples = 0
+    jump_legs = {}
     wall_legs = {}
     wall_spin_samples = 0
     wall_stops = {}
@@ -182,6 +206,9 @@ def report_attack_playback(trace):
         wall = re.match(r"DUEL_(?:WALL|WALL_RUN) t=(\d+) actor=(\w+) clip=(\w+) legsOnly=1 ", line)
         if wall:
             wall_legs[wall[2]] = (previous_bind.get(wall[2]), wall[3])
+        takeoff = re.match(r"DUEL_TAKEOFF t=(\d+) actor=(\w+) clip=(\w+) both=0 ", line)
+        if takeoff:
+            jump_legs[takeoff[2]] = (previous_bind.get(takeoff[2]), takeoff[3])
         lost = re.match(r"DUEL_WALL_LOST t=(\d+) actor=(\w+) side=(-?1) fraction=([\d.]+) normalZ=([-\d.]+) end=(\d+)", line)
         if lost:
             stamp, actor, side, fraction, normal_z, end = lost.groups()
@@ -249,6 +276,8 @@ def report_attack_playback(trace):
             wall_override = wall_legs.get(pose[2]) == (previous_bind.get(pose[2]), spin[6])
             if wall_override:
                 wall_spin_samples += 1
+            elif jump_legs.get(pose[2]) == (previous_bind.get(pose[2]), spin[6]):
+                takeoff_samples += 1
             elif spin[1] == spin[6] and spin[4] == spin[7]:
                 spin_samples += 1
             else:
@@ -256,8 +285,11 @@ def report_attack_playback(trace):
         if pose and pose[3] in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1", "BOTH_FORCELEAP2_T__B_"):
             frames = re.search(r"frame=(\d+) start=-?\d+ end=(-?\d+) legs=(\w+) frame=(\d+)", line)
             if frames and int(pose[1]) < int(frames[2]):
-                flip_samples += 1
-                if pose[3] != frames[3] or frames[1] != frames[4]:
+                if pose[3] == frames[3] and frames[1] == frames[4]:
+                    flip_samples += 1
+                elif jump_legs.get(pose[2]) == (previous_bind.get(pose[2]), frames[3]):
+                    takeoff_samples += 1
+                else:
                     raise RuntimeError(f"Flip attack diverged on torso and legs: {line}")
         if pose and pose[2] in butterflies:
             expected, deadline = butterflies[pose[2]]
@@ -306,6 +338,7 @@ def report_attack_playback(trace):
     print(f"Committed torso samples matching the requested cut before its end or clash: {pose_samples}")
     print(f"Full-body spin samples with matching torso and leg frames: {spin_samples}")
     print(f"Spin samples with an explicit leg-only wall maneuver: {wall_spin_samples}")
+    print(f"Spin or flip samples with an explicit leg-only takeoff: {takeoff_samples}")
     print(f"Independent torso and lateral evasion samples: {lateral_samples}")
     print(f"Full-body butterfly samples with matching torso and leg frames: {butterfly_samples}")
     print(f"Full-body jump attack samples with matching torso and leg frames: {flip_samples}")

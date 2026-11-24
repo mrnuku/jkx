@@ -74,6 +74,7 @@ private:
 					 jkx::saberMoveName_t			 move  = jkx::LS_NONE,
 					 jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	void UpdateWallRun( );
+	void PlayJumpTakeoff( int forward, int right, bool charged );
 	bool JumpOffRunningWall( int side, const idAnimBlend &legs );
 	void SetDefenseTimers( jk2::jediDefense_t defense );
 	bool CanFlipOver( idEntity &target, const idVec3 &forward ) const;
@@ -95,6 +96,7 @@ private:
 	bool HasQuickReactions( ) const;
 	stateResult_t State_Legs_SaberDuck( const stateParms_t &parms );
 	bool LateralEvasionActive( );
+	stateResult_t State_Legs_JediJump( const stateParms_t &parms );
 	stateResult_t State_Legs_SaberEvasion( const stateParms_t &parms );
 	stateResult_t State_Legs_SaberSpin( const stateParms_t &parms );
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
