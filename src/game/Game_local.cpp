@@ -1258,7 +1258,7 @@ the session may have written some data to the file already
 // RAVEN BEGIN
 // mekberg: added saveTypes
 // Checked before any JKX object state is decoded.
-static const int SAVE_LAYOUT = 0x4a4b5808;
+static const int SAVE_LAYOUT = 0x4a4b5809;
 
 void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 // RAVEN END

@@ -13,6 +13,11 @@ public:
 	void CleanupWeapon( ) override;
 	bool GuardBolt( ) override;
 	static bool DeflectBolt( idPlayer &player, const trace_t &impact, const idVec3 &incoming, idVec3 &outgoing );
+
+	jkxSaberMoveController &HeldMoves( ) {
+		return saberMoves;
+	}
+
 	bool CanGuardHeldBlade( ) const;
 	bool PlayBladeReaction( jkx::saberMoveName_t move );
 	bool PlayGuard( const char *clip, bool broken );

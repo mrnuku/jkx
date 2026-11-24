@@ -32,7 +32,7 @@ bool jkxSaberMoveController::Committed( ) const {
 }
 
 bool jkxSaberMoveController::MayStart( saberMoveName_t move, event_t event ) const {
-	if ( move <= LS_READY || move >= LS_MOVE_MAX ) {
+	if ( Paired( ) || gameLocal.time < releaseEnd || move <= LS_READY || move >= LS_MOVE_MAX ) {
 		return false;
 	}
 	if ( !Committed( ) ) {
@@ -89,6 +89,14 @@ void jkxSaberMoveController::Save( idSaveGame *out ) const {
 	out->WriteInt( lastPassTime );
 	out->WriteVec3( passBase );
 	out->WriteVec3( passTip );
+	partner.Save( out );
+	out->WriteInt( lockPose );
+	out->WriteInt( lockFrame );
+	out->WriteInt( deadline );
+	out->WriteInt( nextPress );
+	out->WriteBool( pressed );
+	out->WriteInt( releaseAnim );
+	out->WriteInt( releaseEnd );
 }
 
 void jkxSaberMoveController::Restore( idRestoreGame *in ) {
@@ -101,6 +109,20 @@ void jkxSaberMoveController::Restore( idRestoreGame *in ) {
 	in->ReadInt( lastPassTime );
 	in->ReadVec3( passBase );
 	in->ReadVec3( passTip );
+	partner.Restore( in );
+	int pose;
+	in->ReadInt( pose );
+	if ( pose < LOCK_NONE || pose > LOCK_CCW ) {
+		in->Error( "Invalid saved saber lock" );
+		return;
+	}
+	lockPose = static_cast<saberLockPose_t>( pose );
+	in->ReadInt( lockFrame );
+	in->ReadInt( deadline );
+	in->ReadInt( nextPress );
+	in->ReadBool( pressed );
+	in->ReadInt( releaseAnim );
+	in->ReadInt( releaseEnd );
 	if ( saved < LS_NONE || saved >= LS_MOVE_MAX || chainCount < 0 ) {
 		in->Error( "Invalid saved saber move" );
 		return;
@@ -337,6 +359,7 @@ struct heldBlade_t {
 };
 
 struct victimContact_t {
+	float				  damage;
 	idEntityPtr<idEntity> entity;
 	idVec3				  point;
 	idVec3				  direction;
@@ -473,12 +496,19 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 		jkx::saberBodyInterval_t spans[ 32 ];
 		const int				 n	   = jkx::TraceSaberBody( *victim, start, wall.endpos, spans, 32 );
 		float					 depth = 0.0f;
+		int						 critical = 0;
+		idAnimator				*animator = victim->GetAnimator( );
 		for ( int j = 0; j < n; ++j ) {
+			if ( j && animator &&
+				 DuelHitFraction( *animator, spans[ j ].joint ) >
+					 DuelHitFraction( *animator, spans[ critical ].joint ) ) {
+				critical = j;
+			}
 			depth += spans[ j ].exit - spans[ j ].enter;
 		}
 		if ( depth > 0.0f ) {
 			AddBodySample( pass, *victim, depth, sweep.baseDamage * multiplier, spans[ 0 ].enter / reach,
-						   spans[ 0 ].joint, start + direction * spans[ 0 ].enter, direction );
+						   spans[ critical ].joint, start + direction * spans[ 0 ].enter, direction );
 		}
 	}
 }
@@ -532,14 +562,15 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass ) {
 	SampleRay( sweep, pass, sweep.previousTip, sweep.tip, weight, false );
 }
 
-void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
+void PrepareDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 	idActor *owner = sweep.actor.GetEntity( );
 	if ( owner == NULL ) {
 		return;
 	}
 	for ( int i = 0; i < pass.victims.Num( ); ++i ) {
-		const victimContact_t &sample = pass.victims[ i ];
+		victimContact_t		  &sample = pass.victims[ i ];
 		idEntity			  *victim = sample.entity.GetEntity( );
+		sample.damage				  = -1.0f;
 		if ( victim == NULL ||
 			 !SaberDamageBeforeGuard( sample.fraction, pass.guard.fraction, pass.blocked, pass.broken ) ) {
 			continue;
@@ -559,6 +590,23 @@ void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
 				amount = idMath::ClampFloat( 25.0f, 100.0f, amount );
 			}
 		}
+		sample.damage = amount;
+	}
+}
+
+void ApplyPass( const heldBlade_t &sweep, const contactPass_t &pass ) {
+	idActor *owner = sweep.actor.GetEntity( );
+	if ( !owner ) {
+		return;
+	}
+	for ( int i = 0; i < pass.victims.Num( ); ++i ) {
+		const victimContact_t &sample = pass.victims[ i ];
+		idEntity			  *victim = sample.entity.GetEntity( );
+		if ( !victim || sample.damage < 0.0f ) {
+			continue;
+		}
+		const float amount = sample.damage;
+		const bool	player = victim->IsType( idPlayer::Type );
 		trace_t hit	 = { };
 		hit.c.point	 = sample.point;
 		hit.c.normal = -sample.direction;
@@ -597,8 +645,8 @@ void jkxSaberMoveController::ClearBladeHistory( ) {
 
 void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style,
 										  bool attackWindow ) {
-	if ( gameLocal.isClient || gameLocal.isMultiplayer || !gameLocal.isNewFrame || actor.health <= 0 ||
-		 lastBladeFrame == gameLocal.framenum ) {
+	if ( Paired( ) || gameLocal.time < releaseEnd || gameLocal.isClient || gameLocal.isMultiplayer ||
+		 !gameLocal.isNewFrame || actor.health <= 0 || lastBladeFrame == gameLocal.framenum ) {
 		return;
 	}
 	const bool continuous = lastBladeFrame == gameLocal.framenum - 1 && lastPassTime >= 0 &&
@@ -624,7 +672,13 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	blade.previousTip	  = passTip;
 	blade.move			  = current;
 	blade.due			  = continuous && gameLocal.time - lastPassTime >= 50;
-	blade.power			  = style == 5 ? 2 : idMath::ClampInt( 1, 3, style );
+	blade.power			  = style == 5 ? 2 : idMath::ClampInt( 1, 4, style );
+	if ( current >= LS_A_BACKSTAB && current <= LS_A_FLIP_SLASH ) {
+		blade.power = 3;
+	}
+	if ( actor.IsType( idPlayer::Type ) && actor.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ) {
+		blade.power = 3;
+	}
 	blade.baseDamage	  = attackWindow ? 2.5f * blade.power : ( Phase( ) == PHASE_TRANSITION ? 0.1f : 0.0f );
 	if ( !continuous || blade.due ) {
 		passBase	 = base;
@@ -689,9 +743,304 @@ void DecideGuards( const idList<contactPass_t> &passes, bool reverse, idList<rea
 }
 }
 
+namespace {
+jkxSaberMoveController *HeldController( idActor *actor ) {
+	if ( !actor ) {
+		return NULL;
+	}
+	if ( actor->IsType( jkxJedi::Type ) ) {
+		return &static_cast<jkxJedi *>( actor )->HeldMoves( );
+	}
+	if ( actor->IsType( idPlayer::Type ) ) {
+		rvWeapon *weapon = static_cast<idPlayer *>( actor )->weapon;
+		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+			return &static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+		}
+	}
+	return NULL;
+}
+
+int LockStrength( idActor &actor ) {
+	const int	skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	const char *type  = actor.GetEntityDefName( );
+	const int	base  = ( !idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) )
+							? 5
+							: actor.spawnArgs.GetInt( "saber_offense", "1" );
+	return Max( 1, base ) + gameLocal.random.RandomInt( skill + 1 );
+}
+
+void AlignLock( idActor &actor, const idVec3 &direction, float distance ) {
+	idPhysics *physics = actor.GetPhysics( );
+	trace_t	   trace;
+	physics->ClipTranslation( trace, direction * distance, NULL );
+	actor.SetOrigin( trace.endpos );
+	physics->SetLinearVelocity( vec3_origin );
+	const idAngles facing( 0, direction.ToYaw( ), 0 );
+	if ( actor.IsType( idPlayer::Type ) ) {
+		static_cast<idPlayer &>( actor ).SetViewAngles( facing );
+	} else {
+		actor.SetAngles( facing );
+		actor.viewAxis = facing.ToMat3( );
+	}
+}
+}
+
+// Controlled text fixture: submit a stationary segment through two live posed
+// models without modifying the combat state or their health.
+void jkxSaberMoveController::ProbeVictims( idActor &actor, idActor &first, idActor &second ) {
+	const idVec3 a	  = first.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	const idVec3 b	  = second.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	const idVec3 axis = ( b - a ).ToNormal( );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		const idVec3 offset =
+			mode == 2
+				? idVec3( 0, 0,
+						  first.GetPhysics( )->GetBounds( ).Size( ).z + second.GetPhysics( )->GetBounds( ).Size( ).z )
+				: vec3_origin;
+		heldBlade_t sweep  = { };
+		sweep.actor		   = &actor;
+		sweep.due		   = true;
+		sweep.baseDamage   = mode == 0 ? 0.0f : 2.5f;
+		sweep.previousBase = sweep.base = a - axis * 8.0f + offset;
+		sweep.previousTip = sweep.tip = b + axis * 8.0f + offset;
+		contactPass_t pass;
+		CollectPass( sweep, pass );
+		int	  hits	= 0;
+		float total = 0;
+		for ( int i = 0; i < pass.victims.Num( ); ++i ) {
+			const victimContact_t &hit = pass.victims[ i ];
+			if ( hit.entity.GetEntity( ) != &first && hit.entity.GetEntity( ) != &second ) {
+				continue;
+			}
+			++hits;
+			total += hit.total;
+			gameLocal.Printf( "SABER_PROBE mode=%d victim=%s fraction=%.4f damage=%.1f\n", mode,
+							  hit.entity.GetEntity( )->GetName( ), hit.fraction, hit.total );
+		}
+		gameLocal.Printf( "SABER_PROBE_TOTAL mode=%d victims=%d damage=%.1f\n", mode, hits, total );
+	}
+}
+
+void jkxSaberMoveController::Discontinuity( idEntity &entity ) {
+	if ( !entity.IsType( idActor::Type ) ) {
+		return;
+	}
+	idActor				   &actor	   = static_cast<idActor &>( entity );
+	jkxSaberMoveController *controller = HeldController( &actor );
+	if ( controller ) {
+		controller->HoldPair( actor, true );
+		controller->ClearBladeHistory( );
+	}
+}
+
+void jkxSaberMoveController::ShowFrame( idActor &actor ) {
+	idAnimator		  &anim	 = *actor.GetAnimator( );
+	const int		   clip	 = anim.GetAnim( LockClip( lockPose ) );
+	const int		   frame = idMath::ClampInt( 0, anim.NumFrames( clip ) - 1, lockFrame );
+	const frameBlend_t pose	 = { 0, frame, frame, 1.0f, 0.0f };
+	anim.SetFrame( ANIMCHANNEL_LEGS, clip, pose );
+	anim.SetFrame( ANIMCHANNEL_TORSO, clip, pose );
+}
+
+bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t cut ) {
+	jkxSaberMoveController *controllers[] = { HeldController( &a ), HeldController( &b ) };
+	float					fraction;
+	const saberLockPose_t	first = LockForCut( cut, fraction );
+	if ( first == LOCK_NONE || a.team == b.team || !a.GetPhysics( )->HasGroundContacts( ) ||
+		 !b.GetPhysics( )->HasGroundContacts( ) ) {
+		return false;
+	}
+	idVec3 direction = b.GetPhysics( )->GetOrigin( ) - a.GetPhysics( )->GetOrigin( );
+	if ( idMath::Fabs( direction.z ) > 18.0f ) {
+		return false;
+	}
+	direction.z					= 0;
+	const float distance		= direction.Normalize( );
+	const float distanceSquared = ( b.GetPhysics( )->GetOrigin( ) - a.GetPhysics( )->GetOrigin( ) ).LengthSqr( );
+	if ( distanceSquared < 64 || distanceSquared > 6400 ) {
+		return false;
+	}
+	const float			  ideal	   = first == LOCK_BF2 ? 32.0f : 48.0f;
+	idActor				 *actors[] = { &a, &b };
+	const saberLockPose_t poses[]  = { first, LockPair( first ) };
+	for ( int i = 0; i < 2; ++i ) {
+		idActor		&actor	 = *actors[ i ];
+		const idVec3 forward = actor.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( actor ).viewAngles.ToForward( )
+															  : actor.viewAxis[ 0 ];
+		if ( !controllers[ i ] || controllers[ i ]->Paired( ) || controllers[ i ]->releaseEnd > gameLocal.time ||
+			 actor.health <= 0 || actor.IsHidden( ) || actor.GetPainDebounceTime( ) > gameLocal.time - 1000 ||
+			 ( controllers[ i ]->current == LS_A_BACKSTAB && controllers[ i ]->endTime > gameLocal.time + 300 ) ||
+			 !actor.GetAnimator( )->GetAnim( LockClip( poses[ i ] ) ) ||
+			 idMath::Fabs( idMath::AngleNormalize180( forward.ToYaw( ) - ( i ? -direction : direction ).ToYaw( ) ) ) >
+				 40.0f ) {
+			return false;
+		}
+	}
+	const int frame =
+		idMath::Ftoi( a.GetAnimator( )->NumFrames( a.GetAnimator( )->GetAnim( LockClip( first ) ) ) * fraction );
+	for ( int i = 0; i < 2; ++i ) {
+		jkxSaberMoveController &controller = *controllers[ i ];
+		idActor				   &actor	   = *actors[ i ];
+		if ( controller.Committed( ) && d_saberBattleLog.GetBool( ) ) {
+			gameLocal.Printf( "SABER_REPLACE actor=%s old=%s new=%s end=%d time=%d event=saber_lock\n",
+							  actor.GetName( ), saberMoveData[ controller.current ].name, LockClip( poses[ i ] ),
+							  controller.endTime, gameLocal.time );
+		}
+		controller.Reset( );
+		controller.ClearBladeHistory( );
+		controller.partner	 = actors[ 1 - i ];
+		controller.lockPose	 = poses[ i ];
+		controller.lockFrame = frame;
+		controller.deadline	 = gameLocal.time + 10000;
+		controller.nextPress = gameLocal.time + 100;
+		controller.pressed =
+			actor.IsType( idPlayer::Type ) && ( static_cast<idPlayer &>( actor ).usercmd.buttons & BUTTON_ATTACK );
+		const float travel = i ? ( b.GetPhysics( )->GetOrigin( ) - a.GetPhysics( )->GetOrigin( ) ).Length( ) - ideal
+							   : ( distance - ideal ) * 0.5f;
+		AlignLock( actor, i ? -direction : direction, travel );
+		controller.ShowFrame( actor );
+	}
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_LOCK time=%d actors=%s,%s clips=%s,%s frame=%d\n", gameLocal.time, a.GetName( ),
+						  b.GetName( ), LockClip( first ), LockClip( poses[ 1 ] ), frame );
+	}
+	return true;
+}
+
+int jkxSaberMoveController::Pressure( idActor &actor ) {
+	bool attack;
+	if ( actor.IsType( idPlayer::Type ) ) {
+		attack = ( static_cast<idPlayer &>( actor ).usercmd.buttons & BUTTON_ATTACK ) != 0;
+	} else {
+		if ( gameLocal.time < nextPress ) {
+			return 0;
+		}
+		nextPress						 = gameLocal.time + 100;
+		const int				 skill	 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+		static const char *const ranks[] = { "civilian", "crewman", "ensign",	 "lt_jg",
+											 "lt",		 "lt_comm", "commander", "captain" };
+		int						 rank	 = 0;
+		for ( int i = 1; i < 8; ++i ) {
+			if ( !idStr::Icmp( actor.spawnArgs.GetString( "npc_rank" ), ranks[ i ] ) ) {
+				rank = i;
+				break;
+			}
+		}
+		float chance = Min( 5.0f, 0.5f * rank + ( skill ? 1.0f : 0.0f ) );
+		if ( !idStr::Icmp( actor.GetEntityDefName( ), "desann" ) ) {
+			chance = skill ? 4.0f : 3.0f;
+		}
+		if ( !idStr::Icmp( actor.GetEntityDefName( ), "tavion" ) ) {
+			chance = 2.0f + skill;
+		}
+		attack = !pressed && gameLocal.random.RandomFloat( ) * ( 4 + chance ) >= 4;
+	}
+	const bool tap = attack && !pressed;
+	pressed		   = attack;
+	return tap ? LockStrength( actor ) : 0;
+}
+
+void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t result, bool winner, bool animate ) {
+	const saberLockPose_t pose = lockPose;
+	partner					   = NULL;
+	lockPose				   = LOCK_NONE;
+	ClearBladeHistory( );
+	releaseEnd	= 0;
+	releaseAnim = 0;
+	if ( !animate || actor.health <= 0 || actor.IsHidden( ) ) {
+		idAnimator &anim = *actor.GetAnimator( );
+		const int	held = anim.GetAnim( LockClip( pose ) );
+		for ( int i = 0; i < 2; ++i ) {
+			const int channel = i ? ANIMCHANNEL_TORSO : ANIMCHANNEL_LEGS;
+			if ( held && anim.CurrentAnim( channel )->AnimNum( ) == held ) {
+				anim.Clear( channel, gameLocal.time, 0 );
+			}
+		}
+		return;
+	}
+	idAnimator &anim = *actor.GetAnimator( );
+	releaseAnim		 = anim.GetAnim( LockReleaseClip( pose, result, winner ) );
+	if ( releaseAnim ) {
+		anim.PlayAnim( ANIMCHANNEL_TORSO, releaseAnim, gameLocal.time, 0 );
+		anim.PlayAnim( ANIMCHANNEL_LEGS, releaseAnim, gameLocal.time, 0 );
+		releaseEnd = anim.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
+	}
+}
+
+bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
+	if ( !Paired( ) ) {
+		if ( interrupted ) {
+			releaseEnd = 0;
+		}
+		if ( gameLocal.time >= releaseEnd || releaseAnim == 0 ) {
+			return false;
+		}
+		idAnimator &anim  = *actor.GetAnimator( );
+		const int	begin = releaseEnd - anim.AnimLength( releaseAnim );
+		for ( int i = 0; i < 2; ++i ) {
+			const int channel = i ? ANIMCHANNEL_TORSO : ANIMCHANNEL_LEGS;
+			if ( anim.CurrentAnim( channel )->AnimNum( ) != releaseAnim ) {
+				anim.PlayAnim( channel, releaseAnim, gameLocal.time, 0 );
+				anim.CurrentAnim( channel )->SetStartTime( begin );
+			}
+		}
+		return true;
+	}
+	idActor				   *other  = partner.GetEntity( );
+	jkxSaberMoveController *peer   = HeldController( other );
+	const bool				linked = peer && peer->Paired( ) && peer->partner.GetEntity( ) == &actor;
+	if ( interrupted || actor.health <= 0 || !linked || other->health <= 0 || other->IsHidden( ) ||
+		 !other->spawnArgs.GetBool( "saber_active", "1" ) ) {
+		if ( linked ) {
+			peer->FinishPair( *other, LOCK_STALEMATE, false, false );
+		}
+		FinishPair( actor, LOCK_STALEMATE, false, false );
+		return false;
+	}
+	if ( actor.entityNumber < other->entityNumber && gameLocal.isNewFrame ) {
+		const int count = actor.GetAnimator( )->NumFrames( actor.GetAnimator( )->GetAnim( LockClip( lockPose ) ) );
+		if ( d_saberBattleLog.GetBool( ) ) {
+			gameLocal.Printf( "SABER_LOCK_TICK t=%d actor=%s peer=%s frame=%d end=%d hp=%d,%d\n", gameLocal.time,
+							  actor.GetName( ), other->GetName( ), lockFrame, deadline, actor.health, other->health );
+		}
+		const int first	 = Pressure( actor );
+		const int second = peer->Pressure( *other );
+		lockFrame += LockStep( lockPose, first ) + LockStep( peer->lockPose, second );
+		peer->lockFrame = lockFrame;
+		const bool won	= lockFrame <= 0 || lockFrame >= count;
+		if ( won || gameLocal.time + 500 >= deadline ) {
+			saberLockResult_t result = LOCK_VICTORY;
+			if ( !won ) {
+				const int a = LockStrength( actor );
+				const int b = LockStrength( *other );
+				result = a > 1 && b > 1 && gameLocal.random.RandomInt( idMath::Abs( a - b ) + 2 ) == 0 ? LOCK_DRAW
+																									   : LOCK_STALEMATE;
+			}
+			const bool winner = ( lockFrame <= 0 ) == ( LockStep( lockPose, 1 ) < 0 );
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "SABER_UNLOCK time=%d actors=%s,%s result=%d frame=%d\n", gameLocal.time,
+								  actor.GetName( ), other->GetName( ), int( result ), lockFrame );
+			}
+			peer->FinishPair( *other, result, !winner, true );
+			FinishPair( actor, result, winner, true );
+			return true;
+		}
+		peer->ShowFrame( *other );
+	}
+	ShowFrame( actor );
+	return true;
+}
+
 void jkxSaberMoveController::ResolveContacts( ) {
 	if ( heldBlades.Num( ) == 0 ) {
 		return;
+	}
+	for ( int i = heldBlades.Num( ) - 1; i >= 0; --i ) {
+		const heldBlade_t &blade = heldBlades[ i ];
+		if ( HeldController( blade.actor.GetEntity( ) ) != blade.controller ||
+			 blade.controller->lastBladeFrame != gameLocal.framenum ) {
+			heldBlades.RemoveIndex( i );
+		}
 	}
 	heldBlades.Sort( CompareWielders );
 	idList<contactPass_t> passes;
@@ -713,6 +1062,63 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			}
 		}
 	}
+	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
+		const int j = passes[ i ].guard.defender;
+		if ( j < 0 || ( j < i && passes[ j ].guard.defender == i ) ) {
+			continue;
+		}
+		const heldBlade_t &a	   = heldBlades[ i ];
+		const heldBlade_t &b	   = heldBlades[ j ];
+		const bool		   attackA = Phase( a.move ) == PHASE_STRIKE;
+		const bool		   attackB = Phase( b.move ) == PHASE_STRIKE;
+		if ( !attackA && !attackB ) {
+			continue;
+		}
+		idActor *attacker = a.actor.GetEntity( );
+		idActor *defender = b.actor.GetEntity( );
+		if ( !attacker || !defender || a.controller->Paired( ) || b.controller->Paired( ) ) {
+			continue;
+		}
+		const int offenseA = attacker->spawnArgs.GetInt( "saber_offense", "1" );
+		const int offenseB = defender->spawnArgs.GetInt( "saber_offense", "1" );
+		bool	  eligible = false;
+		if ( attackA && attackB ) {
+			eligible = a.power == b.power || ( a.power > 2 && b.power > 2 ) ||
+					   ( a.power < 3 && b.power < 3 && offenseB > 2 && gameLocal.random.RandomInt( 3 ) ) ||
+					   ( a.power < 2 && b.power < 3 && offenseB > 1 && gameLocal.random.RandomInt( 2 ) ) ||
+					   ( b.power < 3 && a.power < 3 && offenseA > 2 && !gameLocal.random.RandomInt( 2 ) ) ||
+					   ( b.power < 2 && a.power < 3 && offenseA > 1 && !gameLocal.random.RandomInt( 2 ) );
+		} else {
+			const heldBlade_t &swing   = attackA ? a : b;
+			const heldBlade_t &guard   = attackA ? b : a;
+			const int		   defense = guard.actor.GetEntity( )->spawnArgs.GetInt( "saber_defense", "0" );
+			eligible = guard.canGuard && ( guard.move == LS_READY || Phase( guard.move ) == PHASE_GUARD ) &&
+					   gameLocal.random.RandomInt( 3 ) == 0 &&
+					   ( guard.move != LS_READY || swing.power - defense < gameLocal.random.RandomInt( 7 ) - 6 ) &&
+					   ( ( swing.power < 3 && defense > 2 ) || ( swing.power < 2 && defense > 1 ) ||
+						 ( swing.power < 3 && defense > 0 &&
+						   !gameLocal.random.RandomInt( Max( 1, ( swing.power - defense + 1 ) * 2 + 1 ) ) ) );
+		}
+		if ( !eligible ) {
+			continue;
+		}
+		static const saberMoveName_t priority[] = { LS_A_BR2TL, LS_A_BL2TR, LS_A_L2R, LS_A_R2L,
+													LS_A_TR2BL, LS_A_TL2BR, LS_A_T2B };
+		bool						 locked		= false;
+		for ( int cut = 0; cut < 7; ++cut ) {
+			if ( a.move == priority[ cut ] ) {
+				locked = BeginPair( *attacker, *defender, a.move );
+				break;
+			}
+			if ( b.move == priority[ cut ] ) {
+				locked = BeginPair( *defender, *attacker, b.move );
+				break;
+			}
+		}
+		if ( locked ) {
+			BladeClashEffect( passes[ i ].guard.crossing, passes[ i ].guard.end - passes[ i ].guard.start );
+		}
+	}
 	for ( int j = 0; j < reactions.Num( ); ++j ) {
 		passes[ j ].blocked = reactions[ j ].blocksOutgoing;
 		passes[ j ].broken	= reactions[ j ].carriesThrough;
@@ -720,7 +1126,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	for ( int j = 0; j < reactions.Num( ); ++j ) {
 		const reaction_t &reaction = reactions[ j ];
 		const int		  i		   = reaction.attacker;
-		if ( i < 0 ) {
+		if ( i < 0 || heldBlades[ j ].controller->Paired( ) || heldBlades[ i ].controller->Paired( ) ) {
 			continue;
 		}
 		idActor	  *defender = heldBlades[ j ].actor.GetEntity( );
@@ -744,6 +1150,13 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		defender->StartSound( defender->IsType( idPlayer::Type ) ? "snd_block" : "snd_saber_block", SND_CHANNEL_WEAPON,
 							  0, false, NULL );
 		BladeClashEffect( guard.crossing, guard.end - guard.start );
+	}
+	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
+		if ( heldBlades[ i ].controller->Paired( ) ) {
+			passes[ i ].blocked = true;
+			passes[ i ].broken	= false;
+		}
+		PrepareDamage( heldBlades[ i ], passes[ i ] );
 	}
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		ApplyPass( heldBlades[ i ], passes[ i ] );

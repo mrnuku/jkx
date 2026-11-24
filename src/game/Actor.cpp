@@ -7,6 +7,7 @@
 
 
 #include "Game_local.h"
+#include "weapon/SaberMoveController.h"
 
 
 #if !defined(__GAME_PROJECTILE_H__)
@@ -2634,6 +2635,7 @@ idActor::Teleport
 ================
 */
 void idActor::Teleport( const idVec3 &origin, const idAngles &angles, idEntity *destination ) {
+	jkxSaberMoveController::Discontinuity( *this );
 	GetPhysics()->SetOrigin( origin + idVec3( 0, 0, CM_CLIP_EPSILON ) );
 	GetPhysics()->SetLinearVelocity( vec3_origin );
 

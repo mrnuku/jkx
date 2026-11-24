@@ -12764,3 +12764,7 @@ state and older implementation boundaries do not override the current roadmap.
 - JKX players and Jedi opponents use the same timing and blending for held
   saber cuts. A committed swing can recoil on blade contact and a moving cut
   can keep its leg animation. Start a new JKX save for this revision.
+
+- In JKX, a blade that reaches a fighter can keep dealing damage while the cut
+  passes through them. Saber opponents can lock blades and push against each
+  other. Tap attack to push during a lock. Start a fresh JKX save.

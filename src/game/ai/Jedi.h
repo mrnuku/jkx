@@ -17,6 +17,10 @@ public:
 							idVec3 &outgoing ) override;
 
 public:
+	jkxSaberMoveController &HeldMoves( ) {
+		return saberMoves;
+	}
+
 	bool CanGuardHeldBlade( ) const;
 	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );
 

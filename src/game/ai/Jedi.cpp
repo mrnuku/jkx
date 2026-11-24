@@ -153,6 +153,7 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 }
 
 void jkxJedi::OnDeath( ) {
+	saberMoves.HoldPair( *this, true );
 	saberMoves.Reset( );
 	saberMoves.ClearBladeHistory( );
 	EndForceChannel( false );
@@ -1285,6 +1286,11 @@ void jkxJedi::Think( ) {
 	}
 	idAI::Think( );
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
+		return;
+	}
+	if ( saberMoves.HoldPair( *this, IsHidden( ) || aifl.scripted || !spawnArgs.GetBool( "saber_active" ) ) ) {
+		StopMove( MOVE_STATUS_DONE );
+		UpdateBlade( );
 		return;
 	}
 	idEntity *enemy = GetEnemy( );

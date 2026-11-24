@@ -1,4 +1,5 @@
 #include "src/game/weapon/SaberSweep.h"
+#include "src/game/weapon/SaberLock.h"
 #include "src/game/weapon/SaberBodyTrace.h"
 
 #include <cstring>
@@ -94,6 +95,25 @@ static bool CheckBodyIntervals( ) {
 }
 
 int main( ) {
+	for ( int pose = jkx::LOCK_BF2; pose <= jkx::LOCK_CCW; ++pose ) {
+		const jkx::saberLockPose_t first = static_cast<jkx::saberLockPose_t>( pose );
+		const jkx::saberLockPose_t other = jkx::LockPair( first );
+		if ( jkx::LockPair( other ) != first || jkx::LockStep( first, 3 ) != -jkx::LockStep( other, 3 ) ) {
+			return 13;
+		}
+		for ( int result = jkx::LOCK_VICTORY; result <= jkx::LOCK_STALEMATE; ++result ) {
+			if ( !*jkx::LockReleaseClip( first, static_cast<jkx::saberLockResult_t>( result ), true ) ||
+				 !*jkx::LockReleaseClip( other, static_cast<jkx::saberLockResult_t>( result ), false ) ) {
+				return 14;
+			}
+		}
+	}
+	float fraction;
+	if ( jkx::LockForCut( jkx::LS_A_BR2TL, fraction ) != jkx::LOCK_CW || fraction != 0.85f ||
+		 jkx::LockForCut( jkx::LS_A_T2B, fraction ) != jkx::LOCK_BF2 || fraction != 0.5f ||
+		 jkx::LockForCut( jkx::LS_READY, fraction ) != jkx::LOCK_NONE ) {
+		return 15;
+	}
 	if ( !CheckBodyIntervals( ) ) {
 		return 11;
 	}

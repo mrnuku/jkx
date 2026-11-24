@@ -1,5 +1,5 @@
 #pragma once
-#include "SaberMoveData.h"
+#include "SaberLock.h"
 
 class jkxSaberMoveController {
 public:
@@ -28,7 +28,17 @@ public:
 	void Reset( );
 	void SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style, bool attackWindow );
 	void ClearBladeHistory( );
+
+	bool Paired( ) const {
+		return lockPose != jkx::LOCK_NONE;
+	}
+
+	bool HoldPair( idActor &actor, bool interrupted );
+	static bool BeginPair( idActor &a, idActor &b, jkx::saberMoveName_t cut );
+
 	static void ResolveContacts( );
+	static void Discontinuity( idEntity &entity );
+	static void ProbeVictims( idActor &actor, idActor &first, idActor &second );
 
 	enum event_t {
 		ADVANCE,
@@ -81,6 +91,18 @@ public:
 	static bool FullBody( jkx::saberMoveName_t move, int style );
 
 private:
+	idEntityPtr<idActor> partner;
+	jkx::saberLockPose_t lockPose	 = jkx::LOCK_NONE;
+	int					 lockFrame	 = 0;
+	int					 deadline	 = 0;
+	int					 nextPress	 = 0;
+	bool				 pressed	 = false;
+	int					 releaseAnim = 0;
+	int					 releaseEnd	 = 0;
+	void FinishPair( idActor &actor, jkx::saberLockResult_t result, bool winner, bool animate );
+	void ShowFrame( idActor &actor );
+	int Pressure( idActor &actor );
+
 	int	   lastBladeFrame = -1;
 	int	   lastPassTime	  = -1;
 	idVec3 passBase		  = vec3_origin;

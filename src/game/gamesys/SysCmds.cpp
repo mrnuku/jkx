@@ -33,6 +33,7 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 
 #include "NoGameTypeInfo.h"
 #include "../weapon/SaberModelTrace.h"
+#include "../weapon/SaberMoveController.h"
 
 
 /*
@@ -4089,6 +4090,24 @@ static void Cmd_TestWeaponScope_f( const idCmdArgs &args ) {
 static void Cmd_TestHitMaterials_f( const idCmdArgs &args ) {
 	if ( !gameLocal.CheatsOk() || args.Argc() < 2 ) return;
 	idEntity *entity = gameLocal.FindEntity( args.Argv( 1 ) );
+	if ( args.Argc( ) == 5 && !idStr::Icmp( args.Argv( 2 ), "saberPass" ) ) {
+		idEntity *a = gameLocal.FindEntity( args.Argv( 3 ) );
+		idEntity *b = gameLocal.FindEntity( args.Argv( 4 ) );
+		if ( entity && a && b && entity->IsType( idActor::Type ) && a->IsType( idActor::Type ) &&
+			 b->IsType( idActor::Type ) ) {
+			jkxSaberMoveController::ProbeVictims( *static_cast<idActor *>( entity ), *static_cast<idActor *>( a ),
+												  *static_cast<idActor *>( b ) );
+		}
+		return;
+	}
+	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 2 ), "saberLock" ) ) {
+		idEntity  *other   = gameLocal.FindEntity( args.Argv( 3 ) );
+		const bool entered = entity && other && entity->IsType( idActor::Type ) && other->IsType( idActor::Type ) &&
+							 jkxSaberMoveController::BeginPair( *static_cast<idActor *>( entity ),
+																*static_cast<idActor *>( other ), jkx::LS_A_T2B );
+		gameLocal.Printf( "TEST_SABER_LOCK entered=%d\n", int( entered ) );
+		return;
+	}
 	const bool	  intervals = args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 2 ), "saberIntervals" );
 	const idDict *hitscan =
 		gameLocal.FindEntityDefDict( args.Argc( ) > 2 && !intervals ? args.Argv( 2 ) : "hitscan_bullet", false );

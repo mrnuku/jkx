@@ -86,7 +86,7 @@ def report_attack_playback(trace):
         if replacement and replacement[1] in pending_attack:
             actor, expected_end, actual_start, event = replacement.groups()
             clip, end, _ = pending_attack[actor]
-            if end != int(expected_end) or int(actual_start) >= end or event not in {"blade_contact", "jump_attack"}:
+            if end != int(expected_end) or int(actual_start) >= end or event not in {"blade_contact", "jump_attack", "saber_lock"}:
                 raise RuntimeError(f"Unexpected committed cut replacement: {line}")
             pending_attack[actor] = (clip, end, event)
             observed_cut.pop(actor, None)
