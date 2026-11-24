@@ -42,6 +42,32 @@ inline jediEvade_t JediFailedStrafe( Random &random, bool lightning, bool throwi
 	return attacking || throwing ? jediEvade_t::BLOCK : jediEvade_t::NONE;
 }
 
+inline bool JediInPowerRange( float reach, bool dontFire ) {
+	return reach > ( dontFire ? 64.0f : 50.0f ) && reach <= 256.0f;
+}
+
+// Jedi_CombatDistance checks these gates before its ordinary mid-range power choice.
+template<class Random>
+inline bool JediRangedOpportunity( Random &random, float reach, int scale, bool dontFire, bool enemyHasSaber ) {
+	if ( !JediInPowerRange( reach, dontFire ) || scale <= 0 ) {
+		return false;
+	}
+	if ( reach <= 100 + random.RandomInt( 101 ) && !dontFire ) {
+		return false;
+	}
+	return random.RandomInt( scale * 10 + 1 ) < 5 || ( !enemyHasSaber && random.RandomInt( scale + 1 ) == 0 );
+}
+
+template<class Random>
+inline bool JediGripThrower( Random &random, bool activeThrow, bool gripAvailable, int skill, jediRank_t rank ) {
+	return activeThrow && gripAvailable && random.RandomInt( 11 ) == 0 && random.RandomInt( 7 ) < skill &&
+		   random.RandomInt( RANK_CAPTAIN + 1 ) < rank;
+}
+
+template<class Random> inline bool JediChooseHandPower( Random &random, jediRank_t rank ) {
+	return ( rank == RANK_ENSIGN || rank > RANK_LT_JG ) && random.RandomInt( 2 ) == 0;
+}
+
 // Final enemy-speed response in Outcast Jedi combat processing.
 template<class Random>
 inline bool JediMatchSpeed( Random &random, int skill, jediRank_t rank, bool tavion, bool desann, bool playerUsingSpeed,

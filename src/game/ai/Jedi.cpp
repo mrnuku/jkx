@@ -356,7 +356,7 @@ jk2::jediRank_t jkxJedi::Rank( ) const {
 	return jk2::RANK_CIVILIAN;
 }
 
-bool jkxJedi::TryFootwork( idEntity &target ) {
+bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	const int now = gameLocal.time;
 	if ( now < spawnArgs.GetInt( "taunting" ) ) {
 		move.fl.running = false;
@@ -377,6 +377,9 @@ bool jkxJedi::TryFootwork( idEntity &target ) {
 	const bool	canAdvance	= now >= spawnArgs.GetInt( "parryTime" ) || Rank( ) > jk2::RANK_LT;
 	int		   direction = jk2::JediDirection( distance, aggression, enemyLocked, spawnArgs.GetBool( "no_ranged_fire" ),
 											   target.GetPhysics( )->HasGroundContacts( ), canAdvance );
+	if ( chosePower && direction > 0 ) {
+		direction = 0;
+	}
 	const bool	lockWon		= spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target );
 	if ( lockWon ) {
 		direction = distance > 0.0f ? 1 : 0;
@@ -1264,64 +1267,75 @@ bool jkxJedi::ForceTrace( const idActor &target, float range ) const {
 	return trace.fraction >= 1.0f || gameLocal.GetTraceEntity( trace ) == &target;
 }
 
-void jkxJedi::TryForcePower( ) {
+bool jkxJedi::TryForcePower( ) {
 	idEntity *enemy = GetEnemy( );
 	if ( CombatPhase( ) != READY || aifl.scripted || enemy == NULL || enemy->health <= 0 || enemy->IsHidden( ) ||
-		 !enemy->IsType( idActor::Type ) || !IsEnemyVisible( ) ||
-		 gameLocal.time < spawnArgs.GetInt( "npc_force_decision" ) ||
-		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) || !GetPhysics( )->HasGroundContacts( ) ||
-		 enemy->spawnArgs.GetBool( "force_immune" ) ||
-		 enemy->spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time ) {
-		return;
+		 !enemy->IsType( idActor::Type ) || !IsEnemyVisible( ) || enemy->spawnArgs.GetBool( "force_immune" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "taunting" ) ||
+		 spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( enemy ) ||
+		 jkxSaberMoveController::IsPaired( enemy ) ) {
+		return false;
 	}
-	idActor		&target		= *static_cast<idActor *>( enemy );
-	const idVec3 separation = target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
-	const float	 distance	= separation.Length( );
-	if ( idMath::Fabs( separation.z ) > 96.0f ||
-		 idMath::Fabs( idMath::AngleDelta( separation.ToYaw( ), viewAxis[ 0 ].ToYaw( ) ) ) > 55.0f ) {
-		return;
+	idActor	   &target	 = *static_cast<idActor *>( enemy );
+	const float reach	 = EnemyDistance( target );
+	const bool	dontFire = spawnArgs.GetBool( "no_ranged_fire" );
+	if ( !jk2::JediInPowerRange( reach, dontFire ) ) {
+		return false;
 	}
-	const int	energy		  = spawnArgs.GetInt( "force_energy", "100" );
-	const float enemyDistance = EnemyDistance( target );
-	const bool speedActive = spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
-	spawnArgs.SetInt( "npc_force_decision",
-					  gameLocal.time + ( idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0 ? 200 : 400 ) );
-	// Jedi_CombatDistance gives Desann and each rank tier a different attack interval.
-	const int chanceScale = spawnArgs.GetInt( "force_attack_chance_scale", "5" );
-	if ( chanceScale <= 0 || enemyDistance <= 100 + gameLocal.random.RandomInt( 101 ) || enemyDistance >= 500 ) {
-		return;
-	}
-	bool opponentHasSaber = target.spawnArgs.GetBool( "saber_equipped" );
-	if ( target.IsType( idPlayer::Type ) ) {
-		const int slot	 = static_cast<const idPlayer &>( target ).GetCurrentWeapon( );
-		opponentHasSaber = idStr::Icmp( target.spawnArgs.GetString( va( "def_weapon%d", slot ) ), "weapon_saber" ) == 0;
-	}
-	if ( gameLocal.random.RandomInt( chanceScale * 10 + 1 ) >= 5 &&
-		 ( opponentHasSaber || gameLocal.random.RandomInt( chanceScale + 1 ) != 0 ) ) {
-		return;
-	}
+	const jk2::jediRank_t rank	 = Rank( );
+	const int			  energy = spawnArgs.GetInt( "force_energy", "100" );
 	bool available[ FORCE_POWER_COUNT ];
 	for ( int i = 0; i < FORCE_POWER_COUNT; ++i ) {
 		const forceMove_t &power = forceMoves[ i ];
-		available[ i ] = spawnArgs.GetInt( power.rankKey ) > 0 && energy >= power.cost && distance >= power.minRange &&
-						 distance <= power.maxRange;
+		available[ i ]			 = spawnArgs.GetInt( power.rankKey ) > 0 && energy >= power.cost;
 	}
+	const bool	 speedActive = spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
+	const bool	 gripped	 = target.spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time;
+	const bool	 inFlight	 = target.IsType( jkxJedi::Type )
+								   ? static_cast<jkxJedi &>( target ).CombatPhase( ) == SABER_FLIGHT
+								   : target.spawnArgs.GetBool( "saber_inflight" );
 	forcePower_t power = FORCE_SABER_THROW;
-	if ( gameLocal.random.RandomInt( 2 ) == 0 ) {
-		if ( available[ FORCE_PULL ] && gameLocal.random.RandomInt( 3 ) == 0 ) {
-			power = FORCE_PULL;
-		} else if ( available[ FORCE_LIGHTNING ] && gameLocal.random.RandomInt( 2 ) != 0 ) {
-			power = FORCE_LIGHTNING;
-		} else if ( available[ FORCE_GRIP ] ) {
-			power = FORCE_GRIP;
+	const char	*rule;
+	if ( gripped ) {
+		if ( rank < jk2::RANK_LT_JG || gameLocal.random.RandomInt( 6 ) != 0 ) {
+			return false;
 		}
+		rule = "gripped_enemy";
+	} else if ( jk2::JediGripThrower( gameLocal.random, inFlight && target.spawnArgs.GetBool( "saber_active", "1" ),
+									  available[ FORCE_GRIP ], g_skill.GetInteger( ), rank ) ) {
+		power = FORCE_GRIP;
+		rule  = "enemy_throw";
+	} else {
+		if ( !jk2::JediRangedOpportunity( gameLocal.random, reach, spawnArgs.GetInt( "force_attack_chance_scale", "5" ),
+										  dontFire, EnemyWeapon( target ) == jk2::weapon_t::WP_SABER ) ) {
+			return false;
+		}
+		if ( jk2::JediChooseHandPower( gameLocal.random, rank ) ) {
+			if ( available[ FORCE_PULL ] && gameLocal.random.RandomInt( 3 ) == 0 ) {
+				power = FORCE_PULL;
+			} else if ( available[ FORCE_LIGHTNING ] && gameLocal.random.RandomInt( 2 ) != 0 ) {
+				power = FORCE_LIGHTNING;
+			} else if ( available[ FORCE_GRIP ] ) {
+				power = FORCE_GRIP;
+			}
+		} else if ( rank < jk2::RANK_LT_JG ) {
+			return true;
+		}
+		rule = "combat_distance";
 	}
-	if ( !available[ power ] || ( power == FORCE_SABER_THROW && speedActive ) || !ForceTrace( target, 550.0f ) ) {
-		return;
+	const forceMove_t &selected = forceMoves[ power ];
+	const float		   distance = ( target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).Length( );
+	const bool		   clear	= available[ power ] && !( power == FORCE_SABER_THROW && speedActive ) &&
+								  distance >= selected.minRange && distance <= selected.maxRange &&
+								  ForceTrace( target, selected.maxRange );
+	const bool		   started =
+		clear && StartForcePower( power, target, idMath::ClampInt( 1, 3, spawnArgs.GetInt( selected.rankKey ) ) );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_FORCE t=%d actor=%s rule=%s request=%s started=%d reach=%.1f\n", gameLocal.time,
+						  GetName( ), rule, selected.rankKey, int( started ), reach );
 	}
-	if ( StartForcePower( power, target, idMath::ClampInt( 1, 3, spawnArgs.GetInt( forceMoves[ power ].rankKey ) ) ) ) {
-		spawnArgs.SetInt( "npc_force_decision", gameLocal.time + 2100 + gameLocal.random.RandomInt( 1000 ) );
-	}
+	return !gripped;
 }
 
 bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
@@ -1332,7 +1346,8 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	idVec3			   saberStart;
 	if ( power == FORCE_SABER_THROW ) {
 		trace_t blade;
-		if ( hilt.GetEntity( ) == NULL || !ReadBlade( saberStart, blade ) ) {
+		if ( hilt.GetEntity( ) == NULL || !ReadBlade( saberStart, blade ) ||
+			 ( gameLocal.LiquidContentsAtPoint( saberStart, this ) & ( CONTENTS_WATER | CONTENTS_SLIME ) ) != 0 ) {
 			return false;
 		}
 	}
@@ -1782,15 +1797,15 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		}
 	}
 	ConsumeSaberEvents( );
+	const bool chosePower = TryForcePower( );
 	// Jedi_CombatDistance keeps the legs working during ordinary torso cuts.
 	// Scripted full-body moves retain control of the movement goal.
 	if ( !counter && !aifl.scripted && gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" ) &&
 		 ( CombatPhase( ) == READY || CombatPhase( ) == WINDUP || CombatPhase( ) == STRIKE ||
 		   CombatPhase( ) == TRANSITION || CombatPhase( ) == GUARD || CombatPhase( ) == RECOVER ) ) {
-		TryFootwork( opponent );
+		TryFootwork( opponent, chosePower );
 	}
 	TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
-	TryForcePower( );
 	if ( !aifl.scripted && CombatPhase( ) != FORCE_CAST ) {
 		ReadIncomingSwing( true );
 	}
