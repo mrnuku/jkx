@@ -18802,6 +18802,9 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 					  luke || boss ? 0 : ( tavion ? 5 : ( desann ? 4 : ( acrobat || forceUser ? 2 : 1 ) ) ),
 					  tavion ? 1 : 0, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
 	definition += va( "\"npc_rank\" \"%s\"\n", rank );
+	// NPC_ParseParms initializes evasion to three and ignores out-of-range entries.
+	const int evasion = npc.GetInt( "evasion", "3" );
+	definition += va( "\"evasion\" \"%d\"\n", evasion >= 1 && evasion <= 5 ? evasion : 3 );
 	definition += va( "\"voice_profile\" \"%s\"\n", npc.GetString( "snd", actor ) );
 	definition += va( "\"aggression\" \"%d\"\n", npc.GetInt( "aggression", "3" ) );
 	const bool seniorRank = boss || idStr::Icmp( rank, "ltcomm" ) == 0 || idStr::Icmp( rank, "commander" ) == 0 ||

@@ -4,6 +4,11 @@
 
 namespace jk2 {
 
+// WP_ForcePowerRun: a saber NPC that knows Push may escape an established Grip.
+template<class Random> inline bool JediBreakGrip( Random &random, int evasion, int skill ) {
+	return random.RandomInt( 101 - 10 * evasion - 10 * skill ) == 0;
+}
+
 // Jedi_ApplyTimers evaluates the debounced movement command before pmove.
 inline bool JediWalkButton( int forward, int now, int walkingUntil, int tauntingUntil ) {
 	return now < tauntingUntil || ( forward == 0 && now < walkingUntil );

@@ -27,6 +27,7 @@ public:
 	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );
 	void RecordSaberEvent( jk2::saberEventFlag_t event );
 	bool RepelGrip( idActor &caster, int gripRank );
+	bool BreakGrip( idActor &caster );
 
 protected:
 	void OnDeath( ) override;
@@ -110,6 +111,7 @@ private:
 	void RateEnemy( const idEntity *target );
 	jk2::jediRank_t Rank( ) const;
 	bool TryFootwork( idEntity &target, bool chosePower );
+	bool PushGripCaster( idActor &caster );
 	bool StrafeDestination( int forward, int right, idVec3 &destination );
 	bool CanCounter( jkx::saberMoveName_t move ) const;
 	void TryAttack( jk2::jediAttack_t request );

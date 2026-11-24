@@ -16240,6 +16240,10 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		spawnArgs.SetInt( "force_energy", energy );
 		jkx::PlayForceCue( *this, "snd_grip" );
 	}
+	if ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->BreakGrip( *this ) ) {
+		StopJK2ForceGrip( );
+		return;
+	}
 	if ( gameLocal.time > spawnArgs.GetInt( "force_grip_tick" ) ) {
 		const int damage = jk2::GripDamage( rank );
 		if ( damage > 0 ) {
