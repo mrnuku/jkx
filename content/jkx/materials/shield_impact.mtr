@@ -1,0 +1,11 @@
+jkx/shield_impact {
+	translucent
+	noShadows
+	nonsolid
+	{
+		blend add
+		glslProgram shield_impact.fs
+		shaderParm hitA parm0, parm1, parm2, parm3
+		shaderParm hitB parm4, parm5, parm6, parm7
+	}
+}

@@ -8,6 +8,10 @@ development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX shield impacts
+
+In third person, hits absorbed by Kyle’s shields send a short violet-blue ripple across his suit. Rapid hits can produce two overlapping ripples. Kyle starts a fresh Pit duel with 100 shield points. A saber strike that spends shield energy places the ripple where the blade touched him.
+
 ## JKX first-person weapons
 
 The disruptor barrel now follows its firing animation. The heavy repeater, flechette gun and rocket launcher also show their moving parts in first person.

@@ -66,6 +66,9 @@ manifest = configure_file(
 install_data(manifest, install_dir: install_dir)
 
 runtime_data = [
+  ['materials', 'shield_impact.mtr'],
+  ['glprogs', 'shield_impact.vs'],
+  ['glprogs', 'shield_impact.fs'],
   ['def', 'script_runner.def'],
   ['def', 'jan.def'],
   ['def', 'emplaced.def'],

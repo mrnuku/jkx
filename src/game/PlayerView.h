@@ -40,9 +40,21 @@ public:
 	void				ClearEffects( void );
 	void ShowSecretNotice( );
 	void FreeGogglesLight( );
+	void AddShieldHit( const idVec3 &worldPoint, int joint );
+	void FreeShieldShell( );
 	void UpdateGogglesBattery( );
 
 private:
+	struct shieldHit_t {
+		int	   time	 = -1;
+		int	   joint = -1;
+		idVec3 offset;
+	};
+
+	shieldHit_t shieldHits[ 2 ];
+	int			shieldHandle = -1;
+	void PresentShieldShell( );
+
 	int gogglesLight = -1;
 	int gogglesFog	 = -1;
 	void PresentGoggles( const renderView_t &view );

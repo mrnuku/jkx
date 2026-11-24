@@ -145,6 +145,9 @@ idPlayerView::Restore
 ==============
 */
 void idPlayerView::Restore( idRestoreGame *savefile ) {
+	FreeShieldShell( );
+	shieldHits[ 0 ].time = -1;
+	shieldHits[ 1 ].time = -1;
 	pauseSceneValid = false;
 	ResetRetainedViewEffects();
 	int i;
@@ -237,6 +240,9 @@ idPlayerView::ClearEffects
 ==============
 */
 void idPlayerView::ClearEffects() {
+	FreeShieldShell( );
+	shieldHits[ 0 ].time = -1;
+	shieldHits[ 1 ].time = -1;
 	secretNoticeUntil = 0;
 	pauseSceneValid = false;
 	ResetRetainedViewEffects();
@@ -658,11 +664,14 @@ void idPlayerView::ShakeOffsets( idVec3 &shakeOffset, idAngles &shakeAngleOffset
 }
 // RAVEN END
 
+#include "gamesys/ShieldImpact.inl"
+
 /*
 ==================
 idPlayerView::SingleView
 ==================
 */
+
 void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, int renderFlags ) {
 	// normal rendering
 	if ( !view ) {
@@ -682,6 +691,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		//}
 		//gameRenderWorld->RenderScene( view );
 
+PresentShieldShell( );
 PresentGoggles( *view );
 gameLocal.RenderScene( view, gameRenderWorld, gameLocal.GetPortalSky( ), renderFlags );
 // jmarshall end

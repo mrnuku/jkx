@@ -33,6 +33,16 @@ const jkxSaberDuelist::forceMove_t jkxSaberDuelist::forceMoves[ FORCE_POWER_COUN
 	{ "force_lightning_level", "snd_lightning", "BOTH_FORCELIGHTNING_HOLD", 56.0f, 512.0f, 12 },
 	{ "force_saber_throw_level", NULL, "BOTH_SABERTHROW1START", 68.0f, 512.0f, 20 } };
 
+static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const trace_t &trace, const idVec3 &direction ) {
+	const char *damage = owner.spawnArgs.GetString( "def_saber_damage" );
+	if ( target.IsType( idPlayer::Type ) ) {
+		static_cast<idPlayer &>( target ).DamageAtContact( &owner, &owner, direction, damage, 1.0f, INVALID_JOINT,
+														   &trace.c.point );
+	} else {
+		target.Damage( &owner, &owner, direction, damage, 1.0f, INVALID_JOINT );
+	}
+}
+
 void jkxSaberDuelist::Spawn( ) {
 	idDict args;
 	args.Set( "classname", "duelist_hilt" );
@@ -479,7 +489,7 @@ void jkxSaberDuelist::UpdateThrownSaber( ) {
 			const bool blocked =
 				enemy->IsType( idAI::Type ) && static_cast<idAI *>( enemy )->TrySaberMeleeParry( *this );
 			if ( !blocked ) {
-				enemy->Damage( this, this, travel, spawnArgs.GetString( "def_saber_damage" ), 1.0f, INVALID_JOINT );
+				ApplyBladeContactDamage( *this, *enemy, trace, travel );
 			}
 			jkx::PlaySaberEntitySparks( trace, *enemy, travel, !blocked );
 		}
@@ -609,8 +619,7 @@ bool jkxSaberDuelist::sweep_t::operator( )( const idVec3 &base, const idVec3 &ti
 	}
 	const int previousHealth = enemy->health;
 	jkx::PlaySaberEntitySparks( trace, *enemy, tip - base );
-	enemy->Damage( &owner, &owner, ( tip - base ).ToNormal( ), owner.spawnArgs.GetString( "def_saber_damage" ), 1.0f,
-				   INVALID_JOINT );
+	ApplyBladeContactDamage( owner, *enemy, trace, ( tip - base ).ToNormal( ) );
 	if ( developer.GetBool( ) && enemy->health < previousHealth ) {
 		gameLocal.Printf( "JKX_DUELIST_HIT %s %s %d\n", owner.GetName( ), enemy->GetName( ), enemy->health );
 	}
