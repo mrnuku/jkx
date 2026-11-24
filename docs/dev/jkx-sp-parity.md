@@ -1427,3 +1427,5 @@ The staged Pit timeout fixture adds a third Reborn after lock entry. The observe
 ### Jedi combat decision order
 
 The native combat-policy fixture checks movement requests on the two sides of the 64-unit lock and 256-unit approach boundaries, low aggression, airborne targets, and a held parry. Pursuit now tests the predicted path before choosing distance or defensive tactics. The native jump executor still checks hull clearance and a supported landing.
+
+The defense pass uses the authored NPC rank for dodge eligibility, parry recalculation and parry holds. The combat-policy fixture separates crewman and fencer eligibility from civilian and ensign. Predicted defenses use separate recalculation and hold deadlines. DUEL_REQUEST and DUEL_REJECT distinguish a requested clip from its existing playback trace.

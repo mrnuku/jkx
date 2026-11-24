@@ -1,3 +1,4 @@
+#include "../JK2CombatPolicy.h"
 #include "../weapon/SaberPresentation.h"
 #include "../weapon/SaberMoveController.h"
 #pragma once
@@ -87,7 +88,7 @@ private:
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
 	void AdjustAggression( int change );
 	void RateEnemy( const idEntity *target );
-	bool IsSeniorOfficer( ) const;
+	jk2::jediRank_t Rank( ) const;
 	bool TryFootwork( idEntity &target );
 	void TryAttack( );
 	phase_t CombatPhase( ) const;
