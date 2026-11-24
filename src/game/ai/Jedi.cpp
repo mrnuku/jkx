@@ -388,6 +388,56 @@ jk2::jediRank_t jkxJedi::Rank( ) const {
 	return jk2::RANK_CIVILIAN;
 }
 
+// The Q4 collision manager tests initial overlap on a stationary trace.
+static void TraceStep( jkxJedi &actor, trace_t &trace, const idVec3 &start, const idVec3 &end, const idBounds &hull,
+					   int mask ) {
+	if ( !gameLocal.TraceBounds( &actor, trace, start, start, hull, mask, &actor ) ) {
+		gameLocal.TraceBounds( &actor, trace, start, end, hull, mask, &actor );
+	}
+}
+
+// NPC_MoveDirClear with reset=false, used when Jedi_Strafe chooses a side.
+// A Q4 movement goal denotes the actor origin with its full hull on the floor.
+bool jkxJedi::StrafeDestination( int forward, int right, idVec3 &destination ) {
+	const idPhysics *physics = GetPhysics( );
+	const idVec3	 origin	 = physics->GetOrigin( );
+	const idMat3	 axes	 = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
+	const idVec3	 probe	 = origin + axes[ 0 ] * ( forward * 0.5f ) - axes[ 1 ] * ( right * 0.5f );
+	const float		 step	 = 18.0f;
+	idBounds		 hull	 = physics->GetBounds( );
+	hull[ 0 ].z += step;
+	const int solid = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
+	trace_t	  across;
+	TraceStep( *this, across, origin, probe, hull, solid | CONTENTS_MONSTERCLIP );
+	const idEntity *goal   = move.goalEntity.GetEntity( );
+	const char	   *result = "wall";
+	bool			clear  = false;
+	if ( across.fraction < 0.6f ) {
+		const idEntity *hit = gameLocal.GetTraceEntity( across );
+		clear				= hit != NULL && ( hit == GetEnemy( ) || hit == goal );
+		destination			= probe;
+		if ( clear ) {
+			result = "goal";
+		}
+	} else {
+		const float	 lowerGoal = goal ? Min( 0.0f, goal->GetPhysics( )->GetOrigin( ).z - origin.z ) : 0.0f;
+		const idVec3 bottom	   = across.endpos + idVec3( 0, 0, lowerGoal - 4.0f * step - 1.0f );
+		trace_t		 floor;
+		TraceStep( *this, floor, across.endpos, bottom, hull, solid );
+		clear		= floor.fraction < 1.0f;
+		result		= clear ? "support" : "drop";
+		destination = across.endpos;
+		if ( clear && floor.fraction > 0.0f ) {
+			destination.z = floor.endpos.z + step;
+		}
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_STRAFE t=%d actor=%s forward=%d right=%d travel=%.3f result=%s\n", gameLocal.time,
+						  GetName( ), forward, right, across.fraction, result );
+	}
+	return clear;
+}
+
 bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	const int now = gameLocal.time;
 	if ( now < spawnArgs.GetInt( "taunting" ) ) {
@@ -473,23 +523,28 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	if ( back.Normalize( ) == 0.0f ) {
 		return false;
 	}
-	idVec3 side( -back.y, back.x, 0.0f );
-	if ( gameLocal.random.RandomInt( 2 ) ) {
-		side = -side;
-	}
 	const int	  duration = retreat ? Max( gameLocal.msec, spawnArgs.GetInt( "moveback" ) - now )
 									 : 1000 + gameLocal.random.RandomInt( 2001 );
+	const int	  firstRight = gameLocal.random.RandomInt( 2 ) ? -127 : 127;
 	const idAnim *run	   = animator.GetAnim( GetAnim( ANIMCHANNEL_LEGS, "run" ) );
 	const float	  speed =
 		run != NULL && run->Length( ) > 0 ? run->TotalMovementDelta( ).Length( ) * 1000.0f / run->Length( ) : 0.0f;
-	const float	 stride		  = retreat ? Max( 32.0f, speed * MS2SEC( duration ) ) : 60.0f;
-	const idVec3 directions[] = { back, side, -side };
+	const float stride = Max( 32.0f, speed * MS2SEC( duration ) );
 	spawnArgs.SetInt( "duel_step_retry", now + 400 );
 	for ( int index = retreat ? 0 : 1; index < 3; ++index ) {
-		const idVec3 goal = origin + directions[ index ] * stride;
-		trace_t		 floor;
-		gameLocal.TracePoint( this, floor, goal + idVec3( 0, 0, 16 ), goal - idVec3( 0, 0, 32 ), MASK_SOLID, this );
-		if ( floor.fraction >= 1.0f || floor.c.normal.z < 0.7f || !MoveTo( floor.endpos, 8.0f ) ) {
+		idVec3 destination;
+		if ( index == 0 ) {
+			const idVec3 goal = origin + back * stride;
+			trace_t		 floor;
+			gameLocal.TracePoint( this, floor, goal + idVec3( 0, 0, 16 ), goal - idVec3( 0, 0, 32 ), MASK_SOLID, this );
+			if ( floor.fraction >= 1.0f || floor.c.normal.z < 0.7f ) {
+				continue;
+			}
+			destination = floor.endpos;
+		} else if ( !StrafeDestination( direction * 127, index == 1 ? firstRight : -firstRight, destination ) ) {
+			continue;
+		}
+		if ( !MoveTo( destination, 8.0f ) ) {
 			continue;
 		}
 		spawnArgs.SetInt( "duel_step_until", now + duration );
@@ -500,7 +555,7 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 		}
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "%d %s: saber %s from %s to %s\n", now, GetName( ), index == 0 ? "retreat" : "strafe",
-							  origin.ToString( 1 ), floor.endpos.ToString( 1 ) );
+							  origin.ToString( 1 ), destination.ToString( 1 ) );
 		}
 		return true;
 	}
@@ -1437,22 +1492,21 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 		!down && !spawnArgs.GetBool( "no_acrobatics" ) && ( rank == jk2::RANK_CREWMAN || rank > jk2::RANK_LT_JG );
 	if ( gameLocal.random.RandomInt( 6 ) != 0 && gameLocal.time >= spawnArgs.GetInt( "duel_step_until" ) ) {
 		const int duration = 300 + gameLocal.random.RandomInt( 701 );
-		idVec3	  side	   = gameLocal.random.RandomInt( 2 ) ? viewAxis[ 1 ] : -viewAxis[ 1 ];
+		int		  right	   = gameLocal.random.RandomInt( 2 ) ? -127 : 127;
+		const int forward  = move.moveCommand == MOVE_TO_ENEMY ? 127 : 0;
 		for ( int i = 0; i < 2; ++i ) {
-			const idVec3 dest = GetPhysics( )->GetOrigin( ) + side * 60.0f;
-			trace_t		 floor;
-			gameLocal.TracePoint( this, floor, dest + idVec3( 0, 0, 18 ), dest - idVec3( 0, 0, 32 ), MASK_SOLID, this );
-			if ( floor.fraction < 1.0f && floor.c.normal.z >= 0.7f && MoveTo( floor.endpos, 8.0f ) ) {
+			idVec3 dest;
+			if ( StrafeDestination( forward, right, dest ) && MoveTo( dest, 8.0f ) ) {
 				spawnArgs.SetInt( "duel_step_until", gameLocal.time + duration );
 				spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &opponent ) );
 				spawnArgs.SetBool( "duel_step_retreat", false );
 				spawnArgs.SetInt( "noStrafe", gameLocal.time + duration + gameLocal.random.RandomInt( 1001 ) );
 				if ( acrobat && gameLocal.random.RandomInt( 6 ) == 0 ) {
-					JumpWithClearance( 320, side * 100.0f, false );
+					JumpWithClearance( 320, viewAxis[ 1 ] * ( right < 0 ? 100.0f : -100.0f ), false );
 				}
 				return false;
 			}
-			side = -side;
+			right = -right;
 		}
 	}
 	const jk2::jediEvade_t fallback =

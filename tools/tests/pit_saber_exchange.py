@@ -77,6 +77,23 @@ def report_jedi_decisions(trace, opponent="tavion"):
         decision_counts[("hold", "cut", "counter", "press_lock")[int(request)]] += 1
     if decision_counts:
         print("Duel decisions: " + ", ".join(f"{key} {value}" for key, value in sorted(decision_counts.items())))
+    steps = Counter()
+    for actor, forward, right, travel, result in re.findall(
+            r"^DUEL_STRAFE t=\d+ actor=(\S+) forward=(-?\d+) right=(-?\d+) travel=([\d.]+) result=(\w+)$",
+            trace, re.M):
+        if int(forward) not in (-127, 0, 127) or abs(int(right)) != 127:
+            raise RuntimeError(f"{actor} tested an invalid strafe command ({forward}, {right})")
+        fraction = float(travel)
+        # The trace prints three decimals. Both branches can print 0.600.
+        if result in ("wall", "goal"):
+            valid = 0 <= fraction <= 0.600
+        else:
+            valid = result in ("support", "drop") and 0.600 <= fraction <= 1
+        if not valid:
+            raise RuntimeError(f"{actor} reported {result} after travelling {travel} of a step")
+        steps[result] += 1
+    if steps:
+        print("Strafe hull tests: " + ", ".join(f"{key} {value}" for key, value in sorted(steps.items())))
     powers = Counter()
     for actor, rule, power, started, reach in re.findall(
             r"^DUEL_FORCE t=\d+ actor=(\S+) rule=(\S+) request=(\S+) started=([01]) reach=(-?[\d.]+)", trace, re.M):
