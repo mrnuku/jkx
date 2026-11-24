@@ -60,7 +60,8 @@ private:
 
 	static const forceMove_t forceMoves[ FORCE_POWER_COUNT ];
 	bool StartPhase( phase_t phase, const char *clip, bool loop = false, bool mobile = false,
-					 jkx::saberMoveName_t move = jkx::LS_NONE );
+					 jkx::saberMoveName_t			 move  = jkx::LS_NONE,
+					 jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	void TryForcePower( );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );
@@ -69,7 +70,8 @@ private:
 	void UpdateThrownSaber( );
 	void ClearThrownSaber( );
 	void PresentBlade( const idVec3 &base, const trace_t &solid );
-	bool StartMove( phase_t phase, jkx::saberMoveName_t move );
+	bool StartMove( jkx::saberMoveName_t			move,
+					jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	float EnemyDistance( const idEntity &target ) const;
 	bool CanStrike( const idEntity &target ) const;
 	bool HasQuickReactions( ) const;
@@ -79,7 +81,7 @@ private:
 	void RateEnemy( const idEntity *target );
 	bool TryFootwork( idEntity &target );
 	void TryAttack( );
-	bool ContinueCut( jkx::saberQuadrant_t from, bool parry );
+	phase_t CombatPhase( ) const;
 	void ReadIncomingSwing( );
 	void TryJumpChase( );
 	void UpdatePhase( );
@@ -99,7 +101,7 @@ private:
 	idVec3						  observedTip	   = vec3_origin;
 	qhandle_t					  forceArcHandle   = -1;
 	qhandle_t					  thrownHiltHandle = -1;
-	phase_t						  phase			   = READY;
+	phase_t						  tactic		   = READY;
 	int							  attackStyle	   = 5;
 	int							  phaseStart	   = 0;
 	int							  phaseEnd		   = 0;

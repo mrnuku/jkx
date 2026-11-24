@@ -5,6 +5,15 @@
 // PM_SaberKataDone and PM_SpinningSaberAnim (Raven Software / OpenJK).
 using namespace jkx;
 
+static idCVar d_saberBattleLog( "d_saberBattleLog", "0", CVAR_GAME | CVAR_BOOL,
+								"log actual held saber animation frames and world blade endpoints" );
+
+void jkxSaberMoveController::Reset( ) {
+	SetMove( LS_READY );
+	startTime = 0;
+	endTime	  = 0;
+}
+
 void jkxSaberMoveController::SetMove( saberMoveName_t move ) {
 	current = move;
 	if ( move == LS_READY || move == LS_A_FLIP_STAB || move == LS_A_FLIP_SLASH ) {
@@ -14,8 +23,42 @@ void jkxSaberMoveController::SetMove( saberMoveName_t move ) {
 	}
 }
 
-int jkxSaberMoveController::BindPose( saberMoveName_t move, int style, idAnimator &animator, bool civilian ) {
+bool jkxSaberMoveController::Committed( ) const {
+	return current != LS_READY && gameLocal.time < endTime;
+}
+
+bool jkxSaberMoveController::MayStart( saberMoveName_t move, event_t event ) const {
+	if ( move <= LS_READY || move >= LS_MOVE_MAX ) {
+		return false;
+	}
+	if ( !Committed( ) ) {
+		return true;
+	}
+	switch ( event ) {
+		case BLADE_CONTACT:
+			return Phase( move ) == PHASE_RECOIL || Phase( move ) == PHASE_GUARD;
+		case JUMP_ATTACK:
+			return ( Phase( ) == PHASE_STRIKE || Phase( ) == PHASE_TRANSITION ) &&
+				   ( move == LS_A_FLIP_SLASH || move == LS_A_FLIP_STAB || move == LS_A_JUMP_T__B_ ) &&
+				   gameLocal.time - startTime < 500;
+		case PREDICTED_GUARD:
+			return Phase( ) == PHASE_GUARD || Phase( ) == PHASE_RETURN;
+		default:
+			return false;
+	}
+}
+
+void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int style, bool civilian, bool both,
+									   event_t event ) {
+	static const char *const reasons[] = { "advance", "blade_contact", "bolt_contact", "jump_attack",
+										   "predicted_guard" };
+	if ( Committed( ) && d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_REPLACE actor=%s old=%s new=%s end=%d time=%d event=%s\n", actor.GetName( ),
+						  saberMoveData[ current ].name, saberMoveData[ move ].name, endTime, gameLocal.time,
+						  reasons[ event ] );
+	}
 	SetMove( move );
+	idAnimator	&animator = *actor.GetAnimator( );
 	idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	idAnimBlend *legs  = animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const float	 rate  = torso->GetPlaybackRate( ) * Rate( move, style, civilian );
@@ -23,18 +66,29 @@ int jkxSaberMoveController::BindPose( saberMoveName_t move, int style, idAnimato
 	if ( legs->AnimNum( ) == torso->AnimNum( ) && legs->GetStartTime( ) == torso->GetStartTime( ) ) {
 		legs->SetPlaybackRate( gameLocal.time, rate );
 	}
-	return torso->GetEndTime( );
+	startTime = torso->GetStartTime( );
+	endTime	  = torso->GetEndTime( );
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_BIND actor=%s move=%d clip=%s both=%d blend=%d rate=%.3f start=%d end=%d event=%s\n",
+						  actor.GetName( ), int( move ), torso->AnimName( ), int( both ),
+						  saberMoveData[ move ].blendTime, torso->GetPlaybackRate( ), startTime, endTime,
+						  reasons[ event ] );
+	}
 }
 
 void jkxSaberMoveController::Save( idSaveGame *out ) const {
 	out->WriteInt( current );
 	out->WriteInt( chainCount );
+	out->WriteInt( startTime );
+	out->WriteInt( endTime );
 }
 
 void jkxSaberMoveController::Restore( idRestoreGame *in ) {
 	int saved;
 	in->ReadInt( saved );
 	in->ReadInt( chainCount );
+	in->ReadInt( startTime );
+	in->ReadInt( endTime );
 	if ( saved < LS_NONE || saved >= LS_MOVE_MAX || chainCount < 0 ) {
 		in->Error( "Invalid saved saber move" );
 		return;
@@ -172,17 +226,38 @@ saberMoveName_t jkxSaberMoveController::Special( const char *clip ) {
 	return LS_NONE;
 }
 
-saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t next, int style ) const {
+saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t next, int style, saberMoveName_t intent,
+												   bool npc ) const {
 	const saberMoveData_t &data = saberMoveData[ current ];
+	if ( current == LS_READY ) {
+		return chain ? Start( next ) : LS_READY;
+	}
+	if ( intent != LS_NONE ) {
+		next = saberMoveData[ intent ].startQuad;
+	}
 	switch ( Phase( current ) ) {
 		case PHASE_START:
 		case PHASE_TRANSITION:
 			return data.chainAttack;
 		case PHASE_STRIKE:
 			if ( chain && next != SABER_B && CanChain( style, data.endQuad, next ) ) {
-				return Chain( data.endQuad, next );
+				return Phase( intent ) == PHASE_TRANSITION ? intent : Chain( data.endQuad, next );
 			}
 			return data.chainIdle;
+		case PHASE_RECOIL:
+			if ( !chain && npc && ( style != 3 || chainCount <= gameLocal.random.RandomInt( 2 ) ) &&
+				 ( style != 2 || chainCount <= 2 + gameLocal.random.RandomInt( 4 ) ) ) {
+				return data.chainAttack;
+			}
+			if ( !chain || !CanChain( style, data.endQuad, next ) ) {
+				return data.chainIdle;
+			}
+			return next == data.endQuad ? data.chainAttack : Cut( next );
+		case PHASE_GUARD:
+			if ( chain && current >= LS_PARRY_UP ) {
+				return intent == LS_NONE ? Cut( data.endQuad ) : intent;
+			}
+			return LS_READY;
 		case PHASE_SPECIAL:
 			return current == LS_A_JUMP_T__B_ ? LS_R_T2B : data.chainIdle;
 		default:
@@ -219,9 +294,6 @@ saberMoveName_t jkxSaberMoveController::Bounce( ) const {
 jkxSaberMoveController::phase_t jkxSaberMoveController::Phase( ) const {
 	return Phase( current );
 }
-
-static idCVar d_saberBattleLog( "d_saberBattleLog", "0", CVAR_GAME | CVAR_BOOL,
-								"log actual held saber animation frames and world blade endpoints" );
 
 void jkxSaberMoveController::TracePose( idActor &actor, const idVec3 &base, const idVec3 &tip ) const {
 	if ( !d_saberBattleLog.GetBool( ) || !gameLocal.isNewFrame ) {
