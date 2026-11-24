@@ -19,6 +19,7 @@ public:
 protected:
 	void OnDeath( ) override;
 	void Event_PostSpawn( ) override;
+	bool MoveToEnemy( ) override;
 
 private:
 	enum phase_t {
@@ -75,6 +76,7 @@ private:
 	bool StartMove( phase_t phase, const char *pattern );
 	float EnemyDistance( const idEntity &target ) const;
 	bool CanStrike( const idEntity &target ) const;
+	bool HasQuickReactions( ) const;
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
 	void AdjustAggression( int change );
 	void RateEnemy( const idEntity *target );

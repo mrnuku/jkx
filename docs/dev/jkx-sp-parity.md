@@ -632,6 +632,16 @@ prefers reachable points that avoid the enemy's active saber. The complete
 retail squad dispatcher and specialist actor families still require separate
 behavior checks.
 
+The Pit spectator test (`pit_saber_exchange.py --spectator`) spawns Luke and
+keeps Kyle untargetable in both games. In JKX the defense sampler had skipped
+NPC blade motion during transitions and restricted quick reactions to style
+five. Duelists now read those transitions and use defense rank and difficulty
+for quick reactions. Their feet can also retreat or strafe during torso actions,
+with an active step retaining its movement goal during tactical chase updates.
+In the medium spectator run Luke played a back-left dodge and Tavion played a
+front-right dodge and a left cartwheel. Twelve capture intervals establish that
+both actors evaded in combat. Retail evasion frequency remains unqualified.
+
 ## Pit and Tavion
 
 While testing Pit re-engagement, Tavion held a clear line of sight to Kyle with her saber phase ready and her torso playing looping idle. The SDK action remained active past the recorded recovery end and prevented both pursuit and new swings. Mobile saber moves now use their own phase end time for the native torso action and start playback through the actor animation API. The SDK still handles action cleanup and interruptions.
