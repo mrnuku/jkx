@@ -114,6 +114,11 @@ static bool CheckWalkButton( ) {
 }
 
 static bool CheckGripTicks( ) {
+	IdleDraws escape = { { 90, 1, 0 }, { 91, 61, 31 }, 0, true };
+	if ( jk2::JediBreakGrip( escape, 1, 0 ) || jk2::JediBreakGrip( escape, 3, 1 ) ||
+		 !jk2::JediBreakGrip( escape, 5, 2 ) || !escape.valid ) {
+		return false;
+	}
 	IdleDraws npc	 = { { 0, 750, 600 }, { 751, 751, 601 }, 0, true };
 	IdleDraws player = { { 0, 500, 250 }, { 501, 501, 501 }, 0, true };
 	return jk2::GripFirstDelay( 1 ) == 250 && jk2::GripFirstDelay( 2 ) == 1000 && jk2::GripFirstDelay( 3 ) == 1000 &&

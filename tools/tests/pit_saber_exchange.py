@@ -592,7 +592,9 @@ def main():
         if args.player_grip and i in (2, 5, 7):
             native.extend(["openq4_testInput 250 aim tavion", "waitMsec 250",
                            "openq4_testInput 1800 forcegrip aim tavion", "waitMsec 1250",
-                           "listSpawnArgs player1", "waitMsec 600"])
+                           "listSpawnArgs player1", "waitMsec 600", "echo GRIP_RELEASE_PLAYER",
+                           "listSpawnArgs player1", "echo GRIP_RELEASE_TAVION", "listSpawnArgs tavion",
+                           "echo GRIP_RELEASE_END"])
         if args.player_lightning and i in (2, 6):
             native.extend(["openq4_testInput 1800 forcelightning aim tavion", "waitMsec 1850"])
         if args.player_speed and i == 2:
@@ -723,9 +725,19 @@ def main():
         captured = re.findall(r'^"force_grip_target"\s+(?:\^7)?"([1-9]\d*)"', trace, re.M)
         if args.player_grip == 1 and (not repelled or captured):
             raise RuntimeError("The rank-one Grip input did not produce the expected repulsion")
-        if args.player_grip > 1 and not captured:
+        escapes = re.findall(r"^DUEL_GRIP_ESCAPE t=(\d+) actor=tavion caster=player1 evasion=(\d+) skill=(\d+) pushed=(\d)", trace, re.M)
+        if args.player_grip > 1 and not (captured or escapes):
             raise RuntimeError("The player never held Tavion with the granted Grip rank")
-        print(f"Grip rank {args.player_grip}: {len(repelled)} repulsions, {len(captured)} held samples")
+        released = re.findall(r"^GRIP_RELEASE_PLAYER\s*$(.*?)^GRIP_RELEASE_TAVION\s*$(.*?)^GRIP_RELEASE_END\s*$",
+                              trace, re.M | re.S)
+        if len(released) != 3:
+            raise RuntimeError("Missing one of the three post-release samples")
+        for player, defender in released:
+            for key, state in (("force_grip_target", player), ("force_grip_owner", defender),
+                               ("force_grip_until", defender)):
+                if re.search(rf'^"{key}"\s+(?:\^7)?"[1-9]\d*"', state, re.M):
+                    raise RuntimeError(f"{key} remained active after releasing Grip")
+        print(f"Grip rank {args.player_grip}: {len(repelled)} repulsions, {len(captured)} held samples, {len(escapes)} escapes")
     if args.spectator and not args.battle and any(f"JKX_DUELIST {actor} BOTH_A" not in log for actor in ("luke", args.opponent)):
         raise RuntimeError("Expected both duelists to attack in the spectator run")
     if args.spectator and args.skill < 2:

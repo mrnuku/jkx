@@ -1795,14 +1795,35 @@ bool jkxJedi::RepelGrip( idActor &caster, int gripRank ) {
 	if ( idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 && ( Rank( ) == jk2::RANK_CIVILIAN || gripRank > 1 ) ) {
 		return false;
 	}
-	const int pushRank = spawnArgs.GetInt( "force_push_level" );
 	PlayCombatVoice( "deflect" );
-	const bool pushed = pushRank > 0 && !aifl.scripted && !saberMoves.Paired( ) &&
-						spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_PUSH ].energyRequired &&
-						StartForcePower( FORCE_PUSH, caster, pushRank );
+	const bool pushed = PushGripCaster( caster );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_GRIP_REPEL t=%d actor=%s caster=%s rank=%d pushed=%d\n", gameLocal.time, GetName( ),
 						  caster.GetName( ), gripRank, int( pushed ) );
+	}
+	return true;
+}
+
+bool jkxJedi::PushGripCaster( idActor &caster ) {
+	const int pushRank = spawnArgs.GetInt( "force_push_level" );
+	return pushRank > 0 && !aifl.scripted && !saberMoves.Paired( ) &&
+		   spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_PUSH ].energyRequired &&
+		   StartForcePower( FORCE_PUSH, caster, pushRank );
+}
+
+bool jkxJedi::BreakGrip( idActor &caster ) {
+	if ( !spawnArgs.GetBool( "saber_equipped" ) || spawnArgs.GetInt( "force_push_level" ) <= 0 ) {
+		return false;
+	}
+	const int evasion = idMath::ClampInt( 1, 5, spawnArgs.GetInt( "evasion", "3" ) );
+	const int skill	  = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	if ( !jk2::JediBreakGrip( gameLocal.random, evasion, skill ) ) {
+		return false;
+	}
+	const bool pushed = PushGripCaster( caster );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_GRIP_ESCAPE t=%d actor=%s caster=%s evasion=%d skill=%d pushed=%d\n", gameLocal.time,
+						  GetName( ), caster.GetName( ), evasion, skill, int( pushed ) );
 	}
 	return true;
 }
@@ -1850,6 +1871,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetInt( "npc_force_health", health );
 		if ( power == FORCE_GRIP ) {
 			const idVec3 anchor = target.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, rank > 1 ? 48 : 0 );
+			spawnArgs.SetInt( "gripEscapeCheck", now );
 			target.spawnArgs.SetVector( "force_grip_goal", anchor );
 			target.spawnArgs.SetInt( "force_grip_owner", gameLocal.GetSpawnId( this ) );
 			target.spawnArgs.SetInt( "force_grip_until", now + 100 );
@@ -1941,6 +1963,15 @@ void jkxJedi::UpdateForcePower( ) {
 			 ( spawnArgs.GetInt( "force_grip_level" ) == 1 && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
 			EndForceChannel( true );
 			return;
+		}
+		// NPC_Think runs ClientThink (and WP_ForcePowerRun) every FRAMETIME/2.
+		const int due = spawnArgs.GetInt( "gripEscapeCheck" );
+		if ( now >= due ) {
+			spawnArgs.SetInt( "gripEscapeCheck", Max( due + 50, now + 1 ) );
+			if ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->BreakGrip( *this ) ) {
+				EndForceChannel( true );
+				return;
+			}
 		}
 		target->spawnArgs.SetInt( "force_grip_until", now + 100 );
 	} else {
