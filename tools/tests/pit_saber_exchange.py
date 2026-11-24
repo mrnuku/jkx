@@ -129,6 +129,8 @@ def report_attack_playback(trace):
     unclassified_cuts = 0
     observed_cut = {}
     pose_samples = 0
+    leg_evasions = {}
+    lateral_samples = 0
     butterflies = {}
     butterfly_samples = 0
     spin_samples = 0
@@ -140,7 +142,15 @@ def report_attack_playback(trace):
         damage = re.match(r"JKX_DUELIST_HIT \S+ \S+ (-?\d+) ", line)
         if damage and int(damage[1]) <= 0:
             break
+        evasion = re.match(r"DUEL_EVASION t=(\d+) actor=(\S+) legs=(\w+) until=(\d+) torso=(\w+) move=(\d+)", line)
+        if evasion:
+            now, actor, legs, until, torso, move = evasion.groups()
+            if not re.fullmatch(r"BOTH_[AS][1-5]_[A-Z_]+", torso) or int(until) <= int(now):
+                raise RuntimeError(f"Leg-only evasion has no active saber cut or windup: {line}")
+            leg_evasions[actor] = (int(now), int(until), torso, legs, int(move))
         replacement = re.match(r"SABER_REPLACE actor=(\S+) .*? end=(\d+) time=(\d+) event=(\S+)", line)
+        if replacement and replacement[1] in leg_evasions and replacement[4] in ("blade_contact", "saber_lock"):
+            del leg_evasions[replacement[1]]
         if replacement and replacement[1] in pending_attack:
             actor, expected_end, actual_start, event = replacement.groups()
             clip, end, _ = pending_attack[actor]
@@ -161,6 +171,8 @@ def report_attack_playback(trace):
                         clip in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1")):
                     raise RuntimeError(f"{actor} started {clip} outside the jump-attack window of {prior}")
             if re.fullmatch(r"BOTH_[ST][1-5]_\w+", prior) and clip.startswith("BOTH_A") and event == "advance":
+                if actor in leg_evasions:
+                    deadline = max(deadline, leg_evasions[actor][1])
                 if not 0 <= int(start) - deadline < 16:
                     raise RuntimeError(f"{actor} missed the first simulation tick for {prior} -> {clip}")
                 sample, torso = last_pose.get(actor, (-1, ""))
@@ -168,6 +180,17 @@ def report_attack_playback(trace):
                     raise RuntimeError(f"{actor} passed through {torso} at the boundary of {prior} -> {clip}")
                 chain_boundaries += 1
             previous_bind[actor] = (clip, int(start), int(end))
+            if actor in leg_evasions:
+                if int(start) < leg_evasions[actor][1] and event not in ("blade_contact", "saber_lock"):
+                    raise RuntimeError(f"{actor} started {clip} during a leg-only evasion")
+                del leg_evasions[actor]
+        if pose and pose[2] in leg_evasions:
+            began, until, torso, legs, move = leg_evasions[pose[2]]
+            if began <= int(pose[1]) < until:
+                actual = re.search(r" move=(\d+) torso=(\w+).*? legs=(\w+)", line)
+                if not actual or (int(actual[1]), actual[2], actual[3]) != (move, torso, legs):
+                    raise RuntimeError(f"{pose[2]} lost its independent saber/leg pose: {line}")
+                lateral_samples += 1
         spin = re.search(r"actor=(?:luke|tavion) move=\d+ torso=(BOTH_T([1-5])_([A-Z_]+)) frame=(\d+) "
                          r"start=-?\d+ end=(-?\d+) legs=(\w+) frame=(\d+)", line) if pose else None
         if spin and int(pose[1]) < int(spin[5]) and (spin[3] in spins or
@@ -224,6 +247,7 @@ def report_attack_playback(trace):
           f"{interrupted_cuts} replaced early by a logged event, {unclassified_cuts} unclassified")
     print(f"Committed torso samples matching the requested cut before its end or clash: {pose_samples}")
     print(f"Full-body spin samples with matching torso and leg frames: {spin_samples}")
+    print(f"Independent torso and lateral evasion samples: {lateral_samples}")
     print(f"Full-body butterfly samples with matching torso and leg frames: {butterfly_samples}")
     print(f"Full-body flip attack samples with matching torso and leg frames: {flip_samples}")
     print(f"Windup or transition to cut on the first eligible tick: {chain_boundaries}")

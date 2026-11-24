@@ -21,6 +21,7 @@ END_CLASS
 CLASS_STATES_DECLARATION( jkxJedi )
 STATE( "Torso_SaberMove", jkxJedi::State_Torso_SaberMove )
 STATE( "Legs_SaberDuck", jkxJedi::State_Legs_SaberDuck )
+STATE( "Legs_SaberEvasion", jkxJedi::State_Legs_SaberEvasion )
 STATE( "Legs_SaberSpin", jkxJedi::State_Legs_SaberSpin )
 END_CLASS_STATES
 
@@ -63,6 +64,17 @@ stateResult_t jkxJedi::State_Legs_SaberDuck( const stateParms_t &parms ) {
 		}
 	}
 	return SRESULT_WAIT;
+}
+
+bool jkxJedi::LateralEvasionActive( ) {
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *pose = legs->AnimFullName( );
+	return ( idStr::Icmpn( pose, "BOTH_ARIAL_", 11 ) == 0 || idStr::Icmpn( pose, "BOTH_CARTWHEEL_", 15 ) == 0 ) &&
+		   !legs->IsDone( gameLocal.time );
+}
+
+stateResult_t jkxJedi::State_Legs_SaberEvasion( const stateParms_t &parms ) {
+	return LateralEvasionActive( ) && !aifl.scripted ? SRESULT_WAIT : SRESULT_DONE;
 }
 
 stateResult_t jkxJedi::State_Legs_SaberSpin( const stateParms_t &parms ) {
@@ -563,7 +575,7 @@ bool jkxJedi::CanFlipOver( idEntity &target, const idVec3 &forward ) const {
 void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 	idEntity  *target  = GetEnemy( );
 	const bool riposte = request == jk2::jediAttack_t::COUNTER && CanCounter( saberMoves.Current( ) );
-	if ( target == NULL || request == jk2::jediAttack_t::HOLD || aifl.scripted ||
+	if ( target == NULL || request == jk2::jediAttack_t::HOLD || aifl.scripted || LateralEvasionActive( ) ||
 		 ( !riposte && ( CombatPhase( ) != READY || aifl.action ) ) ) {
 		return;
 	}
@@ -753,7 +765,8 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool				   broken	= moveName >= jkx::LS_H1_T_ && moveName <= jkx::LS_H1_BL;
 	const bool				   busy = jk2::JediSaberBusy( HasQuickReactions( ), saberMoves.EndTime( ) - gameLocal.time,
 														  phase == STRIKE && attackStyle == 3, spin, broken );
-	if ( aifl.scripted || phase == FORCE_CAST || phase == SABER_FLIGHT || phase == JUMP_CHASE ) {
+	if ( aifl.scripted || LateralEvasionActive( ) || phase == FORCE_CAST || phase == SABER_FLIGHT ||
+		 phase == JUMP_CHASE ) {
 		return false;
 	}
 	const idBounds &bounds = GetPhysics( )->GetAbsBounds( );
@@ -870,7 +883,7 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	}
 	if ( tryLowJump && idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 &&
 		 ( Rank( ) == jk2::RANK_CREWMAN || Rank( ) >= jk2::RANK_LT ) && gameLocal.random.RandomInt( 2 ) != 0 &&
-		 !startedButterfly && !fallen && !rolling && canDodge && !spin ) {
+		 !startedButterfly && !fallen && !rolling && phase != FLIP_ATTACK && phase != BUTTERFLY ) {
 		const bool	 left	 = side >= 0.0f;
 		const idVec3 lateral = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( )[ 1 ] * ( left ? 1.0f : -1.0f );
 		const idVec3 origin	 = GetPhysics( )->GetOrigin( );
@@ -879,11 +892,24 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 		hull[ 1 ].z			 = 24.0f;
 		const bool aerial	 = gameLocal.random.RandomInt( 2 ) != 0;
 		trace_t clearance;
-		gameLocal.TraceBounds( this, clearance, origin, origin + lateral * 128.0f, hull, MASK_MONSTERSOLID, this );
+		gameLocal.TraceBounds( this, clearance, origin, origin + lateral * 128.0f, hull,
+							   MASK_MONSTERCLIP | CONTENTS_AAS_SOLID, this );
 		if ( clearance.fraction == 1.0f ) {
 			const char *flip   = left ? ( aerial ? "BOTH_ARIAL_LEFT" : "BOTH_CARTWHEEL_LEFT" )
 									  : ( aerial ? "BOTH_ARIAL_RIGHT" : "BOTH_CARTWHEEL_RIGHT" );
-			if ( StartPhase( RECOVER, flip ) ) {
+			const bool	legsOnly = phase == WINDUP || phase == STRIKE;
+			const int	anim	 = GetAnim( ANIMCHANNEL_LEGS, flip );
+			if ( legsOnly && anim ) {
+				SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberEvasion", 0 );
+				PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+				animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "DUEL_EVASION t=%d actor=%s legs=%s until=%d torso=%s move=%d\n", gameLocal.time,
+									  GetName( ), flip, animator.CurrentAnim( ANIMCHANNEL_LEGS )->GetEndTime( ),
+									  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), int( moveName ) );
+				}
+			}
+			if ( legsOnly ? anim != 0 : StartPhase( RECOVER, flip ) ) {
 				GetPhysics( )->SetLinearVelocity( lateral * 200.0f + idVec3( 0, 0, 200 ) );
 				jkx::PlayForceCue( *this, "snd_jump" );
 				SetDefenseTimers( jk2::jediDefense_t::CARTWHEEL );
@@ -1308,7 +1334,8 @@ void jkxJedi::UpdatePhase( jk2::jediAttack_t request ) {
 		}
 		return;
 	}
-	if ( CombatPhase( ) == READY || CombatPhase( ) == FORCE_CAST || CombatPhase( ) == SABER_FLIGHT ||
+	if ( LateralEvasionActive( ) || CombatPhase( ) == READY || CombatPhase( ) == FORCE_CAST ||
+		 CombatPhase( ) == SABER_FLIGHT ||
 		 ( saberMoves.Current( ) == jkx::LS_READY ? gameLocal.time < phaseEnd : saberMoves.Committed( ) ) ) {
 		return;
 	}
