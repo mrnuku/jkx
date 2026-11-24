@@ -75,12 +75,28 @@ static bool CheckWeaponNumbers( ) {
 
 static bool CheckParryDelays( ) {
 	IdleDraws rolls = { { 103, 0, 2 }, { 151, 3, 3 }, 0, true };
+	using jk2::jediDefense_t;
+	if ( jk2::JediParryDelay( rolls, 1, jk2::RANK_LT, false, jediDefense_t::CARTWHEEL, 825 ) != 825 ||
+		 jk2::JediParryDelay( rolls, 1, jk2::RANK_CREWMAN, false, jediDefense_t::FORCE_JUMP ) != 200 ||
+		 jk2::JediParryDelay( rolls, 1, jk2::RANK_CREWMAN, false, jediDefense_t::JUMP ) != 150 || rolls.count != 0 ) {
+		return false;
+	}
 	return jk2::JediParryDelay( rolls, 0, jk2::RANK_LT, true ) == 100 &&
 		   jk2::JediParryDelay( rolls, 1, jk2::RANK_LT, true ) == 0 &&
 		   jk2::JediParryDelay( rolls, 2, jk2::RANK_LT, true ) == 0 && rolls.count == 0 &&
 		   jk2::JediParryDelay( rolls, 2, jk2::RANK_LT, false ) == 103 &&
 		   jk2::JediParryDelay( rolls, 1, jk2::RANK_LT, false ) == 50 &&
 		   jk2::JediParryDelay( rolls, 1, jk2::RANK_CIVILIAN, false ) == 300 && rolls.count == 3 && rolls.valid;
+}
+
+static bool CheckButterfly( ) {
+	IdleDraws draws = { { 0, 0, 1 }, { 3, 3, 2 }, 0, true };
+	if ( jk2::JediButterfly( draws, false, 225, false ) || jk2::JediButterfly( draws, true, 320, false ) ||
+		 draws.count != 0 || jk2::JediButterfly( draws, true, 225, true ) || draws.count != 1 ) {
+		return false;
+	}
+	const char *clip = jk2::JediButterfly( draws, true, 225, false );
+	return clip && std::strcmp( clip, "BOTH_BUTTERFLY_LEFT" ) == 0 && draws.count == 3 && draws.valid;
 }
 
 static bool CheckFlipTargets( ) {
@@ -155,7 +171,8 @@ static bool CheckDuckDecisions( ) {
 	IdleDraws direct = { { 0, 400, 0 }, { 1001, 1001, 3 }, 0, true };
 	return jk2::JediDuckDuration( direct, 6, guardSide_t::UPPER_LEFT, false, true ) == 500 &&
 		   jk2::JediDuckDuration( direct, -10, guardSide_t::TOP, true, true ) == 900 &&
-		   jk2::JediParryDelay( direct, 1, jk2::RANK_LT, false, true ) == 150 && direct.valid && direct.count == 3;
+		   jk2::JediParryDelay( direct, 1, jk2::RANK_LT, false, jk2::jediDefense_t::DUCK_PARRY ) == 150 &&
+		   direct.valid && direct.count == 3;
 }
 
 static bool CheckFailedStrafe( ) {
@@ -209,7 +226,7 @@ int main( ) {
 		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
 	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
 							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
-							   CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( );
+							   CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) && CheckButterfly( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&

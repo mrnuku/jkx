@@ -129,6 +129,8 @@ def report_attack_playback(trace):
     unclassified_cuts = 0
     observed_cut = {}
     pose_samples = 0
+    butterflies = {}
+    butterfly_samples = 0
     spin_samples = 0
     flip_samples = 0
     # PM_SpinningSaberAnim's transitions on all styles, plus the fast-style set.
@@ -179,6 +181,15 @@ def report_attack_playback(trace):
                 flip_samples += 1
                 if pose[3] != frames[3] or frames[1] != frames[4]:
                     raise RuntimeError(f"Flip attack diverged on torso and legs: {line}")
+        if pose and pose[2] in butterflies:
+            expected, deadline = butterflies[pose[2]]
+            if int(pose[1]) < deadline:
+                frames = re.search(r"torso=(\w+) frame=(\d+).*?legs=(\w+) frame=(\d+)", line)
+                if not frames or frames[1] != expected or frames[3] != expected or frames[2] != frames[4]:
+                    raise RuntimeError(f"{pose[2]} lost its butterfly before {deadline}: {line}")
+                butterfly_samples += 1
+            else:
+                del butterflies[pose[2]]
         if pose and pose[2] in observed_cut:
             end = pending_attack[pose[2]][1]
             if int(pose[1]) < end:
@@ -189,6 +200,8 @@ def report_attack_playback(trace):
         if not move:
             continue
         actor, clip, end, start = move.groups()
+        if clip in ("BOTH_BUTTERFLY_LEFT", "BOTH_BUTTERFLY_RIGHT"):
+            butterflies[actor] = (clip, int(end))
         observed_cut.pop(actor, None)
         if actor in pending_attack:
             old_clip, end_time, contacted = pending_attack.pop(actor)
@@ -211,6 +224,7 @@ def report_attack_playback(trace):
           f"{interrupted_cuts} replaced early by a logged event, {unclassified_cuts} unclassified")
     print(f"Committed torso samples matching the requested cut before its end or clash: {pose_samples}")
     print(f"Full-body spin samples with matching torso and leg frames: {spin_samples}")
+    print(f"Full-body butterfly samples with matching torso and leg frames: {butterfly_samples}")
     print(f"Full-body flip attack samples with matching torso and leg frames: {flip_samples}")
     print(f"Windup or transition to cut on the first eligible tick: {chain_boundaries}")
     if unclassified_cuts:

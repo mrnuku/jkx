@@ -842,59 +842,62 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 			break;
 	}
 	if ( dodgeClip != NULL && StartPhase( RECOVER, dodgeClip ) ) {
-		const int until = Rank( ) > jk2::RANK_LT_COMM && idStr::Icmp( GetEntityDefName( ), "desann" ) != 0
-							  ? phaseEnd - 200
-							  : phaseEnd;
-		spawnArgs.SetInt( "parryReCalcTime", until );
-		spawnArgs.SetInt( "parryTime", until );
+		SetDefenseTimers( jk2::jediDefense_t::DODGE );
 		return true;
 	}
 	// Jedi_CheckFlipEvasions: clear the low obstacle hull on the side away
 	// from the incoming blade before committing to a lateral aerial.
 	const bool tryLowJump = lowEvasion && grounded && !spawnArgs.GetBool( "no_acrobatics" );
 	const int  jumpCharge = tryLowJump ? jk2::JediLowJump( gameLocal.random, Rank( ), move.fl.moving ) : 0;
-	const bool evadeLow	  = tryLowJump && canDodge && !spin;
-	if ( evadeLow && idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 &&
-		 ( Rank( ) == jk2::RANK_CREWMAN || Rank( ) >= jk2::RANK_LT ) && gameLocal.random.RandomInt( 2 ) != 0 ) {
+
+	// This response is to a held blade. The retail butterfly keeps horizontal velocity.
+	const idAnimBlend *legs	   = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *pose	   = legs->AnimFullName( );
+	const bool		   fallen  = idStr::Icmpn( pose, "BOTH_KNOCKDOWN", 14 ) == 0 ||
+								 idStr::Icmpn( pose, "BOTH_GETUP", 10 ) == 0 ||
+								 idStr::Icmpn( pose, "BOTH_FORCE_GETUP", 16 ) == 0;
+	const bool		   rolling = !legs->IsDone( gameLocal.time ) && idStr::Icmpn( pose, "BOTH_ROLL_", 10 ) == 0;
+	const bool		   occupied =
+		fallen || rolling || phase == STRIKE || phase == WINDUP || phase == FLIP_ATTACK || phase == BUTTERFLY;
+	const char *butterfly =
+		jk2::JediButterfly( gameLocal.random, spawnArgs.GetBool( "saber_butterfly" ), jumpCharge, occupied );
+	const bool startedButterfly = butterfly && StartPhase( BUTTERFLY, butterfly );
+	if ( startedButterfly ) {
+		idVec3 velocity = GetPhysics( )->GetLinearVelocity( );
+		velocity.z		= 225.0f;
+		GetPhysics( )->SetLinearVelocity( velocity );
+		jkx::PlayForceCue( *this, "snd_jump" );
+	}
+	if ( tryLowJump && idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 &&
+		 ( Rank( ) == jk2::RANK_CREWMAN || Rank( ) >= jk2::RANK_LT ) && gameLocal.random.RandomInt( 2 ) != 0 &&
+		 !startedButterfly && !fallen && !rolling && canDodge && !spin ) {
 		const bool	 left	 = side >= 0.0f;
 		const idVec3 lateral = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( )[ 1 ] * ( left ? 1.0f : -1.0f );
 		const idVec3 origin	 = GetPhysics( )->GetOrigin( );
 		idBounds	 hull	 = GetPhysics( )->GetBounds( );
 		hull[ 0 ].z			 = 0.0f;
 		hull[ 1 ].z			 = 24.0f;
+		const bool aerial	 = gameLocal.random.RandomInt( 2 ) != 0;
 		trace_t clearance;
 		gameLocal.TraceBounds( this, clearance, origin, origin + lateral * 128.0f, hull, MASK_MONSTERSOLID, this );
 		if ( clearance.fraction == 1.0f ) {
-			const bool	aerial = gameLocal.random.RandomInt( 2 ) != 0;
 			const char *flip   = left ? ( aerial ? "BOTH_ARIAL_LEFT" : "BOTH_CARTWHEEL_LEFT" )
 									  : ( aerial ? "BOTH_ARIAL_RIGHT" : "BOTH_CARTWHEEL_RIGHT" );
 			if ( StartPhase( RECOVER, flip ) ) {
 				GetPhysics( )->SetLinearVelocity( lateral * 200.0f + idVec3( 0, 0, 200 ) );
 				jkx::PlayForceCue( *this, "snd_jump" );
+				SetDefenseTimers( jk2::jediDefense_t::CARTWHEEL );
 				return true;
 			}
 		}
 	}
-	if ( evadeLow && jumpCharge == 225 && spawnArgs.GetBool( "saber_butterfly" ) &&
-		 gameLocal.random.RandomInt( 3 ) == 0 ) {
-		const bool	 left		 = gameLocal.random.RandomInt( 2 ) == 0;
-		const idVec3 origin		 = GetPhysics( )->GetOrigin( );
-		const idVec3 destination = origin + viewAxis[ 1 ] * ( left ? 48.0f : -48.0f );
-		trace_t		 clearance;
-		trace_t		 landing;
-		gameLocal.TraceBounds( this, clearance, origin, destination, GetPhysics( )->GetBounds( ), MASK_MONSTERSOLID,
-							   this );
-		gameLocal.TracePoint( this, landing, destination, destination - idVec3( 0, 0, 48 ), MASK_SOLID, this );
-		if ( clearance.fraction == 1.0f && landing.fraction < 1.0f &&
-			 StartPhase( BUTTERFLY, left ? "BOTH_BUTTERFLY_LEFT" : "BOTH_BUTTERFLY_RIGHT" ) ) {
-			idVec3 velocity = GetPhysics( )->GetLinearVelocity( );
-			velocity.z		= 225.0f;
-			GetPhysics( )->SetLinearVelocity( velocity );
-			jkx::PlayForceCue( *this, "snd_jump" );
-			return true;
-		}
-	}
 
+	// The low-swing branch assigns the result of Jedi_CheckFlipEvasions back to
+	// evasionType. A butterfly is already a special, so that check returns NONE.
+	if ( startedButterfly ) {
+		SetDefenseTimers( jk2::jediDefense_t::NONE );
+		return true;
+	}
 	const bool jumped = tryLowJump && JumpWithClearance( jumpCharge, vec3_zero, false, false );
 	if ( busy && !jumped && !duckOnly ) {
 		return false;
@@ -906,13 +909,37 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 			return false;
 		}
 	}
+	jk2::jediDefense_t defense = jk2::jediDefense_t::PARRY;
+	if ( tryLowJump ) {
+		defense = busy ? jk2::jediDefense_t::NONE : jk2::jediDefense_t::PARRY;
+	} else if ( duckDuration > 0 ) {
+		defense = busy ? jk2::jediDefense_t::DUCK : jk2::jediDefense_t::DUCK_PARRY;
+	}
+	SetDefenseTimers( defense );
+	return true;
+}
+
+void jkxJedi::SetDefenseTimers( jk2::jediDefense_t defense ) {
+	const int torsoRemaining = Max( 0, animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) - gameLocal.time );
 	const int skill	   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	const bool			  tavion   = idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0;
 	const jk2::jediRank_t rank	   = Rank( );
 	// SaberBlockGo sets the defense debounce. SaberBlock rolls again for its own rethink timer.
-	const int defenseDelay = jk2::JediParryDelay( gameLocal.random, skill, rank, tavion, duckDuration > 0 );
-	spawnArgs.SetInt( "saberDefenseDebounce", gameLocal.time + defenseDelay );
-	const int debounce = jk2::JediParryDelay( gameLocal.random, skill, rank, tavion, duckDuration > 0 );
+	if ( defense != jk2::jediDefense_t::NONE ) {
+		const int defenseDelay = jk2::JediParryDelay( gameLocal.random, skill, rank, tavion, defense, torsoRemaining );
+		spawnArgs.SetInt( "saberDefenseDebounce",
+						  Max( spawnArgs.GetInt( "saberDefenseDebounce" ), gameLocal.time + defenseDelay ) );
+		spawnArgs.SetInt( "taunting", 0 );
+	}
+
+	if ( defense == jk2::jediDefense_t::DODGE ) {
+		const int until = gameLocal.time + torsoRemaining -
+						  ( rank > jk2::RANK_LT_COMM && idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 ? 200 : 0 );
+		spawnArgs.SetInt( "parryReCalcTime", until );
+		spawnArgs.SetInt( "parryTime", until );
+		return;
+	}
+	const int debounce = jk2::JediParryDelay( gameLocal.random, skill, rank, tavion, defense, torsoRemaining );
 	spawnArgs.SetInt( "parryReCalcTime", gameLocal.time + gameLocal.random.RandomInt( debounce + 1 ) );
 	if ( gameLocal.time >= spawnArgs.GetInt( "parryTime" ) ) {
 		int hold = debounce;
@@ -928,7 +955,6 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 						  GetName( ), spawnArgs.GetInt( "saberDefenseDebounce" ), spawnArgs.GetInt( "parryReCalcTime" ),
 						  spawnArgs.GetInt( "parryTime" ) );
 	}
-	return true;
 }
 
 bool jkxJedi::JumpTrajectoryClear( const idVec3 &launch, bool allowOpponent, const char *&reason ) {
