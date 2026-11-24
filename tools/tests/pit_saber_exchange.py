@@ -473,6 +473,8 @@ def main():
         # Pit opens in medium. Outcast's attack-cycle order is medium, strong, fast.
         reference.extend(["saberAttackCycle", "wait 10"] * ((args.style - 2) % 3))
         native.append(f"saberStyle {args.style}")
+    if args.from_spawn:
+        native.append("ai_debugActions tavion")
     if args.openjo_trace_module:
         reference.insert(0, "set d_saberBattleLog 1")
     reference.append("wait 60")
@@ -598,6 +600,13 @@ def main():
         raise RuntimeError(f"Engine error in {engine_log}")
     if "EXCHANGE_DONE" not in log or any(not p.is_file() for p in native_files + ([] if args.native_only else reference_files)):
         raise RuntimeError("Incomplete Pit capture sequence")
+    for actor, power, before, after in re.findall(
+            r"^DUEL_FORCE_START t=\d+ actor=(\w+) power=(\w+) energy=(\d+) after=(\d+)", log, re.M):
+        if before != after:
+            raise RuntimeError(f"{actor} spent Force energy starting {power}: {before} -> {after}")
+        print(f"{actor} started {power} at {before} energy and kept {after}")
+    if args.player_speed and "power=force_speed_level energy=" not in log:
+        raise RuntimeError("Missing Force energy observation for the speed response")
     if args.player_speed and "JKX_DUELIST_FORCE tavion force_speed_level" not in log:
         raise RuntimeError("Tavion did not match the player's Force Speed")
     if args.spectator and not args.battle and any(f"JKX_DUELIST {actor} BOTH_A" not in log for actor in ("luke", args.opponent)):

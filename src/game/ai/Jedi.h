@@ -66,7 +66,7 @@ private:
 		const char *clip;
 		float		minRange;
 		float		maxRange;
-		int			cost;
+		int			energyRequired;
 	};
 
 	static const forceMove_t forceMoves[ FORCE_POWER_COUNT ];
