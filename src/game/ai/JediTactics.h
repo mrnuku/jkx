@@ -132,9 +132,10 @@ inline bool JediRangedOpportunity( Random &random, float reach, int scale, bool 
 }
 
 template<class Random>
-inline bool JediGripThrower( Random &random, bool activeThrow, bool gripAvailable, int skill, jediRank_t rank ) {
-	return activeThrow && gripAvailable && random.RandomInt( 11 ) == 0 && random.RandomInt( 7 ) < skill &&
-		   random.RandomInt( RANK_CAPTAIN + 1 ) < rank;
+inline bool JediGripThrower( Random &random, bool activeThrow, bool weaponReady, bool gripAvailable, int skill,
+							 jediRank_t rank ) {
+	return activeThrow && weaponReady && gripAvailable && random.RandomInt( 11 ) == 0 &&
+		   random.RandomInt( 7 ) < skill && random.RandomInt( RANK_CAPTAIN + 1 ) < rank;
 }
 
 template<class Random> inline bool JediChooseHandPower( Random &random, jediRank_t rank ) {

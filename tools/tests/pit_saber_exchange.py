@@ -111,11 +111,14 @@ def report_jedi_decisions(trace, opponent="tavion"):
     for (gait, clip), count in sorted(gait_poses.items()):
         print(f"Sampled legs within 32 ms of {gait} request: {clip} x{count}")
     powers = Counter()
-    for actor, rule, power, started, reach in re.findall(
-            r"^DUEL_FORCE t=\d+ actor=(\S+) rule=(\S+) request=(\S+) started=([01]) reach=(-?[\d.]+)", trace, re.M):
+    for actor, rule, power, started, reach, busy in re.findall(
+            r"^DUEL_FORCE t=\d+ actor=(\S+) rule=(\S+) request=(\S+) started=([01]) reach=(-?[\d.]+)"
+            r"(?: weaponBusy=([01]))?$", trace, re.M):
         # The native trace rounds predicted reach to one decimal.
         if not 50.0 <= float(reach) <= 256.0:
             raise RuntimeError(f"{actor} chose {rule} at {reach} units, outside the retail mid-range branch")
+        if busy == "1" and (rule == "enemy_throw" or (power == "force_grip_level" and started == "1")):
+            raise RuntimeError(f"{actor} bypassed the busy-weapon Grip check in {rule}")
         powers[actor, rule, power, "started" if started == "1" else "declined"] += 1
     for key, count in sorted(powers.items()):
         print("Force decision:", *key, count)
@@ -217,6 +220,11 @@ def report_jedi_decisions(trace, opponent="tavion"):
 
 
 def report_attack_playback(trace):
+    power_clips = {"force_saber_throw_level": "BOTH_SABERPULL", "force_pull_level": "BOTH_FORCEPULL",
+                   "force_lightning_level": "BOTH_FORCELIGHTNING_HOLD"}
+    started_powers = {(actor, tick, power_clips[power]): power for tick, actor, power in re.findall(
+        r"^DUEL_FORCE t=(\d+) actor=(\S+) rule=(?:combat_distance|gripped_enemy) request=(\S+) started=1 ", trace, re.M)
+        if power in power_clips}
     previous_bind = {}
     last_pose = {}
     chain_boundaries = 0
@@ -359,6 +367,10 @@ def report_attack_playback(trace):
             old_clip, end_time, contacted = pending_attack.pop(actor)
             if int(start) >= end_time:
                 completed_cuts += 1
+            elif (actor, start, clip) in started_powers:
+                interrupted_cuts += 1
+                power = started_powers[actor, start, clip]
+                print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, event {power}")
             elif wall_stops.pop(actor, None) == (int(start), clip):
                 interrupted_cuts += 1
                 print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, event wall_lost")

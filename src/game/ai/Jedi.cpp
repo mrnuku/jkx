@@ -115,7 +115,7 @@ const jkxJedi::forceMove_t jkxJedi::forceMoves[ FORCE_POWER_COUNT ] = {
 	{ "force_speed_level", "snd_speed", NULL, 48.0f, 550.0f, 50 },
 	{ "force_grip_level", "snd_grip", "BOTH_FORCEGRIP_HOLD", 52.0f, 512.0f, 1 },
 	{ "force_lightning_level", "snd_lightning", "BOTH_FORCELIGHTNING_HOLD", 56.0f, 512.0f, 1 },
-	{ "force_saber_throw_level", NULL, "BOTH_SABERTHROW1START", 68.0f, 512.0f, 20 } };
+	{ "force_saber_throw_level", NULL, "BOTH_SABERPULL", 68.0f, 512.0f, 20 } };
 
 static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const trace_t &trace, const idVec3 &direction,
 									 float scale = 1.0f ) {
@@ -1722,8 +1722,8 @@ bool jkxJedi::ForceTrace( const idActor &target, float range ) const {
 
 bool jkxJedi::TryForcePower( ) {
 	idEntity *enemy = GetEnemy( );
-	if ( CombatPhase( ) != READY || aifl.scripted || enemy == NULL || enemy->health <= 0 || enemy->IsHidden( ) ||
-		 !enemy->IsType( idActor::Type ) || !IsEnemyVisible( ) || enemy->spawnArgs.GetBool( "force_immune" ) ||
+	if ( tactic == FORCE_CAST || tactic == SABER_FLIGHT || aifl.scripted || enemy == NULL || enemy->health <= 0 ||
+		 enemy->IsHidden( ) || !enemy->IsType( idActor::Type ) || enemy->spawnArgs.GetBool( "force_immune" ) ||
 		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ||
 		 gameLocal.time < spawnArgs.GetInt( "taunting" ) ||
 		 spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( enemy ) ||
@@ -1745,6 +1745,7 @@ bool jkxJedi::TryForcePower( ) {
 	}
 	const bool	 speedActive = spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
 	const bool	 gripped	 = target.spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time;
+	const bool	 weaponBusy	 = saberMoves.Committed( ) || ( tactic == RECOVER && phaseEnd > gameLocal.time );
 	const bool	 inFlight	 = target.IsType( jkxJedi::Type )
 								   ? static_cast<jkxJedi &>( target ).CombatPhase( ) == SABER_FLIGHT
 								   : target.spawnArgs.GetBool( "saber_inflight" );
@@ -1756,7 +1757,7 @@ bool jkxJedi::TryForcePower( ) {
 		}
 		rule = "gripped_enemy";
 	} else if ( jk2::JediGripThrower( gameLocal.random, inFlight && target.spawnArgs.GetBool( "saber_active", "1" ),
-									  available[ FORCE_GRIP ], g_skill.GetInteger( ), rank ) ) {
+									  !weaponBusy, available[ FORCE_GRIP ], g_skill.GetInteger( ), rank ) ) {
 		power = FORCE_GRIP;
 		rule  = "enemy_throw";
 	} else {
@@ -1782,11 +1783,13 @@ bool jkxJedi::TryForcePower( ) {
 	const bool		   clear	= spawnArgs.GetInt( selected.rankKey ) > 0 && available[ power ] &&
 								  !( power == FORCE_SABER_THROW && speedActive ) && distance >= selected.minRange &&
 								  distance <= selected.maxRange && ForceTrace( target, selected.maxRange );
-	const bool		   started =
-		clear && StartForcePower( power, target, idMath::ClampInt( 1, 3, spawnArgs.GetInt( selected.rankKey ) ) );
+	const bool started =
+		clear && !( power == FORCE_GRIP && weaponBusy ) &&
+		StartForcePower( power, target, idMath::ClampInt( 1, 3, spawnArgs.GetInt( selected.rankKey ) ) );
 	if ( DebugActions( ) ) {
-		gameLocal.Printf( "DUEL_FORCE t=%d actor=%s rule=%s request=%s started=%d reach=%.1f\n", gameLocal.time,
-						  GetName( ), rule, selected.rankKey, int( started ), reach );
+		gameLocal.Printf( "DUEL_FORCE t=%d actor=%s rule=%s request=%s started=%d reach=%.1f weaponBusy=%d\n",
+						  gameLocal.time, GetName( ), rule, selected.rankKey, int( started ), reach,
+						  int( weaponBusy ) );
 	}
 	return !gripped;
 }

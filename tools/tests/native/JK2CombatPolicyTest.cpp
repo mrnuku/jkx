@@ -214,8 +214,10 @@ static bool CheckRangedForce( ) {
 		return false;
 	}
 	IdleDraws thrower = { { 0, 1, 6 }, { 11, 7, 8 }, 0, true };
-	if ( jk2::JediGripThrower( thrower, true, false, 2, jk2::RANK_CAPTAIN ) ||
-		 !jk2::JediGripThrower( thrower, true, true, 2, jk2::RANK_CAPTAIN ) || !thrower.valid || thrower.count != 3 ) {
+	if ( jk2::JediGripThrower( thrower, true, true, false, 2, jk2::RANK_CAPTAIN ) ||
+		 jk2::JediGripThrower( thrower, true, false, true, 2, jk2::RANK_CAPTAIN ) ||
+		 !jk2::JediGripThrower( thrower, true, true, true, 2, jk2::RANK_CAPTAIN ) || !thrower.valid ||
+		 thrower.count != 3 ) {
 		return false;
 	}
 	IdleDraws hand = { { 0, 1, 0 }, { 2, 2, 2 }, 0, true };
