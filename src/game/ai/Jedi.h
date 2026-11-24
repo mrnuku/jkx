@@ -88,10 +88,6 @@ private:
 	void UpdateBlade( );
 	bool ReadBlade( idVec3 &base, trace_t &trace );
 
-	struct sweep_t {
-		jkxJedi &owner;
-		bool operator( )( const idVec3 &base, const idVec3 &tip ) const;
-	};
 
 	jkxSaberPresentation		  presentation;
 	idEntityPtr<idAnimatedEntity> hilt;
@@ -107,8 +103,4 @@ private:
 	int							  phaseEnd		   = 0;
 	int							  nextAttack	   = 0;
 	bool						  counter		   = false;
-	bool						  hit			   = false;
-	bool						  previousBlade	   = false;
-	idVec3						  oldBase		   = vec3_origin;
-	idVec3						  oldTip		   = vec3_origin;
 };

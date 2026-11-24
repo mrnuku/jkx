@@ -129,10 +129,6 @@ void jkxJedi::Save( idSaveGame *out ) const {
 	out->WriteInt( phaseEnd );
 	out->WriteInt( nextAttack );
 	out->WriteBool( counter );
-	out->WriteBool( hit );
-	out->WriteBool( previousBlade );
-	out->WriteVec3( oldBase );
-	out->WriteVec3( oldTip );
 }
 
 void jkxJedi::Restore( idRestoreGame *in ) {
@@ -149,10 +145,6 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 	in->ReadInt( phaseEnd );
 	in->ReadInt( nextAttack );
 	in->ReadBool( counter );
-	in->ReadBool( hit );
-	in->ReadBool( previousBlade );
-	in->ReadVec3( oldBase );
-	in->ReadVec3( oldTip );
 	if ( savedPhase < READY || savedPhase > ATTACK_BOUNCE || attackStyle < 1 || attackStyle > 5 ) {
 		in->Error( "Invalid JKX duelist saber sequence" );
 		return;
@@ -162,7 +154,7 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 
 void jkxJedi::OnDeath( ) {
 	saberMoves.Reset( );
-	previousBlade = false;
+	saberMoves.ClearBladeHistory( );
 	EndForceChannel( false );
 	ClearThrownSaber( );
 	presentation.Clear( );
@@ -218,8 +210,6 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		phaseStart = gameLocal.time;
 		phaseEnd   = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
 	}
-	previousBlade = false;
-	hit			  = false;
 	if ( !mobile && ( CombatPhase( ) == WINDUP || CombatPhase( ) == STRIKE || CombatPhase( ) == FORCE_CAST ) ) {
 		FaceEnemy( );
 	}
@@ -772,7 +762,7 @@ void jkxJedi::UpdatePhase( ) {
 					  saberMoves.Clip( saberMoves.Current( ), attackStyle ) ) != 0 ) {
 		saberMoves.Reset( );
 		tactic		  = READY;
-		previousBlade = false;
+		saberMoves.ClearBladeHistory( );
 		return;
 	}
 	if ( CombatPhase( ) == JUMP_CHASE ) {
@@ -1222,46 +1212,6 @@ bool jkxJedi::ReadBlade( idVec3 &base, trace_t &trace ) {
 	return true;
 }
 
-bool jkxJedi::sweep_t::operator( )( const idVec3 &base, const idVec3 &tip ) const {
-	trace_t trace;
-	gameLocal.TracePoint( &owner, trace, base, tip, MASK_SHOT_RENDERMODEL | CONTENTS_BODY, &owner );
-	idEntity *enemy = owner.GetEnemy( );
-	if ( enemy == NULL || !enemy->fl.takedamage ) {
-		return true;
-	}
-	if ( jkx::TryBladeParry( *enemy, owner, base, trace.endpos ) ) {
-		owner.hit = true;
-		if ( gameLocal.random.RandomInt( 3 ) == 0 ) {
-			owner.AdjustAggression( -1 );
-		}
-		return false;
-	}
-	if ( trace.fraction >= 1.0f || gameLocal.GetTraceEntity( trace ) != enemy ) {
-		return true;
-	}
-	const int power = owner.CombatPhase( ) == BUTTERFLY || owner.CombatPhase( ) == FLIP_ATTACK
-						  ? 3
-						  : ( owner.attackStyle == 5 ? 2 : owner.attackStyle );
-	float scale = 1.0f;
-	if ( !jkx::ResolveDuelistContact( *enemy, base, tip, owner.spawnArgs.GetString( "def_saber_damage" ), power, trace,
-									  scale ) ) {
-		return true;
-	}
-	owner.hit				 = true;
-	const int previousHealth = enemy->health;
-	jkx::PlaySaberEntitySparks( trace, *enemy, tip - base );
-	ApplyBladeContactDamage( owner, *enemy, trace, ( tip - base ).ToNormal( ), scale );
-	if ( enemy->health < previousHealth && gameLocal.random.RandomInt( 2 ) == 0 ) {
-		owner.AdjustAggression( -1 );
-	}
-	if ( developer.GetBool( ) && enemy->health < previousHealth ) {
-		gameLocal.Printf( "JKX_DUELIST_HIT %s %s %d t=%d damage=%d power=%d point=%s\n", owner.GetName( ),
-						  enemy->GetName( ), enemy->health, gameLocal.time, previousHealth - enemy->health, power,
-						  trace.c.point.ToString( 1 ) );
-	}
-	return false;
-}
-
 void jkxJedi::PresentBlade( const idVec3 &base, const trace_t &solid ) {
 	const idVec3 &tip = solid.endpos;
 	presentation.PresentScorch( *this, solid, ( tip - base ).LengthSqr( ) > 0.0001f );
@@ -1279,7 +1229,7 @@ void jkxJedi::UpdateBlade( ) {
 	trace_t trace;
 	if ( !spawnArgs.GetBool( "saber_active" ) || !ReadBlade( base, trace ) ) {
 		presentation.Clear( );
-		previousBlade = false;
+		saberMoves.ClearBladeHistory( );
 		return;
 	}
 	const idVec3 &tip = trace.endpos;
@@ -1291,13 +1241,11 @@ void jkxJedi::UpdateBlade( ) {
 							  ? jkx::FlipDamageWindow( gameLocal.time, start, end )
 							  : ( CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY ) &&
 									jkx::SaberDamageWindow( gameLocal.time - start, end - start );
-	if ( damaging && !hit ) {
-		sweep_t sweep = { *this };
-		jkx::TraceSaberSweep( base, tip, oldBase, oldTip, previousBlade, sweep );
+	if ( CombatPhase( ) != SABER_FLIGHT ) {
+		saberMoves.SubmitBlade( *this, base, tip, attackStyle, damaging );
+	} else {
+		saberMoves.ClearBladeHistory( );
 	}
-	oldBase		  = base;
-	oldTip		  = tip;
-	previousBlade = true;
 }
 
 void jkxJedi::Think( ) {

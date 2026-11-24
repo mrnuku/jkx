@@ -4,6 +4,7 @@
 #include "Game_local.h"
 #include "framework/BuildVersion.h"
 #include "physics/PhysicsTelemetry.h"
+#include "weapon/SaberMoveController.h"
 #include "awakening/MissionScripts.h"
 #include "awakening/ContentRepairs.h"
 
@@ -1257,7 +1258,7 @@ the session may have written some data to the file already
 // RAVEN BEGIN
 // mekberg: added saveTypes
 // Checked before any JKX object state is decoded.
-static const int SAVE_LAYOUT = 0x4a4b5807;
+static const int SAVE_LAYOUT = 0x4a4b5808;
 
 void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 // RAVEN END
@@ -4994,6 +4995,8 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 				cent->Think();			
 			}	
 		}
+
+		jkxSaberMoveController::ResolveContacts( );
 
 		// service any pending events
 		idEvent::ServiceEvents();

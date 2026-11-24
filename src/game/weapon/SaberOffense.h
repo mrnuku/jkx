@@ -107,33 +107,6 @@ inline float DuelHitFraction( const idAnimator &animator, int joint ) {
 	return 0.0f;
 }
 
-inline bool ResolveDuelistContact( idEntity &target, const idVec3 &base, const idVec3 &tip, const char *damage,
-								   int attackPower, trace_t &contact, float &scale ) {
-	if ( target.IsType( idAI::Type ) && target.health > 0 && target.spawnArgs.GetBool( "saber_equipped" ) ) {
-		modelTrace_t hitModel;
-		if ( target.GetModelDefHandle( ) < 0 ||
-			 !gameRenderWorld->ModelTrace( hitModel, target.GetModelDefHandle( ), base, tip, 2.0f ) ) {
-			return false;
-		}
-		contact.c.point		  = hitModel.point;
-		contact.c.normal	  = hitModel.normal;
-		contact.c.material	  = hitModel.material;
-		const idDict *def	  = gameLocal.FindEntityDefDict( damage, false );
-		const float	  nominal = def != NULL ? def->GetFloat( "damage" ) : 0.0f;
-		if ( nominal > 0.0f ) {
-			const float fraction   = DuelHitFraction( *target.GetAnimator( ), hitModel.jointNumber );
-			const float baseDamage = 2.5f * attackPower;
-			const float cap		   = ( fraction > 0.0f ? 50.0f * fraction : 33.0f ) * baseDamage;
-			scale				   = Min( scale, Max( 5.0f, idMath::Ceil( cap ) ) / nominal );
-			if ( g_debugDamageDetails.GetBool( ) ) {
-				gameLocal.Printf( "Saber duel contact %s: joint=%d location=%.2f power=%d damage=%.1f\n",
-								  target.GetName( ), hitModel.jointNumber, fraction, attackPower, nominal * scale );
-			}
-		}
-	}
-	return true;
-}
-
 inline bool TryBladeParry( idEntity &target, idActor &attacker, const idVec3 &start, const idVec3 &contact ) {
 	if ( target.IsType( idPlayer::Type ) ) {
 		return static_cast<idPlayer &>( target ).TrySaberMeleeParry( attacker, start, contact );
@@ -181,12 +154,9 @@ inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &targe
 	}
 }
 
-// The weapon owns this state and calls Sample once per authoritative frame
-// from the *flash socket on its bound world hilt. The damage window comes from
-// the length of the attack animation played by the weapon.
+// The weapon uses this attack timer to gate missile defense.
 class saberOffense_t {
 public:
-	static constexpr int MAX_HITS = 64;
 
 	bool Begin( int rank, int now, int duration ) {
 		if ( !SaberOffenseSupported( rank ) || duration <= 0 || duration > SABER_MAX_SWING_MSEC ||
@@ -195,8 +165,6 @@ public:
 		}
 		started		   = now;
 		this->duration = duration;
-		hits.Clear( );
-		previous = false;
 		return true;
 	}
 
@@ -206,144 +174,25 @@ public:
 
 	void Cancel( ) {
 		duration = 0;
-		previous = false;
-		hits.Clear( );
-	}
-
-	void Sample( idPlayer &owner, int rank, const idVec3 &base, const idVec3 &tip, const char *damage,
-				 float damageScale, bool phaseWindow, int attackPower ) {
-		if ( !gameLocal.isNewFrame || gameLocal.isClient || gameLocal.isMultiplayer ) {
-			return;
-		}
-		if ( !SaberOffenseSupported( rank ) || owner.health <= 0 || duration == 0 ||
-			 gameLocal.time - started >= duration ) {
-			Cancel( );
-			return;
-		}
-		if ( ( !phaseWindow || SaberDamageWindow( gameLocal.time - started, duration ) ) && damage[ 0 ] != '\0' ) {
-			// A world obstacle between the owner and a clipping weapon socket
-			// must not turn a visible swing into damage through that obstacle.
-			trace_t clearance;
-			gameLocal.TracePoint( &owner, clearance, owner.GetPhysics( )->GetAbsBounds( ).GetCenter( ), base,
-								  MASK_SOLID, &owner );
-			if ( clearance.fraction == 1.0f ) {
-				idBounds reach( base );
-				reach.AddPoint( tip );
-				if ( previous ) {
-					reach.AddPoint( oldBase );
-					reach.AddPoint( oldTip );
-				}
-				// A defending hilt can sit outside its owner's movement hull.
-				reach.ExpandSelf( SABER_BLADE_LENGTH + 32.0f );
-				idEntity *nearby[ MAX_GENTITIES ];
-				const int count =
-					gameLocal.EntitiesTouchingBounds( &owner, reach, CONTENTS_BODY, nearby, MAX_GENTITIES );
-				strike_t strike = { owner, *this, damage, damageScale, attackPower, nearby, count };
-				TraceSaberSweep( base, tip, oldBase, oldTip, previous, strike );
-				if ( !IsActive( ) ) {
-					return;
-				}
-				oldBase	 = base;
-				oldTip	 = tip;
-				previous = true;
-				return;
-			}
-		}
-		previous = false;
 	}
 
 	void Save( idSaveGame &out ) const {
 		out.WriteInt( started );
 		out.WriteInt( duration );
-		out.WriteBool( previous );
-		out.WriteVec3( oldBase );
-		out.WriteVec3( oldTip );
-		out.WriteInt( hits.Num( ) );
-		for ( int i = 0; i < hits.Num( ); ++i ) {
-			hits[ i ].Save( &out );
-		}
 	}
 
 	void Restore( idRestoreGame &in ) {
 		Cancel( );
-		int count;
 		in.ReadInt( started );
 		in.ReadInt( duration );
-		in.ReadBool( previous );
-		in.ReadVec3( oldBase );
-		in.ReadVec3( oldTip );
-		in.ReadInt( count );
-		if ( duration < 0 || duration > SABER_MAX_SWING_MSEC || count < 0 || count > MAX_HITS ) {
-			in.Error( "Invalid saved JKX saber swing" );
-			return;
-		}
-		hits.SetNum( count );
-		for ( int i = 0; i < count; ++i ) {
-			hits[ i ].Restore( &in );
+		if ( duration < 0 || duration > SABER_MAX_SWING_MSEC ) {
+			in.Error( "Invalid saved saber swing" );
 		}
 	}
 
 private:
-	struct strike_t {
-		idPlayer	   &owner;
-		saberOffense_t &swing;
-		const char	   *damage;
-		float			damageScale;
-		int				attackPower;
-		idEntity	  **nearby;
-		int				count;
-
-		bool operator( )( const idVec3 &base, const idVec3 &tip ) {
-			if ( swing.hits.Num( ) == MAX_HITS ) {
-				return false;
-			}
-			trace_t clearance;
-			gameLocal.TracePoint( &owner, clearance, owner.GetPhysics( )->GetAbsBounds( ).GetCenter( ), base,
-								  MASK_SOLID, &owner );
-			if ( clearance.fraction != 1.0f ) {
-				return true;
-			}
-			trace_t contact;
-			gameLocal.TracePoint( &owner, contact, base, tip, MASK_SHOT_RENDERMODEL | CONTENTS_BODY, &owner );
-			for ( int i = 0; i < count; ++i ) {
-				idEntity *guard = nearby[ i ];
-				if ( guard != &owner && guard->spawnArgs.GetBool( "saber_equipped" ) &&
-					 TryBladeParry( *guard, owner, base, contact.endpos ) ) {
-					swing.Cancel( );
-					return false;
-				}
-			}
-			if ( contact.fraction >= 1.0f || contact.c.entityNum < 0 || contact.c.entityNum >= ENTITYNUM_WORLD ) {
-				return true;
-			}
-			idEntity *target = gameLocal.entities[ contact.c.entityNum ];
-			if ( target == NULL || target == &owner || !target->fl.takedamage ) {
-				return true;
-			}
-			for ( int i = 0; i < swing.hits.Num( ); ++i ) {
-				if ( swing.hits[ i ].GetEntity( ) == target ) {
-					return true;
-				}
-			}
-			float scale = damageScale;
-			if ( !ResolveDuelistContact( *target, base, tip, damage, attackPower, contact, scale ) ) {
-				return true;
-			}
-			idEntityPtr<idEntity> hit;
-			hit = target;
-			swing.hits.Append( hit );
-			PlaySaberEntitySparks( contact, *target, tip - base );
-			target->Damage( &owner, &owner, ( tip - base ).ToNormal( ), damage, scale, INVALID_JOINT );
-			return true;
-		}
-	};
-
-	int											  started  = 0;
-	int											  duration = 0;
-	bool										  previous = false;
-	idVec3										  oldBase  = vec3_origin;
-	idVec3										  oldTip   = vec3_origin;
-	idStaticList<idEntityPtr<idEntity>, MAX_HITS> hits;
+	int started	 = 0;
+	int duration = 0;
 };
 
 } // namespace jkx
