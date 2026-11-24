@@ -43,6 +43,10 @@ installed under its current `jk2/` map directory.
 
 ## JKX movement and saber combat, 22 November 2026
 
+Tavion and Luke gain their Outcast difficulty-based health and can react to an
+approaching blade before it strikes. Their follow-up swings use the direction
+of the preceding cut, including Tavion's reversed style-five transitions.
+
 Kyle's active-saber run now plays both boot contacts. His hips turn up to
 60 degrees into a strafe while his torso tracks the aim direction. Holding
 attack at rest in fast style can chain alternating horizontal cuts. Strong

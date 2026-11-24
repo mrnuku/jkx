@@ -38,6 +38,7 @@ void smokeNPCSetup() {
     actor.setAngles( '0 270 0' );
     actor.setEnemy( $player1 );
     actor.activate( $player1 );
+    sys.println( "SABER_SMOKE_PLAYER_START " + $player1.getHealth() );
 }
 void smokeNPCResult() {
     sys.println( "SABER_SMOKE_PLAYER_HEALTH " + $player1.getHealth() );
@@ -95,8 +96,11 @@ def main() -> None:
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text
             or re.search(r"BSE:.*Invalid", text)):
         raise RuntimeError("Saber contact fixture failed; inspect saber-smoke.log")
-    for role, limit in (("TARGET", 100000), ("PLAYER", 10000)):
-        match = re.search(r"SABER_SMOKE_" + role + r"_HEALTH\s+(\d+)", text)
+    start = re.search(r"SABER_SMOKE_PLAYER_START\s+(-?\d+)", text)
+    if start is None:
+        raise RuntimeError("No initial player health recorded")
+    for role, limit in (("TARGET", 100000), ("PLAYER", int(start[1]))):
+        match = re.search(r"SABER_SMOKE_" + role + r"_HEALTH\s+(-?\d+)", text)
         if match is None or int(match[1]) >= limit:
             raise RuntimeError(f"No actual saber damage confirmed for {role}")
     if "JKX_DUELIST_HIT smoke_attacker player1" not in text:

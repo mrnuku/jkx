@@ -96,6 +96,33 @@ inline float DuelHitFraction( const idAnimator &animator, int joint ) {
 	return 0.0f;
 }
 
+inline bool ResolveDuelistContact( idEntity &target, const idVec3 &base, const idVec3 &tip, const char *damage,
+								   int attackPower, trace_t &contact, float &scale ) {
+	if ( target.IsType( idAI::Type ) && target.health > 0 && target.spawnArgs.GetBool( "saber_equipped" ) ) {
+		modelTrace_t hitModel;
+		if ( target.GetModelDefHandle( ) < 0 ||
+			 !gameRenderWorld->ModelTrace( hitModel, target.GetModelDefHandle( ), base, tip, 2.0f ) ) {
+			return false;
+		}
+		contact.c.point		  = hitModel.point;
+		contact.c.normal	  = hitModel.normal;
+		contact.c.material	  = hitModel.material;
+		const idDict *def	  = gameLocal.FindEntityDefDict( damage, false );
+		const float	  nominal = def != NULL ? def->GetFloat( "damage" ) : 0.0f;
+		if ( nominal > 0.0f ) {
+			const float fraction   = DuelHitFraction( *target.GetAnimator( ), hitModel.jointNumber );
+			const float baseDamage = 2.5f * attackPower;
+			const float cap		   = ( fraction > 0.0f ? 50.0f * fraction : 33.0f ) * baseDamage;
+			scale				   = Min( scale, Max( 5.0f, idMath::Ceil( cap ) ) / nominal );
+			if ( g_debugDamageDetails.GetBool( ) ) {
+				gameLocal.Printf( "Saber duel contact %s: joint=%d location=%.2f power=%d damage=%.1f\n",
+								  target.GetName( ), hitModel.jointNumber, fraction, attackPower, nominal * scale );
+			}
+		}
+	}
+	return true;
+}
+
 inline bool TryBladeParry( idEntity &target, idActor &attacker, const idVec3 &start, const idVec3 &contact ) {
 	if ( target.IsType( idPlayer::Type ) ) {
 		return static_cast<idPlayer &>( target ).TrySaberMeleeParry( attacker, start, contact );
@@ -282,28 +309,8 @@ private:
 				}
 			}
 			float scale = damageScale;
-			if ( target->IsType( idAI::Type ) && target->health > 0 && target->spawnArgs.GetBool( "saber_equipped" ) ) {
-				modelTrace_t hitModel;
-				if ( target->GetModelDefHandle( ) < 0 ||
-					 !gameRenderWorld->ModelTrace( hitModel, target->GetModelDefHandle( ), base, tip, 2.0f ) ) {
-					return true;
-				}
-				contact.c.point		  = hitModel.point;
-				contact.c.normal	  = hitModel.normal;
-				contact.c.material	  = hitModel.material;
-				const idDict *def	  = gameLocal.FindEntityDefDict( damage, false );
-				const float	  nominal = def != NULL ? def->GetFloat( "damage" ) : 0.0f;
-				if ( nominal > 0.0f ) {
-					const float fraction   = DuelHitFraction( *target->GetAnimator( ), hitModel.jointNumber );
-					const float baseDamage = 2.5f * attackPower;
-					const float cap		   = ( fraction > 0.0f ? 50.0f * fraction : 33.0f ) * baseDamage;
-					scale				   = Min( scale, Max( 5.0f, idMath::Ceil( cap ) ) / nominal );
-					if ( g_debugDamageDetails.GetBool( ) ) {
-						gameLocal.Printf( "Saber duel contact %s: joint=%d location=%.2f power=%d damage=%.1f\n",
-										  target->GetName( ), hitModel.jointNumber, fraction, attackPower,
-										  nominal * scale );
-					}
-				}
+			if ( !ResolveDuelistContact( *target, base, tip, damage, attackPower, contact, scale ) ) {
+				return true;
 			}
 			idEntityPtr<idEntity> hit;
 			hit = target;

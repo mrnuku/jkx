@@ -3,6 +3,8 @@
 #include "../weapon/ForcePresentation.h"
 #include "../weapon/SaberOffense.h"
 #include "../weapon/SaberSweep.h"
+#include "../weapon/WeaponSaber.h"
+#include "../weapon/WeaponFire.h"
 #include "SaberDuelist.h"
 
 // Source behavior reference: Raven Software's Outcast AI_Jedi.cpp and bg_pmove.cpp.
@@ -42,13 +44,14 @@ const jkxSaberDuelist::forceMove_t jkxSaberDuelist::forceMoves[ FORCE_POWER_COUN
 	{ "force_lightning_level", "snd_lightning", "BOTH_FORCELIGHTNING_HOLD", 56.0f, 512.0f, 12 },
 	{ "force_saber_throw_level", NULL, "BOTH_SABERTHROW1START", 68.0f, 512.0f, 20 } };
 
-static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const trace_t &trace, const idVec3 &direction ) {
+static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const trace_t &trace, const idVec3 &direction,
+									 float scale = 1.0f ) {
 	const char *damage = owner.spawnArgs.GetString( "def_saber_damage" );
 	if ( target.IsType( idPlayer::Type ) ) {
-		static_cast<idPlayer &>( target ).DamageAtContact( &owner, &owner, direction, damage, 1.0f, INVALID_JOINT,
+		static_cast<idPlayer &>( target ).DamageAtContact( &owner, &owner, direction, damage, scale, INVALID_JOINT,
 														   &trace.c.point );
 	} else {
-		target.Damage( &owner, &owner, direction, damage, 1.0f, INVALID_JOINT );
+		target.Damage( &owner, &owner, direction, damage, scale, INVALID_JOINT );
 	}
 }
 
@@ -76,6 +79,19 @@ jkxSaberDuelist::~jkxSaberDuelist( ) {
 	presentation.Clear( );
 }
 
+void jkxSaberDuelist::Event_PostSpawn( ) {
+	// Outcast NPC_Begin uses explicit map health verbatim. Tavion and Luke
+	// receive the NPC-table quarter-health increment for each skill level.
+	const int mapHealth = spawnArgs.GetInt( "map_health" );
+	if ( mapHealth > 0 ) {
+		health = mapHealth;
+	} else {
+		const int baseHealth = spawnArgs.GetInt( "health" );
+		const int skill		 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+		health				 = baseHealth + ( baseHealth / 4 ) * skill;
+	}
+}
+
 void jkxSaberDuelist::Save( idSaveGame *out ) const {
 	hilt.Save( out );
 	rangedThreat.Save( out );
@@ -101,7 +117,7 @@ void jkxSaberDuelist::Restore( idRestoreGame *in ) {
 	in->ReadInt( nextAttack );
 	in->ReadBool( counter );
 	in->ReadBool( hit );
-	if ( savedPhase < READY || savedPhase > SABER_FLIGHT || attackStyle < 1 || attackStyle > 5 || moveIndex < 0 ||
+	if ( savedPhase < READY || savedPhase > TRANSITION || attackStyle < 1 || attackStyle > 5 || moveIndex < 0 ||
 		 moveIndex >= int( sizeof( moves ) / sizeof( moves[ 0 ] ) ) ) {
 		in->Error( "Invalid JKX duelist saber sequence" );
 		return;
@@ -132,7 +148,9 @@ bool jkxSaberDuelist::StartPhase( phase_t requested, const char *clip, bool loop
 		PlayAnim( ANIMCHANNEL_TORSO, clip, 2 );
 		if ( GetEnemy( ) != NULL ) {
 			TurnToward( GetEnemy( )->GetPhysics( )->GetOrigin( ) );
-			if ( EnemyDistance( *GetEnemy( ) ) > 0.0f ) {
+			const bool stepping = gameLocal.time < spawnArgs.GetInt( "duel_step_until" ) &&
+								  move.moveCommand == MOVE_TO_POSITION && !move.fl.done;
+			if ( !stepping && EnemyDistance( *GetEnemy( ) ) > 0.0f ) {
 				MoveToEnemy( );
 			}
 		}
@@ -144,6 +162,14 @@ bool jkxSaberDuelist::StartPhase( phase_t requested, const char *clip, bool loop
 	}
 	phase		  = requested;
 	phaseStart	  = gameLocal.time;
+	if ( requested == TRANSITION ) {
+		idAnimBlend *animation = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+		if ( attackStyle == 1 || attackStyle == 5 ) {
+			animation->SetPlaybackRate( phaseStart, animation->GetPlaybackRate( ) * 1.5f );
+		} else if ( attackStyle == 3 ) {
+			animation->SetPlaybackRate( phaseStart, animation->GetPlaybackRate( ) * 0.75f );
+		}
+	}
 	phaseEnd	  = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
 	previousBlade = false;
 	hit			  = false;
@@ -187,7 +213,43 @@ bool jkxSaberDuelist::CanStrike( const idEntity &target ) const {
 void jkxSaberDuelist::AdjustAggression( int change ) {
 	const bool friendly = team == TEAM_MARINE;
 	spawnArgs.SetInt( "aggression", idMath::ClampInt( friendly ? 1 : 3, friendly ? 7 : 10,
-													  spawnArgs.GetInt( "aggression", "6" ) + change ) );
+													  spawnArgs.GetInt( "aggression", "3" ) + change ) );
+}
+
+void jkxSaberDuelist::RateEnemy( const idEntity *target ) {
+	const int identity = target != NULL ? gameLocal.GetSpawnId( target ) : 0;
+	if ( spawnArgs.GetInt( "rated_enemy" ) == identity ) {
+		return;
+	}
+	spawnArgs.SetInt( "rated_enemy", identity );
+	if ( target == NULL ) {
+		return;
+	}
+	jk2::weapon_t weapon = jk2::weapon_t::WP_NONE;
+	if ( target->IsType( idPlayer::Type ) ) {
+		const int slot = static_cast<const idPlayer *>( target )->GetCurrentWeapon( );
+		weapon		   = jkxWeaponFire::FromDefinition( target->spawnArgs.GetString( va( "def_weapon%d", slot ) ) );
+	} else if ( target->spawnArgs.GetBool( "saber_equipped" ) ) {
+		weapon = jk2::weapon_t::WP_SABER;
+	} else if ( !target->spawnArgs.GetBool( "weapon_none" ) && target->spawnArgs.FindKey( "def_attack_e11" ) != NULL ) {
+		weapon = jk2::weapon_t::WP_BLASTER;
+	}
+	const float fraction	 = float( health ) / 200.0f;
+	float		healthRating = fraction * 8.0f;
+	int			weaponRating = 6;
+	if ( weapon == jk2::weapon_t::WP_SABER ) {
+		healthRating = fraction * 6.0f;
+		weaponRating = 7;
+	} else if ( weapon == jk2::weapon_t::WP_BLASTER ) {
+		const bool nearEnemy =
+			( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) < Square( 256.0f );
+		weaponRating = nearEnemy ? 8 : 2;
+		if ( !nearEnemy ) {
+			healthRating = 8.0f - healthRating;
+		}
+	}
+	const int current = spawnArgs.GetInt( "aggression", "3" );
+	AdjustAggression( int( idMath::Ceil( ( healthRating + weaponRating + current ) / 3.0f ) ) - current );
 }
 
 // Outcast's Jedi_CombatDistance backs off inside saber reach. Jedi_Strafe
@@ -212,7 +274,7 @@ bool jkxSaberDuelist::TryFootwork( idEntity &target ) {
 		AdjustAggression(
 			target.spawnArgs.GetBool( "saber_equipped" ) && !target.spawnArgs.GetBool( "saber_active" ) ? 2 : 1 );
 	}
-	const bool retreat = distance <= -16.0f || ( distance <= 50.0f && spawnArgs.GetInt( "aggression", "6" ) < 4 );
+	const bool retreat = distance <= -16.0f || ( distance <= 50.0f && spawnArgs.GetInt( "aggression", "3" ) < 4 );
 	if ( !retreat && now < spawnArgs.GetInt( "noStrafe" ) ) {
 		return false;
 	}
@@ -256,48 +318,212 @@ bool jkxSaberDuelist::TryFootwork( idEntity &target ) {
 	return false;
 }
 
+// Ordinary PM_NPCSaberAttackFromQuad branches. A transition names the quadrant
+// from which its following cut starts. An overhead cut ends at the bottom.
+bool jkxSaberDuelist::ContinueCut( jkx::saberQuadrant_t from, bool parry ) {
+	using namespace jkx;
+
+	struct choice_t {
+		int	 cut;
+		bool transition;
+	};
+
+	static const choice_t choices[ 7 ][ 3 ] = {
+		{ { 4, false }, { 6, true }, { 2, false } }, { { 2, false }, { 0, true }, { 1, false } },
+		{ { 2, false }, { 6, false }, { 4, true } }, { { 0, false }, { 6, false }, { 0, false } },
+		{ { 1, false }, { 3, false }, { 5, true } }, { { 1, false }, { 0, true }, { 2, false } },
+		{ { 5, false }, { 3, true }, { 1, false } } };
+	static const saberQuadrant_t starts[] = { SABER_T, SABER_L, SABER_R, SABER_TL, SABER_BR, SABER_BL, SABER_TR };
+	if ( from < SABER_BR || from >= SABER_B ) {
+		return false;
+	}
+	const int			  roll	 = gameLocal.random.RandomInt( from == SABER_T ? 2 : 3 );
+	const choice_t		 &choice = choices[ from ][ roll ];
+	const saberQuadrant_t next	 = starts[ choice.cut ];
+	const int			  count	 = spawnArgs.GetInt( "saber_chain_count" );
+	if ( !parry ) {
+		if ( attackStyle == 2 && count > 2 + gameLocal.random.RandomInt( 4 ) ) {
+			return false;
+		}
+		if ( attackStyle == 3 ) {
+			const int angle = idMath::Abs( int( from ) - int( next ) );
+			if ( angle < 3 || angle > 5 || count > ( angle == 4 ? 1 : 2 ) ) {
+				return false;
+			}
+		}
+	}
+	const bool transition = choice.transition || ( !parry && from != next );
+	const bool started =
+		transition
+			? StartPhase( TRANSITION,
+						  va( "BOTH_T%d_%s_%s", attackStyle, SaberQuadrantName( from ), SaberQuadrantName( next ) ),
+						  false, true )
+			: StartMove( STRIKE, moves[ choice.cut ].attack );
+	if ( started ) {
+		moveIndex = choice.cut;
+		spawnArgs.SetInt( "saber_chain_count", count + 1 );
+	}
+	return started;
+}
+
 void jkxSaberDuelist::TryAttack( ) {
 	idEntity *target = GetEnemy( );
 	if ( phase != READY || aifl.scripted || aifl.action ||
 		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ) {
 		return;
 	}
-	if ( target != NULL && target->health > 0 && !counter && TryFootwork( *target ) ) {
-		return;
+	if ( target != NULL && target->health > 0 && !counter ) {
+		TryFootwork( *target );
 	}
-	if ( gameLocal.time >= nextAttack && target != NULL && CanStrike( *target ) ) {
+	if ( gameLocal.time >= nextAttack && target != NULL && CanStrike( *target ) &&
+		 !spawnArgs.GetBool( "no_ranged_fire" ) ) {
 		moveIndex		   = gameLocal.random.RandomInt( int( sizeof( moves ) / sizeof( moves[ 0 ] ) ) );
 		const int fixedStyle = spawnArgs.GetInt( "saber_style", "5" );
 		// Luke can cycle the three normal Outcast styles. Tavion has a fixed style.
 		attackStyle = fixedStyle == 0 ? 1 + gameLocal.random.RandomInt( 3 ) : idMath::ClampInt( 1, 5, fixedStyle );
 		const bool riposte = counter;
 		counter			   = false;
-		if ( riposte ) {
-			StartMove( STRIKE, moves[ moveIndex ].attack );
-		} else {
-			StartMove( WINDUP, moves[ moveIndex ].start );
+		spawnArgs.SetInt( "saber_chain_count", 0 );
+		if ( riposte &&
+			 ContinueCut( static_cast<jkx::saberQuadrant_t>( spawnArgs.GetInt( "parry_end_quad" ) ), true ) ) {
+			return;
 		}
+		spawnArgs.SetInt( "saber_chain_count", 1 );
+		StartMove( WINDUP, moves[ moveIndex ].start );
 	}
 }
 
-bool jkxSaberDuelist::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const idVec3 &contact ) {
-	if ( phase == SABER_FLIGHT || gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
-		return false;
+void jkxSaberDuelist::ReadIncomingSwing( ) {
+	idEntity *attacker = GetEnemy( );
+	idVec3	  base;
+	idVec3	  tip;
+	bool	  observed = false;
+	if ( attacker != NULL && attacker->health > 0 && !attacker->IsHidden( ) && !aifl.scripted &&
+		 spawnArgs.GetBool( "saber_active" ) ) {
+		if ( attacker->IsType( idPlayer::Type ) ) {
+			rvWeapon *weapon = static_cast<idPlayer *>( attacker )->weapon;
+			observed		 = weapon != NULL && weapon->IsType( jkxWeaponSaber::Type ) &&
+							   static_cast<jkxWeaponSaber *>( weapon )->ReadAttackingBlade( base, tip );
+		} else if ( attacker->IsType( jkxSaberDuelist::Type ) ) {
+			jkxSaberDuelist *opponent = static_cast<jkxSaberDuelist *>( attacker );
+			trace_t			 blade;
+			if ( ( opponent->phase == WINDUP || opponent->phase == STRIKE || opponent->phase == BUTTERFLY ) &&
+				 opponent->ReadBlade( base, blade ) ) {
+				tip		 = blade.endpos;
+				observed = true;
+			}
+		}
 	}
-	idVec3	   guard;
-	idVec3	   crossing;
-	trace_t	   solid;
-	const bool quickReaction = spawnArgs.GetInt( "saber_style" ) == 5 && phase == WINDUP;
-	if ( ( phase != READY && !quickReaction ) || !ReadBlade( guard, solid ) ||
-		 !jkx::SaberIntercepts( start, contact, guard, solid.endpos, jkx::SaberContactTolerance( ), &crossing ) ) {
-		return false;
+	if ( !observed ) {
+		observedAttacker = NULL;
+		return;
 	}
-	if ( phase == READY && !aifl.scripted && crossing.z < GetEyePosition( ).z - 36.0f &&
-		 !attacker.spawnArgs.GetBool( "saber_inflight" ) &&
-		 !( attacker.IsType( jkxSaberDuelist::Type ) &&
-			static_cast<jkxSaberDuelist &>( attacker ).phase == SABER_FLIGHT ) &&
-		 spawnArgs.GetBool( "saber_butterfly" ) && gameLocal.random.RandomInt( 3 ) == 0 &&
-		 GetPhysics( )->HasGroundContacts( ) ) {
+	const bool	 continuous = observedAttacker.GetEntity( ) == attacker;
+	const idVec3 baseDelta	= base - observedBase;
+	const idVec3 tipDelta	= tip - observedTip;
+	observedBase			= base;
+	observedTip				= tip;
+	observedAttacker		= attacker;
+	const bool quick		= spawnArgs.GetInt( "saber_style" ) == 5;
+	if ( !continuous ||
+		 ( phase != READY && phase != GUARD &&
+		   !( quick && ( phase == WINDUP || phase == STRIKE || phase == RECOVER ) ) ) ||
+		 baseDelta.LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ||
+		 tipDelta.LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ||
+		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "parryReCalcTime" ) || !IsEnemyVisible( ) ) {
+		return;
+	}
+	const idBounds &bounds = GetPhysics( )->GetAbsBounds( );
+	idVec3			bottom = GetPhysics( )->GetOrigin( );
+	bottom.z			   = bounds[ 0 ].z;
+	idVec3 top			   = bottom;
+	top.z				   = bounds[ 1 ].z;
+	idVec3		point;
+	idVec3		axis;
+	const float fraction = jkx::SaberClosestPoints( base, tip, bottom, top, point, axis );
+	idVec3		toward	 = axis - point;
+	const float distance = toward.Normalize( );
+	if ( distance > GetPhysics( )->GetBounds( )[ 1 ].x * 5.0f ) {
+		return;
+	}
+	// Jedi_SaberBlock weights base motion by the contact's distance from the hilt.
+	const idVec3 motion = baseDelta * fraction + tipDelta * ( 1.0f - fraction );
+	if ( motion.LengthSqr( ) == 0.0f ) {
+		return;
+	}
+	const idVec3   end = point + motion * 200.0f;
+	trace_t		   tr;
+	const idBounds bladeWidth( idVec3( -4, -4, -4 ), idVec3( 4, 4, 4 ) );
+	gameLocal.TraceBounds( this, tr, point, end, bladeWidth, CONTENTS_BODY, attacker );
+	idVec3 incoming;
+	if ( tr.fraction < 1.0f && gameLocal.GetTraceEntity( tr ) == this ) {
+		incoming = tr.endpos;
+	} else {
+		if ( motion * toward < 0.2f ) {
+			return;
+		}
+		jkx::SaberClosestPoints( point, end, bottom, top, axis, incoming );
+	}
+	const idVec3 diff	   = incoming - GetEyePosition( );
+	const float	 height	   = diff.z;
+	const float	 side	   = diff * -viewAxis[ 1 ];
+	const bool	 grounded  = GetPhysics( )->HasGroundContacts( );
+	const bool	 canDodge  = grounded && !move.fl.crouching && ( phase == READY || phase == GUARD );
+	const bool	 dodge	   = canDodge && distance > 16.0f && gameLocal.random.RandomInt( 3 ) != 0;
+	const char	*clip	   = "BOTH_P1_S1_T_";
+	const char	*dodgeClip = NULL;
+	if ( height >= -5.0f ) {
+		if ( side > 12.0f || ( side > 3.0f && height < 5.0f ) || idMath::Fabs( motion.z ) < 0.25f ) {
+			clip = "BOTH_P1_S1_TR";
+			if ( dodge ) {
+				dodgeClip = gameLocal.random.RandomInt( 2 ) ? "BOTH_DODGE_FL" : "BOTH_DODGE_BL";
+			}
+		} else if ( side < -12.0f || ( side < -3.0f && height < 5.0f ) ) {
+			clip = "BOTH_P1_S1_TL";
+			if ( dodge ) {
+				dodgeClip = gameLocal.random.RandomInt( 2 ) ? "BOTH_DODGE_FR" : "BOTH_DODGE_BR";
+			}
+		}
+	} else if ( height > -22.0f ) {
+		if ( side > 8.0f || ( side > 3.0f && height < -11.0f ) ) {
+			clip	  = "BOTH_P1_S1_TR";
+			dodgeClip = dodge ? "BOTH_DODGE_L" : NULL;
+		} else if ( side < -8.0f || ( side < -3.0f && height < -11.0f ) ) {
+			clip	  = "BOTH_P1_S1_TL";
+			dodgeClip = dodge ? "BOTH_DODGE_R" : NULL;
+		}
+	} else {
+		clip = side >= 0.0f ? "BOTH_P1_S1_BL" : "BOTH_P1_S1_BR";
+	}
+	if ( dodgeClip != NULL && StartPhase( RECOVER, dodgeClip ) ) {
+		spawnArgs.SetInt( "parryReCalcTime", phaseEnd - 200 );
+		return;
+	}
+	// Jedi_CheckFlipEvasions: clear the low obstacle hull on the side away
+	// from the incoming blade before committing to a lateral aerial.
+	const bool evadeLow = canDodge && height < -36.0f && ( height < -44.0f || gameLocal.random.RandomInt( 3 ) == 0 );
+	if ( evadeLow && gameLocal.random.RandomInt( 2 ) != 0 ) {
+		const bool	 left	 = side >= 0.0f;
+		const idVec3 lateral = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( )[ 1 ] * ( left ? 1.0f : -1.0f );
+		const idVec3 origin	 = GetPhysics( )->GetOrigin( );
+		idBounds	 hull	 = GetPhysics( )->GetBounds( );
+		hull[ 0 ].z			 = 0.0f;
+		hull[ 1 ].z			 = 24.0f;
+		trace_t clearance;
+		gameLocal.TraceBounds( this, clearance, origin, origin + lateral * 128.0f, hull, MASK_MONSTERSOLID, this );
+		if ( clearance.fraction == 1.0f ) {
+			const bool	aerial = gameLocal.random.RandomInt( 2 ) != 0;
+			const char *flip   = left ? ( aerial ? "BOTH_ARIAL_LEFT" : "BOTH_CARTWHEEL_LEFT" )
+									  : ( aerial ? "BOTH_ARIAL_RIGHT" : "BOTH_CARTWHEEL_RIGHT" );
+			if ( StartPhase( RECOVER, flip ) ) {
+				GetPhysics( )->SetLinearVelocity( lateral * 200.0f + idVec3( 0, 0, 200 ) );
+				jkx::PlayForceCue( *this, "snd_jump" );
+				return;
+			}
+		}
+	}
+	if ( evadeLow && spawnArgs.GetBool( "saber_butterfly" ) && gameLocal.random.RandomInt( 3 ) == 0 ) {
 		const bool	 left		 = gameLocal.random.RandomInt( 2 ) == 0;
 		const idVec3 origin		 = GetPhysics( )->GetOrigin( );
 		const idVec3 destination = origin + viewAxis[ 1 ] * ( left ? 48.0f : -48.0f );
@@ -312,19 +538,67 @@ bool jkxSaberDuelist::TrySaberMeleeParry( idActor &attacker, const idVec3 &start
 			velocity.z		= 225.0f;
 			GetPhysics( )->SetLinearVelocity( velocity );
 			jkx::PlayForceCue( *this, "snd_jump" );
-			return false;
+			return;
 		}
+	}
+
+	if ( phase != GUARD || idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ), clip ) != 0 ) {
+		if ( !StartPhase( GUARD, clip, false, true ) ) {
+			return;
+		}
+	}
+	const int skill	   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	int		  debounce = 0;
+	if ( quick ) {
+		debounce = skill == 0 ? 100 : 0;
+	} else if ( skill == 2 ) {
+		debounce = gameLocal.random.RandomInt( 151 );
+	} else {
+		debounce = skill == 0 ? 200 : 100;
+		if ( gameLocal.random.RandomInt( 3 ) == 0 ) {
+			debounce /= 2;
+		}
+	}
+	spawnArgs.SetInt( "parryReCalcTime", gameLocal.time + gameLocal.random.RandomInt( debounce + 1 ) );
+}
+
+bool jkxSaberDuelist::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const idVec3 &contact ) {
+	if ( phase == SABER_FLIGHT || gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
+		return false;
+	}
+	idVec3	   guard;
+	idVec3	   crossing;
+	trace_t	   solid;
+	const bool quickReaction =
+		spawnArgs.GetInt( "saber_style" ) == 5 && ( phase == WINDUP || phase == STRIKE || phase == RECOVER );
+	if ( ( phase != READY && phase != GUARD && !quickReaction ) || !ReadBlade( guard, solid ) ||
+		 !jkx::SaberIntercepts( start, contact, guard, solid.endpos, jkx::SaberContactTolerance( ), &crossing ) ) {
+		return false;
 	}
 	const bool	broken = jkx::BreaksOrdinaryGuard( attacker, *this );
 	const char *clip   = jkx::MeleeParryClip( GetEyePosition( ), -viewAxis[ 1 ], crossing, broken );
-	if ( !PlaySaberMeleeParry( attacker, clip, broken, quickReaction ) ) {
+	if ( !PlaySaberMeleeParry( attacker, clip, broken, quickReaction || phase == GUARD ) ) {
 		return false;
 	}
 	jkx::BladeClashEffect( crossing, contact - start );
 	if ( broken || gameLocal.random.RandomInt( 2 ) == 0 ) {
 		AdjustAggression( broken ? -2 : -1 );
 	}
-	counter	   = !broken;
+	counter = !broken && spawnArgs.GetInt( "saber_style" ) == 5;
+	if ( counter ) {
+		// The animation names and authored end quadrants differ for parries.
+		jkx::saberQuadrant_t end = jkx::SABER_T;
+		if ( idStr::Icmp( clip, "BOTH_P1_S1_TR" ) == 0 ) {
+			end = jkx::SABER_TL;
+		} else if ( idStr::Icmp( clip, "BOTH_P1_S1_TL" ) == 0 ) {
+			end = jkx::SABER_TR;
+		} else if ( idStr::Icmp( clip, "BOTH_P1_S1_BL" ) == 0 ) {
+			end = jkx::SABER_BR;
+		} else if ( idStr::Icmp( clip, "BOTH_P1_S1_BR" ) == 0 ) {
+			end = jkx::SABER_BL;
+		}
+		spawnArgs.SetInt( "parry_end_quad", int( end ) );
+	}
 	phase	   = READY;
 	nextAttack = gameLocal.time;
 	return !broken;
@@ -388,8 +662,17 @@ void jkxSaberDuelist::UpdatePhase( ) {
 	const phase_t completed = phase;
 	phase					= READY;
 	if ( const idEntity *target = GetEnemy( ) ) {
-		if ( completed == WINDUP && target->health > 0 && StartMove( STRIKE, moves[ moveIndex ].attack ) ) {
+		if ( ( completed == WINDUP || completed == TRANSITION ) && target->health > 0 &&
+			 StartMove( STRIKE, moves[ moveIndex ].attack ) ) {
 			return;
+		}
+		if ( completed == STRIKE && target->health > 0 && CanStrike( *target ) && !aifl.scripted &&
+			 !spawnArgs.GetBool( "no_ranged_fire" ) && gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" ) ) {
+			static const jkx::saberQuadrant_t ends[] = { jkx::SABER_B,	jkx::SABER_R,  jkx::SABER_L, jkx::SABER_BR,
+														 jkx::SABER_TL, jkx::SABER_TR, jkx::SABER_BL };
+			if ( ContinueCut( ends[ moveIndex ], false ) ) {
+				return;
+			}
 		}
 		if ( completed == STRIKE && StartMove( RECOVER, moves[ moveIndex ].recover ) ) {
 			return;
@@ -441,27 +724,38 @@ void jkxSaberDuelist::TryForcePower( ) {
 			return;
 		}
 	}
-	if ( tavionStyle && ( enemyDistance <= 100 + gameLocal.random.RandomInt( 101 ) || enemyDistance >= 500 ||
-						  gameLocal.random.RandomInt( 51 ) >= 5 ) ) {
+	// Both supported duelists rank above lieutenant junior grade. Jedi_CombatDistance
+	// gives them the same ranged decision tree, including a second roll against guns.
+	if ( enemyDistance <= 100 + gameLocal.random.RandomInt( 101 ) || enemyDistance >= 500 ) {
 		return;
 	}
-	idStaticList<forcePower_t, FORCE_POWER_COUNT> candidates;
+	bool opponentHasSaber = target.spawnArgs.GetBool( "saber_equipped" );
+	if ( target.IsType( idPlayer::Type ) ) {
+		const int slot	 = static_cast<const idPlayer &>( target ).GetCurrentWeapon( );
+		opponentHasSaber = idStr::Icmp( target.spawnArgs.GetString( va( "def_weapon%d", slot ) ), "weapon_saber" ) == 0;
+	}
+	if ( gameLocal.random.RandomInt( 51 ) >= 5 && ( opponentHasSaber || gameLocal.random.RandomInt( 6 ) != 0 ) ) {
+		return;
+	}
+	bool available[ FORCE_POWER_COUNT ];
 	for ( int i = 0; i < FORCE_POWER_COUNT; ++i ) {
 		const forceMove_t &power = forceMoves[ i ];
-		if ( spawnArgs.GetInt( power.rankKey ) <= 0 || energy < power.cost || distance < power.minRange ||
-			 distance > power.maxRange ) {
-			continue;
-		}
-		if ( ( i == FORCE_SPEED && ( tavionStyle || speedActive ) ) ||
-			 ( tavionStyle && ( i == FORCE_PUSH || ( i == FORCE_SABER_THROW && speedActive ) ) ) ) {
-			continue;
-		}
-		candidates.Append( static_cast<forcePower_t>( i ) );
+		available[ i ] = spawnArgs.GetInt( power.rankKey ) > 0 && energy >= power.cost && distance >= power.minRange &&
+						 distance <= power.maxRange;
 	}
-	if ( candidates.Num( ) == 0 || !ForceTrace( target, 550.0f ) ) {
+	forcePower_t power = FORCE_SABER_THROW;
+	if ( gameLocal.random.RandomInt( 2 ) == 0 ) {
+		if ( available[ FORCE_PULL ] && gameLocal.random.RandomInt( 3 ) == 0 ) {
+			power = FORCE_PULL;
+		} else if ( available[ FORCE_LIGHTNING ] && gameLocal.random.RandomInt( 2 ) != 0 ) {
+			power = FORCE_LIGHTNING;
+		} else if ( available[ FORCE_GRIP ] ) {
+			power = FORCE_GRIP;
+		}
+	}
+	if ( !available[ power ] || ( power == FORCE_SABER_THROW && speedActive ) || !ForceTrace( target, 550.0f ) ) {
 		return;
 	}
-	const forcePower_t power = candidates[ gameLocal.random.RandomInt( candidates.Num( ) ) ];
 	if ( StartForcePower( power, target, idMath::ClampInt( 1, 3, spawnArgs.GetInt( forceMoves[ power ].rankKey ) ) ) ) {
 		spawnArgs.SetInt( "npc_force_decision", gameLocal.time + 2100 + gameLocal.random.RandomInt( 1000 ) );
 	}
@@ -487,7 +781,12 @@ bool jkxSaberDuelist::StartForcePower( forcePower_t power, idActor &target, int 
 	if ( channel ) {
 		move.fl.allowAnimMove	  = false;
 		move.fl.allowPrevAnimMove = false;
-		phaseEnd				  = now + ( power == FORCE_GRIP ? 1800 : 850 );
+		if ( power == FORCE_GRIP ) {
+			phaseEnd = now + 3000;
+		} else if ( rank > 1 ) {
+			const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+			phaseEnd		= now + 1000 + gameLocal.random.RandomInt( 2001 + skill * 500 );
+		}
 		spawnArgs.SetInt( "npc_force_channel", power );
 		spawnArgs.SetInt( "npc_force_target", gameLocal.GetSpawnId( &target ) );
 		spawnArgs.SetInt( "npc_force_tick", now );
@@ -771,10 +1070,16 @@ bool jkxSaberDuelist::sweep_t::operator( )( const idVec3 &base, const idVec3 &ti
 	if ( trace.fraction >= 1.0f || gameLocal.GetTraceEntity( trace ) != enemy ) {
 		return true;
 	}
+	const int power = owner.phase == BUTTERFLY ? 3 : ( owner.attackStyle == 5 ? 2 : owner.attackStyle );
+	float	  scale = 1.0f;
+	if ( !jkx::ResolveDuelistContact( *enemy, base, tip, owner.spawnArgs.GetString( "def_saber_damage" ), power, trace,
+									  scale ) ) {
+		return true;
+	}
 	owner.hit				 = true;
 	const int previousHealth = enemy->health;
 	jkx::PlaySaberEntitySparks( trace, *enemy, tip - base );
-	ApplyBladeContactDamage( owner, *enemy, trace, ( tip - base ).ToNormal( ) );
+	ApplyBladeContactDamage( owner, *enemy, trace, ( tip - base ).ToNormal( ), scale );
 	if ( enemy->health < previousHealth && gameLocal.random.RandomInt( 2 ) == 0 ) {
 		owner.AdjustAggression( -1 );
 	}
@@ -830,6 +1135,7 @@ void jkxSaberDuelist::Think( ) {
 		return;
 	}
 	const idEntity *enemy  = GetEnemy( );
+	RateEnemy( enemy );
 	const bool		active = enemy != NULL && !IsHidden( ) &&
 							 ( enemy == rangedThreat.GetEntity( ) ||
 							   enemy->GetPhysics( )->GetOrigin( ).z - GetPhysics( )->GetOrigin( ).z < 32.0f );
@@ -842,6 +1148,7 @@ void jkxSaberDuelist::Think( ) {
 		return;
 	}
 	UpdatePhase( );
+	ReadIncomingSwing( );
 	TryJumpChase( );
 	TryForcePower( );
 	TryAttack( );

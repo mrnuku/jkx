@@ -2926,6 +2926,9 @@ bool idDeclModelDef::LoadAnimationLibrary( ) {
 		if ( first < 0 || count < 1 || loop < -1 || loop > count || rate == 0 ) {
 			return false;
 		}
+		// Outcast resolves animation.cfg names to animation enums without case
+		// sensitivity. Some reversed transitions are authored as BOTH_t5_*.
+		name.ToUpper( );
 		if ( GetSpecificAnim( name ) == 0 ) {
 			idAnim *anim = new idAnim( );
 			anim->SetLibraryAnim( this, name, path, loop );

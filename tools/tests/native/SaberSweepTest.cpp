@@ -45,6 +45,13 @@ struct tracer_t {
 
 int main( ) {
 	using namespace jkx;
+	vector_t	blade;
+	vector_t	axis;
+	const float impact =
+		SaberClosestPoints( vector_t{ 0, 5 }, vector_t{ 20, 5 }, vector_t{ 16, 0 }, vector_t{ 16, 40 }, blade, axis );
+	if ( impact != 0.8f || blade.x != 16.0f || axis.y != 5.0f ) {
+		return 10;
+	}
 	if ( SaberStrikeDirection( 127, 127, SABER_R ) != SABER_TL ||
 		 SaberStrikeDirection( 127, -127, SABER_R ) != SABER_TR ||
 		 SaberStrikeDirection( -127, 127, SABER_R ) != SABER_BL ||

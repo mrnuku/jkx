@@ -11,6 +11,7 @@ public:
 	void Think( ) override;
 	void CleanupWeapon( ) override;
 	bool GuardBolt( ) override;
+	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	bool ToggleSaber( ) override;
 	void Save( idSaveGame *savefile ) const;

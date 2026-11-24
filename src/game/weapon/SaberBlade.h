@@ -2,6 +2,17 @@
 
 namespace jkx {
 
+inline bool HasActiveSaber( const idEntity &actor ) {
+	if ( !actor.spawnArgs.GetBool( "saber_active" ) ) {
+		return false;
+	}
+	if ( actor.IsType( idPlayer::Type ) ) {
+		const int slot = static_cast<const idPlayer &>( actor ).GetCurrentWeapon( );
+		return idStr::Icmp( actor.spawnArgs.GetString( va( "def_weapon%d", slot ) ), "weapon_saber" ) == 0;
+	}
+	return actor.spawnArgs.GetBool( "saber_equipped" );
+}
+
 // Spin the authored blade socket in the horizontal plane. The raw hilt mesh
 // may store its blade along any model axis.
 inline bool SaberFlightModel( idAnimatedEntity &hilt, const idDict &definition, const idVec3 &position, float angle,
