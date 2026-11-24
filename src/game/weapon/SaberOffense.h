@@ -5,6 +5,13 @@
 
 namespace jkx {
 
+// PM_SaberJumpAttackMove launches along view yaw, independently of the opponent.
+inline const char *StrongJumpAttack( const idVec3 &forward, idVec3 &velocity ) {
+	velocity   = forward * 200.0f;
+	velocity.z = 180.0f;
+	return "BOTH_FORCELEAP2_T__B_";
+}
+
 // PM_SaberFlipOverAttackMove uses the same launch for the stab and slash.
 inline const char *FlipOverAttack( const idActor &actor, const idEntity &target, const idVec3 &forward,
 								   idVec3 &velocity ) {
@@ -13,7 +20,7 @@ inline const char *FlipOverAttack( const idActor &actor, const idEntity &target,
 	velocity			  = forward * 150.0f;
 	velocity.z			  = idMath::ClampFloat( rise <= 0.0f ? 200.0f : 50.0f, 400.0f,
 												( bounds[ 1 ].z - bounds[ 0 ].z ) * ( 250.0f / 64.0f ) + rise * 1.5f );
-	return gameLocal.random.RandomInt( 2 ) == 0 ? "BOTH_JUMPFLIPSTABDOWN" : "BOTH_JUMPFLIPSLASHDOWN1";
+	return gameLocal.random.RandomInt( 2 ) != 0 ? "BOTH_JUMPFLIPSTABDOWN" : "BOTH_JUMPFLIPSLASHDOWN1";
 }
 
 // Outcast wp_saber.cpp's near-blade contact tolerance, in map units.

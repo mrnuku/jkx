@@ -1001,9 +1001,7 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	}
 	if ( style == 3 && saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE && owner->usercmd.upmove > 0 &&
 		 gameLocal.time - lastGroundTime <= USERCMD_MSEC && gameLocal.time - lastStationaryTime <= 500 ) {
-		velocity   = forward * 200.0f;
-		velocity.z = 180.0f;
-		return "BOTH_FORCELEAP2_T__B_";
+		return jkx::StrongJumpAttack( forward, velocity );
 	}
 	if ( style != 2 ) {
 		return NULL;

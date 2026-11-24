@@ -407,13 +407,13 @@ def test_config_arguments(profile: Path, cinematics: bool) -> list[str]:
 
 
 def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path, label: str,
-               command: list[str], timeout: int, *, cinematics: bool = False) -> str:
+               command: list[str], timeout: int, *, cinematics: bool = False, visible: bool = False) -> str:
     engine_log = profile / "jkx/logs" / f"{label}.log"
     process_log = profile / f"{label}-process.log"
     variables = {
         "fs_basepath": str(q4), "fs_homepath": str(profile), "fs_savepath": str(profile),
         "fs_cachepath": str(cache), "fs_devpath": str(profile), "fs_game": "jkx",
-        "fs_copyfiles": "0", "com_BinaryRead": "0", "com_BinaryWrite": "0", "r_hiddenWindow": "1",
+        "fs_copyfiles": "0", "com_BinaryRead": "0", "com_BinaryWrite": "0", "r_hiddenWindow": "0" if visible else "1",
         "r_fullscreen": "0", "r_renderApi": "gl", "win_noActivate": "1", "win_viewlog": "0",
         "com_skipLogoVideos": "1", "com_skipModVideos": "1", "g_autoSkipCinematics": "0" if cinematics else "1",
         "s_volume": "0.05",
