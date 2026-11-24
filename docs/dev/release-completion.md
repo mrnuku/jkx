@@ -12760,3 +12760,7 @@ state and older implementation boundaries do not override the current roadmap.
   cuts can keep the legs free, while spinning transitions carry the whole body.
   Loading a new save during a swing resumes its animation. This revision
   requires starting a new JKX save.
+
+- JKX players and Jedi opponents use the same timing and blending for held
+  saber cuts. A committed swing can recoil on blade contact and a moving cut
+  can keep its leg animation. Start a new JKX save for this revision.

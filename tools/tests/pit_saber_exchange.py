@@ -1,4 +1,4 @@
-"""Capture the same controlled Pit approach and cuts in Outcast SP and JKX."""
+"""Trace Pit encounters in JKX, with optional Outcast reference runs and explicit clip capture."""
 
 import argparse
 import math
@@ -49,9 +49,7 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit):
             if ended or (times and times[-1] - started >= 1000 * limit):
                 replacement = clock.with_suffix(".next")
                 reason = "death" if ended else "limit"
-                shot = (f'screenshot "screenshots/{cfg.stem}-end.png"' if native else
-                        f"screenshot_png {cfg.stem}-end")
-                replacement.write_text(f"echo DUEL_FINISHED_{reason}\n{shot}\n", encoding="ascii")
+                replacement.write_text(f"echo DUEL_FINISHED_{reason}\n", encoding="ascii")
                 replacement.replace(clock)
                 return
 
@@ -66,6 +64,9 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit):
 
 
 def report_attack_playback(trace):
+    previous_bind = {}
+    last_pose = {}
+    chain_boundaries = 0
     recoil_end = {}
     pending_attack = {}
     completed_cuts = 0
@@ -81,14 +82,29 @@ def report_attack_playback(trace):
         damage = re.match(r"JKX_DUELIST_HIT \S+ \S+ (-?\d+) ", line)
         if damage and int(damage[1]) <= 0:
             break
-        clash = re.match(r"JKX_SABER_(?:PARRY|GUARD_BREAK) (\S+) (\S+) ", line)
-        if clash:
-            for actor in clash.groups():
-                observed_cut.pop(actor, None)
-                if actor in pending_attack:
-                    old_clip, end_time, _ = pending_attack[actor]
-                    pending_attack[actor] = (old_clip, end_time, line.split()[0])
+        replacement = re.match(r"SABER_REPLACE actor=(\S+) .*? end=(\d+) time=(\d+) event=(\S+)", line)
+        if replacement and replacement[1] in pending_attack:
+            actor, expected_end, actual_start, event = replacement.groups()
+            clip, end, _ = pending_attack[actor]
+            if end != int(expected_end) or int(actual_start) >= end or event not in {"blade_contact", "jump_attack"}:
+                raise RuntimeError(f"Unexpected committed cut replacement: {line}")
+            pending_attack[actor] = (clip, end, event)
+            observed_cut.pop(actor, None)
         pose = re.match(r"SABER_POSE t=(\d+) actor=(\S+) move=\d+ torso=(\w+)", line)
+        if pose:
+            last_pose[pose[2]] = (int(pose[1]), pose[3])
+        binding = re.match(r"SABER_BIND actor=(\w+) .*?clip=(\w+) .*? start=(\d+) end=(\d+) event=(\w+)", line)
+        if binding:
+            actor, clip, start, end, event = binding.groups()
+            prior, deadline = previous_bind.get(actor, ("", 0))
+            if re.fullmatch(r"BOTH_[ST][1-5]_\w+", prior) and clip.startswith("BOTH_A") and event == "advance":
+                if not 0 <= int(start) - deadline < 16:
+                    raise RuntimeError(f"{actor} missed the first simulation tick for {prior} -> {clip}")
+                sample, torso = last_pose.get(actor, (-1, ""))
+                if deadline <= sample <= int(start) and torso not in (prior, clip):
+                    raise RuntimeError(f"{actor} passed through {torso} at the boundary of {prior} -> {clip}")
+                chain_boundaries += 1
+            previous_bind[actor] = (clip, int(end))
         spin = re.search(r"actor=(?:luke|tavion) move=\d+ torso=(BOTH_T([1-5])_([A-Z_]+)) frame=(\d+) "
                          r"start=-?\d+ end=(-?\d+) legs=(\w+) frame=(\d+)", line) if pose else None
         if spin and int(pose[1]) < int(spin[5]) and (spin[3] in spins or
@@ -125,9 +141,10 @@ def report_attack_playback(trace):
             pending_attack[actor] = (clip, int(end), None)
             observed_cut[actor] = clip
     print(f"Ordinary cuts followed by another move: {completed_cuts} reached end, "
-          f"{interrupted_cuts} replaced early after a clash, {unclassified_cuts} unclassified")
+          f"{interrupted_cuts} replaced early by a logged event, {unclassified_cuts} unclassified")
     print(f"Committed torso samples matching the requested cut before its end or clash: {pose_samples}")
     print(f"Full-body spin samples with matching torso and leg frames: {spin_samples}")
+    print(f"Windup or transition to cut on the first eligible tick: {chain_boundaries}")
     if unclassified_cuts:
         raise RuntimeError("Unclassified early saber cut replacement")
 
@@ -195,7 +212,7 @@ def report_matched_blades(reference, native):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--openjo", type=Path, required=True)
+    parser.add_argument("--openjo", type=Path)
     parser.add_argument("--q4", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--from-spawn", action="store_true",
@@ -222,8 +239,8 @@ def main():
         parser.error("--clip-ffmpeg requires --spectator")
     if args.opponent != "tavion" and not args.spectator:
         parser.error("--opponent requires --spectator")
-    if (args.reference_only or args.native_only) and not args.battle and not (args.native_only and args.clip_ffmpeg):
-        parser.error("single-engine runs require --battle or a native spectator clip")
+    if not args.native_only and not args.openjo:
+        parser.error("--openjo is required for a reference run")
     if args.battle:
         if (not args.openjo_trace_module and not args.native_only) or not 10 <= args.battle_limit <= 600:
             parser.error("--battle requires the OpenJK2 trace module and a limit of 10 to 600 seconds")
@@ -294,7 +311,7 @@ def main():
     if args.battle:
         exchanges = [(None, False, 60)] * 6
         native.extend(["testMission player1", "testMission luke", "testMission tavion"])
-    capture_indices = {0, 2, 5} if args.battle else set(range(len(exchanges)))
+    capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
     for i, (movement, attack, frames) in enumerate(exchanges):
         if movement:
             reference.append("+" + movement)
@@ -324,7 +341,7 @@ def main():
     cfg = home / "OpenJK" / f"{label}.cfg"
     if not args.native_only:
         cfg.write_text("\n".join(reference) + "\n", encoding="ascii")
-    game = args.openjo.resolve().parent
+    game = args.openjo.resolve().parent if args.openjo else None
     opts = dict(fs_basepath=str(game), fs_homepath=str(home), fs_game="OpenJK", r_fullscreen="0",
                 r_mode="-1", r_customwidth="1920", r_customheight="1080", s_initsound="0", s_volume="0",
                 s_musicvolume="0", s_volumeVoice="0", in_mouse="0", com_maxfps="60",
@@ -402,10 +419,12 @@ def main():
     if args.spectator and args.skill < 2:
         last_guard = {}
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
-        for actor, timestamp in re.findall(r"^JKX_DUELIST (\S+) BOTH_P1_\S+ origin .*? time=(\d+)$", trace, re.M):
+        # Jedi_SaberBlock evaluates predicted threats at the AI decision interval.
+        # An actual blade impact may legally select a parry between those decisions.
+        for actor, timestamp in re.findall(r"^SABER_BIND actor=(\S+) .*? start=(\d+) end=\d+ event=predicted_guard$", trace, re.M):
             now = int(timestamp)
             if actor in last_guard and now - last_guard[actor] < 100:
-                raise RuntimeError(f"{actor} restarted guard after {now - last_guard[actor]} ms")
+                raise RuntimeError(f"{actor} restarted predicted guard after {now - last_guard[actor]} ms")
             last_guard[actor] = now
     if args.spectator or args.openjo_trace_module:
         native_trace = engine_log.read_text(encoding="utf-8", errors="replace")
@@ -421,7 +440,7 @@ def main():
         defeat = re.search(r"testMission: name=(luke|tavion) health=(0\b|-\d+)", log)
         print(f"JKX defeated actor: {defeat[1]}" if defeat else "JKX observation limit reached with no recorded death")
     else:
-        print(f"Captured {len(exchanges)} matched input intervals. Inspect the contact and facing in both views.")
+        print(f"Completed {len(exchanges)} input intervals.")
     if args.clip_ffmpeg:
         encoder_list = subprocess.check_output([str(args.clip_ffmpeg.resolve()), "-hide_banner", "-encoders"],
                                                text=True, stderr=subprocess.STDOUT)

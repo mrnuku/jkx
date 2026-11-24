@@ -1348,3 +1348,52 @@ luke BOTH_A1_BR_TL -> BOTH_B1_BR___: expected end 25351, replaced 25264, event J
 ```
 
 </details>
+
+## Shared held-saber execution
+
+Tested the Release JKX module in the staged Pit map using an isolated 1920×1080
+profile and text traces. The source reference was Outcast SP
+`PM_SetSaberMove`, `PM_WeaponLightsaber`, `PM_SaberKataDone` and the quadrant
+table. The table audit checked 118 moves and 64 transitions. All 420 distinct
+style-resolved clips were available on each of eight staged actor libraries.
+
+| Medium Luke–Tavion placement | Cuts reaching end before next move | Early cuts with confirmed contact | Unexplained early cuts | Windups/transitions reaching a cut on the first eligible tick | Synchronized spin samples | Final damaging hit, game ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bridge | 17 | 12 | 0 | 21 | 75 | 11264 |
+| Walkway | 49 | 13 | 0 | 47 | 375 | 20704 |
+
+Both fights ended with Tavion killing Luke. The cut counts cover ordinary
+cuts followed by another move before the first death. Each early replacement
+had an actor-specific controller event, expected end time and replacement
+time. One bridge cut had an expected end of 4615 ms and changed to a bounce
+at 4528 ms on blade contact. On the walkway a broken guard was also observed.
+Predicted guards use the Jedi defense decision interval. A physical contact
+can request a parry between those decisions.
+
+The authored-start player exchanges exercised fast, medium and strong styles.
+Moving cuts bound the torso while locomotion retained the legs. Native sweep
+tests distinguish blade interception from a near miss. These results qualify
+JKX execution against the source rules and sampled in-game poses. Paired
+locks, retail contact-depth damage accumulation and frame-for-frame trajectory
+agreement with Ghoul2 remain open.
+
+The expanded restore fixture waits for a real NPC bounce before saving. A
+fixed 470 ms delay had sometimes saved an ordinary cut instead. The JKX save
+payload stores the observed opponent and previous blade endpoints used to
+calculate incoming blade velocity. During development one moving recoil
+showed a 0.02-unit difference at the blade tip after reload. The check still
+compares the timestamp, clip, frame, both channels and both world endpoints
+at the precision emitted by the trace.
+
+All seven named medium cuts advanced through frames on the player, Luke
+and Tavion. The same clip had the same blend, playback rate and duration
+across all three. The player resumed the overhead cut from frame 4 at frame 5.
+Both NPCs resumed their original recoil with matching first-tick world blade
+endpoints. The scripted hold relinquished Luke's saber channel, and an E-11
+bolt triggered the player's reflection move.
+
+Reproduce with `tools/tests/saber_move_data.py`,
+`tools/tests/saber_move_restore.py --q4 <retail-q4>` and
+`tools/tests/pit_saber_exchange.py --native-only --battle bridge --q4 <retail-q4>`.
+Repeat the last command with `walkway`, or replace `--battle bridge` with
+`--from-spawn --style 2` to drive the player. Ordinary runs produce text only.

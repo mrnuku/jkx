@@ -11012,3 +11012,8 @@ Jedi decisions. The staged Pit bridge and walkway checks track every early
 ordinary-cut replacement and sample both animation channels. Runtime checks
 cover the seven directional inputs and mid-cut restore. Remaining contact and
 animation comparisons are recorded in the [held saber evidence](jkx-sp-parity.md#held-saber-move-controller-and-pit-playback).
+
+JKX-05 held saber execution. Player input and Jedi tactics submit moves to one
+controller. The Pit text fixtures check actual playback on both animation
+channels, the first eligible tick for a chained cut, contact interruptions,
+and save restoration. See the [controller qualification](jkx-sp-parity.md#shared-held-saber-execution).
