@@ -11018,3 +11018,7 @@ controller. The Pit text fixtures check actual playback on both animation
 channels, the first eligible tick for a chained cut, contact interruptions,
 and save restoration. The staged contact suite also checks posed body depth,
 reversed guard evaluation, and recovery from paired locks. See the [controller qualification](jkx-sp-parity.md#shared-held-saber-execution).
+
+JKX-05 Jedi duel decisions. Compare requested pursuit, defense and attack with
+Outcast separately from animation playback. Keep jump clearance failures and
+unfinished encounters visible in the [decision evidence](jkx-sp-parity.md#jedi-combat-decision-order).

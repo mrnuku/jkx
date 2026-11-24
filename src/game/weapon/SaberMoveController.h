@@ -46,7 +46,8 @@ public:
 		BLADE_CONTACT,
 		BOLT_CONTACT,
 		JUMP_ATTACK,
-		PREDICTED_GUARD
+		PREDICTED_GUARD,
+		PARRY_COUNTER
 	};
 
 	int StartTime( ) const {

@@ -45,6 +45,10 @@ bool jkxSaberMoveController::MayStart( saberMoveName_t move, event_t event ) con
 			return ( Phase( ) == PHASE_STRIKE || Phase( ) == PHASE_TRANSITION ) &&
 				   ( move == LS_A_FLIP_SLASH || move == LS_A_FLIP_STAB || move == LS_A_JUMP_T__B_ ) &&
 				   gameLocal.time - startTime < 500;
+		case PARRY_COUNTER:
+			return current >= LS_K1_T_ && current <= LS_PARRY_LL &&
+				   ( Phase( move ) == PHASE_STRIKE || Phase( move ) == PHASE_TRANSITION ||
+					 Phase( move ) == PHASE_START );
 		case PREDICTED_GUARD:
 			return Phase( ) == PHASE_GUARD || Phase( ) == PHASE_RETURN;
 		default:
@@ -54,8 +58,8 @@ bool jkxSaberMoveController::MayStart( saberMoveName_t move, event_t event ) con
 
 void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int style, bool civilian, bool both,
 									   event_t event ) {
-	static const char *const reasons[] = { "advance", "blade_contact", "bolt_contact", "jump_attack",
-										   "predicted_guard" };
+	static const char *const reasons[] = { "advance",	  "blade_contact",	 "bolt_contact",
+										   "jump_attack", "predicted_guard", "parry_counter" };
 	if ( Committed( ) && d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_REPLACE actor=%s old=%s new=%s end=%d time=%d event=%s\n", actor.GetName( ),
 						  saberMoveData[ current ].name, saberMoveData[ move ].name, endTime, gameLocal.time,
@@ -950,6 +954,10 @@ int jkxSaberMoveController::Pressure( idActor &actor ) {
 
 void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t result, bool winner, bool animate ) {
 	const saberLockPose_t pose = lockPose;
+	if ( animate && actor.IsType( jkxJedi::Type ) && result == LOCK_VICTORY && winner &&
+		 partner.GetEntity( ) != NULL ) {
+		actor.spawnArgs.SetInt( "lock_won_enemy", gameLocal.GetSpawnId( partner.GetEntity( ) ) );
+	}
 	partner					   = NULL;
 	lockPose				   = LOCK_NONE;
 	ClearBladeHistory( );

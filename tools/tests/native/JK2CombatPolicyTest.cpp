@@ -1,3 +1,4 @@
+#include "src/game/ai/JediTactics.h"
 #include "src/game/JK2CombatPolicy.h"
 
 #include <cstdio>
@@ -49,6 +50,21 @@ int main( ) {
 								jk2::JediDirection( 65, 6, false, false, true, true ) == 1 &&
 								jk2::JediDirection( 256, 2, false, false, true, true ) == 0 &&
 								jk2::JediDirection( 257, 2, false, false, true, true ) == 1;
+	using jk2::guardSide_t;
+	const bool guardsPassed = jk2::JediGuardSide( 6, 0, 1 ) == guardSide_t::TOP &&
+							  jk2::JediGuardSide( 6, 0, 0 ) == guardSide_t::UPPER_RIGHT &&
+							  jk2::JediGuardSide( -5, -4, 1 ) == guardSide_t::UPPER_LEFT &&
+							  jk2::JediGuardSide( -12, 4, 1 ) == guardSide_t::UPPER_RIGHT &&
+							  jk2::JediGuardSide( -22, 0, 1 ) == guardSide_t::LOWER_RIGHT &&
+							  jk2::JediGuardSide( -22, -1, 1 ) == guardSide_t::LOWER_LEFT;
+	using jk2::jediAttack_t;
+	const bool attacksPassed =
+		jk2::JediAttackRequest( true, true, true, true, false, false ) == jediAttack_t::HOLD &&
+		jk2::JediAttackRequest( false, true, true, false, true, true ) == jediAttack_t::PRESS_LOCK &&
+		jk2::JediAttackRequest( false, false, true, false, true, false ) == jediAttack_t::COUNTER &&
+		jk2::JediAttackRequest( false, false, false, true, true, false ) == jediAttack_t::HOLD &&
+		jk2::JediAttackRequest( false, false, false, true, false, true ) == jediAttack_t::HOLD &&
+		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
 	const bool weaponsPassed = CheckWeaponNumbers( );
-	return dodgePassed && distancePassed && shieldPassed && weaponsPassed ? 0 : 1;
+	return guardsPassed && attacksPassed && dodgePassed && distancePassed && shieldPassed && weaponsPassed ? 0 : 1;
 }
