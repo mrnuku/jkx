@@ -1283,19 +1283,9 @@ void jkxJedi::TryForcePower( ) {
 	}
 	const int	energy		  = spawnArgs.GetInt( "force_energy", "100" );
 	const float enemyDistance = EnemyDistance( target );
-	const bool	matchSpeed =
-		target.IsType( idPlayer::Type ) && target.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
-	const bool tavionStyle = spawnArgs.GetInt( "saber_style" ) == 5;
 	const bool speedActive = spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
-	spawnArgs.SetInt( "npc_force_decision", gameLocal.time + ( tavionStyle ? 200 : 400 ) );
-	if ( matchSpeed && !speedActive && tavionStyle && spawnArgs.GetInt( "force_speed_level" ) > 0 &&
-		 energy >= forceMoves[ FORCE_SPEED ].cost ) {
-		const int chance[] = { 10, 4, 2 };
-		if ( gameLocal.random.RandomInt( chance[ idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ] ) == 0 ) {
-			StartForcePower( FORCE_SPEED, target, idMath::ClampInt( 1, 3, spawnArgs.GetInt( "force_speed_level" ) ) );
-			return;
-		}
-	}
+	spawnArgs.SetInt( "npc_force_decision",
+					  gameLocal.time + ( idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0 ? 200 : 400 ) );
 	// Jedi_CombatDistance gives Desann and each rank tier a different attack interval.
 	const int chanceScale = spawnArgs.GetInt( "force_attack_chance_scale", "5" );
 	if ( chanceScale <= 0 || enemyDistance <= 100 + gameLocal.random.RandomInt( 101 ) || enemyDistance >= 500 ) {
@@ -1912,6 +1902,19 @@ void jkxJedi::Think( ) {
 	TryAttack( request );
 	if ( decide ) {
 		UpdateSaberStyle( request != jk2::jediAttack_t::HOLD );
+	}
+	if ( decide && !aifl.scripted && enemy->IsType( idActor::Type ) ) {
+		const bool playerFast =
+			enemy->IsType( idPlayer::Type ) && enemy->spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
+		const bool	fast = spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
+		const char *type = GetEntityDefName( );
+		if ( jk2::JediMatchSpeed( gameLocal.random, idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ), Rank( ),
+								  idStr::Icmp( type, "tavion" ) == 0, idStr::Icmp( type, "desann" ) == 0, playerFast,
+								  fast ) &&
+			 spawnArgs.GetInt( "force_speed_level" ) > 0 &&
+			 spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_SPEED ].cost ) {
+			StartForcePower( FORCE_SPEED, *static_cast<idActor *>( enemy ), spawnArgs.GetInt( "force_speed_level" ) );
+		}
 	}
 	if ( CombatPhase( ) == SABER_FLIGHT ) {
 		UpdateThrownSaber( );

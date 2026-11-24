@@ -42,6 +42,21 @@ inline jediEvade_t JediFailedStrafe( Random &random, bool lightning, bool throwi
 	return attacking || throwing ? jediEvade_t::BLOCK : jediEvade_t::NONE;
 }
 
+// Final enemy-speed response in Outcast Jedi combat processing.
+template<class Random>
+inline bool JediMatchSpeed( Random &random, int skill, jediRank_t rank, bool tavion, bool desann, bool playerUsingSpeed,
+							bool alreadyFast ) {
+	if ( !tavion &&
+		 ( skill == 0 || ( !desann && rank < RANK_CREWMAN + random.RandomInt( RANK_CAPTAIN - RANK_CREWMAN + 1 ) ) ) ) {
+		return false;
+	}
+	if ( !playerUsingSpeed || alreadyFast ) {
+		return false;
+	}
+	const int bounds[] = { 10, 4, 2 };
+	return random.RandomInt( bounds[ skill ] ) == 0;
+}
+
 enum class jediIdle_t {
 	NONE,
 	VOICE,
