@@ -119,6 +119,15 @@ def report_jedi_decisions(trace, opponent="tavion"):
         powers[actor, rule, power, "started" if started == "1" else "declined"] += 1
     for key, count in sorted(powers.items()):
         print("Force decision:", *key, count)
+    grip_ticks = Counter()
+    for actor, rank, player, damage, delay in re.findall(
+            r"^DUEL_GRIP_TICK t=\d+ actor=(\S+) rank=([123]) player=([01]) damage=(\d+) delay=(\d+)$", trace, re.M):
+        low, high = (100, 600) if player == "1" else (150, 750) if rank == "3" else (250, 1000)
+        if int(damage) != (0, 0, 6, 9)[int(rank)] or not low <= int(delay) <= high:
+            raise RuntimeError(f"{actor} used {damage} damage and {delay} ms delay for rank {rank} Grip")
+        grip_ticks[actor, rank] += 1
+    for (actor, rank), count in sorted(grip_ticks.items()):
+        print(f"Grip damage ticks: {actor} rank {rank} x{count}")
     requests = Counter((actor, int(time), clip) for time, actor, clip in re.findall(
         r"DUEL_REQUEST t=(\d+) actor=(\S+) .*?clip=(\S+)", trace))
     starts = Counter((actor, int(time), clip) for actor, clip, time in re.findall(
@@ -459,6 +468,8 @@ def main():
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--style", type=int, choices=(1, 2, 3), help="Kyle's stance for the authored Pit start")
     parser.add_argument("--player-speed", action="store_true", help="activate Force Speed during the authored Pit exchange")
+    parser.add_argument("--player-grip", type=int, choices=(1, 2, 3),
+                        help="grant this Grip rank and aim the actual input at Tavion from the authored start")
     parser.add_argument("--player-lightning", action="store_true",
                         help="grant rank two and hold Force Lightning during the native authored-start defense check")
     parser.add_argument("--clip-ffmpeg", type=Path, help="encode silent spectator footage at one frame per two 16 ms simulation steps")
@@ -476,6 +487,8 @@ def main():
         parser.error("--player-speed requires --from-spawn")
     if args.player_lightning and not (args.from_spawn and args.native_only):
         parser.error("--player-lightning requires --from-spawn --native-only")
+    if args.player_grip and not (args.native_only and args.from_spawn):
+        parser.error("--player-grip requires --from-spawn --native-only")
     if args.style and not args.from_spawn:
         parser.error("--style requires --from-spawn")
     if args.clip_ffmpeg and not args.spectator:
@@ -504,6 +517,8 @@ def main():
         stem += "_speed"
     if args.player_lightning:
         stem += "_lightning"
+    if args.player_grip:
+        stem += f"_grip{args.player_grip}"
     if args.battle:
         stem = "battle_" + args.battle
         if args.trial:
@@ -550,6 +565,9 @@ def main():
     if args.player_lightning:
         native.extend(['spawn target_setkeyval name grant_lightning target player1 keyval "force_lightning_level;2"',
                        "wait 2", "trigger grant_lightning", "wait 2", "listSpawnArgs player1"])
+    if args.player_grip:
+        native.extend([f'spawn target_setkeyval name grant_grip target player1 keyval "force_grip_level;{args.player_grip}"',
+                       "wait 2", "trigger grant_grip", "wait 2"])
     if args.openjo_trace_module:
         reference.insert(0, "set d_saberBattleLog 1")
     reference.append("wait 60")
@@ -571,6 +589,10 @@ def main():
         native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
     for i, (movement, attack, frames) in enumerate(exchanges):
+        if args.player_grip and i in (2, 5, 7):
+            native.extend(["openq4_testInput 250 aim tavion", "waitMsec 250",
+                           "openq4_testInput 1800 forcegrip aim tavion", "waitMsec 1250",
+                           "listSpawnArgs player1", "waitMsec 600"])
         if args.player_lightning and i in (2, 6):
             native.extend(["openq4_testInput 1800 forcelightning aim tavion", "waitMsec 1850"])
         if args.player_speed and i == 2:
@@ -695,6 +717,15 @@ def main():
             if not re.search(rf"^SABER_POSE t={tick} actor=tavion move={move} torso=BOTH_P1_S1_B[LR] ", trace, re.M):
                 raise RuntimeError(f"Tavion lost her lower guard on its starting tick at {tick} ms")
         print(f"Tavion retained {len(guards)} lower jump guards through the sampled pose")
+    if args.player_grip:
+        trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        repelled = re.findall(r"^DUEL_GRIP_REPEL t=(\d+) actor=tavion caster=player1 rank=1 pushed=(\d)", trace, re.M)
+        captured = re.findall(r'^"force_grip_target"\s+(?:\^7)?"([1-9]\d*)"', trace, re.M)
+        if args.player_grip == 1 and (not repelled or captured):
+            raise RuntimeError("The rank-one Grip input did not produce the expected repulsion")
+        if args.player_grip > 1 and not captured:
+            raise RuntimeError("The player never held Tavion with the granted Grip rank")
+        print(f"Grip rank {args.player_grip}: {len(repelled)} repulsions, {len(captured)} held samples")
     if args.spectator and not args.battle and any(f"JKX_DUELIST {actor} BOTH_A" not in log for actor in ("luke", args.opponent)):
         raise RuntimeError("Expected both duelists to attack in the spectator run")
     if args.spectator and args.skill < 2:

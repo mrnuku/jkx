@@ -26,6 +26,7 @@ public:
 	bool CanGuardHeldBlade( ) const;
 	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );
 	void RecordSaberEvent( jk2::saberEventFlag_t event );
+	bool RepelGrip( idActor &caster, int gripRank );
 
 protected:
 	void OnDeath( ) override;

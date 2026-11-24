@@ -139,7 +139,7 @@ template<class Random> inline bool JediChooseHandPower( Random &random, jediRank
 // ForceGrip and ForceLightning check these after the AI requests an available power.
 inline bool JediCanStartChannel( bool grip, bool lightning, int energy, int now, int lightningDebounce ) {
 	if ( grip ) {
-		return energy >= 26;
+		return energy >= GRIP_MIN_ENERGY;
 	}
 	return !lightning || ( energy >= 25 && now >= lightningDebounce );
 }
