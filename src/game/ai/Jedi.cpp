@@ -723,8 +723,13 @@ void jkxJedi::ReadIncomingSwing( bool decide ) {
 // considers a lateral step, a Force push or an evasive jump.
 bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const idVec3 &tip, const idVec3 &baseDelta,
 								  const idVec3 &tipDelta ) {
-	if ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RECOIL ||
-		 ( CombatPhase( ) != READY && CombatPhase( ) != GUARD && CombatPhase( ) != RECOVER ) ) {
+	const phase_t			   phase	= CombatPhase( );
+	const jkx::saberMoveName_t moveName = saberMoves.Current( );
+	const bool				   spin		= saberMoves.FullBody( moveName, attackStyle );
+	const bool				   broken	= moveName >= jkx::LS_H1_T_ && moveName <= jkx::LS_H1_BL;
+	const bool				   busy = jk2::JediSaberBusy( HasQuickReactions( ), saberMoves.EndTime( ) - gameLocal.time,
+														  phase == STRIKE && attackStyle == 3, spin, broken );
+	if ( aifl.scripted || phase == FORCE_CAST || phase == SABER_FLIGHT || phase == JUMP_CHASE ) {
 		return false;
 	}
 	const idBounds &bounds = GetPhysics( )->GetAbsBounds( );
@@ -764,16 +769,22 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool	 grounded  = GetPhysics( )->HasGroundContacts( );
 	const bool	 canDodge  = grounded && !move.fl.crouching &&
 							 ( CombatPhase( ) == READY || CombatPhase( ) == GUARD || CombatPhase( ) == RECOVER );
-	const bool dodge =
-		distance > 16.0f && gameLocal.random.RandomInt( 3 ) != 0 && jk2::JediCanDodge( Rank( ) ) && canDodge;
+	const bool			   dodgeEligible = ( distance > 16.0f && ( gameLocal.random.RandomInt( 3 ) != 0 || busy ) ) ||
+										   !spawnArgs.GetBool( "saber_active" );
+	const bool			   dodge		 = dodgeEligible && !busy && !spin && jk2::JediCanDodge( Rank( ) ) && canDodge;
 	const char	*clip	   = "BOTH_P1_S1_T_";
 	const char	*dodgeClip = NULL;
 	const jk2::guardSide_t guard		= jk2::JediGuardSide( height, side, motion.z );
-	const int			   duckDuration = jk2::JediDuckDuration( gameLocal.random, height, guard, dodge, grounded );
+	const bool			   lowEvasion =
+		height <= -22.0f &&
+		( busy || ( height < -36.0f && ( height < -44.0f || gameLocal.random.RandomInt( 3 ) == 0 ) ) );
+	const bool duckOnly		= ( busy && grounded && height > -22.0f ) || ( lowEvasion && !grounded );
+	const int  duckDuration = duckOnly ? 500 + gameLocal.random.RandomInt( 1001 )
+									   : jk2::JediDuckDuration( gameLocal.random, height, guard, dodge, grounded );
 	if ( duckDuration > 0 && !move.fl.crouching && !aifl.scripted ) {
 		SetCombatPointCrouch( true );
 		spawnArgs.SetInt( "saberDuckUntil", gameLocal.time + duckDuration );
-		if ( !dodge || guard == jk2::guardSide_t::TOP ) {
+		if ( !spin && ( !dodge || guard == jk2::guardSide_t::TOP ) ) {
 			SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberDuck", 2 );
 			PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
 		}
@@ -816,8 +827,9 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	}
 	// Jedi_CheckFlipEvasions: clear the low obstacle hull on the side away
 	// from the incoming blade before committing to a lateral aerial.
-	const bool evadeLow = canDodge && !spawnArgs.GetBool( "no_acrobatics" ) && height < -36.0f &&
-						  ( height < -44.0f || gameLocal.random.RandomInt( 3 ) == 0 );
+	const bool tryLowJump = lowEvasion && grounded && !spawnArgs.GetBool( "no_acrobatics" );
+	const int  jumpCharge = tryLowJump ? jk2::JediLowJump( gameLocal.random, Rank( ), move.fl.moving ) : 0;
+	const bool evadeLow	  = tryLowJump && canDodge && !spin;
 	if ( evadeLow && idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 &&
 		 ( Rank( ) == jk2::RANK_CREWMAN || Rank( ) >= jk2::RANK_LT ) && gameLocal.random.RandomInt( 2 ) != 0 ) {
 		const bool	 left	 = side >= 0.0f;
@@ -839,7 +851,8 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 			}
 		}
 	}
-	if ( evadeLow && spawnArgs.GetBool( "saber_butterfly" ) && gameLocal.random.RandomInt( 3 ) == 0 ) {
+	if ( evadeLow && jumpCharge == 225 && spawnArgs.GetBool( "saber_butterfly" ) &&
+		 gameLocal.random.RandomInt( 3 ) == 0 ) {
 		const bool	 left		 = gameLocal.random.RandomInt( 2 ) == 0;
 		const idVec3 origin		 = GetPhysics( )->GetOrigin( );
 		const idVec3 destination = origin + viewAxis[ 1 ] * ( left ? 48.0f : -48.0f );
@@ -858,9 +871,14 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 		}
 	}
 
-	if ( CombatPhase( ) != GUARD ||
-		 animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != GetAnim( ANIMCHANNEL_TORSO, clip ) ) {
-		if ( !StartMove( saberMoves.Defense( clip, false, false ), jkxSaberMoveController::PREDICTED_GUARD ) ) {
+	const bool jumped = tryLowJump && JumpWithClearance( jumpCharge, vec3_zero, false, false );
+	if ( busy && !jumped && !duckOnly ) {
+		return false;
+	}
+	if ( !busy && ( CombatPhase( ) != GUARD ||
+					animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != GetAnim( ANIMCHANNEL_TORSO, clip ) ) ) {
+		if ( !StartMove( saberMoves.Defense( clip, false, false ), jkxSaberMoveController::PREDICTED_GUARD ) &&
+			 !jumped && duckDuration <= 0 ) {
 			return false;
 		}
 	}
@@ -889,7 +907,7 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	return true;
 }
 
-bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chase ) {
+bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase ) {
 	idPhysics	*physics = GetPhysics( );
 	const idVec3 origin	 = physics->GetOrigin( );
 	idVec3		 launch	 = physics->GetLinearVelocity( ) + horizontal;
@@ -926,7 +944,9 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 		gameLocal.Printf( "DUEL_JUMP t=%d actor=%s request=%s charge=%d safe=%d reason=%s\n", gameLocal.time,
 						  GetName( ), chase ? "pursuit" : "evasion", charge, int( safe ), reason );
 	}
-	spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + 2000 + gameLocal.random.RandomInt( 3001 ) );
+	if ( delayChase ) {
+		spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + 2000 + gameLocal.random.RandomInt( 3001 ) );
+	}
 	if ( !safe ) {
 		return false;
 	}

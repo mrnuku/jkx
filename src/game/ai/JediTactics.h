@@ -87,6 +87,20 @@ enum class guardSide_t {
 	LOWER_LEFT
 };
 
+inline bool JediSaberBusy( bool quickReactions, int remaining, bool strongCut, bool spinningOrSpecial,
+						   bool brokenParry ) {
+	return !quickReactions && remaining > 300 && ( strongCut || spinningOrSpecial || brokenParry );
+}
+
+// Jedi_SaberBlockGo uses a charged jump for acrobats and senior Jedi on these draws.
+template<class Random> inline int JediLowJump( Random &random, jediRank_t rank, bool moving ) {
+	if ( ( rank == RANK_CREWMAN || rank > RANK_LT_JG ) &&
+		 ( random.RandomInt( 11 ) == 0 || ( random.RandomInt( 3 ) == 0 && moving ) ) ) {
+		return 320;
+	}
+	return 225;
+}
+
 // Grounded branches of Jedi_SaberBlockGo. The middle band ducks even when dodging sideways.
 template<class Random>
 inline int JediDuckDuration( Random &random, float height, guardSide_t guard, bool dodge, bool grounded ) {
