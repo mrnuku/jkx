@@ -119,6 +119,9 @@ void jkxJedi::Event_PostSpawn( ) {
 void jkxJedi::Save( idSaveGame *out ) const {
 	hilt.Save( out );
 	rangedThreat.Save( out );
+	observedAttacker.Save( out );
+	out->WriteVec3( observedBase );
+	out->WriteVec3( observedTip );
 	out->WriteInt( tactic );
 	saberMoves.Save( out );
 	out->WriteInt( attackStyle );
@@ -135,6 +138,9 @@ void jkxJedi::Save( idSaveGame *out ) const {
 void jkxJedi::Restore( idRestoreGame *in ) {
 	hilt.Restore( in );
 	rangedThreat.Restore( in );
+	observedAttacker.Restore( in );
+	in->ReadVec3( observedBase );
+	in->ReadVec3( observedTip );
 	int savedPhase;
 	in->ReadInt( savedPhase );
 	saberMoves.Restore( in );
