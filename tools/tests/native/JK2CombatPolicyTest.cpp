@@ -97,6 +97,14 @@ static bool CheckChannelStart( ) {
 		   jk2::JediCanStartChannel( false, true, 25, 1000, 1000 );
 }
 
+static bool CheckJumpClips( ) {
+	return !std::strcmp( jk2::JediTakeoffClip( 0, 0, true, jk2::RANK_COMMANDER ), "BOTH_JUMP1" ) &&
+		   !std::strcmp( jk2::JediTakeoffClip( 1, -1, true, jk2::RANK_CREWMAN ), "BOTH_FLIP_F" ) &&
+		   !std::strcmp( jk2::JediTakeoffClip( -1, 1, true, jk2::RANK_LT_JG ), "BOTH_FORCEJUMPBACK1" ) &&
+		   !std::strcmp( jk2::JediTakeoffClip( 0, -1, true, jk2::RANK_LT ), "BOTH_FLIP_L" ) &&
+		   !std::strcmp( jk2::JediTakeoffClip( 0, 1, false, jk2::RANK_LT ), "BOTH_JUMPRIGHT1" );
+}
+
 static bool CheckJumpFloor( ) {
 	float bottom;
 	return jk2::JediJumpFloorProbe( 100, 125, bottom ) && bottom == -28 &&
@@ -275,8 +283,8 @@ int main( ) {
 	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
 							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
 							   CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) &&
-							   CheckButterfly( ) && CheckChannelStart( ) && CheckJumpFloor( ) && CheckWallFlip( ) &&
-							   CheckStrongJump( );
+							   CheckButterfly( ) && CheckChannelStart( ) && CheckJumpClips( ) && CheckJumpFloor( ) &&
+							   CheckWallFlip( ) && CheckStrongJump( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&

@@ -22,6 +22,7 @@ CLASS_STATES_DECLARATION( jkxJedi )
 STATE( "Torso_SaberMove", jkxJedi::State_Torso_SaberMove )
 STATE( "Legs_SaberDuck", jkxJedi::State_Legs_SaberDuck )
 STATE( "Legs_SaberEvasion", jkxJedi::State_Legs_SaberEvasion )
+STATE( "Legs_JediJump", jkxJedi::State_Legs_JediJump )
 STATE( "Legs_SaberSpin", jkxJedi::State_Legs_SaberSpin )
 END_CLASS_STATES
 
@@ -87,6 +88,14 @@ stateResult_t jkxJedi::State_Legs_SaberEvasion( const stateParms_t &parms ) {
 	const bool wallRun =
 		idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_RUN_", 14 ) == 0 && !legs->IsDone( gameLocal.time );
 	return ( wallFlip || wallRun || LateralEvasionActive( ) ) && !aifl.scripted ? SRESULT_WAIT : SRESULT_DONE;
+}
+
+stateResult_t jkxJedi::State_Legs_JediJump( const stateParms_t &parms ) {
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	return !aifl.scripted && spawnArgs.GetBool( "duelJumping" ) &&
+				   idStr::Icmp( legs->AnimFullName( ), spawnArgs.GetString( "jumpLegs" ) ) == 0
+			   ? SRESULT_WAIT
+			   : SRESULT_DONE;
 }
 
 stateResult_t jkxJedi::State_Legs_SaberSpin( const stateParms_t &parms ) {
@@ -221,8 +230,8 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		if ( aifl.scripted ) {
 			return false;
 		}
-		const bool stationary = !this->move.fl.crouching && legsAnim.IsIdle( ) && !this->move.fl.moving &&
-								GetPhysics( )->HasGroundContacts( );
+		const bool stationary = !spawnArgs.GetBool( "duelJumping" ) && !this->move.fl.crouching && legsAnim.IsIdle( ) &&
+								!this->move.fl.moving && GetPhysics( )->HasGroundContacts( );
 		const bool civilian	  = idStr::Icmp( spawnArgs.GetString( "npc_rank" ), "civilian" ) == 0;
 		if ( !saberMoves.Play( *this, move, attackStyle, stationary, civilian, event,
 							   [ this, move ]( int anim, int blend, bool fullBody ) {
@@ -1196,6 +1205,28 @@ bool jkxJedi::JumpOffRunningWall( int side, const idAnimBlend &legs ) {
 	return true;
 }
 
+void jkxJedi::PlayJumpTakeoff( int forward, int right, bool charged ) {
+	const char *clip = jk2::JediTakeoffClip( forward, right, charged, Rank( ) );
+	const int	anim = GetAnim( ANIMCHANNEL_LEGS, clip );
+	if ( !anim ) {
+		gameLocal.Warning( "Missing jump animation %s on %s", clip, GetName( ) );
+		return;
+	}
+	const bool both	 = charged && !saberMoves.Committed( );
+	const int  blend = charged ? 0 : 100;
+	SetAnimState( ANIMCHANNEL_LEGS, "Legs_JediJump", 0 );
+	PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+	animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, blend );
+	spawnArgs.Set( "jumpLegs", clip );
+	if ( both ) {
+		animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, blend );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_TAKEOFF t=%d actor=%s clip=%s both=%d forward=%d right=%d charged=%d\n", gameLocal.time,
+						  GetName( ), clip, int( both ), forward, right, int( charged ) );
+	}
+}
+
 bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase ) {
 	idPhysics *physics = GetPhysics( );
 	const idAnimBlend *legs		= animator.CurrentAnim( ANIMCHANNEL_LEGS );
@@ -1209,10 +1240,27 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 		return released;
 	}
 
+	// Chase supplies forward/up. Evasion uses its requested movement, independent of drift velocity.
+	int forward = chase ? 1 : 0;
+	int right	= 0;
+	if ( !chase ) {
+		idVec3 wish = horizontal == vec3_zero && move.fl.moving ? move.moveDest - physics->GetOrigin( ) : horizontal;
+		wish.z		= 0.0f;
+		wish.Normalize( );
+		forward = int( 127.0f * ( wish * viewAxis[ 0 ] ) );
+		right	= int( -127.0f * ( wish * viewAxis[ 1 ] ) );
+	}
 	idVec3 launch = physics->GetLinearVelocity( ) + horizontal;
 	if ( chase || charge == 225 ) {
 		launch.z = charge;
 	} else {
+		// WP_GetVelocityForForceJump builds its final velocity from the current velocity and right input.
+		// Forward input still selects the forward/backward animation.
+		launch = physics->GetLinearVelocity( );
+		if ( right ) {
+			const float speed = forward ? 50.0f : 100.0f;
+			launch += viewAxis[ 1 ] * ( right > 0 ? -speed : speed );
+		}
 		launch.z += charge;
 	}
 	const char *reason;
@@ -1255,6 +1303,13 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 	}
 	physics->SetLinearVelocity( launch );
 	spawnArgs.SetBool( "duelJumping", true );
+	const bool special	 = CombatPhase( ) == FLIP_ATTACK || CombatPhase( ) == BUTTERFLY || LateralEvasionActive( ) ||
+						   idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_", 10 ) == 0;
+	const bool gettingUp = idStr::Icmpn( legs->AnimFullName( ), "BOTH_GETUP", 10 ) == 0 ||
+						   idStr::Icmpn( legs->AnimFullName( ), "BOTH_FORCE_GETUP", 16 ) == 0;
+	if ( flip == NULL && !aifl.scripted && ( charge != 225 || ( !special && !gettingUp ) ) ) {
+		PlayJumpTakeoff( forward, right, charge != 225 );
+	}
 	if ( !chase || flip != NULL ) {
 		jkx::PlayForceCue( *this, "snd_jump" );
 	}
