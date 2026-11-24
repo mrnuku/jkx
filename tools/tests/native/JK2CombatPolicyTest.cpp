@@ -97,6 +97,16 @@ static bool CheckChannelStart( ) {
 		   jk2::JediCanStartChannel( false, true, 25, 1000, 1000 );
 }
 
+static bool CheckJumpGuard( ) {
+	IdleDraws				   left	  = { { 0, 0, 0 }, { 3001, 3, 2 }, 0, true };
+	IdleDraws				   right  = { { 3000, 2, 1 }, { 3001, 3, 2 }, 0, true };
+	const jk2::jediJumpGuard_t first  = jk2::JediJumpGuard( left );
+	const jk2::jediJumpGuard_t second = jk2::JediJumpGuard( right );
+	return left.valid && right.valid && left.count == 3 && right.count == 3 && first.chaseDelay == 2000 &&
+		   first.forward == -127 && !first.lowerRight && second.chaseDelay == 5000 && second.forward == 127 &&
+		   second.lowerRight;
+}
+
 static bool CheckJumpClips( ) {
 	return !std::strcmp( jk2::JediTakeoffClip( 0, 0, true, jk2::RANK_COMMANDER ), "BOTH_JUMP1" ) &&
 		   !std::strcmp( jk2::JediTakeoffClip( 1, -1, true, jk2::RANK_CREWMAN ), "BOTH_FLIP_F" ) &&
@@ -283,8 +293,8 @@ int main( ) {
 	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
 							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
 							   CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) &&
-							   CheckButterfly( ) && CheckChannelStart( ) && CheckJumpClips( ) && CheckJumpFloor( ) &&
-							   CheckWallFlip( ) && CheckStrongJump( );
+							   CheckButterfly( ) && CheckChannelStart( ) && CheckJumpGuard( ) && CheckJumpClips( ) &&
+							   CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&

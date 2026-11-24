@@ -426,6 +426,8 @@ def main():
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--style", type=int, choices=(1, 2, 3), help="Kyle's stance for the authored Pit start")
     parser.add_argument("--player-speed", action="store_true", help="activate Force Speed during the authored Pit exchange")
+    parser.add_argument("--player-lightning", action="store_true",
+                        help="grant rank two and hold Force Lightning during the native authored-start defense check")
     parser.add_argument("--clip-ffmpeg", type=Path, help="encode silent spectator footage at one frame per two 16 ms simulation steps")
     parser.add_argument("--opponent", choices=("tavion", "desann", "reborn"), default="tavion")
     engine = parser.add_mutually_exclusive_group()
@@ -439,6 +441,8 @@ def main():
         parser.error("--wall-lane requires --native-only --battle walkway")
     if args.player_speed and not args.from_spawn:
         parser.error("--player-speed requires --from-spawn")
+    if args.player_lightning and not (args.from_spawn and args.native_only):
+        parser.error("--player-lightning requires --from-spawn --native-only")
     if args.style and not args.from_spawn:
         parser.error("--style requires --from-spawn")
     if args.clip_ffmpeg and not args.spectator:
@@ -465,6 +469,8 @@ def main():
         stem += f"_style{args.style}_skill{args.skill}"
     if args.player_speed:
         stem += "_speed"
+    if args.player_lightning:
+        stem += "_lightning"
     if args.battle:
         stem = "battle_" + args.battle
         if args.trial:
@@ -508,6 +514,9 @@ def main():
         native.append(f"saberStyle {args.style}")
     if args.from_spawn:
         native.append("ai_debugActions tavion")
+    if args.player_lightning:
+        native.extend(['spawn target_setkeyval name grant_lightning target player1 keyval "force_lightning_level;2"',
+                       "wait 2", "trigger grant_lightning", "wait 2", "listSpawnArgs player1"])
     if args.openjo_trace_module:
         reference.insert(0, "set d_saberBattleLog 1")
     reference.append("wait 60")
@@ -529,6 +538,8 @@ def main():
         native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
     for i, (movement, attack, frames) in enumerate(exchanges):
+        if args.player_lightning and i in (2, 6):
+            native.extend(["openq4_testInput 1800 forcelightning aim tavion", "waitMsec 1850"])
         if args.player_speed and i == 2:
             reference.extend(["force_speed", "wait 4"])
             native.extend(["openq4_testInput 50 impulse 56", "waitMsec 80"])
@@ -642,6 +653,15 @@ def main():
         raise RuntimeError("Missing Force energy observation for the speed response")
     if args.player_speed and "JKX_DUELIST_FORCE tavion force_speed_level" not in log:
         raise RuntimeError("Tavion did not match the player's Force Speed")
+    if args.player_lightning:
+        trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        guards = re.findall(r"^DUEL_JUMP_GUARD t=(\d+) actor=tavion .*? move=(\d+) accepted=1$", trace, re.M)
+        if not guards:
+            raise RuntimeError("Tavion never accepted a jump guard in the lightning exchange")
+        for tick, move in guards:
+            if not re.search(rf"^SABER_POSE t={tick} actor=tavion move={move} torso=BOTH_P1_S1_B[LR] ", trace, re.M):
+                raise RuntimeError(f"Tavion lost her lower guard on its starting tick at {tick} ms")
+        print(f"Tavion retained {len(guards)} lower jump guards through the sampled pose")
     if args.spectator and not args.battle and any(f"JKX_DUELIST {actor} BOTH_A" not in log for actor in ("luke", args.opponent)):
         raise RuntimeError("Expected both duelists to attack in the spectator run")
     if args.spectator and args.skill < 2:

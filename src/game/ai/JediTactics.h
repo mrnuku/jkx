@@ -72,6 +72,21 @@ inline jediEvade_t JediFailedStrafe( Random &random, bool lightning, bool throwi
 	return attacking || throwing ? jediEvade_t::BLOCK : jediEvade_t::NONE;
 }
 
+// Jedi_EvasionSaber records all three choices before Jedi_CheckJumps tests the landing.
+struct jediJumpGuard_t {
+	int	 chaseDelay;
+	int	 forward;
+	bool lowerRight;
+};
+
+template<class Random> inline jediJumpGuard_t JediJumpGuard( Random &random ) {
+	jediJumpGuard_t intent;
+	intent.chaseDelay = 2000 + random.RandomInt( 3001 );
+	intent.forward	  = random.RandomInt( 3 ) ? 127 : -127;
+	intent.lowerRight = random.RandomInt( 2 ) != 0;
+	return intent;
+}
+
 // PM_CheckJump tests medium/Tavion style first. On an opening attack the
 // strong-style check is independent. Desann draws only when strong is false.
 template<class Random>
