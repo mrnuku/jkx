@@ -258,6 +258,27 @@ inline const char *JediTakeoffClip( int forward, int right, bool charged, jediRa
 	return "BOTH_JUMP1";
 }
 
+// PM_GetLandingAnim selects by the legs clip. Charged flips use the saved
+// backwards-jump flag, while directional jump clips have their own landings.
+inline const char *JediLandingClip( int forward, int right, bool charged, jediRank_t rank, bool backwardsJump ) {
+	if ( charged && ( forward || right ) && ( rank == RANK_CREWMAN || rank > RANK_LT_JG ) ) {
+		return backwardsJump ? "BOTH_LANDBACK1" : "BOTH_LAND1";
+	}
+	if ( forward < 0 ) {
+		return charged ? "BOTH_FORCELANDBACK1" : "BOTH_LANDBACK1";
+	}
+	if ( forward > 0 ) {
+		return charged ? "BOTH_FORCELAND1" : "BOTH_LAND1";
+	}
+	if ( right < 0 ) {
+		return charged ? "BOTH_FORCELANDLEFT1" : "BOTH_LANDLEFT1";
+	}
+	if ( right > 0 ) {
+		return charged ? "BOTH_FORCELANDRIGHT1" : "BOTH_LANDRIGHT1";
+	}
+	return "BOTH_LAND1";
+}
+
 inline bool JediJumpFloorProbe( float startHeight, float endHeight, float &bottom ) {
 	if ( startHeight - endHeight > 400.0f ) {
 		return false;

@@ -102,10 +102,26 @@ stateResult_t jkxJedi::State_Legs_SaberEvasion( const stateParms_t &parms ) {
 
 stateResult_t jkxJedi::State_Legs_JediJump( const stateParms_t &parms ) {
 	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	return !aifl.scripted && spawnArgs.GetBool( "duelJumping" ) &&
-				   idStr::Icmp( legs->AnimFullName( ), spawnArgs.GetString( "jumpLegs" ) ) == 0
-			   ? SRESULT_WAIT
-			   : SRESULT_DONE;
+	if ( aifl.scripted || health <= 0 ) {
+		PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+		return SRESULT_DONE;
+	}
+	if ( spawnArgs.GetBool( "duelJumping" ) &&
+		 idStr::Icmp( legs->AnimFullName( ), spawnArgs.GetString( "jumpLegs" ) ) == 0 ) {
+		return SRESULT_WAIT;
+	}
+	const bool moving = physicsObj.OnGround( ) && move.fl.moving && CanMove( );
+	if ( idStr::Icmp( legs->AnimFullName( ), spawnArgs.GetString( "jumpLanding" ) ) == 0 ) {
+		if ( !moving && !legs->IsDone( gameLocal.time ) ) {
+			return SRESULT_WAIT;
+		}
+		if ( moving && DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_LAND_MOVE t=%d actor=%s from=%s\n", gameLocal.time, GetName( ),
+							  legs->AnimFullName( ) );
+		}
+	}
+	PostAnimState( ANIMCHANNEL_LEGS, moving ? "Legs_Move" : "Legs_Idle", 2 );
+	return SRESULT_DONE;
 }
 
 stateResult_t jkxJedi::State_Legs_SaberSpin( const stateParms_t &parms ) {
@@ -1317,9 +1333,15 @@ void jkxJedi::PlayJumpTakeoff( int forward, int right, bool charged ) {
 	const bool both	 = charged && !saberMoves.Committed( );
 	const int  blend = charged ? 0 : 100;
 	SetAnimState( ANIMCHANNEL_LEGS, "Legs_JediJump", 0 );
-	PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
 	animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, blend );
 	spawnArgs.Set( "jumpLegs", clip );
+	if ( !charged ) {
+		spawnArgs.SetBool( "backwardsJump", forward < 0 );
+	}
+	spawnArgs.Set( "jumpLanding",
+				   jk2::JediLandingClip( forward, right, charged, Rank( ), spawnArgs.GetBool( "backwardsJump" ) ) );
+	spawnArgs.SetBool( "chargedTakeoff", charged );
+	spawnArgs.SetFloat( "jumpStartHeight", physicsObj.GetOrigin( ).z );
 	if ( both ) {
 		animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, blend );
 	}
@@ -2476,6 +2498,8 @@ void jkxJedi::Think( ) {
 	}
 	// PMF_SLOW_MO_FALL applies half gravity during pmove and clears on landing.
 	UpdateWallRun( );
+	const bool	 wasGrounded	= physicsObj.OnGround( );
+	const float	 previousZSpeed = physicsObj.GetLinearVelocity( ).z;
 	const bool	 slowFall = spawnArgs.GetBool( "slowMoFall" );
 	const idVec3 gravity  = physicsObj.GetGravity( );
 	if ( slowFall ) {
@@ -2498,6 +2522,25 @@ void jkxJedi::Think( ) {
 	}
 	if ( physicsObj.OnGround( ) ) {
 		spawnArgs.SetInt( "lastOnGround", gameLocal.time );
+		const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		if ( !wasGrounded && !aifl.scripted && !move.fl.crouching && spawnArgs.GetBool( "duelJumping" ) &&
+			 spawnArgs.FindKey( "jumpLegs" ) &&
+			 idStr::Icmp( legs->AnimFullName( ), spawnArgs.GetString( "jumpLegs" ) ) == 0 ) {
+			const float startZ		= spawnArgs.GetFloat( "jumpStartHeight" );
+			const bool	absorbed	= startZ != 0.0f && spawnArgs.GetInt( "force_jump_level", "3" ) > 0;
+			const bool	hardLanding = absorbed ? startZ - physicsObj.GetOrigin( ).z > 96.0f : previousZSpeed < -100.0f;
+			const char *clip		= spawnArgs.GetString( "jumpLanding" );
+			const int	anim		= GetAnim( ANIMCHANNEL_LEGS, clip );
+			if ( anim &&
+				 ( hardLanding || spawnArgs.GetBool( "backwardsJump" ) || spawnArgs.GetBool( "chargedTakeoff" ) ) ) {
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "DUEL_LAND t=%d actor=%s from=%s clip=%s\n", gameLocal.time, GetName( ),
+									  legs->AnimFullName( ), clip );
+				}
+				animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 100 );
+			}
+		}
+		spawnArgs.Delete( "jumpLegs" );
 		spawnArgs.Delete( "duelJumping" );
 		if ( !move.fl.moving && physicsObj.GetLinearVelocity( ) == vec3_zero ) {
 			spawnArgs.SetInt( "lastStationary", gameLocal.time );

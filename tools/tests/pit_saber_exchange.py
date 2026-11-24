@@ -294,6 +294,7 @@ def report_attack_playback(trace):
     flip_samples = 0
     takeoff_samples = 0
     jump_legs = {}
+    landed_moving = {}
     wall_legs = {}
     wall_spin_samples = 0
     wall_stops = {}
@@ -309,7 +310,14 @@ def report_attack_playback(trace):
             wall_legs[wall[2]] = (previous_bind.get(wall[2]), wall[3])
         takeoff = re.match(r"DUEL_TAKEOFF t=(\d+) actor=(\w+) clip=(\w+) both=0 ", line)
         if takeoff:
+            landed_moving.pop(takeoff[2], None)
             jump_legs[takeoff[2]] = (previous_bind.get(takeoff[2]), takeoff[3])
+        landing = re.match(r"DUEL_LAND t=(\d+) actor=(\w+) from=(\w+) clip=(BOTH_(?:FORCE)?LAND(?:BACK|LEFT|RIGHT)?1)$", line)
+        if landing and jump_legs.get(landing[2]) == (previous_bind.get(landing[2]), landing[3]):
+            jump_legs[landing[2]] = (previous_bind.get(landing[2]), landing[4])
+        gait = re.fullmatch(r"DUEL_LAND_MOVE t=(\d+) actor=(\w+) from=(\w+)", line)
+        if gait and gait[2] in previous_bind and jump_legs.get(gait[2]) == (previous_bind[gait[2]], gait[3]):
+            landed_moving[gait[2]] = previous_bind[gait[2]]
         lost = re.match(r"DUEL_WALL_LOST t=(\d+) actor=(\w+) side=(-?1) fraction=([\d.]+) normalZ=([-\d.]+) end=(\d+)", line)
         if lost:
             stamp, actor, side, fraction, normal_z, end = lost.groups()
@@ -389,6 +397,9 @@ def report_attack_playback(trace):
                 if pose[3] == frames[3] and frames[1] == frames[4]:
                     flip_samples += 1
                 elif jump_legs.get(pose[2]) == (previous_bind.get(pose[2]), frames[3]):
+                    takeoff_samples += 1
+                elif (pose[2] in landed_moving and landed_moving[pose[2]] == previous_bind.get(pose[2])
+                      and re.fullmatch(r"(walk|run)(_(backwards|left|right))?", frames[3])):
                     takeoff_samples += 1
                 else:
                     raise RuntimeError(f"Flip attack diverged on torso and legs: {line}")

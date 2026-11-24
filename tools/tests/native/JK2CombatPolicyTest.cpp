@@ -135,7 +135,11 @@ static bool CheckGripTicks( ) {
 }
 
 static bool CheckJumpClips( ) {
-	return !std::strcmp( jk2::JediTakeoffClip( 0, 0, true, jk2::RANK_COMMANDER ), "BOTH_JUMP1" ) &&
+	return !std::strcmp( jk2::JediLandingClip( -1, 0, true, jk2::RANK_LT, false ), "BOTH_LAND1" ) &&
+		   !std::strcmp( jk2::JediLandingClip( -1, 0, true, jk2::RANK_LT, true ), "BOTH_LANDBACK1" ) &&
+		   !std::strcmp( jk2::JediLandingClip( 0, -1, true, jk2::RANK_LT_JG, false ), "BOTH_FORCELANDLEFT1" ) &&
+		   !std::strcmp( jk2::JediLandingClip( 0, 1, false, jk2::RANK_LT, false ), "BOTH_LANDRIGHT1" ) &&
+		   !std::strcmp( jk2::JediTakeoffClip( 0, 0, true, jk2::RANK_COMMANDER ), "BOTH_JUMP1" ) &&
 		   !std::strcmp( jk2::JediTakeoffClip( 1, -1, true, jk2::RANK_CREWMAN ), "BOTH_FLIP_F" ) &&
 		   !std::strcmp( jk2::JediTakeoffClip( -1, 1, true, jk2::RANK_LT_JG ), "BOTH_FORCEJUMPBACK1" ) &&
 		   !std::strcmp( jk2::JediTakeoffClip( 0, -1, true, jk2::RANK_LT ), "BOTH_FLIP_L" ) &&
