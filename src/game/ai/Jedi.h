@@ -81,7 +81,7 @@ private:
 	bool StartMove( jkx::saberMoveName_t			move,
 					jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	float EnemyDistance( const idEntity &target ) const;
-	bool CanStrike( const idEntity &target ) const;
+	bool CanStrike( idEntity &target ) const;
 	bool HasQuickReactions( ) const;
 	stateResult_t State_Legs_SaberSpin( const stateParms_t &parms );
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );

@@ -1417,3 +1417,9 @@ A controlled ray reached two separately posed actors at fractions 0.1471 and 0.7
 Reproduce with the native saber sweep fixture, then run `tools/tests/saber_lock_restore.py --q4 <retail-q4>` against the staged build. The contact query resolves hit locations from joints on the converted model. Exact correspondence with every retail Ghoul2 surface and continuous interception between two fast-moving blades remain open. The reverse-order diagnostic compares guard decisions on frozen inputs. It does not reverse the entire AI scheduler.
 
 The authored-start medium-style player route completed nine input intervals. Tavion hit the player for 23 damage at 10,368 ms. Two easy civilian-ranked Reborn supplied the timeout control: neither pressed attack and both held frame 22 for 9,504 ms. With offense level one the contest ended in stalemate. With level three it ended in a draw. Reproduce with `tools/tests/saber_lock_timeout.py --q4 <retail-q4>`. The player's button-edge contribution to a lock was reviewed in source. The lock contest and reload fixtures used NPC participants.
+
+### Jedi tactics around another pair's saber lock
+
+Outcast's `Jedi_CombatDistance` requests retreat when a third Jedi is within 64 units of predicted saber reach of a locked enemy. `Jedi_AttackDecide` withholds a new saber attack throughout that lock. JKX now reads the opponent's shared lock state for movement and attack selection, including the decision to chain another cut.
+
+The staged Pit timeout fixture adds a third Reborn after lock entry. The observer acquired the opposing participant, moved away from the pair and started no cut during their 9,504 ms contest. The fixture checks the target, retreat request and attack trace separately.
