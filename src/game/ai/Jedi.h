@@ -25,6 +25,7 @@ public:
 
 	bool CanGuardHeldBlade( ) const;
 	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );
+	void RecordSaberEvent( jk2::saberEventFlag_t event );
 
 protected:
 	void OnDeath( ) override;
@@ -87,6 +88,7 @@ private:
 	stateResult_t State_Legs_SaberSpin( const stateParms_t &parms );
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
 	void AdjustAggression( int change );
+	void ConsumeSaberEvents( );
 	void AdjustSaberStyle( int requested );
 	void UpdateSaberStyle( bool attacking );
 	void RateEnemy( const idEntity *target );

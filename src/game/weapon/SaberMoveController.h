@@ -30,6 +30,7 @@ public:
 	void ClearBladeHistory( );
 
 	static bool IsPaired( idEntity *entity );
+	static bool InKnockaway( idEntity *entity );
 	bool Paired( ) const {
 		return lockPose != jkx::LOCK_NONE;
 	}

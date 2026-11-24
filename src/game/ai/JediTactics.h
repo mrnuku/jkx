@@ -2,6 +2,15 @@
 
 namespace jk2 {
 
+// Outcast wp_saber.h, consumed in Jedi_CombatTimersUpdate.
+enum saberEventFlag_t {
+	SEF_HITENEMY  = 0x01,
+	SEF_HITOBJECT = 0x02,
+	SEF_PARRIED	  = 0x08,
+	SEF_DEFLECTED = 0x10,
+	SEF_BLOCKED	  = 0x20
+};
+
 // Jedi_SaberBlockGo selects the guard from offsets relative to the defender's eyes.
 enum class guardSide_t {
 	TOP,
