@@ -1,8 +1,8 @@
 #pragma once
 
-class jkxProbe : public idAI {
+class jkxImperialProbe : public idAI {
 public:
-	CLASS_PROTOTYPE( jkxProbe );
+	CLASS_PROTOTYPE( jkxImperialProbe );
 
 	void Spawn( );
 	void Think( ) override;

@@ -1,6 +1,6 @@
 #include "../Game_local.h"
 #include "../Projectile.h"
-#include "Probe.h"
+#include "ImperialProbe.h"
 
 // Copyright (C) 2026 DarkMatter Productions
 
@@ -8,10 +8,10 @@
 // Source behavior attribution: Raven Software, Activision and OpenJK contributors.
 
 
-CLASS_DECLARATION( idAI, jkxProbe )
+CLASS_DECLARATION( idAI, jkxImperialProbe )
 END_CLASS
 
-void jkxProbe::Spawn( ) {
+void jkxImperialProbe::Spawn( ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
 		PostEventMS( &EV_Remove, 0 );
@@ -25,11 +25,12 @@ void jkxProbe::Spawn( ) {
 	StartSound( "snd_probe_hover", SND_CHANNEL_BODY, 0, false, NULL );
 }
 
-bool jkxProbe::CheckActions( ) {
+bool jkxImperialProbe::CheckActions( ) {
 	return false;
 }
 
-bool jkxProbe::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
+bool jkxImperialProbe::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction,
+							 int location ) {
 	const bool reacted = idAI::Pain( inflictor, attacker, damage, direction, location );
 	if ( reacted && health > 0 && !aifl.scripted ) {
 		idAnimator *animator  = GetAnimator( );
@@ -43,7 +44,7 @@ bool jkxProbe::Pain( idEntity *inflictor, idEntity *attacker, int damage, const 
 	return reacted;
 }
 
-void jkxProbe::SetFlightClip( const char *clip ) {
+void jkxImperialProbe::SetFlightClip( const char *clip ) {
 	if ( idStr::Cmp( spawnArgs.GetString( "probe_clip" ), clip ) == 0 ) {
 		return;
 	}
@@ -55,7 +56,7 @@ void jkxProbe::SetFlightClip( const char *clip ) {
 	}
 }
 
-void jkxProbe::OnEnemyChange( idEntity *oldEnemy ) {
+void jkxImperialProbe::OnEnemyChange( idEntity *oldEnemy ) {
 	idAI::OnEnemyChange( oldEnemy );
 	if ( GetEnemy( ) != NULL && GetEnemy( ) != oldEnemy ) {
 		StartSound( "snd_probe_anger", SND_CHANNEL_VOICE, 0, false, NULL );
@@ -63,7 +64,7 @@ void jkxProbe::OnEnemyChange( idEntity *oldEnemy ) {
 	}
 }
 
-bool jkxProbe::FireBolt( idActor &target, int skill ) {
+bool jkxImperialProbe::FireBolt( idActor &target, int skill ) {
 	idVec3				muzzle;
 	idMat3				axis;
 	const jointHandle_t joint = GetAnimator( )->GetJointHandle( spawnArgs.GetString( "probe_muzzle_joint" ) );
@@ -84,7 +85,7 @@ bool jkxProbe::FireBolt( idActor &target, int skill ) {
 		return false;
 	}
 	const idDict *definition = gameLocal.FindEntityDefDict( skill == 2 ? "probe_bolt_hard" : "probe_bolt", false );
-	idEntity *entity = NULL;
+	idEntity	 *entity	 = NULL;
 	if ( definition == NULL || !gameLocal.SpawnEntityDef( *definition, &entity ) || entity == NULL ||
 		 !entity->IsType( idProjectile::Type ) ) {
 		if ( entity != NULL ) {
@@ -99,7 +100,7 @@ bool jkxProbe::FireBolt( idActor &target, int skill ) {
 	return true;
 }
 
-void jkxProbe::Think( ) {
+void jkxImperialProbe::Think( ) {
 	idAI::Think( );
 	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || move.moveType != MOVETYPE_FLY ) {
 		return;
@@ -143,7 +144,7 @@ void jkxProbe::Think( ) {
 	}
 }
 
-void jkxProbe::OnDeath( ) {
+void jkxImperialProbe::OnDeath( ) {
 	idAI::OnDeath( );
 	StopSound( SND_CHANNEL_BODY, false );
 	StopSound( SND_CHANNEL_VOICE, false );

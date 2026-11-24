@@ -150,18 +150,18 @@
       "implementation": "src/game/ai/Interrogator.cpp"
     },
     "idJKXProbe": {
-      "new": "jkxProbe",
+      "new": "jkxImperialProbe",
       "source": "src/game/ai/JKXProbe.cpp",
       "base": "idAI",
-      "header": "src/game/ai/Probe.h",
-      "implementation": "src/game/ai/Probe.cpp"
+      "header": "src/game/ai/ImperialProbe.h",
+      "implementation": "src/game/ai/ImperialProbe.cpp"
     },
     "idJKXSaberDuelist": {
-      "new": "jkxSaberDuelist",
+      "new": "jkxJedi",
       "source": "src/game/ai/JKXSaberDuelist.cpp",
       "base": "idAI",
-      "header": "src/game/ai/SaberDuelist.h",
-      "implementation": "src/game/ai/SaberDuelist.cpp"
+      "header": "src/game/ai/Jedi.h",
+      "implementation": "src/game/ai/Jedi.cpp"
     },
     "idJKXSentry": {
       "new": "jkxSentry",
@@ -2014,8 +2014,8 @@
     "idJKXMouseDroid": "jkxMouseDroid",
     "idJKXMouseSpawner": "jkxMouseSpawner",
     "idJKXMovingBeamTarget": "jkxMovingBeamTarget",
-    "idJKXProbe": "jkxProbe",
-    "idJKXSaberDuelist": "jkxSaberDuelist",
+    "idJKXProbe": "jkxImperialProbe",
+    "idJKXSaberDuelist": "jkxJedi",
     "idJKXScore": "jkxScore",
     "idJKXSecurityCamera": "jkxSecurityViewCamera",
     "idJKXSentry": "jkxSentry",

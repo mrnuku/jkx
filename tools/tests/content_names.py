@@ -11,8 +11,8 @@ sys.path.insert(0, str(ROOT / "tools/build"))
 from refresh_content_names import Names, light_identity, numeric_identity, refresh, rewrite_lwo
 
 NAMES = Names({"runtimeNames": {"jkx_luke": "luke"},
-               "sourceSymbols": {"idJKXSaberDuelist": "jkxSaberDuelist"},
-               "classes": {"idJKXSaberDuelist": {"new": "jkxSaberDuelist"}}})
+               "sourceSymbols": {"idJKXSaberDuelist": "jkxJedi"},
+               "classes": {"idJKXSaberDuelist": {"new": "jkxJedi"}}})
 
 
 def padded(value):
@@ -58,7 +58,7 @@ class ContentNamesTest(unittest.TestCase):
             report = refresh(root, NAMES, apply=True)
             self.assertEqual(before, cached.read_bytes())
             self.assertFalse((root / "jkx_luke.def").exists())
-            self.assertIn("jkxSaberDuelist", (root / "luke.def").read_text())
+            self.assertIn("jkxJedi", (root / "luke.def").read_text())
             self.assertEqual(bytes(range(32)), (root / "test.lightgridpack").read_bytes())
             self.assertEqual(1, len(report["unchangedGridPayloads"]))
             self.assertEqual([], refresh(root, NAMES, apply=False)["changes"])
