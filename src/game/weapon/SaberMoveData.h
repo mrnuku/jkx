@@ -1,0 +1,178 @@
+/*
+===========================================================================
+Copyright (C) 1999 - 2005, Id Software, Inc.
+Copyright (C) 2000 - 2013, Raven Software, Inc.
+Copyright (C) 2001 - 2013, Activision, Inc.
+Copyright (C) 2013 - 2015, OpenJK contributors
+
+This file is part of the OpenJK source code.
+
+OpenJK is free software; you can redistribute it and/or modify it
+under the terms of the GNU General Public License version 2 as
+published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program; if not, see <http://www.gnu.org/licenses/>.
+===========================================================================
+*/
+// Adapted from Outcast SP wp_saber.h and bg_panimate.cpp.
+#pragma once
+#include "SaberSweep.h"
+
+namespace jkx {
+enum saberMoveName_t {
+	LS_NONE,
+	LS_READY,
+	LS_DRAW,
+	LS_PUTAWAY,
+	LS_A_TL2BR,
+	LS_A_L2R,
+	LS_A_BL2TR,
+	LS_A_BR2TL,
+	LS_A_R2L,
+	LS_A_TR2BL,
+	LS_A_T2B,
+	LS_A_BACKSTAB,
+	LS_A_BACK,
+	LS_A_BACK_CR,
+	LS_A_LUNGE,
+	LS_A_JUMP_T__B_,
+	LS_A_FLIP_STAB,
+	LS_A_FLIP_SLASH,
+	LS_S_TL2BR,
+	LS_S_L2R,
+	LS_S_BL2TR,
+	LS_S_BR2TL,
+	LS_S_R2L,
+	LS_S_TR2BL,
+	LS_S_T2B,
+	LS_R_TL2BR,
+	LS_R_L2R,
+	LS_R_BL2TR,
+	LS_R_BR2TL,
+	LS_R_R2L,
+	LS_R_TR2BL,
+	LS_R_T2B,
+	LS_T1_BR__R,
+	LS_T1_BR_TR,
+	LS_T1_BR_T_,
+	LS_T1_BR_TL,
+	LS_T1_BR__L,
+	LS_T1_BR_BL,
+	LS_T1__R_BR,
+	LS_T1__R_TR,
+	LS_T1__R_T_,
+	LS_T1__R_TL,
+	LS_T1__R__L,
+	LS_T1__R_BL,
+	LS_T1_TR_BR,
+	LS_T1_TR__R,
+	LS_T1_TR_T_,
+	LS_T1_TR_TL,
+	LS_T1_TR__L,
+	LS_T1_TR_BL,
+	LS_T1_T__BR,
+	LS_T1_T___R,
+	LS_T1_T__TR,
+	LS_T1_T__TL,
+	LS_T1_T___L,
+	LS_T1_T__BL,
+	LS_T1_TL_BR,
+	LS_T1_TL__R,
+	LS_T1_TL_TR,
+	LS_T1_TL_T_,
+	LS_T1_TL__L,
+	LS_T1_TL_BL,
+	LS_T1__L_BR,
+	LS_T1__L__R,
+	LS_T1__L_TR,
+	LS_T1__L_T_,
+	LS_T1__L_TL,
+	LS_T1__L_BL,
+	LS_T1_BL_BR,
+	LS_T1_BL__R,
+	LS_T1_BL_TR,
+	LS_T1_BL_T_,
+	LS_T1_BL_TL,
+	LS_T1_BL__L,
+	LS_B1_BR,
+	LS_B1__R,
+	LS_B1_TR,
+	LS_B1_T_,
+	LS_B1_TL,
+	LS_B1__L,
+	LS_B1_BL,
+	LS_D1_BR,
+	LS_D1__R,
+	LS_D1_TR,
+	LS_D1_T_,
+	LS_D1_TL,
+	LS_D1__L,
+	LS_D1_BL,
+	LS_D1_B_,
+	LS_V1_BR,
+	LS_V1__R,
+	LS_V1_TR,
+	LS_V1_T_,
+	LS_V1_TL,
+	LS_V1__L,
+	LS_V1_BL,
+	LS_V1_B_,
+	LS_H1_T_,
+	LS_H1_TR,
+	LS_H1_TL,
+	LS_H1_BR,
+	LS_H1_B_,
+	LS_H1_BL,
+	LS_K1_T_,
+	LS_K1_TR,
+	LS_K1_TL,
+	LS_K1_BR,
+	LS_K1_BL,
+	LS_PARRY_UP,
+	LS_PARRY_UR,
+	LS_PARRY_UL,
+	LS_PARRY_LR,
+	LS_PARRY_LL,
+	LS_REFLECT_UP,
+	LS_REFLECT_UR,
+	LS_REFLECT_UL,
+	LS_REFLECT_LR,
+	LS_REFLECT_LL,
+	LS_MOVE_MAX
+};
+
+enum saberMoveFlags_t {
+	AFLAG_IDLE,
+	AFLAG_ACTIVE,
+	AFLAG_WAIT,
+	AFLAG_FINISH
+};
+
+enum saberBlocking_t {
+	BLK_NO,
+	BLK_TIGHT,
+	BLK_WIDE
+};
+
+struct saberMoveData_t {
+	const char		*name;
+	const char		*anim;
+	saberQuadrant_t	 startQuad;
+	saberQuadrant_t	 endQuad;
+	saberMoveFlags_t flags;
+	int				 blendTime;
+	saberBlocking_t	 blocking;
+	saberMoveName_t	 chainIdle;
+	saberMoveName_t	 chainAttack;
+	int				 trailLength;
+};
+
+extern const saberMoveData_t saberMoveData[ LS_MOVE_MAX ];
+extern const saberMoveName_t transitionMove[ 8 ][ 8 ];
+}
