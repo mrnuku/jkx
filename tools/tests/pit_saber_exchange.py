@@ -64,6 +64,57 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit):
         clock.unlink(missing_ok=True)
 
 
+def report_attack_playback(trace):
+    recoil_end = {}
+    pending_attack = {}
+    completed_cuts = 0
+    interrupted_cuts = 0
+    unclassified_cuts = 0
+    observed_cut = {}
+    pose_samples = 0
+    idle_samples = 0
+    for line in trace.splitlines():
+        damage = re.match(r"JKX_DUELIST_HIT \S+ \S+ (-?\d+) ", line)
+        if damage and int(damage[1]) <= 0:
+            break
+        clash = re.match(r"JKX_SABER_(?:PARRY|GUARD_BREAK) (\S+) (\S+) ", line)
+        if clash:
+            for actor in clash.groups():
+                observed_cut.pop(actor, None)
+                if actor in pending_attack:
+                    end_time, _ = pending_attack[actor]
+                    pending_attack[actor] = (end_time, True)
+        pose = re.match(r"JKX_FACE (\S+) \d+ [\d.]+ (\S+) ", line)
+        if pose and pose[1] in observed_cut:
+            pose_samples += 1
+            if pose[2] == "idle":
+                idle_samples += 1
+        move = re.match(r"JKX_DUELIST (\S+) (\S+) origin .*? end=(-?\d+) time=(\d+)$", line)
+        if not move:
+            continue
+        actor, clip, end, start = move.groups()
+        observed_cut.pop(actor, None)
+        if actor in pending_attack:
+            end_time, contacted = pending_attack.pop(actor)
+            if int(start) >= end_time:
+                completed_cuts += 1
+            elif contacted:
+                interrupted_cuts += 1
+            else:
+                unclassified_cuts += 1
+                print(f"{actor} replaced an ordinary cut with {clip} {end_time - int(start)} ms early without a logged clash")
+        if int(start) < recoil_end.pop(actor, 0):
+            raise RuntimeError(f"{actor} began {clip} before its attack recoil ended")
+        if re.fullmatch(r"BOTH_B[1-5]_[A-Z_]+", clip):
+            recoil_end[actor] = int(end)
+        if re.fullmatch(r"BOTH_A[1-5]_[A-Z_]+", clip):
+            pending_attack[actor] = (int(end), False)
+            observed_cut[actor] = clip
+    print(f"Ordinary cuts followed by another move: {completed_cuts} reached end, "
+          f"{interrupted_cuts} replaced early after a clash, {unclassified_cuts} unclassified")
+    print(f"Torso samples between cut request and next move or clash: {pose_samples}, idle: {idle_samples}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--openjo", type=Path, required=True)
@@ -273,6 +324,8 @@ def main():
             if actor in last_guard and now - last_guard[actor] < 100:
                 raise RuntimeError(f"{actor} restarted guard after {now - last_guard[actor]} ms")
             last_guard[actor] = now
+    if args.spectator:
+        report_attack_playback(engine_log.read_text(encoding="utf-8", errors="replace"))
     if args.battle:
         if any(f"testMission: name={actor} health=" not in log for actor in ("luke", "tavion")):
             raise RuntimeError("Both duelists must be present for a full battle")
