@@ -83,6 +83,35 @@ static bool CheckParryDelays( ) {
 		   jk2::JediParryDelay( rolls, 1, jk2::RANK_CIVILIAN, false ) == 300 && rolls.count == 3 && rolls.valid;
 }
 
+static bool CheckRangedForce( ) {
+	if ( jk2::JediInPowerRange( 50, false ) || !jk2::JediInPowerRange( 51, false ) ||
+		 jk2::JediInPowerRange( 64, true ) || !jk2::JediInPowerRange( 65, true ) ||
+		 !jk2::JediInPowerRange( 256, false ) || jk2::JediInPowerRange( 257, false ) ) {
+		return false;
+	}
+	IdleDraws declined = { { 0, 100, 5 }, { 101, 101, 51 }, 0, true };
+	if ( jk2::JediRangedOpportunity( declined, 100, 5, false, true ) ||
+		 jk2::JediRangedOpportunity( declined, 201, 5, false, true ) || declined.count != 3 || !declined.valid ) {
+		return false;
+	}
+	IdleDraws opportunity = { { 100, 5, 0 }, { 101, 51, 6 }, 0, true };
+	if ( jk2::JediRangedOpportunity( opportunity, 257, 5, false, false ) ||
+		 jk2::JediRangedOpportunity( opportunity, 64, 5, true, false ) ||
+		 !jk2::JediRangedOpportunity( opportunity, 65, 5, true, false ) || !opportunity.valid ||
+		 opportunity.count != 3 ) {
+		return false;
+	}
+	IdleDraws thrower = { { 0, 1, 6 }, { 11, 7, 8 }, 0, true };
+	if ( jk2::JediGripThrower( thrower, true, false, 2, jk2::RANK_CAPTAIN ) ||
+		 !jk2::JediGripThrower( thrower, true, true, 2, jk2::RANK_CAPTAIN ) || !thrower.valid || thrower.count != 3 ) {
+		return false;
+	}
+	IdleDraws hand = { { 0, 1, 0 }, { 2, 2, 2 }, 0, true };
+	return !jk2::JediChooseHandPower( hand, jk2::RANK_LT_JG ) && hand.count == 0 &&
+		   jk2::JediChooseHandPower( hand, jk2::RANK_ENSIGN ) && !jk2::JediChooseHandPower( hand, jk2::RANK_LT ) &&
+		   hand.valid && hand.count == 2;
+}
+
 static bool CheckSpeedResponse( ) {
 	IdleDraws draws = { { 6, 1, 0 }, { 7, 4, 10 }, 0, true };
 	return !jk2::JediMatchSpeed( draws, 0, jk2::RANK_CAPTAIN, false, true, true, false ) &&
@@ -172,7 +201,7 @@ int main( ) {
 		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
 	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
 							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
-							   CheckSpeedResponse( );
+							   CheckSpeedResponse( ) && CheckRangedForce( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&

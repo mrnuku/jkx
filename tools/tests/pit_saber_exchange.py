@@ -77,6 +77,15 @@ def report_jedi_decisions(trace):
         decision_counts[("hold", "cut", "counter", "press_lock")[int(request)]] += 1
     if decision_counts:
         print("Duel decisions: " + ", ".join(f"{key} {value}" for key, value in sorted(decision_counts.items())))
+    powers = Counter()
+    for actor, rule, power, started, reach in re.findall(
+            r"^DUEL_FORCE t=\d+ actor=(\S+) rule=(\S+) request=(\S+) started=([01]) reach=(-?[\d.]+)", trace, re.M):
+        # The native trace rounds predicted reach to one decimal.
+        if not 50.0 <= float(reach) <= 256.0:
+            raise RuntimeError(f"{actor} chose {rule} at {reach} units, outside the retail mid-range branch")
+        powers[actor, rule, power, "started" if started == "1" else "declined"] += 1
+    for key, count in sorted(powers.items()):
+        print("Force decision:", *key, count)
     requests = Counter((actor, int(time), clip) for time, actor, clip in re.findall(
         r"DUEL_REQUEST t=(\d+) actor=(\S+) .*?clip=(\S+)", trace))
     starts = Counter((actor, int(time), clip) for actor, clip, time in re.findall(
@@ -264,7 +273,8 @@ def main():
     mode.add_argument("--from-spawn", action="store_true",
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
     mode.add_argument("--spectator", action="store_true", help="watch Luke fight Tavion with Kyle untargetable")
-    placements = {"near": (795, -1092), "bridge": (706, -1092), "flank": (810, -1250), "walkway": (751, -1092)}
+    placements = {"near": (795, -1092), "bridge": (706, -1092), "flank": (810, -1250), "walkway": (751, -1092),
+                  "ranged": (825, -1359)}
     mode.add_argument("--battle", choices=placements, help="run a full Pit duel from the selected Luke placement")
     parser.add_argument("--battle-limit", type=int, default=300, help="game seconds before reporting an unfinished fight")
     parser.add_argument("--trial", type=int, choices=(1, 2, 3), help="retain separate evidence for repeated battles")

@@ -73,7 +73,7 @@ private:
 	bool StartPhase( phase_t phase, const char *clip, bool loop = false, bool mobile = false,
 					 jkx::saberMoveName_t			 move  = jkx::LS_NONE,
 					 jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
-	void TryForcePower( );
+	bool TryForcePower( );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );
 	void EndForceChannel( bool playRelease );
@@ -95,7 +95,7 @@ private:
 	void UpdateSaberStyle( bool attacking );
 	void RateEnemy( const idEntity *target );
 	jk2::jediRank_t Rank( ) const;
-	bool TryFootwork( idEntity &target );
+	bool TryFootwork( idEntity &target, bool chosePower );
 	bool CanCounter( jkx::saberMoveName_t move ) const;
 	void TryAttack( jk2::jediAttack_t request );
 	jk2::jediAttack_t AttackRequest( idEntity &target );
