@@ -105,7 +105,7 @@ private:
 							 const idVec3 &tipDelta );
 	bool EvadeApproach( idActor &opponent, bool attacking );
 	void RequestEvasionPush( idActor &opponent );
-	bool JumpWithClearance( int charge, const idVec3 &horizontal, bool chase );
+	bool JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase = true );
 	bool TryJumpChase( bool blockedGoal );
 	jk2::jediAttack_t CombatDecisions( idEntity &opponent );
 	void UpdatePhase( jk2::jediAttack_t request );
