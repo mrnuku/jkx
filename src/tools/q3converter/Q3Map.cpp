@@ -3132,6 +3132,16 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Scalar( angle );
 		out.Text( "\"\n" );
 		out.VectorKey( "origin", origin );
+		float mapHealth = 0.0f;
+		if ( !settings.entities->Scalar( tavion, "health", mapHealth, found ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		if ( found && mapHealth > 0.0f ) {
+			out.Text( "\"map_health\" \"" );
+			out.Integer( int( mapHealth ) );
+			out.Text( "\"\n" );
+		}
 		out.Text( "}\n" );
 	}
 	for ( int i = 0; i < settings.startCount; ++i ) {

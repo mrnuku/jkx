@@ -1,4 +1,5 @@
 #include "../weapon/SaberPresentation.h"
+#include "../weapon/SaberSweep.h"
 #pragma once
 
 class jkxSaberDuelist : public idAI {
@@ -17,6 +18,7 @@ public:
 
 protected:
 	void OnDeath( ) override;
+	void Event_PostSpawn( ) override;
 
 private:
 	enum phase_t {
@@ -27,7 +29,9 @@ private:
 		BUTTERFLY,
 		JUMP_CHASE,
 		FORCE_CAST,
-		SABER_FLIGHT
+		SABER_FLIGHT,
+		GUARD,
+		TRANSITION
 	};
 
 	struct move_t {
@@ -73,8 +77,11 @@ private:
 	bool CanStrike( const idEntity &target ) const;
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
 	void AdjustAggression( int change );
+	void RateEnemy( const idEntity *target );
 	bool TryFootwork( idEntity &target );
 	void TryAttack( );
+	bool ContinueCut( jkx::saberQuadrant_t from, bool parry );
+	void ReadIncomingSwing( );
 	void TryJumpChase( );
 	void UpdatePhase( );
 	void UpdateBlade( );
@@ -88,6 +95,9 @@ private:
 	jkxSaberPresentation		  presentation;
 	idEntityPtr<idAnimatedEntity> hilt;
 	idEntityPtr<idEntity>		  rangedThreat;
+	idEntityPtr<idEntity>		  observedAttacker;
+	idVec3						  observedBase							 = vec3_origin;
+	idVec3						  observedTip							 = vec3_origin;
 	qhandle_t					  forceArcHandle						 = -1;
 	qhandle_t					  thrownHiltHandle						 = -1;
 	phase_t						  phase									 = READY;

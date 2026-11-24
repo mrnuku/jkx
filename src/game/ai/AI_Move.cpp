@@ -18,6 +18,7 @@ further changes to the system possible.
 #include "AI_Manager.h"
 #include "AI_Util.h"
 #include "AAS_Find.h"
+#include "../weapon/SaberBlade.h"
 
 static void ApplyDuelistForceSpeed( const idAI &actor, idVec3 &delta ) {
 	if ( gameLocal.time < actor.spawnArgs.GetInt( "force_speed_until" ) ) {
@@ -1392,6 +1393,16 @@ bool idAI::CombatPointDestination( const idEntity &point, idVec3 &destination ) 
 	return floor.fraction > 0.0f && floor.fraction < 1.0f;
 }
 
+// NPC_FindCombatPoint CP_AVOID_ENEMY rejects both a close destination and a
+// route initially aimed straight at the blade. Other flags can still fail.
+static bool AvoidsEnemySaber( const idVec3 &actor, const idVec3 &goal, const idVec3 &enemy ) {
+	idVec3 enemyDirection = enemy - actor;
+	idVec3 goalDirection  = goal - actor;
+	enemyDirection.Normalize( );
+	goalDirection.Normalize( );
+	return enemyDirection * goalDirection < 0.75f && ( goal - enemy ).LengthSqr( ) >= Square( 256.0f );
+}
+
 bool idAI::EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) {
 	idEntityPtr<idEntity> reference;
 	if ( reference.SetSpawnId( point.spawnArgs.GetInt( "cp_occupant" ) ) ) {
@@ -1412,7 +1423,10 @@ bool idAI::EvaluateCombatPoint( idEntity &point, const idEntity &target, int &co
 		return false;
 	}
 	const idVec3 targetOrigin = target.GetPhysics( )->GetOrigin( );
-	if ( !spawnArgs.GetBool( "cover_nearest" ) && !ReachedPos( destination, MOVE_TO_POSITION, 12.0f ) ) {
+	const bool	 avoidingBlade =
+		jkx::HasActiveSaber( target ) && AvoidsEnemySaber( physicsObj.GetOrigin( ), origin, targetOrigin );
+	if ( !avoidingBlade && !spawnArgs.GetBool( "cover_nearest" ) &&
+		 !ReachedPos( destination, MOVE_TO_POSITION, 12.0f ) ) {
 		// Retail stormtroopers can advance to a clear combat point nearer the enemy.
 		const float moveCloser = 32.0f;
 		if ( DistanceTo( targetOrigin ) - ( destination - targetOrigin ).Length( ) < moveCloser ) {
@@ -1431,6 +1445,8 @@ idEntity *idAI::FindCombatPoint( const idEntity &target, int &cost ) {
 	int		  count		   = 0;
 	idEntity *best		   = NULL;
 	float	  bestDistance = 0.0f;
+	bool	   bestAvoids	= false;
+	const bool saber		= jkx::HasActiveSaber( target );
 	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
 		if ( !entity->spawnArgs.GetBool( "combat_point" ) ) {
 			continue;
@@ -1444,7 +1460,12 @@ idEntity *idAI::FindCombatPoint( const idEntity &target, int &cost ) {
 			continue;
 		}
 		const float distance = ( entity->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
-		if ( best == NULL || candidateCost < cost ||
+		const bool	avoids	 = saber && AvoidsEnemySaber( physicsObj.GetOrigin( ), entity->GetPhysics( )->GetOrigin( ),
+														  target.GetPhysics( )->GetOrigin( ) );
+		if ( bestAvoids && !avoids ) {
+			continue;
+		}
+		if ( best == NULL || ( avoids && !bestAvoids ) || candidateCost < cost ||
 			 ( candidateCost == cost &&
 			   ( distance < bestDistance ||
 				 ( distance == bestDistance && entity->spawnArgs.GetInt( "q3_source_entity" ) <
@@ -1452,6 +1473,7 @@ idEntity *idAI::FindCombatPoint( const idEntity &target, int &cost ) {
 			best		 = entity;
 			cost		 = candidateCost;
 			bestDistance = distance;
+			bestAvoids	 = avoids;
 		}
 	}
 	return best;

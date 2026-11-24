@@ -596,6 +596,42 @@ Sources for these distinctions are `AI_Jedi.cpp` (`Jedi_CombatDistance`, `Jedi_S
 
 Previous Pit captures verify selected attacks, parries, footwork and damage. One strong arm hit for 19 and one win by either side do not measure difficulty parity. Useful comparison evidence is a set of short exchanges with the same starting conditions, inputs and difficulty, summarized by reaction lead time, landed hits per attempted cut, recovery openings and damage by location. Video shows the visible result; synchronized state and blade traces distinguish why it happened.
 
+### November 24 implementation and measured results
+
+The comparison above describes the pre-port revision. The Release Pit spawn fixture
+now measures Tavion at 300/375/450 and Luke at 200/250/300 on easy/medium/hard.
+A map override of 71 yields 71 on all three settings. Duelists rate a newly
+acquired enemy by current health, weapon and separation. They read the incoming
+blade sweep before contact, choose directional guards or evasions, and follow the
+previous cut's quadrant when chaining. The shared clip reader resolves reversed
+transitions even where the source table mixes upper and lower case.
+
+The ranged Force decision now follows the senior Jedi branch of
+`Jedi_CombatDistance`. Against a non-saber opponent the decision gets a second
+chance. Pull and lightning have separate rolls before grip and throw. The
+channel times use the retail grip and ranked lightning ranges. Native cooldown,
+energy and movement still affect how often these choices occur.
+
+`tools/tests/pit_saber_exchange.py` captured five matching input intervals in
+OpenJK2 and JKX on Pit. These are diagnostic encounters with repositioned Kyle.
+They show divergent spacing and attacks. A second five-interval sequence using
+`--from-spawn` kept each game's authored loadout and starting position. JKX
+recorded Tavion guarding, starting a style-five cut, striking and recovering
+on that route. The diagnostic run also recorded her left butterfly. The samples
+cannot establish equality of decision frequencies. The native sweep fixture and staged Pit contact fixture
+passed, with observed damage in both directions. Open items include paired
+locks, per-location accumulated blade penetration, predictive missile defense,
+complete jump and duck decisions, and repeated ordinary duels across difficulty levels.
+
+The retail campaign inventory covers 2,059 NPC spawn entities across 25 maps.
+Its 71 candidate NPC variant names resolve in the installed definitions. Source
+entity IDs match staged map output for 117 of 124 Kejim Post spawners and 56 of
+90 Kejim Base spawners. An ID match establishes export provenance only.
+For ranged actors already using authored combat points, the selection now
+prefers reachable points that avoid the enemy's active saber. The complete
+retail squad dispatcher and specialist actor families still require separate
+behavior checks.
+
 ## Pit and Tavion
 
 While testing Pit re-engagement, Tavion held a clear line of sight to Kyle with her saber phase ready and her torso playing looping idle. The SDK action remained active past the recorded recovery end and prevented both pursuit and new swings. Mobile saber moves now use their own phase end time for the native torso action and start playback through the actor animation API. The SDK still handles action cleanup and interruptions.

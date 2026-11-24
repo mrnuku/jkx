@@ -21,30 +21,38 @@ inline float SaberClampFraction( float value ) {
 }
 
 template<class Vector>
-bool SaberIntercepts( const Vector &start, const Vector &bodyHit, const Vector &guard, const Vector &guardTip,
-					  float tolerance, Vector *crossing = nullptr ) {
+float SaberClosestPoints( const Vector &start, const Vector &bodyHit, const Vector &guard, const Vector &guardTip,
+						  Vector &crossing, Vector &nearest ) {
 	const Vector attack = bodyHit - start;
 	const Vector blade	= guardTip - guard;
 	const Vector offset = start - guard;
 	const float	 a		= attack.LengthSqr( );
 	const float	 b		= attack * blade;
-	const float	 c		= blade.LengthSqr( );
-	if ( c < 0.25f ) {
-		return false;
-	}
+	const float	 c			 = blade.LengthSqr( );
 	const float d			= attack * offset;
 	const float e			= blade * offset;
 	const float determinant = a * c - b * b;
 	float		s = determinant > 0.000001f * a * c ? SaberClampFraction( ( b * e - c * d ) / determinant ) : 0.0f;
-	const float t = SaberClampFraction( ( b * s + e ) / c );
+	const float	 t			 = c > 0.0f ? SaberClampFraction( ( b * s + e ) / c ) : 0.0f;
 	if ( a > 0.0f ) {
 		s = SaberClampFraction( ( b * t - d ) / a );
 	}
-	if ( ( offset + attack * s - blade * t ).LengthSqr( ) > tolerance * tolerance ) {
+	crossing = start + attack * s;
+	nearest	 = guard + blade * t;
+	return s;
+}
+
+template<class Vector>
+bool SaberIntercepts( const Vector &start, const Vector &bodyHit, const Vector &guard, const Vector &guardTip,
+					  float tolerance, Vector *crossing = nullptr ) {
+	Vector point;
+	Vector nearest;
+	SaberClosestPoints( start, bodyHit, guard, guardTip, point, nearest );
+	if ( ( guardTip - guard ).LengthSqr( ) < 0.25f || ( point - nearest ).LengthSqr( ) > tolerance * tolerance ) {
 		return false;
 	}
 	if ( crossing != nullptr ) {
-		*crossing = start + attack * s;
+		*crossing = point;
 	}
 	return true;
 }

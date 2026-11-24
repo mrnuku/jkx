@@ -640,6 +640,13 @@ void jkxWeaponSaber::PresentBlade( ) {
 	}
 }
 
+bool jkxWeaponSaber::ReadAttackingBlade( idVec3 &base, idVec3 &tip ) {
+	trace_t trace;
+	return flight == FLIGHT_HELD &&
+		   ( phase == PHASE_START || phase == PHASE_STRIKE || phase == PHASE_SPECIAL || phase == PHASE_TRANSITION ) &&
+		   TraceBlade( base, tip, trace );
+}
+
 bool jkxWeaponSaber::TraceBlade( idVec3 &base, idVec3 &tip, trace_t &trace ) {
 	idMat3 axis;
 	if ( !ReadBladeSocket( base, axis ) ) {
