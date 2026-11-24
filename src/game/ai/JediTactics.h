@@ -196,6 +196,14 @@ inline bool JediCanUseWall( bool botClip, bool nonBrush, float facing, float for
 	return !botClip && ( nonBrush || facing > 0.7f ) && forwardSpeed < 200.0f;
 }
 
+inline bool JediJumpFloorProbe( float startHeight, float endHeight, float &bottom ) {
+	if ( startHeight - endHeight > 400.0f ) {
+		return false;
+	}
+	bottom = ( endHeight < startHeight ? endHeight : startHeight ) - 128.0f;
+	return true;
+}
+
 inline bool JediWallFlipWindow( int elapsed, int remaining ) {
 	return elapsed > 400 && remaining > 400;
 }

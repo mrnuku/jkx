@@ -1071,6 +1071,61 @@ void jkxJedi::SetDefenseTimers( jk2::jediDefense_t defense ) {
 	}
 }
 
+// Outcast Jedi_CheckJumps checks the floor below the first obstruction on the arc.
+bool jkxJedi::EvasionJumpClear( const idVec3 &launch, const char *&reason ) {
+	if ( spawnArgs.GetBool( "no_acrobatics" ) ) {
+		reason = "no_acrobatics";
+		return false;
+	}
+	if ( launch.x == 0.0f && launch.y == 0.0f ) {
+		reason = "vertical";
+		return true;
+	}
+	idPhysics	*physics  = GetPhysics( );
+	const idVec3 origin	  = physics->GetOrigin( );
+	idVec3		 previous = origin;
+	trace_t		 trace;
+	const int	 solidMask = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
+	for ( int ms = 500; ms <= 4000; ms += 500 ) {
+		const float	 t	   = MS2SEC( ms );
+		const idVec3 point = origin + launch * t + physics->GetGravity( ) * ( 0.5f * t * t );
+		const int	 mask  = point.z < previous.z ? solidMask : solidMask | CONTENTS_MONSTERCLIP;
+		if ( gameLocal.Contents( this, previous, physics->GetClipModel( ), physics->GetAxis( ), mask, this ) ) {
+			reason = "start_solid";
+			return false;
+		}
+		gameLocal.TraceBounds( this, trace, previous, point, physics->GetBounds( ), mask, this );
+		if ( trace.fraction < 1.0f ) {
+			if ( trace.c.contents & CONTENTS_MONSTERCLIP ) {
+				reason = "monsterclip";
+				return false;
+			}
+			break;
+		}
+		previous = point;
+	}
+	idVec3 bottom = trace.endpos;
+	if ( !jk2::JediJumpFloorProbe( origin.z, trace.endpos.z, bottom.z ) ) {
+		reason = "drop";
+		return false;
+	}
+	const idVec3	start	= trace.endpos;
+	const idEntity *support = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+	gameLocal.TraceBounds( this, trace, start, bottom, physics->GetBounds( ), solidMask, this );
+	if ( trace.fraction < 1.0f ) {
+		support = gameLocal.GetTraceEntity( trace );
+	} else if ( !gameLocal.Contents( this, start, physics->GetClipModel( ), physics->GetAxis( ), solidMask, this ) ) {
+		reason = "no_landing";
+		return false;
+	}
+	if ( support != NULL && support->spawnArgs.GetBool( "breakable_glass" ) ) {
+		reason = "breakable_glass";
+		return false;
+	}
+	reason = "landing";
+	return true;
+}
+
 bool jkxJedi::JumpTrajectoryClear( const idVec3 &launch, bool allowOpponent, const char *&reason, float gravityScale ) {
 	idPhysics	*physics  = GetPhysics( );
 	const idVec3 origin	  = physics->GetOrigin( );
@@ -1156,13 +1211,13 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 	}
 
 	idVec3 launch = physics->GetLinearVelocity( ) + horizontal;
-	if ( chase ) {
+	if ( chase || charge == 225 ) {
 		launch.z = charge;
 	} else {
 		launch.z += charge;
 	}
 	const char *reason;
-	const bool	safe = JumpTrajectoryClear( launch, chase, reason );
+	const bool	safe = chase ? JumpTrajectoryClear( launch, true, reason ) : EvasionJumpClear( launch, reason );
 	const char *flip = NULL;
 	if ( safe && charge == 225 && saberMoves.Committed( ) && gameLocal.time - saberMoves.StartTime( ) < 500 &&
 		 ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
