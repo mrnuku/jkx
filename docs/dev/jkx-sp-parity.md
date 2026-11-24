@@ -1429,3 +1429,23 @@ The staged Pit timeout fixture adds a third Reborn after lock entry. The observe
 The native combat-policy fixture checks movement requests on the two sides of the 64-unit lock and 256-unit approach boundaries, low aggression, airborne targets, and a held parry. Pursuit now tests the predicted path before choosing distance or defensive tactics. The native jump executor still checks hull clearance and a supported landing.
 
 The defense pass uses the authored NPC rank for dodge eligibility, parry recalculation and parry holds. The combat-policy fixture separates crewman and fencer eligibility from civilian and ensign. Predicted defenses use separate recalculation and hold deadlines. DUEL_REQUEST and DUEL_REJECT distinguish a requested clip from its existing playback trace.
+The attack fixture checks the priority of a third-party lock, a recently won lock, a counter after a parry or knockaway, and an ordinary cut. It also checks deliberate holds outside reach, during a parry and under a firing restriction. The guard fixture exercises the high, middle and low contact bands, including a horizontal incoming blade at eye height. The shared move controller accepts the parry-counter event only while a parry or knockaway owns the move. Blade interception and damage still come from the contact resolver.
+
+The first bridge investigation found fighters at different elevations with no damaging exchange. A chase now tries forward movement on a short jump and retries a failed route using a hull-tested arc. As in Outcast's Jedi_Jump, changing launch speed changes the arc. JKX requires support at the destination. The opt-in jump trace identifies a pursuit or evasion request and reports clearance separately from saber animation playback.
+
+The archived muted OpenJK2 medium fights ended at map times 33.35, 33.10 and 40.05 seconds on the bridge and 49.85, 50.15 and 47.15 seconds on the walkway. These independent fights establish that the placements are traversable in retail. Their opponents and random draws have diverged by the time the duels finish.
+
+Staged Release qualification, medium difficulty, Pit. Times below are the map timestamps of the lethal contact in seconds. Jump columns count accepted pursuit and evasion requests respectively. The height range is Luke's sampled origin Z minus Tavion's, rounded to world units.
+
+| Placement and trial | Winner | Lethal contact | Height range | Pursuit / evasion jumps | Clip starts | Early cuts |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Bridge 1 | Tavion | 51.71 | -104 to +14 | 7 / 3 | 324 | 2 |
+| Bridge 2 | Luke | 53.65 | -80 to +18 | 7 / 2 | 362 | 8 |
+| Bridge 3 | Tavion | 126.27 | -131 to +3 | 9 / 2 | 864 | 4 |
+| Walkway 1 | Tavion | 19.86 | -35 to +44 | 2 / 4 | 141 | 4 |
+| Walkway 2 | Luke | 19.47 | -13 to +32 | 0 / 0 | 128 | 0 |
+| Walkway 3 | Tavion | 10.58 | 0 to +36 | 1 / 1 | 84 | 1 |
+
+All 1,903 requested clips started. Of the ordinary cuts with an observed successor, 804 finished and 19 ended early on a logged event. No fight reached the timeout. The short walkway bouts did not recreate an 80-unit drop with Tavion below Luke. The controlled Desann and Reborn encounters accounted for 58 and 49 clip starts. The authored-start player input sequence completed nine intervals without a recorded duelist damaging hit.
+
+Decision parity remains partial. The fixtures check isolated retail thresholds and priorities. They do not replay a full retail decision tick with identical random draws, world queries and timers. The aerial, duck, wall-maneuver and Force paths still use native execution, and the clip audit starts when a request reaches animation selection. The traces do not account for every earlier choice to do nothing. The difference between the retail and JKX fight durations remains open.

@@ -1,0 +1,57 @@
+#pragma once
+
+namespace jk2 {
+
+// Jedi_SaberBlockGo selects the guard from offsets relative to the defender's eyes.
+enum class guardSide_t {
+	TOP,
+	UPPER_RIGHT,
+	UPPER_LEFT,
+	LOWER_RIGHT,
+	LOWER_LEFT
+};
+
+inline guardSide_t JediGuardSide( float height, float side, float verticalMotion ) {
+	if ( height >= -5.0f ) {
+		if ( side > 12.0f || ( side > 3.0f && height < 5.0f ) ||
+			 ( verticalMotion > -0.25f && verticalMotion < 0.25f ) ) {
+			return guardSide_t::UPPER_RIGHT;
+		}
+		if ( side < -12.0f || ( side < -3.0f && height < 5.0f ) ) {
+			return guardSide_t::UPPER_LEFT;
+		}
+	} else if ( height > -22.0f ) {
+		if ( side > 8.0f || ( side > 3.0f && height < -11.0f ) ) {
+			return guardSide_t::UPPER_RIGHT;
+		}
+		if ( side < -8.0f || ( side < -3.0f && height < -11.0f ) ) {
+			return guardSide_t::UPPER_LEFT;
+		}
+	} else {
+		return side >= 0.0f ? guardSide_t::LOWER_RIGHT : guardSide_t::LOWER_LEFT;
+	}
+	return guardSide_t::TOP;
+}
+
+// Outcast Jedi_AttackDecide, evaluated after pursuit and defensive intent.
+enum class jediAttack_t {
+	HOLD,
+	CUT,
+	COUNTER,
+	PRESS_LOCK
+};
+
+inline jediAttack_t JediAttackRequest( bool lockedEnemy, bool pressLock, bool canCounter, bool inReach, bool parrying,
+									   bool dontFire ) {
+	if ( lockedEnemy ) {
+		return jediAttack_t::HOLD;
+	}
+	if ( pressLock ) {
+		return jediAttack_t::PRESS_LOCK;
+	}
+	if ( canCounter ) {
+		return jediAttack_t::COUNTER;
+	}
+	return inReach && !parrying && !dontFire ? jediAttack_t::CUT : jediAttack_t::HOLD;
+}
+} // namespace jk2

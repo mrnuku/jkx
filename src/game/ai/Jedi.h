@@ -1,4 +1,5 @@
 #include "../JK2CombatPolicy.h"
+#include "JediTactics.h"
 #include "../weapon/SaberPresentation.h"
 #include "../weapon/SaberMoveController.h"
 #pragma once
@@ -90,12 +91,18 @@ private:
 	void RateEnemy( const idEntity *target );
 	jk2::jediRank_t Rank( ) const;
 	bool TryFootwork( idEntity &target );
-	void TryAttack( );
+	bool CanCounter( jkx::saberMoveName_t move ) const;
+	void TryAttack( jk2::jediAttack_t request );
+	jk2::jediAttack_t AttackRequest( idEntity &target );
 	phase_t CombatPhase( ) const;
 	void ReadIncomingSwing( );
-	bool TryJumpChase( );
-	void CombatDecisions( idEntity &opponent );
-	void UpdatePhase( );
+	bool BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const idVec3 &tip, const idVec3 &baseDelta,
+							 const idVec3 &tipDelta );
+	void EvadeApproach( idActor &opponent, bool attacking );
+	bool JumpWithClearance( int charge, const idVec3 &horizontal, bool chase );
+	bool TryJumpChase( bool blockedGoal );
+	jk2::jediAttack_t CombatDecisions( idEntity &opponent );
+	void UpdatePhase( jk2::jediAttack_t request );
 	void UpdateBlade( );
 	bool ReadBlade( idVec3 &base, trace_t &trace );
 

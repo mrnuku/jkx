@@ -63,6 +63,40 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit):
         clock.unlink(missing_ok=True)
 
 
+def report_jedi_decisions(trace):
+    """Separate AI requests, moves that started, and safety vetoes in the staged game."""
+    requests = Counter((actor, int(time), clip) for time, actor, clip in re.findall(
+        r"DUEL_REQUEST t=(\d+) actor=(\S+) .*?clip=(\S+)", trace))
+    starts = Counter((actor, int(time), clip) for actor, clip, time in re.findall(
+        r"JKX_DUELIST (\S+) (\S+) origin [^\n]*?time=(\d+)", trace))
+    rejected = Counter((actor, int(time), clip) for time, actor, clip in re.findall(
+        r"DUEL_REJECT t=(\d+) actor=(\S+) clip=(\S+)", trace))
+    unaccounted = requests - starts - rejected
+    print(f"AI clip requests: {requests.total()}, started {(requests & starts).total()}, "
+          f"controller rejected {(requests & rejected).total()}, without an outcome {unaccounted.total()}")
+    if unaccounted:
+        raise RuntimeError(f"Missing playback outcome for {next(iter(unaccounted))}")
+    for kind in ("pursuit", "evasion"):
+        decisions = re.findall(rf"DUEL_JUMP t=\d+ actor=\S+ request={kind} charge=\d+ safe=([01])", trace)
+        print(f"{kind.capitalize()} jump clearance: {decisions.count('1')} accepted, {decisions.count('0')} rejected")
+        reasons = Counter(re.findall(rf"DUEL_JUMP t=\d+ actor=\S+ request={kind} charge=\d+ safe=0 reason=(\S+)", trace))
+        for reason, count in sorted(reasons.items()):
+            print(f"  {reason}: {count}")
+    if "DUEL_FINISHED_limit" in trace:
+        hits = re.findall(r"JKX_DUELIST_HIT [^\r\n]+", trace)
+        print(f"Last damaging exchange: {hits[-1] if hits else 'none'}")
+        heights = {}
+        for actor in ("luke", "tavion"):
+            poses = re.findall(rf"testMission: name={actor} health=(-?\d+) .*?origin=\(([^)]+)\)", trace)
+            goals = re.findall(rf"DUEL_STATE t=\d+ actor={actor} .*?goal=([^\r\n]+)", trace)
+            if poses and goals:
+                health, origin = poses[-1]
+                heights[actor] = float(origin.split()[2])
+                print(f"{actor} at timeout: health {health}, origin {origin}, movement goal {goals[-1]}")
+        if len(heights) == 2:
+            print(f"Elevation difference at timeout: {abs(heights['luke'] - heights['tavion']):.2f} units")
+
+
 def report_attack_playback(trace):
     previous_bind = {}
     last_pose = {}
@@ -430,6 +464,7 @@ def main():
         native_trace = engine_log.read_text(encoding="utf-8", errors="replace")
         if args.spectator:
             report_attack_playback(native_trace)
+            report_jedi_decisions(native_trace)
         if args.openjo_trace_module and not args.native_only:
             report_matched_blades(reference_log.read_text(errors="replace"), native_trace)
     if args.battle:
