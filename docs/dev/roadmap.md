@@ -11016,4 +11016,5 @@ animation comparisons are recorded in the [held saber evidence](jkx-sp-parity.md
 JKX-05 held saber execution. Player input and Jedi tactics submit moves to one
 controller. The Pit text fixtures check actual playback on both animation
 channels, the first eligible tick for a chained cut, contact interruptions,
-and save restoration. See the [controller qualification](jkx-sp-parity.md#shared-held-saber-execution).
+and save restoration. The staged contact suite also checks posed body depth,
+reversed guard evaluation, and recovery from paired locks. See the [controller qualification](jkx-sp-parity.md#shared-held-saber-execution).

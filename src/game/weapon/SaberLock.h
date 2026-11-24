@@ -1,0 +1,99 @@
+#pragma once
+
+#include "SaberMoveData.h"
+
+namespace jkx {
+
+// Outcast SP WP_SabersCheckLock2 and PM_SaberLockWinAnim/LoseAnim.
+enum saberLockPose_t {
+	LOCK_NONE,
+	LOCK_BF2,
+	LOCK_BF1,
+	LOCK_CW,
+	LOCK_CCW
+};
+
+enum saberLockResult_t {
+	LOCK_VICTORY,
+	LOCK_DRAW,
+	LOCK_STALEMATE
+};
+
+inline const char *LockClip( saberLockPose_t pose ) {
+	static const char *const names[] = { "", "BOTH_BF2LOCK", "BOTH_BF1LOCK", "BOTH_CWCIRCLELOCK",
+										 "BOTH_CCWCIRCLELOCK" };
+	return names[ pose ];
+}
+
+inline saberLockPose_t LockPair( saberLockPose_t pose ) {
+	switch ( pose ) {
+		case LOCK_BF2:
+			return LOCK_BF1;
+		case LOCK_BF1:
+			return LOCK_BF2;
+		case LOCK_CW:
+			return LOCK_CCW;
+		case LOCK_CCW:
+			return LOCK_CW;
+		default:
+			return LOCK_NONE;
+	}
+}
+
+inline saberLockPose_t LockForCut( saberMoveName_t move, float &fraction ) {
+	fraction = 0.5f;
+	switch ( move ) {
+		case LS_A_T2B:
+			return LOCK_BF2;
+		case LS_A_BR2TL:
+			fraction = 0.85f;
+			return LOCK_CW;
+		case LS_A_BL2TR:
+			fraction = 0.85f;
+			return LOCK_CCW;
+		case LS_A_R2L:
+			fraction = 0.75f;
+			return LOCK_CW;
+		case LS_A_L2R:
+			fraction = 0.75f;
+			return LOCK_CCW;
+		case LS_A_TR2BL:
+			return LOCK_CCW;
+		case LS_A_TL2BR:
+			return LOCK_CW;
+		default:
+			return LOCK_NONE;
+	}
+}
+
+inline int LockStep( saberLockPose_t pose, int strength ) {
+	return pose == LOCK_CCW || pose == LOCK_BF2 ? -strength : strength;
+}
+
+inline const char *LockReleaseClip( saberLockPose_t pose, saberLockResult_t result, bool winner ) {
+	switch ( pose ) {
+		case LOCK_BF2:
+			if ( result == LOCK_DRAW || ( !winner && result == LOCK_VICTORY ) ) {
+				return "BOTH_BF1BREAK";
+			}
+			return winner ? "BOTH_A3_T__B_" : "BOTH_K1_S1_T_";
+		case LOCK_BF1:
+			if ( result == LOCK_DRAW || ( !winner && result == LOCK_VICTORY ) ) {
+				return "BOTH_KNOCKDOWN4";
+			}
+			return winner ? "BOTH_K1_S1_T_" : "BOTH_A3_T__B_";
+		case LOCK_CW:
+			if ( result == LOCK_DRAW || ( !winner && result == LOCK_VICTORY ) ) {
+				return "BOTH_V1_BL_S1";
+			}
+			return winner ? "BOTH_CWCIRCLEBREAK" : "BOTH_CCWCIRCLEBREAK";
+		case LOCK_CCW:
+			if ( result == LOCK_DRAW || ( !winner && result == LOCK_VICTORY ) ) {
+				return "BOTH_V1_BR_S1";
+			}
+			return winner ? "BOTH_CCWCIRCLEBREAK" : "BOTH_CWCIRCLEBREAK";
+		default:
+			return "";
+	}
+}
+}

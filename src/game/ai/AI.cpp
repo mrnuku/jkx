@@ -11,6 +11,7 @@ AI.cpp
 
 #include "../Game_local.h"
 #include "../weapon/SaberSweep.h"
+#include "Jedi.h"
 
 #include "AI.h"
 #include "AI_Manager.h"
@@ -6157,6 +6158,9 @@ bool idAI::ScriptedBegin ( bool endWithIdle, bool allowDormant ) {
 		return false;
 	}
 
+	if ( IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( this )->HeldMoves( ).Paired( ) ) {
+		jkxSaberMoveController::Discontinuity( *this );
+	}
 	spawnArgs.Delete( "navgoal_combat" );
 	spawnArgs.Delete( "navgoal_riding_goal" );
 	spawnArgs.Delete( "navgoal_platform" );

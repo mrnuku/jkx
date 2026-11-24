@@ -66,6 +66,12 @@ void jkxWeaponSaber::CleanupWeapon( ) {
 
 void jkxWeaponSaber::Think( ) {
 	handMountReady = UpdateHandMount( );
+	if ( owner &&
+		 saberMoves.HoldPair( *owner, owner->health <= 0 || gameLocal.inCinematic ||
+										  !owner->spawnArgs.GetBool( "saber_active", "1" ) || wsfl.lowerWeapon ) ) {
+		PresentBlade( );
+		return;
+	}
 	if ( owner != NULL && owner->GetPhysics( )->HasGroundContacts( ) ) {
 		lastGroundTime = gameLocal.time;
 		if ( owner->GetPhysics( )->GetLinearVelocity( ).ToVec2( ).LengthSqr( ) <= Square( 16.0f ) ) {

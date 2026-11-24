@@ -202,7 +202,12 @@ public:
 	void					SetDamageScales( float dealt, float taken ) { damageDealtScale = dealt; damageTakenScale = taken; }
 	virtual float			GetDamageDealtScale( void ) const { return damageDealtScale; }
 	virtual float			GetDamageTakenScale( void ) const { return damageTakenScale; }
-	void					ClearPain( void );
+
+	int GetPainDebounceTime( ) const {
+		return pain_debounce_time;
+	}
+
+	void ClearPain( void );
 	virtual bool			Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 	virtual void			AddDamageEffect( const trace_t &collision, const idVec3 &velocity, const char *damageDefName, idEntity* inflictor );
 

@@ -2,6 +2,7 @@
 
 
 #include "Game_local.h"
+#include "weapon/SaberMoveController.h"
 
 // RAVEN BEGIN
 // bdube: client effects
@@ -6722,6 +6723,7 @@ idEntity::Event_SetWorldOrigin
 ================
 */
 void idEntity::Event_SetWorldOrigin( idVec3 const &org ) {
+	jkxSaberMoveController::Discontinuity( *this );
 	idVec3 neworg = GetLocalCoordinates( org );
 	SetOrigin( neworg );
 }
@@ -6732,6 +6734,7 @@ idEntity::Event_SetOrigin
 ================
 */
 void idEntity::Event_SetOrigin( idVec3 const &org ) {
+	jkxSaberMoveController::Discontinuity( *this );
 	SetOrigin( org );
 }
 

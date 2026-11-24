@@ -11934,7 +11934,10 @@ void idPlayer::Move( void ) {
 	} else if ( health <= 0 ) {
 		physicsObj.SetContents( CONTENTS_CORPSE | CONTENTS_MONSTERCLIP );
 		physicsObj.SetMovementType( PM_DEAD );
- 	} else if ( gameLocal.inCinematic || pfl.objectiveFailed || gameLocal.GetCamera() || privateCameraView || ( influenceActive == INFLUENCE_LEVEL2 ) ) {
+	} else if ( gameLocal.inCinematic || pfl.objectiveFailed || gameLocal.GetCamera( ) || privateCameraView ||
+				( influenceActive == INFLUENCE_LEVEL2 ) ||
+				( weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+				  static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Paired( ) ) ) {
 		physicsObj.SetContents( CONTENTS_BODY | (use_combat_bbox?CONTENTS_SOLID:0) );
 		physicsObj.SetMovementType( PM_FREEZE );
 	} else {
@@ -13831,6 +13834,7 @@ idPlayer::Teleport
 ============
 */
 void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity *destination ) {
+	jkxSaberMoveController::Discontinuity( *this );
 	if ( IsJK2ForceWorld( ) ) {
 		spawnArgs.SetBool( "fall_tracking", false );
 	}
