@@ -13,7 +13,7 @@ entityDef aas_probe {
 
 entityDef probe {
 	"inherit" "probe_media"
-	"spawnclass" "jkxProbe"
+	"spawnclass" "jkxImperialProbe"
 	"flying" "1"
 	// Retail droids do not bank in response to flight velocity.
 	"fly_pitch_max" "0"

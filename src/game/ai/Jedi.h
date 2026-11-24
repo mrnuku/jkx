@@ -2,12 +2,12 @@
 #include "../weapon/SaberSweep.h"
 #pragma once
 
-class jkxSaberDuelist : public idAI {
+class jkxJedi : public idAI {
 public:
-	CLASS_PROTOTYPE( jkxSaberDuelist );
-	CLASS_STATES_PROTOTYPE( jkxSaberDuelist );
+	CLASS_PROTOTYPE( jkxJedi );
+	CLASS_STATES_PROTOTYPE( jkxJedi );
 
-	~jkxSaberDuelist( ) override;
+	~jkxJedi( ) override;
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
@@ -92,7 +92,7 @@ private:
 	bool ReadBlade( idVec3 &base, trace_t &trace );
 
 	struct sweep_t {
-		jkxSaberDuelist &owner;
+		jkxJedi &owner;
 		bool operator( )( const idVec3 &base, const idVec3 &tip ) const;
 	};
 
@@ -100,19 +100,19 @@ private:
 	idEntityPtr<idAnimatedEntity> hilt;
 	idEntityPtr<idEntity>		  rangedThreat;
 	idEntityPtr<idEntity>		  observedAttacker;
-	idVec3						  observedBase							 = vec3_origin;
-	idVec3						  observedTip							 = vec3_origin;
-	qhandle_t					  forceArcHandle						 = -1;
-	qhandle_t					  thrownHiltHandle						 = -1;
-	phase_t						  phase									 = READY;
-	int							  moveIndex								 = 0;
-	int							  attackStyle							 = 5;
-	int							  phaseStart							 = 0;
-	int							  phaseEnd								 = 0;
-	int							  nextAttack							 = 0;
-	bool						  counter								 = false;
-	bool						  hit									 = false;
-	bool						  previousBlade							 = false;
-	idVec3						  oldBase								 = vec3_origin;
-	idVec3						  oldTip								 = vec3_origin;
+	idVec3						  observedBase	   = vec3_origin;
+	idVec3						  observedTip	   = vec3_origin;
+	qhandle_t					  forceArcHandle   = -1;
+	qhandle_t					  thrownHiltHandle = -1;
+	phase_t						  phase			   = READY;
+	int							  moveIndex		   = 0;
+	int							  attackStyle	   = 5;
+	int							  phaseStart	   = 0;
+	int							  phaseEnd		   = 0;
+	int							  nextAttack	   = 0;
+	bool						  counter		   = false;
+	bool						  hit			   = false;
+	bool						  previousBlade	   = false;
+	idVec3						  oldBase		   = vec3_origin;
+	idVec3						  oldTip		   = vec3_origin;
 };

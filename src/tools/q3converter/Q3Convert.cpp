@@ -18794,7 +18794,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 		definition += va( "anim %s models/jk2/%s.md5anim\n", gait.alias, clipStem.c_str( ) );
 	}
 	definition += va( "}\nentityDef %s\n{\n\"inherit\" \"humanoid_death\"\n"
-					  "\"spawnclass\" \"jkxSaberDuelist\"\n\"model\" \"%s_model\"\n"
+					  "\"spawnclass\" \"jkxJedi\"\n\"model\" \"%s_model\"\n"
 					  "\"health\" \"%d\"\n\"team\" \"%d\"\n\"turn_rate\" \"%d\"\n"
 					  "\"saber_style\" \"%d\"\n\"saber_butterfly\" \"%d\"\n"
 					  "\"saber_tint\" \"%s\"\n\"def_saber_damage\" \"damage_%s_saber\"\n",
