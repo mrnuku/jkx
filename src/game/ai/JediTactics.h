@@ -4,19 +4,47 @@
 
 namespace jk2 {
 
-// Ordinary held-blade parry in Outcast Jedi_ReCalcParryTime.
+// Outcast Jedi_ReCalcParryTime uses the executed evasion as well as the actor's rank.
+enum class jediDefense_t {
+	NONE,
+	PARRY,
+	DUCK,
+	DUCK_PARRY,
+	JUMP,
+	JUMP_PARRY,
+	FORCE_JUMP,
+	CARTWHEEL,
+	DODGE
+};
+
 template<class Random>
-inline int JediParryDelay( Random &random, int skill, jediRank_t rank, bool tavion, bool duck = false ) {
+inline int JediParryDelay( Random &random, int skill, jediRank_t rank, bool tavion,
+						   jediDefense_t defense = jediDefense_t::PARRY, int torsoRemaining = 0 ) {
 	if ( skill == 2 || ( skill == 1 && tavion ) ) {
 		return tavion ? 0 : random.RandomInt( 151 );
 	}
+	if ( defense == jediDefense_t::CARTWHEEL || defense == jediDefense_t::DODGE ) {
+		return torsoRemaining;
+	}
 	int delay = skill == 0 ? 200 : 100;
+	const bool parry =
+		defense == jediDefense_t::PARRY || defense == jediDefense_t::DUCK_PARRY || defense == jediDefense_t::JUMP_PARRY;
 	if ( tavion || ( rank >= RANK_LT_JG && random.RandomInt( 3 ) == 0 ) ) {
 		delay /= 2;
-	} else if ( rank < RANK_LT_JG ) {
+	} else if ( rank < RANK_LT_JG && ( rank != RANK_CREWMAN || parry ) ) {
 		delay *= 1 + random.RandomInt( rank == RANK_CIVILIAN ? 3 : 2 );
 	}
-	return delay + ( duck ? 100 : 0 );
+	switch ( defense ) {
+		case jediDefense_t::DUCK:
+		case jediDefense_t::DUCK_PARRY:
+		case jediDefense_t::FORCE_JUMP:
+			return delay + 100;
+		case jediDefense_t::JUMP:
+		case jediDefense_t::JUMP_PARRY:
+			return delay + 50;
+		default:
+			return delay;
+	}
 }
 
 enum class jediEvade_t {
@@ -146,6 +174,14 @@ template<class Random> inline int JediLowJump( Random &random, jediRank_t rank, 
 		return 320;
 	}
 	return 225;
+}
+
+// Jedi_SaberBlockGo rolls Tavion's butterfly before Jedi_CheckFlipEvasions.
+template<class Random> inline const char *JediButterfly( Random &random, bool tavion, int jumpCharge, bool occupied ) {
+	if ( jumpCharge != 225 || !tavion || random.RandomInt( 3 ) != 0 || occupied ) {
+		return nullptr;
+	}
+	return random.RandomInt( 2 ) ? "BOTH_BUTTERFLY_LEFT" : "BOTH_BUTTERFLY_RIGHT";
 }
 
 // Grounded branches of Jedi_SaberBlockGo. The middle band ducks even when dodging sideways.
