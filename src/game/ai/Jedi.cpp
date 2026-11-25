@@ -3620,8 +3620,18 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	if ( gameLocal.time >= spawnArgs.GetInt( "roamTime" ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
 		const jk2::weapon_t weapon = jkxWeaponFire::Equipped( opponent );
-		if ( weapon == jk2::weapon_t::WP_SABER ) {
-			AdjustAggression( opponent.spawnArgs.GetBool( "saber_active", "1" ) ? 1 : 2 );
+		const int			reach		= static_cast<int>( EnemyDistance( opponent ) );
+		const int			attackUntil = opponent.spawnArgs.GetInt( "attackDebounceTime" );
+		const int delta = jk2::JediRoamAggression( weapon, opponent.spawnArgs.GetBool( "saber_active", "1" ), reach,
+												   attackUntil, gameLocal.time );
+		if ( delta ) {
+			AdjustAggression( delta );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf(
+				"JEDI_ROAM t=%d actor=%s opponent=%s weapon=%d reach=%d attackUntil=%d delta=%d aggression=%d\n",
+				gameLocal.time, GetName( ), opponent.GetName( ), int( weapon ), reach, attackUntil, delta,
+				spawnArgs.GetInt( "aggression" ) );
 		}
 	}
 	const int now = gameLocal.time;

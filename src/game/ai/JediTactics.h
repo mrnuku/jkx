@@ -5,6 +5,16 @@
 
 namespace jk2 {
 
+inline int JediRoamAggression( weapon_t weapon, bool saberActive, int reach, int attackUntil, int now ) {
+	if ( weapon == weapon_t::WP_SABER ) {
+		return saberActive ? 1 : 2;
+	}
+	if ( weapon >= weapon_t::WP_BRYAR_PISTOL && weapon <= weapon_t::WP_ROCKET_LAUNCHER ) {
+		return int( attackUntil < now ) + int( reach < 256 );
+	}
+	return 0;
+}
+
 template<class Random> inline bool JediPositionalLunge( Random &random, int style, jediRank_t rank, bool desann ) {
 	return rank >= RANK_LT_JG && ( rank == RANK_LT_JG || random( rank + 1 ) >= RANK_ENSIGN ) &&
 		   ( ( style == 1 && random( 3 ) == 0 ) || ( desann && random( 5 ) == 0 ) );

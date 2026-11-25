@@ -3883,6 +3883,10 @@ idProjectile* idAI::AttackRanged (
 
 	if ( lastProjectile != NULL || ( attack_hitscan && attack_count > 0 ) ) {
 		if ( weaponDefinition != NULL ) {
+			const int debounce = jk2::RangedAttackDebounce( sharedWeapon, alternate, g_skill.GetInteger( ) );
+			if ( debounce ) {
+				spawnArgs.SetInt( "attackDebounceTime", gameLocal.time + debounce );
+			}
 			const float diversity = gameLocal.random.CRandomFloat( );
 			for ( int attachment = 0; attachment < attachments.Num( ); ++attachment ) {
 				idEntity *model = attachments[ attachment ].ent.GetEntity( );
