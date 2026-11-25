@@ -162,7 +162,8 @@ static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const tra
 void jkxJedi::Spawn( ) {
 	// Outcast starts NPCs with SCF_LOOK_FOR_ENEMIES; scripts may clear it later.
 	combat.fl.aware = true;
-	AdjustSaberStyle( 1 );
+	const bool shadowtrooper = idStr::Icmp( spawnArgs.GetString( "npc_class" ), "shadowtrooper" ) == 0;
+	AdjustSaberStyle( shadowtrooper ? 1 + JediRandomInt( 3 ) : 1 );
 	move.fl.allowDirectional = true;
 	idDict args;
 	args.Set( "classname", "duelist_hilt" );
@@ -3060,11 +3061,11 @@ void jkxJedi::UpdateBlade( ) {
 
 void jkxJedi::CombatIdle( idEntity &opponent ) {
 	const int			  now = gameLocal.time;
-	const jk2::jediIdle_t choice =
-		jk2::JediCombatIdle( JediRandomInt, EnemyDistance( opponent ), spawnArgs.GetInt( "aggression" ),
-							 idStr::Icmpn( GetEntityDefName( ), "shadowtrooper", 12 ) == 0, team == TEAM_MARINE,
-							 spawnArgs.GetBool( "saber_active" ), now >= spawnArgs.GetInt( "chatter" ),
-							 now < spawnArgs.GetInt( "parryTime" ), CombatPhase( ) == SABER_FLIGHT );
+	const jk2::jediIdle_t choice = jk2::JediCombatIdle(
+		JediRandomInt, EnemyDistance( opponent ), spawnArgs.GetInt( "aggression" ),
+		idStr::Icmp( spawnArgs.GetString( "npc_class" ), "shadowtrooper" ) == 0, team == TEAM_MARINE,
+		spawnArgs.GetBool( "saber_active" ), now >= spawnArgs.GetInt( "chatter" ),
+		now < spawnArgs.GetInt( "parryTime" ), CombatPhase( ) == SABER_FLIGHT );
 	if ( choice == jk2::jediIdle_t::NONE ) {
 		return;
 	}

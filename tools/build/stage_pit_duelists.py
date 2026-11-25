@@ -40,7 +40,7 @@ def publish(root, actor):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("actors", choices=("luke", "tavion", "reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser"), nargs="+")
+    parser.add_argument("actors", choices=("luke", "tavion", "reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser", "shadowtrooper", "shadowtrooper2"), nargs="+")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh-definitions", action="store_true", help="re-read retail actor settings using existing converted skeletons")
     mode.add_argument("--export", action="store_true", help="generate missing actor bundles from the retail PK3s")
@@ -60,6 +60,9 @@ if __name__ == "__main__":
         (scratch / f"{label}-process.log").unlink(missing_ok=True)
         (scratch / "jkx/logs" / f"{label}.log").unlink(missing_ok=True)
         commands = []
+        shadows = any(actor in ("shadowtrooper", "shadowtrooper2") for actor in args.actors)
+        if shadows and not (scratch / "jkx/def/shadow_voices.def").is_file():
+            commands.extend(("+jkxQ3Convert", "jk2-shadow-voices", str(args.retail.resolve(strict=True))))
         for actor in args.actors:
             commands.extend(("+jkxQ3Convert", "jk2-" + actor, str(args.retail.resolve(strict=True))))
             if args.refresh_definitions:
@@ -69,6 +72,16 @@ if __name__ == "__main__":
         for actor in args.actors:
             if f"jkxQ3Convert: exported {actor} " not in receipt:
                 raise RuntimeError(f"Definition refresh failed for {actor}; see {label}.log")
+    if any(actor in ("shadowtrooper", "shadowtrooper2") for actor in args.actors):
+        source = root / ".tmp/jkx/converter-scratch/jkx"
+        sounds = Path("sound/shadow_voices.sndshd")
+        files = {sounds, Path("def/shadow_voices.def")}
+        samples = re.findall(r"^sound/jk2/npc_voice/shadow[12]/[\w]+\.wav$", (source / sounds).read_text(), re.M)
+        if not samples:
+            raise RuntimeError("Missing Shadowtrooper voice samples")
+        files.update(map(Path, samples))
+        stage(root / ".install/jkx", source.parent / "shadow-voices-stage.json",
+              [(str((source / path).resolve(strict=True)), path.as_posix()) for path in sorted(files)])
     for actor in args.actors:
         if args.refresh_definitions:
             from stage_direct_run_game_module import atomic_copy_if_changed

@@ -15483,9 +15483,9 @@ static bool ExportNpcVoiceCue( assetSet_t &assets, const char *profile, const np
 	return true;
 }
 
-static void ExportJK2NpcVoices( const char *base ) {
-	const idStr definition = "def/npc_voices.def";
-	const idStr sounds	   = "sound/npc_voices.sndshd";
+static void ExportJK2NpcVoices( const char *base, bool shadows ) {
+	const idStr definition = shadows ? "def/shadow_voices.def" : "def/npc_voices.def";
+	const idStr sounds	   = shadows ? "sound/shadow_voices.sndshd" : "sound/npc_voices.sndshd";
 	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
 		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 NPC voice bundle already exists" );
@@ -15529,15 +15529,21 @@ static void ExportJK2NpcVoices( const char *base ) {
 	uint64_t	  output  = 64u * 1024u * 1024u;
 	uint64_t	  work	  = bspSettings_t( ).maximumReferences;
 	bool		  success = true;
-	for ( const char *profile : profiles ) {
-		idStr directories[ NPC_VOICE_SOURCE_COUNT ];
+	const char *const shadowActors[] = { "shadowtrooper", "shadowtrooper2" };
+	const int		  profileCount	 = shadows ? 2 : int( sizeof( profiles ) / sizeof( profiles[ 0 ] ) );
+	for ( int i = 0; i < profileCount; ++i ) {
+		const char *profile = shadows ? shadowActors[ i ] : profiles[ i ];
+		idStr		directories[ NPC_VOICE_SOURCE_COUNT ];
 		if ( !ReadNpcVoiceDirectories( metadata, profile, directories ) ) {
 			common->Warning( "jkxQ3Convert: missing or invalid JK2 NPC profile '%s'", profile );
 			success = false;
 			break;
 		}
+		if ( shadows ) {
+			profile = directories[ NPC_VOICE_REGULAR ].c_str( );
+		}
 		defs += va( "entityDef voice_%s\n{\n", profile );
-		const bool duelist = idStr::Cmp( profile, "tavion" ) == 0 || idStr::Cmp( profile, "luke" ) == 0;
+		const bool duelist = shadows || idStr::Cmp( profile, "tavion" ) == 0 || idStr::Cmp( profile, "luke" ) == 0;
 		if ( duelist ) {
 			defs += "\"combat_chatter\" \"taunt\"\n";
 			defs += "\"debounce_min\" \"5000\"\n\"debounce_max\" \"10000\"\n\"team_debounce\" \"6000\"\n";
@@ -15564,7 +15570,7 @@ static void ExportJK2NpcVoices( const char *base ) {
 		owned.Append( sounds );
 		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
 			common->Printf( "jkxQ3Convert: exported %d native JK2 NPC voice profiles and %d retail samples\n",
-							int( sizeof( profiles ) / sizeof( profiles[ 0 ] ) ), samples );
+							profileCount, samples );
 			return;
 		}
 	}
@@ -18727,6 +18733,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 		common->Warning( "jkxQ3Convert: missing retail NPC definition for %s", actor );
 		return;
 	}
+	const bool		shadowtrooper = idStr::Icmp( npc.GetString( "class" ), "shadowtrooper" ) == 0;
 	const bool		reborn	  = idStr::Icmp( npc.GetString( "class" ), "reborn" ) == 0;
 	const char	   *rank	  = npc.GetString( "rank", "civilian" );
 	const bool		acrobat	  = idStr::Icmp( rank, "crewman" ) == 0;
@@ -18793,14 +18800,15 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 		}
 		definition += va( "anim %s models/jk2/%s.md5anim\n", gait.alias, clipStem.c_str( ) );
 	}
-	definition += va( "}\nentityDef %s\n{\n\"inherit\" \"humanoid_death\"\n"
-					  "\"spawnclass\" \"jkxJedi\"\n\"model\" \"%s_model\"\n"
-					  "\"health\" \"%d\"\n\"team\" \"%d\"\n\"turn_rate\" \"%d\"\n"
-					  "\"saber_style\" \"%d\"\n\"saber_butterfly\" \"%d\"\n"
-					  "\"saber_tint\" \"%s\"\n\"def_saber_damage\" \"damage_%s_saber\"\n",
-					  stem.c_str( ), stem.c_str( ), npc.GetInt( "health" ), luke ? 0 : 1, npc.GetInt( "yawSpeed" ),
-					  luke || boss ? 0 : ( tavion ? 5 : ( desann ? 4 : ( acrobat || forceUser ? 2 : 1 ) ) ),
-					  tavion ? 1 : 0, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
+	definition +=
+		va( "}\nentityDef %s\n{\n\"inherit\" \"humanoid_death\"\n"
+			"\"spawnclass\" \"jkxJedi\"\n\"model\" \"%s_model\"\n"
+			"\"health\" \"%d\"\n\"team\" \"%d\"\n\"turn_rate\" \"%d\"\n"
+			"\"saber_style\" \"%d\"\n\"saber_butterfly\" \"%d\"\n"
+			"\"saber_tint\" \"%s\"\n\"def_saber_damage\" \"damage_%s_saber\"\n",
+			stem.c_str( ), stem.c_str( ), npc.GetInt( "health" ), luke ? 0 : 1, npc.GetInt( "yawSpeed" ),
+			luke || boss || shadowtrooper ? 0 : ( tavion ? 5 : ( desann ? 4 : ( acrobat || forceUser ? 2 : 1 ) ) ),
+			tavion ? 1 : 0, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
 	definition += va( "\"npc_rank\" \"%s\"\n", rank );
 	// NPC_ParseParms initializes evasion to three and ignores out-of-range entries.
 	const int evasion = npc.GetInt( "evasion", "3" );
@@ -18829,7 +18837,13 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 				  "\"attackRange\" \"0 76\"\n\"tactical_rush\" \"1\"\n\"eye_height\" \"54\"\n"
 				  "\"saber_equipped\" \"1\"\n\"snd_swing\" \"saber_swing\"\n"
 				  "\"snd_saber_block\" \"saber_block\"\n\"snd_saber_on\" \"saber_on\"\n";
-	if ( reborn ) {
+	if ( shadowtrooper ) {
+		definition += "\"npc_class\" \"shadowtrooper\"\n\"health_per_skill\" \"0\"\n";
+		definition += "\"force_jump_level\" \"3\"\n\"force_speed_level\" \"3\"\n";
+		definition += "\"force_push_level\" \"3\"\n\"force_pull_level\" \"2\"\n";
+		definition += "\"force_grip_level\" \"2\"\n\"force_lightning_level\" \"1\"\n";
+		definition += "\"force_saber_throw_level\" \"2\"\n\"saber_defense\" \"3\"\n\"saber_offense\" \"3\"\n";
+	} else if ( reborn ) {
 		// Outcast WP_InitForcePowers and Jedi_AdjustSaberAnimLevel distinguish these ranks.
 		definition += "\"health_per_skill\" \"0\"\n";
 		definition += va( "\"force_jump_level\" \"%d\"\n\"force_speed_level\" \"%d\"\n",
@@ -20888,7 +20902,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && idStr::Icmp( args.Argv( 3 ), "--definition-only" ) == 0 ) ) {
 		const char *actors[] = { "luke",		  "tavion",			 "desann",		 "reborn",
-								 "rebornacrobat", "rebornforceuser", "rebornfencer", "rebornboss" };
+								 "rebornacrobat", "rebornforceuser", "rebornfencer", "rebornboss",
+								 "shadowtrooper", "shadowtrooper2" };
 		for ( const char *actor : actors ) {
 			if ( idStr::Icmp( args.Argv( 1 ), va( "jk2-%s", actor ) ) == 0 ) {
 				ExportJK2Duelist( args.Argv( 2 ), actor, args.Argc( ) == 4 );
@@ -20972,8 +20987,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2NpcFootsteps( args.Argv( 2 ) );
 		return;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-npc-voices" ) == 0 ) {
-		ExportJK2NpcVoices( args.Argv( 2 ) );
+	if ( args.Argc( ) == 3 && ( idStr::Icmp( args.Argv( 1 ), "jk2-npc-voices" ) == 0 ||
+								idStr::Icmp( args.Argv( 1 ), "jk2-shadow-voices" ) == 0 ) ) {
+		ExportJK2NpcVoices( args.Argv( 2 ), idStr::Icmp( args.Argv( 1 ), "jk2-shadow-voices" ) == 0 );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-sentry-sounds" ) == 0 ) {
@@ -21469,9 +21485,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-kyle-presentation <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-saber <retail base directory>\n" );
-		common->Printf(
-			"jkxQ3Convert jk2-<duelist> <retail base directory> [--definition-only]\n"
-			"  duelists: luke, tavion, desann, reborn, rebornacrobat, rebornforceuser, rebornfencer, rebornboss\n" );
+		common->Printf( "jkxQ3Convert jk2-<duelist> <retail base directory> [--definition-only]\n"
+						"  duelists: luke, tavion, desann, reborn, rebornacrobat, rebornforceuser, rebornfencer, "
+						"rebornboss, shadowtrooper, shadowtrooper2\n" );
 		common->Printf( "jkxQ3Convert jk2-saber-contacts <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-saber-directions <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-saber-styles <retail base directory>\n" );
@@ -21499,6 +21515,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-force-audio <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-sentry-sounds <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-npc-voices <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-shadow-voices <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-npc-footsteps <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-bacta <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-reticles <retail base directory>\n" );
