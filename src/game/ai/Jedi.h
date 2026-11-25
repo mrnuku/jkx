@@ -36,6 +36,7 @@ protected:
 	void OnDeath( ) override;
 	void Event_PostSpawn( ) override;
 	bool MoveToEnemy( ) override;
+	bool CheckForEnemy( bool useFov, bool force ) override;
 	bool CanMove( ) const override;
 	bool CanTurn( ) const override;
 	bool UpdateRunStatus( ) override;

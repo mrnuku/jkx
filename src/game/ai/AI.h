@@ -887,8 +887,8 @@ public:
 	void					SetLeader						( idEntity *newLeader );
 
 	int						CheckMelee						( bool disableAttack );
-	bool					CheckForEnemy					( bool useFov, bool force = false );
- 	bool					CheckForCloserEnemy				( void );
+	virtual bool CheckForEnemy( bool useFov, bool force = false );
+	bool					CheckForCloserEnemy				( void );
  	bool					CheckForReplaceEnemy			( idEntity* replacement );
 	bool					CheckForTeammateEnemy			( void );
 

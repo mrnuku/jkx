@@ -7,6 +7,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/WeaponFire.h"
 #include "Jedi.h"
+#include "AI_Manager.h"
 #include "../../idlib/math/RandomInteger.h"
 
 // Source behavior reference: Raven Software's Outcast AI_Jedi.cpp and bg_pmove.cpp.
@@ -159,6 +160,8 @@ static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const tra
 }
 
 void jkxJedi::Spawn( ) {
+	// Outcast starts NPCs with SCF_LOOK_FOR_ENEMIES; scripts may clear it later.
+	combat.fl.aware = true;
 	AdjustSaberStyle( 1 );
 	move.fl.allowDirectional = true;
 	idDict args;
@@ -480,6 +483,106 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 		}
 	}
 	return result;
+}
+
+// Jedi_Patrol examines clients in slot order. A nearby enemy can be
+// acquired through an obstruction if both actors share the PVS.
+bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
+	if ( GetEnemy( ) ) {
+		return idAI::CheckForEnemy( useFov, force );
+	}
+	if ( !combat.fl.aware || combat.fl.ignoreEnemies || cinematic || aifl.scripted ||
+		 spawnArgs.FindKey( "ambushMoveType" ) ) {
+		spawnArgs.Delete( "watchingEnemy" );
+		return false;
+	}
+	enemy.checkTime		  = gameLocal.time;
+	idActor		*best	  = NULL;
+	float		 distance = idMath::INFINITY;
+	int			 count	  = spawnArgs.GetInt( "investigateCount" );
+	bool		 acquire  = false;
+	const idVec3 origin	  = physicsObj.GetOrigin( );
+	idList<int>	 slots;
+	for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
+		  actor			 = actor->teamNode.Next( ) ) {
+		slots.Append( actor->entityNumber );
+	}
+	slots.Sort( );
+	const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
+	for ( int i = 0; i < slots.Num( ); ++i ) {
+		idActor *actor = static_cast<idActor *>( gameLocal.FindEntity( slots[ i ] ) );
+		if ( actor->health <= 0 || actor->IsHidden( ) || actor->fl.notarget || !IsAllowedTarget( actor ) ) {
+			continue;
+		}
+		const float range = ( origin - actor->GetPhysics( )->GetOrigin( ) ).LengthSqr( );
+		if ( range >= distance ||
+			 !gameLocal.pvs.InCurrentPVS( pvs, actor->GetPVSAreas( ), actor->GetNumPVSAreas( ) ) ) {
+			continue;
+		}
+		best	 = actor;
+		distance = range;
+		acquire	 = range < Square( 220.0f ) || ( count >= 3 && spawnArgs.GetBool( "saber_active" ) );
+		if ( !acquire ) {
+			idVec3 position;
+			idVec3 direction;
+			bool   thrown = false;
+			if ( actor->IsType( idPlayer::Type ) ) {
+				const rvWeapon *weapon = static_cast<idPlayer *>( actor )->weapon;
+				thrown = weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+						 static_cast<const jkxWeaponSaber *>( weapon )->ReadOutboundThrow( position, direction );
+			} else if ( actor->IsType( jkxJedi::Type ) &&
+						static_cast<jkxJedi *>( actor )->CombatPhase( ) == SABER_FLIGHT &&
+						!actor->spawnArgs.GetBool( "npc_saber_return" ) ) {
+				position  = actor->spawnArgs.GetVector( "npc_saber_position" );
+				direction = actor->spawnArgs.GetVector( "npc_saber_aim" ) - position;
+				thrown	  = direction.Normalize( ) > 0.0f;
+			}
+			if ( thrown ) {
+				idVec3 incoming = origin - position;
+				acquire			= incoming.Normalize( ) < 200.0f && incoming * direction > 0.5f;
+			}
+		}
+		if ( acquire ) {
+			break;
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	spawnArgs.SetBool( "watchingEnemy", best != NULL );
+	const int until = spawnArgs.GetInt( "watchTime", "-1" );
+	if ( !best || ( !acquire && !CanSee( best, false ) ) ) {
+		if ( until <= gameLocal.time ) {
+			LookAtEntity( NULL, 0 );
+		}
+		return false;
+	}
+	if ( acquire || !best->IsType( idPlayer::Type ) ) {
+		if ( SetEnemy( best ) ) {
+			spawnArgs.SetInt( "aggression", 3 );
+			spawnArgs.SetInt( "enemyCheckDebounceTime", gameLocal.time + 3000 + JediRandomInt( 7001 ) );
+			return true;
+		}
+		return false;
+	}
+	if ( until <= gameLocal.time ) {
+		if ( until == -1 ) {
+			spawnArgs.SetInt( "watchTime", gameLocal.time + 3000 + JediRandomInt( 2001 ) );
+			return false;
+		}
+		if ( !count ) {
+			PlayCombatVoice( "battle" );
+		}
+		spawnArgs.SetInt( "investigateCount", ++count );
+		spawnArgs.SetInt( "watchTime", gameLocal.time + 4000 + JediRandomInt( 6001 ) );
+	}
+	if ( distance < Square( 440.0f ) || count >= 2 ) {
+		FaceChaseGoal( *best );
+		if ( distance < Square( 330.0f ) && CombatPhase( ) != SABER_FLIGHT ) {
+			spawnArgs.SetBool( "watchIgnite", true );
+		}
+	} else if ( distance >= Square( 550.0f ) && count != 1 ) {
+		LookAtEntity( best, 1.0f );
+	}
+	return false;
 }
 
 void jkxJedi::RateEnemy( const idEntity *target ) {
@@ -3289,7 +3392,8 @@ void jkxJedi::Think( ) {
 						  move.moveDest.ToString( 1 ),
 						  physicsObj.GetGroundEntity( ) ? physicsObj.GetGroundEntity( )->GetName( ) : "none", health );
 	}
-	if ( !aifl.scripted && enemy == NULL && gameLocal.time >= spawnArgs.GetInt( "roamTime" ) ) {
+	const bool watching = !enemy && spawnArgs.GetBool( "watchingEnemy" );
+	if ( !aifl.scripted && enemy == NULL && !watching && gameLocal.time >= spawnArgs.GetInt( "roamTime" ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
 		AdjustAggression( -1 );
 	}
@@ -3305,16 +3409,18 @@ void jkxJedi::Think( ) {
 										  torso->GetEndTime( ) - gameLocal.time < 2000;
 	const bool gripped = gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
 						 gameLocal.time < spawnArgs.GetInt( "gripRecoveryUntil" );
+	const bool maintain = watching || spawnArgs.GetInt( "aggression", "3" ) >=
+										  ( idStr::Icmp( GetEntityDefName( ), "desann" ) == 0 ? 6 : 4 );
+	const bool idleBlade =
+		( watching && spawnArgs.GetBool( "watchIgnite" ) ) || ( maintain && spawnArgs.GetBool( "saber_active" ) );
+	spawnArgs.Delete( "watchIgnite" );
 	const bool bladeActive =
-		!gripped && ( active ? ( !taunting || finishingGesture || spawnArgs.GetBool( "saber_active" ) )
-							 : ( spawnArgs.GetBool( "saber_active" ) &&
-								 spawnArgs.GetInt( "aggression", "3" ) >=
-									 ( idStr::Icmp( GetEntityDefName( ), "desann" ) == 0 ? 6 : 4 ) ) );
+		!gripped && ( active ? ( !taunting || finishingGesture || spawnArgs.GetBool( "saber_active" ) ) : idleBlade );
 	if ( bladeActive && !spawnArgs.GetBool( "saber_active" ) ) {
 		StartSound( "snd_saber_on", SND_CHANNEL_WEAPON, 0, false, NULL );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_IGNITE t=%d actor=%s reach=%.1f gesture=%d\n", gameLocal.time, GetName( ),
-							  EnemyDistance( *enemy ), int( finishingGesture ) );
+							  enemy ? EnemyDistance( *enemy ) : 0.0f, int( finishingGesture ) );
 		}
 	}
 	if ( !bladeActive && spawnArgs.GetBool( "saber_active" ) ) {
