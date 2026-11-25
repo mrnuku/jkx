@@ -273,6 +273,11 @@ static bool CheckChaseLanding( ) {
 		}
 	}
 
+	if ( !jk2::JediRecentOpponent( 900, 401, true ) || jk2::JediRecentOpponent( 900, 400, true ) ||
+		 jk2::JediRecentOpponent( 900, 899, false ) ) {
+		return false;
+	}
+
 	using Hunt = jk2::jediHunt_t;
 	if ( jk2::JediHuntResult( false, false, true ) != Hunt::RESUME_COMBAT ||
 		 jk2::JediHuntResult( true, true, false ) != Hunt::RESUME_COMBAT ||

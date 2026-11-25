@@ -2794,9 +2794,11 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	if ( !holdingGrip && !spawnArgs.GetBool( "no_enemy_chase" ) &&
 		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ) &&
 		 !ClearWalkToEnemy( *this, opponent, predicted ) ) {
+		const bool recent =
+			jk2::JediRecentOpponent( gameLocal.time, spawnArgs.GetInt( "enemyLastSeenTime" ),
+									 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &opponent ) );
 		const bool seen = CanSeeFrom( GetEyePosition( ), other->GetAbsBounds( ).GetCenter( ), false ) ||
-						  CanSee( &opponent, false ) ||
-						  ( enemy.lastVisibleTime && gameLocal.time - enemy.lastVisibleTime < 500 );
+						  CanSee( &opponent, false ) || recent;
 		if ( seen && opponent.IsType( idActor::Type ) && FaceChaseGoal( static_cast<const idActor &>( opponent ) ) &&
 			 TryJumpChase( other->GetOrigin( ), &opponent ) ) {
 			return jk2::jediAttack_t::HOLD;
@@ -2804,6 +2806,14 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		if ( spawnArgs.GetInt( "aggression", "3" ) > 1 ) {
 			const bool			  navigating = MoveToEnemy( );
 			const jk2::jediHunt_t hunt		 = jk2::JediHuntResult( navigating, move.fl.done, move.fl.blocked );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "DUEL_HUNT t=%d actor=%s result=%d command=%d status=%d seen=%d recent=%d "
+								  "fromArea=%d goalArea=%d\n",
+								  gameLocal.time, GetName( ), int( hunt ), int( move.moveCommand ),
+								  int( move.moveStatus ), int( seen ), int( recent ),
+								  PointReachableAreaNum( GetPhysics( )->GetOrigin( ) ),
+								  PointReachableAreaNum( other->GetOrigin( ) ) );
+			}
 			if ( hunt == jk2::jediHunt_t::FOLLOW_ROUTE ) {
 				return jk2::jediAttack_t::HOLD;
 			}
@@ -2846,6 +2856,9 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		   CombatPhase( ) == TRANSITION || CombatPhase( ) == GUARD || CombatPhase( ) == RECOVER ) ) {
 		TryFootwork( opponent, chosePower );
 	}
+	// Jedi_Combat refreshes the opponent timestamp after CombatDistance, including a failed hunt.
+	spawnArgs.SetInt( "seenDuelEnemy", gameLocal.GetSpawnId( &opponent ) );
+	spawnArgs.SetInt( "enemyLastSeenTime", gameLocal.time );
 	if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP &&
 		 spawnArgs.GetInt( "force_grip_level" ) > 1 ) {
 		TurnToward( spawnArgs.GetAngles( "gripView" ).yaw );

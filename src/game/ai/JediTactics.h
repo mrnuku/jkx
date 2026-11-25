@@ -452,6 +452,10 @@ inline bool JediFacingEnemy( float desiredYaw, float yaw, float desiredPitch, fl
 	return deltaYaw <= 2.0f && desiredPitch - pitch <= 2.0f && pitch - desiredPitch <= 2.0f;
 }
 
+inline bool JediRecentOpponent( int now, int lastSeen, bool sameOpponent ) {
+	return sameOpponent && lastSeen > now - 500;
+}
+
 enum class jediHunt_t {
 	RESUME_COMBAT,
 	FOLLOW_ROUTE,
