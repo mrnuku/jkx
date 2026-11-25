@@ -1967,3 +1967,13 @@ The next held-blade decision depends on the kind of contact. In wp_saber.cpp a w
 ### Retail saber skill on Pit's named duelists
 
 WP_InitForcePowers explicitly gives Luke, Tavion and Desann rank three in both saber offense and defense. The converted NPC declarations omitted both keys; the lock resolver consequently read offense one and defense zero. The player_pit declaration in Tavion's file had separate player values. A definition-only refresh with the rebuilt converter verified both rank-three keys on each of the three named NPC entityDefs.
+
+### NPC knockaway, attacker recoil and a released hilt
+
+On an actual interception after lock selection, an ordinary weak or medium cut against a ready or parrying master can now select the directional LS_K1 knockaway and the attacker's LS_V1 broken parry together. The defender rolls against the current style; Tavion style five is excluded by WP_SaberApplyDamage. A low-defense NPC losing that exchange can release the hilt from its right hand with the directional velocity from PM_VelocityForBlockedMove. The native fixture covers cut power, guard state, style and defense boundaries. Both families of broken parry now feed Jedi aggression and prevent premature hilt retrieval.
+
+With the refreshed master ranks, medium trial one finished through death on the bridge (Luke hit Tavion at 3904 ms) and walkway. The traces accounted for all 208 and 210 AI animation requests respectively. The ordinary near placement with Reborn also ran through death. These ordinary runs did not demonstrate a disarm.
+
+In the increased-health near fixture Luke knocked away Reborn's overhead cut at 40448 ms. Both models bound their reaction on that tick. The hilt left Reborn's hand with velocity (294.34, 475.25, -250) and settled at 41008. His recoil clip ended at 41248, but the fight still reported that move past 54016. UpdatePhase had suppressed all held-move completion during flight. The fix lets the shared controller finish a broken parry while the saber is loose. A subsequent 90-second trial did not produce the prerequisite knockaway. Defender disarm on a broken guard and lock-finisher disarm are separate branches.
+
+The post-fix trial-three increased-health encounter sampled the complete sequence. Luke and Reborn bound their contact clips at 6304 ms; the hilt settled at 6848, Reborn finished recoil and pulled at 7408, and he caught it at 7504. The fixture required the expected reaction on each actor, the recoil deadline and the ordered recovery. It stopped on that observation. Eleven ordinary cuts reached their deadlines and the one early replacement had a recorded cause.

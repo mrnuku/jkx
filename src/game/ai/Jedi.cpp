@@ -1679,7 +1679,7 @@ void jkxJedi::ConsumeSaberEvents( ) {
 	}
 	if ( flags & jk2::SEF_BLOCKED ) {
 		const jkx::saberMoveName_t move	  = saberMoves.Current( );
-		const bool				   broken = move >= jkx::LS_H1_T_ && move <= jkx::LS_H1_BL;
+		const bool				   broken = jkx::InBrokenParry( move );
 		if ( broken ) {
 			AdjustAggression( SaberInFlight( ) ? -5 : -2 );
 		} else if ( JediRandomInt( 3 ) == 0 ) {
@@ -1789,7 +1789,7 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const phase_t			   phase	= CombatPhase( );
 	const jkx::saberMoveName_t moveName = saberMoves.Current( );
 	const bool				   spin		= saberMoves.FullBody( moveName, attackStyle );
-	const bool				   broken	= moveName >= jkx::LS_H1_T_ && moveName <= jkx::LS_H1_BL;
+	const bool				   broken	= jkx::InBrokenParry( moveName );
 	const bool				   busy = jk2::JediSaberBusy( HasQuickReactions( ), saberMoves.EndTime( ) - gameLocal.time,
 														  phase == STRIKE && attackStyle == 3, spin, broken );
 	if ( aifl.scripted || LateralEvasionActive( ) ||
@@ -2688,7 +2688,9 @@ void jkxJedi::UpdatePhase( jk2::jediAttack_t request ) {
 		}
 		return;
 	}
-	if ( LateralEvasionActive( ) || CombatPhase( ) == READY || CombatPhase( ) == FORCE_CAST || SaberInFlight( ) ||
+	// A disarmed Jedi must finish the broken parry before retrieving the hilt.
+	if ( LateralEvasionActive( ) || CombatPhase( ) == READY || CombatPhase( ) == FORCE_CAST ||
+		 ( SaberInFlight( ) && !jkx::InBrokenParry( saberMoves.Current( ) ) ) ||
 		 ( saberMoves.Current( ) == jkx::LS_READY ? gameLocal.time < phaseEnd : saberMoves.Committed( ) ) ) {
 		return;
 	}
@@ -3199,6 +3201,34 @@ static bool SlapsThrownSaber( const idEntity &actor ) {
 		   ( !idStr::Icmp( kind, "luke" ) || !idStr::Icmp( kind, "tavion" ) || !idStr::Icmp( kind, "desann" ) );
 }
 
+// WP_SaberLose releases the held hilt from the hand without starting an attack throw.
+bool jkxJedi::LoseHeldSaber( const idVec3 &velocity ) {
+	if ( SaberInFlight( ) || hilt.GetEntity( ) == NULL || health <= 0 ) {
+		return false;
+	}
+	idVec3				hand;
+	idMat3				axis;
+	const jointHandle_t joint = animator.GetJointHandle( "rhand" );
+	if ( joint == INVALID_JOINT || !GetJointWorldTransform( joint, gameLocal.time, hand, axis ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "force_saber_throw_level", 1 );
+	const idClipModel hull( ( idTraceModel( thrownHiltBounds ) ) );
+	trace_t			  clearance;
+	gameLocal.TracePoint( this, clearance, OutcastActorOrigin( *this ), hand, MASK_SOLID, this );
+	if ( clearance.fraction < 1.0f || gameLocal.Contents( this, hand, &hull, mat3_identity, MASK_SOLID, this ) ) {
+		return false;
+	}
+	saberThrowStart = gameLocal.time;
+	saberMoves.ClearBladeHistory( );
+	DropThrownHilt( hand, velocity );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_HELD_DISARM t=%d actor=%s position=%s velocity=%s\n", gameLocal.time, GetName( ),
+						  hand.ToString( 2 ), velocity.ToString( 2 ) );
+	}
+	return true;
+}
+
 void jkxJedi::DropThrownHilt( const idVec3 &position, const idVec3 &velocity ) {
 	spawnArgs.Delete( "saberBounceCount" );
 	spawnArgs.SetVector( "npc_saber_position", position );
@@ -3239,7 +3269,7 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 		spawnArgs.SetVector( "npc_saber_position", position );
 	}
 	const jkx::saberMoveName_t moveName = saberMoves.Current( );
-	const bool				   broken	= moveName >= jkx::LS_H1_T_ && moveName <= jkx::LS_H1_BL;
+	const bool				   broken	= jkx::InBrokenParry( moveName );
 	if ( broken || health <= 0 ) {
 		return;
 	}
@@ -3339,7 +3369,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 		gameLocal.TracePoint( this, clearance, axisPoint, handPoint, MASK_SOLID, this );
 		const bool startSolid = gameLocal.Contents( this, axisPoint, NULL, mat3_identity, MASK_SOLID, this ) != 0;
 		const jkx::saberMoveName_t moveName = saberMoves.Current( );
-		const bool				   broken	= moveName >= jkx::LS_H1_T_ && moveName <= jkx::LS_H1_BL;
+		const bool				   broken	  = jkx::InBrokenParry( moveName );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_CATCH_CHECK t=%d actor=%s distance=%.2f startSolid=%d fraction=%.4f broken=%d\n",
 							  gameLocal.time, GetName( ), distance, int( startSolid ), clearance.fraction,
