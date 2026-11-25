@@ -32,7 +32,8 @@ bool jkxSaberMoveController::Committed( ) const {
 }
 
 bool jkxSaberMoveController::MayStart( saberMoveName_t move, event_t event ) const {
-	if ( Paired( ) || gameLocal.time < releaseEnd || move <= LS_READY || move >= LS_MOVE_MAX ) {
+	if ( Paired( ) || gameLocal.time < releaseEnd || gameLocal.time < weaponReadyAfterLock || move <= LS_READY ||
+		 move >= LS_MOVE_MAX ) {
 		return false;
 	}
 	if ( !Committed( ) ) {
@@ -101,6 +102,7 @@ void jkxSaberMoveController::Save( idSaveGame *out ) const {
 	out->WriteBool( pressed );
 	out->WriteInt( releaseAnim );
 	out->WriteInt( releaseEnd );
+	out->WriteInt( weaponReadyAfterLock );
 }
 
 void jkxSaberMoveController::Restore( idRestoreGame *in ) {
@@ -127,6 +129,7 @@ void jkxSaberMoveController::Restore( idRestoreGame *in ) {
 	in->ReadBool( pressed );
 	in->ReadInt( releaseAnim );
 	in->ReadInt( releaseEnd );
+	in->ReadInt( weaponReadyAfterLock );
 	if ( saved < LS_NONE || saved >= LS_MOVE_MAX || chainCount < 0 ) {
 		in->Error( "Invalid saved saber move" );
 		return;
@@ -906,7 +909,8 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 		const idVec3 forward = actor.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( actor ).viewAngles.ToForward( )
 															  : actor.viewAxis[ 0 ];
 		if ( !controllers[ i ] || controllers[ i ]->Paired( ) || controllers[ i ]->releaseEnd > gameLocal.time ||
-			 actor.health <= 0 || actor.IsHidden( ) || actor.GetPainDebounceTime( ) > gameLocal.time - 1000 ||
+			 controllers[ i ]->weaponReadyAfterLock > gameLocal.time || actor.health <= 0 || actor.IsHidden( ) ||
+			 actor.GetPainDebounceTime( ) > gameLocal.time - 1000 ||
 			 ( controllers[ i ]->current == LS_A_BACKSTAB && controllers[ i ]->endTime > gameLocal.time + 300 ) ||
 			 !actor.GetAnimator( )->GetAnim( LockClip( poses[ i ] ) ) ||
 			 idMath::Fabs( idMath::AngleNormalize180( forward.ToYaw( ) - ( i ? -direction : direction ).ToYaw( ) ) ) >
@@ -970,7 +974,8 @@ int jkxSaberMoveController::Pressure( idActor &actor ) {
 	return tap ? LockStrength( actor ) : 0;
 }
 
-void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t result, bool winner, bool animate ) {
+void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t result, bool winner, bool animate,
+										 lockFinisher_t finisher ) {
 	const saberLockPose_t pose = lockPose;
 	if ( animate && actor.IsType( jkxJedi::Type ) && result != LOCK_STALEMATE && winner &&
 		 partner.GetEntity( ) != NULL ) {
@@ -993,11 +998,22 @@ void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t resul
 		return;
 	}
 	idAnimator &anim = *actor.GetAnimator( );
-	releaseAnim		 = anim.GetAnim( LockReleaseClip( pose, result, winner ) );
+	const char *clip = winner && pose == LOCK_BF2 && finisher != LOCK_FINISH_NONE
+						   ? "BOTH_D1_TL___"
+						   : LockReleaseClip( pose, result, winner );
+	releaseAnim		 = anim.GetAnim( clip );
 	if ( releaseAnim ) {
 		anim.PlayAnim( ANIMCHANNEL_TORSO, releaseAnim, gameLocal.time, 0 );
 		anim.PlayAnim( ANIMCHANNEL_LEGS, releaseAnim, gameLocal.time, 0 );
 		releaseEnd = anim.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
+		if ( winner && finisher != LOCK_FINISH_NONE && pose == LOCK_BF2 ) {
+			SetMove( LS_D1_TL );
+			startTime = gameLocal.time;
+			endTime	  = releaseEnd;
+		}
+		if ( winner && finisher == LOCK_FINISH_HAND ) {
+			weaponReadyAfterLock = releaseEnd + 500;
+		}
 	}
 	if ( !winner && result != LOCK_STALEMATE ) {
 		actor.SetPainDebounceTime( Max( gameLocal.time, releaseEnd ) + 500 );
@@ -1075,8 +1091,51 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 								  winner ? lockFrame : peer->lockFrame,
 								  won ? ( winner ? actor.GetName( ) : other->GetName( ) ) : "none", strength );
 			}
-			peer->FinishPair( *other, result, !winner, true );
-			FinishPair( actor, result, winner, true );
+			idActor		  &victor	= winner ? actor : *other;
+			idActor		  &loser	= winner ? *other : actor;
+			lockFinisher_t finisher = LOCK_FINISH_NONE;
+			if ( won && loser.IsType( jkxJedi::Type ) ) {
+				const char *type = loser.GetEntityDefName( );
+				const bool	master =
+					!idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) || !idStr::Icmp( type, "tavion" );
+				finisher = LockFinisher( winner ? lockPose : peer->lockPose, victor.spawnArgs.GetInt( "saber_offense" ),
+										 strength, false, master, loser.health, []( int bound ) {
+											 return gameLocal.random.RandomInt( bound );
+										 } );
+			}
+			peer->FinishPair( *other, result, !winner, true, finisher );
+			FinishPair( actor, result, winner, true, finisher );
+			if ( finisher != LOCK_FINISH_NONE ) {
+				jkxJedi		&jedi = static_cast<jkxJedi &>( loser );
+				const idVec3 impulse( 0, 0, 350 );
+				bool		 applied;
+				if ( finisher == LOCK_FINISH_DISARM ) {
+					applied = jedi.LoseHeldSaber( impulse );
+				} else {
+					const char *clip	 = "BOTH_RIGHTHANDCHOPPEDOFF";
+					const idStr previous = jedi.spawnArgs.GetString( "death_anim" );
+					const bool	hadDeath = jedi.spawnArgs.FindKey( "death_anim" ) != NULL;
+					if ( jedi.GetAnimator( )->GetAnim( clip ) ) {
+						jedi.spawnArgs.Set( "death_anim", clip );
+					}
+					jedi.ApplyDamage( &victor, &victor, impulse, jedi.health + 10,
+									  jedi.GetAnimator( )->GetJointHandle( "rhand" ) );
+					if ( hadDeath ) {
+						jedi.spawnArgs.Set( "death_anim", previous );
+					} else {
+						jedi.spawnArgs.Delete( "death_anim" );
+					}
+					applied = jedi.health <= 0;
+				}
+				if ( d_saberBattleLog.GetBool( ) ) {
+					const int	deathAnim = jedi.spawnArgs.GetInt( "death_anim_index" );
+					const char *clipName  = deathAnim > 0 ? jedi.GetAnimator( )->GetAnim( deathAnim )->FullName( ) : "";
+					gameLocal.Printf( "SABER_LOCK_FINISH t=%d victor=%s loser=%s outcome=%s applied=%d hp=%d clip=%s\n",
+									  gameLocal.time, victor.GetName( ), loser.GetName( ),
+									  finisher == LOCK_FINISH_DISARM ? "disarm" : "hand", int( applied ), loser.health,
+									  clipName );
+				}
+			}
 			return true;
 		}
 		peer->ShowFrame( *other );

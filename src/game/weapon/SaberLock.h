@@ -87,6 +87,25 @@ inline bool AdvanceLockFrame( saberLockPose_t pose, int strength, int frames, in
 	return false;
 }
 
+enum lockFinisher_t {
+	LOCK_FINISH_NONE,
+	LOCK_FINISH_HAND,
+	LOCK_FINISH_DISARM
+};
+
+// PM_SaberLockBreak evaluates offense before health and the hand strike before disarm.
+template<class RandomInt>
+lockFinisher_t LockFinisher( saberLockPose_t pose, int offense, int strength, bool player, bool master, int health,
+							 RandomInt draw ) {
+	if ( pose == LOCK_CCW || 1 + draw( 2 ) >= offense || ( player ? health > 25 : master && health > 50 ) ) {
+		return LOCK_FINISH_NONE;
+	}
+	if ( draw( 26 ) < strength && ( !player || health <= 10 ) ) {
+		return LOCK_FINISH_HAND;
+	}
+	return draw( 11 ) < strength ? LOCK_FINISH_DISARM : LOCK_FINISH_NONE;
+}
+
 inline const char *LockReleaseClip( saberLockPose_t pose, saberLockResult_t result, bool winner ) {
 	switch ( pose ) {
 		case LOCK_BF2:

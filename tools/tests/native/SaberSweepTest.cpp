@@ -94,7 +94,50 @@ static bool CheckBodyIntervals( ) {
 		   spans[ 0 ].exit == 10;
 }
 
+static bool CheckLockFinishers( ) {
+	int						  draws	   = 0;
+	const int				  values[] = { 0, 6, 5 };
+	const int				  bounds[] = { 2, 26, 11 };
+	const bool				  player   = true;
+	const bool				  npc	   = false;
+	const bool				  master   = true;
+	const bool				  ordinary = false;
+	const jkx::lockFinisher_t result = jkx::LockFinisher( jkx::LOCK_BF2, 3, 6, npc, ordinary, 100, [ & ]( int bound ) {
+		if ( draws >= 3 || bound != bounds[ draws ] ) {
+			return bound;
+		}
+		return values[ draws++ ];
+	} );
+	return result == jkx::LOCK_FINISH_DISARM && draws == 3 &&
+		   jkx::LockFinisher( jkx::LOCK_CW, 3, 6, npc, master, 50,
+							  []( int ) {
+								  return 0;
+							  } ) == jkx::LOCK_FINISH_HAND &&
+		   jkx::LockFinisher( jkx::LOCK_CW, 3, 6, npc, master, 51,
+							  []( int ) {
+								  return 0;
+							  } ) == jkx::LOCK_FINISH_NONE &&
+		   jkx::LockFinisher( jkx::LOCK_BF1, 3, 6, player, ordinary, 25,
+							  []( int ) {
+								  return 0;
+							  } ) == jkx::LOCK_FINISH_DISARM &&
+		   jkx::LockFinisher( jkx::LOCK_BF1, 3, 6, player, ordinary, 26,
+							  []( int ) {
+								  return 0;
+							  } ) == jkx::LOCK_FINISH_NONE &&
+		   jkx::LockFinisher( jkx::LOCK_CCW, 3, 6, npc, ordinary, 40,
+							  []( int ) {
+								  return 0;
+							  } ) == jkx::LOCK_FINISH_NONE &&
+		   jkx::LockFinisher( jkx::LOCK_BF1, 1, 6, npc, ordinary, 40, []( int ) {
+			   return 0;
+		   } ) == jkx::LOCK_FINISH_NONE;
+}
+
 int main( ) {
+	if ( !CheckLockFinishers( ) ) {
+		return 33;
+	}
 	if ( !jkx::CanKnockAwayCut( jkx::LS_A_T2B, 2, jkx::LS_READY, 2, 3 ) ||
 		 !jkx::CanKnockAwayCut( jkx::LS_A_L2R, 1, jkx::LS_PARRY_LL, 3, 3 ) ||
 		 jkx::CanKnockAwayCut( jkx::LS_A_T2B, 3, jkx::LS_READY, 2, 3 ) ||

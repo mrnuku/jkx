@@ -4397,7 +4397,8 @@ void jkxJedi::Think( ) {
 			SetCombatPointCrouch( false );
 		}
 	}
-	if ( saberMoves.HoldPair( *this, IsHidden( ) || aifl.scripted || !spawnArgs.GetBool( "saber_active" ) ) ) {
+	const bool saberDeactivated = !spawnArgs.GetBool( "saber_active" ) && !spawnArgs.GetBool( "saberReturningUnlit" );
+	if ( saberMoves.HoldPair( *this, IsHidden( ) || aifl.scripted || saberDeactivated ) ) {
 		StopMove( MOVE_STATUS_DONE );
 		UpdateBlade( );
 		return;
