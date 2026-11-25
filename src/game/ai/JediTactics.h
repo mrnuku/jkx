@@ -562,6 +562,21 @@ inline bool JediRecentOpponent( int now, int lastSeen, bool sameOpponent ) {
 	return sameOpponent && lastSeen > now - 500;
 }
 
+// G_CheckForStrongAttackMomentum compares the move with the playing torso
+// animation before testing the strict 750 ms start and return boundaries.
+inline bool StrongAttackMomentum( jkx::saberMoveName_t move, int animStyle, bool matches, int length, int remaining ) {
+	if ( !matches || ( animStyle != 3 && animStyle != 4 ) ) {
+		return false;
+	}
+	if ( move >= jkx::LS_S_TL2BR && move <= jkx::LS_S_T2B ) {
+		return length - remaining > 750;
+	}
+	if ( move >= jkx::LS_R_TL2BR && move <= jkx::LS_R_T2B ) {
+		return remaining > 750;
+	}
+	return true;
+}
+
 inline int JediPainDefenseDelay( bool desann, int rank, int skill ) {
 	const int interval = desann ? 50 : ( rank >= RANK_LT_JG ? 100 : 200 );
 	return ( 3 - skill ) * interval;

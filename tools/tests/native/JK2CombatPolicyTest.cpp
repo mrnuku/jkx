@@ -277,6 +277,15 @@ static bool CheckWeaponNumbers( ) {
 }
 
 static bool CheckParryDelays( ) {
+	if ( jk2::StrongAttackMomentum( jkx::LS_S_T2B, 3, true, 1000, 250 ) ||
+		 !jk2::StrongAttackMomentum( jkx::LS_S_T2B, 3, true, 1000, 249 ) ||
+		 jk2::StrongAttackMomentum( jkx::LS_R_T2B, 4, true, 1000, 750 ) ||
+		 !jk2::StrongAttackMomentum( jkx::LS_R_T2B, 4, true, 1000, 751 ) ||
+		 !jk2::StrongAttackMomentum( jkx::LS_A_T2B, 3, true, 400, 10 ) ||
+		 jk2::StrongAttackMomentum( jkx::LS_A_T2B, 5, true, 400, 10 ) ||
+		 jk2::StrongAttackMomentum( jkx::LS_A_T2B, 3, false, 400, 10 ) ) {
+		return false;
+	}
 	for ( int skill = 0; skill <= 2; ++skill ) {
 		if ( jk2::JediPainDefenseDelay( true, jk2::RANK_CIVILIAN, skill ) != ( 3 - skill ) * 50 ||
 			 jk2::JediPainDefenseDelay( false, jk2::RANK_LT_JG, skill ) != ( 3 - skill ) * 100 ||

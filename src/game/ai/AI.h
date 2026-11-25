@@ -796,6 +796,8 @@ public:
 
 	// damage
 	virtual bool			Pain							( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
+	bool ReactToHit( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location,
+					 bool allowFlinch );
 	virtual void			Killed							( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 	bool					CheckDeathCausesMissionFailure	( void );
 

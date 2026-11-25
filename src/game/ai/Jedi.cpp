@@ -525,6 +525,101 @@ void jkxJedi::AdjustAggression( int change ) {
 					  idMath::ClampInt( minimum, maximum, spawnArgs.GetInt( "aggression", "3" ) + change ) );
 }
 
+// Outcast NPC_ChoosePainAnimation checks the actual lower-body pose independently
+// of what the torso or move controller is playing.
+static bool ProtectedPainLegs( const idAnimBlend &legs, int now ) {
+	const char *clip = legs.AnimFullName( );
+	if ( !idStr::Icmpn( clip, "BOTH_T", 6 ) && clip[ 6 ] >= '1' && clip[ 6 ] <= '5' && clip[ 7 ] == '_' ) {
+		const int style = clip[ 6 ] - '0';
+		for ( int i = jkx::LS_T1_BR__R; i <= jkx::LS_T1_BL__L; ++i ) {
+			const jkx::saberMoveName_t transition = static_cast<jkx::saberMoveName_t>( i );
+			if ( jkxSaberMoveController::FullBody( transition, style ) &&
+				 !idStr::Icmp( clip + 7, jkx::saberMoveData[ i ].anim + 7 ) ) {
+				return true;
+			}
+		}
+	}
+	static const char *const protectedLegs[] = {
+		"BOTH_ROLL_F",
+		"BOTH_ROLL_B",
+		"BOTH_ROLL_L",
+		"BOTH_ROLL_R",
+		"BOTH_ROLL_FR",
+		"BOTH_ROLL_FL",
+		"BOTH_ROLL_BR",
+		"BOTH_ROLL_BL",
+		"BOTH_KNOCKDOWN1",
+		"BOTH_KNOCKDOWN2",
+		"BOTH_KNOCKDOWN3",
+		"BOTH_KNOCKDOWN4",
+		"BOTH_KNOCKDOWN5",
+		"BOTH_FLIP_F",
+		"BOTH_FLIP_B",
+		"BOTH_FLIP_L",
+		"BOTH_FLIP_R",
+		"BOTH_WALL_RUN_RIGHT_FLIP",
+		"BOTH_WALL_RUN_LEFT_FLIP",
+		"BOTH_WALL_FLIP_RIGHT",
+		"BOTH_WALL_FLIP_LEFT",
+		"BOTH_FLIP_BACK1",
+		"BOTH_FLIP_BACK2",
+		"BOTH_FLIP_BACK3",
+		"BOTH_WALL_FLIP_BACK1",
+		"BOTH_WALL_RUN_RIGHT",
+		"BOTH_WALL_RUN_LEFT",
+		"BOTH_WALL_RUN_RIGHT_STOP",
+		"BOTH_WALL_RUN_LEFT_STOP",
+		"BOTH_BUTTERFLY_LEFT",
+		"BOTH_BUTTERFLY_RIGHT",
+		"BOTH_JUMPFLIPSLASHDOWN1",
+		"BOTH_JUMPFLIPSTABDOWN",
+		"BOTH_ATTACK_BACK",
+		"BOTH_CROUCHATTACKBACK1",
+		"BOTH_FJSS_TR_BL",
+		"BOTH_FJSS_TL_BR",
+	};
+	for ( const char *name : protectedLegs ) {
+		if ( !idStr::Icmp( clip, name ) ) {
+			return true;
+		}
+	}
+	if ( legs.GetEndTime( ) > now ) {
+		static const char *const getups[] = {
+			"BOTH_GETUP1",		   "BOTH_GETUP2",		   "BOTH_GETUP3",		   "BOTH_GETUP4",
+			"BOTH_GETUP5",		   "BOTH_GETUP_CROUCH_F1", "BOTH_GETUP_CROUCH_B1", "BOTH_FORCE_GETUP_F1",
+			"BOTH_FORCE_GETUP_F2", "BOTH_FORCE_GETUP_B1",  "BOTH_FORCE_GETUP_B2",  "BOTH_FORCE_GETUP_B3",
+			"BOTH_FORCE_GETUP_B4", "BOTH_FORCE_GETUP_B5",  "BOTH_FORCE_GETUP_B6",
+		};
+		for ( const char *name : getups ) {
+			if ( !idStr::Icmp( clip, name ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool jkxJedi::HasProtectedPainPose( ) {
+	const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	const char		  *clip	 = torso->AnimFullName( );
+	if ( jkx::SpecialAttackClip( clip ) ||
+		 ProtectedPainLegs( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
+		return true;
+	}
+	const jkx::saberMoveName_t move = saberMoves.Current( );
+	if ( idStr::Length( clip ) < 8 || clip[ 7 ] != '_' || ( clip[ 6 ] != '3' && clip[ 6 ] != '4' ) ) {
+		return false;
+	}
+	const int  style	 = clip[ 6 ] - '0';
+	const bool matches	 = jkxSaberMoveController::Clip( move, style ).Icmp( clip ) == 0;
+	const int  remaining = Max( 0, torso->GetEndTime( ) - gameLocal.time );
+	return jk2::StrongAttackMomentum( move, style, matches, torso->Length( ), remaining );
+}
+
+bool jkxJedi::CheckPainActions( ) {
+	return aifl.pain && !HasProtectedPainPose( ) && idAI::CheckPainActions( );
+}
+
 // NPC_Jedi_Pain uses the attacker's equipped weapon, independently of blade extension.
 bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
 	if ( attacker != NULL && jkx::HasEquippedSaber( *attacker ) ) {
@@ -549,7 +644,12 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 		EndForceChannel( true );
 	}
 	spawnArgs.SetInt( "enemyCheckDebounceTime", 0 );
-	const bool result = idAI::Pain( inflictor, attacker, damage, direction, location );
+	const bool protectedPose = HasProtectedPainPose( );
+	const bool result		 = ReactToHit( inflictor, attacker, damage, direction, location, !protectedPose );
+	if ( protectedPose && DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_PAIN_HOLD t=%d actor=%s clip=%s damage=%d\n", gameLocal.time, GetName( ),
+						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), damage );
+	}
 	if ( damage == 0 && health > 0 ) {
 		// Pushed events lie outside both of the script-suppressed speech ranges.
 		const int event = 1 + JediRandomInt( 3 );
@@ -565,7 +665,7 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 							  GetName( ), event, spawnArgs.GetInt( "voice_next" ), int( IsSpeaking( ) ) );
 		}
 	}
-	if ( result ) {
+	if ( aifl.pain ) {
 		// NPC_ChoosePainAnimation restricts saber wielders to these two poses.
 		const char *clip = JediRandomInt( 2 ) == 0 ? "BOTH_PAIN2" : "BOTH_PAIN3";
 		if ( animator.HasAnim( clip ) ) {

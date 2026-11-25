@@ -15,6 +15,8 @@ public:
 	void Restore( idRestoreGame *savefile );
 	void Think( ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
+	bool CheckPainActions( ) override;
+	bool HasProtectedPainPose( );
 	bool TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const idVec3 &contact ) override;
 	bool TrySaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
 							idVec3 &outgoing ) override;
