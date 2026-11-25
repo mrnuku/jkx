@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 import re
 import sys
+import wave
 
 
 def main():
@@ -719,6 +720,16 @@ void killShadow() {
                 not any(goal == "victim" for _, _, _, goal in decisions) or
                 not any(int(until) - int(time) == 10000 for time, _, until, _ in decisions)):
             raise RuntimeError(f"Victory behavior differed: {rows}, first/last decisions {decisions[:1]} {decisions[-1:]}")
+        calls = re.findall(r"^JEDI_VICTORY t=(\d+) actor=victor event=([123]) sound=(\d+) until=(\d+)", log, re.M)
+        if len(calls) != 1:
+            raise RuntimeError(f"Expected one victory call after shutdown: {calls}")
+        tick, variant, duration, until = map(int, calls[0])
+        sample = root / f".install/jkx/sound/jk2/npc_voice/tavion/victory{variant}.wav"
+        with wave.open(str(sample)) as voice:
+            expected = round(1000 * voice.getnframes() / voice.getframerate())
+        if abs(duration - expected) > 1 or until != tick + 3000:
+            raise RuntimeError(f"Victory sample or speech deadline differed: {calls[0]}, expected {expected} ms")
+        print(f"Tavion played {sample.name} at {tick} ms for {duration} ms")
         print(rows, decisions[:1], decisions[-1:])
         return
     if args.cloak:
