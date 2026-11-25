@@ -18,7 +18,7 @@ CONTROLLED_LEDGE_MARKER = 841027
 
 
 @contextmanager
-def wrist_obstruction(profile, enabled):
+def saber_obstruction(profile, enabled):
     if not enabled:
         yield
         return
@@ -37,14 +37,40 @@ void obstructReturn() {
             sys.waitFrame();
         }
     }
+    float joint = caster.getJointHandle("rhand");
+    while (sys.vecLength(caster.getJointPos(joint) - caster.getVectorKey("npc_saber_position")) > 32
+           || caster.getKey("saberDroppedVelocity") != "") {
+        sys.waitFrame();
+    }
     sys.println("WRIST_BLOCK " + caster.getName());
     float until = sys.getTime() + 3.3;
     while (sys.getTime() < until) {
-        $wrist_panel.setOrigin(caster.getOrigin());
+        $wrist_panel.setOrigin(caster.getJointPos(joint));
         sys.waitFrame();
     }
     $wrist_panel.remove();
     sys.println("WRIST_CLEAR");
+}
+
+void obstructHiltReturn() {
+    while (!$desann.getIntKey("npc_saber_return") || $desann.getKey("saberDroppedVelocity") != "") {
+        sys.waitFrame();
+    }
+    vector hilt = $desann.getVectorKey("npc_saber_position");
+    vector hand = $desann.getJointPos($desann.getJointHandle("rhand"));
+    $return_panel.setOrigin((hand + hilt) * 0.5);
+    sys.wait(0.25);
+    $return_panel.remove();
+}
+
+void obstructSettledHilt() {
+    while ($desann.getIntKey("saberSettledTime") <= 0) {
+        sys.waitFrame();
+    }
+    $hilt_panel.setOrigin($desann.getVectorKey("npc_saber_position"));
+    sys.println("HILT_OBSTRUCTED");
+    sys.wait(5.5);
+    $hilt_panel.remove();
 }
 """)
     try:
@@ -957,6 +983,7 @@ def main():
     parser.add_argument("--wrist-wall", action="store_true", help="test a close saber return with the caster wrist obstructed")
     parser.add_argument("--return-wall", action="store_true", help="move a solid behind an outbound saber in the ranged Desann fixture")
     parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
+    parser.add_argument("--hilt-recovery", choices=("clear", "blocked"), help="qualify a boss slapping a thrown saber down in the ranged encounter")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
     parser.add_argument("--reload-throw", action="store_true", help="save and restore Luke's throw during his Grip counter")
     parser.add_argument("--require-force-during-throw", action="store_true",
@@ -995,7 +1022,9 @@ def main():
     args = parser.parse_args()
     if args.landing_voice and not args.actor_landing:
         parser.error("--landing-voice requires --actor-landing")
-    if (args.return_wall or args.wrist_wall) and not (args.native_only and args.battle == "ranged" and args.opponent == "desann" and args.trial == 2):
+    if sum(map(bool, (args.return_wall, args.wrist_wall, args.hilt_recovery))) > 1:
+        parser.error("select one saber collision fixture per run")
+    if (args.return_wall or args.wrist_wall or args.hilt_recovery) and not (args.native_only and args.battle == "ranged" and args.opponent == "desann" and args.trial == 2):
         parser.error("the wall fixtures require the native ranged Desann encounter at trial 2")
     if args.reload_throw:
         if not (args.native_only and args.battle == "walkway" and args.opponent == "tavion"
@@ -1069,6 +1098,8 @@ def main():
         stem += "_" + args.opponent
     if args.wrist_wall:
         stem += "_wrist_wall"
+    if args.hilt_recovery:
+        stem += "_hilt_" + args.hilt_recovery
     if args.return_wall:
         stem += "_return_wall"
     if args.wall_lane:
@@ -1168,12 +1199,14 @@ def main():
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
             if args.wrist_wall:
-                native.extend(['spawn func_static name wrist_panel solid 1 origin "400 -750 -100" mins "-3 -3 -5" maxs "3 3 92"',
+                native.extend(['spawn func_static name wrist_panel solid 1 origin "400 -750 -100" mins "-7 -7 -7" maxs "7 7 7"',
                                'testMission call obstructReturn'])
+            if args.hilt_recovery == "blocked":
+                native.extend(['spawn func_static name hilt_panel solid 1 origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20"',
+                               'testMission call obstructSettledHilt'])
             if args.return_wall:
-                native.extend(['spawn func_static name return_panel solid 1 origin "400 -750 -100" mins "-64 -3 0" maxs "64 3 140"',
-                               'script "sys.wait(0.5); vector d = $luke.getOrigin() - $desann.getOrigin(); '
-                               'vector p = $desann.getOrigin() + d * 0.25; p_z = p_z - 32; $return_panel.setOrigin(p);"'])
+                native.extend(['spawn func_static name return_panel solid 1 origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20"',
+                               'testMission call obstructHiltReturn'])
             if args.npc_lightning or args.npc_grip:
                 native[-1] += (f" force_lightning_level {args.npc_lightning or 0} no_ranged_fire 1"
                                " no_acrobatics 1 no_enemy_chase 1 force_saber_throw_level 0 force_pull_level 0"
@@ -1329,7 +1362,7 @@ def main():
             observation = re.compile(r"^DUEL_GRIP_RECOVERED .*actor=luke .*choked=1")
     if args.require_grip_voice:
         observation = re.compile(r"^JEDI_GRIP_TAUNT .*actor=desann .*sound=[1-9]")
-    with wrist_obstruction(profile, args.wrist_wall), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
+    with saber_obstruction(profile, args.wrist_wall or args.hilt_recovery == "blocked" or args.return_wall), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
                       f"waitMsec 1000\ntestMission player1\ntestMission luke\ntestMission {args.opponent}",
                       re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"), args.battle_limit, observation):
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
@@ -1430,6 +1463,25 @@ def main():
             print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
+            if args.hilt_recovery:
+                drop = re.search(r"^DUEL_HILT_DROP t=(\d+) actor=desann target=luke$", native_trace, re.M)
+                if not drop:
+                    raise RuntimeError("Luke never intercepted Desann's hilt")
+                flight = native_trace[drop.end():]
+                settle = re.search(r"^DUEL_HILT_SETTLE t=(\d+) actor=desann ", flight, re.M)
+                end = re.search(r"^DUEL_(SABER_CATCH|HILT_RECOVER) t=(\d+) actor=desann\b", flight, re.M)
+                if not settle or not end or not int(drop[1]) < int(settle[1]) < int(end[2]):
+                    raise RuntimeError("Hilt did not fall, settle and return in order")
+                flight = flight[:end.start()]
+                pull = re.search(r"^DUEL_HILT_PULL t=(\d+) actor=desann settled=(\d+)$", flight, re.M)
+                if re.search(r"^(?:DUEL_IGNITE|SABER_POSE) t=\d+ actor=desann\b", flight, re.M):
+                    raise RuntimeError("Desann ignited or submitted a held blade before recovery")
+                if args.hilt_recovery == "clear":
+                    if end[1] != "SABER_CATCH" or not pull or pull[2] != settle[1]:
+                        raise RuntimeError("Missing a clear pull followed by wrist catch")
+                elif end[1] != "HILT_RECOVER" or pull or "HILT_OBSTRUCTED" not in flight or not 5000 < int(end[2]) - int(settle[1]) <= 5016:
+                    raise RuntimeError("Obstructed hilt missed its five-second settlement deadline")
+                print(f"Disarmed at {drop[1]}, settled at {settle[1]}, {end[1]} at {end[2]} ms")
             if args.wrist_wall:
                 marked = re.search(r"^WRIST_BLOCK (\w+)$", native_trace, re.M)
                 if not marked or "WRIST_CLEAR" not in native_trace:

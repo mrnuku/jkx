@@ -126,6 +126,8 @@ private:
 	void EndForceChannel( bool playRelease );
 	bool ForceTrace( const idActor &target, float range ) const;
 	void UpdateThrownSaber( );
+	void UpdateDroppedHilt( idVec3 &position, const idVec3 &hand );
+	void PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &position );
 	bool SaberInFlight( ) const;
 	void ClearThrownSaber( );
 	void PresentBlade( const idVec3 &base, const trace_t &solid, float extension = 1.0f );
