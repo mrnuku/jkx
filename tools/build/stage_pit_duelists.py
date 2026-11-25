@@ -38,17 +38,51 @@ def publish(root, actor):
     print(f"{actor}: {len(changed)} changed runtime files")
 
 
+def stage_jedi_voices(root, retail, q4):
+    from convert_kejim_campaign import native_run
+
+    scratch = root / ".tmp/jkx/converter-scratch"
+    source = scratch / "jkx"
+    runtime = root / ".install"
+    definition = Path("def/jedi_voices.def")
+    sounds = Path("sound/jedi_voices.sndshd")
+    if not (source / definition).is_file():
+        if not retail or not q4:
+            raise ValueError("Generating Jedi voices requires --retail and --q4")
+        label = "jedi-voices"
+        (scratch / f"{label}-process.log").unlink(missing_ok=True)
+        native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(strict=True), scratch,
+                   root / ".tmp/jkx/runtime-cache", label,
+                   ["+jkxQ3Convert", "jk2-jedi-voices", str(retail.resolve(strict=True))], 120)
+    samples = re.findall(r"^sound/jk2/npc_voice/[\w]+/[\w]+\.wav$", (source / sounds).read_text(), re.M)
+    profiles = set(re.findall(r"^entityDef voice_(\w+)$", (source / definition).read_text(), re.M))
+    if profiles != {"desann", "reborn1", "reborn2", "reborn3"} or not samples:
+        raise RuntimeError(f"Incomplete Jedi voice bundle: {sorted(profiles)}")
+    files = {definition, sounds, *map(Path, samples)}
+    changed = stage(runtime / "jkx", scratch / "jedi-voices-stage.json",
+                    [(str((source / path).resolve(strict=True)), path.as_posix()) for path in sorted(files)])
+    print(f"Jedi voices: {len(profiles)} profiles, {len(files) - 2} samples, {len(changed)} changed files")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("actors", choices=("luke", "tavion", "reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser", "shadowtrooper", "shadowtrooper2"), nargs="+")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh-definitions", action="store_true", help="re-read retail actor settings using existing converted skeletons")
+    mode.add_argument("--voices-only", action="store_true", help="publish the Desann and Reborn voice bundle only")
     mode.add_argument("--export", action="store_true", help="generate missing actor bundles from the retail PK3s")
     parser.add_argument("--retail", type=Path, help="Outcast GameData/base")
     parser.add_argument("--q4", type=Path, help="Quake 4 installation")
     parser.add_argument("--build-navigation", action="store_true", help="build Pit navigation for the larger Desann hull")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
+    needs_jedi_voices = any(actor == "desann" or actor.startswith("reborn") for actor in args.actors)
+    if args.voices_only and (not needs_jedi_voices or args.build_navigation):
+        parser.error("--voices-only requires a Desann or Reborn actor and excludes navigation")
+    if needs_jedi_voices:
+        stage_jedi_voices(root, args.retail, args.q4)
+    if args.voices_only:
+        raise SystemExit(0)
     if args.refresh_definitions or args.export:
         if not args.q4 or not args.retail:
             parser.error("definition refresh requires --retail and --q4")
