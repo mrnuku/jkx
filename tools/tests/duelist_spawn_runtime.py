@@ -14,6 +14,7 @@ def main():
     ambush.add_argument("--ambush", action="store_true")
     ambush.add_argument("--ambush-pain", action="store_true")
     ambush.add_argument("--ambush-assigned", action="store_true")
+    ambush.add_argument("--ambush-danger", action="store_true")
     ambush.add_argument("--patrol", action="store_true")
     ambush.add_argument("--patrol-watch", action="store_true")
     ambush.add_argument("--patrol-gaze", action="store_true")
@@ -124,6 +125,12 @@ def main():
                     "testMission call reportRelay", "testMission call assignFriendly", "waitMsec 400",
                     "testMission call reportRelay", "testMission call assignHostile", "waitMsec 500",
                     "testMission call reportRelay", "waitMsec 100"]
+    if args.ambush_danger:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "give all",
+                    "testWeaponScope weapon_saber", "waitMsec 1400", "testMission call setupDangerAmbush",
+                    "waitMsec 500", "ai_debugActions test_ambush", "testMission call reportDangerAmbush",
+                    "waitMsec 100", "openq4_testInput 2600 zoom", "waitMsec 3000",
+                    "testMission call reportDangerAmbush", "waitMsec 100"]
     if args.follow_defaults:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupLeaderDefaults", "waitMsec 300",
@@ -218,6 +225,21 @@ void spawnAmbush() {
     sys.setSpawnArg("origin", "800 -1220 96");
     sys.setSpawnArg("spawnflags", "16");
     sys.spawn("reborn");
+}
+void setupDangerAmbush() {
+    $tavion.remove();
+    $player1.setOrigin('610 -1220 -31');
+    $player1.setViewAngles('0 0 0');
+    $player1.setKey("saber_throw", "3");
+    sys.setSpawnArg("name", "test_ambush");
+    sys.setSpawnArg("origin", "1000 -1140 0");
+    sys.setSpawnArg("angle", "270");
+    sys.setSpawnArg("leader", "");
+    sys.setSpawnArg("spawnflags", "16");
+    sys.spawn("luke");
+}
+void reportDangerAmbush() {
+    sys.println("AMBUSH_DANGER waiting=" + $test_ambush.getKey("ambushMoveType") + " player=" + ($test_ambush.getEnemy() == $player1) + " delay=" + $test_ambush.getKey("attackDelay") + " hp=" + $test_ambush.getHealth());
 }
 void moveUnderAmbush() {
     $player1.setOrigin('830 -1220 -31');
@@ -486,6 +508,17 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.ambush_danger:
+        rows = re.findall(r"^AMBUSH_DANGER waiting=(\d*) player=([01]) delay=(\d*) hp=(\d+)", log, re.M)
+        danger = re.search(r"^JEDI_AMBUSH_DANGER t=(\d+) actor=test_ambush owner=player1 event=(\d+) age=(\d+)", log, re.M)
+        drop = re.search(r"^DUEL_REQUEST t=(\d+) actor=test_ambush .*clip=BOTH_CEILING_DROP$", log, re.M)
+        if (len(rows) != 2 or not rows[0][0] or rows[0][1] != "0" or rows[1][0] or not rows[1][2]
+                or rows[0][3] != rows[1][3] or "JKX_PLAYER_SABER_THROW rank=3" not in log
+                or "JKX_DUELIST test_ambush BOTH_CEILING_DROP " not in log or not danger or not drop
+                or danger[1] != drop[1] or int(danger[3]) > 200 or not 500 <= int(rows[1][2]) - int(danger[1]) <= 2500):
+            raise RuntimeError(f"Ambush danger release failed: {rows}")
+        print(rows, danger[0], drop[0])
+        return
     if args.follow_alert_save:
         rows = re.findall(r"^FOLLOW_ALERT acquired=([01]) id=(\d*)", log, re.M)
         shots = re.findall(r"^WEAPON_CUE actor=player1 weapon=weapon_e11", log, re.M)

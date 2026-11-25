@@ -9,7 +9,7 @@
 #include "../weapon/WeaponFire.h"
 #include "Jedi.h"
 #include "AI_Manager.h"
-#include "../../idlib/math/RandomInteger.h"
+#include "../OutcastRandom.h"
 
 // Source behavior reference: Raven Software's Outcast AI_Jedi.cpp and bg_pmove.cpp.
 // Native SDK choreography for Outcast saber duelists.
@@ -32,11 +32,7 @@ END_CLASS_STATES
 
 // Draw from the saved game stream using the integer distribution used by Outcast.
 static int JediRandomInt( int bound ) {
-	unsigned int seed	  = static_cast<unsigned int>( gameLocal.random.GetSeed( ) );
-	const int	 result	  = RavenRandomInteger( seed, bound );
-	const int	 nextSeed = ( seed & 0x80000000u ) ? -1 - static_cast<int>( ~seed ) : static_cast<int>( seed );
-	gameLocal.random.SetSeed( nextSeed );
-	return result;
+	return jk2::RandomInteger( gameLocal.random, bound );
 }
 
 jkxJedi::phase_t jkxJedi::CombatPhase( ) const {
@@ -3027,10 +3023,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 	const idVec3 sweepStart = position;
 	position				= trace.endpos;
 	spawnArgs.SetVector( "npc_saber_position", position );
-	if ( JediRandomInt( 11 ) == 0 ) {
-		jk2::AddAlertEvent( *this, position, 3.0f * jkx::SABER_BLADE_LENGTH, jk2::alertLevel_t::DANGER,
-							jk2::alertType_t::SIGHT );
-	}
+	jk2::ThrownSaberAlert( *this, position, jkx::SABER_BLADE_LENGTH );
 	if ( !returning && ( trace.fraction < 1.0f || distance <= stride + 4.0f ) ) {
 		spawnArgs.SetBool( "npc_saber_return", true );
 		idEntity *enemy = GetEnemy( );
@@ -3684,6 +3677,11 @@ void jkxJedi::Think( ) {
 					idEntity *entity = source.GetEntity( );
 					if ( entity && entity->IsType( idActor::Type ) && static_cast<idActor *>( entity )->team == team ) {
 						target = entity;
+						if ( DebugActions( ) ) {
+							gameLocal.Printf( "JEDI_AMBUSH_DANGER t=%d actor=%s owner=%s event=%d age=%d\n",
+											  gameLocal.time, GetName( ), entity->GetName( ), event->id,
+											  gameLocal.time - event->time );
+						}
 					}
 				}
 			}
