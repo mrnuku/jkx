@@ -9,7 +9,9 @@ import sys
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--ambush", action="store_true")
+    ambush = parser.add_mutually_exclusive_group()
+    ambush.add_argument("--ambush", action="store_true")
+    ambush.add_argument("--ambush-pain", action="store_true")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -24,11 +26,12 @@ def main():
         commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 500",
                          "testMission call spawnDuelists", "waitMsec 200", "testMission call reportHealth",
                          "waitMsec 100"])
-    if args.ambush:
+    if args.ambush or args.ambush_pain:
+        release = "testMission call hurtAmbusher" if args.ambush_pain else "notarget"
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "notarget",
-                    "testMission call spawnAmbush", "waitMsec 400", "testMission call reportAmbush",
+                    "testMission call spawnAmbush", "waitMsec 50", "ai_debugActions test_ambush", "waitMsec 350", "testMission call reportAmbush",
                     "testMission call moveUnderAmbush", "waitMsec 400", "testMission call reportAmbush", "waitMsec 100",
-                    "notarget", "waitMsec 160", "testMission call reportAmbush",
+                    release, "waitMsec 160", "testMission call reportAmbush",
                     "waitMsec 1600", "testMission call reportAmbush", "waitMsec 100"]
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
@@ -42,8 +45,11 @@ def main():
 void moveUnderAmbush() {
     $player1.setOrigin('830 -1220 -31');
 }
+void hurtAmbusher() {
+    sys.radiusDamage($test_ambush.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_saber_1", 0.5);
+}
 void reportAmbush() {
-    sys.println("DUELIST_AMBUSH " + $test_ambush.getOrigin() + " waiting=" + $test_ambush.getKey("ambushMoveType") + " delay=" + $test_ambush.getKey("attackDelay"));
+    sys.println("DUELIST_AMBUSH " + $test_ambush.getOrigin() + " waiting=" + $test_ambush.getKey("ambushMoveType") + " delay=" + $test_ambush.getKey("attackDelay") + " slow=" + $test_ambush.getKey("slowMoFall") + " health=" + $test_ambush.getHealth());
 }
 void spawnDuelists() {
     sys.setSpawnArg("name", "test_luke");
@@ -72,12 +78,20 @@ void reportHealth() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
-    if args.ambush:
-        samples = re.findall(r"^DUELIST_AMBUSH (.*?) waiting=(\d*) delay=(\d*)", log, re.M)
+    if args.ambush or args.ambush_pain:
+        samples = re.findall(r"^DUELIST_AMBUSH (.*?) waiting=(\d*) delay=(\d*) slow=(\d*) health=(\d+)", log, re.M)
         if len(samples) != 4 or not samples[0][1] or samples[1][:2] != samples[0][:2]:
             raise RuntimeError(f"Ceiling position lost or notarget ignored: {samples}")
-        if samples[2][1] or not samples[2][2] or samples[3][0] == samples[1][0]:
+        z = [float(sample[0].split()[2]) for sample in samples]
+        if samples[2][1] or not z[3] < z[2] < z[1]:
             raise RuntimeError(f"Ambusher did not release and descend: {samples}")
+        if args.ambush_pain:
+            if samples[2][2] or samples[2][3] == "1" or int(samples[2][4]) >= int(samples[1][4]):
+                raise RuntimeError(f"Damage failed to release the ambusher with ordinary gravity: {samples}")
+            if not re.search(r"^DUEL_AMBUSH_PAIN actor=test_ambush damage=[1-9]\d* legs=1 torso=1$", log, re.M):
+                raise RuntimeError("Both channels should still be clinging when this damage arrives")
+        elif not samples[2][2] or samples[2][3] != "1":
+            raise RuntimeError(f"Sight release omitted its delay or slow fall: {samples}")
         for clip in ("BOTH_CEILING_CLING", "BOTH_CEILING_DROP"):
             if f"JKX_DUELIST test_ambush {clip} " not in log:
                 raise RuntimeError(f"Missing animation {clip}")

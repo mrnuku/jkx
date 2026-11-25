@@ -60,7 +60,7 @@ private:
 
 	jkxSaberMoveController saberMoves;
 	bool CheckAmbushPlayer( idPlayer &player );
-	void DropFromCeiling( );
+	void ReleaseCeilingHold( );
 
 	enum forcePower_t {
 		FORCE_PUSH,
