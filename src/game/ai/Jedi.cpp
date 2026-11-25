@@ -3220,7 +3220,7 @@ static bool SlapsThrownSaber( const idEntity &actor ) {
 }
 
 // WP_SaberLose releases the held hilt from the hand without starting an attack throw.
-bool jkxJedi::LoseHeldSaber( const idVec3 &velocity ) {
+bool jkxJedi::LoseHeldSaber( const idVec3 &velocity, const char *reason ) {
 	if ( SaberInFlight( ) || hilt.GetEntity( ) == NULL || health <= 0 ) {
 		return false;
 	}
@@ -3241,8 +3241,8 @@ bool jkxJedi::LoseHeldSaber( const idVec3 &velocity ) {
 	saberMoves.ClearBladeHistory( );
 	DropThrownHilt( hand, velocity );
 	if ( DebugActions( ) ) {
-		gameLocal.Printf( "DUEL_HELD_DISARM t=%d actor=%s position=%s velocity=%s\n", gameLocal.time, GetName( ),
-						  hand.ToString( 2 ), velocity.ToString( 2 ) );
+		gameLocal.Printf( "DUEL_HELD_DISARM t=%d actor=%s cause=%s position=%s velocity=%s\n", gameLocal.time,
+						  GetName( ), reason, hand.ToString( 2 ), velocity.ToString( 2 ) );
 	}
 	return true;
 }

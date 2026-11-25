@@ -135,6 +135,25 @@ static bool CheckLockFinishers( ) {
 }
 
 int main( ) {
+	int		   rolls	  = 0;
+	const int  results[]  = { 2, 1, 0 };
+	const bool expected[] = { false, false, false, false, true };
+	for ( int i = 0; i < 5; ++i ) {
+		if ( jkx::BrokenGuardDisarm( jkx::LS_A_T2B, 3, false, jkx::LS_READY, i != 0, i == 1 ? 2 : 1,
+									 [ & ]( int bound ) {
+										 return bound == 3 && rolls < 3 ? results[ rolls++ ] : -1;
+									 } ) != expected[ i ] ) {
+			return 34;
+		}
+	}
+	const vector_t forward	= { 1, 0 };
+	const vector_t right	= { 0, 1 };
+	const vector_t up		= { 0, 0 };
+	const vector_t lateral	= jkx::CutDisarmVelocity( jkx::SABER_L, jkx::SABER_R, forward, right, up );
+	const vector_t vertical = jkx::CutDisarmVelocity( jkx::SABER_T, jkx::SABER_B, forward, up, right );
+	if ( rolls != 3 || lateral.x != 2 || lateral.y != 4 || vertical.x != 2 || vertical.y != -4 ) {
+		return 35;
+	}
 	if ( !CheckLockFinishers( ) ) {
 		return 33;
 	}

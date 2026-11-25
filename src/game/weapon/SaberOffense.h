@@ -34,29 +34,47 @@ inline float SaberContactTolerance( ) {
 	return ( 4.0f + idMath::ClampInt( 0, 3, g_skill.GetInteger( ) ) ) * 2.0f;
 }
 
-// Ordinary strong swings and butterflies overpower a normal parry in
-// WP_SaberApplyDamage's collision resolution. Read the attacker's current
-// animation; Tavion uses style 5 but her ordinary swings have medium power.
+inline bool SpecialAttackClip( const char *name ) {
+	const char *specialMoves[] = { "BOTH_A2_STABBACK1",		  "BOTH_ATTACK_BACK",	  "BOTH_CROUCHATTACKBACK1",
+								   "BOTH_BUTTERFLY_LEFT",	  "BOTH_BUTTERFLY_RIGHT", "BOTH_FJSS_TR_BL",
+								   "BOTH_FJSS_TL_BR",		  "BOTH_LUNGE2_B__T_",	  "BOTH_FORCELEAP2_T__B_",
+								   "BOTH_JUMPFLIPSLASHDOWN1", "BOTH_JUMPFLIPSTABDOWN" };
+	for ( const char *clip : specialMoves ) {
+		if ( !idStr::Icmp( name, clip ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// PM_PowerLevelForSaberAnim reads the playing torso clip. WP_SaberDamageTrace
+// lowers a special strike against the three master classes before resolving contact.
 inline bool BreaksOrdinaryGuard( idActor &attacker, const idActor &defender ) {
 	const idAnimBlend *pose = attacker.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
 	if ( pose == NULL || pose->AnimNum( ) == 0 || pose->IsDone( gameLocal.time ) ) {
 		return false;
 	}
-	const char *name		  = pose->AnimName( );
-	const char *strongMoves[] = { "BOTH_A3_", "BOTH_T3_", "BOTH_S3_", "BOTH_R3_", "BOTH_B3_", "BOTH_D3_" };
+	const char *name		  = pose->AnimFullName( );
+	const char *strongMoves[] = { "BOTH_A3_", "BOTH_T3_", "BOTH_S3_", "BOTH_R3_", "BOTH_B3_", "BOTH_D3_",
+								  "BOTH_A4_", "BOTH_T4_", "BOTH_S4_", "BOTH_R4_", "BOTH_B4_", "BOTH_D4_" };
 	for ( const char *prefix : strongMoves ) {
 		if ( idStr::Icmpn( name, prefix, 8 ) == 0 ) {
 			return true;
 		}
 	}
-	// Outcast lowers special attack power against its master NPCs.
-	if ( defender.IsType( idAI::Type ) && defender.spawnArgs.GetBool( "saber_equipped" ) ) {
-		const int style = defender.spawnArgs.GetInt( "saber_style", "-1" );
-		if ( style == 0 || style == 4 || style == 5 ) {
-			return false;
-		}
+	const bool speed =
+		attacker.IsType( idPlayer::Type ) && attacker.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
+	const char *type = defender.GetEntityDefName( );
+	const bool	master =
+		defender.IsType( idAI::Type ) &&
+		( !idStr::Icmp( type, "desann" ) || !idStr::Icmp( type, "tavion" ) || !idStr::Icmp( type, "luke" ) );
+	if ( !idStr::Icmp( name, "BOTH_JUMPFLIPSLASHDOWN1" ) || !idStr::Icmp( name, "BOTH_JUMPFLIPSTABDOWN" ) ) {
+		return !master && ( speed || FlipDamageWindow( gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) ) );
 	}
-	return idStr::Icmp( name, "BOTH_BUTTERFLY_LEFT" ) == 0 || idStr::Icmp( name, "BOTH_BUTTERFLY_RIGHT" ) == 0;
+	if ( SpecialAttackClip( name ) ) {
+		return !master;
+	}
+	return speed || !idStr::Icmpn( name, "BOTH_K1_S1_", 11 );
 }
 
 // WP_SaberBlockNonRandom and the Outcast LS_PARRY_* animation table.

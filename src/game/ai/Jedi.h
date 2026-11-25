@@ -27,7 +27,7 @@ public:
 	}
 
 	bool CanGuardHeldBlade( ) const;
-	bool LoseHeldSaber( const idVec3 &velocity );
+	bool LoseHeldSaber( const idVec3 &velocity, const char *reason );
 	jk2::lockInput_t LockInput( int remaining, bool held ) const;
 	bool PushLockOpponent( idActor &opponent );
 	static void RecordPlayerOpponent( idEntity *attacker, idActor &victim, const char *damageDef );
