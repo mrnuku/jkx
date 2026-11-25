@@ -1113,6 +1113,7 @@ def main():
                         help="reproduce the two grounded positions from the five-minute walkway timeout after a trade")
     parser.add_argument("--held-disarm", nargs="?", const="knockaway", choices=("knockaway", "broken-guard"),
                         help="give Luke and Reborn extra health and observe a specific disarm and recovery")
+    parser.add_argument("--weak-guard", action="store_true", help="observe a medium cut breaking Reborn's low defense")
     parser.add_argument("--injured-chase", action="store_true", help="start Tavion at 29 health above Luke on the bridge")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
@@ -1172,6 +1173,8 @@ def main():
         parser.error("--separate-after-trade requires --walkway-edge")
     if args.held_disarm and not (args.native_only and args.battle and args.opponent == "reborn"):
         parser.error("--held-disarm requires a native Reborn battle")
+    if args.weak_guard and not (args.native_only and args.battle and args.opponent == "reborn" and not args.held_disarm):
+        parser.error("--weak-guard requires a separate native Reborn battle")
     if args.injured_chase and not (args.native_only and args.battle == "bridge" and args.opponent == "tavion"):
         parser.error("--injured-chase requires a native Tavion bridge fight")
     if args.require_grip_voice and not args.npc_grip:
@@ -1262,6 +1265,8 @@ def main():
             stem += "_guard"
     if args.injured_chase:
         stem += "_injured"
+    if args.weak_guard:
+        stem += "_weak_guard"
     if args.second_opponent:
         stem += "_second"
     if args.require_force_during_throw:
@@ -1307,6 +1312,8 @@ def main():
             native[-2] += " taunting 10000 saber_active 0"
         if args.held_disarm == "broken-guard":
             native[-2] += " saber_style 3"
+        if args.weak_guard:
+            native[-2] += " saber_style 2"
         if args.npc_grip:
             native[-2] += " force_push_level 0"
         if args.require_force_during_throw:
@@ -1385,7 +1392,7 @@ def main():
                                " no_acrobatics 1 no_enemy_chase 1 force_saber_throw_level 0 force_pull_level 0"
                                f" force_grip_level {args.npc_grip or 0}")
                 native.append('script "$luke.becomePassive(1);"')
-        if args.held_disarm:
+        if args.held_disarm or args.weak_guard:
             native.extend(["waitMsec 250", 'script "$luke.setHealth(5000); $reborn.setHealth(5000);"'])
     elif not args.from_spawn:
         reference.extend(["setviewpos 790 -1092 20 0", "give weaponnum 1", "weapon 1"])
@@ -1589,6 +1596,8 @@ void presentAlternateTarget() {
     engine_log = profile / "jkx/logs" / f"{label}.log"
     engine_log.unlink(missing_ok=True)
     observation = None
+    if args.weak_guard:
+        observation = re.compile(r"^DUEL_GUARD_BREAK .*attacker=luke defender=reborn power=2 defense=1 ")
     if args.held_disarm:
         release = rf"^DUEL_HELD_DISARM .*actor=reborn cause={args.held_disarm} "
         observation = (re.compile(release),
@@ -1719,6 +1728,17 @@ void presentAlternateTarget() {
             print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
+            if args.weak_guard:
+                decision = re.search(r"^DUEL_GUARD_BREAK t=(\d+) attacker=luke defender=reborn power=2 defense=1 dot=([-\d.]+) follow=([01])$", native_trace, re.M)
+                if not decision or abs(float(decision[2])) > 0.25:
+                    raise RuntimeError("No perpendicular medium cut broke Reborn's guard")
+                tick = decision[1]
+                if not re.search(rf"^SABER_BIND actor=reborn .*clip=BOTH_H1_\w+ .*start={tick} .*event=blade_contact$", native_trace, re.M):
+                    raise RuntimeError("Reborn did not play the broken guard on the contact tick")
+                bounced = re.search(rf"^SABER_BIND actor=luke .*clip=BOTH_B[1-5]_\w+ .*start={tick} .*event=blade_contact$", native_trace, re.M)
+                if bool(bounced) != (decision[3] == "0"):
+                    raise RuntimeError("Attacker recoil disagreed with the follow-through decision")
+                print(decision[0])
             if args.held_disarm:
                 check_held_disarm(native_trace, args.held_disarm)
             if args.hilt_recovery:

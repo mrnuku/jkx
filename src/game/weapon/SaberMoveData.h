@@ -186,6 +186,25 @@ inline bool InBrokenParry( saberMoveName_t move ) {
 	return move >= LS_V1_BR && move <= LS_H1_BL;
 }
 
+// WP_SaberDamageTrace resolves a weak attack against active defense in two draws.
+// A broken guard can still stop the attacker's blade.
+template<class Draw>
+inline bool WeakGuardBreak( float dot, int power, int defense, int offense, bool &follow, Draw draw ) {
+	follow = false;
+	if ( dot <= -0.25f || dot >= 0.25f || power >= 3 ) {
+		return false;
+	}
+	// Retail consumes the draw even for a nonpositive upper bound. Such a
+	// draw cannot pass the strict positive test.
+	const int margin = power - defense;
+	if ( draw( margin > 0 ? margin + 1 : 1 ) == 0 ) {
+		return false;
+	}
+	const int count = offense - defense + 1;
+	follow			= draw( count > 0 ? count : 1 ) != 0;
+	return true;
+}
+
 template<class Draw>
 inline bool BrokenGuardDisarm( saberMoveName_t cut, int power, bool special, saberMoveName_t guard, bool npcAttack,
 							   int defense, Draw draw ) {

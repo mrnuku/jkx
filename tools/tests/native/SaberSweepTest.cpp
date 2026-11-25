@@ -135,6 +135,34 @@ static bool CheckLockFinishers( ) {
 }
 
 int main( ) {
+	bool follow = false;
+	int	 calls	= 0;
+	for ( int first = 0; first < 2; ++first ) {
+		for ( int second = 0; second < 2; ++second ) {
+			calls			  = 0;
+			const bool broken = jkx::WeakGuardBreak( 0.249f, 2, 1, 3, follow, [ & ]( int bound ) {
+				++calls;
+				if ( bound != ( calls == 1 ? 2 : 3 ) ) {
+					return 0;
+				}
+				return calls == 1 ? first : second;
+			} );
+			if ( broken != ( first != 0 ) || follow != ( first && second ) || calls != 1 + first ) {
+				return 36;
+			}
+		}
+	}
+	calls					= 0;
+	const float deflected[] = { -0.25f, 0.25f };
+	for ( float angleDot : deflected ) {
+		if ( jkx::WeakGuardBreak( angleDot, 2, 1, 3, follow,
+								  [ & ]( int ) {
+									  return ++calls;
+								  } ) ||
+			 calls != 0 ) {
+			return 37;
+		}
+	}
 	int		   rolls	  = 0;
 	const int  results[]  = { 2, 1, 0 };
 	const bool expected[] = { false, false, false, false, true };
