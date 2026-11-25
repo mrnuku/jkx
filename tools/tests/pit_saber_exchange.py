@@ -253,12 +253,14 @@ def check_npc_grip(trace, rank):
             raise RuntimeError("Luke did not repel Desann's rank-one Grip")
     else:
         starts = [int(t) for t in re.findall(r"^DUEL_FORCE t=(\d+) actor=desann .*?request=force_grip_level started=1 ", trace, re.M)]
-        rises, lateral = [], []
+        rises, lateral, hold_intervals = [], [], []
         for begin, end in zip(starts, starts[1:] + [float("inf")]):
-            positions = [tuple(map(float, pos.split())) for stamp, pos, _ in holds if begin <= int(stamp) < end]
+            cast = [(int(stamp), tuple(map(float, pos.split()))) for stamp, pos, _ in holds if begin <= int(stamp) < end]
+            positions = [p for _, p in cast]
             if len(positions) < 2:
                 continue
             x, y, z = positions[0]
+            hold_intervals.append((cast[0][0], cast[-1][0]))
             rises.append(max(p[2] - z for p in positions))
             lateral.append(max(((p[0]-x)**2 + (p[1]-y)**2)**0.5 for p in positions))
         if not rises or max(rises) < 1:
@@ -268,6 +270,23 @@ def check_npc_grip(trace, rank):
         releases = re.findall(r"^DUEL_GRIP_RELEASE .*?actor=desann target=luke speed=([\d.]+) after=([\d.]+)$", trace, re.M)
         if not releases or any(abs(min(float(before), 500) - float(after)) > 0.02 for before, after in releases):
             raise RuntimeError("NPC Grip release velocity did not follow the retail cap")
+        poses = re.findall(r"^DUEL_GRIPPED_POSE t=(\d+) actor=luke torso=(\w+) start=(-?\d+) frame=(\d+) legs=(\w+) legFrame=(\d+) recover=(\d+) blade=(\d+)", trace, re.M)
+        held = [pose for pose in poses if pose[6] == "0" and any(
+            first < int(pose[0]) <= last for first, last in hold_intervals)]
+        if not held or any(p[1] != "BOTH_CHOKE3" or p[4] != p[1] or p[3] != p[5] or p[7] != "0" for p in held):
+            raise RuntimeError("Armed Grip victim lost the shared choke frame or lit his saber during the hold")
+        if len({p[3] for p in held}) < 2:
+            raise RuntimeError("Grip victim did not advance the choke animation")
+        released_at = {int(t) for t in re.findall(r"^DUEL_GRIP_RELEASE t=(\d+) actor=desann target=luke ", trace, re.M)}
+        resumed = re.search(r"^DUEL_GRIP_RECOVERED t=(\d+) actor=luke due=(\d+) torso=(\w+) legs=(\w+) choked=1", trace, re.M)
+        if not resumed or int(resumed[2]) - 200 * rank not in released_at or not 0 <= int(resumed[1])-int(resumed[2]) <= 16:
+            raise RuntimeError("Luke did not leave Grip recovery at the retail saber-wielder deadline")
+        if any(clip.startswith("BOTH_CHOKE") for clip in resumed.groups()[2:]):
+            raise RuntimeError(f"Luke retained a choke pose after recovery: {resumed[0]}")
+        release_tick = int(resumed[2]) - 200 * rank
+        cast_start = max(t for t in starts if t < release_tick)
+        if not any(cast_start < int(p[0]) <= release_tick for p in held):
+            raise RuntimeError("Recovery sample did not follow a sampled choke on the same cast")
         print(f"NPC Grip rank {rank}: {len(holds)} samples, {len(releases)} releases, "
               f"largest within-hold rise {max(rises):.2f}, horizontal displacement {max(lateral):.2f}")
 
@@ -817,7 +836,7 @@ def main():
     observation = None
     if args.npc_grip:
         observation = re.compile(r"^DUEL_GRIP_REPEL .*actor=luke caster=desann rank=1" if args.npc_grip == 1
-                                 else r"^DUEL_GRIP_RELEASE .*actor=desann target=luke")
+                                 else r"^DUEL_GRIP_RECOVERED .*actor=luke .*choked=1")
     with battle_clock(args.battle, native_cfg, engine_log,
                       f"waitMsec 1000\ntestMission player1\ntestMission luke\ntestMission {args.opponent}",
                       re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"), args.battle_limit, observation):

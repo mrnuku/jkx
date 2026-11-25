@@ -20,6 +20,7 @@ struct weaponFireProfile_t {
 class jkxWeaponFire {
 public:
 	static jk2::weapon_t FromClass( const char *name );
+	static jk2::weapon_t Equipped( const idEntity &target );
 	static jk2::weapon_t FromDefinition( const char *name );
 	static jk2::weapon_t FromAttack( const char *name );
 	static const char *DefinitionName( jk2::weapon_t weapon );

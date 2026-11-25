@@ -1683,6 +1683,18 @@ void idAI::Think( void ) {
 		aiManager.timerThink.Start ( );
 	}
 
+	const int gripRecovery = spawnArgs.GetInt( "gripRecoveryUntil" );
+	if ( gripRecovery && gameLocal.time >= gripRecovery ) {
+		spawnArgs.Delete( "gripRecoveryUntil" );
+		if ( !aifl.dead && !aifl.scripted ) {
+			if ( idStr::Icmpn( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
+				SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 2 );
+			}
+			if ( idStr::Icmpn( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
+				SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+			}
+		}
+	}
 	if ( !aifl.dead && GetPhysics( ) == &physicsObj && gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		// Suspend AI actions while holding. Sweep the native collision model before moving it.
 		const idVec3 origin = physicsObj.GetOrigin( );
@@ -1693,6 +1705,8 @@ void idAI::Think( void ) {
 							   physicsObj.GetClipMask( ), this );
 		SetOrigin( trace.endpos );
 		physicsObj.SetLinearVelocity( velocity * trace.fraction );
+	} else if ( !aifl.dead && !aifl.scripted && GetPhysics( ) == &physicsObj && gameLocal.time < gripRecovery ) {
+		RunPhysics( );
 	} else if ( !aifl.dead && GetPhysics( ) == &physicsObj && move.moveType == MOVETYPE_ANIM && CanTakeDamage( ) &&
 				!aifl.undying && !cinematic && !IsHidden( ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
 				idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
