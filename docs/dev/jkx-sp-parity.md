@@ -1657,3 +1657,7 @@ On the staged three-actor walkway trial, Luke's forward command was active at 52
 ### Force Grip release channels
 
 Outcast WP_ForcePowerStop clears the choke timer on the legs immediately, limits the torso timer to the shorter of its remaining clip and the recovery interval, and sets the NPC behavior deadline independently. The staged Desann–Luke ranged Pit fixture checked a rank-two cast (187 held samples) and rank-three casts (561 held samples). On the rank-three release at 6992 ms, Luke's legs had returned to idle on the next simulation sample at 7008. His torso still played BOTH_CHOKE3 at 7440 and returned to idle at 7456, the first tick after its 7450 deadline. The AI recovery deadline for that release was 7592. The fixture checks the actual channels against their release deadlines and the held frames against each other. Grip facing is a separate decision.
+
+### Facing the Force Grip caster
+
+During a rank-two or rank-three hold, WP_ForcePowerRun directs an NPC opposite the caster's aim after applying the retail ten-degree pitch offset. NPC_UpdateAngles advances yaw and pitch using the actor's authored yawSpeed on a 50 ms command cadence. The staged rank-two Pit trace showed Luke at 24, 48, 72, then 82.53 degrees of yaw across 160 ms, with pitch settled at 11.69 degrees. The Desann rank-two and rank-three captures both passed the facing checks on the victim's actual view axes as well as the lift, carry, pose, and release checks. These captures exercised an NPC caster and victim.

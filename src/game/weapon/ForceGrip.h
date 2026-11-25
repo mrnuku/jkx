@@ -21,6 +21,7 @@ inline void StartGripHold( idActor &caster, idActor &target ) {
 	target.spawnArgs.SetInt( "force_grip_owner", gameLocal.GetSpawnId( &caster ) );
 	target.spawnArgs.Delete( "gripRecoveryUntil" );
 	target.spawnArgs.Delete( "gripTorsoUntil" );
+	target.spawnArgs.Delete( "gripTurnTime" );
 }
 
 inline void GripVictimPose( idActor &target, int rank ) {
@@ -51,17 +52,21 @@ inline bool UpdateGripHold( idActor &caster, idActor &target, int rank, const id
 		const idVec3 head	   = GripJoint( target, "cranium" );
 		idVec3		 direction = head - hand;
 		const float	 distance  = direction.Normalize( );
+		idAngles	 angles	   = view;
+		angles.pitch -= 10.0f;
+		const idVec3 aim = angles.ToForward( );
 		if ( rank == 2 ) {
 			if ( distance > 512.0f || direction * view.ToForward( ) < 0.3f ) {
 				return false;
 			}
 			velocity = caster.spawnArgs.GetVector( "force_grip_anchor" ) - head;
 		} else {
-			idAngles angles = view;
-			angles.pitch -= 10.0f;
-			velocity		   = hand + angles.ToForward( ) * idMath::ClampFloat( 128.0f, 256.0f, distance ) - head;
+			velocity		   = hand + aim * idMath::ClampFloat( 128.0f, 256.0f, distance ) - head;
 			const float offset = velocity.Normalize( );
 			velocity *= jk2::GripCarrySpeed( offset );
+		}
+		if ( target.IsType( idAI::Type ) ) {
+			target.spawnArgs.SetAngles( "gripFacing", ( -aim ).ToAngles( ) );
 		}
 	}
 	target.spawnArgs.SetVector( "force_grip_velocity", velocity );
@@ -70,6 +75,24 @@ inline bool UpdateGripHold( idActor &caster, idActor &target, int rank, const id
 	if ( target.spawnArgs.GetBool( "saber_active" ) ) {
 		target.spawnArgs.SetBool( "saber_active", false );
 	}
+	return true;
+}
+
+// NPC_UpdateAngles consumes one 50 ms command at a time, on both axes.
+inline bool TurnGrippedNPC( idAI &target, float turnRate, float &yaw, float &pitch ) {
+	const int due = target.spawnArgs.GetInt( "gripTurnTime" );
+	if ( !target.spawnArgs.FindKey( "gripFacing" ) || gameLocal.time < due ) {
+		return false;
+	}
+	const float	   speedScale = gameLocal.time < target.spawnArgs.GetInt( "force_speed_until" )
+									? target.spawnArgs.GetFloat( "npc_force_speed_scale", "1" )
+									: 1.0f;
+	const float	   step		  = ( 60.0f + turnRate * speedScale * 3.0f ) * 0.05f;
+	const idAngles desired	  = target.spawnArgs.GetAngles( "gripFacing" );
+	yaw = idMath::AngleNormalize180( yaw + idMath::ClampFloat( -step, step, idMath::AngleDelta( desired.yaw, yaw ) ) );
+	pitch = idMath::AngleNormalize180( pitch +
+									   idMath::ClampFloat( -step, step, idMath::AngleDelta( desired.pitch, pitch ) ) );
+	target.spawnArgs.SetInt( "gripTurnTime", due > 0 && gameLocal.time - due < 50 ? due + 50 : gameLocal.time + 50 );
 	return true;
 }
 
@@ -91,6 +114,8 @@ inline void ReleaseGripHold( idEntity &target, int rank ) {
 	}
 	target.spawnArgs.Delete( "gripEscapedByPush" );
 	target.spawnArgs.Delete( "gripRank" );
+	target.spawnArgs.Delete( "gripFacing" );
+	target.spawnArgs.Delete( "gripTurnTime" );
 	target.spawnArgs.Delete( "force_grip_velocity" );
 	target.spawnArgs.Delete( "force_grip_owner" );
 	target.spawnArgs.Delete( "force_grip_until" );

@@ -302,6 +302,25 @@ def check_npc_grip(trace, rank):
             lateral.append(max(((p[0]-x)**2 + (p[1]-y)**2)**0.5 for p in positions))
         if not rises or max(rises) < 1:
             raise RuntimeError("Grip did not lift Luke within a single hold")
+        facing = [(int(t), tuple(map(float, angles))) for t, *angles in re.findall(
+            r"^DUEL_GRIP_FACING t=(\d+) actor=luke yaw=([-\d.]+) pitch=([-\d.]+) desiredYaw=([-\d.]+) desiredPitch=([-\d.]+)",
+            trace, re.M)]
+        def angle_error(actual, desired):
+            return abs((desired - actual + 180) % 360 - 180)
+        aligned = False
+        for first, last in hold_intervals:
+            samples = [angles for stamp, angles in facing if first < stamp <= last]
+            if len(samples) < 2:
+                continue
+            errors = [max(angle_error(y, dy), angle_error(p, dp)) for y, p, dy, dp in samples]
+            if any(error <= 0.03 for error in errors):
+                aligned = True
+            for before, after in zip(samples, samples[1:]):
+                if before[2:] == after[2:] and any(angle_error(after[i], after[i+2]) >
+                        angle_error(before[i], before[i+2]) + 0.03 for i in (0, 1)):
+                    raise RuntimeError(f"Gripped Luke turned away from a fixed caster bearing: {before} -> {after}")
+        if not aligned:
+            raise RuntimeError("No held sample reached the caster-facing yaw and pitch")
         if rank == 3 and max(lateral) < 1:
             raise RuntimeError("Rank-three Grip did not carry Luke horizontally")
         releases = re.findall(r"^DUEL_GRIP_RELEASE .*?actor=desann target=luke speed=([\d.]+) after=([\d.]+)$", trace, re.M)
