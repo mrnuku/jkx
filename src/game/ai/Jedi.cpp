@@ -229,7 +229,13 @@ bool jkxJedi::CheckAmbushPlayer( idPlayer &player ) {
 	const idVec3 target		= player.GetPhysics( )->GetOrigin( );
 	const idVec3 offset		= physicsObj.GetOrigin( ) - target;
 	const float	 horizontal = offset.x * offset.x + offset.y * offset.y;
-	if ( !gameLocal.InPlayerPVS( this ) || offset.z <= 0.0f || offset.z > 512.0f || horizontal > 384.0f * 384.0f ) {
+	if ( !gameLocal.InPlayerPVS( this ) ) {
+		return false;
+	}
+	if ( !cloaked ) {
+		lookTarget = &player;
+	}
+	if ( offset.z <= 0.0f || offset.z > 512.0f || horizontal > 384.0f * 384.0f ) {
 		return false;
 	}
 	if ( horizontal > 64.0f * 64.0f ) {
@@ -3365,15 +3371,16 @@ void jkxJedi::Think( ) {
 			animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, gameLocal.time, 0 );
 		}
 		idPlayer *player = gameLocal.GetLocalPlayer( );
-		if ( combat.fl.aware && player && CheckAmbushPlayer( *player ) && SetEnemy( player ) ) {
+		if ( !GetEnemy( ) ) {
+			if ( !combat.fl.aware || !player || !CheckAmbushPlayer( *player ) || !SetEnemy( player ) ) {
+				return;
+			}
 			spawnArgs.SetInt( "attackDelay", gameLocal.time + 500 + JediRandomInt( 2001 ) );
-			ReleaseCeilingHold( );
-			StartPhase( RECOVER, "BOTH_CEILING_DROP" );
-			spawnArgs.SetBool( "slowMoFall", true );
-			spawnArgs.SetBool( "duelJumping", true );
-		} else {
-			return;
 		}
+		ReleaseCeilingHold( );
+		StartPhase( RECOVER, "BOTH_CEILING_DROP" );
+		spawnArgs.SetBool( "slowMoFall", true );
+		spawnArgs.SetBool( "duelJumping", true );
 	}
 	if ( tactic == KNOCKDOWN || tactic == GETTING_UP ) {
 		if ( gameLocal.time < phaseEnd ) {

@@ -13,6 +13,7 @@ def main():
     ambush = parser.add_mutually_exclusive_group()
     ambush.add_argument("--ambush", action="store_true")
     ambush.add_argument("--ambush-pain", action="store_true")
+    ambush.add_argument("--ambush-assigned", action="store_true")
     ambush.add_argument("--patrol", action="store_true")
     ambush.add_argument("--patrol-watch", action="store_true")
     ambush.add_argument("--patrol-gaze", action="store_true")
@@ -32,8 +33,10 @@ def main():
         commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 500",
                          "testMission call spawnDuelists", "waitMsec 200", "testMission call reportHealth",
                          "waitMsec 100"])
-    if args.ambush or args.ambush_pain:
+    if args.ambush or args.ambush_pain or args.ambush_assigned:
         release = "testMission call hurtAmbusher" if args.ambush_pain else "notarget"
+        if args.ambush_assigned:
+            release = "testMission call assignAmbushEnemy"
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "notarget",
                     "testMission call spawnAmbush", "waitMsec 50", "ai_debugActions test_ambush", "waitMsec 350", "testMission call reportAmbush",
                     "testMission call moveUnderAmbush", "waitMsec 400", "testMission call reportAmbush", "waitMsec 100",
@@ -118,6 +121,14 @@ void moveUnderAmbush() {
 void hurtAmbusher() {
     sys.radiusDamage($test_ambush.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_saber_1", 0.5);
 }
+void assignAmbushEnemy() {
+    sys.setSpawnArg("name", "assigned_ally");
+    sys.setSpawnArg("origin", "550 -1220 -31");
+    sys.setSpawnArg("cinematic", "1");
+    entity ally = sys.spawn("luke");
+    $test_ambush.setEnemy(ally);
+    sys.println("AMBUSH_ASSIGNED " + ($test_ambush.getEnemy() == ally));
+}
 void reportAmbush() {
     sys.println("DUELIST_AMBUSH " + $test_ambush.getOrigin() + " waiting=" + $test_ambush.getKey("ambushMoveType") + " delay=" + $test_ambush.getKey("attackDelay") + " slow=" + $test_ambush.getKey("slowMoFall") + " health=" + $test_ambush.getHealth());
 }
@@ -187,7 +198,7 @@ void reportHealth() {
             raise RuntimeError(f"Stationary player acquired outside the third investigation: {samples}")
         print(samples)
         return
-    if args.ambush or args.ambush_pain:
+    if args.ambush or args.ambush_pain or args.ambush_assigned:
         samples = re.findall(r"^DUELIST_AMBUSH (.*?) waiting=(\d*) delay=(\d*) slow=(\d*) health=(\d+)", log, re.M)
         if len(samples) != 4 or not samples[0][1] or samples[1][:2] != samples[0][:2]:
             raise RuntimeError(f"Ceiling position lost or notarget ignored: {samples}")
@@ -199,6 +210,9 @@ void reportHealth() {
                 raise RuntimeError(f"Damage failed to release the ambusher with ordinary gravity: {samples}")
             if not re.search(r"^DUEL_AMBUSH_PAIN actor=test_ambush damage=[1-9]\d* legs=1 torso=1$", log, re.M):
                 raise RuntimeError("Both channels should still be clinging when this damage arrives")
+        elif args.ambush_assigned:
+            if "AMBUSH_ASSIGNED 1" not in log or samples[2][2] or samples[2][3] != "1":
+                raise RuntimeError(f"Externally assigned opponent did not release the ceiling hold: {samples}")
         elif not samples[2][2] or samples[2][3] != "1":
             raise RuntimeError(f"Sight release omitted its delay or slow fall: {samples}")
         for clip in ("BOTH_CEILING_CLING", "BOTH_CEILING_DROP"):
