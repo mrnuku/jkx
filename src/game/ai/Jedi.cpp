@@ -190,6 +190,12 @@ jkxJedi::~jkxJedi( ) {
 }
 
 void jkxJedi::Event_PostSpawn( ) {
+	// NPC_SetMiscDefaultData assigns the player as leader for non-cinematic allies.
+	const int SFB_CINEMATIC = 32;
+	if ( team == TEAM_MARINE && !cinematic && !( spawnArgs.GetInt( "spawnflags" ) & SFB_CINEMATIC ) &&
+		 idStr::Icmp( spawnArgs.GetString( "npc_class" ), "kyle" ) != 0 && !spawnArgs.FindKey( "leader" ) ) {
+		SetLeader( gameLocal.GetLocalPlayer( ) );
+	}
 	// Outcast NPC_Begin uses explicit map health verbatim. Tavion and Luke
 	// receive the NPC-table quarter-health increment for each skill level.
 	const int mapHealth = spawnArgs.GetInt( "map_health" );
