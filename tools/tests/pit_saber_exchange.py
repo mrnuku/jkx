@@ -220,6 +220,28 @@ def report_jedi_decisions(trace, opponent="tavion"):
             print(f"Elevation difference at timeout: {abs(heights['luke'] - heights[opponent]):.2f} units")
 
 
+def check_lunge_travel(trace):
+    lunges = {}
+    for stamp, actor, duration, forward, speed, origin in re.findall(
+            r"^DUEL_SPECIAL_STEP t=(\d+) actor=(\w+) move=14 remaining=(\d+) forward=(\d+) speed=([\d.]+) origin=([^\r\n]+)", trace, re.M):
+        remaining = int(duration)
+        if int(forward) != (127 if remaining > 500 else 0):
+            raise RuntimeError(f"{actor} lunge at {stamp} used forward={forward} with {remaining} ms left")
+        lunges.setdefault((actor, int(stamp) + remaining), []).append(
+            (remaining, float(speed), tuple(map(float, origin.split()))))
+    for (actor, end), samples in lunges.items():
+        advance = [s for s in samples if s[0] > 500]
+        recovery = [s for s in samples if s[0] <= 500]
+        if len(advance) < 2 or not recovery:
+            continue
+        distance = sum((a - b) ** 2 for a, b in zip(advance[0][2][:2], recovery[0][2][:2])) ** 0.5
+        if distance > 1 and recovery[-1][1] < recovery[0][1]:
+            print(f"{actor} lunge ending {end}: advanced {distance:.1f} units before recovery, "
+                  f"speed {recovery[0][1]:.1f} to {recovery[-1][1]:.1f} during recovery")
+            return
+    raise RuntimeError("No grounded lunge showed forward travel followed by deceleration during recovery")
+
+
 def check_rear_attacks(trace):
     requests = re.findall(r"^DUEL_REAR_CUT t=(\d+) actor=(\w+) request=(\d+) ", trace, re.M)
     poses = set(re.findall(r"^SABER_POSE t=(\d+) actor=(\w+) move=(\d+) torso=(\w+) frame=\d+ .*?legs=\4 ", trace, re.M))
@@ -603,6 +625,8 @@ def main():
                   "ranged": (825, -1359)}
     mode.add_argument("--battle", choices=placements, help="run a full Pit duel from the selected Luke placement")
     parser.add_argument("--require-rear", action="store_true", help="require a rear attack to start on both animation channels in a native battle")
+    parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
+    parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--walkway-edge", action="store_true", help="start Tavion on the walkway lip and require re-engagement after a trade")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
@@ -634,8 +658,10 @@ def main():
         parser.error("--npc-lightning requires --native-only --opponent desann --battle ranged")
     if args.wall_lane and not (args.native_only and args.battle == "walkway"):
         parser.error("--wall-lane requires --native-only --battle walkway")
-    if args.require_rear and not (args.native_only and args.battle):
-        parser.error("--require-rear requires --native-only --battle")
+    if (args.require_rear or args.require_lunge) and not (args.native_only and args.battle):
+        parser.error("saber movement checks require --native-only --battle")
+    if args.second_opponent and not (args.native_only and args.battle and args.opponent == "tavion"):
+        parser.error("--second-opponent requires a native Tavion battle")
     if args.walkway_edge and not (args.native_only and args.battle == "walkway" and args.opponent == "tavion" and not args.wall_lane):
         parser.error("--walkway-edge requires a native Luke–Tavion walkway battle without added walls")
     if args.player_speed and not args.from_spawn:
@@ -684,6 +710,8 @@ def main():
         stem += "_wall_lane"
     if args.walkway_edge:
         stem += "_edge"
+    if args.second_opponent:
+        stem += "_second"
     label = f"pit-saber-{stem}"
     if args.npc_lightning:
         label += f"_lightning{args.npc_lightning}"
@@ -709,6 +737,8 @@ def main():
                        f'spawn luke name luke origin "{x} {y} -10" angle 0', "ai_debugActions *"])
         if args.npc_grip:
             native[-2] += " force_push_level 0"
+        if args.second_opponent:
+            native.append('spawn luke name rear_opponent origin "925 -1092 -10" angle 180')
         if args.wall_lane:
             for which, offset in (("left", 42), ("right", -42)):
                 native.append(f'spawn func_static name wall_lane_{which} solid 1 origin "{x} {y+offset} -128" '
@@ -936,6 +966,13 @@ def main():
             report_jedi_decisions(native_trace, args.opponent)
             if args.require_rear:
                 check_rear_attacks(native_trace)
+            if args.require_lunge:
+                check_lunge_travel(native_trace)
+            if args.second_opponent:
+                hits = re.findall(r"^DUEL_REAR_TARGET t=(\d+) actor=(\w+) enemy=(\w+) behind=(\w+) range=(\d+) request=(\d+)", native_trace, re.M)
+                started = [(actor, behind, distance) for stamp, actor, enemy, behind, distance, move in hits
+                           if enemy != behind and re.search(rf"^SABER_BIND actor={actor} move={move} .*?start={stamp} ", native_trace, re.M)]
+                print(f"Secondary rear-target traces with an attack start: {started}")
             if args.opponent == "tavion" and args.battle in ("bridge", "walkway"):
                 report_ledge_exchange(native_trace, args.battle, args.walkway_edge)
             if args.npc_lightning:

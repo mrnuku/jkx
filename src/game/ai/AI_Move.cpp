@@ -19,10 +19,16 @@ further changes to the system possible.
 #include "AI_Util.h"
 #include "AAS_Find.h"
 #include "../weapon/SaberBlade.h"
+#include "Jedi.h"
 
-static void ApplyDuelistForceSpeed( const idAI &actor, idVec3 &delta ) {
-	if ( gameLocal.time < actor.spawnArgs.GetInt( "force_speed_until" ) ) {
-		const float	  scale	  = actor.spawnArgs.GetFloat( "npc_force_speed_scale", "1" );
+static void ApplyDuelistMovement( idAI &actor, idVec3 &delta ) {
+	const float scale = gameLocal.time < actor.spawnArgs.GetInt( "force_speed_until" )
+							? actor.spawnArgs.GetFloat( "npc_force_speed_scale", "1" )
+							: 1.0f;
+	if ( actor.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( actor ).ApplySpecialMoveDelta( delta, scale ) ) {
+		return;
+	}
+	if ( scale != 1.0f ) {
 		const idVec3 &gravity = actor.GetPhysics( )->GetGravityNormal( );
 		delta += ( delta - gravity * ( delta * gravity ) ) * ( scale - 1.0f );
 	}
@@ -3313,7 +3319,7 @@ void idAI::AnimMove( void ) {
 		}
 	}
 
-	ApplyDuelistForceSpeed( *this, delta );
+	ApplyDuelistMovement( *this, delta );
 	physicsObj.SetDelta( IsHoldingPosition( ) ? vec3_origin : delta );
 	physicsObj.ForceDeltaMove( move.fl.noGravity );
 
@@ -5140,7 +5146,7 @@ void idAI::RVMasterMove( void ) {
 	//   Now we need to get the instantanious velocity vector, which will
 	//   usually come right from the animation
 	//====================================================================
-	ApplyDuelistForceSpeed( *this, moveDelta );
+	ApplyDuelistMovement( *this, moveDelta );
 	physicsObj.SetDelta( IsHoldingPosition( ) ? vec3_origin : moveDelta );
 	physicsObj.ForceDeltaMove( move.fl.noGravity );
 	RunPhysics();
