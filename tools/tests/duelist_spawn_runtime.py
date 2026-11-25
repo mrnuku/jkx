@@ -28,6 +28,8 @@ def main():
     ambush.add_argument("--gloat-save", action="store_true")
     ambush.add_argument("--follow-ledge", action="store_true")
     ambush.add_argument("--follow-no-acrobatics", action="store_true")
+    ambush.add_argument("--follow-rim", action="store_true")
+    ambush.add_argument("--follow-defaults", action="store_true")
     args = parser.parse_args()
     victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget or args.gloat_save
     root = Path(__file__).resolve().parents[2]
@@ -84,7 +86,11 @@ def main():
                     "testMission call hurtShadow", "waitMsec 100", "testMission call reportCloak",
                     "waitMsec 1400", "testMission call reportCloak", "testMission call killShadow",
                     "waitMsec 100", "testMission call reportCloak", "waitMsec 100"]
-    if args.follow_ledge or args.follow_no_acrobatics:
+    if args.follow_defaults:
+        commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
+                    "testMission call setupLeaderDefaults", "waitMsec 300",
+                    "testMission call reportLeaderDefaults", "waitMsec 100"]
+    if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupFollower", "waitMsec 900", "ai_debugActions follower",
                     "testMission call reportFollower", "testMission call startFollowing", "waitMsec 6000",
@@ -209,10 +215,27 @@ void reportShadows() {
     reportShadow($shadow_one);
     reportShadow($shadow_two);
 }
+void setupLeaderDefaults() {
+    sys.setSpawnArg("name", "ally");
+    sys.setSpawnArg("origin", "712 -1072 -111");
+    sys.spawn("luke");
+    sys.setSpawnArg("name", "scene_ally");
+    sys.setSpawnArg("spawnflags", "32");
+    sys.setSpawnArg("origin", "720 -1190 -31");
+    sys.spawn("luke");
+    sys.setSpawnArg("name", "escort");
+    sys.setSpawnArg("leader", "scene_ally");
+    sys.setSpawnArg("origin", "820 -1190 -31");
+    sys.spawn("luke");
+}
+void reportLeaderDefaults() {
+    sys.println("FOLLOW_DEFAULTS player=" + ($ally.getLeader() == $player1) + " cinematic=" + ($scene_ally.getLeader() == $null_entity) + " escort=" + ($escort.getLeader() == $scene_ally) + " hostile=" + ($tavion.getLeader() == $null_entity));
+}
 void setupFollower() {
-    vector stand = '648 -1180 -31';
+    vector stand = ''' + ("'668 -1160 -31'" if args.follow_rim else "'648 -1180 -31'") + ''';
     $tavion.remove();
     $player1.setOrigin(stand);
+    sys.setSpawnArg("leader", "");
     sys.setSpawnArg("name", "follower");
     sys.setSpawnArg("origin", "712 -1072 -111");
     sys.setSpawnArg("angle", "0");
@@ -221,6 +244,18 @@ void setupFollower() {
 }
 void startFollowing() {
     $follower.setLeader($player1);
+    float until = sys.getTime() + 3;
+    while (sys.getTime() < until) {
+        if ($follower.getKey("duelJumping") == "1") {
+            vector flightOrigin = $follower.getOrigin();
+            vector velocity = $follower.getLinearVelocity();
+            float hit = sys.trace(flightOrigin, flightOrigin + velocity * sys.getFrameTime(), $follower.getMins(), $follower.getMaxs(), 273, $follower);
+            if (hit < 1) {
+                sys.println("FOLLOW_CONTACT t=" + sys.getTime() + " p=" + flightOrigin + " v=" + velocity + " leader=" + (sys.getTraceEntity() == $player1) + " normal=" + sys.getTraceNormal());
+            }
+        }
+        sys.waitFrame();
+    }
 }
 void reportFollower() {
     sys.println("FOLLOW_SAMPLE actor=" + $follower.getOrigin() + " leader=" + $player1.getOrigin() + " enemy=" + ($follower.getEnemy() != $null_entity));
@@ -284,17 +319,29 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
-    if args.follow_ledge or args.follow_no_acrobatics:
+    if args.follow_defaults:
+        sample = re.search(r"^FOLLOW_DEFAULTS .*", log, re.M)
+        if not sample or sample[0].strip() != "FOLLOW_DEFAULTS player=1 cinematic=1 escort=1 hostile=1":
+            raise RuntimeError(f"Unexpected initial leaders: {sample[0] if sample else 'missing'}")
+        print(sample[0])
+        return
+    if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim:
         rows = re.findall(r"^FOLLOW_SAMPLE actor=(.*?) leader=(.*?) enemy=([01])", log, re.M)
         if len(rows) != 2 or any(row[2] != "0" for row in rows):
             raise RuntimeError(f"Invalid follow samples: {rows}")
         start, end = (float(row[0].split()[2]) for row in rows)
         leader_z = float(rows[1][1].split()[2])
         jumped = "JEDI_FOLLOW_JUMP" in log
-        if abs(leader_z - start - 80) > 1 or jumped != args.follow_ledge:
+        if abs(leader_z - start - 80) > 1 or jumped == args.follow_no_acrobatics:
             raise RuntimeError(f"Unexpected follow decision: {rows}, jump={jumped}")
         grounded = re.findall(r"^DUEL_STATE .*actor=follower .*grounded=1 z=(-?[\d.]+)", log, re.M)
-        if args.follow_ledge and (abs(end - leader_z) > 1 or
+        if args.follow_rim:
+            contacts = re.findall(r"^FOLLOW_CONTACT .*", log, re.M)
+            if not contacts:
+                raise RuntimeError("Rim probe recorded no contacts")
+            print(rows, contacts)
+            return
+        if not args.follow_no_acrobatics and (abs(end - leader_z) > 1 or
                                  not any(abs(float(z) - leader_z) <= 1 for z in grounded)):
             raise RuntimeError(f"Follower failed to land at leader elevation: {rows}")
         print(rows)
