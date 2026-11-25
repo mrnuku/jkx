@@ -847,17 +847,15 @@ int jkxJedi::BehaviorInterval( ) const {
 }
 
 void jkxJedi::VictorySpeech( ) {
+	const int event = 1 + JediRandomInt( 3 );
 	const int until = gameLocal.time + 3000;
 	if ( !spawnArgs.GetBool( "no_combat_talk" ) && !IsSpeaking( ) &&
 		 gameLocal.time >= spawnArgs.GetInt( "voice_next" ) ) {
-		int length = 0;
-		if ( spawnArgs.GetString( "snd_victory" )[ 0 ] ) {
-			StartSound( "snd_victory", SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
-		}
+		const int length = PlayNumberedVoice( "snd_victory", event );
 		spawnArgs.SetInt( "voice_next", until );
 		if ( DebugActions( ) ) {
-			gameLocal.Printf( "JEDI_VICTORY t=%d actor=%s sound=%d until=%d\n", gameLocal.time, GetName( ), length,
-							  until );
+			gameLocal.Printf( "JEDI_VICTORY t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time, GetName( ),
+							  event, length, until );
 		}
 	}
 	if ( gameLocal.world ) {
@@ -3432,7 +3430,7 @@ void jkxJedi::UpdateBlade( ) {
 
 int jkxJedi::PlayNumberedVoice( const char *key, int variant ) {
 	const char *name = spawnArgs.GetString( key );
-	if ( !*name || spawnArgs.GetBool( "no_combat_talk" ) || IsSpeaking( ) ) {
+	if ( !*name || IsSpeaking( ) ) {
 		return 0;
 	}
 	const idSoundShader *shader = declManager->FindSound( name );
