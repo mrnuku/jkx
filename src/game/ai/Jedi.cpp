@@ -591,6 +591,7 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 			continue;
 		}
 		spawnArgs.SetInt( "duel_step_until", now + duration );
+		spawnArgs.SetInt( "duel_rightmove", index == 0 ? 0 : ( index == 1 ? firstRight : -firstRight ) );
 		spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &target ) );
 		spawnArgs.SetBool( "duel_step_retreat", index == 0 );
 		if ( index != 0 ) {
@@ -1548,6 +1549,7 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 			idVec3 dest;
 			if ( StrafeDestination( forward, right, dest ) && MoveTo( dest, 8.0f ) ) {
 				spawnArgs.SetInt( "duel_forwardmove", forward );
+				spawnArgs.SetInt( "duel_rightmove", right );
 				spawnArgs.SetInt( "duel_step_until", gameLocal.time + duration );
 				spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &opponent ) );
 				spawnArgs.SetBool( "duel_step_retreat", false );
@@ -2437,6 +2439,29 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		return jk2::jediAttack_t::HOLD;
 	}
 	const jk2::jediAttack_t request = AttackRequest( opponent );
+	const bool				stepping = move.moveCommand == MOVE_TO_POSITION && !move.fl.done &&
+									   gameLocal.time < spawnArgs.GetInt( "duel_step_until" ) &&
+									   spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( &opponent );
+	if ( jk2::JediAttackStrafe( JediRandomInt, request, stepping && spawnArgs.GetInt( "duel_rightmove" ) ) &&
+		 GetPhysics( )->HasGroundContacts( ) && !LateralEvasionActive( ) ) {
+		const idAngles angles = viewAxis.ToAngles( );
+		// Outcast's Jedi_AttackDecide subtracts currentAngles when selecting the strafe side.
+		const idVec3 offset = other->GetOrigin( ) - idVec3( angles.pitch, angles.yaw, angles.roll );
+		const int	 right	= offset * viewAxis[ 1 ] < 0.0f ? -127 : 127;
+		idVec3		 destination;
+		const bool	 accepted = StrafeDestination( spawnArgs.GetInt( "duel_forwardmove" ), right, destination ) &&
+								MoveTo( destination, 8.0f );
+		if ( accepted ) {
+			spawnArgs.SetInt( "duel_rightmove", right );
+			spawnArgs.SetInt( "duel_step_until", spawnArgs.GetInt( "nextDuelThink" ) );
+			spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &opponent ) );
+			spawnArgs.SetBool( "duel_step_retreat", false );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_ATTACK_STRAFE t=%d actor=%s right=%d accepted=%d\n", gameLocal.time, GetName( ),
+							  right, accepted );
+		}
+	}
 	if ( request == jk2::jediAttack_t::HOLD ) {
 		CombatIdle( opponent );
 	} else {
