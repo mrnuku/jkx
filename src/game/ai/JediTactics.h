@@ -368,6 +368,24 @@ inline const char *JediLandingClip( int forward, int right, bool charged, jediRa
 	return "BOTH_LAND1";
 }
 
+// Jedi_TryJump offsets the previous candidate on world X and Y.
+template<class Random, class Supported>
+inline bool JediChaseLanding( Random &random, bool enemy, float minX, float maxX, float minY, float maxY,
+							  Supported supported ) {
+	float x = 0.0f;
+	float y = 0.0f;
+	if ( enemy ) {
+		for ( int i = 0; i < 10; ++i ) {
+			x += ( random( 2 ) ? maxX : minX ) * 1.25f;
+			y += ( random( 2 ) ? maxY : minY ) * 1.25f;
+			if ( supported( x, y ) ) {
+				return true;
+			}
+		}
+	}
+	return supported( 0.0f, 0.0f );
+}
+
 enum class jediChaseStep_t {
 	NONE,
 	ADVANCE,

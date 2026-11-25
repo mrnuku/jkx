@@ -2426,62 +2426,68 @@ bool jkxJedi::TryJumpChase( bool blockedGoal ) {
 	if ( mobileCut || wallRunning ) {
 		return false;
 	}
-	const idVec3 side( -toward.y, toward.x, 0.0f );
-	const float	 clearance = physics->GetBounds( )[ 1 ].x + target->GetPhysics( )->GetBounds( )[ 1 ].x + 4.0f;
-	const idVec3 offsets[] = { vec3_zero,	  -toward,		  toward,		 side,		   -side,
-							   side - toward, -side - toward, side + toward, toward - side };
-	for ( int i = blockedGoal ? 0 : 1; i < int( sizeof( offsets ) / sizeof( offsets[ 0 ] ) ); ++i ) {
-		const idVec3 spot = goal + offsets[ i ] * clearance;
-		trace_t		 floor;
-		gameLocal.TraceBounds( this, floor, spot + idVec3( 0, 0, 16 ), spot - idVec3( 0, 0, 32 ), physics->GetBounds( ),
-							   MASK_MONSTERSOLID, this );
-		if ( floor.fraction <= 0.0f || floor.fraction >= 1.0f || floor.c.normal.z < 0.7f ||
-			 gameLocal.GetTraceEntity( floor ) == target ) {
+	const idBounds &bounds = target->GetPhysics( )->GetBounds( );
+	idVec3			landing;
+	const bool		supported = jk2::JediChaseLanding(
+		JediRandomInt, !blockedGoal, bounds[ 0 ].x, bounds[ 1 ].x, bounds[ 0 ].y, bounds[ 1 ].y,
+		[ & ]( float x, float y ) {
+			landing = goal + idVec3( x, y, 0.0f );
+			trace_t floor;
+			gameLocal.TraceBounds( this, floor, landing + idVec3( 0, 0, CM_CLIP_EPSILON ),
+								   landing - idVec3( 0, 0, 128 ), physics->GetBounds( ), MASK_MONSTERSOLID, target );
+			const bool safe = floor.fraction < 1.0f && floor.c.normal.z > 0.7f &&
+							  !gameLocal.Contents( this, landing, physics->GetClipModel( ), physics->GetAxis( ),
+												   MASK_MONSTERSOLID, target );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "DUEL_CHASE_LANDING t=%d actor=%s offset=%.2f %.2f fraction=%.4f supported=%d\n",
+								  gameLocal.time, GetName( ), x, y, floor.fraction, int( safe ) );
+			}
+			return safe;
+		} );
+	if ( !supported ) {
+		return false;
+	}
+	// Jedi_Jump changes the flight time when an obstruction clips the first arc.
+	static const float speeds[] = { 300, 200, 400, 500, 600, 700, 800 };
+	for ( int attempt = 0; attempt < int( sizeof( speeds ) / sizeof( speeds[ 0 ] ) ); ++attempt ) {
+		const float duration = ( landing - origin ).Length( ) / speeds[ attempt ];
+		if ( duration <= 0.0f ) {
 			continue;
 		}
-		const idVec3 landing  = floor.endpos + idVec3( 0, 0, 6.0f );
-		// Jedi_Jump changes the flight time when an obstruction clips the first arc.
-		static const float speeds[] = { 300, 200, 400, 500, 600, 700, 800 };
-		for ( int attempt = 0; attempt < int( sizeof( speeds ) / sizeof( speeds[ 0 ] ) ); ++attempt ) {
-			const float duration = ( landing - origin ).Length( ) / speeds[ attempt ];
-			if ( duration <= 0.0f ) {
-				continue;
+		idVec3 launch = ( landing - origin ) / duration;
+		launch.z += 0.5f * gravity * duration;
+		const int steps	   = 24;
+		bool	  clear	   = true;
+		idVec3	  previous = origin;
+		for ( int step = 1; step <= steps; ++step ) {
+			const float	 time  = duration * step / steps;
+			const idVec3 point = origin + launch * time - idVec3( 0, 0, 0.5f * gravity * time * time );
+			trace_t		 segment;
+			gameLocal.TraceBounds( this, segment, previous, point, physics->GetBounds( ), MASK_MONSTERSOLID, this );
+			if ( segment.fraction < 1.0f ) {
+				// Jedi_Jump accepts the opponent or a walkable impact within
+				// 64 units of the supported destination.
+				clear = segment.fraction > 0.0f &&
+						( gameLocal.GetTraceEntity( segment ) == target ||
+						  ( segment.c.normal.z > 0.7f && ( segment.endpos - landing ).LengthSqr( ) < 4096.0f ) );
+				break;
 			}
-			idVec3 launch = ( landing - origin ) / duration;
-			launch.z += 0.5f * gravity * duration;
-			const int steps	   = 24;
-			bool	  clear	   = true;
-			idVec3	  previous = origin;
-			for ( int step = 1; step <= steps; ++step ) {
-				const float	 time  = duration * step / steps;
-				const idVec3 point = origin + launch * time - idVec3( 0, 0, 0.5f * gravity * time * time );
-				trace_t		 segment;
-				gameLocal.TraceBounds( this, segment, previous, point, physics->GetBounds( ), MASK_MONSTERSOLID, this );
-				if ( segment.fraction < 1.0f ) {
-					// Jedi_Jump accepts the opponent or a walkable impact within
-					// 64 units of the supported destination.
-					clear = segment.fraction > 0.0f &&
-							( gameLocal.GetTraceEntity( segment ) == target ||
-							  ( segment.c.normal.z > 0.7f && ( segment.endpos - landing ).LengthSqr( ) < 4096.0f ) );
-					break;
-				}
-				previous = point;
+			previous = point;
+		}
+		const char *clip =
+			Rank( ) != jk2::RANK_CREWMAN && Rank( ) <= jk2::RANK_LT_JG ? "BOTH_FORCEJUMP1" : "BOTH_FLIP_F";
+		if ( clear && StartPhase( JUMP_CHASE, clip ) ) {
+			spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
+			TurnToward( landing );
+			physics->SetLinearVelocity( launch );
+			spawnArgs.SetBool( "duelJumping", true );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "DUEL_JUMP t=%d actor=%s request=pursuit charge=%d safe=1 reason=clear_arc\n",
+								  gameLocal.time, GetName( ), int( launch.z ) );
 			}
-			const char *clip =
-				Rank( ) != jk2::RANK_CREWMAN && Rank( ) <= jk2::RANK_LT_JG ? "BOTH_FORCEJUMP1" : "BOTH_FLIP_F";
-			if ( clear && StartPhase( JUMP_CHASE, clip ) ) {
-				spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
-				TurnToward( landing );
-				physics->SetLinearVelocity( launch );
-				spawnArgs.SetBool( "duelJumping", true );
-				if ( DebugActions( ) ) {
-					gameLocal.Printf( "DUEL_JUMP t=%d actor=%s request=pursuit charge=%d safe=1 reason=clear_arc\n",
-									  gameLocal.time, GetName( ), int( launch.z ) );
-				}
-				jkx::PlayForceCue( *this, "snd_jump" );
-				PlayCombatVoice( "jump" );
-				return true;
-			}
+			jkx::PlayForceCue( *this, "snd_jump" );
+			PlayCombatVoice( "jump" );
+			return true;
 		}
 	}
 	return false;
