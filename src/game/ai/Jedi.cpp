@@ -357,6 +357,13 @@ void jkxJedi::OnDeath( ) {
 	idAI::OnDeath( );
 }
 
+bool jkxJedi::RejectPhase( const char *clip, const char *reason ) const {
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_REJECT t=%d actor=%s clip=%s reason=%s\n", gameLocal.time, GetName( ), clip, reason );
+	}
+	return false;
+}
+
 bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool mobile, jkx::saberMoveName_t move,
 						  jkxSaberMoveController::event_t event ) {
 	if ( DebugActions( ) ) {
@@ -365,11 +372,11 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 	}
 	if ( GetAnim( ANIMCHANNEL_TORSO, clip ) == 0 ) {
 		gameLocal.Warning( "Missing saber animation %s on %s", clip, GetName( ) );
-		return false;
+		return RejectPhase( clip, "missing_animation" );
 	}
 	if ( move != jkx::LS_NONE ) {
 		if ( aifl.scripted ) {
-			return false;
+			return RejectPhase( clip, "scripted" );
 		}
 		const bool stationary = !spawnArgs.GetBool( "duelJumping" ) && !this->move.fl.crouching && legsAnim.IsIdle( ) &&
 								!this->move.fl.moving && GetPhysics( )->HasGroundContacts( );
@@ -391,11 +398,7 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 								   }
 								   return true;
 							   } ) ) {
-			if ( DebugActions( ) ) {
-				gameLocal.Printf( "DUEL_REJECT t=%d actor=%s clip=%s reason=move_controller\n", gameLocal.time,
-								  GetName( ), clip );
-			}
-			return false;
+			return RejectPhase( clip, "move_controller" );
 		}
 		if ( mobile && GetEnemy( ) != NULL ) {
 			FaceDuelOpponent( *GetEnemy( ) );
@@ -405,7 +408,7 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		}
 	} else if ( mobile ) {
 		if ( aifl.scripted ) {
-			return false;
+			return RejectPhase( clip, "scripted" );
 		}
 		if ( !aifl.action ) {
 			PerformAction( "Torso_SaberMove", 0, false );
@@ -415,7 +418,7 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 	} else {
 		ScriptedAnim( clip, 0, loop, true );
 		if ( !aifl.scripted ) {
-			return false;
+			return RejectPhase( clip, "scripted_anim_declined" );
 		}
 	}
 	tactic = move == jkx::LS_NONE ? requested : READY;

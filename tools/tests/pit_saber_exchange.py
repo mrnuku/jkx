@@ -68,6 +68,35 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit, observation=None
         clock.unlink(missing_ok=True)
 
 
+def report_battle_timeout(trace, opponent):
+    actors = ("luke", opponent)
+    snapshots = {}
+    goals = {}
+    for line in trace.splitlines():
+        state = re.match(r"DUEL_STATE t=(\d+) actor=(\S+) .*? goal=([-\d.]+ [-\d.]+ [-\d.]+)(?: |$)", line)
+        if state and state[2] in actors:
+            goals[state[2]] = f"{state[3]} at {state[1]} ms"
+        sample = re.match(r"testMission: name=(\S+) health=(-?\d+) .*? origin=\(([^)]+)\)", line)
+        if sample and sample[1] in actors:
+            snapshots[sample[1]] = (sample[2], float(sample[3].split()[2]))
+    for actor in actors:
+        if actor in snapshots:
+            hp, height = snapshots[actor]
+            print(f"Timeout: {actor} health={hp} Z={height:g} last goal={goals.get(actor, 'unsampled')}")
+    if all(actor in snapshots for actor in actors):
+        print(f"Final sampled elevation (Luke minus {opponent}): {snapshots['luke'][1] - snapshots[opponent][1]:g}")
+    hits = re.findall(r"^JKX_DUELIST_HIT (\S+) (\S+) -?\d+ t=(\d+) damage=([1-9]\d*) ", trace, re.M)
+    last = next((hit for hit in reversed(hits) if set(hit[:2]) == set(actors)), None)
+    if last:
+        print(f"Last damaging saber exchange: {last[0]} hit {last[1]} for {last[3]} at {last[2]} ms")
+    else:
+        print("No damaging saber exchange recorded between the duelists.")
+    pain = re.findall(r"^DUEL_PAIN t=(\d+) actor=(\S+) damage=([1-9]\d*) ", trace, re.M)
+    latest = next((event for event in reversed(pain) if event[1] in actors), None)
+    if latest:
+        print(f"Last pain event: {latest[1]} took {latest[2]} at {latest[0]} ms")
+
+
 def report_jedi_decisions(trace, opponent="tavion"):
     """Separate AI requests, moves that started, and safety vetoes in the staged game."""
     decision_counts = Counter()
@@ -171,7 +200,7 @@ def report_jedi_decisions(trace, opponent="tavion"):
         r"DUEL_REJECT t=(\d+) actor=(\S+) clip=(\S+)", trace))
     unaccounted = requests - starts - rejected
     print(f"AI clip requests: {requests.total()}, started {(requests & starts).total()}, "
-          f"controller rejected {(requests & rejected).total()}, without an outcome {unaccounted.total()}")
+          f"rejected {(requests & rejected).total()}, without an outcome {unaccounted.total()}")
     if unaccounted:
         raise RuntimeError(f"Missing playback outcome for {next(iter(unaccounted))}")
     bindings = {}
@@ -1098,6 +1127,8 @@ def main():
                       "+exec", f"configs/{cfg.name}"], 150 + (args.battle_limit * 3 if args.battle else 0), visible=True)
     if re.search(r"(?m)^(?:FATAL|ERROR):", log):
         raise RuntimeError(f"Engine error in {engine_log}")
+    if args.battle and "DUEL_FINISHED_limit" in log:
+        report_battle_timeout(engine_log.read_text(encoding="utf-8", errors="replace"), args.opponent)
     if "EXCHANGE_DONE" not in log or any(not p.is_file() for p in native_files + ([] if args.native_only else reference_files)):
         raise RuntimeError("Incomplete Pit capture sequence")
     for actor, power, before, after in re.findall(

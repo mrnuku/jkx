@@ -94,6 +94,7 @@ private:
 	};
 
 	static const forceMove_t forceMoves[ FORCE_POWER_COUNT ];
+	bool RejectPhase( const char *clip, const char *reason ) const;
 	bool StartPhase( phase_t phase, const char *clip, bool loop = false, bool mobile = false,
 					 jkx::saberMoveName_t			 move  = jkx::LS_NONE,
 					 jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
