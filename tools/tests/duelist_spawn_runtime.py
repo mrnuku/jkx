@@ -311,6 +311,8 @@ void fireRangedOpponent() {
 }
 void moveBeyondWatchRange() {
     $player1.setOrigin('305 -1220 -31');
+    $patroller.setKey("no_combat_talk", "1");
+    sys.println("PATROL_DETECTION_SHADER " + $patroller.getKey("snd_battle"));
 }
 void setupPatrolAlly() {
     sys.setSpawnArg("name", "patrol_ally");
@@ -919,6 +921,17 @@ void killShadow() {
         watch = re.search(r"JEDI_INVESTIGATE t=(\d+) actor=patroller count=1 look=player1 focus=1", log)
         if not watch or "JEDI_PATROL enemy=0" not in log:
             raise RuntimeError("Distant patrol did not focus its gaze on the watched player before investigation")
+        calls = re.findall(r"^JEDI_DETECTED t=(\d+) actor=patroller event=([123]) sound=(\d+) until=(\d+)$", log, re.M)
+        shader = re.search(r"^PATROL_DETECTION_SHADER jkx/npc/(\w+)/battle$", log, re.M)
+        if len(calls) != 1 or not shader:
+            raise RuntimeError(f"Expected one numbered detection call during patrol: {calls}")
+        tick, variant, duration, until = map(int, calls[0])
+        sample = root / f".install/jkx/sound/jk2/npc_voice/{shader[1]}/jdetected{variant}.wav"
+        with wave.open(str(sample)) as voice:
+            expected = round(1000 * voice.getnframes() / voice.getframerate())
+        if tick != int(watch[1]) or until != tick + 3000 or abs(duration - expected) > 1:
+            raise RuntimeError(f"Wrong detection tick, sample or speaker deadline: {calls[0]}, {expected=}")
+        print(f"Patrol played {sample.name} for {duration} ms at {tick} ms")
         print("First investigation with persistent player gaze at", watch[1])
         return
     if args.patrol_targets or args.retarget:
