@@ -18,14 +18,16 @@ CONTROLLED_LEDGE_MARKER = 841027
 
 
 @contextmanager
-def saber_obstruction(profile, enabled):
-    if not enabled:
+def pit_fixture_script(profile, obstruction, functions):
+    if not obstruction and not functions:
         yield
         return
     script = profile / "jkx/maps/jk2/pit.script"
     script.parent.mkdir(parents=True, exist_ok=True)
     with script.open("x", encoding="ascii") as output:
-        output.write("""
+        output.write("\n".join(functions))
+        if obstruction:
+            output.write("""
 void obstructReturn() {
     entity caster;
     while (!caster) {
@@ -242,6 +244,32 @@ def check_flight_reload(trace):
     if baseline != restored:
         raise RuntimeError(f"Mid-flight reload changed the outcome: {baseline} -> {restored}")
     print(f"Original and restored catch at {baseline[0][0][0]} ms, health {dict(baseline[1])}")
+
+
+def check_dropped_hilt_reload(trace):
+    initial, comparison = trace.split("HILT_SAVE_BEGIN", 1)
+    original, replay = comparison.split("HILT_RELOAD_BEGIN", 1)
+    if not re.search(r"^DUEL_HILT_DROP .*actor=desann target=luke$", initial, re.M) or "DUEL_HILT_SETTLE" in initial:
+        raise RuntimeError("Save missed the falling hilt")
+    if "Saved 'jedi_hilt_fixture'" not in original or not re.search(r"loading a v\d+ savegame", replay):
+        raise RuntimeError("Missing successful save or reload")
+
+    def outcome(segment):
+        samples = re.findall(r"^HILT_SAMPLE (\S+) position=(.+?) velocity=(.+)$", segment, re.M)
+        if len(samples) < 3 or len({sample[1] for sample in samples}) < 3:
+            raise RuntimeError(f"Missing falling trajectory samples: {samples}")
+        events = re.findall(r"^DUEL_(HILT_SETTLE|HILT_PULL|SABER_CATCH) t=(\d+) actor=desann(.*)$", segment, re.M)
+        if [event[0] for event in events] != ["HILT_SETTLE", "HILT_PULL", "SABER_CATCH"]:
+            raise RuntimeError(f"Incomplete hilt recovery: {events}")
+        if "DUEL_HILT_DROP" in segment:
+            raise RuntimeError("Impact replayed after the save")
+        return events, samples
+
+    uninterrupted = outcome(original)
+    restored = outcome(replay)
+    if restored != uninterrupted:
+        raise RuntimeError(f"Restored hilt diverged: {uninterrupted} -> {restored}")
+    print(f"Matched {len(restored[1])} falling samples and recovery: {restored[0]}")
 
 
 def report_jedi_decisions(trace, opponent="tavion"):
@@ -983,7 +1011,7 @@ def main():
     parser.add_argument("--wrist-wall", action="store_true", help="test a close saber return with the caster wrist obstructed")
     parser.add_argument("--return-wall", action="store_true", help="move a solid behind an outbound saber in the ranged Desann fixture")
     parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
-    parser.add_argument("--hilt-recovery", choices=("clear", "blocked"), help="qualify a boss slapping a thrown saber down in the ranged encounter")
+    parser.add_argument("--hilt-recovery", choices=("clear", "blocked", "reload"), help="qualify a boss slapping a thrown saber down in the ranged encounter")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
     parser.add_argument("--reload-throw", action="store_true", help="save and restore Luke's throw during his Grip counter")
     parser.add_argument("--require-force-during-throw", action="store_true",
@@ -1020,6 +1048,7 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    reload_hilt = args.hilt_recovery == "reload"
     if args.landing_voice and not args.actor_landing:
         parser.error("--landing-voice requires --actor-landing")
     if sum(map(bool, (args.return_wall, args.wrist_wall, args.hilt_recovery))) > 1:
@@ -1198,6 +1227,12 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
+            if reload_hilt:
+                # Hold a ranged encounter until a real throw connects, independent of
+                # which competing power Desann considers on his first decision tick.
+                native[-1] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
+                               " force_grip_level 0 force_lightning_level 0")
+                native.append('script "$luke.becomePassive(1);"')
             if args.wrist_wall:
                 native.extend(['spawn func_static name wrist_panel solid 1 origin "400 -750 -100" mins "-7 -7 -7" maxs "7 7 7"',
                                'testMission call obstructReturn'])
@@ -1231,7 +1266,8 @@ def main():
     if args.openjo_trace_module:
         reference.insert(0, "set d_saberBattleLog 1")
     reference.append("wait 60")
-    native.append("waitMsec 1000")
+    if not reload_hilt:
+        native.append("waitMsec 1000")
     exchanges = [("forward", False, 25), ("moveleft", True, 28), ("back", False, 20),
                  ("moveright", True, 40), ("forward", True, 30)]
     if args.from_spawn:
@@ -1252,6 +1288,12 @@ def main():
         sample = ["waitMsec 950", "testMission luke", "testMission tavion"]
         native.extend(["waitMsec 800", "echo FLIGHT_SAVE_BEGIN", "saveGame jedi_flight_fixture", *sample,
                        "echo FLIGHT_RELOAD_BEGIN", "loadGame jedi_flight_fixture", "wait 1", "ai_debugActions *", *sample])
+    if reload_hilt:
+        exchanges = []
+        native.extend(["testMission call sampleFallingHilt", "exec configs/duel_clock.cfg",
+                       "echo HILT_SAVE_BEGIN", "saveGame jedi_hilt_fixture", "waitMsec 2000",
+                       "echo HILT_RELOAD_BEGIN", "loadGame jedi_hilt_fixture", "wait 1",
+                       "ai_debugActions *", "waitMsec 2000"])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
     for i, (movement, attack, frames) in enumerate(exchanges):
         if args.player_grip and i in (2, 5, 7):
@@ -1285,11 +1327,34 @@ def main():
             native.append(f'screenshot "screenshots/{stem}_{i}.png"')
         if args.battle:
             native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
-    if args.battle and not args.reload_throw:
+    if args.battle and not (args.reload_throw or reload_hilt):
         reference.append('exec "duel_clock.cfg"')
         native.append('exec "configs/duel_clock.cfg"')
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
+    functions = []
+    if reload_hilt:
+        functions.append("""
+void sampleFallingHilt() {
+    float deadline = sys.getTime() + 20;
+    while ($desann.getKey("saberDroppedVelocity") == "" && sys.getTime() < deadline) {
+        sys.waitFrame();
+    }
+    while ($desann.getKey("saberDroppedVelocity") != "" && $desann.getKey("saberSettledTime") == "") {
+        sys.waitFrame();
+        sys.println("HILT_SAMPLE " + sys.getTime() + " position=" + $desann.getKey("npc_saber_position")
+                    + " velocity=" + $desann.getKey("saberDroppedVelocity"));
+    }
+}
+""")
+    if reload_hilt or args.reload_throw:
+        # Save restoration recompiles script sources by filename. Give setup commands
+        # a real map script so the snapshot can recreate its original program.
+        for index, command in enumerate(native):
+            if command.startswith('script "') and command.endswith('"'):
+                name = f"setupExchange{index}"
+                functions.append(f"void {name}() {{ {command[8:-1]}; }}\n")
+                native[index] = f"testMission call {name}"
     cfg = home / "OpenJK" / f"{label}.cfg"
     if not args.native_only:
         cfg.write_text("\n".join(reference) + "\n", encoding="ascii")
@@ -1362,9 +1427,13 @@ def main():
             observation = re.compile(r"^DUEL_GRIP_RECOVERED .*actor=luke .*choked=1")
     if args.require_grip_voice:
         observation = re.compile(r"^JEDI_GRIP_TAUNT .*actor=desann .*sound=[1-9]")
-    with saber_obstruction(profile, args.wrist_wall or args.hilt_recovery == "blocked" or args.return_wall), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
-                      f"waitMsec 1000\ntestMission player1\ntestMission luke\ntestMission {args.opponent}",
-                      re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"), args.battle_limit, observation):
+    clock_commands = f"waitMsec 1000\ntestMission player1\ntestMission luke\ntestMission {args.opponent}"
+    if reload_hilt:
+        observation = re.compile(r"^DUEL_HILT_DROP .*actor=desann target=luke")
+        clock_commands = "waitMsec 32\ntestMission player1"
+    with pit_fixture_script(profile, args.wrist_wall or args.hilt_recovery == "blocked" or args.return_wall, functions), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
+                      clock_commands, re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"),
+                      20 if reload_hilt else args.battle_limit, observation):
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                      profile, root / ".tmp/jkx/runtime-cache", label,
                      ["+set", "g_skill", str(args.skill), "+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "com_skipLoadingContinue", "1",
@@ -1389,6 +1458,9 @@ def main():
         print(f"Luke broke his taunt and requested attack at {close[1]} ms, predicted reach {close[2]}")
     if args.reload_throw:
         check_flight_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
+        return
+    if reload_hilt:
+        check_dropped_hilt_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
     for actor, power, before, after in re.findall(
             r"^DUEL_FORCE_START t=\d+ actor=(\w+) power=(\w+) energy=(\d+) after=(\d+)", log, re.M):
