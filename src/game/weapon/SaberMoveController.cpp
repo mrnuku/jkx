@@ -954,15 +954,7 @@ int jkxSaberMoveController::Pressure( idActor &actor ) {
 		}
 		nextPress						 = gameLocal.time + 100;
 		const int				 skill	 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-		static const char *const ranks[] = { "civilian", "crewman", "ensign",	 "lt_jg",
-											 "lt",		 "lt_comm", "commander", "captain" };
-		int						 rank	 = 0;
-		for ( int i = 1; i < 8; ++i ) {
-			if ( !idStr::Icmp( actor.spawnArgs.GetString( "npc_rank" ), ranks[ i ] ) ) {
-				rank = i;
-				break;
-			}
-		}
+		const int				 rank	 = static_cast<const jkxJedi &>( actor ).Rank( );
 		float chance = Min( 5.0f, 0.5f * rank + ( skill ? 1.0f : 0.0f ) );
 		if ( !idStr::Icmp( actor.GetEntityDefName( ), "desann" ) ) {
 			chance = skill ? 4.0f : 3.0f;
@@ -979,7 +971,7 @@ int jkxSaberMoveController::Pressure( idActor &actor ) {
 
 void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t result, bool winner, bool animate ) {
 	const saberLockPose_t pose = lockPose;
-	if ( animate && actor.IsType( jkxJedi::Type ) && result == LOCK_VICTORY && winner &&
+	if ( animate && actor.IsType( jkxJedi::Type ) && result != LOCK_STALEMATE && winner &&
 		 partner.GetEntity( ) != NULL ) {
 		actor.spawnArgs.SetInt( "lock_won_enemy", gameLocal.GetSpawnId( partner.GetEntity( ) ) );
 	}
@@ -1005,6 +997,14 @@ void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t resul
 		anim.PlayAnim( ANIMCHANNEL_TORSO, releaseAnim, gameLocal.time, 0 );
 		anim.PlayAnim( ANIMCHANNEL_LEGS, releaseAnim, gameLocal.time, 0 );
 		releaseEnd = anim.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
+	}
+	if ( !winner && result != LOCK_STALEMATE ) {
+		actor.SetPainDebounceTime( Max( gameLocal.time, releaseEnd ) + 500 );
+	}
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_RELEASE t=%d actor=%s result=%d initiator=%d clipEnd=%d painUntil=%d advantage=%d\n",
+						  gameLocal.time, actor.GetName( ), int( result ), int( winner ), releaseEnd,
+						  actor.GetPainDebounceTime( ), actor.spawnArgs.GetInt( "lock_won_enemy" ) );
 	}
 }
 
@@ -1057,7 +1057,8 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 				result = a > 1 && b > 1 && gameLocal.random.RandomInt( idMath::Abs( a - b ) + 2 ) == 0 ? LOCK_DRAW
 																									   : LOCK_STALEMATE;
 			}
-			const bool winner = ( lockFrame <= 0 ) == ( LockStep( lockPose, 1 ) < 0 );
+			// On timeout the actor processing PM_SaberLockBreak takes the initiating side of the draw.
+			const bool winner = !won || ( lockFrame <= 0 ) == ( LockStep( lockPose, 1 ) < 0 );
 			if ( d_saberBattleLog.GetBool( ) ) {
 				gameLocal.Printf( "SABER_UNLOCK time=%d actors=%s,%s result=%d frame=%d\n", gameLocal.time,
 								  actor.GetName( ), other->GetName( ), int( result ), lockFrame );
