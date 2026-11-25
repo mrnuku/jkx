@@ -3496,36 +3496,62 @@ bool jkxJedi::FaceChaseGoal( const idActor &opponent ) {
 void jkxJedi::FollowLeaderJump( idActor &guide ) {
 	const int now = gameLocal.time;
 	const int due = spawnArgs.GetInt( "nextFollowThink" );
-	if ( now < due || guide.health <= 0 || cinematic || aifl.scripted || CombatPhase( ) != READY ) {
+	if ( now < due || guide.health <= 0 || cinematic || aifl.scripted ) {
 		return;
 	}
 	const int interval = BehaviorInterval( );
 	spawnArgs.SetInt( "nextFollowThink", ( now - due < interval ? due : now ) + interval );
 	const idVec3 start	  = GetPhysics( )->GetOrigin( );
 	const idVec3 goal	  = guide.GetPhysics( )->GetOrigin( );
+	if ( now < spawnArgs.GetInt( "forceJumpChasing" ) ) {
+		TurnToward( goal );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_FOLLOW_FACING t=%d actor=%s ideal=%.2f goalYaw=%.2f yaw=%.2f\n", now, GetName( ),
+							  move.ideal_yaw, ( goal - start ).ToYaw( ), move.current_yaw );
+		}
+		return;
+	}
+	if ( CombatPhase( ) != READY ) {
+		return;
+	}
 	const float	 distance = ( goal - start ).Length( );
-	if ( distance < spawnArgs.GetFloat( "follow_distance", "96" ) * 0.83f ) {
+	const idVec3 blockedDest  = move.goalEntityOrigin;
+	const bool	 retryBlocked = jk2::JediRetryFollowJump(
+		move.fl.blocked, move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == &guide,
+		blockedDest.z - start.z );
+	const bool close = distance < spawnArgs.GetFloat( "follow_distance", "96" ) * 0.83f;
+	if ( close && !retryBlocked ) {
 		return;
 	}
 	idBounds hull = GetPhysics( )->GetBounds( );
 	hull[ 0 ].z += 18.0f;
 	trace_t trace;
 	gameLocal.TraceBounds( this, trace, start, goal, hull, MASK_MONSTERSOLID & ~CONTENTS_BODY, this );
-	if ( trace.fraction >= 1.0f ) {
-		return;
-	}
-	if ( idMath::Fabs( goal.z - start.z ) <= 48.0f ) {
+	bool blockedAhead = trace.fraction < 1.0f;
+	if ( blockedAhead && idMath::Fabs( goal.z - start.z ) <= 48.0f ) {
 		const float radius	= Max( hull[ 1 ].x, hull[ 1 ].y );
 		idEntity   *blocker = gameLocal.GetTraceEntity( trace );
 		if ( distance * ( 1.0f - trace.fraction ) <= radius ||
 			 ( blocker && blocker->IsType( idDoor::Type ) && !static_cast<idDoor *>( blocker )->IsLocked( ) &&
 			   ( trace.endpos - start ).LengthSqr( ) >= Square( 16.0f ) ) ) {
-			return;
+			blockedAhead = false;
 		}
 	}
-	if ( CanSee( &guide, false ) && FaceChaseGoal( guide ) && TryJumpChase( goal, &guide ) && DebugActions( ) ) {
-		gameLocal.Printf( "JEDI_FOLLOW_JUMP t=%d actor=%s leader=%s rise=%.1f\n", now, GetName( ), guide.GetName( ),
-						  goal.z - start.z );
+	if ( !close && blockedAhead && CanSee( &guide, false ) && FaceChaseGoal( guide ) && TryJumpChase( goal, &guide ) ) {
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_FOLLOW_JUMP t=%d actor=%s leader=%s rise=%.1f\n", now, GetName( ), guide.GetName( ),
+							  goal.z - start.z );
+		}
+		return;
+	}
+	// NPC_GetMoveInformation remembers the attempted goal before obstacle avoidance.
+	if ( retryBlocked ) {
+		spawnArgs.SetInt( "jumpChaseDebounce", -1 );
+		const bool jumped = TryJumpChase( blockedDest, NULL );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_FOLLOW_BLOCKED t=%d actor=%s dest=%s jumped=%d\n", now, GetName( ),
+							  blockedDest.ToString( 2 ), int( jumped ) );
+		}
 	}
 }
 

@@ -547,6 +547,11 @@ enum class jediHunt_t {
 	TRY_BLOCKED_DEST
 };
 
+// NPC_BSJedi_FollowLeader retries the attempted goal only for a blocked vertical separation over 64 units.
+inline bool JediRetryFollowJump( bool blocked, bool followingGuide, float rise ) {
+	return blocked && followingGuide && ( rise < -64.0f || rise > 64.0f );
+}
+
 // NPC_MoveToGoal reports navigation success; native MoveToEnemy also succeeds after StopMove.
 inline jediHunt_t JediHuntResult( bool navigating, bool done, bool blocked ) {
 	if ( !navigating || done ) {
