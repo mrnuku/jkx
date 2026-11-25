@@ -463,3 +463,49 @@ void jkxSaberPresentation::PresentScorch( idActor &actor, const trace_t &solid, 
 						  collision != NULL ? collision->GetName( ) : "<none>" );
 	}
 }
+
+namespace jkx {
+
+static int	  clashStarted = -1;
+static idVec3 clashPoint;
+
+void BladeClashEffect( const idVec3 &point ) {
+	clashStarted = gameLocal.time;
+	clashPoint	 = point;
+}
+
+void ClearBladeClash( ) {
+	clashStarted = -1;
+}
+
+// Outcast CG_SaberClashFlare starts 50 ms into a 150 ms shrinking flash.
+void DrawBladeClash( const renderView_t &view ) {
+	const int age = gameLocal.time - clashStarted;
+	if ( clashStarted < 0 || age < 0 || age >= 100 ) {
+		return;
+	}
+	const idVec3 delta = clashPoint - view.vieworg;
+	const float	 depth = delta * view.viewaxis[ 0 ];
+	if ( depth < 0.2f ) {
+		return;
+	}
+	trace_t trace;
+	gameLocal.TracePoint( NULL, trace, view.vieworg, clashPoint, CONTENTS_SOLID, NULL );
+	if ( trace.fraction < 1.0f ) {
+		return;
+	}
+	const float x =
+		320.0f * ( 1.0f - ( delta * view.viewaxis[ 1 ] ) / ( depth * idMath::Tan( DEG2RAD( view.fov_x * 0.5f ) ) ) );
+	const float y =
+		240.0f * ( 1.0f - ( delta * view.viewaxis[ 2 ] ) / ( depth * idMath::Tan( DEG2RAD( view.fov_y * 0.5f ) ) ) );
+	const float range	 = Min( delta.Length( ), 800.0f );
+	const float size	 = 600.0f * ( ( 100 - age ) / 150.0f ) * ( 2.35f - range / 400.0f );
+	const bool	viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	renderSystem->SetColor4( 0.8f, 0.8f, 0.8f, 1.0f );
+	renderSystem->DrawStretchPic( x - size * 0.5f, y - size * 0.5f, size, size, 0, 0, 1, 1,
+								  declManager->FindMaterial( "jkx/saber/clash_flash" ) );
+	renderSystem->SetColor4( 1, 1, 1, 1 );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+}

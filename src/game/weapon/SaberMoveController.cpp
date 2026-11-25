@@ -1157,7 +1157,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			}
 		}
 		if ( locked ) {
-			BladeClashEffect( passes[ i ].guard.crossing, passes[ i ].guard.end - passes[ i ].guard.start );
+			BladeClashEffect( passes[ i ].guard.crossing );
 		}
 	}
 	for ( int j = 0; j < reactions.Num( ); ++j ) {
@@ -1193,7 +1193,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		const bladeGuard_t &guard = passes[ i ].guard;
 		defender->StartSound( defender->IsType( idPlayer::Type ) ? "snd_block" : "snd_saber_block", SND_CHANNEL_WEAPON,
 							  0, false, NULL );
-		BladeClashEffect( guard.crossing, guard.end - guard.start );
+		BladeClashEffect( guard.crossing );
 	}
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		if ( heldBlades[ i ].controller->Paired( ) ) {
