@@ -124,7 +124,24 @@ inline bool JediCanDodge( jediRank_t rank ) {
 	return rank == RANK_CREWMAN || rank >= RANK_LT_JG;
 }
 
-// Ordinary held-saber branches of Outcast Jedi_CombatDistance.
+// WP_RunSaber selects linear speed from the distance to this frame's steering destination.
+inline float SaberFlightSpeed( int rank, bool returning, float distance, bool hasTarget, float targetMaxX ) {
+	if ( returning ) {
+		return 500.0f;
+	}
+	if ( rank == 3 && !hasTarget ) {
+		return distance < 200.0f ? 400.0f - 2.0f * distance : 500.0f;
+	}
+	if ( distance < 50.0f ) {
+		const float speed = 2.0f * distance + 30.0f;
+		if ( speed < 120.0f && distance > ( hasTarget ? targetMaxX : 24.0f ) ) {
+			return 120.0f;
+		}
+		return speed;
+	}
+	return 500.0f;
+}
+
 // Outcast Jedi_CombatDistance tests the commanded throw distance before ordinary aggression.
 inline int JediThrowDirection( int enemyDistance, float throwDistance ) {
 	if ( enemyDistance < throwDistance ) {
