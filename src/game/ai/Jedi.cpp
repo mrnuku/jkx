@@ -692,10 +692,6 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 		return false;
 	}
 	const float distance = EnemyDistance( target );
-	if ( !CanSee( &target, false ) ||
-		 idMath::Fabs( target.GetPhysics( )->GetOrigin( ).z - GetPhysics( )->GetOrigin( ).z ) >= 32.0f ) {
-		return false;
-	}
 	// Jedi_CombatDistance requests a direction; Jedi_DebounceDirectionChanges
 	// can keep the previous direction or pause before a reversal.
 	const int aggression = spawnArgs.GetInt( "aggression", "3" );
@@ -737,6 +733,11 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 		direction = -1;
 	}
 	spawnArgs.SetInt( "duel_forwardmove", direction * 127 );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_FOOTWORK t=%d actor=%s reach=%.2f rise=%.2f los=%d aggression=%d direction=%d\n", now,
+						  GetName( ), distance, target.GetPhysics( )->GetOrigin( ).z - GetPhysics( )->GetOrigin( ).z,
+						  int( CanSee( &target, false ) ), aggression, direction );
+	}
 	spawnArgs.SetInt( "duel_hold_enemy", gameLocal.GetSpawnId( &target ) );
 	spawnArgs.SetInt( "duel_hold_until", direction > 0 ? 0 : spawnArgs.GetInt( "nextDuelThink" ) );
 	if ( direction <= 0 && move.moveCommand == MOVE_TO_ENEMY ) {
