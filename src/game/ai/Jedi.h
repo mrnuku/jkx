@@ -68,6 +68,7 @@ private:
 	void CheckCloak( );
 	int BehaviorInterval( ) const;
 	void VictorySpeech( );
+	void BattleTaunt( const idEntity &opponent );
 	bool UpdateGloat( );
 	idActor *NearestVisibleEnemy( );
 	bool FindFollowerEnemy( );

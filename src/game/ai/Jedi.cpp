@@ -861,7 +861,7 @@ void jkxJedi::VictorySpeech( ) {
 		}
 	}
 	if ( gameLocal.world ) {
-		gameLocal.world->spawnArgs.SetInt( va( "voice_team%d_next", team ), until );
+		gameLocal.world->spawnArgs.SetInt( va( "jediSpeechDebounceTime%d", team ), until );
 	}
 }
 
@@ -3389,6 +3389,37 @@ void jkxJedi::UpdateBlade( ) {
 	saberMoves.SubmitBlade( *this, base, tip, attackStyle, damaging );
 }
 
+void jkxJedi::BattleTaunt( const idEntity &opponent ) {
+	const int	now		= gameLocal.time;
+	const idStr teamKey = va( "jediSpeechDebounceTime%d", team );
+	const bool	training =
+		team == TEAM_MARINE && opponent.IsType( jkxJedi::Type ) &&
+		idStr::Icmp( opponent.spawnArgs.GetString( "npc_class", opponent.GetEntityDefName( ) ), "jedi" ) == 0;
+	const bool trainer = Rank( ) == jk2::RANK_COMMANDER &&
+						 idStr::Icmp( spawnArgs.GetString( "npc_class", GetEntityDefName( ) ), "jedi" ) == 0;
+	const int  event =
+		jk2::JediTauntEvent( JediRandomInt, now, spawnArgs.GetInt( "chatter" ), spawnArgs.GetInt( "voice_next" ),
+							 gameLocal.world->spawnArgs.GetInt( teamKey.c_str( ) ), training, trainer );
+	if ( !event ) {
+		return;
+	}
+	int length = 0;
+	if ( !spawnArgs.GetBool( "no_combat_talk" ) && !IsSpeaking( ) && spawnArgs.GetString( "snd_taunt" )[ 0 ] ) {
+		StartSound( "snd_taunt", SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
+		if ( length > 0 ) {
+			spawnArgs.SetInt( "voice_count", spawnArgs.GetInt( "voice_count" ) + 1 );
+		}
+	}
+	spawnArgs.SetInt( "voice_next", now + 6000 );
+	gameLocal.world->spawnArgs.SetInt( teamKey.c_str( ), now + 6000 );
+	const int chatter = now + 5000 + JediRandomInt( 5001 );
+	spawnArgs.SetInt( "chatter", chatter );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_TAUNT t=%d actor=%s event=%d teamUntil=%d chatter=%d sound=%d\n", now, GetName( ),
+						  event, now + 6000, chatter, length );
+	}
+}
+
 void jkxJedi::CombatIdle( idEntity &opponent ) {
 	const int			  now = gameLocal.time;
 	const jk2::jediIdle_t choice = jk2::JediCombatIdle(
@@ -3417,13 +3448,7 @@ void jkxJedi::CombatIdle( idEntity &opponent ) {
 			animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, now, 0 );
 		}
 	} else {
-		if ( JediRandomInt( 4 ) == 0 ) {
-			const int spoken = spawnArgs.GetInt( "voice_count" );
-			PlayCombatVoice( "taunt" );
-			if ( spoken != spawnArgs.GetInt( "voice_count" ) ) {
-				spawnArgs.SetInt( "chatter", now + 5000 + JediRandomInt( 5001 ) );
-			}
-		}
+		BattleTaunt( opponent );
 		if ( choice == jk2::jediIdle_t::LOWER_AND_VOICE ) {
 			spawnArgs.SetInt( "taunting", now + 5000 + JediRandomInt( 5001 ) );
 		}

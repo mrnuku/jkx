@@ -304,6 +304,19 @@ enum class jediIdle_t {
 	LOWER_AND_GESTURE
 };
 
+// Jedi_BattleTaunt uses strict speech deadlines and a separate five-to-ten-second chatter timer.
+template<class Random>
+inline int JediTauntEvent( Random &random, int now, int chatter, int speakerUntil, int teamUntil, bool training,
+						   bool trainer ) {
+	if ( now < chatter || random( 4 ) != 0 || speakerUntil >= now || teamUntil >= now ) {
+		return 0;
+	}
+	if ( training ) {
+		return trainer ? 1 : 0;
+	}
+	return 1 + random( 3 );
+}
+
 // Jedi_CombatIdle from Outcast SP. RandomInt takes an exclusive upper bound.
 template<class Random>
 inline jediIdle_t JediCombatIdle( Random &random, float distance, int aggression, bool shadowtrooper, bool friendly,

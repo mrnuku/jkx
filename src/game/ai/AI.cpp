@@ -4453,7 +4453,7 @@ idAI::UpdateChatter
 =====================
 */
 void idAI::UpdateChatter ( void ) {
-	if ( spawnArgs.GetBool( "voice_ready" ) && aifl.awake ) {
+	if ( spawnArgs.GetBool( "voice_ready" ) && aifl.awake && !( enemy.ent && IsType( jkxJedi::Type ) ) ) {
 		if ( enemy.ent != NULL ) {
 			const char *fallback = move.fl.crouching || IsBehindCover( ) ? "cover" : "chase";
 			const char *cue		 = spawnArgs.GetString( "voice_combat_chatter" );
