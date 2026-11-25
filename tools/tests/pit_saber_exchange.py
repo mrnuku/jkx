@@ -864,6 +864,7 @@ def main():
     parser.add_argument("--require-rear", action="store_true", help="require a rear attack to start on both animation channels in a native battle")
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
+    parser.add_argument("--taunt-approach", action="store_true", help="start Luke mid-taunt and check his next close-range attack request")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
     parser.add_argument("--reload-throw", action="store_true", help="save and restore Luke's throw during his Grip counter")
     parser.add_argument("--require-force-during-throw", action="store_true",
@@ -983,6 +984,10 @@ def main():
         stem += "_second"
     if args.require_force_during_throw:
         stem += "_grip_counter"
+    if args.taunt_approach:
+        if not (args.battle and args.native_only):
+            parser.error("--taunt-approach requires --native-only and --battle")
+        stem += "_taunt"
     if args.reload_throw:
         stem += "_reload"
     label = f"pit-saber-{stem}"
@@ -1008,6 +1013,8 @@ def main():
                           "wait 2", "npc spawn luke luke", "setviewpos 806 -1370 4 90"])
         native.extend(["notarget", "noclip", "ui_showGun 0", "pm_thirdPerson 0", "setviewpos 806 -1370 4 0 90 0",
                        f'spawn luke name luke origin "{x} {y} -10" angle 0', "ai_debugActions *"])
+        if args.taunt_approach:
+            native[-2] += " taunting 10000 saber_active 0"
         if args.npc_grip:
             native[-2] += " force_push_level 0"
         if args.require_force_during_throw:
@@ -1215,6 +1222,16 @@ def main():
         report_battle_timeout(engine_log.read_text(encoding="utf-8", errors="replace"), args.opponent)
     if "EXCHANGE_DONE" not in log or any(not p.is_file() for p in native_files + ([] if args.native_only else reference_files)):
         raise RuntimeError("Incomplete Pit capture sequence")
+    if args.taunt_approach:
+        trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        close = re.search(r"^DUEL_TAUNT_CLOSE t=(\d+) actor=luke reach=(-?\d+)$", trace, re.M)
+        if not close or int(close[2]) > 64 or not re.search(
+                rf"^DUEL_DECIDE t={close[1]} actor=luke request=[1-9]\d* ", trace, re.M):
+            raise RuntimeError("Luke failed to request an attack on the decision tick that ended his taunt")
+        if not re.search(rf"^DUEL_BLADE_TRAVEL t={close[1]} actor=luke active=1 .*torso=BOTH_S[123]_",
+                         trace, re.M):
+            raise RuntimeError("Luke's blade or attack startup pose failed to follow the close-range request")
+        print(f"Luke broke his taunt and requested attack at {close[1]} ms, predicted reach {close[2]}")
     if args.reload_throw:
         check_flight_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
         return

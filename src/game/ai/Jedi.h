@@ -70,6 +70,7 @@ private:
 	void VictorySpeech( );
 	int PlayNumberedVoice( const char *key, int variant );
 	void PursuitSpeech( idEntity &opponent, int reach, bool hunting );
+	void IgniteBlade( const idEntity *enemy, bool finishingGesture );
 	void BattleTaunt( const idEntity &opponent );
 	bool UpdateGloat( );
 	idActor *NearestVisibleEnemy( );

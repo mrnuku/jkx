@@ -304,6 +304,20 @@ enum class jediIdle_t {
 	LOWER_AND_GESTURE
 };
 
+enum class jediTauntResponse_t {
+	WAIT,
+	IGNITE,
+	ATTACK
+};
+
+// Jedi_CombatDistance receives integer predicted reach, including the endpoints.
+inline jediTauntResponse_t JediTauntResponse( int reach, bool gesture, int remaining ) {
+	if ( reach <= 64 ) {
+		return jediTauntResponse_t::ATTACK;
+	}
+	return gesture && remaining < 2000 ? jediTauntResponse_t::IGNITE : jediTauntResponse_t::WAIT;
+}
+
 // Jedi_BattleTaunt uses strict speech deadlines and a separate five-to-ten-second chatter timer.
 template<class Random>
 inline int JediTauntEvent( Random &random, int now, int chatter, int speakerUntil, int teamUntil, bool training,
