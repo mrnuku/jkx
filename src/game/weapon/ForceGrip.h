@@ -20,6 +20,7 @@ inline void StartGripHold( idActor &caster, idActor &target ) {
 	caster.spawnArgs.SetVector( "force_grip_anchor", anchor );
 	target.spawnArgs.SetInt( "force_grip_owner", gameLocal.GetSpawnId( &caster ) );
 	target.spawnArgs.Delete( "gripRecoveryUntil" );
+	target.spawnArgs.Delete( "gripTorsoUntil" );
 }
 
 inline void GripVictimPose( idActor &target, int rank ) {
@@ -82,6 +83,11 @@ inline void ReleaseGripHold( idEntity &target, int rank ) {
 		const bool saber	= jkxWeaponFire::Equipped( target ) == jk2::weapon_t::WP_SABER;
 		const int  recovery = target.spawnArgs.GetBool( "gripEscapedByPush" ) ? 0 : rank * ( saber ? 200 : 500 );
 		target.spawnArgs.SetInt( "gripRecoveryUntil", gameLocal.time + recovery );
+		const idAnimBlend *torso = static_cast<idActor &>( target ).GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+		if ( idStr::Icmpn( torso->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
+			const int remaining = torso->GetEndTime( ) < 0 ? recovery : torso->GetEndTime( ) - gameLocal.time;
+			target.spawnArgs.SetInt( "gripTorsoUntil", gameLocal.time + idMath::ClampInt( 0, recovery, remaining ) );
+		}
 	}
 	target.spawnArgs.Delete( "gripEscapedByPush" );
 	target.spawnArgs.Delete( "gripRank" );

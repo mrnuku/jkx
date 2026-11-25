@@ -11541,7 +11541,7 @@ void idPlayer::UpdateAnimState( ) {
 			 ( torsoChannel || spawnArgs.GetInt( "gripRank" ) > 1 ) ) {
 			continue;
 		}
-		if ( torsoChannel && gameLocal.time < spawnArgs.GetInt( "gripRecoveryUntil" ) &&
+		if ( torsoChannel && gameLocal.time < spawnArgs.GetInt( "gripTorsoUntil" ) &&
 			 idStr::Icmpn( animator.CurrentAnim( channel )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
 			continue;
 		}

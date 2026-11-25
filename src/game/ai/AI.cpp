@@ -1684,16 +1684,23 @@ void idAI::Think( void ) {
 	}
 
 	const int gripRecovery = spawnArgs.GetInt( "gripRecoveryUntil" );
+	if ( gripRecovery && !aifl.dead && !aifl.scripted ) {
+		if ( idStr::Icmpn( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+			// SDK idle states may synchronize both channels. The held torso still owns its clip.
+			animator.CycleAnim( ANIMCHANNEL_LEGS, GetAnim( ANIMCHANNEL_LEGS, GetIdleAnimName( ) ), gameLocal.time,
+								FRAME2MS( 2 ) );
+		}
+		if ( gameLocal.time >= spawnArgs.GetInt( "gripTorsoUntil" ) &&
+			 idStr::Icmpn( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
+			SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 2 );
+			animator.CycleAnim( ANIMCHANNEL_TORSO, GetAnim( ANIMCHANNEL_TORSO, GetIdleAnimName( ) ), gameLocal.time,
+								FRAME2MS( 2 ) );
+		}
+	}
 	if ( gripRecovery && gameLocal.time >= gripRecovery ) {
 		spawnArgs.Delete( "gripRecoveryUntil" );
-		if ( !aifl.dead && !aifl.scripted ) {
-			if ( idStr::Icmpn( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
-				SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 2 );
-			}
-			if ( idStr::Icmpn( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
-				SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
-			}
-		}
+		spawnArgs.Delete( "gripTorsoUntil" );
 	}
 	if ( !aifl.dead && GetPhysics( ) == &physicsObj && gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		// Suspend AI actions while holding. Sweep the native collision model before moving it.
