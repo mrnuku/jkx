@@ -456,6 +456,11 @@ inline bool JediRecentOpponent( int now, int lastSeen, bool sameOpponent ) {
 	return sameOpponent && lastSeen > now - 500;
 }
 
+inline int JediPainDefenseDelay( bool desann, int rank, int skill ) {
+	const int interval = desann ? 50 : ( rank >= RANK_LT_JG ? 100 : 200 );
+	return ( 3 - skill ) * interval;
+}
+
 enum class jediHunt_t {
 	RESUME_COMBAT,
 	FOLLOW_ROUTE,

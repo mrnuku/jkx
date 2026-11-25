@@ -176,6 +176,13 @@ static bool CheckWeaponNumbers( ) {
 }
 
 static bool CheckParryDelays( ) {
+	for ( int skill = 0; skill <= 2; ++skill ) {
+		if ( jk2::JediPainDefenseDelay( true, jk2::RANK_CIVILIAN, skill ) != ( 3 - skill ) * 50 ||
+			 jk2::JediPainDefenseDelay( false, jk2::RANK_LT_JG, skill ) != ( 3 - skill ) * 100 ||
+			 jk2::JediPainDefenseDelay( false, jk2::RANK_LT_JG - 1, skill ) != ( 3 - skill ) * 200 ) {
+			return false;
+		}
+	}
 	IdleDraws rolls = { { 103, 0, 2 }, { 151, 3, 3 }, 0, true };
 	using jk2::jediDefense_t;
 	if ( jk2::JediParryDelay( rolls, 1, jk2::RANK_LT, false, jediDefense_t::CARTWHEEL, 825 ) != 825 ||

@@ -381,6 +381,32 @@ void jkxJedi::AdjustAggression( int change ) {
 					  idMath::ClampInt( minimum, maximum, spawnArgs.GetInt( "aggression", "3" ) + change ) );
 }
 
+// NPC_Jedi_Pain uses the attacker's equipped weapon, independently of blade extension.
+bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
+	if ( attacker != NULL && jkx::HasEquippedSaber( *attacker ) ) {
+		const bool desann = idStr::Icmp( GetEntityDefName( ), "desann" ) == 0;
+		const int  delay  = jk2::JediPainDefenseDelay( desann, Rank( ), g_skill.GetInteger( ) );
+		spawnArgs.SetInt( "parryTime", -1 );
+		spawnArgs.SetInt( "saberDefenseDebounce", gameLocal.time + delay );
+		if ( JediRandomInt( 4 ) == 0 ) {
+			AdjustSaberStyle( 1 + JediRandomInt( 3 ) );
+		}
+		if ( JediRandomInt( 2 ) == 0 ) {
+			AdjustAggression( -1 );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_PAIN t=%d actor=%s damage=%d rank=%d skill=%d defenseDelay=%d\n", gameLocal.time,
+							  GetName( ), damage, Rank( ), g_skill.GetInteger( ), delay );
+		}
+	} else {
+		AdjustAggression( 1 );
+	}
+	if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP ) {
+		EndForceChannel( true );
+	}
+	return idAI::Pain( inflictor, attacker, damage, direction, location );
+}
+
 void jkxJedi::RateEnemy( const idEntity *target ) {
 	const int identity = target != NULL ? gameLocal.GetSpawnId( target ) : 0;
 	if ( spawnArgs.GetInt( "rated_enemy" ) == identity ) {
