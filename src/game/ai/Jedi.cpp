@@ -4402,6 +4402,17 @@ void jkxJedi::Think( ) {
 		spawnArgs.SetInt( "nextDuelThink", deadline + interval );
 		spawnArgs.SetInt( "duelThinkEnemy", gameLocal.GetSpawnId( enemy ) );
 		request = CombatDecisions( *enemy );
+		// Outcast Jedi_Attack clears horizontal combat input after Jedi_Combat when chase is disabled.
+		if ( !aifl.scripted && spawnArgs.GetBool( "no_enemy_chase" ) ) {
+			const bool duelStep = move.moveCommand == MOVE_TO_POSITION &&
+								  spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( enemy );
+			if ( duelStep || move.moveCommand == MOVE_TO_ENEMY ) {
+				StopMove( MOVE_STATUS_DONE );
+				spawnArgs.Delete( "duel_step_enemy" );
+			}
+			spawnArgs.SetInt( "duel_forwardmove", 0 );
+			spawnArgs.SetInt( "duel_rightmove", 0 );
+		}
 		// NPC_ExecuteBState clears attack from last_ucmd on the second 50 ms pmove.
 		spawnArgs.SetInt( "duelAttackUntil", request != jk2::jediAttack_t::HOLD ? gameLocal.time + 50 : 0 );
 		if ( DebugActions( ) ) {
