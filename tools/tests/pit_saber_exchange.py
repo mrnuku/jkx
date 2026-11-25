@@ -12,6 +12,10 @@ import sys
 import threading
 
 
+# A standalone number can be printed from a console script without nested string quoting.
+CONTROLLED_LEDGE_MARKER = 841027
+
+
 @contextmanager
 def battle_clock(enabled, cfg, logfile, commands, death, limit, observation=None):
     """Observe the live log and let the engine finish through its normal command queue."""
@@ -269,13 +273,19 @@ def check_rear_attacks(trace):
     print(f"Rear attacks requested: {len(requests)}, started on both channels: {len(played)}")
 
 
-def report_ledge_exchange(trace, placement, require_trade=False):
+def report_ledge_exchange(trace, placement, require_trade=False, controlled=False):
     lower, upper = ("luke", "tavion") if placement == "bridge" else ("tavion", "luke")
     heights = {}
-    for tick, actor, z in re.findall(r"^DUEL_STATE t=(\d+) actor=(luke|tavion) .*? grounded=1 z=(-?[\d.]+) ", trace, re.M):
+    pose_trace = trace
+    if controlled:
+        marker = re.search(rf"^{CONTROLLED_LEDGE_MARKER}(?:\.0+)?\s*$", trace, re.M)
+        if not marker:
+            raise RuntimeError("The controlled ledge placement did not execute")
+        pose_trace = trace[marker.end():]
+    for tick, actor, z in re.findall(r"^DUEL_STATE t=(\d+) actor=(luke|tavion) .*? grounded=1 z=(-?[\d.]+) ", pose_trace, re.M):
         heights.setdefault(int(tick), {})[actor] = float(z)
     for tick, actor, z, opponent, other_z in re.findall(
-            r"^DUEL_GROUNDED_PAIR t=(\d+) actor=(luke|tavion) z=(-?[\d.]+) opponent=(luke|tavion) otherZ=(-?[\d.]+)$", trace, re.M):
+            r"^DUEL_GROUNDED_PAIR t=(\d+) actor=(luke|tavion) z=(-?[\d.]+) opponent=(luke|tavion) otherZ=(-?[\d.]+)$", pose_trace, re.M):
         heights[int(tick)] = {actor: float(z), opponent: float(other_z)}
     hits = [(int(tick), attacker, victim) for attacker, victim, tick in re.findall(
         r"^JKX_DUELIST_HIT (luke|tavion) (luke|tavion) -?\d+ t=(\d+) damage=[1-9]", trace, re.M) if attacker != victim]
@@ -672,6 +682,8 @@ def main():
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--walkway-edge", action="store_true", help="start Tavion on the walkway lip and require re-engagement after a trade")
+    parser.add_argument("--separate-after-trade", action="store_true",
+                        help="controlled walkway test: place the wounded fighters across the ledge once")
     parser.add_argument("--injured-chase", action="store_true", help="start Tavion at 29 health above Luke on the bridge")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
@@ -697,6 +709,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.separate_after_trade and not args.walkway_edge:
+        parser.error("--separate-after-trade requires --walkway-edge")
     if args.injured_chase and not (args.native_only and args.battle == "bridge" and args.opponent == "tavion"):
         parser.error("--injured-chase requires a native Tavion bridge fight")
     if args.npc_grip and (args.npc_lightning or not (args.native_only and args.opponent == "desann" and args.battle == "ranged")):
@@ -757,6 +771,8 @@ def main():
         stem += "_wall_lane"
     if args.walkway_edge:
         stem += "_edge"
+    if args.separate_after_trade:
+        stem += "_controlled"
     if args.injured_chase:
         stem += "_injured"
     if args.second_opponent:
@@ -788,6 +804,16 @@ def main():
             native[-2] += " force_push_level 0"
         if args.injured_chase:
             native.append('script "$tavion.setHealth(29);"')
+        if args.separate_after_trade:
+            # Keep the ordinary encounter untouched until both have lost health. The trace
+            # verifier separately requires actual saber hits in both directions.
+            native.append(
+                'script "float t = $tavion.getHealth(); float l = $luke.getHealth(); '
+                'while ($tavion.getHealth() >= t || $luke.getHealth() >= l) { sys.waitFrame(); } '
+                'if ($luke.getHealth() > 0 && $tavion.getHealth() > 0) { '
+                " $luke.setOrigin('795 -1092 -31'); $luke.setLinearVelocity('0 0 0'); "
+                " $tavion.setOrigin('706 -1092 -111'); $tavion.setLinearVelocity('0 0 0'); "
+                f'sys.println({CONTROLLED_LEDGE_MARKER}); }}"')
         if args.second_opponent:
             native.append('spawn luke name rear_opponent origin "925 -1092 -10" angle 180')
         if args.wall_lane:
@@ -1041,7 +1067,7 @@ def main():
                            if enemy != behind and re.search(rf"^SABER_BIND actor={actor} move={move} .*?start={stamp} ", native_trace, re.M)]
                 print(f"Secondary rear-target traces with an attack start: {started}")
             if args.opponent == "tavion" and args.battle in ("bridge", "walkway"):
-                report_ledge_exchange(native_trace, args.battle, args.walkway_edge)
+                report_ledge_exchange(native_trace, args.battle, args.walkway_edge, args.separate_after_trade)
             if args.npc_lightning:
                 check_npc_lightning(native_trace, args.npc_lightning)
             if args.npc_grip:

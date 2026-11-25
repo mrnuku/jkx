@@ -1895,9 +1895,9 @@ void jkxJedi::UpdatePhase( jk2::jediAttack_t request ) {
 		return;
 	}
 	if ( CombatPhase( ) == JUMP_CHASE ) {
-		if ( gameLocal.time - phaseStart >= 150 && GetPhysics( )->HasGroundContacts( ) ) {
-			tactic	   = READY;
-			nextAttack = gameLocal.time + 200;
+		// Jedi_TryJump sets weaponTime to the torso animation timer at takeoff.
+		if ( gameLocal.time >= phaseEnd ) {
+			tactic = READY;
 		}
 		return;
 	}
@@ -2474,11 +2474,12 @@ bool jkxJedi::TryJumpChase( bool blockedGoal ) {
 			}
 			previous = point;
 		}
-		const char *clip =
-			Rank( ) != jk2::RANK_CREWMAN && Rank( ) <= jk2::RANK_LT_JG ? "BOTH_FORCEJUMP1" : "BOTH_FLIP_F";
-		if ( clear && StartPhase( JUMP_CHASE, clip ) ) {
+		const char *clip = jk2::JediTakeoffClip( 127, 0, true, Rank( ) );
+		if ( clear && StartPhase( JUMP_CHASE, clip, false, true ) ) {
+			PlayJumpTakeoff( 127, 0, true );
+			spawnArgs.SetInt( "forceJumpChasing", gameLocal.time + 2000 + JediRandomInt( 1001 ) );
 			spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
-			TurnToward( landing );
+			TurnToward( goal );
 			physics->SetLinearVelocity( launch );
 			spawnArgs.SetBool( "duelJumping", true );
 			if ( DebugActions( ) ) {
@@ -2594,7 +2595,15 @@ void jkxJedi::CombatIdle( idEntity &opponent ) {
 }
 
 jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
-	if ( CombatPhase( ) == JUMP_CHASE ) {
+	if ( gameLocal.time < spawnArgs.GetInt( "forceJumpChasing" ) ) {
+		// Jedi_Jumping tracks the enemy independently of the chosen landing point.
+		TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
+		if ( DebugActions( ) ) {
+			const idVec3 delta = opponent.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+			gameLocal.Printf( "DUEL_CHASE_FACING t=%d actor=%s actual=%.2f ideal=%.2f enemyYaw=%.2f grounded=%d\n",
+							  gameLocal.time, GetName( ), viewAxis[ 0 ].ToYaw( ), move.ideal_yaw, delta.ToYaw( ),
+							  int( GetPhysics( )->HasGroundContacts( ) ) );
+		}
 		return AttackRequest( opponent );
 	}
 	const idPhysics *other	   = opponent.GetPhysics( );
@@ -2804,6 +2813,7 @@ void jkxJedi::Think( ) {
 		}
 		spawnArgs.Delete( "jumpLegs" );
 		spawnArgs.Delete( "duelJumping" );
+		spawnArgs.Delete( "forceJumpChasing" );
 		if ( !move.fl.moving && physicsObj.GetLinearVelocity( ) == vec3_zero ) {
 			spawnArgs.SetInt( "lastStationary", gameLocal.time );
 		}
