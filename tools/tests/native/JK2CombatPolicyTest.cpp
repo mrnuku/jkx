@@ -620,14 +620,17 @@ int main( ) {
 							   CheckShieldDamage( 1, 1, 100, 1, 1 ) && CheckShieldDamage( 1, 0, 100, 1, 0 );
 	const bool dodgePassed	  = !jk2::JediCanDodge( jk2::RANK_CIVILIAN ) && jk2::JediCanDodge( jk2::RANK_CREWMAN ) &&
 								!jk2::JediCanDodge( jk2::RANK_ENSIGN ) && jk2::JediCanDodge( jk2::RANK_LT_JG );
-	const bool distancePassed = jk2::JediDirection( 64, 9, true, false, true, true ) == 0 &&
-								jk2::JediDirection( 63, 9, true, false, true, true ) == -1 &&
-								jk2::JediDirection( 50, 3, false, false, true, true ) == -1 &&
-								jk2::JediDirection( 65, 6, false, false, true, false ) == 0 &&
-								jk2::JediDirection( 65, 6, false, false, false, true ) == 0 &&
-								jk2::JediDirection( 65, 6, false, false, true, true ) == 1 &&
-								jk2::JediDirection( 256, 2, false, false, true, true ) == 0 &&
-								jk2::JediDirection( 257, 2, false, false, true, true ) == 1;
+	const bool distancePassed =
+		jk2::JediThrowDirection( 100, 99.0f ) == 0 && jk2::JediThrowDirection( 101, 99.0f ) == 1 &&
+		jk2::JediThrowDirection( 256, 256.0f ) == 0 && jk2::JediThrowDirection( 256, 256.5f ) == -1 &&
+		jk2::JediDirection( 64, 9, true, false, true, true ) == 0 &&
+		jk2::JediDirection( 63, 9, true, false, true, true ) == -1 &&
+		jk2::JediDirection( 50, 3, false, false, true, true ) == -1 &&
+		jk2::JediDirection( 65, 6, false, false, true, false ) == 0 &&
+		jk2::JediDirection( 65, 6, false, false, false, true ) == 0 &&
+		jk2::JediDirection( 65, 6, false, false, true, true ) == 1 &&
+		jk2::JediDirection( 256, 2, false, false, true, true ) == 0 &&
+		jk2::JediDirection( 257, 2, false, false, true, true ) == 1;
 	using jk2::guardSide_t;
 	const bool guardsPassed = !jk2::JediSwingApproaches( -1.0f ) && !jk2::JediSwingApproaches( 0.19f ) &&
 							  jk2::JediSwingApproaches( 0.2f ) && jk2::JediSwingApproaches( 3.0f ) &&

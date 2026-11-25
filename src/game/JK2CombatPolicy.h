@@ -99,6 +99,17 @@ inline bool JediCanDodge( jediRank_t rank ) {
 }
 
 // Ordinary held-saber branches of Outcast Jedi_CombatDistance.
+// Outcast Jedi_CombatDistance tests the commanded throw distance before ordinary aggression.
+inline int JediThrowDirection( int enemyDistance, float throwDistance ) {
+	if ( enemyDistance < throwDistance ) {
+		return -1;
+	}
+	if ( enemyDistance > throwDistance && enemyDistance > 100 ) {
+		return 1;
+	}
+	return 0;
+}
+
 inline int JediDirection( float gap, int aggression, bool lockedEnemy, bool dontFire, bool grounded, bool canAdvance ) {
 	if ( lockedEnemy ) {
 		return gap < 64.0f ? -1 : 0;
