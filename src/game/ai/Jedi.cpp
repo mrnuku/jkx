@@ -2742,6 +2742,23 @@ bool jkxJedi::TryForcePower( ) {
 		}
 		rule = "combat_distance";
 	}
+	if ( power == FORCE_GRIP ) {
+		const int	now		= gameLocal.time;
+		const idStr teamKey = va( "jediSpeechDebounceTime%d", team );
+		const int	event =
+			jk2::JediGripTaunt( JediRandomInt, now, spawnArgs.GetInt( "chatter" ), spawnArgs.GetInt( "voice_next" ),
+								gameLocal.world->spawnArgs.GetInt( teamKey.c_str( ) ) );
+		if ( event ) {
+			const int length = PlayNumberedVoice( "snd_taunt", event );
+			spawnArgs.SetInt( "chatter", now + 3000 );
+			spawnArgs.SetInt( "voice_next", now + 3000 );
+			gameLocal.world->spawnArgs.SetInt( teamKey.c_str( ), now + 3000 );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JEDI_GRIP_TAUNT t=%d actor=%s rule=%s event=%d until=%d sound=%d\n", now, GetName( ),
+								  rule, event, now + 3000, length );
+			}
+		}
+	}
 	const forceMove_t &selected = forceMoves[ power ];
 	const float		   distance = ( target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).Length( );
 	const bool		   clear	= spawnArgs.GetInt( selected.rankKey ) > 0 && available[ power ] &&

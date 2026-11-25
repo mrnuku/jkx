@@ -178,6 +178,12 @@ static bool CheckPursuitSpeech( ) {
 }
 
 static bool CheckBattleTaunts( ) {
+	IdleDraws grip = { { 2, 0, 0 }, { 3, 3, 3 }, 0, true };
+	if ( jk2::JediGripTaunt( grip, 100, 101, 0, 0 ) || jk2::JediGripTaunt( grip, 100, 0, 100, 0 ) ||
+		 jk2::JediGripTaunt( grip, 100, 0, 0, 100 ) || grip.count != 0 ||
+		 jk2::JediGripTaunt( grip, 100, 100, 99, 99 ) != 3 || grip.count != 1 || !grip.valid ) {
+		return false;
+	}
 	using jk2::jediTauntResponse_t;
 	if ( jk2::JediTauntResponse( 64, false, 3000 ) != jediTauntResponse_t::ATTACK ||
 		 jk2::JediTauntResponse( 65, true, 2000 ) != jediTauntResponse_t::WAIT ||
