@@ -35,6 +35,7 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit, observation=None
         offset = 0
         tail = ""
         started = None
+        remaining = list(observation) if isinstance(observation, tuple) else [observation] if observation else []
         clock_time = re.compile(r"testMissionPlayer: .*?time=(\d+)" if native else r"DUEL_TICK t=(\d+)")
         while not stop.wait(0.15):
             if not logfile.is_file():
@@ -51,7 +52,10 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit, observation=None
             if times and started is None:
                 started = times[0]
             ended = any(death.search(line) for line in lines)
-            observed = observation and any(observation.search(line) for line in lines)
+            for line in lines:
+                if remaining and remaining[0].search(line):
+                    remaining.pop(0)
+            observed = observation and not remaining
             if ended or observed or (times and times[-1] - started >= 1000 * limit):
                 replacement = clock.with_suffix(".next")
                 reason = "death" if ended else "observation" if observed else "limit"
@@ -489,6 +493,11 @@ def check_npc_grip(trace, rank):
     if rank == 1:
         if holds or not re.search(r"DUEL_GRIP_REPEL .*actor=luke caster=desann rank=1", trace):
             raise RuntimeError("Luke did not repel Desann's rank-one Grip")
+        repel = re.search(r"^DUEL_GRIP_REPEL t=(\d+) actor=luke caster=desann rank=1", trace, re.M)
+        reset = re.search(r"^JEDI_GRIP_RECOVERY t=(\d+) actor=desann attackUntil=(\d+)", trace[repel.end():], re.M)
+        if not reset or not int(repel[1]) < int(reset[1]) < int(repel[1]) + 3000 or not 0 <= int(reset[2]) - int(reset[1]) <= 1000:
+            raise RuntimeError(f"Missing short attack delay after a repelled Grip: {repel[0]}, {reset}")
+        print(f"Desann's Grip was repelled at {repel[1]}, request cleared at {reset[1]}, attackDelay expires at {reset[2]}")
     else:
         starts = [int(t) for t in re.findall(r"^DUEL_FORCE t=(\d+) actor=desann .*?request=force_grip_level started=1 ", trace, re.M)]
         rises, lateral, hold_intervals = [], [], []
@@ -1216,8 +1225,11 @@ def main():
     engine_log.unlink(missing_ok=True)
     observation = None
     if args.npc_grip:
-        observation = re.compile(r"^DUEL_GRIP_REPEL .*actor=luke caster=desann rank=1" if args.npc_grip == 1
-                                 else r"^DUEL_GRIP_RECOVERED .*actor=luke .*choked=1")
+        if args.npc_grip == 1:
+            observation = (re.compile(r"^DUEL_GRIP_REPEL .*actor=luke caster=desann rank=1"),
+                           re.compile(r"^JEDI_GRIP_RECOVERY .*actor=desann"))
+        else:
+            observation = re.compile(r"^DUEL_GRIP_RECOVERED .*actor=luke .*choked=1")
     if args.require_grip_voice:
         observation = re.compile(r"^JEDI_GRIP_TAUNT .*actor=desann .*sound=[1-9]")
     with battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,

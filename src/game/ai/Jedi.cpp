@@ -2756,6 +2756,9 @@ bool jkxJedi::TryForcePower( ) {
 	}
 	if ( power == FORCE_GRIP ) {
 		const int	now		= gameLocal.time;
+		// Jedi_CombatDistance requests three seconds of grip input even if activation fails.
+		spawnArgs.SetInt( "gripping", now + 3000 );
+		spawnArgs.SetInt( "attackDelay", now + 3000 );
 		const idStr teamKey = va( "jediSpeechDebounceTime%d", team );
 		const int	event =
 			jk2::JediGripTaunt( JediRandomInt, now, spawnArgs.GetInt( "chatter" ), spawnArgs.GetInt( "voice_next" ),
@@ -2859,7 +2862,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		if ( power == FORCE_GRIP ) {
 			move.fl.allowAnimMove	  = false;
 			move.fl.allowPrevAnimMove = false;
-			phaseEnd = now + ( rank == 1 ? 5000 : 3000 );
+			phaseEnd				  = now + ( rank == 1 ? 5000 : 1000 );
 		} else if ( rank > 1 ) {
 			const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 			const int holdUntil = now + 1000 + JediRandomInt( 2001 + skill * 500 );
@@ -2977,7 +2980,14 @@ void jkxJedi::UpdateForcePower( ) {
 	if ( !grip && now < spawnArgs.GetInt( "holdLightning" ) ) {
 		phaseEnd = now + 500;
 	}
-	if ( target == NULL || target->health <= 0 || target->IsHidden( ) || now >= phaseEnd || energy < 1 ||
+	const int gripInput = spawnArgs.GetInt( "gripEscapeCheck" );
+	if ( grip && spawnArgs.GetInt( "force_grip_level" ) > 1 && now >= gripInput &&
+		 now < spawnArgs.GetInt( "gripping" ) ) {
+		// ForceGrip refreshes the existing power for 100 ms on each held input.
+		phaseEnd = now + 100;
+	}
+	const bool expired = grip ? now > phaseEnd : now >= phaseEnd;
+	if ( target == NULL || target->health <= 0 || target->IsHidden( ) || expired || energy < 1 ||
 		 health < spawnArgs.GetInt( "npc_force_health" ) || now < spawnArgs.GetInt( "force_grip_until" ) ||
 		 ( !grip && !ForceTrace( *target, 512.0f ) ) ) {
 		EndForceChannel( true );
@@ -3664,6 +3674,14 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		}
 	}
 	ConsumeSaberEvents( );
+	if ( !holdingGrip && now < spawnArgs.GetInt( "gripping" ) ) {
+		spawnArgs.SetInt( "gripping", 0 );
+		const int until = now + JediRandomInt( 1001 );
+		spawnArgs.SetInt( "attackDelay", until );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_GRIP_RECOVERY t=%d actor=%s attackUntil=%d\n", now, GetName( ), until );
+		}
+	}
 	const bool taunting	   = now < spawnArgs.GetInt( "taunting" ) && !SaberInFlight( ) && !holdingGrip;
 	bool	   tauntAttack = false;
 	if ( taunting ) {
