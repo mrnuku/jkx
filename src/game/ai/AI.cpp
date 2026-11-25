@@ -2577,6 +2577,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	}
 
 	aifl.dead = true;
+	jkxJedi::RecordOpponentDeath( attacker, *this );
 	StartActorCallback( *this, "death_function" );
 	const char *keyDrop = spawnArgs.GetString( "def_security_key" );
 	if ( keyDrop[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
@@ -2991,7 +2992,7 @@ void idAI::ClearEnemy( bool dead ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
 
-	if ( dead ) {
+	if ( dead && !IsType( jkxJedi::Type ) ) {
 		PlayCombatVoice( "victory" );
 	}
 	enemyNode.Remove();

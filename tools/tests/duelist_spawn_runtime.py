@@ -19,9 +19,14 @@ def main():
     ambush.add_argument("--patrol-gaze", action="store_true")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
+    ambush.add_argument("--gloat", action="store_true")
     ambush.add_argument("--patrol-targets", action="store_true")
     ambush.add_argument("--retarget", action="store_true")
+    ambush.add_argument("--gloat-ally", action="store_true")
+    ambush.add_argument("--gloat-third-party", action="store_true")
+    ambush.add_argument("--gloat-retarget", action="store_true")
     args = parser.parse_args()
+    victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
@@ -76,6 +81,13 @@ def main():
                     "testMission call hurtShadow", "waitMsec 100", "testMission call reportCloak",
                     "waitMsec 1400", "testMission call reportCloak", "testMission call killShadow",
                     "waitMsec 100", "testMission call reportCloak", "waitMsec 100"]
+    if victory_case:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
+                    "testMission call setupVictory", "waitMsec 300", "ai_debugActions victor",
+                    "testMission call finishVictim", "waitMsec 200", "testMission call reportVictory",
+                    "waitMsec 30000" if args.gloat else "waitMsec 500", "testMission call reportVictory", "waitMsec 100"]
+    if args.gloat_retarget:
+        commands[-3:-3] = ["testMission call enterVictoryView", "waitMsec 300", "testMission call reportNewEnemy"]
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
@@ -182,6 +194,33 @@ void reportShadows() {
     reportShadow($shadow_one);
     reportShadow($shadow_two);
 }
+void setupVictory() {
+    $tavion.remove();
+    sys.setSpawnArg("name", "victor");
+    sys.setSpawnArg("origin", "895 -1220 -31");
+    sys.spawn("''' + ('luke' if args.gloat_ally else 'tavion') + '''");
+    sys.setSpawnArg("name", "victim");
+    sys.setSpawnArg("origin", "645 -1220 -31");
+    sys.setSpawnArg("cinematic", "1");
+    sys.spawn("''' + ('tavion' if args.gloat_ally else 'luke') + '''");
+    $victor.setEnemy($victim);
+}
+void finishVictim() {
+    sys.println("VICTORY_ENEMY " + ($victor.getEnemy() == $victim) + " blade=" + $victor.getKey("saber_active"));
+    sys.radiusDamage($victim.getOrigin() + '0 0 20', $victor, ''' + ('$world' if args.gloat_third_party else '$victor') + ''', $victor, "damage_saber_1", 100);
+}
+void enterVictoryView() {
+    sys.setSpawnArg("name", "survivor");
+    sys.setSpawnArg("origin", "680 -1225 -31");
+    sys.setSpawnArg("cinematic", "1");
+    sys.spawn("luke");
+}
+void reportNewEnemy() {
+    sys.println("VICTORY_RETARGET " + ($victor.getEnemy() == $survivor));
+}
+void reportVictory() {
+    sys.println("VICTORY_RESULT hp=" + $victim.getHealth() + " target=" + $victor.getKey("gloatEnemy") + " blade=" + $victor.getKey("saber_active") + " until=" + $victor.getKey("gloatTime"));
+}
 void reportCloak() {
     sys.println("SHADOW_STATE " + $shadow_one.getKey("cloaked") + " " + $shadow_one.getHealth() + " " + $shadow_one.getKey("uncloaking"));
 }
@@ -203,6 +242,28 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if victory_case:
+        rows = re.findall(r"^VICTORY_RESULT hp=(-?\d+) target=(\d*) blade=(\d+) until=(\d*)", log, re.M)
+        decisions = re.findall(r"^JEDI_GLOAT t=(\d+) actor=victor victim=victim aggression=(\d+) until=(\d+) goal=(\S+)", log, re.M)
+        if args.gloat_retarget:
+            if (len(rows) != 2 or not rows[0][1] or rows[1][1] or "VICTORY_RETARGET 1" not in log or
+                    not re.search(r"DUEL_RECHECK .*previous=victim selected=survivor", log)):
+                raise RuntimeError(f"Failed to reacquire during victory: {rows}")
+            print(rows)
+            return
+        if not args.gloat:
+            if ("VICTORY_ENEMY 1 blade=1" not in log or len(rows) != 2 or
+                    any(int(row[0]) > 0 or row[1] for row in rows) or decisions or "JEDI_VICTORY " in log):
+                raise RuntimeError(f"Unexpected victory behavior: {rows} {decisions[:1]}")
+            print(rows)
+            return
+        if ("VICTORY_ENEMY 1 blade=1" not in log or len(rows) != 2 or int(rows[0][0]) > 0 or
+                not rows[0][1] or rows[-1][1:3] != ("", "0") or
+                not any(goal == "victim" for _, _, _, goal in decisions) or
+                not any(int(until) - int(time) == 10000 for time, _, until, _ in decisions)):
+            raise RuntimeError(f"Victory behavior differed: {rows}, first/last decisions {decisions[:1]} {decisions[-1:]}")
+        print(rows, decisions[:1], decisions[-1:])
+        return
     if args.cloak:
         states = re.findall(r"^SHADOW_STATE ([01]) (-?\d+) (\d+)", log, re.M)
         changes = re.findall(r"^JEDI_CLOAK t=(\d+) actor=shadow_one active=([01]) duration=2000 sound=(\d+)", log, re.M)
