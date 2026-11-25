@@ -1,4 +1,5 @@
 #include "../Game_local.h"
+#include "../ai/AlertEvents.h"
 #include "../Weapon.h"
 #include "SaberOffense.h"
 #include "SaberBlade.h"
@@ -403,6 +404,7 @@ void jkxWeaponSaber::UpdateThrow( ) {
 						   owner );
 	const idVec3 sweepStart = position;
 	position = trace.endpos;
+	jk2::ThrownSaberAlert( *owner, position, CurrentBladeLength( ) );
 	if ( trace.fraction < 1.0f ) {
 		ThrowContact( trace, sweepStart, direction );
 		ReturnThrow( );

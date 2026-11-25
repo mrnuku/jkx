@@ -1,10 +1,17 @@
 #include "../Game_local.h"
+#include "../OutcastRandom.h"
 #include "AlertEvents.h"
 
 namespace jk2 {
 
 static idStaticList<alertEvent_t, 32> alerts;
 static int							  nextAlertId;
+
+void ThrownSaberAlert( idActor &owner, const idVec3 &position, float bladeLength ) {
+	if ( bladeLength > 0.0f && RandomInteger( gameLocal.random, 11 ) == 0 ) {
+		AddAlertEvent( owner, position, 3.0f * bladeLength, alertLevel_t::DANGER, alertType_t::SIGHT );
+	}
+}
 
 static void RemoveExpired( ) {
 	while ( alerts.Num( ) && gameLocal.time - alerts[ 0 ].time > 200 ) {

@@ -18,6 +18,7 @@ struct alertEvent_t {
 void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alertLevel_t level, alertType_t type,
 					bool needLOS = false );
 const alertEvent_t *CheckAlertEvents( const idActor &actor );
+void ThrownSaberAlert( idActor &owner, const idVec3 &position, float bladeLength );
 void ClearAlertEvents( );
 void SaveAlertEvents( idSaveGame &save );
 void RestoreAlertEvents( idRestoreGame &save );
