@@ -27,6 +27,7 @@ public:
 	}
 
 	bool CanGuardHeldBlade( ) const;
+	static void RecordOpponentDeath( idEntity *killer, idActor &victim );
 	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );
 	void RecordSaberEvent( jk2::saberEventFlag_t event );
 	bool RepelGrip( idActor &caster, int gripRank );
@@ -64,6 +65,9 @@ private:
 	bool IsShadowtrooper( ) const;
 	void SetCloaked( bool active );
 	void CheckCloak( );
+	int BehaviorInterval( ) const;
+	void VictorySpeech( );
+	bool UpdateGloat( );
 	bool CheckAmbushPlayer( idPlayer &player );
 	void ReleaseCeilingHold( );
 

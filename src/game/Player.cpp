@@ -13132,8 +13132,9 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 		pfl.pain = true;
 		return;
 	}
+	jkxJedi::RecordOpponentDeath( attacker, *this );
 
-// squirrel: Mode-agnostic buymenus
+	// squirrel: Mode-agnostic buymenus
 	if ( gameLocal.isMultiplayer ) {
 		if( gameLocal.mpGame.IsBuyingAllowedInTheCurrentGameMode() )
 		{

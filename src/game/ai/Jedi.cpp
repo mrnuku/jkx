@@ -541,6 +541,9 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 // Jedi_Patrol examines clients in slot order. A nearby enemy can be
 // acquired through an obstruction if both actors share the PVS.
 bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
+	if ( spawnArgs.FindKey( "gloatEnemy" ) && !GetEnemy( ) ) {
+		return false;
+	}
 	idEntity *current = GetEnemy( );
 	if ( current && current->health > 0 && !current->fl.notarget && IsAllowedTarget( current ) ) {
 		// NPC_BSJedi_Default checks for a replacement after the combat decision.
@@ -654,11 +657,12 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 
 void jkxJedi::ReconsiderEnemy( idEntity &opponent, jk2::jediAttack_t request ) {
 	const int now = gameLocal.time;
+	const bool busy = request != jk2::jediAttack_t::HOLD || CombatPhase( ) == FORCE_CAST ||
+					  CombatPhase( ) == SABER_FLIGHT || now < spawnArgs.GetInt( "force_speed_until" ) ||
+					  jk2::JediWalkButton( spawnArgs.GetInt( "duel_forwardmove" ), now, spawnArgs.GetInt( "walking" ),
+										   spawnArgs.GetInt( "taunting" ) );
 	if ( now <= spawnArgs.GetInt( "enemyCheckDebounceTime" ) || combat.fl.ignoreEnemies || aifl.scripted ||
-		 request != jk2::jediAttack_t::HOLD || CombatPhase( ) == FORCE_CAST || CombatPhase( ) == SABER_FLIGHT ||
-		 now < spawnArgs.GetInt( "force_speed_until" ) ||
-		 jk2::JediWalkButton( spawnArgs.GetInt( "duel_forwardmove" ), now, spawnArgs.GetInt( "walking" ),
-							  spawnArgs.GetInt( "taunting" ) ) ) {
+		 ( opponent.health > 0 && busy ) ) {
 		return;
 	}
 	idActor			 *nearest  = NULL;
@@ -695,6 +699,95 @@ void jkxJedi::ReconsiderEnemy( idEntity &opponent, jk2::jediAttack_t request ) {
 		gameLocal.Printf( "DUEL_RECHECK t=%d actor=%s previous=%s selected=%s until=%d\n", now, GetName( ),
 						  opponent.GetName( ), GetEnemy( ) ? GetEnemy( )->GetName( ) : "none", deadline );
 	}
+}
+
+// Outcast player_die assigns the killer to the corpse's enemy before Jedi_Attack reads it.
+void jkxJedi::RecordOpponentDeath( idEntity *killer, idActor &victim ) {
+	if ( !killer || !killer->IsType( jkxJedi::Type ) ) {
+		return;
+	}
+	jkxJedi &jedi = *static_cast<jkxJedi *>( killer );
+	if ( jedi.team == TEAM_MARINE || jedi.GetEnemy( ) != &victim || jedi.health <= 0 ) {
+		return;
+	}
+	jedi.spawnArgs.SetInt( "gloatEnemy", gameLocal.GetSpawnId( &victim ) );
+	jedi.spawnArgs.SetInt( "nextGloatThink", gameLocal.time );
+	jedi.spawnArgs.SetInt( "gloatTime", 0 );
+}
+
+int jkxJedi::BehaviorInterval( ) const {
+	return g_skill.GetInteger( ) >= 2 && Rank( ) > jk2::RANK_LT_JG ? 50 : 100;
+}
+
+void jkxJedi::VictorySpeech( ) {
+	const int until = gameLocal.time + 3000;
+	if ( !spawnArgs.GetBool( "no_combat_talk" ) && !IsSpeaking( ) &&
+		 gameLocal.time >= spawnArgs.GetInt( "voice_next" ) ) {
+		int length = 0;
+		if ( spawnArgs.GetString( "snd_victory" )[ 0 ] ) {
+			StartSound( "snd_victory", SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
+		}
+		spawnArgs.SetInt( "voice_next", until );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_VICTORY t=%d actor=%s sound=%d until=%d\n", gameLocal.time, GetName( ), length,
+							  until );
+		}
+	}
+	if ( gameLocal.world ) {
+		gameLocal.world->spawnArgs.SetInt( va( "voice_team%d_next", team ), until );
+	}
+}
+
+bool jkxJedi::UpdateGloat( ) {
+	int identity;
+	if ( !spawnArgs.GetInt( "gloatEnemy", "-1", identity ) ) {
+		return false;
+	}
+	idEntityPtr<idActor> reference;
+	reference.SetSpawnId( identity );
+	idActor	  *victim = reference.GetEntity( );
+	const int  now	  = gameLocal.time;
+	const bool armed  = spawnArgs.GetBool( "saber_active" ) || tactic == SABER_FLIGHT;
+	if ( !victim || victim->health > 0 || GetEnemy( ) || aifl.scripted ||
+		 ( !armed && now >= spawnArgs.GetInt( "gloatTime" ) ) ) {
+		if ( !aifl.scripted && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == victim ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		spawnArgs.Delete( "gloatEnemy" );
+		return false;
+	}
+	const int due = spawnArgs.GetInt( "nextGloatThink" );
+	if ( now < due ) {
+		return true;
+	}
+	const int interval = BehaviorInterval( );
+	spawnArgs.SetInt( "nextGloatThink", ( now - due < interval ? due : now ) + interval );
+	if ( now < spawnArgs.GetInt( "parryTime" ) ) {
+		spawnArgs.SetInt( "parryTime", -1 );
+		spawnArgs.SetInt( "saberDefenseDebounce", now + 500 );
+	}
+	if ( armed ) {
+		if ( now >= spawnArgs.GetInt( "roamTime" ) ) {
+			spawnArgs.SetInt( "roamTime", now + 2000 + JediRandomInt( 3001 ) );
+			AdjustAggression( -3 );
+		}
+		spawnArgs.SetInt( "gloatTime", now + 10000 );
+	}
+	const idVec3 offset = victim->GetPhysics( )->GetOrigin( ) - GetEyePosition( );
+	if ( offset.x * offset.x + offset.y * offset.y > Square( 64.0f ) && !spawnArgs.GetBool( "no_enemy_chase" ) ) {
+		MoveToEntity( victim, 64.0f );
+	} else if ( move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == victim ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	FaceChaseGoal( *victim );
+	spawnArgs.SetInt( "enemyCheckDebounceTime", 0 );
+	ReconsiderEnemy( *victim, jk2::jediAttack_t::HOLD );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_GLOAT t=%d actor=%s victim=%s aggression=%d until=%d goal=%s\n", now, GetName( ),
+						  victim->GetName( ), spawnArgs.GetInt( "aggression" ), spawnArgs.GetInt( "gloatTime" ),
+						  move.goalEntity.GetEntity( ) ? move.goalEntity->GetName( ) : "none" );
+	}
+	return GetEnemy( ) == NULL;
 }
 
 void jkxJedi::RateEnemy( const idEntity *target ) {
@@ -857,6 +950,11 @@ bool jkxJedi::MoveToEnemy( ) {
 }
 
 bool jkxJedi::UpdateRunStatus( ) {
+	if ( !aifl.scripted && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) &&
+		 gameLocal.GetSpawnId( move.goalEntity.GetEntity( ) ) == spawnArgs.GetInt( "gloatEnemy", "-1" ) ) {
+		move.fl.idealRunning = false;
+		return move.fl.running;
+	}
 	const int  now	= gameLocal.time;
 	const bool step = move.moveCommand == MOVE_TO_POSITION && now < spawnArgs.GetInt( "duel_step_until" ) &&
 					  GetEnemy( ) && spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( GetEnemy( ) );
@@ -3493,6 +3591,7 @@ void jkxJedi::Think( ) {
 		UpdateBlade( );
 		return;
 	}
+	const bool gloating = UpdateGloat( );
 	idEntity *enemy = GetEnemy( );
 	if ( DebugActions( ) && !wasGrounded && physicsObj.OnGround( ) && enemy != NULL &&
 		 enemy->GetPhysics( )->HasGroundContacts( ) ) {
@@ -3509,8 +3608,9 @@ void jkxJedi::Think( ) {
 						  move.moveDest.ToString( 1 ),
 						  physicsObj.GetGroundEntity( ) ? physicsObj.GetGroundEntity( )->GetName( ) : "none", health );
 	}
-	const bool watching = !enemy && spawnArgs.GetBool( "watchingEnemy" );
-	if ( !aifl.scripted && enemy == NULL && !watching && gameLocal.time >= spawnArgs.GetInt( "roamTime" ) ) {
+	const bool watching = !gloating && !enemy && spawnArgs.GetBool( "watchingEnemy" );
+	if ( !gloating && !aifl.scripted && enemy == NULL && !watching &&
+		 gameLocal.time >= spawnArgs.GetInt( "roamTime" ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
 		AdjustAggression( -1 );
 	}
@@ -3541,6 +3641,9 @@ void jkxJedi::Think( ) {
 		}
 	}
 	if ( !bladeActive && spawnArgs.GetBool( "saber_active" ) ) {
+		if ( gloating && tactic != SABER_FLIGHT ) {
+			VictorySpeech( );
+		}
 		const idDict *weapon = gameLocal.FindEntityDefDict( "weapon_saber", false );
 		if ( weapon ) {
 			StartSoundShader( declManager->FindSound( weapon->GetString( "snd_off" ) ), SND_CHANNEL_WEAPON, 0, false,
@@ -3576,7 +3679,7 @@ void jkxJedi::Think( ) {
 	const bool		  decide   = thinking && ( gameLocal.time >= spawnArgs.GetInt( "nextDuelThink" ) ||
 											   gameLocal.GetSpawnId( enemy ) != spawnArgs.GetInt( "duelThinkEnemy" ) );
 	if ( decide ) {
-		const int  interval	 = g_skill.GetInteger( ) >= 2 && Rank( ) > jk2::RANK_LT_JG ? 50 : 100;
+		const int  interval	 = BehaviorInterval( );
 		const int  previous	 = spawnArgs.GetInt( "nextDuelThink" );
 		const bool sameEnemy = spawnArgs.GetInt( "duelThinkEnemy" ) == gameLocal.GetSpawnId( enemy );
 		const int  deadline	 = sameEnemy && gameLocal.time - previous < interval ? previous : gameLocal.time;
