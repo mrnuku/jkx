@@ -327,6 +327,15 @@ inline int JediGripTaunt( Random &random, int now, int chatter, int speakerUntil
 	return 1 + random( 3 );
 }
 
+// AI_Jedi checks this only after a hit has reduced aggression.
+template<class Random>
+inline int JediHitGloat( Random &random, int now, int speakerUntil, int teamUntil, int painUntil ) {
+	if ( random( 4 ) || speakerUntil >= now || teamUntil >= now || painUntil >= now - 1000 ) {
+		return 0;
+	}
+	return 1 + random( 3 );
+}
+
 // Jedi_BattleTaunt uses strict speech deadlines and a separate five-to-ten-second chatter timer.
 template<class Random>
 inline int JediTauntEvent( Random &random, int now, int chatter, int speakerUntil, int teamUntil, bool training,

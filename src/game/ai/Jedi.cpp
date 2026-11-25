@@ -1639,6 +1639,20 @@ void jkxJedi::ConsumeSaberEvents( ) {
 		} else {
 			if ( JediRandomInt( 2 ) == 0 ) {
 				AdjustAggression( -1 );
+				const int	now		= gameLocal.time;
+				const idStr teamKey = va( "jediSpeechDebounceTime%d", team );
+				const int	event =
+					jk2::JediHitGloat( JediRandomInt, now, spawnArgs.GetInt( "voice_next" ),
+									   gameLocal.world->spawnArgs.GetInt( teamKey.c_str( ) ), GetPainDebounceTime( ) );
+				if ( event ) {
+					const int sound = PlayNumberedVoice( "snd_gloat", event );
+					spawnArgs.SetInt( "voice_next", now + 3000 );
+					gameLocal.world->spawnArgs.SetInt( teamKey.c_str( ), now + 3000 );
+					if ( DebugActions( ) ) {
+						gameLocal.Printf( "JEDI_HIT_GLOAT t=%d actor=%s event=%d sound=%d\n", now, GetName( ), event,
+										  sound );
+					}
+				}
 			}
 			if ( JediRandomInt( 3 ) == 0 ) {
 				AdjustSaberStyle( spawnArgs.GetInt( "saberAnimLevel" ) + 1 );

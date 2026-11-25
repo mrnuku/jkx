@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import re
+import shutil
 
 from stage_jkx_runtime import stage
 
@@ -38,7 +39,8 @@ def publish(root, actor):
     print(f"{actor}: {len(changed)} changed runtime files")
 
 
-def stage_jedi_voices(root, retail, q4):
+def stage_jedi_voices(root, retail, q4, refresh=False):
+    from stage_direct_run_game_module import atomic_copy_if_changed
     from convert_kejim_campaign import native_run
 
     scratch = root / ".tmp/jkx/converter-scratch"
@@ -46,21 +48,31 @@ def stage_jedi_voices(root, retail, q4):
     runtime = root / ".install"
     definition = Path("def/jedi_voices.def")
     sounds = Path("sound/jedi_voices.sndshd")
-    if not (source / definition).is_file():
+    export = source / "voice-refresh/jedi_voices" if refresh else source
+    if export.resolve() != export:
+        raise ValueError(f"Unexpected voice export path: {export}")
+    if refresh or not (source / definition).is_file():
         if not retail or not q4:
             raise ValueError("Generating Jedi voices requires --retail and --q4")
+        if refresh and export.exists():
+            shutil.rmtree(export)
         label = "jedi-voices"
         (scratch / f"{label}-process.log").unlink(missing_ok=True)
         native_run(runtime / "openQ4-client_x64.exe", runtime, q4.resolve(strict=True), scratch,
                    root / ".tmp/jkx/runtime-cache", label,
-                   ["+jkxQ3Convert", "jk2-jedi-voices", str(retail.resolve(strict=True))], 120)
-    samples = re.findall(r"^sound/jk2/npc_voice/[\w]+/[\w]+\.wav$", (source / sounds).read_text(), re.M)
-    profiles = set(re.findall(r"^entityDef voice_(\w+)$", (source / definition).read_text(), re.M))
+                   ["+jkxQ3Convert", "jk2-jedi-voices", str(retail.resolve(strict=True)), *(["refresh"] if refresh else [])], 120)
+    samples = re.findall(r"^sound/jk2/npc_voice/[\w]+/[\w]+\.wav$", (export / sounds).read_text(), re.M)
+    profiles = set(re.findall(r"^entityDef voice_(\w+)$", (export / definition).read_text(), re.M))
     if profiles != {"desann", "reborn1", "reborn2", "reborn3"} or not samples:
         raise RuntimeError(f"Incomplete Jedi voice bundle: {sorted(profiles)}")
     files = {definition, sounds, *map(Path, samples)}
+    if refresh:
+        for path in files:
+            atomic_copy_if_changed(export / path, source / path)
     changed = stage(runtime / "jkx", scratch / "jedi-voices-stage.json",
                     [(str((source / path).resolve(strict=True)), path.as_posix()) for path in sorted(files)])
+    if refresh:
+        shutil.rmtree(export)
     print(f"Jedi voices: {len(profiles)} profiles, {len(files) - 2} samples, {len(changed)} changed files")
 
 
@@ -70,6 +82,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh-definitions", action="store_true", help="re-read retail actor settings using existing converted skeletons")
     mode.add_argument("--voices-only", action="store_true", help="publish the Desann and Reborn voice bundle only")
+    mode.add_argument("--refresh-voices", action="store_true", help="reconvert the Desann and Reborn voice bundle in place")
     mode.add_argument("--export", action="store_true", help="generate missing actor bundles from the retail PK3s")
     parser.add_argument("--retail", type=Path, help="Outcast GameData/base")
     parser.add_argument("--q4", type=Path, help="Quake 4 installation")
@@ -77,11 +90,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     needs_jedi_voices = any(actor == "desann" or actor.startswith("reborn") for actor in args.actors)
-    if args.voices_only and (not needs_jedi_voices or args.build_navigation):
+    if (args.voices_only or args.refresh_voices) and (not needs_jedi_voices or args.build_navigation):
         parser.error("--voices-only requires a Desann or Reborn actor and excludes navigation")
     if needs_jedi_voices:
-        stage_jedi_voices(root, args.retail, args.q4)
-    if args.voices_only:
+        stage_jedi_voices(root, args.retail, args.q4, args.refresh_voices)
+    if args.voices_only or args.refresh_voices:
         raise SystemExit(0)
     if args.refresh_definitions or args.export:
         if not args.q4 or not args.retail:
