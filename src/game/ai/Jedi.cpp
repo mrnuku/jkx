@@ -110,7 +110,32 @@ stateResult_t jkxJedi::State_Legs_JediJump( const stateParms_t &parms ) {
 	}
 	if ( spawnArgs.GetBool( "duelJumping" ) &&
 		 idStr::Icmp( legs->AnimFullName( ), spawnArgs.GetString( "jumpLegs" ) ) == 0 ) {
+		// PM_JumpForDir plays the ordinary takeoff without HOLD. PM_Footsteps
+		// can therefore put its legs into a crouch while the torso keeps swinging.
+		if ( !physicsObj.OnGround( ) && move.fl.crouching && !spawnArgs.GetBool( "chargedTakeoff" ) &&
+			 spawnArgs.GetInt( "saberDuckUntil" ) > gameLocal.time &&
+			 !idStr::Icmpn( legs->AnimFullName( ), "BOTH_JUMP", 9 ) ) {
+			const int anim = GetAnim( ANIMCHANNEL_LEGS, "BOTH_CROUCH1" );
+			if ( anim ) {
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "DUEL_AIR_DUCK t=%d actor=%s from=%s\n", gameLocal.time, GetName( ),
+									  legs->AnimFullName( ) );
+				}
+				animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 100 );
+				spawnArgs.Set( "jumpLegs", "BOTH_CROUCH1" );
+				spawnArgs.Set( "jumpLanding", spawnArgs.GetBool( "backwardsJump" ) ? "BOTH_LANDBACK1" : "BOTH_LAND1" );
+			}
+		}
 		return SRESULT_WAIT;
+	}
+	if ( physicsObj.OnGround( ) && move.fl.crouching && spawnArgs.GetInt( "saberDuckUntil" ) > gameLocal.time ) {
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_LAND_DUCK t=%d actor=%s from=%s until=%d\n", gameLocal.time, GetName( ),
+							  legs->AnimFullName( ), spawnArgs.GetInt( "saberDuckUntil" ) );
+		}
+		PostAnimState( ANIMCHANNEL_LEGS, "Legs_SaberDuck", 2 );
+		PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+		return SRESULT_DONE;
 	}
 	const bool moving = physicsObj.OnGround( ) && move.fl.moving && CanMove( );
 	if ( idStr::Icmp( legs->AnimFullName( ), spawnArgs.GetString( "jumpLanding" ) ) == 0 ) {
