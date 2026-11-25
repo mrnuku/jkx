@@ -2802,6 +2802,12 @@ void jkxJedi::Think( ) {
 	if ( gripped ) {
 		if ( DebugActions( ) ) {
 			const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+			if ( spawnArgs.FindKey( "gripFacing" ) ) {
+				const idAngles desired = spawnArgs.GetAngles( "gripFacing" );
+				gameLocal.Printf(
+					"DUEL_GRIP_FACING t=%d actor=%s yaw=%.2f pitch=%.2f desiredYaw=%.2f desiredPitch=%.2f\n",
+					gameLocal.time, GetName( ), viewAxis[ 0 ].ToYaw( ), lookAng.pitch, desired.yaw, desired.pitch );
+			}
 			gameLocal.Printf( "DUEL_GRIPPED_POSE t=%d actor=%s torso=%s start=%d frame=%d legs=%s legFrame=%d "
 							  "recover=%d blade=%d torsoDue=%d\n",
 							  gameLocal.time, GetName( ), torso->AnimFullName( ), torso->GetStartTime( ),

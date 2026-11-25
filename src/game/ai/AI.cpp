@@ -11,6 +11,7 @@ AI.cpp
 
 #include "../Game_local.h"
 #include "../weapon/SaberSweep.h"
+#include "../weapon/ForceGrip.h"
 #include "Jedi.h"
 
 #include "AI.h"
@@ -1703,6 +1704,11 @@ void idAI::Think( void ) {
 		spawnArgs.Delete( "gripTorsoUntil" );
 	}
 	if ( !aifl.dead && GetPhysics( ) == &physicsObj && gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
+		if ( !aifl.scripted && jkx::TurnGrippedNPC( *this, move.turnRate, move.current_yaw, lookAng.pitch ) ) {
+			move.ideal_yaw = move.current_yaw;
+			move.turnVel   = 0.0f;
+			viewAxis	   = idAngles( 0.0f, move.current_yaw, 0.0f ).ToMat3( );
+		}
 		// Suspend AI actions while holding. Sweep the native collision model before moving it.
 		const idVec3 origin = physicsObj.GetOrigin( );
 		const idVec3 velocity = spawnArgs.GetVector( "force_grip_velocity" );
@@ -4747,7 +4753,9 @@ bool idAI::UpdateAnimationControllers( void ) {
 		lookAng.yaw    = idMath::AngleNormalize180 ( f - orientationJointYaw );
 		lookAng.yaw   += (idMath::AngleNormalize180 ( newLookAng.yaw - f ) * currentHeadFocusRate);
 	}
-	lookAng.pitch += ( idMath::AngleNormalize180( newLookAng.pitch - lookAng.pitch ) * currentHeadFocusRate );
+	if ( aifl.scripted || !spawnArgs.FindKey( "gripFacing" ) ) {
+		lookAng.pitch += ( idMath::AngleNormalize180( newLookAng.pitch - lookAng.pitch ) * currentHeadFocusRate );
+	}
 
 	// Clamp the look angles
 	lookAng.Clamp( lookMin, lookMax );
