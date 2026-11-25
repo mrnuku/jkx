@@ -398,6 +398,11 @@ static bool CheckChaseLanding( ) {
 	}
 
 	using Hunt = jk2::jediHunt_t;
+	if ( jk2::JediRetryFollowJump( true, true, 64 ) || jk2::JediRetryFollowJump( true, true, -64 ) ||
+		 !jk2::JediRetryFollowJump( true, true, 65 ) || !jk2::JediRetryFollowJump( true, true, -65 ) ||
+		 jk2::JediRetryFollowJump( false, true, 80 ) || jk2::JediRetryFollowJump( true, false, 80 ) ) {
+		return false;
+	}
 	if ( jk2::JediHuntResult( false, false, true ) != Hunt::RESUME_COMBAT ||
 		 jk2::JediHuntResult( true, true, false ) != Hunt::RESUME_COMBAT ||
 		 jk2::JediHuntResult( true, false, true ) != Hunt::TRY_BLOCKED_DEST ||

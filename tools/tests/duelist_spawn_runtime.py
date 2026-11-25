@@ -33,6 +33,7 @@ def main():
     ambush.add_argument("--follow-ledge", action="store_true")
     ambush.add_argument("--follow-no-acrobatics", action="store_true")
     ambush.add_argument("--follow-rim", action="store_true")
+    ambush.add_argument("--follow-turn", action="store_true", help="move the guide sideways after Luke takes off")
     ambush.add_argument("--follow-defaults", action="store_true")
     ambush.add_argument("--follow-enemy", action="store_true")
     ambush.add_argument("--follow-sight", action="store_true")
@@ -188,7 +189,7 @@ def main():
                     "waitMsec 300", "ai_debugActions listener", "testMission call reportAlertFollower",
                     "waitMsec 100", *fire, "waitMsec 1000" if charge else "waitMsec 500",
                     "testMission call reportAlertFollower", "waitMsec 100"]
-    if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim:
+    if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim or args.follow_turn:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupFollower", "waitMsec 900", "ai_debugActions follower",
                     "testMission call reportFollower", "testMission call startFollowing", "waitMsec 6000",
@@ -573,9 +574,15 @@ void setupFollower() {
 }
 void startFollowing() {
     $follower.setLeader($player1);
+    float turnGuide = ''' + ('1' if args.follow_turn else '0') + ''';
     float until = sys.getTime() + 3;
     while (sys.getTime() < until) {
         if ($follower.getKey("duelJumping") == "1") {
+            if (turnGuide) {
+                $player1.setOrigin('600 -1152 -31');
+                sys.println("FOLLOW_GUIDE_MOVED");
+                turnGuide = 0;
+            }
             vector flightOrigin = $follower.getOrigin();
             vector velocity = $follower.getLinearVelocity();
             float hit = sys.trace(flightOrigin, flightOrigin + velocity * sys.getFrameTime(), $follower.getMins(), $follower.getMaxs(), 273, $follower);
@@ -795,7 +802,7 @@ void killShadow() {
             raise RuntimeError(f"Unexpected initial leaders: {sample[0] if sample else 'missing'}")
         print(sample[0])
         return
-    if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim:
+    if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim or args.follow_turn:
         rows = re.findall(r"^FOLLOW_SAMPLE actor=(.*?) leader=(.*?) enemy=([01])", log, re.M)
         if len(rows) != 2 or any(row[2] != "0" for row in rows):
             raise RuntimeError(f"Invalid follow samples: {rows}")
@@ -804,6 +811,17 @@ void killShadow() {
         jumped = "JEDI_FOLLOW_JUMP" in log
         if abs(leader_z - start - 80) > 1 or jumped == args.follow_no_acrobatics:
             raise RuntimeError(f"Unexpected follow decision: {rows}, jump={jumped}")
+        facing = re.findall(r"^JEDI_FOLLOW_FACING t=\d+ actor=follower ideal=([-\d.]+) goalYaw=([-\d.]+)", log, re.M)
+        if bool(facing) != jumped or any(abs(math.remainder(float(ideal) - float(goal), 360)) > 0.1
+                                        for ideal, goal in facing):
+            raise RuntimeError(f"Unexpected mid-jump facing: {facing}")
+        if args.follow_turn:
+            after = log.partition("FOLLOW_GUIDE_MOVED")[2]
+            samples = re.findall(r"^JEDI_FOLLOW_FACING .*?goalYaw=([-\d.]+) yaw=([-\d.]+)", after, re.M)
+            if len(samples) < 2 or not any(abs(math.remainder(float(yaw) - float(samples[0][1]), 360)) > 5
+                                          for _, yaw in samples[1:]):
+                raise RuntimeError(f"Follower did not turn in flight after the guide moved: {samples}")
+            print(f"Moving guide: {samples}")
         grounded = re.findall(r"^DUEL_STATE .*actor=follower .*grounded=1 z=(-?[\d.]+)", log, re.M)
         if args.follow_rim:
             contacts = re.findall(r"^FOLLOW_CONTACT .*", log, re.M)
