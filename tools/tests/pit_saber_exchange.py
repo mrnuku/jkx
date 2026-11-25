@@ -250,6 +250,22 @@ def check_rear_attacks(trace):
     played = [pose for pose in starts & poses if pose[:3] in requests]
     if not played:
         raise RuntimeError("No requested rear attack started on both animation channels")
+    samples = re.findall(r"^DUEL_REAR_FACING t=(\d+) actor=(\w+) clip=(\w+) actual=([-\d.]+) ideal=([-\d.]+) away=([-\d.]+)", trace, re.M)
+    settled = set()
+    previous = {}
+    for stamp, actor, clip, actual, ideal, away in samples:
+        key = (actor, clip)
+        prior = previous.get(key)
+        previous[key] = (int(stamp), float(away))
+        if not prior or int(stamp) - prior[0] != 16 or abs(float(away) - prior[1]) > 0.02:
+            continue
+        if abs((float(ideal) - float(away) + 180) % 360 - 180) > 0.1:
+            raise RuntimeError(f"{actor} {clip} at {stamp} aimed at {ideal}, expected {away}")
+        if abs((float(actual) - float(away) + 180) % 360 - 180) <= 1:
+            settled.add(key)
+    if not settled:
+        raise RuntimeError("No rear strike settled facing away from its opponent")
+    print(f"Rear attacks with measured reverse facing: {sorted(settled)}")
     print(f"Rear attacks requested: {len(requests)}, started on both channels: {len(played)}")
 
 
@@ -414,6 +430,11 @@ def report_attack_playback(trace):
     # PM_SpinningSaberAnim's transitions on all styles, plus the fast-style set.
     spins = {"BR__L", "BR_BL", "_R_BL", "_L_BR", "BL_BR", "BL__R"}
     fast_spins = {"_R__L", "TR_BL", "BR_TL", "TL_BR", "_L__R", "BL_TR"}
+    def resumed_gait(actor, legs):
+        # PM_Footsteps checks the current leg clip. A moving landing can yield to gait
+        # after a leg-only jump while the original torso binding keeps playing.
+        return (actor in landed_moving and landed_moving[actor] == previous_bind.get(actor)
+                and re.fullmatch(r"(walk|run)(_(backwards|left|right))?", legs))
     for line in trace.splitlines():
         damage = re.match(r"JKX_DUELIST_HIT \S+ \S+ (-?\d+) ", line)
         if damage and int(damage[1]) <= 0:
@@ -498,7 +519,7 @@ def report_attack_playback(trace):
             wall_override = wall_legs.get(pose[2]) == (previous_bind.get(pose[2]), spin[6])
             if wall_override:
                 wall_spin_samples += 1
-            elif jump_legs.get(pose[2]) == (previous_bind.get(pose[2]), spin[6]):
+            elif jump_legs.get(pose[2]) == (previous_bind.get(pose[2]), spin[6]) or resumed_gait(pose[2], spin[6]):
                 takeoff_samples += 1
             elif spin[1] == spin[6] and spin[4] == spin[7]:
                 spin_samples += 1
@@ -511,8 +532,7 @@ def report_attack_playback(trace):
                     flip_samples += 1
                 elif jump_legs.get(pose[2]) == (previous_bind.get(pose[2]), frames[3]):
                     takeoff_samples += 1
-                elif (pose[2] in landed_moving and landed_moving[pose[2]] == previous_bind.get(pose[2])
-                      and re.fullmatch(r"(walk|run)(_(backwards|left|right))?", frames[3])):
+                elif resumed_gait(pose[2], frames[3]):
                     takeoff_samples += 1
                 else:
                     raise RuntimeError(f"Flip attack diverged on torso and legs: {line}")

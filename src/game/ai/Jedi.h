@@ -20,6 +20,7 @@ public:
 
 public:
 	bool ApplySpecialMoveDelta( idVec3 &delta, float speedScale );
+	bool RearAttackWatchPoint( idVec3 &point );
 	jkxSaberMoveController &HeldMoves( ) {
 		return saberMoves;
 	}
@@ -98,6 +99,7 @@ private:
 	bool StartMove( jkx::saberMoveName_t			move,
 					jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	float EnemyDistance( const idEntity &target ) const;
+	void FaceDuelOpponent( const idEntity &target );
 	bool HasQuickReactions( ) const;
 	stateResult_t State_Legs_SaberDuck( const stateParms_t &parms );
 	bool LateralEvasionActive( );
