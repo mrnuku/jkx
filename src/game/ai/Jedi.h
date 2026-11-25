@@ -83,6 +83,7 @@ private:
 	void UpdateWallRun( );
 	bool UpdateSpinFlip( float &yaw );
 	bool applyingFlipYaw = false;
+	void JumpOffGroundActor( );
 	void PlayJumpTakeoff( int forward, int right, bool charged );
 	bool JumpOffRunningWall( int side, const idAnimBlend &legs );
 	void SetDefenseTimers( jk2::jediDefense_t defense );

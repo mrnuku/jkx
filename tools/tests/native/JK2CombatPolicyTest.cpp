@@ -255,6 +255,24 @@ struct LandingDraws {
 };
 
 static bool CheckChaseLanding( ) {
+	for ( int choice = 0; choice < 4; ++choice ) {
+		int		  forward = 0;
+		int		  right	  = 0;
+		IdleDraws draws	  = { { choice != 0, choice != 1, choice == 3 }, { 4, 4, 2 }, 0, true };
+		jk2::JediJumpOffDirection( draws, forward, right );
+		const int count = draws.count;
+		jk2::JediJumpOffDirection( draws, forward, right );
+		if ( !draws.valid || count != draws.count || count != ( choice < 2 ? choice + 1 : 3 ) ||
+			 forward != ( choice == 0	? 127
+						  : choice == 1 ? -127
+										: 0 ) ||
+			 right != ( choice == 2	  ? 127
+						: choice == 3 ? -127
+									  : 0 ) ) {
+			return false;
+		}
+	}
+
 	using Hunt = jk2::jediHunt_t;
 	if ( jk2::JediHuntResult( false, false, true ) != Hunt::RESUME_COMBAT ||
 		 jk2::JediHuntResult( true, true, false ) != Hunt::RESUME_COMBAT ||

@@ -362,6 +362,20 @@ inline bool JediCanUseWall( bool botClip, bool nonBrush, float facing, float for
 }
 
 // PM_JumpForDir and ForceJump give forward/backward input precedence over strafing.
+// ClientThink_real chooses a direction only when the NPC has neither movement command.
+template<class Random> inline void JediJumpOffDirection( Random &random, int &forward, int &right ) {
+	if ( forward || right ) {
+		return;
+	}
+	if ( random( 4 ) == 0 ) {
+		forward = 127;
+	} else if ( random( 4 ) == 0 ) {
+		forward = -127;
+	} else {
+		right = random( 2 ) == 0 ? 127 : -127;
+	}
+}
+
 inline const char *JediTakeoffClip( int forward, int right, bool charged, jediRank_t rank ) {
 	const bool flip = charged && ( rank == RANK_CREWMAN || rank > RANK_LT_JG );
 	if ( forward > 0 ) {

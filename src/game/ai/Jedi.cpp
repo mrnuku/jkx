@@ -1618,6 +1618,51 @@ void jkxJedi::PlayJumpTakeoff( int forward, int right, bool charged ) {
 	}
 }
 
+// Outcast ClientThink_real handles a live client underfoot after the Jedi has issued its commands.
+void jkxJedi::JumpOffGroundActor( ) {
+	if ( !physicsObj.OnGround( ) || aifl.scripted || cinematic || jkxSaberMoveController::IsPaired( this ) ||
+		 spawnArgs.GetBool( "duelJumping" ) || spawnArgs.GetInt( "force_jump_level", "3" ) <= 0 ||
+		 gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
+		return;
+	}
+	idEntity *support = physicsObj.GetGroundEntity( );
+	if ( !support || !support->IsType( idActor::Type ) || support->health <= 0 ||
+		 !support->GetPhysics( )->HasGroundContacts( ) ) {
+		return;
+	}
+	idActor			  &actor	 = *static_cast<idActor *>( support );
+	const idAnimBlend *underLegs = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( actor.IsInVehicle( ) || ( !underLegs->IsDone( gameLocal.time ) &&
+								   idStr::Icmpn( underLegs->AnimFullName( ), "BOTH_ROLL_", 10 ) == 0 ) ) {
+		return;
+	}
+	const char *clip = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	if ( idStr::Icmpn( clip, "BOTH_ROLL_", 10 ) == 0 || idStr::Icmpn( clip, "BOTH_FLIP_", 10 ) == 0 ||
+		 idStr::Icmpn( clip, "BOTH_WALL_", 10 ) == 0 || idStr::Icmpn( clip, "BOTH_BUTTERFLY_", 15 ) == 0 ||
+		 idStr::Icmpn( clip, "BOTH_ARIAL_", 11 ) == 0 || idStr::Icmpn( clip, "BOTH_CARTWHEEL_", 15 ) == 0 ||
+		 idStr::Icmpn( clip, "BOTH_JUMPFLIP", 13 ) == 0 ) {
+		return;
+	}
+	int forward = spawnArgs.GetInt( "duel_forwardmove" );
+	int right	= spawnArgs.GetInt( "duel_rightmove" );
+	jk2::JediJumpOffDirection( JediRandomInt, forward, right );
+	// WP_GetVelocityForForceJump writes velocity + right input after computing the forward animation.
+	idVec3 launch = physicsObj.GetLinearVelocity( );
+	if ( right ) {
+		const float speed = forward ? 50.0f : 100.0f;
+		launch += viewAxis[ 1 ] * ( right > 0 ? -speed : speed );
+	}
+	launch.z += 320.0f;
+	physicsObj.SetLinearVelocity( launch );
+	spawnArgs.SetBool( "duelJumping", true );
+	PlayJumpTakeoff( forward, right, true );
+	jkx::PlayForceCue( *this, "snd_jump" );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_SUPPORT_JUMP t=%d actor=%s support=%s forward=%d right=%d velocity=%s\n",
+						  gameLocal.time, GetName( ), actor.GetName( ), forward, right, launch.ToString( 2 ) );
+	}
+}
+
 bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase,
 								 const idEntity *landingTarget ) {
 	idPhysics *physics = GetPhysics( );
@@ -3119,6 +3164,9 @@ void jkxJedi::Think( ) {
 			 spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_SPEED ].energyRequired ) {
 			StartForcePower( FORCE_SPEED, *static_cast<idActor *>( enemy ), spawnArgs.GetInt( "force_speed_level" ) );
 		}
+	}
+	if ( active ) {
+		JumpOffGroundActor( );
 	}
 	if ( CombatPhase( ) == SABER_FLIGHT ) {
 		UpdateThrownSaber( );
