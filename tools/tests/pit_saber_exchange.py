@@ -82,6 +82,22 @@ def report_jedi_decisions(trace, opponent="tavion"):
         decision_counts[("hold", "cut", "counter", "press_lock")[int(request)]] += 1
     if decision_counts:
         print("Duel decisions: " + ", ".join(f"{key} {value}" for key, value in sorted(decision_counts.items())))
+    strafe_deadlines = {}
+    strafe_counts = Counter()
+    for stamp, actor, right, duration, walking, cooldown in re.findall(
+            r"^DUEL_STRAFE_TIMER t=(\d+) actor=(\w+) right=(-?\d+) duration=(\d+) walking=([01]) next=(\d+)",
+            trace, re.M):
+        now, span, due = int(stamp), int(duration), int(cooldown)
+        old_end, old_due = strafe_deadlines.get(actor, (0, 0))
+        normal = walking == "1"
+        low, high, pause = (1000, 3000, 4000) if normal else (300, 1000, 1000)
+        if (abs(int(right)) != 127 or not low <= span <= high or not 0 <= due - now - span <= pause or
+                now < old_end or (normal and now < old_due)):
+            raise RuntimeError(f"{actor} started an invalid timed strafe at {now}")
+        strafe_deadlines[actor] = now + span, due
+        strafe_counts[actor, "ordinary" if normal else "evasive"] += 1
+    for (actor, kind), count in sorted(strafe_counts.items()):
+        print(f"Timed strafes: {actor} {kind} x{count}")
     steps = Counter()
     for actor, forward, right, travel, result in re.findall(
             r"^DUEL_STRAFE t=\d+ actor=(\S+) forward=(-?\d+) right=(-?\d+) travel=([\d.]+) result=(\w+)$",
@@ -222,7 +238,7 @@ def report_jedi_decisions(trace, opponent="tavion"):
     takeoffs = Counter()
     for jump in re.finditer(r"^DUEL_TAKEOFF t=(\d+) actor=(\w+) clip=(\w+) both=([01])", trace, re.M):
         stamp, actor, clip, both = jump.groups()
-        pose = re.search(rf"^SABER_POSE t={stamp} actor={actor} .*?torso=(\w+) .*?legs=(\w+)", trace[jump.end():], re.M)
+        pose = re.search(rf"^DUEL_TAKEOFF_POSE t={stamp} actor={actor} torso=(\w+) legs=(\w+)", trace[jump.end():], re.M)
         expected_legs = clip
         expected_torso = clip if both == "1" else None
         if pose:

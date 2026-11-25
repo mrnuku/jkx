@@ -520,6 +520,27 @@ enum class jediAttack_t {
 	PRESS_LOCK
 };
 
+// Jedi_DebounceDirectionChanges keeps lateral input or pauses it on a reversal.
+template<class Random>
+inline int JediLateralCommand( Random &random, int now, int request, int &left, int &right, int &center ) {
+	if ( !request ) {
+		return now < right ? 127 : ( now < left ? -127 : 0 );
+	}
+	int &same	  = request > 0 ? right : left;
+	int &opposite = request > 0 ? left : right;
+	if ( now < opposite || now < center ) {
+		opposite = 0;
+		if ( now >= center ) {
+			center = now + 1000 + random( 1001 );
+		}
+		return 0;
+	}
+	if ( now >= same ) {
+		same = now + 250 + random( 1251 );
+	}
+	return request;
+}
+
 template<class Random> inline bool JediAttackStrafe( Random &random, jediAttack_t request, bool strafing ) {
 	return request == jediAttack_t::CUT && !strafing && random( 4 ) == 0;
 }

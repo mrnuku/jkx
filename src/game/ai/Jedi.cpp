@@ -616,6 +616,66 @@ bool jkxJedi::StrafeDestination( int forward, int right, idVec3 &destination ) {
 	return clear;
 }
 
+// Jedi_Strafe chooses a timer from the movement probe. Navigation consumes that
+// choice after combat distance, facing and evasion have contributed their commands.
+int jkxJedi::RequestStrafe( idEntity &target, int forward, bool walking ) {
+	const int  now		= gameLocal.time;
+	const bool pressing = spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target ) &&
+						  target.IsType( idActor::Type ) &&
+						  static_cast<idActor &>( target ).GetPainDebounceTime( ) > now;
+	if ( pressing || now < spawnArgs.GetInt( "strafeLeft" ) || now < spawnArgs.GetInt( "strafeRight" ) ) {
+		return 0;
+	}
+	const int duration = walking ? 1000 + JediRandomInt( 2001 ) : 300 + JediRandomInt( 701 );
+	int		  right	   = JediRandomInt( 2 ) ? -127 : 127;
+	idVec3	  destination;
+	if ( !StrafeDestination( forward, right, destination ) ) {
+		right = -right;
+		if ( !StrafeDestination( forward, right, destination ) ) {
+			return 0;
+		}
+	}
+	spawnArgs.SetInt( right < 0 ? "strafeLeft" : "strafeRight", now + duration );
+	spawnArgs.SetInt( "noStrafe", now + duration + JediRandomInt( walking ? 4001 : 1001 ) );
+	if ( walking ) {
+		spawnArgs.SetInt( "walking", now + duration );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_STRAFE_TIMER t=%d actor=%s right=%d duration=%d walking=%d next=%d\n", now, GetName( ),
+						  right, duration, int( walking ), spawnArgs.GetInt( "noStrafe" ) );
+	}
+	return right;
+}
+
+void jkxJedi::ApplyStrafe( idEntity &target, int forward, int right ) {
+	const int now		  = gameLocal.time;
+	int		  leftUntil	  = spawnArgs.GetInt( "moveleft" );
+	int		  rightUntil  = spawnArgs.GetInt( "moveright" );
+	int		  centerUntil = spawnArgs.GetInt( "movecenter" );
+	right				  = jk2::JediLateralCommand( JediRandomInt, now, right, leftUntil, rightUntil, centerUntil );
+	spawnArgs.SetInt( "moveleft", leftUntil );
+	spawnArgs.SetInt( "moveright", rightUntil );
+	spawnArgs.SetInt( "movecenter", centerUntil );
+	const int until = right < 0 ? Max( leftUntil, spawnArgs.GetInt( "strafeLeft" ) )
+								: Max( rightUntil, spawnArgs.GetInt( "strafeRight" ) );
+	idVec3	  destination;
+	if ( !right || !StrafeDestination( forward, right, destination ) || !MoveTo( destination, 8.0f ) ) {
+		if ( move.moveCommand == MOVE_TO_POSITION &&
+			 spawnArgs.GetInt( "strafeGoalUntil", "-1" ) == spawnArgs.GetInt( "duel_step_until" ) &&
+			 spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( &target ) ) {
+			StopMove( MOVE_STATUS_DONE );
+			spawnArgs.Delete( "strafeGoalUntil" );
+		}
+		return;
+	}
+	spawnArgs.SetInt( "strafeGoalUntil", until );
+	spawnArgs.SetInt( "duel_forwardmove", forward );
+	spawnArgs.SetInt( "duel_rightmove", right );
+	spawnArgs.SetInt( "duel_step_until", until );
+	spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &target ) );
+	spawnArgs.SetBool( "duel_step_retreat", false );
+}
+
 bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	const int now = gameLocal.time;
 	if ( now < spawnArgs.GetInt( "taunting" ) ) {
@@ -685,14 +745,8 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 		return false;
 	}
 	const bool retreat = direction < 0;
-	if ( !retreat && ( enemyLocked || now < spawnArgs.GetInt( "noStrafe" ) ) ) {
+	if ( !retreat || now < spawnArgs.GetInt( "strafeLeft" ) || now < spawnArgs.GetInt( "strafeRight" ) ) {
 		return false;
-	}
-	if ( !retreat ) {
-		if ( JediRandomInt( 5 ) != 0 ) {
-			spawnArgs.SetInt( "noStrafe", now + 1000 + JediRandomInt( 2001 ) );
-			return false;
-		}
 	}
 	const idVec3 origin = GetPhysics( )->GetOrigin( );
 	idVec3		 back	= origin - target.GetPhysics( )->GetOrigin( );
@@ -700,47 +754,23 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	if ( back.Normalize( ) == 0.0f ) {
 		return false;
 	}
-	const int duration =
-		retreat ? Max( gameLocal.msec, spawnArgs.GetInt( "moveback" ) - now ) : 1000 + JediRandomInt( 2001 );
-	const int	  firstRight = JediRandomInt( 2 ) ? -127 : 127;
+	const int	  duration = Max( gameLocal.msec, spawnArgs.GetInt( "moveback" ) - now );
 	const idAnim *run	   = animator.GetAnim( GetAnim( ANIMCHANNEL_LEGS, "run" ) );
 	const float	  speed =
 		run != NULL && run->Length( ) > 0 ? run->TotalMovementDelta( ).Length( ) * 1000.0f / run->Length( ) : 0.0f;
 	const float stride = Max( 32.0f, speed * MS2SEC( duration ) );
 	spawnArgs.SetInt( "duel_step_retry", now + 400 );
-	for ( int index = retreat ? 0 : 1; index < 3; ++index ) {
-		idVec3 destination;
-		if ( index == 0 ) {
-			const idVec3 goal = origin + back * stride;
-			trace_t		 floor;
-			gameLocal.TracePoint( this, floor, goal + idVec3( 0, 0, 16 ), goal - idVec3( 0, 0, 32 ), MASK_SOLID, this );
-			if ( floor.fraction >= 1.0f || floor.c.normal.z < 0.7f ) {
-				continue;
-			}
-			destination = floor.endpos;
-		} else if ( !StrafeDestination( direction * 127, index == 1 ? firstRight : -firstRight, destination ) ) {
-			continue;
-		}
-		if ( !MoveTo( destination, 8.0f ) ) {
-			continue;
-		}
-		spawnArgs.SetInt( "duel_step_until", now + duration );
-		spawnArgs.SetInt( "duel_rightmove", index == 0 ? 0 : ( index == 1 ? firstRight : -firstRight ) );
-		spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &target ) );
-		spawnArgs.SetBool( "duel_step_retreat", index == 0 );
-		if ( index != 0 ) {
-			if ( !retreat ) {
-				spawnArgs.SetInt( "walking", now + duration );
-			}
-			spawnArgs.SetInt( "noStrafe", now + duration + JediRandomInt( 4001 ) );
-		}
-		if ( DebugActions( ) ) {
-			gameLocal.Printf( "%d %s: saber %s from %s to %s\n", now, GetName( ), index == 0 ? "retreat" : "strafe",
-							  origin.ToString( 1 ), destination.ToString( 1 ) );
-		}
-		return true;
+	const idVec3 goal = origin + back * stride;
+	trace_t		 floor;
+	gameLocal.TracePoint( this, floor, goal + idVec3( 0, 0, 16 ), goal - idVec3( 0, 0, 32 ), MASK_SOLID, this );
+	if ( floor.fraction >= 1.0f || floor.c.normal.z < 0.7f || !MoveTo( floor.endpos, 8.0f ) ) {
+		return false;
 	}
-	return false;
+	spawnArgs.SetInt( "duel_step_until", now + duration );
+	spawnArgs.SetInt( "duel_rightmove", 0 );
+	spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &target ) );
+	spawnArgs.SetBool( "duel_step_retreat", true );
+	return true;
 }
 
 jkx::saberMoveName_t jkxJedi::AttackForEnemyPosition( bool positional ) {
@@ -1577,6 +1607,7 @@ void jkxJedi::PlayJumpTakeoff( int forward, int right, bool charged ) {
 		animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, blend );
 	}
 	if ( DebugActions( ) ) {
+		traceTakeoffTime = gameLocal.time;
 		gameLocal.Printf( "DUEL_TAKEOFF t=%d actor=%s clip=%s both=%d forward=%d right=%d charged=%d\n", gameLocal.time,
 						  GetName( ), clip, int( both ), forward, right, int( charged ) );
 	}
@@ -1805,25 +1836,13 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 															 idStr::Icmpn( pose, "BOTH_FORCE_GETUP", 16 ) == 0 ) );
 	const bool acrobat =
 		!down && !spawnArgs.GetBool( "no_acrobatics" ) && ( rank == jk2::RANK_CREWMAN || rank > jk2::RANK_LT_JG );
-	if ( JediRandomInt( 6 ) != 0 && gameLocal.time >= spawnArgs.GetInt( "duel_step_until" ) ) {
-		const int duration = 300 + JediRandomInt( 701 );
-		int		  right	   = JediRandomInt( 2 ) ? -127 : 127;
-		const int forward  = move.moveCommand == MOVE_TO_ENEMY ? 127 : 0;
-		for ( int i = 0; i < 2; ++i ) {
-			idVec3 dest;
-			if ( StrafeDestination( forward, right, dest ) && MoveTo( dest, 8.0f ) ) {
-				spawnArgs.SetInt( "duel_forwardmove", forward );
-				spawnArgs.SetInt( "duel_rightmove", right );
-				spawnArgs.SetInt( "duel_step_until", gameLocal.time + duration );
-				spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &opponent ) );
-				spawnArgs.SetBool( "duel_step_retreat", false );
-				spawnArgs.SetInt( "noStrafe", gameLocal.time + duration + JediRandomInt( 1001 ) );
-				if ( acrobat && JediRandomInt( 6 ) == 0 ) {
-					JumpWithClearance( 320, viewAxis[ 1 ] * ( right < 0 ? 100.0f : -100.0f ), false );
-				}
-				return false;
+	if ( JediRandomInt( 6 ) != 0 ) {
+		const int right = RequestStrafe( opponent, spawnArgs.GetInt( "duel_forwardmove" ), false );
+		if ( right != 0 ) {
+			if ( acrobat && JediRandomInt( 6 ) == 0 ) {
+				JumpWithClearance( 320, viewAxis[ 1 ] * ( right < 0 ? 100.0f : -100.0f ), false );
 			}
-			right = -right;
+			return false;
 		}
 	}
 	const jk2::jediEvade_t fallback =
@@ -2714,6 +2733,15 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 			AdjustAggression( opponent.spawnArgs.GetBool( "saber_active", "1" ) ? 1 : 2 );
 		}
 	}
+	const int now = gameLocal.time;
+	if ( now >= spawnArgs.GetInt( "noStrafe" ) && now >= spawnArgs.GetInt( "strafeLeft" ) &&
+		 now >= spawnArgs.GetInt( "strafeRight" ) ) {
+		if ( JediRandomInt( 5 ) == 0 ) {
+			RequestStrafe( opponent, 0, true );
+		} else {
+			spawnArgs.SetInt( "noStrafe", now + 1000 + JediRandomInt( 2001 ) );
+		}
+	}
 	ConsumeSaberEvents( );
 	const bool chosePower = TryForcePower( );
 	// Jedi_CombatDistance keeps the legs working during ordinary torso cuts.
@@ -2734,6 +2762,17 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	}
 	if ( CombatPhase( ) == SABER_FLIGHT ) {
 		return jk2::jediAttack_t::HOLD;
+	}
+	if ( !aifl.scripted && CanMove( ) && GetPhysics( )->HasGroundContacts( ) ) {
+		const float desired = idMath::AngleNormalize360( move.ideal_yaw );
+		const float yaw		= idMath::AngleNormalize360( move.current_yaw );
+		int			right	= 0;
+		if ( now < spawnArgs.GetInt( "strafeLeft" ) && desired <= yaw + 60.0f ) {
+			right = -127;
+		} else if ( now < spawnArgs.GetInt( "strafeRight" ) && desired >= yaw - 60.0f ) {
+			right = 127;
+		}
+		ApplyStrafe( opponent, spawnArgs.GetInt( "duel_forwardmove" ), right );
 	}
 	const jk2::jediAttack_t request = AttackRequest( opponent );
 	const bool				stepping = move.moveCommand == MOVE_TO_POSITION && !move.fl.done &&
@@ -3036,5 +3075,11 @@ void jkxJedi::Think( ) {
 	}
 	if ( CombatPhase( ) == STRIKE && gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ) {
 		StartMove( saberMoves.Bounce( ), jkxSaberMoveController::BLADE_CONTACT );
+	}
+	if ( traceTakeoffTime == gameLocal.time ) {
+		gameLocal.Printf( "DUEL_TAKEOFF_POSE t=%d actor=%s torso=%s legs=%s\n", gameLocal.time, GetName( ),
+						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+		traceTakeoffTime = -1;
 	}
 }
