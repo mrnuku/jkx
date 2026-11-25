@@ -61,6 +61,13 @@ void obstructHiltReturn() {
     vector hilt = $desann.getVectorKey("npc_saber_position");
     vector hand = $desann.getJointPos($desann.getJointHandle("rhand"));
     $return_panel.setOrigin((hand + hilt) * 0.5);
+    if ($return_panel.getIntKey("testExhaust")) {
+        while ($desann.getKey("saberBounceCount") == "") {
+            sys.waitFrame();
+        }
+        sys.println("BOUNCE_BUDGET " + $desann.getIntKey("saberBounceCount"));
+        $desann.setKey("saberBounceCount", "2");
+    }
     sys.wait(0.25);
     $return_panel.remove();
 }
@@ -1010,6 +1017,7 @@ def main():
     parser.add_argument("--landing-voice", choices=("ready", "busy"), help="exercise pushed speech eligibility during the support landing")
     parser.add_argument("--wrist-wall", action="store_true", help="test a close saber return with the caster wrist obstructed")
     parser.add_argument("--return-wall", action="store_true", help="move a solid behind an outbound saber in the ranged Desann fixture")
+    parser.add_argument("--exhaust-return", action="store_true", help="exercise the last two return bounces after observing the initial budget")
     parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
     parser.add_argument("--hilt-recovery", choices=("clear", "blocked", "reload"), help="qualify a boss slapping a thrown saber down in the ranged encounter")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
@@ -1048,6 +1056,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.exhaust_return and not args.return_wall:
+        parser.error("--exhaust-return needs --return-wall")
     reload_hilt = args.hilt_recovery == "reload"
     if args.landing_voice and not args.actor_landing:
         parser.error("--landing-voice requires --actor-landing")
@@ -1131,6 +1141,8 @@ def main():
         stem += "_hilt_" + args.hilt_recovery
     if args.return_wall:
         stem += "_return_wall"
+        if args.exhaust_return:
+            stem += "_exhaust"
     if args.wall_lane:
         stem += "_wall_lane"
     if args.walkway_edge:
@@ -1240,7 +1252,7 @@ def main():
                 native.extend(['spawn func_static name hilt_panel solid 1 origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20"',
                                'testMission call obstructSettledHilt'])
             if args.return_wall:
-                native.extend(['spawn func_static name return_panel solid 1 origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20"',
+                native.extend([f'spawn func_static name return_panel solid 1 origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20" testExhaust {int(args.exhaust_return)}',
                                'testMission call obstructHiltReturn'])
             if args.npc_lightning or args.npc_grip:
                 native[-1] += (f" force_lightning_level {args.npc_lightning or 0} no_ranged_fire 1"
@@ -1587,6 +1599,19 @@ void sampleFallingHilt() {
                 if not any(float(clearance) > 0 for _, _, _, clearance in walls):
                     raise RuntimeError("The return panel never permitted any outward clearance")
                 print(f"Verified {len(walls)} returning saber contacts with the test panel")
+                if args.exhaust_return:
+                    initialized, marker, after = native_trace.partition("BOUNCE_BUDGET 299")
+                    if not marker or not re.search(r"^DUEL_HILT_BOUNCE .*actor=desann visible=1 remaining=299 solid=return_panel$", initialized, re.M):
+                        raise RuntimeError("Missing first visible wall impact from the full 300-bounce budget")
+                    required = (r"DUEL_HILT_BOUNCE .*actor=desann visible=1 remaining=1 solid=return_panel",
+                                r"DUEL_HILT_EXHAUST .*actor=desann solid=return_panel", r"DUEL_HILT_SETTLE .*actor=desann",
+                                r"DUEL_HILT_PULL .*actor=desann", r"DUEL_SABER_CATCH .*actor=desann")
+                    for pattern in required:
+                        match = re.search("^" + pattern, after, re.M)
+                        if not match:
+                            raise RuntimeError(f"Missing exhaustion sequence at {pattern}")
+                        print(match[0])
+                        after = after[match.end():]
             check_throw_tracking(native_trace, args.require_throw_tracking)
             report_jedi_decisions(native_trace, args.opponent)
             if args.require_force_during_throw:

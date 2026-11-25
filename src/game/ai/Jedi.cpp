@@ -3095,6 +3095,7 @@ bool jkxJedi::SaberInFlight( ) const {
 
 void jkxJedi::ClearThrownSaber( ) {
 	saberThrowStart = -1;
+	spawnArgs.Delete( "saberBounceCount" );
 	spawnArgs.Delete( "saberDroppedVelocity" );
 	spawnArgs.Delete( "saberSettledTime" );
 	spawnArgs.Delete( "saberReturningUnlit" );
@@ -3163,6 +3164,16 @@ static bool SlapsThrownSaber( const idEntity &actor ) {
 	const char *kind = actor.spawnArgs.GetString( "npc_class", actor.GetEntityDefName( ) );
 	return actor.IsType( jkxJedi::Type ) && actor.health > 0 &&
 		   ( !idStr::Icmp( kind, "luke" ) || !idStr::Icmp( kind, "tavion" ) || !idStr::Icmp( kind, "desann" ) );
+}
+
+void jkxJedi::DropThrownHilt( const idVec3 &position, const idVec3 &velocity ) {
+	spawnArgs.Delete( "saberBounceCount" );
+	spawnArgs.SetVector( "npc_saber_position", position );
+	spawnArgs.SetVector( "saberDroppedVelocity", velocity );
+	spawnArgs.SetBool( "npc_saber_return", true );
+	spawnArgs.SetBool( "saberReturningUnlit", true );
+	spawnArgs.SetFloat( "saberEntityDist", 0.0f );
+	spawnArgs.SetBool( "saber_active", false );
 }
 
 void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
@@ -3313,6 +3324,32 @@ void jkxJedi::UpdateThrownSaber( ) {
 	if ( returning || wall ) {
 		float command = spawnArgs.GetFloat( "saberEntityDist" );
 		if ( wall ) {
+			// WP_SaberImpact enables bounce on the first linear impact. The
+			// additional out-of-PVS cost applies after the exhaustion check.
+			int remaining = spawnArgs.GetInt( "saberBounceCount", "300" );
+			if ( remaining != 0 ) {
+				--remaining;
+				if ( remaining <= 0 ) {
+					DropThrownHilt( position, travel * ( returning ? 950.0f : 730.0f ) );
+					if ( DebugActions( ) ) {
+						gameLocal.Printf( "DUEL_HILT_EXHAUST t=%d actor=%s solid=%s\n", gameLocal.time, GetName( ),
+										  hit->GetName( ) );
+					}
+					PresentThrownHilt( *weapon, position );
+					return;
+				}
+				const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( position );
+				const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, handPoint );
+				gameLocal.pvs.FreeCurrentPVS( pvs );
+				if ( !visible ) {
+					remaining -= 25;
+				}
+				spawnArgs.SetInt( "saberBounceCount", remaining );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "DUEL_HILT_BOUNCE t=%d actor=%s visible=%d remaining=%d solid=%s\n",
+									  gameLocal.time, GetName( ), int( visible ), remaining, hit->GetName( ) );
+				}
+			}
 			// WP_SaberImpact takes the distance before tracing away from the solid.
 			const float impactDistance = ( position - handPoint ).Length( );
 			trace_t		clearance;
@@ -3339,10 +3376,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 	if ( !returning && ( trace.fraction < 1.0f || distance <= stride + 4.0f ) ) {
 		spawnArgs.SetBool( "npc_saber_return", true );
 		if ( hit && SlapsThrownSaber( *hit ) ) {
-			spawnArgs.SetVector( "saberDroppedVelocity", travel * 730.0f );
-			spawnArgs.SetBool( "saberReturningUnlit", true );
-			spawnArgs.SetFloat( "saberEntityDist", 0.0f );
-			spawnArgs.SetBool( "saber_active", false );
+			DropThrownHilt( position, travel * 730.0f );
 			jkx::BladeClashEffect( position );
 			hit->StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
 			static_cast<jkxJedi *>( hit )->PlayCombatVoice( "deflect" );
