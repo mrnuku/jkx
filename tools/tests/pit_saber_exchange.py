@@ -1006,6 +1006,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--from-spawn", action="store_true",
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
+    parser.add_argument("--engage-tavion", action="store_true", help="aim movement and player swings at Tavion from the authored start and require damaging contact")
     mode.add_argument("--spectator", action="store_true", help="watch Luke fight Tavion with Kyle untargetable")
     placements = {"near": (795, -1092), "bridge": (706, -1092), "flank": (810, -1250), "walkway": (751, -1092),
                   "ranged": (825, -1359)}
@@ -1056,6 +1057,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.engage_tavion and not (args.native_only and args.from_spawn):
+        parser.error("--engage-tavion requires --native-only --from-spawn")
     if args.exhaust_return and not args.return_wall:
         parser.error("--exhaust-return needs --return-wall")
     reload_hilt = args.hilt_recovery == "reload"
@@ -1121,6 +1124,8 @@ def main():
     home = profiles / "saber-parity/openjk"
     profile = profiles / "charge-light"
     stem = "npc_exchange" if args.spectator else "spawn_exchange" if args.from_spawn else "exchange"
+    if args.engage_tavion:
+        stem += "_aimed"
     if args.style:
         stem += f"_style{args.style}_skill{args.skill}"
     if args.player_speed:
@@ -1286,6 +1291,8 @@ def main():
         exchanges = [("forward", False, 90), ("forward", True, 35), ("moveleft", True, 28),
                      ("back", False, 30), ("moveright", True, 40), ("forward", False, 130),
                      ("forward", True, 48), ("moveleft", True, 40), ("back", True, 35)]
+    if args.engage_tavion:
+        exchanges = [("forward", False, 60)] + [("forward", True, 60), ("moveright", True, 20)] * 30
     if args.spectator:
         exchanges = [(None, False, 36)] * 12
     if args.clip_ffmpeg:
@@ -1333,7 +1340,9 @@ def main():
         ms = round(frames * 1000 / 60)
         if movement:
             direction = movement.removeprefix("move")
-            native.append(f"openq4_testInput {ms} {direction} 127" + (" attack" if attack else ""))
+            native.append(f"openq4_testInput {ms} {direction} 127" + (" attack" if attack else "")
+                          + (" aim tavion" if args.engage_tavion else "")
+                          + (" jump" if args.engage_tavion and i % 6 == 5 else ""))
         native.append(f"wait {frames}" if args.clip_ffmpeg else f"waitMsec {ms}")
         if i in capture_indices:
             native.append(f'screenshot "screenshots/{stem}_{i}.png"')
@@ -1471,6 +1480,12 @@ void sampleFallingHilt() {
     if args.reload_throw:
         check_flight_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
+    if args.engage_tavion:
+        trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        hits = re.findall(r"^JKX_DUELIST_HIT (player1|tavion) (player1|tavion) -?\d+ t=(\d+) damage=([1-9]\d*)", trace, re.M)
+        if {(attacker, victim) for attacker, victim, _, _ in hits} != {("player1", "tavion"), ("tavion", "player1")}:
+            raise RuntimeError(f"Missing reciprocal damage in the player-Tavion exchange: {hits}")
+        print("Damaging player-Tavion contacts:", hits)
     if reload_hilt:
         check_dropped_hilt_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
         return

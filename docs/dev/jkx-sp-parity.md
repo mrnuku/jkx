@@ -1911,3 +1911,23 @@ Staged medium Pit ranged trial 2, Desann vs Luke: --hilt-recovery clear recorded
 Staged Pit mid-drop save/restore now has an event-driven check (--battle ranged --opponent desann --trial 2 --hilt-recovery reload). Luke remains passive and Desann retains his ranged throw while competing powers and pursuit are disabled in this fixture. The test waits for Luke to knock the real thrown hilt down, saves while it is falling, then compares the uninterrupted and restored trajectories. Test setup is compiled from the temporary Pit map script because idProgram::Restore recompiles saved script filenames and transient console source has no backing file. In two independent runs every sampled game timestamp, position and velocity matched across the reload (50 and 48 samples respectively). Settlement/pull/catch times were 3152/3168/3344 ms and 1712/1728/2000 ms. Each replay caught once and neither repeated the original impact. This covers the falling hilt; saving during a guided outbound throw with concurrent Grip remains a separate case.
 
 Outcast WP_SaberReturn arms 300 bounces. WP_SaberImpact consumes one per solid impact, checks exhaustion, then deducts another 25 when the hilt and the hand are outside each other's potential visibility set. Its nonzero-count guard also applies on the next impact. JKX now follows this order and hands an exhausted hilt to dropped-saber physics before applying the ordinary wall clearance. The staged medium Pit --return-wall --exhaust-return fixture observed 299 remaining on Desann's first visible panel impact at 1696 ms, set the budget to two, and observed one at 1712 ms. The next real impact dropped the hilt at 1728 ms. It settled at 2208, was pulled at 2224 and caught at 2368. Luke died later in the fight. This directly tests the visible-wall boundaries and recovery. An actual impact outside the owner's PVS and a full uninterrupted sequence of 300 wall contacts remain unmeasured.
+
+### Pit fight qualification at 194487fc5
+
+Staged JKX, medium difficulty, one visible nonactivating 1080p window and the shared isolated Pit profile. Each ordinary fight ran to death with the five-minute game-time ceiling. Luke started 80 units below Tavion at 624 ms in all three bridge trials. Luke landed the first subsequent hit at 3,904, 1,536 and 13,520 ms respectively.
+
+| Placement / trial | Defeated | Killing hit (game ms) | Cuts finishing / interrupted | Accepted pursuit / evasive jumps |
+| --- | --- | ---: | ---: | ---: |
+| Bridge 1 | Tavion | 33408 | 51 / 3 | 4 / 10 |
+| Bridge 2 | Luke | 31072 | 49 / 0 | 5 / 9 |
+| Bridge 3 | Luke | 25728 | 28 / 0 | 4 / 3 |
+| Walkway 1 | Tavion | 32112 | 46 / 4 | 5 / 5 |
+| Walkway 2 | Luke | 20848 | 17 / 2 | 2 / 3 |
+| Walkway 3 | Tavion | 35936 | 45 / 4 | 7 / 5 |
+
+Across 249 ordinary cuts with an observed successor, 236 reached their deadline. Ten transitioned early on blade contact and three on a jump attack. Every clip request in these six traces had a recorded acceptance or rejection. The ordinary walkway trials did not sample the original grounded reverse separation. In a separate --walkway-edge --separate-after-trade trial, both fighters dealt damage before the fixture separated them. At 25,888 ms Tavion was grounded 80 units below Luke. Luke next hit her at 45,040 ms and Tavion eventually killed him. Recovery took 19,152 ms in this run. Timing equivalence with Outcast remains open.
+
+The standard authored-start player input ran nine intervals without a damaging hit. The additional --from-spawn --engage-tavion fixture aims the player's forward and strafing attack inputs at the moving opponent. It requires shared-resolver damage in both directions, using the authored spawn and loadout. In the first aimed exchange Tavion hit the player at 9,696 ms, the player hit her at 10,448 ms, both bound contact-response moves and Tavion landed the killing blow at 11,520 ms.
+
+Source review found another outstanding decision difference. The ranged Force Pull branch of Jedi_CombatDistance sets the duck timer to three times predicted reach and makes a separate random draw for attack input after requesting ForceThrow. The current TryForcePower selects and applies Pull but omits those two requests. These fight results do not qualify that branch.
+The aimed exchange did not reproduce reciprocal hits consistently. One repeat produced no contacts. In the repeat with periodic jump input, Tavion landed four hits (34, 34, 23 and 49 damage) and the player landed none. The reciprocal-damage gate failed. Player exchange qualification remains open.
