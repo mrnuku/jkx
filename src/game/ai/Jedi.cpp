@@ -2721,7 +2721,7 @@ bool jkxJedi::ForceTrace( const idActor &target, float range ) const {
 	return trace.fraction >= 1.0f || gameLocal.GetTraceEntity( trace ) == &target;
 }
 
-bool jkxJedi::TryForcePower( ) {
+bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	idEntity *enemy = GetEnemy( );
 	if ( tactic == FORCE_CAST || SaberInFlight( ) || aifl.scripted || enemy == NULL || enemy->health <= 0 ||
 		 enemy->IsHidden( ) || !enemy->IsType( idActor::Type ) || enemy->spawnArgs.GetBool( "force_immune" ) ||
@@ -2806,6 +2806,21 @@ bool jkxJedi::TryForcePower( ) {
 	const bool started =
 		clear && !( power == FORCE_GRIP && weaponBusy ) &&
 		StartForcePower( power, target, idMath::ClampInt( 1, 3, spawnArgs.GetInt( selected.rankKey ) ) );
+	if ( power == FORCE_PULL ) {
+		const int duckUntil = gameLocal.time + 3 * static_cast<int>( reach );
+		spawnArgs.SetInt( "saberDuckUntil", duckUntil );
+		attackPressed = JediRandomInt( 2 ) != 0;
+		if ( !spawnArgs.GetBool( "no_acrobatics" ) && !move.fl.crouching ) {
+			SetCombatPointCrouch( true );
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberDuck", 2 );
+			PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_PULL_INPUT t=%d actor=%s reach=%d duckUntil=%d attack=%d started=%d\n",
+							  gameLocal.time, GetName( ), static_cast<int>( reach ), duckUntil, int( attackPressed ),
+							  int( started ) );
+		}
+	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_FORCE t=%d actor=%s rule=%s request=%s started=%d reach=%.1f weaponBusy=%d\n",
 						  gameLocal.time, GetName( ), rule, selected.rankKey, int( started ), reach,
@@ -3986,7 +4001,8 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 			}
 		}
 	}
-	const bool chosePower = !taunting && TryForcePower( );
+	bool	   pullAttack = false;
+	const bool chosePower = !taunting && TryForcePower( pullAttack );
 	// Jedi_CombatDistance keeps the legs working during ordinary torso cuts.
 	// Scripted full-body moves retain control of the movement goal.
 	if ( !taunting && ( SaberInFlight( ) || !counter ) && !aifl.scripted &&
@@ -4056,7 +4072,8 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		spawnArgs.SetInt( "taunting", 0 );
 	}
 	// CombatDistance may already have pressed attack even if AttackDecide declines to add one.
-	if ( tauntAttack && request == jk2::jediAttack_t::HOLD && !spawnArgs.GetBool( "no_ranged_fire" ) ) {
+	if ( ( tauntAttack || pullAttack ) && request == jk2::jediAttack_t::HOLD &&
+		 !spawnArgs.GetBool( "no_ranged_fire" ) ) {
 		return jk2::jediAttack_t::CUT;
 	}
 	return request;

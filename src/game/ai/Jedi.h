@@ -119,7 +119,7 @@ private:
 	bool JumpTrajectoryClear( const idVec3 &launch, const idEntity *landingTarget, const char *&reason,
 							  float gravityScale = 1.0f );
 	bool CanStrongJump( bool midCut, bool advance );
-	bool TryForcePower( );
+	bool TryForcePower( bool &attackPressed );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );
 	void ReleaseGripTarget( );
