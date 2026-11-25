@@ -17,6 +17,7 @@ def main():
     ambush.add_argument("--patrol", action="store_true")
     ambush.add_argument("--patrol-watch", action="store_true")
     ambush.add_argument("--patrol-gaze", action="store_true")
+    ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--patrol-targets", action="store_true")
     ambush.add_argument("--retarget", action="store_true")
     args = parser.parse_args()
@@ -60,6 +61,12 @@ def main():
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "noclip",
                     "testMission call setupPatrol", "testMission call moveBeyondWatchRange", "waitMsec 300",
                     "ai_debugActions patroller", "waitMsec 6000", "testMission call reportPatrol", "waitMsec 100"]
+    if args.shadowtroopers:
+        commands = []
+        for skill in range(3):
+            commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 400", "notarget",
+                             "testMission call spawnShadows", "waitMsec 200", "testMission call reportShadows",
+                             "waitMsec 100"])
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
@@ -150,6 +157,22 @@ void spawnDuelists() {
 void reportHealth() {
     sys.println("DUELIST_HEALTH " + $tavion.getHealth() + " " + $test_luke.getHealth() + " " + $test_override.getHealth() + " " + $test_desann.getHealth() + " " + $test_reborn.getHealth());
 }
+void spawnShadows() {
+    $tavion.remove();
+    sys.setSpawnArg("name", "shadow_one");
+    sys.setSpawnArg("origin", "800 -1220 -31");
+    sys.spawn("shadowtrooper");
+    sys.setSpawnArg("name", "shadow_two");
+    sys.setSpawnArg("origin", "900 -1220 -31");
+    sys.spawn("shadowtrooper2");
+}
+void reportShadow(entity actor) {
+    sys.println("JEDI_SHADOW " + actor.getKey("npc_rank") + " " + actor.getHealth() + " " + actor.getKey("saberAnimLevel") + " " + actor.getKey("force_lightning_level") + " " + actor.getKey("voice_profile") + " " + actor.getKey("snd_profile_death"));
+}
+void reportShadows() {
+    reportShadow($shadow_one);
+    reportShadow($shadow_two);
+}
 ''')
     try:
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
@@ -159,6 +182,13 @@ void reportHealth() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.shadowtroopers:
+        actors = re.findall(r"^JEDI_SHADOW (\w+) (\d+) ([123]) (\d+) (\w+) jkx/npc/\5/death$", log, re.M)
+        if [(rank, hp, lightning, voice) for rank, hp, _, lightning, voice in actors] != [
+                ("ltcomm", "200", "1", "shadow1"), ("lt", "200", "1", "shadow2")] * 3:
+            raise RuntimeError(f"Shadowtrooper variants differ from the retail definitions: {actors}")
+        print(actors)
+        return
     if args.patrol_gaze:
         watch = re.search(r"JEDI_INVESTIGATE t=(\d+) actor=patroller count=1 look=player1 focus=1", log)
         if not watch or "JEDI_PATROL enemy=0" not in log:
