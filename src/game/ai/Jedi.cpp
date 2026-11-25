@@ -566,10 +566,19 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 		}
 	}
 	if ( result ) {
+		// NPC_ChoosePainAnimation restricts saber wielders to these two poses.
+		const char *clip = JediRandomInt( 2 ) == 0 ? "BOTH_PAIN2" : "BOTH_PAIN3";
+		if ( animator.HasAnim( clip ) ) {
+			painAnim = clip;
+		}
 		const int anim = GetAnim( ANIMCHANNEL_TORSO, painAnim );
 		if ( anim ) {
 			SetPainDebounceTime( gameLocal.time + animator.AnimLength( anim ) );
 			CheckCloak( );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JEDI_PAIN_POSE t=%d actor=%s selected=%s until=%d\n", gameLocal.time, GetName( ),
+								  painAnim.c_str( ), GetPainDebounceTime( ) );
+			}
 		}
 	}
 	if ( spawnArgs.FindKey( "ambushMoveType" ) && health > 0 ) {

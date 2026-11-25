@@ -894,6 +894,13 @@ void killShadow() {
         recloak = r"^JEDI_CLOAK t=(\d+) actor=shadow_one active=1 duration=2000 sound=(\d+)"
         original = re.findall(recloak, before, re.M)
         restored = re.findall(recloak, after, re.M)
+        poses = re.findall(r"^JEDI_PAIN_POSE t=(\d+) actor=shadow_one selected=(BOTH_PAIN[23]) until=(\d+)", before, re.M)
+        if len(poses) != 1 or not restored:
+            raise RuntimeError(f"Missing saber pain selection or restored cloak: {poses}, {restored}")
+        tick, clip, deadline = poses[0]
+        # Both retail clips have 19 frames at 20 Hz; duration spans 18 frame intervals.
+        if int(deadline) - int(tick) != 900 or not 0 <= int(restored[0][0]) - int(deadline) < 16:
+            raise RuntimeError(f"{clip} deadline {deadline} or recovery tick {restored[0][0]} differed")
         transitions = re.findall(r"^JEDI_CLOAK t=\d+ actor=shadow_one active=([01]) ", after, re.M)
         if (not original or restored != original[-1:] or transitions != ["1", "0"] or
                 [state[0] for state in after_states] != ["0", "1", "0"] or int(after_states[-1][1]) > 0):
