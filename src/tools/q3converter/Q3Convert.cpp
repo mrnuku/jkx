@@ -15445,7 +15445,7 @@ static bool ReadNpcVoiceDirectories( const idList<unsigned char> &bytes, const c
 
 static bool ExportNpcVoiceCue( assetSet_t &assets, const char *profile, const npcVoiceCue_t &cue,
 							   const idStr &directory, idStr &defs, idStr &declarations, idList<idStr> &owned,
-							   uint64_t &output, uint64_t &work ) {
+							   uint64_t &output, uint64_t &work, const idStr &prefix ) {
 	idStr	  waves;
 	const int variants = cue.numbered ? 5 : 1;
 	for ( int index = 0; !directory.IsEmpty( ) && index < variants + int( cue.unnumberedFallback ); ++index ) {
@@ -15464,12 +15464,13 @@ static bool ExportNpcVoiceCue( assetSet_t &assets, const char *profile, const np
 			continue;
 		}
 		const idStr wave = idStr( "sound/jk2/npc_voice/" ) + directory + "/" + sample + ".wav";
-		if ( owned.FindIndex( wave ) < 0 ) {
+		const idStr dest = prefix + wave;
+		if ( owned.FindIndex( dest ) < 0 ) {
 			if ( owned.Num( ) >= 512 ||
-				 !ExportResolvedSound( assets, reference, wave, 2u * 1024u * 1024u, &output, &work ) ) {
+				 !ExportResolvedSound( assets, reference, dest, 2u * 1024u * 1024u, &output, &work ) ) {
 				return false;
 			}
-			owned.Append( wave );
+			owned.Append( dest );
 		}
 		waves += wave + "\n";
 	}
@@ -15505,9 +15506,10 @@ static const npcVoiceBundle_t npcVoiceBundles[] = {
 	{ "jk2-jedi-voices", "jedi_voices", jediVoiceActors,
 	  int( sizeof( jediVoiceActors ) / sizeof( jediVoiceActors[ 0 ] ) ), true } };
 
-static void ExportJK2NpcVoices( const char *base, const npcVoiceBundle_t &bundle ) {
-	const idStr definition = va( "def/%s.def", bundle.stem );
-	const idStr sounds	   = va( "sound/%s.sndshd", bundle.stem );
+static void ExportJK2NpcVoices( const char *base, const npcVoiceBundle_t &bundle, bool refresh ) {
+	const idStr prefix	   = refresh ? va( "voice-refresh/%s/", bundle.stem ) : "";
+	const idStr definition = prefix + va( "def/%s.def", bundle.stem );
+	const idStr sounds	   = prefix + va( "sound/%s.sndshd", bundle.stem );
 	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
 		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 NPC voice bundle already exists" );
@@ -15534,16 +15536,17 @@ static void ExportJK2NpcVoices( const char *base, const npcVoiceBundle_t &bundle
 		{ "cover", "cover", NPC_VOICE_EXTRA, true },		  { "lost", "lost", NPC_VOICE_EXTRA, true },
 		{ "suspicious", "suspicious", NPC_VOICE_EXTRA, true } };
 	const npcVoiceCue_t duelistCues[] = {
-		{ "pain25", "pain25", NPC_VOICE_REGULAR, false },	 { "pain50", "pain50", NPC_VOICE_REGULAR, false },
-		{ "pain75", "pain75", NPC_VOICE_REGULAR, false },	 { "pain100", "pain100", NPC_VOICE_REGULAR, false },
-		{ "falling", "falling1", NPC_VOICE_REGULAR, false }, { "death", "death", NPC_VOICE_REGULAR, true },
-		{ "taunt", "taunt", NPC_VOICE_JEDI, true, true },	 { "battle", "jdetected", NPC_VOICE_JEDI, true },
-		{ "chase", "jchase", NPC_VOICE_JEDI, true },		 { "lost", "jlost", NPC_VOICE_JEDI, true },
-		{ "combat", "combat", NPC_VOICE_JEDI, true },		 { "deflect", "deflect", NPC_VOICE_JEDI, true },
-		{ "confuse", "confuse", NPC_VOICE_JEDI, true },		 { "victory", "victory", NPC_VOICE_COMBAT, true },
-		{ "pushed", "pushed", NPC_VOICE_COMBAT, true },		 { "jump", "jump1", NPC_VOICE_REGULAR, false },
-		{ "land", "land1", NPC_VOICE_REGULAR, false },		 { "choke", "choke", NPC_VOICE_REGULAR, true },
-		{ "gasp", "gasp", NPC_VOICE_REGULAR, false },		 { "pushfail", "pushfail", NPC_VOICE_JEDI, false } };
+		{ "gloat", "gloat", NPC_VOICE_JEDI, true },			{ "pain25", "pain25", NPC_VOICE_REGULAR, false },
+		{ "pain50", "pain50", NPC_VOICE_REGULAR, false },	{ "pain75", "pain75", NPC_VOICE_REGULAR, false },
+		{ "pain100", "pain100", NPC_VOICE_REGULAR, false }, { "falling", "falling1", NPC_VOICE_REGULAR, false },
+		{ "death", "death", NPC_VOICE_REGULAR, true },		{ "taunt", "taunt", NPC_VOICE_JEDI, true, true },
+		{ "battle", "jdetected", NPC_VOICE_JEDI, true },	{ "chase", "jchase", NPC_VOICE_JEDI, true },
+		{ "lost", "jlost", NPC_VOICE_JEDI, true },			{ "combat", "combat", NPC_VOICE_JEDI, true },
+		{ "deflect", "deflect", NPC_VOICE_JEDI, true },		{ "confuse", "confuse", NPC_VOICE_JEDI, true },
+		{ "victory", "victory", NPC_VOICE_COMBAT, true },	{ "pushed", "pushed", NPC_VOICE_COMBAT, true },
+		{ "jump", "jump1", NPC_VOICE_REGULAR, false },		{ "land", "land1", NPC_VOICE_REGULAR, false },
+		{ "choke", "choke", NPC_VOICE_REGULAR, true },		{ "gasp", "gasp", NPC_VOICE_REGULAR, false },
+		{ "pushfail", "pushfail", NPC_VOICE_JEDI, false } };
 	idStr		  defs = va( "// Retail ext_data/npcs.cfg SHA-256 %s\n", hash );
 	idStr		  declarations;
 	idList<idStr> owned;
@@ -15574,7 +15577,7 @@ static void ExportJK2NpcVoices( const char *base, const npcVoiceBundle_t &bundle
 		for ( int cueIndex = 0; cueIndex < cueCount; ++cueIndex ) {
 			const npcVoiceCue_t &cue = selectedCues[ cueIndex ];
 			if ( !ExportNpcVoiceCue( assets, profile, cue, directories[ cue.source ], defs, declarations, owned, output,
-									 work ) ) {
+									 work, prefix ) ) {
 				success = false;
 				break;
 			}
@@ -21007,10 +21010,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2NpcFootsteps( args.Argv( 2 ) );
 		return;
 	}
-	if ( args.Argc( ) == 3 ) {
+	if ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && idStr::Cmp( args.Argv( 3 ), "refresh" ) == 0 ) ) {
 		for ( const npcVoiceBundle_t &bundle : npcVoiceBundles ) {
 			if ( idStr::Icmp( args.Argv( 1 ), bundle.command ) == 0 ) {
-				ExportJK2NpcVoices( args.Argv( 2 ), bundle );
+				ExportJK2NpcVoices( args.Argv( 2 ), bundle, args.Argc( ) == 4 );
 				return;
 			}
 		}
@@ -21538,7 +21541,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-force-audio <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-sentry-sounds <retail base directory>\n" );
 		for ( const npcVoiceBundle_t &bundle : npcVoiceBundles ) {
-			common->Printf( "jkxQ3Convert %s <retail base directory>\n", bundle.command );
+			common->Printf( "jkxQ3Convert %s <retail base directory> [refresh]\n", bundle.command );
 		}
 		common->Printf( "jkxQ3Convert jk2-npc-footsteps <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-bacta <retail base directory>\n" );

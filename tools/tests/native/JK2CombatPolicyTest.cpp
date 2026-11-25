@@ -133,6 +133,14 @@ static bool CheckRearAttacks( ) {
 }
 
 static bool CheckPursuitSpeech( ) {
+	IdleDraws cooldown = { { 0, 0, 0 }, { 4, 4, 4 }, 0, true };
+	IdleDraws gloat	   = { { 1, 0, 2 }, { 4, 4, 3 }, 0, true };
+	if ( jk2::JediHitGloat( cooldown, 2000, 2000, 0, 0 ) || jk2::JediHitGloat( cooldown, 2000, 0, 2000, 0 ) ||
+		 jk2::JediHitGloat( cooldown, 2000, 0, 0, 1000 ) || !cooldown.valid || cooldown.count != 3 ||
+		 jk2::JediHitGloat( gloat, 2000, 0, 0, 0 ) || jk2::JediHitGloat( gloat, 2000, 1999, 1999, 999 ) != 3 ||
+		 !gloat.valid || gloat.count != 3 ) {
+		return false;
+	}
 	IdleDraws draws		  = { { 0, 0, 2 }, { 11, 11, 3 }, 0, true };
 	int		  sightChecks = 0;
 
