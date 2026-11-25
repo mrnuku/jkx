@@ -5394,12 +5394,16 @@ static void TestIcarusActorFlags( ) {
 									"SET_CROUCHED",		 "SET_CROUCHED",	  "SET_FIRE_WEAPON",   "SET_FIRE_WEAPON",
 									"SET_FACE_MOVEDIR",	 "SET_DONT_FLEE",	  "SET_IGNOREPAIN",	   "SET_INVINCIBLE",
 									"SET_PLAYER_USABLE", "SET_PLAYER_USABLE", "SET_DONT_FLEE",	   "SET_LOCKED_ENEMY",
-									"SET_NOTARGET",		 "SET_PLAYER_LOCKED", "SET_PLAYER_LOCKED" };
-	const char	 *values[] = { "NULL", "none",	"true", "false", "true",	"false", "true", "false", "true", "true",
-							   "true", "false", "true", "false", "DEFAULT", "true",	 "true", "true",  "false" };
+									"SET_NOTARGET",		 "SET_PLAYER_LOCKED", "SET_PLAYER_LOCKED", "SET_NO_MINDTRICK",
+									"SET_NO_MINDTRICK" };
+	const char	 *values[]		= { "NULL",	   "none", "true", "false", "true",	 "false", "true",
+									"false",   "true", "true", "true",	"false", "true",  "false",
+									"DEFAULT", "true", "true", "true",	"false", "true",  "false" };
+	const int	  fieldCount	= sizeof( fields ) / sizeof( fields[ 0 ] );
+	static_assert( sizeof( fields ) == sizeof( values ), "Actor flags require matching values" );
 	int			  offset			= 8;
 	int			  leaderValueOffset = 0;
-	for ( int i = 0; i < 19; ++i ) {
+	for ( int i = 0; i < fieldCount; ++i ) {
 		PutInt( bytes + offset, 26 );
 		PutInt( bytes + offset + 4, 2 );
 		offset += 9;
@@ -5419,10 +5423,13 @@ static void TestIcarusActorFlags( ) {
 	icarusTranslation_t translation;
 	testFile_t			output;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "actor_flags", &output, translation ) &&
-			   translation.instructions == 19,
+			   translation.instructions == fieldCount,
 		   "ICARUS leader clearing and enemy-ignore flags did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxSetActor( \"SET_NO_MINDTRICK\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_NO_MINDTRICK\", 0 )" ) != NULL,
+		   "Mind trick flags lost their values" );
 	Check( strstr( script, "owner.jkxSetActor( \"SET_DONT_FLEE\", 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_LOCKED_ENEMY\", 1 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_NOTARGET\", 1 )" ) != NULL,

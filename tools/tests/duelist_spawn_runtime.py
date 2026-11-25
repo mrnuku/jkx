@@ -18,6 +18,7 @@ def main():
     ambush.add_argument("--ambush-danger", action="store_true")
     ambush.add_argument("--patrol", action="store_true")
     ambush.add_argument("--ranged-aggression", action="store_true")
+    ambush.add_argument("--mind-resist", choices=("tavion", "reborn", "desann"))
     ambush.add_argument("--patrol-watch", action="store_true")
     ambush.add_argument("--patrol-gaze", action="store_true")
     ambush.add_argument("--shadowtroopers", action="store_true")
@@ -62,6 +63,14 @@ def main():
         commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 500",
                          "testMission call spawnDuelists", "waitMsec 200", "testMission call reportHealth",
                          "waitMsec 100"])
+    if args.mind_resist:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "notarget",
+                    "testMission call setupMindTarget", "waitMsec 400", "ai_debugActions mind_target",
+                    "testMission call protectMindTarget", "testMission call prepareMindCast", "waitMsec 100",
+                    "openq4_testInput 100 impulse 58 aim mind_target", "waitMsec 160",
+                    "testMission call reportMindCast", "waitMsec 1100", "testMission call releaseMindTarget",
+                    "testMission call prepareMindCast", "waitMsec 100", "openq4_testInput 100 impulse 58 aim mind_target",
+                    "waitMsec 160", "testMission call reportMindCast", "waitMsec 100"]
     if args.ranged_aggression:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "give all",
                     "testWeaponScope weapon_e11", "waitMsec 900", "testMission call setupPatrol",
@@ -202,6 +211,7 @@ def main():
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
         output.write('''scriptEvent float jkxGetArmor();
+scriptEvent float jkxSetActor(string field, float value);
 scriptEvent void attack(string attackName, string jointName);
 void setupPatrol() {
     $tavion.remove();
@@ -242,6 +252,30 @@ void inspectRangedFloor() {
     float f = sys.trace(p + '0 0 2', p - '0 0 3', $patroller.getMins(), $patroller.getMaxs(), 273, $patroller);
     vector n = sys.getTraceNormal();
     sys.println("RANGED_SUPPORT fraction=" + f + " normalZ=" + n_z + " pos=" + p);
+}
+void setupMindTarget() {
+    $tavion.remove();
+    placeOnFloor($player1, '940 -1092 0');
+    $player1.setViewAngles('12 180 0');
+    sys.setSpawnArg("name", "mind_target");
+    sys.setSpawnArg("origin", "820 -1092 4");
+    entity duelist = sys.spawn("''' + (args.mind_resist or 'tavion') + '''");
+    placeOnFloor(duelist, '820 -1092 0');
+}
+void prepareMindCast() {
+    $player1.setKey("force_mindtrick_level", "3");
+    $player1.setKey("force_energy", "100");
+    $mind_target.setKey("voice_next", "0");
+}
+void protectMindTarget() {
+    $mind_target.jkxSetActor("SET_NO_MINDTRICK", 1);
+}
+void releaseMindTarget() {
+    $mind_target.jkxSetActor("SET_NO_MINDTRICK", 0);
+    sys.println("MIND_RELEASE");
+}
+void reportMindCast() {
+    sys.println("MIND_RESULT energy=" + $player1.getFloatKey("force_energy") + " owner=" + $mind_target.getFloatKey("mind_trick_owner") + " until=" + $mind_target.getFloatKey("mind_trick_until") + " pose=" + $player1.getKey("force_pose"));
 }
 void startRangedCombat() {
     $patroller.setEnemy($player1);
@@ -621,6 +655,17 @@ void killShadow() {
                 math.dist(tuple(map(float, alert[2].split())), tuple(map(float, stuck[1].split()))) > 6):
             raise RuntimeError(f"Unexpected {charge} {sense} alert: {rows}, {stuck}, {alert}")
         print(stuck[0], alert[0])
+        return
+    if args.mind_resist:
+        protected, marker, released = log.partition("MIND_RELEASE")
+        voice = re.search(r"^JEDI_MIND_RESIST t=(\d+) actor=mind_target cue=(\w+) event=([1-3]) sound=(\d+)", released, re.M)
+        allowed = {"snd_taunt", "snd_gloat"} if args.mind_resist == "reborn" else {"snd_confuse"}
+        if (not voice or voice[2] not in allowed or int(voice[4]) <= 0
+                or not marker or "JEDI_MIND_RESIST" in protected
+                or any("MIND_RESULT energy=80 owner=0 until=0 pose=BOTH_MINDTRICK1" not in segment
+                       for segment in (protected, released))):
+            raise RuntimeError(f"Missing Mind Trick resistance: {voice}, {log[log.rfind('MIND_RESULT'):][:100]}")
+        print(voice[0], "energy=80 owner=0 until=0")
         return
     if args.ranged_aggression:
         floor = re.findall(r"^RANGED_FLOOR actor=(\w+) sweep=([\d.]+)", log, re.M)
