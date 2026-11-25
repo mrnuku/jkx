@@ -9,6 +9,7 @@ import sys
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--ambush", action="store_true")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -23,10 +24,28 @@ def main():
         commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 500",
                          "testMission call spawnDuelists", "waitMsec 200", "testMission call reportHealth",
                          "waitMsec 100"])
+    if args.ambush:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "notarget",
+                    "testMission call spawnAmbush", "waitMsec 400", "testMission call reportAmbush",
+                    "testMission call moveUnderAmbush", "waitMsec 400", "testMission call reportAmbush", "waitMsec 100",
+                    "notarget", "waitMsec 160", "testMission call reportAmbush",
+                    "waitMsec 1600", "testMission call reportAmbush", "waitMsec 100"]
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
-        output.write('''void spawnDuelists() {
+        output.write('''void spawnAmbush() {
+    sys.setSpawnArg("name", "test_ambush");
+    sys.setSpawnArg("origin", "800 -1220 96");
+    sys.setSpawnArg("spawnflags", "16");
+    sys.spawn("reborn");
+}
+void moveUnderAmbush() {
+    $player1.setOrigin('830 -1220 -31');
+}
+void reportAmbush() {
+    sys.println("DUELIST_AMBUSH " + $test_ambush.getOrigin() + " waiting=" + $test_ambush.getKey("ambushMoveType") + " delay=" + $test_ambush.getKey("attackDelay"));
+}
+void spawnDuelists() {
     sys.setSpawnArg("name", "test_luke");
     sys.setSpawnArg("origin", "800 -1220 -31.75");
     sys.spawn("luke");
@@ -50,9 +69,20 @@ void reportHealth() {
                          profile, root / ".tmp/jkx/runtime-cache", label,
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                          "+exec", f"configs/{label}.cfg"], 180)
+                          "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.ambush:
+        samples = re.findall(r"^DUELIST_AMBUSH (.*?) waiting=(\d*) delay=(\d*)", log, re.M)
+        if len(samples) != 4 or not samples[0][1] or samples[1][:2] != samples[0][:2]:
+            raise RuntimeError(f"Ceiling position lost or notarget ignored: {samples}")
+        if samples[2][1] or not samples[2][2] or samples[3][0] == samples[1][0]:
+            raise RuntimeError(f"Ambusher did not release and descend: {samples}")
+        for clip in ("BOTH_CEILING_CLING", "BOTH_CEILING_DROP"):
+            if f"JKX_DUELIST test_ambush {clip} " not in log:
+                raise RuntimeError(f"Missing animation {clip}")
+        print(samples)
+        return
     rows = [tuple(map(int, row)) for row in re.findall(r"(?m)^DUELIST_HEALTH (\d+) (\d+) (\d+) (\d+) (\d+)", log)]
     expected = [(300, 200, 71, 500, 40), (375, 250, 71, 625, 40), (450, 300, 71, 750, 40)]
     if rows != expected:

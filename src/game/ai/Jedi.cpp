@@ -198,6 +198,66 @@ void jkxJedi::Event_PostSpawn( ) {
 		}
 		health = baseHealth + increment * skill;
 	}
+	// NPC_Begin hangs Jedi with JSF_AMBUSH at their authored origin.
+	const int JSF_AMBUSH = 16;
+	if ( ( spawnArgs.GetInt( "spawnflags" ) & JSF_AMBUSH ) && StartPhase( READY, "BOTH_CEILING_CLING", true ) ) {
+		spawnArgs.SetInt( "ambushMoveType", move.moveType );
+		SetMoveType( MOVETYPE_STATIC );
+		physicsObj.SetLinearVelocity( vec3_zero );
+	}
+}
+
+bool jkxJedi::CheckAmbushPlayer( idPlayer &player ) {
+	if ( player.health <= 0 || player.fl.notarget || team == player.team || !IsAllowedTarget( &player ) ) {
+		return false;
+	}
+	const bool cloaked = spawnArgs.GetBool( "cloaked" );
+	if ( !cloaked && player.weapon ) {
+		idVec3 origin;
+		idVec3 direction;
+		if ( player.weapon->GetNominalShotRay( origin, direction ) ) {
+			trace_t hit;
+			gameLocal.TracePoint( &player, hit, origin, origin + direction * 4096.0f, MASK_SHOT_RENDERMODEL, &player );
+			if ( hit.fraction < 1.0f && gameLocal.GetTraceEntity( hit ) == this ) {
+				return true;
+			}
+		}
+	}
+	const idVec3 target		= player.GetPhysics( )->GetOrigin( );
+	const idVec3 offset		= physicsObj.GetOrigin( ) - target;
+	const float	 horizontal = offset.x * offset.x + offset.y * offset.y;
+	if ( !gameLocal.InPlayerPVS( this ) || offset.z <= 0.0f || offset.z > 512.0f || horizontal > 384.0f * 384.0f ) {
+		return false;
+	}
+	if ( horizontal > 64.0f * 64.0f ) {
+		const idVec3   eyes	  = GetEyePosition( );
+		const idAngles facing = viewAxis.ToAngles( );
+		const idVec3 spots[] = { target, player.GetEyePosition( ), player.GetPhysics( )->GetAbsBounds( ).GetCenter( ) };
+		bool		 inView	 = false;
+		for ( const idVec3 &spot : spots ) {
+			const idAngles angles = ( spot - eyes ).ToAngles( );
+			if ( idMath::Fabs( idMath::AngleNormalize180( facing.yaw - angles.yaw ) ) <= ( cloaked ? 30.0f : 45.0f ) &&
+				 idMath::Fabs( idMath::AngleNormalize180( facing.pitch - angles.pitch ) ) <= 90.0f ) {
+				inView = true;
+				break;
+			}
+		}
+		if ( !inView ) {
+			return false;
+		}
+	}
+	return CanSee( &player, false );
+}
+
+void jkxJedi::DropFromCeiling( ) {
+	SetMoveType( static_cast<moveType_t>( spawnArgs.GetInt( "ambushMoveType" ) ) );
+	spawnArgs.Delete( "ambushMoveType" );
+	ScriptedStop( );
+	StartPhase( RECOVER, "BOTH_CEILING_DROP" );
+	physicsObj.ForceDeltaMove( false );
+	physicsObj.Activate( );
+	spawnArgs.SetBool( "slowMoFall", true );
+	spawnArgs.SetBool( "duelJumping", true );
 }
 
 void jkxJedi::Save( idSaveGame *out ) const {
@@ -404,7 +464,11 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 	if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP ) {
 		EndForceChannel( true );
 	}
-	return idAI::Pain( inflictor, attacker, damage, direction, location );
+	const bool result = idAI::Pain( inflictor, attacker, damage, direction, location );
+	if ( spawnArgs.FindKey( "ambushMoveType" ) && health > 0 ) {
+		DropFromCeiling( );
+	}
+	return result;
 }
 
 void jkxJedi::RateEnemy( const idEntity *target ) {
@@ -3115,6 +3179,15 @@ void jkxJedi::Think( ) {
 	}
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
 		return;
+	}
+	if ( spawnArgs.FindKey( "ambushMoveType" ) ) {
+		idPlayer *player = gameLocal.GetLocalPlayer( );
+		if ( combat.fl.aware && player && CheckAmbushPlayer( *player ) && SetEnemy( player ) ) {
+			spawnArgs.SetInt( "attackDelay", gameLocal.time + 500 + JediRandomInt( 2001 ) );
+			DropFromCeiling( );
+		} else {
+			return;
+		}
 	}
 	if ( tactic == KNOCKDOWN || tactic == GETTING_UP ) {
 		if ( gameLocal.time < phaseEnd ) {
