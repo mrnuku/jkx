@@ -118,6 +118,7 @@ private:
 	void EndForceChannel( bool playRelease );
 	bool ForceTrace( const idActor &target, float range ) const;
 	void UpdateThrownSaber( );
+	bool SaberInFlight( ) const;
 	void ClearThrownSaber( );
 	void PresentBlade( const idVec3 &base, const trace_t &solid, float extension = 1.0f );
 	bool StartMove( jkx::saberMoveName_t			move,
@@ -173,6 +174,7 @@ private:
 	idEntityPtr<idEntity>		  observedAttacker;
 	idVec3						  observedBase	   = vec3_origin;
 	idVec3						  observedTip	   = vec3_origin;
+	int							  saberThrowStart  = -1;
 	qhandle_t					  forceArcHandle   = -1;
 	qhandle_t					  thrownHiltHandle = -1;
 	phase_t						  tactic		   = READY;
