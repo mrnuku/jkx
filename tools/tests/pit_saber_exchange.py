@@ -147,6 +147,19 @@ def report_jedi_decisions(trace, opponent="tavion"):
           f"controller rejected {(requests & rejected).total()}, without an outcome {unaccounted.total()}")
     if unaccounted:
         raise RuntimeError(f"Missing playback outcome for {next(iter(unaccounted))}")
+    flips = Counter((actor, stamp, move) for stamp, actor, move in re.findall(
+        r"^DUEL_FLIP_CHOICE t=(\d+) actor=(\w+) from=\d+ request=(\d+) ", trace, re.M))
+    launches = Counter()
+    for stamp, actor, move, velocity in re.findall(
+            r"^DUEL_FLIP_LAUNCH t=(\d+) actor=(\w+) move=(\d+) velocity=(.*)$", trace, re.M):
+        vx, vy, vz = map(float, velocity.split())
+        if abs(math.hypot(vx, vy) - 150) > 0.02 or not 50 <= vz <= 400:
+            raise RuntimeError(f"Incorrect flip attack velocity for {actor} at {stamp}: {velocity}")
+        launches[actor, stamp, move] += 1
+    if launches - flips:
+        raise RuntimeError(f"Flip attack launched without its decision: {launches - flips}")
+    if flips:
+        print(f"Positional and forward flip choices: {flips.total()}, launched: {launches.total()}")
     # Read the actual launch, pose, and native physics samples from each wall evasion.
     for m in re.finditer(r"^DUEL_WALL t=(\d+) actor=(\w+) clip=(\w+) legsOnly=([01]) fraction=([\d.]+) "
                          r"side=(-?[\d.]+) velocity=(.*)$", trace, re.M):

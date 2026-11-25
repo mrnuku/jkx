@@ -13,13 +13,18 @@ inline const char *StrongJumpAttack( const idVec3 &forward, idVec3 &velocity ) {
 }
 
 // PM_SaberFlipOverAttackMove uses the same launch for the stab and slash.
-inline const char *FlipOverAttack( const idActor &actor, const idEntity &target, const idVec3 &forward,
-								   idVec3 &velocity ) {
+inline idVec3 FlipOverVelocity( const idActor &actor, const idEntity &target, const idVec3 &forward ) {
 	const idBounds bounds = target.GetPhysics( )->GetBounds( );
 	const float	   rise	  = target.GetPhysics( )->GetOrigin( ).z - actor.GetPhysics( )->GetOrigin( ).z;
-	velocity			  = forward * 150.0f;
+	idVec3		   velocity = forward * 150.0f;
 	velocity.z			  = idMath::ClampFloat( rise <= 0.0f ? 200.0f : 50.0f, 400.0f,
 												( bounds[ 1 ].z - bounds[ 0 ].z ) * ( 250.0f / 64.0f ) + rise * 1.5f );
+	return velocity;
+}
+
+inline const char *FlipOverAttack( const idActor &actor, const idEntity &target, const idVec3 &forward,
+								   idVec3 &velocity ) {
+	velocity = FlipOverVelocity( actor, target, forward );
 	return gameLocal.random.RandomInt( 2 ) != 0 ? "BOTH_JUMPFLIPSTABDOWN" : "BOTH_JUMPFLIPSLASHDOWN1";
 }
 

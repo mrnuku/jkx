@@ -327,7 +327,21 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 bool jkxJedi::StartMove( jkx::saberMoveName_t move, jkxSaberMoveController::event_t event ) {
 	const int previous = attackStyle;
 	attackStyle		   = spawnArgs.GetInt( "saberAnimLevel", va( "%d", previous ) );
-	if ( move > jkx::LS_READY && StartPhase( READY, saberMoves.Clip( move, attackStyle ), false, true, move, event ) ) {
+	const bool flip	   = move == jkx::LS_A_FLIP_STAB || move == jkx::LS_A_FLIP_SLASH;
+	if ( move > jkx::LS_READY &&
+		 StartPhase( READY, saberMoves.Clip( move, attackStyle ), false, !flip, move, event ) ) {
+		if ( flip && GetEnemy( ) ) {
+			const idVec3 forward  = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
+			const idVec3 velocity = jkx::FlipOverVelocity( *this, *GetEnemy( ), forward );
+			GetPhysics( )->SetLinearVelocity( velocity );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "DUEL_FLIP_LAUNCH t=%d actor=%s move=%d velocity=%s\n", gameLocal.time, GetName( ),
+								  int( move ), velocity.ToString( 2 ) );
+			}
+			spawnArgs.SetBool( "duelJumping", true );
+			spawnArgs.SetBool( "slowMoFall", true );
+			jkx::PlayForceCue( *this, "snd_jump" );
+		}
 		return true;
 	}
 	attackStyle = previous;
@@ -743,6 +757,10 @@ jkx::saberMoveName_t jkxJedi::AttackForEnemyPosition( bool positional ) {
 		return rear;
 	}
 	if ( positional && facing > 0.0f ) {
+		const jkx::saberMoveName_t flip = ChooseFlipAttack( );
+		if ( flip != jkx::LS_NONE ) {
+			return flip;
+		}
 		const bool	lunge = jk2::JediPositionalLunge( JediRandomInt, attackStyle, Rank( ), desann );
 		const float side  = -( delta * axes[ 1 ] );
 		if ( idMath::Fabs( side ) > 0.35f ) {
@@ -788,6 +806,12 @@ jkx::saberMoveName_t jkxJedi::MovingAttack( ) {
 		}
 	}
 	if ( forward || right ) {
+		if ( forward > 0 && !right ) {
+			const jkx::saberMoveName_t flip = ChooseFlipAttack( );
+			if ( flip != jkx::LS_NONE ) {
+				return flip;
+			}
+		}
 		const jkx::saberMoveName_t cut = saberMoves.Cut( jkx::SaberStrikeDirection( forward, right, from ) );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_MOVEMENT_CUT t=%d actor=%s forward=%d right=%d request=%d\n", gameLocal.time,
@@ -835,6 +859,27 @@ jk2::jediAttack_t jkxJedi::AttackRequest( idEntity &target ) {
 	return jk2::JediAttackRequest( locked, press, CanCounter( saberMoves.Current( ) ), EnemyDistance( target ) < 64.0f,
 								   gameLocal.time < spawnArgs.GetInt( "parryTime" ),
 								   spawnArgs.GetBool( "no_ranged_fire" ) );
+}
+
+jkx::saberMoveName_t jkxJedi::ChooseFlipAttack( ) {
+	idEntity  *target = GetEnemy( );
+	const bool recentGround =
+		GetPhysics( )->HasGroundContacts( ) || gameLocal.time - spawnArgs.GetInt( "lastOnGround", "-1000" ) <= 500;
+	if ( !target || !jk2::JediTryFlipAttack( JediRandomInt, attackStyle, spawnArgs.GetInt( "force_jump_level", "3" ),
+											 spawnArgs.GetBool( "script_unarmed" ), recentGround,
+											 spawnArgs.GetBool( "duelJumping" ), Rank( ) ) ) {
+		return jkx::LS_NONE;
+	}
+	const idVec3 forward = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
+	if ( !CanFlipOver( *target, forward ) ) {
+		return jkx::LS_NONE;
+	}
+	const jkx::saberMoveName_t flip = JediRandomInt( 2 ) ? jkx::LS_A_FLIP_STAB : jkx::LS_A_FLIP_SLASH;
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_FLIP_CHOICE t=%d actor=%s from=%d request=%d airborne=%d\n", gameLocal.time, GetName( ),
+						  int( saberMoves.Current( ) ), int( flip ), int( !GetPhysics( )->HasGroundContacts( ) ) );
+	}
+	return flip;
 }
 
 bool jkxJedi::CanFlipOver( idEntity &target, const idVec3 &forward ) const {
@@ -899,17 +944,6 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 			const char *reason;
 			if ( JumpTrajectoryClear( velocity, true, reason, 0.5f ) &&
 				 StartPhase( FLIP_ATTACK, clip, false, false, jkx::LS_A_JUMP_T__B_ ) ) {
-				GetPhysics( )->SetLinearVelocity( velocity );
-				spawnArgs.SetBool( "slowMoFall", true );
-				jkx::PlayForceCue( *this, "snd_jump" );
-				return;
-			}
-		}
-		if ( !riposte && GetPhysics( )->HasGroundContacts( ) && CanFlipOver( *target, forward ) &&
-			 JediRandomInt( 3 ) == 0 && JediRandomInt( 3 ) == 0 ) {
-			idVec3		velocity;
-			const char *clip = jkx::FlipOverAttack( *this, *target, forward, velocity );
-			if ( StartPhase( FLIP_ATTACK, clip, false, false, saberMoves.Special( clip ) ) ) {
 				GetPhysics( )->SetLinearVelocity( velocity );
 				spawnArgs.SetBool( "slowMoFall", true );
 				jkx::PlayForceCue( *this, "snd_jump" );
