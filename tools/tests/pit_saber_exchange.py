@@ -915,6 +915,7 @@ def main():
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--taunt-approach", action="store_true", help="start Luke mid-taunt and check his next close-range attack request")
+    parser.add_argument("--landing-voice", choices=("ready", "busy"), help="exercise pushed speech eligibility during the support landing")
     parser.add_argument("--return-wall", action="store_true", help="move a solid behind an outbound saber in the ranged Desann fixture")
     parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
@@ -953,6 +954,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.landing_voice and not args.actor_landing:
+        parser.error("--landing-voice requires --actor-landing")
     if args.return_wall and not (args.native_only and args.battle == "ranged" and args.opponent == "desann" and args.trial == 2):
         parser.error("--return-wall requires the native ranged Desann encounter at trial 2")
     if args.reload_throw:
@@ -1035,6 +1038,8 @@ def main():
         stem += "_controlled"
     if args.actor_landing:
         stem += "_actor_landing"
+        if args.landing_voice:
+            stem += "_" + args.landing_voice
     if args.lost_walkway:
         stem += "_lost"
     if args.injured_chase:
@@ -1091,6 +1096,11 @@ def main():
                 " $tavion.setOrigin('984.85 -619.10 8.25'); $tavion.setLinearVelocity('0 0 0'); "
                 'sys.println(473120); }"')
         if args.actor_landing:
+            if args.landing_voice:
+                deadline = 0 if args.landing_voice == "ready" else 100000
+                native.extend(['spawn target_setkeyval name landing_silence target tavion keyval "no_combat_talk;1"',
+                               f'spawn target_setkeyval name landing_voice target tavion keyval "voice_next;{deadline}"',
+                               "wait 2", "trigger landing_silence", "trigger landing_voice", "wait 2"])
             native.append(
                 'script "vector spot = $tavion.getOrigin(); vector top = $tavion.getMaxs(); '
                 'vector bottom = $luke.getMins(); spot_z = spot_z + top_z - bottom_z + 1; '
@@ -1405,6 +1415,15 @@ def main():
                 if not jump:
                     raise RuntimeError("Luke never jumped off Tavion's collision body")
                 tick, forward, right, velocity = jump.groups()
+                if args.landing_voice:
+                    played = re.search(rf"^JEDI_PUSHED t={tick} actor=tavion event=([1-3]) sound=(\d+) until=(\d+)$", native_trace, re.M)
+                    held = re.search(rf"^JEDI_PUSHED_HOLD t={tick} actor=tavion event=[1-3] until=100000 speaking=[01]$", native_trace, re.M)
+                    if args.landing_voice == "ready":
+                        if not played or int(played[2]) <= 0 or int(played[3]) != int(tick) + 2000:
+                            raise RuntimeError("The eligible landing did not play a numbered pushed cue with its retail cooldown")
+                        print(f"Tavion played pushed{played[1]} at {tick} ms for {played[2]} ms")
+                    elif not held or played:
+                        raise RuntimeError("The speaker deadline did not suppress pushed speech at landing")
                 if not (int(forward) or int(right)) or float(velocity.split()[2]) <= 0:
                     raise RuntimeError("The support jump had no directional command or upward velocity")
                 supports = re.findall(r"^DUEL_STATE t=(\d+) actor=luke .*? support=(\S+)", native_trace, re.M)
