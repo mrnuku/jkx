@@ -63,6 +63,11 @@ if __name__ == "__main__":
         shadows = any(actor in ("shadowtrooper", "shadowtrooper2") for actor in args.actors)
         if shadows and not (scratch / "jkx/def/shadow_voices.def").is_file():
             commands.extend(("+jkxQ3Convert", "jk2-shadow-voices", str(args.retail.resolve(strict=True))))
+        if shadows:
+            for cue in ("cloak", "decloak"):
+                if not (scratch / f"jkx/sound/jk2/shadow_{cue}.wav").is_file():
+                    commands.extend(("+jkxQ3Convert", "sound", str(args.retail.resolve(strict=True)),
+                                     f"sound/chars/shadowtrooper/{cue}.wav", f"shadow_{cue}"))
         for actor in args.actors:
             commands.extend(("+jkxQ3Convert", "jk2-" + actor, str(args.retail.resolve(strict=True))))
             if args.refresh_definitions:
@@ -75,7 +80,8 @@ if __name__ == "__main__":
     if any(actor in ("shadowtrooper", "shadowtrooper2") for actor in args.actors):
         source = root / ".tmp/jkx/converter-scratch/jkx"
         sounds = Path("sound/shadow_voices.sndshd")
-        files = {sounds, Path("def/shadow_voices.def")}
+        files = {sounds, Path("def/shadow_voices.def"), Path("sound/jk2/shadow_cloak.wav"),
+                 Path("sound/jk2/shadow_decloak.wav")}
         samples = re.findall(r"^sound/jk2/npc_voice/shadow[12]/[\w]+\.wav$", (source / sounds).read_text(), re.M)
         if not samples:
             raise RuntimeError("Missing Shadowtrooper voice samples")
