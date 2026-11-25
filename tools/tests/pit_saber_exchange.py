@@ -125,6 +125,12 @@ def check_flight_reload(trace):
         raise RuntimeError("Save did not follow Luke's successful Grip counter")
     if "DUEL_SABER_CATCH" in initial or "DUEL_FORCE_START" in replay:
         raise RuntimeError("Save missed the active throw or replay restarted a Force action")
+    def distance_requests(segment):
+        pattern = (r"^DUEL_THROW_DISTANCE t=(\d+) actor=luke reach=(-?\d+) desired=([\d.]+) "
+                   r"direction=(-?\d+) returning=(\d)$")
+        return re.findall(pattern, segment, re.M)
+    if not any(direction == "-1" and returning == "0" for _, _, _, direction, returning in distance_requests(initial)):
+        raise RuntimeError("Luke never requested a retreat while the saber was outbound")
     def outcome(segment):
         catches = re.findall(r"^DUEL_SABER_CATCH t=(\d+) actor=(\S+)", segment, re.M)
         if len(catches) != 1 or catches[0][1] != "luke":
@@ -136,7 +142,10 @@ def check_flight_reload(trace):
         pose = re.search(r"^SABER_POSE t=\d+ actor=luke .+$", after, re.M)
         if not pose:
             raise RuntimeError("No held blade sampled after catch")
-        return catches, health, pose[0]
+        decisions = distance_requests(segment)
+        if not any(direction == "1" and returning == "1" for _, _, _, direction, returning in decisions):
+            raise RuntimeError("Luke never requested an advance on the return")
+        return catches, health, pose[0], decisions
     baseline = outcome(uninterrupted)
     restored = outcome(replay)
     if baseline != restored:

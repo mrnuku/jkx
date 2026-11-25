@@ -1225,7 +1225,8 @@ void jkxJedi::ApplyStrafe( idEntity &target, int forward, int right ) {
 
 bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	const int now = gameLocal.time;
-	if ( now < spawnArgs.GetInt( "taunting" ) ) {
+	const bool thrown = SaberInFlight( );
+	if ( !thrown && now < spawnArgs.GetInt( "taunting" ) ) {
 		return false;
 	}
 	if ( !GetPhysics( )->HasGroundContacts( ) ) {
@@ -1237,13 +1238,24 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	const int aggression = spawnArgs.GetInt( "aggression", "3" );
 	const bool enemyLocked = jkxSaberMoveController::IsPaired( &target );
 	const bool	canAdvance	= now >= spawnArgs.GetInt( "parryTime" ) || Rank( ) > jk2::RANK_LT;
-	int		   direction = jk2::JediDirection( distance, aggression, enemyLocked, spawnArgs.GetBool( "no_ranged_fire" ),
-											   target.GetPhysics( )->HasGroundContacts( ), canAdvance );
-	if ( chosePower && direction > 0 ) {
+	int			direction;
+	if ( thrown ) {
+		const float desired = spawnArgs.GetFloat( "saberEntityDist" );
+		direction			= jk2::JediThrowDirection( static_cast<int>( distance ), desired );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_THROW_DISTANCE t=%d actor=%s reach=%d desired=%.2f direction=%d returning=%d\n",
+							  now, GetName( ), static_cast<int>( distance ), desired, direction,
+							  int( spawnArgs.GetBool( "npc_saber_return" ) ) );
+		}
+	} else {
+		direction = jk2::JediDirection( distance, aggression, enemyLocked, spawnArgs.GetBool( "no_ranged_fire" ),
+										target.GetPhysics( )->HasGroundContacts( ), canAdvance );
+	}
+	if ( !thrown && chosePower && direction > 0 ) {
 		direction = 0;
 	}
 	const bool	lockWon		= spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target );
-	if ( lockWon ) {
+	if ( !thrown && lockWon ) {
 		direction = distance > 0.0f ? 1 : 0;
 		if ( distance > 128.0f || !target.IsType( idActor::Type ) ||
 			 static_cast<idActor &>( target ).GetPainDebounceTime( ) + 2000 < now ) {
@@ -1280,6 +1292,9 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	}
 	spawnArgs.SetInt( "duel_hold_enemy", gameLocal.GetSpawnId( &target ) );
 	spawnArgs.SetInt( "duel_hold_until", direction > 0 ? 0 : spawnArgs.GetInt( "nextDuelThink" ) );
+	if ( thrown && direction > 0 ) {
+		return MoveToEnemy( );
+	}
 	if ( direction <= 0 && move.moveCommand == MOVE_TO_ENEMY ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
@@ -2845,6 +2860,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetVector( "npc_saber_aim", target.GetPhysics( )->GetAbsBounds( ).GetCenter( ) );
 		spawnArgs.SetBool( "npc_saber_return", false );
 		saberThrowStart = now;
+		spawnArgs.SetFloat( "saberEntityDist", rank == 1 ? 256.0f : 400.0f );
 		saberMoves.ClearBladeHistory( );
 		StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
@@ -3039,6 +3055,10 @@ void jkxJedi::UpdateThrownSaber( ) {
 	gameLocal.TraceBounds( this, trace, position, position + travel * Min( stride, distance ),
 						   idBounds( vec3_origin ).Expand( 9.0f ), returning ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX,
 						   this );
+	if ( returning ) {
+		const float desired = Max( 0.0f, spawnArgs.GetFloat( "saberEntityDist" ) - 25.0f );
+		spawnArgs.SetFloat( "saberEntityDist", Min( desired, ( hand - position ).Length( ) ) );
+	}
 	const idVec3 sweepStart = position;
 	position				= trace.endpos;
 	spawnArgs.SetVector( "npc_saber_position", position );
@@ -3491,9 +3511,11 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	const bool chosePower = TryForcePower( );
 	// Jedi_CombatDistance keeps the legs working during ordinary torso cuts.
 	// Scripted full-body moves retain control of the movement goal.
-	if ( !counter && !aifl.scripted && gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" ) &&
-		 ( CombatPhase( ) == READY || CombatPhase( ) == WINDUP || CombatPhase( ) == STRIKE ||
-		   CombatPhase( ) == TRANSITION || CombatPhase( ) == GUARD || CombatPhase( ) == RECOVER ) ) {
+	if ( ( SaberInFlight( ) || !counter ) && !aifl.scripted &&
+		 gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" ) &&
+		 ( CombatPhase( ) == SABER_FLIGHT || CombatPhase( ) == READY || CombatPhase( ) == WINDUP ||
+		   CombatPhase( ) == STRIKE || CombatPhase( ) == TRANSITION || CombatPhase( ) == GUARD ||
+		   CombatPhase( ) == RECOVER ) ) {
 		TryFootwork( opponent, chosePower );
 	}
 	// Jedi_Combat refreshes the opponent timestamp after CombatDistance, including a failed hunt.
