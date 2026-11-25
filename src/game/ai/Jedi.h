@@ -100,7 +100,7 @@ private:
 	bool ForceTrace( const idActor &target, float range ) const;
 	void UpdateThrownSaber( );
 	void ClearThrownSaber( );
-	void PresentBlade( const idVec3 &base, const trace_t &solid );
+	void PresentBlade( const idVec3 &base, const trace_t &solid, float extension = 1.0f );
 	bool StartMove( jkx::saberMoveName_t			move,
 					jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	float EnemyDistance( const idEntity &target, idVec3 *direction = NULL ) const;
@@ -142,8 +142,9 @@ private:
 	bool TryJumpChase( const idVec3 &goal, idEntity *goalEntity );
 	jk2::jediAttack_t CombatDecisions( idEntity &opponent );
 	void UpdatePhase( jk2::jediAttack_t request );
+	float UpdateBladeTravel( );
 	void UpdateBlade( );
-	bool ReadBlade( idVec3 &base, trace_t &trace );
+	bool ReadBlade( idVec3 &base, trace_t &trace, float length = jkx::SABER_BLADE_LENGTH );
 
 
 	jkxSaberPresentation		  presentation;

@@ -12758,6 +12758,7 @@ state and older implementation boundaries do not override the current roadmap.
   instead of remaining fully lit in dark areas. Their legacy composite effects
   are intentionally omitted by the converter's explicit source-material policy.
 
+- Jedi opponents visibly draw and retract their sabers as they engage and stand down.
 - Crossing lightsaber blades produce a brief white flare at the point of contact.
 - JKX saber duelists use Outcast's directional attacks and transitions. Moving
   cuts can keep the legs free, while spinning transitions carry the whole body.
