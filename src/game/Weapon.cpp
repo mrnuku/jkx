@@ -7,6 +7,7 @@
 
 
 #include "Game_local.h"
+#include "ai/AlertEvents.h"
 #include "ArsenalPickupPolicy.h"
 #include "weapon/WeaponFire.h"
 #include "weapon/WeaponPresentation.h"
@@ -3821,6 +3822,13 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 
 	const jk2::weapon_t sharedWeapon = jkxWeaponFire::FromClass( spawnArgs.GetString( "weaponclass" ) );
 	if ( sharedWeapon != jk2::weapon_t::WP_NONE && sharedWeapon != jk2::weapon_t::WP_SABER ) {
+		if ( owner == gameLocal.GetLocalPlayer( ) && sharedWeapon != jk2::weapon_t::WP_TRIP_MINE &&
+			 sharedWeapon != jk2::weapon_t::WP_DET_PACK ) {
+			const float radius = sharedWeapon == jk2::weapon_t::WP_DISRUPTOR ? 50.0f : 256.0f;
+			jk2::AddAlertEvent( *owner, muzzleOrigin, radius, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SOUND );
+			jk2::AddAlertEvent( *owner, muzzleOrigin, radius * 2.0f, jk2::alertLevel_t::DISCOVERED,
+								jk2::alertType_t::SIGHT );
+		}
 		weaponPresentation.Fired( *owner, weaponDef->dict, altAttack, muzzleOrigin, muzzleAxis,
 								  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
 	} else {

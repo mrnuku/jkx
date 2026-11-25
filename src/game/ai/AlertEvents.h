@@ -1,0 +1,24 @@
+#pragma once
+
+#include "AlertSenses.h"
+
+namespace jk2 {
+
+struct alertEvent_t {
+	idVec3		 position;
+	float		 radius;
+	alertLevel_t level;
+	alertType_t	 type;
+	int			 ownerSpawnId;
+	int			 id;
+	int			 time;
+	bool		 needLOS;
+};
+
+void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alertLevel_t level, alertType_t type,
+					bool needLOS = false );
+const alertEvent_t *CheckAlertEvents( const idActor &actor );
+void ClearAlertEvents( );
+void SaveAlertEvents( idSaveGame &save );
+void RestoreAlertEvents( idRestoreGame &save );
+}

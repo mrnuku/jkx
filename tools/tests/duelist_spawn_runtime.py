@@ -32,6 +32,7 @@ def main():
     ambush.add_argument("--follow-defaults", action="store_true")
     ambush.add_argument("--follow-enemy", action="store_true")
     ambush.add_argument("--follow-sight", action="store_true")
+    ambush.add_argument("--follow-alert", action="store_true")
     ambush.add_argument("--follow-player-hit", action="store_true")
     ambush.add_argument("--follow-player-hurt", action="store_true")
     ambush.add_argument("--follow-player-priority", action="store_true")
@@ -126,6 +127,13 @@ def main():
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupLeaderDefaults", "waitMsec 300",
                     "testMission call reportLeaderDefaults", "waitMsec 100"]
+    if args.follow_alert:
+        commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 500", "god", "give all",
+                    "testWeaponScope weapon_e11", "waitMsec 1000", "testMission call setupAlertFollower",
+                    "waitMsec 300", "ai_debugActions listener", "testMission call reportAlertFollower", "waitMsec 100",
+                    "openq4_testInput 100 attack", "waitMsec 500", "testMission call enableFollowerAlerts",
+                    "waitMsec 300", "testMission call reportAlertFollower", "waitMsec 100",
+                    "openq4_testInput 100 attack", "waitMsec 500", "testMission call reportAlertFollower", "waitMsec 100"]
     if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupFollower", "waitMsec 900", "ai_debugActions follower",
@@ -327,6 +335,29 @@ void setupEnemyRelay() {
     sys.setSpawnArg("leader", "guide");
     sys.spawn("luke");
 }
+void setupAlertFollower() {
+    $tavion.remove();
+    $player1.setOrigin('695 -1220 -31');
+    $player1.setViewAngles('0 180 0');
+    sys.setSpawnArg("name", "alert_guide");
+    sys.setSpawnArg("cinematic", "1");
+    sys.setSpawnArg("origin", "930 -1220 -31");
+    sys.spawn("reborn");
+    sys.setSpawnArg("name", "listener");
+    sys.setSpawnArg("leader", "alert_guide");
+    sys.setSpawnArg("origin", "820 -1220 -31");
+    sys.setSpawnArg("angle", "0");
+    sys.setSpawnArg("visRange", "1");
+    sys.setSpawnArg("vis_range", "1");
+    sys.setSpawnArg("ignore_alerts", "1");
+    sys.spawn("reborn");
+}
+void enableFollowerAlerts() {
+    $listener.setKey("ignore_alerts", "0");
+}
+void reportAlertFollower() {
+    sys.println("FOLLOW_ALERT acquired=" + ($listener.getEnemy() == $player1) + " id=" + $listener.getKey("lastAlertID") + " delay=" + $listener.getKey("attackDelay"));
+}
 void assignFriendly() {
     $guide.setEnemy($escort);
     sys.println("FOLLOW_FRIENDLY_ASSIGNED " + ($guide.getEnemy() == $escort));
@@ -445,6 +476,16 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.follow_alert:
+        rows = re.findall(r"^FOLLOW_ALERT acquired=([01]) id=(\d*) delay=(\d*)", log, re.M)
+        decision = re.search(r"^JEDI_FOLLOW_ENEMY t=(\d+) actor=listener opponent=player1 source=alert until=(\d+)", log, re.M)
+        if (len(rows) != 3 or any(row[:2] != ("0", "") for row in rows[:2]) or rows[2][0] != "1"
+                or not rows[2][1] or not rows[2][2] or not decision
+                or not 500 <= int(rows[2][2]) - int(decision[1]) <= 1000
+                or not 3000 <= int(decision[2]) - int(decision[1]) <= 10000):
+            raise RuntimeError(f"Unexpected muzzle alert acquisition: {rows}, {decision}")
+        print(rows, decision[0])
+        return
     if args.follow_player_outgoing:
         rows = re.findall(r"^OUTGOING weapon=(\w+) jedi=(\d+) shooter=(\d+) opponent=(\d*)", log, re.M)
         if (len(rows) != 4 or any(row[0] != "weapon_saber" for row in rows) or rows[0][3] or not rows[1][3] or

@@ -1,4 +1,5 @@
 #include "../Game_local.h"
+#include "AlertEvents.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/ForcePresentation.h"
 #include "../weapon/ForceGrip.h"
@@ -741,6 +742,24 @@ void jkxJedi::RecordPlayerOpponent( idEntity *attacker, idActor &victim, const c
 
 bool jkxJedi::FindFollowerEnemy( ) {
 	idActor	  *opponent	  = NearestVisibleEnemy( );
+	bool	   fromAlert  = false;
+	if ( !opponent && !spawnArgs.GetBool( "ignore_alerts" ) ) {
+		const jk2::alertEvent_t *event = jk2::CheckAlertEvents( *this );
+		if ( event && event->level >= jk2::alertLevel_t::SUSPICIOUS ) {
+			spawnArgs.SetInt( "lastAlertID", event->id );
+			idEntityPtr<idEntity> source;
+			source.SetSpawnId( event->ownerSpawnId );
+			for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
+				  actor			 = actor->teamNode.Next( ) ) {
+				if ( actor == source.GetEntity( ) && actor->health > 0 && !actor->fl.notarget &&
+					 IsAllowedTarget( actor ) ) {
+					opponent  = actor;
+					fromAlert = true;
+					break;
+				}
+			}
+		}
+	}
 	const bool fromLeader = opponent == NULL;
 	if ( fromLeader ) {
 		idEntity *assigned = NULL;
@@ -763,13 +782,16 @@ bool jkxJedi::FindFollowerEnemy( ) {
 	RateEnemy( opponent );
 	const int now = gameLocal.time;
 	spawnArgs.SetInt( "enemyCheckDebounceTime", now + 3000 + JediRandomInt( 7001 ) );
-	if ( fromLeader ) {
+	if ( fromLeader || fromAlert ) {
 		spawnArgs.SetInt( "seenDuelEnemy", gameLocal.GetSpawnId( opponent ) );
 		spawnArgs.SetInt( "enemyLastSeenTime", now );
 	}
+	if ( fromAlert ) {
+		spawnArgs.SetInt( "attackDelay", now + 500 + JediRandomInt( 501 ) );
+	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_FOLLOW_ENEMY t=%d actor=%s opponent=%s source=%s until=%d\n", now, GetName( ),
-						  opponent->GetName( ), fromLeader ? "leader" : "sight",
+						  opponent->GetName( ), fromLeader ? "leader" : ( fromAlert ? "alert" : "sight" ),
 						  spawnArgs.GetInt( "enemyCheckDebounceTime" ) );
 	}
 	return true;
@@ -3005,6 +3027,10 @@ void jkxJedi::UpdateThrownSaber( ) {
 	const idVec3 sweepStart = position;
 	position				= trace.endpos;
 	spawnArgs.SetVector( "npc_saber_position", position );
+	if ( JediRandomInt( 11 ) == 0 ) {
+		jk2::AddAlertEvent( *this, position, 3.0f * jkx::SABER_BLADE_LENGTH, jk2::alertLevel_t::DANGER,
+							jk2::alertType_t::SIGHT );
+	}
 	if ( !returning && ( trace.fraction < 1.0f || distance <= stride + 4.0f ) ) {
 		spawnArgs.SetBool( "npc_saber_return", true );
 		idEntity *enemy = GetEnemy( );
@@ -3647,9 +3673,24 @@ void jkxJedi::Think( ) {
 		}
 		idPlayer *player = gameLocal.GetLocalPlayer( );
 		if ( !GetEnemy( ) ) {
-			if ( !combat.fl.aware || !player || !CheckAmbushPlayer( *player ) || !SetEnemy( player ) ) {
+			if ( !combat.fl.aware ) {
 				return;
 			}
+			idEntity *target = player && CheckAmbushPlayer( *player ) ? player : NULL;
+			if ( !target ) {
+				const jk2::alertEvent_t *event = jk2::CheckAlertEvents( *this );
+				idEntityPtr<idEntity>	 source;
+				if ( event && event->level >= jk2::alertLevel_t::DANGER && source.SetSpawnId( event->ownerSpawnId ) ) {
+					idEntity *entity = source.GetEntity( );
+					if ( entity && entity->IsType( idActor::Type ) && static_cast<idActor *>( entity )->team == team ) {
+						target = entity;
+					}
+				}
+			}
+			if ( !target || !SetEnemy( target ) ) {
+				return;
+			}
+			spawnArgs.SetInt( "enemyLastSeenTime", gameLocal.time );
 			spawnArgs.SetInt( "attackDelay", gameLocal.time + 500 + JediRandomInt( 2001 ) );
 		}
 		ReleaseCeilingHold( );
