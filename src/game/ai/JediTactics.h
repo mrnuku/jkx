@@ -5,6 +5,32 @@
 
 namespace jk2 {
 
+enum class lockInput_t {
+	WAIT,
+	ATTACK,
+	PUSH
+};
+
+// AI_Jedi chooses ForceThrow before rolling an attack tap.
+template<class IntDraw, class FloatDraw>
+inline lockInput_t JediLockInput( int remaining, int pushRank, bool held, jediRank_t rank, int skill, bool desann,
+								  bool tavion, IntDraw integer, FloatDraw fraction ) {
+	if ( pushRank > 2 && remaining < 5000 && integer( 11 ) == 0 ) {
+		return lockInput_t::PUSH;
+	}
+	float		chance = rank * 0.5f + ( skill ? 1.0f : 0.0f );
+	const float cap	   = RANK_LT * 0.5f + 3.0f;
+	if ( chance > cap ) {
+		chance = cap;
+	}
+	if ( desann ) {
+		chance = skill ? 4.0f : 3.0f;
+	} else if ( tavion ) {
+		chance = 2.0f + skill;
+	}
+	return fraction( ) * ( 4.0f + chance ) >= 4.0f && !held ? lockInput_t::ATTACK : lockInput_t::WAIT;
+}
+
 inline int JediRoamAggression( weapon_t weapon, bool saberActive, int reach, int attackUntil, int now ) {
 	if ( weapon == weapon_t::WP_SABER ) {
 		return saberActive ? 1 : 2;
