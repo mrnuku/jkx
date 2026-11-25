@@ -128,6 +128,7 @@ static bool CheckGripTicks( ) {
 	IdleDraws player = { { 0, 500, 250 }, { 501, 501, 501 }, 0, true };
 	return jk2::GripFirstDelay( 1 ) == 250 && jk2::GripFirstDelay( 2 ) == 1000 && jk2::GripFirstDelay( 3 ) == 1000 &&
 		   jk2::GripDamage( 1 ) == 0 && jk2::GripDamage( 2 ) == 6 && jk2::GripDamage( 3 ) == 9 &&
+		   jk2::GripCarrySpeed( 3.0f ) == 25.0f && jk2::GripCarrySpeed( 60.0f ) == 400.0f &&
 		   jk2::GripTickDelay( npc, 1, false ) == 250 && jk2::GripTickDelay( npc, 2, false ) == 1000 &&
 		   jk2::GripTickDelay( npc, 3, false ) == 750 && jk2::GripTickDelay( player, 1, true ) == 100 &&
 		   jk2::GripTickDelay( player, 2, true ) == 600 && jk2::GripTickDelay( player, 3, true ) == 350 && npc.valid &&
