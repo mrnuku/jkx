@@ -1045,6 +1045,8 @@ def main():
                         help="grant rank two and hold Force Lightning during the native authored-start defense check")
     parser.add_argument("--npc-lightning", type=int, choices=(1, 2, 3),
                         help="observe the specified Lightning rank in a controlled ranged Desann decision fixture")
+    parser.add_argument("--npc-pull", type=int, choices=(0, 3),
+                        help="check the duck and attack requests after a ranged Pull attempt at this rank")
     parser.add_argument("--require-grip-voice", action="store_true", help="verify the numbered Desann Grip taunt against its retail sample duration")
     parser.add_argument("--npc-grip", type=int, choices=(1, 2, 3),
                         help="observe Desann's Grip selection and Luke's resulting displacement in Pit")
@@ -1088,6 +1090,10 @@ def main():
         parser.error("--npc-grip requires --native-only --opponent desann --battle ranged and a separate trial from Lightning")
     if args.npc_lightning and not (args.native_only and args.opponent == "desann" and args.battle == "ranged"):
         parser.error("--npc-lightning requires --native-only --opponent desann --battle ranged")
+    if args.npc_pull is not None and (args.npc_lightning or args.npc_grip or args.hilt_recovery
+                                      or args.wrist_wall or args.return_wall or not (
+            args.native_only and args.opponent == "desann" and args.battle == "ranged")):
+        parser.error("--npc-pull requires a separate native ranged Desann trial")
     if args.wall_lane and not (args.native_only and args.battle == "walkway"):
         parser.error("--wall-lane requires --native-only --battle walkway")
     if (args.require_rear or args.require_lunge or args.require_catch or args.require_force_during_throw) and not (args.native_only and args.battle):
@@ -1177,6 +1183,8 @@ def main():
         label += f"_lightning{args.npc_lightning}"
     if args.npc_grip:
         label += f"_grip{args.npc_grip}"
+    if args.npc_pull is not None:
+        label += f"_pull{args.npc_pull}"
     reference = ["wait 100", "cg_thirdPerson 1"]
     native = ["devmap jk2/pit", "waitMsec 1600", "pm_thirdPerson 1"]
     if args.spectator:
@@ -1249,6 +1257,10 @@ def main():
                 # which competing power Desann considers on his first decision tick.
                 native[-1] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
                                " force_grip_level 0 force_lightning_level 0")
+                native.append('script "$luke.becomePassive(1);"')
+            if args.npc_pull is not None:
+                native[-1] += (f" no_enemy_chase 1 force_pull_level {args.npc_pull}"
+                               " force_lightning_level 0 force_grip_level 0 force_saber_throw_level 0")
                 native.append('script "$luke.becomePassive(1);"')
             if args.wrist_wall:
                 native.extend(['spawn func_static name wrist_panel solid 1 origin "400 -750 -100" mins "-7 -7 -7" maxs "7 7 7"',
@@ -1440,6 +1452,8 @@ void sampleFallingHilt() {
     engine_log = profile / "jkx/logs" / f"{label}.log"
     engine_log.unlink(missing_ok=True)
     observation = None
+    if args.npc_pull is not None:
+        observation = re.compile(rf"^JEDI_PULL_INPUT .*actor=desann .*started={int(bool(args.npc_pull))}$")
     if args.npc_grip:
         if args.npc_grip == 1:
             observation = (re.compile(r"^DUEL_GRIP_REPEL .*actor=luke caster=desann rank=1"),
@@ -1702,6 +1716,17 @@ void sampleFallingHilt() {
                 report_ledge_exchange(native_trace, args.battle, args.walkway_edge, args.separate_after_trade)
             if args.npc_lightning:
                 check_npc_lightning(native_trace, args.npc_lightning)
+            if args.npc_pull is not None:
+                pulls = re.findall(r"^JEDI_PULL_INPUT t=(\d+) actor=desann reach=(\d+) duckUntil=(\d+) attack=([01]) started=([01])$", native_trace, re.M)
+                if not pulls or not any(int(started) == bool(args.npc_pull) for _, _, _, _, started in pulls):
+                    raise RuntimeError(f"No expected Pull activation outcome at rank {args.npc_pull}: {pulls}")
+                if any(int(until) - int(tick) != 3 * int(reach) for tick, reach, until, _, _ in pulls):
+                    raise RuntimeError(f"Pull duck deadline disagrees with predicted reach: {pulls}")
+                for tick, _, _, attack, _ in pulls:
+                    if attack == "1" and not re.search(
+                            rf"^DUEL_DECIDE t={tick} actor=desann request=[1-9]\d* ", native_trace, re.M):
+                        raise RuntimeError(f"Desann lost the ranged Pull attack request at {tick} ms")
+                print(f"Desann Pull inputs (tick, reach, duck deadline, attack, started): {pulls}")
             if args.npc_grip:
                 if args.require_grip_voice:
                     played = re.findall(r"^JEDI_GRIP_TAUNT t=(\d+) actor=desann .*?event=([123]) .*?sound=([1-9]\d*)$", native_trace, re.M)
@@ -1725,7 +1750,7 @@ void sampleFallingHilt() {
             raise RuntimeError("Battle observation stopped before its terminal condition")
         defeat = re.search(rf"testMission: name=(luke|{args.opponent}) health=(0\b|-\d+)", log)
         if "DUEL_FINISHED_observation" in log:
-            print("Controlled Grip observation completed")
+            print("Controlled battle observation completed")
         else:
             print(f"JKX defeated actor: {defeat[1]}" if defeat else "JKX observation limit reached with no recorded death")
     else:
