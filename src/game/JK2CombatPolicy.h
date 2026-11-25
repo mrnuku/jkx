@@ -45,6 +45,32 @@ enum class weapon_t {
 	WP_STUN_BATON
 };
 
+// Outcast NPC_combat.cpp: ChangeWeapon sets burstSpacing, and ShootThink
+// exposes that deadline to observers independently of the next shot time.
+inline int RangedAttackDebounce( weapon_t weapon, bool alternate, int skill ) {
+	const int difficulty = skill < 0 ? 0 : skill > 2 ? 2 : skill;
+	switch ( weapon ) {
+		case weapon_t::WP_BLASTER:
+			return alternate ? 1500 - 500 * difficulty : 1000 - 250 * difficulty;
+		case weapon_t::WP_BRYAR_PISTOL:
+			return 1000;
+		case weapon_t::WP_BOWCASTER:
+			return 1000 - 250 * difficulty;
+		case weapon_t::WP_DISRUPTOR:
+			return alternate ? 2500 - 500 * difficulty : 1000;
+		case weapon_t::WP_REPEATER:
+			return alternate ? 2000 : 1500 - 500 * difficulty;
+		case weapon_t::WP_DEMP2:
+			return 1000;
+		case weapon_t::WP_FLECHETTE:
+			return alternate ? 2000 : 1000;
+		case weapon_t::WP_ROCKET_LAUNCHER:
+			return 2500 - 500 * difficulty;
+		default:
+			return 0;
+	}
+}
+
 inline const char *GiveWeaponName( int number ) {
 	switch ( static_cast<weapon_t>( number ) ) {
 		case weapon_t::WP_SABER:

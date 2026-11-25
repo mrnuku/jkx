@@ -132,6 +132,25 @@ static bool CheckRearAttacks( ) {
 		   draws.valid && draws.count == 3;
 }
 
+static bool CheckRoamAggression( ) {
+	using jk2::weapon_t;
+	for ( int number = int( weapon_t::WP_BRYAR_PISTOL ); number <= int( weapon_t::WP_ROCKET_LAUNCHER ); ++number ) {
+		const weapon_t weapon = static_cast<weapon_t>( number );
+		if ( jk2::JediRoamAggression( weapon, false, 256, 100, 100 ) != 0 ||
+			 jk2::JediRoamAggression( weapon, false, 255, 101, 100 ) != 1 ||
+			 jk2::JediRoamAggression( weapon, false, 256, 99, 100 ) != 1 ||
+			 jk2::JediRoamAggression( weapon, false, 255, 99, 100 ) != 2 ) {
+			return false;
+		}
+	}
+	return jk2::JediRoamAggression( weapon_t::WP_THERMAL, false, 0, 0, 100 ) == 0 &&
+		   jk2::JediRoamAggression( weapon_t::WP_SABER, true, 256, 100, 100 ) == 1 &&
+		   jk2::JediRoamAggression( weapon_t::WP_SABER, false, 256, 100, 100 ) == 2 &&
+		   jk2::RangedAttackDebounce( weapon_t::WP_BRYAR_PISTOL, false, 2 ) == 1000 &&
+		   jk2::RangedAttackDebounce( weapon_t::WP_BLASTER, true, 1 ) == 1000 &&
+		   jk2::RangedAttackDebounce( weapon_t::WP_ROCKET_LAUNCHER, false, 2 ) == 1500;
+}
+
 static bool CheckPursuitSpeech( ) {
 	IdleDraws cooldown = { { 0, 0, 0 }, { 4, 4, 4 }, 0, true };
 	IdleDraws gloat	   = { { 1, 0, 2 }, { 4, 4, 3 }, 0, true };
@@ -736,12 +755,13 @@ int main( ) {
 		jk2::JediAttackRequest( false, false, false, true, true, false ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, true ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
-	const bool weaponsPassed =
-		CheckWeaponNumbers( ) && CheckPursuitSpeech( ) && CheckBattleTaunts( ) && CheckIdleDecisions( ) &&
-		CheckFailedStrafe( ) && CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
-		CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) && CheckLateralCommands( ) &&
-		CheckLateralFlips( ) && CheckButterfly( ) && CheckChannelStart( ) && CheckJumpGuard( ) && CheckWalkButton( ) &&
-		CheckGripTicks( ) && CheckJumpClips( ) && CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( );
+	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckRoamAggression( ) && CheckPursuitSpeech( ) &&
+							   CheckBattleTaunts( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
+							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
+							   CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) &&
+							   CheckLateralCommands( ) && CheckLateralFlips( ) && CheckButterfly( ) &&
+							   CheckChannelStart( ) && CheckJumpGuard( ) && CheckWalkButton( ) && CheckGripTicks( ) &&
+							   CheckJumpClips( ) && CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&

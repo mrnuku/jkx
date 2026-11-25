@@ -43,8 +43,15 @@ jk2::weapon_t jkxWeaponFire::Equipped( const idEntity &target ) {
 		weapon		   = jkxWeaponFire::FromDefinition( target.spawnArgs.GetString( va( "def_weapon%d", slot ) ) );
 	} else if ( target.spawnArgs.GetBool( "saber_equipped" ) ) {
 		weapon = jk2::weapon_t::WP_SABER;
-	} else if ( !target.spawnArgs.GetBool( "weapon_none" ) && target.spawnArgs.FindKey( "def_attack_e11" ) != NULL ) {
-		weapon = jk2::weapon_t::WP_BLASTER;
+	} else if ( !target.spawnArgs.GetBool( "weapon_none" ) ) {
+		const char *attack = target.spawnArgs.GetString( "weapon_attack" );
+		if ( attack[ 0 ] ) {
+			weapon = FromAttack( attack );
+		} else if ( target.spawnArgs.GetString( "def_attack_bryar" )[ 0 ] ) {
+			weapon = jk2::weapon_t::WP_BRYAR_PISTOL;
+		} else if ( target.spawnArgs.FindKey( "def_attack_e11" ) != NULL ) {
+			weapon = jk2::weapon_t::WP_BLASTER;
+		}
 	}
 	return weapon;
 }

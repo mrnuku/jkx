@@ -17,6 +17,7 @@ def main():
     ambush.add_argument("--ambush-assigned", action="store_true")
     ambush.add_argument("--ambush-danger", action="store_true")
     ambush.add_argument("--patrol", action="store_true")
+    ambush.add_argument("--ranged-aggression", action="store_true")
     ambush.add_argument("--patrol-watch", action="store_true")
     ambush.add_argument("--patrol-gaze", action="store_true")
     ambush.add_argument("--shadowtroopers", action="store_true")
@@ -61,6 +62,15 @@ def main():
         commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 500",
                          "testMission call spawnDuelists", "waitMsec 200", "testMission call reportHealth",
                          "waitMsec 100"])
+    if args.ranged_aggression:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "give all",
+                    "testWeaponScope weapon_e11", "waitMsec 900", "testMission call setupPatrol",
+                    "testMission call placeRangedActors", "waitMsec 400", "ai_debugActions patroller",
+                    "testMission call inspectRangedFloor", 'screenshot "screenshots/ranged-pit-floor.tga"',
+                    "testMission call startRangedCombat",
+                    "waitMsec 300", "notarget", "testMission call spawnRangedOpponent", "waitMsec 150",
+                    "testMission call fireRangedOpponent", "waitMsec 320", "testMission call sampleRangedOpponent",
+                    "waitMsec 1200", "testMission call sampleRangedOpponent", "waitMsec 350"]
     if args.ambush or args.ambush_pain or args.ambush_assigned:
         release = "testMission call hurtAmbusher" if args.ambush_pain else "notarget"
         if args.ambush_assigned:
@@ -210,6 +220,53 @@ void reportPatrol() {
 }
 void approachPatrol() {
     $player1.setOrigin('785 -1220 -31');
+}
+void placeOnFloor(entity actor, vector column) {
+    vector floorSweepStart = column + '0 0 128';
+    vector floorSweepEnd = column - '0 0 256';
+    float fraction = sys.trace(floorSweepStart, floorSweepEnd, actor.getMins(), actor.getMaxs(), 273, actor);
+    vector restingOrigin = sys.getTraceEndPos();
+    if (fraction > 0 && fraction < 1) {
+        actor.setOrigin(restingOrigin + '0 0 1');
+        actor.setLinearVelocity('0 0 0');
+    }
+    sys.println("RANGED_FLOOR actor=" + actor.getName() + " sweep=" + fraction + " end=" + restingOrigin);
+}
+void placeRangedActors() {
+    placeOnFloor($patroller, '820 -1092 0');
+    placeOnFloor($player1, '940 -1092 0');
+    $player1.setViewAngles('12 180 0');
+}
+void inspectRangedFloor() {
+    vector p = $patroller.getOrigin();
+    float f = sys.trace(p + '0 0 2', p - '0 0 3', $patroller.getMins(), $patroller.getMaxs(), 273, $patroller);
+    vector n = sys.getTraceNormal();
+    sys.println("RANGED_SUPPORT fraction=" + f + " normalZ=" + n_z + " pos=" + p);
+}
+void startRangedCombat() {
+    $patroller.setEnemy($player1);
+    $patroller.setKey("roamTime", "0");
+}
+void spawnRangedOpponent() {
+    $player1.setOrigin('600 -1220 -31');
+    sys.setSpawnArg("name", "rifleman");
+    sys.setSpawnArg("origin", "785 -1220 -31");
+    sys.setSpawnArg("action_rangedAttack", "0");
+    sys.setSpawnArg("health", "100000");
+    sys.setSpawnArg("team", "0");
+    sys.setSpawnArg("force_fire", "1");
+    sys.setSpawnArg("view_aim_point", "1100 -1150 10");
+    entity actor = sys.spawn("stormtrooper");
+    placeOnFloor(actor, '930 -1092 0');
+    actor.activate($player1);
+}
+void sampleRangedOpponent() {
+    $patroller.setEnemy($rifleman);
+    $patroller.setKey("roamTime", "0");
+}
+void fireRangedOpponent() {
+    $rifleman.attack("e11", "rhand");
+    sampleRangedOpponent();
 }
 void moveBeyondWatchRange() {
     $player1.setOrigin('305 -1220 -31');
@@ -564,6 +621,23 @@ void killShadow() {
                 math.dist(tuple(map(float, alert[2].split())), tuple(map(float, stuck[1].split()))) > 6):
             raise RuntimeError(f"Unexpected {charge} {sense} alert: {rows}, {stuck}, {alert}")
         print(stuck[0], alert[0])
+        return
+    if args.ranged_aggression:
+        floor = re.findall(r"^RANGED_FLOOR actor=(\w+) sweep=([\d.]+)", log, re.M)
+        support = re.search(r"^RANGED_SUPPORT fraction=([\d.]+) normalZ=([\d.]+)", log, re.M)
+        if ({actor for actor, fraction in floor if 0 < float(fraction) < 1} != {"patroller", "player1", "rifleman"}
+                or not support or not 0 < float(support[1]) < 1 or float(support[2]) < 0.7):
+            raise RuntimeError(f"Invalid ranged actor placement: {floor}, {support}")
+        rows = re.findall(r"^JEDI_ROAM t=(\d+) actor=patroller opponent=player1 weapon=3 reach=(-?\d+) attackUntil=(\d+) delta=(\d+) aggression=(\d+)", log, re.M)
+        if not any(int(reach) < 256 and int(until) < int(tick) and delta == "2"
+                   for tick, reach, until, delta, aggression in rows):
+            raise RuntimeError(f"Missing close-range aggression against the player's E-11: {rows}")
+        npc = re.findall(r"^JEDI_ROAM t=(\d+) actor=patroller opponent=rifleman weapon=3 reach=(-?\d+) attackUntil=(\d+) delta=(\d+)", log, re.M)
+        examples = {(int(until) >= int(tick), int(delta)) for tick, reach, until, delta in npc
+                    if int(reach) < 256 and int(until) > 0}
+        if examples != {(True, 1), (False, 2)}:
+            raise RuntimeError(f"Missing NPC aggression before or after the E-11 shot deadline: {npc}")
+        print(f"Player {rows}, NPC {npc}")
         return
     if args.ambush_danger:
         rows = re.findall(r"^AMBUSH_DANGER waiting=(\d*) player=([01]) delay=(\d*) hp=(\d+)", log, re.M)

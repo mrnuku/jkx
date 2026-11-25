@@ -1295,12 +1295,12 @@ The instrumented OpenJK2 module sampled both Ghoul2 channels, fractional frames,
 
 | Pit placement, actor and move | Frames | OpenJK2 elapsed / turn | JKX elapsed / turn |
 | --- | --- | --- | --- |
-| Bridge, Luke, `BOTH_A1_TR_BL` | 1–5 | 150 ms / 139°, 200 ms / 154° | 208 ms / 158° |
-| Bridge, Tavion, `BOTH_A5_T__B_` | 2–9 | 250 ms / 133–140° | 224 ms / 136° |
-| Walkway, Luke, `BOTH_A3__L__R` | 2–12 | 350 ms / 161° | 320 ms / 162° |
-| Walkway, Tavion, `BOTH_A5_BR_TL` | 2–11 | 300 ms / 117° | 288 ms / 93–114° |
-| Authored start, player, `BOTH_A2__L__R` | 1–15 | 250 ms / 157° | 288 ms / 126° |
-| Authored start, Tavion, `BOTH_A5_T__B_` | 1–10 | 250 ms / 134° | 304 ms / 136° |
+| Bridge, Luke, `BOTH_A1_TR_BL` | 1ï¿½5 | 150 ms / 139ï¿½, 200 ms / 154ï¿½ | 208 ms / 158ï¿½ |
+| Bridge, Tavion, `BOTH_A5_T__B_` | 2ï¿½9 | 250 ms / 133ï¿½140ï¿½ | 224 ms / 136ï¿½ |
+| Walkway, Luke, `BOTH_A3__L__R` | 2ï¿½12 | 350 ms / 161ï¿½ | 320 ms / 162ï¿½ |
+| Walkway, Tavion, `BOTH_A5_BR_TL` | 2ï¿½11 | 300 ms / 117ï¿½ | 288 ms / 93ï¿½114ï¿½ |
+| Authored start, player, `BOTH_A2__L__R` | 1ï¿½15 | 250 ms / 157ï¿½ | 288 ms / 126ï¿½ |
+| Authored start, Tavion, `BOTH_A5_T__B_` | 1ï¿½10 | 250 ms / 134ï¿½ | 304 ms / 136ï¿½ |
 
 The medium-style authored-start run used nine movement and attack intervals. Tavion acquired the player in OpenJK2 and made a right cartwheel. The player's observed left-to-right cut still differs in timing and blade turn. Sampling cadence, facing, locomotion and blend history differ between the runs. These measurements establish a remaining discrepancy without attributing it to one cause.
 
@@ -1867,3 +1867,9 @@ On the staged revision immediately preceding this speech change, all six medium 
 The controlled walkway follow-up at trial 2 recorded Tavion grounded 80 units below Luke at 17,104 ms after they traded hits. Luke landed the next damaging saber contact at 19,680 ms. The fight ended with Tavion defeated and all 34 ordinary cuts with a successor reaching their recorded end. In trial 1 the duel ended before the placement script ran.
 
 After a hostile Jedi shuts down their saber over a defeated opponent, Outcast selects one of three victory events before checking whether speech is available. Common victory events obey the no-combat-talk flag. The separate Jedi taunt, chase, lost and gloat events lie outside the two ranges suppressed by that flag in `NPC_sounds.cpp`. In the staged Pit corpse-approach check, Tavion played victory2 at 8,608 ms for 2,560 ms, the duration of her retail sample. Her speech deadline was 11,608 ms.
+
+### Aggression against an opponent with a ranged weapon
+
+Outcast's `Jedi_CombatTimersUpdate` independently increases aggression when a ranged opponent's attack deadline has passed and when predicted saber reach is below 256 units. At the exact deadline, the time condition remains false. `NPC_combat.cpp` sets the NPC deadline from the weapon, fire mode and difficulty. JKX now records it after an NPC fires and reads the equipped weapon when evaluating the opponent. Ordinary player weapon fire in Outcast does not write the NPC shot deadline.
+
+The Release combat-policy fixture checks all eight eligible weapons at the distance and time boundaries, and the existing saber-on and saber-off responses. The initial fixed-height, static fixture left the Reborn unsupported and was discarded. The staged medium Pit fixture now sweeps each actor's hull down, gives it a settling interval and checks the Reborn's ground contact. He moved from X 820 to 804.7 on a level surface at Z -31.75, and the capture shows both boots at the floor. Against a player holding an E-11 at 59 units of predicted reach he gained two aggression points. Against a stormtrooper that fired, he gained one at 2,592 and 2,880 ms with a deadline of 3,278 ms, then two at 4,080 ms.
