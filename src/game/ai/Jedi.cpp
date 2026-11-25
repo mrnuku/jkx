@@ -1356,6 +1356,13 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	return true;
 }
 
+// Outcast client origins sit -DEFAULT_MINS_2 units above the hull bottom.
+static idVec3 OutcastActorOrigin( const idActor &actor ) {
+	idVec3 origin = actor.GetPhysics( )->GetOrigin( );
+	origin.z += actor.GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+	return origin;
+}
+
 jkx::saberMoveName_t jkxJedi::AttackForEnemyPosition( bool positional ) {
 	const idEntity *target = GetEnemy( );
 	if ( !target ) {
@@ -1378,9 +1385,7 @@ jkx::saberMoveName_t jkxJedi::AttackForEnemyPosition( bool positional ) {
 		const int range =
 			jk2::JediRearTraceRange( JediRandomInt, attackStyle, Rank( ), tavion, desann, distanceSquared, positional );
 		if ( range ) {
-			// Outcast traces horizontally from ps.origin, 24 units above the hull bottom.
-			idVec3 origin = GetPhysics( )->GetOrigin( );
-			origin.z += GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+			const idVec3 origin = OutcastActorOrigin( *this );
 			trace_t trace;
 			gameLocal.TracePoint( this, trace, origin, origin - ahead * range, CONTENTS_SOLID | CONTENTS_BODY, this );
 			const idEntity *hit = gameLocal.GetTraceEntity( trace );
@@ -3125,8 +3130,8 @@ void jkxJedi::ClearThrownSaber( ) {
 
 // WP_SaberFindEnemy seeds the rating with the current enemy, even behind the wielder
 // at close range. Other candidates must be visible from the wielder.
-static idActor *ThrownSaberEnemy( jkxJedi &owner, const idVec3 &hand, const idVec3 &position ) {
-	const idVec3 origin = owner.GetPhysics( )->GetOrigin( );
+static idActor *ThrownSaberEnemy( jkxJedi &owner, const idVec3 &hand, const idVec3 &position, bool traceTargets ) {
+	const idVec3 origin = OutcastActorOrigin( owner );
 	idVec3		 eye;
 	idMat3		 view;
 	owner.GetViewPos( eye, view );
@@ -3144,19 +3149,30 @@ static idActor *ThrownSaberEnemy( jkxJedi &owner, const idVec3 &hand, const idVe
 			continue;
 		}
 		idActor		*candidate = static_cast<idActor *>( entity );
-		const idVec3 target	   = candidate->GetPhysics( )->GetOrigin( );
+		const idVec3 target	   = OutcastActorOrigin( *candidate );
 		if ( candidate->team == owner.team || ( target - hand ).LengthSqr( ) > Square( 400.0f ) ) {
 			continue;
 		}
 		const idVec3 offset = target - origin;
-		if ( i >= 0 ) {
-			if ( !gameLocal.pvs.InCurrentPVS( pvs, candidate->GetPVSAreas( ), candidate->GetNumPVSAreas( ) ) ||
-				 !owner.CanSee( candidate, false ) ) {
-				continue;
-			}
+		if ( i >= 0 && !gameLocal.pvs.InCurrentPVS( pvs, candidate->GetPVSAreas( ), candidate->GetNumPVSAreas( ) ) ) {
+			continue;
 		}
-		if ( offset.x * offset.x + offset.y * offset.y > Square( 256.0f ) || idMath::Fabs( offset.z ) > 384.0f ) {
-			if ( offset * view[ 0 ] <= 0.0f || ( i < 0 && !owner.CanSee( candidate, false ) ) ) {
+		const bool distant =
+			offset.x * offset.x + offset.y * offset.y > Square( 256.0f ) || idMath::Fabs( offset.z ) > 384.0f;
+		if ( distant && offset * view[ 0 ] <= 0.0f ) {
+			continue;
+		}
+		// G_ClearLOS tests SPOT_ORIGIN first and falls back to the target's head.
+		if ( i >= 0 || distant ) {
+			const bool originVisible = owner.CanSeeFrom( eye, target, false );
+			const bool headVisible	 = ( !originVisible || traceTargets ) && owner.CanSeeFrom( eye, candidate, false );
+			if ( traceTargets && i >= 0 ) {
+				gameLocal.Printf( "DUEL_THROW_SIGHT t=%d actor=%s designated=%s candidate=%s origin=%d head=%d\n",
+								  gameLocal.time, owner.GetName( ),
+								  owner.GetEnemy( ) ? owner.GetEnemy( )->GetName( ) : "", candidate->GetName( ),
+								  int( originVisible ), int( headVisible ) );
+			}
+			if ( !originVisible && !headVisible ) {
 				continue;
 			}
 		}
@@ -3283,15 +3299,17 @@ void jkxJedi::UpdateThrownSaber( ) {
 	idVec3		 destination = returning ? handPoint : spawnArgs.GetVector( "npc_saber_aim" );
 	idActor		*homing		 = NULL;
 	if ( !returning && spawnArgs.GetInt( "force_saber_throw_level" ) == 3 ) {
-		homing = ThrownSaberEnemy( *this, handPoint, position );
+		homing = ThrownSaberEnemy( *this, handPoint, position, DebugActions( ) );
 		if ( homing != NULL ) {
-			const float command = ( homing->GetPhysics( )->GetOrigin( ) - handPoint ).Length( );
+			const idVec3 origin	 = OutcastActorOrigin( *homing );
+			const float	 command = ( origin - handPoint ).Length( );
 			spawnArgs.SetFloat( "saberEntityDist", command );
-			destination = homing->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+			destination = origin;
+			destination.z += ( homing->GetPhysics( )->GetAbsBounds( )[ 1 ].z - origin.z ) * 0.5f;
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "DUEL_THROW_TARGET t=%d actor=%s target=%s command=%.2f hand=%s origin=%s\n",
 								  gameLocal.time, GetName( ), homing->GetName( ), command, handPoint.ToString( 2 ),
-								  homing->GetPhysics( )->GetOrigin( ).ToString( 2 ) );
+								  origin.ToString( 2 ) );
 			}
 		} else {
 			idVec3 eye;
