@@ -667,7 +667,15 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 			return false;
 		}
 		if ( !count ) {
-			PlayCombatVoice( "battle" );
+			const int event = 1 + JediRandomInt( 3 );
+			if ( gameLocal.time >= spawnArgs.GetInt( "voice_next" ) && !IsSpeaking( ) ) {
+				const int length = PlayNumberedVoice( "snd_battle", event );
+				spawnArgs.SetInt( "voice_next", gameLocal.time + 3000 );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "JEDI_DETECTED t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time,
+									  GetName( ), event, length, gameLocal.time + 3000 );
+				}
+			}
 		}
 		spawnArgs.SetInt( "investigateCount", ++count );
 		spawnArgs.SetInt( "watchTime", gameLocal.time + 4000 + JediRandomInt( 6001 ) );

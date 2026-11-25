@@ -2007,3 +2007,9 @@ Cloak and dropped-hilt decisions now read the actor pain deadline also set on a 
 ### Wall-run stop during a saber windup
 
 In the medium Pit walkway trace, Luke started BOTH_S2_S1_T_ at 7680 ms. His wall trace lost the vertical wall at 7856 ms (normal Z 0.939793). Outcast's bg_pangles.cpp selects the full-body wall-stop clip with override and hold on losing the wall. JKX played BOTH_WALL_RUN_LEFT_STOP through its 8606 ms deadline and started BOTH_ATTACK_BACK at 8608 ms, the next simulation tick. The validator had kept the interrupted windup's 7911 ms deadline. It now recognizes the matching actor, side and wall-loss tick and checks the replacement's own deadline. Replaying the trace verified 70 ordinary transition boundaries. Removing the wall-loss event or advancing the back attack one tick early each failed the check.
+
+### First patrol detection speech
+
+Outcast Jedi_Patrol requests JDETECTED1–3 when the first watch timer expires and investigateCount is still zero. G_AddVoiceEvent gives the speaker a three-second deadline. These events are outside the no-combat-talk suppression ranges. JKX previously used generic combat speech, which suppressed this cue with no_combat_talk. In staged Pit, the distant Reborn kept its focus on the player and played jdetected3.wav at 3600 ms despite that flag. Its duration matched the retail sample (1488 ms) and its personal deadline was 6600 ms. The patrol-gaze fixture checks the numbered sample, deadline and observation tick together.
+
+Separate audit finding: Jedi_Ambush requests EV_ANGER1–3, mapped to anger WAVs in the combat voice set by G_SpeechEvent. JKX currently plays the patrol detection cue during the ceiling drop. The earlier ambush test established that a sound played but did not identify its retail sample.
