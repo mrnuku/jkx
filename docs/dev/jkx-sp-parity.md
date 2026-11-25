@@ -2015,3 +2015,11 @@ Outcast Jedi_Patrol requests JDETECTED1–3 when the first watch timer expires a
 Separate audit finding: Jedi_Ambush requests EV_ANGER1–3, mapped to anger WAVs in the combat voice set by G_SpeechEvent. JKX currently plays the patrol detection cue during the ceiling drop. The earlier ambush test established that a sound played but did not identify its retail sample.
 
 The ambush now uses its own combat-set anger cue. Refreshing the Jedi voice bundle published nine retail samples (three each for reborn1, reborn2 and reborn3) plus the two updated declarations. On the staged assigned-enemy test the ceiling Reborn played anger1 at 1552 ms for 783 ms and set a 1000 ms speaker deadline. The fixture resolves the actual actor's cue and compares the selected variant's WAV duration. The pain-only drop stayed silent, and Luke's danger-triggered drop still started on the alert tick.
+
+### Lower-power cuts against an active guard
+
+WP_GetSaberDeflectionAngle compares blade motion against the defending blade's axis at interception. Only the open interval (-0.25, 0.25) is perpendicular. WP_SaberDamageTrace can break an active guard on such an ordinary weak cut after knockaway has been considered. The break compares attack power with defense. A second draw compares offense with defense to decide whether the attacker follows through or bounces. The native sweep fixture checks the four combinations of draws, draw bounds, and both excluded angular endpoints.
+
+In the staged medium Pit near encounter, trial 2 with --weak-guard gave the fighters extra health and Luke medium style. At 23168 ms his power-two attack against Reborn's defense one produced dot -0.224 and follow-through. Reborn bound BOTH_H1_S1_B_ on that tick, lost his hilt, and Luke had no recoil. No body damage was recorded on that tick. All 149 clip requests had an outcome. The no-follow-through branch is fixture-tested. Knockdown after the break, inactive player defense and directional deflection playback remain open.
+
+An ordinary near fight ended in Reborn's death with 21 completed cuts. A separate extended first trial exposed a pose discrepancy at 115280 ms. Reborn's legs switched from BOTH_JUMPBACK1 to walk on landing while his torso had 56 ms left in BOTH_T1__R_BL. The pose qualification for that run failed and needs comparison with Outcast's landing rules.

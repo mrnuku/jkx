@@ -725,6 +725,27 @@ struct reaction_t {
 	bool			broken;
 };
 
+// WP_GetSaberDeflectionAngle uses the normalized distance along the blade
+// and extrapolates the defender's previous axis by oldDir - newDir.
+float DeflectionDot( const heldBlade_t &swing, const heldBlade_t &guard, const bladeGuard_t &hit ) {
+	idVec3 oldAxis = swing.previousTip - swing.previousBase;
+	oldAxis.Normalize( );
+	idVec3		newAxis = swing.tip - swing.base;
+	const float length	= newAxis.Normalize( );
+	if ( length <= 0.0f ) {
+		return 0.0f;
+	}
+	const idVec3 base	= swing.previousBase + hit.fraction * ( swing.base - swing.previousBase );
+	const float	 along	= ( hit.crossing - base ).Length( ) / length;
+	idVec3		 motion = ( swing.base + along * newAxis ) - ( swing.previousBase + along * oldAxis );
+	motion.Normalize( );
+	idVec3 previous = guard.previousTip - guard.previousBase;
+	previous.Normalize( );
+	idVec3 current = guard.tip - guard.base;
+	current.Normalize( );
+	return motion * ( previous + hit.fraction * ( previous - current ) );
+}
+
 void DecideGuards( const idList<contactPass_t> &passes, bool reverse, idList<reaction_t> &reactions ) {
 	reactions.SetNum( passes.Num( ) );
 	for ( int i = 0; i < reactions.Num( ); ++i ) {
@@ -1260,9 +1281,39 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		idActor *defender = guard.actor.GetEntity( );
 		idActor *attacker = swing.actor.GetEntity( );
 		// Retail ready and ordinary parry poses have power zero and one respectively.
-		if ( !CanKnockAwayCut( swing.move, swing.power, guard.move, guard.style,
-							   defender->spawnArgs.GetInt( "saber_defense" ) ) ||
+		const int defense = defender->spawnArgs.GetInt( "saber_defense" );
+		if ( !CanKnockAwayCut( swing.move, swing.power, guard.move, guard.style, defense ) ||
 			 gameLocal.random.RandomInt( guard.style + 1 ) == 0 ) {
+			if ( swing.move < LS_A_TL2BR || swing.move > LS_A_T2B || swing.power >= 3 ||
+				 !( guard.move == LS_READY || ( guard.move >= LS_PARRY_UP && guard.move <= LS_PARRY_LL ) ) ) {
+				continue;
+			}
+			const float dot = DeflectionDot( swing, guard, passes[ i ].guard );
+			bool		follow;
+			if ( !WeakGuardBreak( dot, swing.power, defense, attacker->spawnArgs.GetInt( "saber_offense", "1" ), follow,
+								  []( int count ) {
+									  return gameLocal.random.RandomInt( count );
+								  } ) ) {
+				continue;
+			}
+			// PM_BrokenParryForParry keys off the pose already held by the defender.
+			static const saberMoveName_t brokenSide[] = { LS_H1_TR, LS_H1_TL, LS_H1_BR, LS_H1_BL };
+			reaction.move							  = LS_H1_B_;
+			if ( guard.move == LS_PARRY_UP && !gameLocal.random.RandomInt( 2 ) ) {
+				reaction.move = LS_H1_T_;
+			} else if ( guard.move >= LS_PARRY_UR && guard.move <= LS_PARRY_LL ) {
+				reaction.move = brokenSide[ guard.move - LS_PARRY_UR ];
+			}
+			reaction.broken				  = true;
+			reactions[ i ].blocksOutgoing = !follow;
+			reactions[ i ].carriesThrough = follow;
+			reaction.attackerRecoil		  = follow ? LS_NONE : swing.controller->Bounce( );
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf(
+					"DUEL_GUARD_BREAK t=%d attacker=%s defender=%s power=%d defense=%d dot=%.3f follow=%d\n",
+					gameLocal.time, attacker->GetName( ), defender->GetName( ), swing.power, defense, dot,
+					int( follow ) );
+			}
 			continue;
 		}
 		const saberMoveName_t knockaway = static_cast<saberMoveName_t>( LS_K1_T_ + reaction.move - LS_PARRY_UP );
@@ -1320,7 +1371,8 @@ void jkxSaberMoveController::ResolveContacts( ) {
 					? static_cast<jkxJedi *>( attacker )->PlayBladeReaction( reaction.attackerRecoil, true )
 					: static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( attacker )->weapon )
 						  ->PlayBladeReaction( reaction.attackerRecoil );
-			if ( bound && attacker->IsType( jkxJedi::Type ) && attacker->spawnArgs.GetInt( "saber_defense" ) < 2 ) {
+			if ( bound && !reaction.broken && attacker->IsType( jkxJedi::Type ) &&
+				 attacker->spawnArgs.GetInt( "saber_defense" ) < 2 ) {
 				// PM_VelocityForBlockedMove uses the defender's view-relative impact quadrant.
 				idVec3 eye;
 				idMat3 view;
@@ -1334,7 +1386,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 					->LoseHeldSaber( 250.0f * ( 2.0f * view[ 0 ] + side * view[ 1 ] + height * view[ 2 ] ),
 									 "knockaway" );
 			}
-			if ( d_saberBattleLog.GetBool( ) ) {
+			if ( !reaction.broken && d_saberBattleLog.GetBool( ) ) {
 				gameLocal.Printf( "DUEL_KNOCKAWAY t=%d defender=%s move=%d attacker=%s cut=%d recoil=%d bound=%d\n",
 								  gameLocal.time, defender->GetName( ), int( reaction.move ), attacker->GetName( ),
 								  int( heldBlades[ i ].move ), int( reaction.attackerRecoil ), int( bound ) );
