@@ -459,6 +459,15 @@ static bool CheckSpeedResponse( ) {
 }
 
 static bool CheckLowEvasion( ) {
+	IdleDraws low  = { { 0, 0, 0 }, { 32768, 32768, 32768 }, 0, true };
+	IdleDraws high = { { 32767, 32767, 32767 }, { 32768, 32768, 32768 }, 0, true };
+	if ( jk2::JediCloseDefense( low, 0.49f, 24, 20 ) != 5 || jk2::JediCloseDefense( high, 0.49f, 24, 20 ) != 16 ||
+		 jk2::JediCloseDefense( low, 0.5f, 55, 20 ) != 20 || jk2::JediCloseDefense( high, 0.5f, 55, 20 ) != 13 ||
+		 jk2::JediCloseDefense( low, 1, 56, 4 ) != 2 || jk2::JediCloseDefense( high, 1, 56, 4 ) != 16 || !low.valid ||
+		 !high.valid ) {
+		return false;
+	}
+
 	IdleDraws draws = { { 0, 3, 0 }, { 11, 11, 3 }, 0, true };
 	return jk2::JediSaberBusy( false, 301, true, false, false ) &&
 		   jk2::JediSaberBusy( false, 301, false, false, true ) &&

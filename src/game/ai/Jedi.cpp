@@ -357,12 +357,16 @@ bool jkxJedi::StartMove( jkx::saberMoveName_t move, jkxSaberMoveController::even
 
 // Jedi_SetEnemyInfo predicts the opponent's position 300 ms ahead and measures
 // from saber reach. This distance is for decisions only; damage still needs a hit.
-float jkxJedi::EnemyDistance( const idEntity &target ) const {
+float jkxJedi::EnemyDistance( const idEntity &target, idVec3 *direction ) const {
 	const idPhysics *physics   = GetPhysics( );
 	const idPhysics *other	   = target.GetPhysics( );
 	const idVec3	 predicted = other->GetOrigin( ) + other->GetLinearVelocity( ) * 0.3f;
-	return ( predicted - physics->GetOrigin( ) ).Length( ) - jkx::SABER_BLADE_LENGTH -
-		   physics->GetBounds( )[ 1 ].x * 1.5f - 16.0f;
+	idVec3			 delta	   = predicted - physics->GetOrigin( );
+	const float		 distance  = delta.Length( );
+	if ( direction ) {
+		*direction = distance > 0.0f ? delta / distance : vec3_zero;
+	}
+	return distance - jkx::SABER_BLADE_LENGTH - physics->GetBounds( )[ 1 ].x * 1.5f - 16.0f;
 }
 
 // Outcast's Jedi_Aggression bounds for friendly Jedi and ordinary dark Jedi.
@@ -1628,6 +1632,14 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 		return released;
 	}
 
+	if ( !chase && !physicsObj.OnGround( ) ) {
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_JUMP t=%d actor=%s request=evasion charge=%d safe=0 reason=airborne\n",
+							  gameLocal.time, GetName( ), charge );
+		}
+		return false;
+	}
+
 	// PM_CheckJump excludes special jump legs before starting another Force jump.
 	static const char *const specialJumps[] = {
 		"BOTH_WALL_RUN_RIGHT",	 "BOTH_WALL_RUN_RIGHT_STOP", "BOTH_WALL_RUN_RIGHT_FLIP",
@@ -1762,7 +1774,7 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 		spawnArgs.SetInt( "taunting", 0 );
 	}
 	const bool ranged	 = lightning || throwing;
-	if ( !GetPhysics( )->HasGroundContacts( ) || JediRandomInt( 101 ) >= ( lightning ? 50 : attacking ? 90 : 30 ) ) {
+	if ( JediRandomInt( 101 ) >= ( lightning ? 50 : attacking ? 90 : 30 ) ) {
 		return false;
 	}
 	idVec3 toward = GetPhysics( )->GetOrigin( ) - opponent.GetPhysics( )->GetOrigin( );
@@ -1779,7 +1791,8 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 		return false;
 	}
 	const int	aggression = spawnArgs.GetInt( "aggression", "3" );
-	const float distance   = EnemyDistance( opponent );
+	idVec3		enemyDirection;
+	const float distance   = EnemyDistance( opponent, &enemyDirection );
 	int			choice	   = 100;
 	if ( saberMoves.Committed( ) || CombatPhase( ) == SABER_FLIGHT ) {
 		if ( JediRandomInt( 11 ) < aggression ) {
@@ -1807,15 +1820,14 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 			}
 			choice = 100;
 		} else if ( choice == 0 ) {
-			int low	 = 2;
-			int high = 16;
-			if ( viewAxis[ 0 ] * -toward < 0.5f ) {
-				low = 5;
-			} else if ( distance < 56.0f ) {
-				low	 = Min( aggression, 12 );
-				high = 12;
+			const idAngles view( lookAng.pitch, move.current_yaw, 0.0f );
+			const float	   facing = view.ToForward( ) * enemyDirection;
+			choice				  = jk2::JediCloseDefense( JediRandomInt, facing, distance, aggression );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf(
+					"DUEL_CLOSE_DEFENSE t=%d actor=%s facing=%.5f reach=%.4f aggression=%d choice=%d grounded=%d\n",
+					gameLocal.time, GetName( ), facing, distance, aggression, choice, int( physicsObj.OnGround( ) ) );
 			}
-			choice = low + JediRandomInt( high - low + 1 );
 		}
 	}
 	const jk2::jediRank_t rank = Rank( );
