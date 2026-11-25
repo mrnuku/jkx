@@ -186,6 +186,28 @@ inline bool InBrokenParry( saberMoveName_t move ) {
 	return move >= LS_V1_BR && move <= LS_H1_BL;
 }
 
+template<class Draw>
+inline bool BrokenGuardDisarm( saberMoveName_t cut, int power, bool special, saberMoveName_t guard, bool npcAttack,
+							   int defense, Draw draw ) {
+	const bool strike = cut >= LS_A_TL2BR && cut <= LS_A_FLIP_SLASH;
+	// PM_SaberInTransitionAny includes only LS_R_TL2BR from the return family in Outcast SP.
+	const bool transition =
+		( cut >= LS_S_TL2BR && cut <= LS_S_T2B ) || cut == LS_R_TL2BR || ( cut >= LS_T1_BR__R && cut <= LS_T1_BL__L );
+	const bool defending = guard == LS_READY || ( guard >= LS_PARRY_UP && guard <= LS_PARRY_LL );
+	return defending && ( strike || special || ( transition && power > 2 ) ) && defense < 2 && npcAttack &&
+		   draw( 3 ) == 0;
+}
+
+// PM_VelocityForSaberMove returns endQ - startQ. Its earlier scale is overwritten.
+template<class Vector>
+inline Vector CutDisarmVelocity( saberQuadrant_t start, saberQuadrant_t end, const Vector &forward, const Vector &right,
+								 const Vector &up ) {
+	static const int side[]	  = { 1, 2, 1, 0, -1, -2, -1, 0 };
+	static const int height[] = { -1, 0, 1, 2, 1, 0, -1, -2 };
+	return forward * 2.0f + right * float( side[ end ] - side[ start ] ) +
+		   up * float( height[ end ] - height[ start ] );
+}
+
 // PM_PowerLevelForSaberAnim limits the powered interval only for the two flip strikes.
 inline bool SpecialDamageWindow( saberMoveName_t move, int now, int start, int end ) {
 	if ( move == LS_A_FLIP_STAB || move == LS_A_FLIP_SLASH ) {

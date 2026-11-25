@@ -369,6 +369,7 @@ struct heldBlade_t {
 	jkxSaberMoveController *controller;
 	int						style;
 	bool					canGuard;
+	bool					specialAttack;
 	idEntityPtr<idActor> actor;
 	idVec3				 base;
 	idVec3				 tip;
@@ -697,6 +698,7 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	blade.previousBase	  = passBase;
 	blade.previousTip	  = passTip;
 	blade.move			  = current;
+	blade.specialAttack = SpecialAttackClip( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 	blade.due			  = continuous && gameLocal.time - lastPassTime >= 50;
 	blade.power			  = style == 5 ? 2 : idMath::ClampInt( 1, 4, style );
 	if ( current >= LS_A_BACKSTAB && current <= LS_A_FLIP_SLASH ) {
@@ -1121,7 +1123,7 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 				const idVec3 impulse( 0, 0, 350 );
 				bool		 applied;
 				if ( finisher == LOCK_FINISH_DISARM ) {
-					applied = jedi.LoseHeldSaber( impulse );
+					applied = jedi.LoseHeldSaber( impulse, "lock" );
 				} else {
 					const char *clip	 = "BOTH_RIGHTHANDCHOPPEDOFF";
 					const idStr previous = jedi.spawnArgs.GetString( "death_anim" );
@@ -1293,6 +1295,25 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			passes[ i ].blocked = false;
 			continue;
 		}
+		if ( reaction.broken && defender->IsType( jkxJedi::Type ) &&
+			 BrokenGuardDisarm( heldBlades[ i ].move, heldBlades[ i ].power, heldBlades[ i ].specialAttack,
+								heldBlades[ j ].move, !attacker->IsType( idPlayer::Type ),
+								defender->spawnArgs.GetInt( "saber_defense" ), []( int count ) {
+									return gameLocal.random.RandomInt( count );
+								} ) ) {
+			idVec3 eye;
+			idMat3 view;
+			attacker->GetViewPos( eye, view );
+			const saberMoveData_t &cut = saberMoveData[ heldBlades[ i ].move ];
+			const idVec3 velocity = CutDisarmVelocity( cut.startQuad, cut.endQuad, view[ 0 ], -view[ 1 ], view[ 2 ] );
+			const bool	 released = static_cast<jkxJedi *>( defender )->LoseHeldSaber( velocity, "broken-guard" );
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf(
+					"DUEL_BROKEN_GUARD_DISARM t=%d attacker=%s cut=%d defender=%s reaction=%d released=%d\n",
+					gameLocal.time, attacker->GetName( ), int( heldBlades[ i ].move ), defender->GetName( ),
+					int( reaction.move ), int( released ) );
+			}
+		}
 		if ( reaction.attackerRecoil != LS_NONE ) {
 			const bool bound =
 				attacker->IsType( jkxJedi::Type )
@@ -1310,7 +1331,8 @@ void jkxSaberMoveController::ResolveContacts( ) {
 				const int height =
 					reaction.move == LS_K1_T_ ? 2 : ( reaction.move == LS_K1_BR || reaction.move == LS_K1_BL ? -1 : 1 );
 				static_cast<jkxJedi *>( attacker )
-					->LoseHeldSaber( 250.0f * ( 2.0f * view[ 0 ] + side * view[ 1 ] + height * view[ 2 ] ) );
+					->LoseHeldSaber( 250.0f * ( 2.0f * view[ 0 ] + side * view[ 1 ] + height * view[ 2 ] ),
+									 "knockaway" );
 			}
 			if ( d_saberBattleLog.GetBool( ) ) {
 				gameLocal.Printf( "DUEL_KNOCKAWAY t=%d defender=%s move=%d attacker=%s cut=%d recoil=%d bound=%d\n",

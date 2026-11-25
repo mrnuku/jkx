@@ -756,13 +756,20 @@ def check_npc_lightning(trace, rank):
     raise RuntimeError(f"No complete rank-{rank} NPC Lightning sequence observed in {len(starts)} casts")
 
 
-def check_held_disarm(trace):
-    released = re.search(r"^DUEL_HELD_DISARM t=(\d+) actor=reborn ", trace, re.M)
-    if not released or not re.search(
-            rf"^DUEL_KNOCKAWAY t={released[1]} defender=luke .*attacker=reborn .*bound=1$",
-            trace, re.M):
-        raise RuntimeError("Reborn never lost the held saber on a confirmed Luke knockaway")
-    recoil = re.search(rf"^SABER_BIND actor=reborn move=(\d+) clip=BOTH_V1_\S+ "
+def check_held_disarm(trace, cause):
+    if cause == "broken-guard":
+        decision = re.search(r"^DUEL_BROKEN_GUARD_DISARM t=(\d+) attacker=luke .*defender=reborn .*released=1$", trace, re.M)
+        family = "H1"
+    else:
+        decision = next((m for m in re.finditer(r"^DUEL_KNOCKAWAY t=(\d+) defender=luke .*attacker=reborn .*bound=1$", trace, re.M)
+                         if re.search(rf"^DUEL_HELD_DISARM t={m[1]} actor=reborn ", trace, re.M)), None)
+        family = "V1"
+    if not decision:
+        raise RuntimeError(f"Reborn never lost the saber on {cause}")
+    released = re.search(rf"^DUEL_HELD_DISARM t=({decision[1]}) actor=reborn ", trace, re.M)
+    if not released:
+        raise RuntimeError("Missing same-tick physical release")
+    recoil = re.search(rf"^SABER_BIND actor=reborn move=(\d+) clip=BOTH_{family}_\S+ "
                        rf".*start={released[1]} end=(\d+) event=blade_contact$", trace, re.M)
     flight = trace[released.end():]
     if not recoil:
@@ -1098,7 +1105,8 @@ def main():
     parser.add_argument("--actor-landing", action="store_true", help="place Luke just above Tavion and verify his jump off a grounded actor")
     parser.add_argument("--lost-walkway", action="store_true",
                         help="reproduce the two grounded positions from the five-minute walkway timeout after a trade")
-    parser.add_argument("--held-disarm", action="store_true", help="give Luke and Reborn extra health and observe through a real knockaway and recovery")
+    parser.add_argument("--held-disarm", nargs="?", const="knockaway", choices=("knockaway", "broken-guard"),
+                        help="give Luke and Reborn extra health and observe a specific disarm and recovery")
     parser.add_argument("--injured-chase", action="store_true", help="start Tavion at 29 health above Luke on the bridge")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
@@ -1244,6 +1252,8 @@ def main():
         stem += "_lost"
     if args.held_disarm:
         stem += "_disarm"
+        if args.held_disarm == "broken-guard":
+            stem += "_guard"
     if args.injured_chase:
         stem += "_injured"
     if args.second_opponent:
@@ -1289,6 +1299,8 @@ def main():
                        f'spawn luke name luke origin "{x} {y} -10" angle 0', "ai_debugActions *"])
         if args.taunt_approach:
             native[-2] += " taunting 10000 saber_active 0"
+        if args.held_disarm == "broken-guard":
+            native[-2] += " saber_style 3"
         if args.npc_grip:
             native[-2] += " force_push_level 0"
         if args.require_force_during_throw:
@@ -1572,7 +1584,8 @@ void presentAlternateTarget() {
     engine_log.unlink(missing_ok=True)
     observation = None
     if args.held_disarm:
-        observation = (re.compile(r"^DUEL_HELD_DISARM .*actor=reborn "),
+        release = rf"^DUEL_HELD_DISARM .*actor=reborn cause={args.held_disarm} "
+        observation = (re.compile(release),
                        re.compile(r"^DUEL_(?:SABER_CATCH|HILT_RECOVER) .*actor=reborn\b"))
     if args.chase_voice:
         observation = re.compile(rf"^JEDI_PURSUIT_SPEECH .*actor={args.opponent} hunt=0 .*sound=[1-9]")
@@ -1701,7 +1714,7 @@ void presentAlternateTarget() {
         if args.spectator:
             report_attack_playback(native_trace)
             if args.held_disarm:
-                check_held_disarm(native_trace)
+                check_held_disarm(native_trace, args.held_disarm)
             if args.hilt_recovery:
                 drop = re.search(r"^DUEL_HILT_DROP t=(\d+) actor=desann target=luke$", native_trace, re.M)
                 if not drop:
