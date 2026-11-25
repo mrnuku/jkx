@@ -18888,6 +18888,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 	} else {
 		definition += "\"force_push_level\" \"3\"\n\"force_speed_level\" \"3\"\n"
 					  "\"force_saber_throw_level\" \"3\"\n\"force_jump_level\" \"3\"\n";
+		definition += "\"saber_offense\" \"3\"\n\"saber_defense\" \"3\"\n";
 		definition += va( "\"force_pull_level\" \"%d\"\n", tavion ? 2 : 3 );
 	}
 	if ( tavion ) {
