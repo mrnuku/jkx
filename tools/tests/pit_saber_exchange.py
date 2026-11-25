@@ -97,6 +97,24 @@ def report_battle_timeout(trace, opponent):
         print(f"Last pain event: {latest[1]} took {latest[2]} at {latest[0]} ms")
 
 
+def check_force_during_throw(trace):
+    pending = {}
+    for row in trace.splitlines():
+        power = re.match(r"DUEL_FORCE_START t=(\d+) actor=(\S+) power=(\S+)", row)
+        catch = re.match(r"DUEL_SABER_CATCH t=(\d+) actor=(\S+)", row)
+        if power and power[3] == "force_saber_throw_level":
+            pending[power[2]] = [power[1]]
+        elif power and power[2] in pending:
+            pending[power[2]].append(f"{power[3]} at {power[1]} ms")
+        elif catch:
+            actions = pending.pop(catch[2], [])
+            if len(actions) > 1:
+                print(f"{catch[2]} threw at {actions[0]} ms, used {actions[1]}, caught at {catch[1]} ms")
+                break
+    else:
+        raise RuntimeError("No fighter caught its saber after starting another Force action in flight")
+
+
 def report_jedi_decisions(trace, opponent="tavion"):
     """Separate AI requests, moves that started, and safety vetoes in the staged game."""
     catches = re.findall(r"^DUEL_SABER_CATCH t=(\d+) actor=(\S+)", trace, re.M)
@@ -809,6 +827,8 @@ def main():
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
+    parser.add_argument("--require-force-during-throw", action="store_true",
+                        help="require one fighter to throw, start another Force action, then catch the same saber")
     parser.add_argument("--walkway-edge", action="store_true", help="start Tavion on the walkway lip and require re-engagement after a trade")
     parser.add_argument("--separate-after-trade", action="store_true",
                         help="controlled walkway test: place the wounded fighters across the ledge once")
@@ -855,7 +875,7 @@ def main():
         parser.error("--npc-lightning requires --native-only --opponent desann --battle ranged")
     if args.wall_lane and not (args.native_only and args.battle == "walkway"):
         parser.error("--wall-lane requires --native-only --battle walkway")
-    if (args.require_rear or args.require_lunge or args.require_catch) and not (args.native_only and args.battle):
+    if (args.require_rear or args.require_lunge or args.require_catch or args.require_force_during_throw) and not (args.native_only and args.battle):
         parser.error("saber movement checks require --native-only --battle")
     if args.second_opponent and not (args.native_only and args.battle and args.opponent == "tavion"):
         parser.error("--second-opponent requires a native Tavion battle")
@@ -917,6 +937,8 @@ def main():
         stem += "_injured"
     if args.second_opponent:
         stem += "_second"
+    if args.require_force_during_throw:
+        stem += "_grip_counter"
     label = f"pit-saber-{stem}"
     if args.npc_lightning:
         label += f"_lightning{args.npc_lightning}"
@@ -942,6 +964,10 @@ def main():
                        f'spawn luke name luke origin "{x} {y} -10" angle 0', "ai_debugActions *"])
         if args.npc_grip:
             native[-2] += " force_push_level 0"
+        if args.require_force_during_throw:
+            # Retail ranked Jedi repel rank-one Grip with Push even while guiding their saber.
+            native.extend([f'spawn target_setkeyval name grant_grip target {args.opponent} keyval "force_grip_level;1"',
+                           "wait 2", "trigger grant_grip", "wait 2"])
         if args.injured_chase:
             native.append('script "$tavion.setHealth(29);"')
         if args.lost_walkway:
@@ -1212,6 +1238,8 @@ def main():
         if args.spectator:
             report_attack_playback(native_trace)
             report_jedi_decisions(native_trace, args.opponent)
+            if args.require_force_during_throw:
+                check_force_during_throw(native_trace)
             if args.require_catch and not re.search(rf"^DUEL_SABER_CATCH t=\d+ actor=(?:luke|{args.opponent})$",
                                                     native_trace, re.M):
                 raise RuntimeError("No NPC saber catch observed in this battle")
