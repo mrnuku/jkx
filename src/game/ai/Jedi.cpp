@@ -313,6 +313,9 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		saberMoves.Reset( );
 		phaseStart = gameLocal.time;
 		phaseEnd   = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
+		if ( requested == JUMP_CHASE ) {
+			nextAttack = phaseEnd;
+		}
 	}
 	if ( !mobile && ( CombatPhase( ) == WINDUP || CombatPhase( ) == STRIKE || CombatPhase( ) == FORCE_CAST ) ) {
 		FaceEnemy( );
@@ -1993,9 +1996,12 @@ void jkxJedi::UpdatePhase( jk2::jediAttack_t request ) {
 			return;
 		}
 	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_RECOVERY_END t=%d actor=%s move=%d end=%d request=%d\n", gameLocal.time, GetName( ),
+						  int( saberMoves.Current( ) ), saberMoves.EndTime( ), int( request ) );
+	}
 	tactic = READY;
 	saberMoves.Reset( );
-	nextAttack = gameLocal.time + 150;
 }
 
 bool jkxJedi::ForceTrace( const idActor &target, float range ) const {
