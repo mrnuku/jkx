@@ -37,6 +37,7 @@ def main():
     ambush.add_argument("--follow-bolt", action="store_true")
     ambush.add_argument("--follow-npc-bolt", action="store_true")
     ambush.add_argument("--follow-impact", action="store_true")
+    ambush.add_argument("--follow-charge", choices=("tripmine-sound", "tripmine-sight", "detpack-sound", "detpack-sight"))
     ambush.add_argument("--follow-alert-save", action="store_true")
     ambush.add_argument("--follow-player-hit", action="store_true")
     ambush.add_argument("--follow-player-hurt", action="store_true")
@@ -44,6 +45,7 @@ def main():
     ambush.add_argument("--follow-player-shield", action="store_true")
     ambush.add_argument("--follow-player-outgoing", action="store_true")
     args = parser.parse_args()
+    charge, _, sense = (args.follow_charge or "").partition("-")
     victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget or args.gloat_save
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -154,7 +156,7 @@ def main():
             "testMission call enableFollowerAlerts", "waitMsec 120", "testMission call reportAlertFollower",
             "waitMsec 100", "loadGame jedi_alert_fixture", "waitMsec 400", "testMission call enableFollowerAlerts",
             "waitMsec 150", "testMission call reportAlertFollower", "waitMsec 100"]
-    if args.follow_bolt or args.follow_impact or args.follow_npc_bolt:
+    if args.follow_bolt or args.follow_impact or args.follow_npc_bolt or charge:
         fire = ["openq4_testInput 80 attack"]
         if args.follow_npc_bolt:
             fire = ["testMission call fireTrooperBolt"]
@@ -162,9 +164,9 @@ def main():
             fire = ['spawn target_null name floor_aim origin "820 -1220 -40"',
                     "openq4_testInput 200 aim floor_aim", "waitMsec 150", "openq4_testInput 80 aim floor_aim attack"]
         commands = ["g_skill 1", "g_debugWeapon 1", "devmap jk2/pit", "waitMsec 500", "god", "give all",
-                    "testWeaponScope weapon_e11", "waitMsec 1000", "testMission call setupBoltFollower",
+                    f"testWeaponScope weapon_{charge or 'e11'}", "waitMsec 1000", "testMission call setupBoltFollower",
                     "waitMsec 300", "ai_debugActions listener", "testMission call reportAlertFollower",
-                    "waitMsec 100", *fire, "waitMsec 500",
+                    "waitMsec 100", *fire, "waitMsec 1000" if charge else "waitMsec 500",
                     "testMission call reportAlertFollower", "waitMsec 100"]
     if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
@@ -402,18 +404,18 @@ void setupAlertFollower() {
 }
 void setupBoltFollower() {
     $tavion.remove();
-    $player1.setOrigin('580 -1220 -31');
+    $player1.setOrigin(''' + ("'685 -1220 -31'" if charge == "tripmine" else "'610 -1220 -31'" if charge else "'580 -1220 -31'") + ''');
     $player1.setViewAngles('0 0 0');
     sys.setSpawnArg("name", "alert_guide");
     sys.setSpawnArg("cinematic", "1");
-    sys.setSpawnArg("origin", "820 -1100 -31");
+    sys.setSpawnArg("origin", "820 ''' + ("-1180" if charge else "-1100") + ''' -31");
     sys.spawn("''' + ("luke" if args.follow_npc_bolt else "reborn") + '''");
     sys.setSpawnArg("name", "listener");
     sys.setSpawnArg("leader", "alert_guide");
     sys.setSpawnArg("origin", "820 -1140 -31");
     sys.setSpawnArg("angle", "270");
-    sys.setSpawnArg("earRange", "''' + ("180" if args.follow_impact else "1") + '''");
-    sys.setSpawnArg("visRange", "''' + ("1" if args.follow_impact else "160") + '''");
+    sys.setSpawnArg("earRange", "''' + ("180" if args.follow_impact or sense == "sound" else "1") + '''");
+    sys.setSpawnArg("visRange", "''' + ("1" if args.follow_impact or sense == "sound" else "125" if charge else "160") + '''");
     sys.spawn("''' + ("luke" if args.follow_npc_bolt else "reborn") + '''");
     ''' + ('''$player1.setOrigin('600 -1390 -31');
     sys.setSpawnArg("name", "shooter");
@@ -552,6 +554,16 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if charge:
+        radius = {"tripmine-sight": 400, "tripmine-sound": 100, "detpack-sight": 256, "detpack-sound": 128}[args.follow_charge]
+        alert = re.search(rf"^JEDI_FOLLOW_ALERT actor=listener id=(\d+) sense={sense} radius={radius}\.0 position=(.+)$", log, re.M)
+        stuck = re.search(r"^JKX_DEPLOY_STUCK .*origin=\(([^)]+)\)", log, re.M)
+        rows = re.findall(r"^FOLLOW_ALERT acquired=([01]) id=(\d*)", log, re.M)
+        if (not alert or not stuck or rows != [("0", ""), ("1", alert[1])] or
+                math.dist(tuple(map(float, alert[2].split())), tuple(map(float, stuck[1].split()))) > 6):
+            raise RuntimeError(f"Unexpected {charge} {sense} alert: {rows}, {stuck}, {alert}")
+        print(stuck[0], alert[0])
+        return
     if args.ambush_danger:
         rows = re.findall(r"^AMBUSH_DANGER waiting=(\d*) player=([01]) delay=(\d*) hp=(\d+)", log, re.M)
         danger = re.search(r"^JEDI_AMBUSH_DANGER t=(\d+) actor=test_ambush owner=player1 event=(\d+) age=(\d+)", log, re.M)
