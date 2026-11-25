@@ -51,7 +51,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--lock-only", choices=("tavion", "reborn"), help="compare the complete original and restored contest independently of subsequent body contacts")
+    parser.add_argument("--rng-offset", type=int, default=0, help="advance the game RNG before the controlled lock")
+    parser.add_argument("--expect-finisher", choices=("hand", "disarm"))
     args = parser.parse_args()
+    if args.rng_offset < 0 or ((args.rng_offset or args.expect_finisher) and not args.lock_only):
+        parser.error("Finisher checks and nonnegative RNG offsets require --lock-only")
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
@@ -88,6 +92,14 @@ def main():
         end = commands.index("echo RESUME_PAIR") + 2
         commands = tuple(line if line == "remove tavion" else line.replace("tavion", args.lock_only)
                          for line in commands[:end]) + ("wait 1000", "echo PAIR_DONE")
+        if args.expect_finisher:
+            spawn_done = commands.index("wait 15")
+            reload_done = commands.index("loadGame saber_pair_fixture") + 1
+            commands = (commands[:spawn_done] + ("ai_debugActions *",) + commands[spawn_done:reload_done]
+                        + ("ai_debugActions *",) + commands[reload_done:])
+        if args.rng_offset:
+            start = commands.index("wait 15") + 1
+            commands = commands[:start] + ("testMission call advanceLockRandom",) + commands[start:]
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -97,6 +109,9 @@ def main():
     with script.open("x", encoding="ascii") as stream:
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
+        if args.rng_offset:
+            stream.write(f"void advanceLockRandom() {{ float i; for (i = 0; i < {args.rng_offset}; i++) "
+                         "{ sys.random(1); } }\n")
     try:
         with nullcontext() if args.lock_only else schedule_contact(cfg, log):
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
@@ -123,6 +138,22 @@ def main():
         ticks = re.compile(r"^SABER_LOCK_TICK .+$", re.M)
         end = re.compile(r"^SABER_UNLOCK ", re.M)
         assert ticks.findall(end.split(continued, 1)[0]) == ticks.findall(end.split(after, 1)[0])
+        if args.expect_finisher:
+            finish = re.compile(r"^SABER_LOCK_FINISH .+$", re.M)
+            events = finish.findall(continued)
+            assert len(events) == 1 and events == finish.findall(after), (events, finish.findall(after))
+            assert f"outcome={args.expect_finisher} applied=1 " in events[0], events
+            if args.expect_finisher == "hand":
+                assert int(re.search(r" hp=(-?\d+)", events[0])[1]) <= 0, events
+                assert "clip=BOTH_RIGHTHANDCHOPPEDOFF" in events[0], events
+            else:
+                loser = re.search(r" loser=(\w+)", events[0])[1]
+                tick = re.search(r" t=(\d+)", events[0])[1]
+                launch = re.compile(rf"^DUEL_HELD_DISARM t={tick} actor={loser} .*velocity=(.+)$", re.M)
+                for trace in (continued, after):
+                    velocities = launch.findall(trace)
+                    assert len(velocities) == 1 and list(map(float, velocities[0].split())) == [0, 0, 350], velocities
+            print(events[0])
         print("Every paired frame and the winning tap matched across restore.")
         return
     assert "NO_SUSTAINED_CONTACT" not in after, "Uninterrupted fight supplied no same-swing pair for the mid-contact reload"
