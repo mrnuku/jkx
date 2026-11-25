@@ -33,6 +33,7 @@ def main():
     ambush.add_argument("--follow-enemy", action="store_true")
     ambush.add_argument("--follow-sight", action="store_true")
     ambush.add_argument("--follow-alert", action="store_true")
+    ambush.add_argument("--follow-alert-save", action="store_true")
     ambush.add_argument("--follow-player-hit", action="store_true")
     ambush.add_argument("--follow-player-hurt", action="store_true")
     ambush.add_argument("--follow-player-priority", action="store_true")
@@ -127,13 +128,22 @@ def main():
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupLeaderDefaults", "waitMsec 300",
                     "testMission call reportLeaderDefaults", "waitMsec 100"]
-    if args.follow_alert:
+    if args.follow_alert or args.follow_alert_save:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 500", "god", "give all",
                     "testWeaponScope weapon_e11", "waitMsec 1000", "testMission call setupAlertFollower",
                     "waitMsec 300", "ai_debugActions listener", "testMission call reportAlertFollower", "waitMsec 100",
                     "openq4_testInput 100 attack", "waitMsec 500", "testMission call enableFollowerAlerts",
                     "waitMsec 300", "testMission call reportAlertFollower", "waitMsec 100",
                     "openq4_testInput 100 attack", "waitMsec 500", "testMission call reportAlertFollower", "waitMsec 100"]
+    if args.follow_alert_save:
+        shot = commands.index("openq4_testInput 100 attack")
+        commands = commands[:shot] + [
+            "openq4_testInput 50 attack", "waitMsec 80", "saveGame jedi_alert_fixture", "waitMsec 450",
+            "testMission call enableFollowerAlerts", "waitMsec 100", "testMission call reportAlertFollower",
+            "waitMsec 100", "loadGame jedi_alert_fixture", "waitMsec 16", "ai_debugActions listener",
+            "testMission call enableFollowerAlerts", "waitMsec 120", "testMission call reportAlertFollower",
+            "waitMsec 100", "loadGame jedi_alert_fixture", "waitMsec 400", "testMission call enableFollowerAlerts",
+            "waitMsec 150", "testMission call reportAlertFollower", "waitMsec 100"]
     if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupFollower", "waitMsec 900", "ai_debugActions follower",
@@ -476,6 +486,13 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.follow_alert_save:
+        rows = re.findall(r"^FOLLOW_ALERT acquired=([01]) id=(\d*)", log, re.M)
+        shots = re.findall(r"^WEAPON_CUE actor=player1 weapon=weapon_e11", log, re.M)
+        if rows != [("0", ""), ("0", ""), ("1", "0"), ("0", "")] or len(shots) != 1:
+            raise RuntimeError(f"Unexpected restored muzzle alert: {rows}, {len(shots)} shots")
+        print(rows, "one E-11 shot across both reloads")
+        return
     if args.follow_alert:
         rows = re.findall(r"^FOLLOW_ALERT acquired=([01]) id=(\d*) delay=(\d*)", log, re.M)
         decision = re.search(r"^JEDI_FOLLOW_ENEMY t=(\d+) actor=listener opponent=player1 source=alert until=(\d+)", log, re.M)
