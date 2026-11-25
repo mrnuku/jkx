@@ -2691,9 +2691,8 @@ void jkxJedi::Think( ) {
 	UpdateWallRun( );
 	const bool	 wasGrounded	= physicsObj.OnGround( );
 	const int	 gripRecovery	= spawnArgs.GetInt( "gripRecoveryUntil" );
-	const bool	 recoveringChoke =
-		DebugActions( ) && gripRecovery > 0 && gameLocal.time >= gripRecovery &&
-		idStr::Icmpn( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0;
+	const bool	 recoveringChoke = DebugActions( ) && gripRecovery > 0 && gameLocal.time >= gripRecovery &&
+								   spawnArgs.FindKey( "gripTorsoUntil" ) != NULL;
 	const float	 previousZSpeed = physicsObj.GetLinearVelocity( ).z;
 	const bool	 slowFall = spawnArgs.GetBool( "slowMoFall" );
 	const idVec3 gravity  = physicsObj.GetGravity( );
@@ -2803,11 +2802,12 @@ void jkxJedi::Think( ) {
 	if ( gripped ) {
 		if ( DebugActions( ) ) {
 			const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-			gameLocal.Printf(
-				"DUEL_GRIPPED_POSE t=%d actor=%s torso=%s start=%d frame=%d legs=%s legFrame=%d recover=%d blade=%d\n",
-				gameLocal.time, GetName( ), torso->AnimFullName( ), torso->GetStartTime( ),
-				torso->GetFrameNumber( gameLocal.time ), legs->AnimFullName( ), legs->GetFrameNumber( gameLocal.time ),
-				spawnArgs.GetInt( "gripRecoveryUntil" ), int( bladeActive ) );
+			gameLocal.Printf( "DUEL_GRIPPED_POSE t=%d actor=%s torso=%s start=%d frame=%d legs=%s legFrame=%d "
+							  "recover=%d blade=%d torsoDue=%d\n",
+							  gameLocal.time, GetName( ), torso->AnimFullName( ), torso->GetStartTime( ),
+							  torso->GetFrameNumber( gameLocal.time ), legs->AnimFullName( ),
+							  legs->GetFrameNumber( gameLocal.time ), spawnArgs.GetInt( "gripRecoveryUntil" ),
+							  int( bladeActive ), spawnArgs.GetInt( "gripTorsoUntil" ) );
 		}
 		UpdateBlade( );
 		return;

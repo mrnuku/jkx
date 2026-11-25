@@ -1653,3 +1653,7 @@ On the staged rear-attack build, ordinary walkway trial three showed all three v
 ### Grounded lunge travel and rear target selection
 
 On the staged three-actor walkway trial, Luke's forward command was active at 527 and 511 ms remaining and cleared at 495 ms. His grounded origin advanced 1.7 units by that tick and another 3.2 units while decelerating. Horizontal speed fell from 57.6 units per second to zero by 399 ms remaining. All 21 AI clip requests had recorded controller outcomes, and the fight ended with Tavion's death. The new native policy fixtures cover positional lunges and rear-target trace range and selection. No secondary rear-target attack started in this run. Its runtime selection remains open.
+
+### Force Grip release channels
+
+Outcast WP_ForcePowerStop clears the choke timer on the legs immediately, limits the torso timer to the shorter of its remaining clip and the recovery interval, and sets the NPC behavior deadline independently. The staged Desann–Luke ranged Pit fixture checked a rank-two cast (187 held samples) and rank-three casts (561 held samples). On the rank-three release at 6992 ms, Luke's legs had returned to idle on the next simulation sample at 7008. His torso still played BOTH_CHOKE3 at 7440 and returned to idle at 7456, the first tick after its 7450 deadline. The AI recovery deadline for that release was 7592. The fixture checks the actual channels against their release deadlines and the held frames against each other. Grip facing is a separate decision.

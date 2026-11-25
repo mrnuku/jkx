@@ -321,6 +321,11 @@ def check_npc_grip(trace, rank):
         if any(clip.startswith("BOTH_CHOKE") for clip in resumed.groups()[2:]):
             raise RuntimeError(f"Luke retained a choke pose after recovery: {resumed[0]}")
         release_tick = int(resumed[2]) - 200 * rank
+        recovery = [(int(t), torso, legs, int(due)) for t, torso, legs, due in re.findall(
+            rf"^DUEL_GRIPPED_POSE t=(\d+) actor=luke torso=(\w+) .*?legs=(\w+) .*?recover={resumed[2]} blade=0 torsoDue=(\d+)", trace, re.M)]
+        if not recovery or any(legs.startswith("BOTH_CHOKE") or not release_tick <= due <= int(resumed[2])
+                               or (t < due) != torso.startswith("BOTH_CHOKE") for t, torso, legs, due in recovery):
+            raise RuntimeError(f"Released Grip pose disagrees with the per-channel deadlines: {recovery[:3]}")
         cast_start = max(t for t in starts if t < release_tick)
         if not any(cast_start < int(p[0]) <= release_tick for p in held):
             raise RuntimeError("Recovery sample did not follow a sampled choke on the same cast")
