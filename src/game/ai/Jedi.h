@@ -122,6 +122,8 @@ private:
 	jkx::saberMoveName_t AttackForEnemyPosition( bool positional );
 	jkx::saberMoveName_t AttackFromQuad( jkx::saberQuadrant_t from );
 	bool TryFootwork( idEntity &target, bool chosePower );
+	int RequestStrafe( idEntity &target, int forward, bool walking );
+	void ApplyStrafe( idEntity &target, int forward, int right );
 	bool PushGripCaster( idActor &caster );
 	bool StrafeDestination( int forward, int right, idVec3 &destination );
 	bool CanCounter( jkx::saberMoveName_t move ) const;
@@ -155,4 +157,5 @@ private:
 	int							  phaseEnd		   = 0;
 	int							  nextAttack	   = 0;
 	bool						  counter		   = false;
+	int							  traceTakeoffTime = -1;
 };

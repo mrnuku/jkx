@@ -379,6 +379,20 @@ static bool CheckFlipTargets( ) {
 		   !jk2::JediFlipTarget( 2, jk2::RANK_LT, 3, 45, 0.3f );
 }
 
+static bool CheckLateralCommands( ) {
+	IdleDraws draws	 = { { 1250, 0, 0 }, { 1251, 1001, 1251 }, 0, true };
+	int		  left	 = 0;
+	int		  right	 = 0;
+	int		  center = 0;
+	return jk2::JediLateralCommand( draws, 100, -127, left, right, center ) == -127 && left == 1600 &&
+		   jk2::JediLateralCommand( draws, 110, 0, left, right, center ) == -127 &&
+		   jk2::JediLateralCommand( draws, 120, 127, left, right, center ) == 0 && !left && center == 1120 &&
+		   jk2::JediLateralCommand( draws, 1119, 127, left, right, center ) == 0 &&
+		   jk2::JediLateralCommand( draws, 1120, 127, left, right, center ) == 127 && right == 1370 &&
+		   jk2::JediLateralCommand( draws, 1369, 0, left, right, center ) == 127 &&
+		   jk2::JediLateralCommand( draws, 1370, 0, left, right, center ) == 0 && draws.valid && draws.count == 3;
+}
+
 static bool CheckRangedForce( ) {
 	// Outcast irand from seed zero. An accepted hand-power roll and a failed
 	// Pull roll must still allow the following Lightning coin flip to succeed.
@@ -518,9 +532,9 @@ int main( ) {
 	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
 							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
 							   CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) &&
-							   CheckLateralFlips( ) && CheckButterfly( ) && CheckChannelStart( ) && CheckJumpGuard( ) &&
-							   CheckWalkButton( ) && CheckGripTicks( ) && CheckJumpClips( ) && CheckJumpFloor( ) &&
-							   CheckWallFlip( ) && CheckStrongJump( );
+							   CheckLateralCommands( ) && CheckLateralFlips( ) && CheckButterfly( ) &&
+							   CheckChannelStart( ) && CheckJumpGuard( ) && CheckWalkButton( ) && CheckGripTicks( ) &&
+							   CheckJumpClips( ) && CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
