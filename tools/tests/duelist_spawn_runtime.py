@@ -26,6 +26,8 @@ def main():
     ambush.add_argument("--gloat-third-party", action="store_true")
     ambush.add_argument("--gloat-retarget", action="store_true")
     ambush.add_argument("--gloat-save", action="store_true")
+    ambush.add_argument("--follow-ledge", action="store_true")
+    ambush.add_argument("--follow-no-acrobatics", action="store_true")
     args = parser.parse_args()
     victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget or args.gloat_save
     root = Path(__file__).resolve().parents[2]
@@ -82,6 +84,11 @@ def main():
                     "testMission call hurtShadow", "waitMsec 100", "testMission call reportCloak",
                     "waitMsec 1400", "testMission call reportCloak", "testMission call killShadow",
                     "waitMsec 100", "testMission call reportCloak", "waitMsec 100"]
+    if args.follow_ledge or args.follow_no_acrobatics:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
+                    "testMission call setupFollower", "waitMsec 900", "ai_debugActions follower",
+                    "testMission call reportFollower", "testMission call startFollowing", "waitMsec 6000",
+                    "testMission call reportFollower", "waitMsec 100"]
     if victory_case:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupVictory", "waitMsec 300", "ai_debugActions victor",
@@ -202,6 +209,22 @@ void reportShadows() {
     reportShadow($shadow_one);
     reportShadow($shadow_two);
 }
+void setupFollower() {
+    vector stand = '648 -1180 -31';
+    $tavion.remove();
+    $player1.setOrigin(stand);
+    sys.setSpawnArg("name", "follower");
+    sys.setSpawnArg("origin", "712 -1072 -111");
+    sys.setSpawnArg("angle", "0");
+    sys.setSpawnArg("no_acrobatics", "''' + ('1' if args.follow_no_acrobatics else '0') + '''");
+    sys.spawn("luke");
+}
+void startFollowing() {
+    $follower.setLeader($player1);
+}
+void reportFollower() {
+    sys.println("FOLLOW_SAMPLE actor=" + $follower.getOrigin() + " leader=" + $player1.getOrigin() + " enemy=" + ($follower.getEnemy() != $null_entity));
+}
 void setupVictory() {
     $tavion.remove();
     sys.setSpawnArg("name", "victor");
@@ -261,6 +284,21 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.follow_ledge or args.follow_no_acrobatics:
+        rows = re.findall(r"^FOLLOW_SAMPLE actor=(.*?) leader=(.*?) enemy=([01])", log, re.M)
+        if len(rows) != 2 or any(row[2] != "0" for row in rows):
+            raise RuntimeError(f"Invalid follow samples: {rows}")
+        start, end = (float(row[0].split()[2]) for row in rows)
+        leader_z = float(rows[1][1].split()[2])
+        jumped = "JEDI_FOLLOW_JUMP" in log
+        if abs(leader_z - start - 80) > 1 or jumped != args.follow_ledge:
+            raise RuntimeError(f"Unexpected follow decision: {rows}, jump={jumped}")
+        grounded = re.findall(r"^DUEL_STATE .*actor=follower .*grounded=1 z=(-?[\d.]+)", log, re.M)
+        if args.follow_ledge and (abs(end - leader_z) > 1 or
+                                 not any(abs(float(z) - leader_z) <= 1 for z in grounded)):
+            raise RuntimeError(f"Follower failed to land at leader elevation: {rows}")
+        print(rows)
+        return
     if victory_case:
         rows = re.findall(r"^VICTORY_RESULT hp=(-?\d+) target=(\d*) blade=(\d+) until=(\d*)", log, re.M)
         decisions = re.findall(r"^JEDI_GLOAT t=(\d+) actor=victor victim=victim aggression=(\d+) until=(\d+) goal=(\S+)", log, re.M)

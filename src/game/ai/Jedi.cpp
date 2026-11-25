@@ -162,6 +162,9 @@ static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const tra
 void jkxJedi::Spawn( ) {
 	// Outcast starts NPCs with SCF_LOOK_FOR_ENEMIES; scripts may clear it later.
 	combat.fl.aware = true;
+	if ( !spawnArgs.FindKey( "follow_distance" ) ) {
+		spawnArgs.SetFloat( "follow_distance", 96.0f );
+	}
 	AdjustSaberStyle( IsShadowtrooper( ) ? 1 + JediRandomInt( 3 ) : 1 );
 	move.fl.allowDirectional = true;
 	idDict args;
@@ -2994,14 +2997,48 @@ bool jkxJedi::FaceChaseGoal( const idActor &opponent ) {
 	return facing;
 }
 
+void jkxJedi::FollowLeaderJump( idActor &guide ) {
+	const int now = gameLocal.time;
+	const int due = spawnArgs.GetInt( "nextFollowThink" );
+	if ( now < due || guide.health <= 0 || cinematic || aifl.scripted || CombatPhase( ) != READY ) {
+		return;
+	}
+	const int interval = BehaviorInterval( );
+	spawnArgs.SetInt( "nextFollowThink", ( now - due < interval ? due : now ) + interval );
+	const idVec3 start	  = GetPhysics( )->GetOrigin( );
+	const idVec3 goal	  = guide.GetPhysics( )->GetOrigin( );
+	const float	 distance = ( goal - start ).Length( );
+	if ( distance < spawnArgs.GetFloat( "follow_distance", "96" ) * 0.83f ) {
+		return;
+	}
+	idBounds hull = GetPhysics( )->GetBounds( );
+	hull[ 0 ].z += 18.0f;
+	trace_t trace;
+	gameLocal.TraceBounds( this, trace, start, goal, hull, MASK_MONSTERSOLID & ~CONTENTS_BODY, this );
+	if ( trace.fraction >= 1.0f ) {
+		return;
+	}
+	if ( idMath::Fabs( goal.z - start.z ) <= 48.0f ) {
+		const float radius	= Max( hull[ 1 ].x, hull[ 1 ].y );
+		idEntity   *blocker = gameLocal.GetTraceEntity( trace );
+		if ( distance * ( 1.0f - trace.fraction ) <= radius ||
+			 ( blocker && blocker->IsType( idDoor::Type ) && !static_cast<idDoor *>( blocker )->IsLocked( ) &&
+			   ( trace.endpos - start ).LengthSqr( ) >= Square( 16.0f ) ) ) {
+			return;
+		}
+	}
+	if ( CanSee( &guide, false ) && FaceChaseGoal( guide ) && TryJumpChase( goal, &guide ) && DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_FOLLOW_JUMP t=%d actor=%s leader=%s rise=%.1f\n", now, GetName( ), guide.GetName( ),
+						  goal.z - start.z );
+	}
+}
+
 bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
-	idEntity *target = GetEnemy( );
 	const phase_t phase		= CombatPhase( );
 	const bool	  mobileCut = ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ) &&
 							  !saberMoves.FullBody( saberMoves.Current( ), attackStyle );
 	const bool wallRunning = spawnArgs.GetInt( "wallRunSide" ) != 0;
-	if ( ( phase != READY && !mobileCut && !wallRunning ) || aifl.scripted || target == NULL || target->health <= 0 ||
-		 target->fl.notarget || spawnArgs.GetBool( "no_enemy_chase" ) || spawnArgs.GetBool( "no_acrobatics" ) ||
+	if ( ( phase != READY && !mobileCut && !wallRunning ) || aifl.scripted || spawnArgs.GetBool( "no_acrobatics" ) ||
 		 gameLocal.time < spawnArgs.GetInt( "jumpChaseDebounce" ) ||
 		 ( !wallRunning && !GetPhysics( )->HasGroundContacts( ) ) ||
 		 ( goalEntity && !goalEntity->GetPhysics( )->HasGroundContacts( ) ) ) {
@@ -3051,11 +3088,11 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	if ( mobileCut || wallRunning ) {
 		return false;
 	}
-	const idBounds &bounds = target->GetPhysics( )->GetBounds( );
+	const idBounds &bounds = goalEntity ? goalEntity->GetPhysics( )->GetBounds( ) : physics->GetBounds( );
 	idVec3			landing;
 	const bool		supported = jk2::JediChaseLanding(
-		JediRandomInt, goalEntity != NULL, bounds[ 0 ].x, bounds[ 1 ].x, bounds[ 0 ].y, bounds[ 1 ].y,
-		[ & ]( float x, float y ) {
+		JediRandomInt, goalEntity && goalEntity == GetEnemy( ), bounds[ 0 ].x, bounds[ 1 ].x, bounds[ 0 ].y,
+		bounds[ 1 ].y, [ & ]( float x, float y ) {
 			landing = goal + idVec3( x, y, 0.0f );
 			trace_t floor;
 			gameLocal.TraceBounds( this, floor, landing + idVec3( 0, 0, CM_CLIP_EPSILON ),
@@ -3673,6 +3710,9 @@ void jkxJedi::Think( ) {
 		}
 		UpdateBlade( );
 		return;
+	}
+	if ( !enemy && leader && !gloating ) {
+		FollowLeaderJump( *leader.GetEntity( ) );
 	}
 	jk2::jediAttack_t request  = jk2::jediAttack_t::HOLD;
 	const bool		  thinking = active && !aifl.scripted;

@@ -154,6 +154,7 @@ private:
 	bool JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase = true,
 							const idEntity *landingTarget = NULL );
 	bool FaceChaseGoal( const idActor &opponent );
+	void FollowLeaderJump( idActor &guide );
 	bool TryJumpChase( const idVec3 &goal, idEntity *goalEntity );
 	jk2::jediAttack_t CombatDecisions( idEntity &opponent );
 	void UpdatePhase( jk2::jediAttack_t request );
