@@ -726,9 +726,16 @@ int main( ) {
 	const bool dodgePassed	  = !jk2::JediCanDodge( jk2::RANK_CIVILIAN ) && jk2::JediCanDodge( jk2::RANK_CREWMAN ) &&
 								!jk2::JediCanDodge( jk2::RANK_ENSIGN ) && jk2::JediCanDodge( jk2::RANK_LT_JG );
 	const bool distancePassed =
-		jk2::JediThrowDirection( 100, 99.0f ) == 0 && jk2::JediThrowDirection( 101, 99.0f ) == 1 &&
-		jk2::JediThrowDirection( 256, 256.0f ) == 0 && jk2::JediThrowDirection( 256, 256.5f ) == -1 &&
-		jk2::JediDirection( 64, 9, true, false, true, true ) == 0 &&
+		jk2::SaberFlightSpeed( 3, true, 1, false, 0 ) == 500 && jk2::SaberFlightSpeed( 3, false, 199, false, 0 ) == 2 &&
+		jk2::SaberFlightSpeed( 3, false, 200, false, 0 ) == 500 &&
+		jk2::SaberFlightSpeed( 3, false, 16, true, 16 ) == 62 &&
+		jk2::SaberFlightSpeed( 3, false, 17, true, 16 ) == 120 &&
+		jk2::SaberFlightSpeed( 2, false, 24, false, 0 ) == 78 &&
+		jk2::SaberFlightSpeed( 2, false, 25, false, 0 ) == 120 &&
+		jk2::SaberFlightSpeed( 2, false, 49, false, 0 ) == 128 &&
+		jk2::SaberFlightSpeed( 2, false, 50, false, 0 ) == 500 && jk2::JediThrowDirection( 100, 99.0f ) == 0 &&
+		jk2::JediThrowDirection( 101, 99.0f ) == 1 && jk2::JediThrowDirection( 256, 256.0f ) == 0 &&
+		jk2::JediThrowDirection( 256, 256.5f ) == -1 && jk2::JediDirection( 64, 9, true, false, true, true ) == 0 &&
 		jk2::JediDirection( 63, 9, true, false, true, true ) == -1 &&
 		jk2::JediDirection( 50, 3, false, false, true, true ) == -1 &&
 		jk2::JediDirection( 65, 6, false, false, true, false ) == 0 &&

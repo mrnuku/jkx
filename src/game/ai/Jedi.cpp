@@ -2940,7 +2940,9 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetFloat( "npc_force_speed_scale", 1.0f + 0.25f * rank );
 	} else if ( power == FORCE_SABER_THROW ) {
 		spawnArgs.SetVector( "npc_saber_position", saberStart );
-		spawnArgs.SetVector( "npc_saber_aim", target.GetPhysics( )->GetAbsBounds( ).GetCenter( ) );
+		const idVec3 launchGoal = target.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		spawnArgs.SetVector( "npc_saber_aim", launchGoal );
+		spawnArgs.SetFloat( "saberLaunchDistance", ( launchGoal - saberStart ).Length( ) );
 		spawnArgs.SetBool( "npc_saber_return", false );
 		saberThrowStart = now;
 		spawnArgs.SetFloat( "saberEntityDist", rank == 1 ? 256.0f : 400.0f );
@@ -3298,7 +3300,8 @@ void jkxJedi::UpdateThrownSaber( ) {
 	const bool	 returning	 = spawnArgs.GetBool( "npc_saber_return" );
 	idVec3		 destination = returning ? handPoint : spawnArgs.GetVector( "npc_saber_aim" );
 	idActor		*homing		 = NULL;
-	if ( !returning && spawnArgs.GetInt( "force_saber_throw_level" ) == 3 ) {
+	const int	 rank		 = spawnArgs.GetInt( "force_saber_throw_level" );
+	if ( !returning && rank == 3 ) {
 		homing = ThrownSaberEnemy( *this, handPoint, position, DebugActions( ) );
 		if ( homing != NULL ) {
 			const idVec3 origin	 = OutcastActorOrigin( *homing );
@@ -3324,7 +3327,11 @@ void jkxJedi::UpdateThrownSaber( ) {
 	}
 	idVec3		 travel		 = destination - position;
 	const float	 distance	 = travel.Normalize( );
-	const float	 stride		 = ( returning ? 950.0f : 730.0f ) * MS2SEC( gameLocal.msec );
+	const float	 targetMaxX	 = homing ? homing->GetPhysics( )->GetBounds( )[ 1 ].x : 0.0f;
+	// Rank one retains the launch velocity until the return begins.
+	const float steeringDistance = rank == 1 && !returning ? spawnArgs.GetFloat( "saberLaunchDistance" ) : distance;
+	const float speed  = jk2::SaberFlightSpeed( rank, returning, steeringDistance, homing != NULL, targetMaxX );
+	const float stride = speed * MS2SEC( gameLocal.msec );
 	if ( returning && distance <= 16.0f ) {
 		idVec3 axisPoint = GetPhysics( )->GetOrigin( );
 		axisPoint.z		 = handPoint.z;
@@ -3352,6 +3359,13 @@ void jkxJedi::UpdateThrownSaber( ) {
 						   returning ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX, this );
 	const idVec3 sweepStart = position;
 	position				= trace.endpos;
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_HILT_STEP t=%d actor=%s rank=%d returning=%d target=%d maxX=%.2f distance=%.4f "
+						  "steeringDistance=%.4f speed=%.4f dt=%d fraction=%.5f travel=%.4f\n",
+						  gameLocal.time, GetName( ), rank, int( returning ), int( homing != NULL ), targetMaxX,
+						  distance, steeringDistance, speed, gameLocal.msec, trace.fraction,
+						  ( position - sweepStart ).Length( ) );
+	}
 	idEntity  *hit			= trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
 	const bool wall			= hit != NULL && !hit->fl.takedamage;
 	if ( returning || wall ) {
@@ -3363,7 +3377,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 			if ( remaining != 0 ) {
 				--remaining;
 				if ( remaining <= 0 ) {
-					DropThrownHilt( position, travel * ( returning ? 950.0f : 730.0f ) );
+					DropThrownHilt( position, travel * speed );
 					if ( DebugActions( ) ) {
 						gameLocal.Printf( "DUEL_HILT_EXHAUST t=%d actor=%s solid=%s\n", gameLocal.time, GetName( ),
 										  hit->GetName( ) );
@@ -3409,7 +3423,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 	if ( !returning && ( trace.fraction < 1.0f || distance <= stride + 4.0f ) ) {
 		spawnArgs.SetBool( "npc_saber_return", true );
 		if ( hit && SlapsThrownSaber( *hit ) ) {
-			DropThrownHilt( position, travel * 730.0f );
+			DropThrownHilt( position, travel * speed );
 			jkx::BladeClashEffect( position );
 			hit->StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
 			static_cast<jkxJedi *>( hit )->PlayCombatVoice( "deflect" );

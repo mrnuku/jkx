@@ -214,6 +214,35 @@ def check_throw_tracking(trace, required):
     if decisions:
         print(f"Rank-three homing distance verified in {decisions} outbound footwork decisions")
 
+    steps = re.findall(r"^DUEL_HILT_STEP t=(\d+) actor=(\w+) rank=(\d+) returning=([01]) target=([01]) "
+                       r"maxX=([\d.]+) distance=([\d.]+) steeringDistance=([\d.]+) speed=([\d.]+) dt=(\d+) fraction=([\d.]+) travel=([\d.]+)$",
+                       trace, re.M)
+    if required and not steps:
+        raise RuntimeError("No measured hilt travel")
+    ranges = {}
+    for tick, actor, rank, returning, target, max_x, distance, steering, speed, dt, fraction, travel in steps:
+        distance, speed, fraction, travel = map(float, (distance, speed, fraction, travel))
+        steering = float(steering)
+        if (rank != "1" or returning == "1") and steering != distance:
+            raise RuntimeError(f"Stale steering distance for {actor} at {tick}")
+        mode = "return" if returning == "1" else "outbound"
+        expected = 500.0
+        if returning == "0":
+            if rank == "3" and target == "0":
+                if steering < 200:
+                    mode, expected = "unguided near goal", 400 - 2 * steering
+            elif steering < 50:
+                expected = 30 + 2 * steering
+                if steering > (float(max_x) if target == "1" else 24):
+                    expected = max(expected, 120.0)
+                mode = "approach"
+        displacement = min(distance, expected * int(dt) / 1000) * fraction
+        if abs(expected - speed) > 0.002 or abs(travel - displacement) > 0.002:
+            raise RuntimeError(f"Hilt step at {tick} for {actor}: {speed=} {expected=} {travel=} {displacement=}")
+        ranges[mode] = ranges.get(mode, 0) + 1
+    if steps:
+        print(f"Verified hilt displacement by flight phase: {ranges}")
+
 
 def check_flight_reload(trace):
     before, replay = trace.split("FLIGHT_RELOAD_BEGIN", 1)
