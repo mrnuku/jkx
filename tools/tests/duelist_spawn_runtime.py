@@ -15,6 +15,7 @@ def main():
     ambush.add_argument("--ambush-pain", action="store_true")
     ambush.add_argument("--patrol", action="store_true")
     ambush.add_argument("--patrol-watch", action="store_true")
+    ambush.add_argument("--patrol-gaze", action="store_true")
     ambush.add_argument("--patrol-targets", action="store_true")
     ambush.add_argument("--retarget", action="store_true")
     args = parser.parse_args()
@@ -52,6 +53,10 @@ def main():
         if args.retarget:
             commands.extend(["testMission call retargetPatrol", "waitMsec 200", "testMission call reportTargets",
                              "testMission call observeRecheck", "waitMsec 30000"])
+    if args.patrol_gaze:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "noclip",
+                    "testMission call setupPatrol", "testMission call moveBeyondWatchRange", "waitMsec 300",
+                    "ai_debugActions patroller", "waitMsec 6000", "testMission call reportPatrol", "waitMsec 100"]
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
@@ -72,6 +77,9 @@ void reportPatrol() {
 }
 void approachPatrol() {
     $player1.setOrigin('785 -1220 -31');
+}
+void moveBeyondWatchRange() {
+    $player1.setOrigin('305 -1220 -31');
 }
 void setupPatrolAlly() {
     sys.setSpawnArg("name", "patrol_ally");
@@ -140,6 +148,12 @@ void reportHealth() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.patrol_gaze:
+        watch = re.search(r"JEDI_INVESTIGATE t=(\d+) actor=patroller count=1 look=player1 focus=1", log)
+        if not watch or "JEDI_PATROL enemy=0" not in log:
+            raise RuntimeError("Distant patrol did not focus its gaze on the watched player before investigation")
+        print("First investigation with persistent player gaze at", watch[1])
+        return
     if args.patrol_targets or args.retarget:
         rows = re.findall(r"^JEDI_TARGETS player=(\d+) ally=(\d+) self=(.+?) playerpos=(.+?) allypos=(.+)$", log, re.M)
         expected = [("0", "0"), ("0", "1")]
