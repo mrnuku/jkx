@@ -13,7 +13,7 @@ import threading
 
 
 @contextmanager
-def battle_clock(enabled, cfg, logfile, commands, death, limit):
+def battle_clock(enabled, cfg, logfile, commands, death, limit, observation=None):
     """Observe the live log and let the engine finish through its normal command queue."""
     if not enabled:
         yield
@@ -46,9 +46,10 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit):
             if times and started is None:
                 started = times[0]
             ended = any(death.search(line) for line in lines)
-            if ended or (times and times[-1] - started >= 1000 * limit):
+            observed = observation and any(observation.search(line) for line in lines)
+            if ended or observed or (times and times[-1] - started >= 1000 * limit):
                 replacement = clock.with_suffix(".next")
-                reason = "death" if ended else "limit"
+                reason = "death" if ended else "observation" if observed else "limit"
                 replacement.write_text(f"echo DUEL_FINISHED_{reason}\n", encoding="ascii")
                 replacement.replace(clock)
                 return
@@ -205,7 +206,7 @@ def report_jedi_decisions(trace, opponent="tavion"):
         for reason, count in sorted(reasons.items()):
             print(f"  {reason}: {count}")
     if "DUEL_FINISHED_limit" in trace:
-        hits = re.findall(r"JKX_DUELIST_HIT [^\r\n]+", trace)
+        hits = re.findall(r"^(?:JKX_DUELIST_HIT [^\r\n]+|DUEL_GRIP_TICK [^\r\n]* damage=[1-9]\d* [^\r\n]+)", trace, re.M)
         print(f"Last damaging exchange: {hits[-1] if hits else 'none'}")
         heights = {}
         for actor in ("luke", opponent):
@@ -237,6 +238,33 @@ def report_ledge_exchange(trace, placement):
         print(f"Next saber hit: {hit[1]} hit {hit[2]} at {hit[0]} ms" if hit else "No subsequent saber hit observed")
         return
     print("No paired grounded sample of the specified ledge encounter")
+
+
+def check_npc_grip(trace, rank):
+    holds = re.findall(rf"^DUEL_GRIP_HOLD t=(\d+) actor=desann target=luke rank={rank} position=(.*?) speed=([\d.]+)$",
+                       trace, re.M)
+    if rank == 1:
+        if holds or not re.search(r"DUEL_GRIP_REPEL .*actor=luke caster=desann rank=1", trace):
+            raise RuntimeError("Luke did not repel Desann's rank-one Grip")
+    else:
+        starts = [int(t) for t in re.findall(r"^DUEL_FORCE t=(\d+) actor=desann .*?request=force_grip_level started=1 ", trace, re.M)]
+        rises, lateral = [], []
+        for begin, end in zip(starts, starts[1:] + [float("inf")]):
+            positions = [tuple(map(float, pos.split())) for stamp, pos, _ in holds if begin <= int(stamp) < end]
+            if len(positions) < 2:
+                continue
+            x, y, z = positions[0]
+            rises.append(max(p[2] - z for p in positions))
+            lateral.append(max(((p[0]-x)**2 + (p[1]-y)**2)**0.5 for p in positions))
+        if not rises or max(rises) < 1:
+            raise RuntimeError("Grip did not lift Luke within a single hold")
+        if rank == 3 and max(lateral) < 1:
+            raise RuntimeError("Rank-three Grip did not carry Luke horizontally")
+        releases = re.findall(r"^DUEL_GRIP_RELEASE .*?actor=desann target=luke speed=([\d.]+) after=([\d.]+)$", trace, re.M)
+        if not releases or any(abs(min(float(before), 500) - float(after)) > 0.02 for before, after in releases):
+            raise RuntimeError("NPC Grip release velocity did not follow the retail cap")
+        print(f"NPC Grip rank {rank}: {len(holds)} samples, {len(releases)} releases, "
+              f"largest within-hold rise {max(rises):.2f}, horizontal displacement {max(lateral):.2f}")
 
 
 def check_npc_lightning(trace, rank):
@@ -548,6 +576,8 @@ def main():
                         help="grant rank two and hold Force Lightning during the native authored-start defense check")
     parser.add_argument("--npc-lightning", type=int, choices=(1, 2, 3),
                         help="observe the specified Lightning rank in a controlled ranged Desann decision fixture")
+    parser.add_argument("--npc-grip", type=int, choices=(1, 2, 3),
+                        help="observe Desann's Grip selection and Luke's resulting displacement in Pit")
     parser.add_argument("--clip-ffmpeg", type=Path, help="encode silent spectator footage at one frame per two 16 ms simulation steps")
     parser.add_argument("--opponent", choices=("tavion", "desann", "reborn"), default="tavion")
     engine = parser.add_mutually_exclusive_group()
@@ -557,6 +587,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.npc_grip and (args.npc_lightning or not (args.native_only and args.opponent == "desann" and args.battle == "ranged")):
+        parser.error("--npc-grip requires --native-only --opponent desann --battle ranged and a separate trial from Lightning")
     if args.npc_lightning and not (args.native_only and args.opponent == "desann" and args.battle == "ranged"):
         parser.error("--npc-lightning requires --native-only --opponent desann --battle ranged")
     if args.wall_lane and not (args.native_only and args.battle == "walkway"):
@@ -608,6 +640,8 @@ def main():
     label = f"pit-saber-{stem}"
     if args.npc_lightning:
         label += f"_lightning{args.npc_lightning}"
+    if args.npc_grip:
+        label += f"_grip{args.npc_grip}"
     reference = ["wait 100", "cg_thirdPerson 1"]
     native = ["devmap jk2/pit", "waitMsec 1600", "pm_thirdPerson 1"]
     if args.spectator:
@@ -623,6 +657,8 @@ def main():
                           "wait 2", "npc spawn luke luke", "setviewpos 806 -1370 4 90"])
         native.extend(["notarget", "noclip", "ui_showGun 0", "pm_thirdPerson 0", "setviewpos 806 -1370 4 0 90 0",
                        f'spawn luke name luke origin "{x} {y} -10" angle 0', "ai_debugActions *"])
+        if args.npc_grip:
+            native[-2] += " force_push_level 0"
         if args.wall_lane:
             for which, offset in (("left", 42), ("right", -42)):
                 native.append(f'spawn func_static name wall_lane_{which} solid 1 origin "{x} {y+offset} -128" '
@@ -632,10 +668,10 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
-            if args.npc_lightning:
-                native[-1] += (f" force_lightning_level {args.npc_lightning} no_ranged_fire 1"
+            if args.npc_lightning or args.npc_grip:
+                native[-1] += (f" force_lightning_level {args.npc_lightning or 0} no_ranged_fire 1"
                                " no_acrobatics 1 no_enemy_chase 1 force_saber_throw_level 0 force_pull_level 0"
-                               " force_grip_level 0")
+                               f" force_grip_level {args.npc_grip or 0}")
                 native.append('script "$luke.becomePassive(1);"')
     elif not args.from_spawn:
         reference.extend(["setviewpos 790 -1092 20 0", "give weaponnum 1", "weapon 1"])
@@ -773,9 +809,13 @@ def main():
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     engine_log = profile / "jkx/logs" / f"{label}.log"
     engine_log.unlink(missing_ok=True)
+    observation = None
+    if args.npc_grip:
+        observation = re.compile(r"^DUEL_GRIP_REPEL .*actor=luke caster=desann rank=1" if args.npc_grip == 1
+                                 else r"^DUEL_GRIP_RELEASE .*actor=desann target=luke")
     with battle_clock(args.battle, native_cfg, engine_log,
                       f"waitMsec 1000\ntestMission player1\ntestMission luke\ntestMission {args.opponent}",
-                      re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"), args.battle_limit):
+                      re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"), args.battle_limit, observation):
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                      profile, root / ".tmp/jkx/runtime-cache", label,
                      ["+set", "g_skill", str(args.skill), "+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "com_skipLoadingContinue", "1",
@@ -848,6 +888,8 @@ def main():
                 report_ledge_exchange(native_trace, args.battle)
             if args.npc_lightning:
                 check_npc_lightning(native_trace, args.npc_lightning)
+            if args.npc_grip:
+                check_npc_grip(native_trace, args.npc_grip)
         if args.openjo_trace_module and not args.native_only:
             report_matched_blades(reference_log.read_text(errors="replace"), native_trace)
     if args.battle:
@@ -856,7 +898,10 @@ def main():
         if "DUEL_FINISHED_" not in log:
             raise RuntimeError("Battle observation stopped before its terminal condition")
         defeat = re.search(rf"testMission: name=(luke|{args.opponent}) health=(0\b|-\d+)", log)
-        print(f"JKX defeated actor: {defeat[1]}" if defeat else "JKX observation limit reached with no recorded death")
+        if "DUEL_FINISHED_observation" in log:
+            print("Controlled Grip observation completed")
+        else:
+            print(f"JKX defeated actor: {defeat[1]}" if defeat else "JKX observation limit reached with no recorded death")
     else:
         print(f"Completed {len(exchanges)} input intervals.")
     if args.clip_ffmpeg:

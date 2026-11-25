@@ -1,6 +1,7 @@
 #include "../Game_local.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/ForcePresentation.h"
+#include "../weapon/ForceGrip.h"
 #include "../weapon/SaberOffense.h"
 #include "../weapon/SaberSweep.h"
 #include "../weapon/WeaponSaber.h"
@@ -1914,10 +1915,9 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetInt( "npc_force_tick", power == FORCE_GRIP ? now + jk2::GripFirstDelay( rank ) : now );
 		spawnArgs.SetInt( "npc_force_health", health );
 		if ( power == FORCE_GRIP ) {
-			const idVec3 anchor = target.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, rank > 1 ? 48 : 0 );
 			spawnArgs.SetInt( "gripEscapeCheck", now );
-			target.spawnArgs.SetVector( "force_grip_goal", anchor );
-			target.spawnArgs.SetInt( "force_grip_owner", gameLocal.GetSpawnId( this ) );
+			jkx::StartGripHold( *this, target );
+			spawnArgs.SetAngles( "gripView", idAngles( lookAng.pitch, move.current_yaw, 0.0f ) );
 			target.spawnArgs.SetInt( "force_grip_until", now + 100 );
 		}
 	} else if ( power == FORCE_PUSH || power == FORCE_PULL ) {
@@ -1966,8 +1966,13 @@ void jkxJedi::EndForceChannel( bool playRelease ) {
 	idEntity  *target = reference.GetEntity( );
 	const bool grip	  = spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP;
 	if ( grip && target != NULL && target->spawnArgs.GetInt( "force_grip_owner" ) == gameLocal.GetSpawnId( this ) ) {
-		target->spawnArgs.Delete( "force_grip_owner" );
-		target->spawnArgs.Delete( "force_grip_until" );
+		const float speed = target->GetPhysics( )->GetLinearVelocity( ).Length( );
+		jkx::ReleaseGripHold( *target, spawnArgs.GetInt( "force_grip_level" ) );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_GRIP_RELEASE t=%d actor=%s target=%s speed=%.2f after=%.2f\n", gameLocal.time,
+							  GetName( ), target->GetName( ), speed,
+							  target->GetPhysics( )->GetLinearVelocity( ).Length( ) );
+		}
 	}
 	if ( !grip ) {
 		const int delay = spawnArgs.GetInt( "force_lightning_level" ) < 2 ? 3000 : 1000;
@@ -2016,7 +2021,7 @@ void jkxJedi::UpdateForcePower( ) {
 	}
 	if ( target == NULL || target->health <= 0 || target->IsHidden( ) || now >= phaseEnd || energy < 1 ||
 		 health < spawnArgs.GetInt( "npc_force_health" ) || now < spawnArgs.GetInt( "force_grip_until" ) ||
-		 !ForceTrace( *target, 512.0f ) ) {
+		 ( !grip && !ForceTrace( *target, 512.0f ) ) ) {
 		EndForceChannel( true );
 		return;
 	}
@@ -2034,6 +2039,17 @@ void jkxJedi::UpdateForcePower( ) {
 				EndForceChannel( true );
 				return;
 			}
+		}
+		const idAngles view = spawnArgs.GetAngles( "gripView" );
+		if ( !jkx::UpdateGripHold( *this, *target, spawnArgs.GetInt( "force_grip_level" ), view ) ) {
+			EndForceChannel( true );
+			return;
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_GRIP_HOLD t=%d actor=%s target=%s rank=%d position=%s speed=%.2f\n", now,
+							  GetName( ), target->GetName( ), spawnArgs.GetInt( "force_grip_level" ),
+							  target->GetPhysics( )->GetOrigin( ).ToString( ),
+							  target->spawnArgs.GetVector( "force_grip_velocity" ).Length( ) );
 		}
 		target->spawnArgs.SetInt( "force_grip_until", now + 100 );
 	} else {
@@ -2383,7 +2399,10 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	}
 	const idPhysics *other	   = opponent.GetPhysics( );
 	const idVec3	 predicted = other->GetOrigin( ) + other->GetLinearVelocity( ) * 0.3f;
-	if ( !spawnArgs.GetBool( "no_enemy_chase" ) &&
+	const bool		 holdingGrip = CombatPhase( ) == FORCE_CAST &&
+								   spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP &&
+								   spawnArgs.GetInt( "force_grip_level" ) > 1;
+	if ( !holdingGrip && !spawnArgs.GetBool( "no_enemy_chase" ) &&
 		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ) &&
 		 !ClearWalkToEnemy( *this, opponent, predicted ) ) {
 		const bool seen = CanSeeFrom( GetEyePosition( ), other->GetAbsBounds( ).GetCenter( ), false ) ||
@@ -2417,13 +2436,16 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		   CombatPhase( ) == TRANSITION || CombatPhase( ) == GUARD || CombatPhase( ) == RECOVER ) ) {
 		TryFootwork( opponent, chosePower );
 	}
+	if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP &&
+		 spawnArgs.GetInt( "force_grip_level" ) > 1 ) {
+		TurnToward( spawnArgs.GetAngles( "gripView" ).yaw );
+		return jk2::jediAttack_t::HOLD;
+	}
 	TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
 	if ( !aifl.scripted && CombatPhase( ) != FORCE_CAST ) {
 		ReadIncomingSwing( true );
 	}
-	if ( CombatPhase( ) == SABER_FLIGHT ||
-		 ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP &&
-		   spawnArgs.GetInt( "force_grip_level" ) >= 2 ) ) {
+	if ( CombatPhase( ) == SABER_FLIGHT ) {
 		return jk2::jediAttack_t::HOLD;
 	}
 	const jk2::jediAttack_t request = AttackRequest( opponent );
@@ -2580,7 +2602,9 @@ void jkxJedi::Think( ) {
 	const idAnimBlend *torso			= animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const bool		   finishingGesture = taunting && idStr::Icmp( torso->AnimFullName( ), "BOTH_GESTURE1" ) == 0 &&
 										  torso->GetEndTime( ) - gameLocal.time < 2000;
-	const bool		   bladeActive = active && ( !taunting || finishingGesture || spawnArgs.GetBool( "saber_active" ) );
+	const bool gripped = gameLocal.time < spawnArgs.GetInt( "force_grip_until" );
+	const bool bladeActive =
+		!gripped && active && ( !taunting || finishingGesture || spawnArgs.GetBool( "saber_active" ) );
 	if ( bladeActive && !spawnArgs.GetBool( "saber_active" ) ) {
 		StartSound( "snd_saber_on", SND_CHANNEL_WEAPON, 0, false, NULL );
 		if ( DebugActions( ) ) {
@@ -2590,7 +2614,8 @@ void jkxJedi::Think( ) {
 	}
 	spawnArgs.SetBool( "saber_active", bladeActive );
 	UpdateForcePower( );
-	if ( gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
+	if ( gripped ) {
+		UpdateBlade( );
 		return;
 	}
 	jk2::jediAttack_t request  = jk2::jediAttack_t::HOLD;

@@ -11,6 +11,7 @@
 #include "JK2CombatPolicy.h"
 #include "weapon/SaberSweep.h"
 #include "weapon/ForcePresentation.h"
+#include "weapon/ForceGrip.h"
 
 #include "ai/AI.h"
 #include "ai/Jedi.h"
@@ -11987,10 +11988,7 @@ void idPlayer::Move( void ) {
 		moveInput.rightmove	  = 0;
 		moveInput.upmove	  = 0;
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
-		const idVec3 goal	  = spawnArgs.GetVector( "force_grip_goal" );
-		idVec3		 velocity = ( goal - physicsObj.GetOrigin( ) ) * 8.0f;
-		velocity.Truncate( 200.0f );
-		physicsObj.SetLinearVelocity( velocity );
+		physicsObj.SetLinearVelocity( spawnArgs.GetVector( "force_grip_velocity" ) );
 	}
 	physicsObj.SetPlayerInput( moveInput, viewAngles );
 
@@ -16165,8 +16163,7 @@ void idPlayer::StopJK2ForceGrip( ) {
 	reference.SetSpawnId( targetId );
 	idEntity *target = reference.GetEntity( );
 	if ( target != NULL && target->spawnArgs.GetInt( "force_grip_owner" ) == gameLocal.GetSpawnId( this ) ) {
-		target->spawnArgs.SetInt( "force_grip_owner", 0 );
-		target->spawnArgs.SetInt( "force_grip_until", 0 );
+		jkx::ReleaseGripHold( *target, spawnArgs.GetInt( "force_grip_level" ) );
 	}
 }
 
@@ -16199,18 +16196,6 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 			StopJK2ForceGrip( );
 			return;
 		}
-		const idVec3 center	   = target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
-		idVec3		 direction = center - eye;
-		const float	 distance  = direction.Normalize( );
-		if ( distance > JK2_FORCE_GRIP_RANGE || ( rank < 3 && direction * forward < 0.3f ) ) {
-			StopJK2ForceGrip( );
-			return;
-		}
-		gameLocal.TracePoint( this, trace, eye, center, MASK_SHOT_BOUNDINGBOX, this );
-		if ( trace.fraction < 1.0f && trace.c.entityNum != target->entityNumber ) {
-			StopJK2ForceGrip( );
-			return;
-		}
 	} else {
 		if ( !pressed || energy < jk2::GRIP_MIN_ENERGY || jkxSaberMoveController::IsPaired( this ) ) {
 			return;
@@ -16227,15 +16212,10 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 			 ( rank == 1 && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
 			return;
 		}
-		const idVec3 origin	  = target->GetPhysics( )->GetOrigin( );
-		const idVec3 up		  = -physicsObj.GetGravityNormal( );
-		const float	 distance = ( target->GetPhysics( )->GetAbsBounds( ).GetCenter( ) - eye ).Length( );
 		spawnArgs.SetInt( "force_grip_target", gameLocal.GetSpawnId( target ) );
 		spawnArgs.SetInt( "force_grip_end", rank == 1 ? gameLocal.time + 5000 : 0 );
 		spawnArgs.SetInt( "force_grip_tick", gameLocal.time + jk2::GripFirstDelay( rank ) );
-		spawnArgs.SetFloat( "force_grip_distance", idMath::ClampFloat( 128.0f, 256.0f, distance ) );
-		spawnArgs.SetVector( "force_grip_anchor", origin + ( rank > 1 ? up * 48.0f : vec3_zero ) );
-		target->spawnArgs.SetInt( "force_grip_owner", ownerId );
+		jkx::StartGripHold( *this, *static_cast<idActor *>( target ) );
 		energy -= JK2_FORCE_GRIP_START_COST;
 		spawnArgs.SetInt( "force_energy", energy );
 		jkx::PlayForceCue( *this, "snd_grip" );
@@ -16262,13 +16242,10 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		}
 		spawnArgs.SetInt( "force_grip_tick", gameLocal.time + jk2::GripTickDelay( gameLocal.random, rank, false ) );
 	}
-	idVec3 goal = spawnArgs.GetVector( "force_grip_anchor" );
-	if ( rank == 3 ) {
-		const idVec3 origin		  = target->GetPhysics( )->GetOrigin( );
-		const idVec3 centerOffset = target->GetPhysics( )->GetAbsBounds( ).GetCenter( ) - origin;
-		goal					  = eye + forward * spawnArgs.GetFloat( "force_grip_distance" ) - centerOffset;
+	if ( !jkx::UpdateGripHold( *this, *static_cast<idActor *>( target ), rank, viewAngles ) ) {
+		StopJK2ForceGrip( );
+		return;
 	}
-	target->spawnArgs.SetVector( "force_grip_goal", goal );
 	target->spawnArgs.SetInt( "force_grip_until", gameLocal.time + JK2_FORCE_GRIP_HOLD_MSEC );
 	spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );

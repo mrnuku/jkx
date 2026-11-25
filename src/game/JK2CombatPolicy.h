@@ -14,6 +14,12 @@ inline int GripDamage( int rank ) {
 	return rank >= 3 ? 9 : ( rank == 2 ? 6 : 0 );
 }
 
+inline float GripCarrySpeed( float distance ) {
+	const float third = distance / 3.0f;
+	const float scale = third < 5.0f ? 5.0f : third;
+	return scale * scale;
+}
+
 template<class Random> inline int GripTickDelay( Random &random, int rank, bool playerTarget ) {
 	if ( playerTarget ) {
 		return 100 + random.RandomInt( 501 );

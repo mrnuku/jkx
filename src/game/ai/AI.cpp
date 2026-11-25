@@ -1686,13 +1686,13 @@ void idAI::Think( void ) {
 	if ( !aifl.dead && GetPhysics( ) == &physicsObj && gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		// Suspend AI actions while holding. Sweep the native collision model before moving it.
 		const idVec3 origin = physicsObj.GetOrigin( );
-		idVec3		 delta	= spawnArgs.GetVector( "force_grip_goal" ) - origin;
-		delta.Truncate( 200.0f * MS2SEC( gameLocal.msec ) );
+		const idVec3 velocity = spawnArgs.GetVector( "force_grip_velocity" );
+		const idVec3 delta	  = velocity * MS2SEC( gameLocal.msec );
 		trace_t trace;
 		gameLocal.Translation( this, trace, origin, origin + delta, physicsObj.GetClipModel( ), physicsObj.GetAxis( ),
 							   physicsObj.GetClipMask( ), this );
 		SetOrigin( trace.endpos );
-		physicsObj.SetLinearVelocity( vec3_zero );
+		physicsObj.SetLinearVelocity( velocity * trace.fraction );
 	} else if ( !aifl.dead && GetPhysics( ) == &physicsObj && move.moveType == MOVETYPE_ANIM && CanTakeDamage( ) &&
 				!aifl.undying && !cinematic && !IsHidden( ) && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
 				idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 &&
