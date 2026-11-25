@@ -362,6 +362,8 @@ void assignAmbushEnemy() {
     sys.setSpawnArg("origin", "550 -1220 -31");
     sys.setSpawnArg("cinematic", "1");
     entity ally = sys.spawn("luke");
+    // Suppress the team's acquisition call to isolate the ambusher's personal drop call.
+    $world.setKey("voice_team" + $test_ambush.getKey("team") + "_next", "100000");
     $test_ambush.setEnemy(ally);
     sys.println("AMBUSH_ASSIGNED " + ($test_ambush.getEnemy() == ally));
 }
@@ -693,6 +695,9 @@ void killShadow() {
                 or "JKX_DUELIST test_ambush BOTH_CEILING_DROP " not in log or not danger or not drop
                 or danger[1] != drop[1] or int(danger[3]) > 200 or not 500 <= int(rows[1][2]) - int(danger[1]) <= 2500):
             raise RuntimeError(f"Ambush danger release failed: {rows}")
+        anger = re.findall(r"^JEDI_AMBUSH_ANGER t=(\d+) actor=test_ambush event=[123] sound=\d+ until=(\d+)", log, re.M)
+        if anger != [(drop[1], str(int(drop[1]) + 1000))]:
+            raise RuntimeError(f"Expected the drop and personal voice request on the same tick: {anger}")
         print(rows, danger[0], drop[0])
         return
     if args.follow_alert_save:
@@ -916,6 +921,8 @@ void killShadow() {
         if samples[2][1] or not z[3] < z[2] < z[1]:
             raise RuntimeError(f"Ambusher did not release and descend: {samples}")
         if args.ambush_pain:
+            if "JEDI_AMBUSH_ANGER " in log:
+                raise RuntimeError("Pain-only release entered the ambush speech branch")
             if samples[2][2] or samples[2][3] == "1" or int(samples[2][4]) >= int(samples[1][4]):
                 raise RuntimeError(f"Damage failed to release the ambusher with ordinary gravity: {samples}")
             if not re.search(r"^DUEL_AMBUSH_PAIN actor=test_ambush damage=[1-9]\d* legs=1 torso=1$", log, re.M):
@@ -923,6 +930,10 @@ void killShadow() {
         elif args.ambush_assigned:
             if "AMBUSH_ASSIGNED 1" not in log or samples[2][2] or samples[2][3] != "1":
                 raise RuntimeError(f"Externally assigned opponent did not release the ceiling hold: {samples}")
+            voice = re.findall(r"^JEDI_AMBUSH_ANGER t=(\d+) actor=test_ambush event=[123] sound=(\d+) until=(\d+)", log, re.M)
+            if len(voice) != 1 or int(voice[0][1]) <= 0 or int(voice[0][2]) - int(voice[0][0]) != 1000:
+                raise RuntimeError(f"Expected one audible anger line on release: {voice}")
+            print("Ambush voice", voice[0])
         elif not samples[2][2] or samples[2][3] != "1":
             raise RuntimeError(f"Sight release omitted its delay or slow fall: {samples}")
         for clip in ("BOTH_CEILING_CLING", "BOTH_CEILING_DROP"):
