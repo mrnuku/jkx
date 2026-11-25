@@ -225,6 +225,9 @@ def report_ledge_exchange(trace, placement):
     heights = {}
     for tick, actor, z in re.findall(r"^DUEL_STATE t=(\d+) actor=(luke|tavion) .*? grounded=1 z=(-?[\d.]+) ", trace, re.M):
         heights.setdefault(int(tick), {})[actor] = float(z)
+    for tick, actor, z, opponent, other_z in re.findall(
+            r"^DUEL_GROUNDED_PAIR t=(\d+) actor=(luke|tavion) z=(-?[\d.]+) opponent=(luke|tavion) otherZ=(-?[\d.]+)$", trace, re.M):
+        heights[int(tick)] = {actor: float(z), opponent: float(other_z)}
     hits = [(int(tick), attacker, victim) for attacker, victim, tick in re.findall(
         r"^JKX_DUELIST_HIT (luke|tavion) (luke|tavion) -?\d+ t=(\d+) damage=[1-9]", trace, re.M) if attacker != victim]
     for tick, actors in sorted(heights.items()):
@@ -235,7 +238,9 @@ def report_ledge_exchange(trace, placement):
             continue
         hit = next((hit for hit in hits if hit[0] > tick), None)
         print(f"Grounded ledge at {tick} ms: {lower} below {upper} by {actors[upper] - actors[lower]:.1f} units")
-        print(f"Next saber hit: {hit[1]} hit {hit[2]} at {hit[0]} ms" if hit else "No subsequent saber hit observed")
+        if not hit:
+            raise RuntimeError("Both duelists reached the specified ledge separation without a subsequent saber hit")
+        print(f"Next saber hit: {hit[1]} hit {hit[2]} at {hit[0]} ms")
         return
     print("No paired grounded sample of the specified ledge encounter")
 

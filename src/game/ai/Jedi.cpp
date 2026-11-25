@@ -2581,6 +2581,12 @@ void jkxJedi::Think( ) {
 		return;
 	}
 	idEntity *enemy = GetEnemy( );
+	if ( DebugActions( ) && !wasGrounded && physicsObj.OnGround( ) && enemy != NULL &&
+		 enemy->GetPhysics( )->HasGroundContacts( ) ) {
+		gameLocal.Printf( "DUEL_GROUNDED_PAIR t=%d actor=%s z=%.2f opponent=%s otherZ=%.2f\n", gameLocal.time,
+						  GetName( ), physicsObj.GetOrigin( ).z, enemy->GetName( ),
+						  enemy->GetPhysics( )->GetOrigin( ).z );
+	}
 	if ( DebugActions( ) && gameLocal.time / 1000 != gameLocal.previousTime / 1000 ) {
 		gameLocal.Printf(
 			"DUEL_STATE t=%d actor=%s target=%s phase=%d visible=%d los=%d scripted=%d grounded=%d z=%.2f goal=%s\n",
