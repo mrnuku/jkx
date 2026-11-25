@@ -17,6 +17,7 @@
 	#include "Vehicle/Vehicle.h"
 #endif
 
+#include "ai/Jedi.h"
 #include "ai/AI.h"
 #include "ai/AI_Manager.h"
 #include "awakening/ContentRepairs.h"
@@ -3182,6 +3183,9 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 	if ( damage > 0 ) {
 		int oldHealth = health;
 		AdjustHealthByDamage ( damage );
+		if ( oldHealth > 0 && health < oldHealth ) {
+			jkxJedi::RecordPlayerOpponent( attacker, *this, damageDefName );
+		}
 		// Honor the actor's damage gate before converting an accepted lethal hit
 		// to ice. A living one-HP AI still needs to enter the frozen state.
 		if ( oldHealth > 0 && health < oldHealth && health <= 1 &&
