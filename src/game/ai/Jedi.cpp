@@ -38,6 +38,9 @@ static int JediRandomInt( int bound ) {
 }
 
 jkxJedi::phase_t jkxJedi::CombatPhase( ) const {
+	if ( saberMoves.Current( ) == jkx::LS_DRAW || saberMoves.Current( ) == jkx::LS_PUTAWAY ) {
+		return RECOVER;
+	}
 	switch ( saberMoves.Phase( ) ) {
 		case jkxSaberMoveController::PHASE_START:
 			return WINDUP;
@@ -2674,7 +2677,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	return false;
 }
 
-bool jkxJedi::ReadBlade( idVec3 &base, trace_t &trace ) {
+bool jkxJedi::ReadBlade( idVec3 &base, trace_t &trace, float length ) {
 	idAnimatedEntity *weapon = hilt.GetEntity( );
 	const idDict	 *def	 = gameLocal.FindEntityDefDict( "weapon_saber", false );
 	if ( weapon == NULL || def == NULL ) {
@@ -2688,34 +2691,61 @@ bool jkxJedi::ReadBlade( idVec3 &base, trace_t &trace ) {
 	idMat3 flash;
 	def->GetMatrix( "saber_flash_axis", NULL, flash );
 	base += def->GetVector( "saber_flash_origin" ) * axis;
-	const idVec3 tip = base - ( flash * axis )[ 0 ] * jkx::SABER_BLADE_LENGTH;
+	const idVec3 tip = base - ( flash * axis )[ 0 ] * length;
 	gameLocal.TracePoint( this, trace, base, tip, MASK_SOLID, this );
 	return true;
 }
 
-void jkxJedi::PresentBlade( const idVec3 &base, const trace_t &solid ) {
+void jkxJedi::PresentBlade( const idVec3 &base, const trace_t &solid, float extension ) {
 	const idVec3 &tip = solid.endpos;
 	presentation.PresentScorch( *this, solid, ( tip - base ).LengthSqr( ) > 0.0001f );
 	idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
 	const renderView_t *view   = viewer != NULL ? viewer->GetRenderView( ) : NULL;
 	const idVec3		tint   = spawnArgs.GetVector( "saber_tint", "1 0.25 0.20" );
-	presentation.Present( *this, base, tip, tint, 1.0f, 0, view, solid.fraction >= 1.0f,
+	presentation.Present( *this, base, tip, tint, extension, 0, view, solid.fraction >= 1.0f,
 						  CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY || CombatPhase( ) == FLIP_ATTACK ||
 							  CombatPhase( ) == SABER_FLIGHT,
 						  true );
 }
 
+float jkxJedi::UpdateBladeTravel( ) {
+	const bool	active	  = spawnArgs.GetBool( "saber_active" );
+	const bool	extending = spawnArgs.GetBool( "bladeExtending" );
+	const float length	  = jkx::SaberBladeLengthAt( spawnArgs.GetFloat( "bladeTravelLength" ), extending,
+													 gameLocal.time - spawnArgs.GetInt( "bladeTravelStart" ), 1000 );
+	if ( extending != active ) {
+		spawnArgs.SetFloat( "bladeTravelLength", length );
+		spawnArgs.SetInt( "bladeTravelStart", gameLocal.time );
+		spawnArgs.SetBool( "bladeExtending", active );
+		if ( !aifl.scripted && CombatPhase( ) == READY && !saberMoves.Committed( ) ) {
+			StartMove( active ? jkx::LS_DRAW : jkx::LS_PUTAWAY );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_BLADE_TRAVEL t=%d actor=%s active=%d length=%.2f torso=%s\n", gameLocal.time,
+							  GetName( ), int( active ), length,
+							  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		}
+	}
+	return length;
+}
+
 void jkxJedi::UpdateBlade( ) {
-	idVec3	base;
+	idVec3		base;
 	trace_t trace;
-	if ( !spawnArgs.GetBool( "saber_active" ) || !ReadBlade( base, trace ) ) {
+	const bool	active = spawnArgs.GetBool( "saber_active" );
+	const float length = UpdateBladeTravel( );
+	if ( length <= 0.0f || !ReadBlade( base, trace, length ) ) {
 		presentation.Clear( );
 		saberMoves.ClearBladeHistory( );
 		return;
 	}
 	const idVec3 &tip = trace.endpos;
 	saberMoves.TracePose( *this, base, tip );
-	PresentBlade( base, trace );
+	PresentBlade( base, trace, length / jkx::SABER_BLADE_LENGTH );
+	if ( !active ) {
+		saberMoves.ClearBladeHistory( );
+		return;
+	}
 	const int  start	= saberMoves.Current( ) == jkx::LS_READY ? phaseStart : saberMoves.StartTime( );
 	const int  end		= saberMoves.Current( ) == jkx::LS_READY ? phaseEnd : saberMoves.EndTime( );
 	const bool damaging = CombatPhase( ) == FLIP_ATTACK
@@ -3103,7 +3133,10 @@ void jkxJedi::Think( ) {
 	const bool gripped = gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
 						 gameLocal.time < spawnArgs.GetInt( "gripRecoveryUntil" );
 	const bool bladeActive =
-		!gripped && active && ( !taunting || finishingGesture || spawnArgs.GetBool( "saber_active" ) );
+		!gripped && ( active ? ( !taunting || finishingGesture || spawnArgs.GetBool( "saber_active" ) )
+							 : ( spawnArgs.GetBool( "saber_active" ) &&
+								 spawnArgs.GetInt( "aggression", "3" ) >=
+									 ( idStr::Icmp( GetEntityDefName( ), "desann" ) == 0 ? 6 : 4 ) ) );
 	if ( bladeActive && !spawnArgs.GetBool( "saber_active" ) ) {
 		StartSound( "snd_saber_on", SND_CHANNEL_WEAPON, 0, false, NULL );
 		if ( DebugActions( ) ) {
@@ -3111,7 +3144,17 @@ void jkxJedi::Think( ) {
 							  EnemyDistance( *enemy ), int( finishingGesture ) );
 		}
 	}
+	if ( !bladeActive && spawnArgs.GetBool( "saber_active" ) ) {
+		const idDict *weapon = gameLocal.FindEntityDefDict( "weapon_saber", false );
+		if ( weapon ) {
+			StartSoundShader( declManager->FindSound( weapon->GetString( "snd_off" ) ), SND_CHANNEL_WEAPON, 0, false,
+							  NULL );
+		}
+	}
 	spawnArgs.SetBool( "saber_active", bladeActive );
+	if ( bladeActive != spawnArgs.GetBool( "bladeExtending" ) ) {
+		UpdateBladeTravel( );
+	}
 	UpdateForcePower( );
 	if ( gripped ) {
 		if ( DebugActions( ) ) {
