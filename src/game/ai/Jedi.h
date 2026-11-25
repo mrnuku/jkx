@@ -68,6 +68,8 @@ private:
 	void CheckCloak( );
 	int BehaviorInterval( ) const;
 	void VictorySpeech( );
+	int PlayNumberedVoice( const char *key, int variant );
+	void PursuitSpeech( idEntity &opponent, int reach, bool hunting );
 	void BattleTaunt( const idEntity &opponent );
 	bool UpdateGloat( );
 	idActor *NearestVisibleEnemy( );

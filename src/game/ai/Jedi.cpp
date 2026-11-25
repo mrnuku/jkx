@@ -1255,6 +1255,9 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 		direction = 0;
 	}
 	const bool	lockWon		= spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target );
+	if ( !thrown && !lockWon && !enemyLocked && distance > 384.0f ) {
+		PursuitSpeech( target, static_cast<int>( distance ), false );
+	}
 	if ( !thrown && lockWon ) {
 		direction = distance > 0.0f ? 1 : 0;
 		if ( distance > 128.0f || !target.IsType( idActor::Type ) ||
@@ -3389,6 +3392,61 @@ void jkxJedi::UpdateBlade( ) {
 	saberMoves.SubmitBlade( *this, base, tip, attackStyle, damaging );
 }
 
+int jkxJedi::PlayNumberedVoice( const char *key, int variant ) {
+	const char *name = spawnArgs.GetString( key );
+	if ( !*name || spawnArgs.GetBool( "no_combat_talk" ) || IsSpeaking( ) ) {
+		return 0;
+	}
+	const idSoundShader *shader = declManager->FindSound( name );
+	const int			 count	= shader->GetNumSounds( );
+	if ( !count ) {
+		return 0;
+	}
+	// Converted Jedi voice shaders contain the available numbered retail samples in order.
+	// CG_RegisterCustomSounds falls back to variant one for missing numbered lines.
+	int sample = 0;
+	for ( int i = 0; i < count; ++i ) {
+		idStr path = shader->GetSound( i );
+		path.StripFileExtension( );
+		if ( path.Length( ) && path[ path.Length( ) - 1 ] == '0' + variant ) {
+			sample = i;
+			break;
+		}
+	}
+	const float previous = refSound.diversity;
+	refSound.diversity	 = ( sample + 0.5f ) / count;
+	int length			 = 0;
+	StartSound( key, SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
+	refSound.diversity = previous;
+	if ( length > 0 ) {
+		spawnArgs.SetInt( "voice_count", spawnArgs.GetInt( "voice_count" ) + 1 );
+	}
+	return length;
+}
+
+void jkxJedi::PursuitSpeech( idEntity &opponent, int reach, bool hunting ) {
+	const int	now		  = gameLocal.time;
+	const idStr teamKey	  = va( "jediSpeechDebounceTime%d", team );
+	const int	speaker	  = spawnArgs.GetInt( "voice_next" );
+	const int	teamUntil = gameLocal.world->spawnArgs.GetInt( teamKey.c_str( ) );
+	const int	event	  = jk2::JediPursuitSpeech(
+		JediRandomInt,
+		[ this, &opponent ]( ) {
+			return CanSee( &opponent, false );
+		},
+		reach, hunting, now, speaker, teamUntil );
+	if ( !event ) {
+		return;
+	}
+	const int sound = event > 0 ? PlayNumberedVoice( hunting ? "snd_lost" : "snd_chase", event ) : 0;
+	spawnArgs.SetInt( "voice_next", now + 3000 );
+	gameLocal.world->spawnArgs.SetInt( teamKey.c_str( ), now + 3000 );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_PURSUIT_SPEECH t=%d actor=%s hunt=%d reach=%d event=%d sound=%d until=%d\n", now,
+						  GetName( ), int( hunting ), reach, event, sound, now + 3000 );
+	}
+}
+
 void jkxJedi::BattleTaunt( const idEntity &opponent ) {
 	const int	now		= gameLocal.time;
 	const idStr teamKey = va( "jediSpeechDebounceTime%d", team );
@@ -3403,13 +3461,7 @@ void jkxJedi::BattleTaunt( const idEntity &opponent ) {
 	if ( !event ) {
 		return;
 	}
-	int length = 0;
-	if ( !spawnArgs.GetBool( "no_combat_talk" ) && !IsSpeaking( ) && spawnArgs.GetString( "snd_taunt" )[ 0 ] ) {
-		StartSound( "snd_taunt", SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
-		if ( length > 0 ) {
-			spawnArgs.SetInt( "voice_count", spawnArgs.GetInt( "voice_count" ) + 1 );
-		}
-	}
+	const int length = PlayNumberedVoice( "snd_taunt", event );
 	spawnArgs.SetInt( "voice_next", now + 6000 );
 	gameLocal.world->spawnArgs.SetInt( teamKey.c_str( ), now + 6000 );
 	const int chatter = now + 5000 + JediRandomInt( 5001 );
@@ -3500,6 +3552,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 								  PointReachableAreaNum( other->GetOrigin( ) ) );
 			}
 			if ( hunt == jk2::jediHunt_t::FOLLOW_ROUTE ) {
+				PursuitSpeech( opponent, static_cast<int>( EnemyDistance( opponent ) ), true );
 				return jk2::jediAttack_t::HOLD;
 			}
 			if ( hunt == jk2::jediHunt_t::TRY_BLOCKED_DEST ) {

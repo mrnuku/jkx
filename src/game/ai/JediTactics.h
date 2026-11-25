@@ -317,6 +317,20 @@ inline int JediTauntEvent( Random &random, int now, int chatter, int speakerUnti
 	return 1 + random( 3 );
 }
 
+// A distant chase consumes the speech cooldown even when the enemy is out of sight.
+// A successful hunt only consumes it when the enemy has actually been lost.
+template<class Random, class Sight>
+inline int JediPursuitSpeech( Random &random, const Sight &visible, int reach, bool hunting, int now, int speaker,
+							  int team ) {
+	if ( ( hunting ? reach >= 384 : reach <= 384 ) || random( 11 ) != 0 || speaker >= now || team >= now ) {
+		return 0;
+	}
+	if ( visible( ) == hunting ) {
+		return hunting ? 0 : -1;
+	}
+	return 1 + random( 3 );
+}
+
 // Jedi_CombatIdle from Outcast SP. RandomInt takes an exclusive upper bound.
 template<class Random>
 inline jediIdle_t JediCombatIdle( Random &random, float distance, int aggression, bool shadowtrooper, bool friendly,
