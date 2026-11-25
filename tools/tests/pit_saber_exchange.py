@@ -796,7 +796,7 @@ def main():
     parser.add_argument("--npc-grip", type=int, choices=(1, 2, 3),
                         help="observe Desann's Grip selection and Luke's resulting displacement in Pit")
     parser.add_argument("--clip-ffmpeg", type=Path, help="encode silent spectator footage at one frame per two 16 ms simulation steps")
-    parser.add_argument("--opponent", choices=("tavion", "desann", "reborn"), default="tavion")
+    parser.add_argument("--opponent", choices=("tavion", "desann", "reborn", "shadowtrooper", "shadowtrooper2"), default="tavion")
     engine = parser.add_mutually_exclusive_group()
     engine.add_argument("--native-only", action="store_true", help="repeat the JKX half of an existing battle")
     engine.add_argument("--reference-only", action="store_true",

@@ -61,6 +61,9 @@ private:
 	};
 
 	jkxSaberMoveController saberMoves;
+	bool IsShadowtrooper( ) const;
+	void SetCloaked( bool active );
+	void CheckCloak( );
 	bool CheckAmbushPlayer( idPlayer &player );
 	void ReleaseCeilingHold( );
 

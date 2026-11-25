@@ -18,6 +18,7 @@ def main():
     ambush.add_argument("--patrol-watch", action="store_true")
     ambush.add_argument("--patrol-gaze", action="store_true")
     ambush.add_argument("--shadowtroopers", action="store_true")
+    ambush.add_argument("--cloak", action="store_true")
     ambush.add_argument("--patrol-targets", action="store_true")
     ambush.add_argument("--retarget", action="store_true")
     args = parser.parse_args()
@@ -67,6 +68,14 @@ def main():
             commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 400", "notarget",
                              "testMission call spawnShadows", "waitMsec 200", "testMission call reportShadows",
                              "waitMsec 100"])
+    if args.cloak:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
+                    "testMission call spawnShadows", "waitMsec 300", "ai_debugActions shadow_one",
+                    "testMission call reportCloak", "testMission call gripShadow", "waitMsec 100",
+                    "testMission call reportCloak", "waitMsec 900", "testMission call reportCloak",
+                    "testMission call hurtShadow", "waitMsec 100", "testMission call reportCloak",
+                    "waitMsec 1400", "testMission call reportCloak", "testMission call killShadow",
+                    "waitMsec 100", "testMission call reportCloak", "waitMsec 100"]
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
@@ -173,6 +182,18 @@ void reportShadows() {
     reportShadow($shadow_one);
     reportShadow($shadow_two);
 }
+void reportCloak() {
+    sys.println("SHADOW_STATE " + $shadow_one.getKey("cloaked") + " " + $shadow_one.getHealth() + " " + $shadow_one.getKey("uncloaking"));
+}
+void gripShadow() {
+    $shadow_one.setKey("force_grip_until", (sys.getTime() * 1000) + 700);
+}
+void hurtShadow() {
+    sys.radiusDamage($shadow_one.getOrigin() + '0 0 20', $world, $world, $world, "damage_saber_1", 0.5);
+}
+void killShadow() {
+    $shadow_one.kill();
+}
 ''')
     try:
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
@@ -182,6 +203,17 @@ void reportShadows() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.cloak:
+        states = re.findall(r"^SHADOW_STATE ([01]) (-?\d+) (\d+)", log, re.M)
+        changes = re.findall(r"^JEDI_CLOAK t=(\d+) actor=shadow_one active=([01]) duration=2000 sound=(\d+)", log, re.M)
+        if ([row[0] for row in states] != list("101010") or
+                [row[1] for row in changes] != list("01010") or
+                not all(int(sound) > 0 for _, _, sound in changes) or
+                [int(until) - int(time) for (_, _, until), (time, _, _) in zip(states[1:], changes)] != [2000] * 5 or
+                not 0 < int(states[3][1]) < int(states[2][1]) or int(states[-1][1]) > 0):
+            raise RuntimeError(f"Shadowtrooper cloak lifecycle differs: states={states} transitions={changes}")
+        print(states, changes)
+        return
     if args.shadowtroopers:
         actors = re.findall(r"^JEDI_SHADOW (\w+) (\d+) ([123]) (\d+) (\w+) jkx/npc/\5/death$", log, re.M)
         if [(rank, hp, lightning, voice) for rank, hp, _, lightning, voice in actors] != [

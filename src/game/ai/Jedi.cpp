@@ -162,8 +162,7 @@ static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const tra
 void jkxJedi::Spawn( ) {
 	// Outcast starts NPCs with SCF_LOOK_FOR_ENEMIES; scripts may clear it later.
 	combat.fl.aware = true;
-	const bool shadowtrooper = idStr::Icmp( spawnArgs.GetString( "npc_class" ), "shadowtrooper" ) == 0;
-	AdjustSaberStyle( shadowtrooper ? 1 + JediRandomInt( 3 ) : 1 );
+	AdjustSaberStyle( IsShadowtrooper( ) ? 1 + JediRandomInt( 3 ) : 1 );
 	move.fl.allowDirectional = true;
 	idDict args;
 	args.Set( "classname", "duelist_hilt" );
@@ -201,6 +200,9 @@ void jkxJedi::Event_PostSpawn( ) {
 			increment = baseHealth / 4;
 		}
 		health = baseHealth + increment * skill;
+	}
+	if ( IsShadowtrooper( ) ) {
+		SetCloaked( true );
 	}
 	// NPC_Begin hangs Jedi with JSF_AMBUSH at their authored origin.
 	const int JSF_AMBUSH = 16;
@@ -303,7 +305,43 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 	tactic = static_cast<phase_t>( savedPhase );
 }
 
+bool jkxJedi::IsShadowtrooper( ) const {
+	return idStr::Icmp( spawnArgs.GetString( "npc_class" ), "shadowtrooper" ) == 0;
+}
+
+void jkxJedi::SetCloaked( bool active ) {
+	if ( active == spawnArgs.GetBool( "cloaked" ) ) {
+		return;
+	}
+	spawnArgs.SetBool( "cloaked", active );
+	spawnArgs.SetInt( "uncloaking", gameLocal.time + 2000 );
+	int		   length = 0;
+	const bool played = StartSoundShader(
+		declManager->FindSound( active ? "sound/jk2/shadow_cloak.wav" : "sound/jk2/shadow_decloak.wav" ),
+		SND_CHANNEL_ITEM, 0, false, &length );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_CLOAK t=%d actor=%s active=%d duration=%d sound=%d\n", gameLocal.time, GetName( ),
+						  int( active ), 2000, played ? length : 0 );
+	}
+}
+
+void jkxJedi::CheckCloak( ) {
+	if ( !IsShadowtrooper( ) ) {
+		return;
+	}
+	const int painUntil = spawnArgs.GetInt( "painDebounceTime" );
+	if ( health <= 0 || spawnArgs.GetBool( "saber_active" ) || tactic == SABER_FLIGHT ||
+		 gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) || gameLocal.time < painUntil ) {
+		SetCloaked( false );
+	} else if ( gameLocal.time > painUntil ) {
+		SetCloaked( true );
+	}
+}
+
 void jkxJedi::OnDeath( ) {
+	if ( IsShadowtrooper( ) ) {
+		SetCloaked( false );
+	}
 	saberMoves.HoldPair( *this, true );
 	saberMoves.Reset( );
 	saberMoves.ClearBladeHistory( );
@@ -473,6 +511,13 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 	}
 	spawnArgs.SetInt( "enemyCheckDebounceTime", 0 );
 	const bool result = idAI::Pain( inflictor, attacker, damage, direction, location );
+	if ( result && IsShadowtrooper( ) ) {
+		const int anim = GetAnim( ANIMCHANNEL_TORSO, painAnim );
+		if ( anim ) {
+			spawnArgs.SetInt( "painDebounceTime", gameLocal.time + animator.AnimLength( anim ) );
+			CheckCloak( );
+		}
+	}
 	if ( spawnArgs.FindKey( "ambushMoveType" ) && health > 0 ) {
 		const bool legs =
 			idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), "BOTH_CEILING_CLING" ) == 0;
@@ -3361,6 +3406,7 @@ void jkxJedi::Think( ) {
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
 		return;
 	}
+	CheckCloak( );
 	if ( spawnArgs.FindKey( "ambushMoveType" ) ) {
 		// Jedi_Patrol holds both channels on every waiting tick. SDK idle or
 		// pain states can take a channel independently of the movement type.
@@ -3380,6 +3426,9 @@ void jkxJedi::Think( ) {
 		}
 		ReleaseCeilingHold( );
 		StartPhase( RECOVER, "BOTH_CEILING_DROP" );
+		if ( IsShadowtrooper( ) ) {
+			SetCloaked( false );
+		}
 		spawnArgs.SetBool( "slowMoFall", true );
 		spawnArgs.SetBool( "duelJumping", true );
 	}
