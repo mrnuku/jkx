@@ -403,6 +403,40 @@ inline bool JediChaseLanding( Random &random, bool enemy, float minX, float maxX
 	return supported( 0.0f, 0.0f );
 }
 
+// NPC_UpdateAngles writes unsigned short angles to the movement command.
+inline float JediFacingCommand( float desired, float error, float step ) {
+	if ( error > 0.01f ) {
+		error = error > step ? error - step : 0.0f;
+	} else if ( error < -0.01f ) {
+		error = error < -step ? error + step : 0.0f;
+	}
+	const int command = static_cast<int>( ( desired + error ) * 65536.0f / 360.0f ) & 65535;
+	return command * ( 360.0f / 65536.0f );
+}
+
+// NPC_FacePosition wraps the yaw difference and compares pitch directly.
+inline bool JediFacingEnemy( float desiredYaw, float yaw, float desiredPitch, float pitch ) {
+	float deltaYaw = desiredYaw - yaw;
+	if ( deltaYaw < 0.0f ) {
+		deltaYaw += 360.0f;
+	}
+	return deltaYaw <= 2.0f && desiredPitch - pitch <= 2.0f && pitch - desiredPitch <= 2.0f;
+}
+
+enum class jediHunt_t {
+	RESUME_COMBAT,
+	FOLLOW_ROUTE,
+	TRY_BLOCKED_DEST
+};
+
+// NPC_MoveToGoal reports navigation success; native MoveToEnemy also succeeds after StopMove.
+inline jediHunt_t JediHuntResult( bool navigating, bool done, bool blocked ) {
+	if ( !navigating || done ) {
+		return jediHunt_t::RESUME_COMBAT;
+	}
+	return blocked ? jediHunt_t::TRY_BLOCKED_DEST : jediHunt_t::FOLLOW_ROUTE;
+}
+
 enum class jediChaseStep_t {
 	NONE,
 	ADVANCE,

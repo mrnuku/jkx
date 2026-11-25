@@ -255,6 +255,20 @@ struct LandingDraws {
 };
 
 static bool CheckChaseLanding( ) {
+	using Hunt = jk2::jediHunt_t;
+	if ( jk2::JediHuntResult( false, false, true ) != Hunt::RESUME_COMBAT ||
+		 jk2::JediHuntResult( true, true, false ) != Hunt::RESUME_COMBAT ||
+		 jk2::JediHuntResult( true, false, true ) != Hunt::TRY_BLOCKED_DEST ||
+		 jk2::JediHuntResult( true, false, false ) != Hunt::FOLLOW_ROUTE ) {
+		return false;
+	}
+
+	if ( jk2::JediFacingCommand( 90, -45, 9 ) != 9830 * ( 360.0f / 65536.0f ) ||
+		 jk2::JediFacingCommand( 90, 4, 9 ) != 90.0f || !jk2::JediFacingEnemy( 0, 359, 90, 92 ) ||
+		 jk2::JediFacingEnemy( 359, 0, 90, 90 ) || jk2::JediFacingEnemy( 90, 90, 359, 0 ) ) {
+		return false;
+	}
+
 	LandingDraws random	 = { 0, true };
 	int			 calls	 = 0;
 	bool		 matched = true;

@@ -82,6 +82,17 @@ def report_jedi_decisions(trace, opponent="tavion"):
         decision_counts[("hold", "cut", "counter", "press_lock")[int(request)]] += 1
     if decision_counts:
         print("Duel decisions: " + ", ".join(f"{key} {value}" for key, value in sorted(decision_counts.items())))
+    facing_checks = Counter()
+    for stamp, actor, yaw, pitch, cmd_yaw, cmd_pitch, facing in re.findall(
+            r"^DUEL_CHASE_AIM t=(\d+) actor=(\w+) yaw=([\d.]+) pitch=([\d.]+) "
+            r"cmdYaw=([\d.]+) cmdPitch=([\d.]+) facing=([01])", trace, re.M):
+        yaw_error = (float(yaw) - float(cmd_yaw)) % 360
+        pitch_error = abs(float(pitch) - float(cmd_pitch))
+        if (yaw_error <= 2 and pitch_error <= 2) != (facing == "1"):
+            raise RuntimeError(f"{actor} used the wrong chase-facing decision at {stamp}")
+        facing_checks[actor, "ready" if facing == "1" else "turning"] += 1
+    for (actor, result), count in sorted(facing_checks.items()):
+        print(f"Chase facing: {actor} {result} x{count}")
     strafe_deadlines = {}
     strafe_counts = Counter()
     for stamp, actor, right, duration, walking, cooldown in re.findall(
