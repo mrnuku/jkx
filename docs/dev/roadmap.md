@@ -11026,3 +11026,4 @@ Allied follower checks now cover initial leaders, visible opponents and NPC lead
 target assignments in Pit. Keep player-led target inheritance, alert-driven
 acquisition and the rim landing comparison open under JKX-05. See the
 [allied target evidence](jkx-sp-parity.md#allied-jedi-choosing-their-npc-leaders-opponent).
+The staged Pit follower now inherits the player damage target in both attack directions. Remaining player-target edge cases are recorded in the [damage-target evidence](jkx-sp-parity.md#following-the-players-damage-target).

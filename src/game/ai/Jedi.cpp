@@ -697,11 +697,58 @@ idActor *jkxJedi::NearestVisibleEnemy( ) {
 	return nearest;
 }
 
+static idActor *PlayerOpponent( const idPlayer &player ) {
+	idEntityPtr<idActor> target;
+	target.SetSpawnId( player.spawnArgs.GetInt( "opponentSpawnId" ) );
+	return target.GetEntity( );
+}
+
+// Outcast G_Damage remembers the player's opponent for allied followers.
+void jkxJedi::RecordPlayerOpponent( idEntity *attacker, idActor &victim, const char *damageDef ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || ( attacker != player && &victim != player ) || !attacker || !attacker->IsType( idActor::Type ) ||
+		 gameLocal.isMultiplayer || !gameLocal.world ||
+		 idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ) {
+		return;
+	}
+	const bool incoming = &victim == player;
+	idActor	  *other	= incoming ? static_cast<idActor *>( attacker ) : &victim;
+	if ( other == player ||
+		 ( other->team == player->team &&
+		   !( incoming && other->IsType( idAI::Type ) && static_cast<idAI *>( other )->GetEnemy( ) == player ) ) ) {
+		return;
+	}
+	idActor *previous = PlayerOpponent( *player );
+	if ( previous && previous->IsType( jkxJedi::Type ) ) {
+		if ( incoming && !other->IsType( jkxJedi::Type ) ) {
+			return;
+		}
+		if ( !incoming && player->weapon && player->weapon->IsType( jkxWeaponSaber::Type ) ) {
+			bool saberHit = false;
+			for ( int style = 1; style <= 3; ++style ) {
+				if ( !idStr::Icmp( damageDef, jkx::SaberStyleDamageDef( style ) ) ) {
+					saberHit = true;
+					break;
+				}
+			}
+			if ( !saberHit ) {
+				return;
+			}
+		}
+	}
+	player->spawnArgs.SetInt( "opponentSpawnId", gameLocal.GetSpawnId( other ) );
+}
+
 bool jkxJedi::FindFollowerEnemy( ) {
 	idActor	  *opponent	  = NearestVisibleEnemy( );
 	const bool fromLeader = opponent == NULL;
-	if ( fromLeader && leader->IsType( idAI::Type ) ) {
-		idEntity *assigned = static_cast<idAI *>( leader.GetEntity( ) )->GetEnemy( );
+	if ( fromLeader ) {
+		idEntity *assigned = NULL;
+		if ( leader->IsType( idAI::Type ) ) {
+			assigned = static_cast<idAI *>( leader.GetEntity( ) )->GetEnemy( );
+		} else if ( leader->IsType( idPlayer::Type ) ) {
+			assigned = PlayerOpponent( *static_cast<idPlayer *>( leader.GetEntity( ) ) );
+		}
 		for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); assigned && actor;
 			  actor			 = actor->teamNode.Next( ) ) {
 			if ( actor == assigned ) {

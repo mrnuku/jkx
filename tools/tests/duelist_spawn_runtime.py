@@ -32,6 +32,9 @@ def main():
     ambush.add_argument("--follow-defaults", action="store_true")
     ambush.add_argument("--follow-enemy", action="store_true")
     ambush.add_argument("--follow-sight", action="store_true")
+    ambush.add_argument("--follow-player-hit", action="store_true")
+    ambush.add_argument("--follow-player-hurt", action="store_true")
+    ambush.add_argument("--follow-player-priority", action="store_true")
     args = parser.parse_args()
     victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget or args.gloat_save
     root = Path(__file__).resolve().parents[2]
@@ -88,6 +91,16 @@ def main():
                     "testMission call hurtShadow", "waitMsec 100", "testMission call reportCloak",
                     "waitMsec 1400", "testMission call reportCloak", "testMission call killShadow",
                     "waitMsec 100", "testMission call reportCloak", "waitMsec 100"]
+    if args.follow_player_priority:
+        commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget", "testMission call setupPlayerRelay",
+                    "testMission call setupShooter", "waitMsec 300", "testMission call shotFromTrooper", "waitMsec 100",
+                    "testMission call reportPriority", "testMission call shotFromJedi", "waitMsec 100",
+                    "testMission call reportPriority", "testMission call shotFromTrooper", "waitMsec 100",
+                    "testMission call reportPriority", "waitMsec 100"]
+    if args.follow_player_hit or args.follow_player_hurt:
+        commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget", "testMission call setupPlayerRelay",
+                    "waitMsec 300", "ai_debugActions escort", "testMission call reportPlayerRelay",
+                    "testMission call exchangeDamage", "waitMsec 500", "testMission call reportPlayerRelay", "waitMsec 100"]
     if args.follow_enemy or args.follow_sight:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupEnemyRelay", "waitMsec 300", "ai_debugActions escort",
@@ -223,6 +236,41 @@ void reportShadows() {
     reportShadow($shadow_one);
     reportShadow($shadow_two);
 }
+void setupPlayerRelay() {
+    $tavion.remove();
+    $player1.setOrigin('930 -1220 -31');
+    sys.setSpawnArg("name", "rear_target");
+    sys.setSpawnArg("origin", "580 -1220 -31");
+    sys.setSpawnArg("cinematic", "1");
+    sys.spawn("tavion");
+    sys.setSpawnArg("name", "escort");
+    sys.setSpawnArg("origin", "820 -1220 -31");
+    sys.setSpawnArg("angle", "0");
+    sys.spawn("luke");
+}
+void setupShooter() {
+    sys.setSpawnArg("name", "shooter");
+    sys.setSpawnArg("origin", "570 -1300 -31");
+    sys.setSpawnArg("cinematic", "1");
+    sys.spawn("stormtrooper");
+}
+void shotFromTrooper() {
+    sys.radiusDamage($player1.getOrigin() + '0 0 20', $shooter, $shooter, $shooter, "damage_saber_1", 0.15);
+}
+void shotFromJedi() {
+    sys.radiusDamage($player1.getOrigin() + '0 0 20', $rear_target, $rear_target, $rear_target, "damage_saber_1", 0.15);
+}
+void reportPriority() {
+    sys.println("PLAYER_PRIORITY hp=" + $player1.getHealth() + " opponent=" + $player1.getKey("opponentSpawnId"));
+}
+void exchangeDamage() {
+    entity source = ''' + ('$rear_target' if args.follow_player_hurt else '$player1') + ''';
+    entity target = ''' + ('$player1' if args.follow_player_hurt else '$rear_target') + ''';
+    sys.radiusDamage(target.getOrigin() + '0 0 20', source, source, source, "damage_saber_1", 0.25);
+}
+void reportPlayerRelay() {
+    sys.println("PLAYER_RELAY playerHP=" + $player1.getHealth() + " targetHP=" + $rear_target.getHealth() + " empty=" + ($escort.getEnemy() == $null_entity) + " assigned=" + ($escort.getEnemy() == $rear_target));
+}
 void setupEnemyRelay() {
     $tavion.remove();
     sys.setSpawnArg("name", "rear_target");
@@ -357,6 +405,22 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.follow_player_priority:
+        rows = re.findall(r"^PLAYER_PRIORITY hp=(\d+) opponent=(\d+)", log, re.M)
+        if (len(rows) != 3 or not int(rows[0][0]) > int(rows[1][0]) > int(rows[2][0]) or
+                rows[0][1] == rows[1][1] or rows[1][1] != rows[2][1]):
+            raise RuntimeError(f"Wrong player target priority: {rows}")
+        print(rows)
+        return
+    if args.follow_player_hit or args.follow_player_hurt:
+        rows = re.findall(r"^PLAYER_RELAY playerHP=(\d+) targetHP=(\d+) empty=(\d) assigned=(\d)", log, re.M)
+        victim = 0 if args.follow_player_hurt else 1
+        decision = re.search(r"JEDI_FOLLOW_ENEMY .*actor=escort opponent=rear_target source=leader", log)
+        if (len(rows) != 2 or rows[0][2:] != ("1", "0") or rows[1][2:] != ("0", "1") or
+                int(rows[0][victim]) <= int(rows[1][victim]) or not decision):
+            raise RuntimeError(f"Missing player damage target inheritance: {rows}")
+        print(rows, decision[0])
+        return
     if args.follow_enemy or args.follow_sight:
         rows = re.findall(r"^FOLLOW_RELAY guideSelf=(\d) guideHostile=(\d) escortEmpty=(\d) escortHostile=(\d)", log, re.M)
         if (len(rows) != 3 or rows[0] != ("0", "0", "1", "0") or
