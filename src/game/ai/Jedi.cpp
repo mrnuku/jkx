@@ -464,6 +464,7 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 	if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP ) {
 		EndForceChannel( true );
 	}
+	spawnArgs.SetInt( "enemyCheckDebounceTime", 0 );
 	const bool result = idAI::Pain( inflictor, attacker, damage, direction, location );
 	if ( spawnArgs.FindKey( "ambushMoveType" ) && health > 0 ) {
 		const bool legs =
@@ -488,8 +489,13 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 // Jedi_Patrol examines clients in slot order. A nearby enemy can be
 // acquired through an obstruction if both actors share the PVS.
 bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
-	if ( GetEnemy( ) ) {
-		return idAI::CheckForEnemy( useFov, force );
+	idEntity *current = GetEnemy( );
+	if ( current && current->health > 0 && !current->fl.notarget && IsAllowedTarget( current ) ) {
+		// NPC_BSJedi_Default checks for a replacement after the combat decision.
+		return true;
+	}
+	if ( current ) {
+		ClearEnemy( current->health <= 0 );
 	}
 	if ( !combat.fl.aware || combat.fl.ignoreEnemies || cinematic || aifl.scripted ||
 		 spawnArgs.FindKey( "ambushMoveType" ) ) {
@@ -583,6 +589,51 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 		LookAtEntity( best, 1.0f );
 	}
 	return false;
+}
+
+void jkxJedi::ReconsiderEnemy( idEntity &opponent, jk2::jediAttack_t request ) {
+	const int now = gameLocal.time;
+	if ( now <= spawnArgs.GetInt( "enemyCheckDebounceTime" ) || combat.fl.ignoreEnemies || aifl.scripted ||
+		 request != jk2::jediAttack_t::HOLD || CombatPhase( ) == FORCE_CAST || CombatPhase( ) == SABER_FLIGHT ||
+		 now < spawnArgs.GetInt( "force_speed_until" ) ||
+		 jk2::JediWalkButton( spawnArgs.GetInt( "duel_forwardmove" ), now, spawnArgs.GetInt( "walking" ),
+							  spawnArgs.GetInt( "taunting" ) ) ) {
+		return;
+	}
+	idActor			 *nearest  = NULL;
+	float			  distance = idMath::INFINITY;
+	const bool		  useFov   = idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_stand_and_shoot" ) != 0 &&
+								 idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_hunt_and_kill" ) != 0;
+	const int		  previous = spawnArgs.GetInt( "lastEnemy", "-1" );
+	const pvsHandle_t pvs	   = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
+	if ( now > spawnArgs.GetInt( "mind_trick_until" ) ) {
+		for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
+			  actor			 = actor->teamNode.Next( ) ) {
+			if ( actor->health <= 0 || actor->fl.notarget || actor->IsHidden( ) || !IsAllowedTarget( actor ) ||
+				 gameLocal.GetSpawnId( actor ) == previous ) {
+				continue;
+			}
+			const float range = ( actor->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
+			if ( range > distance || ( range == distance && nearest && actor->entityNumber >= nearest->entityNumber ) ||
+				 range > Square( combat.visRange ) ||
+				 !gameLocal.pvs.InCurrentPVS( pvs, actor->GetPVSAreas( ), actor->GetNumPVSAreas( ) ) ||
+				 !CanSee( actor, useFov ) ) {
+				continue;
+			}
+			nearest	 = actor;
+			distance = range;
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	if ( nearest && nearest != &opponent && SetEnemy( nearest ) ) {
+		spawnArgs.SetInt( "lastEnemy", gameLocal.GetSpawnId( &opponent ) );
+	}
+	const int deadline = now + 1000 + JediRandomInt( 2001 );
+	spawnArgs.SetInt( "enemyCheckDebounceTime", deadline );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_RECHECK t=%d actor=%s previous=%s selected=%s until=%d\n", now, GetName( ),
+						  opponent.GetName( ), GetEnemy( ) ? GetEnemy( )->GetName( ) : "none", deadline );
+	}
 }
 
 void jkxJedi::RateEnemy( const idEntity *target ) {
@@ -3502,6 +3553,9 @@ void jkxJedi::Think( ) {
 	}
 	if ( active ) {
 		JumpOffGroundActor( );
+	}
+	if ( decide ) {
+		ReconsiderEnemy( *enemy, request );
 	}
 	if ( CombatPhase( ) == SABER_FLIGHT ) {
 		UpdateThrownSaber( );

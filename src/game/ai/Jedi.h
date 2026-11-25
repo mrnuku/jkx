@@ -37,6 +37,7 @@ protected:
 	void Event_PostSpawn( ) override;
 	bool MoveToEnemy( ) override;
 	bool CheckForEnemy( bool useFov, bool force ) override;
+	void ReconsiderEnemy( idEntity &opponent, jk2::jediAttack_t request );
 	bool CanMove( ) const override;
 	bool CanTurn( ) const override;
 	bool UpdateRunStatus( ) override;
