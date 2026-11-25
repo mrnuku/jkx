@@ -555,14 +555,19 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 	gameLocal.pvs.FreeCurrentPVS( pvs );
 	spawnArgs.SetBool( "watchingEnemy", best != NULL );
 	const int until = spawnArgs.GetInt( "watchTime", "-1" );
-	if ( !best || ( !acquire && !CanSee( best, false ) ) ) {
+	if ( !best ) {
+		return false;
+	}
+	if ( !acquire && !CanSee( best, false ) ) {
 		if ( until <= gameLocal.time ) {
-			LookAtEntity( NULL, 0 );
+			lookTarget = NULL;
 		}
 		return false;
 	}
 	if ( acquire || !best->IsType( idPlayer::Type ) ) {
 		if ( SetEnemy( best ) ) {
+			// G_SetEnemy rates the new opponent before Jedi_Patrol sets aggression.
+			RateEnemy( best );
 			spawnArgs.SetInt( "aggression", 3 );
 			spawnArgs.SetInt( "enemyCheckDebounceTime", gameLocal.time + 3000 + JediRandomInt( 7001 ) );
 			return true;
@@ -579,6 +584,10 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 		}
 		spawnArgs.SetInt( "investigateCount", ++count );
 		spawnArgs.SetInt( "watchTime", gameLocal.time + 4000 + JediRandomInt( 6001 ) );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_INVESTIGATE t=%d actor=%s count=%d look=%s focus=%d\n", gameLocal.time, GetName( ),
+							  count, lookTarget ? lookTarget->GetName( ) : "none", int( focusType == AIFOCUS_TARGET ) );
+		}
 	}
 	if ( distance < Square( 440.0f ) || count >= 2 ) {
 		FaceChaseGoal( *best );
@@ -586,7 +595,7 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 			spawnArgs.SetBool( "watchIgnite", true );
 		}
 	} else if ( distance >= Square( 550.0f ) && count != 1 ) {
-		LookAtEntity( best, 1.0f );
+		lookTarget = best;
 	}
 	return false;
 }
