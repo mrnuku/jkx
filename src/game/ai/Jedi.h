@@ -84,6 +84,7 @@ private:
 	bool JumpOffRunningWall( int side, const idAnimBlend &legs );
 	void SetDefenseTimers( jk2::jediDefense_t defense );
 	bool CanFlipOver( idEntity &target, const idVec3 &forward ) const;
+	jkx::saberMoveName_t ChooseFlipAttack( );
 	bool EvasionJumpClear( const idVec3 &launch, const char *&reason );
 	bool JumpTrajectoryClear( const idVec3 &launch, bool allowOpponent, const char *&reason,
 							  float gravityScale = 1.0f );

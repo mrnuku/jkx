@@ -216,6 +216,14 @@ inline bool JediFlipTarget( int style, jediRank_t rank, int levitation, float di
 		   distance < 100.0f && facing > 0.3f;
 }
 
+// PM_AttackForEnemyPos and PM_SaberAttackForMovement roll before testing the target hull.
+template<class Random>
+inline bool JediTryFlipAttack( Random &random, int style, int levitation, bool locked, bool recentGround, bool jumping,
+							   jediRank_t rank ) {
+	return ( style == 2 || style == 5 ) && levitation > 1 && !locked && recentGround &&
+		   ( random( 3 ) == 0 || jumping ) && ( rank == RANK_CREWMAN || rank >= RANK_LT ) && random( 3 ) == 0;
+}
+
 inline bool JediInPowerRange( float reach, bool dontFire ) {
 	return reach > ( dontFire ? 64.0f : 50.0f ) && reach <= 256.0f;
 }

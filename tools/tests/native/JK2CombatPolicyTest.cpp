@@ -355,6 +355,17 @@ static bool CheckStrongJump( ) {
 }
 
 static bool CheckFlipTargets( ) {
+	IdleDraws grounded = { { 2, 0, 0 }, { 3, 3, 3 }, 0, true };
+	IdleDraws airborne = { { 2, 0 }, { 3, 3 }, 0, true };
+	if ( jk2::JediTryFlipAttack( grounded, 3, 3, false, true, false, jk2::RANK_LT ) ||
+		 jk2::JediTryFlipAttack( grounded, 5, 3, false, false, true, jk2::RANK_LT ) ||
+		 jk2::JediTryFlipAttack( grounded, 5, 3, true, true, false, jk2::RANK_LT ) || grounded.count != 0 ||
+		 jk2::JediTryFlipAttack( grounded, 5, 3, false, true, false, jk2::RANK_LT ) || grounded.count != 1 ||
+		 !jk2::JediTryFlipAttack( grounded, 5, 3, false, true, false, jk2::RANK_LT ) || grounded.count != 3 ||
+		 !jk2::JediTryFlipAttack( airborne, 2, 2, false, true, true, jk2::RANK_CREWMAN ) || airborne.count != 2 ||
+		 !grounded.valid || !airborne.valid ) {
+		return false;
+	}
 	return jk2::JediFlipTarget( 5, jk2::RANK_LT, 2, 99, 0.31f ) &&
 		   jk2::JediFlipTarget( 2, jk2::RANK_CREWMAN, 3, 45, 1 ) &&
 		   !jk2::JediFlipTarget( 2, jk2::RANK_LT_JG, 3, 45, 1 ) && !jk2::JediFlipTarget( 3, jk2::RANK_LT, 3, 45, 1 ) &&
