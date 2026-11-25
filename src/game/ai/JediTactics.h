@@ -318,6 +318,15 @@ inline jediTauntResponse_t JediTauntResponse( int reach, bool gesture, int remai
 	return gesture && remaining < 2000 ? jediTauntResponse_t::IGNITE : jediTauntResponse_t::WAIT;
 }
 
+// Both Grip branches in Jedi_CombatDistance request speech before executing the power.
+template<class Random>
+inline int JediGripTaunt( Random &random, int now, int chatter, int speakerUntil, int teamUntil ) {
+	if ( chatter > now || speakerUntil >= now || teamUntil >= now ) {
+		return 0;
+	}
+	return 1 + random( 3 );
+}
+
 // Jedi_BattleTaunt uses strict speech deadlines and a separate five-to-ten-second chatter timer.
 template<class Random>
 inline int JediTauntEvent( Random &random, int now, int chatter, int speakerUntil, int teamUntil, bool training,

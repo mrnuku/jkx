@@ -245,6 +245,13 @@ def report_jedi_decisions(trace, opponent="tavion"):
         powers[actor, rule, power, "started" if started == "1" else "declined"] += 1
     for key, count in sorted(powers.items()):
         print("Force decision:", *key, count)
+    for taunt in re.finditer(r"^JEDI_GRIP_TAUNT t=(\d+) actor=(\S+) rule=(\S+) event=([123]) until=(\d+) sound=(\d+)$", trace, re.M):
+        tick, actor, rule, event, until, sound = taunt.groups()
+        decision = re.search(rf"^DUEL_FORCE t={tick} actor={re.escape(actor)} rule={re.escape(rule)} "
+                             r"request=force_grip_level started=([01]) ", trace[taunt.end():], re.M)
+        if not decision or int(until) != int(tick) + 3000:
+            raise RuntimeError(f"{actor} Grip taunt at {tick} has no matching decision or incorrect deadline")
+        print(f"Grip taunt: {actor} event {event} at {tick} ms, sound {sound} ms, cast started={decision[1]}")
     grip_ticks = Counter()
     for actor, rank, player, damage, delay in re.findall(
             r"^DUEL_GRIP_TICK t=\d+ actor=(\S+) rank=([123]) player=([01]) damage=(\d+) delay=(\d+)$", trace, re.M):
