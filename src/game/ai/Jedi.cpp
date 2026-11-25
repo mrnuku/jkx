@@ -1259,8 +1259,12 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 		PursuitSpeech( target, static_cast<int>( distance ), false );
 	}
 	if ( !thrown && lockWon ) {
-		direction = distance > 0.0f ? 1 : 0;
-		if ( distance > 128.0f || !target.IsType( idActor::Type ) ||
+		// Jedi_CombatDistance expires the strafe orders even on the tick the advantage ends.
+		spawnArgs.SetInt( "strafeLeft", now - 1 );
+		spawnArgs.SetInt( "strafeRight", now - 1 );
+		const int reach = static_cast<int>( distance );
+		direction		= reach > 0 ? 1 : 0;
+		if ( reach > 128 || !target.IsType( idActor::Type ) ||
 			 static_cast<idActor &>( target ).GetPainDebounceTime( ) + 2000 < now ) {
 			spawnArgs.Delete( "lock_won_enemy" );
 		}

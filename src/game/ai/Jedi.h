@@ -34,6 +34,8 @@ public:
 	bool RepelGrip( idActor &caster, int gripRank );
 	bool BreakGrip( idActor &caster );
 
+	jk2::jediRank_t Rank( ) const;
+
 protected:
 	void OnDeath( ) override;
 	void Event_PostSpawn( ) override;
@@ -142,7 +144,6 @@ private:
 	void AdjustSaberStyle( int requested );
 	void UpdateSaberStyle( bool attacking );
 	void RateEnemy( const idEntity *target );
-	jk2::jediRank_t Rank( ) const;
 	jkx::saberMoveName_t MovingAttack( );
 	jkx::saberMoveName_t AttackForEnemyPosition( bool positional );
 	jkx::saberMoveName_t AttackFromQuad( jkx::saberQuadrant_t from );

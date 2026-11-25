@@ -207,6 +207,10 @@ public:
 		return pain_debounce_time;
 	}
 
+	void SetPainDebounceTime( int until ) {
+		pain_debounce_time = until;
+	}
+
 	void ClearPain( void );
 	virtual bool			Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 	virtual void			AddDamageEffect( const trace_t &collision, const idVec3 &velocity, const char *damageDefName, idEntity* inflictor );
