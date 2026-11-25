@@ -147,6 +147,18 @@ def report_jedi_decisions(trace, opponent="tavion"):
           f"controller rejected {(requests & rejected).total()}, without an outcome {unaccounted.total()}")
     if unaccounted:
         raise RuntimeError(f"Missing playback outcome for {next(iter(unaccounted))}")
+    bindings = {}
+    for actor, stamp in re.findall(r"^SABER_BIND actor=(\w+) .*? start=(\d+) end=\d+ event=advance$", trace, re.M):
+        bindings.setdefault(actor, []).append(int(stamp))
+    for stamp, actor, move, end, request in re.findall(
+            r"^DUEL_RECOVERY_END t=(\d+) actor=(\w+) move=(\d+) end=(-?\d+) request=(\d+)", trace, re.M):
+        if int(move) <= 1:
+            continue
+        if int(stamp) < int(end):
+            raise RuntimeError(f"{actor} returned to stance at {stamp} before move {move} ended at {end}")
+        next_bind = next((time for time in bindings.get(actor, ()) if time >= int(stamp)), None)
+        if next_bind is not None and next_bind - int(stamp) < 150:
+            print(f"Recovery at {stamp}: {actor} finished move {move}, next bind after {next_bind-int(stamp)} ms")
     flips = Counter((actor, stamp, move) for stamp, actor, move in re.findall(
         r"^DUEL_FLIP_CHOICE t=(\d+) actor=(\w+) from=\d+ request=(\d+) ", trace, re.M))
     launches = Counter()
