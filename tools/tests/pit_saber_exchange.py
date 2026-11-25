@@ -818,6 +818,7 @@ def report_attack_playback(trace):
     takeoff_samples = 0
     jump_legs = {}
     landed_moving = {}
+    landed_duck = {}
     wall_legs = {}
     wall_spin_samples = 0
     wall_stops = {}
@@ -829,6 +830,9 @@ def report_attack_playback(trace):
     def resumed_gait(actor, legs):
         # PM_Footsteps checks the current leg clip. A moving landing can yield to gait
         # after a leg-only jump while the original torso binding keeps playing.
+        crouch = landed_duck.get(actor)
+        if crouch and crouch[0] == previous_bind.get(actor) and last_pose[actor][0] < crouch[1]:
+            return legs in ("BOTH_CROUCH1", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK")
         return (actor in landed_moving and landed_moving[actor] == previous_bind.get(actor)
                 and re.fullmatch(r"(walk|run)(_(backwards|left|right))?", legs))
     for line in trace.splitlines():
@@ -841,13 +845,20 @@ def report_attack_playback(trace):
         takeoff = re.match(r"DUEL_TAKEOFF t=(\d+) actor=(\w+) clip=(\w+) both=0 ", line)
         if takeoff:
             landed_moving.pop(takeoff[2], None)
+            landed_duck.pop(takeoff[2], None)
             jump_legs[takeoff[2]] = (previous_bind.get(takeoff[2]), takeoff[3])
+        air_duck = re.fullmatch(r"DUEL_AIR_DUCK t=(\d+) actor=(\w+) from=(BOTH_JUMP\w+)", line)
+        if air_duck and jump_legs.get(air_duck[2]) == (previous_bind.get(air_duck[2]), air_duck[3]):
+            jump_legs[air_duck[2]] = (previous_bind.get(air_duck[2]), "BOTH_CROUCH1")
         landing = re.match(r"DUEL_LAND t=(\d+) actor=(\w+) from=(\w+) clip=(BOTH_(?:FORCE)?LAND(?:BACK|LEFT|RIGHT)?1)$", line)
         if landing and jump_legs.get(landing[2]) == (previous_bind.get(landing[2]), landing[3]):
             jump_legs[landing[2]] = (previous_bind.get(landing[2]), landing[4])
         gait = re.fullmatch(r"DUEL_LAND_MOVE t=(\d+) actor=(\w+) from=(\w+)", line)
         if gait and gait[2] in previous_bind and jump_legs.get(gait[2]) == (previous_bind[gait[2]], gait[3]):
             landed_moving[gait[2]] = previous_bind[gait[2]]
+        crouch = re.fullmatch(r"DUEL_LAND_DUCK t=(\d+) actor=(\w+) from=(\w+) until=(\d+)", line)
+        if crouch and crouch[2] in previous_bind and jump_legs.get(crouch[2]) == (previous_bind[crouch[2]], crouch[3]):
+            landed_duck[crouch[2]] = (previous_bind[crouch[2]], int(crouch[4]))
         lost = re.match(r"DUEL_WALL_LOST t=(\d+) actor=(\w+) side=(-?1) fraction=([\d.]+) normalZ=([-\d.]+) end=(\d+)", line)
         if lost:
             stamp, actor, side, fraction, normal_z, end = lost.groups()
@@ -1114,6 +1125,7 @@ def main():
     parser.add_argument("--held-disarm", nargs="?", const="knockaway", choices=("knockaway", "broken-guard"),
                         help="give Luke and Reborn extra health and observe a specific disarm and recovery")
     parser.add_argument("--weak-guard", action="store_true", help="observe a medium cut breaking Reborn's low defense")
+    parser.add_argument("--duck-landing", action="store_true", help="check the leg pose after landing with an active defensive crouch")
     parser.add_argument("--injured-chase", action="store_true", help="start Tavion at 29 health above Luke on the bridge")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
@@ -1175,6 +1187,8 @@ def main():
         parser.error("--held-disarm requires a native Reborn battle")
     if args.weak_guard and not (args.native_only and args.battle and args.opponent == "reborn" and not args.held_disarm):
         parser.error("--weak-guard requires a separate native Reborn battle")
+    if args.duck_landing and not (args.native_only and args.battle and args.opponent == "reborn" and not args.held_disarm and not args.weak_guard):
+        parser.error("--duck-landing requires a separate native Reborn battle")
     if args.injured_chase and not (args.native_only and args.battle == "bridge" and args.opponent == "tavion"):
         parser.error("--injured-chase requires a native Tavion bridge fight")
     if args.require_grip_voice and not args.npc_grip:
@@ -1267,6 +1281,8 @@ def main():
         stem += "_injured"
     if args.weak_guard:
         stem += "_weak_guard"
+    if args.duck_landing:
+        stem += "_duck_landing"
     if args.second_opponent:
         stem += "_second"
     if args.require_force_during_throw:
@@ -1312,7 +1328,7 @@ def main():
             native[-2] += " taunting 10000 saber_active 0"
         if args.held_disarm == "broken-guard":
             native[-2] += " saber_style 3"
-        if args.weak_guard:
+        if args.weak_guard or args.duck_landing:
             native[-2] += " saber_style 2"
         if args.npc_grip:
             native[-2] += " force_push_level 0"
@@ -1392,7 +1408,7 @@ def main():
                                " no_acrobatics 1 no_enemy_chase 1 force_saber_throw_level 0 force_pull_level 0"
                                f" force_grip_level {args.npc_grip or 0}")
                 native.append('script "$luke.becomePassive(1);"')
-        if args.held_disarm or args.weak_guard:
+        if args.held_disarm or args.weak_guard or args.duck_landing:
             native.extend(["waitMsec 250", 'script "$luke.setHealth(5000); $reborn.setHealth(5000);"'])
     elif not args.from_spawn:
         reference.extend(["setviewpos 790 -1092 20 0", "give weaponnum 1", "weapon 1"])
@@ -1596,6 +1612,8 @@ void presentAlternateTarget() {
     engine_log = profile / "jkx/logs" / f"{label}.log"
     engine_log.unlink(missing_ok=True)
     observation = None
+    if args.duck_landing:
+        observation = re.compile(r"^DUEL_LAND_DUCK .*actor=reborn ")
     if args.weak_guard:
         observation = re.compile(r"^DUEL_GUARD_BREAK .*attacker=luke defender=reborn power=2 defense=1 ")
     if args.held_disarm:
@@ -1728,6 +1746,15 @@ void presentAlternateTarget() {
             print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
+            if args.duck_landing:
+                landing = re.search(r"^DUEL_LAND_DUCK t=(\d+) actor=reborn from=(\w+) until=(\d+)$", native_trace, re.M)
+                if not landing:
+                    raise RuntimeError("Reborn never landed with an active defensive crouch")
+                pose = re.search(r"^SABER_POSE t=(\d+) actor=reborn .*? legs=(\w+)", native_trace[landing.end():], re.M)
+                if (not pose or int(pose[1]) - int(landing[1]) not in (0, 16) or int(pose[1]) >= int(landing[3])
+                        or pose[2] not in ("BOTH_CROUCH1", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK")):
+                    raise RuntimeError(f"Reborn failed to take a crouched gait on landing: {landing[0]}, {pose}")
+                print(landing[0], "legs=" + pose[2])
             if args.weak_guard:
                 decision = re.search(r"^DUEL_GUARD_BREAK t=(\d+) attacker=luke defender=reborn power=2 defense=1 dot=([-\d.]+) follow=([01])$", native_trace, re.M)
                 if not decision or abs(float(decision[2])) > 0.25:
