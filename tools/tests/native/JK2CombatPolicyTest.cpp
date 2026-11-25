@@ -262,6 +262,17 @@ struct LandingDraws {
 };
 
 static bool CheckChaseLanding( ) {
+	IdleDraws knock = { { jk2::RANK_CAPTAIN, jk2::RANK_CAPTAIN + 1, 0 },
+						{ jk2::RANK_CAPTAIN + 2, jk2::RANK_CAPTAIN + 2, jk2::RANK_CAPTAIN + 2 },
+						0,
+						true };
+	if ( jk2::JediLandingKnockdown( knock, true, false, false, true, 0, true ) ||
+		 jk2::JediLandingKnockdown( knock, true, true, false, true, jk2::RANK_CAPTAIN, true ) ||
+		 !jk2::JediLandingKnockdown( knock, true, true, false, true, jk2::RANK_CAPTAIN, true ) ||
+		 !jk2::JediLandingKnockdown( knock, false, false, true, true, jk2::RANK_CAPTAIN, false ) || !knock.valid ||
+		 knock.count != 3 ) {
+		return false;
+	}
 	for ( int choice = 0; choice < 4; ++choice ) {
 		int		  forward = 0;
 		int		  right	  = 0;

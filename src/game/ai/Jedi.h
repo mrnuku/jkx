@@ -53,7 +53,9 @@ private:
 		GUARD,
 		TRANSITION,
 		FLIP_ATTACK,
-		ATTACK_BOUNCE
+		ATTACK_BOUNCE,
+		KNOCKDOWN,
+		GETTING_UP
 	};
 
 	jkxSaberMoveController saberMoves;
@@ -85,6 +87,7 @@ private:
 	bool UpdateSpinFlip( float &yaw );
 	bool applyingFlipYaw = false;
 	void JumpOffGroundActor( );
+	void JumpFromSupport( const idActor &actor, const char *clip );
 	void PlayJumpTakeoff( int forward, int right, bool charged );
 	bool JumpOffRunningWall( int side, const idAnimBlend &legs );
 	void SetDefenseTimers( jk2::jediDefense_t defense );

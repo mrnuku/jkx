@@ -513,6 +513,8 @@ def report_attack_playback(trace):
     wall_legs = {}
     wall_spin_samples = 0
     wall_stops = {}
+    landings = {(actor, stamp, clip) for stamp, actor, clip in re.findall(
+        r"^DUEL_LANDING_FALL t=(\d+) actor=(\w+) jumper=\w+ clip=(BOTH_KNOCKDOWN[134])$", trace, re.M)}
     # PM_SpinningSaberAnim's transitions on all styles, plus the fast-style set.
     spins = {"BR__L", "BR_BL", "_R_BL", "_L_BR", "BL_BR", "BL__R"}
     fast_spins = {"_R__L", "TR_BL", "BR_TL", "TL_BR", "_L__R", "BL_TR"}
@@ -663,6 +665,9 @@ def report_attack_playback(trace):
                 interrupted_cuts += 1
                 power = started_powers[actor, start, clip]
                 print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, event {power}")
+            elif (actor, start, clip) in landings:
+                interrupted_cuts += 1
+                print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, event actor_landing")
             elif wall_stops.pop(actor, None) == (int(start), clip):
                 interrupted_cuts += 1
                 print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, event wall_lost")
@@ -1186,6 +1191,23 @@ def main():
                            for t, support in supports):
                     raise RuntimeError("Luke did not separate from Tavion after the support jump")
                 print(f"Luke jumped off Tavion at {tick} ms, velocity {velocity}")
+                fall = re.search(rf"^DUEL_LANDING_FALL t={tick} actor=tavion jumper=luke clip=(\w+)$",
+                                 native_trace, re.M)
+                if fall:
+                    phases = re.findall(r"^JKX_DUELIST tavion (\w+) origin .*? end=(\d+) time=(\d+)$",
+                                        native_trace, re.M)
+                    phases = [(clip, int(end), int(start)) for clip, end, start in phases if int(start) >= int(tick)]
+                    if (len(phases) < 3 or phases[0][0] != fall[1] or phases[0][2] != int(tick)
+                            or "GETUP" not in phases[1][0] or phases[1][2] < phases[0][1]
+                            or phases[2][2] < phases[1][1]):
+                        raise RuntimeError(f"Incomplete opening landing recovery: {phases[:3]}")
+                    for clip, end, start in phases[:2]:
+                        poses = re.findall(rf"^SABER_POSE t=(\d+) actor=tavion .*?torso={clip} frame=(\d+) "
+                                           rf".*?legs={clip} frame=(\d+)", native_trace, re.M)
+                        samples = [(int(torso), int(legs)) for t, torso, legs in poses if start <= int(t) < end]
+                        if any(len({sample[channel] for sample in samples}) < 2 for channel in (0, 1)):
+                            raise RuntimeError(f"Missing full-body playback for {clip} at {start}")
+                    print(f"Tavion played {phases[0][0]} and {phases[1][0]}, then started {phases[2][0]}")
             if args.injured_chase:
                 steps = re.findall(r"^DUEL_CHASE_ADVANCE t=(\d+) actor=tavion health=(\d+) rise=([-\d.]+) retry=(\d+)", native_trace, re.M)
                 if not steps:
