@@ -34,6 +34,9 @@ def main():
     ambush.add_argument("--follow-enemy", action="store_true")
     ambush.add_argument("--follow-sight", action="store_true")
     ambush.add_argument("--follow-alert", action="store_true")
+    ambush.add_argument("--follow-bolt", action="store_true")
+    ambush.add_argument("--follow-npc-bolt", action="store_true")
+    ambush.add_argument("--follow-impact", action="store_true")
     ambush.add_argument("--follow-alert-save", action="store_true")
     ambush.add_argument("--follow-player-hit", action="store_true")
     ambush.add_argument("--follow-player-hurt", action="store_true")
@@ -151,6 +154,18 @@ def main():
             "testMission call enableFollowerAlerts", "waitMsec 120", "testMission call reportAlertFollower",
             "waitMsec 100", "loadGame jedi_alert_fixture", "waitMsec 400", "testMission call enableFollowerAlerts",
             "waitMsec 150", "testMission call reportAlertFollower", "waitMsec 100"]
+    if args.follow_bolt or args.follow_impact or args.follow_npc_bolt:
+        fire = ["openq4_testInput 80 attack"]
+        if args.follow_npc_bolt:
+            fire = ["testMission call fireTrooperBolt"]
+        if args.follow_impact:
+            fire = ['spawn target_null name floor_aim origin "820 -1220 -40"',
+                    "openq4_testInput 200 aim floor_aim", "waitMsec 150", "openq4_testInput 80 aim floor_aim attack"]
+        commands = ["g_skill 1", "g_debugWeapon 1", "devmap jk2/pit", "waitMsec 500", "god", "give all",
+                    "testWeaponScope weapon_e11", "waitMsec 1000", "testMission call setupBoltFollower",
+                    "waitMsec 300", "ai_debugActions listener", "testMission call reportAlertFollower",
+                    "waitMsec 100", *fire, "waitMsec 500",
+                    "testMission call reportAlertFollower", "waitMsec 100"]
     if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupFollower", "waitMsec 900", "ai_debugActions follower",
@@ -174,6 +189,7 @@ def main():
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
         output.write('''scriptEvent float jkxGetArmor();
+scriptEvent void attack(string attackName, string jointName);
 void setupPatrol() {
     $tavion.remove();
     $player1.setOrigin('600 -1220 -31');
@@ -384,11 +400,39 @@ void setupAlertFollower() {
     sys.setSpawnArg("ignore_alerts", "1");
     sys.spawn("reborn");
 }
+void setupBoltFollower() {
+    $tavion.remove();
+    $player1.setOrigin('580 -1220 -31');
+    $player1.setViewAngles('0 0 0');
+    sys.setSpawnArg("name", "alert_guide");
+    sys.setSpawnArg("cinematic", "1");
+    sys.setSpawnArg("origin", "820 -1100 -31");
+    sys.spawn("''' + ("luke" if args.follow_npc_bolt else "reborn") + '''");
+    sys.setSpawnArg("name", "listener");
+    sys.setSpawnArg("leader", "alert_guide");
+    sys.setSpawnArg("origin", "820 -1140 -31");
+    sys.setSpawnArg("angle", "270");
+    sys.setSpawnArg("earRange", "''' + ("180" if args.follow_impact else "1") + '''");
+    sys.setSpawnArg("visRange", "''' + ("1" if args.follow_impact else "160") + '''");
+    sys.spawn("''' + ("luke" if args.follow_npc_bolt else "reborn") + '''");
+    ''' + ('''$player1.setOrigin('600 -1390 -31');
+    sys.setSpawnArg("name", "shooter");
+    sys.setSpawnArg("origin", "580 -1220 -31");
+    sys.setSpawnArg("angle", "0");
+    sys.setSpawnArg("cinematic", "1");
+    sys.setSpawnArg("action_rangedAttack", "0");
+    sys.setSpawnArg("force_fire", "1");
+    sys.setSpawnArg("view_aim_point", "1200 -1220 10");
+    sys.spawn("stormtrooper");''' if args.follow_npc_bolt else '') + '''
+}
+void fireTrooperBolt() {
+    $shooter.attack("e11", "rhand");
+}
 void enableFollowerAlerts() {
     $listener.setKey("ignore_alerts", "0");
 }
 void reportAlertFollower() {
-    sys.println("FOLLOW_ALERT acquired=" + ($listener.getEnemy() == $player1) + " id=" + $listener.getKey("lastAlertID") + " delay=" + $listener.getKey("attackDelay"));
+    sys.println("FOLLOW_ALERT acquired=" + ($listener.getEnemy() == ''' + ("$shooter" if args.follow_npc_bolt else "$player1") + ''') + " id=" + $listener.getKey("lastAlertID") + " delay=" + $listener.getKey("attackDelay"));
 }
 void assignFriendly() {
     $guide.setEnemy($escort);
@@ -525,6 +569,28 @@ void killShadow() {
         if rows != [("0", ""), ("0", ""), ("1", "0"), ("0", "")] or len(shots) != 1:
             raise RuntimeError(f"Unexpected restored muzzle alert: {rows}, {len(shots)} shots")
         print(rows, "one E-11 shot across both reloads")
+        return
+    if args.follow_bolt or args.follow_npc_bolt:
+        rows = re.findall(r"^FOLLOW_ALERT acquired=([01]) id=(\d*)", log, re.M)
+        sight = re.search(r"^JEDI_FOLLOW_ALERT actor=listener id=(\d+) sense=sight radius=512.0 position=([-\d.]+) ([-\d.]+) ([-\d.]+)", log, re.M)
+        shooter = "shooter" if args.follow_npc_bolt else "player1"
+        impact = re.search(rf"^JK2_BOLT_IMPACT t=\d+ owner={shooter} collision=1 ", log, re.M)
+        if (not sight or rows != [("0", ""), ("1", sight[1])]
+                or (not args.follow_npc_bolt and int(sight[1]) < 2)
+                or not impact or sight.start() >= impact.start()
+                or not 660 < float(sight[2]) < 980 or abs(float(sight[3]) + 1220) > 40
+                or "JKX_DUELIST_BOLT_ALERT listener" in log):
+            raise RuntimeError(f"Follower failed to detect passing E-11 bolt: {rows}, {sight}")
+        print(rows, sight[0])
+        return
+    if args.follow_impact:
+        rows = re.findall(r"^FOLLOW_ALERT acquired=([01]) id=(\d*)", log, re.M)
+        sound = re.search(r"^JEDI_FOLLOW_ALERT actor=listener id=(\d+) sense=sound radius=256.0 position=([-\d.]+) ([-\d.]+) ([-\d.]+)", log, re.M)
+        impact = re.search(r"^JK2_BOLT_IMPACT t=\d+ owner=player1 collision=1 position=([-\d.]+) ([-\d.]+) ([-\d.]+)", log, re.M)
+        if (not sound or not impact or rows != [("0", ""), ("1", sound[1])] or int(sound[1]) < 2
+                or sound.groups()[1:] != impact.groups() or "JKX_DUELIST_BOLT_ALERT listener" in log):
+            raise RuntimeError(f"Follower failed to hear E-11 impact: {rows}, {sound}")
+        print(rows, sound[0])
         return
     if args.follow_alert:
         rows = re.findall(r"^FOLLOW_ALERT acquired=([01]) id=(\d*) delay=(\d*)", log, re.M)

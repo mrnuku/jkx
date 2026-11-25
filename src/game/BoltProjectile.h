@@ -5,6 +5,8 @@ class jkxBoltProjectile : public idProjectile {
 public:
 	CLASS_PROTOTYPE( jkxBoltProjectile );
 	~jkxBoltProjectile( ) override;
+	void Think( ) override;
+	void Explode( const trace_t *collision, bool showExplodeFX, idEntity *ignore, const char *sndExplode ) override;
 	void Hide( ) override;
 	void Present( ) override;
 	void Launch( const idVec3 &start, const idVec3 &direction, const idVec3 &pushVelocity, float timeSinceFire,
@@ -26,4 +28,5 @@ private:
 
 	void ReadLayers( );
 	void FreeLayers( );
+	void FlightAlerts( const idVec3 &position );
 };
