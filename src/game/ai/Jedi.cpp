@@ -249,15 +249,12 @@ bool jkxJedi::CheckAmbushPlayer( idPlayer &player ) {
 	return CanSee( &player, false );
 }
 
-void jkxJedi::DropFromCeiling( ) {
+void jkxJedi::ReleaseCeilingHold( ) {
 	SetMoveType( static_cast<moveType_t>( spawnArgs.GetInt( "ambushMoveType" ) ) );
 	spawnArgs.Delete( "ambushMoveType" );
 	ScriptedStop( );
-	StartPhase( RECOVER, "BOTH_CEILING_DROP" );
 	physicsObj.ForceDeltaMove( false );
 	physicsObj.Activate( );
-	spawnArgs.SetBool( "slowMoFall", true );
-	spawnArgs.SetBool( "duelJumping", true );
 }
 
 void jkxJedi::Save( idSaveGame *out ) const {
@@ -466,7 +463,21 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 	}
 	const bool result = idAI::Pain( inflictor, attacker, damage, direction, location );
 	if ( spawnArgs.FindKey( "ambushMoveType" ) && health > 0 ) {
-		DropFromCeiling( );
+		const bool legs =
+			idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), "BOTH_CEILING_CLING" ) == 0;
+		const bool torso =
+			idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_CEILING_CLING" ) == 0;
+		ReleaseCeilingHold( );
+		if ( torso && legs ) {
+			StartPhase( RECOVER, "BOTH_CEILING_DROP" );
+		} else if ( torso || legs ) {
+			const int channel = torso ? ANIMCHANNEL_TORSO : ANIMCHANNEL_LEGS;
+			animator.PlayAnim( channel, GetAnim( channel, "BOTH_CEILING_DROP" ), gameLocal.time, 0 );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_AMBUSH_PAIN actor=%s damage=%d legs=%d torso=%d\n", GetName( ), damage, int( legs ),
+							  int( torso ) );
+		}
 	}
 	return result;
 }
@@ -3181,10 +3192,22 @@ void jkxJedi::Think( ) {
 		return;
 	}
 	if ( spawnArgs.FindKey( "ambushMoveType" ) ) {
+		// Jedi_Patrol holds both channels on every waiting tick. SDK idle or
+		// pain states can take a channel independently of the movement type.
+		const int cling = GetAnim( ANIMCHANNEL_TORSO, "BOTH_CEILING_CLING" );
+		if ( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != cling ) {
+			animator.CycleAnim( ANIMCHANNEL_TORSO, cling, gameLocal.time, 0 );
+		}
+		if ( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != cling ) {
+			animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, gameLocal.time, 0 );
+		}
 		idPlayer *player = gameLocal.GetLocalPlayer( );
 		if ( combat.fl.aware && player && CheckAmbushPlayer( *player ) && SetEnemy( player ) ) {
 			spawnArgs.SetInt( "attackDelay", gameLocal.time + 500 + JediRandomInt( 2001 ) );
-			DropFromCeiling( );
+			ReleaseCeilingHold( );
+			StartPhase( RECOVER, "BOTH_CEILING_DROP" );
+			spawnArgs.SetBool( "slowMoFall", true );
+			spawnArgs.SetBool( "duelJumping", true );
 		} else {
 			return;
 		}
