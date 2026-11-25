@@ -756,7 +756,37 @@ def check_npc_lightning(trace, rank):
     raise RuntimeError(f"No complete rank-{rank} NPC Lightning sequence observed in {len(starts)} casts")
 
 
+def check_held_disarm(trace):
+    released = re.search(r"^DUEL_HELD_DISARM t=(\d+) actor=reborn ", trace, re.M)
+    if not released or not re.search(
+            rf"^DUEL_KNOCKAWAY t={released[1]} defender=luke .*attacker=reborn .*bound=1$",
+            trace, re.M):
+        raise RuntimeError("Reborn never lost the held saber on a confirmed Luke knockaway")
+    recoil = re.search(rf"^SABER_BIND actor=reborn move=(\d+) clip=BOTH_V1_\S+ "
+                       rf".*start={released[1]} end=(\d+) event=blade_contact$", trace, re.M)
+    flight = trace[released.end():]
+    if not recoil:
+        raise RuntimeError("Missing Reborn recoil deadline at disarm")
+    finished = re.search(rf"^DUEL_RECOVERY_END t=(\d+) actor=reborn move={recoil[1]} "
+                         rf"end={recoil[2]} ", flight, re.M)
+    recovered = re.search(r"^DUEL_(SABER_CATCH|HILT_RECOVER) t=(\d+) actor=reborn\b", flight, re.M)
+    if not recovered or not finished or not int(recoil[2]) <= int(finished[1]) <= int(recovered[2]):
+        raise RuntimeError("Reborn did not finish the recoil and recover the hilt in order")
+    print(f"Reborn disarmed at {released[1]}, finished recoil at {finished[1]} "
+          f"and recovered via {recovered[1]} at {recovered[2]} ms")
+
+
 def report_attack_playback(trace):
+    contact_binds = {(actor, tick, move): clip for actor, move, clip, tick in re.findall(
+        r"^SABER_BIND actor=(\S+) move=(\d+) clip=(\S+) .*?start=(\d+) end=\d+ event=blade_contact$", trace, re.M)}
+    knockaways = re.findall(r"^DUEL_KNOCKAWAY t=(\d+) defender=(\S+) move=(\d+) attacker=(\S+) "
+                            r"cut=\d+ recoil=(\d+) bound=([01])$", trace, re.M)
+    for tick, defender, move, attacker, recoil, bound in knockaways:
+        if (bound != "1" or not contact_binds.get((defender, tick, move), "").startswith("BOTH_K1_")
+                or not contact_binds.get((attacker, tick, recoil), "").startswith("BOTH_V1_")):
+            raise RuntimeError(f"Knockaway at {tick} did not bind both retail poses for {defender} and {attacker}")
+    if knockaways:
+        print(f"Confirmed {len(knockaways)} knockaways with same-tick defender and attacker animation bindings")
     power_clips = {"force_saber_throw_level": ("BOTH_SABERPULL",), "force_pull_level": ("BOTH_FORCEPULL",),
                    "force_lightning_level": ("BOTH_FORCELIGHTNING", "BOTH_FORCELIGHTNING_START")}
     started_powers = {(actor, tick, clip): power for tick, actor, power in re.findall(
@@ -1068,6 +1098,7 @@ def main():
     parser.add_argument("--actor-landing", action="store_true", help="place Luke just above Tavion and verify his jump off a grounded actor")
     parser.add_argument("--lost-walkway", action="store_true",
                         help="reproduce the two grounded positions from the five-minute walkway timeout after a trade")
+    parser.add_argument("--held-disarm", action="store_true", help="give Luke and Reborn extra health and observe through a real knockaway and recovery")
     parser.add_argument("--injured-chase", action="store_true", help="start Tavion at 29 health above Luke on the bridge")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
@@ -1125,6 +1156,8 @@ def main():
         parser.error("--actor-landing requires a native Luke-Tavion battle")
     if args.separate_after_trade and not args.walkway_edge:
         parser.error("--separate-after-trade requires --walkway-edge")
+    if args.held_disarm and not (args.native_only and args.battle and args.opponent == "reborn"):
+        parser.error("--held-disarm requires a native Reborn battle")
     if args.injured_chase and not (args.native_only and args.battle == "bridge" and args.opponent == "tavion"):
         parser.error("--injured-chase requires a native Tavion bridge fight")
     if args.require_grip_voice and not args.npc_grip:
@@ -1209,6 +1242,8 @@ def main():
             stem += "_" + args.landing_voice
     if args.lost_walkway:
         stem += "_lost"
+    if args.held_disarm:
+        stem += "_disarm"
     if args.injured_chase:
         stem += "_injured"
     if args.second_opponent:
@@ -1332,6 +1367,8 @@ def main():
                                " no_acrobatics 1 no_enemy_chase 1 force_saber_throw_level 0 force_pull_level 0"
                                f" force_grip_level {args.npc_grip or 0}")
                 native.append('script "$luke.becomePassive(1);"')
+        if args.held_disarm:
+            native.extend(["waitMsec 250", 'script "$luke.setHealth(5000); $reborn.setHealth(5000);"'])
     elif not args.from_spawn:
         reference.extend(["setviewpos 790 -1092 20 0", "give weaponnum 1", "weapon 1"])
         native.append("setviewpos 790 -1092 20 0 0 0")
@@ -1534,6 +1571,9 @@ void presentAlternateTarget() {
     engine_log = profile / "jkx/logs" / f"{label}.log"
     engine_log.unlink(missing_ok=True)
     observation = None
+    if args.held_disarm:
+        observation = (re.compile(r"^DUEL_HELD_DISARM .*actor=reborn "),
+                       re.compile(r"^DUEL_(?:SABER_CATCH|HILT_RECOVER) .*actor=reborn\b"))
     if args.chase_voice:
         observation = re.compile(rf"^JEDI_PURSUIT_SPEECH .*actor={args.opponent} hunt=0 .*sound=[1-9]")
     if args.npc_pull is not None:
@@ -1660,6 +1700,8 @@ void presentAlternateTarget() {
             print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
+            if args.held_disarm:
+                check_held_disarm(native_trace)
             if args.hilt_recovery:
                 drop = re.search(r"^DUEL_HILT_DROP t=(\d+) actor=desann target=luke$", native_trace, re.M)
                 if not drop:

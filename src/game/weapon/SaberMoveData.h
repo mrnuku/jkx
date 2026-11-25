@@ -175,6 +175,17 @@ struct saberMoveData_t {
 
 extern const saberMoveData_t saberMoveData[ LS_MOVE_MAX ];
 
+// WP_SaberApplyDamage: ordinary parries have power one and the ready pose has power zero.
+// A weak cut against either may be knocked away on a successful defense-rank roll.
+inline bool CanKnockAwayCut( saberMoveName_t cut, int power, saberMoveName_t guard, int style, int defense ) {
+	return cut >= LS_A_TL2BR && cut <= LS_A_T2B && power < 3 && style != 5 && defense > 2 &&
+		   ( guard == LS_READY || ( guard >= LS_PARRY_UP && guard <= LS_PARRY_LL ) );
+}
+
+inline bool InBrokenParry( saberMoveName_t move ) {
+	return move >= LS_V1_BR && move <= LS_H1_BL;
+}
+
 // PM_PowerLevelForSaberAnim limits the powered interval only for the two flip strikes.
 inline bool SpecialDamageWindow( saberMoveName_t move, int now, int start, int end ) {
 	if ( move == LS_A_FLIP_STAB || move == LS_A_FLIP_SLASH ) {

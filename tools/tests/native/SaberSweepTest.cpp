@@ -1,4 +1,4 @@
-#include "src/game/weapon/SaberSweep.h"
+#include "src/game/weapon/SaberMoveData.h"
 #include "src/game/weapon/SaberLock.h"
 #include "src/game/weapon/SaberBodyTrace.h"
 
@@ -95,6 +95,17 @@ static bool CheckBodyIntervals( ) {
 }
 
 int main( ) {
+	if ( !jkx::CanKnockAwayCut( jkx::LS_A_T2B, 2, jkx::LS_READY, 2, 3 ) ||
+		 !jkx::CanKnockAwayCut( jkx::LS_A_L2R, 1, jkx::LS_PARRY_LL, 3, 3 ) ||
+		 jkx::CanKnockAwayCut( jkx::LS_A_T2B, 3, jkx::LS_READY, 2, 3 ) ||
+		 jkx::CanKnockAwayCut( jkx::LS_A_T2B, 2, jkx::LS_READY, 5, 3 ) ||
+		 jkx::CanKnockAwayCut( jkx::LS_A_T2B, 2, jkx::LS_READY, 2, 2 ) ||
+		 jkx::CanKnockAwayCut( jkx::LS_A_T2B, 2, jkx::LS_A_T2B, 2, 3 ) ||
+		 jkx::CanKnockAwayCut( jkx::LS_READY, 1, jkx::LS_PARRY_LL, 2, 3 ) || !jkx::InBrokenParry( jkx::LS_V1_BR ) ||
+		 !jkx::InBrokenParry( jkx::LS_H1_BL ) || jkx::InBrokenParry( jkx::LS_K1_T_ ) ) {
+		return 31;
+	}
+
 	for ( int pose = jkx::LOCK_BF2; pose <= jkx::LOCK_CCW; ++pose ) {
 		const jkx::saberLockPose_t first = static_cast<jkx::saberLockPose_t>( pose );
 		const jkx::saberLockPose_t other = jkx::LockPair( first );

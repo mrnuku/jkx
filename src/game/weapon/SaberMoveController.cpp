@@ -243,7 +243,7 @@ jkxSaberMoveController::phase_t jkxSaberMoveController::Phase( saberMoveName_t m
 	if ( move >= LS_T1_BR__R && move <= LS_T1_BL__L ) {
 		return PHASE_TRANSITION;
 	}
-	if ( move >= LS_H1_T_ && move <= LS_REFLECT_LL ) {
+	if ( move >= LS_V1_BR && move <= LS_REFLECT_LL ) {
 		return PHASE_GUARD;
 	}
 	if ( move >= LS_B1_BR && move <= LS_B1_BL ) {
@@ -713,6 +713,7 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 namespace {
 struct reaction_t {
 	saberMoveName_t move;
+	saberMoveName_t attackerRecoil;
 	int				attacker;
 	bool			blocksOutgoing;
 	bool			carriesThrough;
@@ -722,7 +723,7 @@ struct reaction_t {
 void DecideGuards( const idList<contactPass_t> &passes, bool reverse, idList<reaction_t> &reactions ) {
 	reactions.SetNum( passes.Num( ) );
 	for ( int i = 0; i < reactions.Num( ); ++i ) {
-		reactions[ i ] = { LS_NONE, -1, false, false, false };
+		reactions[ i ] = { LS_NONE, LS_NONE, -1, false, false, false };
 	}
 	for ( int k = 0; k < heldBlades.Num( ); ++k ) {
 		const int			 i	  = reverse ? heldBlades.Num( ) - k - 1 : k;
@@ -1161,6 +1162,35 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			BladeClashEffect( passes[ i ].guard.crossing );
 		}
 	}
+	// WP_SaberApplyDamage tests knockaway after lock eligibility, on an actual blade interception.
+	for ( int j = 0; j < reactions.Num( ); ++j ) {
+		reaction_t &reaction = reactions[ j ];
+		const int	i		 = reaction.attacker;
+		if ( i < 0 || reaction.broken || reaction.move < LS_PARRY_UP || reaction.move > LS_PARRY_LL ) {
+			continue;
+		}
+		const heldBlade_t &guard = heldBlades[ j ];
+		const heldBlade_t &swing = heldBlades[ i ];
+		if ( guard.controller->Paired( ) || swing.controller->Paired( ) || reactions[ i ].attacker >= 0 ) {
+			continue;
+		}
+		idActor *defender = guard.actor.GetEntity( );
+		idActor *attacker = swing.actor.GetEntity( );
+		// Retail ready and ordinary parry poses have power zero and one respectively.
+		if ( !CanKnockAwayCut( swing.move, swing.power, guard.move, guard.style,
+							   defender->spawnArgs.GetInt( "saber_defense" ) ) ||
+			 gameLocal.random.RandomInt( guard.style + 1 ) == 0 ) {
+			continue;
+		}
+		const saberMoveName_t knockaway = static_cast<saberMoveName_t>( LS_K1_T_ + reaction.move - LS_PARRY_UP );
+		const saberMoveName_t recoil = static_cast<saberMoveName_t>( LS_V1_BR + saberMoveData[ swing.move ].startQuad );
+		if ( !defender->GetAnimator( )->GetAnim( Clip( knockaway, guard.style ) ) ||
+			 !attacker->GetAnimator( )->GetAnim( Clip( recoil, swing.style ) ) ) {
+			continue;
+		}
+		reaction.move			= knockaway;
+		reaction.attackerRecoil = recoil;
+	}
 	for ( int j = 0; j < reactions.Num( ); ++j ) {
 		passes[ j ].blocked = reactions[ j ].blocksOutgoing;
 		passes[ j ].broken	= reactions[ j ].carriesThrough;
@@ -1181,6 +1211,31 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		if ( !played ) {
 			passes[ i ].blocked = false;
 			continue;
+		}
+		if ( reaction.attackerRecoil != LS_NONE ) {
+			const bool bound =
+				attacker->IsType( jkxJedi::Type )
+					? static_cast<jkxJedi *>( attacker )->PlayBladeReaction( reaction.attackerRecoil, true )
+					: static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( attacker )->weapon )
+						  ->PlayBladeReaction( reaction.attackerRecoil );
+			if ( bound && attacker->IsType( jkxJedi::Type ) && attacker->spawnArgs.GetInt( "saber_defense" ) < 2 ) {
+				// PM_VelocityForBlockedMove uses the defender's view-relative impact quadrant.
+				idVec3 eye;
+				idMat3 view;
+				defender->GetViewPos( eye, view );
+				const int side = reaction.move == LS_K1_TR || reaction.move == LS_K1_BR
+									 ? -1
+									 : ( reaction.move == LS_K1_TL || reaction.move == LS_K1_BL ? 1 : 0 );
+				const int height =
+					reaction.move == LS_K1_T_ ? 2 : ( reaction.move == LS_K1_BR || reaction.move == LS_K1_BL ? -1 : 1 );
+				static_cast<jkxJedi *>( attacker )
+					->LoseHeldSaber( 250.0f * ( 2.0f * view[ 0 ] + side * view[ 1 ] + height * view[ 2 ] ) );
+			}
+			if ( d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "DUEL_KNOCKAWAY t=%d defender=%s move=%d attacker=%s cut=%d recoil=%d bound=%d\n",
+								  gameLocal.time, defender->GetName( ), int( reaction.move ), attacker->GetName( ),
+								  int( heldBlades[ i ].move ), int( reaction.attackerRecoil ), int( bound ) );
+			}
 		}
 		if ( !reaction.broken ) {
 			attacker->spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + SABER_STAGGER_MSEC );

@@ -27,6 +27,7 @@ public:
 	}
 
 	bool CanGuardHeldBlade( ) const;
+	bool LoseHeldSaber( const idVec3 &velocity );
 	static void RecordPlayerOpponent( idEntity *attacker, idActor &victim, const char *damageDef );
 	static void RecordOpponentDeath( idEntity *killer, idActor &victim );
 	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );
