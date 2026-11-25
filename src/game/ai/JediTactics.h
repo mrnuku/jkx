@@ -368,6 +368,27 @@ inline const char *JediLandingClip( int forward, int right, bool charged, jediRa
 	return "BOTH_LAND1";
 }
 
+enum class jediChaseStep_t {
+	NONE,
+	ADVANCE,
+	JUMP,
+	FORCE_JUMP
+};
+
+// AI_Jedi.cpp: Jedi_TryJump treats a wounded downhill approach as handled.
+inline jediChaseStep_t JediChaseStep( int health, float horizontal, float rise ) {
+	if ( horizontal >= 550.0f || rise <= -400.0f ) {
+		return jediChaseStep_t::NONE;
+	}
+	if ( health < 150 && ( rise < -128.0f || ( health < 30 && rise < 0.0f ) ) ) {
+		return jediChaseStep_t::ADVANCE;
+	}
+	if ( rise < 32.0f && horizontal < 200.0f ) {
+		return jediChaseStep_t::JUMP;
+	}
+	return rise > 0.0f || horizontal > 128.0f ? jediChaseStep_t::FORCE_JUMP : jediChaseStep_t::NONE;
+}
+
 inline bool JediJumpFloorProbe( float startHeight, float endHeight, float &bottom ) {
 	if ( startHeight - endHeight > 400.0f ) {
 		return false;

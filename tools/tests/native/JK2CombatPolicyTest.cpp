@@ -245,6 +245,16 @@ static bool CheckJumpClips( ) {
 }
 
 static bool CheckJumpFloor( ) {
+	using Step = jk2::jediChaseStep_t;
+	if ( jk2::JediChaseStep( 29, 100, -1 ) != Step::ADVANCE || jk2::JediChaseStep( 30, 100, -1 ) != Step::JUMP ||
+		 jk2::JediChaseStep( 149, 210, -129 ) != Step::ADVANCE ||
+		 jk2::JediChaseStep( 150, 210, -129 ) != Step::FORCE_JUMP ||
+		 jk2::JediChaseStep( 149, 210, -128 ) != Step::FORCE_JUMP ||
+		 jk2::JediChaseStep( 20, 210, -400 ) != Step::NONE || jk2::JediChaseStep( 29, 550, -1 ) != Step::NONE ||
+		 jk2::JediChaseStep( 150, 0, 80 ) != Step::FORCE_JUMP || jk2::JediChaseStep( 150, 199, 31 ) != Step::JUMP ||
+		 jk2::JediChaseStep( 150, 199, 32 ) != Step::FORCE_JUMP ) {
+		return false;
+	}
 	float bottom;
 	return jk2::JediJumpFloorProbe( 100, 125, bottom ) && bottom == -28 &&
 		   jk2::JediJumpFloorProbe( 100, -300, bottom ) && bottom == -428 &&
