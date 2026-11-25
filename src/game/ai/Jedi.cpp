@@ -2417,6 +2417,20 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 	return true;
 }
 
+jk2::lockInput_t jkxJedi::LockInput( int remaining, bool held ) const {
+	return jk2::JediLockInput( remaining, spawnArgs.GetInt( "force_push_level" ), held, Rank( ),
+							   idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ),
+							   !idStr::Icmp( GetEntityDefName( ), "desann" ),
+							   !idStr::Icmp( GetEntityDefName( ), "tavion" ), JediRandomInt, []( ) {
+								   return gameLocal.random.RandomFloat( );
+							   } );
+}
+
+bool jkxJedi::PushLockOpponent( idActor &opponent ) {
+	return spawnArgs.GetInt( "force_energy", "100" ) >= forceMoves[ FORCE_PUSH ].energyRequired &&
+		   StartForcePower( FORCE_PUSH, opponent, spawnArgs.GetInt( "force_push_level" ) );
+}
+
 void jkxJedi::RequestEvasionPush( idActor &opponent ) {
 	const int level = spawnArgs.GetInt( "force_push_level" );
 	if ( level > 0 && CombatPhase( ) == READY &&
@@ -2880,6 +2894,9 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	const bool		   channel	= power == FORCE_GRIP || power == FORCE_LIGHTNING;
 	const phase_t	   next		= channel ? FORCE_CAST : ( power == FORCE_SABER_THROW ? SABER_FLIGHT : RECOVER );
 	const int		   energy	= spawnArgs.GetInt( "force_energy", "100" );
+	if ( ( power == FORCE_PUSH || power == FORCE_PULL ) && spawnArgs.GetInt( "pushDebounce" ) > now ) {
+		return false;
+	}
 	if ( !jk2::JediCanStartChannel( power == FORCE_GRIP, power == FORCE_LIGHTNING, energy, now,
 									spawnArgs.GetInt( "lightningDebounce" ) ) ) {
 		return false;
@@ -2926,6 +2943,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			target.spawnArgs.SetInt( "force_grip_until", now + 100 );
 		}
 	} else if ( power == FORCE_PUSH || power == FORCE_PULL ) {
+		spawnArgs.SetInt( "pushDebounce", now + 200 );
 		const bool	 pull	   = power == FORCE_PULL;
 		const idVec3 origin	   = GetPhysics( )->GetOrigin( );
 		idPhysics	*physics   = target.GetPhysics( );

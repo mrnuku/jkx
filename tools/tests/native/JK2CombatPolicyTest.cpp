@@ -713,7 +713,36 @@ static bool CheckAlertSenses( ) {
 	return jk2::BestAlertEvent( listener, events, 4 ) == -1;
 }
 
+static bool CheckLockInput( ) {
+	int gates = 0;
+	int taps  = 0;
+	for ( int sample = 0; sample < 4; ++sample ) {
+		const int			   remaining = sample == 0 ? 5000 : 4999;
+		const int			   rank		 = sample == 1 ? 2 : 3;
+		const jk2::lockInput_t choice	 = jk2::JediLockInput(
+			remaining, rank, sample == 3, jk2::RANK_LT, 1, false, false,
+			[ & ]( int bound ) {
+				++gates;
+				return bound == 11 && sample == 2 ? 0 : 1;
+			},
+			[ & ]( ) {
+				++taps;
+				return 0.99f;
+			} );
+		const jk2::lockInput_t expected = sample < 2	? jk2::lockInput_t::ATTACK
+										  : sample == 2 ? jk2::lockInput_t::PUSH
+														: jk2::lockInput_t::WAIT;
+		if ( choice != expected ) {
+			return false;
+		}
+	}
+	return gates == 2 && taps == 3;
+}
+
 int main( ) {
+	if ( !CheckLockInput( ) ) {
+		return 1;
+	}
 	if ( !CheckAlertSenses( ) ) {
 		std::fprintf( stderr, "Outcast sight/sound alert selection failed\n" );
 		return 1;

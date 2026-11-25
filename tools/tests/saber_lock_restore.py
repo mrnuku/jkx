@@ -53,7 +53,10 @@ def main():
     parser.add_argument("--lock-only", choices=("tavion", "reborn"), help="compare the complete original and restored contest independently of subsequent body contacts")
     parser.add_argument("--rng-offset", type=int, default=0, help="advance the game RNG before the controlled lock")
     parser.add_argument("--expect-finisher", choices=("hand", "disarm"))
+    parser.add_argument("--lock-push", action="store_true", help="use two civilian-rank duelists on easy to exercise the late rank-three Push decision")
     args = parser.parse_args()
+    if args.lock_push and (args.lock_only != "reborn" or args.expect_finisher):
+        parser.error("--lock-push requires --lock-only reborn and a contest without a finisher")
     if args.rng_offset < 0 or ((args.rng_offset or args.expect_finisher) and not args.lock_only):
         parser.error("Finisher checks and nonnegative RNG offsets require --lock-only")
     root = Path(__file__).resolve().parents[2]
@@ -92,7 +95,12 @@ def main():
         end = commands.index("echo RESUME_PAIR") + 2
         commands = tuple(line if line == "remove tavion" else line.replace("tavion", args.lock_only)
                          for line in commands[:end]) + ("wait 1000", "echo PAIR_DONE")
-        if args.expect_finisher:
+        if args.lock_push:
+            commands = tuple(
+                line + " npc_rank civilian force_push_level 3" if line.startswith("spawn reborn ") else
+                line + " npc_rank civilian force_push_level 0" if line.startswith("spawn luke ") else line
+                for line in commands)
+        if args.expect_finisher or args.lock_push:
             spawn_done = commands.index("wait 15")
             reload_done = commands.index("loadGame saber_pair_fixture") + 1
             commands = (commands[:spawn_done] + ("ai_debugActions *",) + commands[spawn_done:reload_done]
@@ -116,7 +124,7 @@ def main():
         with nullcontext() if args.lock_only else schedule_contact(cfg, log):
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label,
-                       ["+set", "com_fixedTic", "1", "+set", "developer", "1",
+                       ["+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
                         "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1",
                         "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                         "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
@@ -129,15 +137,27 @@ def main():
     if not args.lock_only:
         after, interrupted = re.split(r"(?m)^INTERRUPT_PAIR\s*$", after)
     continued = re.split(r"(?m)^SAVE_PAIR\s*$", before)[1]
-    for pattern in (r"^SABER_LOCK_TICK .+$", r"^SABER_UNLOCK .+$"):
+    outcome = "SABER_LOCK_PUSH" if args.lock_push else "SABER_UNLOCK"
+    for pattern in (r"^SABER_LOCK_TICK .+$", rf"^{outcome} .+$"):
         uninterrupted = re.search(pattern, continued, re.M)
         restored = re.search(pattern, after, re.M)
         assert uninterrupted and restored and uninterrupted[0] == restored[0], (uninterrupted, restored)
         print(restored[0])
     if args.lock_only:
         ticks = re.compile(r"^SABER_LOCK_TICK .+$", re.M)
-        end = re.compile(r"^SABER_UNLOCK ", re.M)
+        end = re.compile(rf"^{outcome} ", re.M)
         assert ticks.findall(end.split(continued, 1)[0]) == ticks.findall(end.split(after, 1)[0])
+        if args.lock_push:
+            pattern = re.compile(r"^SABER_LOCK_PUSH t=(\d+) actor=reborn peer=luke remaining=(\d+) cast=1$", re.M)
+            for trace in (continued, after):
+                push = pattern.search(trace)
+                assert push and 500 < int(push[2]) < 5000, push
+                assert "SABER_UNLOCK " not in trace[:push.start()]
+                assert re.search(rf"^DUEL_FORCE_START t={push[1]} actor=reborn power=force_push_level ", trace, re.M)
+                for actor in ("luke", "reborn"):
+                    assert re.search(rf"^SABER_BIND actor={actor} .*clip=BOTH_A", trace[push.end():], re.M), actor
+            print("Rank-three Push released both actors at the same frame after reload.")
+            return
         if args.expect_finisher:
             finish = re.compile(r"^SABER_LOCK_FINISH .+$", re.M)
             events = finish.findall(continued)

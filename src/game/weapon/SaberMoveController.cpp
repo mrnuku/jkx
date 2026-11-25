@@ -949,7 +949,7 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 	return true;
 }
 
-int jkxSaberMoveController::Pressure( idActor &actor ) {
+int jkxSaberMoveController::Pressure( idActor &actor, bool &push ) {
 	bool attack;
 	if ( actor.IsType( idPlayer::Type ) ) {
 		attack = ( static_cast<idPlayer &>( actor ).usercmd.buttons & BUTTON_ATTACK ) != 0;
@@ -957,17 +957,10 @@ int jkxSaberMoveController::Pressure( idActor &actor ) {
 		if ( gameLocal.time < nextPress ) {
 			return 0;
 		}
-		nextPress						 = gameLocal.time + 100;
-		const int				 skill	 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-		const int				 rank	 = static_cast<const jkxJedi &>( actor ).Rank( );
-		float chance = Min( 5.0f, 0.5f * rank + ( skill ? 1.0f : 0.0f ) );
-		if ( !idStr::Icmp( actor.GetEntityDefName( ), "desann" ) ) {
-			chance = skill ? 4.0f : 3.0f;
-		}
-		if ( !idStr::Icmp( actor.GetEntityDefName( ), "tavion" ) ) {
-			chance = 2.0f + skill;
-		}
-		attack = !pressed && gameLocal.random.RandomFloat( ) * ( 4 + chance ) >= 4;
+		nextPress					 = gameLocal.time + 100;
+		const jk2::lockInput_t input = static_cast<jkxJedi &>( actor ).LockInput( deadline - gameLocal.time, pressed );
+		push   = input == jk2::lockInput_t::PUSH && actor.spawnArgs.GetInt( "pushDebounce" ) <= gameLocal.time;
+		attack = input == jk2::lockInput_t::ATTACK;
 	}
 	const bool tap = attack && !pressed;
 	pressed		   = attack;
@@ -1068,12 +1061,30 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 		if ( !expired ) {
 			const int peerCount =
 				other->GetAnimator( )->NumFrames( other->GetAnimator( )->GetAnim( LockClip( peer->lockPose ) ) );
-			strength = Pressure( actor );
-			won		 = AdvanceLockFrame( lockPose, strength, count, peerCount, lockFrame, peer->lockFrame );
-			if ( !won ) {
-				strength = peer->Pressure( *other );
-				won		 = AdvanceLockFrame( peer->lockPose, strength, peerCount, count, peer->lockFrame, lockFrame );
-				winner	 = !won;
+			for ( int i = 0; i < 2; ++i ) {
+				jkxSaberMoveController &side	 = i ? *peer : *this;
+				jkxSaberMoveController &opposing = i ? *this : *peer;
+				idActor				   &fighter	 = i ? *other : actor;
+				idActor				   &opponent = i ? actor : *other;
+				bool					push	 = false;
+				strength						 = side.Pressure( fighter, push );
+				if ( push ) {
+					side.FinishPair( fighter, LOCK_STALEMATE, false, false );
+					opposing.FinishPair( opponent, LOCK_STALEMATE, false, false );
+					const bool cast = static_cast<jkxJedi &>( fighter ).PushLockOpponent( opponent );
+					if ( d_saberBattleLog.GetBool( ) ) {
+						gameLocal.Printf( "SABER_LOCK_PUSH t=%d actor=%s peer=%s remaining=%d cast=%d\n",
+										  gameLocal.time, fighter.GetName( ), opponent.GetName( ),
+										  deadline - gameLocal.time, int( cast ) );
+					}
+					return true;
+				}
+				won = AdvanceLockFrame( side.lockPose, strength, i ? peerCount : count, i ? count : peerCount,
+										side.lockFrame, opposing.lockFrame );
+				if ( won ) {
+					winner = i == 0;
+					break;
+				}
 			}
 		}
 		if ( won || expired ) {
