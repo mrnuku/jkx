@@ -856,7 +856,7 @@ def report_attack_playback(trace):
             if actor in pending_attack and int(stamp) < pending_attack[actor][1]:
                 if int(end) != pending_attack[actor][1]:
                     raise RuntimeError(f"Wall stop has the wrong interrupted cut deadline: {line}")
-                wall_stops[actor] = (int(stamp), "BOTH_WALL_RUN_LEFT_STOP" if side == "-1" else "BOTH_WALL_RUN_RIGHT_STOP")
+            wall_stops[actor] = (int(stamp), "BOTH_WALL_RUN_LEFT_STOP" if side == "-1" else "BOTH_WALL_RUN_RIGHT_STOP")
         evasion = re.match(r"DUEL_EVASION t=(\d+) actor=(\S+) legs=(\w+) until=(\d+) torso=(\w+) move=(\d+)", line)
         if evasion:
             now, actor, legs, until, torso, move = evasion.groups()
@@ -880,6 +880,8 @@ def report_attack_playback(trace):
         if binding:
             actor, clip, start, end, event = binding.groups()
             prior, began, deadline = previous_bind.get(actor, ("", 0, 0))
+            if prior in ("BOTH_WALL_RUN_LEFT_STOP", "BOTH_WALL_RUN_RIGHT_STOP") and event == "advance" and int(start) < deadline:
+                raise RuntimeError(f"{actor} advanced out of {prior} before its end at {deadline}")
             if event == "jump_attack" and actor in ("tavion", "luke", "desann", "reborn"):
                 if not (re.fullmatch(r"BOTH_[AT][1-5]_[A-Z_]+", prior) and
                         0 <= int(start) - began < 500 and int(start) < deadline and
@@ -951,6 +953,10 @@ def report_attack_playback(trace):
         if not move:
             continue
         actor, clip, end, start = move.groups()
+        wall_stop = wall_stops.get(actor) == (int(start), clip)
+        if wall_stop:
+            del wall_stops[actor]
+            previous_bind[actor] = (clip, int(start), int(end))
         if (actor, start, clip) in landings:
             previous_bind[actor] = (clip, int(start), int(end))
         if clip in ("BOTH_ARIAL_LEFT", "BOTH_ARIAL_RIGHT", "BOTH_CARTWHEEL_LEFT", "BOTH_CARTWHEEL_RIGHT"):
@@ -978,7 +984,7 @@ def report_attack_playback(trace):
             elif (actor, start, clip) in landings:
                 interrupted_cuts += 1
                 print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, event actor_landing")
-            elif wall_stops.pop(actor, None) == (int(start), clip):
+            elif wall_stop:
                 interrupted_cuts += 1
                 print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, event wall_lost")
             elif contacted:
