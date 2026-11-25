@@ -220,6 +220,17 @@ def report_jedi_decisions(trace, opponent="tavion"):
             print(f"Elevation difference at timeout: {abs(heights['luke'] - heights[opponent]):.2f} units")
 
 
+def check_rear_attacks(trace):
+    requests = re.findall(r"^DUEL_REAR_CUT t=(\d+) actor=(\w+) request=(\d+) ", trace, re.M)
+    poses = set(re.findall(r"^SABER_POSE t=(\d+) actor=(\w+) move=(\d+) torso=(\w+) frame=\d+ .*?legs=\4 ", trace, re.M))
+    starts = {(stamp, actor, move, clip) for actor, move, clip, stamp in re.findall(
+        r"^SABER_BIND actor=(\w+) move=(\d+) clip=(\w+) both=1 .*?start=(\d+) ", trace, re.M)}
+    played = [pose for pose in starts & poses if pose[:3] in requests]
+    if not played:
+        raise RuntimeError("No requested rear attack started on both animation channels")
+    print(f"Rear attacks requested: {len(requests)}, started on both channels: {len(played)}")
+
+
 def report_ledge_exchange(trace, placement, require_trade=False):
     lower, upper = ("luke", "tavion") if placement == "bridge" else ("tavion", "luke")
     heights = {}
@@ -591,6 +602,7 @@ def main():
     placements = {"near": (795, -1092), "bridge": (706, -1092), "flank": (810, -1250), "walkway": (751, -1092),
                   "ranged": (825, -1359)}
     mode.add_argument("--battle", choices=placements, help="run a full Pit duel from the selected Luke placement")
+    parser.add_argument("--require-rear", action="store_true", help="require a rear attack to start on both animation channels in a native battle")
     parser.add_argument("--walkway-edge", action="store_true", help="start Tavion on the walkway lip and require re-engagement after a trade")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
@@ -622,6 +634,8 @@ def main():
         parser.error("--npc-lightning requires --native-only --opponent desann --battle ranged")
     if args.wall_lane and not (args.native_only and args.battle == "walkway"):
         parser.error("--wall-lane requires --native-only --battle walkway")
+    if args.require_rear and not (args.native_only and args.battle):
+        parser.error("--require-rear requires --native-only --battle")
     if args.walkway_edge and not (args.native_only and args.battle == "walkway" and args.opponent == "tavion" and not args.wall_lane):
         parser.error("--walkway-edge requires a native Luke–Tavion walkway battle without added walls")
     if args.player_speed and not args.from_spawn:
@@ -920,6 +934,8 @@ def main():
         if args.spectator:
             report_attack_playback(native_trace)
             report_jedi_decisions(native_trace, args.opponent)
+            if args.require_rear:
+                check_rear_attacks(native_trace)
             if args.opponent == "tavion" and args.battle in ("bridge", "walkway"):
                 report_ledge_exchange(native_trace, args.battle, args.walkway_edge)
             if args.npc_lightning:

@@ -726,10 +726,10 @@ void jkxWeaponSaber::PresentBlade( ) {
 	}
 	if ( flight == FLIGHT_HELD && bladeExtending && length > 1.0f ) {
 		const bool special = saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL;
-		const bool flip = saberMoves.Current( ) == jkx::LS_A_FLIP_STAB || saberMoves.Current( ) == jkx::LS_A_FLIP_SLASH;
-		const bool attack =
-			( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE || special ) && saberMoves.Committed( ) &&
-			( !flip || jkx::FlipDamageWindow( gameLocal.time, saberMoves.StartTime( ), saberMoves.EndTime( ) ) );
+		const bool attack  = ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE || special ) &&
+							 saberMoves.Committed( ) &&
+							 ( !special || jkx::SpecialDamageWindow( saberMoves.Current( ), gameLocal.time,
+																	 saberMoves.StartTime( ), saberMoves.EndTime( ) ) );
 		saberMoves.SubmitBlade( *owner, base, tip, moveStyle, attack );
 	} else {
 		saberMoves.ClearBladeHistory( );
