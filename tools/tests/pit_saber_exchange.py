@@ -262,6 +262,10 @@ def check_dropped_hilt_reload(trace):
         raise RuntimeError("Missing successful save or reload")
 
     def outcome(segment):
+        next_throw = re.search(r"^DUEL_FORCE_START t=(\d+) actor=desann power=force_saber_throw_level ", segment, re.M)
+        if next_throw:
+            segment = segment[:next_throw.start()]
+            print(f"Subsequent independent Desann throw at {next_throw[1]} ms")
         samples = re.findall(r"^HILT_SAMPLE (\S+) position=(.+?) velocity=(.+)$", segment, re.M)
         if len(samples) < 3 or len({sample[1] for sample in samples}) < 3:
             raise RuntimeError(f"Missing falling trajectory samples: {samples}")
@@ -1022,6 +1026,8 @@ def main():
     parser.add_argument("--return-wall", action="store_true", help="move a solid behind an outbound saber in the ranged Desann fixture")
     parser.add_argument("--exhaust-return", action="store_true", help="exercise the last two return bounces after observing the initial budget")
     parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
+    parser.add_argument("--throw-alternate", choices=("clear", "covered", "body-visible", "head-visible"),
+                        help="introduce a second enemy after Desann throws and check homing with optional cover")
     parser.add_argument("--hilt-recovery", choices=("clear", "blocked", "reload"), help="qualify a boss slapping a thrown saber down in the ranged encounter")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
     parser.add_argument("--reload-throw", action="store_true", help="save and restore Luke's throw during his Grip counter")
@@ -1061,6 +1067,10 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.throw_alternate and (args.chase_voice or args.npc_pull is not None or args.npc_lightning or args.npc_grip
+                                 or args.hilt_recovery or args.wrist_wall or args.return_wall or not (
+                                     args.native_only and args.opponent == "desann" and args.battle == "ranged")):
+        parser.error("--throw-alternate requires a separate native ranged Desann battle")
     if args.chase_voice and not (args.native_only and args.battle == "ranged" and args.opponent in ("desann", "reborn")):
         parser.error("--chase-voice requires a native ranged Desann or Reborn trial")
     if args.engage_tavion and not (args.native_only and args.from_spawn):
@@ -1183,6 +1193,8 @@ def main():
     if args.reload_throw:
         stem += "_reload"
     label = f"pit-saber-{stem}"
+    if args.throw_alternate:
+        label += f"_alternate_{args.throw_alternate}"
     if args.chase_voice:
         label += "_chase_voice"
     if args.npc_lightning:
@@ -1260,6 +1272,10 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
+            if args.throw_alternate:
+                native[-1] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
+                               " force_grip_level 0 force_lightning_level 0")
+                native.extend(['script "$luke.becomePassive(1);"', "testMission call presentAlternateTarget"])
             if args.chase_voice:
                 native[-1] += " no_enemy_chase 1"
                 native.append('script "$luke.becomePassive(1);"')
@@ -1389,6 +1405,32 @@ void sampleFallingHilt() {
         sys.println("HILT_SAMPLE " + sys.getTime() + " position=" + $desann.getKey("npc_saber_position")
                     + " velocity=" + $desann.getKey("saberDroppedVelocity"));
     }
+}
+""")
+    if args.throw_alternate:
+        cover = ""
+        if args.throw_alternate != "clear":
+            bottom = 12 if args.throw_alternate == "body-visible" else -48
+            top = 12 if args.throw_alternate == "head-visible" else 100
+            cover = f"""
+    sys.setSpawnArg("name", "throw_screen");
+    sys.setSpawnArg("origin", "831 -1200 0");
+    sys.setSpawnArg("mins", "-7 -3 {bottom}");
+    sys.setSpawnArg("maxs", "7 3 {top}");
+    sys.setSpawnArg("solid", "1");
+    entity screen = sys.spawn("func_static");
+    screen.setContents(3); // CONTENTS_SOLID | CONTENTS_OPAQUE
+"""
+        functions.append("""
+void presentAlternateTarget() {
+    while ($desann.getKey("npc_saber_position") == "") { sys.waitFrame(); }
+    sys.waitFrame();
+    sys.setSpawnArg("origin", "826 -1218 -31.75");
+    sys.setSpawnArg("name", "alternate");
+    entity other = sys.spawn("luke");
+    other.becomePassive(1);
+""" + cover + """
+    sys.println("HOMING_ALTERNATE designatedLuke=" + ($desann.getEnemy() == $luke));
 }
 """)
     if reload_hilt or args.reload_throw:
@@ -1655,6 +1697,22 @@ void sampleFallingHilt() {
                         print(match[0])
                         after = after[match.end():]
             check_throw_tracking(native_trace, args.require_throw_tracking)
+            if args.throw_alternate:
+                before, placed, after = native_trace.partition("HOMING_ALTERNATE designatedLuke=1")
+                if not placed or not re.search(r"^DUEL_THROW_TARGET .*actor=desann target=luke ", before, re.M):
+                    raise RuntimeError("Desann did not acquire the designated enemy before introducing the alternate")
+                flight = re.split(r"^DUEL_(?:SABER_CATCH|HILT_DROP) t=\d+ actor=desann\b", after, maxsplit=1, flags=re.M)[0]
+                targets = re.findall(r"^DUEL_THROW_TARGET t=(\d+) actor=desann target=(\w+) ", flight, re.M)
+                visibility = {"clear": (1, 1), "covered": (0, 0), "body-visible": (1, 0),
+                              "head-visible": (0, 1)}[args.throw_alternate]
+                sampled = re.search(r"^DUEL_THROW_SIGHT t=(\d+) actor=desann designated=luke candidate=alternate "
+                                    rf"origin={visibility[0]} head={visibility[1]}$", flight, re.M)
+                if not sampled:
+                    raise RuntimeError(f"Missing origin/head visibility {visibility} during the outbound throw")
+                expected = "luke" if args.throw_alternate == "covered" else "alternate"
+                if dict(targets).get(sampled[1]) != expected:
+                    raise RuntimeError(f"Unexpected first-flight targets with {args.throw_alternate} cover: {targets}")
+                print(f"Desann first-flight homing, {args.throw_alternate}: {targets[:8]}")
             report_jedi_decisions(native_trace, args.opponent)
             if args.chase_voice:
                 origins = re.findall(rf"^testMission: name={args.opponent} .*?origin=\(([-\d.]+) ([-\d.]+) [-\d.]+\)", native_trace, re.M)
