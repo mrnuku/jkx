@@ -36,6 +36,7 @@ protected:
 	void Event_PostSpawn( ) override;
 	bool MoveToEnemy( ) override;
 	bool CanMove( ) const override;
+	bool CanTurn( ) const override;
 	bool UpdateRunStatus( ) override;
 
 private:
@@ -80,6 +81,8 @@ private:
 					 jkx::saberMoveName_t			 move  = jkx::LS_NONE,
 					 jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	void UpdateWallRun( );
+	bool UpdateSpinFlip( float &yaw );
+	bool applyingFlipYaw = false;
 	void PlayJumpTakeoff( int forward, int right, bool charged );
 	bool JumpOffRunningWall( int side, const idAnimBlend &legs );
 	void SetDefenseTimers( jk2::jediDefense_t defense );

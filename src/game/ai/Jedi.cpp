@@ -305,6 +305,10 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		}
 	}
 	tactic = move == jkx::LS_NONE ? requested : READY;
+	if ( move == jkx::LS_A_FLIP_STAB || move == jkx::LS_A_FLIP_SLASH ) {
+		spawnArgs.SetFloat( "flipStartYaw", viewAxis[ 0 ].ToYaw( ) );
+		spawnArgs.SetInt( "flipPushTime", gameLocal.time + 50 );
+	}
 	if ( move == jkx::LS_NONE ) {
 		saberMoves.Reset( );
 		phaseStart = gameLocal.time;
@@ -475,6 +479,40 @@ bool jkxJedi::CanMove( ) const {
 	return idAI::CanMove( ) &&
 		   ( aifl.scripted || health <= 0 || !saberMoves.Committed( ) ||
 			 jk2::JediAllowsLocomotion( saberMoves.Current( ), saberMoves.EndTime( ) - gameLocal.time ) );
+}
+
+bool jkxJedi::UpdateSpinFlip( float &yaw ) {
+	if ( aifl.scripted || health <= 0 || cinematic || !spawnArgs.FindKey( "flipStartYaw" ) ) {
+		return false;
+	}
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *clip = legs->AnimFullName( );
+	if ( idStr::Icmp( clip, "BOTH_JUMPFLIPSTABDOWN" ) && idStr::Icmp( clip, "BOTH_JUMPFLIPSLASHDOWN1" ) ) {
+		return false;
+	}
+	const int	remaining = Max( 0, legs->GetEndTime( ) - gameLocal.time );
+	const float launchYaw = spawnArgs.GetFloat( "flipStartYaw" );
+	const int	due		  = spawnArgs.GetInt( "flipPushTime" );
+	if ( remaining > 300 && gameLocal.time >= due ) {
+		// NPC_Think supplies movement commands every FRAMETIME/2 in Outcast.
+		spawnArgs.SetInt( "flipPushTime", gameLocal.time + 50 - ( gameLocal.time - due ) % 50 );
+		const idVec3 forward  = idAngles( 0, launchYaw, 0 ).ToForward( );
+		const idVec3 velocity = physicsObj.GetLinearVelocity( );
+		const float	 along	  = velocity * forward;
+		if ( along < 100.0f ) {
+			physicsObj.SetLinearVelocity( velocity + forward * 10.0f );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "DUEL_FLIP_PUSH t=%d actor=%s due=%d remaining=%d before=%.2f after=%.2f\n",
+								  gameLocal.time, GetName( ), due, remaining, along,
+								  physicsObj.GetLinearVelocity( ) * forward );
+			}
+		}
+	}
+	return jk2::JediFlipYaw( launchYaw, legs->Length( ) - remaining, yaw );
+}
+
+bool jkxJedi::CanTurn( ) const {
+	return !applyingFlipYaw && idAI::CanTurn( );
 }
 
 bool jkxJedi::MoveToEnemy( ) {
@@ -2786,6 +2824,14 @@ void jkxJedi::Think( ) {
 	}
 	// PMF_SLOW_MO_FALL applies half gravity during pmove and clears on landing.
 	UpdateWallRun( );
+	float flipYaw;
+	applyingFlipYaw = UpdateSpinFlip( flipYaw );
+	if ( applyingFlipYaw ) {
+		move.current_yaw = idMath::AngleNormalize180( flipYaw );
+		move.ideal_yaw	 = move.current_yaw;
+		move.turnVel	 = 0.0f;
+		viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+	}
 	const bool	 wasGrounded	= physicsObj.OnGround( );
 	const int	 gripRecovery	= spawnArgs.GetInt( "gripRecoveryUntil" );
 	const bool	 recoveringChoke = DebugActions( ) && gripRecovery > 0 && gameLocal.time >= gripRecovery &&
@@ -2797,6 +2843,13 @@ void jkxJedi::Think( ) {
 		physicsObj.SetGravity( gravity * 0.5f );
 	}
 	idAI::Think( );
+	if ( applyingFlipYaw && DebugActions( ) ) {
+		const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		gameLocal.Printf( "DUEL_FLIP_YAW t=%d actor=%s clip=%s launch=%.2f elapsed=%d actual=%.2f\n", gameLocal.time,
+						  GetName( ), legs->AnimFullName( ), spawnArgs.GetFloat( "flipStartYaw" ),
+						  legs->Length( ) - Max( 0, legs->GetEndTime( ) - gameLocal.time ), viewAxis[ 0 ].ToYaw( ) );
+	}
+	applyingFlipYaw = false;
 	if ( DebugActions( ) ) {
 		idVec3 point;
 		if ( RearAttackWatchPoint( point ) ) {
