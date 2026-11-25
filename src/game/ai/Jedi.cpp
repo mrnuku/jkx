@@ -3197,12 +3197,25 @@ void jkxJedi::UpdateThrownSaber( ) {
 	idVec3		 travel		 = destination - position;
 	const float	 distance	 = travel.Normalize( );
 	const float	 stride		 = ( returning ? 950.0f : 730.0f ) * MS2SEC( gameLocal.msec );
-	if ( ( returning && distance <= stride + 4.0f ) || gameLocal.time - saberThrowStart >= 2800 ) {
-		ClearThrownSaber( );
-		weapon->Show( );
-		// Outcast WP_SaberCatch returns the saber to the hand without a recovery move.
+	if ( returning && distance <= 16.0f ) {
+		idVec3 axisPoint = GetPhysics( )->GetOrigin( );
+		axisPoint.z		 = handPoint.z;
+		trace_t clearance;
+		gameLocal.TracePoint( this, clearance, axisPoint, handPoint, MASK_SOLID, this );
+		const bool startSolid = gameLocal.Contents( this, axisPoint, NULL, mat3_identity, MASK_SOLID, this ) != 0;
+		const jkx::saberMoveName_t moveName = saberMoves.Current( );
+		const bool				   broken	= moveName >= jkx::LS_H1_T_ && moveName <= jkx::LS_H1_BL;
 		if ( DebugActions( ) ) {
-			gameLocal.Printf( "DUEL_SABER_CATCH t=%d actor=%s\n", gameLocal.time, GetName( ) );
+			gameLocal.Printf( "DUEL_CATCH_CHECK t=%d actor=%s distance=%.2f startSolid=%d fraction=%.4f broken=%d\n",
+							  gameLocal.time, GetName( ), distance, int( startSolid ), clearance.fraction,
+							  int( broken ) );
+		}
+		if ( !startSolid && clearance.fraction == 1.0f && !broken && health > 0 ) {
+			ClearThrownSaber( );
+			weapon->Show( );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "DUEL_SABER_CATCH t=%d actor=%s\n", gameLocal.time, GetName( ) );
+			}
 		}
 		return;
 	}

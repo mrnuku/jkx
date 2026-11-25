@@ -18,6 +18,42 @@ CONTROLLED_LEDGE_MARKER = 841027
 
 
 @contextmanager
+def wrist_obstruction(profile, enabled):
+    if not enabled:
+        yield
+        return
+    script = profile / "jkx/maps/jk2/pit.script"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    with script.open("x", encoding="ascii") as output:
+        output.write("""
+void obstructReturn() {
+    entity caster;
+    while (!caster) {
+        if ($luke.getIntKey("npc_saber_return")) {
+            caster = $luke;
+        } else if ($desann.getIntKey("npc_saber_return")) {
+            caster = $desann;
+        } else {
+            sys.waitFrame();
+        }
+    }
+    sys.println("WRIST_BLOCK " + caster.getName());
+    float until = sys.getTime() + 3.3;
+    while (sys.getTime() < until) {
+        $wrist_panel.setOrigin(caster.getOrigin());
+        sys.waitFrame();
+    }
+    $wrist_panel.remove();
+    sys.println("WRIST_CLEAR");
+}
+""")
+    try:
+        yield
+    finally:
+        script.unlink()
+
+
+@contextmanager
 def battle_clock(enabled, cfg, logfile, commands, death, limit, observation=None):
     """Observe the live log and let the engine finish through its normal command queue."""
     if not enabled:
@@ -784,6 +820,8 @@ def report_attack_playback(trace):
         if not move:
             continue
         actor, clip, end, start = move.groups()
+        if (actor, start, clip) in landings:
+            previous_bind[actor] = (clip, int(start), int(end))
         if clip in ("BOTH_ARIAL_LEFT", "BOTH_ARIAL_RIGHT", "BOTH_CARTWHEEL_LEFT", "BOTH_CARTWHEEL_RIGHT"):
             prior, _, deadline = previous_bind.get(actor, ("", 0, 0))
             if re.fullmatch(r"BOTH_T[1-5]_\w+", prior) and int(start) >= deadline:
@@ -916,6 +954,7 @@ def main():
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--taunt-approach", action="store_true", help="start Luke mid-taunt and check his next close-range attack request")
     parser.add_argument("--landing-voice", choices=("ready", "busy"), help="exercise pushed speech eligibility during the support landing")
+    parser.add_argument("--wrist-wall", action="store_true", help="test a close saber return with the caster wrist obstructed")
     parser.add_argument("--return-wall", action="store_true", help="move a solid behind an outbound saber in the ranged Desann fixture")
     parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
@@ -956,8 +995,8 @@ def main():
     args = parser.parse_args()
     if args.landing_voice and not args.actor_landing:
         parser.error("--landing-voice requires --actor-landing")
-    if args.return_wall and not (args.native_only and args.battle == "ranged" and args.opponent == "desann" and args.trial == 2):
-        parser.error("--return-wall requires the native ranged Desann encounter at trial 2")
+    if (args.return_wall or args.wrist_wall) and not (args.native_only and args.battle == "ranged" and args.opponent == "desann" and args.trial == 2):
+        parser.error("the wall fixtures require the native ranged Desann encounter at trial 2")
     if args.reload_throw:
         if not (args.native_only and args.battle == "walkway" and args.opponent == "tavion"
                 and args.trial in (None, 1) and args.skill == 1):
@@ -1028,6 +1067,8 @@ def main():
             stem += f"_trial{args.trial}"
     if args.opponent != "tavion":
         stem += "_" + args.opponent
+    if args.wrist_wall:
+        stem += "_wrist_wall"
     if args.return_wall:
         stem += "_return_wall"
     if args.wall_lane:
@@ -1126,6 +1167,9 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
+            if args.wrist_wall:
+                native.extend(['spawn func_static name wrist_panel solid 1 origin "400 -750 -100" mins "-3 -3 -5" maxs "3 3 92"',
+                               'testMission call obstructReturn'])
             if args.return_wall:
                 native.extend(['spawn func_static name return_panel solid 1 origin "400 -750 -100" mins "-64 -3 0" maxs "64 3 140"',
                                'script "sys.wait(0.5); vector d = $luke.getOrigin() - $desann.getOrigin(); '
@@ -1285,7 +1329,7 @@ def main():
             observation = re.compile(r"^DUEL_GRIP_RECOVERED .*actor=luke .*choked=1")
     if args.require_grip_voice:
         observation = re.compile(r"^JEDI_GRIP_TAUNT .*actor=desann .*sound=[1-9]")
-    with battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
+    with wrist_obstruction(profile, args.wrist_wall), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
                       f"waitMsec 1000\ntestMission player1\ntestMission luke\ntestMission {args.opponent}",
                       re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"), args.battle_limit, observation):
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
@@ -1386,6 +1430,27 @@ def main():
             print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
+            if args.wrist_wall:
+                marked = re.search(r"^WRIST_BLOCK (\w+)$", native_trace, re.M)
+                if not marked or "WRIST_CLEAR" not in native_trace:
+                    raise RuntimeError("Wrist obstruction did not run through removal")
+                caster = re.escape(marked[1])
+                checks = {}
+                denied = []
+                for match in re.finditer(rf"^DUEL_CATCH_CHECK t=(\d+) actor={caster} distance=([\d.]+) "
+                                         r"startSolid=([01]) fraction=([\d.]+) broken=([01])$", native_trace, re.M):
+                    tick = int(match[1])
+                    if float(match[2]) > 16.0:
+                        raise RuntimeError("Catch attempted beyond retail reach")
+                    clear = match[3] == "0" and float(match[4]) == 1 and match[5] == "0"
+                    checks[tick] = clear
+                    if marked.end() < match.start() < native_trace.index("WRIST_CLEAR", marked.end()):
+                        if match[3] == "1" or float(match[4]) < 1:
+                            denied.append(tick)
+                catches = [int(t) for t in re.findall(rf"^DUEL_SABER_CATCH t=(\d+) actor={caster}$", native_trace, re.M)]
+                if not denied or not all(checks.get(tick) for tick in catches) or not any(tick > denied[0] for tick in catches):
+                    raise RuntimeError(f"Missing obstructed catch and subsequent clear return for {marked[1]}")
+                print(f"{marked[1]} rejected {len(denied)} obstructed catch checks, first at {denied[0]} ms")
             if args.return_wall:
                 pattern = (r"^DUEL_THROW_WALL t=(\d+) actor=desann returning=1 distance=([\d.]+) "
                            r"command=([\d.]+) clearance=([\d.]+) solid=return_panel$")
