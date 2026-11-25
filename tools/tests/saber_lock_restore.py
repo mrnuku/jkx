@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import sys
 import threading
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 
 @contextmanager
@@ -13,7 +13,7 @@ def schedule_contact(cfg, log):
     schedule = cfg.with_name("saber_contact_schedule.cfg")
     temp = schedule.with_suffix(".next")
     done = threading.Event()
-    schedule.write_text("echo NO_SUSTAINED_CONTACT\n", encoding="ascii")
+    schedule.write_text("wait 1000\necho NO_SUSTAINED_CONTACT\n", encoding="ascii")
 
     def watch():
         while not done.wait(0.05):
@@ -50,6 +50,7 @@ def schedule_contact(cfg, log):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--lock-only", choices=("tavion", "reborn"), help="compare the complete original and restored contest independently of subsequent body contacts")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -59,7 +60,7 @@ def main():
     runtime = root / ".install"
     label = "pit-saber-lock-restore"
     cfg = profile / f"jkx/configs/{label}.cfg"
-    cfg.write_text("\n".join((
+    commands = (
         "devmap jk2/pit", "notarget", "noclip", "setviewpos 806 -1370 4 0 90 0",
         "remove tavion", "wait 80",
         'spawn tavion name tavion origin "820 -1092 -8" angle 180',
@@ -82,7 +83,12 @@ def main():
         'spawn tavion name second origin "858 -1092 -8" angle 180',
         'spawn luke name luke origin "770 -1092 -8" angle 0',
         "wait 8", "testHitMaterials luke saberPass first second",
-    )) + "\n", encoding="ascii")
+    )
+    if args.lock_only:
+        end = commands.index("echo RESUME_PAIR") + 2
+        commands = tuple(line if line == "remove tavion" else line.replace("tavion", args.lock_only)
+                         for line in commands[:end]) + ("wait 1000", "echo PAIR_DONE")
+    cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
     log.unlink(missing_ok=True)
@@ -92,25 +98,34 @@ def main():
         stream.write('void holdPartner() { $luke.scriptedAnim("BOTH_STAND1", 0, 1, 0); }\n'
                      'void killPartner() { $tavion.kill(); }\n')
     try:
-        with schedule_contact(cfg, log):
+        with nullcontext() if args.lock_only else schedule_contact(cfg, log):
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label,
                        ["+set", "com_fixedTic", "1", "+set", "developer", "1",
                         "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1",
                         "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                        "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120)
+                        "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
     assert "TEST_SABER_LOCK entered=1" in text
     before, after = re.split(r"(?m)^RESUME_PAIR\s*$", text)
-    after, interrupted = re.split(r"(?m)^INTERRUPT_PAIR\s*$", after)
+    interrupted = ""
+    if not args.lock_only:
+        after, interrupted = re.split(r"(?m)^INTERRUPT_PAIR\s*$", after)
     continued = re.split(r"(?m)^SAVE_PAIR\s*$", before)[1]
     for pattern in (r"^SABER_LOCK_TICK .+$", r"^SABER_UNLOCK .+$"):
         uninterrupted = re.search(pattern, continued, re.M)
         restored = re.search(pattern, after, re.M)
         assert uninterrupted and restored and uninterrupted[0] == restored[0], (uninterrupted, restored)
         print(restored[0])
+    if args.lock_only:
+        ticks = re.compile(r"^SABER_LOCK_TICK .+$", re.M)
+        end = re.compile(r"^SABER_UNLOCK ", re.M)
+        assert ticks.findall(end.split(continued, 1)[0]) == ticks.findall(end.split(after, 1)[0])
+        print("Every paired frame and the winning tap matched across restore.")
+        return
+    assert "NO_SUSTAINED_CONTACT" not in after, "Uninterrupted fight supplied no same-swing pair for the mid-contact reload"
     pre_contact, replay = re.split(r"(?m)^RESUME_CONTACT\s*$", after)
     before_contact, continued_contact = re.split(r"(?m)^SAVE_CONTACT\s*$", pre_contact)
     hits = re.compile(r"^JKX_DUELIST_HIT .+$", re.M)

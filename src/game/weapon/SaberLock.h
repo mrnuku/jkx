@@ -70,6 +70,23 @@ inline int LockStep( saberLockPose_t pose, int strength ) {
 	return pose == LOCK_CCW || pose == LOCK_BF2 ? -strength : strength;
 }
 
+// PM_SaberLocked resolves a tap before its opponent can reply. The frames
+// are offsets in each participant's own animation, which can differ in length.
+inline bool AdvanceLockFrame( saberLockPose_t pose, int strength, int frames, int peerFrames, int &frame,
+							  int &peerFrame ) {
+	if ( strength <= 0 ) {
+		return false;
+	}
+	frame += LockStep( pose, strength );
+	const bool descending = LockStep( pose, 1 ) < 0;
+	const int  remaining  = descending ? frame : frames - frame;
+	if ( remaining <= 0 ) {
+		return true;
+	}
+	peerFrame = descending ? remaining : peerFrames - remaining;
+	return false;
+}
+
 inline const char *LockReleaseClip( saberLockPose_t pose, saberLockResult_t result, bool winner ) {
 	switch ( pose ) {
 		case LOCK_BF2:

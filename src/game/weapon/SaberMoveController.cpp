@@ -790,7 +790,7 @@ int LockStrength( idActor &actor ) {
 	const int	base  = ( !idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) )
 							? 5
 							: actor.spawnArgs.GetInt( "saber_offense", "1" );
-	return Max( 1, base ) + gameLocal.random.RandomInt( skill + 1 );
+	return base + gameLocal.random.RandomInt( skill + 1 );
 }
 
 void AlignLock( idActor &actor, const idVec3 &direction, float distance ) {
@@ -1045,12 +1045,22 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 			gameLocal.Printf( "SABER_LOCK_TICK t=%d actor=%s peer=%s frame=%d end=%d hp=%d,%d\n", gameLocal.time,
 							  actor.GetName( ), other->GetName( ), lockFrame, deadline, actor.health, other->health );
 		}
-		const int first	 = Pressure( actor );
-		const int second = peer->Pressure( *other );
-		lockFrame += LockStep( lockPose, first ) + LockStep( peer->lockPose, second );
-		peer->lockFrame = lockFrame;
-		const bool won	= lockFrame <= 0 || lockFrame >= count;
-		if ( won || gameLocal.time + 500 >= deadline ) {
+		const bool expired	= gameLocal.time + 500 >= deadline;
+		int		   strength = 0;
+		bool	   winner	= true;
+		bool	   won		= false;
+		if ( !expired ) {
+			const int peerCount =
+				other->GetAnimator( )->NumFrames( other->GetAnimator( )->GetAnim( LockClip( peer->lockPose ) ) );
+			strength = Pressure( actor );
+			won		 = AdvanceLockFrame( lockPose, strength, count, peerCount, lockFrame, peer->lockFrame );
+			if ( !won ) {
+				strength = peer->Pressure( *other );
+				won		 = AdvanceLockFrame( peer->lockPose, strength, peerCount, count, peer->lockFrame, lockFrame );
+				winner	 = !won;
+			}
+		}
+		if ( won || expired ) {
 			saberLockResult_t result = LOCK_VICTORY;
 			if ( !won ) {
 				const int a = LockStrength( actor );
@@ -1059,10 +1069,11 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 																									   : LOCK_STALEMATE;
 			}
 			// On timeout the actor processing PM_SaberLockBreak takes the initiating side of the draw.
-			const bool winner = !won || ( lockFrame <= 0 ) == ( LockStep( lockPose, 1 ) < 0 );
 			if ( d_saberBattleLog.GetBool( ) ) {
-				gameLocal.Printf( "SABER_UNLOCK time=%d actors=%s,%s result=%d frame=%d\n", gameLocal.time,
-								  actor.GetName( ), other->GetName( ), int( result ), lockFrame );
+				gameLocal.Printf( "SABER_UNLOCK time=%d actors=%s,%s result=%d frame=%d winner=%s strength=%d\n",
+								  gameLocal.time, actor.GetName( ), other->GetName( ), int( result ),
+								  winner ? lockFrame : peer->lockFrame,
+								  won ? ( winner ? actor.GetName( ) : other->GetName( ) ) : "none", strength );
 			}
 			peer->FinishPair( *other, result, !winner, true );
 			FinishPair( actor, result, winner, true );

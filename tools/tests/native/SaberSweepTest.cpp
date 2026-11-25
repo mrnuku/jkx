@@ -106,6 +106,15 @@ int main( ) {
 		return 31;
 	}
 
+	int frame	  = 12;
+	int peerFrame = 14;
+	if ( jkx::AdvanceLockFrame( jkx::LOCK_CW, 0, 20, 22, frame, peerFrame ) || frame != 12 || peerFrame != 14 ||
+		 jkx::AdvanceLockFrame( jkx::LOCK_CW, 3, 20, 22, frame, peerFrame ) || frame != 15 || peerFrame != 17 ||
+		 jkx::AdvanceLockFrame( jkx::LOCK_CCW, 2, 22, 20, peerFrame, frame ) || frame != 15 || peerFrame != 15 ||
+		 !jkx::AdvanceLockFrame( jkx::LOCK_CCW, 15, 22, 20, peerFrame, frame ) || peerFrame != 0 ||
+		 !jkx::AdvanceLockFrame( jkx::LOCK_CW, 5, 20, 22, frame, peerFrame ) || frame != 20 ) {
+		return 32;
+	}
 	for ( int pose = jkx::LOCK_BF2; pose <= jkx::LOCK_CCW; ++pose ) {
 		const jkx::saberLockPose_t first = static_cast<jkx::saberLockPose_t>( pose );
 		const jkx::saberLockPose_t other = jkx::LockPair( first );
