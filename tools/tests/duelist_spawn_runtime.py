@@ -1,6 +1,7 @@
 """Check Pit's duelist spawn health at each Outcast difficulty in one staged run."""
 
 import argparse
+import math
 from pathlib import Path
 import re
 import sys
@@ -14,6 +15,8 @@ def main():
     ambush.add_argument("--ambush-pain", action="store_true")
     ambush.add_argument("--patrol", action="store_true")
     ambush.add_argument("--patrol-watch", action="store_true")
+    ambush.add_argument("--patrol-targets", action="store_true")
+    ambush.add_argument("--retarget", action="store_true")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -41,6 +44,14 @@ def main():
                     "testMission call setupPatrol", "waitMsec 800", "testMission call reportPatrol",
                     "waitMsec 5200", "testMission call reportPatrol", "waitMsec 100",
                     final_step, "waitMsec 500", "testMission call reportPatrol", "waitMsec 100"]
+    if args.patrol_targets or args.retarget:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god",
+                    "testMission call setupPatrol", "waitMsec 600", "ai_debugActions patroller", "testMission call setupPatrolAlly",
+                    "waitMsec 500", "testMission call reportTargets", "waitMsec 100",
+                    "testMission call approachAlly", "waitMsec 300", "testMission call reportTargets", "waitMsec 100"]
+        if args.retarget:
+            commands.extend(["testMission call retargetPatrol", "waitMsec 200", "testMission call reportTargets",
+                             "testMission call observeRecheck", "waitMsec 30000"])
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
@@ -50,6 +61,9 @@ def main():
     sys.setSpawnArg("name", "patroller");
     sys.setSpawnArg("origin", "895 -1220 -31");
     sys.setSpawnArg("angle", "180");
+    ''' + ('''sys.setSpawnArg("no_enemy_chase", "1");
+    sys.setSpawnArg("no_acrobatics", "1");
+    sys.setSpawnArg("static", "1");''' if args.retarget else "") + '''
     sys.spawn("reborn");
 }
 void reportPatrol() {
@@ -58,6 +72,31 @@ void reportPatrol() {
 }
 void approachPatrol() {
     $player1.setOrigin('785 -1220 -31');
+}
+void setupPatrolAlly() {
+    sys.setSpawnArg("name", "patrol_ally");
+    sys.setSpawnArg("origin", "550 -1220 -31");
+    sys.setSpawnArg("cinematic", "1");
+    sys.spawn("luke");
+}
+void approachAlly() {
+    $patrol_ally.setOrigin('645 -1220 -31');
+}
+void retargetPatrol() {
+    $patrol_ally.setOrigin('550 -1220 -31');
+    $player1.setOrigin('690 -1220 -31');
+}
+void reportTargets() {
+    float playerEnemy = ($patroller.getEnemy() == $player1);
+    float allyEnemy = ($patroller.getEnemy() == $patrol_ally);
+    sys.println("JEDI_TARGET_DEADLINE " + $patroller.getKey("enemyCheckDebounceTime"));
+    sys.println("JEDI_TARGETS player=" + playerEnemy + " ally=" + allyEnemy + " self=" + $patroller.getOrigin() + " playerpos=" + $player1.getOrigin() + " allypos=" + $patrol_ally.getOrigin());
+}
+void observeRecheck() {
+    while ($patroller.getEnemy() != $player1) {
+        sys.waitFrame();
+    }
+    reportTargets();
 }
 void spawnAmbush() {
     sys.setSpawnArg("name", "test_ambush");
@@ -101,6 +140,29 @@ void reportHealth() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.patrol_targets or args.retarget:
+        rows = re.findall(r"^JEDI_TARGETS player=(\d+) ally=(\d+) self=(.+?) playerpos=(.+?) allypos=(.+)$", log, re.M)
+        expected = [("0", "0"), ("0", "1")]
+        if args.retarget:
+            expected.extend([("0", "1"), ("1", "0")])
+        if [row[:2] for row in rows] != expected:
+            raise RuntimeError(f"Patrol chose the wrong opponent: {rows}")
+        for step, (_, _, actor, player, ally) in enumerate(rows[:2]):
+            points = [tuple(map(float, point.split())) for point in (actor, player, ally)]
+            player_range = math.dist(points[0], points[1])
+            ally_range = math.dist(points[0], points[2])
+            if min(player_range, ally_range) <= 220 or (player_range < ally_range) != (step == 0):
+                raise RuntimeError(f"Patrol target fixture left the intended distance band: {rows}")
+        if args.retarget:
+            checks = re.findall(r"^DUEL_RECHECK t=(\d+) actor=patroller previous=patrol_ally selected=player1 until=(\d+)$", log, re.M)
+            deadlines = re.findall(r"^JEDI_TARGET_DEADLINE (\d*)$", log, re.M)
+            if (len(checks) != 1 or len(deadlines) != 4 or not deadlines[1]
+                    or deadlines[1] != deadlines[2] or int(checks[0][0]) <= int(deadlines[1])
+                    or not 1000 <= int(checks[0][1]) - int(checks[0][0]) <= 3000):
+                raise RuntimeError(f"Player was not selected by a timed combat recheck: {checks}")
+            print("Target change and next deadline", checks[0])
+        print(rows)
+        return
     if args.patrol or args.patrol_watch:
         samples = re.findall(r"^JEDI_PATROL enemy=(\d+) watch=(\d*) count=(\d*) blade=(\d*)", log, re.M)
         if len(samples) != 3 or not samples[0][1] or samples[0][0] != "0" or samples[0][2] not in ("", "0"):
