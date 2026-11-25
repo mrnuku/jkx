@@ -1477,6 +1477,8 @@ void idAI::Event_SetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "actor_invincible", enabled );
 		} else if ( idStr::Icmp( field, "SET_PLAYER_USABLE" ) == 0 ) {
 			spawnArgs.SetBool( "actor_player_usable", enabled );
+		} else if ( idStr::Icmp( field, "SET_NO_MINDTRICK" ) == 0 ) {
+			spawnArgs.SetBool( "no_mind_trick", enabled );
 		} else if ( idStr::Icmp( field, "SET_MORELIGHT" ) == 0 && spawnArgs.GetBool( "actor_fill_material" ) ) {
 			// Raven adds 96 ambient units instead of 32. The opt-in MD5
 			// material uses the normalized difference as a diffuse fill.

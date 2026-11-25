@@ -16292,25 +16292,35 @@ void idPlayer::UseJK2MindTrick( ) {
 	const idVec3 eye = GetEyePosition( );
 	trace_t		 trace;
 	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * 2048.0f, MASK_SHOT_BOUNDINGBOX, this );
-	if ( trace.fraction >= 1.0f || trace.c.entityNum < 0 || trace.c.entityNum >= ENTITYNUM_MAX_NORMAL ) {
+	if ( trace.fraction >= 1.0f ) {
 		return;
 	}
-	idEntity *target = gameLocal.entities[ trace.c.entityNum ];
-	if ( !IsJK2ForceHostile( this, target ) || !target->spawnArgs.GetBool( "mind_trickable" ) ) {
+	idEntity *target = gameLocal.GetTraceEntity( trace );
+	if ( !IsJK2ForceHostile( this, target ) ) {
 		return;
 	}
-	ClearJK2MindTrick( );
-	target->spawnArgs.SetInt( "mind_trick_owner", gameLocal.GetSpawnId( this ) );
-	target->spawnArgs.SetInt( "mind_trick_until", gameLocal.time + 5000 * rank );
-	spawnArgs.SetInt( "mind_trick_target", gameLocal.GetSpawnId( target ) );
+	const bool resisted =
+		target->IsType( jkxJedi::Type ) && jkxWeaponFire::Equipped( *target ) == jk2::weapon_t::WP_SABER;
+	const bool protectedTarget = target->spawnArgs.GetBool( "no_mind_trick" );
+	if ( !resisted && !protectedTarget && !target->spawnArgs.GetBool( "mind_trickable" ) ) {
+		return;
+	}
+	if ( resisted ) {
+		static_cast<jkxJedi *>( target )->ResistMindTrick( );
+	} else if ( !protectedTarget ) {
+		ClearJK2MindTrick( );
+		target->spawnArgs.SetInt( "mind_trick_owner", gameLocal.GetSpawnId( this ) );
+		target->spawnArgs.SetInt( "mind_trick_until", gameLocal.time + 5000 * rank );
+		spawnArgs.SetInt( "mind_trick_target", gameLocal.GetSpawnId( target ) );
+		idAI *actor = static_cast<idAI *>( target );
+		if ( actor->GetEnemy( ) == this ) {
+			actor->ClearEnemy( );
+		}
+	}
 	spawnArgs.SetInt( "force_energy", energy - JK2_MIND_TRICK_COST );
 	spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 	StartJK2ForceGesture( *this, "BOTH_MINDTRICK1", 1000 );
 	jkx::PlayForceCue( *this, "snd_mindtrick" );
-	idAI *actor = static_cast<idAI *>( target );
-	if ( actor->GetEnemy( ) == this ) {
-		actor->ClearEnemy( );
-	}
 }
 
 void idPlayer::UpdateJK2ForceLightning( ) {

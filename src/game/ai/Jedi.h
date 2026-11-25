@@ -33,6 +33,7 @@ public:
 	void RecordSaberEvent( jk2::saberEventFlag_t event );
 	bool RepelGrip( idActor &caster, int gripRank );
 	bool BreakGrip( idActor &caster );
+	void ResistMindTrick( );
 
 	jk2::jediRank_t Rank( ) const;
 

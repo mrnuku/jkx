@@ -3460,6 +3460,26 @@ int jkxJedi::PlayNumberedVoice( const char *key, int variant ) {
 	return length;
 }
 
+// Outcast NPC_Jedi_PlayConfusionSound selects a line even if a previous speech event is still debounced.
+void jkxJedi::ResistMindTrick( ) {
+	if ( spawnArgs.GetBool( "no_mind_trick" ) ) {
+		return;
+	}
+	const char *actorClass = spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
+	const bool	boss	   = !idStr::Icmp( actorClass, "tavion" ) || !idStr::Icmp( actorClass, "desann" );
+	const char *key		   = boss ? "snd_confuse" : JediRandomInt( 2 ) ? "snd_taunt" : "snd_gloat";
+	const int	event	   = 1 + JediRandomInt( 3 );
+	if ( gameLocal.time < spawnArgs.GetInt( "voice_next" ) || IsSpeaking( ) ) {
+		return;
+	}
+	const int length = PlayNumberedVoice( key, event );
+	spawnArgs.SetInt( "voice_next", gameLocal.time + 2000 );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_MIND_RESIST t=%d actor=%s cue=%s event=%d sound=%d\n", gameLocal.time, GetName( ), key,
+						  event, length );
+	}
+}
+
 void jkxJedi::PursuitSpeech( idEntity &opponent, int reach, bool hunting ) {
 	const int	now		  = gameLocal.time;
 	const idStr teamKey	  = va( "jediSpeechDebounceTime%d", team );
