@@ -525,6 +525,21 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 	}
 	spawnArgs.SetInt( "enemyCheckDebounceTime", 0 );
 	const bool result = idAI::Pain( inflictor, attacker, damage, direction, location );
+	if ( damage == 0 && health > 0 ) {
+		// Pushed events lie outside both of the script-suppressed speech ranges.
+		const int event = 1 + JediRandomInt( 3 );
+		if ( gameLocal.time >= spawnArgs.GetInt( "voice_next" ) && !IsSpeaking( ) ) {
+			const int length = PlayNumberedVoice( "snd_pushed", event );
+			spawnArgs.SetInt( "voice_next", gameLocal.time + 2000 );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JEDI_PUSHED t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time, GetName( ),
+								  event, length, gameLocal.time + 2000 );
+			}
+		} else if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_PUSHED_HOLD t=%d actor=%s event=%d until=%d speaking=%d\n", gameLocal.time,
+							  GetName( ), event, spawnArgs.GetInt( "voice_next" ), int( IsSpeaking( ) ) );
+		}
+	}
 	if ( result && IsShadowtrooper( ) ) {
 		const int anim = GetAnim( ANIMCHANNEL_TORSO, painAnim );
 		if ( anim ) {
