@@ -915,6 +915,7 @@ def main():
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--taunt-approach", action="store_true", help="start Luke mid-taunt and check his next close-range attack request")
+    parser.add_argument("--return-wall", action="store_true", help="move a solid behind an outbound saber in the ranged Desann fixture")
     parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
     parser.add_argument("--reload-throw", action="store_true", help="save and restore Luke's throw during his Grip counter")
@@ -952,6 +953,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.return_wall and not (args.native_only and args.battle == "ranged" and args.opponent == "desann" and args.trial == 2):
+        parser.error("--return-wall requires the native ranged Desann encounter at trial 2")
     if args.reload_throw:
         if not (args.native_only and args.battle == "walkway" and args.opponent == "tavion"
                 and args.trial in (None, 1) and args.skill == 1):
@@ -1022,6 +1025,8 @@ def main():
             stem += f"_trial{args.trial}"
     if args.opponent != "tavion":
         stem += "_" + args.opponent
+    if args.return_wall:
+        stem += "_return_wall"
     if args.wall_lane:
         stem += "_wall_lane"
     if args.walkway_edge:
@@ -1111,6 +1116,10 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
+            if args.return_wall:
+                native.extend(['spawn func_static name return_panel solid 1 origin "400 -750 -100" mins "-64 -3 0" maxs "64 3 140"',
+                               'script "sys.wait(0.5); vector d = $luke.getOrigin() - $desann.getOrigin(); '
+                               'vector p = $desann.getOrigin() + d * 0.25; p_z = p_z - 32; $return_panel.setOrigin(p);"'])
             if args.npc_lightning or args.npc_grip:
                 native[-1] += (f" force_lightning_level {args.npc_lightning or 0} no_ranged_fire 1"
                                " no_acrobatics 1 no_enemy_chase 1 force_saber_throw_level 0 force_pull_level 0"
@@ -1367,6 +1376,18 @@ def main():
             print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
+            if args.return_wall:
+                pattern = (r"^DUEL_THROW_WALL t=(\d+) actor=desann returning=1 distance=([\d.]+) "
+                           r"command=([\d.]+) clearance=([\d.]+) solid=return_panel$")
+                walls = re.findall(pattern, native_trace, re.M)
+                if not walls or not any(float(distance) > 50 for _, distance, _, _ in walls):
+                    raise RuntimeError("No returning Desann saber hit the fixture panel beyond 50 units")
+                for tick, distance, command, clearance in walls:
+                    if abs(max(0, float(distance) - 50) - float(command)) > 0.011 or not 0 <= float(clearance) <= 10.02:
+                        raise RuntimeError(f"Invalid impact command or clearance at {tick} ms")
+                if not any(float(clearance) > 0 for _, _, _, clearance in walls):
+                    raise RuntimeError("The return panel never permitted any outward clearance")
+                print(f"Verified {len(walls)} returning saber contacts with the test panel")
             check_throw_tracking(native_trace, args.require_throw_tracking)
             report_jedi_decisions(native_trace, args.opponent)
             if args.require_force_during_throw:

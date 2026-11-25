@@ -3147,17 +3147,17 @@ void jkxJedi::UpdateThrownSaber( ) {
 		presentation.Clear( );
 		return;
 	}
+	idVec3				handPoint = hand;
+	idMat3				handAxis;
+	const jointHandle_t joint = animator.GetJointHandle( "rhand" );
+	if ( joint != INVALID_JOINT ) {
+		GetJointWorldTransform( joint, gameLocal.time, handPoint, handAxis );
+	}
 	idVec3		 position	 = spawnArgs.GetVector( "npc_saber_position" );
 	const bool	 returning	 = spawnArgs.GetBool( "npc_saber_return" );
-	idVec3		 destination = returning ? hand : spawnArgs.GetVector( "npc_saber_aim" );
+	idVec3		 destination = returning ? handPoint : spawnArgs.GetVector( "npc_saber_aim" );
 	idActor		*homing		 = NULL;
 	if ( !returning && spawnArgs.GetInt( "force_saber_throw_level" ) == 3 ) {
-		idVec3				handPoint = hand;
-		idMat3				handAxis;
-		const jointHandle_t joint = animator.GetJointHandle( "rhand" );
-		if ( joint != INVALID_JOINT ) {
-			GetJointWorldTransform( joint, gameLocal.time, handPoint, handAxis );
-		}
 		homing = ThrownSaberEnemy( *this, handPoint, position );
 		if ( homing != NULL ) {
 			const float command = ( homing->GetPhysics( )->GetOrigin( ) - handPoint ).Length( );
@@ -3192,15 +3192,35 @@ void jkxJedi::UpdateThrownSaber( ) {
 		return;
 	}
 	trace_t trace;
-	gameLocal.TraceBounds( this, trace, position, position + travel * Min( stride, distance ),
-						   idBounds( vec3_origin ).Expand( 9.0f ), returning ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX,
-						   this );
-	if ( returning ) {
-		const float desired = Max( 0.0f, spawnArgs.GetFloat( "saberEntityDist" ) - 25.0f );
-		spawnArgs.SetFloat( "saberEntityDist", Min( desired, ( hand - position ).Length( ) ) );
-	}
+	const idBounds hull = idBounds( vec3_origin ).Expand( 9.0f );
+	gameLocal.TraceBounds( this, trace, position, position + travel * Min( stride, distance ), hull,
+						   returning ? MASK_SOLID : MASK_SHOT_BOUNDINGBOX, this );
 	const idVec3 sweepStart = position;
 	position				= trace.endpos;
+	idEntity  *hit			= trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+	const bool wall			= hit != NULL && !hit->fl.takedamage;
+	if ( returning || wall ) {
+		float command = spawnArgs.GetFloat( "saberEntityDist" );
+		if ( wall ) {
+			// WP_SaberImpact takes the distance before tracing away from the solid.
+			const float impactDistance = ( position - handPoint ).Length( );
+			trace_t		clearance;
+			gameLocal.TraceBounds( this, clearance, position, position + trace.c.normal * 10.0f, hull, MASK_SOLID,
+								   this );
+			position = clearance.endpos;
+			if ( impactDistance > 0.0f ) {
+				command = Max( 0.0f, impactDistance - 50.0f );
+			}
+			if ( DebugActions( ) ) {
+				gameLocal.Printf(
+					"DUEL_THROW_WALL t=%d actor=%s returning=%d distance=%.2f command=%.2f clearance=%.2f solid=%s\n",
+					gameLocal.time, GetName( ), int( returning ), impactDistance, command,
+					( position - trace.endpos ).Length( ), hit->GetName( ) );
+			}
+		}
+		command = Min( Max( 0.0f, command - 25.0f ), ( handPoint - sweepStart ).Length( ) );
+		spawnArgs.SetFloat( "saberEntityDist", command );
+	}
 	spawnArgs.SetVector( "npc_saber_position", position );
 	jk2::ThrownSaberAlert( *this, position, jkx::SABER_BLADE_LENGTH );
 	if ( !returning && ( trace.fraction < 1.0f || distance <= stride + 4.0f ) ) {
