@@ -5,6 +5,36 @@
 
 namespace jk2 {
 
+template<class Random> inline bool JediPositionalLunge( Random &random, int style, jediRank_t rank, bool desann ) {
+	return rank >= RANK_LT_JG && ( rank == RANK_LT_JG || random( rank + 1 ) >= RANK_ENSIGN ) &&
+		   ( ( style == 1 && random( 3 ) == 0 ) || ( desann && random( 5 ) == 0 ) );
+}
+
+template<class Random>
+inline int JediRearTraceRange( Random &random, int style, jediRank_t rank, bool tavion, bool desann,
+							   float distanceSquared, bool positional ) {
+	int range = 0;
+	if ( positional ) {
+		if ( distanceSquared > 200.0f * 200.0f ) {
+			range = 100;
+		}
+	} else if ( ( style == 1 || tavion || ( desann && random( 4 ) == 0 ) ) && distanceSquared > 128.0f * 128.0f ) {
+		range = 128;
+	} else if ( ( style >= 2 || desann ) && distanceSquared > 200.0f * 200.0f ) {
+		range = 164;
+	}
+	return range && rank >= RANK_LT_JG && random( rank + 1 ) > RANK_ENSIGN ? range : 0;
+}
+
+template<class Random>
+inline jkx::saberMoveName_t JediPickBackStab( Random &random, int style, bool tavion, bool desann, bool ready,
+											  bool crouched ) {
+	if ( tavion || ( desann ? ( ready || random( 4 ) == 0 ) : style != 2 ) ) {
+		return jkx::LS_A_BACKSTAB;
+	}
+	return crouched ? jkx::LS_A_BACK_CR : jkx::LS_A_BACK;
+}
+
 inline bool JediAllowsLocomotion( jkx::saberMoveName_t move, int remaining ) {
 	switch ( move ) {
 		case jkx::LS_A_BACKSTAB:

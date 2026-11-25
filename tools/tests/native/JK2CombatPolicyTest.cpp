@@ -76,6 +76,30 @@ static bool CheckQuadrantChoices( ) {
 
 static bool CheckRearAttacks( ) {
 	using namespace jkx;
+	IdleDraws lunge = { { 0, 2, 0 }, { 3, 5, 5 }, 0, true };
+	if ( jk2::JediPositionalLunge( lunge, 1, jk2::RANK_ENSIGN, false ) ||
+		 !jk2::JediPositionalLunge( lunge, 1, jk2::RANK_LT_JG, false ) ||
+		 !jk2::JediPositionalLunge( lunge, 4, jk2::RANK_LT, true ) || !lunge.valid || lunge.count != 3 ) {
+		return false;
+	}
+	IdleDraws ranges = { { 3, 4, 3 }, { 5, 5, 5 }, 0, true };
+	if ( jk2::JediRearTraceRange( ranges, 3, jk2::RANK_LT, false, false, 40000, true ) != 0 ||
+		 jk2::JediRearTraceRange( ranges, 3, jk2::RANK_LT, false, false, 40001, true ) != 100 ||
+		 jk2::JediRearTraceRange( ranges, 5, jk2::RANK_LT, true, false, 16385, false ) != 128 ||
+		 jk2::JediRearTraceRange( ranges, 2, jk2::RANK_LT, false, false, 40001, false ) != 164 || !ranges.valid ||
+		 ranges.count != 3 ) {
+		return false;
+	}
+	IdleDraws choices = { { 3, 0 }, { 4, 4 }, 0, true };
+	if ( jk2::JediPickBackStab( choices, 5, true, false, false, true ) != LS_A_BACKSTAB ||
+		 jk2::JediPickBackStab( choices, 4, false, true, true, false ) != LS_A_BACKSTAB ||
+		 jk2::JediPickBackStab( choices, 4, false, true, false, true ) != LS_A_BACK_CR ||
+		 jk2::JediPickBackStab( choices, 4, false, true, false, true ) != LS_A_BACKSTAB ||
+		 jk2::JediPickBackStab( choices, 2, false, false, false, false ) != LS_A_BACK ||
+		 jk2::JediPickBackStab( choices, 3, false, false, false, true ) != LS_A_BACKSTAB || !choices.valid ||
+		 choices.count != 2 ) {
+		return false;
+	}
 	IdleDraws draws = { { 2, 0, 1 }, { 3, 2, 2 }, 0, true };
 	for ( int i = LS_A_BACKSTAB; i <= LS_A_JUMP_T__B_; ++i ) {
 		const saberMoveName_t move = static_cast<saberMoveName_t>( i );

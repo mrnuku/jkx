@@ -19,6 +19,7 @@ public:
 							idVec3 &outgoing ) override;
 
 public:
+	bool ApplySpecialMoveDelta( idVec3 &delta, float speedScale );
 	jkxSaberMoveController &HeldMoves( ) {
 		return saberMoves;
 	}
@@ -112,6 +113,8 @@ private:
 	void RateEnemy( const idEntity *target );
 	jk2::jediRank_t Rank( ) const;
 	jkx::saberMoveName_t MovingAttack( );
+	jkx::saberMoveName_t AttackForEnemyPosition( bool positional );
+	jkx::saberMoveName_t AttackFromQuad( jkx::saberQuadrant_t from );
 	bool TryFootwork( idEntity &target, bool chosePower );
 	bool PushGripCaster( idActor &caster );
 	bool StrafeDestination( int forward, int right, idVec3 &destination );
