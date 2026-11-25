@@ -23,6 +23,7 @@ def main():
     ambush.add_argument("--patrol-gaze", action="store_true")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
+    ambush.add_argument("--cloak-save", action="store_true", help="reload during a wounded Shadowtrooper's cloak transition")
     ambush.add_argument("--gloat", action="store_true")
     ambush.add_argument("--patrol-targets", action="store_true")
     ambush.add_argument("--retarget", action="store_true")
@@ -114,7 +115,7 @@ def main():
             commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 400", "notarget",
                              "testMission call spawnShadows", "waitMsec 200", "testMission call reportShadows",
                              "waitMsec 100"])
-    if args.cloak:
+    if args.cloak or args.cloak_save:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call spawnShadows", "waitMsec 300", "ai_debugActions shadow_one",
                     "testMission call reportCloak", "testMission call gripShadow", "waitMsec 100",
@@ -122,6 +123,11 @@ def main():
                     "testMission call hurtShadow", "waitMsec 100", "testMission call reportCloak",
                     "waitMsec 1400", "testMission call reportCloak", "testMission call killShadow",
                     "waitMsec 100", "testMission call reportCloak", "waitMsec 100"]
+        if args.cloak_save:
+            cut = commands.index("waitMsec 1400")
+            commands = commands[:cut] + ["wait 2", "saveGame shadow_cloak_fixture", "waitMsec 1400",
+                "testMission call reportCloak", "wait 2", "echo SHADOW_REWIND", "loadGame shadow_cloak_fixture",
+                "ai_debugActions shadow_one", "testMission call reportCloak"] + commands[cut:]
     if args.follow_player_outgoing:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget", "testMission call setupPlayerRelay",
                     "testMission call setupShooter", "waitMsec 300", "testMission call reportOutgoing",
@@ -650,6 +656,7 @@ void killShadow() {
     try:
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                          profile, root / ".tmp/jkx/runtime-cache", label,
+                         (["+set", "com_fixedTic", "1"] if args.cloak_save else []) +
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
@@ -873,6 +880,22 @@ void killShadow() {
             raise RuntimeError(f"Victory sample or speech deadline differed: {calls[0]}, expected {expected} ms")
         print(f"Tavion played {sample.name} at {tick} ms for {duration} ms")
         print(rows, decisions[:1], decisions[-1:])
+        return
+    if args.cloak_save:
+        before, after = re.split(r"(?m)^SHADOW_REWIND\s*$", log)
+        states_pattern = r"^SHADOW_STATE ([01]) (-?\d+) (\d+)"
+        before_states = re.findall(states_pattern, before, re.M)
+        after_states = re.findall(states_pattern, after, re.M)
+        if len(before_states) != 5 or len(after_states) != 3 or before_states[-2:] != after_states[:2]:
+            raise RuntimeError(f"Cloak state, health or transition deadline differed across reload: {before_states}, {after_states}")
+        recloak = r"^JEDI_CLOAK t=(\d+) actor=shadow_one active=1 duration=2000 sound=(\d+)"
+        original = re.findall(recloak, before, re.M)
+        restored = re.findall(recloak, after, re.M)
+        transitions = re.findall(r"^JEDI_CLOAK t=\d+ actor=shadow_one active=([01]) ", after, re.M)
+        if (not original or restored != original[-1:] or transitions != ["1", "0"] or
+                [state[0] for state in after_states] != ["0", "1", "0"] or int(after_states[-1][1]) > 0):
+            raise RuntimeError(f"Recloak tick or sound replay differed: {original}, {restored}")
+        print(f"Restored wounded Shadowtrooper {after_states[0]}, recloaked at {restored[0][0]} ms exactly once.")
         return
     if args.cloak:
         states = re.findall(r"^SHADOW_STATE ([01]) (-?\d+) (\d+)", log, re.M)
