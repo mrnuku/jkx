@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import wave
 
 
 # A standalone number can be printed from a console script without nested string quoting.
@@ -896,6 +897,7 @@ def main():
                         help="grant rank two and hold Force Lightning during the native authored-start defense check")
     parser.add_argument("--npc-lightning", type=int, choices=(1, 2, 3),
                         help="observe the specified Lightning rank in a controlled ranged Desann decision fixture")
+    parser.add_argument("--require-grip-voice", action="store_true", help="verify the numbered Desann Grip taunt against its retail sample duration")
     parser.add_argument("--npc-grip", type=int, choices=(1, 2, 3),
                         help="observe Desann's Grip selection and Luke's resulting displacement in Pit")
     parser.add_argument("--clip-ffmpeg", type=Path, help="encode silent spectator footage at one frame per two 16 ms simulation steps")
@@ -921,6 +923,8 @@ def main():
         parser.error("--separate-after-trade requires --walkway-edge")
     if args.injured_chase and not (args.native_only and args.battle == "bridge" and args.opponent == "tavion"):
         parser.error("--injured-chase requires a native Tavion bridge fight")
+    if args.require_grip_voice and not args.npc_grip:
+        parser.error("--require-grip-voice requires --npc-grip")
     if args.npc_grip and (args.npc_lightning or not (args.native_only and args.opponent == "desann" and args.battle == "ranged")):
         parser.error("--npc-grip requires --native-only --opponent desann --battle ranged and a separate trial from Lightning")
     if args.npc_lightning and not (args.native_only and args.opponent == "desann" and args.battle == "ranged"):
@@ -1214,6 +1218,8 @@ def main():
     if args.npc_grip:
         observation = re.compile(r"^DUEL_GRIP_REPEL .*actor=luke caster=desann rank=1" if args.npc_grip == 1
                                  else r"^DUEL_GRIP_RECOVERED .*actor=luke .*choked=1")
+    if args.require_grip_voice:
+        observation = re.compile(r"^JEDI_GRIP_TAUNT .*actor=desann .*sound=[1-9]")
     with battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
                       f"waitMsec 1000\ntestMission player1\ntestMission luke\ntestMission {args.opponent}",
                       re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"), args.battle_limit, observation):
@@ -1381,7 +1387,19 @@ def main():
             if args.npc_lightning:
                 check_npc_lightning(native_trace, args.npc_lightning)
             if args.npc_grip:
-                check_npc_grip(native_trace, args.npc_grip)
+                if args.require_grip_voice:
+                    played = re.findall(r"^JEDI_GRIP_TAUNT t=(\d+) actor=desann .*?event=([123]) .*?sound=([1-9]\d*)$", native_trace, re.M)
+                    if not played:
+                        raise RuntimeError("Desann never delivered a Grip taunt during the observation")
+                    for tick, event, duration in played:
+                        sample = root / f".install/jkx/sound/jk2/npc_voice/desann/taunt{event}.wav"
+                        with wave.open(str(sample)) as sound:
+                            expected = 1000 * sound.getnframes() / sound.getframerate()
+                        if abs(int(duration) - expected) > 2:
+                            raise RuntimeError(f"Desann played {duration} ms for {sample.name}, expected {expected:.1f}")
+                        print(f"Desann played {sample.name} at {tick} ms for {duration} ms")
+                else:
+                    check_npc_grip(native_trace, args.npc_grip)
         if args.openjo_trace_module and not args.native_only:
             report_matched_blades(reference_log.read_text(errors="replace"), native_trace)
     if args.battle:

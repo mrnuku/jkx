@@ -15483,9 +15483,31 @@ static bool ExportNpcVoiceCue( assetSet_t &assets, const char *profile, const np
 	return true;
 }
 
-static void ExportJK2NpcVoices( const char *base, bool shadows ) {
-	const idStr definition = shadows ? "def/shadow_voices.def" : "def/npc_voices.def";
-	const idStr sounds	   = shadows ? "sound/shadow_voices.sndshd" : "sound/npc_voices.sndshd";
+// Reborn variants share their retail voice directory. Export one profile per distinct voice.
+static const char *const npcVoiceActors[]	 = { "stormtrooper", "stofficer", "stcommander", "imperial",
+												 "jan",			 "tavion",	  "luke" };
+static const char *const shadowVoiceActors[] = { "shadowtrooper", "shadowtrooper2" };
+static const char *const jediVoiceActors[]	 = { "desann", "reborn", "rebornfencer", "rebornboss" };
+
+struct npcVoiceBundle_t {
+	const char		  *command;
+	const char		  *stem;
+	const char *const *actors;
+	int				   count;
+	bool			   useRetailDirectory;
+};
+
+static const npcVoiceBundle_t npcVoiceBundles[] = {
+	{ "jk2-npc-voices", "npc_voices", npcVoiceActors, int( sizeof( npcVoiceActors ) / sizeof( npcVoiceActors[ 0 ] ) ),
+	  false },
+	{ "jk2-shadow-voices", "shadow_voices", shadowVoiceActors,
+	  int( sizeof( shadowVoiceActors ) / sizeof( shadowVoiceActors[ 0 ] ) ), true },
+	{ "jk2-jedi-voices", "jedi_voices", jediVoiceActors,
+	  int( sizeof( jediVoiceActors ) / sizeof( jediVoiceActors[ 0 ] ) ), true } };
+
+static void ExportJK2NpcVoices( const char *base, const npcVoiceBundle_t &bundle ) {
+	const idStr definition = va( "def/%s.def", bundle.stem );
+	const idStr sounds	   = va( "sound/%s.sndshd", bundle.stem );
 	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
 		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 NPC voice bundle already exists" );
@@ -15504,7 +15526,6 @@ static void ExportJK2NpcVoices( const char *base, bool shadows ) {
 	HashSourceBytes( metadata, hash );
 	metadata.Append( 0 );
 	// Source channels from JK2 cgame cg_players.cpp and game AI_Stormtrooper.cpp.
-	const char *const profiles[] = { "stormtrooper", "stofficer", "stcommander", "imperial", "jan", "tavion", "luke" };
 	const npcVoiceCue_t cues[]	   = {
 		{ "pain25", "pain25", NPC_VOICE_REGULAR, false },	  { "pain50", "pain50", NPC_VOICE_REGULAR, false },
 		{ "pain75", "pain75", NPC_VOICE_REGULAR, false },	  { "pain100", "pain100", NPC_VOICE_REGULAR, false },
@@ -15529,21 +15550,20 @@ static void ExportJK2NpcVoices( const char *base, bool shadows ) {
 	uint64_t	  output  = 64u * 1024u * 1024u;
 	uint64_t	  work	  = bspSettings_t( ).maximumReferences;
 	bool		  success = true;
-	const char *const shadowActors[] = { "shadowtrooper", "shadowtrooper2" };
-	const int		  profileCount	 = shadows ? 2 : int( sizeof( profiles ) / sizeof( profiles[ 0 ] ) );
-	for ( int i = 0; i < profileCount; ++i ) {
-		const char *profile = shadows ? shadowActors[ i ] : profiles[ i ];
+	for ( int i = 0; i < bundle.count; ++i ) {
+		const char *profile = bundle.actors[ i ];
 		idStr		directories[ NPC_VOICE_SOURCE_COUNT ];
 		if ( !ReadNpcVoiceDirectories( metadata, profile, directories ) ) {
 			common->Warning( "jkxQ3Convert: missing or invalid JK2 NPC profile '%s'", profile );
 			success = false;
 			break;
 		}
-		if ( shadows ) {
+		if ( bundle.useRetailDirectory ) {
 			profile = directories[ NPC_VOICE_REGULAR ].c_str( );
 		}
 		defs += va( "entityDef voice_%s\n{\n", profile );
-		const bool duelist = shadows || idStr::Cmp( profile, "tavion" ) == 0 || idStr::Cmp( profile, "luke" ) == 0;
+		const bool duelist =
+			bundle.useRetailDirectory || idStr::Cmp( profile, "tavion" ) == 0 || idStr::Cmp( profile, "luke" ) == 0;
 		if ( duelist ) {
 			defs += "\"combat_chatter\" \"taunt\"\n";
 			defs += "\"debounce_min\" \"5000\"\n\"debounce_max\" \"10000\"\n\"team_debounce\" \"6000\"\n";
@@ -15570,7 +15590,7 @@ static void ExportJK2NpcVoices( const char *base, bool shadows ) {
 		owned.Append( sounds );
 		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
 			common->Printf( "jkxQ3Convert: exported %d native JK2 NPC voice profiles and %d retail samples\n",
-							profileCount, samples );
+							bundle.count, samples );
 			return;
 		}
 	}
@@ -20987,10 +21007,13 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2NpcFootsteps( args.Argv( 2 ) );
 		return;
 	}
-	if ( args.Argc( ) == 3 && ( idStr::Icmp( args.Argv( 1 ), "jk2-npc-voices" ) == 0 ||
-								idStr::Icmp( args.Argv( 1 ), "jk2-shadow-voices" ) == 0 ) ) {
-		ExportJK2NpcVoices( args.Argv( 2 ), idStr::Icmp( args.Argv( 1 ), "jk2-shadow-voices" ) == 0 );
-		return;
+	if ( args.Argc( ) == 3 ) {
+		for ( const npcVoiceBundle_t &bundle : npcVoiceBundles ) {
+			if ( idStr::Icmp( args.Argv( 1 ), bundle.command ) == 0 ) {
+				ExportJK2NpcVoices( args.Argv( 2 ), bundle );
+				return;
+			}
+		}
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-sentry-sounds" ) == 0 ) {
 		ExportJK2SentrySounds( args.Argv( 2 ) );
@@ -21514,8 +21537,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-humanoid-af <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-force-audio <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-sentry-sounds <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-npc-voices <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-shadow-voices <retail base directory>\n" );
+		for ( const npcVoiceBundle_t &bundle : npcVoiceBundles ) {
+			common->Printf( "jkxQ3Convert %s <retail base directory>\n", bundle.command );
+		}
 		common->Printf( "jkxQ3Convert jk2-npc-footsteps <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-bacta <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-reticles <retail base directory>\n" );

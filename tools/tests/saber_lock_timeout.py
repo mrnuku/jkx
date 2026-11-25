@@ -59,13 +59,14 @@ def main():
     cfg = profile / f"jkx/configs/{label}.cfg"
     commands = []
     for offense, ranked in ((1, False), (3, False), (3, True)):
+        # Isolate the lock decision stream from random combat voice variants and their cooldowns.
         actor = "rebornfencer" if ranked else "reborn"
         commands.extend(("devmap jk2/pit", "notarget", "remove tavion", "wait 80",
-                         f'spawn {actor} name first team 0 saber_offense {offense} origin "772 -1092 -31.75" angle 0',
-                         f'spawn reborn name second team 1 saber_offense {offense} origin "820 -1092 -31.75" angle 180',
+                         f'spawn {actor} name first team 0 no_combat_talk 1 saber_offense {offense} origin "772 -1092 -31.75" angle 0',
+                         f'spawn reborn name second team 1 no_combat_talk 1 saber_offense {offense} origin "820 -1092 -31.75" angle 180',
                          "wait 4", "testHitMaterials first saberLock second"))
         if offense == 3 and not ranked:
-            commands.extend(('spawn reborn name observer team 0 origin "876 -1092 -31.75" angle 180',
+            commands.extend(('spawn reborn name observer team 0 no_combat_talk 1 origin "876 -1092 -31.75" angle 180',
                              "ai_debugActions observer"))
         if ranked:
             commands.append("ai_debugActions first")
