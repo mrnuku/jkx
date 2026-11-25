@@ -184,3 +184,20 @@ jkx/saber/flesh_smoke
         vertexColor
     }
 }
+
+jkx/saber/clash_flash
+{
+    {
+        blend add
+        zeroClamp
+        map gfx/lights/round.tga
+        colored
+    }
+    {
+        blend add
+        zeroClamp
+        map gfx/lights/round.tga
+        centerScale 1, 8
+        colored
+    }
+}

@@ -1986,7 +1986,7 @@ bool jkxJedi::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const 
 						  attacker.GetName( ), saberMoves.EndTime( ),
 						  attacker.spawnArgs.GetInt( "saber_stagger_until" ) );
 	}
-	jkx::BladeClashEffect( crossing, contact - start );
+	jkx::BladeClashEffect( crossing );
 	RecordSaberEvent( broken || recoil ? jk2::SEF_BLOCKED : jk2::SEF_PARRIED );
 	counter = !broken && !recoil && CanCounter( saberMoves.Current( ) );
 	if ( !broken ) {

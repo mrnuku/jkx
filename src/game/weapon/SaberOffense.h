@@ -2,6 +2,7 @@
 #define __GAME_WEAPON_SABER_OFFENSE_H__
 
 #include "SaberSweep.h"
+#include "SaberClash.h"
 
 namespace jkx {
 
@@ -124,13 +125,6 @@ inline bool TryBladeParry( idEntity &target, idActor &attacker, const idVec3 &st
 		return static_cast<idPlayer &>( target ).TrySaberMeleeParry( attacker, start, contact );
 	}
 	return target.IsType( idAI::Type ) && static_cast<idAI &>( target ).TrySaberMeleeParry( attacker, start, contact );
-}
-
-inline void BladeClashEffect( const idVec3 &point, const idVec3 &direction ) {
-	const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/saber_entity_sparks", false );
-	if ( effect != NULL && direction.LengthSqr( ) > 0.0f ) {
-		gameLocal.PlayEffect( effect, point, direction.ToNormal( ).ToMat3( ) );
-	}
 }
 
 inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &target, const idVec3 &bladeDirection,

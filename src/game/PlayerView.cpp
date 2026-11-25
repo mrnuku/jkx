@@ -7,6 +7,7 @@
 
 
 #include "Game_local.h"
+#include "weapon/SaberClash.h"
 #include "gamesys/RetainedViewEffects.inl"
 #include "gamesys/Subtitles.inl"
 #include "gamesys/LightAmpGoggles.inl"
@@ -145,6 +146,7 @@ idPlayerView::Restore
 ==============
 */
 void idPlayerView::Restore( idRestoreGame *savefile ) {
+	jkx::ClearBladeClash( );
 	FreeShieldShell( );
 	shieldHits[ 0 ].time = -1;
 	shieldHits[ 1 ].time = -1;
@@ -240,6 +242,7 @@ idPlayerView::ClearEffects
 ==============
 */
 void idPlayerView::ClearEffects() {
+	jkx::ClearBladeClash( );
 	FreeShieldShell( );
 	shieldHits[ 0 ].time = -1;
 	shieldHits[ 1 ].time = -1;
@@ -700,6 +703,10 @@ gameLocal.RenderScene( view, gameRenderWorld, gameLocal.GetPortalSky( ), renderF
 	if ( RF_NO_GUI & renderFlags ) {
 		renderSystem->SetUseUIViewportFor2D( previousUIViewportMode );
 		return;
+	}
+
+	if ( !g_skipViewEffects.GetBool( ) ) {
+		jkx::DrawBladeClash( *view );
 	}
 
 	const bool firstPersonEffects = !pm_thirdPerson.GetBool( ) && !g_skipViewEffects.GetBool( );

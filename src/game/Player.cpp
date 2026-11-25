@@ -16455,7 +16455,7 @@ bool idPlayer::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const
 	if ( !TrySaberGuard( incoming, outgoing ) || !static_cast<jkxWeaponSaber *>( weapon )->PlayGuard( clip, broken ) ) {
 		return false;
 	}
-	jkx::BladeClashEffect( crossing, contact - start );
+	jkx::BladeClashEffect( crossing );
 	if ( !broken ) {
 		attacker.spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
 	}
