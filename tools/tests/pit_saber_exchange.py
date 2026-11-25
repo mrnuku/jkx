@@ -641,6 +641,10 @@ def report_attack_playback(trace):
         if not move:
             continue
         actor, clip, end, start = move.groups()
+        if clip in ("BOTH_ARIAL_LEFT", "BOTH_ARIAL_RIGHT", "BOTH_CARTWHEEL_LEFT", "BOTH_CARTWHEEL_RIGHT"):
+            prior, _, deadline = previous_bind.get(actor, ("", 0, 0))
+            if re.fullmatch(r"BOTH_T[1-5]_\w+", prior) and int(start) >= deadline:
+                previous_bind[actor] = (clip, int(start), int(end))
         if clip in ("BOTH_BUTTERFLY_LEFT", "BOTH_BUTTERFLY_RIGHT"):
             prior, _, deadline = previous_bind.get(actor, ("", 0, 0))
             if int(start) < deadline:
@@ -767,6 +771,7 @@ def main():
     parser.add_argument("--walkway-edge", action="store_true", help="start Tavion on the walkway lip and require re-engagement after a trade")
     parser.add_argument("--separate-after-trade", action="store_true",
                         help="controlled walkway test: place the wounded fighters across the ledge once")
+    parser.add_argument("--actor-landing", action="store_true", help="place Luke just above Tavion and verify his jump off a grounded actor")
     parser.add_argument("--injured-chase", action="store_true", help="start Tavion at 29 health above Luke on the bridge")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
@@ -792,6 +797,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.actor_landing and not (args.native_only and args.battle and args.opponent == "tavion"):
+        parser.error("--actor-landing requires a native Luke-Tavion battle")
     if args.separate_after_trade and not args.walkway_edge:
         parser.error("--separate-after-trade requires --walkway-edge")
     if args.injured_chase and not (args.native_only and args.battle == "bridge" and args.opponent == "tavion"):
@@ -856,6 +863,8 @@ def main():
         stem += "_edge"
     if args.separate_after_trade:
         stem += "_controlled"
+    if args.actor_landing:
+        stem += "_actor_landing"
     if args.injured_chase:
         stem += "_injured"
     if args.second_opponent:
@@ -887,6 +896,11 @@ def main():
             native[-2] += " force_push_level 0"
         if args.injured_chase:
             native.append('script "$tavion.setHealth(29);"')
+        if args.actor_landing:
+            native.append(
+                'script "vector spot = $tavion.getOrigin(); vector top = $tavion.getMaxs(); '
+                'vector bottom = $luke.getMins(); spot_z = spot_z + top_z - bottom_z + 1; '
+                '$luke.setOrigin(spot); $luke.setLinearVelocity(\'0 0 0\');"')
         if args.separate_after_trade:
             # Keep the ordinary encounter untouched until both have lost health. The trace
             # verifier separately requires actual saber hits in both directions.
@@ -1128,6 +1142,19 @@ def main():
                 check_rear_attacks(native_trace)
             if args.require_lunge:
                 check_lunge_travel(native_trace)
+            if args.actor_landing:
+                jump = re.search(r"^DUEL_SUPPORT_JUMP t=(\d+) actor=luke support=tavion forward=(-?\d+) "
+                                 r"right=(-?\d+) velocity=([\d. -]+)", native_trace, re.M)
+                if not jump:
+                    raise RuntimeError("Luke never jumped off Tavion's collision body")
+                tick, forward, right, velocity = jump.groups()
+                if not (int(forward) or int(right)) or float(velocity.split()[2]) <= 0:
+                    raise RuntimeError("The support jump had no directional command or upward velocity")
+                supports = re.findall(r"^DUEL_STATE t=(\d+) actor=luke .*? support=(\S+)", native_trace, re.M)
+                if not any(int(tick) < int(t) <= int(tick) + 1000 and support != "tavion"
+                           for t, support in supports):
+                    raise RuntimeError("Luke did not separate from Tavion after the support jump")
+                print(f"Luke jumped off Tavion at {tick} ms, velocity {velocity}")
             if args.injured_chase:
                 steps = re.findall(r"^DUEL_CHASE_ADVANCE t=(\d+) actor=tavion health=(\d+) rise=([-\d.]+) retry=(\d+)", native_trace, re.M)
                 if not steps:
