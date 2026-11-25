@@ -220,7 +220,7 @@ def report_jedi_decisions(trace, opponent="tavion"):
             print(f"Elevation difference at timeout: {abs(heights['luke'] - heights[opponent]):.2f} units")
 
 
-def report_ledge_exchange(trace, placement):
+def report_ledge_exchange(trace, placement, require_trade=False):
     lower, upper = ("luke", "tavion") if placement == "bridge" else ("tavion", "luke")
     heights = {}
     for tick, actor, z in re.findall(r"^DUEL_STATE t=(\d+) actor=(luke|tavion) .*? grounded=1 z=(-?[\d.]+) ", trace, re.M):
@@ -236,12 +236,16 @@ def report_ledge_exchange(trace, placement):
         before_first_hit = not hits or tick < hits[0][0]
         if (placement == "bridge") != before_first_hit:
             continue
+        if require_trade and {actor for time, actor, _ in hits if time < tick} != {lower, upper}:
+            continue
         hit = next((hit for hit in hits if hit[0] > tick), None)
         print(f"Grounded ledge at {tick} ms: {lower} below {upper} by {actors[upper] - actors[lower]:.1f} units")
         if not hit:
             raise RuntimeError("Both duelists reached the specified ledge separation without a subsequent saber hit")
         print(f"Next saber hit: {hit[1]} hit {hit[2]} at {hit[0]} ms")
         return
+    if require_trade:
+        raise RuntimeError("No grounded reverse ledge separation after both fighters dealt damage")
     print("No paired grounded sample of the specified ledge encounter")
 
 
@@ -587,6 +591,7 @@ def main():
     placements = {"near": (795, -1092), "bridge": (706, -1092), "flank": (810, -1250), "walkway": (751, -1092),
                   "ranged": (825, -1359)}
     mode.add_argument("--battle", choices=placements, help="run a full Pit duel from the selected Luke placement")
+    parser.add_argument("--walkway-edge", action="store_true", help="start Tavion on the walkway lip and require re-engagement after a trade")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
     parser.add_argument("--battle-limit", type=int, default=300, help="game seconds before reporting an unfinished fight")
@@ -617,6 +622,8 @@ def main():
         parser.error("--npc-lightning requires --native-only --opponent desann --battle ranged")
     if args.wall_lane and not (args.native_only and args.battle == "walkway"):
         parser.error("--wall-lane requires --native-only --battle walkway")
+    if args.walkway_edge and not (args.native_only and args.battle == "walkway" and args.opponent == "tavion" and not args.wall_lane):
+        parser.error("--walkway-edge requires a native Luke–Tavion walkway battle without added walls")
     if args.player_speed and not args.from_spawn:
         parser.error("--player-speed requires --from-spawn")
     if args.player_lightning and not (args.from_spawn and args.native_only):
@@ -661,6 +668,8 @@ def main():
         stem += "_" + args.opponent
     if args.wall_lane:
         stem += "_wall_lane"
+    if args.walkway_edge:
+        stem += "_edge"
     label = f"pit-saber-{stem}"
     if args.npc_lightning:
         label += f"_lightning{args.npc_lightning}"
@@ -677,6 +686,9 @@ def main():
             native.append(f'script "float i; for (i = 0; i < {draws}; i++) {{ sys.random(1); }}"')
             native.append(f"echo DUEL_RNG_OFFSET {draws}")
         x, y = placements[args.battle] if args.battle else (751, -1092)
+        if args.walkway_edge:
+            x, y = placements["near"]
+            native.append('script "$tavion.setOrigin(\'738 -1092 -10\'); $tavion.setAngles(\'0 0 0\');"')
         reference.extend(["notarget", "noclip", "cg_drawGun 0", "cg_thirdPerson 0", f"setviewpos {x-64} {y} 12 0",
                           "wait 2", "npc spawn luke luke", "setviewpos 806 -1370 4 90"])
         native.extend(["notarget", "noclip", "ui_showGun 0", "pm_thirdPerson 0", "setviewpos 806 -1370 4 0 90 0",
@@ -909,7 +921,7 @@ def main():
             report_attack_playback(native_trace)
             report_jedi_decisions(native_trace, args.opponent)
             if args.opponent == "tavion" and args.battle in ("bridge", "walkway"):
-                report_ledge_exchange(native_trace, args.battle)
+                report_ledge_exchange(native_trace, args.battle, args.walkway_edge)
             if args.npc_lightning:
                 check_npc_lightning(native_trace, args.npc_lightning)
             if args.npc_grip:

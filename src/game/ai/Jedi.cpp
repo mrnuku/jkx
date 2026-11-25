@@ -609,29 +609,51 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	return false;
 }
 
-// Ordinary PM_NPCSaberAttackFromQuad branches. A transition names the quadrant
-// from which its following cut starts. An overhead cut ends at the bottom.
-static jkx::saberMoveName_t JediAttackFromQuad( jkx::saberQuadrant_t from ) {
-	using namespace jkx;
-
-	struct choice_t {
-		int	 cut;
-		bool transition;
-	};
-
-	static const choice_t choices[ 7 ][ 3 ] = {
-		{ { 4, false }, { 6, true }, { 2, false } }, { { 2, false }, { 0, true }, { 1, false } },
-		{ { 2, false }, { 6, false }, { 4, true } }, { { 0, false }, { 6, false }, { 0, false } },
-		{ { 1, false }, { 3, false }, { 5, true } }, { { 1, false }, { 0, true }, { 2, false } },
-		{ { 5, false }, { 3, true }, { 1, false } } };
-	static const saberQuadrant_t starts[] = { SABER_T, SABER_L, SABER_R, SABER_TL, SABER_BR, SABER_BL, SABER_TR };
-	if ( from < SABER_BR || from >= SABER_B ) {
-		return LS_NONE;
+jkx::saberMoveName_t jkxJedi::MovingAttack( ) {
+	const bool				   step	   = GetEnemy( ) && move.moveCommand == MOVE_TO_POSITION && !move.fl.done &&
+										 gameLocal.time < spawnArgs.GetInt( "duel_step_until" ) &&
+										 spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( GetEnemy( ) );
+	const int				   right   = step ? spawnArgs.GetInt( "duel_rightmove" ) : 0;
+	const int				   forward = step ? spawnArgs.GetInt( "duel_forwardmove" )
+											  : ( move.moveCommand == MOVE_TO_ENEMY && !move.fl.done ? 127 : 0 );
+	const jkx::saberQuadrant_t from	   = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
+	if ( jk2::JediUsesAttackQuadrant( JediRandomInt, attackStyle, Rank( ) ) ) {
+		return jk2::JediAttackFromQuad( JediRandomInt, from, Rank( ) );
 	}
-	const int			  roll	 = JediRandomInt( from == SABER_T ? 2 : 3 );
-	const choice_t		 &choice = choices[ from ][ roll ];
-	const saberQuadrant_t next	 = starts[ choice.cut ];
-	return choice.transition ? jkxSaberMoveController::Chain( from, next ) : jkxSaberMoveController::Cut( next );
+	if ( forward || right ) {
+		const jkx::saberMoveName_t cut = saberMoves.Cut( jkx::SaberStrikeDirection( forward, right, from ) );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_MOVEMENT_CUT t=%d actor=%s forward=%d right=%d request=%d\n", gameLocal.time,
+							  GetName( ), forward, right, int( cut ) );
+		}
+		return cut;
+	}
+	if ( CombatPhase( ) == ATTACK_BOUNCE ) {
+		return JediRandomInt( 4 ) ? jk2::JediAttackFromQuad( JediRandomInt, from, Rank( ) )
+								  : jkx::saberMoveData[ saberMoves.Current( ) ].chainAttack;
+	}
+	if ( CombatPhase( ) == READY && GetEnemy( ) ) {
+		const idEntity *target = GetEnemy( );
+		const idVec3 aim = target->IsType( idActor::Type ) ? static_cast<const idActor *>( target )->GetEyePosition( )
+														   : target->GetPhysics( )->GetOrigin( );
+		idVec3		 direction = aim - GetPhysics( )->GetOrigin( );
+		direction.Normalize( );
+		const idMat3 axes = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
+		if ( direction * axes[ 0 ] > 0.0f ) {
+			const float side = -( direction * axes[ 1 ] );
+			if ( idMath::Fabs( side ) > 0.35f ) {
+				return side > 0 ? jkx::LS_A_L2R : jkx::LS_A_R2L;
+			}
+			if ( idMath::Fabs( side ) > 0.15f ) {
+				if ( direction.z > 0.5f ) {
+					return side > 0 ? jkx::LS_A_BL2TR : jkx::LS_A_BR2TL;
+				}
+				return side > 0 ? jkx::LS_A_TR2BL : jkx::LS_A_TL2BR;
+			}
+			return jkx::LS_A_T2B;
+		}
+	}
+	return jkx::LS_NONE;
 }
 
 bool jkxJedi::CanCounter( jkx::saberMoveName_t move ) const {
@@ -719,7 +741,6 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 		return;
 	}
 	if ( riposte || request == jk2::jediAttack_t::PRESS_LOCK || gameLocal.time >= nextAttack ) {
-		const jkx::saberQuadrant_t start = static_cast<jkx::saberQuadrant_t>( JediRandomInt( 7 ) );
 		if ( riposte ) {
 			AdjustSaberStyle( 1 );
 		}
@@ -751,9 +772,12 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 			}
 		}
 		jkx::saberMoveName_t opening =
-			riposte ? JediAttackFromQuad( jkx::saberMoveData[ saberMoves.Current( ) ].endQuad ) : jkx::LS_NONE;
+			riposte
+				? jk2::JediAttackFromQuad( JediRandomInt, jkx::saberMoveData[ saberMoves.Current( ) ].endQuad, Rank( ) )
+				: jkx::LS_NONE;
 		if ( opening == jkx::LS_NONE ) {
-			opening = saberMoves.Successor( true, start, attackStyle );
+			const jkx::saberMoveName_t intent = MovingAttack( );
+			opening							  = saberMoves.Successor( true, jkx::SABER_T, attackStyle, intent, true );
 		}
 		StartMove( opening, riposte ? jkxSaberMoveController::PARRY_COUNTER : jkxSaberMoveController::ADVANCE );
 	}
@@ -1353,6 +1377,28 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 		return released;
 	}
 
+	// PM_CheckJump excludes special jump legs before starting another Force jump.
+	static const char *const specialJumps[] = {
+		"BOTH_WALL_RUN_RIGHT",	 "BOTH_WALL_RUN_RIGHT_STOP", "BOTH_WALL_RUN_RIGHT_FLIP",
+		"BOTH_WALL_RUN_LEFT",	 "BOTH_WALL_RUN_LEFT_STOP",	 "BOTH_WALL_RUN_LEFT_FLIP",
+		"BOTH_WALL_FLIP_RIGHT",	 "BOTH_WALL_FLIP_LEFT",		 "BOTH_FLIP_BACK1",
+		"BOTH_FLIP_BACK2",		 "BOTH_FLIP_BACK3",			 "BOTH_WALL_FLIP_BACK1",
+		"BOTH_BUTTERFLY_LEFT",	 "BOTH_BUTTERFLY_RIGHT",	 "BOTH_FJSS_TR_BL",
+		"BOTH_FJSS_TL_BR",		 "BOTH_FORCELEAP2_T__B_",	 "BOTH_JUMPFLIPSLASHDOWN1",
+		"BOTH_JUMPFLIPSTABDOWN", "BOTH_ARIAL_LEFT",			 "BOTH_ARIAL_RIGHT",
+		"BOTH_ARIAL_F1",		 "BOTH_CARTWHEEL_LEFT",		 "BOTH_CARTWHEEL_RIGHT" };
+	if ( !legs->IsDone( gameLocal.time ) ) {
+		for ( const char *clip : specialJumps ) {
+			if ( idStr::Icmp( legs->AnimFullName( ), clip ) == 0 ) {
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "DUEL_JUMP t=%d actor=%s request=%s charge=%d safe=0 reason=special_jump\n",
+									  gameLocal.time, GetName( ), chase ? "pursuit" : "evasion", charge );
+				}
+				return false;
+			}
+		}
+	}
+
 	// Chase supplies forward/up. Evasion uses its requested movement, independent of drift velocity.
 	int forward = chase ? 1 : 0;
 	int right	= 0;
@@ -1722,7 +1768,8 @@ void jkxJedi::UpdatePhase( jk2::jediAttack_t request ) {
 		const jkx::saberQuadrant_t from	  = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
 		jkx::saberMoveName_t	   intent = jkx::LS_NONE;
 		if ( attack && ( CombatPhase( ) == STRIKE || CombatPhase( ) == ATTACK_BOUNCE || CombatPhase( ) == GUARD ) ) {
-			intent = JediAttackFromQuad( from );
+			intent =
+				CombatPhase( ) == GUARD ? jk2::JediAttackFromQuad( JediRandomInt, from, Rank( ) ) : MovingAttack( );
 		}
 		const jkx::saberMoveName_t next = saberMoves.Successor( attack, from, attackStyle, intent, true );
 		if ( next != jkx::LS_READY && StartMove( next ) ) {

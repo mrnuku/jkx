@@ -110,6 +110,7 @@ private:
 	void UpdateSaberStyle( bool attacking );
 	void RateEnemy( const idEntity *target );
 	jk2::jediRank_t Rank( ) const;
+	jkx::saberMoveName_t MovingAttack( );
 	bool TryFootwork( idEntity &target, bool chosePower );
 	bool PushGripCaster( idActor &caster );
 	bool StrafeDestination( int forward, int right, idVec3 &destination );
