@@ -228,6 +228,15 @@ inline bool JediInPowerRange( float reach, bool dontFire ) {
 	return reach > ( dontFire ? 64.0f : 50.0f ) && reach <= 256.0f;
 }
 
+// PM_AdjustAnglesForSpinningFlip measures elapsed time from the full leg animation.
+inline bool JediFlipYaw( float launchYaw, int elapsed, float &yaw ) {
+	if ( elapsed < 300 || elapsed > 1400 ) {
+		return false;
+	}
+	yaw = launchYaw + 180.0f * ( elapsed - 300 ) / 1100.0f;
+	return true;
+}
+
 // Jedi_CombatDistance checks these gates before its ordinary mid-range power choice.
 template<class Random>
 inline bool JediRangedOpportunity( Random &random, float reach, int scale, bool dontFire, bool enemyHasSaber ) {

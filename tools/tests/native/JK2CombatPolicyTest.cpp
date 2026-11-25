@@ -355,6 +355,12 @@ static bool CheckStrongJump( ) {
 }
 
 static bool CheckFlipTargets( ) {
+	float yaw = 0.0f;
+	if ( jk2::JediFlipYaw( 30, 299, yaw ) || !jk2::JediFlipYaw( 30, 300, yaw ) || yaw != 30 ||
+		 !jk2::JediFlipYaw( 30, 850, yaw ) || yaw != 120 || !jk2::JediFlipYaw( 30, 1400, yaw ) || yaw != 210 ||
+		 jk2::JediFlipYaw( 30, 1401, yaw ) ) {
+		return false;
+	}
 	IdleDraws grounded = { { 2, 0, 0 }, { 3, 3, 3 }, 0, true };
 	IdleDraws airborne = { { 2, 0 }, { 3, 3 }, 0, true };
 	if ( jk2::JediTryFlipAttack( grounded, 3, 3, false, true, false, jk2::RANK_LT ) ||

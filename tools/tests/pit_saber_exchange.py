@@ -160,6 +160,30 @@ def report_jedi_decisions(trace, opponent="tavion"):
         raise RuntimeError(f"Flip attack launched without its decision: {launches - flips}")
     if flips:
         print(f"Positional and forward flip choices: {flips.total()}, launched: {launches.total()}")
+    samples = Counter()
+    for stamp, actor, clip, launch, elapsed, actual in re.findall(
+            r"^DUEL_FLIP_YAW t=(\d+) actor=(\w+) clip=(\w+) launch=([-\d.]+) elapsed=(\d+) actual=([-\d.]+)",
+            trace, re.M):
+        if clip not in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1"):
+            continue  # The SDK changed the leg clip during this frame.
+        phase = int(elapsed)
+        expected = float(launch) + 180 * (phase - 300) / 1100
+        error = abs((float(actual) - expected + 180) % 360 - 180)
+        if not 300 <= phase <= 1400 or error > 0.03:
+            raise RuntimeError(f"{actor} {clip} at {stamp}: yaw {actual}, expected {expected:.2f}")
+        samples[actor, clip] += 1
+    for (actor, clip), count in sorted(samples.items()):
+        print(f"Measured flip facing: {actor} {clip}, {count} frames")
+    pushes = Counter()
+    for stamp, actor, due, remaining, before, after in re.findall(
+            r"^DUEL_FLIP_PUSH t=(\d+) actor=(\w+) due=(\d+) remaining=(\d+) before=([-\d.]+) after=([-\d.]+)",
+            trace, re.M):
+        if (int(stamp) < int(due) or int(remaining) <= 300 or float(before) > 100.0 or
+                abs(float(after) - float(before) - 10) > 0.02):
+            raise RuntimeError(f"{actor} applied an incorrect flip push at {stamp}")
+        pushes[actor] += 1
+    for actor, count in sorted(pushes.items()):
+        print(f"Forward flip impulses: {actor} x{count}")
     # Read the actual launch, pose, and native physics samples from each wall evasion.
     for m in re.finditer(r"^DUEL_WALL t=(\d+) actor=(\w+) clip=(\w+) legsOnly=([01]) fraction=([\d.]+) "
                          r"side=(-?[\d.]+) velocity=(.*)$", trace, re.M):
