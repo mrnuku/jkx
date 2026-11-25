@@ -244,6 +244,40 @@ static bool CheckJumpClips( ) {
 		   !std::strcmp( jk2::JediTakeoffClip( 0, 1, false, jk2::RANK_LT ), "BOTH_JUMPRIGHT1" );
 }
 
+struct LandingDraws {
+	int	 draws;
+	bool valid;
+
+	int operator( )( int bound ) {
+		valid = valid && bound == 2;
+		return draws++ % 2;
+	}
+};
+
+static bool CheckChaseLanding( ) {
+	LandingDraws random	 = { 0, true };
+	int			 calls	 = 0;
+	bool		 matched = true;
+	const bool	 found	 = jk2::JediChaseLanding( random, true, -12, 14, -16, 20, [ & ]( float x, float y ) {
+		++calls;
+		matched = matched && x == -15.0f * calls && y == 25.0f * calls;
+		return calls == 3;
+	} );
+	if ( !found || !matched || !random.valid || random.draws != 6 || calls != 3 ) {
+		return false;
+	}
+	calls			  = 0;
+	const bool unsafe = jk2::JediChaseLanding( random, true, -12, 14, -16, 20, [ & ]( float x, float y ) {
+		++calls;
+		matched = matched && ( calls == 11 ? x == 0 && y == 0 : x == -15.0f * calls && y == 25.0f * calls );
+		return false;
+	} );
+	const bool direct = jk2::JediChaseLanding( random, false, -12, 14, -16, 20, []( float x, float y ) {
+		return x == 0 && y == 0;
+	} );
+	return matched && !unsafe && direct && calls == 11 && random.valid && random.draws == 26;
+}
+
 static bool CheckJumpFloor( ) {
 	using Step = jk2::jediChaseStep_t;
 	if ( jk2::JediChaseStep( 29, 100, -1 ) != Step::ADVANCE || jk2::JediChaseStep( 30, 100, -1 ) != Step::JUMP ||
@@ -258,7 +292,7 @@ static bool CheckJumpFloor( ) {
 	float bottom;
 	return jk2::JediJumpFloorProbe( 100, 125, bottom ) && bottom == -28 &&
 		   jk2::JediJumpFloorProbe( 100, -300, bottom ) && bottom == -428 &&
-		   !jk2::JediJumpFloorProbe( 100, -301, bottom );
+		   !jk2::JediJumpFloorProbe( 100, -301, bottom ) && CheckChaseLanding( );
 }
 
 static bool CheckWallFlip( ) {
