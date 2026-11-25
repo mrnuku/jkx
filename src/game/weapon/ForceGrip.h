@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../JK2CombatPolicy.h"
+#include "WeaponFire.h"
 
 namespace jkx {
 
@@ -18,6 +19,27 @@ inline void StartGripHold( idActor &caster, idActor &target ) {
 	const idVec3 anchor = GripJoint( target, "cranium" ) - target.GetPhysics( )->GetGravityNormal( ) * 48.0f;
 	caster.spawnArgs.SetVector( "force_grip_anchor", anchor );
 	target.spawnArgs.SetInt( "force_grip_owner", gameLocal.GetSpawnId( &caster ) );
+	target.spawnArgs.Delete( "gripRecoveryUntil" );
+}
+
+inline void GripVictimPose( idActor &target, int rank ) {
+	const bool	unarmed	 = jkxWeaponFire::Equipped( target ) == jk2::weapon_t::WP_NONE;
+	const char *clip	 = unarmed ? "BOTH_CHOKE1" : "BOTH_CHOKE3";
+	idAnimator *animator = target.GetAnimator( );
+	const int	anim	 = target.GetAnim( ANIMCHANNEL_TORSO, clip );
+	if ( !anim ) {
+		return;
+	}
+	const idAnimBlend *torso = animator->CurrentAnim( ANIMCHANNEL_TORSO );
+	if ( torso->AnimNum( ) != anim ) {
+		animator->PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 100 );
+	}
+	if ( rank > 1 ) {
+		const idAnimBlend *legs = animator->CurrentAnim( ANIMCHANNEL_LEGS );
+		if ( legs->AnimNum( ) != anim || legs->GetStartTime( ) != torso->GetStartTime( ) ) {
+			animator->SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, gameLocal.time, 100 );
+		}
+	}
 }
 
 // WP_ForcePowerRun aims from the posed left hand and measures displacement at the target's head.
@@ -42,6 +64,8 @@ inline bool UpdateGripHold( idActor &caster, idActor &target, int rank, const id
 		}
 	}
 	target.spawnArgs.SetVector( "force_grip_velocity", velocity );
+	target.spawnArgs.SetInt( "gripRank", rank );
+	GripVictimPose( target, rank );
 	if ( target.spawnArgs.GetBool( "saber_active" ) ) {
 		target.spawnArgs.SetBool( "saber_active", false );
 	}
@@ -54,6 +78,13 @@ inline void ReleaseGripHold( idEntity &target, int rank ) {
 		velocity.Truncate( 500.0f );
 		target.GetPhysics( )->SetLinearVelocity( velocity );
 	}
+	if ( target.health > 0 && target.IsType( idActor::Type ) ) {
+		const bool saber	= jkxWeaponFire::Equipped( target ) == jk2::weapon_t::WP_SABER;
+		const int  recovery = target.spawnArgs.GetBool( "gripEscapedByPush" ) ? 0 : rank * ( saber ? 200 : 500 );
+		target.spawnArgs.SetInt( "gripRecoveryUntil", gameLocal.time + recovery );
+	}
+	target.spawnArgs.Delete( "gripEscapedByPush" );
+	target.spawnArgs.Delete( "gripRank" );
 	target.spawnArgs.Delete( "force_grip_velocity" );
 	target.spawnArgs.Delete( "force_grip_owner" );
 	target.spawnArgs.Delete( "force_grip_until" );

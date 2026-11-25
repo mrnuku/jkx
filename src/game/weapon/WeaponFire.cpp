@@ -36,6 +36,19 @@ jk2::weapon_t jkxWeaponFire::FromClass( const char *name ) {
 	return jk2::weapon_t::WP_NONE;
 }
 
+jk2::weapon_t jkxWeaponFire::Equipped( const idEntity &target ) {
+	jk2::weapon_t weapon = jk2::weapon_t::WP_NONE;
+	if ( target.IsType( idPlayer::Type ) ) {
+		const int slot = static_cast<const idPlayer &>( target ).GetCurrentWeapon( );
+		weapon		   = jkxWeaponFire::FromDefinition( target.spawnArgs.GetString( va( "def_weapon%d", slot ) ) );
+	} else if ( target.spawnArgs.GetBool( "saber_equipped" ) ) {
+		weapon = jk2::weapon_t::WP_SABER;
+	} else if ( !target.spawnArgs.GetBool( "weapon_none" ) && target.spawnArgs.FindKey( "def_attack_e11" ) != NULL ) {
+		weapon = jk2::weapon_t::WP_BLASTER;
+	}
+	return weapon;
+}
+
 jk2::weapon_t jkxWeaponFire::FromDefinition( const char *name ) {
 	for ( int i = 1; i < WEAPON_COUNT; ++i ) {
 		if ( idStr::Icmp( name, jk2::GiveWeaponName( i ) ) == 0 ) {

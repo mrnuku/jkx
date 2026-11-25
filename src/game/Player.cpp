@@ -11537,6 +11537,14 @@ void idPlayer::UpdateAnimState( ) {
 	for ( int index = 0; index < 2; ++index ) {
 		const int  channel		= channels[ index ];
 		const bool torsoChannel = channel == ANIMCHANNEL_TORSO;
+		if ( gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) &&
+			 ( torsoChannel || spawnArgs.GetInt( "gripRank" ) > 1 ) ) {
+			continue;
+		}
+		if ( torsoChannel && gameLocal.time < spawnArgs.GetInt( "gripRecoveryUntil" ) &&
+			 idStr::Icmpn( animator.CurrentAnim( channel )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
+			continue;
+		}
 		if ( torsoChannel ? ( torsoAnim.Disabled( ) || usePose != NULL ) : legsAnim.Disabled( ) ) {
 			continue;
 		}

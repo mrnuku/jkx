@@ -353,19 +353,6 @@ void jkxJedi::AdjustAggression( int change ) {
 					  idMath::ClampInt( minimum, maximum, spawnArgs.GetInt( "aggression", "3" ) + change ) );
 }
 
-static jk2::weapon_t EnemyWeapon( const idEntity &target ) {
-	jk2::weapon_t weapon = jk2::weapon_t::WP_NONE;
-	if ( target.IsType( idPlayer::Type ) ) {
-		const int slot = static_cast<const idPlayer &>( target ).GetCurrentWeapon( );
-		weapon		   = jkxWeaponFire::FromDefinition( target.spawnArgs.GetString( va( "def_weapon%d", slot ) ) );
-	} else if ( target.spawnArgs.GetBool( "saber_equipped" ) ) {
-		weapon = jk2::weapon_t::WP_SABER;
-	} else if ( !target.spawnArgs.GetBool( "weapon_none" ) && target.spawnArgs.FindKey( "def_attack_e11" ) != NULL ) {
-		weapon = jk2::weapon_t::WP_BLASTER;
-	}
-	return weapon;
-}
-
 void jkxJedi::RateEnemy( const idEntity *target ) {
 	const int identity = target != NULL ? gameLocal.GetSpawnId( target ) : 0;
 	if ( spawnArgs.GetInt( "rated_enemy" ) == identity ) {
@@ -375,7 +362,7 @@ void jkxJedi::RateEnemy( const idEntity *target ) {
 	if ( target == NULL ) {
 		return;
 	}
-	const jk2::weapon_t weapon		 = EnemyWeapon( *target );
+	const jk2::weapon_t weapon		 = jkxWeaponFire::Equipped( *target );
 	const float fraction	 = float( health ) / 200.0f;
 	float		healthRating = fraction * 8.0f;
 	int			weaponRating = 6;
@@ -1801,7 +1788,7 @@ bool jkxJedi::TryForcePower( ) {
 		rule  = "enemy_throw";
 	} else {
 		if ( !jk2::JediRangedOpportunity( JediRandomInt, reach, spawnArgs.GetInt( "force_attack_chance_scale", "5" ),
-										  dontFire, EnemyWeapon( target ) == jk2::weapon_t::WP_SABER ) ) {
+										  dontFire, jkxWeaponFire::Equipped( target ) == jk2::weapon_t::WP_SABER ) ) {
 			return false;
 		}
 		if ( jk2::JediChooseHandPower( JediRandomInt, rank ) ) {
@@ -1867,6 +1854,7 @@ bool jkxJedi::BreakGrip( idActor &caster ) {
 		gameLocal.Printf( "DUEL_GRIP_ESCAPE t=%d actor=%s caster=%s evasion=%d skill=%d pushed=%d\n", gameLocal.time,
 						  GetName( ), caster.GetName( ), evasion, skill, int( pushed ) );
 	}
+	spawnArgs.SetBool( "gripEscapedByPush", pushed );
 	return true;
 }
 
@@ -2422,7 +2410,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "roamTime" ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
-		const jk2::weapon_t weapon = EnemyWeapon( opponent );
+		const jk2::weapon_t weapon = jkxWeaponFire::Equipped( opponent );
 		if ( weapon == jk2::weapon_t::WP_SABER ) {
 			AdjustAggression( opponent.spawnArgs.GetBool( "saber_active", "1" ) ? 1 : 2 );
 		}
@@ -2521,6 +2509,10 @@ void jkxJedi::Think( ) {
 	// PMF_SLOW_MO_FALL applies half gravity during pmove and clears on landing.
 	UpdateWallRun( );
 	const bool	 wasGrounded	= physicsObj.OnGround( );
+	const int	 gripRecovery	= spawnArgs.GetInt( "gripRecoveryUntil" );
+	const bool	 recoveringChoke =
+		DebugActions( ) && gripRecovery > 0 && gameLocal.time >= gripRecovery &&
+		idStr::Icmpn( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0;
 	const float	 previousZSpeed = physicsObj.GetLinearVelocity( ).z;
 	const bool	 slowFall = spawnArgs.GetBool( "slowMoFall" );
 	const idVec3 gravity  = physicsObj.GetGravity( );
@@ -2528,6 +2520,12 @@ void jkxJedi::Think( ) {
 		physicsObj.SetGravity( gravity * 0.5f );
 	}
 	idAI::Think( );
+	if ( DebugActions( ) && gripRecovery > 0 && gameLocal.time >= gripRecovery &&
+		 !spawnArgs.FindKey( "gripRecoveryUntil" ) ) {
+		gameLocal.Printf( "DUEL_GRIP_RECOVERED t=%d actor=%s due=%d torso=%s legs=%s choked=%d\n", gameLocal.time,
+						  GetName( ), gripRecovery, animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), int( recoveringChoke ) );
+	}
 	if ( slowFall ) {
 		physicsObj.SetGravity( gravity );
 		if ( DebugActions( ) && gameLocal.isNewFrame ) {
@@ -2608,7 +2606,8 @@ void jkxJedi::Think( ) {
 	const idAnimBlend *torso			= animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const bool		   finishingGesture = taunting && idStr::Icmp( torso->AnimFullName( ), "BOTH_GESTURE1" ) == 0 &&
 										  torso->GetEndTime( ) - gameLocal.time < 2000;
-	const bool gripped = gameLocal.time < spawnArgs.GetInt( "force_grip_until" );
+	const bool gripped = gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
+						 gameLocal.time < spawnArgs.GetInt( "gripRecoveryUntil" );
 	const bool bladeActive =
 		!gripped && active && ( !taunting || finishingGesture || spawnArgs.GetBool( "saber_active" ) );
 	if ( bladeActive && !spawnArgs.GetBool( "saber_active" ) ) {
@@ -2621,6 +2620,14 @@ void jkxJedi::Think( ) {
 	spawnArgs.SetBool( "saber_active", bladeActive );
 	UpdateForcePower( );
 	if ( gripped ) {
+		if ( DebugActions( ) ) {
+			const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+			gameLocal.Printf(
+				"DUEL_GRIPPED_POSE t=%d actor=%s torso=%s start=%d frame=%d legs=%s legFrame=%d recover=%d blade=%d\n",
+				gameLocal.time, GetName( ), torso->AnimFullName( ), torso->GetStartTime( ),
+				torso->GetFrameNumber( gameLocal.time ), legs->AnimFullName( ), legs->GetFrameNumber( gameLocal.time ),
+				spawnArgs.GetInt( "gripRecoveryUntil" ), int( bladeActive ) );
+		}
 		UpdateBlade( );
 		return;
 	}
