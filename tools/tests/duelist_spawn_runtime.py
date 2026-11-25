@@ -12,6 +12,8 @@ def main():
     ambush = parser.add_mutually_exclusive_group()
     ambush.add_argument("--ambush", action="store_true")
     ambush.add_argument("--ambush-pain", action="store_true")
+    ambush.add_argument("--patrol", action="store_true")
+    ambush.add_argument("--patrol-watch", action="store_true")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
@@ -33,10 +35,31 @@ def main():
                     "testMission call moveUnderAmbush", "waitMsec 400", "testMission call reportAmbush", "waitMsec 100",
                     release, "waitMsec 160", "testMission call reportAmbush",
                     "waitMsec 1600", "testMission call reportAmbush", "waitMsec 100"]
+    if args.patrol or args.patrol_watch:
+        final_step = "waitMsec 24000" if args.patrol_watch else "testMission call approachPatrol"
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god",
+                    "testMission call setupPatrol", "waitMsec 800", "testMission call reportPatrol",
+                    "waitMsec 5200", "testMission call reportPatrol", "waitMsec 100",
+                    final_step, "waitMsec 500", "testMission call reportPatrol", "waitMsec 100"]
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
-        output.write('''void spawnAmbush() {
+        output.write('''void setupPatrol() {
+    $tavion.remove();
+    $player1.setOrigin('600 -1220 -31');
+    sys.setSpawnArg("name", "patroller");
+    sys.setSpawnArg("origin", "895 -1220 -31");
+    sys.setSpawnArg("angle", "180");
+    sys.spawn("reborn");
+}
+void reportPatrol() {
+    float acquired = ($patroller.getEnemy() == $player1);
+    sys.println("JEDI_PATROL enemy=" + acquired + " watch=" + $patroller.getKey("watchTime") + " count=" + $patroller.getKey("investigateCount") + " blade=" + $patroller.getKey("saber_active"));
+}
+void approachPatrol() {
+    $player1.setOrigin('785 -1220 -31');
+}
+void spawnAmbush() {
     sys.setSpawnArg("name", "test_ambush");
     sys.setSpawnArg("origin", "800 -1220 96");
     sys.setSpawnArg("spawnflags", "16");
@@ -78,6 +101,16 @@ void reportHealth() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.patrol or args.patrol_watch:
+        samples = re.findall(r"^JEDI_PATROL enemy=(\d+) watch=(\d*) count=(\d*) blade=(\d*)", log, re.M)
+        if len(samples) != 3 or not samples[0][1] or samples[0][0] != "0" or samples[0][2] not in ("", "0"):
+            raise RuntimeError(f"Patrolling Reborn skipped the first watch interval: {samples}")
+        if samples[1][0] != "0" or samples[1][2:] != ("1", "1") or samples[2][0] != "1":
+            raise RuntimeError(f"Missing investigation, blade extension or close acquisition: {samples}")
+        if args.patrol_watch and samples[2][2] != "3":
+            raise RuntimeError(f"Stationary player acquired outside the third investigation: {samples}")
+        print(samples)
+        return
     if args.ambush or args.ambush_pain:
         samples = re.findall(r"^DUELIST_AMBUSH (.*?) waiting=(\d*) delay=(\d*) slow=(\d*) health=(\d+)", log, re.M)
         if len(samples) != 4 or not samples[0][1] or samples[1][:2] != samples[0][:2]:
