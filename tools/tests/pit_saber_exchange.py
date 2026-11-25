@@ -772,6 +772,8 @@ def main():
     parser.add_argument("--separate-after-trade", action="store_true",
                         help="controlled walkway test: place the wounded fighters across the ledge once")
     parser.add_argument("--actor-landing", action="store_true", help="place Luke just above Tavion and verify his jump off a grounded actor")
+    parser.add_argument("--lost-walkway", action="store_true",
+                        help="reproduce the two grounded positions from the five-minute walkway timeout after a trade")
     parser.add_argument("--injured-chase", action="store_true", help="start Tavion at 29 health above Luke on the bridge")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
@@ -797,6 +799,9 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.lost_walkway and not (args.native_only and args.battle == "walkway" and args.opponent == "tavion"
+                                 and not (args.walkway_edge or args.actor_landing)):
+        parser.error("--lost-walkway requires the ordinary native Luke-Tavion walkway placement")
     if args.actor_landing and not (args.native_only and args.battle and args.opponent == "tavion"):
         parser.error("--actor-landing requires a native Luke-Tavion battle")
     if args.separate_after_trade and not args.walkway_edge:
@@ -865,6 +870,8 @@ def main():
         stem += "_controlled"
     if args.actor_landing:
         stem += "_actor_landing"
+    if args.lost_walkway:
+        stem += "_lost"
     if args.injured_chase:
         stem += "_injured"
     if args.second_opponent:
@@ -896,6 +903,14 @@ def main():
             native[-2] += " force_push_level 0"
         if args.injured_chase:
             native.append('script "$tavion.setHealth(29);"')
+        if args.lost_walkway:
+            native.append(
+                'script "float t = $tavion.getHealth(); float l = $luke.getHealth(); '
+                'while ($tavion.getHealth() >= t || $luke.getHealth() >= l) { sys.waitFrame(); } '
+                'if ($luke.getHealth() > 0 && $tavion.getHealth() > 0) { '
+                " $luke.setOrigin('684.76 -1051.56 -111.75'); $luke.setLinearVelocity('0 0 0'); "
+                " $tavion.setOrigin('984.85 -619.10 8.25'); $tavion.setLinearVelocity('0 0 0'); "
+                'sys.println(473120); }"')
         if args.actor_landing:
             native.append(
                 'script "vector spot = $tavion.getOrigin(); vector top = $tavion.getMaxs(); '
@@ -1135,6 +1150,22 @@ def main():
             last_guard[actor] = now
     if args.spectator or args.openjo_trace_module:
         native_trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if args.lost_walkway:
+            marker = re.search(r"^473120(?:\.0+)?\s*$", native_trace, re.M)
+            if not marker:
+                raise RuntimeError("The actors never reached the controlled walkway separation")
+            after = native_trace[marker.end():]
+            hit = re.search(r"^JKX_DUELIST_HIT (luke tavion|tavion luke) \d+ t=(\d+) damage=[1-9]\d* ", after, re.M)
+            if not hit:
+                raise RuntimeError("No damaging saber exchange observed after the controlled walkway separation")
+            heights = {}
+            for tick, actor, height in re.findall(r"^DUEL_STATE t=(\d+) actor=(luke|tavion) .*? grounded=1 z=([-\d.]+)",
+                                                  after[:hit.start()], re.M):
+                heights.setdefault(tick, {})[actor] = float(height)
+            if not any("luke" in pair and "tavion" in pair and abs(pair["tavion"] - pair["luke"] - 120) < 1
+                       for pair in heights.values()):
+                raise RuntimeError("No grounded sample of the original 120-unit walkway separation")
+            print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
             report_jedi_decisions(native_trace, args.opponent)
