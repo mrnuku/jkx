@@ -1661,3 +1661,9 @@ Outcast WP_ForcePowerStop clears the choke timer on the legs immediately, limits
 ### Facing the Force Grip caster
 
 During a rank-two or rank-three hold, WP_ForcePowerRun directs an NPC opposite the caster's aim after applying the retail ten-degree pitch offset. NPC_UpdateAngles advances yaw and pitch using the actor's authored yawSpeed on a 50 ms command cadence. The staged rank-two Pit trace showed Luke at 24, 48, 72, then 82.53 degrees of yaw across 160 ms, with pitch settled at 11.69 degrees. The Desann rank-two and rank-three captures both passed the facing checks on the victim's actual view axes as well as the lift, carry, pose, and release checks. These captures exercised an NPC caster and victim.
+
+### Facing during backward saber attacks
+
+Jedi_FaceEnemy reverses the head-to-head direction while the legs play BOTH_A2_STABBACK1, BOTH_ATTACK_BACK or BOTH_CROUCHATTACKBACK1 with the blade in hand. JKX now uses that direction in its combat request and the SDK watch point used by body turning and head focus. On the staged medium walkway trial three, four rear attacks began on both channels. During Tavion's standing back slash her actual yaw progressed from 17.69 through zero to the requested 344.76 degrees while Luke stayed behind her. The fight reached Luke's death. Settled reverse facing was observed for the standing slash; the stab and crouched variants share the source rule.
+
+The playback verifier now follows a logged leg-only takeoff through landing into an ordinary moving gait during a spinning torso transition. PM_Footsteps tests the legs for an active spin. In the first run, Luke's airborne legs landed at 26768 and went to run at 26784 with the same torso binding. Removing that landing-to-gait event from the trace made the verifier reject the 26784 pose. The untouched trace passed.

@@ -1863,6 +1863,9 @@ idAI::UpdateFocus
 ============
 */
 bool idAI::GetWatchPoint( idVec3 &point ) {
+	if ( IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( this )->RearAttackWatchPoint( point ) ) {
+		return true;
+	}
 	// The authored cinematic behavior uses the watch target for facing. In
 	// ordinary combat the target stays assigned while native aim takes priority.
 	if ( !cinematic || !spawnArgs.GetBool( "passive" ) || aifl.dead ) {

@@ -284,7 +284,7 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 			return false;
 		}
 		if ( mobile && GetEnemy( ) != NULL ) {
-			TurnToward( GetEnemy( )->GetPhysics( )->GetOrigin( ) );
+			FaceDuelOpponent( *GetEnemy( ) );
 			if ( EnemyDistance( *GetEnemy( ) ) > 0.0f ) {
 				MoveToEnemy( );
 			}
@@ -423,6 +423,35 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 	return true;
 }
 
+bool jkxJedi::RearAttackWatchPoint( idVec3 &point ) {
+	const idEntity *opponent = GetEnemy( );
+	if ( !opponent || opponent->health <= 0 || aifl.dead || aifl.scripted || cinematic ||
+		 CombatPhase( ) == SABER_FLIGHT ) {
+		return false;
+	}
+	// Jedi_FaceEnemy tests the actual leg animation even between decision ticks.
+	const char *clip = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	if ( idStr::Icmp( clip, "BOTH_A2_STABBACK1" ) && idStr::Icmp( clip, "BOTH_CROUCHATTACKBACK1" ) &&
+		 idStr::Icmp( clip, "BOTH_ATTACK_BACK" ) ) {
+		return false;
+	}
+	const idVec3 eyes	= GetEyePosition( );
+	const idVec3 target = opponent->IsType( idActor::Type )
+							  ? static_cast<const idActor *>( opponent )->GetEyePosition( )
+							  : opponent->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	point				= eyes + ( eyes - target );
+	return true;
+}
+
+void jkxJedi::FaceDuelOpponent( const idEntity &target ) {
+	idVec3 point;
+	if ( RearAttackWatchPoint( point ) ) {
+		TurnToward( GetPhysics( )->GetOrigin( ) + ( point - GetEyePosition( ) ) );
+	} else {
+		TurnToward( target.GetPhysics( )->GetOrigin( ) );
+	}
+}
+
 bool jkxJedi::CanMove( ) const {
 	// ClientThink_real clears NPC movement commands during rear strikes and the lunge recovery.
 	return idAI::CanMove( ) &&
@@ -439,7 +468,7 @@ bool jkxJedi::MoveToEnemy( ) {
 	if ( !aifl.scripted && GetEnemy( ) != NULL &&
 		 spawnArgs.GetInt( "duel_hold_enemy" ) == gameLocal.GetSpawnId( GetEnemy( ) ) &&
 		 gameLocal.time < spawnArgs.GetInt( "duel_hold_until" ) ) {
-		TurnToward( GetEnemy( )->GetPhysics( )->GetOrigin( ) );
+		FaceDuelOpponent( *GetEnemy( ) );
 		return true;
 	}
 	return idAI::MoveToEnemy( );
@@ -2587,7 +2616,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		TurnToward( spawnArgs.GetAngles( "gripView" ).yaw );
 		return jk2::jediAttack_t::HOLD;
 	}
-	TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
+	FaceDuelOpponent( opponent );
 	if ( !aifl.scripted && CombatPhase( ) != FORCE_CAST ) {
 		ReadIncomingSwing( true );
 	}
@@ -2700,6 +2729,14 @@ void jkxJedi::Think( ) {
 		physicsObj.SetGravity( gravity * 0.5f );
 	}
 	idAI::Think( );
+	if ( DebugActions( ) ) {
+		idVec3 point;
+		if ( RearAttackWatchPoint( point ) ) {
+			gameLocal.Printf( "DUEL_REAR_FACING t=%d actor=%s clip=%s actual=%.2f ideal=%.2f away=%.2f\n",
+							  gameLocal.time, GetName( ), animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),
+							  viewAxis[ 0 ].ToYaw( ), move.ideal_yaw, ( point - GetEyePosition( ) ).ToYaw( ) );
+		}
+	}
 	if ( DebugActions( ) && gripRecovery > 0 && gameLocal.time >= gripRecovery &&
 		 !spawnArgs.FindKey( "gripRecoveryUntil" ) ) {
 		gameLocal.Printf( "DUEL_GRIP_RECOVERED t=%d actor=%s due=%d torso=%s legs=%s choked=%d\n", gameLocal.time,
