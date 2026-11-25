@@ -68,6 +68,8 @@ private:
 	int BehaviorInterval( ) const;
 	void VictorySpeech( );
 	bool UpdateGloat( );
+	idActor *NearestVisibleEnemy( );
+	bool FindFollowerEnemy( );
 	bool CheckAmbushPlayer( idPlayer &player );
 	void ReleaseCeilingHold( );
 
