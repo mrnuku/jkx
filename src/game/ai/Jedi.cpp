@@ -1013,7 +1013,7 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 			idVec3		velocity;
 			const char *clip = jkx::StrongJumpAttack( forward, velocity );
 			const char *reason;
-			if ( JumpTrajectoryClear( velocity, true, reason, 0.5f ) &&
+			if ( JumpTrajectoryClear( velocity, GetEnemy( ), reason, 0.5f ) &&
 				 StartPhase( FLIP_ATTACK, clip, false, false, jkx::LS_A_JUMP_T__B_ ) ) {
 				GetPhysics( )->SetLinearVelocity( velocity );
 				spawnArgs.SetBool( "slowMoFall", true );
@@ -1513,7 +1513,8 @@ bool jkxJedi::EvasionJumpClear( const idVec3 &launch, const char *&reason ) {
 	return true;
 }
 
-bool jkxJedi::JumpTrajectoryClear( const idVec3 &launch, bool allowOpponent, const char *&reason, float gravityScale ) {
+bool jkxJedi::JumpTrajectoryClear( const idVec3 &launch, const idEntity *landingTarget, const char *&reason,
+								   float gravityScale ) {
 	idPhysics	*physics  = GetPhysics( );
 	const idVec3 origin	  = physics->GetOrigin( );
 	idVec3		previous = origin;
@@ -1530,7 +1531,7 @@ bool jkxJedi::JumpTrajectoryClear( const idVec3 &launch, bool allowOpponent, con
 		gameLocal.TraceBounds( this, tr, previous, point, physics->GetBounds( ), MASK_MONSTERSOLID, this );
 		if ( tr.fraction < 1.0f ) {
 			const idEntity *hit		 = gameLocal.GetTraceEntity( tr );
-			const bool		opponent = allowOpponent && hit != NULL && hit == GetEnemy( );
+			const bool		opponent = landingTarget != NULL && hit == landingTarget;
 			const bool		floor =
 				point.z < previous.z && tr.c.normal.z >= 0.7f && ( hit == NULL || !hit->IsType( idActor::Type ) );
 			safe = tr.fraction > 0.0f && ( floor || opponent );
@@ -1613,7 +1614,8 @@ void jkxJedi::PlayJumpTakeoff( int forward, int right, bool charged ) {
 	}
 }
 
-bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase ) {
+bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase,
+								 const idEntity *landingTarget ) {
 	idPhysics *physics = GetPhysics( );
 	const idAnimBlend *legs		= animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const int		   wallSide = spawnArgs.GetInt( "wallRunSide" );
@@ -1672,7 +1674,7 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 		launch.z += charge;
 	}
 	const char *reason;
-	const bool	safe = chase ? JumpTrajectoryClear( launch, true, reason ) : EvasionJumpClear( launch, reason );
+	const bool safe = chase ? JumpTrajectoryClear( launch, landingTarget, reason ) : EvasionJumpClear( launch, reason );
 	const char *flip = NULL;
 	if ( safe && charge == 225 && saberMoves.Committed( ) && gameLocal.time - saberMoves.StartTime( ) < 500 &&
 		 ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
@@ -1689,7 +1691,7 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 		}
 		if ( flip != NULL ) {
 			const char *flipReason;
-			if ( JumpTrajectoryClear( velocity, true, flipReason, 0.5f ) &&
+			if ( JumpTrajectoryClear( velocity, GetEnemy( ), flipReason, 0.5f ) &&
 				 StartPhase( FLIP_ATTACK, flip, false, false, saberMoves.Special( flip ),
 							 jkxSaberMoveController::JUMP_ATTACK ) ) {
 				launch = velocity;
@@ -2466,7 +2468,30 @@ static bool ClearWalkToEnemy( jkxJedi &actor, const idEntity &target, const idVe
 	return true;
 }
 
-bool jkxJedi::TryJumpChase( bool blockedGoal ) {
+bool jkxJedi::FaceChaseGoal( const idActor &opponent ) {
+	const idAngles desired	  = ( opponent.GetEyePosition( ) - GetEyePosition( ) ).ToAngles( );
+	const float	   yaw		  = idMath::AngleNormalize360( desired.yaw );
+	const float	   pitch	  = idMath::AngleNormalize360( desired.pitch );
+	const float	   speedScale = gameLocal.time < spawnArgs.GetInt( "force_speed_until" )
+									? spawnArgs.GetFloat( "npc_force_speed_scale", "1" )
+									: 1.0f;
+	const float	   step		  = ( 60.0f + move.turnRate * speedScale * 3.0f ) * 0.05f;
+	const float	   cmdYaw	  = jk2::JediFacingCommand( yaw, idMath::AngleDelta( move.current_yaw, yaw ), step );
+	const float	   cmdPitch	  = jk2::JediFacingCommand( pitch, idMath::AngleDelta( lookAng.pitch, pitch ), step );
+	move.current_yaw		  = idMath::AngleNormalize180( cmdYaw );
+	move.ideal_yaw			  = move.current_yaw;
+	move.turnVel			  = 0.0f;
+	lookAng.pitch			  = idMath::AngleNormalize180( cmdPitch );
+	viewAxis				  = idAngles( 0.0f, move.current_yaw, 0.0f ).ToMat3( );
+	const bool facing		  = jk2::JediFacingEnemy( yaw, cmdYaw, pitch, cmdPitch );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_CHASE_AIM t=%d actor=%s yaw=%.5f pitch=%.5f cmdYaw=%.5f cmdPitch=%.5f facing=%d\n",
+						  gameLocal.time, GetName( ), yaw, pitch, cmdYaw, cmdPitch, int( facing ) );
+	}
+	return facing;
+}
+
+bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	idEntity *target = GetEnemy( );
 	const phase_t phase		= CombatPhase( );
 	const bool	  mobileCut = ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ) &&
@@ -2475,12 +2500,12 @@ bool jkxJedi::TryJumpChase( bool blockedGoal ) {
 	if ( ( phase != READY && !mobileCut && !wallRunning ) || aifl.scripted || target == NULL || target->health <= 0 ||
 		 target->fl.notarget || spawnArgs.GetBool( "no_enemy_chase" ) || spawnArgs.GetBool( "no_acrobatics" ) ||
 		 gameLocal.time < spawnArgs.GetInt( "jumpChaseDebounce" ) ||
-		 ( !wallRunning && !GetPhysics( )->HasGroundContacts( ) ) || !target->GetPhysics( )->HasGroundContacts( ) ) {
+		 ( !wallRunning && !GetPhysics( )->HasGroundContacts( ) ) ||
+		 ( goalEntity && !goalEntity->GetPhysics( )->HasGroundContacts( ) ) ) {
 		return false;
 	}
 	idPhysics	*physics = GetPhysics( );
 	const idVec3 origin	 = physics->GetOrigin( );
-	const idVec3 goal	 = target->GetPhysics( )->GetOrigin( );
 	idVec3		 toward	 = goal - origin;
 	const float	 rise	 = toward.z;
 	toward.z			 = 0.0f;
@@ -2516,7 +2541,7 @@ bool jkxJedi::TryJumpChase( bool blockedGoal ) {
 		const float	  speed =
 			run && run->Length( ) > 0 ? run->TotalMovementDelta( ).Length( ) * 1000.0f / run->Length( ) : 0.0f;
 		const idVec3 current = physics->GetLinearVelocity( );
-		return JumpWithClearance( 225, toward * speed - idVec3( current.x, current.y, 0 ), true );
+		return JumpWithClearance( 225, toward * speed - idVec3( current.x, current.y, 0 ), true, true, goalEntity );
 	}
 	// A short chase issues forward/up input. A long chase takes both animation
 	// channels, so leave a committed move to its controller.
@@ -2526,15 +2551,16 @@ bool jkxJedi::TryJumpChase( bool blockedGoal ) {
 	const idBounds &bounds = target->GetPhysics( )->GetBounds( );
 	idVec3			landing;
 	const bool		supported = jk2::JediChaseLanding(
-		JediRandomInt, !blockedGoal, bounds[ 0 ].x, bounds[ 1 ].x, bounds[ 0 ].y, bounds[ 1 ].y,
+		JediRandomInt, goalEntity != NULL, bounds[ 0 ].x, bounds[ 1 ].x, bounds[ 0 ].y, bounds[ 1 ].y,
 		[ & ]( float x, float y ) {
 			landing = goal + idVec3( x, y, 0.0f );
 			trace_t floor;
 			gameLocal.TraceBounds( this, floor, landing + idVec3( 0, 0, CM_CLIP_EPSILON ),
-								   landing - idVec3( 0, 0, 128 ), physics->GetBounds( ), MASK_MONSTERSOLID, target );
+								   landing - idVec3( 0, 0, 128 ), physics->GetBounds( ), MASK_MONSTERSOLID,
+								   goalEntity ? goalEntity : this );
 			const bool safe = floor.fraction < 1.0f && floor.c.normal.z > 0.7f &&
 							  !gameLocal.Contents( this, landing, physics->GetClipModel( ), physics->GetAxis( ),
-												   MASK_MONSTERSOLID, target );
+												   MASK_MONSTERSOLID, goalEntity ? goalEntity : this );
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "DUEL_CHASE_LANDING t=%d actor=%s offset=%.2f %.2f fraction=%.4f supported=%d\n",
 								  gameLocal.time, GetName( ), x, y, floor.fraction, int( safe ) );
@@ -2565,7 +2591,7 @@ bool jkxJedi::TryJumpChase( bool blockedGoal ) {
 				// Jedi_Jump accepts the opponent or a walkable impact within
 				// 64 units of the supported destination.
 				clear = segment.fraction > 0.0f &&
-						( gameLocal.GetTraceEntity( segment ) == target ||
+						( ( goalEntity && gameLocal.GetTraceEntity( segment ) == goalEntity ) ||
 						  ( segment.c.normal.z > 0.7f && ( segment.endpos - landing ).LengthSqr( ) < 4096.0f ) );
 				break;
 			}
@@ -2714,16 +2740,28 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		const bool seen = CanSeeFrom( GetEyePosition( ), other->GetAbsBounds( ).GetCenter( ), false ) ||
 						  CanSee( &opponent, false ) ||
 						  ( enemy.lastVisibleTime && gameLocal.time - enemy.lastVisibleTime < 500 );
-		if ( seen && TryJumpChase( false ) ) {
+		if ( seen && opponent.IsType( idActor::Type ) && FaceChaseGoal( static_cast<const idActor &>( opponent ) ) &&
+			 TryJumpChase( other->GetOrigin( ), &opponent ) ) {
 			return jk2::jediAttack_t::HOLD;
 		}
-		const bool navigating = MoveToEnemy( );
-		if ( navigating && !move.fl.done && !move.fl.blocked ) {
-			return jk2::jediAttack_t::HOLD;
-		}
-		// NPC_MoveToGoal records its attempted goal as blockedDest when routing fails.
-		if ( !seen && TryJumpChase( true ) ) {
-			return jk2::jediAttack_t::HOLD;
+		if ( spawnArgs.GetInt( "aggression", "3" ) > 1 ) {
+			const bool			  navigating = MoveToEnemy( );
+			const jk2::jediHunt_t hunt		 = jk2::JediHuntResult( navigating, move.fl.done, move.fl.blocked );
+			if ( hunt == jk2::jediHunt_t::FOLLOW_ROUTE ) {
+				return jk2::jediAttack_t::HOLD;
+			}
+			if ( hunt == jk2::jediHunt_t::TRY_BLOCKED_DEST ) {
+				// NPC_GetMoveInformation records the attempted goal, before obstacle avoidance.
+				const idVec3 blockedDest = move.moveCommand == MOVE_TO_POSITION ? move.moveDest : other->GetOrigin( );
+				const bool	 jumped		 = TryJumpChase( blockedDest, NULL );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "DUEL_BLOCKED_DEST t=%d actor=%s seen=%d goal=%s jumped=%d\n", gameLocal.time,
+									  GetName( ), int( seen ), blockedDest.ToString( 2 ), int( jumped ) );
+				}
+				if ( jumped ) {
+					return jk2::jediAttack_t::HOLD;
+				}
+			}
 		}
 	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "roamTime" ) ) {
@@ -2970,11 +3008,13 @@ void jkxJedi::Think( ) {
 						  enemy->GetPhysics( )->GetOrigin( ).z );
 	}
 	if ( DebugActions( ) && gameLocal.time / 1000 != gameLocal.previousTime / 1000 ) {
-		gameLocal.Printf(
-			"DUEL_STATE t=%d actor=%s target=%s phase=%d visible=%d los=%d scripted=%d grounded=%d z=%.2f goal=%s\n",
-			gameLocal.time, GetName( ), enemy ? enemy->GetName( ) : "none", int( CombatPhase( ) ),
-			int( IsEnemyVisible( ) ), int( enemy && CanSee( enemy, false ) ), int( aifl.scripted ),
-			int( GetPhysics( )->HasGroundContacts( ) ), GetPhysics( )->GetOrigin( ).z, move.moveDest.ToString( 1 ) );
+		gameLocal.Printf( "DUEL_STATE t=%d actor=%s target=%s phase=%d visible=%d los=%d scripted=%d grounded=%d "
+						  "z=%.2f goal=%s support=%s hp=%d\n",
+						  gameLocal.time, GetName( ), enemy ? enemy->GetName( ) : "none", int( CombatPhase( ) ),
+						  int( IsEnemyVisible( ) ), int( enemy && CanSee( enemy, false ) ), int( aifl.scripted ),
+						  int( GetPhysics( )->HasGroundContacts( ) ), GetPhysics( )->GetOrigin( ).z,
+						  move.moveDest.ToString( 1 ),
+						  physicsObj.GetGroundEntity( ) ? physicsObj.GetGroundEntity( )->GetName( ) : "none", health );
 	}
 	if ( !aifl.scripted && enemy == NULL && gameLocal.time >= spawnArgs.GetInt( "roamTime" ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );

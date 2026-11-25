@@ -89,7 +89,7 @@ private:
 	bool CanFlipOver( idEntity &target, const idVec3 &forward ) const;
 	jkx::saberMoveName_t ChooseFlipAttack( );
 	bool EvasionJumpClear( const idVec3 &launch, const char *&reason );
-	bool JumpTrajectoryClear( const idVec3 &launch, bool allowOpponent, const char *&reason,
+	bool JumpTrajectoryClear( const idVec3 &launch, const idEntity *landingTarget, const char *&reason,
 							  float gravityScale = 1.0f );
 	bool CanStrongJump( bool midCut, bool advance );
 	bool TryForcePower( );
@@ -135,8 +135,10 @@ private:
 							 const idVec3 &tipDelta );
 	bool EvadeApproach( idActor &opponent, bool attacking );
 	void RequestEvasionPush( idActor &opponent );
-	bool JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase = true );
-	bool TryJumpChase( bool blockedGoal );
+	bool JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase = true,
+							const idEntity *landingTarget = NULL );
+	bool FaceChaseGoal( const idActor &opponent );
+	bool TryJumpChase( const idVec3 &goal, idEntity *goalEntity );
 	jk2::jediAttack_t CombatDecisions( idEntity &opponent );
 	void UpdatePhase( jk2::jediAttack_t request );
 	void UpdateBlade( );
