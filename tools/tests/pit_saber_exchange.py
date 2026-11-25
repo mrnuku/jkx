@@ -642,6 +642,13 @@ def report_attack_playback(trace):
             continue
         actor, clip, end, start = move.groups()
         if clip in ("BOTH_BUTTERFLY_LEFT", "BOTH_BUTTERFLY_RIGHT"):
+            prior, _, deadline = previous_bind.get(actor, ("", 0, 0))
+            if int(start) < deadline:
+                if re.fullmatch(r"BOTH_[AS][1-5]_\w+", prior):
+                    raise RuntimeError(f"{actor} replaced an active cut or start {prior} with {clip} at {start}")
+                if re.fullmatch(r"BOTH_T[1-5]_\w+", prior):
+                    print(f"{actor} replaced {prior} (due {deadline}) with {clip} at {start} for low-blade evasion")
+            previous_bind[actor] = (clip, int(start), int(end))
             butterflies[actor] = (clip, int(end))
         observed_cut.pop(actor, None)
         if actor in pending_attack:

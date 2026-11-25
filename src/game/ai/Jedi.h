@@ -102,7 +102,7 @@ private:
 	void PresentBlade( const idVec3 &base, const trace_t &solid );
 	bool StartMove( jkx::saberMoveName_t			move,
 					jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
-	float EnemyDistance( const idEntity &target ) const;
+	float EnemyDistance( const idEntity &target, idVec3 *direction = NULL ) const;
 	void FaceDuelOpponent( const idEntity &target );
 	bool HasQuickReactions( ) const;
 	stateResult_t State_Legs_SaberDuck( const stateParms_t &parms );

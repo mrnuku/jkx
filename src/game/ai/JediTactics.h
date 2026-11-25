@@ -160,6 +160,21 @@ inline int JediParryDelay( Random &random, int skill, jediRank_t rank, bool tavi
 	}
 }
 
+// Jedi_EvasionSaber uses irand( aggression, 12 ) even for Desann's aggression above 12.
+// Retail irand scales a 15-bit draw using a signed arithmetic right shift.
+template<class Random> inline int JediCloseDefense( Random &random, float facing, float reach, int aggression ) {
+	int low	 = 2;
+	int high = 16;
+	if ( facing < 0.5f ) {
+		low = 5;
+	} else if ( reach < 56.0f ) {
+		low	 = aggression;
+		high = 12;
+	}
+	const int scaled = random( 32768 ) * ( high - low + 1 );
+	return low + ( scaled >> 15 );
+}
+
 enum class jediEvade_t {
 	NONE,
 	BLOCK,
