@@ -1879,3 +1879,7 @@ The Release combat-policy fixture checks all eight eligible weapons at the dista
 In Outcast, `ForceTelepathy` spends 20 Force and plays the caster's torso gesture on an opposing saber wielder. The target keeps its allegiance and receives no confusion timer. `NPC_Jedi_PlayConfusionSound` selects a confusion line for Tavion and Desann. Other Jedi randomly taunt or gloat. The authored `SET_NO_MINDTRICK` flag suppresses the target reaction while the cast still costs energy.
 
 The staged rank-three Pit fixture used player impulse 58 on each grounded actor, first with the ICARUS flag enabled, then cleared. On both casts the player went from 100 to 80 and requested BOTH_MINDTRICK1. Every target retained zero mind-trick owner and duration. The protected casts had no reaction. After release Tavion played confuse3 (1,933 ms), Desann played confuse3 (1,724 ms) and Reborn played taunt1 (1,436 ms). A separate Reborn run selected gloat3 (2,951 ms).
+
+### Jedi Grip request and release
+
+Outcast's Jedi_CombatDistance clears an interrupted Grip request on the next eligible decision and draws a new attackDelay of 0–1,000 ms. Rank-two and rank-three held input renews the power for 100 ms at a time. In staged Pit tests, Desann's rank-one Grip was repelled at 4,672 ms. His decision cleared the request at 4,784 ms and set attackDelay to 5,068 ms. Rank two and three each completed a hold and release, with measured rises of 39.27 and 20.53 units. These checks cover rejection, hold and release. Evasion during an active Grip remains open.
