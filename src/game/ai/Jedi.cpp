@@ -337,7 +337,7 @@ void jkxJedi::CheckCloak( ) {
 	if ( !IsShadowtrooper( ) ) {
 		return;
 	}
-	const int painUntil = spawnArgs.GetInt( "painDebounceTime" );
+	const int painUntil = GetPainDebounceTime( );
 	if ( health <= 0 || spawnArgs.GetBool( "saber_active" ) || SaberInFlight( ) ||
 		 gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) || gameLocal.time < painUntil ) {
 		SetCloaked( false );
@@ -540,10 +540,10 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 							  GetName( ), event, spawnArgs.GetInt( "voice_next" ), int( IsSpeaking( ) ) );
 		}
 	}
-	if ( result && IsShadowtrooper( ) ) {
+	if ( result ) {
 		const int anim = GetAnim( ANIMCHANNEL_TORSO, painAnim );
 		if ( anim ) {
-			spawnArgs.SetInt( "painDebounceTime", gameLocal.time + animator.AnimLength( anim ) );
+			SetPainDebounceTime( gameLocal.time + animator.AnimLength( anim ) );
 			CheckCloak( );
 		}
 	}
@@ -3299,9 +3299,8 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 		}
 		return;
 	}
-	const bool canRequest =
-		settled >= 0 && !aifl.scripted && !cinematic && ( GetEnemy( ) || leader.GetEntity( ) ) &&
-		( SlapsThrownSaber( *this ) || IsShadowtrooper( ) || now >= spawnArgs.GetInt( "painDebounceTime" ) );
+	const bool canRequest = settled >= 0 && !aifl.scripted && !cinematic && ( GetEnemy( ) || leader.GetEntity( ) ) &&
+							( SlapsThrownSaber( *this ) || IsShadowtrooper( ) || now >= GetPainDebounceTime( ) );
 	if ( canRequest ) {
 		MoveTo( position );
 		trace_t			  clearance;
