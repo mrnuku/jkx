@@ -229,7 +229,7 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 	in->ReadInt( phaseEnd );
 	in->ReadInt( nextAttack );
 	in->ReadBool( counter );
-	if ( savedPhase < READY || savedPhase > ATTACK_BOUNCE || attackStyle < 1 || attackStyle > 5 ) {
+	if ( savedPhase < READY || savedPhase > GETTING_UP || attackStyle < 1 || attackStyle > 5 ) {
 		in->Error( "Invalid JKX duelist saber sequence" );
 		return;
 	}
@@ -1667,10 +1667,38 @@ void jkxJedi::JumpOffGroundActor( ) {
 		return;
 	}
 	const char *clip = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	if ( idStr::Icmpn( clip, "BOTH_JUMPFLIP", 13 ) == 0 ) {
+		return;
+	}
+	const idVec3 impactVelocity = physicsObj.GetLinearVelocity( );
+	JumpFromSupport( actor, clip );
+	if ( !actor.IsType( jkxJedi::Type ) ) {
+		return;
+	}
+	jkxJedi &under = static_cast<jkxJedi &>( actor );
+	under.Pain( this, this, 0, vec3_zero, INVALID_JOINT );
+	const bool knock = jk2::JediLandingKnockdown(
+		JediRandomInt, idStr::Icmp( under.GetEntityDefName( ), "desann" ) == 0,
+		idStr::Icmp( GetEntityDefName( ), "luke" ) == 0, idStr::Icmp( GetEntityDefName( ), "desann" ) == 0,
+		jkx::HasEquippedSaber( under ), under.Rank( ), under.team != team );
+	if ( !knock || under.cinematic || under.aifl.scripted || jkxSaberMoveController::IsPaired( &under ) ) {
+		return;
+	}
+	const idVec3 facing = idAngles( 0, under.viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
+	const int	 fall	= under.move.fl.crouching ? 4 : ( impactVelocity * facing > 50.0f ? 3 : 1 );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_LANDING_FALL t=%d actor=%s jumper=%s clip=BOTH_KNOCKDOWN%d\n", gameLocal.time,
+						  under.GetName( ), GetName( ), fall );
+	}
+	if ( under.StartPhase( KNOCKDOWN, va( "BOTH_KNOCKDOWN%d", fall ) ) ) {
+		under.spawnArgs.SetInt( "knockdownAnim", fall );
+	}
+}
+
+void jkxJedi::JumpFromSupport( const idActor &actor, const char *clip ) {
 	if ( idStr::Icmpn( clip, "BOTH_ROLL_", 10 ) == 0 || idStr::Icmpn( clip, "BOTH_FLIP_", 10 ) == 0 ||
 		 idStr::Icmpn( clip, "BOTH_WALL_", 10 ) == 0 || idStr::Icmpn( clip, "BOTH_BUTTERFLY_", 15 ) == 0 ||
-		 idStr::Icmpn( clip, "BOTH_ARIAL_", 11 ) == 0 || idStr::Icmpn( clip, "BOTH_CARTWHEEL_", 15 ) == 0 ||
-		 idStr::Icmpn( clip, "BOTH_JUMPFLIP", 13 ) == 0 ) {
+		 idStr::Icmpn( clip, "BOTH_ARIAL_", 11 ) == 0 || idStr::Icmpn( clip, "BOTH_CARTWHEEL_", 15 ) == 0 ) {
 		return;
 	}
 	int forward = spawnArgs.GetInt( "duel_forwardmove" );
@@ -3087,6 +3115,28 @@ void jkxJedi::Think( ) {
 	}
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
 		return;
+	}
+	if ( tactic == KNOCKDOWN || tactic == GETTING_UP ) {
+		if ( gameLocal.time < phaseEnd ) {
+			UpdateBlade( );
+			return;
+		}
+		if ( tactic == KNOCKDOWN ) {
+			const int	fall  = spawnArgs.GetInt( "knockdownAnim" );
+			const char *clip  = va( "BOTH_GETUP%d", fall );
+			const bool	front = fall == 3;
+			if ( move.fl.crouching ) {
+				clip = front ? "BOTH_GETUP_CROUCH_F1" : "BOTH_GETUP_CROUCH_B1";
+			} else if ( spawnArgs.GetInt( "force_jump_level", "3" ) > 0 ) {
+				clip = va( "BOTH_FORCE_GETUP_%c%d", front ? 'F' : 'B', 1 + JediRandomInt( front ? 2 : 6 ) );
+			}
+			if ( StartPhase( GETTING_UP, clip ) ) {
+				UpdateBlade( );
+				return;
+			}
+		}
+		tactic = READY;
+		spawnArgs.Delete( "knockdownAnim" );
 	}
 	if ( physicsObj.OnGround( ) ) {
 		spawnArgs.SetInt( "lastOnGround", gameLocal.time );
