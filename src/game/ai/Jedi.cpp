@@ -1772,7 +1772,9 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool				   broken	= moveName >= jkx::LS_H1_T_ && moveName <= jkx::LS_H1_BL;
 	const bool				   busy = jk2::JediSaberBusy( HasQuickReactions( ), saberMoves.EndTime( ) - gameLocal.time,
 														  phase == STRIKE && attackStyle == 3, spin, broken );
-	if ( aifl.scripted || LateralEvasionActive( ) || phase == FORCE_CAST || SaberInFlight( ) || phase == JUMP_CHASE ) {
+	if ( aifl.scripted || LateralEvasionActive( ) ||
+		 ( phase == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel" ) != FORCE_GRIP ) || SaberInFlight( ) ||
+		 phase == JUMP_CHASE ) {
 		return false;
 	}
 	const idBounds &bounds = GetPhysics( )->GetAbsBounds( );
@@ -2008,6 +2010,13 @@ void jkxJedi::SetDefenseTimers( jk2::jediDefense_t defense ) {
 	const jk2::jediRank_t rank	   = Rank( );
 	// SaberBlockGo sets the defense debounce. SaberBlock rolls again for its own rethink timer.
 	if ( defense != jk2::jediDefense_t::NONE ) {
+		spawnArgs.SetInt( "gripping", 0 );
+		if ( spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP && spawnArgs.GetInt( "npc_force_target" ) ) {
+			ReleaseGripTarget( );
+			if ( CombatPhase( ) == FORCE_CAST ) {
+				tactic = READY;
+			}
+		}
 		const int defenseDelay = jk2::JediParryDelay( JediRandomInt, skill, rank, tavion, defense, torsoRemaining );
 		spawnArgs.SetInt( "saberDefenseDebounce",
 						  Max( spawnArgs.GetInt( "saberDefenseDebounce" ), gameLocal.time + defenseDelay ) );
@@ -2853,7 +2862,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		}
 	}
 	const char *clip = power == FORCE_LIGHTNING && rank == 1 ? "BOTH_FORCELIGHTNING" : powerDef.clip;
-	const bool	torsoOnly = power == FORCE_LIGHTNING || power == FORCE_SABER_THROW;
+	const bool	torsoOnly = channel || power == FORCE_SABER_THROW;
 	if ( clip != NULL && !StartPhase( next, clip, power == FORCE_GRIP, torsoOnly ) ) {
 		return false;
 	}
@@ -2917,16 +2926,11 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	return true;
 }
 
-void jkxJedi::EndForceChannel( bool playRelease ) {
-	jkx::ClearForceArc( forceArcHandle );
-	if ( CombatPhase( ) != FORCE_CAST ) {
-		return;
-	}
+void jkxJedi::ReleaseGripTarget( ) {
 	idEntityPtr<idEntity> reference;
 	reference.SetSpawnId( spawnArgs.GetInt( "npc_force_target" ) );
 	idEntity  *target = reference.GetEntity( );
-	const bool grip	  = spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP;
-	if ( grip && target != NULL && target->spawnArgs.GetInt( "force_grip_owner" ) == gameLocal.GetSpawnId( this ) ) {
+	if ( target != NULL && target->spawnArgs.GetInt( "force_grip_owner" ) == gameLocal.GetSpawnId( this ) ) {
 		const float speed = target->GetPhysics( )->GetLinearVelocity( ).Length( );
 		jkx::ReleaseGripHold( *target, spawnArgs.GetInt( "force_grip_level" ) );
 		if ( DebugActions( ) ) {
@@ -2934,6 +2938,18 @@ void jkxJedi::EndForceChannel( bool playRelease ) {
 							  GetName( ), target->GetName( ), speed,
 							  target->GetPhysics( )->GetLinearVelocity( ).Length( ) );
 		}
+	}
+	spawnArgs.Delete( "npc_force_target" );
+}
+
+void jkxJedi::EndForceChannel( bool playRelease ) {
+	jkx::ClearForceArc( forceArcHandle );
+	if ( CombatPhase( ) != FORCE_CAST ) {
+		return;
+	}
+	const bool grip = spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP;
+	if ( grip ) {
+		ReleaseGripTarget( );
 	}
 	if ( !grip ) {
 		const int delay = spawnArgs.GetInt( "force_lightning_level" ) < 2 ? 3000 : 1000;
@@ -3717,6 +3733,10 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP &&
 		 spawnArgs.GetInt( "force_grip_level" ) > 1 ) {
 		TurnToward( spawnArgs.GetAngles( "gripView" ).yaw );
+		ReadIncomingSwing( true );
+		if ( CombatPhase( ) != FORCE_CAST && spawnArgs.GetInt( "npc_force_target" ) ) {
+			ReleaseGripTarget( );
+		}
 		return jk2::jediAttack_t::HOLD;
 	}
 	FaceDuelOpponent( opponent );

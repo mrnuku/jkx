@@ -512,6 +512,15 @@ def check_npc_grip(trace, rank):
             lateral.append(max(((p[0]-x)**2 + (p[1]-y)**2)**0.5 for p in positions))
         if not rises or max(rises) < 1:
             raise RuntimeError("Grip did not lift Luke within a single hold")
+        caster_poses = re.findall(r"^SABER_POSE t=(\d+) actor=desann .*?torso=BOTH_FORCEGRIP_HOLD .*?legs=(\w+)", trace, re.M)
+        decisions = re.findall(r"^DUEL_DECIDE t=(\d+) actor=desann request=(\d+)", trace, re.M)
+        for first, last in hold_intervals:
+            if last - first < 200:
+                continue
+            legs = [clip for stamp, clip in caster_poses if first < int(stamp) < last]
+            requests = [request for stamp, request in decisions if first < int(stamp) < last]
+            if not legs or "BOTH_FORCEGRIP_HOLD" in legs or not requests or any(r != "0" for r in requests):
+                raise RuntimeError("Caster must keep deciding during Grip with independent legs and no melee request")
         facing = [(int(t), tuple(map(float, angles))) for t, *angles in re.findall(
             r"^DUEL_GRIP_FACING t=(\d+) actor=luke yaw=([-\d.]+) pitch=([-\d.]+) desiredYaw=([-\d.]+) desiredPitch=([-\d.]+)",
             trace, re.M)]
