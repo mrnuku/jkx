@@ -33,6 +33,7 @@ protected:
 	void OnDeath( ) override;
 	void Event_PostSpawn( ) override;
 	bool MoveToEnemy( ) override;
+	bool CanMove( ) const override;
 	bool UpdateRunStatus( ) override;
 
 private:

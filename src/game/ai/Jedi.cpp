@@ -384,6 +384,13 @@ void jkxJedi::RateEnemy( const idEntity *target ) {
 
 // Outcast's Jedi_CombatDistance backs off inside saber reach. Jedi_Strafe
 // alternates timed lateral movement with intervals of ordinary combat.
+bool jkxJedi::CanMove( ) const {
+	// ClientThink_real clears NPC movement commands during rear strikes and the lunge recovery.
+	return idAI::CanMove( ) &&
+		   ( aifl.scripted || health <= 0 || !saberMoves.Committed( ) ||
+			 jk2::JediAllowsLocomotion( saberMoves.Current( ), saberMoves.EndTime( ) - gameLocal.time ) );
+}
+
 bool jkxJedi::MoveToEnemy( ) {
 	if ( GetEnemy( ) != NULL && !aifl.scripted && !spawnArgs.GetBool( "no_enemy_chase" ) &&
 		 gameLocal.time < spawnArgs.GetInt( "duel_step_until" ) && move.moveCommand == MOVE_TO_POSITION &&
@@ -617,7 +624,33 @@ jkx::saberMoveName_t jkxJedi::MovingAttack( ) {
 	const int				   forward = step ? spawnArgs.GetInt( "duel_forwardmove" )
 											  : ( move.moveCommand == MOVE_TO_ENEMY && !move.fl.done ? 127 : 0 );
 	const jkx::saberQuadrant_t from	   = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
-	if ( jk2::JediUsesAttackQuadrant( JediRandomInt, attackStyle, Rank( ) ) ) {
+	const bool				   quadrant = jk2::JediUsesAttackQuadrant( JediRandomInt, attackStyle, Rank( ) );
+	const idEntity			  *target	= GetEnemy( );
+	const bool				   tavion	= idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0;
+	const bool positional = quadrant ? ( tavion || ( Rank( ) != jk2::RANK_ENSIGN && Rank( ) != jk2::RANK_CIVILIAN ) )
+									 : ( !right && !forward && CombatPhase( ) == READY );
+	if ( target && ( positional || ( !quadrant && !right && forward < 0 ) ) ) {
+		idVec3 delta = target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+		if ( positional && target->IsType( idActor::Type ) ) {
+			delta = static_cast<const idActor *>( target )->GetEyePosition( ) - GetPhysics( )->GetOrigin( );
+		}
+		const float distanceSquared = delta.LengthSqr( );
+		if ( positional ) {
+			delta.Normalize( );
+		}
+		const float				   facing = delta * idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
+		const jkx::saberMoveName_t rear =
+			jk2::JediRearAttack( JediRandomInt, attackStyle, Rank( ), tavion, facing, distanceSquared,
+								 move.fl.crouching, positional, target->GetPhysics( )->HasGroundContacts( ) );
+		if ( rear != jkx::LS_NONE ) {
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "DUEL_REAR_CUT t=%d actor=%s request=%d positional=%d facing=%.3f\n", gameLocal.time,
+								  GetName( ), int( rear ), positional, facing );
+			}
+			return rear;
+		}
+	}
+	if ( quadrant ) {
 		return jk2::JediAttackFromQuad( JediRandomInt, from, Rank( ) );
 	}
 	if ( forward || right ) {
@@ -633,7 +666,6 @@ jkx::saberMoveName_t jkxJedi::MovingAttack( ) {
 								  : jkx::saberMoveData[ saberMoves.Current( ) ].chainAttack;
 	}
 	if ( CombatPhase( ) == READY && GetEnemy( ) ) {
-		const idEntity *target = GetEnemy( );
 		const idVec3 aim = target->IsType( idActor::Type ) ? static_cast<const idActor *>( target )->GetEyePosition( )
 														   : target->GetPhysics( )->GetOrigin( );
 		idVec3		 direction = aim - GetPhysics( )->GetOrigin( );
@@ -2375,7 +2407,7 @@ void jkxJedi::UpdateBlade( ) {
 	const int  start	= saberMoves.Current( ) == jkx::LS_READY ? phaseStart : saberMoves.StartTime( );
 	const int  end		= saberMoves.Current( ) == jkx::LS_READY ? phaseEnd : saberMoves.EndTime( );
 	const bool damaging = CombatPhase( ) == FLIP_ATTACK
-							  ? jkx::FlipDamageWindow( gameLocal.time, start, end )
+							  ? jkx::SpecialDamageWindow( saberMoves.Current( ), gameLocal.time, start, end )
 							  : ( CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY ) &&
 									jkx::SaberDamageWindow( gameLocal.time - start, end - start );
 	if ( CombatPhase( ) != SABER_FLIGHT ) {

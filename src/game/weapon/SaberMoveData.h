@@ -174,5 +174,13 @@ struct saberMoveData_t {
 };
 
 extern const saberMoveData_t saberMoveData[ LS_MOVE_MAX ];
+
+// PM_PowerLevelForSaberAnim limits the powered interval only for the two flip strikes.
+inline bool SpecialDamageWindow( saberMoveName_t move, int now, int start, int end ) {
+	if ( move == LS_A_FLIP_STAB || move == LS_A_FLIP_SLASH ) {
+		return FlipDamageWindow( now, start, end );
+	}
+	return move >= LS_A_BACKSTAB && move <= LS_A_JUMP_T__B_ && now >= start && now < end;
+}
 extern const saberMoveName_t transitionMove[ 8 ][ 8 ];
 }
