@@ -25,8 +25,9 @@ def main():
     ambush.add_argument("--gloat-ally", action="store_true")
     ambush.add_argument("--gloat-third-party", action="store_true")
     ambush.add_argument("--gloat-retarget", action="store_true")
+    ambush.add_argument("--gloat-save", action="store_true")
     args = parser.parse_args()
-    victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget
+    victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget or args.gloat_save
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
@@ -86,6 +87,13 @@ def main():
                     "testMission call setupVictory", "waitMsec 300", "ai_debugActions victor",
                     "testMission call finishVictim", "waitMsec 200", "testMission call reportVictory",
                     "waitMsec 30000" if args.gloat else "waitMsec 500", "testMission call reportVictory", "waitMsec 100"]
+    if args.gloat_save:
+        commands = commands[:commands.index("testMission call finishVictim")] + [
+            "testMission call prepareVictorySave", "testMission call finishVictim", "waitMsec 1400",
+            "testMission call reportVictory", "waitMsec 100", "saveGame jedi_victory_fixture", "waitMsec 400",
+            "testMission call markAfterSave", "waitMsec 100", "loadGame jedi_victory_fixture",
+            "waitMsec 400", "ai_debugActions victor", "testMission call reportVictory",
+            "testMission call reportSaveMarker", "waitMsec 12000", "testMission call reportVictory", "waitMsec 100"]
     if args.gloat_retarget:
         commands[-3:-3] = ["testMission call enterVictoryView", "waitMsec 300", "testMission call reportNewEnemy"]
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
@@ -205,6 +213,17 @@ void setupVictory() {
     sys.spawn("''' + ('tavion' if args.gloat_ally else 'luke') + '''");
     $victor.setEnemy($victim);
 }
+void prepareVictorySave() {
+    $victor.setKey("aggression", "4");
+    $victor.setKey("roamTime", (sys.getTime() * 1000) + 500);
+}
+void markAfterSave() {
+    $victor.setKey("fixtureMarker", "after");
+    sys.println("VICTORY_MARK " + $victor.getKey("fixtureMarker"));
+}
+void reportSaveMarker() {
+    sys.println("VICTORY_RESTORED " + ($victor.getKey("fixtureMarker") == ""));
+}
 void finishVictim() {
     sys.println("VICTORY_ENEMY " + ($victor.getEnemy() == $victim) + " blade=" + $victor.getKey("saber_active"));
     sys.radiusDamage($victim.getOrigin() + '0 0 20', $victor, ''' + ('$world' if args.gloat_third_party else '$victor') + ''', $victor, "damage_saber_1", 100);
@@ -245,6 +264,14 @@ void killShadow() {
     if victory_case:
         rows = re.findall(r"^VICTORY_RESULT hp=(-?\d+) target=(\d*) blade=(\d+) until=(\d*)", log, re.M)
         decisions = re.findall(r"^JEDI_GLOAT t=(\d+) actor=victor victim=victim aggression=(\d+) until=(\d+) goal=(\S+)", log, re.M)
+        if args.gloat_save:
+            if (len(rows) != 3 or not rows[0][1] or int(rows[0][0]) >= 0 or rows[0][2] != "0" or
+                    rows[1] != rows[0] or rows[2] != (rows[0][0], "", "0", rows[0][3]) or
+                    "VICTORY_MARK after" not in log or "VICTORY_RESTORED 1" not in log or
+                    "JEDI_VICTORY " in log.partition("VICTORY_MARK after")[2]):
+                raise RuntimeError(f"Victory failed to resume after load: {rows}")
+            print(rows)
+            return
         if args.gloat_retarget:
             if (len(rows) != 2 or not rows[0][1] or rows[1][1] or "VICTORY_RETARGET 1" not in log or
                     not re.search(r"DUEL_RECHECK .*previous=victim selected=survivor", log)):
