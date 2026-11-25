@@ -34,6 +34,46 @@ struct IdleDraws {
 	}
 };
 
+static bool CheckQuadrantChoices( ) {
+	using namespace jkx;
+	const saberMoveName_t outcomes[][ 3 ] = {
+		{ LS_A_BR2TL, LS_T1_BR_TR, LS_A_R2L }, { LS_A_R2L, LS_T1__R_T_, LS_A_L2R },
+		{ LS_A_R2L, LS_A_TR2BL, LS_T1_TR_BR }, { LS_NONE, LS_NONE, LS_NONE },
+		{ LS_A_L2R, LS_A_TL2BR, LS_T1_TL_BL }, { LS_A_L2R, LS_T1__L_T_, LS_A_R2L },
+		{ LS_A_BL2TR, LS_T1_BL_TL, LS_A_L2R } };
+	for ( int quadrant = SABER_BR; quadrant < SABER_B; ++quadrant ) {
+		if ( quadrant == SABER_T ) {
+			continue;
+		}
+		for ( int choice = 0; choice < 3; ++choice ) {
+			IdleDraws draw = { { choice, choice == 2 }, { 3, 2 }, 0, true };
+			if ( jk2::JediAttackFromQuad( draw, static_cast<saberQuadrant_t>( quadrant ), jk2::RANK_LT ) !=
+					 outcomes[ quadrant ][ choice ] ||
+				 !draw.valid || draw.count != ( choice == 0 ? 1 : 2 ) ) {
+				return false;
+			}
+		}
+	}
+	IdleDraws overhead = { { 0, 1 }, { 2, 2 }, 0, true };
+	IdleDraws fast	   = { { 0, 0, 1 }, { 1, 1, 2 }, 0, true };
+	IdleDraws styles   = { { 0, 1, 4 }, { 2, 3, 5 }, 0, true };
+	if ( jk2::JediUsesAttackQuadrant( fast, 1, jk2::RANK_ENSIGN ) ||
+		 !jk2::JediUsesAttackQuadrant( fast, 1, jk2::RANK_LT_JG ) ||
+		 jk2::JediUsesAttackQuadrant( styles, 2, jk2::RANK_LT ) ||
+		 !jk2::JediUsesAttackQuadrant( styles, 3, jk2::RANK_LT ) ||
+		 !jk2::JediUsesAttackQuadrant( styles, 5, jk2::RANK_LT ) || !fast.valid || fast.count != 3 || !styles.valid ||
+		 styles.count != 3 ) {
+		return false;
+	}
+	IdleDraws bottom = { { 0, jk2::RANK_LT_JG }, { jk2::RANK_LT + 1, jk2::RANK_LT + 1 }, 0, true };
+	return jk2::JediAttackFromQuad( overhead, SABER_T, jk2::RANK_LT ) == LS_A_TR2BL &&
+		   jk2::JediAttackFromQuad( overhead, SABER_T, jk2::RANK_LT ) == LS_A_T2B &&
+		   jk2::JediAttackFromQuad( bottom, SABER_B, jk2::RANK_ENSIGN ) == LS_NONE &&
+		   jk2::JediAttackFromQuad( bottom, SABER_B, jk2::RANK_LT ) == LS_NONE &&
+		   jk2::JediAttackFromQuad( bottom, SABER_B, jk2::RANK_LT ) == LS_A_LUNGE && overhead.valid &&
+		   overhead.count == 2 && bottom.valid && bottom.count == 2;
+}
+
 static bool CheckIdleDecisions( ) {
 	using jk2::jediIdle_t;
 	IdleDraws rolls = { { 0, 0, 0 }, { 19, 6, 2 }, 0, true };
@@ -368,8 +408,8 @@ int main( ) {
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, true, false, false ) == 20 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, true, false ) == 10;
-	return lockPressPassed && guardsPassed && attacksPassed && dodgePassed && distancePassed && shieldPassed &&
-				   weaponsPassed
+	return CheckQuadrantChoices( ) && lockPressPassed && guardsPassed && attacksPassed && dodgePassed &&
+				   distancePassed && shieldPassed && weaponsPassed
 			   ? 0
 			   : 1;
 }

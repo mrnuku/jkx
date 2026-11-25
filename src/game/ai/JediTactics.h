@@ -1,8 +1,35 @@
 #pragma once
 
 #include "../JK2CombatPolicy.h"
+#include "../weapon/SaberMoveData.h"
 
 namespace jk2 {
+
+// PM_WeaponLightsaber prefers a quadrant choice more often at higher styles.
+template<class Random> inline bool JediUsesAttackQuadrant( Random &random, int style, jediRank_t rank ) {
+	return random( style ) != 0 || ( style == 1 && rank >= RANK_LT_JG && random( 2 ) != 0 );
+}
+
+// Ordinary PM_NPCSaberAttackFromQuad selection after the positional special check.
+template<class Random>
+inline jkx::saberMoveName_t JediAttackFromQuad( Random &random, jkx::saberQuadrant_t from, jediRank_t rank ) {
+	using namespace jkx;
+	if ( from == SABER_T ) {
+		return random( 2 ) ? LS_A_T2B : LS_A_TR2BL;
+	}
+	if ( from == SABER_B ) {
+		return rank >= RANK_LT_JG && random( rank + 1 ) >= RANK_LT_JG ? LS_A_LUNGE : LS_NONE;
+	}
+	static const saberMoveName_t choices[][ 3 ] = {
+		{ LS_A_BR2TL, LS_T1_BR_TR, LS_A_R2L }, { LS_A_R2L, LS_T1__R_T_, LS_A_L2R },
+		{ LS_A_R2L, LS_A_TR2BL, LS_T1_TR_BR }, { LS_NONE, LS_NONE, LS_NONE },
+		{ LS_A_L2R, LS_A_TL2BR, LS_T1_TL_BL }, { LS_A_L2R, LS_T1__L_T_, LS_A_R2L },
+		{ LS_A_BL2TR, LS_T1_BL_TL, LS_A_L2R } };
+	if ( random( 3 ) == 0 ) {
+		return choices[ from ][ 0 ];
+	}
+	return choices[ from ][ 1 + random( 2 ) ];
+}
 
 // WP_ForcePowerRun: a saber NPC that knows Push may escape an established Grip.
 template<class Random> inline bool JediBreakGrip( Random &random, int evasion, int skill ) {

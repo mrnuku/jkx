@@ -268,6 +268,12 @@ saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t n
 												   bool npc ) const {
 	const saberMoveData_t &data = saberMoveData[ current ];
 	if ( current == LS_READY ) {
+		if ( npc && chain && intent == LS_NONE ) {
+			return data.chainAttack;
+		}
+		if ( chain && intent != LS_NONE ) {
+			return Phase( intent ) == PHASE_STRIKE ? Start( saberMoveData[ intent ].startQuad ) : intent;
+		}
 		return chain ? Start( next ) : LS_READY;
 	}
 	if ( intent != LS_NONE ) {
@@ -278,6 +284,12 @@ saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t n
 		case PHASE_TRANSITION:
 			return data.chainAttack;
 		case PHASE_STRIKE:
+			if ( npc && chain && intent == LS_NONE ) {
+				return data.chainAttack;
+			}
+			if ( chain && Phase( intent ) == PHASE_SPECIAL ) {
+				return CanChain( style, data.endQuad, next ) ? intent : data.chainIdle;
+			}
 			if ( chain && next != SABER_B && CanChain( style, data.endQuad, next ) ) {
 				return Phase( intent ) == PHASE_TRANSITION ? intent : Chain( data.endQuad, next );
 			}
@@ -289,6 +301,9 @@ saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t n
 			}
 			if ( !chain || !CanChain( style, data.endQuad, next ) ) {
 				return data.chainIdle;
+			}
+			if ( Phase( intent ) == PHASE_SPECIAL ) {
+				return intent;
 			}
 			return next == data.endQuad ? data.chainAttack : Cut( next );
 		case PHASE_GUARD:
