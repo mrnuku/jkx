@@ -178,6 +178,13 @@ static bool CheckPursuitSpeech( ) {
 }
 
 static bool CheckBattleTaunts( ) {
+	using jk2::jediTauntResponse_t;
+	if ( jk2::JediTauntResponse( 64, false, 3000 ) != jediTauntResponse_t::ATTACK ||
+		 jk2::JediTauntResponse( 65, true, 2000 ) != jediTauntResponse_t::WAIT ||
+		 jk2::JediTauntResponse( 65, true, 1999 ) != jediTauntResponse_t::IGNITE ||
+		 jk2::JediTauntResponse( 65, false, 1999 ) != jediTauntResponse_t::WAIT ) {
+		return false;
+	}
 	IdleDraws draws = { { 0, 2, 0 }, { 4, 3, 4 }, 0, true };
 	if ( jk2::JediTauntEvent( draws, 10, 11, 0, 0, false, false ) || draws.count != 0 ||
 		 jk2::JediTauntEvent( draws, 10, 10, 0, 0, false, false ) != 3 || draws.count != 2 ) {
