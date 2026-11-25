@@ -120,6 +120,30 @@ def check_force_during_throw(trace):
         raise RuntimeError("No fighter caught its saber after starting another Force action in flight")
 
 
+def check_throw_tracking(trace, required):
+    latest = {}
+    decisions = 0
+    for line in trace.splitlines():
+        target = re.match(r"DUEL_THROW_TARGET t=(\d+) actor=(\S+) target=\S+ command=([\d.]+) hand=(.*?) origin=(.*)$", line)
+        if target:
+            hand, origin = (tuple(map(float, point.split())) for point in target.groups()[3:])
+            command = float(target[3])
+            if abs(math.dist(hand, origin) - command) > 0.025:
+                raise RuntimeError(f"Rank-three throw lost the hand-to-target distance: {line}")
+            latest[target[2]] = int(target[1]), command
+        decision = re.match(r"DUEL_THROW_DISTANCE t=(\d+) actor=(\S+) reach=-?\d+ desired=([\d.]+) direction=-?\d+ returning=0$", line)
+        if decision and decision[2] in latest:
+            tick, command = latest[decision[2]]
+            if 0 < int(decision[1]) - tick <= 16:
+                if abs(float(decision[3]) - command) > 0.011:
+                    raise RuntimeError(f"Jedi footwork ignored the last homing command: {line}")
+                decisions += 1
+    if required and not decisions:
+        raise RuntimeError("No outbound footwork decision followed a sampled rank-three homing target")
+    if decisions:
+        print(f"Rank-three homing distance verified in {decisions} outbound footwork decisions")
+
+
 def check_flight_reload(trace):
     before, replay = trace.split("FLIGHT_RELOAD_BEGIN", 1)
     initial, uninterrupted = before.split("FLIGHT_SAVE_BEGIN", 1)
@@ -891,6 +915,7 @@ def main():
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--taunt-approach", action="store_true", help="start Luke mid-taunt and check his next close-range attack request")
+    parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
     parser.add_argument("--reload-throw", action="store_true", help="save and restore Luke's throw during his Grip counter")
     parser.add_argument("--require-force-during-throw", action="store_true",
@@ -1342,6 +1367,7 @@ def main():
             print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
+            check_throw_tracking(native_trace, args.require_throw_tracking)
             report_jedi_decisions(native_trace, args.opponent)
             if args.require_force_during_throw:
                 check_force_during_throw(native_trace)
