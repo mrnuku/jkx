@@ -35,6 +35,8 @@ def main():
     ambush.add_argument("--follow-player-hit", action="store_true")
     ambush.add_argument("--follow-player-hurt", action="store_true")
     ambush.add_argument("--follow-player-priority", action="store_true")
+    ambush.add_argument("--follow-player-shield", action="store_true")
+    ambush.add_argument("--follow-player-outgoing", action="store_true")
     args = parser.parse_args()
     victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget or args.gloat_save
     root = Path(__file__).resolve().parents[2]
@@ -91,6 +93,19 @@ def main():
                     "testMission call hurtShadow", "waitMsec 100", "testMission call reportCloak",
                     "waitMsec 1400", "testMission call reportCloak", "testMission call killShadow",
                     "waitMsec 100", "testMission call reportCloak", "waitMsec 100"]
+    if args.follow_player_outgoing:
+        commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget", "testMission call setupPlayerRelay",
+                    "testMission call setupShooter", "waitMsec 300", "testMission call reportOutgoing",
+                    "testMission call hitJedi", "waitMsec 100", "testMission call reportOutgoing",
+                    "testMission call delayedBolt", "waitMsec 100", "testMission call reportOutgoing",
+                    "testMission call hitShooter", "waitMsec 100", "testMission call reportOutgoing", "waitMsec 100"]
+    if args.follow_player_shield:
+        commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget", "testMission call setupPlayerRelay",
+                    "waitMsec 300", "ai_debugActions escort", "testMission call fullShield", "waitMsec 100",
+                    "testMission call reportShieldTarget", "testMission call hitShield", "waitMsec 300",
+                    "testMission call reportShieldTarget", "testMission call halfShield", "waitMsec 100",
+                    "testMission call reportShieldTarget", "testMission call hitShield", "waitMsec 300",
+                    "testMission call reportShieldTarget", "waitMsec 100"]
     if args.follow_player_priority:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget", "testMission call setupPlayerRelay",
                     "testMission call setupShooter", "waitMsec 300", "testMission call shotFromTrooper", "waitMsec 100",
@@ -133,7 +148,8 @@ def main():
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
-        output.write('''void setupPatrol() {
+        output.write('''scriptEvent float jkxGetArmor();
+void setupPatrol() {
     $tavion.remove();
     $player1.setOrigin('600 -1220 -31');
     sys.setSpawnArg("name", "patroller");
@@ -253,6 +269,30 @@ void setupShooter() {
     sys.setSpawnArg("origin", "570 -1300 -31");
     sys.setSpawnArg("cinematic", "1");
     sys.spawn("stormtrooper");
+}
+void hitJedi() {
+    sys.radiusDamage($rear_target.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_saber_1", 0.15);
+}
+void delayedBolt() {
+    sys.radiusDamage($shooter.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_e11_player", 0.25);
+}
+void hitShooter() {
+    sys.radiusDamage($shooter.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_saber_2", 0.15);
+}
+void reportOutgoing() {
+    sys.println("OUTGOING weapon=" + $player1.getCurrentWeapon() + " jedi=" + $rear_target.getHealth() + " shooter=" + $shooter.getHealth() + " opponent=" + $player1.getKey("opponentSpawnId"));
+}
+void fullShield() {
+    $player1.setArmor(100);
+}
+void halfShield() {
+    $player1.setArmor(50);
+}
+void hitShield() {
+    sys.radiusDamage($player1.getOrigin() + '0 0 20', $rear_target, $rear_target, $rear_target, "damage_e11_player", 0.5);
+}
+void reportShieldTarget() {
+    sys.println("SHIELD_TARGET hp=" + $player1.getHealth() + " shield=" + $player1.jkxGetArmor() + " opponent=" + $player1.getKey("opponentSpawnId") + " escort=" + ($escort.getEnemy() == $rear_target));
 }
 void shotFromTrooper() {
     sys.radiusDamage($player1.getOrigin() + '0 0 20', $shooter, $shooter, $shooter, "damage_saber_1", 0.15);
@@ -405,6 +445,23 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.follow_player_outgoing:
+        rows = re.findall(r"^OUTGOING weapon=(\w+) jedi=(\d+) shooter=(\d+) opponent=(\d*)", log, re.M)
+        if (len(rows) != 4 or any(row[0] != "weapon_saber" for row in rows) or rows[0][3] or not rows[1][3] or
+                int(rows[1][1]) >= int(rows[0][1]) or not int(rows[1][2]) > int(rows[2][2]) > int(rows[3][2]) or
+                rows[1][3] != rows[2][3] or not rows[3][3] or rows[2][3] == rows[3][3]):
+            raise RuntimeError(f"Wrong outgoing target priority: {rows}")
+        print(rows)
+        return
+    if args.follow_player_shield:
+        rows = re.findall(r"^SHIELD_TARGET hp=(\d+) shield=(\d+) opponent=(\d*) escort=([01])", log, re.M)
+        if (len(rows) != 4 or rows[0][1:] != ("100", "", "0") or rows[1][0] != rows[0][0] or
+                int(rows[1][1]) >= 100 or rows[1][2:] != ("", "0") or rows[2][1:] != ("50", "", "0") or
+                int(rows[3][0]) >= int(rows[2][0]) or int(rows[3][1]) >= 50 or not rows[3][2] or rows[3][3] != "1" or
+                not re.search(r"JEDI_FOLLOW_ENEMY .*actor=escort opponent=rear_target source=leader", log)):
+            raise RuntimeError(f"Incorrect target selection across shield absorption: {rows}")
+        print(rows)
+        return
     if args.follow_player_priority:
         rows = re.findall(r"^PLAYER_PRIORITY hp=(\d+) opponent=(\d+)", log, re.M)
         if (len(rows) != 3 or not int(rows[0][0]) > int(rows[1][0]) > int(rows[2][0]) or
