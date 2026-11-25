@@ -1013,6 +1013,8 @@ def main():
     mode.add_argument("--battle", choices=placements, help="run a full Pit duel from the selected Luke placement")
     parser.add_argument("--require-rear", action="store_true", help="require a rear attack to start on both animation channels in a native battle")
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
+    parser.add_argument("--chase-voice", action="store_true",
+                        help="hold a visible opponent at long range and check the retail numbered chase sample")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--taunt-approach", action="store_true", help="start Luke mid-taunt and check his next close-range attack request")
     parser.add_argument("--landing-voice", choices=("ready", "busy"), help="exercise pushed speech eligibility during the support landing")
@@ -1059,6 +1061,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.chase_voice and not (args.native_only and args.battle == "ranged" and args.opponent in ("desann", "reborn")):
+        parser.error("--chase-voice requires a native ranged Desann or Reborn trial")
     if args.engage_tavion and not (args.native_only and args.from_spawn):
         parser.error("--engage-tavion requires --native-only --from-spawn")
     if args.exhaust_return and not args.return_wall:
@@ -1179,6 +1183,8 @@ def main():
     if args.reload_throw:
         stem += "_reload"
     label = f"pit-saber-{stem}"
+    if args.chase_voice:
+        label += "_chase_voice"
     if args.npc_lightning:
         label += f"_lightning{args.npc_lightning}"
     if args.npc_grip:
@@ -1196,6 +1202,8 @@ def main():
             native.append(f'script "float i; for (i = 0; i < {draws}; i++) {{ sys.random(1); }}"')
             native.append(f"echo DUEL_RNG_OFFSET {draws}")
         x, y = placements[args.battle] if args.battle else (751, -1092)
+        if args.chase_voice:
+            x, y = 336, -1092
         if args.walkway_edge:
             x, y = placements["near"]
             native.append('script "$tavion.setOrigin(\'738 -1092 -10\'); $tavion.setAngles(\'0 0 0\');"')
@@ -1252,6 +1260,9 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
+            if args.chase_voice:
+                native[-1] += " no_enemy_chase 1"
+                native.append('script "$luke.becomePassive(1);"')
             if reload_hilt:
                 # Hold a ranged encounter until a real throw connects, independent of
                 # which competing power Desann considers on his first decision tick.
@@ -1452,6 +1463,8 @@ void sampleFallingHilt() {
     engine_log = profile / "jkx/logs" / f"{label}.log"
     engine_log.unlink(missing_ok=True)
     observation = None
+    if args.chase_voice:
+        observation = re.compile(rf"^JEDI_PURSUIT_SPEECH .*actor={args.opponent} hunt=0 .*sound=[1-9]")
     if args.npc_pull is not None:
         observation = re.compile(rf"^JEDI_PULL_INPUT .*actor=desann .*started={int(bool(args.npc_pull))}$")
     if args.npc_grip:
@@ -1643,6 +1656,22 @@ void sampleFallingHilt() {
                         after = after[match.end():]
             check_throw_tracking(native_trace, args.require_throw_tracking)
             report_jedi_decisions(native_trace, args.opponent)
+            if args.chase_voice:
+                origins = re.findall(rf"^testMission: name={args.opponent} .*?origin=\(([-\d.]+) ([-\d.]+) [-\d.]+\)", native_trace, re.M)
+                if not origins or any(math.hypot(float(x) - 860, float(y) + 1092) > 0.5 for x, y in origins):
+                    raise RuntimeError(f"Chase-disabled Jedi left the spawn point: {origins}")
+                events = re.findall(rf"^JEDI_PURSUIT_SPEECH t=(\d+) actor={args.opponent} hunt=0 reach=(\d+) event=([123]) sound=([1-9]\d*) until=(\d+)$", native_trace, re.M)
+                if not events:
+                    raise RuntimeError("No audible long-range chase event")
+                profile_name = "desann" if args.opponent == "desann" else "reborn1"
+                for tick, reach, variant, duration, until in events:
+                    folder = root / ".install/jkx/sound/jk2/npc_voice" / profile_name
+                    sample = folder / f"jchase{variant}.wav"
+                    with wave.open(str(sample if sample.exists() else folder / "jchase1.wav")) as sound:
+                        expected = 1000 * sound.getnframes() / sound.getframerate()
+                    if int(reach) <= 384 or int(until) - int(tick) != 3000 or abs(int(duration) - expected) > 2:
+                        raise RuntimeError(f"Unexpected chase sample or timing: {events}, sample duration {expected}")
+                print(f"Chase speech (tick, reach, variant, duration, deadline): {events}")
             if args.require_force_during_throw:
                 check_force_during_throw(native_trace)
             if args.require_catch and not re.search(rf"^DUEL_SABER_CATCH t=\d+ actor=(?:luke|{args.opponent})$",
