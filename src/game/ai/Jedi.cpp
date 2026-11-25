@@ -382,16 +382,17 @@ void jkxJedi::RateEnemy( const idEntity *target ) {
 	spawnArgs.SetInt( "chatter", gameLocal.time + 4000 + JediRandomInt( 3001 ) );
 }
 
-// Outcast's Jedi_CombatDistance backs off inside saber reach. Jedi_Strafe
-// alternates timed lateral movement with intervals of ordinary combat.
 bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 	const jkx::saberMoveName_t held = saberMoves.Current( );
-	if ( held < jkx::LS_A_BACKSTAB || held > jkx::LS_A_LUNGE || !saberMoves.Committed( ) || aifl.scripted ||
-		 health <= 0 || !physicsObj.OnGround( ) || GetPhysics( ) != &physicsObj ) {
+	const bool attack				= held >= jkx::LS_A_BACKSTAB && held <= jkx::LS_A_LUNGE && saberMoves.Committed( );
+	const int  advanceUntil			= spawnArgs.GetInt( "chaseForwardUntil" );
+	const bool chase = advanceUntil > 0 && gameLocal.time <= advanceUntil && GetEnemy( ) && GetEnemy( )->health > 0;
+	if ( ( !attack && !chase ) || aifl.scripted || health <= 0 || !physicsObj.OnGround( ) ||
+		 GetPhysics( ) != &physicsObj ) {
 		return false;
 	}
 	const int	  remaining = saberMoves.EndTime( ) - gameLocal.time;
-	const bool	  advancing = jk2::JediAllowsLocomotion( held, remaining );
+	const bool	  advancing = !attack || jk2::JediAllowsLocomotion( held, remaining );
 	const idVec3 &gravity	= physicsObj.GetGravityNormal( );
 	idVec3		  velocity	= physicsObj.GetLinearVelocity( );
 	velocity -= gravity * ( velocity * gravity );
@@ -415,7 +416,10 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 		velocity += forward * idMath::ClampFloat( 0.0f, 12.0f * dt * desired, desired - velocity * forward );
 	}
 	delta = gravity * ( delta * gravity ) + velocity * dt;
-	if ( DebugActions( ) ) {
+	if ( DebugActions( ) && chase ) {
+		gameLocal.Printf( "DUEL_CHASE_STEP t=%d actor=%s until=%d origin=%s speed=%.2f\n", gameLocal.time, GetName( ),
+						  advanceUntil, physicsObj.GetOrigin( ).ToString( 2 ), velocity.Length( ) );
+	} else if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_SPECIAL_STEP t=%d actor=%s move=%d remaining=%d forward=%d speed=%.2f origin=%s\n",
 						  gameLocal.time, GetName( ), int( held ), remaining, advancing ? 127 : 0, velocity.Length( ),
 						  physicsObj.GetOrigin( ).ToString( 2 ) );
@@ -2386,16 +2390,31 @@ bool jkxJedi::TryJumpChase( bool blockedGoal ) {
 	const float distance = toward.Normalize( );
 	// Outcast only jump-chases targets within 550 horizontal units. The
 	// ordinary native movement path still owns approaches on level ground.
-	if ( rise <= -400.0f || distance <= 0.0f || distance >= 550.0f ||
-		 ( health < 150 && ( rise < -128.0f || ( health < 30 && rise < 0.0f ) ) ) ) {
+	const jk2::jediChaseStep_t step = jk2::JediChaseStep( health, distance, rise );
+	if ( step == jk2::jediChaseStep_t::NONE ) {
 		return false;
+	}
+	TurnToward( goal );
+	if ( step == jk2::jediChaseStep_t::ADVANCE ) {
+		const int delay = 2000 + JediRandomInt( 3001 );
+		spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + delay );
+		spawnArgs.SetInt( "duel_forwardmove", 127 );
+		if ( spawnArgs.GetInt( "saberDuckUntil" ) > gameLocal.time ) {
+			spawnArgs.SetInt( "saberDuckUntil", gameLocal.time );
+		}
+		// Retail writes forwardmove directly even when the enemy has no AAS route.
+		spawnArgs.SetInt( "chaseForwardUntil", spawnArgs.GetInt( "nextDuelThink" ) );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_CHASE_ADVANCE t=%d actor=%s health=%d rise=%.2f retry=%d\n", gameLocal.time,
+							  GetName( ), health, rise, gameLocal.time + delay );
+		}
+		return true;
 	}
 	const float gravity = -physics->GetGravity( ).z;
 	if ( gravity <= 0.0f ) {
 		return false;
 	}
-	TurnToward( goal );
-	if ( rise < 32.0f && distance < 200.0f ) {
+	if ( step == jk2::jediChaseStep_t::JUMP ) {
 		const idAnim *run = animator.GetAnim( GetAnim( ANIMCHANNEL_LEGS, "run" ) );
 		const float	  speed =
 			run && run->Length( ) > 0 ? run->TotalMovementDelta( ).Length( ) * 1000.0f / run->Length( ) : 0.0f;

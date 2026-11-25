@@ -672,6 +672,7 @@ def main():
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--walkway-edge", action="store_true", help="start Tavion on the walkway lip and require re-engagement after a trade")
+    parser.add_argument("--injured-chase", action="store_true", help="start Tavion at 29 health above Luke on the bridge")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
     parser.add_argument("--battle-limit", type=int, default=300, help="game seconds before reporting an unfinished fight")
@@ -696,6 +697,8 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.injured_chase and not (args.native_only and args.battle == "bridge" and args.opponent == "tavion"):
+        parser.error("--injured-chase requires a native Tavion bridge fight")
     if args.npc_grip and (args.npc_lightning or not (args.native_only and args.opponent == "desann" and args.battle == "ranged")):
         parser.error("--npc-grip requires --native-only --opponent desann --battle ranged and a separate trial from Lightning")
     if args.npc_lightning and not (args.native_only and args.opponent == "desann" and args.battle == "ranged"):
@@ -754,6 +757,8 @@ def main():
         stem += "_wall_lane"
     if args.walkway_edge:
         stem += "_edge"
+    if args.injured_chase:
+        stem += "_injured"
     if args.second_opponent:
         stem += "_second"
     label = f"pit-saber-{stem}"
@@ -781,6 +786,8 @@ def main():
                        f'spawn luke name luke origin "{x} {y} -10" angle 0', "ai_debugActions *"])
         if args.npc_grip:
             native[-2] += " force_push_level 0"
+        if args.injured_chase:
+            native.append('script "$tavion.setHealth(29);"')
         if args.second_opponent:
             native.append('spawn luke name rear_opponent origin "925 -1092 -10" angle 180')
         if args.wall_lane:
@@ -1012,6 +1019,22 @@ def main():
                 check_rear_attacks(native_trace)
             if args.require_lunge:
                 check_lunge_travel(native_trace)
+            if args.injured_chase:
+                steps = re.findall(r"^DUEL_CHASE_ADVANCE t=(\d+) actor=tavion health=(\d+) rise=([-\d.]+) retry=(\d+)", native_trace, re.M)
+                if not steps:
+                    raise RuntimeError("No wounded downhill pursuit was observed")
+                jumps = [int(t) for t in re.findall(r"^DUEL_JUMP t=(\d+) actor=tavion request=pursuit .*?safe=1", native_trace, re.M)]
+                travel = {}
+                for end, pos in re.findall(r"^DUEL_CHASE_STEP .*?actor=tavion until=(\d+) origin=([\d. -]+) speed=", native_trace, re.M):
+                    travel.setdefault(end, []).append(tuple(map(float, pos.split()))[:2])
+                if not any(math.dist(points[0], points[-1]) > 1 for points in travel.values()):
+                    raise RuntimeError("Injured Tavion never advanced along the floor during her forward command")
+                for tick, health, rise, retry in steps:
+                    if not (0 < int(health) < 30 and float(rise) < 0 and 2000 <= int(retry)-int(tick) <= 5000):
+                        raise RuntimeError(f"Invalid injured pursuit decision: {tick, health, rise, retry}")
+                    if any(int(tick) <= jump < int(retry) for jump in jumps):
+                        raise RuntimeError("Tavion chase-jumped before the injured approach cooldown expired")
+                    print(f"Injured pursuit at {tick} ms: drop {-float(rise):.1f}, next jump eligible at {retry}")
             if args.second_opponent:
                 hits = re.findall(r"^DUEL_REAR_TARGET t=(\d+) actor=(\w+) enemy=(\w+) behind=(\w+) range=(\d+) request=(\d+)", native_trace, re.M)
                 started = [(actor, behind, distance) for stamp, actor, enemy, behind, distance, move in hits
