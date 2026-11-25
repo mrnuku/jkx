@@ -99,6 +99,12 @@ def report_battle_timeout(trace, opponent):
 
 def report_jedi_decisions(trace, opponent="tavion"):
     """Separate AI requests, moves that started, and safety vetoes in the staged game."""
+    catches = re.findall(r"^DUEL_SABER_CATCH t=(\d+) actor=(\S+)", trace, re.M)
+    for actor in sorted({name for _, name in catches}):
+        if re.search(rf"^SABER_POSE t=\d+ actor={re.escape(actor)} .*?(?:torso|legs)=BOTH_SABERTHROW1STOP\b",
+                     trace, re.M):
+            raise RuntimeError(f"{actor} played the cinematic throw recovery during a duel")
+        print(f"Saber catches: {actor} x{sum(name == actor for _, name in catches)}")
     decision_counts = Counter()
     last_decision = {}
     for timestamp, actor, request, interval, due, enemy in re.findall(
@@ -802,6 +808,7 @@ def main():
     parser.add_argument("--require-rear", action="store_true", help="require a rear attack to start on both animation channels in a native battle")
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
+    parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
     parser.add_argument("--walkway-edge", action="store_true", help="start Tavion on the walkway lip and require re-engagement after a trade")
     parser.add_argument("--separate-after-trade", action="store_true",
                         help="controlled walkway test: place the wounded fighters across the ledge once")
@@ -848,7 +855,7 @@ def main():
         parser.error("--npc-lightning requires --native-only --opponent desann --battle ranged")
     if args.wall_lane and not (args.native_only and args.battle == "walkway"):
         parser.error("--wall-lane requires --native-only --battle walkway")
-    if (args.require_rear or args.require_lunge) and not (args.native_only and args.battle):
+    if (args.require_rear or args.require_lunge or args.require_catch) and not (args.native_only and args.battle):
         parser.error("saber movement checks require --native-only --battle")
     if args.second_opponent and not (args.native_only and args.battle and args.opponent == "tavion"):
         parser.error("--second-opponent requires a native Tavion battle")
@@ -1205,6 +1212,9 @@ def main():
         if args.spectator:
             report_attack_playback(native_trace)
             report_jedi_decisions(native_trace, args.opponent)
+            if args.require_catch and not re.search(rf"^DUEL_SABER_CATCH t=\d+ actor=(?:luke|{args.opponent})$",
+                                                    native_trace, re.M):
+                raise RuntimeError("No NPC saber catch observed in this battle")
             if args.require_rear:
                 check_rear_attacks(native_trace)
             if args.require_lunge:

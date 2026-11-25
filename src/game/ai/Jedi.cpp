@@ -3020,8 +3020,14 @@ void jkxJedi::UpdateThrownSaber( ) {
 	if ( ( returning && distance <= stride + 4.0f ) || gameLocal.time >= phaseEnd ) {
 		ClearThrownSaber( );
 		weapon->Show( );
-		if ( !StartPhase( RECOVER, "BOTH_SABERTHROW1STOP" ) ) {
-			tactic = READY;
+		// Outcast WP_SaberCatch returns the saber to the hand without a recovery move.
+		if ( aifl.scripted &&
+			 idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_SABERPULL" ) == 0 ) {
+			ScriptedStop( );
+		}
+		tactic = READY;
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_SABER_CATCH t=%d actor=%s\n", gameLocal.time, GetName( ) );
 		}
 		return;
 	}
