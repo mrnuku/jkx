@@ -2003,3 +2003,7 @@ The initial 90-second Pit trial exposed an additional mismatch: Luke's BOTH_ATTA
 ### Wounded Shadowtrooper recovery across a reload
 
 Cloak and dropped-hilt decisions now read the actor pain deadline also set on a saber-lock loss. Accepted pain animations set that saved deadline to their duration. In staged Pit, `duelist_spawn_runtime.py --cloak-save` restored the wounded Shadowtrooper at 180 health with its cloak off. Both executions recloaked at 5328 ms, with one activation sound per execution. The death transition then decloaked the actor. A lost lock followed by recloaking remains verified in source only.
+
+### Wall-run stop during a saber windup
+
+In the medium Pit walkway trace, Luke started BOTH_S2_S1_T_ at 7680 ms. His wall trace lost the vertical wall at 7856 ms (normal Z 0.939793). Outcast's bg_pangles.cpp selects the full-body wall-stop clip with override and hold on losing the wall. JKX played BOTH_WALL_RUN_LEFT_STOP through its 8606 ms deadline and started BOTH_ATTACK_BACK at 8608 ms, the next simulation tick. The validator had kept the interrupted windup's 7911 ms deadline. It now recognizes the matching actor, side and wall-loss tick and checks the replacement's own deadline. Replaying the trace verified 70 ordinary transition boundaries. Removing the wall-loss event or advancing the back attack one tick early each failed the check.
