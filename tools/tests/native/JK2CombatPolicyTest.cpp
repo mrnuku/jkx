@@ -343,7 +343,14 @@ int main( ) {
 							  jk2::JediGuardSide( -22, 0, 1 ) == guardSide_t::LOWER_RIGHT &&
 							  jk2::JediGuardSide( -22, -1, 1 ) == guardSide_t::LOWER_LEFT;
 	using jk2::jediAttack_t;
+	IdleDraws  strafe = { { 0, 3 }, { 4, 4 }, 0, true };
 	const bool attacksPassed =
+		!jk2::JediAttackStrafe( strafe, jediAttack_t::COUNTER, false ) &&
+		!jk2::JediAttackStrafe( strafe, jediAttack_t::PRESS_LOCK, false ) &&
+		!jk2::JediAttackStrafe( strafe, jediAttack_t::HOLD, false ) &&
+		!jk2::JediAttackStrafe( strafe, jediAttack_t::CUT, true ) &&
+		jk2::JediAttackStrafe( strafe, jediAttack_t::CUT, false ) &&
+		!jk2::JediAttackStrafe( strafe, jediAttack_t::CUT, false ) && strafe.valid && strafe.count == 2 &&
 		jk2::JediAttackRequest( true, true, true, true, false, false ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, true, true, false, true, true ) == jediAttack_t::PRESS_LOCK &&
 		jk2::JediAttackRequest( false, false, true, false, true, false ) == jediAttack_t::COUNTER &&

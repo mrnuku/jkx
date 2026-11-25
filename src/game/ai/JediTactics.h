@@ -375,6 +375,10 @@ enum class jediAttack_t {
 	PRESS_LOCK
 };
 
+template<class Random> inline bool JediAttackStrafe( Random &random, jediAttack_t request, bool strafing ) {
+	return request == jediAttack_t::CUT && !strafing && random( 4 ) == 0;
+}
+
 // Jedi_AttackDecide draws once from [0,30] after winning a lock.
 inline int JediLockPressChance( int rank, bool lukeOrDesann, bool tavion, bool rebornFencer ) {
 	if ( lukeOrDesann ) {
