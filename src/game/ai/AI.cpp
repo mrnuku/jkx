@@ -802,29 +802,15 @@ void idAI::BindVoiceProfile( ) {
 		const char *key;
 	};
 
-	static const binding_t bindings[] = { { "pain100", "snd_pain_small" },
-										  { "pain75", "snd_pain_medium" },
-										  { "pain50", "snd_pain_large" },
-										  { "pain25", "snd_pain_huge" },
-										  { "death", "snd_profile_death" },
-										  { "battle", "snd_battle" },
-										  { "falling", "snd_falling" },
-										  { "chase", "snd_chase" },
-										  { "cover", "snd_cover" },
-										  { "lost", "snd_lost" },
-										  { "suspicious", "snd_suspicious" },
-										  { "taunt", "snd_taunt" },
-										  { "combat", "snd_combat" },
-										  { "deflect", "snd_deflect" },
-										  { "victory", "snd_victory" },
-										  { "gloat", "snd_gloat" },
-										  { "pushed", "snd_pushed" },
-										  { "confuse", "snd_confuse" },
-										  { "jump", "snd_jump" },
-										  { "land", "snd_land" },
-										  { "choke", "snd_choke" },
-										  { "gasp", "snd_gasp" },
-										  { "pushfail", "snd_pushfail" } };
+	static const binding_t bindings[] = {
+		{ "pain100", "snd_pain_small" }, { "pain75", "snd_pain_medium" },  { "pain50", "snd_pain_large" },
+		{ "pain25", "snd_pain_huge" },	 { "death", "snd_profile_death" }, { "battle", "snd_battle" },
+		{ "anger", "snd_anger" },		 { "falling", "snd_falling" },	   { "chase", "snd_chase" },
+		{ "cover", "snd_cover" },		 { "lost", "snd_lost" },		   { "suspicious", "snd_suspicious" },
+		{ "taunt", "snd_taunt" },		 { "combat", "snd_combat" },	   { "deflect", "snd_deflect" },
+		{ "victory", "snd_victory" },	 { "gloat", "snd_gloat" },		   { "pushed", "snd_pushed" },
+		{ "confuse", "snd_confuse" },	 { "jump", "snd_jump" },		   { "land", "snd_land" },
+		{ "choke", "snd_choke" },		 { "gasp", "snd_gasp" },		   { "pushfail", "snd_pushfail" } };
 	for ( const binding_t &binding : bindings ) {
 		const char *sound = voice->GetString( binding.cue );
 		if ( sound[ 0 ] != '\0' ) {
