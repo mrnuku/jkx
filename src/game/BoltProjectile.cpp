@@ -3,12 +3,50 @@
 #include "Projectile.h"
 #include "spawner.h"
 #include "BoltProjectile.h"
+#include "ai/AlertEvents.h"
+#include "OutcastRandom.h"
 
 CLASS_DECLARATION( idProjectile, jkxBoltProjectile )
 END_CLASS
 
 jkxBoltProjectile::~jkxBoltProjectile( ) {
 	FreeLayers( );
+}
+
+void jkxBoltProjectile::Think( ) {
+	idProjectile::Think( );
+	if ( !gameLocal.isNewFrame || gameLocal.isClient || gameLocal.isMultiplayer || state != LAUNCHED || !owner ) {
+		return;
+	}
+	FlightAlerts( GetPhysics( )->GetOrigin( ) );
+}
+
+void jkxBoltProjectile::FlightAlerts( const idVec3 &position ) {
+	// Outcast G_RunMissile submits a visible shot regardless of who fired it.
+	jk2::AddAlertEvent( *owner.GetEntity( ), position, 512.0f, jk2::alertLevel_t::DISCOVERED, jk2::alertType_t::SIGHT );
+	if ( !spawnArgs.GetString( "def_splash_damage" )[ 0 ] && jk2::RandomInteger( gameLocal.random, 11 ) == 0 ) {
+		jk2::AddAlertEvent( *owner.GetEntity( ), position, 48.0f, jk2::alertLevel_t::DANGER, jk2::alertType_t::SIGHT );
+	}
+}
+
+void jkxBoltProjectile::Explode( const trace_t *collision, bool showExplodeFX, idEntity *ignore,
+								 const char *sndExplode ) {
+	if ( state == LAUNCHED && owner && !gameLocal.isClient && !gameLocal.isMultiplayer ) {
+		const idVec3 position = collision ? collision->endpos : GetPhysics( )->GetOrigin( );
+		if ( collision ) {
+			// G_RunMissile checks the last segment before G_MissileImpacted reports the hit.
+			FlightAlerts( position );
+		}
+		const jk2::alertLevel_t sound = collision ? jk2::alertLevel_t::SUSPICIOUS : jk2::alertLevel_t::DISCOVERED;
+		if ( g_debugWeapon.GetBool( ) ) {
+			gameLocal.Printf( "JK2_BOLT_IMPACT t=%d owner=%s collision=%d position=%s\n", gameLocal.time,
+							  owner->GetName( ), int( collision != NULL ), position.ToString( 1 ) );
+		}
+		jk2::AddAlertEvent( *owner.GetEntity( ), position, 256.0f, sound, jk2::alertType_t::SOUND );
+		jk2::AddAlertEvent( *owner.GetEntity( ), position, 512.0f, jk2::alertLevel_t::DISCOVERED,
+							jk2::alertType_t::SIGHT );
+	}
+	idProjectile::Explode( collision, showExplodeFX, ignore, sndExplode );
 }
 
 void jkxBoltProjectile::FreeLayers( ) {

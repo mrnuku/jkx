@@ -751,6 +751,12 @@ bool jkxJedi::FindFollowerEnemy( ) {
 					 IsAllowedTarget( actor ) ) {
 					opponent  = actor;
 					fromAlert = true;
+					if ( DebugActions( ) ) {
+						gameLocal.Printf( "JEDI_FOLLOW_ALERT actor=%s id=%d sense=%s radius=%.1f position=%s\n",
+										  GetName( ), event->id,
+										  event->type == jk2::alertType_t::SOUND ? "sound" : "sight", event->radius,
+										  event->position.ToString( 1 ) );
+					}
 					break;
 				}
 			}
