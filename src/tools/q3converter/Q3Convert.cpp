@@ -15536,17 +15536,17 @@ static void ExportJK2NpcVoices( const char *base, const npcVoiceBundle_t &bundle
 		{ "cover", "cover", NPC_VOICE_EXTRA, true },		  { "lost", "lost", NPC_VOICE_EXTRA, true },
 		{ "suspicious", "suspicious", NPC_VOICE_EXTRA, true } };
 	const npcVoiceCue_t duelistCues[] = {
-		{ "gloat", "gloat", NPC_VOICE_JEDI, true },			{ "pain25", "pain25", NPC_VOICE_REGULAR, false },
-		{ "pain50", "pain50", NPC_VOICE_REGULAR, false },	{ "pain75", "pain75", NPC_VOICE_REGULAR, false },
-		{ "pain100", "pain100", NPC_VOICE_REGULAR, false }, { "falling", "falling1", NPC_VOICE_REGULAR, false },
-		{ "death", "death", NPC_VOICE_REGULAR, true },		{ "taunt", "taunt", NPC_VOICE_JEDI, true, true },
-		{ "battle", "jdetected", NPC_VOICE_JEDI, true },	{ "chase", "jchase", NPC_VOICE_JEDI, true },
-		{ "lost", "jlost", NPC_VOICE_JEDI, true },			{ "combat", "combat", NPC_VOICE_JEDI, true },
-		{ "deflect", "deflect", NPC_VOICE_JEDI, true },		{ "confuse", "confuse", NPC_VOICE_JEDI, true },
-		{ "victory", "victory", NPC_VOICE_COMBAT, true },	{ "pushed", "pushed", NPC_VOICE_COMBAT, true },
-		{ "jump", "jump1", NPC_VOICE_REGULAR, false },		{ "land", "land1", NPC_VOICE_REGULAR, false },
-		{ "choke", "choke", NPC_VOICE_REGULAR, true },		{ "gasp", "gasp", NPC_VOICE_REGULAR, false },
-		{ "pushfail", "pushfail", NPC_VOICE_JEDI, false } };
+		{ "anger", "anger", NPC_VOICE_COMBAT, true },		 { "gloat", "gloat", NPC_VOICE_JEDI, true },
+		{ "pain25", "pain25", NPC_VOICE_REGULAR, false },	 { "pain50", "pain50", NPC_VOICE_REGULAR, false },
+		{ "pain75", "pain75", NPC_VOICE_REGULAR, false },	 { "pain100", "pain100", NPC_VOICE_REGULAR, false },
+		{ "falling", "falling1", NPC_VOICE_REGULAR, false }, { "death", "death", NPC_VOICE_REGULAR, true },
+		{ "taunt", "taunt", NPC_VOICE_JEDI, true, true },	 { "battle", "jdetected", NPC_VOICE_JEDI, true },
+		{ "chase", "jchase", NPC_VOICE_JEDI, true },		 { "lost", "jlost", NPC_VOICE_JEDI, true },
+		{ "combat", "combat", NPC_VOICE_JEDI, true },		 { "deflect", "deflect", NPC_VOICE_JEDI, true },
+		{ "confuse", "confuse", NPC_VOICE_JEDI, true },		 { "victory", "victory", NPC_VOICE_COMBAT, true },
+		{ "pushed", "pushed", NPC_VOICE_COMBAT, true },		 { "jump", "jump1", NPC_VOICE_REGULAR, false },
+		{ "land", "land1", NPC_VOICE_REGULAR, false },		 { "choke", "choke", NPC_VOICE_REGULAR, true },
+		{ "gasp", "gasp", NPC_VOICE_REGULAR, false },		 { "pushfail", "pushfail", NPC_VOICE_JEDI, false } };
 	idStr		  defs = va( "// Retail ext_data/npcs.cfg SHA-256 %s\n", hash );
 	idStr		  declarations;
 	idList<idStr> owned;

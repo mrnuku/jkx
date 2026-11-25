@@ -4356,7 +4356,7 @@ void jkxJedi::Think( ) {
 		const int anger = 1 + JediRandomInt( 3 );
 		if ( !spawnArgs.GetBool( "no_combat_talk" ) && !IsSpeaking( ) &&
 			 gameLocal.time >= spawnArgs.GetInt( "voice_next" ) ) {
-			const int duration = PlayNumberedVoice( "snd_battle", anger );
+			const int duration = PlayNumberedVoice( "snd_anger", anger );
 			spawnArgs.SetInt( "voice_next", gameLocal.time + 1000 );
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "JEDI_AMBUSH_ANGER t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time,

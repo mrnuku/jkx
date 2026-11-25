@@ -374,6 +374,7 @@ void assignAmbushEnemy() {
     // Suppress the team's acquisition call to isolate the ambusher's personal drop call.
     $world.setKey("voice_team" + $test_ambush.getKey("team") + "_next", "100000");
     $test_ambush.setEnemy(ally);
+    sys.println("AMBUSH_ANGER_SHADER " + $test_ambush.getKey("snd_anger"));
     sys.println("AMBUSH_ASSIGNED " + ($test_ambush.getEnemy() == ally));
 }
 void reportAmbush() {
@@ -984,10 +985,17 @@ void killShadow() {
         elif args.ambush_assigned:
             if "AMBUSH_ASSIGNED 1" not in log or samples[2][2] or samples[2][3] != "1":
                 raise RuntimeError(f"Externally assigned opponent did not release the ceiling hold: {samples}")
-            voice = re.findall(r"^JEDI_AMBUSH_ANGER t=(\d+) actor=test_ambush event=[123] sound=(\d+) until=(\d+)", log, re.M)
-            if len(voice) != 1 or int(voice[0][1]) <= 0 or int(voice[0][2]) - int(voice[0][0]) != 1000:
-                raise RuntimeError(f"Expected one audible anger line on release: {voice}")
-            print("Ambush voice", voice[0])
+            voice = re.findall(r"^JEDI_AMBUSH_ANGER t=(\d+) actor=test_ambush event=([123]) sound=(\d+) until=(\d+)", log, re.M)
+            shader = re.search(r"^AMBUSH_ANGER_SHADER jkx/npc/(\w+)/anger$", log, re.M)
+            if len(voice) != 1 or not shader:
+                raise RuntimeError(f"Expected one retail anger cue on ambush release: {voice}")
+            tick, variant, duration, until = map(int, voice[0])
+            sample = root / f".install/jkx/sound/jk2/npc_voice/{shader[1]}/anger{variant}.wav"
+            with wave.open(str(sample)) as wav:
+                expected = round(1000 * wav.getnframes() / wav.getframerate())
+            if until != tick + 1000 or abs(duration - expected) > 1:
+                raise RuntimeError(f"Wrong ambush sound or cooldown: {voice[0]}, {expected=}")
+            print(f"Ambush played {sample.name} for {duration} ms at {tick} ms")
         elif not samples[2][2] or samples[2][3] != "1":
             raise RuntimeError(f"Sight release omitted its delay or slow fall: {samples}")
         for clip in ("BOTH_CEILING_CLING", "BOTH_CEILING_DROP"):
