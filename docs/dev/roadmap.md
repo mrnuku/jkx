@@ -11022,3 +11022,7 @@ reversed guard evaluation, and recovery from paired locks. See the [controller q
 JKX-05 Jedi duel decisions. Compare requested pursuit, defense and attack with
 Outcast separately from animation playback. Keep jump clearance failures and
 unfinished encounters visible in the [decision evidence](jkx-sp-parity.md#jedi-combat-decision-order).
+Allied follower checks now cover initial leaders, visible opponents and NPC leader
+target assignments in Pit. Keep player-led target inheritance, alert-driven
+acquisition and the rim landing comparison open under JKX-05. See the
+[allied target evidence](jkx-sp-parity.md#allied-jedi-choosing-their-npc-leaders-opponent).

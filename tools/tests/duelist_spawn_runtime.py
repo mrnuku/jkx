@@ -30,6 +30,8 @@ def main():
     ambush.add_argument("--follow-no-acrobatics", action="store_true")
     ambush.add_argument("--follow-rim", action="store_true")
     ambush.add_argument("--follow-defaults", action="store_true")
+    ambush.add_argument("--follow-enemy", action="store_true")
+    ambush.add_argument("--follow-sight", action="store_true")
     args = parser.parse_args()
     victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget or args.gloat_save
     root = Path(__file__).resolve().parents[2]
@@ -86,6 +88,12 @@ def main():
                     "testMission call hurtShadow", "waitMsec 100", "testMission call reportCloak",
                     "waitMsec 1400", "testMission call reportCloak", "testMission call killShadow",
                     "waitMsec 100", "testMission call reportCloak", "waitMsec 100"]
+    if args.follow_enemy or args.follow_sight:
+        commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
+                    "testMission call setupEnemyRelay", "waitMsec 300", "ai_debugActions escort",
+                    "testMission call reportRelay", "testMission call assignFriendly", "waitMsec 400",
+                    "testMission call reportRelay", "testMission call assignHostile", "waitMsec 500",
+                    "testMission call reportRelay", "waitMsec 100"]
     if args.follow_defaults:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupLeaderDefaults", "waitMsec 300",
@@ -215,6 +223,36 @@ void reportShadows() {
     reportShadow($shadow_one);
     reportShadow($shadow_two);
 }
+void setupEnemyRelay() {
+    $tavion.remove();
+    sys.setSpawnArg("name", "rear_target");
+    sys.setSpawnArg("origin", "580 -1220 -31");
+    sys.setSpawnArg("cinematic", "1");
+    sys.spawn("tavion");
+    sys.setSpawnArg("name", "guide");
+    sys.setSpawnArg("origin", "900 -1220 -31");
+    sys.setSpawnArg("cinematic", "1");
+    sys.spawn("luke");
+    sys.setSpawnArg("name", "escort");
+    sys.setSpawnArg("origin", "820 -1220 -31");
+    sys.setSpawnArg("angle", "0");
+    sys.setSpawnArg("leader", "guide");
+    sys.spawn("luke");
+}
+void assignFriendly() {
+    $guide.setEnemy($escort);
+    sys.println("FOLLOW_FRIENDLY_ASSIGNED " + ($guide.getEnemy() == $escort));
+}
+void assignHostile() {
+    ''' + ('''sys.setSpawnArg("name", "visible_opponent");
+    sys.setSpawnArg("origin", "995 -1220 -31");
+    sys.setSpawnArg("cinematic", "1");
+    sys.spawn("reborn");''' if args.follow_sight else '') + '''
+    $guide.setEnemy($rear_target);
+}
+void reportRelay() {
+    sys.println("FOLLOW_RELAY guideSelf=" + ($guide.getEnemy() == $escort) + " guideHostile=" + ($guide.getEnemy() == $rear_target) + " escortEmpty=" + ($escort.getEnemy() == $null_entity) + " escortHostile=" + ($escort.getEnemy() == $rear_target));
+}
 void setupLeaderDefaults() {
     sys.setSpawnArg("name", "ally");
     sys.setSpawnArg("origin", "712 -1072 -111");
@@ -319,6 +357,23 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.follow_enemy or args.follow_sight:
+        rows = re.findall(r"^FOLLOW_RELAY guideSelf=(\d) guideHostile=(\d) escortEmpty=(\d) escortHostile=(\d)", log, re.M)
+        if (len(rows) != 3 or rows[0] != ("0", "0", "1", "0") or
+                rows[1][1:] != ("0", "1", "0") or "FOLLOW_FRIENDLY_ASSIGNED 1" not in log):
+            raise RuntimeError(f"Friendly assignment setup or rejection failed: {rows}")
+        if args.follow_sight:
+            visible = re.search(r"JEDI_FOLLOW_ENEMY .*actor=escort opponent=visible_opponent source=sight", log)
+            if rows[-1] != ("0", "1", "0", "0") or not visible:
+                raise RuntimeError(f"Sight failed to take priority over the leader: {rows}")
+            print(rows, visible[0])
+            return
+        decision = re.search(r"JEDI_FOLLOW_ENEMY t=(\d+) actor=escort opponent=rear_target source=leader until=(\d+)", log)
+        if (rows[-1] != ("0", "1", "0", "1") or not decision or
+                not 3000 <= int(decision[2]) - int(decision[1]) <= 10000):
+            raise RuntimeError(f"Unexpected leader enemy relay: {rows}, {decision}")
+        print(rows, decision[0])
+        return
     if args.follow_defaults:
         sample = re.search(r"^FOLLOW_DEFAULTS .*", log, re.M)
         if not sample or sample[0].strip() != "FOLLOW_DEFAULTS player=1 cinematic=1 escort=1 hostile=1":
