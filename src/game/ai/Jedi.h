@@ -122,6 +122,7 @@ private:
 	bool TryForcePower( );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );
+	void ReleaseGripTarget( );
 	void EndForceChannel( bool playRelease );
 	bool ForceTrace( const idActor &target, float range ) const;
 	void UpdateThrownSaber( );

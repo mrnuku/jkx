@@ -2932,6 +2932,12 @@ bool idDeclModelDef::LoadAnimationLibrary( ) {
 		if ( GetSpecificAnim( name ) == 0 ) {
 			idAnim *anim = new idAnim( );
 			anim->SetLibraryAnim( this, name, path, loop );
+			if ( name == "BOTH_FORCEGRIP_HOLD" ) {
+				// Outcast keeps the caster's legs independent with SETANIM_TORSO in ForceGrip.
+				animFlags_t flags			= anim->GetAnimFlags( );
+				flags.prevent_idle_override = true;
+				anim->SetAnimFlags( flags );
+			}
 			anims.Append( anim );
 		}
 	}
