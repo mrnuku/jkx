@@ -2,6 +2,7 @@
 
 
 #include "Game_local.h"
+#include "ai/AlertEvents.h"
 #include "framework/BuildVersion.h"
 #include "physics/PhysicsTelemetry.h"
 #include "weapon/SaberMoveController.h"
@@ -1258,7 +1259,7 @@ the session may have written some data to the file already
 // RAVEN BEGIN
 // mekberg: added saveTypes
 // Checked before any JKX object state is decoded.
-static const int SAVE_LAYOUT = 0x4a4b5809;
+static const int SAVE_LAYOUT = 0x4a4b580a;
 
 void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 // RAVEN END
@@ -1289,6 +1290,7 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 	savegame.WriteBuildNumber( BUILD_NUMBER );
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
 		savegame.WriteInt( SAVE_LAYOUT );
+		jk2::SaveAlertEvents( savegame );
 	}
 
 	// go through all entities and threads and add them to the object list
@@ -2744,6 +2746,7 @@ bool idGameLocal::InitFromSaveGame( const char *mapName, idRenderWorld *renderWo
 			program.Restart( );
 			return false;
 		}
+		jk2::RestoreAlertEvents( savegame );
 	}
 
 	// Create the list of all objects in the game
@@ -3231,6 +3234,7 @@ void idGameLocal::InstanceClear( void ) {
 ====idGameLocal::MapShutdown
 =====*/
 void idGameLocal::MapShutdown( void ) {
+	jk2::ClearAlertEvents( );
 	idSaveGame::ClearDictionaryCache();
 	Printf( "------------ Game Map Shutdown --------------\n" );
 	

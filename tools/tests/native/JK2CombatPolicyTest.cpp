@@ -1,4 +1,5 @@
 #include "src/game/ai/JediTactics.h"
+#include "src/game/ai/AlertSenses.h"
 #include "src/idlib/math/RandomInteger.h"
 #include "src/game/JK2CombatPolicy.h"
 
@@ -553,7 +554,65 @@ static bool CheckFailedStrafe( ) {
 		   rolls.count == 3 && rolls.valid;
 }
 
+struct AlertSample {
+	jk2::alertType_t  type;
+	jk2::alertLevel_t level;
+	float			  radius;
+	float			  distanceSquared;
+	bool			  needLOS;
+	bool			  inView;
+	bool			  visible;
+};
+
+struct AlertListener {
+	float earshot;
+	float visrange;
+
+	float DistanceSquared( const AlertSample &event ) const {
+		return event.distanceSquared;
+	}
+
+	bool InFOV( const AlertSample &event ) const {
+		return event.inView;
+	}
+
+	bool ClearLOS( const AlertSample &event ) const {
+		return event.visible;
+	}
+};
+
+static bool CheckAlertSenses( ) {
+	using jk2::alertType_t;
+	using jk2::alertLevel_t;
+	const AlertListener listener = { 10, 20 };
+	AlertSample			events[] = {
+		{ alertType_t::SOUND, alertLevel_t::DISCOVERED, 10, 100, false, false, false },
+		{ alertType_t::SIGHT, alertLevel_t::DISCOVERED, 20, 400, false, true, true },
+		{ alertType_t::SIGHT, alertLevel_t::DANGER, 20, 400, false, true, true },
+		{ alertType_t::SIGHT, alertLevel_t::DANGER, 20, 400, false, true, true },
+	};
+	if ( jk2::BestAlertEvent( listener, events, 0 ) != -1 || jk2::BestAlertEvent( listener, events, 2 ) != 0 ||
+		 jk2::BestAlertEvent( listener, events, 4 ) != 3 ) {
+		return false;
+	}
+	events[ 3 ].inView	= false;
+	events[ 2 ].visible = false;
+	events[ 0 ].needLOS = true;
+	if ( jk2::BestAlertEvent( listener, events, 4 ) != 1 ) {
+		return false;
+	}
+	events[ 1 ].radius			= 19;
+	events[ 0 ].visible			= true;
+	events[ 0 ].radius			= 11;
+	events[ 0 ].distanceSquared = 101;
+	return jk2::BestAlertEvent( listener, events, 4 ) == -1;
+}
+
 int main( ) {
+	if ( !CheckAlertSenses( ) ) {
+		std::fprintf( stderr, "Outcast sight/sound alert selection failed\n" );
+		return 1;
+	}
 	const bool shieldPassed	 = CheckShieldDamage( 0, 60, 100, 0, 0 ) && CheckShieldDamage( 13, 0, 100, 13, 0 ) &&
 							   CheckShieldDamage( 13, 51, 100, 0, 13 ) && CheckShieldDamage( 13, 50, 100, 7, 6 ) &&
 							   CheckShieldDamage( 13, 30, 40, 0, 13 ) && CheckShieldDamage( 100, 60, 100, 40, 60 ) &&
