@@ -115,6 +115,35 @@ def check_force_during_throw(trace):
         raise RuntimeError("No fighter caught its saber after starting another Force action in flight")
 
 
+def check_flight_reload(trace):
+    before, replay = trace.split("FLIGHT_RELOAD_BEGIN", 1)
+    initial, uninterrupted = before.split("FLIGHT_SAVE_BEGIN", 1)
+    if "Saved 'jedi_flight_fixture'" not in uninterrupted or not re.search(r"loading a v\d+ savegame", replay):
+        raise RuntimeError("Missing successful save or load")
+    check_force_during_throw(before)
+    if not re.search(r"^DUEL_GRIP_REPEL .*actor=luke caster=tavion rank=1 pushed=1", initial, re.M):
+        raise RuntimeError("Save did not follow Luke's successful Grip counter")
+    if "DUEL_SABER_CATCH" in initial or "DUEL_FORCE_START" in replay:
+        raise RuntimeError("Save missed the active throw or replay restarted a Force action")
+    def outcome(segment):
+        catches = re.findall(r"^DUEL_SABER_CATCH t=(\d+) actor=(\S+)", segment, re.M)
+        if len(catches) != 1 or catches[0][1] != "luke":
+            raise RuntimeError(f"Expected one catch by Luke, got {catches}")
+        health = re.findall(r"^testMission: name=(luke|tavion) health=(-?\d+)", segment, re.M)
+        if len(health) != 2:
+            raise RuntimeError(f"Missing post-catch health sample: {health}")
+        after = segment.split(f"DUEL_SABER_CATCH t={catches[0][0]} actor=luke", 1)[1]
+        pose = re.search(r"^SABER_POSE t=\d+ actor=luke .+$", after, re.M)
+        if not pose:
+            raise RuntimeError("No held blade sampled after catch")
+        return catches, health, pose[0]
+    baseline = outcome(uninterrupted)
+    restored = outcome(replay)
+    if baseline != restored:
+        raise RuntimeError(f"Mid-flight reload changed the outcome: {baseline} -> {restored}")
+    print(f"Original and restored catch at {baseline[0][0][0]} ms, health {dict(baseline[1])}")
+
+
 def report_jedi_decisions(trace, opponent="tavion"):
     """Separate AI requests, moves that started, and safety vetoes in the staged game."""
     catches = re.findall(r"^DUEL_SABER_CATCH t=(\d+) actor=(\S+)", trace, re.M)
@@ -827,6 +856,7 @@ def main():
     parser.add_argument("--second-opponent", action="store_true", help="place a second Jedi behind Tavion for a rear-target trace")
     parser.add_argument("--require-lunge", action="store_true", help="check grounded lunge travel and recovery in a native battle")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
+    parser.add_argument("--reload-throw", action="store_true", help="save and restore Luke's throw during his Grip counter")
     parser.add_argument("--require-force-during-throw", action="store_true",
                         help="require one fighter to throw, start another Force action, then catch the same saber")
     parser.add_argument("--walkway-edge", action="store_true", help="start Tavion on the walkway lip and require re-engagement after a trade")
@@ -860,6 +890,11 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     args = parser.parse_args()
+    if args.reload_throw:
+        if not (args.native_only and args.battle == "walkway" and args.opponent == "tavion"
+                and args.trial in (None, 1) and args.skill == 1):
+            parser.error("--reload-throw requires a native medium walkway fight with Tavion, trial one")
+        args.require_force_during_throw = True
     if args.lost_walkway and not (args.native_only and args.battle == "walkway" and args.opponent == "tavion"
                                  and not (args.walkway_edge or args.actor_landing)):
         parser.error("--lost-walkway requires the ordinary native Luke-Tavion walkway placement")
@@ -939,6 +974,8 @@ def main():
         stem += "_second"
     if args.require_force_during_throw:
         stem += "_grip_counter"
+    if args.reload_throw:
+        stem += "_reload"
     label = f"pit-saber-{stem}"
     if args.npc_lightning:
         label += f"_lightning{args.npc_lightning}"
@@ -1044,6 +1081,11 @@ def main():
     if args.battle:
         exchanges = [(None, False, 60)] * 6
         native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
+    if args.reload_throw:
+        exchanges = []
+        sample = ["waitMsec 950", "testMission luke", "testMission tavion"]
+        native.extend(["waitMsec 800", "echo FLIGHT_SAVE_BEGIN", "saveGame jedi_flight_fixture", *sample,
+                       "echo FLIGHT_RELOAD_BEGIN", "loadGame jedi_flight_fixture", "wait 1", "ai_debugActions *", *sample])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
     for i, (movement, attack, frames) in enumerate(exchanges):
         if args.player_grip and i in (2, 5, 7):
@@ -1077,7 +1119,7 @@ def main():
             native.append(f'screenshot "screenshots/{stem}_{i}.png"')
         if args.battle:
             native.extend(["testMission player1", "testMission luke", f"testMission {args.opponent}"])
-    if args.battle:
+    if args.battle and not args.reload_throw:
         reference.append('exec "duel_clock.cfg"')
         native.append('exec "configs/duel_clock.cfg"')
     reference.append("quit")
@@ -1149,7 +1191,7 @@ def main():
     if args.npc_grip:
         observation = re.compile(r"^DUEL_GRIP_REPEL .*actor=luke caster=desann rank=1" if args.npc_grip == 1
                                  else r"^DUEL_GRIP_RECOVERED .*actor=luke .*choked=1")
-    with battle_clock(args.battle, native_cfg, engine_log,
+    with battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
                       f"waitMsec 1000\ntestMission player1\ntestMission luke\ntestMission {args.opponent}",
                       re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"), args.battle_limit, observation):
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
@@ -1164,6 +1206,9 @@ def main():
         report_battle_timeout(engine_log.read_text(encoding="utf-8", errors="replace"), args.opponent)
     if "EXCHANGE_DONE" not in log or any(not p.is_file() for p in native_files + ([] if args.native_only else reference_files)):
         raise RuntimeError("Incomplete Pit capture sequence")
+    if args.reload_throw:
+        check_flight_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
+        return
     for actor, power, before, after in re.findall(
             r"^DUEL_FORCE_START t=\d+ actor=(\w+) power=(\w+) energy=(\d+) after=(\d+)", log, re.M):
         if before != after:
