@@ -131,7 +131,7 @@ def main():
                     "testMission call setupPatrol", "waitMsec 400", "testMission call setupFlipOpponent",
                     "ai_debugActions *", "waitMsec 300", "testMission call " +
                     {"slash": "presentEnemyFlip", "wall": "presentWallFlip", "backstab": "presentBackstab"}[args.enemy_flip],
-                    "waitMsec 1600"]
+                    "testMission call sampleEnemyMove", "waitMsec 1600"]
     if args.narrow_lightning or args.wide_lightning:
         setup = ["testMission call disablePatrolAcrobatics"] if args.narrow_lightning == "declined" else []
         targets = (["testMission call setupWideLightning"] if args.wide_lightning else
@@ -477,6 +477,13 @@ void setupFlipOpponent() {
 }
 void presentEnemyFlip() {
     $flip_opponent.playAnim(2, "BOTH_JUMPFLIPSLASHDOWN1");
+}
+void sampleEnemyMove() {
+    float until = sys.getTime() + 1.5;
+    while (sys.getTime() < until) {
+        sys.println("REBORN_ORIGIN t=" + sys.getTime() + " pos=" + $patroller.getOrigin());
+        sys.waitFrame();
+    }
 }
 void presentWallFlip() {
     $flip_opponent.setLinearVelocity('110 0 180');
@@ -1078,11 +1085,24 @@ void killShadow() {
     if args.enemy_flip:
         clip, step = {"slash": ("BOTH_JUMPFLIPSLASHDOWN1", 0), "wall": ("BOTH_WALL_FLIP_LEFT", 1),
                       "backstab": ("BOTH_A2_STABBACK1", 1)}[args.enemy_flip]
-        decision = re.search(rf"^JEDI_ENEMY_MOVEMENT t=(\d+) actor=patroller enemy=flip_opponent clip={clip} step={step}$", log, re.M)
-        if not decision:
+        decisions = re.findall(rf"^JEDI_ENEMY_MOVEMENT t=(\d+) actor=patroller enemy=flip_opponent clip={clip} "
+                               rf"step={step} accepted=(\d) start=(.*?) goal=(.*?) until=(\d+)$", log, re.M)
+        if not decisions:
             raise RuntimeError(f"No expected Reborn response to the posed {clip}")
-        print(f"Reborn responded to {clip} at {decision[1]} ms, step={step}")
-        return
+        samples = [(round(float(t) * 1000), tuple(map(float, pos.split()))) for t, pos in
+                   re.findall(r"^REBORN_ORIGIN t=([\d.]+) pos=(.*)$", log, re.M)]
+        for tick, accepted, start, goal, until in decisions:
+            if step != int(accepted):
+                continue
+            start, goal = (tuple(map(float, point.split()))[:2] for point in (start, goal))
+            distances = [math.dist(pos[:2], goal) for t, pos in samples if int(tick) < t < int(until)]
+            if not distances:
+                continue
+            progress = math.dist(start, goal) - min(distances)
+            if step and progress > 1 or not step and max(distances) < 1:
+                print(f"{clip} at {tick} ms: {progress:.2f} units toward goal, maximum separation {max(distances):.2f}")
+                return
+        raise RuntimeError(f"No measured {clip} movement before next decision: {decisions}, {samples[:8]}")
     if args.wide_lightning:
         hits = re.findall(r"^JEDI_LIGHTNING_HIT t=(\d+) caster=player1 target=(cone_\w+) damage=(\d+)$", log, re.M)
         left = {t for t, who, dmg in hits if who == "cone_left" and int(dmg) > 0}
