@@ -76,10 +76,18 @@ void obstructSettledHilt() {
     while ($desann.getKey("saberDroppedVelocity") == "") {
         sys.waitFrame();
     }
+    $desann.setKey("no_enemy_chase", "0");
+    $desann.setKey("no_ranged_fire", "1");
+    $desann.setKey("walking", "-1");
+    $desann.setKey("taunting", "-1");
+    $luke.becomePassive(0);
     sys.setSpawnArg("origin", "826 -1218 -31.75");
     sys.setSpawnArg("name", "alternate");
     entity other = sys.spawn("luke");
     other.becomePassive(1);
+    while (other.getIntKey("firstThinkTime") > 0) {
+        sys.waitFrame();
+    }
     $desann.setKey("enemyCheckDebounceTime", "0");
     while ($desann.getIntKey("saberSettledTime") <= 0) {
         sys.waitFrame();
@@ -87,7 +95,13 @@ void obstructSettledHilt() {
     $hilt_panel.setOrigin($desann.getVectorKey("npc_saber_position"));
     $desann.setKey("enemyCheckDebounceTime", "0");
     sys.println("HILT_OBSTRUCTED");
-    sys.wait(5.5);
+    sys.wait(0.35);
+    float hit;
+    for (hit = 0; hit < 4; hit++) {
+        sys.radiusDamage($desann.getOrigin() + '0 0 20', other, other, other, "damage_saber_1", 0.5);
+        sys.wait(0.3);
+    }
+    sys.wait(4);
     $hilt_panel.remove();
 }
 """)
@@ -1154,7 +1168,7 @@ def report_attack_playback(trace):
     throw_channels = {}
     throw_guard_binds = {}
     throw_deadlines = {}
-    throw_dodge_requests = {}
+    dodge_requests = {}
     lateral_samples = 0
     butterflies = {}
     butterfly_samples = 0
@@ -1314,6 +1328,12 @@ def report_attack_playback(trace):
                 if int(start) < leg_evasions[actor][1] and event not in ("blade_contact", "saber_lock"):
                     raise RuntimeError(f"{actor} started {clip} during a leg-only evasion")
                 del leg_evasions[actor]
+        resist = re.match(r"JEDI_THROW_RESIST t=(\d+) actor=(\w+) caster=(\w+) pull=[01] both=0 ", line)
+        if resist:
+            stamp, actor, caster = resist.groups()
+            if actor in leg_evasions and resisted_throws.get((actor, stamp)) == caster:
+                began, until, _, legs, _ = leg_evasions[actor]
+                leg_evasions[actor] = (began, until, "BOTH_RESISTPUSH", legs, 1)
         if pose and pose[2] in leg_evasions:
             began, until, torso, legs, move = leg_evasions[pose[2]]
             if began <= int(pose[1]) < until:
@@ -1332,15 +1352,17 @@ def report_attack_playback(trace):
                 raise RuntimeError(f"Wrong Force throw weapon deadline: {line}")
             throw_deadlines[actor] = int(until)
         dodge = re.fullmatch(r"DUEL_REQUEST t=(\d+) actor=(\w+) phase=3 move=0 event=0 clip=(BOTH_DODGE_\w+)", line)
-        if dodge and int(dodge[1]) < throw_deadlines.get(dodge[2], 0):
-            throw_dodge_requests[dodge[2], dodge[1]] = dodge[3]
+        if dodge:
+            dodge_requests[dodge[2], dodge[1]] = dodge[3]
         dodge_pose = re.match(r"SABER_POSE t=(\d+) actor=(\w+) move=1 torso=(BOTH_DODGE_\w+) frame=\d+ "
                               r"start=(\d+) end=(\d+) legs=(\w+) ", line)
         if dodge_pose:
             stamp, actor, torso, start, end, legs = dodge_pose.groups()
-            if throw_dodge_requests.pop((actor, stamp), None) == torso and start == stamp and legs == torso:
+            if dodge_requests.pop((actor, stamp), None) == torso and start == stamp and legs == torso:
                 # Jedi_SaberBlockGo replaces weaponTime with the accepted full-body dodge's torso timer.
-                throw_deadlines[actor] = int(end)
+                if int(stamp) < throw_deadlines.get(actor, 0):
+                    throw_deadlines[actor] = int(end)
+                previous_bind[actor] = (torso, int(start), int(end))
         recovery = re.match(r"DUEL_RECOVERY_END t=(\d+) actor=(\w+) move=1 ", line)
         if recovery and recovery[2] in throw_deadlines:
             if int(recovery[1]) < throw_deadlines.pop(recovery[2]):
@@ -2018,7 +2040,7 @@ def main():
             if args.chase_voice:
                 native[-1] += " no_enemy_chase 1"
                 native.append('script "$luke.becomePassive(1);"')
-            if reload_hilt:
+            if args.hilt_recovery:
                 # Hold a ranged encounter until a real throw connects, independent of
                 # which competing power Desann considers on his first decision tick.
                 native[-1] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
@@ -2360,6 +2382,11 @@ void sampleFallingHilt() {
 void presentAlternateTarget() {
     while ($desann.getKey("npc_saber_position") == "") { sys.waitFrame(); }
     sys.waitFrame();
+    $desann.setKey("no_enemy_chase", "0");
+    $desann.setKey("no_ranged_fire", "1");
+    $desann.setKey("walking", "-1");
+    $desann.setKey("taunting", "-1");
+    $luke.becomePassive(0);
     sys.setSpawnArg("origin", "826 -1218 -31.75");
     sys.setSpawnArg("name", "alternate");
     entity other = sys.spawn("luke");
@@ -2801,6 +2828,22 @@ void presentAlternateTarget() {
                     for t in re.findall(r"^DUEL_(?:RECHECK|FOOTWORK|HUNT) t=(\d+) actor=desann ", grounded, re.M):
                         if t in goals:
                             raise RuntimeError(f"Desann also searched or pursued his enemy on hilt decision {t}")
+                    coasts = re.findall(r"^JEDI_PAIN_COAST t=(\d+) actor=desann cmd=\d+ origin=([^\n]+?) "
+                                        r"input=([^\n]+?) speed=([\d.]+) coast=([\d.]+) dt=([\d.]+)$", grounded, re.M)
+                    stationary = []
+                    moving = False
+                    for tick, origin, route_delta, speed, coast, dt in coasts:
+                        speed, coast, dt = float(speed), float(coast), float(dt)
+                        expected = max(0, speed - max(100, speed) * 6 * dt) if speed >= 1 else 0
+                        if abs(coast - expected) > 0.003:
+                            raise RuntimeError(f"Desann accelerated during pain at {tick}: {speed} -> {coast}")
+                        moving |= speed > 1 and coast > 0
+                        if coast == 0 and math.hypot(*map(float, route_delta.split()[:2])) > 0.1:
+                            stationary.append((int(tick), tuple(map(float, origin.split()[:2]))))
+                    if not moving or not any(0 < t2-t1 <= 16 and math.dist(p1, p2) < 0.01
+                                             for (t1, p1), (t2, p2) in zip(stationary, stationary[1:])):
+                        raise RuntimeError("Desann did not coast to a physical stop with the route still active")
+                    print(f"Grounded pain motion: {len(coasts)} samples, {len(stationary)} stopped with pending movement")
                     print(f"Obstructed hilt received {len(goals)} decisions; {len(in_pain)} decisions during pain")
                 print(f"Disarmed at {drop[1]}, settled at {settle[1]}, {end[1]} at {end[2]} ms")
             if args.wrist_wall:
