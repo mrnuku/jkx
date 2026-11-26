@@ -26,6 +26,7 @@ def main():
     ambush.add_argument("--patrol-return", action="store_true", help="acquire a player from the returning saber trajectory")
     ambush.add_argument("--patrol-npc-return", action="store_true", help="acquire Desann from his returning saber")
     ambush.add_argument("--sentry-untargetable-owner", action="store_true", help="keep the deployed sentry owner untargetable after knockdown")
+    ambush.add_argument("--sentry-fire", action="store_true", help="observe a deployed sentry firing at a Jedi without assigning either enemy")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
     ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
     ambush.add_argument("--shadowtroopers", action="store_true")
@@ -119,6 +120,10 @@ def main():
     if args.patrol_npc_return:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "ai_debugActions *",
                     "testMission call watchNpcReturn", "waitMsec 3000"]
+    if args.sentry_fire:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "notarget",
+                    "give all", "testMission call setupPatrol", "waitMsec 300", "testMission call placeRangedActors",
+                    "waitMsec 300", "ai_debugActions patroller", "use_sentry", "waitMsec 12000"]
     if args.portable_sentry or args.sentry_untargetable_owner:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "notarget",
                     "give all", "testMission call setupPatrol", "waitMsec 300", "testMission call placeRangedActors",
@@ -947,6 +952,20 @@ void killShadow() {
         if states != ["1", "1", "0", "1"] or not requests or any(int(request) for request in requests):
             raise RuntimeError(f"Wrong dry/submerged/dry blade or submerged requests: {states}, {requests}")
         print(args.submerged_saber, "blade:", states, "submerged decisions:", len(requests))
+        return
+    if args.sentry_fire:
+        shot = re.search(r"^PAS_FIRE t=(\d+) target=patroller ammo=149 ", log, re.M)
+        push = re.search(r"^JEDI_SENTRY_PUSH t=(\d+) actor=patroller target=(\w+) ", log, re.M)
+        empty = re.search(r"^JEDI_SENTRY_EMPTY t=(\d+) actor=patroller next=none$", log, re.M)
+        if not shot or not push or not empty or not int(shot[1]) < int(push[1]) < int(empty[1]):
+            raise RuntimeError(f"Missing natural shot, acquisition or knockdown: {shot}, {push}, {empty}")
+        states = [(int(t), target, int(hp)) for t, target, hp in re.findall(
+            r"^DUEL_STATE t=(\d+) actor=patroller target=(\w+) .* hp=(\d+)$", log, re.M)]
+        prior = [hp for t, target, hp in states if t < int(shot[1]) and target == "none"]
+        damaged = [(t, hp) for t, target, hp in states if int(shot[1]) < t < int(push[1]) and target == push[2]]
+        if not prior or not damaged or min(hp for _, hp in damaged) >= prior[-1]:
+            raise RuntimeError(f"Missing damage and acquisition before knockdown: {states}")
+        print(shot[0], "health before", prior[-1], "engaged", damaged, push[0], empty[0])
         return
     if args.portable_sentry or args.sentry_untargetable_owner:
         deploy = re.search(r"^PAS_DEPLOY count=4 name=(\w+)$", log, re.M)

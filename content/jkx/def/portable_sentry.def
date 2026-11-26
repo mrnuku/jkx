@@ -8,5 +8,25 @@ model psgun {
 entityDef PAS {
 	"spawnclass" "jkxPortableSentry"
 	"model" "psgun"
+	"turret_muzzle_joint" "Bone_barrel"
+	"turret_muzzle_offset" "14.943595 3.74408159 0.005573505"
+	"turret_muzzle_forward" "0.999998526 -0.001673474 -0.000384776"
+	"def_projectile" "pas_projectile"
+	"snd_startup" "ceiling_turret_startup"
+	"snd_ping" "ceiling_turret_ping"
 	"snd_shutdown" "ceiling_turret_shutdown"
+}
+
+entityDef pas_projectile {
+	"inherit" "ceiling_turret_projectile"
+	"velocity" "900 0 0"
+	"mins" "-1 -1 -1"
+	"maxs" "1 1 1"
+	"fuse" "10"
+	"def_damage" "pas_damage"
+}
+
+entityDef pas_damage {
+	"inherit" "ceiling_turret_damage"
+	"damage" "2"
 }
