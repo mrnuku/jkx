@@ -12780,3 +12780,4 @@ state and older implementation boundaries do not override the current roadmap.
   other. Tap attack to push during a lock. Start a fresh JKX save.
 
 - On Kejim Post, Imperial troopers can share enemy sightings and move to assigned combat positions under a ranking officer. Start a fresh JKX game for the updated squad save format.
+- Jan can step off the descending Kejim Post lift after riding it outside the player's view.
