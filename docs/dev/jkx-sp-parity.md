@@ -2872,3 +2872,30 @@ For non-actor distance the fixture now reads the ignition decision before moving
 The 55-definition inventory above distinguishes shared policies and direct observations from source-only rules. The Shadowtrooper's force-crystal item drop belongs to the external death/item path and remains outstanding.
 
 The same staged module passed patrol watch, assigned and danger-triggered ambush, wounded cloak reload, follower enemy selection and scripted interruption of gloating. The native combat policy and saber sweep fixtures passed.
+
+### Outcast NPC roster and ranged Imperial behavior ownership
+
+Source inventory, not a gameplay qualification. The installed SP assets0.pk3 ext_data/npcs.cfg has 78 named blocks across 42 class values, including test and cinematic definitions. This counts definitions rather than campaign appearances, spawn commands or independent brains. NPC_RunBehavior in references/OpenJK/codeJK2/game/NPC.cpp dispatches using current weapon, team, class, script flags and behavior state.
+
+| Retail roster grouping | Named definitions |
+| --- | --- |
+| Player, story and cinematic | munro, Kyle, test, Lando, Reelo, Jan, Galak, MonMothma, Bartender, MorganKatarn |
+| Imperial personnel | Imperial, ImpOfficer, ImpCommander, ImpWorker, ImpWorker2, ImpWorker3 |
+| Troopers | StormTrooper, StormTrooper2, STOfficer, StormPilot, STOfficerAlt, STCommander, RocketTrooper, SwampTrooper, SwampTrooper2 |
+| Rebels, prisoners, Bespin and civilian NPCs | Rebel, Rebel2, Prisoner, Prisoner2, BespinCop, BespinCop2, Ugnaught, Ugnaught2 |
+| Other armed humanoids | Gran, Gran2, GranShooter, GranBoxer, Rodian, Rodian2, Weequay, Weequay2, Weequay3, Weequay4, Trandoshan |
+| Saber roster | Tavion, Desann, Luke, Jedi, Jedi2, JediF, JediTrainer, RebornAcrobat, Reborn, RebornForceUser, RebornFencer, RebornBoss, ShadowTrooper, ShadowTrooper2 |
+| Droids, walkers and mech | protocol, protocol_imp, r2d2, r2d2_imp, r5d2, r5d2_imp, gonk, mouse, seeker, remote, sentry, interrogator, probe, mark1, mark2, atst, Galak_Mech |
+| Creatures | Howler, Minemonster, Glider |
+
+The non-Jedi retail AI files comprise Default, Stormtrooper, Sniper, Grenadier, Droid, ImperialProbe, Remote, Sentry, Seeker, Interrogator, Mark1, Mark2, Atst, GalakMech, MineMonster and Howler. AI_Utils is shared. Glider has a definition but no dedicated branch in NPC_RunBehavior. Neutral protocol droids and Ugnaughts use Default; other neutrals take Droid. Seeker has its own branch on the allied/default team path. Cinematic, emplaced gun, forced march and charm can change dispatch. A roster entry alone does not establish which branch a placed actor takes.
+
+The staged project has individual implementations for mouse, Gonk, Imperial probe, interrogator and sentry. Their existence does not establish all retail branches or the behavior of the other droids. No equivalent dedicated JKX behavior port was identified here for Remote, Seeker, Mark1, Mark2, AT-ST, Galak's mech, MineMonster, Howler, Sniper or Grenadier. For later humanoids, model availability, map spawning and tactical parity need separate accounting.
+
+Both ordinary armed troopers and Imperial officers fall through to the retail Stormtrooper behavior set. Disruptor alt-fire and thermal/melee select Sniper and Grenadier first. Unarmed flight and surrender have separate conditions. The ordinary ranged family has sleep, patrol, suspicion/investigation, attack, fire-state checks, and a group commander that assigns movement and combat-point roles. CLASS_IMPERIAL has a specific condition when the actor is the group's commander. A stormtrooper officer is a distinct uniform/class family from an Imperial officer. NPC_spawn.cpp selects ImpOfficer/ImpCommander with bits 1/2; the stormtrooper spawner selects STOfficer/STCommander/STOfficerAlt/RocketTrooper with bits 1/2/4/8 in reverse priority, otherwise randomly selecting one of two ordinary troopers.
+
+JKX generates stormtrooper, default_imperial and base_security_officer as idAI with humanoid_death, aas32 and separate torso ranged actions. Generated base settings are 30 HP/E-11/rate 0.8, 20 HP/Bryar/rate 0.4, and 40 HP/E-11/rate 0.8 respectively. post_booth_officer inherits base_security_officer and supplies a key drop. These are declaration defaults; maps, scripts and difficulty can affect encounters. Source model animation, equipment, voice, script targets and drops are independent of tactical decision ownership. Some converter routes still select specific Kejim actors by source entity index in Q3Convert.cpp.
+
+SDK idAI::State_CombatRanged handles engagement. Authored cover or script-enemy orders can enter UpdateCombatPoint; the native path can reserve markers, reject an occupied point, and reject dangerous approaches to a saber. RangedChaseEnabled consults the JK2 world title and no_enemy_chase. These pieces give a single soldier meaningful cover, pursuit and firing behavior. They do not establish the retail ST_Commander group orders, covering fire and flank coordination, graded investigation, surrender or equipment-specific dispatch. An idAI performing a similar visible action is not evidence for the retail decision that selects it.
+
+Retail reference values: StormTrooper has 30 HP and crewman rank; STOfficer and STCommander each have 60 HP and ensign rank. Imperial, ImpOfficer and ImpCommander have 20/40/80 HP and lt/ltcomm/commander ranks, with reactions, aim, aggression and evasion each at 2/3/4 respectively. Inspect the effective placed spawnargs before equating these values with a JKX officer. The converter's attack accuracy key and the retail aim rating are different fields.
