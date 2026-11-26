@@ -60,6 +60,11 @@ struct IdleDraws {
 
 static bool CheckSquadPointChoices( ) {
 	using namespace jk2;
+	if ( AllowsSquadWeapon( weapon_t::WP_SABER ) || AllowsSquadWeapon( weapon_t::WP_THERMAL ) ||
+		 AllowsSquadWeapon( weapon_t::WP_DISRUPTOR ) || !AllowsSquadWeapon( weapon_t::WP_BLASTER ) ||
+		 !AllowsSquadWeapon( weapon_t::WP_BRYAR_PISTOL ) || !AllowsSquadWeapon( weapon_t::WP_NONE ) ) {
+		return false;
+	}
 	if ( SquadEnemyContact( 10100, 100 ) != enemyContact_t::ENGAGED ||
 		 SquadEnemyContact( 10101, 100 ) != enemyContact_t::SCOUT ||
 		 SquadEnemyContact( 180100, 100 ) != enemyContact_t::SCOUT ||
