@@ -276,6 +276,28 @@ static bool CheckWeaponNumbers( ) {
 	return true;
 }
 
+static bool CheckPainChance( ) {
+	using jk2::painSource_t;
+	// Half health lost and one eighth of maximum health in the hit give 0.5 before skill scaling.
+	for ( int skill = 0; skill < 3; ++skill ) {
+		const float expected[] = { 0.5f, 0.25f, 0.05f };
+		if ( jk2::JediPainChance( painSource_t::ORDINARY, false, false, false, false, 0, skill, 80, 160, 20 ) !=
+			 expected[ skill ] ) {
+			return false;
+		}
+	}
+	return jk2::JediPainChance( painSource_t::ORDINARY, false, false, false, true, 0, 2, 150, 160, 1 ) == 1.0f &&
+		   jk2::JediPainChance( painSource_t::ORDINARY, false, false, false, false, 0, 2, 79, 160, 81 ) == 1.0f &&
+		   jk2::JediPainChance( painSource_t::ORDINARY, false, false, false, false, 0, 2, 80, 160, 80 ) == 0.125f &&
+		   jk2::JediPainChance( painSource_t::MELEE, false, false, false, false, 0, 0, 80, 160, 4 ) == 0.0f &&
+		   jk2::JediPainChance( painSource_t::MELEE, false, false, false, false, jk2::RANK_CAPTAIN, 2, 80, 160, 4 ) ==
+			   1.0f &&
+		   jk2::JediPainChance( painSource_t::MELEE, true, false, true, false, 0, 2, 80, 160, 0 ) == 0.5f &&
+		   jk2::JediPainChance( painSource_t::ELECTROCUTION, false, false, false, false, 0, 2, 159, 160, 1 ) == 1.0f &&
+		   jk2::JediPainChance( painSource_t::CRUSH, false, false, true, false, 0, 2, 159, 160, 1 ) == 0.5f &&
+		   jk2::JediPainChance( painSource_t::ORDINARY, false, true, true, false, 0, 2, 159, 160, 1 ) == 1.1f;
+}
+
 static bool CheckParryDelays( ) {
 	if ( jk2::StrongAttackMomentum( jkx::LS_S_T2B, 3, true, 1000, 250 ) ||
 		 !jk2::StrongAttackMomentum( jkx::LS_S_T2B, 3, true, 1000, 249 ) ||
@@ -805,13 +827,13 @@ int main( ) {
 		jk2::JediAttackRequest( false, false, false, true, true, false ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, true ) == jediAttack_t::HOLD &&
 		jk2::JediAttackRequest( false, false, false, true, false, false ) == jediAttack_t::CUT;
-	const bool weaponsPassed = CheckWeaponNumbers( ) && CheckRoamAggression( ) && CheckPursuitSpeech( ) &&
-							   CheckBattleTaunts( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) &&
-							   CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
-							   CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) &&
-							   CheckLateralCommands( ) && CheckLateralFlips( ) && CheckButterfly( ) &&
-							   CheckChannelStart( ) && CheckJumpGuard( ) && CheckWalkButton( ) && CheckGripTicks( ) &&
-							   CheckJumpClips( ) && CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( );
+	const bool weaponsPassed =
+		CheckWeaponNumbers( ) && CheckRoamAggression( ) && CheckPursuitSpeech( ) && CheckBattleTaunts( ) &&
+		CheckIdleDecisions( ) && CheckFailedStrafe( ) && CheckPainChance( ) && CheckParryDelays( ) &&
+		CheckDuckDecisions( ) && CheckLowEvasion( ) && CheckSpeedResponse( ) && CheckRangedForce( ) &&
+		CheckFlipTargets( ) && CheckLateralCommands( ) && CheckLateralFlips( ) && CheckButterfly( ) &&
+		CheckChannelStart( ) && CheckJumpGuard( ) && CheckWalkButton( ) && CheckGripTicks( ) && CheckJumpClips( ) &&
+		CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
