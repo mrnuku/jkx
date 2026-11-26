@@ -4692,12 +4692,27 @@ void jkxJedi::BattleTaunt( const idEntity &opponent ) {
 	}
 }
 
+void jkxJedi::PlayBladeSwitchSound( bool active, s_channelType channel ) {
+	const char *cue;
+	if ( team == TEAM_MARINE ) {
+		cue = active ? spawnArgs.GetString( "snd_saber_on" ) : "saber_off";
+	} else {
+		cue = active ? "sound/jk2/enemy_saber_on.wav" : "sound/jk2/enemy_saber_off.wav";
+	}
+	int length = 0;
+	StartSoundShader( declManager->FindSound( cue ), channel, 0, false, &length );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_BLADE_SOUND t=%d actor=%s active=%d cue=%s duration=%d\n", gameLocal.time, GetName( ),
+						  int( active ), cue, length );
+	}
+}
+
 void jkxJedi::IgniteBlade( const idEntity *enemy, bool finishingGesture ) {
 	if ( heldSaberInWater || spawnArgs.GetBool( "saber_active" ) ) {
 		return;
 	}
 	spawnArgs.SetBool( "saber_active", true );
-	StartSound( "snd_saber_on", SND_CHANNEL_WEAPON, 0, false, NULL );
+	PlayBladeSwitchSound( true, SND_CHANNEL_ANY );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_IGNITE t=%d actor=%s reach=%.1f gesture=%d\n", gameLocal.time, GetName( ),
 						  enemy ? EnemyDistance( *enemy ) : 0.0f, int( finishingGesture ) );
@@ -4717,11 +4732,7 @@ void jkxJedi::CombatIdle( idEntity &opponent ) {
 	if ( choice != jk2::jediIdle_t::VOICE ) {
 		spawnArgs.SetBool( "saber_active", false );
 		spawnArgs.SetInt( "aggression", 3 );
-		const idDict *weapon = gameLocal.FindEntityDefDict( "weapon_saber", false );
-		if ( weapon ) {
-			StartSoundShader( declManager->FindSound( weapon->GetString( "snd_off" ) ), SND_CHANNEL_WEAPON, 0, false,
-							  NULL );
-		}
+		PlayBladeSwitchSound( false, SND_CHANNEL_ANY );
 	}
 	if ( choice == jk2::jediIdle_t::LOWER_AND_GESTURE ) {
 		spawnArgs.SetInt( "taunting", now + 5500 );
@@ -5339,11 +5350,7 @@ void jkxJedi::Think( ) {
 		if ( gloating && !SaberInFlight( ) ) {
 			VictorySpeech( );
 		}
-		const idDict *weapon = gameLocal.FindEntityDefDict( "weapon_saber", false );
-		if ( weapon ) {
-			StartSoundShader( declManager->FindSound( weapon->GetString( "snd_off" ) ), SND_CHANNEL_WEAPON, 0, false,
-							  NULL );
-		}
+		PlayBladeSwitchSound( false, SND_CHANNEL_WEAPON );
 	}
 	spawnArgs.SetBool( "saber_active", bladeActive );
 	if ( bladeActive != spawnArgs.GetBool( "bladeExtending" ) ) {
