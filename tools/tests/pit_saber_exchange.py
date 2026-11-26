@@ -2753,8 +2753,19 @@ void presentAlternateTarget() {
                     raise RuntimeError("Obstructed hilt missed its five-second settlement deadline")
                 elif not re.search(r"^DUEL_RECHECK t=\d+ actor=desann previous=luke selected=alternate ", flight[:settle.start()], re.M):
                     raise RuntimeError("Desann did not switch to the closer opponent while the hilt fell")
-                elif re.search(r"^DUEL_RECHECK t=\d+ actor=desann ", flight[settle.end():], re.M):
-                    raise RuntimeError("Desann searched while requesting the obstructed hilt")
+                else:
+                    grounded = flight[settle.end():]
+                    pain = [(int(t), int(end)) for t, end in re.findall(
+                        r"^JEDI_PAIN_POSE t=(\d+) actor=desann .*?until=(\d+)", flight, re.M)]
+                    goals = set(re.findall(r"^JEDI_HILT_GOAL t=(\d+) actor=desann ", grounded, re.M))
+                    decisions = set(re.findall(r"^DUEL_DECIDE t=(\d+) actor=desann ", grounded, re.M))
+                    in_pain = {t for t in decisions if any(start <= int(t) < end for start, end in pain)}
+                    if not goals or decisions - in_pain != goals:
+                        raise RuntimeError(f"Wrong hilt pursuit decisions: missing={decisions-in_pain-goals}, extra={goals-(decisions-in_pain)}")
+                    for t in re.findall(r"^DUEL_(?:RECHECK|FOOTWORK|HUNT) t=(\d+) actor=desann ", grounded, re.M):
+                        if t in goals:
+                            raise RuntimeError(f"Desann also searched or pursued his enemy on hilt decision {t}")
+                    print(f"Obstructed hilt received {len(goals)} decisions; {len(in_pain)} decisions during pain")
                 print(f"Disarmed at {drop[1]}, settled at {settle[1]}, {end[1]} at {end[2]} ms")
             if args.wrist_wall:
                 marked = re.search(r"^WRIST_BLOCK (\w+)$", native_trace, re.M)
