@@ -135,6 +135,20 @@ static bool CheckLockFinishers( ) {
 }
 
 int main( ) {
+	const jkx::saberMoveName_t expectedDeflections[][ 3 ] = { { jkx::LS_D1_BL, jkx::LS_D1__L, jkx::LS_D1_TL },
+															  { jkx::LS_D1_B_, jkx::LS_D1_T_, jkx::LS_D1_T_ },
+															  { jkx::LS_D1_BR, jkx::LS_D1__R, jkx::LS_D1_TR } };
+	for ( int right = -1; right <= 1; ++right ) {
+		for ( int up = -1; up <= 1; ++up ) {
+			if ( jkx::DeflectionMove( right * 0.5f, up * 0.5f ) != expectedDeflections[ right + 1 ][ up + 1 ] ) {
+				return 40;
+			}
+		}
+	}
+	if ( jkx::DeflectionMove( 0.25f, -0.25f ) != jkx::LS_D1_TR ||
+		 jkx::DeflectionMove( -0.25f, 0.25f ) != jkx::LS_D1_TL ) {
+		return 40;
+	}
 	bool follow = false;
 	int	 calls	= 0;
 	for ( int first = 0; first < 2; ++first ) {
