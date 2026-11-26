@@ -928,7 +928,13 @@ bool jkxNPC::DirectNavGoalDestination( const idEntity &goal, idVec3 &destination
 }
 
 static bool IsNavPlatform( const idEntity *entity ) {
-	return entity != NULL && entity->IsType( idMover::Type ) && entity->spawnArgs.GetBool( "scripted_mover" );
+	if ( !entity ) {
+		return false;
+	}
+	if ( VerticalLift( entity ) ) {
+		return true;
+	}
+	return entity->IsType( idMover::Type ) && entity->spawnArgs.GetBool( "scripted_mover" );
 }
 
 void jkxNPC::Event_StartNavGoal( const char *goalName ) {
@@ -961,7 +967,24 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 	// The platform itself is dynamic and has no baked AAS. Keep the
 	// task pending until a safe step onto the static landing is available.
 	idEntity *ground = physicsObj.GetGroundEntity( );
+	if ( DebugActions( ) ) {
+		idVec3 destination;
+		gameLocal.Printf( "NPC_NAV_START t=%d actor=%s goal=%s start=(%s) ground=%s direct=%d\n", gameLocal.time,
+						  GetName( ), goalName, physicsObj.GetOrigin( ).ToString( ),
+						  ground ? ground->GetName( ) : "none", int( DirectNavGoalDestination( *goal, destination ) ) );
+	}
 	if ( IsNavPlatform( ground ) ) {
+		idVec3 landing;
+		if ( DirectNavGoalDestination( *goal, landing ) && ScriptedBegin( true ) ) {
+			if ( StartMove( MOVE_TO_POSITION_DIRECT, landing, 0, goal, NULL, 1.0f ) ) {
+				spawnArgs.SetBool( "navgoal_combat", true );
+				SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+				SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+				SetState( "State_ScriptedMove" );
+				idThread::ReturnInt( 0 );
+				return;
+			}
+		}
 		StopMove( MOVE_STATUS_DONE );
 		spawnArgs.SetInt( "navgoal_riding_goal", gameLocal.GetSpawnId( goal ) );
 		spawnArgs.SetInt( "navgoal_platform", gameLocal.GetSpawnId( ground ) );

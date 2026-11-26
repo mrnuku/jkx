@@ -75,6 +75,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--weapons", action="store_true", help="exercise player and NPC weapon paths")
+    parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
     parser.add_argument("--officer", action="store_true", help="trace the first grey officer during the shuttle encounter")
     parser.add_argument("--squad-save", action="store_true", help="reload a shuttle guard's active cover order")
@@ -205,6 +206,17 @@ def main() -> None:
                 f"""script 'sys.println("FLEE_STATE " + ${actor}.getFloatKey("squadState"))'""",
                 "echo DISARM_END",
             ])
+    if args.lift:
+        label = "kejim-booth-lift"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "devmap jk2/kejim_post", "waitMsec 5000", "god", "notarget",
+            # Isolate the ride. The player steps on the lift; its endpoint fires the authored leave_lift order.
+            """script '$q3_jan_347.setOrigin($q3_navgoal_331.getOrigin())'""",
+            "waitMsec 700", "developer 1", "ai_debugActions q3_jan_347", "setviewpos 560 -498 83 0",
+            "waitMsec 350", "openq4_testInput 1450 forward 127", "waitMsec 20200",
+            """script 'sys.println("LANDING_REACHED " + $q3_jan_347.jkxNavGoalStatus("leave_lift"))'""",
+        ]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
@@ -213,6 +225,13 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy else 180, visible=True)
+    if args.lift:
+        if not re.search(r"NPC_NAV_START .*goal=leave_lift .*ground=q3_door_384", log):
+            raise RuntimeError("Jan did not receive the landing order on the lift")
+        if "LANDING_REACHED 1" not in log or "JKX_NAVGOAL_UNREACHED q3_jan_347: 'leave_lift'" in log:
+            raise RuntimeError("Jan did not reach the authored landing")
+        print("Jan reached leave_lift and remained there after the platform started its return.")
+        return
     if args.pain:
         firing = log.partition("\nPLAYER_FIRE")[2]
         hits = re.findall(rf"ST_PAIN t=(\d+) actor={actor} damage=([1-9]\d*) stand=(\d+)", firing)
