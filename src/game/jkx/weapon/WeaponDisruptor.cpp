@@ -2,10 +2,10 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponDisruptor.h"
-#include "WeaponE11.h"
+#include "Weapon.h"
 
 
-CLASS_DECLARATION( jkxWeaponE11, jkxWeaponDisruptor )
+CLASS_DECLARATION( jkxWeapon, jkxWeaponDisruptor )
 END_CLASS
 
 void jkxWeaponDisruptor::Save( idSaveGame *savefile ) const {
@@ -17,7 +17,7 @@ void jkxWeaponDisruptor::Restore( idRestoreGame *savefile ) {
 	chargeStart = idMath::ClampInt( -1, gameLocal.time, chargeStart );
 }
 
-jkxWeaponE11::fireProfile_t jkxWeaponDisruptor::FireProfile( bool alternate ) const {
+jkxWeapon::fireProfile_t jkxWeaponDisruptor::FireProfile( bool alternate ) const {
 	return jkxWeaponFire::Profile( jk2::weapon_t::WP_DISRUPTOR, alternate );
 }
 

@@ -2,13 +2,13 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponRocket.h"
-#include "WeaponE11.h"
+#include "Weapon.h"
 
 
-CLASS_DECLARATION( jkxWeaponE11, jkxWeaponRocket )
+CLASS_DECLARATION( jkxWeapon, jkxWeaponRocket )
 END_CLASS
 
-jkxWeaponE11::fireProfile_t jkxWeaponRocket::FireProfile( bool alternate ) const {
+jkxWeapon::fireProfile_t jkxWeaponRocket::FireProfile( bool alternate ) const {
 	return jkxWeaponFire::Profile( jk2::weapon_t::WP_ROCKET_LAUNCHER, alternate );
 }
 
@@ -76,11 +76,11 @@ void jkxWeaponRocket::Think( ) {
 	if ( gameLocal.isNewFrame ) {
 		UpdateLock( );
 	}
-	jkxWeaponE11::Think( );
+	jkxWeapon::Think( );
 }
 
 void jkxWeaponRocket::OnLaunchProjectile( idProjectile *projectile ) {
-	jkxWeaponE11::OnLaunchProjectile( projectile );
+	jkxWeapon::OnLaunchProjectile( projectile );
 	if ( projectile == NULL ) {
 		return;
 	}

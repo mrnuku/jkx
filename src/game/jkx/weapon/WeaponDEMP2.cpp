@@ -2,10 +2,10 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponDEMP2.h"
-#include "WeaponE11.h"
+#include "Weapon.h"
 
 
-CLASS_DECLARATION( jkxWeaponE11, jkxWeaponDEMP2 )
+CLASS_DECLARATION( jkxWeapon, jkxWeaponDEMP2 )
 END_CLASS
 
 void jkxWeaponDEMP2::Save( idSaveGame *savefile ) const {
@@ -17,7 +17,7 @@ void jkxWeaponDEMP2::Restore( idRestoreGame *savefile ) {
 	chargeStart = idMath::ClampInt( -1, gameLocal.time, chargeStart );
 }
 
-jkxWeaponE11::fireProfile_t jkxWeaponDEMP2::FireProfile( bool alternate ) const {
+jkxWeapon::fireProfile_t jkxWeaponDEMP2::FireProfile( bool alternate ) const {
 	return jkxWeaponFire::Profile( jk2::weapon_t::WP_DEMP2, alternate );
 }
 
@@ -42,7 +42,7 @@ void jkxWeaponDEMP2::ProcessTrigger( bool alternate ) {
 		}
 		return;
 	}
-	jkxWeaponE11::ProcessTrigger( false );
+	jkxWeapon::ProcessTrigger( false );
 }
 
 void jkxWeaponDEMP2::CancelTrigger( ) {
@@ -53,7 +53,7 @@ void jkxWeaponDEMP2::CancelTrigger( ) {
 }
 
 void jkxWeaponDEMP2::OnLaunchProjectile( idProjectile *projectile ) {
-	jkxWeaponE11::OnLaunchProjectile( projectile );
+	jkxWeapon::OnLaunchProjectile( projectile );
 	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_DEMP2_SHOT %d %d %d %.2f\n", gameLocal.time, firingCharge, TotalAmmoCount( ),
 						  projectile->GetPhysics( )->GetLinearVelocity( ).Length( ) );
