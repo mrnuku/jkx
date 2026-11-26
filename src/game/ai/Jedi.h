@@ -221,6 +221,7 @@ private:
 	void RequestEvasionPush( idActor &opponent );
 	bool JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase = true,
 							const idEntity *landingTarget = NULL );
+	bool ClearWalkToEnemy( const idEntity &target, const idVec3 &dest );
 	bool FaceChaseGoal( const idEntity &opponent );
 	void FollowLeaderJump( idActor &guide );
 	bool TryJumpChase( const idVec3 &goal, idEntity *goalEntity );

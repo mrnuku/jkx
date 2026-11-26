@@ -1016,6 +1016,26 @@ def report_attack_playback(trace):
     started_powers = {(actor, tick, clip): power for tick, actor, power in re.findall(
         r"^DUEL_FORCE t=(\d+) actor=(\S+) rule=(?:combat_distance|gripped_enemy) request=(\S+) started=1 ", trace, re.M)
         for clip in power_clips.get(power, ())}
+    force_casts = {(tick, actor, power) for tick, actor, power in re.findall(
+        r"^DUEL_FORCE_START t=(\d+) actor=(\w+) power=(force_(?:push|pull)_level) ", trace, re.M)}
+    resist_poses = {(tick, actor) for tick, actor, start in re.findall(
+        r"^SABER_POSE t=(\d+) actor=(\w+) move=\d+ torso=BOTH_RESISTPUSH frame=\d+ start=(\d+) ", trace, re.M)
+        if tick == start}
+    resisted_throws = {(actor, tick): caster for tick, actor, caster, pull in re.findall(
+        r"^JEDI_THROW_RESIST t=(\d+) actor=(\w+) caster=(\w+) pull=([01]) ", trace, re.M)
+        if (tick, actor) in resist_poses and (tick, caster, "force_pull_level" if pull == "1" else "force_push_level") in force_casts}
+    for tick, actor, clip in re.findall(r"^JEDI_THROW_POSE t=(\d+) actor=(\w+) clip=(BOTH_FORCE(?:PUSH|PULL)) ", trace, re.M):
+        power = "force_push_level" if clip == "BOTH_FORCEPUSH" else "force_pull_level"
+        if (tick, actor, power) in force_casts:
+            started_powers[actor, tick, clip] = power
+    aerial_poses = {(actor, tick, torso) for tick, actor, torso, start, legs in re.findall(
+        r"^SABER_POSE t=(\d+) actor=(\w+) move=\d+ torso=(BOTH_(?:ARIAL|CARTWHEEL)_(?:LEFT|RIGHT)) "
+        r"frame=\d+ start=(\d+) end=\d+ legs=(\w+) ", trace, re.M) if legs == torso and start == tick}
+    recoil_aerials = {(actor, tick, clip): move for tick, actor, move, clip, height in re.findall(
+        r"^JEDI_AERIAL t=(\d+) actor=(\w+) previousMove=(\d+) clip=(\w+) height=([-\d.]+)$", trace, re.M)
+        if float(height) <= -22 and (actor, tick, clip) in aerial_poses}
+    recoil_moves = {(actor, tick, clip): move for (actor, tick, move), clip in contact_binds.items()
+                    if clip.startswith("BOTH_B")}
     previous_bind = {}
     resist_starts = set()
     last_pose = {}
@@ -1319,6 +1339,10 @@ def report_attack_playback(trace):
             old_clip, end_time, contacted = pending_attack.pop(actor)
             if int(start) >= end_time:
                 completed_cuts += 1
+            elif clip == "BOTH_RESISTPUSH" and (actor, start) in resisted_throws:
+                interrupted_cuts += 1
+                print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, "
+                      f"event resisted_throw caster={resisted_throws[actor, start]}")
             elif (actor, start, clip) in started_powers:
                 interrupted_cuts += 1
                 power = started_powers[actor, start, clip]
@@ -1335,10 +1359,13 @@ def report_attack_playback(trace):
             else:
                 unclassified_cuts += 1
                 print(f"{actor} replaced an ordinary cut with {clip} {end_time - int(start)} ms early without a logged clash")
-        if int(start) < recoil_end.pop(actor, 0):
-            raise RuntimeError(f"{actor} began {clip} before its attack recoil ended")
+        recoil_deadline, recoil_move = recoil_end.pop(actor, (0, None))
+        if int(start) < recoil_deadline:
+            if not recoil_move or recoil_aerials.get((actor, start, clip)) != recoil_move:
+                raise RuntimeError(f"{actor} began {clip} before its attack recoil ended")
+            print(f"{actor} left recoil {recoil_move} for {clip} at {start}, due {recoil_deadline}, event low_blade_evasion")
         if re.fullmatch(r"BOTH_B[1-5]_[A-Z_]+", clip):
-            recoil_end[actor] = int(end)
+            recoil_end[actor] = (int(end), recoil_moves.get((actor, start, clip)))
         if re.fullmatch(r"BOTH_A[1-5]_[A-Z_]+", clip):
             pending_attack[actor] = (clip, int(end), None)
             observed_cut[actor] = clip
@@ -1464,6 +1491,7 @@ def main():
     parser.add_argument("--single-frame-recoil", action="store_true", help="measure a fast-style one-frame deflection from actual blade contact")
     parser.add_argument("--duck-landing", action="store_true", help="check the leg pose after landing with an active defensive crouch")
     parser.add_argument("--injured-chase", action="store_true", help="start Tavion at 29 health above Luke on the bridge")
+    parser.add_argument("--overlap-path", action="store_true", help="test initial overlap during a Pit pursuit")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
     parser.add_argument("--battle-limit", type=int, default=300, help="game seconds before reporting an unfinished fight")
@@ -1555,6 +1583,8 @@ def main():
         parser.error("--parry-fall requires --native-only --battle and --opponent reborn")
     if args.held_disarm and not (args.native_only and args.battle and args.opponent == "reborn"):
         parser.error("--held-disarm requires a native Reborn battle")
+    if args.overlap_path and not (args.native_only and args.battle and args.opponent == "tavion"):
+        parser.error("--overlap-path requires a native Luke-Tavion battle")
     if args.defender_leg_pose and (args.busy_guard or not (args.native_only and args.battle and args.opponent == "reborn")):
         parser.error("--defender-leg-pose requires a native Reborn battle with independent leg control")
     if args.busy_guard and not (args.native_only and args.battle and args.opponent == "reborn" and args.skill in (0, 2)):
@@ -1652,6 +1682,8 @@ def main():
             stem += "_exhaust"
     if args.wall_lane:
         stem += "_wall_lane"
+    if args.overlap_path:
+        stem += "_overlap"
     if args.walkway_edge:
         stem += "_edge"
     if args.separate_after_trade:
@@ -1780,6 +1812,8 @@ def main():
                 'script "vector spot = $tavion.getOrigin(); vector top = $tavion.getMaxs(); '
                 'vector bottom = $luke.getMins(); spot_z = spot_z + top_z - bottom_z + 1; '
                 '$luke.setOrigin(spot); $luke.setLinearVelocity(\'0 0 0\');"')
+        if args.overlap_path:
+            native.append("testMission call obstructPath")
         if args.separate_after_trade:
             # Keep the ordinary encounter untouched until both have lost health. The trace
             # verifier separately requires actual saber hits in both directions.
@@ -1955,6 +1989,22 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.overlap_path:
+        functions.append("""
+void obstructPath() {
+    sys.wait(0.8);
+    sys.setSpawnArg("name", "path_blocker");
+    sys.setSpawnArg("origin", $luke.getOrigin() + '0 0 35');
+    sys.setSpawnArg("mins", "-32 -32 -4");
+    sys.setSpawnArg("maxs", "32 32 4");
+    sys.setSpawnArg("solid", "1");
+    entity blocker = sys.spawn("func_static");
+    blocker.setContents(1);
+    sys.wait(0.4);
+    blocker.remove();
+    sys.println("PATH_BLOCKER_REMOVED");
+}
+""")
     if args.busy_guard or args.defender_leg_pose:
         channel = 2 if args.defender_leg_pose else 1
         # Allow the 1.5-second get-up to finish so the actors can re-engage.
@@ -2262,6 +2312,13 @@ void presentAlternateTarget() {
                          trace, re.M):
             raise RuntimeError("Luke's blade or attack startup pose failed to follow the close-range request")
         print(f"Luke broke his taunt and requested attack at {close[1]} ms, predicted reach {close[2]}")
+    if args.overlap_path:
+        trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        before, removed, after = trace.partition("PATH_BLOCKER_REMOVED")
+        if not removed or not re.search(r"^JEDI_DIRECT_PATH .* actor=luke result=startsolid hit=path_blocker$", before, re.M):
+            raise RuntimeError("Luke did not reject the direct path while the fixture intersected his hull")
+        if not re.search(r"^JKX_DUELIST_HIT luke tavion ", after, re.M):
+            raise RuntimeError("Luke did not reach and damage Tavion after removing the obstacle")
     if args.reload_throw:
         check_flight_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
