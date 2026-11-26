@@ -24,6 +24,7 @@ public:
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
 	bool ReadThrow( idVec3 &position, idVec3 &direction, bool includeReturning ) const;
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
+	void StopSwing( );
 	bool ToggleSaber( ) override;
 	static void SaveEquipped( const idPlayer &player, idSaveGame *savefile );
 	static void RestoreEquipped( idPlayer &player, idRestoreGame *savefile );
@@ -35,7 +36,6 @@ private:
 	int OffenseRank( ) const;
 	bool ReadBladeSocket( idVec3 &origin, idMat3 &axis );
 	bool UpdateHandMount( );
-	void StopSwing( );
 	void PresentBlade( );
 	bool StartThrow( );
 	void UpdateThrow( );

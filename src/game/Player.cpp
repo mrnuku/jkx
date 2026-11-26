@@ -192,6 +192,8 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 	int				   moved = 0;
 	// Retail starts the cast even when there is no eligible receiver.
 	StartJK2ForceGesture( *player, pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH", pull ? 200 : 650 );
+	const int castAnim = player->GetAnimator( )->GetAnim( pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH" );
+	player->spawnArgs.SetInt( "forcePushUntil", gameLocal.time + player->GetAnimator( )->AnimLength( castAnim ) + 500 );
 	jkxJedi::ReactToProtectedThrowTargets( *player, pull, range );
 	if ( cone >= 1.0f ) {
 		gameLocal.TracePoint( player, trace, eye, eye + forward * range, MASK_SHOT_BOUNDINGBOX, player );
@@ -11499,10 +11501,13 @@ void idPlayer::UpdateAnimState( ) {
 		( idStr::Cmp( forcePose, "BOTH_FORCEPUSH" ) == 0 || idStr::Cmp( forcePose, "BOTH_FORCEPULL" ) == 0 ) &&
 		physicsObj.HasGroundContacts( ) && !physicsObj.IsCrouching( ) &&
 		physicsObj.GetLinearVelocity( ).LengthSqr( ) < 1.0f;
-	const char *legs		  = forceFullBody ? forcePose : BodyLegClip( );
+	const bool resistFullBody =
+		forcePose && !idStr::Cmp( forcePose, "BOTH_RESISTPUSH" ) && spawnArgs.GetBool( "force_resist_both" );
+	const char *legs		  = ( forceFullBody || resistFullBody ) ? forcePose : BodyLegClip( );
 	const char *torso = legs;
 	const bool	rolling		  = gameLocal.time < spawnArgs.GetInt( "roll_until" );
-	const bool	legTransition = forceFullBody || rolling || gameLocal.time < spawnArgs.GetInt( "takeoff_until" ) ||
+	const bool	legTransition = forceFullBody || resistFullBody || rolling ||
+								gameLocal.time < spawnArgs.GetInt( "takeoff_until" ) ||
 								gameLocal.time < spawnArgs.GetInt( "landing_until" );
 	if ( rolling ) {
 		torso = legs;
