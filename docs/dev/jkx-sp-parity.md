@@ -2682,3 +2682,11 @@ Ordinary non-actor pursuit passed. The unsupported-destination test rejected the
 ### Jedi movement timer expiration
 
 Outcast's TIMER_Done keeps an assigned timer active at the exact deadline. JKX now uses that boundary for chase retry, jump facing, walking, taunting, strafing and retreat holds. In the staged Pit retry fixture, Reborn hunted the target at 2048 ms with the retry timer still active and requested the short jump at the next decision, 2160 ms. The rear hull trace had fraction 1, so the request produced no wall impulse. The native combat policy fixture passed and the medium walkway trial 1 reached Luke's death. Walking and taunting deadline checks are native fixtures; the ordinary fight does not isolate those deadlines.
+
+### Direction changes and movement holds
+
+Both axes of Jedi_DebounceDirectionChanges use named timers. The native lateral fixture reversed the request during a held left strafe. The right request still produced zero at the neutral deadline (1120 ms), took effect at 1121, persisted without input through 1371, and cleared at 1372. The sequence consumed three duration draws. Forward/backward pursuit and wall-run speed selection now read their movement holds with the same inclusive deadline.
+
+Two apparent pursuit gaps in an inventory of the retail functions are unreachable in Outcast SP. The only Jedi_Track call in Jedi_Combat is inside a block comment, after the hunt branch. Jedi_Flee is file-local with no caller. Neither is a missing active duel decision.
+
+In staged Pit bridge trial 2 Luke was 80 units below Tavion at 624 ms. Tavion hit him at 3968 ms and the fight reached his death. Of 66 ordinary cuts with successors, 64 reached the end and two were interrupted by pain. The trace recorded nine accepted pursuit jumps and six accepted evasive jumps.
