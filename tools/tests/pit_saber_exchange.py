@@ -872,6 +872,7 @@ def report_attack_playback(trace):
     observed_cut = {}
     pose_samples = 0
     leg_evasions = {}
+    throw_channels = {}
     lateral_samples = 0
     butterflies = {}
     butterfly_samples = 0
@@ -1019,6 +1020,25 @@ def report_attack_playback(trace):
                 if not actual or (int(actual[1]), actual[2], actual[3]) != (move, torso, legs):
                     raise RuntimeError(f"{pose[2]} lost its independent saber/leg pose: {line}")
                 lateral_samples += 1
+        force_pose = re.fullmatch(r"JEDI_THROW_POSE t=(\d+) actor=(\w+) clip=(BOTH_FORCE(?:PUSH|PULL)) "
+                                  r"torsoOnly=([01]) moving=([01]) ducked=([01]) down=([01])", line)
+        if force_pose:
+            stamp, actor, clip, torso_only, moving, ducked, down = force_pose.groups()
+            if (torso_only == "1") != ("1" in (moving, ducked, down)):
+                raise RuntimeError(f"Wrong Force throw channels: {line}")
+            throw_channels[actor, stamp] = clip, torso_only
+            if actor in leg_evasions and int(stamp) < leg_evasions[actor][1]:
+                began, until, _, legs, _ = leg_evasions[actor]
+                if torso_only == "1":
+                    leg_evasions[actor] = (began, until, clip, legs, 1)
+                else:
+                    del leg_evasions[actor]
+                print(f"{actor} started {clip} at {stamp} during {legs}, torso only={torso_only}")
+        if pose and (pose[2], pose[1]) in throw_channels:
+            clip, torso_only = throw_channels[pose[2], pose[1]]
+            legs = re.search(r" legs=(\w+)", line)[1]
+            if pose[3] != clip or (torso_only == "0" and legs != clip):
+                raise RuntimeError(f"Force throw channels disagree with the playing pose: {line}")
         spin = re.search(r"actor=(?:luke|tavion|desann|reborn) move=\d+ torso=(BOTH_T([1-5])_([A-Z_]+)) frame=(\d+) "
                          r"start=-?\d+ end=(-?\d+) legs=(\w+) frame=(\d+)", line) if pose else None
         if spin and int(pose[1]) < int(spin[5]) and (spin[3] in spins or

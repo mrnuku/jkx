@@ -2101,3 +2101,9 @@ The replacement-opponent Pit fixture now sweeps the spawned actor's own hull to 
 G_Damage handles same-team damage to TEAM_PLAYER NPCs separately. A direct hit takes health. Ordinary radius damage leaves health intact and still calls GEntity_PainFunc. JKX previously inherited the stock Q4 player-to-ally damage suppression for both. The JKX Jedi path now distinguishes the radius call at its source and retains normal location scaling and pain processing.
 
 In staged medium Pit a settled Luke started at 250 health. A player-attributed E-11 radius hit left him at 250 and bound BOTH_PAIN3. A direct shot from the player's E-11 then reduced him to 230. Luke remained allied throughout. This qualifies the damage inputs for the friendly-fire decision. Warning, escalation and mission consequences remain open.
+
+### Force Push and Pull during leg evasions
+
+Retail ForceThrow starts with the torso and adds the legs for a stationary, standing actor outside knockdown. In ordinary walkway trial 1 Tavion finished moving during a left aerial and pulled Luke at 40080 ms. Her preceding cut had already expired at 39326. The recorded zero velocity and standing posture permitted BOTH_FORCEPULL on both channels. The rerun finished at Tavion's death with 67 completed ordinary cuts and seven explained early replacements.
+
+The previous NPC implementation always took both channels. In the separate controlled walkway trial Tavion pushed while moving at 24784 ms. The staged fix bound BOTH_FORCEPUSH to her torso and kept BOTH_FLIP_L on her legs, which advanced from frame two to three on the next tick. The verifier checks channel choice against motion, crouch and knockdown; relabeling the stationary full-body sample as moving fails it. Retail also specifies a separate weapon lockout of 200 ms for Pull and 650 ms for Push, scaled during Force Speed. Channel selection alone does not qualify those timers.
