@@ -2,6 +2,7 @@
 #include "../../Projectile.h"
 #include "../weapon/DeployedCharge.h"
 #include "NPC.h"
+#include "SquadTactics.h"
 extern const idEventDef AI_WeaponChargeFire( "<weaponChargeFire>", "ssd" );
 extern const idEventDef AI_CombatE11Shot( "<jkxCombatE11Shot>", "sd" );
 extern const idEventDef AI_ScriptedE11Shot( "<jkxScriptedE11Shot>", "s" );
@@ -166,9 +167,30 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		muzzleOrigin -= muzzleAxis[ 0 ] * attack_pullback;
 	}
 
-	if ( !authoredFire && target != NULL && target->IsType( idActor::Type ) &&
-		 spawnArgs.GetBool( "crouch_weapon_spine" ) && idStr::Icmp( attackName, "e11" ) == 0 &&
-		 !HasRifleShot( *static_cast<idActor *>( target ), muzzleOrigin ) ) {
+	idVec3	   coverPoint;
+	const bool coverFire = !authoredFire && spawnArgs.GetVector( "coverFirePoint", NULL, coverPoint );
+	if ( coverFire ) {
+		const int sightAge = gameLocal.time - spawnArgs.GetInt( "coverFireSightTime" );
+		if ( sightAge >= 10000 || !target || target != enemy.ent.GetEntity( ) ||
+			 spawnArgs.GetInt( "coverFireEnemy" ) != gameLocal.GetSpawnId( target ) ) {
+			return NULL;
+		}
+		// Recheck the actual muzzle lane after the windup. A squadmate may have crossed it.
+		dir = coverPoint - muzzleOrigin;
+		if ( dir.Normalize( ) == 0.0f ) {
+			return NULL;
+		}
+		trace_t trace;
+		gameLocal.TracePoint( this, trace, muzzleOrigin, muzzleOrigin + dir * 8192.0f, MASK_SHOT_BOUNDINGBOX, this );
+		idEntity *hit = gameLocal.GetTraceEntity( trace );
+		if ( ( hit && hit->IsType( idActor::Type ) && static_cast<idActor *>( hit )->team == team ) ||
+			 !jk2::CoverFireImpact( sharedWeapon, alternate, sightAge, ( trace.endpos - muzzleOrigin ).LengthSqr( ),
+									( trace.endpos - coverPoint ).LengthSqr( ) ) ) {
+			return NULL;
+		}
+	} else if ( !authoredFire && target != NULL && target->IsType( idActor::Type ) &&
+				spawnArgs.GetBool( "crouch_weapon_spine" ) && idStr::Icmp( attackName, "e11" ) == 0 &&
+				!HasRifleShot( *static_cast<idActor *>( target ), muzzleOrigin ) ) {
 		return NULL;
 	}
 
@@ -185,7 +207,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		}
 	}
 	axis = RangedAttackAxis( attackName, attackDict, joint, target, muzzleOrigin, muzzleAxis, attack_accuracy,
-							 attack_predict, attack_cone, authoredFire ? &dir : NULL );
+							 attack_predict, attack_cone, authoredFire || coverFire ? &dir : NULL );
 
 	for ( i = 0; i < attack_count; i++ ) {
 		float angle;
@@ -220,7 +242,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			if ( weaponDefinition != NULL ) {
 				jkxWeaponFire::FinishProjectile( *lastProjectile, profile.charge );
 			}
-			if ( sharedWeapon == jk2::weapon_t::WP_ROCKET_LAUNCHER && alternate &&
+			if ( !coverFire && sharedWeapon == jk2::weapon_t::WP_ROCKET_LAUNCHER && alternate &&
 				 spawnArgs.GetInt( "attack_rocket_lock_time" ) > 0 ) {
 				jkxWeaponFire::GuideRocket( *lastProjectile, target, spawnArgs.GetInt( "attack_rocket_lock_time" ) );
 			}
@@ -240,6 +262,11 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 
 	if ( lastProjectile != NULL || ( attack_hitscan && attack_count > 0 ) ) {
 		if ( weaponDefinition != NULL ) {
+			if ( coverFire && DebugActions( ) ) {
+				gameLocal.Printf( "ST_COVER_FIRE t=%d actor=%s point=(%s) muzzle=(%s) direction=(%s) visible=%d\n",
+								  gameLocal.time, GetName( ), coverPoint.ToString( ), muzzleOrigin.ToString( ),
+								  dir.ToString( 5 ), int( enemy.fl.visible ) );
+			}
 			const int debounce = jk2::RangedAttackDebounce( sharedWeapon, alternate, g_skill.GetInteger( ) );
 			if ( debounce ) {
 				spawnArgs.SetInt( "attackDebounceTime", gameLocal.time + debounce );
@@ -391,9 +418,12 @@ void jkxNPC::UpdateWeaponPresentation( ) {
 	}
 }
 
-bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction ) {
+bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction, idVec3 *impact ) {
 	trace_t trace;
 	gameLocal.TracePoint( this, trace, muzzle, target.GetEyePosition( ), MASK_SHOT_BOUNDINGBOX, this );
+	if ( impact ) {
+		*impact = trace.endpos;
+	}
 	if ( trace.fraction >= 1.0f ) {
 		return true;
 	}
@@ -566,7 +596,7 @@ void jkxNPC::Event_CombatE11Shot( const char *jointName, int targetSpawnId ) {
 		 ( spawnArgs.GetString( "weapon_attack" )[ 0 ] != '\0' &&
 		   idStr::Cmp( spawnArgs.GetString( "weapon_attack" ), "e11" ) != 0 ) ||
 		 ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "force_fire" ) || !spawnArgs.GetBool( "e11_alt_fire" ) ||
-		 target == NULL || target->health <= 0 || !enemy.fl.visible ||
+		 target == NULL || target->health <= 0 || ( !enemy.fl.visible && !spawnArgs.FindKey( "coverFirePoint" ) ) ||
 		 gameLocal.GetSpawnId( target ) != targetSpawnId ||
 		 !Attack( "e11", animator.GetJointHandle( jointName ), target ) ) {
 		CancelEvents( &AI_CombatE11Shot );
@@ -634,6 +664,12 @@ bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIAct
 }
 
 void jkxNPC::OnStopAction( ) {
+	if ( spawnArgs.FindKey( "coverFirePoint" ) ) {
+		CancelEvents( &AI_CombatE11Shot );
+		spawnArgs.Delete( "coverFirePoint" );
+		spawnArgs.Delete( "coverFireEnemy" );
+		spawnArgs.Delete( "coverFireSightTime" );
+	}
 	spawnArgs.Delete( "force_fire_action" );
 	spawnArgs.Delete( "track_ranged_target" );
 	idAI::OnStopAction( );

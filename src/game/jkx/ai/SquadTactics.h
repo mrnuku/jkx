@@ -3,6 +3,21 @@
 #include "../weapon/JK2CombatPolicy.h"
 
 namespace jk2 {
+inline bool CoverFireRecent( int now, int personalSight, int groupSight ) {
+	return personalSight > 0 && now - personalSight < 10000 && now - groupSight < 10000;
+}
+
+inline bool CoverFireImpact( weapon_t weapon, bool alternate, int sightAge, float muzzleDistanceSquared,
+							 float lastPositionDistanceSquared ) {
+	const bool	explosive = weapon == weapon_t::WP_ROCKET_LAUNCHER || weapon == weapon_t::WP_FLECHETTE ||
+							weapon == weapon_t::WP_THERMAL || weapon == weapon_t::WP_TRIP_MINE ||
+							weapon == weapon_t::WP_DET_PACK || ( weapon == weapon_t::WP_REPEATER && alternate );
+	const float minimum	  = explosive ? 256.0f : 128.0f;
+	const float maximum	  = minimum * 2.0f;
+	return muzzleDistanceSquared >= minimum * minimum &&
+		   ( sightAge <= 5000 || lastPositionDistanceSquared <= maximum * maximum );
+}
+
 // Outcast b_local.h. Marker spawn flags and the commander's search flags
 // are separate fields with different bit assignments.
 enum combatPointFlags_t {

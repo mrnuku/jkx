@@ -1,6 +1,7 @@
 """Exercise the shared NPC script events on the campaign's Jan in Kejim Post."""
 
 import argparse
+import math
 import os
 from pathlib import Path
 import re
@@ -158,6 +159,7 @@ def main() -> None:
     parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
+    parser.add_argument("--cover-fire", action="store_true", help="break sight after the shuttle guard has a firing solution")
     parser.add_argument("--officer", action="store_true", help="trace the first grey officer during the shuttle encounter")
     parser.add_argument("--squad-save", action="store_true", help="reload a shuttle guard's active cover order")
     parser.add_argument("--reservation", action="store_true", help="test two shuttle guards competing for one point")
@@ -177,6 +179,30 @@ def main() -> None:
     label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
     config = profile / "jkx/configs" / (label + ".cfg")
     commands = weapon_commands() if args.weapons else actor_commands()
+    if args.cover_fire:
+        label = "kejim-cover-fire"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        actor = "q3_stormtrooper_349"
+        commands = ["developer 1", "devmap jk2/kejim_post", "god", "waitMsec 2000",
+                    """script '$q3_jan_347.remove()'""", f"ai_debugActions {actor}",
+                    f"""script '${actor}.setNeverDormant(1)'""",
+                    """script '$q3_stormtrooper_1476.jkxSetActor("SET_CHASE_ENEMIES", 0)'""",
+                    """script '$q3_stormtrooper_1476.jkxSetActor("SET_INVINCIBLE", 1)'""",
+                    """script '$q3_stormtrooper_1476.setNeverDormant(1)'""",
+                    "setviewpos 335 -1796 8 0", "waitMsec 800",
+                    "openq4_testInput 900 forward 127", "waitMsec 1300", "openq4_testInput 0",
+                    "waitMsec 1800",
+                    f"""script '${actor}.jkxSetActor("SET_CHASE_ENEMIES", 0)'"""]
+        for trial in range(3):
+            commands.extend(["setviewpos 220 -1796 8 0", "waitMsec 4300",
+                             f"""script 'sys.println("LAST_CLEAR " + ${actor}.getKey("clearShotPosition"))'""",
+                             f"echo HIDDEN_{trial}", "setviewpos 1170 -335 -565 90"])
+            # Supply stationary shooter and maneuvering squadmate roles. Keep the
+            # retail chance draw, sight ages, traces, and weapon event live.
+            for _ in range(16):
+                commands.extend([f"""script '${actor}.setKey("squadState", "1")'""",
+                                 """script '$q3_stormtrooper_1476.setKey("squadState", "4")'""", "waitMsec 480"])
+            commands.append("echo END_HIDDEN")
     if args.shuttle or args.officer or args.squad_save or args.reservation or args.no_groups or args.lost_enemy or args.pain:
         label = "kejim-shuttle-spotting"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -442,6 +468,28 @@ def main() -> None:
         if not re.search(rf"testMissionAI: name={successor} .*?goal={point}\b", after):
             raise RuntimeError("The surviving guard did not adopt the released movement goal")
         print(f"{owner} held {point} until death, then {successor} took it.")
+        return
+    if args.cover_fire and "HIDDEN_0" not in log:
+        raise RuntimeError("No covering-fire trial reached loss of sight")
+    if args.cover_fire:
+        shots = 0
+        for point, hidden in re.findall(r"LAST_CLEAR ([^\r\n]*)\s*\nHIDDEN_\d+(.*?)\nEND_HIDDEN", log, re.S):
+            expected = tuple(map(float, point.split()))
+            for actual, origin, direction in re.findall(
+                r"ST_COVER_FIRE .*?actor=q3_stormtrooper_349 point=\(([^)]+)\) muzzle=\(([^)]+)\) direction=\(([^)]+)\) visible=0", hidden
+            ):
+                measured = tuple(map(float, actual.split()))
+                if len(expected) != 3 or any(abs(a - b) > 0.02 for a, b in zip(expected, measured, strict=True)):
+                    raise RuntimeError(f"Shot moved off the last clear position {expected}: {measured}")
+                muzzle = tuple(map(float, origin.split()))
+                aim = tuple(a - b for a, b in zip(expected, muzzle, strict=True))
+                cosine = sum(a * b for a, b in zip(aim, map(float, direction.split()), strict=True)) / math.hypot(*aim)
+                if cosine < math.cos(math.radians(15)):
+                    raise RuntimeError(f"E-11 launch direction missed the remembered firing lane: cosine={cosine}")
+                shots += 1
+        if not shots:
+            raise RuntimeError("No weapon frame emitted a shot toward the last clear position")
+        print(f"The guard fired {shots} covering shots toward the recorded position while Kyle was behind cover.")
         return
     if args.trapped:
         trial = log.partition("\nTRAPPED_BEGIN")[2].partition("\nTRAPPED_END")[0]

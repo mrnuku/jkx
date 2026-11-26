@@ -27,7 +27,7 @@ protected:
 	bool GetWatchPoint( idVec3 &point ) override;
 	bool RangedChaseEnabled( ) const override;
 
-	bool HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction = NULL );
+	bool HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction = NULL, idVec3 *impact = NULL );
 
 	bool GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
 
