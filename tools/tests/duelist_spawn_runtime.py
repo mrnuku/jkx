@@ -166,11 +166,12 @@ def main():
                     "waitMsec 1450", "testMission call reportAlliedHit", "waitMsec 3000",
                     "testMission call reportAlliedHit", "waitMsec 100"]
     if args.ally_turn is not None:
-        commands = [f"g_skill {args.ally_turn}", "developer 1", "devmap jk2/pit", "waitMsec 500", "god",
+        commands = [f"g_skill {args.ally_turn}", "developer 1", "devmap jk2/pit", "waitMsec 500",
                     "notarget", "give all", "testWeaponScope weapon_e11", "waitMsec 1000",
                     "testMission call setupAlliedHit", "waitMsec 300", "ai_debugActions escort",
                     "testMission call prepareTurn", "openq4_testInput 300 aim escort", "waitMsec 350",
-                    "openq4_testInput 9500 aim escort attack", "waitMsec 9700", "testMission call reportTurn", "waitMsec 100"]
+                    "openq4_testInput 9500 aim escort attack", "waitMsec 9700", "testMission call reportTurn",
+                    "waitMsec 3000", "testMission call reportTurn", "waitMsec 100"]
     if args.follow_enemy or args.follow_sight:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupEnemyRelay", "waitMsec 300", "ai_debugActions escort",
@@ -471,9 +472,10 @@ void splashAlly() {
 }
 void prepareTurn() {
     $escort.setHealth(2000);
+    $player1.setArmor(0);
 }
 void reportTurn() {
-    sys.println("ALLY_TURN enemy=" + ($escort.getEnemy() == $player1) + " locked=" + $escort.getFloatKey("locked_enemy"));
+    sys.println("ALLY_TURN enemy=" + ($escort.getEnemy() == $player1) + " locked=" + $escort.getFloatKey("locked_enemy") + " playerHealth=" + $player1.getHealth());
 }
 void reportAlliedHit() {
     sys.println("ALLY_HIT hp=" + $escort.getHealth() + " enemy=" + ($escort.getEnemy() == $player1) + " count=" + $escort.getFloatKey("ffireCount"));
@@ -710,12 +712,19 @@ void killShadow() {
         script.unlink()
     if args.ally_turn is not None:
         turns = re.findall(r"^JEDI_FRIENDLY_TURN t=(\d+) actor=escort count=(\d+) skill=(\d+)$", log, re.M)
+        reports = re.findall(r"^ALLY_TURN enemy=([01]) locked=([01]) playerHealth=(-?\d+)$", log, re.M)
         if (len(turns) != 1 or int(turns[0][1]) != 7 - 2 * args.ally_turn or int(turns[0][2]) != args.ally_turn
-                or "ALLY_TURN enemy=1 locked=1" not in log):
+                or not reports or any(int(hp) > 0 and (enemy, locked) != ("1", "1") for enemy, locked, hp in reports)):
             raise RuntimeError(f"Luke failed to acquire and keep the player at the retail threshold: {turns}")
         if not any(int(t) >= int(turns[0][0]) for t in re.findall(r"^DUEL_REQUEST t=(\d+) actor=escort ", log, re.M)):
             raise RuntimeError("Luke kept the player targeted without requesting a saber move")
-        print("Luke turned on the player and kept his enemy lock:", turns[0])
+        hits = re.findall(r"^JKX_DUELIST_HIT escort player1 (-?\d+) t=(\d+) damage=([1-9]\d*)", log, re.M)
+        if not hits or any(int(tick) < int(turns[0][0]) for _, tick, _ in hits):
+            raise RuntimeError(f"Expected damaging blade contact only after Luke turned: {hits}")
+        if not any(int(turns[0][0]) <= int(tick) <= int(hits[-1][1]) for tick in
+                   re.findall(r"^DUEL_STATE t=(\d+) actor=escort target=player1 ", log, re.M)):
+            raise RuntimeError("Missing live player target between retaliation and contact")
+        print("Luke turned on the player and kept his enemy lock:", turns[0], "first damaging hit:", hits[0])
         return
     if args.ally_damage:
         rows = [tuple(map(int, row)) for row in re.findall(r"^ALLY_HIT hp=(\d+) enemy=([01]) count=(\d+)$", log, re.M)]
