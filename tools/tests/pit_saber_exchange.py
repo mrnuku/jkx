@@ -630,7 +630,7 @@ def report_jedi_decisions(trace, opponent="tavion"):
     accepted_chases = set()
     arc_speeds = (300, 200, 400, 500, 600, 700, 800)
     arc_attempts = {}
-    short_landings = set()
+    final_landings = set()
     for arc in re.finditer(r"^JEDI_CHASE_ARC t=(\d+) actor=(\w+) speed=(\d+) clear=([01]) reason=(\w+) "
                            r"hit=\S+ normalZ=([-\d.]+) dist=([\d.]+)", trace, re.M):
         tick, actor, speed, clear, reason, normal_z, distance = arc.groups()
@@ -640,8 +640,10 @@ def report_jedi_decisions(trace, opponent="tavion"):
             raise RuntimeError(f"Invalid Jedi chase arc attempt: {arc[0]}")
         if reason == "short_landing" and (clear != "1" or index != 6 or float(normal_z) < 0.7 or float(distance) < 64):
             raise RuntimeError(f"Invalid final-arc landing: {arc[0]}")
-        if reason == "short_landing":
-            short_landings.add(key)
+        if reason == "wall_landing" and (clear != "1" or index != 6 or abs(float(normal_z)) > 0.01 or " hit=world " not in arc[0]):
+            raise RuntimeError(f"Invalid wall-intercepted final arc: {arc[0]}")
+        if reason in ("short_landing", "wall_landing"):
+            final_landings.add((tick, actor, reason))
         arc_attempts[key] = index + 1
         if clear == "1":
             del arc_attempts[key]
@@ -661,8 +663,8 @@ def report_jedi_decisions(trace, opponent="tavion"):
         reasons = Counter(re.findall(rf"DUEL_JUMP t=\d+ actor=\S+ request={kind} charge=\d+ safe=0 reason=(\S+)", trace))
         for reason, count in sorted(reasons.items()):
             print(f"  {reason}: {count}")
-    for tick, actor in re.findall(r"^DUEL_JUMP t=(\d+) actor=(\w+) request=pursuit charge=-?\d+ safe=1 reason=short_landing$", trace, re.M):
-        if (tick, actor) not in short_landings:
+    for tick, actor, reason in re.findall(r"^DUEL_JUMP t=(\d+) actor=(\w+) request=pursuit charge=-?\d+ safe=1 reason=(short_landing|wall_landing)$", trace, re.M):
+        if (tick, actor, reason) not in final_landings:
             raise RuntimeError(f"{actor} launched without a supported final arc at {tick}")
     if "DUEL_FINISHED_limit" in trace:
         hits = re.findall(r"^(?:JKX_DUELIST_HIT [^\r\n]+|DUEL_GRIP_TICK [^\r\n]* damage=[1-9]\d* [^\r\n]+)", trace, re.M)
