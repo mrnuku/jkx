@@ -159,6 +159,7 @@ private:
 	bool TryForcePower( bool &attackPressed );
 	static bool ResistPoseUsesBothChannels( idActor &actor );
 	bool PlayThrowResistance( idActor &caster, bool pull, bool noPenalty );
+	bool HoldingStrongGrip( ) const;
 	bool PlayerResistsThrow( idPlayer &player, bool pull, int rank );
 	bool ResistJediThrow( idActor &caster, bool pull, int rank );
 	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );

@@ -1461,6 +1461,7 @@ def main():
     parser.add_argument("--npc-pull", type=int, choices=(0, 3),
                         help="check the duck and attack requests after a ranged Pull attempt at this rank")
     parser.add_argument("--protected-pull", action="store_true", help="check a falling protected bystander during Desann's Pull on Luke")
+    parser.add_argument("--turn-grip", action="store_true", help="turn Desann during a held Grip and check Luke follows the changed bearing")
     parser.add_argument("--require-grip-voice", action="store_true", help="verify the numbered Desann Grip taunt against its retail sample duration")
     parser.add_argument("--require-pull-resist", nargs="?", const="running", choices=("running", "stationary"),
                         help="verify Luke's resistance pose and recovery after Desann's Pull")
@@ -1540,6 +1541,8 @@ def main():
         parser.error("--duck-landing requires a separate native Reborn battle")
     if args.injured_chase and not (args.native_only and args.battle == "bridge" and args.opponent == "tavion"):
         parser.error("--injured-chase requires a native Tavion bridge fight")
+    if args.turn_grip and args.npc_grip not in (2, 3):
+        parser.error("--turn-grip requires --npc-grip 2 or 3")
     if args.require_grip_voice and not args.npc_grip:
         parser.error("--require-grip-voice requires --npc-grip")
     if args.require_deflect_voice and args.player_grip != 1:
@@ -1676,7 +1679,7 @@ def main():
     if args.npc_lightning:
         label += f"_lightning{args.npc_lightning}"
     if args.npc_grip:
-        label += f"_grip{args.npc_grip}"
+        label += f"_grip{args.npc_grip}" + ("_turn" if args.turn_grip else "")
     if args.npc_pull is not None:
         label += f"_pull{args.npc_pull}"
     if args.protected_pull:
@@ -1812,6 +1815,8 @@ def main():
                                " no_acrobatics 1 no_enemy_chase 1 force_saber_throw_level 0 force_pull_level 0"
                                f" force_grip_level {args.npc_grip or 0}")
                 native.append('script "$luke.becomePassive(1);"')
+                if args.turn_grip:
+                    native.append("testMission call turnGripCaster")
                 if args.require_lightning_cone:
                     native.append('spawn func_static name cone_receiver spawnclass idDamagable health 100 solid 1 '
                                   'origin "895 -1240 0" mins "-8 -8 -16" maxs "8 8 16"')
@@ -1914,6 +1919,22 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.turn_grip:
+        functions.append("""
+void turnGripCaster() {
+    while (!$luke.getIntKey("force_grip_owner")) {
+        sys.waitFrame();
+    }
+    sys.wait(0.3);
+    vector view = $desann.getAngles();
+    view_y += 30;
+    $desann.setAngles(view);
+    sys.wait(0.3);
+    vector current = $desann.getAngles();
+    vector facing = $luke.getVectorKey("gripFacing");
+    sys.println("GRIP_TURN expected=" + view_y + " current=" + current_y + " victim=" + facing_y + " held=" + $luke.getIntKey("force_grip_owner"));
+}
+""")
     if args.protected_pull:
         functions.append("""
 scriptEvent float jkxSetActor(string field, float value);
@@ -2612,6 +2633,17 @@ void presentAlternateTarget() {
                         print(f"Desann played {sample.name} at {tick} ms for {duration} ms")
                 else:
                     check_npc_grip(native_trace, args.npc_grip)
+                if args.turn_grip:
+                    sample = re.search(r"^GRIP_TURN expected=([-\d.]+) current=([-\d.]+) victim=([-\d.]+) held=(\d+)$", native_trace, re.M)
+                    if not sample or not int(sample[4]):
+                        raise RuntimeError("No live Grip target after turning the caster")
+                    expected, current, victim = map(float, sample.groups()[:3])
+                    if abs((current - expected + 180) % 360 - 180) > 1 or abs((victim - current) % 360 - 180) > 1:
+                        raise RuntimeError(f"Grip facing diverged after turning the caster: {sample[0]}")
+                    poses = re.findall(r"^DUEL_GRIP_FACING t=\d+ actor=luke yaw=([-\d.]+) .*?desiredYaw=([-\d.]+) ", native_trace[:sample.start()], re.M)
+                    if not poses or any(abs((float(yaw) - current) % 360 - 180) > 1 for yaw in poses[-1]):
+                        raise RuntimeError(f"Luke did not face back along Desann's changed bearing: {poses[-1:]}")
+                    print(f"{sample[0]} actual victim yaw={poses[-1][0]}")
         if args.openjo_trace_module and not args.native_only:
             report_matched_blades(reference_log.read_text(errors="replace"), native_trace)
     if args.battle:

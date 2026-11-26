@@ -1556,8 +1556,13 @@ bool jkxJedi::UpdateSpinFlip( float &yaw ) {
 	return jk2::JediFlipYaw( launchYaw, legs->Length( ) - remaining, yaw );
 }
 
+bool jkxJedi::HoldingStrongGrip( ) const {
+	return CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP &&
+		   spawnArgs.GetInt( "force_grip_level" ) > 1;
+}
+
 bool jkxJedi::CanTurn( ) const {
-	return !applyingFlipYaw && idAI::CanTurn( );
+	return !applyingFlipYaw && ( aifl.scripted || !HoldingStrongGrip( ) ) && idAI::CanTurn( );
 }
 
 bool jkxJedi::MoveToEnemy( ) {
@@ -3987,7 +3992,6 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		if ( power == FORCE_GRIP ) {
 			spawnArgs.SetInt( "gripEscapeCheck", now );
 			jkx::StartGripHold( *this, target );
-			spawnArgs.SetAngles( "gripView", idAngles( lookAng.pitch, move.current_yaw, 0.0f ) );
 			target.spawnArgs.SetInt( "force_grip_until", now + 100 );
 		}
 	} else if ( power == FORCE_PUSH || power == FORCE_PULL ) {
@@ -4144,7 +4148,7 @@ void jkxJedi::UpdateForcePower( ) {
 				return;
 			}
 		}
-		const idAngles view = spawnArgs.GetAngles( "gripView" );
+		const idAngles view( lookAng.pitch, move.current_yaw, 0.0f );
 		if ( !jkx::UpdateGripHold( *this, *target, spawnArgs.GetInt( "force_grip_level" ), view ) ) {
 			EndForceChannel( true );
 			return;
@@ -5263,9 +5267,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	}
 	const idPhysics *other	   = opponent.GetPhysics( );
 	const idVec3	 predicted	 = PredictedEnemyPosition( *this, opponent );
-	const bool		 holdingGrip = CombatPhase( ) == FORCE_CAST &&
-								   spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP &&
-								   spawnArgs.GetInt( "force_grip_level" ) > 1;
+	const bool		 holdingGrip = HoldingStrongGrip( );
 	if ( !holdingGrip && !spawnArgs.GetBool( "no_enemy_chase" ) &&
 		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ) &&
 		 !ClearWalkToEnemy( *this, opponent, predicted ) ) {
@@ -5379,20 +5381,21 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	// Jedi_Combat refreshes the opponent timestamp after CombatDistance, including a failed hunt.
 	spawnArgs.SetInt( "seenDuelEnemy", gameLocal.GetSpawnId( &opponent ) );
 	spawnArgs.SetInt( "enemyLastSeenTime", gameLocal.time );
-	if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP &&
-		 spawnArgs.GetInt( "force_grip_level" ) > 1 ) {
-		TurnToward( spawnArgs.GetAngles( "gripView" ).yaw );
+	// CombatDistance may have started Grip this tick. Its facing and attack
+	// restrictions use the current power state, including after an evasion.
+	const bool gripping = HoldingStrongGrip( );
+	if ( now >= spawnArgs.GetInt( "noturn" ) ) {
+		if ( gripping ) {
+			TurnToward( move.current_yaw );
+		} else {
+			FaceDuelOpponent( opponent );
+		}
+	}
+	if ( !aifl.scripted && ( gripping || CombatPhase( ) != FORCE_CAST ) ) {
 		ReadIncomingSwing( true );
-		if ( CombatPhase( ) != FORCE_CAST && spawnArgs.GetInt( "npc_force_target" ) ) {
+		if ( gripping && CombatPhase( ) != FORCE_CAST && spawnArgs.GetInt( "npc_force_target" ) ) {
 			ReleaseGripTarget( );
 		}
-		return jk2::jediAttack_t::HOLD;
-	}
-	if ( now >= spawnArgs.GetInt( "noturn" ) ) {
-		FaceDuelOpponent( opponent );
-	}
-	if ( !aifl.scripted && CombatPhase( ) != FORCE_CAST ) {
-		ReadIncomingSwing( true );
 	}
 	if ( !aifl.scripted && CanMove( ) && GetPhysics( )->HasGroundContacts( ) ) {
 		const float desired = idMath::AngleNormalize360( move.ideal_yaw );
@@ -5407,7 +5410,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		}
 		ApplyStrafe( opponent, spawnArgs.GetInt( "duel_forwardmove" ), right );
 	}
-	if ( SaberInFlight( ) ) {
+	if ( SaberInFlight( ) || ( gripping && CombatPhase( ) == FORCE_CAST ) ) {
 		CheckEnemyMovement( opponent );
 		return jk2::jediAttack_t::HOLD;
 	}
