@@ -117,6 +117,7 @@ def main():
     ambush.add_argument("--sentry-fire", action="store_true", help="observe a deployed sentry firing at a Jedi without assigning either enemy")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
     ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
+    ambush.add_argument("--zero-gravity-chase", choices=("wall", "open"), help="test a short chase with per-actor zero gravity and optional rear support")
     ambush.add_argument("--unsupported-chase", action="store_true", help="check pursuit rejects an unsupported destination and recovers once it is lowered")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
@@ -321,7 +322,7 @@ def main():
         if args.portable_sentry:
             commands.append("notarget")
         commands.extend(["testMission call targetPortableSentry", "waitMsec 3000"])
-    if args.nonactor_reach or args.unsupported_chase:
+    if args.nonactor_reach or args.unsupported_chase or args.zero_gravity_chase:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupPatrol", "waitMsec 450", "ai_debugActions patroller",
                     "testMission call measureObjectReach", "waitMsec 600", "testMission call pursueObject",
@@ -329,6 +330,8 @@ def main():
         if args.unsupported_chase:
             index = commands.index("testMission call pursueObject")
             commands[index:index] = ["testMission call raiseChaseObject", "waitMsec 1500", "remove approach_lip"]
+        if args.zero_gravity_chase:
+            commands = commands[:commands.index("testMission call probeChaseRoll")]
     if args.submerged_saber:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "god", "testMission call setupPatrol",
                     "waitMsec 300", "testMission call placeRangedActors", "testMission call prepareLiquidCombat",
@@ -524,6 +527,7 @@ void setupPatrol() {
     sys.setSpawnArg("name", "patroller");
     sys.setSpawnArg("origin", "895 -1220 -31");
     sys.setSpawnArg("angle", "180");
+    ''' + ('sys.setSpawnArg("gravityDir", "0 0 0");' if args.zero_gravity_chase else "") + '''
     ''' + ('sys.setSpawnArg("leader", "");' if args.patrol_erosion else "") + '''
     ''' + ('''sys.setSpawnArg("no_enemy_chase", "1");
     sys.setSpawnArg("no_acrobatics", "1");
@@ -629,6 +633,12 @@ void pursueObject() {
     placeOnFloor($patroller, '970 -1092 0');
     $patroller.setAngles('0 180 0');
     vector origin = $patroller.getOrigin();
+    ''' + ('''vector lip = $patroller.getMaxs();
+    sys.setSpawnArg("origin", origin + '1 0 0' * (lip_x + 6));
+    sys.setSpawnArg("mins", "-2 -60 -64");
+    sys.setSpawnArg("maxs", "2 60 128");
+    sys.setSpawnArg("solid", "1");
+    sys.spawn("func_static");''' if args.zero_gravity_chase == "wall" else "") + '''
     $object_target.setOrigin(origin + '-160 0 24');
     sys.setSpawnArg("origin", origin + '-72 0 0');
     sys.setSpawnArg("mins", "-4 -55 0");
@@ -645,6 +655,10 @@ void pursueObject() {
         sys.waitFrame();
     }
     sys.println("OBJECT_CHASE_INPUT duck=" + $patroller.getKey("saberDuckUntil") + " forward=" + $patroller.getKey("duel_forwardmove"));
+    ''' + ('''vector before = $patroller.getOrigin();
+    sys.waitFrame();
+    sys.waitFrame();
+    sys.println("OBJECT_PUSH_TRAVEL delta=" + ($patroller.getOrigin() - before));''' if args.zero_gravity_chase == "wall" else "") + '''
     float apex = origin_z;
     deadline = sys.getTime() + 1.2;
     while (sys.getTime() < deadline) {
@@ -1582,6 +1596,27 @@ void killShadow() {
             if abs(dz / 12 - fraction) > 0.07 or abs(x - math.cos(pitch)) > 0.015 or abs(z + math.sin(pitch)) > 0.015:
                 raise RuntimeError(f"Incorrect knockdown trajectory at {t}: {(dz, x, z)}, expected fraction {fraction}")
         print(deploy[0], push[0], empty[0], len(moving), "intermediate poses, final", samples[-1])
+        return
+    if args.zero_gravity_chase:
+        pursuit = log.split("\nOBJECT_PURSUIT", 1)[1]
+        probe = re.search(r"^DUEL_ZERO_G_JUMP t=(\d+) actor=patroller fraction=([\d.]+) forward=(.+) prior=(.+)$", pursuit, re.M)
+        if not probe:
+            raise RuntimeError("No ordinary zero-gravity jump request")
+        attached = args.zero_gravity_chase == "wall"
+        launched = re.search(rf"^DUEL_ZERO_G_RELEASE t={probe[1]} actor=patroller legs=BOTH_FORCEJUMP1 velocity=(.+) sound=(\d+)$", pursuit, re.M)
+        command = re.search(rf"^DUEL_SHORT_CHASE t={probe[1]} actor=patroller launched={int(attached)} forward=127 retry=(\d+)", pursuit, re.M)
+        if (float(probe[2]) < 1) != attached or bool(launched) != attached or not command or int(command[1]) <= int(probe[1]):
+            raise RuntimeError(f"Unexpected rear hull, push or chase retry: {probe}, {launched}, {command}")
+        if attached:
+            facing = list(map(float, probe[3].split()))
+            prior = list(map(float, probe[4].split()))
+            velocity = list(map(float, launched[1].split()))
+            travel = re.search(r"^OBJECT_PUSH_TRAVEL delta=(.+)$", pursuit, re.M)
+            if (any(abs(v - p - 112 * f) > 0.07 for v, p, f in zip(velocity, prior, facing, strict=True))
+                    or not int(launched[2]) or not travel or sum(d*f for d, f in zip(map(float, travel[1].split()), facing, strict=True)) <= 0):
+                raise RuntimeError(f"Incorrect zero-gravity push, voice or displacement: {launched[0]}, {travel}")
+            print(travel[0])
+        print(probe[0], launched[0] if launched else "no impulse", command[0])
         return
     if args.nonactor_reach or args.unsupported_chase:
         if args.unsupported_chase:
