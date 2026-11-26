@@ -2745,9 +2745,11 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 	}
 	if ( ent->GetAnimator() ) {
 		const idAnimBlend *torso = ent->GetAnimator()->CurrentAnim( ANIMCHANNEL_TORSO );
-		gameLocal.Printf( "testMissionAnim: name=%s anim=%s torso=%s time=%d start=%d end=%d\n", ent->name.c_str(),
-			ent->GetAnimator()->CurrentAnim( ANIMCHANNEL_ALL )->AnimName(),
-			torso->AnimName(), gameLocal.time, torso->GetStartTime(), torso->GetEndTime() );
+		gameLocal.Printf(
+			"testMissionAnim: name=%s anim=%s torso=%s time=%d start=%d end=%d legsClip=%s torsoClip=%s\n",
+			ent->name.c_str( ), ent->GetAnimator( )->CurrentAnim( ANIMCHANNEL_ALL )->AnimName( ), torso->AnimName( ),
+			gameLocal.time, torso->GetStartTime( ), torso->GetEndTime( ),
+			ent->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), torso->AnimFullName( ) );
 	}
 	if ( ent->IsType( idLight::GetClassType() ) ) {
 		idVec3 color;
