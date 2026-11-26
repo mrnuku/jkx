@@ -1218,6 +1218,7 @@ def main():
                         help="check the duck and attack requests after a ranged Pull attempt at this rank")
     parser.add_argument("--require-grip-voice", action="store_true", help="verify the numbered Desann Grip taunt against its retail sample duration")
     parser.add_argument("--require-choke-voice", action="store_true", help="check Luke's numbered pain sound while Desann holds him")
+    parser.add_argument("--require-deflect-voice", action="store_true", help="check Tavion's Grip repulsion voice with combat chatter suppressed")
     parser.add_argument("--npc-grip", type=int, choices=(1, 2, 3),
                         help="observe Desann's Grip selection and Luke's resulting displacement in Pit")
     parser.add_argument("--clip-ffmpeg", type=Path, help="encode silent spectator footage at one frame per two 16 ms simulation steps")
@@ -1271,6 +1272,8 @@ def main():
         parser.error("--injured-chase requires a native Tavion bridge fight")
     if args.require_grip_voice and not args.npc_grip:
         parser.error("--require-grip-voice requires --npc-grip")
+    if args.require_deflect_voice and args.player_grip != 1:
+        parser.error("--require-deflect-voice requires --player-grip 1")
     if args.require_choke_voice and (args.npc_grip not in (2, 3) or args.require_grip_voice):
         parser.error("--require-choke-voice requires a separate rank-two or rank-three Grip encounter")
     if args.npc_grip and (args.npc_lightning or not (args.native_only and args.opponent == "desann" and args.battle == "ranged")):
@@ -1547,6 +1550,9 @@ def main():
                        "ai_debugActions *", "waitMsec 2000"])
     capture_indices = range(len(exchanges)) if args.clip_ffmpeg else ()
     for i, (movement, attack, frames) in enumerate(exchanges):
+        if args.require_deflect_voice and i == 2:
+            native.extend(['spawn target_setkeyval name quiet_tavion target tavion keyval "no_combat_talk;1" keyval2 "voice_next;0"',
+                           "wait 2", "trigger quiet_tavion", "wait 2"])
         if args.player_grip and i in (2, 5, 7):
             native.extend(["openq4_testInput 250 aim tavion", "waitMsec 250",
                            "openq4_testInput 1800 forcegrip aim tavion", "waitMsec 1250",
@@ -1784,6 +1790,16 @@ void presentAlternateTarget() {
     if args.player_grip:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
         repelled = re.findall(r"^DUEL_GRIP_REPEL t=(\d+) actor=tavion caster=player1 rank=1 pushed=(\d)", trace, re.M)
+        if args.require_deflect_voice:
+            spoken = re.findall(r"^JEDI_DEFLECT_VOICE t=(\d+) actor=tavion event=([123]) sound=([1-9]\d*) until=(\d+)$", trace, re.M)
+            if not spoken:
+                raise RuntimeError("No numbered deflection voice played on repulsion")
+            for tick, event, duration, until in spoken:
+                with wave.open(str(root / f".install/jkx/sound/jk2/npc_voice/tavion/deflect{event}.wav")) as sound:
+                    expected = 1000 * sound.getnframes() / sound.getframerate()
+                if tick not in {t for t, _ in repelled} or abs(int(duration) - expected) > 2 or int(until) - int(tick) != 3000:
+                    raise RuntimeError(f"Deflection voice mismatch: {tick}, {event}, {duration}, {until}")
+                print(f"Tavion spoke deflect{event} at {tick} ms for {duration} ms")
         captured = re.findall(r'^"force_grip_target"\s+(?:\^7)?"([1-9]\d*)"', trace, re.M)
         if args.player_grip == 1 and (not repelled or captured):
             raise RuntimeError("The rank-one Grip input did not produce the expected repulsion")

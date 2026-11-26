@@ -82,6 +82,7 @@ private:
 	int BehaviorInterval( ) const;
 	void VictorySpeech( );
 	int PlayNumberedVoice( const char *key, int variant );
+	void PlayDeflectSound( );
 	void PursuitSpeech( idEntity &opponent, int reach, bool hunting );
 	void IgniteBlade( const idEntity *enemy, bool finishingGesture );
 	void BattleTaunt( const idEntity &opponent );
