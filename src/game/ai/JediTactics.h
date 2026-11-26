@@ -735,6 +735,11 @@ template<class Random> inline const char *JediButterfly( Random &random, bool ta
 	return random( 2 ) ? "BOTH_BUTTERFLY_LEFT" : "BOTH_BUTTERFLY_RIGHT";
 }
 
+// Outcast TIMER_Done treats an absent timer as done and holds through its deadline.
+inline bool JediDuckTimerActive( int deadline, int now ) {
+	return deadline != 0 && deadline >= now;
+}
+
 // Grounded branches of Jedi_SaberBlockGo. The middle band ducks even when dodging sideways.
 template<class Random>
 inline int JediDuckDuration( Random &random, float height, guardSide_t guard, bool dodge, bool grounded ) {
