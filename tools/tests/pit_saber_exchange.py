@@ -1011,6 +1011,7 @@ def report_attack_playback(trace):
     throw_channels = {}
     throw_guard_binds = {}
     throw_deadlines = {}
+    throw_dodge_requests = {}
     lateral_samples = 0
     butterflies = {}
     butterfly_samples = 0
@@ -1181,6 +1182,16 @@ def report_attack_playback(trace):
             if int(until) != int(stamp) + duration:
                 raise RuntimeError(f"Wrong Force throw weapon deadline: {line}")
             throw_deadlines[actor] = int(until)
+        dodge = re.fullmatch(r"DUEL_REQUEST t=(\d+) actor=(\w+) phase=3 move=0 event=0 clip=(BOTH_DODGE_\w+)", line)
+        if dodge and int(dodge[1]) < throw_deadlines.get(dodge[2], 0):
+            throw_dodge_requests[dodge[2], dodge[1]] = dodge[3]
+        dodge_pose = re.match(r"SABER_POSE t=(\d+) actor=(\w+) move=1 torso=(BOTH_DODGE_\w+) frame=\d+ "
+                              r"start=(\d+) end=(\d+) legs=(\w+) ", line)
+        if dodge_pose:
+            stamp, actor, torso, start, end, legs = dodge_pose.groups()
+            if throw_dodge_requests.pop((actor, stamp), None) == torso and start == stamp and legs == torso:
+                # Jedi_SaberBlockGo replaces weaponTime with the accepted full-body dodge's torso timer.
+                throw_deadlines[actor] = int(end)
         recovery = re.match(r"DUEL_RECOVERY_END t=(\d+) actor=(\w+) move=1 ", line)
         if recovery and recovery[2] in throw_deadlines:
             if int(recovery[1]) < throw_deadlines.pop(recovery[2]):
