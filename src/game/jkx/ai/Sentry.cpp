@@ -103,7 +103,7 @@ bool jkxSentry::FireBolt( idActor &target ) {
 	return true;
 }
 
-void jkxSentry::Think( ) {
+void jkxSentry::ThinkNPC( ) {
 	idAI::Think( );
 	if ( health <= 0 || gameLocal.time < nextAction ) {
 		return;

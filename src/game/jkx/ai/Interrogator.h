@@ -7,7 +7,7 @@ public:
 	CLASS_PROTOTYPE( jkxInterrogator );
 
 	void Spawn( );
-	void Think( ) override;
+	void ThinkNPC( ) override;
 
 protected:
 	bool CheckActions( ) override;

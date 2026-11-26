@@ -68,7 +68,7 @@ void jkxInterrogator::SeekEnemy( const idVec3 &origin, idEntity &target, const i
 	}
 }
 
-void jkxInterrogator::Think( ) {
+void jkxInterrogator::ThinkNPC( ) {
 	idAI::Think( );
 	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || aifl.scripted || move.moveType != MOVETYPE_FLY ) {
 		return;

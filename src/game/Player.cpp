@@ -9870,6 +9870,9 @@ void idPlayer::UpdateViewAngles( void ) {
 
 	UpdateBenchmarkViewSweep();
 
+	if ( UsesJK2MovementBounds( ) ) {
+		jk2::RecordSightTurn( *this, previous, viewAngles );
+	}
 	UpdateDeltaViewAngles( viewAngles );
 
 	// openQ4 VR: under a tracked aim the model, seen in mirrors and shadows,

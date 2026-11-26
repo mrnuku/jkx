@@ -1,6 +1,22 @@
 #include "../../Game_local.h"
 #include "../../Target.h"
+#include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "AlertEvents.h"
+
+void jkxNPC::Think( ) {
+	if ( team != AITEAM_MARINE ) {
+		ThinkNPC( );
+		return;
+	}
+	const idAngles before( lookAng.pitch, move.current_yaw, 0 );
+	ThinkNPC( );
+	jk2::RecordSightTurn( *this, before, idAngles( lookAng.pitch, move.current_yaw, 0 ) );
+}
+
+void jkxNPC::ThinkNPC( ) {
+	idAI::Think( );
+}
 
 static const idEventDef AI_HoldAnim( "jkxHoldAnim", NULL, 'd' );
 static const idEventDef AI_HoldUpperAnim( "jkxHoldUpperAnim", NULL, 'd' );

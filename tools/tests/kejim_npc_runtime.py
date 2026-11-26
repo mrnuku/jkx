@@ -186,6 +186,13 @@ def main() -> None:
             "setviewpos 335 -1796 8 0", "waitMsec 800", "openq4_testInput 900 forward 127",
             "waitMsec 1300", "openq4_testInput 0", "waitMsec 8000", "getviewpos", "testMission q3_stormtrooper_349",
         ]
+        if args.shuttle:
+            # Exercise the target's usercmd, including a held view after the turn.
+            for label_suffix, motion in (("RIGHT", "yaw 180"), ("DOWN", "pitch -90")):
+                commands.extend([f"openq4_testInput 500 {motion}", "waitMsec 250",
+                                 f"""script 'sys.println("TURN_{label_suffix} " + $player1.getFloatKey("sightTurnRatio"))'""",
+                                 "waitMsec 500"])
+            commands.append("""script 'sys.println("TURN_STILL " + $player1.getFloatKey("sightTurnRatio"))'""")
         if args.pain:
             label = "kejim-shuttle-pain"
             config = profile / "jkx/configs" / (label + ".cfg")
@@ -498,6 +505,9 @@ def main() -> None:
         print(f"The officer moved through {len(positions)} sampled positions, pursued {notice[1]}, and fired his Bryar.")
         return
     if args.shuttle:
+        rates = dict(re.findall(r"^TURN_(RIGHT|DOWN|STILL) ([-.\d]+)", log, re.M))
+        if rates.keys() != {"RIGHT", "DOWN", "STILL"} or not float(rates["RIGHT"]) > 0 > float(rates["DOWN"]) or float(rates["STILL"]) != 0:
+            raise RuntimeError(f"Incorrect signed usercmd sight contribution: {rates}")
         if "Could not load trooper sight grid" in log:
             raise RuntimeError("The staged source visibility grid was unavailable")
         if not re.search(r"ST_NOTICE t=\d+ actor=q3_stormtrooper_349 target=player1", log):

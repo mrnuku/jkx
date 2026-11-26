@@ -5848,7 +5848,7 @@ void jkxJedi::UpdateWallRun( ) {
 	}
 }
 
-void jkxJedi::Think( ) {
+void jkxJedi::ThinkNPC( ) {
 	const int friendlyHits = spawnArgs.GetInt( "ffireCount" );
 	if ( health > 0 && friendlyHits > 0 && spawnArgs.GetInt( "ffireFadeDebounce" ) < gameLocal.time ) {
 		spawnArgs.SetInt( "ffireCount", friendlyHits - 1 );
