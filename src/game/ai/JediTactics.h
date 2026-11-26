@@ -790,6 +790,11 @@ inline int JediLateralCommand( Random &random, int now, int request, int &left, 
 	return request;
 }
 
+// G_MissileImpact gives higher defense a second roll when the first misses.
+template<class Random> inline bool JediReflectBolt( Random &random, int defense ) {
+	return ( defense > 1 && random( 4 ) != 0 ) || ( defense > 0 && random( 2 ) != 0 );
+}
+
 // G_ReflectMissile tests defense before drawing for a preferred opponent.
 template<class Random> inline bool JediAimReflectedBolt( Random &random, int defense ) {
 	return defense > 2 || ( defense == 2 && random( 4 ) == 0 );
