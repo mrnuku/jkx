@@ -757,14 +757,21 @@ def check_npc_lightning(trace, rank):
 
 
 def report_deflections(trace):
-    bindings = set(re.findall(
-        r"^SABER_BIND actor=(\w+) move=(\d+) clip=\w+ .*? start=(\d+) .*?event=blade_contact$", trace, re.M))
+    bindings = {
+        (actor, move, tick): (float(rate), int(end))
+        for actor, move, rate, tick, end in re.findall(
+            r"^SABER_BIND actor=(\w+) move=(\d+) clip=\w+ .*? rate=([\d.]+) start=(\d+) end=(\d+) event=blade_contact$",
+            trace, re.M)
+    }
     decisions = re.findall(r"^DUEL_GLANCE t=(\d+) actor=(\w+) .*? move=(\d+)$", trace, re.M)
     accepted = set(re.findall(
         r"^DUEL_DEFLECTION t=(\d+) actor=(\w+) cut=\d+ recoil=(\d+) bound=1$", trace, re.M))
     for tick, actor, move in accepted:
         if (actor, move, tick) not in bindings:
             raise RuntimeError(f"{actor} accepted recoil {move} at {tick} without binding its clip")
+        rate, end = bindings[actor, move, tick]
+        if rate == 1.0 and end <= int(tick):
+            raise RuntimeError(f"{actor}'s normal-speed recoil {move} had no playback time at {tick}")
     played = sum(decision in accepted for decision in decisions)
     print(f"Glancing blade deflections: {len(decisions)} selected, {played} bound on contact")
 

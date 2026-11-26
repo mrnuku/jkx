@@ -77,6 +77,13 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 	}
 	startTime = torso->GetStartTime( );
 	endTime	  = torso->GetEndTime( );
+	// PM_SetAnimFinal holds even a single source frame for one frameLerp at normal speed.
+	if ( saberMoveData[ move ].flags == AFLAG_ACTIVE && torso->NumFrames( ) == 1 && rate == 1.0f ) {
+		const idMD5Anim *clip = torso->Anim( )->MD5Anim( 0 );
+		if ( clip && clip->FrameRate( ) > 0 ) {
+			endTime = startTime + ( 1000 + clip->FrameRate( ) - 1 ) / clip->FrameRate( );
+		}
+	}
 	if ( d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_BIND actor=%s move=%d clip=%s both=%d blend=%d rate=%.3f start=%d end=%d event=%s\n",
 						  actor.GetName( ), int( move ), torso->AnimName( ), int( both ),

@@ -286,6 +286,10 @@ public:
 	bool					LoadAnim( const char *filename );
 	bool					FromGeneratedCache( void ) const { return fromGeneratedCache; }
 
+	int FrameRate( void ) const {
+		return frameRate;
+	}
+
 	void SetSourceLoopFrames( int frames ) {
 		sourceLoopFrames = frames;
 	}
