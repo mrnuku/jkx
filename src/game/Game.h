@@ -744,7 +744,7 @@ extern rvGameLog *				gameLog;
 // 61: idSys appends ControllerRumblePulse: the game's weapon fire and hits
 //     rumble a gamepad, mixed with the sound system's rumble.
 // 62: JKX renderer bake filter and debug HUD statistics.
-const int GAME_API_VERSION		= 62;
+const int GAME_API_VERSION = 63;
 
 struct gameImport_t {
 

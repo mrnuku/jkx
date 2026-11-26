@@ -113,7 +113,7 @@
 //      precomputed image-program results when an input comes from outside
 //      the shipped packs (a stale module would call past the vtable).
 // 37 - JKX offline event pump, bake filtering and debug HUD statistics.
-#define RENDER_API_VERSION			37
+#define RENDER_API_VERSION			38
 #define RENDER_API_ENTRY_POINT		"GetRenderAPI"
 
 class idSys;

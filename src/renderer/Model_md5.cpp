@@ -37,8 +37,9 @@ static const int MD5_BackSideSurfaceIdOffset = 1000;
 
 namespace {
 	static const unsigned int MD5_MODEL_CACHE_MAGIC = 0x4d34514fU; // "OQ4M"
-	static const int MD5_MODEL_CACHE_VERSION = 1;
-	static const unsigned int MD5_MODEL_GENERATED_CACHE_PARSER_VERSION = 0x00020002U;	// bump when R_BuildDeformInfo's derivation changes: cache hits no longer cross-check against a fresh rebuild
+	static const int		  MD5_MODEL_CACHE_VERSION = 2;
+	static const unsigned int MD5_MODEL_GENERATED_CACHE_PARSER_VERSION =
+		0x00020003U; // bump when R_BuildDeformInfo's derivation changes: cache hits no longer cross-check against a fresh rebuild
 	static const int MD5_CACHE_MAX_JOINTS = 65536;
 	static const int MD5_CACHE_MAX_MESHES = 65536;
 	static const int MD5_CACHE_MAX_VERTS = 1 << 20;
@@ -73,6 +74,7 @@ namespace {
 
 	struct md5CacheMeshStage_t {
 		idStr materialName;
+		idStr				  surfaceName;
 		idList<idVec2> texCoords;
 		int numWeights;
 		idList<jointWeight_t> weights;
@@ -309,8 +311,9 @@ bool idRenderModelMD5::WriteLevelLoadCachePayload( idFile &file ) const {
 			return false;
 		}
 
-		if ( !writer.WriteString( mesh.shader->GetName(), MD5_CACHE_MAX_NAME )
-			|| !writer.WriteInt( mesh.texCoords.Num() ) ) {
+		if ( !writer.WriteString( mesh.surfaceName, MD5_CACHE_MAX_NAME ) ||
+			 !writer.WriteString( mesh.shader->GetName( ), MD5_CACHE_MAX_NAME ) ||
+			 !writer.WriteInt( mesh.texCoords.Num( ) ) ) {
 			return false;
 		}
 		if ( !writer.WriteFloatArray( reinterpret_cast<const float *>( mesh.texCoords.Ptr() ), mesh.texCoords.Num() * 2 ) ) {
@@ -494,9 +497,10 @@ bool idRenderModelMD5::ReadLevelLoadCachePayload( idFile &file ) {
 		md5CacheMeshStage_t &mesh = decodedMeshes[meshIndex];
 		int texCoordCount = 0;
 		int storedWeightCount = 0;
-		if ( !reader.ReadString( mesh.materialName, MD5_CACHE_MAX_NAME ) || mesh.materialName.IsEmpty()
-			|| !reader.ReadCount( texCoordCount, MD5_CACHE_MAX_VERTS, sizeof( idVec2 ) ) || texCoordCount <= 0
-			|| texCoordCount > MD5_CACHE_MAX_MATERIALIZED_VERTS ) {
+		if ( !reader.ReadString( mesh.surfaceName, MD5_CACHE_MAX_NAME ) ||
+			 !reader.ReadString( mesh.materialName, MD5_CACHE_MAX_NAME ) || mesh.materialName.IsEmpty( ) ||
+			 !reader.ReadCount( texCoordCount, MD5_CACHE_MAX_VERTS, sizeof( idVec2 ) ) || texCoordCount <= 0 ||
+			 texCoordCount > MD5_CACHE_MAX_MATERIALIZED_VERTS ) {
 			return false;
 		}
 		mesh.texCoords.SetNum( texCoordCount );
@@ -732,6 +736,7 @@ bool idRenderModelMD5::ReadLevelLoadCachePayload( idFile &file ) {
 	for ( int meshIndex = 0; meshIndex < meshCount; ++meshIndex ) {
 		const md5CacheMeshStage_t &source = decodedMeshes[meshIndex];
 		idMD5Mesh &mesh = staged.meshes[meshIndex];
+		mesh.surfaceName				  = source.surfaceName;
 		mesh.shader = declManager->FindMaterial( source.materialName.c_str() );
 		if ( mesh.shader == NULL || idStr::Icmp( mesh.shader->GetName(), source.materialName.c_str() ) != 0
 			|| mesh.shader->UseUnsmoothedTangents() != ( source.deform.dominantTris.Num() > 0 ) ) {
@@ -836,7 +841,6 @@ idMD5Mesh::ParseMesh
 */
 void idMD5Mesh::ParseMesh( idLexer &parser, int numJoints, const idJointMat *joints ) {
 	idToken		token;
-	idToken		name;
 	int			num;
 	int			count;
 	int			jointnum;
@@ -850,8 +854,10 @@ void idMD5Mesh::ParseMesh( idLexer &parser, int numJoints, const idJointMat *joi
 
 	parser.ExpectTokenString( "{" );
 
+	surfaceName.Clear( );
 	if ( parser.CheckTokenString( "name" ) ) {
-		parser.ReadToken( &name );
+		parser.ReadToken( &token );
+		surfaceName = token;
 	}
 
 	parser.ExpectTokenString( "shader" );
@@ -2047,7 +2053,7 @@ const char *idRenderModelMD5::GetJointName( jointHandle_t handle ) const {
 idRenderModelMD5::NearestJoint
 ====================
 */
-int idRenderModelMD5::NearestJoint( int surfaceId, int a, int b, int c ) const {
+static int MD5MeshIndexForSurface( int surfaceId ) {
 	// Dynamic snapshots retain the source mesh number as their stable surface ID.
 	// Two-sided materials add a reversed surface with the same vertices and an
 	// offset ID, so both generated surfaces resolve to the same authored mesh.
@@ -2056,6 +2062,19 @@ int idRenderModelMD5::NearestJoint( int surfaceId, int a, int b, int c ) const {
 		meshIndex -= MD5_BackSideSurfaceIdOffset;
 	}
 
+	return meshIndex;
+}
+
+const char *idRenderModelMD5::GetHitSurfaceName( int surfaceId ) const {
+	const int index = MD5MeshIndexForSurface( surfaceId );
+	if ( index < 0 || index >= meshes.Num( ) || meshes[ index ].surfaceName.IsEmpty( ) ) {
+		return NULL;
+	}
+	return meshes[ index ].surfaceName.c_str( );
+}
+
+int idRenderModelMD5::NearestJoint( int surfaceId, int a, int b, int c ) const {
+	const int meshIndex = MD5MeshIndexForSurface( surfaceId );
 	if ( meshIndex < 0 || meshIndex >= meshes.Num() ) {
 		return 0;
 	}

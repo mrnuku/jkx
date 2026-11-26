@@ -1930,7 +1930,8 @@ bool idRenderWorldLocal::ModelTrace( modelTrace_t &trace, qhandle_t entityHandle
 
 // jmarshall
 	trace.materialType = NULL;
-// jmarshall end
+	trace.surfaceName  = NULL;
+	// jmarshall end
 
 	if ( entityHandle < 0 || entityHandle >= entityDefs.Num() ) {
 //		common->Error( "idRenderWorld::ModelTrace: index = %i", entityHandle );
@@ -2012,6 +2013,7 @@ bool idRenderWorldLocal::ModelTrace( modelTrace_t &trace, qhandle_t entityHandle
 // jmarshall
 			trace.materialType = R_GetMaterialTypeForTrace( trace.material, surf->geometry, localTrace );
 // jmarshall end
+			trace.surfaceName = refEnt->hModel->GetHitSurfaceName( surf->id );
 			trace.jointNumber = refEnt->hModel->NearestJoint( surf->id, localTrace.indexes[0], localTrace.indexes[1], localTrace.indexes[2] );
 		}
 	}
@@ -2056,6 +2058,7 @@ bool idRenderWorldLocal::Trace( modelTrace_t &trace, const idVec3 &start, const 
 	trace.fraction = 1.0f;
 	trace.point = end;
 	trace.materialType = NULL;
+	trace.surfaceName  = NULL;
 
 	// bounds for the whole trace
 	traceBounds.Clear();
@@ -2175,6 +2178,7 @@ bool idRenderWorldLocal::Trace( modelTrace_t &trace, const idVec3 &start, const 
 					trace.entity = &def->parms;
 					// Dynamic snapshots don't own joint-weight metadata; use their stable
 					// surface ID to ask the source model for the matching authored mesh.
+					trace.surfaceName = def->parms.hModel->GetHitSurfaceName( surf->id );
 					trace.jointNumber = def->parms.hModel->NearestJoint( surf->id, localTrace.indexes[0], localTrace.indexes[1], localTrace.indexes[2] );
 
 					traceBounds.Clear();

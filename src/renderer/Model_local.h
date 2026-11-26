@@ -249,6 +249,7 @@ public:
 	int							NumWeights( void ) const;
 
 private:
+	idStr						surfaceName;
 	idList<idVec2>				texCoords;			// texture coordinates
 	int							numWeights;			// number of weights
 	jointWeight_t *				weights;			// retail-style joint weights for SIMD skinning
@@ -298,6 +299,7 @@ public:
 	virtual const char *		GetJointName( jointHandle_t handle ) const;
 	virtual const idJointQuat *	GetDefaultPose( void ) const;
 	virtual const idJointMat *	GetSkinSpaceToLocalMats( void ) const;
+	const char *GetHitSurfaceName( int surfaceId ) const override;
 	virtual int					NearestJoint( int surfaceId, int a, int b, int c ) const;
 	virtual int					GetSurfaceMask( const char *surface ) const;
 	virtual renderModelCacheType_t LevelLoadCachePayloadType() const;
