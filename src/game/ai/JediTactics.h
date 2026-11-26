@@ -191,9 +191,14 @@ inline const char *JediLateralFlip( Random &draw, bool desann, jediRank_t rank, 
 	return left ? "BOTH_CARTWHEEL_LEFT" : "BOTH_CARTWHEEL_RIGHT";
 }
 
+// Outcast TIMER_Done treats an absent timer as done and holds through its deadline.
+inline bool JediTimerActive( int deadline, int now ) {
+	return deadline != 0 && deadline >= now;
+}
+
 // Jedi_ApplyTimers evaluates the debounced movement command before pmove.
 inline bool JediWalkButton( int forward, int now, int walkingUntil, int tauntingUntil ) {
-	return now < tauntingUntil || ( forward == 0 && now < walkingUntil );
+	return JediTimerActive( tauntingUntil, now ) || ( forward == 0 && JediTimerActive( walkingUntil, now ) );
 }
 
 // Outcast Jedi_ReCalcParryTime uses the executed evasion as well as the actor's rank.
@@ -782,11 +787,6 @@ template<class Random> inline const char *JediButterfly( Random &random, bool ta
 		return nullptr;
 	}
 	return random( 2 ) ? "BOTH_BUTTERFLY_LEFT" : "BOTH_BUTTERFLY_RIGHT";
-}
-
-// Outcast TIMER_Done treats an absent timer as done and holds through its deadline.
-inline bool JediDuckTimerActive( int deadline, int now ) {
-	return deadline != 0 && deadline >= now;
 }
 
 // Grounded branches of Jedi_SaberBlockGo. The middle band ducks even when dodging sideways.

@@ -117,7 +117,7 @@ stateResult_t jkxJedi::State_Legs_JediJump( const stateParms_t &parms ) {
 		// PM_JumpForDir plays the ordinary takeoff without HOLD. PM_Footsteps
 		// can therefore put its legs into a crouch while the torso keeps swinging.
 		if ( !physicsObj.OnGround( ) && move.fl.crouching && !spawnArgs.GetBool( "chargedTakeoff" ) &&
-			 jk2::JediDuckTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time ) &&
+			 jk2::JediTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time ) &&
 			 !idStr::Icmpn( legs->AnimFullName( ), "BOTH_JUMP", 9 ) ) {
 			const int anim = GetAnim( ANIMCHANNEL_LEGS, "BOTH_CROUCH1" );
 			if ( anim ) {
@@ -133,7 +133,7 @@ stateResult_t jkxJedi::State_Legs_JediJump( const stateParms_t &parms ) {
 		return SRESULT_WAIT;
 	}
 	if ( physicsObj.OnGround( ) && move.fl.crouching &&
-		 jk2::JediDuckTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time ) ) {
+		 jk2::JediTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time ) ) {
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_LAND_DUCK t=%d actor=%s from=%s until=%d\n", gameLocal.time, GetName( ),
 							  legs->AnimFullName( ), spawnArgs.GetInt( "saberDuckUntil" ) );
@@ -1607,7 +1607,7 @@ bool jkxJedi::UpdateRunStatus( ) {
 	const bool step = move.moveCommand == MOVE_TO_POSITION && now < spawnArgs.GetInt( "duel_step_until" ) &&
 					  GetEnemy( ) && spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( GetEnemy( ) );
 	const int  tauntingUntil = spawnArgs.GetInt( "taunting" );
-	const bool taunt		 = now < tauntingUntil;
+	const bool taunt		 = jk2::JediTimerActive( tauntingUntil, now );
 	if ( ( !step && !taunt ) || aifl.scripted || !move.fl.moving || move.fl.crouching || !CanMove( ) || move.fl.noRun ||
 		 move.fl.noWalk || IsTethered( ) ) {
 		return idAI::UpdateRunStatus( );
@@ -1694,7 +1694,8 @@ int jkxJedi::RequestStrafe( idEntity &target, int forward, bool walking ) {
 	const bool pressing = spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target ) &&
 						  target.IsType( idActor::Type ) &&
 						  static_cast<idActor &>( target ).GetPainDebounceTime( ) > now;
-	if ( pressing || now < spawnArgs.GetInt( "strafeLeft" ) || now < spawnArgs.GetInt( "strafeRight" ) ) {
+	if ( pressing || jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ) ||
+		 jk2::JediTimerActive( spawnArgs.GetInt( "strafeRight" ), now ) ) {
 		return 0;
 	}
 	const int duration = walking ? 1000 + JediRandomInt( 2001 ) : 300 + JediRandomInt( 701 );
@@ -1754,7 +1755,7 @@ void jkxJedi::ApplyStrafe( idEntity &target, int forward, int right ) {
 bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	const int now = gameLocal.time;
 	const bool thrown = SaberInFlight( );
-	if ( !thrown && now < spawnArgs.GetInt( "taunting" ) ) {
+	if ( !thrown && jk2::JediTimerActive( spawnArgs.GetInt( "taunting" ), now ) ) {
 		return false;
 	}
 	if ( !GetPhysics( )->HasGroundContacts( ) ) {
@@ -1817,7 +1818,7 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 			spawnArgs.Delete( "lock_won_enemy" );
 		}
 	}
-	if ( direction < 0 && now < spawnArgs.GetInt( "noRetreat" ) ) {
+	if ( direction < 0 && jk2::JediTimerActive( spawnArgs.GetInt( "noRetreat" ), now ) ) {
 		direction = 0;
 		spawnArgs.SetInt( "moveback", 0 );
 	}
@@ -1863,7 +1864,8 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 		return false;
 	}
 	const bool retreat = direction < 0;
-	if ( !retreat || now < spawnArgs.GetInt( "strafeLeft" ) || now < spawnArgs.GetInt( "strafeRight" ) ) {
+	if ( !retreat || jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ) ||
+		 jk2::JediTimerActive( spawnArgs.GetInt( "strafeRight" ), now ) ) {
 		return false;
 	}
 	const idVec3 origin = GetPhysics( )->GetOrigin( );
@@ -2450,7 +2452,7 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool		   attacking = moveName >= jkx::LS_A_TL2BR && moveName <= jkx::LS_A_FLIP_SLASH;
 	const bool		   starting	 = moveName >= jkx::LS_S_TL2BR && moveName <= jkx::LS_S_T2B;
 	const bool legsOccupied		 = InChaseRoll( *legPose, gameLocal.time ) || InKnockdown( *legPose, gameLocal.time );
-	const bool		   duckActive = jk2::JediDuckTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time );
+	const bool		   duckActive		 = jk2::JediTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time );
 	const bool		   canDodge	  = grounded && !move.fl.crouching && !duckActive && !attacking && !starting &&
 									!SpinningSaberPose( torsoClip ) && !SpecialOnlySaberPose( torsoClip );
 	const bool strongCut = attackStyle == 3 && attacking;
@@ -3159,7 +3161,7 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 		inFlight			= static_cast<jkxJedi &>( opponent ).SaberInFlight( );
 	}
 	throwing = ReadLitThrow( opponent, throwPosition, throwDirection, false );
-	if ( inFlight && gameLocal.time < spawnArgs.GetInt( "taunting" ) ) {
+	if ( inFlight && jk2::JediTimerActive( spawnArgs.GetInt( "taunting" ), gameLocal.time ) ) {
 		spawnArgs.SetInt( "taunting", 0 );
 	}
 	const bool ranged	 = lightning || throwing;
@@ -3593,7 +3595,7 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	if ( tactic == FORCE_CAST || SaberInFlight( ) || aifl.scripted || enemy == NULL || enemy->health <= 0 ||
 		 enemy->IsHidden( ) || !enemy->IsType( idActor::Type ) || enemy->spawnArgs.GetBool( "force_immune" ) ||
 		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ||
-		 gameLocal.time < spawnArgs.GetInt( "taunting" ) ||
+		 jk2::JediTimerActive( spawnArgs.GetInt( "taunting" ), gameLocal.time ) ||
 		 spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( enemy ) ||
 		 jkxSaberMoveController::IsPaired( enemy ) ) {
 		return false;
@@ -4815,7 +4817,7 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 	spawnArgs.SetInt( "nextFollowThink", ( now - due < interval ? due : now ) + interval );
 	const idVec3 start	  = GetPhysics( )->GetOrigin( );
 	const idVec3 goal	  = guide.GetPhysics( )->GetOrigin( );
-	if ( now < spawnArgs.GetInt( "forceJumpChasing" ) ) {
+	if ( jk2::JediTimerActive( spawnArgs.GetInt( "forceJumpChasing" ), now ) ) {
 		TurnToward( goal );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "JEDI_FOLLOW_FACING t=%d actor=%s ideal=%.2f goalYaw=%.2f yaw=%.2f\n", now, GetName( ),
@@ -4879,7 +4881,7 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 
 void jkxJedi::ApplyChaseCommand( ) {
 	spawnArgs.SetInt( "duel_forwardmove", 127 );
-	if ( jk2::JediDuckTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time ) ) {
+	if ( jk2::JediTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time ) ) {
 		spawnArgs.SetInt( "saberDuckUntil", -1 );
 	}
 }
@@ -4919,7 +4921,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	const idAnimBlend &legs		   = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool wallRunning = spawnArgs.GetInt( "wallRunSide" ) != 0;
 	if ( ( phase != READY && !mobileCut && !wallRunning ) || aifl.scripted || spawnArgs.GetBool( "no_acrobatics" ) ||
-		 gameLocal.time < spawnArgs.GetInt( "jumpChaseDebounce" ) ||
+		 jk2::JediTimerActive( spawnArgs.GetInt( "jumpChaseDebounce" ), gameLocal.time ) ||
 		 ( !wallRunning && GetPhysics( )->GetGravity( ).z < 0.0f && !GetPhysics( )->HasGroundContacts( ) ) ||
 		 ( goalEntity && goalEntity->IsType( idActor::Type ) && !goalEntity->GetPhysics( )->HasGroundContacts( ) ) ) {
 		return false;
@@ -5468,7 +5470,7 @@ void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
 }
 
 jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
-	if ( gameLocal.time < spawnArgs.GetInt( "forceJumpChasing" ) ) {
+	if ( jk2::JediTimerActive( spawnArgs.GetInt( "forceJumpChasing" ), gameLocal.time ) ) {
 		// Jedi_Jumping tracks the enemy independently of the chosen landing point.
 		TurnToward( opponent.GetPhysics( )->GetOrigin( ) );
 		if ( DebugActions( ) ) {
@@ -5546,8 +5548,9 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		}
 	}
 	const int now = gameLocal.time;
-	if ( now >= spawnArgs.GetInt( "noStrafe" ) && now >= spawnArgs.GetInt( "strafeLeft" ) &&
-		 now >= spawnArgs.GetInt( "strafeRight" ) ) {
+	if ( !jk2::JediTimerActive( spawnArgs.GetInt( "noStrafe" ), now ) &&
+		 !jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ) &&
+		 !jk2::JediTimerActive( spawnArgs.GetInt( "strafeRight" ), now ) ) {
 		if ( JediRandomInt( 5 ) == 0 ) {
 			RequestStrafe( opponent, 0, true );
 		} else {
@@ -5563,7 +5566,8 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 			gameLocal.Printf( "JEDI_GRIP_RECOVERY t=%d actor=%s attackUntil=%d\n", now, GetName( ), until );
 		}
 	}
-	const bool taunting	   = now < spawnArgs.GetInt( "taunting" ) && !SaberInFlight( ) && !holdingGrip;
+	const bool taunting =
+		jk2::JediTimerActive( spawnArgs.GetInt( "taunting" ), now ) && !SaberInFlight( ) && !holdingGrip;
 	bool	   tauntAttack = false;
 	if ( taunting ) {
 		const idAnimBlend			  *torso	= animator.CurrentAnim( ANIMCHANNEL_TORSO );
@@ -5599,7 +5603,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	// CombatDistance may have started Grip this tick. Its facing and attack
 	// restrictions use the current power state, including after an evasion.
 	const bool gripping = HoldingStrongGrip( );
-	if ( now >= spawnArgs.GetInt( "noturn" ) ) {
+	if ( !jk2::JediTimerActive( spawnArgs.GetInt( "noturn" ), now ) ) {
 		if ( gripping ) {
 			TurnToward( move.current_yaw );
 		} else {
@@ -5616,11 +5620,11 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		const float desired = idMath::AngleNormalize360( move.ideal_yaw );
 		const float yaw		= idMath::AngleNormalize360( move.current_yaw );
 		int			right	= 0;
-		if ( now < spawnArgs.GetInt( "strafeLeft" ) ) {
+		if ( jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ) ) {
 			if ( desired <= yaw + 60.0f ) {
 				right = -127;
 			}
-		} else if ( now < spawnArgs.GetInt( "strafeRight" ) && desired >= yaw - 60.0f ) {
+		} else if ( jk2::JediTimerActive( spawnArgs.GetInt( "strafeRight" ), now ) && desired >= yaw - 60.0f ) {
 			right = 127;
 		}
 		ApplyStrafe( opponent, spawnArgs.GetInt( "duel_forwardmove" ), right );
@@ -5901,7 +5905,7 @@ void jkxJedi::Think( ) {
 		}
 	}
 	const int duckUntil = spawnArgs.GetInt( "saberDuckUntil" );
-	if ( duckUntil != 0 && !jk2::JediDuckTimerActive( duckUntil, gameLocal.time ) ) {
+	if ( duckUntil != 0 && !jk2::JediTimerActive( duckUntil, gameLocal.time ) ) {
 		spawnArgs.Delete( "saberDuckUntil" );
 		if ( !spawnArgs.GetBool( "cp_crouched" ) ) {
 			SetCombatPointCrouch( false );
@@ -5954,7 +5958,7 @@ void jkxJedi::Think( ) {
 	}
 	RateEnemy( enemy );
 	const bool active = enemy != NULL && enemy->health > 0 && !IsHidden( );
-	const bool		   taunting = active && gameLocal.time < spawnArgs.GetInt( "taunting" );
+	const bool		   taunting = active && jk2::JediTimerActive( spawnArgs.GetInt( "taunting" ), gameLocal.time );
 	const idAnimBlend *torso	= animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const bool gripped = gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
 						 gameLocal.time < spawnArgs.GetInt( "gripRecoveryUntil" );

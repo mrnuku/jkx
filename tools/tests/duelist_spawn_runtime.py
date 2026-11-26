@@ -117,7 +117,7 @@ def main():
     ambush.add_argument("--sentry-fire", action="store_true", help="observe a deployed sentry firing at a Jedi without assigning either enemy")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
     ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
-    ambush.add_argument("--zero-gravity-chase", choices=("wall", "open", "long"), help="test short wall pushes and long pursuit launches with per-actor zero gravity")
+    ambush.add_argument("--zero-gravity-chase", choices=("wall", "open", "long", "retry"), help="test short wall pushes, the chase retry deadline and long launches with per-actor zero gravity")
     ambush.add_argument("--unsupported-chase", action="store_true", help="check pursuit rejects an unsupported destination and recovers once it is lowered")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
@@ -650,6 +650,11 @@ void pursueObject() {
     $patroller.setKey("enemyCheckDebounceTime", "100000");
     $patroller.setKey("saberDuckUntil", "100000");
     sys.println("OBJECT_PURSUIT");
+    ''' + ('''float expiry = sys.getTime() * 1000 + 480.5;
+    $patroller.setKey("jumpChaseDebounce", "" + expiry);
+    sys.wait(0.32);
+    $patroller.setKey("nextDuelThink", "" + expiry);
+    sys.println("OBJECT_RETRY_EXPIRY value=" + expiry);''' if args.zero_gravity_chase == "retry" else "") + '''
     float deadline = sys.getTime() + 2.5;
     while (sys.getTime() < deadline && $patroller.getKey("duelJumping") != "1") {
         sys.waitFrame();
@@ -1615,6 +1620,13 @@ void killShadow() {
         probe = re.search(r"^DUEL_ZERO_G_JUMP t=(\d+) actor=patroller fraction=([\d.]+) forward=(.+) prior=(.+)$", pursuit, re.M)
         if not probe:
             raise RuntimeError("No ordinary zero-gravity jump request")
+        if args.zero_gravity_chase == "retry":
+            expiry = int(float(re.search(r"^OBJECT_RETRY_EXPIRY value=([\d.]+)", pursuit, re.M)[1]))
+            decisions = [int(t) for t in re.findall(r"^DUEL_DECIDE t=(\d+) actor=patroller ", pursuit, re.M)]
+            if (expiry not in decisions or not re.search(rf"^DUEL_HUNT t={expiry} actor=patroller .* seen=1 ", pursuit, re.M)
+                    or int(probe[1]) != next((t for t in decisions if t > expiry), None)):
+                raise RuntimeError(f"Expected navigation at {expiry} and a short jump request next decision: {probe[0]}, {decisions}")
+            print("Chase held through expiry at", expiry)
         attached = args.zero_gravity_chase == "wall"
         launched = re.search(rf"^DUEL_ZERO_G_RELEASE t={probe[1]} actor=patroller legs=BOTH_FORCEJUMP1 velocity=(.+) sound=(\d+)$", pursuit, re.M)
         command = re.search(rf"^DUEL_SHORT_CHASE t={probe[1]} actor=patroller launched={int(attached)} forward=127 retry=(\d+)", pursuit, re.M)

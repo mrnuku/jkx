@@ -396,9 +396,10 @@ static bool CheckJumpGuard( ) {
 }
 
 static bool CheckWalkButton( ) {
-	return jk2::JediWalkButton( 0, 99, 100, 0 ) && !jk2::JediWalkButton( 0, 100, 100, 0 ) &&
-		   !jk2::JediWalkButton( 127, 99, 100, 0 ) && !jk2::JediWalkButton( -127, 99, 100, 0 ) &&
-		   jk2::JediWalkButton( 127, 99, 0, 100 ) && !jk2::JediWalkButton( 127, 100, 0, 100 );
+	return jk2::JediWalkButton( 0, 99, 100, 0 ) && jk2::JediWalkButton( 0, 100, 100, 0 ) &&
+		   !jk2::JediWalkButton( 0, 101, 100, 0 ) && !jk2::JediWalkButton( 127, 99, 100, 0 ) &&
+		   !jk2::JediWalkButton( -127, 99, 100, 0 ) && jk2::JediWalkButton( 127, 99, 0, 100 ) &&
+		   jk2::JediWalkButton( 127, 100, 0, 100 ) && !jk2::JediWalkButton( 127, 101, 0, 100 );
 }
 
 static bool CheckGripTicks( ) {
@@ -735,8 +736,8 @@ static bool CheckRankStyles( ) {
 static bool CheckDuckDecisions( ) {
 	using jk2::guardSide_t;
 	IdleDraws draws = { { 6, 0, 1000 }, { 7, 5, 1001 }, 0, true };
-	if ( jk2::JediDuckTimerActive( 0, 0 ) || !jk2::JediDuckTimerActive( 500, 499 ) ||
-		 !jk2::JediDuckTimerActive( 500, 500 ) || jk2::JediDuckTimerActive( 500, 501 ) ||
+	if ( jk2::JediTimerActive( 0, 0 ) || !jk2::JediTimerActive( 500, 499 ) || !jk2::JediTimerActive( 500, 500 ) ||
+		 jk2::JediTimerActive( 500, 501 ) ||
 		 jk2::JediDuckDuration( draws, 10, guardSide_t::UPPER_RIGHT, true, true ) != 0 ||
 		 jk2::JediDuckDuration( draws, -22, guardSide_t::LOWER_LEFT, false, true ) != 0 ||
 		 jk2::JediDuckDuration( draws, -10, guardSide_t::TOP, false, false ) != 0 ||
