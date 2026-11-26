@@ -983,11 +983,12 @@ void killShadow() {
     if args.disruptor_dodge:
         states = re.findall(r"^DISRUPTOR_TARGET hp=(\d+) speedUntil=(\d*)$", log, re.M)
         shot = re.search(r"^JKX_DISRUPTOR_SHOT (\d+) 0 1 ", log, re.M)
-        if (not shot or len(states) != 2 or not (log.index("DISRUPTOR_TARGET hp=") < shot.start() < log.rindex("DISRUPTOR_TARGET hp="))
-                or states[0][0] != states[1][0]
-                or int(states[1][1] or 0) <= int(shot[1])):
-            raise RuntimeError(f"Grounded torso dodge missing: shot={shot}, target states={states}")
-        print(shot[0], "health and Force Speed deadline:", states)
+        dodge = re.search(r"^JEDI_SHOT_DODGE t=(\d+) actor=patroller surface=(torso\S*) action=(BOTH_DODGE_\w+)$", log, re.M)
+        if (not shot or not dodge or shot[1] != dodge[1] or len(states) != 2
+                or not (log.index("DISRUPTOR_TARGET hp=") < dodge.start() < shot.start() < log.rindex("DISRUPTOR_TARGET hp="))
+                or states[0][0] != states[1][0] or int(states[1][1] or 0) <= int(shot[1])):
+            raise RuntimeError(f"Grounded torso dodge missing: shot={shot}, dodge={dodge}, target states={states}")
+        print(dodge[0], "health and Force Speed deadline:", states)
         return
     if args.sentry_depletion:
         before, marker, after = log.partition("PAS_INSPECT target=1")

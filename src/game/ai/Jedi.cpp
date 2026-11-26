@@ -1498,7 +1498,7 @@ void jkxJedi::FaceDuelOpponent( const idEntity &target ) {
 
 bool jkxJedi::CanMove( ) const {
 	// ClientThink_real clears NPC movement commands during rear strikes and the lunge recovery.
-	return idAI::CanMove( ) &&
+	return gameLocal.time >= spawnArgs.GetInt( "dodgeMoveUntil" ) && idAI::CanMove( ) &&
 		   ( aifl.scripted || health <= 0 || !saberMoves.Committed( ) ||
 			 jk2::JediAllowsLocomotion( saberMoves.Current( ), saberMoves.EndTime( ) - gameLocal.time ) );
 }
@@ -3126,6 +3126,90 @@ bool jkxJedi::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const 
 	}
 	nextAttack = gameLocal.time;
 	return !broken;
+}
+
+// Outcast AI_Jedi::Jedi_DodgeEvasion and G_GetHitLocFromSurfName (MOD_UNKNOWN).
+bool jkxJedi::DodgeInstantShot( idEntity &shooter, const idVec3 &start, const idVec3 &end ) {
+	const int now = gameLocal.time;
+	if ( health <= 0 || !jkx::HasEquippedSaber( *this ) || !GetPhysics( )->HasGroundContacts( ) ||
+		 now < spawnArgs.GetInt( "dodgeMoveUntil" ) || GetModelDefHandle( ) < 0 ) {
+		return false;
+	}
+	modelTrace_t hit;
+	if ( !gameRenderWorld->ModelTrace( hit, GetModelDefHandle( ), start, end, 0.0f ) || !hit.surfaceName ) {
+		return false;
+	}
+	const char				*surface	  = hit.surfaceName;
+	const char				*clip		  = NULL;
+	bool					 low		  = !idStr::Cmpn( surface, "hips", 4 ) || !idStr::Cmpn( surface, "r_leg", 5 ) ||
+											!idStr::Cmpn( surface, "l_leg", 5 );
+	static const char *const dodgeClips[] = { "BOTH_DODGE_FL", "BOTH_DODGE_FR", "BOTH_DODGE_BL",
+											  "BOTH_DODGE_BR", "BOTH_DODGE_L",	"BOTH_DODGE_R" };
+	if ( !idStr::Cmpn( surface, "torso", 5 ) ) {
+		idVec3				chest = GetPhysics( )->GetOrigin( );
+		idMat3				axis  = viewAxis;
+		idVec3				jointOrigin;
+		idMat3				jointAxis;
+		const jointHandle_t joint = animator.GetJointHandle( "thoracic" );
+		if ( joint != INVALID_JOINT && GetJointWorldTransform( joint, now, jointOrigin, jointAxis ) ) {
+			chest = jointOrigin;
+			axis  = ( -jointAxis[ 2 ] ).ToAngles( ).ToMat3( );
+		}
+		const idVec3 delta = hit.point - chest;
+		const float	 side  = delta * -axis[ 1 ];
+		const bool	 front = delta * axis[ 0 ] > 0.0f;
+		if ( delta * axis[ 2 ] < -10.0f ) {
+			low = true;
+		} else if ( side > 4.0f ) {
+			clip = "BOTH_DODGE_L";
+		} else if ( side < -4.0f ) {
+			clip = "BOTH_DODGE_R";
+		} else if ( side > 2.0f ) {
+			clip = front ? "BOTH_DODGE_BL" : "BOTH_DODGE_FL";
+		} else if ( side < -2.0f ) {
+			clip = front ? "BOTH_DODGE_BR" : "BOTH_DODGE_FR";
+		} else {
+			clip = dodgeClips[ JediRandomInt( 6 ) ];
+		}
+	} else if ( !idStr::Cmpn( surface, "head", 4 ) ) {
+		clip = dodgeClips[ JediRandomInt( 4 ) ];
+	} else if ( !idStr::Cmpn( surface, "r_arm", 5 ) || !idStr::Cmpn( surface, "r_hand", 6 ) ||
+				!idStr::Cmpn( surface, "w_", 2 ) ) {
+		clip = "BOTH_DODGE_L";
+	} else if ( !idStr::Cmpn( surface, "l_arm", 5 ) || !idStr::Cmpn( surface, "l_hand", 6 ) ) {
+		clip = "BOTH_DODGE_R";
+	}
+	if ( low ) {
+		if ( !GetEnemy( ) ) {
+			SetEnemy( &shooter );
+		}
+		if ( spawnArgs.GetBool( "no_acrobatics" ) || CombatPhase( ) == KNOCKDOWN || CombatPhase( ) == GETTING_UP ) {
+			return false;
+		}
+	} else if ( !clip ) {
+		return false;
+	}
+	if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP ) {
+		EndForceChannel( false );
+	}
+	if ( low ) {
+		JumpWithClearance( 320, vec3_zero, false, false );
+	} else {
+		if ( !StartPhase( RECOVER, clip ) ) {
+			return false;
+		}
+		spawnArgs.SetInt( "dodgeMoveUntil", phaseEnd + 100 + JediRandomInt( 901 ) );
+		spawnArgs.SetInt( "force_speed_until", phaseEnd );
+		jkx::PlayForceCue( *this, "snd_speed" );
+		if ( !GetEnemy( ) && SetEnemy( &shooter ) ) {
+			AdjustAggression( 10 );
+		}
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_SHOT_DODGE t=%d actor=%s surface=%s action=%s\n", now, GetName( ), surface,
+						  low ? "jump" : clip );
+	}
+	return true;
 }
 
 bool jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
