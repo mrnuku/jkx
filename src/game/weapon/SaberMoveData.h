@@ -186,6 +186,23 @@ inline bool InBrokenParry( saberMoveName_t move ) {
 	return move >= LS_V1_BR && move <= LS_H1_BL;
 }
 
+// WP_GetSaberDeflectionAngle resolves glancing contact in the attacker's yaw frame.
+inline saberMoveName_t DeflectionMove( float right, float up ) {
+	if ( right > 0.25f ) {
+		return up > 0.25f ? LS_D1_TR : ( up < -0.25f ? LS_D1_BR : LS_D1__R );
+	}
+	if ( right < -0.25f ) {
+		return up > 0.25f ? LS_D1_TL : ( up < -0.25f ? LS_D1_BL : LS_D1__L );
+	}
+	if ( up > 0.25f ) {
+		return LS_D1_T_;
+	}
+	if ( up < -0.25f ) {
+		return LS_D1_B_;
+	}
+	return right > 0.0f ? LS_D1_TR : ( right < 0.0f ? LS_D1_TL : LS_D1_T_ );
+}
+
 // WP_SaberDamageTrace resolves a weak attack against active defense in two draws.
 // A broken guard can still stop the attacker's blade.
 template<class Draw>

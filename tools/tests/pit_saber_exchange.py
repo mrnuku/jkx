@@ -756,6 +756,19 @@ def check_npc_lightning(trace, rank):
     raise RuntimeError(f"No complete rank-{rank} NPC Lightning sequence observed in {len(starts)} casts")
 
 
+def report_deflections(trace):
+    bindings = set(re.findall(
+        r"^SABER_BIND actor=(\w+) move=(\d+) clip=\w+ .*? start=(\d+) .*?event=blade_contact$", trace, re.M))
+    decisions = re.findall(r"^DUEL_GLANCE t=(\d+) actor=(\w+) .*? move=(\d+)$", trace, re.M)
+    accepted = set(re.findall(
+        r"^DUEL_DEFLECTION t=(\d+) actor=(\w+) cut=\d+ recoil=(\d+) bound=1$", trace, re.M))
+    for tick, actor, move in accepted:
+        if (actor, move, tick) not in bindings:
+            raise RuntimeError(f"{actor} accepted recoil {move} at {tick} without binding its clip")
+    played = sum(decision in accepted for decision in decisions)
+    print(f"Glancing blade deflections: {len(decisions)} selected, {played} bound on contact")
+
+
 def check_held_disarm(trace, cause):
     if cause == "broken-guard":
         decision = re.search(r"^DUEL_BROKEN_GUARD_DISARM t=(\d+) attacker=luke .*defender=reborn .*released=1$", trace, re.M)
@@ -1781,6 +1794,7 @@ void presentAlternateTarget() {
             print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
+            report_deflections(native_trace)
             if args.duck_landing:
                 landing = re.search(r"^DUEL_LAND_DUCK t=(\d+) actor=reborn from=(\w+) until=(\d+)$", native_trace, re.M)
                 if not landing:

@@ -249,7 +249,7 @@ jkxSaberMoveController::phase_t jkxSaberMoveController::Phase( saberMoveName_t m
 	if ( move >= LS_V1_BR && move <= LS_REFLECT_LL ) {
 		return PHASE_GUARD;
 	}
-	if ( move >= LS_B1_BR && move <= LS_B1_BL ) {
+	if ( move >= LS_B1_BR && move <= LS_D1_B_ ) {
 		return PHASE_RECOIL;
 	}
 	if ( move >= LS_R_TL2BR && move <= LS_R_T2B ) {
@@ -298,6 +298,10 @@ saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t n
 			}
 			return data.chainIdle;
 		case PHASE_RECOIL:
+			if ( current == LS_D1_B_ && !chain ) {
+				// PM_SaberInBounce excludes the downward deflection on attack release.
+				return LS_READY;
+			}
 			if ( !chain && npc && ( style != 3 || chainCount <= gameLocal.random.RandomInt( 2 ) ) &&
 				 ( style != 2 || chainCount <= 2 + gameLocal.random.RandomInt( 4 ) ) ) {
 				return data.chainAttack;
@@ -727,7 +731,8 @@ struct reaction_t {
 
 // WP_GetSaberDeflectionAngle uses the normalized distance along the blade
 // and extrapolates the defender's previous axis by oldDir - newDir.
-float DeflectionDot( const heldBlade_t &swing, const heldBlade_t &guard, const bladeGuard_t &hit ) {
+float DeflectionDot( const heldBlade_t &swing, const heldBlade_t &guard, const bladeGuard_t &hit, idVec3 &direction ) {
+	direction.Zero( );
 	idVec3 oldAxis = swing.previousTip - swing.previousBase;
 	oldAxis.Normalize( );
 	idVec3		newAxis = swing.tip - swing.base;
@@ -743,7 +748,11 @@ float DeflectionDot( const heldBlade_t &swing, const heldBlade_t &guard, const b
 	previous.Normalize( );
 	idVec3 current = guard.tip - guard.base;
 	current.Normalize( );
-	return motion * ( previous + hit.fraction * ( previous - current ) );
+	const idVec3 axis = previous + hit.fraction * ( previous - current );
+	const float	 dot  = motion * axis;
+	direction		  = dot * axis - motion;
+	direction.Normalize( );
+	return dot;
 }
 
 void DecideGuards( const idList<contactPass_t> &passes, bool reverse, idList<reaction_t> &reactions ) {
@@ -1288,12 +1297,27 @@ void jkxSaberMoveController::ResolveContacts( ) {
 				 !( guard.move == LS_READY || ( guard.move >= LS_PARRY_UP && guard.move <= LS_PARRY_LL ) ) ) {
 				continue;
 			}
-			const float dot = DeflectionDot( swing, guard, passes[ i ].guard );
+			idVec3		direction;
+			const float dot = DeflectionDot( swing, guard, passes[ i ].guard, direction );
+			if ( dot <= -0.25f || dot >= 0.25f ) {
+				const float	 yaw		= attacker->IsType( idPlayer::Type )
+											  ? static_cast<idPlayer *>( attacker )->viewAngles.yaw
+											  : attacker->viewAxis[ 0 ].ToYaw( );
+				const idMat3 facing		= idAngles( 0.0f, yaw, 0.0f ).ToMat3( );
+				const float	 right		= direction * -facing[ 1 ];
+				reaction.attackerRecoil = DeflectionMove( right, direction.z );
+				if ( d_saberBattleLog.GetBool( ) ) {
+					gameLocal.Printf( "DUEL_GLANCE t=%d actor=%s dot=%.6f right=%.6f up=%.6f move=%d\n", gameLocal.time,
+									  attacker->GetName( ), dot, right, direction.z, int( reaction.attackerRecoil ) );
+				}
+				continue;
+			}
 			bool		follow;
 			if ( !WeakGuardBreak( dot, swing.power, defense, attacker->spawnArgs.GetInt( "saber_offense", "1" ), follow,
 								  []( int count ) {
 									  return gameLocal.random.RandomInt( count );
 								  } ) ) {
+				reaction.attackerRecoil = swing.controller->Bounce( );
 				continue;
 			}
 			// PM_BrokenParryForParry keys off the pose already held by the defender.
@@ -1371,7 +1395,8 @@ void jkxSaberMoveController::ResolveContacts( ) {
 					? static_cast<jkxJedi *>( attacker )->PlayBladeReaction( reaction.attackerRecoil, true )
 					: static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( attacker )->weapon )
 						  ->PlayBladeReaction( reaction.attackerRecoil );
-			if ( bound && !reaction.broken && attacker->IsType( jkxJedi::Type ) &&
+			const bool knockaway = reaction.move >= LS_K1_T_ && reaction.move <= LS_K1_BL;
+			if ( bound && knockaway && attacker->IsType( jkxJedi::Type ) &&
 				 attacker->spawnArgs.GetInt( "saber_defense" ) < 2 ) {
 				// PM_VelocityForBlockedMove uses the defender's view-relative impact quadrant.
 				idVec3 eye;
@@ -1386,10 +1411,15 @@ void jkxSaberMoveController::ResolveContacts( ) {
 					->LoseHeldSaber( 250.0f * ( 2.0f * view[ 0 ] + side * view[ 1 ] + height * view[ 2 ] ),
 									 "knockaway" );
 			}
-			if ( !reaction.broken && d_saberBattleLog.GetBool( ) ) {
+			if ( knockaway && d_saberBattleLog.GetBool( ) ) {
 				gameLocal.Printf( "DUEL_KNOCKAWAY t=%d defender=%s move=%d attacker=%s cut=%d recoil=%d bound=%d\n",
 								  gameLocal.time, defender->GetName( ), int( reaction.move ), attacker->GetName( ),
 								  int( heldBlades[ i ].move ), int( reaction.attackerRecoil ), int( bound ) );
+			}
+			if ( !reaction.broken && !knockaway && d_saberBattleLog.GetBool( ) ) {
+				gameLocal.Printf( "DUEL_DEFLECTION t=%d actor=%s cut=%d recoil=%d bound=%d\n", gameLocal.time,
+								  attacker->GetName( ), int( heldBlades[ i ].move ), int( reaction.attackerRecoil ),
+								  int( bound ) );
 			}
 		}
 		if ( !reaction.broken ) {
