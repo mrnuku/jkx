@@ -1705,6 +1705,10 @@ void jkxJedi::ApplyStrafe( idEntity &target, int forward, int right ) {
 	spawnArgs.SetInt( "duel_step_until", until );
 	spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &target ) );
 	spawnArgs.SetBool( "duel_step_retreat", false );
+	if ( SaberInFlight( ) && DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_FLIGHT_STRAFE t=%d actor=%s right=%d origin=%s goal=%s\n", now, GetName( ), right,
+						  physicsObj.GetOrigin( ).ToString( 2 ), destination.ToString( 2 ) );
+	}
 }
 
 bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
@@ -5093,20 +5097,22 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	if ( !aifl.scripted && CombatPhase( ) != FORCE_CAST ) {
 		ReadIncomingSwing( true );
 	}
-	if ( SaberInFlight( ) ) {
-		CheckEnemyMovement( opponent );
-		return jk2::jediAttack_t::HOLD;
-	}
 	if ( !aifl.scripted && CanMove( ) && GetPhysics( )->HasGroundContacts( ) ) {
 		const float desired = idMath::AngleNormalize360( move.ideal_yaw );
 		const float yaw		= idMath::AngleNormalize360( move.current_yaw );
 		int			right	= 0;
-		if ( now < spawnArgs.GetInt( "strafeLeft" ) && desired <= yaw + 60.0f ) {
-			right = -127;
+		if ( now < spawnArgs.GetInt( "strafeLeft" ) ) {
+			if ( desired <= yaw + 60.0f ) {
+				right = -127;
+			}
 		} else if ( now < spawnArgs.GetInt( "strafeRight" ) && desired >= yaw - 60.0f ) {
 			right = 127;
 		}
 		ApplyStrafe( opponent, spawnArgs.GetInt( "duel_forwardmove" ), right );
+	}
+	if ( SaberInFlight( ) ) {
+		CheckEnemyMovement( opponent );
+		return jk2::jediAttack_t::HOLD;
 	}
 	const jk2::jediAttack_t request = AttackRequest( opponent );
 	const bool				stepping = move.moveCommand == MOVE_TO_POSITION && !move.fl.done &&

@@ -253,6 +253,16 @@ def check_throw_tracking(trace, required):
         print(f"Verified hilt displacement by flight phase: {ranges}")
 
 
+def check_flight_strafe(held):
+    catch = re.search(r"^DUEL_SABER_CATCH t=(\d+) actor=desann$", held, re.M)
+    if not catch or re.search(r"^DUEL_HILT_DROP .*actor=desann ", held[:catch.start()], re.M):
+        raise RuntimeError("Expected Desann to recover the same throw without a disarm")
+    samples = re.findall(r"^DUEL_FLIGHT_STRAFE t=(\d+) actor=desann right=127 origin=([-\d.]+) ", held[:catch.start()], re.M)
+    if len(samples) < 2 or float(samples[0][1]) - min(float(x) for _, x in samples) < 4:
+        raise RuntimeError("Expected supported rightward travel toward decreasing X before the catch")
+    print(f"In-flight right strafe: X {samples[0][1]} to {min(float(x) for _, x in samples):.2f}, catch at {catch[1]} ms")
+
+
 def check_guided_release(trace, start, sustained=False):
     release = re.search(rf"^DUEL_THROW_RELEASE t=(\d+) actor=desann launch={start} rank=2 dontFire={int(not sustained)}$", trace, re.M)
     if not release:
@@ -1456,10 +1466,13 @@ def main():
     parser.add_argument("--hold-throw", nargs="?", const=3, type=int, choices=(1, 2, 3),
                         help="toggle fire permission during Desann's ranged saber throw at the given rank")
     parser.add_argument("--sustain-throw", action="store_true", help="let Desann hold the rank-two throw until its retail timeout")
+    parser.add_argument("--flight-strafe", action="store_true", help="enable movement and a right strafe timer after launch")
     parser.add_argument("--attack-voice", action="store_true", help="check a wounded Reborn's numbered attack voice in a duel")
     args = parser.parse_args()
     if args.sustain_throw and args.hold_throw != 2:
         parser.error("--sustain-throw requires --hold-throw 2")
+    if args.flight_strafe and (args.hold_throw != 2 or args.sustain_throw):
+        parser.error("--flight-strafe requires --hold-throw 2 without --sustain-throw")
     if args.hold_throw and not (args.native_only and args.battle == "ranged" and args.opponent == "desann"):
         parser.error("--hold-throw requires a native ranged Luke–Desann duel")
     if args.attack_voice and not (args.native_only and args.battle == "near" and args.opponent == "reborn"):
@@ -1612,6 +1625,8 @@ def main():
         stem += "_hold_throw" if args.hold_throw == 3 else f"_hold_throw{args.hold_throw}"
         if args.sustain_throw:
             stem += "_sustained"
+        if args.flight_strafe:
+            stem += "_strafe"
     if args.attack_voice:
         stem += "_attack_voice"
     if args.parry_fall:
@@ -1881,7 +1896,10 @@ void toggleThrow() {
     while ($desann.getFloatKey("saberLaunchDistance") <= 0) {
         sys.waitFrame();
     }
-""" + ('''    $desann.setKey("enemyCheckDebounceTime", "0");
+""" + ('''    $desann.setKey("no_enemy_chase", "0");
+    $desann.setKey("strafeLeft", "0");
+    $desann.setKey("strafeRight", "20000");
+''' if args.flight_strafe else "") + ('''    $desann.setKey("enemyCheckDebounceTime", "0");
     while (!$desann.getIntKey("npc_saber_return") || !$desann.getIntKey("enemyCheckDebounceTime")) {
         sys.waitFrame();
     }
@@ -2204,7 +2222,9 @@ void presentAlternateTarget() {
                         not re.search(starts, before + held, re.M) and len(re.findall(starts, launch, re.M)) == 1):
                     raise RuntimeError("Expected one authorized launch between the two scripted holds")
                 print("Desann suppressed an eligible throw, launched once with permission, then held fire again")
-                if args.hold_throw == 2:
+                if args.flight_strafe:
+                    check_flight_strafe(held)
+                elif args.hold_throw == 2:
                     check_guided_release(launch + held, int(re.search(starts, launch, re.M)[1]), args.sustain_throw)
             if args.hold_fire:
                 report_held_fire(native_trace)
