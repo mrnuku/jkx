@@ -1311,18 +1311,21 @@ bool jkxJedi::FindFollowerEnemy( ) {
 	return true;
 }
 
+bool jkxJedi::SaberThrowButton( ) const {
+	return saberThrowStart == gameLocal.time ||
+		   ( SaberInFlight( ) && !spawnArgs.GetBool( "npc_saber_return" ) &&
+			 jk2::JediHoldThrow( spawnArgs.GetInt( "force_saber_throw_level" ), spawnArgs.GetBool( "no_ranged_fire" ),
+								 gameLocal.time < spawnArgs.GetInt( "force_speed_until" ),
+								 jkx::InBrokenParry( saberMoves.Current( ) ) ) );
+}
+
 void jkxJedi::ReconsiderEnemy( idEntity &opponent, jk2::jediAttack_t request ) {
-	const int  now	= gameLocal.time;
+	const int  now	 = gameLocal.time;
 	const bool speed = now < spawnArgs.GetInt( "force_speed_until" );
-	const bool throwButton =
-		saberThrowStart == now ||
-		( SaberInFlight( ) && !spawnArgs.GetBool( "npc_saber_return" ) &&
-		  jk2::JediHoldThrow( spawnArgs.GetInt( "force_saber_throw_level" ), spawnArgs.GetBool( "no_ranged_fire" ),
-							  speed, jkx::InBrokenParry( saberMoves.Current( ) ) ) );
-	const bool busy = request != jk2::jediAttack_t::HOLD || CombatPhase( ) == FORCE_CAST || throwButton ||
-					  RequestsHiltPickup( ) || speed ||
-					  jk2::JediWalkButton( spawnArgs.GetInt( "duel_forwardmove" ), now, spawnArgs.GetInt( "walking" ),
-										   spawnArgs.GetInt( "taunting" ) );
+	const bool busy	 = request != jk2::jediAttack_t::HOLD || CombatPhase( ) == FORCE_CAST || SaberThrowButton( ) ||
+					   RequestsHiltPickup( ) || speed ||
+					   jk2::JediWalkButton( spawnArgs.GetInt( "duel_forwardmove" ), now, spawnArgs.GetInt( "walking" ),
+											spawnArgs.GetInt( "taunting" ) );
 	if ( now <= spawnArgs.GetInt( "enemyCheckDebounceTime" ) || combat.fl.ignoreEnemies || aifl.scripted ||
 		 ( opponent.health > 0 && busy ) ) {
 		return;
@@ -2240,8 +2243,17 @@ void jkxJedi::ConsumeSaberEvents( ) {
 }
 
 void jkxJedi::UpdateSaberStyle( bool attacking ) {
-	if ( attacking || CombatPhase( ) != READY || saberMoves.Committed( ) ) {
+	const bool altAttack = SaberThrowButton( ) && !spawnArgs.GetBool( "no_ranged_fire" ) && !heldSaberInWater;
+	// WP_SaberLaunch and the guiding pose do not reserve weaponTime.
+	const bool phaseBusy  = tactic != READY && tactic != SABER_FLIGHT && gameLocal.time < phaseEnd;
+	const bool weaponBusy = phaseBusy || saberMoves.Committed( ) || saberMoves.LockWeaponUntil( ) > gameLocal.time;
+	if ( attacking || altAttack || weaponBusy ) {
 		spawnArgs.SetInt( "saberLevelDebounce", gameLocal.time + 1000 + JediRandomInt( 4001 ) );
+		if ( DebugActions( ) && altAttack ) {
+			gameLocal.Printf( "JEDI_STYLE_THROW t=%d actor=%s primary=%d weaponBusy=%d until=%d\n", gameLocal.time,
+							  GetName( ), int( attacking ), int( weaponBusy ),
+							  spawnArgs.GetInt( "saberLevelDebounce" ) );
+		}
 	} else if ( ( !spawnArgs.FindKey( "saberLevelDebounce" ) ||
 				  gameLocal.time > spawnArgs.GetInt( "saberLevelDebounce" ) ) &&
 				JediRandomInt( 11 ) == 0 ) {
@@ -5889,10 +5901,12 @@ void jkxJedi::Think( ) {
 	} else {
 		spawnArgs.SetInt( "duelThinkEnemy", 0 );
 	}
+	if ( decide ) {
+		UpdateSaberStyle( request != jk2::jediAttack_t::HOLD );
+	}
 	UpdatePhase( request );
 	TryAttack( request );
 	if ( decide ) {
-		UpdateSaberStyle( request != jk2::jediAttack_t::HOLD );
 		if ( request != jk2::jediAttack_t::HOLD && team == TEAM_STROGG &&
 			 jk2::JediAttackVoice( JediRandomInt, attackStyle, health, spawnArgs.GetInt( "max_health" ) ) ) {
 			const int event = 1 + JediRandomInt( 3 );

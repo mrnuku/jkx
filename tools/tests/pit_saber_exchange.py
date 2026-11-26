@@ -298,6 +298,12 @@ def check_guided_release(trace, start, sustained=False):
             not tick - inbound[0][2] <= deadline < tick or not catch or int(catch[1]) <= tick):
         raise RuntimeError("Expected uninterrupted outbound flight, release on the first eligible tick, then a catch")
     if sustained:
+        held = [(int(t), int(until)) for t, until in re.findall(
+            r"^JEDI_STYLE_THROW t=(\d+) actor=desann primary=0 weaponBusy=0 until=(\d+)$", trace, re.M)]
+        if not any(start < t < tick and 1000 <= until - t <= 5000 for t, until in held):
+            raise RuntimeError("Guiding alone never refreshed the saber-style deadline")
+        if any(tick < int(t) < int(catch[1]) for t in re.findall(r"^JEDI_STYLE_THROW t=(\d+) actor=desann ", trace, re.M)):
+            raise RuntimeError("Returning saber still supplied alternate attack")
         checks = [int(t) for t in re.findall(r"^DUEL_RECHECK t=(\d+) actor=desann ", trace, re.M)]
         if any(start <= t < tick for t in checks) or not any(tick < t < int(catch[1]) for t in checks):
             raise RuntimeError("Expected enemy search to resume between guided recall and catch")
@@ -2258,6 +2264,8 @@ void presentAlternateTarget() {
     engine_log = profile / "jkx/logs" / f"{label}.log"
     engine_log.unlink(missing_ok=True)
     observation = None
+    if args.sustain_throw:
+        observation = (re.compile(r"^DUEL_THROW_DISABLED"), re.compile(r"^DUEL_SABER_CATCH .*actor=desann"))
     if args.busy_guard and args.skill == 2:
         observation = re.compile(r"^SABER_BIND actor=reborn .*event=predicted_guard")
     elif args.busy_guard:
