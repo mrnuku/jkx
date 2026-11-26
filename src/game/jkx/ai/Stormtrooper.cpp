@@ -178,12 +178,70 @@ bool jkxStormtrooper::CheckEnemyStealth( idActor &target ) {
 	return false;
 }
 
+// NPC_ST_InvestigateEvent first tries the alert position itself. Outcast's
+// hull expands from a waist-height origin; the SDK actor origin is at its feet.
+bool jkxStormtrooper::InvestigationDestination( const idVec3 &position, idVec3 &goal ) {
+	const idClipModel *clip	  = physicsObj.GetClipModel( );
+	const int		   mask	  = physicsObj.GetClipMask( ) & ~CONTENTS_BODY;
+	const idMat3	  &axis	  = physicsObj.GetAxis( );
+	const idVec3	   offset = -physicsObj.GetGravityNormal( ) * 24.0f;
+	const idBounds	   bounds = physicsObj.GetBounds( ).Rotate( axis ).Translate( -offset );
+	idVec3			   center = position;
+	bool			   fits	  = true;
+	for ( int dim = 0; dim < 3; dim++ ) {
+		idVec3 end = center;
+		end[ dim ] += bounds[ 0 ][ dim ];
+		trace_t trace;
+		gameLocal.TracePoint( this, trace, center, end, mask, this );
+		if ( trace.fraction < 1.0f ) {
+			end = center;
+			end[ dim ] += bounds[ 1 ][ dim ] - bounds[ 0 ][ dim ] * trace.fraction;
+			gameLocal.TracePoint( this, trace, center, end, mask, this );
+			if ( trace.fraction < 1.0f ) {
+				fits = false;
+				break;
+			}
+			center = end;
+		}
+	}
+	const idVec3 start = center - offset;
+	if ( fits && !gameLocal.Contents( this, start, clip, axis, mask, this ) ) {
+		trace_t floor;
+		gameLocal.Translation( this, floor, start, start + physicsObj.GetGravityNormal( ) * 512.0f, clip, axis, mask,
+							   this );
+		goal = floor.endpos;
+		return floor.fraction < 1.0f;
+	}
+
+	// NPC_CollectCombatPoints skips marked INVESTIGATE and SQUAD points
+	// for this query, despite the name of the INVESTIGATE flag.
+	float bestDistance = Square( 512.0f );
+	bool  found		   = false;
+	for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
+		if ( !point->spawnArgs.GetBool( "combat_point" ) || ( point->spawnArgs.GetInt( "spawnflags" ) & ( 4 | 8 ) ) ) {
+			continue;
+		}
+		const float distance = ( point->GetPhysics( )->GetOrigin( ) - position ).LengthSqr( );
+		idVec3		destination;
+		int			area;
+		int			cost;
+		if ( distance < bestDistance && RouteToFreePoint( *point, destination, area, cost ) ) {
+			bestDistance = distance;
+			goal		 = destination;
+			found		 = true;
+		}
+	}
+	return found;
+}
+
 void jkxStormtrooper::InvestigateEvent( const idVec3 &position, int level ) {
 	const bool searching = spawnArgs.GetInt( "investigateUntil" ) > gameLocal.time;
 	const int  count	 = Min( 4, spawnArgs.GetInt( "investigateCount" ) + ( searching ? 2 : 1 ) );
-	const bool walk		 = level > int( jk2::alertLevel_t::MINOR ) && count > 1 && RangedChaseEnabled( );
+	idVec3	   goal		 = position;
+	const bool walk		 = level > int( jk2::alertLevel_t::MINOR ) && count > 1 && RangedChaseEnabled( ) &&
+						   InvestigationDestination( position, goal );
 	spawnArgs.SetInt( "investigateCount", count );
-	spawnArgs.SetVector( "investigateGoal", position );
+	spawnArgs.SetVector( "investigateGoal", walk ? goal : position );
 	spawnArgs.SetInt( "pauseTime", gameLocal.time );
 	const int duration =
 		level >= int( jk2::alertLevel_t::DANGER ) ? TrooperDelay( 500, 2500 ) : count * ( walk ? 5000 : 1000 );
