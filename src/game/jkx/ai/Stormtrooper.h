@@ -13,6 +13,7 @@ protected:
 	bool CheckForEnemy( bool useFov, bool force = false ) override;
 	bool CheckActions( ) override;
 	bool UpdateRunStatus( ) override;
+	void UpdateWeaponPresentation( ) override;
 	bool GetWatchPoint( idVec3 &point ) override;
 	idEntity *FindCombatPoint( const idEntity &target, int &cost ) override;
 	bool EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) override;
