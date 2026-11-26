@@ -2539,3 +2539,13 @@ On the final build, bridge trial three recorded Tavion's low-blade decision at 3
 ### Reborn saber style follows current rank
 
 Outcast Jedi_AdjustSaberAnimLevel assigns enemy civilians and junior lieutenants fast style and crewmen and ensigns medium style before applying the ordinary offense cap. Tavion and Desann retain their class styles. Four converted Reborn definitions now use the runtime rule. The native fixture covers team, rank and offense. Two staged medium Pit checks used the same Reborn definition against Luke with different spawn ranks. The ensign bound and played BOTH_A2__R__L at 1312 ms. The civilian bound and played a fast basic cut. Both checks required the matching torso pose on the binding tick. The placement trace found floor support, and both actors exchanged attack requests during these checks. Idle style changes during nonweapon poses still need separate qualification.
+
+### Class-specific blade reach during pursuit and contact
+
+Outcast WP_SaberInitBladeData gives Desann a 48-unit maximum, Reborn variants 32 and other classes 40. Jedi_SetEnemyInfo subtracts the wielder's maximum when predicting reach to an actor. JKX previously used 40 for all duelists. The exported class length now feeds predicted reach, blade extension and retraction, held and thrown endpoints, and the corresponding traces. Five staged actor definitions were refreshed. The native sweep fixture passed.
+
+In two staged medium Pit fights, the maximum distance between the sampled hilt and clipped tip was 48.01 across 3,246 Desann poses and 32.01 across 1,438 Reborn poses. Luke measured 40.01 in both controls. Trace coordinates are rounded to hundredths. Desann defeated Luke and Luke defeated Reborn. These fights qualify the endpoints used during combat. They do not independently qualify thrown contact at maximum range.
+
+The floor-support fallback in Jedi_ClearPathToSpot is reached only after the same raised hull has swept through the whole segment unobstructed, without even hitting its target. Placing an ordinary solid at an intermediate sample intercepts the preceding hull sweep. The existing start-overlap fixture therefore cannot demonstrate the support fallback for that same solid. The fallback remains source-matched.
+
+A separate opening-style discrepancy remains. WP_SaberInitBladeData gives an enemy lieutenant the strong opening style after the Shadowtrooper exception, and randomly selects the opening style for ordinary allied Jedi. JKX currently passes style one at spawn for non-Shadowtroopers without a specific override. Later adjustments and opening selection are distinct retail rules.

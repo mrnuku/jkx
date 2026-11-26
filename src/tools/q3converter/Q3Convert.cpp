@@ -18877,6 +18877,10 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 				  "\"attackRange\" \"0 76\"\n\"tactical_rush\" \"1\"\n\"eye_height\" \"54\"\n"
 				  "\"saber_equipped\" \"1\"\n\"snd_swing\" \"saber_swing\"\n"
 				  "\"snd_saber_block\" \"saber_block\"\n\"snd_saber_on\" \"saber_on\"\n";
+	// WP_SaberInitBladeData selects the maximum blade length by NPC class.
+	if ( reborn || idStr::Icmp( npc.GetString( "class" ), "desann" ) == 0 ) {
+		definition += va( "\"saberLengthMax\" \"%d\"\n", reborn ? 32 : 48 );
+	}
 	if ( shadowtrooper ) {
 		definition += "\"npc_class\" \"shadowtrooper\"\n\"health_per_skill\" \"0\"\n";
 		definition += "\"force_jump_level\" \"3\"\n\"force_speed_level\" \"3\"\n";

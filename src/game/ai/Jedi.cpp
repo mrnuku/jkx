@@ -549,7 +549,7 @@ float jkxJedi::EnemyDistance( const idEntity &target, idVec3 *direction ) const 
 		*direction = distance > 0.0f ? delta / distance : vec3_zero;
 	}
 	if ( target.IsType( idActor::Type ) ) {
-		return distance - jkx::SABER_BLADE_LENGTH - physics->GetBounds( )[ 1 ].x * 1.5f - 16.0f;
+		return distance - MaxBladeLength( ) - physics->GetBounds( )[ 1 ].x * 1.5f - 16.0f;
 	}
 	return distance;
 }
@@ -4586,7 +4586,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 	}
 	spawnArgs.SetVector( "npc_saber_position", position );
 	if ( !spawnArgs.GetBool( "saberReturningUnlit" ) ) {
-		jk2::ThrownSaberAlert( *this, position, jkx::SABER_BLADE_LENGTH );
+		jk2::ThrownSaberAlert( *this, position, MaxBladeLength( ) );
 	}
 	if ( !returning && trace.fraction < 1.0f ) {
 		spawnArgs.SetBool( "npc_saber_return", true );
@@ -4637,7 +4637,7 @@ void jkxJedi::PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &positio
 		presentation.Clear( );
 		return;
 	}
-	const idVec3 endpoint = bladeBase - bladeAxis[ 0 ] * jkx::SABER_BLADE_LENGTH;
+	const idVec3 endpoint = bladeBase - bladeAxis[ 0 ] * MaxBladeLength( );
 	trace_t		 blade;
 	gameLocal.TracePoint( this, blade, bladeBase, endpoint, MASK_SOLID, this );
 	PresentBlade( bladeBase, blade );
@@ -4933,6 +4933,14 @@ bool jkxJedi::ReadBladeSocket( idVec3 &base, idMat3 &axis ) {
 	return true;
 }
 
+float jkxJedi::MaxBladeLength( ) const {
+	return spawnArgs.GetFloat( "saberLengthMax", "40" );
+}
+
+bool jkxJedi::ReadBlade( idVec3 &base, trace_t &trace ) {
+	return ReadBlade( base, trace, MaxBladeLength( ) );
+}
+
 bool jkxJedi::ReadBlade( idVec3 &base, trace_t &trace, float length ) {
 	idMat3 axis;
 	if ( !ReadBladeSocket( base, axis ) ) {
@@ -4958,8 +4966,9 @@ void jkxJedi::PresentBlade( const idVec3 &base, const trace_t &solid, float exte
 float jkxJedi::UpdateBladeTravel( ) {
 	const bool	active	  = spawnArgs.GetBool( "saber_active" );
 	const bool	extending = spawnArgs.GetBool( "bladeExtending" );
-	const float length	  = jkx::SaberBladeLengthAt( spawnArgs.GetFloat( "bladeTravelLength" ), extending,
-													 gameLocal.time - spawnArgs.GetInt( "bladeTravelStart" ), 1000 );
+	const float length =
+		jkx::SaberBladeLengthAt( spawnArgs.GetFloat( "bladeTravelLength" ), extending,
+								 gameLocal.time - spawnArgs.GetInt( "bladeTravelStart" ), 1000, MaxBladeLength( ) );
 	if ( extending != active ) {
 		spawnArgs.SetFloat( "bladeTravelLength", length );
 		spawnArgs.SetInt( "bladeTravelStart", gameLocal.time );
@@ -4995,7 +5004,7 @@ void jkxJedi::UpdateBlade( ) {
 	}
 	const idVec3 &tip = trace.endpos;
 	saberMoves.TracePose( *this, base, tip );
-	PresentBlade( base, trace, length / jkx::SABER_BLADE_LENGTH );
+	PresentBlade( base, trace, length / MaxBladeLength( ) );
 	if ( !active ) {
 		saberMoves.ClearBladeHistory( );
 		return;

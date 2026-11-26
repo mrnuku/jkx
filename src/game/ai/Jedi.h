@@ -230,7 +230,9 @@ private:
 	void UpdatePhase( jk2::jediAttack_t request );
 	float UpdateBladeTravel( );
 	void UpdateBlade( );
-	bool ReadBlade( idVec3 &base, trace_t &trace, float length = jkx::SABER_BLADE_LENGTH );
+	bool ReadBlade( idVec3 &base, trace_t &trace, float length );
+	bool ReadBlade( idVec3 &base, trace_t &trace );
+	float MaxBladeLength( ) const;
 	bool ReadBladeSocket( idVec3 &base, idMat3 &axis );
 	bool heldSaberInWater = false;
 
