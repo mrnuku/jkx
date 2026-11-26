@@ -258,6 +258,10 @@ def check_guided_release(trace, start, sustained=False):
     if (not inbound or inbound[0][0] != tick or not outbound or any(s[1] or s[3] < 1.0 for s in outbound) or
             not tick - inbound[0][2] <= deadline < tick or not catch or int(catch[1]) <= tick):
         raise RuntimeError("Expected uninterrupted outbound flight, release on the first eligible tick, then a catch")
+    if sustained:
+        checks = [int(t) for t in re.findall(r"^DUEL_RECHECK t=(\d+) actor=desann ", trace, re.M)]
+        if any(start <= t < tick for t in checks) or not any(tick < t < int(catch[1]) for t in checks):
+            raise RuntimeError("Expected enemy search to resume between guided recall and catch")
     print(f"Guided saber returned after {tick - start} ms and was caught after {int(catch[1]) - start} ms")
 
 
@@ -1868,7 +1872,8 @@ void toggleThrow() {
     while ($desann.getFloatKey("saberLaunchDistance") <= 0) {
         sys.waitFrame();
     }
-""" + ('''    while (!$desann.getIntKey("npc_saber_return")) {
+""" + ('''    $desann.setKey("enemyCheckDebounceTime", "0");
+    while (!$desann.getIntKey("npc_saber_return") || !$desann.getIntKey("enemyCheckDebounceTime")) {
         sys.waitFrame();
     }
 ''' if args.sustain_throw else "") + """
