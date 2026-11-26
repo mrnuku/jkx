@@ -172,7 +172,10 @@ static bool CheckAttackVoice( ) {
 }
 
 static bool CheckThrowRelease( ) {
-	return !jk2::JediReleaseThrow( 1000, 3, true, false, false ) &&
+	return jk2::JediThrowStrength( true, 1, 90 ) == 30 && jk2::JediThrowStrength( true, 2, 90 ) == 30 &&
+		   jk2::JediThrowStrength( true, 3, 500 ) == 200 && jk2::JediThrowStrength( false, 1, 50 ) == 50 &&
+		   jk2::JediThrowStrength( false, 2, 50 ) == 150 && jk2::JediThrowStrength( false, 3, 500 ) == 100 &&
+		   !jk2::JediReleaseThrow( 1000, 3, true, false, false ) &&
 		   jk2::JediReleaseThrow( 1001, 3, true, false, false ) &&
 		   !jk2::JediReleaseThrow( 1001, 2, false, false, false ) &&
 		   jk2::JediReleaseThrow( 1001, 1, false, false, false ) &&

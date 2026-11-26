@@ -599,6 +599,15 @@ enum class painSource_t {
 	CRUSH
 };
 
+inline float JediThrowStrength( bool pull, int rank, float distance ) {
+	if ( pull ) {
+		const float strength = distance < 200.0f ? distance : 200.0f;
+		return rank < 3 ? strength / 3.0f : strength;
+	}
+	const float strength = distance < 100.0f ? 200.0f - distance : 100.0f;
+	return rank < 2 ? strength / 3.0f : strength;
+}
+
 // ForceThrow writes weaponTime separately from torsoAnimTimer.
 inline int ForceThrowHold( bool pull, bool speedActive, float timeScale ) {
 	const int hold = pull ? 200 : 650;

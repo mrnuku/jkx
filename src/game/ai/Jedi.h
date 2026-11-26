@@ -157,6 +157,7 @@ private:
 	bool TryForcePower( bool &attackPressed );
 	bool ResistPoseUsesBothChannels( );
 	bool ResistJediThrow( jkxJedi &caster, bool pull, int rank );
+	void ApplyThrowVelocity( idActor &caster, bool pull, int rank );
 	void HoldForceThrow( bool pull, bool torsoOnly );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );
