@@ -55,6 +55,13 @@ struct IdleDraws {
 
 static bool CheckSquadPointChoices( ) {
 	using namespace jk2;
+	if ( SquadEnemyContact( 10100, 100 ) != enemyContact_t::ENGAGED ||
+		 SquadEnemyContact( 10101, 100 ) != enemyContact_t::SCOUT ||
+		 SquadEnemyContact( 180100, 100 ) != enemyContact_t::SCOUT ||
+		 SquadEnemyContact( 180101, 100 ) != enemyContact_t::DISSOLVE ||
+		 SquadEnemyContact( 180101, 180100 ) != enemyContact_t::ENGAGED ) {
+		return false;
+	}
 	if ( RetreatPointPass( 513 * 513, true, true, false ) != 0 ||
 		 RetreatPointPass( 513 * 513, true, true, true ) != 4 || RetreatPointPass( 100, true, true, true ) != 1 ||
 		 RetreatPointPass( 100, true, false, true ) != 2 || RetreatPointPass( 100, false, true, true ) != 3 ) {

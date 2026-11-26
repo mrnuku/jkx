@@ -21,6 +21,19 @@ enum combatPointFlags_t {
 	CP_RETREAT		  = 131072
 };
 
+enum class enemyContact_t {
+	ENGAGED,
+	SCOUT,
+	DISSOLVE
+};
+
+inline enemyContact_t SquadEnemyContact( int now, int lastSeen ) {
+	if ( lastSeen < now - 180000 ) {
+		return enemyContact_t::DISSOLVE;
+	}
+	return lastSeen < now - 10000 ? enemyContact_t::SCOUT : enemyContact_t::ENGAGED;
+}
+
 inline int RetreatPointPass( float distanceSquared, bool cover, bool displaced, bool inPVS ) {
 	if ( cover && displaced && !inPVS && distanceSquared < 2048.0f * 2048.0f ) {
 		return 0;

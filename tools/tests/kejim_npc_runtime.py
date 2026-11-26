@@ -80,6 +80,7 @@ def main() -> None:
     parser.add_argument("--squad-save", action="store_true", help="reload a shuttle guard's active cover order")
     parser.add_argument("--reservation", action="store_true", help="test two shuttle guards competing for one point")
     parser.add_argument("--no-groups", action="store_true", help="disable and restore a shuttle guard's squad eligibility")
+    parser.add_argument("--lost-enemy", action="store_true", help="observe a shuttle squad after three minutes without sight")
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     args = parser.parse_args()
@@ -88,7 +89,7 @@ def main() -> None:
     label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
     config = profile / "jkx/configs" / (label + ".cfg")
     commands = weapon_commands() if args.weapons else actor_commands()
-    if args.shuttle or args.officer or args.squad_save or args.reservation or args.no_groups:
+    if args.shuttle or args.officer or args.squad_save or args.reservation or args.no_groups or args.lost_enemy:
         label = "kejim-shuttle-spotting"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
@@ -97,6 +98,25 @@ def main() -> None:
             "setviewpos 335 -1796 8 0", "waitMsec 800", "openq4_testInput 900 forward 127",
             "waitMsec 1300", "openq4_testInput 0", "waitMsec 8000", "getviewpos", "testMission q3_stormtrooper_349",
         ]
+        if args.lost_enemy:
+            label = "kejim-squad-loss"
+            config = profile / "jkx/configs" / (label + ".cfg")
+            start = commands.index("setviewpos 335 -1796 8 0")
+            # Keep the two witnesses awake outside Kyle's PVS and isolate the
+            # timeout from Jan intervening or a guard dying during the wait.
+            commands[start:start] = [
+                """script '$q3_jan_347.remove()'""",
+            ]
+            guards = ("q3_stormtrooper_349", "q3_stormtrooper_1476")
+            for guard in guards:
+                commands[start:start] = [f"""script '${guard}.setNeverDormant(1)'""",
+                                         f"""script '${guard}.jkxSetActor("SET_INVINCIBLE", 1)'"""]
+            commands = commands[:commands.index("waitMsec 8000")] + [
+                "waitMsec 1100", "echo LOSS_START", "setviewpos 1255 -229 -561 270",
+                "timescale 4", "waitMsec 30000", "ai_debugActions *", "waitMsec 45000",
+                *(f"testMission {guard}" for guard in guards),
+                "echo LOSS_END", "timescale 1",
+            ]
         if args.no_groups:
             label = "kejim-shuttle-no-groups"
             config = profile / "jkx/configs" / (label + ".cfg")
@@ -181,7 +201,22 @@ def main() -> None:
                      ROOT / ".tmp/jkx/runtime-cache", label,
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                      "+exec", "configs/" + config.name], 180, visible=True)
+                      "+exec", "configs/" + config.name], 340 if args.lost_enemy else 180, visible=True)
+    if args.lost_enemy:
+        trial = log.partition("\nLOSS_START")[2].partition("\nLOSS_END")[0]
+        observations = re.findall(r"ST_SQUAD t=(\d+) actor=q3_stormtrooper_349 enemy=player1 visible=0 .*?"
+                                  r"state=(\d+) .*?lastSeen=(\d+)", trial)
+        search = re.search(r"ST_SEARCH t=(\d+) actor=q3_stormtrooper_349 ", trial)
+        if not search or not any(state == "6" for _, state, _ in observations):
+            raise RuntimeError("Missing transition from last-seen scouting to lost-enemy search")
+        if not observations or int(search[1]) - int(observations[-1][2]) <= 180000:
+            raise RuntimeError("Squad dissolved prematurely")
+        for guard in guards:
+            decision = re.search(rf"ST_SEARCH t={search[1]} actor={guard} (.*)", trial)
+            if not decision or not re.match(r"home=(?:[1-9]\d* enemyArea=\d+ ownArea=[1-9]\d*|0 ownArea=0 fallback=default)", decision[1]):
+                raise RuntimeError(f"Missing search or no-waypoint fallback for {guard} at dissolution")
+        print(f"Squad dissolved at {search[1]} ms after last sight at {observations[-1][2]} ms.")
+        return
     if args.no_groups:
         solo = log.partition("\nSOLO_RESULT 1")[2]
         solo, joined, grouped = solo.partition("\nJOIN_RESULT 1")
