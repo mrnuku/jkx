@@ -3403,8 +3403,11 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 								  !( power == FORCE_SABER_THROW && speedActive ) && distance >= selected.minRange &&
 								  distance <= selected.maxRange && ForceTrace( target, selected.maxRange );
 	const bool started =
-		clear && !( power == FORCE_GRIP && weaponBusy ) &&
+		clear && !( power == FORCE_SABER_THROW && dontFire ) && !( power == FORCE_GRIP && weaponBusy ) &&
 		StartForcePower( power, target, idMath::ClampInt( 1, 3, spawnArgs.GetInt( selected.rankKey ) ) );
+	if ( clear && power == FORCE_SABER_THROW && dontFire && DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_THROW_SUPPRESSED t=%d actor=%s\n", gameLocal.time, GetName( ) );
+	}
 	if ( power == FORCE_PULL ) {
 		const int duckUntil = gameLocal.time + 3 * static_cast<int>( reach );
 		spawnArgs.SetInt( "saberDuckUntil", duckUntil );
@@ -4061,10 +4064,21 @@ void jkxJedi::UpdateThrownSaber( ) {
 		}
 		return;
 	}
-	const bool	 returning	 = spawnArgs.GetBool( "npc_saber_return" );
+	const int rank		= spawnArgs.GetInt( "force_saber_throw_level" );
+	bool	  returning = spawnArgs.GetBool( "npc_saber_return" );
+	if ( !returning && spawnArgs.GetBool( "saber_active" ) &&
+		 jk2::JediReleaseThrow( gameLocal.time - saberThrowStart, rank, spawnArgs.GetBool( "no_ranged_fire" ),
+								gameLocal.time < spawnArgs.GetInt( "force_speed_until" ),
+								jkx::InBrokenParry( saberMoves.Current( ) ) ) ) {
+		returning = true;
+		spawnArgs.SetBool( "npc_saber_return", true );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_THROW_RELEASE t=%d actor=%s launch=%d rank=%d dontFire=%d\n", gameLocal.time,
+							  GetName( ), saberThrowStart, rank, int( spawnArgs.GetBool( "no_ranged_fire" ) ) );
+		}
+	}
 	idVec3		 destination = returning ? handPoint : spawnArgs.GetVector( "npc_saber_aim" );
 	idActor		*homing		 = NULL;
-	const int	 rank		 = spawnArgs.GetInt( "force_saber_throw_level" );
 	if ( !returning && rank == 3 ) {
 		homing = ThrownSaberEnemy( *this, handPoint, position, DebugActions( ) );
 		if ( homing != NULL ) {

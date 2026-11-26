@@ -1423,8 +1423,11 @@ def main():
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     parser.add_argument("--hold-reborn", action="store_true", help="verify a grounded Reborn cancels an ordinary evasion jump when chase is disabled")
     parser.add_argument("--hold-fire", action="store_true", help="verify Tavion can parry but cannot attack under SET_DONT_FIRE")
+    parser.add_argument("--hold-throw", action="store_true", help="toggle fire permission during Desann's ranged saber throw")
     parser.add_argument("--attack-voice", action="store_true", help="check a wounded Reborn's numbered attack voice in a duel")
     args = parser.parse_args()
+    if args.hold_throw and not (args.native_only and args.battle == "ranged" and args.opponent == "desann"):
+        parser.error("--hold-throw requires a native ranged Luke–Desann duel")
     if args.attack_voice and not (args.native_only and args.battle == "near" and args.opponent == "reborn"):
         parser.error("--attack-voice requires a native near Luke–Reborn duel")
     if args.hold_fire and not (args.native_only and args.battle == "near" and args.opponent == "tavion"):
@@ -1571,6 +1574,8 @@ def main():
         stem += "_hold_reborn"
     if args.hold_fire:
         stem += "_hold_fire"
+    if args.hold_throw:
+        stem += "_hold_throw"
     if args.attack_voice:
         stem += "_attack_voice"
     if args.parry_fall:
@@ -1694,6 +1699,10 @@ def main():
                 native[-1] += " no_enemy_chase 1"
             if args.attack_voice:
                 native[-1] += " health 1000"
+            if args.hold_throw:
+                native[-1] += (" no_enemy_chase 1 no_acrobatics 1 no_ranged_fire 1 force_attack_chance_scale 1"
+                               " force_saber_throw_level 3 force_pull_level 0 force_grip_level 0 force_lightning_level 0")
+                native.extend(['script "$luke.becomePassive(1);"', "testMission call toggleThrow"])
             if args.throw_alternate:
                 native[-1] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
                                " force_grip_level 0 force_lightning_level 0")
@@ -1827,6 +1836,19 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.hold_throw:
+        functions.append("""
+void toggleThrow() {
+    sys.wait(8);
+    $desann.setKey("no_ranged_fire", "0");
+    sys.println("DUEL_THROW_ALLOWED");
+    while ($desann.getFloatKey("saberLaunchDistance") <= 0) {
+        sys.waitFrame();
+    }
+    $desann.setKey("no_ranged_fire", "1");
+    sys.println("DUEL_THROW_DISABLED");
+}
+""")
     if args.spectator and args.opponent != "tavion":
         # The replacement has its own collision hull. An eye-height or mesh origin
         # cannot establish whether that hull fits on the chosen piece of walkway.
@@ -2133,6 +2155,14 @@ void presentAlternateTarget() {
             print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
+            if args.hold_throw:
+                before, allowed, after = native_trace.partition("DUEL_THROW_ALLOWED")
+                launch, disabled, held = after.partition("DUEL_THROW_DISABLED")
+                starts = r"^DUEL_FORCE_START t=(\d+) actor=desann power=force_saber_throw_level "
+                if not (allowed and disabled and "DUEL_THROW_SUPPRESSED " in before and
+                        not re.search(starts, before + held, re.M) and len(re.findall(starts, launch, re.M)) == 1):
+                    raise RuntimeError("Expected one authorized launch between the two scripted holds")
+                print("Desann suppressed an eligible throw, launched once with permission, then held fire again")
             if args.hold_fire:
                 report_held_fire(native_trace)
             if args.hold_reborn:
