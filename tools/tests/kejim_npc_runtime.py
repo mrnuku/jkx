@@ -78,6 +78,7 @@ def main() -> None:
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
     parser.add_argument("--officer", action="store_true", help="trace the first grey officer during the shuttle encounter")
     parser.add_argument("--squad-save", action="store_true", help="reload a shuttle guard's active cover order")
+    parser.add_argument("--reservation", action="store_true", help="test two shuttle guards competing for one point")
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     args = parser.parse_args()
@@ -86,7 +87,7 @@ def main() -> None:
     label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
     config = profile / "jkx/configs" / (label + ".cfg")
     commands = weapon_commands() if args.weapons else actor_commands()
-    if args.shuttle or args.officer or args.squad_save:
+    if args.shuttle or args.officer or args.squad_save or args.reservation:
         label = "kejim-shuttle-spotting"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
@@ -111,6 +112,27 @@ def main() -> None:
                 "saveGame SquadManeuver", "waitMsec 350", "echo SQUAD_LOAD", "loadGame SquadManeuver",
                 "testMission q3_stormtrooper_349", "waitMsec 2400", "echo SQUAD_RESUMED",
             ]
+        if args.reservation:
+            label = "kejim-shuttle-reservation"
+            config = profile / "jkx/configs" / (label + ".cfg")
+            scene = (runtime / "jkx/maps/jk2/kejim_post.map").read_text(encoding="utf-8")
+            markers = re.findall(r'^"name" "(q3_combat_point_\d+)"', scene, re.M)
+            point = "q3_combat_point_1481"
+            if point not in markers:
+                raise RuntimeError("Shuttle combat point missing from staged scene")
+            guards = ("q3_stormtrooper_349", "q3_stormtrooper_1476")
+            commands[1] = "ai_debugActions *"
+            setup = [f"""script '${m}.setKey("combat_point", "0")'""" for m in markers if m != point]
+            start = commands.index("setviewpos 335 -1796 8 0")
+            commands[start:start] = setup
+            commands = commands[:commands.index("waitMsec 8000")] + ["waitMsec 1800"]
+            for actor in guards:
+                commands.append(f"testMission {actor}")
+            commands.append("echo COVER_OWNER_DIES")
+            # The ordinary squad scheduler decides which of the two wins the reservation.
+            for actor in guards:
+                commands.append(f"""script 'if (${actor}.getFloatKey("cp_point") > 0) ${actor}.kill()'""")
+            commands.extend(["waitMsec 3200", *(f"testMission {actor}" for actor in guards), "echo COVER_END"])
     if args.generator or args.disarm:
         label = "kejim-generator-disarm" if args.disarm else "kejim-generator-squad"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -151,6 +173,22 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 180, visible=True)
+    if args.reservation:
+        before, marker, after = log.partition("\nCOVER_OWNER_DIES")
+        after = after.partition("\nCOVER_END")[0]
+        assignment = rf"JKX_COMBAT_POINT actor=(\S+) point={point} "
+        old = set(re.findall(assignment, before))
+        new = set(re.findall(assignment, after))
+        if not marker or len(old) != 1 or len(new) != 1 or old | new != set(guards):
+            raise RuntimeError(f"Missing exclusive handoff at {point}: {old} -> {new}")
+        owner = old.pop()
+        successor = new.pop()
+        if not re.search(rf"testMission: name={owner} health=(?:0|-\d+)\b", after):
+            raise RuntimeError("The original owner did not die")
+        if not re.search(rf"testMissionAI: name={successor} .*?goal={point}\b", after):
+            raise RuntimeError("The surviving guard did not adopt the released movement goal")
+        print(f"{owner} held {point} until death, then {successor} took it.")
+        return
     if args.disarm:
         active = log.partition("\nDISARM_BEGIN")[2].partition("\nDISARM_END")[0]
         if "DISARM_RESULT 1" not in active or not re.search(r"FLEE_DEADLINE [1-9]\d*", active):
