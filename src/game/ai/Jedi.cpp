@@ -3764,6 +3764,37 @@ bool jkxJedi::ResistJediThrow( jkxJedi &caster, bool pull, int rank ) {
 	return true;
 }
 
+// ForceThrow and G_Throw preserve the receiver's velocity and impose a minimum upward speed.
+void jkxJedi::ApplyThrowVelocity( idActor &caster, bool pull, int rank ) {
+	idVec3		direction = OutcastActorOrigin( *this ) - OutcastActorOrigin( caster );
+	const float distance  = direction.Normalize( );
+	const float strength  = jk2::JediThrowStrength( pull, rank, distance );
+	if ( pull ) {
+		direction = -direction;
+	}
+	const float mass	= spawnArgs.GetFloat( "physicsBounce" );
+	const float scale	= g_knockback.GetFloat( ) * strength / ( mass > 0.0f ? mass : 200.0f );
+	idVec3		impulse = direction * scale;
+	if ( g_gravity.GetFloat( ) > 0.0f ) {
+		impulse.x *= 0.8f;
+		impulse.y *= 0.8f;
+		impulse.z *= 1.5f;
+	}
+	const idVec3 previous = physicsObj.GetLinearVelocity( );
+	idVec3		 velocity = previous + impulse;
+	velocity.z			  = Max( velocity.z, strength );
+	physicsObj.SetLinearVelocity( velocity );
+	if ( spawnArgs.GetInt( "dodgeMoveUntil" ) <= gameLocal.time ) {
+		spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + idMath::ClampInt( 50, 200, int( strength * 2 ) ) );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_THROW_VELOCITY t=%d actor=%s pull=%d rank=%d distance=%.3f strength=%.3f before=%s "
+						  "impulse=%s after=%s\n",
+						  gameLocal.time, GetName( ), int( pull ), rank, distance, strength, previous.ToString( 3 ),
+						  impulse.ToString( 3 ), physicsObj.GetLinearVelocity( ).ToString( 3 ) );
+	}
+}
+
 bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	const forceMove_t &powerDef = forceMoves[ power ];
 	const int		   now		= gameLocal.time;
@@ -3833,8 +3864,12 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetInt( "pushDebounce", now + 200 );
 		const bool	 pull	   = power == FORCE_PULL;
 		const idVec3 origin	   = GetPhysics( )->GetOrigin( );
-		if ( !target.IsType( jkxJedi::Type ) ||
-			 !static_cast<jkxJedi &>( target ).ResistJediThrow( *this, pull, rank ) ) {
+		if ( target.IsType( jkxJedi::Type ) ) {
+			jkxJedi &defender = static_cast<jkxJedi &>( target );
+			if ( !defender.ResistJediThrow( *this, pull, rank ) ) {
+				defender.ApplyThrowVelocity( *this, pull, rank );
+			}
+		} else {
 			idPhysics *physics	  = target.GetPhysics( );
 			idVec3	   direction  = physics->GetOrigin( ) - origin;
 			direction.z			  = 0.0f;

@@ -2426,3 +2426,7 @@ Correction to the preceding source audit: UseJK2ForceThrow's player targeting ac
 ### Stationary Pull resistance
 
 With Luke's Push and Pull reduced to rank one, Desann's Pull at 5184 ms selected the stationary resistance. The sampled torso and legs both played BOTH_RESISTPUSH. Both reached frame 20 at 6176, eight milliseconds before the 6184 weapon deadline. Luke exited recovery at 6192, the first simulation tick after expiry. The voice sample lasted 522 ms. This controlled check uses the same Pit lane as the rank-three running-resistance test. It establishes the channels and recovery duration; script repositioning in this fixture precludes using it to measure ordinary pursuit.
+
+### Knockback after failed Jedi resistance
+
+ForceThrow derives strength from caster-to-target distance and power rank. G_Throw scales the three-dimensional impulse by target mass and gravity, adds it to existing velocity, and ForceThrow then applies the upward minimum. Native fixtures check Push and Pull attenuation on both sides of the rank thresholds. The staged medium Desann–Luke Pull test recorded three unresisted throws at 1280, 7680 and 9184 ms. All three met the 200 strength cap and matched the normalized impulse and resulting velocity within 0.002 units/s. At 1280 the impulse was (100.878, 793.240, -45.715) and the resulting vertical speed was 200. The controlled target was stationary at all three casts. Nonzero initial velocity and natural post-throw landing still need runtime coverage.
