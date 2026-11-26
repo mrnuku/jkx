@@ -11028,3 +11028,4 @@ acquisition and the rim landing comparison open under JKX-05. See the
 [allied target evidence](jkx-sp-parity.md#allied-jedi-choosing-their-npc-leaders-opponent).
 The staged Pit follower now inherits the player damage target in both attack directions. Remaining player-target edge cases are recorded in the [damage-target evidence](jkx-sp-parity.md#following-the-players-damage-target).
 The staged Pit follower now acquires an unseen player by gunfire. Remaining alert producers and the ceiling danger branch are tracked in the [Jedi alert evidence](jkx-sp-parity.md#jedi-hearing-and-sight-alerts).
+Jedi patrol, ceiling ambush, follow, combat and post-kill decisions now use one behavior clock. The staged cloak and save/load checks agree on the first eligible recloak tick. Jedi speech is owned by those behaviors. See the [dispatch and speech evidence](jkx-sp-parity.md#jedi-behavior-dispatch-and-speech-ownership).
