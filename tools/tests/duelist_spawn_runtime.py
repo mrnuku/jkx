@@ -139,6 +139,7 @@ def main():
     ambush.add_argument("--ally-turn", type=int, choices=(0, 1, 2), help="shoot Luke until the retail difficulty threshold")
     ambush.add_argument("--ally-guilt", action="store_true", help="survive retaliation and check the ten-second guilt death")
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
+    ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted"), help="exercise player Pull and Push inputs in a paired saber lock")
     ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
     args = parser.parse_args()
     if args.ignore_pain and not args.ambush_pain:
@@ -160,6 +161,15 @@ def main():
         commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 500",
                          "testMission call spawnDuelists", "waitMsec 200", "testMission call reportHealth",
                          "waitMsec 100"])
+    if args.player_lock_throw:
+        commands = ["g_skill 0", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
+                    "god", "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
+                    "remove tavion", "wait 4", "testMission call setupPlayerLock", "waitMsec 300", "testMission call armLockTarget", "wait 1", "testHitMaterials player1 saberLock lock_target",
+                    "waitMsec 100", "echo LOCK_PULL_INPUT", "openq4_testInput 100 impulse 55", "waitMsec 120",
+                    "testMission call reportLockEnergy", "waitMsec 80", "echo LOCK_WEAK_INPUT", "openq4_testInput 100 impulse 54",
+                    "waitMsec 120", "testMission call reportLockEnergy", "waitMsec 80", "echo LOCK_STRONG_INPUT",
+                    "testMission call enableLockPush", "waitMsec 32",
+                    "openq4_testInput 100 impulse 54", "waitMsec 200", "testMission call reportLockEnergy", "wait 4"]
     if args.player_throw:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "notarget",
                     "testMission call setupMindTarget", "waitMsec 400", "ai_debugActions mind_target",
@@ -757,6 +767,33 @@ void inspectRangedFloor() {
     float f = sys.trace(p + '0 0 2', p - '0 0 3', $patroller.getMins(), $patroller.getMaxs(), 273, $patroller);
     vector n = sys.getTraceNormal();
     sys.println("RANGED_SUPPORT fraction=" + f + " normalZ=" + n_z + " pos=" + p);
+}
+void setupPlayerLock() {
+    placeOnFloor($player1, '820 -1092 0');
+    $player1.setViewAngles('0 0 0');
+    $player1.setKey("saber_active", "1");
+    $player1.setKey("force_push_level", "2");
+    $player1.setKey("force_pull_level", "3");
+    $player1.setKey("force_energy", "100");
+    sys.setSpawnArg("name", "lock_target");
+    sys.setSpawnArg("angle", "180");
+    sys.setSpawnArg("origin", "868 -1092 -10");
+    sys.setSpawnArg("npc_rank", "civilian");
+    sys.setSpawnArg("force_push_level", "0");
+    entity target = sys.spawn("reborn");
+    placeOnFloor(target, '868 -1092 0');
+    target.setEnemy($player1);
+}
+void armLockTarget() {
+    $lock_target.setKey("saber_active", "1");
+    $lock_target.setAngles('0 180 0');
+}
+void enableLockPush() {
+    $player1.setKey("force_push_level", "3");
+    ''' + ( '$player1.setKey("force_energy", "0"); $player1.setKey("force_regen_at", "99999");' if args.player_lock_throw == "depleted" else "") + '''
+}
+void reportLockEnergy() {
+    sys.println("LOCK_ENERGY value=" + $player1.getFloatKey("force_energy") + " ready=" + $player1.getFloatKey("force_throw_ready"));
 }
 void setupMindTarget() {
     $tavion.remove();
@@ -1501,6 +1538,19 @@ void killShadow() {
                 math.dist(tuple(map(float, alert[2].split())), tuple(map(float, stuck[1].split()))) > 6):
             raise RuntimeError(f"Unexpected {charge} {sense} alert: {rows}, {stuck}, {alert}")
         print(stuck[0], alert[0])
+        return
+    if args.player_lock_throw:
+        if "TEST_SABER_LOCK entered=1" not in log:
+            raise RuntimeError("Player did not enter the controlled lock")
+        for part in ("PULL", "WEAK", "STRONG"):
+            section = log.split(f"LOCK_{part}_INPUT", 1)[1].split("LOCK_ENERGY value=", 1)
+            energy, ready = re.match(r"([\d.]+) ready=([\d.]+)", section[1]).groups()
+            ticks = re.findall(r"^SABER_LOCK_TICK t=(\d+) actor=player1 ", section[0], re.M)
+            if part != "STRONG" and (len(ticks) < 2 or float(energy) != 100 or float(ready) != 0):
+                raise RuntimeError(f"Input {part} disturbed the lock: {ticks}, {energy}, {ready}")
+            if part == "STRONG" and ((float(energy), float(ready) > 0) != ((0, False) if args.player_lock_throw == "depleted" else (85, True)) or not re.search(r"^SABER_LOCK_INTERRUPTED .*actor=lock_target requested=0 .*linked=0 ", section[0], re.M)):
+                raise RuntimeError(f"Rank-three Push failed to exit the lock: {ticks}, {energy}, {ready}")
+            print(f"{part}: {len(ticks)} contest ticks, energy {energy}, cast deadline {ready}")
         return
     if args.player_throw:
         away, marker, facing = log.partition("PLAYER_THROW_FACING")

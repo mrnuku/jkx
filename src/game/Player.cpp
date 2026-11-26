@@ -177,7 +177,8 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 	const char *rankKey = pull ? "force_pull_level" : "force_push_level";
 	const int	rank	= idMath::ClampInt( 0, 3, player->spawnArgs.GetInt( rankKey ) );
 	const int	energy	= JK2ForceEnergy( player->spawnArgs );
-	if ( rank == 0 || energy < JK2_FORCE_THROW_COST ) {
+	if ( !jkxSaberMoveController::AllowForceThrow( *player, pull, rank ) || rank == 0 ||
+		 energy < JK2_FORCE_THROW_COST ) {
 		return;
 	}
 	// Raven ForceThrow uses direct aim for narrow ranks and a cone for the rest.
