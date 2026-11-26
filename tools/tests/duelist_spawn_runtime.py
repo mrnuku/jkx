@@ -24,6 +24,7 @@ def main():
     ambush.add_argument("--rear-opponent", action="store_true")
     ambush.add_argument("--submerged-saber", choices=("water", "slime"))
     ambush.add_argument("--patrol-return", action="store_true", help="acquire a player from the returning saber trajectory")
+    ambush.add_argument("--patrol-npc-return", action="store_true", help="acquire Desann from his returning saber")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
     ambush.add_argument("--cloak-save", action="store_true", help="reload during a wounded Shadowtrooper's cloak transition")
@@ -112,6 +113,9 @@ def main():
                     "waitMsec 300", "testMission call positionPatrolThrow", "ai_debugActions patroller",
                     "waitMsec 800", "openq4_testInput 1100 zoom", "waitMsec 1120", "notarget",
                     "waitMsec 1200", "testMission call reportPatrol", "waitMsec 100"]
+    if args.patrol_npc_return:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "ai_debugActions *",
+                    "testMission call watchNpcReturn", "waitMsec 3000"]
     if args.submerged_saber:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "god", "testMission call setupPatrol",
                     "waitMsec 300", "testMission call placeRangedActors", "testMission call prepareLiquidCombat",
@@ -307,6 +311,44 @@ void positionPatrolThrow() {
     placeOnFloor($patroller, '865 -1140 0');
     $player1.setKey("saber_throw", "2");
     $player1.setViewAngles('0 0 0');
+}
+void watchNpcReturn() {
+    $tavion.remove();
+    placeOnFloor($player1, '825 -1359 0');
+    sys.setSpawnArg("name", "thrower");
+    sys.setSpawnArg("origin", "860 -1092 -8");
+    sys.setSpawnArg("angle", "180");
+    sys.setSpawnArg("no_enemy_chase", "1");
+    sys.setSpawnArg("no_acrobatics", "1");
+    sys.setSpawnArg("force_lightning_level", "0");
+    sys.setSpawnArg("force_grip_level", "0");
+    sys.setSpawnArg("force_pull_level", "0");
+    entity owner = sys.spawn("desann");
+    placeOnFloor(owner, '860 -1092 0');
+    owner.setEnemy($player1);
+    while (owner.getKey("npc_saber_position") == "") {
+        sys.waitFrame();
+    }
+    placeOnFloor($player1, '735 -1420 0');
+    while (owner.getIntKey("npc_saber_return") == 0 ||
+           owner.getIntKey("saberReturningUnlit") != 0 ||
+           sys.vecLength(owner.getVectorKey("npc_saber_position") - owner.getOrigin()) < 300) {
+        sys.waitFrame();
+    }
+    sys.setSpawnArg("name", "patroller");
+    sys.setSpawnArg("spawnflags", "32");
+    vector blade = owner.getVectorKey("npc_saber_position");
+    vector towardOwner = sys.vecNormalize(owner.getOrigin() - blade);
+    vector column = blade + towardOwner * 72;
+    sys.setSpawnArg("origin", column);
+    entity watcher = sys.spawn("luke");
+    watcher.setLeader($null_entity);
+    placeOnFloor(watcher, column);
+    sys.println("NPC_RETURN_PATROL range=" + sys.vecLength(owner.getOrigin() - watcher.getOrigin()));
+    while (watcher.getEnemy() == $null_entity) {
+        sys.waitFrame();
+    }
+    sys.println("NPC_RETURN_TARGET owner=" + (watcher.getEnemy() == owner) + " returning=" + owner.getKey("npc_saber_return"));
 }
 void placeRangedActors() {
     placeOnFloor($patroller, '820 -1092 0');
@@ -854,6 +896,17 @@ void killShadow() {
         if states != ["1", "1", "0", "1"] or not requests or any(int(request) for request in requests):
             raise RuntimeError(f"Wrong dry/submerged/dry blade or submerged requests: {states}, {requests}")
         print(args.submerged_saber, "blade:", states, "submerged decisions:", len(requests))
+        return
+    if args.patrol_npc_return:
+        start = re.search(r"^NPC_RETURN_PATROL range=([\d.]+)", log, re.M)
+        result = re.search(r"^JEDI_PATROL_THROW t=(\d+) actor=patroller distance=([\d.]+) heading=([\d.]+)", log, re.M)
+        floor = re.search(r"^RANGED_FLOOR actor=patroller sweep=([\d.]+)", log, re.M)
+        if (not floor or not 0 < float(floor[1]) < 1
+                or not start or float(start[1]) <= 220 or not result or result.start() < start.start()
+                or not 0 < float(result[2]) < 200 or float(result[3]) <= 0.5
+                or "NPC_RETURN_TARGET owner=1 returning=1" not in log[result.end():]):
+            raise RuntimeError(f"Missing NPC return acquisition: {start}, {result}")
+        print(start[0], result[0])
         return
     if args.patrol_return:
         result = re.search(r"^JEDI_PATROL_THROW t=(\d+) actor=patroller distance=([\d.]+) heading=([\d.]+)$", log, re.M)
