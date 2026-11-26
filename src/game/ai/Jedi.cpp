@@ -4969,6 +4969,53 @@ static bool ChaseWallLanding( jkxJedi &actor, const trace_t &wall, idVec3 veloci
 	return false;
 }
 
+// Jedi_Jump ranks shot velocities using 500 ms straight chords through TR_GRAVITY.
+// If every chord is blocked Outcast selects the final shotVel.
+static int PreferredChaseArc( jkxJedi &actor, const idVec3 &origin, const idVec3 &landing, idEntity *goal,
+							  const float *speeds, int count, float actorGravity, float worldGravity ) {
+	const idVec3 delta	  = landing - origin;
+	const float	 distance = delta.Length( );
+	idPhysics	*physics  = actor.GetPhysics( );
+	const int	 solid	  = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
+	for ( int i = 0; i < count - 1; ++i ) {
+		const float duration = distance / speeds[ i ];
+		const int	arrival	 = SEC2MS( duration );
+		if ( arrival <= 0 ) {
+			continue;
+		}
+		idVec3 velocity = delta / duration;
+		velocity.z += duration * 0.5f * actorGravity;
+		idVec3 previous = origin;
+		for ( int elapsed = 500;; elapsed += 500 ) {
+			const int	 sample = Min( elapsed, arrival );
+			const float	 time	= MS2SEC( sample );
+			const idVec3 point	= origin + velocity * time - idVec3( 0, 0, 0.5f * worldGravity * time * time );
+			const int	 mask	= point.z < previous.z ? solid : solid | CONTENTS_MONSTERCLIP;
+			trace_t		 hit;
+			if ( TraceStep( actor, hit, previous, point, physics->GetBounds( ), mask ) ) {
+				break;
+			}
+			if ( hit.fraction < 1.0f ) {
+				if ( ( goal && gameLocal.GetTraceEntity( hit ) == goal ) ||
+					 ( !( hit.c.contents & CONTENTS_MONSTERCLIP ) && hit.c.normal.z > 0.7f &&
+					   ( hit.endpos - landing ).LengthSqr( ) < 4096.0f ) ) {
+					return i;
+				}
+				break;
+			}
+			if ( sample == arrival ) {
+				if ( gameLocal.TraceBounds( &actor, hit, point, point - idVec3( 0, 0, 128 ), physics->GetBounds( ),
+											solid, &actor ) ) {
+					return i;
+				}
+				break;
+			}
+			previous = point;
+		}
+	}
+	return count - 1;
+}
+
 bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasingHilt, bool allowShortJump ) {
 	const phase_t phase		= CombatPhase( );
 	const bool		   mobileCut   = ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ||
@@ -5068,7 +5115,15 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 	const float		   actorGravity = -physics->GetGravity( ).z;
 	const float		   worldGravity = g_gravity.GetFloat( );
 	static const float speeds[] = { 300, 200, 400, 500, 600, 700, 800 };
-	for ( int attempt = 0; attempt < int( sizeof( speeds ) / sizeof( speeds[ 0 ] ) ); ++attempt ) {
+	const int		   count		= sizeof( speeds ) / sizeof( speeds[ 0 ] );
+	const int		   preferred =
+		PreferredChaseArc( *this, origin, landing, goalEntity, speeds, count, actorGravity, worldGravity );
+	// Validate the preferred flight with the native hull. If obstructed, try the other speeds in order.
+	for ( int candidate = -1; candidate < count; ++candidate ) {
+		if ( candidate == preferred ) {
+			continue;
+		}
+		const int	attempt	 = candidate < 0 ? preferred : candidate;
 		const float duration = ( landing - origin ).Length( ) / speeds[ attempt ];
 		if ( duration <= 0.0f ) {
 			continue;
@@ -5086,10 +5141,11 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 			const float	 time  = duration * sample / steps;
 			const idVec3 point = origin + launch * time - idVec3( 0, 0, 0.5f * worldGravity * time * time );
 			const int	 mask  = point.z < previous.z ? solidMask : solidMask | CONTENTS_MONSTERCLIP;
-			if ( TraceStep( *this, segment, previous, point, physics->GetBounds( ), mask ) ) {
-				reason = "startsolid";
-				break;
-			}
+			// Sweep the same clip model as idPhysics_Monster::SlideMove. A
+			// stationary bounding box can overlap the supporting floor while
+			// the actor's actual hull is free to move away from it.
+			gameLocal.Translation( this, segment, previous, point, physics->GetClipModel( ),
+								   physics->GetClipModel( )->GetAxis( ), mask, this );
 			if ( segment.fraction < 1.0f ) {
 				const bool walkable = !( segment.c.contents & CONTENTS_MONSTERCLIP ) && segment.c.normal.z > 0.7f;
 				const bool close	= ( segment.endpos - landing ).LengthSqr( ) < 4096.0f;
@@ -5117,6 +5173,15 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 				reason = "floor";
 			}
 			previous = point;
+		}
+		// Jedi_Jump retains the last shotVel after seven blocked chords. Check the
+		// physical flight to its first support before committing that fallback.
+		if ( !clear && attempt + 1 == int( sizeof( speeds ) / sizeof( speeds[ 0 ] ) ) ) {
+			const char *flightReason;
+			if ( JumpTrajectoryClear( launch, goalEntity, flightReason ) ) {
+				clear  = true;
+				reason = "fallback_landing";
+			}
 		}
 		if ( DebugActions( ) ) {
 			const idEntity *hit = segment.fraction < 1.0f ? gameLocal.GetTraceEntity( segment ) : NULL;
