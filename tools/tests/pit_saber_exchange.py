@@ -1066,18 +1066,19 @@ def report_attack_playback(trace):
                 legs_only_pain[actor] = (clip, now, prior, accepted_pain[actor, now, clip])
             else:
                 legs_only_pain.pop(actor, None)
-            if actor in pending_attack:
-                old_clip, end, _ = pending_attack.pop(actor)
-                if now < end:
-                    if int(deadline) != end or previous_bind.get(actor, ("",))[0] != old_clip:
-                        raise RuntimeError(f"Pain replaced a different swing than the one being measured: {line}")
-                    interrupted_cuts += 1
-                    print(f"{actor} {old_clip} -> {clip}: expected end {end}, replaced {now}, event pain ({parts})")
-                else:
-                    completed_cuts += 1
-            observed_cut.pop(actor, None)
-            previous_bind.pop(actor, None)
-            recoil_end.pop(actor, None)
+            if parts == "both":
+                if actor in pending_attack:
+                    old_clip, end, _ = pending_attack.pop(actor)
+                    if now < end:
+                        if int(deadline) != end or previous_bind.get(actor, ("",))[0] != old_clip:
+                            raise RuntimeError(f"Pain replaced a different swing than the one being measured: {line}")
+                        interrupted_cuts += 1
+                        print(f"{actor} {old_clip} -> {clip}: expected end {end}, replaced {now}, event pain ({parts})")
+                    else:
+                        completed_cuts += 1
+                observed_cut.pop(actor, None)
+                previous_bind.pop(actor, None)
+                recoil_end.pop(actor, None)
             leg_evasions.pop(actor, None)
         damage = re.match(r"JKX_DUELIST_HIT \S+ \S+ (-?\d+) ", line)
         if damage and int(damage[1]) <= 0:

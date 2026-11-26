@@ -2472,3 +2472,18 @@ The first player-specific counter in Outcast ForceThrow checks equipment, ground
 The spawn-health fixture supplied the same starting Z at four different floor heights. On all three difficulties the Reborn started at -31.50 over a supporting origin of -23.75, and Desann started at -31.50 over a supporting origin of 8.25. The patrol Reborn started 7 units below its supporting origin. Both fixtures now sweep each actor's hull down the specified column and require a walkable normal and clear standing space before recording a valid placement. The three difficulty health rows passed. The patrol Reborn watched, investigated and acquired the player.
 
 A separate ordinary medium walkway duel (trial 1) confirmed the replacement Reborn at (860, -1092, -31.5) with floor normal (0, 0, 1). Both fighters took off and the fight ended in Reborn's death. All 29 clip requests had outcomes. Five ordinary cuts completed and the sole early replacement was Luke's blade contact. These results identify two embedded test placements, but do not identify the exact run seen on screen.
+
+### Medium Pit repeat qualification at 53251484a
+
+The staged Luke–Tavion bridge and walkway fights ran three times each through death. All 983 AI clip requests had controller outcomes. Of the ordinary attacks followed by another move, 193 reached their deadline and 15 had an identified early replacement. The checker now continues inspecting torso playback through a leg-only pain bind. In bridge trial 3 Tavion took damage at 4416 ms. Her cut stayed on the torso through its 4520 ms deadline while the legs played BOTH_PAIN3. Substituting a single neutral torso sample at 4432 ms in memory made the corrected checker fail at that frame.
+
+| Placement and trial | Defeated | Completed ordinary cuts | Early replacements |
+| --- | --- | ---: | ---: |
+| Bridge 1 | Tavion | 37 | 3 |
+| Bridge 2 | Luke | 36 | 4 |
+| Bridge 3 | Luke | 46 | 3 |
+| Walkway 1 | Tavion | 3 | 0 |
+| Walkway 2 | Luke | 49 | 4 |
+| Walkway 3 | Luke | 22 | 1 |
+
+Luke started 80 units below Tavion on the bridge and landed the next hit at 14160, 10896 and 4416 ms respectively. None of the ordinary walkway repetitions sampled the opposite grounded separation. In a separate controlled walkway trial, both actors had already dealt damage before placement. Tavion stood 80 units below Luke at 22032 ms, Luke hit her at 27408 ms and the fight ended in Luke's death. This establishes resumed contact, without attributing the closure to a particular actor's jump.
