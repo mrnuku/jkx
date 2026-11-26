@@ -135,6 +135,16 @@ private:
 	void JumpOffGroundActor( );
 	void JumpFromSupport( const idActor &actor, const char *clip );
 	void PlayJumpTakeoff( int forward, int right, bool charged );
+
+	struct jumpCommand_t {
+		idVec3 velocity;
+		int	   forward;
+		int	   right;
+		int	   charge;
+	};
+
+	jumpCommand_t *combatJump = NULL;
+	void ApplyJumpCommand( const jumpCommand_t &command, bool chase, bool specialAttack );
 	bool JumpOffRunningWall( int side, const idAnimBlend &legs );
 	void SetDefenseTimers( jk2::jediDefense_t defense );
 	bool CanFlipOver( idEntity &target, const idVec3 &forward ) const;
