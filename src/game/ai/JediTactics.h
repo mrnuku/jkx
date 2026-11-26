@@ -48,15 +48,16 @@ template<class Random> inline bool JediPositionalLunge( Random &random, int styl
 
 template<class Random>
 inline int JediRearTraceRange( Random &random, int style, jediRank_t rank, bool tavion, bool desann,
-							   float distanceSquared, bool positional ) {
+							   float distanceSquared, bool positional, bool enemyDead ) {
 	int range = 0;
 	if ( positional ) {
-		if ( distanceSquared > 200.0f * 200.0f ) {
+		if ( distanceSquared > 200.0f * 200.0f || enemyDead ) {
 			range = 100;
 		}
-	} else if ( ( style == 1 || tavion || ( desann && random( 4 ) == 0 ) ) && distanceSquared > 128.0f * 128.0f ) {
+	} else if ( ( style == 1 || tavion || ( desann && random( 4 ) == 0 ) ) &&
+				( distanceSquared > 128.0f * 128.0f || enemyDead ) ) {
 		range = 128;
-	} else if ( ( style >= 2 || desann ) && distanceSquared > 200.0f * 200.0f ) {
+	} else if ( ( style >= 2 || desann ) && ( distanceSquared > 200.0f * 200.0f || enemyDead ) ) {
 		range = 164;
 	}
 	return range && rank >= RANK_LT_JG && random( rank + 1 ) > RANK_ENSIGN ? range : 0;

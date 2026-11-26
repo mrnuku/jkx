@@ -84,11 +84,18 @@ static bool CheckRearAttacks( ) {
 		return false;
 	}
 	IdleDraws ranges = { { 3, 4, 3 }, { 5, 5, 5 }, 0, true };
-	if ( jk2::JediRearTraceRange( ranges, 3, jk2::RANK_LT, false, false, 40000, true ) != 0 ||
-		 jk2::JediRearTraceRange( ranges, 3, jk2::RANK_LT, false, false, 40001, true ) != 100 ||
-		 jk2::JediRearTraceRange( ranges, 5, jk2::RANK_LT, true, false, 16385, false ) != 128 ||
-		 jk2::JediRearTraceRange( ranges, 2, jk2::RANK_LT, false, false, 40001, false ) != 164 || !ranges.valid ||
-		 ranges.count != 3 ) {
+	if ( jk2::JediRearTraceRange( ranges, 3, jk2::RANK_LT, false, false, 40000, true, false ) != 0 ||
+		 jk2::JediRearTraceRange( ranges, 3, jk2::RANK_LT, false, false, 40001, true, false ) != 100 ||
+		 jk2::JediRearTraceRange( ranges, 5, jk2::RANK_LT, true, false, 16385, false, false ) != 128 ||
+		 jk2::JediRearTraceRange( ranges, 2, jk2::RANK_LT, false, false, 40001, false, false ) != 164 ||
+		 !ranges.valid || ranges.count != 3 ) {
+		return false;
+	}
+	IdleDraws dead = { { 3, 3, 3 }, { 5, 5, 5 }, 0, true };
+	if ( jk2::JediRearTraceRange( dead, 3, jk2::RANK_LT, false, false, 1, true, true ) != 100 ||
+		 jk2::JediRearTraceRange( dead, 5, jk2::RANK_LT, true, false, 1, false, true ) != 128 ||
+		 jk2::JediRearTraceRange( dead, 2, jk2::RANK_LT, false, false, 1, false, true ) != 164 || !dead.valid ||
+		 dead.count != 3 ) {
 		return false;
 	}
 	IdleDraws choices = { { 3, 0 }, { 4, 4 }, 0, true };

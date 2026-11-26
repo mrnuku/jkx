@@ -21,6 +21,7 @@ def main():
     ambush.add_argument("--mind-resist", choices=("tavion", "reborn", "desann"))
     ambush.add_argument("--patrol-watch", action="store_true")
     ambush.add_argument("--patrol-gaze", action="store_true")
+    ambush.add_argument("--rear-opponent", action="store_true")
     ambush.add_argument("--submerged-saber", choices=("water", "slime"))
     ambush.add_argument("--patrol-return", action="store_true", help="acquire a player from the returning saber trajectory")
     ambush.add_argument("--shadowtroopers", action="store_true")
@@ -118,6 +119,12 @@ def main():
                     "testMission call shallowRoom", "waitMsec 300", "testMission call reportPatrol",
                     "testMission call floodRoom", "waitMsec 1200", "testMission call reportPatrol",
                     "testMission call drainRoom", "waitMsec 600", "testMission call reportPatrol", "waitMsec 100"]
+    if args.rear_opponent:
+        commands = ["g_skill 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 400", "god", "testMission call setupRearOpponent",
+                    "ai_debugActions tavion", "waitMsec 500"]
+        for _ in range(4):
+            commands.extend(["testMission call startRearApproach", "waitMsec 1700", "testMission call launchApproach",
+                             "openq4_testInput 220 forward 127 run", "waitMsec 240"])
     if args.patrol_targets or args.retarget:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god",
                     "testMission call setupPatrol", "waitMsec 600", "ai_debugActions patroller", "testMission call setupPatrolAlly",
@@ -309,6 +316,35 @@ void placeRangedActors() {
 void prepareLiquidCombat() {
     $patroller.setHealth(2000);
     $patroller.setEnemy($player1);
+}
+void setupRearOpponent() {
+    sys.setSpawnArg("name", "rear_actor");
+    sys.setSpawnArg("notarget", "1");
+    sys.setSpawnArg("no_enemy_chase", "1");
+    sys.setSpawnArg("no_acrobatics", "1");
+    sys.setSpawnArg("no_ranged_fire", "1");
+    sys.setSpawnArg("origin", "910 -1220 0");
+    entity other = sys.spawn("luke");
+    other.becomePassive(1);
+    other.setHealth(2000);
+    $tavion.setKey("no_enemy_chase", "1");
+    $tavion.setKey("no_acrobatics", "1");
+    $tavion.setKey("locked_enemy", "1");
+}
+void startRearApproach() {
+    placeOnFloor($player1, '570 -1220 0');
+    placeOnFloor($tavion, '850 -1220 0');
+    placeOnFloor($rear_actor, '910 -1220 0');
+    $player1.setViewAngles('0 0 0');
+    $tavion.setAngles('0 180 0');
+    $tavion.setEnemy($player1);
+    $tavion.setKey("enemyCheckDebounceTime", "100000");
+}
+void launchApproach() {
+    placeOnFloor($rear_actor, '910 -1220 0');
+    $player1.setLinearVelocity('600 0 160');
+    sys.wait(0.12);
+    sys.println("REAR_APPROACH rear=" + $rear_actor.getOrigin() + " forward=" + $player1.getOrigin());
 }
 void shallowRoom() {
     sys.setSpawnArg("name", "shallow_liquid");
@@ -800,6 +836,17 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.rear_opponent:
+        hits = re.findall(r"^DUEL_REAR_TRACE t=(\d+) actor=tavion .*?hit=rear_actor grounded=([01])$", log, re.M)
+        for tick, grounded in hits:
+            if grounded == "0" and f"DUEL_REAR_TARGET t={tick} actor=tavion" in log:
+                raise RuntimeError(f"Tavion selected an airborne secondary opponent at {tick}")
+        for tick, move in re.findall(r"^DUEL_REAR_TARGET t=(\d+) actor=tavion enemy=player1 behind=rear_actor range=\d+ request=(\d+)$", log, re.M):
+            bind = re.search(rf"^SABER_BIND actor=tavion move={move} clip=(\w+) both=1 .*?start={tick} ", log, re.M)
+            if (tick, "1") in hits and bind and re.search(rf"^SABER_POSE t={tick} actor=tavion move={move} torso={bind[1]} .*?legs={bind[1]} ", log, re.M):
+                print(f"Tavion targeted the player and began {bind[1]} against the rear actor at {tick} ms")
+                return
+        raise RuntimeError("No full-body attack against the secondary rear opponent")
     if args.submerged_saber:
         states = re.findall(r"^JEDI_PATROL enemy=1 .*?blade=([01])$", log, re.M)
         wet = log.partition("SUBMERGED_BEGIN")[2].partition("SUBMERGED_END")[0]
