@@ -791,6 +791,23 @@ def check_single_frame_recoil(trace):
     print(f"{actor} held {clip} from {start} to {end} ms, pose samples {poses}")
 
 
+def check_parry_fall(trace, actor, tick):
+    phases = [(clip, int(start), int(end)) for clip, end, start in re.findall(
+        rf"^JKX_DUELIST {actor} (\w+) origin .*? end=(\d+) time=(\d+)$", trace, re.M)]
+    for index, (clip, start, end) in enumerate(phases[:-1]):
+        if start != int(tick) or clip not in ("BOTH_KNOCKDOWN1", "BOTH_KNOCKDOWN4"):
+            continue
+        getup, rise, ready = phases[index + 1]
+        if "GETUP" not in getup or rise < end or ready <= rise:
+            raise RuntimeError(f"{actor} replaced {clip} (due {end}) with {getup} at {rise}")
+        if not any(next_start >= ready and next_clip.startswith("BOTH_A")
+                   for next_clip, next_start, _ in phases[index + 2:]):
+            raise RuntimeError(f"{actor} never attacked after {getup} (due {ready})")
+        print(f"{actor} fell at {start}, got up at {rise}, and attacked after {ready} ms")
+        return
+    raise RuntimeError(f"Missing knockdown or recovery for {actor} at {tick}")
+
+
 def check_held_disarm(trace, cause):
     if cause == "broken-guard":
         decision = re.search(r"^DUEL_BROKEN_GUARD_DISARM t=(\d+) attacker=luke .*defender=reborn .*released=1$", trace, re.M)
@@ -807,6 +824,11 @@ def check_held_disarm(trace, cause):
     recoil = re.search(rf"^SABER_BIND actor=reborn move=(\d+) clip=BOTH_{family}_\S+ "
                        rf".*start={released[1]} end=(\d+) event=blade_contact$", trace, re.M)
     flight = trace[released.end():]
+    if re.search(rf"^DUEL_PARRY_FALL t={released[1]} actor=reborn .* disarm=1$", trace, re.M):
+        if recoil or not re.search(r"^DUEL_(SABER_CATCH|HILT_RECOVER) .*actor=reborn\b", flight, re.M):
+            raise RuntimeError("Disarmed Reborn retained a recoil or never retrieved the hilt")
+        check_parry_fall(trace, "reborn", released[1])
+        return
     if not recoil:
         raise RuntimeError("Missing Reborn recoil deadline at disarm")
     finished = re.search(rf"^DUEL_RECOVERY_END t=(\d+) actor=reborn move={recoil[1]} "
@@ -872,7 +894,8 @@ def report_attack_playback(trace):
         if crouch and crouch[0] == previous_bind.get(actor) and last_pose[actor][0] < crouch[1]:
             return legs in ("BOTH_CROUCH1", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK")
         return (actor in landed_moving and landed_moving[actor] == previous_bind.get(actor)
-                and re.fullmatch(r"(walk|run)(_(backwards|left|right))?", legs))
+                and (legs in ("BOTH_RUNBACK1", "BOTH_WALKBACK1")
+                     or re.fullmatch(r"(walk|run)(_(backwards|left|right))?", legs)))
     for line in trace.splitlines():
         flinch = re.match(r"JEDI_PAIN_BIND t=(\d+) actor=(\w+) previous=(\d+) end=(\d+) parts=(legs|both) "
                           r"clip=(BOTH_PAIN[23]) style=1 torso=(\w+:\d+) legs=(\w+):\d+ prior=(\w+:\d+)$", line)
@@ -1195,6 +1218,7 @@ def main():
     parser.add_argument("--actor-landing", action="store_true", help="place Luke just above Tavion and verify his jump off a grounded actor")
     parser.add_argument("--lost-walkway", action="store_true",
                         help="reproduce the two grounded positions from the five-minute walkway timeout after a trade")
+    parser.add_argument("--parry-fall", action="store_true", help="observe strong-style guard knockdown and recovery")
     parser.add_argument("--held-disarm", nargs="?", const="knockaway", choices=("knockaway", "broken-guard"),
                         help="give Luke and Reborn extra health and observe a specific disarm and recovery")
     parser.add_argument("--weak-guard", action="store_true", help="observe a medium cut breaking Reborn's low defense")
@@ -1259,6 +1283,8 @@ def main():
         parser.error("--actor-landing requires a native Luke-Tavion battle")
     if args.separate_after_trade and not args.walkway_edge:
         parser.error("--separate-after-trade requires --walkway-edge")
+    if args.parry_fall and not (args.native_only and args.battle and args.opponent == "reborn"):
+        parser.error("--parry-fall requires --native-only --battle and --opponent reborn")
     if args.held_disarm and not (args.native_only and args.battle and args.opponent == "reborn"):
         parser.error("--held-disarm requires a native Reborn battle")
     if args.weak_guard and not (args.native_only and args.battle and args.opponent == "reborn" and not args.held_disarm):
@@ -1356,6 +1382,8 @@ def main():
             stem += "_" + args.landing_voice
     if args.lost_walkway:
         stem += "_lost"
+    if args.parry_fall:
+        stem += "_parry_fall"
     if args.held_disarm:
         stem += "_disarm"
         if args.held_disarm == "broken-guard":
@@ -1413,6 +1441,8 @@ def main():
             native[-2] += " taunting 10000 saber_active 0"
         if args.held_disarm == "broken-guard":
             native[-2] += " saber_style 3"
+        if args.parry_fall:
+            native[-2] += " saber_style 3 ignore_pain 1"
         if args.weak_guard or args.duck_landing:
             native[-2] += " saber_style 2"
         if args.single_frame_recoil:
@@ -1497,7 +1527,7 @@ def main():
                                " no_acrobatics 1 no_enemy_chase 1 force_saber_throw_level 0 force_pull_level 0"
                                f" force_grip_level {args.npc_grip or 0}")
                 native.append('script "$luke.becomePassive(1);"')
-        if args.held_disarm or args.weak_guard or args.duck_landing or args.single_frame_recoil:
+        if args.held_disarm or args.weak_guard or args.duck_landing or args.single_frame_recoil or args.parry_fall:
             native.extend(["waitMsec 250", 'script "$luke.setHealth(5000); $reborn.setHealth(5000);"'])
     elif not args.from_spawn:
         reference.extend(["setviewpos 790 -1092 20 0", "give weaponnum 1", "weapon 1"])
@@ -1713,9 +1743,13 @@ void presentAlternateTarget() {
     if args.held_disarm:
         release = rf"^DUEL_HELD_DISARM .*actor=reborn cause={args.held_disarm} "
         observation = (re.compile(release),
-                       re.compile(r"^DUEL_(?:SABER_CATCH|HILT_RECOVER) .*actor=reborn\b"))
+                       re.compile(r"^DUEL_(?:SABER_CATCH|HILT_RECOVER) .*actor=reborn\b"),
+                       re.compile(r"^JKX_DUELIST reborn BOTH_A"))
     if args.chase_voice:
         observation = re.compile(rf"^JEDI_PURSUIT_SPEECH .*actor={args.opponent} hunt=0 .*sound=[1-9]")
+    if args.parry_fall:
+        observation = (re.compile(r"^DUEL_PARRY_FALL .*actor=reborn "),
+                       re.compile(r"^JKX_DUELIST reborn BOTH_A"))
     if args.npc_pull is not None:
         observation = re.compile(rf"^JEDI_PULL_INPUT .*actor=desann .*started={int(bool(args.npc_pull))}$")
     if args.npc_grip:
@@ -1877,6 +1911,11 @@ void presentAlternateTarget() {
                 print(decision[0])
             if args.held_disarm:
                 check_held_disarm(native_trace, args.held_disarm)
+            if args.parry_fall:
+                fall = re.search(r"^DUEL_PARRY_FALL t=(\d+) actor=reborn ", native_trace, re.M)
+                if not fall:
+                    raise RuntimeError("No strong attack knocked Reborn down through his guard")
+                check_parry_fall(native_trace, "reborn", fall[1])
             if args.hilt_recovery:
                 drop = re.search(r"^DUEL_HILT_DROP t=(\d+) actor=desann target=luke$", native_trace, re.M)
                 if not drop:

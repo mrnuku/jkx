@@ -135,6 +135,49 @@ static bool CheckLockFinishers( ) {
 }
 
 int main( ) {
+	// The random range follows style and disarm outcome. A successful roll still requires an upper guard.
+	const int				   bounds[ 2 ][ 3 ] = { { 7, 6, 4 }, { 4, 4, 2 } };
+	const jkx::saberMoveName_t guards[]			= { jkx::LS_PARRY_UP, jkx::LS_PARRY_UL, jkx::LS_PARRY_UR,
+													jkx::LS_H1_BR,	  jkx::LS_H1_B_,	jkx::LS_H1_BL };
+	for ( jkx::saberMoveName_t guard : guards ) {
+		if ( !jkx::ParryKnockdown( 3, true, false, guard,
+								   []( int ) {
+									   return 0;
+								   } ) ||
+			 jkx::ParryKnockdown( 3, true, false, guard, []( int ) {
+				 return 1;
+			 } ) ) {
+			return 43;
+		}
+	}
+	for ( int style = 3; style <= 4; ++style ) {
+		for ( int outcome = 0; outcome < 3; ++outcome ) {
+			int		  calls			= 0;
+			const int expectedBound = bounds[ style - 3 ][ outcome ];
+			if ( !jkx::ParryKnockdown( style, outcome != 0, outcome == 2, jkx::LS_PARRY_UR,
+									   [ & ]( int bound ) {
+										   ++calls;
+										   return bound == expectedBound ? 0 : 1;
+									   } ) ||
+				 calls != 1 ) {
+				return 41;
+			}
+		}
+	}
+	int knockdownDraws = 0;
+	if ( jkx::ParryKnockdown( 5, true, false, jkx::LS_PARRY_UP,
+							  [ & ]( int ) {
+								  ++knockdownDraws;
+								  return 0;
+							  } ) ||
+		 jkx::ParryKnockdown( 3, true, false, jkx::LS_PARRY_LL,
+							  [ & ]( int ) {
+								  ++knockdownDraws;
+								  return 0;
+							  } ) ||
+		 knockdownDraws != 1 ) {
+		return 42;
+	}
 	const jkx::saberMoveName_t expectedDeflections[][ 3 ] = { { jkx::LS_D1_BL, jkx::LS_D1__L, jkx::LS_D1_TL },
 															  { jkx::LS_D1_B_, jkx::LS_D1_T_, jkx::LS_D1_T_ },
 															  { jkx::LS_D1_BR, jkx::LS_D1__R, jkx::LS_D1_TR } };
