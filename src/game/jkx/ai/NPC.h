@@ -2,6 +2,10 @@
 
 #include "../weapon/WeaponPresentation.h"
 
+namespace jk2 {
+bool InKnockdown( const idAnimBlend &legs, int now );
+}
+
 class jkxNPC : public idAI {
 public:
 	CLASS_PROTOTYPE( jkxNPC );
@@ -9,6 +13,7 @@ public:
 
 protected:
 	virtual void ThinkNPC( );
+	void Disarm( );
 	using idAI::PerformAction;
 	bool PerformAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer = NULL ) override;
 	bool CheckActions( ) override;

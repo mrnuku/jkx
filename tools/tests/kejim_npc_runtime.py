@@ -170,6 +170,7 @@ def main() -> None:
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     parser.add_argument("--trapped", action="store_true", help="observe an unarmed officer when neither escape query has a route")
+    parser.add_argument("--surrender", action="store_true", help="compare an isolated wounded rifleman's response with optional surrender off and on")
     parser.add_argument("--exterior-alarm-generator", action="store_true", help="start with the shuttle guards and escort Jan through the generator encounter")
     args = parser.parse_args()
     if args.exterior_alarm_generator:
@@ -325,6 +326,26 @@ def main() -> None:
                 f"""script 'sys.println("FLEE_STATE " + ${actor}.getFloatKey("squadState"))'""",
                 "echo DISARM_END",
             ])
+    if args.surrender:
+        label = "kejim-armed-surrender"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "god", "waitMsec 2000", "killMonsters",
+            "setviewpos 150 -1796 8 0", "waitMsec 500", "g_AIsurrender 0",
+            'spawn stormtrooper name surrender_guard health 200 origin "476 -1796 -62" angle 180',
+            "waitMsec 300", "ai_debugActions surrender_guard",
+            """script '$surrender_guard.jkxSetActor("SET_CHASE_ENEMIES", 0)'""",
+            """script '$surrender_guard.setNamedEnemy("kyle")'""",
+            "openq4_testInput 700 aimEye surrender_guard attack", "waitMsec 950",
+            """script '$surrender_guard.setHealth(20)'""",
+            "openq4_testInput 9000 aimEye surrender_guard", "waitMsec 4000",
+            """script 'sys.println("OFF_WEAPON " + $surrender_guard.getFloatKey("weapon_none"))'""",
+            "g_AIsurrender 1", "waitMsec 2200", "testMission surrender_guard",
+            """script 'sys.println("ON_WEAPON " + $surrender_guard.getFloatKey("weapon_none"))'""",
+            "echo YIELD_DROP", "listEntities *item_e11*", """script '$surrender_guard.kill()'""",
+            "waitMsec 450", "echo AFTER_DEATH", "listEntities *item_e11*", "echo DROP_END",
+            "openq4_testInput 0", "g_AIsurrender 0",
+        ]
     if args.trapped:
         label = "kejim-trapped-officer"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -468,6 +489,20 @@ def main() -> None:
         if not re.search(rf"testMissionAI: name={successor} .*?goal={point}\b", after):
             raise RuntimeError("The surviving guard did not adopt the released movement goal")
         print(f"{owner} held {point} until death, then {successor} took it.")
+        return
+    if args.surrender:
+        if not re.search(r"^OFF_WEAPON 0\b", log, re.M) or not re.search(r"^ON_WEAPON 1\b", log, re.M):
+            raise RuntimeError("Wounded guard did not keep his weapon with surrender off and yield it with surrender on")
+        if not re.search(r"testMissionAnim: name=surrender_guard .*?torso=TORSO_SURRENDER_START", log, re.I):
+            raise RuntimeError("Guard did not hold the surrender pose")
+        before, _, after = log.partition("\nYIELD_DROP")[2].partition("\nAFTER_DEATH")
+        item = r"^\s*\d+: item_e11\s+idMoveableItem\s+(\S+)"
+        dropped = re.findall(item, before, re.M)
+        if "JKX_DEATH_VOICE surrender_guard " not in before:
+            raise RuntimeError("Guard did not enter the death path after surrender")
+        if len(dropped) != 1 or re.findall(item, after.partition("\nDROP_END")[0], re.M) != dropped:
+            raise RuntimeError("Expected one dropped E-11 to survive the guard's death without duplication")
+        print("The wounded guard kept the rifle with optional surrender off, then dropped it and raised his hands.")
         return
     if args.cover_fire and "HIDDEN_0" not in log:
         raise RuntimeError("No covering-fire trial reached loss of sight")

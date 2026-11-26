@@ -81,6 +81,16 @@ void Refresh( squad_t &group ) {
 }
 }
 
+int CurrentSquadSize( const idEntity &actor ) {
+	const int id = gameLocal.GetSpawnId( &actor );
+	for ( const squad_t &group : groups ) {
+		if ( group.members.FindIndex( id ) >= 0 ) {
+			return group.members.Num( );
+		}
+	}
+	return 0;
+}
+
 squad_t *CombatSquad( jkxStormtrooper &self ) {
 	idEntity *target = self.GetEnemy( );
 	if ( !target || !target->IsType( idActor::Type ) || !Eligible( self ) ) {
