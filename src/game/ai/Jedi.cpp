@@ -5398,7 +5398,13 @@ void jkxJedi::Think( ) {
 		combatJump			  = &command;
 		request = CombatDecisions( *enemy );
 		combatJump			  = NULL;
-		if ( heldSaberInWater ) {
+		// Jedi_Attack clears the attack buttons after Jedi_AttackDecide, including lock wins and parry counters.
+		if ( heldSaberInWater || spawnArgs.GetBool( "no_ranged_fire" ) ) {
+			if ( request != jk2::jediAttack_t::HOLD && DebugActions( ) ) {
+				gameLocal.Printf( "DUEL_ATTACK_SUPPRESSED t=%d actor=%s request=%d water=%d dontFire=%d\n",
+								  gameLocal.time, GetName( ), int( request ), int( heldSaberInWater ),
+								  int( spawnArgs.GetBool( "no_ranged_fire" ) ) );
+			}
 			request = jk2::jediAttack_t::HOLD;
 		}
 		// Jedi_Attack clears forwardmove, rightmove, positive upmove and forceJumpCharge after Jedi_Combat.
@@ -5428,7 +5434,8 @@ void jkxJedi::Think( ) {
 		}
 	} else if ( thinking ) {
 		ReadIncomingSwing( false );
-		if ( !heldSaberInWater && gameLocal.time < spawnArgs.GetInt( "duelAttackUntil" ) ) {
+		if ( !heldSaberInWater && !spawnArgs.GetBool( "no_ranged_fire" ) &&
+			 gameLocal.time < spawnArgs.GetInt( "duelAttackUntil" ) ) {
 			request = jk2::jediAttack_t::CUT;
 		}
 	} else {
