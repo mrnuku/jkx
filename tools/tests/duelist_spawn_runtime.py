@@ -26,6 +26,7 @@ def main():
     ambush.add_argument("--patrol-return", action="store_true", help="acquire a player from the returning saber trajectory")
     ambush.add_argument("--patrol-npc-return", action="store_true", help="acquire Desann from his returning saber")
     ambush.add_argument("--sentry-untargetable-owner", action="store_true", help="keep the deployed sentry owner untargetable after knockdown")
+    ambush.add_argument("--sentry-depletion", action="store_true", help="exercise the last ammunition count on an authored PAS")
     ambush.add_argument("--sentry-fire", action="store_true", help="observe a deployed sentry firing at a Jedi without assigning either enemy")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
     ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
@@ -120,6 +121,11 @@ def main():
     if args.patrol_npc_return:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "ai_debugActions *",
                     "testMission call watchNpcReturn", "waitMsec 3000"]
+    if args.sentry_depletion:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
+                    "testMission call setupPatrol", "waitMsec 300", "testMission call placeRangedActors",
+                    "waitMsec 300", "ai_debugActions patroller", "testMission call spawnLimitedSentry",
+                    "waitMsec 6000", "testMission call inspectLimitedSentry", "waitMsec 1500"]
     if args.sentry_fire:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "notarget",
                     "give all", "testMission call setupPatrol", "waitMsec 300", "testMission call placeRangedActors",
@@ -330,6 +336,16 @@ void positionPatrolThrow() {
     placeOnFloor($patroller, '865 -1140 0');
     $player1.setKey("saber_throw", "2");
     $player1.setViewAngles('0 0 0');
+}
+void spawnLimitedSentry() {
+    sys.setSpawnArg("name", "limited_sentry");
+    sys.setSpawnArg("origin", $patroller.getOrigin() + '100 0 0');
+    sys.setSpawnArg("count", "2");
+    sys.spawn("PAS");
+}
+void inspectLimitedSentry() {
+    $patroller.setEnemy($limited_sentry);
+    sys.println("PAS_INSPECT target=" + ($patroller.getEnemy() == $limited_sentry));
 }
 void targetPortableSentry() {
     vector column = $player1.getOrigin() - '30 0 0';
@@ -952,6 +968,15 @@ void killShadow() {
         if states != ["1", "1", "0", "1"] or not requests or any(int(request) for request in requests):
             raise RuntimeError(f"Wrong dry/submerged/dry blade or submerged requests: {states}, {requests}")
         print(args.submerged_saber, "blade:", states, "submerged decisions:", len(requests))
+        return
+    if args.sentry_depletion:
+        before, marker, after = log.partition("PAS_INSPECT target=1")
+        shots = re.findall(r"^PAS_FIRE t=(\d+) target=patroller ammo=(\d+) ", before, re.M)
+        empty = re.search(r"^JEDI_SENTRY_EMPTY t=(\d+) actor=patroller next=none$", after, re.M)
+        if (not marker or len(shots) != 1 or shots[0][1] != "1" or not empty or "PAS_FIRE " in after
+                or "JEDI_SENTRY_PUSH " in log):
+            raise RuntimeError(f"Incorrect ammunition exhaustion: shots={shots}, assigned={bool(marker)}, empty={empty}")
+        print("Sentry with count 2:", shots, "post-depletion", empty[0])
         return
     if args.sentry_fire:
         shot = re.search(r"^PAS_FIRE t=(\d+) target=patroller ammo=149 ", log, re.M)
