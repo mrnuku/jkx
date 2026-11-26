@@ -4831,6 +4831,33 @@ void jkxJedi::ApplyChaseCommand( ) {
 	}
 }
 
+// Check where the native hull can land after the final retail arc strikes a wall.
+static bool ChaseWallLanding( jkxJedi &actor, const trace_t &wall, idVec3 velocity, float gravity, int mask ) {
+	if ( wall.c.entityNum != ENTITYNUM_WORLD || wall.c.contents & CONTENTS_MONSTERCLIP ||
+		 idMath::Fabs( wall.c.normal.z ) > 0.01f ) {
+		return false;
+	}
+	// Match idPhysics_Monster::SlideMove's overbounce at the impact.
+	velocity.ProjectOntoPlane( wall.c.normal, 1.001f );
+	const idVec3 start	  = wall.endpos;
+	const float	 duration = ( velocity.z + idMath::Sqrt( Square( velocity.z ) + 2.0f * gravity * 128.0f ) ) / gravity;
+	idVec3		 previous = start;
+	for ( int sample = 1; sample <= 24; ++sample ) {
+		const float	 time  = duration * sample / 24;
+		const idVec3 point = start + velocity * time - idVec3( 0, 0, 0.5f * gravity * time * time );
+		trace_t		 contact;
+		if ( TraceStep( actor, contact, previous, point, actor.GetPhysics( )->GetBounds( ), mask ) ) {
+			return false;
+		}
+		if ( contact.fraction < 1.0f ) {
+			return contact.c.entityNum == ENTITYNUM_WORLD && contact.c.normal.z > 0.7f &&
+				   !( contact.c.contents & CONTENTS_MONSTERCLIP );
+		}
+		previous = point;
+	}
+	return false;
+}
+
 bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	const phase_t phase		= CombatPhase( );
 	const bool		   mobileCut   = ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ||
@@ -4961,6 +4988,14 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 				shortLanding	   = !hitGoal && walkable && last && !close;
 				clear			   = hitGoal || ( walkable && close ) || shortLanding;
 				reason			   = shortLanding ? "short_landing" : "impact";
+				if ( last && !clear ) {
+					const float impactTime = duration * ( sample - 1 + segment.fraction ) / steps;
+					if ( ChaseWallLanding( *this, segment, launch - idVec3( 0, 0, gravity * impactTime ), gravity,
+										   physics->GetClipMask( ) ) ) {
+						clear  = true;
+						reason = "wall_landing";
+					}
+				}
 				break;
 			}
 			if ( sample == steps ) {
@@ -4993,7 +5028,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "DUEL_JUMP t=%d actor=%s request=pursuit charge=%d safe=1 reason=%s\n",
 								  gameLocal.time, GetName( ), int( launch.z ),
-								  shortLanding ? "short_landing" : "clear_arc" );
+								  shortLanding || !idStr::Cmp( reason, "wall_landing" ) ? reason : "clear_arc" );
 			}
 			jkx::PlayForceCue( *this, "snd_jump" );
 			PlayCombatVoice( "jump" );
