@@ -161,7 +161,14 @@ bool jkxStormtrooper::CheckEnemyStealth( idActor &target ) {
 		const int deadline = spawnArgs.GetInt( "enemyLastVisible" );
 		if ( gameLocal.time >= deadline ) {
 			spawnArgs.SetInt( "enemyLastVisible", gameLocal.time + TrooperDelay( 4500, 8500 ) );
-			lookTarget = &target;
+			// NPC_TempLookTarget leaves a script-owned gaze in place.
+			if ( !lookTarget ) {
+				spawnArgs.SetInt( "suspicionLookTarget", gameLocal.GetSpawnId( &target ) );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "ST_CAUTION t=%d actor=%s target=%s until=%d\n", gameLocal.time, GetName( ),
+									  target.GetName( ), spawnArgs.GetInt( "enemyLastVisible" ) );
+				}
+			}
 			PlayCombatVoice( "suspicious" );
 		} else if ( deadline <= gameLocal.time + 500 ) {
 			if ( spawnArgs.GetInt( "rank" ) < jk2::RANK_LT && !jk2::RandomInteger( gameLocal.random, 3 ) ) {
@@ -352,6 +359,26 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 		}
 	}
 	return false;
+}
+
+bool jkxStormtrooper::GetWatchPoint( idVec3 &point ) {
+	if ( jkxNPC::GetWatchPoint( point ) ) {
+		return true;
+	}
+	const int targetId = spawnArgs.GetInt( "suspicionLookTarget" );
+	if ( !targetId ) {
+		return false;
+	}
+	idEntityPtr<idActor> reference;
+	reference.SetSpawnId( targetId );
+	const idActor *target = reference.GetEntity( );
+	if ( enemy.ent || gameLocal.time >= spawnArgs.GetInt( "enemyLastVisible" ) || !target || target->health <= 0 ||
+		 target->IsHidden( ) ) {
+		spawnArgs.Delete( "suspicionLookTarget" );
+		return false;
+	}
+	point = target->GetEyePosition( );
+	return true;
 }
 
 bool jkxStormtrooper::UpdateRunStatus( ) {
