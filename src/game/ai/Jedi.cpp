@@ -2264,6 +2264,10 @@ bool jkxJedi::WeaponBusy( ) const {
 void jkxJedi::UpdateSaberStyle( bool attacking ) {
 	const bool altAttack  = SaberThrowButton( ) && !spawnArgs.GetBool( "no_ranged_fire" ) && !heldSaberInWater;
 	const bool weaponBusy = WeaponBusy( );
+	if ( DebugActions( ) && GetEnemy( ) && gameLocal.time < saberMoves.LockWeaponUntil( ) ) {
+		gameLocal.Printf( "JEDI_LOCK_RECOVERY t=%d actor=%s enemy=%s busy=%d until=%d\n", gameLocal.time, GetName( ),
+						  GetEnemy( )->GetName( ), int( weaponBusy ), saberMoves.LockWeaponUntil( ) );
+	}
 	if ( attacking || altAttack || weaponBusy ) {
 		spawnArgs.SetInt( "saberLevelDebounce", gameLocal.time + 1000 + JediRandomInt( 4001 ) );
 		if ( DebugActions( ) && altAttack ) {
