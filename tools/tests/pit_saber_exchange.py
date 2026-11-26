@@ -1070,6 +1070,7 @@ def report_attack_playback(trace):
     wall_legs = {}
     wall_spin_samples = 0
     wall_stops = {}
+    wall_attack_poses = {}
     accepted_pain = {(actor, int(tick), clip): int(until) for tick, actor, clip, until in re.findall(
         r"^JEDI_PAIN_POSE t=(\d+) actor=(\w+) selected=(BOTH_PAIN[23]) until=(\d+)$", trace, re.M)}
     legs_only_pain = {}
@@ -1177,6 +1178,9 @@ def report_attack_playback(trace):
         pose = re.match(r"SABER_POSE t=(\d+) actor=(\S+) move=\d+ torso=(\w+)", line)
         if pose:
             last_pose[pose[2]] = (int(pose[1]), pose[3])
+            expected = wall_attack_poses.pop((pose[2], int(pose[1])), None)
+            if expected and (pose[3] != expected[0] or f" legs={expected[1]} " not in line):
+                raise RuntimeError(f"Wall attack expected torso/legs {expected}: {line}")
             if pose[2] in legs_only_pain:
                 clip, tick, _, _ = legs_only_pain[pose[2]]
                 if pose[3] == clip and f" start={tick} " in line and int(pose[1]) >= tick:
@@ -1190,7 +1194,8 @@ def report_attack_playback(trace):
                 throw_guard_binds[actor, start, guard_move] = clip
             prior, began, deadline = previous_bind.get(actor, ("", 0, 0))
             if prior in ("BOTH_WALL_RUN_LEFT_STOP", "BOTH_WALL_RUN_RIGHT_STOP") and event == "advance" and int(start) < deadline:
-                raise RuntimeError(f"{actor} advanced out of {prior} before its end at {deadline}")
+                # A wall stop does not set weaponTime. Torso-only attacks preserve the moving legs.
+                wall_attack_poses[actor, int(start)] = (clip, clip if " both=1 " in line else prior)
             if prior.startswith(("BOTH_CARTWHEEL_", "BOTH_ARIAL_")) and event == "advance" and int(start) < deadline:
                 raise RuntimeError(f"{actor} attacked before the end of {prior} at {deadline}")
             if event == "jump_attack" and actor in ("tavion", "luke", "desann", "reborn"):
@@ -1385,6 +1390,8 @@ def report_attack_playback(trace):
     print(f"Full-body butterfly samples with matching torso and leg frames: {butterfly_samples}")
     print(f"Full-body jump attack samples with matching torso and leg frames: {flip_samples}")
     print(f"Windup or transition to cut on the first eligible tick: {chain_boundaries}")
+    if wall_attack_poses:
+        raise RuntimeError(f"Missing wall attack pose samples: {wall_attack_poses}")
     if unclassified_cuts:
         raise RuntimeError("Unclassified early saber cut replacement")
 

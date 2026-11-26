@@ -59,7 +59,7 @@ jkxJedi::phase_t jkxJedi::CombatPhase( ) const {
 		case jkxSaberMoveController::PHASE_RECOIL:
 			return ATTACK_BOUNCE;
 		default:
-			return tactic;
+			return tactic == WALL_EVASION ? RECOVER : tactic;
 	}
 }
 
@@ -365,7 +365,7 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 	in->ReadInt( phaseEnd );
 	in->ReadInt( nextAttack );
 	in->ReadBool( counter );
-	if ( savedPhase < READY || savedPhase > GETTING_UP || attackStyle < 1 || attackStyle > 5 ) {
+	if ( savedPhase < READY || savedPhase > WALL_EVASION || attackStyle < 1 || attackStyle > 5 ) {
 		in->Error( "Invalid JKX duelist saber sequence" );
 		return;
 	}
@@ -470,7 +470,7 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 				MoveToEnemy( );
 			}
 		}
-	} else if ( mobile ) {
+	} else if ( mobile || requested == WALL_EVASION ) {
 		if ( aifl.scripted ) {
 			return RejectPhase( clip, "scripted" );
 		}
@@ -479,6 +479,11 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		}
 		torsoAnim.idleAnim = false;
 		animator.PlayAnim( ANIMCHANNEL_TORSO, GetAnim( ANIMCHANNEL_TORSO, clip ), gameLocal.time, 0 );
+		if ( requested == WALL_EVASION ) {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberEvasion", 0 );
+			PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+			animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, gameLocal.time, 0 );
+		}
 	} else {
 		ScriptedAnim( clip, 0, loop, true );
 		if ( !aifl.scripted ) {
@@ -2019,7 +2024,7 @@ jkx::saberMoveName_t jkxJedi::MovingAttack( ) {
 	if ( CombatPhase( ) == ATTACK_BOUNCE ) {
 		return JediRandomInt( 4 ) ? AttackFromQuad( from ) : jkx::saberMoveData[ saberMoves.Current( ) ].chainAttack;
 	}
-	return CombatPhase( ) == READY ? AttackForEnemyPosition( true ) : jkx::LS_NONE;
+	return CombatPhase( ) == READY || tactic == WALL_EVASION ? AttackForEnemyPosition( true ) : jkx::LS_NONE;
 }
 
 bool jkxJedi::CanCounter( jkx::saberMoveName_t move ) const {
@@ -2123,11 +2128,17 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 	}
 	idEntity  *target  = GetEnemy( );
 	const bool riposte = request == jk2::jediAttack_t::COUNTER && CanCounter( saberMoves.Current( ) );
-	if ( target == NULL || request == jk2::jediAttack_t::HOLD || aifl.scripted || LateralEvasionActive( ) ||
-		 ( !riposte && ( CombatPhase( ) != READY || aifl.action ) ) ) {
+	const bool wallAttack	 = tactic == WALL_EVASION && !WeaponBusy( );
+	const bool cartwheelBusy = gameLocal.time < spawnArgs.GetInt( "cartwheelWeaponUntil" );
+	if ( target == NULL || request == jk2::jediAttack_t::HOLD || aifl.scripted ||
+		 ( !riposte && request != jk2::jediAttack_t::PRESS_LOCK && cartwheelBusy ) ||
+		 ( !riposte && !wallAttack && ( CombatPhase( ) != READY || aifl.action ) ) ) {
 		return;
 	}
 	if ( riposte || request == jk2::jediAttack_t::PRESS_LOCK || gameLocal.time >= nextAttack ) {
+		if ( riposte || request == jk2::jediAttack_t::PRESS_LOCK ) {
+			spawnArgs.Delete( "cartwheelWeaponUntil" );
+		}
 		if ( riposte ) {
 			AdjustSaberStyle( 1 );
 		}
@@ -2242,11 +2253,17 @@ void jkxJedi::ConsumeSaberEvents( ) {
 	spawnArgs.SetInt( "saberEventFlags", pending );
 }
 
+bool jkxJedi::WeaponBusy( ) const {
+	// A wall run and a guiding pose own animation channels without reserving weaponTime.
+	const bool phaseBusy =
+		tactic != READY && tactic != WALL_EVASION && tactic != SABER_FLIGHT && gameLocal.time < phaseEnd;
+	return phaseBusy || saberMoves.Committed( ) || saberMoves.LockWeaponUntil( ) > gameLocal.time ||
+		   spawnArgs.GetInt( "cartwheelWeaponUntil" ) > gameLocal.time;
+}
+
 void jkxJedi::UpdateSaberStyle( bool attacking ) {
-	const bool altAttack = SaberThrowButton( ) && !spawnArgs.GetBool( "no_ranged_fire" ) && !heldSaberInWater;
-	// WP_SaberLaunch and the guiding pose do not reserve weaponTime.
-	const bool phaseBusy  = tactic != READY && tactic != SABER_FLIGHT && gameLocal.time < phaseEnd;
-	const bool weaponBusy = phaseBusy || saberMoves.Committed( ) || saberMoves.LockWeaponUntil( ) > gameLocal.time;
+	const bool altAttack  = SaberThrowButton( ) && !spawnArgs.GetBool( "no_ranged_fire" ) && !heldSaberInWater;
+	const bool weaponBusy = WeaponBusy( );
 	if ( attacking || altAttack || weaponBusy ) {
 		spawnArgs.SetInt( "saberLevelDebounce", gameLocal.time + 1000 + JediRandomInt( 4001 ) );
 		if ( DebugActions( ) && altAttack ) {
@@ -2559,12 +2576,12 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 					jk2::JediWallMove( left ? -128.0f : 128.0f, clearance.fraction, opposite.fraction, speed );
 				if ( action == jk2::jediWallMove_t::RUN_LEFT || action == jk2::jediWallMove_t::RUN_RIGHT ) {
 					flip	 = action == jk2::jediWallMove_t::RUN_LEFT ? "BOTH_WALL_RUN_LEFT" : "BOTH_WALL_RUN_RIGHT";
-					legsOnly = saberMoves.Committed( );
+					legsOnly = WeaponBusy( );
 					launch	 = GetPhysics( )->GetLinearVelocity( );
 					launch.z = 590.0f / 2.25f;
 				} else if ( action == jk2::jediWallMove_t::FLIP ) {
 					flip	 = side > 0.0f ? "BOTH_WALL_FLIP_LEFT" : "BOTH_WALL_FLIP_RIGHT";
-					legsOnly = saberMoves.Committed( );
+					legsOnly = WeaponBusy( );
 					launch	 = axes[ 1 ] * ( side > 0.0f ? -150.0f : 150.0f );
 					launch.z = 590.0f / 2.25f;
 				}
@@ -2582,7 +2599,10 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 									  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), int( moveName ) );
 				}
 			}
-			if ( legsOnly ? anim != 0 : StartPhase( RECOVER, flip ) ) {
+			if ( legsOnly ? anim != 0 : StartPhase( wall ? WALL_EVASION : RECOVER, flip ) ) {
+				if ( !wall ) {
+					spawnArgs.SetInt( "cartwheelWeaponUntil", animator.CurrentAnim( ANIMCHANNEL_LEGS )->GetEndTime( ) );
+				}
 				if ( !legsOnly && !wall && DebugActions( ) ) {
 					gameLocal.Printf( "JEDI_AERIAL t=%d actor=%s previousMove=%d clip=%s height=%.2f\n", gameLocal.time,
 									  GetName( ), int( moveName ), flip, height );
@@ -2785,12 +2805,12 @@ bool jkxJedi::JumpOffRunningWall( int side, const idAnimBlend &legs ) {
 	if ( !anim ) {
 		return false;
 	}
-	const bool legsOnly = saberMoves.Committed( );
+	const bool legsOnly = WeaponBusy( );
 	if ( legsOnly ) {
 		SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberEvasion", 0 );
 		PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
 		animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
-	} else if ( !StartPhase( RECOVER, clip ) ) {
+	} else if ( !StartPhase( WALL_EVASION, clip ) ) {
 		return false;
 	}
 	const idVec3 current = physicsObj.GetLinearVelocity( );
@@ -3466,8 +3486,8 @@ void jkxJedi::UpdatePhase( jk2::jediAttack_t request ) {
 		return;
 	}
 	// A disarmed Jedi must finish the broken parry before retrieving the hilt.
-	if ( LateralEvasionActive( ) || CombatPhase( ) == READY || CombatPhase( ) == FORCE_CAST ||
-		 ( SaberInFlight( ) && !jkx::InBrokenParry( saberMoves.Current( ) ) ) ||
+	if ( gameLocal.time < spawnArgs.GetInt( "cartwheelWeaponUntil" ) || CombatPhase( ) == READY ||
+		 CombatPhase( ) == FORCE_CAST || ( SaberInFlight( ) && !jkx::InBrokenParry( saberMoves.Current( ) ) ) ||
 		 ( saberMoves.Current( ) == jkx::LS_READY ? gameLocal.time < phaseEnd : saberMoves.Committed( ) ) ) {
 		return;
 	}
@@ -3530,7 +3550,7 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	}
 	const bool	 speedActive = spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
 	const bool	 gripped	 = target.spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time;
-	const bool	 weaponBusy	 = saberMoves.Committed( ) || ( tactic == RECOVER && phaseEnd > gameLocal.time );
+	const bool	 weaponBusy	 = WeaponBusy( );
 	const bool	 inFlight	 = target.IsType( jkxJedi::Type ) ? static_cast<jkxJedi &>( target ).SaberInFlight( )
 															  : target.spawnArgs.GetBool( "saber_inflight" );
 	forcePower_t power = FORCE_SABER_THROW;
@@ -5517,7 +5537,7 @@ void jkxJedi::UpdateWallRun( ) {
 	const char		  *clip = side < 0 ? "BOTH_WALL_RUN_LEFT" : "BOTH_WALL_RUN_RIGHT";
 	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	if ( health <= 0 || GetPhysics( ) != &physicsObj || legs->IsDone( gameLocal.time ) ||
-		 idStr::Icmp( legs->AnimFullName( ), clip ) != 0 || ( aifl.scripted && tactic != RECOVER ) ) {
+		 idStr::Icmp( legs->AnimFullName( ), clip ) != 0 || aifl.scripted ) {
 		spawnArgs.Delete( "wallRunSide" );
 		return;
 	}
@@ -5537,7 +5557,7 @@ void jkxJedi::UpdateWallRun( ) {
 			gameLocal.Printf( "DUEL_WALL_LOST t=%d actor=%s side=%d fraction=%.6f normalZ=%.6f end=%d\n",
 							  gameLocal.time, GetName( ), side, wall.fraction, wall.c.normal.z, saberMoves.EndTime( ) );
 		}
-		StartPhase( RECOVER, side < 0 ? "BOTH_WALL_RUN_LEFT_STOP" : "BOTH_WALL_RUN_RIGHT_STOP" );
+		StartPhase( WALL_EVASION, side < 0 ? "BOTH_WALL_RUN_LEFT_STOP" : "BOTH_WALL_RUN_RIGHT_STOP" );
 		return;
 	}
 	move.current_yaw = wall.c.normal.ToYaw( ) - 90.0f * side;
