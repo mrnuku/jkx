@@ -71,6 +71,45 @@ testMission q3_stormtrooper_349
 """.splitlines()
 
 
+def exterior_lift_commands() -> list[str]:
+    # Position Kyle between firing stations; Jan takes all her orders from the mission.
+    commands = [
+        "developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "ai_debugActions q3_jan_347",
+        "waitMsec 8000",
+        "give all", "testWeaponScope weapon_e11", "setviewpos 700 -2820 125 90",
+        "openq4_testInput 1450 forward 127", "waitMsec 5250",
+    ]
+    for station, enemies in (
+        ("335 -1796 8 0", (349, 1476, 350)), ("-360 -650 77 0", (783, 784, 348)),
+        ("-394 -271 77 0", (790, 857)), ("170 -320 406 90", (801,)),
+        ("-360 -650 77 0", (348, 783, 784, 790, 857)),
+        ("335 -1796 8 0", (350,)), ("1260 -2180 8 0", (350,)),
+    ):
+        commands.extend([f"setviewpos {station}", "waitMsec 400"])
+        for source in enemies:
+            actor = f"q3_stormtrooper_{source}" if source in (349, 1476) else f"q3_combat_actor_spawner_{source}_actor"
+            commands.extend([f"openq4_testInput 2300 aimEye {actor} attack",
+                             "waitMsec 2450"])
+    # Cover Jan while the door squad emerges. The encounter can kill her here.
+    commands.extend(["setviewpos -360 -650 77 0", "waitMsec 1000"])
+    for source in (787, 788, 341, 787, 788, 341):
+        commands.extend([f"openq4_testInput 2150 aimEye q3_combat_actor_spawner_{source}_actor attack",
+                         "waitMsec 2300"])
+    commands.extend([
+        "setviewpos -38 152 539 90", "waitMsec 300", "openq4_testInput 320 use",
+        "waitMsec 7000", "setviewpos -497 -368 77 180", "waitMsec 300",
+        "openq4_testInput 360 aim q3_emplaced_385 use", "waitMsec 700",
+        """script '$player1.setViewAngles(sys.VecToAngles($q3_navgoal_331.getOrigin() - $q3_emplaced_385.getOrigin()))'""",
+        "waitMsec 180", "openq4_testInput 7000 attack", "waitMsec 7500", "openq4_testInput 6000 attack",
+        "waitMsec 6300", "openq4_testInput 300 jump",
+        "waitMsec 700", "testMission q3_breakable_381",
+        "waitMsec 17600", "setviewpos 560 -498 83 0", "waitMsec 350", "openq4_testInput 1450 forward 127",
+        "waitMsec 20500", "testMission q3_jan_347",
+        """script 'sys.println("LANDING_REACHED " + $q3_jan_347.jkxNavGoalStatus("leave_lift"))'""",
+    ])
+    return commands
+
+
 def verify_generator(log: str, after_alarm: bool) -> None:
     if re.search(r"'player1' telefragged '[^']+'", log):
         raise RuntimeError("A test station placed Kyle inside a live entity")
@@ -128,7 +167,10 @@ def main() -> None:
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
+    parser.add_argument("--exterior-alarm-generator", action="store_true", help="start with the shuttle guards and escort Jan through the generator encounter")
     args = parser.parse_args()
+    if args.exterior_alarm_generator:
+        args.alarm_generator = True
     runtime = ROOT / ".install"
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
@@ -268,6 +310,11 @@ def main() -> None:
             "openq4_testInput 260 forward 127 use",
             "waitMsec 1000", "openq4_testInput 250 use", "waitMsec 23500", "testMission q3_stage_speaker_644",
         ]
+    if args.exterior_alarm_generator:
+        label = "kejim-exterior-alarm-generator"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        lower_level = commands.index("setviewpos 950 -469 -443 0")
+        commands = exterior_lift_commands() + ["ai_debugActions *"] + commands[lower_level:]
     if args.hearing:
         label = "kejim-shuttle-hearing"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -299,7 +346,7 @@ def main() -> None:
                      ROOT / ".tmp/jkx/runtime-cache", label,
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                      "+exec", "configs/" + config.name], 340 if args.lost_enemy else 180, visible=True)
+                      "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
     if args.hearing:
         walk = log.partition("\nWALK_BEGIN")[2].partition("\nWALK_END")[0]
         run = log.partition("\nRUN_BEGIN")[2].partition("\nRUN_END")[0]
@@ -308,6 +355,12 @@ def main() -> None:
             raise RuntimeError("Expected a minor audible alert only while running, without acquiring Kyle")
         print("The guard heard Kyle run, held position and had no enemy. Walking produced no footstep alert.")
         return
+    if args.exterior_alarm_generator:
+        if "LANDING_REACHED 1" not in log:
+            raise RuntimeError("Jan did not reach the landing on the exterior route")
+        for goal in ("shoot_bigdoor", "enter_lift_start", "enter_lift", "leave_lift"):
+            if not re.search(rf"NPC_NAV_START .*actor=q3_jan_347 goal={goal} ", log):
+                raise RuntimeError(f"Jan never received the exterior {goal} order")
     if args.lift:
         if not re.search(r"NPC_NAV_START .*goal=leave_lift .*ground=q3_door_384", log):
             raise RuntimeError("Jan did not receive the landing order on the lift")
