@@ -162,6 +162,7 @@ private:
 					jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
 	float EnemyDistance( const idEntity &target, idVec3 *direction = NULL ) const;
 	void FaceDuelOpponent( const idEntity &target );
+	void CheckEnemyMovement( idEntity &opponent );
 	bool HasQuickReactions( ) const;
 	stateResult_t State_Legs_SaberDuck( const stateParms_t &parms );
 	bool LateralEvasionActive( );

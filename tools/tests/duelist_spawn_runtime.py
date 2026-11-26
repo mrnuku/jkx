@@ -29,6 +29,8 @@ def main():
     ambush.add_argument("--sentry-depletion", action="store_true", help="exercise the last ammunition count on an authored PAS")
     ambush.add_argument("--narrow-lightning", choices=("accepted", "declined"), help="trace rank-two lightning through a saber defender in Pit")
     ambush.add_argument("--wide-lightning", action="store_true", help="check simultaneous forward receivers and a rear control")
+    ambush.add_argument("--enemy-flip", nargs="?", const="slash", choices=("slash", "wall", "backstab"),
+                        help="pose a targeted opponent's special move and check the defending Reborn's response")
     ambush.add_argument("--disruptor-dodge", nargs="?", const="torso", choices=("torso", "leg", "leg-no-acrobatics", "airborne", "pass-through", "scoped"), help="check the Jedi response to aimed Disruptor fire in Pit")
     ambush.add_argument("--sentry-fire", action="store_true", help="observe a deployed sentry firing at a Jedi without assigning either enemy")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
@@ -124,6 +126,12 @@ def main():
     if args.patrol_npc_return:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "ai_debugActions *",
                     "testMission call watchNpcReturn", "waitMsec 3000"]
+    if args.enemy_flip:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
+                    "testMission call setupPatrol", "waitMsec 400", "testMission call setupFlipOpponent",
+                    "ai_debugActions *", "waitMsec 300", "testMission call " +
+                    {"slash": "presentEnemyFlip", "wall": "presentWallFlip", "backstab": "presentBackstab"}[args.enemy_flip],
+                    "waitMsec 1600"]
     if args.narrow_lightning or args.wide_lightning:
         setup = ["testMission call disablePatrolAcrobatics"] if args.narrow_lightning == "declined" else []
         targets = (["testMission call setupWideLightning"] if args.wide_lightning else
@@ -456,6 +464,28 @@ void placeRangedActors() {
     placeOnFloor($patroller, '820 -1092 0');
     placeOnFloor($player1, '940 -1092 0');
     $player1.setViewAngles('12 180 0');
+}
+void setupFlipOpponent() {
+    sys.setSpawnArg("name", "flip_opponent");
+    sys.setSpawnArg("origin", "820 -1092 0");
+    entity opponent = sys.spawn("luke");
+    placeOnFloor(opponent, '820 -1092 0');
+    placeOnFloor($patroller, '890 -1092 0');
+    opponent.setLeader($null_entity);
+    opponent.setEnemy($patroller);
+    $patroller.setEnemy(opponent);
+}
+void presentEnemyFlip() {
+    $flip_opponent.playAnim(2, "BOTH_JUMPFLIPSLASHDOWN1");
+}
+void presentWallFlip() {
+    $flip_opponent.setLinearVelocity('110 0 180');
+    $flip_opponent.playAnim(2, "BOTH_WALL_FLIP_LEFT");
+}
+void presentBackstab() {
+    placeOnFloor($patroller, '970 -1092 0');
+    $flip_opponent.setAngles('0 180 0');
+    $flip_opponent.playAnim(2, "BOTH_A2_STABBACK1");
 }
 void grantNarrowLightning() {
     $player1.setKey("force_lightning_level", "2");
@@ -1044,6 +1074,14 @@ void killShadow() {
         if states != ["1", "1", "0", "1"] or not requests or any(int(request) for request in requests):
             raise RuntimeError(f"Wrong dry/submerged/dry blade or submerged requests: {states}, {requests}")
         print(args.submerged_saber, "blade:", states, "submerged decisions:", len(requests))
+        return
+    if args.enemy_flip:
+        clip, step = {"slash": ("BOTH_JUMPFLIPSLASHDOWN1", 0), "wall": ("BOTH_WALL_FLIP_LEFT", 1),
+                      "backstab": ("BOTH_A2_STABBACK1", 1)}[args.enemy_flip]
+        decision = re.search(rf"^JEDI_ENEMY_MOVEMENT t=(\d+) actor=patroller enemy=flip_opponent clip={clip} step={step}$", log, re.M)
+        if not decision:
+            raise RuntimeError(f"No expected Reborn response to the posed {clip}")
+        print(f"Reborn responded to {clip} at {decision[1]} ms, step={step}")
         return
     if args.wide_lightning:
         hits = re.findall(r"^JEDI_LIGHTNING_HIT t=(\d+) caster=player1 target=(cone_\w+) damage=(\d+)$", log, re.M)

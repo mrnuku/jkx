@@ -4726,6 +4726,88 @@ void jkxJedi::CombatIdle( idEntity &opponent ) {
 	}
 }
 
+// Outcast Jedi_CheckEnemyMovement yields space for a targeted opponent's special attack.
+void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
+	const char *type = GetEntityDefName( );
+	if ( aifl.scripted || !idStr::Icmp( type, "tavion" ) || !idStr::Icmp( type, "luke" ) ||
+		 !idStr::Icmp( type, "desann" ) || !opponent.IsType( idActor::Type ) ) {
+		return;
+	}
+	if ( opponent.IsType( idPlayer::Type ) ) {
+		if ( PlayerOpponent( static_cast<const idPlayer &>( opponent ) ) != this ) {
+			return;
+		}
+	} else if ( !opponent.IsType( idAI::Type ) || static_cast<idAI &>( opponent ).GetEnemy( ) != this ) {
+		return;
+	}
+	idActor	   &actor = static_cast<idActor &>( opponent );
+	const char *clip  = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	const bool	flip = !idStr::Icmp( clip, "BOTH_JUMPFLIPSLASHDOWN1" ) || !idStr::Icmp( clip, "BOTH_JUMPFLIPSTABDOWN" );
+	const bool	wall = !idStr::Icmp( clip, "BOTH_WALL_FLIP_BACK1" ) || !idStr::Icmp( clip, "BOTH_WALL_FLIP_RIGHT" ) ||
+					   !idStr::Icmp( clip, "BOTH_WALL_FLIP_LEFT" ) || !idStr::Icmp( clip, "BOTH_WALL_RUN_LEFT_FLIP" ) ||
+					   !idStr::Icmp( clip, "BOTH_WALL_RUN_RIGHT_FLIP" );
+	const bool	backstab = !idStr::Icmp( clip, "BOTH_A2_STABBACK1" );
+	if ( !flip && !wall && !backstab ) {
+		return;
+	}
+	const float	 reach		 = EnemyDistance( opponent );
+	const idVec3 origin		 = OutcastActorOrigin( *this );
+	const idVec3 enemyOrigin = OutcastActorOrigin( actor );
+	const idVec3 forward	 = actor.viewAxis[ 0 ];
+	if ( wall && ( actor.GetPhysics( )->HasGroundContacts( ) || reach >= 256.0f ) ) {
+		return;
+	}
+	const float front = ( origin.x - enemyOrigin.x ) * forward.x + ( origin.y - enemyOrigin.y ) * forward.y;
+	if ( backstab && ( reach >= 256.0f || reach <= 64.0f || front > 0.0f ) ) {
+		return;
+	}
+	const int draw = JediRandomInt( Rank( ) + 1 );
+	if ( backstab ? draw != 0 : draw >= jk2::RANK_LT ) {
+		return;
+	}
+	const int now = gameLocal.time;
+	StopMove( MOVE_STATUS_DONE );
+	spawnArgs.Delete( "duel_step_enemy" );
+	spawnArgs.SetInt( "duel_forwardmove", 0 );
+	spawnArgs.SetInt( "duel_rightmove", 0 );
+	spawnArgs.SetInt( "strafeLeft", now - 1 );
+	spawnArgs.SetInt( "strafeRight", now - 1 );
+	spawnArgs.SetInt( "noStrafe", now + 500 + JediRandomInt( 501 ) );
+	idVec3 dest = origin;
+	if ( wall ) {
+		spawnArgs.SetInt( "noturn", now + ( 250 + JediRandomInt( 251 ) ) * ( 3 - g_skill.GetInteger( ) ) );
+		dest = enemyOrigin - actor.GetPhysics( )->GetLinearVelocity( ).ToNormal( ) * 64.0f;
+	} else if ( backstab ) {
+		dest = enemyOrigin - forward * 32.0f;
+	}
+	const bool step = !flip && ( dest - origin ).Length( ) > ( wall ? 32.0f : 64.0f );
+	if ( step ) {
+		idVec3 direction  = dest - origin;
+		direction.z		  = 0.0f;
+		const idVec3 goal = GetPhysics( )->GetOrigin( ) + direction;
+		direction.Normalize( );
+		if ( MoveTo( goal, 8.0f ) ) {
+			const idMat3 axis = idAngles( 0.0f, move.current_yaw, 0.0f ).ToMat3( );
+			spawnArgs.SetInt(
+				"duel_forwardmove",
+				int( idMath::Floor( idMath::ClampFloat( -1.0f, 1.0f, direction * axis[ 0 ] ) * 127.0f ) ) );
+			spawnArgs.SetInt(
+				"duel_rightmove",
+				int( idMath::Floor( idMath::ClampFloat( -1.0f, 1.0f, -direction * axis[ 1 ] ) * 127.0f ) ) );
+			spawnArgs.SetInt( "duel_step_until", spawnArgs.GetInt( "nextDuelThink" ) );
+			spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &opponent ) );
+			spawnArgs.SetBool( "duel_step_retreat", false );
+		}
+	} else {
+		spawnArgs.SetInt( "movenone", now + 500 + JediRandomInt( 501 ) );
+		spawnArgs.SetInt( "movecenter", now + 500 + JediRandomInt( 501 ) );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_ENEMY_MOVEMENT t=%d actor=%s enemy=%s clip=%s step=%d\n", now, GetName( ),
+						  actor.GetName( ), clip, int( step ) );
+	}
+}
+
 jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	if ( gameLocal.time < spawnArgs.GetInt( "forceJumpChasing" ) ) {
 		// Jedi_Jumping tracks the enemy independently of the chosen landing point.
@@ -4866,11 +4948,14 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		}
 		return jk2::jediAttack_t::HOLD;
 	}
-	FaceDuelOpponent( opponent );
+	if ( now >= spawnArgs.GetInt( "noturn" ) ) {
+		FaceDuelOpponent( opponent );
+	}
 	if ( !aifl.scripted && CombatPhase( ) != FORCE_CAST ) {
 		ReadIncomingSwing( true );
 	}
 	if ( SaberInFlight( ) ) {
+		CheckEnemyMovement( opponent );
 		return jk2::jediAttack_t::HOLD;
 	}
 	if ( !aifl.scripted && CanMove( ) && GetPhysics( )->HasGroundContacts( ) ) {
@@ -4914,6 +4999,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		spawnArgs.SetInt( "taunting", 0 );
 	}
 	// CombatDistance may already have pressed attack even if AttackDecide declines to add one.
+	CheckEnemyMovement( opponent );
 	if ( ( tauntAttack || pullAttack ) && request == jk2::jediAttack_t::HOLD &&
 		 !spawnArgs.GetBool( "no_ranged_fire" ) ) {
 		return jk2::jediAttack_t::CUT;
