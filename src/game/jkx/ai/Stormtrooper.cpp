@@ -15,6 +15,7 @@ END_CLASS
 
 CLASS_STATES_DECLARATION( jkxStormtrooper )
 STATE( "State_Combat", jkxStormtrooper::State_Trooper )
+STATE( "Torso_Surrender", jkxStormtrooper::State_Torso_Surrender )
 END_CLASS_STATES
 
 // Outcast NPC_ST_Pain changes posture before the common NPC pain sequence.
@@ -863,6 +864,21 @@ void jkxStormtrooper::AssignManeuver( jk2::squad_t &group ) {
 	}
 }
 
+// NPC_Surrender holds the last torso frame for the rest of its one-second timer.
+stateResult_t jkxStormtrooper::State_Torso_Surrender( const stateParms_t &parms ) {
+	if ( !parms.stage ) {
+		const int clip = GetAnim( ANIMCHANNEL_TORSO, "TORSO_SURRENDER_START" );
+		torsoAnim.PlayAnim( clip );
+		return SRESULT_STAGE( 1 );
+	}
+	if ( gameLocal.time < spawnArgs.GetInt( "surrenderTime" ) && enemy.ent && health > 0 && !aifl.scripted &&
+		 spawnArgs.GetBool( "weapon_none" ) ) {
+		return SRESULT_WAIT;
+	}
+	SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+	return SRESULT_DONE_WAIT;
+}
+
 // The SDK schedules this state after wake-up and after releasing an ICARUS
 // action. Scripted navigation has its own state and retains its move goal.
 stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
@@ -898,10 +914,27 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 	if ( spawnArgs.GetBool( "weapon_none" ) && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_hunt_and_kill" ) ) {
 		TurnToward( enemy.lastKnownPosition );
 	} else if ( spawnArgs.GetBool( "weapon_none" ) && !spawnArgs.GetInt( "navgoal_riding_goal" ) ) {
+		const int surrenderTime = spawnArgs.GetInt( "surrenderTime" );
+		if ( surrenderTime > gameLocal.time ) {
+			TurnToward( enemy.lastKnownPosition );
+			return SRESULT_WAIT;
+		}
 		if ( gameLocal.time >= spawnArgs.GetInt( "flee" ) ) {
 			ReleaseCombatPoint( );
-			if ( !MoveToRetreatPoint( ) ) {
-				MoveOutOfRange( enemy.ent, 128 );
+			if ( !MoveToRetreatPoint( ) && !MoveOutOfRange( enemy.ent, 128 ) ) {
+				if ( !aifl.action && physicsObj.HasGroundContacts( ) &&
+					 GetAnim( ANIMCHANNEL_TORSO, "TORSO_SURRENDER_START" ) ) {
+					if ( surrenderTime < gameLocal.time - 5000 ) {
+						PlayCombatVoice( "pushed" );
+					}
+					StopMove( MOVE_STATUS_DEST_UNREACHABLE );
+					spawnArgs.SetInt( "surrenderTime", gameLocal.time + 1000 );
+					if ( !torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_Surrender" ) ) {
+						SetAnimState( ANIMCHANNEL_TORSO, "Torso_Surrender", 0 );
+					}
+					TurnToward( enemy.lastKnownPosition );
+					return SRESULT_WAIT;
+				}
 			}
 			spawnArgs.SetInt( "attackDelay", gameLocal.time + TrooperDelay( 500, 2500 ) );
 			spawnArgs.SetInt( "flee", gameLocal.time + TrooperDelay( 5000, 10000 ) );
