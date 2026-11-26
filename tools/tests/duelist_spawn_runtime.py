@@ -325,7 +325,7 @@ def main():
     if args.nonactor_reach or args.unsupported_chase or args.zero_gravity_chase:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupPatrol", "waitMsec 450", "ai_debugActions patroller",
-                    "testMission call measureObjectReach", "waitMsec 2000", "testMission call pursueObject",
+                    "testMission call measureObjectReach", "waitMsec 600", "testMission call pursueObject",
                     "waitMsec 3500", "testMission patroller", "testMission call probeChaseRoll", "waitMsec 1000"]
         if args.unsupported_chase:
             index = commands.index("testMission call pursueObject")
@@ -500,6 +500,10 @@ def main():
                     "openq4_testInput 2200 forward 127 aim tavion", "wait 8000", "testMission player1"]
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
+    # Keep the ordinary chase above the retail 32-unit short-hop threshold.
+    object_offset = "-160 0 64"
+    if args.zero_gravity_chase:
+        object_offset = "-220 0 24" if args.zero_gravity_chase == "long" else "-160 0 24"
     with script.open("x", encoding="ascii") as output:
         output.write('''scriptEvent float jkxGetArmor();
 scriptEvent float jkxSetActor(string field, float value);
@@ -639,7 +643,7 @@ void pursueObject() {
     sys.setSpawnArg("maxs", "2 60 128");
     sys.setSpawnArg("solid", "1");
     sys.spawn("func_static");''' if args.zero_gravity_chase == "wall" else "") + '''
-    $object_target.setOrigin(origin + ''' + ("'-220 0 24'" if args.zero_gravity_chase == "long" else "'-160 0 24'") + ''');
+    $object_target.setOrigin(origin + ''' + f"'{object_offset}'" + ''');
     sys.setSpawnArg("origin", origin + ''' + ("'-190 0 0'" if args.zero_gravity_chase == "long" else "'-72 0 0'") + ''');
     sys.setSpawnArg("mins", "-4 -55 0");
     sys.setSpawnArg("maxs", "4 55 32");
