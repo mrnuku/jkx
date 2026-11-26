@@ -53,8 +53,11 @@ def main():
     parser.add_argument("--lock-only", choices=("tavion", "reborn"), help="compare the complete original and restored contest independently of subsequent body contacts")
     parser.add_argument("--rng-offset", type=int, default=0, help="advance the game RNG before the controlled lock")
     parser.add_argument("--expect-finisher", choices=("hand", "disarm"))
+    parser.add_argument("--next-enemy", action="store_true", help="give Luke a second opponent immediately after the hand finisher")
     parser.add_argument("--lock-push", action="store_true", help="use two civilian-rank duelists on easy to exercise the late rank-three Push decision")
     args = parser.parse_args()
+    if args.next_enemy and (args.lock_only != "reborn" or args.expect_finisher != "hand"):
+        parser.error("--next-enemy requires --lock-only reborn --expect-finisher hand")
     if args.lock_push and (args.lock_only != "reborn" or args.expect_finisher):
         parser.error("--lock-push requires --lock-only reborn and a contest without a finisher")
     if args.rng_offset < 0 or ((args.rng_offset or args.expect_finisher) and not args.lock_only):
@@ -108,6 +111,10 @@ def main():
         if args.rng_offset:
             start = commands.index("wait 15") + 1
             commands = commands[:start] + ("testMission call advanceLockRandom",) + commands[start:]
+        if args.next_enemy:
+            start = commands.index("saveGame saber_pair_fixture")
+            commands = commands[:start] + ("testMission call watchFinisher",) + commands[start:]
+            commands = tuple("wait 450" if line == "wait 1000" else line for line in commands)
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     log = profile / f"jkx/logs/{label}.log"
@@ -120,6 +127,24 @@ def main():
         if args.rng_offset:
             stream.write(f"void advanceLockRandom() {{ float i; for (i = 0; i < {args.rng_offset}; i++) "
                          "{ sys.random(1); } }\n")
+        if args.next_enemy:
+            stream.write("""
+void watchFinisher() {
+    while ($reborn.getHealth() > 0) { sys.waitFrame(); }
+    vector column = $reborn.getOrigin() + '32 0 0';
+    float fraction = sys.trace(column + '0 0 48', column - '0 0 96',
+                               $reborn.getMins(), $reborn.getMaxs(), 273, $reborn);
+    vector landing = sys.getTraceEndPos();
+    vector normal = sys.getTraceNormal();
+    if (fraction <= 0 || fraction >= 1 || normal_z <= 0.7) { return; }
+    sys.setSpawnArg("origin", landing + '0 0 0.25');
+    sys.setSpawnArg("name", "second");
+    sys.setSpawnArg("cinematic", "1");
+    entity replacement = sys.spawn("reborn");
+    $luke.setEnemy(replacement);
+    sys.println("FINISHER_TARGET t=" + sys.getTime() + " acquired=" + ($luke.getEnemy() == replacement));
+}
+""")
     try:
         with nullcontext() if args.lock_only else schedule_contact(cfg, log):
             native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(), profile,
@@ -169,6 +194,23 @@ def main():
             if args.expect_finisher == "hand":
                 assert int(re.search(r" hp=(-?\d+)", events[0])[1]) <= 0, events
                 assert "clip=BOTH_RIGHTHANDCHOPPEDOFF" in events[0], events
+                if args.next_enemy:
+                    for trace in (continued, after):
+                        release = re.search(r"^SABER_RELEASE t=(\d+) actor=luke result=0 initiator=1 clipEnd=(\d+)", trace, re.M)
+                        acquired = re.search(r"^FINISHER_TARGET t=([\d.]+) acquired=1$", trace, re.M)
+                        assert release and acquired, "Luke must win and acquire the second opponent"
+                        end = int(release[2])
+                        deadline = end + 500
+                        # Retail BOTH_D1_TL___ has one frame at 30 FPS, rounded up to 34 ms.
+                        assert end - int(release[1]) == 34, release[0]
+                        assert int(release[1]) <= round(float(acquired[1]) * 1000) < deadline
+                        busy = re.findall(r"^JEDI_LOCK_RECOVERY t=(\d+) actor=luke enemy=second busy=1 until=(\d+)$", trace, re.M)
+                        assert any(end <= int(t) < deadline and int(until) == deadline for t, until in busy), busy
+                        attacks = re.findall(r"^SABER_BIND actor=luke .*?clip=BOTH_(?:A|S\d).*? start=(\d+)", trace[acquired.end():], re.M)
+                        assert attacks and int(attacks[0]) >= deadline, (deadline, attacks[:1])
+                        assert not any(int(t) < deadline for t in re.findall(
+                            r"^SABER_BIND actor=luke .*? start=(\d+)", trace[acquired.end():], re.M))
+                    print(f"Second opponent acquired during recovery. Weapon ready at {deadline}, next attack at {attacks[0]}.")
             else:
                 loser = re.search(r" loser=(\w+)", events[0])[1]
                 tick = re.search(r" t=(\d+)", events[0])[1]

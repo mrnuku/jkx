@@ -1027,6 +1027,16 @@ int jkxSaberMoveController::Pressure( idActor &actor, bool &push ) {
 	return tap ? LockStrength( actor ) : 0;
 }
 
+// PM_SaberLockBreak uses SETANIM_FLAG_HOLD on both channels, including the last frame.
+static int LockReleaseDuration( const idAnimator &animator, int animation ) {
+	const idMD5Anim *clip = animator.GetAnim( animation )->MD5Anim( 0 );
+	if ( !clip || clip->FrameRate( ) <= 0 ) {
+		return animator.AnimLength( animation );
+	}
+	const int frameTime = ( 1000 + clip->FrameRate( ) - 1 ) / clip->FrameRate( );
+	return clip->NumFrames( ) * frameTime;
+}
+
 void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t result, bool winner, bool animate,
 										 lockFinisher_t finisher ) {
 	const saberLockPose_t pose = lockPose;
@@ -1058,7 +1068,7 @@ void jkxSaberMoveController::FinishPair( idActor &actor, saberLockResult_t resul
 	if ( releaseAnim ) {
 		anim.PlayAnim( ANIMCHANNEL_TORSO, releaseAnim, gameLocal.time, 0 );
 		anim.PlayAnim( ANIMCHANNEL_LEGS, releaseAnim, gameLocal.time, 0 );
-		releaseEnd = anim.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
+		releaseEnd = gameLocal.time + LockReleaseDuration( anim, releaseAnim );
 		if ( winner && finisher != LOCK_FINISH_NONE && pose == LOCK_BF2 ) {
 			SetMove( LS_D1_TL );
 			startTime = gameLocal.time;
@@ -1087,7 +1097,7 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 			return false;
 		}
 		idAnimator &anim  = *actor.GetAnimator( );
-		const int	begin = releaseEnd - anim.AnimLength( releaseAnim );
+		const int	begin = releaseEnd - LockReleaseDuration( anim, releaseAnim );
 		for ( int i = 0; i < 2; ++i ) {
 			const int channel = i ? ANIMCHANNEL_TORSO : ANIMCHANNEL_LEGS;
 			if ( anim.CurrentAnim( channel )->AnimNum( ) != releaseAnim ) {
