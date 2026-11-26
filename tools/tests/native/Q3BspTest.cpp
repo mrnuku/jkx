@@ -7793,8 +7793,9 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 	testFile_t	skinned;
 	Check( WriteMd5Mesh( skinned, view, skeleton, bspSettings_t( ), bound ), "material-bound MD5 export failed" );
 	skinned.bytes.Append( 0 );
-	Check( strstr( reinterpret_cast<const char *>( skinned.bytes.Ptr( ) ), bound[ 0 ] ) != NULL,
-		   "MD5 did not reference the generated native material" );
+	Check( strstr( reinterpret_cast<const char *>( skinned.bytes.Ptr( ) ),
+				   "name \"body\"\nshader \"textures/jk2/body_red/material\"" ) != NULL,
+		   "MD5 lost the original hit surface name or its independently bound skin" );
 	skin.Append( { "body", "*off" } );
 	Check( RavenSurfaceShader( mesh, skin ) == NULL, "Raven skin *off did not hide the surface" );
 	testFile_t anim;

@@ -629,7 +629,8 @@ bool DrawGLMSurface( const glmSurface_t &surface ) {
 
 bool WriteMd5Surface( md5Writer_t &out, const glmView_t &mesh, int index, const glmSurface_t &surface,
 					  const md5Joint_t *joints, const int *native, const char *material ) {
-	if ( !out.Print( false, "mesh {\nshader \"%s\"\nnumverts %d\n", material, surface.vertices ) ) {
+	if ( !out.Print( false, "mesh {\nname \"%s\"\nshader \"%s\"\nnumverts %d\n", surface.name, material,
+					 surface.vertices ) ) {
 		return false;
 	}
 	int weights = 0;
