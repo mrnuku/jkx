@@ -1825,19 +1825,20 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	const char *timer	 = direction == 1 ? "moveforward" : "moveback";
 	const char *opposite = direction == 1 ? "moveback" : "moveforward";
 	if ( direction != 0 ) {
-		if ( now < spawnArgs.GetInt( opposite ) || now < spawnArgs.GetInt( "movenone" ) ) {
+		if ( jk2::JediTimerActive( spawnArgs.GetInt( opposite ), now ) ||
+			 jk2::JediTimerActive( spawnArgs.GetInt( "movenone" ), now ) ) {
 			spawnArgs.SetInt( opposite, 0 );
-			if ( now >= spawnArgs.GetInt( "movenone" ) ) {
+			if ( !jk2::JediTimerActive( spawnArgs.GetInt( "movenone" ), now ) ) {
 				spawnArgs.SetInt( "movenone", now + 1000 + JediRandomInt( 1001 ) );
 			}
 			direction = 0;
-		} else if ( now >= spawnArgs.GetInt( timer ) ) {
+		} else if ( !jk2::JediTimerActive( spawnArgs.GetInt( timer ), now ) ) {
 			const int interval = direction > 0 ? 500 + JediRandomInt( 1501 ) : 250 + JediRandomInt( 751 );
 			spawnArgs.SetInt( timer, now + interval );
 		}
-	} else if ( !enemyLocked && now < spawnArgs.GetInt( "moveforward" ) ) {
+	} else if ( !enemyLocked && jk2::JediTimerActive( spawnArgs.GetInt( "moveforward" ), now ) ) {
 		direction = 1;
-	} else if ( now < spawnArgs.GetInt( "moveback" ) ) {
+	} else if ( jk2::JediTimerActive( spawnArgs.GetInt( "moveback" ), now ) ) {
 		direction = -1;
 	}
 	spawnArgs.SetInt( "duel_forwardmove", direction * 127 );
@@ -5707,9 +5708,10 @@ void jkxJedi::UpdateWallRun( ) {
 	move.ideal_yaw	 = move.current_yaw;
 	viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
 	float speed		 = 175.0f;
-	if ( gameLocal.time < spawnArgs.GetInt( "moveback" ) ) {
+	if ( jk2::JediTimerActive( spawnArgs.GetInt( "moveback" ), gameLocal.time ) ) {
 		speed = 100.0f;
-	} else if ( move.moveCommand == MOVE_TO_ENEMY || gameLocal.time < spawnArgs.GetInt( "moveforward" ) ) {
+	} else if ( move.moveCommand == MOVE_TO_ENEMY ||
+				jk2::JediTimerActive( spawnArgs.GetInt( "moveforward" ), gameLocal.time ) ) {
 		speed = 250.0f;
 	}
 	idVec3 velocity = viewAxis[ 0 ] * speed - wall.c.normal * 128.0f;

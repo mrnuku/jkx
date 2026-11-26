@@ -841,18 +841,18 @@ enum class jediAttack_t {
 template<class Random>
 inline int JediLateralCommand( Random &random, int now, int request, int &left, int &right, int &center ) {
 	if ( !request ) {
-		return now < right ? 127 : ( now < left ? -127 : 0 );
+		return JediTimerActive( right, now ) ? 127 : ( JediTimerActive( left, now ) ? -127 : 0 );
 	}
 	int &same	  = request > 0 ? right : left;
 	int &opposite = request > 0 ? left : right;
-	if ( now < opposite || now < center ) {
+	if ( JediTimerActive( opposite, now ) || JediTimerActive( center, now ) ) {
 		opposite = 0;
-		if ( now >= center ) {
+		if ( !JediTimerActive( center, now ) ) {
 			center = now + 1000 + random( 1001 );
 		}
 		return 0;
 	}
-	if ( now >= same ) {
+	if ( !JediTimerActive( same, now ) ) {
 		same = now + 250 + random( 1251 );
 	}
 	return request;
