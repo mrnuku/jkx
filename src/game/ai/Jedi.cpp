@@ -5398,13 +5398,10 @@ void jkxJedi::Think( ) {
 		combatJump			  = &command;
 		request = CombatDecisions( *enemy );
 		combatJump			  = NULL;
-		if ( command.charge ) {
-			ApplyJumpCommand( command, false, false );
-		}
 		if ( heldSaberInWater ) {
 			request = jk2::jediAttack_t::HOLD;
 		}
-		// Outcast Jedi_Attack clears horizontal combat input after Jedi_Combat when chase is disabled.
+		// Jedi_Attack clears forwardmove, rightmove, positive upmove and forceJumpCharge after Jedi_Combat.
 		if ( !aifl.scripted && spawnArgs.GetBool( "no_enemy_chase" ) ) {
 			const bool duelStep = move.moveCommand == MOVE_TO_POSITION &&
 								  spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( enemy );
@@ -5414,6 +5411,12 @@ void jkxJedi::Think( ) {
 			}
 			spawnArgs.SetInt( "duel_forwardmove", 0 );
 			spawnArgs.SetInt( "duel_rightmove", 0 );
+			if ( command.charge && DebugActions( ) ) {
+				gameLocal.Printf( "JEDI_CHASE_DISABLED t=%d actor=%s cancelledCharge=%d\n", gameLocal.time, GetName( ),
+								  command.charge );
+			}
+		} else if ( command.charge ) {
+			ApplyJumpCommand( command, false, false );
 		}
 		// NPC_ExecuteBState clears attack from last_ucmd on the second 50 ms pmove.
 		spawnArgs.SetInt( "duelAttackUntil", request != jk2::jediAttack_t::HOLD ? gameLocal.time + 50 : 0 );

@@ -1378,7 +1378,10 @@ def main():
                         help="repeat an unfinished OpenJK2 battle and preserve the completed JKX run")
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
+    parser.add_argument("--hold-reborn", action="store_true", help="verify a grounded Reborn cancels an ordinary evasion jump when chase is disabled")
     args = parser.parse_args()
+    if args.hold_reborn and not (args.native_only and args.battle == "near" and args.opponent == "reborn"):
+        parser.error("--hold-reborn requires a native near Luke–Reborn duel")
     if args.throw_alternate and (args.chase_voice or args.npc_pull is not None or args.npc_lightning or args.npc_grip
                                  or args.hilt_recovery or args.wrist_wall or args.return_wall or not (
                                      args.native_only and args.opponent == "desann" and args.battle == "ranged")):
@@ -1515,6 +1518,8 @@ def main():
             stem += "_" + args.landing_voice
     if args.lost_walkway:
         stem += "_lost"
+    if args.hold_reborn:
+        stem += "_hold_reborn"
     if args.parry_fall:
         stem += "_parry_fall"
     if args.held_disarm:
@@ -1629,6 +1634,8 @@ def main():
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
             if args.single_frame_recoil:
                 native[-1] += " saber_style 1 npc_rank ensign"
+            if args.hold_reborn:
+                native[-1] += " no_enemy_chase 1"
             if args.throw_alternate:
                 native[-1] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
                                " force_grip_level 0 force_lightning_level 0")
@@ -2068,6 +2075,15 @@ void presentAlternateTarget() {
             print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
+            if args.hold_reborn:
+                decisions = re.findall(r"^JEDI_CHASE_DISABLED t=(\d+) actor=reborn cancelledCharge=(\d+)$", native_trace, re.M)
+                if not decisions:
+                    raise RuntimeError("Reborn never reached the chase-disabled jump decision")
+                for tick, charge in decisions:
+                    if (f"DUEL_JUMP t={tick} actor=reborn request=evasion charge={charge} safe=1 " not in native_trace or
+                            f"DUEL_TAKEOFF t={tick} actor=reborn " in native_trace):
+                        raise RuntimeError(f"Expected a safe evasion request without takeoff at {tick}")
+                print("Chase-disabled Reborn evasion cancellations:", decisions)
             report_deflections(native_trace)
             check_hilt_deflection_voices(native_trace, root / ".install/jkx/sound/jk2/npc_voice")
             if args.single_frame_recoil:

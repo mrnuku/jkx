@@ -2312,3 +2312,7 @@ The subsequent staged Release restores the two enemy samples through the native 
 Outcast Jedi_Patrol calls Jedi_AggressionErosion only inside SCF_LOOK_FOR_ENEMIES when the search finds no candidate. NPC_BSJedi_FollowLeader calls erosion whenever the follower has no enemy. Before the correction, a Reborn given SET_LOOK_FOR_ENEMIES 0 decayed from aggression 4 to 3, scheduled another decay and extinguished the saber during a six-second hold.
 
 In the staged Pit fixture, leaderless Luke held aggression 4, the lit blade and the original zero roam deadline for six seconds with the search disabled. A scripted reduction to 3 kept his blade lit. Restoring search reduced aggression to 2, extinguished the blade and armed roamTime. As the player's follower, with search disabled and aggression reset to 4, Luke reduced it to 3 and extinguished the blade. All four observations had no enemy. The independent Reborn gaze fixture continued to play the detection cue and focus on the player.
+
+### Script-disabled pursuit and pending evasive jumps
+
+Outcast clears forceJumpCharge when SCF_CHASE_ENEMIES is disabled at the end of Jedi_Attack. The staged near-placement Luke–Reborn fight exercised this after a safe defensive jump request at 54672 and 56880 ms. Reborn cancelled charge 225 on both ticks before takeoff. The fight ended in Reborn's death. Of 24 ordinary cuts with successors, 19 completed and five had a recorded early replacement.
