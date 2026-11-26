@@ -2314,8 +2314,6 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const jkx::saberMoveName_t moveName = saberMoves.Current( );
 	const bool				   spin		= saberMoves.FullBody( moveName, attackStyle );
 	const bool				   broken	= jkx::InBrokenParry( moveName );
-	const bool				   busy = jk2::JediSaberBusy( HasQuickReactions( ), saberMoves.EndTime( ) - gameLocal.time,
-														  phase == STRIKE && attackStyle == 3, spin, broken );
 	if ( aifl.scripted || LateralEvasionActive( ) ||
 		 ( phase == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel" ) != FORCE_GRIP ) || SaberInFlight( ) ||
 		 phase == JUMP_CHASE ) {
@@ -2360,6 +2358,18 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool		   grounded	 = wallTime <= 300 && GetPhysics( )->HasGroundContacts( );
 	const bool	 canDodge  = grounded && !move.fl.crouching &&
 							 ( CombatPhase( ) == READY || CombatPhase( ) == GUARD || CombatPhase( ) == RECOVER );
+	const idAnimBlend &torso	 = *animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	const char		  *torsoClip = torso.AnimFullName( );
+	const bool		   special	 = IsSpinFlipOrRoll( torsoClip ) || !idStr::Icmp( torsoClip, "BOTH_A2_STABBACK1" ) ||
+								   !idStr::Icmp( torsoClip, "BOTH_LUNGE2_B__T_" ) ||
+								   !idStr::Icmp( torsoClip, "BOTH_FORCELEAP2_T__B_" );
+	const bool		   strongCut = attackStyle == 3 && moveName >= jkx::LS_A_TL2BR && moveName <= jkx::LS_A_FLIP_SLASH;
+	const bool		   busy =
+		jk2::JediSaberBusy( HasQuickReactions( ), torso.GetEndTime( ) - gameLocal.time, strongCut, special, broken );
+	if ( busy && DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_BUSY_GUARD t=%d actor=%s clip=%s move=%d torsoEnd=%d moveEnd=%d\n", gameLocal.time,
+						  GetName( ), torsoClip, int( moveName ), torso.GetEndTime( ), saberMoves.EndTime( ) );
+	}
 	const bool dodgeEligible =
 		( distance > 16.0f && ( JediRandomInt( 3 ) != 0 || busy ) ) || !spawnArgs.GetBool( "saber_active" );
 	const bool			   dodge		 = dodgeEligible && !busy && !spin && jk2::JediCanDodge( Rank( ) ) && canDodge;
@@ -3544,9 +3554,13 @@ bool jkxJedi::ResistLightning( ) {
 }
 
 bool jkxJedi::ResistPoseUsesBothChannels( idActor &actor ) {
-	const char *legs = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-	// PM_FlippingAnim, PM_RollingAnim and PM_SpinningSaberAnim inspect the actual leg clip.
-	static const char *const torsoOnlyClips[] = {
+	return actor.GetPhysics( )->HasGroundContacts( ) &&
+		   !IsSpinFlipOrRoll( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+}
+
+bool jkxJedi::IsSpinFlipOrRoll( const char *name ) {
+	// PM_FlippingAnim, PM_RollingAnim and PM_SpinningSaberAnim inspect the authored animation.
+	static const char *const clips[] = {
 		"BOTH_FLIP_F",
 		"BOTH_FLIP_B",
 		"BOTH_FLIP_L",
@@ -3627,14 +3641,12 @@ bool jkxJedi::ResistPoseUsesBothChannels( idActor &actor ) {
 		"BOTH_FJSS_TR_BL",
 		"BOTH_FJSS_TL_BR",
 	};
-	bool fullBody = actor.GetPhysics( )->HasGroundContacts( );
-	for ( const char *clip : torsoOnlyClips ) {
-		if ( !idStr::Icmp( legs, clip ) ) {
-			fullBody = false;
-			break;
+	for ( const char *clip : clips ) {
+		if ( !idStr::Icmp( name, clip ) ) {
+			return true;
 		}
 	}
-	return fullBody;
+	return false;
 }
 
 bool jkxJedi::RepelGrip( idActor &caster, int gripRank ) {
