@@ -629,10 +629,13 @@ inline bool JediRetryFollowJump( bool blocked, bool followingGuide, float rise )
 
 // NPC_MoveToGoal reports navigation success; native MoveToEnemy also succeeds after StopMove.
 inline jediHunt_t JediHuntResult( bool navigating, bool done, bool blocked ) {
-	if ( !navigating || done ) {
+	if ( done ) {
 		return jediHunt_t::RESUME_COMBAT;
 	}
-	return blocked ? jediHunt_t::TRY_BLOCKED_DEST : jediHunt_t::FOLLOW_ROUTE;
+	if ( blocked ) {
+		return jediHunt_t::TRY_BLOCKED_DEST;
+	}
+	return navigating ? jediHunt_t::FOLLOW_ROUTE : jediHunt_t::RESUME_COMBAT;
 }
 
 enum class jediChaseStep_t {
