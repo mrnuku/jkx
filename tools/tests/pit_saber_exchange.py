@@ -1484,6 +1484,8 @@ def main():
     parser.add_argument("--parry-fall", action="store_true", help="observe strong-style guard knockdown and recovery")
     parser.add_argument("--held-disarm", nargs="?", const="knockaway", choices=("knockaway", "broken-guard"),
                         help="give Luke and Reborn extra health and observe a specific disarm and recovery")
+    parser.add_argument("--rank-style", choices=("civilian", "crewman", "ensign", "ltjg"),
+                        help="check Reborn cut selection with a different retail rank on the same actor definition")
     parser.add_argument("--defender-leg-pose", choices=("BOTH_ROLL_F", "BOTH_KNOCKDOWN1", "BOTH_GETUP1"),
                         help="test full-body dodge exclusion during an independently bound leg pose")
     parser.add_argument("--busy-guard", action="store_true", help="pose a long Reborn torso clip while Luke attacks and verify the busy defense")
@@ -1585,6 +1587,8 @@ def main():
         parser.error("--held-disarm requires a native Reborn battle")
     if args.overlap_path and not (args.native_only and args.battle and args.opponent == "tavion"):
         parser.error("--overlap-path requires a native Luke-Tavion battle")
+    if args.rank_style and not (args.native_only and args.battle and args.opponent == "reborn"):
+        parser.error("--rank-style requires a native Reborn battle")
     if args.defender_leg_pose and (args.busy_guard or not (args.native_only and args.battle and args.opponent == "reborn")):
         parser.error("--defender-leg-pose requires a native Reborn battle with independent leg control")
     if args.busy_guard and not (args.native_only and args.battle and args.opponent == "reborn" and args.skill in (0, 2)):
@@ -1714,6 +1718,8 @@ def main():
             stem += "_guard"
     if args.injured_chase:
         stem += "_injured"
+    if args.rank_style:
+        stem += "_rank_" + args.rank_style
     if args.defender_leg_pose:
         stem += "_" + args.defender_leg_pose.lower()
     if args.busy_guard:
@@ -1835,6 +1841,8 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
+            if args.rank_style:
+                native[-1] += f" npc_rank {args.rank_style} health 1000"
             if args.busy_guard or args.defender_leg_pose:
                 if args.defender_leg_pose:
                     native[-1] += " npc_rank ltjg"
@@ -2245,6 +2253,9 @@ void presentAlternateTarget() {
                        re.compile(r"^SABER_POSE .*actor=reborn .*torso=BOTH_ROLL_F .*legs=BOTH_CROUCH"))
     if args.defender_leg_pose:
         observation = re.compile(rf"^JEDI_DODGE_LEGS .*actor=reborn clip={args.defender_leg_pose} ")
+    if args.rank_style:
+        expected_style = 1 if args.rank_style in ("civilian", "ltjg") else 2
+        observation = re.compile(rf"^SABER_POSE .* actor=reborn .* torso=BOTH_A{expected_style}_")
     if args.duck_landing:
         observation = re.compile(r"^DUEL_LAND_DUCK .*actor=reborn ")
     if args.weak_guard:
@@ -2312,6 +2323,14 @@ void presentAlternateTarget() {
                          trace, re.M):
             raise RuntimeError("Luke's blade or attack startup pose failed to follow the close-range request")
         print(f"Luke broke his taunt and requested attack at {close[1]} ms, predicted reach {close[2]}")
+    if args.rank_style:
+        trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        for tick, clip in re.findall(rf"^SABER_POSE t=(\d+) actor=reborn .*?torso=(BOTH_A{expected_style}_\w+) ", trace, re.M):
+            if re.search(rf"^SABER_BIND actor=reborn .*?clip={clip} .*? start={tick} ", trace, re.M):
+                print(f"Reborn rank {args.rank_style} bound and played {clip} at {tick} ms")
+                break
+        else:
+            raise RuntimeError(f"No same-tick style {expected_style} cut on rank {args.rank_style}")
     if args.overlap_path:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
         before, removed, after = trace.partition("PATH_BLOCKER_REMOVED")
