@@ -2786,12 +2786,22 @@ bool jkxJedi::JumpTrajectoryClear( const idVec3 &launch, const idEntity *landing
 }
 
 bool jkxJedi::JumpOffRunningWall( int side, const idAnimBlend &legs ) {
-	if ( !jk2::JediWallFlipWindow( gameLocal.time - legs.GetStartTime( ), legs.GetEndTime( ) - gameLocal.time ) ||
-		 spawnArgs.GetInt( "force_jump_level", "3" ) <= 0 || spawnArgs.GetBool( "no_acrobatics" ) ) {
+	if ( !jk2::JediWallJumpEligible( Rank( ), spawnArgs.GetInt( "force_jump_level", "3" ),
+									 gameLocal.time - legs.GetStartTime( ), legs.GetEndTime( ) - gameLocal.time ) ||
+		 spawnArgs.GetBool( "no_acrobatics" ) || physicsObj.GetGravity( ).z >= 0.0f ) {
 		return false;
 	}
 	const idVec3 origin = physicsObj.GetOrigin( );
 	idBounds	 hull	= physicsObj.GetBounds( );
+	const float	 bottom = origin.z + hull[ 0 ].z;
+	const idVec3 feet( origin.x, origin.y, bottom + 1.0f );
+	if ( gameLocal.LiquidContentsAtPoint( feet, this ) & MASK_WATER ) {
+		const int	 waistHeight = static_cast<int>( GetEyePosition( ).z - bottom ) / 2;
+		const idVec3 waist( origin.x, origin.y, bottom + waistHeight );
+		if ( gameLocal.LiquidContentsAtPoint( waist, this ) & MASK_WATER ) {
+			return false;
+		}
+	}
 	hull[ 0 ].z			= 0;
 	hull[ 1 ].z			= 24;
 	trace_t wall;

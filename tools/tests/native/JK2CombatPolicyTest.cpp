@@ -538,8 +538,12 @@ static bool CheckJumpFloor( ) {
 
 static bool CheckWallFlip( ) {
 	using jk2::jediWallMove_t;
-	return jk2::JediWallFlipWindow( 401, 401 ) && !jk2::JediWallFlipWindow( 400, 401 ) &&
-		   !jk2::JediWallFlipWindow( 401, 400 ) && jk2::JediCanUseWall( false, false, 1, 199 ) &&
+	return jk2::JediWallJumpEligible( jk2::RANK_CREWMAN, 1, 401, 401 ) &&
+		   jk2::JediWallJumpEligible( jk2::RANK_LT, 1, 401, 401 ) &&
+		   !jk2::JediWallJumpEligible( jk2::RANK_LT_JG, 3, 401, 401 ) &&
+		   !jk2::JediWallJumpEligible( jk2::RANK_LT, 0, 401, 401 ) &&
+		   !jk2::JediWallJumpEligible( jk2::RANK_LT, 1, 400, 401 ) &&
+		   !jk2::JediWallJumpEligible( jk2::RANK_LT, 1, 401, 400 ) && jk2::JediCanUseWall( false, false, 1, 199 ) &&
 		   !jk2::JediCanUseWall( true, true, 1, 0 ) && !jk2::JediCanUseWall( false, false, 0.7f, 0 ) &&
 		   jk2::JediCanUseWall( false, true, 0, 0 ) && !jk2::JediCanUseWall( false, true, 1, 200 ) &&
 		   jk2::JediWallMove( 128, 0.25f, 1, -1 ) == jediWallMove_t::FLIP &&
