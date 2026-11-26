@@ -1083,6 +1083,9 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 		// NPC_BSJedi_Default checks for a replacement after the combat decision.
 		return true;
 	}
+	if ( gameLocal.time < spawnArgs.GetInt( "nextDuelThink" ) ) {
+		return false;
+	}
 	if ( current ) {
 		ClearEnemy( current->health <= 0 );
 	}
@@ -1364,7 +1367,6 @@ void jkxJedi::RecordOpponentDeath( idEntity *killer, idActor &victim ) {
 		return;
 	}
 	jedi.spawnArgs.SetInt( "gloatEnemy", gameLocal.GetSpawnId( &victim ) );
-	jedi.spawnArgs.SetInt( "nextGloatThink", gameLocal.time );
 	jedi.spawnArgs.SetInt( "gloatTime", 0 );
 }
 
@@ -1383,13 +1385,17 @@ void jkxJedi::VictorySpeech( ) {
 			gameLocal.Printf( "JEDI_VICTORY t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time, GetName( ),
 							  event, length, until );
 		}
+	} else if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_VICTORY_SUPPRESSED t=%d actor=%s event=%d voiceNext=%d speaking=%d silent=%d\n",
+						  gameLocal.time, GetName( ), event, spawnArgs.GetInt( "voice_next" ), int( IsSpeaking( ) ),
+						  int( spawnArgs.GetBool( "no_combat_talk" ) ) );
 	}
 	if ( gameLocal.world ) {
 		gameLocal.world->spawnArgs.SetInt( va( "jediSpeechDebounceTime%d", team ), until );
 	}
 }
 
-bool jkxJedi::UpdateGloat( ) {
+bool jkxJedi::UpdateGloat( bool decide ) {
 	int identity;
 	if ( !spawnArgs.GetInt( "gloatEnemy", "-1", identity ) ) {
 		return false;
@@ -1407,12 +1413,9 @@ bool jkxJedi::UpdateGloat( ) {
 		spawnArgs.Delete( "gloatEnemy" );
 		return false;
 	}
-	const int due = spawnArgs.GetInt( "nextGloatThink" );
-	if ( now < due ) {
+	if ( !decide ) {
 		return true;
 	}
-	const int interval = BehaviorInterval( );
-	spawnArgs.SetInt( "nextGloatThink", ( now - due < interval ? due : now ) + interval );
 	if ( jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), now ) ) {
 		spawnArgs.SetInt( "parryTime", -1 );
 		spawnArgs.SetInt( "saberDefenseDebounce", now + 500 );
@@ -4842,12 +4845,9 @@ bool jkxJedi::FaceChaseGoal( const idVec3 &spot ) {
 
 void jkxJedi::FollowLeaderJump( idActor &guide ) {
 	const int now = gameLocal.time;
-	const int due = spawnArgs.GetInt( "nextFollowThink" );
-	if ( now < due || guide.health <= 0 || cinematic || aifl.scripted ) {
+	if ( guide.health <= 0 || cinematic || aifl.scripted ) {
 		return;
 	}
-	const int interval = BehaviorInterval( );
-	spawnArgs.SetInt( "nextFollowThink", ( now - due < interval ? due : now ) + interval );
 	const idVec3 start	  = GetPhysics( )->GetOrigin( );
 	const bool	 chasingHilt = RequestsHiltPickup( );
 	const idVec3 goal = chasingHilt ? spawnArgs.GetVector( "npc_saber_position" ) : guide.GetPhysics( )->GetOrigin( );
@@ -5147,7 +5147,6 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 								  shortLanding || !idStr::Cmp( reason, "wall_landing" ) ? reason : "clear_arc" );
 			}
 			jkx::PlayForceCue( *this, "snd_jump" );
-			PlayCombatVoice( "jump" );
 			return true;
 		}
 	}
@@ -5868,13 +5867,32 @@ void jkxJedi::Think( ) {
 		}
 		spawnArgs.Delete( "firstThinkTime" );
 	}
-	CheckCloak( );
+	// NPC_Think schedules the next behavior before dispatching patrol, follow or combat.
+	const int  previous	   = spawnArgs.GetInt( "nextDuelThink" );
+	const bool behaviorDue = gameLocal.time >= previous;
+	const int  interval	   = BehaviorInterval( );
+	const int  deadline	   = previous > 0 && gameLocal.time - previous < interval ? previous : gameLocal.time;
+	if ( behaviorDue ) {
+		spawnArgs.SetInt( "nextDuelThink", deadline + interval );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_BEHAVIOR t=%d actor=%s due=%d next=%d leader=%d ambush=%d gloat=%d\n",
+							  gameLocal.time, GetName( ), deadline, deadline + interval,
+							  int( leader.GetEntity( ) != NULL ), int( spawnArgs.FindKey( "ambushMoveType" ) != NULL ),
+							  int( spawnArgs.FindKey( "gloatEnemy" ) != NULL ) );
+		}
+		if ( !leader ) {
+			CheckCloak( );
+		}
+	}
 	idVec3 bladeBase;
 	idMat3 bladeAxis;
 	heldSaberInWater =
 		!SaberInFlight( ) && ReadBladeSocket( bladeBase, bladeAxis ) &&
 		( gameLocal.LiquidContentsAtPoint( bladeBase, this ) & ( CONTENTS_WATER | CONTENTS_SLIME ) ) != 0;
 	if ( spawnArgs.FindKey( "ambushMoveType" ) ) {
+		if ( !behaviorDue ) {
+			return;
+		}
 		// Jedi_Patrol holds both channels on every waiting tick. SDK idle or
 		// pain states can take a channel independently of the movement type.
 		const int cling = GetAnim( ANIMCHANNEL_TORSO, "BOTH_CEILING_CLING" );
@@ -5981,10 +5999,9 @@ void jkxJedi::Think( ) {
 	}
 	const int duckUntil = spawnArgs.GetInt( "saberDuckUntil" );
 	if ( duckUntil != 0 ) {
-		const int nextThink = spawnArgs.GetInt( "nextDuelThink" );
 		// NPC_Think replays the last movement command between behavior decisions.
-		const bool replay  = duckUntil > 0 && gameLocal.time < nextThink && !aifl.scripted && !IsHidden( ) &&
-							 GetEnemy( ) && GetEnemy( )->health > 0;
+		const bool replay =
+			duckUntil > 0 && !behaviorDue && !aifl.scripted && !IsHidden( ) && GetEnemy( ) && GetEnemy( )->health > 0;
 		const bool release = !jk2::JediTimerActive( duckUntil, gameLocal.time ) && !replay;
 		if ( release ) {
 			spawnArgs.Delete( "saberDuckUntil" );
@@ -5995,7 +6012,7 @@ void jkxJedi::Think( ) {
 		if ( duckUntil > 0 && DebugActions( ) && gameLocal.time + gameLocal.msec >= duckUntil ) {
 			gameLocal.Printf(
 				"JEDI_DUCK_BOUNDARY t=%d actor=%s until=%d nextThink=%d replay=%d release=%d crouching=%d hull=%.1f\n",
-				gameLocal.time, GetName( ), duckUntil, nextThink, int( replay ), int( release ),
+				gameLocal.time, GetName( ), duckUntil, previous, int( replay ), int( release ),
 				int( move.fl.crouching ), GetPhysics( )->GetBounds( )[ 1 ].z );
 		}
 	}
@@ -6005,7 +6022,7 @@ void jkxJedi::Think( ) {
 		UpdateBlade( );
 		return;
 	}
-	const bool gloating = UpdateGloat( );
+	const bool gloating = UpdateGloat( behaviorDue );
 	idEntity *enemy = GetEnemy( );
 	if ( enemy && enemy->IsType( jkxPortableSentry::Type ) && static_cast<jkxPortableSentry *>( enemy )->Ammo( ) <= 0 &&
 		 !aifl.scripted ) {
@@ -6039,7 +6056,7 @@ void jkxJedi::Think( ) {
 	// Jedi_Patrol only reaches aggression erosion while looking for enemies.
 	// NPC_BSJedi_FollowLeader reaches it independently when the follower has no enemy.
 	const bool idlePatrolSearchDisabled = !enemy && !gloating && !leader && !combat.fl.aware;
-	if ( !idlePatrolSearchDisabled && !gloating && !aifl.scripted && enemy == NULL && !watching &&
+	if ( behaviorDue && !idlePatrolSearchDisabled && !gloating && !aifl.scripted && enemy == NULL && !watching &&
 		 !jk2::JediTimerActive( spawnArgs.GetInt( "roamTime" ), gameLocal.time ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
 		AdjustAggression( -1 );
@@ -6091,21 +6108,16 @@ void jkxJedi::Think( ) {
 		UpdateBlade( );
 		return;
 	}
-	if ( !enemy && leader && !gloating ) {
+	if ( behaviorDue && !enemy && leader && !gloating ) {
 		FollowLeaderJump( *leader.GetEntity( ) );
 	}
 	jk2::jediAttack_t request  = jk2::jediAttack_t::HOLD;
 	const bool		  thinking = active && !aifl.scripted;
-	const bool		  decide	 = thinking && gameLocal.time >= spawnArgs.GetInt( "nextDuelThink" );
+	const bool		  decide	 = thinking && behaviorDue;
 	const bool		  hurt		 = thinking && !leader && gameLocal.time < GetPainDebounceTime( );
 	const bool		  retrieving = decide && !hurt && enemy->health > 0 && RequestsHiltPickup( );
 	const bool		  ordinary	 = decide && !hurt && !retrieving;
 	if ( decide ) {
-		const int  interval	 = BehaviorInterval( );
-		const int  previous	 = spawnArgs.GetInt( "nextDuelThink" );
-
-		const int deadline = previous > 0 && gameLocal.time - previous < interval ? previous : gameLocal.time;
-		spawnArgs.SetInt( "nextDuelThink", deadline + interval );
 		jumpCommand_t command = { vec3_zero, 0, 0, 0 };
 		combatJump			  = &command;
 		spawnArgs.Delete( "painMoveUntil" );

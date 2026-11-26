@@ -365,15 +365,15 @@ def main():
                              "waitMsec 100"])
     if args.cloak or args.cloak_save:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
-                    "testMission call spawnShadows", "waitMsec 300", "ai_debugActions shadow_one",
-                    "testMission call reportCloak", "testMission call gripShadow", "waitMsec 100",
-                    "testMission call reportCloak", "waitMsec 900", "testMission call reportCloak",
-                    "testMission call hurtShadow", "waitMsec 100", "testMission call reportCloak",
-                    "waitMsec 1400", "testMission call reportCloak", "testMission call killShadow",
-                    "waitMsec 100", "testMission call reportCloak", "waitMsec 100"]
+                    "testMission call spawnShadows", "wait 19", "ai_debugActions shadow_one",
+                    "testMission call reportCloak", "testMission call gripShadow", "wait 10",
+                    "testMission call reportCloak", "wait 57", "testMission call reportCloak",
+                    "testMission call hurtShadow", "wait 10", "testMission call reportCloak",
+                    "wait 88", "testMission call reportCloak", "testMission call killShadow",
+                    "wait 10", "testMission call reportCloak", "wait 10"]
         if args.cloak_save:
-            cut = commands.index("waitMsec 1400")
-            commands = commands[:cut] + ["wait 2", "saveGame shadow_cloak_fixture", "waitMsec 1400",
+            cut = commands.index("wait 88")
+            commands = commands[:cut] + ["wait 2", "saveGame shadow_cloak_fixture", "wait 88",
                 "testMission call reportCloak", "wait 2", "echo SHADOW_REWIND", "loadGame shadow_cloak_fixture",
                 "ai_debugActions shadow_one", "testMission call reportCloak"] + commands[cut:]
     if args.follow_player_outgoing:
@@ -497,7 +497,7 @@ def main():
     if args.gloat_player:
         commands = ["g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
                     "ai_debugActions tavion", "openq4_testInput 2200 forward 127 aim tavion",
-                    "waitMsec 45000", "testMission player1"]
+                    "wait 5000", "testMission player1"]
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
@@ -1424,9 +1424,10 @@ void killShadow() {
 }
 ''')
     try:
+        fixed_tic = args.cloak or args.cloak_save or args.gloat_player or args.player_lock_throw or args.outside_lock_push
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                          profile, root / ".tmp/jkx/runtime-cache", label,
-                         (["+set", "com_fixedTic", "1"] if args.cloak_save or args.player_lock_throw or args.outside_lock_push else []) +
+                         (["+set", "com_fixedTic", "1"] if fixed_tic else []) +
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
@@ -2108,7 +2109,9 @@ void killShadow() {
             raise RuntimeError(f"Missing saber pain selection or restored cloak: {poses}, {restored}")
         tick, clip, deadline = poses[0]
         # Both retail clips have 19 frames at 20 Hz; duration spans 18 frame intervals.
-        if int(deadline) - int(tick) != 900 or not 0 <= int(restored[0][0]) - int(deadline) < 16:
+        decisions = re.findall(r"^JEDI_BEHAVIOR t=(\d+) actor=shadow_one ", after, re.M)
+        first_eligible = next((t for t in decisions if int(t) > int(deadline)), None)
+        if int(deadline) - int(tick) != 900 or restored[0][0] != first_eligible:
             raise RuntimeError(f"{clip} deadline {deadline} or recovery tick {restored[0][0]} differed")
         transitions = re.findall(r"^JEDI_CLOAK t=\d+ actor=shadow_one active=([01]) ", after, re.M)
         if (not original or restored != original[-1:] or transitions != ["1", "0"] or
