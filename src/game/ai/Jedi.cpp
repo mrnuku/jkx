@@ -4926,26 +4926,53 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 		}
 		idVec3 launch = ( landing - origin ) / duration;
 		launch.z += 0.5f * gravity * duration;
-		const int steps	   = 24;
-		bool	  clear	   = true;
-		idVec3	  previous = origin;
-		for ( int step = 1; step <= steps; ++step ) {
-			const float	 time  = duration * step / steps;
+		const int	solidMask	 = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
+		bool		clear		 = false;
+		bool		shortLanding = false;
+		const char *reason		 = "floor";
+		trace_t		segment;
+		idVec3		previous = origin;
+		const int	steps	 = 24;
+		for ( int sample = 1; sample <= steps; ++sample ) {
+			const float	 time  = duration * sample / steps;
 			const idVec3 point = origin + launch * time - idVec3( 0, 0, 0.5f * gravity * time * time );
-			trace_t		 segment;
-			gameLocal.TraceBounds( this, segment, previous, point, physics->GetBounds( ), MASK_MONSTERSOLID, this );
-			if ( segment.fraction < 1.0f ) {
-				// Jedi_Jump accepts the opponent or a walkable impact within
-				// 64 units of the supported destination.
-				clear = segment.fraction > 0.0f &&
-						( ( goalEntity && gameLocal.GetTraceEntity( segment ) == goalEntity ) ||
-						  ( segment.c.normal.z > 0.7f && ( segment.endpos - landing ).LengthSqr( ) < 4096.0f ) );
+			const int	 mask  = point.z < previous.z ? solidMask : solidMask | CONTENTS_MONSTERCLIP;
+			if ( TraceStep( *this, segment, previous, point, physics->GetBounds( ), mask ) ) {
+				reason = "startsolid";
 				break;
+			}
+			if ( segment.fraction < 1.0f ) {
+				const bool walkable = !( segment.c.contents & CONTENTS_MONSTERCLIP ) && segment.c.normal.z > 0.7f;
+				const bool close	= ( segment.endpos - landing ).LengthSqr( ) < 4096.0f;
+				const bool last		= attempt + 1 == int( sizeof( speeds ) / sizeof( speeds[ 0 ] ) );
+				// Jedi_Jump launches its final shotVel when every approach is blocked.
+				// Accept a short landing when this hull actually intercepts a walkable surface.
+				const bool hitGoal = goalEntity && gameLocal.GetTraceEntity( segment ) == goalEntity;
+				shortLanding	   = !hitGoal && walkable && last && !close;
+				clear			   = hitGoal || ( walkable && close ) || shortLanding;
+				reason			   = shortLanding ? "short_landing" : "impact";
+				break;
+			}
+			if ( sample == steps ) {
+				gameLocal.TraceBounds( this, segment, point, point - idVec3( 0, 0, 128 ), physics->GetBounds( ),
+									   solidMask, this );
+				clear  = segment.fraction < 1.0f;
+				reason = "floor";
 			}
 			previous = point;
 		}
+		if ( DebugActions( ) ) {
+			const idEntity *hit = segment.fraction < 1.0f ? gameLocal.GetTraceEntity( segment ) : NULL;
+			gameLocal.Printf(
+				"JEDI_CHASE_ARC t=%d actor=%s speed=%.0f clear=%d reason=%s hit=%s normalZ=%.3f dist=%.2f\n",
+				gameLocal.time, GetName( ), speeds[ attempt ], int( clear ), reason, hit ? hit->GetName( ) : "none",
+				segment.fraction < 1.0f ? segment.c.normal.z : 0.0f, ( segment.endpos - landing ).Length( ) );
+		}
 		const char *clip = jk2::JediTakeoffClip( 127, 0, true, Rank( ) );
-		if ( clear && StartPhase( JUMP_CHASE, clip, false, true ) ) {
+		if ( clear ) {
+			if ( !StartPhase( JUMP_CHASE, clip, false, true ) ) {
+				return false;
+			}
 			PlayJumpTakeoff( 127, 0, true );
 			spawnArgs.SetInt( "forceJumpChasing", gameLocal.time + 2000 + JediRandomInt( 1001 ) );
 			spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
@@ -4954,8 +4981,9 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 			spawnArgs.SetBool( "duelJumping", true );
 			ApplyChaseCommand( );
 			if ( DebugActions( ) ) {
-				gameLocal.Printf( "DUEL_JUMP t=%d actor=%s request=pursuit charge=%d safe=1 reason=clear_arc\n",
-								  gameLocal.time, GetName( ), int( launch.z ) );
+				gameLocal.Printf( "DUEL_JUMP t=%d actor=%s request=pursuit charge=%d safe=1 reason=%s\n",
+								  gameLocal.time, GetName( ), int( launch.z ),
+								  shortLanding ? "short_landing" : "clear_arc" );
 			}
 			jkx::PlayForceCue( *this, "snd_jump" );
 			PlayCombatVoice( "jump" );
