@@ -71,6 +71,45 @@ testMission q3_stormtrooper_349
 """.splitlines()
 
 
+def verify_generator(log: str, after_alarm: bool) -> None:
+    if after_alarm:
+        encounter = log.partition("\nBEFORE_GENERATOR_TRIGGER")[0]
+        raised, marker, console = encounter.partition("\nBASE_ALERT 1")
+        if not marker or "goal=set_alarm" not in raised or "testMission: name=q3_stage_speaker_644" not in raised:
+            raise RuntimeError("The booth officer did not raise the alarm before the player used the console")
+        if "goal=control_booth1" not in console or "testMission: missing=q3_stage_speaker_644" not in console:
+            raise RuntimeError("Jan did not shut off the active alarm before the generator encounter")
+    before = log.partition("\nBEFORE_GENERATOR_TRIGGER")[2].partition("\nWALK_TO_GENERATOR")[0]
+    if not before:
+        raise RuntimeError("Missing pre-trigger inventory")
+    after = log.partition("\nWALK_TO_GENERATOR")[2]
+    for number in (193, 323, 819, 827, 828):
+        member = rf"jkxStormtrooper\s+q3_combat_actor_spawner_{number}_actor\b"
+        if re.search(member, before) or not re.search(member, after):
+            raise RuntimeError(f"Generator squad member {number} did not spawn on crossing")
+    mouse = r"jkxMouseDroid\s+jkxMouseDroid_mouse_droid_\d+"
+    if not set(re.findall(mouse, after)).difference(re.findall(mouse, before)):
+        raise RuntimeError("Crossing the generator trigger did not add the mouse droid")
+    officer = "q3_combat_actor_spawner_193_actor"
+    before_alarm_squad = log.partition("\nBEFORE_GENERATOR_TRIGGER")[0]
+    commanders = {officer}
+    booth_officer = "q3_combat_actor_spawner_335_actor"
+    if after_alarm and re.search(rf"ST_SQUAD .*actor={booth_officer} enemy=player1 .*commander={booth_officer} rank=5\b", before_alarm_squad):
+        commanders.add(booth_officer)
+    observed = set(re.findall(rf"ST_SQUAD .*actor={officer} enemy=player1 .*?commander=(\S+) rank=5\b", after))
+    if not observed.intersection(commanders):
+        raise RuntimeError(f"Generator squad did not fight under an eligible officer: {observed}")
+    shots = set(re.findall(r"WEAPON_SHOT actor=q3_combat_actor_spawner_(193|323|819|827|828)_actor ", after))
+    if "193" not in shots or len(shots) < 2:
+        raise RuntimeError("Missing combat fire from the generator officer or his troopers")
+    first_orders = {}
+    for member, point in re.findall(r"ST_ORDER .*?member=q3_combat_actor_spawner_(193|323|819|827|828)_actor .*?point=(\d+) state=4\b", after):
+        first_orders.setdefault(member, int(point))
+    if len(set(first_orders.values()) - {0}) < 2:
+        raise RuntimeError("No distinct generator squad combat-point assignments")
+    print(f"All six actors spawned on crossing. {len(first_orders)} received orders and {len(shots)} fired.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -84,6 +123,7 @@ def main() -> None:
     parser.add_argument("--lost-enemy", action="store_true", help="observe a shuttle squad after three minutes without sight")
     parser.add_argument("--pain", action="store_true", help="hit a shuttle guard with the player's Bryar and inspect its posture timers")
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
+    parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     args = parser.parse_args()
     runtime = ROOT / ".install"
@@ -174,7 +214,7 @@ def main() -> None:
             for actor in guards:
                 commands.append(f"""script 'if (${actor}.getFloatKey("cp_point") > 0) ${actor}.kill()'""")
             commands.extend(["waitMsec 3200", *(f"testMission {actor}" for actor in guards), "echo COVER_END"])
-    if args.generator or args.disarm:
+    if args.generator or args.alarm_generator or args.disarm:
         label = "kejim-generator-disarm" if args.disarm else "kejim-generator-squad"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
@@ -206,6 +246,21 @@ def main() -> None:
                 f"""script 'sys.println("FLEE_STATE " + ${actor}.getFloatKey("squadState"))'""",
                 "echo DISARM_END",
             ])
+    if args.alarm_generator:
+        label = "kejim-alarm-generator"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        # Start Jan at the boarding marker. All subsequent actor positions, scripts and spawns are campaign-driven.
+        start = commands.index("setviewpos 2710 -836 -770 90")
+        commands[start:start] = [
+            """script '$q3_jan_347.setOrigin($q3_navgoal_331.getOrigin())'""",
+            "ai_debugActions *", "waitMsec 700", "setviewpos 560 -498 83 0", "waitMsec 350",
+            "openq4_testInput 1450 forward 127", "waitMsec 17000", "setviewpos 950 -469 -443 0",
+            "waitMsec 2400", "setviewpos 1170 -335 -565 90", "waitMsec 450",
+            "openq4_testInput 650 forward 127", "waitMsec 10850", "testMission q3_stage_speaker_644",
+            """script 'sys.println("BASE_ALERT " + $player1.jkxTestFloatVar("base_alerted", 17, 1))'""",
+            "setviewpos 1255 -229 -561 270", "waitMsec 250", "openq4_testInput 260 forward 127 use",
+            "waitMsec 1000", "openq4_testInput 250 use", "waitMsec 23500", "testMission q3_stage_speaker_644",
+        ]
     if args.lift:
         label = "kejim-booth-lift"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -297,30 +352,8 @@ def main() -> None:
             raise RuntimeError("The disarmed officer entered flight but stayed in place")
         print("The disarmed officer entered timed flight, moved and withheld fire.")
         return
-    if args.generator:
-        before = log.partition("\nBEFORE_GENERATOR_TRIGGER")[2].partition("\nWALK_TO_GENERATOR")[0]
-        if not before:
-            raise RuntimeError("Missing pre-trigger inventory")
-        after = log.partition("\nWALK_TO_GENERATOR")[2]
-        for number in (193, 323, 819, 827, 828):
-            member = rf"jkxStormtrooper\s+q3_combat_actor_spawner_{number}_actor\b"
-            if re.search(member, before) or not re.search(member, after):
-                raise RuntimeError(f"Generator squad member {number} did not spawn on crossing")
-        mouse = r"jkxMouseDroid\s+jkxMouseDroid_mouse_droid_\d+"
-        if not set(re.findall(mouse, after)).difference(re.findall(mouse, before)):
-            raise RuntimeError("Crossing the generator trigger did not add the mouse droid")
-        officer = "q3_combat_actor_spawner_193_actor"
-        if not re.search(rf"ST_SQUAD .*actor={officer} enemy=player1 .*commander={officer} rank=5\b", after):
-            raise RuntimeError("Generator officer never commanded the fight against Kyle")
-        shots = set(re.findall(r"WEAPON_SHOT actor=q3_combat_actor_spawner_(193|323|819|827|828)_actor ", after))
-        if "193" not in shots or len(shots) < 2:
-            raise RuntimeError("Missing combat fire from the generator officer or his troopers")
-        first_orders = {}
-        for member, point in re.findall(r"ST_ORDER .*?member=q3_combat_actor_spawner_(193|323|819|827|828)_actor .*?point=(\d+) state=4\b", after):
-            first_orders.setdefault(member, int(point))
-        if len(set(first_orders.values()) - {0}) < 2:
-            raise RuntimeError("No distinct generator squad combat-point assignments")
-        print(f"All six actors spawned on crossing. {len(first_orders)} received orders and {len(shots)} fired.")
+    if args.generator or args.alarm_generator:
+        verify_generator(log, args.alarm_generator)
         return
     if args.squad_save:
         saved = log.partition("\nSQUAD_SAVE")[2].partition("\nSQUAD_LOAD")[0]
