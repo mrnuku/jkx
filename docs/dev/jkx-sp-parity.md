@@ -2336,3 +2336,9 @@ WP_SaberThrow tests released input strictly after the one-second launch debounce
 ### Allied Jedi retries an intermediate waypoint on Kejim Post
 
 The staged Kejim Post follower fixture places Luke at the foot of a ramp with four collision obstacles and the player beyond the turn. At 2224 ms Luke had a valid route with blocked local movement. His first waypoint was only 6.33 units above him and he made no retry. At 2432 ms the next waypoint was (-2357.11, 2272.18, 1748), 211.95 units above Luke. The leader and the navigation route end were both (-2560, 2672, 1648.25). Luke retried the elevated intermediate waypoint that tick. The landing probe found support, but he stayed grounded inside the enclosure. This qualifies the allied retry decision. A successful combat jump to a distinct blocked waypoint is a separate gate.
+
+### Combat jump toward an intermediate blocked waypoint on Kejim Post
+
+The controlled combat variant lowers the four obstacles from 168 to 40 units and uses the Reborn's authored aas32 hull. At 2320 ms Reborn was grounded at Z 1536.05, with the player at 1648.25. At 3024 ms the blocked approach selected (-2357.11, 2272.18, 1748), while the player was at (-2560, 2672, 1648.25). The trajectory passed clearance, and both sampled channels played BOTH_FORCEJUMP1. At 4368 ms Reborn was grounded on the player's level. The verifier rejects the recorded trace independently when the accepted waypoint decision, takeoff pose, or grounded upper-floor sample is removed. This qualifies the combat waypoint jump. It does not require every approach to succeed or assert a landing at the exact waypoint coordinates.
+
+An initial Desann run requested aas48, which the staged Kejim Post did not load. Reborn and Luke request aas32, so their results verify routes from the navigation graph actually loaded by the game.
