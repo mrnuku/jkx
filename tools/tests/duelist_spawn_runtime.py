@@ -260,7 +260,8 @@ def main():
     if args.nonactor_reach:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupPatrol", "waitMsec 450", "ai_debugActions patroller",
-                    "testMission call measureObjectReach", "waitMsec 600"]
+                    "testMission call measureObjectReach", "waitMsec 600", "testMission call pursueObject",
+                    "waitMsec 3500", "testMission patroller"]
     if args.submerged_saber:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "god", "testMission call setupPatrol",
                     "waitMsec 300", "testMission call placeRangedActors", "testMission call prepareLiquidCombat",
@@ -528,6 +529,21 @@ void measureObjectReach() {
     vector feet = $patroller.getMins();
     offset_z = offset_z + bottom_z - feet_z;
     sys.println("OBJECT_REACH expected=" + sys.vecLength(offset));
+}
+void pursueObject() {
+    placeOnFloor($patroller, '970 -1092 0');
+    $patroller.setAngles('0 180 0');
+    vector origin = $patroller.getOrigin();
+    $object_target.setOrigin(origin + '-160 0 24');
+    sys.setSpawnArg("origin", origin + '-72 0 0');
+    sys.setSpawnArg("mins", "-4 -55 0");
+    sys.setSpawnArg("maxs", "4 55 32");
+    sys.setSpawnArg("solid", "1");
+    entity barrier = sys.spawn("func_static");
+    $patroller.setKey("jumpChaseDebounce", "0");
+    $patroller.setKey("no_enemy_chase", "0");
+    $patroller.setKey("enemyCheckDebounceTime", "100000");
+    sys.println("OBJECT_PURSUIT");
 }
 void watchNpcReturn() {
     $tavion.remove();
@@ -1327,7 +1343,18 @@ void killShadow() {
         observed = re.search(r"^JEDI_ROAM .*actor=patroller opponent=object_target .*?reach=(-?\d+)", log, re.M)
         if not expected or not observed or int(float(expected[1])) != int(observed[1]):
             raise RuntimeError(f"Incorrect non-actor combat distance: {expected}, {observed}")
-        print(expected[0], observed[0])
+        pursuit = log.split("\nOBJECT_PURSUIT", 1)[1]
+        jump = re.search(r"^DUEL_JUMP t=(\d+) actor=patroller request=pursuit charge=\d+ safe=1 ", pursuit, re.M)
+        if not jump or not re.search(
+                rf"^DUEL_TAKEOFF_POSE t={jump[1]} actor=patroller .* sampled={jump[1]}$", pursuit, re.M):
+            raise RuntimeError("Missing pursuit takeoff toward the static object behind the barrier")
+        states = re.findall(r"^DUEL_STATE t=(\d+) actor=patroller target=object_target .*?grounded=(\d) "
+                            r".*?support=(\S+)", pursuit, re.M)
+        airborne = next((int(t) for t, grounded, _ in states if int(t) >= int(jump[1]) and grounded == "0"), None)
+        if airborne is None or not any(int(t) > airborne and grounded == "1" and support == "object_target"
+                                       for t, grounded, support in states):
+            raise RuntimeError("Reborn did not leave the ground and land on the object it was pursuing")
+        print(expected[0], observed[0], jump[0])
         return
     if args.patrol_npc_return:
         start = re.search(r"^NPC_RETURN_PATROL range=([\d.]+)", log, re.M)

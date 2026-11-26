@@ -2382,3 +2382,9 @@ Outcast Jedi_Combat calls Jedi_TimersApply before testing saberInFlight for Jedi
 In the controlled ranged Pit check, Desann launched at 9984 ms. The fixture enabled chase and supplied a right strafe timer during the throw. At 10096 ms he requested retreat and right movement together, found floor support and accepted the goal. At 10192 ms his X had moved from 860 to 855.51. At the last sampled rightward goal his X was 656.19; he caught the hilt at 11888 ms. Removing the movement requests, flattening the sampled X positions, or removing the catch each failed the verifier. This fixture establishes execution after a timed request; it does not measure the frequency of choosing a strafe in ordinary fights.
 
 The ordinary bridge control ended in Tavion's death. Luke was grounded 80 units below Tavion at 624 ms and their next damaging exchange was at 11136 ms. Of 42 ordinary cuts with a recorded successor, 36 finished and all six early replacements had a recorded event.
+
+### Direct pursuit of a non-character target
+
+Outcast's Jedi_Combat can face a visible damageable object before trying a jump. NPC_FaceEntity aims at its origin, and Jedi_TryJump checks the target's ground state only for characters. JKX previously required an actor for the facing decision and ground contacts for every target. Static objects do not supply that actor movement state.
+
+In the staged Pit nonactor-reach fixture the existing distance check returned 203 units. A hull trace placed Reborn on the walkway at Z 6.08. With a barrier between Reborn and the object, the 1808 ms sample recorded a clear pursuit arc and BOTH_FORCEJUMP1 on both channels. Reborn was airborne at 2000 ms and grounded on object_target at 3008 ms. A separate ordinary Luke–Tavion walkway fight ended in Tavion's death, with 16 ordinary cuts finishing on time, two accepted pursuit jumps and two accepted evasion jumps. That fight did not reproduce the post-trade ledge drop.

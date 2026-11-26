@@ -4368,8 +4368,10 @@ static bool ClearWalkToEnemy( jkxJedi &actor, const idEntity &target, const idVe
 	return true;
 }
 
-bool jkxJedi::FaceChaseGoal( const idActor &opponent ) {
-	const idAngles desired	  = ( opponent.GetEyePosition( ) - GetEyePosition( ) ).ToAngles( );
+bool jkxJedi::FaceChaseGoal( const idEntity &opponent ) {
+	const idVec3   spot = opponent.IsType( idActor::Type ) ? static_cast<const idActor &>( opponent ).GetEyePosition( )
+														   : opponent.GetPhysics( )->GetOrigin( );
+	const idAngles desired	  = ( spot - GetEyePosition( ) ).ToAngles( );
 	const float	   yaw		  = idMath::AngleNormalize360( desired.yaw );
 	const float	   pitch	  = idMath::AngleNormalize360( desired.pitch );
 	const float	   speedScale = gameLocal.time < spawnArgs.GetInt( "force_speed_until" )
@@ -4471,7 +4473,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	if ( ( phase != READY && !mobileCut && !wallRunning ) || aifl.scripted || spawnArgs.GetBool( "no_acrobatics" ) ||
 		 gameLocal.time < spawnArgs.GetInt( "jumpChaseDebounce" ) ||
 		 ( !wallRunning && !GetPhysics( )->HasGroundContacts( ) ) ||
-		 ( goalEntity && !goalEntity->GetPhysics( )->HasGroundContacts( ) ) ) {
+		 ( goalEntity && goalEntity->IsType( idActor::Type ) && !goalEntity->GetPhysics( )->HasGroundContacts( ) ) ) {
 		return false;
 	}
 	idPhysics	*physics = GetPhysics( );
@@ -4976,8 +4978,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 									 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &opponent ) );
 		const bool seen = CanSeeFrom( GetEyePosition( ), other->GetAbsBounds( ).GetCenter( ), false ) ||
 						  CanSee( &opponent, false ) || recent;
-		if ( seen && opponent.IsType( idActor::Type ) && FaceChaseGoal( static_cast<const idActor &>( opponent ) ) &&
-			 TryJumpChase( other->GetOrigin( ), &opponent ) ) {
+		if ( seen && FaceChaseGoal( opponent ) && TryJumpChase( other->GetOrigin( ), &opponent ) ) {
 			return jk2::jediAttack_t::HOLD;
 		}
 		// MoveToEnemy can start a new route before avoidance has examined it.
