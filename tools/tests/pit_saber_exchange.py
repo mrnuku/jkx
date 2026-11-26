@@ -1198,6 +1198,7 @@ def main():
     parser.add_argument("--npc-pull", type=int, choices=(0, 3),
                         help="check the duck and attack requests after a ranged Pull attempt at this rank")
     parser.add_argument("--require-grip-voice", action="store_true", help="verify the numbered Desann Grip taunt against its retail sample duration")
+    parser.add_argument("--require-choke-voice", action="store_true", help="check Luke's numbered pain sound while Desann holds him")
     parser.add_argument("--npc-grip", type=int, choices=(1, 2, 3),
                         help="observe Desann's Grip selection and Luke's resulting displacement in Pit")
     parser.add_argument("--clip-ffmpeg", type=Path, help="encode silent spectator footage at one frame per two 16 ms simulation steps")
@@ -1248,6 +1249,8 @@ def main():
         parser.error("--injured-chase requires a native Tavion bridge fight")
     if args.require_grip_voice and not args.npc_grip:
         parser.error("--require-grip-voice requires --npc-grip")
+    if args.require_choke_voice and (args.npc_grip not in (2, 3) or args.require_grip_voice):
+        parser.error("--require-choke-voice requires a separate rank-two or rank-three Grip encounter")
     if args.npc_grip and (args.npc_lightning or not (args.native_only and args.opponent == "desann" and args.battle == "ranged")):
         parser.error("--npc-grip requires --native-only --opponent desann --battle ranged and a separate trial from Lightning")
     if args.npc_lightning and not (args.native_only and args.opponent == "desann" and args.battle == "ranged"):
@@ -1687,6 +1690,8 @@ void presentAlternateTarget() {
             observation = re.compile(r"^DUEL_GRIP_RECOVERED .*actor=luke .*choked=1")
     if args.require_grip_voice:
         observation = re.compile(r"^JEDI_GRIP_TAUNT .*actor=desann .*sound=[1-9]")
+    if args.require_choke_voice:
+        observation = re.compile(r"^JEDI_CHOKE_PAIN .*actor=luke .*sound=[1-9]")
     clock_commands = f"waitMsec 1000\ntestMission player1\ntestMission luke\ntestMission {args.opponent}"
     if reload_hilt:
         observation = re.compile(r"^DUEL_HILT_DROP .*actor=desann target=luke")
@@ -2008,7 +2013,23 @@ void presentAlternateTarget() {
                         raise RuntimeError(f"Desann lost the ranged Pull attack request at {tick} ms")
                 print(f"Desann Pull inputs (tick, reach, duck deadline, attack, started): {pulls}")
             if args.npc_grip:
-                if args.require_grip_voice:
+                if args.require_choke_voice:
+                    played = re.findall(r"^JEDI_CHOKE_PAIN t=(\d+) actor=luke event=([123]) sound=([1-9]\d*) until=(\d+)$",
+                                        native_trace, re.M)
+                    if not played:
+                        raise RuntimeError("Luke never played a choke sound during Grip")
+                    for tick, event, duration, until in played:
+                        sample = root / f".install/jkx/sound/jk2/npc_voice/luke/choke{event}.wav"
+                        with wave.open(str(sample)) as sound:
+                            expected = 1000 * sound.getnframes() / sound.getframerate()
+                        if abs(int(duration) - expected) > 2 or int(until) != int(tick) + 5000:
+                            raise RuntimeError(f"Incorrect choke sample or speech deadline for {sample.name} at {tick}")
+                        if not re.search(rf"^DUEL_GRIP_TICK t={tick} actor=desann .* damage=[1-9]\d* ", native_trace, re.M):
+                            raise RuntimeError(f"Choke speech at {tick} had no damaging Grip tick")
+                        if re.search(rf"^JEDI_PAIN_POSE t={tick} actor=luke ", native_trace, re.M):
+                            raise RuntimeError(f"Luke selected an ordinary pain clip during Grip at {tick}")
+                        print(f"Luke played {sample.name} at {tick} ms for {duration} ms, speech resumes at {until}")
+                elif args.require_grip_voice:
                     played = re.findall(r"^JEDI_GRIP_TAUNT t=(\d+) actor=desann .*?event=([123]) .*?sound=([1-9]\d*)$", native_trace, re.M)
                     if not played:
                         raise RuntimeError("Desann never delivered a Grip taunt during the observation")

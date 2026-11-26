@@ -773,11 +773,27 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 				gameLocal.time, GetName( ), int( source ), health, damage, chance, draw, int( flinch ) );
 		}
 	}
-	const bool protectedPose = flinch && HasProtectedPainPose( );
+	const bool choked		 = flinch && gameLocal.time < spawnArgs.GetInt( "force_grip_until" );
+	const bool protectedPose = flinch && !choked && HasProtectedPainPose( );
 	if ( bypass && flinch && !protectedPose ) {
 		SetPainDebounceTime( 0 );
 	}
-	const bool result = ReactToHit( inflictor, attacker, damage, direction, location, flinch && !protectedPose );
+	const bool result =
+		ReactToHit( inflictor, attacker, damage, direction, location, flinch && !choked && !protectedPose );
+	if ( choked ) {
+		// NPC_ChoosePainAnimation leaves pain_anim unset while gripped. PM_AnimLength returns zero.
+		SetPainDebounceTime( gameLocal.time );
+		const int event	 = 1 + JediRandomInt( 3 );
+		int		  length = 0;
+		if ( gameLocal.time >= spawnArgs.GetInt( "voice_next" ) && !IsSpeaking( ) ) {
+			length = PlayNumberedVoice( "snd_choke", event );
+			spawnArgs.SetInt( "voice_next", gameLocal.time + 5000 );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_CHOKE_PAIN t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time, GetName( ),
+							  event, length, spawnArgs.GetInt( "voice_next" ) );
+		}
+	}
 	if ( protectedPose && DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_PAIN_HOLD t=%d actor=%s clip=%s damage=%d\n", gameLocal.time, GetName( ),
 						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), damage );
