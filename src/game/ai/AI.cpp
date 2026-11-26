@@ -3006,7 +3006,7 @@ void idAI::ClearEnemy( bool dead ) {
 	enemy.ent			= NULL;
 	enemy.fl.dead		= dead;	
 	combat.fl.seenEnemyDirectly = false;
-	if ( !dead ) {
+	if ( !dead && !IsType( jkxJedi::Type ) ) {
 		PlayCombatVoice( "lost" );
 	}
 
@@ -3281,10 +3281,12 @@ bool idAI::SetEnemy( idEntity *newEnemy, bool authored ) {
 	// Allow custom handling of enemy change
 	if ( enemy.ent != oldEnemy ) {
 		OnEnemyChange ( oldEnemy );
-		if ( enemy.ent != NULL ) {
-			PlayCombatVoice( "battle" );
-		} else if ( oldEnemy != NULL ) {
-			PlayCombatVoice( "lost" );
+		if ( !IsType( jkxJedi::Type ) ) {
+			if ( enemy.ent != NULL ) {
+				PlayCombatVoice( "battle" );
+			} else if ( oldEnemy != NULL ) {
+				PlayCombatVoice( "lost" );
+			}
 		}
 		if ( oldEnemy == NULL && enemy.ent != NULL ) {
 			StartActorCallback( *this, "anger_function" );
@@ -4464,7 +4466,7 @@ idAI::UpdateChatter
 =====================
 */
 void idAI::UpdateChatter ( void ) {
-	if ( spawnArgs.GetBool( "voice_ready" ) && aifl.awake && !( enemy.ent && IsType( jkxJedi::Type ) ) ) {
+	if ( spawnArgs.GetBool( "voice_ready" ) && aifl.awake && !IsType( jkxJedi::Type ) ) {
 		if ( enemy.ent != NULL ) {
 			const char *fallback = move.fl.crouching || IsBehindCover( ) ? "cover" : "chase";
 			const char *cue		 = spawnArgs.GetString( "voice_combat_chatter" );

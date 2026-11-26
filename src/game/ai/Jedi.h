@@ -103,7 +103,7 @@ private:
 	void IgniteBlade( const idEntity *enemy, bool finishingGesture );
 	void PlayBladeSwitchSound( bool active, s_channelType channel );
 	void BattleTaunt( const idEntity &opponent );
-	bool UpdateGloat( );
+	bool UpdateGloat( bool decide );
 	idActor *NearestVisibleEnemy( );
 	bool FindFollowerEnemy( );
 	bool CheckAmbushPlayer( idPlayer &player );
