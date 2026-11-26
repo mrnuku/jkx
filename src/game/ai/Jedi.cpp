@@ -525,18 +525,30 @@ bool jkxJedi::StartMove( jkx::saberMoveName_t move, jkxSaberMoveController::even
 	return false;
 }
 
-// Jedi_SetEnemyInfo predicts the opponent's position 300 ms ahead and measures
-// from saber reach. This distance is for decisions only; damage still needs a hit.
+// Jedi_SetEnemyInfo predicts client movement, but aims at a non-client's
+// lower bound plus 24 in Outcast's player-origin coordinate convention.
+static idVec3 PredictedEnemyPosition( const idActor &observer, const idEntity &target ) {
+	const idPhysics *other = target.GetPhysics( );
+	if ( target.IsType( idActor::Type ) ) {
+		return other->GetOrigin( ) + other->GetLinearVelocity( ) * 0.3f;
+	}
+	idVec3 position = other->GetOrigin( );
+	position.z += other->GetBounds( )[ 0 ].z - observer.GetPhysics( )->GetBounds( )[ 0 ].z;
+	return position;
+}
+
 float jkxJedi::EnemyDistance( const idEntity &target, idVec3 *direction ) const {
 	const idPhysics *physics   = GetPhysics( );
-	const idPhysics *other	   = target.GetPhysics( );
-	const idVec3	 predicted = other->GetOrigin( ) + other->GetLinearVelocity( ) * 0.3f;
+	const idVec3	 predicted = PredictedEnemyPosition( *this, target );
 	idVec3			 delta	   = predicted - physics->GetOrigin( );
 	const float		 distance  = delta.Length( );
 	if ( direction ) {
 		*direction = distance > 0.0f ? delta / distance : vec3_zero;
 	}
-	return distance - jkx::SABER_BLADE_LENGTH - physics->GetBounds( )[ 1 ].x * 1.5f - 16.0f;
+	if ( target.IsType( idActor::Type ) ) {
+		return distance - jkx::SABER_BLADE_LENGTH - physics->GetBounds( )[ 1 ].x * 1.5f - 16.0f;
+	}
+	return distance;
 }
 
 // Outcast's Jedi_Aggression bounds for friendly Jedi and ordinary dark Jedi.
@@ -4507,7 +4519,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		return AttackRequest( opponent );
 	}
 	const idPhysics *other	   = opponent.GetPhysics( );
-	const idVec3	 predicted = other->GetOrigin( ) + other->GetLinearVelocity( ) * 0.3f;
+	const idVec3	 predicted	 = PredictedEnemyPosition( *this, opponent );
 	const bool		 holdingGrip = CombatPhase( ) == FORCE_CAST &&
 								   spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP &&
 								   spawnArgs.GetInt( "force_grip_level" ) > 1;

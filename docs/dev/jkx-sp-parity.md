@@ -2191,3 +2191,9 @@ The retail portable assault sentry has two additional Jedi decisions. In AI_Jedi
 ### Patrol acquisition from an NPC-owned returning saber
 
 In the controlled medium Pit encounter Desann selected a rank-three throw against the player. The player moved away during outbound tracking. On return the fixture placed a leaderless allied Luke on a hull-traced floor along the flight path, 261.16 units from Desann. At 1408 ms the patrol detected the lit hilt at 97.51 units with heading dot 0.727 and selected Desann as its enemy while the saber was returning. The initial trial's watcher acquired Desann by sight without a blade detection event; that trial failed the verifier. Together with the player-owned return fixture this qualifies patrol acquisition from both owner types.
+
+### Combat distance to non-actor objects
+
+Outcast Jedi_SetEnemyInfo uses a non-client target's current origin with its lower Z bound plus 24, stationary for prediction. It measures the full distance. Only clients receive 300 ms of velocity prediction and the saber-reach deduction. Previously JKX applied the client calculation to both. For the SDK feet-based origins the two 24-unit offsets cancel when expressing the non-client destination relative to the wielder. The route check and reach calculation now use the same predicted position.
+
+The staged Pit nonactor-reach fixture assigned a damageable SDK object to a grounded Reborn through setEnemy. With a horizontal separation of 200, an origin elevation difference of 70, and object minimum Z of -32, the expected distance was 203.579. At 1008 ms the ignition trace reported 203.6 and the combat decision used integer reach 203. This verifies distance to an actual non-actor enemy. Deploying the personal assault sentry, toppling it and transferring the target to its owner remain open.
