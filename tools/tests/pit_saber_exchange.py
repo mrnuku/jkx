@@ -914,6 +914,7 @@ def report_attack_playback(trace):
         r"^DUEL_FORCE t=(\d+) actor=(\S+) rule=(?:combat_distance|gripped_enemy) request=(\S+) started=1 ", trace, re.M)
         for clip in power_clips.get(power, ())}
     previous_bind = {}
+    resist_starts = set()
     last_pose = {}
     chain_boundaries = 0
     recoil_end = {}
@@ -957,6 +958,15 @@ def report_attack_playback(trace):
                 and (legs in ("BOTH_RUNBACK1", "BOTH_WALKBACK1")
                      or re.fullmatch(r"(walk|run)(_(backwards|left|right))?", legs)))
     for line in trace.splitlines():
+        resist = re.fullmatch(r"JEDI_RESIST_POSE t=(\d+) actor=(\w+) both=([01])", line)
+        if resist:
+            resist_starts.add((resist[2], resist[1]))
+        resist_pose = re.match(r"SABER_POSE t=\d+ actor=(\w+) move=\d+ torso=BOTH_RESISTPUSH frame=\d+ "
+                               r"start=(\d+) end=(\d+) ", line)
+        if resist_pose and (resist_pose[1], resist_pose[2]) in resist_starts:
+            actor, start, end = resist_pose.groups()
+            previous_bind[actor] = ("BOTH_RESISTPUSH", int(start), int(end))
+            resist_starts.remove((actor, start))
         flinch = re.match(r"JEDI_PAIN_BIND t=(\d+) actor=(\w+) previous=(\d+) end=(\d+) parts=(legs|both) "
                           r"clip=(BOTH_PAIN[23]) style=1 torso=(\w+:\d+) legs=(\w+):\d+ prior=(\w+:\d+)$", line)
         if line.startswith("JEDI_PAIN_BIND ") and not flinch:
