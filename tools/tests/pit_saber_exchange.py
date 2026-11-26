@@ -1860,8 +1860,17 @@ def main():
             native.append('spawn luke name rear_opponent origin "925 -1092 -10" angle 180')
         if args.wall_lane:
             for which, offset in (("left", 42), ("right", -42)):
-                native.append(f'spawn func_static name wall_lane_{which} solid 1 origin "{x} {y+offset} -128" '
+                native.append(f'spawn func_static name wall_lane_{which} solid 1 angle 0 origin "{x} {y+offset} -128" '
                               'mins "-384 -4 0" maxs "384 4 320"')
+            # Probe both ends of the fighting space. Cmd_Spawn_f otherwise rotates
+            # these long walls with the spectator's yaw and traps Luke at spawn.
+            for station in (x - 64, x + 64):
+                for which, side in (("left", 1), ("right", -1)):
+                    start = f"'{station} {y} 64'"
+                    end = f"'{station} {y + side * 64} 64'"
+                    probe = f"sys.trace({start}, {end}, '0 0 0', '0 0 0', 1, $player1)"
+                    native.append(f'script "float f = {probe}; if (sys.getTraceEntity() == $wall_lane_{which} '
+                                  '&& f > 0.57 && f < 0.61) { sys.println(473121); }"')
         if args.opponent != "tavion":
             reference.extend(["npc kill tavion", "setviewpos 924 -1092 12 180", "wait 2",
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
@@ -2491,6 +2500,8 @@ void presentAlternateTarget() {
             last_guard[actor] = now
     if args.spectator or args.openjo_trace_module:
         native_trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if args.wall_lane and len(re.findall(r"^473121(?:\.0+)?\s*$", native_trace, re.M)) != 4:
+            raise RuntimeError("Pit wall lane did not present both inner faces 38 units from its centerline at both stations")
         if args.check_blade_length:
             check_blade_length(native_trace, "luke", 40)
             check_blade_length(native_trace, args.opponent, {"desann": 48, "reborn": 32, "tavion": 40}[args.opponent])
