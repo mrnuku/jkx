@@ -7,10 +7,10 @@
 
 
 #include "Game_local.h"
-#include "weapon/SaberClash.h"
+#include "jkx/weapon/SaberClash.h"
 #include "gamesys/RetainedViewEffects.inl"
 #include "gamesys/Subtitles.inl"
-#include "gamesys/LightAmpGoggles.inl"
+#include "jkx/gamesys/LightAmpGoggles.inl"
 #include "awakening/M01Feedback.inl"
 
 #if defined(_XENON) && (defined(_PROFILE) || defined(_DEBUG))
@@ -667,7 +667,7 @@ void idPlayerView::ShakeOffsets( idVec3 &shakeOffset, idAngles &shakeAngleOffset
 }
 // RAVEN END
 
-#include "gamesys/ShieldImpact.inl"
+#include "jkx/gamesys/ShieldImpact.inl"
 
 /*
 ==================

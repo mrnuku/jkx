@@ -1,7 +1,7 @@
-#include "src/game/ai/JediTactics.h"
-#include "src/game/ai/AlertSenses.h"
+#include "../../../src/game/jkx/ai/JediTactics.h"
+#include "../../../src/game/jkx/ai/AlertSenses.h"
 #include "src/idlib/math/RandomInteger.h"
-#include "src/game/JK2CombatPolicy.h"
+#include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
 
 #include <cstdio>
 #include <cstring>

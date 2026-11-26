@@ -18,8 +18,8 @@ further changes to the system possible.
 #include "AI_Manager.h"
 #include "AI_Util.h"
 #include "AAS_Find.h"
-#include "../weapon/SaberBlade.h"
-#include "Jedi.h"
+#include "../jkx/weapon/SaberBlade.h"
+#include "../jkx/ai/Jedi.h"
 
 static void ApplyDuelistMovement( idAI &actor, idVec3 &delta ) {
 	const float scale = gameLocal.time < actor.spawnArgs.GetInt( "force_speed_until" )

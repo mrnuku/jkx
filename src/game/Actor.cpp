@@ -7,7 +7,7 @@
 
 
 #include "Game_local.h"
-#include "weapon/SaberMoveController.h"
+#include "jkx/weapon/SaberMoveController.h"
 
 
 #if !defined(__GAME_PROJECTILE_H__)
@@ -17,7 +17,7 @@
 	#include "Vehicle/Vehicle.h"
 #endif
 
-#include "ai/Jedi.h"
+#include "jkx/ai/Jedi.h"
 #include "ai/AI.h"
 #include "ai/AI_Manager.h"
 #include "awakening/ContentRepairs.h"

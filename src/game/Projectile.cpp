@@ -9,8 +9,8 @@
 #include "Game_local.h"
 #include "ai/AI_Manager.h"
 #include "Projectile.h"
-#include "BoltProjectile.h"
-#include "weapon/WeaponSaber.h"
+#include "jkx/weapon/BoltProjectile.h"
+#include "jkx/weapon/WeaponSaber.h"
 #include "spawner.h"
 
 // Render Raven-style axial bolt layers on the native projectile trajectory.

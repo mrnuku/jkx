@@ -707,9 +707,9 @@ private:
 	void				Event_Activate( idEntity *activator );
 };
 
-#include "CinematicSpawner.h"
-#include "Relay.h"
-#include "ScriptRunner.h"
+#include "jkx/script/CinematicSpawner.h"
+#include "jkx/script/Relay.h"
+#include "jkx/script/ScriptRunner.h"
 
 bool TargetExcludedOnSkill( const idDict &args );
 

@@ -1,0 +1,238 @@
+#include "../../Game_local.h"
+#include "../../Projectile.h"
+#include "WeaponFire.h"
+
+// Outcast weapons.dat/g_weapon.cpp policies, shared by player and NPC firing.
+namespace {
+constexpr int WEAPON_COUNT = int( jk2::weapon_t::WP_STUN_BATON ) + 1;
+
+struct weaponIdentity_t {
+	const char *attack;
+	const char *weaponClass;
+};
+
+const weaponIdentity_t weapons[ WEAPON_COUNT ] = { { "", "" },
+												   { "saber", "jkxWeaponSaber" },
+												   { "bryar", "jkxWeaponBryar" },
+												   { "e11", "jkxWeaponE11" },
+												   { "disruptor", "jkxWeaponDisruptor" },
+												   { "bowcaster", "jkxWeaponBowcaster" },
+												   { "repeater", "jkxWeaponRepeater" },
+												   { "demp2", "jkxWeaponDEMP2" },
+												   { "flechette", "jkxWeaponFlechette" },
+												   { "rocket", "jkxWeaponRocket" },
+												   { "thermal", "jkxWeaponThermal" },
+												   { "tripmine", "jkxWeaponTripMine" },
+												   { "detpack", "jkxWeaponDetPack" },
+												   { "baton", "jkxWeaponBaton" } };
+}
+
+jk2::weapon_t jkxWeaponFire::FromClass( const char *name ) {
+	for ( int i = 1; i < WEAPON_COUNT; ++i ) {
+		if ( idStr::Icmp( name, weapons[ i ].weaponClass ) == 0 ) {
+			return static_cast<jk2::weapon_t>( i );
+		}
+	}
+	return jk2::weapon_t::WP_NONE;
+}
+
+jk2::weapon_t jkxWeaponFire::Equipped( const idEntity &target ) {
+	jk2::weapon_t weapon = jk2::weapon_t::WP_NONE;
+	if ( target.IsType( idPlayer::Type ) ) {
+		const int slot = static_cast<const idPlayer &>( target ).GetCurrentWeapon( );
+		weapon		   = jkxWeaponFire::FromDefinition( target.spawnArgs.GetString( va( "def_weapon%d", slot ) ) );
+	} else if ( target.spawnArgs.GetBool( "saber_equipped" ) ) {
+		weapon = jk2::weapon_t::WP_SABER;
+	} else if ( !target.spawnArgs.GetBool( "weapon_none" ) ) {
+		const char *attack = target.spawnArgs.GetString( "weapon_attack" );
+		if ( attack[ 0 ] ) {
+			weapon = FromAttack( attack );
+		} else if ( target.spawnArgs.GetString( "def_attack_bryar" )[ 0 ] ) {
+			weapon = jk2::weapon_t::WP_BRYAR_PISTOL;
+		} else if ( target.spawnArgs.FindKey( "def_attack_e11" ) != NULL ) {
+			weapon = jk2::weapon_t::WP_BLASTER;
+		}
+	}
+	return weapon;
+}
+
+jk2::weapon_t jkxWeaponFire::FromDefinition( const char *name ) {
+	for ( int i = 1; i < WEAPON_COUNT; ++i ) {
+		if ( idStr::Icmp( name, jk2::GiveWeaponName( i ) ) == 0 ) {
+			return static_cast<jk2::weapon_t>( i );
+		}
+	}
+	return jk2::weapon_t::WP_NONE;
+}
+
+jk2::weapon_t jkxWeaponFire::FromAttack( const char *name ) {
+	for ( int i = 1; i < WEAPON_COUNT; ++i ) {
+		if ( idStr::Icmp( name, weapons[ i ].attack ) == 0 ) {
+			return static_cast<jk2::weapon_t>( i );
+		}
+	}
+	return jk2::weapon_t::WP_NONE;
+}
+
+const char *jkxWeaponFire::DefinitionName( jk2::weapon_t weapon ) {
+	const char *name = jk2::GiveWeaponName( int( weapon ) );
+	return name != NULL ? name : "";
+}
+
+const idDict *jkxWeaponFire::Definition( jk2::weapon_t weapon ) {
+	const char *name = DefinitionName( weapon );
+	return name[ 0 ] != '\0' ? gameLocal.FindEntityDefDict( name, false ) : NULL;
+}
+
+bool jkxWeaponFire::Charges( jk2::weapon_t weapon, bool alternate ) {
+	return ( alternate && ( weapon == jk2::weapon_t::WP_BRYAR_PISTOL || weapon == jk2::weapon_t::WP_DEMP2 ||
+							weapon == jk2::weapon_t::WP_DISRUPTOR ) ) ||
+		   ( !alternate && weapon == jk2::weapon_t::WP_BOWCASTER ) || weapon == jk2::weapon_t::WP_THERMAL;
+}
+
+jkx::weaponFireProfile_t jkxWeaponFire::Profile( jk2::weapon_t weapon, bool alternate, int heldMsec ) {
+	using namespace jkx;
+	weaponFireProfile_t result = { 0.0f, 400, 1 };
+	const int			held   = Max( 0, heldMsec );
+	switch ( weapon ) {
+		case jk2::weapon_t::WP_BLASTER:
+			result = alternate ? weaponFireProfile_t{ 1.5f, 150, 2 } : weaponFireProfile_t{ 0.5f, 350, 1 };
+			break;
+		case jk2::weapon_t::WP_REPEATER:
+			result = alternate ? weaponFireProfile_t{ 0.0f, 800, 8 } : weaponFireProfile_t{ 1.4f, 50, 1 };
+			break;
+		case jk2::weapon_t::WP_FLECHETTE:
+			result = alternate ? weaponFireProfile_t{ 0.0f, 400, 8, 2 } : weaponFireProfile_t{ 0.0f, 550, 8, 6 };
+			break;
+		case jk2::weapon_t::WP_ROCKET_LAUNCHER:
+			result = { 0.0f, alternate ? 1000 : 600, 1 };
+			break;
+		case jk2::weapon_t::WP_THERMAL:
+			result		  = { 0.0f, alternate ? 400 : 800, 1 };
+			result.charge = idMath::ClampInt( 1, 3, 1 + held / 150 );
+			break;
+		case jk2::weapon_t::WP_TRIP_MINE:
+		case jk2::weapon_t::WP_DET_PACK:
+			result = { 0.0f, alternate ? 400 : 800, 1 };
+			break;
+		case jk2::weapon_t::WP_BRYAR_PISTOL:
+			result.charge		= alternate ? idMath::ClampInt( 1, 5, held / 200 ) : 1;
+			result.cost			= result.charge;
+			result.power		= float( result.charge );
+			result.impactCharge = alternate ? idMath::ClampFloat( 0.0f, 1.0f, held / 1000.0f ) : 0.0f;
+			break;
+		case jk2::weapon_t::WP_BOWCASTER:
+			result.projectiles = alternate ? 1 : 1 + Min( 4, held / 200 );
+			result.spread	   = 5.0f;
+			result.cadence	   = alternate ? 400 : 750;
+			result.cost		   = 5 * result.projectiles;
+			break;
+		case jk2::weapon_t::WP_DEMP2:
+			result		  = alternate ? weaponFireProfile_t{ 0.0f, 1200, 10 } : weaponFireProfile_t{ 0.0f, 450, 8 };
+			result.charge = alternate ? idMath::ClampInt( 1, 3, 1 + held / 500 ) : 1;
+			result.cost *= result.charge;
+			result.power = float( result.charge );
+			break;
+		case jk2::weapon_t::WP_DISRUPTOR:
+			result		  = { 0.0f, alternate ? 1300 : 600, 3 };
+			result.charge = alternate ? idMath::ClampInt( 1, 10, 1 + held / 150 ) : 1;
+			result.cost *= result.charge;
+			result.power = float( result.charge );
+			break;
+		case jk2::weapon_t::WP_STUN_BATON:
+			result.cost = 0;
+			break;
+		default:
+			break;
+	}
+	return result;
+}
+
+idVec3 jkxWeaponFire::Direction( const idMat3 &aim, float spread, bool flechette, bool grenade, int pellet ) {
+	const float angle = idMath::Sin( DEG2RAD( spread ) * gameLocal.random.RandomFloat( ) );
+	const float spin  = DEG2RAD( 360.0f ) * gameLocal.random.RandomFloat( );
+	idVec3		direction =
+		aim[ 0 ] + aim[ 2 ] * ( angle * idMath::Sin( spin ) ) - aim[ 1 ] * ( angle * idMath::Cos( spin ) );
+	direction.Normalize( );
+	if ( flechette ) {
+		idAngles angles = aim[ 0 ].ToAngles( );
+		if ( grenade ) {
+			angles.pitch -= 8.0f + gameLocal.random.RandomFloat( ) * 4.0f;
+			angles.yaw += gameLocal.random.CRandomFloat( ) * 2.0f;
+		} else if ( pellet != 0 ) {
+			angles.pitch += gameLocal.random.CRandomFloat( ) * 4.0f;
+			angles.yaw += gameLocal.random.CRandomFloat( ) * 4.0f;
+		}
+		direction = angles.ToForward( );
+	}
+	return direction;
+}
+
+void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, bool flechette, float impactCharge ) {
+	if ( flechette && projectile.spawnArgs.GetBool( "flechette_grenade" ) ) {
+		projectile.spawnArgs.SetFloat( "speed", 950.0f + gameLocal.random.RandomFloat( ) * 700.0f );
+	} else if ( flechette ) {
+		projectile.spawnArgs.SetInt( "bounce_count", 1 + gameLocal.random.RandomInt( 2 ) );
+	}
+	if ( impactCharge > 0.0f ) {
+		projectile.spawnArgs.SetFloat( "impact_charge", impactCharge );
+	}
+}
+
+void jkxWeaponFire::FinishProjectile( idProjectile &projectile, int thermalCharge ) {
+	idVec3 velocity = projectile.GetPhysics( )->GetLinearVelocity( );
+	if ( projectile.spawnArgs.GetBool( "repeater_alt" ) ) {
+		velocity.z += 40.0f;
+	}
+	// Both thermal modes use the same throw-speed policy.
+	if ( projectile.spawnArgs.FindKey( "thermal_alt" ) != NULL ) {
+		velocity *= idMath::ClampInt( 1, 3, thermalCharge ) / 3.0f;
+		velocity.z += 100.0f;
+	}
+	projectile.GetPhysics( )->SetLinearVelocity( velocity );
+}
+
+void jkxWeaponFire::PrepareHitscan( idDict &attack, jk2::weapon_t weapon, bool alternate, int charge ) {
+	if ( weapon != jk2::weapon_t::WP_DISRUPTOR || !alternate ) {
+		return;
+	}
+	const bool full = charge == 10;
+	attack.SetFloat( "penetrate", full ? 1.0f : 0.0f );
+	attack.SetBool( "penetrate_damageable", full );
+	attack.SetInt( "penetrate_max_hits", full ? 3 : 0 );
+	attack.SetBool( "hide_killed", full );
+}
+
+bool jkxWeaponFire::StrikeBaton( idActor &owner, const idVec3 &origin, const idVec3 &direction ) {
+	trace_t trace;
+	gameLocal.TracePoint( &owner, trace, origin, origin + 64.0f * direction, MASK_SHOT_BOUNDINGBOX, &owner );
+	idEntity *victim = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+	if ( victim == NULL || !victim->fl.takedamage ) {
+		return false;
+	}
+	victim->Damage( &owner, &owner, direction, "damage_baton", 1.0f, INVALID_JOINT );
+	const idDict *definition = Definition( jk2::weapon_t::WP_STUN_BATON );
+	if ( definition != NULL && definition->GetString( "snd_hit" )[ 0 ] != '\0' ) {
+		owner.StartSoundShader( declManager->FindSound( definition->GetString( "snd_hit" ), false ), SND_CHANNEL_ITEM,
+								0, false, NULL );
+	}
+	return true;
+}
+
+bool jkxWeaponFire::GuideRocket( idProjectile &projectile, idEntity *target, int lockMsec ) {
+	if ( target == NULL || !projectile.IsType( idGuidedProjectile::Type ) ) {
+		return false;
+	}
+	const int  wedges = idMath::ClampInt( 0, 8, lockMsec / 150 );
+	const bool guided = wedges == 8 || gameLocal.random.RandomFloat( ) * float( wedges ) > 2.0f ||
+						gameLocal.random.RandomFloat( ) > 0.97f;
+	if ( guided ) {
+		static_cast<idGuidedProjectile &>( projectile ).GuideTo( target );
+	}
+	return guided;
+}
+
+void jkxWeaponFire::ShotShaderParms( idEntity &model, float diversity ) {
+	model.SetShaderParm( SHADERPARM_DIVERSITY, diversity );
+	model.SetShaderParm( SHADERPARM_TIMEOFFSET, -MS2SEC( gameLocal.realClientTime ) );
+}

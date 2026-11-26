@@ -1,0 +1,100 @@
+#include "../../Game_local.h"
+#include "../../Weapon.h"
+#include "../../Projectile.h"
+#include "WeaponRocket.h"
+#include "WeaponE11.h"
+
+
+CLASS_DECLARATION( jkxWeaponE11, jkxWeaponRocket )
+END_CLASS
+
+jkxWeaponE11::fireProfile_t jkxWeaponRocket::FireProfile( bool alternate ) const {
+	return jkxWeaponFire::Profile( jk2::weapon_t::WP_ROCKET_LAUNCHER, alternate );
+}
+
+void jkxWeaponRocket::Save( idSaveGame *savefile ) const {
+	lockTarget.Save( savefile );
+	savefile->WriteInt( lockMsec );
+	savefile->WriteInt( lockSeenTime );
+}
+
+void jkxWeaponRocket::Restore( idRestoreGame *savefile ) {
+	lockTarget.Restore( savefile );
+	savefile->ReadInt( lockMsec );
+	savefile->ReadInt( lockSeenTime );
+	lockMsec = idMath::ClampInt( 0, LOCK_FULL_MSEC, lockMsec );
+}
+
+bool jkxWeaponRocket::IsLockCandidate( const idEntity *target ) const {
+	if ( target == NULL || target == owner || target->health <= 0 || target->fl.notarget || target->IsHidden( ) ||
+		 !target->IsType( idActor::GetClassType( ) ) ) {
+		return false;
+	}
+	return static_cast<const idActor *>( target )->team != owner->team;
+}
+
+void jkxWeaponRocket::ClearLock( ) {
+	lockTarget	 = NULL;
+	lockMsec	 = 0;
+	lockSeenTime = 0;
+}
+
+void jkxWeaponRocket::UpdateLock( ) {
+	bool alternate = false;
+	if ( owner == NULL || wfl.disabled || IsHidden( ) || !IsReady( ) || !owner->GetHeldWeaponInput( alternate ) ) {
+		ClearLock( );
+		return;
+	}
+	const idVec3 start = owner->GetEyePosition( );
+	const idVec3 end   = start + owner->viewAngles.ToForward( ) * 8192.0f;
+	trace_t		 hit;
+	gameLocal.TracePoint( owner, hit, start, end, MASK_SHOT_BOUNDINGBOX, owner );
+	idEntity *target = hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < ENTITYNUM_WORLD
+						   ? gameLocal.entities[ hit.c.entityNum ]
+						   : NULL;
+	if ( !IsLockCandidate( target ) ) {
+		const int grace = lockMsec == LOCK_FULL_MSEC ? 1000 : 500;
+		if ( !IsLockCandidate( lockTarget.GetEntity( ) ) || gameLocal.time - lockSeenTime > grace ) {
+			ClearLock( );
+		}
+		return;
+	}
+	if ( lockTarget.GetEntity( ) != target ) {
+		ClearLock( );
+		lockTarget = target;
+	} else {
+		const int previous = lockMsec;
+		lockMsec		   = Min( LOCK_FULL_MSEC, lockMsec + gameLocal.msec );
+		if ( previous < LOCK_FULL_MSEC && lockMsec == LOCK_FULL_MSEC ) {
+			StartSound( "snd_lock", SND_CHANNEL_ITEM, 0, false, NULL );
+		}
+	}
+	lockSeenTime = gameLocal.time;
+}
+
+void jkxWeaponRocket::Think( ) {
+	if ( gameLocal.isNewFrame ) {
+		UpdateLock( );
+	}
+	jkxWeaponE11::Think( );
+}
+
+void jkxWeaponRocket::OnLaunchProjectile( idProjectile *projectile ) {
+	jkxWeaponE11::OnLaunchProjectile( projectile );
+	if ( projectile == NULL ) {
+		return;
+	}
+	const bool alternate = projectile->IsType( idGuidedProjectile::GetClassType( ) );
+	idEntity  *target	 = lockTarget.GetEntity( );
+	bool	   guided	 = false;
+	if ( alternate && IsLockCandidate( target ) ) {
+		// Retail code/game/g_weapon.cpp: eight 150 ms wedges, with a
+		// partial-lock chance and a guaranteed fully acquired target.
+		guided = jkxWeaponFire::GuideRocket( *projectile, target, lockMsec );
+	}
+	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		gameLocal.Printf( "JKX_ROCKET_SHOT %d %d %d %.2f %d %s\n", gameLocal.time, int( alternate ), TotalAmmoCount( ),
+						  projectile->GetPhysics( )->GetLinearVelocity( ).Length( ), lockMsec,
+						  guided ? target->GetName( ) : "-" );
+	}
+}

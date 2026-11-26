@@ -6,274 +6,274 @@
       "new": "jkxMouseCamera",
       "source": "src/game/Camera.h",
       "base": "idCamera",
-      "header": "src/game/MouseCamera.h",
-      "implementation": "src/game/MouseCamera.cpp"
+      "header": "src/game/jkx/camera/MouseCamera.h",
+      "implementation": "src/game/jkx/camera/MouseCamera.cpp"
     },
     "idJKXSecurityCamera": {
       "new": "jkxSecurityViewCamera",
       "source": "src/game/Camera.h",
       "base": "idCamera",
-      "header": "src/game/SecurityViewCamera.h",
-      "implementation": "src/game/SecurityViewCamera.cpp"
+      "header": "src/game/jkx/camera/SecurityViewCamera.h",
+      "implementation": "src/game/jkx/camera/SecurityViewCamera.cpp"
     },
     "idJKXArsenalPickup": {
       "new": "jkxArsenalPickup",
       "source": "src/game/Item.cpp",
       "base": "idItem",
-      "header": "src/game/ArsenalPickup.h",
-      "implementation": "src/game/ArsenalPickup.cpp"
+      "header": "src/game/jkx/weapon/ArsenalPickup.h",
+      "implementation": "src/game/jkx/weapon/ArsenalPickup.cpp"
     },
     "idJKXFloorStation": {
       "new": "jkxFloorStation",
       "source": "src/game/Misc.cpp",
       "base": "idEntity",
-      "header": "src/game/FloorStation.h",
-      "implementation": "src/game/FloorStation.cpp"
+      "header": "src/game/jkx/entity/FloorStation.h",
+      "implementation": "src/game/jkx/entity/FloorStation.cpp"
     },
     "idJKXMovingBeamTarget": {
       "new": "jkxMovingBeamTarget",
       "source": "src/game/Misc.h",
       "base": "idEntity",
-      "header": "src/game/MovingBeamTarget.h",
-      "implementation": "src/game/MovingBeamTarget.cpp"
+      "header": "src/game/jkx/entity/MovingBeamTarget.h",
+      "implementation": "src/game/jkx/entity/MovingBeamTarget.cpp"
     },
     "idJKXFixedBeam": {
       "new": "jkxFixedBeam",
       "source": "src/game/Misc.h",
       "base": "idBeam",
-      "header": "src/game/FixedBeam.h",
-      "implementation": "src/game/FixedBeam.cpp"
+      "header": "src/game/jkx/entity/FixedBeam.h",
+      "implementation": "src/game/jkx/entity/FixedBeam.cpp"
     },
     "idJKXMouseDroid": {
       "new": "jkxMouseDroid",
       "source": "src/game/Misc.h",
       "base": "idEntity",
-      "header": "src/game/MouseDroid.h",
-      "implementation": "src/game/MouseDroid.cpp"
+      "header": "src/game/jkx/ai/MouseDroid.h",
+      "implementation": "src/game/jkx/ai/MouseDroid.cpp"
     },
     "idJKXMouseSpawner": {
       "new": "jkxMouseSpawner",
       "source": "src/game/Misc.h",
       "base": "idEntity",
-      "header": "src/game/MouseSpawner.h",
-      "implementation": "src/game/MouseSpawner.cpp"
+      "header": "src/game/jkx/ai/MouseSpawner.h",
+      "implementation": "src/game/jkx/ai/MouseSpawner.cpp"
     },
     "idJKXTripMine": {
       "new": "jkxTripMine",
       "source": "src/game/Misc.h",
       "base": "idEntity",
-      "header": "src/game/TripMine.h",
-      "implementation": "src/game/TripMine.cpp"
+      "header": "src/game/jkx/weapon/TripMine.h",
+      "implementation": "src/game/jkx/weapon/TripMine.cpp"
     },
     "idJKXBoltProjectile": {
       "new": "jkxBoltProjectile",
       "source": "src/game/Projectile.cpp",
       "base": "idProjectile",
-      "header": "src/game/BoltProjectile.h",
-      "implementation": "src/game/BoltProjectile.cpp"
+      "header": "src/game/jkx/weapon/BoltProjectile.h",
+      "implementation": "src/game/jkx/weapon/BoltProjectile.cpp"
     },
     "idJKXDeployedCharge": {
       "new": "jkxDeployedCharge",
       "source": "src/game/Projectile.h",
       "base": "idProjectile",
-      "header": "src/game/DeployedCharge.h",
-      "implementation": "src/game/DeployedCharge.cpp"
+      "header": "src/game/jkx/weapon/DeployedCharge.h",
+      "implementation": "src/game/jkx/weapon/DeployedCharge.cpp"
     },
     "idJKXScore": {
       "new": "jkxScore",
       "source": "src/game/Sound.cpp",
       "base": "idEntity",
-      "header": "src/game/Score.h",
-      "implementation": "src/game/Score.cpp"
+      "header": "src/game/jkx/script/Score.h",
+      "implementation": "src/game/jkx/script/Score.cpp"
     },
     "idJKXCinematicMusic": {
       "new": "jkxCinematicMusic",
       "source": "src/game/Sound.h",
       "base": "idEntity",
-      "header": "src/game/CinematicMusic.h",
-      "implementation": "src/game/CinematicMusic.cpp"
+      "header": "src/game/jkx/script/CinematicMusic.h",
+      "implementation": "src/game/jkx/script/CinematicMusic.cpp"
     },
     "idJKXHallTrailPulse": {
       "new": "jkxHallTrailPulse",
       "source": "src/game/Target.cpp",
       "base": "idEntity",
-      "header": "src/game/HallTrailPulse.h",
-      "implementation": "src/game/HallTrailPulse.cpp"
+      "header": "src/game/jkx/entity/HallTrailPulse.h",
+      "implementation": "src/game/jkx/entity/HallTrailPulse.cpp"
     },
     "idTarget_JKXHallTrail": {
       "new": "jkxHallTrail",
       "source": "src/game/Target.cpp",
       "base": "idTarget",
-      "header": "src/game/HallTrail.h",
-      "implementation": "src/game/HallTrail.cpp"
+      "header": "src/game/jkx/entity/HallTrail.h",
+      "implementation": "src/game/jkx/entity/HallTrail.cpp"
     },
     "idTarget_JKXCinematicSpawner": {
       "new": "jkxCinematicSpawner",
       "source": "src/game/Target.h",
       "base": "idTarget",
-      "header": "src/game/CinematicSpawner.h",
-      "implementation": "src/game/CinematicSpawner.cpp"
+      "header": "src/game/jkx/script/CinematicSpawner.h",
+      "implementation": "src/game/jkx/script/CinematicSpawner.cpp"
     },
     "idTarget_JKXRelay": {
       "new": "jkxRelay",
       "source": "src/game/Target.h",
       "base": "idTarget",
-      "header": "src/game/Relay.h",
-      "implementation": "src/game/Relay.cpp"
+      "header": "src/game/jkx/script/Relay.h",
+      "implementation": "src/game/jkx/script/Relay.cpp"
     },
     "idTarget_JKXScriptRunner": {
       "new": "jkxScriptRunner",
       "source": "src/game/Target.h",
       "base": "idTarget",
-      "header": "src/game/ScriptRunner.h",
-      "implementation": "src/game/ScriptRunner.cpp"
+      "header": "src/game/jkx/script/ScriptRunner.h",
+      "implementation": "src/game/jkx/script/ScriptRunner.cpp"
     },
     "idJKXCeilingTurret": {
       "new": "jkxCeilingTurret",
       "source": "src/game/ai/JKXCeilingTurret.cpp",
       "base": "idAnimatedEntity",
-      "header": "src/game/ai/CeilingTurret.h",
-      "implementation": "src/game/ai/CeilingTurret.cpp"
+      "header": "src/game/jkx/ai/CeilingTurret.h",
+      "implementation": "src/game/jkx/ai/CeilingTurret.cpp"
     },
     "idJKXGonk": {
       "new": "jkxGonk",
       "source": "src/game/ai/JKXGonk.cpp",
       "base": "idAI",
-      "header": "src/game/ai/Gonk.h",
-      "implementation": "src/game/ai/Gonk.cpp"
+      "header": "src/game/jkx/ai/Gonk.h",
+      "implementation": "src/game/jkx/ai/Gonk.cpp"
     },
     "idJKXInterrogator": {
       "new": "jkxInterrogator",
       "source": "src/game/ai/JKXInterrogator.cpp",
       "base": "idAI",
-      "header": "src/game/ai/Interrogator.h",
-      "implementation": "src/game/ai/Interrogator.cpp"
+      "header": "src/game/jkx/ai/Interrogator.h",
+      "implementation": "src/game/jkx/ai/Interrogator.cpp"
     },
     "idJKXProbe": {
       "new": "jkxImperialProbe",
       "source": "src/game/ai/JKXProbe.cpp",
       "base": "idAI",
-      "header": "src/game/ai/ImperialProbe.h",
-      "implementation": "src/game/ai/ImperialProbe.cpp"
+      "header": "src/game/jkx/ai/ImperialProbe.h",
+      "implementation": "src/game/jkx/ai/ImperialProbe.cpp"
     },
     "idJKXSaberDuelist": {
       "new": "jkxJedi",
       "source": "src/game/ai/JKXSaberDuelist.cpp",
       "base": "idAI",
-      "header": "src/game/ai/Jedi.h",
-      "implementation": "src/game/ai/Jedi.cpp"
+      "header": "src/game/jkx/ai/Jedi.h",
+      "implementation": "src/game/jkx/ai/Jedi.cpp"
     },
     "idJKXSentry": {
       "new": "jkxSentry",
       "source": "src/game/ai/JKXSentry.cpp",
       "base": "idAI",
-      "header": "src/game/ai/Sentry.h",
-      "implementation": "src/game/ai/Sentry.cpp"
+      "header": "src/game/jkx/ai/Sentry.h",
+      "implementation": "src/game/jkx/ai/Sentry.cpp"
     },
     "rvWeaponJKXEmplaced": {
       "new": "jkxWeaponEmplaced",
       "source": "src/game/vehicle/VehicleStatic.cpp",
       "base": "rvVehicleWeapon",
-      "header": "src/game/vehicle/WeaponEmplaced.h",
-      "implementation": "src/game/vehicle/WeaponEmplaced.cpp"
+      "header": "src/game/jkx/vehicle/WeaponEmplaced.h",
+      "implementation": "src/game/jkx/vehicle/WeaponEmplaced.cpp"
     },
     "rvJKXEmplaced": {
       "new": "jkxEmplaced",
       "source": "src/game/vehicle/VehicleStatic.h",
       "base": "rvVehicleStatic",
-      "header": "src/game/vehicle/Emplaced.h",
-      "implementation": "src/game/vehicle/Emplaced.cpp"
+      "header": "src/game/jkx/vehicle/Emplaced.h",
+      "implementation": "src/game/jkx/vehicle/Emplaced.cpp"
     },
     "rvWeaponJKXBaton": {
       "new": "jkxWeaponBaton",
       "source": "src/game/weapon/WeaponJKXBaton.cpp",
       "base": "rvWeapon",
-      "header": "src/game/weapon/WeaponBaton.h",
-      "implementation": "src/game/weapon/WeaponBaton.cpp"
+      "header": "src/game/jkx/weapon/WeaponBaton.h",
+      "implementation": "src/game/jkx/weapon/WeaponBaton.cpp"
     },
     "rvWeaponJKXBryar": {
       "new": "jkxWeaponBryar",
       "source": "src/game/weapon/WeaponJKXBryar.cpp",
       "base": "rvWeapon",
-      "header": "src/game/weapon/WeaponBryar.h",
-      "implementation": "src/game/weapon/WeaponBryar.cpp"
+      "header": "src/game/jkx/weapon/WeaponBryar.h",
+      "implementation": "src/game/jkx/weapon/WeaponBryar.cpp"
     },
     "rvWeaponJKXE11": {
       "new": "jkxWeaponE11",
       "source": "src/game/weapon/WeaponJKXE11.cpp",
       "base": "rvWeapon",
-      "header": "src/game/weapon/WeaponE11.h",
-      "implementation": "src/game/weapon/WeaponE11.cpp"
+      "header": "src/game/jkx/weapon/WeaponE11.h",
+      "implementation": "src/game/jkx/weapon/WeaponE11.cpp"
     },
     "rvWeaponJKXRepeater": {
       "new": "jkxWeaponRepeater",
       "source": "src/game/weapon/WeaponJKXE11.cpp",
       "base": "rvWeaponJKXE11",
-      "header": "src/game/weapon/WeaponRepeater.h",
-      "implementation": "src/game/weapon/WeaponRepeater.cpp"
+      "header": "src/game/jkx/weapon/WeaponRepeater.h",
+      "implementation": "src/game/jkx/weapon/WeaponRepeater.cpp"
     },
     "rvWeaponJKXFlechette": {
       "new": "jkxWeaponFlechette",
       "source": "src/game/weapon/WeaponJKXE11.cpp",
       "base": "rvWeaponJKXE11",
-      "header": "src/game/weapon/WeaponFlechette.h",
-      "implementation": "src/game/weapon/WeaponFlechette.cpp"
+      "header": "src/game/jkx/weapon/WeaponFlechette.h",
+      "implementation": "src/game/jkx/weapon/WeaponFlechette.cpp"
     },
     "rvWeaponJKXRocket": {
       "new": "jkxWeaponRocket",
       "source": "src/game/weapon/WeaponJKXE11.cpp",
       "base": "rvWeaponJKXE11",
-      "header": "src/game/weapon/WeaponRocket.h",
-      "implementation": "src/game/weapon/WeaponRocket.cpp"
+      "header": "src/game/jkx/weapon/WeaponRocket.h",
+      "implementation": "src/game/jkx/weapon/WeaponRocket.cpp"
     },
     "rvWeaponJKXDEMP2": {
       "new": "jkxWeaponDEMP2",
       "source": "src/game/weapon/WeaponJKXE11.cpp",
       "base": "rvWeaponJKXE11",
-      "header": "src/game/weapon/WeaponDEMP2.h",
-      "implementation": "src/game/weapon/WeaponDEMP2.cpp"
+      "header": "src/game/jkx/weapon/WeaponDEMP2.h",
+      "implementation": "src/game/jkx/weapon/WeaponDEMP2.cpp"
     },
     "rvWeaponJKXThermal": {
       "new": "jkxWeaponThermal",
       "source": "src/game/weapon/WeaponJKXE11.cpp",
       "base": "rvWeaponJKXE11",
-      "header": "src/game/weapon/WeaponThermal.h",
-      "implementation": "src/game/weapon/WeaponThermal.cpp"
+      "header": "src/game/jkx/weapon/WeaponThermal.h",
+      "implementation": "src/game/jkx/weapon/WeaponThermal.cpp"
     },
     "rvWeaponJKXBowcaster": {
       "new": "jkxWeaponBowcaster",
       "source": "src/game/weapon/WeaponJKXE11.cpp",
       "base": "rvWeaponJKXE11",
-      "header": "src/game/weapon/WeaponBowcaster.h",
-      "implementation": "src/game/weapon/WeaponBowcaster.cpp"
+      "header": "src/game/jkx/weapon/WeaponBowcaster.h",
+      "implementation": "src/game/jkx/weapon/WeaponBowcaster.cpp"
     },
     "rvWeaponJKXDisruptor": {
       "new": "jkxWeaponDisruptor",
       "source": "src/game/weapon/WeaponJKXE11.cpp",
       "base": "rvWeaponJKXE11",
-      "header": "src/game/weapon/WeaponDisruptor.h",
-      "implementation": "src/game/weapon/WeaponDisruptor.cpp"
+      "header": "src/game/jkx/weapon/WeaponDisruptor.h",
+      "implementation": "src/game/jkx/weapon/WeaponDisruptor.cpp"
     },
     "rvWeaponJKXTripMine": {
       "new": "jkxWeaponTripMine",
       "source": "src/game/weapon/WeaponJKXE11.cpp",
       "base": "rvWeaponJKXE11",
-      "header": "src/game/weapon/WeaponTripMine.h",
-      "implementation": "src/game/weapon/WeaponTripMine.cpp"
+      "header": "src/game/jkx/weapon/WeaponTripMine.h",
+      "implementation": "src/game/jkx/weapon/WeaponTripMine.cpp"
     },
     "rvWeaponJKXDetPack": {
       "new": "jkxWeaponDetPack",
       "source": "src/game/weapon/WeaponJKXE11.cpp",
       "base": "rvWeaponJKXTripMine",
-      "header": "src/game/weapon/WeaponDetPack.h",
-      "implementation": "src/game/weapon/WeaponDetPack.cpp"
+      "header": "src/game/jkx/weapon/WeaponDetPack.h",
+      "implementation": "src/game/jkx/weapon/WeaponDetPack.cpp"
     },
     "rvWeaponJKXSaber": {
       "new": "jkxWeaponSaber",
       "source": "src/game/weapon/WeaponJKXSaber.cpp",
       "base": "rvWeapon",
-      "header": "src/game/weapon/WeaponSaber.h",
-      "implementation": "src/game/weapon/WeaponSaber.cpp"
+      "header": "src/game/jkx/weapon/WeaponSaber.h",
+      "implementation": "src/game/jkx/weapon/WeaponSaber.cpp"
     }
   },
   "runtimeNames": {
@@ -2098,11 +2098,11 @@
   },
   "sourcePaths": {
     "src/framework/JKXMovieTransport.h": "src/framework/MovieTransport.h",
-    "src/game/JKXArsenalPickupPolicy.h": "src/game/ArsenalPickupPolicy.h",
-    "src/game/weapon/JKXForcePresentation.h": "src/game/weapon/ForcePresentation.h",
-    "src/game/weapon/JKXSaberBlade.h": "src/game/weapon/SaberBlade.h",
-    "src/game/weapon/JKXSaberOffense.h": "src/game/weapon/SaberOffense.h",
-    "src/game/weapon/JKXSaberSweep.h": "src/game/weapon/SaberSweep.h",
+    "src/game/JKXArsenalPickupPolicy.h": "src/game/jkx/weapon/ArsenalPickupPolicy.h",
+    "src/game/weapon/JKXForcePresentation.h": "src/game/jkx/weapon/ForcePresentation.h",
+    "src/game/weapon/JKXSaberBlade.h": "src/game/jkx/weapon/SaberBlade.h",
+    "src/game/weapon/JKXSaberOffense.h": "src/game/jkx/weapon/SaberOffense.h",
+    "src/game/weapon/JKXSaberSweep.h": "src/game/jkx/weapon/SaberSweep.h",
     "src/renderer/JKXLightGroups.h": "src/renderer/LightGroups.h",
     "tools/tests/native/JKXSaberSweepTest.cpp": "tools/tests/native/SaberSweepTest.cpp",
     "tools/tests/jkx_all_live_bake.py": "tools/tests/all_live_bake.py",

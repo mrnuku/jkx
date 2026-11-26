@@ -18,7 +18,7 @@
 #include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
-#include "src/game/ArsenalPickupPolicy.h"
+#include "../../../src/game/jkx/weapon/ArsenalPickupPolicy.h"
 #include <math.h>
 
 using namespace q3converter;

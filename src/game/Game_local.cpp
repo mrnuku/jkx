@@ -2,10 +2,10 @@
 
 
 #include "Game_local.h"
-#include "ai/AlertEvents.h"
+#include "jkx/ai/AlertEvents.h"
 #include "framework/BuildVersion.h"
 #include "physics/PhysicsTelemetry.h"
-#include "weapon/SaberMoveController.h"
+#include "jkx/weapon/SaberMoveController.h"
 #include "awakening/MissionScripts.h"
 #include "awakening/ContentRepairs.h"
 
@@ -20,10 +20,10 @@
 #include "Item.h"
 #include "Light.h"
 #include "Weapon.h"
-#include "weapon/WeaponSaber.h"
+#include "jkx/weapon/WeaponSaber.h"
 #include "../game/LightGridBakeFilter.h"
 #include "ai/AI.h"
-#include "ai/Jedi.h"
+#include "jkx/ai/Jedi.h"
 #include "ai/AI_Manager.h"
 #include "ai/AAS_tactical.h"
 #include "Game_Log.h"

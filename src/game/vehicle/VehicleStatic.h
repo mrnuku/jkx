@@ -32,7 +32,7 @@ public:
 	void					Event_ScriptedStop	( void );
 };
 
-#include "Emplaced.h"
+#include "../jkx/vehicle/Emplaced.h"
 
 bool EmplacedMuzzleRay( rvVehicle &gun, int barrel, idVec3 &muzzle, idVec3 &forward );
 
