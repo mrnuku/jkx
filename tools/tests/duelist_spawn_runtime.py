@@ -117,7 +117,7 @@ def main():
     ambush.add_argument("--sentry-fire", action="store_true", help="observe a deployed sentry firing at a Jedi without assigning either enemy")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
     ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
-    ambush.add_argument("--zero-gravity-chase", choices=("wall", "open"), help="test a short chase with per-actor zero gravity and optional rear support")
+    ambush.add_argument("--zero-gravity-chase", choices=("wall", "open", "long"), help="test short wall pushes and long pursuit launches with per-actor zero gravity")
     ambush.add_argument("--unsupported-chase", action="store_true", help="check pursuit rejects an unsupported destination and recovers once it is lowered")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
@@ -639,8 +639,8 @@ void pursueObject() {
     sys.setSpawnArg("maxs", "2 60 128");
     sys.setSpawnArg("solid", "1");
     sys.spawn("func_static");''' if args.zero_gravity_chase == "wall" else "") + '''
-    $object_target.setOrigin(origin + '-160 0 24');
-    sys.setSpawnArg("origin", origin + '-72 0 0');
+    $object_target.setOrigin(origin + ''' + ("'-220 0 24'" if args.zero_gravity_chase == "long" else "'-160 0 24'") + ''');
+    sys.setSpawnArg("origin", origin + ''' + ("'-190 0 0'" if args.zero_gravity_chase == "long" else "'-72 0 0'") + ''');
     sys.setSpawnArg("mins", "-4 -55 0");
     sys.setSpawnArg("maxs", "4 55 32");
     sys.setSpawnArg("solid", "1");
@@ -658,7 +658,7 @@ void pursueObject() {
     ''' + ('''vector before = $patroller.getOrigin();
     sys.waitFrame();
     sys.waitFrame();
-    sys.println("OBJECT_PUSH_TRAVEL delta=" + ($patroller.getOrigin() - before));''' if args.zero_gravity_chase == "wall" else "") + '''
+    sys.println("OBJECT_PUSH_TRAVEL delta=" + ($patroller.getOrigin() - before));''' if args.zero_gravity_chase in ("wall", "long") else "") + '''
     float apex = origin_z;
     deadline = sys.getTime() + 1.2;
     while (sys.getTime() < deadline) {
@@ -1599,6 +1599,19 @@ void killShadow() {
         return
     if args.zero_gravity_chase:
         pursuit = log.split("\nOBJECT_PURSUIT", 1)[1]
+        if args.zero_gravity_chase == "long":
+            launch = re.search(r"^DUEL_CHASE_LAUNCH t=(\d+) actor=patroller gravity=(-?[\d.]+) worldGravity=([\d.]+) duration=([\d.]+) delta=(.+) velocity=(.+)$", pursuit, re.M)
+            travel = re.search(r"^OBJECT_PUSH_TRAVEL delta=(.+)$", pursuit, re.M)
+            if not launch or not travel or float(launch[2]) != 0 or float(launch[3]) <= 0:
+                raise RuntimeError(f"Missing mixed-gravity launch: {launch}, {travel}")
+            if not re.search(rf"^JEDI_CHASE_ARC t={launch[1]} actor=patroller speed=300 clear=0 reason=impact hit=world normalZ=1\.000 ", pursuit, re.M):
+                raise RuntimeError("The initial upward shot did not curve back into the world floor during prediction")
+            velocity = list(map(float, launch[6].split()))
+            if (any(abs(v * float(launch[4]) - d) > 0.02 for v, d in zip(velocity, map(float, launch[5].split()), strict=True))
+                    or not all(abs(d - v * 0.032) < 0.15 for d, v in zip(map(float, travel[1].split()), velocity, strict=True))):
+                raise RuntimeError(f"Incorrect zero-gravity launch or two-frame travel: {launch[0]}, {travel[0]}")
+            print(launch[0], travel[0])
+            return
         probe = re.search(r"^DUEL_ZERO_G_JUMP t=(\d+) actor=patroller fraction=([\d.]+) forward=(.+) prior=(.+)$", pursuit, re.M)
         if not probe:
             raise RuntimeError("No ordinary zero-gravity jump request")
