@@ -771,6 +771,10 @@ static bool CheckLockInput( ) {
 }
 
 int main( ) {
+	if ( jk2::ForceThrowHold( true, false, 0.5f ) != 200 || jk2::ForceThrowHold( false, false, 0.5f ) != 650 ||
+		 jk2::ForceThrowHold( true, true, 0.5f ) != 100 || jk2::ForceThrowHold( false, true, 0.25f ) != 162 ) {
+		return 1;
+	}
 	if ( !CheckLockInput( ) ) {
 		return 1;
 	}
