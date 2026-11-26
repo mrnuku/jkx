@@ -2316,3 +2316,7 @@ In the staged Pit fixture, leaderless Luke held aggression 4, the lit blade and 
 ### Script-disabled pursuit and pending evasive jumps
 
 Outcast clears forceJumpCharge when SCF_CHASE_ENEMIES is disabled at the end of Jedi_Attack. The staged near-placement Luke–Reborn fight exercised this after a safe defensive jump request at 54672 and 56880 ms. Reborn cancelled charge 225 on both ticks before takeoff. The fight ended in Reborn's death. Of 24 ordinary cuts with successors, 19 completed and five had a recorded early replacement.
+
+### Script-disabled fire after a Jedi parry
+
+In Outcast, winning a lock or having an eligible parry can request attack before Jedi_Attack clears both attack buttons for SCF_DONT_FIRE. JKX honored this flag for ordinary cuts but allowed those earlier decisions through. The staged near-placement Luke–Tavion fixture observed a predicted guard at 8288 ms. Tavion requested a counter on that tick and the final decision was HOLD. She continued to defend, and all 47 attempted counters through 98976 ms were suppressed. The verifier also checks subsequent ordinary cut bindings and rejected a replay with a cut inserted at 100000 ms.

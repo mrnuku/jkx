@@ -897,6 +897,23 @@ def check_held_disarm(trace, cause):
           f"and recovered via {recovered[1]} at {recovered[2]} ms")
 
 
+def report_held_fire(native_trace):
+    suppressed = re.findall(r"^DUEL_ATTACK_SUPPRESSED t=(\d+) actor=tavion request=(\d+) water=0 dontFire=1$", native_trace, re.M)
+    if not suppressed:
+        raise RuntimeError("Tavion never requested a cut or counter while fire was disabled")
+    for tick, request in suppressed:
+        if f"DUEL_DECIDE t={tick} actor=tavion request=0 " not in native_trace:
+            raise RuntimeError(f"Suppressed request {request} survived arbitration at {tick}")
+    first = int(suppressed[0][0])
+    for tick, request in re.findall(r"^DUEL_DECIDE t=(\d+) actor=tavion request=(\d+) ", native_trace, re.M):
+        if int(tick) >= first and request != "0":
+            raise RuntimeError(f"Tavion requested attack {request} after fire was disabled at {tick}")
+    for clip, start in re.findall(r"^SABER_BIND actor=tavion .*?clip=(BOTH_A[1-5]_\w+) .*?start=(\d+) ", native_trace, re.M):
+        if int(start) >= first:
+            raise RuntimeError(f"Tavion played {clip} with fire disabled at {start}")
+    print(f"Tavion attack requests suppressed: {suppressed}")
+
+
 def report_attack_playback(trace):
     contact_binds = {(actor, tick, move): clip for actor, move, clip, tick in re.findall(
         r"^SABER_BIND actor=(\S+) move=(\d+) clip=(\S+) .*?start=(\d+) end=\d+ event=blade_contact$", trace, re.M)}
@@ -1379,7 +1396,10 @@ def main():
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     parser.add_argument("--hold-reborn", action="store_true", help="verify a grounded Reborn cancels an ordinary evasion jump when chase is disabled")
+    parser.add_argument("--hold-fire", action="store_true", help="verify Tavion can parry but cannot attack under SET_DONT_FIRE")
     args = parser.parse_args()
+    if args.hold_fire and not (args.native_only and args.battle == "near" and args.opponent == "tavion"):
+        parser.error("--hold-fire requires a native near Luke–Tavion duel")
     if args.hold_reborn and not (args.native_only and args.battle == "near" and args.opponent == "reborn"):
         parser.error("--hold-reborn requires a native near Luke–Reborn duel")
     if args.throw_alternate and (args.chase_voice or args.npc_pull is not None or args.npc_lightning or args.npc_grip
@@ -1520,6 +1540,8 @@ def main():
         stem += "_lost"
     if args.hold_reborn:
         stem += "_hold_reborn"
+    if args.hold_fire:
+        stem += "_hold_fire"
     if args.parry_fall:
         stem += "_parry_fall"
     if args.held_disarm:
@@ -1593,6 +1615,9 @@ def main():
                            "wait 2", "trigger grant_grip", "wait 2"])
         if args.injured_chase:
             native.append('script "$tavion.setHealth(29);"')
+        if args.hold_fire:
+            native.extend(['spawn target_setkeyval name hold_fire target tavion keyval "no_ranged_fire;1"',
+                           "wait 2", "trigger hold_fire"])
         if args.lost_walkway:
             native.append(
                 'script "float t = $tavion.getHealth(); float l = $luke.getHealth(); '
@@ -2075,6 +2100,8 @@ void presentAlternateTarget() {
             print(f"After the 120-unit walkway separation: {hit[1]} damaging contact at {hit[2]} ms")
         if args.spectator:
             report_attack_playback(native_trace)
+            if args.hold_fire:
+                report_held_fire(native_trace)
             if args.hold_reborn:
                 decisions = re.findall(r"^JEDI_CHASE_DISABLED t=(\d+) actor=reborn cancelledCharge=(\d+)$", native_trace, re.M)
                 if not decisions:
