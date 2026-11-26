@@ -4455,11 +4455,13 @@ void jkxJedi::DropThrownHilt( const idVec3 &position, const idVec3 &velocity ) {
 }
 
 bool jkxJedi::RequestsHiltPickup( ) const {
-	if ( !SaberInFlight( ) || spawnArgs.GetInt( "saberSettledTime", "-1" ) < 0 || aifl.scripted || cinematic ||
-		 ( !GetEnemy( ) && !leader.GetEntity( ) ) || jkx::InBrokenParry( saberMoves.Current( ) ) ) {
+	if ( !SaberInFlight( ) || spawnArgs.GetInt( "saberSettledTime", "-1" ) < 0 || aifl.scripted || cinematic ) {
 		return false;
 	}
-	return SlapsThrownSaber( *this ) || IsShadowtrooper( ) || gameLocal.time >= GetPainDebounceTime( );
+	// The contact resolver consumes the blocked event when it binds the broken-parry move.
+	return jk2::JediRequestsGroundedSaber( leader.GetEntity( ) != NULL, GetEnemy( ) != NULL,
+										   gameLocal.time < GetPainDebounceTime( ),
+										   SlapsThrownSaber( *this ) || IsShadowtrooper( ) );
 }
 
 void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
@@ -4491,9 +4493,16 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 		spawnArgs.SetVector( "saberDroppedVelocity", velocity );
 		spawnArgs.SetVector( "npc_saber_position", position );
 	}
-	const jkx::saberMoveName_t moveName = saberMoves.Current( );
-	const bool				   broken	= jkx::InBrokenParry( moveName );
-	if ( broken || health <= 0 ) {
+	if ( health <= 0 ) {
+		return;
+	}
+	const bool request = settled >= 0 && RequestsHiltPickup( );
+	if ( request ) {
+		MoveTo( position );
+	}
+	// WP_SaberPull and WP_SaberReturn still reject the actual broken-parry
+	// move even after the AI has selected the hilt as its movement goal.
+	if ( jkx::InBrokenParry( saberMoves.Current( ) ) ) {
 		return;
 	}
 	if ( settled >= 0 && now - settled > 5000 ) {
@@ -4504,8 +4513,7 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 		}
 		return;
 	}
-	if ( settled >= 0 && RequestsHiltPickup( ) ) {
-		MoveTo( position );
+	if ( request ) {
 		trace_t			  clearance;
 		const idClipModel hull( ( idTraceModel( thrownHiltBounds ) ) );
 		gameLocal.Translation( this, clearance, position, hand, &hull, mat3_identity, MASK_SOLID, this );

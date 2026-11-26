@@ -116,6 +116,12 @@ inline jkx::saberMoveName_t JediPickBackStab( Random &random, int style, bool ta
 	return crouched ? jkx::LS_A_BACK_CR : jkx::LS_A_BACK;
 }
 
+// Jedi_Attack returns during pain before Jedi_CanPullBackSaber. FollowLeader
+// reaches the same decision even with an enemy and exempts the four named classes.
+inline bool JediRequestsGroundedSaber( bool following, bool hasEnemy, bool inPain, bool ignoresPickupPain ) {
+	return ( following || hasEnemy ) && ( !inPain || ( following && ignoresPickupPain ) );
+}
+
 inline bool JediAllowsLocomotion( jkx::saberMoveName_t move, int remaining ) {
 	switch ( move ) {
 		case jkx::LS_A_BACKSTAB:

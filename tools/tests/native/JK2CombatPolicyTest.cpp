@@ -625,6 +625,15 @@ static bool CheckFlipTargets( ) {
 		   !jk2::JediFlipTarget( 2, jk2::RANK_LT, 3, 45, 0.3f );
 }
 
+static bool CheckGroundedSaberRequest( ) {
+	return !jk2::JediRequestsGroundedSaber( false, false, false, true ) &&
+		   jk2::JediRequestsGroundedSaber( false, true, false, false ) &&
+		   !jk2::JediRequestsGroundedSaber( false, true, true, true ) &&
+		   !jk2::JediRequestsGroundedSaber( true, false, true, false ) &&
+		   jk2::JediRequestsGroundedSaber( true, false, true, true ) &&
+		   jk2::JediRequestsGroundedSaber( true, true, true, true );
+}
+
 static bool CheckLateralCommands( ) {
 	IdleDraws draws	 = { { 1250, 0, 0 }, { 1251, 1001, 1251 }, 0, true };
 	int		  left	 = 0;
@@ -914,10 +923,10 @@ int main( ) {
 		CheckWeaponNumbers( ) && CheckRoamAggression( ) && CheckPursuitSpeech( ) && CheckAttackVoice( ) &&
 		CheckBattleTaunts( ) && CheckIdleDecisions( ) && CheckFailedStrafe( ) && CheckPainChance( ) &&
 		CheckParryDelays( ) && CheckRankStyles( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) &&
-		CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) && CheckLateralCommands( ) &&
-		CheckLateralFlips( ) && CheckButterfly( ) && CheckChannelStart( ) && CheckJumpGuard( ) && CheckWalkButton( ) &&
-		CheckGripTicks( ) && CheckJumpClips( ) && CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( ) &&
-		CheckThrowRelease( ) && CheckReflectionAim( );
+		CheckSpeedResponse( ) && CheckRangedForce( ) && CheckFlipTargets( ) && CheckGroundedSaberRequest( ) &&
+		CheckLateralCommands( ) && CheckLateralFlips( ) && CheckButterfly( ) && CheckChannelStart( ) &&
+		CheckJumpGuard( ) && CheckWalkButton( ) && CheckGripTicks( ) && CheckJumpClips( ) && CheckJumpFloor( ) &&
+		CheckWallFlip( ) && CheckStrongJump( ) && CheckThrowRelease( ) && CheckReflectionAim( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
