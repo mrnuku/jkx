@@ -25,6 +25,7 @@ def main():
     ambush.add_argument("--submerged-saber", choices=("water", "slime"))
     ambush.add_argument("--patrol-return", action="store_true", help="acquire a player from the returning saber trajectory")
     ambush.add_argument("--patrol-npc-return", action="store_true", help="acquire Desann from his returning saber")
+    ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
     ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
@@ -117,6 +118,11 @@ def main():
     if args.patrol_npc_return:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "ai_debugActions *",
                     "testMission call watchNpcReturn", "waitMsec 3000"]
+    if args.portable_sentry:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "notarget",
+                    "give all", "testMission call setupPatrol", "waitMsec 300", "testMission call placeRangedActors",
+                    "waitMsec 300", "use_sentry", "waitMsec 1300", "ai_debugActions patroller",
+                    "notarget", "testMission call targetPortableSentry", "waitMsec 1400"]
     if args.nonactor_reach:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupPatrol", "waitMsec 450", "ai_debugActions patroller",
@@ -316,6 +322,16 @@ void positionPatrolThrow() {
     placeOnFloor($patroller, '865 -1140 0');
     $player1.setKey("saber_throw", "2");
     $player1.setViewAngles('0 0 0');
+}
+void targetPortableSentry() {
+    vector column = $player1.getOrigin() - '30 0 0';
+    sys.trace(column + '0 0 40', column - '0 0 10', '0 0 0', '0 0 0', -1, $player1);
+    entity sentry = sys.getTraceEntity();
+    if (sentry != $null_entity && sentry.getKey("classname") == "PAS") {
+        $patroller.setAngles('0 0 0');
+        $patroller.setEnemy(sentry);
+        sys.println("PAS_DEPLOY count=" + $player1.getKey("sentry_count") + " name=" + sentry.getName());
+    }
 }
 void measureObjectReach() {
     vector origin = $patroller.getOrigin() + '200 0 70';
@@ -919,6 +935,14 @@ void killShadow() {
         if states != ["1", "1", "0", "1"] or not requests or any(int(request) for request in requests):
             raise RuntimeError(f"Wrong dry/submerged/dry blade or submerged requests: {states}, {requests}")
         print(args.submerged_saber, "blade:", states, "submerged decisions:", len(requests))
+        return
+    if args.portable_sentry:
+        deploy = re.search(r"^PAS_DEPLOY count=4 name=(\w+)$", log, re.M)
+        push = re.search(r"^JEDI_SENTRY_PUSH t=(\d+) actor=patroller target=(\w+) ", log, re.M)
+        empty = re.search(r"^JEDI_SENTRY_EMPTY t=(\d+) actor=patroller next=player1$", log, re.M)
+        if not deploy or not push or not empty or deploy[1] != push[2] or int(empty[1]) <= int(push[1]):
+            raise RuntimeError(f"Missing deployment, knockdown or owner handoff: {deploy}, {push}, {empty}")
+        print(deploy[0], push[0], empty[0])
         return
     if args.nonactor_reach:
         expected = re.search(r"^OBJECT_REACH expected=([\d.]+)", log, re.M)

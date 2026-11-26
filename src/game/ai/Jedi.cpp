@@ -8,6 +8,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/WeaponFire.h"
 #include "Jedi.h"
+#include "PortableSentry.h"
 #include "AI_Manager.h"
 #include "../OutcastRandom.h"
 
@@ -1723,6 +1724,26 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 							  now, GetName( ), static_cast<int>( distance ), desired, direction,
 							  int( spawnArgs.GetBool( "npc_saber_return" ) ) );
 		}
+	} else if ( !enemyLocked && target.IsType( jkxPortableSentry::Type ) &&
+				spawnArgs.GetInt( "lock_won_enemy" ) != gameLocal.GetSpawnId( &target ) ) {
+		const int reach	 = static_cast<int>( distance );
+		direction		 = reach > 368 ? 1 : 0;
+		const int level	 = idMath::ClampInt( 1, 3, spawnArgs.GetInt( "force_push_level" ) );
+		idVec3	  toward = target.GetPhysics( )->GetOrigin( ) - GetEyePosition( );
+		toward.Normalize( );
+		if ( reach < 368 + 64 * ( level - 1 ) && toward * viewAxis[ 0 ] > 0.6f ) {
+			static_cast<jkxPortableSentry &>( target ).KnockDown( );
+			if ( spawnArgs.GetInt( "force_push_level" ) > 0 && now >= spawnArgs.GetInt( "pushDebounce" ) &&
+				 StartPhase( RECOVER, forceMoves[ FORCE_PUSH ].clip, false, true ) ) {
+				HoldForceThrow( false, physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f || move.fl.crouching );
+				spawnArgs.SetInt( "pushDebounce", now + 200 );
+				jkx::PlayForceCue( *this, forceMoves[ FORCE_PUSH ].cue );
+			}
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JEDI_SENTRY_PUSH t=%d actor=%s target=%s reach=%d level=%d\n", now, GetName( ),
+								  target.GetName( ), reach, level );
+			}
+		}
 	} else {
 		direction = jk2::JediDirection( distance, aggression, enemyLocked, spawnArgs.GetBool( "no_ranged_fire" ),
 										target.GetPhysics( )->HasGroundContacts( ), canAdvance );
@@ -3350,6 +3371,23 @@ bool jkxJedi::BreakGrip( idActor &caster ) {
 	return true;
 }
 
+void jkxJedi::HoldForceThrow( bool pull, bool torsoOnly ) {
+	const int now = gameLocal.time;
+	if ( !torsoOnly ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_ForceThrow", 0 );
+		PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+		animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, now, 0 );
+	}
+	const bool	speedActive = now < spawnArgs.GetInt( "force_speed_until" );
+	const float timeScale	= cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( );
+	phaseEnd				= now + jk2::ForceThrowHold( pull, speedActive, timeScale );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_THROW_HOLD t=%d actor=%s pull=%d speed=%d scale=%.6f until=%d animEnd=%d\n", now,
+						  GetName( ), int( pull ), int( speedActive ), timeScale, phaseEnd,
+						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) );
+	}
+}
+
 bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	const forceMove_t &powerDef = forceMoves[ power ];
 	const int		   now		= gameLocal.time;
@@ -3387,19 +3425,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		return false;
 	}
 	if ( forceThrow ) {
-		if ( !torsoOnly ) {
-			SetAnimState( ANIMCHANNEL_LEGS, "Legs_ForceThrow", 0 );
-			PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
-			animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, now, 0 );
-		}
-		const bool	speedActive = now < spawnArgs.GetInt( "force_speed_until" );
-		const float timeScale	= cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( );
-		phaseEnd				= now + jk2::ForceThrowHold( power == FORCE_PULL, speedActive, timeScale );
-		if ( DebugActions( ) ) {
-			gameLocal.Printf( "JEDI_THROW_HOLD t=%d actor=%s pull=%d speed=%d scale=%.6f until=%d animEnd=%d\n", now,
-							  GetName( ), int( power == FORCE_PULL ), int( speedActive ), timeScale, phaseEnd,
-							  animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) );
-		}
+		HoldForceThrow( power == FORCE_PULL, torsoOnly );
 	}
 	if ( forceThrow && DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_THROW_POSE t=%d actor=%s clip=%s torsoOnly=%d moving=%d ducked=%d down=%d\n", now,
@@ -4949,6 +4975,19 @@ void jkxJedi::Think( ) {
 	}
 	const bool gloating = UpdateGloat( );
 	idEntity *enemy = GetEnemy( );
+	if ( enemy && enemy->IsType( jkxPortableSentry::Type ) && static_cast<jkxPortableSentry *>( enemy )->Ammo( ) <= 0 &&
+		 !aifl.scripted ) {
+		idActor *owner = static_cast<jkxPortableSentry *>( enemy )->Owner( );
+		ClearEnemy( false );
+		if ( owner && owner->health > 0 && !owner->fl.notarget && owner->team != team && IsAllowedTarget( owner ) ) {
+			SetEnemy( owner );
+		}
+		enemy = GetEnemy( );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_SENTRY_EMPTY t=%d actor=%s next=%s\n", gameLocal.time, GetName( ),
+							  enemy ? enemy->GetName( ) : "none" );
+		}
+	}
 	if ( DebugActions( ) && !wasGrounded && physicsObj.OnGround( ) && enemy != NULL &&
 		 enemy->GetPhysics( )->HasGroundContacts( ) ) {
 		gameLocal.Printf( "DUEL_GROUNDED_PAIR t=%d actor=%s z=%.2f opponent=%s otherZ=%.2f\n", gameLocal.time,

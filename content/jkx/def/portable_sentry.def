@@ -4,3 +4,9 @@ model psgun {
 	anim deploy models/jk2/psgun_deploy.md5anim
 	anim idle models/jk2/psgun_idle.md5anim
 }
+
+entityDef PAS {
+	"spawnclass" "jkxPortableSentry"
+	"model" "psgun"
+	"snd_shutdown" "ceiling_turret_shutdown"
+}
