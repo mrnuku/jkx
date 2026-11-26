@@ -76,6 +76,7 @@ def main() -> None:
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--weapons", action="store_true", help="exercise player and NPC weapon paths")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
+    parser.add_argument("--officer", action="store_true", help="trace the first grey officer during the shuttle encounter")
     parser.add_argument("--squad-save", action="store_true", help="reload a shuttle guard's active cover order")
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     args = parser.parse_args()
@@ -84,7 +85,7 @@ def main() -> None:
     label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
     config = profile / "jkx/configs" / (label + ".cfg")
     commands = weapon_commands() if args.weapons else actor_commands()
-    if args.shuttle or args.squad_save:
+    if args.shuttle or args.officer or args.squad_save:
         label = "kejim-shuttle-spotting"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
@@ -93,6 +94,14 @@ def main() -> None:
             "setviewpos 335 -1796 8 0", "waitMsec 800", "openq4_testInput 900 forward 127",
             "waitMsec 1300", "openq4_testInput 0", "waitMsec 8000", "getviewpos", "testMission q3_stormtrooper_349",
         ]
+        if args.officer:
+            label = "kejim-shuttle-officer"
+            config = profile / "jkx/configs" / (label + ".cfg")
+            actor = "q3_combat_actor_spawner_350_actor"
+            commands[1] = f"ai_debugActions {actor}"
+            commands = commands[:commands.index("waitMsec 8000")]
+            for _ in range(10):
+                commands.extend(["waitMsec 800", f"testMission {actor}"])
         if args.squad_save:
             label = "kejim-squad-save"
             config = profile / "jkx/configs" / (label + ".cfg")
@@ -106,13 +115,17 @@ def main() -> None:
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
             "developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 8000",
-            "setviewpos 2960 -832 -770 90", "waitMsec 300", "getviewpos",
+            "setviewpos 2710 -836 -770 90", "waitMsec 300", "getviewpos",
             "echo BEFORE_GENERATOR_TRIGGER", "listEntities *spawner*actor", "listEntities *mouse*", "echo WALK_TO_GENERATOR",
             "openq4_testInput 1500 forward 127", "waitMsec 1700", "openq4_testInput 0", "getviewpos",
             "waitMsec 600", "listEntities *spawner*actor", "listEntities *mouse*",
             "testMission q3_combat_actor_spawner_193_actor", "ai_debugActions *",
-            "openq4_testInput 2200 right 127", "waitMsec 2300", "getviewpos",
-            "openq4_testInput 1100 forward 127", "waitMsec 1200", "getviewpos",
+            # Follow the dogleg to door 362. Its 64-unit lintel needs crouch clearance.
+            "openq4_testInput 190 back 127", "waitMsec 350", "getviewpos",
+            "openq4_testInput 870 right 127", "waitMsec 1050", "getviewpos",
+            "openq4_testInput 1280 forward 127", "waitMsec 1450", "getviewpos",
+            "openq4_testInput 1600 right 127", "waitMsec 1750", "getviewpos",
+            "openq4_testInput 3100 crouch right 127", "waitMsec 3250", "getviewpos",
             "openq4_testInput 1500 aimEye q3_combat_actor_spawner_827_actor attack",
             "waitMsec 1600", "openq4_testInput 0", "waitMsec 5000", "getviewpos",
         ]
@@ -136,7 +149,18 @@ def main() -> None:
         mouse = r"jkxMouseDroid\s+jkxMouseDroid_mouse_droid_\d+"
         if not set(re.findall(mouse, after)).difference(re.findall(mouse, before)):
             raise RuntimeError("Crossing the generator trigger did not add the mouse droid")
-        print("The player crossed the generator trigger and all six squad members spawned.")
+        officer = "q3_combat_actor_spawner_193_actor"
+        if not re.search(rf"ST_SQUAD .*actor={officer} enemy=player1 .*commander={officer} rank=5\b", after):
+            raise RuntimeError("Generator officer never commanded the fight against Kyle")
+        shots = set(re.findall(r"WEAPON_SHOT actor=q3_combat_actor_spawner_(193|323|819|827|828)_actor ", after))
+        if "193" not in shots or len(shots) < 2:
+            raise RuntimeError("Missing combat fire from the generator officer or his troopers")
+        first_orders = {}
+        for member, point in re.findall(r"ST_ORDER .*?member=q3_combat_actor_spawner_(193|323|819|827|828)_actor .*?point=(\d+) state=4\b", after):
+            first_orders.setdefault(member, int(point))
+        if len(set(first_orders.values()) - {0}) < 2:
+            raise RuntimeError("No distinct generator squad combat-point assignments")
+        print(f"All six actors spawned on crossing. {len(first_orders)} received orders and {len(shots)} fired.")
         return
     if args.squad_save:
         saved = log.partition("\nSQUAD_SAVE")[2].partition("\nSQUAD_LOAD")[0]
@@ -154,6 +178,21 @@ def main() -> None:
         if "WEAPON_SHOT actor=q3_stormtrooper_349 " not in loaded:
             raise RuntimeError("Missing post-load guard fire")
         print(f"The guard resumed its order for {before[1]} and fired after reload.")
+        return
+    if args.officer:
+        notice = re.search(rf"ST_NOTICE t=\d+ actor={actor} target=(\S+)", log)
+        if not notice:
+            raise RuntimeError("The grey officer did not acquire an opponent")
+        patrol = rf"testMissionAI: name={actor} .*?goal=q3_navgoal_\d+"
+        pursuit = rf"testMissionAI: name={actor} .*?goal={re.escape(notice[1])}\b"
+        if not re.search(patrol, log[:notice.start()]) or not re.search(pursuit, log[notice.end():]):
+            raise RuntimeError("Missing transition from the officer's authored route to pursuing his opponent")
+        if f"WEAPON_SHOT actor={actor} weapon=weapon_bryar" not in log:
+            raise RuntimeError("The grey officer never fired his sidearm")
+        positions = set(re.findall(rf"testMission: name={actor} health=[1-9]\d* .*?origin=\(([^)]+)\)", log))
+        if len(positions) < 2:
+            raise RuntimeError("No movement observed for the living officer")
+        print(f"The officer moved through {len(positions)} sampled positions, pursued {notice[1]}, and fired his Bryar.")
         return
     if args.shuttle:
         if "Could not load trooper sight grid" in log:
