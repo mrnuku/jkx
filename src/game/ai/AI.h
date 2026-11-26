@@ -441,8 +441,14 @@ public:
 	}
 
 
-	virtual bool TrySaberBoltParry( idEntity *, const trace_t &, const idVec3 &, idVec3 & ) {
-		return false;
+	enum class saberBoltContact_t {
+		MISS,
+		IMPACT,
+		REFLECT
+	};
+
+	virtual saberBoltContact_t TrySaberBoltParry( idEntity *, const trace_t &, const idVec3 &, idVec3 & ) {
+		return saberBoltContact_t::MISS;
 	}
 
 	idAI( );

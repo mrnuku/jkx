@@ -48,7 +48,7 @@ exec configs/duel_clock.cfg
     entity emitter = sys.spawn("info_player_start");
     emitter.setAngles('0 90 0');
     float i;
-    for (i = 0; i < 48; i++) {
+    for (i = 0; i < 56; i++) {
         sys.wait(1);
         $desann.setEnemy($luke);
         if (i == 22) {
@@ -64,9 +64,15 @@ exec configs/duel_clock.cfg
         if (i == 40) {
             $desann.setKey("saber_defense", "1");
         }
+        if (i == 52) {
+            $desann.setKey("saber_defense", "0");
+        }
         emitter.setOrigin($desann.getOrigin() + '0 -64 40');
+        sys.println("BOLT_SHOT hp=" + $desann.getHealth());
         emitter.activate($player1);
     }
+    sys.wait(0.5);
+    sys.println("BOLT_END hp=" + $desann.getHealth());
     sys.wait(1);
     sys.println("BOLT_TEST_DONE");
 }
@@ -94,6 +100,21 @@ exec configs/duel_clock.cfg
     if not results or set(results) != {"luke"}:
         raise RuntimeError(f"Unexpected cone targets behind the screen: {results}")
     print(f"Occluded alternate rejected in {len(results)} searches")
+    for rank in (1, 3):
+        failures = re.findall(rf"^JEDI_BOLT_NO_REFLECTION .*actor=desann rank={rank}$", trace, re.M)
+        if not failures:
+            raise RuntimeError(f"No observed failed interception at defense rank {rank}")
+        print(f"rank={rank} declined reflections={len(failures)}")
+    if any(rank == "0" for rank, _, _, _ in decisions):
+        raise RuntimeError("Desann reflected a bolt with zero defense")
+    shots = list(re.finditer(r"^BOLT_(?:SHOT|END) hp=([\d.]+)", trace, re.M))
+    if len(shots) != 57:
+        raise RuntimeError(f"Expected health before each bolt and after the last, got {len(shots)} samples")
+    if float(shots[-1][1]) >= float(shots[52][1]) and "JEDI_BOLT_NO_REFLECTION " not in trace[shots[52].end():]:
+        raise RuntimeError("None of the four rank-zero bolts reached Desann or his guard")
+    for before, after in zip(shots, shots[1:]):
+        if "JEDI_BOLT_NO_REFLECTION " in trace[before.end():after.start()] and before[1] != after[1]:
+            raise RuntimeError("A bolt stopped by Desann's guard damaged him")
 
 
 if __name__ == "__main__":

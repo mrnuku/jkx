@@ -947,11 +947,18 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		const float	 speedSquared = velocity.LengthSqr( );
 		idVec3		 outgoing;
 		idClipModel *clipModel = physicsObj.GetClipModel( );
-		if ( clipModel != NULL && speedSquared > 0.0f && speedSquared < idMath::INFINITY &&
-			 ( ( playerSaberGuard &&
-				 jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), collision, dir, outgoing ) ) ||
-			   ( ent->IsType( idAI::Type ) &&
-				 static_cast<idAI *>( ent )->TrySaberBoltParry( GetOwner( ), collision, dir, outgoing ) ) ) ) {
+		const bool	 validFlight = clipModel != NULL && speedSquared > 0.0f && speedSquared < idMath::INFINITY;
+		idAI::saberBoltContact_t saberContact = idAI::saberBoltContact_t::MISS;
+		if ( validFlight && ent->IsType( idAI::Type ) ) {
+			saberContact = static_cast<idAI *>( ent )->TrySaberBoltParry( GetOwner( ), collision, dir, outgoing );
+		}
+		if ( saberContact == idAI::saberBoltContact_t::IMPACT ) {
+			Fizzle( );
+			return true;
+		}
+		if ( saberContact == idAI::saberBoltContact_t::REFLECT ||
+			 ( validFlight && playerSaberGuard &&
+			   jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), collision, dir, outgoing ) ) ) {
 			const idMat3 axis		 = outgoing.ToMat3( );
 			const idQuat orientation = axis.ToQuat( );
 			SetOwner( ent );

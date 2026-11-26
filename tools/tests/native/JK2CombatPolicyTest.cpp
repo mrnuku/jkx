@@ -180,6 +180,15 @@ static bool CheckThrowRelease( ) {
 }
 
 static bool CheckReflectionAim( ) {
+	IdleDraws rankOne = { { 0, 1 }, { 2, 2 }, 0, true };
+	IdleDraws high	  = { { 1, 0, 1 }, { 4, 4, 2 }, 0, true };
+	IdleDraws miss	  = { { 0, 0 }, { 4, 2 }, 0, true };
+	if ( jk2::JediReflectBolt( rankOne, 0 ) || jk2::JediReflectBolt( rankOne, 1 ) ||
+		 !jk2::JediReflectBolt( rankOne, 1 ) || !rankOne.valid || rankOne.count != 2 ||
+		 !jk2::JediReflectBolt( high, 2 ) || !jk2::JediReflectBolt( high, 3 ) || !high.valid || high.count != 3 ||
+		 jk2::JediReflectBolt( miss, 2 ) || !miss.valid || miss.count != 2 ) {
+		return false;
+	}
 	IdleDraws draws = { { 1, 0 }, { 4, 4 }, 0, true };
 	return !jk2::JediAimReflectedBolt( draws, 1 ) && jk2::JediAimReflectedBolt( draws, 3 ) && draws.count == 0 &&
 		   !jk2::JediAimReflectedBolt( draws, 2 ) && jk2::JediAimReflectedBolt( draws, 2 ) && draws.valid &&

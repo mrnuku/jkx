@@ -3264,10 +3264,10 @@ idEntity *jkxJedi::FindReflectionTarget( ) {
 	return best;
 }
 
-bool jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
-								 idVec3 &outgoing ) {
+idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, const idVec3 &incoming,
+													 idVec3 &outgoing ) {
 	if ( health <= 0 || IsHidden( ) ) {
-		return false;
+		return saberBoltContact_t::MISS;
 	}
 	if ( GetEnemy( ) == NULL && attacker != NULL && attacker->IsType( idActor::Type ) &&
 		 static_cast<idActor *>( attacker )->team != team && SetEnemy( attacker ) ) {
@@ -3280,17 +3280,24 @@ bool jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, con
 		}
 	}
 	const float reflectCone = 0.2f; // Outcast's SABER_REFLECT_MISSILE_CONE.
-	if ( CombatPhase( ) != READY || aifl.scripted || GetEnemy( ) == NULL || viewAxis[ 0 ] * -incoming <= reflectCone ||
+	if ( !spawnArgs.GetBool( "saber_active" ) || SaberInFlight( ) || CombatPhase( ) != READY || aifl.scripted ||
+		 GetEnemy( ) == NULL || viewAxis[ 0 ] * -incoming <= reflectCone ||
 		 gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
-		return false;
+		return saberBoltContact_t::MISS;
 	}
 	const idVec3 offset = contact.endpos - GetPhysics( )->GetAbsBounds( ).GetCenter( );
 	const jkx::saberMoveName_t reflect = saberMoves.Reflect( offset, viewAxis[ 1 ] );
 	if ( !StartPhase( RECOVER, saberMoves.Clip( reflect, attackStyle ), false, false, reflect,
 					  jkxSaberMoveController::BOLT_CONTACT ) ) {
-		return false;
+		return saberBoltContact_t::MISS;
 	}
-	const int  rank	  = spawnArgs.GetInt( "saber_defense" );
+	const int rank = spawnArgs.GetInt( "saber_defense" );
+	if ( !jk2::JediReflectBolt( JediRandomInt, rank ) ) {
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_BOLT_NO_REFLECTION t=%d actor=%s rank=%d\n", gameLocal.time, GetName( ), rank );
+		}
+		return saberBoltContact_t::IMPACT;
+	}
 	const bool aimed  = jk2::JediAimReflectedBolt( JediRandomInt, rank );
 	const bool search = aimed && JediRandomInt( 4 ) == 0;
 	idEntity  *target = aimed ? GetEnemy( ) : attacker;
@@ -3329,7 +3336,7 @@ bool jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, con
 	StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
 	RecordSaberEvent( jk2::SEF_DEFLECTED );
 	jkx::PlaySaberEntitySparks( contact, *this, incoming, false );
-	return true;
+	return saberBoltContact_t::REFLECT;
 }
 
 void jkxJedi::UpdatePhase( jk2::jediAttack_t request ) {
