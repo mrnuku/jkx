@@ -79,6 +79,7 @@ def main() -> None:
     parser.add_argument("--officer", action="store_true", help="trace the first grey officer during the shuttle encounter")
     parser.add_argument("--squad-save", action="store_true", help="reload a shuttle guard's active cover order")
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
+    parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     args = parser.parse_args()
     runtime = ROOT / ".install"
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
@@ -110,8 +111,8 @@ def main() -> None:
                 "saveGame SquadManeuver", "waitMsec 350", "echo SQUAD_LOAD", "loadGame SquadManeuver",
                 "testMission q3_stormtrooper_349", "waitMsec 2400", "echo SQUAD_RESUMED",
             ]
-    if args.generator:
-        label = "kejim-generator-squad"
+    if args.generator or args.disarm:
+        label = "kejim-generator-disarm" if args.disarm else "kejim-generator-squad"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
             "developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 8000",
@@ -129,6 +130,19 @@ def main() -> None:
             "openq4_testInput 1500 aimEye q3_combat_actor_spawner_827_actor attack",
             "waitMsec 1600", "openq4_testInput 0", "waitMsec 5000", "getviewpos",
         ]
+        if args.disarm:
+            actor = "q3_combat_actor_spawner_193_actor"
+            commands.extend([
+                # Isolate weapon loss from the separately qualified alarm and sight decisions.
+                f"""script 'sys.println("DISARM_ENEMY " + ${actor}.setNamedEnemy("kyle"))'""",
+                "waitMsec 500",
+                "echo DISARM_BEGIN", f"testMission {actor}",
+                f"""script 'sys.println("DISARM_RESULT " + ${actor}.jkxSetActor("SET_WEAPON", 0))'""",
+                "waitMsec 1200", f"testMission {actor}", "waitMsec 1800", f"testMission {actor}",
+                f"""script 'sys.println("FLEE_DEADLINE " + ${actor}.getFloatKey("flee"))'""",
+                f"""script 'sys.println("FLEE_STATE " + ${actor}.getFloatKey("squadState"))'""",
+                "echo DISARM_END",
+            ])
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
@@ -137,6 +151,20 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 180, visible=True)
+    if args.disarm:
+        active = log.partition("\nDISARM_BEGIN")[2].partition("\nDISARM_END")[0]
+        if "DISARM_RESULT 1" not in active or not re.search(r"FLEE_DEADLINE [1-9]\d*", active):
+            raise RuntimeError("The disarmed officer did not enter timed flight")
+        if f"WEAPON_SHOT actor={actor} " in active:
+            raise RuntimeError("The disarmed officer fired")
+        flight = active.partition("DISARM_RESULT 1")[2]
+        if "FLEE_STATE 2" not in flight or not re.search(rf"testMissionAI: name={actor} .*?goal=q3_combat_point_\d+", flight):
+            raise RuntimeError("No retreat order to an authored combat point after disarm")
+        positions = set(re.findall(rf"testMission: name={actor} health=[1-9]\d* .*?origin=\(([^)]+)\)", active))
+        if len(positions) < 2:
+            raise RuntimeError("The disarmed officer entered flight but stayed in place")
+        print("The disarmed officer entered timed flight, moved and withheld fire.")
+        return
     if args.generator:
         before = log.partition("\nBEFORE_GENERATOR_TRIGGER")[2].partition("\nWALK_TO_GENERATOR")[0]
         if not before:
