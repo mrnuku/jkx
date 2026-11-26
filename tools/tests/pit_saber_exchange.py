@@ -1460,7 +1460,8 @@ def main():
     parser.add_argument("--npc-pull", type=int, choices=(0, 3),
                         help="check the duck and attack requests after a ranged Pull attempt at this rank")
     parser.add_argument("--require-grip-voice", action="store_true", help="verify the numbered Desann Grip taunt against its retail sample duration")
-    parser.add_argument("--require-pull-resist", action="store_true", help="observe a grounded Luke resisting Desann's Pull")
+    parser.add_argument("--require-pull-resist", nargs="?", const="running", choices=("running", "stationary"),
+                        help="verify Luke's resistance pose and recovery after Desann's Pull")
     parser.add_argument("--require-choke-voice", action="store_true", help="check Luke's numbered pain sound while Desann holds him")
     parser.add_argument("--require-deflect-voice", action="store_true", help="check Tavion's Grip repulsion voice with combat chatter suppressed")
     parser.add_argument("--npc-grip", type=int, choices=(1, 2, 3),
@@ -1708,6 +1709,8 @@ def main():
             native[-2] += " saber_style 2"
         if args.single_frame_recoil:
             native[-2] += " saber_style 1"
+        if args.require_pull_resist == "stationary":
+            native[-2] += " force_push_level 1 force_pull_level 1"
         if args.npc_grip:
             native[-2] += " force_push_level 0"
         if args.require_force_during_throw:
@@ -2098,7 +2101,8 @@ void presentAlternateTarget() {
     if args.npc_pull is not None:
         observation = re.compile(rf"^JEDI_PULL_INPUT .*actor=desann .*started={int(bool(args.npc_pull))}$")
         if args.require_pull_resist:
-            observation = re.compile(r"^JEDI_THROW_RESIST .*actor=luke caster=desann pull=1 ")
+            running = int(args.require_pull_resist == "running")
+            observation = re.compile(rf"^JEDI_THROW_RESIST .*actor=luke caster=desann pull=1 both={1-running} running={running} ")
     if args.npc_grip:
         if args.npc_grip == 1:
             observation = (re.compile(r"^DUEL_GRIP_REPEL .*actor=luke caster=desann rank=1"),
@@ -2500,11 +2504,23 @@ void presentAlternateTarget() {
                         raise RuntimeError(f"Desann lost the ranged Pull attack request at {tick} ms")
                 print(f"Desann Pull inputs (tick, reach, duck deadline, attack, started): {pulls}")
                 if args.require_pull_resist:
-                    resist = re.search(r"^JEDI_THROW_RESIST t=(\d+) actor=luke caster=desann pull=1 both=0 running=1 until=(\d+)", native_trace, re.M)
-                    if not resist or int(resist[2]) - int(resist[1]) != 600:
-                        raise RuntimeError("Luke did not accept Pull with the running resistance penalty")
-                    if not re.search(rf"^SABER_POSE t=(?:{resist[1]}|{int(resist[1])+16}) actor=luke .*torso=BOTH_RESISTPUSH .*start={resist[1]} .*legs=(?!BOTH_RESISTPUSH)\w+", native_trace, re.M):
-                        raise RuntimeError("Luke's torso-only resistance did not reach the sampled pose")
+                    running = int(args.require_pull_resist == "running")
+                    resist = re.search(rf"^JEDI_THROW_RESIST t=(\d+) actor=luke caster=desann pull=1 both={1-running} running={running} until=(\d+)", native_trace, re.M)
+                    if not resist or int(resist[2]) - int(resist[1]) != (600 if running else 1000):
+                        raise RuntimeError(f"Incorrect {args.require_pull_resist} Pull resistance deadline")
+                    legs = r"(?!BOTH_RESISTPUSH)\w+" if running else "BOTH_RESISTPUSH"
+                    if not re.search(rf"^SABER_POSE t=(?:{resist[1]}|{int(resist[1])+16}) actor=luke .*torso=BOTH_RESISTPUSH .*start={resist[1]} .*legs={legs} ", native_trace, re.M):
+                        raise RuntimeError(f"Incorrect {args.require_pull_resist} Pull resistance channels")
+                    if not running:
+                        samples = re.findall(rf"^SABER_POSE t=(\d+) actor=luke .*torso=BOTH_RESISTPUSH frame=(\d+) start={resist[1]} end={resist[2]} legs=BOTH_RESISTPUSH frame=(\d+) ", native_trace, re.M)
+                        if not any(0 < int(resist[2]) - int(t) <= 16 and torso == leg and int(torso) > 1
+                                   for t, torso, leg in samples):
+                            raise RuntimeError("Luke did not hold the synchronized resistance through its last frame interval")
+                        releases = re.findall(r"^DUEL_RECOVERY_END t=(\d+) actor=luke move=1 ", native_trace, re.M)
+                        release = next((int(t) for t in releases if int(t) > int(resist[1])), None)
+                        if release is None or not 0 <= release - int(resist[2]) < 16:
+                            raise RuntimeError(f"Luke released stationary resistance at {release}, expected {resist[2]}")
+                    print(f"Luke resisted at {resist[1]} with {args.require_pull_resist} recovery until {resist[2]}")
             if args.npc_grip:
                 if args.require_choke_voice:
                     played = re.findall(r"^JEDI_CHOKE_PAIN t=(\d+) actor=luke event=([123]) sound=([1-9]\d*) until=(\d+)$",
