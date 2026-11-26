@@ -590,6 +590,9 @@ public:
 	virtual const idJointMat *	GetSkinSpaceToLocalMats( void ) const;
 
 	// Returns number of the joint nearest to the given triangle.
+	virtual const char *GetHitSurfaceName( int surfaceId ) const {
+		return NULL;
+	}
 	virtual int					NearestJoint( int surfaceNum, int a, int c, int b ) const = 0;
 
 	// Writing to and reading from a demo file.

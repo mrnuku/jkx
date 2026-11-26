@@ -429,6 +429,7 @@ typedef struct modelTrace_s {
 // jscott: added block
 	const rvDeclMatType *	materialType;
 // RAVEN END
+	const char *surfaceName; // borrowed authored mesh name, NULL for unnamed surfaces
 } modelTrace_t;
 
 // RAVEN BEGIN
