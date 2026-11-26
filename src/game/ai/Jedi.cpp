@@ -4352,6 +4352,7 @@ void jkxJedi::ClearThrownSaber( ) {
 	spawnArgs.Delete( "saberBounceCount" );
 	spawnArgs.Delete( "saberDroppedVelocity" );
 	spawnArgs.Delete( "saberSettledTime" );
+	spawnArgs.Delete( "hiltRouteDest" );
 	spawnArgs.Delete( "saberReturningUnlit" );
 	if ( tactic == SABER_FLIGHT ) {
 		tactic = READY;
@@ -4512,9 +4513,6 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 		return;
 	}
 	const bool request = settled >= 0 && RequestsHiltPickup( );
-	if ( request && ( !GetEnemy( ) || GetEnemy( )->health <= 0 ) ) {
-		MoveTo( position );
-	}
 	// WP_SaberPull and WP_SaberReturn still reject the actual broken-parry
 	// move even after the AI has selected the hilt as its movement goal.
 	if ( jkx::InBrokenParry( saberMoves.Current( ) ) ) {
@@ -4541,6 +4539,7 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 	}
 	spawnArgs.Delete( "saberDroppedVelocity" );
 	spawnArgs.Delete( "saberSettledTime" );
+	spawnArgs.Delete( "hiltRouteDest" );
 	jkx::PlayForceCue( *this, "snd_pull" );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_HILT_PULL t=%d actor=%s settled=%d\n", now, GetName( ), settled );
@@ -4809,6 +4808,10 @@ bool jkxJedi::ClearWalkToEnemy( const idEntity &target, const idVec3 &dest ) {
 bool jkxJedi::FaceChaseGoal( const idEntity &opponent ) {
 	const idVec3   spot = opponent.IsType( idActor::Type ) ? static_cast<const idActor &>( opponent ).GetEyePosition( )
 														   : opponent.GetPhysics( )->GetOrigin( );
+	return FaceChaseGoal( spot );
+}
+
+bool jkxJedi::FaceChaseGoal( const idVec3 &spot ) {
 	const idAngles desired	  = ( spot - GetEyePosition( ) ).ToAngles( );
 	const float	   yaw		  = idMath::AngleNormalize360( desired.yaw );
 	const float	   pitch	  = idMath::AngleNormalize360( desired.pitch );
@@ -4840,7 +4843,8 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 	const int interval = BehaviorInterval( );
 	spawnArgs.SetInt( "nextFollowThink", ( now - due < interval ? due : now ) + interval );
 	const idVec3 start	  = GetPhysics( )->GetOrigin( );
-	const idVec3 goal	  = guide.GetPhysics( )->GetOrigin( );
+	const bool	 chasingHilt = RequestsHiltPickup( );
+	const idVec3 goal = chasingHilt ? spawnArgs.GetVector( "npc_saber_position" ) : guide.GetPhysics( )->GetOrigin( );
 	if ( jk2::JediTimerActive( spawnArgs.GetInt( "forceJumpChasing" ), now ) ) {
 		TurnToward( goal );
 		if ( DebugActions( ) ) {
@@ -4849,16 +4853,35 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 		}
 		return;
 	}
-	if ( CombatPhase( ) != READY ) {
+	const bool	 priorHiltRoute	  = chasingHilt && move.moveCommand == MOVE_TO_POSITION &&
+									spawnArgs.FindKey( "hiltRouteDest" ) &&
+									move.moveDest.Compare( spawnArgs.GetVector( "hiltRouteDest" ), CM_CLIP_EPSILON );
+	const bool	 previousBlocked  = move.fl.blocked;
+	const idVec3 previousWaypoint = move.goalPos;
+	if ( chasingHilt ) {
+		const bool routed = MoveTo( goal );
+		if ( routed && !move.fl.done ) {
+			spawnArgs.SetVector( "hiltRouteDest", move.moveDest );
+		} else {
+			spawnArgs.Delete( "hiltRouteDest" );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_FOLLOW_HILT t=%d actor=%s hilt=%s guide=%s routed=%d\n", now, GetName( ),
+							  goal.ToString( 2 ), guide.GetPhysics( )->GetOrigin( ).ToString( 2 ), int( routed ) );
+		}
+	}
+	if ( CombatPhase( ) != READY && !( chasingHilt && CombatPhase( ) == SABER_FLIGHT ) ) {
 		return;
 	}
 	const float	 distance = ( goal - start ).Length( );
 	// Outcast initializes blockedDest to the leader and replaces it with the
 	// attempted waypoint when navigation finds a route. goalPos is the AAS
 	// waypoint before avoidance; an unreachable route can hold a wander goal.
-	const idVec3 blockedDest  = move.fl.goalUnreachable ? move.goalEntityOrigin : move.goalPos;
-	const bool	 retryBlocked = jk2::JediRetryFollowJump(
-		move.fl.blocked, move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == &guide,
+	const idVec3 blockedDest =
+		chasingHilt ? previousWaypoint : ( move.fl.goalUnreachable ? move.goalEntityOrigin : move.goalPos );
+	const bool retryBlocked = jk2::JediRetryFollowJump(
+		previousBlocked,
+		chasingHilt ? priorHiltRoute : ( move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == &guide ),
 		blockedDest.z - start.z );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_FOLLOW_ROUTE t=%d actor=%s command=%d guideGoal=%d blocked=%d unreachable=%d start=%s "
@@ -4867,7 +4890,7 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 						  int( move.fl.blocked ), int( move.fl.goalUnreachable ), start.ToString( 2 ),
 						  goal.ToString( 2 ), blockedDest.ToString( 2 ) );
 	}
-	const bool close = distance < spawnArgs.GetFloat( "follow_distance", "96" ) * 0.83f;
+	const bool close = !chasingHilt && distance < spawnArgs.GetFloat( "follow_distance", "96" ) * 0.83f;
 	if ( close && !retryBlocked ) {
 		return;
 	}
@@ -4885,17 +4908,20 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 			blockedAhead = false;
 		}
 	}
-	if ( !close && blockedAhead && CanSee( &guide, false ) && FaceChaseGoal( guide ) && TryJumpChase( goal, &guide ) ) {
+	if ( !close && blockedAhead &&
+		 ( chasingHilt ? CanSeeFrom( GetEyePosition( ), goal, false ) : CanSee( &guide, false ) ) &&
+		 ( chasingHilt ? FaceChaseGoal( goal ) : FaceChaseGoal( guide ) ) &&
+		 TryJumpChase( goal, chasingHilt ? NULL : &guide, chasingHilt ) ) {
 		if ( DebugActions( ) ) {
-			gameLocal.Printf( "JEDI_FOLLOW_JUMP t=%d actor=%s leader=%s rise=%.1f\n", now, GetName( ), guide.GetName( ),
-							  goal.z - start.z );
+			gameLocal.Printf( "JEDI_FOLLOW_JUMP t=%d actor=%s leader=%s rise=%.1f\n", now, GetName( ),
+							  chasingHilt ? "hilt" : guide.GetName( ), goal.z - start.z );
 		}
 		return;
 	}
 	if ( retryBlocked ) {
 		spawnArgs.SetInt( "jumpChaseDebounce", -1 );
 		const idVec3 routeEnd = move.moveDest;
-		const bool jumped = TryJumpChase( blockedDest, NULL );
+		const bool	 jumped	  = TryJumpChase( blockedDest, NULL, chasingHilt );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "JEDI_FOLLOW_BLOCKED t=%d actor=%s dest=%s jumped=%d routeEnd=%s\n", now, GetName( ),
 							  blockedDest.ToString( 2 ), int( jumped ), routeEnd.ToString( 2 ) );
