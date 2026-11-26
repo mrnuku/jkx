@@ -746,6 +746,12 @@ idPhysics_Monster::SetPushed
 ================
 */
 void idPhysics_Monster::SetPushed( int deltaTime ) {
+	// Push already translated the hull. A dormant actor skips Evaluate, so
+	// there is no velocity integration for this tick to compensate.
+	if ( self->fl.isDormant ) {
+		current.pushVelocity.Zero( );
+		return;
+	}
 	// velocity with which the monster is pushed
 	current.pushVelocity += ( current.origin - saved.origin ) / ( deltaTime * idMath::M_MS2SEC );
 }
