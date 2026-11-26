@@ -11029,3 +11029,5 @@ acquisition under JKX-05. Luke now lands on the upper floor at both tested Pit r
 The staged Pit follower now inherits the player damage target in both attack directions. Remaining player-target edge cases are recorded in the [damage-target evidence](jkx-sp-parity.md#following-the-players-damage-target).
 The staged Pit follower now acquires an unseen player by gunfire. Remaining alert producers and the ceiling danger branch are tracked in the [Jedi alert evidence](jkx-sp-parity.md#jedi-hearing-and-sight-alerts).
 Jedi patrol, ceiling ambush, follow, combat and post-kill decisions now use one behavior clock. The staged cloak and save/load checks agree on the first eligible recloak tick. Jedi speech is owned by those behaviors. See the [dispatch and speech evidence](jkx-sp-parity.md#jedi-behavior-dispatch-and-speech-ownership).
+
+JKX-05 active Jedi decisions are qualified on the scoped Pit and Kejim fixtures. The [qualification record](jkx-sp-parity.md#active-jedi-decision-port-qualification-on-41352d598) identifies the staged module, repeated encounters, unresolved external item dependency and limits of ordinary-gameplay coverage.
