@@ -4922,7 +4922,7 @@ static bool ChaseWallLanding( jkxJedi &actor, const trace_t &wall, idVec3 veloci
 	return false;
 }
 
-bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasingHilt ) {
+bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasingHilt, bool allowShortJump ) {
 	const phase_t phase		= CombatPhase( );
 	const bool		   mobileCut   = ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ||
 									   saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RETURN ) &&
@@ -4978,6 +4978,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 		spawnArgs.SetInt( "jumpChaseDebounce", retry );
 		ApplyChaseCommand( );
 		const bool launched =
+			allowShortJump &&
 			JumpWithClearance( 225, toward * speed - idVec3( current.x, current.y, 0 ), true, false, goalEntity );
 		if ( !launched ) {
 			spawnArgs.SetInt( "chaseForwardUntil", spawnArgs.GetInt( "nextDuelThink" ) );
@@ -5494,7 +5495,8 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	const idPhysics *other	   = opponent.GetPhysics( );
 	const idVec3	 predicted	 = PredictedEnemyPosition( *this, opponent );
 	const bool		 holdingGrip = HoldingStrongGrip( );
-	if ( !holdingGrip && !spawnArgs.GetBool( "no_enemy_chase" ) &&
+	const bool		 chaseAllowed = !spawnArgs.GetBool( "no_enemy_chase" );
+	if ( !holdingGrip &&
 		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ||
 		   GetPhysics( )->GetGravity( ).z >= 0.0f ) &&
 		 !ClearWalkToEnemy( opponent, predicted ) ) {
@@ -5503,7 +5505,8 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 									 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &opponent ) );
 		const bool seen = CanSeeFrom( GetEyePosition( ), other->GetAbsBounds( ).GetCenter( ), false ) ||
 						  CanSee( &opponent, false ) || recent;
-		if ( seen && FaceChaseGoal( opponent ) && TryJumpChase( other->GetOrigin( ), &opponent ) ) {
+		if ( seen && FaceChaseGoal( opponent ) &&
+			 TryJumpChase( other->GetOrigin( ), &opponent, false, chaseAllowed ) ) {
 			return jk2::jediAttack_t::HOLD;
 		}
 		// MoveToEnemy can start a new route before avoidance has examined it.
@@ -5515,8 +5518,10 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		const bool	 blocked = move.fl.blocked && ( chasing || step );
 		const idVec3 blockedDest =
 			move.fl.goalUnreachable ? ( step ? move.moveDest : other->GetOrigin( ) ) : move.goalPos;
-		const bool			  navigating = spawnArgs.GetInt( "aggression", "3" ) > 1 && MoveToEnemy( );
-		const jk2::jediHunt_t hunt		 = jk2::JediHuntResult( navigating, move.fl.done, blocked );
+		const bool			  interested = spawnArgs.GetInt( "aggression", "3" ) > 1;
+		const bool			  navigating = interested && chaseAllowed && MoveToEnemy( );
+		const jk2::jediHunt_t hunt =
+			jk2::JediHuntResult( navigating, move.fl.done, blocked, interested && !chaseAllowed );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_HUNT t=%d actor=%s result=%d command=%d status=%d seen=%d recent=%d "
 							  "fromArea=%d goalArea=%d\n",
@@ -5524,12 +5529,12 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 							  int( seen ), int( recent ), PointReachableAreaNum( GetPhysics( )->GetOrigin( ) ),
 							  PointReachableAreaNum( other->GetOrigin( ) ) );
 		}
-		if ( hunt == jk2::jediHunt_t::FOLLOW_ROUTE ) {
+		if ( hunt == jk2::jediHunt_t::FOLLOW_ROUTE || hunt == jk2::jediHunt_t::HOLD_POSITION ) {
 			PursuitSpeech( opponent, static_cast<int>( EnemyDistance( opponent ) ), true );
 			return jk2::jediAttack_t::HOLD;
 		}
 		if ( hunt == jk2::jediHunt_t::TRY_BLOCKED_DEST ) {
-			const bool jumped = TryJumpChase( blockedDest, NULL );
+			const bool jumped = TryJumpChase( blockedDest, NULL, false, chaseAllowed );
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "DUEL_BLOCKED_DEST t=%d actor=%s seen=%d goal=%s jumped=%d opponent=%s\n",
 								  gameLocal.time, GetName( ), int( seen ), blockedDest.ToString( 2 ), int( jumped ),
@@ -6075,6 +6080,7 @@ void jkxJedi::Think( ) {
 		}
 		// Jedi_Attack clears forwardmove, rightmove, positive upmove and forceJumpCharge after Jedi_Combat.
 		if ( ordinary && !aifl.scripted && spawnArgs.GetBool( "no_enemy_chase" ) ) {
+			spawnArgs.Delete( "chaseForwardUntil" );
 			const bool duelStep = move.moveCommand == MOVE_TO_POSITION &&
 								  spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( enemy );
 			if ( duelStep || move.moveCommand == MOVE_TO_ENEMY ) {

@@ -1097,6 +1097,7 @@ def report_attack_playback(trace):
         if (bound != "1" or not contact_binds.get((defender, tick, move), "").startswith("BOTH_K1_")
                 or not contact_binds.get((attacker, tick, recoil), "").startswith("BOTH_V1_")):
             raise RuntimeError(f"Knockaway at {tick} did not bind both retail poses for {defender} and {attacker}")
+        contact_guards.add((defender, tick, contact_binds[defender, tick, move]))
     if knockaways:
         print(f"Confirmed {len(knockaways)} knockaways with same-tick defender and attacker animation bindings")
     power_clips = {"force_saber_throw_level": ("BOTH_SABERPULL",), "force_pull_level": ("BOTH_FORCEPULL",),
@@ -1457,7 +1458,7 @@ def report_attack_playback(trace):
                 print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, event {contacted}")
             else:
                 unclassified_cuts += 1
-                print(f"{actor} replaced an ordinary cut with {clip} {end_time - int(start)} ms early without a logged clash")
+                print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, no logged cause")
         recoil_deadline, recoil_move = recoil_end.pop(actor, (0, None))
         if int(start) < recoil_deadline:
             if not recoil_move or recoil_aerials.get((actor, start, clip)) != recoil_move:
@@ -1644,6 +1645,7 @@ def main():
                         help="repeat an unfinished OpenJK2 battle and preserve the completed JKX run")
     parser.add_argument("--openjo-trace-module", type=Path,
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
+    parser.add_argument("--held-hunt", action="store_true", help="hold Luke below the Pit bridge with chase and acrobatics disabled")
     parser.add_argument("--hold-reborn", action="store_true", help="verify a grounded Reborn cancels an ordinary evasion jump when chase is disabled")
     parser.add_argument("--hold-fire", action="store_true", help="verify Tavion can parry but cannot attack under SET_DONT_FIRE")
     parser.add_argument("--hold-throw", nargs="?", const=3, type=int, choices=(1, 2, 3),
@@ -1662,6 +1664,8 @@ def main():
         parser.error("--attack-voice requires a native near Luke–Reborn duel")
     if args.hold_fire and not (args.native_only and args.battle == "near" and args.opponent == "tavion"):
         parser.error("--hold-fire requires a native near Luke–Tavion duel")
+    if args.held_hunt and not (args.native_only and args.battle == "bridge" and args.opponent == "tavion"):
+        parser.error("--held-hunt requires the native Luke-Tavion bridge encounter")
     if args.hold_reborn and not (args.native_only and args.battle == "near" and args.opponent == "reborn"):
         parser.error("--hold-reborn requires a native near Luke–Reborn duel")
     if args.throw_alternate and (args.chase_voice or args.npc_pull is not None or args.npc_lightning or args.npc_grip
@@ -1818,6 +1822,8 @@ def main():
             stem += "_" + args.landing_voice
     if args.lost_walkway:
         stem += "_lost"
+    if args.held_hunt:
+        stem += "_held_hunt"
     if args.hold_reborn:
         stem += "_hold_reborn"
     if args.hold_fire:
@@ -1897,6 +1903,8 @@ def main():
                           "wait 2", "npc spawn luke luke", "setviewpos 806 -1370 4 90"])
         native.extend(["notarget", "noclip", "ui_showGun 0", "pm_thirdPerson 0", "setviewpos 806 -1370 4 0 90 0",
                        "ai_debugActions *", f'spawn luke name luke origin "{x} {y} -10" angle 0'])
+        if args.held_hunt:
+            native[-1] += " no_enemy_chase 1 no_acrobatics 1"
         if args.taunt_approach:
             native[-1] += " taunting 10000 saber_active 0"
         if args.held_disarm == "broken-guard":
@@ -2689,6 +2697,15 @@ void presentAlternateTarget() {
                     check_guided_release(launch + held, int(re.search(starts, launch, re.M)[1]), args.sustain_throw)
             if args.hold_fire:
                 report_held_fire(native_trace)
+            if args.held_hunt:
+                holds = re.findall(r"^DUEL_HUNT t=(\d+) actor=luke result=3 ", native_trace, re.M)
+                if not holds:
+                    raise RuntimeError("Luke never faced the blocked approach under the hold order")
+                for tick in holds:
+                    if (f"DUEL_DECIDE t={tick} actor=luke request=0 " not in native_trace or
+                            f"DUEL_FOOTWORK t={tick} actor=luke " in native_trace):
+                        raise RuntimeError(f"Luke continued ordinary combat after the held hunt at {tick}")
+                print("Blocked hunt holds:", len(holds))
             if args.hold_reborn:
                 decisions = re.findall(r"^JEDI_CHASE_DISABLED t=(\d+) actor=reborn cancelledCharge=(\d+)$", native_trace, re.M)
                 if not decisions:
