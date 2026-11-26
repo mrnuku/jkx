@@ -2111,3 +2111,9 @@ The previous NPC implementation always took both channels. In the separate contr
 ### NPC weapon recovery after Force Push and Pull
 
 Outcast ForceThrow sets weaponTime independently of the gesture clip. Pull holds the weapon for 200 ms and Push for 650 ms. Active Force Speed scales that interval. In staged Pit walkway trial 1 Tavion pulled at 40080 ms. Her torso clip would end at 40630. The weapon deadline was 40280, recovery ended at 40288 (the first simulation tick after the deadline), and BOTH_S5_S1__R began at 40304. The pose samples before and at recovery still showed BOTH_FORCEPULL. The fight continued until Tavion died. The native policy fixture also checks unscaled Push and Pull and fractional, truncated Force Speed durations. The scaled cases have fixture coverage only.
+
+### Friendly-fire counting outside combat
+
+For a surviving allied Jedi, G_FriendlyFireReaction counts a direct player hit when neither has an enemy and the debounce is strictly past. NPC_Think decays one hit when its independent fade timer expires. Both timers initially start at zero, so the first counted hit can fade on the next think. The next fade is due 3000 ms later.
+
+In staged Pit the E-11 splash left Luke at 250 health and zero hits. Direct shots counted at 2736, 3440 and 4144 ms. The first hit faded immediately. The burst left Luke at 150 health and two counted hits, falling to one while resting with the same health. He stayed allied. This run covers surviving damage, debounce and decay. Warnings, threshold reactions and godmode damage handling require separate coverage.
