@@ -1477,12 +1477,13 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 	const bool attack				= held >= jkx::LS_A_BACKSTAB && held <= jkx::LS_A_LUNGE && saberMoves.Committed( );
 	const int  advanceUntil			= spawnArgs.GetInt( "chaseForwardUntil" );
 	const bool chase = advanceUntil > 0 && gameLocal.time <= advanceUntil && GetEnemy( ) && GetEnemy( )->health > 0;
-	if ( ( !attack && !chase ) || aifl.scripted || health <= 0 || !physicsObj.OnGround( ) ||
+	const bool painHold = gameLocal.time <= spawnArgs.GetInt( "painMoveUntil", "-1" ) && !leader && GetEnemy( );
+	if ( ( !attack && !chase && !painHold ) || aifl.scripted || health <= 0 || !physicsObj.OnGround( ) ||
 		 GetPhysics( ) != &physicsObj ) {
 		return false;
 	}
 	const int	  remaining = saberMoves.EndTime( ) - gameLocal.time;
-	const bool	  advancing = !attack || jk2::JediAllowsLocomotion( held, remaining );
+	const bool	  advancing = attack ? jk2::JediAllowsLocomotion( held, remaining ) : !painHold;
 	const idVec3 &gravity	= physicsObj.GetGravityNormal( );
 	idVec3		  velocity	= physicsObj.GetLinearVelocity( );
 	velocity -= gravity * ( velocity * gravity );
@@ -1505,11 +1506,16 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 		forward.Normalize( );
 		velocity += forward * idMath::ClampFloat( 0.0f, 12.0f * dt * desired, desired - velocity * forward );
 	}
+	if ( DebugActions( ) && painHold && !attack ) {
+		gameLocal.Printf( "JEDI_PAIN_COAST t=%d actor=%s cmd=%d origin=%s input=%s speed=%.3f coast=%.3f dt=%.4f\n",
+						  gameLocal.time, GetName( ), int( move.moveCommand ), physicsObj.GetOrigin( ).ToString( 3 ),
+						  delta.ToString( 3 ), speed, velocity.Length( ), dt );
+	}
 	delta = gravity * ( delta * gravity ) + velocity * dt;
-	if ( DebugActions( ) && chase ) {
+	if ( DebugActions( ) && chase && !painHold ) {
 		gameLocal.Printf( "DUEL_CHASE_STEP t=%d actor=%s until=%d origin=%s speed=%.2f\n", gameLocal.time, GetName( ),
 						  advanceUntil, physicsObj.GetOrigin( ).ToString( 2 ), velocity.Length( ) );
-	} else if ( DebugActions( ) ) {
+	} else if ( DebugActions( ) && attack ) {
 		gameLocal.Printf( "DUEL_SPECIAL_STEP t=%d actor=%s move=%d remaining=%d forward=%d speed=%.2f origin=%s\n",
 						  gameLocal.time, GetName( ), int( held ), remaining, advancing ? 127 : 0, velocity.Length( ),
 						  physicsObj.GetOrigin( ).ToString( 2 ) );
@@ -6057,7 +6063,12 @@ void jkxJedi::Think( ) {
 		spawnArgs.SetInt( "nextDuelThink", deadline + interval );
 		jumpCommand_t command = { vec3_zero, 0, 0, 0 };
 		combatJump			  = &command;
+		spawnArgs.Delete( "painMoveUntil" );
 		if ( hurt ) {
+			// NPC_Think starts a new usercmd here. The hilt or enemy route survives, but supplies no movement.
+			spawnArgs.SetInt( "painMoveUntil", deadline + interval + gameLocal.msec );
+			spawnArgs.SetInt( "duel_forwardmove", 0 );
+			spawnArgs.SetInt( "duel_rightmove", 0 );
 			const bool face = JediRandomInt( 2 ) != 0;
 			if ( face ) {
 				FaceDuelOpponent( *enemy );
