@@ -1460,6 +1460,7 @@ def main():
     parser.add_argument("--npc-pull", type=int, choices=(0, 3),
                         help="check the duck and attack requests after a ranged Pull attempt at this rank")
     parser.add_argument("--require-grip-voice", action="store_true", help="verify the numbered Desann Grip taunt against its retail sample duration")
+    parser.add_argument("--require-pull-resist", action="store_true", help="observe a grounded Luke resisting Desann's Pull")
     parser.add_argument("--require-choke-voice", action="store_true", help="check Luke's numbered pain sound while Desann holds him")
     parser.add_argument("--require-deflect-voice", action="store_true", help="check Tavion's Grip repulsion voice with combat chatter suppressed")
     parser.add_argument("--npc-grip", type=int, choices=(1, 2, 3),
@@ -1675,6 +1676,8 @@ def main():
         label += f"_grip{args.npc_grip}"
     if args.npc_pull is not None:
         label += f"_pull{args.npc_pull}"
+    if args.require_pull_resist and args.npc_pull != 3:
+        parser.error("--require-pull-resist needs --npc-pull 3")
     reference = ["wait 100", "cg_thirdPerson 1"]
     native = ["devmap jk2/pit", "waitMsec 1600", "pm_thirdPerson 1"]
     if args.spectator:
@@ -1782,6 +1785,8 @@ def main():
                 native[-1] += (f" no_enemy_chase 1 force_pull_level {args.npc_pull}"
                                " force_lightning_level 0 force_grip_level 0 force_saber_throw_level 0")
                 native.append('script "$luke.becomePassive(1);"')
+                if args.require_pull_resist:
+                    native.append("testMission call facePullCaster")
             if args.wrist_wall:
                 native.extend(['spawn func_static name wrist_panel solid 1 origin "400 -750 -100" mins "-7 -7 -7" maxs "7 7 7"',
                                'testMission call obstructReturn'])
@@ -1898,6 +1903,21 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.require_pull_resist:
+        functions.append("""
+void facePullCaster() {
+    sys.wait(0.5);
+    vector origin = $luke.getOrigin();
+    while ($luke.getHealth() > 0 && $desann.getHealth() > 0) {
+        if (sys.vecLength($luke.getOrigin() - origin) > 48) {
+            $luke.setOrigin(origin);
+            $luke.setLinearVelocity('0 0 0');
+        }
+        $luke.setAngles('0 82 0');
+        sys.wait(0.25);
+    }
+}
+""")
     if args.hold_throw:
         functions.append("""
 void toggleThrow() {
@@ -2077,6 +2097,8 @@ void presentAlternateTarget() {
                        re.compile(r"^JKX_DUELIST reborn BOTH_A"))
     if args.npc_pull is not None:
         observation = re.compile(rf"^JEDI_PULL_INPUT .*actor=desann .*started={int(bool(args.npc_pull))}$")
+        if args.require_pull_resist:
+            observation = re.compile(r"^JEDI_THROW_RESIST .*actor=luke caster=desann pull=1 ")
     if args.npc_grip:
         if args.npc_grip == 1:
             observation = (re.compile(r"^DUEL_GRIP_REPEL .*actor=luke caster=desann rank=1"),
@@ -2477,6 +2499,12 @@ void presentAlternateTarget() {
                             rf"^DUEL_DECIDE t={tick} actor=desann request=[1-9]\d* ", native_trace, re.M):
                         raise RuntimeError(f"Desann lost the ranged Pull attack request at {tick} ms")
                 print(f"Desann Pull inputs (tick, reach, duck deadline, attack, started): {pulls}")
+                if args.require_pull_resist:
+                    resist = re.search(r"^JEDI_THROW_RESIST t=(\d+) actor=luke caster=desann pull=1 both=0 running=1 until=(\d+)", native_trace, re.M)
+                    if not resist or int(resist[2]) - int(resist[1]) != 600:
+                        raise RuntimeError("Luke did not accept Pull with the running resistance penalty")
+                    if not re.search(rf"^SABER_POSE t=(?:{resist[1]}|{int(resist[1])+16}) actor=luke .*torso=BOTH_RESISTPUSH .*start={resist[1]} .*legs=(?!BOTH_RESISTPUSH)\w+", native_trace, re.M):
+                        raise RuntimeError("Luke's torso-only resistance did not reach the sampled pose")
             if args.npc_grip:
                 if args.require_choke_voice:
                     played = re.findall(r"^JEDI_CHOKE_PAIN t=(\d+) actor=luke event=([123]) sound=([1-9]\d*) until=(\d+)$",
