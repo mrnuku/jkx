@@ -922,6 +922,19 @@ bool jkxSaberMoveController::IsPaired( idEntity *entity ) {
 	return controller != NULL && controller->Paired( );
 }
 
+// ForceThrow releases the caster's half before checking available Force energy.
+bool jkxSaberMoveController::AllowForceThrow( idActor &actor, bool pull, int rank ) {
+	jkxSaberMoveController *side = HeldController( &actor );
+	if ( !side || !side->Paired( ) ) {
+		return true;
+	}
+	if ( pull || rank < 3 ) {
+		return false;
+	}
+	side->FinishPair( actor, LOCK_STALEMATE, false, false );
+	return true;
+}
+
 void jkxSaberMoveController::ShowFrame( idActor &actor ) {
 	idAnimator		  &anim	 = *actor.GetAnimator( );
 	const int		   clip	 = anim.GetAnim( LockClip( lockPose ) );
@@ -1090,6 +1103,13 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 	const bool				linked = peer && peer->Paired( ) && peer->partner.GetEntity( ) == &actor;
 	if ( interrupted || actor.health <= 0 || !linked || other->health <= 0 || other->IsHidden( ) ||
 		 !other->spawnArgs.GetBool( "saber_active", "1" ) ) {
+		if ( d_saberBattleLog.GetBool( ) ) {
+			gameLocal.Printf( "SABER_LOCK_INTERRUPTED t=%d actor=%s requested=%d health=%d linked=%d peerHealth=%d "
+							  "peerHidden=%d peerActive=%d\n",
+							  gameLocal.time, actor.GetName( ), int( interrupted ), actor.health, int( linked ),
+							  other ? other->health : 0, int( other && other->IsHidden( ) ),
+							  int( other && other->spawnArgs.GetBool( "saber_active", "1" ) ) );
+		}
 		if ( linked ) {
 			peer->FinishPair( *other, LOCK_STALEMATE, false, false );
 		}
