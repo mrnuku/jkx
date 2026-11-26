@@ -620,6 +620,17 @@ def report_jedi_decisions(trace, opponent="tavion"):
         speed = int(step[4])
         if speed not in (100, 175, 250) or vz > 295.01 or abs(math.hypot(vx, vy) - math.hypot(speed, 128)) > 0.03:
             raise RuntimeError(f"Incorrect wall-follow velocity: {step[0]}")
+    accepted_chases = set()
+    for decision in re.finditer(r"^DUEL_(SHORT_CHASE|HUNT) t=(\d+) actor=(\w+) (.*)$", trace, re.M):
+        rule, stamp, actor, fields = decision.groups()
+        if rule == "HUNT":
+            if (stamp, actor) in accepted_chases:
+                raise RuntimeError(f"{actor} replaced an accepted short chase with navigation at {stamp}")
+            continue
+        command = re.fullmatch(r"launched=[01] forward=127 retry=(\d+)", fields)
+        if not command or not 2000 <= int(command[1]) - int(stamp) <= 5000:
+            raise RuntimeError(f"Invalid short chase command: {decision[0]}")
+        accepted_chases.add((stamp, actor))
     for kind in ("pursuit", "evasion"):
         decisions = re.findall(rf"DUEL_JUMP t=\d+ actor=\S+ request={kind} charge=\d+ safe=([01])", trace)
         print(f"{kind.capitalize()} jump clearance: {decisions.count('1')} accepted, {decisions.count('0')} rejected")

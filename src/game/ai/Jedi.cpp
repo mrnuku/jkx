@@ -4875,10 +4875,19 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 		const float	  speed =
 			run && run->Length( ) > 0 ? run->TotalMovementDelta( ).Length( ) * 1000.0f / run->Length( ) : 0.0f;
 		const idVec3 current = physics->GetLinearVelocity( );
-		if ( !JumpWithClearance( 225, toward * speed - idVec3( current.x, current.y, 0 ), true, true, goalEntity ) ) {
-			return false;
-		}
+		// Jedi_TryJump accepts forward/up before movement checks whether up can execute.
+		const int retry = gameLocal.time + 2000 + JediRandomInt( 3001 );
+		spawnArgs.SetInt( "jumpChaseDebounce", retry );
 		ApplyChaseCommand( );
+		const bool launched =
+			JumpWithClearance( 225, toward * speed - idVec3( current.x, current.y, 0 ), true, false, goalEntity );
+		if ( !launched ) {
+			spawnArgs.SetInt( "chaseForwardUntil", spawnArgs.GetInt( "nextDuelThink" ) );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_SHORT_CHASE t=%d actor=%s launched=%d forward=%d retry=%d\n", gameLocal.time,
+							  GetName( ), int( launched ), spawnArgs.GetInt( "duel_forwardmove" ), retry );
+		}
 		return true;
 	}
 	// A short chase issues forward/up input. A long chase takes both animation
