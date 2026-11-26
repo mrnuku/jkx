@@ -2634,3 +2634,27 @@ Zero gravity is a separate movement rule. In retail PM_CheckJump, nonpositive gr
 PM_SaberLockBreak applies a full HOLD to the release clip. PM_SetAnimFinal includes the final source frame in the timer. The native animator's end time for the single-frame BOTH_D1_TL___ was its start time. The shared controller now computes the hold from frame count and the rounded frame interval and uses the same duration when restoring the release pose.
 
 In the staged medium Pit lock Luke killed Reborn at 2576 ms and acquired a second Reborn on that tick. The release pose ended at 2610 ms (previously 2576). Five decisions from 2624 through 3024 ms reported a busy weapon against the new opponent. The extra 500 ms expired at 3110 ms. Luke began his next windup at 3136 ms and its cut at 3872 ms. Reloading mid-lock reproduced the finisher and recovery check. Reproduce with `saber_lock_restore.py --lock-only reborn --expect-finisher hand --next-enemy --rng-offset 12` and the retail Q4 path.
+
+### Who can be present during the Doom Shields gravity change
+
+The retail `doom_shields` entity lump links Galak's `NPC_target` to `damage_level`. The matching script runner calls `doom_shields/damage_level`, whose compiled script uses `gravity`. Entity 108 is the global zero-gravity receiver. Entity 1659 restores 800 through `gravity2`. The script references `spawn_squad18` and `spawn_squad19`. Their four NPC receivers (130, 1049, 1050 and 1051) are Mark I droids. The two Reborn (154 and 999) and the Shadowtrooper (164) are activated separately by the ordinary `trigger_once` brushes `*54` and `*56`. None of the three has an authored death target that directly gates the gravity change. This establishes that the switch does not spawn a Jedi. Whether a previously activated Jedi survives into the zero-gravity encounter still needs a gameplay observation.
+
+
+### Pit qualification after the lock recovery and pursuit changes
+
+All six ordinary medium Luke and Tavion fights ran to death on gameplay revision `7c761f2fe`. The built and staged JKX game DLLs had SHA-256 `ddc17cea0a55f46f9ad4d8f38070a75a471c07d8d6f5f5f0d3aa9779aafdf78e`. Run `pit_saber_exchange.py --native-only --battle PLACE --trial N --q4 PATH` for each row. The timings below begin at a sampled grounded separation and end on the next damaging saber hit.
+
+| Placement | Trial | Defeated | Cuts reaching deadline | Early replacements with a cause | Time to next hit after separation |
+|---|---:|---|---:|---:|---|
+| Bridge | 1 | Tavion | 22 | 2 | 3.776 s |
+| Bridge | 2 | Luke | 64 | 2 | 3.344 s |
+| Bridge | 3 | Luke | 51 | 3 | 7.104 s |
+| Walkway | 1 | Luke | 38 | 3 | 8.080 s |
+| Walkway | 2 | Tavion | 89 | 7 | No qualifying separation observed |
+| Walkway | 3 | Tavion | 74 | 6 | No qualifying separation observed |
+
+On the bridge Luke began 80 units below Tavion at 624 ms in every trial. Walkway trial one also passed the stricter two-way trade check: both actors dealt damage before Tavion dropped 90.9 units below Luke. She hit him again at 27568 ms. All 361 ordinary cuts with an observed successor had a classified outcome. This measures the two reported stalls and early animation replacements in these fights.
+
+The controlled near-placement fights used the native opponent hull for floor and overhead clearance. Both Reborn and Desann started at (860, -1092, -31.5) on an upward normal. Reborn took off twice with BOTH_JUMP1 and died in combat. Desann jumped and defeated Luke. The playback verifier found one classified early replacement in each fight.
+
+The two authored-start player exchanges failed the reciprocal-damage gate on this revision. With aimed movement the player had 39 attacking sweep passes, five testing posed geometry, with no body or blade contacts. Tavion hit for 95 at 10016 ms. With strong style and on-foot lateral cuts the player had 53 attacking passes, including 12 with an obstructed hilt and three testing posed geometry. Again no pass found body or blade contact; Tavion hit for 37 and 95. These checks do not distinguish an accurate miss from a pose or sweep error. Compare the endpoints with the posed target at those candidate passes before changing AI or damage.
