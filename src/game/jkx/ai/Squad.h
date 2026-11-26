@@ -11,7 +11,8 @@ enum class squadState_t {
 	COVER,
 	TRANSITION,
 	POINT,
-	SCOUT
+	SCOUT,
+	COUNT
 };
 
 struct squad_t {
@@ -26,6 +27,7 @@ struct squad_t {
 	int					  morale;
 	int					  moraleAdjust;
 	int					  moraleDebounce;
+	int					  stateCounts[ static_cast<int>( squadState_t::COUNT ) ];
 	idVec3				  lastPosition;
 	idStaticList<int, 31> members;
 };

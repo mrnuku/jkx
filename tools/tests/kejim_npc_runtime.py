@@ -110,7 +110,7 @@ def main() -> None:
             commands = commands[:commands.index("waitMsec 8000")] + [
                 "waitMsec 1200", "echo SQUAD_SAVE", "testMission q3_stormtrooper_349",
                 "saveGame SquadManeuver", "waitMsec 350", "echo SQUAD_LOAD", "loadGame SquadManeuver",
-                "testMission q3_stormtrooper_349", "waitMsec 2400", "echo SQUAD_RESUMED",
+                "testMission q3_stormtrooper_349", "waitMsec 8000", "echo SQUAD_RESUMED",
             ]
         if args.reservation:
             label = "kejim-shuttle-reservation"
