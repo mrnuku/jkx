@@ -202,6 +202,8 @@ private:
 	float UpdateBladeTravel( );
 	void UpdateBlade( );
 	bool ReadBlade( idVec3 &base, trace_t &trace, float length = jkx::SABER_BLADE_LENGTH );
+	bool ReadBladeSocket( idVec3 &base, idMat3 &axis );
+	bool heldSaberInWater = false;
 
 
 	jkxSaberPresentation		  presentation;
