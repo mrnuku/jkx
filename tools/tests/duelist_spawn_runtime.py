@@ -1524,7 +1524,7 @@ void killShadow() {
         if not jump or not re.search(
                 rf"^DUEL_TAKEOFF_POSE t={jump[1]} actor=patroller .* sampled={jump[1]}$", pursuit, re.M):
             raise RuntimeError("Missing pursuit takeoff toward the static object behind the barrier")
-        command = re.search(r"^OBJECT_CHASE_INPUT duck=(\d*) forward=(-?\d+)$", pursuit, re.M)
+        command = re.search(r"^OBJECT_CHASE_INPUT duck=(-?\d+|) forward=(-?\d+)$", pursuit, re.M)
         if not command or int(command[1] or 0) > int(jump[1]) or command[2] != "127":
             raise RuntimeError(f"Chase takeoff left stale duck or forward input: {command}")
         states = re.findall(r"^DUEL_STATE t=(\d+) actor=patroller target=object_target .*?grounded=(\d) "

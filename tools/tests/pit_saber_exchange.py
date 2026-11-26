@@ -621,6 +621,23 @@ def report_jedi_decisions(trace, opponent="tavion"):
         if speed not in (100, 175, 250) or vz > 295.01 or abs(math.hypot(vx, vy) - math.hypot(speed, 128)) > 0.03:
             raise RuntimeError(f"Incorrect wall-follow velocity: {step[0]}")
     accepted_chases = set()
+    arc_speeds = (300, 200, 400, 500, 600, 700, 800)
+    arc_attempts = {}
+    short_landings = set()
+    for arc in re.finditer(r"^JEDI_CHASE_ARC t=(\d+) actor=(\w+) speed=(\d+) clear=([01]) reason=(\w+) "
+                           r"hit=\S+ normalZ=([-\d.]+) dist=([\d.]+)", trace, re.M):
+        tick, actor, speed, clear, reason, normal_z, distance = arc.groups()
+        key = (tick, actor)
+        index = 0 if int(speed) == arc_speeds[0] else arc_attempts.get(key, 0)
+        if index >= len(arc_speeds) or int(speed) != arc_speeds[index] or (clear == "1" and reason == "startsolid"):
+            raise RuntimeError(f"Invalid Jedi chase arc attempt: {arc[0]}")
+        if reason == "short_landing" and (clear != "1" or index != 6 or float(normal_z) < 0.7 or float(distance) < 64):
+            raise RuntimeError(f"Invalid final-arc landing: {arc[0]}")
+        if reason == "short_landing":
+            short_landings.add(key)
+        arc_attempts[key] = index + 1
+        if clear == "1":
+            del arc_attempts[key]
     for decision in re.finditer(r"^DUEL_(SHORT_CHASE|HUNT) t=(\d+) actor=(\w+) (.*)$", trace, re.M):
         rule, stamp, actor, fields = decision.groups()
         if rule == "HUNT":
@@ -632,11 +649,14 @@ def report_jedi_decisions(trace, opponent="tavion"):
             raise RuntimeError(f"Invalid short chase command: {decision[0]}")
         accepted_chases.add((stamp, actor))
     for kind in ("pursuit", "evasion"):
-        decisions = re.findall(rf"DUEL_JUMP t=\d+ actor=\S+ request={kind} charge=\d+ safe=([01])", trace)
+        decisions = re.findall(rf"DUEL_JUMP t=\d+ actor=\S+ request={kind} charge=-?\d+ safe=([01])", trace)
         print(f"{kind.capitalize()} jump clearance: {decisions.count('1')} accepted, {decisions.count('0')} rejected")
         reasons = Counter(re.findall(rf"DUEL_JUMP t=\d+ actor=\S+ request={kind} charge=\d+ safe=0 reason=(\S+)", trace))
         for reason, count in sorted(reasons.items()):
             print(f"  {reason}: {count}")
+    for tick, actor in re.findall(r"^DUEL_JUMP t=(\d+) actor=(\w+) request=pursuit charge=-?\d+ safe=1 reason=short_landing$", trace, re.M):
+        if (tick, actor) not in short_landings:
+            raise RuntimeError(f"{actor} launched without a supported final arc at {tick}")
     if "DUEL_FINISHED_limit" in trace:
         hits = re.findall(r"^(?:JKX_DUELIST_HIT [^\r\n]+|DUEL_GRIP_TICK [^\r\n]* damage=[1-9]\d* [^\r\n]+)", trace, re.M)
         print(f"Last damaging exchange: {hits[-1] if hits else 'none'}")
