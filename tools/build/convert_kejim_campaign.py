@@ -28,6 +28,9 @@ COMPILED_SUFFIXES = {"base": (".proc", ".cm", ".aas32"),
                      "post": (".proc", ".cm", ".aas32", ".aas_probe")}
 MAX_BSP = 32 * 1024 * 1024
 CHAIR = "models/map_objects/imp_mine/turret_chair"
+PAS = "models/items/psgun"
+# pas_think plays frames [0, 11) at 0.8 of Ghoul2's 20 Hz and holds the last.
+PAS_CLIPS = {"packed": (0, 1, 1), "deploy": (0, 11, 16), "idle": (10, 1, 1)}
 PHASES = {
     "foundation": (
         ("jk2-e11-effects", "def/e11_effects.def"),
@@ -202,6 +205,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "phases": PHASES,
         "noRetailArgument": sorted(NO_RETAIL_ARGUMENT),
         "additionalOutputs": ADDITIONAL_OUTPUTS,
+        "portableSentryClips": PAS_CLIPS,
     }
 
 
@@ -454,8 +458,22 @@ def export_jan_movement(run, game: Path, retail: Path) -> None:
         require_file(models / f"jan_{alias}.md5anim")
 
 
+def export_portable_sentry(run, game: Path, retail: Path) -> None:
+    sources = [str(retail), PAS + ".glm", PAS + ".gla"]
+    commands = ["+jkxQ3Convert", "skeletal-skin", *sources, "-", "psgun"]
+    for name, clip in PAS_CLIPS.items():
+        commands.extend(["+jkxQ3Convert", "skeletal-anim", *sources, "psgun_" + name, *map(str, clip)])
+    commands.extend(["+jkxQ3Convert", "sound", str(retail), "sound/player/use_sentry.mp3", "use_sentry"])
+    run("portable-sentry", commands)
+    require_file(game / "models/jk2/psgun.md5mesh")
+    for name in PAS_CLIPS:
+        require_file(game / f"models/jk2/psgun_{name}.md5anim")
+    require_file(game / "sound/jk2/use_sentry.wav")
+
+
 def export_assets(run, game: Path, retail: Path) -> None:
     export_jan_movement(run, game, retail)
+    export_portable_sentry(run, game, retail)
     for phase, commands in PHASES.items():
         arguments = []
         for name, _ in commands:
