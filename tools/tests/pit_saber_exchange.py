@@ -153,6 +153,26 @@ def battle_clock(enabled, cfg, logfile, commands, death, limit, observation=None
         clock.unlink(missing_ok=True)
 
 
+def check_player_style_contact(trace, style, strikes):
+    """Join damage to an active sweep and the torso pose actually played on that tick."""
+    poses = {int(t): (int(move), clip) for t, move, clip in re.findall(
+        r"^SABER_POSE t=(\d+) actor=player1 move=(\d+) torso=(\w+) ", trace, re.M)}
+    cuts = {t: (move, clip) for t, (move, clip) in poses.items()
+            if re.fullmatch(r"BOTH_A[1-5]_[A-Z_]+", clip)}
+    if not cuts or any(not clip.startswith(f"BOTH_A{style}_") for _, clip in cuts.values()):
+        raise RuntimeError(f"Expected player style {style}, observed basic cuts {sorted({clip for _, clip in cuts.values()})}")
+    passes = {(int(row[0]), int(row[1])) for row in strikes if int(row[7])}
+    contacts = []
+    for t, damage, move in re.findall(
+            r"^JKX_DUELIST_HIT player1 tavion -?\d+ t=(\d+) damage=(\d+) .*? move=(\d+)$", trace, re.M):
+        tick = int(t)
+        if (tick, int(move)) in passes and tick in cuts and cuts[tick][0] == int(move):
+            contacts.append((tick, cuts[tick][1], int(damage)))
+    if not contacts:
+        raise RuntimeError(f"No damaging style-{style} basic cut confirmed by pose and active sweep")
+    print(f"Style {style} basic cut contacts: {contacts}")
+
+
 def report_battle_timeout(trace, opponent):
     actors = ("luke", opponent)
     snapshots = {}
@@ -2223,6 +2243,8 @@ void presentAlternateTarget() {
         if {(attacker, victim) for attacker, victim, _, _ in hits} != {("player1", "tavion"), ("tavion", "player1")}:
             raise RuntimeError(f"Missing reciprocal damage in the player-Tavion exchange: {hits}")
         print("Damaging player-Tavion contacts:", hits)
+        if args.style:
+            check_player_style_contact(trace, args.style, strikes)
     if reload_hilt:
         check_dropped_hilt_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
