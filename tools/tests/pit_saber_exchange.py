@@ -2561,6 +2561,18 @@ void presentAlternateTarget() {
         strikes = [s for s in sweeps if float(s[3]) >= 1]
         if not strikes:
             raise RuntimeError("No player damage-trace pass during a committed attack")
+        rays = re.findall(r"^SABER_PLAYER_RAY t=(\d+) target=(\S+) localStart=\([^)]+\) localEnd=\([^)]+\) "
+                          r"bounds=(\d) front=(\d) back=(\d) spans=(-?\d+)$", trace, re.M)
+        if len(rays) != sum(int(s[6]) for s in strikes):
+            raise RuntimeError("Missing posed-ray diagnostics for a player attack candidate")
+        tavion_rays = [r for r in rays if r[1] == "tavion"]
+        print(f"Attacking rays tested against Tavion: {len(tavion_rays)}, crossing render bounds "
+              f"{sum(r[2] == '1' for r in tavion_rays)}, hitting a posed triangle in either direction "
+              f"{sum('1' in r[3:5] for r in tavion_rays)}, with body intervals "
+              f"{sum(int(r[5]) > 0 for r in tavion_rays)}")
+        for tick, target, _, front, back, spans in rays:
+            if int(spans) < 0 or ("1" in (front, back) and int(spans) == 0):
+                print(f"Inspect candidate at {tick} ms against {target}: front={front}, back={back}, spans={spans}")
         print(f"Player attack passes: {len(strikes)}, obstructed hilt {sum(int(s[4]) for s in strikes)}, "
               f"posed actor tested {sum(int(s[6]) > 0 for s in strikes)}, "
               f"victim contact {sum(int(s[7]) > 0 for s in strikes)}, "
