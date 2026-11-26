@@ -400,10 +400,9 @@ def report_jedi_decisions(trace, opponent="tavion"):
     for timestamp, actor, request, interval, due, enemy in re.findall(
             r"^DUEL_DECIDE t=(\d+) actor=(\S+) request=(\d+) interval=(\d+) due=(\d+) enemy=(\d+)", trace, re.M):
         now = int(timestamp)
-        key = (actor, enemy)
-        if int(due) > now or (key in last_decision and now < last_decision[key]):
+        if int(due) > now or now < last_decision.get(actor, 0):
             raise RuntimeError(f"{actor} reran a duel decision before its behavior deadline at {now}")
-        last_decision[key] = int(due) + int(interval)
+        last_decision[actor] = int(due) + int(interval)
         decision_counts[("hold", "cut", "counter", "press_lock")[int(request)]] += 1
     if decision_counts:
         print("Duel decisions: " + ", ".join(f"{key} {value}" for key, value in sorted(decision_counts.items())))
@@ -2760,6 +2759,12 @@ void presentAlternateTarget() {
                     goals = set(re.findall(r"^JEDI_HILT_GOAL t=(\d+) actor=desann ", grounded, re.M))
                     decisions = set(re.findall(r"^DUEL_DECIDE t=(\d+) actor=desann ", grounded, re.M))
                     in_pain = {t for t in decisions if any(start <= int(t) < end for start, end in pain)}
+                    pain_decisions = set(re.findall(r"^JEDI_PAIN_DECISION t=(\d+) actor=desann ", grounded, re.M))
+                    if pain_decisions != in_pain:
+                        raise RuntimeError(f"Pain decision ticks {pain_decisions} differ from pose deadlines {in_pain}")
+                    for t in re.findall(r"^DUEL_(?:FOOTWORK|HUNT|FORCE) t=(\d+) actor=desann ", grounded, re.M):
+                        if t in pain_decisions:
+                            raise RuntimeError(f"Desann ran ordinary combat during pain at {t}")
                     if not goals or decisions - in_pain != goals:
                         raise RuntimeError(f"Wrong hilt pursuit decisions: missing={decisions-in_pain-goals}, extra={goals-(decisions-in_pain)}")
                     for t in re.findall(r"^DUEL_(?:RECHECK|FOOTWORK|HUNT) t=(\d+) actor=desann ", grounded, re.M):
