@@ -1821,10 +1821,13 @@ jkx::saberMoveName_t jkxJedi::AttackForEnemyPosition( bool positional ) {
 	}
 	const bool tavion = idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0;
 	const bool desann = idStr::Icmp( GetEntityDefName( ), "desann" ) == 0;
-	idVec3	   delta  = target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
-	if ( positional && target->IsType( idActor::Type ) ) {
-		delta = static_cast<const idActor *>( target )->GetEyePosition( ) - GetPhysics( )->GetOrigin( );
+	const idVec3 origin		 = OutcastActorOrigin( *this );
+	idVec3		 targetPoint = target->GetPhysics( )->GetOrigin( );
+	if ( target->IsType( idActor::Type ) ) {
+		const idActor &actor = *static_cast<const idActor *>( target );
+		targetPoint			 = positional ? actor.GetEyePosition( ) : OutcastActorOrigin( actor );
 	}
+	idVec3		delta			= targetPoint - origin;
 	const float distanceSquared = delta.LengthSqr( );
 	if ( positional ) {
 		delta.Normalize( );
@@ -1833,13 +1836,18 @@ jkx::saberMoveName_t jkxJedi::AttackForEnemyPosition( bool positional ) {
 	const idVec3 &ahead	 = axes[ 0 ];
 	const float	  facing = delta * ahead;
 	if ( positional ? facing > 0.0f : facing >= 0.0f ) {
-		const int range =
-			jk2::JediRearTraceRange( JediRandomInt, attackStyle, Rank( ), tavion, desann, distanceSquared, positional );
+		const int range = jk2::JediRearTraceRange( JediRandomInt, attackStyle, Rank( ), tavion, desann, distanceSquared,
+												   positional, target->health <= 0 );
 		if ( range ) {
-			const idVec3 origin = OutcastActorOrigin( *this );
 			trace_t trace;
 			gameLocal.TracePoint( this, trace, origin, origin - ahead * range, CONTENTS_SOLID | CONTENTS_BODY, this );
 			const idEntity *hit = gameLocal.GetTraceEntity( trace );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf(
+					"DUEL_REAR_TRACE t=%d actor=%s origin=%s direction=%s range=%d fraction=%.3f hit=%s grounded=%d\n",
+					gameLocal.time, GetName( ), origin.ToString( 2 ), ( -ahead ).ToString( 2 ), range, trace.fraction,
+					hit ? hit->GetName( ) : "none", int( hit && hit->GetPhysics( )->HasGroundContacts( ) ) );
+			}
 			if ( trace.fraction < 1.0f && hit && hit->IsType( idActor::Type ) && hit->health > 0 &&
 				 ( ( team == TEAM_MARINE && static_cast<const idActor *>( hit )->team == TEAM_STROGG ) ||
 				   ( team == TEAM_STROGG && static_cast<const idActor *>( hit )->team == TEAM_MARINE ) ) &&
