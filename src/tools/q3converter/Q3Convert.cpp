@@ -11788,7 +11788,7 @@ static bool ExportJK2TaggedWeaponView( const char *base, jk2WeaponView_t profile
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
 								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface,
-								   const char *entityModeShader ) {
+								   const char *entityModeShader, bool reuseMaterials ) {
 	assetReference_t		 reference;
 	idList<unsigned char>	 skinBytes;
 	idList<ravenSkinEntry_t> skin;
@@ -11869,6 +11869,15 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 			continue;
 		}
 		const idStr				   materialStem = idStr( stem ) + "_skin_" + va( "%d", i );
+		if ( reuseMaterials ) {
+			if ( fileSystem->ReadFile( outputNamespace.Assets( "materials" ) + materialStem + ".mtr", NULL ) <= 0 ) {
+				common->Warning( "jkxQ3Convert: missing converted skin material %s", materialStem.c_str( ) );
+				return false;
+			}
+			native[ i ]	   = outputNamespace.Assets( "textures" ) + materialStem + "/material";
+			materials[ i ] = native[ i ].c_str( );
+			continue;
+		}
 		const libraryDefinition_t *definition	= library.Definition( definitionIndex );
 		const libraryFile_t		  *source		= definition != NULL ? library.File( definition->file ) : NULL;
 		const uint64_t			   extra = source == NULL ? library.MemoryBytes( )
@@ -12099,7 +12108,8 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 							float rootSpeed = 0.0f, bool actorFill = false, idList<idStr> *bundle = NULL,
 							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL,
 							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false,
-							idVec3 *weaponMuzzle = NULL, bool anatomicalHumanoid = false, bool libraryOnly = false ) {
+							idVec3 *weaponMuzzle = NULL, bool anatomicalHumanoid = false, bool libraryOnly = false,
+							bool refreshMesh = false ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "jkxQ3Convert: invalid skeletal output stem" );
 		return;
@@ -12216,7 +12226,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	const idStr output	= outputNamespace.Assets( "models" ) + stem +
 						  ( rigidModel ? ".lwo" : ( clip != NULL ? ".md5anim" : ".md5mesh" ) );
 	const idStr pending = output + ".pending";
-	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+	if ( ( !refreshMesh && fileSystem->ReadFile( output, NULL ) >= 0 ) || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: skeletal output already exists: %s", output.c_str( ) );
 		return;
 	}
@@ -12226,7 +12236,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	const uint64_t		 held = uint64_t( meshBytes.NumAllocated( ) ) + skeletonBytes.NumAllocated( );
 	const bool			 bound =
 		skinMember == NULL || BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials,
-													 owned, actorFill, hiddenSurface, entityModeShader );
+													 owned, actorFill, hiddenSurface, entityModeShader, refreshMesh );
 	bool	   written = false;
 	if ( bound ) {
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
@@ -12242,7 +12252,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 			written = written && file->Sync( );
 		}
 	}
-	if ( written && actorLibrary ) {
+	if ( written && actorLibrary && !refreshMesh ) {
 		written = ExportNpcAnimationLibrary( assets, mesh, skeleton, skeletonBytes, skeletonReference.name, stem,
 											 anatomicalHumanoid );
 	}
@@ -18747,7 +18757,7 @@ static bool ReadDuelistDefinition( assetSet_t &assets, const char *actor, idDict
 	return false;
 }
 
-static void ExportJK2Duelist( const char *base, const char *actor, bool definitionOnly ) {
+static void ExportJK2Duelist( const char *base, const char *actor, bool definitionOnly, bool meshOnly ) {
 	const bool luke	  = idStr::Icmp( actor, "luke" ) == 0;
 	const bool tavion = idStr::Icmp( actor, "tavion" ) == 0;
 	const bool desann = idStr::Icmp( actor, "desann" ) == 0;
@@ -18777,6 +18787,14 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 	}
 	idList<idStr> owned;
 	const idStr	  meshStem = idStr( "models/jk2/" ) + actor;
+	if ( meshOnly ) {
+		ExportSkeletal( base, model.c_str( ), skeleton, stem.c_str( ), NULL, NULL, skin.c_str( ), 0.0f, false, &owned,
+						NULL, NULL, NULL, 1, false, NULL, true, false, true );
+		if ( owned.Num( ) == 1 ) {
+			common->Printf( "jkxQ3Convert: refreshed %s mesh\n", actor );
+		}
+		return;
+	}
 	if ( definitionOnly ) {
 		if ( fileSystem->ReadFile( meshStem + ".md5mesh", NULL ) <= 0 ||
 			 fileSystem->ReadFile( meshStem + ".q3anims", NULL ) <= 0 ) {
@@ -20925,13 +20943,16 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2TaggedWeaponView( args.Argv( 2 ), JK2_VIEW_BATON );
 		return;
 	}
-	if ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && idStr::Icmp( args.Argv( 3 ), "--definition-only" ) == 0 ) ) {
+	if ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && ( idStr::Icmp( args.Argv( 3 ), "--definition-only" ) == 0 ||
+													   idStr::Icmp( args.Argv( 3 ), "--mesh-only" ) == 0 ) ) ) {
 		const char *actors[] = { "luke",		  "tavion",			 "desann",		 "reborn",
 								 "rebornacrobat", "rebornforceuser", "rebornfencer", "rebornboss",
 								 "shadowtrooper", "shadowtrooper2" };
 		for ( const char *actor : actors ) {
 			if ( idStr::Icmp( args.Argv( 1 ), va( "jk2-%s", actor ) ) == 0 ) {
-				ExportJK2Duelist( args.Argv( 2 ), actor, args.Argc( ) == 4 );
+				ExportJK2Duelist( args.Argv( 2 ), actor,
+								  args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 3 ), "--definition-only" ),
+								  args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 3 ), "--mesh-only" ) );
 				return;
 			}
 		}
@@ -21513,7 +21534,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-turret-effects <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-kyle-presentation <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-saber <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-<duelist> <retail base directory> [--definition-only]\n"
+		common->Printf( "jkxQ3Convert jk2-<duelist> <retail base directory> [--definition-only|--mesh-only]\n"
 						"  duelists: luke, tavion, desann, reborn, rebornacrobat, rebornforceuser, rebornfencer, "
 						"rebornboss, shadowtrooper, shadowtrooper2\n" );
 		common->Printf( "jkxQ3Convert jk2-saber-contacts <retail base directory>\n" );
