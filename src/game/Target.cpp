@@ -223,6 +223,13 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 		return;
 	}
 
+	if ( idPlayer::UsesJK2MovementBounds( ) ) {
+		const idPlayer *player = gameLocal.GetLocalPlayer( );
+		if ( player && !player->CanChangeCampaignMap( ) ) {
+			return;
+		}
+	}
+
 	if ( spawnArgs.GetBool( "campaign_boundary" ) ) {
 		if ( gameLocal.world == NULL || gameLocal.isMultiplayer ||
 			 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ||
