@@ -14,6 +14,8 @@ public:
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	void Think( ) override;
+	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef, float scale,
+				 int location ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
 	bool CheckPainActions( ) override;
 	bool HasProtectedPainPose( );
@@ -71,6 +73,9 @@ private:
 	};
 
 	jkxSaberMoveController saberMoves;
+	jk2::painSource_t	   painSource = jk2::painSource_t::ORDINARY;
+	bool ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, idEntity *attacker, int damage,
+							const idVec3 &direction, int location );
 	bool IsShadowtrooper( ) const;
 	void SetCloaked( bool active );
 	void CheckCloak( );

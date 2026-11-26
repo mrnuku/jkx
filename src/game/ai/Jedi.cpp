@@ -232,6 +232,7 @@ void jkxJedi::Event_PostSpawn( ) {
 		}
 		health = baseHealth + increment * skill;
 	}
+	spawnArgs.SetInt( "max_health", health );
 	if ( IsShadowtrooper( ) ) {
 		SetCloaked( true );
 	}
@@ -620,10 +621,33 @@ bool jkxJedi::CheckPainActions( ) {
 	return aifl.pain && !HasProtectedPainPose( ) && idAI::CheckPainActions( );
 }
 
+// The SDK supplies the damage definition to Damage but only its amount to Pain.
+void jkxJedi::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
+					  float scale, int location ) {
+	const jk2::painSource_t previous = painSource;
+	painSource						 = jk2::painSource_t::ORDINARY;
+	if ( !idStr::Icmp( damageDef, "damage_baton" ) ) {
+		painSource = jk2::painSource_t::MELEE;
+	} else if ( !idStr::Icmp( damageDef, "damage_force_lightning" ) ) {
+		painSource = jk2::painSource_t::ELECTROCUTION;
+	} else if ( !idStr::Icmp( damageDef, "damage_force_grip" ) || !idStr::Icmp( damageDef, "damage_moverCrush" ) ||
+				!idStr::Icmp( damageDef, "damage_crush" ) || !idStr::Icmp( damageDef, "damage_tower_crush" ) ) {
+		painSource = jk2::painSource_t::CRUSH;
+	}
+	idAI::Damage( inflictor, attacker, direction, damageDef, scale, location );
+	painSource = previous;
+}
+
 // NPC_Jedi_Pain uses the attacker's equipped weapon, independently of blade extension.
 bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
-	if ( attacker != NULL && jkx::HasEquippedSaber( *attacker ) ) {
-		const bool desann = idStr::Icmp( GetEntityDefName( ), "desann" ) == 0;
+	return ReactToPainSource( painSource, inflictor, attacker, damage, direction, location );
+}
+
+bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, idEntity *attacker, int damage,
+								 const idVec3 &direction, int location ) {
+	const bool saber  = attacker != NULL && jkx::HasEquippedSaber( *attacker );
+	const bool desann = idStr::Icmp( GetEntityDefName( ), "desann" ) == 0;
+	if ( saber ) {
 		const int  delay  = jk2::JediPainDefenseDelay( desann, Rank( ), g_skill.GetInteger( ) );
 		spawnArgs.SetInt( "parryTime", -1 );
 		spawnArgs.SetInt( "saberDefenseDebounce", gameLocal.time + delay );
@@ -644,8 +668,27 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 		EndForceChannel( true );
 	}
 	spawnArgs.SetInt( "enemyCheckDebounceTime", 0 );
-	const bool protectedPose = HasProtectedPainPose( );
-	const bool result		 = ReactToHit( inflictor, attacker, damage, direction, location, !protectedPose );
+	const bool bypass = source == jk2::painSource_t::MELEE || source == jk2::painSource_t::ELECTROCUTION;
+	bool	   flinch = false;
+	if ( attacker && attacker != this && health > 0 && damage != -1 && !spawnArgs.GetBool( "ignore_pain" ) &&
+		 ( bypass || gameLocal.time >= GetPainDebounceTime( ) ) ) {
+		const bool	ally = team == TEAM_MARINE && attacker == gameLocal.GetLocalPlayer( );
+		const float chance =
+			jk2::JediPainChance( source, saber, ally, desann, !GetEnemy( ), Rank( ), g_skill.GetInteger( ), health,
+								 spawnArgs.GetInt( "max_health" ), damage );
+		const float draw = JediRandomInt( 32768 ) / 32768.0f;
+		flinch			 = draw < chance;
+		if ( DebugActions( ) ) {
+			gameLocal.Printf(
+				"JEDI_PAIN_CHANCE t=%d actor=%s source=%d hp=%d damage=%d chance=%.5f draw=%.5f passed=%d\n",
+				gameLocal.time, GetName( ), int( source ), health, damage, chance, draw, int( flinch ) );
+		}
+	}
+	const bool protectedPose = flinch && HasProtectedPainPose( );
+	if ( bypass && flinch && !protectedPose ) {
+		SetPainDebounceTime( 0 );
+	}
+	const bool result = ReactToHit( inflictor, attacker, damage, direction, location, flinch && !protectedPose );
 	if ( protectedPose && DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_PAIN_HOLD t=%d actor=%s clip=%s damage=%d\n", gameLocal.time, GetName( ),
 						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), damage );
@@ -2394,7 +2437,7 @@ void jkxJedi::JumpOffGroundActor( ) {
 		return;
 	}
 	jkxJedi &under = static_cast<jkxJedi &>( actor );
-	under.Pain( this, this, 0, vec3_zero, INVALID_JOINT );
+	under.ReactToPainSource( jk2::painSource_t::MELEE, this, this, 0, vec3_zero, INVALID_JOINT );
 	const bool knock = jk2::JediLandingKnockdown(
 		JediRandomInt, idStr::Icmp( under.GetEntityDefName( ), "desann" ) == 0,
 		idStr::Icmp( GetEntityDefName( ), "luke" ) == 0, idStr::Icmp( GetEntityDefName( ), "desann" ) == 0,
