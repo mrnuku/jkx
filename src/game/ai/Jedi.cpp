@@ -2475,14 +2475,18 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	}
 	// Jedi_CheckFlipEvasions: clear the low obstacle hull on the side away
 	// from the incoming blade before committing to a lateral aerial.
-	const bool tryLowJump = lowEvasion && grounded && !spawnArgs.GetBool( "no_acrobatics" );
-	const int  jumpCharge = tryLowJump ? jk2::JediLowJump( JediRandomInt, Rank( ), move.fl.moving ) : 0;
+	const bool lowJumpDecision = lowEvasion && grounded;
+	const bool acrobatics	   = !spawnArgs.GetBool( "no_acrobatics" );
+	const bool tryLowJump	   = lowJumpDecision && acrobatics;
+	const bool moveRequested = spawnArgs.GetInt( "duel_forwardmove" ) != 0 || spawnArgs.GetInt( "duel_rightmove" ) != 0;
+	const int  selectedJump	 = lowJumpDecision ? jk2::JediLowJump( JediRandomInt, Rank( ), moveRequested ) : 0;
+	const int  jumpCharge = jk2::JediEvasionCharge( selectedJump, acrobatics, InKnockdown( *legPose, gameLocal.time ) );
 
 	// This response is to a held blade. The retail butterfly keeps horizontal velocity.
 	const bool	aerialOccupied = legsOccupied || SpecialAttackPose( torsoClip );
 	const bool	occupied	   = aerialOccupied || attacking || starting;
 	const char *butterfly =
-		jk2::JediButterfly( JediRandomInt, spawnArgs.GetBool( "saber_butterfly" ), jumpCharge, occupied );
+		jk2::JediButterfly( JediRandomInt, spawnArgs.GetBool( "saber_butterfly" ), selectedJump, occupied );
 	const bool startedButterfly = butterfly && StartPhase( BUTTERFLY, butterfly );
 	if ( startedButterfly ) {
 		idVec3 velocity = GetPhysics( )->GetLinearVelocity( );
@@ -2494,9 +2498,10 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool	left		 = side >= 0.0f;
 	const bool	flipOccupied = startedButterfly || aerialOccupied;
 	const char *lateralClip =
-		tryLowJump ? jk2::JediLateralFlip( JediRandomInt, idStr::Icmp( GetEntityDefName( ), "desann" ) == 0, Rank( ),
-										   flipOccupied, left )
-				   : NULL;
+		tryLowJump && !WallRunSide( *legPose )
+			? jk2::JediLateralFlip( JediRandomInt, idStr::Icmp( GetEntityDefName( ), "desann" ) == 0, Rank( ),
+									flipOccupied, left )
+			: NULL;
 	if ( lateralClip != NULL ) {
 		const idMat3 axes	 = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( );
 		const idVec3 lateral = axes[ 1 ] * ( left ? 1.0f : -1.0f );
@@ -2579,7 +2584,7 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 		SetDefenseTimers( jk2::jediDefense_t::NONE );
 		return true;
 	}
-	const bool jumped = tryLowJump && JumpWithClearance( jumpCharge, vec3_zero, false, false );
+	const bool jumped = jumpCharge != 0 && JumpWithClearance( jumpCharge, vec3_zero, false, false );
 	if ( busy && !jumped && !duckOnly ) {
 		return false;
 	}

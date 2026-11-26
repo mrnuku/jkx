@@ -465,6 +465,11 @@ template<class Random> inline int JediLowJump( Random &random, jediRank_t rank, 
 	return 225;
 }
 
+// A failed superjump request in Jedi_SaberBlockGo never falls back to a normal jump.
+inline int JediEvasionCharge( int selected, bool acrobatics, bool knockedDown ) {
+	return acrobatics && ( selected != 320 || !knockedDown ) ? selected : 0;
+}
+
 // Jedi_CheckFlipEvasions tests the signed 128-unit side probe. The
 // original left and right distance tests are intentionally asymmetric.
 inline bool JediCanUseWall( bool botClip, bool nonBrush, float facing, float forwardSpeed ) {
