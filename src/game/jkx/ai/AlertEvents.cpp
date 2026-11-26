@@ -8,6 +8,28 @@ namespace jk2 {
 static idStaticList<alertEvent_t, 32> alerts;
 static int							  nextAlertId;
 
+// g_active saves lastAngles before pmove. NPC_CheckEnemyStealth uses signed
+// pitch and yaw deltas from that command, including cancellation between axes.
+void RecordSightTurn( idActor &actor, const idAngles &before, const idAngles &after ) {
+	if ( before.pitch == after.pitch && before.yaw == after.yaw ) {
+		if ( actor.spawnArgs.FindKey( "sightTurnFrame" ) ) {
+			actor.spawnArgs.Delete( "sightTurnFrame" );
+			actor.spawnArgs.Delete( "sightTurnRatio" );
+		}
+		return;
+	}
+	const float turn =
+		( idMath::AngleDelta( after.pitch, before.pitch ) + idMath::AngleDelta( after.yaw, before.yaw ) ) / 180.0f;
+	actor.spawnArgs.SetInt( "sightTurnFrame", gameLocal.framenum );
+	actor.spawnArgs.SetFloat( "sightTurnRatio", turn );
+}
+
+float SightTurn( const idActor &actor ) {
+	const int frame = actor.spawnArgs.GetInt( "sightTurnFrame", "-2" );
+	return frame >= gameLocal.framenum - 1 && frame <= gameLocal.framenum ? actor.spawnArgs.GetFloat( "sightTurnRatio" )
+																		  : 0.0f;
+}
+
 void ThrownSaberAlert( idActor &owner, const idVec3 &position, float bladeLength ) {
 	if ( bladeLength > 0.0f && RandomInteger( gameLocal.random, 11 ) == 0 ) {
 		AddAlertEvent( owner, position, 3.0f * bladeLength, alertLevel_t::DANGER, alertType_t::SIGHT );

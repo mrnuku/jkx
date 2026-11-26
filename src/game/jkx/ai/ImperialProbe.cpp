@@ -100,7 +100,7 @@ bool jkxImperialProbe::FireBolt( idActor &target, int skill ) {
 	return true;
 }
 
-void jkxImperialProbe::Think( ) {
+void jkxImperialProbe::ThinkNPC( ) {
 	idAI::Think( );
 	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || move.moveType != MOVETYPE_FLY ) {
 		return;

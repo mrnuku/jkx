@@ -7,7 +7,7 @@ public:
 	CLASS_PROTOTYPE( jkxImperialProbe );
 
 	void Spawn( );
-	void Think( ) override;
+	void ThinkNPC( ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
 
 protected:

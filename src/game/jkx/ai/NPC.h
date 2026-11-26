@@ -5,8 +5,10 @@
 class jkxNPC : public idAI {
 public:
 	CLASS_PROTOTYPE( jkxNPC );
+	void Think( ) final;
 
 protected:
+	virtual void ThinkNPC( );
 	using idAI::PerformAction;
 	bool PerformAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer = NULL ) override;
 	bool CheckActions( ) override;

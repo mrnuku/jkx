@@ -152,9 +152,10 @@ bool jkxStormtrooper::CheckEnemyStealth( idActor &target ) {
 	} else if ( contents & CONTENTS_FOG ) {
 		visibilityLoss = 0.15f;
 	}
-	const jk2::notice_t notice = jk2::RateTrooperSight( distance / range, 1 - yaw / hfov, 1 - pitch / vfov, light,
-														target.GetPhysics( )->GetLinearVelocity( ).Length( ) / 250.0f,
-														0, visibilityLoss, target.IsCrouching( ) );
+	const jk2::notice_t notice =
+		jk2::RateTrooperSight( distance / range, 1 - yaw / hfov, 1 - pitch / vfov, light,
+							   target.GetPhysics( )->GetLinearVelocity( ).Length( ) / 250.0f, jk2::SightTurn( target ),
+							   visibilityLoss, target.IsCrouching( ) );
 	if ( notice == jk2::notice_t::REALIZED ) {
 		return NoticeEnemy( target, TrooperDelay( 500, 2500 ) );
 	}

@@ -16,7 +16,7 @@ public:
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
-	void Think( ) override;
+	void ThinkNPC( ) override;
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef, float scale,
 				 int location ) override;
 	void AdjustHealthByDamage( int damage ) override;

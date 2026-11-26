@@ -23,6 +23,8 @@ static bool CheckTrooperSight( ) {
 		   jk2::RateTrooperSight( 0.05f, 1, 1, 0.05f, 0, 0, 0, false ) == notice_t::NONE &&
 		   jk2::RateTrooperSight( 0.05f, 0, 0, 0.1f, 0, 0, 0, false ) == notice_t::REALIZED &&
 		   jk2::RateTrooperSight( 0.5f, 1, 1, 0.5f, 0, 0, 0, false ) == notice_t::CAUTIOUS &&
+		   jk2::RateTrooperSight( 0.5f, 1, 1, 0.5f, 0, 0.2f, 0, false ) == notice_t::REALIZED &&
+		   jk2::RateTrooperSight( 0.5f, 1, 1, 0.5f, 0, -1, 0, false ) == notice_t::NONE &&
 		   jk2::RateTrooperSight( 0.5f, 1, 1, 0.5f, 1, 0, 0, false ) == notice_t::REALIZED &&
 		   jk2::RateTrooperSight( 0.5f, 0, 0, 0.5f, 0, 0, 0, true ) == notice_t::NONE &&
 		   jk2::InTrooperFiringCone( 9810, 0 ) && !jk2::InTrooperFiringCone( 10000, 0 ) &&
