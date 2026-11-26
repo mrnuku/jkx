@@ -810,7 +810,8 @@ void idAI::BindVoiceProfile( ) {
 		{ "taunt", "snd_taunt" },		 { "combat", "snd_combat" },	   { "deflect", "snd_deflect" },
 		{ "victory", "snd_victory" },	 { "gloat", "snd_gloat" },		   { "pushed", "snd_pushed" },
 		{ "confuse", "snd_confuse" },	 { "jump", "snd_jump" },		   { "land", "snd_land" },
-		{ "choke", "snd_choke" },		 { "gasp", "snd_gasp" },		   { "pushfail", "snd_pushfail" } };
+		{ "ffwarn", "snd_ffwarn" },		 { "choke", "snd_choke" },		   { "gasp", "snd_gasp" },
+		{ "pushfail", "snd_pushfail" } };
 	for ( const binding_t &binding : bindings ) {
 		const char *sound = voice->GetString( binding.cue );
 		if ( sound[ 0 ] != '\0' ) {
