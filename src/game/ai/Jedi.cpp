@@ -635,7 +635,7 @@ bool jkxJedi::CheckPainActions( ) {
 }
 
 // PM_CrouchAnim and PM_InCartwheel select only the legs in NPC_ChoosePainAnimation.
-static bool PainOnLegsOnly( const char *clip ) {
+static bool CrouchPose( const char *clip ) {
 	static const char *const poses[] = { "BOTH_SIT1",
 										 "BOTH_SIT2",
 										 "BOTH_SIT3",
@@ -659,18 +659,39 @@ static bool PainOnLegsOnly( const char *clip ) {
 										 "BOTH_KNEES1",
 										 "LEGS_CRLEAN_LEFT1",
 										 "LEGS_CRLEAN_RIGHT1",
-										 "BOTH_CROUCHATTACKBACK1",
-										 "BOTH_ARIAL_LEFT",
-										 "BOTH_ARIAL_RIGHT",
-										 "BOTH_ARIAL_F1",
-										 "BOTH_CARTWHEEL_LEFT",
-										 "BOTH_CARTWHEEL_RIGHT" };
+										 "BOTH_CROUCHATTACKBACK1" };
 	for ( const char *name : poses ) {
 		if ( !idStr::Icmp( name, clip ) ) {
 			return true;
 		}
 	}
 	return false;
+}
+
+static bool PainOnLegsOnly( const char *clip ) {
+	return CrouchPose( clip ) || !idStr::Icmp( clip, "BOTH_ARIAL_LEFT" ) || !idStr::Icmp( clip, "BOTH_ARIAL_RIGHT" ) ||
+		   !idStr::Icmp( clip, "BOTH_ARIAL_F1" ) || !idStr::Icmp( clip, "BOTH_CARTWHEEL_LEFT" ) ||
+		   !idStr::Icmp( clip, "BOTH_CARTWHEEL_RIGHT" );
+}
+
+bool jkxJedi::PlayParryKnockdown( ) {
+	if ( aifl.scripted || health <= 0 ) {
+		return false;
+	}
+	const int fall = CrouchPose( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ? 4 : 1;
+	if ( !StartPhase( KNOCKDOWN, va( "BOTH_KNOCKDOWN%d", fall ) ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "knockdownAnim", fall );
+	if ( gameLocal.time >= spawnArgs.GetInt( "painVoiceUntil" ) ) {
+		const char *sound = health < 25	  ? "snd_pain_small"
+							: health < 50 ? "snd_pain_medium"
+							: health < 75 ? "snd_pain_large"
+										  : "snd_pain_huge";
+		StartSound( sound, SND_CHANNEL_VOICE, 0, false, NULL );
+		spawnArgs.SetInt( "painVoiceUntil", gameLocal.time + 500 );
+	}
+	return true;
 }
 
 void jkxJedi::PlaySaberPain( int anim ) {

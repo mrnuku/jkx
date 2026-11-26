@@ -222,16 +222,34 @@ inline bool WeakGuardBreak( float dot, int power, int defense, int offense, bool
 	return true;
 }
 
-template<class Draw>
-inline bool BrokenGuardDisarm( saberMoveName_t cut, int power, bool special, saberMoveName_t guard, bool npcAttack,
-							   int defense, Draw draw ) {
+inline bool AttackAgainstGuard( saberMoveName_t cut, int power, bool special, saberMoveName_t guard ) {
 	const bool strike = cut >= LS_A_TL2BR && cut <= LS_A_FLIP_SLASH;
 	// PM_SaberInTransitionAny includes only LS_R_TL2BR from the return family in Outcast SP.
 	const bool transition =
 		( cut >= LS_S_TL2BR && cut <= LS_S_T2B ) || cut == LS_R_TL2BR || ( cut >= LS_T1_BR__R && cut <= LS_T1_BL__L );
 	const bool defending = guard == LS_READY || ( guard >= LS_PARRY_UP && guard <= LS_PARRY_LL );
-	return defending && ( strike || special || ( transition && power > 2 ) ) && defense < 2 && npcAttack &&
-		   draw( 3 ) == 0;
+	return defending && ( strike || special || ( transition && power > 2 ) );
+}
+
+template<class Draw>
+inline bool BrokenGuardDisarm( saberMoveName_t cut, int power, bool special, saberMoveName_t guard, bool npcAttack,
+							   int defense, Draw draw ) {
+	return AttackAgainstGuard( cut, power, special, guard ) && defense < 2 && npcAttack && draw( 3 ) == 0;
+}
+
+// WP_SaberDamageTrace rolls before WP_BrokenParryKnockDown checks the victim's existing guard.
+template<class Draw>
+inline bool ParryKnockdown( int style, bool broken, bool disarm, saberMoveName_t guard, Draw draw ) {
+	int count;
+	if ( style == 3 ) {
+		count = broken ? ( disarm ? 4 : 6 ) : 7;
+	} else if ( style == 4 ) {
+		count = disarm ? 2 : 4;
+	} else {
+		return false;
+	}
+	return draw( count ) == 0 && ( guard == LS_PARRY_UP || guard == LS_PARRY_UR || guard == LS_PARRY_UL ||
+								   guard == LS_H1_BR || guard == LS_H1_B_ || guard == LS_H1_BL );
 }
 
 // PM_VelocityForSaberMove returns endQ - startQ. Its earlier scale is overwritten.

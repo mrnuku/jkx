@@ -1368,21 +1368,37 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		}
 		idActor	  *defender = heldBlades[ j ].actor.GetEntity( );
 		idActor *attacker = heldBlades[ i ].actor.GetEntity( );
+		jkxJedi				 *jedi		= defender->IsType( jkxJedi::Type ) ? static_cast<jkxJedi *>( defender ) : NULL;
+		const heldBlade_t	 &swing		= heldBlades[ i ];
+		const saberMoveName_t guardMove = heldBlades[ j ].move;
+		const bool disarm		 = jedi && reaction.broken &&
+								   BrokenGuardDisarm( swing.move, swing.power, swing.specialAttack, guardMove,
+													  !attacker->IsType( idPlayer::Type ),
+													  defender->spawnArgs.GetInt( "saber_defense" ), []( int count ) {
+												   return gameLocal.random.RandomInt( count );
+													  } );
+		const bool ordinaryParry = reaction.move >= LS_PARRY_UP && reaction.move <= LS_PARRY_LL;
+		const bool fall			 = jedi && ( reaction.broken || ordinaryParry ) &&
+								   AttackAgainstGuard( swing.move, swing.power, swing.specialAttack, guardMove ) &&
+								   ParryKnockdown( swing.style, reaction.broken, disarm, guardMove,
+												   []( int count ) {
+											  return gameLocal.random.RandomInt( count );
+												   } ) &&
+								   jedi->PlayParryKnockdown( );
+		if ( fall && d_saberBattleLog.GetBool( ) ) {
+			gameLocal.Printf( "DUEL_PARRY_FALL t=%d actor=%s attacker=%s guard=%d style=%d broken=%d disarm=%d\n",
+							  gameLocal.time, defender->GetName( ), attacker->GetName( ), int( guardMove ), swing.style,
+							  int( reaction.broken ), int( disarm ) );
+		}
 		const bool played =
-			defender->IsType( jkxJedi::Type )
-				? static_cast<jkxJedi *>( defender )->PlayBladeReaction( reaction.move, reaction.broken )
-				: static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( defender )->weapon )
-					  ->PlayBladeReaction( reaction.move );
+			fall || ( jedi ? jedi->PlayBladeReaction( reaction.move, reaction.broken )
+						   : static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( defender )->weapon )
+								 ->PlayBladeReaction( reaction.move ) );
 		if ( !played ) {
 			passes[ i ].blocked = false;
 			continue;
 		}
-		if ( reaction.broken && defender->IsType( jkxJedi::Type ) &&
-			 BrokenGuardDisarm( heldBlades[ i ].move, heldBlades[ i ].power, heldBlades[ i ].specialAttack,
-								heldBlades[ j ].move, !attacker->IsType( idPlayer::Type ),
-								defender->spawnArgs.GetInt( "saber_defense" ), []( int count ) {
-									return gameLocal.random.RandomInt( count );
-								} ) ) {
+		if ( disarm ) {
 			idVec3 eye;
 			idMat3 view;
 			attacker->GetViewPos( eye, view );
