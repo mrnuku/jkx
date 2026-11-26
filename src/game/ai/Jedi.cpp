@@ -2972,7 +2972,6 @@ bool jkxJedi::TrySaberBoltParry( idEntity *attacker, const trace_t &contact, con
 		outgoing = -incoming;
 	}
 	StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
-	PlayCombatVoice( "deflect" );
 	RecordSaberEvent( jk2::SEF_DEFLECTED );
 	jkx::PlaySaberEntitySparks( contact, *this, incoming, false );
 	return true;
@@ -3148,7 +3147,7 @@ bool jkxJedi::RepelGrip( idActor &caster, int gripRank ) {
 	if ( idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 && ( Rank( ) == jk2::RANK_CIVILIAN || gripRank > 1 ) ) {
 		return false;
 	}
-	PlayCombatVoice( "deflect" );
+	PlayDeflectSound( );
 	const bool pushed = PushGripCaster( caster );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_GRIP_REPEL t=%d actor=%s caster=%s rank=%d pushed=%d\n", gameLocal.time, GetName( ),
@@ -3767,7 +3766,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 			DropThrownHilt( position, travel * speed );
 			jkx::BladeClashEffect( position );
 			hit->StartSound( "snd_saber_block", SND_CHANNEL_WEAPON, 0, false, NULL );
-			static_cast<jkxJedi *>( hit )->PlayCombatVoice( "deflect" );
+			static_cast<jkxJedi *>( hit )->PlayDeflectSound( );
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "DUEL_HILT_DROP t=%d actor=%s target=%s\n", gameLocal.time, GetName( ),
 								  hit->GetName( ) );
@@ -4135,6 +4134,20 @@ void jkxJedi::UpdateBlade( ) {
 							  : ( CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY ) &&
 									jkx::SaberDamageWindow( gameLocal.time - start, end - start );
 	saberMoves.SubmitBlade( *this, base, tip, attackStyle, damaging );
+}
+
+// Jedi_PlayDeflectSound reserves the actor's speech timer even when the voice channel is occupied.
+void jkxJedi::PlayDeflectSound( ) {
+	if ( health <= 0 || gameLocal.time <= spawnArgs.GetInt( "voice_next" ) ) {
+		return;
+	}
+	const int event	 = 1 + JediRandomInt( 3 );
+	const int length = PlayNumberedVoice( "snd_deflect", event );
+	spawnArgs.SetInt( "voice_next", gameLocal.time + 3000 );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_DEFLECT_VOICE t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time, GetName( ),
+						  event, length, gameLocal.time + 3000 );
+	}
 }
 
 int jkxJedi::PlayNumberedVoice( const char *key, int variant ) {
