@@ -3133,6 +3133,17 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "\"\n" );
 		out.VectorKey( "origin", origin );
 		float mapHealth = 0.0f;
+		float flags		= 0.0f;
+		if ( !settings.entities->Scalar( tavion, "spawnflags", flags, found ) ||
+			 ( found && ( !( flags >= 0.0f && flags <= 65535.0f ) || flags != int( flags ) ) ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		if ( found ) {
+			out.Text( "\"spawnflags\" \"" );
+			out.Integer( int( flags ) );
+			out.Text( "\"\n" );
+		}
 		if ( !settings.entities->Scalar( tavion, "health", mapHealth, found ) ) {
 			report.error = MAP_BAD_INPUT;
 			return false;
