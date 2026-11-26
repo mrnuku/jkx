@@ -3255,9 +3255,17 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		}
 	}
 	const char *clip = power == FORCE_LIGHTNING && rank == 1 ? "BOTH_FORCELIGHTNING" : powerDef.clip;
-	const bool	torsoOnly = channel || power == FORCE_SABER_THROW;
+	const bool	forceThrow = power == FORCE_PUSH || power == FORCE_PULL;
+	const bool	moving	   = physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f;
+	const bool	down	   = tactic == KNOCKDOWN || tactic == GETTING_UP;
+	const bool	torsoOnly =
+		channel || power == FORCE_SABER_THROW || ( forceThrow && ( moving || move.fl.crouching || down ) );
 	if ( clip != NULL && !StartPhase( next, clip, power == FORCE_GRIP, torsoOnly ) ) {
 		return false;
+	}
+	if ( forceThrow && DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_THROW_POSE t=%d actor=%s clip=%s torsoOnly=%d moving=%d ducked=%d down=%d\n", now,
+						  GetName( ), clip, int( torsoOnly ), int( moving ), int( move.fl.crouching ), int( down ) );
 	}
 	// Outcast WP_ForcePowerDrain returns immediately for NPCs.
 	if ( channel ) {
