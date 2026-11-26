@@ -2187,3 +2187,7 @@ Outcast NPC_GetMoveInformation initializes blockedDest from the current goal ent
 In the staged Pit ledge control Luke climbed from Z -111.57 to -31.75. With acrobatics disabled he stayed at -111.57. At the rim his first collision was the leader at 2.096 s while rising at 141.72 units/s, and he landed on the lower floor at -111.74. These controls cover the direct approach. A live retry toward a distinct blocked waypoint remains unverified.
 
 The retail portable assault sentry has two additional Jedi decisions. In AI_Jedi.cpp the stationary PAS can trigger advance and an in-front Force knockdown. An empty PAS triggers a separate choice to acquire its valid owner or clear the enemy. Its entity is created by g_turret.cpp from the deployed inventory item. A campaign NPC_Droid_Sentry is a different actor and cannot qualify these branches.
+
+### Patrol acquisition from an NPC-owned returning saber
+
+In the controlled medium Pit encounter Desann selected a rank-three throw against the player. The player moved away during outbound tracking. On return the fixture placed a leaderless allied Luke on a hull-traced floor along the flight path, 261.16 units from Desann. At 1408 ms the patrol detected the lit hilt at 97.51 units with heading dot 0.727 and selected Desann as its enemy while the saber was returning. The initial trial's watcher acquired Desann by sight without a blade detection event; that trial failed the verifier. Together with the player-owned return fixture this qualifies patrol acquisition from both owner types.
