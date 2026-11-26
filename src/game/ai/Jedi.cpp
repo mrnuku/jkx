@@ -2950,6 +2950,29 @@ void jkxJedi::JumpFromSupport( const idActor &actor, const char *clip ) {
 bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chase, bool delayChase,
 								 const idEntity *landingTarget ) {
 	idPhysics *physics = GetPhysics( );
+	// PM_CheckJump consumes ordinary up input in zero gravity before checking wall runs.
+	if ( charge == 225 && physics->GetGravity( ).z >= 0.0f ) {
+		const idVec3 forward = idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( );
+		const idVec3 origin	 = physics->GetOrigin( );
+		trace_t		 support;
+		gameLocal.TraceBounds( this, support, origin, origin - forward * 8.0f, physics->GetBounds( ),
+							   physics->GetClipMask( ), this );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_ZERO_G_JUMP t=%d actor=%s fraction=%.4f forward=%s prior=%s\n", gameLocal.time,
+							  GetName( ), support.fraction, forward.ToString( 3 ),
+							  physics->GetLinearVelocity( ).ToString( 2 ) );
+		}
+		if ( support.fraction >= 1.0f ) {
+			return false;
+		}
+		const jumpCommand_t command = { physics->GetLinearVelocity( ) + forward * 112.0f, 0, 0, charge };
+		if ( combatJump && !chase ) {
+			*combatJump = command;
+		} else {
+			ApplyJumpCommand( command, chase, false );
+		}
+		return true;
+	}
 	const idAnimBlend *legs		= animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const int		   wallSide = spawnArgs.GetInt( "wallRunSide" );
 	if ( charge == 225 && wallSide && WallRunSide( *legs ) == wallSide &&
@@ -3064,6 +3087,27 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 void jkxJedi::ApplyJumpCommand( const jumpCommand_t &command, bool chase, bool specialAttack ) {
 	GetPhysics( )->SetLinearVelocity( command.velocity );
 	spawnArgs.SetBool( "duelJumping", true );
+	if ( command.charge == 225 && GetPhysics( )->GetGravity( ).z >= 0.0f ) {
+		const char *clip = "BOTH_FORCEJUMP1";
+		const int	anim = GetAnim( ANIMCHANNEL_LEGS, clip );
+		if ( anim ) {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_JediJump", 0 );
+			animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
+			spawnArgs.Set( "jumpLegs", clip );
+		}
+		spawnArgs.SetFloat( "jumpStartHeight", 0.0f );
+		spawnArgs.Delete( "jumpLanding" );
+		int length = 0;
+		if ( !IsSpeaking( ) ) {
+			StartSound( "snd_jump", SND_CHANNEL_ANY, 0, false, &length );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_ZERO_G_RELEASE t=%d actor=%s legs=%s velocity=%s sound=%d\n", gameLocal.time,
+							  GetName( ), animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),
+							  GetPhysics( )->GetLinearVelocity( ).ToString( 2 ), length );
+		}
+		return;
+	}
 	const idAnimBlend *legs		 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool special	 = CombatPhase( ) == FLIP_ATTACK || CombatPhase( ) == BUTTERFLY || LateralEvasionActive( ) ||
 						   idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_", 10 ) == 0;
@@ -4876,7 +4920,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	const bool wallRunning = spawnArgs.GetInt( "wallRunSide" ) != 0;
 	if ( ( phase != READY && !mobileCut && !wallRunning ) || aifl.scripted || spawnArgs.GetBool( "no_acrobatics" ) ||
 		 gameLocal.time < spawnArgs.GetInt( "jumpChaseDebounce" ) ||
-		 ( !wallRunning && !GetPhysics( )->HasGroundContacts( ) ) ||
+		 ( !wallRunning && GetPhysics( )->GetGravity( ).z < 0.0f && !GetPhysics( )->HasGroundContacts( ) ) ||
 		 ( goalEntity && goalEntity->IsType( idActor::Type ) && !goalEntity->GetPhysics( )->HasGroundContacts( ) ) ) {
 		return false;
 	}
@@ -4912,10 +4956,6 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 		}
 		return true;
 	}
-	const float gravity = -physics->GetGravity( ).z;
-	if ( gravity <= 0.0f ) {
-		return false;
-	}
 	if ( step == jk2::jediChaseStep_t::JUMP ) {
 		const idAnim *run = animator.GetAnim( GetAnim( ANIMCHANNEL_LEGS, "run" ) );
 		const float	  speed =
@@ -4938,7 +4978,8 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	}
 	// A short chase issues forward/up input. A long chase takes both animation
 	// channels, so leave a committed move to its controller.
-	if ( mobileCut || wallRunning ) {
+	const float gravity = -physics->GetGravity( ).z;
+	if ( mobileCut || wallRunning || gravity <= 0.0f ) {
 		return false;
 	}
 	const idBounds &bounds = goalEntity ? goalEntity->GetPhysics( )->GetBounds( ) : physics->GetBounds( );
@@ -5436,7 +5477,8 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	const idVec3	 predicted	 = PredictedEnemyPosition( *this, opponent );
 	const bool		 holdingGrip = HoldingStrongGrip( );
 	if ( !holdingGrip && !spawnArgs.GetBool( "no_enemy_chase" ) &&
-		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ) &&
+		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ||
+		   GetPhysics( )->GetGravity( ).z >= 0.0f ) &&
 		 !ClearWalkToEnemy( opponent, predicted ) ) {
 		const bool recent =
 			jk2::JediRecentOpponent( gameLocal.time, spawnArgs.GetInt( "enemyLastSeenTime" ),
