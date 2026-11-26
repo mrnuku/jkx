@@ -1,10 +1,22 @@
 #include "../../../src/game/jkx/ai/JediTactics.h"
 #include "../../../src/game/jkx/ai/AlertSenses.h"
+#include "../../../src/game/jkx/ai/StormtrooperTactics.h"
 #include "src/idlib/math/RandomInteger.h"
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
 
 #include <cstdio>
 #include <cstring>
+
+static bool CheckTrooperSight( ) {
+	using jk2::notice_t;
+	return jk2::RateTrooperSight( 0.05f, 1, 1, 0.05f, 0, 0, 0, false ) == notice_t::NONE &&
+		   jk2::RateTrooperSight( 0.05f, 0, 0, 0.1f, 0, 0, 0, false ) == notice_t::REALIZED &&
+		   jk2::RateTrooperSight( 0.5f, 1, 1, 0.5f, 0, 0, 0, false ) == notice_t::CAUTIOUS &&
+		   jk2::RateTrooperSight( 0.5f, 1, 1, 0.5f, 1, 0, 0, false ) == notice_t::REALIZED &&
+		   jk2::RateTrooperSight( 0.5f, 0, 0, 0.5f, 0, 0, 0, true ) == notice_t::NONE &&
+		   jk2::InTrooperFiringCone( 9810, 0 ) && !jk2::InTrooperFiringCone( 10000, 0 ) &&
+		   jk2::InTrooperFiringCone( 1000000, 0.51f );
+}
 
 static bool CheckShieldDamage( int damage, int shield, int maxHealth, int expectedHealth, int expectedShield ) {
 	const jk2::shieldDamage_t result = jk2::SplitShieldDamage( damage, shield, maxHealth );
@@ -943,8 +955,8 @@ int main( ) {
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, true, false, false ) == 20 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, true, false ) == 10;
-	return CheckRearAttacks( ) && CheckQuadrantChoices( ) && lockPressPassed && guardsPassed && attacksPassed &&
-				   dodgePassed && distancePassed && shieldPassed && weaponsPassed
+	return CheckTrooperSight( ) && CheckRearAttacks( ) && CheckQuadrantChoices( ) && lockPressPassed && guardsPassed &&
+				   attacksPassed && dodgePassed && distancePassed && shieldPassed && weaponsPassed
 			   ? 0
 			   : 1;
 }

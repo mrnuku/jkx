@@ -1,0 +1,35 @@
+#pragma once
+
+// Raven's Outcast AI_Stormtrooper.cpp, NPC_CheckEnemyStealth and NPC_BSST_Attack.
+namespace jk2 {
+enum class notice_t {
+	NONE,
+	CAUTIOUS,
+	REALIZED
+};
+
+inline notice_t RateTrooperSight( float distanceRatio, float horizontal, float vertical, float light, float speedRatio,
+								  float turningRatio, float visibilityLoss, bool crouching ) {
+	if ( light < 0.1f || distanceRatio > 1.0f ) {
+		return notice_t::NONE;
+	}
+	if ( distanceRatio < 0.075f ) {
+		return notice_t::REALIZED;
+	}
+	float rating = 0.35f * ( 1 - distanceRatio ) +
+				   0.2f * ( horizontal * horizontal * horizontal + vertical * vertical ) + 0.25f * ( light - 0.5f );
+	rating *= 1 - visibilityLoss;
+	rating += 0.25f * ( speedRatio > 1 ? 1 : speedRatio ) + 0.25f * turningRatio;
+	if ( crouching ) {
+		rating *= 0.9f;
+	}
+	if ( rating > 0.6f ) {
+		return notice_t::REALIZED;
+	}
+	return rating > 0.6f * 0.75f * 0.75f ? notice_t::CAUTIOUS : notice_t::NONE;
+}
+
+inline bool InTrooperFiringCone( float distanceSquared, float forwardDot ) {
+	return forwardDot > 0.5f || distanceSquared * ( 1 - forwardDot ) < 10000.0f;
+}
+}

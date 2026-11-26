@@ -75,12 +75,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--weapons", action="store_true", help="exercise player and NPC weapon paths")
+    parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
     args = parser.parse_args()
     runtime = ROOT / ".install"
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
     config = profile / "jkx/configs" / (label + ".cfg")
     commands = weapon_commands() if args.weapons else actor_commands()
+    if args.shuttle:
+        label = "kejim-shuttle-spotting"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "ai_debugActions q3_stormtrooper_349", "devmap jk2/kejim_post",
+            "god", "waitMsec 1500", "testMission q3_stormtrooper_349",
+            "setviewpos 335 -1796 8 0", "waitMsec 800", "openq4_testInput 900 forward 127",
+            "waitMsec 1300", "openq4_testInput 0", "waitMsec 8000", "getviewpos", "testMission q3_stormtrooper_349",
+        ]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
@@ -89,6 +99,15 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 180, visible=True)
+    if args.shuttle:
+        if "Could not load trooper sight grid" in log:
+            raise RuntimeError("The staged source visibility grid was unavailable")
+        if not re.search(r"ST_NOTICE t=\d+ actor=q3_stormtrooper_349 target=player1", log):
+            raise RuntimeError("No natural acquisition by the shuttle guard")
+        if "WEAPON_SHOT actor=q3_stormtrooper_349 weapon=weapon_e11" not in log:
+            raise RuntimeError("The shuttle guard spotted the player but did not fire")
+        print("The shuttle guard acquired the player and fired without a scripted enemy assignment.")
+        return
     if args.weapons:
         door = log.partition("\nJAN_DOOR_BEGIN")[2].partition("\nJAN_DOOR_END")[0]
         for weapon, mode in (("e11", 0), ("e11", 1), ("repeater", 0)):

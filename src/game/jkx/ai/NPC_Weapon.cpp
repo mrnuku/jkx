@@ -405,7 +405,7 @@ bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &muzzle ) {
 		return false;
 	}
 	if ( hit->IsType( idActor::Type ) ) {
-		return static_cast<const idActor *>( hit )->team != team;
+		return static_cast<const idActor *>( hit )->team == target.team;
 	}
 	return hit->health > 0 && ( hit->health < 40 ||
 								( trace.c.material != NULL && trace.c.material->GetSurfaceType( ) == SURFTYPE_GLASS ) );

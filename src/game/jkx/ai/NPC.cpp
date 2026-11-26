@@ -663,6 +663,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 				move.fl.noWalk = false;
 			}
 		} else if ( idStr::Icmp( field, "SET_LOOK_FOR_ENEMIES" ) == 0 ) {
+			spawnArgs.SetBool( "look_for_enemies", enabled );
 			combat.fl.aware = enabled;
 			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_IGNOREENEMIES" ) == 0 ) {
