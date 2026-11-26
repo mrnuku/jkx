@@ -2798,7 +2798,12 @@ bool jkxJedi::JumpOffRunningWall( int side, const idAnimBlend &legs ) {
 	if ( gameLocal.LiquidContentsAtPoint( feet, this ) & MASK_WATER ) {
 		const int	 waistHeight = static_cast<int>( GetEyePosition( ).z - bottom ) / 2;
 		const idVec3 waist( origin.x, origin.y, bottom + waistHeight );
-		if ( gameLocal.LiquidContentsAtPoint( waist, this ) & MASK_WATER ) {
+		const bool	 waistWet = ( gameLocal.LiquidContentsAtPoint( waist, this ) & MASK_WATER ) != 0;
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_WALL_WATER t=%d actor=%s feetZ=%.2f waistZ=%.2f waistWet=%d\n", gameLocal.time,
+							  GetName( ), feet.z, waist.z, int( waistWet ) );
+		}
+		if ( waistWet ) {
 			return false;
 		}
 	}

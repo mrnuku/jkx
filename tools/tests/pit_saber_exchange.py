@@ -695,6 +695,15 @@ def check_wall_chase(trace, mode):
         if elapsed != 400 or chase[2] != "0" or release:
             raise RuntimeError(f"Expected rejected push-off at 400 ms, elapsed={elapsed} launch={chase[2]}")
         return
+    if mode in ("feet", "waist"):
+        liquid = re.search(rf"^DUEL_WALL_WATER t={tick} actor=luke feetZ=([-\d.]+) waistZ=([-\d.]+) waistWet=([01])$", after, re.M)
+        if not liquid or float(liquid[2]) <= float(liquid[1]) or (liquid[3] == "1") != (mode == "waist"):
+            raise RuntimeError(f"Missing {mode}-depth water sample on the chase tick")
+    if mode == "waist":
+        if elapsed <= 400 or chase[2] != "0" or release:
+            raise RuntimeError(f"Missing waist-deep push-off rejection at {elapsed} ms")
+        print(f"Luke stayed on the wall at {elapsed} ms with both feet and waist submerged")
+        return
     if elapsed <= 400 or chase[2] != "1" or not release:
         raise RuntimeError(f"Missing eligible push-off, elapsed={elapsed} launch={chase[2]}")
     pose = r"^SABER_POSE t=(\d+) actor=luke move=\d+ torso=(\w+) frame=\d+ start=(\d+) end=(\d+) legs=(\w+)"
@@ -1600,7 +1609,7 @@ def main():
     parser.add_argument("--overlap-path", action="store_true", help="test initial overlap during a Pit pursuit")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
-    parser.add_argument("--wall-chase", choices=("boundary", "eligible"),
+    parser.add_argument("--wall-chase", choices=("boundary", "eligible", "waist", "feet"),
                         help="present a grounded target behind cover during Luke's actual wall run")
     parser.add_argument("--battle-limit", type=int, default=300, help="game seconds before reporting an unfinished fight")
     parser.add_argument("--trial", type=int, choices=(1, 2, 3), help="retain separate evidence for repeated battles")
@@ -2150,6 +2159,19 @@ void poseBusyGuard() {
 }
 """ % (channel, args.defender_leg_pose or "BOTH_ROLL_F", interval))
     if args.wall_chase:
+        water = ""
+        drain = ""
+        if args.wall_chase in ("feet", "waist"):
+            height = 12 if args.wall_chase == "feet" else 60
+            water = f'''
+    sys.setSpawnArg("origin", wallOrigin);
+    sys.setSpawnArg("mins", "-64 -64 -48");
+    sys.setSpawnArg("maxs", "64 64 {height}");
+    sys.setSpawnArg("solid", "1");
+    entity liquid = sys.spawn("func_static");
+    liquid.setContents(4);
+'''
+            drain = "sys.wait(0.2); liquid.remove();"
         functions.append("""
 void presentWallChase() {
     while (!$luke.getIntKey("wallRunSide")) { sys.waitFrame(); }
@@ -2172,10 +2194,12 @@ void presentWallChase() {
     sys.setSpawnArg("maxs", "3 16 32");
     sys.setSpawnArg("solid", "1");
     entity wallScreen = sys.spawn("func_static");
+    %s
     $luke.setKey("jumpChaseDebounce", "0");
     sys.println("WALL_CHASE_TARGET " + wallRest);
+    %s
 }
-""" % ("0.32" if args.wall_chase == "boundary" else "0.42"))
+""" % ("0.32" if args.wall_chase == "boundary" else "0.42", water, drain))
     if args.turn_grip:
         functions.append("""
 void turnGripCaster() {
