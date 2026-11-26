@@ -1495,7 +1495,7 @@ def main():
     parser.add_argument("--held-disarm", nargs="?", const="knockaway", choices=("knockaway", "broken-guard"),
                         help="give Luke and Reborn extra health and observe a specific disarm and recovery")
     parser.add_argument("--check-blade-length", action="store_true", help="measure fully extended blades in a native fight")
-    parser.add_argument("--rank-style", choices=("civilian", "crewman", "ensign", "ltjg"),
+    parser.add_argument("--rank-style", choices=("civilian", "crewman", "ensign", "ltjg", "lt"),
                         help="check Reborn cut selection with a different retail rank on the same actor definition")
     parser.add_argument("--defender-leg-pose", choices=("BOTH_ROLL_F", "BOTH_KNOCKDOWN1", "BOTH_GETUP1"),
                         help="test full-body dodge exclusion during an independently bound leg pose")
@@ -1789,21 +1789,21 @@ def main():
         reference.extend(["notarget", "noclip", "cg_drawGun 0", "cg_thirdPerson 0", f"setviewpos {x-64} {y} 12 0",
                           "wait 2", "npc spawn luke luke", "setviewpos 806 -1370 4 90"])
         native.extend(["notarget", "noclip", "ui_showGun 0", "pm_thirdPerson 0", "setviewpos 806 -1370 4 0 90 0",
-                       f'spawn luke name luke origin "{x} {y} -10" angle 0', "ai_debugActions *"])
+                       "ai_debugActions *", f'spawn luke name luke origin "{x} {y} -10" angle 0'])
         if args.taunt_approach:
-            native[-2] += " taunting 10000 saber_active 0"
+            native[-1] += " taunting 10000 saber_active 0"
         if args.held_disarm == "broken-guard":
-            native[-2] += " saber_style 3"
+            native[-1] += " saber_style 3"
         if args.parry_fall:
-            native[-2] += " saber_style 3 ignore_pain 1"
+            native[-1] += " saber_style 3 ignore_pain 1"
         if args.weak_guard or args.duck_landing:
-            native[-2] += " saber_style 2"
+            native[-1] += " saber_style 2"
         if args.single_frame_recoil:
-            native[-2] += " saber_style 1"
+            native[-1] += " saber_style 1"
         if args.require_pull_resist == "stationary":
-            native[-2] += " force_push_level 1 force_pull_level 1"
+            native[-1] += " force_push_level 1 force_pull_level 1"
         if args.npc_grip:
-            native[-2] += " force_push_level 0"
+            native[-1] += " force_push_level 0"
         if args.require_force_during_throw:
             # Retail ranked Jedi repel rank-one Grip with Push even while guiding their saber.
             native.extend([f'spawn target_setkeyval name grant_grip target {args.opponent} keyval "force_grip_level;1"',
@@ -2267,7 +2267,7 @@ void presentAlternateTarget() {
     if args.defender_leg_pose:
         observation = re.compile(rf"^JEDI_DODGE_LEGS .*actor=reborn clip={args.defender_leg_pose} ")
     if args.rank_style:
-        expected_style = 1 if args.rank_style in ("civilian", "ltjg") else 2
+        expected_style = {"civilian": 1, "ltjg": 1, "crewman": 2, "ensign": 2, "lt": 3}[args.rank_style]
         observation = re.compile(rf"^SABER_POSE .* actor=reborn .* torso=BOTH_A{expected_style}_")
     if args.duck_landing:
         observation = re.compile(r"^DUEL_LAND_DUCK .*actor=reborn ")
@@ -2338,6 +2338,8 @@ void presentAlternateTarget() {
         print(f"Luke broke his taunt and requested attack at {close[1]} ms, predicted reach {close[2]}")
     if args.rank_style:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if not re.search(rf"^JEDI_OPENING_STYLE actor=reborn rank={args.rank_style} style={expected_style}$", trace, re.M):
+            raise RuntimeError(f"Missing opening style {expected_style} for Reborn rank {args.rank_style}")
         for tick, clip in re.findall(rf"^SABER_POSE t=(\d+) actor=reborn .*?torso=(BOTH_A{expected_style}_\w+) ", trace, re.M):
             if re.search(rf"^SABER_BIND actor=reborn .*?clip={clip} .*? start={tick} ", trace, re.M):
                 print(f"Reborn rank {args.rank_style} bound and played {clip} at {tick} ms")

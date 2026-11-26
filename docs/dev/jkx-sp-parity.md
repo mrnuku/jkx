@@ -2549,3 +2549,9 @@ In two staged medium Pit fights, the maximum distance between the sampled hilt a
 The floor-support fallback in Jedi_ClearPathToSpot is reached only after the same raised hull has swept through the whole segment unobstructed, without even hitting its target. Placing an ordinary solid at an intermediate sample intercepts the preceding hull sweep. The existing start-overlap fixture therefore cannot demonstrate the support fallback for that same solid. The fallback remains source-matched.
 
 A separate opening-style discrepancy remains. WP_SaberInitBladeData gives an enemy lieutenant the strong opening style after the Shadowtrooper exception, and randomly selects the opening style for ordinary allied Jedi. JKX currently passes style one at spawn for non-Shadowtroopers without a specific override. Later adjustments and opening selection are distinct retail rules.
+
+### Jedi opening style before the first combat adjustment
+
+WP_SaberInitBladeData selects the opening style independently of the later offense cap. Enemy lieutenants start strong unless the Shadowtrooper class rule takes precedence. Ordinary allied Jedi draw from all three styles. Enemy rank overrides precede the Shadowtrooper draw, and the Kyle-class NPC fallback reads the player's selected style. The native policy fixture checks branch precedence and draw consumption. The opening style is recorded at spawn before any decision tick.
+
+In staged medium Pit the same basic Reborn definition with lieutenant rank opened strong and played BOTH_A3__L__R at 1920 ms despite its one-point offense. In two ensign trials it opened medium both times. Luke opened fast in trial 2 and medium in trial 3. A separate ordinary bridge and walkway fight each reached death. Across both, 65 ordinary cuts reached their deadlines and one had a classified interruption. On the bridge Luke was 80 units below Tavion at 624 ms and hit her at 2688 ms. The ordinary walkway run did not sample the reverse separation.

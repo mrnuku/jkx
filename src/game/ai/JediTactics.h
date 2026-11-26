@@ -5,8 +5,7 @@
 
 namespace jk2 {
 
-// Jedi_AdjustSaberAnimLevel tests the current enemy team and rank before the offense cap.
-inline int JediSaberStyle( bool enemyTeam, jediRank_t rank, int requested, int offense ) {
+inline int JediRankStyle( bool enemyTeam, jediRank_t rank ) {
 	if ( enemyTeam ) {
 		if ( rank == RANK_CIVILIAN || rank == RANK_LT_JG ) {
 			return 1;
@@ -14,6 +13,35 @@ inline int JediSaberStyle( bool enemyTeam, jediRank_t rank, int requested, int o
 		if ( rank == RANK_CREWMAN || rank == RANK_ENSIGN ) {
 			return 2;
 		}
+	}
+	return 0;
+}
+
+// WP_SaberInitBladeData chooses the opening style before any combat adjustments.
+template<class Random>
+inline int JediOpeningStyle( Random &random, int authored, bool enemyTeam, jediRank_t rank, bool shadowtrooper,
+							 bool kyle, int playerStyle ) {
+	if ( authored > 0 ) {
+		return authored;
+	}
+	const int fixed = JediRankStyle( enemyTeam, rank );
+	if ( fixed ) {
+		return fixed;
+	}
+	if ( enemyTeam && shadowtrooper ) {
+		return 1 + random( 3 );
+	}
+	if ( enemyTeam && rank == RANK_LT ) {
+		return 3;
+	}
+	return kyle ? playerStyle : 1 + random( 3 );
+}
+
+// Jedi_AdjustSaberAnimLevel applies the offense cap after the enemy rank overrides.
+inline int JediSaberStyle( bool enemyTeam, jediRank_t rank, int requested, int offense ) {
+	const int fixed = JediRankStyle( enemyTeam, rank );
+	if ( fixed ) {
+		return fixed;
 	}
 	if ( requested > offense ) {
 		return offense;
