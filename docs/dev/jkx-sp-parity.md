@@ -2422,3 +2422,7 @@ Outcast ForceThrow tests the defender's equipment, health, ground contact, facin
 In the staged controlled ranged Pit case, Desann cast Pull at 1280, 3472 and 5184 ms. On the third cast Luke entered running resistance, with weapon recovery due at 5784 and a 522 ms voice sample. Luke updated before Desann that tick. At 5200 his torso sampled BOTH_RESISTPUSH with start time 5184, while his legs remained idle. The test restores the passive target to the firing lane after displacement. It verifies the decision and pose, not natural evasion frequency. The stationary and knockdown outcomes and speech suppression still require live checks.
 
 Correction to the preceding source audit: UseJK2ForceThrow's player targeting accepts movable props. Its impulse is not a player-to-Jedi implementation. Human casts against Jedi, resistance by the player, the scripted no-penalty path, knockdown ledge responses and effect presentation are separate outstanding work.
+
+### Stationary Pull resistance
+
+With Luke's Push and Pull reduced to rank one, Desann's Pull at 5184 ms selected the stationary resistance. The sampled torso and legs both played BOTH_RESISTPUSH. Both reached frame 20 at 6176, eight milliseconds before the 6184 weapon deadline. Luke exited recovery at 6192, the first simulation tick after expiry. The voice sample lasted 522 ms. This controlled check uses the same Pit lane as the rank-three running-resistance test. It establishes the channels and recovery duration; script repositioning in this fixture precludes using it to measure ordinary pursuit.
