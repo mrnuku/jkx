@@ -310,7 +310,8 @@ int main( ) {
 		return 6;
 	}
 	const float partial = SaberBladeLengthAt( 0, true, 250, 1000 );
-	if ( partial != 10.0f || SaberBladeLengthAt( partial, false, 0, 300 ) != partial ||
+	if ( SaberBladeLengthAt( 0, true, 1000, 1000, 32 ) != 32 || SaberBladeLengthAt( 0, true, 500, 1000, 48 ) != 24 ||
+		 partial != 10.0f || SaberBladeLengthAt( partial, false, 0, 300 ) != partial ||
 		 SaberBladeLengthAt( partial, false, 75, 300 ) != 0 ||
 		 SaberBladeLengthAt( partial, true, 2000, 1000 ) != SABER_BLADE_LENGTH ) {
 		return 7;

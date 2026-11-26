@@ -1383,6 +1383,16 @@ def report_attack_playback(trace):
         raise RuntimeError("Unclassified early saber cut replacement")
 
 
+def check_blade_length(trace, actor, expected):
+    # TracePose prints world coordinates to hundredths, after clipping against solids.
+    samples = []
+    for base, tip in re.findall(rf"^SABER_POSE .*? actor={actor} .*? base=([^\r\n=]+) tip=([^\r\n]+)$", trace, re.M):
+        samples.append(math.dist(tuple(map(float, base.split())), tuple(map(float, tip.split()))))
+    if not samples or abs(max(samples) - expected) > 0.02:
+        raise RuntimeError(f"{actor} maximum sampled blade length {max(samples, default=None)}, expected {expected}")
+    print(f"{actor} maximum blade length {max(samples):.2f} across {len(samples)} poses")
+
+
 def blade_intervals(trace, retail):
     """Measure blade turn between two authored torso frames of the same ordinary cut."""
     prefix = "DUEL_POSE" if retail else "SABER_POSE"
@@ -1484,6 +1494,7 @@ def main():
     parser.add_argument("--parry-fall", action="store_true", help="observe strong-style guard knockdown and recovery")
     parser.add_argument("--held-disarm", nargs="?", const="knockaway", choices=("knockaway", "broken-guard"),
                         help="give Luke and Reborn extra health and observe a specific disarm and recovery")
+    parser.add_argument("--check-blade-length", action="store_true", help="measure fully extended blades in a native fight")
     parser.add_argument("--rank-style", choices=("civilian", "crewman", "ensign", "ltjg"),
                         help="check Reborn cut selection with a different retail rank on the same actor definition")
     parser.add_argument("--defender-leg-pose", choices=("BOTH_ROLL_F", "BOTH_KNOCKDOWN1", "BOTH_GETUP1"),
@@ -1587,6 +1598,8 @@ def main():
         parser.error("--held-disarm requires a native Reborn battle")
     if args.overlap_path and not (args.native_only and args.battle and args.opponent == "tavion"):
         parser.error("--overlap-path requires a native Luke-Tavion battle")
+    if args.check_blade_length and not (args.native_only and args.battle and args.opponent in ("desann", "reborn", "tavion")):
+        parser.error("--check-blade-length requires a native battle against Desann, Reborn or Tavion")
     if args.rank_style and not (args.native_only and args.battle and args.opponent == "reborn"):
         parser.error("--rank-style requires a native Reborn battle")
     if args.defender_leg_pose and (args.busy_guard or not (args.native_only and args.battle and args.opponent == "reborn")):
@@ -2461,6 +2474,9 @@ void presentAlternateTarget() {
             last_guard[actor] = now
     if args.spectator or args.openjo_trace_module:
         native_trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if args.check_blade_length:
+            check_blade_length(native_trace, "luke", 40)
+            check_blade_length(native_trace, args.opponent, {"desann": 48, "reborn": 32, "tavion": 40}[args.opponent])
         if args.lost_walkway:
             marker = re.search(r"^473120(?:\.0+)?\s*$", native_trace, re.M)
             if not marker:

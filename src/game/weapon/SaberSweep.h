@@ -103,13 +103,14 @@ inline saberQuadrant_t SaberStrikeEnd( saberQuadrant_t start ) {
 	return static_cast<saberQuadrant_t>( ( int( start ) + 4 ) % 8 );
 }
 
-inline float SaberBladeLengthAt( float initial, bool extending, int elapsed, int fullTravelMsec ) {
+inline float SaberBladeLengthAt( float initial, bool extending, int elapsed, int fullTravelMsec,
+								 float maximum = SABER_BLADE_LENGTH ) {
 	if ( elapsed <= 0 ) {
 		return initial;
 	}
-	const float delta = SABER_BLADE_LENGTH * float( elapsed ) / float( fullTravelMsec );
+	const float delta = maximum * float( elapsed ) / float( fullTravelMsec );
 	if ( extending ) {
-		return initial + delta < SABER_BLADE_LENGTH ? initial + delta : SABER_BLADE_LENGTH;
+		return initial + delta < maximum ? initial + delta : maximum;
 	}
 	return initial > delta ? initial - delta : 0.0f;
 }
