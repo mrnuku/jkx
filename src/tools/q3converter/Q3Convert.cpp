@@ -13227,7 +13227,71 @@ static bool JK2AnatomicalGuardReady( ) {
 	return fileSystem->ReadFile( "models/jk2/stormtrooper_af.md5mesh", NULL ) > 0;
 }
 
+static bool ReadNpcDefinition( assetSet_t &assets, const char *actor, idDict &definition ) {
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	if ( !assets.Find( "ext_data/npcs.cfg", reference ) || !assets.Read( reference, bytes, 512u * 1024u ) ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	idLexer lexer;
+	lexer.SetFlags( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS );
+	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, "ext_data/npcs.cfg" ) ) {
+		return false;
+	}
+	idToken name;
+	while ( lexer.ReadToken( &name ) && lexer.ExpectTokenString( "{" ) ) {
+		if ( name.Icmp( actor ) != 0 ) {
+			if ( !lexer.SkipBracedSection( false ) ) {
+				return false;
+			}
+			continue;
+		}
+		idToken key;
+		while ( lexer.ReadToken( &key ) && key != "}" ) {
+			idToken value;
+			if ( !lexer.ReadTokenOnLine( &value ) ) {
+				return false;
+			}
+			definition.Set( key, value );
+		}
+		return key == "}" && !lexer.HadError( ) && definition.GetInt( "health" ) > 0;
+	}
+	return false;
+}
+
+// Raven's rank_t order determines which squad member becomes commander.
+static bool ReadTrooperRank( const char *base, const char *profile, idStr &field ) {
+	assetSet_t assets;
+	idDict	   npc;
+	if ( !OpenSources( base, assets ) || !ReadNpcDefinition( assets, profile, npc ) ) {
+		common->Warning( "jkxQ3Convert: could not read trooper profile %s", profile );
+		return false;
+	}
+	const char *const names[] = { "civilian", "crewman", "ensign", "ltjg", "lt", "ltcomm", "commander", "captain" };
+	const char		 *rank	  = npc.GetString( "rank", "civilian" );
+	int				  index	  = 0;
+	for ( const char *name : names ) {
+		if ( !idStr::Icmp( rank, name ) ) {
+			const char *npcClass = npc.GetString( "class" );
+			if ( idStr::Icmp( npcClass, "stormtrooper" ) && idStr::Icmp( npcClass, "imperial" ) ) {
+				return false;
+			}
+			field = va( "\"rank\" \"%d\"\n\"npc_class\" \"%s\"\n", index, npcClass );
+			return true;
+		}
+		++index;
+	}
+	common->Warning( "jkxQ3Convert: unknown rank %s in %s", rank, profile );
+	return false;
+}
+
 static void ExportJK2ShuttleGuards( const char *base ) {
+	idStr rankField;
+	if ( !ReadTrooperRank( base, "StormTrooper", rankField ) ) {
+		return;
+	}
+
 	const char *mesh	 = "models/players/stormtrooper/model.glm";
 	const char *skin	 = "models/players/stormtrooper/model_default.skin";
 	const char *skeleton = "models/players/_humanoid/_humanoid.gla";
@@ -13273,8 +13337,9 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 						"channel torso ( *lower_lumbar *Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n";
 	success = success && ExportJK2StormtrooperClips( base, mesh, skeleton, stem, false, owned, definitions );
 	// Raven's default hfov is 90 degrees on each side. The SDK takes the full angle.
+	definitions += "}\nentityDef stormtrooper\n{\n\"inherit\" \"humanoid_death\"\n";
+	definitions += rankField;
 	definitions +=
-		"}\nentityDef stormtrooper\n{\n\"inherit\" \"humanoid_death\"\n"
 		"\"spawnclass\" \"jkxStormtrooper\"\n\"voice_profile\" \"stormtrooper\"\n"
 		"\"snd_footstep\" \"footstep_clank\"\n"
 		"\"model\" \"stormtrooper_af_model\"\n\"health\" \"30\"\n\"team\" \"1\"\n"
@@ -14073,6 +14138,11 @@ static void ExportJK2BaseTripMine( const char *base ) {
 }
 
 static void ExportJK2BaseSecurity( const char *base ) {
+	idStr rankField;
+	if ( !ReadTrooperRank( base, "ImpOfficer", rankField ) ) {
+		return;
+	}
+
 	const idStr output = "def/base_security.def";
 	if ( fileSystem->ReadFile( output, NULL ) >= 0 || fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: JK2 Base security bundle already exists" );
@@ -14156,8 +14226,9 @@ static void ExportJK2BaseSecurity( const char *base ) {
 			owned.Append( sound );
 		}
 	}
-	definitions += "}\nentityDef base_security_officer\n{\n\"inherit\" \"humanoid_death\"\n"
-				   "\"spawnclass\" \"jkxStormtrooper\"\n\"voice_profile\" \"imperial\"\n"
+	definitions += "}\nentityDef base_security_officer\n{\n\"inherit\" \"humanoid_death\"\n";
+	definitions += rankField;
+	definitions += "\"spawnclass\" \"jkxStormtrooper\"\n\"voice_profile\" \"imperial\"\n"
 				   "\"snd_footstep\" \"footstep_boot\"\n"
 				   "\"model\" \"base_security_officer_model\"\n\"health\" \"40\"\n\"team\" \"1\"\n"
 				   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
@@ -14201,6 +14272,11 @@ static void ExportJK2BaseSecurity( const char *base ) {
 }
 
 static void ExportJK2DefaultImperial( const char *base ) {
+	idStr rankField;
+	if ( !ReadTrooperRank( base, "Imperial", rankField ) ) {
+		return;
+	}
+
 	const idStr		  descriptor  = "def/default_imperial.def";
 	const idStr		  soundDecl	  = "sound/default_imperial.sndshd";
 	const idStr		  soundOutput = "sound/jk2/bryar_primary.wav";
@@ -14277,8 +14353,9 @@ static void ExportJK2DefaultImperial( const char *base ) {
 		definition += "anim idle models/jk2/default_imperial_idle.md5anim\n"
 					  "anim ranged_attack models/jk2/default_imperial_attack.md5anim\n"
 					  "{\nframe 2 ai_attack weapon rhand\n}\n}\n"
-					  "entityDef default_imperial\n{\n\"inherit\" \"humanoid_death\"\n"
-					  "\"spawnclass\" \"jkxStormtrooper\"\n\"voice_profile\" \"imperial\"\n"
+					  "entityDef default_imperial\n{\n\"inherit\" \"humanoid_death\"\n";
+		definition += rankField;
+		definition += "\"spawnclass\" \"jkxStormtrooper\"\n\"voice_profile\" \"imperial\"\n"
 					  "\"snd_footstep\" \"footstep_boot\"\n"
 					  "\"model\" \"default_imperial_model\"\n\"health\" \"20\"\n\"team\" \"1\"\n"
 					  "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
@@ -18786,46 +18863,13 @@ static void ExportJK2SaberContacts( const char *base ) {
 	common->Warning( "jkxQ3Convert: could not export JK2 saber contact sounds" );
 }
 
-static bool ReadDuelistDefinition( assetSet_t &assets, const char *actor, idDict &definition ) {
-	assetReference_t	  reference;
-	idList<unsigned char> bytes;
-	if ( !assets.Find( "ext_data/npcs.cfg", reference ) || !assets.Read( reference, bytes, 512u * 1024u ) ) {
-		return false;
-	}
-	bytes.Append( 0 );
-	idLexer lexer;
-	lexer.SetFlags( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS );
-	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, "ext_data/npcs.cfg" ) ) {
-		return false;
-	}
-	idToken name;
-	while ( lexer.ReadToken( &name ) && lexer.ExpectTokenString( "{" ) ) {
-		if ( name.Icmp( actor ) != 0 ) {
-			if ( !lexer.SkipBracedSection( false ) ) {
-				return false;
-			}
-			continue;
-		}
-		idToken key;
-		while ( lexer.ReadToken( &key ) && key != "}" ) {
-			idToken value;
-			if ( !lexer.ReadTokenOnLine( &value ) ) {
-				return false;
-			}
-			definition.Set( key, value );
-		}
-		return key == "}" && !lexer.HadError( ) && definition.GetInt( "health" ) > 0;
-	}
-	return false;
-}
-
 static void ExportJK2Duelist( const char *base, const char *actor, bool definitionOnly, bool meshOnly ) {
 	const bool luke	  = idStr::Icmp( actor, "luke" ) == 0;
 	const bool tavion = idStr::Icmp( actor, "tavion" ) == 0;
 	const bool desann = idStr::Icmp( actor, "desann" ) == 0;
 	assetSet_t assets;
 	idDict	   npc;
-	if ( !OpenSources( base, assets ) || !ReadDuelistDefinition( assets, actor, npc ) ) {
+	if ( !OpenSources( base, assets ) || !ReadNpcDefinition( assets, actor, npc ) ) {
 		common->Warning( "jkxQ3Convert: missing retail NPC definition for %s", actor );
 		return;
 	}

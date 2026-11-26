@@ -1,6 +1,7 @@
 #include "../../../src/game/jkx/ai/JediTactics.h"
 #include "../../../src/game/jkx/ai/AlertSenses.h"
 #include "../../../src/game/jkx/ai/StormtrooperTactics.h"
+#include "../../../src/game/jkx/ai/SquadTactics.h"
 #include "src/idlib/math/RandomInteger.h"
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
 
@@ -9,7 +10,12 @@
 
 static bool CheckTrooperSight( ) {
 	using jk2::notice_t;
-	return jk2::RateTrooperSight( 0.05f, 1, 1, 0.05f, 0, 0, 0, false ) == notice_t::NONE &&
+	using jk2::blockedShot_t;
+	return jk2::ResolveBlockedShot( false, false, true, false, false ) == blockedShot_t::DUCK_SQUADMATE &&
+		   jk2::ResolveBlockedShot( false, false, true, false, true ) == blockedShot_t::SEEK_CLEAR_SHOT &&
+		   jk2::ResolveBlockedShot( false, false, false, false, false ) == blockedShot_t::SEEK_CLEAR_SHOT &&
+		   jk2::ResolveBlockedShot( true, false, true, false, false ) == blockedShot_t::STAND &&
+		   jk2::RateTrooperSight( 0.05f, 1, 1, 0.05f, 0, 0, 0, false ) == notice_t::NONE &&
 		   jk2::RateTrooperSight( 0.05f, 0, 0, 0.1f, 0, 0, 0, false ) == notice_t::REALIZED &&
 		   jk2::RateTrooperSight( 0.5f, 1, 1, 0.5f, 0, 0, 0, false ) == notice_t::CAUTIOUS &&
 		   jk2::RateTrooperSight( 0.5f, 1, 1, 0.5f, 1, 0, 0, false ) == notice_t::REALIZED &&
@@ -46,6 +52,22 @@ struct IdleDraws {
 		return RandomInt( bound );
 	}
 };
+
+static bool CheckSquadPointChoices( ) {
+	using namespace jk2;
+	IdleDraws draw	  = { { 3 }, { 4 }, 0, true };
+	const int officer = SquadPointFlags( true, 12, 5, draw );
+	if ( officer != ( CP_CLEAR | CP_COVER | CP_RETREAT | CP_AVOID | CP_SAFE ) || draw.count ) {
+		return false;
+	}
+	if ( SquadPointFlags( false, 12, 5, draw ) != ( CP_CLEAR | CP_COVER | CP_FLANK | CP_APPROACH_ENEMY ) ||
+		 !draw.valid || draw.count != 1 ) {
+		return false;
+	}
+	return RelaxPointFlags( CP_CLEAR | CP_COVER ) == ( CP_CLEAR | CP_DUCK ) &&
+		   RelaxPointFlags( CP_CLEAR | CP_DUCK ) == CP_CLEAR && RelaxPointFlags( CP_CLEAR ) == CP_ANY &&
+		   EnemyMorale( 20, weapon_t::WP_BRYAR_PISTOL ) == 8 && EnemyMorale( 100, weapon_t::WP_SABER ) == -5;
+}
 
 static bool CheckQuadrantChoices( ) {
 	using namespace jkx;
@@ -955,8 +977,9 @@ int main( ) {
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, true, false, false ) == 20 &&
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, true, false ) == 10;
-	return CheckTrooperSight( ) && CheckRearAttacks( ) && CheckQuadrantChoices( ) && lockPressPassed && guardsPassed &&
-				   attacksPassed && dodgePassed && distancePassed && shieldPassed && weaponsPassed
+	return CheckSquadPointChoices( ) && CheckTrooperSight( ) && CheckRearAttacks( ) && CheckQuadrantChoices( ) &&
+				   lockPressPassed && guardsPassed && attacksPassed && dodgePassed && distancePassed && shieldPassed &&
+				   weaponsPassed
 			   ? 0
 			   : 1;
 }

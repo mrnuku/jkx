@@ -76,13 +76,15 @@ def main() -> None:
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--weapons", action="store_true", help="exercise player and NPC weapon paths")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
+    parser.add_argument("--squad-save", action="store_true", help="reload a shuttle guard's active cover order")
+    parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     args = parser.parse_args()
     runtime = ROOT / ".install"
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
     config = profile / "jkx/configs" / (label + ".cfg")
     commands = weapon_commands() if args.weapons else actor_commands()
-    if args.shuttle:
+    if args.shuttle or args.squad_save:
         label = "kejim-shuttle-spotting"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
@@ -90,6 +92,29 @@ def main() -> None:
             "god", "waitMsec 1500", "testMission q3_stormtrooper_349",
             "setviewpos 335 -1796 8 0", "waitMsec 800", "openq4_testInput 900 forward 127",
             "waitMsec 1300", "openq4_testInput 0", "waitMsec 8000", "getviewpos", "testMission q3_stormtrooper_349",
+        ]
+        if args.squad_save:
+            label = "kejim-squad-save"
+            config = profile / "jkx/configs" / (label + ".cfg")
+            commands = commands[:commands.index("waitMsec 8000")] + [
+                "waitMsec 1200", "echo SQUAD_SAVE", "testMission q3_stormtrooper_349",
+                "saveGame SquadManeuver", "waitMsec 350", "echo SQUAD_LOAD", "loadGame SquadManeuver",
+                "testMission q3_stormtrooper_349", "waitMsec 2400", "echo SQUAD_RESUMED",
+            ]
+    if args.generator:
+        label = "kejim-generator-squad"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 8000",
+            "setviewpos 2960 -832 -770 90", "waitMsec 300", "getviewpos",
+            "echo BEFORE_GENERATOR_TRIGGER", "listEntities *spawner*actor", "listEntities *mouse*", "echo WALK_TO_GENERATOR",
+            "openq4_testInput 1500 forward 127", "waitMsec 1700", "openq4_testInput 0", "getviewpos",
+            "waitMsec 600", "listEntities *spawner*actor", "listEntities *mouse*",
+            "testMission q3_combat_actor_spawner_193_actor", "ai_debugActions *",
+            "openq4_testInput 2200 right 127", "waitMsec 2300", "getviewpos",
+            "openq4_testInput 1100 forward 127", "waitMsec 1200", "getviewpos",
+            "openq4_testInput 1500 aimEye q3_combat_actor_spawner_827_actor attack",
+            "waitMsec 1600", "openq4_testInput 0", "waitMsec 5000", "getviewpos",
         ]
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
@@ -99,6 +124,37 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 180, visible=True)
+    if args.generator:
+        before = log.partition("\nBEFORE_GENERATOR_TRIGGER")[2].partition("\nWALK_TO_GENERATOR")[0]
+        if not before:
+            raise RuntimeError("Missing pre-trigger inventory")
+        after = log.partition("\nWALK_TO_GENERATOR")[2]
+        for number in (193, 323, 819, 827, 828):
+            member = rf"jkxStormtrooper\s+q3_combat_actor_spawner_{number}_actor\b"
+            if re.search(member, before) or not re.search(member, after):
+                raise RuntimeError(f"Generator squad member {number} did not spawn on crossing")
+        mouse = r"jkxMouseDroid\s+jkxMouseDroid_mouse_droid_\d+"
+        if not set(re.findall(mouse, after)).difference(re.findall(mouse, before)):
+            raise RuntimeError("Crossing the generator trigger did not add the mouse droid")
+        print("The player crossed the generator trigger and all six squad members spawned.")
+        return
+    if args.squad_save:
+        saved = log.partition("\nSQUAD_SAVE")[2].partition("\nSQUAD_LOAD")[0]
+        loaded = log.partition("\nSQUAD_LOAD")[2].partition("\nSQUAD_RESUMED")[0]
+        goal = r"testMissionAI: name=q3_stormtrooper_349 .*?goal=(q3_combat_point_\d+)\b"
+        before = re.search(goal, saved)
+        after = re.search(goal, loaded)
+        if not before or not after or before[1] != after[1]:
+            raise RuntimeError("The guard's pending movement goal was absent or changed across reload")
+        ownership = r"ST_SQUAD [^\n]+?commander=(\S+).*?goal=(\S+) state=(\d+) point=(\d+)"
+        previous = re.findall(ownership, log.partition("\nSQUAD_SAVE")[0])
+        resumed = re.search(ownership, loaded)
+        if not previous or not resumed or previous[-1] != resumed.groups() or resumed[2] != before[1]:
+            raise RuntimeError("Squad commander, state or combat-point reservation changed across reload")
+        if "WEAPON_SHOT actor=q3_stormtrooper_349 " not in loaded:
+            raise RuntimeError("Missing post-load guard fire")
+        print(f"The guard resumed its order for {before[1]} and fired after reload.")
+        return
     if args.shuttle:
         if "Could not load trooper sight grid" in log:
             raise RuntimeError("The staged source visibility grid was unavailable")
