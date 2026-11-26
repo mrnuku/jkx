@@ -156,6 +156,9 @@ def main():
                 assert re.search(rf"^DUEL_FORCE_START t={push[1]} actor=reborn power=force_push_level ", trace, re.M)
                 for actor in ("luke", "reborn"):
                     assert re.search(rf"^SABER_BIND actor={actor} .*clip=BOTH_A", trace[push.end():], re.M), actor
+            reaction = re.compile(rf"^JEDI_(?:LOCK_PUSH_DEFENSE|THROW_RESIST|THROW_VELOCITY) t={push[1]} actor=luke .+$", re.M)
+            recorded = reaction.findall(continued)
+            assert recorded and recorded == reaction.findall(after), (recorded, reaction.findall(after))
             print("Rank-three Push released both actors at the same frame after reload.")
             return
         if args.expect_finisher:

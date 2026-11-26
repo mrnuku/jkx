@@ -190,6 +190,8 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 	const idVec3	   forward	   = player->viewAngles.ToForward( );
 	trace_t			   trace;
 	int				   moved = 0;
+	// Retail starts the cast even when there is no eligible receiver.
+	StartJK2ForceGesture( *player, pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH", pull ? 200 : 650 );
 	jkxJedi::ReactToProtectedThrowTargets( *player, pull, range );
 	if ( cone >= 1.0f ) {
 		gameLocal.TracePoint( player, trace, eye, eye + forward * range, MASK_SHOT_BOUNDINGBOX, player );
@@ -220,8 +222,7 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 			}
 		}
 	}
-	// Retail starts the cast even when there is no eligible receiver.
-	StartJK2ForceGesture( *player, pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH", pull ? 200 : 650 );
+
 	{
 		player->spawnArgs.SetInt( "force_energy", energy - JK2_FORCE_THROW_COST );
 		player->spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );

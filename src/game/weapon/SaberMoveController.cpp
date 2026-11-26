@@ -1138,7 +1138,6 @@ bool jkxSaberMoveController::HoldPair( idActor &actor, bool interrupted ) {
 				strength						 = side.Pressure( fighter, push );
 				if ( push ) {
 					side.FinishPair( fighter, LOCK_STALEMATE, false, false );
-					opposing.FinishPair( opponent, LOCK_STALEMATE, false, false );
 					const bool cast = static_cast<jkxJedi &>( fighter ).PushLockOpponent( opponent );
 					if ( d_saberBattleLog.GetBool( ) ) {
 						gameLocal.Printf( "SABER_LOCK_PUSH t=%d actor=%s peer=%s remaining=%d cast=%d\n",
