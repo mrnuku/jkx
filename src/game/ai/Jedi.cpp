@@ -5325,7 +5325,10 @@ void jkxJedi::Think( ) {
 						  physicsObj.GetGroundEntity( ) ? physicsObj.GetGroundEntity( )->GetName( ) : "none", health );
 	}
 	const bool watching = !gloating && !enemy && spawnArgs.GetBool( "watchingEnemy" );
-	if ( !gloating && !aifl.scripted && enemy == NULL && !watching &&
+	// Jedi_Patrol only reaches aggression erosion while looking for enemies.
+	// NPC_BSJedi_FollowLeader reaches it independently when the follower has no enemy.
+	const bool idlePatrolSearchDisabled = !enemy && !gloating && !leader && !combat.fl.aware;
+	if ( !idlePatrolSearchDisabled && !gloating && !aifl.scripted && enemy == NULL && !watching &&
 		 gameLocal.time >= spawnArgs.GetInt( "roamTime" ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
 		AdjustAggression( -1 );
@@ -5336,8 +5339,9 @@ void jkxJedi::Think( ) {
 	const idAnimBlend *torso	= animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const bool gripped = gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
 						 gameLocal.time < spawnArgs.GetInt( "gripRecoveryUntil" );
-	const bool maintain = watching || spawnArgs.GetInt( "aggression", "3" ) >=
-										  ( idStr::Icmp( GetEntityDefName( ), "desann" ) == 0 ? 6 : 4 );
+	const bool maintain =
+		idlePatrolSearchDisabled || watching ||
+		spawnArgs.GetInt( "aggression", "3" ) >= ( idStr::Icmp( GetEntityDefName( ), "desann" ) == 0 ? 6 : 4 );
 	const bool idleBlade =
 		( watching && spawnArgs.GetBool( "watchIgnite" ) ) || ( maintain && spawnArgs.GetBool( "saber_active" ) );
 	spawnArgs.Delete( "watchIgnite" );

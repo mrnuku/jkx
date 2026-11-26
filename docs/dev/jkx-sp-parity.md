@@ -2306,3 +2306,9 @@ Three further trials starting Tavion at the walkway lip ended without sampling t
 ### Team-specific held saber sounds
 
 The subsequent staged Release restores the two enemy samples through the native sound converter. At the ordinary Pit bridge start Luke selected saber_on at 176 ms with duration 1645 ms and Tavion selected enemy_saber_on at 208 ms with duration 1593 ms. Luke struck Tavion after the 80-unit bridge separation and the duel ended in Tavion's death. In the post-victory fixture Tavion played enemy_saber_off at 8160 ms on the same tick as her victory speech, on a separate channel. The duration matched the staged PCM sample (809 ms) on the repeated run. These checks verify sample selection and engine playback duration. They cover held sabers.
+
+### Script-disabled Jedi patrol search
+
+Outcast Jedi_Patrol calls Jedi_AggressionErosion only inside SCF_LOOK_FOR_ENEMIES when the search finds no candidate. NPC_BSJedi_FollowLeader calls erosion whenever the follower has no enemy. Before the correction, a Reborn given SET_LOOK_FOR_ENEMIES 0 decayed from aggression 4 to 3, scheduled another decay and extinguished the saber during a six-second hold.
+
+In the staged Pit fixture, leaderless Luke held aggression 4, the lit blade and the original zero roam deadline for six seconds with the search disabled. A scripted reduction to 3 kept his blade lit. Restoring search reduced aggression to 2, extinguished the blade and armed roamTime. As the player's follower, with search disabled and aggression reset to 4, Luke reduced it to 3 and extinguished the blade. All four observations had no enemy. The independent Reborn gaze fixture continued to play the detection cue and focus on the player.
