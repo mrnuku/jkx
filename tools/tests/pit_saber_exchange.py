@@ -395,6 +395,20 @@ def report_jedi_decisions(trace, opponent="tavion"):
                      trace, re.M):
             raise RuntimeError(f"{actor} played the cinematic throw recovery during a duel")
         print(f"Saber catches: {actor} x{sum(name == actor for _, name in catches)}")
+    spawn_clocks = {(actor, int(due)): int(tick) for tick, actor, due in re.findall(
+        r"^JEDI_SPAWN_CLOCK t=(\d+) actor=(\S+) due=(\d+)$", trace, re.M)}
+    first_ticks = {(actor, int(due)): int(tick) for tick, actor, due in re.findall(
+        r"^JEDI_FIRST_THINK t=(\d+) actor=(\S+) due=(\d+) grounded=[01]$", trace, re.M)}
+    for (actor, due), spawned in spawn_clocks.items():
+        if not 100 <= due - spawned <= 200:
+            raise RuntimeError(f"{actor} scheduled its first think {due - spawned} ms after spawn")
+        first = first_ticks.get((actor, due))
+        if first is None or first < due:
+            raise RuntimeError(f"{actor} missing first think at or after its {due} ms deadline")
+        if any(spawned <= int(tick) < first for tick in re.findall(
+                rf"^DUEL_DECIDE t=(\d+) actor={re.escape(actor)} ", trace, re.M)):
+            raise RuntimeError(f"{actor} made a combat decision before its first think at {first}")
+        print(f"{actor} spawned at {spawned}, first think due {due}, executed {first}")
     decision_counts = Counter()
     last_decision = {}
     for timestamp, actor, request, interval, due, enemy in re.findall(

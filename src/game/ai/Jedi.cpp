@@ -207,6 +207,12 @@ static void ApplyBladeContactDamage( idActor &owner, idEntity &target, const tra
 }
 
 void jkxJedi::Spawn( ) {
+	// NPC_Begin schedules NPC_Think one FRAMETIME plus 0..100 ms after initialization.
+	const int firstThink = gameLocal.time + 100 + JediRandomInt( 101 );
+	spawnArgs.SetInt( "firstThinkTime", firstThink );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_SPAWN_CLOCK t=%d actor=%s due=%d\n", gameLocal.time, GetName( ), firstThink );
+	}
 	// Outcast starts NPCs with SCF_LOOK_FOR_ENEMIES; scripts may clear it later.
 	combat.fl.aware = true;
 	if ( !spawnArgs.FindKey( "follow_distance" ) ) {
@@ -1068,6 +1074,9 @@ bool jkxJedi::ReadLitThrow( const idActor &actor, idVec3 &position, idVec3 &dire
 // Jedi_Patrol examines clients in slot order. A nearby enemy can be
 // acquired through an obstruction if both actors share the PVS.
 bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
+	if ( gameLocal.time < spawnArgs.GetInt( "firstThinkTime" ) ) {
+		return GetEnemy( ) != NULL;
+	}
 	if ( spawnArgs.FindKey( "gloatEnemy" ) && !GetEnemy( ) ) {
 		return false;
 	}
@@ -5808,6 +5817,18 @@ void jkxJedi::Think( ) {
 	}
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
 		return;
+	}
+	const int firstThink = spawnArgs.GetInt( "firstThinkTime" );
+	if ( firstThink > 0 ) {
+		if ( gameLocal.time < firstThink ) {
+			UpdateBlade( );
+			return;
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_FIRST_THINK t=%d actor=%s due=%d grounded=%d\n", gameLocal.time, GetName( ),
+							  firstThink, int( physicsObj.OnGround( ) ) );
+		}
+		spawnArgs.Delete( "firstThinkTime" );
 	}
 	CheckCloak( );
 	idVec3 bladeBase;

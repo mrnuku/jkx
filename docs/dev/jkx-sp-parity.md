@@ -2776,3 +2776,9 @@ Outcast evaluates direct-path clearance and a possible chase jump before Jedi_Hu
 In the staged Pit bridge fixture, Luke started 80 units below Tavion with chase and acrobatics disabled. He selected the held hunt 69 times. Every such tick returned HOLD without ordinary footwork. After Tavion closed the distance, Luke hit her at 9200 ms. Both were on the same floor at the diagnostic limit. This checks the hold decision with an obstructed approach and subsequent fighting in reach. It does not independently exercise a long scripted chase jump.
 
 An ordinary walkway trace also exposed an omission in the animation evidence checker. At 59808 ms Tavion replaced a still-visible cut due at 59879 with a knockaway after leg-only pain. Both participants bound the recorded contact poses on that tick. Accounting for the paired event explains all seven early replacements in that trace. Removing the knockaway record makes the same check fail again.
+
+### First Jedi behavior tick after spawn
+
+Outcast NPC_Begin schedules NPC_Think for 100 ms plus an inclusive 0–100 ms draw. It separately runs spawn scripts and a neutral ClientThink to initialize the actor. JKX previously ran immediate patrol and combat decisions. The staged Jedi now retain that randomized first deadline in their saved actor arguments. Native SDK physics, animation and blade updates proceed before the decision.
+
+In the first two medium Pit bridge trials Luke spawned at 160 ms. His deadlines were 309 and 325 ms, and his first behavior ticks ran at 320 and 336 respectively on 16 ms frames. In trial one Luke was still airborne on that tick, reached Tavion from the lower level, hit her at 8544 ms and won the fight. Changing the recorded first tick to 308 ms made the timing check reject the trace. This checks the decision deadline relative to actor initialization. Conversion and native physics can still affect when a given spawn settles on the floor.
