@@ -1620,11 +1620,13 @@ jk2::jediRank_t jkxJedi::Rank( ) const {
 }
 
 // The Q4 collision manager tests initial overlap on a stationary trace.
-static void TraceStep( jkxJedi &actor, trace_t &trace, const idVec3 &start, const idVec3 &end, const idBounds &hull,
+static bool TraceStep( jkxJedi &actor, trace_t &trace, const idVec3 &start, const idVec3 &end, const idBounds &hull,
 					   int mask ) {
-	if ( !gameLocal.TraceBounds( &actor, trace, start, start, hull, mask, &actor ) ) {
-		gameLocal.TraceBounds( &actor, trace, start, end, hull, mask, &actor );
+	if ( gameLocal.TraceBounds( &actor, trace, start, start, hull, mask, &actor ) ) {
+		return true;
 	}
+	gameLocal.TraceBounds( &actor, trace, start, end, hull, mask, &actor );
+	return false;
 }
 
 // NPC_MoveDirClear with reset=false, used when Jedi_Strafe chooses a side.
@@ -2558,6 +2560,10 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 				}
 			}
 			if ( legsOnly ? anim != 0 : StartPhase( RECOVER, flip ) ) {
+				if ( !legsOnly && !wall && DebugActions( ) ) {
+					gameLocal.Printf( "JEDI_AERIAL t=%d actor=%s previousMove=%d clip=%s height=%.2f\n", gameLocal.time,
+									  GetName( ), int( moveName ), flip, height );
+				}
 				GetPhysics( )->SetLinearVelocity( launch );
 				if ( wall ) {
 					spawnArgs.SetBool( "slowMoFall", true );
@@ -4635,15 +4641,23 @@ void jkxJedi::PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &positio
 }
 
 // Jedi_ClearPathToSpot checks both clearance and floor support along the segment.
-static bool ClearWalkToEnemy( jkxJedi &actor, const idEntity &target, const idVec3 &dest ) {
-	const idVec3 start = actor.GetPhysics( )->GetOrigin( );
-	idBounds	 hull  = actor.GetPhysics( )->GetBounds( );
+bool jkxJedi::ClearWalkToEnemy( const idEntity &target, const idVec3 &dest ) {
+	const idVec3 start = GetPhysics( )->GetOrigin( );
+	idBounds	 hull  = GetPhysics( )->GetBounds( );
 	const float	 step  = 18.0f;
 	hull[ 0 ].z += step;
+	const int mask = GetPhysics( )->GetClipMask( );
 	trace_t trace;
-	gameLocal.TraceBounds( &actor, trace, start, dest, hull, MASK_MONSTERSOLID, &actor );
+	if ( TraceStep( *this, trace, start, dest, hull, mask ) ) {
+		if ( DebugActions( ) ) {
+			const idEntity *hit = gameLocal.GetTraceEntity( trace );
+			gameLocal.Printf( "JEDI_DIRECT_PATH t=%d actor=%s result=startsolid hit=%s\n", gameLocal.time, GetName( ),
+							  hit ? hit->GetName( ) : "world" );
+		}
+		return false;
+	}
 	if ( trace.fraction < 1.0f ) {
-		return trace.fraction > 0.0f && gameLocal.GetTraceEntity( trace ) == &target;
+		return gameLocal.GetTraceEntity( trace ) == &target;
 	}
 	idVec3		direction = dest - start;
 	const float distance  = direction.Normalize( );
@@ -4651,8 +4665,9 @@ static bool ClearWalkToEnemy( jkxJedi &actor, const idEntity &target, const idVe
 	const float drop	  = dest.z > start.z ? step : 64.0f;
 	for ( float offset = stride; offset < distance; offset += stride ) {
 		const idVec3 sample = start + direction * offset;
-		gameLocal.TraceBounds( &actor, trace, sample, sample - idVec3( 0, 0, drop ), hull, MASK_MONSTERSOLID, &actor );
-		if ( trace.fraction >= 1.0f ) {
+		const idVec3 bottom = sample - idVec3( 0, 0, drop );
+		if ( !gameLocal.TraceBounds( this, trace, sample, bottom, hull, mask, this ) &&
+			 !gameLocal.TraceBounds( this, trace, sample, sample, hull, mask, this ) ) {
 			return false;
 		}
 	}
@@ -5279,7 +5294,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 	const bool		 holdingGrip = HoldingStrongGrip( );
 	if ( !holdingGrip && !spawnArgs.GetBool( "no_enemy_chase" ) &&
 		 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetInt( "wallRunSide" ) ) &&
-		 !ClearWalkToEnemy( *this, opponent, predicted ) ) {
+		 !ClearWalkToEnemy( opponent, predicted ) ) {
 		const bool recent =
 			jk2::JediRecentOpponent( gameLocal.time, spawnArgs.GetInt( "enemyLastSeenTime" ),
 									 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &opponent ) );
