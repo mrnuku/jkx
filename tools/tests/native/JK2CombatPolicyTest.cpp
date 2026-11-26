@@ -699,9 +699,11 @@ static bool CheckLowEvasion( ) {
 	return jk2::JediSaberBusy( false, 301, true, false, false ) &&
 		   jk2::JediSaberBusy( false, 301, false, false, true ) &&
 		   !jk2::JediSaberBusy( true, 301, false, true, false ) &&
-		   !jk2::JediSaberBusy( false, 300, true, true, true ) &&
-		   jk2::JediLowJump( draws, jk2::RANK_LT_JG, true ) == 225 && draws.count == 0 &&
-		   jk2::JediLowJump( draws, jk2::RANK_CREWMAN, false ) == 320 &&
+		   !jk2::JediSaberBusy( false, 300, true, true, true ) && jk2::JediEvasionCharge( 320, true, true ) == 0 &&
+		   jk2::JediEvasionCharge( 225, true, true ) == 225 && jk2::JediEvasionCharge( 320, true, false ) == 320 &&
+		   jk2::JediEvasionCharge( 225, false, false ) == 0 && jk2::JediEvasionCharge( 320, false, false ) == 0 &&
+		   jk2::JediEvasionCharge( 0, true, false ) == 0 && jk2::JediLowJump( draws, jk2::RANK_LT_JG, true ) == 225 &&
+		   draws.count == 0 && jk2::JediLowJump( draws, jk2::RANK_CREWMAN, false ) == 320 &&
 		   jk2::JediLowJump( draws, jk2::RANK_COMMANDER, true ) == 320 && draws.valid && draws.count == 3;
 }
 
