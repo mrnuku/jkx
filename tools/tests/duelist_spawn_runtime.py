@@ -27,6 +27,7 @@ def main():
     ambush.add_argument("--patrol-npc-return", action="store_true", help="acquire Desann from his returning saber")
     ambush.add_argument("--sentry-untargetable-owner", action="store_true", help="keep the deployed sentry owner untargetable after knockdown")
     ambush.add_argument("--sentry-depletion", action="store_true", help="exercise the last ammunition count on an authored PAS")
+    ambush.add_argument("--disruptor-dodge", action="store_true", help="fire one primary disruptor shot at a grounded Reborn")
     ambush.add_argument("--sentry-fire", action="store_true", help="observe a deployed sentry firing at a Jedi without assigning either enemy")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
     ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
@@ -121,6 +122,13 @@ def main():
     if args.patrol_npc_return:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "ai_debugActions *",
                     "testMission call watchNpcReturn", "waitMsec 3000"]
+    if args.disruptor_dodge:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget", "give all",
+                    "testWeaponScope weapon_disruptor", "testMission call setupPatrol", "waitMsec 500",
+                    "testMission call placeRangedActors", "waitMsec 1000", "ai_debugActions patroller",
+                    "openq4_testInput 250 aim patroller joint thoracic", "waitMsec 270", "testMission call reportDisruptorTarget", "waitMsec 100",
+                    "openq4_testInput 100 aim patroller joint thoracic attack", "waitMsec 180",
+                    "testMission call reportDisruptorTarget", "waitMsec 900"]
     if args.sentry_depletion:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupPatrol", "waitMsec 300", "testMission call placeRangedActors",
@@ -426,6 +434,9 @@ void placeRangedActors() {
     placeOnFloor($patroller, '820 -1092 0');
     placeOnFloor($player1, '940 -1092 0');
     $player1.setViewAngles('12 180 0');
+}
+void reportDisruptorTarget() {
+    sys.println("DISRUPTOR_TARGET hp=" + $patroller.getHealth() + " speedUntil=" + $patroller.getKey("force_speed_until"));
 }
 void prepareLiquidCombat() {
     $patroller.setHealth(2000);
@@ -968,6 +979,15 @@ void killShadow() {
         if states != ["1", "1", "0", "1"] or not requests or any(int(request) for request in requests):
             raise RuntimeError(f"Wrong dry/submerged/dry blade or submerged requests: {states}, {requests}")
         print(args.submerged_saber, "blade:", states, "submerged decisions:", len(requests))
+        return
+    if args.disruptor_dodge:
+        states = re.findall(r"^DISRUPTOR_TARGET hp=(\d+) speedUntil=(\d*)$", log, re.M)
+        shot = re.search(r"^JKX_DISRUPTOR_SHOT (\d+) 0 1 ", log, re.M)
+        if (not shot or len(states) != 2 or not (log.index("DISRUPTOR_TARGET hp=") < shot.start() < log.rindex("DISRUPTOR_TARGET hp="))
+                or states[0][0] != states[1][0]
+                or int(states[1][1] or 0) <= int(shot[1])):
+            raise RuntimeError(f"Grounded torso dodge missing: shot={shot}, target states={states}")
+        print(shot[0], "health and Force Speed deadline:", states)
         return
     if args.sentry_depletion:
         before, marker, after = log.partition("PAS_INSPECT target=1")
