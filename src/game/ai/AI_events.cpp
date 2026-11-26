@@ -1477,6 +1477,8 @@ void idAI::Event_SetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "actor_invincible", enabled );
 		} else if ( idStr::Icmp( field, "SET_PLAYER_USABLE" ) == 0 ) {
 			spawnArgs.SetBool( "actor_player_usable", enabled );
+		} else if ( idStr::Icmp( field, "SET_NO_FORCE" ) == 0 ) {
+			spawnArgs.SetBool( "force_immune", enabled );
 		} else if ( idStr::Icmp( field, "SET_NO_MINDTRICK" ) == 0 ) {
 			spawnArgs.SetBool( "no_mind_trick", enabled );
 		} else if ( idStr::Icmp( field, "SET_MORELIGHT" ) == 0 && spawnArgs.GetBool( "actor_fill_material" ) ) {

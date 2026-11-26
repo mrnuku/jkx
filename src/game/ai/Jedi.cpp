@@ -3729,14 +3729,28 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 		}
 		return true;
 	}
+	return PlayThrowResistance( caster, pull, false );
+}
+
+bool jkxJedi::PlayThrowResistance( idActor &caster, bool pull, bool noPenalty ) {
+	const int  now = gameLocal.time;
 	const bool running =
 		( !idStr::Icmp( GetEntityDefName( ), "desann" ) || !idStr::Icmp( GetEntityDefName( ), "luke" ) ) &&
 		( physicsObj.GetLinearVelocity( ).LengthSqr( ) > 10000.0f || spawnArgs.GetInt( "force_push_level" ) >= 3 ||
 		  spawnArgs.GetInt( "force_pull_level" ) >= 3 );
 	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	const bool		   both =
-		!running && !CrouchPose( legs.AnimFullName( ) ) && !InKnockdown( legs, now ) && ResistPoseUsesBothChannels( );
-	if ( !StartPhase( RECOVER, "BOTH_RESISTPUSH", false, !both ) ) {
+	const bool		   both = !running && GetPhysics( )->HasGroundContacts( ) && !CrouchPose( legs.AnimFullName( ) ) &&
+							  !InKnockdown( legs, now ) && ResistPoseUsesBothChannels( );
+	if ( noPenalty ) {
+		const int clip = GetAnim( ANIMCHANNEL_TORSO, "BOTH_RESISTPUSH" );
+		if ( !clip ) {
+			return false;
+		}
+		animator.PlayAnim( ANIMCHANNEL_TORSO, clip, now, 0 );
+		if ( both ) {
+			animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, now, 0 );
+		}
+	} else if ( !StartPhase( RECOVER, "BOTH_RESISTPUSH", false, !both ) ) {
 		return false;
 	}
 	const int animEnd = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
@@ -3745,8 +3759,10 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 	if ( spawnArgs.GetInt( "force_speed_until" ) > now ) {
 		penalty = int( penalty * cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( ) );
 	}
-	phaseEnd = now + penalty;
-	if ( !running ) {
+	if ( !noPenalty ) {
+		phaseEnd = now + penalty;
+	}
+	if ( !running && !noPenalty ) {
 		physicsObj.SetLinearVelocity( vec3_zero );
 		spawnArgs.SetInt( "dodgeMoveUntil", phaseEnd );
 	}
@@ -3758,11 +3774,26 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 		spawnArgs.SetInt( "voice_next", now + 3000 );
 	}
 	if ( DebugActions( ) ) {
-		gameLocal.Printf( "JEDI_THROW_RESIST t=%d actor=%s caster=%s pull=%d both=%d running=%d until=%d sound=%d\n",
-						  now, GetName( ), caster.GetName( ), int( pull ), int( both ), int( running ), phaseEnd,
-						  sound );
+		gameLocal.Printf(
+			"JEDI_THROW_RESIST t=%d actor=%s caster=%s pull=%d both=%d running=%d until=%d sound=%d noPenalty=%d\n",
+			now, GetName( ), caster.GetName( ), int( pull ), int( both ), int( running ), phaseEnd, sound,
+			int( noPenalty ) );
 	}
 	return true;
+}
+
+// ForceThrow checks SCF_NO_FORCE inside its broad-phase box before testing aim or line of sight.
+void jkxJedi::ReactToProtectedThrowTargets( idActor &caster, bool pull, float range ) {
+	idEntity	  *targets[ MAX_GENTITIES ];
+	const idBounds bounds = idBounds( OutcastActorOrigin( caster ) ).Expand( range );
+	const int	   count  = gameLocal.EntitiesTouchingBounds( &caster, bounds, MASK_ALL, targets, MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *target = targets[ i ];
+		if ( target != &caster && target->health > 0 && target->IsType( jkxJedi::Type ) &&
+			 target->spawnArgs.GetBool( "force_immune" ) && target->spawnArgs.GetBool( "saber_equipped" ) ) {
+			static_cast<jkxJedi *>( target )->PlayThrowResistance( caster, pull, true );
+		}
+	}
 }
 
 bool jkxJedi::ReceiveForceThrow( idActor &caster, bool pull, int rank ) {
@@ -3877,10 +3908,14 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	} else if ( power == FORCE_PUSH || power == FORCE_PULL ) {
 		spawnArgs.SetInt( "pushDebounce", now + 200 );
 		const bool	 pull	   = power == FORCE_PULL;
+		ReactToProtectedThrowTargets( *this, pull, jk2::ThrowRadius( rank ) );
+
 		const idVec3 origin	   = GetPhysics( )->GetOrigin( );
 		if ( target.IsType( jkxJedi::Type ) ) {
-			static_cast<jkxJedi &>( target ).ReceiveForceThrow( *this, pull, rank );
-		} else {
+			if ( !target.spawnArgs.GetBool( "force_immune" ) ) {
+				static_cast<jkxJedi &>( target ).ReceiveForceThrow( *this, pull, rank );
+			}
+		} else if ( !target.spawnArgs.GetBool( "force_immune" ) ) {
 			idPhysics *physics	  = target.GetPhysics( );
 			idVec3	   direction  = physics->GetOrigin( ) - origin;
 			direction.z			  = 0.0f;

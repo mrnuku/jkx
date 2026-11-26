@@ -47,6 +47,7 @@ public:
 	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );
 	void RecordSaberEvent( jk2::saberEventFlag_t event );
 	bool ResistLightning( );
+	static void ReactToProtectedThrowTargets( idActor &caster, bool pull, float range );
 	bool ReceiveForceThrow( idActor &caster, bool pull, int rank );
 	bool RepelGrip( idActor &caster, int gripRank );
 	bool BreakGrip( idActor &caster );
@@ -157,6 +158,7 @@ private:
 	bool CanStrongJump( bool midCut, bool advance );
 	bool TryForcePower( bool &attackPressed );
 	bool ResistPoseUsesBothChannels( );
+	bool PlayThrowResistance( idActor &caster, bool pull, bool noPenalty );
 	bool ResistJediThrow( idActor &caster, bool pull, int rank );
 	void ApplyThrowVelocity( idActor &caster, bool pull, int rank );
 	void HoldForceThrow( bool pull, bool torsoOnly );

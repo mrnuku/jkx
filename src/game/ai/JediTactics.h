@@ -599,6 +599,11 @@ enum class painSource_t {
 	CRUSH
 };
 
+inline float ThrowRadius( int rank ) {
+	static const float ranges[] = { 0.0f, 384.0f, 448.0f, 512.0f };
+	return ranges[ rank ];
+}
+
 inline float JediThrowStrength( bool pull, int rank, float distance ) {
 	if ( pull ) {
 		const float strength = distance < 200.0f ? distance : 200.0f;
