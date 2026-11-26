@@ -1,0 +1,6 @@
+model psgun {
+	mesh models/jk2/psgun.md5mesh
+	anim packed models/jk2/psgun_packed.md5anim
+	anim deploy models/jk2/psgun_deploy.md5anim
+	anim idle models/jk2/psgun_idle.md5anim
+}

@@ -176,6 +176,15 @@ static bool VideoPath( const char *path, char ( &normalized )[ 512 ], bool sourc
 	return true;
 }
 
+static bool AdditiveBackingLayers( const materialPlan_t &plan, int kept ) {
+	for ( int i = 1; i < kept; ++i ) {
+		if ( plan.stages[ i ].blend != MATERIAL_ADD ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool VideoStageSupported( const materialStage_t &stage, int stageCount ) {
 	return stageCount == 1 && stage.blend == MATERIAL_ADD && stage.frameCount == 1 && !stage.animated &&
 		   !stage.depthWrite && !stage.diffuse && !stage.environment && stage.alphaTest == MATERIAL_ALPHA_NONE;
@@ -1290,10 +1299,11 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages[ 0 ].blend == MATERIAL_ADD && strcmp( plan.stages[ 0 ].image, "textures/kejim/coolant" ) == 0 &&
 			stage.blend == MATERIAL_ALPHA && strcmp( stage.image, "models/items/bacta" ) == 0;
 		const bool vertexLitAlphaOverlay =
-			kept == 1 && record->stageCount == 2 && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
-			!plan.sourceSprite && stage.sourceLightingDiffuse && stage.blend == MATERIAL_ALPHA &&
-			plan.stages[ 0 ].blend == MATERIAL_OPAQUE && !plan.stages[ 0 ].sourceLightingDiffuse &&
-			plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE && !plan.stages[ 0 ].depthWrite;
+			kept > 0 && i == record->firstStage + record->stageCount - 1 && plan.sourceNoLightmap &&
+			plan.sourceOnlyVertexLighting && !plan.sourceSprite && stage.sourceLightingDiffuse &&
+			stage.blend == MATERIAL_ALPHA && plan.stages[ 0 ].blend == MATERIAL_OPAQUE &&
+			!plan.stages[ 0 ].sourceLightingDiffuse && plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE &&
+			!plan.stages[ 0 ].depthWrite && AdditiveBackingLayers( plan, kept );
 		const bool vertexLitCutoutOverlay =
 			kept > 0 && i == record->firstStage + record->stageCount - 1 && plan.sourceNoLightmap &&
 			plan.sourceOnlyVertexLighting && !plan.sourceSprite && stage.sourceLightingDiffuse &&

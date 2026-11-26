@@ -73,6 +73,7 @@ runtime_data = [
   ['def', 'jan.def'],
   ['def', 'emplaced.def'],
   ['def', 'sentry.def'],
+  ['def', 'portable_sentry.def'],
   ['def', 'interrogator_runtime.def'],
   ['def', 'gonk.def'],
   ['materials', 'charge_light.mtr'],

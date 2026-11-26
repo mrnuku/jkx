@@ -286,6 +286,24 @@ static void TestCompositeShaderExclusions( ) {
 }
 
 int MaterialFixtures( ) {
+	{
+		const char shader[] =
+			"models/test/sentry { q3map_nolightmap\nq3map_onlyvertexlighting\n"
+			"{ map backing tcMod scroll 0 1 }\n"
+			"{ map backing blendFunc GL_ONE GL_ONE rgbGen wave sin 0 1 0 2 tcMod scroll 0 1 }\n"
+			"{ map shell alphaFunc GE128 blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse } }";
+		shaderView_t		 source;
+		materialSettings_t	 settings;
+		materialDiagnostic_t diagnostic;
+		materialPlan_t		 plan;
+		Check( source.Open( reinterpret_cast<const unsigned char *>( shader ), sizeof( shader ) - 1 ) &&
+				   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.stages.Num( ) == 3 &&
+				   !plan.stages[ 0 ].diffuse && plan.stages[ 0 ].modifierCount == 1 &&
+				   plan.stages[ 1 ].blend == MATERIAL_ADD && plan.stages[ 1 ].rgbWave.kind == materialWave_t::SIN &&
+				   plan.stages[ 1 ].rgbWave.values[ 3 ] == 2 && plan.stages[ 1 ].modifierCount == 1 &&
+				   plan.stages[ 2 ].alphaTest == MATERIAL_ALPHA_GE128 && plan.stages[ 2 ].blend == MATERIAL_ALPHA,
+			   "portable sentry shell lost its ordered animated backing" );
+	}
 	TestCompositeShaderExclusions( );
 	KejimDomeFixture( );
 	ViewWeaponShadowFixture( );
