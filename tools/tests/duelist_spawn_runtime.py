@@ -139,6 +139,7 @@ def main():
     ambush.add_argument("--ally-turn", type=int, choices=(0, 1, 2), help="shoot Luke until the retail difficulty threshold")
     ambush.add_argument("--ally-guilt", action="store_true", help="survive retaliation and check the ten-second guilt death")
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
+    ambush.add_argument("--npc-pull-player", action="store_true", help="check Desann's Pull impulse and the player's subsequent motion in Pit")
     ambush.add_argument("--outside-lock-push", action="store_true", help="aim a player Push at the Reborn in a Luke-Reborn lock")
     ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted", "strong-guard"), help="exercise player Pull and Push inputs in a paired saber lock")
     ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
@@ -162,6 +163,10 @@ def main():
         commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 500",
                          "testMission call spawnDuelists", "waitMsec 200", "testMission call reportHealth",
                          "waitMsec 100"])
+    if args.npc_pull_player:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "give all",
+                    "testWeaponScope weapon_e11", "remove tavion", "waitMsec 1200", "testMission call setupPlayerPull",
+                    "waitMsec 100", "ai_debugActions thrower", "testMission call samplePlayerPull", "waitMsec 12000"]
     if args.outside_lock_push:
         commands = ["g_skill 0", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 600",
                     "god", "notarget", "remove tavion", "waitMsec 800", "testMission call setupOutsideLock",
@@ -779,6 +784,28 @@ void inspectRangedFloor() {
     float f = sys.trace(p + '0 0 2', p - '0 0 3', $patroller.getMins(), $patroller.getMaxs(), 273, $patroller);
     vector n = sys.getTraceNormal();
     sys.println("RANGED_SUPPORT fraction=" + f + " normalZ=" + n_z + " pos=" + p);
+}
+void setupPlayerPull() {
+    placeOnFloor($player1, '825 -1359 0');
+    sys.setSpawnArg("name", "thrower");
+    sys.setSpawnArg("angle", "270");
+    sys.setSpawnArg("no_enemy_chase", "1");
+    sys.setSpawnArg("no_acrobatics", "1");
+    sys.setSpawnArg("force_lightning_level", "0");
+    sys.setSpawnArg("force_grip_level", "0");
+    sys.setSpawnArg("force_saber_throw_level", "0");
+    sys.setSpawnArg("force_pull_level", "3");
+    sys.setSpawnArg("origin", "860 -1092 -8");
+    entity owner = sys.spawn("desann");
+    placeOnFloor(owner, '860 -1092 0');
+    owner.setEnemy($player1);
+}
+void samplePlayerPull() {
+    float deadline = sys.getTime() + 12;
+    while (sys.getTime() < deadline) {
+        sys.println("PLAYER_SHOVE t=" + sys.getTime() + " p=" + $player1.getOrigin() + " v=" + $player1.getLinearVelocity());
+        sys.waitFrame();
+    }
 }
 void setupOutsideLock() {
     placeOnFloor($player1, '752 -1196 0');
@@ -1569,6 +1596,25 @@ void killShadow() {
                 math.dist(tuple(map(float, alert[2].split())), tuple(map(float, stuck[1].split()))) > 6):
             raise RuntimeError(f"Unexpected {charge} {sense} alert: {rows}, {stuck}, {alert}")
         print(stuck[0], alert[0])
+        return
+    if args.npc_pull_player:
+        hit = re.search(r"^JEDI_THROW_VELOCITY t=(\d+) actor=player1 pull=1 rank=3 distance=(\S+) strength=(\S+) before=(.+?) impulse=(.+?) after=(.+)$", log, re.M)
+        if not hit:
+            raise RuntimeError("Desann never pulled the player")
+        tick = int(hit[1])
+        strength = min(200., float(hit[2]))
+        before, impulse, after = (tuple(map(float, hit[i].split())) for i in (4, 5, 6))
+        expected = (before[0]+impulse[0], before[1]+impulse[1], max(strength, before[2]+impulse[2]))
+        if (abs(strength-float(hit[3])) > .002 or math.dist(expected, after) > .005
+                or abs(math.hypot(impulse[0]/4, impulse[1]/4, impulse[2]/7.5) - strength) > .002):
+            raise RuntimeError(f"Incorrect rank-three player impulse: {hit[0]}")
+        samples = [(round(float(t)*1000), tuple(map(float, p.split()))) for t, p in re.findall(
+            r"^PLAYER_SHOVE t=(\S+) p=(.*?) v=", log, re.M)]
+        initial = next((p for t,p in samples if t == tick), None)
+        following = next((p for t,p in samples if t == tick+32), None)
+        if not initial or not following or following[2] <= initial[2] or sum((following[i]-initial[i])*impulse[i] for i in (0,1)) <= 0:
+            raise RuntimeError("Player physics failed to carry the impulse into the following two frames")
+        print(f"Desann Pull at {tick} ms: velocity {after}, player moved {math.dist(initial, following):.2f} units over 32 ms")
         return
     if args.outside_lock_push:
         observations = re.split(r"^OUTSIDE_LOCK_INPUT_\d+ *$", log, flags=re.M)[1:]

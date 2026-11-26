@@ -160,7 +160,7 @@ private:
 	bool ResistPoseUsesBothChannels( );
 	bool PlayThrowResistance( idActor &caster, bool pull, bool noPenalty );
 	bool ResistJediThrow( idActor &caster, bool pull, int rank );
-	void ApplyThrowVelocity( idActor &caster, bool pull, int rank );
+	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	void HoldForceThrow( bool pull, bool torsoOnly );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );

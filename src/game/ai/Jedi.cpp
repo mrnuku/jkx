@@ -3825,20 +3825,20 @@ bool jkxJedi::ReceiveForceThrow( idActor &caster, bool pull, int rank ) {
 		}
 	}
 	if ( !ResistJediThrow( caster, pull, rank ) ) {
-		ApplyThrowVelocity( caster, pull, rank );
+		ApplyThrowVelocity( caster, *this, pull, rank );
 	}
 	return true;
 }
 
 // ForceThrow and G_Throw preserve the receiver's velocity and impose a minimum upward speed.
-void jkxJedi::ApplyThrowVelocity( idActor &caster, bool pull, int rank ) {
-	idVec3		direction = OutcastActorOrigin( *this ) - OutcastActorOrigin( caster );
+void jkxJedi::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank ) {
+	idVec3		direction = OutcastActorOrigin( receiver ) - OutcastActorOrigin( caster );
 	const float distance  = direction.Normalize( );
 	const float strength  = jk2::JediThrowStrength( pull, rank, distance );
 	if ( pull ) {
 		direction = -direction;
 	}
-	const float mass	= spawnArgs.GetFloat( "physicsBounce" );
+	const float mass	= receiver.spawnArgs.GetFloat( "physicsBounce" );
 	const float scale	= g_knockback.GetFloat( ) * strength / ( mass > 0.0f ? mass : 200.0f );
 	idVec3		impulse = direction * scale;
 	if ( g_gravity.GetFloat( ) > 0.0f ) {
@@ -3846,18 +3846,23 @@ void jkxJedi::ApplyThrowVelocity( idActor &caster, bool pull, int rank ) {
 		impulse.y *= 0.8f;
 		impulse.z *= 1.5f;
 	}
-	const idVec3 previous = physicsObj.GetLinearVelocity( );
+	const idVec3 previous = receiver.GetPhysics( )->GetLinearVelocity( );
 	idVec3		 velocity = previous + impulse;
 	velocity.z			  = Max( velocity.z, strength );
-	physicsObj.SetLinearVelocity( velocity );
-	if ( spawnArgs.GetInt( "dodgeMoveUntil" ) <= gameLocal.time ) {
-		spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + idMath::ClampInt( 50, 200, int( strength * 2 ) ) );
+	receiver.GetPhysics( )->SetLinearVelocity( velocity );
+	const int hold = idMath::ClampInt( 50, 200, int( strength * 2 ) );
+	if ( receiver.IsType( idPlayer::Type ) ) {
+		idPlayer &player = static_cast<idPlayer &>( receiver );
+		static_cast<idPhysics_Player *>( player.GetPlayerPhysics( ) )->SetKnockBack( hold );
+	} else if ( receiver.spawnArgs.GetInt( "dodgeMoveUntil" ) <= gameLocal.time ) {
+		receiver.spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + hold );
 	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_THROW_VELOCITY t=%d actor=%s pull=%d rank=%d distance=%.3f strength=%.3f before=%s "
 						  "impulse=%s after=%s\n",
-						  gameLocal.time, GetName( ), int( pull ), rank, distance, strength, previous.ToString( 3 ),
-						  impulse.ToString( 3 ), physicsObj.GetLinearVelocity( ).ToString( 3 ) );
+						  gameLocal.time, receiver.GetName( ), int( pull ), rank, distance, strength,
+						  previous.ToString( 3 ), impulse.ToString( 3 ),
+						  receiver.GetPhysics( )->GetLinearVelocity( ).ToString( 3 ) );
 	}
 }
 
@@ -3936,6 +3941,8 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			if ( !target.spawnArgs.GetBool( "force_immune" ) ) {
 				static_cast<jkxJedi &>( target ).ReceiveForceThrow( *this, pull, rank );
 			}
+		} else if ( target.IsType( idPlayer::Type ) && !target.spawnArgs.GetBool( "force_immune" ) ) {
+			ApplyThrowVelocity( *this, target, pull, rank );
 		} else if ( !target.spawnArgs.GetBool( "force_immune" ) ) {
 			idPhysics *physics	  = target.GetPhysics( );
 			idVec3	   direction  = physics->GetOrigin( ) - origin;
