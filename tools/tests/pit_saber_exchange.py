@@ -788,6 +788,32 @@ def check_npc_lightning(trace, rank):
     raise RuntimeError(f"No complete rank-{rank} NPC Lightning sequence observed in {len(starts)} casts")
 
 
+def check_attack_voices(trace, stage):
+    played = 0
+    decisions = {(tick, actor) for tick, actor in re.findall(
+        r"^DUEL_DECIDE t=(\d+) actor=(\w+) request=[123] ", trace, re.M)}
+    for tick, actor, variant, duration, until in re.findall(
+            r"^JEDI_ATTACK_VOICE t=(\d+) actor=(\w+) event=([123]) health=\d+ style=\d+ sound=(\d+) until=(\d+)$",
+            trace, re.M):
+        if (tick, actor) not in decisions or actor == "luke" or int(until) != int(tick) + 1000:
+            raise RuntimeError(f"Invalid attack speech for {actor} at {tick}")
+        declaration = (stage / "def" / f"{actor}.def").read_text()
+        profile = re.search(r'"voice_profile"\s+"([^"]+)"', declaration)[1]
+        folder = stage / "sound/jk2/npc_voice" / profile
+        sample = folder / f"combat{variant}.wav"
+        if not sample.is_file():
+            sample = folder / "combat1.wav"
+        expected = 0
+        if sample.is_file():
+            with wave.open(str(sample)) as sound:
+                expected = 1000 * sound.getnframes() / sound.getframerate()
+        if abs(int(duration) - expected) > 2:
+            raise RuntimeError(f"{actor} combat{variant} lasted {duration} ms, expected {expected:.1f}")
+        played += int(duration) > 0
+        print(f"Attack speech at {tick}: {actor} event {variant}, playback {duration} ms")
+    return played
+
+
 def check_hilt_deflection_voices(trace, voices):
     slaps = {(tick, defender) for tick, defender in re.findall(
         r"^DUEL_HILT_DROP t=(\d+) actor=\w+ target=(\w+)$", trace, re.M)}
@@ -1397,7 +1423,10 @@ def main():
                         help="instrumented OpenJK2 SP module built with openjo_duel_trace.patch")
     parser.add_argument("--hold-reborn", action="store_true", help="verify a grounded Reborn cancels an ordinary evasion jump when chase is disabled")
     parser.add_argument("--hold-fire", action="store_true", help="verify Tavion can parry but cannot attack under SET_DONT_FIRE")
+    parser.add_argument("--attack-voice", action="store_true", help="check a wounded Reborn's numbered attack voice in a duel")
     args = parser.parse_args()
+    if args.attack_voice and not (args.native_only and args.battle == "near" and args.opponent == "reborn"):
+        parser.error("--attack-voice requires a native near Luke–Reborn duel")
     if args.hold_fire and not (args.native_only and args.battle == "near" and args.opponent == "tavion"):
         parser.error("--hold-fire requires a native near Luke–Tavion duel")
     if args.hold_reborn and not (args.native_only and args.battle == "near" and args.opponent == "reborn"):
@@ -1542,6 +1571,8 @@ def main():
         stem += "_hold_reborn"
     if args.hold_fire:
         stem += "_hold_fire"
+    if args.attack_voice:
+        stem += "_attack_voice"
     if args.parry_fall:
         stem += "_parry_fall"
     if args.held_disarm:
@@ -1661,6 +1692,8 @@ def main():
                 native[-1] += " saber_style 1 npc_rank ensign"
             if args.hold_reborn:
                 native[-1] += " no_enemy_chase 1"
+            if args.attack_voice:
+                native[-1] += " health 1000"
             if args.throw_alternate:
                 native[-1] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
                                " force_grip_level 0 force_lightning_level 0")
@@ -2112,6 +2145,9 @@ void presentAlternateTarget() {
                         raise RuntimeError(f"Expected a safe evasion request without takeoff at {tick}")
                 print("Chase-disabled Reborn evasion cancellations:", decisions)
             report_deflections(native_trace)
+            played = check_attack_voices(native_trace, root / ".install/jkx")
+            if args.attack_voice and not played:
+                raise RuntimeError("Wounded Reborn produced no audible attack voice")
             check_hilt_deflection_voices(native_trace, root / ".install/jkx/sound/jk2/npc_voice")
             if args.single_frame_recoil:
                 check_single_frame_recoil(native_trace)
