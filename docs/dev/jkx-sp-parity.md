@@ -2400,3 +2400,9 @@ In staged Pit, the controlled E-11 emitter fired 56 shots. At rank three Desann 
 Jedi_TryJump excludes the five knockdowns, active get-ups and four active cardinal rolls by the actual lower-body animation. An ordinary saber return is eligible for the short forward jump. JKX previously gated that jump on its combat phase and missed a roll playing independently on the legs. The short-jump path now accepts a saber return and leaves the torso with its move controller. The charged jump's two-channel interruption policy still needs separate qualification.
 
 In the staged non-character pursuit control Reborn took off at 1808 ms and landed on the target. On the second approach the fixture held BOTH_ROLL_F on the legs. Seven pursuit decisions from 5216 through 5808 ms rejected the jump while the sampled roll timer was positive, with no takeoff on those ticks. This is a deliberately imposed roll. A short chase during a naturally playing saber return still needs a matched pose sample.
+
+### Full-body dodge during Force Push recovery
+
+In the medium Pit bridge fight Luke started Push at 72672 ms with a weapon deadline of 73322. Jedi_SaberBlockGo sets weaponTime to the torso timer when a full-body dodge takes over. At 72784 both of Luke's channels sampled BOTH_DODGE_BR, ending at 73234. He resumed attacking at 73248, the first simulation tick after the dodge ended. The verifier now recognizes this replacement only when the requested clip actually starts on both channels. Replaying the trace with an early release at 73232, or substituting a standing leg pose on the binding tick, failed the check in each case.
+
+The repeated bridge fight ended with Luke's death. Luke started 80 units below Tavion at 624 ms and hit her at 10896 ms.
