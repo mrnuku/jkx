@@ -18,6 +18,41 @@ STATE( "State_Combat", jkxStormtrooper::State_Trooper )
 STATE( "Torso_Surrender", jkxStormtrooper::State_Torso_Surrender )
 END_CLASS_STATES
 
+// NPC_BSST_Patrol holsters Imperial weapons. G_SetEnemy restores the weapon
+// from inventory on acquisition. Scripted disarm and surrender remove it.
+void jkxStormtrooper::UpdateWeaponPresentation( ) {
+	const char *kind = spawnArgs.GetString( "npc_class" );
+	if ( health > 0 && !IsHidden( ) && ( !idStr::Icmp( kind, "imperial" ) || !idStr::Icmp( kind, "impworker" ) ) ) {
+		if ( spawnArgs.GetBool( "weapon_none" ) ) {
+			spawnArgs.Delete( "weaponHolstered" );
+		} else if ( ( enemy.ent && enemy.ent->health > 0 ) || spawnArgs.GetBool( "force_fire" ) ) {
+			if ( spawnArgs.GetBool( "weaponHolstered" ) ) {
+				const char *attack =
+					spawnArgs.GetString( "weapon_attack", spawnArgs.FindKey( "def_attack_bryar" ) ? "bryar" : "e11" );
+				if ( EnsureWeaponAttachment( attack ) ) {
+					spawnArgs.Delete( "weaponHolstered" );
+					if ( DebugActions( ) ) {
+						gameLocal.Printf( "ST_DRAW actor=%s weapon=%s\n", GetName( ), attack );
+					}
+				}
+			}
+		} else if ( !spawnArgs.GetBool( "weaponHolstered" ) ) {
+			for ( int i = 0; i < attachments.Num( ); ++i ) {
+				idEntity *item = attachments[ i ].ent.GetEntity( );
+				if ( item && item->GetBindMaster( ) == this && item->spawnArgs.GetBool( "weapon_attachment" ) &&
+					 !item->IsHidden( ) ) {
+					item->Hide( );
+					spawnArgs.SetBool( "weaponHolstered", true );
+					if ( DebugActions( ) ) {
+						gameLocal.Printf( "ST_HOLSTER actor=%s attachment=%s\n", GetName( ), item->GetName( ) );
+					}
+				}
+			}
+		}
+	}
+	jkxNPC::UpdateWeaponPresentation( );
+}
+
 // Outcast NPC_ST_Pain changes posture before the common NPC pain sequence.
 bool jkxStormtrooper::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction,
 							int location ) {

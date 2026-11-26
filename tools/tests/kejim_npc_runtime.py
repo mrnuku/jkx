@@ -579,16 +579,23 @@ def main() -> None:
         notice = re.search(rf"ST_NOTICE t=\d+ actor={actor} target=(\S+)", log)
         if not notice:
             raise RuntimeError("The grey officer did not acquire an opponent")
+        if f"ST_HOLSTER actor={actor} " not in log[:notice.start()] or f"ST_DRAW actor={actor} weapon=bryar" not in log[notice.end():]:
+            raise RuntimeError("The grey officer did not holster his pistol on patrol and draw it after acquisition")
         patrol = rf"testMissionAI: name={actor} .*?goal=q3_navgoal_\d+"
         pursuit = rf"testMissionAI: name={actor} .*?goal={re.escape(notice[1])}\b"
-        if not re.search(patrol, log[:notice.start()]) or not re.search(pursuit, log[notice.end():]):
-            raise RuntimeError("Missing transition from the officer's authored route to pursuing his opponent")
+        combat = log[notice.end():]
+        orders = re.findall(rf"ST_SQUAD [^\n]*actor={actor} enemy={re.escape(notice[1])} [^\n]*goal=(q3_combat_point_\d+) state=\d+ point=[1-9]\d*", combat)
+        movement = "pursuit" if re.search(pursuit, combat) else next(
+            (point for point in orders if re.search(rf"testMissionAI: name={actor} [^\n]*goal={point}\b", combat)), None
+        )
+        if not re.search(patrol, log[:notice.start()]) or movement is None:
+            raise RuntimeError("Missing transition from authored patrol to pursuit or an owned squad combat point")
         if f"WEAPON_SHOT actor={actor} weapon=weapon_bryar" not in log:
             raise RuntimeError("The grey officer never fired his sidearm")
         positions = set(re.findall(rf"testMission: name={actor} health=[1-9]\d* .*?origin=\(([^)]+)\)", log))
         if len(positions) < 2:
             raise RuntimeError("No movement observed for the living officer")
-        print(f"The officer moved through {len(positions)} sampled positions, pursued {notice[1]}, and fired his Bryar.")
+        print(f"The officer drew his pistol against {notice[1]}, moved through {len(positions)} positions ({movement}), and fired.")
         return
     if args.shuttle:
         rates = dict(re.findall(r"^TURN_(RIGHT|DOWN|STILL) ([-.\d]+)", log, re.M))
