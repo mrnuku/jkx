@@ -1,6 +1,8 @@
 #pragma once
 
-class jkxInterrogator : public idAI {
+#include "NPC.h"
+
+class jkxInterrogator : public jkxNPC {
 public:
 	CLASS_PROTOTYPE( jkxInterrogator );
 

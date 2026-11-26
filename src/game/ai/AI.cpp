@@ -785,83 +785,6 @@ void idAI::InitNonPersistentSpawnArgs ( void ) {
 
 // Raven JK2 cg_players.cpp and AI_Stormtrooper.cpp use different retail
 // voice channels. The converter supplies only named, bounded NPC profiles.
-void idAI::BindVoiceProfile( ) {
-	const char *profile = spawnArgs.GetString( "voice_profile" );
-	if ( profile[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
-		return;
-	}
-	const idDict *voice = gameLocal.FindEntityDefDict( va( "voice_%s", profile ), false );
-	if ( voice == NULL ) {
-		gameLocal.Warning( "JKX: unknown NPC voice profile '%s' on '%s'", profile, GetName( ) );
-		return;
-	}
-
-	struct binding_t {
-		const char *cue;
-		const char *key;
-	};
-
-	static const binding_t bindings[] = {
-		{ "pain100", "snd_pain_small" }, { "pain75", "snd_pain_medium" },  { "pain50", "snd_pain_large" },
-		{ "pain25", "snd_pain_huge" },	 { "death", "snd_profile_death" }, { "battle", "snd_battle" },
-		{ "anger", "snd_anger" },		 { "falling", "snd_falling" },	   { "chase", "snd_chase" },
-		{ "cover", "snd_cover" },		 { "lost", "snd_lost" },		   { "suspicious", "snd_suspicious" },
-		{ "taunt", "snd_taunt" },		 { "combat", "snd_combat" },	   { "deflect", "snd_deflect" },
-		{ "victory", "snd_victory" },	 { "gloat", "snd_gloat" },		   { "pushed", "snd_pushed" },
-		{ "confuse", "snd_confuse" },	 { "jump", "snd_jump" },		   { "land", "snd_land" },
-		{ "ffturn", "snd_ffturn" },		 { "ffwarn", "snd_ffwarn" },	   { "choke", "snd_choke" },
-		{ "gasp", "snd_gasp" },			 { "pushfail", "snd_pushfail" } };
-	for ( const binding_t &binding : bindings ) {
-		const char *sound = voice->GetString( binding.cue );
-		if ( sound[ 0 ] != '\0' ) {
-			spawnArgs.Set( binding.key, sound );
-		}
-	}
-	spawnArgs.SetInt( "voice_debounce_min", voice->GetInt( "debounce_min", "10000" ) );
-	spawnArgs.SetInt( "voice_debounce_max", voice->GetInt( "debounce_max", "15000" ) );
-	spawnArgs.SetInt( "voice_team_debounce", voice->GetInt( "team_debounce", "4000" ) );
-	spawnArgs.Set( "voice_combat_chatter", voice->GetString( "combat_chatter" ) );
-	spawnArgs.SetBool( "voice_ready", true );
-}
-
-void idAI::PlayCombatVoice( const char *cue ) {
-	if ( !spawnArgs.GetBool( "voice_ready" ) || aifl.dead || health <= 0 || IsHidden( ) || combat.fl.noChatter ||
-		 spawnArgs.GetBool( "no_combat_talk" ) || cinematic || gameLocal.inCinematic ||
-		 gameLocal.GetCamera( ) != NULL || gameLocal.world == NULL || team < 0 || team > 31 || IsSpeaking( ) ||
-		 gameLocal.time < spawnArgs.GetInt( "voice_next" ) ) {
-		return;
-	}
-	const idStr key = idStr( "snd_" ) + cue;
-	if ( spawnArgs.GetString( key.c_str( ) )[ 0 ] == '\0' ) {
-		return;
-	}
-	const idStr teamKey = va( "voice_team%d_next", team );
-	if ( gameLocal.time < gameLocal.world->spawnArgs.GetInt( teamKey.c_str( ) ) ) {
-		return;
-	}
-	const int			  emitterIndex = GetSoundEmitter( );
-	const idSoundEmitter *emitter =
-		emitterIndex > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, emitterIndex ) : NULL;
-	if ( emitter != NULL && emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
-		return;
-	}
-	int length = 0;
-	if ( StartSound( key.c_str( ), SND_CHANNEL_VOICE, SSF_IS_VO, false, &length ) && length > 0 ) {
-		const int minimum = Max( 1000, spawnArgs.GetInt( "voice_debounce_min", "10000" ) );
-		const int maximum = Max( minimum, spawnArgs.GetInt( "voice_debounce_max", "15000" ) );
-		spawnArgs.SetInt( "voice_next",
-						  gameLocal.time + minimum + gameLocal.random.RandomInt( maximum - minimum + 1 ) );
-		gameLocal.world->spawnArgs.SetInt(
-			teamKey.c_str( ), gameLocal.time + Max( spawnArgs.GetInt( "voice_team_debounce", "4000" ), length ) );
-		spawnArgs.SetInt( "voice_count", spawnArgs.GetInt( "voice_count" ) + 1 );
-		if ( cvarSystem->GetCVarBool( "developer" ) ) {
-			gameLocal.Printf( "JKX_COMBAT_VOICE %s %s %s %d\n", GetName( ), cue, spawnArgs.GetString( key.c_str( ) ),
-							  length );
-		}
-	}
-}
-
 /*
 =====================
 idAI::Spawn
@@ -1537,74 +1460,6 @@ void idAI::UpdateLiquid( void ) {
 
 // Raven JK2 CG_G2PlayerHeadAnims uses the talker's voice level to
 // choose FACE_TALK1 through FACE_TALK4 on its separate face bone.
-void idAI::UpdateFace( ) {
-	const idDeclModelDef *model = animator.ModelDef( );
-	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || IsHidden( ) || head.GetEntity( ) != NULL ||
-		 model == NULL || model->NumJointsOnChannel( ANIMCHANNEL_HEAD ) == 0 ||
-		 idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) != 0 ) {
-		return;
-	}
-	const jointHandle_t face = animator.GetJointHandle( "face" );
-	if ( face == INVALID_JOINT || animator.GetChannelForJoint( face ) != ANIMCHANNEL_HEAD ||
-		 animator.GetAnim( "FACE_TALK1" ) == 0 || gameLocal.time < spawnArgs.GetInt( "face_next" ) ) {
-		return;
-	}
-	spawnArgs.SetInt( "face_next", gameLocal.time + 50 );
-	float peak	= 0.0f;
-	int	  level = 0;
-	if ( aifl.dead || health <= 0 ) {
-		level = -1;
-	} else {
-		const int		emitterIndex = GetSoundEmitter( );
-		idSoundEmitter *emitter =
-			emitterIndex > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, emitterIndex ) : NULL;
-		if ( emitter != NULL && emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
-			emitter->AmplitudeHistory( SND_CHANNEL_VOICE, &peak, 1 );
-			if ( peak >= 0.02f ) {
-				level = peak >= 0.75f ? 4 : 1 + int( peak * 4.0f );
-			}
-		}
-	}
-	const int		   previousLevel = spawnArgs.GetInt( "face_level" );
-	const int		   previousClip	 = spawnArgs.GetInt( "face_clip" );
-	const idAnimBlend *headPose		 = animator.CurrentAnim( ANIMCHANNEL_HEAD );
-	const int		   activeClip	 = headPose != NULL ? headPose->AnimNum( ) : 0;
-	if ( level == 0 ) {
-		if ( previousClip == 0 ) {
-			return;
-		}
-		if ( previousClip == activeClip ) {
-			// A held frame on the exclusive head channel must release to the base pose.
-			animator.Clear( ANIMCHANNEL_HEAD, gameLocal.time, 0 );
-		}
-		spawnArgs.SetInt( "face_clip", 0 );
-	} else {
-		const char *pose = level < 0 ? "FACE_DEAD" : va( "FACE_TALK%d", level );
-		const int	clip = animator.GetAnim( pose );
-		if ( clip == 0 || ( clip == previousClip && clip == activeClip ) ) {
-			return;
-		}
-		const frameBlend_t first = { 0, 0, 0, 1.0f, 0.0f };
-		animator.SetFrame( ANIMCHANNEL_HEAD, clip, first );
-		spawnArgs.SetInt( "face_clip", clip );
-	}
-	spawnArgs.SetInt( "face_level", level );
-	if ( previousLevel != level && cvarSystem->GetCVarBool( "developer" ) ) {
-		const idAnimBlend *torsoPose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
-		const idAnimBlend *legsPose	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-		// Retail face clips animate the mouth joints under a fixed face root.
-		const jointHandle_t jaw = animator.GetJointHandle( "jaw" );
-		idVec3				jawOrigin;
-		idMat3				jawAxis;
-		const bool			posed = jaw != INVALID_JOINT && animator.GetChannelForJoint( jaw ) == ANIMCHANNEL_HEAD &&
-									animator.GetJointLocalTransform( jaw, gameLocal.time, jawOrigin, jawAxis );
-		gameLocal.Printf( "JKX_FACE %s %d %.4f %s %s | %s | %s\n", GetName( ), level, peak,
-						  torsoPose != NULL ? torsoPose->AnimFullName( ) : "-",
-						  legsPose != NULL ? legsPose->AnimFullName( ) : "-", posed ? jawOrigin.ToString( 4 ) : "-",
-						  posed ? jawAxis.ToAngles( ).ToString( 4 ) : "-" );
-	}
-}
-
 // Predict a descending actor's path into an authored falling-death volume.
 static bool HeadsIntoFatalFall( idAI &actor ) {
 	idPhysics	 *physics  = actor.GetPhysics( );
@@ -1864,35 +1719,6 @@ void idAI::Think( void ) {
 idAI::UpdateFocus
 ============
 */
-bool idAI::GetWatchPoint( idVec3 &point ) {
-	if ( IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( this )->RearAttackWatchPoint( point ) ) {
-		return true;
-	}
-	// The authored cinematic behavior uses the watch target for facing. In
-	// ordinary combat the target stays assigned while native aim takes priority.
-	if ( !cinematic || !spawnArgs.GetBool( "passive" ) || aifl.dead ) {
-		return false;
-	}
-	const int spawnId = spawnArgs.GetInt( "watch_target_id" );
-	if ( spawnId == 0 ) {
-		return false;
-	}
-	idEntityPtr<idEntity> reference;
-	if ( !reference.SetSpawnId( spawnId ) ) {
-		spawnArgs.Delete( "watch_target_id" );
-		return false;
-	}
-	idEntity *target = reference.GetEntity( );
-	if ( target == NULL || target->IsHidden( ) ) {
-		return false;
-	}
-	point = target->GetPhysics( )->GetOrigin( );
-	if ( target->IsType( idActor::Type ) ) {
-		point = static_cast<idActor *>( target )->GetEyePosition( );
-	}
-	return true;
-}
-
 void idAI::UpdateFocus( const idMat3 &orientationAxis ) {
 	idVec3 watchPoint;
 	if ( allowJointMod && allowEyeFocus && !lookTarget && GetWatchPoint( watchPoint ) ) {
@@ -3018,10 +2844,6 @@ void idAI::ClearEnemy( bool dead ) {
 idAI::UpdateEnemyPosition
 =====================
 */
-bool idAI::IsHoldingPosition( ) const {
-	return !aifl.scripted && leader.GetEntity( ) == NULL && spawnArgs.GetBool( "hold_disable_enemy_proximity" );
-}
-
 float idAI::EnemyProximityRange( ) const {
 	return IsHoldingPosition( ) ? 0.0f : combat.awareRange;
 }
@@ -6298,13 +6120,7 @@ void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, boo
 	aiManager.ReMarkAllReachBlocked();
 
 	if ( !moveStarted && allowFallback && destEnt != NULL ) {
-		idVec3 destination;
-		int	   destinationArea;
-		if ( NavGoalOverlapDestination( *destEnt, destination, destinationArea ) ) {
-			moveStarted = StartMove( MOVE_TO_POSITION, destination, destinationArea, destEnt, NULL, minDist );
-		} else if ( DirectNavGoalDestination( *destEnt, destination ) ) {
-			moveStarted = StartMove( MOVE_TO_POSITION_DIRECT, destination, 0, destEnt, NULL, minDist );
-		}
+		moveStarted = StartFallbackMove( *destEnt, minDist );
 	}
 
 	// A scripted move that cannot run is a hard progression blocker: the map

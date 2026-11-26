@@ -1,6 +1,8 @@
 #pragma once
 
-class jkxGonk : public idAI {
+#include "NPC.h"
+
+class jkxGonk : public jkxNPC {
 public:
 	CLASS_PROTOTYPE( jkxGonk );
 

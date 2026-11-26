@@ -24,7 +24,7 @@ entityDef humanoid_death {
 
 entityDef jan {
 	"inherit" "humanoid_death"
-	"spawnclass" "idAI"
+	"spawnclass" "jkxNPC"
 	"voice_profile" "jan"
 	"look_joint cervical" "0.35 0.35 0"
 	"look_joint cranium" "0.65 0.65 0"

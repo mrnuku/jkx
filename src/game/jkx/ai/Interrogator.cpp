@@ -10,7 +10,7 @@
 static const float INTERROGATOR_REACH = 64.0f;
 
 
-CLASS_DECLARATION( idAI, jkxInterrogator )
+CLASS_DECLARATION( jkxNPC, jkxInterrogator )
 END_CLASS
 
 void jkxInterrogator::Spawn( ) {

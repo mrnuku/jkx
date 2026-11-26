@@ -13275,7 +13275,7 @@ static void ExportJK2ShuttleGuards( const char *base ) {
 	// Raven's default hfov is 90 degrees on each side. The SDK takes the full angle.
 	definitions +=
 		"}\nentityDef stormtrooper\n{\n\"inherit\" \"humanoid_death\"\n"
-		"\"spawnclass\" \"idAI\"\n\"voice_profile\" \"stormtrooper\"\n"
+		"\"spawnclass\" \"jkxNPC\"\n\"voice_profile\" \"stormtrooper\"\n"
 		"\"snd_footstep\" \"footstep_clank\"\n"
 		"\"model\" \"stormtrooper_af_model\"\n\"health\" \"30\"\n\"team\" \"1\"\n"
 		"\"fov\" \"180\"\n"
@@ -14157,7 +14157,7 @@ static void ExportJK2BaseSecurity( const char *base ) {
 		}
 	}
 	definitions += "}\nentityDef base_security_officer\n{\n\"inherit\" \"humanoid_death\"\n"
-				   "\"spawnclass\" \"idAI\"\n\"voice_profile\" \"imperial\"\n"
+				   "\"spawnclass\" \"jkxNPC\"\n\"voice_profile\" \"imperial\"\n"
 				   "\"snd_footstep\" \"footstep_boot\"\n"
 				   "\"model\" \"base_security_officer_model\"\n\"health\" \"40\"\n\"team\" \"1\"\n"
 				   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
@@ -14278,7 +14278,7 @@ static void ExportJK2DefaultImperial( const char *base ) {
 					  "anim ranged_attack models/jk2/default_imperial_attack.md5anim\n"
 					  "{\nframe 2 ai_attack weapon rhand\n}\n}\n"
 					  "entityDef default_imperial\n{\n\"inherit\" \"humanoid_death\"\n"
-					  "\"spawnclass\" \"idAI\"\n\"voice_profile\" \"imperial\"\n"
+					  "\"spawnclass\" \"jkxNPC\"\n\"voice_profile\" \"imperial\"\n"
 					  "\"snd_footstep\" \"footstep_boot\"\n"
 					  "\"model\" \"default_imperial_model\"\n\"health\" \"20\"\n\"team\" \"1\"\n"
 					  "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"

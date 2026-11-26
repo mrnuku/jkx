@@ -644,9 +644,24 @@ public:
 protected:
 
 	virtual bool			CanPlayChatterSounds			( void ) const;
-	void UpdateFace( );
-	void BindVoiceProfile( );
-	void PlayCombatVoice( const char *cue );
+	void Event_LookAt( idEntity *lookAt );
+	void Event_SetHealth( float newHealth );
+	bool ScriptedBegin( bool endWithIdle, bool allowDormant = false );
+	void ScriptedEnd( void );
+	void CancelScriptedShots( );
+
+	virtual bool RangedChaseEnabled( ) const {
+		return false;
+	}
+
+	virtual void UpdateFace( ) {
+	}
+
+	virtual void BindVoiceProfile( ) {
+	}
+
+	virtual void PlayCombatVoice( const char *cue ) {
+	}
 	void					UpdateChatter					( void );
 
 
@@ -697,7 +712,6 @@ public:
 	// steering
 	virtual void			ApplyImpulse					( idEntity *ent, int id, const idVec3 &point, const idVec3 &impulse, bool splash = false );
 	void					GetAnimMoveDelta				( const idMat3 &oldaxis, const idMat3 &axis, idVec3 &delta );
-	bool SetActorWidth( float halfWidth );
 	void ApplyScriptMoveSpeed( idVec3 &delta ) const;
 	void					CheckObstacleAvoidance			( const idVec3 &goalPos, idVec3 &newPos, idReachability* goalReach=0  );
 	bool					GetMovePos						( idVec3 &seekPos, idReachability** seekReach=0 );
@@ -790,8 +804,11 @@ public:
 	bool SetEnemy( idEntity *newEnemy, bool authored = false );
 	void					ClearEnemy						( bool dead = false );
 
-	void					UpdateEnemy						( void );
-	bool IsHoldingPosition( ) const;
+	void UpdateEnemy( void );
+
+	virtual bool IsHoldingPosition( ) const {
+		return false;
+	}
 	float EnemyProximityRange( ) const;
 	void					UpdateEnemyPosition				( bool force = true );
 	void					UpdateEnemyVisibility			( void );
@@ -832,8 +849,11 @@ public:
 
 	// AI script state management
 	void					UpdateStates					( void );
-	void					UpdateFocus						( const idMat3& orientationAxis );
-	bool GetWatchPoint( idVec3 &point );
+	void UpdateFocus( const idMat3 &orientationAxis );
+
+	virtual bool GetWatchPoint( idVec3 &point ) {
+		return false;
+	}
 	bool AllowNavGoalCombat( ) const;
 	void UpdateNavGoalCombat( );
 	bool UpdateCombatPoint( );
@@ -1019,8 +1039,6 @@ public:
 
 private:
 
-	bool					ScriptedBegin					( bool endWithIdle, bool allowDormant = false );
-	void					ScriptedEnd						( void );
 
 	/*
 	===============================================================================
@@ -1173,11 +1191,9 @@ private:
 
 	void					Event_Activate						( idEntity *activator );
 	void					Event_Touch							( idEntity *other, trace_t *trace );
-	void					Event_LookAt						( idEntity* lookAt );
 	
 	void					Event_SetAngles						( idAngles const &ang );
 	void					Event_SetEnemy						( idEntity *ent );
-	void					Event_SetHealth						( float newHealth );
 	void					Event_SetTalkTarget					( idEntity *target );
 	void					Event_SetTalkState					( int state );
 	void					Event_ResetTalkCount				( void );
@@ -1254,26 +1270,9 @@ private:
 	void					Event_Speak							( const char *speechDecl );
 	void					Event_SpeakRandom					( const char *speechDecl );
 
-	idEntity *FindNavGoal( const char *goalName );
-	bool ReachedNavGoal( const idEntity &goal ) const;
-	bool NavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
-	bool NavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
-	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;
-	void Event_SetActor( const char *field, float value );
-	void Event_LookTarget( const char *target );
-	void Event_SetNamedEnemy( const char *target );
-	void Event_SetUseScript( float selection );
-	void Event_ViewTarget( const char *target );
-	void Event_WatchTarget( const char *target );
-	void Event_SetNamedLeader( const char *target );
-	void Event_PlayBodyAnim( const char *clip );
-	void Event_PlayUpperAnim( const char *clip );
-	bool PlayAnimation( const char *clip, bool upperOnly );
-	void Event_HoldAnim( );
-	void Event_HoldUpperAnim( );
-	bool HoldAnimation( bool upperOnly );
-	void Event_StartNavGoal( const char *goalName );
-	void Event_NavGoalStatus( const char *goalName );
+	virtual bool StartFallbackMove( idEntity &goal, float minDist ) {
+		return false;
+	}
 	void					Event_ScriptedMove					( idEntity* destEnt, float minDist, bool endWithIdle );
 	void					Event_ScriptedFace					( idEntity* faceEnt, bool endWithIdle );
 	void					Event_ScriptedAnim					( const char* animname, int blendFrames, bool loop, bool endWithIdle );
