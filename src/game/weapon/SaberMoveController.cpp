@@ -32,8 +32,7 @@ bool jkxSaberMoveController::Committed( ) const {
 }
 
 bool jkxSaberMoveController::MayStart( saberMoveName_t move, event_t event ) const {
-	if ( Paired( ) || gameLocal.time < releaseEnd || gameLocal.time < weaponReadyAfterLock || move <= LS_READY ||
-		 move >= LS_MOVE_MAX ) {
+	if ( Paired( ) || gameLocal.time < LockWeaponUntil( ) || move <= LS_READY || move >= LS_MOVE_MAX ) {
 		return false;
 	}
 	if ( !Committed( ) ) {
@@ -969,8 +968,8 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 		idActor		&actor	 = *actors[ i ];
 		const idVec3 forward = actor.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( actor ).viewAngles.ToForward( )
 															  : actor.viewAxis[ 0 ];
-		if ( !controllers[ i ] || controllers[ i ]->Paired( ) || controllers[ i ]->releaseEnd > gameLocal.time ||
-			 controllers[ i ]->weaponReadyAfterLock > gameLocal.time || actor.health <= 0 || actor.IsHidden( ) ||
+		if ( !controllers[ i ] || controllers[ i ]->Paired( ) ||
+			 controllers[ i ]->LockWeaponUntil( ) > gameLocal.time || actor.health <= 0 || actor.IsHidden( ) ||
 			 actor.GetPainDebounceTime( ) > gameLocal.time - 1000 ||
 			 ( controllers[ i ]->current == LS_A_BACKSTAB && controllers[ i ]->endTime > gameLocal.time + 300 ) ||
 			 !actor.GetAnimator( )->GetAnim( LockClip( poses[ i ] ) ) ||

@@ -64,6 +64,10 @@ public:
 		return endTime;
 	}
 
+	int LockWeaponUntil( ) const {
+		return Max( releaseEnd, weaponReadyAfterLock );
+	}
+
 	bool Committed( ) const;
 
 	jkx::saberBlocking_t Blocking( ) const {
