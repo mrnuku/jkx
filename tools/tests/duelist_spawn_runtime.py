@@ -163,6 +163,8 @@ def main():
     if args.player_throw:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "notarget",
                     "testMission call setupMindTarget", "waitMsec 400", "ai_debugActions mind_target",
+                    "testMission call prepareProtectedThrow", "waitMsec 100", "openq4_testInput 100 impulse 54",
+                    "waitMsec 160", "testMission call reportProtectedThrow", "waitMsec 1300",
                     "testMission call prepareThrowTarget", "waitMsec 100", "openq4_testInput 100 impulse 54 aim mind_target",
                     "waitMsec 1400", "testMission call prepareThrowTarget", "waitMsec 100",
                     "openq4_testInput 100 impulse 55 aim mind_target", "waitMsec 1400",
@@ -773,6 +775,15 @@ void prepareThrowTarget() {
     $player1.setKey("force_push_level", "1");
     $player1.setKey("force_pull_level", "3");
     $player1.setKey("force_energy", "100");
+}
+void prepareProtectedThrow() {
+    prepareThrowTarget();
+    $mind_target.jkxSetActor("SET_NO_FORCE", 1);
+    $player1.setViewAngles('0 0 0');
+}
+void reportProtectedThrow() {
+    sys.println("SCRIPT_THROW movement=" + $mind_target.getFloatKey("dodgeMoveUntil") + " hand=" + $mind_target.getFloatKey("forcePushUntil") + " velocity=" + $mind_target.getLinearVelocity());
+    $mind_target.jkxSetActor("SET_NO_FORCE", 0);
 }
 void prepareFacingThrowTarget() {
     prepareThrowTarget();
@@ -1493,6 +1504,12 @@ void killShadow() {
         return
     if args.player_throw:
         away, marker, facing = log.partition("PLAYER_THROW_FACING")
+        protected = re.search(r"^JEDI_THROW_RESIST t=(\d+) actor=mind_target caster=player1 pull=0 both=1 running=0 until=(\d+) sound=\d+ noPenalty=1$", away, re.M)
+        sample = re.search(r"^SCRIPT_THROW movement=([\d.]+) hand=([\d.]+) velocity=(.+)$", away, re.M)
+        if (not protected or not sample or not re.search(r"^JKX_FACE mind_target .* BOTH_RESISTPUSH BOTH_RESISTPUSH \|", away[protected.end():sample.start()], re.M)
+                or int(protected[2]) > int(protected[1]) or float(sample[1]) != 0
+                or float(sample[2]) <= int(protected[1]) or any(abs(float(v)) > 0.01 for v in sample[3].strip("'").split())):
+            raise RuntimeError(f"Missing penalty-free protected response: {protected}, {sample}")
         throws = re.findall(r"^JEDI_THROW_VELOCITY t=(\d+) actor=mind_target pull=([01]) rank=(\d+) .*? impulse=([^ ]+) ", away, re.M)
         if [(pull, rank) for _, pull, rank, _ in throws] != [("0", "1"), ("1", "3")] or not float(throws[0][3]) < 0 < float(throws[1][3]):
             raise RuntimeError(f"Expected opposed direct Push and cone Pull impulses, got {throws}")

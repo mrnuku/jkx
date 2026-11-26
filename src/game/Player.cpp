@@ -181,15 +181,15 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 		return;
 	}
 	// Raven ForceThrow uses direct aim for narrow ranks and a cone for the rest.
-	static const float ranges[]	   = { 0.0f, 384.0f, 448.0f, 512.0f };
 	static const float pushCones[] = { 1.0f, 1.0f, 0.8f, 0.6f };
 	static const float pullCones[] = { 1.0f, 1.0f, 1.0f, 0.8f };
-	const float		   range	   = ranges[ rank ];
+	const float		   range	   = jk2::ThrowRadius( rank );
 	const float		   cone		   = pull ? pullCones[ rank ] : pushCones[ rank ];
 	const idVec3	   eye		   = player->GetEyePosition( );
 	const idVec3	   forward	   = player->viewAngles.ToForward( );
 	trace_t			   trace;
 	int				   moved = 0;
+	jkxJedi::ReactToProtectedThrowTargets( *player, pull, range );
 	if ( cone >= 1.0f ) {
 		gameLocal.TracePoint( player, trace, eye, eye + forward * range, MASK_SHOT_BOUNDINGBOX, player );
 		if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL ) {

@@ -5395,10 +5395,10 @@ static void TestIcarusActorFlags( ) {
 									"SET_FACE_MOVEDIR",	 "SET_DONT_FLEE",	  "SET_IGNOREPAIN",	   "SET_INVINCIBLE",
 									"SET_PLAYER_USABLE", "SET_PLAYER_USABLE", "SET_DONT_FLEE",	   "SET_LOCKED_ENEMY",
 									"SET_NOTARGET",		 "SET_PLAYER_LOCKED", "SET_PLAYER_LOCKED", "SET_NO_MINDTRICK",
-									"SET_NO_MINDTRICK" };
-	const char	 *values[]		= { "NULL",	   "none", "true", "false", "true",	 "false", "true",
-									"false",   "true", "true", "true",	"false", "true",  "false",
-									"DEFAULT", "true", "true", "true",	"false", "true",  "false" };
+									"SET_NO_MINDTRICK",	 "SET_NO_FORCE",	  "SET_NO_FORCE" };
+	const char	 *values[]		= { "NULL", "none", "true",	 "false", "true",  "false", "true",	   "false",
+									"true", "true", "true",	 "false", "true",  "false", "DEFAULT", "true",
+									"true", "true", "false", "true",  "false", "true",	"false" };
 	const int	  fieldCount	= sizeof( fields ) / sizeof( fields[ 0 ] );
 	static_assert( sizeof( fields ) == sizeof( values ), "Actor flags require matching values" );
 	int			  offset			= 8;
@@ -5428,8 +5428,10 @@ static void TestIcarusActorFlags( ) {
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "owner.jkxSetActor( \"SET_NO_MINDTRICK\", 1 )" ) != NULL &&
-			   strstr( script, "owner.jkxSetActor( \"SET_NO_MINDTRICK\", 0 )" ) != NULL,
-		   "Mind trick flags lost their values" );
+			   strstr( script, "owner.jkxSetActor( \"SET_NO_MINDTRICK\", 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_NO_FORCE\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_NO_FORCE\", 0 )" ) != NULL,
+		   "Force immunity flags lost their values" );
 	Check( strstr( script, "owner.jkxSetActor( \"SET_DONT_FLEE\", 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_LOCKED_ENEMY\", 1 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_NOTARGET\", 1 )" ) != NULL,
