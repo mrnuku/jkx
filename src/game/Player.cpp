@@ -15,6 +15,7 @@
 
 #include "ai/AI.h"
 #include "ai/Jedi.h"
+#include "OutcastRandom.h"
 #include "ai/AI_Manager.h"
 #include "Weapon.h"
 #include "weapon/WeaponSaber.h"
@@ -449,6 +450,7 @@ const idEventDef EV_Player_EnableObjectives( "enableObjectives" );
 const idEventDef EV_Player_DisableObjectives( "disableObjectives" );
 
 // mekberg: don't suppress showing of new objectives anymore
+static const idEventDef EV_Player_GuiltDeath( "<guiltDeath>" );
 static const idEventDef EV_Player_CloseObjectiveNotice( "<jkxCloseObjectiveNotice>" );
 static void UpdateObjectiveNotice( idPlayer &player, bool restart = false );
 static const idEventDef EV_Player_CloseCompletedNotice( "<jkxCloseCompletedNotice>" );
@@ -513,6 +515,7 @@ CLASS_DECLARATION( idActor, idPlayer )
 	EVENT ( EV_Player_DisableObjectives,	idPlayer::Event_DisableObjectives )
 
 // mekberg: don't suppress showing of new objectives anymore
+	EVENT( EV_Player_GuiltDeath, idPlayer::Event_GuiltDeath )
 	EVENT( EV_Player_CloseObjectiveNotice, idPlayer::Event_CloseObjectiveNotice )
 	EVENT( EV_Player_CloseCompletedNotice, idPlayer::Event_CloseCompletedNotice )
 	EVENT ( EV_Player_AllowNewObjectives,	idPlayer::Event_AllowNewObjectives )
@@ -2006,6 +2009,8 @@ idPlayer::Init
 ==============
 */
 void idPlayer::Init( void ) {
+	CancelEvents( &EV_Player_GuiltDeath );
+	spawnArgs.Delete( "guiltDeath" );
 	FreeJK2ForceLightning( );
 	const char			*value;
 	if ( entityNumber == gameLocal.localClientNum ) {
@@ -11458,7 +11463,8 @@ void idPlayer::UpdateAnimState( ) {
 	if ( health <= 0 ) {
 		if ( !spawnArgs.GetBool( "body_dead" ) ) {
 			animator.ClearAllAnims( gameLocal.time, 0 );
-			animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( "BOTH_DEATH1" ), gameLocal.time, 100 );
+			const char *clip = spawnArgs.GetBool( "guiltDeath" ) ? "BOTH_FORCEHEAL_START" : "BOTH_DEATH1";
+			animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( clip ), gameLocal.time, 100 );
 			spawnArgs.SetBool( "body_dead", true );
 		}
 		return;
@@ -15860,6 +15866,10 @@ void idPlayer::CalculateRenderView( void ) {
 			if ( mounted != NULL && mounted->IsType( jkxEmplaced::Type ) && IsJK2ForceWorld( ) ) {
 				// Outcast always presents the visible rider from the gun's seat camera.
 				GetPresentationViewPos( renderView->vieworg, renderView->viewaxis );
+			} else if ( health <= 0 && spawnArgs.GetBool( "guiltDeath" ) ) {
+				OffsetThirdPersonView( 180.0f, pm_thirdPersonRange.GetFloat( ), pm_thirdPersonHeight.GetFloat( ),
+									   true );
+				altViewKind = PRESENTATION_ALT_VIEW_DEATH;
 			} else if ( g_stopTime.GetBool( ) ) {
 				GetPresentationViewPos( renderView->vieworg, renderView->viewaxis );
 				SmoothenRenderView( true );
@@ -18480,6 +18490,42 @@ static void UpdateObjectiveNotice( idPlayer &player, bool restart ) {
 		player.ShowObjective( "newObjective" );
 		player.CancelEvents( &EV_Player_CloseObjectiveNotice );
 		player.PostEventMS( &EV_Player_CloseObjectiveNotice, 5000 );
+	}
+}
+
+// G_CheckEndLevelTimers uses a strict deadline and leaves an already dead player alone.
+void idPlayer::StartGuiltDeathTimer( ) {
+	if ( !EventIsPosted( &EV_Player_GuiltDeath ) ) {
+		PostEventMS( &EV_Player_GuiltDeath, 10001 );
+		gameLocal.sessionCommand = "objectiveFailed";
+	}
+}
+
+void idPlayer::Event_GuiltDeath( ) {
+	if ( health <= 0 ) {
+		return;
+	}
+	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) && spawnArgs.GetBool( "saber_active", "1" ) ) {
+		weapon->CleanupWeapon( );
+		spawnArgs.SetBool( "saber_active", false );
+	}
+	health = 0;
+	spawnArgs.SetBool( "guiltDeath", true );
+	FailObjective( "" );
+	minRespawnTime = gameLocal.time + 2000;
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+		if ( ent->IsType( idAI::Type ) ) {
+			idAI *ally = static_cast<idAI *>( ent );
+			if ( ally->team == team && ally->aifl.undying ) {
+				ally->aifl.undying = false;
+				ally->health	   = Min( ally->health, 5 + jk2::RandomInteger( gameLocal.random, 36 ) );
+			}
+		}
+	}
+	UpdateAnimState( );
+	if ( developer.GetBool( ) ) {
+		gameLocal.Printf( "PLAYER_GUILT_DEATH t=%d pose=%s respawn=%d\n", gameLocal.time,
+						  animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ), minRespawnTime );
 	}
 }
 
