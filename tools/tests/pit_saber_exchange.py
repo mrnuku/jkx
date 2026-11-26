@@ -1219,9 +1219,10 @@ def report_attack_playback(trace):
         for clip in power_clips.get(power, ())}
     force_casts = {(tick, actor, power) for tick, actor, power in re.findall(
         r"^DUEL_FORCE_START t=(\d+) actor=(\w+) power=(force_(?:push|pull)_level) ", trace, re.M)}
-    resist_poses = {(tick, actor) for tick, actor, start in re.findall(
+    # A later-thinking caster can interrupt a defender after its pose was sampled that tick.
+    resist_poses = {(start, actor) for tick, actor, start in re.findall(
         r"^SABER_POSE t=(\d+) actor=(\w+) move=\d+ torso=BOTH_RESISTPUSH frame=\d+ start=(\d+) ", trace, re.M)
-        if tick == start}
+        if int(tick) - int(start) in (0, 16)}
     resisted_throws = {(actor, tick): caster for tick, actor, caster, pull in re.findall(
         r"^JEDI_THROW_RESIST t=(\d+) actor=(\w+) caster=(\w+) pull=([01]) ", trace, re.M)
         if (tick, actor) in resist_poses and (tick, caster, "force_pull_level" if pull == "1" else "force_push_level") in force_casts}
