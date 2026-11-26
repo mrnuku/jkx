@@ -76,6 +76,19 @@ void obstructSettledHilt() {
     while ($desann.getKey("saberDroppedVelocity") == "") {
         sys.waitFrame();
     }
+    if ($hilt_panel.getIntKey("testFollower")) {
+        while ($desann.getIntKey("saberSettledTime") <= 0) {
+            sys.waitFrame();
+        }
+        $hilt_panel.setOrigin($desann.getVectorKey("npc_saber_position"));
+        $desann.becomePassive(1);
+        $desann.setEnemy($null_entity);
+        $desann.setLeader($player1);
+        sys.println("HILT_OBSTRUCTED");
+        sys.wait(5.5);
+        $hilt_panel.remove();
+        return;
+    }
     $desann.setKey("no_enemy_chase", "0");
     $desann.setKey("no_ranged_fire", "1");
     $desann.setKey("walking", "-1");
@@ -1618,7 +1631,7 @@ def main():
     parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
     parser.add_argument("--throw-alternate", choices=("clear", "covered", "body-visible", "head-visible"),
                         help="introduce a second enemy after Desann throws and check homing with optional cover")
-    parser.add_argument("--hilt-recovery", choices=("clear", "blocked", "reload"), help="qualify a boss slapping a thrown saber down in the ranged encounter")
+    parser.add_argument("--hilt-recovery", choices=("clear", "blocked", "reload", "follower"), help="qualify a boss slapping a thrown saber down in the ranged encounter")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
     parser.add_argument("--reload-throw", action="store_true", help="save and restore Luke's throw during his Grip counter")
     parser.add_argument("--require-force-during-throw", action="store_true",
@@ -2057,8 +2070,8 @@ def main():
             if args.wrist_wall:
                 native.extend(['spawn func_static name wrist_panel solid 1 origin "400 -750 -100" mins "-7 -7 -7" maxs "7 7 7"',
                                'testMission call obstructReturn'])
-            if args.hilt_recovery == "blocked":
-                native.extend(['spawn func_static name hilt_panel solid 1 origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20"',
+            if args.hilt_recovery in ("blocked", "follower"):
+                native.extend([f'spawn func_static name hilt_panel solid 1 testFollower {int(args.hilt_recovery == "follower")} origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20"',
                                'testMission call obstructSettledHilt'])
             if args.return_wall:
                 native.extend([f'spawn func_static name return_panel solid 1 origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20" testExhaust {int(args.exhaust_return)}',
@@ -2517,7 +2530,7 @@ void presentAlternateTarget() {
     if reload_hilt:
         observation = re.compile(r"^DUEL_HILT_DROP .*actor=desann target=luke")
         clock_commands = "waitMsec 32\ntestMission player1"
-    with pit_fixture_script(profile, args.wrist_wall or args.hilt_recovery == "blocked" or args.return_wall, functions), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
+    with pit_fixture_script(profile, args.wrist_wall or args.hilt_recovery in ("blocked", "follower") or args.return_wall, functions), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
                       clock_commands, re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"),
                       20 if reload_hilt else args.battle_limit, observation):
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
@@ -2808,6 +2821,13 @@ void presentAlternateTarget() {
                         raise RuntimeError("Missing a clear pull followed by wrist catch")
                 elif end[1] != "HILT_RECOVER" or pull or "HILT_OBSTRUCTED" not in flight or not 5000 < int(end[2]) - int(settle[1]) <= 5016:
                     raise RuntimeError("Obstructed hilt missed its five-second settlement deadline")
+                elif args.hilt_recovery == "follower":
+                    hilt = re.match(r"pos=(.*)$", flight[settle.end():].splitlines()[0])
+                    rows = re.findall(r"^JEDI_FOLLOW_HILT t=(\d+) actor=desann hilt=(.*?) guide=(.*?) routed=([01])$",
+                                      flight[settle.end():], re.M)
+                    if not rows or not hilt or any(goal != hilt[1] or guide == goal for _, goal, guide, _ in rows):
+                        raise RuntimeError(f"Follower did not choose its own settled hilt: {rows}")
+                    print(f"Follower chose the settled hilt for {len(rows)} decisions, first and last: {rows[0]}, {rows[-1]}")
                 elif not re.search(r"^DUEL_RECHECK t=\d+ actor=desann previous=luke selected=alternate ", flight[:settle.start()], re.M):
                     raise RuntimeError("Desann did not switch to the closer opponent while the hilt fell")
                 else:
