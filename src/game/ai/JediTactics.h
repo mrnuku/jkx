@@ -416,7 +416,7 @@ inline jediTauntResponse_t JediTauntResponse( int reach, bool gesture, int remai
 // Both Grip branches in Jedi_CombatDistance request speech before executing the power.
 template<class Random>
 inline int JediGripTaunt( Random &random, int now, int chatter, int speakerUntil, int teamUntil ) {
-	if ( chatter > now || speakerUntil >= now || teamUntil >= now ) {
+	if ( JediTimerActive( chatter, now ) || speakerUntil >= now || teamUntil >= now ) {
 		return 0;
 	}
 	return 1 + random( 3 );
@@ -440,7 +440,7 @@ template<class Random> inline bool JediAttackVoice( Random &random, int style, i
 template<class Random>
 inline int JediTauntEvent( Random &random, int now, int chatter, int speakerUntil, int teamUntil, bool training,
 						   bool trainer ) {
-	if ( now < chatter || random( 4 ) != 0 || speakerUntil >= now || teamUntil >= now ) {
+	if ( JediTimerActive( chatter, now ) || random( 4 ) != 0 || speakerUntil >= now || teamUntil >= now ) {
 		return 0;
 	}
 	if ( training ) {

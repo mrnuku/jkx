@@ -1139,7 +1139,7 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 		return false;
 	}
 	if ( !acquire && !CanSee( best, false ) ) {
-		if ( until <= gameLocal.time ) {
+		if ( !jk2::JediTimerActive( until, gameLocal.time ) ) {
 			lookTarget = NULL;
 		}
 		return false;
@@ -1154,7 +1154,7 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 		}
 		return false;
 	}
-	if ( until <= gameLocal.time ) {
+	if ( !jk2::JediTimerActive( until, gameLocal.time ) ) {
 		if ( until == -1 ) {
 			spawnArgs.SetInt( "watchTime", gameLocal.time + 3000 + JediRandomInt( 2001 ) );
 			return false;
@@ -1393,7 +1393,7 @@ bool jkxJedi::UpdateGloat( ) {
 	const int  now	  = gameLocal.time;
 	const bool armed  = spawnArgs.GetBool( "saber_active" ) || SaberInFlight( );
 	if ( !victim || victim->health > 0 || GetEnemy( ) || aifl.scripted ||
-		 ( !armed && now >= spawnArgs.GetInt( "gloatTime" ) ) ) {
+		 ( !armed && !jk2::JediTimerActive( spawnArgs.GetInt( "gloatTime" ), now ) ) ) {
 		if ( !aifl.scripted && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == victim ) {
 			StopMove( MOVE_STATUS_DONE );
 		}
@@ -1406,12 +1406,12 @@ bool jkxJedi::UpdateGloat( ) {
 	}
 	const int interval = BehaviorInterval( );
 	spawnArgs.SetInt( "nextGloatThink", ( now - due < interval ? due : now ) + interval );
-	if ( now < spawnArgs.GetInt( "parryTime" ) ) {
+	if ( jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), now ) ) {
 		spawnArgs.SetInt( "parryTime", -1 );
 		spawnArgs.SetInt( "saberDefenseDebounce", now + 500 );
 	}
 	if ( armed ) {
-		if ( now >= spawnArgs.GetInt( "roamTime" ) ) {
+		if ( !jk2::JediTimerActive( spawnArgs.GetInt( "roamTime" ), now ) ) {
 			spawnArgs.SetInt( "roamTime", now + 2000 + JediRandomInt( 3001 ) );
 			AdjustAggression( -3 );
 		}
@@ -1766,7 +1766,7 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	// can keep the previous direction or pause before a reversal.
 	const int aggression = spawnArgs.GetInt( "aggression", "3" );
 	const bool enemyLocked = jkxSaberMoveController::IsPaired( &target );
-	const bool	canAdvance	= now >= spawnArgs.GetInt( "parryTime" ) || Rank( ) > jk2::RANK_LT;
+	const bool	canAdvance	= !jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), now ) || Rank( ) > jk2::RANK_LT;
 	int			direction;
 	if ( thrown ) {
 		const float desired = spawnArgs.GetFloat( "saberEntityDist" );
@@ -2062,7 +2062,7 @@ jk2::jediAttack_t jkxJedi::AttackRequest( idEntity &target ) {
 		}
 	}
 	return jk2::JediAttackRequest( locked, press, CanCounter( saberMoves.Current( ) ), EnemyDistance( target ) < 64.0f,
-								   gameLocal.time < spawnArgs.GetInt( "parryTime" ),
+								   jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), gameLocal.time ),
 								   spawnArgs.GetBool( "no_ranged_fire" ) );
 }
 
@@ -2346,7 +2346,7 @@ void jkxJedi::ReadIncomingSwing( bool decide ) {
 	const bool canReadBlade = observed && continuous && !SaberInFlight( ) &&
 							  baseDelta.LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) &&
 							  tipDelta.LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) &&
-							  gameLocal.time >= spawnArgs.GetInt( "parryReCalcTime" ) &&
+							  !jk2::JediTimerActive( spawnArgs.GetInt( "parryReCalcTime" ), gameLocal.time ) &&
 							  gameLocal.time >= spawnArgs.GetInt( "saberDefenseDebounce" );
 	if ( canReadBlade && BlockIncomingSwing( *attacker, base, tip, baseDelta, tipDelta ) ) {
 		return;
@@ -2690,7 +2690,7 @@ void jkxJedi::SetDefenseTimers( jk2::jediDefense_t defense ) {
 	}
 	const int debounce = jk2::JediParryDelay( JediRandomInt, skill, rank, tavion, defense, torsoRemaining );
 	spawnArgs.SetInt( "parryReCalcTime", gameLocal.time + JediRandomInt( debounce + 1 ) );
-	if ( gameLocal.time >= spawnArgs.GetInt( "parryTime" ) ) {
+	if ( !jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), gameLocal.time ) ) {
 		int hold = debounce;
 		if ( tavion ) {
 			hold = debounce / 2 + JediRandomInt( 3 * debounce / 2 - debounce / 2 + 1 );
@@ -3227,7 +3227,7 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 	spawnArgs.SetInt( "walking", 0 );
 	if ( choice <= 3 ) {
 		if ( ( rank == jk2::RANK_ENSIGN || rank > jk2::RANK_LT_JG ) &&
-			 gameLocal.time >= spawnArgs.GetInt( "parryTime" ) ) {
+			 !jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), gameLocal.time ) ) {
 			RequestEvasionPush( opponent );
 		}
 		return false;
@@ -3251,10 +3251,10 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 			return false;
 		}
 	}
-	const jk2::jediEvade_t fallback =
-		jk2::JediFailedStrafe( JediRandomInt, lightning, throwing, distance, attacking,
-							   spawnArgs.GetInt( "aggression", "3" ), gameLocal.time >= spawnArgs.GetInt( "parryTime" ),
-							   rank == jk2::RANK_ENSIGN || rank > jk2::RANK_LT_JG, acrobat );
+	const jk2::jediEvade_t fallback = jk2::JediFailedStrafe(
+		JediRandomInt, lightning, throwing, distance, attacking, spawnArgs.GetInt( "aggression", "3" ),
+		!jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), gameLocal.time ),
+		rank == jk2::RANK_ENSIGN || rank > jk2::RANK_LT_JG, acrobat );
 	if ( fallback == jk2::jediEvade_t::PUSH ) {
 		RequestEvasionPush( opponent );
 	} else if ( fallback == jk2::jediEvade_t::JUMP ) {
@@ -4241,12 +4241,12 @@ void jkxJedi::UpdateForcePower( ) {
 		EndForceChannel( false );
 		return;
 	}
-	if ( !grip && now < spawnArgs.GetInt( "holdLightning" ) ) {
+	if ( !grip && jk2::JediTimerActive( spawnArgs.GetInt( "holdLightning" ), now ) ) {
 		phaseEnd = now + 500;
 	}
 	const int gripInput = spawnArgs.GetInt( "gripEscapeCheck" );
 	if ( grip && spawnArgs.GetInt( "force_grip_level" ) > 1 && now >= gripInput &&
-		 now < spawnArgs.GetInt( "gripping" ) ) {
+		 jk2::JediTimerActive( spawnArgs.GetInt( "gripping" ), now ) ) {
 		// ForceGrip refreshes the existing power for 100 ms on each held input.
 		phaseEnd = now + 100;
 	}
@@ -4286,7 +4286,7 @@ void jkxJedi::UpdateForcePower( ) {
 		target->spawnArgs.SetInt( "force_grip_until", now + 100 );
 	} else {
 		const int startEnd = spawnArgs.GetInt( "lightningStartEnd" );
-		if ( startEnd > 0 && now >= startEnd && now < spawnArgs.GetInt( "holdLightning" ) &&
+		if ( startEnd > 0 && now >= startEnd && jk2::JediTimerActive( spawnArgs.GetInt( "holdLightning" ), now ) &&
 			 idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_FORCELIGHTNING_START" ) ==
 				 0 ) {
 			animator.CycleAnim( ANIMCHANNEL_TORSO, GetAnim( ANIMCHANNEL_TORSO, "BOTH_FORCELIGHTNING_HOLD" ), now, 0 );
@@ -5345,8 +5345,8 @@ void jkxJedi::CombatIdle( idEntity &opponent ) {
 	const jk2::jediIdle_t choice = jk2::JediCombatIdle(
 		JediRandomInt, EnemyDistance( opponent ), spawnArgs.GetInt( "aggression" ),
 		idStr::Icmp( spawnArgs.GetString( "npc_class" ), "shadowtrooper" ) == 0, team == TEAM_MARINE,
-		spawnArgs.GetBool( "saber_active" ), now >= spawnArgs.GetInt( "chatter" ),
-		now < spawnArgs.GetInt( "parryTime" ), SaberInFlight( ) );
+		spawnArgs.GetBool( "saber_active" ), !jk2::JediTimerActive( spawnArgs.GetInt( "chatter" ), now ),
+		jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), now ), SaberInFlight( ) );
 	if ( choice == jk2::jediIdle_t::NONE ) {
 		return;
 	}
@@ -5531,7 +5531,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 			}
 		}
 	}
-	if ( gameLocal.time >= spawnArgs.GetInt( "roamTime" ) ) {
+	if ( !jk2::JediTimerActive( spawnArgs.GetInt( "roamTime" ), gameLocal.time ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
 		const jk2::weapon_t weapon = jkxWeaponFire::Equipped( opponent );
 		const int			reach		= static_cast<int>( EnemyDistance( opponent ) );
@@ -5559,7 +5559,7 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 		}
 	}
 	ConsumeSaberEvents( );
-	if ( !holdingGrip && now < spawnArgs.GetInt( "gripping" ) ) {
+	if ( !holdingGrip && jk2::JediTimerActive( spawnArgs.GetInt( "gripping" ), now ) ) {
 		spawnArgs.SetInt( "gripping", 0 );
 		const int until = now + JediRandomInt( 1001 );
 		spawnArgs.SetInt( "attackDelay", until );
@@ -5954,7 +5954,7 @@ void jkxJedi::Think( ) {
 	// NPC_BSJedi_FollowLeader reaches it independently when the follower has no enemy.
 	const bool idlePatrolSearchDisabled = !enemy && !gloating && !leader && !combat.fl.aware;
 	if ( !idlePatrolSearchDisabled && !gloating && !aifl.scripted && enemy == NULL && !watching &&
-		 gameLocal.time >= spawnArgs.GetInt( "roamTime" ) ) {
+		 !jk2::JediTimerActive( spawnArgs.GetInt( "roamTime" ), gameLocal.time ) ) {
 		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
 		AdjustAggression( -1 );
 	}
