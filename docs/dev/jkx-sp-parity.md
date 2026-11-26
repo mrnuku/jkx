@@ -2610,3 +2610,9 @@ In a separate controlled fight Tavion was approaching Luke's corpse when a loopi
 ### Allied blocked-waypoint jump with landing clearance
 
 The earlier Kejim Post follower check already established that Luke requested a retry toward an intermediate AAS waypoint. On the current staged build, lowering the same four obstacles from 168 to 40 units let that decision execute. At 2432 ms, following the player with no combat target, Luke selected the waypoint at (-2357.11, 2272.18, 1748). The player and the final route destination were at (-2560, 2672, 1648.25). The pursuit arc cleared, both channels played BOTH_FLIP_F, and Luke rose from Z 1536.05. At 3008 ms he was airborne at Z 1812.25; at 4000 ms he was grounded on the player's level. With the tall enclosure the same waypoint was retried at 2432 ms and takeoff was rejected. Reproduce with `--kejim-follow-clearance` and `--kejim-follow-route` respectively.
+
+### Pursuit when the destination has no floor
+
+In the controlled Pit object chase the target was raised 200 units above Reborn. A lip blocked his direct approach while leaving the object visible. At 1808 ms all ten offset probes and the probe at the object's origin missed the floor. Reborn stayed grounded and attempted navigation on that decision. The target had no reachable AAS area. After the fixture reset the approach and lowered the same target, Reborn took off at 3312 ms and landed on it. The verifier samples peak height every frame because a short jump can fit between the ordinary one-second diagnostic samples.
+
+Both `--unsupported-chase` and the original `--nonactor-reach` passed. Retail falls back to the enemy origin after the ten misses and may assign the seventh velocity even after an obstruction. JKX enforces the requested unsafe-landing rejection. This case verifies a missing **destination** floor; a wall intercepting an arc to a supported destination is a different case.

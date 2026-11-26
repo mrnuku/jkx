@@ -117,6 +117,7 @@ def main():
     ambush.add_argument("--sentry-fire", action="store_true", help="observe a deployed sentry firing at a Jedi without assigning either enemy")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
     ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
+    ambush.add_argument("--unsupported-chase", action="store_true", help="check pursuit rejects an unsupported destination and recovers once it is lowered")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
     ambush.add_argument("--cloak-save", action="store_true", help="reload during a wounded Shadowtrooper's cloak transition")
@@ -320,11 +321,14 @@ def main():
         if args.portable_sentry:
             commands.append("notarget")
         commands.extend(["testMission call targetPortableSentry", "waitMsec 3000"])
-    if args.nonactor_reach:
+    if args.nonactor_reach or args.unsupported_chase:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupPatrol", "waitMsec 450", "ai_debugActions patroller",
                     "testMission call measureObjectReach", "waitMsec 600", "testMission call pursueObject",
                     "waitMsec 3500", "testMission patroller", "testMission call probeChaseRoll", "waitMsec 1000"]
+        if args.unsupported_chase:
+            index = commands.index("testMission call pursueObject")
+            commands[index:index] = ["testMission call raiseChaseObject", "waitMsec 1500", "remove approach_lip"]
     if args.submerged_saber:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "god", "testMission call setupPatrol",
                     "waitMsec 300", "testMission call placeRangedActors", "testMission call prepareLiquidCombat",
@@ -606,6 +610,21 @@ void measureObjectReach() {
     offset_z = offset_z + bottom_z - feet_z;
     sys.println("OBJECT_REACH expected=" + sys.vecLength(offset));
 }
+void raiseChaseObject() {
+    placeOnFloor($patroller, '970 -1092 0');
+    $patroller.setAngles('0 180 0');
+    $object_target.setOrigin($patroller.getOrigin() + '-160 0 200');
+    sys.setSpawnArg("name", "approach_lip");
+    sys.setSpawnArg("origin", $patroller.getOrigin() + '-44 0 0');
+    sys.setSpawnArg("mins", "-4 -55 0");
+    sys.setSpawnArg("maxs", "4 55 72");
+    sys.setSpawnArg("solid", "1");
+    sys.spawn("func_static");
+    $patroller.setKey("jumpChaseDebounce", "0");
+    $patroller.setKey("no_enemy_chase", "0");
+    $patroller.setKey("enemyCheckDebounceTime", "100000");
+    sys.println("OBJECT_UNSUPPORTED");
+}
 void pursueObject() {
     placeOnFloor($patroller, '970 -1092 0');
     $patroller.setAngles('0 180 0');
@@ -626,6 +645,14 @@ void pursueObject() {
         sys.waitFrame();
     }
     sys.println("OBJECT_CHASE_INPUT duck=" + $patroller.getKey("saberDuckUntil") + " forward=" + $patroller.getKey("duel_forwardmove"));
+    float apex = origin_z;
+    deadline = sys.getTime() + 1.2;
+    while (sys.getTime() < deadline) {
+        vector position = $patroller.getOrigin();
+        if (position_z > apex) { apex = position_z; }
+        sys.waitFrame();
+    }
+    sys.println("OBJECT_FLIGHT start=" + origin_z + " apex=" + apex);
 }
 void probeChaseRoll() {
     placeOnFloor($patroller, '970 -1092 0');
@@ -1556,7 +1583,14 @@ void killShadow() {
                 raise RuntimeError(f"Incorrect knockdown trajectory at {t}: {(dz, x, z)}, expected fraction {fraction}")
         print(deploy[0], push[0], empty[0], len(moving), "intermediate poses, final", samples[-1])
         return
-    if args.nonactor_reach:
+    if args.nonactor_reach or args.unsupported_chase:
+        if args.unsupported_chase:
+            approach = log.split("\nOBJECT_UNSUPPORTED", 1)[1].split("\nOBJECT_PURSUIT", 1)[0]
+            missed = re.findall(r"^DUEL_CHASE_LANDING t=(\d+) actor=patroller .* fraction=1\.0000 supported=0$", approach, re.M)
+            hunts = set(re.findall(r"^DUEL_HUNT t=(\d+) actor=patroller ", approach, re.M))
+            # Ten offset probes and the enemy origin must all miss on the same decision.
+            if not any(missed.count(tick) == 11 for tick in hunts) or re.search(r"^DUEL_(JUMP|TAKEOFF) ", approach, re.M):
+                raise RuntimeError("Unsupported destination did not reject takeoff and return to hunting")
         expected = re.search(r"^OBJECT_REACH expected=([\d.]+)", log, re.M)
         observed = re.search(r"^JEDI_ROAM .*actor=patroller opponent=object_target .*?reach=(-?\d+)", log, re.M)
         if not expected or not observed or int(float(expected[1])) != int(observed[1]):
@@ -1569,11 +1603,11 @@ void killShadow() {
         command = re.search(r"^OBJECT_CHASE_INPUT duck=(-?\d+|) forward=(-?\d+)$", pursuit, re.M)
         if not command or int(command[1] or 0) > int(jump[1]) or command[2] != "127":
             raise RuntimeError(f"Chase takeoff left stale duck or forward input: {command}")
-        states = re.findall(r"^DUEL_STATE t=(\d+) actor=patroller target=object_target .*?grounded=(\d) "
-                            r".*?support=(\S+)", pursuit, re.M)
-        airborne = next((int(t) for t, grounded, _ in states if int(t) >= int(jump[1]) and grounded == "0"), None)
-        if airborne is None or not any(int(t) > airborne and grounded == "1" and support == "object_target"
-                                       for t, grounded, support in states):
+        flight = re.search(r"^OBJECT_FLIGHT start=([-\d.]+) apex=([-\d.]+)", pursuit, re.M)
+        landings = re.findall(r"^DUEL_STATE t=(\d+) actor=patroller target=object_target .*?grounded=1 "
+                              r"z=([-\d.]+) .*?support=object_target ", pursuit, re.M)
+        if not flight or not any(int(t) > int(jump[1]) and float(flight[1]) < float(z) < float(flight[2])
+                                 for t, z in landings):
             raise RuntimeError("Reborn did not leave the ground and land on the object it was pursuing")
         roll = pursuit.split("\nOBJECT_ROLL", 1)[1]
         rejected = set(re.findall(r"^DUEL_CHASE_POSE t=(\d+) actor=patroller legs=BOTH_ROLL_F remaining=[1-9]\d*",
