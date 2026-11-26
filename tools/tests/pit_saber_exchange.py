@@ -1457,6 +1457,7 @@ def main():
     parser.add_argument("--parry-fall", action="store_true", help="observe strong-style guard knockdown and recovery")
     parser.add_argument("--held-disarm", nargs="?", const="knockaway", choices=("knockaway", "broken-guard"),
                         help="give Luke and Reborn extra health and observe a specific disarm and recovery")
+    parser.add_argument("--busy-guard", action="store_true", help="pose a long Reborn torso clip while Luke attacks and verify the busy defense")
     parser.add_argument("--weak-guard", action="store_true", help="observe a medium cut breaking Reborn's low defense")
     parser.add_argument("--single-frame-recoil", action="store_true", help="measure a fast-style one-frame deflection from actual blade contact")
     parser.add_argument("--duck-landing", action="store_true", help="check the leg pose after landing with an active defensive crouch")
@@ -1552,6 +1553,8 @@ def main():
         parser.error("--parry-fall requires --native-only --battle and --opponent reborn")
     if args.held_disarm and not (args.native_only and args.battle and args.opponent == "reborn"):
         parser.error("--held-disarm requires a native Reborn battle")
+    if args.busy_guard and not (args.native_only and args.battle and args.opponent == "reborn" and args.skill in (0, 2)):
+        parser.error("--busy-guard requires a native easy or hard Reborn battle")
     if args.weak_guard and not (args.native_only and args.battle and args.opponent == "reborn" and not args.held_disarm):
         parser.error("--weak-guard requires a separate native Reborn battle")
     if args.single_frame_recoil and not (args.native_only and args.battle == "near" and args.opponent == "reborn"
@@ -1675,6 +1678,8 @@ def main():
             stem += "_guard"
     if args.injured_chase:
         stem += "_injured"
+    if args.busy_guard:
+        stem += f"_busy_guard_skill{args.skill}"
     if args.weak_guard:
         stem += "_weak_guard"
     if args.single_frame_recoil:
@@ -1790,6 +1795,9 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
+            if args.busy_guard:
+                native[-1] += " no_ranged_fire 1 ignore_pain 1 saber_defense 3"
+                native.append("testMission call poseBusyGuard")
             if args.single_frame_recoil:
                 native[-1] += " saber_style 1 npc_rank ensign"
             if args.hold_reborn:
@@ -1939,6 +1947,16 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.busy_guard:
+        functions.append("""
+void poseBusyGuard() {
+    $reborn.setHealth(1000);
+    while ($reborn.getHealth() > 0 && $luke.getHealth() > 0) {
+        $reborn.playAnim(1, "BOTH_ROLL_F");
+        sys.wait(0.25);
+    }
+}
+""")
     if args.turn_grip:
         functions.append("""
 void turnGripCaster() {
@@ -2158,6 +2176,12 @@ void presentAlternateTarget() {
     engine_log = profile / "jkx/logs" / f"{label}.log"
     engine_log.unlink(missing_ok=True)
     observation = None
+    if args.busy_guard and args.skill == 2:
+        observation = re.compile(r"^SABER_BIND actor=reborn .*event=predicted_guard")
+    elif args.busy_guard:
+        observation = (re.compile(r"^JEDI_BUSY_GUARD .*actor=reborn clip=BOTH_ROLL_F .*moveEnd=0\b"),
+                       re.compile(r"^DUEL_DUCK .*actor=reborn "),
+                       re.compile(r"^SABER_POSE .*actor=reborn .*torso=BOTH_ROLL_F .*legs=BOTH_CROUCH"))
     if args.duck_landing:
         observation = re.compile(r"^DUEL_LAND_DUCK .*actor=reborn ")
     if args.weak_guard:
@@ -2228,6 +2252,34 @@ void presentAlternateTarget() {
     if args.reload_throw:
         check_flight_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
+    if args.busy_guard and args.skill == 2:
+        trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if re.search(r"^JEDI_BUSY_GUARD .*actor=reborn ", trace, re.M):
+            raise RuntimeError("The rank-three hard defender missed the quick-reaction exception")
+        for clip, tick in re.findall(r"^SABER_BIND actor=reborn .*?clip=(\w+) .*?start=(\d+) .*?event=predicted_guard$", trace, re.M):
+            previous = re.search(rf"^SABER_POSE t={int(tick)-16} actor=reborn .*?torso=BOTH_ROLL_F .*?end=(\d+) ", trace, re.M)
+            if previous and int(previous[1]) - int(tick) > 300 and re.search(
+                    rf"^SABER_POSE t={tick} actor=reborn .*?torso={clip} ", trace, re.M):
+                print(f"Quick reaction at {tick} ms: Reborn played {clip} with the prior roll due at {previous[1]}")
+                break
+        else:
+            raise RuntimeError("No hard-difficulty predicted parry replacing the long roll")
+    elif args.busy_guard:
+        trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        busy = re.findall(r"^JEDI_BUSY_GUARD t=(\d+) actor=reborn clip=BOTH_ROLL_F move=\d+ torsoEnd=(\d+) moveEnd=(-?\d+)$", trace, re.M)
+        for tick, end, move_end in busy:
+            if int(end) - int(tick) <= 300 or int(move_end) - int(tick) > 300:
+                continue
+            duck = re.search(rf"^DUEL_DUCK t={tick} actor=reborn duration=\d+ height=([-\d.]+) ", trace, re.M)
+            if not duck or float(duck[1]) <= -22:
+                continue
+            if re.search(rf"^SABER_BIND actor=reborn .*? start={tick} .*?event=predicted_guard$", trace, re.M):
+                raise RuntimeError(f"Reborn started a predicted parry during the occupied torso at {tick}")
+            if re.search(rf"^SABER_POSE t={int(tick)+16} actor=reborn .*?torso=BOTH_ROLL_F .*?end={end} legs=BOTH_CROUCH", trace, re.M):
+                print(f"Reborn ducked at {tick} ms with roll torso until {end} and saber move until {move_end}")
+                break
+        else:
+            raise RuntimeError("No confirmed independent torso busy defense and duck against Luke")
     if args.engage_tavion:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
         sweeps = re.findall(r"^SABER_PLAYER_SWEEP t=(\d+) move=(\d+) power=(\d+) baseDamage=([\d.]+) "
