@@ -139,6 +139,7 @@ def main():
     ambush.add_argument("--ally-turn", type=int, choices=(0, 1, 2), help="shoot Luke until the retail difficulty threshold")
     ambush.add_argument("--ally-guilt", action="store_true", help="survive retaliation and check the ten-second guilt death")
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
+    ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
     args = parser.parse_args()
     if args.ignore_pain and not args.ambush_pain:
         parser.error("--ignore-pain requires --ambush-pain")
@@ -159,6 +160,16 @@ def main():
         commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 500",
                          "testMission call spawnDuelists", "waitMsec 200", "testMission call reportHealth",
                          "waitMsec 100"])
+    if args.player_throw:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "notarget",
+                    "testMission call setupMindTarget", "waitMsec 400", "ai_debugActions mind_target",
+                    "testMission call prepareThrowTarget", "waitMsec 100", "openq4_testInput 100 impulse 54 aim mind_target",
+                    "waitMsec 1400", "testMission call prepareThrowTarget", "waitMsec 100",
+                    "openq4_testInput 100 impulse 55 aim mind_target", "waitMsec 1400",
+                    "echo PLAYER_THROW_FACING"]
+        for _ in range(5):
+            commands.extend(["testMission call prepareFacingThrowTarget", "waitMsec 200",
+                             "openq4_testInput 100 impulse 54 aim mind_target", "waitMsec 1400"])
     if args.mind_resist:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "notarget",
                     "testMission call setupMindTarget", "waitMsec 400", "ai_debugActions mind_target",
@@ -753,6 +764,19 @@ void setupMindTarget() {
     sys.setSpawnArg("origin", "820 -1092 4");
     entity duelist = sys.spawn("''' + (args.mind_resist or 'tavion') + '''");
     placeOnFloor(duelist, '820 -1092 0');
+}
+void prepareThrowTarget() {
+    placeOnFloor($mind_target, '820 -1092 0');
+    $mind_target.becomePassive(1);
+    $mind_target.setAngles('0 180 0');
+    $mind_target.setLinearVelocity('0 0 0');
+    $player1.setKey("force_push_level", "1");
+    $player1.setKey("force_pull_level", "3");
+    $player1.setKey("force_energy", "100");
+}
+void prepareFacingThrowTarget() {
+    prepareThrowTarget();
+    $mind_target.setAngles('0 0 0');
 }
 void prepareMindCast() {
     $player1.setKey("force_mindtrick_level", "3");
@@ -1466,6 +1490,16 @@ void killShadow() {
                 math.dist(tuple(map(float, alert[2].split())), tuple(map(float, stuck[1].split()))) > 6):
             raise RuntimeError(f"Unexpected {charge} {sense} alert: {rows}, {stuck}, {alert}")
         print(stuck[0], alert[0])
+        return
+    if args.player_throw:
+        away, marker, facing = log.partition("PLAYER_THROW_FACING")
+        throws = re.findall(r"^JEDI_THROW_VELOCITY t=(\d+) actor=mind_target pull=([01]) rank=(\d+) .*? impulse=([^ ]+) ", away, re.M)
+        if [(pull, rank) for _, pull, rank, _ in throws] != [("0", "1"), ("1", "3")] or not float(throws[0][3]) < 0 < float(throws[1][3]):
+            raise RuntimeError(f"Expected opposed direct Push and cone Pull impulses, got {throws}")
+        resist = re.search(r"^JEDI_THROW_RESIST t=(\d+) actor=mind_target caster=player1 pull=0 ", facing, re.M)
+        if not resist or int(resist[1]) <= int(throws[-1][0]):
+            raise RuntimeError("Facing Tavion did not resist any player cast")
+        print("Player casts on Tavion:", throws, "resisted at", resist[1])
         return
     if args.mind_resist:
         protected, marker, released = log.partition("MIND_RELEASE")

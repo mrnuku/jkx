@@ -3689,9 +3689,10 @@ void jkxJedi::HoldForceThrow( bool pull, bool torsoOnly ) {
 }
 
 // ForceThrow's target-side automatic defense for a living saber NPC.
-bool jkxJedi::ResistJediThrow( jkxJedi &caster, bool pull, int rank ) {
+bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 	const int now = gameLocal.time;
-	if ( JediRandomInt( 3 ) == 0 || health <= 0 || !spawnArgs.GetBool( "saber_equipped" ) ||
+	const bool playerRoll = caster.IsType( idPlayer::Type ) && JediRandomInt( 3 ) != 0;
+	if ( ( !playerRoll && JediRandomInt( 3 ) == 0 ) || health <= 0 || !spawnArgs.GetBool( "saber_equipped" ) ||
 		 ( !idStr::Icmp( caster.GetEntityDefName( ), "desann" ) && JediRandomInt( 3 ) != 0 ) ||
 		 !GetPhysics( )->HasGroundContacts( ) ) {
 		return false;
@@ -3721,8 +3722,8 @@ bool jkxJedi::ResistJediThrow( jkxJedi &caster, bool pull, int rank ) {
 		if ( StartPhase( KNOCKDOWN, va( "BOTH_KNOCKDOWN%d", fall ) ) ) {
 			spawnArgs.SetInt( "knockdownAnim", fall );
 			phaseEnd += JediRandomInt( 1301 ) - 300;
-			if ( caster.GetEnemy( ) == this ) {
-				caster.PlayNumberedVoice( "snd_gloat", 1 + JediRandomInt( 3 ) );
+			if ( caster.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( caster ).GetEnemy( ) == this ) {
+				static_cast<jkxJedi &>( caster ).PlayNumberedVoice( "snd_gloat", 1 + JediRandomInt( 3 ) );
 				caster.spawnArgs.SetInt( "voice_next", now + 3000 );
 			}
 		}
@@ -3760,6 +3761,19 @@ bool jkxJedi::ResistJediThrow( jkxJedi &caster, bool pull, int rank ) {
 		gameLocal.Printf( "JEDI_THROW_RESIST t=%d actor=%s caster=%s pull=%d both=%d running=%d until=%d sound=%d\n",
 						  now, GetName( ), caster.GetName( ), int( pull ), int( both ), int( running ), phaseEnd,
 						  sound );
+	}
+	return true;
+}
+
+bool jkxJedi::ReceiveForceThrow( idActor &caster, bool pull, int rank ) {
+	if ( caster.IsType( idPlayer::Type ) && caster.team == team ) {
+		idActor *opponent = PlayerOpponent( static_cast<idPlayer &>( caster ) );
+		if ( opponent && opponent != this ) {
+			return false;
+		}
+	}
+	if ( !ResistJediThrow( caster, pull, rank ) ) {
+		ApplyThrowVelocity( caster, pull, rank );
 	}
 	return true;
 }
@@ -3865,10 +3879,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		const bool	 pull	   = power == FORCE_PULL;
 		const idVec3 origin	   = GetPhysics( )->GetOrigin( );
 		if ( target.IsType( jkxJedi::Type ) ) {
-			jkxJedi &defender = static_cast<jkxJedi &>( target );
-			if ( !defender.ResistJediThrow( *this, pull, rank ) ) {
-				defender.ApplyThrowVelocity( *this, pull, rank );
-			}
+			static_cast<jkxJedi &>( target ).ReceiveForceThrow( *this, pull, rank );
 		} else {
 			idPhysics *physics	  = target.GetPhysics( );
 			idVec3	   direction  = physics->GetOrigin( ) - origin;

@@ -132,12 +132,15 @@ static int JK2ForceRegenTime( const idDict &args ) {
 
 static const char *const JK2_FORCE_ASSETS = "force_assets";
 
-static bool IsJK2ForceMoveable( const idEntity *entity ) {
-	return entity != NULL && entity->IsType( idMoveable::Type ) && !entity->IsHidden( ) &&
-		   entity->GetBindMaster( ) == NULL && !entity->spawnArgs.GetBool( "force_immune" );
+static bool IsJK2ForceThrowTarget( const idEntity *entity ) {
+	return entity != NULL && ( entity->IsType( idMoveable::Type ) || entity->IsType( jkxJedi::Type ) ) &&
+		   !entity->IsHidden( ) && entity->GetBindMaster( ) == NULL && !entity->spawnArgs.GetBool( "force_immune" );
 }
 
 static bool ApplyJK2ForceThrow( idPlayer *player, idEntity *entity, bool pull, int rank ) {
+	if ( entity->IsType( jkxJedi::Type ) ) {
+		return static_cast<jkxJedi *>( entity )->ReceiveForceThrow( *player, pull, rank );
+	}
 	idPhysics	*physics   = entity->GetPhysics( );
 	const idVec3 center	   = physics->GetAbsBounds( ).GetCenter( );
 	idVec3		 direction = center - player->GetPhysics( )->GetOrigin( );
@@ -178,8 +181,6 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 		return;
 	}
 	// Raven ForceThrow uses direct aim for narrow ranks and a cone for the rest.
-	// This tranche acts on native movable props. NPCs, projectiles and
-	// script-specific throw targets have separate interaction policies.
 	static const float ranges[]	   = { 0.0f, 384.0f, 448.0f, 512.0f };
 	static const float pushCones[] = { 1.0f, 1.0f, 0.8f, 0.6f };
 	static const float pullCones[] = { 1.0f, 1.0f, 1.0f, 0.8f };
@@ -193,7 +194,7 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 		gameLocal.TracePoint( player, trace, eye, eye + forward * range, MASK_SHOT_BOUNDINGBOX, player );
 		if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL ) {
 			idEntity *target = gameLocal.entities[ trace.c.entityNum ];
-			if ( IsJK2ForceMoveable( target ) && ApplyJK2ForceThrow( player, target, pull, rank ) ) {
+			if ( IsJK2ForceThrowTarget( target ) && ApplyJK2ForceThrow( player, target, pull, rank ) ) {
 				moved = 1;
 			}
 		}
@@ -201,7 +202,7 @@ static void UseJK2ForceThrow( idPlayer *player, bool pull ) {
 		int traces = 0;
 		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && traces < 64 && moved < 16; ++i ) {
 			idEntity *target = gameLocal.entities[ i ];
-			if ( !IsJK2ForceMoveable( target ) ) {
+			if ( !IsJK2ForceThrowTarget( target ) ) {
 				continue;
 			}
 			const idVec3 center	   = target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
