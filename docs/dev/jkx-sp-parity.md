@@ -2342,3 +2342,13 @@ The staged Kejim Post follower fixture places Luke at the foot of a ramp with fo
 The controlled combat variant lowers the four obstacles from 168 to 40 units and uses the Reborn's authored aas32 hull. At 2320 ms Reborn was grounded at Z 1536.05, with the player at 1648.25. At 3024 ms the blocked approach selected (-2357.11, 2272.18, 1748), while the player was at (-2560, 2672, 1648.25). The trajectory passed clearance, and both sampled channels played BOTH_FORCEJUMP1. At 4368 ms Reborn was grounded on the player's level. The verifier rejects the recorded trace independently when the accepted waypoint decision, takeoff pose, or grounded upper-floor sample is removed. This qualifies the combat waypoint jump. It does not require every approach to succeed or assert a landing at the exact waypoint coordinates.
 
 An initial Desann run requested aas48, which the staged Kejim Post did not load. Reborn and Luke request aas32, so their results verify routes from the navigation graph actually loaded by the game.
+
+### Uninterrupted NPC saber guidance and timed recall
+
+Outcast steers a rank-two throw from the wielder's view each tick and gives rank three the additional enemy-seeking query. Rank one keeps its launch direction. Reaching the aim point in open space does not trigger a return. WP_SaberThrow independently checks release after the first second, the three-second outbound limit below rank three, and the rank-one distance limit. JKX previously kept rank two aimed at the enemy's original center and used proximity to the aim point as an extra return condition.
+
+In staged Pit, Desann launched a rank-two throw at 8896 ms. Disabling fire during that flight produced its first returning step at 9904 ms, after 1008 ms of contact-free flight; he caught it at 10640 ms. With fire still enabled, a second throw launched at 8752 ms, returned at 11760 ms (3008 ms outbound), and was caught at 12528 ms. Both reversals occurred on the first simulation tick after the retail deadline. Removing the release event, first returning step or catch from the recorded release trace independently failed the check.
+
+The rank-one control began returning after 512 ms. In the rank-three control Luke intercepted the hilt after 624 ms and Desann recovered it. These are controlled flight checks with a passive opponent, not comparative measures of duel outcomes.
+
+The ordinary staged bridge repeat after the guidance change placed Luke 80 units below Tavion at 624 ms. Tavion hit Luke at 11136 ms and the fight ended in Tavion's death. The trace recorded six accepted pursuit jumps and eight accepted evasive jumps.
