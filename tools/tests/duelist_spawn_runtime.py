@@ -27,6 +27,7 @@ def main():
     ambush.add_argument("--patrol-npc-return", action="store_true", help="acquire Desann from his returning saber")
     ambush.add_argument("--sentry-untargetable-owner", action="store_true", help="keep the deployed sentry owner untargetable after knockdown")
     ambush.add_argument("--sentry-depletion", action="store_true", help="exercise the last ammunition count on an authored PAS")
+    ambush.add_argument("--narrow-lightning", choices=("accepted", "declined"), help="trace rank-two lightning through a saber defender in Pit")
     ambush.add_argument("--disruptor-dodge", nargs="?", const="torso", choices=("torso", "leg", "leg-no-acrobatics", "airborne", "pass-through", "scoped"), help="check the Jedi response to aimed Disruptor fire in Pit")
     ambush.add_argument("--sentry-fire", action="store_true", help="observe a deployed sentry firing at a Jedi without assigning either enemy")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
@@ -122,6 +123,15 @@ def main():
     if args.patrol_npc_return:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "ai_debugActions *",
                     "testMission call watchNpcReturn", "waitMsec 3000"]
+    if args.narrow_lightning:
+        setup = ["testMission call disablePatrolAcrobatics"] if args.narrow_lightning == "declined" else []
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget", "give all",
+                    "testMission call setupPatrol", "waitMsec 500", "testMission call placeRangedActors", "waitMsec 1000",
+                    "testMission call spawnDisruptorBackstop", "testMission call grantNarrowLightning",
+                    *setup, "ai_debugActions patroller", "d_saberBattleLog 1", "openq4_testInput 250 aim patroller joint cervical",
+                    "waitMsec 270", "testMission call reportDisruptorTarget", "waitMsec 100",
+                    "openq4_testInput 430 forcelightning aim patroller joint cervical", "waitMsec 450",
+                    "testMission call reportDisruptorTarget", "waitMsec 500"]
     if args.disruptor_dodge:
         joint = "thoracic" if not args.disruptor_dodge.startswith("leg") else "rtibia"
         aim = f"aim patroller joint {joint}"
@@ -444,6 +454,9 @@ void placeRangedActors() {
     placeOnFloor($player1, '940 -1092 0');
     $player1.setViewAngles('12 180 0');
 }
+void grantNarrowLightning() {
+    $player1.setKey("force_lightning_level", "2");
+}
 void launchDisruptorTarget() {
     $patroller.setLinearVelocity('0 0 300');
 }
@@ -451,8 +464,8 @@ void spawnDisruptorBackstop() {
     sys.setSpawnArg("name", "disruptor_backstop");
     sys.setSpawnArg("spawnclass", "idDamagable");
     sys.setSpawnArg("origin", $patroller.getOrigin() + '-54 0 28');
-    sys.setSpawnArg("mins", "-8 -24 -28");
-    sys.setSpawnArg("maxs", "8 24 40");
+    sys.setSpawnArg("mins", "-8 -64 -128");
+    sys.setSpawnArg("maxs", "8 64 128");
     sys.setSpawnArg("health", "100");
     sys.setSpawnArg("solid", "1");
     sys.spawn("func_static");
@@ -1009,6 +1022,20 @@ void killShadow() {
         if states != ["1", "1", "0", "1"] or not requests or any(int(request) for request in requests):
             raise RuntimeError(f"Wrong dry/submerged/dry blade or submerged requests: {states}, {requests}")
         print(args.submerged_saber, "blade:", states, "submerged decisions:", len(requests))
+        return
+    if args.narrow_lightning:
+        dodge = re.search(r"^JEDI_SHOT_DODGE t=(\d+) actor=patroller ", log, re.M)
+        hit = re.findall(r"^JEDI_LIGHTNING_HIT t=(\d+) caster=player1 target=(\w+) damage=(\d+)$", log, re.M)
+        skipped = re.findall(r"^JEDI_LIGHTNING_PASS t=(\d+) caster=player1 target=patroller$", log, re.M)
+        hp = re.findall(r"^DISRUPTOR_BACKSTOP hp=(\d+)$", log, re.M)
+        if args.narrow_lightning == "accepted":
+            valid = dodge and any(t == dodge[1] and target == "patroller" for t, target, _ in hit)
+        else:
+            valid = (any(t in skipped and target == "disruptor_backstop" for t, target, _ in hit)
+                     and len(hp) == 2 and int(hp[0]) > int(hp[1]))
+        if not valid:
+            raise RuntimeError(f"Lightning trace mismatch: dodge={dodge}, receivers={hit}, passed={skipped}, hp={hp}")
+        print("Narrow Lightning:", hit, "declined dodge ticks:", skipped, "backstop health:", hp)
         return
     if args.disruptor_dodge:
         states = re.findall(r"^DISRUPTOR_TARGET hp=(\d+) speedUntil=(\d*)$", log, re.M)

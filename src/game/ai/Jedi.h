@@ -46,6 +46,7 @@ public:
 	bool PlayParryKnockdown( );
 	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );
 	void RecordSaberEvent( jk2::saberEventFlag_t event );
+	bool ResistLightning( );
 	bool RepelGrip( idActor &caster, int gripRank );
 	bool BreakGrip( idActor &caster );
 	void ResistMindTrick( );
