@@ -8,10 +8,51 @@ import sys
 import wave
 
 
+def check_kejim_follow_routes(root, q4, profile, run):
+    # Luke starts at the ramp to AAS area 7954. The leader waits beyond the turn in area 7513.
+    label = "jedi-follow-route"
+    commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1600", "god", "notarget", "ai_debugMove 1"]
+    for side, origin, bounds in [
+        ("west", "-2802 1953 1536", "8 70 168"), ("east", "-2698 1953 1536", "8 70 168"),
+        ("north", "-2750 2005 1536", "70 8 168"), ("south", "-2750 1901 1536", "70 8 168"),
+    ]:
+        x, y, z = map(int, bounds.split())
+        commands.append(f'spawn func_static spawnclass idDamagable breakable 1 solid 1 name route_{side} '
+                        f'origin "{origin}" mins "{-x} {-y} -48" maxs "{x} {y} {z}"')
+    commands.extend(["script \"$player1.setOrigin('-2560 2672 1652');\"",
+                     'spawn luke name follower origin "-2750 1953 1540" leader ""', "waitMsec 400",
+                     "ai_debugActions follower", 'script "$follower.becomePassive(1); $follower.setLeader($player1);"',
+                     "waitMsec 6000", "testMission follower"])
+    game = profile / "jkx"
+    (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
+    (profile / f"{label}-process.log").unlink(missing_ok=True)
+    run(root / ".install/openQ4-client_x64.exe", root / ".install", q4.resolve(), profile,
+        root / ".tmp/jkx/runtime-cache", label,
+        ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
+         "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+         "+exec", f"configs/{label}.cfg"], 180, visible=True)
+    log = (game / "logs" / f"{label}.log").read_text(errors="replace")
+    samples = {tick: (start, guide, waypoint) for tick, start, guide, waypoint in re.findall(
+        r"^JEDI_FOLLOW_ROUTE t=(\d+) actor=follower command=\d+ guideGoal=1 blocked=1 unreachable=0 "
+        r"start=(.*?) guide=(.*?) waypoint=(.*?)$", log, re.M)}
+    for tick, point, jumped, end in re.findall(
+            r"^JEDI_FOLLOW_BLOCKED t=(\d+) actor=follower dest=(.*?) jumped=([01]) routeEnd=(.*?)$", log, re.M):
+        if tick not in samples:
+            continue
+        start, guide, waypoint = samples[tick]
+        dest = tuple(map(float, point.split()))
+        if (point == waypoint and abs(dest[2] - float(start.split()[2])) > 64 and
+                all(math.dist(dest, tuple(map(float, value.split()))) > 1 for value in (guide, end))):
+            print(f"Luke retried waypoint {point} at {tick} ms, leader {guide}, route end {end}, jumped={jumped}")
+            return
+    raise RuntimeError("No distinct elevated waypoint was retried")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     ambush = parser.add_mutually_exclusive_group()
+    ambush.add_argument("--kejim-follow-route", action="store_true", help="check allied blocked waypoints on Kejim Post ramps")
     ambush.add_argument("--ambush", action="store_true")
     ambush.add_argument("--ambush-pain", action="store_true")
     ambush.add_argument("--ambush-assigned", action="store_true")
@@ -80,6 +121,8 @@ def main():
     from convert_kejim_campaign import native_run
 
     profile = root / ".tmp/jkx/test-profiles/charge-light"
+    if args.kejim_follow_route:
+        return check_kejim_follow_routes(root, args.q4, profile, native_run)
     game = profile / "jkx"
     script = game / "maps/jk2/pit.script"
     label = "duelist-spawn"
@@ -1481,7 +1524,7 @@ void killShadow() {
     if follow_obstacle:
         routes = dict(re.findall(r"^JEDI_FOLLOW_ROUTE t=(\d+) actor=follower command=\d+ guideGoal=1 blocked=1 "
                                  r"unreachable=0 start=.*? guide=(.*?) waypoint=.*$", log, re.M))
-        for tick, dest, jumped in re.findall(r"^JEDI_FOLLOW_BLOCKED t=(\d+) actor=follower dest=(.*?) jumped=([01])$", log, re.M):
+        for tick, dest, jumped in re.findall(r"^JEDI_FOLLOW_BLOCKED t=(\d+) actor=follower dest=(.*?) jumped=([01]) routeEnd=", log, re.M):
             if tick in routes and math.dist(tuple(map(float, dest.split())), tuple(map(float, routes[tick].split()))) > 1:
                 print(f"Follower retried route waypoint {dest} at {tick}, guide {routes[tick]}, jump accepted={jumped}")
                 return

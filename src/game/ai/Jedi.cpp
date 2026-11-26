@@ -4367,10 +4367,11 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 	}
 	if ( retryBlocked ) {
 		spawnArgs.SetInt( "jumpChaseDebounce", -1 );
+		const idVec3 routeEnd = move.moveDest;
 		const bool jumped = TryJumpChase( blockedDest, NULL );
 		if ( DebugActions( ) ) {
-			gameLocal.Printf( "JEDI_FOLLOW_BLOCKED t=%d actor=%s dest=%s jumped=%d\n", now, GetName( ),
-							  blockedDest.ToString( 2 ), int( jumped ) );
+			gameLocal.Printf( "JEDI_FOLLOW_BLOCKED t=%d actor=%s dest=%s jumped=%d routeEnd=%s\n", now, GetName( ),
+							  blockedDest.ToString( 2 ), int( jumped ), routeEnd.ToString( 2 ) );
 		}
 	}
 }
