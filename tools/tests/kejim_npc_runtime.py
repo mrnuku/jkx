@@ -10,13 +10,7 @@ sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_kejim_campaign import native_run
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--q4", type=Path, required=True)
-    args = parser.parse_args()
-    runtime = ROOT / ".install"
-    profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
-    label = "kejim-npc-script"
+def actor_commands() -> list[str]:
     jan = "$q3_jan_347"
     expressions = [
         f'{jan}.getKey("spawnclass")',
@@ -26,10 +20,63 @@ def main() -> None:
         f'{jan}.setNamedLeader("kyle")',
         f'({jan}.getLeader() == $player1)',
     ]
-    config = profile / "jkx/configs" / (label + ".cfg")
     commands = ["devmap jk2/kejim_post", "waitMsec 1000"]
     for index, expression in enumerate(expressions):
         commands.append(f"""script 'sys.println("JAN_CHECK_{index} " + {expression})'""")
+    return commands
+
+
+def weapon_commands() -> list[str]:
+    # Exercise the door shot at the authored nav marker, then give the guard a visible enemy.
+    return """developer 1
+devmap jk2/kejim_post
+waitMsec 1500
+god
+notarget
+give all
+waitMsec 7000
+testWeaponScope weapon_e11
+waitMsec 1400
+openq4_testInput 800 attack
+waitMsec 1100
+openq4_testInput 800 zoom
+waitMsec 1100
+testWeaponScope weapon_repeater
+waitMsec 1100
+openq4_testInput 600 attack
+waitMsec 1400
+developer 1
+devmap jk2/kejim_post
+waitMsec 8000
+god
+echo JAN_DOOR_BEGIN
+setviewpos 180 -560 75 90
+ai_debugActions q3_jan_347
+script '$q3_jan_347.setOrigin($q3_navgoal_339.getOrigin())'
+script '$q3_jan_347.jkxViewTarget("aim_at_door")'
+script '$q3_jan_347.jkxSetActor("SET_FIRE_WEAPON", 1)'
+script '$q3_jan_347.jkxPlayUpperAnim("ranged_attack")'
+waitMsec 750
+script '$q3_jan_347.jkxSetActor("SET_FIRE_WEAPON", 0)'
+testMission q3_jan_347
+echo JAN_DOOR_END
+setviewpos 335 -1796 -50 0
+script 'sys.println("BASE_CHECK TARGET " + $q3_stormtrooper_349.setNamedEnemy("kyle"))'
+waitMsec 4500
+testMission q3_stormtrooper_349
+""".splitlines()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--weapons", action="store_true", help="exercise player and NPC weapon paths")
+    args = parser.parse_args()
+    runtime = ROOT / ".install"
+    profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
+    label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
+    config = profile / "jkx/configs" / (label + ".cfg")
+    commands = weapon_commands() if args.weapons else actor_commands()
     config.write_text("\n".join(commands + ["waitMsec 100", ""]), encoding="ascii")
     (profile / (label + "-process.log")).unlink(missing_ok=True)
     client = runtime / ("openQ4-client_x64.exe" if os.name == "nt" else "openQ4-client_x64")
@@ -38,6 +85,17 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 180, visible=True)
+    if args.weapons:
+        door = log.partition("\nJAN_DOOR_BEGIN")[2].partition("\nJAN_DOOR_END")[0]
+        for weapon, mode in (("e11", 0), ("e11", 1), ("repeater", 0)):
+            if f"WEAPON_CUE actor=player1 weapon=weapon_{weapon} alt={mode}" not in log:
+                raise RuntimeError(f"Missing player {weapon} shot in mode {mode}")
+        if door.count("WEAPON_SHOT actor=q3_jan_347 weapon=weapon_e11 alt=1") < 2:
+            raise RuntimeError("Jan did not fire an alternate E-11 burst during the scripted firing window")
+        if "WEAPON_SHOT actor=q3_stormtrooper_349 weapon=weapon_e11 alt=0" not in log:
+            raise RuntimeError("The guard did not fire its E-11 at the designated enemy")
+        print("Verified player E-11 primary/alternate, repeater fire, Jan's door burst, and guard combat fire.")
+        return
     expected = ["jkxNPC", "1", "1", "176", "1", "1"]
     for index, value in enumerate(expected):
         if f"JAN_CHECK_{index} {value}" not in log.splitlines():

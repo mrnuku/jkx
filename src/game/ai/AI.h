@@ -9,7 +9,6 @@ AI.h
 #ifndef __AI_H__
 #define __AI_H__
 
-#include "../jkx/weapon/WeaponPresentation.h"
 
 // moved all motion related code to AI_Move.h
 #ifndef __AI_MOVE_H__
@@ -648,7 +647,6 @@ protected:
 	void Event_SetHealth( float newHealth );
 	bool ScriptedBegin( bool endWithIdle, bool allowDormant = false );
 	void ScriptedEnd( void );
-	void CancelScriptedShots( );
 
 	virtual bool RangedChaseEnabled( ) const {
 		return false;
@@ -827,6 +825,9 @@ public:
 	// attacks
 	virtual bool			Attack							( const char* attackName, jointHandle_t joint, idEntity* target, const idVec3& pushVelocity = vec3_origin );
 	virtual idProjectile*	AttackRanged					( const char* attackName, const idDict* attackDict, jointHandle_t joint, idEntity* target, const idVec3& pushVelocity = vec3_origin );
+	idMat3 RangedAttackAxis( const char *attackName, const idDict *attackDict, jointHandle_t joint, idEntity *target,
+							 const idVec3 &muzzleOrigin, const idMat3 &muzzleAxis, float attack_accuracy,
+							 float attack_predict, float attack_cone, const idVec3 *aimDirection );
 	virtual idProjectile*	AttackProjectile				( const idDict* projectileDict, const idVec3 &org, const idAngles &ang );
 	virtual bool			AttackMelee						( const char* attackName, const idDict* meleeDict );
 	
@@ -840,8 +841,6 @@ public:
 	bool					IsMeleeNeeded					( void );
 
 	// special effects
-	bool GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
-	bool HasRifleShot( idActor &target, const idVec3 &muzzle );
 	void					GetMuzzle						( jointHandle_t joint, idVec3 &muzzle, idMat3 &axis );
 	void					LerpLookAngles					( idAngles &curAngles, idAngles newAngles, float orientationJointYaw, float focusRate );
 	void UpdateAimSpine( );
@@ -1146,7 +1145,10 @@ protected:
 	virtual bool			CheckActions						( void );
 	virtual bool			CheckPainActions					( void );
 
-	bool					PerformAction						( rvAIAction* action, bool (idAI::*)(rvAIAction*,int), rvAIActionTimer* timer = NULL );
+	virtual bool PerformAction( rvAIAction		*action, bool ( idAI::* )( rvAIAction *, int ),
+								rvAIActionTimer *timer = NULL );
+	bool TryAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer, bool forced, int readyTime,
+					bool trackTarget );
 	void					PerformAction						( const char* stateName, int blendFrames = 0, bool noPain = false );
 							// openQ4: ai_debugActions names this AI (or is *)
 	bool					DebugActions						( void ) const;
@@ -1206,14 +1208,13 @@ private:
 	void					Event_GetEnemy						( void );
 	void					Event_GetLeader						( void );
 
-	void					Event_Attack						( const char* attackName, const char* jointName );
-	void Event_ScriptedE11Shot( const char *jointName );
-	void Event_CombatE11Shot( const char *jointName, int targetSpawnId );
-	void Event_WeaponChargeFire( const char *attackName, const char *jointName, int targetSpawnId );
-	void UpdateWeaponPresentation( );
-	void CancelWeaponCharge( );
-	bool EnsureWeaponAttachment( const char *attackName );
-	jkxWeaponPresentation weaponPresentation;
+	void Event_Attack( const char *attackName, const char *jointName );
+
+	virtual void UpdateWeaponPresentation( ) {
+	}
+
+	virtual void ClearWeaponPresentation( ) {
+	}
 	void					Event_AttackMelee					( const char *meleeDefName );
 
 	void					Event_DirectDamage					( idEntity *damageTarget, const char *damageDefName );
