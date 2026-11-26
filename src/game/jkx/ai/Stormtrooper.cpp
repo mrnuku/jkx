@@ -15,8 +15,45 @@ END_CLASS
 
 CLASS_STATES_DECLARATION( jkxStormtrooper )
 STATE( "State_Combat", jkxStormtrooper::State_Trooper )
+STATE( "Torso_Idle", jkxStormtrooper::State_PatrolTorso )
+STATE( "Legs_Idle", jkxStormtrooper::State_PatrolLegs )
 STATE( "Torso_Surrender", jkxStormtrooper::State_Torso_Surrender )
 END_CLASS_STATES
+
+bool jkxStormtrooper::OfficerPatrolPose( ) const {
+	const char *kind = spawnArgs.GetString( "npc_class" );
+	return ( !idStr::Icmp( kind, "imperial" ) || !idStr::Icmp( kind, "impworker" ) ) && !enemy.ent && health > 0 &&
+		   !aifl.action && !move.fl.crouching && !cinematic && !gameLocal.inCinematic &&
+		   !spawnArgs.GetBool( "force_fire" ) && !spawnArgs.GetBool( "weapon_none" ) &&
+		   ( !aifl.scripted || move.goalEntity );
+}
+
+stateResult_t jkxStormtrooper::State_PatrolTorso( const stateParms_t &parms ) {
+	if ( OfficerPatrolPose( ) && !( move.fl.moving && move.fl.running ) ) {
+		const int clip = GetAnim( ANIMCHANNEL_TORSO, "BOTH_STAND4" );
+		if ( clip ) {
+			if ( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != clip ) {
+				PlayCycle( ANIMCHANNEL_TORSO, "BOTH_STAND4", parms.blendFrames );
+			}
+			return SRESULT_WAIT;
+		}
+	}
+	return State_Torso_Idle( parms );
+}
+
+stateResult_t jkxStormtrooper::State_PatrolLegs( const stateParms_t &parms ) {
+	if ( OfficerPatrolPose( ) && !move.fl.moving ) {
+		const int clip = GetAnim( ANIMCHANNEL_LEGS, "BOTH_STAND4" );
+		if ( clip ) {
+			move.fl.allowAnimMove = false;
+			if ( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != clip ) {
+				PlayCycle( ANIMCHANNEL_LEGS, "BOTH_STAND4", parms.blendFrames );
+			}
+			return SRESULT_WAIT;
+		}
+	}
+	return State_Legs_Idle( parms );
+}
 
 // NPC_BSST_Patrol holsters Imperial weapons. G_SetEnemy restores the weapon
 // from inventory on acquisition. Scripted disarm and surrender remove it.
@@ -451,6 +488,11 @@ bool jkxStormtrooper::GetWatchPoint( idVec3 &point ) {
 	}
 	const int targetId = spawnArgs.GetInt( "suspicionLookTarget" );
 	if ( !targetId ) {
+		if ( spawnArgs.FindKey( "patrolPitch" ) && CanLookAround( ) ) {
+			point = GetEyePosition( ) +
+					idAngles( spawnArgs.GetFloat( "patrolPitch" ), move.ideal_yaw, 0 ).ToForward( ) * 256.0f;
+			return true;
+		}
 		return false;
 	}
 	idEntityPtr<idActor> reference;
@@ -474,10 +516,50 @@ bool jkxStormtrooper::UpdateRunStatus( ) {
 	return jkxNPC::UpdateRunStatus( );
 }
 
+bool jkxStormtrooper::CanLookAround( ) const {
+	const char *kind  = spawnArgs.GetString( "npc_class" );
+	const char *state = spawnArgs.GetString( "behavior", "bs_default" );
+	return !enemy.ent && !aifl.scripted && !aifl.action && !lookTarget && !move.goalEntity && !move.fl.moving &&
+		   !cinematic && !gameLocal.inCinematic && !spawnArgs.GetInt( "searchHomeArea" ) &&
+		   gameLocal.time > spawnArgs.GetInt( "investigateUntil" ) &&
+		   gameLocal.time > spawnArgs.GetInt( "enemyLastVisible" ) && idStr::Icmp( kind, "imperial" ) &&
+		   idStr::Icmp( kind, "impworker" ) &&
+		   ( !idStr::Icmp( state, "bs_default" ) || !idStr::Icmp( state, "bs_patrol" ) ||
+			 !idStr::Icmp( state, "bs_stand_guard" ) || !idStr::Icmp( state, "bs_stand_and_shoot" ) ||
+			 !idStr::Icmp( state, "bs_hunt_and_kill" ) );
+}
+
+void jkxStormtrooper::UpdatePatrolLook( ) {
+	if ( !CanLookAround( ) ) {
+		spawnArgs.Delete( "patrolPitch" );
+		return;
+	}
+	if ( gameLocal.time < spawnArgs.GetInt( "patrolLookTime" ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "patrolLookTime", gameLocal.time + 100 );
+	// NPC_BSST_Patrol rolls yaw and pitch independently, in this order.
+	if ( !jk2::RandomInteger( gameLocal.random, 31 ) ) {
+		const int offset = jk2::RandomInteger( gameLocal.random, 181 ) - 90;
+		TurnToward( move.current_yaw + offset );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "ST_PATROL_LOOK actor=%s yawOffset=%d\n", GetName( ), offset );
+		}
+	}
+	if ( !jk2::RandomInteger( gameLocal.random, 31 ) ) {
+		const int pitch = jk2::RandomInteger( gameLocal.random, 41 ) - 20;
+		spawnArgs.SetInt( "patrolPitch", pitch );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "ST_PATROL_LOOK actor=%s pitch=%d\n", GetName( ), pitch );
+		}
+	}
+}
+
 void jkxStormtrooper::UpdateInvestigation( ) {
 	const int deadline = spawnArgs.GetInt( "investigateUntil" );
 	const int now	   = gameLocal.time;
 	if ( !deadline ) {
+		UpdatePatrolLook( );
 		return;
 	}
 	if ( deadline < now ) {

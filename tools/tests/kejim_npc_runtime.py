@@ -174,6 +174,7 @@ def main() -> None:
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     parser.add_argument("--trapped", action="store_true", help="observe an unarmed officer when neither escape query has a route")
     parser.add_argument("--surrender", action="store_true", help="compare an isolated wounded rifleman's response with optional surrender off and on")
+    parser.add_argument("--patrol-idle", action="store_true", help="sample calm stationary trooper and officer patrols")
     parser.add_argument("--exterior-alarm-generator", action="store_true", help="start with the shuttle guards and escort Jan through the generator encounter")
     args = parser.parse_args()
     if args.exterior_alarm_generator:
@@ -329,6 +330,19 @@ def main() -> None:
                 f"""script 'sys.println("FLEE_STATE " + ${actor}.getFloatKey("squadState"))'""",
                 "echo DISARM_END",
             ])
+    if args.patrol_idle:
+        label = "kejim-idle-patrol"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "god", "notarget", "waitMsec 2000", "killMonsters",
+            "setviewpos 150 -1796 8 0", "waitMsec 500", "ai_debugActions *",
+            'spawn stormtrooper name patrol_guard origin "476 -1796 -62" angle 180',
+            'spawn default_imperial name patrol_officer origin "476 -1880 -62" angle 180',
+            "timescale 3", "waitMsec 1500", "echo PATROL_BEGIN",
+        ]
+        for _ in range(24):
+            commands.extend(["waitMsec 950", "testMission patrol_guard", "testMission patrol_officer"])
+        commands.extend(["echo PATROL_END", "timescale 1"])
     if args.surrender:
         label = "kejim-armed-surrender"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -506,6 +520,20 @@ def main() -> None:
         if len(dropped) != 1 or re.findall(item, after.partition("\nDROP_END")[0], re.M) != dropped:
             raise RuntimeError("Expected one dropped E-11 to survive the guard's death without duplication")
         print("The wounded guard kept the rifle with optional surrender off, then dropped it and raised his hands.")
+        return
+    if args.patrol_idle:
+        samples = log.partition("\nPATROL_BEGIN")[2].partition("\nPATROL_END")[0]
+        if not all(re.search(rf"ST_PATROL_LOOK actor=patrol_guard {axis}=-?[1-9]", samples) for axis in ("yawOffset", "pitch")):
+            raise RuntimeError("No independent yaw and pitch decisions from the calm guard")
+        if "ST_PATROL_LOOK actor=patrol_officer" in samples or "ST_NOTICE" in samples:
+            raise RuntimeError("The officer scanned or an actor left the calm patrol")
+        angles = set(re.findall(r"ST_SCAN t=\d+ actor=patrol_guard yaw=([-\d.]+)", samples))
+        if len(angles) < 3:
+            raise RuntimeError("The guard requested a turn but did not reach three distinct headings")
+        poses = re.findall(r"testMissionAnim: name=patrol_officer [^\n]*legsClip=(\S+) torsoClip=(\S+)", samples)
+        if not poses or any(clip.lower() != "both_stand4" for pose in poses for clip in pose):
+            raise RuntimeError(f"Missing officer patrol pose: {set(poses)}")
+        print(f"Guard changed body orientation across {len(angles)} distinct headings; officer held BOTH_STAND4 across {len(poses)} samples.")
         return
     if args.cover_fire and "HIDDEN_0" not in log:
         raise RuntimeError("No covering-fire trial reached loss of sight")
