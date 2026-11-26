@@ -1300,6 +1300,7 @@ def main():
     mode.add_argument("--from-spawn", action="store_true",
                         help="play from the authored Pit spawn and loadout without repositioning Kyle")
     parser.add_argument("--engage-tavion", action="store_true", help="aim movement and player swings at Tavion from the authored start and require damaging contact")
+    parser.add_argument("--lateral-cuts", action="store_true", help="approach on foot and alternate left and right attacks with released input between cuts")
     mode.add_argument("--spectator", action="store_true", help="watch Luke fight Tavion with Kyle untargetable")
     placements = {"near": (795, -1092), "bridge": (706, -1092), "flank": (810, -1250), "walkway": (751, -1092),
                   "ranged": (825, -1359)}
@@ -1374,6 +1375,8 @@ def main():
         parser.error("--throw-alternate requires a separate native ranged Desann battle")
     if args.chase_voice and not (args.native_only and args.battle == "ranged" and args.opponent in ("desann", "reborn")):
         parser.error("--chase-voice requires a native ranged Desann or Reborn trial")
+    if args.lateral_cuts and not args.engage_tavion:
+        parser.error("--lateral-cuts requires --engage-tavion")
     if args.engage_tavion and not (args.native_only and args.from_spawn):
         parser.error("--engage-tavion requires --native-only --from-spawn")
     if args.exhaust_return and not args.return_wall:
@@ -1466,6 +1469,8 @@ def main():
     stem = "npc_exchange" if args.spectator else "spawn_exchange" if args.from_spawn else "exchange"
     if args.engage_tavion:
         stem += "_aimed"
+        if args.lateral_cuts:
+            stem += "_lateral"
     if args.style:
         stem += f"_style{args.style}_skill{args.skill}"
     if args.player_speed:
@@ -1679,6 +1684,10 @@ def main():
                      ("forward", True, 48), ("moveleft", True, 40), ("back", True, 35)]
     if args.engage_tavion:
         exchanges = [("forward", False, 60)] + [("forward", True, 60), ("moveright", True, 20)] * 30
+        if args.lateral_cuts:
+            exchanges = [("forward", False, 90)] + [
+                ("moveleft", True, 30), ("forward", False, 32),
+                ("moveright", True, 30), ("forward", False, 32)] * 18
     if args.spectator:
         exchanges = [(None, False, 36)] * 12
     if args.clip_ffmpeg:
@@ -1731,7 +1740,7 @@ def main():
             direction = movement.removeprefix("move")
             native.append(f"openq4_testInput {ms} {direction} 127" + (" attack" if attack else "")
                           + (" aim tavion" if args.engage_tavion else "")
-                          + (" jump" if args.engage_tavion and i % 6 == 5 else ""))
+                          + (" jump" if args.engage_tavion and not args.lateral_cuts and i % 6 == 5 else ""))
         native.append(f"wait {frames}" if args.clip_ffmpeg else f"waitMsec {ms}")
         if i in capture_indices:
             native.append(f'screenshot "screenshots/{stem}_{i}.png"')
@@ -1950,6 +1959,15 @@ void presentAlternateTarget() {
         return
     if args.engage_tavion:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        sweeps = re.findall(r"^SABER_PLAYER_SWEEP t=(\d+) move=(\d+) power=(\d+) baseDamage=([\d.]+) "
+                            r"hiltBlocked=(\d) rays=(\d+) actorTests=(\d+) victims=(\d+) guard=(\d)$", trace, re.M)
+        strikes = [s for s in sweeps if float(s[3]) >= 1]
+        if not strikes:
+            raise RuntimeError("No player damage-trace pass during a committed attack")
+        print(f"Player attack passes: {len(strikes)}, obstructed hilt {sum(int(s[4]) for s in strikes)}, "
+              f"posed actor tested {sum(int(s[6]) > 0 for s in strikes)}, "
+              f"victim contact {sum(int(s[7]) > 0 for s in strikes)}, "
+              f"blade interception {sum(int(s[8]) for s in strikes)}")
         hits = re.findall(r"^JKX_DUELIST_HIT (player1|tavion) (player1|tavion) -?\d+ t=(\d+) damage=([1-9]\d*)", trace, re.M)
         if {(attacker, victim) for attacker, victim, _, _ in hits} != {("player1", "tavion"), ("tavion", "player1")}:
             raise RuntimeError(f"Missing reciprocal damage in the player-Tavion exchange: {hits}")

@@ -413,6 +413,9 @@ struct bladeGuard_t {
 };
 
 struct contactPass_t {
+	int								  sampleRays;
+	int								  actorTests;
+	bool							  hiltObstructed;
 	bool							  broken;
 	idStaticList<victimContact_t, 15> victims;
 	bladeGuard_t					  guard;
@@ -487,6 +490,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 		return;
 	}
 	const float reach = length + ( extrapolate ? 16.0f : 0.0f );
+	++pass.sampleRays;
 	trace_t		wall;
 	gameLocal.TracePoint( owner, wall, start, start + direction * reach, MASK_SOLID, owner );
 	const float distance = reach * wall.fraction;
@@ -528,6 +532,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 			continue;
 		}
 		jkx::saberBodyInterval_t spans[ 32 ];
+		++pass.actorTests;
 		const int				 n	   = jkx::TraceSaberBody( *victim, start, wall.endpos, spans, 32 );
 		float					 depth = 0.0f;
 		int						 critical = 0;
@@ -548,6 +553,9 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 }
 
 void CollectPass( const heldBlade_t &sweep, contactPass_t &pass ) {
+	pass.sampleRays		= 0;
+	pass.actorTests		= 0;
+	pass.hiltObstructed = false;
 	pass.guard.defender = -1;
 	pass.guard.fraction = 1.0f;
 	pass.broken			= false;
@@ -560,6 +568,7 @@ void CollectPass( const heldBlade_t &sweep, contactPass_t &pass ) {
 	gameLocal.TracePoint( owner, clearance, owner->GetPhysics( )->GetAbsBounds( ).GetCenter( ), sweep.base, MASK_SOLID,
 						  owner );
 	if ( clearance.fraction < 1.0f ) {
+		pass.hiltObstructed = true;
 		return;
 	}
 	// Outcast WP_SaberDamageTrace traces the base, then samples moving
@@ -1210,6 +1219,16 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	passes.SetNum( heldBlades.Num( ) );
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		CollectPass( heldBlades[ i ], passes[ i ] );
+		const heldBlade_t	&blade = heldBlades[ i ];
+		const contactPass_t &pass  = passes[ i ];
+		if ( d_saberBattleLog.GetBool( ) && blade.due && blade.actor.GetEntity( ) &&
+			 blade.actor.GetEntity( )->IsType( idPlayer::Type ) ) {
+			gameLocal.Printf( "SABER_PLAYER_SWEEP t=%d move=%d power=%d baseDamage=%.2f hiltBlocked=%d rays=%d "
+							  "actorTests=%d victims=%d guard=%d\n",
+							  gameLocal.time, int( blade.move ), blade.power, blade.baseDamage,
+							  int( pass.hiltObstructed ), pass.sampleRays, pass.actorTests, pass.victims.Num( ),
+							  int( pass.guard.defender >= 0 ) );
+		}
 	}
 	idList<reaction_t> reactions;
 	DecideGuards( passes, false, reactions );
