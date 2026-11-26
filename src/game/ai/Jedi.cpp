@@ -4535,32 +4535,37 @@ jk2::jediAttack_t jkxJedi::CombatDecisions( idEntity &opponent ) {
 			 TryJumpChase( other->GetOrigin( ), &opponent ) ) {
 			return jk2::jediAttack_t::HOLD;
 		}
-		if ( spawnArgs.GetInt( "aggression", "3" ) > 1 ) {
-			const bool			  navigating = MoveToEnemy( );
-			const jk2::jediHunt_t hunt		 = jk2::JediHuntResult( navigating, move.fl.done, move.fl.blocked );
+		// MoveToEnemy can start a new route before avoidance has examined it.
+		// Keep the blocked flag paired with the waypoint and enemy that produced it.
+		const bool	 chasing = move.moveCommand == MOVE_TO_ENEMY && move.goalEntity.GetEntity( ) == &opponent;
+		const bool	 step	 = move.moveCommand == MOVE_TO_POSITION &&
+							   gameLocal.time < spawnArgs.GetInt( "duel_step_until" ) &&
+							   spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( &opponent );
+		const bool	 blocked = move.fl.blocked && ( chasing || step );
+		const idVec3 blockedDest =
+			move.fl.goalUnreachable ? ( step ? move.moveDest : other->GetOrigin( ) ) : move.goalPos;
+		const bool			  navigating = spawnArgs.GetInt( "aggression", "3" ) > 1 && MoveToEnemy( );
+		const jk2::jediHunt_t hunt		 = jk2::JediHuntResult( navigating, move.fl.done, blocked );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_HUNT t=%d actor=%s result=%d command=%d status=%d seen=%d recent=%d "
+							  "fromArea=%d goalArea=%d\n",
+							  gameLocal.time, GetName( ), int( hunt ), int( move.moveCommand ), int( move.moveStatus ),
+							  int( seen ), int( recent ), PointReachableAreaNum( GetPhysics( )->GetOrigin( ) ),
+							  PointReachableAreaNum( other->GetOrigin( ) ) );
+		}
+		if ( hunt == jk2::jediHunt_t::FOLLOW_ROUTE ) {
+			PursuitSpeech( opponent, static_cast<int>( EnemyDistance( opponent ) ), true );
+			return jk2::jediAttack_t::HOLD;
+		}
+		if ( hunt == jk2::jediHunt_t::TRY_BLOCKED_DEST ) {
+			const bool jumped = TryJumpChase( blockedDest, NULL );
 			if ( DebugActions( ) ) {
-				gameLocal.Printf( "DUEL_HUNT t=%d actor=%s result=%d command=%d status=%d seen=%d recent=%d "
-								  "fromArea=%d goalArea=%d\n",
-								  gameLocal.time, GetName( ), int( hunt ), int( move.moveCommand ),
-								  int( move.moveStatus ), int( seen ), int( recent ),
-								  PointReachableAreaNum( GetPhysics( )->GetOrigin( ) ),
-								  PointReachableAreaNum( other->GetOrigin( ) ) );
+				gameLocal.Printf( "DUEL_BLOCKED_DEST t=%d actor=%s seen=%d goal=%s jumped=%d opponent=%s\n",
+								  gameLocal.time, GetName( ), int( seen ), blockedDest.ToString( 2 ), int( jumped ),
+								  other->GetOrigin( ).ToString( 2 ) );
 			}
-			if ( hunt == jk2::jediHunt_t::FOLLOW_ROUTE ) {
-				PursuitSpeech( opponent, static_cast<int>( EnemyDistance( opponent ) ), true );
+			if ( jumped ) {
 				return jk2::jediAttack_t::HOLD;
-			}
-			if ( hunt == jk2::jediHunt_t::TRY_BLOCKED_DEST ) {
-				// NPC_GetMoveInformation records the attempted goal, before obstacle avoidance.
-				const idVec3 blockedDest = move.moveCommand == MOVE_TO_POSITION ? move.moveDest : other->GetOrigin( );
-				const bool	 jumped		 = TryJumpChase( blockedDest, NULL );
-				if ( DebugActions( ) ) {
-					gameLocal.Printf( "DUEL_BLOCKED_DEST t=%d actor=%s seen=%d goal=%s jumped=%d\n", gameLocal.time,
-									  GetName( ), int( seen ), blockedDest.ToString( 2 ), int( jumped ) );
-				}
-				if ( jumped ) {
-					return jk2::jediAttack_t::HOLD;
-				}
 			}
 		}
 	}

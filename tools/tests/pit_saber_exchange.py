@@ -906,8 +906,8 @@ def report_attack_playback(trace):
     wall_legs = {}
     wall_spin_samples = 0
     wall_stops = {}
-    accepted_pain = {(actor, int(tick), clip) for tick, actor, clip in re.findall(
-        r"^JEDI_PAIN_POSE t=(\d+) actor=(\w+) selected=(BOTH_PAIN[23]) until=\d+$", trace, re.M)}
+    accepted_pain = {(actor, int(tick), clip): int(until) for tick, actor, clip, until in re.findall(
+        r"^JEDI_PAIN_POSE t=(\d+) actor=(\w+) selected=(BOTH_PAIN[23]) until=(\d+)$", trace, re.M)}
     legs_only_pain = {}
     landings = {(actor, stamp, clip) for stamp, actor, clip in re.findall(
         r"^DUEL_LANDING_FALL t=(\d+) actor=(\w+) jumper=\w+ clip=(BOTH_KNOCKDOWN[134])$", trace, re.M)}
@@ -933,12 +933,12 @@ def report_attack_playback(trace):
             now = int(tick)
             if legs != clip or (parts == "both" and torso.split(":")[0] != clip) or (parts == "legs" and prior != torso):
                 raise RuntimeError(f"Wrong animation channels after pain: {line}")
-            if parts == "legs" and torso != f"{clip}:{now}":
-                legs_only_pain[actor] = (clip, now)
-            else:
-                legs_only_pain.pop(actor, None)
             if (actor, now, clip) not in accepted_pain:
                 raise RuntimeError(f"Pain binding has no accepted hit: {line}")
+            if parts == "legs" and torso != f"{clip}:{now}":
+                legs_only_pain[actor] = (clip, now, prior, accepted_pain[actor, now, clip])
+            else:
+                legs_only_pain.pop(actor, None)
             if actor in pending_attack:
                 old_clip, end, _ = pending_attack.pop(actor)
                 if now < end:
@@ -1004,7 +1004,7 @@ def report_attack_playback(trace):
         if pose:
             last_pose[pose[2]] = (int(pose[1]), pose[3])
             if pose[2] in legs_only_pain:
-                clip, tick = legs_only_pain[pose[2]]
+                clip, tick, _, _ = legs_only_pain[pose[2]]
                 if pose[3] == clip and f" start={tick} " in line and int(pose[1]) >= tick:
                     raise RuntimeError(f"{pose[2]}'s torso copied the leg-only pain from {tick}: {line}")
         binding = re.match(r"SABER_BIND actor=(\w+) .*?clip=(\w+) .*? start=(\d+) end=(\d+) event=(\w+)", line)
@@ -1087,6 +1087,12 @@ def report_attack_playback(trace):
                 takeoff_samples += 1
             elif spin[1] == spin[6] and spin[4] == spin[7]:
                 spin_samples += 1
+            elif pose[2] in legs_only_pain:
+                clip, tick, torso, until = legs_only_pain[pose[2]]
+                binding = re.search(r" move=1 torso=(\w+) frame=\d+ start=(\d+)", line)
+                if (not binding or f"{binding[1]}:{binding[2]}" != torso or spin[6] != clip
+                        or not tick <= int(pose[1]) < until):
+                    raise RuntimeError(f"Spin channels disagree with the recorded leg-only pain: {line}")
             else:
                 raise RuntimeError(f"Full-body saber spin diverged on torso and legs: {line}")
         if pose and pose[3] in ("BOTH_JUMPFLIPSTABDOWN", "BOTH_JUMPFLIPSLASHDOWN1", "BOTH_FORCELEAP2_T__B_"):
