@@ -477,9 +477,26 @@ def main():
         output.write('''scriptEvent float jkxGetArmor();
 scriptEvent float jkxSetActor(string field, float value);
 scriptEvent void attack(string attackName, string jointName);
+void placeOnFloor(entity actor, vector column) {
+    vector floorSweepStart = column + '0 0 128';
+    vector floorSweepEnd = column - '0 0 256';
+    float fraction = sys.trace(floorSweepStart, floorSweepEnd, actor.getMins(), actor.getMaxs(), 273, actor);
+    vector restingOrigin = sys.getTraceEndPos();
+    vector normal = sys.getTraceNormal();
+    vector candidate = restingOrigin + '0 0 1';
+    float clear = sys.trace(candidate, candidate + '0 0 2', actor.getMins(), actor.getMaxs(), 273, actor);
+    if (fraction <= 0 || fraction >= 1 || normal_z < 0.7 || clear < 1) {
+        sys.println("PLACEMENT_FAILED actor=" + actor.getName() + " support=" + fraction + " normal=" + normal + " clearance=" + clear);
+        return;
+    }
+    vector original = actor.getOrigin();
+    actor.setOrigin(candidate);
+    actor.setLinearVelocity('0 0 0');
+    sys.println("RANGED_FLOOR actor=" + actor.getName() + " sweep=" + fraction + " end=" + restingOrigin + " original=" + original);
+}
 void setupPatrol() {
     $tavion.remove();
-    $player1.setOrigin('600 -1220 -31');
+    placeOnFloor($player1, '600 -1220 0');
     sys.setSpawnArg("name", "patroller");
     sys.setSpawnArg("origin", "895 -1220 -31");
     sys.setSpawnArg("angle", "180");
@@ -488,6 +505,7 @@ void setupPatrol() {
     sys.setSpawnArg("no_acrobatics", "1");
     sys.setSpawnArg("static", "1");''' if args.retarget else "") + '''
     sys.spawn("''' + ('luke' if args.patrol_erosion else 'reborn') + '''");
+    placeOnFloor($patroller, $patroller.getOrigin());
 }
 void reportPatrol() {
     float acquired = ($patroller.getEnemy() == $player1);
@@ -514,17 +532,6 @@ void reportPatrolErosion() {
 }
 void approachPatrol() {
     $player1.setOrigin('785 -1220 -31');
-}
-void placeOnFloor(entity actor, vector column) {
-    vector floorSweepStart = column + '0 0 128';
-    vector floorSweepEnd = column - '0 0 256';
-    float fraction = sys.trace(floorSweepStart, floorSweepEnd, actor.getMins(), actor.getMaxs(), 273, actor);
-    vector restingOrigin = sys.getTraceEndPos();
-    if (fraction > 0 && fraction < 1) {
-        actor.setOrigin(restingOrigin + '0 0 1');
-        actor.setLinearVelocity('0 0 0');
-    }
-    sys.println("RANGED_FLOOR actor=" + actor.getName() + " sweep=" + fraction + " end=" + restingOrigin);
 }
 void positionPatrolThrow() {
     placeOnFloor($player1, '600 -1220 0');
@@ -1012,17 +1019,21 @@ void reportAmbush() {
 void spawnDuelists() {
     sys.setSpawnArg("name", "test_luke");
     sys.setSpawnArg("origin", "800 -1220 -31.75");
-    sys.spawn("luke");
+    entity test_luke = sys.spawn("luke");
+    placeOnFloor(test_luke, test_luke.getOrigin());
     sys.setSpawnArg("name", "test_override");
     sys.setSpawnArg("map_health", "71");
     sys.setSpawnArg("origin", "900 -1220 -31.75");
-    sys.spawn("tavion");
+    entity test_override = sys.spawn("tavion");
+    placeOnFloor(test_override, test_override.getOrigin());
     sys.setSpawnArg("name", "test_desann");
     sys.setSpawnArg("origin", "900 -1340 -31.75");
-    sys.spawn("desann");
+    entity test_desann = sys.spawn("desann");
+    placeOnFloor(test_desann, test_desann.getOrigin());
     sys.setSpawnArg("name", "test_reborn");
     sys.setSpawnArg("origin", "800 -1340 -31.75");
-    sys.spawn("reborn");
+    entity test_reborn = sys.spawn("reborn");
+    placeOnFloor(test_reborn, test_reborn.getOrigin());
 }
 void reportHealth() {
     sys.println("DUELIST_HEALTH " + $tavion.getHealth() + " " + $test_luke.getHealth() + " " + $test_override.getHealth() + " " + $test_desann.getHealth() + " " + $test_reborn.getHealth());
@@ -1348,6 +1359,9 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    failed_placement = re.search(r"^PLACEMENT_FAILED .+$", log, re.M)
+    if failed_placement:
+        raise RuntimeError(failed_placement[0])
     if args.patrol_erosion:
         rows = re.findall(r"^PATROL_EROSION aggression=(\d+) blade=([01]) deadline=(\d+) enemy=([01])$", log, re.M)
         if (rows[:2] != [("4", "1", "0", "0"), ("3", "1", "0", "0")] or len(rows) != 4 or
@@ -2068,6 +2082,9 @@ void killShadow() {
             raise RuntimeError("Wrong ceiling drop animation after release")
         print(samples)
         return
+    for name in ("test_luke", "test_override", "test_desann", "test_reborn"):
+        if len(re.findall(rf"^RANGED_FLOOR actor={name} ", log, re.M)) != 3:
+            raise RuntimeError(f"Missing confirmed floor placement for {name} on one or more difficulties")
     rows = [tuple(map(int, row)) for row in re.findall(r"(?m)^DUELIST_HEALTH (\d+) (\d+) (\d+) (\d+) (\d+)", log)]
     expected = [(300, 200, 71, 500, 40), (375, 250, 71, 625, 40), (450, 300, 71, 750, 40)]
     if rows != expected:

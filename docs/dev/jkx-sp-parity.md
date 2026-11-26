@@ -2466,3 +2466,9 @@ The native Jedi and player receivers now share the ForceThrow distance/rank calc
 ### Saber-equipped player resisting an NPC Pull
 
 The first player-specific counter in Outcast ForceThrow checks equipment, grounding, weapon time, facing, the player's own Push window and the relative power ranks. A successful counter releases the current held-saber move. The stationary and moving resistance share the Jedi leg-animation exclusions. In staged medium Pit, six Desann trials from a saved setup exercised the rank-three player with varied random draws. Three resistance events had a 600 ms weapon hold, no same-tick impulse, and actual BOTH_RESISTPUSH torso playback with independent legs. The E-11 control still travelled 25.99 units over 32 ms. The secondary mutual-push branch, low-rank full-body playback, resistance voice and Force Speed timing require separate qualification.
+
+### Pit ground placement for controlled Jedi tests
+
+The spawn-health fixture supplied the same starting Z at four different floor heights. On all three difficulties the Reborn started at -31.50 over a supporting origin of -23.75, and Desann started at -31.50 over a supporting origin of 8.25. The patrol Reborn started 7 units below its supporting origin. Both fixtures now sweep each actor's hull down the specified column and require a walkable normal and clear standing space before recording a valid placement. The three difficulty health rows passed. The patrol Reborn watched, investigated and acquired the player.
+
+A separate ordinary medium walkway duel (trial 1) confirmed the replacement Reborn at (860, -1092, -31.5) with floor normal (0, 0, 1). Both fighters took off and the fight ended in Reborn's death. All 29 clip requests had outcomes. Five ordinary cuts completed and the sole early replacement was Luke's blade contact. These results identify two embedded test placements, but do not identify the exact run seen on screen.
