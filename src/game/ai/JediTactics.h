@@ -373,6 +373,11 @@ inline int JediHitGloat( Random &random, int now, int speakerUntil, int teamUnti
 	return 1 + random( 3 );
 }
 
+// Jedi_Attack rolls the style, wound severity and chance in order before choosing EV_COMBAT1..3.
+template<class Random> inline bool JediAttackVoice( Random &random, int style, int health, int maxHealth ) {
+	return random( style + 1 ) > 0 && random( maxHealth + 11 ) > health && random( 4 ) == 0;
+}
+
 // Jedi_BattleTaunt uses strict speech deadlines and a separate five-to-ten-second chatter timer.
 template<class Random>
 inline int JediTauntEvent( Random &random, int now, int chatter, int speakerUntil, int teamUntil, bool training,

@@ -5445,6 +5445,19 @@ void jkxJedi::Think( ) {
 	TryAttack( request );
 	if ( decide ) {
 		UpdateSaberStyle( request != jk2::jediAttack_t::HOLD );
+		if ( request != jk2::jediAttack_t::HOLD && team == TEAM_STROGG &&
+			 jk2::JediAttackVoice( JediRandomInt, attackStyle, health, spawnArgs.GetInt( "max_health" ) ) ) {
+			const int event = 1 + JediRandomInt( 3 );
+			if ( gameLocal.time >= spawnArgs.GetInt( "voice_next" ) && !IsSpeaking( ) ) {
+				const int length = PlayNumberedVoice( "snd_combat", event );
+				spawnArgs.SetInt( "voice_next", gameLocal.time + 1000 );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "JEDI_ATTACK_VOICE t=%d actor=%s event=%d health=%d style=%d sound=%d until=%d\n",
+									  gameLocal.time, GetName( ), event, health, attackStyle, length,
+									  gameLocal.time + 1000 );
+				}
+			}
+		}
 	}
 	if ( decide && !aifl.scripted && enemy->IsType( idActor::Type ) ) {
 		const bool playerFast =

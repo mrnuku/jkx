@@ -2320,3 +2320,9 @@ Outcast clears forceJumpCharge when SCF_CHASE_ENEMIES is disabled at the end of 
 ### Script-disabled fire after a Jedi parry
 
 In Outcast, winning a lock or having an eligible parry can request attack before Jedi_Attack clears both attack buttons for SCF_DONT_FIRE. JKX honored this flag for ordinary cuts but allowed those earlier decisions through. The staged near-placement Luke–Tavion fixture observed a predicted guard at 8288 ms. Tavion requested a counter on that tick and the final decision was HOLD. She continued to defend, and all 47 attempted counters through 98976 ms were suppressed. The verifier also checks subsequent ordinary cut bindings and rejected a replay with a cut inserted at 100000 ms.
+
+### Attack speech in Jedi_Attack
+
+After updating the saber style, an attacking enemy Jedi rolls against style, current and maximum health, then a one-in-four chance before selecting EV_COMBAT1 through EV_COMBAT3. The native fixture checks short-circuit random consumption, the strict health boundary and the rare full-health case. These Jedi events fall outside both script silence ranges in G_AddVoiceEvent. They use a personal one-second speech deadline.
+
+In the staged Pit bridge fight Tavion, at 29 health, selected combat3 at 10912 ms and combat1 at 12208 ms. Her retail voice directory has no combat1–3 sample. Both events reserved speech for one second with zero playback. In the near Luke–Reborn fixture, Reborn played combat1 at 18960 ms (886 health, 1384 ms) and combat2 at 21856 ms (732 health, 1541 ms). The verifier checked the attack decision, individual deadline and duration against the matching converted PCM sample.
