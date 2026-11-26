@@ -21,6 +21,19 @@ enum combatPointFlags_t {
 	CP_RETREAT		  = 131072
 };
 
+inline int RetreatPointPass( float distanceSquared, bool cover, bool displaced, bool inPVS ) {
+	if ( cover && displaced && !inPVS && distanceSquared < 2048.0f * 2048.0f ) {
+		return 0;
+	}
+	if ( distanceSquared >= 512.0f * 512.0f ) {
+		return 4;
+	}
+	if ( cover && displaced ) {
+		return 1;
+	}
+	return cover ? 2 : 3;
+}
+
 inline int EnemyMorale( int health, weapon_t weapon ) {
 	int morale = health < 10 ? 10 : ( health < 25 ? 5 : ( health < 50 ? 2 : 0 ) );
 	switch ( weapon ) {

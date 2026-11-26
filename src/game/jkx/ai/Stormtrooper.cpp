@@ -381,21 +381,74 @@ bool jkxStormtrooper::EvaluateCombatPoint( idEntity &point, const idEntity &targ
 	if ( !spawnArgs.FindKey( "squadPointFlags" ) ) {
 		return idAI::EvaluateCombatPoint( point, target, cost );
 	}
+	idVec3 destination;
+	int	   area;
+	return RouteToFreePoint( point, destination, area, cost );
+}
+
+bool jkxStormtrooper::RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost ) {
 	idEntityPtr<idEntity> occupant;
 	occupant.SetSpawnId( point.spawnArgs.GetInt( "cp_occupant" ) );
 	if ( occupant.GetEntity( ) && occupant.GetEntity( ) != this && occupant.GetEntity( )->health > 0 &&
 		 !occupant.GetEntity( )->IsHidden( ) ) {
 		return false;
 	}
-	idVec3 destination;
 	if ( !aas || !CombatPointDestination( point, destination ) ) {
 		return false;
 	}
 	const idVec3	origin = physicsObj.GetOrigin( );
 	const int		from   = PointReachableAreaNum( origin );
-	const int		to	   = PointReachableAreaNum( destination );
+	area				   = PointReachableAreaNum( destination );
 	idReachability *reach  = NULL;
-	return from && to && aas->RouteToGoalArea( from, origin, to, move.travelFlags, cost, &reach );
+	return from && area && aas->RouteToGoalArea( from, origin, area, move.travelFlags, cost, &reach );
+}
+
+// NPC_StartFlee searches for routed cover outside the threat's PVS first.
+// The remaining three searches drop PVS, minimum displacement, then cover.
+bool jkxStormtrooper::MoveToRetreatPoint( ) {
+	const idVec3	  threat = enemy.ent->GetPhysics( )->GetOrigin( );
+	const pvsHandle_t pvs	 = gameLocal.pvs.SetupCurrentPVS( threat );
+	idEntity		 *best	 = NULL;
+	idVec3			  bestDestination;
+	int				  bestArea	   = 0;
+	int				  bestPass	   = 4;
+	float			  bestDistance = 0.0f;
+	for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
+		if ( !point->spawnArgs.GetBool( "combat_point" ) || ( point->spawnArgs.GetInt( "spawnflags" ) & 8 ) ) {
+			continue;
+		}
+		const idVec3 origin	  = point->GetPhysics( )->GetOrigin( );
+		const float	 distance = ( origin - threat ).LengthSqr( );
+		if ( distance >= Square( 2048.0f ) ) {
+			continue;
+		}
+		trace_t trace;
+		gameLocal.TracePoint( this, trace, origin, threat, MASK_OPAQUE, this );
+		const bool cover	 = trace.fraction < 1.0f && gameLocal.GetTraceEntity( trace ) != enemy.ent;
+		const bool displaced = ( origin - physicsObj.GetOrigin( ) ).LengthSqr( ) >= Square( 128.0f );
+		const int pass = jk2::RetreatPointPass( distance, cover, displaced, gameLocal.pvs.InCurrentPVS( pvs, origin ) );
+		if ( pass == 4 || pass > bestPass || ( pass == bestPass && distance >= bestDistance ) ) {
+			continue;
+		}
+		idVec3 destination;
+		int	   area;
+		int	   cost;
+		if ( RouteToFreePoint( *point, destination, area, cost ) ) {
+			best			= point;
+			bestDestination = destination;
+			bestArea		= area;
+			bestPass		= pass;
+			bestDistance	= distance;
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	if ( !best || !StartMove( MOVE_TO_POSITION, bestDestination, bestArea, best, NULL, 8 ) ) {
+		return false;
+	}
+	best->spawnArgs.SetInt( "cp_occupant", gameLocal.GetSpawnId( this ) );
+	spawnArgs.SetInt( "cp_point", gameLocal.GetSpawnId( best ) );
+	spawnArgs.SetInt( "cp_enemy", gameLocal.GetSpawnId( enemy.ent ) );
+	return true;
 }
 
 idEntity *jkxStormtrooper::FindCombatPoint( const idEntity &target, int &cost ) {
@@ -569,12 +622,15 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		TurnToward( enemy.lastKnownPosition );
 	} else if ( spawnArgs.GetBool( "weapon_none" ) && !spawnArgs.GetInt( "navgoal_riding_goal" ) ) {
 		if ( gameLocal.time >= spawnArgs.GetInt( "flee" ) ) {
+			ReleaseCombatPoint( );
+			if ( !MoveToRetreatPoint( ) ) {
+				MoveOutOfRange( enemy.ent, 128 );
+			}
 			spawnArgs.SetInt( "attackDelay", gameLocal.time + TrooperDelay( 500, 2500 ) );
 			spawnArgs.SetInt( "flee", gameLocal.time + TrooperDelay( 5000, 10000 ) );
 			spawnArgs.SetInt( "panic", gameLocal.time + TrooperDelay( 1000, 4000 ) );
-			if ( !MoveToHide( ) ) {
-				MoveOutOfRange( enemy.ent, 128 );
-			}
+			spawnArgs.SetInt( "duck", gameLocal.time );
+			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::RETREAT ) );
 		}
 	} else {
 		jk2::squad_t *group = jk2::CombatSquad( *this );

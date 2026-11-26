@@ -55,6 +55,11 @@ struct IdleDraws {
 
 static bool CheckSquadPointChoices( ) {
 	using namespace jk2;
+	if ( RetreatPointPass( 513 * 513, true, true, false ) != 0 ||
+		 RetreatPointPass( 513 * 513, true, true, true ) != 4 || RetreatPointPass( 100, true, true, true ) != 1 ||
+		 RetreatPointPass( 100, true, false, true ) != 2 || RetreatPointPass( 100, false, true, true ) != 3 ) {
+		return false;
+	}
 	IdleDraws draw	  = { { 3 }, { 4 }, 0, true };
 	const int officer = SquadPointFlags( true, 12, 5, draw );
 	if ( officer != ( CP_CLEAR | CP_COVER | CP_RETREAT | CP_AVOID | CP_SAFE ) || draw.count ) {

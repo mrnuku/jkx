@@ -19,6 +19,8 @@ protected:
 private:
 	stateResult_t State_Trooper( const stateParms_t &parms );
 	void UpdateInvestigation( );
+	bool RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost );
+	bool MoveToRetreatPoint( );
 	void CommandSquad( jk2::squad_t &group );
 	void AssignManeuver( jk2::squad_t &group );
 	bool TransferMoveGoal( jk2::squad_t &group );
