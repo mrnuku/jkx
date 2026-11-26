@@ -2245,7 +2245,7 @@ def main():
         if movement:
             direction = movement.removeprefix("move")
             native.append(f"openq4_testInput {ms} {direction} 127" + (" attack" if attack else "")
-                          + (" aim tavion" if args.engage_tavion else "")
+                          + (" aim tavion joint thoracic" if args.engage_tavion else "")
                           + (" jump" if args.engage_tavion and not args.lateral_cuts and i % 6 == 5 else ""))
         native.append(f"wait {frames}" if args.clip_ffmpeg else f"waitMsec {ms}")
         if i in capture_indices:
