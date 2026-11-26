@@ -5390,15 +5390,15 @@ static void TestIcarusActorFlush( ) {
 
 static void TestIcarusActorFlags( ) {
 	unsigned char bytes[ 2048 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
-	const char	 *fields[]		= { "SET_LEADER",		 "SET_LEADER",		  "SET_IGNOREENEMIES", "SET_IGNOREENEMIES",
-									"SET_CROUCHED",		 "SET_CROUCHED",	  "SET_FIRE_WEAPON",   "SET_FIRE_WEAPON",
-									"SET_FACE_MOVEDIR",	 "SET_DONT_FLEE",	  "SET_IGNOREPAIN",	   "SET_INVINCIBLE",
-									"SET_PLAYER_USABLE", "SET_PLAYER_USABLE", "SET_DONT_FLEE",	   "SET_LOCKED_ENEMY",
-									"SET_NOTARGET",		 "SET_PLAYER_LOCKED", "SET_PLAYER_LOCKED", "SET_NO_MINDTRICK",
-									"SET_NO_MINDTRICK",	 "SET_NO_FORCE",	  "SET_NO_FORCE" };
-	const char	 *values[]		= { "NULL", "none", "true",	 "false", "true",  "false", "true",	   "false",
-									"true", "true", "true",	 "false", "true",  "false", "DEFAULT", "true",
-									"true", "true", "false", "true",  "false", "true",	"false" };
+	const char	 *fields[]		= {
+		"SET_LEADER",		"SET_LEADER",	   "SET_IGNOREENEMIES", "SET_IGNOREENEMIES", "SET_CROUCHED",
+		"SET_CROUCHED",		"SET_FIRE_WEAPON", "SET_FIRE_WEAPON",	"SET_FACE_MOVEDIR",	 "SET_DONT_FLEE",
+		"SET_IGNOREPAIN",	"SET_INVINCIBLE",  "SET_PLAYER_USABLE", "SET_PLAYER_USABLE", "SET_DONT_FLEE",
+		"SET_LOCKED_ENEMY", "SET_NOTARGET",	   "SET_PLAYER_LOCKED", "SET_PLAYER_LOCKED", "SET_NO_MINDTRICK",
+		"SET_NO_MINDTRICK", "SET_NO_FORCE",	   "SET_NO_FORCE",		"SET_NO_GROUPS",	 "SET_NO_GROUPS" };
+	const char	 *values[]		= { "NULL",	 "none", "true",  "false", "true",	"false",   "true", "false", "true",
+									"true",	 "true", "false", "true",  "false", "DEFAULT", "true", "true",	"true",
+									"false", "true", "false", "true",  "false", "true",	   "false" };
 	const int	  fieldCount	= sizeof( fields ) / sizeof( fields[ 0 ] );
 	static_assert( sizeof( fields ) == sizeof( values ), "Actor flags require matching values" );
 	int			  offset			= 8;
@@ -5432,6 +5432,9 @@ static void TestIcarusActorFlags( ) {
 			   strstr( script, "owner.jkxSetActor( \"SET_NO_FORCE\", 1 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_NO_FORCE\", 0 )" ) != NULL,
 		   "Force immunity flags lost their values" );
+	Check( strstr( script, "owner.jkxSetActor( \"SET_NO_GROUPS\", 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetActor( \"SET_NO_GROUPS\", 0 )" ) != NULL,
+		   "ICARUS must preserve disabling and reenabling squad participation" );
 	Check( strstr( script, "owner.jkxSetActor( \"SET_DONT_FLEE\", 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_LOCKED_ENEMY\", 1 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_NOTARGET\", 1 )" ) != NULL,

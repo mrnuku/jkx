@@ -268,7 +268,7 @@ static bool IsInsertedActorRestore( const icarusView_t &script, const scriptBloc
 			 !AsciiEqual( name, "set_look_for_enemies" ) && !AsciiEqual( name, "set_ignorealerts" ) &&
 			 !AsciiEqual( name, "set_walking" ) && !AsciiEqual( name, "set_running" ) &&
 			 !AsciiEqual( name, "set_ignoreenemies" ) && !AsciiEqual( name, "set_dyaw" ) &&
-			 !AsciiEqual( name, "set_dontshoot" ) ) {
+			 !AsciiEqual( name, "set_no_groups" ) && !AsciiEqual( name, "set_dontshoot" ) ) {
 			return false;
 		}
 		offset = instruction.nextOffset;
@@ -1102,7 +1102,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_ignorepain" ) && !AsciiEqual( field, "set_invincible" ) &&
 				 !AsciiEqual( field, "set_player_locked" ) && !AsciiEqual( field, "set_alt_fire" ) &&
 				 !AsciiEqual( field, "set_player_usable" ) && !AsciiEqual( field, "set_locked_enemy" ) &&
-				 !AsciiEqual( field, "set_notarget" ) && !AsciiEqual( field, "set_use_cp_nearest" ) ) {
+				 !AsciiEqual( field, "set_no_groups" ) && !AsciiEqual( field, "set_notarget" ) &&
+				 !AsciiEqual( field, "set_use_cp_nearest" ) ) {
 				return false;
 			}
 			const bool fleeDefault = AsciiEqual( field, "set_dont_flee" ) && AsciiEqual( text, "default" );

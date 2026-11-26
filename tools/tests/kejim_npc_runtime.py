@@ -79,6 +79,7 @@ def main() -> None:
     parser.add_argument("--officer", action="store_true", help="trace the first grey officer during the shuttle encounter")
     parser.add_argument("--squad-save", action="store_true", help="reload a shuttle guard's active cover order")
     parser.add_argument("--reservation", action="store_true", help="test two shuttle guards competing for one point")
+    parser.add_argument("--no-groups", action="store_true", help="disable and restore a shuttle guard's squad eligibility")
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
     args = parser.parse_args()
@@ -87,7 +88,7 @@ def main() -> None:
     label = "kejim-npc-weapons" if args.weapons else "kejim-npc-script"
     config = profile / "jkx/configs" / (label + ".cfg")
     commands = weapon_commands() if args.weapons else actor_commands()
-    if args.shuttle or args.officer or args.squad_save or args.reservation:
+    if args.shuttle or args.officer or args.squad_save or args.reservation or args.no_groups:
         label = "kejim-shuttle-spotting"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
@@ -96,6 +97,14 @@ def main() -> None:
             "setviewpos 335 -1796 8 0", "waitMsec 800", "openq4_testInput 900 forward 127",
             "waitMsec 1300", "openq4_testInput 0", "waitMsec 8000", "getviewpos", "testMission q3_stormtrooper_349",
         ]
+        if args.no_groups:
+            label = "kejim-shuttle-no-groups"
+            config = profile / "jkx/configs" / (label + ".cfg")
+            actor = "q3_stormtrooper_349"
+            start = commands.index("setviewpos 335 -1796 8 0")
+            commands.insert(start, f"""script 'sys.println("SOLO_RESULT " + ${actor}.jkxSetActor("SET_NO_GROUPS", 1))'""")
+            commands.extend([f"""script 'sys.println("JOIN_RESULT " + ${actor}.jkxSetActor("SET_NO_GROUPS", 0))'""",
+                             "waitMsec 5000"])
         if args.officer:
             label = "kejim-shuttle-officer"
             config = profile / "jkx/configs" / (label + ".cfg")
@@ -173,6 +182,16 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 180, visible=True)
+    if args.no_groups:
+        solo = log.partition("\nSOLO_RESULT 1")[2]
+        solo, joined, grouped = solo.partition("\nJOIN_RESULT 1")
+        membership = rf"ST_SQUAD t=\d+ actor={actor} "
+        if not joined or re.search(membership, solo) or not re.search(membership, grouped):
+            raise RuntimeError("Guard did not leave and rejoin squad decision processing")
+        if f"WEAPON_SHOT actor={actor} " not in solo:
+            raise RuntimeError("Independent guard did not engage the player")
+        print("The independent guard fought alone and joined squad decision processing when reenabled.")
+        return
     if args.reservation:
         before, marker, after = log.partition("\nCOVER_OWNER_DIES")
         after = after.partition("\nCOVER_END")[0]
