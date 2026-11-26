@@ -2145,3 +2145,9 @@ In the staged hard Pit trial, Luke turned at 5968 ms. Player godmode isolated th
 ### Campaign exit during allied retaliation
 
 Outcast G_ChangeMap rejects a dead player or an active killPlayerTimer. The staged Pit fixture activated three independent campaign boundary targets with the local player. The first reached the boundary with 100 health before Luke turned. During the ten-second timer the second remained inactive at 100 health. After guilt death the third remained inactive at zero health. These checks exercise target activation without leaving Pit.
+
+### Allied retaliation stops converted ICARUS tasks
+
+Outcast NPC_Pain sets stop_icarus when the ally turns. Its task managers stop advancing across the level while combat and ordinary game updates continue. Converted callbacks and AFFECT tasks now carry that ownership, including child script threads. The JKX thread save layout records it. This layout change requires a new JKX save.
+
+In the staged hard Pit run a script_runner and its child each entered a six-second wait before Luke turned at 5968 ms. Neither resumed during the countdown or after death at 15984 ms. A fresh activation after death also failed to enter the script. The ordinary diagnostic thread ran through the same interval and checked campaign exits, the blade and health.

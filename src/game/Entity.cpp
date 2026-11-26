@@ -6164,6 +6164,7 @@ static void StartAffect( idEntity &owner, const char *target, const char *callba
 	idThread *thread = new idThread;
 	thread->SetCinematicScope( scope );
 	thread->SetActorOwner( gameLocal.GetSpawnId( receiver ), insert );
+	thread->MarkIcarusTask( );
 	thread->ClearStack( );
 	thread->PushEntity( receiver );
 	thread->CallFunction( function, false );

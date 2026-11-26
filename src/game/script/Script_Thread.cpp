@@ -369,6 +369,7 @@ idThread::idThread( idInterpreter *source, const function_t *func, int args ) {
 	const idThread *parent = source->GetThread( );
 	cinematicScope		   = parent != NULL ? parent->GetCinematicScope( ) : 0;
 	interpreter.ThreadCall( source, func, args );
+	icarusTask = parent && parent->icarusTask;
 	if ( g_debugScript.GetBool() ) {
 		gameLocal.Printf( "%d: create thread (%d) '%s'\n", gameLocal.time, threadNum, threadName.c_str() );
 	}
@@ -387,6 +388,7 @@ idThread::idThread( idInterpreter *source, idEntity *self, const function_t *fun
 	cinematicScope		   = parent != NULL ? parent->GetCinematicScope( ) : 0;
 	SetThreadName( self->name );
 	interpreter.ThreadCall( source, func, args );
+	icarusTask = parent && parent->icarusTask;
 	if ( g_debugScript.GetBool() ) {
 		gameLocal.Printf( "%d: create thread (%d) '%s'\n", gameLocal.time, threadNum, threadName.c_str() );
 	}
@@ -465,6 +467,7 @@ void idThread::Save( idSaveGame *savefile ) const {
 		savefile->WriteInt( actorOwner );
 		savefile->WriteInt( interruptedThread );
 		savefile->WriteInt( interruptingThread );
+		savefile->WriteBool( icarusTask );
 	}
 }
 
@@ -523,6 +526,7 @@ void idThread::Restore( idRestoreGame *savefile ) {
 		savefile->ReadInt( actorOwner );
 		savefile->ReadInt( interruptedThread );
 		savefile->ReadInt( interruptingThread );
+		savefile->ReadBool( icarusTask );
 	}
 	if ( cinematicScope < 0 || ( cinematicScope != 0 && ( manualControl || !interpreter.terminateOnExit ) ) ) {
 		savefile->Error( "Invalid saved JKX cinematic thread ownership" );
@@ -835,7 +839,8 @@ idThread::Execute
 */
 bool idThread::Execute( void ) {
 	gameLocal.NotePresentationGameplay( "idThread::Execute" );
-	if ( interruptingThread != 0 ) {
+	if ( interruptingThread != 0 ||
+		 ( icarusTask && gameLocal.world && gameLocal.world->spawnArgs.GetBool( "stop_icarus" ) ) ) {
 		return false;
 	}
 	idThread	*oldThread;

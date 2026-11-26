@@ -484,10 +484,29 @@ void prepareTurn() {
     $escort.setHealth(2000);
     $player1.setArmor(0);
 }
+void guiltChild() {
+    sys.println("GUILT_TASK child started");
+    sys.wait(6);
+    sys.println("GUILT_TASK child resumed");
+}
+void guiltRunner(entity owner) {
+    sys.println("GUILT_TASK runner started");
+    thread guiltChild();
+    sys.wait(6);
+    sys.println("GUILT_TASK runner resumed");
+}
 void prepareGuilt() {
     $escort.setUndying(1);
+    sys.setSpawnArg("function", "guiltRunner");
+    sys.setSpawnArg("count", "-1");
+    sys.setSpawnArg("name", "guilt_runner");
+    entity runner = sys.spawn("script_runner");
+    sys.trigger(runner);
 }
 void probeCampaignExit() {
+    if ($player1.getHealth() <= 0) {
+        sys.trigger($guilt_runner);
+    }
     sys.setSpawnArg("nextMap", "artus_mine");
     sys.setSpawnArg("campaign_boundary", "1");
     entity exitTarget = sys.spawn("post_exit");
@@ -733,6 +752,9 @@ void killShadow() {
     finally:
         script.unlink()
     if args.ally_guilt:
+        tasks = re.findall(r"^GUILT_TASK (.+)$", log, re.M)
+        if tasks != ["runner started", "child started"]:
+            raise RuntimeError(f"Unexpected campaign task execution across friendly retaliation: {tasks}")
         exits = re.findall(r"^GUILT_EXIT hp=(\d+) reached=([01])$", log, re.M)
         if exits != [("100", "1"), ("100", "0"), ("0", "0")]:
             raise RuntimeError(f"Unexpected campaign exit before, during or after retaliation: {exits}")
