@@ -533,6 +533,21 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 		jkx::saberBodyInterval_t spans[ 32 ];
 		++pass.actorTests;
 		const int				 n	   = jkx::TraceSaberBody( *victim, start, wall.endpos, spans, 32 );
+		if ( d_saberBattleLog.GetBool( ) && owner->IsType( idPlayer::Type ) && sweep.baseDamage >= 1.0f &&
+			 victim->GetRenderEntity( ) && victim->GetModelDefHandle( ) >= 0 ) {
+			const renderEntity_t &pose		 = *victim->GetRenderEntity( );
+			const idVec3		  localStart = ( start - pose.origin ) * pose.axis.Transpose( );
+			const idVec3		  localEnd	 = ( wall.endpos - pose.origin ) * pose.axis.Transpose( );
+			modelTrace_t		  hit;
+			const bool			  front =
+				gameRenderWorld->ModelTrace( hit, victim->GetModelDefHandle( ), start, wall.endpos, 0.0f );
+			const bool back =
+				gameRenderWorld->ModelTrace( hit, victim->GetModelDefHandle( ), wall.endpos, start, 0.0f );
+			gameLocal.Printf(
+				"SABER_PLAYER_RAY t=%d target=%s localStart=(%s) localEnd=(%s) bounds=%d front=%d back=%d spans=%d\n",
+				gameLocal.time, victim->GetName( ), localStart.ToString( 2 ), localEnd.ToString( 2 ),
+				int( pose.bounds.LineIntersection( localStart, localEnd ) ), int( front ), int( back ), n );
+		}
 		float					 depth = 0.0f;
 		int						 critical = 0;
 		idAnimator				*animator = victim->GetAnimator( );
