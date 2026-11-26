@@ -1170,6 +1170,21 @@ def report_held_fire(native_trace):
 
 
 def report_attack_playback(trace):
+    held_ducks = {}
+    released_ducks = 0
+    for tick, actor, until, decision, replay, release, crouch, hull in re.findall(
+            r"^JEDI_DUCK_BOUNDARY t=(\d+) actor=(\S+) until=(\d+) nextThink=(\d+) replay=([01]) "
+            r"release=([01]) crouching=([01]) hull=([\d.]+)$", trace, re.M):
+        tick, until, decision = int(tick), int(until), int(decision)
+        if release == "1" and (tick <= until or replay == "1"):
+            raise RuntimeError(f"{actor} released defensive crouch during the active command at {tick}")
+        if until < tick < decision and replay == "1" and crouch == "1":
+            held_ducks[actor, until] = float(hull)
+        if (release == "1" and (actor, until) in held_ducks and tick >= decision and crouch == "0"
+                and float(hull) > held_ducks[actor, until]):
+            released_ducks += 1
+    if released_ducks:
+        print(f"Expired defensive crouches held until a decision, then measured standing: {released_ducks}")
     for decision in re.finditer(r"^JEDI_UNARMED_EVASION t=(\d+) actor=(\w+) acted=([01]) duckUntil=(\d+) move=\d+$",
                                 trace, re.M):
         tick, actor, acted, until = decision.groups()
@@ -2838,9 +2853,13 @@ void presentAlternateTarget() {
                 if not landing:
                     raise RuntimeError("Reborn never landed with an active defensive crouch")
                 pose = re.search(r"^SABER_POSE t=(\d+) actor=reborn .*? legs=(\w+)", native_trace[landing.end():], re.M)
-                if (not pose or int(pose[1]) - int(landing[1]) not in (0, 16) or int(pose[1]) >= int(landing[3])
+                if (not pose or int(pose[1]) - int(landing[1]) not in (0, 16)
                         or pose[2] not in ("BOTH_CROUCH1", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK")):
                     raise RuntimeError(f"Reborn failed to take a crouched gait on landing: {landing[0]}, {pose}")
+                if int(pose[1]) > int(landing[3]) and not re.search(
+                        rf"^JEDI_DUCK_BOUNDARY t={pose[1]} actor=reborn until={landing[3]} nextThink=\d+ "
+                        r"replay=1 release=0 crouching=1 ", native_trace, re.M):
+                    raise RuntimeError("Expired landing crouch had no replayed movement command")
                 print(landing[0], "legs=" + pose[2])
             if args.weak_guard:
                 decision = re.search(r"^DUEL_GUARD_BREAK t=(\d+) attacker=luke defender=reborn power=2 defense=1 dot=([-\d.]+) follow=([01])$", native_trace, re.M)
