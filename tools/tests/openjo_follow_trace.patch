@@ -1,0 +1,48 @@
+diff --git a/codeJK2/game/g_svcmds.cpp b/codeJK2/game/g_svcmds.cpp
+index 58ea2eab..e1c47a87 100644
+--- a/codeJK2/game/g_svcmds.cpp
++++ b/codeJK2/game/g_svcmds.cpp
+@@ -25,6 +25,7 @@ along with this program; if not, see <http://www.gnu.org/licenses/>.
+ #include "g_local.h"
+ #include "g_icarus.h"
+ #include "wp_saber.h"
++#include "b_local.h"
+ 
+ extern void Q3_SetViewEntity(int entID, const char *name);
+ extern qboolean G_ClearViewEntity( gentity_t *ent );
+@@ -394,6 +395,27 @@ static void Svcmd_SetSaberAll_f(void)
+ 	Svcmd_ForceSetLevel_f( FP_SABER_OFFENSE );
+ }
+ 
++static void Svcmd_FollowProbe_f(void)
++{
++	gentity_t *actor = G_Find(NULL, FOFS(targetname), gi.argv(1));
++	if (!actor || !actor->NPC || !actor->client) {
++		gi.Printf("FOLLOW_REFERENCE actor missing\n");
++		return;
++	}
++	if (!Q_stricmp(gi.argv(2), "begin")) {
++		actor->client->leader = &g_entities[0];
++		actor->NPC->tempBehavior = BS_DEFAULT;
++		actor->NPC->behaviorState = BS_FOLLOW_LEADER;
++	}
++	const playerState_t &ps = actor->client->ps;
++	const gentity_t &guide = g_entities[0];
++	gi.Printf("FOLLOW_REFERENCE t=%d actor=%s feet=%.2f %.2f %.2f velocity=%.2f %.2f %.2f ground=%d leaderFeet=%.2f %.2f %.2f enemy=%d behavior=%d\n",
++		level.time, actor->targetname, ps.origin[0], ps.origin[1], ps.origin[2] + actor->mins[2],
++		ps.velocity[0], ps.velocity[1], ps.velocity[2], ps.groundEntityNum,
++		guide.currentOrigin[0], guide.currentOrigin[1], guide.currentOrigin[2] + guide.mins[2],
++		actor->enemy ? actor->enemy->s.number : -1, actor->NPC->behaviorState);
++}
++
+ static void Svcmd_RunScript_f(void)
+ {
+ 	const char *cmd2 = gi.argv(1);
+@@ -556,6 +578,7 @@ static int svcmdcmp( const void *a, const void *b ) {
+ static svcmd_t svcmds[] = {
+ 	{ "entitylist",					Svcmd_EntityList_f,							CMD_NONE },
+ 	{ "game_memory",				Svcmd_GameMem_f,							CMD_NONE },
++	{ "followprobe",				Svcmd_FollowProbe_f,						CMD_CHEAT },
+ 
+ 	{ "nav",						Svcmd_Nav_f,								CMD_CHEAT },
+ 	{ "npc",						Svcmd_NPC_f,								CMD_CHEAT },
