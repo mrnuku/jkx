@@ -31,9 +31,12 @@ void Refresh( squad_t &group ) {
 		return;
 	}
 	const bool validate = gameLocal.time >= group.nextValidation;
+	pvsHandle_t pvs;
 	if ( validate ) {
 		group.nextValidation = gameLocal.time + 500 + jk2::RandomInteger( gameLocal.random, 2001 );
+		pvs					 = gameLocal.pvs.SetupCurrentPVS( target->GetPVSAreas( ), target->GetNumPVSAreas( ) );
 	}
+	memset( group.stateCounts, 0, sizeof( group.stateCounts ) );
 	group.commander = 0;
 	group.morale	= group.moraleAdjust + EnemyMorale( target->health, jkxWeaponFire::Equipped( *target ) );
 	int rank		= -1;
@@ -43,20 +46,32 @@ void Refresh( squad_t &group ) {
 			entity && entity->IsType( jkxStormtrooper::Type ) ? static_cast<jkxStormtrooper *>( entity ) : NULL;
 		if ( !actor || actor->health <= 0 ||
 			 ( validate && ( !Eligible( *actor ) || actor->team != group.team ||
-							 ( actor->GetEnemy( ) && actor->GetEnemy( ) != target ) ) ) ) {
+							 ( actor->GetEnemy( ) ? actor->GetEnemy( ) != target
+												  : !gameLocal.pvs.InCurrentPVS( pvs, actor->GetPVSAreas( ),
+																				 actor->GetNumPVSAreas( ) ) ) ) ) ) {
 			if ( actor && actor->health <= 0 ) {
 				group.moraleAdjust -= actor->spawnArgs.GetInt( "rank" );
+			}
+			if ( i < group.activeMember ) {
+				--group.activeMember;
 			}
 			group.members.RemoveIndex( i );
 			continue;
 		}
 		const int memberRank = actor->spawnArgs.GetInt( "rank" );
+		const int state		 = actor->spawnArgs.GetInt( "squadState" );
+		if ( state >= 0 && state < static_cast<int>( squadState_t::COUNT ) ) {
+			++group.stateCounts[ state ];
+		}
 		group.morale += memberRank < 2 ? 1 : memberRank;
 		if ( memberRank > rank ) {
 			rank			= memberRank;
 			group.commander = group.members[ i ];
 		}
 		++i;
+	}
+	if ( validate ) {
+		gameLocal.pvs.FreeCurrentPVS( pvs );
 	}
 	if ( gameLocal.time > group.moraleDebounce ) {
 		group.moraleAdjust += group.moraleAdjust > 0 ? -1 : ( group.moraleAdjust < 0 ? 1 : 0 );
@@ -155,6 +170,7 @@ squad_t *CombatSquad( jkxStormtrooper &self ) {
 			}
 		}
 		gameLocal.pvs.FreeCurrentPVS( pvs );
+		Refresh( *matching );
 	}
 	return matching;
 }

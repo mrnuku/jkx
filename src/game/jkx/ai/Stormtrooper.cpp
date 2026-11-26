@@ -556,6 +556,21 @@ void jkxStormtrooper::AssignManeuver( jk2::squad_t &group ) {
 		ClearEnemy( );
 		return;
 	}
+	// ST_Commander has a stationary member cover a runner once at its assigned point.
+	const bool runner = group.stateCounts[ static_cast<int>( jk2::squadState_t::SCOUT ) ] ||
+						group.stateCounts[ static_cast<int>( jk2::squadState_t::TRANSITION ) ] ||
+						group.stateCounts[ static_cast<int>( jk2::squadState_t::RETREAT ) ];
+	if ( runner && !move.fl.moving ) {
+		idEntityPtr<idEntity> point;
+		if ( point.SetSpawnId( spawnArgs.GetInt( "cp_point" ) ) && point.GetEntity( ) &&
+			 ( physicsObj.GetOrigin( ) - point.GetEntity( )->GetPhysics( )->GetOrigin( ) ).LengthSqr( ) <=
+				 Square( 64.0f ) ) {
+			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::STAND_AND_SHOOT ) );
+			spawnArgs.Delete( "duck" );
+			spawnArgs.Delete( "attackDelay" );
+			return;
+		}
+	}
 	if ( group.lastSeen < gameLocal.time - 10000 ) {
 		ReleaseCombatPoint( );
 		if ( move.moveCommand != MOVE_TO_POSITION || !move.moveDest.Compare( group.lastPosition, 0.01f ) ) {
