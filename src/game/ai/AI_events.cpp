@@ -71,9 +71,6 @@ const idEventDef AI_ScriptedJumpDown				( "scriptedJumpDown", "f" );
 // Misc
 const idEventDef AI_LookAt							( "lookAt", "E" );
 const idEventDef AI_Attack							( "attack", "ss" );
-static const idEventDef AI_ScriptedE11Shot( "<jkxScriptedE11Shot>", "s" );
-static const idEventDef AI_CombatE11Shot( "<jkxCombatE11Shot>", "sd" );
-static const idEventDef AI_WeaponChargeFire( "<weaponChargeFire>", "ssd" );
 const idEventDef AI_LockEnemyOrigin					( "lockEnemyOrigin" );
 const idEventDef AI_StopThinking					( "stopThinking" );
 const idEventDef AI_JumpFrame						( "<jumpframe>" );
@@ -181,9 +178,6 @@ CLASS_DECLARATION( idActor, idAI )
 	
 	// Misc
 	EVENT( AI_Attack,							idAI::Event_Attack )
-	EVENT( AI_ScriptedE11Shot, idAI::Event_ScriptedE11Shot )
-	EVENT( AI_CombatE11Shot, idAI::Event_CombatE11Shot )
-	EVENT( AI_WeaponChargeFire, idAI::Event_WeaponChargeFire )
 	EVENT( AI_AttackMelee,						idAI::Event_AttackMelee )
 
 	EVENT( AI_LookAt,							idAI::Event_LookAt )
@@ -944,9 +938,6 @@ void idAI::Event_GetReachableEntityPosition( idEntity *ent ) {
 	idThread::ReturnVector( pos );
 }
 
-void idAI::CancelScriptedShots( ) {
-	CancelEvents( &AI_ScriptedE11Shot );
-}
 
 /*
 ================
@@ -1077,127 +1068,10 @@ idAI::Event_Attack
 ================
 */
 void idAI::Event_Attack( const char *attackName, const char *jointName ) {
-	if ( gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0 ) {
-		if ( idStr::Cmp( attackName, "weapon" ) == 0 ) {
-			attackName = spawnArgs.GetString( "weapon_attack" );
-			if ( attackName[ 0 ] == '\0' ) {
-				attackName = spawnArgs.GetString( "def_attack_bryar" )[ 0 ] != '\0' ? "bryar" : "e11";
-			}
-		} else if ( jkxWeaponFire::FromAttack( attackName ) != jk2::weapon_t::WP_NONE ) {
-			if ( spawnArgs.GetString( "weapon_charge_attack" )[ 0 ] != '\0' &&
-				 idStr::Cmp( spawnArgs.GetString( "weapon_charge_attack" ), attackName ) != 0 ) {
-				CancelWeaponCharge( );
-			}
-			spawnArgs.Set( "weapon_attack", attackName );
-		}
-	}
-	if ( spawnArgs.GetBool( "force_fire_action" ) && !spawnArgs.GetBool( "force_fire" ) ) {
-		return;
-	}
-	const jk2::weapon_t weapon =
-		gameLocal.world != NULL && idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0
-			? jkxWeaponFire::FromAttack( attackName )
-			: jk2::weapon_t::WP_NONE;
-	const bool alternate  = spawnArgs.GetBool( va( "attack_%s_altfire", attackName ) );
-	const int  chargeTime = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
-	if ( jkxWeaponFire::Charges( weapon, alternate ) && chargeTime > 0 &&
-		 !spawnArgs.GetBool( "weapon_charge_releasing" ) ) {
-		if ( spawnArgs.GetString( "weapon_charge_attack" )[ 0 ] != '\0' ||
-			 gameLocal.time < spawnArgs.GetInt( va( "weapon_next_%s", attackName ) ) ) {
-			return;
-		}
-		EnsureWeaponAttachment( attackName );
-		spawnArgs.Set( "weapon_charge_attack", attackName );
-		spawnArgs.SetInt( "weapon_charge_start", gameLocal.time );
-		const idDict *definition = jkxWeaponFire::Definition( weapon );
-		if ( definition != NULL ) {
-			const char *cue = definition->GetString( "snd_charge" );
-			if ( cue[ 0 ] != '\0' ) {
-				StartSoundShader( declManager->FindSound( cue, false ), SND_CHANNEL_ITEM, 0, false, NULL );
-			}
-		}
-		PostEventMS( &AI_WeaponChargeFire, idMath::ClampInt( 1, 5000, chargeTime ), attackName, jointName,
-					 enemy.ent != NULL ? gameLocal.GetSpawnId( enemy.ent.GetEntity( ) ) : -1 );
-		return;
-	}
-	const bool authoredFire = spawnArgs.GetBool( "force_fire" );
-	const bool altE11		= spawnArgs.GetBool( "e11_alt_fire" ) && idStr::Cmp( attackName, "e11" ) == 0;
-	idEntity  *target		= authoredFire && altE11 ? NULL : enemy.ent.GetEntity( );
-	if ( altE11 && ( gameLocal.time < spawnArgs.GetInt( "authored_e11_next" ) ||
-					 ( !authoredFire && ( target == NULL || target->health <= 0 ) ) ) ) {
-		return;
-	}
-	if ( !Attack( attackName, animator.GetJointHandle( jointName ), target ) || !altE11 ) {
-		return;
-	}
-
-	// JK2 ShootThink starts a three-count burst on the opening attack.
-	static const int followUpShots = 3;
-	const int		 shotSpacing   = jkxWeaponFire::Profile( jk2::weapon_t::WP_BLASTER, true ).cadence;
-	static const int recovery[]	   = { 1500, 1000, 500 };
-	const int		 skill		   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	for ( int shot = 1; shot <= followUpShots; ++shot ) {
-		if ( authoredFire ) {
-			PostEventMS( &AI_ScriptedE11Shot, shot * shotSpacing, jointName );
-		} else {
-			PostEventMS( &AI_CombatE11Shot, shot * shotSpacing, jointName, gameLocal.GetSpawnId( target ) );
-		}
-	}
-	spawnArgs.SetInt( "authored_e11_next", gameLocal.time + followUpShots * shotSpacing + recovery[ skill ] );
+	Attack( attackName, animator.GetJointHandle( jointName ),
+			enemy.ent ); // , physicsObj.GetPushedLinearVelocity ( ) );
 }
 
-void idAI::CancelWeaponCharge( ) {
-	if ( spawnArgs.GetString( "weapon_charge_attack" )[ 0 ] != '\0' ) {
-		StopSound( SND_CHANNEL_ITEM, false );
-	}
-	spawnArgs.Delete( "weapon_charge_attack" );
-	CancelEvents( &AI_WeaponChargeFire );
-	weaponPresentation.ClearChargePresentation( );
-}
-
-void idAI::Event_WeaponChargeFire( const char *attackName, const char *jointName, int targetSpawnId ) {
-	const bool current = idStr::Cmp( attackName, spawnArgs.GetString( "weapon_charge_attack" ) ) == 0;
-	if ( !current ) {
-		return;
-	}
-	spawnArgs.Delete( "weapon_charge_attack" );
-	weaponPresentation.ClearChargePresentation( );
-	StopSound( SND_CHANNEL_ITEM, false );
-	idEntity *target = enemy.ent.GetEntity( );
-	if ( health <= 0 || IsHidden( ) || ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "weapon_none" ) ||
-		 spawnArgs.GetBool( "no_ranged_fire" ) ||
-		 ( !spawnArgs.GetBool( "force_fire" ) &&
-		   ( target == NULL || gameLocal.GetSpawnId( target ) != targetSpawnId ) ) ) {
-		return;
-	}
-	spawnArgs.SetBool( "weapon_charge_releasing", true );
-	Event_Attack( attackName, jointName );
-	spawnArgs.Delete( "weapon_charge_releasing" );
-}
-
-void idAI::Event_ScriptedE11Shot( const char *jointName ) {
-	if ( health <= 0 ||
-		 ( spawnArgs.GetString( "weapon_attack" )[ 0 ] != '\0' &&
-		   idStr::Cmp( spawnArgs.GetString( "weapon_attack" ), "e11" ) != 0 ) ||
-		 ai_disableAttacks.GetBool( ) || !spawnArgs.GetBool( "force_fire" ) || !spawnArgs.GetBool( "e11_alt_fire" ) ||
-		 spawnArgs.GetBool( "weapon_none" ) ) {
-		return;
-	}
-	Attack( "e11", animator.GetJointHandle( jointName ), NULL );
-}
-
-void idAI::Event_CombatE11Shot( const char *jointName, int targetSpawnId ) {
-	idEntity *target = enemy.ent.GetEntity( );
-	if ( health <= 0 ||
-		 ( spawnArgs.GetString( "weapon_attack" )[ 0 ] != '\0' &&
-		   idStr::Cmp( spawnArgs.GetString( "weapon_attack" ), "e11" ) != 0 ) ||
-		 ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "force_fire" ) || !spawnArgs.GetBool( "e11_alt_fire" ) ||
-		 target == NULL || target->health <= 0 || !enemy.fl.visible ||
-		 gameLocal.GetSpawnId( target ) != targetSpawnId ||
-		 !Attack( "e11", animator.GetJointHandle( jointName ), target ) ) {
-		CancelEvents( &AI_CombatE11Shot );
-	}
-}
 
 /*
 ================

@@ -1,10 +1,23 @@
 #pragma once
 
+#include "../weapon/WeaponPresentation.h"
+
 class jkxNPC : public idAI {
 public:
 	CLASS_PROTOTYPE( jkxNPC );
 
 protected:
+	using idAI::PerformAction;
+	bool PerformAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer = NULL ) override;
+	bool CheckActions( ) override;
+	void OnStopAction( ) override;
+	bool Attack( const char *attackName, jointHandle_t joint, idEntity *target,
+				 const idVec3 &pushVelocity = vec3_origin ) override;
+	idProjectile *AttackRanged( const char *attackName, const idDict *attackDict, jointHandle_t joint, idEntity *target,
+								const idVec3 &pushVelocity ) override;
+	bool CheckAction_RangedAttack( rvAIAction *action, int animNum ) override;
+	void UpdateWeaponPresentation( ) override;
+	void ClearWeaponPresentation( ) override;
 	void BindVoiceProfile( ) override;
 	void PlayCombatVoice( const char *cue ) override;
 	void UpdateFace( ) override;
@@ -13,6 +26,16 @@ protected:
 	bool RangedChaseEnabled( ) const override;
 
 private:
+	jkxWeaponPresentation weaponPresentation;
+	void Event_Attack( const char *attackName, const char *jointName );
+	void CancelScriptedShots( );
+	void Event_ScriptedE11Shot( const char *jointName );
+	void Event_CombatE11Shot( const char *jointName, int targetSpawnId );
+	void Event_WeaponChargeFire( const char *attackName, const char *jointName, int targetSpawnId );
+	void CancelWeaponCharge( );
+	bool EnsureWeaponAttachment( const char *attackName );
+	bool HasRifleShot( idActor &target, const idVec3 &muzzle );
+	bool GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
 	bool StartFallbackMove( idEntity &goal, float minDist ) override;
 	bool SetActorWidth( float halfWidth );
 	idEntity *FindNavGoal( const char *goalName );

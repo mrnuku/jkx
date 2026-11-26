@@ -302,25 +302,11 @@ idAI::CheckAction_RangedAttack
 ================
 */
 bool idAI::CheckAction_RangedAttack ( rvAIAction* action, int animNum ) {
-	if ( action == &actionRangedAttack && spawnArgs.GetBool( "weapon_none" ) ) {
-		return false;
-	}
-	if ( !enemy.ent || !enemy.fl.inFov || enemy.ent->spawnArgs.GetBool( "no_npc_shots" ) ) {
+	if ( !enemy.ent || !enemy.fl.inFov ) {
 		return false;
 	}
 	if ( !IsEnemyRecentlyVisible ( ) || enemy.ent->DistanceTo ( enemy.lastKnownPosition ) > 128.0f ) {
 		return false;
-	}
-	if ( action == &actionRangedAttack && enemy.ent->IsType( idActor::Type ) &&
-		 spawnArgs.GetBool( "crouch_weapon_spine" ) && !spawnArgs.GetBool( "force_fire" ) ) {
-		idVec3 muzzle;
-		idMat3 axis;
-		if ( !GetAttachedMuzzle( "e11", muzzle, axis ) ) {
-			muzzle = GetEyePosition( );
-		}
-		if ( !HasRifleShot( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), muzzle ) ) {
-			return false;
-		}
 	}
 	if ( animNum != -1 && !CanHitEnemyFromAnim( animNum ) ) {
 		return false;
@@ -411,10 +397,6 @@ bool idAI::CheckActions ( void ) {
 		return true;
 	}
 
-	if ( spawnArgs.GetBool( "force_fire" ) ) {
-		return ( !enemy.ent || !enemy.ent->spawnArgs.GetBool( "no_npc_shots" ) ) &&
-			   PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
-	}
 
 	if ( IsHoldingPosition( ) ) {
 		return PerformAction( &actionRangedAttack, ( checkAction_t )&idAI::CheckAction_RangedAttack,
@@ -499,11 +481,13 @@ void idAI::PerformAction ( const char* stateName, int blendFrames, bool noPain )
 }
 
 bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIAction*,int), rvAIActionTimer* timer ) {
-	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "force_fire" );
-	const bool altE11Burst	= action == &actionRangedAttack && spawnArgs.GetBool( "e11_alt_fire" ) &&
-							  spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0';
+	return TryAction( action, condition, timer, false, -1, false );
+}
+
+bool idAI::TryAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer, bool forced, int readyTime,
+					  bool trackTarget ) {
 	// If we arent ignoring simple think then dont perform this action on a simple think frame
-	if ( !authoredFire && !action->fl.noSimpleThink && aifl.simpleThink ) {
+	if ( !forced && !action->fl.noSimpleThink && aifl.simpleThink ) {
 		return false;
 	}
 
@@ -514,13 +498,12 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 	}
 	
 	// Action timers still running?
-	if ( altE11Burst ? gameLocal.time < spawnArgs.GetInt( "authored_e11_next" )
-					 : !action->timer.IsDone( actionTime ) ) {
+	if ( readyTime >= 0 ? gameLocal.time < readyTime : !action->timer.IsDone( actionTime ) ) {
 		action->status = rvAIAction::STATUS_FAIL_TIMER;
 		return false;
 	}
 
-	if ( !altE11Burst && timer && !timer->IsDone( actionTime ) ) {
+	if ( readyTime < 0 && timer && !timer->IsDone( actionTime ) ) {
 		action->status = rvAIAction::STATUS_FAIL_EXTERNALTIMER;
 		return false;
 	}
@@ -533,20 +516,20 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 			return false;
 		}
 		// No attack actions if we have no enemy or our enemy cant be hurt
-		if ( !authoredFire && ( !enemy.ent || enemy.ent->health <= 0 ) ) {
+		if ( !forced && ( !enemy.ent || enemy.ent->health <= 0 ) ) {
 			action->status = rvAIAction::STATUS_FAIL_NOENEMY;
 			return false;
 		}
 	}		
 
 	// Min Range check
-	if ( !authoredFire && action->minRange ) {
+	if ( !forced && action->minRange ) {
 		if ( !enemy.ent || !enemy.range || enemy.range < action->minRange ) {
 			action->status = rvAIAction::STATUS_FAIL_MINRANGE;
 			return false;
 		}
 	}
-	if ( !authoredFire && action->minRange2d ) {
+	if ( !forced && action->minRange2d ) {
 		if ( !enemy.ent || !enemy.range2d || enemy.range2d < action->minRange2d ) {
 			action->status = rvAIAction::STATUS_FAIL_MINRANGE;
 			return false;
@@ -554,7 +537,7 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 	}
 
 	// Max Range check
-	if ( !authoredFire && action->maxRange != 0 ) {
+	if ( !forced && action->maxRange != 0 ) {
 		float maxrange = action->maxRange == -1 ? combat.attackRange[1] : action->maxRange;
 		if ( !enemy.ent || !enemy.range || enemy.range > maxrange ) {
 			if ( action->fl.isMelee && GetEnemy() ) {
@@ -586,7 +569,7 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 			}
 		}
 	}
-	if ( !authoredFire && action->maxRange2d ) {
+	if ( !forced && action->maxRange2d ) {
 		if ( !enemy.ent || !enemy.range2d || enemy.range2d > action->maxRange2d ) {
 			action->status = rvAIAction::STATUS_FAIL_MAXRANGE;
 			return false;
@@ -606,8 +589,7 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 	}
 	
 	// Random chance?
-	if ( !( authoredFire && altE11Burst ) && action->chance < 1.0f &&
-		 gameLocal.random.RandomFloat( ) > action->chance ) {
+	if ( !( forced && readyTime >= 0 ) && action->chance < 1.0f && gameLocal.random.RandomFloat( ) > action->chance ) {
 		action->status = rvAIAction::STATUS_FAIL_CHANCE;
 		action->timer.Clear ( actionTime );
 		action->timer.Add ( 100 );
@@ -622,23 +604,12 @@ bool idAI::PerformAction ( rvAIAction* action, bool (idAI::*condition)(rvAIActio
 		return false;		
 	}
 
-	// JK2 keeps updating combat facing while the rifle animation plays.
-	const bool trackRangedTarget = action == &actionRangedAttack && !authoredFire && enemy.ent != NULL &&
-								   !gameLocal.isMultiplayer && gameLocal.world != NULL &&
-								   idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
-	if ( action->fl.noTurn && !trackRangedTarget ) {
+	if ( action->fl.noTurn && !trackTarget ) {
 		OverrideFlag( AIFLAGOVERRIDE_NOTURN, true );
 	}
 
 	// Perform the raw action
 	PerformAction ( action->state, action->blendFrames, action->fl.noPain );
-	if ( authoredFire ) {
-		spawnArgs.SetBool( "force_fire_action", true );
-	}
-	if ( trackRangedTarget ) {
-		spawnArgs.SetBool( "track_ranged_target", true );
-	}
-
 	// Override legs for this state?
 	if ( action->fl.overrideLegs ) {
 		DisableAnimState ( ANIMCHANNEL_LEGS );

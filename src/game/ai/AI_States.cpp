@@ -1575,11 +1575,6 @@ idAI::State_Torso_FinishAction
 ================
 */
 stateResult_t idAI::State_Torso_FinishAction ( const stateParms_t& parms ) {
-	if ( spawnArgs.GetBool( "force_fire_action" ) ) {
-		spawnArgs.Delete( "force_fire_action" );
-	}
-
-	spawnArgs.Delete( "track_ranged_target" );
 	RestoreFlag ( AIFLAGOVERRIDE_DISABLEPAIN );
 	RestoreFlag ( AIFLAGOVERRIDE_DAMAGE );
 	RestoreFlag ( AIFLAGOVERRIDE_NOTURN );
