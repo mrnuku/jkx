@@ -2406,3 +2406,11 @@ In the staged non-character pursuit control Reborn took off at 1808 ms and lande
 In the medium Pit bridge fight Luke started Push at 72672 ms with a weapon deadline of 73322. Jedi_SaberBlockGo sets weaponTime to the torso timer when a full-body dodge takes over. At 72784 both of Luke's channels sampled BOTH_DODGE_BR, ending at 73234. He resumed attacking at 73248, the first simulation tick after the dodge ended. The verifier now recognizes this replacement only when the requested clip actually starts on both channels. Replaying the trace with an early release at 73232, or substituting a standing leg pose on the binding tick, failed the check in each case.
 
 The repeated bridge fight ended with Luke's death. Luke started 80 units below Tavion at 624 ms and hit her at 10896 ms.
+
+### Chase jump releases the combat duck timer
+
+In Jedi_TryJump the low-health advance, short jump and charged jump all request full forward input and expire the duck timer after accepting the chase. JKX had applied those two commands only to the grounded advance. In the staged Pit control Reborn started with a pending duck deadline at 100000 ms. Before the fix, his clear takeoff at 1808 ms left that deadline intact and forward input at zero. With the same setup, the takeoff expired duck at 1808 and requested forward 127. Reborn was standing on the target by 3008. This changes the accepted chase command, preserving native clearance checks and the separate authored combat-point crouch state.
+
+Ordinary medium walkway trial 3 ended with Luke's death. Four pursuit jumps passed clearance and one was rejected by an entity obstruction. The trial did not contain the specified post-trade ledge drop.
+
+Source audit: Jedi_PlayBlockedPushSound is called by WP_ResistForcePush after a successful Push/Pull resistance. The retail action chooses its pose channels, may penalize movement and weapon use, and starts a three-second individual speech debounce. The native player push path currently applies an impulse and the NPC caster path sets velocity directly. Neither performs the retail NPC target resistance decision. The existing Lightning resistance is a different call path. Push/Pull resistance and its speech still need implementation and observation.

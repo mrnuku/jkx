@@ -4488,6 +4488,13 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 	}
 }
 
+void jkxJedi::ApplyChaseCommand( ) {
+	spawnArgs.SetInt( "duel_forwardmove", 127 );
+	if ( spawnArgs.GetInt( "saberDuckUntil" ) > gameLocal.time ) {
+		spawnArgs.SetInt( "saberDuckUntil", gameLocal.time );
+	}
+}
+
 bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	const phase_t phase		= CombatPhase( );
 	const bool		   mobileCut   = ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ||
@@ -4524,10 +4531,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	if ( step == jk2::jediChaseStep_t::ADVANCE ) {
 		const int delay = 2000 + JediRandomInt( 3001 );
 		spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + delay );
-		spawnArgs.SetInt( "duel_forwardmove", 127 );
-		if ( spawnArgs.GetInt( "saberDuckUntil" ) > gameLocal.time ) {
-			spawnArgs.SetInt( "saberDuckUntil", gameLocal.time );
-		}
+		ApplyChaseCommand( );
 		// Retail writes forwardmove directly even when the enemy has no AAS route.
 		spawnArgs.SetInt( "chaseForwardUntil", spawnArgs.GetInt( "nextDuelThink" ) );
 		if ( DebugActions( ) ) {
@@ -4545,7 +4549,11 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 		const float	  speed =
 			run && run->Length( ) > 0 ? run->TotalMovementDelta( ).Length( ) * 1000.0f / run->Length( ) : 0.0f;
 		const idVec3 current = physics->GetLinearVelocity( );
-		return JumpWithClearance( 225, toward * speed - idVec3( current.x, current.y, 0 ), true, true, goalEntity );
+		if ( !JumpWithClearance( 225, toward * speed - idVec3( current.x, current.y, 0 ), true, true, goalEntity ) ) {
+			return false;
+		}
+		ApplyChaseCommand( );
+		return true;
 	}
 	// A short chase issues forward/up input. A long chase takes both animation
 	// channels, so leave a committed move to its controller.
@@ -4609,6 +4617,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 			TurnToward( goal );
 			physics->SetLinearVelocity( launch );
 			spawnArgs.SetBool( "duelJumping", true );
+			ApplyChaseCommand( );
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "DUEL_JUMP t=%d actor=%s request=pursuit charge=%d safe=1 reason=clear_arc\n",
 								  gameLocal.time, GetName( ), int( launch.z ) );
