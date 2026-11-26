@@ -1295,7 +1295,7 @@ void jkxJedi::ReconsiderEnemy( idEntity &opponent, jk2::jediAttack_t request ) {
 		  jk2::JediHoldThrow( spawnArgs.GetInt( "force_saber_throw_level" ), spawnArgs.GetBool( "no_ranged_fire" ),
 							  speed, jkx::InBrokenParry( saberMoves.Current( ) ) ) );
 	const bool busy = request != jk2::jediAttack_t::HOLD || CombatPhase( ) == FORCE_CAST || throwButton ||
-					  ( SaberInFlight( ) && spawnArgs.FindKey( "saberDroppedVelocity" ) ) || speed ||
+					  RequestsHiltPickup( ) || speed ||
 					  jk2::JediWalkButton( spawnArgs.GetInt( "duel_forwardmove" ), now, spawnArgs.GetInt( "walking" ),
 										   spawnArgs.GetInt( "taunting" ) );
 	if ( now <= spawnArgs.GetInt( "enemyCheckDebounceTime" ) || combat.fl.ignoreEnemies || aifl.scripted ||
@@ -3984,6 +3984,14 @@ void jkxJedi::DropThrownHilt( const idVec3 &position, const idVec3 &velocity ) {
 	spawnArgs.SetBool( "saber_active", false );
 }
 
+bool jkxJedi::RequestsHiltPickup( ) const {
+	if ( !SaberInFlight( ) || spawnArgs.GetInt( "saberSettledTime", "-1" ) < 0 || aifl.scripted || cinematic ||
+		 ( !GetEnemy( ) && !leader.GetEntity( ) ) || jkx::InBrokenParry( saberMoves.Current( ) ) ) {
+		return false;
+	}
+	return SlapsThrownSaber( *this ) || IsShadowtrooper( ) || gameLocal.time >= GetPainDebounceTime( );
+}
+
 void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 	const int now	  = gameLocal.time;
 	const int settled = spawnArgs.GetInt( "saberSettledTime", "-1" );
@@ -4026,9 +4034,7 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 		}
 		return;
 	}
-	const bool canRequest = settled >= 0 && !aifl.scripted && !cinematic && ( GetEnemy( ) || leader.GetEntity( ) ) &&
-							( SlapsThrownSaber( *this ) || IsShadowtrooper( ) || now >= GetPainDebounceTime( ) );
-	if ( canRequest ) {
+	if ( settled >= 0 && RequestsHiltPickup( ) ) {
 		MoveTo( position );
 		trace_t			  clearance;
 		const idClipModel hull( ( idTraceModel( thrownHiltBounds ) ) );
