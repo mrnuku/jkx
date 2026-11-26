@@ -2487,3 +2487,9 @@ The staged Luke–Tavion bridge and walkway fights ran three times each through 
 | Walkway 3 | Luke | 22 | 1 |
 
 Luke started 80 units below Tavion on the bridge and landed the next hit at 14160, 10896 and 4416 ms respectively. None of the ordinary walkway repetitions sampled the opposite grounded separation. In a separate controlled walkway trial, both actors had already dealt damage before placement. Tavion stood 80 units below Luke at 22032 ms, Luke hit her at 27408 ms and the fight ended in Luke's death. This establishes resumed contact, without attributing the closure to a particular actor's jump.
+
+### Jedi decisions and live facing during sustained Grip
+
+Jedi_FaceEnemy holds the caster's current view at Grip ranks two and three. WP_ForcePowerRun uses the live view on each update for the rank-two cone and the rank-three carry. The attack gate in Jedi_Combat follows evasion and movement timers. JKX now preserves the current caster yaw during ordinary AI turning, samples the live view for Grip, and processes movement timers and the opponent's special move while suppressing held-cast melee attacks.
+
+In staged ranged Pit the controlled fixture turned Desann 30 degrees during a live hold. Before correction, he drifted 8.34 degrees toward the old bearing and Luke's desired facing still followed the cast-start view. At both ranks Desann subsequently held -67.12 degrees and Luke's measured yaw reached 112.88 degrees with Grip still active 300 ms later. The same runs verified Luke's held pose and release and no melee requests during sustained Grip. Rank one still allowed Luke to repel Desann. These fixtures do not exercise every special-move response during a hold.
