@@ -3704,9 +3704,25 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 	if ( direction * viewAxis[ 0 ] <= 0.3f || ( remaining >= now && spawnArgs.GetInt( "forcePushUntil" ) <= now ) ) {
 		return false;
 	}
-	// The NPC lock contest releases both contestants before casting a successful push.
+	// ForceThrow clears the caster's half first. The defender still knows who held the lock.
 	if ( saberMoves.Paired( ) ) {
-		return true;
+		if ( !saberMoves.PairedWith( caster ) || pull || rank < 3 || spawnArgs.GetInt( "force_push_level" ) > 2 ) {
+			return true;
+		}
+		int hold = 500;
+		if ( caster.spawnArgs.GetInt( "force_speed_until" ) > now ) {
+			hold = int( hold * cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( ) );
+		}
+		caster.SetPainDebounceTime( 0 );
+		if ( caster.IsType( jkxJedi::Type ) ) {
+			static_cast<jkxJedi &>( caster ).phaseEnd = now + hold;
+		} else {
+			caster.spawnArgs.SetInt( "force_weapon_until", now + hold );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_LOCK_PUSH_DEFENSE t=%d actor=%s caster=%s hold=%d\n", now, GetName( ),
+							  caster.GetName( ), hold );
+		}
 	}
 	if ( !pull && rank > 2 && JediRandomInt( 3 ) == 0 && spawnArgs.GetInt( "force_push_level" ) < 3 ) {
 		const idAnimBlend &pose = *animator.CurrentAnim( ANIMCHANNEL_LEGS );

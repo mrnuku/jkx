@@ -139,7 +139,7 @@ def main():
     ambush.add_argument("--ally-turn", type=int, choices=(0, 1, 2), help="shoot Luke until the retail difficulty threshold")
     ambush.add_argument("--ally-guilt", action="store_true", help="survive retaliation and check the ten-second guilt death")
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
-    ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted"), help="exercise player Pull and Push inputs in a paired saber lock")
+    ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted", "strong-guard"), help="exercise player Pull and Push inputs in a paired saber lock")
     ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
     args = parser.parse_args()
     if args.ignore_pain and not args.ambush_pain:
@@ -164,7 +164,7 @@ def main():
     if args.player_lock_throw:
         commands = ["g_skill 0", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
                     "god", "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
-                    "remove tavion", "wait 4", "testMission call setupPlayerLock", "waitMsec 300", "testMission call armLockTarget", "wait 1", "testHitMaterials player1 saberLock lock_target",
+                    "remove tavion", "wait 4", "testMission call setupPlayerLock", "waitMsec 300", "testMission call armLockTarget", "ai_debugActions lock_target", "wait 1", "testHitMaterials player1 saberLock lock_target",
                     "waitMsec 100", "echo LOCK_PULL_INPUT", "openq4_testInput 100 impulse 55", "waitMsec 120",
                     "testMission call reportLockEnergy", "waitMsec 80", "echo LOCK_WEAK_INPUT", "openq4_testInput 100 impulse 54",
                     "waitMsec 120", "testMission call reportLockEnergy", "waitMsec 80", "echo LOCK_STRONG_INPUT",
@@ -790,10 +790,11 @@ void armLockTarget() {
 }
 void enableLockPush() {
     $player1.setKey("force_push_level", "3");
+    ''' + ( '$lock_target.setKey("force_push_level", "3");' if args.player_lock_throw == "strong-guard" else "") + '''
     ''' + ( '$player1.setKey("force_energy", "0"); $player1.setKey("force_regen_at", "99999");' if args.player_lock_throw == "depleted" else "") + '''
 }
 void reportLockEnergy() {
-    sys.println("LOCK_ENERGY value=" + $player1.getFloatKey("force_energy") + " ready=" + $player1.getFloatKey("force_throw_ready"));
+    sys.println("LOCK_ENERGY value=" + $player1.getFloatKey("force_energy") + " ready=" + $player1.getFloatKey("force_throw_ready") + " weapon=" + $player1.getFloatKey("force_weapon_until"));
 }
 void setupMindTarget() {
     $tavion.remove();
@@ -1271,7 +1272,7 @@ void killShadow() {
     try:
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                          profile, root / ".tmp/jkx/runtime-cache", label,
-                         (["+set", "com_fixedTic", "1"] if args.cloak_save else []) +
+                         (["+set", "com_fixedTic", "1"] if args.cloak_save or args.player_lock_throw else []) +
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
@@ -1544,12 +1545,24 @@ void killShadow() {
             raise RuntimeError("Player did not enter the controlled lock")
         for part in ("PULL", "WEAK", "STRONG"):
             section = log.split(f"LOCK_{part}_INPUT", 1)[1].split("LOCK_ENERGY value=", 1)
-            energy, ready = re.match(r"([\d.]+) ready=([\d.]+)", section[1]).groups()
+            energy, ready, weapon = re.match(r"([\d.]+) ready=([\d.]+) weapon=([\d.]+)", section[1]).groups()
             ticks = re.findall(r"^SABER_LOCK_TICK t=(\d+) actor=player1 ", section[0], re.M)
             if part != "STRONG" and (len(ticks) < 2 or float(energy) != 100 or float(ready) != 0):
                 raise RuntimeError(f"Input {part} disturbed the lock: {ticks}, {energy}, {ready}")
-            if part == "STRONG" and ((float(energy), float(ready) > 0) != ((0, False) if args.player_lock_throw == "depleted" else (85, True)) or not re.search(r"^SABER_LOCK_INTERRUPTED .*actor=lock_target requested=0 .*linked=0 ", section[0], re.M)):
+            if part == "STRONG" and ((float(energy), float(ready) > 0) != ((0, False) if args.player_lock_throw == "depleted" else (85, True)) or not re.search(r"^SABER_LOCK_INTERRUPTED .*actor=lock_target requested=[01] .*linked=0 ", section[0], re.M)):
                 raise RuntimeError(f"Rank-three Push failed to exit the lock: {ticks}, {energy}, {ready}")
+            if part == "STRONG" and args.player_lock_throw != "depleted":
+                defense = re.search(r"^JEDI_LOCK_PUSH_DEFENSE t=(\d+) actor=lock_target caster=player1 hold=500$", section[0], re.M)
+                if defense:
+                    if args.player_lock_throw != "charged" or int(float(weapon)) != int(defense[1]) + 500:
+                        raise RuntimeError("The player's weak lock opponent failed to impose the 500 ms recovery")
+                    poses = re.findall(rf"^SABER_POSE .*actor=lock_target .*torso=(BOTH_KNOCKDOWN\d|BOTH_RESISTPUSH) frame=(\d+) start={defense[1]} .*legs=\1 ", section[0], re.M)
+                    if not any(int(frame) > 1 for _, frame in poses):
+                        raise RuntimeError("Lock defense did not advance on both animation channels")
+                elif args.player_lock_throw == "charged" and not re.search(r"^JEDI_THROW_VELOCITY .*actor=lock_target pull=0 rank=3 ", section[0], re.M):
+                    raise RuntimeError("Missing both a lock defense and the failed-resistance impulse")
+                elif float(weapon) - float(ready) != 150:
+                    raise RuntimeError("Rank-three defender incorrectly shortened the normal Push recovery")
             print(f"{part}: {len(ticks)} contest ticks, energy {energy}, cast deadline {ready}")
         return
     if args.player_throw:

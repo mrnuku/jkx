@@ -32,6 +32,10 @@ public:
 	static bool IsPaired( idEntity *entity );
 	static bool AllowForceThrow( idActor &actor, bool pull, int rank );
 	static bool InKnockaway( idEntity *entity );
+
+	bool PairedWith( const idActor &other ) const {
+		return Paired( ) && partner.GetEntity( ) == &other;
+	}
 	bool Paired( ) const {
 		return lockPose != jkx::LOCK_NONE;
 	}
