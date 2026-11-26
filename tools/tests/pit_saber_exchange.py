@@ -776,6 +776,21 @@ def report_deflections(trace):
     print(f"Glancing blade deflections: {len(decisions)} selected, {played} bound on contact")
 
 
+def check_single_frame_recoil(trace):
+    binding = re.search(r"^SABER_BIND actor=(\w+) move=(\d+) clip=(BOTH_D1_[TB][RL]___) .* rate=1.000 start=(\d+) end=(\d+) event=blade_contact$", trace, re.M)
+    if not binding:
+        raise RuntimeError("No normal-speed single-frame deflection was observed")
+    actor, move, clip, start, end = binding.groups()
+    # Retail _humanoid/animation.cfg uses 20 FPS for bottom left, 30 for the other diagonals.
+    expected = 50 if clip == "BOTH_D1_BL___" else 34
+    if int(end) - int(start) != expected:
+        raise RuntimeError(f"{clip} lasted {int(end) - int(start)} ms, expected {expected}")
+    poses = re.findall(rf"^SABER_POSE t=(\d+) actor={actor} move={move} torso={clip} frame=\d+ start={start} ", trace, re.M)
+    if not any(int(start) < int(t) < int(end) for t in poses):
+        raise RuntimeError(f"No post-contact pose held {clip} between {start} and {end}")
+    print(f"{actor} held {clip} from {start} to {end} ms, pose samples {poses}")
+
+
 def check_held_disarm(trace, cause):
     if cause == "broken-guard":
         decision = re.search(r"^DUEL_BROKEN_GUARD_DISARM t=(\d+) attacker=luke .*defender=reborn .*released=1$", trace, re.M)
@@ -948,6 +963,8 @@ def report_attack_playback(trace):
             prior, began, deadline = previous_bind.get(actor, ("", 0, 0))
             if prior in ("BOTH_WALL_RUN_LEFT_STOP", "BOTH_WALL_RUN_RIGHT_STOP") and event == "advance" and int(start) < deadline:
                 raise RuntimeError(f"{actor} advanced out of {prior} before its end at {deadline}")
+            if prior.startswith(("BOTH_CARTWHEEL_", "BOTH_ARIAL_")) and event == "advance" and int(start) < deadline:
+                raise RuntimeError(f"{actor} attacked before the end of {prior} at {deadline}")
             if event == "jump_attack" and actor in ("tavion", "luke", "desann", "reborn"):
                 if not (re.fullmatch(r"BOTH_[AT][1-5]_[A-Z_]+", prior) and
                         0 <= int(start) - began < 500 and int(start) < deadline and
@@ -1027,7 +1044,8 @@ def report_attack_playback(trace):
             previous_bind[actor] = (clip, int(start), int(end))
         if clip in ("BOTH_ARIAL_LEFT", "BOTH_ARIAL_RIGHT", "BOTH_CARTWHEEL_LEFT", "BOTH_CARTWHEEL_RIGHT"):
             prior, _, deadline = previous_bind.get(actor, ("", 0, 0))
-            if re.fullmatch(r"BOTH_T[1-5]_\w+", prior) and int(start) >= deadline:
+            # Jedi_CheckFlipEvasions preserves cuts and starts on the torso. A transition allows both channels.
+            if re.fullmatch(r"BOTH_T[1-5]_\w+", prior):
                 previous_bind[actor] = (clip, int(start), int(end))
         if clip in ("BOTH_BUTTERFLY_LEFT", "BOTH_BUTTERFLY_RIGHT"):
             prior, _, deadline = previous_bind.get(actor, ("", 0, 0))
@@ -1180,6 +1198,7 @@ def main():
     parser.add_argument("--held-disarm", nargs="?", const="knockaway", choices=("knockaway", "broken-guard"),
                         help="give Luke and Reborn extra health and observe a specific disarm and recovery")
     parser.add_argument("--weak-guard", action="store_true", help="observe a medium cut breaking Reborn's low defense")
+    parser.add_argument("--single-frame-recoil", action="store_true", help="measure a fast-style one-frame deflection from actual blade contact")
     parser.add_argument("--duck-landing", action="store_true", help="check the leg pose after landing with an active defensive crouch")
     parser.add_argument("--injured-chase", action="store_true", help="start Tavion at 29 health above Luke on the bridge")
     parser.add_argument("--wall-lane", action="store_true",
@@ -1243,6 +1262,9 @@ def main():
         parser.error("--held-disarm requires a native Reborn battle")
     if args.weak_guard and not (args.native_only and args.battle and args.opponent == "reborn" and not args.held_disarm):
         parser.error("--weak-guard requires a separate native Reborn battle")
+    if args.single_frame_recoil and not (args.native_only and args.battle == "near" and args.opponent == "reborn"
+                                        and not (args.weak_guard or args.held_disarm or args.duck_landing)):
+        parser.error("--single-frame-recoil requires a separate native near Reborn encounter")
     if args.duck_landing and not (args.native_only and args.battle and args.opponent == "reborn" and not args.held_disarm and not args.weak_guard):
         parser.error("--duck-landing requires a separate native Reborn battle")
     if args.injured_chase and not (args.native_only and args.battle == "bridge" and args.opponent == "tavion"):
@@ -1339,6 +1361,8 @@ def main():
         stem += "_injured"
     if args.weak_guard:
         stem += "_weak_guard"
+    if args.single_frame_recoil:
+        stem += "_single_frame"
     if args.duck_landing:
         stem += "_duck_landing"
     if args.second_opponent:
@@ -1388,6 +1412,8 @@ def main():
             native[-2] += " saber_style 3"
         if args.weak_guard or args.duck_landing:
             native[-2] += " saber_style 2"
+        if args.single_frame_recoil:
+            native[-2] += " saber_style 1"
         if args.npc_grip:
             native[-2] += " force_push_level 0"
         if args.require_force_during_throw:
@@ -1435,6 +1461,8 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
+            if args.single_frame_recoil:
+                native[-1] += " saber_style 1 npc_rank ensign"
             if args.throw_alternate:
                 native[-1] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
                                " force_grip_level 0 force_lightning_level 0")
@@ -1466,7 +1494,7 @@ def main():
                                " no_acrobatics 1 no_enemy_chase 1 force_saber_throw_level 0 force_pull_level 0"
                                f" force_grip_level {args.npc_grip or 0}")
                 native.append('script "$luke.becomePassive(1);"')
-        if args.held_disarm or args.weak_guard or args.duck_landing:
+        if args.held_disarm or args.weak_guard or args.duck_landing or args.single_frame_recoil:
             native.extend(["waitMsec 250", 'script "$luke.setHealth(5000); $reborn.setHealth(5000);"'])
     elif not args.from_spawn:
         reference.extend(["setviewpos 790 -1092 20 0", "give weaponnum 1", "weapon 1"])
@@ -1674,6 +1702,8 @@ void presentAlternateTarget() {
         observation = re.compile(r"^DUEL_LAND_DUCK .*actor=reborn ")
     if args.weak_guard:
         observation = re.compile(r"^DUEL_GUARD_BREAK .*attacker=luke defender=reborn power=2 defense=1 ")
+    if args.single_frame_recoil:
+        observation = re.compile(r"^SABER_BIND .* clip=BOTH_D1_[TB][RL]___ .* rate=1.000 .*event=blade_contact")
     if args.held_disarm:
         release = rf"^DUEL_HELD_DISARM .*actor=reborn cause={args.held_disarm} "
         observation = (re.compile(release),
@@ -1807,6 +1837,8 @@ void presentAlternateTarget() {
         if args.spectator:
             report_attack_playback(native_trace)
             report_deflections(native_trace)
+            if args.single_frame_recoil:
+                check_single_frame_recoil(native_trace)
             if args.duck_landing:
                 landing = re.search(r"^DUEL_LAND_DUCK t=(\d+) actor=reborn from=(\w+) until=(\d+)$", native_trace, re.M)
                 if not landing:
