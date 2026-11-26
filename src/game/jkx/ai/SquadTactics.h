@@ -34,6 +34,11 @@ inline enemyContact_t SquadEnemyContact( int now, int lastSeen ) {
 	return lastSeen < now - 10000 ? enemyContact_t::SCOUT : enemyContact_t::ENGAGED;
 }
 
+// AI_ValidateGroupMember excludes these weapons among those carried by JKX infantry.
+inline bool AllowsSquadWeapon( weapon_t weapon ) {
+	return weapon != weapon_t::WP_SABER && weapon != weapon_t::WP_THERMAL && weapon != weapon_t::WP_DISRUPTOR;
+}
+
 inline int UnderFirePointFlags( weapon_t weapon, float distanceSquared, int health, int commanderRank, bool &retreat ) {
 	int flags = CP_ANY;
 	if ( weapon != weapon_t::WP_SABER ) {

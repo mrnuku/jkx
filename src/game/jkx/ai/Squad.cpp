@@ -18,7 +18,8 @@ idEntity *Resolve( int spawnId ) {
 bool Eligible( const jkxStormtrooper &actor ) {
 	return actor.health > 0 && !actor.IsHidden( ) && !actor.spawnArgs.GetBool( "no_groups" ) &&
 		   actor.spawnArgs.GetInt( "mind_trick_until" ) <= gameLocal.time &&
-		   actor.spawnArgs.GetInt( "interrogating" ) <= gameLocal.time;
+		   actor.spawnArgs.GetInt( "interrogating" ) <= gameLocal.time &&
+		   AllowsSquadWeapon( jkxWeaponFire::Equipped( actor ) );
 }
 
 void Refresh( squad_t &group ) {
