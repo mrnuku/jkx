@@ -15806,6 +15806,68 @@ static bool SourceAmbientBounds( const idStr &map, uint32_t crc, const procAreaV
 	return success;
 }
 
+// Preserve Outcast's directed RGB separately from the renderer bake. The actor's
+// visibility is the strongest channel after interpolation, not the brightest corner.
+static bool WriteSightGrid( const bspView_t &bsp, const bspSettings_t &limits, const char *stem ) {
+	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
+		return false;
+	}
+	entityView_t	 entities;
+	sourceGridView_t grid;
+	uint64_t		 work = limits.maximumReferences;
+	if ( !entities.Open( bsp ) || !grid.Open( bsp, entities, limits, work ) ) {
+		return false;
+	}
+	const sourceGridLayout_t &layout	   = grid.Layout( );
+	const int				  paletteCount = bsp.RecordCount( LUMP_LIGHT_GRID );
+	const unsigned char		 *indices	   = bsp.LumpData( LUMP_LIGHT_ARRAY );
+	idFile_Memory			  file;
+	file.Write( "STG1", 4 );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		file.WriteInt( layout.dimensions[ axis ] );
+		file.WriteFloat( static_cast<float>( layout.origin[ axis ] ) );
+		file.WriteFloat( layout.spacing[ axis ] );
+	}
+	file.WriteInt( paletteCount );
+	// Save the first cell using each palette entry. An exact lattice sample
+	// includes the converter's validated style weights and wall-cell handling.
+	idList<int> first;
+	first.SetNum( paletteCount );
+	for ( int i = 0; i < paletteCount; ++i ) {
+		first[ i ] = -1;
+	}
+	for ( int i = 0; i < layout.cellCount; ++i ) {
+		const int slot = indices[ 2 * i ] | ( indices[ 2 * i + 1 ] << 8 );
+		if ( slot >= paletteCount ) {
+			return false;
+		}
+		if ( first[ slot ] < 0 ) {
+			first[ slot ] = i;
+		}
+	}
+	for ( int i = 0; i < paletteCount; ++i ) {
+		int				   cell = first[ i ];
+		sourceGridSample_t sample;
+		if ( cell >= 0 ) {
+			double point[ 3 ];
+			for ( int axis = 0; axis < 3; ++axis ) {
+				point[ axis ] =
+					layout.origin[ axis ] + double( cell % layout.dimensions[ axis ] ) * layout.spacing[ axis ];
+				cell /= layout.dimensions[ axis ];
+			}
+			if ( !grid.Sample( point, sample ) ) {
+				return false;
+			}
+		}
+		for ( int channel = 0; channel < 3; ++channel ) {
+			file.WriteFloat( sample.validWeight > 0.0 ? static_cast<float>( sample.direct[ channel ] ) : -1.0f );
+		}
+	}
+	file.Write( indices, layout.cellCount * 2 );
+	const idStr output = outputNamespace.Map( stem ) + ".sightgrid";
+	return PublishGeneratedFile( output, file.GetDataPtr( ), file.Length( ) );
+}
+
 static bool PublishSourceAmbientGrid( const idStr &map, const sourceGridView_t &grid, const procAreaView_t &ownership,
 									  const idList<sourceGridAreaPlan_t> &plans, const bspSettings_t &limits,
 									  uint64_t &work, uint32_t crc, const char *sourceHash ) {
@@ -21382,6 +21444,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
+	const bool sightGrid	   = idStr::Icmp( args.Argv( 1 ), "sight-grid" ) == 0;
 	const bool gridInfo	   = idStr::Icmp( args.Argv( 1 ), "grid-info" ) == 0;
 	const bool gridWrite   = idStr::Icmp( args.Argv( 1 ), "grid-write" ) == 0;
 	const bool lightRefresh = idStr::Icmp( args.Argv( 1 ), "light-refresh" ) == 0;
@@ -21471,8 +21534,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		( !skipProvisionalRamps || emitSurfaces ) && ( !trimWorldTriangles || trimPoints || trimSpots || areaTrim ) &&
 		( trimPoints || trimSpots || ( ( modelOnly || collision || scene || extract || localAmbience ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
-		  ( fogInfo && argc == 4 ) || ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) ||
-		  ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
+		  ( fogInfo && argc == 4 ) || ( sightGrid && argc == 4 ) || ( gridInfo && argc == 6 ) ||
+		  ( gridWrite && argc == 5 ) || ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
 		  ( ( layoutRefresh || recipeRefresh || fixtureRefresh ) && argc == 6 ) ||
 		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) &&
 			( !( refreshStaticModels || refreshTriangles ) || refreshTrim ) ) ||
@@ -21620,6 +21683,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert light-refresh <OS BSP path> <input stem> <output stem> "
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] "
 						"[trim-world-triangles <retail base directory>] [trim-static-models]\n" );
+		common->Printf( "jkxQ3Convert sight-grid <OS BSP path> <output stem>\n" );
 		common->Printf( "jkxQ3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
 		common->Printf( "jkxQ3Convert grid-sample <x> <y> <z> <nx> <ny> <nz> [neighbors]\n" );
 		common->Printf(
@@ -21632,8 +21696,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			"Writes converted assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
 	}
-	if ( !lightsInfo && !fogInfo && !gridInfo && !gridWrite && !layoutCheck && !recipeCheck && !layoutRefresh &&
-		 !recipeRefresh && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
+	if ( !lightsInfo && !fogInfo && !sightGrid && !gridInfo && !gridWrite && !layoutCheck && !recipeCheck &&
+		 !layoutRefresh && !recipeRefresh && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "jkxQ3Convert: output stem must be one portable filename segment" );
 		return;
 	}
@@ -21720,6 +21784,14 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	if ( lightRefresh ) {
 		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim, refreshStaticModels,
 								 refreshTriangles ? args.Argv( refreshTriangleEnd - 1 ) : NULL );
+		return;
+	}
+	if ( sightGrid ) {
+		if ( !WriteSightGrid( bsp, settings.geometry.limits, args.Argv( 3 ) ) ) {
+			common->Warning( "jkxQ3Convert: sight grid export failed" );
+		} else {
+			common->Printf( "jkxQ3Convert: wrote directed sight grid for %s\n", args.Argv( 3 ) );
+		}
 		return;
 	}
 	if ( gridWrite ) {
@@ -21950,13 +22022,14 @@ void Convert_f( const idCmdArgs &args ) {
 	}
 	const char *command = args.Argv( 3 );
 	const bool	scene	= idStr::Cmp( command, "scene" ) == 0 || idStr::Cmp( command, "scene-captions" ) == 0;
-	if ( !scene && idStr::Cmp( command, "model" ) != 0 && idStr::Cmp( command, "collision" ) != 0 &&
-		 idStr::Cmp( command, "material" ) != 0 && idStr::Cmp( command, "md3-model" ) != 0 &&
-		 idStr::Cmp( command, "roq" ) != 0 && idStr::Cmp( command, "sound" ) != 0 &&
-		 idStr::Cmp( command, "extract" ) != 0 && idStr::Cmp( command, "skeletal-mesh" ) != 0 &&
-		 idStr::Cmp( command, "skeletal-skin" ) != 0 && idStr::Cmp( command, "skeletal-clip" ) != 0 &&
-		 idStr::Cmp( command, "skeletal-anim" ) != 0 && idStr::Cmp( command, "surface-refresh" ) != 0 &&
-		 idStr::Cmp( command, "light-refresh" ) != 0 && idStr::Cmp( command, "fixture-refresh" ) != 0 ) {
+	if ( !scene && idStr::Cmp( command, "sight-grid" ) != 0 && idStr::Cmp( command, "model" ) != 0 &&
+		 idStr::Cmp( command, "collision" ) != 0 && idStr::Cmp( command, "material" ) != 0 &&
+		 idStr::Cmp( command, "md3-model" ) != 0 && idStr::Cmp( command, "roq" ) != 0 &&
+		 idStr::Cmp( command, "sound" ) != 0 && idStr::Cmp( command, "extract" ) != 0 &&
+		 idStr::Cmp( command, "skeletal-mesh" ) != 0 && idStr::Cmp( command, "skeletal-skin" ) != 0 &&
+		 idStr::Cmp( command, "skeletal-clip" ) != 0 && idStr::Cmp( command, "skeletal-anim" ) != 0 &&
+		 idStr::Cmp( command, "surface-refresh" ) != 0 && idStr::Cmp( command, "light-refresh" ) != 0 &&
+		 idStr::Cmp( command, "fixture-refresh" ) != 0 ) {
 		common->Warning( "jkxQ3Convert: --namespace is not supported for '%s'", command );
 		return;
 	}

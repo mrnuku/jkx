@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../OutcastRandom.h"
 #include "AlertEvents.h"
+#include "SightGrid.h"
 
 namespace jk2 {
 
@@ -59,7 +60,7 @@ struct listener_t {
 	}
 };
 
-const alertEvent_t *CheckAlertEvents( const idActor &actor ) {
+const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId, bool soundsOnly ) {
 	RemoveExpired( );
 	const idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( !alerts.Num( ) || !player || player->health <= 0 ) {
@@ -69,11 +70,19 @@ const alertEvent_t *CheckAlertEvents( const idActor &actor ) {
 	const listener_t listener = { actor, actor.spawnArgs.GetFloat( "earRange", "1024" ), visrange,
 								  actor.spawnArgs.GetFloat( "fov", "180" ) * 0.5f,
 								  actor.spawnArgs.GetFloat( "vfov", "120" ) * 0.5f };
-	const int		 best	  = BestAlertEvent( listener, alerts, alerts.Num( ) );
+	int				 skipIndex = -1;
+	for ( int i = 0; lastId >= 0 && i < alerts.Num( ); ++i ) {
+		if ( alerts[ i ].id == lastId ) {
+			skipIndex = i;
+			break;
+		}
+	}
+	const int best = BestAlertEvent( listener, alerts, alerts.Num( ), skipIndex, soundsOnly );
 	return best >= 0 ? &alerts[ best ] : NULL;
 }
 
 void ClearAlertEvents( ) {
+	ClearSightGrid( );
 	alerts.Clear( );
 	nextAlertId = 0;
 }

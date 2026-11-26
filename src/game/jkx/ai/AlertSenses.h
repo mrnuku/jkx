@@ -17,11 +17,16 @@ enum class alertType_t {
 
 // The caller visits the level's events in insertion order. Hearing and vision
 // have independent spatial tests. An ordinary sound can pass through a wall.
-template<class Listener, class Events> int BestAlertEvent( const Listener &listener, const Events &events, int count ) {
+template<class Listener, class Events>
+int BestAlertEvent( const Listener &listener, const Events &events, int count, int skipIndex = -1,
+					bool soundsOnly = false ) {
 	int bestSound = -1;
 	int bestSight = -1;
 	for ( int index = 0; index < count; ++index ) {
 		const bool	sound			= events[ index ].type == alertType_t::SOUND;
+		if ( index == skipIndex || ( soundsOnly && !sound ) ) {
+			continue;
+		}
 		const float senseRange		= sound ? listener.earshot : listener.visrange;
 		const float radius			= events[ index ].radius;
 		const float distanceSquared = listener.DistanceSquared( events[ index ] );
@@ -44,5 +49,4 @@ template<class Listener, class Events> int BestAlertEvent( const Listener &liste
 	}
 	return bestSound;
 }
-
 }

@@ -25,6 +25,10 @@ protected:
 	bool GetWatchPoint( idVec3 &point ) override;
 	bool RangedChaseEnabled( ) const override;
 
+	bool HasRifleShot( idActor &target, const idVec3 &muzzle );
+
+	bool GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
+
 private:
 	jkxWeaponPresentation weaponPresentation;
 	void Event_Attack( const char *attackName, const char *jointName );
@@ -34,8 +38,6 @@ private:
 	void Event_WeaponChargeFire( const char *attackName, const char *jointName, int targetSpawnId );
 	void CancelWeaponCharge( );
 	bool EnsureWeaponAttachment( const char *attackName );
-	bool HasRifleShot( idActor &target, const idVec3 &muzzle );
-	bool GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
 	bool StartFallbackMove( idEntity &goal, float minDist ) override;
 	bool SetActorWidth( float halfWidth );
 	idEntity *FindNavGoal( const char *goalName );
