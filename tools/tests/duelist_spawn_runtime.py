@@ -8,7 +8,7 @@ import sys
 import wave
 
 
-def check_kejim_routes(root, q4, profile, run, combat):
+def check_kejim_routes(root, q4, profile, run, combat, follow_clearance):
     # Luke starts at the ramp to AAS area 7954. The leader waits beyond the turn in area 7513.
     label = "jedi-combat-route" if combat else "jedi-follow-route"
     commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1600", "god", "notarget", "ai_debugMove 1"]
@@ -17,7 +17,7 @@ def check_kejim_routes(root, q4, profile, run, combat):
         ("north", "-2750 2005 1536", "70 8 168"), ("south", "-2750 1901 1536", "70 8 168"),
     ]:
         x, y, z = map(int, bounds.split())
-        if combat:
+        if combat or follow_clearance:
             z = 40
         commands.append(f'spawn func_static spawnclass idDamagable breakable 1 solid 1 name route_{side} '
                         f'origin "{origin}" mins "{-x} {-y} -48" maxs "{x} {y} {z}"')
@@ -52,9 +52,20 @@ def check_kejim_routes(root, q4, profile, run, combat):
         dest = tuple(map(float, point.split()))
         if (point == waypoint and abs(dest[2] - float(start.split()[2])) > 64 and
                 all(math.dist(dest, tuple(map(float, value.split()))) > 1 for value in (guide, end))):
+            if follow_clearance:
+                if (jumped != "1" or f"DUEL_JUMP t={tick} actor=follower request=pursuit " not in log or
+                        f"DUEL_TAKEOFF_POSE t={tick} actor=follower " not in log):
+                    continue
+                landings = re.findall(r"^DUEL_STATE t=(\d+) actor=follower target=none .*?grounded=1 z=([-\d.]+)", log, re.M)
+                if not any(int(t) > int(tick) and abs(float(z) - float(guide.split()[2])) < 2 and
+                           float(z) - float(start.split()[2]) > 64
+                           for t, z in landings):
+                    continue
+            elif jumped != "0":
+                continue
             print(f"Luke retried waypoint {point} at {tick} ms, leader {guide}, route end {end}, jumped={jumped}")
             return
-    raise RuntimeError("No distinct elevated waypoint was retried")
+    raise RuntimeError("No distinct elevated waypoint with the expected jump outcome")
 
 
 def check_combat_route_trace(log):
@@ -80,6 +91,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     ambush = parser.add_mutually_exclusive_group()
     ambush.add_argument("--kejim-follow-route", action="store_true", help="check allied blocked waypoints on Kejim Post ramps")
+    ambush.add_argument("--kejim-follow-clearance", action="store_true", help="require the follower to jump the lower obstacles and land on the leader's level")
     ambush.add_argument("--kejim-combat-route", action="store_true", help="check a combat jump toward a blocked waypoint on Kejim Post")
     ambush.add_argument("--ambush", action="store_true")
     ambush.add_argument("--ambush-pain", action="store_true")
@@ -155,8 +167,8 @@ def main():
     from convert_kejim_campaign import native_run
 
     profile = root / ".tmp/jkx/test-profiles/charge-light"
-    if args.kejim_follow_route or args.kejim_combat_route:
-        return check_kejim_routes(root, args.q4, profile, native_run, args.kejim_combat_route)
+    if args.kejim_follow_route or args.kejim_combat_route or args.kejim_follow_clearance:
+        return check_kejim_routes(root, args.q4, profile, native_run, args.kejim_combat_route, args.kejim_follow_clearance)
     game = profile / "jkx"
     script = game / "maps/jk2/pit.script"
     label = "duelist-spawn"
