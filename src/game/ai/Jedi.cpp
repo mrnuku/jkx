@@ -28,6 +28,7 @@ STATE( "Legs_SaberDuck", jkxJedi::State_Legs_SaberDuck )
 STATE( "Legs_SaberEvasion", jkxJedi::State_Legs_SaberEvasion )
 STATE( "Legs_JediJump", jkxJedi::State_Legs_JediJump )
 STATE( "Legs_SaberSpin", jkxJedi::State_Legs_SaberSpin )
+STATE( "Legs_ForceThrow", jkxJedi::State_Legs_ForceThrow )
 STATE( "Legs_SaberPain", jkxJedi::State_Legs_SaberPain )
 END_CLASS_STATES
 
@@ -161,6 +162,15 @@ stateResult_t jkxJedi::State_Legs_SaberPain( const stateParms_t &parms ) {
 	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	return !legs->IsDone( gameLocal.time ) && !idStr::Icmp( legs->AnimFullName( ), painAnim ) ? SRESULT_WAIT
 																							  : SRESULT_DONE;
+}
+
+stateResult_t jkxJedi::State_Legs_ForceThrow( const stateParms_t &parms ) {
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *clip = legs->AnimFullName( );
+	return !legs->IsDone( gameLocal.time ) &&
+				   ( !idStr::Icmp( clip, "BOTH_FORCEPUSH" ) || !idStr::Icmp( clip, "BOTH_FORCEPULL" ) )
+			   ? SRESULT_WAIT
+			   : SRESULT_DONE;
 }
 
 stateResult_t jkxJedi::State_Torso_SaberMove( const stateParms_t &parms ) {
@@ -3260,8 +3270,23 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	const bool	down	   = tactic == KNOCKDOWN || tactic == GETTING_UP;
 	const bool	torsoOnly =
 		channel || power == FORCE_SABER_THROW || ( forceThrow && ( moving || move.fl.crouching || down ) );
-	if ( clip != NULL && !StartPhase( next, clip, power == FORCE_GRIP, torsoOnly ) ) {
+	if ( clip != NULL && !StartPhase( next, clip, power == FORCE_GRIP, torsoOnly || forceThrow ) ) {
 		return false;
+	}
+	if ( forceThrow ) {
+		if ( !torsoOnly ) {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_ForceThrow", 0 );
+			PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+			animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, now, 0 );
+		}
+		const bool	speedActive = now < spawnArgs.GetInt( "force_speed_until" );
+		const float timeScale	= cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( );
+		phaseEnd				= now + jk2::ForceThrowHold( power == FORCE_PULL, speedActive, timeScale );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_THROW_HOLD t=%d actor=%s pull=%d speed=%d scale=%.6f until=%d animEnd=%d\n", now,
+							  GetName( ), int( power == FORCE_PULL ), int( speedActive ), timeScale, phaseEnd,
+							  animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) );
+		}
 	}
 	if ( forceThrow && DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_THROW_POSE t=%d actor=%s clip=%s torsoOnly=%d moving=%d ducked=%d down=%d\n", now,

@@ -873,6 +873,7 @@ def report_attack_playback(trace):
     pose_samples = 0
     leg_evasions = {}
     throw_channels = {}
+    throw_deadlines = {}
     lateral_samples = 0
     butterflies = {}
     butterfly_samples = 0
@@ -1020,6 +1021,20 @@ def report_attack_playback(trace):
                 if not actual or (int(actual[1]), actual[2], actual[3]) != (move, torso, legs):
                     raise RuntimeError(f"{pose[2]} lost its independent saber/leg pose: {line}")
                 lateral_samples += 1
+        hold = re.fullmatch(r"JEDI_THROW_HOLD t=(\d+) actor=(\w+) pull=([01]) speed=([01]) "
+                            r"scale=([\d.]+) until=(\d+) animEnd=(-?\d+)", line)
+        if hold:
+            stamp, actor, pull, speed, scale, until, _ = hold.groups()
+            duration = 200 if pull == "1" else 650
+            if speed == "1":
+                duration = int(duration * float(scale))
+            if int(until) != int(stamp) + duration:
+                raise RuntimeError(f"Wrong Force throw weapon deadline: {line}")
+            throw_deadlines[actor] = int(until)
+        recovery = re.match(r"DUEL_RECOVERY_END t=(\d+) actor=(\w+) move=1 ", line)
+        if recovery and recovery[2] in throw_deadlines:
+            if int(recovery[1]) < throw_deadlines.pop(recovery[2]):
+                raise RuntimeError(f"Released Force throw recovery early: {line}")
         force_pose = re.fullmatch(r"JEDI_THROW_POSE t=(\d+) actor=(\w+) clip=(BOTH_FORCE(?:PUSH|PULL)) "
                                   r"torsoOnly=([01]) moving=([01]) ducked=([01]) down=([01])", line)
         if force_pose:

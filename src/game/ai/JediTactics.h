@@ -584,6 +584,12 @@ enum class painSource_t {
 	CRUSH
 };
 
+// ForceThrow writes weaponTime separately from torsoAnimTimer.
+inline int ForceThrowHold( bool pull, bool speedActive, float timeScale ) {
+	const int hold = pull ? 200 : 650;
+	return speedActive ? static_cast<int>( hold * timeScale ) : hold;
+}
+
 // NPC_ChoosePainAnimation and NPC_GetPainChance use health after damage.
 inline float JediPainChance( painSource_t source, bool saber, bool alliedPlayer, bool desann, bool surprised, int rank,
 							 int skill, int health, int maximum, int damage ) {

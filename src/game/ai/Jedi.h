@@ -161,6 +161,7 @@ private:
 	stateResult_t State_Legs_JediJump( const stateParms_t &parms );
 	stateResult_t State_Legs_SaberEvasion( const stateParms_t &parms );
 	stateResult_t State_Legs_SaberSpin( const stateParms_t &parms );
+	stateResult_t State_Legs_ForceThrow( const stateParms_t &parms );
 	stateResult_t State_Legs_SaberPain( const stateParms_t &parms );
 	void PlaySaberPain( int anim );
 	stateResult_t State_Torso_SaberMove( const stateParms_t &parms );
