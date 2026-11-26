@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,6 +24,9 @@ def actor_commands() -> list[str]:
     commands = ["devmap jk2/kejim_post", "waitMsec 1000"]
     for index, expression in enumerate(expressions):
         commands.append(f"""script 'sys.println("JAN_CHECK_{index} " + {expression})'""")
+    commands.extend(["listEntities q3_stormtrooper_349", "listEntities q3_jan_347"])
+    for definition in ("default_imperial", "base_security_officer"):
+        commands.extend([f"spawn {definition} name dispatch_{definition}", f"listEntities dispatch_{definition}"])
     return commands
 
 
@@ -96,6 +100,11 @@ def main() -> None:
             raise RuntimeError("The guard did not fire its E-11 at the designated enemy")
         print("Verified player E-11 primary/alternate, repeater fire, Jan's door burst, and guard combat fire.")
         return
+    # listEntities prints the registered C++ class of the live instance.
+    for name, cls in (("q3_jan_347", "jkxNPC"), ("q3_stormtrooper_349", "jkxStormtrooper"),
+                      ("dispatch_default_imperial", "jkxStormtrooper"), ("dispatch_base_security_officer", "jkxStormtrooper")):
+        if not re.search(rf"^\s*\d+:\s+\S+\s+{cls}\s+{name}\s*$", log, re.M):
+            raise RuntimeError(f"Missing live {cls} instance for {name}")
     expected = ["jkxNPC", "1", "1", "176", "1", "1"]
     for index, value in enumerate(expected):
         if f"JAN_CHECK_{index} {value}" not in log.splitlines():
