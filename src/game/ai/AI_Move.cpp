@@ -1222,6 +1222,11 @@ bool idAI::MoveToEntity( idEntity *ent, float range ) {
 		aas->PushPointIntoAreaNum( areaNum, pos );
 
 		if ( !PathToGoal( path, PointReachableAreaNum( physicsObj.GetOrigin() ), physicsObj.GetOrigin(), areaNum, pos ) ) {
+			if ( DebugFilter( ai_debugMove ) ) {
+				gameLocal.Printf( "aiMoveToEntity: name=%s target=%s route=unreachable fromArea=%d toArea=%d\n",
+								  GetName( ), ent->GetName( ), PointReachableAreaNum( physicsObj.GetOrigin( ) ),
+								  areaNum );
+			}
 			return false;
 		}
 	}

@@ -46,6 +46,8 @@ def main():
     ambush.add_argument("--gloat-retarget", action="store_true")
     ambush.add_argument("--gloat-save", action="store_true")
     ambush.add_argument("--follow-ledge", action="store_true")
+    ambush.add_argument("--follow-obstacle", action="store_true", help="check an allied Jedi's blocked navigation retry with an intervening obstacle")
+    ambush.add_argument("--follow-down-obstacle", action="store_true", help="check the reverse route down the Pit ledge with the same obstacle")
     ambush.add_argument("--follow-no-acrobatics", action="store_true")
     ambush.add_argument("--follow-rim", action="store_true")
     ambush.add_argument("--follow-turn", action="store_true", help="move the guide sideways after Luke takes off")
@@ -315,11 +317,16 @@ def main():
                     "waitMsec 300", "ai_debugActions listener", "testMission call reportAlertFollower",
                     "waitMsec 100", *fire, "waitMsec 1000" if charge else "waitMsec 500",
                     "testMission call reportAlertFollower", "waitMsec 100"]
-    if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim or args.follow_turn:
+    follow_obstacle = args.follow_obstacle or args.follow_down_obstacle
+    if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim or args.follow_turn or follow_obstacle:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupFollower", "waitMsec 900", "ai_debugActions follower",
                     "testMission call reportFollower", "testMission call startFollowing", "waitMsec 6000",
                     "testMission call reportFollower", "waitMsec 100"]
+        if follow_obstacle:
+            commands.insert(commands.index("testMission call startFollowing"), "ai_debugMove 1")
+            commands.insert(commands.index("testMission call startFollowing"),
+                            'spawn func_static name follow_obstacle solid 1 origin "681 -1125 -70" mins "-35 -10 -48" maxs "35 10 120"')
     if victory_case:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupVictory", "waitMsec 300", "ai_debugActions victor",
@@ -969,12 +976,12 @@ void reportLeaderDefaults() {
     sys.println("FOLLOW_DEFAULTS player=" + ($ally.getLeader() == $player1) + " cinematic=" + ($scene_ally.getLeader() == $null_entity) + " escort=" + ($escort.getLeader() == $scene_ally) + " hostile=" + ($tavion.getLeader() == $null_entity));
 }
 void setupFollower() {
-    vector stand = ''' + ("'668 -1160 -31'" if args.follow_rim else "'648 -1180 -31'") + ''';
+    vector stand = ''' + ("'712 -1072 -111'" if args.follow_down_obstacle else "'668 -1160 -31'" if args.follow_rim else "'648 -1180 -31'") + ''';
     $tavion.remove();
     $player1.setOrigin(stand);
     sys.setSpawnArg("leader", "");
     sys.setSpawnArg("name", "follower");
-    sys.setSpawnArg("origin", "712 -1072 -111");
+    sys.setSpawnArg("origin", "''' + ("648 -1180 -31" if args.follow_down_obstacle else "712 -1072 -111") + '''");
     sys.setSpawnArg("angle", "0");
     sys.setSpawnArg("no_acrobatics", "''' + ('1' if args.follow_no_acrobatics else '0') + '''");
     sys.spawn("luke");
@@ -1434,6 +1441,17 @@ void killShadow() {
             raise RuntimeError(f"Unexpected initial leaders: {sample[0] if sample else 'missing'}")
         print(sample[0])
         return
+    if follow_obstacle:
+        routes = dict(re.findall(r"^JEDI_FOLLOW_ROUTE t=(\d+) actor=follower command=\d+ guideGoal=1 blocked=1 "
+                                 r"unreachable=0 start=.*? guide=(.*?) waypoint=.*$", log, re.M))
+        for tick, dest, jumped in re.findall(r"^JEDI_FOLLOW_BLOCKED t=(\d+) actor=follower dest=(.*?) jumped=([01])$", log, re.M):
+            if tick in routes and math.dist(tuple(map(float, dest.split())), tuple(map(float, routes[tick].split()))) > 1:
+                print(f"Follower retried route waypoint {dest} at {tick}, guide {routes[tick]}, jump accepted={jumped}")
+                return
+        failures = re.findall(r"^aiMoveToEntity: name=follower target=player1 route=unreachable fromArea=(\d+) toArea=(\d+)$",
+                              log, re.M)
+        raise RuntimeError(f"No distinct blocked route waypoint was retried. Unreachable route attempts: {len(failures)}, "
+                           f"area pairs: {sorted(set(failures))}")
     if args.follow_ledge or args.follow_no_acrobatics or args.follow_rim or args.follow_turn:
         rows = re.findall(r"^FOLLOW_SAMPLE actor=(.*?) leader=(.*?) enemy=([01])", log, re.M)
         if len(rows) != 2 or any(row[2] != "0" for row in rows):

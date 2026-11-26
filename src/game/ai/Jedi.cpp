@@ -4319,6 +4319,13 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 	const bool	 retryBlocked = jk2::JediRetryFollowJump(
 		move.fl.blocked, move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == &guide,
 		blockedDest.z - start.z );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_FOLLOW_ROUTE t=%d actor=%s command=%d guideGoal=%d blocked=%d unreachable=%d start=%s "
+						  "guide=%s waypoint=%s\n",
+						  now, GetName( ), int( move.moveCommand ), int( move.goalEntity.GetEntity( ) == &guide ),
+						  int( move.fl.blocked ), int( move.fl.goalUnreachable ), start.ToString( 2 ),
+						  goal.ToString( 2 ), blockedDest.ToString( 2 ) );
+	}
 	const bool close = distance < spawnArgs.GetFloat( "follow_distance", "96" ) * 0.83f;
 	if ( close && !retryBlocked ) {
 		return;
