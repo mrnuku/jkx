@@ -2,6 +2,22 @@
 
 // Raven's Outcast AI_Stormtrooper.cpp, NPC_CheckEnemyStealth and NPC_BSST_Attack.
 namespace jk2 {
+enum class sleepAction_t {
+	STIR,
+	CHECK_SIGHT,
+	WAIT
+};
+
+inline sleepAction_t SleepShuffle( int now, int shuffleUntil, int sleepUntil ) {
+	if ( shuffleUntil < now ) {
+		return sleepAction_t::STIR;
+	}
+	if ( sleepUntil < now ) {
+		return sleepAction_t::CHECK_SIGHT;
+	}
+	return sleepAction_t::WAIT;
+}
+
 enum class notice_t {
 	NONE,
 	CAUTIOUS,

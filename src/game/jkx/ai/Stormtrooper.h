@@ -27,6 +27,7 @@ private:
 	void UpdateLostEnemySearch( );
 	void AssignManeuver( jk2::squad_t &group );
 	bool TransferMoveGoal( jk2::squad_t &group );
+	bool CheckPlayerTeamStealth( );
 	bool CheckEnemyStealth( idActor &target );
 	bool NoticeEnemy( idActor &target, int delay );
 	void InvestigateEvent( const idVec3 &position, int level );

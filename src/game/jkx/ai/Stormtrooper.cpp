@@ -192,6 +192,23 @@ void jkxStormtrooper::InvestigateEvent( const idVec3 &position, int level ) {
 	PlayCombatVoice( "suspicious" );
 }
 
+bool jkxStormtrooper::CheckPlayerTeamStealth( ) {
+	idList<int> candidates;
+	for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
+		  actor			 = actor->teamNode.Next( ) ) {
+		if ( actor->health > 0 && !actor->fl.notarget && !actor->IsHidden( ) && IsAllowedTarget( actor ) ) {
+			candidates.Append( actor->entityNumber );
+		}
+	}
+	candidates.Sort( );
+	for ( int i = 0; i < candidates.Num( ); ++i ) {
+		if ( CheckEnemyStealth( *static_cast<idActor *>( gameLocal.entities[ candidates[ i ] ] ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 	if ( team != AITEAM_STROGG ) {
 		return jkxNPC::CheckForEnemy( useFov, force );
@@ -216,34 +233,38 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 	const bool sleeping = !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" );
 	const bool look =
 		spawnArgs.GetBool( "look_for_enemies", "1" ) && gameLocal.time >= spawnArgs.GetInt( "mind_trick_until" );
-	if ( !sleeping && look ) {
-		idList<int> candidates;
-		for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
-			  actor			 = actor->teamNode.Next( ) ) {
-			if ( actor->health > 0 && !actor->fl.notarget && !actor->IsHidden( ) && IsAllowedTarget( actor ) ) {
-				candidates.Append( actor->entityNumber );
-			}
-		}
-		candidates.Sort( );
-		for ( int i = 0; i < candidates.Num( ); ++i ) {
-			if ( CheckEnemyStealth( *static_cast<idActor *>( gameLocal.entities[ candidates[ i ] ] ) ) ) {
-				return true;
-			}
-		}
+	if ( !sleeping && look && CheckPlayerTeamStealth( ) ) {
+		return true;
 	}
 	if ( !sleeping && spawnArgs.GetBool( "ignore_alerts" ) ) {
 		return false;
 	}
-	const jk2::alertEvent_t *event = jk2::CheckAlertEvents( *this, spawnArgs.GetInt( "lastAlertID", "-1" ), sleeping );
+	const jk2::alertEvent_t *event =
+		jk2::CheckAlertEvents( *this, sleeping ? -1 : spawnArgs.GetInt( "lastAlertID", "-1" ), sleeping );
 	if ( event == NULL ) {
 		return false;
 	}
-	spawnArgs.SetInt( "lastAlertID", event->id );
 	if ( sleeping ) {
 		idPlayer *player = gameLocal.GetLocalPlayer( );
-		return look && event->level == jk2::alertLevel_t::DISCOVERED && player && player->health > 0 &&
-			   SetEnemy( player );
+		if ( look && event->level == jk2::alertLevel_t::DISCOVERED && player && player->health > 0 ) {
+			return SetEnemy( player );
+		}
+		// Outcast stirs on the first noise and checks sight only during the shuffle window.
+		switch ( jk2::SleepShuffle( gameLocal.time, spawnArgs.GetInt( "shuffleTime", "-1" ),
+									spawnArgs.GetInt( "sleepTime", "-1" ) ) ) {
+			case jk2::sleepAction_t::STIR:
+				spawnArgs.SetInt( "shuffleTime", gameLocal.time + 4000 );
+				spawnArgs.SetInt( "sleepTime", gameLocal.time + 2000 );
+				break;
+			case jk2::sleepAction_t::CHECK_SIGHT:
+				spawnArgs.SetInt( "sleepTime", gameLocal.time + 2000 );
+				return look && CheckPlayerTeamStealth( );
+			case jk2::sleepAction_t::WAIT:
+				break;
+		}
+		return false;
 	}
+	spawnArgs.SetInt( "lastAlertID", event->id );
 	if ( look && event->level == jk2::alertLevel_t::DISCOVERED ) {
 		idEntityPtr<idEntity> owner;
 		owner.SetSpawnId( event->ownerSpawnId );
