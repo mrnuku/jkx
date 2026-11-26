@@ -2806,3 +2806,9 @@ The ranged Pit airborne fixture applies 240 units/s of vertical velocity during 
 ### Reborn selects a settled hilt while still recoiling
 
 The medium near-placement disarm trace establishes the previously missing overlap. Reborn entered BOTH_H1_S1_T_ and dropped the weapon at 195072 ms. It settled at 195584. At 195648 and 195744 he selected it as the movement goal during recoil. Luke dealt 9 damage at 195808 and BOTH_PAIN2 replaced the torso and legs before the recoil deadline of 196222. Outcast NPC_ChoosePainAnimation protects strong attacks, special attacks and several leg poses; an ordinary broken guard has no general protection. Reborn's pain expired at 196708. He pulled at 196720, caught at 196880 and started his next cut at 197280. Replaying the trace now distinguishes this interruption from ordinary completion. Replacing the recorded prior pose or moving the pull into the pain hold correctly fails the check.
+
+### Saber defense with the hilt out of hand
+
+Jedi_EvasionSaber skips the initial held-blade block when the saber is in flight. Its failed-strafe fallback can still call Jedi_SaberBlock against an attacker. Jedi_SaberBlockGo treats the missing weapon as busy, allowing a body evasion. JKX now observes the attacker's blade independently of the defender's ignition and applies the in-flight restriction to the initial block. On easy and ordinary medium difficulty, eligible in-flight recalculations draw 50, 100 or 150 ms. Dodge and cartwheel retain their animation-based delays. A thrown enemy saber also ends a taunt and reignites an available held blade before defense selection.
+
+The second medium Reborn disarm trial exercised uninterrupted recoil. Reborn dropped the hilt at 143776 ms, selected it at 144800 and 144912, finished recoil at 144928 and caught at 144992. All 157 ordinary cuts with successors were accounted for. The in-flight failed-strafe branch was not selected in this trial; its live execution remains open.

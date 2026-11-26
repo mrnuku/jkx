@@ -223,12 +223,16 @@ enum class jediDefense_t {
 
 template<class Random>
 inline int JediParryDelay( Random &random, int skill, jediRank_t rank, bool tavion,
-						   jediDefense_t defense = jediDefense_t::PARRY, int torsoRemaining = 0 ) {
+						   jediDefense_t defense = jediDefense_t::PARRY, int torsoRemaining = 0,
+						   bool saberInFlight = false ) {
 	if ( skill == 2 || ( skill == 1 && tavion ) ) {
 		return tavion ? 0 : random( 151 );
 	}
 	if ( defense == jediDefense_t::CARTWHEEL || defense == jediDefense_t::DODGE ) {
 		return torsoRemaining;
+	}
+	if ( saberInFlight ) {
+		return ( 1 + random( 3 ) ) * 50;
 	}
 	int delay = skill == 0 ? 200 : 100;
 	const bool parry =

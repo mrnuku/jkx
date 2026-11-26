@@ -364,6 +364,15 @@ static bool CheckParryDelays( ) {
 	}
 	IdleDraws rolls = { { 103, 0, 2 }, { 151, 3, 3 }, 0, true };
 	using jk2::jediDefense_t;
+	IdleDraws disarmed = { { 0, 1, 2 }, { 3, 3, 3 }, 0, true };
+	if ( jk2::JediParryDelay( disarmed, 1, jk2::RANK_LT, true, jediDefense_t::PARRY, 0, true ) != 0 ||
+		 jk2::JediParryDelay( disarmed, 1, jk2::RANK_LT, false, jediDefense_t::DODGE, 465, true ) != 465 ||
+		 jk2::JediParryDelay( disarmed, 0, jk2::RANK_LT, true, jediDefense_t::DUCK, 0, true ) != 50 ||
+		 jk2::JediParryDelay( disarmed, 1, jk2::RANK_CREWMAN, false, jediDefense_t::JUMP, 0, true ) != 100 ||
+		 jk2::JediParryDelay( disarmed, 1, jk2::RANK_CIVILIAN, false, jediDefense_t::PARRY, 0, true ) != 150 ||
+		 !disarmed.valid || disarmed.count != 3 ) {
+		return false;
+	}
 	if ( jk2::JediParryDelay( rolls, 1, jk2::RANK_LT, false, jediDefense_t::CARTWHEEL, 825 ) != 825 ||
 		 jk2::JediParryDelay( rolls, 1, jk2::RANK_CREWMAN, false, jediDefense_t::FORCE_JUMP ) != 200 ||
 		 jk2::JediParryDelay( rolls, 1, jk2::RANK_CREWMAN, false, jediDefense_t::JUMP ) != 150 || rolls.count != 0 ) {
