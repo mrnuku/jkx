@@ -167,6 +167,7 @@ def main() -> None:
     parser.add_argument("--generator", action="store_true", help="walk through the generator squad's trigger")
     parser.add_argument("--alarm-generator", action="store_true", help="ride the lift, use the alarm console, then fight the generator squad")
     parser.add_argument("--disarm", action="store_true", help="disarm the generator officer after he engages")
+    parser.add_argument("--trapped", action="store_true", help="observe an unarmed officer when neither escape query has a route")
     parser.add_argument("--exterior-alarm-generator", action="store_true", help="start with the shuttle guards and escort Jan through the generator encounter")
     args = parser.parse_args()
     if args.exterior_alarm_generator:
@@ -291,6 +292,22 @@ def main() -> None:
                 f"""script 'sys.println("FLEE_STATE " + ${actor}.getFloatKey("squadState"))'""",
                 "echo DISARM_END",
             ])
+    if args.trapped:
+        label = "kejim-trapped-officer"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        actor = "trapped_officer"
+        # Remove AAS from this diagnostic actor only. Both escape queries must fail.
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "god", "waitMsec 8000",
+            """script '$q3_jan_347.remove()'""",
+            "spawn default_imperial name trapped_officer use_aas unavailable_test_mesh",
+            "waitMsec 2300", f"ai_debugActions {actor}", f"testMission {actor}",
+            f"""script '${actor}.jkxSetActor("SET_WEAPON", 0)'""",
+            f"""script '${actor}.setNamedEnemy("kyle")'""",
+            "echo TRAPPED_BEGIN", "waitMsec 550", f"testMission {actor}",
+            f"""script 'sys.println("SURRENDER_UNTIL " + ${actor}.getFloatKey("surrenderTime"))'""",
+            "waitMsec 1200", f"testMission {actor}", "echo TRAPPED_END",
+        ]
     if args.alarm_generator:
         label = "kejim-alarm-generator"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -418,6 +435,18 @@ def main() -> None:
         if not re.search(rf"testMissionAI: name={successor} .*?goal={point}\b", after):
             raise RuntimeError("The surviving guard did not adopt the released movement goal")
         print(f"{owner} held {point} until death, then {successor} took it.")
+        return
+    if args.trapped:
+        trial = log.partition("\nTRAPPED_BEGIN")[2].partition("\nTRAPPED_END")[0]
+        holds = re.findall(r"testMissionAnim: name=trapped_officer .*?torso=TORSO_SURRENDER_START time=(\d+) start=(\d+)", trial, re.I)
+        deadline = re.search(r"SURRENDER_UNTIL (\d+)", trial)
+        if len(holds) != 2 or not deadline or not int(holds[0][0]) < int(deadline[1]) < int(holds[1][0]):
+            raise RuntimeError("Trapped officer did not sustain surrender across the first timeout")
+        if holds[0][1] != holds[1][1]:
+            raise RuntimeError("Renewing surrender restarted the torso animation")
+        if "WEAPON_SHOT actor=trapped_officer " in trial:
+            raise RuntimeError("The disarmed officer fired during surrender")
+        print("The grounded officer held the surrender pose and renewed it while escape remained blocked.")
         return
     if args.disarm:
         active = log.partition("\nDISARM_BEGIN")[2].partition("\nDISARM_END")[0]
