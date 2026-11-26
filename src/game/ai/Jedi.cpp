@@ -4978,8 +4978,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	}
 	// A short chase issues forward/up input. A long chase takes both animation
 	// channels, so leave a committed move to its controller.
-	const float gravity = -physics->GetGravity( ).z;
-	if ( mobileCut || wallRunning || gravity <= 0.0f ) {
+	if ( mobileCut || wallRunning ) {
 		return false;
 	}
 	const idBounds &bounds = goalEntity ? goalEntity->GetPhysics( )->GetBounds( ) : physics->GetBounds( );
@@ -5005,6 +5004,9 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 		return false;
 	}
 	// Jedi_Jump changes the flight time when an obstruction clips the first arc.
+	// Outcast computes shotVel with ps.gravity, but evaluates TR_GRAVITY with g_gravity.
+	const float		   actorGravity = -physics->GetGravity( ).z;
+	const float		   worldGravity = g_gravity.GetFloat( );
 	static const float speeds[] = { 300, 200, 400, 500, 600, 700, 800 };
 	for ( int attempt = 0; attempt < int( sizeof( speeds ) / sizeof( speeds[ 0 ] ) ); ++attempt ) {
 		const float duration = ( landing - origin ).Length( ) / speeds[ attempt ];
@@ -5012,7 +5014,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 			continue;
 		}
 		idVec3 launch = ( landing - origin ) / duration;
-		launch.z += 0.5f * gravity * duration;
+		launch.z += 0.5f * actorGravity * duration;
 		const int	solidMask	 = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
 		bool		clear		 = false;
 		bool		shortLanding = false;
@@ -5022,7 +5024,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 		const int	steps	 = 24;
 		for ( int sample = 1; sample <= steps; ++sample ) {
 			const float	 time  = duration * sample / steps;
-			const idVec3 point = origin + launch * time - idVec3( 0, 0, 0.5f * gravity * time * time );
+			const idVec3 point = origin + launch * time - idVec3( 0, 0, 0.5f * worldGravity * time * time );
 			const int	 mask  = point.z < previous.z ? solidMask : solidMask | CONTENTS_MONSTERCLIP;
 			if ( TraceStep( *this, segment, previous, point, physics->GetBounds( ), mask ) ) {
 				reason = "startsolid";
@@ -5038,10 +5040,10 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 				shortLanding	   = !hitGoal && walkable && last && !close;
 				clear			   = hitGoal || ( walkable && close ) || shortLanding;
 				reason			   = shortLanding ? "short_landing" : "impact";
-				if ( last && !clear ) {
+				if ( last && !clear && actorGravity > 0.0f ) {
 					const float impactTime = duration * ( sample - 1 + segment.fraction ) / steps;
-					if ( ChaseWallLanding( *this, segment, launch - idVec3( 0, 0, gravity * impactTime ), gravity,
-										   physics->GetClipMask( ) ) ) {
+					if ( ChaseWallLanding( *this, segment, launch - idVec3( 0, 0, worldGravity * impactTime ),
+										   actorGravity, physics->GetClipMask( ) ) ) {
 						clear  = true;
 						reason = "wall_landing";
 					}
@@ -5076,6 +5078,10 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 			spawnArgs.SetBool( "duelJumping", true );
 			ApplyChaseCommand( );
 			if ( DebugActions( ) ) {
+				gameLocal.Printf( "DUEL_CHASE_LAUNCH t=%d actor=%s gravity=%.2f worldGravity=%.2f duration=%.5f "
+								  "delta=%s velocity=%s\n",
+								  gameLocal.time, GetName( ), actorGravity, worldGravity, duration,
+								  ( landing - origin ).ToString( 3 ), launch.ToString( 3 ) );
 				gameLocal.Printf( "DUEL_JUMP t=%d actor=%s request=pursuit charge=%d safe=1 reason=%s\n",
 								  gameLocal.time, GetName( ), int( launch.z ),
 								  shortLanding || !idStr::Cmp( reason, "wall_landing" ) ? reason : "clear_arc" );
