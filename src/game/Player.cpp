@@ -12,6 +12,7 @@
 #include "weapon/SaberSweep.h"
 #include "weapon/ForcePresentation.h"
 #include "weapon/ForceGrip.h"
+#include "weapon/ForceLightning.h"
 
 #include "ai/AI.h"
 #include "ai/Jedi.h"
@@ -16366,13 +16367,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 	const idVec3 forward = viewAngles.ToForward( );
 	trace_t		 trace;
 	if ( rank < 3 ) {
-		gameLocal.TracePoint( this, trace, eye, eye + forward * 2048.0f, MASK_SHOT_BOUNDINGBOX, this );
-		if ( trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL ) {
-			idEntity *target = gameLocal.entities[ trace.c.entityNum ];
-			if ( IsJK2ForceHostile( this, target ) ) {
-				target->Damage( this, this, forward, "damage_force_lightning", 2.0f, INVALID_JOINT );
-			}
-		}
+		jkx::ShootNarrowLightning( *this, forward );
 		return;
 	}
 	int checked = 0;

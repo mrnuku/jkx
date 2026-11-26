@@ -3,6 +3,7 @@
 #include "../weapon/SaberBlade.h"
 #include "../weapon/ForcePresentation.h"
 #include "../weapon/ForceGrip.h"
+#include "../weapon/ForceLightning.h"
 #include "../weapon/SaberOffense.h"
 #include "../weapon/SaberSweep.h"
 #include "../weapon/WeaponSaber.h"
@@ -3417,6 +3418,109 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	return !gripped;
 }
 
+bool jkxJedi::ResistLightning( ) {
+	if ( health <= 0 ||
+		 ( idStr::Icmp( GetEntityDefName( ), "luke" ) && idStr::Icmp( GetEntityDefName( ), "desann" ) ) ) {
+		return false;
+	}
+	const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	// PM_FlippingAnim, PM_RollingAnim and PM_SpinningSaberAnim inspect the actual leg clip.
+	static const char *const torsoOnlyClips[] = {
+		"BOTH_FLIP_F",
+		"BOTH_FLIP_B",
+		"BOTH_FLIP_L",
+		"BOTH_FLIP_R",
+		"BOTH_WALL_RUN_RIGHT_FLIP",
+		"BOTH_WALL_RUN_LEFT_FLIP",
+		"BOTH_WALL_FLIP_RIGHT",
+		"BOTH_WALL_FLIP_LEFT",
+		"BOTH_FLIP_BACK1",
+		"BOTH_FLIP_BACK2",
+		"BOTH_FLIP_BACK3",
+		"BOTH_WALL_FLIP_BACK1",
+		"BOTH_WALL_RUN_RIGHT",
+		"BOTH_WALL_RUN_LEFT",
+		"BOTH_WALL_RUN_RIGHT_STOP",
+		"BOTH_WALL_RUN_LEFT_STOP",
+		"BOTH_BUTTERFLY_LEFT",
+		"BOTH_BUTTERFLY_RIGHT",
+		"BOTH_ARIAL_LEFT",
+		"BOTH_ARIAL_RIGHT",
+		"BOTH_ARIAL_F1",
+		"BOTH_CARTWHEEL_LEFT",
+		"BOTH_CARTWHEEL_RIGHT",
+		"BOTH_JUMPFLIPSLASHDOWN1",
+		"BOTH_JUMPFLIPSTABDOWN",
+		"BOTH_ROLL_F",
+		"BOTH_ROLL_B",
+		"BOTH_ROLL_L",
+		"BOTH_ROLL_R",
+		"BOTH_ROLL_FR",
+		"BOTH_ROLL_FL",
+		"BOTH_ROLL_BR",
+		"BOTH_ROLL_BL",
+		"BOTH_T1_BR_BL",
+		"BOTH_T1__R__L",
+		"BOTH_T1__R_BL",
+		"BOTH_T1_TR_BL",
+		"BOTH_T1_BR_TL",
+		"BOTH_T1_BR__L",
+		"BOTH_T1_TL_BR",
+		"BOTH_T1__L_BR",
+		"BOTH_T1__L__R",
+		"BOTH_T1_BL_BR",
+		"BOTH_T1_BL__R",
+		"BOTH_T1_BL_TR",
+		"BOTH_T2_BR__L",
+		"BOTH_T2_BR_BL",
+		"BOTH_T2__R_BL",
+		"BOTH_T2__L_BR",
+		"BOTH_T2_BL_BR",
+		"BOTH_T2_BL__R",
+		"BOTH_T3_BR__L",
+		"BOTH_T3_BR_BL",
+		"BOTH_T3__R_BL",
+		"BOTH_T3__L_BR",
+		"BOTH_T3_BL_BR",
+		"BOTH_T3_BL__R",
+		"BOTH_T4_BR__L",
+		"BOTH_T4_BR_BL",
+		"BOTH_T4__R_BL",
+		"BOTH_T4__L_BR",
+		"BOTH_T4_BL_BR",
+		"BOTH_T4_BL__R",
+		"BOTH_T5_BR_BL",
+		"BOTH_T5__R__L",
+		"BOTH_T5__R_BL",
+		"BOTH_T5_TR_BL",
+		"BOTH_T5_BR_TL",
+		"BOTH_T5_BR__L",
+		"BOTH_T5_TL_BR",
+		"BOTH_T5__L_BR",
+		"BOTH_T5__L__R",
+		"BOTH_T5_BL_BR",
+		"BOTH_T5_BL__R",
+		"BOTH_T5_BL_TR",
+		"BOTH_ATTACK_BACK",
+		"BOTH_CROUCHATTACKBACK1",
+		"BOTH_FJSS_TR_BL",
+		"BOTH_FJSS_TL_BR",
+	};
+	bool fullBody = GetPhysics( )->HasGroundContacts( );
+	for ( const char *clip : torsoOnlyClips ) {
+		if ( !idStr::Icmp( legs, clip ) ) {
+			fullBody = false;
+			break;
+		}
+	}
+	StartPhase( RECOVER, "BOTH_RESISTPUSH", false, !fullBody );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_RESIST_POSE t=%d actor=%s both=%d\n", gameLocal.time, GetName( ), int( fullBody ) );
+	}
+	PlayDeflectSound( );
+	return true;
+}
+
 bool jkxJedi::RepelGrip( idActor &caster, int gripRank ) {
 	if ( idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 && ( Rank( ) == jk2::RANK_CIVILIAN || gripRank > 1 ) ) {
 		return false;
@@ -3715,7 +3819,10 @@ void jkxJedi::UpdateForcePower( ) {
 		const int	 rank		  = spawnArgs.GetInt( "force_grip_level" );
 		const int	 damage		  = grip ? jk2::GripDamage( rank ) : 2;
 		const bool	 playerTarget = target->IsType( idPlayer::Type );
-		if ( damage > 0 ) {
+		if ( !grip && spawnArgs.GetInt( "force_lightning_level" ) < 3 ) {
+			const idAngles view( lookAng.pitch, move.current_yaw, 0.0f );
+			jkx::ShootNarrowLightning( *this, view.ToForward( ) );
+		} else if ( damage > 0 ) {
 			target->Damage( this, this, direction, grip ? "damage_force_grip" : "damage_force_lightning", damage,
 							INVALID_JOINT );
 		}
@@ -5216,10 +5323,10 @@ void jkxJedi::Think( ) {
 	if ( CombatPhase( ) == STRIKE && gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ) {
 		StartMove( saberMoves.Bounce( ), jkxSaberMoveController::BLADE_CONTACT );
 	}
-	if ( traceTakeoffTime == gameLocal.time ) {
-		gameLocal.Printf( "DUEL_TAKEOFF_POSE t=%d actor=%s torso=%s legs=%s\n", gameLocal.time, GetName( ),
+	if ( traceTakeoffTime >= 0 ) {
+		gameLocal.Printf( "DUEL_TAKEOFF_POSE t=%d actor=%s torso=%s legs=%s sampled=%d\n", traceTakeoffTime, GetName( ),
 						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
-						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), gameLocal.time );
 		traceTakeoffTime = -1;
 	}
 }

@@ -511,8 +511,11 @@ def report_jedi_decisions(trace, opponent="tavion"):
         expected_torso = clip if both == "1" else None
         if pose:
             intervening = trace[jump.end():jump.end() + pose.start()]
-            for successor, full_body in re.findall(
-                    rf"^SABER_BIND actor={actor} .*?clip=(\w+) both=([01]) .*?start={stamp} ", intervening, re.M):
+            for binding in re.finditer(
+                    rf"^SABER_BIND actor={actor} .*?clip=(\w+) both=([01]) .*?start={stamp} |"
+                    rf"^JEDI_RESIST_POSE t={stamp} actor={actor} both=([01])$", intervening, re.M):
+                successor = binding[1] or "BOTH_RESISTPUSH"
+                full_body = binding[2] or binding[3]
                 expected_torso = successor
                 if full_body == "1":
                     expected_legs = successor
@@ -723,6 +726,20 @@ def check_npc_grip(trace, rank):
             raise RuntimeError("Recovery sample did not follow a sampled choke on the same cast")
         print(f"NPC Grip rank {rank}: {len(holds)} samples, {len(releases)} releases, "
               f"largest within-hold rise {max(rises):.2f}, horizontal displacement {max(lateral):.2f}")
+
+
+def check_lightning_resistance(trace):
+    dodges = set(re.findall(r"^JEDI_SHOT_DODGE t=(\d+) actor=luke ", trace, re.M))
+    resists = set(re.findall(r"^JEDI_LIGHTNING_RESIST t=(\d+) caster=desann target=luke$", trace, re.M))
+    poses = re.findall(r"^SABER_POSE t=(\d+) actor=luke .*?torso=BOTH_RESISTPUSH frame=\d+ start=(\d+) ", trace, re.M)
+    hits = set(re.findall(r"^JEDI_LIGHTNING_HIT t=(\d+) caster=desann target=luke ", trace, re.M))
+    if hits & resists:
+        raise RuntimeError("A resisted Desann Lightning tick also applied a damage roll to Luke")
+    for tick, start in poses:
+        if start in resists and start in dodges and int(tick) >= int(start):
+            print(f"Luke dodged and resisted Desann's Lightning at {start} ms, posed at {tick} ms")
+            return
+    raise RuntimeError("No narrow Lightning dodge and resistance with a matching Luke pose")
 
 
 def check_npc_lightning(trace, rank):
@@ -1304,6 +1321,8 @@ def main():
                         help="grant rank two and hold Force Lightning during the native authored-start defense check")
     parser.add_argument("--npc-lightning", type=int, choices=(1, 2, 3),
                         help="observe the specified Lightning rank in a controlled ranged Desann decision fixture")
+    parser.add_argument("--require-lightning-resist", action="store_true",
+                        help="require Luke's posed resistance to a confirmed narrow Lightning hit")
     parser.add_argument("--npc-pull", type=int, choices=(0, 3),
                         help="check the duck and attack requests after a ranged Pull attempt at this rank")
     parser.add_argument("--require-grip-voice", action="store_true", help="verify the numbered Desann Grip taunt against its retail sample duration")
@@ -1370,6 +1389,8 @@ def main():
         parser.error("--require-choke-voice requires a separate rank-two or rank-three Grip encounter")
     if args.npc_grip and (args.npc_lightning or not (args.native_only and args.opponent == "desann" and args.battle == "ranged")):
         parser.error("--npc-grip requires --native-only --opponent desann --battle ranged and a separate trial from Lightning")
+    if args.require_lightning_resist and args.npc_lightning not in (1, 2):
+        parser.error("--require-lightning-resist requires narrow --npc-lightning 1 or 2")
     if args.npc_lightning and not (args.native_only and args.opponent == "desann" and args.battle == "ranged"):
         parser.error("--npc-lightning requires --native-only --opponent desann --battle ranged")
     if args.npc_pull is not None and (args.npc_lightning or args.npc_grip or args.hilt_recovery
@@ -2188,6 +2209,8 @@ void presentAlternateTarget() {
                 report_ledge_exchange(native_trace, args.battle, args.walkway_edge, args.separate_after_trade)
             if args.npc_lightning:
                 check_npc_lightning(native_trace, args.npc_lightning)
+                if args.require_lightning_resist:
+                    check_lightning_resistance(native_trace)
             if args.npc_pull is not None:
                 pulls = re.findall(r"^JEDI_PULL_INPUT t=(\d+) actor=desann reach=(\d+) duckUntil=(\d+) attack=([01]) started=([01])$", native_trace, re.M)
                 if not pulls or not any(int(started) == bool(args.npc_pull) for _, _, _, _, started in pulls):
