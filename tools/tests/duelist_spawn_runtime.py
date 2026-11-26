@@ -49,7 +49,10 @@ def main():
     ambush.add_argument("--follow-player-priority", action="store_true")
     ambush.add_argument("--follow-player-shield", action="store_true")
     ambush.add_argument("--follow-player-outgoing", action="store_true")
+    parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
     args = parser.parse_args()
+    if args.ignore_pain and not args.ambush_pain:
+        parser.error("--ignore-pain requires --ambush-pain")
     charge, _, sense = (args.follow_charge or "").partition("-")
     victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget or args.gloat_save
     root = Path(__file__).resolve().parents[2]
@@ -364,6 +367,7 @@ void moveUnderAmbush() {
     $player1.setOrigin('830 -1220 -31');
 }
 void hurtAmbusher() {
+    ''' + ('$test_ambush.setKey("ignore_pain", "1");' if args.ignore_pain else '') + '''
     sys.radiusDamage($test_ambush.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_saber_1", 0.5);
 }
 void assignAmbushEnemy() {
@@ -987,8 +991,14 @@ void killShadow() {
                 raise RuntimeError("Pain-only release entered the ambush speech branch")
             if samples[2][2] or samples[2][3] == "1" or int(samples[2][4]) >= int(samples[1][4]):
                 raise RuntimeError(f"Damage failed to release the ambusher with ordinary gravity: {samples}")
-            if not re.search(r"^DUEL_AMBUSH_PAIN actor=test_ambush damage=[1-9]\d* legs=1 torso=1$", log, re.M):
-                raise RuntimeError("Both channels should still be clinging when this damage arrives")
+            # NPC_Jedi_Pain calls NPC_Pain first. Only channels still clinging then receive the drop.
+            remaining = int(args.ignore_pain)
+            if not re.search(rf"^DUEL_AMBUSH_PAIN actor=test_ambush damage=[1-9]\d* legs={remaining} torso={remaining}$", log, re.M):
+                raise RuntimeError("Drop did not check both channels after pain selection")
+            flinch = re.search(r"^JEDI_PAIN_BIND .*actor=test_ambush .*parts=both clip=(BOTH_PAIN[23]) style=1 "
+                               r"torso=\1:\d+ legs=\1:\d+ prior=BOTH_CEILING_CLING:\d+$", log, re.M)
+            if bool(flinch) == args.ignore_pain:
+                raise RuntimeError("Unexpected flinch from the ceiling cling")
         elif args.ambush_assigned:
             if "AMBUSH_ASSIGNED 1" not in log or samples[2][2] or samples[2][3] != "1":
                 raise RuntimeError(f"Externally assigned opponent did not release the ceiling hold: {samples}")
@@ -1005,9 +1015,10 @@ void killShadow() {
             print(f"Ambush played {sample.name} for {duration} ms at {tick} ms")
         elif not samples[2][2] or samples[2][3] != "1":
             raise RuntimeError(f"Sight release omitted its delay or slow fall: {samples}")
-        for clip in ("BOTH_CEILING_CLING", "BOTH_CEILING_DROP"):
-            if f"JKX_DUELIST test_ambush {clip} " not in log:
-                raise RuntimeError(f"Missing animation {clip}")
+        if "JKX_DUELIST test_ambush BOTH_CEILING_CLING " not in log:
+            raise RuntimeError("Missing ceiling cling")
+        if ("JKX_DUELIST test_ambush BOTH_CEILING_DROP " in log) != (not args.ambush_pain or args.ignore_pain):
+            raise RuntimeError("Wrong ceiling drop animation after release")
         print(samples)
         return
     rows = [tuple(map(int, row)) for row in re.findall(r"(?m)^DUELIST_HEALTH (\d+) (\d+) (\d+) (\d+) (\d+)", log)]
