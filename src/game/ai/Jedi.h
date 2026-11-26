@@ -16,6 +16,7 @@ public:
 	void Think( ) override;
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef, float scale,
 				 int location ) override;
+	void AdjustHealthByDamage( int damage ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
 	bool CheckPainActions( ) override;
 	bool HasProtectedPainPose( );
@@ -24,6 +25,9 @@ public:
 							idVec3 &outgoing ) override;
 
 public:
+	bool ReceivesAlliedHit( const idEntity *attacker ) const;
+	void AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
+							 float scale, int location );
 	bool ApplySpecialMoveDelta( idVec3 &delta, float speedScale );
 	bool RearAttackWatchPoint( idVec3 &point );
 	jkxSaberMoveController &HeldMoves( ) {
@@ -74,6 +78,9 @@ private:
 	};
 
 	jkxSaberMoveController saberMoves;
+	bool				   alliedSplash = false;
+	void DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
+					 float scale, int location, bool splash );
 	jk2::painSource_t	   painSource = jk2::painSource_t::ORDINARY;
 	bool ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, idEntity *attacker, int damage,
 							const idVec3 &direction, int location );

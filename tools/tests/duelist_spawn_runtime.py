@@ -49,6 +49,7 @@ def main():
     ambush.add_argument("--follow-player-priority", action="store_true")
     ambush.add_argument("--follow-player-shield", action="store_true")
     ambush.add_argument("--follow-player-outgoing", action="store_true")
+    ambush.add_argument("--ally-damage", action="store_true", help="compare splash and direct E-11 damage on Luke")
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
     args = parser.parse_args()
     if args.ignore_pain and not args.ambush_pain:
@@ -154,6 +155,13 @@ def main():
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget", "testMission call setupPlayerRelay",
                     "waitMsec 300", "ai_debugActions escort", "testMission call reportPlayerRelay",
                     "testMission call exchangeDamage", "waitMsec 500", "testMission call reportPlayerRelay", "waitMsec 100"]
+    if args.ally_damage:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "give all",
+                    "testWeaponScope weapon_e11", "waitMsec 1000", "testMission call setupAlliedHit",
+                    "waitMsec 300", "ai_debugActions escort", "testMission call reportAlliedHit",
+                    "testMission call splashAlly", "waitMsec 300", "testMission call reportAlliedHit",
+                    "openq4_testInput 300 aim escort", "waitMsec 350", "openq4_testInput 150 aim escort attack",
+                    "waitMsec 350", "testMission call reportAlliedHit", "waitMsec 100"]
     if args.follow_enemy or args.follow_sight:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupEnemyRelay", "waitMsec 300", "ai_debugActions escort",
@@ -439,6 +447,22 @@ void setupShooter() {
 void hitJedi() {
     sys.radiusDamage($rear_target.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_saber_1", 0.15);
 }
+void setupAlliedHit() {
+    $tavion.remove();
+    placeOnFloor($player1, '940 -1092 0');
+    $player1.setViewAngles('0 180 0');
+    sys.setSpawnArg("name", "escort");
+    sys.setSpawnArg("origin", "820 -1092 0");
+    sys.setSpawnArg("angle", "180");
+    entity ally = sys.spawn("luke");
+    placeOnFloor(ally, '820 -1092 0');
+}
+void splashAlly() {
+    sys.radiusDamage($escort.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_e11_player", 1);
+}
+void reportAlliedHit() {
+    sys.println("ALLY_HIT hp=" + $escort.getHealth() + " enemy=" + ($escort.getEnemy() == $player1));
+}
 void delayedBolt() {
     sys.radiusDamage($shooter.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_e11_player", 0.25);
 }
@@ -669,6 +693,15 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.ally_damage:
+        rows = [(int(hp), int(enemy)) for hp, enemy in re.findall(r"^ALLY_HIT hp=(\d+) enemy=([01])$", log, re.M)]
+        if len(rows) != 3 or rows[0] != rows[1] or not 0 < rows[2][0] < rows[0][0] or any(enemy for _, enemy in rows):
+            raise RuntimeError(f"Unexpected allied health or target at start, after splash, after E-11: {rows}")
+        splash = log.split("ALLY_HIT hp=", 2)[1]
+        if not re.search(r"^JEDI_PAIN_POSE .*actor=escort selected=BOTH_PAIN[23] ", splash, re.M):
+            raise RuntimeError("Allied splash missed the retail pain callback")
+        print(f"Luke health before impact, after splash, after direct E-11: {rows}")
+        return
     if charge:
         radius = {"tripmine-sight": 400, "tripmine-sound": 100, "detpack-sight": 256, "detpack-sound": 128}[args.follow_charge]
         alert = re.search(rf"^JEDI_FOLLOW_ALERT actor=listener id=(\d+) sense={sense} radius={radius}\.0 position=(.+)$", log, re.M)

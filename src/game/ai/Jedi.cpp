@@ -734,6 +734,30 @@ void jkxJedi::PlaySaberPain( int anim ) {
 // The SDK supplies the damage definition to Damage but only its amount to Pain.
 void jkxJedi::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
 					  float scale, int location ) {
+	DamageFrom( inflictor, attacker, direction, damageDef, scale, location, false );
+}
+
+bool jkxJedi::ReceivesAlliedHit( const idEntity *attacker ) const {
+	return team == TEAM_MARINE && attacker && attacker->IsType( idActor::Type ) &&
+		   static_cast<const idActor *>( attacker )->team == team;
+}
+
+void jkxJedi::AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction,
+								  const char *damageDef, float scale, int location ) {
+	DamageFrom( inflictor, attacker, direction, damageDef, scale, location, true );
+}
+
+void jkxJedi::AdjustHealthByDamage( int damage ) {
+	// Outcast G_Damage still calls the allied NPC pain function for splash.
+	if ( !alliedSplash ) {
+		idAI::AdjustHealthByDamage( damage );
+	}
+}
+
+void jkxJedi::DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
+						  float scale, int location, bool splash ) {
+	const bool previousSplash		 = alliedSplash;
+	alliedSplash					 = splash;
 	const jk2::painSource_t previous = painSource;
 	painSource						 = jk2::painSource_t::ORDINARY;
 	if ( !idStr::Icmp( damageDef, "damage_baton" ) ) {
@@ -745,6 +769,7 @@ void jkxJedi::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		painSource = jk2::painSource_t::CRUSH;
 	}
 	idAI::Damage( inflictor, attacker, direction, damageDef, scale, location );
+	alliedSplash = previousSplash;
 	painSource = previous;
 }
 

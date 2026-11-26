@@ -23,6 +23,7 @@
 #include "weapon/WeaponSaber.h"
 #include "../game/LightGridBakeFilter.h"
 #include "ai/AI.h"
+#include "ai/Jedi.h"
 #include "ai/AI_Manager.h"
 #include "ai/AAS_tactical.h"
 #include "Game_Log.h"
@@ -7778,7 +7779,13 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 			}
 
 			dir.Normalize();
-			ent->Damage( inflictor, attacker, dir, damageDefName, damageScale, CLIPMODEL_ID_TO_JOINT_HANDLE(ent->GetPhysics()->GetClipModel()->GetId()) );
+			const int location = CLIPMODEL_ID_TO_JOINT_HANDLE( ent->GetPhysics( )->GetClipModel( )->GetId( ) );
+			if ( ent->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( ent )->ReceivesAlliedHit( attacker ) ) {
+				static_cast<jkxJedi *>( ent )->AlliedSplashDamage( inflictor, attacker, dir, damageDefName, damageScale,
+																   location );
+			} else {
+				ent->Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+			}
 
 			// for stats, count the first 
 			if( attacker && attacker->IsType( idPlayer::GetClassType() ) && inflictor && inflictor->IsType( idProjectile::GetClassType() ) && ent->IsType( idPlayer::GetClassType() ) && hitCount ) {

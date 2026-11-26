@@ -2095,3 +2095,9 @@ The retail English assets1.pk3 contains ffwarn and ffturn in the jedi1, jedi2 an
 In the controlled Pit encounter Luke broke Reborn's upper guard with an overhead strong cut at 176944 ms. The physical hilt left his hand on that tick. Reborn caught it 32 ms later and stayed down. Every available pose sample during the fall retained BOTH_KNOCKDOWN1 on both channels. BOTH_FORCE_GETUP_B3 began at the 178144 ms fall deadline, and the first subsequent cut began at 180352 ms. All 200 ordinary cuts in the trace finished or had a logged cause. Changing a sampled leg pose to idle makes the verifier fail.
 
 The replacement-opponent Pit fixture now sweeps the spawned actor's own hull to find a walkable surface, verifies overhead clearance and records the resulting origin. A medium near run placed Reborn at (860, -1092, -31.5) on an upward normal. His first sampled moving origin was (874.15, -1131.71, -31.75). He fought until Luke killed him. This verifies the replacement-opponent setup on that walkway; each future run checks its own placement.
+
+### Allied Jedi damage on direct hits and splash
+
+G_Damage handles same-team damage to TEAM_PLAYER NPCs separately. A direct hit takes health. Ordinary radius damage leaves health intact and still calls GEntity_PainFunc. JKX previously inherited the stock Q4 player-to-ally damage suppression for both. The JKX Jedi path now distinguishes the radius call at its source and retains normal location scaling and pain processing.
+
+In staged medium Pit a settled Luke started at 250 health. A player-attributed E-11 radius hit left him at 250 and bound BOTH_PAIN3. A direct shot from the player's E-11 then reduced him to 230. Luke remained allied throughout. This qualifies the damage inputs for the friendly-fire decision. Warning, escalation and mission consequences remain open.
