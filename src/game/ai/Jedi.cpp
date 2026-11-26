@@ -562,6 +562,40 @@ void jkxJedi::AdjustAggression( int change ) {
 					  idMath::ClampInt( minimum, maximum, spawnArgs.GetInt( "aggression", "3" ) + change ) );
 }
 
+// PM_InKnockDown includes timed get-ups. The five falling poses count even after the timer expires.
+static bool InKnockdown( const idAnimBlend &legs, int now ) {
+	const char				*clip	 = legs.AnimFullName( );
+	static const char *const falls[] = {
+		"BOTH_KNOCKDOWN1", "BOTH_KNOCKDOWN2", "BOTH_KNOCKDOWN3", "BOTH_KNOCKDOWN4", "BOTH_KNOCKDOWN5",
+	};
+	for ( const char *name : falls ) {
+		if ( !idStr::Icmp( clip, name ) ) {
+			return true;
+		}
+	}
+	if ( legs.GetEndTime( ) > now ) {
+		static const char *const getups[] = {
+			"BOTH_GETUP1",		   "BOTH_GETUP2",		   "BOTH_GETUP3",		   "BOTH_GETUP4",
+			"BOTH_GETUP5",		   "BOTH_GETUP_CROUCH_F1", "BOTH_GETUP_CROUCH_B1", "BOTH_FORCE_GETUP_F1",
+			"BOTH_FORCE_GETUP_F2", "BOTH_FORCE_GETUP_B1",  "BOTH_FORCE_GETUP_B2",  "BOTH_FORCE_GETUP_B3",
+			"BOTH_FORCE_GETUP_B4", "BOTH_FORCE_GETUP_B5",  "BOTH_FORCE_GETUP_B6",
+		};
+		for ( const char *name : getups ) {
+			if ( !idStr::Icmp( clip, name ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+// PM_InRoll only tests the four cardinal rolls while their leg timer is running.
+static bool InChaseRoll( const idAnimBlend &legs, int now ) {
+	const char *clip = legs.AnimFullName( );
+	return legs.GetEndTime( ) > now && ( !idStr::Icmp( clip, "BOTH_ROLL_F" ) || !idStr::Icmp( clip, "BOTH_ROLL_B" ) ||
+										 !idStr::Icmp( clip, "BOTH_ROLL_R" ) || !idStr::Icmp( clip, "BOTH_ROLL_L" ) );
+}
+
 // Outcast NPC_ChoosePainAnimation checks the actual lower-body pose independently
 // of what the torso or move controller is playing.
 static bool ProtectedPainLegs( const idAnimBlend &legs, int now ) {
@@ -585,11 +619,6 @@ static bool ProtectedPainLegs( const idAnimBlend &legs, int now ) {
 		"BOTH_ROLL_FL",
 		"BOTH_ROLL_BR",
 		"BOTH_ROLL_BL",
-		"BOTH_KNOCKDOWN1",
-		"BOTH_KNOCKDOWN2",
-		"BOTH_KNOCKDOWN3",
-		"BOTH_KNOCKDOWN4",
-		"BOTH_KNOCKDOWN5",
 		"BOTH_FLIP_F",
 		"BOTH_FLIP_B",
 		"BOTH_FLIP_L",
@@ -620,20 +649,7 @@ static bool ProtectedPainLegs( const idAnimBlend &legs, int now ) {
 			return true;
 		}
 	}
-	if ( legs.GetEndTime( ) > now ) {
-		static const char *const getups[] = {
-			"BOTH_GETUP1",		   "BOTH_GETUP2",		   "BOTH_GETUP3",		   "BOTH_GETUP4",
-			"BOTH_GETUP5",		   "BOTH_GETUP_CROUCH_F1", "BOTH_GETUP_CROUCH_B1", "BOTH_FORCE_GETUP_F1",
-			"BOTH_FORCE_GETUP_F2", "BOTH_FORCE_GETUP_B1",  "BOTH_FORCE_GETUP_B2",  "BOTH_FORCE_GETUP_B3",
-			"BOTH_FORCE_GETUP_B4", "BOTH_FORCE_GETUP_B5",  "BOTH_FORCE_GETUP_B6",
-		};
-		for ( const char *name : getups ) {
-			if ( !idStr::Icmp( clip, name ) ) {
-				return true;
-			}
-		}
-	}
-	return false;
+	return InKnockdown( legs, now );
 }
 
 bool jkxJedi::HasProtectedPainPose( ) {
@@ -4474,13 +4490,22 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 
 bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	const phase_t phase		= CombatPhase( );
-	const bool	  mobileCut = ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ) &&
-							  !saberMoves.FullBody( saberMoves.Current( ), attackStyle );
+	const bool		   mobileCut   = ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ||
+									   saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RETURN ) &&
+									 !saberMoves.FullBody( saberMoves.Current( ), attackStyle );
+	const idAnimBlend &legs		   = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool wallRunning = spawnArgs.GetInt( "wallRunSide" ) != 0;
 	if ( ( phase != READY && !mobileCut && !wallRunning ) || aifl.scripted || spawnArgs.GetBool( "no_acrobatics" ) ||
 		 gameLocal.time < spawnArgs.GetInt( "jumpChaseDebounce" ) ||
 		 ( !wallRunning && !GetPhysics( )->HasGroundContacts( ) ) ||
 		 ( goalEntity && goalEntity->IsType( idActor::Type ) && !goalEntity->GetPhysics( )->HasGroundContacts( ) ) ) {
+		return false;
+	}
+	if ( InKnockdown( legs, gameLocal.time ) || InChaseRoll( legs, gameLocal.time ) ) {
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "DUEL_CHASE_POSE t=%d actor=%s legs=%s remaining=%d\n", gameLocal.time, GetName( ),
+							  legs.AnimFullName( ), legs.GetEndTime( ) - gameLocal.time );
+		}
 		return false;
 	}
 	idPhysics	*physics = GetPhysics( );

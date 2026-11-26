@@ -261,7 +261,7 @@ def main():
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupPatrol", "waitMsec 450", "ai_debugActions patroller",
                     "testMission call measureObjectReach", "waitMsec 600", "testMission call pursueObject",
-                    "waitMsec 3500", "testMission patroller"]
+                    "waitMsec 3500", "testMission patroller", "testMission call probeChaseRoll", "waitMsec 1000"]
     if args.submerged_saber:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "god", "testMission call setupPatrol",
                     "waitMsec 300", "testMission call placeRangedActors", "testMission call prepareLiquidCombat",
@@ -544,6 +544,19 @@ void pursueObject() {
     $patroller.setKey("no_enemy_chase", "0");
     $patroller.setKey("enemyCheckDebounceTime", "100000");
     sys.println("OBJECT_PURSUIT");
+}
+void probeChaseRoll() {
+    placeOnFloor($patroller, '970 -1092 0');
+    $patroller.setAngles('0 180 0');
+    $patroller.setEnemy($object_target);
+    $patroller.setKey("forceJumpChasing", "0");
+    $patroller.setKey("jumpChaseDebounce", "0");
+    sys.println("OBJECT_ROLL");
+    float deadline = sys.getTime() + 0.8;
+    while (sys.getTime() < deadline) {
+        $patroller.playAnim(2, "BOTH_ROLL_F");
+        sys.waitFrame();
+    }
 }
 void watchNpcReturn() {
     $tavion.remove();
@@ -1354,6 +1367,12 @@ void killShadow() {
         if airborne is None or not any(int(t) > airborne and grounded == "1" and support == "object_target"
                                        for t, grounded, support in states):
             raise RuntimeError("Reborn did not leave the ground and land on the object it was pursuing")
+        roll = pursuit.split("\nOBJECT_ROLL", 1)[1]
+        rejected = set(re.findall(r"^DUEL_CHASE_POSE t=(\d+) actor=patroller legs=BOTH_ROLL_F remaining=[1-9]\d*",
+                                  roll, re.M))
+        takeoffs = set(re.findall(r"^DUEL_TAKEOFF t=(\d+) actor=patroller ", roll, re.M))
+        if not rejected or rejected & takeoffs:
+            raise RuntimeError("Missing chase jump suppression during the active forward roll")
         print(expected[0], observed[0], jump[0])
         return
     if args.patrol_npc_return:
