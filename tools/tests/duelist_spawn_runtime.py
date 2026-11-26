@@ -1086,7 +1086,7 @@ void killShadow() {
         clip, step = {"slash": ("BOTH_JUMPFLIPSLASHDOWN1", 0), "wall": ("BOTH_WALL_FLIP_LEFT", 1),
                       "backstab": ("BOTH_A2_STABBACK1", 1)}[args.enemy_flip]
         decisions = re.findall(rf"^JEDI_ENEMY_MOVEMENT t=(\d+) actor=patroller enemy=flip_opponent clip={clip} "
-                               rf"step={step} accepted=(\d) start=(.*?) goal=(.*?) until=(\d+)$", log, re.M)
+                               rf"step={step} accepted=(\d) start=(.*?) goal=(.*?) until=(\d+) noStrafe=\d+$", log, re.M)
         if not decisions:
             raise RuntimeError(f"No expected Reborn response to the posed {clip}")
         samples = [(round(float(t) * 1000), tuple(map(float, pos.split()))) for t, pos in

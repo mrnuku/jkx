@@ -2895,19 +2895,29 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 	if ( !safe ) {
 		return false;
 	}
-	physics->SetLinearVelocity( launch );
+	const jumpCommand_t command = { launch, forward, right, charge };
+	if ( combatJump && !chase && !flip ) {
+		*combatJump = command;
+		return true;
+	}
+	ApplyJumpCommand( command, chase, flip != NULL );
+	return true;
+}
+
+void jkxJedi::ApplyJumpCommand( const jumpCommand_t &command, bool chase, bool specialAttack ) {
+	GetPhysics( )->SetLinearVelocity( command.velocity );
 	spawnArgs.SetBool( "duelJumping", true );
+	const idAnimBlend *legs		 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool special	 = CombatPhase( ) == FLIP_ATTACK || CombatPhase( ) == BUTTERFLY || LateralEvasionActive( ) ||
 						   idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_", 10 ) == 0;
 	const bool gettingUp = idStr::Icmpn( legs->AnimFullName( ), "BOTH_GETUP", 10 ) == 0 ||
 						   idStr::Icmpn( legs->AnimFullName( ), "BOTH_FORCE_GETUP", 16 ) == 0;
-	if ( flip == NULL && !aifl.scripted && ( charge != 225 || ( !special && !gettingUp ) ) ) {
-		PlayJumpTakeoff( forward, right, charge != 225 );
+	if ( !specialAttack && !aifl.scripted && ( command.charge != 225 || ( !special && !gettingUp ) ) ) {
+		PlayJumpTakeoff( command.forward, command.right, command.charge != 225 );
 	}
-	if ( !chase || flip != NULL ) {
+	if ( !chase || specialAttack ) {
 		jkx::PlayForceCue( *this, "snd_jump" );
 	}
-	return true;
 }
 
 jk2::lockInput_t jkxJedi::LockInput( int remaining, bool held ) const {
@@ -4766,6 +4776,13 @@ void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
 		return;
 	}
 	const int now = gameLocal.time;
+	if ( combatJump && combatJump->charge ) {
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_JUMP_CANCEL t=%d actor=%s charge=%d enemyClip=%s\n", now, GetName( ),
+							  combatJump->charge, clip );
+		}
+		combatJump->charge = 0;
+	}
 	StopMove( MOVE_STATUS_DONE );
 	spawnArgs.Delete( "duel_step_enemy" );
 	spawnArgs.SetInt( "duel_forwardmove", 0 );
@@ -4807,10 +4824,10 @@ void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
 		spawnArgs.SetInt( "movecenter", now + 500 + JediRandomInt( 501 ) );
 	}
 	if ( DebugActions( ) ) {
-		gameLocal.Printf(
-			"JEDI_ENEMY_MOVEMENT t=%d actor=%s enemy=%s clip=%s step=%d accepted=%d start=%s goal=%s until=%d\n", now,
-			GetName( ), actor.GetName( ), clip, int( step ), int( accepted ), start.ToString( 2 ), goal.ToString( 2 ),
-			spawnArgs.GetInt( "nextDuelThink" ) );
+		gameLocal.Printf( "JEDI_ENEMY_MOVEMENT t=%d actor=%s enemy=%s clip=%s step=%d accepted=%d start=%s goal=%s "
+						  "until=%d noStrafe=%d\n",
+						  now, GetName( ), actor.GetName( ), clip, int( step ), int( accepted ), start.ToString( 2 ),
+						  goal.ToString( 2 ), spawnArgs.GetInt( "nextDuelThink" ), spawnArgs.GetInt( "noStrafe" ) );
 	}
 }
 
@@ -5359,7 +5376,13 @@ void jkxJedi::Think( ) {
 		const int  deadline	 = sameEnemy && gameLocal.time - previous < interval ? previous : gameLocal.time;
 		spawnArgs.SetInt( "nextDuelThink", deadline + interval );
 		spawnArgs.SetInt( "duelThinkEnemy", gameLocal.GetSpawnId( enemy ) );
+		jumpCommand_t command = { vec3_zero, 0, 0, 0 };
+		combatJump			  = &command;
 		request = CombatDecisions( *enemy );
+		combatJump			  = NULL;
+		if ( command.charge ) {
+			ApplyJumpCommand( command, false, false );
+		}
 		if ( heldSaberInWater ) {
 			request = jk2::jediAttack_t::HOLD;
 		}

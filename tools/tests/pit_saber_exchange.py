@@ -314,6 +314,15 @@ def check_dropped_hilt_reload(trace):
 
 def report_jedi_decisions(trace, opponent="tavion"):
     """Separate AI requests, moves that started, and safety vetoes in the staged game."""
+    cancellations = re.findall(r"^JEDI_JUMP_CANCEL t=(\d+) actor=(\w+) charge=(\d+) enemyClip=(\w+)$", trace, re.M)
+    for tick, actor, charge, clip in cancellations:
+        safe = rf"^DUEL_JUMP t={tick} actor={actor} request=evasion charge={charge} safe=1 "
+        response = rf"^JEDI_ENEMY_MOVEMENT t={tick} actor={actor} enemy=\w+ clip={clip} "
+        takeoff = rf"^DUEL_TAKEOFF t={tick} actor={actor} "
+        if not re.search(safe, trace, re.M) or not re.search(response, trace, re.M) or re.search(takeoff, trace, re.M):
+            raise RuntimeError(f"Inconsistent cancellation of {actor}'s {charge}-charge jump at {tick}")
+    if cancellations:
+        print(f"Enemy special attack cancelled {len(cancellations)} otherwise safe evasion jumps")
     catches = re.findall(r"^DUEL_SABER_CATCH t=(\d+) actor=(\S+)", trace, re.M)
     for actor in sorted({name for _, name in catches}):
         if re.search(rf"^SABER_POSE t=\d+ actor={re.escape(actor)} .*?(?:torso|legs)=BOTH_SABERTHROW1STOP\b",
@@ -345,9 +354,15 @@ def report_jedi_decisions(trace, opponent="tavion"):
         print(f"Chase facing: {actor} {result} x{count}")
     strafe_deadlines = {}
     strafe_counts = Counter()
-    for stamp, actor, right, duration, walking, cooldown in re.findall(
-            r"^DUEL_STRAFE_TIMER t=(\d+) actor=(\w+) right=(-?\d+) duration=(\d+) walking=([01]) next=(\d+)",
-            trace, re.M):
+    for event in re.finditer(r"^DUEL_STRAFE_TIMER t=(\d+) actor=(\w+) right=(-?\d+) duration=(\d+) walking=([01]) next=(\d+)|"
+                             r"^JEDI_ENEMY_MOVEMENT t=(\d+) actor=(\w+) .* noStrafe=(\d+)$", trace, re.M):
+        if event[7]:
+            now, actor, due = int(event[7]), event[8], int(event[9])
+            if not 500 <= due - now <= 1000:
+                raise RuntimeError(f"{actor} set an invalid noStrafe deadline at {now}")
+            strafe_deadlines[actor] = now - 1, due
+            continue
+        stamp, actor, right, duration, walking, cooldown = event.groups()[:6]
         now, span, due = int(stamp), int(duration), int(cooldown)
         old_end, old_due = strafe_deadlines.get(actor, (0, 0))
         normal = walking == "1"
