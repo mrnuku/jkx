@@ -783,8 +783,25 @@ void jkxJedi::DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 
 	painSource = previous;
 }
 
-// NPC_Jedi_Pain uses the attacker's equipped weapon, independently of blade extension.
+static idActor *PlayerOpponent( const idPlayer &player ) {
+	idEntityPtr<idActor> target;
+	target.SetSpawnId( player.spawnArgs.GetInt( "opponentSpawnId" ) );
+	return target.GetEntity( );
+}
+
+// G_FriendlyFireReaction only counts deliberate direct hits outside combat.
 bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
+	const idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player && attacker == player && ReceivesAlliedHit( attacker ) && !alliedSplash && !GetEnemy( ) &&
+		 !PlayerOpponent( *player ) && spawnArgs.GetInt( "mind_trick_until" ) <= gameLocal.time &&
+		 spawnArgs.GetInt( "ffireDebounce" ) < gameLocal.time ) {
+		const int count = spawnArgs.GetInt( "ffireCount" ) + 1;
+		spawnArgs.SetInt( "ffireCount", count );
+		spawnArgs.SetInt( "ffireDebounce", gameLocal.time + 500 );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_FRIENDLY_HIT t=%d actor=%s count=%d\n", gameLocal.time, GetName( ), count );
+		}
+	}
 	return ReactToPainSource( painSource, inflictor, attacker, damage, direction, location );
 }
 
@@ -1064,12 +1081,6 @@ idActor *jkxJedi::NearestVisibleEnemy( ) {
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
 	return nearest;
-}
-
-static idActor *PlayerOpponent( const idPlayer &player ) {
-	idEntityPtr<idActor> target;
-	target.SetSpawnId( player.spawnArgs.GetInt( "opponentSpawnId" ) );
-	return target.GetEntity( );
 }
 
 // Outcast G_Damage remembers the player's opponent for allied followers.
@@ -4621,6 +4632,11 @@ void jkxJedi::UpdateWallRun( ) {
 }
 
 void jkxJedi::Think( ) {
+	const int friendlyHits = spawnArgs.GetInt( "ffireCount" );
+	if ( health > 0 && friendlyHits > 0 && spawnArgs.GetInt( "ffireFadeDebounce" ) < gameLocal.time ) {
+		spawnArgs.SetInt( "ffireCount", friendlyHits - 1 );
+		spawnArgs.SetInt( "ffireFadeDebounce", gameLocal.time + 3000 );
+	}
 	// READY returns movement ownership to native tactics. A completed combat
 	// reaction must not leave this controller parked like a cinematic actor.
 	if ( health > 0 && CombatPhase( ) == READY && !aifl.scripted && stateThread.IsIdle( ) && GetEnemy( ) != NULL &&

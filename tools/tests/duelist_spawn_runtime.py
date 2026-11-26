@@ -161,7 +161,9 @@ def main():
                     "waitMsec 300", "ai_debugActions escort", "testMission call reportAlliedHit",
                     "testMission call splashAlly", "waitMsec 300", "testMission call reportAlliedHit",
                     "openq4_testInput 300 aim escort", "waitMsec 350", "openq4_testInput 150 aim escort attack",
-                    "waitMsec 350", "testMission call reportAlliedHit", "waitMsec 100"]
+                    "waitMsec 350", "testMission call reportAlliedHit", "openq4_testInput 1300 aim escort attack",
+                    "waitMsec 1450", "testMission call reportAlliedHit", "waitMsec 3000",
+                    "testMission call reportAlliedHit", "waitMsec 100"]
     if args.follow_enemy or args.follow_sight:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupEnemyRelay", "waitMsec 300", "ai_debugActions escort",
@@ -461,7 +463,7 @@ void splashAlly() {
     sys.radiusDamage($escort.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_e11_player", 1);
 }
 void reportAlliedHit() {
-    sys.println("ALLY_HIT hp=" + $escort.getHealth() + " enemy=" + ($escort.getEnemy() == $player1));
+    sys.println("ALLY_HIT hp=" + $escort.getHealth() + " enemy=" + ($escort.getEnemy() == $player1) + " count=" + $escort.getFloatKey("ffireCount"));
 }
 void delayedBolt() {
     sys.radiusDamage($shooter.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_e11_player", 0.25);
@@ -694,13 +696,18 @@ void killShadow() {
     finally:
         script.unlink()
     if args.ally_damage:
-        rows = [(int(hp), int(enemy)) for hp, enemy in re.findall(r"^ALLY_HIT hp=(\d+) enemy=([01])$", log, re.M)]
-        if len(rows) != 3 or rows[0] != rows[1] or not 0 < rows[2][0] < rows[0][0] or any(enemy for _, enemy in rows):
-            raise RuntimeError(f"Unexpected allied health or target at start, after splash, after E-11: {rows}")
+        rows = [tuple(map(int, row)) for row in re.findall(r"^ALLY_HIT hp=(\d+) enemy=([01]) count=(\d+)$", log, re.M)]
+        if (len(rows) != 5 or rows[0] != rows[1] or not 0 < rows[3][0] < rows[2][0] < rows[0][0]
+                or rows[2][2] != 0 or rows[3][2] < 1 or rows[4] != (rows[3][0], 0, rows[3][2] - 1)
+                or any(enemy for _, enemy, _ in rows)):
+            raise RuntimeError(f"Unexpected allied health, target or friendly-fire count: {rows}")
+        counted = [int(t) for t in re.findall(r"^JEDI_FRIENDLY_HIT t=(\d+) actor=escort ", log, re.M)]
+        if len(counted) < 2 or any(b - a <= 500 for a, b in zip(counted, counted[1:])):
+            raise RuntimeError(f"Wrong direct-hit debounce: {counted}")
         splash = log.split("ALLY_HIT hp=", 2)[1]
         if not re.search(r"^JEDI_PAIN_POSE .*actor=escort selected=BOTH_PAIN[23] ", splash, re.M):
             raise RuntimeError("Allied splash missed the retail pain callback")
-        print(f"Luke health before impact, after splash, after direct E-11: {rows}")
+        print(f"Luke health, enemy and friendly-fire count through splash, direct hits and decay: {rows}. Counted at {counted}")
         return
     if charge:
         radius = {"tripmine-sight": 400, "tripmine-sound": 100, "detpack-sight": 256, "detpack-sound": 128}[args.follow_charge]
