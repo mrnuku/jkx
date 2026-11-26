@@ -2352,3 +2352,11 @@ In staged Pit, Desann launched a rank-two throw at 8896 ms. Disabling fire durin
 The rank-one control began returning after 512 ms. In the rank-three control Luke intercepted the hilt after 624 ms and Desann recovered it. These are controlled flight checks with a passive opponent, not comparative measures of duel outcomes.
 
 The ordinary staged bridge repeat after the guidance change placed Luke 80 units below Tavion at 624 ms. Tavion hit Luke at 11136 ms and the fight ended in Tavion's death. The trace recorded six accepted pursuit jumps and eight accepted evasive jumps.
+
+### Enemy search during guided saber flight
+
+In NPC_BSJedi_Default, a living opponent can be reconsidered when no command button is down, no Force power is active, and the search deadline has passed. WP_ForcePowerStart does not mark FP_SABERTHROW as an active bit. Jedi_CombatDistance holds alternate attack while guiding a rank-two or rank-three outbound saber. Returning flight alone therefore cannot suppress this search. The held button and timed release now use the same guided-throw predicate in JKX.
+
+In staged Pit, Desann launched at 8368 ms. The fixture expired his search timer. He kept guiding without rechecking Luke, recalled at 11376 ms, ran a search at 11456 ms with fire still permitted, and caught the hilt at 12144 ms. Luke remained the selected enemy. The verifier rejected both an inserted outbound search and removal of the inbound search. This checks search eligibility with a live opponent. Dropped-hilt pickup and switching between two actual candidates are separate decisions.
+
+The six ordinary fights on the preceding guidance revision 3807663d0 all reached death. Each bridge run sampled Luke grounded 80 units below Tavion at 624 ms. The next hit occurred at 11136, 10896 and 4416 ms respectively. None of the three ordinary walkway runs sampled the grounded reverse separation. Across both placements, 255 ordinary cuts with an observed successor reached their deadline and all 22 early replacements had an event. The archived OpenJK2 walkway decision traces record distance and commands but omit grounded world heights, so they cannot establish matched recovery latency from that separation.

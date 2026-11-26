@@ -281,8 +281,12 @@ inline bool JediInPowerRange( float reach, bool dontFire ) {
 }
 
 // Jedi_CombatDistance holds alt attack for a guided saber. WP_SaberThrow checks release after the launch debounce.
+inline bool JediHoldThrow( int rank, bool dontFire, bool speed, bool broken ) {
+	return rank > 1 && !dontFire && !speed && !broken;
+}
+
 inline bool JediReleaseThrow( int elapsed, int rank, bool dontFire, bool speed, bool broken ) {
-	return elapsed > 1000 && ( rank == 1 || dontFire || speed || broken );
+	return elapsed > 1000 && !JediHoldThrow( rank, dontFire, speed, broken );
 }
 
 // PM_AdjustAnglesForSpinningFlip measures elapsed time from the full leg animation.

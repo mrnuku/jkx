@@ -1288,8 +1288,14 @@ bool jkxJedi::FindFollowerEnemy( ) {
 
 void jkxJedi::ReconsiderEnemy( idEntity &opponent, jk2::jediAttack_t request ) {
 	const int  now	= gameLocal.time;
-	const bool busy = request != jk2::jediAttack_t::HOLD || CombatPhase( ) == FORCE_CAST || SaberInFlight( ) ||
-					  now < spawnArgs.GetInt( "force_speed_until" ) ||
+	const bool speed = now < spawnArgs.GetInt( "force_speed_until" );
+	const bool throwButton =
+		saberThrowStart == now ||
+		( SaberInFlight( ) && !spawnArgs.GetBool( "npc_saber_return" ) &&
+		  jk2::JediHoldThrow( spawnArgs.GetInt( "force_saber_throw_level" ), spawnArgs.GetBool( "no_ranged_fire" ),
+							  speed, jkx::InBrokenParry( saberMoves.Current( ) ) ) );
+	const bool busy = request != jk2::jediAttack_t::HOLD || CombatPhase( ) == FORCE_CAST || throwButton ||
+					  ( SaberInFlight( ) && spawnArgs.FindKey( "saberDroppedVelocity" ) ) || speed ||
 					  jk2::JediWalkButton( spawnArgs.GetInt( "duel_forwardmove" ), now, spawnArgs.GetInt( "walking" ),
 										   spawnArgs.GetInt( "taunting" ) );
 	if ( now <= spawnArgs.GetInt( "enemyCheckDebounceTime" ) || combat.fl.ignoreEnemies || aifl.scripted ||
