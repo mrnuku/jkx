@@ -1516,6 +1516,11 @@ void killShadow() {
         if len(calls) != 1:
             raise RuntimeError(f"Expected one victory call after shutdown: {calls}")
         tick, variant, duration, until = map(int, calls[0])
+        switch = re.findall(r"^JEDI_BLADE_SOUND t=(\d+) actor=victor active=0 cue=sound/jk2/enemy_saber_off\.wav duration=(\d+)$", log, re.M)
+        with wave.open(str(root / ".install/jkx/sound/jk2/enemy_saber_off.wav")) as sample:
+            switch_ms = round(1000 * sample.getnframes() / sample.getframerate())
+        if len(switch) != 1 or int(switch[0][0]) != tick or abs(int(switch[0][1]) - switch_ms) > 1:
+            raise RuntimeError(f"Expected Tavion's {switch_ms} ms shutdown cue at {tick}, saw {switch}")
         sample = root / f".install/jkx/sound/jk2/npc_voice/tavion/victory{variant}.wav"
         with wave.open(str(sample)) as voice:
             expected = round(1000 * voice.getnframes() / voice.getframerate())

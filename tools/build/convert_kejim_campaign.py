@@ -190,6 +190,9 @@ def archive_inputs(directory: Path, suffix: str, *, verify_members: bool = False
     return result
 
 
+JEDI_BLADE_CUES = ("enemy_saber_on", "enemy_saber_off")
+
+
 def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str) -> dict:
     staged_defs = {}
     for path in sorted((runtime / "jkx/def").glob("*.def")):
@@ -206,6 +209,7 @@ def asset_bundle_inputs(retail: Path, q4: Path, runtime: Path, engine_hash: str)
         "noRetailArgument": sorted(NO_RETAIL_ARGUMENT),
         "additionalOutputs": ADDITIONAL_OUTPUTS,
         "portableSentryClips": PAS_CLIPS,
+        "jediBladeCues": JEDI_BLADE_CUES,
     }
 
 
@@ -471,7 +475,23 @@ def export_portable_sentry(run, game: Path, retail: Path) -> None:
     require_file(game / "sound/jk2/use_sentry.wav")
 
 
+def export_jedi_blade_sounds(run, game: Path, retail: Path | None) -> list[Path]:
+    samples = [Path("sound/jk2") / f"{cue}.wav" for cue in JEDI_BLADE_CUES]
+    commands = []
+    for sample in samples:
+        if not (game / sample).is_file():
+            if retail is None:
+                raise ValueError("The Outcast retail base is required to convert missing Jedi saber sounds")
+            commands.extend(("+jkxQ3Convert", "sound", str(retail), f"sound/weapons/saber/{sample.stem}.mp3", sample.stem))
+    if commands:
+        run("jedi-blade-sounds", commands)
+    for sample in samples:
+        require_file(game / sample)
+    return samples
+
+
 def export_assets(run, game: Path, retail: Path) -> None:
+    export_jedi_blade_sounds(run, game, retail)
     export_jan_movement(run, game, retail)
     export_portable_sentry(run, game, retail)
     for phase, commands in PHASES.items():

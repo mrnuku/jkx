@@ -10,6 +10,8 @@ does not restore the withdrawn release. See
 
 ## JKX saber duels
 
+Enemy Jedi now use Outcast’s distinct saber ignition and shutdown sounds. Allied Jedi retain the familiar player saber sounds.
+
 Kyle and enemy duelists can take frontal saber hits when their guarding blade leaves an opening. Tavion can advance through an ordinary slash and react to low swings with her evasive leap. Kyle can break a normal guard with strong style. Visible saber blades now end at the surface of a character they touch.
 
 Jedi now try to reach an opponent across a ledge before choosing a close-range attack. Their guard direction follows the incoming blade, and a successful parry or knockaway can open a counterattack.

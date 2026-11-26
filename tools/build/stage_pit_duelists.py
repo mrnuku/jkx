@@ -84,12 +84,27 @@ if __name__ == "__main__":
     mode.add_argument("--refresh-definitions", action="store_true", help="re-read retail actor settings using existing converted skeletons")
     mode.add_argument("--voices-only", action="store_true", help="publish the Desann and Reborn voice bundle only")
     mode.add_argument("--refresh-voices", action="store_true", help="reconvert the Desann and Reborn voice bundle in place")
+    mode.add_argument("--blade-audio-only", action="store_true", help="stage the retail enemy saber switch sounds")
     mode.add_argument("--export", action="store_true", help="generate missing actor bundles from the retail PK3s")
     parser.add_argument("--retail", type=Path, help="Outcast GameData/base")
     parser.add_argument("--q4", type=Path, help="Quake 4 installation")
     parser.add_argument("--build-navigation", action="store_true", help="build Pit navigation for the larger Desann hull")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
+    if args.export or args.blade_audio_only:
+        from convert_kejim_campaign import export_jedi_blade_sounds, native_run
+        scratch = root / ".tmp/jkx/converter-scratch"
+        runtime = root / ".install"
+        def run(label, commands):
+            if not args.q4:
+                parser.error("Converting Jedi saber sounds requires --q4")
+            native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True), scratch,
+                       root / ".tmp/jkx/runtime-cache", label, commands, 120)
+        samples = export_jedi_blade_sounds(run, scratch / "jkx", args.retail)
+        stage(runtime / "jkx", scratch / "jedi-blade-sounds-stage.json",
+              [(str(scratch / "jkx" / sample), sample.as_posix()) for sample in samples])
+        if args.blade_audio_only:
+            raise SystemExit(0)
     needs_jedi_voices = any(actor == "desann" or actor.startswith("reborn") for actor in args.actors)
     if (args.voices_only or args.refresh_voices) and (not needs_jedi_voices or args.build_navigation):
         parser.error("--voices-only requires a Desann or Reborn actor and excludes navigation")
