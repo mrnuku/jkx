@@ -2085,38 +2085,39 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
+            opponent_spawn = len(native) - 1
             if args.rank_style:
-                native[-1] += f" npc_rank {args.rank_style} health 1000"
+                native[opponent_spawn] += f" npc_rank {args.rank_style} health 1000"
             if args.busy_guard or args.defender_leg_pose:
                 if args.defender_leg_pose:
-                    native[-1] += " npc_rank ltjg"
-                native[-1] += " no_ranged_fire 1 ignore_pain 1 saber_defense 3"
+                    native[opponent_spawn] += " npc_rank ltjg"
+                native[opponent_spawn] += " no_ranged_fire 1 ignore_pain 1 saber_defense 3"
                 native.append("testMission call poseBusyGuard")
             if args.single_frame_recoil:
-                native[-1] += " saber_style 1 npc_rank ensign"
+                native[opponent_spawn] += " saber_style 1 npc_rank ensign"
             if args.hold_reborn:
-                native[-1] += " no_enemy_chase 1"
+                native[opponent_spawn] += " no_enemy_chase 1"
             if args.attack_voice:
-                native[-1] += " health 1000"
+                native[opponent_spawn] += " health 1000"
             if args.hold_throw:
-                native[-1] += (" no_enemy_chase 1 no_acrobatics 1 no_ranged_fire 1 force_attack_chance_scale 1"
+                native[opponent_spawn] += (" no_enemy_chase 1 no_acrobatics 1 no_ranged_fire 1 force_attack_chance_scale 1"
                                f" force_saber_throw_level {args.hold_throw} force_pull_level 0 force_grip_level 0 force_lightning_level 0")
                 native.extend(['script "$luke.becomePassive(1);"', "testMission call toggleThrow"])
             if args.throw_alternate:
-                native[-1] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
+                native[opponent_spawn] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
                                " force_grip_level 0 force_lightning_level 0")
                 native.extend(['script "$luke.becomePassive(1);"', "testMission call presentAlternateTarget"])
             if args.chase_voice:
-                native[-1] += " no_enemy_chase 1"
+                native[opponent_spawn] += " no_enemy_chase 1"
                 native.append('script "$luke.becomePassive(1);"')
             if args.hilt_recovery:
                 # Hold a ranged encounter until a real throw connects, independent of
                 # which competing power Desann considers on his first decision tick.
-                native[-1] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
+                native[opponent_spawn] += (" no_enemy_chase 1 no_acrobatics 1 force_pull_level 0"
                                " force_grip_level 0 force_lightning_level 0")
                 native.append('script "$luke.becomePassive(1);"')
             if args.npc_pull is not None:
-                native[-1] += (f" no_enemy_chase 1 force_pull_level {args.npc_pull}"
+                native[opponent_spawn] += (f" no_enemy_chase 1 force_pull_level {args.npc_pull}"
                                " force_lightning_level 0 force_grip_level 0 force_saber_throw_level 0")
                 native.append('script "$luke.becomePassive(1);"')
                 if args.protected_pull:
