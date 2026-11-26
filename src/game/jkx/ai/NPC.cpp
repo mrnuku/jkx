@@ -585,17 +585,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 	} else if ( idStr::Icmp( field, "SET_LEADER" ) == 0 && value == 0.0f ) {
 		SetLeader( NULL );
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 0.0f ) {
-		if ( !spawnArgs.GetBool( "weapon_none" ) ) {
-			spawnArgs.SetBool( "weapon_none", true );
-			for ( int i = 0; i < attachments.Num( ); ++i ) {
-				idEntity *attachment = attachments[ i ].ent.GetEntity( );
-				if ( attachment != NULL && attachment->GetBindMaster( ) == this &&
-					 attachment->spawnArgs.GetBool( "weapon_attachment" ) ) {
-					attachment->Hide( );
-					attachment->PostEventMS( &EV_Remove, 0 );
-				}
-			}
-		}
+		Disarm( );
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 1.0f ) {
 		const char	 *attachmentDef = spawnArgs.GetString( "blaster_attachment", "e11_held" );
 		const idDict *weaponDef		= gameLocal.FindEntityDefDict( attachmentDef, false );
@@ -1130,4 +1120,45 @@ bool jkxNPC::StartFallbackMove( idEntity &goal, float minDist ) {
 		return StartMove( MOVE_TO_POSITION_DIRECT, destination, 0, &goal, NULL, minDist );
 	}
 	return false;
+}
+
+// PM_InKnockDown includes timed get-ups. The five falling poses count even after the timer expires.
+bool jk2::InKnockdown( const idAnimBlend &legs, int now ) {
+	const char				*clip	 = legs.AnimFullName( );
+	static const char *const falls[] = {
+		"BOTH_KNOCKDOWN1", "BOTH_KNOCKDOWN2", "BOTH_KNOCKDOWN3", "BOTH_KNOCKDOWN4", "BOTH_KNOCKDOWN5",
+	};
+	for ( const char *name : falls ) {
+		if ( !idStr::Icmp( clip, name ) ) {
+			return true;
+		}
+	}
+	if ( legs.GetEndTime( ) > now ) {
+		static const char *const getups[] = {
+			"BOTH_GETUP1",		   "BOTH_GETUP2",		   "BOTH_GETUP3",		   "BOTH_GETUP4",
+			"BOTH_GETUP5",		   "BOTH_GETUP_CROUCH_F1", "BOTH_GETUP_CROUCH_B1", "BOTH_FORCE_GETUP_F1",
+			"BOTH_FORCE_GETUP_F2", "BOTH_FORCE_GETUP_B1",  "BOTH_FORCE_GETUP_B2",  "BOTH_FORCE_GETUP_B3",
+			"BOTH_FORCE_GETUP_B4", "BOTH_FORCE_GETUP_B5",  "BOTH_FORCE_GETUP_B6",
+		};
+		for ( const char *name : getups ) {
+			if ( !idStr::Icmp( clip, name ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void jkxNPC::Disarm( ) {
+	if ( !spawnArgs.GetBool( "weapon_none" ) ) {
+		spawnArgs.SetBool( "weapon_none", true );
+		for ( int i = 0; i < attachments.Num( ); ++i ) {
+			idEntity *attachment = attachments[ i ].ent.GetEntity( );
+			if ( attachment != NULL && attachment->GetBindMaster( ) == this &&
+				 attachment->spawnArgs.GetBool( "weapon_attachment" ) ) {
+				attachment->Hide( );
+				attachment->PostEventMS( &EV_Remove, 0 );
+			}
+		}
+	}
 }

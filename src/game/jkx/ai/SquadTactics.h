@@ -3,6 +3,32 @@
 #include "../weapon/JK2CombatPolicy.h"
 
 namespace jk2 {
+// NPC_CheckSurrender, Outcast SP. The armed actor's distance comparison in
+// NPC_behavior.cpp rejects a nearby player unless the crosshair/pain test wins.
+inline bool CanYieldWeapon( weapon_t weapon, int health, int maximumHealth, bool justShot, bool facingPlayer,
+							float playerDistanceSquared, bool playerInPVS ) {
+	if ( weapon == weapon_t::WP_NONE ) {
+		return true;
+	}
+	if ( weapon == weapon_t::WP_ROCKET_LAUNCHER || weapon == weapon_t::WP_REPEATER ||
+		 weapon == weapon_t::WP_FLECHETTE || weapon == weapon_t::WP_SABER ) {
+		return false;
+	}
+	return health <= 25 && health < maximumHealth &&
+		   ( justShot || ( facingPlayer && playerDistanceSquared >= 65536.0f && playerInPVS ) );
+}
+
+inline bool SurrenderToOpponent( int groupSize, bool armed, bool playerEnemy, bool activeSaber, int enemyGroupSize,
+								 bool crosshairOnActor, bool saberEquipped, bool enemyFacing, float distanceSquared,
+								 bool enemyInPVS ) {
+	if ( groupSize != 1 ) {
+		return false;
+	}
+	if ( playerEnemy ) {
+		return crosshairOnActor || ( saberEquipped && enemyFacing && distanceSquared < 16384.0f && enemyInPVS );
+	}
+	return ( !armed || activeSaber || enemyGroupSize > 2 ) && enemyFacing && distanceSquared < 4096.0f && enemyInPVS;
+}
 inline bool CoverFireRecent( int now, int personalSight, int groupSight ) {
 	return personalSight > 0 && now - personalSight < 10000 && now - groupSight < 10000;
 }

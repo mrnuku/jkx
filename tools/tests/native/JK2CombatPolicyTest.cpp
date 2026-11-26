@@ -940,6 +940,22 @@ static bool CheckLockInput( ) {
 
 int main( ) {
 	using jk2::weapon_t;
+	if ( !jk2::CanYieldWeapon( weapon_t::WP_BLASTER, 25, 40, false, true, 65536, true ) ||
+		 jk2::CanYieldWeapon( weapon_t::WP_BLASTER, 25, 40, false, true, 65535, true ) ||
+		 !jk2::CanYieldWeapon( weapon_t::WP_BLASTER, 25, 40, true, false, 0, false ) ||
+		 jk2::CanYieldWeapon( weapon_t::WP_BLASTER, 25, 25, true, true, 65536, true ) ||
+		 jk2::CanYieldWeapon( weapon_t::WP_ROCKET_LAUNCHER, 1, 40, true, true, 65536, true ) ||
+		 !jk2::CanYieldWeapon( weapon_t::WP_NONE, 40, 40, false, false, 0, false ) ||
+		 jk2::SurrenderToOpponent( 2, true, true, false, 0, true, false, false, 0, true ) ||
+		 jk2::SurrenderToOpponent( 0, false, true, false, 0, true, false, false, 0, true ) ||
+		 !jk2::SurrenderToOpponent( 1, true, true, false, 0, true, false, false, 0, false ) ||
+		 jk2::SurrenderToOpponent( 1, true, true, true, 0, false, true, true, 16384, true ) ||
+		 !jk2::SurrenderToOpponent( 1, true, false, false, 3, false, false, true, 4095, true ) ||
+		 jk2::SurrenderToOpponent( 1, true, false, false, 2, false, false, true, 4095, true ) ||
+		 jk2::SurrenderToOpponent( 1, false, false, true, 0, false, true, true, 4096, true ) ) {
+		std::fprintf( stderr, "Outcast surrender eligibility changed\n" );
+		return 1;
+	}
 	if ( !jk2::CoverFireRecent( 11000, 1001, 1001 ) || jk2::CoverFireRecent( 11000, 1000, 1001 ) ||
 		 jk2::CoverFireRecent( 11000, 1001, 1000 ) || jk2::CoverFireRecent( 100, 0, 100 ) ||
 		 !jk2::CoverFireImpact( weapon_t::WP_BLASTER, false, 5000, 16384, 65537 ) ||

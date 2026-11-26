@@ -921,6 +921,122 @@ void jkxStormtrooper::AssignManeuver( jk2::squad_t &group ) {
 	}
 }
 
+// NPC_CheckSurrender is an optional Outcast SP decision. Trapped, disarmed
+// actors can also request the same pose from NPC_BSFlee with this disabled.
+static idCVar g_AIsurrender( "g_AIsurrender", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
+							 "Allow isolated Outcast troopers to surrender" );
+
+static bool SurrenderFOV( const idActor &observer, const idActor &subject, float yaw ) {
+	idVec3 eyes;
+	idMat3 axis;
+	observer.GetViewPos( eyes, axis );
+	const idAngles view		= axis.ToAngles( );
+	const idVec3   points[] = { subject.GetPhysics( )->GetAbsBounds( ).GetCenter( ), subject.GetEyePosition( ),
+								subject.GetPhysics( )->GetOrigin( ) };
+	for ( const idVec3 &point : points ) {
+		const idAngles aim = ( point - eyes ).ToAngles( );
+		if ( idMath::Fabs( idMath::AngleDelta( aim.yaw, view.yaw ) ) <= yaw &&
+			 idMath::Fabs( idMath::AngleDelta( aim.pitch, view.pitch ) ) <= 30.0f ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool SharesPVS( idEntity &first, idEntity &second ) {
+	const pvsHandle_t pvs	 = gameLocal.pvs.SetupCurrentPVS( first.GetPVSAreas( ), first.GetNumPVSAreas( ) );
+	const bool		  shared = gameLocal.pvs.InCurrentPVS( pvs, second.GetPVSAreas( ), second.GetNumPVSAreas( ) );
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	return shared;
+}
+
+bool jkxStormtrooper::CheckSurrender( ) {
+	if ( !g_AIsurrender.GetBool( ) || aifl.action || !physicsObj.HasGroundContacts( ) ||
+		 spawnArgs.GetInt( "navgoal_riding_goal" ) || !enemy.ent || !enemy.ent->IsType( idActor::Type ) ||
+		 jk2::CurrentSquadSize( *this ) != 1 ||
+		 jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
+		return false;
+	}
+	idActor	  &other	   = *static_cast<idActor *>( enemy.ent.GetEntity( ) );
+	idPlayer  *player	   = gameLocal.GetLocalPlayer( );
+	const bool playerEnemy = &other == player;
+	if ( !player ||
+		 ( playerEnemy ? player->spawnArgs.GetInt( "opponentSpawnId" ) != gameLocal.GetSpawnId( this )
+					   : ( !other.IsType( idAI::Type ) || static_cast<idAI &>( other ).GetEnemy( ) != this ) ) ) {
+		return false;
+	}
+	const jk2::weapon_t threat = jkxWeaponFire::Equipped( other );
+	if ( threat == jk2::weapon_t::WP_NONE || other.health <= 20 ||
+		 other.GetPainDebounceTime( ) >= gameLocal.time - 3000 ||
+		 other.spawnArgs.GetInt( "saberDefenseDebounce" ) >= gameLocal.time - 1000 ) {
+		return false;
+	}
+	idVec3 eye;
+	idMat3 view;
+	player->GetViewPos( eye, view );
+	trace_t trace;
+	gameLocal.TracePoint( player, trace, eye, eye + view[ 0 ] * 8192.0f, MASK_SHOT_BOUNDINGBOX, player );
+	const bool			targeted = gameLocal.GetTraceEntity( trace ) == this;
+	const jk2::weapon_t weapon	 = jkxWeaponFire::Equipped( *this );
+	// NPC.cpp dispatches grenadiers and scoped disruptor users before surrender.
+	if ( weapon == jk2::weapon_t::WP_THERMAL ||
+		 ( weapon == jk2::weapon_t::WP_DISRUPTOR && spawnArgs.GetBool( "attack_disruptor_altfire" ) ) ) {
+		return false;
+	}
+	const float playerDistance = ( physicsObj.GetOrigin( ) - player->GetPhysics( )->GetOrigin( ) ).LengthSqr( );
+	const bool	playerInPVS	   = SharesPVS( *this, *player );
+	if ( !jk2::CanYieldWeapon( weapon, health, spawnArgs.GetInt( "health" ),
+							   targeted && GetPainDebounceTime( ) > gameLocal.time, SurrenderFOV( *this, *player, 60 ),
+							   playerDistance, playerInPVS ) ) {
+		return false;
+	}
+	const float distance = ( physicsObj.GetOrigin( ) - other.GetPhysics( )->GetOrigin( ) ).LengthSqr( );
+	return jk2::SurrenderToOpponent( 1, weapon != jk2::weapon_t::WP_NONE, playerEnemy, jkx::HasActiveSaber( other ),
+									 jk2::CurrentSquadSize( other ), targeted, threat == jk2::weapon_t::WP_SABER,
+									 SurrenderFOV( other, *this, playerEnemy ? 60.0f : 30.0f ), distance,
+									 playerEnemy ? playerInPVS : SharesPVS( *this, other ) ) &&
+		   Surrender( );
+}
+
+bool jkxStormtrooper::Surrender( ) {
+	if ( aifl.action || !physicsObj.HasGroundContacts( ) || !GetAnim( ANIMCHANNEL_TORSO, "TORSO_SURRENDER_START" ) ||
+		 jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
+		return false;
+	}
+	if ( !spawnArgs.GetBool( "weapon_none" ) ) {
+		const jk2::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		// TossClientItems leaves the Imperial blaster pistol without a pickup.
+		if ( weapon != jk2::weapon_t::WP_BRYAR_PISTOL && weapon != jk2::weapon_t::WP_NONE ) {
+			const char *name = jkxWeaponFire::DefinitionName( weapon );
+			const idStr item = weapon == jk2::weapon_t::WP_BLASTER		? "item_e11"
+							   : weapon == jk2::weapon_t::WP_DEMP2		? "item_demp2"
+							   : weapon == jk2::weapon_t::WP_STUN_BATON ? "item_baton"
+																		: va( "%s_pickup", name );
+			idDict		args;
+			args.Set( "classname", item );
+			args.SetVector( "origin", physicsObj.GetAbsBounds( ).GetCenter( ) );
+			args.SetBool( "dropped", true );
+			idEntity *drop = NULL;
+			if ( !gameLocal.SpawnEntityDef( args, &drop ) || !drop ) {
+				return false;
+			}
+		}
+		Disarm( );
+		spawnArgs.Delete( "e11_drop" );
+		spawnArgs.Delete( "def_dropsItemE11" );
+	}
+	if ( spawnArgs.GetInt( "surrenderTime" ) < gameLocal.time - 5000 ) {
+		PlayCombatVoice( "pushed" );
+	}
+	StopMove( MOVE_STATUS_DONE );
+	spawnArgs.SetInt( "surrenderTime", gameLocal.time + 1000 );
+	if ( !torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_Surrender" ) ) {
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Surrender", 0 );
+	}
+	TurnToward( enemy.lastKnownPosition );
+	return true;
+}
+
 // NPC_Surrender holds the last torso frame for the rest of its one-second timer.
 stateResult_t jkxStormtrooper::State_Torso_Surrender( const stateParms_t &parms ) {
 	if ( !parms.stage ) {
@@ -968,6 +1084,9 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		spawnArgs.Delete( "searchGoalArea" );
 		spawnArgs.Delete( "searchLookUntil" );
 	}
+	if ( CheckSurrender( ) ) {
+		return SRESULT_WAIT;
+	}
 	if ( spawnArgs.GetBool( "weapon_none" ) && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_hunt_and_kill" ) ) {
 		TurnToward( enemy.lastKnownPosition );
 	} else if ( spawnArgs.GetBool( "weapon_none" ) && !spawnArgs.GetInt( "navgoal_riding_goal" ) ) {
@@ -979,17 +1098,7 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		if ( gameLocal.time >= spawnArgs.GetInt( "flee" ) ) {
 			ReleaseCombatPoint( );
 			if ( !MoveToRetreatPoint( ) && !MoveOutOfRange( enemy.ent, 128 ) ) {
-				if ( !aifl.action && physicsObj.HasGroundContacts( ) &&
-					 GetAnim( ANIMCHANNEL_TORSO, "TORSO_SURRENDER_START" ) ) {
-					if ( surrenderTime < gameLocal.time - 5000 ) {
-						PlayCombatVoice( "pushed" );
-					}
-					StopMove( MOVE_STATUS_DEST_UNREACHABLE );
-					spawnArgs.SetInt( "surrenderTime", gameLocal.time + 1000 );
-					if ( !torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_Surrender" ) ) {
-						SetAnimState( ANIMCHANNEL_TORSO, "Torso_Surrender", 0 );
-					}
-					TurnToward( enemy.lastKnownPosition );
+				if ( Surrender( ) ) {
 					return SRESULT_WAIT;
 				}
 			}

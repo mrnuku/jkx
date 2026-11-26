@@ -21,6 +21,8 @@ protected:
 private:
 	stateResult_t State_Trooper( const stateParms_t &parms );
 	stateResult_t State_Torso_Surrender( const stateParms_t &parms );
+	bool CheckSurrender( );
+	bool Surrender( );
 	void UpdateInvestigation( );
 	bool RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost );
 	bool MoveToRetreatPoint( );

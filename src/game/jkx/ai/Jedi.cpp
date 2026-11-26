@@ -580,32 +580,6 @@ void jkxJedi::AdjustAggression( int change ) {
 					  idMath::ClampInt( minimum, maximum, spawnArgs.GetInt( "aggression", "3" ) + change ) );
 }
 
-// PM_InKnockDown includes timed get-ups. The five falling poses count even after the timer expires.
-static bool InKnockdown( const idAnimBlend &legs, int now ) {
-	const char				*clip	 = legs.AnimFullName( );
-	static const char *const falls[] = {
-		"BOTH_KNOCKDOWN1", "BOTH_KNOCKDOWN2", "BOTH_KNOCKDOWN3", "BOTH_KNOCKDOWN4", "BOTH_KNOCKDOWN5",
-	};
-	for ( const char *name : falls ) {
-		if ( !idStr::Icmp( clip, name ) ) {
-			return true;
-		}
-	}
-	if ( legs.GetEndTime( ) > now ) {
-		static const char *const getups[] = {
-			"BOTH_GETUP1",		   "BOTH_GETUP2",		   "BOTH_GETUP3",		   "BOTH_GETUP4",
-			"BOTH_GETUP5",		   "BOTH_GETUP_CROUCH_F1", "BOTH_GETUP_CROUCH_B1", "BOTH_FORCE_GETUP_F1",
-			"BOTH_FORCE_GETUP_F2", "BOTH_FORCE_GETUP_B1",  "BOTH_FORCE_GETUP_B2",  "BOTH_FORCE_GETUP_B3",
-			"BOTH_FORCE_GETUP_B4", "BOTH_FORCE_GETUP_B5",  "BOTH_FORCE_GETUP_B6",
-		};
-		for ( const char *name : getups ) {
-			if ( !idStr::Icmp( clip, name ) ) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
 
 // PM_InRoll only tests the four cardinal rolls while their leg timer is running.
 static bool InChaseRoll( const idAnimBlend &legs, int now ) {
@@ -667,7 +641,7 @@ static bool ProtectedPainLegs( const idAnimBlend &legs, int now ) {
 			return true;
 		}
 	}
-	return InKnockdown( legs, now );
+	return jk2::InKnockdown( legs, now );
 }
 
 bool jkxJedi::HasProtectedPainPose( ) {
@@ -2479,7 +2453,7 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool		   special	 = IsSpinFlipOrRoll( torsoClip ) || SpecialOnlySaberPose( torsoClip );
 	const bool		   attacking = moveName >= jkx::LS_A_TL2BR && moveName <= jkx::LS_A_FLIP_SLASH;
 	const bool		   starting	 = moveName >= jkx::LS_S_TL2BR && moveName <= jkx::LS_S_T2B;
-	const bool legsOccupied		 = InChaseRoll( *legPose, gameLocal.time ) || InKnockdown( *legPose, gameLocal.time );
+	const bool legsOccupied = InChaseRoll( *legPose, gameLocal.time ) || jk2::InKnockdown( *legPose, gameLocal.time );
 	const bool		   duckActive		 = jk2::JediTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time );
 	const bool		   canDodge	  = grounded && !move.fl.crouching && !duckActive && !attacking && !starting &&
 									!SpinningSaberPose( torsoClip ) && !SpecialOnlySaberPose( torsoClip );
@@ -2557,7 +2531,8 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool tryLowJump	   = lowJumpDecision && acrobatics;
 	const bool moveRequested = spawnArgs.GetInt( "duel_forwardmove" ) != 0 || spawnArgs.GetInt( "duel_rightmove" ) != 0;
 	const int  selectedJump	 = lowJumpDecision ? jk2::JediLowJump( JediRandomInt, Rank( ), moveRequested ) : 0;
-	const int  jumpCharge = jk2::JediEvasionCharge( selectedJump, acrobatics, InKnockdown( *legPose, gameLocal.time ) );
+	const int  jumpCharge =
+		jk2::JediEvasionCharge( selectedJump, acrobatics, jk2::InKnockdown( *legPose, gameLocal.time ) );
 
 	// This response is to a held blade. The retail butterfly keeps horizontal velocity.
 	const bool	aerialOccupied = legsOccupied || SpecialAttackPose( torsoClip );
@@ -3263,7 +3238,7 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 		return true;
 	}
 	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	const bool		   down = InKnockdown( *legs, gameLocal.time );
+	const bool		   down = jk2::InKnockdown( *legs, gameLocal.time );
 	const bool acrobat =
 		!down && !spawnArgs.GetBool( "no_acrobatics" ) && ( rank == jk2::RANK_CREWMAN || rank > jk2::RANK_LT_JG );
 	if ( JediRandomInt( 6 ) != 0 ) {
@@ -3848,7 +3823,7 @@ bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
 	const bool		   saber = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type );
 	if ( player.health <= 0 || player.spawnArgs.GetInt( "force_grip_target" ) != 0 ||
 		 ( !idStr::Icmp( GetEntityDefName( ), "desann" ) && JediRandomInt( 3 ) != 0 ) ||
-		 !player.GetPhysics( )->HasGroundContacts( ) || InKnockdown( legs, now ) ||
+		 !player.GetPhysics( )->HasGroundContacts( ) || jk2::InKnockdown( legs, now ) ||
 		 jkxSaberMoveController::IsPaired( &player ) ||
 		 ( !saber && idStr::Icmp( player.spawnArgs.GetString( va( "def_weapon%d", player.GetCurrentWeapon( ) ) ),
 								  "weapon_fists" ) != 0 ) ) {
@@ -3943,7 +3918,7 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 	}
 	if ( !pull && rank > 2 && JediRandomInt( 3 ) == 0 && spawnArgs.GetInt( "force_push_level" ) < 3 ) {
 		const idAnimBlend &pose = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
-		if ( InKnockdown( pose, now ) || !ResistPoseUsesBothChannels( *this ) ) {
+		if ( jk2::InKnockdown( pose, now ) || !ResistPoseUsesBothChannels( *this ) ) {
 			return true;
 		}
 		const float yawDelta = viewAxis[ 0 ].ToYaw( ) - caster.viewAxis[ 0 ].ToYaw( );
@@ -3973,7 +3948,7 @@ bool jkxJedi::PlayThrowResistance( idActor &caster, bool pull, bool noPenalty ) 
 		  spawnArgs.GetInt( "force_pull_level" ) >= 3 );
 	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool		   both = !running && GetPhysics( )->HasGroundContacts( ) && !CrouchPose( legs.AnimFullName( ) ) &&
-							  !InKnockdown( legs, now ) && ResistPoseUsesBothChannels( *this );
+							  !jk2::InKnockdown( legs, now ) && ResistPoseUsesBothChannels( *this );
 	if ( noPenalty ) {
 		const int clip = GetAnim( ANIMCHANNEL_TORSO, "BOTH_RESISTPUSH" );
 		if ( !clip ) {
@@ -5030,7 +5005,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 		 ( goalEntity && goalEntity->IsType( idActor::Type ) && !goalEntity->GetPhysics( )->HasGroundContacts( ) ) ) {
 		return false;
 	}
-	if ( InKnockdown( legs, gameLocal.time ) || InChaseRoll( legs, gameLocal.time ) ) {
+	if ( jk2::InKnockdown( legs, gameLocal.time ) || InChaseRoll( legs, gameLocal.time ) ) {
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_CHASE_POSE t=%d actor=%s legs=%s remaining=%d\n", gameLocal.time, GetName( ),
 							  legs.AnimFullName( ), legs.GetEndTime( ) - gameLocal.time );

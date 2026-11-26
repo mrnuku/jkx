@@ -32,6 +32,7 @@ struct squad_t {
 	idStaticList<int, 31> members;
 };
 
+int CurrentSquadSize( const idEntity &actor );
 squad_t *CombatSquad( jkxStormtrooper &self );
 void SaveSquads( idSaveGame &save );
 void RestoreSquads( idRestoreGame &save );
