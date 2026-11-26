@@ -790,6 +790,11 @@ inline int JediLateralCommand( Random &random, int now, int request, int &left, 
 	return request;
 }
 
+// G_ReflectMissile tests defense before drawing for a preferred opponent.
+template<class Random> inline bool JediAimReflectedBolt( Random &random, int defense ) {
+	return defense > 2 || ( defense == 2 && random( 4 ) == 0 );
+}
+
 template<class Random> inline bool JediAttackStrafe( Random &random, jediAttack_t request, bool strafing ) {
 	return request == jediAttack_t::CUT && !strafing && random( 4 ) == 0;
 }
