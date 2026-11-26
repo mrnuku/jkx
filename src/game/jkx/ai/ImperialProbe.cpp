@@ -8,7 +8,7 @@
 // Source behavior attribution: Raven Software, Activision and OpenJK contributors.
 
 
-CLASS_DECLARATION( idAI, jkxImperialProbe )
+CLASS_DECLARATION( jkxNPC, jkxImperialProbe )
 END_CLASS
 
 void jkxImperialProbe::Spawn( ) {

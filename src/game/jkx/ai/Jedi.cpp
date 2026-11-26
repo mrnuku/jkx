@@ -21,7 +21,7 @@
 // scheduler adapts Outcast's distance and availability checks to SDK AI.
 
 
-CLASS_DECLARATION( idAI, jkxJedi )
+CLASS_DECLARATION( jkxNPC, jkxJedi )
 END_CLASS
 
 CLASS_STATES_DECLARATION( jkxJedi )
@@ -6314,4 +6314,8 @@ void jkxJedi::Think( ) {
 						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), gameLocal.time );
 		traceTakeoffTime = -1;
 	}
+}
+
+bool jkxJedi::GetWatchPoint( idVec3 &point ) {
+	return RearAttackWatchPoint( point ) || jkxNPC::GetWatchPoint( point );
 }

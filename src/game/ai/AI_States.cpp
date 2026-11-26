@@ -413,11 +413,6 @@ idAI::State_CombatRanged
 Move towards enemy until within firing range then continue to shoot at the enemy
 ================
 */
-static bool RangedChaseEnabled( const idDict &args ) {
-	return !args.GetBool( "no_enemy_chase" ) && gameLocal.world != NULL &&
-		   idStr::Cmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) == 0;
-}
-
 stateResult_t idAI::State_CombatRanged ( const stateParms_t& parms ) {
 	if ( ( spawnArgs.GetBool( "cover_nearest" ) || spawnArgs.FindKey( "script_enemy" ) != NULL ) &&
 		 UpdateCombatPoint( ) ) {
@@ -451,7 +446,7 @@ stateResult_t idAI::State_CombatRanged ( const stateParms_t& parms ) {
 			if ( !move.fl.noRangedInterrupt && !aifl.simpleThink && enemy.fl.visible &&
 				 gameLocal.time - enemy.lastVisibleChangeTime > 500 && enemy.range >= combat.attackRange[ 0 ] &&
 				 enemy.range <= combat.attackRange[ 1 ] &&
-				 ( !RangedChaseEnabled( spawnArgs ) || CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) &&
+				 ( !RangedChaseEnabled( ) || CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) &&
 				 ( DistanceTo( move.moveDest ) < DistanceTo( move.lastMoveOrigin ) ) &&
 				 ( !tether || tether->ValidateDestination( this, physicsObj.GetOrigin( ) ) ) &&
 				 aiManager.ValidateDestination( this, physicsObj.GetOrigin( ) ) ) {
@@ -2142,13 +2137,13 @@ bool idAI::UpdateTactical_r ( void ) {
 				break;				
 				
 			case AITACTICAL_RANGED:
-				if ( enemy.ent && enemy.fl.sighted && !enemy.fl.visible && !tether && RangedChaseEnabled( spawnArgs ) &&
+				if ( enemy.ent && enemy.fl.sighted && !enemy.fl.visible && !tether && RangedChaseEnabled( ) &&
 					 !ReachedPos( enemy.lastKnownPosition, MOVE_TO_POSITION, 24.0f ) &&
 					 MoveTo( enemy.lastKnownPosition, 24.0f ) ) {
 					// Follow the last observed position when the enemy breaks line of sight.
 					break;
 				}
-				if ( enemy.ent && enemy.fl.visible && !tether && RangedChaseEnabled( spawnArgs ) &&
+				if ( enemy.ent && enemy.fl.visible && !tether && RangedChaseEnabled( ) &&
 					 ( enemy.range > combat.attackRange[ 1 ] ||
 					   ( enemy.fl.inFov && !CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) ) ) {
 					// Raven advances on a visible enemy while a shot is unavailable. Keep
@@ -2275,7 +2270,7 @@ int idAI::FilterTactical ( int availableTactical ) {
 	if ( spawnArgs.GetBool( "no_enemy_chase" ) ) {
 		availableTactical &=
 			~( AITACTICAL_MELEE_BIT | AITACTICAL_RANGED_BITS | AITACTICAL_COVER_BITS | AITACTICAL_HIDE_BIT );
-	} else if ( RangedChaseEnabled( spawnArgs ) && !aifl.scripted && !actionRangedAttack.fl.disabled &&
+	} else if ( RangedChaseEnabled( ) && !aifl.scripted && !actionRangedAttack.fl.disabled &&
 				!spawnArgs.GetBool( "weapon_none" ) ) {
 		// Raven stormtroopers pursue by default. An explicit script can also
 		// grant another ranged actor permission to leave its firing position.
@@ -2492,7 +2487,7 @@ aiCTResult_t idAI::CheckTactical ( aiTactical_t tactical ) {
 				if ( enemy.range > combat.attackRange[1] || enemy.range < combat.attackRange[0] ) {
 					return AICTRESULT_OK;
 				}
-				if ( enemy.fl.inFov && RangedChaseEnabled( spawnArgs ) &&
+				if ( enemy.fl.inFov && RangedChaseEnabled( ) &&
 					 !CanHitEnemyFromAnim( animator.GetAnim( "ranged_attack" ) ) ) {
 					return AICTRESULT_OK;
 				}

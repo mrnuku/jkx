@@ -8,6 +8,10 @@ development work. Historical CI/publication success
 does not restore the withdrawn release. See
 [player release status](../user/release-status.md).
 
+## JKX development saves
+
+Start a new JKX mission after updating to the shared NPC class. Earlier development saves store Jan and the guards under their previous actor class.
+
 ## JKX saber duels
 
 Enemy Jedi now use Outcast’s distinct saber ignition and shutdown sounds. Allied Jedi retain the familiar player saber sounds.

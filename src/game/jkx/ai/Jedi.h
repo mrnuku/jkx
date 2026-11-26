@@ -4,12 +4,15 @@
 #include "../weapon/SaberMoveController.h"
 #pragma once
 
-class jkxJedi : public idAI {
+#include "NPC.h"
+
+class jkxJedi : public jkxNPC {
 public:
 	CLASS_PROTOTYPE( jkxJedi );
 	CLASS_STATES_PROTOTYPE( jkxJedi );
 
 	~jkxJedi( ) override;
+	bool GetWatchPoint( idVec3 &point ) override;
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );

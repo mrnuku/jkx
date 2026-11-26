@@ -5,7 +5,7 @@
 // Copyright (C) 2026 DarkMatter Productions
 
 
-CLASS_DECLARATION( idAI, jkxSentry )
+CLASS_DECLARATION( jkxNPC, jkxSentry )
 END_CLASS
 
 void jkxSentry::ResolveMuzzles( ) {

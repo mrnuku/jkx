@@ -8,7 +8,7 @@
 static const int GONK_BATTERY_CAPACITY = 2500;
 
 
-CLASS_DECLARATION( idAI, jkxGonk )
+CLASS_DECLARATION( jkxNPC, jkxGonk )
 EVENT( EV_Activate, jkxGonk::Event_Charge )
 END_CLASS
 
