@@ -6019,19 +6019,28 @@ void jkxJedi::Think( ) {
 	}
 	jk2::jediAttack_t request  = jk2::jediAttack_t::HOLD;
 	const bool		  thinking = active && !aifl.scripted;
-	const bool		  decide   = thinking && ( gameLocal.time >= spawnArgs.GetInt( "nextDuelThink" ) ||
-											   gameLocal.GetSpawnId( enemy ) != spawnArgs.GetInt( "duelThinkEnemy" ) );
-	const bool		  retrieving = decide && enemy->health > 0 && RequestsHiltPickup( );
+	const bool		  decide	 = thinking && gameLocal.time >= spawnArgs.GetInt( "nextDuelThink" );
+	const bool		  hurt		 = thinking && !leader && gameLocal.time < GetPainDebounceTime( );
+	const bool		  retrieving = decide && !hurt && enemy->health > 0 && RequestsHiltPickup( );
+	const bool		  ordinary	 = decide && !hurt && !retrieving;
 	if ( decide ) {
 		const int  interval	 = BehaviorInterval( );
 		const int  previous	 = spawnArgs.GetInt( "nextDuelThink" );
-		const bool sameEnemy = spawnArgs.GetInt( "duelThinkEnemy" ) == gameLocal.GetSpawnId( enemy );
-		const int  deadline	 = sameEnemy && gameLocal.time - previous < interval ? previous : gameLocal.time;
+
+		const int deadline = previous > 0 && gameLocal.time - previous < interval ? previous : gameLocal.time;
 		spawnArgs.SetInt( "nextDuelThink", deadline + interval );
-		spawnArgs.SetInt( "duelThinkEnemy", gameLocal.GetSpawnId( enemy ) );
 		jumpCommand_t command = { vec3_zero, 0, 0, 0 };
 		combatJump			  = &command;
-		if ( retrieving ) {
+		if ( hurt ) {
+			const bool face = JediRandomInt( 2 ) != 0;
+			if ( face ) {
+				FaceDuelOpponent( *enemy );
+			}
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JEDI_PAIN_DECISION t=%d actor=%s until=%d face=%d\n", gameLocal.time, GetName( ),
+								  GetPainDebounceTime( ), int( face ) );
+			}
+		} else if ( retrieving ) {
 			// Jedi_Attack and FollowLeader give the settled hilt priority over ordinary combat.
 			const idVec3 position = spawnArgs.GetVector( "npc_saber_position" );
 			const bool	 routed	  = MoveTo( position );
@@ -6065,7 +6074,7 @@ void jkxJedi::Think( ) {
 			request = jk2::jediAttack_t::HOLD;
 		}
 		// Jedi_Attack clears forwardmove, rightmove, positive upmove and forceJumpCharge after Jedi_Combat.
-		if ( !retrieving && !aifl.scripted && spawnArgs.GetBool( "no_enemy_chase" ) ) {
+		if ( ordinary && !aifl.scripted && spawnArgs.GetBool( "no_enemy_chase" ) ) {
 			const bool duelStep = move.moveCommand == MOVE_TO_POSITION &&
 								  spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( enemy );
 			if ( duelStep || move.moveCommand == MOVE_TO_ENEMY ) {
@@ -6091,14 +6100,12 @@ void jkxJedi::Think( ) {
 		}
 	} else if ( thinking ) {
 		ReadIncomingSwing( false );
-		if ( !heldSaberInWater && !spawnArgs.GetBool( "no_ranged_fire" ) &&
+		if ( !hurt && !heldSaberInWater && !spawnArgs.GetBool( "no_ranged_fire" ) &&
 			 gameLocal.time < spawnArgs.GetInt( "duelAttackUntil" ) ) {
 			request = jk2::jediAttack_t::CUT;
 		}
-	} else {
-		spawnArgs.SetInt( "duelThinkEnemy", 0 );
 	}
-	if ( decide && !retrieving ) {
+	if ( ordinary ) {
 		UpdateSaberStyle( request != jk2::jediAttack_t::HOLD );
 	}
 	UpdatePhase( request );
@@ -6118,7 +6125,7 @@ void jkxJedi::Think( ) {
 			}
 		}
 	}
-	if ( decide && !retrieving && !aifl.scripted && enemy->IsType( idActor::Type ) ) {
+	if ( ordinary && !aifl.scripted && enemy->IsType( idActor::Type ) ) {
 		const bool playerFast =
 			enemy->IsType( idPlayer::Type ) && enemy->spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
 		const bool	fast = spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
