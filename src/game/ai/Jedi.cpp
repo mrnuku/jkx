@@ -2148,8 +2148,9 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 
 void jkxJedi::AdjustSaberStyle( int requested ) {
 	const int authored = spawnArgs.GetInt( "saber_style", "0" );
-	const int offense  = idMath::ClampInt( 1, 3, spawnArgs.GetInt( "saber_offense", "3" ) );
-	const int level	   = authored > 0 ? idMath::ClampInt( 1, 5, authored ) : idMath::ClampInt( 1, offense, requested );
+	const int offense  = spawnArgs.GetInt( "saber_offense", "3" );
+	const int level	   = authored > 0 ? idMath::ClampInt( 1, 5, authored )
+									  : jk2::JediSaberStyle( team == TEAM_STROGG, Rank( ), requested, offense );
 	spawnArgs.SetInt( "saberAnimLevel", level );
 	if ( !saberMoves.Committed( ) ) {
 		attackStyle = level;
@@ -2233,7 +2234,9 @@ void jkxJedi::ConsumeSaberEvents( ) {
 void jkxJedi::UpdateSaberStyle( bool attacking ) {
 	if ( attacking || CombatPhase( ) != READY || saberMoves.Committed( ) ) {
 		spawnArgs.SetInt( "saberLevelDebounce", gameLocal.time + 1000 + JediRandomInt( 4001 ) );
-	} else if ( gameLocal.time >= spawnArgs.GetInt( "saberLevelDebounce" ) && JediRandomInt( 11 ) == 0 ) {
+	} else if ( ( !spawnArgs.FindKey( "saberLevelDebounce" ) ||
+				  gameLocal.time > spawnArgs.GetInt( "saberLevelDebounce" ) ) &&
+				JediRandomInt( 11 ) == 0 ) {
 		AdjustSaberStyle( 1 + JediRandomInt( 3 ) );
 		spawnArgs.SetInt( "saberLevelDebounce", gameLocal.time + 3000 + JediRandomInt( 7001 ) );
 	}

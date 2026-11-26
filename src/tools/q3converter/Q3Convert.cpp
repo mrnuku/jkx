@@ -18842,15 +18842,13 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 		}
 		definition += va( "anim %s models/jk2/%s.md5anim\n", gait.alias, clipStem.c_str( ) );
 	}
-	definition +=
-		va( "}\nentityDef %s\n{\n\"inherit\" \"humanoid_death\"\n"
-			"\"spawnclass\" \"jkxJedi\"\n\"model\" \"%s_model\"\n"
-			"\"health\" \"%d\"\n\"team\" \"%d\"\n\"turn_rate\" \"%d\"\n"
-			"\"saber_style\" \"%d\"\n\"saber_butterfly\" \"%d\"\n"
-			"\"saber_tint\" \"%s\"\n\"def_saber_damage\" \"damage_%s_saber\"\n",
-			stem.c_str( ), stem.c_str( ), npc.GetInt( "health" ), luke ? 0 : 1, npc.GetInt( "yawSpeed" ),
-			luke || boss || shadowtrooper ? 0 : ( tavion ? 5 : ( desann ? 4 : ( acrobat || forceUser ? 2 : 1 ) ) ),
-			tavion ? 1 : 0, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
+	definition += va( "}\nentityDef %s\n{\n\"inherit\" \"humanoid_death\"\n"
+					  "\"spawnclass\" \"jkxJedi\"\n\"model\" \"%s_model\"\n"
+					  "\"health\" \"%d\"\n\"team\" \"%d\"\n\"turn_rate\" \"%d\"\n"
+					  "\"saber_style\" \"%d\"\n\"saber_butterfly\" \"%d\"\n"
+					  "\"saber_tint\" \"%s\"\n\"def_saber_damage\" \"damage_%s_saber\"\n",
+					  stem.c_str( ), stem.c_str( ), npc.GetInt( "health" ), luke ? 0 : 1, npc.GetInt( "yawSpeed" ),
+					  tavion ? 5 : ( desann ? 4 : 0 ), tavion ? 1 : 0, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
 	definition += va( "\"npc_rank\" \"%s\"\n", rank );
 	// NPC_ParseParms initializes evasion to three and ignores out-of-range entries.
 	const int evasion = npc.GetInt( "evasion", "3" );

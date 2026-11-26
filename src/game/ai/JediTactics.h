@@ -5,6 +5,22 @@
 
 namespace jk2 {
 
+// Jedi_AdjustSaberAnimLevel tests the current enemy team and rank before the offense cap.
+inline int JediSaberStyle( bool enemyTeam, jediRank_t rank, int requested, int offense ) {
+	if ( enemyTeam ) {
+		if ( rank == RANK_CIVILIAN || rank == RANK_LT_JG ) {
+			return 1;
+		}
+		if ( rank == RANK_CREWMAN || rank == RANK_ENSIGN ) {
+			return 2;
+		}
+	}
+	if ( requested > offense ) {
+		return offense;
+	}
+	return requested < 1 ? 1 : requested;
+}
+
 enum class lockInput_t {
 	WAIT,
 	ATTACK,
