@@ -3262,10 +3262,7 @@ bool jkxJedi::EvadeApproach( idActor &opponent, bool attacking ) {
 		return true;
 	}
 	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	const char		  *pose = legs->AnimFullName( );
-	const bool down = idStr::Icmpn( pose, "BOTH_KNOCKDOWN", 14 ) == 0 ||
-					  ( !legs->IsDone( gameLocal.time ) && ( idStr::Icmpn( pose, "BOTH_GETUP", 10 ) == 0 ||
-															 idStr::Icmpn( pose, "BOTH_FORCE_GETUP", 16 ) == 0 ) );
+	const bool		   down = InKnockdown( *legs, gameLocal.time );
 	const bool acrobat =
 		!down && !spawnArgs.GetBool( "no_acrobatics" ) && ( rank == jk2::RANK_CREWMAN || rank > jk2::RANK_LT_JG );
 	if ( JediRandomInt( 6 ) != 0 ) {
