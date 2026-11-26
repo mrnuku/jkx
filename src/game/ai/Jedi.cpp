@@ -117,7 +117,7 @@ stateResult_t jkxJedi::State_Legs_JediJump( const stateParms_t &parms ) {
 		// PM_JumpForDir plays the ordinary takeoff without HOLD. PM_Footsteps
 		// can therefore put its legs into a crouch while the torso keeps swinging.
 		if ( !physicsObj.OnGround( ) && move.fl.crouching && !spawnArgs.GetBool( "chargedTakeoff" ) &&
-			 spawnArgs.GetInt( "saberDuckUntil" ) > gameLocal.time &&
+			 jk2::JediDuckTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time ) &&
 			 !idStr::Icmpn( legs->AnimFullName( ), "BOTH_JUMP", 9 ) ) {
 			const int anim = GetAnim( ANIMCHANNEL_LEGS, "BOTH_CROUCH1" );
 			if ( anim ) {
@@ -132,7 +132,8 @@ stateResult_t jkxJedi::State_Legs_JediJump( const stateParms_t &parms ) {
 		}
 		return SRESULT_WAIT;
 	}
-	if ( physicsObj.OnGround( ) && move.fl.crouching && spawnArgs.GetInt( "saberDuckUntil" ) > gameLocal.time ) {
+	if ( physicsObj.OnGround( ) && move.fl.crouching &&
+		 jk2::JediDuckTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time ) ) {
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_LAND_DUCK t=%d actor=%s from=%s until=%d\n", gameLocal.time, GetName( ),
 							  legs->AnimFullName( ), spawnArgs.GetInt( "saberDuckUntil" ) );
@@ -2335,6 +2336,18 @@ static bool SpecialOnlySaberPose( const char *name ) {
 		   !idStr::Icmp( name, "BOTH_FORCELEAP2_T__B_" );
 }
 
+// PM_SaberInSpecialAttack uses the playing torso, including four aerial attacks
+// that have no separate LS move identity in Outcast.
+static bool SpecialAttackPose( const char *name ) {
+	for ( int i = jkx::LS_A_BACKSTAB; i <= jkx::LS_A_FLIP_SLASH; ++i ) {
+		if ( !idStr::Icmp( name, jkx::saberMoveData[ i ].anim ) ) {
+			return true;
+		}
+	}
+	return !idStr::Icmp( name, "BOTH_BUTTERFLY_LEFT" ) || !idStr::Icmp( name, "BOTH_BUTTERFLY_RIGHT" ) ||
+		   !idStr::Icmp( name, "BOTH_FJSS_TR_BL" ) || !idStr::Icmp( name, "BOTH_FJSS_TL_BR" );
+}
+
 // Jedi_SaberBlock tests the predicted blade first, before Jedi_EvasionSaber
 // considers a lateral step, a Force push or an evasive jump.
 bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const idVec3 &tip, const idVec3 &baseDelta,
@@ -2391,9 +2404,9 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const bool		   attacking = moveName >= jkx::LS_A_TL2BR && moveName <= jkx::LS_A_FLIP_SLASH;
 	const bool		   starting	 = moveName >= jkx::LS_S_TL2BR && moveName <= jkx::LS_S_T2B;
 	const bool legsOccupied		 = InChaseRoll( *legPose, gameLocal.time ) || InKnockdown( *legPose, gameLocal.time );
-	const bool canDodge	 = grounded && !move.fl.crouching && spawnArgs.GetInt( "saberDuckUntil" ) <= gameLocal.time &&
-						   !attacking && !starting && !SpinningSaberPose( torsoClip ) &&
-						   !SpecialOnlySaberPose( torsoClip );
+	const bool		   duckActive = jk2::JediDuckTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time );
+	const bool		   canDodge	  = grounded && !move.fl.crouching && !duckActive && !attacking && !starting &&
+									!SpinningSaberPose( torsoClip ) && !SpecialOnlySaberPose( torsoClip );
 	const bool strongCut = attackStyle == 3 && attacking;
 	const bool		   busy =
 		jk2::JediSaberBusy( HasQuickReactions( ), torso.GetEndTime( ) - gameLocal.time, strongCut, special, broken );
@@ -2418,9 +2431,9 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const int  duckDuration =
 		duckOnly ? 500 + JediRandomInt( 1001 ) : jk2::JediDuckDuration( JediRandomInt, height, guard, dodge, grounded );
 	// PM_AdjustAngleForWallRun clears a duck command while keeping wall contact.
-	if ( duckDuration > 0 && wallTime > 500 ) {
+	if ( duckDuration > 0 && !duckActive && wallTime > 500 ) {
 		spawnArgs.SetInt( "saberDuckUntil", gameLocal.time + duckDuration );
-	} else if ( duckDuration > 0 && !move.fl.crouching && !aifl.scripted ) {
+	} else if ( duckDuration > 0 && !duckActive && !aifl.scripted ) {
 		SetCombatPointCrouch( true );
 		spawnArgs.SetInt( "saberDuckUntil", gameLocal.time + duckDuration );
 		if ( !spin && ( !dodge || guard == jk2::guardSide_t::TOP ) ) {
@@ -2466,14 +2479,8 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 	const int  jumpCharge = tryLowJump ? jk2::JediLowJump( JediRandomInt, Rank( ), move.fl.moving ) : 0;
 
 	// This response is to a held blade. The retail butterfly keeps horizontal velocity.
-	const idAnimBlend *legs	   = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	const char		  *pose	   = legs->AnimFullName( );
-	const bool		   fallen  = idStr::Icmpn( pose, "BOTH_KNOCKDOWN", 14 ) == 0 ||
-								 idStr::Icmpn( pose, "BOTH_GETUP", 10 ) == 0 ||
-								 idStr::Icmpn( pose, "BOTH_FORCE_GETUP", 16 ) == 0;
-	const bool		   rolling = !legs->IsDone( gameLocal.time ) && idStr::Icmpn( pose, "BOTH_ROLL_", 10 ) == 0;
-	const bool		   occupied =
-		fallen || rolling || phase == STRIKE || phase == WINDUP || phase == FLIP_ATTACK || phase == BUTTERFLY;
+	const bool	aerialOccupied = legsOccupied || SpecialAttackPose( torsoClip );
+	const bool	occupied	   = aerialOccupied || attacking || starting;
 	const char *butterfly =
 		jk2::JediButterfly( JediRandomInt, spawnArgs.GetBool( "saber_butterfly" ), jumpCharge, occupied );
 	const bool startedButterfly = butterfly && StartPhase( BUTTERFLY, butterfly );
@@ -2485,7 +2492,7 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 		jkx::PlayForceCue( *this, "snd_jump" );
 	}
 	const bool	left		 = side >= 0.0f;
-	const bool	flipOccupied = startedButterfly || fallen || rolling || phase == FLIP_ATTACK || phase == BUTTERFLY;
+	const bool	flipOccupied = startedButterfly || aerialOccupied;
 	const char *lateralClip =
 		tryLowJump ? jk2::JediLateralFlip( JediRandomInt, idStr::Icmp( GetEntityDefName( ), "desann" ) == 0, Rank( ),
 										   flipOccupied, left )
@@ -2506,7 +2513,7 @@ bool jkxJedi::BlockIncomingSwing( idEntity &attacker, const idVec3 &base, const 
 		const bool	wall = clearance.fraction < 1.0f;
 		if ( !wall ) {
 			flip	 = lateralClip;
-			legsOnly = phase == WINDUP || phase == STRIKE;
+			legsOnly = attacking || starting;
 			launch	 = lateral * 200.0f + idVec3( 0, 0, 200 );
 		} else {
 			const idEntity *hit		 = gameLocal.GetTraceEntity( clearance );
@@ -4746,8 +4753,8 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 
 void jkxJedi::ApplyChaseCommand( ) {
 	spawnArgs.SetInt( "duel_forwardmove", 127 );
-	if ( spawnArgs.GetInt( "saberDuckUntil" ) > gameLocal.time ) {
-		spawnArgs.SetInt( "saberDuckUntil", gameLocal.time );
+	if ( jk2::JediDuckTimerActive( spawnArgs.GetInt( "saberDuckUntil" ), gameLocal.time ) ) {
+		spawnArgs.SetInt( "saberDuckUntil", -1 );
 	}
 }
 
@@ -5683,7 +5690,7 @@ void jkxJedi::Think( ) {
 		}
 	}
 	const int duckUntil = spawnArgs.GetInt( "saberDuckUntil" );
-	if ( duckUntil != 0 && gameLocal.time >= duckUntil ) {
+	if ( duckUntil != 0 && !jk2::JediDuckTimerActive( duckUntil, gameLocal.time ) ) {
 		spawnArgs.Delete( "saberDuckUntil" );
 		if ( !spawnArgs.GetBool( "cp_crouched" ) ) {
 			SetCombatPointCrouch( false );

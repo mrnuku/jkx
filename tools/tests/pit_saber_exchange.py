@@ -1457,7 +1457,8 @@ def main():
     parser.add_argument("--parry-fall", action="store_true", help="observe strong-style guard knockdown and recovery")
     parser.add_argument("--held-disarm", nargs="?", const="knockaway", choices=("knockaway", "broken-guard"),
                         help="give Luke and Reborn extra health and observe a specific disarm and recovery")
-    parser.add_argument("--rolling-defender", action="store_true", help="check full-body dodge exclusion during a leg roll")
+    parser.add_argument("--defender-leg-pose", choices=("BOTH_ROLL_F", "BOTH_KNOCKDOWN1", "BOTH_GETUP1"),
+                        help="test full-body dodge exclusion during an independently bound leg pose")
     parser.add_argument("--busy-guard", action="store_true", help="pose a long Reborn torso clip while Luke attacks and verify the busy defense")
     parser.add_argument("--weak-guard", action="store_true", help="observe a medium cut breaking Reborn's low defense")
     parser.add_argument("--single-frame-recoil", action="store_true", help="measure a fast-style one-frame deflection from actual blade contact")
@@ -1554,8 +1555,8 @@ def main():
         parser.error("--parry-fall requires --native-only --battle and --opponent reborn")
     if args.held_disarm and not (args.native_only and args.battle and args.opponent == "reborn"):
         parser.error("--held-disarm requires a native Reborn battle")
-    if args.rolling_defender and (args.busy_guard or not (args.native_only and args.battle and args.opponent == "reborn")):
-        parser.error("--rolling-defender requires a native Reborn battle with independent leg control")
+    if args.defender_leg_pose and (args.busy_guard or not (args.native_only and args.battle and args.opponent == "reborn")):
+        parser.error("--defender-leg-pose requires a native Reborn battle with independent leg control")
     if args.busy_guard and not (args.native_only and args.battle and args.opponent == "reborn" and args.skill in (0, 2)):
         parser.error("--busy-guard requires a native easy or hard Reborn battle")
     if args.weak_guard and not (args.native_only and args.battle and args.opponent == "reborn" and not args.held_disarm):
@@ -1681,8 +1682,8 @@ def main():
             stem += "_guard"
     if args.injured_chase:
         stem += "_injured"
-    if args.rolling_defender:
-        stem += "_rolling_defender"
+    if args.defender_leg_pose:
+        stem += "_" + args.defender_leg_pose.lower()
     if args.busy_guard:
         stem += f"_busy_guard_skill{args.skill}"
     if args.weak_guard:
@@ -1800,8 +1801,8 @@ def main():
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
             native.extend(['script "$tavion.remove()"', "wait 2",
                            f'spawn {args.opponent} name {args.opponent} origin "860 -1092 -8" angle 180'])
-            if args.busy_guard or args.rolling_defender:
-                if args.rolling_defender:
+            if args.busy_guard or args.defender_leg_pose:
+                if args.defender_leg_pose:
                     native[-1] += " npc_rank ltjg"
                 native[-1] += " no_ranged_fire 1 ignore_pain 1 saber_defense 3"
                 native.append("testMission call poseBusyGuard")
@@ -1954,17 +1955,19 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
-    if args.busy_guard or args.rolling_defender:
-        channel = 2 if args.rolling_defender else 1
+    if args.busy_guard or args.defender_leg_pose:
+        channel = 2 if args.defender_leg_pose else 1
+        # Allow the 1.5-second get-up to finish so the actors can re-engage.
+        interval = 2.0 if args.defender_leg_pose == "BOTH_GETUP1" else 0.25
         functions.append("""
 void poseBusyGuard() {
     $reborn.setHealth(1000);
     while ($reborn.getHealth() > 0 && $luke.getHealth() > 0) {
-        $reborn.playAnim(%d, "BOTH_ROLL_F");
-        sys.wait(0.25);
+        $reborn.playAnim(%d, "%s");
+        sys.wait(%s);
     }
 }
-""" % channel)
+""" % (channel, args.defender_leg_pose or "BOTH_ROLL_F", interval))
     if args.turn_grip:
         functions.append("""
 void turnGripCaster() {
@@ -2190,8 +2193,8 @@ void presentAlternateTarget() {
         observation = (re.compile(r"^JEDI_BUSY_GUARD .*actor=reborn clip=BOTH_ROLL_F .*moveEnd=0\b"),
                        re.compile(r"^DUEL_DUCK .*actor=reborn "),
                        re.compile(r"^SABER_POSE .*actor=reborn .*torso=BOTH_ROLL_F .*legs=BOTH_CROUCH"))
-    if args.rolling_defender:
-        observation = re.compile(r"^JEDI_DODGE_LEGS .*actor=reborn clip=BOTH_ROLL_F ")
+    if args.defender_leg_pose:
+        observation = re.compile(rf"^JEDI_DODGE_LEGS .*actor=reborn clip={args.defender_leg_pose} ")
     if args.duck_landing:
         observation = re.compile(r"^DUEL_LAND_DUCK .*actor=reborn ")
     if args.weak_guard:
@@ -2262,13 +2265,13 @@ void presentAlternateTarget() {
     if args.reload_throw:
         check_flight_reload(engine_log.read_text(encoding="utf-8", errors="replace"))
         return
-    if args.rolling_defender:
+    if args.defender_leg_pose:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
-        gates = re.findall(r"^JEDI_DODGE_LEGS t=(\d+) actor=reborn clip=BOTH_ROLL_F end=(\d+)", trace, re.M)
+        gates = re.findall(rf"^JEDI_DODGE_LEGS t=(\d+) actor=reborn clip={args.defender_leg_pose} end=(\d+)", trace, re.M)
         if not any(int(end) > int(tick) and re.search(
                 rf"^SABER_POSE t={tick} actor=reborn .*?torso=(?!BOTH_DODGE_)\w+ ", trace, re.M) for tick, end in gates):
-            raise RuntimeError("No eligible body dodge rejected during a timed leg roll with a sampled torso")
-        print("Reborn leg-roll dodge exclusions (decision, roll end):", gates[:4])
+            raise RuntimeError("No eligible body dodge rejected during the specified leg pose with a sampled torso")
+        print(f"Reborn {args.defender_leg_pose} dodge exclusions (decision, clip end):", gates[:4])
     if args.busy_guard and args.skill == 2:
         trace = engine_log.read_text(encoding="utf-8", errors="replace")
         if re.search(r"^JEDI_BUSY_GUARD .*actor=reborn ", trace, re.M):

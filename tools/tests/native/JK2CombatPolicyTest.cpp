@@ -708,7 +708,9 @@ static bool CheckLowEvasion( ) {
 static bool CheckDuckDecisions( ) {
 	using jk2::guardSide_t;
 	IdleDraws draws = { { 6, 0, 1000 }, { 7, 5, 1001 }, 0, true };
-	if ( jk2::JediDuckDuration( draws, 10, guardSide_t::UPPER_RIGHT, true, true ) != 0 ||
+	if ( jk2::JediDuckTimerActive( 0, 0 ) || !jk2::JediDuckTimerActive( 500, 499 ) ||
+		 !jk2::JediDuckTimerActive( 500, 500 ) || jk2::JediDuckTimerActive( 500, 501 ) ||
+		 jk2::JediDuckDuration( draws, 10, guardSide_t::UPPER_RIGHT, true, true ) != 0 ||
 		 jk2::JediDuckDuration( draws, -22, guardSide_t::LOWER_LEFT, false, true ) != 0 ||
 		 jk2::JediDuckDuration( draws, -10, guardSide_t::TOP, false, false ) != 0 ||
 		 jk2::JediDuckDuration( draws, -5, guardSide_t::UPPER_RIGHT, false, true ) != 0 ||
