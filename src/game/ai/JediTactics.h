@@ -744,8 +744,8 @@ inline bool JediJumpFloorProbe( float startHeight, float endHeight, float &botto
 	return true;
 }
 
-inline bool JediWallFlipWindow( int elapsed, int remaining ) {
-	return elapsed > 400 && remaining > 400;
+inline bool JediWallJumpEligible( jediRank_t rank, int levitation, int elapsed, int remaining ) {
+	return ( rank == RANK_CREWMAN || rank > RANK_LT_JG ) && levitation > 0 && elapsed > 400 && remaining > 400;
 }
 
 enum class jediWallMove_t {

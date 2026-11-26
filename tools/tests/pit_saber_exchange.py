@@ -612,7 +612,14 @@ def report_jedi_decisions(trace, opponent="tavion"):
     for run in re.finditer(r"^DUEL_WALL_RUN t=(\d+) actor=(\w+) clip=(\w+) legsOnly=([01]) .*?velocity=(.*)$", trace, re.M):
         stamp, actor, clip, legs_only, velocity = run.groups()
         pose = re.search(rf"^SABER_POSE t={stamp} actor={actor} .*?torso=(\w+) .*?legs=(\w+)", trace[run.end():], re.M)
-        if abs(float(velocity.split()[2]) - 590 / 2.25) > 0.02 or not pose or pose[2] != clip or (legs_only == "0" and pose[1] != clip):
+        expected_torso = clip
+        if pose and legs_only == "0":
+            before_pose = trace[run.end():run.end() + pose.start()]
+            later_cuts = re.findall(rf"^SABER_BIND actor={actor} move=\d+ clip=(BOTH_[AST][1-5]_\w+) both=0 .*? "
+                                    rf"start={stamp} end=\d+ event=advance$", before_pose, re.M)
+            if later_cuts:
+                expected_torso = later_cuts[-1]
+        if abs(float(velocity.split()[2]) - 590 / 2.25) > 0.02 or not pose or pose[2] != clip or (legs_only == "0" and pose[1] != expected_torso):
             raise RuntimeError(f"Incorrect wall-run launch or playback: {run[0]}")
         print(f"Wall run: {actor} {clip} at {stamp} ms")
     for step in re.finditer(r"^DUEL_WALL_STEP t=(\d+) actor=(\w+) side=(-?1) tangent=(\d+) velocity=([\d. -]+)", trace, re.M):
@@ -670,6 +677,34 @@ def report_jedi_decisions(trace, opponent="tavion"):
                 print(f"{actor} at timeout: health {health}, origin {origin}, movement goal {goals[-1]}")
         if len(heights) == 2:
             print(f"Elevation difference at timeout: {abs(heights['luke'] - heights[opponent]):.2f} units")
+
+
+def check_wall_chase(trace, mode):
+    before, marker, after = trace.partition("\nWALL_CHASE_TARGET ")
+    runs = re.findall(r"^DUEL_WALL_RUN t=(\d+) actor=luke clip=(BOTH_WALL_RUN_(?:LEFT|RIGHT)) ", before, re.M)
+    chase = re.search(r"^DUEL_SHORT_CHASE t=(\d+) actor=luke launched=([01]) ", after, re.M)
+    if not marker or not runs or not chase:
+        raise RuntimeError("Missing wall run, changed target or subsequent chase decision")
+    began, clip = runs[-1]
+    tick = int(chase[1])
+    elapsed = tick - int(began)
+    release = re.search(rf"^DUEL_WALL_RELEASE t={tick} actor=luke clip={clip}_FLIP velocity=(.*)$", after, re.M)
+    if mode == "boundary":
+        if elapsed != 400 or chase[2] != "0" or release:
+            raise RuntimeError(f"Expected rejected push-off at 400 ms, elapsed={elapsed} launch={chase[2]}")
+        return
+    if elapsed <= 400 or chase[2] != "1" or not release:
+        raise RuntimeError(f"Missing eligible push-off, elapsed={elapsed} launch={chase[2]}")
+    pose = r"^SABER_POSE t=(\d+) actor=luke move=\d+ torso=(\w+) frame=\d+ start=(\d+) end=(\d+) legs=(\w+)"
+    samples = {int(t): (torso, start, end, legs) for t, torso, start, end, legs in re.findall(pose, after, re.M)}
+    previous = samples[tick - 16]
+    if previous[3] != clip or int(previous[2]) <= tick or samples[tick] != (*previous[:3], clip + "_FLIP"):
+        raise RuntimeError("Wall push-off failed to preserve the occupied torso while flipping the legs")
+    vertical = re.search(rf"^DUEL_SLOW_FALL t={tick} actor=luke .*? vz=([-\d.]+) ground=0 ", after, re.M)
+    vx, vy, vz = map(float, release[1].split())
+    if not vertical or abs(vz - float(vertical[1])) > 0.02 or abs(vx - 87.5) > 0.2 or abs(vy + 150) > 0.2:
+        raise RuntimeError(f"Wrong wall push-off velocity in the aligned lane: {release[1]}")
+    print(f"Luke released the wall after {elapsed} ms with {previous[0]} still on the torso")
 
 
 def check_lunge_travel(trace):
@@ -1040,6 +1075,12 @@ def report_held_fire(native_trace):
 def report_attack_playback(trace):
     contact_binds = {(actor, tick, move): clip for actor, move, clip, tick in re.findall(
         r"^SABER_BIND actor=(\S+) move=(\d+) clip=(\S+) .*?start=(\d+) end=\d+ event=blade_contact$", trace, re.M)}
+    deflections = {}
+    for tick, actor, recoil in re.findall(r"^DUEL_DEFLECTION t=(\d+) actor=(\w+) cut=\d+ recoil=(\d+) bound=1$", trace, re.M):
+        if (actor, tick, recoil) in contact_binds:
+            deflections.setdefault(tick, set()).add(actor)
+    contact_guards = {(actor, tick, clip) for (actor, tick, _), clip in contact_binds.items()
+                      if clip.startswith("BOTH_P1_") and deflections.get(tick, set()) - {actor}}
     knockaways = re.findall(r"^DUEL_KNOCKAWAY t=(\d+) defender=(\S+) move=(\d+) attacker=(\S+) "
                             r"cut=\d+ recoil=(\d+) bound=([01])$", trace, re.M)
     for tick, defender, move, attacker, recoil, bound in knockaways:
@@ -1381,6 +1422,12 @@ def report_attack_playback(trace):
             old_clip, end_time, contacted = pending_attack.pop(actor)
             if int(start) >= end_time:
                 completed_cuts += 1
+            elif ((actor, start, clip) in contact_guards and actor in legs_only_pain
+                  and legs_only_pain[actor][2].split(":")[0] == old_clip
+                  and legs_only_pain[actor][1] <= int(start) < legs_only_pain[actor][3]
+                  and last_pose.get(actor) == (int(start), old_clip)):
+                interrupted_cuts += 1
+                print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, event blade contact after leg pain")
             elif clip == "BOTH_RESISTPUSH" and (actor, start) in resisted_throws:
                 interrupted_cuts += 1
                 print(f"{actor} {old_clip} -> {clip}: expected end {end_time}, replaced {start}, "
@@ -1551,6 +1598,8 @@ def main():
     parser.add_argument("--overlap-path", action="store_true", help="test initial overlap during a Pit pursuit")
     parser.add_argument("--wall-lane", action="store_true",
                         help="add two solid side walls to the native walkway fight for wall-running diagnostics")
+    parser.add_argument("--wall-chase", choices=("boundary", "eligible"),
+                        help="present a grounded target behind cover during Luke's actual wall run")
     parser.add_argument("--battle-limit", type=int, default=300, help="game seconds before reporting an unfinished fight")
     parser.add_argument("--trial", type=int, choices=(1, 2, 3), help="retain separate evidence for repeated battles")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
@@ -1681,6 +1730,8 @@ def main():
         parser.error("--npc-pull requires a separate native ranged Desann trial")
     if args.wall_lane and not (args.native_only and args.battle == "walkway"):
         parser.error("--wall-lane requires --native-only --battle walkway")
+    if args.wall_chase and not (args.wall_lane and args.opponent == "tavion"):
+        parser.error("--wall-chase requires the Luke–Tavion wall lane")
     if (args.require_rear or args.require_lunge or args.require_catch or args.require_force_during_throw) and not (args.native_only and args.battle):
         parser.error("saber movement checks require --native-only --battle")
     if args.second_opponent and not (args.native_only and args.battle and args.opponent == "tavion"):
@@ -1743,6 +1794,8 @@ def main():
             stem += "_exhaust"
     if args.wall_lane:
         stem += "_wall_lane"
+    if args.wall_chase:
+        stem += "_chase_" + args.wall_chase
     if args.overlap_path:
         stem += "_overlap"
     if args.walkway_edge:
@@ -1902,6 +1955,8 @@ def main():
                     probe = f"sys.trace({start}, {end}, '0 0 0', '0 0 0', 1, $player1)"
                     native.append(f'script "float f = {probe}; if (sys.getTraceEntity() == $wall_lane_{which} '
                                   '&& f > 0.57 && f < 0.61) { sys.println(473121); }"')
+            if args.wall_chase:
+                native.append("testMission call presentWallChase")
         if args.opponent != "tavion":
             reference.extend(["npc kill tavion", "setviewpos 924 -1092 12 180", "wait 2",
                               f"npc spawn {args.opponent} {args.opponent}", "setviewpos 806 -1370 4 90"])
@@ -2092,6 +2147,33 @@ void poseBusyGuard() {
     }
 }
 """ % (channel, args.defender_leg_pose or "BOTH_ROLL_F", interval))
+    if args.wall_chase:
+        functions.append("""
+void presentWallChase() {
+    while (!$luke.getIntKey("wallRunSide")) { sys.waitFrame(); }
+    sys.wait(%s);
+    if (!$luke.getIntKey("wallRunSide")) { return; }
+    vector wallOrigin = $luke.getOrigin();
+    vector wallAngles = $luke.getAngles();
+    wallAngles_x = 0;
+    wallAngles_z = 0;
+    vector wallForward = sys.angToForward(wallAngles);
+    vector wallColumn = wallOrigin + wallForward * 112;
+    float wallFloor = sys.trace(wallColumn + '0 0 64', wallColumn - '0 0 160', $tavion.getMins(), $tavion.getMaxs(), 273, $tavion);
+    vector wallRest = sys.getTraceEndPos() + '0 0 0.25';
+    vector wallNormal = sys.getTraceNormal();
+    if (wallFloor <= 0 || wallFloor >= 1 || wallNormal_z <= 0.7) { return; }
+    $tavion.setOrigin(wallRest);
+    $tavion.setLinearVelocity('0 0 0');
+    sys.setSpawnArg("origin", wallOrigin + wallForward * 72);
+    sys.setSpawnArg("mins", "-3 -16 -64");
+    sys.setSpawnArg("maxs", "3 16 32");
+    sys.setSpawnArg("solid", "1");
+    entity wallScreen = sys.spawn("func_static");
+    $luke.setKey("jumpChaseDebounce", "0");
+    sys.println("WALL_CHASE_TARGET " + wallRest);
+}
+""" % ("0.32" if args.wall_chase == "boundary" else "0.42"))
     if args.turn_grip:
         functions.append("""
 void turnGripCaster() {
@@ -2531,6 +2613,8 @@ void presentAlternateTarget() {
             last_guard[actor] = now
     if args.spectator or args.openjo_trace_module:
         native_trace = engine_log.read_text(encoding="utf-8", errors="replace")
+        if args.wall_chase:
+            check_wall_chase(native_trace, args.wall_chase)
         if args.wall_lane and len(re.findall(r"^473121(?:\.0+)?\s*$", native_trace, re.M)) != 4:
             raise RuntimeError("Pit wall lane did not present both inner faces 38 units from its centerline at both stations")
         if args.check_blade_length:
