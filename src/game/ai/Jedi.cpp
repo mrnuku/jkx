@@ -899,6 +899,7 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 			spawnArgs.SetBool( "locked_enemy", true );
 			spawnArgs.SetInt( "voice_next", 0 );
 			friendlyPainSound = "snd_ffturn";
+			gameLocal.world->spawnArgs.SetBool( "stop_icarus", true );
 			player->StartGuiltDeathTimer( );
 			ForceTacticalUpdate( );
 			if ( DebugActions( ) ) {

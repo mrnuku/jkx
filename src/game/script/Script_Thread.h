@@ -109,6 +109,7 @@ private:
 	void Event_VideoFade( const char *direction, float enabled );
 	int cinematicScope	   = 0;
 	int actorOwner		   = 0;
+	bool icarusTask			= false;
 	int interruptedThread  = 0;
 	int interruptingThread = 0;
 	void						Event_GetEntity( const char *name );
@@ -284,6 +285,10 @@ public:
 	static void					KillThread( int num );
 	static void CancelCinematicScope( int scope );
 	void SetActorOwner( int spawnId, bool insert );
+
+	void MarkIcarusTask( ) {
+		icarusTask = true;
+	}
 	static void CancelAffectThread( int spawnId, int scope );
 	static void FlushActorCallbacks( int spawnId );
 
