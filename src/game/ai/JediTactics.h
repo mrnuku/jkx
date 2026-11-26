@@ -707,7 +707,8 @@ inline int JediPainDefenseDelay( bool desann, int rank, int skill ) {
 enum class jediHunt_t {
 	RESUME_COMBAT,
 	FOLLOW_ROUTE,
-	TRY_BLOCKED_DEST
+	TRY_BLOCKED_DEST,
+	HOLD_POSITION
 };
 
 // NPC_BSJedi_FollowLeader retries the attempted goal only for a blocked vertical separation over 64 units.
@@ -716,7 +717,10 @@ inline bool JediRetryFollowJump( bool blocked, bool followingGuide, float rise )
 }
 
 // NPC_MoveToGoal reports navigation success; native MoveToEnemy also succeeds after StopMove.
-inline jediHunt_t JediHuntResult( bool navigating, bool done, bool blocked ) {
+inline jediHunt_t JediHuntResult( bool navigating, bool done, bool blocked, bool holdPosition = false ) {
+	if ( holdPosition ) {
+		return blocked ? jediHunt_t::TRY_BLOCKED_DEST : jediHunt_t::HOLD_POSITION;
+	}
 	if ( done ) {
 		return jediHunt_t::RESUME_COMBAT;
 	}

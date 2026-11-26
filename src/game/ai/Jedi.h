@@ -227,7 +227,7 @@ private:
 	bool ClearWalkToEnemy( const idEntity &target, const idVec3 &dest );
 	bool FaceChaseGoal( const idEntity &opponent );
 	void FollowLeaderJump( idActor &guide );
-	bool TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasingHilt = false );
+	bool TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasingHilt = false, bool allowShortJump = true );
 	void ApplyChaseCommand( );
 	jk2::jediAttack_t CombatDecisions( idEntity &opponent );
 	void UpdatePhase( jk2::jediAttack_t request );
