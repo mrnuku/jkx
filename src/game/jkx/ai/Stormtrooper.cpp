@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../../ai/AI_Manager.h"
+#include "../../../aas/AASFile.h"
 #include "Stormtrooper.h"
 #include "StormtrooperTactics.h"
 #include "SquadTactics.h"
@@ -317,6 +318,20 @@ void jkxStormtrooper::CommandSquad( jk2::squad_t &group ) {
 		return;
 	}
 	group.nextDecision = gameLocal.time + 100;
+	if ( jk2::SquadEnemyContact( gameLocal.time, group.lastSeen ) == jk2::enemyContact_t::DISSOLVE ) {
+		const idVec3 enemyPosition = enemy.ent->GetPhysics( )->GetOrigin( );
+		for ( int i = 0; i < group.members.Num( ); ++i ) {
+			idEntityPtr<idEntity> reference;
+			reference.SetSpawnId( group.members[ i ] );
+			idEntity *member = reference.GetEntity( );
+			if ( member && member->IsType( jkxStormtrooper::Type ) ) {
+				static_cast<jkxStormtrooper *>( member )->StartLostEnemySearch( enemyPosition, DebugActions( ) );
+			}
+		}
+		group.members.Clear( );
+		group.target = 0;
+		return;
+	}
 	group.activeMember = ( group.activeMember + 1 ) % group.members.Num( );
 	idEntityPtr<idEntity> reference;
 	reference.SetSpawnId( group.members[ group.activeMember ] );
@@ -324,6 +339,84 @@ void jkxStormtrooper::CommandSquad( jk2::squad_t &group ) {
 	if ( member && member->IsType( jkxStormtrooper::Type ) ) {
 		static_cast<jkxStormtrooper *>( member )->AssignManeuver( group );
 	}
+}
+
+// ST_Commander transfers eligible members into NPC_BSSearch at the enemy's
+// reachable waypoint, or their own. Native navigation supplies the graph here.
+void jkxStormtrooper::StartLostEnemySearch( const idVec3 &enemyPosition, bool traceGroup ) {
+	if ( health <= 0 || aifl.scripted || leader || IsHoldingPosition( ) || !RangedChaseEnabled( ) ) {
+		return;
+	}
+	ReleaseCombatPoint( );
+	ClearEnemy( );
+	StopMove( MOVE_STATUS_DONE );
+	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::IDLE ) );
+	const idVec3 origin	 = physicsObj.GetOrigin( );
+	const int	 ownArea = aas ? PointReachableAreaNum( origin ) : 0;
+	if ( !ownArea ) {
+		spawnArgs.Delete( "searchHomeArea" );
+		spawnArgs.Delete( "searchGoalArea" );
+		spawnArgs.Delete( "searchLookUntil" );
+		if ( traceGroup || DebugActions( ) ) {
+			gameLocal.Printf( "ST_SEARCH t=%d actor=%s home=0 ownArea=0 fallback=default\n", gameLocal.time,
+							  GetName( ) );
+		}
+		return;
+	}
+	const int targetArea = PointReachableAreaNum( enemyPosition );
+	aasPath_t path;
+	const int home = targetArea && PathToGoal( path, ownArea, origin, targetArea, aas->AreaCenter( targetArea ) )
+						 ? targetArea
+						 : ownArea;
+	spawnArgs.SetInt( "searchHomeArea", home );
+	spawnArgs.SetInt( "searchGoalArea", home );
+	spawnArgs.Delete( "searchLookUntil" );
+	if ( traceGroup || DebugActions( ) ) {
+		gameLocal.Printf( "ST_SEARCH t=%d actor=%s home=%d enemyArea=%d ownArea=%d\n", gameLocal.time, GetName( ), home,
+						  targetArea, ownArea );
+	}
+}
+
+void jkxStormtrooper::UpdateLostEnemySearch( ) {
+	const int home	= spawnArgs.GetInt( "searchHomeArea" );
+	const int goal	= spawnArgs.GetInt( "searchGoalArea" );
+	const int until = spawnArgs.GetInt( "searchLookUntil" );
+	if ( !aas || !home || !goal ) {
+		return;
+	}
+	const idVec3 destination = aas->AreaCenter( goal );
+	if ( !until ) {
+		idVec3 delta = destination - physicsObj.GetOrigin( );
+		if ( delta.z < 24.0f ) {
+			delta.z = 0.0f;
+		}
+		if ( delta.LengthSqr( ) < Square( 32.0f ) ) {
+			StopMove( MOVE_STATUS_DONE );
+			spawnArgs.SetInt( "searchLookUntil", gameLocal.time + TrooperDelay( 3000, 10000 ) );
+		} else if ( !move.fl.moving || move.moveCommand != MOVE_TO_POSITION || move.toAreaNum != goal ) {
+			if ( !MoveTo( destination, 32.0f ) ) {
+				spawnArgs.Delete( "searchHomeArea" );
+			}
+		}
+		return;
+	}
+	if ( until > gameLocal.time ) {
+		return;
+	}
+	int next = home;
+	if ( goal == home ) {
+		idList<int> branches;
+		for ( const idReachability *edge = aas->GetFile( )->GetArea( home ).reach; edge; edge = edge->next ) {
+			if ( !( edge->travelType & ~move.travelFlags ) ) {
+				branches.AddUnique( edge->toAreaNum );
+			}
+		}
+		if ( branches.Num( ) ) {
+			next = branches[ jk2::RandomInteger( gameLocal.random, branches.Num( ) ) ];
+		}
+	}
+	spawnArgs.SetInt( "searchGoalArea", next );
+	spawnArgs.Delete( "searchLookUntil" );
 }
 
 bool jkxStormtrooper::TransferMoveGoal( jk2::squad_t &group ) {
@@ -551,11 +644,6 @@ void jkxStormtrooper::AssignManeuver( jk2::squad_t &group ) {
 			SetCombatPointCrouch( false );
 		}
 	}
-	if ( group.lastSeen < gameLocal.time - 180000 ) {
-		ReleaseCombatPoint( );
-		ClearEnemy( );
-		return;
-	}
 	// ST_Commander has a stationary member cover a runner once at its assigned point.
 	const bool runner = group.stateCounts[ static_cast<int>( jk2::squadState_t::SCOUT ) ] ||
 						group.stateCounts[ static_cast<int>( jk2::squadState_t::TRANSITION ) ] ||
@@ -571,7 +659,7 @@ void jkxStormtrooper::AssignManeuver( jk2::squad_t &group ) {
 			return;
 		}
 	}
-	if ( group.lastSeen < gameLocal.time - 10000 ) {
+	if ( jk2::SquadEnemyContact( gameLocal.time, group.lastSeen ) == jk2::enemyContact_t::SCOUT ) {
 		ReleaseCombatPoint( );
 		if ( move.moveCommand != MOVE_TO_POSITION || !move.moveDest.Compare( group.lastPosition, 0.01f ) ) {
 			if ( MoveTo( group.lastPosition, 16 ) ) {
@@ -628,10 +716,20 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		}
 		CheckForEnemy( true );
 		if ( !enemy.ent ) {
-			UpdateInvestigation( );
+			if ( spawnArgs.GetInt( "searchHomeArea" ) ) {
+				UpdateLostEnemySearch( );
+			} else {
+				UpdateInvestigation( );
+			}
 			UpdateAction( );
 			return SRESULT_WAIT;
 		}
+	}
+	if ( spawnArgs.GetInt( "searchHomeArea" ) ) {
+		StopMove( MOVE_STATUS_DONE );
+		spawnArgs.Delete( "searchHomeArea" );
+		spawnArgs.Delete( "searchGoalArea" );
+		spawnArgs.Delete( "searchLookUntil" );
 	}
 	if ( spawnArgs.GetBool( "weapon_none" ) && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_hunt_and_kill" ) ) {
 		TurnToward( enemy.lastKnownPosition );
