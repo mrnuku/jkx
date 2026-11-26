@@ -171,6 +171,14 @@ static bool CheckAttackVoice( ) {
 		   jk2::JediAttackVoice( healthy, 5, 300, 300 ) && healthy.valid && healthy.count == 3;
 }
 
+static bool CheckThrowRelease( ) {
+	return !jk2::JediReleaseThrow( 1000, 3, true, false, false ) &&
+		   jk2::JediReleaseThrow( 1001, 3, true, false, false ) &&
+		   !jk2::JediReleaseThrow( 1001, 2, false, false, false ) &&
+		   jk2::JediReleaseThrow( 1001, 1, false, false, false ) &&
+		   jk2::JediReleaseThrow( 1001, 2, false, true, false ) && jk2::JediReleaseThrow( 1001, 3, false, false, true );
+}
+
 static bool CheckPursuitSpeech( ) {
 	IdleDraws cooldown = { { 0, 0, 0 }, { 4, 4, 4 }, 0, true };
 	IdleDraws gloat	   = { { 1, 0, 2 }, { 4, 4, 3 }, 0, true };
@@ -859,7 +867,7 @@ int main( ) {
 		CheckParryDelays( ) && CheckDuckDecisions( ) && CheckLowEvasion( ) && CheckSpeedResponse( ) &&
 		CheckRangedForce( ) && CheckFlipTargets( ) && CheckLateralCommands( ) && CheckLateralFlips( ) &&
 		CheckButterfly( ) && CheckChannelStart( ) && CheckJumpGuard( ) && CheckWalkButton( ) && CheckGripTicks( ) &&
-		CheckJumpClips( ) && CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( );
+		CheckJumpClips( ) && CheckJumpFloor( ) && CheckWallFlip( ) && CheckStrongJump( ) && CheckThrowRelease( );
 	const bool lockPressPassed =
 		jk2::JediLockPressChance( jk2::RANK_COMMANDER, false, false, false ) == jk2::RANK_COMMANDER &&
 		jk2::JediLockPressChance( jk2::RANK_LT_JG, false, false, true ) == 5 &&

@@ -2326,3 +2326,9 @@ In Outcast, winning a lock or having an eligible parry can request attack before
 After updating the saber style, an attacking enemy Jedi rolls against style, current and maximum health, then a one-in-four chance before selecting EV_COMBAT1 through EV_COMBAT3. The native fixture checks short-circuit random consumption, the strict health boundary and the rare full-health case. These Jedi events fall outside both script silence ranges in G_AddVoiceEvent. They use a personal one-second speech deadline.
 
 In the staged Pit bridge fight Tavion, at 29 health, selected combat3 at 10912 ms and combat1 at 12208 ms. Her retail voice directory has no combat1–3 sample. Both events reserved speech for one second with zero playback. In the near Luke–Reborn fixture, Reborn played combat1 at 18960 ms (886 health, 1384 ms) and combat2 at 21856 ms (732 health, 1541 ms). The verifier checked the attack decision, individual deadline and duration against the matching converted PCM sample.
+
+### Scripted fire permission and Jedi saber throws
+
+Jedi_CombatDistance requests a throw through alt attack, and Jedi_Attack clears that button for SCF_DONT_FIRE. JKX previously launched directly when the power was selected. In the staged 25-second ranged Pit fixture, Desann declined otherwise eligible throws during the initial hold. He launched once at 8896 ms after permission was restored. The script disabled fire in flight, Luke knocked the hilt down at 9520 ms, and Desann caught it at 10560 ms. He made no further launches. Both survived the timed fixture.
+
+WP_SaberThrow tests released input strictly after the one-second launch debounce. Native policy fixtures cover the equality boundary, unguided rank one, guided rank two, Force Speed, a broken parry, and script suppression. Luke intercepted the hilt 624 ms after launch in the runtime check, so that encounter does not qualify an uninterrupted airborne return caused by the deadline alone.
