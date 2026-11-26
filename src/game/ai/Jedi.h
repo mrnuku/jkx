@@ -26,6 +26,7 @@ public:
 							idVec3 &outgoing ) override;
 
 public:
+	static bool AreAllies( const idActor &a, const idActor &b );
 	bool ReceivesAlliedHit( const idEntity *attacker ) const;
 	void AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
 							 float scale, int location );
@@ -80,7 +81,7 @@ private:
 
 	jkxSaberMoveController saberMoves;
 	bool				   alliedSplash = false;
-	bool				   warnFriendlyHit = false;
+	const char			  *friendlyPainSound = NULL;
 	void DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
 					 float scale, int location, bool splash );
 	jk2::painSource_t	   painSource = jk2::painSource_t::ORDINARY;

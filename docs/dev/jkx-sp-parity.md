@@ -2121,3 +2121,11 @@ In staged Pit the E-11 splash left Luke at 250 health and zero hits. Direct shot
 ### Allied warning on a pain reaction
 
 NPC_Pain chooses between ordinary pain and EV_FFWARN on eligible friendly hits. NPC_ChoosePainAnimation keeps this choice separate from the pain pose. The warning uses the combat voice directory's unnumbered ffwarn sample and reserves speech for 2000–4000 ms. Luke has no such sample in retail assets1.pk3. In the staged Pit allied-hit test at 2064 ms he took the pain pose, selected the warning, and reserved speech for 3925 ms with zero sound duration. No replacement voice is supplied. Playback on an actor with an authored warning remains unverified.
+
+### Allied Jedi retaliation
+
+NPC_Pain turns an allied Jedi against the player at seven counted hits on easy, five on medium, or three on hard when neither actor is already engaged. Retail retains the team and locks the player as enemy. The initial hard Pit run reached three, then the SDK discarded the same-team enemy before Luke could attack. Reapplying the target on subsequent hits produced sixteen false turn events. The fix preserves the explicitly locked relationship for AI target retention, player damage eligibility, and held-saber contacts.
+
+The Pit fixture shoots a grounded Luke with the player's E-11. It checks one threshold crossing, the exact count, a subsequent saber move request, and the player still locked as enemy at the end. The separate below-threshold fixture checks warning and decay. This fixture uses player godmode to isolate the decision. It cannot qualify damage received by the player or the ten-second guilt death.
+
+All three staged trials passed. Luke turned once at 5952 ms on hard (three counted hits), 8064 ms on medium (five), and 10176 ms on easy (seven). Each trace had a subsequent saber move request and a final locked player target.

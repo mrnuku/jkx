@@ -810,8 +810,8 @@ void idAI::BindVoiceProfile( ) {
 		{ "taunt", "snd_taunt" },		 { "combat", "snd_combat" },	   { "deflect", "snd_deflect" },
 		{ "victory", "snd_victory" },	 { "gloat", "snd_gloat" },		   { "pushed", "snd_pushed" },
 		{ "confuse", "snd_confuse" },	 { "jump", "snd_jump" },		   { "land", "snd_land" },
-		{ "ffwarn", "snd_ffwarn" },		 { "choke", "snd_choke" },		   { "gasp", "snd_gasp" },
-		{ "pushfail", "snd_pushfail" } };
+		{ "ffturn", "snd_ffturn" },		 { "ffwarn", "snd_ffwarn" },	   { "choke", "snd_choke" },
+		{ "gasp", "snd_gasp" },			 { "pushfail", "snd_pushfail" } };
 	for ( const binding_t &binding : bindings ) {
 		const char *sound = voice->GetString( binding.cue );
 		if ( sound[ 0 ] != '\0' ) {
@@ -1752,7 +1752,8 @@ void idAI::Think( void ) {
 				SetEnemy(enemyAct->GetVehicleController().GetVehicle());	// always get angry at the enemy's vehicle first, not the enemy himself
 			} else {
 				bool enemyDead = (enemyEnt->fl.takedamage && enemyEnt->health <= 0);
-				if ( enemyDead || enemyEnt->fl.notarget || enemyEnt->IsHidden() || (enemyAct && enemyAct->team == team)) {
+				if ( enemyDead || enemyEnt->fl.notarget || enemyEnt->IsHidden( ) ||
+					 ( enemyAct && jkxJedi::AreAllies( *this, *enemyAct ) ) ) {
 					ClearEnemy ( enemyDead );
 				}
 			}
