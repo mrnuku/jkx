@@ -26,6 +26,7 @@ public:
 							idVec3 &outgoing ) override;
 
 public:
+	bool DodgeInstantShot( idEntity &shooter, const idVec3 &start, const idVec3 &end );
 	static bool AreAllies( const idActor &a, const idActor &b );
 	bool ReceivesAlliedHit( const idEntity *attacker ) const;
 	void AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,

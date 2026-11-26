@@ -10563,6 +10563,10 @@ idEntity* idGameLocal::HitScan(
 	penetrate = hitscanDict.GetFloat( "penetrate" );
 	const int  maximumHits		   = idMath::ClampInt( 0, 64, hitscanDict.GetInt( "penetrate_max_hits" ) );
 	const bool penetrateDamageable = hitscanDict.GetBool( "penetrate_damageable" );
+	const char *shotDamage			= hitscanDict.GetString( "def_damage" );
+	const bool	disruptor			= !isMultiplayer && ( !idStr::Cmp( shotDamage, "disruptor_damage" ) ||
+														  !idStr::Cmp( shotDamage, "disruptor_alt_damage" ) );
+	int			dodgedShots			= 0;
 	const bool hideKilled		   = hitscanDict.GetBool( "hide_killed" );
 	int		   damagedEntities	   = 0;
 
@@ -10687,6 +10691,17 @@ idEntity* idGameLocal::HitScan(
 
 				hitResult = NULL;
 				goto hitScanDone;
+			}
+
+			if ( disruptor && !isClient && owner && dodgedShots < 10 ) {
+				idEntity *target = GetTraceEntity( tr );
+				if ( target && target->IsType( jkxJedi::Type ) &&
+					 static_cast<jkxJedi *>( target )->DodgeInstantShot( *owner, start, end ) ) {
+					++dodgedShots;
+					start			 = tr.endpos;
+					additionalIgnore = target;
+					continue;
+				}
 			}
 
 			// computing the collisionArea from the collisionPoint fails sometimes
