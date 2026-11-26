@@ -800,6 +800,11 @@ def check_parry_fall(trace, actor, tick):
         getup, rise, ready = phases[index + 1]
         if "GETUP" not in getup or rise < end or ready <= rise:
             raise RuntimeError(f"{actor} replaced {clip} (due {end}) with {getup} at {rise}")
+        fall_samples = re.findall(rf"^SABER_POSE t=(\d+) actor={actor} move=\d+ torso=(\w+) frame=\d+ "
+                                  rf"start=\d+ end=-?\d+ legs=(\w+) ", trace, re.M)
+        during = [(torso, legs) for stamp, torso, legs in fall_samples if start < int(stamp) < end]
+        if not during or any(channels != (clip, clip) for channels in during):
+            raise RuntimeError(f"{actor} lacked the full-body {clip} pose before {end}")
         if not any(next_start >= ready and next_clip.startswith("BOTH_A")
                    for next_clip, next_start, _ in phases[index + 2:]):
             raise RuntimeError(f"{actor} never attacked after {getup} (due {ready})")
@@ -1622,6 +1627,34 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.spectator and args.opponent != "tavion":
+        # The replacement has its own collision hull. An eye-height or mesh origin
+        # cannot establish whether that hull fits on the chosen piece of walkway.
+        spawn = next(i for i, command in enumerate(native) if command.startswith(
+            f"spawn {args.opponent} name {args.opponent} "))
+        native.insert(spawn + 1, "testMission call groundOpponent")
+        functions.append("""
+void groundOpponent() {
+    entity opponent = $OPPONENT;
+    vector origin = opponent.getOrigin();
+    float support = sys.trace(origin + '0 0 32', origin - '0 0 128',
+                              opponent.getMins(), opponent.getMaxs(), 273, opponent);
+    vector normal = sys.getTraceNormal();
+    vector rest = sys.getTraceEndPos() + '0 0 0.25';
+    if (support <= 0 || support >= 1 || normal_z < 0.7) {
+        sys.println("DUEL_PLACEMENT_REJECT support=" + support + " normal=" + normal);
+        return;
+    }
+    float clear = sys.trace(rest, rest + '0 0 2', opponent.getMins(), opponent.getMaxs(), 273, opponent);
+    if (clear < 1) {
+        sys.println("DUEL_PLACEMENT_REJECT clearance=" + clear);
+        return;
+    }
+    opponent.setOrigin(rest);
+    opponent.setLinearVelocity('0 0 0');
+    sys.println("DUEL_PLACEMENT actor=" + opponent.getName() + " origin=" + rest + " normal=" + normal);
+}
+""".replace("$OPPONENT", "$" + args.opponent))
     if reload_hilt:
         functions.append("""
 void sampleFallingHilt() {
@@ -1777,6 +1810,11 @@ void presentAlternateTarget() {
                       "+exec", f"configs/{cfg.name}"], 150 + (args.battle_limit * 3 if args.battle else 0), visible=True)
     if re.search(r"(?m)^(?:FATAL|ERROR):", log):
         raise RuntimeError(f"Engine error in {engine_log}")
+    if args.spectator and args.opponent != "tavion":
+        placed = re.search(rf"^DUEL_PLACEMENT actor={args.opponent} origin=.+$", log, re.M)
+        if not placed:
+            raise RuntimeError(f"No verified standing room for {args.opponent} in {engine_log}")
+        print(placed[0])
     if args.battle and "DUEL_FINISHED_limit" in log:
         report_battle_timeout(engine_log.read_text(encoding="utf-8", errors="replace"), args.opponent)
     if "EXCHANGE_DONE" not in log or any(not p.is_file() for p in native_files + ([] if args.native_only else reference_files)):
