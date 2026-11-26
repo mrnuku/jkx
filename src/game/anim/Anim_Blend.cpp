@@ -2932,8 +2932,10 @@ bool idDeclModelDef::LoadAnimationLibrary( ) {
 		if ( GetSpecificAnim( name ) == 0 ) {
 			idAnim *anim = new idAnim( );
 			anim->SetLibraryAnim( this, name, path, loop );
-			if ( name == "BOTH_FORCEGRIP_HOLD" ) {
-				// Outcast keeps the caster's legs independent with SETANIM_TORSO in ForceGrip.
+			if ( name == "BOTH_FORCEGRIP_HOLD" || name == "BOTH_FORCELIGHTNING" ||
+				 name == "BOTH_FORCELIGHTNING_START" || name == "BOTH_FORCELIGHTNING_HOLD" ||
+				 name == "BOTH_FORCELIGHTNING_RELEASE" ) {
+				// Outcast binds these Force gestures with SETANIM_TORSO even when locomotion returns to idle.
 				animFlags_t flags			= anim->GetAnimFlags( );
 				flags.prevent_idle_override = true;
 				anim->SetAnimFlags( flags );

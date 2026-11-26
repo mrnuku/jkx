@@ -28,6 +28,7 @@ def main():
     ambush.add_argument("--sentry-untargetable-owner", action="store_true", help="keep the deployed sentry owner untargetable after knockdown")
     ambush.add_argument("--sentry-depletion", action="store_true", help="exercise the last ammunition count on an authored PAS")
     ambush.add_argument("--narrow-lightning", choices=("accepted", "declined"), help="trace rank-two lightning through a saber defender in Pit")
+    ambush.add_argument("--wide-lightning", action="store_true", help="check simultaneous forward receivers and a rear control")
     ambush.add_argument("--disruptor-dodge", nargs="?", const="torso", choices=("torso", "leg", "leg-no-acrobatics", "airborne", "pass-through", "scoped"), help="check the Jedi response to aimed Disruptor fire in Pit")
     ambush.add_argument("--sentry-fire", action="store_true", help="observe a deployed sentry firing at a Jedi without assigning either enemy")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
@@ -123,11 +124,13 @@ def main():
     if args.patrol_npc_return:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "ai_debugActions *",
                     "testMission call watchNpcReturn", "waitMsec 3000"]
-    if args.narrow_lightning:
+    if args.narrow_lightning or args.wide_lightning:
         setup = ["testMission call disablePatrolAcrobatics"] if args.narrow_lightning == "declined" else []
+        targets = (["testMission call setupWideLightning"] if args.wide_lightning else
+                   ["testMission call spawnDisruptorBackstop", "testMission call grantNarrowLightning"])
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget", "give all",
                     "testMission call setupPatrol", "waitMsec 500", "testMission call placeRangedActors", "waitMsec 1000",
-                    "testMission call spawnDisruptorBackstop", "testMission call grantNarrowLightning",
+                    *targets,
                     *setup, "ai_debugActions patroller", "d_saberBattleLog 1", "openq4_testInput 250 aim patroller joint cervical",
                     "waitMsec 270", "testMission call reportDisruptorTarget", "waitMsec 100",
                     "openq4_testInput 430 forcelightning aim patroller joint cervical", "waitMsec 450",
@@ -457,6 +460,22 @@ void placeRangedActors() {
 void grantNarrowLightning() {
     $player1.setKey("force_lightning_level", "2");
 }
+void addConeReceiver(string label, vector offset) {
+    sys.setSpawnArg("name", label);
+    sys.setSpawnArg("spawnclass", "idDamagable");
+    sys.setSpawnArg("origin", $player1.getOrigin() + offset);
+    sys.setSpawnArg("mins", "-8 -8 -16");
+    sys.setSpawnArg("maxs", "8 8 16");
+    sys.setSpawnArg("health", "100");
+    sys.setSpawnArg("solid", "1");
+    sys.spawn("func_static");
+}
+void setupWideLightning() {
+    $player1.setKey("force_lightning_level", "3");
+    addConeReceiver("cone_left", '-82 33 36');
+    addConeReceiver("cone_right", '-82 -33 36');
+    addConeReceiver("cone_rear", '82 0 36');
+}
 void launchDisruptorTarget() {
     $patroller.setLinearVelocity('0 0 300');
 }
@@ -474,6 +493,9 @@ void disablePatrolAcrobatics() {
     $patroller.setKey("no_acrobatics", "1");
 }
 void reportDisruptorTarget() {
+    if ($cone_left != $null_entity) {
+        sys.println("CONE_HEALTH " + $cone_left.getHealth() + " " + $cone_right.getHealth() + " " + $cone_rear.getHealth());
+    }
     if ($disruptor_backstop != $null_entity) {
         sys.println("DISRUPTOR_BACKSTOP hp=" + $disruptor_backstop.getHealth());
     }
@@ -1022,6 +1044,18 @@ void killShadow() {
         if states != ["1", "1", "0", "1"] or not requests or any(int(request) for request in requests):
             raise RuntimeError(f"Wrong dry/submerged/dry blade or submerged requests: {states}, {requests}")
         print(args.submerged_saber, "blade:", states, "submerged decisions:", len(requests))
+        return
+    if args.wide_lightning:
+        hits = re.findall(r"^JEDI_LIGHTNING_HIT t=(\d+) caster=player1 target=(cone_\w+) damage=(\d+)$", log, re.M)
+        left = {t for t, who, dmg in hits if who == "cone_left" and int(dmg) > 0}
+        right = {t for t, who, dmg in hits if who == "cone_right" and int(dmg) > 0}
+        hp = re.findall(r"^CONE_HEALTH (\d+) (\d+) (\d+)$", log, re.M)
+        expected = tuple(str(100 - sum(int(dmg) for _, who, dmg in hits if who == name))
+                         for name in ("cone_left", "cone_right", "cone_rear"))
+        if (not left & right or any(who == "cone_rear" for _, who, _ in hits) or len(hp) != 2
+                or hp[0] != ("100", "100", "100") or hp[1] != expected):
+            raise RuntimeError(f"Wide Lightning receiver mismatch: {hits}, health {hp}")
+        print("Wide Lightning simultaneous hits:", sorted(left & right), "health:", hp)
         return
     if args.narrow_lightning:
         dodge = re.search(r"^JEDI_SHOT_DODGE t=(\d+) actor=patroller ", log, re.M)

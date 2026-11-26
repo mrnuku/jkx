@@ -82,6 +82,7 @@ entityDef damage_force_grip {
 
 entityDef damage_force_lightning {
 	"damage" "1"
+	"scaleEntityDamage" "1"
 	"noArmor" "1"
 }
 
