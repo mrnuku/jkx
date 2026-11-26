@@ -27,7 +27,7 @@ def main():
     ambush.add_argument("--patrol-npc-return", action="store_true", help="acquire Desann from his returning saber")
     ambush.add_argument("--sentry-untargetable-owner", action="store_true", help="keep the deployed sentry owner untargetable after knockdown")
     ambush.add_argument("--sentry-depletion", action="store_true", help="exercise the last ammunition count on an authored PAS")
-    ambush.add_argument("--disruptor-dodge", action="store_true", help="fire one primary disruptor shot at a grounded Reborn")
+    ambush.add_argument("--disruptor-dodge", nargs="?", const="torso", choices=("torso", "leg", "leg-no-acrobatics", "airborne", "pass-through", "scoped"), help="check the Jedi response to aimed Disruptor fire in Pit")
     ambush.add_argument("--sentry-fire", action="store_true", help="observe a deployed sentry firing at a Jedi without assigning either enemy")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
     ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
@@ -123,11 +123,20 @@ def main():
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "ai_debugActions *",
                     "testMission call watchNpcReturn", "waitMsec 3000"]
     if args.disruptor_dodge:
+        joint = "thoracic" if not args.disruptor_dodge.startswith("leg") else "rtibia"
+        aim = f"aim patroller joint {joint}"
+        setup = ["testMission call disablePatrolAcrobatics"] if args.disruptor_dodge == "leg-no-acrobatics" else []
+        if args.disruptor_dodge == "pass-through":
+            setup = ["testMission call spawnDisruptorBackstop"]
+        before_shot = ["testMission call launchDisruptorTarget", "waitMsec 100"] if args.disruptor_dodge == "airborne" else []
+        held = 1450 if args.disruptor_dodge == "scoped" else 100
+        if args.disruptor_dodge == "scoped":
+            setup = ["openq4_testInput 80 zoom", "waitMsec 200"]
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget", "give all",
                     "testWeaponScope weapon_disruptor", "testMission call setupPatrol", "waitMsec 500",
                     "testMission call placeRangedActors", "waitMsec 1000", "ai_debugActions patroller",
-                    "openq4_testInput 250 aim patroller joint thoracic", "waitMsec 270", "testMission call reportDisruptorTarget", "waitMsec 100",
-                    "openq4_testInput 100 aim patroller joint thoracic attack", "waitMsec 180",
+                    *setup, f"openq4_testInput 250 {aim}", "waitMsec 270", "testMission call reportDisruptorTarget", "waitMsec 100",
+                    *before_shot, f"openq4_testInput {held} {aim} attack", f"waitMsec {held + 80}",
                     "testMission call reportDisruptorTarget", "waitMsec 900"]
     if args.sentry_depletion:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
@@ -435,7 +444,28 @@ void placeRangedActors() {
     placeOnFloor($player1, '940 -1092 0');
     $player1.setViewAngles('12 180 0');
 }
+void launchDisruptorTarget() {
+    $patroller.setLinearVelocity('0 0 300');
+}
+void spawnDisruptorBackstop() {
+    sys.setSpawnArg("name", "disruptor_backstop");
+    sys.setSpawnArg("spawnclass", "idDamagable");
+    sys.setSpawnArg("origin", $patroller.getOrigin() + '-54 0 28');
+    sys.setSpawnArg("mins", "-8 -24 -28");
+    sys.setSpawnArg("maxs", "8 24 40");
+    sys.setSpawnArg("health", "100");
+    sys.setSpawnArg("solid", "1");
+    sys.spawn("func_static");
+}
+void disablePatrolAcrobatics() {
+    $patroller.setKey("no_acrobatics", "1");
+}
 void reportDisruptorTarget() {
+    if ($disruptor_backstop != $null_entity) {
+        sys.println("DISRUPTOR_BACKSTOP hp=" + $disruptor_backstop.getHealth());
+    }
+    vector position = $patroller.getOrigin();
+    sys.println("DISRUPTOR_HEIGHT " + position_z);
     sys.println("DISRUPTOR_TARGET hp=" + $patroller.getHealth() + " speedUntil=" + $patroller.getKey("force_speed_until"));
 }
 void prepareLiquidCombat() {
@@ -982,7 +1012,33 @@ void killShadow() {
         return
     if args.disruptor_dodge:
         states = re.findall(r"^DISRUPTOR_TARGET hp=(\d+) speedUntil=(\d*)$", log, re.M)
-        shot = re.search(r"^JKX_DISRUPTOR_SHOT (\d+) 0 1 ", log, re.M)
+        mode = r"1 10" if args.disruptor_dodge == "scoped" else r"0 1"
+        shot = re.search(rf"^JKX_DISRUPTOR_SHOT (\d+) {mode} ", log, re.M)
+        if args.disruptor_dodge == "pass-through":
+            backstop = re.findall(r"^DISRUPTOR_BACKSTOP hp=(\d+)$", log, re.M)
+            if backstop != ["100", "86"]:
+                raise RuntimeError(f"Expected the full primary shot behind the Jedi: {backstop}")
+        if args.disruptor_dodge == "airborne":
+            heights = [float(z) for z in re.findall(r"^DISRUPTOR_HEIGHT ([-.\d]+)$", log, re.M)]
+            if (not shot or len(states) != 2 or len(heights) != 2 or heights[1] <= heights[0] + 1
+                    or "JEDI_SHOT_DODGE" in log or int(states[0][0]) <= int(states[1][0])):
+                raise RuntimeError(f"Airborne Jedi dodge check failed: {shot}, {states}, {heights}")
+            print("Airborne shot", shot[1], "health:", states, "heights:", heights)
+            return
+        if args.disruptor_dodge.startswith("leg"):
+            heights = [float(z) for z in re.findall(r"^DISRUPTOR_HEIGHT ([-.\d]+)$", log, re.M)]
+            leap = re.search(r"^DUEL_JUMP t=(\d+) actor=patroller request=evasion charge=320 safe=1 ", log, re.M)
+            dodge = re.search(r"^JEDI_SHOT_DODGE t=(\d+) actor=patroller surface=(?:[rl]_leg|hips)\S* action=jump$", log, re.M)
+            if not shot or len(states) != 2 or len(heights) != 2:
+                raise RuntimeError(f"Incomplete low-shot observation: {shot}, {states}, {heights}")
+            if args.disruptor_dodge == "leg-no-acrobatics":
+                if dodge or leap or int(states[0][0]) <= int(states[1][0]):
+                    raise RuntimeError(f"Forbidden low dodge absorbed a shot: {dodge}, {states}")
+            elif (not dodge or not leap or shot[1] != dodge[1] or shot[1] != leap[1]
+                  or states[0][0] != states[1][0] or heights[1] <= heights[0] + 1):
+                raise RuntimeError(f"Missing low-shot takeoff: {dodge}, {leap}, {states}, {heights}")
+            print(args.disruptor_dodge, "shot time:", shot[1], "health:", states, "heights:", heights)
+            return
         dodge = re.search(r"^JEDI_SHOT_DODGE t=(\d+) actor=patroller surface=(torso\S*) action=(BOTH_DODGE_\w+)$", log, re.M)
         if (not shot or not dodge or shot[1] != dodge[1] or len(states) != 2
                 or not (log.index("DISRUPTOR_TARGET hp=") < dodge.start() < shot.start() < log.rindex("DISRUPTOR_TARGET hp="))
