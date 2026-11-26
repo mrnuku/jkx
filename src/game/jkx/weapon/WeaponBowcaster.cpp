@@ -2,10 +2,10 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponBowcaster.h"
-#include "WeaponE11.h"
+#include "Weapon.h"
 
 
-CLASS_DECLARATION( jkxWeaponE11, jkxWeaponBowcaster )
+CLASS_DECLARATION( jkxWeapon, jkxWeaponBowcaster )
 END_CLASS
 
 void jkxWeaponBowcaster::CancelTrigger( ) {
@@ -64,7 +64,7 @@ void jkxWeaponBowcaster::ProcessTrigger( bool alternate ) {
 }
 
 void jkxWeaponBowcaster::OnLaunchProjectile( idProjectile *projectile ) {
-	jkxWeaponE11::OnLaunchProjectile( projectile );
+	jkxWeapon::OnLaunchProjectile( projectile );
 	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
 		const idVec3 velocity  = projectile->GetPhysics( )->GetLinearVelocity( );
 		idVec3		 direction = velocity;

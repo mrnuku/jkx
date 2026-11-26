@@ -1,8 +1,8 @@
 #pragma once
 
-#include "WeaponE11.h"
+#include "Weapon.h"
 
-class jkxWeaponRocket : public jkxWeaponE11 {
+class jkxWeaponRocket : public jkxWeapon {
 public:
 	CLASS_PROTOTYPE( jkxWeaponRocket );
 

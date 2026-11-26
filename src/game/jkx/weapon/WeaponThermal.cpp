@@ -2,10 +2,10 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponThermal.h"
-#include "WeaponE11.h"
+#include "Weapon.h"
 
 
-CLASS_DECLARATION( jkxWeaponE11, jkxWeaponThermal )
+CLASS_DECLARATION( jkxWeapon, jkxWeaponThermal )
 END_CLASS
 
 void jkxWeaponThermal::Save( idSaveGame *savefile ) const {
@@ -19,7 +19,7 @@ void jkxWeaponThermal::Restore( idRestoreGame *savefile ) {
 	chargeStart = idMath::ClampInt( -1, gameLocal.time, chargeStart );
 }
 
-jkxWeaponE11::fireProfile_t jkxWeaponThermal::FireProfile( bool alternate ) const {
+jkxWeapon::fireProfile_t jkxWeaponThermal::FireProfile( bool alternate ) const {
 	return jkxWeaponFire::Profile( jk2::weapon_t::WP_THERMAL, alternate );
 }
 
@@ -56,7 +56,7 @@ void jkxWeaponThermal::CancelTrigger( ) {
 }
 
 void jkxWeaponThermal::OnLaunchProjectile( idProjectile *projectile ) {
-	jkxWeaponE11::OnLaunchProjectile( projectile );
+	jkxWeapon::OnLaunchProjectile( projectile );
 	if ( projectile == NULL ) {
 		return;
 	}

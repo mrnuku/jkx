@@ -1,8 +1,8 @@
 #pragma once
 
-#include "WeaponE11.h"
+#include "Weapon.h"
 
-class jkxWeaponDisruptor : public jkxWeaponE11 {
+class jkxWeaponDisruptor : public jkxWeapon {
 public:
 	CLASS_PROTOTYPE( jkxWeaponDisruptor );
 	void Save( idSaveGame *savefile ) const;
