@@ -822,6 +822,9 @@ def report_attack_playback(trace):
     wall_legs = {}
     wall_spin_samples = 0
     wall_stops = {}
+    accepted_pain = {(actor, int(tick), clip) for tick, actor, clip in re.findall(
+        r"^JEDI_PAIN_POSE t=(\d+) actor=(\w+) selected=(BOTH_PAIN[23]) until=\d+$", trace, re.M)}
+    legs_only_pain = {}
     landings = {(actor, stamp, clip) for stamp, actor, clip in re.findall(
         r"^DUEL_LANDING_FALL t=(\d+) actor=(\w+) jumper=\w+ clip=(BOTH_KNOCKDOWN[134])$", trace, re.M)}
     # PM_SpinningSaberAnim's transitions on all styles, plus the fast-style set.
@@ -836,6 +839,34 @@ def report_attack_playback(trace):
         return (actor in landed_moving and landed_moving[actor] == previous_bind.get(actor)
                 and re.fullmatch(r"(walk|run)(_(backwards|left|right))?", legs))
     for line in trace.splitlines():
+        flinch = re.match(r"JEDI_PAIN_BIND t=(\d+) actor=(\w+) previous=(\d+) end=(\d+) parts=(legs|both) "
+                          r"clip=(BOTH_PAIN[23]) style=1 torso=(\w+:\d+) legs=(\w+):\d+ prior=(\w+:\d+)$", line)
+        if line.startswith("JEDI_PAIN_BIND ") and not flinch:
+            raise RuntimeError(f"Unexpected pain binding: {line}")
+        if flinch:
+            tick, actor, previous, deadline, parts, clip, torso, legs, prior = flinch.groups()
+            now = int(tick)
+            if legs != clip or (parts == "both" and torso.split(":")[0] != clip) or (parts == "legs" and prior != torso):
+                raise RuntimeError(f"Wrong animation channels after pain: {line}")
+            if parts == "legs" and torso != f"{clip}:{now}":
+                legs_only_pain[actor] = (clip, now)
+            else:
+                legs_only_pain.pop(actor, None)
+            if (actor, now, clip) not in accepted_pain:
+                raise RuntimeError(f"Pain binding has no accepted hit: {line}")
+            if actor in pending_attack:
+                old_clip, end, _ = pending_attack.pop(actor)
+                if now < end:
+                    if int(deadline) != end or previous_bind.get(actor, ("",))[0] != old_clip:
+                        raise RuntimeError(f"Pain replaced a different swing than the one being measured: {line}")
+                    interrupted_cuts += 1
+                    print(f"{actor} {old_clip} -> {clip}: expected end {end}, replaced {now}, event pain ({parts})")
+                else:
+                    completed_cuts += 1
+            observed_cut.pop(actor, None)
+            previous_bind.pop(actor, None)
+            recoil_end.pop(actor, None)
+            leg_evasions.pop(actor, None)
         damage = re.match(r"JKX_DUELIST_HIT \S+ \S+ (-?\d+) ", line)
         if damage and int(damage[1]) <= 0:
             break
@@ -887,6 +918,10 @@ def report_attack_playback(trace):
         pose = re.match(r"SABER_POSE t=(\d+) actor=(\S+) move=\d+ torso=(\w+)", line)
         if pose:
             last_pose[pose[2]] = (int(pose[1]), pose[3])
+            if pose[2] in legs_only_pain:
+                clip, tick = legs_only_pain[pose[2]]
+                if pose[3] == clip and f" start={tick} " in line and int(pose[1]) >= tick:
+                    raise RuntimeError(f"{pose[2]}'s torso copied the leg-only pain from {tick}: {line}")
         binding = re.match(r"SABER_BIND actor=(\w+) .*?clip=(\w+) .*? start=(\d+) end=(\d+) event=(\w+)", line)
         if binding:
             actor, clip, start, end, event = binding.groups()

@@ -28,6 +28,7 @@ STATE( "Legs_SaberDuck", jkxJedi::State_Legs_SaberDuck )
 STATE( "Legs_SaberEvasion", jkxJedi::State_Legs_SaberEvasion )
 STATE( "Legs_JediJump", jkxJedi::State_Legs_JediJump )
 STATE( "Legs_SaberSpin", jkxJedi::State_Legs_SaberSpin )
+STATE( "Legs_SaberPain", jkxJedi::State_Legs_SaberPain )
 END_CLASS_STATES
 
 // Draw from the saved game stream using the integer distribution used by Outcast.
@@ -156,9 +157,20 @@ stateResult_t jkxJedi::State_Legs_SaberSpin( const stateParms_t &parms ) {
 																								: SRESULT_DONE;
 }
 
+stateResult_t jkxJedi::State_Legs_SaberPain( const stateParms_t &parms ) {
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	return !legs->IsDone( gameLocal.time ) && !idStr::Icmp( legs->AnimFullName( ), painAnim ) ? SRESULT_WAIT
+																							  : SRESULT_DONE;
+}
+
 stateResult_t jkxJedi::State_Torso_SaberMove( const stateParms_t &parms ) {
 	// The SDK evaluates this state before UpdatePhase selects the next clip.
 	// Keep the channel through a chained cut, including its boundary frame.
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( !legs->IsDone( gameLocal.time ) && ( !idStr::Icmp( legs->AnimFullName( ), "BOTH_PAIN2" ) ||
+											  !idStr::Icmp( legs->AnimFullName( ), "BOTH_PAIN3" ) ) ) {
+		return SRESULT_WAIT;
+	}
 	return CombatPhase( ) == READY ? SRESULT_DONE : SRESULT_WAIT;
 }
 
@@ -618,7 +630,84 @@ bool jkxJedi::HasProtectedPainPose( ) {
 }
 
 bool jkxJedi::CheckPainActions( ) {
-	return aifl.pain && !HasProtectedPainPose( ) && idAI::CheckPainActions( );
+	// ReactToPainSource binds the selected channels during the damage callback.
+	return false;
+}
+
+// PM_CrouchAnim and PM_InCartwheel select only the legs in NPC_ChoosePainAnimation.
+static bool PainOnLegsOnly( const char *clip ) {
+	static const char *const poses[] = { "BOTH_SIT1",
+										 "BOTH_SIT2",
+										 "BOTH_SIT3",
+										 "BOTH_SIT2TO3",
+										 "BOTH_SIT3TO1",
+										 "BOTH_SIT3TO2",
+										 "BOTH_SIT4TO5",
+										 "BOTH_SIT4TO6",
+										 "BOTH_SIT5TO4",
+										 "BOTH_SIT5TO6",
+										 "BOTH_SIT6TO4",
+										 "BOTH_SIT6TO5",
+										 "BOTH_SIT7",
+										 "BOTH_CROUCH1",
+										 "BOTH_CROUCH1IDLE",
+										 "BOTH_CROUCH1WALK",
+										 "BOTH_CROUCH1WALKBACK",
+										 "BOTH_CROUCH2IDLE",
+										 "BOTH_CROUCH2TOSTAND1",
+										 "BOTH_CROUCH3",
+										 "BOTH_KNEES1",
+										 "LEGS_CRLEAN_LEFT1",
+										 "LEGS_CRLEAN_RIGHT1",
+										 "BOTH_CROUCHATTACKBACK1",
+										 "BOTH_ARIAL_LEFT",
+										 "BOTH_ARIAL_RIGHT",
+										 "BOTH_ARIAL_F1",
+										 "BOTH_CARTWHEEL_LEFT",
+										 "BOTH_CARTWHEEL_RIGHT" };
+	for ( const char *name : poses ) {
+		if ( !idStr::Icmp( name, clip ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void jkxJedi::PlaySaberPain( int anim ) {
+	const int  priorTorso = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( );
+	const int  priorStart = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetStartTime( );
+	const bool legsOnly	  = PainOnLegsOnly( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+	const int  previous	  = saberMoves.Current( );
+	const int  deadline	  = saberMoves.EndTime( );
+	nextAttack			  = Max( nextAttack, deadline );
+	saberMoves.Reset( );
+	attackStyle = 1;
+	spawnArgs.SetInt( "saberAnimLevel", attackStyle );
+	tactic	   = legsOnly ? READY : RECOVER;
+	phaseStart = gameLocal.time;
+	if ( legsOnly || priorTorso != anim ) {
+		PerformAction( "Torso_SaberMove", 0, true );
+		torsoAnim.idleAnim = false;
+		if ( !legsOnly ) {
+			animator.PlayAnim( ANIMCHANNEL_TORSO, anim, phaseStart, 100 );
+		}
+	}
+	if ( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != anim ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberPain", 0 );
+		PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+		legsAnim.idleAnim = false;
+		animator.PlayAnim( ANIMCHANNEL_LEGS, anim, phaseStart, 100 );
+	}
+	const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	const idAnimBlend *legs	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	phaseEnd				 = legsOnly ? phaseStart : torso->GetEndTime( );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_PAIN_BIND t=%d actor=%s previous=%d end=%d parts=%s clip=%s style=%d torso=%s:%d "
+						  "legs=%s:%d prior=%s:%d\n",
+						  phaseStart, GetName( ), previous, deadline, legsOnly ? "legs" : "both", painAnim.c_str( ),
+						  attackStyle, torso->AnimFullName( ), torso->GetStartTime( ), legs->AnimFullName( ),
+						  legs->GetStartTime( ), animator.AnimFullName( priorTorso ), priorStart );
+	}
 }
 
 // The SDK supplies the damage definition to Damage but only its amount to Pain.
@@ -717,6 +806,10 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 		const int anim = GetAnim( ANIMCHANNEL_TORSO, painAnim );
 		if ( anim ) {
 			SetPainDebounceTime( gameLocal.time + animator.AnimLength( anim ) );
+			if ( !cinematic && !aifl.scripted && !saberMoves.Paired( ) &&
+				 gameLocal.time >= spawnArgs.GetInt( "force_grip_until" ) ) {
+				PlaySaberPain( anim );
+			}
 			CheckCloak( );
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "JEDI_PAIN_POSE t=%d actor=%s selected=%s until=%d\n", gameLocal.time, GetName( ),
