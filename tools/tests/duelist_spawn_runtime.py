@@ -139,7 +139,7 @@ def main():
     ambush.add_argument("--ally-turn", type=int, choices=(0, 1, 2), help="shoot Luke until the retail difficulty threshold")
     ambush.add_argument("--ally-guilt", action="store_true", help="survive retaliation and check the ten-second guilt death")
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
-    ambush.add_argument("--npc-pull-player", action="store_true", help="check Desann's Pull impulse and the player's subsequent motion in Pit")
+    ambush.add_argument("--npc-pull-player", nargs="?", const="blaster", choices=("blaster", "saber"), help="check player knockback or saber resistance to Desann in Pit")
     ambush.add_argument("--outside-lock-push", action="store_true", help="aim a player Push at the Reborn in a Luke-Reborn lock")
     ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted", "strong-guard"), help="exercise player Pull and Push inputs in a paired saber lock")
     ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
@@ -167,6 +167,15 @@ def main():
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "give all",
                     "testWeaponScope weapon_e11", "remove tavion", "waitMsec 1200", "testMission call setupPlayerPull",
                     "waitMsec 100", "ai_debugActions thrower", "testMission call samplePlayerPull", "waitMsec 12000"]
+    if args.npc_pull_player == "saber":
+        commands = ["g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
+                    "god", "give all", "testWeaponScope weapon_saber", "remove tavion", "waitMsec 1200",
+                    "testMission call setupPlayerPull", "testMission call faceThrower", "ai_debugActions thrower",
+                    "saveGame player_pull_fixture"]
+        for draws in (0, 3, 7, 12, 18, 25):
+            if draws:
+                commands.extend(["loadGame player_pull_fixture", "ai_debugActions thrower"])
+            commands.extend([f'script "float i; for (i=0; i<{draws}; i++) {{ sys.random(1); }}"', f"echo PLAYER_PULL_TRIAL_{draws}", "waitMsec 2400"])
     if args.outside_lock_push:
         commands = ["g_skill 0", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 600",
                     "god", "notarget", "remove tavion", "waitMsec 800", "testMission call setupOutsideLock",
@@ -799,6 +808,10 @@ void setupPlayerPull() {
     entity owner = sys.spawn("desann");
     placeOnFloor(owner, '860 -1092 0');
     owner.setEnemy($player1);
+}
+void faceThrower() {
+    $player1.setViewAngles('0 82 0');
+    $player1.setKey("force_pull_level", "3");
 }
 void samplePlayerPull() {
     float deadline = sys.getTime() + 12;
@@ -1596,6 +1609,22 @@ void killShadow() {
                 math.dist(tuple(map(float, alert[2].split())), tuple(map(float, stuck[1].split()))) > 6):
             raise RuntimeError(f"Unexpected {charge} {sense} alert: {rows}, {stuck}, {alert}")
         print(stuck[0], alert[0])
+        return
+    if args.npc_pull_player == "saber":
+        trials = re.split(r"^PLAYER_PULL_TRIAL_\d+ *$", log, flags=re.M)[1:]
+        verified = 0
+        for trial in trials:
+            for match in re.finditer(r"^PLAYER_THROW_RESIST t=(\d+) caster=thrower pull=1 rank=3 both=0 until=(\d+)$", trial, re.M):
+                tick, end = map(int, match.groups())
+                after = trial[match.end():]
+                if end != tick + 600 or re.search(rf"^JEDI_THROW_VELOCITY t={tick} actor=player1 ", trial, re.M):
+                    raise RuntimeError(f"Resistance failed to suppress the impulse or set the retail deadline at {tick}")
+                if re.search(rf"^SABER_POSE t=\d+ actor=player1 .*?torso=BOTH_RESISTPUSH frame=[1-9]\d* start=(?:{tick}|{tick+16}) .*?legs=(?!BOTH_RESISTPUSH)\S+", after, re.M) is None:
+                    raise RuntimeError(f"Missing independent torso resistance pose for cast at {tick}")
+                verified += 1
+        if not verified:
+            raise RuntimeError("No rank-three player Pull resistance with confirmed torso playback")
+        print(f"Verified {verified} player Pull resistance poses with 600 ms recovery")
         return
     if args.npc_pull_player:
         hit = re.search(r"^JEDI_THROW_VELOCITY t=(\d+) actor=player1 pull=1 rank=3 distance=(\S+) strength=(\S+) before=(.+?) impulse=(.+?) after=(.+)$", log, re.M)

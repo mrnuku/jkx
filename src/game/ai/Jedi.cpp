@@ -3529,7 +3529,7 @@ bool jkxJedi::ResistLightning( ) {
 		 ( idStr::Icmp( GetEntityDefName( ), "luke" ) && idStr::Icmp( GetEntityDefName( ), "desann" ) ) ) {
 		return false;
 	}
-	const bool fullBody = ResistPoseUsesBothChannels( );
+	const bool fullBody = ResistPoseUsesBothChannels( *this );
 	StartPhase( RECOVER, "BOTH_RESISTPUSH", false, !fullBody );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_RESIST_POSE t=%d actor=%s both=%d\n", gameLocal.time, GetName( ), int( fullBody ) );
@@ -3538,8 +3538,8 @@ bool jkxJedi::ResistLightning( ) {
 	return true;
 }
 
-bool jkxJedi::ResistPoseUsesBothChannels( ) {
-	const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+bool jkxJedi::ResistPoseUsesBothChannels( idActor &actor ) {
+	const char *legs = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 	// PM_FlippingAnim, PM_RollingAnim and PM_SpinningSaberAnim inspect the actual leg clip.
 	static const char *const torsoOnlyClips[] = {
 		"BOTH_FLIP_F",
@@ -3622,7 +3622,7 @@ bool jkxJedi::ResistPoseUsesBothChannels( ) {
 		"BOTH_FJSS_TR_BL",
 		"BOTH_FJSS_TL_BR",
 	};
-	bool fullBody = GetPhysics( )->HasGroundContacts( );
+	bool fullBody = actor.GetPhysics( )->HasGroundContacts( );
 	for ( const char *clip : torsoOnlyClips ) {
 		if ( !idStr::Icmp( legs, clip ) ) {
 			fullBody = false;
@@ -3688,6 +3688,65 @@ void jkxJedi::HoldForceThrow( bool pull, bool torsoOnly ) {
 	}
 }
 
+// ForceThrow gives the human defender a counter before testing the ordinary shove.
+bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
+	const int		   now	 = gameLocal.time;
+	const idAnimBlend &legs	 = *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	const bool		   saber = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type );
+	if ( player.health <= 0 || player.spawnArgs.GetInt( "force_grip_target" ) != 0 ||
+		 ( !idStr::Icmp( GetEntityDefName( ), "desann" ) && JediRandomInt( 3 ) != 0 ) ||
+		 !player.GetPhysics( )->HasGroundContacts( ) || InKnockdown( legs, now ) ||
+		 jkxSaberMoveController::IsPaired( &player ) ||
+		 ( !saber && idStr::Icmp( player.spawnArgs.GetString( va( "def_weapon%d", player.GetCurrentWeapon( ) ) ),
+								  "weapon_fists" ) != 0 ) ) {
+		return false;
+	}
+	int weaponEnd = player.spawnArgs.GetInt( "force_weapon_until" );
+	if ( saber ) {
+		weaponEnd = Max( weaponEnd, static_cast<jkxWeaponSaber *>( player.weapon )->HeldMoves( ).EndTime( ) );
+	}
+	if ( weaponEnd - now >= now ) {
+		return false;
+	}
+	const int defense = player.spawnArgs.GetInt( pull ? "force_pull_level" : "force_push_level" );
+	if ( player.spawnArgs.GetInt( "forcePushUntil" ) <= now &&
+		 JediRandomInt( Max( 1, ( defense - rank ) * 2 + 2 ) ) == 0 ) {
+		return false;
+	}
+	idVec3 towardCaster = OutcastActorOrigin( *this ) - player.GetEyePosition( );
+	towardCaster.Normalize( );
+	if ( towardCaster * player.viewAngles.ToForward( ) <= 0.3f ) {
+		return false;
+	}
+	if ( saber ) {
+		static_cast<jkxWeaponSaber *>( player.weapon )->StopSwing( );
+	}
+	const bool running = player.GetPhysics( )->GetLinearVelocity( ).LengthSqr( ) > 10000.0f ||
+						 player.spawnArgs.GetInt( "force_push_level" ) >= 3 ||
+						 player.spawnArgs.GetInt( "force_pull_level" ) >= 3;
+	int		   hold	   = running ? 600 : 1000;
+	if ( player.spawnArgs.GetInt( "force_speed_until" ) > now ) {
+		hold = int( hold * cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( ) );
+	}
+	idPhysics_Player &physics = *static_cast<idPhysics_Player *>( player.GetPlayerPhysics( ) );
+	const bool		  both	  = !running && !physics.IsCrouching( ) && ResistPoseUsesBothChannels( player );
+	if ( !running ) {
+		physics.SetLinearVelocity( vec3_zero );
+		physics.SetKnockBack( hold );
+	}
+	const int clip = player.GetAnimator( )->GetAnim( "BOTH_RESISTPUSH" );
+	player.spawnArgs.SetBool( "force_resist_both", both );
+	player.spawnArgs.Set( "force_pose", "BOTH_RESISTPUSH" );
+	player.spawnArgs.SetInt( "force_pose_start", now );
+	player.spawnArgs.SetInt( "force_weapon_until", now + hold );
+	player.spawnArgs.SetInt( "forcePushUntil", now + player.GetAnimator( )->AnimLength( clip ) + 500 );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "PLAYER_THROW_RESIST t=%d caster=%s pull=%d rank=%d both=%d until=%d\n", now, GetName( ),
+						  int( pull ), rank, int( both ), now + hold );
+	}
+	return true;
+}
+
 // ForceThrow's target-side automatic defense for a living saber NPC.
 bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 	const int now = gameLocal.time;
@@ -3731,7 +3790,7 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 	}
 	if ( !pull && rank > 2 && JediRandomInt( 3 ) == 0 && spawnArgs.GetInt( "force_push_level" ) < 3 ) {
 		const idAnimBlend &pose = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
-		if ( InKnockdown( pose, now ) || !ResistPoseUsesBothChannels( ) ) {
+		if ( InKnockdown( pose, now ) || !ResistPoseUsesBothChannels( *this ) ) {
 			return true;
 		}
 		const float yawDelta = viewAxis[ 0 ].ToYaw( ) - caster.viewAxis[ 0 ].ToYaw( );
@@ -3761,7 +3820,7 @@ bool jkxJedi::PlayThrowResistance( idActor &caster, bool pull, bool noPenalty ) 
 		  spawnArgs.GetInt( "force_pull_level" ) >= 3 );
 	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool		   both = !running && GetPhysics( )->HasGroundContacts( ) && !CrouchPose( legs.AnimFullName( ) ) &&
-							  !InKnockdown( legs, now ) && ResistPoseUsesBothChannels( );
+							  !InKnockdown( legs, now ) && ResistPoseUsesBothChannels( *this );
 	if ( noPenalty ) {
 		const int clip = GetAnim( ANIMCHANNEL_TORSO, "BOTH_RESISTPUSH" );
 		if ( !clip ) {
@@ -3942,7 +4001,9 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 				static_cast<jkxJedi &>( target ).ReceiveForceThrow( *this, pull, rank );
 			}
 		} else if ( target.IsType( idPlayer::Type ) && !target.spawnArgs.GetBool( "force_immune" ) ) {
-			ApplyThrowVelocity( *this, target, pull, rank );
+			if ( !PlayerResistsThrow( static_cast<idPlayer &>( target ), pull, rank ) ) {
+				ApplyThrowVelocity( *this, target, pull, rank );
+			}
 		} else if ( !target.spawnArgs.GetBool( "force_immune" ) ) {
 			idPhysics *physics	  = target.GetPhysics( );
 			idVec3	   direction  = physics->GetOrigin( ) - origin;

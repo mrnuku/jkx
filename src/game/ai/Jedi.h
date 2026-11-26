@@ -157,8 +157,9 @@ private:
 							  float gravityScale = 1.0f );
 	bool CanStrongJump( bool midCut, bool advance );
 	bool TryForcePower( bool &attackPressed );
-	bool ResistPoseUsesBothChannels( );
+	static bool ResistPoseUsesBothChannels( idActor &actor );
 	bool PlayThrowResistance( idActor &caster, bool pull, bool noPenalty );
+	bool PlayerResistsThrow( idPlayer &player, bool pull, int rank );
 	bool ResistJediThrow( idActor &caster, bool pull, int rank );
 	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	void HoldForceThrow( bool pull, bool torsoOnly );
