@@ -283,6 +283,15 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 	if ( event->type == jk2::alertType_t::SOUND ||
 		 jk2::DirectedLightLevel( event->position ) * 255 >= TrooperDelay( 30, 180 ) ) {
 		InvestigateEvent( event->position, static_cast<int>( event->level ) );
+		if ( DebugActions( ) ) {
+			idEntityPtr<idEntity> owner;
+			owner.SetSpawnId( event->ownerSpawnId );
+			gameLocal.Printf( "ST_INVESTIGATE t=%d actor=%s owner=%s type=%s level=%d walk=%d enemy=%s\n",
+							  gameLocal.time, GetName( ), owner.GetEntity( ) ? owner.GetEntity( )->GetName( ) : "none",
+							  event->type == jk2::alertType_t::SOUND ? "sound" : "sight", int( event->level ),
+							  int( spawnArgs.GetBool( "investigateWalk" ) ),
+							  enemy.ent ? enemy.ent->GetName( ) : "none" );
+		}
 	}
 	return false;
 }

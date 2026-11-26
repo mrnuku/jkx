@@ -16,6 +16,7 @@
 
 #include "ai/AI.h"
 #include "jkx/ai/Jedi.h"
+#include "jkx/ai/AlertEvents.h"
 #include "jkx/OutcastRandom.h"
 #include "ai/AI_Manager.h"
 #include "Weapon.h"
@@ -9549,6 +9550,9 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 		// check for footstep / splash sounds
 		old = bobCycle;
 		bobCycle = (int)( old + bobmove * gameLocal.GetMSec() ) & 255;
+		if ( UsesJK2MovementBounds( ) && ( ( ( old + 64 ) ^ ( bobCycle + 64 ) ) & 128 ) ) {
+			jk2::PlayerFootstepAlert( *this );
+		}
 		bobFoot = ( bobCycle & 128 ) >> 7;
 		bobfracsin = idMath::Fabs( idMath::Sin( ( bobCycle & 127 ) / 127.0 * idMath::PI ) );
 	}

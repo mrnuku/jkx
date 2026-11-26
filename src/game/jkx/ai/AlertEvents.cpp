@@ -20,6 +20,28 @@ static void RemoveExpired( ) {
 	}
 }
 
+void PlayerFootstepAlert( idPlayer &player ) {
+	if ( !gameLocal.world || idStr::Icmp( gameLocal.world->spawnArgs.GetString( "title" ), "jk2" ) ) {
+		return;
+	}
+	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( player.GetPlayerPhysics( ) );
+	const idVec3			feet	= physics.GetOrigin( );
+	const idVec3			origin	= feet - physics.GetGravityNormal( ) * 24.0f;
+	if ( physics.OnLadder( ) ) {
+		AddAlertEvent( player, origin, 128, alertLevel_t::MINOR, alertType_t::SOUND, true );
+	} else if ( physics.GetWaterLevel( ) == WATERLEVEL_FEET ) {
+		AddAlertEvent( player, origin, 384, alertLevel_t::SUSPICIOUS, alertType_t::SOUND );
+		AddAlertEvent( player, origin, 512, alertLevel_t::MINOR, alertType_t::SIGHT );
+	} else if ( physics.GetWaterLevel( ) == WATERLEVEL_WAIST ) {
+		AddAlertEvent( player, origin, 256, alertLevel_t::MINOR, alertType_t::SOUND );
+		AddAlertEvent( player, origin, 512, alertLevel_t::SUSPICIOUS, alertType_t::SIGHT );
+	} else if ( physics.GetWaterLevel( ) == WATERLEVEL_NONE && physics.HasGroundContacts( ) &&
+				!physics.IsCrouching( ) && ( player.usercmd.buttons & BUTTON_RUN ) &&
+				( player.usercmd.forwardmove || player.usercmd.rightmove ) ) {
+		AddAlertEvent( player, feet, 256, alertLevel_t::MINOR, alertType_t::SOUND, true );
+	}
+}
+
 void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alertLevel_t level, alertType_t type,
 					bool needLOS ) {
 	if ( gameLocal.isMultiplayer || !gameLocal.world ||
@@ -33,6 +55,10 @@ void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alert
 	const alertEvent_t event = { position,		radius,			level,	type, gameLocal.GetSpawnId( &owner ),
 								 nextAlertId++, gameLocal.time, needLOS };
 	alerts.Append( event );
+	if ( !idStr::Cmp( ai_debugActions.GetString( ), "*" ) ) {
+		gameLocal.Printf( "NPC_ALERT t=%d owner=%s id=%d type=%d level=%d radius=%g origin=%s\n", gameLocal.time,
+						  owner.GetName( ), event.id, int( type ), int( level ), radius, position.ToString( ) );
+	}
 }
 
 struct listener_t {
@@ -56,6 +82,10 @@ struct listener_t {
 	bool ClearLOS( const alertEvent_t &event ) const {
 		trace_t trace;
 		gameLocal.TracePoint( &actor, trace, actor.GetEyePosition( ), event.position, MASK_OPAQUE, &actor );
+		if ( !idStr::Cmp( ai_debugActions.GetString( ), actor.GetName( ) ) ) {
+			gameLocal.Printf( "NPC_ALERT_LOS actor=%s id=%d fraction=%g hit=%d end=%s\n", actor.GetName( ), event.id,
+							  trace.fraction, trace.c.entityNum, trace.endpos.ToString( ) );
+		}
 		return trace.fraction == 1.0f;
 	}
 };
