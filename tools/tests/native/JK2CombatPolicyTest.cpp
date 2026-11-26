@@ -708,6 +708,17 @@ static bool CheckLowEvasion( ) {
 }
 
 static bool CheckRankStyles( ) {
+	IdleDraws draws = { { 0, 1, 2 }, { 3, 3, 3 }, 0, true };
+	if ( jk2::JediOpeningStyle( draws, 5, true, jk2::RANK_CIVILIAN, false, false, 2 ) != 5 ||
+		 jk2::JediOpeningStyle( draws, 0, true, jk2::RANK_ENSIGN, true, false, 2 ) != 2 ||
+		 jk2::JediOpeningStyle( draws, 0, true, jk2::RANK_LT, false, false, 2 ) != 3 ||
+		 jk2::JediOpeningStyle( draws, 0, false, jk2::RANK_LT, false, true, 2 ) != 2 || draws.count != 0 ||
+		 jk2::JediOpeningStyle( draws, 0, true, jk2::RANK_LT, true, false, 2 ) != 1 ||
+		 jk2::JediOpeningStyle( draws, 0, false, jk2::RANK_CIVILIAN, false, false, 2 ) != 2 ||
+		 jk2::JediOpeningStyle( draws, 0, false, jk2::RANK_LT, false, false, 2 ) != 3 || !draws.valid ||
+		 draws.count != 3 ) {
+		return false;
+	}
 	return jk2::JediSaberStyle( true, jk2::RANK_CIVILIAN, 3, 3 ) == 1 &&
 		   jk2::JediSaberStyle( true, jk2::RANK_LT_JG, 2, 3 ) == 1 &&
 		   jk2::JediSaberStyle( true, jk2::RANK_CREWMAN, 1, 1 ) == 2 &&

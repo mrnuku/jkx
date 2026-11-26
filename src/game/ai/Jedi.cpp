@@ -212,7 +212,15 @@ void jkxJedi::Spawn( ) {
 	if ( !spawnArgs.FindKey( "follow_distance" ) ) {
 		spawnArgs.SetFloat( "follow_distance", 96.0f );
 	}
-	AdjustSaberStyle( IsShadowtrooper( ) ? 1 + JediRandomInt( 3 ) : 1 );
+	const bool kyleClass  = !idStr::Icmp( spawnArgs.GetString( "npc_class", GetEntityDefName( ) ), "kyle" );
+	const int  fixedStyle = idMath::ClampInt( 0, 5, spawnArgs.GetInt( "saber_style" ) );
+	attackStyle = jk2::JediOpeningStyle( JediRandomInt, fixedStyle, team == TEAM_STROGG, Rank( ), IsShadowtrooper( ),
+										 kyleClass, cvarSystem->GetCVarInteger( "saberStyle" ) );
+	spawnArgs.SetInt( "saberAnimLevel", attackStyle );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_OPENING_STYLE actor=%s rank=%s style=%d\n", GetName( ),
+						  spawnArgs.GetString( "npc_rank" ), attackStyle );
+	}
 	move.fl.allowDirectional = true;
 	idDict args;
 	args.Set( "classname", "duelist_hilt" );
