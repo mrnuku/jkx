@@ -3529,6 +3529,16 @@ bool jkxJedi::ResistLightning( ) {
 		 ( idStr::Icmp( GetEntityDefName( ), "luke" ) && idStr::Icmp( GetEntityDefName( ), "desann" ) ) ) {
 		return false;
 	}
+	const bool fullBody = ResistPoseUsesBothChannels( );
+	StartPhase( RECOVER, "BOTH_RESISTPUSH", false, !fullBody );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_RESIST_POSE t=%d actor=%s both=%d\n", gameLocal.time, GetName( ), int( fullBody ) );
+	}
+	PlayDeflectSound( );
+	return true;
+}
+
+bool jkxJedi::ResistPoseUsesBothChannels( ) {
 	const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 	// PM_FlippingAnim, PM_RollingAnim and PM_SpinningSaberAnim inspect the actual leg clip.
 	static const char *const torsoOnlyClips[] = {
@@ -3619,12 +3629,7 @@ bool jkxJedi::ResistLightning( ) {
 			break;
 		}
 	}
-	StartPhase( RECOVER, "BOTH_RESISTPUSH", false, !fullBody );
-	if ( DebugActions( ) ) {
-		gameLocal.Printf( "JEDI_RESIST_POSE t=%d actor=%s both=%d\n", gameLocal.time, GetName( ), int( fullBody ) );
-	}
-	PlayDeflectSound( );
-	return true;
+	return fullBody;
 }
 
 bool jkxJedi::RepelGrip( idActor &caster, int gripRank ) {
@@ -3675,11 +3680,88 @@ void jkxJedi::HoldForceThrow( bool pull, bool torsoOnly ) {
 	const bool	speedActive = now < spawnArgs.GetInt( "force_speed_until" );
 	const float timeScale	= cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( );
 	phaseEnd				= now + jk2::ForceThrowHold( pull, speedActive, timeScale );
+	spawnArgs.SetInt( "forcePushUntil", animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) + 500 );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_THROW_HOLD t=%d actor=%s pull=%d speed=%d scale=%.6f until=%d animEnd=%d\n", now,
 						  GetName( ), int( pull ), int( speedActive ), timeScale, phaseEnd,
 						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) );
 	}
+}
+
+// ForceThrow's target-side automatic defense for a living saber NPC.
+bool jkxJedi::ResistJediThrow( jkxJedi &caster, bool pull, int rank ) {
+	const int now = gameLocal.time;
+	if ( JediRandomInt( 3 ) == 0 || health <= 0 || !spawnArgs.GetBool( "saber_equipped" ) ||
+		 ( !idStr::Icmp( caster.GetEntityDefName( ), "desann" ) && JediRandomInt( 3 ) != 0 ) ||
+		 !GetPhysics( )->HasGroundContacts( ) ) {
+		return false;
+	}
+	idVec3 direction = caster.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+	direction.Normalize( );
+	// Outcast compares remaining weaponTime against absolute level.time here.
+	const int remaining = Max( phaseEnd, saberMoves.EndTime( ) ) - now;
+	if ( direction * viewAxis[ 0 ] <= 0.3f || ( remaining >= now && spawnArgs.GetInt( "forcePushUntil" ) <= now ) ) {
+		return false;
+	}
+	// The NPC lock contest releases both contestants before casting a successful push.
+	if ( saberMoves.Paired( ) ) {
+		return true;
+	}
+	if ( !pull && rank > 2 && JediRandomInt( 3 ) == 0 && spawnArgs.GetInt( "force_push_level" ) < 3 ) {
+		const idAnimBlend &pose = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		if ( InKnockdown( pose, now ) || !ResistPoseUsesBothChannels( ) ) {
+			return true;
+		}
+		const float yawDelta = viewAxis[ 0 ].ToYaw( ) - caster.viewAxis[ 0 ].ToYaw( );
+		int fall = CrouchPose( pose.AnimFullName( ) ) ? 4 : ( idMath::Cos( DEG2RAD( yawDelta ) ) > 0.2f ? 3 : 1 );
+		if ( fall == 1 && !idStr::Icmp( caster.GetEntityDefName( ), "desann" ) &&
+			 idStr::Icmp( GetEntityDefName( ), "luke" ) ) {
+			fall = 2;
+		}
+		if ( StartPhase( KNOCKDOWN, va( "BOTH_KNOCKDOWN%d", fall ) ) ) {
+			spawnArgs.SetInt( "knockdownAnim", fall );
+			phaseEnd += JediRandomInt( 1301 ) - 300;
+			if ( caster.GetEnemy( ) == this ) {
+				caster.PlayNumberedVoice( "snd_gloat", 1 + JediRandomInt( 3 ) );
+				caster.spawnArgs.SetInt( "voice_next", now + 3000 );
+			}
+		}
+		return true;
+	}
+	const bool running =
+		( !idStr::Icmp( GetEntityDefName( ), "desann" ) || !idStr::Icmp( GetEntityDefName( ), "luke" ) ) &&
+		( physicsObj.GetLinearVelocity( ).LengthSqr( ) > 10000.0f || spawnArgs.GetInt( "force_push_level" ) >= 3 ||
+		  spawnArgs.GetInt( "force_pull_level" ) >= 3 );
+	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const bool		   both =
+		!running && !CrouchPose( legs.AnimFullName( ) ) && !InKnockdown( legs, now ) && ResistPoseUsesBothChannels( );
+	if ( !StartPhase( RECOVER, "BOTH_RESISTPUSH", false, !both ) ) {
+		return false;
+	}
+	const int animEnd = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
+	spawnArgs.SetInt( "forcePushUntil", animEnd + 500 );
+	int penalty = running ? 600 : 1000;
+	if ( spawnArgs.GetInt( "force_speed_until" ) > now ) {
+		penalty = int( penalty * cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( ) );
+	}
+	phaseEnd = now + penalty;
+	if ( !running ) {
+		physicsObj.SetLinearVelocity( vec3_zero );
+		spawnArgs.SetInt( "dodgeMoveUntil", phaseEnd );
+	}
+	int sound = 0;
+	if ( spawnArgs.GetInt( "voice_next" ) < now ) {
+		if ( !IsSpeaking( ) ) {
+			StartSound( "snd_pushfail", SND_CHANNEL_VOICE, 0, false, &sound );
+		}
+		spawnArgs.SetInt( "voice_next", now + 3000 );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_THROW_RESIST t=%d actor=%s caster=%s pull=%d both=%d running=%d until=%d sound=%d\n",
+						  now, GetName( ), caster.GetName( ), int( pull ), int( both ), int( running ), phaseEnd,
+						  sound );
+	}
+	return true;
 }
 
 bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
@@ -3751,15 +3833,18 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetInt( "pushDebounce", now + 200 );
 		const bool	 pull	   = power == FORCE_PULL;
 		const idVec3 origin	   = GetPhysics( )->GetOrigin( );
-		idPhysics	*physics   = target.GetPhysics( );
-		idVec3		 direction = physics->GetOrigin( ) - origin;
-		direction.z			   = 0.0f;
-		const float	 distance  = direction.Normalize( );
-		const float	 speed	   = pull ? Min( distance * 2.0f, 160.0f + 60.0f * rank ) : 210.0f + 65.0f * rank;
-		const idVec3 velocity  = direction * ( pull ? -speed : speed ) + idVec3( 0, 0, pull ? 96.0f : 125.0f );
-		// Native damage impulses from one actor to another are filtered out.
-		// Force knockback supplies launch velocity to the ordinary collision solver.
-		physics->SetLinearVelocity( velocity );
+		if ( !target.IsType( jkxJedi::Type ) ||
+			 !static_cast<jkxJedi &>( target ).ResistJediThrow( *this, pull, rank ) ) {
+			idPhysics *physics	  = target.GetPhysics( );
+			idVec3	   direction  = physics->GetOrigin( ) - origin;
+			direction.z			  = 0.0f;
+			const float	 distance = direction.Normalize( );
+			const float	 speed	  = pull ? Min( distance * 2.0f, 160.0f + 60.0f * rank ) : 210.0f + 65.0f * rank;
+			const idVec3 velocity = direction * ( pull ? -speed : speed ) + idVec3( 0, 0, pull ? 96.0f : 125.0f );
+			// Native damage impulses from one actor to another are filtered out.
+			// Force knockback supplies launch velocity to the ordinary collision solver.
+			physics->SetLinearVelocity( velocity );
+		}
 	} else if ( power == FORCE_SPEED ) {
 		spawnArgs.SetInt( "force_speed_until", now + 10000 );
 		spawnArgs.SetFloat( "npc_force_speed_scale", 1.0f + 0.25f * rank );

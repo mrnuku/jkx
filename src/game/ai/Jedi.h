@@ -155,6 +155,8 @@ private:
 							  float gravityScale = 1.0f );
 	bool CanStrongJump( bool midCut, bool advance );
 	bool TryForcePower( bool &attackPressed );
+	bool ResistPoseUsesBothChannels( );
+	bool ResistJediThrow( jkxJedi &caster, bool pull, int rank );
 	void HoldForceThrow( bool pull, bool torsoOnly );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );
