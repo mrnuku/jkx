@@ -17,6 +17,7 @@ def main():
     ambush.add_argument("--ambush-assigned", action="store_true")
     ambush.add_argument("--ambush-danger", action="store_true")
     ambush.add_argument("--patrol", action="store_true")
+    ambush.add_argument("--patrol-erosion", action="store_true", help="toggle retail enemy search on an idle Jedi with a lit saber")
     ambush.add_argument("--ranged-aggression", action="store_true")
     ambush.add_argument("--mind-resist", choices=("tavion", "reborn", "desann"))
     ambush.add_argument("--patrol-watch", action="store_true")
@@ -95,6 +96,14 @@ def main():
                     "testMission call reportMindCast", "waitMsec 1100", "testMission call releaseMindTarget",
                     "testMission call prepareMindCast", "waitMsec 100", "openq4_testInput 100 impulse 58 aim mind_target",
                     "waitMsec 160", "testMission call reportMindCast", "waitMsec 100"]
+    if args.patrol_erosion:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
+                    "testMission call setupPatrol", "waitMsec 300", "ai_debugActions patroller",
+                    "testMission call suspendPatrolSearch", "waitMsec 6000", "testMission call reportPatrolErosion",
+                    "testMission call lowerPatrolAggression", "waitMsec 200", "testMission call reportPatrolErosion",
+                    "testMission call resumePatrolSearch", "waitMsec 200", "testMission call reportPatrolErosion",
+                    "testMission call suspendFollowerSearch", "waitMsec 200", "testMission call reportPatrolErosion",
+                    "waitMsec 100"]
     if args.ranged_aggression:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 500", "god", "give all",
                     "testWeaponScope weapon_e11", "waitMsec 900", "testMission call setupPatrol",
@@ -353,14 +362,34 @@ void setupPatrol() {
     sys.setSpawnArg("name", "patroller");
     sys.setSpawnArg("origin", "895 -1220 -31");
     sys.setSpawnArg("angle", "180");
+    ''' + ('sys.setSpawnArg("leader", "");' if args.patrol_erosion else "") + '''
     ''' + ('''sys.setSpawnArg("no_enemy_chase", "1");
     sys.setSpawnArg("no_acrobatics", "1");
     sys.setSpawnArg("static", "1");''' if args.retarget else "") + '''
-    sys.spawn("reborn");
+    sys.spawn("''' + ('luke' if args.patrol_erosion else 'reborn') + '''");
 }
 void reportPatrol() {
     float acquired = ($patroller.getEnemy() == $player1);
     sys.println("JEDI_PATROL enemy=" + acquired + " watch=" + $patroller.getKey("watchTime") + " count=" + $patroller.getKey("investigateCount") + " blade=" + $patroller.getKey("saber_active"));
+}
+void suspendPatrolSearch() {
+    $patroller.jkxSetActor("SET_LOOK_FOR_ENEMIES", 0);
+    $patroller.setKey("aggression", "4");
+    $patroller.setKey("saber_active", "1");
+    $patroller.setKey("roamTime", "0");
+}
+void lowerPatrolAggression() {
+    $patroller.setKey("aggression", "3");
+}
+void resumePatrolSearch() {
+    $patroller.jkxSetActor("SET_LOOK_FOR_ENEMIES", 1);
+}
+void suspendFollowerSearch() {
+    $patroller.setLeader($player1);
+    suspendPatrolSearch();
+}
+void reportPatrolErosion() {
+    sys.println("PATROL_EROSION aggression=" + $patroller.getKey("aggression") + " blade=" + $patroller.getKey("saber_active") + " deadline=" + $patroller.getKey("roamTime") + " enemy=" + ($patroller.getEnemy() != $null_entity));
 }
 void approachPatrol() {
     $player1.setOrigin('785 -1220 -31');
@@ -1070,6 +1099,14 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.patrol_erosion:
+        rows = re.findall(r"^PATROL_EROSION aggression=(\d+) blade=([01]) deadline=(\d+) enemy=([01])$", log, re.M)
+        if (rows[:2] != [("4", "1", "0", "0"), ("3", "1", "0", "0")] or len(rows) != 4 or
+                [row[0] for row in rows[2:]] != ["2", "3"] or
+                any(row[1] != "0" or int(row[2]) <= 0 or row[3] != "0" for row in rows[2:])):
+            raise RuntimeError(f"Unexpected aggression for disabled patrol, enabled patrol and disabled follower: {rows}")
+        print("Disabled patrol, enabled patrol and disabled follower:", rows)
+        return
     if args.rear_opponent:
         hits = re.findall(r"^DUEL_REAR_TRACE t=(\d+) actor=tavion .*?hit=rear_actor grounded=([01])$", log, re.M)
         for tick, grounded in hits:
