@@ -162,6 +162,7 @@ private:
 	void EndForceChannel( bool playRelease );
 	bool ForceTrace( const idActor &target, float range ) const;
 	void UpdateThrownSaber( );
+	idVec3 ThrownSaberAim( const idVec3 &hand, float distance ) const;
 	void UpdateDroppedHilt( idVec3 &position, const idVec3 &hand );
 	void DropThrownHilt( const idVec3 &position, const idVec3 &velocity );
 	void PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &position );
