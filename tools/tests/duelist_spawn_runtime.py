@@ -25,6 +25,7 @@ def main():
     ambush.add_argument("--submerged-saber", choices=("water", "slime"))
     ambush.add_argument("--patrol-return", action="store_true", help="acquire a player from the returning saber trajectory")
     ambush.add_argument("--patrol-npc-return", action="store_true", help="acquire Desann from his returning saber")
+    ambush.add_argument("--sentry-untargetable-owner", action="store_true", help="keep the deployed sentry owner untargetable after knockdown")
     ambush.add_argument("--portable-sentry", action="store_true", help="deploy a PAS and check the Jedi push and owner handoff")
     ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
     ambush.add_argument("--shadowtroopers", action="store_true")
@@ -118,11 +119,13 @@ def main():
     if args.patrol_npc_return:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "ai_debugActions *",
                     "testMission call watchNpcReturn", "waitMsec 3000"]
-    if args.portable_sentry:
+    if args.portable_sentry or args.sentry_untargetable_owner:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "notarget",
                     "give all", "testMission call setupPatrol", "waitMsec 300", "testMission call placeRangedActors",
-                    "waitMsec 300", "use_sentry", "waitMsec 1300", "ai_debugActions patroller",
-                    "notarget", "testMission call targetPortableSentry", "waitMsec 1400"]
+                    "waitMsec 300", "use_sentry", "waitMsec 1300", "ai_debugActions patroller"]
+        if args.portable_sentry:
+            commands.append("notarget")
+        commands.extend(["testMission call targetPortableSentry", "waitMsec 3000"])
     if args.nonactor_reach:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupPatrol", "waitMsec 450", "ai_debugActions patroller",
@@ -331,6 +334,15 @@ void targetPortableSentry() {
         $patroller.setAngles('0 0 0');
         $patroller.setEnemy(sentry);
         sys.println("PAS_DEPLOY count=" + $player1.getKey("sentry_count") + " name=" + sentry.getName());
+        vector initial = sentry.getOrigin();
+        float deadline = sys.getTime() + 2.9;
+        while (sys.getTime() < deadline) {
+            vector delta = sentry.getOrigin() - initial;
+            vector forward = sys.angToForward(sentry.getAngles());
+            sys.println("PAS_POSE t=" + sys.getTime() + " dz=" + delta_z + " x=" + forward_x + " z=" + forward_z);
+            if (delta_z >= 12) { break; }
+            sys.waitFrame();
+        }
     }
 }
 void measureObjectReach() {
@@ -936,13 +948,24 @@ void killShadow() {
             raise RuntimeError(f"Wrong dry/submerged/dry blade or submerged requests: {states}, {requests}")
         print(args.submerged_saber, "blade:", states, "submerged decisions:", len(requests))
         return
-    if args.portable_sentry:
+    if args.portable_sentry or args.sentry_untargetable_owner:
         deploy = re.search(r"^PAS_DEPLOY count=4 name=(\w+)$", log, re.M)
         push = re.search(r"^JEDI_SENTRY_PUSH t=(\d+) actor=patroller target=(\w+) ", log, re.M)
-        empty = re.search(r"^JEDI_SENTRY_EMPTY t=(\d+) actor=patroller next=player1$", log, re.M)
+        owner = "none" if args.sentry_untargetable_owner else "player1"
+        empty = re.search(rf"^JEDI_SENTRY_EMPTY t=(\d+) actor=patroller next={owner}$", log, re.M)
         if not deploy or not push or not empty or deploy[1] != push[2] or int(empty[1]) <= int(push[1]):
             raise RuntimeError(f"Missing deployment, knockdown or owner handoff: {deploy}, {push}, {empty}")
-        print(deploy[0], push[0], empty[0])
+        samples = [tuple(map(float, row)) for row in re.findall(
+            r"^PAS_POSE t=([\d.]+) dz=([-\d.]+) x=([-\d.]+) z=([-\d.]+)$", log, re.M)]
+        moving = [dt for dt, dz, _, _ in samples if 0 < dz < 12]
+        if len(moving) < 3 or not samples or samples[0][1] != 0 or abs(samples[-1][1] - 12) > 0.02:
+            raise RuntimeError(f"Incomplete topple trajectory: {samples}")
+        for t, dz, x, z in samples:
+            fraction = max(0, min(1, (t * 1000 - int(push[1])) / 250))
+            pitch = math.radians(100 * dz / 12)
+            if abs(dz / 12 - fraction) > 0.07 or abs(x - math.cos(pitch)) > 0.015 or abs(z + math.sin(pitch)) > 0.015:
+                raise RuntimeError(f"Incorrect knockdown trajectory at {t}: {(dz, x, z)}, expected fraction {fraction}")
+        print(deploy[0], push[0], empty[0], len(moving), "intermediate poses, final", samples[-1])
         return
     if args.nonactor_reach:
         expected = re.search(r"^OBJECT_REACH expected=([\d.]+)", log, re.M)
