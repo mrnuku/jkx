@@ -80,7 +80,8 @@ private:
 		FLIP_ATTACK,
 		ATTACK_BOUNCE,
 		KNOCKDOWN,
-		GETTING_UP
+		GETTING_UP,
+		WALL_EVASION
 	};
 
 	jkxSaberMoveController saberMoves;
@@ -201,6 +202,7 @@ private:
 	void CombatIdle( idEntity &opponent );
 	void ConsumeSaberEvents( );
 	void AdjustSaberStyle( int requested );
+	bool WeaponBusy( ) const;
 	void UpdateSaberStyle( bool attacking );
 	void RateEnemy( const idEntity *target );
 	jkx::saberMoveName_t MovingAttack( );
