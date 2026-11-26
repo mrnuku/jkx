@@ -114,6 +114,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--weapons", action="store_true", help="exercise player and NPC weapon paths")
+    parser.add_argument("--hearing", action="store_true", help="compare a guard's response to walking and running on dry ground")
     parser.add_argument("--lift", action="store_true", help="check Jan reaches the static landing before the lift returns")
     parser.add_argument("--shuttle", action="store_true", help="check the guard spots and fires at a visible player")
     parser.add_argument("--officer", action="store_true", help="trace the first grey officer during the shuttle encounter")
@@ -261,6 +262,19 @@ def main() -> None:
             "setviewpos 1255 -229 -561 270", "waitMsec 250", "openq4_testInput 260 forward 127 use",
             "waitMsec 1000", "openq4_testInput 250 use", "waitMsec 23500", "testMission q3_stage_speaker_644",
         ]
+    if args.hearing:
+        label = "kejim-shuttle-hearing"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [
+            "developer 1", "devmap jk2/kejim_post", "waitMsec 1500", "god", "notarget", "in_alwaysRun 0",
+            """script '$q3_jan_347.remove()'""",
+            """script '$q3_stormtrooper_349.jkxSetActor("SET_IGNOREALERTS", 0)'""",
+            "ai_debugActions q3_stormtrooper_349",
+            "setviewpos 335 -1796 8 0", "waitMsec 500", "echo WALK_BEGIN",
+            "openq4_testInput 650 forward 127", "waitMsec 800", "echo WALK_END",
+            "setviewpos 335 -1796 8 0", "waitMsec 500", "echo RUN_BEGIN",
+            "openq4_testInput 900 forward 127 run", "waitMsec 1200", "getviewpos", "echo RUN_END",
+        ]
     if args.lift:
         label = "kejim-booth-lift"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -280,6 +294,14 @@ def main() -> None:
                      ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", "configs/" + config.name], 340 if args.lost_enemy else 180, visible=True)
+    if args.hearing:
+        walk = log.partition("\nWALK_BEGIN")[2].partition("\nWALK_END")[0]
+        run = log.partition("\nRUN_BEGIN")[2].partition("\nRUN_END")[0]
+        response = r"ST_INVESTIGATE .*actor=q3_stormtrooper_349 owner=player1 type=sound level=0 walk=0 enemy=none"
+        if not walk or not run or re.search(response, walk) or not re.search(response, run):
+            raise RuntimeError("Expected a minor audible alert only while running, without acquiring Kyle")
+        print("The guard heard Kyle run, held position and had no enemy. Walking produced no footstep alert.")
+        return
     if args.lift:
         if not re.search(r"NPC_NAV_START .*goal=leave_lift .*ground=q3_door_384", log):
             raise RuntimeError("Jan did not receive the landing order on the lift")

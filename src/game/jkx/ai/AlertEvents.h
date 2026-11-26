@@ -19,6 +19,7 @@ void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alert
 					bool needLOS = false );
 const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId = -1, bool soundsOnly = false );
 void ThrownSaberAlert( idActor &owner, const idVec3 &position, float bladeLength );
+void PlayerFootstepAlert( idPlayer &player );
 void ClearAlertEvents( );
 void SaveAlertEvents( idSaveGame &save );
 void RestoreAlertEvents( idRestoreGame &save );
