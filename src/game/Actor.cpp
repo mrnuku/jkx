@@ -3087,8 +3087,9 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 
 	// friendly fire damage
 	bool noDmgFeedback = false;
-	if ( attacker->IsType ( idActor::Type ) && static_cast<idActor*>(attacker)->team == team ) {
-		
+	if ( attacker->IsType( idActor::Type ) && static_cast<idActor *>( attacker )->team == team &&
+		 !( IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( this )->ReceivesAlliedHit( attacker ) ) ) {
+
 		OnFriendlyFire ( static_cast<idActor*>(attacker) );
 		
 		// jshepard:
@@ -3108,8 +3109,6 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 
 		// reduce friendly fire damage by the teamscale
 		damage = floor( damage * damageDef->GetFloat ( "teamScale", "0.5" ) );
-
-
 	}
 
 	if ( !IsType( idPlayer::GetClassType() ) && attacker->IsType( idAI::GetClassType() ) ) {
