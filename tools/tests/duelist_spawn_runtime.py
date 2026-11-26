@@ -139,6 +139,7 @@ def main():
     ambush.add_argument("--ally-turn", type=int, choices=(0, 1, 2), help="shoot Luke until the retail difficulty threshold")
     ambush.add_argument("--ally-guilt", action="store_true", help="survive retaliation and check the ten-second guilt death")
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
+    ambush.add_argument("--outside-lock-push", action="store_true", help="aim a player Push at the Reborn in a Luke-Reborn lock")
     ambush.add_argument("--player-lock-throw", nargs="?", const="charged", choices=("charged", "depleted", "strong-guard"), help="exercise player Pull and Push inputs in a paired saber lock")
     ambush.add_argument("--player-throw", action="store_true", help="drive direct Push and cone Pull against a grounded Jedi")
     args = parser.parse_args()
@@ -161,6 +162,17 @@ def main():
         commands.extend([f"g_skill {skill}", "devmap jk2/pit", "waitMsec 500",
                          "testMission call spawnDuelists", "waitMsec 200", "testMission call reportHealth",
                          "waitMsec 100"])
+    if args.outside_lock_push:
+        commands = ["g_skill 0", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 600",
+                    "god", "notarget", "remove tavion", "waitMsec 800", "testMission call setupOutsideLock",
+                    "waitMsec 160", "ai_debugActions lock_target", "testHitMaterials luke saberLock lock_target",
+                    "waitMsec 100", "saveGame outside_lock_fixture"]
+        for draws in (0, 8, 16):
+            if draws:
+                commands.extend(["loadGame outside_lock_fixture", "ai_debugActions lock_target"])
+            commands.extend([f'script "float i; for (i=0; i<{draws}; i++) {{ sys.random(1); }}"',
+                             f"echo OUTSIDE_LOCK_INPUT_{draws}", "openq4_testInput 100 impulse 54 aim lock_target",
+                             "waitMsec 300", "testMission call reportLockEnergy", "waitMsec 100"])
     if args.player_lock_throw:
         commands = ["g_skill 0", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
                     "god", "give all", "testWeaponScope weapon_saber", "waitMsec 1000",
@@ -768,6 +780,24 @@ void inspectRangedFloor() {
     vector n = sys.getTraceNormal();
     sys.println("RANGED_SUPPORT fraction=" + f + " normalZ=" + n_z + " pos=" + p);
 }
+void setupOutsideLock() {
+    placeOnFloor($player1, '752 -1196 0');
+    $player1.setKey("force_push_level", "3");
+    $player1.setKey("force_energy", "100");
+    sys.setSpawnArg("name", "lock_target");
+    sys.setSpawnArg("angle", "180");
+    sys.setSpawnArg("npc_rank", "civilian");
+    sys.setSpawnArg("force_push_level", "1");
+    sys.setSpawnArg("origin", "820 -1092 -30");
+    entity target = sys.spawn("reborn");
+    sys.setSpawnArg("name", "luke");
+    sys.setSpawnArg("angle", "0");
+    sys.setSpawnArg("npc_rank", "civilian");
+    sys.setSpawnArg("origin", "772 -1092 -30");
+    entity ally = sys.spawn("luke");
+    ally.setEnemy(target);
+    target.setEnemy(ally);
+}
 void setupPlayerLock() {
     placeOnFloor($player1, '820 -1092 0');
     $player1.setViewAngles('0 0 0');
@@ -1272,7 +1302,7 @@ void killShadow() {
     try:
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
                          profile, root / ".tmp/jkx/runtime-cache", label,
-                         (["+set", "com_fixedTic", "1"] if args.cloak_save or args.player_lock_throw else []) +
+                         (["+set", "com_fixedTic", "1"] if args.cloak_save or args.player_lock_throw or args.outside_lock_push else []) +
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
@@ -1539,6 +1569,30 @@ void killShadow() {
                 math.dist(tuple(map(float, alert[2].split())), tuple(map(float, stuck[1].split()))) > 6):
             raise RuntimeError(f"Unexpected {charge} {sense} alert: {rows}, {stuck}, {alert}")
         print(stuck[0], alert[0])
+        return
+    if args.outside_lock_push:
+        observations = re.split(r"^OUTSIDE_LOCK_INPUT_\d+ *$", log, flags=re.M)[1:]
+        if len(observations) != 3 or log.count("TEST_SABER_LOCK entered=1") != 1:
+            raise RuntimeError("Expected three third-party casts from the confirmed lock")
+        held_count = 0
+        for observation in observations:
+            part = observation.split("LOCK_ENERGY value=", 1)
+            held = re.search(r"^JEDI_LOCK_THROW_HELD t=(\d+) actor=lock_target caster=player1 partnerCast=0 pull=0 rank=3$", part[0], re.M)
+            shove = re.search(r"^JEDI_THROW_VELOCITY t=(\d+) actor=lock_target pull=0 rank=3 ", part[0], re.M)
+            if len(part) != 2 or bool(held) == bool(shove):
+                raise RuntimeError("Expected one confirmed defense or failed-resistance impulse")
+            tick = int((held or shove)[1])
+            if not re.match(rf"85 ready={tick+500} weapon={tick+650}\b", part[1]):
+                raise RuntimeError("Third-party Push lost its ordinary cost or weapon recovery")
+            if held:
+                ticks = [(int(t), int(deadline)) for t, deadline in re.findall(
+                    r"^SABER_LOCK_TICK t=(\d+) actor=lock_target peer=luke frame=\d+ end=(\d+)", part[0], re.M)]
+                if not ticks or len({deadline for _, deadline in ticks}) != 1 or not {tick+16, tick+160} <= {t for t, _ in ticks}:
+                    raise RuntimeError(f"Interrupted lock across third-party Push at {tick}: {ticks}")
+                held_count += 1
+            print(f"Third-party Push at {tick} ms: {'held lock' if held else 'failed resistance'}")
+        if not held_count:
+            raise RuntimeError("No third-party resistance observed")
         return
     if args.player_lock_throw:
         if "TEST_SABER_LOCK entered=1" not in log:

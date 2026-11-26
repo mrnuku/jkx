@@ -3707,6 +3707,11 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 	// ForceThrow clears the caster's half first. The defender still knows who held the lock.
 	if ( saberMoves.Paired( ) ) {
 		if ( !saberMoves.PairedWith( caster ) || pull || rank < 3 || spawnArgs.GetInt( "force_push_level" ) > 2 ) {
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JEDI_LOCK_THROW_HELD t=%d actor=%s caster=%s partnerCast=%d pull=%d rank=%d\n", now,
+								  GetName( ), caster.GetName( ), int( saberMoves.PairedWith( caster ) ), int( pull ),
+								  rank );
+			}
 			return true;
 		}
 		int hold = 500;
