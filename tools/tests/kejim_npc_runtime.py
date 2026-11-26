@@ -72,6 +72,8 @@ testMission q3_stormtrooper_349
 
 
 def verify_generator(log: str, after_alarm: bool) -> None:
+    if re.search(r"'player1' telefragged '[^']+'", log):
+        raise RuntimeError("A test station placed Kyle inside a live entity")
     if after_alarm:
         encounter = log.partition("\nBEFORE_GENERATOR_TRIGGER")[0]
         raised, marker, console = encounter.partition("\nBASE_ALERT 1")
@@ -222,14 +224,14 @@ def main() -> None:
             "developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 8000",
             "setviewpos 2710 -836 -770 90", "waitMsec 300", "getviewpos",
             "echo BEFORE_GENERATOR_TRIGGER", "listEntities *spawner*actor", "listEntities *mouse*", "echo WALK_TO_GENERATOR",
-            "openq4_testInput 1500 forward 127", "waitMsec 1700", "openq4_testInput 0", "getviewpos",
+            "openq4_testInput 1500 forward 127 run", "waitMsec 1700", "openq4_testInput 0", "getviewpos",
             "waitMsec 600", "listEntities *spawner*actor", "listEntities *mouse*",
             "testMission q3_combat_actor_spawner_193_actor", "ai_debugActions *",
             # Follow the dogleg to door 362. Its 64-unit lintel needs crouch clearance.
-            "openq4_testInput 190 back 127", "waitMsec 350", "getviewpos",
-            "openq4_testInput 870 right 127", "waitMsec 1050", "getviewpos",
-            "openq4_testInput 1280 forward 127", "waitMsec 1450", "getviewpos",
-            "openq4_testInput 1600 right 127", "waitMsec 1750", "getviewpos",
+            "openq4_testInput 190 back 127 run", "waitMsec 350", "getviewpos",
+            "openq4_testInput 870 right 127 run", "waitMsec 1050", "getviewpos",
+            "openq4_testInput 1280 forward 127 run", "waitMsec 1450", "getviewpos",
+            "openq4_testInput 1600 right 127 run", "waitMsec 1750", "getviewpos",
             "openq4_testInput 3100 crouch right 127", "waitMsec 3250", "getviewpos",
             "openq4_testInput 1500 aimEye q3_combat_actor_spawner_827_actor attack",
             "waitMsec 1600", "openq4_testInput 0", "waitMsec 5000", "getviewpos",
@@ -257,9 +259,13 @@ def main() -> None:
             "ai_debugActions *", "waitMsec 700", "setviewpos 560 -498 83 0", "waitMsec 350",
             "openq4_testInput 1450 forward 127", "waitMsec 17000", "setviewpos 950 -469 -443 0",
             "waitMsec 2400", "setviewpos 1170 -335 -565 90", "waitMsec 450",
-            "openq4_testInput 650 forward 127", "waitMsec 10850", "testMission q3_stage_speaker_644",
+            "openq4_testInput 650 forward 127 run", "waitMsec 10850", "testMission q3_stage_speaker_644",
             """script 'sys.println("BASE_ALERT " + $player1.jkxTestFloatVar("base_alerted", 17, 1))'""",
-            "setviewpos 1255 -229 -561 270", "waitMsec 250", "openq4_testInput 260 forward 127 use",
+            # Approach the console on foot so a surviving booth officer can block Kyle normally.
+            "setviewpos 1200 -176 -561 0", "waitMsec 350", "openq4_testInput 340 forward 127 run",
+            "waitMsec 550", "openq4_testInput 335 right 127 run",
+            "waitMsec 700", "getviewpos", "script \"$player1.setViewAngles('0 270 0')\"",
+            "openq4_testInput 260 forward 127 use",
             "waitMsec 1000", "openq4_testInput 250 use", "waitMsec 23500", "testMission q3_stage_speaker_644",
         ]
     if args.hearing:
