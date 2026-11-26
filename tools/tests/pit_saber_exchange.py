@@ -126,7 +126,26 @@ void obstructSettledHilt() {
         sys.radiusDamage($desann.getOrigin() + '0 0 20', other, other, other, "damage_saber_1", 0.5);
         sys.wait(0.3);
     }
-    sys.wait(4);
+    if ($hilt_panel.getIntKey("testAirPain")) {
+        vector before = $desann.getOrigin();
+        $desann.setLinearVelocity('0 0 240');
+        vector launch = $desann.getLinearVelocity();
+        float apex = before_z;
+        float until = sys.getTime() + 1;
+        while (sys.getTime() < until) {
+            sys.waitFrame();
+            vector sample = $desann.getOrigin();
+            sys.println("PAIN_HEIGHT t=" + sys.getTime() + " dz=" + (sample_z - before_z));
+            if (sample_z > apex) {
+                apex = sample_z;
+            }
+        }
+        vector after = $desann.getOrigin();
+        sys.println("PAIN_IMPULSE end=" + sys.getTime() + " startZ=" + before_z + " vz=" + launch_z + " apex=" + apex + " endZ=" + after_z);
+        sys.wait(3);
+    } else {
+        sys.wait(4);
+    }
     $hilt_panel.remove();
 }
 """)
@@ -1643,7 +1662,7 @@ def main():
     parser.add_argument("--require-throw-tracking", action="store_true", help="require a measured rank-three homing distance in a Jedi footwork decision")
     parser.add_argument("--throw-alternate", choices=("clear", "covered", "body-visible", "head-visible"),
                         help="introduce a second enemy after Desann throws and check homing with optional cover")
-    parser.add_argument("--hilt-recovery", choices=("clear", "blocked", "reload", "follower", "ledge"), help="qualify a boss slapping a thrown saber down in the ranged encounter")
+    parser.add_argument("--hilt-recovery", choices=("clear", "blocked", "airborne", "reload", "follower", "ledge"), help="qualify a boss slapping a thrown saber down in the ranged encounter")
     parser.add_argument("--require-catch", action="store_true", help="require a live NPC saber return in a native battle")
     parser.add_argument("--reload-throw", action="store_true", help="save and restore Luke's throw during his Grip counter")
     parser.add_argument("--require-force-during-throw", action="store_true",
@@ -2082,8 +2101,8 @@ def main():
             if args.wrist_wall:
                 native.extend(['spawn func_static name wrist_panel solid 1 origin "400 -750 -100" mins "-7 -7 -7" maxs "7 7 7"',
                                'testMission call obstructReturn'])
-            if args.hilt_recovery in ("blocked", "follower", "ledge"):
-                native.extend([f'spawn func_static name hilt_panel solid 1 testFollower {int(args.hilt_recovery == "follower")} testLedge {int(args.hilt_recovery == "ledge")} origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20"',
+            if args.hilt_recovery in ("blocked", "airborne", "follower", "ledge"):
+                native.extend([f'spawn func_static name hilt_panel solid 1 testAirPain {int(args.hilt_recovery == "airborne")} testFollower {int(args.hilt_recovery == "follower")} testLedge {int(args.hilt_recovery == "ledge")} origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20"',
                                'testMission call obstructSettledHilt'])
             if args.return_wall:
                 native.extend([f'spawn func_static name return_panel solid 1 origin "400 -750 -100" mins "-20 -20 -20" maxs "20 20 20" testExhaust {int(args.exhaust_return)}',
@@ -2542,7 +2561,7 @@ void presentAlternateTarget() {
     if reload_hilt:
         observation = re.compile(r"^DUEL_HILT_DROP .*actor=desann target=luke")
         clock_commands = "waitMsec 32\ntestMission player1"
-    with pit_fixture_script(profile, args.wrist_wall or args.hilt_recovery in ("blocked", "follower", "ledge") or args.return_wall, functions), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
+    with pit_fixture_script(profile, args.wrist_wall or args.hilt_recovery in ("blocked", "airborne", "follower", "ledge") or args.return_wall, functions), battle_clock(args.battle and not args.reload_throw, native_cfg, engine_log,
                       clock_commands, re.compile(rf"testMission: name=(?:luke|{args.opponent}) health=(?:0\b|-\d+)"),
                       20 if reload_hilt else args.battle_limit, observation):
         log = native_run(root / ".install/openQ4-client_x64.exe", root / ".install", args.q4.resolve(),
@@ -2874,6 +2893,13 @@ void presentAlternateTarget() {
                     coasts = re.findall(r"^JEDI_PAIN_COAST t=(\d+) actor=desann cmd=\d+ origin=([^\n]+?) "
                                         r"input=([^\n]+?) speed=([\d.]+) coast=([\d.]+) dt=([\d.]+)$", grounded, re.M)
                     stationary = []
+                    if args.hilt_recovery == "airborne":
+                        elevated = {round(float(t) * 1000) for t, dz in re.findall(
+                            r"^PAIN_HEIGHT t=([\d.]+) dz=([-\d.]+)$", native_trace, re.M) if float(dz) > 12}
+                        aloft = elevated.intersection(map(int, pain_decisions))
+                        if len(aloft) < 2 or aloft.intersection(int(row[0]) for row in coasts):
+                            raise RuntimeError(f"Invalid airborne pain decisions or grounded coast while elevated: {sorted(aloft)}")
+                        print(f"Airborne pain decisions above launch: {sorted(aloft)}")
                     moving = False
                     for tick, origin, route_delta, speed, coast, dt in coasts:
                         speed, coast, dt = float(speed), float(coast), float(dt)
@@ -2883,8 +2909,8 @@ void presentAlternateTarget() {
                         moving |= speed > 1 and coast > 0
                         if coast == 0 and math.hypot(*map(float, route_delta.split()[:2])) > 0.1:
                             stationary.append((int(tick), tuple(map(float, origin.split()[:2]))))
-                    if not moving or not any(0 < t2-t1 <= 16 and math.dist(p1, p2) < 0.01
-                                             for (t1, p1), (t2, p2) in zip(stationary, stationary[1:])):
+                    if args.hilt_recovery == "blocked" and (not moving or not any(0 < t2-t1 <= 16 and math.dist(p1, p2) < 0.01
+                                             for (t1, p1), (t2, p2) in zip(stationary, stationary[1:]))):
                         raise RuntimeError("Desann did not coast to a physical stop with the route still active")
                     print(f"Grounded pain motion: {len(coasts)} samples, {len(stationary)} stopped with pending movement")
                     print(f"Obstructed hilt received {len(goals)} decisions; {len(in_pain)} decisions during pain")
