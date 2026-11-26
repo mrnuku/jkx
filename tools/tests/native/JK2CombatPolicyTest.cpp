@@ -11,7 +11,12 @@
 static bool CheckTrooperSight( ) {
 	using jk2::notice_t;
 	using jk2::blockedShot_t;
-	return jk2::ResolveBlockedShot( false, false, true, false, false ) == blockedShot_t::DUCK_SQUADMATE &&
+	return jk2::SleepShuffle( 0, -1, -1 ) == jk2::sleepAction_t::STIR &&
+		   jk2::SleepShuffle( 2000, 4000, 2000 ) == jk2::sleepAction_t::WAIT &&
+		   jk2::SleepShuffle( 2001, 4000, 2000 ) == jk2::sleepAction_t::CHECK_SIGHT &&
+		   jk2::SleepShuffle( 4000, 4000, 4001 ) == jk2::sleepAction_t::WAIT &&
+		   jk2::SleepShuffle( 4001, 4000, 4001 ) == jk2::sleepAction_t::STIR &&
+		   jk2::ResolveBlockedShot( false, false, true, false, false ) == blockedShot_t::DUCK_SQUADMATE &&
 		   jk2::ResolveBlockedShot( false, false, true, false, true ) == blockedShot_t::SEEK_CLEAR_SHOT &&
 		   jk2::ResolveBlockedShot( false, false, false, false, false ) == blockedShot_t::SEEK_CLEAR_SHOT &&
 		   jk2::ResolveBlockedShot( true, false, true, false, false ) == blockedShot_t::STAND &&
