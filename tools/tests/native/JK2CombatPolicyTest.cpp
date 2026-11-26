@@ -62,6 +62,17 @@ static bool CheckSquadPointChoices( ) {
 		 SquadEnemyContact( 180101, 180100 ) != enemyContact_t::ENGAGED ) {
 		return false;
 	}
+	bool retreat = false;
+	if ( UnderFirePointFlags( weapon_t::WP_BLASTER, 0, 11, RANK_CREWMAN, retreat ) != CP_COVER || retreat ||
+		 UnderFirePointFlags( weapon_t::WP_BLASTER, 0, 10, RANK_CREWMAN, retreat ) !=
+			 ( CP_COVER | CP_FLEE | CP_AVOID | CP_RETREAT ) ||
+		 !retreat || UnderFirePointFlags( weapon_t::WP_BLASTER, 0, 10, RANK_ENSIGN, retreat ) != CP_COVER || retreat ||
+		 UnderFirePointFlags( weapon_t::WP_SABER, 256 * 256, 11, RANK_CREWMAN, retreat ) != CP_ANY || retreat ||
+		 UnderFirePointFlags( weapon_t::WP_SABER, 255 * 255, 11, RANK_ENSIGN, retreat ) !=
+			 ( CP_AVOID_ENEMY | CP_COVER | CP_AVOID | CP_RETREAT ) ||
+		 retreat ) {
+		return false;
+	}
 	if ( RetreatPointPass( 513 * 513, true, true, false ) != 0 ||
 		 RetreatPointPass( 513 * 513, true, true, true ) != 4 || RetreatPointPass( 100, true, true, true ) != 1 ||
 		 RetreatPointPass( 100, true, false, true ) != 2 || RetreatPointPass( 100, false, true, true ) != 3 ) {

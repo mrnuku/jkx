@@ -9,6 +9,7 @@ public:
 	CLASS_STATES_PROTOTYPE( jkxStormtrooper );
 
 protected:
+	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
 	bool CheckForEnemy( bool useFov, bool force = false ) override;
 	bool CheckActions( ) override;
 	bool UpdateRunStatus( ) override;

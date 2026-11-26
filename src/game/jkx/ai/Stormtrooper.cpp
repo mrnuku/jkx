@@ -17,6 +17,24 @@ CLASS_STATES_DECLARATION( jkxStormtrooper )
 STATE( "State_Combat", jkxStormtrooper::State_Trooper )
 END_CLASS_STATES
 
+// Outcast NPC_ST_Pain changes posture before the common NPC pain sequence.
+bool jkxStormtrooper::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction,
+							int location ) {
+	spawnArgs.SetBool( "underFire", true );
+	spawnArgs.Delete( "duck" );
+	spawnArgs.Delete( "hideTime" );
+	spawnArgs.SetInt( "stand", gameLocal.time + 2000 );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "ST_PAIN t=%d actor=%s damage=%d stand=%d\n", gameLocal.time, GetName( ), damage,
+						  spawnArgs.GetInt( "stand" ) );
+	}
+	const bool flinched = jkxNPC::Pain( inflictor, attacker, damage, direction, location );
+	if ( damage == 0 && health > 0 ) {
+		PlayCombatVoice( "pushed" );
+	}
+	return flinched;
+}
+
 bool jkxStormtrooper::CheckActions( ) {
 	if ( team != AITEAM_STROGG || spawnArgs.GetBool( "force_fire" ) ) {
 		return jkxNPC::CheckActions( );
@@ -631,7 +649,7 @@ void jkxStormtrooper::AssignManeuver( jk2::squad_t &group ) {
 		 spawnArgs.GetBool( "weapon_none" ) || gameLocal.time < spawnArgs.GetInt( "flee" ) ) {
 		return;
 	}
-	if ( gameLocal.time < spawnArgs.GetInt( "stand" ) || TransferMoveGoal( group ) ) {
+	if ( TransferMoveGoal( group ) ) {
 		return;
 	}
 	const bool duck = spawnArgs.GetInt( "duck" ) > gameLocal.time && spawnArgs.GetInt( "stand" ) <= gameLocal.time;
@@ -644,11 +662,34 @@ void jkxStormtrooper::AssignManeuver( jk2::squad_t &group ) {
 			SetCombatPointCrouch( false );
 		}
 	}
+	bool retreat  = false;
+	int	 hitFlags = jk2::CP_ANY;
+	if ( spawnArgs.GetBool( "underFire" ) ) {
+		spawnArgs.Delete( "underFire" );
+		if ( spawnArgs.GetInt( "squadState" ) != static_cast<int>( jk2::squadState_t::RETREAT ) ) {
+			idEntityPtr<idEntity> commander;
+			commander.SetSpawnId( group.commander );
+			const int		  rank = commander.GetEntity( ) ? commander.GetEntity( )->spawnArgs.GetInt( "rank" ) : 0;
+			const pvsHandle_t pvs  = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
+			const bool		  inPVS =
+				gameLocal.pvs.InCurrentPVS( pvs, enemy.ent->GetPVSAreas( ), enemy.ent->GetNumPVSAreas( ) );
+			gameLocal.pvs.FreeCurrentPVS( pvs );
+			if ( !inPVS && health > 10 && gameLocal.time >= spawnArgs.GetInt( "roamTime" ) &&
+				 gameLocal.time >= spawnArgs.GetInt( "hideTime" ) ) {
+				hitFlags = jk2::CP_CLEAR | jk2::CP_COVER;
+			} else {
+				const float distance =
+					( enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
+				hitFlags =
+					jk2::UnderFirePointFlags( jkxWeaponFire::Equipped( *enemy.ent ), distance, health, rank, retreat );
+			}
+		}
+	}
 	// ST_Commander has a stationary member cover a runner once at its assigned point.
 	const bool runner = group.stateCounts[ static_cast<int>( jk2::squadState_t::SCOUT ) ] ||
 						group.stateCounts[ static_cast<int>( jk2::squadState_t::TRANSITION ) ] ||
 						group.stateCounts[ static_cast<int>( jk2::squadState_t::RETREAT ) ];
-	if ( runner && !move.fl.moving ) {
+	if ( !hitFlags && runner && !move.fl.moving ) {
 		idEntityPtr<idEntity> point;
 		if ( point.SetSpawnId( spawnArgs.GetInt( "cp_point" ) ) && point.GetEntity( ) &&
 			 ( physicsObj.GetOrigin( ) - point.GetEntity( )->GetPhysics( )->GetOrigin( ) ).LengthSqr( ) <=
@@ -659,7 +700,7 @@ void jkxStormtrooper::AssignManeuver( jk2::squad_t &group ) {
 			return;
 		}
 	}
-	if ( jk2::SquadEnemyContact( gameLocal.time, group.lastSeen ) == jk2::enemyContact_t::SCOUT ) {
+	if ( !hitFlags && jk2::SquadEnemyContact( gameLocal.time, group.lastSeen ) == jk2::enemyContact_t::SCOUT ) {
 		ReleaseCombatPoint( );
 		if ( move.moveCommand != MOVE_TO_POSITION || !move.moveDest.Compare( group.lastPosition, 0.01f ) ) {
 			if ( MoveTo( group.lastPosition, 16 ) ) {
@@ -668,15 +709,19 @@ void jkxStormtrooper::AssignManeuver( jk2::squad_t &group ) {
 		}
 		return;
 	}
-	if ( group.lastClearShot < gameLocal.time - 5000 && !spawnArgs.GetInt( "cp_point" ) &&
+	if ( !hitFlags && group.lastClearShot < gameLocal.time - 5000 && !spawnArgs.GetInt( "cp_point" ) &&
 		 ( gameLocal.time < spawnArgs.GetInt( "roamTime" ) ||
 		   jk2::RandomInteger( gameLocal.random, group.members.Num( ) + 1 ) ) ) {
 		return;
 	}
+	if ( hitFlags ) {
+		ReleaseCombatPoint( );
+	}
 	if ( !spawnArgs.GetInt( "cp_point" ) && gameLocal.time >= spawnArgs.GetInt( "cp_retry" ) ) {
 		const bool officer = group.commander == gameLocal.GetSpawnId( this ) &&
 							 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "imperial" );
-		int		   flags   = jk2::SquadPointFlags( officer, group.morale, group.members.Num( ), gameLocal.random );
+		int flags =
+			hitFlags ? hitFlags : jk2::SquadPointFlags( officer, group.morale, group.members.Num( ), gameLocal.random );
 		if ( spawnArgs.GetBool( "cover_nearest" ) ) {
 			flags &= ~( jk2::CP_FLANK | jk2::CP_APPROACH_ENEMY | jk2::CP_CLOSEST );
 			flags |= jk2::CP_NEAREST;
@@ -687,8 +732,12 @@ void jkxStormtrooper::AssignManeuver( jk2::squad_t &group ) {
 		spawnArgs.SetInt( "squadPointFlags", flags );
 	}
 	if ( UpdateCombatPoint( true ) ) {
-		const jk2::squadState_t state =
-			move.fl.moving ? jk2::squadState_t::TRANSITION : jk2::squadState_t::STAND_AND_SHOOT;
+		jk2::squadState_t state = jk2::squadState_t::STAND_AND_SHOOT;
+		if ( move.fl.moving ) {
+			const bool retreating =
+				retreat || spawnArgs.GetInt( "squadState" ) == static_cast<int>( jk2::squadState_t::RETREAT );
+			state = retreating ? jk2::squadState_t::RETREAT : jk2::squadState_t::TRANSITION;
+		}
 		if ( DebugActions( ) && spawnArgs.GetInt( "squadState" ) != static_cast<int>( state ) ) {
 			gameLocal.Printf( "ST_ORDER t=%d member=%s commander=%d point=%d state=%d\n", gameLocal.time, GetName( ),
 							  group.commander, spawnArgs.GetInt( "cp_point" ), static_cast<int>( state ) );
@@ -754,7 +803,7 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			}
 		}
 		TurnToward( enemy.lastKnownPosition );
-		if ( !RangedChaseEnabled( ) || IsHoldingPosition( ) || gameLocal.time < spawnArgs.GetInt( "stand" ) ) {
+		if ( !RangedChaseEnabled( ) || IsHoldingPosition( ) ) {
 			if ( move.fl.moving ) {
 				StopMove( MOVE_STATUS_DONE );
 			}
