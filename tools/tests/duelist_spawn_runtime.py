@@ -109,6 +109,8 @@ def main():
     ambush.add_argument("--cloak", action="store_true")
     ambush.add_argument("--cloak-save", action="store_true", help="reload during a wounded Shadowtrooper's cloak transition")
     ambush.add_argument("--gloat", action="store_true")
+    ambush.add_argument("--gloat-player", action="store_true", help="allow Tavion to defeat the player at the authored Pit start")
+    ambush.add_argument("--gloat-script", action="store_true", help="interrupt an ongoing victory approach with an SDK scripted pose")
     ambush.add_argument("--patrol-targets", action="store_true")
     ambush.add_argument("--retarget", action="store_true")
     ambush.add_argument("--gloat-ally", action="store_true")
@@ -147,7 +149,7 @@ def main():
     if args.ignore_pain and not args.ambush_pain:
         parser.error("--ignore-pain requires --ambush-pain")
     charge, _, sense = (args.follow_charge or "").partition("-")
-    victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget or args.gloat_save
+    victory_case = args.gloat or args.gloat_ally or args.gloat_third_party or args.gloat_retarget or args.gloat_save or args.gloat_script
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
@@ -471,6 +473,12 @@ def main():
             "testMission call reportSaveMarker", "waitMsec 12000", "testMission call reportVictory", "waitMsec 100"]
     if args.gloat_retarget:
         commands[-3:-3] = ["testMission call enterVictoryView", "waitMsec 300", "testMission call reportNewEnemy"]
+    if args.gloat_script:
+        commands[-3:-3] = ["testMission call interruptVictory", "waitMsec 1500", "testMission call reportVictoryScript"]
+    if args.gloat_player:
+        commands = ["g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
+                    "ai_debugActions tavion", "openq4_testInput 2200 forward 127 aim tavion",
+                    "waitMsec 45000", "testMission player1"]
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
@@ -1337,6 +1345,13 @@ void reportNewEnemy() {
 void reportVictory() {
     sys.println("VICTORY_RESULT hp=" + $victim.getHealth() + " target=" + $victor.getKey("gloatEnemy") + " blade=" + $victor.getKey("saber_active") + " until=" + $victor.getKey("gloatTime"));
 }
+void interruptVictory() {
+    $victor.scriptedAnim("BOTH_STAND1", 0, 1, 0);
+    sys.println("VICTORY_SCRIPT start");
+}
+void reportVictoryScript() {
+    sys.println("VICTORY_SCRIPT busy=" + !$victor.scriptedDone());
+}
 void reportCloak() {
     sys.println("SHADOW_STATE " + $shadow_one.getKey("cloaked") + " " + $shadow_one.getHealth() + " " + $shadow_one.getKey("uncloaking"));
 }
@@ -1362,6 +1377,21 @@ void killShadow() {
     failed_placement = re.search(r"^PLACEMENT_FAILED .+$", log, re.M)
     if failed_placement:
         raise RuntimeError(failed_placement[0])
+    if args.gloat_player:
+        hits = re.findall(r"^JKX_DUELIST_HIT tavion player1 (-?\d+) t=(\d+)", log, re.M)
+        kills = [int(tick) for health, tick in hits if int(health) <= 0]
+        decisions = re.findall(r"^JEDI_GLOAT t=(\d+) actor=tavion victim=player1 aggression=\d+ until=(\d+)", log, re.M)
+        calls = re.findall(r"^JEDI_VICTORY t=(\d+) actor=tavion event=[123] sound=([1-9]\d*) ", log, re.M)
+        shutdowns = re.findall(r"^JEDI_BLADE_SOUND t=(\d+) actor=tavion active=0 ", log, re.M)
+        if len(kills) != 1 or not decisions or len(calls) != 1 or shutdowns != [calls[0][0]]:
+            raise RuntimeError(f"Player victory sequence incomplete: hits={hits} calls={calls} off={shutdowns}")
+        first = int(decisions[0][0])
+        last, deadline = map(int, decisions[-1])
+        victory = int(calls[0][0])
+        if not (kills[0] <= first <= victory <= last < deadline == victory + 10000 and deadline - last <= 116):
+            raise RuntimeError(f"Unexpected victory timing: kill={kills[0]} first={first} off={victory} last={last} end={deadline}")
+        print(f"Player defeated at {kills[0]}, victory and saber shutdown at {victory}, final gloat tick {last}")
+        return
     if args.patrol_erosion:
         rows = re.findall(r"^PATROL_EROSION aggression=(\d+) blade=([01]) deadline=(\d+) enemy=([01])$", log, re.M)
         if (rows[:2] != [("4", "1", "0", "0"), ("3", "1", "0", "0")] or len(rows) != 4 or
@@ -1907,6 +1937,14 @@ void killShadow() {
     if victory_case:
         rows = re.findall(r"^VICTORY_RESULT hp=(-?\d+) target=(\d*) blade=(\d+) until=(\d*)", log, re.M)
         decisions = re.findall(r"^JEDI_GLOAT t=(\d+) actor=victor victim=victim aggression=(\d+) until=(\d+) goal=(\S+)", log, re.M)
+        if args.gloat_script:
+            before, marker, after = log.partition("VICTORY_SCRIPT start")
+            if (not marker or len(rows) != 2 or not rows[0][1] or rows[1][1] or
+                    not re.search(r"^JEDI_GLOAT .* goal=victim$", before, re.M) or
+                    "VICTORY_SCRIPT busy=1" not in after or re.search(r"^JEDI_(GLOAT|VICTORY) ", after, re.M)):
+                raise RuntimeError(f"Script failed to interrupt the victory approach: {rows} {decisions[:1]}")
+            print(f"Script took over from the corpse approach: {rows}")
+            return
         if args.gloat_save:
             if (len(rows) != 3 or not rows[0][1] or int(rows[0][0]) >= 0 or rows[0][2] != "0" or
                     rows[1] != rows[0] or rows[2] != (rows[0][0], "", "0", rows[0][3]) or
