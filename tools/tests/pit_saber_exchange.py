@@ -1170,6 +1170,16 @@ def report_held_fire(native_trace):
 
 
 def report_attack_playback(trace):
+    for decision in re.finditer(r"^JEDI_UNARMED_EVASION t=(\d+) actor=(\w+) acted=([01]) duckUntil=(\d+) move=\d+$",
+                                trace, re.M):
+        tick, actor, acted, until = decision.groups()
+        duck = re.search(rf"^DUEL_DUCK t={tick} actor={actor} duration=(\d+) height=[-\d.]+ hull=([\d.]+)$", trace, re.M)
+        if duck and (acted != "1" or int(until) != int(tick) + int(duck[1])):
+            raise RuntimeError(f"{actor} crouched without a matching unarmed evasion decision at {tick}")
+        if re.search(rf"^SABER_POSE t={tick} actor={actor} ", trace, re.M):
+            raise RuntimeError(f"{actor} submitted a held blade during unarmed evasion at {tick}")
+        if duck:
+            print(f"{actor} ducked unarmed at {tick} ms, hull {duck[2]}, until {until}")
     contact_binds = {(actor, tick, move): clip for actor, move, clip, tick in re.findall(
         r"^SABER_BIND actor=(\S+) move=(\d+) clip=(\S+) .*?start=(\d+) end=\d+ event=blade_contact$", trace, re.M)}
     deflections = {}

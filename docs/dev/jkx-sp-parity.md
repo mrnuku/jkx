@@ -2812,3 +2812,11 @@ The medium near-placement disarm trace establishes the previously missing overla
 Jedi_EvasionSaber skips the initial held-blade block when the saber is in flight. Its failed-strafe fallback can still call Jedi_SaberBlock against an attacker. Jedi_SaberBlockGo treats the missing weapon as busy, allowing a body evasion. JKX now observes the attacker's blade independently of the defender's ignition and applies the in-flight restriction to the initial block. On easy and ordinary medium difficulty, eligible in-flight recalculations draw 50, 100 or 150 ms. Dodge and cartwheel retain their animation-based delays. A thrown enemy saber also ends a taunt and reignites an available held blade before defense selection.
 
 The second medium Reborn disarm trial exercised uninterrupted recoil. Reborn dropped the hilt at 143776 ms, selected it at 144800 and 144912, finished recoil at 144928 and caught at 144992. All 157 ordinary cuts with successors were accounted for. The in-flight failed-strafe branch was not selected in this trial; its live execution remains open.
+
+### Unarmed evasion in ordinary NPC combat
+
+At ebe054697 all six medium bridge/walkway fights ended in a death. The three bridge runs resumed contact at 8544, 12880 and 18064 ms after Luke started 80 units below Tavion at 624 ms. Ordinary cuts with a recorded successor totaled 284 completions and 19 explained early replacements across the six fights. The ordinary walkway trials did not sample the specific post-hit ledge separation.
+
+Walkway trial one provides both defensive outcomes without a forced move. Tavion knocked Luke's airborne hilt down at 11280 ms. Luke took no action on the 12192 ms fallback. At 12288 ms he ducked a swing passing 6.2 units below eye height with a 40-unit hull and an 1101 ms duck request. His saber defense debounce was 150 ms. The hilt settled 16 ms later. No held blade was submitted during either decision. The trace checker rejects an executed duck without its accepted decision, a mismatched deadline or a held blade on the decision tick.
+
+In a separate authored-start exchange Tavion killed the player. Of 16 attacking rays tested against her, two crossed her render bounds and none intersected posed triangles. Reciprocal damage was not observed in that run.
