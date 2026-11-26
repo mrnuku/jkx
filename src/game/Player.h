@@ -724,6 +724,7 @@ public:
 	void RefreshObjectives( );
 	void					CompleteObjective			( const char *title );
 	void StartGuiltDeathTimer( );
+	bool CanChangeCampaignMap( ) const;
 	void					FailObjective				( const char *title );
 	void					GiveDatabaseEntry			( const idDict* dbEntry, bool hudPopup = true );
 	bool					IsObjectiveUp				( void ) const { return objectiveUp; }

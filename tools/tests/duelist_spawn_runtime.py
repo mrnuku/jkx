@@ -177,8 +177,11 @@ def main():
         if args.ally_guilt:
             commands.insert(commands.index("give all"), "god")
             commands.insert(commands.index("testMission call prepareTurn") + 1, "testMission call prepareGuilt")
+            commands.insert(commands.index("testMission call prepareGuilt") + 1, "testMission call probeCampaignExit")
             commands.insert(commands.index("waitMsec 3000"), "testWeaponScope weapon_saber")
             commands.extend(["waitMsec 2000", "testMission call reportTurn", "waitMsec 100"])
+            commands.insert(commands.index("testWeaponScope weapon_saber"), "testMission call probeCampaignExit")
+            commands.extend(["testMission call probeCampaignExit", "waitMsec 100"])
     if args.follow_enemy or args.follow_sight:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupEnemyRelay", "waitMsec 300", "ai_debugActions escort",
@@ -484,6 +487,14 @@ void prepareTurn() {
 void prepareGuilt() {
     $escort.setUndying(1);
 }
+void probeCampaignExit() {
+    sys.setSpawnArg("nextMap", "artus_mine");
+    sys.setSpawnArg("campaign_boundary", "1");
+    entity exitTarget = sys.spawn("post_exit");
+    sys.trigger(exitTarget);
+    sys.println("GUILT_EXIT hp=" + $player1.getHealth() + " reached=" + exitTarget.getFloatKey("campaign_boundary_reached"));
+    exitTarget.remove();
+}
 void reportTurn() {
     sys.println("ALLY_TURN enemy=" + ($escort.getEnemy() == $player1) + " locked=" + $escort.getFloatKey("locked_enemy") + " playerHealth=" + $player1.getHealth());
     sys.println("GUILT_STATE hp=" + $player1.getHealth() + " allyHealth=" + $escort.getHealth() + " blade=" + $player1.getFloatKey("saber_rendered"));
@@ -722,6 +733,9 @@ void killShadow() {
     finally:
         script.unlink()
     if args.ally_guilt:
+        exits = re.findall(r"^GUILT_EXIT hp=(\d+) reached=([01])$", log, re.M)
+        if exits != [("100", "1"), ("100", "0"), ("0", "0")]:
+            raise RuntimeError(f"Unexpected campaign exit before, during or after retaliation: {exits}")
         turn = re.search(r"^JEDI_FRIENDLY_TURN t=(\d+) actor=escort count=3 skill=2$", log, re.M)
         deaths = re.findall(r"^PLAYER_GUILT_DEATH t=(\d+) pose=(\w+) respawn=(\d+)$", log, re.M)
         if (not turn or len(deaths) != 1 or not 10000 < int(deaths[0][0]) - int(turn[1]) <= 10016

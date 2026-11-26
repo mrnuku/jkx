@@ -18501,6 +18501,10 @@ void idPlayer::StartGuiltDeathTimer( ) {
 	}
 }
 
+bool idPlayer::CanChangeCampaignMap( ) const {
+	return health > 0 && !EventIsPosted( &EV_Player_GuiltDeath );
+}
+
 void idPlayer::Event_GuiltDeath( ) {
 	if ( health <= 0 ) {
 		return;
