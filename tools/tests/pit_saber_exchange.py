@@ -706,17 +706,23 @@ def report_jedi_decisions(trace, opponent="tavion"):
                            r"hit=\S+ normalZ=([-\d.]+) dist=([\d.]+)", trace, re.M):
         tick, actor, speed, clear, reason, normal_z, distance = arc.groups()
         key = (tick, actor)
-        index = 0 if int(speed) == arc_speeds[0] else arc_attempts.get(key, 0)
-        if index >= len(arc_speeds) or int(speed) != arc_speeds[index] or (clear == "1" and reason == "startsolid"):
+        # Native clearance checks the retail chord solver's choice first,
+        # then the remaining candidate velocities in their authored order.
+        velocity = int(speed)
+        if velocity not in arc_speeds:
+            raise RuntimeError(f"Unknown chase speed: {arc[0]}")
+        if key not in arc_attempts:
+            arc_attempts[key] = [velocity, *(v for v in arc_speeds if v != velocity)]
+        remaining = arc_attempts[key]
+        if velocity != remaining.pop(0) or (clear == "1" and reason == "startsolid"):
             raise RuntimeError(f"Invalid Jedi chase arc attempt: {arc[0]}")
-        if reason == "short_landing" and (clear != "1" or index != 6 or float(normal_z) < 0.7 or float(distance) < 64):
+        if reason == "short_landing" and (clear != "1" or velocity != 800 or float(normal_z) < 0.7 or float(distance) < 64):
             raise RuntimeError(f"Invalid final-arc landing: {arc[0]}")
-        if reason == "wall_landing" and (clear != "1" or index != 6 or abs(float(normal_z)) > 0.01 or " hit=world " not in arc[0]):
+        if reason == "wall_landing" and (clear != "1" or velocity != 800 or abs(float(normal_z)) > 0.01 or " hit=world " not in arc[0]):
             raise RuntimeError(f"Invalid wall-intercepted final arc: {arc[0]}")
         if reason in ("short_landing", "wall_landing"):
             final_landings.add((tick, actor, reason))
-        arc_attempts[key] = index + 1
-        if clear == "1":
+        if clear == "1" or not remaining:
             del arc_attempts[key]
     for decision in re.finditer(r"^DUEL_(SHORT_CHASE|HUNT) t=(\d+) actor=(\w+) (.*)$", trace, re.M):
         rule, stamp, actor, fields = decision.groups()

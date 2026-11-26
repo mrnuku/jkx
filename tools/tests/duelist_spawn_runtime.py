@@ -325,7 +325,7 @@ def main():
     if args.nonactor_reach or args.unsupported_chase or args.zero_gravity_chase:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupPatrol", "waitMsec 450", "ai_debugActions patroller",
-                    "testMission call measureObjectReach", "waitMsec 600", "testMission call pursueObject",
+                    "testMission call measureObjectReach", "waitMsec 2000", "testMission call pursueObject",
                     "waitMsec 3500", "testMission patroller", "testMission call probeChaseRoll", "waitMsec 1000"]
         if args.unsupported_chase:
             index = commands.index("testMission call pursueObject")
@@ -1671,8 +1671,9 @@ void killShadow() {
             if not any(missed.count(tick) == 11 for tick in hunts) or re.search(r"^DUEL_(JUMP|TAKEOFF) ", approach, re.M):
                 raise RuntimeError("Unsupported destination did not reject takeoff and return to hunting")
         expected = re.search(r"^OBJECT_REACH expected=([\d.]+)", log, re.M)
-        observed = re.search(r"^JEDI_ROAM .*actor=patroller opponent=object_target .*?reach=(-?\d+)", log, re.M)
-        if not expected or not observed or int(float(expected[1])) != int(observed[1]):
+        reach_phase = log.split("\nOBJECT_UNSUPPORTED", 1)[0].split("\nOBJECT_PURSUIT", 1)[0]
+        observed = re.search(r"^DUEL_IGNITE .*actor=patroller reach=([\d.]+)", reach_phase, re.M)
+        if not expected or not observed or abs(float(expected[1]) - float(observed[1])) > 0.051:
             raise RuntimeError(f"Incorrect non-actor combat distance: {expected}, {observed}")
         pursuit = log.split("\nOBJECT_PURSUIT", 1)[1]
         jump = re.search(r"^DUEL_JUMP t=(\d+) actor=patroller request=pursuit charge=\d+ safe=1 ", pursuit, re.M)
@@ -2050,10 +2051,9 @@ void killShadow() {
         grounded = re.findall(r"^DUEL_STATE .*actor=follower .*grounded=1 z=(-?[\d.]+)", log, re.M)
         if args.follow_rim:
             contacts = re.findall(r"^FOLLOW_CONTACT .*", log, re.M)
-            if not contacts:
-                raise RuntimeError("Rim probe recorded no contacts")
-            print(rows, contacts)
-            return
+            if not any("leader=1 normal=0 1 0" in line for line in contacts):
+                raise RuntimeError("Follower did not strike the stationary leader at the rim")
+            print(contacts[0])
         if not args.follow_no_acrobatics and (abs(end - leader_z) > 1 or
                                  not any(abs(float(z) - leader_z) <= 1 for z in grounded)):
             raise RuntimeError(f"Follower failed to land at leader elevation: {rows}")
