@@ -4781,12 +4781,16 @@ void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
 		dest = enemyOrigin - forward * 32.0f;
 	}
 	const bool step = !flip && ( dest - origin ).Length( ) > ( wall ? 32.0f : 64.0f );
+	const idVec3 start	  = GetPhysics( )->GetOrigin( );
+	idVec3		 goal	  = start;
+	bool		 accepted = false;
 	if ( step ) {
 		idVec3 direction  = dest - origin;
 		direction.z		  = 0.0f;
-		const idVec3 goal = GetPhysics( )->GetOrigin( ) + direction;
+		goal			  = start + direction;
 		direction.Normalize( );
-		if ( MoveTo( goal, 8.0f ) ) {
+		accepted = MoveTo( goal, 8.0f );
+		if ( accepted ) {
 			const idMat3 axis = idAngles( 0.0f, move.current_yaw, 0.0f ).ToMat3( );
 			spawnArgs.SetInt(
 				"duel_forwardmove",
@@ -4803,8 +4807,10 @@ void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
 		spawnArgs.SetInt( "movecenter", now + 500 + JediRandomInt( 501 ) );
 	}
 	if ( DebugActions( ) ) {
-		gameLocal.Printf( "JEDI_ENEMY_MOVEMENT t=%d actor=%s enemy=%s clip=%s step=%d\n", now, GetName( ),
-						  actor.GetName( ), clip, int( step ) );
+		gameLocal.Printf(
+			"JEDI_ENEMY_MOVEMENT t=%d actor=%s enemy=%s clip=%s step=%d accepted=%d start=%s goal=%s until=%d\n", now,
+			GetName( ), actor.GetName( ), clip, int( step ), int( accepted ), start.ToString( 2 ), goal.ToString( 2 ),
+			spawnArgs.GetInt( "nextDuelThink" ) );
 	}
 }
 
