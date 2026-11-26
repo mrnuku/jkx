@@ -2802,3 +2802,7 @@ A separate controlled follower case placed Desann's already disarmed hilt over a
 ### Airborne pain during hilt pursuit
 
 The ranged Pit airborne fixture applies 240 units/s of vertical velocity during Desann's pain hold and samples his actual height every frame. He rose 28.95 units and made pain decisions at 3600, 3712 and 3808 ms above the 12-unit measurement threshold. Ground friction was absent on those decisions. The saber settled at 1904 and recovered at 6912 ms. This controlled measurement isolates movement during pain. The separate blocked-hilt fixture retains its grounded deceleration and stop requirements.
+
+### Reborn selects a settled hilt while still recoiling
+
+The medium near-placement disarm trace establishes the previously missing overlap. Reborn entered BOTH_H1_S1_T_ and dropped the weapon at 195072 ms. It settled at 195584. At 195648 and 195744 he selected it as the movement goal during recoil. Luke dealt 9 damage at 195808 and BOTH_PAIN2 replaced the torso and legs before the recoil deadline of 196222. Outcast NPC_ChoosePainAnimation protects strong attacks, special attacks and several leg poses; an ordinary broken guard has no general protection. Reborn's pain expired at 196708. He pulled at 196720, caught at 196880 and started his next cut at 197280. Replaying the trace now distinguishes this interruption from ordinary completion. Replacing the recorded prior pose or moving the pull into the pain hold correctly fails the check.

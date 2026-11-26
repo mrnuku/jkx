@@ -1121,6 +1121,9 @@ def check_held_disarm(trace, cause):
     recoil = re.search(rf"^SABER_BIND actor=reborn move=(\d+) clip=BOTH_{family}_\S+ "
                        rf".*start={released[1]} end=(\d+) event=blade_contact$", trace, re.M)
     flight = trace[released.end():]
+    next_release = re.search(r"^DUEL_HELD_DISARM .*actor=reborn ", flight, re.M)
+    if next_release:
+        flight = flight[:next_release.start()]
     if re.search(rf"^DUEL_PARRY_FALL t={released[1]} actor=reborn .* disarm=1$", trace, re.M):
         if recoil or not re.search(r"^DUEL_(SABER_CATCH|HILT_RECOVER) .*actor=reborn\b", flight, re.M):
             raise RuntimeError("Disarmed Reborn retained a recoil or never retrieved the hilt")
@@ -1131,6 +1134,18 @@ def check_held_disarm(trace, cause):
     finished = re.search(rf"^DUEL_RECOVERY_END t=(\d+) actor=reborn move={recoil[1]} "
                          rf"end={recoil[2]} ", flight, re.M)
     recovered = re.search(r"^DUEL_(SABER_CATCH|HILT_RECOVER) t=(\d+) actor=reborn\b", flight, re.M)
+    pain = re.search(rf"^JEDI_PAIN_BIND t=(\d+) actor=reborn previous={recoil[1]} end={recoil[2]} "
+                     rf"parts=(?:both|torso) clip=(BOTH_PAIN\w+) .*prior=BOTH_{family}_\S+:{released[1]}$", flight, re.M)
+    if pain and not finished and int(released[1]) <= int(pain[1]) < int(recoil[2]):
+        hold = re.search(rf"^JEDI_PAIN_POSE t={pain[1]} actor=reborn selected={pain[2]} until=(\d+)$", flight, re.M)
+        pull = re.search(r"^DUEL_HILT_PULL t=(\d+) actor=reborn ", flight, re.M)
+        if not hold or not recovered or not int(pain[1]) < int(hold[1]) <= int(recovered[2]):
+            raise RuntimeError("Missing pain recovery after an interrupted disarm")
+        if pull and not int(hold[1]) <= int(pull[1]) <= int(recovered[2]):
+            raise RuntimeError("Disarmed Reborn pulled the hilt during pain")
+        print(f"Reborn recoil due {recoil[2]} interrupted by {pain[2]} at {pain[1]}; "
+              f"pain ended at {hold[1]} and hilt recovered at {recovered[2]} ms")
+        return
     if not recovered or not finished or not int(recoil[2]) <= int(finished[1]) <= int(recovered[2]):
         raise RuntimeError("Reborn did not finish the recoil and recover the hilt in order")
     print(f"Reborn disarmed at {released[1]}, finished recoil at {finished[1]} "
