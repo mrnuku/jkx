@@ -7,10 +7,10 @@
 
 
 #include "Game_local.h"
-#include "ai/AlertEvents.h"
-#include "ArsenalPickupPolicy.h"
-#include "weapon/WeaponFire.h"
-#include "weapon/WeaponPresentation.h"
+#include "jkx/ai/AlertEvents.h"
+#include "jkx/weapon/ArsenalPickupPolicy.h"
+#include "jkx/weapon/WeaponFire.h"
+#include "jkx/weapon/WeaponPresentation.h"
 
 #include "Weapon.h"
 #include "Projectile.h"

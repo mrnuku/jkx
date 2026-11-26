@@ -16,8 +16,8 @@ def rows(text):
 def audit(root, retail, mod):
     source = uncomment((retail / "bg_panimate.cpp").read_text())
     header = uncomment((retail / "wp_saber.h").read_text())
-    data = uncomment((root / "src/game/weapon/SaberMoveData.cpp").read_text())
-    sdk = uncomment((root / "src/game/weapon/SaberMoveData.h").read_text())
+    data = uncomment((root / "src/game/jkx/weapon/SaberMoveData.cpp").read_text())
+    sdk = uncomment((root / "src/game/jkx/weapon/SaberMoveData.h").read_text())
     def identities(text):
         return re.findall(r"\bLS_\w+", text[text.index("LS_NONE"):text.index("LS_MOVE_MAX")])
     names = identities(header)

@@ -9,7 +9,7 @@ AI.h
 #ifndef __AI_H__
 #define __AI_H__
 
-#include "../weapon/WeaponPresentation.h"
+#include "../jkx/weapon/WeaponPresentation.h"
 
 // moved all motion related code to AI_Move.h
 #ifndef __AI_MOVE_H__

@@ -7,7 +7,7 @@
 
 
 #include "Game_local.h"
-#include "ArsenalPickupPolicy.h"
+#include "jkx/weapon/ArsenalPickupPolicy.h"
 
 
 /*

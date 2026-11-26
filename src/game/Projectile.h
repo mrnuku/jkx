@@ -370,7 +370,7 @@ private:
 	void				Event_LaunchWarheads ( void );
 };
 
-#include "DeployedCharge.h"
+#include "jkx/weapon/DeployedCharge.h"
 
 #endif /* !__GAME_PROJECTILE_H__ */
 

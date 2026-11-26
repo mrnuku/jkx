@@ -6,7 +6,7 @@
 #ifndef __GAME_WEAPON_H__
 #define __GAME_WEAPON_H__
 
-#include "weapon/WeaponPresentation.h"
+#include "jkx/weapon/WeaponPresentation.h"
 
 /*
 ===============================================================================

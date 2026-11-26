@@ -2,7 +2,7 @@
 
 
 #include "Game_local.h"
-#include "weapon/SaberMoveController.h"
+#include "jkx/weapon/SaberMoveController.h"
 
 // RAVEN BEGIN
 // bdube: client effects

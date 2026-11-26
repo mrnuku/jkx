@@ -8,7 +8,7 @@ Invisible entities that affect other entities or the world when activated.
 
 
 #include "Game_local.h"
-#include "HallTrailPulse.h"
+#include "jkx/entity/HallTrailPulse.h"
 #include "../framework/GameDirPolicy.h"
 #include "Projectile.h"
 #include "vehicle/VehicleStatic.h"

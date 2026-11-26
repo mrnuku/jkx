@@ -10,16 +10,16 @@ AI.cpp
 
 
 #include "../Game_local.h"
-#include "../weapon/SaberSweep.h"
-#include "../weapon/ForceGrip.h"
-#include "Jedi.h"
+#include "../jkx/weapon/SaberSweep.h"
+#include "../jkx/weapon/ForceGrip.h"
+#include "../jkx/ai/Jedi.h"
 
 #include "AI.h"
 #include "AI_Manager.h"
 #include "AI_Util.h"
 #include "../awakening/ContentRepairs.h"
 #include "../Projectile.h"
-#include "../DeployedCharge.h"
+#include "../jkx/weapon/DeployedCharge.h"
 #include "../spawner.h"
 #include "AI_Tactical.h"
 

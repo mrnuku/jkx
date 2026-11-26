@@ -75,7 +75,7 @@ This file describes project goals, rules, and upstream credits for anyone workin
 
 **JKX Names and Class Ownership**
 - All mod-owned classes use the `jkx` prefix: `jkxJedi`, `jkxWeaponSaber`, `jkxMouseDroid`. Do not use `idJKX`, `rvJKX`, `rvWeaponJKX`, or `idTarget_JKX`. Preserve inherited SDK and converter class names.
-- Give every mod-owned class a separate neutral-named header and implementation in its existing subsystem folder, for example `ai/Jedi.h/.cpp`. Extract mod classes from shared SDK files; do not rename inherited SDK files.
+- Give every mod-owned class a separate neutral-named header and implementation in its subsystem under `src/game/jkx/`, for example `src/game/jkx/ai/Jedi.h/.cpp`. Extract mod classes from shared SDK files; do not rename inherited SDK files.
 - Prefer verified retail JK2 names for runtime variables, commands, cvars, entity keys and authored animation names. Otherwise use descriptive names without redundant JKX branding, retaining meaningful native prefixes such as `r_`, `g_` and `cg_`.
 - Keep `fs_game jkx`, `jkx.pk4`, shared `jkx/` asset namespaces and localization identity. Use plain entity names such as `luke`, title-qualified asset paths under `jk2/` and `jk3/`, and unbranded asset leaf names. Detect case-insensitive path and declaration collisions before publishing.
 - The converter command is `jkxQ3Convert`; converter classes and namespaces remain unchanged. Update active runtime, converter, scripts, tests, packaging and documentation references together. Do not retain obsolete-name aliases or add save migration for this refactor.

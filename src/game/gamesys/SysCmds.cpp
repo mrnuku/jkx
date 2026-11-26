@@ -3,8 +3,8 @@
 
 
 #include "../Game_local.h"
-#include "../ArsenalPickupPolicy.h"
-#include "../JK2CombatPolicy.h"
+#include "../jkx/weapon/ArsenalPickupPolicy.h"
+#include "../jkx/weapon/JK2CombatPolicy.h"
 #include "../Target.h"
 
 extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
@@ -32,9 +32,9 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 // RAVEN END
 
 #include "NoGameTypeInfo.h"
-#include "../weapon/SaberModelTrace.h"
-#include "../weapon/SaberMoveController.h"
-#include "../ai/PortableSentry.h"
+#include "../jkx/weapon/SaberModelTrace.h"
+#include "../jkx/weapon/SaberMoveController.h"
+#include "../jkx/ai/PortableSentry.h"
 
 
 /*

@@ -1,6 +1,6 @@
-#include "src/game/weapon/SaberMoveData.h"
-#include "src/game/weapon/SaberLock.h"
-#include "src/game/weapon/SaberBodyTrace.h"
+#include "../../../src/game/jkx/weapon/SaberMoveData.h"
+#include "../../../src/game/jkx/weapon/SaberLock.h"
+#include "../../../src/game/jkx/weapon/SaberBodyTrace.h"
 
 #include <cstring>
 

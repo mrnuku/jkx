@@ -7,19 +7,19 @@
 
 
 #include "Game_local.h"
-#include "ArsenalPickupPolicy.h"
-#include "JK2CombatPolicy.h"
-#include "weapon/SaberSweep.h"
-#include "weapon/ForcePresentation.h"
-#include "weapon/ForceGrip.h"
-#include "weapon/ForceLightning.h"
+#include "jkx/weapon/ArsenalPickupPolicy.h"
+#include "jkx/weapon/JK2CombatPolicy.h"
+#include "jkx/weapon/SaberSweep.h"
+#include "jkx/weapon/ForcePresentation.h"
+#include "jkx/weapon/ForceGrip.h"
+#include "jkx/weapon/ForceLightning.h"
 
 #include "ai/AI.h"
-#include "ai/Jedi.h"
-#include "OutcastRandom.h"
+#include "jkx/ai/Jedi.h"
+#include "jkx/OutcastRandom.h"
 #include "ai/AI_Manager.h"
 #include "Weapon.h"
-#include "weapon/WeaponSaber.h"
+#include "jkx/weapon/WeaponSaber.h"
 #include "Projectile.h"
 #include "vehicle/VehicleStatic.h"
 #include "Moveable.h"
@@ -4883,7 +4883,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	}
 }
 
-#include "gamesys/ClassicHud.inl"
+#include "jkx/gamesys/ClassicHud.inl"
 
 void idPlayer::DrawHUD( idUserInterface *_hud ) {
 	if ( objectiveSystem && IsJK2ForceWorld( ) ) {
@@ -6690,7 +6690,7 @@ bool idPlayer::GiveInventoryItem( idDict *item, bool updateHud ) {
 	return true;
 }
 
-#include "gamesys/ClassicDatapad.inl"
+#include "jkx/gamesys/ClassicDatapad.inl"
 
 /*
 ==============
