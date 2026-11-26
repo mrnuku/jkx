@@ -899,6 +899,7 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 			spawnArgs.SetBool( "locked_enemy", true );
 			spawnArgs.SetInt( "voice_next", 0 );
 			friendlyPainSound = "snd_ffturn";
+			player->StartGuiltDeathTimer( );
 			ForceTacticalUpdate( );
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "JEDI_FRIENDLY_TURN t=%d actor=%s count=%d skill=%d\n", gameLocal.time, GetName( ),

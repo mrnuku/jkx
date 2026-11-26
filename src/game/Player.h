@@ -723,6 +723,7 @@ public:
 	bool SetObjective( const char *id, int action );
 	void RefreshObjectives( );
 	void					CompleteObjective			( const char *title );
+	void StartGuiltDeathTimer( );
 	void					FailObjective				( const char *title );
 	void					GiveDatabaseEntry			( const idDict* dbEntry, bool hudPopup = true );
 	bool					IsObjectiveUp				( void ) const { return objectiveUp; }
@@ -1388,6 +1389,7 @@ private:
 	void					Event_DisableObjectives		( void );
 
 	//  mekberg: don't supress showing new objectives anymore
+	void Event_GuiltDeath( );
 	void Event_CloseObjectiveNotice( );
 	void Event_CloseCompletedNotice( );
 	void					Event_AllowNewObjectives	( void );

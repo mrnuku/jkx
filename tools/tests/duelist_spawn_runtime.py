@@ -51,6 +51,7 @@ def main():
     ambush.add_argument("--follow-player-outgoing", action="store_true")
     ambush.add_argument("--ally-damage", action="store_true", help="compare splash and direct E-11 damage on Luke")
     ambush.add_argument("--ally-turn", type=int, choices=(0, 1, 2), help="shoot Luke until the retail difficulty threshold")
+    ambush.add_argument("--ally-guilt", action="store_true", help="survive retaliation and check the ten-second guilt death")
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
     args = parser.parse_args()
     if args.ignore_pain and not args.ambush_pain:
@@ -165,13 +166,19 @@ def main():
                     "waitMsec 350", "testMission call reportAlliedHit", "openq4_testInput 1300 aim escort attack",
                     "waitMsec 1450", "testMission call reportAlliedHit", "waitMsec 3000",
                     "testMission call reportAlliedHit", "waitMsec 100"]
-    if args.ally_turn is not None:
-        commands = [f"g_skill {args.ally_turn}", "developer 1", "devmap jk2/pit", "waitMsec 500",
+    if args.ally_turn is not None or args.ally_guilt:
+        skill = 2 if args.ally_guilt else args.ally_turn
+        commands = [f"g_skill {skill}", "developer 1", "devmap jk2/pit", "waitMsec 500",
                     "notarget", "give all", "testWeaponScope weapon_e11", "waitMsec 1000",
                     "testMission call setupAlliedHit", "waitMsec 300", "ai_debugActions escort",
                     "testMission call prepareTurn", "openq4_testInput 300 aim escort", "waitMsec 350",
                     "openq4_testInput 9500 aim escort attack", "waitMsec 9700", "testMission call reportTurn",
                     "waitMsec 3000", "testMission call reportTurn", "waitMsec 100"]
+        if args.ally_guilt:
+            commands.insert(commands.index("give all"), "god")
+            commands.insert(commands.index("testMission call prepareTurn") + 1, "testMission call prepareGuilt")
+            commands.insert(commands.index("waitMsec 3000"), "testWeaponScope weapon_saber")
+            commands.extend(["waitMsec 2000", "testMission call reportTurn", "waitMsec 100"])
     if args.follow_enemy or args.follow_sight:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupEnemyRelay", "waitMsec 300", "ai_debugActions escort",
@@ -474,8 +481,12 @@ void prepareTurn() {
     $escort.setHealth(2000);
     $player1.setArmor(0);
 }
+void prepareGuilt() {
+    $escort.setUndying(1);
+}
 void reportTurn() {
     sys.println("ALLY_TURN enemy=" + ($escort.getEnemy() == $player1) + " locked=" + $escort.getFloatKey("locked_enemy") + " playerHealth=" + $player1.getHealth());
+    sys.println("GUILT_STATE hp=" + $player1.getHealth() + " allyHealth=" + $escort.getHealth() + " blade=" + $player1.getFloatKey("saber_rendered"));
 }
 void reportAlliedHit() {
     sys.println("ALLY_HIT hp=" + $escort.getHealth() + " enemy=" + ($escort.getEnemy() == $player1) + " count=" + $escort.getFloatKey("ffireCount"));
@@ -710,6 +721,19 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.ally_guilt:
+        turn = re.search(r"^JEDI_FRIENDLY_TURN t=(\d+) actor=escort count=3 skill=2$", log, re.M)
+        deaths = re.findall(r"^PLAYER_GUILT_DEATH t=(\d+) pose=(\w+) respawn=(\d+)$", log, re.M)
+        if (not turn or len(deaths) != 1 or not 10000 < int(deaths[0][0]) - int(turn[1]) <= 10016
+                or deaths[0][1] != "BOTH_FORCEHEAL_START" or int(deaths[0][2]) - int(deaths[0][0]) != 2000
+                or "playerHealth=0" not in log):
+            raise RuntimeError(f"Wrong simulated guilt death, pose or timing: {turn}, {deaths}")
+        samples = [tuple(map(int, row)) for row in re.findall(r"^GUILT_STATE hp=(-?\d+) allyHealth=(\d+) blade=([01])$", log, re.M)]
+        if (not any(hp > 0 and blade for hp, _, blade in samples)
+                or not any(hp == 0 and 5 <= ally <= 40 and not blade for hp, ally, blade in samples)):
+            raise RuntimeError(f"Missing blade shutdown or allied vulnerability: {samples}")
+        print("Retaliation at", turn[1], "guilt death, pose and respawn deadline:", deaths[0])
+        return
     if args.ally_turn is not None:
         turns = re.findall(r"^JEDI_FRIENDLY_TURN t=(\d+) actor=escort count=(\d+) skill=(\d+)$", log, re.M)
         reports = re.findall(r"^ALLY_TURN enemy=([01]) locked=([01]) playerHealth=(-?\d+)$", log, re.M)
