@@ -25,6 +25,7 @@ def main():
     ambush.add_argument("--submerged-saber", choices=("water", "slime"))
     ambush.add_argument("--patrol-return", action="store_true", help="acquire a player from the returning saber trajectory")
     ambush.add_argument("--patrol-npc-return", action="store_true", help="acquire Desann from his returning saber")
+    ambush.add_argument("--nonactor-reach", action="store_true", help="measure combat reach to an SDK object")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
     ambush.add_argument("--cloak-save", action="store_true", help="reload during a wounded Shadowtrooper's cloak transition")
@@ -116,6 +117,10 @@ def main():
     if args.patrol_npc_return:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god", "ai_debugActions *",
                     "testMission call watchNpcReturn", "waitMsec 3000"]
+    if args.nonactor_reach:
+        commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "notarget",
+                    "testMission call setupPatrol", "waitMsec 450", "ai_debugActions patroller",
+                    "testMission call measureObjectReach", "waitMsec 600"]
     if args.submerged_saber:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "god", "testMission call setupPatrol",
                     "waitMsec 300", "testMission call placeRangedActors", "testMission call prepareLiquidCombat",
@@ -311,6 +316,24 @@ void positionPatrolThrow() {
     placeOnFloor($patroller, '865 -1140 0');
     $player1.setKey("saber_throw", "2");
     $player1.setViewAngles('0 0 0');
+}
+void measureObjectReach() {
+    vector origin = $patroller.getOrigin() + '200 0 70';
+    sys.setSpawnArg("name", "object_target");
+    sys.setSpawnArg("origin", origin);
+    sys.setSpawnArg("mins", "-12 -12 -32");
+    sys.setSpawnArg("maxs", "12 12 16");
+    sys.setSpawnArg("health", "500");
+    sys.setSpawnArg("solid", "1");
+    entity objectTarget = sys.spawn("func_static");
+    $patroller.setKey("no_enemy_chase", "1");
+    $patroller.setKey("roamTime", "0");
+    $patroller.setEnemy(objectTarget);
+    vector offset = objectTarget.getOrigin() - $patroller.getOrigin();
+    vector bottom = objectTarget.getMins();
+    vector feet = $patroller.getMins();
+    offset_z = offset_z + bottom_z - feet_z;
+    sys.println("OBJECT_REACH expected=" + sys.vecLength(offset));
 }
 void watchNpcReturn() {
     $tavion.remove();
@@ -896,6 +919,13 @@ void killShadow() {
         if states != ["1", "1", "0", "1"] or not requests or any(int(request) for request in requests):
             raise RuntimeError(f"Wrong dry/submerged/dry blade or submerged requests: {states}, {requests}")
         print(args.submerged_saber, "blade:", states, "submerged decisions:", len(requests))
+        return
+    if args.nonactor_reach:
+        expected = re.search(r"^OBJECT_REACH expected=([\d.]+)", log, re.M)
+        observed = re.search(r"^JEDI_ROAM .*actor=patroller opponent=object_target .*?reach=(-?\d+)", log, re.M)
+        if not expected or not observed or int(float(expected[1])) != int(observed[1]):
+            raise RuntimeError(f"Incorrect non-actor combat distance: {expected}, {observed}")
+        print(expected[0], observed[0])
         return
     if args.patrol_npc_return:
         start = re.search(r"^NPC_RETURN_PATROL range=([\d.]+)", log, re.M)
