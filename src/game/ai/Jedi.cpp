@@ -3819,12 +3819,15 @@ void jkxJedi::UpdateForcePower( ) {
 		const int	 rank		  = spawnArgs.GetInt( "force_grip_level" );
 		const int	 damage		  = grip ? jk2::GripDamage( rank ) : 2;
 		const bool	 playerTarget = target->IsType( idPlayer::Type );
-		if ( !grip && spawnArgs.GetInt( "force_lightning_level" ) < 3 ) {
+		if ( !grip ) {
 			const idAngles view( lookAng.pitch, move.current_yaw, 0.0f );
-			jkx::ShootNarrowLightning( *this, view.ToForward( ) );
+			if ( spawnArgs.GetInt( "force_lightning_level" ) < 3 ) {
+				jkx::ShootNarrowLightning( *this, view.ToForward( ) );
+			} else {
+				jkx::ShootWideLightning( *this, view.ToForward( ) );
+			}
 		} else if ( damage > 0 ) {
-			target->Damage( this, this, direction, grip ? "damage_force_grip" : "damage_force_lightning", damage,
-							INVALID_JOINT );
+			target->Damage( this, this, direction, "damage_force_grip", damage, INVALID_JOINT );
 		}
 		const int delay = grip ? jk2::GripTickDelay( gameLocal.random, rank, playerTarget ) : 100;
 		spawnArgs.SetInt( "npc_force_tick", now + delay );

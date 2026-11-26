@@ -910,6 +910,7 @@ def report_attack_playback(trace):
     pose_samples = 0
     leg_evasions = {}
     throw_channels = {}
+    throw_guard_binds = {}
     throw_deadlines = {}
     lateral_samples = 0
     butterflies = {}
@@ -1027,6 +1028,10 @@ def report_attack_playback(trace):
         binding = re.match(r"SABER_BIND actor=(\w+) .*?clip=(\w+) .*? start=(\d+) end=(\d+) event=(\w+)", line)
         if binding:
             actor, clip, start, end, event = binding.groups()
+            if ((actor, start) in throw_channels and event == "predicted_guard"
+                    and clip in ("BOTH_P1_S1_BL", "BOTH_P1_S1_BR") and " both=0 " in line):
+                guard_move = re.search(r" move=(\d+) ", line)[1]
+                throw_guard_binds[actor, start, guard_move] = clip
             prior, began, deadline = previous_bind.get(actor, ("", 0, 0))
             if prior in ("BOTH_WALL_RUN_LEFT_STOP", "BOTH_WALL_RUN_RIGHT_STOP") and event == "advance" and int(start) < deadline:
                 raise RuntimeError(f"{actor} advanced out of {prior} before its end at {deadline}")
@@ -1086,10 +1091,17 @@ def report_attack_playback(trace):
                 else:
                     del leg_evasions[actor]
                 print(f"{actor} started {clip} at {stamp} during {legs}, torso only={torso_only}")
+        jump_guard = re.fullmatch(r"DUEL_JUMP_GUARD t=(\d+) actor=(\w+) forward=-?\d+ delay=\d+ jumped=[01] move=(\d+) accepted=1", line)
+        if jump_guard:
+            stamp, actor, move = jump_guard.groups()
+            guard = throw_guard_binds.get((actor, stamp, move))
+            if guard:
+                original, torso_only = throw_channels[actor, stamp]
+                throw_channels[actor, stamp] = original, torso_only, guard
         if pose and (pose[2], pose[1]) in throw_channels:
-            clip, torso_only = throw_channels[pose[2], pose[1]]
+            clip, torso_only, *replacement = throw_channels[pose[2], pose[1]]
             legs = re.search(r" legs=(\w+)", line)[1]
-            if pose[3] != clip or (torso_only == "0" and legs != clip):
+            if pose[3] != (replacement[0] if replacement else clip) or (torso_only == "0" and legs != clip):
                 raise RuntimeError(f"Force throw channels disagree with the playing pose: {line}")
         spin = re.search(r"actor=(?:luke|tavion|desann|reborn) move=\d+ torso=(BOTH_T([1-5])_([A-Z_]+)) frame=(\d+) "
                          r"start=-?\d+ end=(-?\d+) legs=(\w+) frame=(\d+)", line) if pose else None
@@ -1323,6 +1335,8 @@ def main():
                         help="observe the specified Lightning rank in a controlled ranged Desann decision fixture")
     parser.add_argument("--require-lightning-resist", action="store_true",
                         help="require Luke's posed resistance to a confirmed narrow Lightning hit")
+    parser.add_argument("--require-lightning-cone", action="store_true",
+                        help="require Desann to hit an off-axis receiver while Luke resists the same tick")
     parser.add_argument("--npc-pull", type=int, choices=(0, 3),
                         help="check the duck and attack requests after a ranged Pull attempt at this rank")
     parser.add_argument("--require-grip-voice", action="store_true", help="verify the numbered Desann Grip taunt against its retail sample duration")
@@ -1391,6 +1405,8 @@ def main():
         parser.error("--npc-grip requires --native-only --opponent desann --battle ranged and a separate trial from Lightning")
     if args.require_lightning_resist and args.npc_lightning not in (1, 2):
         parser.error("--require-lightning-resist requires narrow --npc-lightning 1 or 2")
+    if args.require_lightning_cone and args.npc_lightning != 3:
+        parser.error("--require-lightning-cone requires --npc-lightning 3")
     if args.npc_lightning and not (args.native_only and args.opponent == "desann" and args.battle == "ranged"):
         parser.error("--npc-lightning requires --native-only --opponent desann --battle ranged")
     if args.npc_pull is not None and (args.npc_lightning or args.npc_grip or args.hilt_recovery
@@ -1614,6 +1630,9 @@ def main():
                                " no_acrobatics 1 no_enemy_chase 1 force_saber_throw_level 0 force_pull_level 0"
                                f" force_grip_level {args.npc_grip or 0}")
                 native.append('script "$luke.becomePassive(1);"')
+                if args.require_lightning_cone:
+                    native.append('spawn func_static name cone_receiver spawnclass idDamagable health 100 solid 1 '
+                                  'origin "895 -1240 0" mins "-8 -8 -16" maxs "8 8 16"')
         if args.held_disarm or args.weak_guard or args.duck_landing or args.single_frame_recoil or args.parry_fall:
             native.extend(["waitMsec 250", 'script "$luke.setHealth(5000); $reborn.setHealth(5000);"'])
     elif not args.from_spawn:
@@ -2211,6 +2230,12 @@ void presentAlternateTarget() {
                 check_npc_lightning(native_trace, args.npc_lightning)
                 if args.require_lightning_resist:
                     check_lightning_resistance(native_trace)
+                if args.require_lightning_cone:
+                    resists = set(re.findall(r"^JEDI_LIGHTNING_RESIST t=(\d+) caster=desann target=luke$", native_trace, re.M))
+                    hits = set(re.findall(r"^JEDI_LIGHTNING_HIT t=(\d+) caster=desann target=cone_receiver damage=[1-5]$", native_trace, re.M))
+                    if not resists & hits:
+                        raise RuntimeError("No Desann cone tick reached both the receiver and Luke's resistance")
+                    print("First simultaneous Desann cone hit and Luke resistance:", min(map(int, resists & hits)))
             if args.npc_pull is not None:
                 pulls = re.findall(r"^JEDI_PULL_INPUT t=(\d+) actor=desann reach=(\d+) duckUntil=(\d+) attack=([01]) started=([01])$", native_trace, re.M)
                 if not pulls or not any(int(started) == bool(args.npc_pull) for _, _, _, _, started in pulls):

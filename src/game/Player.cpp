@@ -16363,41 +16363,11 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 	spawnArgs.SetInt( "force_lightning_tick", gameLocal.time + JK2_LIGHTNING_TICK_MSEC );
 	spawnArgs.SetInt( "force_energy", energy - JK2_LIGHTNING_TICK_COST );
 	spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
-	const idVec3 eye	 = GetEyePosition( );
 	const idVec3 forward = viewAngles.ToForward( );
-	trace_t		 trace;
 	if ( rank < 3 ) {
 		jkx::ShootNarrowLightning( *this, forward );
-		return;
-	}
-	int checked = 0;
-	int hit		= 0;
-	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && checked < 64 && hit < 8; ++i ) {
-		idEntity *target = gameLocal.entities[ i ];
-		if ( !IsJK2ForceHostile( this, target ) ) {
-			continue;
-		}
-		const idVec3 center	   = target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
-		idVec3		 direction = center - eye;
-		const float	 distance  = direction.Normalize( );
-		const float	 dot	   = direction * forward;
-		if ( distance > 512.0f || dot < 0.5f ) {
-			continue;
-		}
-		++checked;
-		gameLocal.TracePoint( this, trace, eye, center, MASK_SHOT_BOUNDINGBOX, this );
-		if ( trace.fraction < 1.0f && trace.c.entityNum != target->entityNumber ) {
-			continue;
-		}
-		const int damage = 1 +
-						   ( distance < 100.0f	 ? 2
-							 : distance < 200.0f ? 1
-												 : 0 ) +
-						   ( dot > 0.9f	  ? 2
-							 : dot > 0.7f ? 1
-										  : 0 );
-		target->Damage( this, this, direction, "damage_force_lightning", float( damage ), INVALID_JOINT );
-		++hit;
+	} else {
+		jkx::ShootWideLightning( *this, forward );
 	}
 }
 
