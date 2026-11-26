@@ -253,9 +253,9 @@ static bool CheckPursuitSpeech( ) {
 
 static bool CheckBattleTaunts( ) {
 	IdleDraws grip = { { 2, 0, 0 }, { 3, 3, 3 }, 0, true };
-	if ( jk2::JediGripTaunt( grip, 100, 101, 0, 0 ) || jk2::JediGripTaunt( grip, 100, 0, 100, 0 ) ||
+	if ( jk2::JediGripTaunt( grip, 100, 100, 0, 0 ) || jk2::JediGripTaunt( grip, 100, 0, 100, 0 ) ||
 		 jk2::JediGripTaunt( grip, 100, 0, 0, 100 ) || grip.count != 0 ||
-		 jk2::JediGripTaunt( grip, 100, 100, 99, 99 ) != 3 || grip.count != 1 || !grip.valid ) {
+		 jk2::JediGripTaunt( grip, 101, 100, 99, 99 ) != 3 || grip.count != 1 || !grip.valid ) {
 		return false;
 	}
 	using jk2::jediTauntResponse_t;
@@ -266,8 +266,8 @@ static bool CheckBattleTaunts( ) {
 		return false;
 	}
 	IdleDraws draws = { { 0, 2, 0 }, { 4, 3, 4 }, 0, true };
-	if ( jk2::JediTauntEvent( draws, 10, 11, 0, 0, false, false ) || draws.count != 0 ||
-		 jk2::JediTauntEvent( draws, 10, 10, 0, 0, false, false ) != 3 || draws.count != 2 ) {
+	if ( jk2::JediTauntEvent( draws, 10, 10, 0, 0, false, false ) || draws.count != 0 ||
+		 jk2::JediTauntEvent( draws, 11, 10, 0, 0, false, false ) != 3 || draws.count != 2 ) {
 		return false;
 	}
 	if ( jk2::JediTauntEvent( draws, 10, 0, 10, 0, false, false ) || !draws.valid || draws.count != 3 ) {
