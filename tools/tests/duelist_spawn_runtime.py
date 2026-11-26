@@ -50,6 +50,7 @@ def main():
     ambush.add_argument("--follow-player-shield", action="store_true")
     ambush.add_argument("--follow-player-outgoing", action="store_true")
     ambush.add_argument("--ally-damage", action="store_true", help="compare splash and direct E-11 damage on Luke")
+    ambush.add_argument("--ally-turn", type=int, choices=(0, 1, 2), help="shoot Luke until the retail difficulty threshold")
     parser.add_argument("--ignore-pain", action="store_true", help="test ceiling release with its pain animation suppressed")
     args = parser.parse_args()
     if args.ignore_pain and not args.ambush_pain:
@@ -164,6 +165,12 @@ def main():
                     "waitMsec 350", "testMission call reportAlliedHit", "openq4_testInput 1300 aim escort attack",
                     "waitMsec 1450", "testMission call reportAlliedHit", "waitMsec 3000",
                     "testMission call reportAlliedHit", "waitMsec 100"]
+    if args.ally_turn is not None:
+        commands = [f"g_skill {args.ally_turn}", "developer 1", "devmap jk2/pit", "waitMsec 500", "god",
+                    "notarget", "give all", "testWeaponScope weapon_e11", "waitMsec 1000",
+                    "testMission call setupAlliedHit", "waitMsec 300", "ai_debugActions escort",
+                    "testMission call prepareTurn", "openq4_testInput 300 aim escort", "waitMsec 350",
+                    "openq4_testInput 9500 aim escort attack", "waitMsec 9700", "testMission call reportTurn", "waitMsec 100"]
     if args.follow_enemy or args.follow_sight:
         commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "notarget",
                     "testMission call setupEnemyRelay", "waitMsec 300", "ai_debugActions escort",
@@ -462,6 +469,12 @@ void setupAlliedHit() {
 void splashAlly() {
     sys.radiusDamage($escort.getOrigin() + '0 0 20', $player1, $player1, $player1, "damage_e11_player", 1);
 }
+void prepareTurn() {
+    $escort.setHealth(2000);
+}
+void reportTurn() {
+    sys.println("ALLY_TURN enemy=" + ($escort.getEnemy() == $player1) + " locked=" + $escort.getFloatKey("locked_enemy"));
+}
 void reportAlliedHit() {
     sys.println("ALLY_HIT hp=" + $escort.getHealth() + " enemy=" + ($escort.getEnemy() == $player1) + " count=" + $escort.getFloatKey("ffireCount"));
 }
@@ -695,6 +708,15 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.ally_turn is not None:
+        turns = re.findall(r"^JEDI_FRIENDLY_TURN t=(\d+) actor=escort count=(\d+) skill=(\d+)$", log, re.M)
+        if (len(turns) != 1 or int(turns[0][1]) != 7 - 2 * args.ally_turn or int(turns[0][2]) != args.ally_turn
+                or "ALLY_TURN enemy=1 locked=1" not in log):
+            raise RuntimeError(f"Luke failed to acquire and keep the player at the retail threshold: {turns}")
+        if not any(int(t) >= int(turns[0][0]) for t in re.findall(r"^DUEL_REQUEST t=(\d+) actor=escort ", log, re.M)):
+            raise RuntimeError("Luke kept the player targeted without requesting a saber move")
+        print("Luke turned on the player and kept his enemy lock:", turns[0])
+        return
     if args.ally_damage:
         rows = [tuple(map(int, row)) for row in re.findall(r"^ALLY_HIT hp=(\d+) enemy=([01]) count=(\d+)$", log, re.M)]
         if (len(rows) != 5 or rows[0] != rows[1] or not 0 < rows[3][0] < rows[2][0] < rows[0][0]
@@ -708,7 +730,7 @@ void killShadow() {
         if not re.search(r"^JEDI_PAIN_POSE .*actor=escort selected=BOTH_PAIN[23] ", splash, re.M):
             raise RuntimeError("Allied splash missed the retail pain callback")
         warnings = [(int(t), int(sound), int(hold)) for t, sound, hold in re.findall(
-            r"^JEDI_FRIENDLY_WARN t=(\d+) actor=escort sound=(\d+) hold=(\d+)$", log, re.M)]
+            r"^JEDI_FRIENDLY_VOICE t=(\d+) actor=escort cue=snd_ffwarn sound=(\d+) hold=(\d+)$", log, re.M)]
         if (not warnings or any(sound or not 2000 <= hold <= 4000 for _, sound, hold in warnings)
                 or any(b[0] < a[0] + a[2] for a, b in zip(warnings, warnings[1:]))):
             raise RuntimeError(f"Unexpected Luke friendly-fire warning or speech deadline: {warnings}")

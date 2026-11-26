@@ -13545,7 +13545,8 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 
 	// MCG: player doesn't take friendly fire damage, except from self!
 	if ( !gameLocal.isMultiplayer && attacker != this ) {
-		if ( attacker->IsType ( idActor::GetClassType() ) && static_cast<idActor*>(attacker)->team == team ) {
+		if ( attacker->IsType( idActor::GetClassType( ) ) &&
+			 jkxJedi::AreAllies( *this, *static_cast<idActor *>( attacker ) ) ) {
 			return;
 		}
 	}

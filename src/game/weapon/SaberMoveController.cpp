@@ -496,7 +496,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		const heldBlade_t &other = heldBlades[ i ];
 		idActor			  *guard = other.actor.GetEntity( );
-		if ( guard == NULL || guard == owner || guard->team == owner->team ) {
+		if ( guard == NULL || guard == owner || jkxJedi::AreAllies( *guard, *owner ) ) {
 			continue;
 		}
 		idVec3		cross;
@@ -517,7 +517,7 @@ void SampleRay( const heldBlade_t &sweep, contactPass_t &pass, const idVec3 &sta
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *victim = nearby[ i ];
 		if ( victim == owner || victim->IsHidden( ) || !victim->fl.takedamage || victim->health <= 0 ||
-			 ( victim->IsType( idActor::Type ) && static_cast<idActor *>( victim )->team == owner->team ) ) {
+			 ( victim->IsType( idActor::Type ) && jkxJedi::AreAllies( *static_cast<idActor *>( victim ), *owner ) ) ) {
 			continue;
 		}
 		if ( !victim->IsType( idActor::Type ) ) {
@@ -926,7 +926,7 @@ bool jkxSaberMoveController::BeginPair( idActor &a, idActor &b, saberMoveName_t 
 	jkxSaberMoveController *controllers[] = { HeldController( &a ), HeldController( &b ) };
 	float					fraction;
 	const saberLockPose_t	first = LockForCut( cut, fraction );
-	if ( first == LOCK_NONE || a.team == b.team || !a.GetPhysics( )->HasGroundContacts( ) ||
+	if ( first == LOCK_NONE || jkxJedi::AreAllies( a, b ) || !a.GetPhysics( )->HasGroundContacts( ) ||
 		 !b.GetPhysics( )->HasGroundContacts( ) ) {
 		return false;
 	}

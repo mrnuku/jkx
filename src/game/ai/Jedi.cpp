@@ -747,6 +747,17 @@ void jkxJedi::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 	DamageFrom( inflictor, attacker, direction, damageDef, scale, location, false );
 }
 
+// A Jedi who turns on the player keeps the authored team in Outcast.
+bool jkxJedi::AreAllies( const idActor &a, const idActor &b ) {
+	if ( a.team != b.team ) {
+		return false;
+	}
+	const idActor &npc	 = a.IsType( idPlayer::Type ) ? b : a;
+	const idActor &other = &npc == &a ? b : a;
+	return !other.IsType( idPlayer::Type ) || !npc.IsType( jkxJedi::Type ) ||
+		   static_cast<const jkxJedi &>( npc ).GetEnemy( ) != &other || !npc.spawnArgs.GetBool( "locked_enemy" );
+}
+
 bool jkxJedi::ReceivesAlliedHit( const idEntity *attacker ) const {
 	return team == TEAM_MARINE && attacker && attacker->IsType( idActor::Type ) &&
 		   static_cast<const idActor *>( attacker )->team == team;
@@ -806,7 +817,7 @@ bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 }
 
 void jkxJedi::PlayPainSound( int damage ) {
-	if ( !warnFriendlyHit ) {
+	if ( !friendlyPainSound ) {
 		idActor::PlayPainSound( damage );
 		return;
 	}
@@ -815,13 +826,13 @@ void jkxJedi::PlayPainSound( int damage ) {
 		return;
 	}
 	int length = 0;
-	if ( *spawnArgs.GetString( "snd_ffwarn" ) ) {
-		StartSound( "snd_ffwarn", SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
+	if ( *spawnArgs.GetString( friendlyPainSound ) ) {
+		StartSound( friendlyPainSound, SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
 	}
 	spawnArgs.SetInt( "voice_next", gameLocal.time + delay );
 	if ( DebugActions( ) ) {
-		gameLocal.Printf( "JEDI_FRIENDLY_WARN t=%d actor=%s sound=%d hold=%d\n", gameLocal.time, GetName( ), length,
-						  delay );
+		gameLocal.Printf( "JEDI_FRIENDLY_VOICE t=%d actor=%s cue=%s sound=%d hold=%d\n", gameLocal.time, GetName( ),
+						  friendlyPainSound, length, delay );
 	}
 }
 
@@ -850,8 +861,8 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 		EndForceChannel( true );
 	}
 	spawnArgs.SetInt( "enemyCheckDebounceTime", 0 );
-	const bool		previousWarning = warnFriendlyHit;
-	const idPlayer *player			= gameLocal.GetLocalPlayer( );
+	const char	   *previousSound	= friendlyPainSound;
+	idPlayer	   *player			= gameLocal.GetLocalPlayer( );
 	const idEntity *theirEnemy		= NULL;
 	if ( player && attacker == player ) {
 		theirEnemy = PlayerOpponent( *player );
@@ -861,10 +872,40 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 	const bool teammate =
 		attacker && attacker != this && ReceivesAlliedHit( attacker ) && GetEnemy( ) != attacker && theirEnemy != this;
 	const bool accidental = attacker != player || GetEnemy( ) || theirEnemy;
-	warnFriendlyHit = teammate && damage != -1 &&
-					  ( accidental || ( spawnArgs.GetInt( "mind_trick_until" ) <= gameLocal.time &&
-										spawnArgs.GetInt( "ffireCount" ) < 3 + ( 2 - g_skill.GetInteger( ) ) * 2 ) ) &&
-					  JediRandomInt( 2 ) != 0;
+	const bool charmed	  = spawnArgs.GetInt( "mind_trick_until" ) > gameLocal.time;
+	const bool angry	  = spawnArgs.GetInt( "ffireCount" ) >= 3 + ( 2 - g_skill.GetInteger( ) ) * 2;
+	const bool warn	  = teammate && damage != -1 && ( accidental || ( !charmed && !angry ) ) && JediRandomInt( 2 ) != 0;
+	friendlyPainSound = warn ? "snd_ffwarn" : NULL;
+	if ( teammate && !accidental && player && health > 0 && !charmed && angry ) {
+		const char		 *callback = spawnArgs.GetString( "ffire_function" );
+		const function_t *function = *callback ? FindTargetScript( callback, *this ) : NULL;
+		if ( function ) {
+			StartTargetScript( function, this, callback, *this );
+			friendlyPainSound = previousSound;
+			return false;
+		}
+		ScriptedStop( );
+		player->fl.notarget = false;
+		ignorePlayer		= false;
+		onlyTargets.Clear( );
+		combat.fl.ignoreEnemies = false;
+		move.fl.noRun			= false;
+		SetCombatPointCrouch( false );
+		spawnArgs.SetBool( "no_enemy_chase", false );
+		spawnArgs.SetBool( "no_ranged_fire", false );
+		spawnArgs.SetBool( "no_combat_talk", false );
+		spawnArgs.SetBool( "no_mind_trick", true );
+		if ( SetEnemy( player, true ) ) {
+			spawnArgs.SetBool( "locked_enemy", true );
+			spawnArgs.SetInt( "voice_next", 0 );
+			friendlyPainSound = "snd_ffturn";
+			ForceTacticalUpdate( );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JEDI_FRIENDLY_TURN t=%d actor=%s count=%d skill=%d\n", gameLocal.time, GetName( ),
+								  spawnArgs.GetInt( "ffireCount" ), g_skill.GetInteger( ) );
+			}
+		}
+	}
 	const bool bypass = source == jk2::painSource_t::MELEE || source == jk2::painSource_t::ELECTROCUTION;
 	bool	   flinch = false;
 	if ( attacker && attacker != this && health > 0 && damage != -1 && !spawnArgs.GetBool( "ignore_pain" ) &&
@@ -888,7 +929,7 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 	}
 	const bool result =
 		ReactToHit( inflictor, attacker, damage, direction, location, flinch && !choked && !protectedPose );
-	warnFriendlyHit = previousWarning;
+	friendlyPainSound = previousSound;
 	if ( choked ) {
 		// NPC_ChoosePainAnimation leaves pain_anim unset while gripped. PM_AnimLength returns zero.
 		SetPainDebounceTime( gameLocal.time );
@@ -3015,7 +3056,7 @@ bool jkxJedi::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const 
 	source.z						= 0.0f;
 	const jkx::saberMoveName_t move = recoil ? saberMoves.Bounce( ) : saberMoves.Defense( clip, broken, false );
 	if ( saberMoves.Blocking( ) == jkx::BLK_NO || health <= 0 || IsHidden( ) || gameLocal.inCinematic || cinematic ||
-		 team == attacker.team || !spawnArgs.GetBool( "saber_active" ) ||
+		 AreAllies( *this, attacker ) || !spawnArgs.GetBool( "saber_active" ) ||
 		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) || source.Normalize( ) == 0.0f ||
 		 viewAxis[ 0 ] * source <= 0.2f || move == jkx::LS_NONE ||
 		 !StartPhase( recoil ? ATTACK_BOUNCE : RECOVER, clip, false, false, move,
