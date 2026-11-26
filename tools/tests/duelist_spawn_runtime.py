@@ -496,8 +496,8 @@ def main():
         commands[-3:-3] = ["testMission call interruptVictory", "waitMsec 1500", "testMission call reportVictoryScript"]
     if args.gloat_player:
         commands = ["g_skill 1", "developer 1", "d_saberBattleLog 1", "devmap jk2/pit", "waitMsec 500",
-                    "ai_debugActions tavion", "openq4_testInput 2200 forward 127 aim tavion",
-                    "wait 5000", "testMission player1"]
+                    "ai_debugActions tavion", "testMission call observePlayerDeath",
+                    "openq4_testInput 2200 forward 127 aim tavion", "wait 8000", "testMission player1"]
     (game / "configs" / f"{label}.cfg").write_text("\n".join(commands) + "\n", encoding="ascii")
     (profile / f"{label}-process.log").unlink(missing_ok=True)
     with script.open("x", encoding="ascii") as output:
@@ -1413,6 +1413,14 @@ void reportVictoryScript() {
 void reportCloak() {
     sys.println("SHADOW_STATE " + $shadow_one.getKey("cloaked") + " " + $shadow_one.getHealth() + " " + $shadow_one.getKey("uncloaking"));
 }
+void observePlayerDeath() {
+    while ($player1.getHealth() > 0) {
+        sys.waitFrame();
+    }
+    // Keep the normal SP death from unloading the map during the survivor's gloat.
+    sys.setcvar("g_testDeath", "1");
+    sys.println("VICTORY_OBSERVATION player dead at " + sys.getTime());
+}
 void gripShadow() {
     $shadow_one.setKey("force_grip_until", (sys.getTime() * 1000) + 700);
 }
@@ -1441,15 +1449,25 @@ void killShadow() {
         kills = [int(tick) for health, tick in hits if int(health) <= 0]
         decisions = re.findall(r"^JEDI_GLOAT t=(\d+) actor=tavion victim=player1 aggression=\d+ until=(\d+)", log, re.M)
         calls = re.findall(r"^JEDI_VICTORY t=(\d+) actor=tavion event=[123] sound=([1-9]\d*) ", log, re.M)
+        suppressed = re.findall(r"^JEDI_VICTORY_SUPPRESSED t=(\d+) actor=tavion event=[123] "
+                                r"voiceNext=(\d+) speaking=0 silent=0$", log, re.M)
+        # G_AddVoiceEvent rejects requests while blockedSpeechDebounceTime is still active.
+        attempts = [tick for tick, _ in calls] + [tick for tick, due in suppressed if int(tick) < int(due)]
         shutdowns = re.findall(r"^JEDI_BLADE_SOUND t=(\d+) actor=tavion active=0 ", log, re.M)
-        if len(kills) != 1 or not decisions or len(calls) != 1 or shutdowns != [calls[0][0]]:
+        if (len(kills) != 1 or not decisions or len(attempts) != 1 or shutdowns != attempts or
+                "VICTORY_OBSERVATION player dead at " not in log or "JKX_COMBAT_VOICE tavion " in log):
             raise RuntimeError(f"Player victory sequence incomplete: hits={hits} calls={calls} off={shutdowns}")
         first = int(decisions[0][0])
         last, deadline = map(int, decisions[-1])
-        victory = int(calls[0][0])
-        if not (kills[0] <= first <= victory <= last < deadline == victory + 10000 and deadline - last <= 116):
+        victory = int(attempts[0])
+        if not (kills[0] <= first <= victory <= last <= deadline == victory + 10000 and deadline - last <= 116):
             raise RuntimeError(f"Unexpected victory timing: kill={kills[0]} first={first} off={victory} last={last} end={deadline}")
-        print(f"Player defeated at {kills[0]}, victory and saber shutdown at {victory}, final gloat tick {last}")
+        behavior_ticks = [int(t) for t in re.findall(r"^JEDI_BEHAVIOR t=(\d+) actor=tavion ", log, re.M)]
+        expected_ticks = [t for t in behavior_ticks if kills[0] < t <= deadline]
+        if [int(t) for t, _ in decisions] != expected_ticks or not any(t > deadline for t in behavior_ticks):
+            raise RuntimeError("Gloat decisions did not cover the shared behavior ticks through expiry")
+        speech = "played" if calls else f"blocked until {suppressed[0][1]}"
+        print(f"Player defeated at {kills[0]}, victory speech {speech}, saber shutdown at {victory}, final gloat tick {last}")
         return
     if args.patrol_erosion:
         rows = re.findall(r"^PATROL_EROSION aggression=(\d+) blade=([01]) deadline=(\d+) enemy=([01])$", log, re.M)
