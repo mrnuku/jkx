@@ -21,6 +21,7 @@ def main():
     ambush.add_argument("--mind-resist", choices=("tavion", "reborn", "desann"))
     ambush.add_argument("--patrol-watch", action="store_true")
     ambush.add_argument("--patrol-gaze", action="store_true")
+    ambush.add_argument("--submerged-saber", choices=("water", "slime"))
     ambush.add_argument("--patrol-return", action="store_true", help="acquire a player from the returning saber trajectory")
     ambush.add_argument("--shadowtroopers", action="store_true")
     ambush.add_argument("--cloak", action="store_true")
@@ -110,6 +111,13 @@ def main():
                     "waitMsec 300", "testMission call positionPatrolThrow", "ai_debugActions patroller",
                     "waitMsec 800", "openq4_testInput 1100 zoom", "waitMsec 1120", "notarget",
                     "waitMsec 1200", "testMission call reportPatrol", "waitMsec 100"]
+    if args.submerged_saber:
+        commands = ["g_skill 1", "devmap jk2/pit", "waitMsec 400", "god", "testMission call setupPatrol",
+                    "waitMsec 300", "testMission call placeRangedActors", "testMission call prepareLiquidCombat",
+                    "ai_debugActions patroller", "waitMsec 600", "testMission call reportPatrol",
+                    "testMission call shallowRoom", "waitMsec 300", "testMission call reportPatrol",
+                    "testMission call floodRoom", "waitMsec 1200", "testMission call reportPatrol",
+                    "testMission call drainRoom", "waitMsec 600", "testMission call reportPatrol", "waitMsec 100"]
     if args.patrol_targets or args.retarget:
         commands = ["g_skill 1", "developer 1", "devmap jk2/pit", "waitMsec 400", "god",
                     "testMission call setupPatrol", "waitMsec 600", "ai_debugActions patroller", "testMission call setupPatrolAlly",
@@ -297,6 +305,34 @@ void placeRangedActors() {
     placeOnFloor($patroller, '820 -1092 0');
     placeOnFloor($player1, '940 -1092 0');
     $player1.setViewAngles('12 180 0');
+}
+void prepareLiquidCombat() {
+    $patroller.setHealth(2000);
+    $patroller.setEnemy($player1);
+}
+void shallowRoom() {
+    sys.setSpawnArg("name", "shallow_liquid");
+    sys.setSpawnArg("origin", "850 -1100 0");
+    sys.setSpawnArg("mins", "-500 -500 -40");
+    sys.setSpawnArg("maxs", "500 500 -22");
+    sys.setSpawnArg("solid", "1");
+    entity liquid = sys.spawn("func_static");
+    liquid.setContents(''' + ("134217728" if args.submerged_saber == "slime" else "4") + ''');
+}
+void floodRoom() {
+    $shallow_liquid.remove();
+    sys.setSpawnArg("name", "test_liquid");
+    sys.setSpawnArg("origin", "850 -1100 0");
+    sys.setSpawnArg("mins", "-500 -500 -200");
+    sys.setSpawnArg("maxs", "500 500 300");
+    sys.setSpawnArg("solid", "1");
+    entity liquid = sys.spawn("func_static");
+    liquid.setContents(''' + ("134217728" if args.submerged_saber == "slime" else "4") + ''');
+    sys.println("SUBMERGED_BEGIN");
+}
+void drainRoom() {
+    $test_liquid.remove();
+    sys.println("SUBMERGED_END");
 }
 void inspectRangedFloor() {
     vector p = $patroller.getOrigin();
@@ -764,6 +800,14 @@ void killShadow() {
                           "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()
+    if args.submerged_saber:
+        states = re.findall(r"^JEDI_PATROL enemy=1 .*?blade=([01])$", log, re.M)
+        wet = log.partition("SUBMERGED_BEGIN")[2].partition("SUBMERGED_END")[0]
+        requests = re.findall(r"^DUEL_DECIDE .*?actor=patroller request=(\d+)", wet, re.M)
+        if states != ["1", "1", "0", "1"] or not requests or any(int(request) for request in requests):
+            raise RuntimeError(f"Wrong dry/submerged/dry blade or submerged requests: {states}, {requests}")
+        print(args.submerged_saber, "blade:", states, "submerged decisions:", len(requests))
+        return
     if args.patrol_return:
         result = re.search(r"^JEDI_PATROL_THROW t=(\d+) actor=patroller distance=([\d.]+) heading=([\d.]+)$", log, re.M)
         returned = log.find("JKX_PLAYER_SABER_RETURN")

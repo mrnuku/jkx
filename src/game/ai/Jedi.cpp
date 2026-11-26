@@ -4226,21 +4226,29 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity ) {
 	return false;
 }
 
-bool jkxJedi::ReadBlade( idVec3 &base, trace_t &trace, float length ) {
+bool jkxJedi::ReadBladeSocket( idVec3 &base, idMat3 &axis ) {
 	idAnimatedEntity *weapon = hilt.GetEntity( );
 	const idDict	 *def	 = gameLocal.FindEntityDefDict( "weapon_saber", false );
 	if ( weapon == NULL || def == NULL ) {
 		return false;
 	}
 	const jointHandle_t socket = weapon->GetAnimator( )->GetJointHandle( def->GetString( "saber_flash_joint" ) );
-	idMat3				axis;
 	if ( socket == INVALID_JOINT || !weapon->GetJointWorldTransform( socket, gameLocal.time, base, axis ) ) {
 		return false;
 	}
 	idMat3 flash;
 	def->GetMatrix( "saber_flash_axis", NULL, flash );
 	base += def->GetVector( "saber_flash_origin" ) * axis;
-	const idVec3 tip = base - ( flash * axis )[ 0 ] * length;
+	axis = flash * axis;
+	return true;
+}
+
+bool jkxJedi::ReadBlade( idVec3 &base, trace_t &trace, float length ) {
+	idMat3 axis;
+	if ( !ReadBladeSocket( base, axis ) ) {
+		return false;
+	}
+	const idVec3 tip = base - axis[ 0 ] * length;
 	gameLocal.TracePoint( this, trace, base, tip, MASK_SOLID, this );
 	return true;
 }
@@ -4426,7 +4434,7 @@ void jkxJedi::BattleTaunt( const idEntity &opponent ) {
 }
 
 void jkxJedi::IgniteBlade( const idEntity *enemy, bool finishingGesture ) {
-	if ( spawnArgs.GetBool( "saber_active" ) ) {
+	if ( heldSaberInWater || spawnArgs.GetBool( "saber_active" ) ) {
 		return;
 	}
 	spawnArgs.SetBool( "saber_active", true );
@@ -4789,6 +4797,11 @@ void jkxJedi::Think( ) {
 		return;
 	}
 	CheckCloak( );
+	idVec3 bladeBase;
+	idMat3 bladeAxis;
+	heldSaberInWater =
+		!SaberInFlight( ) && ReadBladeSocket( bladeBase, bladeAxis ) &&
+		( gameLocal.LiquidContentsAtPoint( bladeBase, this ) & ( CONTENTS_WATER | CONTENTS_SLIME ) ) != 0;
 	if ( spawnArgs.FindKey( "ambushMoveType" ) ) {
 		// Jedi_Patrol holds both channels on every waiting tick. SDK idle or
 		// pain states can take a channel independently of the movement type.
@@ -4941,7 +4954,7 @@ void jkxJedi::Think( ) {
 	const bool idleBlade =
 		( watching && spawnArgs.GetBool( "watchIgnite" ) ) || ( maintain && spawnArgs.GetBool( "saber_active" ) );
 	spawnArgs.Delete( "watchIgnite" );
-	const bool bladeActive = !gripped && !spawnArgs.GetBool( "saberReturningUnlit" ) &&
+	const bool bladeActive = !gripped && !heldSaberInWater && !spawnArgs.GetBool( "saberReturningUnlit" ) &&
 							 ( active ? ( !taunting || spawnArgs.GetBool( "saber_active" ) ) : idleBlade );
 	if ( bladeActive && !spawnArgs.GetBool( "saber_active" ) ) {
 		IgniteBlade( enemy, false );
@@ -4995,6 +5008,9 @@ void jkxJedi::Think( ) {
 		spawnArgs.SetInt( "nextDuelThink", deadline + interval );
 		spawnArgs.SetInt( "duelThinkEnemy", gameLocal.GetSpawnId( enemy ) );
 		request = CombatDecisions( *enemy );
+		if ( heldSaberInWater ) {
+			request = jk2::jediAttack_t::HOLD;
+		}
 		// Outcast Jedi_Attack clears horizontal combat input after Jedi_Combat when chase is disabled.
 		if ( !aifl.scripted && spawnArgs.GetBool( "no_enemy_chase" ) ) {
 			const bool duelStep = move.moveCommand == MOVE_TO_POSITION &&
@@ -5016,7 +5032,7 @@ void jkxJedi::Think( ) {
 		}
 	} else if ( thinking ) {
 		ReadIncomingSwing( false );
-		if ( gameLocal.time < spawnArgs.GetInt( "duelAttackUntil" ) ) {
+		if ( !heldSaberInWater && gameLocal.time < spawnArgs.GetInt( "duelAttackUntil" ) ) {
 			request = jk2::jediAttack_t::CUT;
 		}
 	} else {
