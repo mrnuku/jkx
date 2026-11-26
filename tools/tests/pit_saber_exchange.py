@@ -1459,6 +1459,7 @@ def main():
                         help="require Desann to hit an off-axis receiver while Luke resists the same tick")
     parser.add_argument("--npc-pull", type=int, choices=(0, 3),
                         help="check the duck and attack requests after a ranged Pull attempt at this rank")
+    parser.add_argument("--protected-pull", action="store_true", help="check a falling protected bystander during Desann's Pull on Luke")
     parser.add_argument("--require-grip-voice", action="store_true", help="verify the numbered Desann Grip taunt against its retail sample duration")
     parser.add_argument("--require-pull-resist", nargs="?", const="running", choices=("running", "stationary"),
                         help="verify Luke's resistance pose and recovery after Desann's Pull")
@@ -1677,6 +1678,10 @@ def main():
         label += f"_grip{args.npc_grip}"
     if args.npc_pull is not None:
         label += f"_pull{args.npc_pull}"
+    if args.protected_pull:
+        if args.npc_pull != 3 or not args.native_only:
+            parser.error("--protected-pull requires a native rank-three NPC Pull")
+        label += "_protected"
     if args.require_pull_resist and args.npc_pull != 3:
         parser.error("--require-pull-resist needs --npc-pull 3")
     reference = ["wait 100", "cg_thirdPerson 1"]
@@ -1788,6 +1793,8 @@ def main():
                 native[-1] += (f" no_enemy_chase 1 force_pull_level {args.npc_pull}"
                                " force_lightning_level 0 force_grip_level 0 force_saber_throw_level 0")
                 native.append('script "$luke.becomePassive(1);"')
+                if args.protected_pull:
+                    native.append("testMission call sampleProtectedFall")
                 if args.require_pull_resist:
                     native.append("testMission call facePullCaster")
             if args.wrist_wall:
@@ -1906,6 +1913,33 @@ def main():
     reference.append("quit")
     native.extend(["echo EXCHANGE_DONE", "waitMsec 100"])
     functions = []
+    if args.protected_pull:
+        functions.append("""
+scriptEvent float jkxSetActor(string field, float value);
+void sampleProtectedFall() {
+    vector top = $desann.getOrigin() + '0 84 100';
+    sys.setSpawnArg("name", "bystander");
+    sys.setSpawnArg("origin", top);
+    sys.setSpawnArg("team", "1");
+    sys.setSpawnArg("notarget", "1");
+    entity actor = sys.spawn("reborn");
+    actor.becomePassive(1);
+    actor.jkxSetActor("SET_NO_FORCE", 1);
+    float raised = 0;
+    while (actor.getHealth() > 0 && $desann.getHealth() > 0 && $luke.getHealth() > 0) {
+        vector p = actor.getOrigin();
+        vector velocity = actor.getLinearVelocity();
+        float hand = actor.getFloatKey("forcePushUntil");
+        sys.println("PROTECTED_FALL t=" + sys.getTime() + " z=" + p_z + " vz=" + velocity_z + " move=" + actor.getFloatKey("dodgeMoveUntil") + " hand=" + hand + " raised=" + raised);
+        if (p_z < top_z - 80) {
+            actor.setOrigin(top);
+            actor.setLinearVelocity('0 0 0');
+            raised += 1;
+        }
+        sys.waitFrame();
+    }
+}
+""")
     if args.require_pull_resist:
         functions.append("""
 void facePullCaster() {
@@ -2100,6 +2134,8 @@ void presentAlternateTarget() {
                        re.compile(r"^JKX_DUELIST reborn BOTH_A"))
     if args.npc_pull is not None:
         observation = re.compile(rf"^JEDI_PULL_INPUT .*actor=desann .*started={int(bool(args.npc_pull))}$")
+        if args.protected_pull:
+            observation = re.compile(r"^JEDI_THROW_RESIST .*actor=bystander caster=desann pull=1 .*noPenalty=1$")
         if args.require_pull_resist:
             running = int(args.require_pull_resist == "running")
             observation = re.compile(rf"^JEDI_THROW_RESIST .*actor=luke caster=desann pull=1 both={1-running} running={running} ")
@@ -2503,6 +2539,30 @@ void presentAlternateTarget() {
                             rf"^DUEL_DECIDE t={tick} actor=desann request=[1-9]\d* ", native_trace, re.M):
                         raise RuntimeError(f"Desann lost the ranged Pull attack request at {tick} ms")
                 print(f"Desann Pull inputs (tick, reach, duck deadline, attack, started): {pulls}")
+                if args.protected_pull:
+                    casts = {int(t) for t, _, _, _, started in pulls if started == "1"}
+                    reactions = {int(t) for t in re.findall(r"^JEDI_THROW_RESIST t=(\d+) actor=bystander caster=desann pull=1 both=0 running=0 .*noPenalty=1$", native_trace, re.M)}
+                    samples = [(round(float(t)*1000), float(z), float(vz), float(move), float(hand), int(float(raised)))
+                               for t, z, vz, move, hand, raised in re.findall(r"^PROTECTED_FALL t=(\S+) z=(\S+) vz=(\S+) move=(\S+) hand=(\S+) raised=(\S+)$", native_trace, re.M)]
+                    by_tick = {row[0]: row for row in samples}
+                    for tick in sorted(casts & reactions):
+                        frames = [by_tick.get(tick + offset) for offset in (-32, -16, 0, 16)]
+                        if any(row is None for row in frames):
+                            continue
+                        initial, prior, contact, after = frames
+                        dv = prior[2] - initial[2]
+                        if (dv >= 0 or initial[2] >= -30 or initial[5] != after[5]
+                                or any(row[3] != 0 for row in frames) or contact[4] <= tick
+                                or any(abs(end[2] - start[2] - dv) > 0.01 or
+                                       abs(end[1] - start[1] - start[2] * 0.016) > 0.01
+                                       for start, end in ((prior, contact), (contact, after)))):
+                            continue
+                        if not re.search(r"^JKX_FACE bystander .* BOTH_RESISTPUSH (?!BOTH_RESISTPUSH )\w+ \|", native_trace, re.M):
+                            raise RuntimeError("The airborne bystander did not play the torso-only pose")
+                        print(f"Protected bystander at {tick} ms: vertical speed {prior[2]} -> {after[2]}, height {prior[1]} -> {after[1]}")
+                        break
+                    else:
+                        raise RuntimeError(f"No uninterrupted fall spanning a protected reaction; reactions={reactions}, casts={casts}")
                 if args.require_pull_resist:
                     running = int(args.require_pull_resist == "running")
                     resist = re.search(rf"^JEDI_THROW_RESIST t=(\d+) actor=luke caster=desann pull=1 both={1-running} running={running} until=(\d+)", native_trace, re.M)
