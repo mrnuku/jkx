@@ -2208,3 +2208,7 @@ The full staged rerun observed Reborn landing crouched at 172432 ms and retainin
 ### Portable assault sentry assets
 
 The retail deployable uses models/items/psgun.glm with the matching GLA. Its packed pose is frame 0, deployment plays all 11 frames at 16 FPS, and the deployed pose holds frame 10. The converted mesh exposes Bone_barrel. The native material parser retained the two scrolling passes, including the 2 Hz additive pulse, and the alpha-tested outer shell. It reported seven material approximations; visual fidelity has not been qualified. The Release material fixture passed. A clean targeted conversion reproduced all nine output files byte for byte. Eight runtime files were staged alongside the packaged model declaration. This establishes the asset prerequisite for testing the Jedi response to a player-deployed sentry.
+
+### Jedi knockdown of the player-deployed sentry
+
+The staged medium Pit fixture used give all and use_sentry on a traced floor. A downward trace found the deployed PAS and the player had four sentries left. The fixture explicitly assigned the sentry as the grounded Reborn's enemy. At 3760 ms he requested its knockdown and at 3776 ms selected its player owner. This covers the stationary-target response and the valid-owner handoff. Independent acquisition from gunfire, ammunition depletion by firing, invalid-owner rejection and physical topple sampling remain separate checks.

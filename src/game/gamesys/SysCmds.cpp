@@ -34,6 +34,7 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 #include "NoGameTypeInfo.h"
 #include "../weapon/SaberModelTrace.h"
 #include "../weapon/SaberMoveController.h"
+#include "../ai/PortableSentry.h"
 
 
 /*
@@ -1003,6 +1004,7 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		player.spawnArgs.SetInt( "battery_charge", explicitAmount ? amount : 2500 );
 	}
 	if ( items ) {
+		player.spawnArgs.SetInt( "sentry_count", 5 );
 		const idDict *goggles = gameLocal.FindEntityDefDict( "light_amp_goggles", false );
 		if ( goggles != NULL && player.FindInventoryItem( "#str_981128" ) == NULL ) {
 			idDict attributes;
@@ -1214,6 +1216,18 @@ static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
 	player->spawnArgs.SetBool( "disruptor_zoom", false );
 	player->spawnArgs.SetBool( "goggles_active", enable );
 	player->spawnArgs.SetInt( "goggles_drain_time", gameLocal.time );
+}
+
+static void Cmd_UseSentry_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || !idPlayer::UsesJK2MovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
+		 gameLocal.GetCamera( ) || player->GetPrivateCameraView( ) ) {
+		return;
+	}
+	const int count = player->spawnArgs.GetInt( "sentry_count" );
+	if ( count > 0 && jkxPortableSentry::Place( *player ) ) {
+		player->spawnArgs.SetInt( "sentry_count", count - 1 );
+	}
 }
 
 static void Cmd_UseBacta_f( const idCmdArgs &args ) {
@@ -5366,6 +5380,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "opticsZoomOut", Cmd_AdjustOptics_f, CMD_FL_GAME, "decrease optical magnification" );
 	cmdSystem->AddCommand( "use_lightamp_goggles", Cmd_UseLightAmpGoggles_f, CMD_FL_GAME,
 						   "toggle carried light amplification goggles" );
+	cmdSystem->AddCommand( "use_sentry", Cmd_UseSentry_f, CMD_FL_GAME, "place a carried personal assault sentry" );
 	cmdSystem->AddCommand( "use_bacta", Cmd_UseBacta_f, CMD_FL_GAME, "use one carried Jedi Outcast bacta canister" );
 	cmdSystem->AddCommand( "openq4_killHostiles",	Cmd_OpenQ4KillHostiles_f,	CMD_FL_GAME|CMD_FL_CHEAT,	"kills the AI fighting the player through ordinary damage, for headless progression tests" );
 	cmdSystem->AddCommand( "openq4_testInput",	Cmd_OpenQ4TestInput_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"holds buttons and movement on the local player for headless tests" );
