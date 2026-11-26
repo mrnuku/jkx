@@ -80,6 +80,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("actors", choices=("luke", "tavion", "reborn", "desann", "rebornacrobat", "rebornboss", "rebornfencer", "rebornforceuser", "shadowtrooper", "shadowtrooper2"), nargs="+")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--refresh-meshes", action="store_true", help="rebuild actor meshes with their existing skin materials")
     mode.add_argument("--refresh-definitions", action="store_true", help="re-read retail actor settings using existing converted skeletons")
     mode.add_argument("--voices-only", action="store_true", help="publish the Desann and Reborn voice bundle only")
     mode.add_argument("--refresh-voices", action="store_true", help="reconvert the Desann and Reborn voice bundle in place")
@@ -92,11 +93,11 @@ if __name__ == "__main__":
     needs_jedi_voices = any(actor == "desann" or actor.startswith("reborn") for actor in args.actors)
     if (args.voices_only or args.refresh_voices) and (not needs_jedi_voices or args.build_navigation):
         parser.error("--voices-only requires a Desann or Reborn actor and excludes navigation")
-    if needs_jedi_voices:
+    if needs_jedi_voices and not args.refresh_meshes:
         stage_jedi_voices(root, args.retail, args.q4, args.refresh_voices)
     if args.voices_only or args.refresh_voices:
         raise SystemExit(0)
-    if args.refresh_definitions or args.export:
+    if args.refresh_definitions or args.refresh_meshes or args.export:
         if not args.q4 or not args.retail:
             parser.error("definition refresh requires --retail and --q4")
         from convert_kejim_campaign import native_run
@@ -108,9 +109,9 @@ if __name__ == "__main__":
         (scratch / "jkx/logs" / f"{label}.log").unlink(missing_ok=True)
         commands = []
         shadows = any(actor in ("shadowtrooper", "shadowtrooper2") for actor in args.actors)
-        if shadows and not (scratch / "jkx/def/shadow_voices.def").is_file():
+        if shadows and not args.refresh_meshes and not (scratch / "jkx/def/shadow_voices.def").is_file():
             commands.extend(("+jkxQ3Convert", "jk2-shadow-voices", str(args.retail.resolve(strict=True))))
-        if shadows:
+        if shadows and not args.refresh_meshes:
             for cue in ("cloak", "decloak"):
                 if not (scratch / f"jkx/sound/jk2/shadow_{cue}.wav").is_file():
                     commands.extend(("+jkxQ3Convert", "sound", str(args.retail.resolve(strict=True)),
@@ -119,12 +120,15 @@ if __name__ == "__main__":
             commands.extend(("+jkxQ3Convert", "jk2-" + actor, str(args.retail.resolve(strict=True))))
             if args.refresh_definitions:
                 commands.append("--definition-only")
+            elif args.refresh_meshes:
+                commands.append("--mesh-only")
         receipt = native_run(runtime / "openQ4-client_x64.exe", runtime, args.q4.resolve(strict=True), scratch,
                              root / ".tmp/jkx/runtime-cache", label, commands, 120)
         for actor in args.actors:
-            if f"jkxQ3Convert: exported {actor} " not in receipt:
+            expected = f"refreshed {actor} mesh" if args.refresh_meshes else f"exported {actor} "
+            if f"jkxQ3Convert: {expected}" not in receipt:
                 raise RuntimeError(f"Definition refresh failed for {actor}; see {label}.log")
-    if any(actor in ("shadowtrooper", "shadowtrooper2") for actor in args.actors):
+    if not args.refresh_meshes and any(actor in ("shadowtrooper", "shadowtrooper2") for actor in args.actors):
         source = root / ".tmp/jkx/converter-scratch/jkx"
         sounds = Path("sound/shadow_voices.sndshd")
         files = {sounds, Path("def/shadow_voices.def"), Path("sound/jk2/shadow_cloak.wav"),
@@ -136,7 +140,12 @@ if __name__ == "__main__":
         stage(root / ".install/jkx", source.parent / "shadow-voices-stage.json",
               [(str((source / path).resolve(strict=True)), path.as_posix()) for path in sorted(files)])
     for actor in args.actors:
-        if args.refresh_definitions:
+        if args.refresh_meshes:
+            from stage_direct_run_game_module import atomic_copy_if_changed
+
+            mesh = Path("jkx/models/jk2", actor + ".md5mesh")
+            atomic_copy_if_changed(scratch / mesh, runtime / mesh)
+        elif args.refresh_definitions:
             from stage_direct_run_game_module import atomic_copy_if_changed
 
             declaration = Path("jkx/def", actor + ".def")
