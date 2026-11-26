@@ -32,4 +32,21 @@ inline notice_t RateTrooperSight( float distanceRatio, float horizontal, float v
 inline bool InTrooperFiringCone( float distanceSquared, float forwardDot ) {
 	return forwardDot > 0.5f || distanceSquared * ( 1 - forwardDot ) < 10000.0f;
 }
+
+enum class blockedShot_t {
+	DUCK_SQUADMATE,
+	STAND,
+	SEEK_CLEAR_SHOT
+};
+
+inline blockedShot_t ResolveBlockedShot( bool ducking, bool standing, bool sameSquad, bool blockerDucking,
+										 bool blockerStanding ) {
+	if ( !ducking && sameSquad && !blockerDucking && !blockerStanding ) {
+		return blockedShot_t::DUCK_SQUADMATE;
+	}
+	if ( ducking && !standing ) {
+		return blockedShot_t::STAND;
+	}
+	return blockedShot_t::SEEK_CLEAR_SHOT;
+}
 }

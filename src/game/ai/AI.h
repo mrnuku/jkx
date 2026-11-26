@@ -855,11 +855,11 @@ public:
 	}
 	bool AllowNavGoalCombat( ) const;
 	void UpdateNavGoalCombat( );
-	bool UpdateCombatPoint( );
+	bool UpdateCombatPoint( bool assigned = false );
 	void ReleaseCombatPoint( );
 	void SetCombatPointCrouch( bool enabled );
-	idEntity *FindCombatPoint( const idEntity &target, int &cost );
-	bool EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost );
+	virtual idEntity *FindCombatPoint( const idEntity &target, int &cost );
+	virtual bool EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost );
 	bool CombatPointDestination( const idEntity &point, idVec3 &destination );
 
 	void					SetFocus						( aiFocus_t focus, int time );

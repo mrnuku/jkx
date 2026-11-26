@@ -391,13 +391,16 @@ void jkxNPC::UpdateWeaponPresentation( ) {
 	}
 }
 
-bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &muzzle ) {
+bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction ) {
 	trace_t trace;
 	gameLocal.TracePoint( this, trace, muzzle, target.GetEyePosition( ), MASK_SHOT_BOUNDINGBOX, this );
 	if ( trace.fraction >= 1.0f ) {
 		return true;
 	}
-	const idEntity *hit = gameLocal.GetTraceEntity( trace );
+	idEntity *hit = gameLocal.GetTraceEntity( trace );
+	if ( obstruction ) {
+		*obstruction = hit;
+	}
 	if ( hit == &target ) {
 		return true;
 	}

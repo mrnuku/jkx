@@ -12778,3 +12778,5 @@ state and older implementation boundaries do not override the current roadmap.
 - In JKX, a blade that reaches a fighter can keep dealing damage while the cut
   passes through them. Saber opponents can lock blades and push against each
   other. Tap attack to push during a lock. Start a fresh JKX save.
+
+- On Kejim Post, Imperial troopers can share enemy sightings and move to assigned combat positions under a ranking officer. Start a fresh JKX game for the updated squad save format.

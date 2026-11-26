@@ -1,0 +1,90 @@
+#pragma once
+
+#include "../weapon/JK2CombatPolicy.h"
+
+namespace jk2 {
+// Outcast b_local.h. Marker spawn flags and the commander's search flags
+// are separate fields with different bit assignments.
+enum combatPointFlags_t {
+	CP_ANY			  = 0,
+	CP_COVER		  = 1,
+	CP_CLEAR		  = 2,
+	CP_FLEE			  = 4,
+	CP_DUCK			  = 8,
+	CP_NEAREST		  = 16,
+	CP_AVOID_ENEMY	  = 32,
+	CP_AVOID		  = 256,
+	CP_APPROACH_ENEMY = 512,
+	CP_CLOSEST		  = 1024,
+	CP_FLANK		  = 2048,
+	CP_SAFE			  = 16384,
+	CP_RETREAT		  = 131072
+};
+
+inline int EnemyMorale( int health, weapon_t weapon ) {
+	int morale = health < 10 ? 10 : ( health < 25 ? 5 : ( health < 50 ? 2 : 0 ) );
+	switch ( weapon ) {
+		case weapon_t::WP_SABER:
+		case weapon_t::WP_THERMAL:
+			return morale - 5;
+		case weapon_t::WP_BRYAR_PISTOL:
+			return morale + 3;
+		case weapon_t::WP_DISRUPTOR:
+			return morale + 2;
+		case weapon_t::WP_REPEATER:
+			return morale - 1;
+		case weapon_t::WP_FLECHETTE:
+			return morale - 2;
+		case weapon_t::WP_ROCKET_LAUNCHER:
+		case weapon_t::WP_DET_PACK:
+			return morale - 10;
+		case weapon_t::WP_TRIP_MINE:
+			return morale - 3;
+		case weapon_t::WP_STUN_BATON:
+			return morale + 10;
+		default:
+			return morale;
+	}
+}
+
+// ST_GetCPFlags. The retail low-morale branch calculates numGroup - morale
+// and compares it with negative thresholds. It falls through to the random
+// medium-level choice whenever morale is nonnegative and below numGroup.
+template<class Random> int SquadPointFlags( bool imperialCommander, int morale, int members, Random &random ) {
+	if ( imperialCommander || morale < 0 ) {
+		return CP_CLEAR | CP_COVER | CP_AVOID | CP_SAFE | CP_RETREAT;
+	}
+	const int boost = morale - members;
+	if ( boost > 20 ) {
+		return CP_CLEAR | CP_FLANK | CP_APPROACH_ENEMY;
+	}
+	if ( boost > 15 ) {
+		return CP_CLEAR | CP_CLOSEST | CP_APPROACH_ENEMY;
+	}
+	if ( boost > 10 ) {
+		return CP_CLEAR | CP_APPROACH_ENEMY;
+	}
+	const int tactics[] = { CP_NEAREST, CP_APPROACH_ENEMY, CP_CLOSEST | CP_APPROACH_ENEMY,
+							CP_FLANK | CP_APPROACH_ENEMY };
+	return CP_CLEAR | CP_COVER | tactics[ random.RandomInt( 4 ) ];
+}
+
+inline int RelaxPointFlags( int flags ) {
+	const int order[] = { CP_DUCK,	CP_NEAREST, CP_FLANK,		CP_SAFE,	CP_CLOSEST, CP_APPROACH_ENEMY,
+						  CP_COVER, CP_CLEAR,	CP_AVOID_ENEMY, CP_RETREAT, CP_FLEE,	CP_AVOID };
+	for ( int bit : order ) {
+		if ( flags & bit ) {
+			flags &= ~bit;
+			if ( bit == CP_CLOSEST ) {
+				flags |= CP_APPROACH_ENEMY;
+			} else if ( bit == CP_COVER ) {
+				flags |= CP_DUCK;
+			} else if ( bit == CP_FLEE ) {
+				flags |= CP_COVER | CP_AVOID_ENEMY;
+			}
+			return flags;
+		}
+	}
+	return CP_ANY;
+}
+}

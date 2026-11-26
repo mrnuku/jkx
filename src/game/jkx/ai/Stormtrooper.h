@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NPC.h"
+#include "Squad.h"
 
 class jkxStormtrooper : public jkxNPC {
 public:
@@ -11,11 +12,16 @@ protected:
 	bool CheckForEnemy( bool useFov, bool force = false ) override;
 	bool CheckActions( ) override;
 	bool UpdateRunStatus( ) override;
+	idEntity *FindCombatPoint( const idEntity &target, int &cost ) override;
+	bool EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) override;
 	bool CheckAction_RangedAttack( rvAIAction *action, int animNum ) override;
 
 private:
 	stateResult_t State_Trooper( const stateParms_t &parms );
 	void UpdateInvestigation( );
+	void CommandSquad( jk2::squad_t &group );
+	void AssignManeuver( jk2::squad_t &group );
+	bool TransferMoveGoal( jk2::squad_t &group );
 	bool CheckEnemyStealth( idActor &target );
 	bool NoticeEnemy( idActor &target, int delay );
 	void InvestigateEvent( const idVec3 &position, int level );
