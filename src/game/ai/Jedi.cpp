@@ -4070,7 +4070,10 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 		return;
 	}
 	const float	 distance = ( goal - start ).Length( );
-	const idVec3 blockedDest  = move.goalEntityOrigin;
+	// Outcast initializes blockedDest to the leader and replaces it with the
+	// attempted waypoint when navigation finds a route. goalPos is the AAS
+	// waypoint before avoidance; an unreachable route can hold a wander goal.
+	const idVec3 blockedDest  = move.fl.goalUnreachable ? move.goalEntityOrigin : move.goalPos;
 	const bool	 retryBlocked = jk2::JediRetryFollowJump(
 		move.fl.blocked, move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == &guide,
 		blockedDest.z - start.z );
@@ -4099,7 +4102,6 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 		}
 		return;
 	}
-	// NPC_GetMoveInformation remembers the attempted goal before obstacle avoidance.
 	if ( retryBlocked ) {
 		spawnArgs.SetInt( "jumpChaseDebounce", -1 );
 		const bool jumped = TryJumpChase( blockedDest, NULL );
